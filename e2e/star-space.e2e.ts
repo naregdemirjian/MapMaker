@@ -95,7 +95,7 @@ try {
     const m = await meter();
     assert.deepEqual([m.card, m.drawn, m.quality, m.step], [true, true, 'medium', 'medium']);
     assert.ok(m.ms > 0 && m.w > 200, `the frame's time is read (${m.ms.toFixed(0)} ms at ${m.w} × ${m.h})`);
-    assert.equal(await p.getByTestId('style-categories').locator('.row').count(), 13, 'dust, light on the dust and the lens have pages now');
+    assert.equal(await p.getByTestId('style-categories').locator('.row').count(), 14, 'the first page “Deep space”, and dust, light on the dust and the lens have pages now');
     for (const [cat, key, value] of [['background', 'space.kind', 'deep'], ['stars', 'stars.kind', 'lights'], ['territory', 'territory.kind', 'light']]) {
       await p.getByTestId(`style-cat-${cat}`).click();
       assert.equal(await p.getByTestId(`look-${key}`).inputValue(), value);

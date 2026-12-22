@@ -7,8 +7,6 @@ import { useStore, store } from '../store.ts';
 import { Help } from '../components/Help.tsx';
 import { NumberField, powersOf } from './StarPanels.tsx';
 import { TextField } from './StarInspector.tsx';
-import { MapRenderer, type PassName } from '../../render-engine/map-renderer.ts';
-import { makeView } from '../../render-engine/camera.ts';
 import { shownStars } from '../../render-engine/stars.ts';
 import { starMapSettings, STAR_MAP_MIN_RADIUS_LY, STAR_MAP_MAX_RADIUS_LY, DEPTH_FOR, SLAB_MIN_REACH, SLAB_MAX_REACH, SLAB_MAX_HEIGHT, type StarMapSettings } from '../../world-model/star-map.ts';
 import type { Star } from '../../world-model/stars.ts';
@@ -23,6 +21,9 @@ import { routeScene, routeTypesOf, routeTypeName, routeTitle } from '../../world
 import { placeTitle, regionTitle } from './Routes.tsx';
 import * as cmd from '../../domain/commands.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
+import { SpacePanel, SpacePageRow, SPACE_PAGE, drawsDeepSpace, tryLook, endTry } from './SpacePanel.tsx';
+import { queuePicture, drawSmallPicture } from './space-picture.ts';
+import { cloudSizeFor, regionFieldFor } from '../../star-look/space-fields.ts';
 
 const CAT_ICONS: Record<CategoryId, IconName> = { dust: 'cloud', light: 'sun', lens: 'eye', background: 'picture', grid: 'grid', stars: 'stars', names: 'text', territory: 'half', routes: 'curve', places: 'key', legend: 'list', depth: 'depth', motion: 'arrow-right' };
 
@@ -60,10 +61,12 @@ interface ControlProps {
   /** The levels the control writes to: one, or (several stars selected) each star. */
   scopes: LookScope[];
   star?: ItemFacts;
+  /** (D6012) Another, shorter label than the setting's own (the short list of Deep space). */
+  label?: string;
 }
 
 /** One setting: its control, its value in words, where the value comes from, and a way to hand it back. */
-function Control({ field, scopes, star }: ControlProps) {
+export function Control({ field, scopes, star, label }: ControlProps) {
   const { s, saved, look, library } = useLook();
   const scope = scopes[0];
   const shown = shownValue(look, library, scope, field.key, star);
@@ -76,6 +79,7 @@ function Control({ field, scopes, star }: ControlProps) {
   };
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const write = (v: LookValue | undefined) => {
+    endTry();
     if (store.lookPreview) store.lookPreview = null;
     if (scopes.length > 1) s.execute((w) => cmd.setStarsLook(w, s.spaceId, scopes.map((x) => (x as { id: string }).id), { [field.key]: v }));
     else s.execute((w) => cmd.setLook(w, s.spaceId, scope, { [field.key]: v }));
@@ -84,7 +88,8 @@ function Control({ field, scopes, star }: ControlProps) {
     try {
       let next: MapLook = saved;
       for (const sc of scopes) next = withValues(next, sc, { [field.key]: v });
-      store.set({ lookPreview: next });
+      // (D6012) Shown at once, coarsely where the look is Deep space; a newer value replaces one not yet drawn.
+      tryLook(next);
     } catch { /* an unusable value is simply not tried */ }
   };
   const id = `look-${field.key}`;
@@ -101,7 +106,7 @@ function Control({ field, scopes, star }: ControlProps) {
       if (live === null) return;
       const was = shownValue(saved, library, scope, field.key, star).value, now = live;
       setLive(null);
-      if (now !== was) write(now); else if (store.lookPreview) store.set({ lookPreview: null });
+      if (now !== was) write(now); else { endTry(); if (store.lookPreview) store.set({ lookPreview: null }); }
     };
     body = (
       <>
@@ -136,7 +141,7 @@ function Control({ field, scopes, star }: ControlProps) {
   }
   return (
     <div className={`look-row ${field.type}${shown.own ? ' own' : ''}`} title={title} data-testid={`${id}-row`}>
-      <span className="look-label">{shown.own && <span className="look-dot" />}{field.label}</span>
+      <span className="look-label">{shown.own && <span className="look-dot" />}{label ?? field.label}</span>
       {body}
       {reset}
     </div>
@@ -172,16 +177,6 @@ function MoreButton({ fields }: { fields: LookField[] }) {
 
 // ---------------------------------------------------------------- pictures of themes
 
-const pictureRenderer = new MapRenderer();
-const queue: Array<() => void> = [];
-let pumping = false;
-function pump() {
-  const job = queue.shift();
-  if (!job) { pumping = false; return; }
-  job();
-  setTimeout(pump, 0);
-}
-
 /** The map as it stands, drawn with a theme: what choosing the theme would give. Drawn one after another, so the gallery opens at once. */
 function ThemePicture({ theme }: { theme: Theme }) {
   const s = useStore();
@@ -189,21 +184,12 @@ function ThemePicture({ theme }: { theme: Theme }) {
   const revision = s.world!.revision;
   useEffect(() => {
     let alive = true;
-    queue.push(() => {
-      const c = ref.current, w = store.world, e = store.engine;
-      if (!alive || !c || !w || !e) return;
-      const width = 480, height = 270;
-      c.width = width; c.height = height;
-      const ctx = c.getContext('2d')!;
-      const layers = w.all('layer').filter((l) => l.space_id === store.spaceId && l.kind === 'partition' && l.visible).sort((a, b) => a.sort_order - b.sort_order).map((l) => l.id);
-      try {
-        pictureRenderer.render(ctx, makeView(store.camera, width, height), w, e, store.spaceId, store.time, {
-          passes: new Set<PassName>(['background', 'graticule', 'regions', 'fills', 'borders', 'routes', 'stars', 'places', 'starNames', 'labels', 'legend']), transparent: false, layerIds: layers, lookTheme: theme, borderStill: true,
-        });
-        c.dataset.drawn = theme.id;
-      } catch { /* a picture that cannot be drawn stays empty; the theme can still be chosen */ }
+    // (D6012) A theme in Deep space gets a true small picture of it (space-picture.ts); every other theme is drawn as ever.
+    queuePicture(() => {
+      const c = ref.current;
+      if (!alive || !c) return;
+      if (drawSmallPicture(c, { width: 480, height: 270, theme })) c.dataset.drawn = theme.id;
     });
-    if (!pumping) { pumping = true; setTimeout(pump, 0); }
     return () => { alive = false; };
   }, [theme, revision, s.spaceId, s.fontsLoaded]);
   return <canvas ref={ref} className="theme-picture" width={480} height={270} data-testid={`theme-picture-${theme.id}`} />;
@@ -225,6 +211,23 @@ export function ThemeGallery() {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const close = () => s.set({ dialog: null });
+  /**
+   * (D6012) A theme chosen. A shipped look in Deep space is fitted to the map as it is put on it: the size of its
+   * clouds is set once from the map's own size, and is the user's number from then on. A map that has the look
+   * already keeps its number, and a theme of the user's own keeps the number it was saved with.
+   */
+  const choose = (t: Theme) => {
+    if (saved.theme === t.id && !changes) return;
+    const radius = starMapSettings(s.world!.get('map_space', s.spaceId))?.radiusLy ?? 50;
+    const fitted = t.builtin && t.values['space.kind'] === 'deep' ? (saved.theme === t.id ? saved.set['dust.size'] ?? t.values['dust.size'] : cloudSizeFor(radius)) : undefined;
+    s.execute((w) => {
+      const a = cmd.applyTheme(w, s.spaceId, t.id);
+      if (fitted === undefined || fitted === t.values['dust.size']) return a;
+      // (Both as one step: one Undo takes the theme and its fitted cloud size back together.)
+      const b = cmd.setLook(w, s.spaceId, { level: 'map' }, { 'dust.size': fitted });
+      return { ...a, diffs: [...a.diffs, ...b.diffs] };
+    });
+  };
   const addFile = async (file: File | undefined) => {
     if (!file) return;
     try {
@@ -244,7 +247,7 @@ export function ThemeGallery() {
         <div className="theme-grid">
           {g.themes.map((t) => (
             <div key={t.id} className={`theme-card${saved.theme === t.id ? ' on' : ''}`} data-testid={`theme-${t.id}`}>
-              <button className="theme-pick" onClick={() => { if (saved.theme !== t.id || changes) s.execute((w) => cmd.applyTheme(w, s.spaceId, t.id)); }} title={`Use "${t.name}"`} data-testid={`theme-use-${t.id}`}>
+              <button className="theme-pick" onClick={() => choose(t)} title={`Use "${t.name}"`} data-testid={`theme-use-${t.id}`}>
                 <ThemePicture theme={t} />
               </button>
               <div className="theme-name">
@@ -349,10 +352,21 @@ function OwnLooks() {
   );
 }
 
+/** The maps whose settings have been opened on the first page of Deep space in this sitting (after that the page last chosen stays). */
+const firstPageShown = new Set<string>();
+
 export function StyleLists() {
   const { s, saved, look, theme } = useLook();
   // (D6005) Deep space's categories are listed only while the look draws it.
   const shownGet = (key: string) => look.set[key] ?? theme.values[key];
+  const deep = drawsDeepSpace(shownGet);
+  // (D6012) A map in Deep space opens its settings on the look's first page, once: the moods and the short list.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !deep) return;
+    opened.current = true;
+    if (!firstPageShown.has(s.spaceId) && store.styleCat === 'background') { firstPageShown.add(s.spaceId); s.set({ styleCat: SPACE_PAGE }); }
+  }, [deep, s.spaceId]);
   const picked = !s.selection || !['stars', 'starGroup', 'entity', 'route', 'place', 'region'].includes(s.selection.kind);
   const changedIn = (cat: CategoryId) => FIELDS.filter((f) => f.cat === cat && (saved.set[f.key] !== undefined || saved.kinds.major[f.key] !== undefined || saved.kinds.capital[f.key] !== undefined
     || Object.values(saved.routeKinds).some((v) => v[f.key] !== undefined))).length;
@@ -362,6 +376,7 @@ export function StyleLists() {
       <section className="section">
         <div className="section-head"><span>Settings</span></div>
         <div className="section-body" data-testid="style-categories">
+          {deep && <SpacePageRow picked={picked} />}
           {CATEGORIES.filter((c) => categoryShown(c.id, shownGet)).map((c) => {
             const n = changedIn(c.id);
             return (
@@ -641,10 +656,11 @@ function ThingLookPanel({ thing }: { thing: { kind: 'route' | 'place' | 'region'
   const things = routeScene(s.world!, s.spaceId);
   const types = routeTypesOf(starMapSettings(s.world!.get('map_space', s.spaceId))?.routeTypes ?? []);
   const scope: LookScope = { level: thing.kind, id: thing.id };
-  const fields = scopeFields(scope);
   const route = thing.kind === 'route' ? things.routeById.get(thing.id)! : null;
   const place = thing.kind === 'place' ? things.placeById.get(thing.id)! : null;
   const region = thing.kind === 'region' ? things.regionById.get(thing.id)! : null;
+  // (D6012) A region's own cloud in Deep space: only what means something for its kind (a rift does not glow).
+  const fields = scopeFields(scope).filter((f) => !region || regionFieldFor(f.key, region.kind));
   const name = route ? routeTitle(route, scene.byId) : place ? placeTitle(place) : regionTitle(region!);
   const kindName = route ? routeTypeName(types, route.type).toLowerCase() : '';
   const note = route ? `What this one route changes for itself. Everything else it takes from its kind (${kindName}) and from the settings for every route.`
@@ -662,6 +678,12 @@ function ThingLookPanel({ thing }: { thing: { kind: 'route' | 'place' | 'region'
   );
 }
 
+/** The page of settings chosen: a category's, or (D6012), while the look draws Deep space, its first page. */
+function StylePage() {
+  const { s, look, theme } = useLook();
+  return s.styleCat === SPACE_PAGE && drawsDeepSpace((key) => look.set[key] ?? theme.values[key]) ? <SpacePanel /> : <CategoryPanel />;
+}
+
 export function StyleInspector() {
   const s = useStore();
   const sel = s.selection;
@@ -673,7 +695,7 @@ export function StyleInspector() {
   const thing = sel && (sel.kind === 'route' ? things.routeById.has(sel.id) : sel.kind === 'place' ? things.placeById.has(sel.id) : sel.kind === 'region' ? things.regionById.has(sel.id) : false) ? sel as { kind: 'route' | 'place' | 'region'; id: string } : null;
   return (
     <aside className="right" data-testid="style-inspector">
-      {stars.length > 0 ? <StarsLookPanel stars={stars} /> : group ? <GroupLookPanel id={group.id} /> : power ? <PowerLookPanel id={power} /> : thing ? <ThingLookPanel key={thing.id} thing={thing} /> : <CategoryPanel />}
+      {stars.length > 0 ? <StarsLookPanel stars={stars} /> : group ? <GroupLookPanel id={group.id} /> : power ? <PowerLookPanel id={power} /> : thing ? <ThingLookPanel key={thing.id} thing={thing} /> : <StylePage />}
     </aside>
   );
 }

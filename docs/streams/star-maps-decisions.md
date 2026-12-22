@@ -300,31 +300,32 @@ mixable with the others:
   (strength, width, softness; each settable for one power), the classic line thin and dark. Moving borders, contested
   space, enclaves and a power's own settings are the classic routines', so they all work.
 - **Map signs** (`stars.kind: signs`): a capital a boxed square, a major star a dot in a ring, others a dot in three
-  sizes by brightness. No glow. A star's own colour is the sign's ink, its own size scales the sign, a symbol other
-  than "Plain" is drawn as before round a dot; glow and spikes mean nothing here. Rings for held stars are off (the
-  tint says who holds). Stalks and heights in 3D are drawn.
+  sizes by brightness; no glow. A star's own colour is the sign's ink, its own size scales the sign; glow and spikes
+  mean nothing here. Rings for held stars are off (the tint says who holds). Stalks and heights in 3D are drawn.
 - **Atlas frame** (`frame.kind: atlas`): two fine lines, letters across and numbers down. The index squares belong to
-  the map: their size follows the map's radius (about ten across), never the zoom, so a place keeps its square. Hair
-  lines of the squares lie under the tints. Turned, tilted or in 3D the letters stand on the map's edge instead.
-  Title, key and scale stand inside the frame, as paper panels with a hairline; the key lists the powers (swatch with
-  its band) and the signs in use. Nothing is written that the user did not write.
-- Names: powers in spaced capitals **under** the star names (cut away where a star's name stands); capitals in
-  capitals, major stars bolder. Regions: dashed outline, faintest tint, italic name, no ragged cloud edge.
-- 26 new settings, each with label, hint and `when`; five are general switches, off in every other look.
-**Measured.** The ten classic looks and Deep space, flat and 3D, photographed before and after in the app at
-1,916 × 1,118 (30 pictures; "before" is this branch with only L6's files put back): **largest difference 0, no point
-differs**. Pinned classic test green. Layers stacked against the full picture: flat largest 3 of 255 (mean 0.02), 3D
-largest 23 (mean 0.08; sheets sampled anew). A border in motion: six days, at least four different pictures. Each of the 26
-settings changes the picture. Tests: `test/star-atlas.test.ts` 7, `e2e/star-atlas.e2e.ts` 8 steps,
-`e2e/star-map.e2e.ts` 20 of 20. A poster (A3, 150 a inch) and a shot were made in the app.
-**A fault found and mended.** The key drawn alone as an export layer did not list the powers (any look): it does now.
-**Tried and not kept.** A coarser paper tile (wallpaper); ragged region edges (fought the dashed line); the key
-bottom left (under the app's buttons); large names for capitals.
-**Falls short.** On a crowded map (the real stars) a power's name is cut to pieces by the star names over it. In 3D
-on that map the stalks crowd the plate. The app's own buttons cover the frame's bottom corners on screen (not in
-shots or posters). **Not checked**: the projects list's small picture, a film (a still and a shot's preview were).
-Pictures: `L6-whole`, `-closer`, `-3d`, `-real-stars`, `-real-closer-3d`, `-shot`, `-poster` (`.jpg`).
-(Written by the session that built it, in `looks/L6-notes.md`; a small round 2 mends the first two shortfalls.)
+  the map (their size follows the map's radius, never the zoom), their hairlines lie under the tints; turned, tilted
+  or in 3D the letters stand on the map's edge. Title, key and scale are paper panels inside the frame; the key
+  lists the powers and the signs in use. Nothing is written that the user did not write.
+- Names: powers in spaced capitals under the star names; capitals in capitals, major stars bolder. Regions: dashed
+  outline, faintest tint, italic name. 26 new settings; five are general switches, off in every other look.
+**Round 2, after the parent's look at the pictures.** *A power's name reads whole on a crowded map*: lesser star names
+keep clear of it as in the classic looks; the names of capitals and major stars look for a place clear of it and
+cross it only when there is none, and then the power's letters give way to the star name's letters alone; the name's
+tone is stronger (`L6-real-stars.jpg`, before | after: all four names whole on the real stars). *A shot's date keeps
+clear of the frame and its panels* (`clearOf`, `keepClear`; only where a look has a frame; a hook each in the shared
+`src/presentation/sequence.ts` and `export-driver.ts`). A film's first and middle frame looked at: right.
+**Measured.** The ten classic looks and Deep space, flat and 3D, before and after in the app at 1,916 × 1,118 (30
+pictures), in both rounds: largest difference 0. Layers stacked against the full picture: flat largest 3 of 255, 3D
+largest 23 (mean 0.08). A border in motion draws day by day. Each of the 26 settings changes the picture. `npm test`
+2,004 of 2,004 at the join; `e2e/star-atlas.e2e.ts` 8 of 8, `e2e/star-map.e2e.ts` 20 of 20.
+**Faults found.** The key drawn alone as an export layer did not list the powers (any look): mended. The projects
+list's timed small picture is never made for a star map, only the one at closing (`thumbnail.ts`, not this area's):
+not mended.
+**Tried and not kept.** A coarser paper tile (wallpaper); ragged region edges (fought the dashed line); the key bottom
+left (under the app's buttons); large names for capitals.
+**Falls short.** In 3D on a crowded map the stalks crowd the plate. On screen the app's own buttons cover the frame's
+bottom corners (not in shots or posters). A major star standing on a power's name may have its name a line away.
+Pictures: `looks/L6-*.jpg`. The builder's own notes: `looks/L6-notes.md`.
 
 ## D6010: Deep space in 3D, designed in pictures: the flat map's own dust standing in space (22 December)
 
