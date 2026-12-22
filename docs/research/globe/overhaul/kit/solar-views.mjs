@@ -32,18 +32,21 @@ try {
   await page.keyboard.press('Escape');
   await page.getByTestId('globe-time-of-day').fill('720');
   await ready();
-  if (CAMERA) {
-    await page.getByTestId('globe-open-look').click(); await wait(page, 500);
-    const pick = page.getByTestId(`globe-camera-${CAMERA}`);
-    if (await pick.count()) await pick.click(); else log('no camera to choose: the look as it is');
-    await page.getByTestId('globe-open-look').click(); await wait(page, 400);
-    await ready();
-  }
+  let chosen = false;
   for (const world of ['mars', 'saturn', 'neptune', 'mercury', 'venus', 'jupiter']) {
     await page.getByTestId('globe-world-quick').selectOption(world);
     await wait(page, 1500); await ready();
     // (A planet's picture is read the first time it is shown.)
     await wait(page, 3000); await ready();
+    // (The camera is chosen on the first planet: the Earth under the solar system's map is lit by a lamp, which has none.)
+    if (CAMERA && !chosen) {
+      chosen = true;
+      await page.getByTestId('globe-open-look').click(); await wait(page, 500);
+      const pick = page.getByTestId(`globe-camera-${CAMERA}`);
+      if (await pick.count()) await pick.click(); else log('no camera to choose: the look as it is');
+      await page.getByTestId('globe-open-look').click(); await wait(page, 400);
+      await ready();
+    }
     await shot(`${world}-whole`);
     if (['mars', 'saturn', 'neptune'].includes(world)) {
       if (await go('station')) await shot(`${world}-low-orbit`);
