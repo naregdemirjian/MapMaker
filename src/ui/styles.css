@@ -2419,6 +2419,18 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .sl-words { position: absolute; z-index: 4; min-height: 24px; padding: 4px 8px; font-size: 13px; line-height: 1.35; border: 2px solid var(--accent2); border-radius: 3px; background: var(--over); color: var(--text); resize: none; }
 /* (D519, scale-7) A country with no land on the date viewed. */
 .row.no-land .row-name { opacity: 0.5; }
+/* (D675) A country's land over time at the end of its row, in its own colour, the date viewed a line in it; then how much. */
+.land-of, .land-mini, .land-mini > svg { display: block; flex: none; }
+.land-mini { position: relative; overflow: hidden; }
+.land-mini path { fill: none; stroke: color-mix(in srgb, currentColor 80%, var(--text)); stroke-width: 1; }
+.land-mini path.held { fill: currentColor; fill-opacity: 0.35; stroke: none; }
+.land-mini > i { position: absolute; top: 0; bottom: 0; left: var(--land-at, -9px); width: 1px; background: var(--now); }
+.row.no-land > .land-of { opacity: 0.6; }
+.row.one-line .land-size { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+.by-name .row.one-line .land-size { min-width: 56px; }
+/* (In a narrow column the names come first.) */
+.list-panel[data-list="cast"] { container: cast / inline-size; }
+@container cast (max-width: 259px) { .land-of, .list-unit { display: none; } }
 /* (D520, timeline-77) A group's buttons only under the pointer, over the row's end: the names have the room. */
 .gp-row { position: relative; }
 .gp-row .row-tools { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); opacity: 0; background: var(--panel); padding-left: 4px; }
