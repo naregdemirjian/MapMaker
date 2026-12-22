@@ -29,6 +29,8 @@ import { chapterNow } from '../chapter.ts';
 import { chapterTree, homeChapter } from '../../domain/chapters.ts';
 import { canBeInView, useInView } from '../in-view.ts';
 import { MapAsSeen } from '../map-pictures.tsx';
+import { StatusMark } from '../status.tsx';
+import { statusOf } from '../../domain/status.ts';
 import type { World } from '../../world-model/world.ts';
 import { pins } from '../../domain/pins.ts';
 import { isFeatureKind } from '../../render-engine/feature-style.ts';
@@ -304,7 +306,7 @@ function MapRows() {
           ? <input className="row-rename" autoFocus defaultValue={sp.name} onClick={(e) => e.stopPropagation()} data-testid="map-rename-input"
               onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); else if (e.key === 'Escape') { (e.target as HTMLInputElement).value = sp.name; (e.target as HTMLInputElement).blur(); } }}
               onBlur={(e) => { const v = e.target.value.trim(); setEditing(null); if (v && v !== sp.name) s.execute((wd) => renameMap(wd, sp.id, v)); }} />
-          : <span className="row-title map-row-name">{sp.name}</span>}
+          : <span className="row-title map-row-name">{sp.name} <StatusMark at={statusOf(w, 'map', sp.id)} /></span>}
           {(note.short || told) && <span className="muted row-more-of"><span className="cut">{note.short}</span>{told && <ChapterDots ids={told} />}</span>}</span>
         <button className="row-more icon-only" data-looks="no" onClick={(e) => { e.stopPropagation(); openMenu(e, mapMenuItems(sp.id), sp.name); }} title="This map's menu: rename, copy, link, delete…" aria-label={`Menu of ${sp.name}`} data-testid={`map-more-${sp.name}`}><Icon name="more" /></button>
       </div>

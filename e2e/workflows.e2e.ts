@@ -8397,6 +8397,63 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
 
+  await h.step('Status marks and names that link (D679): said on a page and for several at once, shown on the rows, nothing to draw; a name offered after an @, a link under the text, listed on the page of the thing named; undone', async () => {
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    await page.getByTestId('menu-window').click();
+    await page.getByTestId('command-original-layout').click();
+    const before = await steps();
+    const made = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, cmd = m.bench.commands, day = (y: number) => ({ day: m.bench.gregorian.fromCivil({ year: y }).day, ms: 0 });
+      const land = s.execute((w: any) => cmd.createEntity(w, { type_id: 'polity', name: 'Quillmark' }));
+      const event = (name: string, y: number) => s.execute((w: any) => cmd.createEvent(w, { name, type_id: 'generic', start: day(y) }));
+      const made = { land, one: event('A quorum meets', 2811), two: event('The last quorum', 2812) };
+      s.set({ selection: { kind: 'event', id: made.one }, multi: null });
+      return made;
+    });
+    const chosen = (kind: string, id: string) => page.waitForFunction(([kind, id]) => { const x = (window as any).__mapmaker.store.selection; return x?.kind === kind && x.id === id; }, [kind, id]);
+    const said = () => page.evaluate((ids) => ids.map((id) => (window as any).__mapmaker.store.world.get('meta', `status:event:${id}`)?.value ?? null), [made.one, made.two]);
+    // Said on its page, taken back with the same click.
+    await page.getByTestId('event-panel').waitFor();
+    await page.getByTestId('status-button').click(); await page.getByTestId('status-say-done').click();
+    assert.match((await said())[0] ?? '', /done/);
+    await page.getByTestId('status-button').click(); await page.getByTestId('status-say-done').click();
+    assert.deepEqual(await said(), [null, null]);
+    // Two at once from their menu in the Story, one step; the marks on the rows; then nothing to draw, with no mark.
+    await page.evaluate(() => (window as any).__mapmaker.store.openList('story'));
+    await page.getByTestId('list-filter-events').fill('quorum');
+    await page.evaluate((ids) => (window as any).__mapmaker.store.set({ selection: { kind: 'event', id: ids[1] }, multi: { kind: 'event', ids } }), [made.one, made.two]);
+    const at = await steps(), row = page.getByTestId('event-row-The last quorum');
+    await row.click({ button: 'right' }); await page.getByTestId('menu-status').click(); await page.getByTestId('status-say-check').click();
+    assert.equal(await steps(), at + 1);
+    await row.getByTestId('status-check').waitFor();
+    await page.getByTestId('event-row-A quorum meets').getByTestId('status-check').waitFor();
+    await h.screenshot('status-marks');
+    await row.click();
+    await page.getByTestId('status-button').click(); await page.getByTestId('status-say-none').click();
+    assert.equal(await row.locator('.status-mark').count(), 0);
+    assert.equal(await row.locator('.event-mark.undrawn').count(), 0, 'nothing to draw is not unfinished');
+    // A name after an @, chosen with Enter; the text holds the plain name, the link stands under it.
+    const text = page.getByTestId('event-panel-desc');
+    await text.click(); await page.keyboard.type('Crowned at last in @quill');
+    await page.getByTestId('name-offered').filter({ hasText: 'Quillmark' }).waitFor();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => (document.querySelector('[data-testid="event-panel-desc"]') as HTMLTextAreaElement)?.value === 'Crowned at last in Quillmark');
+    await page.keyboard.press('Tab');
+    await page.getByTestId('named-Quillmark').click();
+    await chosen('entity', made.land);
+    // There: what names it, the sentence with it; a click goes back to the event.
+    await page.getByTestId('named-in-The last quorum').getByText('Crowned at last in').waitFor();
+    await page.getByTestId('named-in-The last quorum').click();
+    await chosen('event', made.two);
+    await page.getByTestId('list-filter-events').fill('');
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
+    for (let i = 0; i < 12 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await steps(), before);
+    await page.evaluate(() => (window as any).__mapmaker.allLists());
+  });
+
   await h.step('Several events at once on the timeline (D245): chosen by Ctrl+click and a Ctrl box; dragged together; stretched by their span on the ruler; Move everything after; a shot of them; undone', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
@@ -10137,7 +10194,7 @@ try {
     // A country: its properties in named groups.
     await page.getByTestId(`entity-row-${A}`).click();
     const groups = () => page.locator('.properties-panel .prop-head').allTextContents().then((t) => t.map((x) => x.replace(/^[▾▸]/, '').trim()));
-    assert.deepEqual((await groups()).map((g) => g.replace(/ \(\d+\)$/, '')), ['Territory', 'Its events', 'Where its land came from', 'Where its land went', 'Others in its events', 'Notes and pictures', 'Relationships', 'Names over time'] /* (D537, history-53: the main group straight under its name; D678) */);
+    assert.deepEqual((await groups()).map((g) => g.replace(/ \(\d+\)$/, '')).filter((g) => g !== 'Named in' /* (D679: only where a text or a name has it) */), ['Territory', 'Its events', 'Where its land came from', 'Where its land went', 'Others in its events', 'Notes and pictures', 'Relationships', 'Names over time'] /* (D537, history-53: the main group straight under its name; D678) */);
     await page.getByTestId('relations').waitFor();
     // Folded, a group stays folded for the next country too, and after loading the project again.
     await page.getByTestId('group-head-entity:relations').click();

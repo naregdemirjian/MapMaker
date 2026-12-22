@@ -20,6 +20,8 @@ import { eventsHere } from '../events-here.ts';
 import { landPath, landShort, landUnit, landWords } from '../land.ts';
 import { landAt, spellsOf, standAt, type LandChange, type LandLedger, type LandStand } from '../../domain/land-ledger.ts';
 import { pins } from '../../domain/pins.ts';
+import { statusOf, type Status } from '../../domain/status.ts';
+import { StatusMark } from '../status.tsx';
 import { compare, type Instant } from '../../core-time/index.ts';
 import { featureColor, type FeatureKind } from '../../render-engine/feature-style.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
@@ -175,7 +177,7 @@ export function landEnd(w: World, land: LandLedger, id: string, t: Instant, span
  * how much it is, or a few words. (D538) One line, a long name cut with … (whole on hover). Drawn again only when something
  * it shows has changed.
  */
-const EntityRow = memo(function EntityRow({ e, at, depth, cities, open, sel, dim, locked, d, side, sideId, hint, order }: { e: Ent; looks: number; at: string | null; depth: number; cities: number; open: boolean; sel: boolean; dim: boolean; locked: boolean; d: string; side: string; sideId?: string; hint: string; order: { current: string[] } }) {
+const EntityRow = memo(function EntityRow({ e, said, at, depth, cities, open, sel, dim, locked, d, side, sideId, hint, order }: { e: Ent; said: Status | null; looks: number; at: string | null; depth: number; cities: number; open: boolean; sel: boolean; dim: boolean; locked: boolean; d: string; side: string; sideId?: string; hint: string; order: { current: string[] } }) {
   const s = store, w = s.world!;
   return (
     <div {...asRow} data-looks="" className={`row one-line cast-row${sel ? ' sel' : ''}${dim ? ' no-land' : ''}`} style={{ paddingLeft: 8 + depth * 14 }} data-testid={`entity-row-${e.name}`} data-drop={`entity:${e.id}`} draggable onDragStart={(ev) => carryThing(ev, e.id)}
@@ -191,6 +193,7 @@ const EntityRow = memo(function EntityRow({ e, at, depth, cities, open, sel, dim
         ? <span className="twisty" title={`${open ? 'Hide' : 'Show'} its ${cities === 1 ? 'city' : `${cities} cities`}`} onClick={(ev) => { ev.stopPropagation(); s.toggleCollapsed(`open:${e.id}`); }} data-testid={`cities-of-${e.name}`}><Fold open={open} /></span>
         : <span className="twisty blank" aria-hidden="true" />}
       <FillSwatch entity={lookedEntity(w, e)} /><span className="row-name" title={at ? `${e.name} (at this date: ${at})` : e.name}>{e.name}{at && <span className="muted" data-testid="name-at-date">{at.startsWith(e.name) ? at.slice(e.name.length) : ` · ${at}`}</span>}</span>
+      <StatusMark at={said} />
       {locked && <LockMark testId={`locked-${e.name}`} />}
       {d && <span className="land-of" style={{ color: e.color }}><LandMini d={d} /></span>}
       {side && <span className={`muted row-count${sideId === 'land-at-date' ? ' land-size' : ''}`} title={hint || undefined} data-testid={sideId}>{side}</span>}
@@ -203,7 +206,7 @@ function rowsWith(land: LandLedger | null, t: Instant, span: LandSpan | null) {
   const s = store, w = s.world!, chosen = new Set(s.chosen('entity')), looks = w.tableRevision('entity_group');
   return (e: Ent, key: string, order: { current: string[] }, o: { depth?: number; cities?: number; dim?: boolean; side?: string; sideId?: string } = {}) => {
     const at = s.engine?.nameAt(e.id, t), country = e.type_id === 'polity' || e.type_id === 'faction', end = country && land ? landEnd(w, land, e.id, t, span) : null;
-    return <EntityRow key={key} e={e} looks={looks} at={at && at !== e.name ? at : null} depth={o.depth ?? 0} cities={o.cities ?? 0} open={s.collapsed.includes(`open:${e.id}`)} sel={chosen.has(e.id)} dim={o.dim ?? end?.dim ?? false} locked={cmd.isLocked(w, e.id)}
+    return <EntityRow key={key} e={e} said={statusOf(w, 'entity', e.id)} looks={looks} at={at && at !== e.name ? at : null} depth={o.depth ?? 0} cities={o.cities ?? 0} open={s.collapsed.includes(`open:${e.id}`)} sel={chosen.has(e.id)} dim={o.dim ?? end?.dim ?? false} locked={cmd.isLocked(w, e.id)}
       d={end?.d ?? ''} side={o.side ?? end?.side ?? ''} sideId={o.sideId ?? (end?.side ? 'land-at-date' : undefined)} hint={end?.hint ?? ''} order={order} />;
   };
 }
@@ -288,7 +291,7 @@ export const PinnedRows = memo(function PinnedRows({ land, span }: { sig: string
       <div {...asRow} data-looks="" key={f.id} className={`row one-line cast-row${chosen.has(f.id) ? ' sel' : ''}`} data-testid="pinned-feature" data-drop={`feature:${f.id}`} title={f.name}
         onClick={(ev) => s.pick('feature', f.id, ev, features)} onDoubleClick={() => showOnMap('feature', f.id)}
         onContextMenu={(ev) => { if (!chosen.has(f.id)) s.pick('feature', f.id, {}, features); openMenu(ev, featureMenu(w, [f.id]), f.name); }}>
-        <span className="twisty blank" aria-hidden="true" /><span className="swatch" style={{ background: l ? featureColor(l.kind as FeatureKind, l.style, f.style, f.entity_id ? w.get('entity', f.entity_id)?.color : null) : undefined }} /><span className="row-name">{f.name}</span>
+        <span className="twisty blank" aria-hidden="true" /><span className="swatch" style={{ background: l ? featureColor(l.kind as FeatureKind, l.style, f.style, f.entity_id ? w.get('entity', f.entity_id)?.color : null) : undefined }} /><span className="row-name">{f.name}</span><StatusMark at={statusOf(w, 'feature', f.id)} />
         {l && <span className="muted row-count">{l.name}</span>}
       </div>
     );
