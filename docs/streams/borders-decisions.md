@@ -103,8 +103,8 @@ to 40 % more: each change shown has its front worked out once, about 3 ms. An ex
 seconds: after about six). Of a film whose ends are set by hand, a change that waits past the last picture is not seen
 to its end. A frame saved as a drawing and the data exports show the borders as on the date.
 
-**Pictures**: `step6-a` and `step6-b` (moving, before beside now), `step6-c` (the fast war), `step6-6` (a film's
-switches).
+**Pictures**: `step6-a` and `step6-b` (moving, before beside now), `step6-c` (the fast war), `step6-d` (one film on the
+plain map, in the terrain view and as a globe: the same moves at the same moments), `step6-6` (a film's switches).
 
 ### D9007. Play in History: on History's real player (22 December 2026)
 

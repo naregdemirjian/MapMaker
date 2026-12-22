@@ -114,7 +114,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   plays in the preview at 16 pictures a second where it had 21 (test browser), because twice as many moves are under way
   at once (D9008, "What it costs"); with "arrives before the next" off, two steps by lot start a degree or two from
   their land (lots 64, 96); the separate window of "Border shifts", which nothing opens since its settings stand in
-  the change's panel (D684 names it). **Left out on purpose**: star maps (their own routine), the example projects.
+  the change's panel (D684 names it); in Play the borders still jump on the globe, which follows the date since D1012
+  (the globe's area). **Left out on purpose**: star maps (their own routine), the example projects.
 
 ## What the user asked for
 

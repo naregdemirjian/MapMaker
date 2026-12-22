@@ -6,8 +6,9 @@
 //     --gifs=<before>,<now>   the two moving pictures and their stills, from two such folders (needs ffmpeg)
 //     --switches         the switches of the map, each on and off
 //     --window           the real window: the map's switches, the film's Transitions and Timing, an older map switched over
+//     --looks            one new film on the plain map, in the terrain view and as a globe: the same frames
 //     --flow [--beside=<frames of an older build>]   a fast war with a general and new towns, beside the borders' steady flow
-// Without a part: --switches, --window and --flow. Written to e2e/output/photos-step6/; copy what is kept to docs/research/borders/.
+// Without a part: all but --films and --gifs. Written to e2e/output/photos-step6/; copy what is kept to docs/research/borders/.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ import { Harness } from '../../../e2e/harness.ts';
 
 process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
 const arg = (name: string) => process.argv.find((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-const none = !['films', 'gifs', 'switches', 'window', 'flow'].some((p) => arg(p)), wants = (p: string) => none || !!arg(p);
+const none = !['films', 'gifs', 'switches', 'window', 'looks', 'flow'].some((p) => arg(p)), wants = (p: string) => none || !!arg(p);
 const h = new Harness(`photos-step6${process.argv[2] ? `-${process.argv[2].replace(/^--|=.*$/g, '')}` : ''}`, Number(process.env.MAPMAKER_E2E_PORT ?? 4477));
 
 /** The history of a set of pictures: Aldoria (north) and Carvenna (south) on one peninsula, the land between cut in bands by borders as crooked as real ones. */
@@ -325,6 +326,32 @@ try {
       await compose(cells, 'What was made before plays as it did until it is switched over by hand', 4, 330, 'step6-7-made-before.png');
     });
   }
+
+  if (wants('looks')) await h.step('One new film on the plain map, in the terrain view and as a globe', async () => {
+    await begin(FILMS);
+    await presenting();
+    await made(() => page.getByTestId('new-shot-history').click());
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ toasts: [] }));
+    const cells: Array<{ png: string; head?: string; foot?: string }> = [], view = async (id: string) => { await page.getByTestId('view-button').click(); await page.getByTestId(`view-${id}`).click(); };
+    const looks: Array<[string, number, () => Promise<unknown>]> = [
+      ['The plain map', 500, async () => undefined],
+      ['The terrain view', 1200, async () => { await view('terrain'); await page.waitForTimeout(6000); }],
+      ['As a globe', 500, async () => { await view('map'); await page.getByTestId('shot-tab-camera').click(); await page.locator('label', { hasText: 'Projection' }).locator('select').first().selectOption('globe'); await page.waitForTimeout(1500); }],
+    ];
+    const seen: string[][] = [];
+    for (const [name, wait, set] of looks) {
+      await set();
+      seen.push([]);
+      for (const f of [20, 34, 44, 54, 300]) {
+        await page.evaluate((n) => (window as any).__mapmaker.store.set({ shotFrame: n }), f);
+        await page.waitForTimeout(wait);
+        seen.at(-1)!.push(await page.evaluate(() => (window as any).__mapmaker.store.renderer.lastTransitions.map((x: any) => x.progress.toFixed(2)).join(' ')) as string);
+        cells.push({ png: (await page.getByTestId('map-canvas').screenshot()).toString('base64'), head: f === 20 ? name : '', foot: `${(f / 24).toFixed(1)} s` });
+      }
+    }
+    assert.deepEqual([seen[1], seen[2]], [seen[0], seen[0]], 'the same moves, as far on, in all three');
+    await compose(cells, 'One new film, shown three ways: the same moments', 5, 360, 'step6-d-one-film-three-looks.png');
+  });
 
   await h.finish();
 } catch (e) { await h.finish(e); }
