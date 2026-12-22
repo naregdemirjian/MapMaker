@@ -31,9 +31,9 @@ Earth's land (`kit/planet-bench.ts`: seconds, where the app takes minutes).
 | Planet 11, before and now | 57 to 62; 47 to 58 | 4 to 5; 3 to 7 | 25 to 27; 15 to 25 | 607; 780 km |
 | Planet 23, before and now | 59 to 62; 48 to 58 | 4 to 5; 4 to 7 | 26 to 27; 18 to 24 | 607; 823 km |
 
-**Seen** in the app at the user's size (`pictures/planets-2/`: full size, before and now, `sheet-beside-the-earth`): no
-white ovals, no halos; the caps that stay end raggedly along the ground; wet ranges keep their snow; the poles are white
-where snow falls; deserts have rocky uplands, pale basins, redder rims. As quick as before.
+**Seen** in the app at the user's size (`pictures/planets-2/`: full size, before and now, `sheet-beside-the-earth`, and on
+the globe, `sheet-globe`): no white ovals, no halos; the caps that stay end raggedly along the ground; wet ranges keep their
+snow; the poles are white where snow falls; deserts have rocky uplands, pale basins, redder rims. As quick as before.
 
 **Tried and not kept.** All the loss and no catch: no snow on a dry planet's highest ground. The wind as strong in a
 wet land: its crests lost their snow (seen in the app; a test holds it). "Redder in the hot core": the Earth's hot dry
