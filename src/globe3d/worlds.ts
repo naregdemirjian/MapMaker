@@ -8,6 +8,7 @@ import type { Mat3 } from './renderer.ts';
 import type { AirSettings } from './scene.ts';
 import type { GlobeWorld } from './settings.ts';
 import { BODIES, bodyAt } from '../space/solar.ts';
+import { starRadiusKm, SUN_TEFF, type Star } from './light.ts';
 
 const RAD = Math.PI / 180;
 const OBLIQUITY_J2000 = 23.4392911 * RAD;
@@ -39,6 +40,10 @@ export interface World {
   sun(jdTT: number): Vec3;
   /** The Earth alone has the Moon, city lights, clouds and the photographs of a chosen day. */
   moon: boolean;
+  /** (D1001) Its own star, for an invented planet (the Sun's photograph where there is none). */
+  star?: Star;
+  /** (D1001) The light it gets from its star at Julian day `jdTT`: the Earth's sunlight 1. */
+  light(jdTT: number): number;
 }
 
 /** The axes of a world whose pole points to (ra, dec) and whose prime meridian has turned `w` (degrees, IAU). */
@@ -89,6 +94,7 @@ const planet = (id: PlanetId, name: string, R: number, gravity: number, air: Air
   moon: false,
   axes: (jdTT) => { const d = jdTT - 2451545; const [ra, dec, w] = TURNING[id](d, d / 36525); return iauAxes(ra, dec, w); },
   sun: (jdTT) => { const p = planetFromSun(id, jdTT); return [-p[0], -p[1], -p[2]]; },
+  light: (jdTT) => { const p = planetFromSun(id, jdTT); return (A.AU_KM * A.AU_KM) / (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]); },
   ...more,
 });
 
@@ -101,6 +107,8 @@ export const EARTH: World = {
     return { frame: [c, s, 0, -s, c, 0, 0, 0, 1], pole: [0, 0, 1] };
   },
   sun: (jdTT) => A.sunPosition(jdTT),
+  // (The measure itself: its sunlight is 1 the year round, as the globe has always drawn it.)
+  light: () => 1,
 };
 
 /** The planets (radii: the IAU's mean; gravity: NASA's fact sheets; air as the concept drew them, D443). */
@@ -128,6 +136,11 @@ export interface InventedSpec {
   locked: boolean;
   /** Its air: the pressure at the ground (bar), the gravity there (the Earth's 1) and the air's scale height (km). */
   pressureBar: number; gravityEarth: number; scaleHeightKm: number;
+  /**
+   * (D1001) Its star: its light (the Sun's 1) and temperature (kelvin), the light the planet gets from it (the
+   * Earth's sunlight 1), and the lot its face's fine shapes are drawn by. Left out: a star as the Sun.
+   */
+  star?: { lightSun: number; teffK: number; S: number; seed: number };
 }
 
 /**
@@ -141,6 +154,7 @@ export function inventedWorld(s: InventedSpec): World {
     return [d * Math.cos(l), d * Math.sin(l), 0];
   };
   const tilt = Math.max(0, Math.min(180, s.tiltDeg));
+  const star = s.star ?? { lightSun: 1, teffK: SUN_TEFF, S: 1 / Math.max(1e-6, s.au * s.au), seed: 1 };
   const axes = (jdTT: number): Axes => {
     if (!s.locked) return iauAxes(90, 90 - tilt, (360 * 24 * (jdTT - 2451545)) / Math.max(0.01, s.dayHours));
     // (Locked: turned so that its star stands over longitude 0.)
@@ -151,6 +165,9 @@ export function inventedWorld(s: InventedSpec): World {
     id: 'invented', name: s.name, R: s.R, gravity: 9.81 * Math.max(0.01, s.gravityEarth || 1), kind: 0, picture: null, ring: null, air: inventedAir(s.pressureBar, s.gravityEarth, s.scaleHeightKm),
     exposure: 5.5, saturation: 1, moon: false,
     axes, sun: sunAt,
+    // (D1001) Its star's size from its light and temperature (the model's own size for it disagrees with them, D1000).
+    star: { R: starRadiusKm(star.lightSun, star.teffK), teffK: star.teffK, lightSun: star.lightSun, seed: star.seed },
+    light: () => star.S,
   };
 }
 

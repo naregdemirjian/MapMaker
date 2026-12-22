@@ -3,10 +3,10 @@
 // speed and pictures. The globe is drawn by its own bundle (src/globe3d/), loaded the first time the view is chosen;
 // these only set and show (globe-state.ts).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, presetsFor, lampLit, type GlobeSettings, type Stats } from '../../globe3d/settings.ts';
+import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MARKS, lightText, presetsFor, lampLit, type GlobeSettings, type Stats, type CameraKind } from '../../globe3d/settings.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
-import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand } from '../globe-state.ts';
+import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
 import type { Reach } from '../../globe3d/far.ts';
@@ -14,6 +14,8 @@ import { globeReach } from '../../domain/links.ts';
 import { ResetButton } from '../shell/Reset.tsx';
 import { QuietMenu, QuietViews, mapCalm } from './QuietMenu.tsx';
 import { Icon } from './Icon.tsx';
+import { countriesOf, mapHere, onGround } from '../plan/ground.ts';
+import { usePlanPart } from '../plan/plan.ts';
 import { useMapBox, useSides } from '../plan/turn.ts';
 import { cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp, planFrame } from '../plan/map-hand.ts';
 import { globePicture } from '../plan/picture.ts';
@@ -187,7 +189,10 @@ export function GlobePanel() {
   );
 }
 
-/** (D671) The plan on the globe: written and drawn on as on the flat map, the same places on both; faint while working, where that is asked for. */
+/**
+ * (D671) The plan on the globe: written and drawn on as on the flat map, the same places on both; faint while working,
+ * where that is asked for. (D672) Borders are drawn on the flat map; the note's are seen here.
+ */
 function GlobePlan({ at, draws }: { at: { left: number; top: number }; draws: boolean }) {
   const plan = useSides().on, guide = useGuiding(), on = draws && (plan || guide), seen = useGlobeSeen(on), me = useRef(null);
   const pic = seen && globePicture(seen.at, seen.W, seen.H, seen.k, seen.at.key);
@@ -198,6 +203,10 @@ function GlobePlan({ at, draws }: { at: { left: number; top: number }; draws: bo
   }, [on, plan]);
   useLayoutEffect(() => { planFrame(on && plan && pic ? { pic, moves: 'turns' } : null, me); });
   useEffect(() => () => planFrame(null, me), []);
+  const map = usePlanPart(mapHere), [, again] = useState(0), noted = on && plan ? countriesOf(map) : null;
+  useEffect(() => onGround(() => again((n) => n + 1)), []);
+  useEffect(() => { globePlanned(noted && { key: `plan-${noted.world.revision}`, world: noted.world, engine: noted.engine, plan: { layer: noted.map.layer, borders: noted.borders() } }); }, [noted]);
+  useEffect(() => () => globePlanned(null), []);
   return pic && <div className="globe-plan" style={{ ...at, width: pic.width, height: pic.height }}><PlanOnMap pic={pic} w={pic.width} h={pic.height} /><PlanGuide pic={pic} w={pic.width} h={pic.height} /></div>;
 }
 
@@ -327,16 +336,24 @@ function Section({ title, children, check }: { title: string; children?: ReactNo
 const pct = (v: number) => `${Math.round(v * 100)} %`;
 const times = (v: number) => `× ${v.toFixed(2).replace(/\.?0+$/, '')}`;
 const stops = (v: number) => (v === 0 ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`);
+/** (D1001) What each camera does, in a line under the choice. */
+const CAMERA_LINES: Record<CameraKind, string> = {
+  eye: 'The light as it truly is, to an eye used to it: dazzling close to a great star, a little dim far out. In the dark the eye opens.',
+  true: 'One fixed setting, as a camera’s. Set for the Earth by day, a world close to a great star is burnt out white and one far out nearly black.',
+  visible: 'Every world lit alike, as before: for reading the map.',
+};
 
 /** How the globe looks. */
 export function GlobeLookPanel() {
-  const { settings: s, map, invented, looks, scope } = useGlobe();
+  const { settings: s, map, invented, looks, scope, stats } = useGlobe();
   const d = DEFAULT_SETTINGS;
   const set = (patch: Partial<GlobeSettings>) => setGlobe(patch);
   const atDefault = (Object.keys(d) as Array<keyof GlobeSettings>).every((k) => k === 'time' || k === 'speed' || k === 'quality' || k === 'world' || s[k] === d[k]);
   const onMap = s.mapLook !== 'photo';
   const earth = s.world === 'earth', own = s.world === 'invented';
   const hasAir = own ? invented.air : GLOBE_WORLDS.find((w) => w.id === s.world)?.air ?? true;
+  // (D1001) The looks lit by a lamp (the map as drawn, the atlas, glass) have no star's light to set a camera for.
+  const lamp = (earth || own) && lampLit(s.mapLook), light = stats ? lightText(stats.light) : '';
   return (
     <div className="globe-settings" data-testid="globe-look">
       {/* (D439) A planet map's globe is its own world; a solar system's shows one of its planets, chosen here. */}
@@ -386,6 +403,21 @@ export function GlobeLookPanel() {
         {earth && <Check label="The Moon" value={s.moon} onChange={(v) => set({ moon: v })} testId="globe-moon" hint="The Moon where it really is for the date, lit by the Sun" />}
       </Section>
       <Section title="The camera">
+        {/* (D1001) Light in true amounts: the camera chosen, how bright it truly is there, and the star's glare. */}
+        <div className="globe-marks" role="group" aria-label="How the camera takes the light">
+          {CAMERAS.map((c) => <button key={c.id} className={`small ${!lamp && s.camera === c.id ? 'on' : ''}`} aria-pressed={!lamp && s.camera === c.id} disabled={lamp} title={c.hint} onClick={() => set({ camera: c.id })} data-testid={`globe-camera-${c.id}`}>{c.name}</button>)}
+        </div>
+        <div className="muted" data-testid="globe-camera-note">{lamp ? 'Shown as Map, Atlas or Glass, the globe is lit by a lamp. Choose Photo with “Shown as” over the globe for its star’s own light.' : CAMERA_LINES[s.camera]}</div>
+        {light && <div className="muted globe-light-here" data-testid="globe-light-here">{light}</div>}
+        {!lamp && s.camera === 'true' && <>
+          <Range label="Setting" value={s.trueStops} def={d.trueStops} min={TRUE_STOPS.min} max={TRUE_STOPS.max} step={0.5} format={stops} onChange={(v) => set({ trueStops: v })} testId="globe-true-stops" hint="The camera’s one setting, in stops from the setting for the Earth by day (each stop lets in twice the light)" />
+          <div className="globe-marks" role="group" aria-label="Settings by name">
+            {TRUE_MARKS.map((m) => <button key={m.id} className={`small ${s.trueStops === m.stops ? 'on' : ''}`} title={m.hint} onClick={() => set({ trueStops: m.stops })} data-testid={`globe-true-mark-${m.id}`}>{m.name}</button>)}
+          </div>
+        </>}
+        {!lamp && s.camera === 'eye' && <Check label="Stars and city lights as faint as they truly are" value={s.trueSky} onChange={(v) => set({ trueSky: v })} testId="globe-true-sky" hint="Off: the stars and the lights at night always show, as before. On: they show only when the eye has opened in the dark, as for an eye in space" />}
+        {!lamp && s.camera !== 'visible' && <Range label="Glare" value={s.glare} def={d.glare} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ glare: v })} testId="globe-glare" hint="The star’s glare, as bright as the star truly is there: a burnt-out middle, a soft veil, thin streaks. 0: none" />}
+        {own && <Check label="The star’s grain and spots" value={s.starFace} onChange={(v) => set({ starFace: v })} testId="globe-star-face" hint="The fine shapes on your star’s face (drawn by lot, the same for a star always). Off: its face plain, darker toward its edge" />}
         <Range label="Exposure" value={s.exposure} def={d.exposure} min={-3} max={3} step={0.1} format={stops} onChange={(v) => set({ exposure: v })} testId="globe-exposure" hint="Brighter or darker, in stops (each doubles the light)" />
         <Range label="Glow" value={s.glow} def={d.glow} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ glow: v })} testId="globe-glow" hint="The soft glow around bright things, as in a camera's lens" />
         <Range label="Grain" value={s.grain} def={d.grain} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ grain: v })} testId="globe-grain" hint="A camera's fine speckle over the picture" />

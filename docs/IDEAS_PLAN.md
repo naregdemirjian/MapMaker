@@ -1,4 +1,4 @@
-# Ideas: Plan mode (D662, part 3: being built, all but borders on star maps is in, D666 to D671), the sketchbook (D661) and the plan (D660), neither built
+# Ideas: Plan mode (D662, part 3: built, D666 to D672), the sketchbook (D661) and the plan (D660), neither built
 
 **Read part 3 first (at the end, D662): Plan mode, the other side of the same window. It is the one to build.** Part 2
 (D661, a sketchbook) is replaced by it: the user did not want its look (paper, pencils, handwriting) nor drawing as its

@@ -11,10 +11,12 @@ import { sculptOf } from '../world-model/world-settings.ts';
 import { FIELD_TYPES, daysBetween, distanceBearing, fieldLayerStyleOf, fieldSourceOf, lifespan, sourceReach, sourceValue, strengthAt, type FieldSource, type FieldType } from './fields.ts';
 import { DISASTERS, dangerZones, isDisasterId, lookChecked, nuclearRings, planDisaster, type DisasterId, type DisasterLook } from './disasters.ts';
 import { signSize, staysAt } from './disaster-looks.ts';
+import { setStrikes, setYields, strikeAt, type DisasterSet } from './disaster-sets.ts';
 
 /** What each source of a disaster carries: which disaster, what was asked for, and which of its conditions this is. */
 /** (`own`: its event was made for it, not one being recorded when it was placed.) */
-export interface DisasterTag { id: string; kind: DisasterId; size: number; windDeg: number; look?: DisasterLook; part: number; crater?: string; own?: true }
+/** (`set`, D13002: many at once with a brush, one thing: the yields its strikes run from and to; its recipe is its first condition's.) */
+export interface DisasterTag { id: string; kind: DisasterId; size: number; windDeg: number; look?: DisasterLook; part: number; crater?: string; own?: true; set?: { least: number; most: number } }
 
 /** The tag in a source's stored style, checked (null: a loose source). */
 export function disasterTagOf(styleJson: string | undefined): DisasterTag | null {
@@ -28,7 +30,12 @@ export function disasterTagOf(styleJson: string | undefined): DisasterTag | null
     part: typeof d.part === 'number' && d.part >= 0 ? Math.round(d.part) : 0,
     ...(typeof d.crater === 'string' && d.crater ? { crater: d.crater } : {}),
     ...(d.own === true ? { own: true as const } : {}),
+    ...(setTag(d.set) ? { set: setTag(d.set)! } : {}),
   };
+}
+function setTag(v: unknown): { least: number; most: number } | null {
+  const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
+  return o && typeof o.least === 'number' && typeof o.most === 'number' && o.least > 0 && o.most >= o.least ? { least: o.least, most: o.most } : null;
 }
 
 /** One of a disaster's conditions: its source, where it is kept, and whether it is shown. */
@@ -45,6 +52,8 @@ export interface DisasterThing {
   at: [number, number]; t: Instant | null;
   crater: string | null;
   parts: DisasterPart[];
+  /** (D13002) Many strikes brushed at once, as one thing: their recipe and yields (`disaster-sets.ts`). Absent: a single disaster. */
+  set?: DisasterSet;
 }
 
 interface ShapeIntentLike { op?: string; feature?: string; parts?: number[][] }
@@ -63,6 +72,9 @@ const TEMPLATE_PARTS: Array<{ kind: DisasterId; name: string; parts: string[] }>
 });
 /** More loose sources named like a disaster's than this (missile salvos of thousands): none are gathered into things. */
 const MOST_GATHERED = 5000;
+/** (D13002) How a brushed set of nuclear strikes is named ("1,000 × nuclear strike (100 kt to 5 Mt)"), and its conditions in order. */
+const KEPT_SET = /^[\d,]+ × nuclear strike \(.*\)$/;
+const SET_PARTS = ['blast', 'firestorm', 'fallout'];
 const round = (v: number, digits: number) => { const k = 10 ** digits; return Math.round(v * k) / k; };
 /** The size a disaster placed before D363 was asked for, from its first condition (the templates' rules of size, the other way round). */
 function sizeFrom(kind: DisasterId, first: FieldSource): number {
@@ -85,6 +97,7 @@ export function disasterThings(world: World): Map<string, DisasterThing> {
   const things = new Map<string, DisasterThing>();
   const layers = new Map(world.rows('layer').filter((l) => l.kind === 'field').map((l) => [l.id, l]));
   const byFeature = new Map<string, { thing: DisasterThing; part: DisasterPart }>();
+  const setTags = new Map<string, { least: number; most: number }>();
   if (layers.size) for (const f of world.rows('feature')) {
     const layer = layers.get(f.layer_id);
     if (!layer) continue;
@@ -95,6 +108,7 @@ export function disasterThings(world: World): Map<string, DisasterThing> {
     if (!thing) {
       thing = { id: tag.id, kind: tag.kind, size: tag.size, windDeg: tag.windDeg, look: tag.look ?? null, name: planDisaster(tag.kind, tag.size, tag.windDeg, tag.look).name, spaceId: layer.space_id, eventId: null, ownEvent: tag.own === true, at: [0, 0], t: null, crater: tag.crater ?? null, parts: [] };
       things.set(tag.id, thing);
+      if (tag.set) setTags.set(tag.id, tag.set);
     }
     const part: DisasterPart = { featureId: f.id, effectId: null, layerId: layer.id, type, part: tag.part, name: f.name.replace(/^[^:]*:\s*/, ''), source: fieldSourceOf(parseJSON<{ source?: unknown }>(f.style, {}).source, type) };
     thing.parts.push(part);
@@ -104,11 +118,15 @@ export function disasterThings(world: World): Map<string, DisasterThing> {
   // placed in the same event at the same place and moment. Each is a thing of its own from then on: the first change
   // made to it writes its tags.
   const loose = new Map<string, { kind: DisasterId; part: number; type: FieldType; layerId: string; spaceId: string; name: string; style: string }>();
+  const looseSets = new Map<string, { part: number; type: FieldType; layerId: string; spaceId: string; name: string; prefix: string; style: string }>();
+  const gatheredSets = new Map<string, Array<{ featureId: string; effectId: string; eventId: string; at: [number, number]; t: Instant | null }>>();
   if (layers.size) {
     for (const f of world.rows('feature')) {
       const layer = layers.get(f.layer_id);
       if (!layer || byFeature.has(f.id)) continue;
       const colon = f.name.indexOf(': ');
+      // (D13002) Many nuclear strikes brushed at once before sets were things: gathered below, by their names.
+      if (colon > 0 && f.style.includes('"scatter"')) { const part = KEPT_SET.test(f.name.slice(0, colon)) ? SET_PARTS.indexOf(f.name.slice(colon + 2)) : -1; if (part >= 0) looseSets.set(f.id, { part, type: fieldLayerStyleOf(layer.style).type, layerId: layer.id, spaceId: layer.space_id, name: f.name.slice(colon + 2), prefix: f.name.slice(0, colon), style: f.style }); continue; }
       if (colon < 0 || f.style.includes('"scatter"')) continue;
       const tpl = TEMPLATE_PARTS.find((t) => f.name.startsWith(t.name) && t.name.length === colon);
       const part = tpl ? tpl.parts.indexOf(f.name.slice(colon + 2)) : -1;
@@ -118,12 +136,22 @@ export function disasterThings(world: World): Map<string, DisasterThing> {
     }
   }
   const gathered = new Map<string, Array<{ featureId: string; effectId: string; eventId: string; at: [number, number]; t: Instant | null }>>();
-  if (things.size || loose.size) {
+  if (things.size || loose.size || looseSets.size) {
     // Where and when: from the shapes of its sources (the first of each); its event its own when it holds nothing else.
     const others = new Set<string>(), seen = new Set<string>();
     for (const ef of world.rows('effect')) {
       const fid = ef.kind === 'shape' && ef.layer_id && layers.has(ef.layer_id) ? featureOfIntent(ef.intent) : null;
       const hit = fid ? byFeature.get(fid) : undefined;
+      if (fid && !hit && looseSets.has(fid)) {
+        if (seen.has(fid)) continue;
+        seen.add(fid);
+        const intent = parseJSON<ShapeIntentLike | null>(ef.intent, null), p = intent?.parts?.[0], ev = world.get('event', ef.event_id), l = looseSets.get(fid)!;
+        if (!p || p.length < 2) continue;
+        const key = `${l.spaceId}|${ef.event_id}|${ef.at_day ?? ''}|${ef.at_ms ?? ''}|${p[0]}|${p[1]}|${l.prefix}`;
+        const t = ef.at_day !== null && ef.at_day !== undefined ? fromStore(ef.at_day, ef.at_ms ?? 0) : ev ? fromStore(ev.start_day, ev.start_ms) : null;
+        (gatheredSets.get(key) ?? gatheredSets.set(key, []).get(key)!).push({ featureId: fid, effectId: ef.id, eventId: ef.event_id, at: [p[0], p[1]], t });
+        continue;
+      }
       if (fid && !hit && loose.has(fid)) {
         if (seen.has(fid)) continue;
         seen.add(fid);
@@ -169,6 +197,27 @@ export function disasterThings(world: World): Map<string, DisasterThing> {
       const id = `old:${first.featureId}`;
       things.set(id, { id, kind: l0.kind, size, windDeg, look, name, spaceId: l0.spaceId, eventId: group[0].eventId, ownEvent: !!ev && ev.name.startsWith(`${tpl.name} (`), at: group[0].at, t: group[0].t, crater, parts });
     }
+    // (D13002) Sets kept from before: one thing for each group that has its blast (its recipe is read from it) and no
+    // condition twice. No look named: drawn as before, by its conditions, until it is given one.
+    for (const group of gatheredSets.values()) {
+      const l0 = looseSets.get(group[0].featureId)!;
+      const parts = group.map((g) => { const l = looseSets.get(g.featureId)!; return { featureId: g.featureId, effectId: g.effectId, layerId: l.layerId, type: l.type, part: l.part, name: l.name, source: fieldSourceOf(parseJSON<{ source?: unknown }>(l.style, {}).source, l.type) } as DisasterPart; });
+      const first = parts.find((p) => p.part === 0);
+      if (!first || !first.source.scatter || new Set(parts.map((p) => p.part)).size !== parts.length) { for (const g of group) others.add(g.eventId); continue; }
+      const blown = parts.find((p) => p.part === 2), ev = world.get('event', group[0].eventId);
+      const look: DisasterLook | null = first.source.form === 2 ? { ground: first.source.ground ?? 'all', wind: blown && blown.source.shape !== 'plume' ? 'none' : 'steady' } : null;
+      const id = `old:set:${first.featureId}`;
+      things.set(id, { id, kind: 'nuclear', size: sizeFrom('nuclear', first.source), windDeg: blown ? blown.source.windDeg : 90, look, name: l0.prefix, spaceId: l0.spaceId, eventId: group[0].eventId, ownEvent: !!ev && ev.name.toLowerCase() === l0.prefix.toLowerCase(), at: group[0].at, t: group[0].t, crater: null, parts });
+    }
+    // (D13002) A set is told by its first condition's recipe; its name is its event's, not a single strike's.
+    for (const th of things.values()) {
+      const first = th.kind === 'nuclear' ? th.parts.find((p) => p.part === 0) : undefined, sc = first?.source.scatter;
+      if (!first || !sc) continue;
+      const [least, most] = setTags.has(th.id) ? [setTags.get(th.id)!.least, setTags.get(th.id)!.most] : setYields(first.source.radiusKm, sc.reach);
+      th.set = { scatter: sc, count: sc.count, least, most };
+      const f = world.get('feature', first.featureId), colon = f ? f.name.indexOf(': ') : -1;
+      if (f && colon > 0) th.name = f.name.slice(0, colon);
+    }
     const perEvent = new Map<string, number>();
     for (const th of things.values()) if (th.eventId) perEvent.set(th.eventId, (perEvent.get(th.eventId) ?? 0) + 1);
     for (const th of things.values()) {
@@ -200,6 +249,15 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
   let best: string | null = null, bestD = Infinity;
   for (const th of disasterThings(world).values()) {
     if (th.spaceId !== spaceId || !th.t || compare(th.t, t) > 0) continue;
+    // (D13002) A set: the nearest of its strikes that has struck, pressed on its sign, its burnt ground or within its
+    // outer ring (one kept from before: on its blast).
+    if (th.set) {
+      const s = setStrikes(th.set), age0 = daysBetween(th.t, t), look = th.look, a = look?.appearance, burst = look?.burst ?? 'air';
+      const reach = (j: number) => (!a ? Math.max(nearKm, 0.9 * Math.cbrt(s.kt[j])) : a === 'symbol' ? (nearKm * signSize(look!.style, s.kt[j])) / 20 : Math.max(nearKm, a === 'rings' ? nuclearRings(s.kt[j], burst)[0].km : burntKm(s.kt[j], burst)));
+      const at = strikeAt(s, lon, lat, reach, (j) => age0 >= s.delay[j] && (!a || staysAt(look!.style, age0 - s.delay[j]) > 0), radiusKm);
+      if (at && at.km < bestD) { best = th.id; bestD = at.km; }
+      continue;
+    }
     const [d, b] = distanceBearing(th.at, [lon, lat], radiusKm), age = daysBetween(th.t, t);
     // (Drawn as map rings, D364: anywhere within its outer ring.)
     let hit = d <= nearKm || (th.kind === 'nuclear' && !!th.look?.rings && d <= nuclearRings(th.size, th.look.burst ?? 'air')[0].km);
@@ -233,6 +291,8 @@ export const burntKm = (kt: number, burst: 'air' | 'ground') => 1.3 * nuclearRin
 export function strikesOn(world: World, spaceId: string): DisasterThing[] {
   return [...disasterThings(world).values()].filter((th) => th.kind === 'nuclear' && th.spaceId === spaceId && !th.look?.flat);
 }
+/** How many strikes things are in all (D13002: a set counts as many as it holds). */
+export const strikeCount = (things: Iterable<DisasterThing>) => { let n = 0; for (const th of things) n += th.set ? th.set.count : 1; return n; };
 
 /** How long, in words (hours, days, months, years). */
 export function spanText(days: number): string {

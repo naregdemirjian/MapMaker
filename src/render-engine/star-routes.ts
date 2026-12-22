@@ -250,6 +250,14 @@ export interface RouteDrawing {
  * each was drawn, for picking.
  */
 export function drawRoutes(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawing): DrawnRoute[] {
+  // (D6004) A look chooses how routes are drawn (`routes.kind`): another drawing is one more case here.
+  switch (d.look.kind('routes')) {
+    case 'lines': default: return drawRouteLines(ctx, view, d);
+  }
+}
+
+/** The routes of the classic looks (`routes.kind`: lines), as drawRoutes describes them. */
+function drawRouteLines(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawing): DrawnRoute[] {
   const out: DrawnRoute[] = [];
   const u = view.unit;
   ctx.save();
@@ -803,6 +811,17 @@ const LEGEND_TEXT = 15;
 export function scaleBarReach(unit: number, size: number, margin: number): number {
   const text = LEGEND_TEXT * unit * size, pad = 12 * unit * size;
   return margin * unit + text * 1.6 + 10 * unit + pad * 1.4;
+}
+
+/**
+ * (D6004) The frame round the whole picture that a look chooses (`frame.kind`): none in the classic looks.
+ * Drawn in the frame itself, just before the furniture, which a frame builds on and does not double.
+ * Another frame is one more case here.
+ */
+export function drawFrame(_ctx: CanvasRenderingContext2D, _view: View, f: Furniture): void {
+  switch (f.look.kind('frame')) {
+    case 'none': default: return;
+  }
 }
 
 /**

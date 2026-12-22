@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 // (D482) The map follows the view as it moves: the joined store tells only the map (useLive) while it moves.
 import { useLive as useStore, store, type MeasureEnd } from '../store.ts';
 import { controlsKey } from '../keys.ts';
@@ -20,7 +20,7 @@ import { isPower } from '../../star-borders/settings.ts';
 import { insideRings, type Ring } from '../../star-borders/grid.ts';
 import { powersOf, powerKeys, deleteNow } from './StarPanels.tsx';
 import { BASE_EVENT_ID } from '../../world-model/schema.ts';
-import type { PassName } from '../../render-engine/map-renderer.ts';
+import type { PassName, RenderOptions } from '../../render-engine/map-renderer.ts';
 import { DEFAULT_STAR_STYLE as DEFAULT_STYLE, STAR_PASSES as ALL_PASSES } from '../../render-engine/star-map-renderer.ts';
 import { processLasso, densify, orientInteriorLeft, signedArea, splitLoops, type Pt, dedupe } from '../../render-engine/stroke.ts';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
@@ -40,7 +40,9 @@ import { wheelPixels, turnBy, touchpadOn } from '../gestures.ts';
 import { uiFont } from '../ui-font.ts';
 import { Icon } from '../components/Icon.tsx';
 import { useMapBox, useSides } from '../plan/turn.ts';
-import { asksMenu, cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp, planFrame } from '../plan/map-hand.ts';
+import { countriesOf, mapHere } from '../plan/ground.ts';
+import { asksMenu, cursorNow, handDown, handLeaves, handMenu, handMove, handStops, handUp, planFrame, useHand } from '../plan/map-hand.ts';
+import { planNow, usePlanPart } from '../plan/plan.ts';
 import { mapPicture, shotPicture } from '../plan/picture.ts';
 import { PlanOnMap } from '../plan/PlanOnMap.tsx';
 import { PlanGuide } from '../plan/PlanGuide.tsx';
@@ -146,9 +148,11 @@ export function MapView() {
   const camera: Camera = shot ? (s.presentCamera ?? cameraAt(shot, s.shotFrame)) : s.camera;
   const view: View = shot ? makeView(camera, frame.w, frame.h) : widerView(makeView(camera, fw, fh), { left, top, right: size.w - fw - left, bottom: mapH - fh - top });
   const time = shot ? timeAt(shot, s.shotFrame) : s.time;
-  // (D671) In Plan the map, or the shot's picture, is written and drawn on (not the Timeline's small one).
+  // (D671) In Plan the map, or the shot's picture, is written and drawn on (not the Timeline's small one); (D672) it shows the
+  // powers of the note in hand where that has changed them.
   const canPlan = s.pageNow() !== 'timeline', planDraws = plan && canPlan, planPic = shot ? shotPicture(frame, s.shotId!) : mapPicture(view);
-  useLayoutEffect(() => { planFrame(planDraws ? { pic: planPic, moves: shot ? 'still' : in3D(camera) ? 'turns' : undefined } : null, canvasRef); });
+  const writtenName = useHand((h) => (h.box?.kind === 'name' ? h.box.id : null));
+  usePlanPart(mapHere);
   useEffect(() => () => planFrame(null, canvasRef), []);
   // (D6000) In 3D, what lies on the map may be shown from the last sheets drawn while the view moves; a calm frame follows.
   const drawnFor = useRef<Camera | null>(null), calm = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -171,27 +175,31 @@ export function MapView() {
     const moving = !!view.deep && ((!!drawnFor.current && drawnFor.current !== camera) || (!!shot && s.playing));
     drawnFor.current = camera;
     clearTimeout(calm.current);
+    let opts: RenderOptions | undefined;
     try {
       if (shot) {
-        // A shot is drawn exactly as it is exported: its layers, look and cues for this frame.
+        // A shot is drawn exactly as it is exported: its layers, look and cues for this frame, on its own timeline.
         const plan = shotFrame(s.world, shot, s.shotFrame, shotPasses(shot, ALL_PASSES, shot.transparent), shot.transparent);
-        s.renderer.render(ctx, view, s.world, s.engine, s.spaceId, time, moving ? { ...plan.opts, moving } : plan.opts);
+        s.renderer.render(ctx, view, s.world, s.engineFor(shot.branch), s.spaceId, time, moving ? { ...plan.opts, moving } : plan.opts);
       } else {
         const layers = s.world.all('layer').filter((l) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).sort((a, b) => a.sort_order - b.sort_order).map((l) => l.id);
         const picked = s.selection?.kind === 'handle' || s.selection?.kind === 'treaty' ? s.selection.id : null;
-        s.renderer.render(ctx, view, s.world, s.engine, s.spaceId, time, {
+        const planned = planDraws ? countriesOf(mapHere(planNow())) : null;
+        opts = {
           passes: new Set<PassName>(ALL_PASSES.filter((p) => p !== 'callouts')), transparent: false, layerIds: layers, basemap,
           showHiddenStars: starsMode && s.showHiddenStars, referenceBorders: s.referenceBorders,
-          borderPreview: s.borderPreview, borderAids: territoryMode ? { selected: picked } : null,
-          borderPlan: s.planView,
+          borderPreview: s.borderPreview, borderAids: territoryMode && !plan ? { selected: picked } : null,
+          borderPlan: planDraws ? null : s.planView,
           borderGhost: s.starCompare.ghost ? s.starCompare.at : null,
           borderCompare: s.starCompare.gains && s.starCompare.at ? { since: s.starCompare.at, power: s.selection?.kind === 'entity' && isPower(s.world.get('entity', s.selection.id)) ? s.selection.id : null } : null,
-          lookPreview: s.lookPreview, moving,
-        });
+          lookPreview: s.lookPreview, moving, plan: planned && { layer: planned.map.layer, borders: planned.borders() }, naming: planDraws ? writtenName : null,
+        };
+        s.renderer.render(ctx, view, planned?.world ?? s.world, planned?.engine ?? s.engine, s.spaceId, time, opts);
       }
     } catch (e) {
       console.error(e);
     }
+    planFrame(planDraws ? { pic: planPic, ...(shot ? { moves: 'still' } : { view, opts, moves: in3D(camera) ? 'turns' : undefined }) } : null, canvasRef);
     if (moving && s.renderer.stars.lastApproximate) calm.current = setTimeout(() => force((n) => n + 1), 160);
     if (shot) {
       drawOverlays(ctx, frame.w, frame.h, overlaysAt(shot, s.shotFrame, time, undefined, undefined, s.pageNow() === 'shots' && !s.playing), frame.w / 1920, DEFAULT_STYLE.font);

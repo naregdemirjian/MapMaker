@@ -160,7 +160,7 @@ size with this kit; type check, `npm test`, build; a decision entry; joined into
 
 | Step | After it you see | Ideas | Sessions |
 |---|---|---|---|
-| 1. Light | the star as it is; true light; the camera's three ways; glare | 1 to 4 | 2 |
+| 1. Light (**built**, D1001 to D1005) | the star as it is; true light; the camera's three ways; glare | 1 to 4 | 1 |
 | 2. Heat | hot worlds glow | 8 | 1 |
 | 3. Clouds and air | clouds of the planet's own weather, moving; air by its makeup; the day's edge | 9 to 13 | 3 |
 | 4. Our own sky | NASA's and ESA's picture gone | 20 | 1 |
@@ -179,6 +179,14 @@ For the sub-sessions:
    the scene, so that half floats (65,504) hold. *As the eye*: metered from the picture (its smallest copy) and
    eased; it replaces the Sun filter of D446, which greys a star that fills the view. The Sun's photograph stays
    for the Sun; other stars get a face drawn by rule. The Earth's frame must come out as before (a test).
+   **Built (22 December; D1001 to D1005; pictures in `step1/`).** Departures: white is the Sun's 5,772 K, not 6,500
+   (the Sun stays white); the eye gets used to nine tenths of the light and half the star's colour; the glare is
+   worked out in the last pass for a star small in the picture, and a star that fills the picture has a glow along
+   its edge instead; the eye still closes for a star through a long lens, as D446's filter did, and no longer in
+   an ordinary view; the sky's stars are never dimmer than before unless the user asks for their true light;
+   the eye does not open to the dark where the solar system's map shows; under Everything visible an invented
+   planet shows its own star too (a large one's face and halo as under the eye, and no Sun filter); no corona of
+   an invented star; a planet with two stars is lit by the main one (step 5). One sub-session, not two.
 2. **Heat.** The ground's temperature by day and night (`climate/diurnal.ts`, the climate's months) and its molten
    ground (the cover) as one small picture; its light as a black body's (`1.38e6·exp(−25,924/T)` of the picture's
    units, colour by Wien: in the trial). Molten ground reflects as dark rock. A setting for its strength.
@@ -230,6 +238,7 @@ For the sub-sessions:
 ## Where things are
 
 - `today/`: the globe today. `aim/`: the trials. `sheets/`: both side by side, with captions.
+- `step1/`: step 1 as built: `sheets/` (before left, now right), `today/` and `now/` (single pictures).
 - `kit/planet.mjs`: makes a planet in the Planet Studio and photographs its globe (`node kit/planet.mjs <out> <port>
   <name> <preset or -> '<sliders>'`); `kit/own.mjs`: a solar system of one's own; `kit/planet-aim.mjs` with
   `kit/trial.diff`: the same in a scratch copy with the trial in it; `kit/make_sky.py`: the sky; `kit/sheets.py`:

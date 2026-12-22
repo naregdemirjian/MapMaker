@@ -17,7 +17,7 @@ const dir = process.argv[2], out = process.argv[3];
 const W = 8192, H = 4096;
 const f = (name: string) => new Uint8Array(readFileSync(join(dir, name)));
 const kinds = ['rain', 'mixed', 'conif', 'woodsav', 'sav', 'shrub', 'grass', 'wet', 'crop', 'mosaic'] as const;
-const K = kinds.map((k) => f(`${k}.u8`)), plants = f('plants.u8'), ice = f('ice.u8'), bare = f('bare.rgb');
+const K = kinds.map((k) => f(`${k}.u8`)), plants = f('plants.u8'), year = f('year.u8'), ice = f('ice.u8'), bare = f('bare.rgb');
 const grid = await decodeTerrain(new Uint8Array(readFileSync('data/terrain/earth-4096.bin')), (z) => new Uint8Array(inflateSync(z)));
 const ss = (x: number, lo: number, hi: number) => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
 const px = new Uint8Array(W * H * 3), l = noLand(), c = [0, 0, 0];
@@ -26,7 +26,7 @@ for (let y = 0; y < H; y++) {
   const lat = 90 - ((y + 0.5) * 180) / H, gy = Math.min(grid.height - 1, Math.floor(((y + 0.5) * grid.height) / H));
   for (let x = 0; x < W; x++) {
     const i = y * W + x, h = grid.data[gy * grid.width + Math.min(grid.width - 1, Math.floor(((x + 0.5) * grid.width) / W))];
-    l.plants = plants[i] / 255;
+    l.plants = plants[i] / 255; l.year = year[i] / 255;
     for (let k = 0; k < kinds.length; k++) l[kinds[k]] = K[k][i] / 255;
     l.bareR = bare[3 * i] / 255; l.bareG = bare[3 * i + 1] / 255; l.bareB = bare[3 * i + 2] / 255;
     l.temp = roughTemp(lat, h);

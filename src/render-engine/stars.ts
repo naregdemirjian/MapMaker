@@ -238,6 +238,14 @@ function drawSpikes(ctx: CanvasRenderingContext2D, x: number, y: number, r: numb
 export type StarPart = 'all' | 'stalks' | 'glow' | 'body';
 
 export function drawStars(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'stalks' | 'depthFor'> & Partial<SlabSettings>, look: Look, marks: StarMarks | null = null, part: StarPart = 'all'): void {
+  // (D6004) A look chooses how its stars are drawn (`stars.kind`): another drawing is one more case here.
+  switch (look.kind('stars')) {
+    case 'dots': default: drawStarDots(ctx, view, stars, scene, cfg, look, marks, part);
+  }
+}
+
+/** The stars of the classic looks (`stars.kind`: dots), as drawStars describes them; the stalks too. */
+function drawStarDots(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'stalks' | 'depthFor'> & Partial<SlabSettings>, look: Look, marks: StarMarks | null, part: StarPart): void {
   const u = view.unit, pxPerLy = 1 / lightYearsPerPixel(view);
   const placed = place(view, stars, scene, look);
   const faint = look.num('stars.faint'), glowAll = look.num('stars.glow'), glowSize = look.num('stars.glowSize');

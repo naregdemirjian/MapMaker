@@ -391,9 +391,9 @@ export class Engine {
    * engine's world whose parcels were split further, never otherwise), except that who holds the parcels of `layer` on
    * `spaceId` is what `states` says, and the names are `nameAt`'s. For looking only; it never compiles anything itself, so
    * it is of use only while this engine's own history stays as it is. `kept`: what is worked out for the other layers, to
-   * be shared by the looks at one copy.
+   * be shared by the looks at one copy. (D672) `claims`: on a star map, who holds its stars; none of that is on the move.
    */
-  through(o: { world: World; spaceId: string; layer: string; states: () => Map<number, FaceState>; delta: (states: Map<number, FaceState>) => StateDelta | null; nameAt: (entity: string, t: Instant) => string | null | undefined; kept: EngineKept }): Engine {
+  through(o: { world: World; spaceId: string; layer: string; states: () => Map<number, FaceState>; delta: (states: Map<number, FaceState>) => StateDelta | null; nameAt: (entity: string, t: Instant) => string | null | undefined; kept: EngineKept; claims?: () => ClaimState }): Engine {
     this.ensure();
     const plan = Object.create(this) as Engine, stamp = ++Engine.serial, base = Engine.prototype;
     const here = (spaceId: string, layerId: string) => spaceId === o.spaceId && layerId === o.layer;
@@ -405,6 +405,10 @@ export class Engine {
       latest: (s: string, l: string, f: number, t: Instant, before?: Assignment) => (here(s, l) ? null : base.latest.call(plan, s, l, f, t, before)),
       valueAtPoint: (s: string, l: string, p: Vec3, t: Instant, inFace?: number) => (here(s, l) ? o.states().get(inFace ?? o.world.arrangement(s).locate(p))?.value ?? null : base.valueAtPoint.call(plan, s, l, p, t, inFace)),
       nameAt: (entity: string, t: Instant) => { const n = o.nameAt(entity, t); return n === undefined ? base.nameAt.call(plan, entity, t) : n; },
+      ...(o.claims ? {
+        claimState: (l: string, t: Instant, without?: string) => (l === o.layer ? o.claims!() : base.claimState.call(plan, l, t, without)),
+        claimChanges: (l: string) => (l === o.layer ? [] : base.claimChanges.call(plan, l)),
+      } : {}),
     };
     for (const [k, value] of Object.entries(own)) Object.defineProperty(plan, k, { value, writable: true, configurable: true });
     Object.defineProperty(plan, 'revision', { get: () => stamp });

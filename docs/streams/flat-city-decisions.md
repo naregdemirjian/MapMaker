@@ -253,3 +253,41 @@ near view), and a piece of a small live stroke close in took twice as long.
   scallops along the edge of a shade at 4 notches (the parent's fault 1) are in the heights: a sharp crest of made
   land sampled on cells wanders by a cell, and the smooth surface shows it truly. Less on land made since D8016.
   Only finer shape of the land itself would end it.
+
+## D8019: land made without straight crests (22 December 2026)
+
+The parent's look after D8016: in land made now a crest could run dead straight north-south for 45 cells, and from
+8 notches the shade was a plaid of soft north-south and east-west bands. In the heights, not the drawing.
+
+- **Cause** (the parent's reading, right): the noise by slopes (D8016) is exactly 0.5 at every corner of its grid
+  and near it along the grid's lines; ridged land has its crests where the noise is 0.5, so crests ran along the
+  grid, which lay along the cells.
+- **Mend**, in the noise and the ridges only (`noise`, `ridged` in `flat-ground.ts`): each noise grid is turned by
+  an angle of its seed's own (never near the cells' directions) and shifted, so no two octaves' grids lie alike; a
+  ridge is folded from two such noises together, so the 0.5 leaves the grid's lines; a crest is rounded over about
+  a cell (a knife edge sampled on cells wanders from cell to cell: the scallops of the parent's first look).
+- **What changes**: only land made from now on (starts, builders, rough brushes, Land and Sea edges); the same
+  variant number gives another land than before. **Kept maps are untouched.**
+- **Checked**: a plain shade a cell of the heights, before and after: no line along rows or columns. In the app
+  (`built/land-without-straight-crests.jpg`): Landscape 4 × 3 km at the parent's place, 4 notches, and Landscape
+  500 × 350 km, 8 notches; the Island; all three from afar as calm and coloured. By number (1,000 × 700 cells, two
+  seeds, three starts): lowest, highest, land's share the same to a few in 100; the spread up to a seventh wider.
+  1,789 tests pass.
+- **Met besides**: the 3D file's test asks that no face of the ground turns more than 60° from its corner's
+  direction on a town of 1 m cells; it holds for the test's land and for 6 of 7 other variants tried (all 5 before):
+  crests fold a little sharper in places now that they no longer lie along the grid. Shading of a 3D file only.
+
+## D8020: the Island start fits the map (22 December 2026)
+
+Met by the parent: the Island start ("Land in the middle, sea all round") measured its island by the map's width
+alone, so on a map wider than about 4 to 3 (the app's own Region of 500 × 350 km, 6 × 4, 20 × 14 km) the land ran
+off the top and bottom edges: land on 11.6 in 100 of the border cells.
+
+- **Mend** (the island's rule in `recipeHeights`): the island goes by the map's own shape (an oval on a map that is
+  not square, also on a tall one), a little larger (four tenths of the way across, for 0.36 of the width), and the
+  ground is drawn down towards the map's very edge, so the sea is all round whatever the coast's wandering does.
+- **Checked**: land on the border cells 0 in 100 on seven shapes (from 1,400 × 500 to 600 × 1,000 cells), three
+  seeds each; land half the map on all. In the app, whole maps (`built/island-fits-the-map.jpg`): 500 × 350 km,
+  6 × 4 km and a tall 300 × 450 km, the app's own seed and seed 7: sea all round, the coast wanders, the island
+  fills the map. Tests pass.
+- **What changes**: only an Island made from now on; kept maps are untouched.
