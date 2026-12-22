@@ -17,7 +17,7 @@ const dir = process.argv[2], out = process.argv[3];
 const W = 8192, H = 4096;
 const f = (name: string) => new Uint8Array(readFileSync(join(dir, name)));
 const kinds = ['rain', 'mixed', 'conif', 'woodsav', 'sav', 'shrub', 'grass', 'wet', 'crop', 'mosaic'] as const;
-const K = kinds.map((k) => f(`${k}.u8`)), plants = f('plants.u8'), year = f('year.u8'), ice = f('ice.u8'), bare = f('bare.rgb');
+const K = kinds.map((k) => f(`${k}.u8`)), plants = f('plants.u8'), year = f('year.u8'), ice = f('ice.u8'), glnear = f('glnear.u8'), bare = f('bare.rgb');
 const grid = await decodeTerrain(new Uint8Array(readFileSync('data/terrain/earth-4096.bin')), (z) => new Uint8Array(inflateSync(z)));
 const ss = (x: number, lo: number, hi: number) => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
 const px = new Uint8Array(W * H * 3), l = noLand(), c = [0, 0, 0];
@@ -31,7 +31,8 @@ for (let y = 0; y < H; y++) {
     l.bareR = bare[3 * i] / 255; l.bareG = bare[3 * i + 1] / 255; l.bareB = bare[3 * i + 2] / 255;
     l.temp = roughTemp(lat, h);
     // Lasting ice: shown from a small share on, so that the high ranges' glaciers read from afar; not where it is warm (salt pans).
-    l.snow = ss(ice[i] / 255, 0.06, 0.38) * (1 - ss(l.temp, 4, 10));
+    // (D4008) Ice counts only near mapped glaciers (and in the far north and south): salt lakes and lake ice classed as ice are none.
+    l.snow = ss((ice[i] / 255) * (glnear[i] / 255), 0.06, 0.38) * (1 - ss(l.temp, 4, 10));
     mapColour(l, c);
     px[3 * i] = Math.round(c[0] * 255); px[3 * i + 1] = Math.round(c[1] * 255); px[3 * i + 2] = Math.round(c[2] * 255);
     if (openPx && woodsPx && sharePx) {

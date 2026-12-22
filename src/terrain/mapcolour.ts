@@ -31,7 +31,7 @@ const hex = (s: string): RGB => [parseInt(s.slice(1, 3), 16) / 255, parseInt(s.s
 export const MAP_COLOURS = {
   rain: hex('#1d4a22'), mixed: hex('#3a5f2c'), conif: hex('#27473a'), woodsav: hex('#4d6330'), sav: hex('#787638'), shrub: hex('#857852'),
   grass: hex('#8a8550'), lushgrass: hex('#5f7a3a'), wet: hex('#48603a'), crop: hex('#64753a'), tundra: hex('#716f58'), rock: hex('#8b8478'),
-  snow: hex('#eceff3'), meadow: hex('#6c743c'), dryfield: hex('#878248'),
+  snow: hex('#eceff3'), meadow: hex('#6c743c'), dryfield: hex('#878248'), taiga: hex('#455746'), bog: hex('#5d6648'),
   /** The band of lightness (CIE L*) the bare ground's tone is brought into, and how much of its strength of colour is kept. */
   sandLow: 40, sandHigh: 67, chroma: 0.9,
 };
@@ -63,7 +63,7 @@ export const woodsShare = (l: LandAt): number => Math.min(1, l.rain + l.mixed + 
 
 /** The woods' own colour at a place, written into `out` from `o`. */
 export function woodsColour(l: LandAt, out: Float32Array | number[], o = 0): void {
-  const P = MAP_COLOURS, woods = l.rain + l.mixed + l.conif + 1e-3, mixedT = ss(l.temp, 19, 25) * 0.6, conifT = ss(l.temp, 8, 16) * 0.5;
+  const P = MAP_COLOURS, woods = l.rain + l.mixed + l.conif + 1e-3, mixedT = ss(l.temp, 19, 25) * 0.6, conifT = 0.3 + 0.35 * ss(l.temp, 2, 14); // (D4008: needle and leaf woods one family of green, differing gently)
   // (No woods to speak of: the leaf forest's colour, so that the picture of this colour stays even.)
   const none = 1 - Math.min(1, woods / 0.02);
   for (let q = 0; q < 3; q++) {
@@ -79,12 +79,15 @@ export function openColour(l: LandAt, out: Float32Array | number[], o = 0): void
   const lush = ss(dn, 0.35, 0.8), savT = ss(dn, 0.6, 0.95) * 0.6;
   // (D4007) Farmland: green where the fields are green most of the year, a dry field's tone (leaning to the ground's own) where they lie bare for much of it.
   const cropT = 0.2 + 0.8 * ss(dn * (l.year ?? 1), 0.28, 0.6);
+  // (D4008) The cold north: what the land cover calls savanna is thin needle woods on tundra, its wet ground bog.
+  const north = 1 - ss(l.temp, -2, 5);
   const wsum = l.sav + l.shrub + l.grass + l.wet + l.crop + l.mosaic + l.woodsav + 1e-3;
   const open = Math.min(1, wsum / 0.5), veg = ss(dn, 0.03, 0.5);
   for (let q = 0; q < 3; q++) {
     const steppe = P.grass[q] + (P.lushgrass[q] - P.grass[q]) * lush, dry = P.dryfield[q] + (ground[q] - P.dryfield[q]) * 0.45;
-    let low = (l.sav * (P.sav[q] + (P.woodsav[q] - P.sav[q]) * savT) + l.shrub * P.shrub[q] + l.grass * steppe + l.wet * P.wet[q]
-      + l.crop * (dry + (P.crop[q] - dry) * cropT) + l.mosaic * (dry + (P.crop[q] - dry) * cropT + (P.mixed[q] - P.crop[q]) * 0.35) + l.woodsav * P.woodsav[q]) / wsum;
+    const savC = P.sav[q] + (P.woodsav[q] - P.sav[q]) * savT, thinWoods = P.tundra[q] + (P.taiga[q] - P.tundra[q]) * 0.4;
+    let low = (l.sav * (savC + (thinWoods - savC) * north) + l.shrub * P.shrub[q] + l.grass * steppe + l.wet * (P.wet[q] + (P.bog[q] - P.wet[q]) * north)
+      + l.crop * (dry + (P.crop[q] - dry) * cropT) + l.mosaic * (dry + (P.crop[q] - dry) * cropT + (P.mixed[q] - P.crop[q]) * 0.35) + l.woodsav * (P.woodsav[q] + (P.taiga[q] - P.woodsav[q]) * north)) / wsum;
     low = steppe + (low - steppe) * open;
     low += (P.tundra[q] - low) * cold * 0.9;
     out[o + q] = ground[q] + (low - ground[q]) * veg;

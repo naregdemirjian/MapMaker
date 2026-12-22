@@ -1,4 +1,4 @@
-# The galaxy's new look: study and plan (22 December 2026)
+# The galaxy's new look: study and plan (22 and 23 December 2026, two rounds)
 
 Start with `PLAN.md`. Nothing here is in the app; nothing in the app was changed.
 
@@ -6,9 +6,10 @@ Start with `PLAN.md`. Nothing here is in the app; nothing in the app was changed
 
 | File | What |
 |---|---|
+| `r2-1-milky-way.jpg`, `r2-2-close.jpg`, `r2-3-edge-on.jpg`, `r2-4-kinds.jpg` | **Round 2's proof sheets** (the plan's pictures): the Milky Way whole and tilted beside today's and the reference; close beside M51 and M83; from the side; five kinds over their twins |
 | `today-why-it-fails.jpg` | Today's app (its own code) beside the reference and photographs; faults named |
 | `study-1-from-above.jpg`, `study-2-tilted-edge-kinds.jpg` | What real galaxies look like: pieces of 28 photographs, each with the fact it shows |
-| `proof-1-milky-way.jpg` | The new way: a Milky Way from above, 55°, 75°, edge on, beside today's, the reference, photographs |
+| `proof-1-milky-way.jpg` | Round 1 (a record; round 2's sheets replace them): the new way: a Milky Way from above, 55°, 75°, edge on, beside today's, the reference, photographs |
 | `proof-2-close.jpg` | Close in at full size: today, new, photographs |
 | `proof-3-kinds.jpg` | Five other kinds, each from above, tilted, from the side, beside a photograph |
 | `proof-4-turn.jpg` | The camera going round and over one galaxy |
@@ -39,6 +40,22 @@ Python 3 with numpy, scipy, numba, Pillow. Paths at the top of each script point
 
 `glx.py` the foundation, the stars, the photograph · `hist.py` the history · `r.py` one view · `sheet.py` sheets ·
 `t1.py`, `t2.py`, `trial.py`, `trial2.py` single trials.
+
+## Round 2's kit (`kit2/`)
+
+The same tools; scratch folder by `GLX_OUT` (galaxies and shots) and `GLX_PHOTOS`. Run inside `kit2/`.
+
+1. The app's Milky Way arms, from the repository's root:
+   `node --disable-warning=ExperimentalWarning docs/research/galaxy-look/kit2/export-arms.ts > docs/research/galaxy-look/kit2/mw-arms.json` (kept in the folder already).
+2. `for k in mw@Q grand barred fleecy lens ragged; do python3 make2.py $k mid; done`: the six galaxies (3 minutes
+   each on 4 cores). `python3 make2.py mw@Q mid reuse=1 key=value`: the same history with other dust, stars, light.
+3. `sh shots.sh`: every view (a minute each). `python3 proof2.py`: the four sheets and `full/r2-*.jpg`.
+   `python3 blind2.py`: the blind set and its key.
+4. Photographs more than round 1's: `heic0506a`, `heic1403a`, `opo0501a`, `heic1104a`, `potw1535a`, `heic0905a`,
+   `heic0711a`, `opo0107a`, `heic0602a` (ESA/Hubble), `eso0525a` (ESO).
+
+`dyn.py` the history by forces · `found.py` the arms' ridge field · `make2.py` dust, stars, glowing gas, the kinds ·
+`glx2.py` the march · `shot2.py` one view · `pair.py`, `layer.py`, `relight.py`, `sharp.py`, `g1.py` single trials.
 
 ## Photographs: credits
 
