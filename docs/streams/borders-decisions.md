@@ -3,6 +3,52 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9007. Play in History: on History's real player (22 December 2026)
+
+**Why.** D9006 as first joined (`77c26911`) moved nothing for the user: Play's clock listened to the store's other
+play routine (`timePlaying`: the star maps' timeline, previews), which no button of History's time bar starts, and
+the kept test called that routine itself. Found by the parent session in the real window: the real Play button and
+the Space key, 0 pictures with a move under way.
+
+**What.** `src/ui/border-play.ts` follows History's own player (`historyPlay`: the Play button, Space, the
+command, the globe's "Play history"), however it is started and stopped; the other routine is still served (nothing
+of History's uses it; `store.togglePlay` remains for star maps and tests).
+- **Pause, Esc, the end of the history**: the date stands, moves under way finish in their own time, then rest.
+  Play pressed again while they finish: they carry on, no jump.
+- **The speed changed while playing**: a move under way carries on from where it is (the clock is kept in
+  stretches, each at its speed). "The speed that fits the story" is simply the speed of the first stretch.
+- **A date chosen by hand** (the time bar, a date typed; more than half a second of playing away, or backwards),
+  **the loop back to the beginning, another map, leaving History**: nothing runs on; that date as recorded.
+- **An older map** (no marker): the real button plays exactly as before.
+Nothing shared was touched for this.
+
+**Checked.** `e2e/border-moves-ui.e2e.ts` presses the real button and the real Space key at 1,916 x 1,118 (27
+steps; new: Space, pause and play again, Esc, the speed changed, a date by hand, the end, the loop, the fitting
+speed, leaving History, an older map with no move ever under way). `test/border-pace.test.ts`: the clock across a
+change of speed and while running on. The Play rows of `e2e/border-pace.e2e.ts` give the renderer Play's clock off
+screen at one speed: they measure the picture's pace under that clock, not the player (its head says so).
+
+**Speed** (`step5-play-speed.md`; the Mongols example, 1,313 changes, the real window in the test browser, the
+real button, 12 s from 1206): at a year a second 44 pictures a second before, 40 now; at ten years a second 43
+before, 21 now; at fifty 28 before, 13 now. **Why**: a picture with a move under way takes 55 to 90 ms, one at rest
+about 19, the same before and now; before, 7 to 25 % of the pictures had a move (those recorded as moving), now
+35 to 100 %.
+The cost is drawing a moving border, not Play's clock (a picture at rest: 18 to 19 ms before, 18 to 22 now, up to ten years a second). Not mended:
+it is the drawing of steps 2 and 3 (a film pays the same); for step 7.
+
+**The other views.** The terrain view: the moves play as on the plain map (`step5-played-in-the-terrain-view.png`).
+The globe: in the test browser its map stayed at the date the globe was opened on, during Play, 30 s after, and
+with a date set by hand, the same on a map without the marker (`step5-played-in-the-globe-view.png`): nothing of
+Play can be judged there, and it is not of this step. Whether the user's computer shows the same: not known.
+
+**Limits.** At the loop's turn the last change snaps to finished. A date chosen less than half a second of
+playing ahead counts as playing on. In `step5-c` the date under a picture is read just after it (up to two months
+late on the moving side); its pictures come 0.2 to 0.3 s apart while a move is drawn. The fronts there slant: the
+front goes by distance on the ground (step 2), and the box is far north.
+
+**Pictures**: `step5-c-play-in-history.gif` and its stills, made anew from the real window with the real button
+(`docs/research/borders/photos-step5.e2e.ts`; `--views`, `--speed` for the others).
+
 ### D9006. How moves look while playing: a run at one pace, fast films both ways, Play in History (22 December 2026)
 
 **Why.** The plan's step 5 (D9000, section 4 points 3, 6 and 7; section 12's clock); the user: "The defaults should
@@ -22,7 +68,8 @@ everything below asks `inTurn`; what was made before plays as it did (`--old` pa
   moves crowd (cut to under 0.3 s) the borders' clock falls behind evenly, at most 1.5 s, and catches up where the
   film is calm and by its last frame (`flowLag`, `lagAt`). One clock for the whole layer, so every rule that holds
   on the dates holds in the flow.
-- **Play in History.** While Play runs, a plain change made the new way moves over its showing length at the play
+- **Play in History** (as first joined it listened to the wrong play routine and the real button moved nothing:
+  mended in D9007). While Play runs, a plain change made the new way moves over its showing length at the play
   rate, by the film's rules (`src/ui/border-play.ts`). When Play stops the date stands and the moves under way
   finish in their own time, no jump; standing on a date nothing moves. **The marker**: a map made from now on has
   `borderMoves.play` in its settings, written once when the map is made; a map without it plays as before, until
@@ -66,7 +113,7 @@ the crowd's pace. Uneven steps stay uneven (0.49): the dates are fixed. A step m
 next: 2.5 is a guess for the eye. The lag's table reads every change of the layer once per state of the history:
 not timed on a large history. Play: an older map has no switch yet (step 6); "Play this move" on an older map
 plays the new way (asked for by hand); after Play stops the clock ends when nothing is under way or after 6 s;
-the play-rate chooser (another area's, new) restarts the clock: not tested. Globe, terrain view, star maps: not
+the speed changed while playing: see D9007. Globe, terrain view, star maps: not
 looked at.
 
 **Tried and not kept.** Holding single changes back in a fast film (each with its own delay): changes whose turn
