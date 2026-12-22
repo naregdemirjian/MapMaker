@@ -82,6 +82,14 @@ New files of the area are yours too: name them so that it shows.
   `src/ui/components/DisasterLooks.tsx`; it brings its own scope row, pictures, settings and undo step, and shows
   itself for nuclear strikes on round maps only for now). The looks' names for a list: `APPEARANCES` in
   `src/domain/disaster-looks.ts`; a small picture of one: `LookPicture` in `DisasterLooks.tsx`.
+  **Asked by the Looks area (22 December, for their step 3: one strike alone on a plain stage, played again and
+  again, its settings beside it), not built yet; for the parent to place (our step 6 holds the seam)**: (1) the
+  drawing without a map: one strike in a given look at a given second, in the middle of a plain canvas at so many
+  pixels a kilometre. Today `drawLookPicture` draws a still only (Realistic at one fixed moment); the parts it would
+  be made of are there (`strikeMoment`, `strikeLot`, `signArrival`, `STRIKE_SECONDS` = 26 in `disaster-looks.ts`;
+  `drawBurn`, `drawFires`, `drawShock`, `drawCloud`, `drawLight` inside `disaster-draw.ts`), and the same second is
+  always the same picture. (2) `DisasterLooks` taking a look and an `onChange`, its settings in parts shown one at a
+  time. Today it takes a strike (`th`), not the selection, and writes by its own command.
 - **Flat maps and city maps** have disasters of their own (`src/domain/flat-disasters.ts`): theirs.
 - **Border shifts and transitions**: a front moving through land is theirs (`front-*.ts`); a condition spreading is yours.
 - A disaster is an event with changes: the events' pages are the timeline area's. The frame that draws everything
