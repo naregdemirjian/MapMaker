@@ -394,6 +394,25 @@ try {
                     for (let p = 0; p < N; p++) if (A.mask[p]) { if (dist[p] < dm) dm = dist[p]; if (pic.own[p] === A.g && pic0.own[p] !== A.g && dist[p] < ds) ds = dist[p]; }
                     const far = adj ? ds - 1 : ds - dm;
                     judge(2, far / 3.51, far / PX, `${label}: ${who}'s move of day ${A.d} starts ${(far / PX).toFixed(1)}° from ${adj ? 'the land it shows as its own' : 'the nearest part of its land'}`, pi, [p0, z]);
+                    // (D9003) Overseas: from the stretch of coast nearest to its owner's land, not a corner. When it has
+                    // taken three times that stretch's worth of land, the stretch itself must be taken.
+                    if (!adj) {
+                      const S: number[] = [];
+                      for (let p = 0; p < N; p++) if (A.mask[p] && dist[p] <= dm + 1.5) S.push(p);
+                      const want = Math.max(3 * S.length, 0.015 * A.n) / A.n;
+                      let k2 = k0;
+                      while (k2 < pos.length && gained(at(pos[k2])) < want) k2++;
+                      if (S.length && want <= 0.3 && k2 < pos.length && k2 > 0) {
+                        let a2 = pos[Math.max(k0, k2 - 1)], z2 = pos[k2];
+                        for (let i = 0; i < 14 && gained(at(z2)) > 1.6 * want; i++) { const mid = (a2 + z2) / 2; if (gained(at(mid)) >= want) z2 = mid; else a2 = mid; }
+                        if (gained(at(z2)) <= 1.6 * want) {
+                          const pz = at(z2);
+                          let miss = 0;
+                          for (const p of S) if (pz.own[p] !== A.g && pz.own[p] !== 255) miss++;
+                          judge(2, miss / S.length / 0.3, miss / S.length, `${label}: ${who}'s move of day ${A.d} leaves from a corner: ${Math.round((100 * miss) / S.length)}% of the coast nearest to its owner's land is not taken first`, pi, [p0, z2]);
+                        }
+                      }
+                    }
                   }
                 }
               }
