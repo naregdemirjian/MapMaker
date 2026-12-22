@@ -25,7 +25,7 @@ export function specOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'
   return {
     name: def.name || space.name, R, tiltDeg: def.body.tiltDeg, dayHours: def.body.dayHours, yearDays: d.yearDays, au: def.orbit.semiMajorAu,
     locked: d.tidallyLocked, pressureBar: def.atmosphere.pressureBar, gravityEarth: d.gravityEarth, scaleHeightKm: d.air.scaleHeightKm,
-    star: { lightSun: main.luminositySun, teffK: main.teffK, S: d.insolationEarth, seed: def.seed },
+    star: { lightSun: main.luminositySun, teffK: main.teffK, S: d.insolationEarth, seed: def.seed, massSun: main.massSun },
   };
 }
 
