@@ -9,6 +9,7 @@
 // `render-engine/disaster-draw.ts`, follows it; the tests check it).
 import { seedNumber } from './fields.ts';
 import type { DisasterId } from './disasters.ts';
+import { COLOURS_OF, PARTS_OF, REAL_ABOUT, hasReal, usualColour, type KindPart } from './disaster-real.ts';
 
 export type Appearance = 'symbol' | 'realistic' | 'rings';
 export const APPEARANCES: Array<{ id: Appearance; name: string; about: string }> = [
@@ -18,10 +19,16 @@ export const APPEARANCES: Array<{ id: Appearance; name: string; about: string }>
 ];
 export const isAppearance = (v: unknown): v is Appearance => v === 'symbol' || v === 'realistic' || v === 'rings';
 
-/** What can be shown with any look; each off unless chosen. */
-export interface LookExtras { smoke?: true; fallout?: true; zone?: true; name?: true }
+/** (D13007) The looks a kind can have: a strike all three; every other kind on round maps its Symbol and how it looks from above. */
+export const appearancesOf = (kind: DisasterId): typeof APPEARANCES => (kind === 'nuclear' ? APPEARANCES : APPEARANCES.filter((a) => a.id === 'symbol' || (a.id === 'realistic' && hasReal(kind))));
+/** What a look of a kind shows, in a sentence (for the picture that picks it). */
+export const aboutLook = (kind: DisasterId, a: Appearance): string => (kind === 'nuclear' ? APPEARANCES.find((x) => x.id === a)!.about : a === 'realistic' && kind !== 'bombardment' ? REAL_ABOUT[kind] : `A plain sign: tells any viewer that ${/^[aeiou]/.test(KIND_LOOKS[kind].one) ? 'an' : 'a'} ${KIND_LOOKS[kind].one} happened here`);
+
+/** What can be shown with any look; each off unless chosen. (`aftershocks`, D13007: an earthquake's.) */
+export interface LookExtras { smoke?: true; fallout?: true; zone?: true; name?: true; aftershocks?: true }
 export type ExtraId = keyof LookExtras;
-export const EXTRAS: Array<{ id: ExtraId; name: string; about: string }> = [
+/** (A strike's four.) */
+export const EXTRAS: Array<{ id: Exclude<ExtraId, 'aftershocks'>; name: string; about: string }> = [
   { id: 'smoke', name: 'Smoke', about: 'Thin grey smoke drifting downwind for a day or two' },
   { id: 'fallout', name: 'Fallout on the ground', about: 'A faint streak on the land downwind, fading over weeks' },
   { id: 'zone', name: 'Danger zone', about: 'A dashed line round the area kept out of' },
@@ -61,8 +68,14 @@ export const KIND_LOOKS: Record<DisasterId, { sign: StrikeSign; colour: string; 
 export const signsOf = (kind: DisasterId): Array<{ id: StrikeSign; name: string }> => (kind === 'nuclear' ? STRIKE_SIGNS : [SIGNS.find((g) => g.id === KIND_LOOKS[kind].sign)!, ...STRIKE_SIGNS.filter((g) => g.id === 'burst' || g.id === 'target' || g.id === 'dot')]);
 export const signOfKind = (kind: DisasterId, style?: LookStyle): StrikeSign => style?.sign ?? KIND_LOOKS[kind].sign;
 export const colourOfKind = (kind: DisasterId, style?: LookStyle): string => style?.colour ?? KIND_LOOKS[kind].colour;
-/** What can be shown with a kind's look (each off unless chosen): a strike's four; an accident's danger zone; every kind's name. */
-export const extrasOf = (kind: DisasterId): typeof EXTRAS => (kind === 'nuclear' ? EXTRAS : EXTRAS.filter((x) => x.id === 'name' || (x.id === 'zone' && kind === 'accident')));
+/** What can be shown with a kind's look (each off unless chosen): a strike's four; every kind's name; and (D13007) what else belongs to it (an earthquake's aftershocks with the Realistic look alone, whose drawing marks them). */
+export const extrasOf = (kind: DisasterId, look: Appearance = 'symbol'): Array<{ id: ExtraId; name: string; about: string }> => (kind === 'nuclear' ? EXTRAS : [...(MORE_OF[kind] ?? []).filter((x) => x.id !== 'aftershocks' || look === 'realistic'), EXTRAS.find((x) => x.id === 'name')!]);
+const MORE_OF: Partial<Record<DisasterId, Array<{ id: ExtraId; name: string; about: string }>>> = {
+  accident: [{ id: 'zone', name: 'Danger zone', about: 'A dashed line round the area kept out of' }, { id: 'fallout', name: 'Fallout on the ground', about: 'Faint streaks on the land downwind, one for each wind while it lasted' }, { id: 'smoke', name: 'Smoke', about: 'Thin smoke drifting downwind while the core burns' }],
+  wildfire: [{ id: 'smoke', name: 'Smoke', about: 'Thin grey smoke drifting downwind while it burns' }],
+  meteor: [{ id: 'smoke', name: 'Dust in the air', about: 'A thin veil of dust drifting downwind for some days' }],
+  earthquake: [{ id: 'aftershocks', name: 'Aftershocks', about: 'A small mark along the fault where and when the ground shook again, for some weeks' }],
+};
 /**
  * A disaster's size as the yield whose sign is as large (D13004): so that signs of every kind are sized, ordered and
  * thinned out together by the one rule of the strikes. The least of a kind as 5 kt, the most as 20 Mt.
@@ -111,7 +124,8 @@ export interface LookStyle {
   /** (D13004) A kind that covers ground (a drought, a flood, a wildfire): false, its area is not outlined. */
   area?: false;
   arrive?: Exclude<SignArrive, 'grow'>; arriveSeconds?: number; shake?: number; waves?: number; waveReach?: number; waveColour?: string; flash?: number; glow?: number; disc?: false; faint?: number; image?: string;
-  playSeconds?: number; parts?: Partial<Record<RealPart, number>>; fireColour?: string; cloudColour?: string; larger?: number;
+  /** (`groundColour`, D13007: another kind's broken, burnt or dried ground, its ash or its water.) */
+  playSeconds?: number; parts?: Partial<Record<RealPart, number>>; fireColour?: string; cloudColour?: string; groundColour?: string; larger?: number;
   ringsShown?: Partial<Record<RingKey, false>>; ringColours?: Partial<Record<RingKey, string>>; ringWidth?: number; ringTint?: number; ringSeconds?: number;
 }
 /** How a sign comes. */
@@ -127,11 +141,14 @@ export const GLOW_MOST = 2, FAINT_LEAST = 0.15;
 export const PLAY_SECONDS = 20, PLAY_SECONDS_RANGE: [number, number] = [4, 90];
 export const PART_MOST = 2, LARGER_MOST = 20;
 export const RING_WIDTH = 1.5, RING_WIDTH_RANGE: [number, number] = [0.5, 5], RING_TINT_MOST = 3, RING_SECONDS = 0.5, RING_SECONDS_MOST = 10;
-/** The parts of the Realistic look, in the order they play. */
-export type RealPart = 'flash' | 'fireball' | 'shock' | 'cloud' | 'ground' | 'fires';
+/** The parts of the Realistic look, in the order they play (a strike's here; D13007: each other kind's in `disaster-real.ts`). */
+export type RealPart = KindPart;
 export const REAL_PARTS: Array<{ id: RealPart; name: string }> = [
   { id: 'flash', name: 'Flash' }, { id: 'fireball', name: 'Fireball' }, { id: 'shock', name: 'Shock wave' }, { id: 'cloud', name: 'Cloud' }, { id: 'ground', name: 'Burnt ground' }, { id: 'fires', name: 'Fires' },
 ];
+/** (D13007) The parts of a kind's Realistic look, and the colours of it that can be chosen (what each picker starts from). */
+export const partsOf = (kind: DisasterId): Array<{ id: RealPart; name: string }> => (kind === 'nuclear' ? REAL_PARTS : kind === 'bombardment' ? [] : PARTS_OF[kind]);
+export const coloursOf = (kind: DisasterId): Array<{ key: 'fireColour' | 'cloudColour' | 'groundColour'; name: string; usual: string }> => (kind === 'nuclear' ? [{ key: 'fireColour', name: 'Fireball', usual: FIRE_COLOUR }, { key: 'cloudColour', name: 'Cloud', usual: CLOUD_COLOUR }] : kind === 'bombardment' ? [] : COLOURS_OF[kind]);
 /** The rings of the Rings look, from the outermost in, each with its usual colour (those of `nuclearRings`). */
 export type RingKey = 'light' | 'burns' | 'houses' | 'heavy' | 'fireball';
 export const RINGS: Array<{ id: RingKey; name: string; colour: string }> = [
@@ -146,13 +163,13 @@ export const SIGN_COLOUR = '#ffd23c';
 export const STAYS: Array<[number | null, string]> = [[null, 'for good'], [3652.5, 'ten years'], [365.25, 'a year'], [30.44, 'a month'], [7, 'a week'], [1, 'a day']];
 
 /** A look's part of a stored look, checked: nothing for a disaster kept from before (no look named). */
-/** (D13004: `kind`, whose usual sign and colour are not stored; a kind other than a strike has the Symbol look alone so far.) */
+/** (D13004: `kind`, whose usual sign and colour are not stored. D13007: a kind's own parts and colours; a look it does not have is its Symbol.) */
 export function appearanceChecked(o: Record<string, unknown>, kind: DisasterId = 'nuclear'): { appearance?: Appearance; extras?: LookExtras; style?: LookStyle; wears?: string } {
   if (!isAppearance(o.appearance)) return {};
   const usual = KIND_LOOKS[kind] ?? KIND_LOOKS.nuclear;
   const e = (o.extras && typeof o.extras === 'object' ? o.extras : {}) as Record<string, unknown>, s = (o.style && typeof o.style === 'object' ? o.style : {}) as Record<string, unknown>;
   const extras: LookExtras = {};
-  for (const x of extrasOf(kind)) if (e[x.id] === true) extras[x.id] = true;
+  for (const x of extrasOf(kind, 'realistic')) if (e[x.id] === true) extras[x.id] = true;
   const style: LookStyle = {};
   if (isSign(s.sign) && s.sign !== usual.sign) style.sign = s.sign;
   if (s.area === false && usual.area) style.area = false;
@@ -189,9 +206,10 @@ export function appearanceChecked(o: Record<string, unknown>, kind: DisasterId =
     for (const k of keys) { const x = one((v as Record<string, unknown>)[k], k); if (x !== undefined) out[k] = x; }
     return Object.keys(out).length ? out : undefined;
   };
-  put('parts', record(s.parts, REAL_PARTS.map((p) => p.id), (x) => num(x, 1, 0, PART_MOST)));
-  put('fireColour', colour(s.fireColour, FIRE_COLOUR));
-  put('cloudColour', colour(s.cloudColour, CLOUD_COLOUR));
+  put('parts', record(s.parts, partsOf(kind).map((p) => p.id), (x) => num(x, 1, 0, PART_MOST)));
+  put('fireColour', colour(s.fireColour, usualColour(kind, 'fireColour') ?? FIRE_COLOUR));
+  put('cloudColour', colour(s.cloudColour, usualColour(kind, 'cloudColour') ?? CLOUD_COLOUR));
+  if (kind !== 'nuclear') put('groundColour', colour(s.groundColour, usualColour(kind, 'groundColour') ?? undefined));
   put('larger', num(s.larger, 1, 1, LARGER_MOST, 0.1));
   put('ringsShown', record(s.ringsShown, RINGS.map((r) => r.id), (x) => (x === false ? false as const : undefined)));
   put('ringColours', record(s.ringColours, RINGS.map((r) => r.id), (x, k) => colour(x, RINGS.find((r) => r.id === k)!.colour)));
@@ -200,7 +218,7 @@ export function appearanceChecked(o: Record<string, unknown>, kind: DisasterId =
   put('ringSeconds', num(s.ringSeconds, RING_SECONDS, 0, RING_SECONDS_MOST, 0.1));
   // (A look with a name: the mark of whose it is, kept by the Looks page's store; nothing here reads it.)
   const wears = typeof o.wears === 'string' && o.wears && o.wears.length <= 120 ? o.wears : undefined;
-  return { appearance: kind === 'nuclear' ? o.appearance : 'symbol', ...(Object.keys(extras).length ? { extras } : {}), ...(Object.keys(style).length ? { style } : {}), ...(wears ? { wears } : {}) };
+  return { appearance: appearancesOf(kind).some((a) => a.id === o.appearance) ? o.appearance : 'symbol', ...(Object.keys(extras).length ? { extras } : {}), ...(Object.keys(style).length ? { style } : {}), ...(wears ? { wears } : {}) };
 }
 
 /**

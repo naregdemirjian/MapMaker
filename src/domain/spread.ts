@@ -34,6 +34,8 @@ export interface SpreadRaster {
   base?: number; start?: number;
   /** (D13005) Worked out by the new ways (`spread-ways.ts`) and drawn by their program; absent: as before. */
   ways?: 4;
+  /** (D13007) Lava in tongues: a cell's second number is how far inside a tongue's side it lies, in cells. */
+  sides?: true;
 }
 /** The heights a spread reads: a planet's grid, or (D647) heights at a place (metres above the sea; NaN off the map). */
 export type SpreadGround = ElevationGrid | ((lon: number, lat: number) => number);

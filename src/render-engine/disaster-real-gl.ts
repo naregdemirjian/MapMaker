@@ -1,0 +1,575 @@
+// The Realistic look of the kinds that play in seconds, on the graphics card (D13007, the overhaul's step 5). It has a
+// canvas of its own, so that what a nuclear strike draws (`disaster-stamps.ts`) is not touched. This file only draws;
+// `disaster-real.ts` knows what an earthquake or an eruption looks like and fills the layers.
+//
+//   Ground    craters, broken and burnt ground, a dead forest: each worked out point by point from its own number, lit
+//             from the north-west like the map's relief, so that no two are alike and none is blurred close in; cut
+//             by the land.
+//   Cracks    a broken fault: short pieces, each dark with a pale edge; cut by the land too.
+//   Ripples   the ground's shaking as light and dark crests running out round a fault, and a shock in the air.
+//   Clouds    many puffs summed as heights (the highest shows), then lit as one surface: a column of ash, thrown
+//             ground, dust, steam. What is hot in them glows.
+//   Lights    a flash, a fireball's glow, fires, the trail of what falls.
+//
+// Everything is worked out from the numbers given, never from the clock: the same frame is the same picture.
+import { Rows } from './disaster-stamps.ts';
+
+export type RGB = readonly [number, number, number];
+/** The kinds of ground a spot can be. */
+export const SPOT = { crater: 1, burnt: 2, broken: 3, slopes: 4, site: 5, forest: 6, stain: 7, dot: 8 } as const;
+/** How a light falls off: soft (a flash), a hot core (a fire), a trail with its head at the front. */
+export const LIGHT = { soft: 0, core: 1, trail: 2 } as const;
+
+/** Puffs of one colour: lit, in the shade, and how sooty and hot parts look. */
+export interface PuffColours { lit: RGB; dark: RGB; soot: RGB; hot: RGB }
+export interface PuffBatch extends PuffColours { rows: Rows; used: boolean }
+
+/** The layers of a frame. */
+export class RealLayers {
+  spots = new Rows(14); cracks = new Rows(12); ripples = new Rows(16); shades = new Rows(12); under = new Rows(12); lights = new Rows(12);
+  puffs = new Map<string, PuffBatch>();
+  clear(): void {
+    for (const r of [this.spots, this.cracks, this.ripples, this.shades, this.under, this.lights]) r.clear();
+    for (const [k, b] of this.puffs) { if (!b.used) this.puffs.delete(k); b.used = false; b.rows.clear(); }
+  }
+  get empty(): boolean { return this.spots.n + this.cracks.n + this.ripples.n + this.shades.n + this.under.n + this.lights.n === 0 && ![...this.puffs.values()].some((b) => b.rows.n > 0); }
+  get count(): number { let n = this.spots.n + this.cracks.n + this.ripples.n + this.shades.n + this.under.n + this.lights.n; for (const b of this.puffs.values()) n += b.rows.n; return n; }
+
+  /** A spot of ground: the matrix takes its square (-1 to 1 each way) to screen points round (x, y). `a`, `b`: what its kind needs. */
+  spot(kind: number, x: number, y: number, m: ArrayLike<number>, seed: number, alpha: number, colour: RGB, a = 0, b = 0): void {
+    if (!(alpha > 0.004)) return;
+    const r = this.spots, o = r.next(), f = r.data;
+    f[o] = x; f[o + 1] = y; f[o + 2] = m[0]; f[o + 3] = m[1]; f[o + 4] = m[2]; f[o + 5] = m[3]; f[o + 6] = kind; f[o + 7] = seed; f[o + 8] = Math.min(1, alpha); f[o + 9] = a; f[o + 10] = colour[0]; f[o + 11] = colour[1]; f[o + 12] = colour[2]; f[o + 13] = b;
+  }
+  /** A piece of a crack from one place to another (screen points), its half widths at both ends, how pale its edge is. */
+  crack(x0: number, y0: number, x1: number, y1: number, w0: number, w1: number, seed: number, alpha: number, pale: RGB): void {
+    if (!(alpha > 0.004)) return;
+    const r = this.cracks, o = r.next(), f = r.data;
+    f[o] = x0; f[o + 1] = y0; f[o + 2] = x1; f[o + 3] = y1; f[o + 4] = w0; f[o + 5] = w1; f[o + 6] = seed; f[o + 7] = Math.min(1, alpha); f[o + 8] = pale[0]; f[o + 9] = pale[1]; f[o + 10] = pale[2]; f[o + 11] = 0;
+  }
+  /** A ripple round a line (half of it: `hx`, `hy`, in the ground's own points; none: round a place), its front `radius` out from it. In the ground (`air` false) a train of crests `width` apart comes behind the front; in the air it is a shock, a thin line `width` wide. */
+  ripple(x: number, y: number, shape: ArrayLike<number>, hx: number, hy: number, radius: number, width: number, alpha: number, air: boolean, colour: RGB = [1, 1, 1]): void {
+    if (!(alpha > 0.004) || !(radius > 0)) return;
+    const r = this.ripples, o = r.next(), f = r.data;
+    f[o] = x; f[o + 1] = y; f[o + 2] = shape[0]; f[o + 3] = shape[1]; f[o + 4] = shape[2]; f[o + 5] = shape[3]; f[o + 6] = hx; f[o + 7] = hy; f[o + 8] = radius; f[o + 9] = width; f[o + 10] = Math.min(1, alpha); f[o + 11] = air ? 1 : 0; f[o + 12] = colour[0]; f[o + 13] = colour[1]; f[o + 14] = colour[2]; f[o + 15] = 0;
+  }
+  private round(rows: Rows, x: number, y: number, m: ArrayLike<number>, colour: RGB, alpha: number, how: number): void {
+    if (!(alpha > 0.004)) return;
+    const o = rows.next(), f = rows.data;
+    f[o] = x; f[o + 1] = y; f[o + 2] = m[0]; f[o + 3] = m[1]; f[o + 4] = m[2]; f[o + 5] = m[3]; f[o + 6] = colour[0]; f[o + 7] = colour[1]; f[o + 8] = colour[2]; f[o + 9] = Math.min(1.6, alpha); f[o + 10] = how; f[o + 11] = 0;
+  }
+  /** A soft shadow. */
+  shade(x: number, y: number, m: ArrayLike<number>, alpha: number): void { this.round(this.shades, x, y, m, [0.02, 0.025, 0.04], alpha, LIGHT.soft); }
+  /** A light; `below`: under the clouds (fires on the ground). */
+  light(x: number, y: number, m: ArrayLike<number>, colour: RGB, alpha: number, how: number, below = false): void { this.round(below ? this.under : this.lights, x, y, m, colour, alpha, how); }
+  /** The puffs of a colour. */
+  puffsOf(key: string, colours: () => PuffColours): Rows {
+    let b = this.puffs.get(key);
+    if (!b) { b = { ...colours(), rows: new Rows(14), used: true }; this.puffs.set(key, b); }
+    b.used = true;
+    return b.rows;
+  }
+  /** One puff: `size` its half width (screen points), `z` how high its foot stands, `heat` and `soot` 0 to 1, `soft` how much of a haze it is (0: a billow). */
+  static puff(r: Rows, x: number, y: number, shape: ArrayLike<number>, size: number, z: number, heat: number, soot: number, alpha: number, seed: number, soft = 0): void {
+    if (!(alpha > 0.01) || !(size > 0.3)) return;
+    const o = r.next(), f = r.data;
+    f[o] = x; f[o + 1] = y; f[o + 2] = shape[0] * size; f[o + 3] = shape[1] * size; f[o + 4] = shape[2] * size; f[o + 5] = shape[3] * size; f[o + 6] = size; f[o + 7] = z; f[o + 8] = heat; f[o + 9] = Math.min(1, alpha); f[o + 10] = seed; f[o + 11] = soot; f[o + 12] = Math.min(1, soft); f[o + 13] = 0;
+  }
+}
+
+export interface RealFrame {
+  width: number; height: number; unit: number;
+  land: { canvas: TexImageSource; key: string } | null;
+}
+
+const PLACE = `vec4 place(vec2 p) { return vec4(p.x / u_size.x * 2.0 - 1.0, 1.0 - p.y / u_size.y * 2.0, 0.0, 1.0); }`;
+const HEAD = `#version 300 es
+precision highp float;
+precision highp int;`;
+
+// ---- Ground. The light comes from the north-west: `v_l`, that way in the spot's own square, per unit of it.
+const VS_SPOT = `${HEAD}
+in vec2 a_corner; in vec2 i_pos; in vec4 i_m; in vec4 i_a; in vec4 i_b;
+uniform vec2 u_size; uniform float u_scale; uniform sampler2D u_land; uniform bool u_masked;
+out vec2 v_p; out vec2 v_l; flat out vec4 v_a; flat out vec4 v_b; flat out float v_px; flat out float v_round;
+${PLACE}
+void main() {
+  gl_Position = place((i_pos + vec2(i_m.x * a_corner.x + i_m.z * a_corner.y, i_m.y * a_corner.x + i_m.w * a_corner.y)) * u_scale);
+  // (A crater: whether land lies round it. The map draws a large one's own hollow as a lake at once: the crater is laid
+  // over it whole. One in the sea leaves nothing.)
+  v_round = 1.0;
+  if (u_masked && i_a.x < 1.5) {
+    float n = 0.0;
+    for (int i = 0; i < 12; i++) { float a = 0.5236 * float(i); vec2 q = 1.5 * i_a.w * vec2(cos(a), sin(a)); vec2 at = (i_pos + vec2(i_m.x * q.x + i_m.z * q.y, i_m.y * q.x + i_m.w * q.y)) * u_scale; n += textureLod(u_land, at / u_size, 0.0).a; }
+    v_round = smoothstep(2.0, 5.0, n);
+  }
+  float det = i_m.x * i_m.w - i_m.y * i_m.z; float s = sqrt(abs(det));
+  // (The way to the light, brought into the square: the inverse of the matrix, times its size.)
+  vec2 L = vec2(-0.7071, -0.7071);
+  v_l = vec2(i_m.w * L.x - i_m.z * L.y, -i_m.y * L.x + i_m.x * L.y) / det * s;
+  v_p = a_corner; v_a = i_a; v_b = i_b; v_px = s * u_scale;
+}`;
+const FS_SPOT = `${HEAD}
+in vec2 v_p; in vec2 v_l; flat in vec4 v_a; flat in vec4 v_b; flat in float v_px; flat in float v_round;
+uniform sampler2D u_noise; uniform sampler2D u_land; uniform bool u_masked; uniform vec2 u_size; out vec4 o;
+float nz(vec2 p) { return texture(u_noise, p).r; }
+float sm(float a, float b, float x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+vec2 S;
+// The height of a crater's ground at a place: a bowl (a flat floor and a peak where it is large), a raised rim, what was thrown out in ridges running outward.
+float craterAt(vec2 p, float rc, float big) {
+  float len = length(p); vec2 dir = p / max(len, 1e-4);
+  float d = len / rc * (1.0 + 0.2 * (nz(dir * 0.23 + S) - 0.5));
+  float rough = nz(p / rc * 0.42 + S.yx) - 0.5;
+  float bowl = d * d - 1.0, flat_ = max(-0.62, 1.9 * (d * d - 1.0));
+  float h = d < 1.0 ? mix(bowl, flat_, big) * 0.55 : 0.0;
+  h += (0.27 + 0.16 * rough) * exp(-pow((d - 1.0) / (d < 1.0 ? 0.13 : 0.34), 2.0));
+  h += big * 0.3 * (0.55 + 0.9 * (rough + 0.5)) * exp(-pow(d / 0.2, 2.0));
+  if (d > 1.0) { float ridge = nz(dir * 1.15 + vec2(0.05, 0.03) * d + S) - 0.5; h += (0.3 * ridge + 0.16 * rough) * pow(d, -1.1); }
+  else h += 0.09 * rough;
+  return h;
+}
+// Slid slopes at a place of the ground (by: how finely it is looked at): how high the fine unevenness stands over what
+// is still whole there. (The broad unevenness is taken off: many small patches, not a few large ones.)
+float slid(vec2 g, float by, float dens) {
+  vec2 q = g * by / 256.0 * vec2(1.25, 0.8) * 1.6 + S;
+  return textureLod(u_noise, q, 0.0).r - textureLod(u_noise, q, 3.6).r - mix(0.21, 0.028, dens);
+}
+void main() {
+  int kind = int(v_a.x + 0.5); float alpha = v_a.z, len = length(v_p);
+  S = vec2(fract(v_a.y * 0.61803), fract(v_a.y * 0.32471)) * 7.0;
+  vec2 dir = v_p / max(len, 1e-4);
+  vec3 c = v_b.rgb; float a = 0.0;
+  float land = u_masked ? texture(u_land, vec2(gl_FragCoord.x / u_size.x, 1.0 - gl_FragCoord.y / u_size.y)).a : 1.0;
+  if (kind == 1) {
+    // A crater and the ground it threw out.
+    float rc = v_a.w, big = v_b.a, e = max(1.5 / v_px, 0.02 * rc);
+    float d = len / rc;
+    if (len >= 1.0) discard;
+    float h0 = craterAt(v_p, rc, big), h1 = craterAt(v_p + vec2(e, 0.0), rc, big), h2 = craterAt(v_p + vec2(0.0, e), rc, big);
+    vec2 g = vec2(h1 - h0, h2 - h0) / e * rc;
+    float lit = clamp(0.62 - 1.05 * dot(g, v_l) , 0.0, 1.5);
+    float streak = nz(dir * 1.05 + vec2(0.04, 0.06) * d + S.yx), lobe = nz(dir * 0.34 + S);
+    float reach = mix(1.75, 1.0 / rc, clamp(0.1 + 1.05 * lobe, 0.0, 1.0));
+    float floor_ = 1.0 - sm(0.45, 1.0, d);
+    vec3 thrown = c * (0.8 + 0.5 * (streak - 0.5)), melt = mix(c * 0.42, vec3(0.13, 0.105, 0.09), 0.65);
+    c = mix(thrown, melt, floor_ * 0.85) * mix(0.42, 1.12, lit / 1.1);
+    a = d < 1.2 ? 1.0 : (1.0 - sm(1.2, reach, d)) * mix(1.0, clamp(0.25 + 1.3 * streak, 0.0, 1.0), sm(1.2, 2.0, d));
+    a = min(0.97, a) * alpha;
+    land = v_round * max(land, 1.0 - sm(1.25, 1.6, d));
+  } else if (kind == 2) {
+    // Burnt and flattened land: brown to black, darkest towards the middle, mottled, its edge in tongues, faintly streaked outward by the blast.
+    float lobe = nz(dir * 0.22 + S), edge = 0.66 + 0.36 * lobe, streak = nz(dir * 1.5 + 0.1 * v_p + S.yx), patchy = nz(v_p * 0.55 + S), fine = nz(v_p * 2.1 + S.yx);
+    float t = clamp((edge - len) / edge, 0.0, 1.0), out_ = sm(0.25, 0.8, len);
+    a = pow(t, 0.75) * clamp(0.5 + 0.62 * patchy + 0.3 * (fine - 0.5), 0.0, 1.0) * mix(1.0, clamp(0.3 + 1.3 * streak, 0.0, 1.0), 0.6 * out_) * 0.86 * alpha;
+    c = mix(vec3(0.25, 0.19, 0.135), vec3(0.1, 0.082, 0.07), sm(0.15, 0.75, t)) * (0.82 + 0.4 * fine);
+  } else if (kind == 3) {
+    // Ground broken by an earthquake (its fault runs from -a to a across the square; b: screen points a kilometre): a
+    // brown wash of dust and rubble, and in it slopes that have slid, pale ragged patches, in clusters, thickest along
+    // the fault. They keep their size on the screen as one comes closer (one set fades into the next, half as large on
+    // the ground).
+    float hl = v_a.w, rr = max(1.0 - hl, 1e-3), k = max(v_b.a, 1e-3);
+    vec2 q = vec2(max(abs(v_p.x) - hl, 0.0), v_p.y) / rr; float d = length(q);
+    if (d >= 1.0) discard;
+    vec2 g = v_p * v_px / k; float ruin = rr * v_px / k;
+    float clump = nz(g / ruin * 0.42 + S), dens = pow(1.0 - d, 1.3) * clamp(2.3 * clump - 0.22, 0.0, 1.2);
+    float lv = log2(k), f = fract(lv), s0 = exp2(floor(lv));
+    float h0 = mix(slid(g, s0, dens), slid(g, 2.0 * s0, dens), f), h1 = mix(slid(g + v_l * 1.6 / k, s0, dens), slid(g + v_l * 1.6 / k, 2.0 * s0, dens), f);
+    float scar = sm(0.0, 0.035, h0), lee = clamp((h0 - h1) * 14.0, -1.0, 1.0);
+    float wash = 0.42 * pow(1.0 - d, 1.7) * (0.3 + nz(g / ruin * 0.9 + S.yx)), fine = nz(g * s0 / 60.0 + S);
+    c = mix(vec3(0.3, 0.25, 0.195), c * (0.74 + 0.4 * fine) * (1.0 + 0.3 * lee), scar); a = max(wash, 0.68 * scar) * alpha;
+  } else if (kind == 4) {
+    // The slopes round a vent: grey and scorched, cut by gullies running down, a dark mouth at the top.
+    float lobe = nz(dir * 0.3 + S), edge = 0.6 + 0.42 * lobe;
+    if (len >= 1.0) discard;
+    float e = 1.5 / v_px;
+    float g0 = nz(dir * 0.95 + 0.1 * len + S.yx), k = sm(0.05, 0.3, len) * (1.0 - sm(0.45, 0.95, len));
+    vec2 qx = v_p + vec2(e, 0.0), qy = v_p + vec2(0.0, e); float lx = length(qx), ly = length(qy);
+    float hx = -0.9 * lx + 0.3 * k * nz(qx / max(lx, 1e-4) * 0.95 + 0.1 * lx + S.yx), hy = -0.9 * ly + 0.3 * k * nz(qy / max(ly, 1e-4) * 0.95 + 0.1 * ly + S.yx), h0 = -0.9 * len + 0.3 * k * g0;
+    vec2 g = vec2(hx - h0, hy - h0) / e;
+    float lit = clamp(0.62 - 0.42 * dot(g, v_l), 0.0, 1.35);
+    float t = clamp((edge - len) / 0.42, 0.0, 1.0);
+    c = mix(vec3(0.33, 0.295, 0.26), vec3(0.2, 0.18, 0.17), t) * mix(0.45, 1.25, lit / 1.15);
+    float mouth = 1.0 - sm(0.045, 0.085, len * (0.9 + 0.4 * lobe));
+    c = mix(c, vec3(0.05, 0.035, 0.03), mouth);
+    a = t * t * (3.0 - 2.0 * t) * clamp(0.62 + 0.6 * g0, 0.0, 1.0) * alpha;
+  } else if (kind == 5) {
+    // The ruined site: bare, blackened ground, darkest where the building stood.
+    float edge = 0.6 + 0.38 * nz(dir * 0.36 + S), n = nz(v_p * 0.9 + S.yx), t = clamp((edge - len) / 0.3, 0.0, 1.0);
+    c = mix(vec3(0.42, 0.385, 0.33) * (0.8 + 0.4 * n), vec3(0.1, 0.09, 0.085), 1.0 - sm(0.12, 0.42, len));
+    a = t * (0.6 + 0.4 * n) * alpha;
+  } else if (kind == 6 || kind == 7) {
+    // A tongue lying downwind (the square's first way), widest a third of the way out: the dead forest, tree by tree; or a stain, patchy.
+    float u = 0.5 * (v_p.x + 1.0), mid = 0.5 * (nz(vec2(u * 0.3, 0.2) + S) - 0.5) * u;
+    float half_ = 0.16 + 0.62 * pow(max(0.0, sin(3.1416 * min(1.0, u * 1.12))), 0.75) * (0.6 + 0.6 * nz(vec2(u * 0.45, 0.6) + S));
+    float across = clamp(1.0 - abs(v_p.y - mid) / half_, 0.0, 1.0), along = sm(0.0, 0.07, u) * (1.0 - sm(0.45, 1.0, u));
+    float patch_ = nz(v_p * vec2(0.62, 0.4) + S.yx), fine = nz(v_p * vec2(1.9, 1.3) + S);
+    if (kind == 6) { float t = sm(0.08, 0.62, across * along * (0.5 + 1.0 * patch_)); a = t * (0.42 + 0.42 * sm(0.3, 0.7, fine)) * alpha; c *= 0.72 + 0.5 * fine; }
+    else a = sm(0.0, 1.0, across) * along * clamp(1.5 * patch_ - 0.2, 0.0, 1.0) * alpha;
+  } else {
+    // A soft spot (from far).
+    float t = clamp(1.0 - len, 0.0, 1.0); a = sm(0.0, 0.7, t) * alpha;
+  }
+  a *= land;
+  if (a <= 0.002) discard;
+  o = vec4(clamp(c, 0.0, 1.0) * a, a);
+}`;
+
+// ---- A crack: dark, uneven, with a pale edge on its lit side.
+const VS_CRACK = `${HEAD}
+in vec2 a_corner; in vec4 i_ends; in vec4 i_w; in vec4 i_c;
+uniform vec2 u_size; uniform float u_scale;
+out vec2 v_p; flat out float v_len; flat out vec4 v_w; flat out vec4 v_c;
+${PLACE}
+void main() {
+  vec2 a = i_ends.xy * u_scale, b = i_ends.zw * u_scale, d = b - a; float len = max(length(d), 1e-3); vec2 t = d / len, n = vec2(-t.y, t.x);
+  float w = max(i_w.x, i_w.y) * u_scale, across = 3.4 * w + 3.0, more = w + 1.0;
+  float u = mix(-more, len + more, a_corner.x * 0.5 + 0.5), v = a_corner.y * across;
+  gl_Position = place(a + t * u + n * v);
+  // (Its lit side: the one that looks north-west.)
+  float side = dot(n, vec2(-0.7071, -0.7071)) > 0.0 ? 1.0 : -1.0;
+  v_p = vec2(u, v * side); v_len = len; v_w = vec4(i_w.xy * u_scale, i_w.zw); v_c = i_c;
+}`;
+const FS_CRACK = `${HEAD}
+in vec2 v_p; flat in float v_len; flat in vec4 v_w; flat in vec4 v_c;
+uniform sampler2D u_noise; uniform sampler2D u_land; uniform bool u_masked; uniform vec2 u_size; uniform float u_unit; out vec4 o;
+void main() {
+  float land = u_masked ? texture(u_land, vec2(gl_FragCoord.x / u_size.x, 1.0 - gl_FragCoord.y / u_size.y)).a : 1.0;
+  if (land <= 0.01) discard;
+  float f = clamp(v_p.x / v_len, 0.0, 1.0), w = mix(v_w.x, v_w.y, f);
+  float s = v_w.z * 0.137, n = texture(u_noise, vec2(v_p.x / (90.0 * u_unit) + s, s * 1.7)).r, m = texture(u_noise, vec2(v_p.x / (52.0 * u_unit) + s * 2.3, 0.5 + s)).r;
+  float hw = max(0.45, w * (0.45 + 1.1 * n)), c = (m - 0.5) * 1.5 * w;
+  float past = max(max(-v_p.x, v_p.x - v_len), 0.0), d = length(vec2(past, v_p.y - c));
+  float dark = 1.0 - smoothstep(hw - 0.55, hw + 0.65, d);
+  float rim = (1.0 - smoothstep(0.5, 1.5, abs(v_p.y - c - hw - 0.75))) * step(past, 0.01);
+  float soft = 0.34 * (1.0 - smoothstep(0.0, 2.6 * w + 2.0, d));
+  float a = max(dark * 0.94, soft);
+  vec3 rgb = vec3(0.07, 0.052, 0.042) * a; float pale = 0.62 * rim * (1.0 - dark);
+  rgb = v_c.rgb * pale + rgb * (1.0 - pale); a = pale + a * (1.0 - pale);
+  o = vec4(rgb, a) * v_w.w * land;
+}`;
+
+/** Laid on by squares, only where something is. */
+const VS_TILE = `${HEAD}
+in vec2 a_corner; in vec4 i_rect; uniform vec2 u_size;
+${PLACE}
+void main() { gl_Position = place(i_rect.xy + (a_corner * 0.5 + 0.5) * i_rect.zw); }`;
+
+// ---- Ripples: how far a place is from a line, out to the crest; in the ground its slope is lit, in the air it is a thin pale line.
+const VS_RIPPLE = `${HEAD}
+in vec2 a_corner; in vec2 i_pos; in vec4 i_m; in vec4 i_a; in vec4 i_b; in vec2 i_c;
+uniform vec2 u_size; uniform float u_scale;
+out vec2 v_q; flat out vec4 v_a; flat out vec4 v_b; flat out vec4 v_m; flat out float v_blue;
+${PLACE}
+void main() {
+  float wide = i_b.y > 0.5 ? i_a.z + 3.0 * i_a.w + 2.0 : i_a.z + 1.0;
+  vec2 q = a_corner * (wide + abs(i_a.xy));
+  gl_Position = place((i_pos + vec2(i_m.x * q.x + i_m.z * q.y, i_m.y * q.x + i_m.w * q.y)) * u_scale);
+  v_q = q; v_a = i_a; v_b = i_b; v_m = i_m; v_blue = i_c.x;
+}`;
+const FS_RIPPLE = `${HEAD}
+in vec2 v_q; flat in vec4 v_a; flat in vec4 v_b; flat in vec4 v_m; flat in float v_blue;
+uniform sampler2D u_land; uniform sampler2D u_noise; uniform bool u_masked; uniform vec2 u_size; uniform float u_unit; out vec4 o;
+void main() {
+  float hl = length(v_a.xy); vec2 dir = hl > 0.01 ? v_a.xy / hl : vec2(1.0, 0.0);
+  vec2 r = v_q - dir * clamp(dot(v_q, dir), -hl, hl); float len = length(r), d = (len - v_a.z) / v_a.w;
+  if (v_b.y > 0.5) {
+    if (abs(d) > 3.0) discard;
+    // A shock in the air: a thin line with a paler band behind it.
+    float line = 1.0 - smoothstep(0.32, 0.62, abs(d)), band = 0.24 * exp(-pow((d + 1.0) / 0.9, 2.0));
+    float a = max(line, band) * v_b.x; o = vec4(v_b.z, v_b.w, v_blue, 1.0) * a; return;
+  }
+  // The ground swells and sinks as the waves pass, crest behind crest, weaker towards the last: the slope towards the
+  // light is bright, the one away from it dark.
+  float x = -d; if (x < 0.0 || x > 6.5) discard;
+  float land = u_masked ? texture(u_land, vec2(gl_FragCoord.x / u_size.x, 1.0 - gl_FragCoord.y / u_size.y)).a : 1.0;
+  vec2 n = r / max(len, 1e-3); vec2 ns = normalize(vec2(v_m.x * n.x + v_m.z * n.y, v_m.y * n.x + v_m.w * n.y));
+  float uneven = 0.55 + 0.9 * texture(u_noise, v_q / (260.0 * u_unit)).r, much = smoothstep(0.0, 0.7, x) * exp(-x / 2.1) * (1.0 - smoothstep(5.0, 6.5, x)) * uneven;
+  float turn = 6.28318 * x, s = (cos(turn) * dot(ns, vec2(0.7071, 0.7071)) + 0.2 * sin(turn) + 0.08) * 1.5 * much;
+  float a = clamp(abs(s), 0.0, 0.85) * v_b.x * mix(0.22, 1.0, land);
+  o = vec4((s > 0.0 ? vec3(1.0, 0.985, 0.94) : vec3(0.03, 0.025, 0.03)) * a, a);
+}`;
+
+// ---- Lights and shadows.
+const VS_LIGHT = `${HEAD}
+in vec2 a_corner; in vec2 i_pos; in vec4 i_m; in vec4 i_c; in vec2 i_h;
+uniform vec2 u_size; uniform float u_scale;
+out vec2 v_p; flat out vec4 v_c; flat out float v_how;
+${PLACE}
+void main() { gl_Position = place((i_pos + vec2(i_m.x * a_corner.x + i_m.z * a_corner.y, i_m.y * a_corner.x + i_m.w * a_corner.y)) * u_scale); v_p = a_corner; v_c = i_c; v_how = i_h.x; }`;
+const FS_LIGHT = `${HEAD}
+in vec2 v_p; flat in vec4 v_c; flat in float v_how; out vec4 o;
+void main() {
+  float a; vec3 c = v_c.rgb;
+  if (v_how > 1.5) {
+    // A trail: its head at the front, bright; its tail thin, fading back.
+    float u = 0.5 * (v_p.x + 1.0), w = 0.16 + 0.84 * u * u, across = abs(v_p.y) / w;
+    a = clamp(1.0 - across, 0.0, 1.0); a = a * a * u * u * (1.0 - smoothstep(0.965, 1.0, u));
+    c = mix(c, vec3(1.0, 0.97, 0.88), clamp(1.3 * a, 0.0, 1.0));
+  } else {
+    float d = length(v_p); if (d >= 1.0) discard;
+    float f = 1.0 - d;
+    if (v_how > 0.5) { a = f * f * f * 0.9 + 0.9 * smoothstep(0.72, 0.9, f); c = mix(c, vec3(1.0, 0.95, 0.8), smoothstep(0.62, 0.9, f)); }
+    else a = f * f * (3.0 - 2.0 * f);
+  }
+  a = clamp(a * v_c.a, 0.0, 1.0);
+  if (a <= 0.002) discard;
+  o = vec4(c * a, a);
+}`;
+
+// ---- Clouds. First each puff as a round heap: its height, its heat and soot (the most of any), and how much of it covers.
+const VS_PUFF = `${HEAD}
+in vec2 a_corner; in vec2 i_pos; in vec4 i_m; in vec4 i_a; in vec4 i_b;
+uniform vec2 u_size; uniform float u_scale;
+out vec2 v_p; flat out vec4 v_a; flat out vec4 v_b;
+${PLACE}
+void main() { gl_Position = place((i_pos + vec2(i_m.x * a_corner.x + i_m.z * a_corner.y, i_m.y * a_corner.x + i_m.w * a_corner.y)) * u_scale); v_p = a_corner; v_a = vec4(i_a.xy * u_scale, i_a.zw); v_b = i_b; }`;
+const FS_PUFF = `${HEAD}
+in vec2 v_p; flat in vec4 v_a; flat in vec4 v_b;
+uniform sampler2D u_noise; uniform float u_high; out vec4 o;
+void main() {
+  if (dot(v_p, v_p) >= 1.0) discard;
+  vec2 s = vec2(fract(v_b.x * 0.61803), fract(v_b.x * 0.7549)) * 5.0; float soft = v_b.z;
+  // (Its rim bent this way and that; round on top, in smaller billows.)
+  vec2 bend = vec2(texture(u_noise, v_p * 0.15 + s).r, texture(u_noise, v_p * 0.15 + s.yx + 0.41).r) - 0.5;
+  vec2 p = v_p * 1.16 + 0.62 * bend; float q = dot(p, p);
+  if (q >= 1.0) discard;
+  float dome = sqrt(1.0 - q), n1 = texture(u_noise, v_p * 0.36 + s.yx).r, n2 = texture(u_noise, v_p * 0.95 + s).r;
+  float cov = smoothstep(0.0, mix(0.42, 1.05, soft), dome + mix(0.12, 0.7, soft) * (n1 - 0.5)) * smoothstep(1.0, 0.86, dot(v_p, v_p));
+  if (cov <= 0.003) discard;
+  float h = v_a.y + v_a.x * mix(1.0, 0.42, soft) * (0.86 * dome + 0.34 * (n1 - 0.5) + 0.13 * (n2 - 0.5) * dome);
+  o = vec4(max(0.0, h) * cov * u_high, v_a.z * cov * (0.55 + 0.75 * n1), v_b.y * cov, v_a.w * cov);
+}`;
+// Then all of them as one surface, lit from the north-west: softly, in the large as in the small; hollows a little
+// darker; what is hot glows out of the folds.
+const FS_CLOUD = `${HEAD}
+uniform sampler2D u_acc; uniform vec2 u_size; uniform float u_unit; uniform float u_high; uniform vec3 u_lit; uniform vec3 u_dark; uniform vec3 u_soot; uniform vec3 u_hot; out vec4 o;
+vec4 at(ivec2 p) { return texelFetch(u_acc, clamp(p, ivec2(0), ivec2(u_size) - 1), 0); }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy); vec4 c = at(p);
+  if (c.a <= 0.004) discard;
+  float k = 1.0 / u_high, h = c.r * k;
+  int e = max(1, int(1.2 * u_unit + 0.5)), e2 = 4 * e, e3 = 13 * e;
+  float l = at(p - ivec2(e, 0)).r * k, r = at(p + ivec2(e, 0)).r * k, d = at(p - ivec2(0, e)).r * k, t = at(p + ivec2(0, e)).r * k;
+  float l2 = at(p - ivec2(e2, 0)).r * k, r2 = at(p + ivec2(e2, 0)).r * k, d2 = at(p - ivec2(0, e2)).r * k, t2 = at(p + ivec2(0, e2)).r * k;
+  float l3 = at(p - ivec2(e3, 0)).r * k, r3 = at(p + ivec2(e3, 0)).r * k, d3 = at(p - ivec2(0, e3)).r * k, t3 = at(p + ivec2(0, e3)).r * k;
+  vec2 g1 = vec2(r - l, t - d) / float(2 * e), g2 = vec2(r2 - l2, t2 - d2) / float(2 * e2), g3 = vec2(r3 - l3, t3 - d3) / float(2 * e3);
+  // (A steep rim counts no more than a slope: no hard lines round each heap.)
+  g1 /= 1.0 + 0.7 * length(g1);
+  vec2 g = 0.3 * g1 + 0.52 * g2 + 0.6 * g3;
+  float lit = 0.5 + 0.5 * dot(normalize(vec3(-g * 1.05, 1.0)), normalize(vec3(-0.66, 0.66, 0.5)));
+  float around = 0.25 * (l2 + r2 + d2 + t2), hollow = clamp((around - h) / (5.0 * u_unit + 0.35 * around), 0.0, 1.0), behind = 0.0;
+  for (int i = 1; i <= 3; i++) { float s = float(i * i) * 4.5 * u_unit; float q = at(p + ivec2(-0.7 * s, 0.7 * s)).r * k; behind = max(behind, smoothstep(0.0, 1.1 * s, q - h - 0.8 * s)); }
+  float shade = smoothstep(0.22, 0.96, lit) * (1.0 - 0.38 * hollow) * (1.0 - 0.42 * behind);
+  vec3 lo = mix(u_dark, u_soot * 0.5, c.b), hi = mix(u_lit, u_soot * 1.1, c.b), mid = mix(lo, hi, 0.62);
+  vec3 rgb = mix(lo, hi, shade);
+  // (Where it is thin it has no folds of its own.)
+  rgb = mix(mid, rgb, smoothstep(0.1, 0.75, c.a));
+  float heat = clamp(c.g * (0.2 + 1.5 * hollow + 0.95 * (1.0 - shade)) + max(0.0, c.g - 0.72) * 1.6, 0.0, 1.0);
+  vec3 fire = heat < 0.5 ? mix(u_hot * vec3(0.5, 0.3, 0.25), u_hot, heat / 0.5) : mix(u_hot, vec3(1.0, 0.93, 0.7), (heat - 0.5) / 0.5);
+  rgb = mix(rgb, fire, smoothstep(0.06, 0.62, heat));
+  o = vec4(rgb, 1.0) * min(1.0, c.a);
+}`;
+
+function program(gl: WebGL2RenderingContext, vs: string, fs: string, attribs: string[]): WebGLProgram {
+  const p = gl.createProgram()!;
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+    const s = gl.createShader(type)!;
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`disasters seen from above: ${gl.getShaderInfoLog(s)}`);
+    gl.attachShader(p, s);
+  }
+  attribs.forEach((a, i) => gl.bindAttribLocation(p, i, a));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`disasters seen from above: ${gl.getProgramInfoLog(p)}`);
+  return p;
+}
+
+const TILE = 64;
+type Prog = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null>; vao: WebGLVertexArrayObject };
+
+export class RealGL {
+  readonly canvas: OffscreenCanvas; private gl: WebGL2RenderingContext;
+  private made = new Map<string, Prog>();
+  private quad: WebGLBuffer; private inst: WebGLBuffer;
+  private noiseTex: WebGLTexture; private landTex: WebGLTexture; private landKey = '';
+  private targets = new Map<string, { fbo: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number }>();
+  private floats: boolean;
+  private tiles = new Rows(4); private marked = new Uint8Array(0);
+  readonly max: number;
+
+  private constructor(canvas: OffscreenCanvas, gl: WebGL2RenderingContext) {
+    this.canvas = canvas; this.gl = gl;
+    this.floats = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
+    this.max = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number);
+    this.quad = gl.createBuffer()!; this.inst = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+    this.landTex = gl.createTexture()!; this.noiseTex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, this.noiseTex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, NOISE, NOISE, 0, gl.RED, gl.UNSIGNED_BYTE, noiseData());
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  }
+  static create(): RealGL | null {
+    if (typeof OffscreenCanvas === 'undefined') return null;
+    const canvas = new OffscreenCanvas(1, 1);
+    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false }) as WebGL2RenderingContext | null;
+    return gl ? new RealGL(canvas, gl) : null;
+  }
+  get lost(): boolean { return this.gl.isContextLost(); }
+
+  /** A program with its rows, made when first needed. */
+  private prog(name: string, vs: string, fs: string, rows: Array<[string, number]>, uniforms: string[]): Prog {
+    let m = this.made.get(name);
+    if (m) return m;
+    const gl = this.gl, p = program(gl, vs, fs, ['a_corner', ...rows.map((r) => r[0])]);
+    const vao = gl.createVertexArray()!, stride = 4 * rows.reduce((a, r) => a + r[1], 0);
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
+    let off = 0;
+    rows.forEach(([, n], i) => { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, stride, off); gl.vertexAttribDivisor(i + 1, 1); off += 4 * n; });
+    gl.bindVertexArray(null);
+    m = { p, vao, u: Object.fromEntries(['u_size', 'u_scale', ...uniforms].map((n) => [n, gl.getUniformLocation(p, n)])) };
+    this.made.set(name, m);
+    return m;
+  }
+  private target(name: string, w: number, h: number, float: boolean): { fbo: WebGLFramebuffer; tex: WebGLTexture } {
+    const gl = this.gl;
+    let t = this.targets.get(name);
+    if (!t) { t = { fbo: gl.createFramebuffer()!, tex: gl.createTexture()!, w: 0, h: 0 }; this.targets.set(name, t); }
+    if (t.w !== w || t.h !== h) {
+      gl.bindTexture(gl.TEXTURE_2D, t.tex);
+      if (float && this.floats) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
+      t.w = w; t.h = h;
+    }
+    return t;
+  }
+
+  /** The frame's layers drawn on the context's canvas (as large as the picture, or smaller by the share returned where that is too large). */
+  draw(L: RealLayers, f: RealFrame): number {
+    const gl = this.gl;
+    const scale = Math.min(1, this.max / Math.max(f.width, f.height)), w = Math.max(1, Math.round(f.width * scale)), h = Math.max(1, Math.round(f.height * scale)), unit = f.unit * scale;
+    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
+    const bind = (at: number, tex: WebGLTexture) => { gl.activeTexture(gl.TEXTURE0 + at); gl.bindTexture(gl.TEXTURE_2D, tex); };
+    const over = () => { gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }, add = () => { gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); };
+    const use = (m: Prog) => { gl.useProgram(m.p); gl.uniform2f(m.u.u_size, w, h); gl.uniform1f(m.u.u_scale, scale); };
+    const rows = (m: Prog, r: Rows) => {
+      gl.bindVertexArray(m.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
+      gl.bufferData(gl.ARRAY_BUFFER, r.data.subarray(0, r.n * r.width), gl.STREAM_DRAW);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, r.n);
+    };
+    // The land, where something is cut by it.
+    const masked = !!f.land && (L.spots.n + L.cracks.n + L.ripples.n > 0);
+    if (masked && f.land && this.landKey !== f.land.key) {
+      bind(1, this.landTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, f.land.canvas);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      this.landKey = f.land.key;
+    }
+    // The squares of the picture that rows reach, each from its place out to `reach` points.
+    const cols = Math.ceil(w / TILE), lines = Math.ceil(h / TILE);
+    const box = [0, 0, 0, 0];
+    const cover = (r: Rows): boolean => {
+      if (this.marked.length < cols * lines) this.marked = new Uint8Array(cols * lines); else this.marked.fill(0, 0, cols * lines);
+      const mk = this.marked, d = r.data;
+      box[0] = cols; box[1] = lines; box[2] = -1; box[3] = -1;
+      for (let i = 0, o = 0; i < r.n; i++, o += r.width) {
+        const ex = Math.abs(d[o + 2]) + Math.abs(d[o + 4]), ey = Math.abs(d[o + 3]) + Math.abs(d[o + 5]), bx0 = d[o] - ex, by0 = d[o + 1] - ey, bx1 = d[o] + ex, by1 = d[o + 1] + ey;
+        const x0 = Math.max(0, Math.floor((bx0 * scale - 2) / TILE)), x1 = Math.min(cols - 1, Math.floor((bx1 * scale + 2) / TILE)), y0 = Math.max(0, Math.floor((by0 * scale - 2) / TILE)), y1 = Math.min(lines - 1, Math.floor((by1 * scale + 2) / TILE));
+        if (x1 < x0 || y1 < y0) continue;
+        for (let ty = y0; ty <= y1; ty++) mk.fill(1, ty * cols + x0, ty * cols + x1 + 1);
+        if (x0 < box[0]) box[0] = x0; if (y0 < box[1]) box[1] = y0; if (x1 > box[2]) box[2] = x1; if (y1 > box[3]) box[3] = y1;
+      }
+      const t = this.tiles; t.clear();
+      for (let ty = 0; ty < lines; ty++) for (let tx = 0; tx < cols; tx++) {
+        if (!mk[ty * cols + tx]) continue;
+        let x1 = tx; while (x1 + 1 < cols && mk[ty * cols + x1 + 1]) x1++;
+        const o = t.next(); t.data[o] = tx * TILE; t.data[o + 1] = ty * TILE; t.data[o + 2] = (x1 - tx + 1) * TILE; t.data[o + 3] = TILE;
+        tx = x1;
+      }
+      return t.n > 0;
+    };
+    gl.enable(gl.BLEND); gl.clearColor(0, 0, 0, 0);
+
+    // From the ground up: the ground in its own colours, cut by the land.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT);
+    const grounds = (m: Prog) => { bind(1, this.landTex); bind(2, this.noiseTex); gl.uniform1i(m.u.u_land, 1); gl.uniform1i(m.u.u_noise, 2); gl.uniform1i(m.u.u_masked, masked ? 1 : 0); };
+    if (L.spots.n) { const m = this.prog('spot', VS_SPOT, FS_SPOT, [['i_pos', 2], ['i_m', 4], ['i_a', 4], ['i_b', 4]], ['u_noise', 'u_land', 'u_masked']); use(m); over(); grounds(m); rows(m, L.spots); }
+    if (L.cracks.n) { const m = this.prog('crack', VS_CRACK, FS_CRACK, [['i_ends', 4], ['i_w', 4], ['i_c', 4]], ['u_noise', 'u_unit', 'u_land', 'u_masked']); use(m); over(); grounds(m); gl.uniform1f(m.u.u_unit, unit); rows(m, L.cracks); }
+    const lights = (r: Rows, adds: boolean) => {
+      if (!r.n) return;
+      const m = this.prog('light', VS_LIGHT, FS_LIGHT, [['i_pos', 2], ['i_m', 4], ['i_c', 4], ['i_h', 2]], []);
+      use(m); if (adds) add(); else over(); rows(m, r);
+    };
+    lights(L.under, true);
+    if (L.ripples.n) {
+      const m = this.prog('ripple', VS_RIPPLE, FS_RIPPLE, [['i_pos', 2], ['i_m', 4], ['i_a', 4], ['i_b', 4], ['i_c', 2]], ['u_land', 'u_noise', 'u_masked', 'u_unit']);
+      use(m); over(); bind(1, this.landTex); bind(2, this.noiseTex);
+      gl.uniform1i(m.u.u_land, 1); gl.uniform1i(m.u.u_noise, 2); gl.uniform1i(m.u.u_masked, masked ? 1 : 0); gl.uniform1f(m.u.u_unit, f.unit);
+      rows(m, L.ripples);
+    }
+    lights(L.shades, false);
+    for (const b of L.puffs.values()) {
+      if (!b.rows.n || !cover(b.rows)) continue;
+      // (Only where its puffs are: a small cloud costs little in a large picture.)
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(box[0] * TILE, h - (box[3] + 1) * TILE, (box[2] - box[0] + 1) * TILE, (box[3] - box[1] + 1) * TILE);
+      gl.activeTexture(gl.TEXTURE0);
+      const heap = this.target('heap', w, h, true), high = this.floats ? 1 : 1 / 1024;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, heap.fbo); gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT);
+      const m = this.prog('puff', VS_PUFF, FS_PUFF, [['i_pos', 2], ['i_m', 4], ['i_a', 4], ['i_b', 4]], ['u_noise', 'u_high']);
+      use(m); bind(2, this.noiseTex); gl.uniform1i(m.u.u_noise, 2); gl.uniform1f(m.u.u_high, high);
+      // (Heights, heat and soot: the most of any puff there. Covering: one over another.)
+      gl.blendEquationSeparate(gl.MAX, gl.FUNC_ADD); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      rows(m, b.rows);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+      gl.disable(gl.SCISSOR_TEST);
+      const c = this.prog('cloud', VS_TILE, FS_CLOUD, [['i_rect', 4]], ['u_acc', 'u_unit', 'u_high', 'u_lit', 'u_dark', 'u_soot', 'u_hot']);
+      use(c); over(); bind(0, heap.tex);
+      gl.uniform1i(c.u.u_acc, 0); gl.uniform1f(c.u.u_unit, unit); gl.uniform1f(c.u.u_high, high);
+      gl.uniform3f(c.u.u_lit, ...b.lit); gl.uniform3f(c.u.u_dark, ...b.dark); gl.uniform3f(c.u.u_soot, ...b.soot); gl.uniform3f(c.u.u_hot, ...b.hot);
+      rows(c, this.tiles);
+    }
+    lights(L.lights, true);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(null);
+    return scale;
+  }
+}
+
+export const NOISE = 256;
+/** Smooth unevenness that repeats without a seam, made from whole numbers: the same everywhere (as the pall's, `disaster-stamps.ts`). */
+export function noiseData(): Uint8Array {
+  const N = NOISE, data = new Uint8Array(N * N);
+  const hash = (x: number, y: number, s: number) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const smooth = (t: number) => t * t * (3 - 2 * t);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let v = 0, amp = 0.5, tot = 0;
+    for (let o = 0; o < 5; o++) {
+      const cells = 4 << o, fx = (x / N) * cells, fy = (y / N) * cells, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = smooth(fx - x0), ty = smooth(fy - y0);
+      const at = (i: number, j: number) => hash(((x0 + i) % cells + cells) % cells, ((y0 + j) % cells + cells) % cells, o + 11);
+      v += amp * ((at(0, 0) * (1 - tx) + at(1, 0) * tx) * (1 - ty) + (at(0, 1) * (1 - tx) + at(1, 1) * tx) * ty); tot += amp; amp *= 0.5;
+    }
+    data[y * N + x] = Math.round(255 * Math.max(0, Math.min(1, (v / tot - 0.5) * 1.9 + 0.5)));
+  }
+  return data;
+}
+
+let shared: RealGL | null | undefined;
+let failed = false;
+/** This drawing on the graphics card (null: none here). */
+export function realGL(): RealGL | null {
+  if (failed) return null;
+  if (shared === undefined || (shared && shared.lost)) {
+    try { shared = RealGL.create(); } catch (e) { console.error(e); shared = null; }
+    if (!shared) failed = true;
+  }
+  return shared;
+}

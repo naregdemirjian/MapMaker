@@ -358,7 +358,9 @@ test('every other kind has a Symbol look: a sign, its area as an outline kept to
     assert.equal(appearanceChecked({ appearance: 'symbol', style: { sign: K.sign, colour: K.colour } }, d.id).style, undefined);
     assert.deepEqual(appearanceChecked({ appearance: 'rings', style: { sign: 'dot', colour: '#ffd23c', area: false } }, d.id), { appearance: 'symbol', style: { sign: 'dot', ...(d.id === 'accident' ? {} : { colour: '#ffd23c' }), ...(K.area ? { area: false as const } : {}) } });
     assert.equal(signsOf(d.id)[0].id, K.sign);
-    assert.deepEqual(extrasOf(d.id).map((x) => x.id), d.id === 'accident' ? ['zone', 'name'] : ['name']);
+    // (D13007: smoke, an accident's fallout; an earthquake's aftershocks with the look that marks them.)
+    assert.deepEqual(extrasOf(d.id).map((x) => x.id), d.id === 'accident' ? ['zone', 'fallout', 'smoke', 'name'] : d.id === 'wildfire' || d.id === 'meteor' ? ['smoke', 'name'] : ['name']);
+    assert.equal(extrasOf(d.id, 'realistic').some((x) => x.id === 'aftershocks'), d.id === 'earthquake');
     // Sizes: a larger one's sign is larger, between the strikes' least and most.
     assert.ok(sizeAsYield(d.id, d.size.min) >= 5 && sizeAsYield(d.id, d.size.max) <= 20000.001 && sizeAsYield(d.id, d.size.value) > sizeAsYield(d.id, d.size.min));
     assert.ok(signSize(undefined, sizeAsYield(d.id, d.size.max)) > signSize(undefined, sizeAsYield(d.id, d.size.min)));
