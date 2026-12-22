@@ -13,7 +13,7 @@ import { EffectPicture } from './EffectPicture.tsx';
 import type { PathStep } from '../../presentation/shot-looks.ts';
 import {
   BLEND_MODES, BLEND_NAMES, EFFECTS, EFFECT_DEFAULTS, EFFECT_NAMES, PRESET_FILE_KIND, countryLookOf, layerLookOf, lookPresetsOf, takesMapLight,
-  type BlendMode, type CountryLook, type Effect, type EffectKind, type LayerLook, type Motion, type Pulse, type Ease,
+  type BlendMode, type CountryLook, type Effect, type EffectKind, type LayerLook, type Motion, type Pulse, type Ease, type EffectWearer,
 } from '../../render-engine/country-look.ts';
 import { Icon, Fold } from './Icon.tsx';
 
@@ -76,9 +76,11 @@ const REACH: Record<string, number> = { distance: 40, blur: 60, spread: 30, dept
 
 /**
  * An editor of a look: `blend` for a layer's. `keyPath`: where the look is in its row's style, when it has it (its
- * numbers and colours can then be keyed in a shot, D240). `ready`: the effects to add, under those on it; `strength`: whether the fill's strength is here; `extra`: more under More.
+ * numbers and colours can then be keyed in a shot, D240). `ready`: the effects to add, under those on it; `strength`: whether the fill's strength is here; `extra`: more under More; `wearer`: what it is worn by.
  */
-export function LookEditor({ value, onChange, blend, idPrefix, keyPath, ready, color, strength = true, extra }: { value: CountryLook | LayerLook; onChange: (next: CountryLook | LayerLook) => void; blend?: boolean; idPrefix: string; keyPath?: PathStep[]; ready?: ReactNode; color?: string; strength?: boolean; extra?: ReactNode }) {
+export function LookEditor({ value, onChange, blend, idPrefix, keyPath, ready, color, strength = true, extra, wearer = 'country' }: { value: CountryLook | LayerLook; onChange: (next: CountryLook | LayerLook) => void; blend?: boolean; idPrefix: string; keyPath?: PathStep[]; ready?: ReactNode; color?: string; strength?: boolean; extra?: ReactNode; wearer?: EffectWearer }) {
+  // (D7002) Only what covers land has a height over its neighbours; a line inside its edge only what has an inside.
+  const land = wearer === 'country' || wearer === 'group' || wearer === 'layer', inside = land || wearer === 'area';
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const statNames = statisticsOf(space).map((x) => x.name);
@@ -118,7 +120,7 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath, ready, c
             onDragOver={(ev) => { if (dragged !== null) ev.preventDefault(); }} onDrop={(ev) => { ev.preventDefault(); if (dragged !== null) moveTo(dragged, i); setDragged(null); }} onDragEnd={() => setDragged(null)}>
             <div className="effect-head">
               <span className="effect-grip" title="Drag to put it over or under the others" aria-hidden="true"><Icon name="grip" size={12} /></span>
-              <EffectPicture kind={e.kind} color={color} className="small" />
+              <EffectPicture kind={e.kind} color={color} wearer={wearer} className="small" />
               <input type="checkbox" checked={e.on} onChange={(ev) => setEffect(i, { on: ev.target.checked })} title="Turn this effect on or off" aria-label={`${EFFECT_NAMES[e.kind]} on`} />
               <button className="effect-open" onClick={() => setOpen(isOpen(i) ? null : i)} aria-expanded={isOpen(i)} title={isOpen(i) ? 'Fold its settings' : 'Show its settings'} data-testid={`${idPrefix}-effect-open`}><span className="twisty"><Fold open={isOpen(i)} /></span>{EFFECT_NAMES[e.kind]}</button>
               {'opacity' in e && <span className="muted effect-strength" title="Its strength">{Math.round((e.opacity as number) * 100)}%</span>}
@@ -127,7 +129,7 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath, ready, c
             {isOpen(i) && (
               <div className="effect-body lk-fields">
               <KeyPart path={['effects', { where: { kind: e.kind }, nth: nth(i) }]} label={EFFECT_NAMES[e.kind]}>
-                {EFFECTS[e.kind].fields.filter((f) => !(f.key === 'angle' && 'light' in e && e.light === 'map')).map((f) => {
+                {EFFECTS[e.kind].fields.filter((f) => !(f.key === 'angle' && 'light' in e && e.light === 'map') && (inside || f.key !== 'position')).map((f) => {
                   const v = (e as unknown as Record<string, unknown>)[f.key];
                   const put = (x: unknown) => setEffect(i, { [f.key]: x } as Partial<Effect>);
                   const tid = `${idPrefix}-${e.kind}-${f.key}`, def = (EFFECT_DEFAULTS[e.kind] as unknown as Record<string, number>)[f.key];
@@ -162,7 +164,7 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath, ready, c
       </ul>}
       {ready}
       {/* (D536, looks-66, -67, -68) Elevation, and the fill's strength where the panel has no Fill beside it. */}
-      <More id={`${idPrefix}-effects`} words={`${blend ? 'blend, ' : ''}height over its neighbours${strength ? ', strength of the fill' : ''}${extra ? ', the light' : ''}`}>
+      {(land || extra) && <More id={`${idPrefix}-effects`} words={!land ? 'the light' : `${blend ? 'blend, ' : ''}height over its neighbours${strength ? ', strength of the fill' : ''}${extra ? ', the light' : ''}`}>
         {blend && (
           <Row label="Blend" title="How colours mix with the map: Multiply shows relief, Screen lightens, Colour keeps shading.">
             <select value={(value as LayerLook).blend ?? 'normal'} onChange={(e) => set({ blend: e.target.value as BlendMode })} data-testid={`${idPrefix}-blend`}>
@@ -170,14 +172,14 @@ export function LookEditor({ value, onChange, blend, idPrefix, keyPath, ready, c
             </select>
           </Row>
         )}
-        <Row label="Elevation" title="Higher countries lie over lower ones and cast their shadows on them.">
+        {land && <Row label="Elevation" title="Higher countries lie over lower ones and cast their shadows on them.">
           <Keyed path={['elevation']} value={value.elevation} label="Elevation" testId={`${idPrefix}-elevation`}><Num min={-100} max={100} step={1} top={20} value={value.elevation} def={0} onCommit={(n) => set({ elevation: Math.round(n) })} testId={`${idPrefix}-elevation`} /></Keyed>
-        </Row>
-        {strength && <Row label="Fill (%)" title="How strongly the fill shows; its effects keep their own strength">
+        </Row>}
+        {land && strength && <Row label="Fill (%)" title="How strongly the fill shows; its effects keep their own strength">
           <Keyed path={['opacity']} value={value.opacity} label="Strength of the fill (%)" testId={`${idPrefix}-fill-opacity`}><Percent value={value.opacity} def={1} onCommit={(n) => set({ opacity: n })} testId={`${idPrefix}-fill-opacity`} /></Keyed>
         </Row>}
         {extra}
-      </More>
+      </More>}
     </div>
   );
   return keyPath ? <KeyPart path={keyPath} label="Look">{editor}</KeyPart> : editor;
