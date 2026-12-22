@@ -150,6 +150,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   word `ground: 'nature'` with `ways: 4`); a thing without `ways` (kept, or made by the Conditions tool) is drawn as
   before. `fieldLand()` in `map-renderer.ts` gives the land's picture, and none where a map has neither an Earth
   coast nor heights. `domain/fields.ts` is the reference for the shaders of `fields-gl.ts`: change both alike.
+- **After the join of 22 December (evening)** the map is 1,916 × 868 in `lib.mjs`'s window (a strip below the map
+  came in with the joined copy): make the window 250 points taller there before the next photographs.
 - **Photograph with one test browser at a time**: two starve each other and frames are photographed before they are
   drawn. A build before D13005 does not know the new look words (`BEFORE=1` in `step-4/spread.mjs`).
 - **A brushed attack (D13002)** is three conditions for all its strikes, with one `disaster` tag that names the set
