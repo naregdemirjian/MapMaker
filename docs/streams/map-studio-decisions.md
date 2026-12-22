@@ -3,6 +3,35 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4013. Satellite colours on the Earth: the woods' patches keep their shapes; finer open land not kept (22 December 2026)
+
+**Why.** Alaska's lowlands at 50 km were soft green blobs on olive (D4008 left it: "needs the open kinds at 2.4 km").
+
+**The kit first.** By its documented commands the Earth's data came out again the same to the last point (64 tiles),
+in 19 minutes with the downloads (the kit's `README.md`: `pyshp` was missing from its needs).
+
+**Tried and not kept: the open land's colour at 2.4 km** (its seven kinds from the land cover's 2 km cells, coloured
+by the app's rule, 32 more tiles of 1.3 to 3 MB, the app reading them). Measured in the data before any look: the
+finer colour differs from the 4.9 km one made finer by under 1 step of 255 on average (Alaska 0.8, Siberia 1.0, the
+Amazon 0.6, Europe 2.4; 95 of 100 cells under 2 to 6 steps). Nothing to see: the open land's colour comes from the
+plants' density and the ground's tone (4 km data), hardly from its kinds. D4008's guess was wrong: the blobs are
+the woods. Taken out again (not seen in the app: the data alone says it).
+
+**What is kept (second try): the woods' share with less blur.** `pack_woods.py` blurred the land cover's forest
+cells (2 km) by 1.3 cells before sampling them at 2.4 km; now by 0.7. The 32 woods tiles made again (2.6 MB before,
+4.0 MB now); no change to the app's code, to the far picture or to the other tiles.
+
+**Seen** (`pictures/finish-earth-3/sheet-3-woods-…`, `sheet-4-woods-…`, `full-rondonia.jpg`): woods' patches have
+outlines with lobes and bays where they were round soft blobs: west Siberia's taiga edge and Rondônia's clearings
+gain most; southern Germany and the Alps a little more small woods (2.7 and 5.6 % of points changed by more than 6
+steps). **Alaska's lowlands at 50 km are only a little better**: a few more shapes, still soft. Single forest cells
+show as small round dots (the Yukon's banks). What is left needs the land cover at 1 km or 500 m (NASA GIBS has it
+at level 6 and 7: some 3,200 tiles for the world at 1 km, the woods' share then at 1.2 km, some 8 MB, and the app's
+finer cells four to a side in `mapcolour-tiles.ts`): not built, a guess that it would be worth it.
+
+**A lesson for the kit.** The build copies `data/` into `dist/ui/data`: after a change of data build again before
+photographing (a first round here photographed the old data).
+
 ### D4012. Satellite colours on the Earth: the ice's white ends along the heights (22 December 2026)
 
 **Why.** In the Karakoram and east of it the snow ended against bare rock along soft straight smears, and soft

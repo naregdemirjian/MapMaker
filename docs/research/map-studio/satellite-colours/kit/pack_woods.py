@@ -1,6 +1,7 @@
 # The woods' share at 2.4 km (D4007), for the middle distance: from the land cover's cells of 2 km (the far picture's
 # and the other parts are at 4.9 km), as 32 grey tiles of 2,048 x 2,048: data/terrain/mapcolour/woods-<x>-<y>.webp
-#   python3 -I pack_woods.py <scratch folder> <out folder>
+#   python3 -I pack_woods.py <scratch folder> <out folder> [quality, 80] [the blur in cells of 2 km, 0.7]
+# (D4013: the blur 0.7 cells, before 1.3: the woods' patches keep the shapes the land cover's 2 km cells give them.)
 import sys, os
 import numpy as np
 from scipy.ndimage import gaussian_filter, map_coordinates
@@ -11,7 +12,7 @@ ss = lambda a, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((a - lo) / (hi - 
 L = W + '/l1/world8192/'
 u8 = lambda n: np.fromfile(L + n, dtype=np.uint8).reshape(4096, 8192).astype(np.float32) / 255
 kind = np.load(W + '/l1/world.npz')['kind5']                                # 20,480 x 10,240
-woody = gaussian_filter(np.isin(kind, [1, 2, 3, 4, 5]).astype(np.float32), 1.3, mode=('nearest', 'wrap'))
+woody = gaussian_filter(np.isin(kind, [1, 2, 3, 4, 5]).astype(np.float32), float(sys.argv[4]) if len(sys.argv) > 4 else 0.7, mode=('nearest', 'wrap'))
 land = gaussian_filter((kind < 17).astype(np.float32), 0.7, mode=('nearest', 'wrap')); del kind
 coarse = np.minimum(1, u8('rain.u8') + u8('mixed.u8') + u8('conif.u8')); plants = u8('plants.u8')
 out = np.zeros((TH, TW), dtype=np.uint8)
