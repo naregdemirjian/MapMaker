@@ -33,6 +33,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   kept ones are drawn as before, to the pixel. The Conditions tool can place a condition as an outline. Pictures:
   `docs/research/disasters/overhaul/step-3/b-*.jpg`. **Next: step 4** of the plan (land and sea as each part's
   nature; spreading by arrival time). Nothing waits for the user.
+- 22 December 2026: **step 4 is built and joined** (D13005): each part of a new disaster lies where its nature puts
+  it (ground things on land by the coast the map draws, waves at sea, what is in the air over both); nothing grows as
+  a balloon any more: a drought comes in patches that join and leaves edges first, a fire runs as a thin front with
+  burnt land behind that greens again in patches, a flood fills the low ground from its source and drains back, a
+  plume leaves from its far end. Kept ones are as before, to the pixel, with the one button (it mends a kept drought
+  on the sea). Pictures: `docs/research/disasters/overhaul/step-4/`. **Next: step 5** of the plan. Nothing waits for
+  the user.
 
 ## What the user asked for
 
@@ -139,10 +146,14 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **Photographing the app**: `docs/research/disasters/overhaul/README.md`; `lib.mjs` there opens an Earth map at the
   user's size (the window must be 2,582 × 1,308 for a map of 1,916 × 1,118; 2,552 before the join of 22 December) and holds the helpers. A photograph in
   software drawing takes 10 to 90 seconds; a thousand strikes placed one by one take 3 seconds, by the brush 10 ms.
-- **Where things lie on the sea today**: only drought, earthquake, wildfire and bombardment are placed with "land
-  only" (`defaultLook` in `disasters.ts`); a thing without a look (kept from before D362, or made by the Conditions
-  tool) lies on everything. `fieldLand()` in `map-renderer.ts` gives the land's picture, and none where a map has
-  neither an Earth coast nor heights.
+- **Where things lie (D13005)**: a new disaster's parts lie by their nature (`natureOf` in `disasters.ts`; look
+  word `ground: 'nature'` with `ways: 4`); a thing without `ways` (kept, or made by the Conditions tool) is drawn as
+  before. `fieldLand()` in `map-renderer.ts` gives the land's picture, and none where a map has neither an Earth
+  coast nor heights. `domain/fields.ts` is the reference for the shaders of `fields-gl.ts`: change both alike.
+- **After the join of 22 December (evening)** the map is 1,916 × 868 in `lib.mjs`'s window (a strip below the map
+  came in with the joined copy): make the window 250 points taller there before the next photographs.
+- **Photograph with one test browser at a time**: two starve each other and frames are photographed before they are
+  drawn. A build before D13005 does not know the new look words (`BEFORE=1` in `step-4/spread.mjs`).
 - **A brushed attack (D13002)** is three conditions for all its strikes, with one `disaster` tag that names the set
   and its look: one thing (`DisasterThing.set`), chosen and changed as one. Its strikes are worked out from the
   brush's recipe (`setStrikes` in `disaster-sets.ts`, kept ready by the recipe). The app's brush names no burst.
@@ -190,7 +201,11 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   and get no names; Rings close in with the screen covered take 74 ms a frame at 1,000 in software drawing (mark
   60); with smoke and fallout chosen a thousand take 100 to 137 ms at country size and nearer; a picture wider than
   4,096 points is drawn softer; the globe keeps its picture after a look is changed while it is open.
-- **Faults known after step 3**: a brush puts signs of land kinds (wildfire, drought) on the sea; a flood's outline
-  shows the round limit of its reach, and brushed floods are one very large area; the outline is coarse close in on
-  the globe; a placed condition cannot be changed after placing (no panel) and has no name label; 1,000 strikes
-  with smoke and fallout still take 98 to 158 ms in software drawing (re-measured, no plain mend).
+- **Faults known after step 3**, still there: the outline is coarse close in on the globe; a placed condition cannot
+  be changed after placing (no panel) and has no name label; 1,000 strikes with smoke and fallout still take 98 to
+  158 ms in software drawing (re-measured, no plain mend). (Mended in step 4: signs of land kinds on the sea, the
+  flood's round limit, brushed floods as one area, no outline in a drought's first weeks.)
+- **Faults known after step 4**: a fire can cross narrow water where the Earth's base heights are coarse (the coast
+  cut is right, the far shore burns); as a Symbol a fire shows no bright front; a new moment of 300 brushed droughts
+  takes 1.0 s to sum in software drawing (0.5 to 0.7 before; not measured on a real graphics card); the outline is
+  plain, the dashed way is in the program switched off (`OUTLINE_DASHED`; `step-4/k-plain-or-dashed.jpg`).

@@ -40,7 +40,7 @@ import { Kept as Weighed } from './kept.ts';
 import { parcelGeometry, type ParcelGeometry, type CycleGeom } from './parcel-geometry.ts';
 import { featureStyle, featureColor, isFeatureKind, type FeatureKind, type FeatureStyle } from './feature-style.ts';
 import { cityShown, placeMetaOf, DEFAULT_CITY_FILTER, type CityFilter } from '../domain/places.ts';
-import { lookedEntity, groupLookOf } from '../domain/group-looks.ts';
+import { lookedEntity, groupLookOf, groupLooked } from '../domain/group-looks.ts';
 import { drawingsOf, drawingShows, type Drawing, type LL as DrawLL, type Pt as DrawPt } from '../domain/drawings.ts';
 import { paintDrawings } from './drawings.ts';
 import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '../world-model/world-settings.ts';
@@ -54,11 +54,12 @@ import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
 import { detailHeightAt, type DetailGrid } from '../terrain/detail.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
-import { FieldPictures, edgePhases, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
+import { FieldPictures, edgePhases, waysKey, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
 import { spreadRaster, levelRaster, floodLevel, SLOPED_CELLS, type SpreadRaster, type SpreadKind, type SpreadGround } from '../domain/spread.ts';
+import { spreadWays } from '../domain/spread-ways.ts';
 import { flatFieldGround, type FlatFieldGround } from '../domain/flat-disasters.ts';
 import { heightsOf } from '../domain/flat-ground.ts';
-import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, plumeLength, daysBetween, lifespan, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
+import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, plumeLength, waysDrawn, daysBetween, lifespan, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
 import { disasterThings } from '../domain/disaster-things.ts';
 import { nuclearRings, dangerZones, faultLength, aftershocks } from '../domain/disasters.ts';
 import { drawDisasterLooks } from './disaster-draw.ts';
@@ -128,10 +129,11 @@ function parseCss(c: string): [number, number, number] | null {
 /** Spreads worked out (D103), the last few hundred: each once for its source's settings, place and the heights. */
 const spreads = new Map<string, SpreadRaster>();
 function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], grid: SpreadGround, gridKey: string, planetKm: number): SpreadRaster {
-  const key = `${kind}|${gridKey}|${centre[0]},${centre[1]}|${planetKm}|${s.radiusKm}|${s.grow}|${s.windDeg}|${s.windKmPerDay}|${s.seed}|${s.slope ? s.intensity : ''}`;
+  const key = `${kind}|${gridKey}|${centre[0]},${centre[1]}|${planetKm}|${s.radiusKm}|${s.grow}|${s.windDeg}|${s.windKmPerDay}|${s.seed}|${s.slope ? s.intensity : ''}${s.ways === 4 ? `|ways${kind === 'flood' ? s.intensity : ''}` : ''}`;
   let g = spreads.get(key);
   if (!g) {
-    g = spreadRaster(kind, s, centre, grid, gridKey, planetKm, s.slope ? SLOPED_CELLS : undefined);
+    // (D13005: one of the new ways by them.)
+    g = s.ways === 4 ? spreadWays(kind, s, centre, grid, gridKey, planetKm) : spreadRaster(kind, s, centre, grid, gridKey, planetKm, s.slope ? SLOPED_CELLS : undefined);
     spreads.set(key, g);
     while (spreads.size > 300) spreads.delete(spreads.keys().next().value!);
   }
@@ -2704,7 +2706,7 @@ export class MapRenderer {
       const st = resolveLabelStyle(general, own);
       return { style: st, text: labelText(name, st, own), ...labelPlaceOf(own) };
     };
-    const entityNow = (id: string) => entities.get(id), groupNow = (id: string) => world.get('entity_group', id);
+    const entityNow = (id: string) => entities.get(id), groupNow = (id: string) => groupLooked(world, id);
     const colorOf = (v: string | null) => (v ? entities.get(v)?.color ?? '#888888' : null);
     // Countries' looks of their own (D181): elevation, opacity, effects.
     const ownLooks = new Map<string, CountryLook | null>();
@@ -2928,7 +2930,7 @@ export class MapRenderer {
         let colours = 0;
         for (const e of entities.values()) {
           // (With the looks of its group, D237: a group's effects change how its members are drawn.)
-          const look = `${e.id}|${e.color}|${e.style}|${e.group_id ? world.get('entity_group', e.group_id)?.style ?? '' : ''}`;
+          const look = `${e.id}|${e.color}|${e.style}|${groupLooked(world, e.group_id)?.style ?? ''}`;
           let hsh = 0x811c9dc5;
           for (let i = 0; i < look.length; i++) hsh = Math.imul(hsh ^ look.charCodeAt(i), 16777619);
           colours = (colours + (hsh >>> 0)) % 4294967291;
@@ -3533,8 +3535,9 @@ export class MapRenderer {
             : spreadFor(a.source.spread, a.source, [a.lon, a.lat], terrain!.grid, terrain!.key, radiusKm);
           const box: [number, number, number, number] = [g.west, g.north - g.height * g.dLat, g.west + g.width * g.dLon, g.north];
           for (const { rect } of rects(box)) {
-            spreads.push({ raster: g, rect, age: a.age, rise: a.source.rise, hold: a.source.hold, decay: a.source.decay, value: a.source.intensity, level: floodLevel(g, a.source, a.strength), ...(a.source.outline ? { outline: a.source.outline } : {}) });
+            spreads.push({ raster: g, rect, age: a.age, rise: a.source.rise, hold: a.source.hold, decay: a.source.decay, value: a.source.intensity, level: floodLevel(g, a.source, a.strength), ...(a.source.outline ? { outline: a.source.outline } : {}), ...(g.ways ? { ways: { seed: shapeSeed(a.source), grow: a.source.grow > 0 ? a.source.grow : 1, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0 } } : {}) });
           }
+          if (g.ways && a.source.ground) grounded = true;
           continue;
         }
         // (Where it lies now, D364: shifted, or carried by the wind as a whole.)
@@ -3550,11 +3553,14 @@ export class MapRenderer {
         if (a.source.ground) grounded = true;
         // (A ring, D364: as far out as it has spread, fading as it goes.)
         const ring = a.source.shape === 'ring' && a.source.form === 2 ? ringAt(a.source, a.age) : null;
-        const r = ring ? ring.at : a.source.radiusKm * sizeAt(a.source, a.age);
+        // (D13005) One that comes and goes place by place: at its full size and strength, with what its program needs.
+        const w4 = waysDrawn(a.source, a.age);
+        const r = w4 ? w4.radius : ring ? ring.at : a.source.radiusKm * sizeAt(a.source, a.age);
         for (const { copy, rect: [x0, y0, x1, y1] } of rects(box)) {
           inst.push({
+            ...(w4 ? { ways: w4.ways } : {}),
             rect: [x0, y0, x1, y1], lon: ((a.lon + 360 * copy) * Math.PI) / 180, lat: (a.lat * Math.PI) / 180,
-            radius: r, value: a.source.intensity * a.strength * (a.weight ?? 1) * (ring ? ring.fade : 1), noise: a.source.noise, ...(ring ? { ring: ring.width } : {}),
+            radius: r, value: w4 ? w4.value * (a.weight ?? 1) : a.source.intensity * a.strength * (a.weight ?? 1) * (ring ? ring.fade : 1), noise: a.source.noise, ...(ring ? { ring: ring.width } : {}),
             ...(a.source.shape === 'line' && a.source.form === 2 ? { line: { dir: (a.source.windDeg * Math.PI) / 180, length: a.source.lineKm ?? 0 } } : {}),
             plume: a.source.shape === 'plume' && a.source.windKmPerDay > 0 ? { dir: (a.source.windDeg * Math.PI) / 180, length: plumeLength(a.source, a.age) } : null,
             // (The shapes of D362 have no use for the old edge's phases: the first says how patchy a plume is, the second how fast it widens, D365.)
@@ -3569,8 +3575,8 @@ export class MapRenderer {
       this.lastFields.push({ layer: layerId, sources: active.length, drawn: inst.length + spreads.length });
       if (!inst.length && !spreads.length) continue;
       // (What the picture shows: every rectangle and setting, and where the sheet lies on it.)
-      const spreadKey = spreads.map((r) => `${r.raster.key}@${r.rect.join(',')}:${r.age}:${r.value}:${r.level}`).join(';');
-      const key = `${hashInstances(inst)}|${spreadKey}|${style.type}|${style.opacity}|${style.full}|${sheet.kind}|${sheet.S}|${sheet.ox}|${sheet.oy}|${sheet.lonRef}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${radiusKm}`;
+      const spreadKey = spreads.map((r) => `${r.raster.key}@${r.rect.join(',')}:${r.age}:${r.value}:${r.level}${r.ways ? `:${r.rise}:${r.hold}:${r.decay}:${r.ways.seed}:${r.ways.ground}` : ''}`).join(';');
+      const key = `${hashInstances(inst)}${waysKey(inst)}|${spreadKey}|${style.type}|${style.opacity}|${style.full}|${sheet.kind}|${sheet.S}|${sheet.ox}|${sheet.oy}|${sheet.lonRef}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${radiusKm}`;
       const mask = grounded && flatGround ? this.flatLand(ctx, view, sheet, flatGround) : grounded && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null;
       const image = this.fieldPictures.image(layerId, key, style.type, style.opacity, inst, frame, radiusKm, spreads, style.full, mask, view.unit);
       if (!image) continue;

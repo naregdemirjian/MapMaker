@@ -13,6 +13,7 @@ import { chapterNow, spanNow } from './chapter.ts';
 import { eventsHere } from './events-here.ts';
 import { openHere } from './components/ContextMenu.tsx';
 import { statusItem } from './status.tsx';
+import { diaryItem } from './diary.ts';
 import type { World } from '../world-model/world.ts';
 
 /** The shots in their order (the order of the list and of the clips). */
@@ -229,6 +230,7 @@ export function shotMenu(id: string): MenuItem[] {
     { label: 'Rename…', run: () => void renameShotAsked(id), testId: 'shot-menu-rename' },
     { label: 'Duplicate', run: () => duplicateShot(id), testId: 'shot-menu-duplicate' },
     statusItem('shot', [id]),
+    diaryItem({ kind: 'shot', id }),
     'divider',
     { label: 'Move up', run: () => moveShot(id, -1), disabled: at <= 0, testId: 'shot-menu-up' },
     { label: 'Move down', run: () => moveShot(id, 1), disabled: at < 0 || at >= ids.length - 1, testId: 'shot-menu-down' },

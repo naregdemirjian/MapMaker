@@ -63,3 +63,13 @@ Part B, the Symbol look of every other kind (`b-1-every-kind.jpg` to `b-9-a-cond
 | `step-3/hand.mjs 4317` | each kind placed with the tool, pressed on the map, its look changed in its panel for one and for all of its kind, a kept one given its sign; the clicks counted |
 | `step-3/same-kinds.mjs <port>`, `same.py <before> <after>` | every kind without a ready-made look, for the build before and after; the comparison to the pixel |
 | `step-3/globe.mjs 4317` | the kinds on the globe |
+
+## Step 4 (D13005): `step-4/`
+
+Land and sea, and how things spread (`a-drought-before-after.jpg` to `l-floods-in-their-colours.jpg`):
+
+| Script | Makes |
+|---|---|
+| `step-4/spread.mjs <port> [coast] [views] [drought] [fade] [fire] [flood] [lava] [streak] [many] [same] [globe]` | each spreading kind at three sizes on coasts, as strips of frames through its life; 300 by the brush at three distances; the same moment asked twice; the globe. `LOOK=colours` in its colours, `KEPT=1` as kept from before, `BEFORE=1` on a build before D13005 |
+| `step-4/moment.mjs <port> <kind>` | what a new moment costs with 300 by the brush: each drawing of the conditions, the signs, whole still frames |
+| `step-1/kept.mjs`, `step-3/same.mjs`, `step-3/same-kinds.mjs` with `same.py` | run again on the build before and after: kept ones to the pixel |

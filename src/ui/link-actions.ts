@@ -3,6 +3,7 @@
 import { store, type MenuItem } from './store.ts';
 import { goToResult } from './components/Search.tsx';
 import { statusItem } from './status.tsx';
+import { diaryItem } from './diary.ts';
 import { linkOf, linkThing, mapsOfThing, kindOfThing, mapSort, unlinkMap, renameMap, linkJoin, LINK_KIND_NAMES, type LinkThing } from '../domain/links.ts';
 import { deleteMap, copyMap, mapHoldings } from '../domain/map-ops.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
@@ -156,6 +157,7 @@ export function mapMenuItems(spaceId: string): MenuItem[] {
     { label: 'Rename…', run: () => void renameMapAsked(spaceId), testId: 'map-menu-rename' },
     { label: 'Make a copy', run: () => copyMapNow(spaceId), testId: 'map-menu-copy' },
     statusItem('map', [spaceId]),
+    diaryItem({ kind: 'map', id: spaceId }),
     'divider',
     // (D551, views-90, views-34) The place in the same words as the crumb and Properties; linking by one name.
     { heading: l ? linkPlaceText(w, sp) : 'Not linked' },
