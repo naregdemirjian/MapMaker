@@ -54,3 +54,12 @@ Part A, the settings of how a strike plays (`a-1-one-strike.jpg` to `a-4-own-pic
 | `step-3/play.mjs 4317 [--many]` | one strike with each setting changed, its seconds held; `--many`: a brushed 1,000 with them, with frame times |
 | `step-3/same.mjs <port>`, `same.py <before> <after>` | 20 photographs of looks without the new settings, for the build before and after; the comparison to the pixel |
 | `step-3/more.mjs 4317 <a picture file>` | "More" in the strike's panel worked by hand, an own picture as the sign, one undo |
+
+Part B, the Symbol look of every other kind (`b-1-every-kind.jpg` to `b-9-a-condition-as-an-outline.jpg`):
+
+| Script | Makes |
+|---|---|
+| `step-3/kinds.mjs 4317 [once] [six] [many] [mixed views time]` | every kind once; six of a kind; 300 of a kind at three distances with frame times (`KIND=wildfire` for one kind); every kind together at four distances, in the map view and through time |
+| `step-3/hand.mjs 4317` | each kind placed with the tool, pressed on the map, its look changed in its panel for one and for all of its kind, a kept one given its sign; the clicks counted |
+| `step-3/same-kinds.mjs <port>`, `same.py <before> <after>` | every kind without a ready-made look, for the build before and after; the comparison to the pixel |
+| `step-3/globe.mjs 4317` | the kinds on the globe |
