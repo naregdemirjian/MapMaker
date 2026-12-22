@@ -1,0 +1,118 @@
+<!doctype html><meta charset="utf-8"><title>Looks, as designed (D7000): the pictures of PLAN.md are made from this page (make.mjs)</title>
+<link rel="stylesheet" href="/src/ui/styles.css">
+<style>
+ body{width:1916px;height:1118px;position:relative;overflow:hidden;background:var(--bg)}
+ #base{position:absolute;inset:0;width:1916px;height:1118px}
+ .box{position:absolute;background:var(--panel);overflow:hidden}
+ .tabs{height:24px;background:var(--bg);border-bottom:1px solid var(--line);display:flex}
+ .tabs span{padding:4px 12px;font-size:12px;background:var(--panel);box-shadow:inset 0 2px 0 var(--accent)}
+ .in{padding:12px}
+ .hd{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;margin-bottom:8px}.hd .muted{font-weight:400;font-size:12px;margin-left:auto}
+ .sw{width:12px;height:12px;border-radius:3px;border:1px solid rgba(255,255,255,.25);flex:none;display:inline-block}
+ .r{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:8px;min-height:32px;color:var(--muted);font-size:12px}
+ .r input[type=range]{width:100%}.r .v{color:var(--text);display:grid;grid-template-columns:1fr 48px;gap:8px;align-items:center}.r .v b{font-weight:400;text-align:right}
+ .strip{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:3px;margin:12px 0 0;overflow:hidden}
+ .strip div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;font-size:12px;color:var(--muted);background:var(--panel2);border-right:1px solid var(--line)}
+ .strip div:last-child{border-right:none}.strip .on{background:var(--sel);color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
+ .sec{font-size:12px;color:var(--muted);margin:16px 0 8px;display:flex;justify-content:space-between}
+ .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+ .card{font-size:11px;color:var(--muted);text-align:center}.card canvas{display:block;width:100%;height:46px;border:1px solid var(--line);border-radius:3px;background:#17191c;margin-bottom:4px}
+ .card.on{color:var(--text)}.card.on canvas{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+ .chips{display:flex;flex-wrap:wrap;gap:4px}.chips button{padding:4px 8px;font-size:12px}
+ .fold{border-top:1px solid var(--line);margin-top:12px;padding-top:8px;font-size:12px;color:var(--muted)}
+ .bar{display:flex;align-items:center;gap:12px;padding:0 12px;height:34px;border-bottom:1px solid var(--line)}
+ .tree{font-size:13px}.tree .f{display:flex;align-items:center;gap:8px;height:26px;padding:0 8px;font-weight:600}.tree .t{display:flex;align-items:center;gap:8px;height:26px;padding:0 8px 0 28px}
+ .tree .on{background:var(--sel);box-shadow:inset 3px 0 0 var(--accent)}.tree canvas{width:34px;height:18px;border-radius:3px;border:1px solid var(--line);flex:none}.tree .n{margin-left:auto;color:var(--muted);font-size:11px;font-weight:400;white-space:nowrap}
+ .tree .t span:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .tag{position:absolute;background:var(--over);border:1px solid var(--line-strong);border-radius:3px;padding:4px 8px;font-size:12px;box-shadow:var(--shadow)}
+ .back{display:inline-flex;gap:4px;align-items:center;font-size:12px;color:var(--muted)}.back i{width:18px;height:18px;border-radius:3px;border:1px solid var(--line-strong);display:inline-block}.back i.on{outline:2px solid var(--accent);outline-offset:1px}
+</style>
+<img id="base" src="/__base.png"><div id="app"></div>
+<script>
+const V=new URLSearchParams(location.search).get('v')||'1', A=document.getElementById('app');
+const L=(n,v,p,u='')=>`<div class="r"><span>${n}</span><span class="v"><input type="range" min="0" max="100" value="${p}"><b>${v}${u}</b></span></div>`;
+const C=(n,c,t='')=>`<div class="r"><span>${n}</span><span style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="color" value="${c}">${t}</span></div>`;
+const S=(n,...o)=>`<div class="r"><span>${n}</span><select><option>${o[0]}</option></select></div>`;
+const cards=(list,on,kind)=>`<div class="cards">${list.map(x=>`<div class="card ${x===on?'on':''}"><canvas width="170" height="92" data-k="${kind}" data-n="${x}"></canvas>${x}</div>`).join('')}</div>`;
+const strip=(list,on)=>`<div class="strip">${list.map(([i,x])=>`<div class="${x===on?'on':''}"><span style="font-size:15px;line-height:1">${i}</span>${x}</div>`).join('')}</div>`;
+const box=(x,y,w,h,html,cls='')=>`<div class="box ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px">${html}</div>`;
+const RIGHT=1536,TOP=71,H=1023;
+const f=(n,c,k,open=1)=>`<div class="f"><span class="muted">${open?'▾':'▸'}</span><span class="sw" style="background:${c}"></span>${n}<span class="n">${k}</span></div>`;
+const t=(kind,n,k,on)=>`<div class="t ${on===n?'on':''}">${kind[0]==='#'?`<span class="sw" style="background:${kind}"></span>`:`<canvas width="68" height="36" data-k="${kind}" data-n="${n}"></canvas>`}<span>${n}</span><span class="n">${k}</span></div>`;
+const library=(on)=>box(48,TOP,262,H,`<div class="tabs"><span>Library</span></div><div style="padding:8px"><input placeholder="Find a look or a thing" style="width:100%"><div style="display:flex;gap:4px;margin-top:8px"><select style="flex:1"><option>My folders</option></select><button class="small">+ Folder</button><button class="small">+ Look</button></div></div>
+<div class="tree">${f('The whole map','#8f8f8f','')}${t('label','Names of countries','all 56',on)}${t('city','Cities','all 40',on)}${t('border','Borders','all',on)}${t('change','Border changes','all 38',on)}${t('strike','Nuclear detonations','all 12',on)}
+${f('The steppe','#4b7fd1','4')}${t('country','Khanates','6 countries',on)}${t('border','Contested frontier','9 borders',on)}${t('change','Blitz','11 changes',on)}${t('#4b7fd1','Mongol Empire','Khanates',on)}
+${f('China and Tibet','#c9963a','3')}${t('country','Dynasties','5 countries',on)}${t('label','Great power name','8 names',on)}${t('change','Annexation','14 changes',on)}
+${f('If the war goes nuclear','#d1495b','2')}${t('strike','City killer','4 strikes',on)}${t('strike','Symbol only','8 strikes',on)}
+${f('Cities of the silk road','#6fae6a','12',0)}
+${f('Not in a folder','#555555','117',0)}</div>`);
+const gap=`<div style="position:absolute;left:310px;top:71px;width:4px;height:1023px;background:var(--bg)"></div>`;
+const stagebar=(name,alone,extra='')=>gap+box(314,TOP,1218,34,`<div class="bar"><b>${name}</b><span class="seg"><button class="small ${alone?'':'on'}">On the map</button><button class="small ${alone?'on':''}">Alone</button></span>${extra}</div>`);
+const back=`<span class="back">Background <i class="on" style="background:#17191c"></i><i style="background:#000"></i><i style="background:#6b6f75"></i><i style="background:#fff"></i><i style="background:linear-gradient(#9fc6e8 50%,#cfc59a 50%)"></i></span>`;
+const transport=(s)=>box(314+409,1034,400,40,`<div class="bar" style="border:1px solid var(--line-strong);border-radius:6px;height:40px;gap:8px"><button class="small on">⏸</button><button class="small" title="Again and again">⟳ Loop</button><input type="range" style="flex:1" value="46"><span class="muted" style="font-size:12px">${s}</span><select style="padding:2px 4px;font-size:12px"><option>1×</option></select></div>`,'');
+const head=(sw,name,kind,change,look)=>`<div class="hd">${sw?`<span class="sw" style="background:${sw}"></span>`:''}${name}<span class="muted">${kind}</span></div><div class="r" style="grid-template-columns:52px 1fr"><span>Change</span><select><option>${change}</option></select></div><div class="r" style="grid-template-columns:52px 1fr auto"><span>Look</span><select><option>${look}</option></select><button class="small">Save as a look…</button></div>`;
+const right=(html)=>box(RIGHT,TOP,380,H,`<div class="tabs"><span>Looks</span></div><div class="in">${html}</div>`);
+const parts=[['▧','Fill'],['╱','Border'],['✦','Effects'],['Aa','Name'],['✎','Drawings']];
+const mapShift=`<canvas id="lit" width="1916" height="1118" style="position:absolute;inset:0"></canvas>`;
+if(V==='1'){
+ A.innerHTML=mapShift+library('Mongol Empire')+stagebar('Mongol Empire',false,'<span class="muted" style="font-size:12px">1 April 1206</span><button class="small">Whole</button>')+right(head('#3f66b0','Mongol Empire','Country','This one','None of its own')+strip(parts,'Border')+
+ `<div class="sec">Which border</div><div class="chips"><button class="on">With Jin dynasty</button><button>All its borders</button><button>Its coasts</button><button>All on this layer</button></div>
+ <div class="sec">Ready-made</div>${cards(['Plain','Dashed','Dotted','Double','Cased','Ticked','Glow','By hand'],'Dashed','border')}
+ <div class="sec">Its settings</div>${C('Colour','#d62828','its own')}${L('Width','2.5',32)}${L('Strength','100',100,' %')}${S('Dashes','Dashed')}${L('Dash length','1.5',38,'×')}${L('Double, its gap','0',0)}${L('Glow','0',0)}
+ <div class="fold">▸ More: a line under it, ticks, drawn by hand, soft edge, moving dashes</div>
+ <div class="fold" style="display:flex;gap:8px"><button class="small">Use on all its borders</button><button class="small">Plain again</button></div>`)+`<div class="tag" style="left:1160px;top:662px">Border with Jin dynasty</div>`;
+}
+if(V==='2'){
+ A.innerHTML=box(314,105,1218,989,`<canvas id="stage" width="1218" height="989"></canvas>`)+library('Blitz')+stagebar('Blitz',true,`<select style="padding:2px 8px;font-size:12px"><option>A straight line</option></select>${back}`)+transport('0.7 s of 1.5')+right(head('','Blitz','Border change','Everything with this look (11)','Blitz')+strip([['⇥','Movement'],['│','Front line'],['≋','Edge'],['▒','Land behind']],'Front line')+
+ `<div class="sec">Ready-made</div>${cards(['Clean','Only land','Soft tide','Ink','Campaign','Blitz','Dissolve','Fade'],'Blitz','change')}
+ <div class="sec">The front line</div><div class="r"><span>A line there</span><label class="check" style="margin:0"><input type="checkbox" checked> Shown</label></div>${C('Colour','#fff4cc','its own')}${L('Width','3',30)}${L('Glow','26',58)}
+ <div class="sec">Where it is used <a>Give it to more…</a></div><div style="font-size:12px;line-height:24px">Fall of Zhongdu · 1215<br>Invasion of Khwarazm · 1219<br>Siege of Kiev · 1240 <span class="muted">and 8 more</span></div>
+ <div class="fold" style="display:flex;gap:8px"><button class="small">Copy as a new look</button><button class="small">For every change without its own</button></div>`);
+}
+if(V==='3'){
+ A.innerHTML=box(314,105,1218,989,`<canvas id="stage" width="1218" height="989"></canvas>`)+library('Symbol only')+stagebar('Symbol only',true,`<select style="padding:2px 8px;font-size:12px"><option>One strike</option></select>${back}`)+transport('1.1 s of 2.4')+right(head('','Symbol only','Nuclear detonation','Everything with this look (8)','Symbol only')+strip([['☁','Animation'],['☢','Symbol'],['◎','Rings'],['△','What stays']],'Symbol')+
+ `<div class="sec">Ready-made</div>${cards(['Trefoil','Cloud','Burst','Target','Dot','Own picture'],'Trefoil','symbol')}
+ <div class="sec">The symbol</div>${L('Size','44',44)}${C('Colour','#ffd23f')}${C('Edge','#14161a')}<div class="r"><span>Size by its yield</span><label class="check" style="margin:0"><input type="checkbox" checked> Larger for larger</label></div>
+ <div class="sec">How it comes</div>${S('It','Drops in, then shakes')}${L('Waves going out','3',38)}${L('How far they go','4',45,'×')}${C('Their colour','#ff8a3c')}${L('A flash first','60',60,' %')}${L('How long','2.4',30,' s')}
+ <div class="sec">After it</div>${S('The symbol','Stays, a little fainter')}
+ <div class="fold" style="display:flex;gap:8px"><button class="small">Copy as a new look</button><button class="small">For every strike without its own</button></div>`);
+}
+if(V==='4'){
+ A.innerHTML=mapShift+library('Khanates')+stagebar('6 countries',false,'<span class="muted" style="font-size:12px">1 April 1206</span><button class="small">Whole</button>')+right(head('#3f66b0','6 countries','showing Mongol Empire','Everything with the look Khanates (6)','Khanates')+strip(parts,'Fill')+
+ `<div class="sec">Ready-made</div>${cards(['Its colour','Stripes','Dots','A flag','A picture','A video'],'Its colour','fill')}
+ <div class="sec">The fill</div>${C('Colour','#3f66b0','the same for all 6')}${L('Strength','78',78,' %')}
+ <div class="sec">Where it is used <a>Give it to more…</a></div><div style="font-size:12px;line-height:24px">Mongol Empire<br>Golden Horde <span class="muted">· its own name</span><br>Ilkhanate<br>Chagatai Khanate <span class="muted">· its own border</span><br>Great Khanate<br>Jalayirids</div>
+ <div class="fold" style="display:flex;gap:8px"><button class="small">Make all alike in Fill</button><button class="small">Choose them on the map</button></div>`);
+}
+// ---- the little pictures
+const rnd=(i)=>{const x=Math.sin(i*127.1)*43758.5453;return x-Math.floor(x)};
+function line(c,w,h,n){c.strokeStyle='#e8e2d0';c.lineWidth=w/42;c.lineCap='butt';c.beginPath();c.moveTo(w*.08,h*.68);c.bezierCurveTo(w*.35,h*.2,w*.6,h*.95,w*.92,h*.34);
+ if(n==='Dashed'||n==='Contested frontier'){c.setLineDash([w/12,w/20]);if(n!=='Dashed')c.strokeStyle='#e0453a'}if(n==='Dotted'){c.lineCap='round';c.setLineDash([.1,w/18])}
+ if(n==='Double'){c.lineWidth=w/18;c.stroke();c.strokeStyle='#17191c';c.lineWidth=w/36}if(n==='Cased'){c.strokeStyle='#8d3b32';c.lineWidth=w/13;c.stroke();c.strokeStyle='#e8e2d0';c.lineWidth=w/36}
+ if(n==='Ticked'){c.stroke();c.setLineDash([w/80,w/16]);c.lineWidth=w/11}if(n==='Glow'){c.shadowColor='#ffcf5c';c.shadowBlur=w/9;c.stroke();c.stroke()}if(n==='By hand'){for(let i=0;i<3;i++){c.globalAlpha=.6;c.save();c.translate(i*2-2,2-i*2);c.stroke();c.restore()}}c.stroke()}
+function front(c,w,h,n,x,big){const g=big?26:6,col='#a8443a',old='#35627f';c.fillStyle=old;c.fillRect(0,0,w,h);const rough={Ink:.10,Campaign:.05,Blitz:.09,'Soft tide':.03,Annexation:.03}[n]||0,line={Clean:['#ffe9a6',2.2,10],Campaign:['#ff7a45',2.6,16],Blitz:['#fff4cc',3,26],'Border changes':['#ffe9a6',2.2,10],Annexation:['#d9c7ff',2,12]}[n],soft={Ink:1,'Soft tide':1,Dissolve:1}[n];
+ if(n==='Fade'){c.globalAlpha=.55;c.fillStyle=col;c.fillRect(0,0,w,h);c.globalAlpha=1;return}
+ if(n==='Dissolve'){c.fillStyle=col;for(let i=0;i<70;i++){c.globalAlpha=.8;c.beginPath();c.arc(rnd(i)*w,rnd(i+99)*h,h*(.04+.1*rnd(i+7)),0,7);c.fill()}c.globalAlpha=1;return}
+ const pts=[];const m=big?220:40;for(let i=0;i<=m;i++){const y=h*i/m,k=i/m*(big?9:5);pts.push([x*w+rough*w*(Math.sin(k*2.1+1)*.5+Math.sin(k*5.3)*.32+Math.sin(k*11.7+2)*.18),y])}
+ const path=()=>{c.beginPath();c.moveTo(0,0);pts.forEach(p=>c.lineTo(...p));c.lineTo(0,h);c.closePath()};
+ if(soft){c.filter=`blur(${h/14}px)`;c.fillStyle=col;path();c.fill();c.filter='none'}else{c.fillStyle=col;path();c.fill()}
+ if(n==='Blitz'||n==='Campaign'||n==='Soft tide'){c.save();path();c.clip();const gr=c.createLinearGradient(w*(x-.24),0,w*(x+.03),0);gr.addColorStop(0,'rgba(255,210,150,0)');gr.addColorStop(1,'rgba(255,225,170,.55)');c.fillStyle=gr;c.fillRect(0,0,w,h);c.restore()}
+ if(line){c.strokeStyle=line[0];c.lineWidth=line[1]*(big?2:1.1);c.shadowColor=line[0];c.shadowBlur=line[2]*(big?1.6:.5);c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke();c.stroke();c.shadowBlur=0}}
+function trefoil(c,x,y,r,col='#ffd23f',edge='#14161a'){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=col;c.fill();c.lineWidth=r*.1;c.strokeStyle=edge;c.stroke();c.fillStyle=edge;for(let j=0;j<3;j++){const a=-Math.PI/2+j*2.0944-.5236,b=a+1.0472;c.beginPath();c.arc(x,y,.82*r,a,b);c.arc(x,y,.28*r,b,a,true);c.fill()}c.beginPath();c.arc(x,y,.17*r,0,7);c.fill()}
+function symbol(c,w,h,n){const x=w/2,y=h/2,r=h*.32;if(['Trefoil','Symbol only'].includes(n)){for(const k of[1.25,1.5]){c.beginPath();c.arc(x,y,r*k,0,7);c.strokeStyle='rgba(255,138,60,.6)';c.lineWidth=h/40;c.stroke()}return trefoil(c,x,y,r)}
+ if(n==='Cloud'||n==='City killer'||n==='Nuclear detonations'){const g=c.createRadialGradient(x,y*.8,2,x,y*.8,r*1.5);g.addColorStop(0,'#fff6d8');g.addColorStop(.4,'#ff9a3c');g.addColorStop(1,'rgba(120,40,20,0)');c.fillStyle=g;c.fillRect(0,0,w,h);c.fillStyle='#e9dcc8';c.beginPath();c.ellipse(x,y*.72,r*1.1,r*.55,0,0,7);c.fill();c.fillRect(x-r*.22,y*.7,r*.44,r*1.35);c.beginPath();c.ellipse(x,y*1.52,r*.8,r*.2,0,0,7);c.fill();return}
+ if(n==='Burst'){c.fillStyle='#ff9a3c';c.beginPath();for(let i=0;i<24;i++){const a=i/24*6.283,q=i%2?r*.55:r*1.25;c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}c.fill();return}
+ if(n==='Target'){c.strokeStyle='#ff5d5d';c.lineWidth=h/26;for(const k of[.45,1]){c.beginPath();c.arc(x,y,r*k,0,7);c.stroke()}c.beginPath();c.moveTo(x-r*1.35,y);c.lineTo(x+r*1.35,y);c.moveTo(x,y-r*1.35);c.lineTo(x,y+r*1.35);c.stroke();return}
+ if(n==='Dot'){c.fillStyle='#ff5d5d';c.beginPath();c.arc(x,y,r*.5,0,7);c.fill();return}c.strokeStyle='#8f8f8f';c.setLineDash([6,5]);c.strokeRect(x-r,y-r*.8,2*r,1.6*r);c.setLineDash([]);c.fillStyle='#8f8f8f';c.font=`${h*.36}px sans-serif`;c.textAlign='center';c.fillText('+',x,y+h*.12)}
+function fill(c,w,h,n){c.fillStyle='#3f66b0';c.beginPath();c.moveTo(w*.1,h*.3);c.lineTo(w*.4,h*.12);c.lineTo(w*.9,h*.25);c.lineTo(w*.82,h*.8);c.lineTo(w*.45,h*.9);c.lineTo(w*.15,h*.75);c.closePath();c.save();if(n==='Stripes'||n==='Dots'){c.clip();c.fillStyle='#17191c';c.fillRect(0,0,w,h);c.strokeStyle='#5b84d6';c.fillStyle='#5b84d6';c.lineWidth=w/34;if(n==='Stripes')for(let i=-h;i<w;i+=w/14){c.beginPath();c.moveTo(i,h);c.lineTo(i+h,0);c.stroke()}else for(let i=0;i<w;i+=w/16)for(let j=0;j<h;j+=w/16){c.beginPath();c.arc(i,j,w/60,0,7);c.fill()}}else if(n==='A flag'){c.clip();['#c8102e','#ffffff','#1f5fa8'].forEach((q,i)=>{c.fillStyle=q;c.fillRect(0,h*i/3,w,h/3+1)})}else if(n==='A picture'||n==='A video'){c.clip();const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#7fa6c9');g.addColorStop(1,'#5b6b3a');c.fillStyle=g;c.fillRect(0,0,w,h);if(n==='A video'){c.fillStyle='#fff';c.beginPath();c.moveTo(w*.44,h*.34);c.lineTo(w*.62,h*.5);c.lineTo(w*.44,h*.66);c.fill()}}else c.fill();c.restore();c.strokeStyle='#e8e2d0';c.lineWidth=w/90;c.beginPath();c.moveTo(w*.1,h*.3);c.lineTo(w*.4,h*.12);c.lineTo(w*.9,h*.25);c.lineTo(w*.82,h*.8);c.lineTo(w*.45,h*.9);c.lineTo(w*.15,h*.75);c.closePath();c.stroke()}
+document.querySelectorAll('canvas[data-k]').forEach(e=>{const c=e.getContext('2d'),w=e.width,h=e.height,k=e.dataset.k,n=e.dataset.n;c.fillStyle='#17191c';c.fillRect(0,0,w,h);
+ if(k==='border')line(c,w,h,n);if(k==='change')front(c,w,h,n,.52);if(k==='strike'||k==='symbol')symbol(c,w,h,n);if(k==='fill'||k==='country')fill(c,w,h,n);
+ if(k==='label'){c.fillStyle='#f4efe6';c.font=`600 ${h*.5}px "App Inter",sans-serif`;c.textAlign='center';c.fillText('Abc',w/2,h*.68)}if(k==='city'){c.fillStyle='#fff';c.beginPath();c.arc(w*.28,h*.5,h*.16,0,7);c.fill();c.font=`${h*.42}px "App Inter",sans-serif`;c.fillText('Ab',w*.46,h*.65)}});
+const st=document.getElementById('stage');
+if(st){const c=st.getContext('2d'),W=1218,HH=989;c.fillStyle='#17191c';c.fillRect(0,0,W,HH);
+ if(V==='2'){c.save();c.beginPath();c.rect(110,150,W-220,HH-330);c.clip();c.translate(110,150);front(c,W-220,HH-330,'Blitz',.5,true);c.restore();c.strokeStyle='rgba(232,226,208,.5)';c.lineWidth=1.5;c.strokeRect(110,150,W-220,HH-330)}
+ if(V==='3'){const x=W/2,y=HH/2-30;const g=c.createRadialGradient(x,y,10,x,y,330);g.addColorStop(0,'rgba(255,190,110,.55)');g.addColorStop(1,'rgba(255,120,40,0)');c.fillStyle=g;c.fillRect(0,0,W,HH);[[150,.9,7],[235,.55,5],[325,.28,4]].forEach(([r,a,w])=>{c.beginPath();c.arc(x,y,r,0,7);c.strokeStyle=`rgba(255,138,60,${a})`;c.lineWidth=w;c.stroke()});c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=24;trefoil(c,x,y,84);c.shadowBlur=0}}
+const lit=document.getElementById('lit');
+if(lit){const c=lit.getContext('2d');if(V==='1'){c.strokeStyle='#ffe14d';c.lineWidth=5;c.lineJoin='round';c.shadowColor='#ffe14d';c.shadowBlur=10;c.beginPath();[[1281,515],[1252,560],[1330,567],[1374,590],[1370,605],[1285,598],[1215,640],[1140,655],[1128,672],[1143,688],[1105,718],[1070,722],[935,752],[850,730],[760,726],[720,718],[690,718]].forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke()}
+ if(V==='4'){}}
+</script>
