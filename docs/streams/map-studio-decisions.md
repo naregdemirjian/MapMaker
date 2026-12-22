@@ -3,6 +3,24 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4012. Satellite colours on the Earth: the ice's white ends along the heights (22 December 2026)
+
+**Why.** In the Karakoram and east of it the snow ended against bare rock along soft straight smears, and soft
+white blobs lay on the plateau (`finish-earth-2/sheet-2`). The cause was not the snow line (it changes by 2 m a
+kilometre there) but the white under it where the data has lasting ice: it was the ice's share times a band of
+height, so its edge was the data's 4.9 km cell, blurred.
+
+**What** (first try, kept; `gridColourer`'s Earth branch in `mapcolour-close.ts`, one line): the ice's share now
+lowers the height from which the ground is white (by up to 475 m under the snow line where a cell is all ice, as
+before there), in place of thinning the white. The white ends along a height, so along the ground's own shape.
+
+**Seen** (`pictures/finish-earth-3/sheet-1-karakoram-before-after.jpg`, `full-karakoram.jpg`, `sheet-2-…`): the
+smears and the soft blobs are gone; the plateau's small ice caps have firm edges that follow their hills. Everest's
+north side has rock between its snow where smears lay. The Aletsch, Monte Rosa close in, Patagonia's ice field
+and Denali: a little crisper, 0.5 to 4 % of the picture's points changed. A low glacier tongue in a cell that is
+only part ice is no longer half white: it is white where it lies above the lowered height, else rock.
+`test/mapcolour-close.test.ts` (one more). The far picture and the data are untouched.
+
 ### D4011. Satellite colours: the close-in colours come in over a moment (22 December 2026)
 
 **Why.** Close in, a finer grid's own colours were ready a second or two after the map rested and replaced the far

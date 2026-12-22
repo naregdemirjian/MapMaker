@@ -84,6 +84,10 @@ python3 -I $K/to_webp.py ...                                # the far picture: d
 python3 -I $K/pack_tiles.py $W $W/parts data/terrain/mapcolour   # the 32 tiles for close in, with the snow line
 ```
 
+- **Made again on 22 December (D4012's round) by these commands, the 64 tiles came out the same to the last point,
+  in 19 minutes**: the downloads 7 (`fetch-refs.sh`, `step1-fetch.sh`), `heights.mts` and `step1_layer1.py` 2,
+  `year_green.py` and `build_world_layer1.py` 8, the colouring 1, the two packers 1.5. Needed and not said before:
+  Python's `pyshp` beside numpy, Pillow and scipy (`pip install pyshp scipy`); `mkdir -p $W/parts $W/work` first.
 - `pack_tiles.py`: each tile holds six parts one under the other (the open land's colour, the woods' colour, the woods'
   share, the ice's share, the plants' density, the snow line in steps of 25 m). **The snow line** is a table by
   latitude, pulled to the height of the data's ice where there is ice near, raised where the land is dry; it prints the
