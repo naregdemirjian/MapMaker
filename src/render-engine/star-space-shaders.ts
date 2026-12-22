@@ -125,10 +125,10 @@ void main(){
   vec2 u = p + 0.6 * w;
   float big = fbm(uI[2], uF[2] + u * 0.9, uOct[2], uSeed[2]) * 3.2 * uRagged;
   float bil = fbm(uI[3], uF[3] + u * 2.1, uOct[3], uSeed[3]) + 0.5;
-  float body = smooth01(0.22, 0.95, wide * 1.45 + 0.50 * big + 0.55 * uRagged * (bil - 0.5) - 0.06) * smooth01(0.03, 0.30, wide);
+  float body = smooth01(0.22, 0.95, wide * 1.65 + 0.38 * big + 0.45 * uRagged * (bil - 0.5) - 0.06) * smooth01(0.03, 0.30, wide);
   if (body <= 0.0) discard;
   if (uRift > 0.5) { oDust = vec4(body * (0.8 + 1.6 * bil) * uRiftDepth, 0.0, 0.0, 0.0); oEmis = vec4(0.0); return; }
-  float heart = smooth01(0.35, 1.0, wide * 1.2 + 0.75 * big);
+  float heart = smooth01(0.30, 1.0, wide * 1.4 + 0.60 * big);
   float thread = ridged(uI[4], uF[4] + u * 3.1 + 0.4 * vec2(w.y, -w.x), uOct[4], uSeed[4]);
   float lane = smooth01(0.52, 0.82, ridged(uI[5], uF[5] + u * 1.5, uOct[5], uSeed[5])) * smooth01(0.42, 0.66, fbm(uI[6], uF[6] + u, uOct[6], uSeed[6]) + 0.5);
   float dens = pow(body, 1.3) * (0.25 + 1.15 * pow(heart, 1.5)) * (0.70 + 0.45 * smooth01(0.3, 0.8, bil) + 0.30 * pow(thread, 2.4));
@@ -259,7 +259,7 @@ void main(){
   float thick = smooth01(0.15, 1.6, Db);
   vec3 tone = mix(uThin, uThick, thick);
   float lit = (1.0 - exp(-D)) * exp(-0.50 * D), veil = (1.0 - exp(-0.8 * Db)) * exp(-0.35 * Db);
-  vec3 ambient = uAmbient * tone * (0.72 * lit * kshade + 0.34 * veil);
+  vec3 ambient = uAmbient * tone * (0.72 * lit * kshade + 0.26 * veil);
   vec4 e0 = texture(uEmis, uv);
   vec3 e1 = textureLod(uEmis, uv, uLod1).rgb, e2 = textureLod(uEmis, uv, uLod2).rgb;
   float glow = (uNebGlow + uNebLit * dot(I, LUMA)) * (0.7 + 0.3 * kshade);
