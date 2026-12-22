@@ -33,7 +33,7 @@ import { ColourSquare, GrowText, NameInPlace } from '../PropParts.tsx';
 import { useFocusRequest } from '../../keys.ts';
 
 /** What is designed: its name, its kind in a word, its sign, and the rows of the head it has. */
-export interface Subject { kind: LookKind; name: string; /** (D7005) Of several: who they are. */ names?: string; word: string; /** (D7003) Where it belongs, gone back to by a press. */ back?: { name: string; go: () => void }; /** (D7004) Its name with what is done to it, in the name's place; and a line under it. */ title?: ReactNode; note?: string; /** (D7009) Its name, changed in its place; and what is said and pressed under it. */ named?: ReactNode; below?: ReactNode; swatch?: ReactNode; ids: string[]; table?: 'entity' | 'entity_group' | 'layer' }
+export interface Subject { kind: LookKind; name: string; /** (D7005) Of several: who they are. */ names?: string; word: string; /** (D7003) Where it belongs, gone back to by a press. */ back?: { name: string; go: () => void }; /** (D7004) Its name with what is done to it, in the name's place; and a line under it. */ title?: ReactNode; note?: string; /** (D7009) Its name, changed in its place; and what is said and pressed under it. */ named?: ReactNode; below?: ReactNode; swatch?: ReactNode; ids: string[]; table?: 'entity' | 'entity_group' | 'layer'; /** (D7010) Of a group: whether its look is laid over something in it. */ laid?: boolean }
 
 const S = (d: ReactNode) => <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
 const LAND = 'M3 6L8 3.5L16.5 5L15 14L9 16.5L4 14Z';
@@ -72,6 +72,8 @@ function ChangeRow({ sub, part, d }: { sub: Subject; part: string; d: Designed |
   const choose = (ids: string[]) => s.set(choiceOf(ids.map((x) => ({ on: tableOf(w, x), id: x })), ids.includes(id) ? id : ids[0]));
   let now = 'this';
   if (sub.kind === 'group') {
+    // (D7010) One with nothing its look is laid over: what is in it is chosen above, and changed itself.
+    if (!sub.laid) return null;
     const members = groupMembers(w, id), alike = members.map((e) => thingKind(w, 'entity', e.id)), of = members.filter((_, i) => alike[i] === (alike.includes('country') ? 'country' : alike[0])).map((e) => e.id);
     to.push({ v: 'this', name: 'The group: laid over each in it', go: () => undefined });
     if (of.length > 1) to.push({ v: 'each', name: `Each of the ${of.length}${of.length < members.length && alike.includes('country') ? ' countries' : ''} in it, as its own`, go: () => choose(of) });
@@ -173,8 +175,8 @@ function GroupIn({ id }: { id: string }) {
   const chip = (name: string, of: Thing[], tip = of.length === 1 ? 'Choose it' : 'Choose them, to change together') => <button key={name} type="button" className="small" onClick={() => s.set(choiceOf(of, of[0].id))} title={tip} data-testid={`group-in-${name}`}>{name} <span className="muted">{of.length.toLocaleString('en')}</span></button>;
   return <>
     <NoteBox key={id} value={g.notes} save={(v) => s.execute((wd) => setGroupNote(wd, id, v))} testId="looks-group-note-box" />
-    {all.length + h.strikes.length > 0 ? <div className="lk-in" data-testid="looks-group-in">{list.length > 1 && chip('All', all, h.strikes.length ? 'Everything but the strikes, which are changed by themselves' : undefined)}{list.map((x) => chip(x.name, x.of))}
-      {h.strikes.length > 0 && <button type="button" className="small" onClick={() => chooseStrikes(h.strikes[0], h.strikes)} title="Choose them, to change together" data-testid="group-in-Strikes">Strikes <span className="muted">{h.strikes.length}</span></button>}</div>
+    {all.length + h.strikes.length > 0 ? <div className="lk-row lk-in"><span className="lk-name">Choose</span><span className="lk-field" data-testid="looks-group-in">{list.length > 1 && chip('All', all, h.strikes.length ? 'Everything but the strikes, which are changed by themselves' : undefined)}{list.map((x) => chip(x.name, x.of))}
+      {h.strikes.length > 0 && <button type="button" className="small" onClick={() => chooseStrikes(h.strikes[0], h.strikes)} title="Choose them, to change together" data-testid="group-in-Strikes">Strikes <span className="muted">{h.strikes.length}</span></button>}</span></div>
       : <p className="muted small-text">Nothing in it yet: drag things onto it in the Library, or right-click them.</p>}
   </>;
 }
@@ -208,8 +210,8 @@ export function subjectOf(w: World, kind: LookKind, ids: string[]): Subject | nu
   if (kind === 'group') {
     const g = w.get('entity_group', id);
     if (!g) return null;
-    const h = heldWithin(w, id), lands = h.entities.some((x) => { const t = w.get('entity', x)?.type_id; return t !== 'settlement' && t !== 'character'; });
-    return { kind, ids, table: lands || isEmptyGroup(w, id) || !groupLooksPlain(groupStyle(g)) ? 'entity_group' : undefined, name: g.name, word: 'group', swatch: <ColourSquare key={id} color={g.color} onPick={(c) => s.execute((wd) => setEntityGroupColor(wd, id, c))} testId="looks-group-colour" />, named: <GroupName id={id} name={g.name} />, below: <GroupIn id={id} /> };
+    const h = heldWithin(w, id), of = new Set(h.entities.map((x) => w.get('entity', x)?.type_id)), table = [...of].some((t) => t !== 'settlement' && t !== 'character') || isEmptyGroup(w, id) || !groupLooksPlain(groupStyle(g)) ? 'entity_group' as const : undefined;
+    return { kind, ids, table, laid: !!table || of.has('character'), name: g.name, word: 'group', swatch: <ColourSquare key={id} color={g.color} onPick={(c) => s.execute((wd) => setEntityGroupColor(wd, id, c))} testId="looks-group-colour" />, named: <GroupName id={id} name={g.name} />, below: <GroupIn id={id} /> };
   }
   if (kind.startsWith('layer')) { const l = w.get('layer', id); return l ? { kind, ids, ...(kind === 'layer' && l.kind === 'partition' ? { table: 'layer' as const } : {}), name: l.name, word: 'layer' } : null; }
   if (kind === 'area' || kind === 'line' || kind === 'point') { const f = w.get('feature', id); return f ? { kind, ids, name: f.name || 'Unnamed', word: kind, swatch: undefined } : null; }

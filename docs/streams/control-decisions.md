@@ -16,6 +16,10 @@ A rule in `docs/STREAMS.md`: always pass the effort when starting a sub-session.
 
 **Checked.** A report that reaches a session while it cannot answer is kept, and read when it is back (Galaxy's, at
 19:24 UTC). The joined copy at `cb13cac4`: type check, build, `npm test` 2,095 of 2,095.
+At `f7bd1a5f` (20:30 UTC; all six steps of Looks and disasters' step 4 in it): type check, build, 2,112 of 2,112. One step of the
+long test, "Working with many", fails there: D675 moved the number of a country's cities into the hint of its fold and
+the test still reads the row. The app is right; with that one line read from the hint the whole step passes. Given to
+the general interface, whose list it is.
 
 **What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made
 since; the globe `746885f8` (mostly made before the switch, saved after it), `0968c0ca` and on; Map Studio all after
@@ -24,7 +28,14 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
 
 **Looked at in their place** (for the main sessions to look at again):
 
-- nothing yet.
+- **Disasters, step 4** (D13005; 22 December, 20:00 UTC; in the app at 1,916 by 1,118, `claude/disasters` at `4685de6a`).
+  Good: nothing on the sea, a drought at its full, the coasts, the brushed hundreds. **Sent back, to step 5** (it has
+  the files in hand): a drought's first year and last ones. It comes as loose patches far from its sign, and as a
+  Symbol every patch and hole has its own outline; the approved picture `design-6-drought-coast.jpg` shows one area
+  from the middle with a soft edge. Passed on, small: by Athens a fire still gets over to the island, by the narrow
+  water at Chalkis (water under 1.2 km is crossed; to be seen only with the detailed heights). Open, by the step's own
+  report: a large crater is a lake from the moment it strikes; a new moment of 300 droughts takes 1.0 s in software
+  drawing (0.5 to 0.7 before). Its 2,101 passing tests are its own count; not run again here.
 
 ### D12002. A twelfth area: disasters and effects on a map (22 December 2026)
 

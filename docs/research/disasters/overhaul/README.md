@@ -73,3 +73,9 @@ Land and sea, and how things spread (`a-drought-before-after.jpg` to `l-floods-i
 | `step-4/spread.mjs <port> [coast] [views] [drought] [fade] [fire] [flood] [lava] [streak] [many] [same] [globe]` | each spreading kind at three sizes on coasts, as strips of frames through its life; 300 by the brush at three distances; the same moment asked twice; the globe. `LOOK=colours` in its colours, `KEPT=1` as kept from before, `BEFORE=1` on a build before D13005 |
 | `step-4/moment.mjs <port> <kind>` | what a new moment costs with 300 by the brush: each drawing of the conditions, the signs, whole still frames |
 | `step-1/kept.mjs`, `step-3/same.mjs`, `step-3/same-kinds.mjs` with `same.py` | run again on the build before and after: kept ones to the pixel |
+
+## Step 5 (D13006, D13007): `step-5/`
+
+| Script | Makes |
+|---|---|
+| `step-1/kept.mjs`, `step-3/same.mjs`, `step-3/same-kinds.mjs` with `same.py` | run on the build before step 5 and after: kept ones to the pixel (`lib.mjs` opens a window whose map is 1,916 × 1,118) |
