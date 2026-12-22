@@ -40,7 +40,7 @@ import { Kept as Weighed } from './kept.ts';
 import { parcelGeometry, type ParcelGeometry, type CycleGeom } from './parcel-geometry.ts';
 import { featureStyle, featureColor, isFeatureKind, type FeatureKind, type FeatureStyle } from './feature-style.ts';
 import { cityShown, placeMetaOf, DEFAULT_CITY_FILTER, type CityFilter } from '../domain/places.ts';
-import { lookedEntity, groupLookOf } from '../domain/group-looks.ts';
+import { lookedEntity, groupLookOf, groupLooked } from '../domain/group-looks.ts';
 import { drawingsOf, drawingShows, type Drawing, type LL as DrawLL, type Pt as DrawPt } from '../domain/drawings.ts';
 import { paintDrawings } from './drawings.ts';
 import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '../world-model/world-settings.ts';
@@ -2704,7 +2704,7 @@ export class MapRenderer {
       const st = resolveLabelStyle(general, own);
       return { style: st, text: labelText(name, st, own), ...labelPlaceOf(own) };
     };
-    const entityNow = (id: string) => entities.get(id), groupNow = (id: string) => world.get('entity_group', id);
+    const entityNow = (id: string) => entities.get(id), groupNow = (id: string) => groupLooked(world, id);
     const colorOf = (v: string | null) => (v ? entities.get(v)?.color ?? '#888888' : null);
     // Countries' looks of their own (D181): elevation, opacity, effects.
     const ownLooks = new Map<string, CountryLook | null>();
@@ -2928,7 +2928,7 @@ export class MapRenderer {
         let colours = 0;
         for (const e of entities.values()) {
           // (With the looks of its group, D237: a group's effects change how its members are drawn.)
-          const look = `${e.id}|${e.color}|${e.style}|${e.group_id ? world.get('entity_group', e.group_id)?.style ?? '' : ''}`;
+          const look = `${e.id}|${e.color}|${e.style}|${groupLooked(world, e.group_id)?.style ?? ''}`;
           let hsh = 0x811c9dc5;
           for (let i = 0; i < look.length; i++) hsh = Math.imul(hsh ^ look.charCodeAt(i), 16777619);
           colours = (colours + (hsh >>> 0)) % 4294967291;

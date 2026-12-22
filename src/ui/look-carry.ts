@@ -5,7 +5,7 @@ import type { World } from '../world-model/world.ts';
 import type { AnyRow, RowDiff } from '../world-model/schema.ts';
 import type { Engine } from '../temporal-engine/engine.ts';
 import { run, cityStyle, entityStyle, type CommandResult } from '../domain/commands.ts';
-import { groupStyle } from '../domain/group-looks.ts';
+import { groupStyle, groupLooked } from '../domain/group-looks.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { effectsFor, layerLookOf, type EffectKind, type EffectWearer } from '../render-engine/country-look.ts';
 import { DEFAULT_BORDER, layerBordersOf } from '../render-engine/border-look.ts';
@@ -232,7 +232,7 @@ const NOUNS: Record<ThingKind, [string, string]> = { country: ['country', 'count
 export function manyWords(kinds: Array<ThingKind | null>): string {
   const n = new Map<ThingKind, number>();
   for (const k of kinds) if (k) n.set(k, (n.get(k) ?? 0) + 1);
-  return (Object.keys(NOUNS) as ThingKind[]).flatMap((k) => (n.has(k) ? [[k, n.get(k)!] as const] : [])).map(([k, c]) => `${c} ${NOUNS[k][c === 1 ? 0 : 1]}`).join(', ');
+  return [...n].map(([k, c]) => `${c} ${NOUNS[k][c === 1 ? 0 : 1]}`).join(', ');
 }
 export const kindsOf = (w: World, m: Many): Array<ThingKind | null> => m.ids.map((id) => thingKind(w, tableOf(w, id), id));
 
@@ -314,7 +314,7 @@ export function readMany(w: World, m: Many): Read[] {
       const color = featureColor(kind, l?.style, r.style, w.get('entity', r.entity_id ?? '')?.color);
       return [{ id, table, color, style, shown: { ...featureStyle(kind, l?.style, r.style), effects: style.effects ?? [], color, label: { ...named(table, id), effects: (style.label as Obj | undefined)?.effects } } as Obj }];
     }
-    const g = w.get('entity_group', r.group_id ?? ''), gs = g ? groupStyle(g) : undefined, st = entityStyle(r);
+    const g = groupLooked(w, r.group_id), gs = g ? groupStyle(g) : undefined, st = entityStyle(r);
     const city = r.type_id === 'settlement', color = city && !st.cityLook?.colored ? cities.color : g && gs?.colorMembers && !st.ownColor ? g.color : r.color ?? '';
     const own = (k: string) => (plain(style[k]) ? style[k] as Obj : null);
     return [{ id, table, color, style, shown: {

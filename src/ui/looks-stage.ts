@@ -24,6 +24,7 @@ import type { MenuItem } from './store.ts';
 import { manyChosen } from './look-edit.ts';
 import { kindsOf, manyWords, tableOf } from './look-carry.ts';
 import { deleteThingsAsked } from './components/ContextMenu.tsx';
+import { heldWithin } from '../domain/groups.ts';
 
 type Sel = typeof store.selection;
 const political = (t?: string) => t === 'polity' || t === 'faction';
@@ -45,11 +46,10 @@ export function pointsAt(sel: Sel, t: Instant): Array<[number, number]> | null {
     return at ? [[at.lon, at.lat]] : null;
   }
   if (sel.kind === 'group') {
-    const ids = new Set(w.all('entity').filter((e) => e.group_id === sel.id).map((e) => e.id));
-    if (!ids.size || !s.layerId) return null;
-    const land = polysOf(s.layerId, (o) => ids.has(o));
-    if (land) return land;
-    const pts = engine.charactersAt(s.spaceId, t).filter((c) => ids.has(c.entity)).map((c) => [c.lon, c.lat] as [number, number]);
+    // (D7009: everything in it: its countries' land, its cities and people, its areas, lines and points.)
+    const h = heldWithin(w, sel.id), ids = new Set(h.entities), pts = (ids.size && s.layerId && polysOf(s.layerId, (o) => ids.has(o))) || [];
+    if (ids.size) for (const c of engine.charactersAt(s.spaceId, t)) if (ids.has(c.entity)) pts.push([c.lon, c.lat]);
+    for (const id of h.features) for (const q of pointsAt({ kind: 'feature', id }, t) ?? []) pts.push(q);
     return pts.length ? pts : null;
   }
   if (sel.kind === 'layer') {
@@ -76,7 +76,7 @@ export function pointsAt(sel: Sel, t: Instant): Array<[number, number]> | null {
 function candidateDates(sel: Sel, now: Instant): Instant[] {
   const w = store.world, engine = store.engine;
   if (!w || !engine || !sel) return [];
-  const ids = sel.kind === 'group' ? new Set(w.all('entity').filter((e) => e.group_id === sel.id).map((e) => e.id)) : sel.kind === 'entity' ? new Set([sel.id]) : null;
+  const ids = sel.kind === 'group' ? new Set([...heldWithin(w, sel.id).entities, ...heldWithin(w, sel.id).features]) : sel.kind === 'entity' ? new Set([sel.id]) : null;
   const out: Instant[] = [];
   for (const f of w.all('effect')) {
     if (f.at_day === null || (f.space_id && f.space_id !== store.spaceId)) continue;
@@ -225,7 +225,7 @@ export function frameProject(): boolean {
 export function framable(w: World, sel: Sel): boolean {
   if (!sel) return false;
   if (sel.kind === 'entity') return !!w.get('entity', sel.id);
-  if (sel.kind === 'group') return w.all('entity').some((e) => e.group_id === sel.id);
+  if (sel.kind === 'group') { const h = heldWithin(w, sel.id); return h.entities.length + h.features.length > 0; }
   if (sel.kind === 'layer') { const l = w.get('layer', sel.id); return !!l && l.space_id === store.spaceId && l.kind !== 'field'; }
   if (sel.kind === 'disaster') { const th = disasterThings(w).get(sel.id); return !!th && !th.look?.flat; }
   return sel.kind === 'feature' || sel.kind === 'event';

@@ -15,6 +15,7 @@ import { strikesOn } from '../domain/disaster-things.ts';
 import { strikeSubject, strikesInBox } from './strike-stage.ts';
 import { chosenMark, setMark } from './disaster-looks-ui.ts';
 import { compare } from '../core-time/index.ts';
+import { heldWithin } from '../domain/groups.ts';
 
 type Pt = [number, number];
 let hand: { look: string; page: string; /** How each thing was before it was given here. */ before: Map<string, ThingRow[]>; strikes: Map<string, { l: StrikeLook; wears: string | null } | null> } | null = null;
@@ -104,7 +105,7 @@ export function boxInHand(view: View, rect: [number, number, number, number], la
 /** Those that wear a look: the ids of countries, places and shapes. */
 export function wearerIds(w: World, look: string): Set<string> {
   const out = new Set<string>();
-  for (const at of wearersOf(w, look)) { if (at.on === 'group') for (const e of w.all('entity')) { if (e.group_id === at.id) out.add(e.id); } else if (at.on === 'entity' || at.on === 'feature') out.add(at.id); }
+  for (const at of wearersOf(w, look)) { if (at.on === 'group') for (const id of heldWithin(w, at.id).entities) out.add(id); else if (at.on === 'entity' || at.on === 'feature') out.add(at.id); }
   return out;
 }
 /** The look whose own page is open. */

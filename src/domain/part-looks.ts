@@ -5,7 +5,7 @@
 import type { Tx, World } from '../world-model/world.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { cityStyle, generalLabelStyle, run, type CommandResult } from './commands.ts';
-import { groupStyle } from './group-looks.ts';
+import { groupStyle, groupLooked } from './group-looks.ts';
 import { cityNamesSize, citySizes, nameSeen, peopleLabel } from './name-looks.ts';
 import { countryLookOf, effectListOf, layerLookOf, type CountryLook, type LookPreset } from '../render-engine/country-look.ts';
 import { DEFAULT_BORDER, borderStyleOf, layerBordersOf, type BorderStyle } from '../render-engine/border-look.ts';
@@ -171,7 +171,7 @@ function plainLetters(w: World, at: Wearer): Settings {
   const s = nameSeen(w, WHOLE[at.on] ? { table: at.on as 'cities', ids: [] } : { table: at.on as 'entity', ids: [at.id] }), all = at.on === 'entity' ? (lookedKind(w, at) === 'city' ? cityStyle(w).label : peopleLabel(w)) : undefined;
   return { italic: s.italic, uppercase: s.uppercase, letterSpacing: s.letterSpacing, sizeScale: s.sizeScale, color: s.color, ...settingsAt({ label: all }, NAME) };
 }
-const group = (w: World, at: Wearer) => { const id = at.on === 'entity' ? w.get('entity', at.id)?.group_id : null, g = id ? w.get('entity_group', id) : undefined; return g && groupStyle(g); };
+const group = (w: World, at: Wearer) => { const id = at.on === 'entity' ? w.get('entity', at.id)?.group_id : null, g = groupLooked(w, id); return g && groupStyle(g); };
 
 /** The style with one part of it other (null: none of its own there). `was`: what it keeps of itself. */
 function withPart(st: Obj, p: Part, s: Settings | null, base: () => CountryLook, set: number): Obj {

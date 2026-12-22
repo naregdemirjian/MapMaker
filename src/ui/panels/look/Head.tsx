@@ -22,6 +22,7 @@ import { StrikeLookSelect, StrikesGoTo } from './StrikeHead.tsx';
 import { partTabs, type LookKind, type PartTab } from '../../looks-parts.ts';
 import type { World } from '../../../world-model/world.ts';
 import type { ReactNode } from 'react';
+import { groupsOver } from '../../../domain/groups.ts';
 
 /** What is designed: its name, its kind in a word, its sign, and the rows of the head it has. */
 export interface Subject { kind: LookKind; name: string; /** (D7005) Of several: who they are. */ names?: string; word: string; /** (D7003) Where it belongs, gone back to by a press. */ back?: { name: string; go: () => void }; /** (D7004) Its name with what is done to it, in the name's place; and a line under it. */ title?: ReactNode; note?: string; swatch?: ReactNode; ids: string[]; table?: 'entity' | 'entity_group' | 'layer' }
@@ -134,8 +135,10 @@ const EventLookRow = ({ id }: { id: string }) => <label className="lk-row" title
 
 /** A member of a group with looks (D237): those looks are laid over its own; the way to them. */
 export function GroupNote({ id }: { id: string }) {
-  const s = useStore(), w = s.lookWorld!, g = w.get('entity_group', w.get('entity', id)?.group_id ?? '');
-  if (!g || groupLooksPlain(groupStyle(g))) return null;
+  const s = useStore(), w = s.lookWorld!, own = w.get('entity', id)?.group_id;
+  // (D7009: the nearest of the groups it is in that has looks.)
+  const g = groupsOver(w, own).find((x) => !groupLooksPlain(groupStyle(x)));
+  if (!g) return null;
   return <div className="lk-note" data-testid="looks-group-note" title="The group's effects are added to this one's own; a setting of its own wins.">
     <span className="muted">The look of its group is laid over it:</span> <button className="small link" onClick={() => s.set({ selection: { kind: 'group', id: g.id }, multi: null })} data-testid="looks-open-group">{g.name}</button></div>;
 }

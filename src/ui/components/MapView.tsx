@@ -123,6 +123,7 @@ import { cornerKeepOut } from '../corner-keep-out.ts';
 import { bringInFiles } from '../flat-bring-files.ts';
 import { uiFont } from '../ui-font.ts';
 import { Icon } from './Icon.tsx';
+import { heldWithin } from '../../domain/groups.ts';
 
 type Drag =
   | { kind: 'none' }
@@ -1029,7 +1030,7 @@ export function MapView() {
     if ((s.selection?.kind === 'entity' || s.selection?.kind === 'group' || s.also?.kind === 'entity') && s.layerId && !(s.pageNow() === 'looks' && (s.lookPart === 'border' || s.lookPart === 'effects'))) {
       const states = s.engine!.partitionState(s.spaceId, s.layerId, s.time);
       const sel = s.selection!;
-      const ids = new Set(sel.kind === 'group' ? w.all('entity').filter((e) => e.group_id === sel.id).map((e) => e.id)
+      const ids = new Set(sel.kind === 'group' ? heldWithin(w, sel.id).entities
         : s.chosen('entity'));
       const faces: number[] = [];
       for (const [f, st] of states) if (st.value && ids.has(st.value)) faces.push(f);
