@@ -441,3 +441,56 @@ widths by the room, dark gaps, the disc out to 18 kpc.
   small knots, the stars' own mottle) agree with the critic's and are not mended.
 - **What this shows**: the cast, not the way of making the detail, decides "rings or arms", and F tries a cast in
   half a minute. The rule holds for A as well, where a cast costs 20 minutes.
+
+## 10. Round 5 (22 December): the new way's star light and arms mended by their causes
+
+Why: round 4's three causes (section 9's end; `docs/streams/galaxy.md`). Kit: `kit5/make6.py` (takes `make5`,
+replaces only what changes), `look6.py` (the picture, its layers apart, the amounts), `shots6.py`, `sheets6.py`,
+`blind6.py`. The camera is kit4's, unchanged. Run inside `kit5/` with `GLX_OUT` and `GLX_PHOTOS` set:
+`python3 make6.py b4 "layout='b'"` (2 minutes; `N=1024` a draft in 30 s), `python3 look6.py b4 b4`,
+`python3 shots6.py b4`, `python3 sheets6.py a4 b4 b`, `python3 blind6.py <a's picture> <b's picture>`.
+
+**What changed in the making** (all in `make6.py`):
+
+- *Stars of an age are born in the gas of that age.* Ten groups by age (0–4, 4–8, 8–14, 14–22, 22–35, 35–55,
+  55–85, 85–130, 130–200, 200–300 Myr), births by the group's length. A group's birth field is the same
+  composition with the detail drawn afresh for every size whose life is shorter than the group's age (a thin
+  sheet through the layer, sizes thinner than the layer evened out), and its own unevenness field; the youngest
+  group is born in today's dust column. Then carried as before. A cluster's stars are a round patch that grows
+  with age; no streak past 20 Myr (the stars' own circling mixes it away).
+- *The stars of 0.3 to 1 billion years* are an even blue-cream haze over the whole disc, faintly mottled, a little
+  stronger on the arms; no longer groups strung on the oldest clusters.
+- *Amounts*: the old light's arm wave 0.45 (was 1.1); the old disc reaches further out (`mid_disc` 0.35, `outer`
+  0.4); young light 0.33 (was 0.4), the haze 0.22 (was 0.6).
+- *Arms*: stars leave the lane at 8 pc a Myr (layout a) or 14 (layout b, bold bands), so the bright part of a band
+  (stars under 60 Myr) is 0.5 to 0.8 kpc. **Layout (a)**: the app's courses, cast as T12, the ring at 6 to 7 kpc
+  undone (Sagittarius, all but a circle there, faint; Perseus bright only from 7 kpc; Norma–Outer lesser).
+  **Layout (b)**, by rule, traced from nothing: the app's bar; two like great arms from just beyond its tips
+  (5 kpc), pitch 11.2°, one turn and a little, to 19 kpc, fading; two lesser thin arms between them from 3.8 kpc;
+  a short spur 0.4 kpc outside the Sun's place. At the Sun's direction the arms cross at 5.5 (great), 6.6
+  (lesser), 8.6 (spur) and 10.2 kpc (great): the Sun at 8.2 lies in the gap. Every course wanders by lot.
+- *The middle*: star birth begins at the bar's ends (a ragged ramp from 2.3 to 4.8 kpc, was 2.4 to 6.9); seven
+  thin ragged dust courses by lot spiral into the heart; the bar's two drawn lanes left out; gas and star birth
+  between the inner arms (floor 0.18, was 0.07).
+- *Pink*: a knot's width by its cluster's mass and age (4 to 80 pc), its brightness by a steep law of the mass,
+  overlapping knots lit once, the shape taken from the gas within 60 pc.
+
+**Trials, in order**:
+
+- **T1. Births by age groups (kept; `trials/R5-01-F-young-light-alone-and-whole.jpg`).** The young light alone:
+  knots and patches strung along the arms on a grainy haze; the combed streaks gone, two or three white patches
+  left. A helper on GALEX's ultraviolet M51 and M83: "strings of beads on a faint, thin ribbon", haze a tenth to a
+  quarter of the arms (M83 a third to a half), arms a third to a half of the gaps. Ours agrees in kind; our haze
+  was too strong (turned down after).
+- **T2. Amounts measured (kept).** By one measure (`look6.amounts`) on ours and on the reference: ring means
+  230/198/187, 127/109/113, 73/65/80 against 222/195/176, 138/121/125, 90/88/105; gaps to arms 0.65 against 0.67.
+  The parent's first marks (under 0.5 % near white, gaps at most half the arms) are stricter than the reference
+  itself; the reference by this measure is the mark.
+- **T3. Star birth from the bar's ends, dust into the heart, two layouts (kept; `trials/R5-02-F-two-layouts-draft.jpg`).**
+  With birth ramped up only by 6.9 kpc the inner 7.5 kpc had no arms. Both layouts read as spirals in draft.
+- **T4. Pink, first try (not kept; `trials/R5-03-F-pink-as-like-discs-not-kept.jpg`).** A smaller reach and a
+  steeper law of brightness: rows of like magenta discs. The cause: brightness unequal by a thousand, so every
+  knot blew out to the same disc.
+- **T5. Pink, second try (kept).** Equal glow a square parsec, width by mass: small ragged knots on the lanes.
+- **T6. First judging (a3, b3; `blind-4.jpg`, `BLIND.md`).** Three blind judges named all four of ours. A fresh
+  critic on (b): no (below).
