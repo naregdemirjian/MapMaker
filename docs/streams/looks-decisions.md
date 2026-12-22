@@ -3,6 +3,46 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D7000. The rules: `docs/STREAMS.md`.
 
+## D7010: the Looks page tried with hundreds of things, and what that showed mended (step 6, built, 22 December 2026)
+
+**Why.** The user's wish: "an efficient and organised system especially with a project with hundreds of different things. And ease of access for
+changing the looks for a lot of stuff at once." The last step of `docs/research/looks/PLAN.md`: the page used as a user would, by presses alone, in a
+project of 1,500 things and 26 groups (`big-project.ts`) and in the Mongols example; what got in the way mended. Pictures: `docs/research/looks/step-6/`.
+
+**Ten everyday jobs in the large project** (no graphics card; the time until the map shows it):
+
+| Job | Presses | Job | Presses |
+|---|---|---|---|
+| one country's border dotted, on the map | 3, 0.6 s | a look given to six by pressing them | 3 and one each, 0.5 s |
+| one border for a group's 21 countries | 3, 0.5 s | a look changed for all 40 that wear it | 3, 0.2 s |
+| another look for a group's 40 harbours | 3, 1.2 s | a glow on the names of a group's 22 | 3, 0.5 s |
+| another look for all 60 strikes | 3 | a group of the 38 countries in a box on the map | 3 and its name, 1.4 s |
+| one city of 500 | 3 and five letters | how every border change looks | 2 |
+
+**Mended.**
+- **What a change goes to is marked on the map** (`look-marks.ts`): dashed yellow with a dark edge while choosing, gone while its look is being set; a look in hand
+  stays cyan. The rings leave names readable, and small islands no longer turn them into spikes.
+- **The Library**: groups stand folded until opened, one just made open. **"+ Group"** beside the orders makes one of what is chosen, or an empty one (before: a
+  right click only). **"Choose all"** on every heading. A thing dropped on any row of an open group goes into it; held over a folded one it opens. A group's
+  page offers only what works on what is in it.
+- "Alone" leaves out strikes and conditions that are not chosen. Messages stand over the stage, not over the panel, in plainer words.
+- **A jump to something far paints the map once**, not twice: 6.5 s before, 3.3 s after, without a graphics card.
+- **A frame saved as a drawing file (SVG)** left out effects on countries and borders of their own: they come as a picture, the plain shapes hidden in the file. In
+  frames exported in parts a point's name no longer stands on a city's.
+- **Points stand upright on the map's round Earth**, their names readable, and can be pressed there (open since D7002).
+
+**Checked.** A shot's frames exported as pictures are the preview: a pulsing glow, own borders, strikes. Deleting a group, a look pasted onto a mixed choice, *Make all
+alike* and their Undo; closed and opened again the same.
+
+**Left, knowingly.** Shift and a box take one kind. The Library opened wide over the stage. Two plain names (a point's, a person's) can overlap from far. A country's name stays on
+land it has lost while the change plays (area 9's). Strikes and people are not drawn in the Globe view. Very large changes and *Realistic* strikes are slow without a graphics card. The presses these
+jobs took before D7001 were not counted: nothing a user would see from it.
+
+**Tests.** `look-marks` (new), `library-rows`, `groups-all`; the long test's Looks steps pass, those on border changes each alone now, "SVG frames" with looks.
+
+**Files of others touched.** `map-renderer.ts` (points on the round Earth; names apart where the parts are drawn alone), `svg-frame.ts`, `stage.ts`, `store.ts` (the marks, a jump), `MapView.tsx`,
+`Messages.tsx`, `go-there.ts`, `effects.ts`, `styles.css`.
+
 ## D7009: groups for everything, and the Library whole (step 5, built, 22 December 2026)
 
 **Why.** The user's wish: "allow for the user themselves to organise it all", "an efficient and organised system especially with a project with hundreds
