@@ -3477,7 +3477,8 @@ try {
       const r = c.getBoundingClientRect(), k = c.width / r.width;
       return Array.from(c.getContext('2d')!.getImageData(Math.round((p[0] - r.left) * k), Math.round((p[1] - r.top) * k), 1, 1).data).slice(0, 3);
     }, ll);
-    const plain = await pixelAt(site);
+    // (Beside it as well, 50 km east: the crater is 4 km deep and the map draws it as a lake.)
+    const beside: LL = [75.9, 61], plain = await pixelAt(site), plainBeside = await pixelAt(beside);
     await page.getByTestId('tool-disaster').click();
     await page.getByTestId('disaster-kind').selectOption('meteor');
     await page.getByTestId('disaster-size').fill('2000');
@@ -3491,14 +3492,36 @@ try {
     assert.equal(now.craters, was.craters + 1, 'its crater in the terrain');
     const journal = () => page.evaluate(() => (window as any).__mapmaker.store.journal) as Promise<{ undoLabel: string | null; redoLabel: string | null }>;
     assert.equal((await journal()).undoLabel, 'Meteor impact (2 km across)', 'one step, named after it');
-    // The day after: ruined ground where it struck.
-    await h.setDate('2 January 1450');
-    await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastFields.some((f: any) => f.drawn > 0));
+    // (D13004, D13005) A new one is a Symbol: its sign where it struck, nothing of it as colours; each part of it
+    // told to lie where its nature puts it, by the new ways.
+    const looks = () => page.evaluate(() => { const s = (window as any).__mapmaker.store, th = [...(window as any).__disasterLooks.things(s.world)].at(-1); return { look: th?.look, symbols: (window as any).__disasterLooks.lastLooks.symbols as number, colours: s.renderer.lastFields.filter((f: any) => f.drawn > 0).length }; });
+    await page.waitForFunction(() => (window as any).__disasterLooks.lastLooks.symbols > 0);
+    let seen = await looks();
+    assert.deepEqual([seen.look.appearance, seen.look.ground, seen.look.ways, seen.symbols, seen.colours], ['symbol', 'nature', 4, 1, 0], 'placed as a Symbol');
     let px = await pixelAt(site);
     for (let i = 0; i < 30 && Math.max(...px.map((v, k) => Math.abs(v - plain[k]))) <= 30; i++) { await page.waitForTimeout(100); px = await pixelAt(site); }
-    assert.ok(Math.max(...px.map((v, k) => Math.abs(v - plain[k]))) > 30, `the blast shows (${px} against ${plain})`);
+    assert.ok(Math.max(...px.map((v, k) => Math.abs(v - plain[k]))) > 30, `its sign shows where it struck (${px} against ${plain})`);
+    await h.screenshot('disaster-meteor-symbol');
+    // Its conditions as colours, chosen in its panel (one step): the day after, ruined ground where it struck.
+    await page.getByTestId('disaster-panel').waitFor();
+    await page.getByTestId('disaster-look-before').click();
+    await h.saved();
+    await h.setDate('2 January 1450');
+    await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastFields.some((f: any) => f.drawn > 0));
+    seen = await looks();
+    assert.deepEqual([seen.look.appearance, seen.symbols], [undefined, 0], 'no sign: its conditions');
+    // (D13005: what lies on the ground keeps to the land, so it is seen round the crater's water, not over it.)
+    px = await pixelAt(beside);
+    for (let i = 0; i < 30 && Math.max(...px.map((v, k) => Math.abs(v - plainBeside[k]))) <= 60; i++) { await page.waitForTimeout(100); px = await pixelAt(beside); }
+    assert.ok(Math.max(...px.map((v, k) => Math.abs(v - plainBeside[k]))) > 60 && px[0] > px[2] + 30, `the blast shows on the land, burnt brown to fire (${px} against ${plainBeside})`);
+    const lake = await pixelAt(site);
+    assert.ok(lake[2] > lake[0], `the crater's water is not burnt (${lake})`);
     await h.screenshot('disaster-meteor');
-    // One undo takes it all back.
+    // One undo gives it its Symbol again; one more takes it all back.
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.equal((await looks()).look.appearance, 'symbol');
+    assert.equal((await journal()).undoLabel, 'Meteor impact (2 km across)');
     await page.getByTestId('undo').click();
     await h.saved();
     assert.deepEqual(await state(), was);
@@ -3526,7 +3549,7 @@ try {
     await page.getByTestId('disaster-kind').selectOption('nuclear');
     await page.getByTestId('disaster-settings').click();
     assert.equal(await page.getByTestId('disaster-wind-kind').inputValue(), 'changing', 'fallout: a changing wind unless chosen');
-    assert.equal(await page.getByTestId('disaster-ground').inputValue(), 'all');
+    assert.equal(await page.getByTestId('disaster-ground').inputValue(), 'nature', 'each part where it belongs unless chosen (D13005)');
     await page.getByTestId('disaster-size').fill('500');
     const at = await h.toPage(site);
     await page.mouse.click(at[0], at[1]);
@@ -3535,25 +3558,32 @@ try {
     await page.getByTestId('disaster-panel').waitFor();
     let now = (await thing())!;
     assert.ok(now, 'chosen as a disaster');
-    assert.deepEqual([now.n, now.tag.kind, now.tag.size, now.tag.look.wind, now.form], [10, 'nuclear', 500, 'changing', Array(10).fill(2)], 'a strike in stages (D364): ten conditions (D365: its radiation in the air, hidden)');
+    // (D13001) A new strike is a Symbol: its ten conditions in stages (D364, D365) and its look's own two, none drawn as colours.
+    assert.deepEqual([now.n, now.tag.kind, now.tag.size, now.tag.look.wind, now.form], [12, 'nuclear', 500, 'changing', Array(12).fill(2)]);
+    assert.deepEqual([now.tag.look.appearance, now.tag.look.ground, now.tag.look.ways, now.hidden], ['symbol', 'nature', 4, Array(12).fill(true)]);
     assert.match((await page.getByTestId('disaster-where').textContent()) ?? '', /55\.00° N, 60\.00° E/);
-    // Larger, a steady wind to the south; its fallout hidden and shown again.
+    // Larger, a steady wind to the south; its fallout shown and hidden again.
     await page.getByTestId('disaster-sel-size').fill('2000');
     await page.getByTestId('disaster-sel-size').press('Enter');
+    // (D13001: a strike with a ready-made look keeps its older settings folded.)
+    await page.getByTestId('group-head-disaster:more').click();
     await page.getByTestId('disaster-sel-wind-kind').selectOption('steady');
-    await page.getByTestId('disaster-sel-part-2').uncheck();
+    await page.getByTestId('disaster-sel-part-2').check();
     await h.saved();
     now = (await thing())!;
-    assert.deepEqual([now.tag.size, now.tag.look.wind, now.hidden], [2000, 'steady', [false, false, true, false, false, false, false, false, false, true]]);
+    assert.deepEqual([now.tag.size, now.tag.look.wind, now.tag.look.appearance, now.hidden], [2000, 'steady', 'symbol', Array.from({ length: 12 }, (_, k) => k !== 2)]);
     assert.match((await page.getByTestId('disaster-panel').textContent()) ?? '', /Nuclear strike \(2 Mt\)/);
-    await page.getByTestId('disaster-sel-part-2').check();
-    // A stage: the date viewed goes there.
+    // A stage: the date viewed goes there (only what is shown has stages).
     const day0 = await page.evaluate(() => (window as any).__mapmaker.store.time.day as number);
     await page.getByTestId('disaster-sel-stage-0').click();
     await page.getByText('Fallout gone').click();
     assert.ok((await page.evaluate(() => (window as any).__mapmaker.store.time.day as number)) > day0 + 5, 'the date viewed is when its fallout is gone');
     await page.getByTestId('disaster-sel-stage-0').click();
     assert.match((await page.getByTestId('disaster-sel-age').textContent()) ?? '', /the strike's moment/);
+    await page.getByTestId('disaster-sel-part-2').uncheck();
+    await h.saved();
+    assert.deepEqual((await thing())!.hidden, Array(12).fill(true));
+    assert.equal(await page.getByText('Fallout gone').count(), 0);
     // Dragged by its mark to another place.
     const to = await h.toPage(site2);
     await page.mouse.move(at[0], at[1]); await page.mouse.down();
@@ -3581,14 +3611,45 @@ try {
     const had = await counts();
     await page.getByTestId('disaster-sel-remove').click();
     await h.saved();
-    assert.deepEqual(await counts(), { tagged: had.tagged - 10, events: had.events - 1 });
+    assert.deepEqual(await counts(), { tagged: had.tagged - 12, events: had.events - 1 });
     await page.getByTestId('undo').click();
     await h.saved();
     assert.deepEqual(await counts(), had);
-    // Taken back step by step to where it began: the move, the condition shown and hidden, the wind, the size, the placing.
+    // Taken back step by step to where it began: the move, the condition hidden and shown, the wind, the size, the placing.
     for (let i = 0; i < 6; i++) { await page.getByTestId('undo').click(); await h.saved(); }
-    assert.deepEqual(await counts(), { tagged: had.tagged - 10, events: had.events - 1 });
+    assert.deepEqual(await counts(), { tagged: had.tagged - 12, events: had.events - 1 });
     assert.ok((await head()) >= before);
+    // One kept from before the ready-made looks (as the tool placed it then): its ten conditions drawn as colours, one
+    // hidden and shown again, and its own words kept by both: no look, no new ways.
+    const kept = (disaster: string, size: number, at: LL, look: object) => page.evaluate(({ disaster, size, at, look }) => {
+      const m = (window as any).__mapmaker, s = m.store;
+      s.execute((w: any) => m.bench.commands.addDisaster(w, { spaceId: s.spaceId, disaster, size, windDeg: 90, at, t: s.time, seed: 7, look }));
+      s.set({ selection: { kind: 'disaster', id: [...(window as any).__disasterLooks.things(s.world)].at(-1).id }, multi: null });
+    }, { disaster, size, at, look });
+    await kept('nuclear', 500, site, { wind: 'changing', ground: 'all', burst: 'air', rings: false, zones: false, air: false });
+    await page.getByTestId('disaster-panel').waitFor();
+    now = (await thing())!;
+    assert.deepEqual([now.n, now.form, now.hidden], [10, Array(10).fill(2), [false, false, false, false, false, false, false, false, false, true]], 'ten conditions, its radiation in the air hidden');
+    await page.getByTestId('disaster-sel-part-2').uncheck();
+    await h.saved();
+    now = (await thing())!;
+    assert.deepEqual(now.hidden, [false, false, true, false, false, false, false, false, false, true]);
+    assert.deepEqual([now.tag.look.appearance, now.tag.look.ground, now.tag.look.ways], [undefined, 'all', undefined], 'still as it was kept');
+    await page.getByTestId('disaster-sel-part-2').check();
+    for (let i = 0; i < 3; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    // (D13005) A drought kept from before that lies on land and sea: the one button gives it its sign and keeps it to
+    // the land by the new ways; one undo, and it is as it was kept.
+    await kept('drought', 500, site, { wind: 'none', ground: 'all' });
+    await page.getByTestId('disaster-look-new').click();
+    await h.saved();
+    const drought = async () => { const l = (await thing())!.tag.look; return [l.appearance, l.ground, l.ways]; };
+    assert.deepEqual(await drought(), ['symbol', 'nature', 4], 'mended by the one button');
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.deepEqual(await drought(), [undefined, 'all', undefined]);
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.deepEqual(await counts(), { tagged: had.tagged - 12, events: had.events - 1 });
     await page.getByTestId('tool-select').click();
   });
 
@@ -3603,11 +3664,50 @@ try {
     await page.getByTestId('disaster-kind').selectOption('nuclear');
     await page.getByTestId('disaster-yield-1000').click();
     assert.equal(await page.getByTestId('disaster-burst').inputValue(), 'air', 'in the air unless chosen');
-    assert.equal(await page.getByTestId('disaster-style').inputValue(), 'real');
+    assert.equal(await page.getByTestId('disaster-place-look-symbol').getAttribute('aria-pressed'), 'true', 'a Symbol unless chosen (D13001)');
     const at = await h.toPage(site);
     await page.mouse.click(at[0], at[1]);
     await h.saved();
     await page.getByTestId('disaster-panel').waitFor();
+    // (D13001) A new one: a Symbol, none of its conditions drawn as colours; burst on the ground, a crater; Realistic and Rings a press each.
+    const craters = () => page.evaluate(() => { const s = (window as any).__mapmaker.store; return (JSON.parse(s.world.get('map_space', s.spaceId).settings).sculpt ?? []).filter((x: any) => x.tool === 'crater').length as number; });
+    const looks = () => page.evaluate(async () => {
+      const s = (window as any).__mapmaker.store;
+      (window as any).__disasterLooks.holdLooksAt(1e9);
+      s.notify();
+      await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+      const l = (window as any).__disasterLooks.lastLooks;
+      return { symbol: l.symbols as number, realistic: l.realistic as number, rings: l.rings as number, colours: s.renderer.lastFields.reduce((n: number, f: any) => n + f.drawn, 0) as number };
+    });
+    const until = async (look: 'symbol' | 'realistic' | 'rings') => { let l = await looks(); for (let i = 0; i < 20 && l[look] < 1; i++) { await page.waitForTimeout(150); l = await looks(); } return l; };
+    const had = await craters();
+    assert.deepEqual(await until('symbol'), { symbol: 1, realistic: 0, rings: 0, colours: 0 });
+    await page.getByTestId('disaster-sel-burst').selectOption('ground');
+    await h.saved();
+    assert.equal(await craters(), had + 1, 'a crater');
+    await page.getByTestId('disaster-look-realistic').click();
+    await h.saved();
+    let l = await until('realistic');
+    assert.deepEqual([l.realistic, l.symbol, l.rings, l.colours], [1, 0, 0, 0]);
+    await h.screenshot('strike-realistic');
+    await page.getByTestId('disaster-look-rings').click();
+    await h.saved();
+    l = await until('rings');
+    assert.deepEqual([l.rings, l.symbol, l.realistic, l.colours], [1, 0, 0, 0]);
+    await h.screenshot('strike-new-rings');
+    for (let i = 0; i < 4; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    await page.evaluate(() => (window as any).__disasterLooks.holdLooksAt(null));
+    assert.equal(await head(), before);
+    assert.equal(await craters(), had);
+    // One kept from before the ready-made looks (as the tool placed it then): its stages drawn as conditions.
+    await page.evaluate((at) => {
+      const m = (window as any).__mapmaker, s = m.store;
+      s.execute((w: any) => m.bench.commands.addDisaster(w, { spaceId: s.spaceId, disaster: 'nuclear', size: 1000, windDeg: 90, at, t: s.time, seed: 7, look: { wind: 'changing', ground: 'all', burst: 'air', rings: false, zones: false, air: false } }));
+      s.set({ selection: { kind: 'disaster', id: [...(window as any).__disasterLooks.things(s.world)].at(-1).id }, multi: null });
+    }, site);
+    await h.saved();
+    await page.getByTestId('disaster-panel').waitFor();
+    assert.equal(await page.getByTestId('disaster-sel-style').inputValue(), 'real');
     // Each stage drawn at its moment: the layer of its kind has a source in force and drawn.
     const drawnOf = (type: string) => page.evaluate(async (type) => {
       const s = (window as any).__mapmaker.store;
@@ -3624,8 +3724,6 @@ try {
     }
     await h.screenshot('strike-cloud');
     // On the ground: a crater; as map rings: drawn with their legend.
-    const craters = () => page.evaluate(() => { const s = (window as any).__mapmaker.store; return (JSON.parse(s.world.get('map_space', s.spaceId).settings).sculpt ?? []).filter((x: any) => x.tool === 'crater').length as number; });
-    const had = await craters();
     await page.getByTestId('disaster-sel-burst').selectOption('ground');
     await h.saved();
     assert.equal(await craters(), had + 1, 'a crater');
@@ -3654,6 +3752,9 @@ try {
     await page.getByTestId('tool-disaster').click();
     await page.getByTestId('disaster-kind').selectOption('accident');
     await page.getByTestId('disaster-release-5200').click();
+    // (D13004) A Symbol unless chosen; here its conditions as colours, chosen in the tool: its zones, its contamination.
+    assert.equal(await page.getByTestId('disaster-place-look-symbol').getAttribute('aria-pressed'), 'true');
+    await page.getByTestId('disaster-place-look-conditions').click();
     assert.ok(await page.getByTestId('disaster-zones').isChecked(), 'danger zones unless chosen');
     assert.ok(!(await page.getByTestId('disaster-air').isChecked()), 'the air only when chosen');
     const at = await h.toPage(site);
@@ -3677,8 +3778,15 @@ try {
     for (let i = 0; i < 20 && drawn(f, 'airborne') < 1; i++) { await page.waitForTimeout(150); f = await frame(); }
     assert.ok(drawn(f, 'airborne') >= 1, 'its radiation in the air');
     await h.screenshot('accident-air');
+    // (D13005) Its contamination told to lie on the land, what is in the air over both.
+    const ground = await page.evaluate(() => { const th = [...(window as any).__disasterLooks.things((window as any).__mapmaker.store.world)].at(-1); return { look: th.look.ground, land: th.parts.filter((p: any) => p.type === 'radiation').map((p: any) => p.source.ground), air: th.parts.filter((p: any) => p.type === 'airborne').map((p: any) => p.source.ground ?? 'all') }; });
+    assert.equal(ground.look, 'nature');
+    assert.ok(ground.land.length >= 3 && ground.land.every((g: string) => g === 'land'), `on the land (${ground.land})`);
+    assert.ok(ground.air.length >= 1 && ground.air.every((g: string) => g === 'all'), `over land and sea (${ground.air})`);
     for (let i = 0; i < 2; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await head(), before);
+    // (The tool's choice as it was: a Symbol for the next.)
+    await page.getByTestId('disaster-place-look-symbol').click();
     await page.getByTestId('tool-select').click();
   });
 
@@ -3694,6 +3802,9 @@ try {
     await page.getByTestId('disaster-size').fill('8.5');
     await page.getByTestId('disaster-fault').fill('30');
     await page.getByTestId('disaster-tsunami').check();
+    // (D13004) A Symbol unless chosen; here its conditions as colours, chosen in the tool.
+    assert.equal(await page.getByTestId('disaster-place-look-symbol').getAttribute('aria-pressed'), 'true');
+    await page.getByTestId('disaster-place-look-conditions').click();
     const at = await h.toPage(site);
     await page.mouse.click(at[0], at[1]);
     await h.saved();
@@ -3710,9 +3821,13 @@ try {
     for (let i = 0; i < 20 && drawn(f, 'wave') < 1; i++) { await page.waitForTimeout(150); f = await frame(); }
     assert.ok(drawn(f, 'wave') >= 1, 'its tsunami');
     await h.screenshot('quake-tsunami');
+    // (D13005) Its shaking told to lie on the land, its tsunami at sea.
+    const grounds = await page.evaluate(() => { const th = [...(window as any).__disasterLooks.things((window as any).__mapmaker.store.world)].at(-1); return [th.look.ground, ...['shaking', 'wave'].map((t) => [...new Set(th.parts.filter((p: any) => p.type === t).map((p: any) => p.source.ground ?? 'all'))].join())]; });
+    assert.deepEqual(grounds, ['nature', 'land', 'sea']);
     await page.getByTestId('undo').click();
     await h.saved();
     assert.equal(await head(), before);
+    await page.getByTestId('disaster-place-look-symbol').click();
     await page.getByTestId('tool-select').click();
   });
 
@@ -11289,10 +11404,45 @@ try {
     await page.mouse.up();
     await h.saved();
     const placed = Date.now() - t0;
-    const made = await page.evaluate(() => {
+    const madeNow = () => page.evaluate(() => {
       const s = (window as any).__mapmaker.store;
       return { events: s.world.all('event').map((e: any) => e.name), features: s.world.all('feature').filter((f: any) => f.style.includes('"scatter"')).map((f: any) => f.style.length) };
     });
+    let made = await madeNow();
+    assert.ok(made.events.includes('70,000 × nuclear strike (100 kt to 5 Mt)'), made.events.join(', '));
+    assert.equal(made.features.length, 3, 'one source for each condition');
+    assert.ok(made.features.every((n: number) => n < 4000), `kept small (${made.features.join(', ')} characters)`);
+    // (D13002) One thing with a look, a Symbol unless chosen: its signs drawn, nothing as colours; none before, all after.
+    const signs = async (iso: string) => {
+      await h.setDate(iso);
+      await page.waitForTimeout(300);
+      return page.evaluate(async () => {
+        const s = (window as any).__mapmaker.store, t1 = performance.now();
+        (window as any).__disasterLooks.holdLooksAt(1e9);
+        s.notify();
+        await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+        const sets = [...(window as any).__disasterLooks.things(s.world)].filter((t: any) => t.set), l = (window as any).__disasterLooks.lastLooks;
+        return { sets: sets.length, count: sets[0]?.set.count, look: sets[0]?.look?.appearance, strikes: l.strikes, drawn: l.symbols + l.points, colours: s.renderer.lastFields.reduce((n: number, f: any) => n + f.drawn, 0), ms: performance.now() - t1 };
+      });
+    };
+    const none = await signs('31 December 1989'), all = await signs('2 January 1990');
+    console.log(`  70,000 strikes as Symbols: the working view in ${Math.round(all.ms)} ms (${all.strikes} fallen, ${all.drawn} signs and points)`);
+    assert.deepEqual([all.sets, all.count, all.look, all.strikes, all.colours], [1, 70000, 'symbol', 70000, 0]);
+    assert.ok(none.drawn === 0 && all.drawn > 1000, `none before, drawn after (${none.drawn}, ${all.drawn})`);
+    assert.ok(all.ms < 15000, `in reasonable time (${Math.round(all.ms)} ms)`);
+    await h.screenshot('disasters-70000-symbols');
+    await page.evaluate(() => (window as any).__disasterLooks.holdLooksAt(null));
+    await page.getByTestId('undo').click();
+    await h.saved();
+    assert.equal(await steps(), before, 'one step');
+    // The same stroke kept from before the ready-made looks: drawn by its conditions, as colours.
+    await h.setDate('1990');
+    await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store;
+      s.execute((w: any) => m.bench.commands.addDisasterScatter(w, { spaceId: s.spaceId, disaster: 'nuclear', least: 100, most: 5000, windDeg: 90, path: [[2.3, 48.9], [20, 52.6], [37.6, 55.8]], widthKm: 250, count: 70000, spreadDays: 0.25, t: s.time, seed: 7 }));
+    });
+    await h.saved();
+    made = await madeNow();
     assert.ok(made.events.includes('70,000 × nuclear strike (100 kt to 5 Mt)'), made.events.join(', '));
     assert.equal(made.features.length, 3, 'one source for each condition');
     assert.ok(made.features.every((n: number) => n < 4000), `kept small (${made.features.join(', ')} characters)`);

@@ -797,7 +797,8 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
       for (const q of full.sort((a, b) => sz[b] - sz[a])) {
         const i = signs[q], G = groups[vgroup[i]], look = G.look, fs = 12 * u, lines: string[] = [], sec = vsec[i];
         if (look.style?.yieldText !== false && sz[q] >= 15 * u) lines.push(G.other ? sizeText(G.th.kind, sizeOf(G.th, vj[i])) : yieldText(kts[q]));
-        if (look.extras?.name && !G.th.set) lines.push(nameOf(world, G.th, cal));
+        // (The size said above is not said again in the name: "1 Mt", then "Nuclear strike · 14 March 2031".)
+        if (look.extras?.name && !G.th.set) lines.push(nameOf(world, G.th, cal, lines.length > 0));
         lines.forEach((text, li) => {
           const y = sy[q] + sz[q] / 2 + (0.75 + 1.25 * li) * fs, half = 0.3 * fs * text.length + 2;
           const rect: [number, number, number, number] = [sx[q] - half, y - 0.6 * fs, sx[q] + half, y + 0.6 * fs];
@@ -900,10 +901,13 @@ function ringKm(kt: number, ground: boolean): number[] {
 /** A ring's name on the map, short. */
 const RING_NAMES: Record<string, string> = { light: 'Light damage', burns: 'Burns', houses: 'Houses fall', heavy: 'Heavy damage', fireball: 'Fireball' };
 
-/** A strike's name and date as written under it: its own event's name where that was given one, else its yield, and the day it struck. */
-function nameOf(world: World, th: DisasterThing, cal: ReturnType<typeof calendarOfSpace>): string {
+/**
+ * A strike's name and date as written under it: its own event's name where that was given one, else its yield, and
+ * the day it struck. `sized`: its size is written above already, so the name is its kind alone (D13005).
+ */
+export function nameOf(world: World, th: DisasterThing, cal: ReturnType<typeof calendarOfSpace>, sized = false): string {
   const ev = th.ownEvent && th.eventId ? world.get('event', th.eventId) : undefined;
-  const name = ev && ev.name !== th.name ? ev.name : th.kind === 'nuclear' ? yieldText(th.size) : th.name;
+  const name = ev && ev.name !== th.name ? ev.name : sized ? th.name.replace(/ \(.*\)$/, '') : th.kind === 'nuclear' ? yieldText(th.size) : th.name;
   return th.t ? `${name} · ${cal.format(th.t, 'day')}` : name;
 }
 
