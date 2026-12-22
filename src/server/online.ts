@@ -10,7 +10,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { homedir, hostname } from 'node:os';
 import { isAbsolute, join, resolve, sep } from 'node:path';
 import { fileFormatOf, isHealthyDatabase } from './db.ts';
-import { PLAN_FILE, safeFolderName, type ProjectRegistry } from './projects.ts';
+import { OWN_DIRS, PLAN_FILE, safeFolderName, type ProjectRegistry } from './projects.ts';
 import { SCHEMA_VERSION } from '../world-model/schema.ts';
 
 const EXT = '.mapmaker';
@@ -22,7 +22,7 @@ export const SETTINGS = 'online-saving.json';
 /** Online saves taken away wait here, inside the online folder (never deleted by Map Maker). */
 export const REMOVED = 'Removed';
 /** A project's folders that go online whole (not its backups: the online save is one; not its exports: made again). */
-const DIRS = ['versions', 'assets', 'foundations', 'reliefs'];
+const DIRS = ['versions', ...OWN_DIRS];
 /** Its single files beside the database. */
 const FILES = ['thumbnail.jpg', 'thumbnail-own.jpg', 'drafts.json', PLAN_FILE];
 /** Those whose change means the project changed (the app's own thumbnail changes by merely looking). */

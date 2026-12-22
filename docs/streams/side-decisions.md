@@ -3,6 +3,15 @@
 Newest first. One line is enough for a small thing: the number, the date, what was changed and where. The first
 entry is D11000. The rules: `docs/STREAMS.md`.
 
+### D11001. A copy of a project takes its pictures, kept planets and linked files (22 December 2026)
+
+"Save a copy elsewhere" (D614) and Duplicate copied the database, versions and small files, but not the project's
+own pictures (`assets`), kept foundations and reliefs (D269: a planet as it was made) or linked files (D640): the
+copy's pictures were missing and its planets worked out anew, perhaps differently. Both now copy them
+(`OWN_DIRS` in `projects.ts`, the general interface work's file: the smallest mend); online saving (D11000) takes
+linked files too. Checked: `test/copy-elsewhere.test.ts`, `test/online-saving.test.ts`, type check, `npm test`.
+Not mended: a project's folder dropped on the Projects window was not looked at.
+
 ### D11000. Saving online: the projects kept as well in the user's cloud drive (22 December 2026)
 
 **Why.** The user changes computers often, a Mac and a Windows one, and wants to save online and find the work on
