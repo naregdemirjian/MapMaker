@@ -142,7 +142,7 @@ export type DialogName =
   | 'new-world';
 /** One line of a right-click menu: an action, a heading, or a divider. */
 // (shell-70, shell-116) `indent`: a line under the one before it; `note`: a few quiet words at its right (what a click does).
-export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean; why?: string; indent?: boolean; note?: string } | { heading: string } | 'divider';
+export type MenuItem = { label: string; run: () => void; danger?: boolean; testId?: string; shortcut?: string; disabled?: boolean; checked?: boolean; why?: string; indent?: boolean; note?: string } | { heading: string } | { colours: readonly string[]; now?: string; run: (colour: string) => void; testId?: string } | 'divider';
 
 export type Tool = 'build' | 'select' | 'lasso' | 'polygon' | 'pen' | 'vertex' | 'place' | 'erase' | 'feature' | 'split' | 'regions' | 'reach' | 'sculpt' | 'field' | 'disaster' | 'systems' | 'lanes' | 'shape' | 'draw-pen' | 'draw-text' | 'draw-brush'
   // A star map's Territory mode (D452 on): who holds stars, border handles, treaty lines, waves, fronts, measuring.
@@ -768,10 +768,10 @@ export class AppStore {
    * Map Studio's: the Map view at first, the plainest and quickest.
    */
   private previewing(): boolean { return this.pageNow() === 'timeline' && this.mode !== 'present'; }
-  private viewKey(spaceId: string): string { return `${this.projectId ?? ''}|${spaceId}${this.previewing() ? '|preview' : ''}`; }
-  /** A planet map's flat view while working. */
-  flatView(spaceId = this.spaceId): FlatView {
-    const space = this.world?.get('map_space', spaceId), key = this.viewKey(spaceId), kept = this.keptViews[key];
+  private viewKey(spaceId: string, preview = this.previewing()): string { return `${this.projectId ?? ''}|${spaceId}${preview ? '|preview' : ''}`; }
+  /** A planet map's flat view while working (`preview`: the Timeline's small map, which has its own; false: where the map is worked on). */
+  flatView(spaceId = this.spaceId, preview = this.previewing()): FlatView {
+    const space = this.world?.get('map_space', spaceId), key = this.viewKey(spaceId, preview), kept = this.keptViews[key];
     // (The map's own setting has changed since, through "What is shown" or undo: it is followed from now on.)
     if (kept && space && kept.was !== storedTerrain(space)) {
       const { [key]: _gone, ...rest } = this.keptViews;
@@ -780,7 +780,7 @@ export class AppStore {
       return flatViewOf(space, undefined);
     }
     // (D575, timeline-32) The small map at first in the Map view.
-    if (!kept && this.previewing() && space) return flatViewOf(space, { view: 'map', was: storedTerrain(space) });
+    if (!kept && preview && space) return flatViewOf(space, { view: 'map', was: storedTerrain(space) });
     return flatViewOf(space, kept);
   }
   /** A planet map's flat view chosen (kept on this computer). */
@@ -955,7 +955,21 @@ export class AppStore {
   }
   /** Where the camera of the map shown is kept: its own, or its render's flat picture's. */
   /** (D518, timeline-13) The Timeline's small map has a place and zoom of its own: moving it leaves History's map alone. */
-  private cameraKey(): string { return this.galaxyPicture() ? `${this.spaceId}#picture` : this.pageNow() === 'timeline' ? `${this.spaceId}#preview` : this.spaceId; }
+  private cameraKey(): string {
+    if (this.galaxyPicture()) return `${this.spaceId}#picture`;
+    // (D5000) The solar system side by side is another picture than its orbits: a place and zoom of its own.
+    const row = this.seesRow() ? 'row' : '';
+    return this.pageNow() === 'timeline' ? `${this.spaceId}#${row}preview` : row ? `${this.spaceId}#${row}` : this.spaceId;
+  }
+  private rowSeen: { settings: string; kept: KeptSpaceView | undefined; present: boolean; row: boolean } = { settings: '', kept: undefined, present: false, row: false };
+  /** Whether the map open is seen as the solar system side by side (asked many times a frame: worked out once). */
+  private seesRow(): boolean {
+    const space = this.world?.get('map_space', this.spaceId);
+    if (space?.kind !== 'space') return false;
+    const kept = this.keptSpaceViews[this.viewKey(space.id)], present = this.mode === 'present', was = this.rowSeen;
+    if (was.settings !== space.settings || was.kept !== kept || was.present !== present) this.rowSeen = { settings: space.settings, kept, present, row: this.seenSpace(space)?.layout === 'side-by-side' };
+    return this.rowSeen.row;
+  }
   /** Whether the map viewed has a place and zoom yet on this page (the Timeline's small map frames its story first, D518). */
   hasCamera(): boolean { return this.cameras.has(this.cameraKey()); }
   stroke: StrokeSettings = { ...DEFAULT_STROKE };
@@ -1372,7 +1386,7 @@ export class AppStore {
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
       for (const [k, c] of v.cameras ?? []) {
-        const space = typeof k === 'string' ? w.get('map_space', k.replace(/#(picture|preview)$/, '')) : undefined;
+        const space = typeof k === 'string' ? w.get('map_space', k.replace(/#(picture|preview|row|rowpreview)$/, '')) : undefined;
         // (A star map's camera looks down at its plane, D452 on; a flat map's is in plan; a round map's has a projection.)
         const ok = c && [c.lon, c.lat, c.zoom, c.rotation].every((n) => typeof n === 'number' && Number.isFinite(n))
           && (isStarMap(space) ? c.projection === 'starPlane' : c.projection === 'flat' || PROJECTIONS.some((p) => p.id === c.projection));

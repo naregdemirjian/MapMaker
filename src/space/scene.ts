@@ -3,7 +3,8 @@
 import type { Instant } from '../core-time/index.ts';
 import type { SpaceSettings } from '../world-model/world-settings.ts';
 import { nearbyStarsNow, type StarCatalogue } from './catalogue.ts';
-import { solarCatalogue, solarOrbits, scalePoint, solarRowCatalogue, solarRowLines, ROW_RADIUS, ROW_STEP, SOLAR_RADIUS_AU } from './solar.ts';
+import { solarCatalogue, solarOrbits, scalePoint, SOLAR_RADIUS_AU } from './solar.ts';
+import { solarRow, wholeRow, ROW_RADIUS, ROW_STEP } from './solar-row.ts';
 import { inventedStarsCached } from './invented.ts';
 import { ownCatalogue, ownOrbits, ownRings, ownRadius } from './own-system.ts';
 import { galaxyCached, type GalaxyDust, type GalaxySettings } from './galaxy.ts';
@@ -41,7 +42,16 @@ export interface SpaceScene {
   own?: boolean;
   /** Laid out side by side (D133): seen flat, without a grid; names of holders over the bodies, lanes curving over the row. */
   row?: boolean;
+  /** Side by side (D5000): how much of the map the whole row takes, across and down (map units, with its margins). */
+  fit?: [number, number];
 }
+
+/**
+ * How far a scene reaches, for makeSpaceView: its radius; the side-by-side row as much as puts the whole of it in a view
+ * `w` by `h` pixels turned `turn` degrees (D5000), so that a camera with no place or zoom of its own shows all of it.
+ */
+export const spaceReach = (scene: Pick<SpaceScene, 'radius' | 'fit'>, w: number, h: number, turn = 0): number =>
+  scene.fit ? (Math.min(w, h) * 0.46) / wholeRow(scene.fit, w, h, turn) : scene.radius;
 
 /** The scene of a space map at instant t (`onLoad`: called once the nearby stars have loaded). */
 export function spaceScene(settings: SpaceSettings | null, t: Instant, onLoad?: () => void, ownReach?: number): SpaceScene {
@@ -51,8 +61,8 @@ export function spaceScene(settings: SpaceSettings | null, t: Instant, onLoad?: 
     return { cat: ownCatalogue(settings.own, t, scale, R), radius: R, rings: ownRings(settings.own, scale, R), axisLabel: null, orbits: ownOrbits(settings.own, t, scale, R), realmReach: (scale === 'true' ? 0.6 : 1.4) * (R / 50), unit: 'au', own: true };
   }
   if (settings?.catalogue === 'solar' && settings.layout === 'side-by-side') {
-    const cat = solarRowCatalogue(t, settings.row);
-    return { cat, radius: ROW_RADIUS, axisLabel: null, orbits: solarRowLines(cat), realmReach: ROW_STEP * 0.62, unit: 'au', dropLines: false, row: true };
+    const { cat, lines, fit } = solarRow(t, settings.row, settings.look);
+    return { cat, radius: ROW_RADIUS, axisLabel: null, orbits: lines, realmReach: ROW_STEP * 0.62, unit: 'au', dropLines: false, row: true, fit };
   }
   if (settings?.catalogue === 'solar') {
     const scale = settings.scale ?? 'compressed';

@@ -8,9 +8,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLive, store, type MenuItem } from '../store.ts';
 import { controlsKey } from '../keys.ts';
 import * as cmd from '../../domain/commands.ts';
-import { makeSpaceView, orbitCamera, panSpaceCamera, dollySpaceCamera, turnChart, homeCamera, cameraToStar, spaceCamera, widerSpace, type SpaceView as View3 } from '../../space/space-view.ts';
+import { makeSpaceView, orbitCamera, panSpaceCamera, dollySpaceCamera, turnChart, homeCamera, cameraToBody, placeOf, spaceCamera, widerSpace, type SpaceView as View3 } from '../../space/space-view.ts';
 import { SpaceRenderer, type DrawnStar } from '../../space/space-renderer.ts';
-import { spaceScene } from '../../space/scene.ts';
+import { spaceScene, spaceReach } from '../../space/scene.ts';
+import { rowPivot, turnRow } from '../../space/solar-row.ts';
 import { galaxyImageNow, onGalaxyPictures } from '../../space/galaxy-pictures.ts';
 import { galaxyVolume, whenCardBack } from '../../space/galaxy-volume.ts';
 import { appearanceOf, currentRender } from '../../space/galaxy-look.ts';
@@ -148,9 +149,11 @@ export function SpaceView() {
   // carried into the stars seen in three dimensions. A shot's own Rotation still turns its picture. A picture's
   // camera on a map without its render: the start.)
   const flatHere = !picture && isPictureCamera(stored) && settings?.catalogue === 'galaxy';
+  // (Side by side, D5000: as far as shows the whole row in this window, however it is turned.)
+  const reach = (turn: number) => spaceReach(scene, own.w, own.h, turn);
   const camera: Camera = flatHere ? spaceCamera() : !shot && !chart && !picture && stored.rotation ? { ...stored, rotation: 0 } : stored;
   const drawn = rendering && job ? pictureView({ file: '', width: job.width, height: job.height, camera: { lon: s.camera.lon, lat: s.camera.lat, zoom: s.camera.zoom, rotation: 0, target: s.camera.target as [number, number, number] | undefined }, shape: '', appearance: appearanceOf(null), exposure: 1, samples: 0, at: '' }, pictureCamera(), own.w, own.h, scene.radius)
-    : picture ? pictureView(picture, stored, own.w, own.h, scene.radius) : makeSpaceView(camera, own.w, own.h, scene.radius, chart);
+    : picture ? pictureView(picture, stored, own.w, own.h, scene.radius) : makeSpaceView(camera, own.w, own.h, reach(camera.rotation), chart);
   const view = shot ? drawn : widerSpace(drawn, { left, top, right: size.w - own.w - left, bottom: size.h - own.h - top });
   const volumeOk = !!galaxy && !picture && !!galaxyVolume();
   // (D909) A poster of a galaxy, or another map's render, being made: this map's 3D view waits for it (the card is the
@@ -189,7 +192,7 @@ export function SpaceView() {
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, frame.w, frame.h); ctx.clip();
     renderer.current.render(ctx, view, cat, {
-      transparent: !!shot?.transparent, grid: !scene.row && (shot ? shot.graticule : true), dropLines: scene.dropLines !== false, row: scene.row,
+      transparent: !!shot?.transparent, grid: !scene.row && (shot ? shot.graticule : true), dropLines: scene.dropLines !== false, row: scene.row, live: true,
       names: shot && !shot.labels ? 'none' : lookOnly ? 'few' : 'auto', selected: shot ? null : laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), holdings, lanes,
       rings: scene.rings, axisLabel: scene.axisLabel, orbits: scene.orbits, realmReach: scene.realmReach, armNames: scene.armNames, planets: scene.planets, atlas: scene.atlas,
       // (The galaxy: its render, the picture being rendered, in three dimensions, or where the card cannot, flat.)
@@ -243,15 +246,16 @@ export function SpaceView() {
   };
 
   /** The camera brought round a point (on a galaxy's render: the picture moved to have it in the middle). */
-  const centredOn = (p: [number, number, number], closer = false): Camera => {
+  const centredOn = (st: Star, closer = false): Camera => {
+    const p = placeOf(st);
     if (picture) {
       const q = makeSpaceView({ ...picture.camera, projection: 'equirectangular' }, picture.width, picture.height, scene.radius).project(p);
       if (!q) return stored;
       return { ...stored, zoom: closer ? Math.max(stored.zoom, 2) : stored.zoom, target: [Math.min(1, Math.max(0, q[0] / picture.width)), Math.min(1, Math.max(0, q[1] / picture.height)), 0] };
     }
-    return closer ? cameraToStar(stored, p) : { ...camera, target: p };
+    return closer ? cameraToBody(stored, st) : { ...camera, target: p };
   };
-  bringTo = (id: number) => { const st = cat?.byId.get(id); if (st) setCamera(centredOn([st.x, st.y, st.z], true)); };
+  bringTo = (id: number) => { const st = cat?.byId.get(id); if (st) setCamera(centredOn(st, true)); };
   function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     e.currentTarget.setPointerCapture(e.pointerId);
     const p = local(e);
@@ -330,7 +334,8 @@ export function SpaceView() {
       if (picture) setCamera(d.kind === 'slide' ? panPicture(d.start, picture, own.w, own.h, dx, dy) : turnPicture(d.start, own.w, own.h, ...inOwn([d.x, d.y]), ...inOwn(p)));
       return;
     }
-    const start = makeSpaceView(d.start, own.w, own.h, scene.radius, chart);
+    const start = makeSpaceView(d.start, own.w, own.h, reach(d.start.rotation), chart);
+    if (d.kind === 'orbit' && scene.row && cat) { setCamera(turnRow(d.start, start, rowPivot(start, cat, scene.orbits ?? []), reach, ...inOwn([d.x, d.y]), ...inOwn(p))); return; }
     setCamera(d.kind === 'dolly' ? dollySpaceCamera(d.start, start, dy) : d.kind === 'orbit' ? (chart ? turnChart(d.start, start, ...inOwn([d.x, d.y]), ...inOwn(p)) : orbitCamera(d.start, dx, dy)) : panSpaceCamera(d.start, start, dx, dy));
   }
   function onPointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -373,7 +378,7 @@ export function SpaceView() {
       const st = star !== null ? cat?.byId.get(star) : undefined;
       store.set({ selection: st ? { kind: 'star', id: st.id } : null });
       const items: MenuItem[] = st ? [
-        { label: `Bring the view to ${st.name}`, run: () => setCamera(centredOn([st.x, st.y, st.z], true)), testId: 'space-menu-go' },
+        { label: `Bring the view to ${st.name}`, run: () => setCamera(centredOn(st, true)), testId: 'space-menu-go' },
         { label: 'Its properties', run: () => store.openPanel('properties'), testId: 'space-menu-properties' },
       ] : [
         { label: 'The whole map in view', run: () => store.setCamera(picture ? pictureCamera() : homeCamera(stored, chart)), testId: 'space-menu-home' },
@@ -403,7 +408,7 @@ export function SpaceView() {
     const p = local(e);
     const star = renderer.current.starAt(p[0], p[1]);
     const st = star !== null ? cat?.byId.get(star) : null;
-    if (st) { setCamera(centredOn([st.x, st.y, st.z])); if (presentation) commitShotCamera(); }
+    if (st) { setCamera(centredOn(st)); if (presentation) commitShotCamera(); }
   }
   useEffect(() => {
     const el = canvasRef.current;
@@ -412,14 +417,14 @@ export function SpaceView() {
       e.preventDefault();
       if (rendering || (plan && shot)) return;
       // (A solar system closes in much further, D208: true to scale, far enough to see the Sun and the planets as globes.)
-      const most = settings?.catalogue === 'solar' ? 16 : 6;
+      const most = scene.row ? 9 : settings?.catalogue === 'solar' ? 16 : 6;
       const at = inOwn(local(e));
       // (A galaxy's render zooms about the pointer, as a flat map does.)
       let next = picture ? zoomPicture(stored, picture, own.w, own.h, -e.deltaY / 400, at[0], at[1]) : { ...camera, zoom: Math.max(-1.5, Math.min(most, camera.zoom - e.deltaY / 400)) };
       // (input-27, D497) A flat chart zooms about the pointer too, as the maps and the star map do: what is under the
       // pointer stays under it. (Before, toward the middle of the view, so every zoom needed a drag after it.)
       if (chart && !picture) {
-        const v = makeSpaceView(camera, own.w, own.h, scene.radius, true), k = Math.pow(2, next.zoom - camera.zoom);
+        const v = makeSpaceView(camera, own.w, own.h, reach(camera.rotation), true), k = Math.pow(2, next.zoom - camera.zoom);
         const rot = (camera.rotation * Math.PI) / 180, cr = Math.cos(rot), sr = Math.sin(rot);
         const dx = at[0] - own.w / 2, dy = at[1] - own.h / 2, x = dx * cr + dy * sr, y = -dx * sr + dy * cr, f = (1 - 1 / k) / v.scale;
         next = { ...next, target: [v.target[0] + x * f, v.target[1] - y * f, v.target[2]] };
@@ -446,8 +451,8 @@ export function SpaceView() {
   const noteLine = <div className="scalebar space-note" data-testid="space-note" data-seed={settings?.invented?.seed ?? settings?.galaxy?.seed ?? ''}>{note}</div>;
   const caption = <div className="scalebar space-note" title={note} data-testid="space-caption">{short}</div>;
   const zoom = <div className="hud-buttons">
-    <button className="icon-only" title="Zoom in" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, own.w, own.h, 0.5) : { ...camera, zoom: camera.zoom + 0.5 })}><Icon name="plus" /></button>
-    <button className="icon-only" title="Zoom out" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, own.w, own.h, -0.5) : { ...camera, zoom: camera.zoom - 0.5 })}><Icon name="minus" /></button>
+    <button className="icon-only" title="Zoom in" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, own.w, own.h, 0.5) : { ...camera, zoom: Math.min(scene.row ? 9 : Infinity, camera.zoom + 0.5) })}><Icon name="plus" /></button>
+    <button className="icon-only" title="Zoom out" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, own.w, own.h, -0.5) : { ...camera, zoom: Math.max(scene.row ? -1.5 : -Infinity, camera.zoom - 0.5) })}><Icon name="minus" /></button>
     <button className="icon-only" title="Whole map" onClick={() => store.setCamera(picture ? pictureCamera() : homeCamera(stored, chart))} data-testid="space-home"><Icon name="home" /></button>
   </div>;
   // (space-28, D542) Held stars keep their numbers when the stars are made again, so other stars become theirs: said
@@ -473,7 +478,7 @@ export function SpaceView() {
     {scene.unit === 'au' && !scene.row && <button className={`small ${chart ? 'on' : ''}`} onClick={() => (s.mode === 'present' ? store.execute((w) => cmd.setSkyLook(w, space.id, { ...(look ?? DEFAULT_SKY), chart: !chart }, chart ? 'Stars in three dimensions' : 'Stars as a flat chart')) : store.setSpaceChart(space.id, !chart))} data-testid="space-chart" title={chart ? 'Back to the system in three dimensions' : 'A flat chart: the system seen straight down on its plane (drag to move it, right-drag to turn it)'}>Chart</button>}
     {quiet && lookButton}
   </> : null;
-  const finder = cat && !empty ? <StarFinder cat={cat} kind={scene.own ? 'own' : scene.unit === 'au' ? 'solar' : galaxy ? 'galaxy' : 'stars'} folded={!quiet} onPick={(st) => { store.set({ selection: { kind: 'star', id: st.id } }); store.setCamera(centredOn([st.x, st.y, st.z], true)); }} /> : null;
+  const finder = cat && !empty ? <StarFinder cat={cat} kind={scene.own ? 'own' : scene.unit === 'au' ? 'solar' : galaxy ? 'galaxy' : 'stars'} folded={!quiet} onPick={(st) => { store.set({ selection: { kind: 'star', id: st.id } }); store.setCamera(centredOn(st, true)); }} /> : null;
 
   return (
     <div className="map-wrap" ref={wrapRef}>

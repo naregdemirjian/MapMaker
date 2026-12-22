@@ -99,7 +99,7 @@ export function SampleStage({ example, clock, testId }: { example: () => Example
     return () => { film.clear(); clock.setReady(1); cancelAnimationFrame(raf); c.removeEventListener('pointermove', move); c.removeEventListener('pointerleave', off); c.removeEventListener('pointerdown', press); };
   }, [clock]);
   return (
-    <div className="sample-stage" ref={box} data-testid={testId}>
+    <div className="sample-stage plan-away" ref={box} data-testid={testId}>
       <canvas ref={canvas} data-testid={`${testId}-canvas`} />
       <canvas ref={sheet} className="sample-lit" hidden aria-hidden="true" />
       <div ref={tag} className="look-hover-tag" hidden data-testid="stage-tag" />

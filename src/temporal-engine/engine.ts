@@ -288,6 +288,9 @@ export function hashFaces(faces: number[]): string {
 /** What a state of all parcels differs by from the state it was worked out from (see Engine.stateDelta). */
 export interface StateDelta { from: Map<number, FaceState>; changed: number[]; removed: number[] }
 
+/** The states an engine keeps, by name (see Engine.through). */
+export interface EngineKept { stateCache: Map<string, unknown>; stretchCache: Map<string, unknown>; lastState: Map<string, unknown>; deltas: WeakMap<object, unknown> }
+
 /** The parts of an event that decide when and in what order its changes take place. */
 function sameStanding(a: EventRow, b: EventRow): boolean {
   return a.start_day === b.start_day && a.start_ms === b.start_ms && a.end_day === b.end_day && a.end_ms === b.end_ms
@@ -375,6 +378,35 @@ export class Engine {
    * by side), so pictures kept by it are never taken for another's.
    */
   get revision(): number { this.ensure(); return this.stamp; }
+
+  /**
+   * (D668) This engine seen through a plan (domain/plan-map.ts): the same compiled history on `world` (a copy of this
+   * engine's world whose parcels were split further, never otherwise), except that who holds the parcels of `layer` on
+   * `spaceId` is what `states` says, and the names are `nameAt`'s. For looking only; it never compiles anything itself, so
+   * it is of use only while this engine's own history stays as it is. `kept`: what is worked out for the other layers, to
+   * be shared by the looks at one copy.
+   */
+  through(o: { world: World; spaceId: string; layer: string; states: () => Map<number, FaceState>; delta: (states: Map<number, FaceState>) => StateDelta | null; nameAt: (entity: string, t: Instant) => string | null | undefined; kept: EngineKept }): Engine {
+    this.ensure();
+    const plan = Object.create(this) as Engine, stamp = ++Engine.serial, base = Engine.prototype;
+    const here = (spaceId: string, layerId: string) => spaceId === o.spaceId && layerId === o.layer;
+    const own: Record<string, unknown> = {
+      world: o.world, ensure: () => undefined, stats: { compiled: 0, followed: 0, statesWhole: 0, statesDerived: 0 }, ...o.kept,
+      partitionState: (s: string, l: string, t: Instant) => (here(s, l) ? o.states() : base.partitionState.call(plan, s, l, t)),
+      partitionChanging: (s: string, l: string, t: Instant) => (here(s, l) ? [] : base.partitionChanging.call(plan, s, l, t)),
+      stateDelta: (states: Map<number, FaceState>) => o.delta(states) ?? base.stateDelta.call(plan, states),
+      latest: (s: string, l: string, f: number, t: Instant, before?: Assignment) => (here(s, l) ? null : base.latest.call(plan, s, l, f, t, before)),
+      valueAtPoint: (s: string, l: string, p: Vec3, t: Instant, inFace?: number) => (here(s, l) ? o.states().get(inFace ?? o.world.arrangement(s).locate(p))?.value ?? null : base.valueAtPoint.call(plan, s, l, p, t, inFace)),
+      nameAt: (entity: string, t: Instant) => { const n = o.nameAt(entity, t); return n === undefined ? base.nameAt.call(plan, entity, t) : n; },
+    };
+    for (const [k, value] of Object.entries(own)) Object.defineProperty(plan, k, { value, writable: true, configurable: true });
+    Object.defineProperty(plan, 'revision', { get: () => stamp });
+    return plan;
+  }
+  /** (D668) A number no state of history and no other look has (see World.withRows). */
+  static newStamp(): number { return ++Engine.serial; }
+  /** What an engine keeps of the states it worked out, empty (see `through`). */
+  static kept(): EngineKept { return { stateCache: new Map(), stretchCache: new Map(), lastState: new Map(), deltas: new WeakMap() }; }
 
   /** How compiled history was brought up to date (for tests and benchmarks): all at once, or by following changes. */
   stats = { compiled: 0, followed: 0, statesWhole: 0, statesDerived: 0 };

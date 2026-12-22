@@ -15,6 +15,7 @@ import { BACKGROUNDS, PALE_LAND, changeSubject, eventPlayed, setStage, stageSett
 import { SAMPLES } from '../look-samples.ts';
 import { lookNamed } from '../../domain/looks-store.ts';
 import { Icon } from './Icon.tsx';
+import { useSides } from '../plan/turn.ts';
 
 /** The thing designed framed in the map (D249): its outline at the date viewed, taking `FILL[which]` of the view. */
 export function frameThing(which: Framing): boolean { return frameAny(which); }
@@ -85,7 +86,7 @@ function ChangeBar({ sub, name }: { sub: ChangeSubject; name: string }) {
 /** (looks-113) One-time zooms: plain buttons, not a lasting choice. */
 function Frames() {
   return (
-    <span className="stage-frames" role="group" aria-label="Frame it">
+    <span className="stage-frames plan-away" role="group" aria-label="Frame it">
       {(['far', 'middle', 'near'] as const).map((f) => (
         <button key={f} className="small" onClick={() => frameAny(f)} title={f === 'far' ? 'Frame it seen from afar, small among the rest' : f === 'middle' ? keyWords('Frame all of it, filling the view (F)') : 'Frame it closer than all of it: its borders and fill up close'} data-testid={`stage-${f}`}>{f === 'far' ? 'Far' : f === 'middle' ? 'Middle' : 'Near'}</button>
       ))}
@@ -94,7 +95,7 @@ function Frames() {
 }
 
 export function StageBar() {
-  const s = useStore();
+  const s = useStore(), plan = useSides().on;
   const w = s.world;
   const sel = s.selection;
   const selKey = sel && 'id' in sel ? `${sel.kind}:${String(sel.id)}` : '';
@@ -118,14 +119,15 @@ export function StageBar() {
   useEffect(() => { if (!change && store.changeOnMap) store.set({ changeOnMap: false }); }, [!change]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!w) return null;
   const name = chosenName(s);
-  if (change) return <ChangeBar sub={change} name={change.event ? name ?? '' : lookNamed(w, change.look)?.name ?? 'Border changes'} />;
+  // (In Plan the map itself is there, at its date.)
+  if (change && !plan) return <ChangeBar sub={change} name={change.event ? name ?? '' : lookNamed(w, change.look)?.name ?? 'Border changes'} />;
   const can = framable(w, sel);
   return (
     <div className="stage-bar" data-testid="stage-bar">
       <span className="stage-name" data-testid="stage-name">{name ?? ''}</span>
       <StageDate />
       {can && <>
-        <span className="seg" role="group" aria-label="How it is shown">
+        <span className="seg plan-away" role="group" aria-label="How it is shown">
           <button className={`small ${s.stageAlone ? 'on' : ''}`} onClick={() => s.set({ stageAlone: true })} aria-pressed={s.stageAlone} title={keyWords('It alone: everything else pale and faint, other countries\' looks and names left out (A)')} data-testid="stage-alone">Alone</button>
           <button className={`small ${!s.stageAlone ? 'on' : ''}`} onClick={() => s.set({ stageAlone: false })} aria-pressed={!s.stageAlone} title={keyWords('On the map, with everything else as it is (A)')} data-testid="stage-on-map">On the map</button>
         </span>

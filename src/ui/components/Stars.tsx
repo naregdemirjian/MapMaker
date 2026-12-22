@@ -7,6 +7,7 @@ import { placementMode } from './Characters.tsx';
 import { starColour, starKind, galacticOf, systemOf } from '../../space/catalogue.ts';
 import { exoplanetsNow, foundBy, planetSize } from '../../space/exoplanets.ts';
 import { spaceScene } from '../../space/scene.ts';
+import { placeOf } from '../../space/space-view.ts';
 import { BODIES, MOONS, orbitalYears } from '../../space/solar.ts';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { ThingMaps } from './Links.tsx';
@@ -115,7 +116,7 @@ export function StarPanel({ id }: { id: number }) {
         ); })}
       </PropGroup>}
       <div className="buttons">
-        <button onClick={() => s.setCamera({ ...s.camera, target: [st.x, st.y, st.z] })} data-testid="star-centre" title={scene.own ? '⌂ brings back the whole map' : '⌂ brings back the whole map'}>Turn the view around it</button>
+        <button onClick={() => s.setCamera({ ...s.camera, target: placeOf(st) })} data-testid="star-centre" title={scene.own ? '⌂ brings back the whole map' : '⌂ brings back the whole map'}>Turn the view around it</button>
       </div>
       {/* (space-102, D546) The source folded to one word. */}
       {(() => {
