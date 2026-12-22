@@ -32,6 +32,7 @@ import { audioPlayer, audioPeaks, drawWaveform } from '../audio-track.ts';
 import { ShotKeys } from './ShotKeys.tsx';
 import { withTransitionLook } from '../../presentation/sequence.ts';
 import { followsProject, projectChangeLook, shotOwnLook, withProjectLook } from '../../presentation/change-look.ts';
+import { shotLooks } from '../change-stage.ts';
 import type { ShotAudio } from '../../presentation/sequence.ts';
 import { Help, HelpNote } from './Help.tsx';
 import { jobFor } from '../jobs.ts';
@@ -448,7 +449,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           </select></label>
           <p className="muted under-box">{tr.mode === 'recorded' ? 'Animated where you set an animation.' : tr.mode === 'all' ? 'Every change of borders is animated.' : 'Changes happen at once.'}</p>
           {tr.mode !== 'instant' && <>
-            <TransitionLookControls tr={tr} onChange={(t) => update({ transitions: shotOwnLook(t) })} />
+            <TransitionLookControls tr={tr} onChange={(t) => update({ transitions: shotOwnLook(t) })} own={s.shotId ? shotLooks(s.shotId) : undefined} />
             {!!s.world && !!projectChangeLook(s.world) && (followsProject(ownTr)
               ? <p className="muted under-box" data-testid="transition-follows">As the whole project's border changes.</p>
               : <button className="small link" onClick={() => { const { lookOwn: _o, ...t } = shotOwnLook(withTransitionLook(ownTr, 'clean')); update({ transitions: t }); }} data-testid="transition-follow">As the whole project's</button>)}

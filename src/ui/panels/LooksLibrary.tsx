@@ -1,0 +1,72 @@
+// The Library (D7004), the first of the lists at the left on the Looks page: the whole map's looks by their parts, and
+// the looks of one's own by kind, each a picture of itself with how many wear it. A press opens one at the right; a look
+// is dragged onto what is to wear it. Only the rows seen are drawn.
+import { useEffect, useRef, useState } from 'react';
+import { useStore, store } from '../store.ts';
+import { openMenu } from '../components/ContextMenu.tsx';
+import { ChangePicture } from '../components/ChangePicture.tsx';
+import { SIGNS } from './look/Head.tsx';
+import { openWhole, wholeParts } from './look/LookPanel.tsx';
+import { startEffectDrag } from '../effect-drag.ts';
+import { ownChangeItem } from '../../render-engine/effects-catalogue.ts';
+import { CHANGE_LOOK } from '../../domain/change-look-commands.ts';
+import { looksOf, wearersOf, type NamedLook } from '../../domain/looks-store.ts';
+import type { ChangeLook } from '../../presentation/change-look.ts';
+import { landEvents, lookMenu, openLook } from '../change-stage.ts';
+import { ROW, libraryRows, seen, wornBy, type LibraryRow } from '../library-rows.ts';
+
+/** The parts of the whole map's look that are here (its names, cities, borders and border changes), and how many each holds. */
+function whole(s: typeof store): Array<{ id: string; name: string; note: string }> {
+  const w = s.world!, count = (types: string[]) => w.all('entity').filter((e) => types.includes(e.type_id)).length;
+  const holds: Record<string, () => string> = { name: () => String(count(['polity', 'faction'])), cities: () => String(count(['settlement'])), border: () => '', changes: () => String(landEvents(s).length) };
+  return wholeParts(s).filter((t) => holds[t.id]).map((t) => ({ id: t.id, name: t.name, note: holds[t.id]() }));
+}
+
+export function LooksLibrary() {
+  const s = useStore(), w = s.world, box = useRef<HTMLDivElement>(null);
+  const [search, setSearch] = useState(''), [view, setView] = useState({ top: 0, height: 600 });
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const look = () => setView((v) => (v.top === el.scrollTop && v.height === el.clientHeight ? v : { top: el.scrollTop, height: el.clientHeight })), size = new ResizeObserver(look);
+    size.observe(el); el.addEventListener('scroll', look, { passive: true });
+    return () => { size.disconnect(); el.removeEventListener('scroll', look); };
+  }, []);
+  const at = s.designAll?.startsWith('look:') ? s.designAll.slice(5) : null;
+  const rows = w && s.lookWorld ? libraryRows(whole(s), [
+    { id: 'change', name: 'Your border changes', looks: looksOf(w, CHANGE_LOOK), worn: (id, short) => wornBy(wearersOf(w, id), 'change', 'changes', short), none: 'None of your own yet: + New look, at the right.' },
+  ], search) : [];
+  // (A look opened from elsewhere, or just made or renamed, is brought into view.)
+  const index = at ? rows.findIndex((r) => r.id === at) : -1;
+  useEffect(() => { const el = box.current; if (el && index >= 0 && (index * ROW < el.scrollTop || (index + 1) * ROW > el.scrollTop + el.clientHeight)) el.scrollTop = Math.max(0, (index - 3) * ROW); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!w) return null;
+  const [from, to] = seen(rows.length, view.top, view.height);
+  const open = (r: LibraryRow) => {
+    if (r.row === 'look') openLook(r.id);
+    else if (r.row === 'whole') { s.set({ selection: null, multi: null }); openWhole(r.id); s.openPanel('looks'); }
+  };
+  const isOn = (r: LibraryRow) => (r.row === 'look' ? at === r.id : r.row === 'whole' && !s.selection && s.designAll === ({ name: 'labels', cities: 'cities', border: 'borders', changes: 'changes' } as Record<string, string>)[r.id]);
+  return (
+    <div className="library" data-testid="library">
+      <div className="list-filter"><input type="search" value={search} placeholder="Find a look" aria-label="Find a look" onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && search) { e.stopPropagation(); setSearch(''); } }} data-testid="library-search" /></div>
+      <div className="library-rows" ref={box} data-testid="library-rows">
+        <div style={{ height: rows.length * ROW }}>
+          {rows.slice(from, to).map((r, i) => {
+            const top = { top: (from + i) * ROW };
+            if (r.row === 'head') return <div key={`h-${r.id}`} className="library-row head" style={top}>{r.name}</div>;
+            if (r.row === 'words') return <div key={r.id} className="library-row muted" style={top}>{r.name}</div>;
+            const l = r.row === 'look' ? (r.look as NamedLook<ChangeLook>) : null;
+            return (
+              <div key={r.id} role="button" tabIndex={0} className={`library-row press ${isOn(r) ? 'on' : ''}`} style={top} data-plays={l ? '' : undefined} title={r.row === 'look' ? `${r.name}: ${r.full}. Press to change it, or drag it onto an event` : r.name}
+                onClick={() => open(r)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } }}
+                onPointerDown={l ? (e) => startEffectDrag(ownChangeItem(l), e) : undefined} onContextMenu={l ? (e) => openMenu(e, lookMenu(l.id), l.name) : undefined} data-testid={l ? `library-look-${l.name}` : `library-${r.id}`}>
+                {l ? <span className="part-pic" aria-hidden="true"><ChangePicture look={l.value} /></span> : <span className="part-sign">{SIGNS[r.id]}</span>}
+                <span className="row-name">{r.name}</span><span className="muted">{r.note}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

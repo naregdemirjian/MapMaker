@@ -10,8 +10,12 @@ small fault, a question about the software.
 
 - 22 December 2026: **saving online built (D11000)**: the Projects window's "Save online…", through the user's
   cloud drive's folder. Checked with two copies of the app and a pretend drive; **not yet tried on the user's real
-  Mac, Windows computer and Google Drive**. Open: a fault found in "Save a copy elsewhere" (D614: pictures, kept
-  foundations and reliefs left out), told to the user.
+  Mac, Windows computer and Google Drive**.
+  "Save a copy elsewhere" and Duplicate now take pictures, kept planets and linked files too (D11001).
+- 22 December 2026: **online saving goes by itself (D11002)**: a cloud beside the open project's name, a switch in
+  each project (on unless switched off), saved two minutes after the last change, at closing and quitting; a newer
+  save is fetched before a project opens, and offered ("Load it") when it comes while the project is open. Still
+  **not tried on the real computers and drive**; the desktop app's quitting could not be run here.
 
 ## How to work here
 

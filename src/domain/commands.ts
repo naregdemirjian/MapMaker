@@ -38,7 +38,7 @@ import { relationKind, isRelationKind, type RelationKind } from './relations.ts'
 import { drawingOf, drawingsOf, shapeOf, nextDrawingName, NEW_DRAWING, MOST_DRAWINGS, MOST_SHAPES, type Drawing, type DrawShape } from './drawings.ts';
 import { groupStyle } from './group-looks.ts';
 import { DEFAULT_SOURCES, fieldLayerStyleOf, fieldSourceOf, isFieldType, FIELD_TYPES, type FieldSource, type FieldType } from './fields.ts';
-import { planDisaster, isDisasterId, lookChecked, oldLook, defaultLook, DISASTERS, type DisasterId, type DisasterLook } from './disasters.ts';
+import { planDisaster, isDisasterId, lookChecked, oldLook, defaultLook, strikeLookAfter, DISASTERS, type DisasterId, type DisasterLook, type LookChange } from './disasters.ts';
 import { disasterThings, disasterTagOf, type DisasterTag, type DisasterThing } from './disaster-things.ts';
 import { MOST_SCATTERED, SIZE_STEPS, sizeAtStep, type Scatter } from './scatter.ts';
 import { cleanIcon, type CharacterIcon, type RouteStyle } from '../render-engine/icons.ts';
@@ -2254,7 +2254,8 @@ export interface EventInput {
   name: string; type_id?: string; start: Instant; end?: Instant | null; precision?: string; description?: string; precedence?: number;
 }
 
-function insertEventIn(tx: Tx, e: EventInput): string {
+/** A new event, within a change being made (also by a plan put into the project, D670). */
+export function insertEventIn(tx: Tx, e: EventInput): string {
   if (!e.name.trim()) throw new Error('Give the event a name.');
   if (e.end && compare(e.end, e.start) < 0) throw new Error('An event cannot end before it starts.');
   const id = newId('evt');
@@ -2751,6 +2752,7 @@ export function setEventLook(world: World, id: string, look: string | null): Com
   const p = parseJSON<Record<string, unknown>>(e.presentation, {}) ?? {};
   // (D7003: `lookSet`, what is set by hand over it; none of it left by a look given whole.)
   delete p.lookSet;
+  delete p.wears;
   if (!l) delete p.look; else { p.look = l.id; p.lookSet = {}; }
   return run(world, l ? `"${e.name}" looks ${l.name}` : `"${e.name}" looks as the shot does`, (tx) => tx.patch('event', id, { presentation: JSON.stringify(p) }));
 }
@@ -3333,6 +3335,9 @@ export function takeLockedSkipped(): string[] {
 /** The same, by id, without taking them (D499: the note names each by the name it has at the date). */
 export function lockedSkippedIds(): string[] { return [...lockedLeftOut.keys()]; }
 
+/** (D670) A locked country's land left as it was, to be named as the others are. */
+export function leaveLocked(world: World, id: string): void { lockedLeftOut.set(id, world.get('entity', id)!.name); }
+
 /** Refuse an edit that would change a locked country. */
 function refuseLocked(world: World, ids: Iterable<string | null | undefined>): void {
   for (const id of ids) if (id && isLocked(world, id)) throw new Error(`"${world.get('entity', id)!.name}" is locked: unlock it to change its land.`);
@@ -3449,7 +3454,7 @@ function nextOrdinal(world: World, eventId: string): number {
   return world.all('effect').filter((f) => f.event_id === eventId).reduce((m, f) => Math.max(m, f.ordinal), 0) + 1;
 }
 
-function insertAssignEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; faces: number[]; value: string | null; at?: Instant | null; transition?: TransitionSpec | null; intent?: unknown }): string {
+export function insertAssignEffect(tx: Tx, o: { eventId: string; spaceId: string; layerId: string; faces: number[]; value: string | null; at?: Instant | null; transition?: TransitionSpec | null; intent?: unknown }): string {
   const id = newId('eff');
   const at = o.at ? toStore(o.at) : null;
   recordable(tx.world, o.eventId, at);
@@ -4161,25 +4166,27 @@ export function setPlacementArrival(world: World, effectId: string, arrive: 'tra
 export function renameFrom(world: World, o: { entity: string; name: string; mode: EditMode }): CommandResult<string> {
   const e = world.get('entity', o.entity);
   if (!e) throw new Error('That no longer exists.');
-  const name = o.name.trim();
-  if (!name) throw new Error('Give the new name.');
-  return run(world, `${e.name} is called ${name}`, (tx) => {
-    if (o.mode.kind === 'new' && !world.get('event', o.mode.eventId)) throw new Error('That event no longer exists.');
-    const eventId = eventForMode(tx, o.mode);
-    const t: Instant | null = o.mode.kind === 'new' ? o.mode.at ?? null : o.mode.t;
-    const at = t && t.day !== -Infinity ? toStore(t) : null;
-    recordable(world, eventId, at);
-    const same = world.all('effect').find((f) => f.kind === 'rename' && f.event_id === eventId && f.at_day === (at ? at[0] : null) && f.at_ms === (at ? at[1] : null)
-      && parseJSON<RenameIntent | null>(f.intent, null)?.entity === o.entity);
-    const intent = JSON.stringify({ op: 'rename', entity: o.entity, name } satisfies RenameIntent);
-    if (same) { tx.patch('effect', same.id, { intent }); return same.id; }
-    const id = newId('eff');
-    tx.insert('effect', {
-      id, event_id: eventId, ordinal: nextOrdinal(world, eventId), kind: 'rename', space_id: null, layer_id: null,
-      at_day: at ? at[0] : null, at_ms: at ? at[1] : null, transition: '', intent, resolution: JSON.stringify({ set: [] }), basis_hash: '',
-    });
-    return id;
+  if (!o.name.trim()) throw new Error('Give the new name.');
+  return run(world, `${e.name} is called ${o.name.trim()}`, (tx) => renameIn(tx, o));
+}
+/** The same within a change being made (also by a plan put into the project, D670). */
+export function renameIn(tx: Tx, o: { entity: string; name: string; mode: EditMode }): string {
+  const world = tx.world, name = o.name.trim();
+  if (o.mode.kind === 'new' && !world.get('event', o.mode.eventId)) throw new Error('That event no longer exists.');
+  const eventId = eventForMode(tx, o.mode);
+  const t: Instant | null = o.mode.kind === 'new' ? o.mode.at ?? null : o.mode.t;
+  const at = t && t.day !== -Infinity ? toStore(t) : null;
+  recordable(world, eventId, at);
+  const same = world.all('effect').find((f) => f.kind === 'rename' && f.event_id === eventId && f.at_day === (at ? at[0] : null) && f.at_ms === (at ? at[1] : null)
+    && parseJSON<RenameIntent | null>(f.intent, null)?.entity === o.entity);
+  const intent = JSON.stringify({ op: 'rename', entity: o.entity, name } satisfies RenameIntent);
+  if (same) { tx.patch('effect', same.id, { intent }); return same.id; }
+  const id = newId('eff');
+  tx.insert('effect', {
+    id, event_id: eventId, ordinal: nextOrdinal(world, eventId), kind: 'rename', space_id: null, layer_id: null,
+    at_day: at ? at[0] : null, at_ms: at ? at[1] : null, transition: '', intent, resolution: JSON.stringify({ set: [] }), basis_hash: '',
   });
+  return id;
 }
 
 /** A placement made without an event holds from the beginning instead of from its date (the starting map). */
@@ -4429,14 +4436,23 @@ export function updateDisaster(world: World, id: string, patch: { size?: number;
   const zones = patch.zones ?? base.zones, air = patch.air ?? base.air, tsunami = patch.tsunami ?? base.tsunami;
   // (Stages, D366: an earthquake's, an impact's or an eruption's, once given; a tsunami chosen gives them too.)
   const stages = (th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano' || th.kind === 'wildfire' || th.kind === 'flood') && (patch.stages || base.stages || patch.tsunami);
-  const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}), ...(stages ? { stages: true } : {}), ...(tsunami !== undefined ? { tsunami } : {}), ...(base.flat ? { flat: true as const } : {}) }) ?? th.look ?? undefined : th.look ?? undefined;
+  const look = asked ? lookOf({ wind: patch.wind ?? base.wind, ground: patch.ground ?? base.ground, ...(strike ? { burst: patch.burst ?? base.burst ?? 'air', rings: patch.rings ?? base.rings ?? false } : {}), ...(zones !== undefined ? { zones } : {}), ...(air !== undefined ? { air } : {}), ...(stages ? { stages: true } : {}), ...(tsunami !== undefined ? { tsunami } : {}), ...(base.flat ? { flat: true as const } : {}), ...(base.appearance ? { appearance: base.appearance, extras: base.extras, style: base.style } : {}) }) ?? th.look ?? undefined : th.look ?? undefined;
   const plan = planDisaster(th.kind, size, windDeg, look);
   const ringsChanged = patch.rings !== undefined && patch.rings !== !!th.look?.rings;
   const airChanged = patch.air !== undefined && patch.air !== !!th.look?.air;
   const tsunamiChanged = patch.tsunami !== undefined && patch.tsunami !== !!th.look?.tsunami;
-  const space = world.get('map_space', th.spaceId);
+  return run(world, `Change "${th.name}"`, (tx) => replanDisaster(tx, th, size, windDeg, look, plan, (type) => ringsChanged || (airChanged && type === 'airborne') || (tsunamiChanged && type === 'wave')));
+}
+
+/**
+ * A disaster's conditions brought in line with a plan (D363), within a step: each planned afresh (matched by its
+ * name), keeping its shape and, unless `asPlanned` says so of its kind, whether it is shown; those the plan has and
+ * the disaster lacks placed as its others are; its crater made, resized or taken away; its own event renamed.
+ */
+function replanDisaster(tx: Tx, th: DisasterThing, size: number, windDeg: number, look: DisasterLook | undefined, plan: ReturnType<typeof planDisaster>, asPlanned: (type: FieldType) => boolean): void {
+  const space = tx.world.get('map_space', th.spaceId);
   const tag = { size, windDeg, ...(look ? { look } : {}) };
-  return run(world, `Change "${th.name}"`, (tx) => {
+  {
     adopt(tx, th);
     // Each condition planned afresh (matched by its name), keeping its shape and, unless the rings were switched,
     // whether it is shown.
@@ -4448,7 +4464,7 @@ export function updateDisaster(world: World, id: string, patch: { size?: number;
       const at = k >= 0 ? k : plan.sources[p.part] && !done.has(p.part) ? p.part : -1;
       if (!f || at < 0) continue;
       done.add(at);
-      const planned = plan.sources[at].source, hidden = ringsChanged || (airChanged && plan.sources[at].type === 'airborne') || (tsunamiChanged && plan.sources[at].type === 'wave') ? planned.hidden : p.source.hidden;
+      const planned = plan.sources[at].source, hidden = asPlanned(plan.sources[at].type) ? planned.hidden : p.source.hidden;
       const source = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...planned, hidden: undefined, seed: p.source.seed, ...(hidden ? { hidden: true } : {}) }, p.type);
       tx.patch('feature', f.id, { style: restyle(f, source, tag) });
     }
@@ -4490,6 +4506,26 @@ export function updateDisaster(world: World, id: string, patch: { size?: number;
       const settings = worldSettings(sp), all = cleanStamps(settings.sculpt);
       if (all.some((st) => st.id === craterId)) tx.update('map_space', { ...sp, settings: JSON.stringify({ ...settings, sculpt: all.map((st) => (st.id === craterId ? cleanStamps([{ ...st, radiusKm: plan.crater!.radiusKm, strength: plan.crater!.depthM, rev: (st.rev ?? 0) + 1 }])[0] ?? st : st)) }) });
     }
+  }
+}
+
+/**
+ * Nuclear strikes given a ready-made look, or a change to it (D13001): this one, all on the map, or those chosen, in
+ * one undoable step. A look is a whole: a strike kept from before takes all of it (its conditions of before kept, not
+ * shown); one that has a look keeps what was switched on by hand. Strikes on flat maps and other kinds are left as
+ * they are. Returns how many were changed.
+ */
+export function setDisasterLooks(world: World, ids: string[], change: LookChange): CommandResult<number> {
+  const things = [...new Set(ids)].map((id) => disasterThings(world).get(id)).filter((th): th is DisasterThing => !!th && th.kind === 'nuclear' && !th.look?.flat);
+  if (!things.length) throw new Error('No nuclear strike to change the look of.');
+  const jobs = things.map((th) => {
+    const look = lookOf(strikeLookAfter(th, change))!, was = th.look?.extras ?? {};
+    const fallout = !!look.extras?.fallout !== !!was.fallout, smoke = !!look.extras?.smoke !== !!was.smoke, whole = !th.look?.appearance;
+    return { th, look, plan: planDisaster(th.kind, th.size, th.windDeg, look), asPlanned: (type: FieldType) => whole || (fallout && type === 'fallout') || (smoke && type === 'haze') };
+  });
+  return run(world, things.length === 1 ? `Look of "${things[0].name}"` : `Look of ${things.length.toLocaleString('en')} nuclear strikes`, (tx) => {
+    for (const j of jobs) replanDisaster(tx, j.th, j.th.size, j.th.windDeg, j.look, j.plan, j.asPlanned);
+    return jobs.length;
   });
 }
 

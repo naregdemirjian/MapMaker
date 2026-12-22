@@ -6,6 +6,7 @@ import { store } from './store.ts';
 import { countryAtPage, shownMapView } from './components/MapView.tsx';
 import { give, chosenTargets, targetsText, takesEffect, type Target } from './effects.ts';
 import { thingsUnder } from './look-press.ts';
+import { changeSubject } from './change-stage.ts';
 import type { EffectItem } from '../render-engine/effects-catalogue.ts';
 
 function smallThingAt(x: number, y: number, item: EffectItem): Target | null {
@@ -27,6 +28,9 @@ export function dropTargetAt(x: number, y: number, item?: EffectItem): { targets
     // (In Presentation, a shot's graphics and changes go to the shot open, D239; anything else to the country under the
     // point, on the working map or the shot's preview.)
     if (store.mode === 'present' && (item?.folder === 'graphics' || item?.folder === 'transitions')) return { targets: store.shotId ? [{ kind: 'shot', id: store.shotId }] : [], el, onMap: true };
+    // (D7004) A look of changes, onto the stage or the map playing an event's: that event.
+    const played = item?.folder === 'transitions' ? changeSubject(store)?.event : null;
+    if (played) return { targets: [{ kind: 'event', id: played }], el, onMap: true };
     // (D7002) A city, a person, an area, a line or a point under it that takes the effect, before the country it lies on.
     const small = item && smallThingAt(x, y, item), id = small ? null : countryAtPage(x, y);
     return { targets: small ? [small] : id ? [{ kind: 'entity', id }] : [], el, onMap: true };
@@ -42,7 +46,7 @@ export function startEffectDrag(item: EffectItem, ev: ReactPointerEvent<HTMLElem
   if (ev.button !== 0) return;
   const src = ev.currentTarget, pid = ev.pointerId, x0 = ev.clientX, y0 = ev.clientY;
   let ghost: HTMLDivElement | null = null;
-  let marked: Element | null = null;
+  let marked: Element | null = null, over: string | null = null, opens = 0;
   const mark = (el: Element | null) => { if (marked === el) return; marked?.classList.remove('effect-here'); marked = el; el?.classList.add('effect-here'); };
   const move = (e: PointerEvent) => {
     if (!ghost) {
@@ -52,9 +56,14 @@ export function startEffectDrag(item: EffectItem, ev: ReactPointerEvent<HTMLElem
       ghost.setAttribute('data-testid', 'effect-ghost');
       document.body.appendChild(ghost);
       document.body.classList.add('effect-dragging');
+      window.getSelection()?.removeAllRanges();
     }
     ghost.style.left = `${e.clientX + 14}px`;
     ghost.style.top = `${e.clientY + 12}px`;
+    // (D7004) Held over a tab, that list comes forward: a look from the Library onto an event's row.
+    // (Its tab out of sight in a narrow group: held over the group's », for a look of changes the events.)
+    const under = document.elementFromPoint(e.clientX, e.clientY), tab = under?.closest('.dock-tab:not(.on)')?.getAttribute('data-testid')?.slice('dock-tab-'.length) ?? (item.folder === 'transitions' && under?.closest('.dock-menu-button.more') ? 'events' : null);
+    if (tab !== over) { over = tab; window.clearTimeout(opens); if (tab) opens = window.setTimeout(() => { if (ghost && over === tab) store.openPanel(tab); }, 450); }
     const t = dropTargetAt(e.clientX, e.clientY, item);
     const hover = t?.onMap && t.targets[0]?.kind === 'entity' ? t.targets[0].id : null;
     if (store.effectHover !== hover) store.set({ effectHover: hover });
@@ -63,9 +72,10 @@ export function startEffectDrag(item: EffectItem, ev: ReactPointerEvent<HTMLElem
     ghost.classList.toggle('none', !t?.targets.length);
   };
   const finish = (e: PointerEvent | null) => {
-    src.removeEventListener('pointermove', move);
-    src.removeEventListener('pointerup', up);
-    src.removeEventListener('pointercancel', cancel);
+    window.clearTimeout(opens);
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', cancel);
     window.removeEventListener('keydown', key, true);
     try { src.releasePointerCapture(pid); } catch { /* already released */ }
     const dragged = !!ghost;
@@ -88,9 +98,10 @@ export function startEffectDrag(item: EffectItem, ev: ReactPointerEvent<HTMLElem
   const up = (e: PointerEvent) => finish(e);
   const cancel = () => finish(null);
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); finish(null); } };
+  // (D7004: heard on the window: a list that comes forward under the pointer may take the row it was dragged from away.)
   src.setPointerCapture(pid);
-  src.addEventListener('pointermove', move);
-  src.addEventListener('pointerup', up);
-  src.addEventListener('pointercancel', cancel);
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', cancel);
   window.addEventListener('keydown', key, true);
 }

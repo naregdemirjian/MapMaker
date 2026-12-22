@@ -24,7 +24,8 @@ import { groupMembers, lookedEntity } from '../../domain/group-looks.ts';
 import { CharacterSection, placementMode } from '../components/Characters.tsx';
 import { changeSpanText } from '../components/RecordLength.tsx';
 import { ChangePanel, changesOf, describeEffect, animationName, changeOwners, changeRings, aboutKm2, momentText } from '../components/ChangePanel.tsx';
-import { eventScreenSeconds, eventTransitionLook, TRANSITION_LOOKS } from '../../presentation/sequence.ts';
+import { eventScreenSeconds } from '../../presentation/sequence.ts';
+import { ChangeLookSelect } from './look/OwnLooks.tsx';
 import { CountryHistorySection } from '../components/CountryHistory.tsx';
 import { NamesSection, renameFromAsked } from '../components/Names.tsx';
 import { FeaturePanel } from '../components/Features.tsx';
@@ -1024,10 +1025,7 @@ function EventPanel({ id }: { id: string }) {
         })()}
         {/* (D518, timeline-28) On the Timeline page, Looks is a tab away: the event's one look setting is here. */}
         {s.pageNow() === 'timeline' && <label title="How its changes look when they animate, here and in every shot: as the shot's look, or a look of their own">Look of its changes
-          <select value={eventTransitionLook(e.presentation) ?? ''} onChange={(ev) => s.execute((wd) => cmd.setEventLook(wd, id, ev.target.value || null))} data-testid="event-look-here">
-            <option value="">As the shot's look</option>
-            {TRANSITION_LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
+          <ChangeLookSelect event={id} none="As the shot's look" testId="event-look-here" />
         </label>}
         </PropGroup>
         {!w.all('event_group').length && <PropGroup id="event:groups" title="Groups">

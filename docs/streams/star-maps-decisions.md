@@ -55,4 +55,54 @@ chose it last"; and: "remove the whole tilt and turn thing, the camera should be
 drawn from above and from below, only what is inside the line); by hand a shape corner by corner, a border point dragged
 (lands where it is dropped) and one added.
 
-**Kept, knowingly**: a shot's camera still has its two numbers, Turn and Tilt: they set a film's view exactly, beside the hand.
+**Kept, knowingly** (until D6002): a shot's camera still has its two numbers, Turn and Tilt.
+
+## D6002 (22 December 2026): a star map's shot has no Turn and Tilt boxes either
+
+**Why.** The user, asked whether the two boxes in Shots should go as well: "yep do what you must".
+
+**What.** The Turn and Tilt boxes are gone from a star map's shot: its view is set by hand on the picture (drag turns, right-drag
+moves, the wheel zooms, the middle button flies), then stored at a key. Map puts a turned view straight again. The quick moves
+(Turn left, Lay back, ...) stay, and the keys' words still say how each view is turned. A shot of the Earth or of another planet
+opened on this screen keeps its Turn box: there it is the only way to turn. Shots kept with their numbers play as they did.
+
+## D6003 (22 December 2026): the looks' overhaul planned; nothing built
+
+**Why.** The user: "I also want a big overhaul on the actual appearance of star maps. But first just plan it out. [...]
+we see dust and there's great realistic lighting [...] almost completely different looks for the set purpose. Ok but
+the big priority here is the aesthetic realistic view - which is a new main view of star maps." (In full on the
+area's page.)
+
+**What was found.** Today's ten looks are one drawing in other colours and typefaces: a theme is a set of values over
+`BASE` (`themes.ts`), and the photographs of all ten on one map show the same shapes, dots and names. Space is a colour
+with a haze that knows nothing of the stars; stars are dots; nothing is lit.
+
+**What is planned** (`docs/research/star-maps/looks/PLAN.md`, the builders' notes in `BUILD.md`):
+
+- A new main view, working name **Deep space**: stars as lights, dust lit by the map's own stars (with shadows), the
+  user's nebulae and rifts as real glowing and dark dust, a far sky, a lens and film; the map's lines thin over it.
+  The same dust in the flat map and in 3D. The default of new maps.
+- Its controls in six short groups (dust, light, stars, far sky, lens, mood), the full list behind as today.
+- **Templates as different drawings**: a look chooses the drawing of space, stars, territory, routes and the frame.
+  Proposed: Atlas, Antique chart, Command table, Route diagram, Survey chart; Plain White and Bare kept.
+- Today's ten stay as "Classic looks", drawn exactly as now.
+- Steps, each a sub-session after the user's go: groundwork; Deep space on the flat map; its controls and the
+  regions; 3D; shots, exports, posters; then the other templates one by one.
+
+**What was measured.**
+
+- The design pictures were worked out in numpy by the arithmetic a graphics card would do, on a map made in the app
+  (120 stars, three powers, a route, a nebula) with the app's own borders and names laid over: the flat map, a
+  close-up, 3D, six settings. The copy in the repository gives the same picture (largest difference 1 of 255).
+- The stars' light as an ordinary layer, laid over space, gives the same picture exactly (difference 0): the export's
+  layers can be kept.
+- The app's 3D camera, found from where it drew the stars, is a true camera (misses of 0.000 points).
+- A kept map in the default look stores no theme (`storedLook`), and `createStarMap` writes no look: changing
+  `DEFAULT_THEME` would change every such map. The plan writes the new theme into new maps instead.
+
+**Tried and not kept** (in the trial). Dust as flowing marble (two strong bends of the noise): reads as paint, not
+cloud. A thick layer of dust in 3D with the same dust at every height: smears into curtains seen from the side; a thin
+wavy layer does not. A nebula as a filled outline: looks pasted on; it must thin out raggedly.
+
+**Not known.** Speed on a real graphics card (the test browser has none); the cost of the dust in 3D; maps of
+thousands of stars. The four template sketches are drawn by script, not by the app.

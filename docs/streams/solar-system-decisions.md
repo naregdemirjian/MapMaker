@@ -3,6 +3,38 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D5000. The rules: `docs/STREAMS.md`.
 
+## D5001 (22 December 2026): the orbits true to scale: sizes, lines and light set right
+
+**Why.** D5000 ended with a fault seen and left (a planet closed in on is drawn too large). The user: "Correct the orbits".
+Measured in the app against the bodies' real radii, eight bodies from three sides: 1.13 times too large from the usual side,
+0.14 from another (a dot). My "a quarter" had been measured against the app's own radius, itself wrong. Two causes: the
+photograph drawn a quarter larger than its body, and the size taken along the map's own axis, so that it shrank as the view
+was turned. Closing in showed more: an orbit's line, 160 straight pieces, passed its planet by up to 4.6 of its radii
+(Mercury), 13 (Mars), 425 (Pluto); every planet lit from the left once the Sun had left the picture; a planet gone as soon as
+its middle was out of the picture; near the Sun, blocks, and up to 3.9 seconds for one notch of the wheel.
+
+**What** (`src/space/space-renderer.ts`, `solar.ts`, `own-system.ts`).
+- **Its true size from every side**, photograph, rings, ring of the holder or the choice and name alike; from afar the dots
+  as before (`trueRadius`, `DrawnStar.disc`).
+- **Each orbit's line begins at its body** and has finer steps close by it (`orbitTurns`), so it runs through it on any date;
+  in custom systems too, where a tipped moon stood off its circle with compressed distances.
+- **Light from where the Sun is**, in the picture or not. A body stays while any of it, or of Saturn's rings, is in the
+  picture; a moon stands before or behind its planet once that is a globe, and keeps its name before it.
+- **From 128 pixels across, the row's picture** (D5000): smooth at any size, made once, never holding up the zoom. Smaller ones
+  are made for the screen's own pixels (on a screen of double sharpness they were made at half of it).
+
+**Kept maps**: a kept shot closed in on a body true to scale shows it at its true size and lit from the Sun's side now.
+Everything seen from afar, and compressed distances, stays as it was (the lines move by less than a pixel).
+
+**Checked** in the test browser, before and now: eight bodies from three sides, now 0.99 to 1.01 (a soft pixel); the lines on
+540 dates from 1900 to 2100, now 0 off; the light from eight sides, within 3 degrees; the wheel down to the Sun, at most 0.13
+seconds a notch; clicks, turning, moving, holders, the flat chart; a custom system; shots at 1080 and 4K, names alone, SVG
+(Saturn's a ninth as heavy); the globe from afar. Star maps, galaxies and the Milky Way: not a pixel different. Tests:
+`test/solar-orbits.test.ts`. Pictures and the size check: `docs/research/solar-system/` (`kit/orbits.mjs`).
+
+**Seen, not touched**: the Sun's photograph has a straight edge of its own near its middle, seen from very near; moons other
+than ours have no photograph and are plain discs.
+
 ## D5000 (22 December 2026): the solar system side by side, laid out anew
 
 **Why.** The user: "The fit screen options are a bit buggy. Make it so there is a button that prevents planets overlapping
@@ -41,4 +73,4 @@ for pixel as before. Turning, zooming, moving: 60 frames a second, as before. Te
 `planet-photos`, the solar step of `workflows.e2e.ts`. Pictures and the checking tool: `docs/research/solar-system/`.
 
 **Not kept.** The Sun's texture laid three times finer all over: its repeats showed. **Seen, not touched**: in the orbits
-true to scale, a photographed planet closed in on is drawn a quarter larger than its true size.
+true to scale, a photographed planet closed in on is drawn a quarter larger than its true size. (Set right: D5001.)
