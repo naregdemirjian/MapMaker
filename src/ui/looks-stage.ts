@@ -11,7 +11,7 @@ import { FILL, type Framing } from './stage.ts';
 import * as cmd from '../domain/commands.ts';
 import { countryLookOf } from '../render-engine/country-look.ts';
 import { withEffect, type EffectItem } from '../render-engine/effects-catalogue.ts';
-import { shotWorld, type RestyleRow } from '../presentation/shot-looks.ts';
+import { shotWorld, type Restyle, type RestyleRow } from '../presentation/shot-looks.ts';
 import type { World } from '../world-model/world.ts';
 import type { MenuItem } from './store.ts';
 
@@ -257,8 +257,9 @@ export function pasteLook(ids: string[], parts: LookPart[] = ['colour', 'fill', 
 // ---- an effect shown before it is given (looks-13)
 
 /** The world drawn with an effect laid on some countries for a look (none taken: the world as it is). */
-export function previewWorld(world: World, p: { item: EffectItem; ids: string[] } | null): World {
-  if (!p || !p.ids.length) return world;
+export function previewWorld(world: World, p: { item?: EffectItem; ids: string[]; over?: Restyle } | null): World {
+  if (p?.over) return shotWorld(world, p.over);
+  if (!p?.item || !p.ids.length) return world;
   const { item } = p;
   if (item.folder !== 'countries' && item.folder !== 'labels' && item.folder !== 'saved') return world;
   const entity: Record<string, RestyleRow> = {};

@@ -166,14 +166,15 @@ function mapDock(narrow = false): DockLayout {
 }
 
 /**
- * The Looks page (D248; D533): the lists at the left, Events among them (looks-6), folded to a strip on a laptop
- * (looks-100); the stage; at the right the thing's Parts right over its Looks, over the Effects panel (looks-49).
+ * The Looks page (D248; D533; D7001): the lists at the left, Events among them (looks-6), folded to a strip on a laptop
+ * (looks-100); the stage; at the right the Looks panel alone, one part at a time (Parts and Effects open from Window).
  */
-function looksDock(): DockLayout {
-  const narrow = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1600;
+function looksDock(right: ReturnType<typeof stack> | ReturnType<typeof split> = stack(['looks'], 380), narrow = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1600): DockLayout {
   const lists = { ...stack(['countries', 'layers', 'places', 'areas', 'events'], 230, 'countries'), ...(narrow ? { folded: true } : {}) };
-  return { root: split('row', [stack(['tools'], 44), lists, stack([VIEWER]), split('col', [stack(['parts'], 210), stack(['looks']), stack(['effects'])], 380)]), floats: [] };
+  return { root: split('row', [stack(['tools'], 44), lists, stack([VIEWER]), right]), floats: [] };
 }
+/** (D7001) Its right column before: the thing's Parts over its Looks, over the Effects panel. */
+const looksRightD533 = () => split('col', [stack(['parts'], 210), stack(['looks']), stack(['effects'])], 380);
 
 function timelineDock(own: PanelId[]): DockLayout {
   // (D518, timeline-28) Properties has the whole right column, Looks and Story line design one tab away beside it;
@@ -232,8 +233,8 @@ const BEFORE_D501: Partial<Record<DockKey, () => DockLayout[]>> = {
   history: () => [ ({ root: split('col', [split('row', [stack(['tools'], 44), stack(['layers', 'countries', 'places', 'areas', 'events', 'maps', 'effects'], 250, 'countries'), stack([VIEWER]), split('col', [stack(['properties']), stack(['looks'])], 310)]), stack(['timebar'], 84)]), floats: [] }), historyD501()],
   // (D518) And the Timeline page's of D501, never arranged by hand: the new one.
   timeline: () => [timelineDockD501(['groups', 'types', 'branches', 'statistics', 'calendar']), timelineDockD501(['groups', 'types'])],
-  // (D533) The Looks page's first one before D533.
-  looks: () => [{ root: split('row', [stack(['tools'], 44), stack(['parts', 'countries', 'layers', 'places', 'areas'], 250, 'parts'), stack([VIEWER]), split('col', [stack(['looks']), stack(['effects'], 300)], 380)]), floats: [] }],
+  // (D533) The Looks page's first one before D533; (D7001) and D533's, its lists open or folded.
+  looks: () => [{ root: split('row', [stack(['tools'], 44), stack(['parts', 'countries', 'layers', 'places', 'areas'], 250, 'parts'), stack([VIEWER]), split('col', [stack(['looks']), stack(['effects'], 300)], 380)]), floats: [] }, looksDock(looksRightD533(), false), looksDock(looksRightD533(), true)],
 };
 
 /** Two layouts alike in every part: their groups, sizes and folds (not the groups' own ids). */

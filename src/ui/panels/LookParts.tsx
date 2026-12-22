@@ -14,6 +14,7 @@ import { layerBordersOf } from '../../render-engine/border-look.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
 import { openMenu } from '../components/ContextMenu.tsx';
 import { HelpNote } from '../components/Help.tsx';
+import { editLook } from '../look-edit.ts';
 import { recentDesigned } from '../looks-stage.ts';
 import type { World } from '../../world-model/world.ts';
 import type { MenuItem } from '../store.ts';
@@ -29,7 +30,7 @@ function layerDrawingParts(id: string): Part[] {
   const s = store, w = s.lookWorld ?? s.world;
   if (!w) return [];
   return cmd.drawingsOfOwner(w, id).slice().reverse().map((d) => ({ id: `drawing:${d.id}`, name: d.name, group: 'drawing:fundamentals', holds: `over the whole map${d.stroke ? ', a line' : ''}${d.fill ? ', filled' : ''}`, chip: d.fill ?? d.stroke?.color, drawing: d.id,
-    shown: d.on, toggle: (v: boolean) => s.executeLooks((wd) => cmd.updateDrawing(wd, id, d.id, { on: v })) }));
+    shown: d.on, toggle: (v: boolean) => editLook((wd) => cmd.updateDrawing(wd, id, d.id, { on: v })) }));
 }
 
 /** What is designed, and its parts (null: nothing chosen that has looks). */
@@ -51,16 +52,16 @@ export function partsOf(w: World, sel: ReturnType<typeof useStore>['selection'])
         name: e.name, kind: e.type_id === 'faction' ? 'Faction' : 'Country',
         parts: [
           { id: 'fill', name: 'Colour and fill', group: 'entity:fill', chip: e.color, holds: picture ? `${picture}${st.fill?.off ? ' (hidden)' : ''}` : 'its colour',
-            ...(picture ? { shown: !st.fill?.off, toggle: (v: boolean) => s.executeLooks((wd) => cmd.setFillsShown(wd, [e.id], v)) } : {}) },
+            ...(picture ? { shown: !st.fill?.off, toggle: (v: boolean) => editLook((wd) => cmd.setFillsShown(wd, [e.id], v)) } : {}) },
           // (looks-70) The stack of effects named as in the Looks panel.
           { id: 'effects', name: look ? 'Effects: its own' : 'Effects: same as its layer', group: 'entity:look', inner: '.country-look', holds: !look ? '' : fx.length ? fx.map((x) => EFFECT_NAMES[x.kind]).join(', ') : 'none',
-            ...(look && fx.length ? { shown: anyOn, toggle: (v: boolean) => s.executeLooks((wd) => cmd.setCountryLook(wd, e.id, { ...look, effects: look.effects.map((x) => ({ ...x, on: v })) })) } : {}) },
+            ...(look && fx.length ? { shown: anyOn, toggle: (v: boolean) => editLook((wd) => cmd.setCountryLook(wd, e.id, { ...look, effects: look.effects.map((x) => ({ ...x, on: v })) })) } : {}) },
           { id: 'border', name: 'Border', group: 'entity:look', inner: '.country-borders', holds: pairs ? on(pairs, 'special border', 'special borders') : 'as its layer\'s' },
           { id: 'label', name: 'Label', group: 'entity:label', holds: st.label?.hidden ? 'hidden' : `${st.label?.text ? `“${st.label.text}”, ` : ''}${labelOwn ? 'its own look' : 'as all labels'}${st.label?.at ? ', placed by hand' : ''}`,
-            shown: !st.label?.hidden, toggle: (v: boolean) => s.executeLooks((wd) => cmd.setEntityStyle(wd, e.id, { label: { ...(st.label ?? {}), hidden: v ? undefined : true } })) },
+            shown: !st.label?.hidden, toggle: (v: boolean) => editLook((wd) => cmd.setEntityStyle(wd, e.id, { label: { ...(st.label ?? {}), hidden: v ? undefined : true } })) },
           // (Its drawings by hand, D251: the last drawn uppermost.) (looks-132) Named once.
           ...cmd.drawingsOfEntity(e).slice().reverse().map((d) => ({ id: `drawing:${d.id}`, name: d.name, group: 'drawing:fundamentals', holds: `${d.mode === 'pattern' ? 'repeated over it' : 'on the land'}${d.stroke ? ', a line' : ''}${d.fill ? ', filled' : ''}`, chip: d.fill ?? d.stroke?.color, drawing: d.id,
-            shown: d.on, toggle: (v: boolean) => s.executeLooks((wd) => cmd.updateDrawing(wd, e.id, d.id, { on: v })) })),
+            shown: d.on, toggle: (v: boolean) => editLook((wd) => cmd.updateDrawing(wd, e.id, d.id, { on: v })) })),
         ],
       };
     }
@@ -114,29 +115,16 @@ export function partsOf(w: World, sel: ReturnType<typeof useStore>['selection'])
   return null;
 }
 
-/**
- * A part's settings brought forward (D248): the Looks panel in front, its group opened, scrolled to and lit for a
- * moment; a place within the group (a fold of it) opened too.
- */
-export function focusPart(p: Part) {
+/** The Looks panel's part for each part named here. */
+const LOOK_PART: Record<string, string> = { fill: 'fill', colour: 'fill', effects: 'effects', border: 'border', borders: 'border', label: 'name', labels: 'name', marker: 'marker', dot: 'dot', look: 'line', changes: 'change' };
+/** A part's settings brought forward (D248, D7001): the Looks panel in front, that part open. */
+export function focusPart(p: Pick<Part, 'id' | 'drawing'>) {
   // (A drawing: its own looks in the Looks panel, D251.)
   if (p.drawing) { store.set({ drawingId: p.drawing }); store.design(); return; }
   // (A thing of a layer of areas, lines or points: chosen.)
   if (p.id.startsWith('feature:')) { store.set({ selection: { kind: 'feature', id: p.id.slice(8) }, multi: null }); return; }
-  if (store.drawingId) store.set({ drawingId: null });
+  store.set({ lookPart: LOOK_PART[p.id] ?? p.id });
   store.design();
-  const key = `prop:${p.group}`;
-  if (store.collapsed.includes(key)) store.toggleCollapsed(key);
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const group = document.querySelector<HTMLElement>(`.looks-panel [data-testid="group-${p.group}"]`);
-    if (!group) return;
-    const el = (p.inner && group.querySelector<HTMLElement>(p.inner)) || group;
-    if (el instanceof HTMLDetailsElement) el.open = true;
-    el.scrollIntoView({ block: 'nearest' });
-    el.classList.remove('part-lit');
-    void el.offsetWidth;
-    el.classList.add('part-lit');
-  }));
 }
 
 /** The stack of effects of the thing designed (a country's own look, a group's), if it has one. */
@@ -210,17 +198,10 @@ function skyParts(solar: boolean): Array<{ id: string; name: string; holds: stri
   ];
 }
 
-/** Brings a part of the look of a map of space forward in the Looks panel: opened, scrolled to and lit. */
+/** Brings a part of the look of a map of space forward in the Looks panel. */
 function focusSkyPart(id: string) {
-  store.set({ selection: null, multi: null, designAll: 'map', drawingId: null });
+  store.set({ selection: null, multi: null, designAll: null, drawingId: null, lookPart: id });
   store.openPanel('looks');
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const el = document.querySelector<HTMLElement>(`.looks-panel [data-sky-part="${id}"]`);
-    if (!el) return;
-    if (el instanceof HTMLDetailsElement) el.open = true;
-    el.scrollIntoView({ block: 'start' });
-    el.classList.remove('part-lit'); void el.offsetWidth; el.classList.add('part-lit');
-  }));
 }
 
 export function LookPartsPanel() {
@@ -249,8 +230,8 @@ export function LookPartsPanel() {
           <ul className="parts-list">
             {what.parts.map((p) => (
               <li key={p.id} className="part-li" onPointerEnter={() => lite(p)} onPointerLeave={() => lite(null)}>
-                {p.toggle ? <button className={`part-eye ${p.shown ? 'on' : ''}`} onClick={() => p.toggle!(!p.shown)} title={p.shown ? `Hide ${p.name.toLowerCase()}` : `Show ${p.name.toLowerCase()}`} aria-pressed={!!p.shown} data-testid={`part-eye-${p.id}`}>{p.shown ? '◉' : '○'}</button> : <span className="part-eye none" aria-hidden="true" />}
-                <button className={`part-row ${p.drawing && p.drawing === s.drawingId ? 'on' : ''}`} onClick={() => focusPart(p)} title={`${p.name}: its settings in the Looks panel`} data-testid={`part-${p.id}`}>
+                {p.toggle ? <button className={`part-eye ${p.shown ? 'on' : ''}`} onClick={() => p.toggle!(!p.shown)} title={p.shown ? `Hide ${p.name.toLowerCase()}` : `Show ${p.name.toLowerCase()}`} aria-pressed={!!p.shown} data-testid={`parts-eye-${p.id}`}>{p.shown ? '◉' : '○'}</button> : <span className="part-eye none" aria-hidden="true" />}
+                <button className={`part-row ${p.drawing && p.drawing === s.drawingId ? 'on' : ''}`} onClick={() => focusPart(p)} title={`${p.name}: its settings in the Looks panel`} data-testid={`parts-row-${p.id}`}>
                   <span className="part-name">{p.name}</span>
                   <span className="part-holds muted">{p.chip && <span className="swatch part-chip" style={{ background: p.chip }} data-testid="part-chip" />}{p.holds}</span>
                 </button>
@@ -258,13 +239,13 @@ export function LookPartsPanel() {
             ))}
           </ul>
           {((sel?.kind === 'entity' && (what.kind === 'Country' || what.kind === 'Faction')) || sel?.kind === 'layer') && (
-            <button className="small parts-add" onClick={() => { const cur = s.selection; if (cur?.kind !== 'entity' && cur?.kind !== 'layer') return; const id = s.executeLooks((wd) => cmd.addDrawing(wd, cur.id, { stroke: s.drawNew.stroke, fill: s.drawNew.fill })); if (id !== undefined) { s.set({ drawingId: id, tool: lastTool }); s.design(); } }}
-              title="A new drawing, part of its design, drawn on the map with the design tool used last" data-testid="parts-add-drawing">+ Drawing</button>
+            <button className="small parts-add" onClick={() => { const cur = s.selection; if (cur?.kind !== 'entity' && cur?.kind !== 'layer') return; const id = editLook((wd) => cmd.addDrawing(wd, cur.id, { stroke: s.drawNew.stroke, fill: s.drawNew.fill })); if (id !== undefined) { s.set({ drawingId: id, tool: lastTool }); s.design(); } }}
+              title="A new drawing, part of its design, drawn on the map with the design tool used last" data-testid="parts-panel-add-drawing">+ Drawing</button>
           )}
           {/* (looks-80) Shown once there are effects of its own to save. */}
           {(sel?.kind === 'entity' || sel?.kind === 'group') && what.kind !== 'City' && what.kind !== 'Person' && !!stack?.effects.length && (
             <button className="small parts-save" onClick={() => stack && void saveAsEffect(stack, `${what.name}'s look`)}
-              title="Its effects (with its elevation and opacity) saved as a look of its own, under Saved looks, to give to anything" data-testid="parts-save-effect">Save this look…</button>
+              title="Its effects (with its elevation and opacity) saved as a look of its own, under Saved looks, to give to anything" data-testid="parts-panel-save-effect">Save this look…</button>
           )}
         </>
       ) : spaceParts ? (
@@ -272,7 +253,7 @@ export function LookPartsPanel() {
         <>
           <div className="parts-title" data-testid="parts-title"><b>The map</b> <span className="muted">{spaceParts.length} parts</span></div>
           <ul className="parts-list" data-testid="parts-space">
-            {spaceParts.map((p) => <li key={p.id} className="part-li"><span className="part-eye none" aria-hidden="true" /><button className="part-row" onClick={() => focusSkyPart(p.id)} title={`${p.name}: its settings in the Looks panel`} data-testid={`part-sky-${p.id}`}><span className="part-name">{p.name}</span><span className="part-holds muted">{p.holds}</span></button></li>)}
+            {spaceParts.map((p) => <li key={p.id} className="part-li"><span className="part-eye none" aria-hidden="true" /><button className="part-row" onClick={() => focusSkyPart(p.id)} title={`${p.name}: its settings in the Looks panel`} data-testid={`parts-row-sky-${p.id}`}><span className="part-name">{p.name}</span><span className="part-holds muted">{p.holds}</span></button></li>)}
           </ul>
         </>
       ) : whole ? (

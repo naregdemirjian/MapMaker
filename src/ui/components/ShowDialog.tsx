@@ -33,7 +33,8 @@ function Wrap({ inPanel, close, children }: { inPanel?: boolean; close: () => vo
   return inPanel ? <div className="show-in-panel" data-testid="show-panel">{children}</div> : <DialogFrame title={'What the map shows'} testId="show-dialog" onClose={close} beside>{children}</DialogFrame>;
 }
 
-export function ShowDialog({ inPanel }: { inPanel?: boolean } = {}) {
+/** (D7001) `part`: only what is shown, or only the terrain, in the Looks panel. */
+export function ShowDialog({ inPanel, part }: { inPanel?: boolean; part?: 'shown' | 'terrain' } = {}) {
   const s = useStore();
   const w = s.world!;
   const space = w.get('map_space', s.spaceId);
@@ -97,9 +98,11 @@ export function ShowDialog({ inPanel }: { inPanel?: boolean } = {}) {
           {space.kind === 'sphere' && <button className="link" onClick={() => goTo('cities')}>Cities</button>}
           {terrainSourceOf(space) && <button className="link" onClick={() => goTo('terrain')} data-testid="show-part-terrain">Terrain</button>}
         </div>}
-        <HelpNote id="show"><p className="muted">On "{space.name}", while you work and in presentation and exports, each on its own: hiding something while you work keeps it in your exports.</p></HelpNote>
+        {!part && <HelpNote id="show"><p className="muted">On "{space.name}", while you work and in presentation and exports, each on its own: hiding something while you work keeps it in your exports.</p></HelpNote>}
         {/* (D530, mapstudio-116) The terrain's settings in a fold of their own, near the top. */}
-        {terrainSourceOf(space) && <details className="show-fold" open data-testid="show-terrain-fold"><summary>Terrain</summary><TerrainSection spaceId={space.id} look={look} earth={terrainSourceOf(space) === 'earth'} planet={terrainSourceOf(space) === 'planet'} /></details>}
+        {part === 'terrain' && <TerrainSection spaceId={space.id} look={look} earth={terrainSourceOf(space) === 'earth'} planet={planet} />}
+        {!part && terrainSourceOf(space) && <details className="show-fold" open data-testid="show-terrain-fold"><summary>Terrain</summary><TerrainSection spaceId={space.id} look={look} earth={terrainSourceOf(space) === 'earth'} planet={terrainSourceOf(space) === 'planet'} /></details>}
+        {part !== 'terrain' && <>
         <div data-part="shown" />
         {studio ? <>
           <table className="show-table">{head}<tbody>{ground.map(row)}</tbody></table>
@@ -114,7 +117,8 @@ export function ShowDialog({ inPanel }: { inPanel?: boolean } = {}) {
             <span className="muted">{counts ? `${counts.shown.toLocaleString()} of ${counts.total.toLocaleString()} lakes shown` : ''}<Help label="Lake sizes for scale">{simLakes ? `${counts ? '' : 'Lakes come with the land in detail. '}Seen from afar, only lakes large enough to make out are drawn. ` : ''}For scale: Lake Geneva is about 580 km², Lake Titicaca 8,400 km², Lake Superior 82,000 km².</Help></span>
           </label>
         )}
-        {space.kind === 'sphere' && <div data-part="cities"><CitiesShownSection spaceId={space.id} /></div>}
+        {!part && space.kind === 'sphere' && <div data-part="cities"><CitiesShownSection spaceId={space.id} /></div>}
+        </>}
         {!narrow && !inPanel && <div className="modal-actions close-only"><button onClick={close}>Done</button></div>}
     </Wrap>
   );

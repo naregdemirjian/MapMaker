@@ -18,7 +18,7 @@ import { downloadLooks, pickLooksFile } from '../components/LookEditor.tsx';
 const SIGN: Record<FolderId, string> = { countries: '◧', borders: '┅', labels: 'Aa', graphics: '▭', transitions: '⇢', saved: '★' };
 
 /** (looks-44) A small picture of what an effect does: a tile of land drawn with it, in CSS. */
-function picture(item: EffectItem): CSSProperties {
+export function picture(item: EffectItem): CSSProperties {
   const base: CSSProperties = { background: '#5b7fb0' };
   if (item.folder === 'countries') {
     switch (item.kind) {

@@ -80,7 +80,9 @@ const REALMS: Array<[RealmStyle, string]> = [['borders', 'Territories with borde
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 /** (D533, looks-16) `inPanel`: drawn in the Looks panel, by parts, instead of as a window over the map. */
-export function SkyLookDialog({ inPanel }: { inPanel?: boolean } = {}) {
+export function SkyLookDialog({ inPanel, part }: { inPanel?: boolean; part?: string } = {}) {
+  // (D7001) `part`: only that part of it, in the Looks panel.
+  const has = (p: string) => !part || part === p;
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const settings = spaceSettingsOf(space);
@@ -125,15 +127,16 @@ export function SkyLookDialog({ inPanel }: { inPanel?: boolean } = {}) {
       <div className={inPanel ? 'sky-look in-panel' : 'modal sky-look'} role={inPanel ? undefined : 'dialog'} aria-label={solarHere ? 'How the solar system looks' : 'How the stars look'} data-testid={inPanel ? 'sky-look-panel' : 'sky-look-dialog'}>
         {!inPanel && <div className="modal-head"><h2>{solarHere ? 'How the solar system looks' : 'How the stars look'}</h2><button className="close" onClick={close} aria-label="Close">×</button></div>}
         {settings.catalogue === 'galaxy' && <div className="sky-actions"><button onClick={() => setStars(false)} data-testid="sky-to-galaxy">← How the galaxy looks</button></div>}
-        <HelpNote id="sky-look-intro" times={1}>Pick a look, then change any part of it. <Help text="Pick a look, then change any part; shots and exports draw it the same." /></HelpNote>
+        {!part && <HelpNote id="sky-look-intro" times={1}>Pick a look, then change any part of it. <Help text="Pick a look, then change any part; shots and exports draw it the same." /></HelpNote>}
         {/* (space-57, D541) The planets' look first: the choice that matters most on our solar system. */}
-        {settings.catalogue === 'solar' && !settings.own && <>
+        {has('planets') && settings.catalogue === 'solar' && !settings.own && <>
           <h4 data-sky-part="planets">Planets</h4>
           <label className="check" title="Planets and the Moon as lit globes from real photos; Saturn with rings."><input type="checkbox" checked={look.photo} onChange={(e) => set({ photo: e.target.checked })} data-testid="sky-photo" /> As photographed</label>
           {look.photo && <p className="muted small-note" data-testid="sky-photo-credit">{PHOTO_CREDIT}</p>}
           <label className="check" title="The Sun as a blazing point with rays, not a disc."><input type="checkbox" checked={look.sunAsStar} onChange={(e) => set({ sunAsStar: e.target.checked })} data-testid="sky-sunAsStar" /> The Sun as a star</label>
         </>}
         {/* The looks by kind (D217): drawn for the story, illustrated charts, or as photographed. */}
+        {has('ready') && <>
         {SKY_KINDS.map((k) => (
           <section key={k.id} className="sky-kind" data-testid={`sky-kind-${k.id}`}>
             <h4 title={k.hint}>{k.name}</h4>
@@ -145,12 +148,14 @@ export function SkyLookDialog({ inPanel }: { inPanel?: boolean } = {}) {
           <button onClick={() => save(randomLook(Math.random, look.chart), 'Stars: a look by chance')} data-testid="sky-surprise" title="A random look; press again for another.">Surprise me</button>
           {changedFromPreset && <button onClick={() => preset(SKY_PRESETS.some((p) => p.id === look.preset) ? look.preset : 'natural')} data-testid="sky-reset" title="Back to the look as its preset has it">Back to "{SKY_PRESETS.find((p) => p.id === look.preset)?.name.replace(/ \(.*\)$/, '') ?? 'Natural'}"</button>}
         </div>
+        </>}
 
         {/* (space-59, D541) Side by side draws neither: hidden there, so nothing changes unseen. */}
-        {!sideBySide && <>
+        {has('seen') && sideBySide && part && <p className="muted small-text">Side by side has neither depth nor a chart.</p>}
+        {has('seen') && !sideBySide && <>
         {/* (space-21, D545) The View button sees it in 3D or as a chart; the map's own way (for its shots and exports) is
             folded here, open when the two differ. */}
-        <details data-sky-part="seen" className="sky-seen-more" open={seenChart !== !!look.chart} data-testid="sky-seen">
+        <details data-sky-part="seen" className="sky-seen-more" open={!!part || seenChart !== !!look.chart} data-testid="sky-seen">
         <summary>The map's own way, for shots and exports: {look.chart ? 'a flat chart' : 'three dimensions'}</summary>
         <div className="seg sky-seen">
           {/* (D498) Here it is the map's own (its shots and exports too); View › Chart is only how you see it. What was chosen there is let go. */}
@@ -171,6 +176,7 @@ export function SkyLookDialog({ inPanel }: { inPanel?: boolean } = {}) {
         )}
         </>}
 
+        {has('stars') && <>
         <h4 data-sky-part="stars">Stars</h4>
         {choice('Colours', 'colours', COLOURINGS)}
         {look.colours === 'mono' && colour('Colour', 'tint')}
@@ -196,7 +202,9 @@ export function SkyLookDialog({ inPanel }: { inPanel?: boolean } = {}) {
         {slider('Outline', 'outline', 0, 4, 0.1, pct, 'An edge round each star, as on a printed chart')}
         {look.outline > 0 && colour('Outline colour', 'outlineColour')}
         {slider('Twinkle (in shots)', 'twinkle', 0, 1, 0.05, pct, 'Stars flicker, each at its own pace, as a shot plays and in its exports')}
+        </>}
 
+        {has('sky') && <>
         <h4 data-sky-part="sky">Sky</h4>
         {colour('Background', 'background')}
         <label className="check sky-row-check"><input type="checkbox" checked={!!look.backgroundGlow} onChange={(e) => set({ backgroundGlow: e.target.checked ? '#1a1430' : null })} data-testid="sky-glow-middle" /> A glow toward the middle
@@ -204,19 +212,24 @@ export function SkyLookDialog({ inPanel }: { inPanel?: boolean } = {}) {
         {slider('Nebulae', 'nebula', 0, 1, 0.05, pct, 'Soft clouds of colour across the sky (they turn with the view)')}
         {look.nebula > 0 && <>{colour('Nebula colour', 'nebulaA')}{colour('Second colour', 'nebulaB')}</>}
         {slider('Far stars', 'farStars', 0, 2, 0.1, pct, 'The faint stars far beyond the map')}
+        </>}
 
+        {has('lines') && <>
         <h4 data-sky-part="lines">Lines and names</h4>
         {colour('Lines', 'grid')}
         {slider('Lines\' strength', 'gridOpacity', 0, 1, 0.02)}
         {colour('Names', 'names')}
         {choice('Lettering', 'nameFont', FONTS)}
+        </>}
 
+        {has('realms') && <>
         <h4 data-sky-part="realms">Realms{look.realms === 'borders' && <> <Help text="Borders run between held stars, fronts where enemies meet; stars change hands gradually in shots." /></>}</h4>
         {choice('Drawn as', 'realms', REALMS, 'How the stars held by countries and factions are shown')}
         {look.realms !== 'none' && <>
           {slider('Fill', 'realmFill', 0, 1, 0.02)}
           {look.realms === 'borders' && slider('Border', 'realmBorder', 0, 8, 0.1, pct)}
           {look.realms === 'borders' && slider('Glow along the edges', 'realmGlow', 0, 2, 0.05, pct)}
+        </>}
         </>}
         {!inPanel && <div className="modal-actions"><button onClick={close} data-testid="sky-close">Done</button></div>}
       </div>

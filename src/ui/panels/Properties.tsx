@@ -19,11 +19,8 @@ import { parseJSON, isUntracked, resolutionOf, type TransitionSpec } from '../..
 import type { World } from '../../world-model/world.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import { GroupChecks } from '../components/EventGroups.tsx';
-import { CountryLabelSection } from '../components/LabelStyles.tsx';
-import { CountryFillSection, FillSwatch } from '../components/CountryFill.tsx';
+import { FillSwatch } from '../components/CountryFill.tsx';
 import { groupMembers, lookedEntity } from '../../domain/group-looks.ts';
-import { CountryLookSection, LayerLookSection } from '../components/LookEditor.tsx';
-import { CountryBordersSection, LayerBordersSection } from '../components/BorderEditor.tsx';
 import { CharacterSection, placementMode } from '../components/Characters.tsx';
 import { changeSpanText } from '../components/RecordLength.tsx';
 import { ChangePanel, changesOf, describeEffect, animationName, changeOwners, changeRings, aboutKm2, momentText } from '../components/ChangePanel.tsx';

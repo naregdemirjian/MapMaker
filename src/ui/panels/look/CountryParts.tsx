@@ -1,0 +1,215 @@
+// The parts of a country, of several countries chosen together, and of a group (D7001): its fill, its border, its
+// effects, its name. One set of fields for the three: what is shown is the first one's, a change goes to all of them.
+import { useMemo, useState } from 'react';
+import { useStore } from '../../store.ts';
+import * as cmd from '../../../domain/commands.ts';
+import { changeStyles, kept, ownBorder, pairBorder, setLayerBorder, setOwnBorder, setPairBorder, type Wearers } from '../../../domain/look-commands.ts';
+import { groupStyle, labelWithGroup } from '../../../domain/group-looks.ts';
+import { parseJSON } from '../../../temporal-engine/engine.ts';
+import { EFFECTS, countryLookOf, layerLookOf, type CountryLook } from '../../../render-engine/country-look.ts';
+import { DEFAULT_BORDER, layerBordersOf, type BorderStyle } from '../../../render-engine/border-look.ts';
+import { catalogue, withEffect, type EffectItem } from '../../../render-engine/effects-catalogue.ts';
+import { LABEL_PLACE_KEYS, labelPlaceOf, resolveLabelStyle, type CountryLabel } from '../../../render-engine/label-style.ts';
+import { Keyed, KeyPart, KeyThing } from '../../components/Keyed.tsx';
+import { BorderStyleEditor, neighboursOf } from '../../components/BorderEditor.tsx';
+import { FillEditor } from '../../components/CountryFill.tsx';
+import { LookEditor, MapLightField } from '../../components/LookEditor.tsx';
+import { LabelStyleEditor } from '../../components/LabelStyles.tsx';
+import { Row, Line, Check, Num, Percent, ReadyRow } from '../../components/LookFields.tsx';
+import { editLook } from '../../look-edit.ts';
+import { whichBorder, type WhichBorder } from '../../looks-parts.ts';
+import { picture } from '../Effects.tsx';
+import type { World } from '../../../world-model/world.ts';
+
+const EMPTY: CountryLook = { elevation: 0, opacity: 1, effects: [] };
+const isGroup = (t: Wearers) => t.table === 'entity_group';
+/** The first one's row, and its style. */
+function first(w: World, t: Wearers) {
+  const row = w.get(t.table, t.ids[0]);
+  return { row, style: isGroup(t) ? groupStyle(row) : cmd.entityStyle(row) };
+}
+/** Whether all of them have the same value of something. */
+const alike = (w: World, t: Wearers, of: (row: { color: string; style?: string }) => unknown) => new Set(t.ids.map((id) => JSON.stringify(of(w.get(t.table, id)!) ?? null))).size < 2;
+/** The keys of a shot are for one thing's settings: round one's fields, none round several's. */
+const Keys = ({ t, path, children }: { t: Wearers; path?: string[]; children: React.ReactNode }) => (t.ids.length > 1 ? <>{children}</> : <KeyThing table={t.table} id={t.ids[0]} base={path}>{children}</KeyThing>);
+
+// ---- Fill
+
+export function FillPart({ t }: { t: Wearers }) {
+  const s = useStore();
+  const w = s.lookWorld!, { row, style } = first(w, t);
+  if (!row) return null;
+  const e = isGroup(t) ? null : w.get('entity', row.id)!;
+  const g = e?.group_id ? w.get('entity_group', e.group_id) : undefined;
+  // (D237) In a group drawing its members in its colour: that colour, until one is chosen here.
+  const groups = t.ids.length === 1 && !!g && !!groupStyle(g).colorMembers, own = !isGroup(t) && cmd.entityStyle(e).ownColor === true;
+  const color = groups && !own ? g!.color : row.color;
+  const layer = w.get('layer', s.layerId), layerLook = layerLookOf(parseJSON<{ look?: unknown }>(layer?.style ?? '{}', {}).look);
+  const look = countryLookOf((style as { look?: unknown }).look);
+  const base: CountryLook = look ?? (!isGroup(t) && layerLook ? { elevation: layerLook.elevation, opacity: layerLook.opacity, effects: layerLook.effects } : EMPTY);
+  const setColor = (c: string) => editLook((wd) => (isGroup(t) ? cmd.setEntityGroupColor(wd, t.ids[0], c) : t.ids.length === 1 ? cmd.setEntityColor(wd, t.ids[0], c)
+    : cmd.run(wd, `Colour of ${t.ids.length} countries`, (tx) => { for (const id of t.ids) tx.patch('entity', id, { color: c, style: JSON.stringify({ ...cmd.entityStyle(wd.get('entity', id)), ownColor: true }) }); })));
+  const same = alike(w, t, (r) => r.color);
+  const testId = isGroup(t) ? 'group' : t.ids.length > 1 ? 'multi' : 'entity';
+  return (
+    <Keys t={t}>
+      <div className="lk-fields">
+        <Row label="Colour">
+          <Keyed path={['color']} value={color} label="Colour" testId={`${testId}-color`}><input type="color" value={color} onChange={(ev) => setColor(ev.target.value)} data-testid={`${testId}-color`} /></Keyed>
+          {groups ? (own ? <button type="button" className="small link" onClick={(ev) => { ev.preventDefault(); editLook((wd) => cmd.setEntityColor(wd, row.id, null, false)); }} title={`Drawn in the colour of the group "${g!.name}" again`} data-testid="entity-group-color">The group's colour</button> : <span className="muted">the group's</span>)
+            : !same ? <span className="muted">they differ</span> : null}
+        </Row>
+        {isGroup(t) && <Check label="Members" words="Drawn in this colour" on={!!groupStyle(row).colorMembers} onChange={(on) => editLook((wd) => cmd.setGroupStyle(wd, row.id, { colorMembers: on }))} testId="group-color-members" title="Members with a colour of their own keep it" />}
+        <Row label="Strength (%)" title="How strongly the fill covers the map; its effects keep their own strength">
+          <KeyPart path={['style', 'look']} label="Look"><Keyed path={['opacity']} value={look ? look.opacity : undefined} label="Strength of the fill (%)" testId={`${testId}-strength`}>
+            <Percent value={base.opacity} def={1} onCommit={(n) => editLook((wd) => changeStyles(wd, t, 'Strength of the fill', (st) => ({ ...st, look: { ...(countryLookOf(st.look) ?? base), opacity: n } })))} testId={`${testId}-strength`} />
+          </Keyed></KeyPart>
+        </Row>
+      </div>
+      <FillEditor fill={(style as cmd.EntityStyle).fill} color={color} many={isGroup(t) || t.ids.length > 1}
+        change={(next) => (wd) => changeStyles(wd, t, 'Fill', (st) => { const { fill: _f, ...rest } = st; return next && next.kind !== 'color' ? { ...rest, fill: next } : rest; })} />
+    </Keys>
+  );
+}
+
+// ---- Border
+
+/** Which border: with one neighbour, all its own, its coasts, or all on the layer. */
+export function BorderPart({ t }: { t: Wearers }) {
+  const s = useStore();
+  const w = s.lookWorld!, id = t.ids[0], layer = w.get('layer', s.layerId), one = !isGroup(t) && t.ids.length === 1;
+  const partition = layer?.kind === 'partition' ? layer : null;
+  // (Worked out once for each date, country and change of the map: a big map has many borders.)
+  const near = useMemo(() => (one && partition ? neighboursOf(s, partition.id, id) : []), [partition?.id, id, one, s.time.day, s.time.ms, w]); // eslint-disable-line react-hooks/exhaustive-deps
+  const all = layerBordersOf(parseJSON<{ borders?: unknown }>(partition?.style ?? '{}', {}).borders);
+  const special = one ? (all?.pairs ?? []).filter((p) => p.a === id || p.b === id).map((p) => (p.a === id ? p.b : p.a)) : [];
+  const which: WhichBorder = !one && s.lookBorder.startsWith('pair:') ? 'all' : whichBorder(s.lookBorder, id, (o) => !!w.get('entity', o));
+  if (!partition) return <p className="muted">Borders are on a layer of countries: choose one in the Layers list.</p>;
+  const name = (o: string) => w.get('entity', o)?.name ?? '?';
+  const byName = (a: string, b: string) => name(a).localeCompare(name(b));
+  const nearIds = [...new Set([...near, ...special])].sort(byName);
+  const rest = one && !nearIds.length ? w.all('entity').filter((e) => (e.type_id === 'polity' || e.type_id === 'faction') && e.id !== id).map((e) => e.id).sort(byName) : [];
+  const other = which.startsWith('pair:') ? which.slice(5) : null;
+  const pick = (v: WhichBorder) => s.set({ lookBorder: v });
+  const width = parseJSON<{ borderWidth?: number }>(partition.style, {}).borderWidth ?? 1.3;
+  const between = all?.between ?? null, coast = all?.coast ?? null;
+  const ownAll = ownBorder(first(w, t).row, 'border'), ownCoast = ownBorder(first(w, t).row, 'coast');
+  const own: BorderStyle | null = other ? pairBorder(w, partition.id, id, other) : which === 'all' ? ownAll : which === 'coast' ? ownCoast : between;
+  // (What is drawn there while it has none of its own, so the fields start from what is seen.)
+  const seen = own ?? (other ? ownAll ?? between : which === 'all' ? between : which === 'coast' ? coast : null) ?? DEFAULT_BORDER;
+  const change = (v: BorderStyle | null) => (wd: World) => (other ? setPairBorder(wd, partition.id, id, other, v) : which === 'layer' ? setLayerBorder(wd, partition.id, 'between', v) : setOwnBorder(wd, t, which === 'coast' ? 'coast' : 'border', v));
+  const fields = <BorderStyleEditor value={seen} none={!own} change={change} layerWidth={width} idPrefix={other ? 'pair' : which === 'layer' ? 'border-between' : which === 'coast' ? 'own-coast' : 'own-border'} />;
+  const its = one ? 'its' : 'their';
+  return (
+    <div data-testid="border-part">
+      <div className="lk-which" role="group" aria-label="Which border" data-testid="which-border">
+        {one && <select className={other ? 'on' : ''} value={other ?? ''} onChange={(e) => e.target.value && pick(`pair:${e.target.value}`)} title="The border with one neighbour" data-testid="pair-border-other">
+          <option value="">With one neighbour…</option>
+          {other && !nearIds.includes(other) && !rest.includes(other) && <option value={other}>With {name(other)}</option>}
+          {[...nearIds, ...rest].map((o) => <option key={o} value={o}>With {name(o)}{special.includes(o) ? ' ·' : ''}</option>)}
+        </select>}
+        {([['all', `All ${its} borders`], ['coast', `${one ? 'Its' : 'Their'} coasts`], ['layer', 'All on this layer']] as Array<[WhichBorder, string]>).map(([v, n]) => (
+          <button key={v} className={`small ${which === v ? 'on' : ''}`} aria-pressed={which === v} onClick={() => pick(v)} data-testid={`which-${v}`}>{n}</button>
+        ))}
+      </div>
+      {other ? <KeyThing table="layer" id={partition.id} base={['style', 'borders', 'pairs', { where: pairWhere(all, id, other), nth: 0 }, 'style']} label={`Border of ${name(id)} and ${name(other)}`}>{fields}</KeyThing>
+        : which === 'layer' ? <KeyThing table="layer" id={partition.id} base={['style', 'borders', 'between']} label="Borders between countries">{fields}</KeyThing>
+          : <Keys t={t} path={['style', which === 'coast' ? 'coast' : 'border']}>{fields}</Keys>}
+      <div className="lk-foot">
+        {own && <button className="small" onClick={() => editLook(change(null))} title="Its own style taken away" data-testid="border-plain">{other ? 'As its other borders' : which === 'layer' ? 'Plain again' : 'As the layer\'s'}</button>}
+        {own && other && <button className="small" onClick={() => { editLook((wd) => setOwnBorder(wd, t, 'border', own)); pick('all'); }} title="This look for every border of its own" data-testid="border-use-all">Use on all its borders</button>}
+        {!own && <span className="muted" data-testid="border-none">{other ? 'As its other borders, until you change it.' : 'As the layer\'s, until you change it.'}</span>}
+      </div>
+    </div>
+  );
+}
+/** The two ends of a pair as kept (either way round), for finding it again. */
+function pairWhere(all: ReturnType<typeof layerBordersOf>, a: string, b: string): Record<string, string> {
+  const p = all?.pairs.find((q) => (q.a === a && q.b === b) || (q.a === b && q.b === a));
+  return p ? { a: p.a, b: p.b } : { a, b };
+}
+
+// ---- Effects
+
+const FX = catalogue().filter((i): i is EffectItem & { folder: 'countries' } => i.folder === 'countries');
+const SHORT: Record<string, string> = { shadow: 'Shadow', stroke: 'Stroke', 'inner-shadow': 'Sunken', 'outer-glow': 'Glow', 'inner-glow': 'Inner glow', bevel: 'Bevel', gradient: 'Gradient', pattern: 'Pattern', shine: 'Sweep', extrude: 'Slab', texture: 'Texture' };
+/** The ready-made effects, each added on top of those there. */
+export function EffectCards({ give }: { give: (kind: (typeof FX)[number]['kind']) => (w: World) => cmd.CommandResult }) {
+  return <ReadyRow testId="add-effect" across={5} items={FX.map((i) => ({ id: i.kind, name: SHORT[i.kind] ?? i.name, title: `${EFFECTS[i.kind].name}: ${i.note.charAt(0).toLowerCase()}${i.note.slice(1)}`, picture: <span className="lk-tile" style={picture(i)} />, edit: give(i.kind) }))} />;
+}
+
+export function EffectsPart({ t }: { t: Wearers }) {
+  const s = useStore();
+  const w = s.lookWorld!, { row, style } = first(w, t);
+  if (!row) return null;
+  const own = countryLookOf((style as { look?: unknown }).look), prefix = isGroup(t) ? 'group' : 'country';
+  const same = alike(w, t, (r) => countryLookOf(parseJSON<{ look?: unknown }>(r.style ?? '{}', {}).look));
+  const put = (look: CountryLook | null) => editLook((wd) => changeStyles(wd, t, 'Effects', (st) => { const { look: _l, ...rest } = st; return look ? { ...rest, look } : rest; }));
+  const cards = <EffectCards give={(kind) => (wd) => changeStyles(wd, t, EFFECTS[kind].name, (st) => ({ ...st, look: withEffect(countryLookOf(st.look), kind) }))} />;
+  const lit = own?.effects.some((x) => 'light' in x && x.light === 'map');
+  return (
+    <Keys t={t}>
+      <Line label="Effects"><span className="muted">{isGroup(t) ? 'laid over each member\'s own' : !same ? 'they differ: one added goes to each' : own ? 'its own' : 'as its layer\'s'}</span>
+        {(own || !same) && <button className="small link lk-end" onClick={() => put(null)} data-testid={`${prefix}-look-reset`}>{isGroup(t) ? 'None' : 'As the layer\'s'}</button>}
+      </Line>
+      {same ? <LookEditor value={own ?? EMPTY} onChange={(next) => put(next)} idPrefix={prefix} keyPath={own ? ['style', 'look'] : undefined} ready={cards} strength={false} extra={lit ? <MapLightField idPrefix={prefix} /> : undefined} /> : cards}
+    </Keys>
+  );
+}
+
+// ---- Name
+
+const LETTERS: Array<{ id: string; name: string; set: CountryLabel }> = [
+  { id: 'capitals', name: 'Capitals', set: { uppercase: true, letterSpacing: 0.12 } }, { id: 'bold', name: 'Bold', set: { weight: 800 } }, { id: 'light', name: 'Light', set: { weight: 300 } }, { id: 'italic', name: 'Italic', set: { italic: true } },
+  { id: 'spaced', name: 'Spaced', set: { letterSpacing: 0.35 } }, { id: 'outline', name: 'Outlined', set: { haloWidth: 0.3 } }, { id: 'no-outline', name: 'No outline', set: { haloWidth: 0 } }, { id: 'old-map', name: 'Old map', set: {} },
+];
+const OLD_MAP = catalogue().find((i) => i.id === 'labels:old-map');
+for (const l of LETTERS) if (l.id === 'old-map' && OLD_MAP?.folder === 'labels') l.set = OLD_MAP.patch;
+const letterStyle = (p: CountryLabel): React.CSSProperties => ({
+  fontFamily: p.font, fontWeight: p.weight ?? 600, fontStyle: p.italic ? 'italic' : undefined, textTransform: p.uppercase ? 'uppercase' : undefined, letterSpacing: p.letterSpacing ? `${p.letterSpacing}em` : undefined,
+  color: p.color ?? '#f4efe6', WebkitTextStroke: p.haloWidth === 0 ? undefined : `${p.haloWidth ? 5 : 2}px ${p.haloColor ?? '#101820'}`, paintOrder: 'stroke fill',
+});
+
+export function NamePart({ t }: { t: Wearers }) {
+  const s = useStore();
+  const w = s.lookWorld!, { row, style } = first(w, t), group = isGroup(t), one = !group && t.ids.length === 1;
+  const own: CountryLabel = (style as { label?: CountryLabel }).label ?? {};
+  const [text, setText] = useText(row?.id ?? '', own.text ?? '');
+  if (!row) return null;
+  const g = one ? w.get('entity', row.id)?.group_id : null, gRow = g ? w.get('entity_group', g) : undefined, fromGroup = gRow ? groupStyle(gRow).label : undefined;
+  const merged = labelWithGroup(fromGroup, own) ?? {};
+  const effective = resolveLabelStyle(cmd.generalLabelStyle(s.world!), fromGroup, own);
+  const lookKeys = Object.keys(own).filter((k) => k !== 'hidden' && k !== 'text' && !LABEL_PLACE_KEYS.includes(k));
+  const place = labelPlaceOf(own), prefix = group ? 'group-label' : 'country-label';
+  const change = (patch: Partial<Record<keyof CountryLabel, unknown>>, what = 'Name') => (wd: World) => changeStyles(wd, t, what, (st) => { const { label, ...rest } = st; const next = kept({ ...(label ?? {}), ...patch } as CountryLabel); return next ? { ...rest, label: next } : rest; });
+  const set = (patch: Partial<Record<keyof CountryLabel, unknown>>) => editLook(change(patch));
+  const bare = Object.fromEntries(Object.keys({ ...own }).filter((k) => lookKeys.includes(k)).map((k) => [k, undefined]));
+  const has = (p: CountryLabel) => Object.entries(p).every(([k, v]) => (own as Record<string, unknown>)[k] === v);
+  return (
+    <div data-testid={prefix}>
+      <Check label="On the map" words={one ? 'Shown' : 'Their names shown'} on={!merged.hidden} onChange={(on) => set({ hidden: on ? (fromGroup?.hidden ? false : undefined) : true })} testId="label-shown" />
+      {fromGroup?.hidden && <p className="muted small-text">The group "{gRow!.name}" hides its members' names; this one {merged.hidden ? 'too' : 'is shown anyway'}.</p>}
+      {!merged.hidden && <>
+        {one && <Row label="Text" title="Written instead of its name, at every date. Empty: its name.">
+          <input value={text} placeholder={s.engine?.nameAt(row.id, s.time) ?? row.name} onChange={(ev) => setText(ev.target.value)} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }} onBlur={() => { if (text !== (own.text ?? '')) set({ text: text || undefined }); }} data-testid="label-text" />
+        </Row>}
+        <ReadyRow testId="letters" items={LETTERS.map((l) => ({ id: l.id, name: l.name, picture: <span className="lk-abc" style={letterStyle(l.set)}>Abc</span>, on: has(l.set), edit: change(has(l.set) ? Object.fromEntries(Object.keys(l.set).map((k) => [k, undefined])) : l.set) }))} />
+        <KeyPart path={['style', 'label']} label="Name" make>
+          <LabelStyleEditor value={effective} onChange={(patch) => set(patch)} idPrefix={prefix} more={one ? <Row label="Turned (°)" title="0: level. On the map, drag the small round handle beside the name."><Num min={-180} max={180} step={5} def={0} value={Math.round(place.angle)} onCommit={(v) => set({ angle: v || undefined })} testId="label-angle" /></Row> : undefined} />
+        </KeyPart>
+        <div className="lk-foot">
+          {one && place.at && <button className="small" onClick={() => set({ at: undefined })} title="The map puts it where its land has most room" data-testid="label-unpin">Let the map place it</button>}
+          <button className="small" disabled={!lookKeys.length} onClick={() => set(bare)} title="Its own look of letters taken away" data-testid="label-reset">As all names</button>
+          <button className="small link lk-end" onClick={() => (s.pageNow() === 'looks' ? s.set({ selection: null, multi: null, designAll: 'labels' }) : s.set({ dialog: 'label-style' }))} data-testid="label-all-link">All names…</button>
+        </div>
+        {one && !place.at && <p className="muted small-text">Drag the name on the map to put it where you want.</p>}
+      </>}
+    </div>
+  );
+}
+/** A text being typed, taken up again when another thing or another text comes. */
+function useText(id: string, value: string): [string, (v: string) => void] {
+  const [st, setSt] = useState({ id, value, text: value });
+  const now = st.id === id && st.value === value ? st.text : value;
+  return [now, (text) => setSt({ id, value, text })];
+}

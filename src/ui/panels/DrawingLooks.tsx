@@ -6,7 +6,8 @@ import { Help } from '../components/Help.tsx';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { BLEND_MODES, BLEND_NAMES, EFFECTS, EFFECT_DEFAULTS, type BlendMode, type Effect } from '../../render-engine/country-look.ts';
-import { PropGroup } from '../shell/Group.tsx';
+import { Row, Check, Percent, Head } from '../components/LookFields.tsx';
+import { editLook } from '../look-edit.ts';
 import { NumberField } from '../inputs.tsx';
 import { LABEL_FONTS } from '../../render-engine/label-style.ts';
 import { makeView, lonLatToScreen, screenToLonLat } from '../../render-engine/camera.ts';
@@ -44,7 +45,7 @@ export function setDrawingMode(owner: string, d: Drawing, mode: 'land' | 'patter
   if (mode === 'pattern') {
     const p = toPattern(d, (ll) => lonLatToScreen(v, ll[0], ll[1]) as Pt | null, v.unit);
     if (!p) { s.toast('Draw in it first, all of it in view.'); return; }
-    s.executeLooks((wd) => cmd.setDrawing(wd, owner, d.id, p, `Make the drawing "${d.name}" a pattern that follows ${e.name}`));
+    editLook((wd) => cmd.setDrawing(wd, owner, d.id, p, `Make the drawing "${d.name}" a pattern that follows ${e.name}`));
     return;
   }
   const polys = s.engine ? [...territoryPolygons(w, s.engine, s.spaceId, s.layerId, s.time)].filter(([o]) => o === owner).flatMap(([, ps]) => ps) : [];
@@ -52,7 +53,7 @@ export function setDrawingMode(owner: string, d: Drawing, mode: 'land' | 'patter
   const at = (mid ? lonLatToScreen(v, mid[0], mid[1]) : null) ?? [v.width / 2, v.height / 2];
   const l = toLand(d, (q) => screenToLonLat(v, q[0], q[1]) as [number, number] | null, v.unit, at as Pt);
   if (!l) { s.toast(`Move the map so that the middle of ${e.name} is in view, then lay it on the land.`); return; }
-  s.executeLooks((wd) => cmd.setDrawing(wd, owner, d.id, l, `Lay the drawing "${d.name}" of ${e.name} on the land`));
+  editLook((wd) => cmd.setDrawing(wd, owner, d.id, l, `Lay the drawing "${d.name}" of ${e.name} on the land`));
 }
 
 /** Whether a drawing is fixed to the land or a pattern that follows the country (D254), as a choice. */
@@ -105,10 +106,10 @@ function TextFields({ t, set, prefix }: { t: Pick<TextShape, 'size' | 'font' | '
 /** The effects on a drawing (D255), as drawn: each with its settings, added by its button or dragged from the Effects panel. */
 function DrawingEffects({ owner, d }: { owner: string; d: Drawing }) {
   const s = useStore();
-  const put = (effects: Effect[]) => s.executeLooks((wd) => cmd.updateDrawing(wd, owner, d.id, { effects }));
+  const put = (effects: Effect[]) => editLook((wd) => cmd.updateDrawing(wd, owner, d.id, { effects }));
   const setAt = (k: number, patch: Record<string, unknown>) => put(d.effects.map((e, j) => (j === k ? ({ ...e, ...patch } as Effect) : e)));
   return (
-    <PropGroup id="drawing:effects" title="Effects on this drawing">
+    <><Head>Effects on it</Head>
       {d.effects.map((e, k) => (
         <div key={k} className="drawing-effect" data-testid={`drawing-effect-${k}`}>
           <div className="drawing-effect-head">
@@ -132,7 +133,7 @@ function DrawingEffects({ owner, d }: { owner: string; d: Drawing }) {
       </div>
       {/* (D535, looks-79) Shown only while an effect is dragged (the page's effect-dragging mark). */}
       <p className="drop-here drop-while-dragging muted small-text" data-testid="drawing-drop">Or drag a shadow or glow here from the Effects panel.</p>
-    </PropGroup>
+    </>
   );
 }
 
@@ -144,41 +145,36 @@ export function DrawingLooks({ owner, drawing: d }: { owner: string; drawing: Dr
   if (!e || !s.lookWorld) return null;
   const onLayer = !s.lookWorld.get('entity', owner);
   const list = cmd.drawingsOfOwner(s.lookWorld, owner), at = list.findIndex((x) => x.id === d.id);
-  const set = (patch: Partial<Omit<Drawing, 'id' | 'shapes'>>) => s.executeLooks((wd) => cmd.updateDrawing(wd, owner, d.id, patch));
+  const set = (patch: Partial<Omit<Drawing, 'id' | 'shapes'>>) => editLook((wd) => cmd.updateDrawing(wd, owner, d.id, patch));
   return (
-    <div className="panel" data-testid="looks-drawing">
-      <h3>{d.name}</h3>
-      <p className="muted drawing-of">Drawing · part of <button className="small link" onClick={() => s.set({ drawingId: null })} title={`The looks of ${e.name}`} data-testid="drawing-owner">{e.name}</button></p>
-      <PropGroup id="drawing:fundamentals" title="The drawing">
-        <label>Name<input defaultValue={d.name} key={d.name} onBlur={(ev) => { const v = ev.target.value.trim(); if (v && v !== d.name) set({ name: v }); }} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }} data-testid="drawing-name" /></label>
+    <div className="lk-fields" data-testid="looks-drawing">
+        <div className="lk-foot"><button className="small" onClick={() => s.set({ drawingId: null, lookPart: 'drawings' })} title={`All the drawings of ${e.name}`} data-testid="drawing-owner">‹ All its drawings</button></div>
+        <Row label="Name"><input defaultValue={d.name} key={d.name} onBlur={(ev) => { const v = ev.target.value.trim(); if (v && v !== d.name) set({ name: v }); }} onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur(); }} data-testid="drawing-name" /></Row>
         <LineAndFill stroke={d.stroke} fill={d.fill} onStroke={(stroke) => set({ stroke })} onFill={(fill) => set({ fill })} prefix="drawing" />
-        <label>Opacity
-          <span className="inline"><input type="range" min={0} max={100} step={1} value={Math.round(d.opacity * 100)} onChange={(ev) => set({ opacity: Number(ev.target.value) / 100 })} data-testid="drawing-opacity" /><span className="muted">{Math.round(d.opacity * 100)}%</span></span>
-        </label>
-        <label>Blend
+        <Row label="Strength (%)"><Percent value={d.opacity} def={1} step={1} onCommit={(v) => set({ opacity: v })} testId="drawing-opacity" /></Row>
+        <Row label="Blend">
           <select value={d.blend} onChange={(ev) => set({ blend: ev.target.value as BlendMode })} data-testid="drawing-blend">
-            {BLEND_MODES.map((b) => <option key={b} value={b}>{BLEND_NAMES[b]}</option>)}
+            {BLEND_MODES.map((m) => <option key={m} value={m}>{BLEND_NAMES[m]}</option>)}
           </select>
-        </label>
-        <label className="check"><input type="checkbox" checked={d.on} onChange={(ev) => set({ on: ev.target.checked })} data-testid="drawing-on" /> Shown</label>
-        {!onLayer && <label>This drawing is<ModeChoice owner={owner} d={d} testId="drawing-mode" /></label>}
+        </Row>
+        <Check label="On the map" words="Shown" on={d.on} onChange={(on) => set({ on })} testId="drawing-on" />
+        {!onLayer && <Row label="It is"><ModeChoice owner={owner} d={d} testId="drawing-mode" /></Row>}
         <p className="muted small-text">{d.shapes.length === 1 ? 'One shape' : `${d.shapes.length} shapes`}{onLayer ? `, over the whole map: no border cuts it; shown with the layer "${e.name}".` : d.mode === 'pattern' ? `, a pattern repeated over all of the land of ${e.name} wherever it lies. Lay it on the land again to draw into it.` : `, fixed to the land: the borders of ${e.name} cut it.`}</p>
-      </PropGroup>
       <DrawingEffects owner={owner} d={d} />
       {d.shapes.some((sh) => sh.kind === 'text') && (
-        <PropGroup id="drawing:texts" title="Texts">
+        <><Head>Texts</Head>
           {d.shapes.map((sh, k) => sh.kind !== 'text' ? null : (
             <div key={k} className="drawing-text" data-testid={`drawing-text-${k}`}>
-              <TextFields t={sh} prefix={`drawing-text-${k}`} set={(patch) => s.executeLooks((wd) => cmd.updateDrawingShape(wd, owner, d.id, k, { ...sh, ...patch }))} />
-              <button className="small danger" onClick={() => s.executeLooks((wd) => cmd.removeDrawingShape(wd, owner, d.id, k))} title="Take this text away" data-testid={`drawing-text-${k}-remove`}>×</button>
+              <TextFields t={sh} prefix={`drawing-text-${k}`} set={(patch) => editLook((wd) => cmd.updateDrawingShape(wd, owner, d.id, k, { ...sh, ...patch }))} />
+              <button className="small danger" onClick={() => editLook((wd) => cmd.removeDrawingShape(wd, owner, d.id, k))} title="Take this text away" data-testid={`drawing-text-${k}-remove`}>×</button>
             </div>
           ))}
           <Help text="Fill colour, outlined by the line. With Select: drag to move, double-click to edit." />
-        </PropGroup>
+        </>
       )}
       <div className="buttons">
-        <button className="small" disabled={at >= list.length - 1} onClick={() => s.executeLooks((wd) => cmd.moveDrawing(wd, owner, d.id, 1))} title="Drawn after its other drawings: over them" data-testid="drawing-up">Bring forward</button>
-        <button className="small" disabled={at <= 0} onClick={() => s.executeLooks((wd) => cmd.moveDrawing(wd, owner, d.id, -1))} title="Drawn before its other drawings: under them" data-testid="drawing-down">Send backward</button>
+        <button className="small" disabled={at >= list.length - 1} onClick={() => editLook((wd) => cmd.moveDrawing(wd, owner, d.id, 1))} title="Drawn after its other drawings: over them" data-testid="drawing-up">Bring forward</button>
+        <button className="small" disabled={at <= 0} onClick={() => editLook((wd) => cmd.moveDrawing(wd, owner, d.id, -1))} title="Drawn before its other drawings: under them" data-testid="drawing-down">Send backward</button>
         <button className="small danger" onClick={() => s.removeDrawing(owner, d.id)} title="Delete" data-testid="drawing-remove">Delete drawing</button>
       </div>
     </div>
@@ -205,8 +201,8 @@ export function DrawToolOptions() {
       <span className="muted" data-testid="draw-applies">{now ? `Line and fill of all of "${now.drawing.name}":` : 'Line and fill of the next drawing:'}</span>
       {now ? (
         <LineAndFill stroke={now.drawing.stroke} fill={now.drawing.fill} prefix="draw"
-          onStroke={(stroke) => s.executeLooks((wd) => cmd.updateDrawing(wd, now.owner, now.drawing.id, { stroke }))}
-          onFill={(fill) => s.executeLooks((wd) => cmd.updateDrawing(wd, now.owner, now.drawing.id, { fill }))} />
+          onStroke={(stroke) => editLook((wd) => cmd.updateDrawing(wd, now.owner, now.drawing.id, { stroke }))}
+          onFill={(fill) => editLook((wd) => cmd.updateDrawing(wd, now.owner, now.drawing.id, { fill }))} />
       ) : (
         <LineAndFill stroke={s.drawNew.stroke} fill={s.drawNew.fill} prefix="draw" onStroke={(stroke) => s.set({ drawNew: { ...s.drawNew, stroke } })} onFill={(fill) => s.set({ drawNew: { ...s.drawNew, fill } })} />
       )}
