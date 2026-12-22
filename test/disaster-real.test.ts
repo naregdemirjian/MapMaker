@@ -3,10 +3,22 @@
 // chosen; what a slow one is on the screen when it is placed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planDisaster, defaultLook, DISASTERS, type DisasterId, type DisasterLook } from '../src/domain/disasters.ts';
-import { gregorian } from '../src/core-time/index.ts';
+import { planDisaster, defaultLook, strikeLook, DISASTERS, type DisasterId, type DisasterLook } from '../src/domain/disasters.ts';
+import { appearanceChecked, appearancesOf, coloursOf, extrasOf, partsOf, type LookStyle } from '../src/domain/disaster-looks.ts';
+import {
+  accidentKm, accidentLeft, accidentMoment, eruptionKm, eruptionLeft, eruptionMoment, fullAfter, impactKm, impactLeft, impactMoment, isSlow, lifeAge, plumeDays,
+  playTime, quakeKm, quakeLeft, quakeMoment, realReachKm, slowNow, EXTRA_CONDITIONS, IMPACT_HITS, LIFE_SECONDS, SLOW, SUDDEN,
+} from '../src/domain/disaster-real.ts';
+import { aliveAt, armsAt, fieldSourceOf, livesAt, placeLife, sourcesShown, tonguesAt, DEFAULT_SOURCES, type FieldSource, type FieldType } from '../src/domain/fields.ts';
+import { compare, gregorian } from '../src/core-time/index.ts';
 
-const real = (id: DisasterId, more: Partial<DisasterLook> = {}): DisasterLook => ({ ...defaultLook(id), appearance: 'realistic', ...more });
+/** The kinds that have the look (a strike's own is tested in disaster-looks). */
+const KINDS = DISASTERS.map((d) => d.id).filter((id) => id !== 'nuclear' && id !== 'bombardment') as Array<Exclude<DisasterId, 'nuclear' | 'bombardment'>>;
+const sizeOf = (id: DisasterId) => DISASTERS.find((d) => d.id === id)!.size;
+/** The look as the tool gives it. */
+const real = (id: DisasterId, more: Partial<DisasterLook> = {}): DisasterLook => ({ ...strikeLook(defaultLook(id), 'realistic', undefined, undefined, undefined, id), ...more });
+/** A plan's condition by its name, whole. */
+const condition = (id: DisasterId, size: number, name: string, look = real(id)): FieldSource => { const p = planDisaster(id, size, 90, look).sources.find((x) => x.name === name)!; return fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...p.source, seed: 11 }, p.type); };
 async function project() {
   const { World } = await import('../src/world-model/world.ts');
   const cmd = await import('../src/domain/commands.ts');
@@ -27,5 +39,374 @@ test('a set\'s least and largest take their sizes from the same condition, thoug
       if (same(hi) !== undefined) assert.ok(Math.abs(largest / same(hi)! - 1) < 1e-3, `${kind}, ${p.name}: the largest reaches ${same(hi)} km, not ${largest}`);
       if (same(lo) !== undefined) assert.ok(Math.abs(smallest / same(lo)! - 1) < 1e-3, `${kind}, ${p.name}: the least reaches ${same(lo)} km, not ${smallest}`);
     }
+  }
+});
+
+test('every kind but a bombardment has the look, with parts, colours and extras of its own; a setting is kept only where it is not the usual one', () => {
+  assert.deepEqual([...SUDDEN, ...SLOW].sort(), [...KINDS].sort());
+  assert.deepEqual(appearancesOf('bombardment').map((a) => a.id), ['symbol'], 'placed on flat maps alone');
+  assert.equal(appearanceChecked({ appearance: 'realistic' }, 'bombardment').appearance, 'symbol');
+  for (const id of KINDS) {
+    assert.deepEqual(appearancesOf(id).map((a) => a.id), ['symbol', 'realistic'], id);
+    const parts = partsOf(id), colours = coloursOf(id);
+    assert.ok(parts.length >= 2 && colours.length >= 1, id);
+    assert.equal(new Set(parts.map((p) => p.id)).size, parts.length);
+    // The usual values are not stored; others are, within their bounds.
+    const usual = { parts: Object.fromEntries(parts.map((p) => [p.id, 1])), ...Object.fromEntries(colours.map((c) => [c.key, c.usual.toUpperCase()])), playSeconds: 20, larger: 1 };
+    assert.deepEqual(appearanceChecked({ appearance: 'realistic', style: usual }, id), { appearance: 'realistic' }, id);
+    const own = { parts: Object.fromEntries(parts.map((p, i) => [p.id, i ? 0.5 : 0])), ...Object.fromEntries(colours.map((c) => [c.key, '#123456'])), playSeconds: 8, larger: 3 };
+    assert.deepEqual(appearanceChecked({ appearance: 'realistic', style: own }, id).style, own, id);
+    assert.deepEqual(appearanceChecked({ appearance: 'realistic', style: { parts: { [parts[0].id]: 9 }, larger: 1000 } }, id).style, { parts: { [parts[0].id]: 2 }, larger: 20 });
+    // Another kind's parts, colours and extras are not taken over.
+    const foreign = KINDS.flatMap((k) => partsOf(k).map((p) => p.id)).find((p) => !parts.some((q) => q.id === p))!;
+    assert.equal(appearanceChecked({ appearance: 'realistic', style: { parts: { [foreign]: 0 } } }, id).style, undefined, `${id}: ${foreign}`);
+    const all = { smoke: true, fallout: true, zone: true, name: true, aftershocks: true };
+    assert.deepEqual(Object.keys(appearanceChecked({ appearance: 'realistic', extras: all }, id).extras ?? {}).sort(), extrasOf(id, 'realistic').map((x) => x.id).sort(), id);
+  }
+  // A strike has no colour for the ground.
+  assert.equal(appearanceChecked({ appearance: 'realistic', style: { groundColour: '#123456' } }, 'nuclear').style, undefined);
+});
+
+test('what is sudden plays some twenty seconds: nothing before it, no jump on the way, every share within its bounds, and only what stays at the end', () => {
+  const numbers = (o: unknown, at = ''): Array<[string, number]> => (o === null || o === undefined ? [] : typeof o === 'number' ? [[at, o]] : Object.entries(o as object).flatMap(([k, v]) => numbers(v, at ? `${at}.${k}` : k)));
+  const moments: Array<[string, (t: number) => object, string[]]> = [
+    ['earthquake', quakeMoment, ['open', 'ground']], ['volcano', eruptionMoment, ['plume', 'ground']], ['meteor', impactMoment, ['ground', 'fires']], ['accident', accidentMoment, ['glow', 'ground']],
+  ];
+  for (const [kind, moment, stay] of moments) {
+    assert.ok(numbers(moment(-0.01)).every(([, v]) => v === 0), `${kind}: nothing before`);
+    for (const end of [20, 60, Infinity]) assert.deepEqual(Object.fromEntries(numbers(moment(end)).filter(([, v]) => v !== 0)), Object.fromEntries(stay.map((k) => [k, 1])), `${kind}: at ${end} s only what stays`);
+    let last = new Map<string, number>(), seen = 0;
+    for (let t = 0; t < 20; t += 0.02) {
+      const now = new Map(numbers(moment(t)));
+      for (const [k, v] of now) {
+        assert.ok(Number.isFinite(v) && v >= 0 && (/drift$/.test(k) || v <= 1.1), `${kind} at ${t.toFixed(2)} s: ${k} is ${v}`);
+        // (A flash is there at once, and a trail pales as it strikes; what follows comes and goes without a jump.)
+        const was = last.get(k);
+        if (was !== undefined && !/flash|streak/.test(k) && Math.abs(v - was) > 0.12) assert.fail(`${kind}: ${k} jumps from ${was} to ${v} at ${t.toFixed(2)} s`);
+        if (was === undefined && /alpha$/.test(k) && last.size && v > 0.75 && !/streak|fireball|shock/.test(k)) assert.fail(`${kind}: ${k} is there at once (${v}) at ${t.toFixed(2)} s`);
+      }
+      for (const [k, v] of last) if (/alpha$/.test(k) && !now.has(k) && v > 0.12) assert.fail(`${kind}: ${k} is gone at once (${v}) at ${t.toFixed(2)} s`);
+      if ([...now].some(([k, v]) => !stay.includes(k) && v > 0)) seen = t;
+      last = now;
+    }
+    assert.ok(seen > 12, `${kind}: something plays until ${seen.toFixed(1)} s`);
+  }
+  // In their order: the fault tears before the dust is thick, the trail comes in before it strikes and the ground flies after.
+  assert.ok(quakeMoment(1.4).open > 0.45 && quakeMoment(1.4).dust!.alpha < 0.5 && quakeMoment(2.8).open === 1);
+  assert.ok(impactMoment(0.3).streak!.come < 1 && impactMoment(0.3).flash === 0 && !impactMoment(0.3).thrown);
+  assert.ok(impactMoment(IMPACT_HITS + 0.01).flash > 0.9 && impactMoment(IMPACT_HITS + 0.01).ground === 0 && impactMoment(5).ground === 1);
+  // An eruption's cloud grows without falling back, its plume stands once it thins.
+  const cloud = Array.from({ length: 190 }, (_, i) => eruptionMoment(0.2 + i / 10).cloud?.size ?? 1.08);
+  assert.ok(cloud.every((v, i) => i === 0 || v >= cloud[i - 1] - 1e-9) && eruptionMoment(13).plume === 1);
+  // However long it is chosen to last, the same play; each at a pace of its own.
+  assert.deepEqual([playTime(8, 1, 8), playTime(20, 1, 20), playTime(90, 1, 90), playTime(10, 1.1, 20)], [20, 20, 20, 11]);
+});
+
+test('true sizes on the ground, larger for a larger one, all within what is looked at for a frame', () => {
+  // (Rough rules, as published: a fault of some 50 km at magnitude 7 and 350 to 450 at 8.5; a crater twenty times as wide as what fell.)
+  assert.ok(quakeKm(7).fault > 35 && quakeKm(7).fault < 70 && quakeKm(8.5).fault > 300 && quakeKm(8.5).fault < 500);
+  assert.deepEqual([impactKm(500).crater, impactKm(50).crater], [5, 0.5]);
+  assert.ok(accidentKm(5200).forest > 5 && accidentKm(5200).forest < 15, "Chernobyl's red forest and what died beyond it");
+  assert.ok(eruptionKm(5).slopes === 10 && eruptionKm(6).cloud > eruptionKm(5).cloud * 1.5);
+  const km: Record<string, (x: number) => object> = { earthquake: quakeKm, volcano: eruptionKm, meteor: impactKm, accident: accidentKm };
+  for (const id of SUDDEN) {
+    const { min, max } = sizeOf(id);
+    let last: Record<string, number> | null = null;
+    for (let i = 0; i <= 20; i++) {
+      const x = min + ((max - min) * i) / 20, now = km[id](x) as Record<string, number>;
+      for (const [k, v] of Object.entries(now)) assert.ok(v > 0 && Number.isFinite(v) && (!last || v >= last[k]), `${id} of ${x}: ${k} ${v}`);
+      last = now;
+    }
+    const reach = realReachKm(id, max), all = Object.values(km[id](max) as Record<string, number>);
+    assert.ok(all.every((v) => v <= reach), `${id}: ${Math.max(...all)} km within ${reach}`);
+  }
+});
+
+test('what is left fades and never comes back; a crater and a broken fault leave a trace for good', () => {
+  const lefts: Array<[string, (age: number) => Record<string, number>, string[], string[]]> = [
+    ['earthquake', quakeLeft, ['crack', 'ground'], []], ['volcano', (a) => eruptionLeft(a, 5), ['slopes'], []], ['meteor', impactLeft, ['crater', 'burnt'], []], ['accident', accidentLeft, ['site'], ['forest']],
+  ];
+  for (const [kind, left, good, comes] of lefts) {
+    let last: Record<string, number> | null = null;
+    for (const age of [0, 0.5, 1, 3, 7, 12, 30, 90, 365, 1000, 3650, 20000, 200000, 2e6]) {
+      const now = left(age);
+      for (const [k, v] of Object.entries(now)) {
+        assert.ok(v >= 0 && v <= 1, `${kind}: ${k} ${v}`);
+        if (!comes.includes(k)) assert.ok(age > 0 || v === 1, `${kind}: ${k} whole at first`);
+        if (last && !comes.includes(k)) assert.ok(v <= last[k], `${kind}: ${k} comes back after ${age} days`);
+      }
+      last = now;
+    }
+    for (const [k, v] of Object.entries(last!)) assert.equal(v > 0, good.includes(k), `${kind}: ${k} in the end (${v})`);
+  }
+  // An eruption's plume stands as long as its explosivity says; the forest by an accident dies within weeks, not at once.
+  assert.deepEqual([eruptionLeft(plumeDays(5), 5).plume, eruptionLeft(plumeDays(5) + 30, 5).plume], [1, 0]);
+  assert.ok(accidentLeft(1).forest === 0 && accidentLeft(30).forest === 1 && accidentLeft(3650).forest < 0.6);
+});
+
+test('a slow one placed or played shows its life: from its first moment to its full extent, a while there, and back to the date', () => {
+  for (const [id, size] of [['flood', 8], ['wildfire', 60], ['drought', 500]] as const) {
+    assert.ok(isSlow(id));
+    const main = planDisaster(id, size, 90, real(id)).sources[0], s = fieldSourceOf({ ...DEFAULT_SOURCES[main.type], ...main.source }, main.type), full = fullAfter(s);
+    assert.ok(full > 0.5 && aliveAt(s, full) > 0.3, `${id}: at its full extent after ${full} days`);
+    for (const now of [0, 3, 4000]) {
+      assert.equal(lifeAge(0, LIFE_SECONDS, full, now), 0);
+      assert.ok(Math.abs(lifeAge(0.72 * LIFE_SECONDS, LIFE_SECONDS, full, now) - full) < 1e-6 && lifeAge(0.8 * LIFE_SECONDS, LIFE_SECONDS, full, now) === full);
+      assert.equal(lifeAge(LIFE_SECONDS, LIFE_SECONDS, full, now), now, 'the date holds again');
+      let last = 0;
+      for (let t = 0; t <= LIFE_SECONDS; t += 0.02) { const a = lifeAge(t, LIFE_SECONDS, full, now); assert.ok(Math.abs(a - last) < 0.03 * (full + now), `${id}: no jump at ${t} s`); if (t < 0.72 * LIFE_SECONDS) assert.ok(a >= last); last = a; }
+    }
+    // Seen from far as a point while it is small: it grows from nothing, runs, and is gone when it has gone.
+    const reach = (age: number) => slowNow(id, s, age);
+    assert.deepEqual(reach(-1), { reach: 0, runs: 0, left: 0 });
+    assert.ok(reach(0).reach === 0 && reach(full).reach > reach(full / 3).reach && reach(full / 2).runs > 0.9 && reach(1e6).left === 0, id);
+  }
+});
+
+test('a plan as the look shows it: the same conditions, those that play in seconds not drawn, those that spread dressed and on the land, nothing chosen shown unasked', () => {
+  const shows: Record<string, Array<[string, string]>> = {
+    earthquake: [], volcano: [['Lava', 'lava'], ['Ash on the ground', 'ash'], ['Cooled lava', 'crust']], flood: [['Floodwater', 'water'], ['Mud it left', 'mud']],
+    wildfire: [['Fire', 'fire'], ['Burnt land', 'burnt']], meteor: [], drought: [['Drought', 'dry']], accident: [],
+  };
+  // (Told to come in its stages or not, as a brushed set is not: the look has its ash on the ground and its burnt land all the same.)
+  for (const id of KINDS) for (const stages of [false, true]) {
+    const needs = id === 'volcano' || id === 'wildfire' || id === 'flood', { stages: _s, ...plain } = defaultLook(id), base = { ...plain, ...(stages && !['drought', 'accident'].includes(id) ? { stages: true } : {}) } as DisasterLook, look: DisasterLook = { ...base, appearance: 'realistic' };
+    const { min, max, value } = sizeOf(id);
+    for (const size of [min, value, max]) {
+      const plan = planDisaster(id, size, 60, look), before = planDisaster(id, size, 60, needs ? { ...base, stages: true } : base);
+      assert.deepEqual(plan.sources.slice(0, before.sources.length).map((p) => [p.type, p.name]), before.sources.map((p) => [p.type, p.name]), `${id}: the same conditions, first`);
+      assert.deepEqual(plan.crater, before.crater, 'its crater as before');
+      const shown = plan.sources.filter((p) => !p.source.hidden && p.type !== 'wave');
+      assert.deepEqual(shown.map((p) => [p.name, p.source.dress]), shows[id], `${id} of ${size}${stages ? ', in stages' : ''}`);
+      for (const p of shown) assert.deepEqual([p.source.ground, p.source.outline, p.source.tint, p.source.much], ['land', undefined, undefined, undefined], `${id}: ${p.name}`);
+      assert.ok(!plan.sources.some((p) => EXTRA_CONDITIONS.includes(p.name)), 'no smoke, no fallout unless chosen');
+      // A wave at sea stays what it was.
+      for (const w of before.sources.filter((p) => p.type === 'wave')) assert.deepEqual(plan.sources.find((p) => p.name === w.name)!.source, w.source);
+    }
+    // Chosen, they are there, whole; the danger zone, the name and the aftershocks add no condition.
+    for (const x of extrasOf(id, 'realistic')) {
+      const more = planDisaster(id, value, 60, { ...look, extras: { [x.id]: true } }).sources.filter((p) => EXTRA_CONDITIONS.includes(p.name));
+      assert.equal(more.length > 0, x.id === 'smoke' || x.id === 'fallout', `${id}: ${x.id}`);
+      assert.ok(more.every((p) => !p.source.hidden));
+    }
+  }
+});
+
+test('a part switched off is not there, one made stronger or of another colour says so in its condition; a look that stays a month is gone after it', () => {
+  const plan = (id: DisasterId, style: LookStyle, extras?: DisasterLook['extras']) => planDisaster(id, sizeOf(id).value, 60, { ...real(id, { style, ...(extras ? { extras } : {}) }), ...(id === 'drought' ? {} : { stages: true }) }).sources;
+  const named = (list: ReturnType<typeof plan>, name: string) => list.find((p) => p.name === name)!.source;
+  assert.deepEqual(plan('flood', { parts: { mud: 0 } }).map((p) => [p.name, !!p.source.hidden]).filter(([n]) => n === 'Floodwater' || n === 'Mud it left'), [['Floodwater', false], ['Mud it left', true]]);
+  assert.equal(named(plan('flood', { parts: { water: 0 } }), 'Floodwater').hidden, true);
+  // Lava and the rock it cools to are one part; a fire's edge and its embers are two of one condition.
+  const cold = plan('volcano', { parts: { lava: 0 } });
+  assert.deepEqual([named(cold, 'Lava').hidden, named(cold, 'Cooled lava').hidden, named(cold, 'Ash on the ground').hidden], [true, true, undefined]);
+  assert.deepEqual([named(plan('wildfire', { parts: { embers: 0 } }), 'Fire').much, named(plan('wildfire', { parts: { embers: 0 } }), 'Fire').hidden, named(plan('wildfire', { parts: { fires: 0, embers: 0 } }), 'Fire').hidden], [[1, 0], undefined, true]);
+  assert.deepEqual(named(plan('drought', { parts: { dry: 1.5 } }), 'Drought').much, [1.5, 1]);
+  // Colours: each on its own condition.
+  const tinted = plan('volcano', { fireColour: '#00ff00', groundColour: '#0000ff', cloudColour: '#ff0000' });
+  assert.deepEqual([named(tinted, 'Lava').tint, named(tinted, 'Ash on the ground').tint, named(tinted, 'Cooled lava').tint], ['#00ff00', '#0000ff', undefined]);
+  // All of it read back from a file as it was.
+  for (const id of KINDS) for (const p of plan(id, { parts: Object.fromEntries(partsOf(id).map((x) => [x.id, 0.7])), ...Object.fromEntries(coloursOf(id).map((c) => [c.key, '#345678'])) })) { const s = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...p.source, seed: 3 }, p.type); assert.deepEqual(fieldSourceOf(JSON.parse(JSON.stringify(s)), p.type), s, `${id}: ${p.name}`); }
+  // Gone after a month, whatever its own life; there in the middle of it.
+  for (const id of ['flood', 'wildfire', 'drought', 'volcano'] as const) {
+    const extras = id === 'wildfire' ? { smoke: true as const } : undefined;
+    for (const p of plan(id, { stays: 30 }, extras).filter((q) => !q.source.hidden && q.type !== 'wave')) {
+      const s = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...p.source, seed: 3 }, p.type);
+      assert.ok(aliveAt(s, 30.5) < 0.06 * Math.max(1, s.intensity), `${id}: ${p.name} gone after its month (${aliveAt(s, 30.5)})`);
+      assert.ok(Math.max(...Array.from({ length: 29 }, (_, d) => aliveAt(s, d))) > 0, `${id}: ${p.name} was there`);
+    }
+  }
+});
+
+test('from its Symbol to how it looks from above and back: one step, one undo, the conditions its look has of its own made once', async () => {
+  const { world, cmd, spaceId, t } = await project();
+  const { invertDiffs } = await import('../src/world-model/schema.ts');
+  const { disasterThings } = await import('../src/domain/disaster-things.ts');
+  const thing = (id: string) => disasterThings(world).get(id)!, state = (id: string) => JSON.stringify([thing(id).look, thing(id).parts.map((p) => [p.name, p.source]).sort()]);
+  const shown = (id: string) => thing(id).parts.filter((p) => !p.source.hidden).map((p) => p.name).sort();
+  for (const id of KINDS) for (const many of [false, true]) {
+    const look = { ...strikeLook(defaultLook(id), 'symbol', undefined, undefined, undefined, id), ...(['drought', 'accident'].includes(id) ? {} : { stages: true }) }, { min, max, value } = sizeOf(id);
+    if (many) cmd.addDisasterScatter(world, { spaceId, disaster: id, least: min + 0.2 * (value - min), most: value + 0.2 * (max - value), path: [[20, 45]], widthKm: 300, count: 25, spreadDays: 2, t, seed: 7, look });
+    else cmd.addDisaster(world, { spaceId, disaster: id, size: value, windDeg: 60, at: [15, 42], t, seed: 5, look });
+    const th = [...disasterThings(world).values()].at(-1)!, what = `${id}${many ? ', a set' : ''}`, before = state(th.id), symbol = shown(th.id);
+    const step = cmd.setDisasterLooks(world, [th.id], { appearance: 'realistic' });
+    const plan = planDisaster(id, thing(th.id).size, 60, thing(th.id).look!);
+    assert.equal(thing(th.id).look!.appearance, 'realistic');
+    // (A condition is called by its own name, a set's by the set's and its own.)
+    const own = (n: string) => n.toLowerCase().split(': ').at(-1)!, wanted = plan.sources.filter((p) => !p.source.hidden).map((p) => own(p.name)).sort();
+    assert.deepEqual(shown(th.id).map(own).sort(), wanted, `${what}: shown as its look plans`);
+    for (const p of thing(th.id).parts) { const q = plan.sources.find((x) => own(p.name) === own(x.name)); if (q && !q.source.hidden) assert.deepEqual([p.source.dress, p.source.tint, p.source.much], [q.source.dress, q.source.tint, q.source.much], `${what}: ${p.name}`); }
+    if (many) assert.equal(new Set(thing(th.id).parts.map((p) => JSON.stringify([p.source.scatter!.seed, p.source.scatter!.count, p.source.scatter!.path]))).size, 1, `${what}: all its conditions at the same places`);
+    const after = state(th.id), n = thing(th.id).parts.length;
+    // Given again: nothing more is made. Back to its sign: what only the other look has is not drawn. And the look again: as it was.
+    cmd.setDisasterLooks(world, [th.id], { appearance: 'realistic' });
+    assert.equal(state(th.id), after, `${what}: the same look again changes nothing`);
+    cmd.setDisasterLooks(world, [th.id], { appearance: 'symbol' });
+    assert.deepEqual(shown(th.id), symbol, `${what}: its sign and outline as they were`);
+    cmd.setDisasterLooks(world, [th.id], { appearance: 'realistic' });
+    assert.deepEqual([state(th.id), thing(th.id).parts.length], [after, n], `${what}: there and back`);
+    // One undo of the first step, from the state right after it.
+    world.applyDiffs(invertDiffs(step.diffs));
+    assert.equal(state(th.id), before, `${what}: one undo, as before`);
+    cmd.removeDisaster(world, th.id);
+  }
+});
+
+test('its settings changed: smoke chosen is there and gone again, a part off is off in every condition of a set too', async () => {
+  const { world, cmd, spaceId, t } = await project();
+  const { disasterThings } = await import('../src/domain/disaster-things.ts');
+  for (const many of [false, true]) {
+    if (many) cmd.addDisasterScatter(world, { spaceId, disaster: 'wildfire', least: 10, most: 60, path: [[20, 45]], widthKm: 300, count: 25, spreadDays: 0, t, seed: 7, look: real('wildfire', { stages: undefined }) });
+    else cmd.addDisaster(world, { spaceId, disaster: 'wildfire', size: 40, windDeg: 60, at: [15, 42], t, seed: 5, look: real('wildfire', { stages: true }) });
+    const id = [...disasterThings(world).values()].at(-1)!.id, thing = () => disasterThings(world).get(id)!, haze = () => thing().parts.filter((p) => p.type === 'haze' && !p.source.hidden).length;
+    assert.equal(haze(), 0);
+    cmd.setDisasterLooks(world, [id], { extras: { smoke: true } });
+    assert.equal(haze(), 1, 'smoke chosen');
+    cmd.setDisasterLooks(world, [id], { extras: { smoke: false } });
+    assert.equal(haze(), 0, 'and not');
+    cmd.setDisasterLooks(world, [id], { style: { parts: { ground: 0 }, fireColour: '#33ccff' } });
+    const burnt = thing().parts.find((p) => /burnt land$/i.test(p.name))!.source, fire = thing().parts.find((p) => /fire$/i.test(p.name) && p.type === 'fire')!.source;
+    assert.deepEqual([burnt.hidden, fire.hidden, fire.tint], [true, undefined, '#33ccff']);
+    cmd.setDisasterLooks(world, [id], { style: { parts: { ground: undefined }, fireColour: undefined } });
+    assert.deepEqual([thing().parts.find((p) => /burnt land$/i.test(p.name))!.source.hidden, thing().parts.find((p) => p.type === 'fire')!.source.tint, thing().look!.style], [undefined, undefined, undefined]);
+    cmd.removeDisaster(world, id);
+  }
+});
+
+test('pressed where it is seen from above: on its broken fault from end to end, its slopes, its burnt land; not beyond', async () => {
+  const { world, cmd, spaceId, t } = await project();
+  const { disasterThings, disasterAt, realPressKm } = await import('../src/domain/disaster-things.ts');
+  const deg = (km: number) => km / 111.195;
+  const at = (lon: number, lat: number, day = 0) => disasterAt(world, spaceId, { day: t.day + day, ms: t.ms } as typeof t, lon, lat, 1, 6371, compare);
+  for (const id of ['earthquake', 'volcano', 'meteor', 'accident'] as const) {
+    const size = id === 'earthquake' ? 7.8 : sizeOf(id).value;
+    cmd.addDisaster(world, { spaceId, disaster: id, size, windDeg: 90, at: [10, 0], t, seed: 5, look: real(id, id === 'accident' ? {} : { stages: true }) });
+    const thing = [...disasterThings(world).values()].at(-1)!, r = realPressKm(id, size);
+    assert.ok(r > 0.5);
+    assert.equal(at(10, 0), thing.id, id);
+    assert.equal(at(10, deg(0.9 * r)), thing.id, `${id}: ${(0.9 * r).toFixed(1)} km off`);
+    assert.equal(at(10, deg(1.2 * r)), null, `${id}: not ${(1.2 * r).toFixed(1)} km off`);
+    if (id === 'earthquake') { const half = quakeKm(size).fault / 2; assert.ok(half > 1.3 * r); assert.equal(at(10 + deg(0.95 * half), 0), thing.id, 'at the far end of its fault'); assert.equal(at(10 + deg(0.95 * half), deg(4)), null, 'not beside it'); }
+    assert.equal(at(10, 0, -1), null, 'not before it struck');
+    cmd.removeDisaster(world, thing.id);
+  }
+});
+
+test('in a set each place of a fire, of lava and of a flood lives its own life: from the middle out, for as long as one place lasts', () => {
+  const fire: FieldSource = { ...condition('wildfire', 40, 'Fire'), shape: 'circle', radiusKm: 20, lives: true } as FieldSource;
+  let first = Infinity, last = 0, inside = 0, n = 0;
+  for (let y = -20; y <= 20; y += 0.5) for (let x = -20; x <= 20; x += 0.5) {
+    const p = livesAt(fire, x, y); n++;
+    assert.ok(p.f >= 0 && p.f <= 1 && p.a >= 0 && p.a <= 1 && p.g >= 0 && p.g <= 1);
+    if (p.f > 0.5) { inside++; if (Math.hypot(x, y) < 1.5) first = Math.min(first, p.a); last = Math.max(last, p.a); }
+  }
+  assert.ok(first < 0.25 && last > 0.85, `from its middle (${first.toFixed(2)}) to its rim (${last.toFixed(2)})`);
+  assert.ok(inside / n > 0.3 && inside / n < 0.8);
+  // One place: nothing before the fire comes, then its whole strength, then ever less, and gone.
+  const life = { rise: 0.2, hold: 0.4, decay: 1 };
+  assert.deepEqual([placeLife(life, -1, 0.5), placeLife(life, 0, 0.5), placeLife(life, 0.3, 0.5), placeLife(life, 60, 0.5)], [0, 0, 1, 0]);
+  const ages = Array.from({ length: 80 }, (_, i) => placeLife(life, 0.6 + i / 10, 0.5));
+  assert.ok(ages.every((v, i) => i === 0 || v <= ages[i - 1] + 1e-9));
+  // Lava: narrow tongues from the vent, one of them the whole way, coming to their ends last; no two of a set alike.
+  const wide: number[] = [];
+  for (const seed of [3, 4, 5, 6]) {
+    let far = 0, cells = 0, all = 0, wrong = 0;
+    for (let y = -1; y <= 1; y += 0.01) for (let x = -1; x <= 1; x += 0.01) { const r = Math.hypot(x, y); if (r > 1) continue; all++; const p = tonguesAt(seed, x, y); if (p.inside <= 0) continue; cells++; far = Math.max(far, r); if (r > 0.6 && p.a < 0.3) wrong++; }
+    assert.ok(tonguesAt(seed, 0, 0).inside > 0.05 && far > 0.85 && cells / all > 0.03 && cells / all < 0.3 && wrong === 0, `tongues ${seed}: to ${far.toFixed(2)}, ${(100 * cells / all).toFixed(0)} % of the circle`);
+    wide.push(cells);
+  }
+  assert.ok(new Set(wide).size > 1);
+  // A flood: full about its middle, out along its valleys alone, nothing at its rim.
+  let near = 0, mid = 0, rim = 0;
+  for (let i = 0; i < 360; i++) { const c = Math.cos((i * Math.PI) / 180), s = Math.sin((i * Math.PI) / 180); near += armsAt(9, 0.15 * c, 0.15 * s, 0.15) / 360; mid += armsAt(9, 0.6 * c, 0.6 * s, 0.6) / 360; rim += armsAt(9, c, s, 1) / 360; }
+  assert.ok(near > 0.75 && mid > 0.1 && mid < 0.7 && rim < 0.35 && rim < mid, `${near.toFixed(2)} ${mid.toFixed(2)} ${rim.toFixed(2)}`);
+});
+
+test("a set's life on the screen: each member as old as it is shown, those yet to come not there", async () => {
+  const { world, cmd, spaceId, t } = await project();
+  const { disasterThings } = await import('../src/domain/disaster-things.ts');
+  cmd.addDisasterScatter(world, { spaceId, disaster: 'flood', least: 3, most: 12, path: [[20, 45]], widthKm: 500, count: 60, spreadDays: 10, t, seed: 3, look: real('flood') });
+  const th = [...disasterThings(world).values()].at(-1)!, p = th.parts.find((x) => x.type === 'flood')!;
+  const list = (age: number, shown: (a: number) => number) => sourcesShown(p.featureId, p.name, p.type, p.source, 20, 45, age, 1000, shown);
+  const as = list(10, (a) => a), at4 = list(4, (a) => a);
+  assert.ok(as.length === 60 && at4.length > 10 && at4.length < 45, `${at4.length} have begun after four days`);
+  assert.ok(new Set(as.map((a) => a.age.toFixed(6))).size > 50, 'each at a moment of its own');
+  const all = list(10, () => 2.5);
+  assert.ok(all.length === 60 && all.every((a) => a.age === 2.5), 'shown as old as it is told');
+  assert.equal(list(10, () => -1).length, 0);
+});
+
+test('lava runs over the ground in a few long tongues, downhill and never over the sea; a fire is not an eight-cornered shape', async () => {
+  const { spreadWays, comeTo, inTongues } = await import('../src/domain/spread-ways.ts');
+  const { NEVER } = await import('../src/domain/spread.ts');
+  const lava = { ...condition('volcano', 5, 'Lava', real('volcano', { stages: true })) } as FieldSource, kmDeg = 111.195, r = lava.radiusKm;
+  assert.equal(lava.shape, 'spread');
+  assert.ok(inTongues(lava) && !inTongues(condition('wildfire', 40, 'Fire')));
+  const cells = (g: ReturnType<typeof spreadWays>, by = NEVER / 2) => { const out: Array<[number, number]> = []; for (let j = 0; j < g.height; j++) for (let i = 0; i < g.width; i++) if (g.data[2 * (j * g.width + i)] <= by && g.data[2 * (j * g.width + i) + 1] > 0) out.push([(g.west + (i + 0.5) * g.dLon) * kmDeg, (g.north - (j + 0.5) * g.dLat) * kmDeg]); return out; };
+  // On ground falling to the south, 30 m a km.
+  const south = spreadWays('lava', lava, [0, 0], (_lon, lat) => 2000 + 30 * lat * kmDeg, 'south', 6371), run = cells(south);
+  const area = run.length * (south.dLat * kmDeg) ** 2;
+  assert.ok(south.sides && area < 0.2 * Math.PI * r * r, `narrow: ${area.toFixed(0)} of ${(Math.PI * r * r).toFixed(0)} km²`);
+  assert.ok(Math.max(...run.map(([x, y]) => Math.hypot(x, y))) > 0.6 * r && Math.max(...run.map(([x, y]) => Math.hypot(x, y))) < 1.12 * r, 'the longest nearly its whole reach');
+  assert.ok(run.filter(([, y]) => y < 0).length > 0.75 * run.length, 'downhill');
+  assert.deepEqual(cells(spreadWays('lava', lava, [0, 0], (_lon, lat) => 2000 + 30 * lat * kmDeg, 'south', 6371)), run, 'the same whenever asked');
+  assert.notDeepEqual(cells(spreadWays('lava', { ...lava, seed: 12 }, [0, 0], (_lon, lat) => 2000 + 30 * lat * kmDeg, 'south', 6371)), run, 'another has ways of its own');
+  // A shore a third of its reach away: it stops there.
+  const coast = cells(spreadWays('lava', lava, [0, 0], (_lon, lat) => 2000 + 30 * lat * kmDeg, 'coast', 6371, undefined, (_lon, lat) => lat * kmDeg < -0.33 * r));
+  assert.ok(coast.length > 30 && Math.min(...coast.map(([, y]) => y)) > -0.45 * r, 'into the sea it does not run');
+  // Where it has come to by an age: every cell of it within the boxes, fewer of them the younger it is.
+  let boxes = 0;
+  for (const age of [0, 0.1, 0.3, 1].map((x) => x * lava.grow)) {
+    const list = comeTo(south, age, lava.intensity, lava.grow), here = cells(south, age);
+    assert.ok(here.every(([x, y]) => list.some(([w, s, e, n]) => x / kmDeg >= w - 1e-9 && x / kmDeg <= e + 1e-9 && y / kmDeg >= s - 1e-9 && y / kmDeg <= n + 1e-9)), `after ${age} days`);
+    assert.ok(list.length >= boxes); boxes = list.length;
+  }
+  assert.deepEqual(comeTo(south, -1, lava.intensity, lava.grow), []);
+  // A fire on even ground without wind: as far between the eight ways of a grid as along them (a new one, by lot; one of
+  // before keeps the shape it had).
+  const fire = { ...condition('wildfire', 60, 'Fire'), windKmPerDay: 0 } as FieldSource;
+  assert.equal(fire.lot, 2);
+  const g = spreadWays('fire', fire, [0, 0], () => 100, 'even', 6371), mean = (from: number) => { let sum = 0; for (let k = 0; k < 8; k++) { const b = ((from + 45 * k) * Math.PI) / 180; let d = 0; for (let km = 0.5; km < 1.2 * fire.radiusKm; km += 0.25) { const i = Math.floor(((km * Math.sin(b)) / kmDeg - g.west) / g.dLon), j = Math.floor((g.north - (km * Math.cos(b)) / kmDeg) / g.dLat); if (i >= 0 && j >= 0 && i < g.width && j < g.height && g.data[2 * (j * g.width + i)] < NEVER / 2) d = km; } sum += d / 8; } return sum; };
+  assert.ok(mean(22.5) / mean(0) > 0.93 && mean(22.5) / mean(0) < 1.07, `${mean(22.5).toFixed(1)} and ${mean(0).toFixed(1)} km`);
+});
+
+test('on the working map a slow one just placed lives its life; a film and a held clock keep to the dates; a hidden condition stays hidden', async () => {
+  const { world, cmd, spaceId, t } = await project();
+  const { disasterThings } = await import('../src/domain/disaster-things.ts');
+  const draw = await import('../src/render-engine/disaster-draw.ts');
+  cmd.addDisaster(world, { spaceId, disaster: 'flood', size: 8, windDeg: 60, at: [15, 42], t, seed: 5, look: real('flood', { stages: true }) });
+  const th = [...disasterThings(world).values()].at(-1)!, water = th.parts.find((p) => p.type === 'flood')!, full = fullAfter(water.source);
+  const active = sourcesShown(water.featureId, water.name, 'flood', water.source, 15, 42, 0, 100, (a) => a);
+  const now = (film = false, layerId = water.layerId, type: FieldType = 'flood') => draw.conditionsShown(world, spaceId, layerId, type, t, 100, film, active).filter((a) => a.name === water.name);
+  assert.deepEqual(now(), active, 'nothing playing: as the date says');
+  const clock = performance.now();
+  draw.playLooks([th.id], clock - 0.8 * LIFE_SECONDS * 1000);
+  assert.ok(now().length === 1 && Math.abs(now()[0].age - full) < 0.02 * full, 'eight seconds in: at its full extent');
+  assert.deepEqual(now(true), active, 'a film follows its dates');
+  draw.holdLooksAt(3);
+  assert.deepEqual(now(), active, 'held for a photograph: the date');
+  draw.holdLooksAt(null);
+  draw.playLooks([th.id], clock - 40_000);
+  assert.deepEqual(now().map((a) => a.age), active.map((a) => a.age), 'over: the date again');
+  // Its look goes with its layers: with any of them shown; in one layer's own pictures only with the topmost of its own.
+  const layers = [...new Set(th.parts.map((p) => p.layerId))], order = (id: string) => world.get('layer', id)!.sort_order;
+  assert.ok(layers.length > 1);
+  assert.equal(draw.withLayers(th, { world, layers: [], alone: false }), false, 'all hidden');
+  for (const l of layers) assert.equal(draw.withLayers(th, { world, layers: [l], alone: false }), true);
+  const drawn = [...new Set(th.parts.filter((p) => !p.source.hidden).map((p) => p.layerId))].sort((a, b) => order(b) - order(a));
+  assert.deepEqual(layers.filter((l) => draw.withLayers(th, { world, layers: [l], alone: true })), [drawn[0]]);
+});
+
+test('clouds are heaped on a grid by their own size, and values read blurred lie on squares of the ground, finer than the screen in no picture', async () => {
+  const { gridFor } = await import('../src/render-engine/disaster-real-gl.ts');
+  const { dressSums, DRESS } = await import('../src/render-engine/disaster-dress.ts');
+  assert.deepEqual([gridFor(1), gridFor(16), gridFor(1e5)], [1, 1, 0.25]);
+  let last = 1;
+  for (let size = 1; size < 3000; size *= 1.1) { const g = gridFor(size); assert.ok(g <= last && g > 0); last = g; }
+  for (const dress of Object.keys(DRESS) as Array<keyof typeof DRESS>) for (const unit of [1, 1.5, 2, 3, 4, 6, 8, 12]) {
+    const { beyond, step, res } = dressSums(dress, unit), { far = 0, push = 0 } = DRESS[dress];
+    assert.ok(beyond >= (far + push) * unit, 'summed as far beyond the picture as is read');
+    assert.ok(Number.isInteger(res) && Number.isInteger(step) && step % res === 0 && step >= far * unit * 0.999, `${dress} at ${unit}: ${step} by ${res}`);
+    assert.ok(res <= Math.max(1, unit / 1.5) && (unit > 1.5 || res === 1), 'never coarser than the screen shows');
   }
 });

@@ -600,15 +600,19 @@ function landReader(land: { canvas: CanvasImageSource; key: string }, W: number,
 }
 /** (D13005) Whether a thing's signs keep to the land: a brushed set of a kind that lies on the ground, placed by the new ways and not told "land and sea". */
 const signsOnLand = (th: DisasterThing, look: DisasterLook): boolean => !!th.set && th.kind !== 'nuclear' && look.ways === 4 && (look.ground === 'land' || (look.ground === 'nature' && !!th.parts[0] && natureOf(th.parts[0].type, th.parts[0].name) === 'land'));
-/** (D13007) Whether a disaster's look goes with the layers shown: with any it lies on; with one exported by itself only where that is the topmost of its own, or it would be there again in every layer's pictures. */
-function withLayers(th: DisasterThing, f: LooksFrame): boolean {
+/**
+ * (D13007) Whether a disaster's look goes with the layers shown: with any it lies on; with one exported by itself only
+ * where that is the topmost of its own (of those where something of it is drawn as a condition, if there are any), or it
+ * would be there again in every layer's pictures.
+ */
+export function withLayers(th: DisasterThing, f: Pick<LooksFrame, 'world' | 'layers' | 'alone'>): boolean {
   if (!f.layers || !th.parts.length) return true;
   let any = false, top: string | null = null, high = -Infinity;
   for (const p of th.parts) {
     if (f.layers.includes(p.layerId)) any = true;
     if (!f.alone) { if (any) return true; continue; }
-    const l = f.world.get('layer', p.layerId);
-    if (l?.visible && l.sort_order > high) { high = l.sort_order; top = l.id; }
+    const l = f.world.get('layer', p.layerId), at = (l?.sort_order ?? 0) + (p.source.hidden ? 0 : 1e6);
+    if (l?.visible && at > high) { high = at; top = l.id; }
   }
   return any && (top === null || f.layers.includes(top));
 }

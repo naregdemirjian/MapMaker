@@ -407,8 +407,10 @@ const fmt = (v: number) => (v >= 1000 && v % 1000 === 0 ? `${v / 1000} Mt` : `${
  */
 export function planDisaster(id: DisasterId, size: number, windDeg = 90, look?: DisasterLook): DisasterPlan {
   if (look?.flat) return planFlat(id, size, windDeg, look);
-  // (D13004) Another kind with a look named: its Symbol, or (D13007) as it looks from above.
-  if (id !== 'nuclear' && look?.appearance) return look.appearance === 'realistic' ? realPlan(id, planned(id, size, windDeg, look), look) : asSymbol(id, planned(id, size, windDeg, look), look);
+  // (D13004) Another kind with a look named: its Symbol, or (D13007) as it looks from above: that is made of conditions
+  // some kinds have only in their stages (a fire's burnt land, an eruption's ash on the ground), whether told so or not
+  // (a brushed set, one placed before D366).
+  if (id !== 'nuclear' && look?.appearance) return look.appearance === 'realistic' ? realPlan(id, planned(id, size, windDeg, id === 'volcano' || id === 'wildfire' || id === 'flood' ? { ...look, stages: true } : look), look) : asSymbol(id, planned(id, size, windDeg, look), look);
   return planned(id, size, windDeg, look);
 }
 

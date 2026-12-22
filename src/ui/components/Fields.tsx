@@ -160,9 +160,11 @@ export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unkno
   // (Danger zones and radiation in the air, D365: a strike's or an accident's, one at a click.)
   const radiation = (d.id === 'nuclear' || d.id === 'accident') && !d.many ? { zones: typeof d.zones === 'boolean' ? d.zones : !!def.zones, air: d.air === true } : {};
   // (In stages, D366: an earthquake's, an impact's or an eruption's, one at a click; a tsunami when chosen.)
-  const staged = (d.id === 'earthquake' || d.id === 'meteor' || d.id === 'volcano' || d.id === 'wildfire' || d.id === 'flood') && !d.many ? { stages: true, ...(d.id === 'earthquake' || d.id === 'meteor' ? { tsunami: d.tsunami === true } : {}) } : {};
+  // (D13007: and brushed wildfires with a ready-made look, for the land they burn, outlined or black, as a single one's.)
+  const round = store.world?.get('map_space', store.spaceId)?.kind !== 'plane', burns = d.id === 'wildfire' && round && looksUi.placeOther !== 'conditions';
+  const staged = (d.id === 'earthquake' || d.id === 'meteor' || d.id === 'volcano' || d.id === 'wildfire' || d.id === 'flood') && (!d.many || burns) ? { stages: true, ...(d.id === 'earthquake' || d.id === 'meteor' ? { tsunami: d.tsunami === true } : {}) } : {};
   // (D13005) On a round map: each part where its nature puts it unless chosen, by the new ways; a flat map's as before.
-  const round = store.world?.get('map_space', store.spaceId)?.kind !== 'plane', ground = isDisasterGround(d.ground) ? d.ground : def.ground;
+  const ground = isDisasterGround(d.ground) ? d.ground : def.ground;
   const base: DisasterLook = { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: !round && ground === 'nature' ? groundBefore(d.id) : ground, ...(round ? { ways: 4 as const } : {}), ...strike, ...radiation, ...staged };
   // (D13001) A nuclear strike on a round map gets a ready-made look (a Symbol unless another is chosen in the tool), its
   // smoke and fallout off unless chosen; many with a brush are one thing with the same look (D13002).

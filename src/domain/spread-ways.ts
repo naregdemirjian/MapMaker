@@ -62,8 +62,8 @@ export function spreadWays(kind: SpreadKind, s: FieldSource, centre: [number, nu
   const rim = (k: number) => { const d = Math.hypot((k % W) - ci, ((k / W) | 0) - cj) / (cells / 2), x = Math.max(0, Math.min(1, (0.97 - d - 0.18 * lumpy(k)) / 0.3)); return x * x * (3 - 2 * x); };
   const within = (k: number) => Math.hypot((k % W) - ci, ((k / W) | 0) - cj) <= cells / 2;
   // (By lot, smoothly from place to place: lobes about an eleventh of the grid across.)
-  // (D13007, `lot` 2: of two sizes, each turned its own way, so that a front has no straight sides along the grid.)
-  const turned = s.lot === 2 && kind === 'fire' ? [[0.1 + 0.6 * hash(1, s.seed), cells / 8, 0.6], [1.2 + 0.6 * hash(2, s.seed), cells / 21, 0.4]] : null;
+  // (D13007, `lot` 2: of two sizes, each turned its own way and well off the grid's, so that a front has no straight sides along it.)
+  const turned = s.lot === 2 && kind === 'fire' ? [[0.3 + 0.25 * hash(1, s.seed), cells / 8, 0.6], [0.95 + 0.3 * hash(2, s.seed), cells / 21, 0.4]] : null;
   const lumpy = (k: number): number => {
     if (turned) {
       let sum = 0;

@@ -435,7 +435,12 @@ void main() {
       // (Lava in tongues: its side cut sharp at any zoom, a little ragged below the cells, by lot.)
       float cells = length(vec2(dFdx(pc.x), dFdy(pc.x)));
       edge = clamp(0.5 + (v.y + 0.75 * shapeNoise(pc * 0.33 + 2.9, seedHash(n, 27u))) / max(cells, 1e-6), 0.0, 1.0);
-    } else if (u_line > 0.0) la -= 0.13 * u_ways.y * shapeNoise(pc * 0.06 + 5.1, seedHash(n, 26u)) * min(1.0, v.x / (0.12 * u_ways.y));
+    } else if (u_line > 0.0) {
+      // (The bends lie on squares turned by lot, at least a sixth of a right angle off the map's axes: no straight sides along it.)
+      float turn = 0.3 + 0.9 * seedNumber(n, 28u);
+      vec2 q = vec2(pc.x * cos(turn) + pc.y * sin(turn), pc.y * cos(turn) - pc.x * sin(turn));
+      la -= 0.13 * u_ways.y * shapeNoise(q * 0.06 + 5.1, seedHash(n, 26u)) * min(1.0, v.x / (0.12 * u_ways.y));
+    }
     if (la > 0.0) {
       // (Seen from far, a front still a few points of the screen wide: it holds at least as long as that takes it.)
       float end = u_life.x + max(u_life.y, min(0.1 * u_ways.y, 2.5 * px));
