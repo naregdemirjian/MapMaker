@@ -430,3 +430,22 @@ test('a strike\'s look taken off: no condition keeps it in its tag, and the look
   cmd.setDisasterLooks(world, [id], { appearance: null });
   assert.deepEqual([thing().look?.appearance, tags(), own()], [undefined, ['none'], [false, false]]);
 });
+
+test('a Symbol with its name shown says the size once: above, and the name below is the kind and the day (D13005)', async () => {
+  const { world, cmd, spaceId, t } = await project();
+  const { nameOf } = await import('../src/render-engine/disaster-draw.ts');
+  const { calendarOfSpace } = await import('../src/world-model/world-settings.ts');
+  const cal = calendarOfSpace(world.get('map_space', spaceId)!);
+  const placed = (kind: 'nuclear' | 'wildfire', size: number) => { cmd.addDisaster(world, { spaceId, disaster: kind, size, windDeg: 60, at: [5, 45], t, look: strikeLook(defaultLook(kind), 'symbol', { name: true }, undefined, undefined, kind) }); return [...disasterThings(world).values()].at(-1)!; };
+  const strike = placed('nuclear', 1000), fire = placed('wildfire', 60), day = cal.format(t, 'day');
+  // Alone (the size line switched off, or a look that writes no size): the yield is the name, as before.
+  assert.deepEqual([nameOf(world, strike, cal), nameOf(world, fire, cal)], [`1 Mt · ${day}`, `Wildfire (60 km) · ${day}`]);
+  // Under the size: not said again.
+  assert.deepEqual([yieldText(strike.size), nameOf(world, strike, cal, true)], ['1 Mt', `Nuclear strike · ${day}`]);
+  assert.deepEqual([sizeText('wildfire', fire.size), nameOf(world, fire, cal, true)], ['Spreads 60 km', `Wildfire · ${day}`]);
+  // A name of the user's own is written as given, in both.
+  assert.equal(strike.ownEvent, true);
+  cmd.updateEvent(world, strike.eventId!, { name: 'The day of 1 Mt' });
+  const again = disasterThings(world).get(strike.id)!;
+  assert.deepEqual([nameOf(world, again, cal), nameOf(world, again, cal, true)], [`The day of 1 Mt · ${day}`, `The day of 1 Mt · ${day}`]);
+});
