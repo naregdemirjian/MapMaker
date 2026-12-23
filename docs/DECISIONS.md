@@ -61,6 +61,39 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D691. The story line chart in Presentation › Charts, and a second kind of chart: a timeline (stage 7)
+
+**Files of other areas touched:** Presentation's pages and `Shots.tsx`; `StoryLine.tsx`, `StoryDesign.tsx`; Find; the Timeline's
+`Head.tsx`; `src/ui/gestures.ts` (the right button in every view); `src/ui/shell/studios.ts`.
+- **Why.** The plan (part 3, decision 3): "The Story line chart moves to Presentation › Charts, read and designed there";
+  part 2: "Nothing is lost: every setting and every story line kept comes along (each is a chart)", its sections from a
+  row of periods, and "two kinds of chart: a story line, or the Tracks with their periods (a timeline to print)".
+- **The page.** Presentation has three pages now: Shots, Charts, Export. Charts has one bar over the chart, its design on
+  the right. On screen it is "the chart"; "Story line" is a kind of it. A project left at the old tab opens here. The
+  charts stand under the shots in the list at the left, each with a small drawing of itself, and Find finds them.
+- **Sections from a row of periods.** A section may be a whole row of the user's periods: their names, colours and years,
+  always as they are now. A click chooses the period, a double-click opens its page.
+- **The second kind, Timeline:** a row for each chapter (or for each who takes part, each country, or all in one), the
+  sections' names and the years on top, an event that lasts as a bar, a moment as a mark, every event named with its date.
+  It has its own Fit (all years in the width) and "Fit all, smaller". The same looks, notes, pictures and ways to save as a
+  story line; settings that mean nothing for a kind are not shown there. A chart is turned from one kind to the other
+  and back without losing anything.
+- **Decided.** No new file format: the kind is one more word in a chart's settings, and an older version draws it as a
+  story line. A timeline always runs across: down the page the names would lie on their side. A narrow view shows it a
+  little smaller (to 0.7) so that the years get most of the room.
+- **Found by looking, and mended.** On every chart by country, one there from the start and renamed later was labelled
+  with its later name from its beginning (older, D648). A right drag left a menu open on a Mac and on Linux, where it opens
+  at the press, so the chart could be moved only once: over a map or chart the menu now waits until the button is let go.
+  A chart jumped back to the whole when its first note was placed. An event made on an empty chart was dated 1 BCE. The
+  first drafts of the timeline cut names at the right edge, left the years a fifth of a small window, and ran two
+  headings into each other: names near the end now stand before their marks, and each period going on has a line of its own.
+- **Measured** on 1,000 events in 30 chapters, ms: timeline: the date a day or a year later 10, an event chosen 10, closer 21,
+  moved along 61 pictures a second; story line 8, 8, 10, 40, 61. Turned from one kind to the other 135.
+- **Not done:** after deleting a chart and undoing it, it is back in the list but another stays in view.
+- **Checked:** type check; 2,065 ordinary tests, with new ones for the rows, the names, the headings and the fit; a new step
+  of the long test; scripts in the test browser: 7, 116 and 1,000 events; 1,916 to 1,000 pixels wide; one chapter; by
+  country; Plan; every way to save; the right button on maps, star maps, city maps, shots and timelines.
+
 ### D690. The List grouped, narrowed, and changed many at once (stage 6 of the timeline, last part)
 
 **Files of other areas touched:** the Timeline page's (`src/ui/timeline/`), Find's `Filters.tsx` and `src/domain/find.ts`.
