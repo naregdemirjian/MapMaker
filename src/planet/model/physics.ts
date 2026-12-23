@@ -240,6 +240,18 @@ export function waterState(d: PlanetDefinition, seaShare: number): WaterState {
 }
 
 /**
+ * (D1017; here since D4019, for the map's colours too) A planet's settings as it is now, where its model reckons so (the
+ * second calculation's): without air it cannot hold (D261), and dry where its seas have boiled away. The model's first
+ * balance leaves such seas in place, whatever the heat: a scorched world of 108 degrees came out at 2,039, with air 68 km
+ * deep in place of 11, and an Earth at 0.8 of its distance at 1,461, which is 17 now.
+ */
+export function asItIsNow(def: PlanetDefinition): PlanetDefinition {
+  if (def.engine !== 2) return def;
+  const d = withAirAsItIs(def);
+  return waterState(d, d.water.oceanFraction).fate === 'boiled' ? { ...d, water: { ...d.water, oceanFraction: 0 } } : d;
+}
+
+/**
  * The habitable zone around a star (Kopparapu et al. 2013, corrected coefficients): where a planet with Earth's
  * air could keep liquid water. Inner edge: the runaway greenhouse (closer in for a dry planet, as runawayLimit);
  * outer: the maximum greenhouse. AU.

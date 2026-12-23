@@ -1,0 +1,333 @@
+diff --git a/src/globe3d/light.ts b/src/globe3d/light.ts
+index a890a63..e54de24 100644
+--- a/src/globe3d/light.ts
++++ b/src/globe3d/light.ts
+@@ -7,6 +7,7 @@
+ // Everything the globe draws in true amounts is on it: the star's face, lit ground, the corona, city lights, the
+ // sky's stars. The camera's gain is laid on before the scene is written, so that the numbers hold in the picture's
+ // half floats (to 65,504) whatever the star.
++import { T } from './try.ts';
+ import * as A from './astro.ts';
+ import type { Vec3 } from './astro.ts';
+ 
+@@ -99,8 +100,11 @@ export const glowSeen = (S: number): number => (eyeGain(S) * clamp(S, 1e-12, 1e1
+ /** How far the eye should open (stops) for a meter's reading `peak` taken with the eye open by `used` stops. */
+ export function darkTarget(peak: number, used: number, most: number): number {
+   const p0 = Math.max(peak, 0) / Math.pow(2, used);
+-  if (!(p0 < DARK_BELOW)) return 0;
+-  return clamp(EYE_ADAPTS.dim * Math.log2(DARK_BELOW / Math.max(p0, 1e-12)), 0, most);
++  const below = T().aim;
++  if (!(p0 < below)) return 0;
++  // (Half of the way while something sunlit is in view, down to a twentieth of white ground's light; nine tenths beyond.)
++  const d = Math.log2(below / Math.max(p0, 1e-12)), lit = 4.3;
++  return clamp(d < lit ? 0.5 * d : 0.5 * lit + EYE_ADAPTS.dim * (d - lit), 0, most);
+ }
+ /** How fast the eye follows (seconds to cover about two thirds of the way): quickly to more light, slowly into the dark. */
+ export const EYE_SECONDS = { down: 0.3, up: 1.1 };
+diff --git a/src/globe3d/renderer.ts b/src/globe3d/renderer.ts
+index 31d85eb..3b4c4d2 100644
+--- a/src/globe3d/renderer.ts
++++ b/src/globe3d/renderer.ts
+@@ -7,6 +7,7 @@
+ //   - the air at half size while moving (P3) or for every pixel, steps where they count (P4), a smaller picture
+ //     scaled up while the size gives way (P6), four samples a pixel for stills;
+ //   - pictures sent to the card in slices across frames (P8, assets.ts calls `uploadSlices`).
++import { T, plainLamp as plainLampOf } from './try.ts';
+ import {
+   FULLSCREEN_VS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, TRANS_LUT_W, TRANS_LUT_H, MS_LUT,
+   STARS_VS, STARS_FS, METER_FS, BALL_FS, airShader, compositeShader, scenePictures, type SceneOptions, type SceneKind,
+@@ -580,7 +581,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
+     if (key === this.lutKey && this.trans && this.msT) return;
+     const gl = this.gl;
+     this.trans ??= this.target(TRANS_LUT_W, TRANS_LUT_H);
+-    this.msT ??= this.target(MS_LUT, MS_LUT);
++    this.msT ??= this.target(MS_LUT, MS_LUT + 1);
+     gl.bindVertexArray(this.vao);
+     let P = this.progs.trans;
+     gl.useProgram(P.p); this.setAtmosphere(P, a);
+@@ -590,7 +591,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
+     gl.useProgram(P.p); this.setAtmosphere(P, a);
+     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.trans.tex); gl.uniform1i(P.u('u_transLUT'), 0);
+     gl.uniform1f(P.u('u_groundAlbedo'), a.groundAlbedo);
+-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msT.fb); gl.viewport(0, 0, MS_LUT, MS_LUT);
++    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msT.fb); gl.viewport(0, 0, MS_LUT, MS_LUT + 1);
+     gl.drawArrays(gl.TRIANGLES, 0, 3);
+     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+     this.lutKey = key;
+@@ -608,6 +609,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
+       gl.uniform1i(u(name), i);
+     });
+     const has = (n: Slot) => (f.textures[n] ? 1 : 0);
++    const tr = T(), plain = plainLampOf(f.look.ovMode);
++    gl.uniform4f(u('u_try'), plain ? 0 : tr.sky, plain ? 0 : tr.undo ? (f.planet.kind === 5 ? 2 : 1) : 0, !plain && tr.film ? 1 : 0, 0);
+     gl.uniform1f(u('u_hasDay'), has('u_day')); gl.uniform1f(u('u_hasNight'), has('u_night'));
+     gl.uniform1f(u('u_hasClouds'), has('u_clouds')); gl.uniform1f(u('u_hasNrm'), has('u_nrm'));
+     gl.uniform1f(u('u_hasOverlay'), has('u_overlay')); gl.uniform1f(u('u_hasMoonTex'), has('u_moonCol'));
+@@ -800,14 +803,15 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
+     }
+     gl.disable(gl.BLEND);
+     // ---- exposure, film curve, to the screen's size
+-    const F = this.progs.final;
++    const F = this.progs.final, tr = T(), plainLamp = plainLampOf(f.look.ovMode);
+     gl.useProgram(F.p);
+     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.hdr!.tex); gl.uniform1i(F.u('u_hdr'), 0);
+     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.blooms[0]?.tex ?? this.blank); gl.uniform1i(F.u('u_bloom'), 1);
+     gl.uniform2f(F.u('u_outRes'), W, H); gl.uniform1f(F.u('u_ss'), ss);
+-    gl.uniform1f(F.u('u_exposure'), f.exposure); gl.uniform1f(F.u('u_bloomK'), f.bloom);
++    gl.uniform1f(F.u('u_exposure'), f.exposure); gl.uniform1f(F.u('u_bloomK'), f.bloom * (plainLamp || f.textures.u_heat ? 1 : tr.bloom));
+     gl.uniform1f(F.u('u_vignette'), f.vignette); gl.uniform1f(F.u('u_grain'), f.grain);
+-    gl.uniform1i(F.u('u_curve'), f.curve === 'punchy' ? 1 : 0);
++    gl.uniform1i(F.u('u_curve'), f.curve === 'punchy' ? 1 : tr.film && !plainLamp ? 2 : 0);
++    gl.uniform4f(F.u('u_film'), (tr.k * Math.PI) / 5.5, tr.toe, tr.n, tr.sat);
+     gl.uniform3fv(F.u('u_sunScreen'), f.sunScreen); gl.uniform1f(F.u('u_spikes'), f.spikes);
+     gl.uniform1f(F.u('u_lookPower'), f.look.power); gl.uniform1f(F.u('u_lookSat'), f.look.sat);
+     // (D1001) The star's glare (the picture's pixels: a still's four samples a pixel share one).
+@@ -818,6 +822,15 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
+     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+     gl.viewport(0, 0, W, H);
+     gl.drawArrays(gl.TRIANGLES, 0, 3);
++    const G = globalThis as unknown as { __keepLight?: number; __light?: unknown };
++    if (G.__keepLight === W * 100000 + H) {
++      gl.activeTexture(gl.TEXTURE0 + 15); const t = this.target(W, H, gl.RGBA16F), px = new Float32Array(W * H * 4);
++      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, W, H); gl.uniform1i(F.u('u_curve'), 9);
++      gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, px); gl.bindTexture(gl.TEXTURE_2D, null); const err = gl.getError(); if (err) console.log('light: GL error ' + err); this.freeTarget(t);
++      const c3 = new Float32Array(W * H * 3); for (let i = 0; i < W * H; i++) { c3[3 * i] = px[4 * i]; c3[3 * i + 1] = px[4 * i + 1]; c3[3 * i + 2] = px[4 * i + 2]; }
++      G.__light = { W, H, exposure: f.exposure, vignette: f.vignette, bloom: f.bloom, power: f.look.power, sat: f.look.sat, E: f.sun.E, gain: f.light?.gain, lights: f.look.lights, star: f.look.starGain, px: c3, frame: f };
++      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
++    }
+     this.endTiming(query);
+   }
+ 
+diff --git a/src/globe3d/scene.ts b/src/globe3d/scene.ts
+index f8f4904..40c61b3 100644
+--- a/src/globe3d/scene.ts
++++ b/src/globe3d/scene.ts
+@@ -1,6 +1,7 @@
+ // A frame for the globe's renderer (D444), from where the camera is, a moment, and a look: the Earth turned by its
+ // sidereal time, the Sun and the Moon where they really are (astro.ts), the air, and every position relative to the
+ // camera, worked out here in double precision (P10). Ported from the concept's scenes.js.
++import { T, lampLook } from './try.ts';
+ import * as A from './astro.ts';
+ import type { Vec3 } from './astro.ts';
+ import type { Atmosphere, Frame, Look, Mat3, Slot } from './renderer.ts';
+@@ -16,9 +17,9 @@ const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math
+ // ---------------------------------------------------------------- the air
+ export const EARTH_AIR: Atmosphere = {
+   on: true, Rg: A.R_EARTH, Rt: A.R_EARTH + 100,
+-  rayleigh: [5.802e-3, 13.558e-3, 33.1e-3], rayleighH: 8,
++  rayleigh: [6.36e-3, 12.3e-3, 29.77e-3], rayleighH: 8,
+   mieScat: [3.996e-3, 3.996e-3, 3.996e-3], mieAbs: [0.444e-3, 0.444e-3, 0.444e-3], mieH: 1.2, mieG: 0.8,
+-  ozone: [0.65e-3, 1.881e-3, 0.085e-3], ozoneC: 25, ozoneW: 15, groundAlbedo: 0.3, sunAng: 0.00465,
++  ozone: [2.464e-3, 1.79e-3, 0], ozoneC: 25, ozoneW: 15, groundAlbedo: 0.12, sunAng: 0.00465,
+ };
+ 
+ export interface AirSettings {
+@@ -33,7 +34,7 @@ export function air(R: number, { k = 1, dust = 1, H = 8, top = 100, haze = [1, 1
+     on: true, Rg: R, Rt: R + top,
+     rayleigh: sky ? m(sky, (v) => Math.max(1e-3, v) * EARTH_AIR.rayleigh[2] * k) : m(EARTH_AIR.rayleigh, (v) => v * k), rayleighH: H,
+     mieScat: m(haze, (v) => v * 3.996e-3 * dust), mieAbs: m(hazeAbs, (v) => v * 0.444e-3 * dust), mieH: (1.2 * H) / 8, mieG: g,
+-    ozone: m(EARTH_AIR.ozone, (v) => v * ozone), ozoneC: (25 * H) / 8, ozoneW: (15 * H) / 8, groundAlbedo: 0.3, sunAng: 0.00465,
++    ozone: m(EARTH_AIR.ozone, (v) => v * ozone), ozoneC: (25 * H) / 8, ozoneW: (15 * H) / 8, groundAlbedo: 0.12, sunAng: 0.00465,
+   };
+ }
+ 
+@@ -381,6 +382,8 @@ export function makeFrame(o: FrameOptions): Frame {
+     textures.u_heat = t.u_heat;
+     if (t.u_heatDay) textures.u_heatDay = t.u_heatDay;
+   }
++  const tr = T();
++  if (!lampLook(look.ovMode)) { look.lights *= tr.night; look.starGain *= tr.night; look.airglow = look.airglow.map((v) => v * tr.night) as Vec3; }
+   return {
+     width: W, height: H,
+     atmosphere: { ...atmosphere, sunAng },
+diff --git a/src/globe3d/shaders.ts b/src/globe3d/shaders.ts
+index 1174128..44f987e 100644
+--- a/src/globe3d/shaders.ts
++++ b/src/globe3d/shaders.ts
+@@ -81,6 +81,7 @@ void main() {
+ // Shared lookups of the two tables.
+ const LUTS = `
+ uniform sampler2D u_transLUT;
++uniform vec4 u_try;
+ uniform sampler2D u_msLUT;
+ vec3 transmittance(float r, float mu) {
+   r = clamp(r, u_Rg, u_Rt);
+@@ -94,9 +95,11 @@ vec3 transmittance(float r, float mu) {
+ }
+ vec3 multiScat(float r, float mu) {
+   vec2 uv = vec2(mu * 0.5 + 0.5, clamp((r - u_Rg) / (u_Rt - u_Rg), 0.0, 1.0));
+-  uv = (uv * ${MS_LUT - 1}.0 + 0.5) / ${MS_LUT}.0;
++  uv = (uv * ${MS_LUT - 1}.0 + 0.5) / vec2(${MS_LUT}.0, ${MS_LUT + 1}.0);
+   return texture(u_msLUT, uv).rgb;
+ }
++// The light the sky alone throws on level ground (the Sun's before the air: 1), by the Sun's height: a row of its own.
++vec3 skyOnGround(float mu) { return texture(u_msLUT, vec2(((mu * 0.5 + 0.5) * ${MS_LUT - 1}.0 + 0.5) / ${MS_LUT}.0, ${MS_LUT}.5 / ${MS_LUT + 1}.0)).rgb; }
+ // How much of the Sun's disc stands above the planet's horizon at radius r, Sun direction cosine mu (soft over the disc).
+ uniform float u_sunAng;
+ float aboveHorizon(float r, float mu) {
+@@ -132,9 +135,11 @@ void main() {
+   const int SQ = 8;
+   const int STEPS = 20;
+   vec3 lum = vec3(0.0), fms = vec3(0.0);
++  bool level = gl_FragCoord.y > ${MS_LUT}.0;          // the row of the sky's light on level ground
++  if (level) { r = u_Rg + 0.002 * (u_Rt - u_Rg); pos = vec3(0.0, 0.0, r); }
+   for (int i = 0; i < SQ; i++) for (int j = 0; j < SQ; j++) {
+     float th = 2.0 * PI * (float(i) + 0.5) / float(SQ);
+-    float ph = acos(1.0 - 2.0 * (float(j) + 0.5) / float(SQ));
++    float ph = level ? acos(sqrt((float(j) + 0.5) / float(SQ))) : acos(1.0 - 2.0 * (float(j) + 0.5) / float(SQ));
+     vec3 dir = vec3(cos(th) * sin(ph), sin(th) * sin(ph), cos(ph));
+     float dmu = dir.z;
+     float tG = toGround(r, dmu);
+@@ -163,6 +168,13 @@ void main() {
+     lum += L / float(SQ * SQ);
+     fms += F / float(SQ * SQ);
+   }
++  if (level) {
++    // (Only upward looks, weighted as level ground takes them in: fms is here the share of a look the air fills with
++    // scattered light, half of which goes back down.)
++    vec3 b = 0.5 * fms, E = PI * lum / (1.0 - b), down = transmittance(u_Rg, sunMu(u_Rg + 0.01, mu)) * aboveHorizon(u_Rg + 0.01, mu) * max(mu, 0.0) + E;
++    o = vec4(E + down * u_groundAlbedo * b / (1.0 - u_groundAlbedo * b), 1.0);
++    return;
++  }
+   o = vec4(lum / (1.0 - fms), 1.0);
+ }`;
+ 
+@@ -406,6 +418,15 @@ vec4 boxTex(sampler2D t, vec3 b, vec4 box, out float inside) {
+ 
+ vec3 saturate3(vec3 c, float s) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return max(vec3(0.0), mix(vec3(l), c, s)); }
+ // (D447) A colour laid over the ground's, keeping its light and shade: snow and ice, the brightest, stay white.
++// The Earth's picture as NASA made it to be looked at: reflectance x 255 / 1.1 to bytes, by straight pieces (0, 30, 60,
++// 120, 190, 255 to 0, 110, 160, 210, 240, 255). Read back here. (u_try.y 2: a planet's picture, by the power 0.7.)
++vec3 undone(vec3 a) {
++  vec3 s = mix(a * 12.92, 1.055 * pow(max(a, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, a));
++  if (u_try.y > 1.5) return pow(s, vec3(1.0 / 0.7));
++  s *= 255.0;
++  vec3 r = min(s, 110.0) * (30.0 / 110.0) + clamp(s - 110.0, 0.0, 50.0) * 0.6 + clamp(s - 160.0, 0.0, 50.0) * 1.2 + clamp(s - 210.0, 0.0, 30.0) * (70.0 / 30.0) + max(s - 240.0, 0.0) * (65.0 / 15.0);
++  return min(r * (1.1 / 255.0), vec3(0.94));
++}
+ vec3 colourOver(vec3 c, vec4 t) {
+   if (t.a <= 0.0) return c;
+   float l = dot(c, vec3(0.2126, 0.7152, 0.0722)), lt = max(1e-4, dot(t.rgb, vec3(0.2126, 0.7152, 0.0722)));
+@@ -560,6 +581,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
+     }
+ #endif
+     wRaw = water;
++    if (u_try.y > 0.5) albedo = undone(albedo);
+     albedo = saturate3(albedo * u_albedoGain, u_saturation);
+     albedo = colourOver(albedo, water > 0.5 ? u_oceanTint : u_landTint);
+   } else {
+@@ -595,7 +617,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
+       ovS = mix(ovS, det, inside);
+     }
+     float ovA = ovS.a;
+-    vec3 ovC = pow(ovS.rgb / max(ovA, 1e-4), vec3(2.2));
++    vec3 ovC = pow(ovS.rgb / max(ovA, 1e-4), vec3(u_try.z > 0.5 ? 1.0 / 0.7 : 2.2));
+     float coast = 1.0 - smoothstep(0.6, 1.6, abs(wRaw - 0.5) / max(length(wGrad), 1e-4));
+     if (u_ovMode == 1) {                    // atlas: the map's colours on the land, the sea by its depth
+       // (Its fills are drawn see-through over the land on the map: here they stand alone, so made solid. The colours
+@@ -655,7 +677,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
+   vec3 diffuse = albedo / PI * E * max(muN + (muT - muS), 0.0);
+   // Sky light (a share of the scattered light) and a fill for stylised looks.
+   float day = smoothstep(-0.25, 0.35, muS);
+-  vec3 sky = u_atmo > 0.5 ? albedo * u_sunE * multiScat(r, muS) * 4.0 * PI * 0.25 * vis : vec3(0.0);
++  vec3 sky = u_atmo > 0.5 ? (u_try.x > 0.5 ? albedo / PI * u_sunE * skyOnGround(muS) * moonEclipse(x) : albedo * u_sunE * multiScat(r, muS) * 4.0 * PI * 0.25 * vis) : vec3(0.0);
+   vec3 fill = albedo / PI * u_sunE * u_fill * (0.35 + 0.65 * max(dot(nrm, -rd), 0.0));
+   vec3 col = diffuse + sky + fill;
+ #ifdef RELIEF
+@@ -667,7 +689,8 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
+     float a = u_glintRough;
+     float k = a * 0.5, G = NdotL / (NdotL * (1.0 - k) + k) * NdotV / (NdotV * (1.0 - k) + k);
+     col += u_glint * u_sunE * sunT * vis * shadow * F * ggx(NdotH, a) * G / (4.0 * NdotV) ;
+-    col += (0.02 + 0.98 * pow(1.0 - NdotV, 5.0)) * vec3(0.05, 0.09, 0.16) * u_sunE * day * vis;
++    vec3 skyL = u_try.x > 0.5 ? (u_atmo > 0.5 ? 2.0 / PI * skyOnGround(muS) : vec3(0.0)) : vec3(0.05, 0.09, 0.16) * day * vis;
++    col += (0.02 + 0.98 * pow(1.0 - NdotV, 5.0)) * skyL * u_sunE;
+   }
+ #endif
+ #ifdef LIGHTS
+@@ -717,7 +740,7 @@ vec3 shadeCloud(vec3 xc, vec3 rd, vec3 l, float c) {
+   float wrap = clamp((mu + 0.12) / 1.12, 0.0, 1.0);
+   float fwd = pow(max(dot(rd, l), 0.0), 8.0) * 0.6;
+   vec3 E = u_sunE * sunT * vis;
+-  vec3 col = E * 0.82 / PI * (wrap * (0.75 + 0.25 * c) + fwd);
++  vec3 col = E * (u_try.x > 0.5 ? 0.9 : 0.82) / PI * (wrap * (0.75 + 0.25 * c) + fwd);
+   col += (u_atmo > 0.5 ? u_sunE * multiScat(r, mu) * PI * 0.5 * vis : vec3(0.0));
+   col += vec3(0.85) / PI * u_sunE * u_fill * 0.6;
+   return col;
+@@ -1164,6 +1187,7 @@ void main() {
+   // (D1001) Beside the colour, for the eye's meter: how bright what is lit here is (the sky's own stars left out),
+   // 1,024 times over so that the dark keeps its figures.
+   float lit = max(dot(col - T * g_sky, vec3(0.2126, 0.7152, 0.0722)), 0.0);
++  if (u_try.x > 0.5) lit *= 1.0 - smoothstep(0.970, 0.9962, dot(rd, normalize(u_sC)));
+ #ifdef HEAT
+   // (D1008) The eye before glowing ground takes its light as a day's, not as the dark's (light.ts glowSeen): the
+   // meter is told less of a dot's light by the glow's share of it (the glow through the air, and about half of what
+@@ -1336,7 +1360,22 @@ vec3 punchy(vec3 x) {   // a contrasty filmic curve (Narkowicz's fit of the ACES
+ }
+ vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+ float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+-vec3 graded(vec3 c) { c *= u_exposure; return u_curve == 1 ? punchy(c) : agx(c); }
++uniform vec4 u_film;   // how much light is white, where the dark falls to black, how softly the brightest is held, how strong the colours
++vec3 photo(vec3 c) {
++  const mat3 inset = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
++                          0.0784335999999992, 0.878468636469772, 0.0784336,
++                          0.0792237451477643, 0.0791661274605434, 0.879142973793104);
++  const mat3 outset = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438,
++                           -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
++                           -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
++  c = max(inset * c, vec3(1e-10));
++  vec3 u = pow(c * u_film.x, vec3(0.7));
++  u *= c / (c + u_film.y) / pow(1.0 + pow(u, vec3(u_film.z)), vec3(1.0 / u_film.z));
++  float luma = dot(u, vec3(0.2126, 0.7152, 0.0722));
++  u = clamp(outset * (luma + u_film.w * (u - luma)), 0.0, 1.0);
++  return mix(u / 12.92, pow((u + 0.055) / 1.055, vec3(2.4)), step(0.04045, u));
++}
++vec3 graded(vec3 c) { if (u_curve == 9) return c; c *= u_exposure; return u_curve == 2 ? photo(c) : u_curve == 1 ? punchy(c) : agx(c); }
+ // (D1001) What a lens, or the eye, makes of a light far brighter than the picture holds, in proportion to the star's
+ // light as shown: a burnt-out core round its disc that falls off fast, a soft veil far around it, and six thin streaks.
+ vec3 glare(vec2 p) {
+@@ -1378,6 +1417,7 @@ void main() {
+     }
+     c = acc / float(n * n);
+   }
++  if (u_curve == 9) { o = vec4(c, 1.0); return; }
+   vec2 v = p / u_outRes - 0.5;
+   c *= 1.0 - u_vignette * dot(v, v) * 1.6;
+   vec3 s = toSRGB(c);
+diff --git b/src/globe3d/try.ts b/src/globe3d/try.ts
+new file mode 100644
+index 0000000..714dab6
+--- /dev/null
++++ b/src/globe3d/try.ts
+@@ -0,0 +1,8 @@
++// (Trial, not in the app.) The parts of the light study and their switches: globalThis.__try = { part: value }.
++export interface Try { sky: number; undo: number; film: number; k: number; n: number; toe: number; sat: number; bloom: number; night: number; aim: number; lamp: number }
++const NOW: Try = { sky: 1, undo: 1, film: 1, k: 1.8, n: 2.4, toe: 0.008, sat: 1.1, bloom: 0.35, night: 2.2, aim: 0.2, lamp: 0 };
++export const T = (): Try => ({ ...NOW, ...((globalThis as unknown as { __try?: Partial<Try> }).__try ?? {}) });
++/** The looks lit by a lamp (the map as drawn, the atlas, glass): as they are in the app unless asked. */
++export const lampLook = (ovMode: number): boolean => ovMode === 1 || ovMode === 4 || ovMode === 5;
++/** The map as drawn, asked to go through the new film too (the atlas and glass stay as they are). */
++export const plainLamp = (ovMode: number): boolean => ovMode === 1 || ovMode === 4 || (ovMode === 5 && !T().lamp);
+diff --git a/src/globe3d/worlds.ts b/src/globe3d/worlds.ts
+index 6951f3e..4e016cb 100644
+--- a/src/globe3d/worlds.ts
++++ b/src/globe3d/worlds.ts
+@@ -114,14 +114,14 @@ export const EARTH: World = {
+ /** The planets (radii: the IAU's mean; gravity: NASA's fact sheets; air as the concept drew them, D443). */
+ export const PLANETS: World[] = [
+   planet('mercury', 'Mercury', 2439.7, 3.7, null, 5.5),
+-  planet('venus', 'Venus', 6051.8, 8.87, { k: 1.5, dust: 6, H: 15, top: 120, haze: [1.0, 0.9, 0.7], hazeAbs: [0.4, 0.8, 2.0], g: 0.75, ozone: 0 }, 3.2),
++  planet('venus', 'Venus', 6051.8, 8.87, { k: 1.5, dust: 6, H: 15, top: 120, haze: [1.0, 0.9, 0.7], hazeAbs: [0.4, 0.8, 2.0], g: 0.75, ozone: 0 }, 5.5),
+   planet('mars', 'Mars', 3389.5, 3.71, { k: 0.02, dust: 2.2, H: 11, top: 90, haze: [1.0, 0.62, 0.38], hazeAbs: [0.5, 1.4, 3.0], g: 0.65, ozone: 0 }, 5.5),
+-  planet('jupiter', 'Jupiter', 69911, 24.79, { k: 0.12, dust: 0.2, H: 27, top: 600, ozone: 0 }, 3.6, { saturation: 1.15 }),
+-  planet('saturn', 'Saturn', 58232, 10.44, { k: 0.1, dust: 0.2, H: 60, top: 700, ozone: 0 }, 3.8, {
++  planet('jupiter', 'Jupiter', 69911, 24.79, { k: 0.12, dust: 0.2, H: 27, top: 600, ozone: 0 }, 5.5, { saturation: 1 }),
++  planet('saturn', 'Saturn', 58232, 10.44, { k: 0.1, dust: 0.2, H: 60, top: 700, ozone: 0 }, 5.5, {
+     ring: { inner: 1.24, outer: 2.27, opacity: 0.95, picture: `${SOLAR}2k_saturn_ring_alpha.png`, color: [0.85, 0.78, 0.66] },
+   }),
+-  planet('uranus', 'Uranus', 25362, 8.87, { k: 0.1, dust: 0.3, H: 28, top: 400, ozone: 0 }, 4),
+-  planet('neptune', 'Neptune', 24622, 11.15, { k: 0.1, dust: 0.3, H: 20, top: 400, ozone: 0 }, 4),
++  planet('uranus', 'Uranus', 25362, 8.87, { k: 0.1, dust: 0.3, H: 28, top: 400, ozone: 0 }, 5.5),
++  planet('neptune', 'Neptune', 24622, 11.15, { k: 0.1, dust: 0.3, H: 20, top: 400, ozone: 0 }, 5.5),
+ ];
+ 
+ export const WORLDS: World[] = [EARTH, ...PLANETS];

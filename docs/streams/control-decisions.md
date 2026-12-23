@@ -74,6 +74,11 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   light must rise with it. What is left is the light itself: the desert as bright as thick cloud (0.92; NASA's 0.33), a blue veil
   over land. Not built: a prepared trial asked for, for the main session to judge **before** step 3, whose pictures go
   through the same curve.
+  **The trial** (D1019; 03:45 UTC; its sheet, `docs/research/globe/overhaul/step3/light.jpg`, looked at row by row): clearly better by day,
+  beside NASA's picture of the same minute nearly the same; "Your map" much nearer the map; the night as today. It found
+  three plain faults beside the curve; the first (the ground counts its own light as the sky's) read in the code here: so it
+  is. To be better before it goes in: the day's edge (the photographs have orange under the blue, the trial hardly any, and
+  the Sun a larger white blob than today), a dry world's lemon sand. Shown to the user, whose choice it is; nothing built before.
 - **For Map Studio, on Thursday, seen on the way** (old faults, nothing built): a quick barren moon and a quick gas giant have
   blue rivers on their flat maps (`climateOf` knows both as `barren`); a quick frozen world is white by its palette but, by its
   climate, bare land within 30 degrees of its equator ("Photo", the satellite colours).
@@ -81,6 +86,9 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   heat of a planet with its seas still in place. An Earth-like planet at 0.6 to 0.9 of the Earth's distance, dry and at 61 to
   0 degrees, counts as rock baked dry (1,729 to 1,362 degrees): no satellite colours, lava's tints as it opens. The way
   out: `asItIsNow` (D1017). Asked of the session that made them.
+  **Mended** (D4019, joined at `29b78184`, 04:00 UTC; 2,233 of 2,233 by its count; its sheet looked at): deserts now, grey as they
+  open. **Found by it, on every planet**: once the land in detail is made, "Colouring the land in detail… 85 %" stays under the
+  map until the project is opened again (`endColouring` compares the settings' object, made anew each time). Its mend asked for.
 - **Star maps, L4, Deep space in 3D** (D6013; 22 December, 23:30 UTC; its pictures beside the design, both maps' views, the
   flight). Very good, nothing goes back. By its own word: speed on a real card not measured; low down the foremost veils
   softer and bluer than the design's; shots, exports and posters still draw plain space with dots (L5, for the main session).

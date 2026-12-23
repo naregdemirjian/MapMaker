@@ -3,6 +3,37 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4019. Satellite colours: a planet whose seas have boiled away is coloured as the dry world it is (23 December 2026)
+
+**Why.** The Globe area's note, by the control room. `ownRock` (D4016) and `tintsMeanwhile` (D4018) read the model's first
+balance, which leaves the seas in place whatever the heat. An Earth-like planet at 0.6, 0.7, 0.8, 0.9 of the Earth's distance
+is dry and at 61, 37, 17, 0 °C; there it came out at 1,729 to 1,362. So it counted as rock baked dry: no satellite colours,
+and red-hot tints as it opened.
+
+**What** (`src/ui/mapcolour-source.ts`; tested). Both rules read the planet as it is now: `asItIsNow` (D1017), moved beside
+the laws it reads (`src/planet/model/physics.ts`); the Globe area's `src/ui/globe-paint.ts` hands it on as before. Looking
+showed two things more:
+
+- **Baked rock from 70 °C where no sea stands** (100, as before, where one does). By the planet's own law ground is
+  scorched from 100 °C in its warmest month (D259), and dry land swings some 30 °C over the year. At 0.5 (93 °C) that is
+  92 % of the ground: with the plain mend that world went from dark rock to sand.
+- **Without seas nothing grows**, whatever plants its settings have (its climate has no rain at all): such a world opens
+  in grey, as the airless ones do, and not in an Earth's greens.
+
+**Measured.** 16,320 settings, before and now: where seas stand no world's colours change; airless ones no longer open
+green. 212 dry worlds get the satellite colours. Worlds given no water, at 70 to 100 °C, now keep their rock too.
+
+**Seen** in the app, before and now: five dry worlds as they open and coloured, far and near, 0.8 with its land in detail
+too (`pictures/planets-2/sheet-dry-worlds.jpg`). Sand where it is warm, grey-brown where it is cold. Lava, scorched,
+airless, frozen, desert, hothouse and the Earth-like kind, in both looks, opening and coloured: 28 pictures the same to the
+last point. On the globe the world at 0.8 turns from rock to sand with its map; at 0.5, where the globe asks the same rule
+(`bareGround`), hardly a difference shows (10 of 255 at most).
+
+**Tried, not kept**: the desert's tints for the opening. A dry world's heights count from its deepest floor, so its old
+continents came out white as snow.
+
+**Left**: on the area's page, for the main session.
+
 ### D4018. A look on its way: the map keeps the one it had (22 December 2026)
 
 **Why.** Seen while looking at D4017. On choosing the satellite colours the map fell back to its heights' tints: 1.3 s on

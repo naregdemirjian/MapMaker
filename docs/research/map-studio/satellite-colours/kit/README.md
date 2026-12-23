@@ -193,6 +193,11 @@ python3 -I $K/planet_sheets.py $W/now23 $W/before23 docs/research/map-studio/sat
 project; every drawing noted, the first land photographed (`sheet-opening.jpg`: the app before and now, `PRESET=inactive`
 and `frozen`).
 
+A planet at another distance from its star (D4019): `PRESET=earthlike@0.8` for `opening.e2e.ts` and `planet-close.e2e.ts`,
+`PRESETS=earthlike@0.8,earthlike@0.9` for `planets.e2e.ts`. `planet-close.e2e.ts` waits for the whole planet's picture in
+the satellite colours: a world that keeps its own rock's never gets one, so `WHOLE=0` there (so too on the app before
+D4019). `sheet-dry-worlds.jpg`: the app before and now, as it opens, coloured, nearer.
+
 - Two runs of `planet-close.e2e.ts` at once need an address each (`PORT=4471` for the second): without it both
   browsers open the one app, and one planet is photographed under the other's name.
 

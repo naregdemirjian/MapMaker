@@ -3,6 +3,63 @@
 Prepared on 23 December 2026 by step 2's session. **Nothing of it is in the app.** For the main session (from Thursday
 24 December): start from here. The plan's own lines: `../PLAN.md`, ideas 9 to 14 and "For the sub-sessions" 3.
 
+## 0. First: the light itself (to be judged before step 3)
+
+The control room found that the whole globe, the real Earth too, is paler than photographs (its D12003). This is the check of
+that and a proposal, in the two rounds allowed (the second corrected on the way: the eye, the planets' exposure, hot worlds'
+halo). **A trial: nothing of it is in the app** (D1019).
+
+![Today, the proposal, what to judge by](light.jpg)
+
+**Verdict**: it is right. The film curve, the last step that turns light into a picture, is the largest cause, not the only one.
+The proposal is plainly better by day, on the planets, on a lava world and in "Your map"; at night the same. **To be better before
+it goes in** (the control room, D12003): the day's edge, a dry world's sand, the clouds from low orbit; all three below. Whether
+the user wants it, the control room has asked them.
+
+The same minute in NASA's picture and in the app (22 October 2015; red, green, blue of 255):
+
+| | today | proposal | NASA |
+|---|---|---|---|
+| the darkest twentieth: clear sea | 84 109 149 | 31 49 93 | 35 50 69 |
+| the Sahara in Libya | 209 193 177 | 160 135 118 | 149 130 108 |
+| the brightest twentieth: cloud | 205 200 197 | 187 189 193 | 193 196 194 |
+| the middle of the whole disc | 154 | 101 | 110 |
+
+| Cause | What it does today | In the proposal | |
+|---|---|---|---|
+| The film curve | shows differences between bright things at 0.4 to 0.9 of their size; NASA's way at 1.4 to 1.6 | a curve after [NASA's own](https://asdc.larc.nasa.gov/documents/dscovr/DSCOVR_EPIC_Geolocation_V02.pdf) (chapter 4), its end soft, its foot dark | taste |
+| The glow | lies over everything: a fifth of the picture's light | a third of it; a glowing world keeps all of its own | taste |
+| **The ground lights itself** | the sky's light on the ground holds the ground's own light too: some 18 times too strong in red, 4 in blue; every world with air | the sky's light alone | fault |
+| **The ground's picture is taken for plain light** | NASA brightened it to be looked at: the Sahara a quarter too bright, forests less than half as bright as they are | NASA's stretch undone | fault |
+| **Ozone's colour, the air's thickness** | takes a quarter of the red it should; the air a tenth too thick: the violet rim and day's edge | the measured numbers | fault |
+
+Not causes: the clouds are not too dim, and the light of the whole disc is near NASA's.
+
+It needs beside it: city lights, stars and airglow 2.2 times as strong; an eye that opens sooner at the day's edge and is not
+blinded by the Sun's own glare; one exposure for all planets.
+
+**"Your map"**: on the globe today its colours are off the map's own by 52 of 255 in the middle of the disc; through the new curve
+by 19 (one own planet with its look from space; the sheet's row; in the trial only when asked: `lamp: 1`).
+
+**Not right yet, or not known**
+- **The day's edge**: the blue is the photographs', but the orange under it is hardly there (thin and dim), and the Sun's white blob
+  is larger than today's. Where I would look first (not tried): the haze in the lowest kilometres, which throws its light
+  forward, so toward the camera at a sunrise; the eye, which opens there by two stops and makes the blob; and a view as narrow
+  as the photograph's before judging.
+- Own planets' ground is dark in "Photo" until step 3's clouds. **A dry world's sand comes out lemon yellow**: its map has it at
+  255 255 186 (the Sahara's: 193 160 117, its brightest 216 190 149), and `landInPlace` (globe-paint.ts) keeps all that is bright as snow.
+  In the app today it is pale cream. The map's colour is one of the planets' own textures (set aside by the user for now);
+  keeping it as snow is the globe's.
+- From low orbit the clouds are light grey where photographs have them white.
+- **Speed**: in this container, which draws in software, a frame while moving took 1.05, 1.07 and 0.89 times as long as today's (the
+  whole Earth, the station's height, straight down): the same within the noise. Not tried on a real graphics card.
+- Not looked at: eclipses, the Sun's face, "Your map" of other maps, the atlas, glass.
+
+**If it is wanted**: the three faults first, each alone with a picture; then film, glow, night and eye together; then "Your map".
+Six of the globe's 85 tests hold numbers it changes (the frames' fingerprints, the eye, the air, the glow), and the settings of
+D1001 to D1011 were made by eye through today's curve: look at the Sun, the corona and hot worlds again. To see it:
+`../kit/README.md`, "The light's trial".
+
 ## 1. What the user would see
 
 Own planets with their own weather: storms where their storms run, rain clouds where their rain falls, clear skies over

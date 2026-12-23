@@ -1,7 +1,8 @@
 // What a simulated planet's map shows before its colours are there (Map Studio, D4018): on changing between the app's
 // own look and the satellite colours, every drawing noted; and on opening its project, with a picture of the first
 // land shown. Copy it to e2e/_opening.e2e.ts (never committed there) and run it from the repository's folder, after a
-// build:  PRESET=inactive OUT=<scratch folder>/opening node --disable-warning=ExperimentalWarning e2e/_opening.e2e.ts
+// build (PRESET=earthlike@0.8: at another distance from its star, D4019; LAST=satellite: opened in the app's own look):
+//   PRESET=inactive OUT=<scratch folder>/opening node --disable-warning=ExperimentalWarning e2e/_opening.e2e.ts
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Harness } from './harness.ts';
@@ -14,7 +15,8 @@ try {
     await page.getByTestId('project-new').click(); await page.getByTestId('project-name').fill('Opening'); await page.getByTestId('project-create').click();
     await page.getByTestId('new-map-earth').check(); await page.getByTestId('new-map-create').click(); await page.getByTestId('studio-history').click(); await page.getByTestId('map-canvas').waitFor();
     await page.evaluate((preset) => {
-      const m = (window as any).__mapmaker, s = m.store, id = s.execute((w: any) => m.bench.commands.createSimPlanet(w, 'Planet', m.bench.planet.newDefinition(preset, 11)));
+      const m = (window as any).__mapmaker, s = m.store, [kind, au] = preset.split('@'), d = m.bench.planet.newDefinition(kind, 11);
+      const id = s.execute((w: any) => m.bench.commands.createSimPlanet(w, 'Planet', au ? { ...d, orbit: { ...d.orbit, semiMajorAu: Number(au) } } : d));
       s.set({ spaceId: id, layerId: s.world.all('layer').find((l: any) => l.space_id === id)?.id ?? '', selection: null });
     }, PRESET);
     await page.getByTestId('relief-make').waitFor({ timeout: 3_600_000 });

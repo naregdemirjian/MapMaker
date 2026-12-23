@@ -3,6 +3,26 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1019. Why the globe is paler than photographs: a study and a proposal, nothing built (23 December 2026)
+
+**Why.** The control room held the app's Earth beside NASA's: clear sea 89 108 141 against 34 48 65 (D12003), and asked for a
+check of the cause and one proposal, in two rounds, outside the app, to be judged before step 3.
+
+**What was found** (the light before the last step read out as numbers, at the moments of three of NASA's pictures). The film
+curve is the largest cause; the glow over everything the next. Three are plain faults: the ground under air lights itself (the
+table of the sky's light holds the ground's own), the ground's picture is read as plain light though NASA brightened it to be
+looked at, and ozone takes a quarter of the red it should (the violet edge). The clouds are not too dim.
+
+**The proposal**, drawn on the Earth, six real planets, six own ones: `docs/research/globe/overhaul/step3/light.jpg`; its text and what is
+open are section 0 of the brief beside it; the trial is `kit/light/trial.diff`. In numbers: clear sea 84 109 149 today, 31 49 93 in it, 35 50 69
+in NASA's; "Your map" off the map's own colours by 52 of 255 today, by 19 in it.
+
+**Round one, not kept**: the same mends with a curve that held bright things harder and night light three times as strong: the
+night sky grey, the Sun a hard white disc, the sunrise's arc dull.
+
+**Speed**: as today's within the noise (0.89 to 1.07 times, drawn in software). **Not known**: a real graphics card, eclipses, the
+Sun's face, other maps than one in "Your map".
+
 ### D1018. An own planet's ozone by its oxygen: no violet rim without it (23 December 2026)
 
 **Why.** Every own planet had the Earth's ozone, and the more the deeper its air: a violet rim round a Mars-like world, a

@@ -1,0 +1,41 @@
+diff --git a/src/globe3d/renderer.ts b/src/globe3d/renderer.ts
+index 31d85eb..1f65815 100644
+--- a/src/globe3d/renderer.ts
++++ b/src/globe3d/renderer.ts
+@@ -818,6 +818,15 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
+     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+     gl.viewport(0, 0, W, H);
+     gl.drawArrays(gl.TRIANGLES, 0, 3);
++    const G = globalThis as unknown as { __keepLight?: number; __light?: unknown };
++    if (G.__keepLight === W * 100000 + H) {
++      gl.activeTexture(gl.TEXTURE0 + 15); const t = this.target(W, H, gl.RGBA16F), px = new Float32Array(W * H * 4);
++      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, W, H); gl.uniform1i(F.u('u_curve'), 9);
++      gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, px); gl.bindTexture(gl.TEXTURE_2D, null); const err = gl.getError(); if (err) console.log('light: GL error ' + err); this.freeTarget(t);
++      const c3 = new Float32Array(W * H * 3); for (let i = 0; i < W * H; i++) { c3[3 * i] = px[4 * i]; c3[3 * i + 1] = px[4 * i + 1]; c3[3 * i + 2] = px[4 * i + 2]; }
++      G.__light = { W, H, exposure: f.exposure, vignette: f.vignette, bloom: f.bloom, power: f.look.power, sat: f.look.sat, E: f.sun.E, gain: f.light?.gain, lights: f.look.lights, star: f.look.starGain, px: c3, frame: f };
++      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
++    }
+     this.endTiming(query);
+   }
+ 
+diff --git a/src/globe3d/shaders.ts b/src/globe3d/shaders.ts
+index 1174128..bf025fe 100644
+--- a/src/globe3d/shaders.ts
++++ b/src/globe3d/shaders.ts
+@@ -1336,7 +1336,7 @@ vec3 punchy(vec3 x) {   // a contrasty filmic curve (Narkowicz's fit of the ACES
+ }
+ vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+ float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+-vec3 graded(vec3 c) { c *= u_exposure; return u_curve == 1 ? punchy(c) : agx(c); }
++vec3 graded(vec3 c) { if (u_curve == 9) return c; c *= u_exposure; return u_curve == 1 ? punchy(c) : agx(c); }
+ // (D1001) What a lens, or the eye, makes of a light far brighter than the picture holds, in proportion to the star's
+ // light as shown: a burnt-out core round its disc that falls off fast, a soft veil far around it, and six thin streaks.
+ vec3 glare(vec2 p) {
+@@ -1378,6 +1378,7 @@ void main() {
+     }
+     c = acc / float(n * n);
+   }
++  if (u_curve == 9) { o = vec4(c, 1.0); return; }
+   vec2 v = p / u_outRes - 0.5;
+   c *= 1.0 - u_vignette * dot(v, v) * 1.6;
+   vec3 s = toSRGB(c);
