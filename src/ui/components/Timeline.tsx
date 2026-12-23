@@ -149,10 +149,11 @@ export function useHistoryPlayer(): void {
     let y = toApproxYear(store.time), prev = performance.now(), mine: Instant | null = null, raf = 0;
     // (D521, timeline-46) Played to the end of the history (its last event or change), not to the edge of the view;
     // the years slide along to keep the playhead in sight.
-    const hist = store.historyYears() ?? { start: store.timeline.start, end: store.timeline.end };
-    const last = Math.max(hist.end, store.timeline.start);
+    // (D687) Or over a stretch of it alone, a period.
+    const over = store.historyPlay.over, hist = over ?? store.historyYears() ?? { start: store.timeline.start, end: store.timeline.end };
+    const last = over ? over.end : Math.max(hist.end, store.timeline.start), first = () => (over ? over.start : Math.min(hist.start, store.timeline.start));
     // (From the beginning when playing at the end.)
-    if (y >= last - 1e-9) y = Math.min(hist.start, store.timeline.start);
+    if (y >= last - 1e-9) y = first();
     const tick = () => {
       const p = store.historyPlay;
       if (!p.on || store.mode !== 'world') return;
@@ -164,7 +165,7 @@ export function useHistoryPlayer(): void {
       const { start, end } = store.timeline;
       if (y >= last) {
         if (!p.loop) { store.set({ historyPlay: { ...p, on: false } }); store.setTime(dayOf(fromApproxYear(last))); return; }
-        y = Math.min(hist.start, start);
+        y = first();
       }
       if (y > end || y < start) { const len = end - start; store.set({ timeline: { start: y - len * 0.1, end: y + len * 0.9 } }); }
       const t = fromApproxYear(y);
@@ -173,7 +174,8 @@ export function useHistoryPlayer(): void {
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(raf); };
+    // (Stopped, it is all of history that is played on.)
+    return () => { cancelAnimationFrame(raf); if (over) { const { over: _, ...play } = store.historyPlay; store.historyPlay = play; } };
   }, [s.historyPlay.on, s.mode]);
 }
 
@@ -202,8 +204,11 @@ export function storySpeed(): number | null {
     const a = toApproxYear(fromStore(e.start_day, e.start_ms)), b = e.end_day !== null ? toApproxYear(fromStore(e.end_day, e.end_ms ?? 0)) : a;
     lo = Math.min(lo, a); hi = Math.max(hi, b);
   }
-  if (!(hi > lo)) return null;
-  const want = (hi - lo) / 30;
+  return hi > lo ? speedFor(hi - lo) : null;
+}
+/** The speed of the list that plays so many years in about half a minute. */
+export function speedFor(years: number): number {
+  const want = years / 30;
   let best = HISTORY_SPEEDS[0].yps;
   for (const x of HISTORY_SPEEDS) if (Math.abs(Math.log(x.yps / want)) < Math.abs(Math.log(best / want))) best = x.yps;
   return best;

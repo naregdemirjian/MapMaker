@@ -25,7 +25,7 @@ export function NameInPlace({ value, onRename, testId, focusKey = 0, title = 'It
 }
 
 /** (looks-20) The colour square beside a thing's name: one click picks its colour there (kept when the picker closes). */
-export function ColourSquare({ color, onPick, testId }: { color: string; onPick: (c: string) => void; testId?: string }) {
+export function ColourSquare({ color, onPick, testId, other }: { color: string; onPick: (c: string) => void; testId?: string; /** (D687) Beside a row of colours to choose: any other one. */ other?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const pick = useRef(onPick);
   pick.current = onPick;
@@ -40,7 +40,8 @@ export function ColourSquare({ color, onPick, testId }: { color: string; onPick:
   const [v, setV] = useState(hex);
   useEffect(() => setV(hex), [hex]);
   return (
-    <label className="swatch big swatch-pick" style={{ background: v === hex ? color : v }} title="Its colour: click to change it">
+    <label className={`swatch big swatch-pick${other ? ' other' : ''}`} style={other && v === hex ? undefined : { background: v === hex ? color : v }} title={other ? 'Another colour…' : 'Its colour: click to change it'}>
+      {other && <Icon name="plus" size={12} />}
       <input ref={input} type="color" value={v} onChange={(e) => setV(e.target.value)} data-testid={testId} />
     </label>
   );

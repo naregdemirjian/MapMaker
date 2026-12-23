@@ -81,7 +81,11 @@ export async function openExample(page, base, id) {
   await page.waitForFunction(() => !!window.__mapmaker);
   await page.getByTestId('pp-view-examples').click();
   await page.getByTestId(`example-${id}`).click();
-  await page.getByTestId('map-canvas').or(page.locator('.star-screen')).first().waitFor({ timeout: 240000 });
+  // (D683: a project with a story opens on its page; Continue goes on to the room it was left in.)
+  const go = page.getByTestId('home-continue'), map = page.getByTestId('map-canvas').or(page.locator('.star-screen'));
+  await go.or(map).first().waitFor({ timeout: 240000 });
+  if (await go.isVisible()) await go.click();
+  await map.first().waitFor({ timeout: 240000 });
   await wait(page, 4000);
 }
 

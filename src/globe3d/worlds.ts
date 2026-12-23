@@ -134,8 +134,8 @@ export interface InventedSpec {
   R: number; tiltDeg: number; dayHours: number; yearDays: number; au: number;
   /** Its day as long as its year: the same face always toward its star. */
   locked: boolean;
-  /** Its air: the pressure at the ground (bar), the gravity there (the Earth's 1) and the air's scale height (km). */
-  pressureBar: number; gravityEarth: number; scaleHeightKm: number;
+  /** Its air: the pressure at the ground (bar), the gravity there (the Earth's 1), the air's scale height (km) and (D1018) the oxygen in it (bar; left out: the Earth's). */
+  pressureBar: number; gravityEarth: number; scaleHeightKm: number; o2Bar?: number;
   /**
    * (D1001) Its star: its light (the Sun's 1) and temperature (kelvin), the light the planet gets from it (the
    * Earth's sunlight 1), the lot its face's fine shapes are drawn by, and (D1006) its mass (the Sun's 1; left out:
@@ -163,7 +163,7 @@ export function inventedWorld(s: InventedSpec): World {
     return iauAxes(90, 90 - tilt, Math.atan2(own[1], own[0]) / RAD);
   };
   return {
-    id: 'invented', name: s.name, R: s.R, gravity: 9.81 * Math.max(0.01, s.gravityEarth || 1), kind: 0, picture: null, ring: null, air: inventedAir(s.pressureBar, s.gravityEarth, s.scaleHeightKm),
+    id: 'invented', name: s.name, R: s.R, gravity: 9.81 * Math.max(0.01, s.gravityEarth || 1), kind: 0, picture: null, ring: null, air: inventedAir(s.pressureBar, s.gravityEarth, s.scaleHeightKm, s.o2Bar),
     exposure: 5.5, saturation: 1, moon: false,
     axes, sun: sunAt,
     // (D1001) Its star's size from its light and temperature (the model's own size for it disagrees with them, D1000).
@@ -172,13 +172,32 @@ export function inventedWorld(s: InventedSpec): World {
   };
 }
 
-/** (D447) The air of an invented planet from its pressure (bar), surface gravity (the Earth's 1) and scale height (km): the Earth's, as much more or less as the column of air above the ground. */
-export function inventedAir(pressureBar: number, gravityEarth = 1, scaleHeightKm = 8): AirSettings | null {
+/** The oxygen above the Earth's ground (bar). */
+const EARTH_O2 = 0.2122;
+/**
+ * (D1018) How much ozone stands over a planet (the Earth's 1), by its oxygen: a global model of the Earth's air with less oxygen
+ * (https://arxiv.org/pdf/2102.11675): 279 Dobson units at the Earth's, 169 at a tenth, 136 at a twentieth, 66 at a
+ * hundredth, 45 at half that, 18 at a thousandth; none a tenth further down (a guess, as is taking it by the oxygen's
+ * pressure, whatever the star).
+ */
+const OZONE: ReadonlyArray<readonly [number, number]> = [[-4, 0], [-3, 18], [-2.301, 45], [-2, 66], [-1.301, 136], [-1, 169], [0, 279]];
+export function ozoneOver(o2Bar: number): number {
+  const x = Math.log10(Math.max(1e-9, o2Bar) / EARTH_O2), i = OZONE.findIndex(([at]) => x < at);
+  if (i <= 0) return i === 0 ? 0 : 1;
+  const [a, p] = OZONE[i - 1], [b, q] = OZONE[i];
+  return (p + ((q - p) * (x - a)) / (b - a)) / 279;
+}
+/**
+ * (D447) The air of an invented planet from its pressure (bar), surface gravity (the Earth's 1), scale height (km) and
+ * oxygen (bar): the Earth's, as much more or less as the column of air above the ground; its ozone by its oxygen.
+ */
+export function inventedAir(pressureBar: number, gravityEarth = 1, scaleHeightKm = 8, o2Bar = EARTH_O2): AirSettings | null {
   if (!(pressureBar > 0.0005)) return null;
   const H = Math.max(2, Math.min(60, scaleHeightKm || 8));
   // (Light scattered grows with the air above each place: its pressure over its gravity.)
   const column = pressureBar / 1.013 / Math.max(0.05, gravityEarth || 1);
-  return { k: Math.min(40, (column * 8) / H), dust: Math.min(3, column), H, top: Math.max(60, 12 * H) };
+  // (The ozone layer stands as many times higher and deeper as the air is deep: as much thinner, for the same amount.)
+  return { k: Math.min(40, (column * 8) / H), dust: Math.min(3, column), H, top: Math.max(60, 12 * H), ozone: (ozoneOver(o2Bar) * 8) / H };
 }
 
 /** Where a world's Sun stands overhead (longitude, latitude in degrees) at Julian day `jdTT`. */

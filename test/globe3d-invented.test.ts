@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { airless, asItIsNow, bareGround, bareMap, isInventedMap, specOf, rampAt, forGlobe, globeLand, globeSea } from '../src/ui/globe-paint.ts';
 import { photoFirst } from '../src/ui/globe-heat.ts';
-import { inventedWorld, inventedAir, subSolarOn } from '../src/globe3d/worlds.ts';
+import { inventedWorld, inventedAir, ozoneOver, subSolarOn } from '../src/globe3d/worlds.ts';
 import { cleanSettings, cleanLooks, planetLookOf, presetsFor, hexLinear, EARTH_SKY, DEFAULT_SETTINGS, PLANET_LOOK_KEYS } from '../src/globe3d/settings.ts';
 import { air, EARTH_AIR } from '../src/globe3d/scene.ts';
 import { newDefinition, canonicalDefinition, definitionFromPreset, PRESETS, type PlanetDefinition, type PresetId } from '../src/planet/model/definition.ts';
@@ -202,7 +202,10 @@ test('an invented planet as a world: its seasons by its tilt, its day by its tur
 test("an invented planet's air: none when there is next to none, the Earth's like the Earth's, a thick one capped", () => {
   assert.equal(inventedAir(0), null);
   assert.equal(inventedAir(0.0004), null);
-  assert.deepEqual(inventedAir(1.013, 1, 8), { k: 1, dust: 1, H: 8, top: 96 });
+  assert.deepEqual(inventedAir(1.013, 1, 8), { k: 1, dust: 1, H: 8, top: 96, ozone: 1 });
+  // Its ozone: as much as its oxygen makes, however deep its air; none without oxygen.
+  assert.ok(Math.abs(inventedAir(1.013, 1, 16)!.ozone! - 0.5) < 1e-9 && inventedAir(92, 0.9, 15, 0)!.ozone === 0);
+  assert.ok(ozoneOver(0.2122) === 1 && ozoneOver(1) === 1 && Math.abs(ozoneOver(0.02122) - 169 / 279) < 1e-6 && ozoneOver(8e-6) === 0);
   const thin = inventedAir(0.006, 0.38, 11)!;
   assert.ok(thin.k! > 0.005 && thin.k! < 0.02 && thin.dust! < 0.02, JSON.stringify(thin));
   const thick = inventedAir(92, 0.9, 15)!;

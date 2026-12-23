@@ -9,6 +9,7 @@ import { fromStore, toApproxYear, type Instant } from '../../core-time/index.ts'
 import * as cmd from '../../domain/commands.ts';
 import { chapterTree, UNSORTED } from '../../domain/chapters.ts';
 import { eventFacts } from '../../domain/event-table.ts';
+import { period, periods } from '../../domain/periods.ts';
 import { typeColor } from '../../domain/event-types.ts';
 import { whenSays } from '../../domain/event-when.ts';
 import { chapterProgress, drawnTest } from '../../domain/status.ts';
@@ -23,6 +24,8 @@ import { nameWidth } from '../label-width.ts';
 import { useLand } from '../land.ts';
 import { lightChange } from '../lit-change.ts';
 import { eventsFrame } from '../page-facts.ts';
+import { newPeriodHere, newPeriodOver, periodsShown, seePeriod, showPeriods, zoomToPeriod } from '../period-acts.ts';
+import { boxClosedBy, useLanes } from '../period-draft.ts';
 import { useGuiding } from '../plan/guide.ts';
 import { asksMenu } from '../plan/map-hand.ts';
 import { PlanOnTimeline, usePlanRows } from '../plan/PlanOnTimeline.tsx';
@@ -34,6 +37,8 @@ import { VIEWER } from '../shell/dock.ts';
 import { store, useLive, type MenuItem } from '../store.ts';
 import { dateAt } from '../time/axis.ts';
 import { ChangeCard, eventSays, type CardSays } from '../time/ChangeCard.tsx';
+import { BAND, LOW_BAND } from '../time/period-bands.ts';
+import { bandDown, bandMenu, bandMove, bandOver, bandStops, bandTwice, bandUp } from '../time/period-hand.ts';
 import { spanOf, spans, yearsOf, type Span } from '../time/moves.ts';
 import { snap } from '../timeline-layout.ts';
 import { chooseEvent, eventsAfter, intoChapter, moveEvents, opensBoxes, pullEvent, renameEvent, stretchEvents } from './acts.ts';
@@ -46,6 +51,7 @@ import { splitsNow, STRIP } from './changes.ts';
 import { ChapterNames } from './ChapterNames.tsx';
 import { EventBoxes, type Boxed } from './EventBoxes.tsx';
 import { FilterThere, Head, useFound } from './Head.tsx';
+import { PeriodBand, PeriodsBehind, type BandHand } from './PeriodBand.tsx';
 import { inSight, paintGround, paintHeld, paintRows, paintYears, type Held, type ItemLook, type RowsView } from './paint-rows.ts';
 import { layRows, seen, xOf, yearsToFit, type Kept, type Scale } from './rows.ts';
 import { PLAIN, storyOf, type Chapter, type Item } from './story.ts';
@@ -53,15 +59,19 @@ import { WholeStory } from './WholeStory.tsx';
 
 type Years = { ys: number; ye: number };
 /** What the hand holds. */
-type Hold = { is: 'date' } | { is: 'plan' }
-  | { is: 'slide'; x: number; y: number; start: number; end: number; scroll: number; menu: boolean; far: boolean; on: On | null }
+type Hold = { is: 'date' } | { is: 'plan' } | { is: 'period' }
+  | { is: 'slide'; x: number; y: number; start: number; end: number; scroll: number; menu: boolean; far: boolean; on: On | null; /** Over which of its parts it began. */ over: Over }
   | { is: 'count'; x: number; y: number; ids: string[] }
   | { is: 'event'; id: string; mode: 'move' | 'start' | 'end'; x: number; y: number; row: string; from: Years; group: Span[]; after: Span[]; to: Map<string, Years> | null; at: number; across: boolean; into: string | null }
   | { is: 'box'; x0: number; y0: number; base: string[]; far: boolean }
   | { is: 'stretch'; side: 'start' | 'end'; x: number; a: number; b: number; items: Span[]; after: Span[]; to: number | null };
 
+type Over = 'periods' | 'years' | 'rows';
+
 /** (Pixels.) The toolbar, the whole story, the ruler; the small map's height at least; the line under the last row; the room kept free at the right. */
 const TOOLS = 44, WHOLE = 34, YEARS = 26, YEARS_LOW = 22, CORNER = 156, FOOT = 40, EDGE = 12;
+/** The lines of periods seen at once (more are scrolled to). */
+const LANES = 6;
 /** How far a press goes before it is a drag; how near a date is caught; how long the hands rest before the rows settle (ms). */
 const FAR = 4, CATCH = 7, REST = 160;
 const NONE: string[] = [];
@@ -84,7 +94,7 @@ export function StoryTime({ head, views }: { head?: ReactNode; views?: ReactNode
 
 function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside: number; head?: ReactNode; views?: ReactNode }) {
   const s = useLive(), world = s.world!, { on: plan } = useSides(), guided = useGuiding(), cal = calendarNow(), page = s.pageNow(), studio = page === 'timeline' && !s.onStarMap;
-  const root = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null), years = useRef<HTMLDivElement>(null), slider = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null), years = useRef<HTMLDivElement>(null), slider = useRef<HTMLDivElement>(null), band = useRef<HTMLDivElement>(null), bandHand = useRef<BandHand | null>(null);
   const ground = useRef<HTMLCanvasElement>(null), still = useRef<HTMLCanvasElement>(null), live = useRef<HTMLCanvasElement>(null), ruler = useRef<HTMLCanvasElement>(null);
   const full = studio && H >= 420 && W >= 700, corner = full && mapInCorner() && !cornerShut(), hold = useRef<Hold | null>(null);
   const [barH, setBarH] = useState(31), [moving, setMoving] = useState<Held | null>(null), [card, setCard] = useState<{ x: number; y: number; says: CardSays } | null>(null), [boxes, setBoxes] = useState<null | { of: Boxed; /** Where in the rows. */ y: number }>(null), [only, setOnly] = useState(false);
@@ -95,10 +105,12 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   // ---- the widths and heights
   const nameKey = full ? 'mapmaker.timeline.names' : 'mapmaker.timeline.heads', [ownNames, setOwnNames] = useState<Record<string, number>>({});
   const names = Math.min(W * 0.5, ownNames[nameKey] ?? kept(nameKey, 90, 480) ?? (full ? (W + aside < 1250 ? 220 : 300) : 190)), w = Math.max(80, W - names);
-  const branches = world.rows('branch').length > 0 && s.timelineBranchRow, stripOpen = STRIP.ticks + (branches ? STRIP.names : 0), top = full ? TOOLS + WHOLE : barH, yearsH = full ? YEARS : YEARS_LOW;
+  // (D687) The periods: as many lines as they need; none yet: one to draw the first on, where the small map leaves the room.
+  const size = full ? BAND : LOW_BAND, lanes = Math.min(useLanes() || (corner && periodsShown() ? 1 : 0), full ? LANES : H >= 300 ? 2 : H >= 200 ? 1 : 0), bandH = lanes * size.lane;
+  const branches = world.rows('branch').length > 0 && s.timelineBranchRow, stripOpen = STRIP.ticks + (branches ? STRIP.names : 0), top = bandH + (full ? TOOLS + WHOLE : barH), yearsH = full ? YEARS : YEARS_LOW;
   const short = H - top - yearsH - stripOpen < 60, open = !short && (studio ? s.collapsed.includes('tl:changes-open') : !s.collapsed.includes('tl:changes-shut')), stripH = open ? stripOpen : STRIP.shut;
   const toggle = () => store.toggleCollapsed(studio ? 'tl:changes-open' : 'tl:changes-shut');
-  const headH = full ? Math.max(corner ? CORNER : 0, TOOLS + WHOLE + YEARS) : barH + yearsH, wholeH = headH - TOOLS - YEARS, rowsH = Math.max(0, H - headH - stripH), low = !full && rowsH < 320, foot = full ? FOOT : 0;
+  const headH = full ? Math.max(corner ? CORNER : 0, TOOLS + WHOLE + bandH + YEARS) : barH + bandH + yearsH, wholeH = headH - TOOLS - bandH - YEARS, rowsH = Math.max(0, H - headH - stripH), low = !full && rowsH < 320, foot = full ? FOOT : 0;
 
   // ---- what there is
   const evKey = [world.serial, ...(['event', 'event_group', 'event_group_member', 'event_type', 'meta', 'branch', 'effect', 'feature', 'relation', 'entity'] as const).map((t) => world.tableRevision(t)), s.branch, s.spaceId, s.engine ? s.engine.revision : -1, cal.name].join('|');
@@ -166,7 +178,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [look]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const splits = useMemo(splitsNow, [evKey]), chapterSel = s.selection?.kind === 'chapter' ? s.selection.id : null;
+  const splits = useMemo(splitsNow, [evKey]), chapterSel = s.selection?.kind === 'chapter' ? s.selection.id : null, periodSel = s.selection?.kind === 'period' ? s.selection.id : null;
   const bands = useMemo(() => [...chosenSet].slice(0, 50).flatMap((id) => { const e = story.items.get(id); return e ? [{ a: e.ys, b: e.ye }] : []; }), [chosenSet, story]);
   const dpr = window.devicePixelRatio || 1, shift = Math.round(xOf(scale, start) * dpr) / dpr;
   const v = useMemo((): RowsView => ({ w, h: shownH, start, end, scale, shift, scroll: scrolled, laid, chapters: byChapter, items: story.items, look, colour, also, chapter: chapterSel, splits, bands }), [w, shownH, start, end, scale, shift, scrolled, laid, byChapter, story, look, colour, also, chapterSel, splits, bands]);
@@ -195,6 +207,9 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   const yearAt = (at: number) => start + at / px, timeAt = (y: number): Instant => dateAt(y, 1 / px), near = (y: number, e: { altKey: boolean }) => (s.timelineSnap && !e.altKey ? snap(y, snaps, CATCH / px) : y);
   const dateUnder = (at: number, e: { altKey: boolean }) => timeAt(near(yearAt(Math.max(0, Math.min(w, at))), e));
   const place = (e: { clientX: number; clientY: number }): [number, number] => { const r = area.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  /** Which part of it something is on; and the place on the band of periods. */
+  const partOf = (t: EventTarget | null): Over => (band.current?.contains(t as Node) ? 'periods' : years.current!.contains(t as Node) ? 'years' : 'rows');
+  const onBand = (e: { clientX: number; clientY: number }) => { const f = bandHand.current!.frame(); return [f, e.clientX - f.left, e.clientY - f.top] as const; };
   const isChosen = (id: string) => chosenSet.has(id), at = (px0: number, y: number): On => (y >= 0 && y < shownH ? whatAt(now.current, px0, y, isChosen) : { on: 'nothing', row: null });
   const show = (a: number, b: number) => { if (b - a >= 1e-12 && b - a <= 5e13) store.setLive({ timeline: { start: a, end: b } }); };
   const zoomBy = (f: number, on = w / 2) => { const { start: a, end: b } = store.timeline, len = Math.max(1e-12, Math.min(5e13, (b - a) * f)), mid = a + (on / w) * (b - a), na = mid - (on / w) * len; stir(); show(na, na + len); };
@@ -205,9 +220,9 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   const stretchSide = (at_: number): 'start' | 'end' | null => { if (!span || span.b - span.a < 1e-6) return null; const a = x(span.a), b = x(span.b); return at_ >= b - 14 && at_ <= b + 4 ? 'end' : at_ >= a - 4 && at_ <= a + 14 ? 'start' : null; };
 
   // ---- the hand (`byHand`: the event it chose here, which is in sight already)
-  const byHand = useRef<string | null>(null), cursor = (c: string) => { for (const el of [area.current!, years.current!]) if (el.style.cursor !== c) el.style.cursor = c; };
+  const byHand = useRef<string | null>(null), cursor = (c: string) => { for (const el of [area.current, years.current, band.current]) if (el && el.style.cursor !== c) el.style.cursor = c; };
   const quiet = () => { window.clearTimeout(waiting.current); setCard(null); lightChange(null); };
-  const drop = () => { hold.current = null; setMoving(null); };
+  const drop = () => { if (hold.current?.is === 'period') bandStops(); hold.current = null; setMoving(null); };
   /** (Over the rows, but no part of them.) */
   const OVER = '.on-map, .tl-add, .tl-start';
   // (D686) An event's boxes, open where it stands; a press beside them closes them, and does nothing more on an empty place.
@@ -215,18 +230,19 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   const write = (of: Boxed, y: number) => { quiet(); setBoxes({ of, y: y + scrolled }); };
   const intoAt = (y: number) => { const id = chapterAt(y); return id ? { id } : undefined; };
   function down(e: PointerEvent) {
-    const t = e.target as HTMLElement, onYears = years.current!.contains(t), [px0, y] = place(e), closed = e.timeStamp === pressed.current;
+    const t = e.target as HTMLElement, part = partOf(t), onYears = part === 'years', [px0, y] = place(e), closed = e.timeStamp === pressed.current || boxClosedBy(e);
     pressed.current = -1;
     if (t.closest(`button, input, .tl-scroll, ${OVER}`)) return;
-    if (closed && !planning() && !onYears && e.button === 0 && at(px0, y).on === 'nothing') return;
+    if (closed && !planning() && part === 'rows' && e.button === 0 && at(px0, y).on === 'nothing') return;
     e.currentTarget.setPointerCapture(e.pointerId);
     quiet();
-    if (planning()) { planDown(e, px0, y, onYears); return; }
-    const asks = asksMenu(e), hand = e.button === 0 && spaceHeld(), on = onYears ? null : at(px0, y), add = e.ctrlKey || e.metaKey;
+    if (planning()) { planDown(e, px0, y, part); return; }
+    const asks = asksMenu(e), hand = e.button === 0 && spaceHeld(), on = part === 'rows' ? at(px0, y) : null, add = e.ctrlKey || e.metaKey;
     if (hand) spaceUsed();
     // (D524, timeline-113) Shift on an event adds it to those chosen, as Ctrl does; Shift elsewhere drags the view.
     if (e.button === 0 && !asks && !hand && on?.on === 'event' && (add || e.shiftKey)) { store.pick('event', on.id, { ctrlKey: true }, []); return; }
-    if (e.button !== 0 || asks || hand || e.shiftKey) { hold.current = { is: 'slide', x: px0, y, start, end, scroll: scrolled, menu: asks, far: false, on }; return; }
+    if (e.button !== 0 || asks || hand || e.shiftKey) { hold.current = { is: 'slide', x: px0, y, start, end, scroll: scrolled, menu: asks, far: false, on, over: part }; return; }
+    if (part === 'periods') { const [f, bx, by] = onBand(e); hold.current = { is: 'period' }; bandDown(f, bx, by, e); return; }
     if (onYears) {
       const side = stretchSide(px0);
       if (side && span) { hold.current = { is: 'stretch', side, x: px0, a: span.a, b: span.b, items: spans(chosen), after: side === 'end' && s.timelineRipple ? eventsAfter(span.b, chosen) : [], to: null }; return; }
@@ -245,6 +261,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
     if (d?.is === 'plan' || (!d && planning())) { if (d) timeMove(planned, px0, y); planOver(px0, y); return; }
     if (!d) { if ((e.target as HTMLElement).closest(OVER)) leaves(); else over(e, px0, y); return; }
     if (d.is === 'date') store.setTime(dateUnder(px0, e), true);
+    else if (d.is === 'period') { if (bandHand.current) { const [f, bx, by] = onBand(e); cursor(bandMove(f, bx, by, e)); } }
     else if (d.is === 'slide') {
       if (!d.far && Math.hypot(px0 - d.x, y - d.y) < FAR) return;
       d.far = true; cursor('grabbing');
@@ -290,7 +307,8 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
     }
     if (!d) return;
     setMoving(null);
-    if (d.is === 'slide') { if (d.menu && !d.far) menuAt(e, px0, d.on); }
+    if (d.is === 'slide') { if (d.menu && !d.far) { if (d.over === 'periods' && bandHand.current) { const [f, bx, by] = onBand(e); bandMenu(e, f, bx, by); } else menuAt(e, px0, d.on, d.over); } }
+    else if (d.is === 'period') { if (bandHand.current) bandUp(onBand(e)[0]); else drop(); }
     else if (d.is === 'count') { if (Math.hypot(px0 - d.x, y - d.y) < FAR) listOf(e, d.ids); }
     else if (d.is === 'box') boxed(e, d, px0, y);
     else if (d.is === 'stretch') { if (d.to !== null) stretchEvents(d.items.map((i) => i.id), d.side, timeAt(d.to), d.after); }
@@ -313,7 +331,8 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
     // (D520, timeline-38) A drag over empty time that caught no event: a new event over the span dragged, offered.
     if (Math.abs(px0 - d.x0) < 6) return;
     const xa = Math.min(d.x0, px0), a = timeAt(yearAt(xa)), b = timeAt(yearAt(Math.max(d.x0, px0)));
-    openMenu(e, [{ label: `New event from ${cal.format(a, 'day')} to ${cal.format(b, 'day')}`, testId: 'timeline-new-span', run: () => { store.setTime(a); write({ start: a, end: b, into: intoAt(d.y0) }, d.y0); } }]);
+    openMenu(e, [{ label: `New event from ${cal.format(a, 'day')} to ${cal.format(b, 'day')}`, testId: 'timeline-new-span', run: () => { store.setTime(a); write({ start: a, end: b, into: intoAt(d.y0) }, d.y0); } },
+      { label: 'New period over it', testId: 'period-new-span', run: () => newPeriodOver(a, b) }]);
   }
   /** The chapter whose row is at a height (null: none, or the unsorted). */
   const chapterAt = (y: number): string | null => { const r = now.current.laid.rows.find((q) => y + scrolled >= q.y && y + scrolled < q.y + q.h); return r && r.id !== UNSORTED ? r.id : null; };
@@ -324,10 +343,12 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
     openMenu(e, [{ label: 'Zoom to them', testId: 'tl-count-zoom', run: closer }, 'divider',
       ...all.map((q): MenuItem => ({ label: q.name, note: whenSays(fromStore(q.e.start_day, q.e.start_ms), q.e.end_day === null ? null : fromStore(q.e.end_day, q.e.end_ms ?? 0), cal, q.e.precision, true), checked: isChosen(q.id) || undefined, testId: `tl-count-${q.name}`, run: () => chooseEvent(q.id) }))], `${all.length} events`);
   }
-  function menuAt(e: PointerEvent | MouseEvent, px0: number, on: On | null) {
+  function menuAt(e: PointerEvent | MouseEvent, px0: number, on: On | null, over: Over = 'rows') {
     const t = timeAt(yearAt(px0)), y = Math.min(shownH, place(e)[1]), here: MenuItem[] = [
       { label: `New event on ${cal.format(t, 'day')}`, testId: 'timeline-new-event', run: () => { store.setTime(t); write({ start: t, into: intoAt(y) }, y); } },
       { label: 'Go to the date clicked', run: () => store.setTime(t) },
+      // (D687) By the ruler, for a timeline with no line of periods to draw on.
+      ...(over === 'years' ? ['divider' as const, { label: 'New period from here on', testId: 'period-new', run: () => newPeriodHere('', t) }, ...(periods(world).length && !periodsShown() ? [{ label: 'Show the periods', testId: 'periods-show', run: () => showPeriods(true) }] : [])] : []),
     ];
     if (on?.on === 'count') { listOf(e, on.ids); return; }
     if (on?.on !== 'event') { openMenu(e, here); return; }
@@ -343,7 +364,9 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   function twice(e: MouseEvent) {
     const t = e.target as HTMLElement, [px0, y] = place(e);
     if (planning() || t.closest(`button, input, .tl-scroll, ${OVER}`)) return;
-    if (years.current!.contains(t)) { fitYears(); return; }
+    const part = partOf(t);
+    if (part === 'periods') { const [f, bx, by] = onBand(e); bandTwice(f, bx, by); return; }
+    if (part === 'years') { fitYears(); return; }
     const on = at(px0, y);
     if (on.on === 'count') return;
     // (D520, timeline-56, D686) An event: its name, its dates and its chapter ready for typing over its card.
@@ -368,7 +391,16 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   // ---- pointed at: the event's places on the small map, and what it changed on a card
   const waiting = useRef(0), pointedKey = useRef(''), [wanted, setWanted] = useState(false), land = useLand(wanted), landNow = useRef(land);
   landNow.current = land;
-  function over(e: { clientX: number; clientY: number }, px0: number, y: number) {
+  function over(e: { clientX: number; clientY: number; target?: EventTarget | null }, px0: number, y: number) {
+    const r = bandH ? band.current?.getBoundingClientRect() : undefined, onPeriods = !!r && !!bandHand.current && e.clientY >= r.top && e.clientY < r.bottom && px0 >= 0;
+    if (onPeriods) {
+      const [f, bx, by] = onBand(e), q = bandOver(f, bx, by);
+      if (pointedKey.current || pointed.current) leaves();
+      cursor(q.cursor); bandHand.current!.point(q.id);
+      if (band.current!.title !== q.says) band.current!.title = q.says;
+      return;
+    }
+    bandHand.current?.point(null);
     const onYears = y < 0, on = onYears ? null : at(px0, y), event = on?.on === 'event' ? on : null, side = onYears ? stretchSide(px0) : null;
     cursor(side || event?.side ? 'ew-resize' : event ? 'grab' : on?.on === 'count' ? 'pointer' : 'default');
     pointed.current = event ? { id: event.id, ch: event.row.id } : null;
@@ -386,15 +418,15 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
       lightChange(says?.lit ?? null);
     }, card ? 0 : 350);
   }
-  const leaves = () => { pointedKey.current = ''; pointed.current = null; quiet(); paint(); if (store.timelineHover) store.set({ timelineHover: null }); };
+  const leaves = () => { bandHand.current?.point(null); pointedKey.current = ''; pointed.current = null; quiet(); paint(); if (store.timelineHover) store.set({ timelineHover: null }); };
   useEffect(() => () => { window.clearTimeout(waiting.current); lightChange(null); if (store.timelineHover) store.set({ timelineHover: null }); }, []);
 
   // ---- in Plan (D666, D669): the events rest; the left button plans, the ruler is the date
-  function planDown(e: PointerEvent, px0: number, y: number, onYears: boolean) {
-    if (e.button === 0 && onYears) { hold.current = { is: 'date' }; store.setTime(dateUnder(px0, e)); return; }
+  function planDown(e: PointerEvent, px0: number, y: number, part: Over) {
+    if (e.button === 0 && part !== 'rows') { hold.current = { is: 'date' }; store.setTime(dateUnder(px0, e)); return; }
     const hand = e.button === 0 && spaceHeld(), asks = asksMenu(e);
     if (hand) spaceUsed();
-    if (e.button !== 0 || asks || hand || e.shiftKey) { hold.current = { is: 'slide', x: px0, y, start, end, scroll: scrolled, menu: asks && !onYears, far: false, on: null }; return; }
+    if (e.button !== 0 || asks || hand || e.shiftKey) { hold.current = { is: 'slide', x: px0, y, start, end, scroll: scrolled, menu: asks && part === 'rows', far: false, on: null, over: part }; return; }
     hold.current = { is: 'plan' };
     timeDown(planned, px0, y, underPlan(px0, y)?.click ?? null);
   }
@@ -423,7 +455,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
       if (way !== 'pinch') quiet();
       if (px0 < 0 && way !== 'pinch') scrollBy(dy);
       else if (way === 'pinch') zoomBy(zoomFactor(dy, 100), px0);
-      else if (way === 'ctrl' || way === 'alt') scrollBy(dy);
+      else if (way === 'ctrl' || way === 'alt') { const lines = t.closest('.tl-periods-in'); if (lines) lines.scrollTop += dy; else scrollBy(dy); }
       else if (way === 'shift') along(dx || dy);
       else if (way === 'move') { if (dx) along(dx); if (dy && touchpadOn()) scrollBy(dy); }
       else zoomBy(Math.exp(dy / 300), t.closest('.tl-whole') ? w / 2 : px0);
@@ -442,9 +474,10 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
     const esc = (e: KeyboardEvent) => { const d = hold.current; if (e.key !== 'Escape' || !d || d.is === 'date' || d.is === 'plan' || d.is === 'slide') return; e.preventDefault(); e.stopPropagation(); drop(); };
     // (D521, timeline-54, -67) On the Timeline page: F the chosen in view, Home all of it. (F2: `App.tsx`.)
     const key = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null, evs = store.chosen('event');
+      const t = e.target as HTMLElement | null, evs = store.chosen('event'), sel = store.selection, p = sel?.kind === 'period' ? period(store.world!, sel.id) : null;
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || store.pageNow() !== 'timeline' || store.timelineView !== 'tracks' || t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
       if (e.key.toLowerCase() === 'f' && !e.shiftKey && evs.length) { e.preventDefault(); store.zoomTimelineTo(evs); }
+      else if (e.key.toLowerCase() === 'f' && !e.shiftKey && p) { e.preventDefault(); zoomToPeriod(p); }
       else if (e.key === 'Home') { e.preventDefault(); fitYears(); }
     };
     window.addEventListener('keydown', esc, true); window.addEventListener('keydown', key);
@@ -491,6 +524,16 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { const here = byHand.current === one; byHand.current = null; seeIt(one, here); }, [one, aside]);
+  // (D687) A period chosen: its name in sight, and out from under that column; only as far as it needs.
+  useEffect(() => {
+    const p = periodSel ? period(world, periodSel) : null;
+    if (!p || hold.current) return;
+    const t = store.timeline, per = w / (t.end - t.start), a = (toApproxYear(p.start) - t.start) * per, b = (toApproxYear(p.end) - t.start) * per, least = Math.min(w / 2, Math.max(120, b - a));
+    if (a > 1.5 * w || b < -0.5 * w) { seePeriod(p); return; }
+    const by = a > w - 60 ? a + least + EDGE - w : b < 60 ? b - least - EDGE : 0;
+    if (by) { const to = { start: t.start + by / per, end: t.end + by / per }; if (covered.current && same(covered.current.now, t)) covered.current.now = to; stir(); store.yearsStill(to); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periodSel, aside]);
   // (Added by typing: one is brought into sight, several with their years.)
   useEffect(() => {
     if (fresh.length < 2) { seeIt(fresh[0] ?? null, false); return; }
@@ -505,6 +548,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   // (Where everything lies, for whoever asks from outside: the tests.)
   store.timelineLaid = {
     top: -scrolled, span: span ? [x(span.a), x(span.b)] : null,
+    get periods() { const f = bandHand.current?.frame(); return f ? f.band.list.map((q) => ({ id: q.p.id, says: q.says, x0: f.left + q.a, x1: f.left + q.b, y: f.top + q.lane * f.band.size.lane, h: f.band.size.lane })) : []; },
     get tracks() { return v.laid.rows.map((r) => ({ id: r.id, y: r.y, height: r.h, folded: r.look === 'shut', line: r.line, look: r.look, bars: r.look === 'away' ? [] : (byChapter.get(r.id)?.events ?? []).map((e) => ({ ids: [e.id], x0: xOf(scale, e.ys) - shift, x1: xOf(scale, e.ye) - shift })) })); },
   };
 
@@ -515,15 +559,18 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   const boxed_ = !boxes ? { x: 0, y: 0 } : (() => { const id = boxes.of.id, p = id ? placeOf(v, id) : null; return p ? { x: p.a, y: p.y0 - scrolled + 20 } : { x: boxes.of.id === undefined ? x(toApproxYear(boxes.of.start)) : w / 2, y: boxes.y - scrolled }; })();
   const says = cal.format(s.time, 'day'), nx = Math.round(x(nowYear)), inside = nx >= -1 && nx <= w + 1, cmp = s.compare.on && s.mode === 'world' && !s.compare.same ? Math.round(x(toApproxYear(s.compare.time))) : null, plate = nameWidth(says, 12, 600) + 16;
   const bring = () => { const len = end - start; store.set({ timeline: { start: nowYear - len / 3, end: nowYear + (2 * len) / 3 } }); };
-  const areas = full ? (corner ? '"corner bar" "corner whole" "corner years" "names rows" "strip strip"' : '"bar bar" "blank whole" "blank years" "names rows" "strip strip"') : '"bar bar" "blank years" "names rows" "strip strip"';
-  const sig = [evKey, shownKey, chapterSel, chapter].join('|');
+  const areas = full ? (corner ? '"corner bar" "corner whole" "corner periods" "corner years" "names rows" "strip strip"' : '"bar bar" "blank whole" "blank periods" "blank years" "names rows" "strip strip"') : '"bar bar" "blank periods" "blank years" "names rows" "strip strip"';
+  const sig = [evKey, shownKey, chapterSel, chapter].join('|'), places = useMemo(() => laid.rows.map((r) => ({ id: r.id, y: r.y - scrolled, h: r.h })), [laid, scrolled]);
   const hands = { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: () => { drop(); timeStops(); }, onPointerLeave: () => { if (!hold.current) leaves(); if (planning()) timeLeaves(); }, onDoubleClick: twice, onContextMenu: (e: MouseEvent) => { if (!(e.target as HTMLElement).closest('input')) e.preventDefault(); }, onMouseDown: (e: MouseEvent) => { if (planning()) e.preventDefault(); /* (The cursor stays in the note.) */ } };
   return (
-    <div className={`tl-page${full ? ' full' : ''}${low ? ' low' : ''}`} ref={root} style={{ gridTemplateAreas: areas, gridTemplateColumns: `${names}px minmax(0, 1fr)`, gridTemplateRows: full ? `${TOOLS}px ${wholeH}px ${yearsH}px minmax(0, 1fr) ${stripH}px` : `auto ${yearsH}px minmax(0, 1fr) ${stripH}px` }}>
+    <div className={`tl-page${full ? ' full' : ''}${low ? ' low' : ''}`} ref={root} style={{ gridTemplateAreas: areas, gridTemplateColumns: `${names}px minmax(0, 1fr)`, gridTemplateRows: full ? `${TOOLS}px ${wholeH}px ${bandH}px ${yearsH}px minmax(0, 1fr) ${stripH}px` : `auto ${bandH}px ${yearsH}px minmax(0, 1fr) ${stripH}px` }}>
       <div className="tl-bar" ref={bar}><Head full={full} head={head} views={views} events={whole.items.size} span={whole.span} found={found} only={only} setOnly={setOnly} add={writeHere} zoom={(f) => zoomBy(f)} strip={{ open, short, toggle }} /></div>
       {corner ? <div className="tl-corner"><PanelSlot id={VIEWER} rests="" /><button className="icon-only small tl-corner-fold plan-away" onClick={() => store.shutGroup(VIEWER, true)} title="Put the small map away (the Window menu brings it back too)" aria-label="Put the small map away" data-testid="corner-fold"><Icon name="close" size={12} /></button></div>
         : <div className="tl-blank" data-looks="">{full && mapInCorner() && <button className="link" onClick={() => store.shutGroup(VIEWER, false)} data-testid="corner-open">Show the small map</button>}</div>}
       {full && <div className="tl-whole-room">{whole.span && whole.span.to > whole.span.from && <WholeStory w={w} h={wholeH} chapters={whole.chapters} span={whole.span} start={start} end={end} colour={colour} years={(a, b) => { stir(); show(a, b); }} still={() => stir()} />}</div>}
+ {bandH > 0 && <div className="tl-periods" ref={band} data-testid="timeline-periods" data-looks="all" {...hands}>
+        <PeriodBand w={w} h={bandH} start={start} end={end} low={!full} chosen={periodSel} begun={begun} hand={bandHand} sig={`${evKey}|${chapter}|${s.fontsLoaded}|${dpr}`} />
+      </div>}
       <div className="tl-years" ref={years} data-testid="timeline-ruler" data-looks="all" {...hands} title={full ? undefined : 'Drag: the date. Double-click: all of it'}>
         <canvas ref={ruler} style={{ width: w, height: yearsH }} />
         {span && <i className="tl-span" style={{ left: x(span.a), width: Math.max(2, x(span.b) - x(span.a)) }} title={`Drag an end to stretch the ${chosen.length} events chosen`} />}
@@ -545,6 +592,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
       </div>
       <div className="tl-rows tl-canvas" ref={area} data-testid="timeline" data-looks="all" {...hands}>
         <canvas ref={ground} style={{ width: w, height: rowsH }} />
+        <PeriodsBehind w={w} h={rowsH} start={start} end={end} rows={places} sig={`${evKey}|${chapter}|${dpr}`} />
         {cmp !== null && cmp >= 0 && cmp <= w && <div className="tl-compared" style={{ transform: `translateX(${cmp}px)` }} />}
         {inside && <div className="tl-now" style={{ transform: `translateX(${nx}px)` }} />}
         <div className={`tl-shown${cut ? ' cut' : ''}`} style={{ height: shownH }}>

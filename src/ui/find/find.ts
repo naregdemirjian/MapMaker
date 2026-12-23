@@ -7,6 +7,7 @@ import { asks as isAsked, find, foundOf, narrows, plainAsk, type Ask, type Found
 import { looseEnds, openEnds, type LooseEnd } from '../../domain/loose.ts';
 import type { LandLedger } from '../../domain/land-ledger.ts';
 import { eventSpots, eventsNear } from '../../domain/thing-history.ts';
+import { period, periods, periodThere } from '../../domain/periods.ts';
 import { savedView } from '../../domain/views.ts';
 import { lonLatToVec, angle } from '../../geo-kernel/vec.ts';
 import type { World } from '../../world-model/world.ts';
@@ -58,11 +59,14 @@ export function endRun(): void { run = null; tell(); }
 /** Whether a thing is still there. */
 export function isThere(w: World, x: At): boolean {
   if (x.kind === 'view') return !!savedView(w, x.id);
+  if (x.kind === 'period') return periodThere(w, x.id);
   return !!w.get(x.kind === 'chapter' ? 'event_group' : x.kind === 'shot' ? 'sequence' : x.kind === 'map' ? 'map_space' : x.kind, x.id);
 }
-/** What is asked under "When", as two moments (null: not understood). */
+/** What is asked under "When", as two moments (null: not understood). (D687) A period's name is one too: a list kept so follows it. */
 export function whenRead(text: string | undefined): { from: Instant; to: Instant } | null {
-  const y = text?.trim() ? spanRead(text, calendarNow()) : null;
+  const said = text?.trim().toLowerCase(), named = said && store.world ? periods(store.world).find((p) => p.name.toLowerCase() === said) : undefined;
+  if (named) return { from: named.start, to: named.end };
+  const y = said ? spanRead(text!, calendarNow()) : null;
   return y && { from: fromApproxYear(y.start), to: fromApproxYear(y.end) };
 }
 /** Where a city or a person stands on the map viewed: at the date viewed, else at first. */
@@ -115,7 +119,7 @@ export function findNow(a: Ask, land: LandLedger | null, view: InView | null): F
 export function lastSeen(most: number): { opened: Found[]; changed: Found[] } {
   const w = store.world!, had = new Set<string>(), events = eventsHere(), listed = new Set(events.map((e) => e.id)), out = { opened: [] as Found[], changed: [] as Found[] };
   const add = (to: Found[], x: At) => { const k = `${x.kind}:${x.id}`; if (to.length >= most || had.has(k) || !isThere(w, x) || (x.kind === 'event' && !listed.has(x.id))) return; had.add(k); const f = foundOf(w, events, x.kind, x.id); if (f) to.push(f); };
-  for (const s of store.trail.recent()) if (s.selection && 'id' in s.selection && (s.selection.kind === 'event' || s.selection.kind === 'entity' || s.selection.kind === 'chapter' || s.selection.kind === 'feature')) add(out.opened, { kind: s.selection.kind, id: s.selection.id });
+  for (const s of store.trail.recent()) if (s.selection && 'id' in s.selection && (s.selection.kind === 'event' || s.selection.kind === 'entity' || s.selection.kind === 'chapter' || s.selection.kind === 'period' || s.selection.kind === 'feature')) add(out.opened, { kind: s.selection.kind, id: s.selection.id });
   const steps = workLog().steps;
   for (let i = steps.length - 1; i >= 0 && out.changed.length < most; i--) if (!steps[i].undone) for (const t of steps[i].touches) if (t.how !== '.' && t.how !== '-') add(out.changed, t);
   return out;
@@ -131,7 +135,15 @@ export function goThere(x: At): void {
   if (x.kind === 'shot') { openShot(x.id); return; }
   if (x.kind === 'view') { openView(x.id); return; }
   // (In Presentation what is found stays there: the shot's frame goes to it, or it is chosen.)
-  if (s.mode === 'present' && x.kind !== 'map') { if (x.kind === 'chapter') s.set({ selection: { kind: 'chapter', id: x.id }, multi: null }); else goToResult({ kind: x.kind, id: x.id }); return; }
+  if (s.mode === 'present' && x.kind !== 'map') { if (x.kind === 'chapter' || x.kind === 'period') s.set({ selection: { kind: x.kind, id: x.id }, multi: null }); else goToResult({ kind: x.kind, id: x.id }); return; }
+  if (x.kind === 'period') {
+    const p = period(w, x.id)!, inIt = compare(s.time, p.start) >= 0 && compare(s.time, p.end) <= 0;
+    s.set({ selection: { kind: 'period', id: x.id }, multi: null });
+    if (!inIt) s.setTime(p.start);
+    s.fitTimelineTo(p.start, p.end);
+    s.openPanel('properties');
+    return;
+  }
   if (x.kind === 'chapter') {
     const f = chapterFacts(w, eventsHere()).get(x.id), at = eventsFrame(`chapter:${x.id}`, eventsHere().filter((v) => inChapter(w, v.id, x.id)).map((v) => v.id)), inIt = f?.from && f.to && compare(s.time, f.from) >= 0 && compare(s.time, f.to) <= 0;
     s.set({ selection: { kind: 'chapter', id: x.id }, multi: null });
@@ -157,7 +169,7 @@ export function goThere(x: At): void {
 }
 /** What of it has a page of its own in Properties. */
 export function pageOf(x: At): Selection | null {
-  if (x.kind === 'event' || x.kind === 'entity' || x.kind === 'chapter' || x.kind === 'feature') return { kind: x.kind, id: x.id };
+  if (x.kind === 'event' || x.kind === 'entity' || x.kind === 'chapter' || x.kind === 'period' || x.kind === 'feature') return { kind: x.kind, id: x.id };
   const r = x.kind === 'relation' ? store.world!.get('relation', x.id) : undefined;
   return r ? { kind: 'entity', id: r.a } : null;
 }
