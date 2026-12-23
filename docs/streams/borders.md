@@ -239,7 +239,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   films: moves on their dates, or a steady flow a little behind) is built both ways behind a switch; the user sees
   both and chooses.
 - **Step 7's list** (the parent session, 23 December; what weighs most stands first). Everything only for new work.
-  - **7a, the look: done** (D9010 to D9013; what was left, and why, is in D9013). Not looked at: the globe.
+  - **7a, the look: done** (D9010 to D9013; what was left, and why, is in D9013). On the globe looked at standing on
+    dates only: in Play, where borders move there too since D1016, the test browser draws a picture in 3 to 4 seconds.
   - **7b, speed and clicks.** (1) What a picture with moves under way costs (test browser, no graphics card): 62 ms with
     360 moves at once, so 14 pictures a second when the Mongol example plays at ten years a second; 16 in the preview of a
     film of a great history (21 before step 6); 43 with 16 real countries. **7a made a great history's first Play dearer**

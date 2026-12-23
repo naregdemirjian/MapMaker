@@ -101,7 +101,8 @@ its own; where a change without a move gives land at once the name goes at once 
 
 **Shared files.** `map-renderer.ts`: `layerLabels` asks the new `front-names.ts` for names on the move, `namesNow`,
 `staysMoving`, `insideArcs`; both clocks tell a move's length; the fronts worked out for moves that go together are kept,
-the longest unused going first (all were thrown away at 400). `label-place.ts`: `planeOf`, the plane names are placed in.
+the longest unused going first (all were thrown away at 400; 408 of them, 8 MB, in the Mongol example). `label-place.ts`:
+`planeOf`, the plane names are placed in.
 New: `front-names.ts`, `test/border-names.test.ts`. **Pictures**: `step7-2-names.png`.
 
 ### D9010. The next step holds the line behind a longer move (23 December 2026)
@@ -128,7 +129,7 @@ idea (`hold-the-line.py`), with these answers to what it left open:
 **Measured** by a new rule 8 of the yardstick, *one line, no islands*, over 395 scenarios (ten new ones: these cases): broken
 in 11 of 267 judged before, now in none; with "arrives before the next" off 19, now none. No other rule worse by it; `--old`
 and `--new` unchanged by it. One line on every day looked at in the three cases of `long-move.e2e.ts` at 1,916 x 1,118, with
-crooked borders and real countries, plain map and terrain view.
+crooked borders and real countries, plain map and terrain view; the second on the globe, standing on dates.
 
 **Seen besides.** A film of one event whose change takes four months is 1.5 s longer (9.5 s): the step waiting behind it now
 goes at its own pace (2.2 s), where it rushed through in 0.9. That one mark of the film measure is kept anew.
