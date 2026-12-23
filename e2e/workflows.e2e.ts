@@ -8926,7 +8926,7 @@ try {
     await page.getByTestId('chapter-leave').click(); await page.getByTestId('studio-home').click();
     await page.getByTestId('home-new-chapter').click(); await page.getByTestId('ask-input').fill('Made at home'); await page.getByTestId('ask-ok').click();
     await page.getByTestId('home-chapter-Made at home').waitFor(); await page.keyboard.press('Control+z'); await page.getByTestId('home-chapter-Made at home').waitFor({ state: 'detached' });
-    await page.getByTestId('home-loose-noland').click(); await page.getByTestId('find').waitFor(); await page.keyboard.press('Escape'); await page.getByTestId('find').waitFor({ state: 'detached' });
+    await page.getByTestId('home-loose-land').click(); await page.getByTestId('find').waitFor(); await page.keyboard.press('Escape'); await page.getByTestId('find').waitFor({ state: 'detached' });
     assert.equal((await state()).home, 'project');
     // By the choice in Settings a project opens where it was left.
     await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: 'settings' }));
@@ -10782,6 +10782,7 @@ try {
     assert.deepEqual(await groups(), ['Layer', 'Coast']);
     assert.equal(await page.locator('.list-panel [data-testid="layer-fill"]').count(), 0, 'no longer in the list');
     await page.getByTestId('dock-tab-looks').click(); // (D537: Looks a tab beside Properties)
+    await page.getByTestId('part-fill').click(); // (D7001: one part at a time, the one last used first)
     assert.equal(await page.getByTestId('looks-layer').getByTestId('layer-fill-solid').getAttribute('aria-pressed'), 'true', 'its looks in the Looks panel (D236)');
     await page.getByTestId('dock-tab-properties').click();
     assert.equal(await page.getByTestId('layer-name').inputValue(), 'Political');
