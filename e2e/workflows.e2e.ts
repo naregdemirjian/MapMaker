@@ -3321,8 +3321,6 @@ try {
     const diff = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
     const northSea: LL = [3, 55.5], england: LL = [-1, 52.7], germany: LL = [8, 52.4];
     for (const ll of [northSea, england, germany]) for (const layer of ['Political', 'Military control']) assert.equal(await h.ownerOnLayer(ll, '1450', layer), null, `nobody holds ${ll} on ${layer}`);
-    const sea = await pixelAt(northSea), land = await pixelAt(germany);
-    assert.ok(diff(sea, land) > 20, 'the North Sea is sea to begin with');
     const stroke = async (lls: LL[]) => {
       const pts: Array<[number, number]> = [];
       for (const ll of lls) pts.push(await h.toPage(ll));
@@ -3342,12 +3340,17 @@ try {
     await page.getByTestId('tool-sculpt').click();
     await page.getByTestId('sculpt-brush-land').click();
     await page.getByTestId('sculpt-size').fill('120');
+    await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastTerrain.colours, null, { timeout: 30000 });
+    await page.waitForTimeout(500);
+    const sea = await pixelAt(northSea), land = await pixelAt(germany);
+    assert.ok(diff(sea, land) > 20, 'the North Sea is sea to begin with');
     await stroke([[1.5, 55.5], [3, 55.5], [4.5, 55.5]]);
     await waitColour(northSea, land, 'the North Sea is land now');
     // The sea painted over England from the date viewed on: sea then, land before.
     await page.getByTestId('sculpt-brush-sea').click();
     await page.getByTestId('sculpt-when').selectOption('dated');
     await stroke([[-2, 52.7], [-1, 52.7], [0, 52.7]]);
+    await page.mouse.move(...(await h.toPage([12, 45]))); // (the brush's circle off the place looked at)
     await waitColour(england, sea, 'England is under the sea from 1450');
     await h.screenshot('sculpted');
     await h.setDate('1400');
@@ -3737,10 +3740,12 @@ try {
     await page.getByTestId('tool-disaster').click();
     await page.getByTestId('disaster-kind').selectOption('accident');
     await page.getByTestId('disaster-release-5200').click();
-    assert.ok(await page.getByTestId('disaster-zones').isChecked(), 'danger zones unless chosen');
+    // (D13007: off unless chosen, as every other part of a ready-made look.)
+    assert.ok(!(await page.getByTestId('disaster-zones').isChecked()), 'danger zones only when chosen');
     assert.ok(!(await page.getByTestId('disaster-air').isChecked()), 'the air only when chosen');
     const at = await h.toPage(site);
-    // A new one: its sign and its danger zone (D13004), ten years on too.
+    // A new one, its danger zone chosen: its sign and the zone (D13004), ten years on too.
+    await page.getByTestId('disaster-zones').check();
     await page.mouse.click(at[0], at[1]);
     await h.saved();
     const day0 = await page.evaluate(() => (window as any).__mapmaker.store.time.day as number);
