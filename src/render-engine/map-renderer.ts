@@ -21,8 +21,9 @@ import { isBaseEvent, TABLES, TABLE_NAMES } from '../world-model/schema.ts';
 import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { betweenAt, buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, type FrontField, type Rings } from './front-field.ts';
 import { frontSourceOf } from './front-source.ts';
-import { Moves, partyOf, movesFront, mayTakeLonger, sooner, type FullClock, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
+import { Moves, partyOf, movesFront, mayTakeLonger, sooner, whenFound, type FullClock, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
 import { Layers, layered, underOf, type LayerNote } from './front-layers.ts';
+import { keptLengths, nameOf, lateIn, isBehind, type Flow } from './front-flow.ts';
 import { MovingNames, type NamesNow } from './front-names.ts';
 import { terrainSlowness } from './front-terrain.ts';
 import { screenToLonLat, meridianOf, makeView, metresPerPixel, cornerReach, FLAT_EXTENT_DEG, DESIGN_WIDTH, type View, type Camera, type Room } from './camera.ts';
@@ -48,7 +49,7 @@ import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '..
 import { campaignArrow, smoothLine, lineLength, arrowBodyLength, marksAlong, cutLineBetween, mixColor } from './routes.ts';
 import { shotProgress, eventScreenSeconds } from '../presentation/sequence.ts';
 import { eventChangeLook, projectChangeLook, withProjectLook, fullLook, movedAs, type ChangeLook } from '../presentation/change-look.ts';
-import { inTurn, filmProgress, filmLength, pacedEase, easeSetOff, easeArrive, lastStepSeconds, flowLag, lagAt, inFlow, secondsAsPlayed, playedThrough, FLOWS_ON, TOO_FAST, type Lag, type PlayStretch } from '../domain/border-moves.ts';
+import { inTurn, filmProgress, filmLength, pacedEase, easeSetOff, easeArrive, lastStepSeconds, flowLag, lagAt, inFlow, secondsAsPlayed, playedTo, playedThrough, neverStopped, FLOWS_ON, TOO_FAST, type FastMove, type Late, type PlayStretch } from '../domain/border-moves.ts';
 import { iconById, iconOfStyle, unitOfStyle, drawIcon, type CharacterIcon, type RouteStyle } from './icons.ts';
 import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageKind, type TerrainSea, type TerrainOverride, type TerrainNest } from './terrain-gl.ts';
 import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
@@ -414,6 +415,10 @@ export interface ShotTransitionOptions {
   earlier?: (seconds: number) => { t: Instant; secondsSince: (t: Instant) => number; secondsToEnd?: number };
   /** (D9022) History's Play: its stretches, a new one from where another speed was chosen, or from where Play was stopped and went on; `before`: the clock as it was when the last of them began. */
   stretches?: readonly PlayStretch[]; before?: () => Pick<ShotTransitionOptions, 'secondsSince' | 'clockKey' | 'stretches' | 'before'>;
+  /** (D9026) Its clock as if it had never been stopped. Absent: it never was. */
+  unstopped?(): Pick<ShotTransitionOptions, 'secondsSince' | 'clockKey' | 'stretches' | 'before'>;
+  /** (D9026) Put in by `bordersAt` for one layer: the flow its picture is part of (`secondsSince` is then since the borders showed a date) and the one it would be had Play never been stopped, the picture's own date, and for how long it has stood. */
+  shown?: { flow: Flow; plan: Flow; date: Instant; stood: number };
 }
 
 type OwnLook = ChangeLook & { whole: boolean };
@@ -4562,7 +4567,7 @@ export class MapRenderer {
    * Only the parcels in a change being animated get states of their own; `sig` says which changes
    * those are (so that what stays the same between frames can be kept).
    */
-  private shotStates(engine: Engine, spaceId: string, layerId: string, t: Instant, states: Map<number, FaceState>, changing: number[], o: ShotTransitionOptions, eventSeconds: ReadonlyMap<string, number> = new Map(), eventLooks: ReadonlyMap<string, OwnLook> = new Map(), arr: Arrangement | null = null, probe = false): { states: Map<number, FaceState>; changing: number[]; sig: string; clock: MoveClock; behind?: number } {
+  private shotStates(engine: Engine, spaceId: string, layerId: string, t: Instant, states: Map<number, FaceState>, changing: number[], o: ShotTransitionOptions, eventSeconds: ReadonlyMap<string, number> = new Map(), eventLooks: ReadonlyMap<string, OwnLook> = new Map(), arr: Arrangement | null = null, probe = false): { states: Map<number, FaceState>; changing: number[]; sig: string; clock: MoveClock; behind?: number; flow?: Flow } {
     // Events with a time of their own on screen (D92) animate in any shot that animates at all.
     const own = (a: Assignment | null | undefined) => (a ? eventSeconds.get(a.eventId) : undefined);
     if (o.mode === 'recorded' && !o.restyleRecorded && !eventSeconds.size) return { states, changing, sig: '', clock: RECORDED_CLOCK, behind: 0 };
@@ -4598,8 +4603,15 @@ export class MapRenderer {
     // (D9022) Seconds from a change to a later moment on the film's clock; in a playing whose speed was changed, by the speed at which the change set off: it keeps its length and its easing, and what is on its way does not jump.
     // (`stretches`: Play's; `segs`: when there is more than one; `plan`: without the pauses. What waits behind a longer
     // move is planned as if Play had never been stopped, as it was when it went on during the pause: else its front would turn back.)
-    const played = turn && o.stretches || null, segs = played && played.length > 1 ? played : null, plan = segs?.some((g) => g.stood) ? segs.map(({ t, rate }) => ({ t, rate })) : played;
-    const secs = (a: Instant, b: Instant): number => { const sa = o.secondsSince(a); return segs && Number.isFinite(sa) ? secondsAsPlayed(segs, a, b) : sa - o.secondsSince(b); };
+    const played = turn && o.stretches || null, segs = played && played.length > 1 ? played : null, plan = segs?.some((g) => g.stood) ? neverStopped(segs) : played;
+    // (D9026) The flow this picture is part of (front-flow.ts): where the borders are behind the dates, `secs` are the screen's, `dates` those by the dates.
+    const flow = pacing && !full ? o.shown?.flow : undefined, behindIt = !!flow && isBehind(flow), keeps = new Set<string>(), told = probe ? keeps : flow?.kept;
+    const lateBy = (flow: Flow, by: readonly PlayStretch[] | null): Late | undefined => (isBehind(flow) ? (i, d) => { let f = flow; for (let k = (by?.length ?? 1) - 1; k > i && f.before; k--) f = f.before; return lateIn(f, d); } : undefined);
+    const late = flow && lateBy(flow, played), latePlan = plan === played ? late : flow && lateBy(o.shown!.plan, plan);
+    const secs = (a: Instant, b: Instant): number => { const sa = o.secondsSince(a); return segs && Number.isFinite(sa) ? secondsAsPlayed(segs, a, b, late) : sa - o.secondsSince(b); };
+    const dates = (a: Instant, b: Instant): number => (!behindIt ? secs(a, b) : segs && Number.isFinite(o.secondsSince(a)) ? secondsAsPlayed(segs, a, b) : o.secondsSince(a) + lateIn(flow!, a) - o.secondsSince(b) - lateIn(flow!, b));
+    /** (D9026) Whether a change's length, told by hand, is kept: nothing that follows on cuts it short, and no run gives it its pace. */
+    const kept = (a: Assignment): boolean => !!told?.size && told.has(nameOf(a));
     const key0 = `film|${o.mode}|${o.timing}|${o.seconds}|${o.restyleRecorded ? 1 : 0}|${turn ? 1 : 0}|${o.style}|${o.easing}|${[...eventSeconds].join(',')}|${[...eventLooks.keys()].join(',')}|${o.clockKey ?? ''}${pacing ? `|pace:${o.fast ?? ''}:${o.only ?? ''}${full ? ':full' : ''}` : ''}`;
     // (D9008) A change recorded as moving whose own time is too short to be seen at the film's pace (a month, at eight
     // years a second) is given the film's time for a change: half of its own on top, so that of two that set off together
@@ -4612,10 +4624,10 @@ export class MapRenderer {
       const k = `${a.effectId}|${a.value ?? ''}`;
       let q = quicks.get(k);
       if (q === undefined) {
-        const s = Math.max(1e-3, o.seconds), takes = secs(a.t, a.end);
-        q = Number.isFinite(o.secondsSince(a.t)) && takes < 2 * s ? s + takes / 2 : null;
+        const s = Math.max(1e-3, o.seconds), takes = dates(a.t, a.end), its = kept(a);
+        q = Number.isFinite(o.secondsSince(a.t)) && (its ? secs(a.t, a.end) < s + takes / 2 - 1e-9 : takes < 2 * s) ? s + takes / 2 : null;
         // (One that would be seen for a moment all the same goes on as a step of the run, or of the flow.)
-        if (q !== null && !full && takes >= TOO_FAST) { const next = engine.followerOf(spaceId, layerId, a); if (next && secs(a.t, next) < takes - 1e-3) q = null; }
+        if (q !== null && !its && !full && takes >= TOO_FAST) { const next = engine.followerOf(spaceId, layerId, a); if (next && dates(a.t, next) < takes - 1e-3) q = null; }
         quicks.set(k, q);
       }
       return q;
@@ -4635,11 +4647,13 @@ export class MapRenderer {
       // (Each its full time by the film's seconds: the next one waits, none runs on into it. By history's own dates one may, as on the map.)
       if (!pacing || full) return false;
       const gap = secs(p.t, n.t);
-      return Number.isFinite(gap) && gap > 0 && gap <= FLOWS_ON * hp.seconds;
+      return Number.isFinite(gap) && gap > 0 && (kept(p) ? Math.abs(gap - hp.seconds) < 0.02 : gap <= FLOWS_ON * hp.seconds);
     };
+    /** When the change that follows on from a change sets off, by which it has arrived. Null: none does, or (D9026) its length is kept (and it does not arrive just then all the same). */
+    const nextOf = (a: Assignment): Instant | null => { const next = engine.followerOf(spaceId, layerId, a); return next && kept(a) && !(Math.abs(secs(a.t, next) - (quick(a) ?? 0)) < 0.02) ? null : next; };
     /** The film's seconds for a change, as a step of a run: until the next step when that comes soon; the last at the pace of the one before. */
     const secondsOf = (a: Assignment, seconds: number): number => {
-      if (!pacing || full) return seconds;
+      if (!pacing || full || kept(a)) return seconds;
       const k = `${a.effectId}|${a.value ?? ''}|${seconds}`;
       let v = paced.get(k);
       if (v === undefined) {
@@ -4649,7 +4663,7 @@ export class MapRenderer {
           if (next && how(next)?.spec.style === 'border' && flows(a, next)) v = Math.max(seconds, secs(a.t, next.t));
           else {
             const prev = engine.stepBefore(spaceId, layerId, a), hp = prev && how(prev);
-            if (prev && hp && hp.spec.style === 'border' && flows(prev, a)) {
+            if (prev && hp && hp.spec.style === 'border' && !kept(prev) && flows(prev, a)) {
               const took = secs(prev.t, a.t);
               // (After steps too quick to see, on their dates: no crawl after the rush. In the steady flow they took longer than their dates say.)
               if (Number.isFinite(took) && (took >= TOO_FAST || (took > 0 && !inFlow(o.fast)))) v = lastStepSeconds(seconds, land(a), land(prev) / took);
@@ -4662,48 +4676,66 @@ export class MapRenderer {
     };
     // A fast film's steady flow: the borders are shown through a clock this far behind the film's own (asked for
     // before the picture, `probe`; the picture is then drawn by that clock: see `render`).
+    // (D9026) And which lengths told by hand are kept in it.
     if (probe) {
-      let behind = 0, lag: Lag = [], anchor: Instant | null = null;
-      if (!(pacing && !full && inFlow(o.fast) && o.mode !== 'instant')) return { states, changing, sig: '', clock: RECORDED_CLOCK, behind: 0 };
+      if (!pacing || full || o.mode === 'instant') return { states, changing, sig: '', clock: RECORDED_CLOCK, behind: 0 };
       const key = `${engine.revision}|${layerId}|${key0}`;
-      let kept = this.flowLags.get(key);
-      if (!kept) {
-        const fast: Array<{ at: number; len: number }> = [];
+      let got = this.flows.get(key);
+      if (!got) {
+        const since = o.secondsSince, s = Math.max(1e-3, o.seconds), fast: FastMove[] = [];
+        if (o.mode === 'all' && o.timing === 'seconds' && !o.restyleRecorded) for (const k of keptLengths({
+          told: engine.handMoves(layerId).filter((a) => Number.isFinite(since(a.t)) && !own(a) && (!o.only || a.effectId === o.only)), seconds: s, secs,
+          before: (a) => engine.stepBefore(spaceId, layerId, a), after: (a) => engine.stepAfter(spaceId, layerId, a),
+        })) keeps.add(k);
         let first: Instant | null = null, origin = 0;
-        for (const a of engine.changesOf(layerId)) {
-          const sa = o.secondsSince(a.t);
+        if (inFlow(o.fast) && o.earlier) for (const a of engine.changesOf(layerId)) {
+          const sa = since(a.t);
           if (!Number.isFinite(sa)) continue;
           const h = how(a);
           if (!h || h.end) continue;
           if (!first) { first = a.t; origin = sa; }
-          const next = engine.followerOf(spaceId, layerId, a), sn = next ? o.secondsSince(next) : NaN;
+          const next = engine.followerOf(spaceId, layerId, a), sn = next ? since(next) : NaN;
           if (!Number.isFinite(sn)) continue;
+          // (One told by hand: what follows on sets off when it has come as far as by the dates.)
+          if (kept(a)) { const want = h.seconds * Math.min(1, (sa - sn) / Math.max(1e-9, secs(a.t, a.end))); if (want > sa - sn + 1e-3) fast.push({ at: origin - sa, len: sa - sn, want }); continue; }
           const len = Math.min(secondsOf(a, h.seconds), sa - sn);
           if (len < TOO_FAST) fast.push({ at: origin - sa, len: Math.max(0, len) });
         }
         // (D9022) After a change of speed or a pause the flow goes on from as far behind as it was.
-        const g = segs?.[segs.length - 1], was = first && g && o.before ? this.shotStates(engine, spaceId, layerId, START_OF_TIME, NO_STATES, [], { ...o, ...o.before() }, eventSeconds, eventLooks, arr, true).behind ?? 0 : 0;
-        const from = g && { at: origin - (o.secondsSince(g.t) - (g.stood ?? 0)) - was, lag: was };
-        kept = { anchor: first, lag: first && (fast.length || was) ? flowLag(fast, Math.max(1e-3, o.seconds), o.secondsToEnd === undefined ? undefined : origin + o.secondsToEnd, from) : [] };
-        if (this.flowLags.size >= 8) this.flowLags.delete(this.flowLags.keys().next().value!);
-        this.flowLags.set(key, kept);
+        const g = segs?.[segs.length - 1], was = first && g && o.before ? this.shotStates(engine, spaceId, layerId, START_OF_TIME, NO_STATES, [], { ...o, ...o.before() }, eventSeconds, eventLooks, arr, true) : null, behind = was?.behind ?? 0;
+        const from = g && { at: origin - (since(g.t) - (g.stood ?? 0)) - behind, lag: behind };
+        got = {
+          anchor: first, place: (d) => origin - since(d), kept: keeps,
+          lag: first && (fast.length || behind) ? flowLag(fast, s, o.secondsToEnd === undefined ? undefined : origin + o.secondsToEnd, from) : [],
+          ...(was?.flow ? { before: was.flow, from: from!.at } : {}),
+        };
+        if (this.flows.size >= 8) this.flows.delete(this.flows.keys().next().value!);
+        this.flows.set(key, got);
       }
-      ({ anchor, lag } = kept);
-      if (anchor && lag.length) behind = lagAt(lag, o.secondsSince(anchor));
-      return { states, changing, sig: '', clock: RECORDED_CLOCK, behind };
+      return { states, changing, sig: '', clock: RECORDED_CLOCK, behind: got.anchor && got.lag.length ? lagAt(got.lag, o.secondsSince(got.anchor)) : 0, flow: got };
     }
     /** (D9022) How far a change has come in Play at a date, the clock run on so long while it stands; and the seconds of it. */
-    const inPlay = (by: readonly PlayStretch[], a: Assignment, seconds: number, at: Instant | null, extra: number, quickly?: boolean) =>
-      playedThrough(by, full ? seconds : secondsOf(a, seconds), a.t, full ? null : engine.followerOf(spaceId, layerId, a), at, extra, quickly ? a.end : undefined);
+    const inPlay = (by: readonly PlayStretch[], a: Assignment, seconds: number, at: Instant | null, extra: number, quickly?: boolean, end?: Instant) =>
+      playedThrough(by, full || end ? seconds : secondsOf(a, seconds), a.t, full || end ? null : nextOf(a), at, extra, { late: by === plan ? latePlan : late, end, told: end ?? (quickly ? a.end : undefined), ...(behindIt && at === t && by === played ? o.shown : {}) });
+    /**
+     * (D9026) How far a change that goes by history's own dates has come at a date (null: in this picture). In a flow it
+     * goes evenly between the moments at which the borders show the two dates; its clock standing, no further than the date has it.
+     */
+    const dated = (a: Assignment, end: Instant, at: Instant | null): number => {
+      const sa = o.secondsSince(a.t), se = o.secondsSince(end);
+      if (!(at ? latePlan : late) || !Number.isFinite(sa) || !Number.isFinite(se)) return diffMs(a.t, at ?? t) / Math.max(1, diffMs(a.t, end));
+      if (played) return inPlay(at ? plan! : played, a, 1, at ?? t, at ? 0 : o.secondsSince(t), false, end).progress;
+      return (sa - (at ? o.secondsSince(at) : 0)) / Math.max(1e-6, sa - se);
+    };
     const planned = (a: Assignment, seconds: number, quickly?: boolean): number => {
       if (played && (quickly || (segs && !full)) && !overBefore(a)) return inPlay(played, a, seconds, t, o.secondsSince(t), quickly).progress;
       if (full) { const s = o.secondsSince(a.t); return s >= -1e-3 ? Math.max(0, s) / Math.max(1e-3, seconds) : -1; }
-      const next = engine.followerOf(spaceId, layerId, a);
+      const next = nextOf(a);
       return filmProgress(secondsOf(a, seconds), { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
     };
     /** How long a change takes on the film's clock, from setting off until it has arrived. */
     const lasts = (a: Assignment, seconds: number): number => {
-      const next = engine.followerOf(spaceId, layerId, a);
+      const next = nextOf(a);
       if (segs && !overBefore(a)) return inPlay(plan!, a, seconds, null, 0).seconds;
       return filmLength(secondsOf(a, seconds), { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
     };
@@ -4717,7 +4749,7 @@ export class MapRenderer {
         // Through its event: a stage until the next step of its advance; a length set by hand as it is.
         let end = a.end;
         if (!a.transition?.byHand && !full) { const next = engine.followerOf(spaceId, layerId, a); if (next && compare(next, a.t) > 0 && compare(next, end) < 0) end = next; }
-        return diffMs(a.t, t) / Math.max(1, diffMs(a.t, end));
+        return dated(a, end, null);
       }
       return planned(a, Math.max(1e-3, o.seconds));
     };
@@ -4747,7 +4779,10 @@ export class MapRenderer {
         else { put(f, { ...st, transition: { ...st.transition!, progress: p, spec: mark(st.transition!.spec) } }); now.push(f); active.add(a!.effectId); }
         continue;
       }
-      if (!o.restyleRecorded && !quick(a!)) { now.push(f); active.add(a!.effectId); continue; }
+      if (!o.restyleRecorded && !quick(a!)) {
+        if (behindIt) put(f, { ...st, transition: { ...st.transition!, progress: Math.max(0, Math.min(1 - 1e-9, dated(a!, a!.end, null))) } });
+        now.push(f); active.add(a!.effectId); continue;
+      }
       const p = progressOf(a!);
       if (!o.restyleRecorded && p >= 0 && p < 1) { put(f, { ...st, transition: { ...st.transition!, progress: p, spec: mark(st.transition!.spec) } }); now.push(f); active.add(a!.effectId); continue; }
       if (p >= 1 || !(p >= 0)) put(f, { value: st.value, assignment: a });
@@ -4844,13 +4879,13 @@ export class MapRenderer {
         const h = how(a);
         if (!h) return 1;
         if (compare(at, a.t) < 0) return -1;
-        if (h.end) return Math.max(compare(at, h.end) < 0 ? 0 : 1, diffMs(a.t, at) / Math.max(1, diffMs(a.t, h.end)));
+        if (h.end) return Math.max(compare(at, h.end) < 0 ? 0 : 1, dated(a, h.end, at));
         const s0 = o.secondsSince(at), sa = o.secondsSince(a.t);
         // (Outside the film nothing is under way.)
         if (!Number.isFinite(s0) || !Number.isFinite(sa)) return 1;
         if (plan && (h.quick || segs)) return inPlay(plan, a, h.seconds, at, 0, h.quick).progress;
         if (!turn || full) return (sa - s0) / h.seconds;
-        const next = engine.followerOf(spaceId, layerId, a), sn = next ? o.secondsSince(next) : null;
+        const next = nextOf(a), sn = next ? o.secondsSince(next) : null;
         return filmProgress(secondsOf(a, h.seconds), { since: sa - s0, sinceNext: sn === null ? null : Number.isFinite(sn) ? sn - s0 : sn, toEnd: o.secondsToEnd === undefined ? undefined : o.secondsToEnd + s0 });
       },
       lengthKey: (a) => {
@@ -4867,9 +4902,11 @@ export class MapRenderer {
         if (!turn || full) return h.seconds;
         return lasts(a, h.seconds);
       },
-      whenAt: (a, raw) => { const h = how(a); return h?.end ? addMs(a.t, Math.round(raw * diffMs(a.t, h.end))) : undefined as unknown as Instant | null; },
+      whenAt: (a, raw) => { const h = how(a); return !h?.end ? undefined as unknown as Instant | null : latePlan && raw !== 1 ? whenFound(clock, a, raw) : addMs(a.t, Math.round(raw * diffMs(a.t, h.end))); },
+      // (D9026) Where a length told by hand is kept, what waits for it is told by the seconds: they go on where the date stands.
+      ...(told?.size ? { at: (a: Assignment) => { const h = how(a), sa = o.secondsSince(a.t); return !h || (h.end && !latePlan) || !Number.isFinite(sa) || (h.end && !Number.isFinite(o.secondsSince(h.end))) ? null : { from: plan ? playedTo(plan, a.t) + (latePlan ? latePlan(plan.length - 1, a.t) : 0) : -sa, len: Math.max(1e-6, clock.lengthOf(a)) }; } } : {}),
       // (D9008) The clock runs on while the date stands: a film that holds, Play finishing its last moves.
-      ...(full || segs || o.secondsSince(t) > (o.stretches ? 1e-3 : 0.02) ? { now: (a: Assignment) => { const h = how(a); return !h ? 1 : h.end ? diffMs(a.t, t) / Math.max(1, diffMs(a.t, h.end)) : planned(a, h.seconds, h.quick); } } : {}),
+      ...(full || segs || o.secondsSince(t) > (o.stretches ? 1e-3 : 0.02) ? { now: (a: Assignment) => { const h = how(a); return !h ? 1 : h.end ? dated(a, h.end, null) : planned(a, h.seconds, h.quick); } } : {}),
       ...(full ? { full: this.fullClock(engine, layerId, key0, o, how) } : {}),
     };
     if (pacing) for (const id of active) { const a = engine.assignmentsOf(id)[0]; if (a && [...paced].some(([k, v]) => k.startsWith(`${id}|`) && v !== Number(k.slice(k.lastIndexOf('|') + 1)))) this.lastMoveNotes.push({ effectId: id, note: 'pace' }); }
@@ -4913,8 +4950,8 @@ export class MapRenderer {
     for (const id of layerIds) { const l = world.get('layer', id); if (l?.space_id === spaceId && l.kind === 'partition') behind = Math.max(behind, this.flowBehindAt(world, engine, spaceId, id, opts)); }
     return behind > 1e-3 ? opts.earlier(behind).t : t;
   }
-  /** (D9006) How far behind the dates each film's flow is: by the history's state, the layer and the film's clock. */
-  private flowLags = new Map<string, { anchor: Instant | null; lag: Lag }>();
+  /** (D9006) Each film's flow (front-flow.ts): by the history's state, the layer and the film's clock. */
+  private flows = new Map<string, Flow>();
   /** (D9006) A run of steps keeps a steady pace, and a fast film flows. Off: as step 4 drew (for pictures and tests). */
   pacing = true;
 
@@ -4927,12 +4964,14 @@ export class MapRenderer {
     const { eventLooks, project, own, lookOf } = by;
     // (D9006) A fast film's steady flow: this layer's borders are drawn as the film's clock showed them a little
     // earlier, all of them alike, so what holds on the dates holds in the flow.
+    // (D9026) How far each has come is told in seconds of the screen, since its date was shown.
     let tl = t, trl = tr;
-    if (tr && tr.earlier && this.pacing) {
-      const behind = this.shotStates(engine, spaceId, layerId, t, NO_STATES, [], tr, eventSecondsOf(world), eventLooks, arr, true).behind ?? 0;
+    if (tr && this.pacing) {
+      const probed = (o: ShotTransitionOptions) => this.shotStates(engine, spaceId, layerId, t, NO_STATES, [], o, eventSecondsOf(world), eventLooks, arr, true);
+      const { flow, behind = 0 } = probed(tr);
+      if (flow) trl = { ...tr, shown: { flow, plan: (tr.unstopped && probed({ ...tr, ...tr.unstopped() }).flow) || flow, date: t, stood: tr.secondsSince(t) }, ...(isBehind(flow) ? { secondsSince: (d: Instant) => tr.secondsSince(d) - lateIn(flow, d) } : {}) };
       if (behind > 1e-3) {
-        const e = tr.earlier(behind);
-        tl = e.t; trl = { ...tr, secondsSince: e.secondsSince, secondsToEnd: e.secondsToEnd };
+        tl = tr.earlier!(behind).t;
         if (behind > this.lastBehind) this.lastBehind = behind;
         this.lastMoveNotes.push({ effectId: '', note: 'behind' });
       }
