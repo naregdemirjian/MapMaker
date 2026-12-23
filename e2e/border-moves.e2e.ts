@@ -1,5 +1,5 @@
 // The yardstick of border moves (docs/research/borders/PLAN.md, sections 2 and 8; D9001): for each scenario of
-// `border-moves.scenarios.ts`, which of the plan's seven rules the software breaks. The picture is the judge: every
+// `border-moves.scenarios.ts`, which of the plan's seven rules, and the eighth of step 7, the software breaks. The picture is the judge: every
 // scenario is built with the app's own commands on land and dates of its own, drawn small and off screen by the app's
 // renderer at many moments (standing on dates, and as a film's frames), and each point's owner is read from its colour.
 //
@@ -27,6 +27,7 @@
 //                    (`border-moves.full-score.json`).
 //   ... --part=1/3   (D9008) every third batch (85 scenarios by hand, then six times 50 by lot), from the first: three such
 //                    runs side by side (each has a service, a project and pictures of its own) are the whole yardstick.
+//   ... --worst=8    (D9010) the sheets show the worst cases of that rule alone, those by lot too (`worst-<batch>.png`).
 //   ... --no-pace    with the renderer's `pacing` off (step 4's drawing): with --new, every scenario without a note of
 //                    D9004 must then be drawn exactly as kept.
 //
@@ -43,7 +44,12 @@
 //  5 at rest, the record: with nothing under way, and on a film's first and last frame, the picture is the record;
 //  6 one routine: a frame drawn afresh, the same frame drawn after others (kept pictures), and a film "as recorded"
 //    against the working view at the same instant, agree;
-//  7 what is clicked is what is seen: the engine's answer for a point (`valueAtPoint`) against the picture.
+//  7 what is clicked is what is seen: the engine's answer for a point (`valueAtPoint`) against the picture;
+//  8 one line, no islands (step 7, D9010): a piece of an owner's land that stands apart from the rest of it in the
+//    picture stands apart in the record too, before the first change or after one of those begun by then, or is what its
+//    own move's front leaves last (at a jagged coast); and no later move of an owner runs on behind land that an earlier
+//    one has still to take (where everything that moves is an advancing front: patches, fades and expansions from a
+//    place are islands by their nature).
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -60,8 +66,10 @@ const oldWork = process.argv.includes('--old') || newWork;
 const asBefore = process.argv.includes('--before') || (oldWork && !newWork);
 const OLD = join(here, newWork ? 'border-moves.new-work.json.gz' : 'border-moves.old-work.json.gz');
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
+const worstOf = Number(process.argv.find((a) => a.startsWith('--worst='))?.slice(8) ?? 0);
 const lotCount = Number(process.argv.find((a) => a.startsWith('--lot='))?.slice(6) ?? 300);
-let scenarios: Scenario[] = [...named(), ...byLot(20261222, lotCount)];
+// (Step 7's own scenarios have no marks from before it: old work and the pin of new work are asked of the others.)
+let scenarios: Scenario[] = [...named(), ...byLot(20261222, lotCount)].filter((s) => !oldWork || !s.step7);
 const part = process.argv.find((a) => a.startsWith('--part='))?.slice(7).split('/').map(Number);
 const some = !!only || !!part;
 if (only) scenarios = scenarios.filter((s) => only.split(';').some((x) => s.name.includes(x)));
@@ -102,7 +110,7 @@ try {
     await project();
     const scenarios = batch;
     if (process.argv.includes('--dump')) await page.evaluate(() => { (window as any).__dump = true; });
-    const got: Out = await page.evaluate(async ({ scenarios, OWNERS, timeFilm, sheet, asBefore, oldWork, noPace, allTime }) => {
+    const got: Out = await page.evaluate(async ({ scenarios, OWNERS, timeFilm, sheet, asBefore, oldWork, noPace, allTime, worstOf }) => {
       const m = (window as any).__mapmaker, s = m.store, B = m.bench;
       const started = performance.now();
       const W = 130, H = 60, N = W * H, PX = 10, EDGE = 0.5, DAY = 86400000;
@@ -215,7 +223,7 @@ try {
       };
 
       // ---- measuring one scenario as it stands
-      const RULES = 7;
+      const RULES = 8;
       interface Case { rule: number; value: number; note: string; play: number; at: number[] }
       /** (D9003) The moves the pictures said they could make no front for ('at once'), and those held past their own time. */
       let atOnce = new Set<string>(), heldUp = new Set<string>(), layered = new Set<string>();
@@ -243,6 +251,33 @@ try {
           return o;
         };
         const EPS = 1 / DAY;
+        /**
+         * (D9010) The pieces each owner's land lies in. In a picture points that meet at a side or a corner hang together,
+         * and up to two points not told (an edge) do not part them; in a record (`strict`) land that meets at a corner
+         * alone does not hang together. `solid`: it has a point with its four neighbours its own (not a line's width
+         * where two colours mix).
+         */
+        const piecesOf = (own: Uint8Array, strict = false): { of: Int32Array; size: Array<{ g: number; n: number; solid: boolean }> } => {
+          const of = new Int32Array(N).fill(-1), size: Array<{ g: number; n: number; solid: boolean }> = [], gap = new Uint8Array(N), stamp = new Int32Array(N).fill(-1);
+          const round = (p: number): number[] => { const x = p % W, y = (p - x) / W, l: number[] = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && !(strict && dx && dy) && x + dx >= 0 && x + dx < W && y + dy >= 0 && y + dy < H) l.push(p + dy * W + dx); return l; };
+          let told = true;
+          for (let p = 0; p < N; p++) if (own[p] === 255) told = false;
+          if (!told) for (let r = 0; r < 2; r++) { const was = gap.slice(); for (let p = 0; p < N; p++) if (own[p] === 255) for (const q of round(p)) gap[p] |= own[q] === 255 ? was[q] : own[q] ? 1 << own[q] : 0; }
+          for (let p0 = 0; p0 < N; p0++) {
+            const g = own[p0];
+            if (!g || g === 255 || of[p0] >= 0) continue;
+            const j = size.length, stack = [p0], it = { g, n: 0, solid: false };
+            size.push(it); of[p0] = j;
+            while (stack.length) {
+              const p = stack.pop()!;
+              if (own[p] === g) { it.n++; if (!it.solid && inside(own, p)) it.solid = true; }
+              for (const q of round(p)) { if (own[q] === g) { if (of[q] < 0) { of[q] = j; stack.push(q); } } else if (own[q] === 255 && (gap[q] & (1 << g)) && stamp[q] !== j) { stamp[q] = j; stack.push(q); } }
+            }
+          }
+          return { of, size };
+        };
+        /** An island is worth the name from eight points on (0.08 square degrees); a line run on round land still to be taken, from a degree on. */
+        const ISLAND = 8, HOOK = 10;
         /** A point well inside one owner's land by the record (not on a border, where a pixel is two owners' at once). */
         const inside = (rec: Uint8Array, p: number): boolean => { const x = p % W, y = (p - x) / W; return x > 0 && y > 0 && x < W - 1 && y < H - 1 && rec[p - 1] === rec[p] && rec[p + 1] === rec[p] && rec[p - W] === rec[p] && rec[p + W] === rec[p]; };
         // The moves, from the record itself: at each date, the land that changes owner, by its new owner.
@@ -284,6 +319,14 @@ try {
             }
           }
         }
+        /** (D9010) The records a moment may have behind it: before the first change, and after each date; with their pieces, and the last move of each point. */
+        const recs = [{ d: -Infinity, rec: beforeOf.get(dates[0])! }, ...dates.map((d) => ({ d, rec: recordAt(d) }))].map((r) => {
+          const by = new Int16Array(N).fill(-1);
+          for (const [i, mv] of moves.entries()) if (mv.d <= r.d) for (let p = 0; p < N; p++) if (mv.mask[p] && (by[p] < 0 || moves[by[p]].d <= mv.d)) by[p] = i;
+          return { ...r, of: piecesOf(r.rec, true).of, by };
+        });
+        /** Is there a move with a later one of the same owner anywhere (only then can a later one run on behind it)? */
+        const behindOthers = moves.some((A) => moves.some((Z) => Z.d > A.d && Z.g === A.g));
         for (const mv of moves) for (const { d, diff } of changedAt) if (d > mv.d) for (let p = 0; p < N; p++) if (mv.mask[p] && diff[p] && d < mv.nextAt[p]) mv.nextAt[p] = d;
         const near = (mask: Uint8Array, r: number): Uint8Array => {
           const o = new Uint8Array(N);
@@ -483,7 +526,8 @@ try {
               // nor sets off away from land shown as its owner's is rules 1, 2 and 4.) Films that give their own lengths
               // are judged as before.
               const endA = Math.max(-Infinity, ...A.changes.filter((c: any) => c.tr && (c.tr.until !== undefined || c.tr.forDays)).map(endOf));
-              const keptLength = endA > A.follower.d + EPS && A.changes.some((c: any) => c.tr) && (!isFilm || (play.mode === 'recorded' && !play.restyle && play.timing !== 'event'));
+              // (D9010: so does a film that moves every change by its own seconds, since D9008, when the length can be seen in it.)
+              const keptLength = endA > A.follower.d + EPS && A.changes.some((c: any) => c.tr) && (!isFilm || (!play.restyle && play.timing !== 'event' && (play.mode === 'recorded' || (endA - A.d) / play.dps >= 0.5)));
               if (keptLength) {
                 const pE = posOf(endA);
                 const pEnd = pE === null ? null : isFilm ? Math.min(hi, Math.ceil(pE) + 1) : pE + EPS * 1000;
@@ -576,6 +620,59 @@ try {
               }
             }
             judge(6, worst / (0.005 * N + 0.01), worst / PX / PX, `${label}: ${(worst / PX / PX).toFixed(1)} square degrees differ ${what}`, pi, where >= 0 ? [where] : []);
+          }
+          // Rule 8 (D9010): one line, no islands.
+          if (moves.some((mv) => meant(mv) && inPlay(mv)) && moves.every((mv) => !meant(mv) || !inPlay(mv) || frontOf(mv))) {
+            let island = 0, isleAt = -1, whose = '', isles = 0, hook = 0, hookAt = -1;
+            for (let k = 0; k < pos.length; k++) {
+              const pic = at(pos[k]), { of, size } = piecesOf(pic.own), so = recs.filter((r) => r.d <= days[k] + EPS), by = so[so.length - 1].by;
+              // Land a move under way has still to take, with land of a later move of the same owner beside it (two
+              // points): is most of what lies there taken already, and does it lie behind it, seen from where the
+              // earlier move's own front stands (not beside it: two moves side by side keep each its own pace)?
+              const ahead = new Uint8Array(N);
+              if (behindOthers) for (let p = 0; p < N; p++) {
+                const A = by[p] >= 0 ? moves[by[p]] : null;
+                if (!A || pic.own[p] === A.g || pic.own[p] === 255) continue;
+                const x = p % W, y = (p - x) / W;
+                let fallen = 0, stands = 0, ux = 0, uy = 0;
+                for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (x + dx >= 0 && x + dx < W && y + dy >= 0 && y + dy < H) { const q = p + dy * W + dx, B2 = by[q] >= 0 ? moves[by[q]] : null; if (B2 && B2.g === A.g && B2.d > A.d && meant(B2) && pic.own[q] !== 255) { if (pic.own[q] === A.g) { fallen++; ux += dx; uy += dy; } else stands++; } }
+                if (!(fallen + stands)) continue;
+                ahead[p] = 1;
+                if (fallen <= stands) continue;
+                let best = Infinity, wx = 0, wy = 0;
+                for (let q = 0; q < N; q++) if (pic.own[q] === A.g && (by[q] < 0 || moves[by[q]].d <= A.d)) { const qx = q % W, dx = x - qx, dy = y - (q - qx) / W, d = dx * dx + dy * dy; if (d < best) { best = d; wx = dx; wy = dy; } }
+                if (best < Infinity && wx * ux + wy * uy > 0.5 * Math.hypot(wx, wy) * Math.hypot(ux, uy)) ahead[p] = 2;
+              }
+              let most = 0, who = 0;
+              for (let j = 0; j < size.length; j++) {
+                const it = size[j];
+                if (it.n < ISLAND || !it.solid || it.n <= most || !size.some((z, i) => i !== j && z.g === it.g && z.n > it.n)) continue;
+                // It stands apart in a record too, when the piece of that record it lies on holds nothing of a larger piece shown.
+                const apart = so.some((r) => {
+                  const on = new Map<number, number>(), other = new Map<number, number>();
+                  for (let p = 0; p < N; p++) if (of[p] >= 0 && r.rec[p] === it.g && pic.own[p] === it.g) { if (of[p] === j) on.set(r.of[p], (on.get(r.of[p]) ?? 0) + 1); else if (size[of[p]].n > it.n) other.set(r.of[p], (other.get(r.of[p]) ?? 0) + 1); }
+                  return [...on].some(([c, n]) => n >= 4 && (other.get(c) ?? 0) < 4);
+                });
+                if (apart) continue;
+                // The rest of a land still to be taken may come apart by its own move's front (at a jagged coast, between
+                // two fronts): that is no fault. It is one when what lies behind it was taken before it.
+                // (Nor is land that a change recorded at once has given its owner in one go.)
+                let rest = 0, beside = 0, before = 0, atOnceN = 0;
+                for (let p = 0; p < N; p++) if (of[p] === j && pic.own[p] === it.g) { if (so[so.length - 1].rec[p] !== it.g) rest++; else if (by[p] >= 0 && !meant(moves[by[p]])) atOnceN++; if (ahead[p]) { beside++; if (ahead[p] === 2) before++; } }
+                if (rest > it.n / 2 ? !(before >= 2 && before > beside / 3) : atOnceN > it.n / 2) continue;
+                most = it.n; who = it.g;
+              }
+              if (most) isles++;
+              if (most > island) { island = most; isleAt = pos[k]; whose = names[who - 1]; }
+              if (behindOthers) {
+                const { of: hung, size: runs } = piecesOf(ahead.map((v) => (v === 2 ? 1 : 0)));
+                let len = 0;
+                if (runs.length) { const box = runs.map(() => [W, 0, H, 0]); for (let p = 0; p < N; p++) if (hung[p] >= 0) { const b4 = box[hung[p]], x = p % W, y = (p - x) / W; b4[0] = Math.min(b4[0], x); b4[1] = Math.max(b4[1], x); b4[2] = Math.min(b4[2], y); b4[3] = Math.max(b4[3], y); } for (const [x0, x1, y0, y1] of box) len = Math.max(len, Math.hypot(x1 - x0 + 1, y1 - y0 + 1)); }
+                if (len > hook) { hook = len; hookAt = pos[k]; }
+              }
+            }
+            judge(8, island / ISLAND, island / PX / PX, `${label}: ${(island / PX / PX).toFixed(2)} square degrees of ${whose}'s land stand as an island on day ${isleAt >= 0 ? dayAt(isleAt).toFixed(1) : ''} (islands in ${isles} of ${pos.length} pictures)`, pi, isleAt >= 0 ? [isleAt] : []);
+            judge(8, hook / HOOK, hook / PX, `${label}: a later move has run on behind ${(hook / PX).toFixed(1)}° of land that is still to be taken, on day ${hookAt >= 0 ? dayAt(hookAt).toFixed(1) : ''}`, pi, hookAt >= 0 ? [hookAt] : []);
           }
           // Rule 7: what is clicked is what is seen.
           if (!isFilm) {
@@ -713,11 +810,11 @@ try {
       const pick: Array<{ b: Built; c: Case }> = [];
       if (sheet) {
         const best = new Map<string, { b: Built; c: Case }>();
-        for (const x of all) { if (!x.c.at.length || x.b.sc.kind === 'By lot') continue; const k = `${x.b.i}|${x.c.rule}`; const o = best.get(k); if (!o || x.c.value > o.c.value) best.set(k, x); }
+        for (const x of all) { if (!x.c.at.length || (worstOf ? x.c.rule !== worstOf : x.b.sc.kind === 'By lot')) continue; const k = `${x.b.i}|${x.c.rule}`; const o = best.get(k); if (!o || x.c.value > o.c.value) best.set(k, x); }
         const byRule = new Map<number, Array<{ b: Built; c: Case }>>();
         for (const x of best.values()) { if (!byRule.has(x.c.rule)) byRule.set(x.c.rule, []); byRule.get(x.c.rule)!.push(x); }
         for (const l of byRule.values()) l.sort((x, y) => y.c.value - x.c.value);
-        for (let round = 0; pick.length < 36 && round < 12; round++) for (let rule = 1; rule <= RULES && pick.length < 36; rule++) { const x = byRule.get(rule)?.[round]; if (x) pick.push(x); }
+        for (let round = 0; pick.length < 36 && round < (worstOf ? 36 : 12); round++) for (let rule = 1; rule <= RULES && pick.length < 36; rule++) { const x = byRule.get(rule)?.[round]; if (x) pick.push(x); }
         pick.sort((x, y) => x.c.rule - y.c.rule || y.c.value - x.c.value);
       }
       const FW = 260, FH = 120, pad = 8, cap = 30, colsN = 3, cellW = 2 * (FW + 4) + pad * 2;
@@ -784,7 +881,7 @@ try {
         }
       }
       return { rows, sheet: btoa(bin), seconds, film, dumped: (window as any).__dumped };
-    }, { scenarios, OWNERS, timeFilm: first && !some && !oldWork && !allTime, sheet: first && !oldWork, asBefore, oldWork, noPace: process.argv.includes('--no-pace'), allTime });
+    }, { scenarios, OWNERS, timeFilm: first && !some && !oldWork && !allTime, sheet: (first || !!worstOf) && !oldWork, asBefore, oldWork, noPace: process.argv.includes('--no-pace'), allTime, worstOf });
     return got;
   };
   for (const [bi, batch] of batches.entries()) if (batch.length && mine(bi)) await h.step(`${batch.length} scenarios built, played and measured (${bi ? 'by lot' : 'named'})`, async () => {
@@ -793,6 +890,7 @@ try {
     if (got.old) out.old = { ...(out.old ?? {}), ...got.old };
     if (got.layered) out.layered = [...(out.layered ?? []), ...got.layered];
     if (first) { out.sheet = got.sheet; out.film = got.film; }
+    if (worstOf && got.sheet) writeFileSync(join(h.out, `worst-${bi}.png`), Buffer.from(got.sheet, 'base64'));
     if (got.dumped) out.dumped = [...(out.dumped ?? []), ...got.dumped];
   });
 
@@ -842,14 +940,14 @@ try {
   const md: string[] = [];
   md.push(`${rows.length} scenarios (${rows.filter((r) => r.kind !== 'By lot').length} named, ${rows.filter((r) => r.kind === 'By lot').length} by lot), measured in ${Math.round(out.seconds)} s.`, '');
   md.push('| Rule | Broken in | Kept in | Not judged |', '|---|---|---|---|');
-  const ruleNames = ['1 no jump', '2 starts at the border', '3 arrived before the next', '4 only forward', '5 at rest, the record', '6 one routine', '7 clicked is seen'];
+  const ruleNames = ['1 no jump', '2 starts at the border', '3 arrived before the next', '4 only forward', '5 at rest, the record', '6 one routine', '7 clicked is seen', '8 one line, no islands'];
   ruleNames.forEach((n, k) => md.push(`| ${n} | ${total(k, 'broken')} | ${total(k, 'ok')} | ${total(k, 'na')} |`));
   const noHand = rows.filter((r) => !r.hand);
   md.push('', `Scenarios that break at least one rule: ${rows.filter((r) => r.rules.includes('broken')).length} of ${rows.length}. Rule 3 where no length is set by hand: broken in ${total(2, 'broken', noHand)} of ${noHand.filter((r) => r.rules[2] !== 'na').length} judged.`);
   const once = rows.filter((r) => r.atOnce), late = rows.filter((r) => r.held);
   md.push('', `Moves shown at once because no front could be made (none is allowed): ${once.reduce((n, r) => n + (r.atOnce ?? 0), 0)}${once.length ? ` (${once.slice(0, 8).map((r) => r.name).join('; ')})` : ''}. Moves that set off by themselves because the front beside them comes too late for their own time (since D9004 only behind a move of their own day; behind a kept length they wait): ${late.reduce((n, r) => n + (r.held ?? 0), 0)} in ${late.length} scenarios.`);
   if (out.film) md.push('', `A frame of the Whole-history film of the named scenarios together (${out.film.changes} changes, 1920 × 1080, in the test browser without a graphics card): ${out.film.meanMs} ms on average, ${out.film.maxMs} ms at most, over ${out.film.frames} frames.`);
-  md.push('', '| Scenario | 1 | 2 | 3 | 4 | 5 | 6 | 7 |', '|---|---|---|---|---|---|---|---|');
+  md.push('', '| Scenario | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |', '|---|---|---|---|---|---|---|---|---|');
   const sign = (x: Mark) => (x === 'broken' ? '**X**' : x === 'ok' ? '·' : '');
   for (const r of rows.filter((x) => x.kind !== 'By lot')) md.push(`| ${r.kind}: ${r.name}${r.hand ? ' (by hand)' : ''} | ${r.rules.map(sign).join(' | ')} |`);
   const lot = rows.filter((x) => x.kind === 'By lot');
@@ -860,7 +958,7 @@ try {
   const score = Object.fromEntries(rows.map((r) => [r.name, r.rules.map((x) => (x === 'broken' ? 'X' : x === 'ok' ? '.' : '-')).join('')]));
   writeFileSync(join(h.out, 'score.json'), JSON.stringify({ rows, film: out.film }, null, 1));
   if (out.sheet) writeFileSync(join(h.out, 'worst.png'), Buffer.from(out.sheet, 'base64'));
-  console.log(md.slice(0, 16).join('\n'));
+  console.log(md.slice(0, 17).join('\n'));
 
   await h.step('No scenario breaks a rule it kept before', async () => {
     if (asBefore) return;
