@@ -2712,7 +2712,8 @@ try {
     const light = async (ll: LL) => { const px = await patch(ll, 6); let t = 0; for (let i = 0; i < px.length; i += 4) t += px[i] + px[i + 1] + px[i + 2]; return t / (px.length / 4); };
     // Places no country of this test covers: the Tibetan plateau and the West Siberian Plain; the
     // shallow North Sea and the deep Pacific off Japan.
-    const tibet: LL = [88, 33], siberia: LL = [75, 61], shelf: LL = [3, 55], deep: LL = [150, 30];
+    // (The plateau's north: the Duchy's border passes at some 33 degrees, within a small map's square of pixels.)
+    const tibet: LL = [88, 35.6], siberia: LL = [75, 61], shelf: LL = [3, 55], deep: LL = [150, 30];
     for (const ll of [tibet, siberia, shelf, deep]) assert.equal(await h.ownerAt(ll, '1450'), null, `nobody holds ${ll}`);
     const lit = async () => (await light(tibet)) - (await light(siberia));
     assert.ok(Math.abs(await lit()) < 20, `without terrain the land is one colour (${await lit()})`);
