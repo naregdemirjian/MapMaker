@@ -3,6 +3,21 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3008 (23 December 2026): the building plan for the new look; its base tested in the app's own graphics
+
+**Why.** Round 7 closed the study (D3007): the look is found, but lives in a Python kit that takes five minutes a galaxy. The user's wish is the look *in the app*, for the Milky Way and
+for every galaxy of their own, with nothing lost.
+
+**What.** `docs/research/galaxy-look/PLAN.md`, written anew: how a galaxy is made (foundation on the processor, fine gas and lights on the graphics card, births keyed by cell and age),
+what a made galaxy holds (four pictures and a list), how it is photographed, where it sits in the app's engine ("look 6" beside looks 4 and 5 until every dial is served), every dial and part,
+eight steps with what each must show to pass. Settled in it: the long lens for galaxy maps; the default Milky Way's arms kept as data (the layout the user chose); a mark for it in the
+project, none meaning today's arms; no more trials in the kit.
+
+**Measured.** `kit5/card/`: the kit's carrying of the gas written as a program for the browser's graphics (WebGL2), from the same foundation and flows: 16.8 million parcels, ten sizes, 2,048
+cells a side. 6.2 s in the test browser without a graphics card (the kit 14.5 s on the same four cores); the same gas in all; cells alike 0.9993; half numbers as good as full ones; by eye the same.
+
+**Not known.** Times on a real graphics card; how long Direct3D takes to prepare the program; whether the draft is quick enough to follow a dial.
+
 ## D3007 (23 December 2026): the new look, round 7: one galaxy, made once and photographed from any side, as the app opens it, close in, and of every kind; every number now by a rule of our own; nothing built
 
 **Result first** (`docs/research/galaxy-look/r7-1-milky-way.jpg`, `r7-2-kinds.jpg`, `r7-3-close.jpg`): from above, aslant as the app opens it, and from the side the new Milky Way reads to my eye as one photographed galaxy,

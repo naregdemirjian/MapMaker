@@ -151,6 +151,14 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   *Fresh judges*: chosen 4 of 4 over round 6's picture; but among photographs of their own kinds all five of ours are still named by three of three (fleecy 85 % sure, the Milky Way 90, ragged 95).
   **For the building plan**: `LOG.md` section 13 (what the app must hold): four numbers a cell in one flat picture stand for the whole volume of gas (151 MB for 1,800), and 30 steps a ray for 250, the same picture by eye.
   **What is left, worst first**: `LOG.md`, end of section 12 (pink clouds aslant; a net of dust that can be followed; a bright point in the middle; unequal stars; one hand in all).
+- **The parent session's verdict on round 7 (23 December).** Accepted. Looked at full size: the Milky Way from above, as a map opens and from the side, and
+  four other kinds, are photographs in kind, in one family with the reference, and far from today's app. **Not claimed: that they pass for photographs.** Among real ones
+  fresh judges still name all five (85 to 95 % sure), and the parent session's own eye finds the same three things: pink too alike, dust lanes one can follow, one hand in all.
+  *Why no round 8 in the kit*: a try there costs five minutes and a half-hour of judging; in the app it will cost seconds, and the app is the judge that counts.
+  One last small order was given on 23 December (pink clouds aslant; whether close in needs four or eight numbers a cell).
+- 23 December 2026: **the building plan is written (D3008)**: `docs/research/galaxy-look/PLAN.md`, whole and new. Eight steps, one sub-session each; the Milky Way first, whole; then the
+  studio's galaxies with every dial; then kept galaxies, shown to the user first. Its base was tested: **the app's own graphics make the study's dust, cells alike 0.9993, in 6 s with no
+  graphics card** (`kit5/card/`). **Next**: step 1 (the making), then step 2 (the photograph); they share no files. Nothing waits for the user.
 
 ## What the user asked for
 

@@ -1,0 +1,80 @@
+<!doctype html><meta charset=utf-8><title>probe</title><canvas id=c width=8 height=8></canvas>
+<script>
+const VS = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+uniform int u_ns, u_no, u_laneO, u_lane2O, u_nt; uniform float u_x0, u_y0, u_q, u_inv, u_d, u_N, u_dr, u_wand, u_swirl, u_wid, u_clump, u_clL, u_lane2, u_pn; uniform uint u_seed;
+uniform sampler2D u_plan, u_bends, u_tab; uniform float u_L[14]; uniform mat3 u_R[14]; uniform vec3 u_off[14];
+flat out ivec2 v_c; flat out vec3 v_w;
+const float EXT = 20.0;
+uint hsh(int i, int j, int k, uint s) { uint h = uint(i) * 374761393u; h += uint(j) * 668265263u; h += uint(k) * 83492791u; h += s * 1274126177u; h = (h ^ (h >> 13)) * 1274126177u; h = (h ^ (h >> 16)) * 1103515245u; return h ^ (h >> 15); }
+vec3 gc(uint h) { return vec3(float(h & 1023u), float((h >> 10) & 1023u), float((h >> 20) & 1023u)) - 511.5; }
+// gradient noise and its slope
+vec4 pnd(vec3 p, uint s) {
+  vec3 f0 = floor(p), f = p - f0; ivec3 c = ivec3(f0);
+  vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f - 1.0) * (f - 1.0); vec4 o = vec4(0.0);
+  for (int a = 0; a < 8; a++) {
+    ivec3 e = ivec3(a >> 2, (a >> 1) & 1, a & 1); vec3 fe = vec3(e), w = mix(1.0 - u, u, fe), dw = mix(-du, du, fe), g = gc(hsh(c.x + e.x, c.y + e.y, c.z + e.z, s)); float d = dot(g, f - fe), ww = w.x * w.y * w.z;
+    o.x += ww * d; o.yzw += ww * g + vec3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z) * d;
+  }
+  return o * u_pn;
+}
+vec4 plan(vec2 p) { return textureLod(u_plan, (p + EXT) / (2.0 * EXT), 0.0); }
+void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_c = ivec2(0); v_w = vec3(0.0); }
+void main() {
+  int ii = gl_VertexID % u_ns, jj = gl_VertexID / u_ns; uint h = hsh(ii, jj, 0, u_seed + 77u);
+  vec2 p = vec2(u_x0, u_y0) + (vec2(ii, jj) + vec2(float(h & 1023u), float((h >> 10) & 1023u)) / 1023.0) * u_q;
+  if (dot(p, p) > 380.0) { gone(); return; }
+  vec4 m0 = plan(p); float w = m0.x * u_inv; if (w < 1e-4 * 2.5066) { gone(); return; }
+  float st = m0.y;
+  for (int o = 0; o <= u_no; o++) {
+    if (o == u_lane2O && u_lane2 > 0.0) { float q1 = pnd(vec3(p.x / 1.3 + 13.7, p.y / 1.3 + 4.9, 0.5), u_seed + 905u).x; p += u_lane2 * clamp(0.55 + 0.7 * q1, 0.1, 1.0) * plan(p).zw; }
+    if (o == u_no) break;
+    if (o == u_laneO) p += plan(p).zw;
+    vec2 b = textureLod(u_bends, (p + EXT) / (2.0 * EXT), 0.0).xy;
+    float L = u_L[o], r = length(p) + 1e-6, t = r / u_dr; int it = min(int(t), u_nt - 2); float ft = t - float(it);
+    vec4 t0 = texelFetch(u_tab, ivec2(it, o), 0), t1 = texelFetch(u_tab, ivec2(it + 1, o), 0); float ph = mix(t0.x, t1.x, ft), s = t0.y, am = mix(t0.z, t1.z, ft);
+    float c = cos(ph), sn = sin(ph); vec2 pb = p + b, q = vec2(c * pb.x + sn * pb.y, -sn * pb.x + c * pb.y); mat3 R = u_R[o];
+    vec4 n = pnd(R * vec3(q / L, 0.0) + u_off[o], u_seed + uint(o));
+    float lw = max(5.0 * L, 0.35), mm = st * max(0.0, 1.0 + u_wand * pnd(vec3(q / lw + u_off[o].yz, 0.5 + u_off[o].x), u_seed + 500u + uint(o)).x);
+    vec3 g3 = n.yzw * R; vec2 g = g3.xy;                       // the slope in the turned-back place
+    float tx = (g.x * q.y - g.y * q.x) * s / (r * r); vec2 e = vec2(c * g.x - sn * g.y, sn * g.x + c * g.y), dd = e + tx * p; float k = am * L * mm / (1.0 + s * s), w3 = (o & 1) == 1 ? u_swirl : -u_swirl;
+    p += k * (dd + w3 * vec2(-dd.y, dd.x));
+    if (u_wid > 0.0) {
+      uint h2 = hsh(ii + 7919 * o, jj, 0, u_seed + 78u), h3 = hsh(jj, ii + 7919 * o, 0, u_seed + 79u);
+      p += u_wid * L * 2.0 * (vec2(float((h2 & 1023u) + ((h2 >> 10) & 1023u)), float((h3 & 1023u) + ((h3 >> 10) & 1023u))) / 1023.0 - 1.0);
+    }
+  }
+  vec2 u = (p - vec2(u_x0, u_y0)) / u_d - 0.5;
+  if (u.x < 0.0 || u.y < 0.0 || u.x >= u_N - 1.0 || u.y >= u_N - 1.0) { gone(); return; }
+  if (u_clump > 0.0) { float c1 = pnd(vec3(p.x / u_clL + 5.7, p.y / u_clL + 2.3, 0.0), u_seed + 920u).x, c2 = pnd(vec3(p.x / (0.45 * u_clL) + 1.9, p.y / (0.45 * u_clL) + 7.1, 0.0), u_seed + 921u).x; w *= exp(u_clump * (0.8 * c1 + 0.6 * c2) - 0.5 * u_clump * u_clump); }
+  vec2 i0 = floor(u); v_c = ivec2(i0); v_w = vec3(u - i0, w); gl_PointSize = 2.0; gl_Position = vec4((i0 + 1.0) / u_N * 2.0 - 1.0, 0.0, 1.0);
+}`;
+const FS = `#version 300 es
+precision highp float; precision highp int; flat in ivec2 v_c; flat in vec3 v_w; out vec4 o;
+void main() { ivec2 d = ivec2(floor(gl_FragCoord.xy)) - v_c; float a = d.x == 0 ? 1.0 - v_w.x : v_w.x, b = d.y == 0 ? 1.0 - v_w.y : v_w.y; if (d.x < 0 || d.x > 1 || d.y < 0 || d.y > 1) discard; o = vec4(v_w.z * a * b, 0.0, 0.0, 1.0); }`;
+async function bin(n) { return new Float32Array(await (await fetch(n)).arrayBuffer()); }
+async function go(o) {
+  const M = await (await fetch('meta.json')).json(); const gl = document.getElementById('c').getContext('webgl2');
+  const ext = ['EXT_color_buffer_float', 'EXT_float_blend', 'OES_texture_float_linear', 'WEBGL_debug_renderer_info'].map((n) => [n, !!gl.getExtension(n)]);
+  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+  const P = gl.createProgram(); gl.attachShader(P, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(P, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(P); if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(P)); gl.useProgram(P);
+  const tex = (unit, w, h, ifmt, fmt, data, f) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, gl.FLOAT, data); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
+  const half = o.half; // the plan's maps and the target in half floats
+  tex(0, M.plan, M.plan, half ? gl.RGBA16F : gl.RGBA32F, gl.RGBA, await bin('plan.bin'), gl.LINEAR); tex(1, M.bends, M.bends, half ? gl.RG16F : gl.RG32F, gl.RG, await bin('bends.bin'), gl.LINEAR); tex(2, M.nt, M.no, gl.RGBA32F, gl.RGBA, await bin('tables.bin'), gl.NEAREST);
+  const N = M.N, out = tex(3, N, N, half ? gl.RGBA16F : gl.RGBA32F, gl.RGBA, null, gl.NEAREST), fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out, 0);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('target');
+  const u = (n) => gl.getUniformLocation(P, n), d = 40 / N, ns = N * M.sub;
+  gl.uniform1i(u('u_plan'), 0); gl.uniform1i(u('u_bends'), 1); gl.uniform1i(u('u_tab'), 2);
+  for (const [n, v] of Object.entries({ u_ns: ns, u_no: M.no, u_laneO: M.lane_o, u_lane2O: M.lane2_o, u_nt: M.nt })) gl.uniform1i(u(n), v);
+  for (const [n, v] of Object.entries({ u_x0: -20, u_y0: -20, u_q: d / M.sub, u_inv: 1 / (M.sub * M.sub), u_d: d, u_N: N, u_dr: M.dr, u_wand: M.wand, u_swirl: M.swirl, u_wid: M.wid, u_clump: M.clump, u_clL: M.clL, u_lane2: M.lane2, u_pn: M.pnorm })) gl.uniform1f(u(n), v);
+  gl.uniform1ui(u('u_seed'), M.seed); gl.uniform1fv(u('u_L'), M.Ls); gl.uniform3fv(u('u_off'), M.offs);
+  // (The kit's matrices are by rows; the card's by columns.)
+  const R = []; for (let k = 0; k < M.no; k++) for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) R.push(M.rots[k * 9 + r * 3 + c]); gl.uniformMatrix3fv(u('u_R'), false, R);
+  gl.viewport(0, 0, N, N); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(gl.createVertexArray());
+  const total = ns * ns, step = o.step ?? 1 << 20, px = new Float32Array(4), t0 = performance.now(), times = [];
+  for (let first = 0; first < total; first += step) { const a = performance.now(); gl.drawArrays(gl.POINTS, first, Math.min(step, total - first)); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px); times.push(performance.now() - a); }
+  const ms = performance.now() - t0, all = new Float32Array(N * N * 4); gl.readPixels(0, 0, N, N, gl.RGBA, gl.FLOAT, all); const one = new Float32Array(N * N); for (let i = 0; i < one.length; i++) one[i] = all[i * 4];
+  window.result = one; const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return { ms, slowest: Math.max(...times), parcels: total, ext, card: gl.getParameter(info.UNMASKED_RENDERER_WEBGL), err: gl.getError(), max: one.reduce((a, b) => Math.max(a, b), 0) };
+}
+</script>

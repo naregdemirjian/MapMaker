@@ -1,329 +1,155 @@
-> **23 December 2026, round 7 (D3007)**: one galaxy, made once and photographed from any side, close in, and of every kind (`kit5/kinds8.py`, `cam8.py`), every number by a rule of our own: `r7-1-milky-way.jpg`, `r7-2-kinds.jpg`. **The way to build by is `LOG.md` section 12; what the app must hold for it, section 13.** The building plan comes from the parent session.
->
-> **23 December 2026, round 6 (D3006)**: dust made by flow, pink as glowing gas, starlight as grain (`kit5/make7.py`): from above, 9 of 10 fresh judges now choose our Milky Way over the reference (`r6-1-milky-way.jpg`); close in it is not there yet. The way to build by is the recipe in `LOG.md` section 11, not the history described below.
->
-> **22 December 2026, round 5 (D3005)**: the new way's star light and arms mended (`kit5/make6.py`; two layouts of the Milky Way: `r5-1-milky-way.jpg`); blind judges still tell it (93 % against today's 83 %); `LOG.md` section 10.
->
-> **22 December 2026, round 4 (D3004)**: the made history was compared with the other way (the design plus shaped random fields, `kit5/`); the other way did not beat it (blind judge and critic; `LOG.md` section 9). This plan stands as written; the two ways together were not tried.
+# The galaxy's new look: the building plan
 
-# The galaxy's new look: the plan
-
-23 December 2026, after two rounds of study. **Nothing in the app is changed.** Every picture named here is in
-this folder and can be drawn again (`README.md`).
+*23 December 2026, by the area's parent session, after seven rounds of study. It replaces the plan of round 2 whole (that one built on a
+made history of the gas; the way found since is another: `LOG.md`, sections 9 to 13). Written for the sessions that build; the first section is for the user.*
 
 ## At a glance
 
-**The pictures first, in this order:**
+- **The look is found in the study**, for the Milky Way and four other kinds, from above, as a map opens, from the side and close in.
+  Pictures: `r7-1-milky-way.jpg` (beside today's app and the user's reference), `r7-2-kinds.jpg`, `r7-3-close.jpg`. **None of it is in the app yet.**
+- **What fresh judges say**: chosen every time over today's app (15 of 15, round 6) and mostly over the reference picture (9 of 10, round 6).
+  But put among real photographs of galaxies, **all five of ours are still named, by three judges of three** (85 to 95 % sure). The rest of the
+  way is made in the app, where a try takes seconds and not five minutes (step 5).
+- **The app can do it**: the app's own graphics made the study's dust, cell for cell, in 6 s without any graphics card (the study: 15 s).
+- **How it will feel**: in the studio you change the foundation and see the galaxy follow; when you stop, and when you finish, it is made in full.
+- **Order**: the Milky Way first, whole, with everything a map does; then the studio's galaxies with every dial; then the galaxies already
+  kept in projects (their look only, before and after shown to the user first). Today's look stays until each is ready. Nothing is removed.
 
-1. `r2-1-milky-way.jpg`: the new Milky Way from above beside today's app and your reference; below, tilted.
-2. `r2-2-close.jpg`: close in, beside Hubble's M51 and M83 at the same scale, today's app, and a part of your
-   reference.
-3. `r2-3-edge-on.jpg`: from the side, beside NGC 4565 and NGC 4013 and today's app.
-4. `r2-4-kinds.jpg`: five other kinds, each over a photograph of its real twin.
-5. Whole pictures at the map's size (1,916 × 1,118): `full/r2-*.jpg`.
-6. `today-why-it-fails.jpg` (round 1): today's faults named.
+## 1. Settled (do not open again)
 
-**Round 3 (22 December, `r3-1-milky-way.jpg`, `r3-2-pieces.jpg`, `r3-3-close.jpg`; `LOG.md` section 7)**: the
-Milky Way from above alone. The beads are gone (a cloud is now torn after it bears stars; the gas is colder where
-denser, so it is a web of threads), the dust is brown and see-through, the arms' light comes from points that the
-history itself moved, the pink is unequal, no pixel is white, the colours lie in the reference's family. **A fresh
-critic still says no**: the middle, pink strung like beads, arms as rings. The round is not finished (section 8).
-
-**Round 3, second part (22 December, `r3-4-milky-way.jpg`, `r3-5-pieces.jpg`, `r3-6-close.jpg`; `LOG.md` section
-8)**: bold arm bands with dark gaps, cream to blue; newborn stars in ragged groups, not on a string; the rim's
-tubes gone. **Two fresh critics still say no** (the middle first; a hard right rim; arms as shells; thin dust
-lines), and "plainly better" than today's app. Close in it is soft beside M51 and M83. Not ready to build.
-
-**The result, plainly**
-
-- **Better than today's app: yes, plainly**, whole, tilted, from the side and close. A fresh critic said so in
-  those words. From the side the gain is largest: today's has no dust lane at all.
-- **Beside your reference without excuse: no.** The same critic: the arms read as thin near-circles where yours
-  are two bold open arms; the dust is a chain of dark lumps; pink sits on nearly every lump; the middle has no
-  clear long bar.
-- **Passing for a photograph: no.** A blind judge named all 7 of ours among 7 photographs (75 to 95 % sure) and
-  no photograph wrongly. Nearest to passing: the lens-shaped and the fleecy galaxy (75 %).
-- **What changed since round 1**: the gas now moves by real forces (below). Round 1's thin rings, fog dust and
-  orange edge-on ribbon are gone. By my own eye the two-armed, barred, fleecy and lens-shaped galaxies read as
-  telescope pictures at first glance; the judge still finds them out on a close look.
-
-**What I found**
-
-- Drawing a galaxy fails however fine the pieces (round 1). **Letting it happen works**: gas is moved through 300
-  million years, stars are born where it crowds, and the picture is taken through the real dust cloud in 3D.
-- Round 2: the gas must feel **real forces**, not rules of thumb: the disc's turning, the arms' pull, the bar's
-  pull, its own pressure, shocks where streams meet, its own gravity, a shared stirring, and the push of newborn
-  stars. Then lanes on the arms' inner edges, feathers, bar lanes, a ring at the heart and fleecy pieces come **by
-  themselves**; none is placed.
-- The Milky Way is the hardest case, for a reason found here: **the app's measured arm courses are wound tight**
-  (the Perseus arm climbs at 9°), so five arms lie nearly as circles. Your reference draws two bold open arms. With
-  the courses kept, as you asked, the gas follows them and the eye sees rings. This is the plan's first decision.
-
-**What it costs**
-
-- A galaxy is *made* before it is shown: about 3 minutes here (4 processor cores, the kit's slow language), a
-  picture about a minute. In the app's own code and on a graphics card: estimates only (section 5).
-- About eleven working sessions to build. Today's look stays whole and working until you say the new one is
-  better.
-
-**What I need from you**: nothing now (the three decisions at the end are settled).
-
----
-
-## 1. What real galaxies look like
-
-Sheets: `study-1-from-above.jpg`, `study-2-tilted-edge-kinds.jpg` (pieces of 28 galaxies; 55 photographs studied
-whole and close; credits in `README.md`). The facts a picture must show, by how close one looks:
-
-| Seen | What a photograph shows |
+| What | By |
 |---|---|
-| Whole | A smooth warm glow, brightest in the middle. Arms that fork, kink and fade; no two alike. The edge fades, it is not an outline. |
-| Arms | A dark dust lane on each arm's inner edge that breaks and doubles; spurs leave it and cross to the next arm. Pink knots on the lane, blue grain just beside it. |
-| Close | Dust is a web of threads with thick and thin, hard and soft edges; light glows through it. Pink knots are ragged, of very unequal size. Stars are grains, never blobs. Grain everywhere. |
-| Tilted | Dust is dark on the near side, nearly unseen on the far side. The middle stands above the disc. |
-| Edge on | A dark lumpy lane, thinner than the layer of stars, with wisps rising from it. |
-| Other kinds | Lens-shaped: smooth glow, thin rings of dust. Round: glow only. Ragged: clouds of grain and pink, no order. Fleecy: hundreds of short arcs, no long arm. |
+| The default Milky Way gets layout (b): two great arms from the bar, two lesser between them, a spur, the Sun in a gap | the user, 22 December |
+| Quality first, then speed; a made galaxy may take its time; the studio may edit "the foundation" and make the galaxy after | the user, 22 December |
+| Kept galaxies: shape, star systems, names and kept renders never change; their look follows the app, shown to the user first (D908) | the user, 19 December |
+| Dust is carried by flows (`flow7.py`), stars come from one list by keys (`stars8.py`), the camera is `cam8.py` with `tone9.py` | rounds 6 and 7 |
+| Four numbers a cell in one flat picture stand for the whole volume of dust (`cheap8.py`) | measured, `LOG.md` 13 |
+| Galaxy maps get a long lens: the eye 15 radii off, not 3, the field narrowed to match | the parent session, 23 December |
+| Pink over about 1 % of the disc, by the law of hydrogen; no number is fitted to anybody's picture | round 7 |
 
-## 2. Why today's look fails
+## 2. How a galaxy is made
 
-Sheet: `today-why-it-fails.jpg` (today's Milky Way and two invented galaxies, drawn by the app's own code at the
-map's size).
+Everything follows from the design and its lot. Large things are worked out on the processor, fine ones on the graphics card.
 
-1. Arms are bands of even width; the disc's edge is a clean oval.
-2. Pink dots of one size strung like beads on a red line.
-3. Blue star clouds are blobs of a few shapes, strewn like confetti.
-4. Dust is thin brown pen strokes of one length, laid along the turning: a brush pattern.
-5. Tilted, near and far side look the same: the dust is paint on a plate.
-6. Edge on there is no dark lane, only a blue line in a smooth lens.
+| | Step | From | Where | How |
+|---|---|---|---|---|
+| A | **The foundation**: gas by the design (arms with a sharp inner side, bar, rings, gaps, a ragged rim); the arms' pull to their lanes; how strongly gas is stirred; old light; where stars may be born | the design's courses and dials | processor, in a worker (plain TypeScript, so Node tests it too), 1,024 cells a side | `make7.composition7`, `laneflow`, `bar_lanes`, `more_courses`; `make5.composition`; `light8.py`. The distance to a course: from a grid of its points, not a search tree. Random fields: sums of `pnd` (or a Fourier transform once), not numpy's |
+| B | **The fine gas**: 38 million parcels, four a cell, each pushed once by ten sizes of flow (1,600 to 40 pc), largest first, wound by the turning, and twice by the arms' pull | A | graphics card: a parcel is a point without data (`gl_VertexID`), added into a float picture; in batches | `flow7.carry`; **done in the browser: `kit5/card/`** |
+| C | **Height and depth** of the dust's sheet; the diffuse share; the glow of the pink knots | A, B, D | graphics card, passes over the picture | `make8.dust9`, `rounded` (blurs of seven widths), `even`; `make7.pink7` |
+| D | **Births**: about a million clusters (place, mass, age), those of an age born in the gas of that age | nine more gas pictures, 1,024 cells, each with the flows of its age | pictures on the card, read back once; lots on the processor, **keyed by cell and age**, so that a changed dial moves few of them | `make7.birth7`, `clusters7`, `make6.clusters6` |
+| E | **Smooth lights**: old disc; bar and bulge with their depth; stars of middle age; young light too faint to draw; light thrown about by dust; thin hydrogen | A, B, D | card | `light8.py`, `cam8.stars`, `cam8.pink_law` |
+| F | **Stars**: about 4.5 million in a whole view, up to 27 million close in, each from a key: place, light, colour | D, E | card, worked out in the point's program; nothing kept but the clusters' list | `stars8.py` (its 64-bit keys become 32-bit ones; compare by statistics, not star by star) |
 
-The cause is the same in all six: the picture is one flat map on which thousands of ready pieces are laid. The
-light only passes through the dust straight toward the eye; no star lights anything.
+**What a made galaxy holds** (all in half numbers; the contract between the making and the photograph; E is half the map's width, lengths in light-years):
 
-## 3. How the new galaxy is made and lit
-
-Four steps. Only the first is edited by hand.
-
-1. **The foundation** (instant). What the studio's dials set, as today. From them soft maps: where old stars are,
-   where the arms run and how strong each is along its length, where gas is. The arms' courses are the app's own
-   (`drawnModel`, taken out by `kit2/export-arms.ts`), so star systems stay on their arms.
-2. **The history.** Two million bits of gas move for 300 million years in steps of 1 million. Forces: the disc's
-   turning (220 km/s); the pull toward each arm's ridge, turning as a fixed pattern; the bar's pull with its own
-   turning; pressure; shocks (streams that meet slow to their shared speed); the gas's own gravity at sizes under
-   3 kpc; a stirring that neighbours share; the push and lift of newborn stars. Where gas crowds, clusters are
-   born; a cloud that bore stars is spent for 40 million years (else the same clumps make stars for ever: white
-   plates). Out come **gas bits with heights** and **star clusters with ages**.
-3. **Dust, stars, glowing gas.** The dust cloud is the gas bits in 3D (24 layers), smoothed less where bits are
-   many; thin gas has almost no dust, lanes are dark. Each cluster becomes loose lopsided groups of star points.
-   Gas glows pink where a cluster's own newborn stars meet dense gas, so the regions are unequal by themselves.
-   Old stars: a smooth warm glow, the bar's light, grain. Close in, the dust of the part in view is built again
-   finer from the same gas bits.
-4. **The photograph.** A ray for every pixel through the 3D cloud, colour by colour; every star dimmed by the
-   dust before it. Faint stars are a glow, only the bright are points. The camera's exposure falls toward edge on,
-   as a photographer's would.
-
-**Not in**: dust lit by nearby stars (round 1's note stands: a build step of its own, kept only if it helps).
-
-## 4. The proof, and where it falls short
-
-Sheets as listed at the top; the judges' words in `BLIND.md`; every trial in `LOG.md` section 6.
-
-| Wish | Reached? |
-|---|---|
-| Strong soft cream bar | **Half.** A cream middle with dust lanes curling in; not a long bar with arms from its tips. |
-| Bold broad arms with dark gaps, two major | **No.** Pale bands with lanes, but near-circles of like strength; gaps a grey haze. |
-| Forking, fraying, fading to blue patches | **Yes** in the outer arms; too tidy inside. |
-| Ragged brown lanes on inner edges, feathers | **Half.** There, by themselves; but lumpy ("beads"), too black, too even in width. |
-| Pink ragged and very unequal | **Half.** Unequal, with white hearts; but on nearly every dust lump. |
-| Grain, range of light | Grain **yes**. Range **half** (warmer after the last mend). |
-| Close: sharp threads, glowing gas, grain clouds | **No.** Softer and colder than M51 and M83. Better than today's. |
-| Edge on: lumpy lane, thinner than the stars, wisps, middle above | **Yes** by my eye beside NGC 4565; the blind judge still named the edge-on one (85 %): lumps too cloud-like, disc too even along its length. |
-| Tilted: near side dark, far side clean | **Yes** (84°). |
-| Two-armed, barred, fleecy, lens-shaped | Read right at first glance, by my eye. Named by the judge at 95, 95, 75, 75 %. |
-| Ragged | **Weak**: a tidy swirl. |
-| Starburst, faint dwarf, Sombrero | Not tried. |
-
-## 5. What the studio shows, and how long things take
-
-| When | What you see | Time |
+| Picture | Cells | Four numbers |
 |---|---|---|
-| While a dial moves | The foundation as a soft picture, as today's quick picture. | at once |
-| After you let go | The galaxy is made in the background with a "Making…" bar; the soft picture stays meanwhile. | **measured in the kit: 155 to 215 s** (2 million gas bits; 4 cores). **Estimate** in the app's own code: 30 to 60 s. |
-| A dial of light alone (dust, pink, bar's light, stars) | No new history: dust and stars are laid again from the kept gas. | measured: 50 to 65 s in the kit. Estimate in the app: a few seconds |
-| Turning a made galaxy | The photograph is retaken. | measured: 50 to 65 s a picture on the processor; **estimate** on a graphics card: under a tenth of a second |
-| Close in | Finer dust for the part in view. | measured: about 20 s more in the kit |
+| gas | 3,072² | dust's column; height of the sheet's middle (the warp in it); its depth; the glow's column |
+| second | 3,072² | only if the last test asks for it (`LOG.md` 13): a second sheet, or the glow's own height and depth; thin hydrogen |
+| light | 1,536² | old disc; bar and bulge; their depth; stars of middle age |
+| haze | 1,536² | young light not drawn as stars, and light thrown about; tint (red, green, blue) where painted. Anew for each nearness |
+| lifted | 1,024 × 1,024 × 48, one number | dust above the layer: made and read only when seen from the side (*guess*: under some 25°) |
 
-- **A quick draft is not proved.** Fewer gas bits gave a visibly different galaxy in both rounds (fainter dust,
-  other clumps). Until build step 1 shows otherwise: the soft picture, then the made galaxy.
-- **The same galaxy on every computer**: the history in the app's exact arithmetic (WebAssembly, as the planets'
-  erosion, D345), numbered lots, never on the graphics card. Its mesh work (pressure, gravity) needs a small
-  Fourier transform of our own writing.
-- **Kept with the project**: the design, as today. The made galaxy (gas bits and clusters, about 60 MB) is kept on
-  this computer and made again when missing. The Milky Way comes ready made.
-- **Graphics card**: the photograph reads 5 pictures a program (16 allowed, D437), in short slices (D900).
+And the clusters' list as a picture (20 MB), and some twenty plain numbers. Some 310 MB on the card by arithmetic, without a second look at the smallest sizes that would do; the computer test already asks a card for 704.
+**Close in**: the same pictures for the piece in view, 2,048², with 14, 16 or 19 sizes of flow (8, 2, 0.6 pc a pixel). Larger sizes stay as they
+were, so nothing seen before changes.
 
-## 6. What happens to every feature
+## 3. How it is photographed
 
-Nothing is removed. Today's look stays selectable until the new one is accepted. The table is round 1's; round 2
-changed how the history works, not what a dial means. **Not checked again line by line against the app's code in
-round 2** (a gap of this round; build step 5 begins with that check).
+1. **Rays**, one a pixel, 30 steps from above and aslant, 20 to 180 from the side: `cheap8.march` as it stands (step length by the height over the
+   sheet; dust and light in a step in closed form). It has no grain of its own, so 4 to 8 samples a pixel for smooth edges do, not 40.
+2. **Stars**, each dimmed and reddened by the dust before it (`cheap8.project`: 12 to 55 readings). Drawn as crisp points, never dots of
+   changing size. **A star stays in its place**: every sample of the running mean may draw its own share of the stars, the same share every
+   time; a moving view draws the brightest share, its light made up from the haze.
+3. **Glow**, thin and dense (`cam8`: rose to salmon), the sky behind (`sky8`: stars before it, far galaxies), fixed on the sphere.
+4. **Developing** (`tone9.develop`): the camera sets itself by the arms' light; the bright middle held back broadly, its detail left alone.
+5. **The lens**: `makeSpaceView` takes the distance as a parameter: 15 radii for galaxy maps, 3 for star maps and solar systems as now. Everything
+   drawn over the galaxy uses the same. A render kept in a project notes its lens (no note: 3), and the marks over it use that one. A flight
+   (`galaxy-film.ts`, "through") keeps a lens of its own.
 
-**The studio's steps and dials**
+## 4. Where it lives in the app
 
-**The studio's steps and dials**
+- **The engine's frame stays** (`galaxy-volume.ts`): slices, running mean, close maps, final passes, a lost card regained, the processor-drawn card,
+  films, posters. The new look is **look 6**: another prepared galaxy, another ray program, another star program, another developing. New code in files of
+  its own (`src/space/galaxy6-*.ts`); the big file gets only the places where it branches.
+- **Looks 4 and 5 stay** until every galaxy they draw is served by 6. Until then a switch for tests turns 6 on.
+- **The Milky Way's mark**: a project keeps only "milkyway". New maps get a mark for layout (b); **no mark means today's arms and star systems**
+  (`legacy/galaxy-v1.ts`), wearing the new look when their turn comes (step 7). An optional field; if it needs a number that only one may hold, claim it first (`docs/streams/CLAIMS.md`).
+- **Its arms are data**: the accepted layout's 5 courses and 30 small ones (`make6.layout_b`, `make7.more_courses`, the lot of `trials/R7-20`), some 20 kB. Its
+  lot is chosen by eye among some twenty made in the app.
+- **Limits**: a program reads at most 16 pictures (D437): here 6 to 9. Windows draws through Direct3D: its time to prepare the parcels' program is not
+  known; if it is long, one size of flow a pass, the places kept in a float picture. Where the processor draws, batches of 250,000 parcels.
+- **Made once and kept on this computer** (never in the project) only if making takes more than some 10 s on the user's machine; else made anew at each opening, the last picture shown meanwhile.
 
-| Feature | In the new look |
-|---|---|
-| Start: 19 starting points, My galaxies, This project's galaxies | All kept. Each is a set of dial values. Each is checked beside the photograph of its real twin (a build step). |
-| Kind of galaxy (round … spiral … ragged) | Sets how much gas, how strong the arms, how young the stars, how wild the stirring. Round: almost no gas. Ragged: no arms, strong stirring. Proved for five kinds. |
-| The middle, Middle's light, Roundness | The middle's glow (as today, smooth light), which the dust then crosses. |
-| Bar | Old light of the bar plus gas drawn along it; the history makes the bar's lanes. |
-| Size | The galaxy's true size. Clouds keep their true size, so a small galaxy looks coarser, as real dwarfs do. |
-| Star birth, Where stars are born | How many clusters the history bears, and where. |
-| How faint | The exposure, as today. |
-| Lopsided | The foundation's maps shifted, as today; the history follows. |
-| From the side: Boxy, Thick disc, Flare, Bent edges, Dust above the plane | Old light as today. Bent edges bend dust, stars and star systems alike (in the kit already). Dust above the plane: how hard the newborn lift the gas (proved: the edge-on wisps). |
-| Around it: Faint glow, Its size, Star clusters round it | As today (smooth glow, points). |
-| "New random details" buttons | A new lot number for the history. |
-| Arms: number, Winding, Where they start, How far they reach, Pattern number, Arm names | The arms' courses, exactly as today. |
-| Tidy or fleecy | Tidy: gas held to the arms. Fleecy: free gas, strong stirring (proved). |
-| Branching | Side arms in the foundation; the history frays them. |
-| Arm shape (curved … angular), Corners | The angular course goes into the foundation. **Unsure**: the history will round the corners a little. To be seen. |
-| Rings (up to 4, all eight dials) | A ring of gas and old light in the foundation (proved: the barred galaxy with a ring). |
-| Little galaxies | First as today (soft glows). Later each a small made galaxy of its own. |
-| Brushes: Star birth, Stars, Dust, Clear dust, Old light, Tint | Strokes change the foundation before the history: more gas here, none there, birth here. The history then makes natural shapes from them, so a stroke never shows as a stroke. Tint colours the light as today. |
-| Map step: star systems, where they lie, home, pins, realms, names | Untouched. Systems ride the arms' courses, which do not change. A check sheet (systems over the picture) is a build step. |
-| Surprise me, variations, Before, locks, undo, drafts, What it is, About this | Untouched (they work on dials). |
-| The five views, Full screen | The same camera. Close in is where the new look gains most. |
+## 5. Every dial and part
 
-**The rest of the software**
+Before a dial counts as served: a picture at two values, and none of the others changed. "As now" means today's rule feeds the new making.
 
-| Feature | In the new look |
-|---|---|
-| The Milky Way | The same measured arms and the same Sun's place. Comes ready made. |
-| Star systems riding the galaxy | Untouched: same carriers, same push, same warp. |
-| The map's 3D view | The new photograph, retaken as you turn. Marks, names and realms over it as today. |
-| The Look… window (Brightness, Dust, Young stars, Glowing gas, Bulge and bar, Single stars, Far galaxies, Glow) | Each slider has its plain twin in the new photograph. None needs the galaxy made again. |
-| "The render" (the kept photograph) | Made from the finished galaxy. Renders already kept stay as they are and stay shown. |
-| The quick picture, thumbnails | From the foundation (while dials move) or from the made galaxy seen from above. |
-| The picture without 3D (fallback) | The face-on photograph, taken once on the processor by the same code (the kit does exactly this), laid flat as today. |
-| The globe's zoom out to the galaxy | The Milky Way's new face-on picture in place of the old painted one. |
-| Posters, zoomable pictures, shots, export layers | The finished galaxy, photographed piece by piece. Stars stay sharp points at any size; the dust is made finer for large pictures. |
-| Films round and through the galaxy | Frame by frame as today. Now with true depth: stars and dust shift as the camera moves. |
-| Galaxies kept in projects (D908) | Shapes, star systems, names and kept renders never change. Their look follows the app, as you decided: shown to you first. |
-| Graphics card limits (D437, D900) | The photograph needs 5 pictures a program (16 allowed) and is cut into short slices as today. |
+| Dial | What it changes in the new making | Proved in the study |
+|---|---|---|
+| Kind of galaxy | shares of gas, births, middle, arms' strength (`kinds8.settings`) | five kinds; not round, not starburst |
+| The middle, Roundness, Middle's light | the bulge's body and its light | in part |
+| Bar | old light of the bar; its two lanes; gas swept from its path; arms leave from its tips | yes |
+| Size | true size: a small galaxy has fewer stars and larger clouds against it (`unit`) | yes |
+| Arms, Winding, Where they start, How far they reach, Pattern number | the courses **as the app has them now** (star systems ride them) | the courses yes, these dials no |
+| Tidy or fleecy, Branching | courses broken and scattered, stronger flows; side courses | fleecy yes |
+| Arm shape, Corners per turn | courses with corners; the flows round them a little | no |
+| Star birth, Where stars are born, Lopsided | how many clusters and where; the fields moved aside | birth yes, starburst no |
+| Rings (eight dials) | a closed course with its own gas, births, width, clumps, oval, dust | one ring |
+| Brushes: Star birth, Stars, Dust, Clear dust, Old light | strokes added to the foundation **before** the flows, so they get natural threads; each stays where it was painted | no |
+| Tint | a colour over the light, as now | as now |
+| Boxy, Thick disc, Flare, Bent edges | the old light's layers and body; the sheet's height and depth | bent edges yes |
+| Dust above the plane | the lifted gas | yes |
+| How faint, Faint glow, Its size, Star clusters round it, Little galaxies (five) | as now, first; little galaxies later small galaxies of their own | no |
+| Brightness, Dust, Young stars, Glowing gas, Bulge and bar, Single stars, Far galaxies, Glow | plain numbers in the photograph; nothing is made again | exposure, dust |
+| Star systems, realms, names, home, pins | untouched | |
 
-Round 2's notes to the table: **Bar**: proved (bar lanes and a ring at the heart come by themselves). **Tidy or
-fleecy**: fleecy is no arms' pull, more own gravity (proved). **Dust above the plane**: the unevenness and lift of
-the gas layer (proved edge on). **Kind**: lens-shaped is a ring of gas and faint young stars (proved); ragged is
-weak.
+**The studio.** While a dial moves: the foundation at 512 cells, flows at 1,024 to 1,536, births from that same picture, half of the stars. In a whole
+view that is close to the finished galaxy (a pixel is wider than its cells). At rest and at Apply: in full. *Guess*: 0.2 to 0.5 s a change on a usual card.
 
-## 7. Build steps
+**The rest of the software.** The gallery's small pictures, faces, the picture for computers without 3D, Before, variations, Surprise me: from a small made galaxy
+(768 cells). Renders, posters, zoomable pictures, shots, layers, films: the made galaxy through the final path in tiles, as now. The globe far out: the Milky Way's
+new picture from above in place of the painted one (`galaxy-pictures.ts` hands it out; `globe-space.ts` belongs to the globe's area: tell it first).
 
-Each is one session and ends in something seen. Today's look keeps working throughout.
+## 6. Steps, one sub-session each
 
-1. **The history in the app's own code** (C to WebAssembly, in a worker), exact on every computer. Seen: gas
-   pictures of six kinds beside the kit's; the making time measured; whether a draft can be trusted.
-2. **Dust, stars, glowing gas and the photograph on the processor.** Seen: six kinds beside the kit's. Also the
-   fallback picture.
-3. **The photograph on the graphics card**, in the map, for the Milky Way, behind a switch. Seen: four sides, with
-   times on a real card. **From here every look trial takes seconds, not minutes.**
-4. **The look, tuned in the app** against the judges' marks (section 8), with a blind test at the end.
-5. **The studio**: every dial checked against the table; soft picture, "Making…" bar. Seen: each dial at two values.
-6. **Extras and the side**: rings, bent edges, flare, thick disc, glow, clusters, brushes into the foundation.
-7. **The 19 starting points**, each beside its real twin; ragged, starburst, faint, Sombrero.
-8. **Finished pictures**: The render, posters, zoomables, shots, films, Stop and Resume; finer dust close in.
-9. **Old galaxies and the Milky Way**: the star systems check, the globe's zoom out, thumbnails.
-10. **Dust lit by stars**: a trial.
-11. **Windows and a real card**: times, memory. Then you look.
+Every step ends with pictures at the map's true size (1,916 × 1,118) beside the study's, in `docs/research/galaxy-look/`, and the fast checks. Nothing half-done is seen by a user.
 
-## 8. Risks, and what is not solved
+| | Step | Seen at the end | Passes when |
+|---|---|---|---|
+| 1 | **The making** (A to E) in the app's code, for the Milky Way and the study's four kinds; files of its own | gas and light from above, beside the kit's | from the kit's own foundation the same gas (cells alike 0.999); from our own foundation the same by eye and by the spread of the gas; the time written down |
+| 2 | **The photograph** (section 3) from the kit's exported pictures, so that it does not wait for 1 | five views beside the kit's | rays within 3 of 255 on the mean; stars alike in number, light and colour; two fresh judges cannot say which is the study's |
+| 3 | **Into the engine**: slices, moving and resting, close maps to 0.6 pc, small and final pictures, a lost card, the processor-drawn card, the long lens, marks over it | the Milky Way in the real map, turned and zoomed | everything the map does now works; marks and star systems lie where the galaxy says; no jump on zooming |
+| 4 | **The default Milky Way whole**: layout (b) with its mark, star systems along the new arms, names, the note, the gallery, renders, posters, films, exports, the globe's picture | new map from the gallery to a poster | a map made before opens as before; joined; **pictures from the app go to the user** |
+| 5 | **The look tuned in the app** (section 7) | before and after, beside photographs | judges, as in round 7: fewer than three of three name it, or two tries bring no more |
+| 6 | **The studio's galaxies**: 6a kinds, arms, middle, bar, birth, rings, brushes; 6b side, around it, little galaxies, faint; draft and finished galaxy; the 19 starts | every dial at two values; the starts beside their real twins | no dial lost; a kept design opens the same in shape |
+| 7 | **Kept galaxies** take the look (studio ones and those from before; today's Milky Way arms too) | before and after of each sort, **to the user first** | shapes and star systems the same to the light-year |
+| 8 | **Speed**: real cards (Windows through Direct3D, Mac; by GitHub's machines, with the user's leave), memory, weak cards | times before and after | the map moves as smoothly as now |
 
-**After round 3** (what changed; the list below is round 2's): *dust as beads* is solved (torn clouds, colder dense
-gas; `kit3/dyn3.py`); *quality levels differ* is solved for the history (laws in solar masses and parsecs: a coarse
-run is a blurred copy of a fine one); *pink on every lump* is half solved (unequal now, but strung along the
-lanes). New or still open, worst first: the middle (a pale oval, no long bar with arms from its tips); arms as
-rings; pink only on the lanes; dust as hairlines without body; bright tubes at the rim where the pattern turns
-with the stars; the making takes 18 minutes at the fine level in the kit (2 at the coarse). Not tried: the level
-of 20 pc; the blind test; the other kinds with the new laws.
+1 and 2 share no files and may run beside one another. Each is ordered by the area's parent session, looked at by it full size, and closed on `docs/streams/galaxy.md`.
 
-**After round 3's second part**: *arms as thin rings*, *pink only on the lanes* and *the tubes at the rim* are
-solved in the whole picture (broad wells, ripening clouds, stars that follow a broad wave). Open, worst first: the
-middle (the history's bar sweeps the gas into an oval ring; five tries, `LOG.md` T8); the great arm's hard outer
-rim; arms as shells; dust lanes thin beside the reference's banks; the close view soft. Not tried: a bar and arms
-as one pull; the level of 20 pc; the blind test.
+## 7. What the look still lacks, for step 5 (worst first)
 
-- **Arms as rings (the Milky Way).** Cause: the tight measured courses, not the method (the two-armed galaxy has
-  bold open arms). Ways: decision 1.
-- **Dust as beads.** The gas's own gravity gathers lanes into lumps about 0.3 kpc apart. Less gravity gave
-  smoother but duller lanes. Not solved; next to try: finer gas (more bits, smaller steps) and gravity only above
-  a density.
-- **Pink on every lump.** Star birth follows density alone. Next to try: birth only in the densest tenth, larger
-  spent zones.
-- **Close in is soft.** Children of gas bits made the dust finer, not sharper. Not solved in two rounds. A real
-  risk that it needs a finer history of the part in view.
-- **The middle**: no long bar with arms from its tips; a flat patch in the judges' pictures (softer after the last
-  mend).
-- **Quality levels differ**: more gas bits and smaller steps gave fainter dust, not a finer copy. The app must fix
-  one level per use, or the laws must be made independent of the level (not done).
-- **Times in the app and on a graphics card are estimates.** Nothing here ran on one.
-- **Kinds not proved**: ragged (weak), starburst, faint dwarfs, Sombrero, round, the square spiral.
+1. Pink: clouds too alike in size and strength; aslant they stood as curtains (last order of round 7).
+2. Dust lanes that the eye can follow like lines; short wavy threads close in.
+3. A bright point in the middle of two-armed and ragged galaxies. 4. Stars too even: no loose groups, no gaps.
+5. One hand in all: the lot must also choose the sky, the warmth, the pink's strength, the depth of the developing.
+6. From the side: few wisps. 7. Nearest: pink clouds without an inside.
 
-## 9. Tried and not kept (both rounds)
+## 8. Measured, and guessed
 
-Round 1: gas as ridges of wound noise (marbling); gas as wound clouds (smeared paint); dust lanes drawn into the
-foundation (ruler lines); a softer dust law (grey veil); a strong push of newborn stars (clean holes: "plates");
-mending plates on the stars' side. The whole rule-of-thumb history (gas slowed in arms by rule): thin rings.
+- **Measured**: the dust in the browser (`kit5/card/README.md`); four numbers for the volume, 30 steps for 250 (`LOG.md` 13); what judges say (`BLIND.md`).
+- **Guessed**: every time on a real graphics card; memory; the draft's speed; that births may come from the fine gas itself (the study made a first flow only for them);
+  that the smaller foundation (1,024) shows no difference; that half of the stars do in a moving view.
+- **Risks**: the look may stay a little short of a photograph for a trained eye; Direct3D may be slow to prepare the programs; weak cards may need 5 to 15 s for a
+  galaxy; angular arms, brushes and starbursts were never tried in the new way.
 
-Round 2: strong own gravity or push (blobs, pearls); random speeds for each gas bit (washes all structure out;
-shared stirring kept); a thin dust sheet with a strong law (orange lace, never dark); a steep star-birth law (white
-plates); pink as a share of gas alone (equal dots); 3 million bits at half steps (fainter dust, no gain); a
-sharpening move on the gas bits' children (hardly seen); few clusters for a kind with few young stars (rays).
-Details: `LOG.md`.
+## 9. For the builder
 
-## 10. Decisions for you
-
-**Settled on 22 December from the user's own words, not asked** (the three below are struck): 1. the Milky Way
-follows the reference: the courses stay, two arms far stronger (b); 2. nothing is built until the picture stands
-beside the reference: a third round in the kit (done in part, `LOG.md` section 7); 3. the wait is accepted
-("taking as long as it needs").
-
-1. ~~The Milky Way's arms.~~ Your reference has two bold open arms; the app's measured courses are five tight
-   ones, and star systems ride them. (a) Keep the courses and accept a Milky Way that reads as tight rings;
-   (b) keep the courses for the star systems but let the *look* give two of them (Scutum–Centaurus and Perseus)
-   much more strength and the others little: tried only mildly here, I recommend trying it fully first;
-   (c) open the courses to the reference's shape: star systems on arms would move. **I recommend (b).**
-2. ~~Build the engine now, or study a third round?~~ The look is plainly better than today's but does not pass
-   your test. Every trial in this kit costs four minutes; on the graphics card it would cost seconds. **I
-   recommend building steps 1 to 3 now** (they are needed whatever the look's last settings are, and change
-   nothing you see until switched on), then tuning the look in the app (step 4) and showing you before it
-   replaces anything. The other way: a third round in the kit, slower, with no certainty.
-3. ~~Waiting.~~ A new galaxy takes from half a minute to three minutes to make the first time, with the soft
-   picture shown meanwhile. Is that acceptable in the studio? If not, the plan needs the quick draft proved first.
-
-## Appendix: for the builder
-
-- **Kit**: `kit2/` (round 2; uses `kit/glx.py`'s helpers through `glx2.py`). Python with numpy, scipy, numba,
-  Pillow (BSD and MIT-like licences; **study only, nothing of them goes into the app**; the app needs no
-  third-party code: one small FFT of our own).
-- **History** (`dyn.history`): inertial frame, kpc and Myr; log potential v0 220 km/s, core 0.5 kpc; arms: gradient
-  of the ridge field S in the pattern frame, depth `arm_v`² (28 km/s; 34 to 40 for bold arms), falling as
-  (6/R)^0.6 outside 6 kpc, ramped in over 60 Myr; bar quadrupole `bar_q` 0.25, corotation 1.2 × bar half; mesh
-  1,024²; pressure cs 8 km/s; shocks: relaxation to the cell's mean velocity at rate 1.5 × max(0, −div u); own
-  gravity by FFT, strength 0.4, softened 0.08 kpc, sizes under 3 kpc; stirring potentials at 2, 0.8, 0.3, 0.12 kpc
-  renewed every 20 Myr, looked up at anchors that move with the gas, strength 0.3; birth chance ∝
-  clip(ρ/mean − 1, 0, 40)^0.6 × a fertility field, from 10 % of the time on; spent: no birth within 0.1 kpc of a
-  new cluster for 40 Myr; push from young clusters (mass capped at 40) 0.3, lift 0.6; heights: oscillators, 0.07 kpc.
-- **Dust** (`make2.dust_cloud`): heights × 0.6, × an uneven field (puff 0.42), flare 1 + (R/16)²; 2,048² × 24
-  layers over ±0.4 kpc; smoothing by count (σ 0.7 to 5.6 cells, 10 bits); 35 % envelope blurred 0.1 kpc; law
-  2.2 × (c/1.0)^0.5 / (1 + c/9); per colour 0.8, 1.0, 1.25; cleared inside 3 kpc and near glowing gas.
-- **Stars** (`make2.stars2`): 3 million young points in loose lopsided groups of five sub-groups, sheared with
-  age, at their cloud's height × 0.6; middle-aged pale band and old grain, brightness slope 2.2. Old light: layer
-  0.2 kpc (78 %) and 0.9 kpc (22 %); bar light 1.9 × exp(−2.1 s^0.9) with a small bright heart.
-- **Camera** (`shot2.py`): trial C's (young light up, highlights to white, white balance 0.90/0.98/1.12);
-  exposure 1.9 / (1 + 1.6 sin²⁴ tilt); star gain 2.3, old 1.25, pink 1.3; stars under brightness 30 a glow blurred
-  0.03 kpc.
-- **In the app**: products as round 1 planned (dust as an 8-bit 3D picture: 2,048² × 24 = 100 MB finished, half
-  size 12 MB working; pink map, old-light map, height map, star points). The march: one program, 5 pictures. Star
-  dimming: transmittance to the camera at four depths written by the march, read once per star.
-- **Old galaxies**: the ridge field S comes from `drawnModel`'s strands (done here for the Milky Way through
-  `export-arms.ts`); other designs the same way, not tried.
+- One unit of the kit is a kiloparsec (3,261.56 light-years); its map reaches 20 from the middle; the app's Milky Way has a radius of 60,000 light-years (its size of
+  50,000 times 1.2). The kit's angles, handedness and first view are the app's.
+- The kit's numbers: `make7.F7`, `make8.F9`, `cam8.F8`, `CAM8`, `light8.L8`, `tone9.py`, over them the galaxy's own (`kinds8.settings`). They are kept as they are: this is a port,
+  not a new trial. A number changed for the app's sake is written down.
+- `hsh` and `pnd` are whole-number exact in WebGL2; `flow7`'s size tables, turnings and offsets come from numpy's lots: export them for the comparison, make our own by `hsh` in the app.
+- The kit's results of g21 and R7-20 for comparisons: made again by `kinds8.py` (4 to 5 minutes, 6 GB).
+- Tried and not kept: `LOG.md`, in each section; `trials/`. Look there before a new idea.
