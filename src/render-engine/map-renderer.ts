@@ -3054,34 +3054,39 @@ export class MapRenderer {
           // owner's outline is stroked a few kilometres wide under the fills, kept only in a band along
           // the coastline, and the land mask then trims it to the land.
           if (clip && opts.basemap && !terrainLand && this.basemapPainter.pathsFor(view, sheet, opts.basemap).coast === 'mixed') {
-            const rim = coastRim(view);
-            const rc = this.scratch(c);
-            rc.lineJoin = 'round';
-            rc.lineCap = 'round';
-            // (Each owner's borders against nobody: its coasts, kept as paths for its border lines.)
-            for (const [owner, path] of this.borderPaths(sp, sheet, arr, snap, snap.states).openBy) {
-              const media = fillOf(owner);
-              let style: string | CanvasPattern = look(rc, colorOf(owner) ?? '#888');
-              if (media) {
-                const set = snap.byOwner.get(owner);
-                const main = set ? this.fillClusters(arr, set, media)[0] : null;
-                const b = main ? this.boxesOnScreen(view, main.box)[0] : null, k = main ? this.boxesOnScreen(view, main.core)[0] ?? b : null;
-                const pattern = b && k ? this.mediaPattern(rc, media, [k[0], k[1], k[2] - k[0], k[3] - k[1]], [b[0], b[1], b[2] - b[0], b[3] - b[1]], view.unit) : null;
-                if (pattern) style = pattern;
-              }
-              rc.strokeStyle = style;
-              this.strokeOnSheet(rc, path, 2 * rim);
+            // (D9021: only where a coastline lies in what is being drawn. Mostly fronts move inland.)
+            const rim = coastRim(view), lies = this.coastIn(c, view, sheet, opts.basemap, rim + 2);
+            if (!lies || lies.length) {
+              const rc = this.scratch(c);
+              this.within(rc, lies, () => {
+                rc.lineJoin = 'round';
+                rc.lineCap = 'round';
+                // (Each owner's borders against nobody: its coasts, kept as paths for its border lines.)
+                for (const [owner, path] of this.borderPaths(sp, sheet, arr, snap, snap.states).openBy) {
+                  const media = fillOf(owner);
+                  let style: string | CanvasPattern = look(rc, colorOf(owner) ?? '#888');
+                  if (media) {
+                    const set = snap.byOwner.get(owner);
+                    const main = set ? this.fillClusters(arr, set, media)[0] : null;
+                    const b = main ? this.boxesOnScreen(view, main.box)[0] : null, k = main ? this.boxesOnScreen(view, main.core)[0] ?? b : null;
+                    const pattern = b && k ? this.mediaPattern(rc, media, [k[0], k[1], k[2] - k[0], k[3] - k[1]], [b[0], b[1], b[2] - b[0], b[3] - b[1]], view.unit) : null;
+                    if (pattern) style = pattern;
+                  }
+                  rc.strokeStyle = style;
+                  this.strokeOnSheet(rc, path, 2 * rim);
+                }
+              });
+              const band = this.coastBand(c, view, sheet, opts.basemap, frameKey, 2 * rim);
+              rc.globalCompositeOperation = 'destination-in';
+              rc.setTransform(1, 0, 0, 1, 0, 0);
+              rc.drawImage(band, 0, 0);
+              rc.globalCompositeOperation = 'source-over';
+              // (The buffers share the target's pixels: laid on without its transform.)
+              lc.save();
+              lc.setTransform(1, 0, 0, 1, 0, 0);
+              lc.drawImage(rc.canvas as CanvasImageSource, 0, 0);
+              lc.restore();
             }
-            const band = this.coastBand(c, view, sheet, opts.basemap, frameKey, 2 * rim);
-            rc.globalCompositeOperation = 'destination-in';
-            rc.setTransform(1, 0, 0, 1, 0, 0);
-            rc.drawImage(band, 0, 0);
-            rc.globalCompositeOperation = 'source-over';
-            // (The buffers share the target's pixels: laid on without its transform.)
-            lc.save();
-            lc.setTransform(1, 0, 0, 1, 0, 0);
-            lc.drawImage(rc.canvas as CanvasImageSource, 0, 0);
-            lc.restore();
           }
           // Every owner's parcels as one shape (those not on this sheet are skipped altogether).
           const layerLook = layerLookOf(ls.look);
@@ -6225,7 +6230,7 @@ export class MapRenderer {
     const first = this.scratches[0];
     if (first && (first.canvas.width < w || first.canvas.height < h)) this.scratches = [];
     else if (first) { w = first.canvas.width; h = first.canvas.height; }
-    const most = Math.max(1, Math.min(4, Math.floor(40_000_000 / (w * h))));
+    const most = MapRenderer.scratchesFor(w, h);
     const i = this.scratchNext++ % most;
     let s = this.scratches[i];
     if (!s) {
@@ -6248,11 +6253,17 @@ export class MapRenderer {
     return sc;
   }
 
+  /**
+   * How many scratch buffers are kept for a target of this size. (D9021) One used again while the picture still holds what
+   * it was given of it is copied whole first (without a graphics card, 2 to 3 ms): a layer with a coast uses six a picture.
+   */
+  private static scratchesFor(w: number, h: number): number { return Math.max(1, Math.min(8, Math.floor(40_000_000 / (w * h)))); }
+
   /** How many scratch buffers can be held at once for a target of this size (as scratch() keeps them). */
   private scratchRoom(ctx: CanvasRenderingContext2D): number {
     const first = this.scratches[0];
     const w = Math.max(ctx.canvas.width, first?.canvas.width ?? 0), h = Math.max(ctx.canvas.height, first?.canvas.height ?? 0);
-    return Math.max(1, Math.min(4, Math.floor(40_000_000 / (w * h))));
+    return MapRenderer.scratchesFor(w, h);
   }
 
   /**
@@ -6291,12 +6302,16 @@ export class MapRenderer {
    */
   private coastLine(c: CanvasRenderingContext2D, view: View, sheet: Sheet, sp: SheetParcels, arr: Arrangement, snap: LayerSnap, bp: BorderPaths, basemap: Basemap, look: LayerBorders | null, width: number, style: MapStyle, skip: ReadonlySet<string>, less: ((k: CanvasRenderingContext2D) => void) | null = null): void {
     if (this.scratchRoom(c) < (less ? 3 : 2)) return;
+    const cs = look && !plainBorder(look.coast) ? look.coast : null;
+    // (D9021) Only where a coastline lies in what is being drawn (in steps, so that a drag of the width keeps its picture).
+    const lies = cs ? null : this.coastIn(c, view, sheet, basemap, 16 * Math.ceil((width / 2 + 2) / 16));
+    if (lies && !lies.length) return;
     const line = this.scratch(c);
     // Where the line is kept: the layer's land and the rim beside it along the coast. (D484) It does not change with the
     // line's width or look: drawn twice alike in the same place, it is kept (keptWhere), and a drag of the border's width
     // draws the line alone. On the Greater Armenia example it took a quarter of each step.
     const m = c.getTransform(), W = c.canvas.width, H = c.canvas.height;
-    const whereAt = `${W}x${H}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${JSON.stringify(this.region)}|${[...skip].sort().join(',')}|${coastRim(view)}|${sheet.id}|${this.place.join(',')}`;
+    const whereAt = `${W}x${H}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${JSON.stringify(lies ?? this.region)}|${[...skip].sort().join(',')}|${coastRim(view)}|${sheet.id}|${this.place.join(',')}`;
     const seen = this.keptWhere.get(snap);
     let whereImage: CanvasImageSource;
     if (seen?.kept && seen.at === whereAt) whereImage = seen.kept;
@@ -6304,13 +6319,15 @@ export class MapRenderer {
       const where = this.scratch(c);
       where.fillStyle = '#000'; where.strokeStyle = '#000'; where.lineJoin = 'round'; where.lineCap = 'round';
       let any = false;
-      for (const [owner, set] of snap.byOwner) {
-        if (skip.has(owner)) continue;
-        const sh = this.setPath(sp, sheet, arr, set);
-        if (sh) { this.fill(where, sh); any = true; }
-      }
+      this.within(where, lies, () => {
+        for (const [owner, set] of snap.byOwner) {
+          if (skip.has(owner)) continue;
+          const sh = this.setPath(sp, sheet, arr, set);
+          if (sh) { this.fill(where, sh); any = true; }
+        }
+        if (any) for (const [owner, p] of bp.openBy) if (!skip.has(owner)) this.strokeOnSheet(where, p, 2 * coastRim(view));
+      });
       if (!any) return;
-      for (const [owner, p] of bp.openBy) if (!skip.has(owner)) this.strokeOnSheet(where, p, 2 * coastRim(view));
       whereImage = where.canvas as CanvasImageSource;
       if (seen?.at === whereAt && W * H <= MapRenderer.KEEP_LIMIT && typeof OffscreenCanvas !== 'undefined') {
         const kept = seen.kept && seen.kept.width === W && seen.kept.height === H ? seen.kept : new OffscreenCanvas(W, H);
@@ -6329,17 +6346,12 @@ export class MapRenderer {
       }
     }
     const coast = this.basemapPainter.pathsFor(view, sheet, basemap).coastline;
-    const cs = look && !plainBorder(look.coast) ? look.coast : null;
     line.strokeStyle = style.border; line.lineWidth = width; line.lineJoin = 'round'; line.lineCap = 'round';
     // (D484) Only what lies over the layer's land and the rim beside it is kept: the coastline is drawn there alone
     // (a plain line; one in a style of its own may blur from beyond, and is drawn whole). On the Mongols' map the
     // layer's land took a tenth of the view, and the line stroked over all of it took a quarter of a redraw.
-    const near = cs ? null : this.nearSets(c, sp, sheet, arr, [...snap.byOwner].filter(([o]) => !skip.has(o)).map(([, set]) => set), coastRim(view) + width / 2 + 2);
-    const region = this.region;
-    if (near) { line.save(); this.clipTo(line, near); setPaintRegion(near); }
-    try {
-      if (cs) this.strokeBorder(line, coast, cs, width, style.border, this.frameUnit); else this.strokeOnSheet(line, coast, width);
-    } finally { if (near) { line.restore(); setPaintRegion(region); } }
+    const near = cs ? null : this.nearSets(c, sp, sheet, arr, [...snap.byOwner].filter(([o]) => !skip.has(o)).map(([, set]) => set), coastRim(view) + width / 2 + 2, lies);
+    this.within(line, near, () => { if (cs) this.strokeBorder(line, coast, cs, width, style.border, this.frameUnit); else this.strokeOnSheet(line, coast, width); });
     line.save(); line.setTransform(1, 0, 0, 1, 0, 0); if (near) this.clipTo(line, near); line.globalCompositeOperation = 'destination-in'; line.drawImage(whereImage, 0, 0); line.restore();
     // (Less a picture of where the line is not wanted: where the terrain decides the coast, D227.)
     if (less) {
@@ -6353,28 +6365,47 @@ export class MapRenderer {
   /**
    * The rectangles of a canvas that some sets of parcels lie in, grown by `pad` view pixels (and within the region
    * being drawn), as a few rectangles taken together; null when that is not known (a set drawn as one path) or comes
-   * to most of what is drawn anyway (D484).
+   * to most of what is drawn anyway (D484). `within`: rectangles to keep to instead of the region (D9021).
    */
-  private nearSets(c: CanvasRenderingContext2D, sp: SheetParcels, sheet: Sheet, arr: Arrangement, sets: FaceSet[], pad: number): DeviceRect[] | null {
+  private nearSets(c: CanvasRenderingContext2D, sp: SheetParcels, sheet: Sheet, arr: Arrangement, sets: FaceSet[], pad: number, within: DeviceRect[] | null = null): DeviceRect[] | null {
     const m = c.getTransform(), [k, e, f] = this.place, W = c.canvas.width, H = c.canvas.height;
     const list: number[][] = [];
     for (const set of sets) {
       const sh = this.setPath(sp, sheet, arr, set);
       if (!sh) continue;
-      if (!(sh.path instanceof BlockPath)) return null;
+      if (!(sh.path instanceof BlockPath)) return within;
       for (const b of sh.path.boxes()) {
         const d = this.deviceBox([k * b[0] + e, k * b[1] + f, k * (b[2] - b[0]), k * (b[3] - b[1])], m, pad, W, H);
         if (d[2] > 0 && d[3] > 0) this.joinRect(list, [d[0], d[1], d[0] + d[2], d[1] + d[3]], 32);
       }
     }
-    const region = this.region ?? [[0, 0, W, H] as DeviceRect];
+    const region = within ?? this.region ?? [[0, 0, W, H] as DeviceRect];
     const out: DeviceRect[] = [];
     for (const q of list) for (const r of region) {
       const x0 = Math.max(q[0], r[0]), y0 = Math.max(q[1], r[1]), x1 = Math.min(q[2], r[0] + r[2]), y1 = Math.min(q[3], r[1] + r[3]);
       if (x1 > x0 && y1 > y0) out.push([x0, y0, x1 - x0, y1 - y0]);
     }
     const area = (rs: DeviceRect[]) => rs.reduce((a, q) => a + q[2] * q[3], 0);
-    return area(out) <= 0.8 * area(region) ? out : null;
+    return area(out) <= 0.8 * area(region) ? out : within;
+  }
+
+  /** (D9021) The parts of what is being drawn on a canvas that a coastline comes within `pad` view pixels of: none, a few rectangles, or null (not known). */
+  private coastIn(c: CanvasRenderingContext2D, view: View, sheet: Sheet, basemap: Basemap, pad: number): DeviceRect[] | null {
+    if (this.coastEverywhere) return null;
+    const m = c.getTransform(), [k, e, f] = this.place;
+    const got = this.basemapPainter.pathsFor(view, sheet, basemap).coastline.near(m.multiply(new DOMMatrix([k, 0, 0, k, e, f])), this.region ?? [[0, 0, c.canvas.width, c.canvas.height]], (pad + 1) / k);
+    if (!got || got.length <= 40) return got;
+    const list: number[][] = [];
+    for (const q of got) this.joinRect(list, [q[0], q[1], q[0] + q[2], q[1] + q[3]], 40);
+    return list.map((q) => [q[0], q[1], q[2] - q[0], q[3] - q[1]] as DeviceRect);
+  }
+  /** For tests: the coast's lines drawn wherever drawing goes on, as before D9021. */
+  coastEverywhere = false;
+  /** Draw on a canvas only within some rectangles of it (null: wherever drawing goes on). */
+  private within(c: CanvasRenderingContext2D, rects: DeviceRect[] | null, draw: () => void): void {
+    if (!rects) { draw(); return; }
+    c.save(); this.clipTo(c, rects); setPaintRegion(rects);
+    try { draw(); } finally { c.restore(); setPaintRegion(this.region); }
   }
 
   /**
