@@ -16,10 +16,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - Step 3a (D3011, `b3-*.jpg`): the new galaxies in the real map, whole views: made while the map moves (a draft first), the same moving and at rest, everything drawn over them in its place, today's looks unchanged. Behind the switch.
 - Step 4b, begun by the parent session (D3015, `b4-4-*.jpg` to `b4-7-*.jpg`): a galaxy opens a third nearer, its star systems show quietly where they crowd, the Milky Way brings its own picture from above for computers without 3D graphics
   and for the globe's far view. The user has seen the new look as a new map opens and at 13 parsecs a pixel (23 December).
-- Step 3b (D3014, `b3-11-*.jpg` to `b3-16-*.jpg`): close in, finer pieces of gas from some 15 parsecs a pixel on, in two sheets; and renders, posters, zoomable pictures, films, shots, see-through stills, exports and small pictures
-  drawn by the new galaxies. Behind the switch. **A choice for the parent**: the opening view drawn from such pieces too has no small arches (`b3-15`), for 186 MB more.
+- Step 3b (D3014, `b3-11-*.jpg` to `b3-18-*.jpg`): close in, finer pieces of gas from some 18 parsecs a pixel on, in two sheets; whole views from such pieces too (51 MB; turned back by one setting), so the small arches and teeth of dust are gone everywhere;
+  and renders, posters, zoomable pictures, films, shots, see-through stills, exports and small pictures drawn by the new galaxies. Behind the switch.
 - **Next**: the rest of 4b (switched on for new Milky Ways, joined; then pictures from the app go to the user), 5 to 8.
-- **Known faults of the look, for step 5, worst first**: aslant, until some 15 parsecs a pixel, the thin dark wisps between the arms lie level and repeat one small arch, and broad dust has a few upright teeth (`b1-two-arms.jpg`; nearer both are gone, D3014); close in a few upright red strokes in pink clouds; no bright
+- **Known faults of the look, for step 5, worst first**: close in a few upright red strokes in pink clouds; no bright
   point in the middle of two-armed and ragged galaxies; one hand in all (sky, warmth, pink); few orange and red stars among the blue; few wisps from the side.
 - **Not known**: how fast a real graphics card makes and draws them; how long Windows (Direct3D) takes to prepare the star programs. Both need the user's leave for a machine at GitHub, once, in step 8. (A small picture has a galaxy made for it, 10 to 30 s here: the studio's gallery stays dark so long, step 6.)
 - **Waits for the user**: nothing.

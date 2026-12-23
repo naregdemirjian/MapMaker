@@ -644,10 +644,11 @@ export function galaxyFramesOfShot(world: World, shot: ShotSettings, isCancelled
   return galaxyFramesFor(shot, { isCancelled }, spaceSettingsOf(space)?.galaxy);
 }
 
-/** (D3014) The galaxy of a small picture (`drawSpaceFrame` with `small`), made before that is drawn where it takes a moment (look 6). */
+/** (D3014) The galaxy of a small picture (`drawSpaceFrame` with `small`), made before that is drawn where it takes a moment (look 6); its render's picture loaded, where that is looked at. */
 export async function galaxySmallReady(world: World, shot: ShotSettings, frame: number, width: number, height: number): Promise<void> {
-  const settings = shot.spaceSeen ?? spaceSettingsOf(world.get('map_space', shot.spaceId)), scene = spaceScene(settings, timeAt(shot, frame)), galaxy = scene.galaxy, camera = cameraAt(shot, frame), look = settings?.look;
-  if (!galaxy || !draws6(galaxy) || (currentRender(galaxy) && isPictureCamera(camera))) return;
+  const settings = shot.spaceSeen ?? spaceSettingsOf(world.get('map_space', shot.spaceId)), scene = spaceScene(settings, timeAt(shot, frame)), galaxy = scene.galaxy, camera = cameraAt(shot, frame), look = settings?.look, render = currentRender(galaxy);
+  if (render && isPictureCamera(camera)) return preloadImages([render.file]);
+  if (!galaxy || !draws6(galaxy)) return;
   await galaxyVolume()?.thumbSoon(galaxy, appearanceOf(galaxy.appearance), makeSpaceView(camera, width, height, spaceReach(scene, width, height, camera.rotation), !!look?.chart || !!scene.row, galaxyLens(galaxy)), { over: true, alpha: galaxyAlpha(look, shot.transparent) });
 }
 
