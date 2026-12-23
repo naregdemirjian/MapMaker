@@ -72,7 +72,7 @@ export function StudioBar() {
         <input type="checkbox" checked={s.groundOnly} onChange={(e) => s.set({ groundOnly: e.target.checked })} /> Ground only</label>}
       {/* (shell-39, D553) Where no time bar or timeline shows the date (the Looks page), a small chip says it and changes it. */}
       {/* (D622) Not where the Looks stage bar over the map already shows the date. */}
-      {s.mode === 'world' && (s.world?.all('map_space').length ?? 0) > 0 && !(page === 'looks' && !s.globeShown() && s.world?.get('map_space', s.spaceId) && !isSpaceMap(s.world.get('map_space', s.spaceId)!)) && !visiblePanels(s.dockNow()).some((p) => p === 'timebar' || p === 'timeline' || p === 'shot-timeline')
+      {s.mode === 'world' && (s.world?.all('map_space').length ?? 0) > 0 && !(page === 'looks' && !s.globeShown() && s.world?.get('map_space', s.spaceId) && !isSpaceMap(s.world.get('map_space', s.spaceId)!)) && !visiblePanels(s.dockNow()).some((p) => p === 'timebar' || p === 'timeline' || p === 'story-line' || p === 'shot-timeline')
         && <span className="date-chip" title="The date the map is shown at: type another to change it" data-testid="date-chip"><CurrentDate /></span>}
       <div className="spacer" />
       <FlatTop />
@@ -251,8 +251,8 @@ export function StatusBar() {
           // (D548, timeline-97) The globe's help only where the globe is the page's map: on the Timeline its own help; on a
           // solar system its own views.
           : globeHere ? <><b>Globe view</b> · {solarGlobe ? 'A planet of this solar system as a globe in space. Drag to turn it, right-drag to look around, scroll to come closer; Space runs its clock. To see the whole system again, choose View › Orbits or Side by side.' : 'This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Plain map or Terrain (or take a tool in hand).'}</>
-          // (words-8) The Timeline's tracks: one short sentence, the best tip first; the rest on hover.
-          : page === 'timeline' && s.timelineView !== 'story' ? <><b>Timeline</b> · <span title={keyWords('Drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.')}>Double-click empty time on a track for a new event there.</span></>
+          // (words-8, D685) The Timeline's events: the best tips; the rest on hover.
+          : page === 'timeline' && s.timelineView !== 'story' ? <><b>Timeline</b> · <span title={keyWords('Drag an event to move it, its ends to retime it, onto another row to put it in that chapter; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all, Esc goes back a step.')}>Double-click an empty place for a new event there. Scroll to come closer: more names, then cards. Esc: back a step.</span></>
           : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' && s.timelineView === 'story' ? keyWords(storyHint(s.storyTool)) : page === 'timeline' ? <span title={keyWords('Double-click empty time for a new event; drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.')}>{keyWords(' Double-click empty time for an event; drag one to move it, its ends to retime it; F zooms to it, Home shows all.')}</span> : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
           // (input-20) Every drawing tool's help says how to move the map with the tool in hand (not Shift+drag, which
           // draws); on a Mac the hints write the Command sign for Ctrl (input-32).

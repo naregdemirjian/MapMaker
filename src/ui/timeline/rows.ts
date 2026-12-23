@@ -22,12 +22,12 @@ export interface Scale { origin: number; k: number; right: number }
 export const xOf = (s: Scale, y: number): number => (y - s.origin) * s.k;
 
 /** A name: its lane, its own mark at `x`, and from where to where it reaches (`left`: it stands left of its mark). */
-export interface Placed { id: string; lane: number; x: number; a: number; b: number; left: boolean }
+export interface Placed { id: string; lane: number; x: number; a: number; b: number; left: boolean; /** Where the next in its lane begins. */ next: number }
 /** Events counted: after a neighbour's name ("+8"), or alone ("8 more"). */
 export interface Count { ids: string[]; lane: number; a: number; b: number; plus: boolean }
 export interface Named { used: number; names: Placed[]; counts: Count[] }
 /** A card: its row, its event's mark at `x`, and its left edge. */
-export interface Card { id: string; row: number; x: number; a: number; /** The events inside it, which have no card of their own at this zoom. */ parts: string[] }
+export interface Card { id: string; row: number; x: number; a: number; /** The events inside it, which have no card of their own at this zoom. */ parts: string[]; /** Where the next in its row begins. */ next: number }
 export interface Carded { used: number; cards: Card[]; rest: RowEvent[] }
 
 /** What a count says. */
@@ -64,7 +64,7 @@ export function layNames(events: readonly RowEvent[], s: Scale, lanes: number, s
     const x = xOf(s, e.ys), [a, b, back] = nameAt(x, width(e), s.right), lane = rows.findIndex((r) => r.free(a, b, GAP));
     if (lane < 0) { left.push({ e, x }); continue; }
     rows[lane].add(a, b);
-    names.push({ id: e.id, lane, x, a, b, left: back });
+    names.push({ id: e.id, lane, x, a, b, left: back, next: Infinity });
   }
   left.sort((p, q) => p.x - q.x);
   const groups: Array<typeof left> = [];
@@ -92,6 +92,7 @@ export function layNames(events: readonly RowEvent[], s: Scale, lanes: number, s
     names.splice(names.indexOf(n), 1); rows[n.lane].drop(n.a);
     count([n.id, ...ids], n.lane, n.left ? n.b - countWidth(g.length + 1, false) : n.a, false);
   }
+  for (const n of names) for (const o of [...names, ...counts]) if (o.lane === n.lane && o.a > n.a && o.a < n.next) n.next = o.a;
   return { used: Math.max(0, ...names.map((n) => n.lane + 1), ...counts.map((c) => c.lane + 1)), names, counts };
 }
 
@@ -110,28 +111,36 @@ export function layCards(ch: RowChapter, s: Scale, size: CardSize): Carded {
     const x = xOf(s, e.ys), a = Math.min(x - 1, s.right - w), row = rows.findIndex((r) => r.free(a, a + w, BETWEEN));
     if (row < 0) { rest.push(e); continue; }
     rows[row].add(a, a + w);
-    cards.push({ id: e.id, row, x, a, parts: parts.get(e.id) ?? [] });
+    cards.push({ id: e.id, row, x, a, parts: parts.get(e.id) ?? [], next: Infinity });
   }
+  const next = rows.map(() => Infinity);
+  for (let i = cards.length - 1; i >= 0; i--) { const c = cards[i]; c.next = next[c.row]; next[c.row] = c.a; }
   for (const e of rest) for (const id of parts.get(e.id) ?? []) rest.push(by.get(id)!);
   return { used: Math.max(0, ...cards.map((c) => c.row + 1)), cards, rest };
 }
 
 /** How a row shows its events: big or small cards; names, or smaller ones; names on its line itself; its line alone; nothing, as none is in the years in view, or it has none. */
 export type Look = 'big' | 'small' | 'names' | 'tight' | 'one' | 'shut' | 'away' | 'empty';
-/** An event that began before the years in view and still goes on: its name, or its card, at their left edge. */
+/** An event that began before the years in view and still goes on, its own name or card out of sight: once more at their left edge. */
 export interface Pin { id: string; lane: number; w: number; card: boolean }
 export interface Row {
   id: string; look: Look; y: number; h: number;
   /** The height of the chapter's line in the row, and of the middle of its first lane of names. */
   line: number; first: number; step: number;
   names: Named | null; cards: Carded | null; pins: Pin[];
+  /** Names and cards of events that go on, kept in sight at the left edge until they end or the next one comes: where they begin instead. */
+  slid: ReadonlyMap<string, number> | null;
+  /** At rest: names, cards and counts (by the first in them) near by whose events are not in the years in view, left out. */
+  gone: ReadonlySet<string> | null;
+  /** Which of its lanes (or rows of cards) are in use, each moved up to the one before it: at rest none stands empty. */
+  ranks: readonly number[] | null;
   /** Rows of cards in sight. */
   deep: number;
   /** How many of its events are in the years in view; the first after them, the last before them. */
   inView: number; next: RowEvent | null; last: RowEvent | null;
 }
 /** How the rows were when the years last lay still: kept while they are being moved or drawn closer. */
-export type Kept = ReadonlyMap<string, { look: Look; lanes: number; h: number; deep: number }>;
+export type Kept = ReadonlyMap<string, { look: Look; lanes: number; h: number; deep: number; ranks: readonly number[] | null; k: number; pins: readonly Pin[] }>;
 export interface Rows { rows: Row[]; height: number; kept: Kept; /** Events in view with no name or card of their own. */ counted: number }
 export interface Frame {
   scale: Scale;
@@ -172,21 +181,40 @@ export const seen = (e: { ys: number; ye: number }, from: number, to: number): b
  * have room for them. A chapter with nothing in the years in view is a line that says what comes next.
  */
 export function layRows(chapters: readonly RowChapter[], f: Frame): Rows {
-  const { scale: s, from, to, low } = f, va = xOf(s, from), vb = xOf(s, to), kept = new Map<string, { look: Look; lanes: number; h: number; deep: number }>();
+  const { scale: s, from, to, low } = f, va = xOf(s, from), vb = xOf(s, to), kept = new Map<string, { look: Look; lanes: number; h: number; deep: number; ranks: readonly number[] | null; k: number; pins: readonly Pin[] }>();
   const inView = new Map(chapters.map((c) => [c.id, c.events.filter((e) => seen(e, from, to))]));
   const visible = (a: number, b: number) => b >= va && a <= vb;
   const still = (c: RowChapter): Look | null => { const w = f.was?.get(c.id)?.look; return !c.events.length ? 'empty' : c.shut ? 'shut' : f.was ? (w === 'away' ? 'away' : null) : inView.get(c.id)!.length ? null : 'away'; };
-  const flat = (l: Look) => (low ? LOW : l === 'shut' ? SHUT : l === 'away' ? AWAY : HEAD), live = chapters.filter((c) => !still(c));
+  const flat = (l: Look) => (low ? LOW : l === 'shut' ? SHUT : l === 'away' || l === 'empty' ? AWAY : HEAD), live = chapters.filter((c) => !still(c));
   const left = f.room - chapters.reduce((n, c) => { const l = still(c); return n + (l ? flat(l) : 0); }, 0);
 
   // ---- each way of showing a chapter, worked out once
-  interface Way { look: Look; lanes: number; h: number; names: Named | null; cards: Carded | null; pins: Pin[]; deep: number; counted: number }
+  interface Way { look: Look; lanes: number; h: number; names: Named | null; cards: Carded | null; pins: Pin[]; slid: Map<string, number> | null; gone: Set<string> | null; ranks: number[] | null; deep: number; counted: number }
   const made = new Map<string, Way>();
   const way = (key: string, make: () => Way): Way => { let w = made.get(key); if (!w) made.set(key, (w = make())); return w; };
   /** Those that go on from before the years in view, with nothing of their own in sight. */
   const pinned = (c: RowChapter, shows: (id: string) => boolean) => inView.get(c.id)!.filter((e) => e.ys < from && (e.ye - from) * s.k > 24 && !shows(e.id)).sort(before);
+  /** Those that go on past the left edge slid along it: as far as `in_` from it, not past their end nor onto the next in their row. */
+  const ends = new Map<string, number>(chapters.flatMap((c) => c.events.flatMap((e) => (e.ys < from && e.ye > from ? [[e.id, xOf(s, e.ye)] as const] : []))));
+  /** The lanes in use, each to its own height, with none empty between them; while the years are moved those keep theirs, and others wait. */
+  const ranked = (c: RowChapter, inUse: Iterable<number>): number[] => {
+    const was = f.was?.get(c.id), out: number[] = was && was.k === s.k && was.ranks ? [...was.ranks] : [];
+    let n = out.reduce((m, r) => Math.max(m, r + 1), 0);
+    for (const l of [...new Set(inUse)].sort((p, q) => p - q)) if (out[l] === undefined) out[l] = n++;
+    return out;
+  };
+  /** At rest only what is in the years in view is shown. */
+  const mineOf = new Map<string, Set<string>>(), here = (c: RowChapter, id: string): boolean => { if (f.was) return true; let m = mineOf.get(c.id); if (!m) mineOf.set(c.id, (m = new Set(inView.get(c.id)!.map((e) => e.id)))); return m.has(id); };
+  const slide = (n: { id: string; a: number; next: number }, w: number, in_: number, gap: number, into: Map<string, number>): number => {
+    const end = n.a < va + in_ ? ends.get(n.id) : undefined;
+    if (end === undefined) return n.a;
+    const a = Math.max(n.a, Math.min(va + in_, end - 24, n.next - gap - w));
+    if (a > n.a) into.set(n.id, a);
+    return a;
+  };
   const named = (c: RowChapter, look: 'names' | 'tight', lanes: number): Way => way(`${c.id}|${look}|${lanes}`, () => {
-    const small = look === 'tight', names = once(c.events, s, `${look}${lanes}`, () => layNames(c.events, s, lanes, small)), g = LANES[look], near = names.names.filter((n) => visible(n.a, n.b)), counts = names.counts.filter((n) => visible(n.a, n.b));
+    const small = look === 'tight', names = once(c.events, s, `${look}${lanes}`, () => layNames(c.events, s, lanes, small)), g = LANES[look], slid = new Map<string, number>(), gone = new Set<string>(), left_ = (id: string, on: boolean) => { if (!on) gone.add(id); return on; };
+    const near = names.names.flatMap((n) => { const a = n.left ? n.a : slide(n, n.b - n.a, 4, GAP, slid), b = a + n.b - n.a; return visible(a, b) && left_(n.id, here(c, n.id)) ? [{ id: n.id, lane: n.lane, a, b }] : []; }), counts = names.counts.filter((n) => visible(n.a, n.b) && left_(n.ids[0], n.ids.some((id) => here(c, id))));
     const rows = lanesOf(MOST), own = new Set(near.filter((n) => n.b > va + 40).map((n) => n.id));
     for (const n of [...near, ...counts]) rows[n.lane].add(n.a, n.b);
     let used = Math.max(0, ...near.map((n) => n.lane + 1), ...counts.map((n) => n.lane + 1));
@@ -196,25 +224,40 @@ export function layRows(chapters: readonly RowChapter[], f: Frame): Rows {
       if (lane < 0) continue;
       rows[lane].add(va + 4, va + 12 + w); used = Math.max(used, lane + 1); pins.push({ id: e.id, lane, w, card: false });
     }
-    const h = used ? g.line + g.first + (used - 1) * g.step + g.foot : HEAD, said = new Set(counts.flatMap((n) => n.ids));
-    return { look, lanes, h: Math.max(low ? 0 : HEAD, h), names, cards: null, pins, deep: 0, counted: inView.get(c.id)!.reduce((n, e) => n + (said.has(e.id) && !pins.some((p) => p.id === e.id) ? 1 : 0), 0) };
+    const ranks = ranked(c, [...near, ...counts, ...pins].map((n) => n.lane)), deep = ranks.reduce((m, r) => Math.max(m, r + 1), 0);
+    const h = used ? g.line + g.first + (deep - 1) * g.step + g.foot : HEAD, said = new Set(counts.flatMap((n) => n.ids));
+    return { look, lanes, h: Math.max(low ? 0 : HEAD, h), names, cards: null, pins, slid, gone, ranks, deep: 0, counted: inView.get(c.id)!.reduce((n, e) => n + (said.has(e.id) && !pins.some((p) => p.id === e.id) ? 1 : 0), 0) };
   });
   const carded = (c: RowChapter, look: CardSize): Way => way(`${c.id}|${look}`, () => {
-    const size = CARDS[look], cards = once(c.events, s, look, () => layCards(c, s, look)), near = cards.cards.filter((x) => visible(x.a, x.a + size.w)), rows = lanesOf(size.rows), own = new Set(near.filter((x) => x.a + size.w > va + size.w / 3).flatMap((x) => [x.id, ...x.parts]));
+    const size = CARDS[look], cards = once(c.events, s, look, () => layCards(c, s, look)), slid = new Map<string, number>(), rows = lanesOf(size.rows), gone = new Set<string>(), ended = rows.map(() => -Infinity), before_ = f.was?.get(c.id), had = new Map(before_?.k === s.k ? before_.pins.map((p) => [p.id, p.lane] as const) : []);
+    const near = cards.cards.flatMap((x) => {
+      let a = slide(x, size.w, 12, BETWEEN, slid);
+      if (!visible(a, a + size.w)) return [];
+      // (One that goes on, whole at the left edge: in the first row that is free there; it keeps that while the years are moved.)
+      if (slid.has(x.id) && (f.was ? had.has(x.id) : a === va + 12)) { slid.delete(x.id); gone.add(x.id); return []; }
+      if (!here(c, x.id) && !x.parts.some((id) => here(c, id))) { gone.add(x.id); return []; }
+      // (At the right edge it stands back as far as the one before it allows, over its own mark still.)
+      if (x.a >= va && a + size.w > vb - 12) { const back = Math.max(ended[x.row] + BETWEEN, vb - 12 - size.w, va + 12); if (back < a) { a = back; slid.set(x.id, a); } }
+      ended[x.row] = a + size.w;
+      return [{ id: x.id, row: x.row, a, parts: x.parts }];
+    }), own = new Set(near.filter((x) => x.a + size.w > va + size.w / 3).flatMap((x) => [x.id, ...x.parts]));
     for (const x of near) rows[x.row].add(x.a, x.a + size.w);
     let used = Math.max(0, ...near.map((x) => x.row + 1));
     const pins: Pin[] = [], rest = [...cards.rest];
     for (const e of pinned(c, (id) => own.has(id))) {
-      const row = rows.findIndex((r) => r.free(va + 12, va + 12 + size.w, BETWEEN));
+      const kept_ = had.get(e.id), row = kept_ !== undefined && rows[kept_].free(va + 12, va + 12 + size.w, BETWEEN) ? kept_ : rows.findIndex((r) => r.free(va + 12, va + 12 + size.w, BETWEEN));
       if (row < 0) { if (!rest.includes(e)) rest.push(e); continue; }
       rows[row].add(va + 12, va + 12 + size.w); used = Math.max(used, row + 1); pins.push({ id: e.id, lane: row, w: size.w, card: true });
     }
-    const names = rest.length ? layNames(rest, s, UNDER) : null, under = names ? Math.max(0, ...names.names.filter((n) => visible(n.a, n.b)).map((n) => n.lane + 1), ...names.counts.filter((n) => visible(n.a, n.b)).map((n) => n.lane + 1)) : 0;
-    return { look, lanes: size.rows, h: LANES.names.line + 16 + used * (size.h + BETWEEN) + 8 + (under ? 8 + under * LANES.names.step : 0), names, cards, pins, deep: used, counted: names ? names.counts.filter((n) => visible(n.a, n.b)).reduce((n, x) => n + x.ids.length, 0) : 0 };
+    const ranks = ranked(c, [...near.map((x) => x.row), ...pins.map((p) => p.lane)]);
+    used = ranks.reduce((m, r) => Math.max(m, r + 1), 0);
+    const names = rest.length ? layNames(rest, s, UNDER) : null, sees = (n: { a: number; b: number }, ids: readonly string[]) => { if (!visible(n.a, n.b)) return false; const on = ids.some((id) => here(c, id)); if (!on) gone.add(ids[0]); return on; };
+    const nameds = names?.names.filter((n) => sees(n, [n.id])) ?? [], numbers = names?.counts.filter((n) => sees(n, n.ids)) ?? [], under = Math.max(0, ...nameds.map((n) => n.lane + 1), ...numbers.map((n) => n.lane + 1));
+    return { look, lanes: size.rows, h: LANES.names.line + 16 + used * (size.h + BETWEEN) + 8 + (under ? 8 + under * LANES.names.step : 0), names, cards, pins, slid, gone, ranks, deep: used, counted: numbers.reduce((n, x) => n + x.ids.length, 0) };
   });
   /** How many events in view a way of cards leaves without one. */
   const without = (c: RowChapter, w: Way) => { const cards = new Set([...w.cards!.cards.flatMap((x) => [x.id, ...x.parts]), ...w.pins.map((p) => p.id)]); return inView.get(c.id)!.filter((e) => !cards.has(e.id)).length; };
-  const one = (c: RowChapter): Way => way(`${c.id}|one`, () => ({ look: 'one', lanes: 0, h: ONE, names: once(c.events, s, 'one', () => nameOnLine(c.events, s)), cards: null, pins: [], deep: 0, counted: 0 }));
+  const one = (c: RowChapter): Way => way(`${c.id}|one`, () => ({ look: 'one', lanes: 0, h: ONE, names: once(c.events, s, 'one', () => nameOnLine(c.events, s)), cards: null, pins: [], slid: null, gone: new Set(c.events.filter((e) => !here(c, e.id)).map((e) => e.id)), ranks: null, deep: 0, counted: 0 }));
   const sum = (ways: Way[]) => ways.reduce((n, w) => n + w.h, 0);
 
   // ---- which of them
@@ -239,9 +282,9 @@ export function layRows(chapters: readonly RowChapter[], f: Frame): Rows {
   const rows = chapters.map((c): Row => {
     const w = of.get(c.id), look = w?.look ?? still(c)!, g = look === 'tight' ? LANES.tight : LANES.names, mine = inView.get(c.id)!;
     const was = f.was?.get(c.id), h = was?.h ?? w?.h ?? flat(look), deep = was?.deep ?? w?.deep ?? 0;
-    kept.set(c.id, { look, lanes: w?.lanes ?? 0, h, deep }); counted += w?.counted ?? 0;
+    kept.set(c.id, { look, lanes: w?.lanes ?? 0, h, deep, ranks: w?.ranks ?? null, k: s.k, pins: w?.pins ?? [] }); counted += w?.counted ?? 0;
     const row: Row = {
-      id: c.id, look, y, h, line: look === 'one' || !w || low && look !== 'tight' ? h / 2 : g.line, first: g.first, step: g.step, names: w?.names ?? null, cards: w?.cards ?? null, pins: w?.pins ?? [], deep, inView: mine.length,
+      id: c.id, look, y, h, line: look === 'one' || !w || low && look !== 'tight' ? h / 2 : g.line, first: g.first, step: g.step, names: w?.names ?? null, cards: w?.cards ?? null, pins: w?.pins ?? [], slid: w?.slid?.size ? w.slid : null, gone: w?.gone?.size ? w.gone : null, ranks: w?.ranks ?? null, deep, inView: mine.length,
       next: c.events.find((e) => e.ys > to) ?? null, last: c.events.reduce<RowEvent | null>((l, e) => (e.ye < from && (!l || e.ye > l.ye) ? e : l), null),
     };
     y += h;
@@ -256,15 +299,21 @@ function nameOnLine(events: readonly RowEvent[], s: Scale): Named {
   let reach = -Infinity;
   events.forEach((e, i) => {
     const x = xOf(s, e.ys), from = Math.max(x, xOf(s, e.ye)), b = from + TO_NAME + e.small, next = events[i + 1];
-    if (from >= reach && b <= s.right + 6 && (!next || xOf(s, next.ys) >= b + 6)) names.push({ id: e.id, lane: 0, x: from, a: from - 4, b, left: false });
+    if (from >= reach && b <= s.right + 6 && (!next || xOf(s, next.ys) >= b + 6)) names.push({ id: e.id, lane: 0, x: from, a: from - 4, b, left: false, next: Infinity });
     reach = Math.max(reach, from);
   });
   return { used: 1, names, counts: [] };
 }
 
+/** Where a name or a card begins just now. */
+export const beginsAt = (r: Row, n: { id: string; a: number }): number => r.slid?.get(n.id) ?? n.a;
 /** Where the middle of a lane of names is in a row, and the top of a card. */
-export const laneY = (r: Row, lane: number): number => (r.look === 'one' ? r.line : r.cards ? cardY(r, r.deep) + 8 + lane * LANES.names.step : r.line + r.first + lane * r.step);
-export const cardY = (r: Row, row: number): number => r.line + 14 + row * (CARDS[r.look as CardSize].h + BETWEEN);
+export const laneY = (r: Row, lane: number): number => (r.look === 'one' ? r.line : r.cards ? cardTop(r, r.deep) + 8 + lane * LANES.names.step : r.line + r.first + ranked(r, lane) * r.step);
+export const cardY = (r: Row, row: number): number => cardTop(r, ranked(r, row));
+const cardTop = (r: Row, n: number): number => r.line + 14 + n * (CARDS[r.look as CardSize].h + BETWEEN);
+const ranked = (r: Row, lane: number): number => (r.ranks ? r.ranks[lane] ?? 99 : lane);
+/** Whether something `h` high from `y` on lies in its row (while the years are moved a row keeps its height, and what is under it waits). */
+export const fits = (r: Row, y: number, h: number): boolean => y + h <= r.h + 1;
 
 /** The years that show a whole story, first to last, with a small margin (one moment alone: a year on either side). */
 export function yearsToFit(from: number, to: number, /** One of them has an hour of its own. */ hours = false): { start: number; end: number } {

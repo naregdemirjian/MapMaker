@@ -6,7 +6,8 @@ import { isBaseEvent } from '../world-model/schema.ts';
 import type { ViewId } from './map-views.ts';
 import { store, type AppStore, type MenuItem, type DialogName } from './store.ts';
 import { STUDIOS, PAGES, PANELS, presents, panelOn, panelFits } from './shell/studios.ts';
-import { holderOf, visiblePanels, VIEWER } from './shell/dock.ts';
+import { panelSeen } from './shell/aside.ts';
+import { holderOf, VIEWER } from './shell/dock.ts';
 import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
 import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked, deleteThingsAsked, openHere, openMenu } from './components/ContextMenu.tsx';
@@ -94,9 +95,9 @@ export function defaultCompareTime(s: AppStore) {
 const panel = (id: string, name: string): Command => ({
   id: `panel-${id}`, name, visible: (s) => panelOn(id, s.pageNow()) && panelFits(id, s.pageNow(), space(s)), checked: (s) => s.panelOpen(id),
   // (shell-116) What a click does now: a panel in front closes; one behind another tab comes forward.
-  note: (s) => { const h = holderOf(s.dockNow(), id); return !h ? undefined : h.active === id && visiblePanels(s.dockNow()).includes(id) ? 'close' : 'bring forward'; },
+  note: (s) => (!holderOf(s.dockNow(), id) ? undefined : panelSeen(id) ? 'close' : 'bring forward'),
   // (D501: one in a folded column, out of sight, opens its column.)
-  run: (s) => { const h = holderOf(s.dockNow(), id); if (h && h.active === id && visiblePanels(s.dockNow()).includes(id)) s.closePanel(id); else s.openPanel(id); },
+  run: (s) => { if (panelSeen(id)) s.closePanel(id); else s.openPanel(id); },
 });
 // (shell-72, D553) In the Window menu the panels whose names are also studios' are called panels: Timeline, Looks, Time.
 const PANEL_MENU_NAMES: Record<string, string> = { timeline: 'Timeline panel', looks: 'Looks panel', timebar: 'Time bar' };
@@ -310,8 +311,9 @@ export const COMMANDS: Command[] = [
   ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: p.name, indent: true, checked: (s) => !atHome(s) && s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
   ...PANEL_COMMANDS,
   // (timeline-93) The Timeline page's small map folded down to its tab, or open again (as its tab's ▾ and a click on it).
-  { id: 'small-map', name: 'Small map', visible: (s) => s.pageNow() === 'timeline' && s.mode === 'world', checked: (s) => { const h = holderOf(s.dockNow(), VIEWER); return !!h && !s.groupShut(h.panels[0]); },
-    run: (s) => { const h = holderOf(s.dockNow(), VIEWER); if (h) s.shutGroup(h.panels[0], !s.groupShut(h.panels[0])); } },
+  { id: 'small-map', name: 'Small map', visible: (s) => s.pageNow() === 'timeline' && s.mode === 'world', checked: (s) => !s.groupShut(holderOf(s.dockNow(), VIEWER)?.panels[0] ?? VIEWER),
+    // (D685: in the timeline's corner; a map panel left where one arranged it.)
+    run: (s) => { const first = holderOf(s.dockNow(), VIEWER)?.panels[0] ?? VIEWER; s.shutGroup(first, !s.groupShut(first)); } },
   // (D501, shell-8) Every panel and bar out of sight but the map (in Presentation, the shot's preview), and back.
   // (D666) Shift with the key that turns to Plan, on either side.
   { id: 'map-alone', name: 'Show the map alone', shortcut: 'Shift+\\', keyedElsewhere: true, checked: (s) => (planning() ? sidesNow().alone : s.bare), run: (s) => (planning() ? planAlone() : s.toggleBare()) },
@@ -488,7 +490,8 @@ export function commandForKey(e: KeyLike, s: AppStore = store): Command | null {
   // (Ctrl+Shift+Z is redo too.)
   if (matches(e, 'Ctrl+Shift+Z')) return canRun(command('redo'), s) ? command('redo') : null;
   // (D683) On the project's home a key does nothing in the room under it, unseen.
-  for (const c of COMMANDS) if (c.shortcut && !c.keyedElsewhere && matches(e, c.shortcut)) return canRun(c, s) && (!atHome(s) || AT_HOME.has(c.id) || /^(studio|page)-/.test(c.id)) ? c : null;
+  // (D685: and one that is not of this page leaves its letter to those that are: F was the Looks page's on the Timeline.)
+  for (const c of COMMANDS) if (c.shortcut && !c.keyedElsewhere && (!c.visible || c.visible(s)) && matches(e, c.shortcut)) return canRun(c, s) && (!atHome(s) || AT_HOME.has(c.id) || /^(studio|page)-/.test(c.id)) ? c : null;
   return null;
 }
 

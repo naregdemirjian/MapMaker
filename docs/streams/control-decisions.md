@@ -25,6 +25,7 @@ the general interface, whose list it is.
 At `9d3f6fe1` (23:05 UTC; the globe to D1014, Map Studio to D4018 in it): type check, build, 2,156 of 2,156.
 At `d0fc9367` (23:29 UTC; Star maps' L4 in it): the very code its session tested, by its own count 2,168 of 2,168; not run again.
 At `ddf2d87c` (23 December, 00:15 UTC; Borders' step 6 in it): 2,199 of 2,199 by the count of that area's main session.
+At `86e9872c` (00:37 UTC; Star maps' L4, Borders' step 6 and the globe to D1016 together): type check, build, 2,202 of 2,202.
 **The long test lags behind**: of the first 40 steps of `workflows.e2e.ts` some twenty fail with any area's work (Borders'
 finding): old names of buttons, most of them. Given whole to the general interface (00:20 UTC), step by step: the test
 changed where the app is right, the app mended where it lost something. To be green before the next join into `main`.
@@ -57,6 +58,8 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   real Earth's sea is as pale); the Earth is rich by its clouds and its ground. Asked for: "Photo" only where the ground may
   glow or there is no air, "Your map" for the rest as before, until step 3's clouds are in; then judged again on that sheet.
   For step 3: a quick planet's air is the Earth's, whatever its kind (the gas giant's purple).
+  **Mended** (`0581b56b`, joined 00:20 UTC; looked at again at `86e9872c`): six kinds opened, each as the rule says; a lava world
+  at full size, smooth. The script opens each kind in a browser of its own now (one planet's look had carried over to the next).
 - **For Map Studio, on Thursday, seen on the way** (old faults, nothing built): a quick barren moon and a quick gas giant have
   blue rivers on their flat maps (`climateOf` knows both as `barren`); a quick frozen world is white by its palette but, by its
   climate, bare land within 30 degrees of its equator ("Photo", the satellite colours).

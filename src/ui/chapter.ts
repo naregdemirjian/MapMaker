@@ -3,15 +3,16 @@
 // brings the date and the map into the chapter when they lie outside it (where the user last was in it, else its
 // start), and leaves them alone when they do not.
 import { store } from './store.ts';
+import { yearsToFit } from './timeline/rows.ts';
 import { eventsHere } from './events-here.ts';
 import { boxInView, cameraOn, eventsBox } from './event-places.ts';
 import { chapterNode, chapterSpan, chapterWithin, homeChapter, inChapter, UNSORTED } from '../domain/chapters.ts';
 import * as cmd from '../domain/commands.ts';
-import { compare, fromJSONValue, toJSONValue, type Instant } from '../core-time/index.ts';
+import { compare, fromJSONValue, toApproxYear, toJSONValue, type Instant } from '../core-time/index.ts';
 import type { Camera } from '../render-engine/camera.ts';
 
-/** Where the user was in a chapter: its map, date, camera there, and the years its timeline showed. */
-export interface ChapterPlace { space: string; time: unknown; camera: Camera; years: { start: number; end: number } }
+/** Where the user was in a chapter: its map, date, camera there, and the years its timeline showed (null: all of its own). */
+export interface ChapterPlace { space: string; time: unknown; camera: Camera; years: { start: number; end: number } | null }
 
 /** The chapter or theme entered (`UNSORTED`: the events in none), or null: the whole story. */
 export function chapterNow(): string | null {
@@ -48,10 +49,9 @@ export const chapterName = (id: string | null): string => !id ? 'Whole story' : 
 export const spanNow = (id: string) => (store.world ? chapterSpan(store.world, id, eventsHere()) : null);
 
 /** Its years on the timeline, with a little room at both ends. */
-function yearsOf(span: { from: Instant; to: Instant }): { start: number; end: number } {
-  const a = span.from.day / 365.2425 + 1970, b = span.to.day / 365.2425 + 1970, pad = Math.max(0.5, (b - a) * 0.08);
-  return { start: a - pad, end: b + pad };
-}
+const yearsOf = (span: { from: Instant; to: Instant }): { start: number; end: number } => yearsToFit(toApproxYear(span.from), toApproxYear(span.to), span.from.ms !== 0 || span.to.ms !== 0);
+/** Whether the years in view are those last fitted: all of the chapter's, or of the story's (D685). */
+export const fitted = (): boolean => store.isFitted();
 
 /** Go into a chapter, a theme or Unsorted; null: back to the whole story, the date and the map as they are. */
 export function enterChapter(id: string | null): void {
@@ -59,13 +59,16 @@ export function enterChapter(id: string | null): void {
   if (!w || (id && id !== UNSORTED && !chapterNode(w, id))) return;
   const was = chapterNow();
   if (was === id) { if (s.chapter !== id) s.set({ chapter: id }); return; }
-  const places = { ...s.chapterPlaces, [was ?? '']: { space: s.spaceId, time: toJSONValue(s.time), camera: s.camera, years: s.timeline } satisfies ChapterPlace };
+  const places = { ...s.chapterPlaces, [was ?? '']: { space: s.spaceId, time: toJSONValue(s.time), camera: s.camera, years: fitted() ? null : s.timeline } satisfies ChapterPlace };
   if (!id) {
+    // (Back to the years they were; all of the story, if that is what was seen.)
     s.set({ chapter: null, chapterPlaces: places, ...(places['']?.years ? { timeline: places[''].years } : {}) });
+    if (!places['']?.years) { s.fitTimeline(); s.notify(); }
     return;
   }
   const span = spanNow(id), kept = places[id], mine = eventsHere().filter((e) => inChapter(w, e.id, id));
-  s.set({ chapter: id, chapterPlaces: places, ...(kept || span ? { timeline: kept?.years ?? yearsOf(span!) } : {}) });
+  s.set({ chapter: id, chapterPlaces: places, ...(kept?.years ? { timeline: kept.years } : {}) });
+  if (!kept?.years && span) s.showFitted(yearsOf(span));
   // (In its years already: what is looked at stays.)
   if (!span || (compare(s.time, span.from) >= 0 && compare(s.time, span.to) <= 0)) return;
   if (kept && w.get('map_space', kept.space)) {
@@ -80,12 +83,12 @@ export function enterChapter(id: string | null): void {
 }
 
 /** The timeline's years brought to the chapter's own. */
-export function fitChapter(id: string): void { const span = spanNow(id); if (span) store.set({ timeline: yearsOf(span) }); }
+export function fitChapter(id: string): void { const span = spanNow(id); if (span) { if (id === chapterNow()) store.showFitted(yearsOf(span)); else store.set({ timeline: yearsOf(span) }); } }
 
 /** The years "Fit" brings: the chapter's entered, and from there (or in the whole story) the whole history's. */
 export function fitYears(): void {
   const id = chapterNow(), span = id ? spanNow(id) : null, to = span ? yearsOf(span) : null, now = store.timeline;
-  if (to && !(Math.abs(now.start - to.start) < 0.01 && Math.abs(now.end - to.end) < 0.01)) { store.set({ timeline: to }); return; }
+  if (to && !(Math.abs(now.start - to.start) < 0.01 && Math.abs(now.end - to.end) < 0.01)) { store.showFitted(to); return; }
   store.fitTimeline(); store.notify();
 }
 /** What it brings, in words. */
@@ -99,6 +102,8 @@ export function chapterToShow(eventId: string): void {
 }
 
 store.newEventsIn = newEventChapters;
+// (D685) Years that show all of the chapter go on doing so as events are added to it.
+store.chapterYears = () => { const id = chapterNow(), span = id ? spanNow(id) : null; return span ? yearsOf(span) : null; };
 
 /** A chapter deleted: out of it, into the one it was in; its events go there too. (Chosen, it is let go of.) */
 export function leaveDeleted(id: string): void {

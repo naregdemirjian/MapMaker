@@ -19,9 +19,9 @@ import { FlatChosenBar } from './FlatChosenBar.tsx';
 import { WorkYearBadge } from './FlatBuild.tsx';
 import { MAIN_BRANCH } from '../../world-model/schema.ts';
 import { branchName } from '../../temporal-engine/branches.ts';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FrameMeter } from '../frame-meter.ts';
-import { useLive, useStore, store } from '../store.ts';
+import { useLiveMap, useStore, store } from '../store.ts';
 import { OwnMapSigns } from './OwnMapSigns.tsx';
 import { MapFrames } from './MapFrames.tsx';
 import { MAP_DRAG_TYPE, placeAt, ownMapsHere, openOwnMap, linkDropped, placesCanHaveMaps } from '../own-maps.ts';
@@ -473,8 +473,10 @@ function compareTerrain<T extends { grid: unknown; key: string; seaLevel?: numbe
 }
 
 
-export function MapView() {
-  const s = useLive();
+/** (D685: drawn again when the map has a reason to be, not whenever the page round it is.) */
+export const MapView = memo(TheMap);
+function TheMap() {
+  const s = useLiveMap();
   // (D530, mapstudio-57) The Terrain tool taken in Map Studio while the view is Map: the Terrain view, to see the ground.
   useEffect(() => {
     const st = store, sp = st.world?.get('map_space', st.spaceId);
@@ -2857,7 +2859,7 @@ function TerrainLoading() {
 }
 
 function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
-  const s = useLive();
+  const s = useLiveMap();
   useJobs();
   const radius = s.world?.get('map_space', s.spaceId)?.radius_m ?? 6371000;
   const kmPerPx = (radius / 1000) * radiansPerPixel(view);
@@ -3023,7 +3025,7 @@ function EmptySheetLine() {
 
 /** (longwork-27) A simulated planet's map while its history is worked out: how far, and the time left, in the middle. */
 function SimWait() {
-  useLive();
+  useLiveMap();
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const sim = simOf(space);

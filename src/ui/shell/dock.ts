@@ -141,7 +141,7 @@ function mapNode(n: DockNode, fn: (n: DockNode) => DockNode): DockNode {
 /**
  * A tree put in order: empty groups taken away, a split of one child replaced by that child (taking the split's
  * size), a split inside one of the same direction opened into it, and at least one flexible child in every split
- * (the one holding the viewer, else the last). Null when nothing is left.
+ * (the one holding the viewer, else the timeline's, else the last). Null when nothing is left.
  */
 export function normalize(n: DockNode): DockNode | null {
   if (n.kind === 'stack') {
@@ -158,7 +158,7 @@ export function normalize(n: DockNode): DockNode | null {
   if (!kids.length) return null;
   if (kids.length === 1) return { ...kids[0], size: n.size, ...(n.folded ? { folded: true } : {}) };
   if (!kids.some((k) => k.size <= 0)) {
-    const main = kids.findIndex((k) => contains(k, VIEWER));
+    const main = [VIEWER, 'timeline'].map((id) => kids.findIndex((k) => contains(k, id))).find((at) => at >= 0) ?? -1;
     const i = main >= 0 ? main : kids.length - 1;
     kids[i] = { ...kids[i], size: 0 };
   }

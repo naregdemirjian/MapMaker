@@ -7459,17 +7459,19 @@ try {
     await page.getByTestId('dock-tab-cast').click();
     await page.locator('.list-panel[data-list="cast"]').waitFor();
     await h.screenshot('studio-history');
-    // Timeline: the timeline in the middle, all its height; a small map in the corner over the five lists, the Story in
-    // front (D674); no tools to draw with (the map only chooses).
+    // Timeline: the timeline over the whole page, the small map in its own corner (D685); the five lists folded at the
+    // left; no column at the right until something is chosen; no tools to draw with (the map only chooses).
     await page.getByTestId('studio-timeline').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     assert.equal(await store('s.pageNow()'), 'timeline');
-    assert.equal(Math.round((await box('[data-testid="dock-stack-viewer"]')).height), 196, 'the map very small, in the corner (D656)');
-    assert.ok((await box('[data-testid="dock-stack-timeline-story-line-event-table-event-outline"]')).height > 1.6 * (await box('[data-testid="dock-stack-viewer"]')).height, 'the timeline (with the story line, D607, and the table, D242) takes the room');
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
+    const small = await box('.tl-corner'), room = await box('[data-testid="dock-stack-timeline-story-line-event-table-event-outline"]');
+    assert.ok(small.height <= 160 && small.width <= 300, 'the map very small, in the corner (D656)');
+    assert.ok(room.width > page.viewportSize()!.width - 60, `the timeline (with the story line, D607, and the table, D242) takes the room: ${room.width}`);
+    assert.equal(await page.locator('.dock-stack.aside').count(), 0, 'no column beside it until something is chosen');
     assert.equal(await page.getByTestId('tool-strip').count(), 0);
     assert.equal(await page.getByTestId('options-bar').count(), 0);
     assert.equal(await store('s.tool'), 'select');
-    await page.getByTestId('story-panel').waitFor();
     // Map Studio: the maps in front; the map's own settings in Properties.
     await page.getByTestId('studio-map').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
@@ -8187,9 +8189,10 @@ try {
     await page.getByTestId('events-more').click(); await page.getByTestId('open-event-types').click();
     await page.getByTestId('event-types-dialog').waitFor();
     await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: null }));
-    // The Timeline studio: the Story list under a small map.
+    // The Timeline studio: the five lists folded at the left (D685), opened by a click; the Story in front.
     await page.getByTestId('studio-timeline').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    await page.locator('[data-testid^="dock-folded-"]').first().click();
     await page.getByTestId('story-panel').waitFor();
     // A chapter made (chosen: its page in Properties), renamed there, hidden from the timeline and shown again, then deleted (its events stay).
     await page.getByTestId('gp-new-create').click();
@@ -8303,7 +8306,7 @@ try {
     await page.getByTestId('et-more').click(); // (D524, timeline-129) behind the Table's ☰
     await page.getByTestId('et-export').click();
     const csv = await page.evaluate(async () => { const w = window as any; URL.createObjectURL = w.__urlOf; return (await w.__lastBlob.text()) as string; });
-    assert.match(csv, /^Name,Starts,Ends,Type,Groups\n/);
+    assert.match(csv, /^Name,Starts,Ends,Type,Chapters\n/);
     assert.match(csv, /\nPeace of Sel,2 June 1366,24 June 1366,/);
     assert.match(csv, /\nSiege of Sel,1360,1361,[^,]*,Campaigns\n/);
     // Undone, step by step.
@@ -8827,13 +8830,14 @@ try {
     const [A, B, C] = ids;
     await page.evaluate(() => (window as any).__mapmaker.store.set({ timeline: { start: 2495, end: 2515 }, timelineSnap: true, timelineRipple: false }));
     const canvas = (await page.getByTestId('timeline').boundingBox())!;
-    type Bar = { ids: string[]; x0: number; x1: number; lane: number };
-    const laid = () => store('s.timelineLaid') as Promise<{ tracks: Array<{ id: string; y: number; bars: Bar[] }>; top: number; span: [number, number] | null }>;
+    type Bar = { ids: string[]; x0: number; x1: number };
+    const laid = () => page.evaluate(() => { const l = (window as any).__mapmaker.store.timelineLaid; return { tracks: l.tracks, top: l.top, span: l.span }; }) as Promise<{ tracks: Array<{ id: string; y: number; line: number; bars: Bar[] }>; top: number; span: [number, number] | null }>;
     /** Where an event's bar is, on the page: its middle, its ends. */
     const barOf = async (id: string) => {
       const l = await laid();
       for (const t of l.tracks) for (const b of t.bars) if (b.ids.length === 1 && b.ids[0] === id) {
-        const y = canvas.y + l.top + t.y + 3 + b.lane * 20 + 7;
+        // (On its chapter's line, D685.)
+        const y = canvas.y + l.top + t.y + t.line;
         return { x: canvas.x + (b.x0 + b.x1) / 2, x0: canvas.x + b.x0, x1: canvas.x + b.x1, y };
       }
       throw new Error(`no bar for ${id}`);
@@ -8883,7 +8887,8 @@ try {
     await h.screenshot('timeline-several-chosen');
     // Its end on the ruler dragged as far again: the three stretched about the first start, twice as long and as far apart.
     const width = span[1] - span[0];
-    await drag({ x: canvas.x + span[1], y: canvas.y + 22 - 5 }, width);
+    const ruler = (await page.getByTestId('timeline-ruler').boundingBox())!;
+    await drag({ x: canvas.x + span[1], y: ruler.y + ruler.height / 2 }, width);
     const a2 = await dates(A), b2 = await dates(B), c2 = await dates(C);
     const near = (got: number, want: number, what: string) => assert.ok(Math.abs(got - want) <= 4 * daysPerPx + 2, `${what}: ${got} days, ${want} expected`);
     assert.equal(a2[0], a0[0], 'the first start stays');
@@ -10763,27 +10768,27 @@ try {
     await page.getByTestId('tool-select').click();
   });
 
-  await h.step('The timeline: events in a track for each group, folded and opened; found, snapped, zoomed; an event dragged to another date (D201)', async () => {
+  await h.step('The timeline: a row for each chapter, folded and opened; found, snapped, zoomed; an event dragged to another date (D201, D685)', async () => {
     const st = <T,>(f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`) as Promise<T>;
     await page.getByTestId('studio-timeline').click();
     await h.chooseMap('Earth');
     await page.getByTestId('timeline-fit').click();
-    // The head: play, the date viewed and comparing, finding, snapping, the groups, zoom.
+    // The head: play, the date viewed, where one is in the story, finding, zoom, a new event, and the rarer choices.
     // (D520, timeline-37: Compare is not on the Timeline page.)
-    for (const id of ['history-play', 'current-date', 'timeline-find', 'timeline-snap', 'timeline-zoom-in', 'timeline-zoom-out', 'timeline-fit'])
+    for (const id of ['history-play', 'current-date', 'timeline-path', 'timeline-fit', 'timeline-find', 'timeline-zoom-in', 'timeline-zoom-out', 'timeline-new', 'timeline-more'])
       assert.equal(await page.getByTestId('timeline-head').getByTestId(id).count(), 1, id);
-    // Two events put in a group of their own: a track for it, the rest on "Other events".
+    // Two events put in a chapter of their own: a row for it, the rest on "Other events".
     const names = await st<string[]>(`s.world.all('event').filter((e) => s.engine.lists(e) && !e.id.startsWith('evt_base')).sort((a, b) => a.start_day - b.start_day).map((e) => e.name)`);
     assert.ok(names.length >= 4, `events to lay out (${names.length})`);
     await page.evaluate(() => (window as any).__mapmaker.store.set({ eventFilter: null }));
-    const before = await page.getByTestId('timeline-tracks').locator('.tl-track-head').count();
-    // (D575, timeline-51) On the Timeline page the Story list is in front: the bar's Chapters button waits hidden.
-    await page.getByTestId('gp-new-create').click();
+    const rows = page.getByTestId('timeline-tracks').locator('.tl-name'), before = await rows.count();
+    // (D685) "+ Chapter" stands under the last row's name.
+    await page.getByTestId('tl-new-chapter').click();
     await page.getByTestId('ask-input').fill('Track test');
     await page.getByTestId('ask-input').press('Enter');
     await h.saved();
     for (const n of names.slice(0, 2)) {
-      await page.getByTestId(`event-row-${n}`).click();
+      await page.evaluate((n) => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'event', id: s.world.all('event').find((e: any) => e.name === n).id }, multi: null }); }, n);
       await page.getByTestId('event-group-add').click();
       await page.getByTestId('event-group-Track test').check();
       await h.saved();
@@ -10791,22 +10796,21 @@ try {
     await page.getByTestId('timeline-fit').click();
     const head = page.getByTestId('track-Track test');
     await head.waitFor();
-    assert.match((await head.textContent())!, /Track test\s*2$/);
-    assert.ok(await page.getByTestId('timeline-tracks').locator('.tl-track-head').count() >= before, 'a track more, or as many (the two were the only ones of theirs)');
-    type Bar = { ids: string[]; x0: number; x1: number; lane: number; kids?: Bar[] };
-    const laid = () => st<{ tracks: Array<{ id: string; y: number; height: number; folded: boolean; bars: Bar[]; marks: number[] }>; top: number }>('s.timelineLaid');
-    // (Events on a track: those on its lanes and those drawn inside longer ones, D211.)
-    const onTrack = (t: { bars: Bar[] }) => t.bars.reduce((n, b) => n + b.ids.length + (b.kids?.length ?? 0), 0);
+    assert.match((await head.textContent())!, /Track test\s*2 events/);
+    assert.ok(await rows.count() >= before, 'a row more, or as many (the two were the only ones of theirs)');
+    type Bar = { ids: string[]; x0: number; x1: number };
+    const laid = () => st<{ tracks: Array<{ id: string; y: number; height: number; line: number; look: string; folded: boolean; bars: Bar[] }>; top: number }>('(() => { const l = s.timelineLaid; return { tracks: l.tracks, top: l.top }; })()');
+    const onTrack = (t: { bars: Bar[] }) => t.bars.reduce((n, b) => n + b.ids.length, 0);
     const gid = await st<string>(`s.world.all('event_group').find((g) => g.name === 'Track test').id`);
     let mine = (await laid()).tracks.find((t) => t.id === gid)!;
     assert.equal(onTrack(mine), 2, 'its two events lie on it');
     await h.screenshot('timeline-tracks');
-    // Folded by its arrow (D524): a thin line of marks; opened again (a folded track opens with a click anywhere).
+    // Folded by its arrow (D524): its line alone, with its marks; opened again.
     await page.getByTestId('track-fold-Track test').click();
     mine = (await laid()).tracks.find((t) => t.id === gid)!;
-    assert.ok(mine.folded && mine.height <= 12 && mine.marks.length === 2, JSON.stringify(mine));
+    assert.ok(mine.folded && mine.height <= 30 && mine.bars.length === 2, JSON.stringify(mine));
     assert.equal(await head.getAttribute('aria-expanded'), 'false');
-    await head.click();
+    await page.getByTestId('track-fold-Track test').click();
     mine = (await laid()).tracks.find((t) => t.id === gid)!;
     assert.equal(mine.folded, false);
     // Under the events: the strip of every change and branches, folded at first in the Timeline studio (D518), opened and folded again.
@@ -10817,7 +10821,9 @@ try {
     await page.getByTestId('track-other').click();
     assert.equal(await page.getByTestId('track-other').getAttribute('aria-expanded'), 'false');
     await page.getByTestId('track-other').click();
-    // Zoom by the buttons, and back to the whole history.
+    // Zoom by the buttons (nothing chosen: the bar has the page's width), and back to the whole history.
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
+    await page.getByTestId('timeline-fit').click();
     const span = () => st<number>('s.timeline.end - s.timeline.start');
     const whole = await span();
     await page.getByTestId('timeline-zoom-in').click();
@@ -10832,14 +10838,15 @@ try {
     assert.equal(await st<string>('s.timelineFind'), names[0].slice(0, 5));
     await page.getByTestId('timeline-find').press('Escape');
     assert.equal(await st<string>('s.timelineFind'), '');
-    assert.equal(await page.getByTestId('timeline-snap').getAttribute('aria-pressed'), 'true');
+    await page.getByTestId('timeline-more').click();
+    assert.equal(await page.getByTestId('timeline-snap-menu').getAttribute('aria-checked'), 'true');
+    await page.keyboard.press('Escape');
     // A click on an event's bar chooses it; dragged (Alt: without snapping), it moves to another date; undone, it is back.
     const canvas = (await page.getByTestId('timeline').boundingBox())!;
     const l = await laid();
     mine = l.tracks.find((t) => t.id === gid)!;
-    const bar = mine.bars.find((b) => b.ids.length === 1 && !b.kids) ?? mine.bars[0].kids![0];
-    const id = bar.ids[0];
-    const at: [number, number] = [canvas.x + bar.x0 + 3, canvas.y + l.top + mine.y + 3 + bar.lane * 20 + 7];
+    const bar = mine.bars[0], id = bar.ids[0];
+    const at: [number, number] = [canvas.x + bar.x0, canvas.y + l.top + mine.y + mine.line];
     await page.mouse.click(at[0], at[1]);
     assert.deepEqual(await st('s.selection'), { kind: 'event', id });
     const startOf = () => st<number>(`s.world.get('event', ${JSON.stringify(id)}).start_day`);
@@ -10863,11 +10870,11 @@ try {
     let l2 = await laid();
     mine = l2.tracks.find((t) => t.id === gid)!;
     const b2 = mine.bars[0];
-    await page.mouse.click(canvas.x + b2.x0 + 3, canvas.y + l2.top + mine.y + 3 + b2.lane * 20 + 7, { button: 'right' });
+    await page.mouse.click(canvas.x + b2.x0, canvas.y + l2.top + mine.y + mine.line, { button: 'right' });
     await page.getByTestId('context-menu').waitFor();
     assert.ok((await page.getByTestId('context-menu').textContent())!.includes('Go to its start'));
     await page.keyboard.press('Escape');
-    await page.mouse.click(canvas.x + canvas.width - 30, canvas.y + l2.top + mine.y + mine.height - 2, { button: 'right' });
+    await page.mouse.click(canvas.x + 4, canvas.y + l2.top + mine.y + mine.height - 3, { button: 'right' });
     await page.getByTestId('timeline-new-event').click();
     assert.equal(await st<string>('s.dialog'), 'new-event');
     await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: null }));
@@ -10876,14 +10883,14 @@ try {
     const other = l2.tracks.find((t) => t.id === '__ungrouped' && !t.folded && t.bars.some((b) => b.ids.length === 1))!;
     const ob = other.bars.find((b) => b.ids.length === 1)!;
     mine = l2.tracks.find((t) => t.id === gid)!;
-    const from: [number, number] = [canvas.x + (ob.x0 + ob.x1) / 2, canvas.y + l2.top + other.y + 3 + ob.lane * 20 + 7];
+    const from: [number, number] = [canvas.x + ob.x0, canvas.y + l2.top + other.y + other.line];
     await page.mouse.move(from[0], from[1]);
     await page.mouse.down();
     await page.mouse.move(from[0], canvas.y + l2.top + mine.y + mine.height / 2, { steps: 8 });
     await page.mouse.up();
     await h.saved();
     assert.ok((await st<string[]>(`s.world.all('event_group_member').filter((m) => m.group_id === ${JSON.stringify(gid)}).map((m) => m.event_id)`)).includes(ob.ids[0]), 'it joined the group');
-    assert.equal(onTrack((await laid()).tracks.find((t) => t.id === gid)!), 3, 'now on its track');
+    assert.equal(onTrack((await laid()).tracks.find((t) => t.id === gid)!), 3, 'now in its row');
     // A track's head: right-click to move it up or down among the tracks.
     const order = async () => (await laid()).tracks.map((t) => t.id).filter((id) => id !== '__ungrouped');
     if ((await order()).length > 1) {
@@ -10909,7 +10916,7 @@ try {
     await page.getByTestId('studio-timeline').click();
     await h.chooseMap('Earth');
     const ev = await st<{ id: string; name: string; day: number }>(`(() => { const e = s.world.all('event').filter((e) => s.engine.lists(e) && !e.id.startsWith('evt_base')).sort((a, b) => a.start_day - b.start_day)[0]; return { id: e.id, name: e.name, day: e.start_day }; })()`);
-    await page.getByTestId(`event-row-${ev.name}`).click();
+    await page.evaluate((id) => (window as any).__mapmaker.store.set({ selection: { kind: 'event', id }, multi: null }), ev.id);
     const testa = await st<string>(`s.world.all('entity').find((e) => e.name === ${JSON.stringify(A)}).id`);
     // (D518, timeline-87) On the Timeline page an event's Changes come folded.
     const changesHead = page.getByTestId('group-head-event:changes-tl');

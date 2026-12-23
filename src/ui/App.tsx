@@ -68,6 +68,7 @@ import { LinkDialog, goLinkBack } from './components/Links.tsx';
 import { OwnBodyDialog } from './components/OwnSystem.tsx';
 import { deleteChapterNow } from './chapter-acts.ts';
 import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked, deleteThingsAsked } from './components/ContextMenu.tsx';
+import { stepOut } from './timeline/Path.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
 import { ShotPlayer } from './components/Presentation.tsx';
 import { currentShot } from './components/MapView.tsx';
@@ -222,6 +223,8 @@ export function App() {
         // (D7005) Several designed together: back to the one.
         if (store.pageNow() === 'looks' && store.selection && (store.also || (store.multi && store.multi.ids.length > 1))) { store.set({ multi: null }); return; }
         if (store.selection || store.multi) { store.set({ selection: null, multi: null }); return; }
+        // (D685) On the Timeline page: the years back to all of the chapter, then out of the chapter.
+        if (store.pageNow() === 'timeline' && store.timelineView === 'tracks') { stepOut(); return; }
         if (store.mode === 'world' && hasTools(store.pageNow()) && store.tool !== 'select') store.set({ tool: 'select' });
       },
       // (A window's Ctrl+Z takes back only what was done since it opened, never something on the map behind it.)

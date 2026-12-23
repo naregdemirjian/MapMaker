@@ -1,12 +1,16 @@
-// How a new quick planet looks as it opens: the flat map, the terrain view, the globe (Photo, then Your map).
-// node opens.mjs <root of the build> <out> <port> <preset>[,<preset>...]
+// How a new planet looks as it opens: the flat map, the terrain view, the globe; then the globe in the looks asked for.
+// node globe-opens.mjs <root of a built copy> <out> <port> <kind>[,<kind>...]
+// (kinds: the quick planets' earthlike, desert, ocean, ice, volcanic, moon, gas; earth; sim7: the Planet Studio's as it
+// comes, with that seed. LOOKS: a list of the globe's looks to photograph, photo and map left out. Each kind in a browser
+// of its own: a globe opens as last chosen on any map, so one planet's look would be the next one's.)
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 const [ROOT, OUT, PORT, PRESETS] = process.argv.slice(2);
 const { startServer, launch, newPage, wait } = await import(join(resolve(ROOT), 'scripts/ui-shots/lib.mjs'));
 mkdirSync(OUT, { recursive: true });
 const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s]`, ...a);
-const srv = await startServer(Number(PORT), `opens-${PORT}`), browser = await launch(), page = await newPage(browser);
+const srv = await startServer(Number(PORT), `opens-${PORT}`), browser = await launch();
+let page = null;
 const ready = async () => {
   await page.waitForFunction(() => document.querySelector('[data-testid=globe-panel]')?.dataset.ready === 'yes', null, { timeout: 300000, polling: 500 });
   await page.waitForFunction(() => !document.querySelector('[data-testid=globe-invented-wait]'), null, { timeout: 300000, polling: 500 }).catch(() => log('still waiting for the planet'));
@@ -16,6 +20,8 @@ const ready = async () => {
   await wait(page, 1200);
 };
 for (const preset of PRESETS.split(',')) {
+  if (page) await page.context().close();
+  page = await newPage(browser);
   const shot = async (n) => { await page.screenshot({ path: join(OUT, `${preset}-${n}.png`) }); log('shot', preset, n); };
   try {
     await page.goto(srv.base);
@@ -61,7 +67,7 @@ for (const preset of PRESETS.split(',')) {
     log(preset, 'shown as', await page.getByTestId('globe-look-quick').inputValue());
     await shot('3-globe-opens');
     const looks = await page.getByTestId('globe-look-quick').evaluate((x) => [...x.options].map((o) => `${o.value}=${o.textContent}`)); log(preset, looks.join(' | '));
-    for (const l of (process.env.LOOKS || 'photo,yourmap').split(',')) if (looks.some((x) => x.startsWith(l + '='))) { await page.getByTestId('globe-look-quick').selectOption(l); await ready(); await shot(`4-globe-${l}`); }
+    for (const l of (process.env.LOOKS || 'photo,map').split(',')) if (looks.some((x) => x.startsWith(l + '='))) { await page.getByTestId('globe-look-quick').selectOption(l); await ready(); await shot(`4-globe-${l}`); }
   } catch (e) { log('FAILED', preset, String(e.message ?? e).split('\n').slice(0, 3).join(' | ')); await page.screenshot({ path: join(OUT, `${preset}-FAILED.png`) }).catch(() => {}); }
 }
 await browser.close(); try { srv.stop(); } catch { /* the server still writes: its folder goes with the snapshot */ }

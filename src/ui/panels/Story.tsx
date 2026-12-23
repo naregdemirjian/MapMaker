@@ -13,7 +13,7 @@ import { typeColor } from '../../domain/event-types.ts';
 import { sayWhen, sayYears } from '../../domain/plan-time.ts';
 import { compare, fromStore, type Instant } from '../../core-time/index.ts';
 import { chapterName, chapterNow, enterChapter, filterKey } from '../chapter.ts';
-import { chapterMenu, newChapterAsked } from '../chapter-acts.ts';
+import { chapterMenu, newChapterAsked, placeByChapter, putByChapter } from '../chapter-acts.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { eventVisible, hiddenByHand } from '../components/EventGroups.tsx';
 import { eventMenu, openMenu } from '../components/ContextMenu.tsx';
@@ -172,10 +172,8 @@ function placeOver(row: StoryRow, share: number): Over | null {
   const into = row.kind === 'chapter' ? row.id : row.kind === 'event' || row.kind === 'empty' ? row.chapter ?? null : null;
   if (!into) return null;
   if ('events' in carried) return { key: into, where: 'on' };
-  // (A chapter beside or inside another; a theme only among the themes; never inside itself.)
-  const it = chapterNode(w, carried.chapter), at = chapterNode(w, into);
-  if (!it || !at || row.kind !== 'chapter' || it.theme !== at.theme || chapterPath(w, into).some((g) => g.id === it.id)) return null;
-  return { key: into, where: share < 0.3 || (at.theme && share < 0.5) ? 'above' : share > 0.7 || at.theme ? 'below' : 'on' };
+  const where = row.kind === 'chapter' ? placeByChapter(carried.chapter, into, share) : null;
+  return where && { key: into, where };
 }
 
 /** What was carried put where it was let go. */
@@ -183,14 +181,7 @@ function letGo(o: Over, copy: boolean, open: boolean): void {
   const s = store, w = s.world!, c = carried;
   if (!c) return;
   if ('chapter' in c) {
-    const at = chapterNode(w, o.key)!, beside = chapterTree(w).filter((n) => n.parent === at.parent && n.theme === at.theme && n.id !== c.chapter).map((n) => n.id);
-    if (o.where === 'on') {
-      s.execute((wd) => cmd.moveChapter(wd, c.chapter, at.id));
-      if (!open) s.result(`“${chapterName(c.chapter)}” now inside “${at.row.name}”.`, { label: 'Undo', run: () => s.undo() });
-    }
-    // (Under an open one: the first of those inside it, where the line stands.)
-    else if (o.where === 'below' && open && at.inside.some((id) => id !== c.chapter)) s.execute((wd) => cmd.moveChapter(wd, c.chapter, at.id, at.inside.find((id) => id !== c.chapter)));
-    else s.execute((wd) => cmd.moveChapter(wd, c.chapter, at.parent ?? '', o.where === 'above' ? at.id : beside[beside.indexOf(at.id) + 1] ?? null));
+    putByChapter(c.chapter, o.key, o.where, open);
     return;
   }
   const to = o.key === UNSORTED ? null : o.key, name = chapterName(o.key), also = to !== null && (copy || isTheme(w.get('event_group', to)));
