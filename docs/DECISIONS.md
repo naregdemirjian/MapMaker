@@ -84,7 +84,9 @@ Follows from D2. The test drives the real interface exactly as a person would.
 - **Decided.** What is asked is forgotten when the project is closed: a filter left on would look like lost events. The
   grouping is kept. Part-of by Tab only by chapter: elsewhere the lines are not in the outline's order, and it says so.
 - **Found by looking, and mended.** Going back from one event to the several chosen before it did not work. The columns'
-  names did not go along when the columns were moved sideways (older, D688).
+  names did not go along when the columns were moved sideways (older, D688). Writing an outline into a new project, the
+  years stayed narrow round the last line: now all of it stays in view until one moves the years by hand; an event that
+  lies under the column on the right brings all the rest with it. The years said in the bar were cut off.
 - **Measured** on 1,000 events, ms: narrowed by another type 82, by who 91, by when 84; by type instead of by chapter 33;
   chosen or a day later while narrowed 34 and 19. The marks of D688 hold (chosen 35, dragged 52 pictures a second).
 - **Checked:** type check; 2,026 ordinary tests, with new ones of the groups, their totals, several types; a new step of the

@@ -624,11 +624,13 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
 
   // ---- what is looked at stays in view: the date when it changes, an event when it is chosen; only as far as it needs
   const nowYear = toApproxYear(s.time), arrived = useRef(false), one = chosen.length === 1 ? chosen[0] : null;
+  // (All of it was in view, and nobody has moved the years since: what lies under that column comes into view with all the rest, in the room there is.)
+  const allAgain = (year: number): boolean => { const all = store.fittedYears(), is = !!all && store.isFitted() && year >= all.start && year <= all.end; if (is) { covered.current = null; stir(); store.showFitted(all); } return is; };
   useEffect(() => {
     if (!arrived.current) { arrived.current = true; return; }
     if (hold.current) return;
     const { start: a, end: b } = store.timeline, len = b - a;
-    if (nowYear < a || nowYear > b) store.set({ timeline: { start: nowYear - len / 3, end: nowYear + (2 * len) / 3 } });
+    if ((nowYear < a || nowYear > b) && !allAgain(nowYear)) store.set({ timeline: { start: nowYear - len / 3, end: nowYear + (2 * len) / 3 } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nowYear]);
   const wanting = useRef<string | null>(null);
@@ -644,7 +646,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
     // (The years as they are now: a column that came with the choice has just cut them, and nothing is drawn by them yet.)
     const t = store.timeline, len = t.end - t.start, per = w / len, x0 = (e.ys - t.start) * per, a = x0 + p.a - p.x, b = x0 + p.b - p.x;
     // (Far away: there. Near, or under that column: only as far as it needs, and back when it is let go.)
-    if (x0 > 1.5 * w || (e.ye - t.start) * per < -0.5 * w) store.set({ timeline: { start: e.ys - len / 4, end: e.ys + (3 * len) / 4 } });
+    if (x0 > 1.5 * w || (e.ye - t.start) * per < -0.5 * w) { if (!allAgain(e.ys)) store.set({ timeline: { start: e.ys - len / 4, end: e.ys + (3 * len) / 4 } }); }
     else if (e.ys >= t.start || e.ye < t.start) {
       const by = a < 8 ? a - EDGE : b > w - EDGE ? Math.min(b + EDGE - w, a - EDGE) : 0;
       if (by) { const to = { start: t.start + by / per, end: t.end + by / per }; if (covered.current && same(covered.current.now, t)) covered.current.now = to; stir(); store.yearsStill(to); }
