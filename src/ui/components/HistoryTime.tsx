@@ -1,12 +1,14 @@
-// History's timeline (D656, D677): under the map and as wide as it. From the top the years, the user's periods (D687), the
-// chapters, the events in lanes, then a row for each country on the map in view: a band as high as its land, with a sign at each change of it (▲ gained,
-// ▽ lost). The red line through all of them is the date. A sign or an event pointed at says what it changed, lit on the map;
-// dragged, it goes to another date. How it is drawn: time/paint-history.ts; how its height is shared: time/shape.ts.
+// History's timeline (D656, D677): under the map and as wide as it. Drawn as the Timeline page is (D692): from the top the
+// user's periods, the years, the chapters, all the events in one row (their marks on a line, their names under it), then a row
+// for each country on the map in view: a band as high as its land, with a sign at each change of it (▲ gained, ▽ lost). The
+// white line through all of them is the date, said on its plate over the years. A sign or an event pointed at says what it
+// changed, lit on the map; dragged, it goes to another date. How it is drawn: time/paint-history.ts; how its height is
+// shared: time/shape.ts.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { compare, fromApproxYear, fromStore, instant, toApproxYear, type Instant } from '../../core-time/index.ts';
 import * as cmd from '../../domain/commands.ts';
-import { homeChapter, UNSORTED } from '../../domain/chapters.ts';
+import { chapterTree, homeChapter, UNSORTED } from '../../domain/chapters.ts';
 import { drawnTest } from '../../domain/status.ts';
 import { typeColor } from '../../domain/event-types.ts';
 import type { LandChange } from '../../domain/land-ledger.ts';
@@ -16,14 +18,14 @@ import { pins, setPinned } from '../../domain/pins.ts';
 import { sayWhen } from '../../domain/plan-time.ts';
 import { branchStart } from '../../temporal-engine/branches.ts';
 import { isBaseEvent, MAIN_BRANCH } from '../../world-model/schema.ts';
-import { calendarNow } from '../calendar-now.ts';
+import { calendarNow, calendarSaid } from '../calendar-now.ts';
 import { chapterMenu } from '../chapter-acts.ts';
 import { chapterNow, enterChapter, eventFilterSet, filterKey, fitChapter, fitYears } from '../chapter.ts';
-import { eventsHere } from '../events-here.ts';
+import { allHere, eventsHere } from '../events-here.ts';
 import { spaceHeld, spaceUsed, touchpadOn, wheelOf, wheelPixels, zoomFactor } from '../gestures.ts';
 import { showOnMap } from '../go-there.ts';
 import { canBeInView, useInView } from '../in-view.ts';
-import { nameWidth } from '../label-width.ts';
+import { eventWidths } from '../label-width.ts';
 import { landUnit, useLand } from '../land.ts';
 import { lightChange } from '../lit-change.ts';
 import { carriedOver } from '../list-drag.ts';
@@ -40,9 +42,9 @@ import { dateAt, RULER } from '../time/axis.ts';
 import { bandOf, endOf, onGround, signsOf, type LandSign } from '../time/bands.ts';
 import { ChangeCard, eventSays, mainOf, signSays, type CardSays } from '../time/ChangeCard.tsx';
 import { chapterStrip, type ChapterBar } from '../time/chapter-bars.ts';
-import { layLanes, markOn, type LaidMark } from '../time/lanes.ts';
+import { DateFlag, flagAt } from '../time/DateFlag.tsx';
 import { datesOf, spans, type Span } from '../time/moves.ts';
-import { paintLive, paintStill, type Ev, type HistoryView, type Moving, type RowView } from '../time/paint-history.ts';
+import { paintLive, paintStill, type HistoryView, type Moving, type RowView } from '../time/paint-history.ts';
 import { LOW_BAND } from '../time/period-bands.ts';
 import { intoSight } from '../time/period-dates.ts';
 import { bandDown, bandMenu, bandMove, bandOver, bandStops, bandTwice, bandUp } from '../time/period-hand.ts';
@@ -50,20 +52,26 @@ import { RowNames, RowsHead } from '../time/RowNames.tsx';
 import { BAND, CHAPTER, LOW, ROW, shapeOf, THIN } from '../time/shape.ts';
 import { SpanBox } from '../time/SpanBox.tsx';
 import { LANE, snap } from '../timeline-layout.ts';
-import { eventMenu, openMenu } from './ContextMenu.tsx';
+import { whatAt } from '../timeline/at.ts';
+import { closerIn, countedSays, listCounted } from '../timeline/counted.ts';
 import { EventBoxes, type Boxed } from '../timeline/EventBoxes.tsx';
+import type { ItemLook, RowsView } from '../timeline/paint-rows.ts';
 import { PeriodBand, PeriodsBehind, type BandHand } from '../timeline/PeriodBand.tsx';
+import { layRows, tallOf, xOf, yearsToFit, type Kept, type Scale } from '../timeline/rows.ts';
+import { ALL, allInOne, PLAIN, type Item } from '../timeline/story.ts';
+import { eventMenu, openMenu } from './ContextMenu.tsx';
+import { Icon } from './Icon.tsx';
 
 /** What is at a place of it. */
-type At = { on: 'years' | 'periods' | 'lanes' | 'empty' } | { on: 'chapter'; bar: ChapterBar } | { on: 'event'; id: string; part: 'whole' | 'start' | 'end' } | { on: 'block'; mark: LaidMark } | { on: 'sign'; id: string; sign: LandSign } | { on: 'row'; id: string };
+type At = { on: 'years' | 'periods' | 'lanes' | 'empty' } | { on: 'chapter'; bar: ChapterBar } | { on: 'event'; id: string; part: 'whole' | 'start' | 'end' } | { on: 'block'; ids: string[] } | { on: 'sign'; id: string; sign: LandSign } | { on: 'row'; id: string };
 /** What the hand holds. */
 type Hold = { is: 'date' | 'plan' | 'period' } | { is: 'press'; x: number; y: number; at: At } | { is: 'slide'; x: number; y: number; start: number; end: number; scroll: number; menu: boolean; far: boolean }
   | { is: 'event'; id: string; part: 'whole' | 'start' | 'end'; x: number; y: number; all: Span[]; to: { ys: number; ye: number } | null }
   | { is: 'sign'; id: string; sign: LandSign; x: number; y: number; event: string | null; to: number | null };
 
 const NONE: { rows: string[]; more: string[] } = { rows: [], more: [] }, NO_ROWS: [] = [];
-/** (Pixels.) The hand has moved; how near a date is caught. */
-const FAR = 4, CATCH = 7;
+/** (Pixels.) The hand has moved; how near a date is caught; the room at the right for the last names. */
+const FAR = 4, CATCH = 7, EDGE = 12;
 
 /** The years once they have been at rest a moment: what is chosen by them stays as it is under a hand that moves them. */
 function useRest(start: number, end: number): [number, number] {
@@ -78,35 +86,33 @@ export function HistoryTime() {
   const [[W, h], setSize] = useState<[number, number]>([1240, 298]), [scroll, setScroll] = useState(0), [every, setEvery] = useState(false), [moving, setMoving] = useState<Moving | null>(null);
   const [card, setCard] = useState<{ x: number; y: number; says: CardSays } | null>(null), [boxes, setBoxes] = useState<{ of: Boxed; x: number; y: number } | null>(null), pressed = useRef(-1);
   const band = useRef<HTMLDivElement>(null), bandHand = useRef<BandHand | null>(null), periodLanes = useLanes(true);
-  const hold = useRef<Hold | null>(null), pointer = useRef<{ x: number; y: number; at: At; alt: boolean } | null>(null), out = useRef<{ x0: number; x1: number } | null>(null);
-  const names = W < 860 ? 160 : 200, w = Math.max(80, W - names), { start, end } = s.timeline, px = w / (end - start), x = (y: number) => (y - start) * px;
+  const hold = useRef<Hold | null>(null), pointer = useRef<{ x: number; y: number; at: At; alt: boolean } | null>(null);
+  const names = W < 860 ? 160 : 200, w = Math.max(80, W - names), { start, end } = s.timeline, px = w / (end - start), x = (y: number) => (y - start) * px, rest = useRest(start, end);
 
   // ---- what there is
   const evKey = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('event_group_member'), world.tableRevision('branch'), s.branch, filterKey(), s.engine ? 1 : 0].join('|');
-  const events = useMemo((): Ev[] => {
-    const shown = eventFilterSet();
-    return eventsHere().filter((e) => cmd.eventShown(world, e.id, shown)).map((e) => {
-      const ys = toApproxYear(fromStore(e.start_day, e.start_ms)), ye = e.end_day === null ? ys : toApproxYear(fromStore(e.end_day, e.end_ms ?? 0)), off = !!e.variant_group && !e.variant_active;
-      return { id: e.id, name: off ? `${e.name} (inactive variant)` : e.name, type: e.type_id, off, ys, ye, long: ye > ys };
-    });
+  const story = useMemo(() => allInOne(world, allHere(), { filter: eventFilterSet(), widths: eventWidths }, `${s.branch}|${s.spaceId}|${s.fontsLoaded}|${s.engine ? 1 : 0}`),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [evKey]);
-  const byId = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
+    [evKey, s.fontsLoaded, ...(['effect', 'feature', 'relation', 'meta'] as const).map((t) => world.tableRevision(t))]);
+  const byId = story.items, count = byId.size;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const low = h < LOW, strip = useMemo(() => chapterStrip(world, eventsHere(), chapterNow(), low ? 1 : 2), [evKey, low]);
   const land = useLand(true);
 
   // ---- how the height is shared; the lanes of the events
   const { least, some } = usePlanRows({ w, start, end, ruler: 0, room: h, tall: 0, scroll: 0 }), guide = guided && some ? Math.min(least, 3 * LANE + 2 * PLAN_PAD) : 0;
-  const lines = strip.lines, bars = strip.lanes, geo = useMemo(() => shapeOf({ h, periods: periodLanes, bars, lines, events: events.length, land: !land?.lines.size ? 'none' : s.timeRows === 'none' ? 'head' : 'rows', guide }), [h, periodLanes, bars, lines, events.length, !land?.lines.size, s.timeRows, guide]);
+  const lines = strip.lines, bars = strip.lanes, geo = useMemo(() => shapeOf({ h, periods: periodLanes, bars, lines, events: count, land: !land?.lines.size ? 'none' : s.timeRows === 'none' ? 'head' : 'rows', guide }), [h, periodLanes, bars, lines, count, !land?.lines.size, s.timeRows, guide]);
   const { frame: planned } = usePlanRows({ w, start, end, ruler: geo.foot, room: (plan || !guide ? h - geo.foot : guide), tall: 0, scroll: 0 });
-  const zoom = Number(px.toPrecision(9)), origin = events[0]?.ys ?? 0, shift = (origin - start) * px;
-  const laid = useMemo(() => layLanes(events.map((e) => { const x0 = (e.ys - origin) * zoom, x1 = (e.ye - origin) * zoom; return { id: e.id, x0: e.long ? x0 : x0 - 6, x1: e.long ? Math.max(x0 + 8, x1) : x0 + 6, name: Math.min(300, nameWidth(e.name)), sign: !e.long }; }), geo.lanes),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [events, zoom, geo.lanes, s.fontsLoaded]);
+  // (Laid for the zoom over the whole story, so that moving along the years moves every name and changes none; what is chosen by the years in view waits until the hands rest.)
+  const zoom = Number(px.toPrecision(9)), origin = story.span?.from ?? 0, fit = story.span && yearsToFit(story.span.from, story.span.to, story.span.hours), right = Math.round(fit ? (fit.end - origin) * zoom + Math.max(0, w - (fit.end - fit.start) * zoom) : w) - EDGE;
+  const scale = useMemo((): Scale => ({ origin, k: zoom, right }), [origin, zoom, right]), stirred = useRef(false), was = useRef<Kept | null>(null);
+  if (rest[0] === start && rest[1] === end) stirred.current = false;
+  const busy = stirred.current, laid = useMemo(() => layRows([story.row], { scale, from: start, to: end, room: tallOf(geo.lanes), low: true, lanes: geo.lanes, was: busy ? was.current : null }), [story, scale, start, end, geo.lanes, busy]);
+  if (!busy) was.current = laid.kept;
+  const dpr = window.devicePixelRatio || 1, shift = Math.round(xOf(scale, start) * dpr) / dpr;
 
   // ---- the countries' rows
-  const wantRows = geo.rows < h, byView = s.timeRows === 'view', inView = useInView(wantRows && byView), seen = useRef<{ space: string; parcel: (f: number) => boolean } | null>(null), rest = useRest(start, end);
+  const wantRows = geo.rows < h, byView = s.timeRows === 'view', inView = useInView(wantRows && byView), seen = useRef<{ space: string; parcel: (f: number) => boolean } | null>(null);
   if (inView) seen.current = { space: s.spaceId, parcel: inView.parcel };
   // (Not known for a moment, on arrival: nothing is shown that would go again.)
   const parcel = seen.current?.space === s.spaceId ? seen.current.parcel : null, wait = byView && !parcel && canBeInView(), span = landSpan(land);
@@ -132,23 +138,30 @@ export function HistoryTime() {
   const branch = s.branch === MAIN_BRANCH ? null : world.get('branch', s.branch), splits = branch ? branchStart(branch) : null;
   const colours = [world.tableRevision('event_type'), byGroup, world.tableRevision('event_group'), chosenEvents.join(), s.recordEventId, problems.join(), s.selection?.kind === 'chapter' ? s.selection.id : '', hidden?.join(), s.selection?.kind === 'change' ? s.selection.id : '', cal.name].join('|');
   const resting = useMemo((): HistoryView => {
-    const on = new Set(chosenEvents), bad = new Set(problems), change = s.selection?.kind === 'change' ? s.selection.id : null;
+    const on = new Set(chosenEvents), bad = new Set(problems), change = s.selection?.kind === 'change' ? s.selection.id : null, tints = new Map(chapterTree(world).map((n) => [n.id, n.row.color]));
+    const events: RowsView = {
+      w, h: geo.foot - geo.lane, start, end, scale, shift, scroll: 0, laid, chapters: new Map([[ALL, story.row]]), items: byId, chapter: null, splits: [],
+      look: (e): ItemLook => ({ drawn: drawn(e.id), chosen: on.has(e.id), recorded: s.recordEventId === e.id, problem: bad.has(e.id) }),
+      colour: (row, e) => (byGroup ? row.tints!.get(e.id)! : typeColor(world, e.e.type_id) ?? PLAIN),
+      // (The other chapters it is in, small after its name.)
+      also: (_, e) => { const own = e.of.length > 1 ? homeChapter(world, e.id) ?? e.of[0] : null; return own ? e.of.flatMap((id) => (id === own ? [] : tints.get(id) ?? [])) : []; },
+      bands: chosenEvents.slice(0, 50).flatMap((id) => { const e = byId.get(id); return e && e.ye > e.ys ? [{ a: e.ys, b: e.ye }] : []; }),
+    };
     return {
-      w, h, start, end, geo, strip, events: byId, laid, shift, moving: null,
+      w, h, start, end, geo, strip, events, moving: null,
       rows: inRows.map((r, i) => ({ ...r, y: geo.rows + (first + i) * ROW - scrolled })),
-      look: (e) => { const g = byGroup ? homeChapter(world, e.id) : null; return { colour: (g ? world.get('event_group', g)?.color : byGroup ? null : typeColor(world, e.type)) ?? '#4f7ca8', drawn: drawn(e.id), chosen: on.has(e.id), recorded: s.recordEventId === e.id, off: e.off, problem: bad.has(e.id) }; },
       ringed: (sg) => sg.marks.some((m) => on.has(m.change.eventId) || (!!change && m.change.effects.includes(change))),
       chapterLook: (id) => ({ chosen: s.selection?.kind === 'chapter' && s.selection.id === id, hidden: !!hidden && !hidden.includes(id) }),
       chapterSays: (id) => { const b = strip.bars.find((q) => q.id === id)!; return `${sayWhen(fromApproxYear(b.from), fromApproxYear(b.to), cal).replace(/\b\d{1,2} (?=\p{L})/gu, '')} · ${b.count} ${b.count === 1 ? 'event' : 'events'}`; },
       split: branch && splits ? { y: toApproxYear(splits), name: branch.name, colour: branch.color ?? '#9fd3ff' } : null,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w, h, start, end, geo, strip, byId, laid, shift, inRows, first, scrolled, colours, drawn, s.branch, world.tableRevision('branch')]);
-  const view = useMemo((): HistoryView => ({ ...resting, moving }), [resting, moving]), now = useRef(view);
+  }, [w, h, start, end, geo, strip, story, laid, scale, shift, inRows, first, scrolled, colours, drawn, s.branch, world.tableRevision('branch')]);
+  const view = useMemo((): HistoryView => (moving ? { ...resting, moving, events: { ...resting.events, look: (e) => ({ ...resting.events.look(e), held: moving.events.has(e.id) }) } } : resting), [resting, moving]), now = useRef(view);
   now.current = view;
   const ready = (c: HTMLCanvasElement | null) => {
     if (!c) return null;
-    const dpr = window.devicePixelRatio || 1, cw = Math.round(w * dpr), ch = Math.round(h * dpr), g = c.getContext('2d')!;
+    const cw = Math.round(w * dpr), ch = Math.round(h * dpr), g = c.getContext('2d')!;
     if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     return g;
@@ -159,40 +172,39 @@ export function HistoryTime() {
     if (g) paintStill(g, view);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resting, !!moving]);
+  // (The date viewed, on its plate over the years; out of view, the plate stands at that end.)
+  const nowYear = toApproxYear(s.time), flag = flagAt(x(nowYear), w, calendarSaid(world.get('map_space', s.spaceId)).format(s.time, 'day'));
+  const compared = s.compare.on && s.mode === 'world' && !s.compare.same ? Math.round(x(toApproxYear(s.compare.time))) : null;
   const paint = () => {
     const g = ready(live.current), p = pointer.current, v = now.current;
     if (!g) return;
     const free = p && !hold.current && (p.at.on === 'years' || p.at.on === 'lanes' || p.at.on === 'empty' || p.at.on === 'row' || plan);
-    const cmp = s.compare.on && s.mode === 'world' && !s.compare.same ? toApproxYear(s.compare.time) : null;
-    out.current = paintLive(g, v, {
-      now: toApproxYear(s.time), compared: cmp, says: cal.format(s.time, 'day'),
+    paintLive(g, v, {
       pointer: free && !(plan && p.y > geo.foot) ? { x: p.x, says: cal.format(timeUnder(p.x, p.alt), px < 12 ? 'year' : 'day') } : null,
       sign: p?.at.on === 'sign' && !plan ? { row: p.at.id, sign: p.at.sign } : null, event: p?.at.on === 'event' && !plan ? p.at.id : null,
+      plate: flag,
     });
   };
   useLayoutEffect(paint);
 
   // ---- dates and places
-  const snaps = useMemo(() => [...events.flatMap((e) => (e.long ? [e.ys, e.ye] : [e.ys])), ...s.changeTimes().map(toApproxYear)].sort((a, b) => a - b),
+  const snaps = useMemo(() => [...[...byId.values()].flatMap((e) => (e.ye > e.ys ? [e.ys, e.ye] : [e.ys])), ...s.changeTimes().map(toApproxYear)].sort((a, b) => a - b),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [events, s.changeTimes()]);
+    [story, s.changeTimes()]);
   const yearAt = (at: number) => start + at / px, timeAt = (y: number): Instant => dateAt(y, 1 / px), near = (y: number, alt: boolean) => (s.timelineSnap && !alt ? snap(y, snaps, CATCH / px) : y);
   const timeUnder = (at: number, alt: boolean) => timeAt(near(yearAt(Math.max(0, Math.min(w, at))), alt));
   const placeOf = (e: { clientX: number; clientY: number }): [number, number] => { const r = area.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  const at = (ax: number, y: number): At => {
-    if (y < RULER) return { on: 'years' };
-    if (y < RULER + geo.periods) return { on: 'periods' };
+  const chosenSet = new Set(chosenEvents), at = (ax: number, y: number): At => {
+    if (y < geo.periods) return { on: 'periods' };
+    if (y < geo.under) return { on: 'years' };
     if (y < geo.lane) {
       let hit: ChapterBar | null = null;
       for (const b of strip.bars) { const top = b.thin ? geo.thin + b.lane * THIN : geo.chapters + b.lane * CHAPTER; if (y >= top && y < top + (b.thin ? THIN : CHAPTER) && ax >= x(b.from) - 2 && ax <= Math.max(x(b.to), x(b.from) + 4) + 2) hit = b; }
       return hit ? { on: 'chapter', bar: hit } : { on: 'empty' };
     }
     if (y < geo.foot) {
-      const m = markOn(laid, Math.floor((y - geo.lane) / LANE), ax - shift);
-      if (!m) return { on: 'lanes' };
-      if (m.ids.length > 1) return { on: 'block', mark: m };
-      const e = byId.get(m.ids[0])!, x0 = m.x0 + shift, x1 = m.x1 + shift, ends = e.long && x1 - x0 >= 18;
-      return { on: 'event', id: e.id, part: ends && Math.abs(ax - x1) <= 5 && ax <= x1 + 2 ? 'end' : ends && Math.abs(ax - x0) <= 5 ? 'start' : 'whole' };
+      const on = whatAt(now.current.events, ax, y - geo.lane, (id) => chosenSet.has(id));
+      return on.on === 'event' ? { on: 'event', id: on.id, part: on.side === 'start' ? 'start' : on.side ? 'end' : 'whole' } : on.on === 'count' ? { on: 'block', ids: on.ids } : { on: 'lanes' };
     }
     const r = y >= geo.rows ? view.rows.find((q) => y >= q.y && y < q.y + ROW) : undefined;
     if (!r) return { on: geo.head < h ? 'empty' : 'lanes' };
@@ -200,9 +212,8 @@ export function HistoryTime() {
     for (const g of r.signs) if (Math.abs(g.x - ax) < d) { d = Math.abs(g.x - ax); sign = g; }
     return sign ? { on: 'sign', id: r.id, sign } : { on: 'row', id: r.id };
   };
-  const years = (a: number, b: number) => { if (b - a >= 1e-12 && b - a <= 5e13) store.setLive({ timeline: { start: a, end: b } }); };
+  const years = (a: number, b: number) => { stirred.current = true; if (b - a >= 1e-12 && b - a <= 5e13) store.setLive({ timeline: { start: a, end: b } }); };
   const zoomBy = (f: number, on = w / 2) => { const { start: a, end: b } = store.timeline, long = Math.max(1e-12, Math.min(5e13, (b - a) * f)), mid = a + (on / w) * (b - a), na = mid - (on / w) * long; years(na, na + long); };
-  const closer = (m: LaidMark) => { const ys = m.ids.map((id) => byId.get(id)!.ys), a = Math.min(...ys), b = Math.max(...ys), pad = Math.max((b - a) * 0.15, (end - start) * 0.01); store.set({ timeline: { start: a - pad, end: b + pad } }); };
   /** What a change of a sign belongs to that can be moved in time: itself, where it has a date of its own; else its event. */
   const eventOf = (sg: LandSign) => { const c = mainOf(sg).change; return cmd.datedApart(world, c.effects) || isBaseEvent(c.eventId) ? null : c.eventId; };
 
@@ -232,8 +243,6 @@ export function HistoryTime() {
     if (e.button === 0 && a.on === 'event' && (e.ctrlKey || e.metaKey || e.shiftKey) && !menu) { store.pick('event', a.id, { ctrlKey: true }, []); return; }
     if (e.button !== 0 || menu || hand || e.shiftKey) { hold.current = slideFrom(px0, y, menu); return; }
     if (a.on === 'periods') { const [f, bx, by] = onBand(e); hold.current = { is: 'period' }; bandDown(f, bx, by, e); return; }
-    // (The plate of a date out of view: a click brings it in.)
-    if (out.current && y < RULER && px0 >= out.current.x0 && px0 <= out.current.x1) { const ny = toApproxYear(store.time), long = end - start; store.set({ timeline: { start: ny - long / 3, end: ny + (2 * long) / 3 } }); return; }
     if (a.on === 'event') {
       const ids = a.part === 'whole' && chosenEvents.length > 1 && chosenEvents.includes(a.id) ? chosenEvents : [a.id];
       hold.current = { is: 'event', id: a.id, part: a.part, x: px0, y, all: spans(ids), to: null };
@@ -283,19 +292,18 @@ export function HistoryTime() {
     if (!d) return;
     if (d.is === 'slide') { if (d.menu && !d.far) menuAt(e, px0, y); }
     else if (d.is === 'period') { if (bandHand.current) bandUp(onBand(e)[0]); else drop(); }
-    else if (d.is === 'press') { if (Math.hypot(px0 - d.x, y - d.y) < FAR) press(d.at); }
+    else if (d.is === 'press') { if (Math.hypot(px0 - d.x, y - d.y) < FAR) press(e, d.at); }
     else if (d.is === 'event') released(d);
     else if (d.is === 'sign') letSignGo(d);
     if (moving) setMoving(null);
     over(e, px0, y);
   }
   /** A click on a chapter, on events with no room of their own, on signs too near to tell apart. */
-  function press(a: At) {
+  function press(e: React.PointerEvent, a: At) {
     if (a.on === 'chapter') { if (a.bar.id !== UNSORTED) store.set({ selection: { kind: 'chapter', id: a.bar.id }, multi: null, designAll: null }); }
-    else if (a.on === 'block') { closer(a.mark); blockAt.current = performance.now(); }
+    else if (a.on === 'block') listCounted(e, byId, a.ids, (id) => chosenSet.has(id));
     else if (a.on === 'sign') chooseSign(a.sign);
   }
-  const blockAt = useRef(-1e9);
   function chooseSign(sg: LandSign) {
     const m = mainOf(sg), ev = isBaseEvent(m.change.eventId) ? null : m.change.eventId, only = ev ? null : m.change.effects[0];
     store.set({ ...(ev ? { selection: { kind: 'event', id: ev }, multi: null } : only ? { selection: { kind: 'change', id: only }, multi: null } : {}), time: m.t });
@@ -333,7 +341,7 @@ export function HistoryTime() {
   const waiting = useRef(0), pointed = useRef('');
   function over(e: { clientX: number; clientY: number; altKey: boolean }, px0: number, y: number) {
     if (px0 < 0 || px0 > w) { leaves(); return; }
-    if (y >= RULER && y < RULER + geo.periods && bandHand.current) {
+    if (y >= 0 && y < geo.periods && bandHand.current) {
       const [f, bx, by] = onBand(e), q = bandOver(f, bx, by);
       if (pointed.current || pointer.current) leaves();
       cursor(q.cursor); bandHand.current.point(q.id);
@@ -341,9 +349,9 @@ export function HistoryTime() {
       return;
     }
     bandHand.current?.point(null);
-    const a = at(px0, y), key = a.on === 'event' ? a.id : a.on === 'sign' ? `${a.id}|${a.sign.marks[0].t.day}:${a.sign.marks[0].t.ms}|${a.sign.marks.length}` : a.on === 'chapter' ? `c:${a.bar.id}` : a.on === 'block' ? `b:${a.mark.ids[0]}` : '';
+    const a = at(px0, y), key = a.on === 'event' ? a.id : a.on === 'sign' ? `${a.id}|${a.sign.marks[0].t.day}:${a.sign.marks[0].t.ms}|${a.sign.marks.length}` : a.on === 'chapter' ? `c:${a.bar.id}` : a.on === 'block' ? `b:${a.ids[0]}` : '';
     pointer.current = { x: px0, y, at: a, alt: e.altKey };
-    cursor(a.on === 'event' ? (a.part === 'whole' ? 'grab' : 'ew-resize') : a.on === 'sign' ? (a.sign.marks.length === 1 ? 'grab' : 'pointer') : a.on === 'block' ? 'zoom-in' : a.on === 'chapter' ? 'pointer' : 'default');
+    cursor(a.on === 'event' ? (a.part === 'whole' ? 'grab' : 'ew-resize') : a.on === 'sign' ? (a.sign.marks.length === 1 ? 'grab' : 'pointer') : a.on === 'block' || a.on === 'chapter' ? 'pointer' : 'default');
     paint();
     if (key === pointed.current) return;
     pointed.current = key;
@@ -353,7 +361,7 @@ export function HistoryTime() {
     waiting.current = window.setTimeout(() => {
       const says = a.on === 'sign' ? signSays(a.id, a.sign, parcel) : a.on === 'event' ? eventSays(a.id, land, parcel)
         : a.on === 'chapter' ? { title: a.bar.name, when: now.current.chapterSays(a.bar.id), lines: [], foot: a.bar.id === chapterNow() ? 'The chapter you are in' : 'Double-click: go into it', lit: null }
-        : a.on === 'block' ? { title: `${a.mark.ids.length} events`, when: '', lines: [...a.mark.ids.slice(0, 6).map((id) => byId.get(id)?.name ?? ''), ...(a.mark.ids.length > 6 ? [`and ${a.mark.ids.length - 6} more`] : [])], foot: 'Click: closer in', lit: null } : null;
+        : a.on === 'block' ? countedSays(byId, a.ids) : null;
       setCard(says && { x: e.clientX, y: e.clientY, says });
       lightChange(says?.lit ?? null);
     }, card ? 0 : a.on === 'sign' ? 80 : 140);
@@ -363,7 +371,7 @@ export function HistoryTime() {
 
   // ---- in Plan
   function planDown(e: React.PointerEvent, px0: number, y: number) {
-    if (e.button === 0 && y < RULER + geo.periods) { hold.current = { is: 'date' }; store.setTime(timeUnder(px0, e.altKey)); return; }
+    if (e.button === 0 && y < geo.under) { hold.current = { is: 'date' }; store.setTime(timeUnder(px0, e.altKey)); return; }
     const hand = e.button === 0 && spaceHeld(), menu = asksMenu(e);
     if (hand) spaceUsed();
     if (e.button !== 0 || menu || hand || e.shiftKey) { hold.current = slideFrom(px0, y, menu); return; }
@@ -375,12 +383,12 @@ export function HistoryTime() {
     if (y >= geo.foot) return null;
     const a = at(px0, y), ev = a.on === 'event' ? store.world!.get('event', a.id) : undefined;
     if (ev) return { says: `${ev.name} · Click: to its date`, click: () => store.setTime(fromStore(ev.start_day, ev.start_ms)) };
-    if (a.on === 'block') return { says: `${a.mark.ids.length} events · Click: closer in`, click: () => closer(a.mark) };
+    if (a.on === 'block') return { says: `${a.ids.length} events · Click: closer in`, click: () => closerIn(byId, a.ids) };
     return a.on === 'chapter' ? { says: `${a.bar.name} · Click: its years`, click: () => (a.bar.id === UNSORTED ? undefined : fitChapter(a.bar.id)) } : null;
   }
   function planOver(px0: number, y: number) {
-    const top = RULER + geo.periods, on = y >= top && px0 >= 0;
-    pointer.current = { x: px0, y, at: { on: y < top ? 'years' : 'empty' }, alt: false };
+    const on = y >= geo.under && px0 >= 0;
+    pointer.current = { x: px0, y, at: { on: on ? 'empty' : 'years' }, alt: false };
     if (!on && !hold.current) timeLeaves();
     cursor(on || hold.current ? timeHover(planned, px0, y, underPlan(px0, y)?.says ?? null) : 'default');
     paint();
@@ -421,7 +429,6 @@ export function HistoryTime() {
   }, []);
 
   // ---- what is looked at stays in view
-  const nowYear = toApproxYear(s.time);
   useEffect(() => {
     if (hold.current) return;
     const { start: a, end: b } = store.timeline, long = b - a;
@@ -465,7 +472,7 @@ export function HistoryTime() {
   }
   function twice(e: React.MouseEvent) {
     const [px0, y] = placeOf(e);
-    if (px0 < 0 || planning() || (e.target as HTMLElement).closest('input, button, .on-map') || performance.now() - blockAt.current < 800) return;
+    if (px0 < 0 || planning() || (e.target as HTMLElement).closest('input, button, .on-map')) return;
     const a = at(px0, y), was = before.current;
     before.current = null;
     if (a.on === 'periods') { const [f, bx, by] = onBand(e); bandTwice(f, bx, by); return; }
@@ -480,7 +487,11 @@ export function HistoryTime() {
 
   // (D687) The rows of periods by name, beside those of their lines there is room for; how many are out of sight.
   const bandLanes = geo.periods ? shownPeriods(world, true).lanes : [], seenLanes = geo.periods / LOW_BAND.lane, moreLanes = bandLanes.length - seenLanes;
-  const here = events.reduce((n, e) => n + (e.ye >= start && e.ys <= end ? 1 : 0), 0), unit = land ? landUnit(land).name : '';
+  const row = laid.rows[0], here = row.inView, unit = land ? landUnit(land).name : '';
+  /** The years brought to an event, at the same zoom; and those to the date viewed. */
+  const bring = (y: number, part: number) => store.set({ timeline: { start: y - (end - start) * part, end: y + (end - start) * (1 - part) } });
+  // (None in the years shown: the next one, or the last.)
+  const away = (row.look === 'away' ? row.next ?? row.last : null) as Item | null;
   return (
     <div className="ht" ref={box} data-testid="history-time" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drop(); timeStops(); }} onPointerLeave={() => { if (!hold.current) leaves(); if (planning()) timeLeaves(); }} onDoubleClick={twice}
       onContextMenu={(e) => { if (placeOf(e)[0] >= 0) e.preventDefault(); }}
@@ -490,22 +501,27 @@ export function HistoryTime() {
       onDragOver={(e) => { if (land && !planning() && carriedOver(e).some((id) => land.lines.has(id))) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
       onDrop={(e) => { const ids = land ? carriedOver(e).filter((id) => land.lines.has(id)) : []; if (!ids.length || planning()) return; e.preventDefault(); store.execute((wd) => setPinned(wd, 'entity', ids, true)); if (s.timeRows === 'none') store.set({ timeRows: 'chosen' }); }}>
       <div className="ht-names" style={{ width: names }}>
-        <div style={{ height: RULER }}><SpanBox /></div>
-        {bandLanes.slice(0, seenLanes).map((l, i) => { const last_ = i === seenLanes - 1 && moreLanes > 0; return (l.first || i === 0 || last_) && <div key={i} className="ht-name" style={{ top: RULER + i * LOW_BAND.lane, height: LOW_BAND.lane }}><span className="cut">{l.first || i === 0 ? rowName(l.row) : ''}</span>{last_ && <span title={`${moreLanes === 1 ? 'One more line' : `${moreLanes} more lines`} of periods: drag the upper edge of the timeline up, or scroll here with Ctrl and the wheel`} data-testid="ht-periods-more">+{moreLanes}</span>}</div>; })}
-        {geo.lane > RULER + geo.periods + 8 && <div className="ht-name" style={{ top: geo.chapters, height: CHAPTER }}>Chapters</div>}
-        <div className="ht-name" style={{ top: geo.lane, height: LANE }} title={`${here} of the ${events.length} events ${chapterNow() ? 'of the chapter ' : ''}are in the years shown`}>Events<span className="muted" data-testid="ht-events">{here === events.length ? events.length : `${here} of ${events.length}`}</span></div>
+        <div className="ht-span-room" style={{ top: geo.periods, height: RULER }}><SpanBox /></div>
+        {bandLanes.slice(0, seenLanes).map((l, i) => { const last_ = i === seenLanes - 1 && moreLanes > 0; return (l.first || i === 0 || last_) && <div key={i} className="ht-name" style={{ top: i * LOW_BAND.lane, height: LOW_BAND.lane }}><span className="cut">{l.first || i === 0 ? rowName(l.row) : ''}</span>{last_ && <span title={`${moreLanes === 1 ? 'One more line' : `${moreLanes} more lines`} of periods: drag the upper edge of the timeline up, or scroll here with Ctrl and the wheel`} data-testid="ht-periods-more">+{moreLanes}</span>}</div>; })}
+        {geo.lane > geo.under + 8 && <div className="ht-name" style={{ top: geo.chapters, height: CHAPTER - 2 }}>Chapters</div>}
+        <div className="ht-name" style={{ top: geo.lane + (geo.lanes ? 5 : 3), height: LANE }} title={`${here} of the ${count} events ${chapterNow() ? 'of the chapter ' : ''}are in the years shown`}>Events<span className="muted" data-testid="ht-events">{here === count ? count : `${here} of ${count}`}</span></div>
       </div>
       <div className="ht-time tl-canvas" ref={area} style={{ left: names }}>
-        <PeriodsBehind w={w} h={h} top={RULER + geo.periods} start={start} end={end} rows={NO_ROWS} history sig={evKey} />
+        <PeriodsBehind w={w} h={h} top={geo.under} start={start} end={end} rows={NO_ROWS} history sig={evKey} />
+        {compared !== null && compared >= 0 && compared <= w && <div className="tl-compared" style={{ top: geo.under, transform: `translateX(${compared}px)` }} />}
+        {!flag.out && <div className="tl-now" style={{ top: geo.under, transform: `translateX(${flag.x}px)` }} />}
         <canvas ref={still} style={{ width: w, height: h }} data-testid="ht-canvas" />
         <div className="ht-ground plan-only" style={{ top: geo.foot }} />
+        {!flag.out && <div className="tl-now plan-only" style={{ top: geo.foot, transform: `translateX(${flag.x}px)` }} />}
         {(plan || guide > 0) && <PlanOnTimeline frame={planned} />}
         <canvas ref={live} style={{ width: w, height: h }} />
-        {geo.periods > 0 && <div className="ht-periods" ref={band} style={{ top: RULER, height: geo.periods }} data-testid="ht-periods"><PeriodBand w={w} h={geo.periods} start={start} end={end} low history chosen={periodSel} hand={bandHand} sig={`${evKey}|${s.fontsLoaded}`} /></div>}
-        {!events.length && !boxes && <div className="tl-empty plan-away" style={{ top: geo.lane + 4 }} data-testid="ht-empty">No events yet: double-click here to add one at that date</div>}
+        <div className="ht-years" style={{ top: geo.periods, height: RULER }} data-testid="ht-ruler"><DateFlag flag={flag} bring={() => bring(nowYear, 1 / 3)} testId="ht-flag" /></div>
+        {geo.periods > 0 && <div className="ht-periods" ref={band} style={{ height: geo.periods }} data-testid="ht-periods"><PeriodBand w={w} h={geo.periods} start={start} end={end} low history chosen={periodSel} hand={bandHand} sig={`${evKey}|${s.fontsLoaded}`} /></div>}
+        {away && <button className={`link tl-next${row.next ? '' : ' last'}`} style={{ top: geo.lane, height: 30 }} onClick={() => bring(away.ys, 1 / 4)} title="Go to these years" data-testid="ht-next"><span>{!row.next && <Icon name="left" size={12} />}{`${row.next ? 'next' : 'last'}: ${away.name}, ${cal.format(fromStore(away.e.start_day, away.e.start_ms), 'year')}`}{row.next && <Icon name="right" size={12} />}</span></button>}
+        {!count && !boxes && <div className="tl-empty plan-away" style={{ top: geo.lane + 4 }} data-testid="ht-empty">No events yet: double-click here to add one at that date</div>}
         {boxes && <div className="on-map plan-away"><EventBoxes of={boxes.of} x={boxes.x} y={boxes.y} w={w} h={h} onDone={(_, press) => { pressed.current = press ?? -1; setBoxes(null); }} /></div>}
       </div>
-      {geo.head < h && <RowsHead top={geo.head} width={names} unit={unit} />}
+      {geo.head < h && <RowsHead top={geo.head} width={names - 1} unit={unit} />}
       {wantRows && <div className="ht-rows plan-away" ref={list} style={{ top: geo.rows }} onScroll={(e) => { const to = e.currentTarget.scrollTop; if (Math.abs(to - scrolled) > 0.5) flushSync(() => setScroll(to)); }} data-testid="ht-rows">
         <div style={{ height: Math.max(tall, 1) }}>
           {land && <RowNames ids={shown} first={first} last={last} width={names} land={land} t={s.time} chosen={chosen} pinned={pinned.length} looks={looks} />}

@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MARKS, HEAT_GLOWS, heatGlowName, lightText, presetsFor, lampLit, type GlobeSettings, type Stats, type CameraKind } from '../../globe3d/settings.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
-import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand } from '../globe-state.ts';
+import { useGlobe, showGlobe, hideGlobe, globeForMap, globeOpensOver, globeFrame, retryGlobe, globePlanned, setGlobe, setGlobeTime, goToPreset, setMeter, runSpeedTest, saveGlobePicture, goToEclipse, seeEclipseFrom, forgetEclipse, keepLook, showLook, forgetLook, setGlobePath, makeFilm, stopFilm, type GlobeUi, useGlobeSeen, globeHand, globePoints, globeRendererAt, globeSeenNow } from '../globe-state.ts';
 import { VIDEO_QUALITIES, type VideoFormat, type VideoQuality } from '../../export/video-codecs.ts';
 import type { PathKind } from '../../globe3d/paths.ts';
 import type { Reach } from '../../globe3d/far.ts';
@@ -22,6 +22,8 @@ import { globePicture } from '../plan/picture.ts';
 import { useGuiding } from '../plan/guide.ts';
 import { PlanOnMap } from '../plan/PlanOnMap.tsx';
 import { ChangeOnMap } from './ChangeOnMap.tsx';
+import { BorderMoveBox, MovingStrip } from './BorderMoveBox.tsx';
+import { bordersClickable, clickBorder, drawBorderMoves, eventChosen, hoverBorder, type Globe as BorderGlobe } from '../border-move-ui.ts';
 import { useLitChange } from '../lit-change.ts';
 import { PlanGuide } from '../plan/PlanGuide.tsx';
 
@@ -161,6 +163,7 @@ export function GlobePanel() {
           <div className="globe-box" ref={box} style={own ? { left: room.left - across, top: room.top - down, right: 'auto', bottom: 'auto', width: own[0] + 2 * across, height: own[1] + 2 * down } : undefined} />
           {g.ready && <GlobePlan at={own ? { left: room.left - across, top: room.top - down } : { left: 0, top: 0 }} draws={!quiet} />}
           {g.ready && !quiet && <GlobeChange at={own ? { left: room.left - across, top: room.top - down } : { left: 0, top: 0 }} />}
+          {g.ready && !quiet && !plan && <><GlobeBorders /><BorderMoveBox /><MovingStrip /></>}
           {quiet ? <QuietMenu title="The globe's own choices: what is shown, the camera, its look, pictures and films, its clock"><QuietViews />{hud}<GlobeTimePanel /></QuietMenu> : hud}
           {/* (D505, planets-1) A quiet globe shows the globe alone: no frame meter over it. */}
           {g.meter && st && g.ready && !quiet && <Meter st={st} />}
@@ -198,6 +201,40 @@ export function GlobePanel() {
 function GlobeChange({ at }: { at: { left: number; top: number } }) {
   const lit = useLitChange(), seen = useGlobeSeen(!!lit), pic = lit && seen && globePicture(seen.at, seen.W, seen.H, seen.k, seen.at.key);
   return pic && <div className="globe-plan" style={{ ...at, width: pic.width, height: pic.height }}><ChangeOnMap pic={pic} w={pic.width} h={pic.height} /></div>;
+}
+/** (D9018) The globe with the project's map on it, as the pointer finds borders there (null: no map is on it). The same one for as long as the globe stands. */
+let borderGlobe: BorderGlobe | null = null;
+function borderGlobeNow(): BorderGlobe | null {
+  const g = globeSeenNow();
+  if (!g || !globeRendererAt(0, 0)) return null;
+  if (borderGlobe?.key !== `${g.at.key}|${g.k}`) borderGlobe = { ...globePicture(g.at, g.W, g.H, g.k, `${g.at.key}|${g.k}`), drew: globeRendererAt };
+  return borderGlobe;
+}
+/** (D9018) History's borders on the globe, as on the flat map: the one under the pointer lit, its box at a click, the changes of an event chosen outlined. */
+function GlobeBorders() {
+  const s = useStore(), on = bordersClickable(s), lit = on && (!!s.borderMove.hover || !!s.borderMove.box || !!eventChosen(s)), ref = useRef<HTMLCanvasElement>(null);
+  // (Followed as the globe turns only while something is lit.)
+  useGlobeSeen(lit);
+  const pic = lit ? borderGlobeNow() : null;
+  useEffect(() => {
+    if (!on) return;
+    globePoints({
+      moves: (x, y) => { const g = borderGlobeNow(); return g && hoverBorder(g, [x, y]); },
+      pressed: (e, x, y) => { const g = borderGlobeNow(); if (g) clickBorder(g, [x, y], e); },
+      leaves: () => { if (store.borderMove.hover && !store.borderMove.box) store.set({ borderMove: { ...store.borderMove, hover: null } }); },
+    });
+    return () => globePoints(null);
+  }, [on]);
+  useLayoutEffect(() => {
+    const c = ref.current, ctx = c?.getContext('2d'), k = Math.min(window.devicePixelRatio || 1, 2);
+    if (!c || !ctx || !pic) return;
+    const w = Math.round(pic.width * k), h = Math.round(pic.height * k);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    ctx.clearRect(0, 0, pic.width, pic.height);
+    drawBorderMoves(ctx, pic);
+  });
+  return pic && <canvas ref={ref} className="globe-plan" style={{ left: 0, top: 0, width: pic.width, height: pic.height }} data-testid="globe-borders" />;
 }
 /**
  * (D671) The plan on the globe: written and drawn on as on the flat map, the same places on both; faint while working,

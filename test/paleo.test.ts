@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { inflateSync, deflateSync } from 'node:zlib';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { encodePaleo, decodePaleo, paleoBetween, paleoGridAt, paleoLabelAt, glacialSeaAt, ageOf, instantOfAge, GLACIAL_SEA, type PaleoSet } from '../src/terrain/paleo.ts';
+import { encodePaleo, decodePaleo, paleoBetween, paleoGridAt, paleoLabelAt, glacialSeaAt, ageOf, planetAgeOf, instantOfAge, GLACIAL_SEA, type PaleoSet } from '../src/terrain/paleo.ts';
 import { cellHeight } from '../src/terrain/grid.ts';
 import { gregorian, formatYear, DEEP_BEFORE_YEAR } from '../src/core-time/index.ts';
 import { World } from '../src/world-model/world.ts';
@@ -105,6 +105,9 @@ test('deep time: ages of instants and back; dates before 10,000 BCE written and 
   assert.equal(ageOf(gregorian.fromCivil({ year: 2000 })), 0);
   assert.equal(ageOf(gregorian.fromCivil({ year: 2150 })), 0, 'the future: today\'s');
   assert.ok(Math.abs(ageOf(gregorian.fromCivil({ year: -19000 })) - 0.021) < 1e-6);
+  // (D693) An invented planet's today reaches back half a million years: a story's centuries are one land.
+  for (const year of [2150, 2000, 1431, -3000, -19000]) assert.equal(planetAgeOf(gregorian.fromCivil({ year })), 0, String(year));
+  assert.ok(Math.abs(planetAgeOf(instantOfAge(0.6)) - 0.6) < 1e-6 && Math.abs(planetAgeOf(t) - 250) < 1e-9);
   assert.equal(formatYear(-249_998_000), '250 million years ago');
   assert.equal(formatYear(-2_578_000), '2.58 million years ago');
   assert.equal(formatYear(-19_000), '21,000 years ago');

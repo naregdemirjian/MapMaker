@@ -11,12 +11,11 @@ change it when the user changes a wish.
   `docs/STREAMS.md` first**: your branch's name tells your area. Its rules come before this file's older lines.
 - **The interface review** (D485, D486, D493, `docs/research/ui-review/`): all 2,017 points built (to D622). Check a
   screen there first.
-- **Being built, in this order ("implement all of them", 22 December)**: the tidy-up (D663 to D665) and Plan mode
-  (`docs/IDEAS_PLAN.md` part 3; D666 to D672), done; the workflow (D656, `docs/WORKFLOW_PLAN.md`), the timeline (D657 to
-  D659, `docs/TIMELINE_PLAN.md`).
+- **"Implement all of them" (22 December), done**: the tidy-up (D663 to D665), Plan mode (`docs/IDEAS_PLAN.md` part 3;
+  D666 to D672), the workflow (`docs/WORKFLOW_PLAN.md`; D673 to D684), the timeline (`docs/TIMELINE_PLAN.md`; D685 to D692).
 - **This file is the start. Do not read the long documents whole** (`docs/DEVELOPMENT.md` is 45,000 words,
   `docs/DECISIONS.md` 180,000): search them for the part in hand, and look an entry up by its number before
-  trying a thing again. **The next number is D692.**
+  trying a thing again. **The next number is D693.**
 - No pull requests unless the user asks.
 - **Checklist**: not wanted (19 December).
 

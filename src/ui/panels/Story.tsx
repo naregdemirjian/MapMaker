@@ -136,7 +136,7 @@ function EventLine({ r, year, date, acts, chosen, drawn, problems }: { r: Extrac
   const pick = (ev: MouseEvent) => { acts.current.settle(e.id); s.pick('event', e.id, ev, acts.current.order); if (!waits && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) { const t = fromStore(e.start_day, e.start_ms); if (s.mode === 'present') showInShot(t, e.name); else s.setTime(t); } };
   const elsewhere = r.away ? w.get('event_group', homeChapter(w, e.id) ?? '')?.name : null;
   return (
-    <div {...asRow} className={`row one-line story-row event-row${chosen ? ' sel' : ''}${off ? ' dim' : ''}`} style={inset(r.depth)} data-testid={`event-row-${e.name}`} data-drop={`event:${e.id}`}
+    <div {...asRow} className={`row one-line story-row event-row${chosen ? ' sel' : ''}${off ? ' dim' : ''}${hiddenByHand(w, e.id) ? ' off' : ''}`} style={inset(r.depth)} data-testid={`event-row-${e.name}`} data-drop={`event:${e.id}`}
       onClick={pick} onDoubleClick={() => showOnMap('event', e.id)}
       onContextMenu={(ev) => {
         const cur = s.chosen('event'), ids = cur.includes(e.id) ? cur : [e.id];
@@ -252,6 +252,13 @@ export function StoryPanel() {
     if (store.collapsed.includes(`open:ch:${id}`)) store.set({ collapsed: store.collapsed.filter((k) => k !== `open:ch:${id}`) });
   };
   const everyOne = () => { const ids = [...tree.map((n) => n.id), UNSORTED]; keepOpen(ids); setShut({ why: '', ids: [] }); };
+  // (D693) The first chapter made: the events that were listed stay in sight, under Unsorted, to be put into it.
+  const had = useRef({ project: s.projectId, chapters: tree.length });
+  useLayoutEffect(() => {
+    const was = had.current;
+    had.current = { project: s.projectId, chapters: tree.length };
+    if (was.project === s.projectId && !was.chapters && tree.length) keepOpen([UNSORTED]);
+  }, [s.projectId, tree.length]);
   const none = () => { setShut({ why, ids: [...self] }); s.set({ collapsed: s.collapsed.filter((k) => !k.startsWith('open:ch:')) }); };
 
   // (D676) Only the events that change something on the map in view.

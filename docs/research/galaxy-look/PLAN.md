@@ -44,14 +44,14 @@ Everything follows from the design and its lot. Large things are worked out on t
 
 | Picture | Cells | Four numbers |
 |---|---|---|
-| gas | 3,072² | dust's column; height of the sheet's middle (the warp in it); its depth; the glow's column |
+| gas | 3,072² | dust's column, already cleared where gas glows (once, in the making); height of the sheet's middle (the warp in it); its depth; the glow's column |
 | clouds | 768² | one number: how wide the pink cloud is there (`flat8.widths`); from it and a key each glowing cell has its own height |
 | light | 1,536² | old disc; bar and bulge; their depth; stars of middle age |
 | haze | 1,536² | young light not drawn as stars, and light thrown about (anew for each nearness); thin hydrogen; two free (changed in step 1: thin hydrogen had no place but in "second") |
 | tint | 1,536² | red, green, blue: a picture of its own, held only where a galaxy is painted |
 | lifted | 1,024 × 1,024 × 48, one number | dust above the layer: made and read only when seen from the side (*guess*: under some 25°) |
 
-And the clusters' list as a picture (20 MB), and some twenty plain numbers. Some 310 MB on the card by arithmetic, without a second look at the smallest sizes that would do; the computer test already asks a card for 704.
+And the clusters' list as a picture (23 MB), and some twenty plain numbers. In the code: `Made6` (`src/space/galaxy6-making.ts`), which gives each its unit. **Measured in step 1**: 147 MB on the card, 247 with the lifted gas, never more while it is made; the computer test already asks a card for 704.
 **Close in**: the same pictures for the piece in view, 2,048², with 14, 16 or 19 sizes of flow (8, 2, 0.6 pc a pixel). Larger sizes stay as they
 were, so nothing seen before changes. **Nearer than some 25 pc a pixel (*guess*) the dust needs two sheets** (measured, `kit5/close8.py`, `trials/R7-28`): the cold
 threads as above, and the diffuse gas in a picture of its own (column, height, depth; 512²); with one sheet threads blur and thin bridges are lost.
@@ -123,7 +123,7 @@ Every step ends with pictures at the map's true size (1,916 × 1,118) beside the
 
 | | Step | Seen at the end | Passes when |
 |---|---|---|---|
-| 1 | **The making** (A to E) in the app's code, for the Milky Way and the study's four kinds; files of its own | gas and light from above, beside the kit's | from the kit's own foundation the same gas (cells alike 0.999); from our own foundation the same by eye and by the spread of the gas; the time written down |
+| 1, **done (D3009)** | **The making** (A to E) in the app's code, for the Milky Way and the study's four kinds; files of its own | gas and light from above, beside the kit's | from the kit's own foundation the same gas (cells alike 0.999); from our own foundation the same by eye and by the spread of the gas; the time written down |
 | 2 | **The photograph** (section 3) from the kit's exported pictures, so that it does not wait for 1 | five views beside the kit's | rays within 3 of 255 on the mean; stars alike in number, light and colour; two fresh judges cannot say which is the study's |
 | 3 | **Into the engine**: slices, moving and resting, close maps to 0.6 pc, small and final pictures, a lost card, the processor-drawn card, the long lens, marks over it | the Milky Way in the real map, turned and zoomed | everything the map does now works; marks and star systems lie where the galaxy says; no jump on zooming |
 | 4 | **The default Milky Way whole**: layout (b) with its mark, star systems along the new arms, names, the note, the gallery, renders, posters, films, exports, the globe's picture | new map from the gallery to a poster | a map made before opens as before; joined; **pictures from the app go to the user** |
@@ -146,8 +146,8 @@ Every step ends with pictures at the map's true size (1,916 × 1,118) beside the
 ## 8. Measured, and guessed
 
 - **Measured**: the dust in the browser (`kit5/card/README.md`); four numbers for the volume, 30 steps for 250, two sheets close in (`LOG.md` 13); what judges say (`BLIND.md`).
-- **Guessed**: every time on a real graphics card; memory; the draft's speed; that births may come from the fine gas itself (the study made a first flow only for them);
-  that the smaller foundation (1,024) shows no difference; that half of the stars do in a moving view.
+- **Settled by step 1**: memory (section 2); births come from the fine gas itself, the foundation has 1,024 cells, and the photographs show no difference by eye. A galaxy takes 73 to 77 s in the test browser without a graphics card.
+- **Guessed**: every time on a real graphics card; the draft's speed; that half of the stars do in a moving view.
 - **Risks**: the look may stay a little short of a photograph for a trained eye; Direct3D may be slow to prepare the programs; weak cards may need 5 to 15 s for a
   galaxy; angular arms, brushes and starbursts were never tried in the new way.
 

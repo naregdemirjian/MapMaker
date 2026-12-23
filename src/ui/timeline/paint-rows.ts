@@ -48,6 +48,15 @@ const STAR_COLOUR = '#ffd166', PILL = '#303030', PILL_WORDS = '#bdbdbd', LINES =
 /** (Pixels.) A mark; how thick the line of an event that lasts is, and of a long one; how far out of the view things are still drawn. */
 export const MARK = 4, MARK_KEY = 5;
 const LASTS = 5, LONG = 3, OUT = 20;
+/** (D692) A line most of whose events stand nearer to the next than this has small marks: they would run together into a chain. (One size for a whole line: marks of two sizes on it were restless.) */
+const CROWD = 3, MARK_SMALL = 2.5;
+const apart = new WeakMap<readonly Item[], number>();
+/** The time between two events of a line that follow each other: the middle one of all (years; few events: never crowded). */
+function between(events: readonly Item[]): number {
+  let m = apart.get(events);
+  if (m === undefined) apart.set(events, (m = events.length < 12 ? Infinity : events.slice(1).map((e, i) => e.ys - events[i].ys).sort((p, q) => p - q)[(events.length - 1) >> 1]));
+  return m;
+}
 
 /** The rows in sight. */
 export const inSight = (v: Pick<RowsView, 'laid' | 'scroll' | 'h'>): Row[] => v.laid.rows.filter((r) => r.y + r.h > v.scroll && r.y < v.scroll + v.h);
@@ -72,8 +81,7 @@ export function paintGround(ctx: CanvasRenderingContext2D, v: RowsView, /** As h
   };
   below(() => { for (const r of rows) tint(r, r.y - v.scroll); });
   if (v.top) tint(v.top.row, v.top.y);
-  const u = chooseUnit(1 / k);
-  for (const t of ticks(start, end, u, calendarNow())) { ctx.fillStyle = `rgba(255,255,255,${major(u, t) ? 0.07 : 0.035})`; ctx.fillRect(Math.round(x(t.t)), 0, 1, h); }
+  yearLines(ctx, w, 0, h, start, end);
   ctx.fillStyle = 'rgba(255,255,255,0.05)';
   for (const b of v.bands) { const a = Math.max(-2, x(b.a)), z = Math.min(w + 2, x(b.b)); if (z > -2 && a < w + 2) ctx.fillRect(Math.round(a), 0, Math.max(1, Math.round(z - a)), h); }
   below(() => { ctx.fillStyle = LINES; for (const r of rows) ctx.fillRect(0, Math.round(r.y + r.h - v.scroll) - 1, w, 1); });
@@ -84,13 +92,18 @@ export function paintGround(ctx: CanvasRenderingContext2D, v: RowsView, /** As h
     ctx.save(); ctx.strokeStyle = s.colour; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(sx + 0.5, 0); ctx.lineTo(sx + 0.5, h); ctx.stroke(); ctx.restore();
   }
 }
+/** The lines of the years, from `top` down to `foot`: the round ones brighter. */
+export function yearLines(ctx: CanvasRenderingContext2D, w: number, top: number, foot: number, start: number, end: number): void {
+  const k = w / (end - start), u = chooseUnit(1 / k);
+  for (const t of ticks(start, end, u, calendarNow())) { ctx.fillStyle = `rgba(255,255,255,${major(u, t) ? 0.07 : 0.035})`; ctx.fillRect(Math.round((t.t - start) * k), top, 1, foot - top); }
+}
 /** Whether a tick is one of the round ones: every fifth year mark, the first of a year, the first of a month. */
 const major = (u: ReturnType<typeof chooseUnit>, t: { t: number; label: string }): boolean => (u.kind === 'year' ? Math.round(t.t / u.step) % 5 === 0 : u.kind === 'month' ? /^\W*\d/.test(t.label) : u.kind === 'day' ? /^1 /.test(t.label) : /^0?0:00/.test(t.label));
 
-/** The ruler of the page: the years' names beside their marks, the round ones brighter, and small marks between them. */
-export function paintYears(ctx: CanvasRenderingContext2D, w: number, h: number, start: number, end: number, ground: string = RULER_GROUND): void {
+/** The ruler of the page: the years' names beside their marks, the round ones brighter, and small marks between them. (`plates`: from where to where a date stands on it: a name it would cut is left out whole, D692.) */
+export function paintYears(ctx: CanvasRenderingContext2D, w: number, h: number, start: number, end: number, plates: ReadonlyArray<{ a: number; b: number }> = []): void {
   const k = w / (end - start), x = (y: number) => (y - start) * k, u = chooseUnit(1 / k), list = ticks(start - (end - start) * 0.1, end, u, calendarNow());
-  ctx.fillStyle = ground; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = RULER_GROUND; ctx.fillRect(0, 0, w, h);
   ctx.font = uiFont(); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   const widest = list.reduce((m, t) => Math.max(m, nameWidth(t.label)), 0), step = list.length > 1 ? (list[list.length - 1].t - list[0].t) / (list.length - 1) || 1 : 1, gap = step * k;
   // (Long names, of deep time or of a calendar's own eras: every second, fourth… mark keeps its name, counted from the year 0, D505.)
@@ -100,7 +113,7 @@ export function paintYears(ctx: CanvasRenderingContext2D, w: number, h: number, 
   list.forEach((t, i) => {
     const tx = Math.round(x(t.t)), named = every === 1 || Math.round(t.t / step) % every === 0, big = major(u, t);
     ctx.fillStyle = named ? '#6a6a6a' : '#4c4c4c'; ctx.fillRect(tx, h - (named ? 8 : 5), 1, named ? 8 : 5);
-    if (named) { ctx.fillStyle = big ? '#d2d2d2' : '#969696'; ctx.fillText(t.label, tx + 4, h / 2 - 2); }
+    if (named && !plates.some((p) => tx < p.b && tx + 8 + nameWidth(t.label) > p.a)) { ctx.fillStyle = big ? '#d2d2d2' : '#969696'; ctx.fillText(t.label, tx + 4, h / 2 - 2); }
     const next = list[i + 1]?.t ?? t.t + step;
     ctx.fillStyle = '#424242';
     for (let n = 1; n < parts; n++) ctx.fillRect(Math.round(x(t.t + ((next - t.t) * n) / parts)), h - 4, 1, 4);
@@ -108,7 +121,7 @@ export function paintYears(ctx: CanvasRenderingContext2D, w: number, h: number, 
 }
 
 /** One event's mark on a chapter's line. */
-function mark(ctx: CanvasRenderingContext2D, x0: number, x1: number, y: number, colour: string, look: ItemLook, key: boolean, w: number): void {
+function mark(ctx: CanvasRenderingContext2D, x0: number, x1: number, y: number, colour: string, look: ItemLook, key: boolean, w: number, crowded = false): void {
   const lasts = x1 > x0, long = x1 - x0 > w / 4;
   if (lasts) {
     ctx.strokeStyle = colour; ctx.lineCap = 'round'; ctx.lineWidth = long ? LONG : LASTS;
@@ -117,9 +130,9 @@ function mark(ctx: CanvasRenderingContext2D, x0: number, x1: number, y: number, 
     ctx.globalAlpha = was;
   }
   if (x0 < -OUT || x0 > w + OUT) return;
-  const r = key ? MARK_KEY : MARK;
+  const little = crowded && !key && !look.chosen && !look.recorded, r = key ? MARK_KEY : little ? MARK_SMALL : MARK;
   ctx.beginPath(); ctx.arc(x0, y, look.drawn ? r : r - 0.5, 0, Math.PI * 2);
-  if (look.drawn) { ctx.fillStyle = colour; ctx.fill(); ctx.strokeStyle = GROUND; ctx.lineWidth = 1.5; ctx.stroke(); } else { ctx.fillStyle = GROUND; ctx.fill(); ctx.strokeStyle = colour; ctx.lineWidth = 1.6; ctx.stroke(); }
+  if (look.drawn) { ctx.fillStyle = colour; ctx.fill(); ctx.strokeStyle = GROUND; ctx.lineWidth = little ? 0.75 : 1.5; ctx.stroke(); } else { ctx.fillStyle = GROUND; ctx.fill(); ctx.strokeStyle = colour; ctx.lineWidth = little ? 1.2 : 1.6; ctx.stroke(); }
   if (look.recorded || look.chosen) { ctx.beginPath(); ctx.arc(x0, y, r + 4, 0, Math.PI * 2); ctx.strokeStyle = look.recorded ? RECORDED : '#ffffff'; ctx.lineWidth = look.recorded ? 2 : 1.6; ctx.stroke(); }
   if (look.problem) problem(ctx, x0, y);
 }
@@ -163,9 +176,9 @@ function besideBar(ctx: CanvasRenderingContext2D, x: Item, at: number, y: number
   ctx.fillText(x.name, Math.round(at), y + 0.5);
 }
 
-/** Every chapter's line, its events' marks, names and counts. */
-export function paintRows(ctx: CanvasRenderingContext2D, v: RowsView): void {
-  ctx.clearRect(0, 0, v.w, v.h);
+/** Every chapter's line, its events' marks, names and counts. (`over`: over what is drawn there already.) */
+export function paintRows(ctx: CanvasRenderingContext2D, v: RowsView, over = false): void {
+  if (!over) ctx.clearRect(0, 0, v.w, v.h);
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   if (v.top) { ctx.save(); ctx.beginPath(); ctx.rect(0, v.top.y + v.top.row.h, v.w, v.h); ctx.clip(); }
   paintEach(ctx, v, inSight(v), v.scroll);
@@ -200,7 +213,8 @@ function paintEach(ctx: CanvasRenderingContext2D, v: RowsView, rows: readonly Ro
     }
     // ---- the marks, those of the events that last under the others
     const seen = ch.events.filter((x) => !(x.ye < v.start - 1e-9 && at(x.ye) < -OUT) && at(x.ys) < w + OUT), lasting = seen.filter((x) => x.ye > x.ys), moments = seen.filter((x) => x.ye <= x.ys);
-    for (const x of [...lasting, ...moments]) { const l = look(x); if (l.held) continue; ctx.globalAlpha = l.faded ? 0.25 : 1; (v.list && r.look === 'one' ? bar : mark)(ctx, at(x.ys), at(x.ye), y, v.colour(ch, x), l, !!x.key, w); }
+    const crowded = !v.list && between(ch.events) * scale.k < CROWD;
+    for (const x of [...lasting, ...moments]) { const l = look(x); if (l.held) continue; ctx.globalAlpha = l.faded ? 0.25 : 1; (v.list && r.look === 'one' ? bar : mark)(ctx, at(x.ys), at(x.ye), y, v.colour(ch, x), l, !!x.key, w, crowded); }
     ctx.globalAlpha = 1;
     // ---- the names, and how many have none
     if (v.list) {
@@ -234,9 +248,9 @@ export interface Held {
   into?: string | null;
   box?: { x0: number; y0: number; x1: number; y1: number };
 }
-export function paintHeld(ctx: CanvasRenderingContext2D, v: RowsView, held: Held | null, hover: { id: string; ch: string } | null): void {
+export function paintHeld(ctx: CanvasRenderingContext2D, v: RowsView, held: Held | null, hover: { id: string; ch: string } | null, over = false): void {
   const { w, h, scale, shift } = v, at = (y: number) => xOf(scale, y) - shift;
-  ctx.clearRect(0, 0, w, h);
+  if (!over) ctx.clearRect(0, 0, w, h);
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   const rows = inSight(v);
   if (hover && !held) {

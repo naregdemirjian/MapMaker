@@ -106,10 +106,13 @@ export interface GlobeViewOptions {
  * one turns the globe, and one that did not move is said; the middle one, or Shift, looks round. (In the page's own pixels.)
  */
 export interface GlobeHand { down(x: number, y: number): void; move(x: number, y: number): void; up(x: number, y: number): void; still(e: PointerEvent, x: number, y: number): void; leaves(): void; stops(): void; cursor(): string }
+/** (D9018) What of the map on the globe can be pressed: told where the pointer is while no button is down (its answer: the cursor, null: the globe's own), and of a press that moved nothing. (In the page's own pixels.) */
+export interface GlobePoints { moves(x: number, y: number): string | null; pressed(e: PointerEvent, x: number, y: number): void; leaves(): void }
 
 export class GlobeView {
   readonly canvas: HTMLCanvasElement;
   hand: GlobeHand | null = null;
+  points: GlobePoints | null = null;
   readonly renderer: GlobeRenderer;
   private host: HTMLElement;
   private o: GlobeViewOptions;
@@ -130,7 +133,7 @@ export class GlobeView {
   private frameGaps: number[] = [];
   private lastFrameAt = 0;
   private keys = new Set<string>();
-  private pointer: { id: number; x: number; y: number; look: boolean; hand?: boolean; still?: boolean } | null = null;
+  private pointer: { id: number; x: number; y: number; look: boolean; hand?: boolean; still?: boolean; /** How far it has gone since it went down. */ gone?: number } | null = null;
   private anim: { from: C.View; to: C.View; t0: number; ms: number } | null = null;
   private resizeObs: ResizeObserver;
   private statsTimer = 0;
@@ -847,9 +850,11 @@ export class GlobeView {
     });
     c.addEventListener('pointermove', (e) => {
       if (this.hand && (!this.pointer || this.pointer.hand)) { this.hand.move(...own(e)); c.style.cursor = this.hand.cursor(); return; }
+      if (!this.pointer && this.points) c.style.cursor = this.points.moves(...own(e)) ?? 'grab';
       if (!this.pointer || e.pointerId !== this.pointer.id) return;
       const [x, y] = at(e);
       const p = this.pointer;
+      p.gone = (p.gone ?? 0) + Math.hypot(x - p.x, y - p.y);
       // (A press that asks for the menu moves nothing until it has gone a few pixels.)
       if (p.still) { if (Math.hypot(x - p.x, y - p.y) < 4) return; p.still = false; }
       const seen = this.seen();
@@ -870,12 +875,13 @@ export class GlobeView {
         if (hand) c.style.cursor = hand.cursor();
         return;
       }
+      if (e.button === 0 && !was.look && !gone && (was.gone ?? 0) < 4) this.points?.pressed(e, ...own(e));
       this.viewMoved();
       this.touch();
     };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
-    c.addEventListener('pointerleave', () => { if (this.hand && !this.pointer) this.hand.leaves(); });
+    c.addEventListener('pointerleave', () => { if (!this.pointer) (this.hand ?? this.points)?.leaves(); });
     // (input-29, D497) A double-click flies closer to the place under the pointer: it comes to the middle, at half the height.
     c.addEventListener('dblclick', (e) => {
       if (e.button !== 0 || e.shiftKey || this.hand) return;

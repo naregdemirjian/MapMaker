@@ -221,10 +221,10 @@ export async function simRunoff(def: PlanetDefinition, opts: { frame?: number; s
  */
 export const simCoverFrame = (i: number, pictures: number) => (i === 0 ? -1 : pictures - 1 - i);
 
-/** A simulated planet's land seen from space at every picture of its history (D167), youngest first; `key` names them. */
-export async function simCovers(def: PlanetDefinition, ages: number[], opts: { signal?: AbortSignal } = {}): Promise<CoverSet> {
+/** A simulated planet's land seen from space at every picture of its history (D167), youngest first; `key` names them. (D693: of those in `only`, where given.) */
+export async function simCovers(def: PlanetDefinition, ages: number[], opts: { signal?: AbortSignal; only?: readonly boolean[] } = {}): Promise<CoverSet> {
   const key = `sim-cover:${keyOf({ def, params: simParams(def) })}`;
-  const covers = await Promise.all(ages.map(async (_, i) => ({ ...(await simCover(def, { frame: simCoverFrame(i, ages.length), signal: opts.signal })), key: `${key}:${i}` })));
+  const covers = await Promise.all(ages.map(async (_, i) => (opts.only && !opts.only[i] ? null : { ...(await simCover(def, { frame: simCoverFrame(i, ages.length), signal: opts.signal })), key: `${key}:${i}` })));
   return { ages, covers, key };
 }
 

@@ -19,7 +19,7 @@ import { parseJSON, slerpLonLat, orderCmp } from '../temporal-engine/engine.ts';
 import { type Instant, compare, diffMs, addMs } from '../core-time/index.ts';
 import { isBaseEvent, TABLES, TABLE_NAMES } from '../world-model/schema.ts';
 import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
-import { buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, type FrontField, type Rings } from './front-field.ts';
+import { betweenAt, buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, type FrontField, type Rings } from './front-field.ts';
 import { frontSourceOf } from './front-source.ts';
 import { Moves, partyOf, movesFront, mayTakeLonger, type FullClock, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
 import { Layers, layered, underOf, type LayerNote } from './front-layers.ts';
@@ -48,7 +48,7 @@ import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '..
 import { campaignArrow, smoothLine, lineLength, arrowBodyLength, marksAlong, cutLineBetween, mixColor } from './routes.ts';
 import { shotProgress, eventScreenSeconds } from '../presentation/sequence.ts';
 import { eventChangeLook, projectChangeLook, withProjectLook, fullLook, movedAs, type ChangeLook } from '../presentation/change-look.ts';
-import { inTurn, filmProgress, filmLength, pacedEase, easeSetOff, easeArrive, lastStepSeconds, flowLag, lagAt, inFlow, FLOWS_ON, TOO_FAST, type Lag } from '../domain/border-moves.ts';
+import { inTurn, filmProgress, filmLength, pacedEase, easeSetOff, easeArrive, lastStepSeconds, flowLag, lagAt, inFlow, secondsAsPlayed, playedThrough, FLOWS_ON, TOO_FAST, type Lag, type PlayStretch } from '../domain/border-moves.ts';
 import { iconById, iconOfStyle, unitOfStyle, drawIcon, type CharacterIcon, type RouteStyle } from './icons.ts';
 import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageKind, type TerrainSea, type TerrainOverride, type TerrainNest } from './terrain-gl.ts';
 import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
@@ -412,6 +412,8 @@ export interface ShotTransitionOptions {
   only?: string;
   /** (D9006) The same clock so many seconds earlier: the moment it showed then, and its seconds from there. A flow is drawn by it; absent: no flow. */
   earlier?: (seconds: number) => { t: Instant; secondsSince: (t: Instant) => number; secondsToEnd?: number };
+  /** (D9022) History's Play: its stretches, a new one from where another speed was chosen, or from where Play was stopped and went on; `before`: the clock as it was when the last of them began. */
+  stretches?: readonly PlayStretch[]; before?: () => Pick<ShotTransitionOptions, 'secondsSince' | 'clockKey' | 'stretches' | 'before'>;
 }
 
 type OwnLook = ChangeLook & { whole: boolean };
@@ -854,6 +856,43 @@ export class MapRenderer {
    * for any other the seconds until then on the picture's clock. `inTurn`: new work.
    */
   lastMoves: Array<{ layerId: string; effectId: string; progress: number; line: Path2D | null; until: Instant | null; left: number; inTurn: boolean }> = [];
+  /** (D9018) The layers of the last picture on which land was on its way, or which run behind the date `t` (a flow, D9006: drawn as of `tl`), as they were drawn. */
+  private onTheWay = new Map<string, { spaceId: string; revision: number; engine: number; t: Instant; tl: Instant; view: View; arr: Arrangement; states: Map<number, FaceState>; snap: LayerSnap; groups: Map<string, TransitionGroup> }>();
+  /**
+   * (D9018) Whose land the last picture shows at a place that is on its way from one country to another there (null:
+   * nobody's): what a click on it hits. So everywhere while borders run a little behind the date. Else undefined, or
+   * where that picture was of another map, another history or (`t`) another date: the record says whose land it is.
+   */
+  ownerShown(engine: Engine, spaceId: string, layerId: string, lon: number, lat: number, t?: Instant): string | null | undefined {
+    const m = this.onTheWay.get(layerId);
+    if (!m || m.spaceId !== spaceId || m.engine !== engine.revision || (t && compare(m.t, t) !== 0)) return undefined;
+    const on = this.movesOn(layerId, lon, lat), first = on?.moves.find((x) => x.there);
+    if (on) return first ? first.to : on.from;
+    if (compare(m.tl, m.t) === 0 || m.arr.revision !== m.revision) return undefined;
+    return m.states.get(this.drawnParcel(m.arr, lon, lat))?.value ?? null;
+  }
+  /** (D9018) The moves on their way at a place in the last picture, the upper first: whose land each makes it, and whether it had come there; `from`: whose it was before them all. Null: none. */
+  movesOn(layerId: string, lon: number, lat: number): { moves: Array<{ effectId: string; to: string | null; there: boolean }>; from: string | null } | null {
+    const m = this.onTheWay.get(layerId);
+    if (!m || m.arr.revision !== m.revision) return null;
+    const f = this.drawnParcel(m.arr, lon, lat), st = m.states.get(f), top = m.snap.groupOf.get(f);
+    if (!st?.transition || !st.assignment || !top) return null;
+    const under = underOf(st) ?? [];
+    return {
+      moves: [{ id: top.id, a: st.assignment }, ...under.map((u) => ({ id: u.move, a: u.a }))].map(({ id, a }) => { const g = m.groups.get(id); return { effectId: a.effectId, to: a.value, there: !g || this.hasReached(m.view, g, lon, lat) }; }),
+      from: under.length ? under[under.length - 1].from : st.transition.from,
+    };
+  }
+  private drawnParcel(arr: Arrangement, lon: number, lat: number): number { try { return this.parcelAt(arr, lonLatToVec(lon, lat)); } catch { return -1; } }
+  /** Whether a move had come to a place of its land in the picture it was drawn in. */
+  private hasReached(view: View, g: TransitionGroup, lon: number, lat: number): boolean {
+    if (!g.advance) return g.progress >= 0.5;
+    if (g.field) return betweenAt(g.field, lon, lat) <= (g.progress > 0 ? g.progress : g.move !== undefined && g.field.still ? 1e-6 : -1);
+    const q = g.disc && view.projection([lon, lat]);
+    if (!q) return false;
+    const probe = (this.hitCtx ??= (new OffscreenCanvas(1, 1).getContext('2d') as unknown as CanvasRenderingContext2D));
+    return probe.isPointInPath(g.disc!, q[0], q[1], g.discRule);
+  }
   /** The effects each country was drawn with in the last frame (those turned on, in order: its own or its layer's, then its group's, D237). */
   lastLooks: Record<string, string[]> = {};
   /** What of the terrain the last frame drew (D95): its colours, relief over the plain land, relief over the territories; the sea level (D96). */
@@ -2810,6 +2849,7 @@ export class MapRenderer {
     this.lastFronts = [];
     this.lastMoveNotes = [];
     this.lastMoves = [];
+    this.onTheWay.clear();
     this.lastBehind = 0;
     const drawnLooks: Record<string, string[]> = {};
     let landKey = '', layerSig = '', animated = false, fillsLand = '';
@@ -2837,6 +2877,7 @@ export class MapRenderer {
         const k = (g.move !== undefined && held?.heldOf(g.move)) || 1, until = clock.whenAt?.(g.a, k) ?? null;
         this.lastMoves.push({ layerId, effectId: g.a.effectId, progress: g.progress, line: g.line ?? g.disc ?? null, until, left: until ? 0 : (1 - (g.raw ?? g.progress)) * k * clock.lengthOf(g.a) + this.lastBehind, inTurn: g.move !== undefined });
       }
+      if (tg.groups.size || compare(tl, t) !== 0) this.onTheWay.set(layerId, { spaceId, revision: arr.revision, engine: engine.revision, t, tl, view, arr, states, snap, groups: tg.groups });
       prepared.push({ id: layerId, ls, states, snap, tg, clip, wars, tl, clock });
       landKey += `|${snap.key}|${layer.style}|${clip ? 1 : 0}`;
       fillsLand += `|${snap.key}|${styleLessBorders(layer.style)}|${clip ? 1 : 0}`;
@@ -3016,34 +3057,39 @@ export class MapRenderer {
           // owner's outline is stroked a few kilometres wide under the fills, kept only in a band along
           // the coastline, and the land mask then trims it to the land.
           if (clip && opts.basemap && !terrainLand && this.basemapPainter.pathsFor(view, sheet, opts.basemap).coast === 'mixed') {
-            const rim = coastRim(view);
-            const rc = this.scratch(c);
-            rc.lineJoin = 'round';
-            rc.lineCap = 'round';
-            // (Each owner's borders against nobody: its coasts, kept as paths for its border lines.)
-            for (const [owner, path] of this.borderPaths(sp, sheet, arr, snap, snap.states).openBy) {
-              const media = fillOf(owner);
-              let style: string | CanvasPattern = look(rc, colorOf(owner) ?? '#888');
-              if (media) {
-                const set = snap.byOwner.get(owner);
-                const main = set ? this.fillClusters(arr, set, media)[0] : null;
-                const b = main ? this.boxesOnScreen(view, main.box)[0] : null, k = main ? this.boxesOnScreen(view, main.core)[0] ?? b : null;
-                const pattern = b && k ? this.mediaPattern(rc, media, [k[0], k[1], k[2] - k[0], k[3] - k[1]], [b[0], b[1], b[2] - b[0], b[3] - b[1]], view.unit) : null;
-                if (pattern) style = pattern;
-              }
-              rc.strokeStyle = style;
-              this.strokeOnSheet(rc, path, 2 * rim);
+            // (D9021: only where a coastline lies in what is being drawn. Mostly fronts move inland.)
+            const rim = coastRim(view), lies = this.coastIn(c, view, sheet, opts.basemap, rim + 2);
+            if (!lies || lies.length) {
+              const rc = this.scratch(c);
+              this.within(rc, lies, () => {
+                rc.lineJoin = 'round';
+                rc.lineCap = 'round';
+                // (Each owner's borders against nobody: its coasts, kept as paths for its border lines.)
+                for (const [owner, path] of this.borderPaths(sp, sheet, arr, snap, snap.states).openBy) {
+                  const media = fillOf(owner);
+                  let style: string | CanvasPattern = look(rc, colorOf(owner) ?? '#888');
+                  if (media) {
+                    const set = snap.byOwner.get(owner);
+                    const main = set ? this.fillClusters(arr, set, media)[0] : null;
+                    const b = main ? this.boxesOnScreen(view, main.box)[0] : null, k = main ? this.boxesOnScreen(view, main.core)[0] ?? b : null;
+                    const pattern = b && k ? this.mediaPattern(rc, media, [k[0], k[1], k[2] - k[0], k[3] - k[1]], [b[0], b[1], b[2] - b[0], b[3] - b[1]], view.unit) : null;
+                    if (pattern) style = pattern;
+                  }
+                  rc.strokeStyle = style;
+                  this.strokeOnSheet(rc, path, 2 * rim);
+                }
+              });
+              const band = this.coastBand(c, view, sheet, opts.basemap, frameKey, 2 * rim);
+              rc.globalCompositeOperation = 'destination-in';
+              rc.setTransform(1, 0, 0, 1, 0, 0);
+              rc.drawImage(band, 0, 0);
+              rc.globalCompositeOperation = 'source-over';
+              // (The buffers share the target's pixels: laid on without its transform.)
+              lc.save();
+              lc.setTransform(1, 0, 0, 1, 0, 0);
+              lc.drawImage(rc.canvas as CanvasImageSource, 0, 0);
+              lc.restore();
             }
-            const band = this.coastBand(c, view, sheet, opts.basemap, frameKey, 2 * rim);
-            rc.globalCompositeOperation = 'destination-in';
-            rc.setTransform(1, 0, 0, 1, 0, 0);
-            rc.drawImage(band, 0, 0);
-            rc.globalCompositeOperation = 'source-over';
-            // (The buffers share the target's pixels: laid on without its transform.)
-            lc.save();
-            lc.setTransform(1, 0, 0, 1, 0, 0);
-            lc.drawImage(rc.canvas as CanvasImageSource, 0, 0);
-            lc.restore();
           }
           // Every owner's parcels as one shape (those not on this sheet are skipped altogether).
           const layerLook = layerLookOf(ls.look);
@@ -4549,6 +4595,11 @@ export class MapRenderer {
     const pacing = turn && this.pacing;
     // (D9008) "Each arrives before the next sets off", switched off: no run, no flow, nothing cut short.
     const full = pacing && !!o.full && o.mode !== 'instant';
+    // (D9022) Seconds from a change to a later moment on the film's clock; in a playing whose speed was changed, by the speed at which the change set off: it keeps its length and its easing, and what is on its way does not jump.
+    // (`stretches`: Play's; `segs`: when there is more than one; `plan`: without the pauses. What waits behind a longer
+    // move is planned as if Play had never been stopped, as it was when it went on during the pause: else its front would turn back.)
+    const played = turn && o.stretches || null, segs = played && played.length > 1 ? played : null, plan = segs?.some((g) => g.stood) ? segs.map(({ t, rate }) => ({ t, rate })) : played;
+    const secs = (a: Instant, b: Instant): number => { const sa = o.secondsSince(a); return segs && Number.isFinite(sa) ? secondsAsPlayed(segs, a, b) : sa - o.secondsSince(b); };
     const key0 = `film|${o.mode}|${o.timing}|${o.seconds}|${o.restyleRecorded ? 1 : 0}|${turn ? 1 : 0}|${o.style}|${o.easing}|${[...eventSeconds].join(',')}|${[...eventLooks.keys()].join(',')}|${o.clockKey ?? ''}${pacing ? `|pace:${o.fast ?? ''}:${o.only ?? ''}${full ? ':full' : ''}` : ''}`;
     // (D9008) A change recorded as moving whose own time is too short to be seen at the film's pace (a month, at eight
     // years a second) is given the film's time for a change: half of its own on top, so that of two that set off together
@@ -4561,10 +4612,10 @@ export class MapRenderer {
       const k = `${a.effectId}|${a.value ?? ''}`;
       let q = quicks.get(k);
       if (q === undefined) {
-        const s = Math.max(1e-3, o.seconds), sa = o.secondsSince(a.t), takes = sa - o.secondsSince(a.end);
-        q = Number.isFinite(sa) && takes < 2 * s ? s + takes / 2 : null;
+        const s = Math.max(1e-3, o.seconds), takes = secs(a.t, a.end);
+        q = Number.isFinite(o.secondsSince(a.t)) && takes < 2 * s ? s + takes / 2 : null;
         // (One that would be seen for a moment all the same goes on as a step of the run, or of the flow.)
-        if (q !== null && !full && takes >= TOO_FAST) { const next = engine.followerOf(spaceId, layerId, a); if (next && sa - o.secondsSince(next) < takes - 1e-3) q = null; }
+        if (q !== null && !full && takes >= TOO_FAST) { const next = engine.followerOf(spaceId, layerId, a); if (next && secs(a.t, next) < takes - 1e-3) q = null; }
         quicks.set(k, q);
       }
       return q;
@@ -4583,7 +4634,7 @@ export class MapRenderer {
       if (hp.end) return compare(hp.end, n.t) === 0;
       // (Each its full time by the film's seconds: the next one waits, none runs on into it. By history's own dates one may, as on the map.)
       if (!pacing || full) return false;
-      const gap = o.secondsSince(p.t) - o.secondsSince(n.t);
+      const gap = secs(p.t, n.t);
       return Number.isFinite(gap) && gap > 0 && gap <= FLOWS_ON * hp.seconds;
     };
     /** The film's seconds for a change, as a step of a run: until the next step when that comes soon; the last at the pace of the one before. */
@@ -4595,11 +4646,11 @@ export class MapRenderer {
         v = seconds;
         if (how(a)?.spec.style === 'border') {
           const next = engine.stepAfter(spaceId, layerId, a);
-          if (next && how(next)?.spec.style === 'border' && flows(a, next)) v = Math.max(seconds, o.secondsSince(a.t) - o.secondsSince(next.t));
+          if (next && how(next)?.spec.style === 'border' && flows(a, next)) v = Math.max(seconds, secs(a.t, next.t));
           else {
             const prev = engine.stepBefore(spaceId, layerId, a), hp = prev && how(prev);
             if (prev && hp && hp.spec.style === 'border' && flows(prev, a)) {
-              const took = o.secondsSince(prev.t) - o.secondsSince(a.t);
+              const took = secs(prev.t, a.t);
               // (After steps too quick to see, on their dates: no crawl after the rush. In the steady flow they took longer than their dates say.)
               if (Number.isFinite(took) && (took >= TOO_FAST || (took > 0 && !inFlow(o.fast)))) v = lastStepSeconds(seconds, land(a), land(prev) / took);
             }
@@ -4630,7 +4681,10 @@ export class MapRenderer {
           const len = Math.min(secondsOf(a, h.seconds), sa - sn);
           if (len < TOO_FAST) fast.push({ at: origin - sa, len: Math.max(0, len) });
         }
-        kept = { anchor: first, lag: first && fast.length ? flowLag(fast, Math.max(1e-3, o.seconds), o.secondsToEnd === undefined ? undefined : origin + o.secondsToEnd) : [] };
+        // (D9022) After a change of speed or a pause the flow goes on from as far behind as it was.
+        const g = segs?.[segs.length - 1], was = first && g && o.before ? this.shotStates(engine, spaceId, layerId, START_OF_TIME, NO_STATES, [], { ...o, ...o.before() }, eventSeconds, eventLooks, arr, true).behind ?? 0 : 0;
+        const from = g && { at: origin - (o.secondsSince(g.t) - (g.stood ?? 0)) - was, lag: was };
+        kept = { anchor: first, lag: first && (fast.length || was) ? flowLag(fast, Math.max(1e-3, o.seconds), o.secondsToEnd === undefined ? undefined : origin + o.secondsToEnd, from) : [] };
         if (this.flowLags.size >= 8) this.flowLags.delete(this.flowLags.keys().next().value!);
         this.flowLags.set(key, kept);
       }
@@ -4638,17 +4692,27 @@ export class MapRenderer {
       if (anchor && lag.length) behind = lagAt(lag, o.secondsSince(anchor));
       return { states, changing, sig: '', clock: RECORDED_CLOCK, behind };
     }
-    const planned = (a: Assignment, seconds: number): number => {
+    /** (D9022) How far a change has come in Play at a date, the clock run on so long while it stands; and the seconds of it. */
+    const inPlay = (by: readonly PlayStretch[], a: Assignment, seconds: number, at: Instant | null, extra: number, quickly?: boolean) =>
+      playedThrough(by, full ? seconds : secondsOf(a, seconds), a.t, full ? null : engine.followerOf(spaceId, layerId, a), at, extra, quickly ? a.end : undefined);
+    const planned = (a: Assignment, seconds: number, quickly?: boolean): number => {
+      if (played && (quickly || (segs && !full)) && !overBefore(a)) return inPlay(played, a, seconds, t, o.secondsSince(t), quickly).progress;
       if (full) { const s = o.secondsSince(a.t); return s >= -1e-3 ? Math.max(0, s) / Math.max(1e-3, seconds) : -1; }
       const next = engine.followerOf(spaceId, layerId, a);
       return filmProgress(secondsOf(a, seconds), { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
+    };
+    /** How long a change takes on the film's clock, from setting off until it has arrived. */
+    const lasts = (a: Assignment, seconds: number): number => {
+      const next = engine.followerOf(spaceId, layerId, a);
+      if (segs && !overBefore(a)) return inPlay(plan!, a, seconds, null, 0).seconds;
+      return filmLength(secondsOf(a, seconds), { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
     };
     const progressOf = (a: Assignment): number => {
       if (!turn) return shotProgress(a, t, o, own(a));
       const ownS = own(a);
       if (ownS && ownS > 0) return planned(a, ownS);
       const q = quick(a);
-      if (q) return planned(a, q);
+      if (q) return planned(a, q, true);
       if (o.timing === 'event' && compare(a.end, a.t) > 0) {
         // Through its event: a stage until the next step of its advance; a length set by hand as it is.
         let end = a.end;
@@ -4746,12 +4810,12 @@ export class MapRenderer {
     }
     // (D9003) The film's clock as a border move's start needs it: how far any change had come when any instant shows,
     // told as the lines above tell it for the frame being drawn.
-    function how(a: Assignment): { spec: CompiledTransition; seconds: number; end: Instant | null } | null {
+    function how(a: Assignment): { spec: CompiledTransition; seconds: number; end: Instant | null; quick?: true } | null {
       const h = moving(a);
       // (D9008) What was done before the film begins is done, and waits for no other: only a move by history's own dates can be on its way then.
       return h && !h.end && turn && overBefore(a) ? null : h;
     }
-    function moving(a: Assignment): { spec: CompiledTransition; seconds: number; end: Instant | null } | null {
+    function moving(a: Assignment): { spec: CompiledTransition; seconds: number; end: Instant | null; quick?: true } | null {
       if (o.mode === 'instant') return null;
       const ownS = own(a), recorded = !!a.transition && compare(a.end, a.t) > 0;
       const byShot = (sp: CompiledTransition) => {
@@ -4766,7 +4830,7 @@ export class MapRenderer {
       if (recorded) {
         if (ownS) return ownS > 0 ? { spec: mark(a.transition!), seconds: ownS, end: null } : null;
         const q = quick(a);
-        if (q) return { spec: mark(a.transition!), seconds: q, end: null };
+        if (q) return { spec: mark(a.transition!), seconds: q, end: null, quick: true };
         return o.restyleRecorded ? byShot(specOf(a)) : { spec: a.transition!, seconds: 0, end: a.end };
       }
       if ((isBaseEvent(a.eventId) && a.t.day === -Infinity) || (o.mode !== 'all' && !ownS) || (o.only && a.effectId !== o.only)) return null;
@@ -4784,6 +4848,7 @@ export class MapRenderer {
         const s0 = o.secondsSince(at), sa = o.secondsSince(a.t);
         // (Outside the film nothing is under way.)
         if (!Number.isFinite(s0) || !Number.isFinite(sa)) return 1;
+        if (plan && (h.quick || segs)) return inPlay(plan, a, h.seconds, at, 0, h.quick).progress;
         if (!turn || full) return (sa - s0) / h.seconds;
         const next = engine.followerOf(spaceId, layerId, a), sn = next ? o.secondsSince(next) : null;
         return filmProgress(secondsOf(a, h.seconds), { since: sa - s0, sinceNext: sn === null ? null : Number.isFinite(sn) ? sn - s0 : sn, toEnd: o.secondsToEnd === undefined ? undefined : o.secondsToEnd + s0 });
@@ -4793,19 +4858,18 @@ export class MapRenderer {
         if (!h) return 'x';
         if (h.end) return `h${h.end.day}:${h.end.ms}`;
         if (!turn || full) return `s${h.seconds}`;
-        const next = engine.followerOf(spaceId, layerId, a), len = filmLength(secondsOf(a, h.seconds), { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
-        return Number.isFinite(len) ? `s${Math.round(len * 1e4)}` : 'x';
+        const len = lasts(a, h.seconds);
+        return Number.isFinite(len) ? `s${Math.round(len * 1e4)}${segs ? `:${Math.round(secondsOf(a, h.seconds) * 1e4)}` : ''}` : 'x';
       },
       lengthOf: (a) => {
         const h = how(a), since = o.secondsSince(a.t);
         if (!h || h.end) return h ? since - o.secondsSince(h.end!) : 0;
         if (!turn || full) return h.seconds;
-        const next = engine.followerOf(spaceId, layerId, a);
-        return filmLength(secondsOf(a, h.seconds), { since, sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
+        return lasts(a, h.seconds);
       },
       whenAt: (a, raw) => { const h = how(a); return h?.end ? addMs(a.t, Math.round(raw * diffMs(a.t, h.end))) : undefined as unknown as Instant | null; },
       // (D9008) The clock runs on while the date stands: a film that holds, Play finishing its last moves.
-      ...(full || o.secondsSince(t) > 0.02 ? { now: (a: Assignment) => { const h = how(a); return !h ? 1 : h.end ? diffMs(a.t, t) / Math.max(1, diffMs(a.t, h.end)) : planned(a, h.seconds); } } : {}),
+      ...(full || segs || o.secondsSince(t) > (o.stretches ? 1e-3 : 0.02) ? { now: (a: Assignment) => { const h = how(a); return !h ? 1 : h.end ? diffMs(a.t, t) / Math.max(1, diffMs(a.t, h.end)) : planned(a, h.seconds, h.quick); } } : {}),
       ...(full ? { full: this.fullClock(engine, layerId, key0, o, how) } : {}),
     };
     if (pacing) for (const id of active) { const a = engine.assignmentsOf(id)[0]; if (a && [...paced].some(([k, v]) => k.startsWith(`${id}|`) && v !== Number(k.slice(k.lastIndexOf('|') + 1)))) this.lastMoveNotes.push({ effectId: id, note: 'pace' }); }
@@ -5019,7 +5083,8 @@ export class MapRenderer {
   private moveEnv(arr: Arrangement, engine: Engine, spaceId: string, layerId: string, clock: MoveClock, lookOf: (a: Assignment) => FrontLookOptions): MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions } {
     const lkey = `${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${clock.key}`;
     const env: MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions } = {
-      moves: this.movesFor(arr, engine, spaceId, layerId), clock, lookOf,
+      // (D9020: with `pacing` off no step is part of a run.)
+      moves: this.movesFor(arr, engine, spaceId, layerId), clock: this.pacing ? clock : { ...clock, flows: undefined }, lookOf,
       fieldOf: (m: Move, a: Assignment, spec: CompiledTransition, depth: number): FrontField | null => this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], depth),
       ...(this.layering ? { heldOf: (id: string) => this.layersKept.get(lkey)?.heldOf(id), asks: (id: string) => !!this.layersKept.get(lkey)?.asks(id) } : {}),
     };
@@ -5552,6 +5617,7 @@ export class MapRenderer {
     this.lastMoveNotes = inner.lastMoveNotes;
     // (D9014: how long they still take is asked for here too; their fronts are lines of the flat picture.)
     this.lastMoves = inner.lastMoves.map((m) => ({ ...m, line: null }));
+    this.onTheWay = inner.onTheWay;
     // Between two changes, with nothing on the flat picture moving (no change animating, no character on
     // its way, no areas, lines or points, which may animate, no conditions, no video fills, every part of
     // it kept), the picture is the one drawn last: it is not sent to the graphics card again, and for the
@@ -6186,7 +6252,7 @@ export class MapRenderer {
     const first = this.scratches[0];
     if (first && (first.canvas.width < w || first.canvas.height < h)) this.scratches = [];
     else if (first) { w = first.canvas.width; h = first.canvas.height; }
-    const most = Math.max(1, Math.min(4, Math.floor(40_000_000 / (w * h))));
+    const most = MapRenderer.scratchesFor(w, h);
     const i = this.scratchNext++ % most;
     let s = this.scratches[i];
     if (!s) {
@@ -6209,11 +6275,17 @@ export class MapRenderer {
     return sc;
   }
 
+  /**
+   * How many scratch buffers are kept for a target of this size. (D9021) One used again while the picture still holds what
+   * it was given of it is copied whole first (without a graphics card, 2 to 3 ms): a layer with a coast uses six a picture.
+   */
+  private static scratchesFor(w: number, h: number): number { return Math.max(1, Math.min(8, Math.floor(40_000_000 / (w * h)))); }
+
   /** How many scratch buffers can be held at once for a target of this size (as scratch() keeps them). */
   private scratchRoom(ctx: CanvasRenderingContext2D): number {
     const first = this.scratches[0];
     const w = Math.max(ctx.canvas.width, first?.canvas.width ?? 0), h = Math.max(ctx.canvas.height, first?.canvas.height ?? 0);
-    return Math.max(1, Math.min(4, Math.floor(40_000_000 / (w * h))));
+    return MapRenderer.scratchesFor(w, h);
   }
 
   /**
@@ -6252,12 +6324,16 @@ export class MapRenderer {
    */
   private coastLine(c: CanvasRenderingContext2D, view: View, sheet: Sheet, sp: SheetParcels, arr: Arrangement, snap: LayerSnap, bp: BorderPaths, basemap: Basemap, look: LayerBorders | null, width: number, style: MapStyle, skip: ReadonlySet<string>, less: ((k: CanvasRenderingContext2D) => void) | null = null): void {
     if (this.scratchRoom(c) < (less ? 3 : 2)) return;
+    const cs = look && !plainBorder(look.coast) ? look.coast : null;
+    // (D9021) Only where a coastline lies in what is being drawn (in steps, so that a drag of the width keeps its picture).
+    const lies = cs ? null : this.coastIn(c, view, sheet, basemap, 16 * Math.ceil((width / 2 + 2) / 16));
+    if (lies && !lies.length) return;
     const line = this.scratch(c);
     // Where the line is kept: the layer's land and the rim beside it along the coast. (D484) It does not change with the
     // line's width or look: drawn twice alike in the same place, it is kept (keptWhere), and a drag of the border's width
     // draws the line alone. On the Greater Armenia example it took a quarter of each step.
     const m = c.getTransform(), W = c.canvas.width, H = c.canvas.height;
-    const whereAt = `${W}x${H}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${JSON.stringify(this.region)}|${[...skip].sort().join(',')}|${coastRim(view)}|${sheet.id}|${this.place.join(',')}`;
+    const whereAt = `${W}x${H}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${JSON.stringify(lies ?? this.region)}|${[...skip].sort().join(',')}|${coastRim(view)}|${sheet.id}|${this.place.join(',')}`;
     const seen = this.keptWhere.get(snap);
     let whereImage: CanvasImageSource;
     if (seen?.kept && seen.at === whereAt) whereImage = seen.kept;
@@ -6265,13 +6341,15 @@ export class MapRenderer {
       const where = this.scratch(c);
       where.fillStyle = '#000'; where.strokeStyle = '#000'; where.lineJoin = 'round'; where.lineCap = 'round';
       let any = false;
-      for (const [owner, set] of snap.byOwner) {
-        if (skip.has(owner)) continue;
-        const sh = this.setPath(sp, sheet, arr, set);
-        if (sh) { this.fill(where, sh); any = true; }
-      }
+      this.within(where, lies, () => {
+        for (const [owner, set] of snap.byOwner) {
+          if (skip.has(owner)) continue;
+          const sh = this.setPath(sp, sheet, arr, set);
+          if (sh) { this.fill(where, sh); any = true; }
+        }
+        if (any) for (const [owner, p] of bp.openBy) if (!skip.has(owner)) this.strokeOnSheet(where, p, 2 * coastRim(view));
+      });
       if (!any) return;
-      for (const [owner, p] of bp.openBy) if (!skip.has(owner)) this.strokeOnSheet(where, p, 2 * coastRim(view));
       whereImage = where.canvas as CanvasImageSource;
       if (seen?.at === whereAt && W * H <= MapRenderer.KEEP_LIMIT && typeof OffscreenCanvas !== 'undefined') {
         const kept = seen.kept && seen.kept.width === W && seen.kept.height === H ? seen.kept : new OffscreenCanvas(W, H);
@@ -6290,17 +6368,12 @@ export class MapRenderer {
       }
     }
     const coast = this.basemapPainter.pathsFor(view, sheet, basemap).coastline;
-    const cs = look && !plainBorder(look.coast) ? look.coast : null;
     line.strokeStyle = style.border; line.lineWidth = width; line.lineJoin = 'round'; line.lineCap = 'round';
     // (D484) Only what lies over the layer's land and the rim beside it is kept: the coastline is drawn there alone
     // (a plain line; one in a style of its own may blur from beyond, and is drawn whole). On the Mongols' map the
     // layer's land took a tenth of the view, and the line stroked over all of it took a quarter of a redraw.
-    const near = cs ? null : this.nearSets(c, sp, sheet, arr, [...snap.byOwner].filter(([o]) => !skip.has(o)).map(([, set]) => set), coastRim(view) + width / 2 + 2);
-    const region = this.region;
-    if (near) { line.save(); this.clipTo(line, near); setPaintRegion(near); }
-    try {
-      if (cs) this.strokeBorder(line, coast, cs, width, style.border, this.frameUnit); else this.strokeOnSheet(line, coast, width);
-    } finally { if (near) { line.restore(); setPaintRegion(region); } }
+    const near = cs ? null : this.nearSets(c, sp, sheet, arr, [...snap.byOwner].filter(([o]) => !skip.has(o)).map(([, set]) => set), coastRim(view) + width / 2 + 2, lies);
+    this.within(line, near, () => { if (cs) this.strokeBorder(line, coast, cs, width, style.border, this.frameUnit); else this.strokeOnSheet(line, coast, width); });
     line.save(); line.setTransform(1, 0, 0, 1, 0, 0); if (near) this.clipTo(line, near); line.globalCompositeOperation = 'destination-in'; line.drawImage(whereImage, 0, 0); line.restore();
     // (Less a picture of where the line is not wanted: where the terrain decides the coast, D227.)
     if (less) {
@@ -6314,28 +6387,47 @@ export class MapRenderer {
   /**
    * The rectangles of a canvas that some sets of parcels lie in, grown by `pad` view pixels (and within the region
    * being drawn), as a few rectangles taken together; null when that is not known (a set drawn as one path) or comes
-   * to most of what is drawn anyway (D484).
+   * to most of what is drawn anyway (D484). `within`: rectangles to keep to instead of the region (D9021).
    */
-  private nearSets(c: CanvasRenderingContext2D, sp: SheetParcels, sheet: Sheet, arr: Arrangement, sets: FaceSet[], pad: number): DeviceRect[] | null {
+  private nearSets(c: CanvasRenderingContext2D, sp: SheetParcels, sheet: Sheet, arr: Arrangement, sets: FaceSet[], pad: number, within: DeviceRect[] | null = null): DeviceRect[] | null {
     const m = c.getTransform(), [k, e, f] = this.place, W = c.canvas.width, H = c.canvas.height;
     const list: number[][] = [];
     for (const set of sets) {
       const sh = this.setPath(sp, sheet, arr, set);
       if (!sh) continue;
-      if (!(sh.path instanceof BlockPath)) return null;
+      if (!(sh.path instanceof BlockPath)) return within;
       for (const b of sh.path.boxes()) {
         const d = this.deviceBox([k * b[0] + e, k * b[1] + f, k * (b[2] - b[0]), k * (b[3] - b[1])], m, pad, W, H);
         if (d[2] > 0 && d[3] > 0) this.joinRect(list, [d[0], d[1], d[0] + d[2], d[1] + d[3]], 32);
       }
     }
-    const region = this.region ?? [[0, 0, W, H] as DeviceRect];
+    const region = within ?? this.region ?? [[0, 0, W, H] as DeviceRect];
     const out: DeviceRect[] = [];
     for (const q of list) for (const r of region) {
       const x0 = Math.max(q[0], r[0]), y0 = Math.max(q[1], r[1]), x1 = Math.min(q[2], r[0] + r[2]), y1 = Math.min(q[3], r[1] + r[3]);
       if (x1 > x0 && y1 > y0) out.push([x0, y0, x1 - x0, y1 - y0]);
     }
     const area = (rs: DeviceRect[]) => rs.reduce((a, q) => a + q[2] * q[3], 0);
-    return area(out) <= 0.8 * area(region) ? out : null;
+    return area(out) <= 0.8 * area(region) ? out : within;
+  }
+
+  /** (D9021) The parts of what is being drawn on a canvas that a coastline comes within `pad` view pixels of: none, a few rectangles, or null (not known). */
+  private coastIn(c: CanvasRenderingContext2D, view: View, sheet: Sheet, basemap: Basemap, pad: number): DeviceRect[] | null {
+    if (this.coastEverywhere) return null;
+    const m = c.getTransform(), [k, e, f] = this.place;
+    const got = this.basemapPainter.pathsFor(view, sheet, basemap).coastline.near(m.multiply(new DOMMatrix([k, 0, 0, k, e, f])), this.region ?? [[0, 0, c.canvas.width, c.canvas.height]], (pad + 1) / k);
+    if (!got || got.length <= 40) return got;
+    const list: number[][] = [];
+    for (const q of got) this.joinRect(list, [q[0], q[1], q[0] + q[2], q[1] + q[3]], 40);
+    return list.map((q) => [q[0], q[1], q[2] - q[0], q[3] - q[1]] as DeviceRect);
+  }
+  /** For tests: the coast's lines drawn wherever drawing goes on, as before D9021. */
+  coastEverywhere = false;
+  /** Draw on a canvas only within some rectangles of it (null: wherever drawing goes on). */
+  private within(c: CanvasRenderingContext2D, rects: DeviceRect[] | null, draw: () => void): void {
+    if (!rects) { draw(); return; }
+    c.save(); this.clipTo(c, rects); setPaintRegion(rects);
+    try { draw(); } finally { c.restore(); setPaintRegion(this.region); }
   }
 
   /**

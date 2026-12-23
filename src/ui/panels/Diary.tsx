@@ -37,7 +37,7 @@ function goThere(t: Thing, line?: DiaryLine): void {
 
 const FEW = 4;
 function Line({ line, self, went }: { line: DiaryLine; self?: Thing | null; went?: () => void }) {
-  const w = store.world!, go = (t: Thing) => { goThere(t, line); went?.(); };
+  const w = store.world!, go = (t: Thing) => { goThere(t, line); went?.(); }, [whole, setWhole] = useState(false);
   const last = line.steps[line.steps.length - 1], at = <span className="diary-at muted">{clock(last.at)}</span>;
   if (line.began) return <div className="row diary-line" data-testid="diary-began">{at}<span className="diary-said">The project as it began <span className="muted">{line.steps.length} steps</span></span></div>;
   if (line.made) {
@@ -45,8 +45,8 @@ function Line({ line, self, went }: { line: DiaryLine; self?: Thing | null; went
     const into = line.into ? w.get('event_group', line.into)?.name : undefined;
     if (there.length > 1) return (
       <div className="row diary-line" data-testid="diary-made">{at}<span className="diary-said">Made {there.length} {word}{into ? ` in “${into}” ` : ' '}<span className="muted">
-        {there.slice(0, FEW).map((t, i) => <Fragment key={t.id}>{i > 0 && ', '}<button className="link" data-looks="" onClick={() => go(t)}>{nameNow(t)}</button></Fragment>)}
-        {there.length > FEW && <span title={there.slice(FEW).map(nameNow).join(', ')}> and {there.length - FEW} more</span>}
+        {there.slice(0, whole ? undefined : FEW).map((t, i) => <Fragment key={t.id}>{i > 0 && ', '}<button className="link" data-looks="" onClick={() => go(t)}>{nameNow(t)}</button></Fragment>)}
+        {there.length > FEW && !whole && <>{' and '}<button className="link" data-looks="" title={there.slice(FEW).map(nameNow).join(', ')} onClick={() => setWhole(true)} data-testid="diary-made-more">{there.length - FEW} more</button></>}
       </span></span></div>
     );
   }

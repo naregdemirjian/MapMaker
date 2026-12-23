@@ -5,7 +5,7 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { cleanSettings, cleanLooks, cleanChosen, openingLook, planetLookOf, mapPictureOf, paleNames, lampLit, SPEED_SIZES, type GlobeSettings, type KeptLook, type Stats, type SpeedRow, type Preset } from '../globe3d/settings.ts';
 import { globeScope } from './map-views.ts';
-import type { GlobeHand, GlobeView } from '../globe3d/view.ts';
+import type { GlobeHand, GlobePoints, GlobeView } from '../globe3d/view.ts';
 import type { View, Projector } from '../globe3d/camera.ts';
 import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
 import type { PathKind } from '../globe3d/paths.ts';
@@ -286,6 +286,11 @@ export function useGlobeSeen(on: boolean): GlobeSeen | null {
 let hand: GlobeHand | null = null;
 /** (D671) The plan's hand on the globe, or none. */
 export function globeHand(h: GlobeHand | null): void { hand = h; if (view) view.hand = h; }
+let points: GlobePoints | null = null;
+/** (D9018) What of the map on the globe can be pressed (History's borders), or nothing. */
+export function globePoints(p: GlobePoints | null): void { points = p; if (view) view.points = p; }
+/** (D9018) The renderer that drew the map as the globe shows it at a place (null: no map is on it). */
+export const globeRendererAt = (lon: number, lat: number): MapRenderer | null => (flat.detail && inBox(flat.detail, lon, lat) ? flat.detail : flat.base)?.renderer ?? null;
 
 /** (D666) The view's own frame in the middle of the globe's box, where the box shows more round it (Plan's). */
 let ownFrame: [number, number] | null = null;
@@ -336,6 +341,7 @@ async function start(): Promise<void> {
     });
     view.setOwnFrame(ownFrame);
     view.hand = hand;
+    view.points = points;
     openedFor = '';
     letOthersGo(view, state.scope === 'invented');
     // (For the app's tests, as window.__mapmaker is: the globe itself, to read.)

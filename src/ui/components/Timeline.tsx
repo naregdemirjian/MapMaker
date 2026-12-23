@@ -13,7 +13,7 @@ import { StoryTime } from '../timeline/StoryTime.tsx';
 import { openMenu } from './ContextMenu.tsx';
 import { Icon } from './Icon.tsx';
 import { playWayItems } from './BorderMovesGroup.tsx';
-import { playBegins, playAtEnd, arrivesAfter } from '../border-play.ts';
+import { playBegins, playGoes, playAtEnd, arrivesAfter } from '../border-play.ts';
 import { bordersOver } from '../../presentation/film-moves.ts';
 
 export const Timeline = ({ head }: { head?: ReactNode }) => <div className="timeline"><StoryTime head={head} /></div>;
@@ -59,7 +59,7 @@ export function useHistoryPlayer(): void {
       const now = performance.now(), dt = Math.min(0.25, (now - prev) / 1000);
       prev = now;
       // The playhead moved by hand: carried on from there.
-      if (mine && compare(store.time, mine) !== 0) y = toApproxYear(store.time);
+      if (mine && compare(store.time, mine) !== 0) { y = toApproxYear(store.time); playBegins(store.time); }
       y += dt * p.yearsPerSecond;
       const { start, end } = store.timeline;
       // (D9014, border moves) A border that waits behind a longer one arrives after its own date: history is not over before.
@@ -69,11 +69,12 @@ export function useHistoryPlayer(): void {
         if (!p.loop) { store.set({ historyPlay: { ...p, on: false } }); store.setTime(at); return; }
         // (A loop turns when the last borders have arrived.)
         if (waits) { y = last; mine = at; store.setTime(at, true); raf = requestAnimationFrame(tick); return; }
-        y = first();
+        playBegins(fromApproxYear((y = first())));
       }
       if (y > end || y < start) { const len = end - start; store.set({ timeline: { start: y - len * 0.1, end: y + len * 0.9 } }); }
       const t = fromApproxYear(y);
       mine = p.yearsPerSecond >= 1 / 12 ? dayOf(t) : t;
+      playGoes(mine); // (D9019, border moves)
       store.setTime(mine, true);
       raf = requestAnimationFrame(tick);
     };

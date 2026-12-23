@@ -60,6 +60,34 @@ export function withArrival(spec: TransitionSpec | null | undefined, a: Arrival)
   return { ...rest, until: [a.until[0], a.until[1] ?? 0] };
 }
 
+/**
+ * A change's record with another way of moving ('instant': none, a plain change). What was said of its arrival stays as
+ * said: its length, "later by", Automatic, the keeping, its own date (D9017; before, only `until` and `for` did).
+ * `origin`: where an expansion starts; `endless`: its event has no end (a change that starts to move there takes a year
+ * until chosen otherwise).
+ */
+export function withStyle(old: TransitionSpec | null, style: string, o: { origin(): [number, number]; endless: boolean }): TransitionSpec | null {
+  let spec: TransitionSpec | null = null;
+  if (style === 'advance') spec = { style: 'advance', origin: old?.origin ?? o.origin(), easing: 'smooth' };
+  else if (style === 'border') spec = { style: 'border', easing: 'smooth' };
+  else if (style === 'dissolve') spec = { style: 'dissolve', easing: 'smooth' };
+  else if (style === 'fade') spec = { style: 'fade' };
+  if (!spec) return old?.alone ? { style: 'instant', alone: true } : null;
+  if (old?.until) spec.until = old.until;
+  else if (old?.for) spec.for = old.for;
+  else if (old?.later) spec.later = old.later;
+  else if (o.endless && !(movesSpec(old) && old.inTurn)) spec.for = { n: 1, unit: 'year' };
+  if (old?.next) spec.next = true;
+  if (old?.keep !== undefined) spec.keep = old.keep;
+  if (old?.alone) spec.alone = true;
+  if (spec.style === 'advance' && old?.origins) spec.origins = old.origins;
+  // (D9002) A change that starts to move now is timed in turn where it has no length of its own; one that moved
+  // already keeps its timing.
+  if (!old || old.style === 'instant') spec = recordedNow(spec);
+  else if (old.inTurn !== undefined) spec.inTurn = old.inTurn;
+  return spec;
+}
+
 /** A change's record with the tick "a later change may not cut it short" set or cleared (the change's own word). */
 export function withKeep(spec: TransitionSpec, keep: boolean): TransitionSpec {
   return { ...spec, keep };

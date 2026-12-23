@@ -18,7 +18,8 @@ can be photographed by one camera.
 
 | Stage, fed with the kit's own input (the Milky Way) | Alike, cell by cell | In all |
 |---|---|---|
-| the gas carried: 38 million parcels, 3,072 cells a side | 0.9975 (at 2,048 cells: see D3009) | 0.9999 |
+| the gas carried, at 2,048 cells a side (where the plan's mark, 0.999, was set) | 0.9992 | 0.9999 |
+| the same at 3,072 (finer cells show smaller shifts, most likely) | 0.9975 | 0.9999 |
 | the diffuse gas, three leaves of it | 0.9997 | 1.0000 |
 | the gas standing in space: column, height, depth | 1.0000 each | 1.0000 |
 | the gas picture: dust, height, depth, glow | 0.998, 0.999, 0.997, 0.990 | dust 0.992, glow 1.004 |

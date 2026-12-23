@@ -20,7 +20,7 @@ export function SpanBox() {
   return (
     <span className="ht-span" data-looks="">
       <input type="text" className={bad ? 'bad' : ''} value={text ?? says} spellCheck={false} aria-label="The years shown" title="The years shown: type others (1236 – 1244), or one year alone" data-testid="ht-span"
-        onFocus={(e) => { setText(says); const el = e.currentTarget; requestAnimationFrame(() => el.select()); }} onChange={(e) => { setText(e.target.value); setBad(false); }} onBlur={take}
+        onFocus={(e) => { setText(says); const el = e.currentTarget; requestAnimationFrame(() => { if (document.activeElement === el) el.select(); }); /* (D693) Left meanwhile: choosing its words would take the keyboard back. */ }} onChange={(e) => { setText(e.target.value); setBad(false); }} onBlur={take}
         onKeyDown={(e) => {
           if (e.key === 'Enter') { e.preventDefault(); take(); if (text !== null && (text.trim() === says || spanRead(text, cal))) e.currentTarget.blur(); }
           else if (e.key === 'Escape' && text !== null) { e.preventDefault(); e.stopPropagation(); setText(says); setBad(false); }

@@ -30,7 +30,7 @@ import { loadViewSettings, saveViewSettings, DETAIL_TOLERANCE, type ViewSettings
 import { loadRecordLength, type RecordLength } from './record-length.ts';
 import { loadBasemap, loadBasemapDetail, type Basemap } from '../render-engine/basemap.ts';
 import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terrain/grid.ts';
-import { loadPaleo, paleoGridAt, ageOf, type PaleoSet } from '../terrain/paleo.ts';
+import { loadPaleo, paleoGridAt, ageOf, planetAgeOf, type PaleoSet } from '../terrain/paleo.ts';
 import { planetKey, type PlanetParams } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
 import { simMapCover, simWholeCover } from './mapcolour-sim.ts';
@@ -109,7 +109,6 @@ export type Mode = 'world' | 'present';
 export type DialogName =
   | 'add-cities'
   | 'add-countries'
-  | 'border-shifts'
   | 'branches'
   | 'calendar'
   | 'data-export'
@@ -300,6 +299,12 @@ export class AppStore {
   branch: string = MAIN_BRANCH;
   /** An engine for each timeline looked at (the one viewed, a shot's, the other side of a comparison), kept while the project is open. */
   private engines = new Map<string, Engine>();
+  /** (D9018) Whose land is seen at a place of the map open (null: nobody's): while borders are on their way there, as the last picture has it; else as the record says. */
+  ownerSeen(lon: number, lat: number, layerId: string = this.layerId): string | null {
+    if (!this.engine || !layerId) return null;
+    const seen = this.renderer.ownerShown(this.engine, this.spaceId, layerId, lon, lat, this.historyPlay.on ? undefined : this.time);
+    return seen !== undefined ? seen : this.engine.valueAtPoint(this.spaceId, layerId, lonLatToVec(lon, lat), this.time);
+  }
   /** History as a timeline has it (a branch that no longer exists: the main timeline). */
   engineFor(branch: string | undefined | null): Engine {
     const w = this.world;
@@ -874,8 +879,6 @@ export class AppStore {
   pickOrigin: string | null = null;
   /** (D9005, border moves) The border under the pointer in History (its change), and the box open at a border clicked. See border-move-ui.ts. */
   borderMove: { hover: string | null; box: { ids: string[]; x: number; y: number; at?: [number, number]; face?: number } | null } = { hover: null, box: null };
-  /** The change whose border shifts are being generated (D195: the dialog is open on it). */
-  shiftsFor: string | null = null;
   /** A callout (D107) whose place is chosen by the next click on the shot's preview: its overlay id. */
   pickCallout: string | null = null;
   /** What each change recorded into an event does: at once, or spreading for how long, and how (D86; kept on this computer). */
@@ -1620,7 +1623,7 @@ export class AppStore {
       const sel = patch.selection;
       let owner: string | null = null;
       if (sel.kind === 'entity') { const e = this.world?.get('entity', sel.id); if (e && (e.type_id === 'polity' || e.type_id === 'faction')) owner = e.id; }
-      else if (sel.kind === 'point' && this.engine && this.layerId) owner = this.engine.valueAtPoint(this.spaceId, this.layerId, lonLatToVec(sel.lon, sel.lat), this.time);
+      else if (sel.kind === 'point') owner = this.ownerSeen(sel.lon, sel.lat);
       if (owner) patch = { ...patch, paintValue: owner };
     }
     // (D578, history-33) A territory tool picked up with nobody in Give to: the country last given land to.
@@ -1662,7 +1665,7 @@ export class AppStore {
       return;
     }
     const m: Message = {
-      id, text, kind, count: 1, at: Date.now(), stay: o.stay ?? (kind === 'error' || !!win), ms: o.while ? WAIT_MOST : readingMs(text, !!action), ...(win ? { win } : {}), ...(o.while ? { holds: o.while } : {}),
+      id, text, kind, count: 1, at: Date.now(), stay: o.stay ?? (kind === 'error' || !!win), ms: o.while && !o.brief ? WAIT_MOST : readingMs(text, !!action), ...(win ? { win } : {}), ...(o.while ? { holds: o.while } : {}),
       ...(action ? { action } : {}), ...(details ? { details } : {}), ...(o.group ? { group: o.group, parts: [o.part ?? text] } : {}),
     };
     const lead = o.group === 'undo' ? (parts: string[]) => groupText('Undid', parts) : o.group === 'redo' ? (parts: string[]) => groupText('Redid', parts) : undefined;
@@ -1731,7 +1734,7 @@ export class AppStore {
       const relief = def && ageOf(t) < 0.5 ? this.reliefOf(def) : null;
       if (relief?.base) relief.base.evenCells = true; // (D621)
       if (relief?.base) return { grid: relief.base, key: `sim:${sim.key}:paleo:0.0000:relief:${this.reliefKeyOf(def!)}${relief.lakes ? ':lakes' : ''}` };
-      const at = paleoGridAt(sim.set, ageOf(t));
+      const at = paleoGridAt(sim.set, planetAgeOf(t));
       at.grid.evenCells = true; // (D621)
       return { grid: at.grid, key: `sim:${sim.key}:${at.key}` };
     }
@@ -3415,7 +3418,9 @@ export class AppStore {
         p.seen = new Set(engine.conflicts.map(key));
         if (fresh.length) {
           const c = fresh[0], other = c.otherEventId ? this.world?.get('event', c.otherEventId) : undefined;
-          this.toast(other ? `This change clashes with ${quotedOnce(other.name)}: see History Health.` : `This change made a problem in History Health: ${c.message}`, 'info', { label: 'Show', run: () => this.set({ dialog: 'health' }) });
+          this.toast(other ? `This change clashes with ${quotedOnce(other.name)}: see History Health.` : `This change made a problem in History Health: ${c.message}`, 'info', { label: 'Show', run: () => this.set({ dialog: 'health' }) },
+            // (D693) Undone or mended meanwhile: nothing left to say.
+            { brief: true, while: () => this.engine === engine && engine.conflicts.some((x) => key(x) === key(c)) });
         }
         const evs = this.problemEventMap(), evChanged = [...evs.keys()].join() !== [...(p.events?.keys() ?? [])].join();
         p.revision = engine.revision; p.count = count; p.events = evs;

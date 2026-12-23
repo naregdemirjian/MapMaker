@@ -86,6 +86,9 @@ export const rightMoved = (): boolean => !!right && right.moved >= RIGHT_SLOP;
 /** (D691) A menu asked for by a press over what the right button moves, waiting until the button is let go. */
 let held: MouseEvent | null = null;
 const MOVES = 'canvas, .story-line';
+/** (D693) Where a press moves, chooses or draws: a drag begun there never marks the words it passes, on its cards or in the panels beside it. */
+const WORKS = 'canvas, .story-line, .tl-rows, .ht', WRITTEN = 'input, textarea, [contenteditable]';
+let works = false;
 
 if (typeof window !== 'undefined') {
   window.addEventListener('keydown', (e) => { if (e.key === 'Control') ctrlDown = true; }, true);
@@ -96,6 +99,12 @@ if (typeof window !== 'undefined') {
     if (!right || !(e.buttons & 2)) return;
     right.moved = Math.max(right.moved, Math.hypot(e.clientX - right.x, e.clientY - right.y));
   }, true);
+  window.addEventListener('pointerdown', (e) => { works = e.target instanceof Element && !!e.target.closest(WORKS) && !e.target.closest(WRITTEN); }, true);
+  for (const k of ['pointerup', 'pointercancel'] as const) window.addEventListener(k, () => { works = false; }, true);
+  document.addEventListener('selectstart', (e) => {
+    const t = e.target as Node | null, el = t instanceof Element ? t : t?.parentElement;
+    if (works && !el?.closest(WRITTEN)) e.preventDefault();
+  });
   // (On Windows the menu's event comes as the button is let go: after a drag, it is swallowed here, before any view. On a
   // Mac and on Linux it comes with the press, before it is known whether the view is to be moved: over a view it is kept
   // back, D691, and comes as the button is let go, unless the view was moved.)
