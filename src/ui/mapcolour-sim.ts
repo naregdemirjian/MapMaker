@@ -34,10 +34,10 @@ export async function simMapCover(def: PlanetDefinition, opts: { frame?: number;
   return { ...base, pixels: climateMapColours(base.pixels, temp, rain, ice, def.life.vegetation !== 'none', wetAir(rain, base.width, base.height)) };
 }
 
-/** The same at every picture of its history, youngest first (for exports); `key` names them. */
-export async function simMapCovers(def: PlanetDefinition, ages: number[], opts: { signal?: AbortSignal } = {}): Promise<CoverSet> {
+/** The same at every picture of its history, youngest first (for exports); `key` names them. (D693: of those in `only`, where given.) */
+export async function simMapCovers(def: PlanetDefinition, ages: number[], opts: { signal?: AbortSignal; only?: readonly boolean[] } = {}): Promise<CoverSet> {
   const key = `sim-mapcolour:${keyOf({ def, params: simParams(def) })}`;
-  const covers = await Promise.all(ages.map(async (_, i) => ({ ...(await simMapCover(def, { frame: simCoverFrame(i, ages.length), signal: opts.signal })), key: `${key}:${i}` })));
+  const covers = await Promise.all(ages.map(async (_, i) => (opts.only && !opts.only[i] ? null : { ...(await simMapCover(def, { frame: simCoverFrame(i, ages.length), signal: opts.signal })), key: `${key}:${i}` })));
   return { ages, covers, key };
 }
 

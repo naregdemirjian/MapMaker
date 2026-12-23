@@ -79,7 +79,7 @@ import { settingsOf, shotsInOrder } from '../shot-actions.ts';
 import { nameOfThing } from '../things.ts';
 import { PlacePage } from './PlacePage.tsx';
 import { BeforeAfter, EventsByChapter, Flows, HeldBy, KeyMaps, LandChanged, LandGraph, lightOf, Line, NearHere, plusMinus, ShotLines, shotsSeeing, WhoIsIn } from './PageParts.tsx';
-import { endAfter } from '../../domain/event-types.ts';
+import { endAfter, lengthIn, lengthNow, type LengthSaid, type LengthUnit } from '../../domain/event-types.ts';
 import { Icon } from '../components/Icon.tsx';
 import { asRow } from '../rows.ts';
 
@@ -668,16 +668,26 @@ function OverSeaOption({ id }: { id: string }) {
   );
 }
 
-/** (D521, timeline-86) 'Lasts [n] [days / months / years]': the end set from the start. */
-function LastsField({ start, onEnd }: { start: Instant; onEnd: (t: Instant) => void }) {
-  const [n, setN] = useState('');
-  const [unit, setUnit] = useState<'day' | 'month' | 'year'>('year');
-  const apply = (v: string, u = unit) => { const k = Number(v); if (k > 0 && Number.isFinite(k)) onEnd(endAfter(start, { n: Math.round(k), unit: u })); };
+/**
+ * (D521, timeline-86) 'Lasts [n] [days / months / years]': the end set from the start. (D693) It says how long it lasts now,
+ * grey where that is no whole number; another unit says the same in it, or, right after a number was written here, that many of it.
+ */
+function LastsField({ start, end, onEnd }: { start: Instant; end: Instant | null; onEnd: (t: Instant) => void }) {
+  const [text, setText] = useState<string | null>(null), [unit, setUnit] = useState<LengthUnit | null>(null), [made, setMade] = useState<LengthSaid | null>(null);
+  const now = unit ? lengthIn(start, end, unit) : lengthNow(start, end), as = unit ?? now?.unit ?? 'year', mine = !!made && !!end && compare(endAfter(start, made), end) === 0;
+  const apply = (v: string, u = as) => {
+    const n = Math.round(Number(v));
+    setText(null);
+    if (!(n > 0) || !Number.isFinite(n) || (now && !now.about && now.n === n && now.unit === u)) return;
+    setUnit(u); setMade({ n, unit: u }); onEnd(endAfter(start, { n, unit: u }));
+  };
   return (
-    <label className="lasts-field">Or lasts
+    <label className="lasts-field">Lasts
       <span className="row-inline">
-        <input type="number" min={1} value={n} placeholder="—" onChange={(e) => setN(e.target.value)} onBlur={() => apply(n)} onKeyDown={(e) => { if (e.key === 'Enter') apply(n); }} data-testid="event-lasts-n" />
-        <select value={unit} onChange={(e) => { const u = e.target.value as 'day' | 'month' | 'year'; setUnit(u); if (n) apply(n, u); }} data-testid="event-lasts-unit">
+        <input type="number" min={1} className={now?.about && text === null ? 'about' : undefined} value={text ?? (now ? String(now.n) : '')} placeholder="—" title={now?.about ? 'About so long' : undefined}
+          onChange={(e) => { if ((e.nativeEvent as InputEvent).inputType) setText(e.target.value); else apply(e.target.value); }} onBlur={() => { if (text !== null) apply(text); }}
+          onKeyDown={(e) => { if (text === null) return; if (e.key === 'Enter') apply(text); else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setText(null); } }} data-testid="event-lasts-n" />
+        <select value={as} onChange={(e) => { const u = e.target.value as LengthUnit; if (mine) apply(String(made!.n), u); else setUnit(u); }} data-testid="event-lasts-unit">
           <option value="day">days</option><option value="month">months</option><option value="year">years</option>
         </select>
       </span>
@@ -991,7 +1001,7 @@ function EventPanel({ id }: { id: string }) {
         <label>Starts<DateField value={start} onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
         <label>Ends<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>
         {/* (D521, timeline-86) Or how long it lasts: its end set from its start. */}
-        <LastsField start={start} onEnd={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} />
+        <LastsField key={`lasts-${id}`} start={start} end={end} onEnd={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} />
         </>}
         {/* (D518, timeline-27) In the order the timeline uses them: name, type, dates, groups; the rest after. */}
         {w.all('event_group').length > 0 && <EventGroupTags key={id} eventId={id} />}

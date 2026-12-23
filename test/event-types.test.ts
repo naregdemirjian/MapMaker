@@ -90,3 +90,20 @@ test('deleting types: their events become plain events; undone; "Event" and the 
   assert.deepEqual(types.typeSettings(copy.get('event_type', siege)), types.typeSettings(w.get('event_type', siege)));
   assert.equal(types.typeSettings(copy.get('event_type', siege)).spread, 'fade');
 });
+
+test('how long an event lasts, in the unit that says it whole, else about (D693)', () => {
+  const now = (a: ReturnType<typeof Y>, b: ReturnType<typeof Y>) => { const l = types.lengthNow(a, b); return l && `${l.about ? 'about ' : ''}${l.n} ${l.unit}`; };
+  assert.equal(now(Y(1236), Y(1244)), '8 year');
+  assert.equal(now(Y(1236, 3, 1), Y(1236, 10, 1)), '7 month');
+  assert.equal(now(Y(1240, 11, 1), Y(1240, 12, 6)), '35 day');
+  assert.equal(now(Y(2031, 1, 10), Y(2031, 9, 2)), 'about 8 month');
+  assert.equal(now(Y(1236), Y(1243, 12, 31)), 'about 8 year');
+  assert.equal(now(Y(2031, 1, 31), Y(2031, 2, 28)), '1 month', 'the last day of February');
+  assert.equal(now(Y(1236), Y(1236)), null);
+  const day = Y(1945, 8, 6);
+  assert.equal(now(day, { day: day.day, ms: 5_400_000 }), null, 'hours');
+  // The same in another unit; every whole one ends just there again.
+  assert.deepEqual(types.lengthIn(Y(1236), Y(1238), 'month'), { n: 24, unit: 'month' });
+  assert.deepEqual(types.lengthIn(Y(1236), Y(1238), 'day'), { n: 731, unit: 'day' });
+  for (const [a, b] of [[Y(-263), Y(-145)], [Y(1999, 12, 31), Y(2000, 2, 29)], [Y(-66_000_000), Y(-60_000_000)]]) { const l = types.lengthNow(a, b)!; assert.ok(!l.about); assert.deepEqual(types.endAfter(a, l), b); }
+});

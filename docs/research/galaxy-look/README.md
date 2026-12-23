@@ -77,7 +77,8 @@ Two leads, tried once each: `lead_walls.py`, `lead_flow.py`. `close-tries.diff`:
 `zoom=2.17 tx=-0.5 ty=-8.3 half=5`; 80 s a view, 2 to 4 minutes close in) · `make8.py` the gas: the net of dust, its thin sheet, the bar's lanes · `stars8.py` the one catalogue of stars · `light8.py` the old light by
 rules · `sky8.py` the sky behind · `tone9.py` the developing by our own four statements (`tone8.py`: the one before, `own=0`) · `turn8.py` eight frames of a turn · `blind8.py`, `blind9.py` the judges' sets · `sheets8.py` the
 sheets. Needs `GLX_OUT`, `GLX_PHOTOS` and `PYTHONPATH=kit5`. To measure: `bands7.py` (the finest contrast), `measure7.py`; `three8.py`
-and `cheap8.py`: the picture from four numbers a cell in place of the volume, with ever fewer steps a ray (`LOG.md` section 13).
+and `cheap8.py`: the picture from four numbers a cell in place of the volume, with ever fewer steps a ray; **`flat8.py`: the same, the pink clouds with a height
+of their own (the way for the app)**; `close8.py`: close in, one sheet of gas against two; `pinklaw.py`: how the pink's light is shared among its clouds (`LOG.md` sections 12 and 13).
 
 ## Round 3's second kit (`kit4/`)
 

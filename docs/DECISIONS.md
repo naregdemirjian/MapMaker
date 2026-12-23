@@ -61,6 +61,41 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D693. The long browser test brought up to date, and the faults of the app it found
+
+**Files of other areas touched:** `terrain/paleo.ts`, `export-driver.ts`, `planet-engine.ts`, `mapcolour-sim.ts` (which pictures of a
+planet's history are asked for); the terrain tool's row, a layer's page, the event types' window; one question for the test in
+`disaster-draw.ts`.
+- **Why.** `e2e/workflows.e2e.ts` walks through the whole app as a user would, in some 155 steps. After the tidy-up, Plan, the
+  workflow and the timeline about twenty of its first forty failed. Each failure was settled: the test behind the app, or the
+  app wrong. No step was left out or made weaker.
+- **The app was wrong; mended:**
+  - The first chapter made folded away "Unsorted", and with it every other event; events of a hidden chapter stood as if shown.
+  - Part of a new event's name landed in the timeline's box of years, which took the keyboard back after it was left.
+  - A box drawn or an event dragged on the Timeline marked the words of its cards and of the panels beside it blue
+    (`src/ui/gestures.ts`: a press that moves, chooses or draws marks no words; in boxes and on pages words are marked as ever).
+  - **An invented planet's centuries.** Its land's name (`paleo:0.0005`) changed every hundred years, so each century passed made
+    shading, coasts and rivers anew: 1.5 seconds here, 20 ms now. Its today reaches back half a million years (`planetAgeOf`),
+    as the date box and its detailed land have it; the Earth through time goes by steps of ten thousand years.
+  - **Pictures and exports of a planet** worked out climate, life and colours at every moment of its history to draw one date,
+    also for the project's own small picture after each opening. Only the moments shown are asked for (`picturesShown`).
+  - The date's plate said "1 January 2000" where the date box says "Today". A map of the nearest stars had a black small
+    picture until one was on it (its stars are read when first wanted, and nobody waited for them).
+  - An event's page never said how long the event lasts: "Lasts" stood empty. The diary's "and 2 more" led nowhere. "This
+    change clashes" stayed after the clash was undone. In the event types' window "at once" was cut, the rows were loose.
+  - The terrain tool's last button stood alone on a second line at 1,600 pixels; the map's menu button covered a second row of
+    options; a layer's ticks were out of line.
+- **The test was behind:** names of buttons; the smaller map of the new arrangement (places by a border, tiles' zoom, patches
+  sampled); the journal read before a step was written; one move for each piece of land (D9003); danger zones off at first
+  (D13007); the Terrain view that the Terrain tool leaves on (D530); the Cast by date; rows out of view not in the page; the
+  years stepping along when the right column opens over the event chosen.
+- **How to run it in parts:** `MAPMAKER_E2E_FROM="<a step's first words>"`, `MAPMAKER_E2E_ALSO="<steps it needs, by |>"`,
+  `MAPMAKER_E2E_KEEP_GOING=1`. Most steps need: A second, Alternative versions, Annexation, A fade over, Chapters (event, Zooming in
+  the, Drawing flow, Border pen, A character, A unit, A city, Recording into, Split and, "Areas, lines", Relationships, A shot framed;
+  from "Groups' looks (D237)" on also Working with many. Past a failed step others fail that need it: settle the first one first.
+- **Checked:** type check; every step passed on the built app, the file run in parts; the new tests of an event's length, of a
+  planet's age and of the pictures shown. The galaxy step alone takes 45 minutes on a computer without a graphics card.
+
 ### D692. History's timeline drawn like the Timeline page (stage 8 of the timeline, the last)
 
 **Files of other areas touched:** `src/ui/timeline/` (the Timeline page: counts, small marks, the date's plate, on both alike);

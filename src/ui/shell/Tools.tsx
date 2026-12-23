@@ -415,7 +415,7 @@ function SculptToolOptions() {
         </label>
       )}
       {/* (mapstudio-54) "At every date" rather than "the base world". (mapstudio-19: the brush's help is in its hover hint; one help line, the status line's.) */}
-      <label className="inline" title="A change at every date holds whatever date is viewed; a dated change holds from the date viewed on">Changes
+      <label className="inline shrinks" title="A change at every date holds whatever date is viewed; a dated change holds from the date viewed on">Changes
         <select value={b.dated ? 'dated' : 'base'} onChange={(e) => set({ dated: e.target.value === 'dated' })} data-testid="sculpt-when">
           <option value="base">at every date</option>
           <option value="dated">from {fmt(s.time)} on</option>

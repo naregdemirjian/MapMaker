@@ -711,6 +711,9 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .record-banner .rec-early { display: flex; align-items: center; gap: 8px; color: var(--danger-text); }
 .record-banner .muted-red { color: var(--danger-text); flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toolbar select { max-width: 170px; }
+/* (D693) A choice that gives way before the last button of its row is sent to a line of its own. */
+.toolbar.sub > label.inline.shrinks { flex: 1 1 130px; max-width: max-content; min-width: 0; }
+.toolbar.sub > label.inline.shrinks > select { flex: 0 1 auto; min-width: 0; }
 /* Numbers in a tool's options are short: they keep the row to one line where they can. (As specific
    as the rule above that makes inputs in labels full width.) */
 .toolbar.sub label.inline > input[type=number]:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]) { width: 72px; display: inline-block; margin-top: 0; }
@@ -1092,8 +1095,10 @@ label.indent { margin-left: 24px; }
 .row-inline select { flex: 1; min-width: 0; }
 .type-table { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; max-height: 52vh; overflow-y: auto; }
 .modal.types { width: min(940px, 96vw); max-width: 96vw; }
-.type-row { display: grid; grid-template-columns: 52px minmax(100px, 1fr) minmax(150px, 1.4fr) 150px 44px 118px; gap: 8px; align-items: center; }
-.type-row.head { font-weight: 600; font-size: 11px; color: var(--muted, var(--muted)); }
+.type-row { display: grid; grid-template-columns: 52px minmax(100px, 1fr) minmax(150px, 1.4fr) 162px 44px 118px; gap: 8px; align-items: center; }
+.type-table:not(.compact) .type-row > label { margin: 0; }
+.type-table:not(.compact) .type-row > label > select { margin: 0; vertical-align: top; }
+.type-row.head { font-weight: 600; font-size: 11px; color: var(--muted); }
 /* The Timeline studio's own panels (D241): narrow, so each type and branch takes two lines. */
 .type-table.compact { max-height: none; overflow: visible; }
 .type-table.compact .type-row { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "color name count" "spread spread spread" "length length length" "actions actions actions"; padding: 4px 0; border-bottom: 1px solid var(--line); }
@@ -1189,7 +1194,7 @@ label.indent { margin-left: 24px; }
 .type-length { display: flex; gap: 4px; }
 .type-spread, .type-lasts { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .type-table.compact .type-lasts { flex-direction: row; align-items: center; gap: 8px; }
-.type-length input { width: 66px; }
+.type-length input { width: 78px; }
 .type-length select { flex: 1; min-width: 0; }
 .type-actions { align-items: center; } .type-actions > button { margin: 0; vertical-align: middle; } /* (dialogs-156, D556) Copy and Delete on one line */
 .type-actions { display: flex; gap: 4px; }
@@ -1529,7 +1534,7 @@ p.small { font-size: 11px; }
 .solar-row-moons { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0; }
 .solar-row-planet { display: flex; flex-direction: column; gap: 2px; min-width: 110px; }
 /* A galaxy's render (D434): its progress, and the panel that starts it. */
-.galaxy-bar { position: absolute; top: 10px; left: 10px; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: calc(100% - 290px); min-width: 150px; }
+.galaxy-bar { position: absolute; top: calc(10px + var(--options-over, 0px)); left: 10px; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: calc(100% - 290px); min-width: 150px; }
 .galaxy-bar .seg button:not(.on), .galaxy-render-button:not(.on) { background: var(--over); white-space: nowrap; }
 /* (space-88) Drawn like the other buttons: no standing blue border that looks chosen. */
 .galaxy-rendering { display: inline-flex; align-items: center; gap: 8px; background: var(--panel2); border: 1px solid var(--accent); padding: 4px 8px; border-radius: 3px; color: var(--text); font-size: 12px; white-space: nowrap; }
@@ -2263,11 +2268,11 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .ground-year { display: flex; align-items: center; gap: 4px; justify-content: space-between; font-size: 12px; }
 /* (D495) A quiet map: the picture alone, and its own choices behind one faint ☰ in its top-left corner, shown clearly
    only under the pointer; what it holds opens over the page, so a small map does not cut it off. */
-.quiet-menu { position: absolute; top: 8px; left: 8px; z-index: 6; }
+.quiet-menu { position: absolute; top: calc(8px + var(--options-over, 0px)); left: 8px; z-index: 6; }
 .quiet-menu ~ .galaxy-bar { left: 40px; }
 /* (shell-44, space-18) A map of space's find, folded to a magnifier beside the ☰ (clear of the drawers on the right),
    opening to its box when clicked or typed in. */
-.map-wrap > .space-find.folded { top: 8px; left: 38px; right: auto; width: 260px; pointer-events: none; }
+.map-wrap > .space-find.folded { top: calc(8px + var(--options-over, 0px)); left: 38px; right: auto; width: 260px; pointer-events: none; }
 .map-wrap > .space-find.folded > * { pointer-events: auto; }
 .space-find.folded:not(:focus-within):not(.has-text) input { width: 28px; height: 22px; padding: 0; color: transparent; cursor: pointer; background: var(--over-soft); opacity: 0.7; }
 .space-find.folded:not(:focus-within):not(.has-text) input::placeholder { color: transparent; }
@@ -2516,6 +2521,7 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (D521, scale-18) A map's long name in the Maps list ends in '…'. */
 .map-row-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lasts-field input[type=number] { width: 70px; }
+.lasts-field input.about:not(:focus) { color: var(--muted); }
 .shot-no { margin-right: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* (D527 to D529) Presentation: Shots and Export */
@@ -2608,6 +2614,7 @@ textarea.name-box { width: 100%; resize: none; font: inherit; line-height: 18px;
 .layer-option .coast-border-label { display: block; margin-top: 4px; }
 .layer-option .coast-border-label > select { display: block; width: 100%; margin-top: 4px; }
 .layer-option > label.check { display: flex; justify-content: flex-start; }
+.prop-group .layer-option { padding: 0; font-size: 13px; }
 .variation { display: flex; gap: 4px; align-items: center; } .variation > input { flex: 1 1 auto; min-width: 0; }
 /* (D533, looks-31) The Text tool's words typed right on the map. */
 .type-on-map { position: absolute; z-index: 5; transform: translate(-2px, -50%); min-width: 180px; font-size: 15px; background: var(--over); border: 1px dashed var(--accent2); color: var(--on-accent); padding: 4px 8px; }

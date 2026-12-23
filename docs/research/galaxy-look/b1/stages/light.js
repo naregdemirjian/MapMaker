@@ -1,0 +1,7 @@
+// E, the smooth lights, from the kit's own plan of them (lplan.bin), against light.bin; the haze and the thin hydrogen from its clusters and its gas picture, against haze.bin (its unit: 1/108.7 Suns a square parsec) and thin.bin (1/45.3).
+const M = await B.json('meta.json'), L = await B.json('light.json'), { gl, card, MAKE, SETTINGS } = B, s = SETTINGS.settings6(SETTINGS.MILKY_WAY_6), n = MAKE.LIGHT; s.lot = M.K.seed; s.dust.clear = 0;
+const plan = card.pic(1024, 1024, gl.RGBA16F, true, await B.bin('lplan.bin')), out = card.pic(n, n, gl.RGBA16F, true), t1 = await B.run([MAKE.lightJob(card, s, plan, out, 1)]); await B.save('my-light8.bin', B.read(out, 4));
+const g = await B.sheets(M), gas = card.pic(M.N, M.N, gl.RGBA16F, true, await B.bin('final.bin')), c = await B.clusters(M), at = (i) => ({ x: c.c[i * 5], y: c.c[i * 5 + 1], mass: c.c[i * 5 + 3], age: c.c[i * 5 + 4] }), born = MAKE.bornAYear(s, c.n, at);
+let w; const haze = card.pic(n, n, gl.RGBA16F, true), t2 = await B.run(MAKE.hazeJobs(card, s, g.more, gas, { ...c, young: c.n }, born, L.deep[2], haze, 1, (v) => { w = v; }));
+const a = B.read(haze, 2), x = new Float32Array(n * n), y = new Float32Array(n * n); for (let i = 0; i < n * n; i++) { x[i] = a[i * 2] / 108.72; y[i] = a[i * 2 + 1] / 45.3; } await B.save('my-haze.bin', x); await B.save('my-thin.bin', y);
+return { t1, t2, born, kitBorn: L.born, glow: w.glow / 45.3, kitGlow: L.pink_k, shares: B.LAWS.clusterLight(L.deep[2]), held: card.most / 1e6 };

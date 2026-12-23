@@ -3,6 +3,47 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3009 (23 December 2026): look 6, step 1: the app's own code makes a galaxy as the study did; nothing a user sees has changed
+
+**Why.** Step 1 of the building plan (D3008): the *making*, from a design to the pictures a photograph is taken of. A port, not a new trial.
+
+**What** (`src/space/galaxy6-*.ts`; tests `galaxy6-lots`, `galaxy6-making`). *The foundation* (`foundation`, `courses`, `flow`, `fields`, `settings`): plain TypeScript, 1,024 cells a side, 4 s in one go, for a worker; from the default
+Milky Way's layout (b), kept as data (`milky-way`), or from a studio design with the app's own arm courses (`plan`: `milkyWayPlan`, `studioPlan`). *The graphics card* (`card`, `glsl`, `make`): 38 million parcels of gas, the diffuse gas, the sheet in
+space, the glow, the gas of nine older ages, the smooth lights, the haze, the clouds' widths, the gas above the layer. *The births* (`births`, `lots`) on the processor, by cell and age: a dial moved a little moves few clusters. *All in
+slices* (`Making6.paint(ms, unit)`, as D900's) and handed over as `Made6` (`making`): the plan's table.
+
+**Proof.** Each stage fed with the kit's own input, against the kit's own output (`docs/research/galaxy-look/b1/README.md`): the gas alike 0.9992 (the mark 0.999), in space 1.0000, smooth lights 1.0000. Then the whole, from our own foundation,
+photographed by the kit's camera: `b1-beside-the-accepted.jpg` (six pairs; whole ones `b1-milky-way-*`, `b1-two-arms`, `b1-fleecy`, `b1-lens`, `b1-ragged`). **By my eye the same galaxies in kind, light, colour and dust; no judge asked.** The kit's last
+camera takes it too (`b1-*-by-the-last-camera.jpg`).
+
+**Measured** (test browser, no graphics card): a galaxy 73 to 77 s (the kit 200 to 270), its gas 35 of them, that of the older ages 16; 340 slices, the longest 0.9 s; 147 MB held, 247 with the gas above the layer; the Milky Way 971,000 clusters, 2.5 Suns
+born a year. A real card's time is not known.
+
+**Where it differs from the kit, and why.** (1) Every lot is `hsh`'s, not numpy's: knots, short arms and swirls lie elsewhere. (2) Studio galaxies have the app's own arms, since star systems ride on them; they begin nearer the middle, so there is two to
+three times the kit's young light at 2 to 4 units from it (two arms, fleecy). (3) The glow's strength goes by the kind of galaxy (the kit measured it on each). (4) The haze holds the *expected* light of the stars drawn. (5) Births
+read the fine gas itself (the kit made a first one only for them); the star birth dial counts as a factor on the kind's own births. (6) The bulge of kinds from 7 on has Sersic's n = 1. (7) The clouds near the light are cleared of dust once, in the picture.
+
+**Faults found in the kit** (left there): `hole_r` and `bar_lane` each serve two things under one name, so the gas hole in the middle never showed, and a galaxy without a bar has faint bar lanes; both kept, as the accepted pictures have them. `cheap8` and
+`flat8` lose more than half of hydrogen's thin glow in small galaxies (the ragged one's dim red outskirts); told to step 2.
+
+**Not sure of**: the lot of the default Milky Way (7; one short bright piece of arm below the middle: to be chosen by eye in step 4); whether 3,072 cells of gas are more than the eye needs; the young light near the middle of studio galaxies, above.
+Places are left for the other dials (step 6); nothing is built for them.
+
+## D3008 (23 December 2026): the building plan for the new look; its base tested in the app's own graphics
+
+**Why.** Round 7 closed the study (D3007): the look is found, but lives in a Python kit that takes five minutes a galaxy. The user's wish is the look *in the app*, for the Milky Way and
+for every galaxy of their own, with nothing lost.
+
+**What.** `docs/research/galaxy-look/PLAN.md`, written anew: how a galaxy is made (foundation on the processor, fine gas and lights on the graphics card, births keyed by cell and age),
+what a made galaxy holds (four pictures and a list), how it is photographed, where it sits in the app's engine ("look 6" beside looks 4 and 5 until every dial is served), every dial and part,
+eight steps with what each must show to pass. Settled in it: the long lens for galaxy maps; the default Milky Way's arms kept as data (the layout the user chose); a mark for it in the
+project, none meaning today's arms; no more trials in the kit.
+
+**Measured.** `kit5/card/`: the kit's carrying of the gas written as a program for the browser's graphics (WebGL2), from the same foundation and flows: 16.8 million parcels, ten sizes, 2,048
+cells a side. 6.2 s in the test browser without a graphics card (the kit 14.5 s on the same four cores); the same gas in all; cells alike 0.9993; half numbers as good as full ones; by eye the same.
+
+**Not known.** Times on a real graphics card; how long Direct3D takes to prepare the program; whether the draft is quick enough to follow a dial.
+
 ## D3007 (23 December 2026): the new look, round 7: one galaxy, made once and photographed from any side, as the app opens it, close in, and of every kind; every number now by a rule of our own; nothing built
 
 **Result first** (`docs/research/galaxy-look/r7-1-milky-way.jpg`, `r7-2-kinds.jpg`, `r7-3-close.jpg`): from above, aslant as the app opens it, and from the side the new Milky Way reads to my eye as one photographed galaxy,
