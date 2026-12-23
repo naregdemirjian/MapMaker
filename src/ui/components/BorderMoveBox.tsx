@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { compare, diffMs, addMs, toStore, type Instant } from '../../core-time/index.ts';
 import { spanWords } from '../../domain/border-arrival.ts';
-import { moveInfo, movesNow, gainers, closeMoveBox, openMoveBox, playMove, setArrival } from '../border-move-ui.ts';
+import { moveInfo, movesNow, gainers, closeMoveBox, openMoveBox, openMapMoves, playMove, setArrival } from '../border-move-ui.ts';
 import { ArrivalRows, MoveNotes } from './ArrivalChoice.tsx';
 import { describeEffect, changeOwners, aboutKm2 } from './ChangePanel.tsx';
 import { fmt } from '../inputs.tsx';
@@ -60,6 +60,7 @@ export function BorderMoveBox() {
       {one && <button disabled={!lasts && never} onClick={() => { playMove(ids[0]); }} data-testid="move-play">Play this move{!lasts && never && <span className="menu-why">It is set to happen at once: it never moves.</span>}</button>}
       {one && <button onClick={() => { store.set({ selection: { kind: 'change', id: ids[0] }, multi: null }); closeMoveBox(); }} data-testid="move-more" title="Its panel: how it moves (a front, an expansion, a dissolve, a fade), where it starts, its border shifts">How it moves, where it starts…</button>}
       {box.at && <button onClick={() => { const at = box.at!; closeMoveBox(); store.set({ selection: { kind: 'point', lon: at[0], lat: at[1] }, multi: null }); }} data-testid="move-place" title="What a click here did before: who holds this place, in Properties">Choose the place clicked instead</button>}
+      <button onClick={openMapMoves} data-testid="move-map" title="How borders move while History plays, what waits for what, and lengths you set: the switches of the whole map">For the whole map…</button>
       {one && <MoveNotes id={ids[0]} row />}
     </div>
   );
@@ -101,7 +102,7 @@ export function MovingStrip() {
   };
   return (
     <div className="moving-strip" data-testid="moving-strip" onPointerDown={(e) => e.stopPropagation()}>
-      <div className="moving-head"><b>Moving on {fmt(s.time)}</b> <span className="muted">each border under way, from the day it sets off to the day it arrives; drag an end to change it</span></div>
+      <div className="moving-head"><b>Moving on {fmt(s.time)}</b> <span className="muted">each border under way, from the day it sets off to the day it arrives; drag an end to change it</span><button className="link moving-map" onClick={openMapMoves} data-testid="moving-map" title="The switches of the whole map: how borders move while History plays, what waits for what, lengths you set">For the whole map…</button></div>
       <div className="moving-rows">
         <div className="moving-name muted" />
         <div className="moving-axis" ref={axis}>

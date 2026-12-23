@@ -41,11 +41,25 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   giant star the night's glow is nearly black at True as the eye sees it (× 8 reads, and the camera "Everything
   visible" shows it whole, white to deep red); molten rock's mirror glint of its star is not drawn (step 9). The
   parent's to place: the globe opens in "Your map", lit by a lamp, where a hot planet is painted hot but does not
-  glow until "Photo" is chosen (D1010); cold airless planets are olive (D1009); in Map Studio's satellite colours
+  glow until "Photo" is chosen (D1010; mended, D1013); cold airless planets are olive (D1009; mended, D1015); in Map Studio's satellite colours
   (D4003) a lava world is a pale desert with nothing molten, on the map and in "Your map" ("Photo" is the same in
   either colours). For step 3's first Windows check: read how long each kind of world's drawing takes there
   ("prepared by the card", D1010). **Next: step 3 (clouds and air).**
 - 22 December 2026: an own planet's globe opens where its flat map stood, or at a saved view, as the Earth's (D1011).
+- 22 December 2026: **the map on the globe follows the date** and every change made on it (D1012; the fault the Borders
+  area found). While History plays, borders move on the globe as on the flat map, by the Borders area's own routine
+  (D1016).
+- 22 December 2026: **an own planet with nothing drawn on its map opens in "Photo" where its ground may glow or it has no
+  air**, any other in "Your map" until its clouds make the photograph as rich (the control room's sheet of seven:
+  `docs/research/control-room/globe-opens.jpg`), and "Shown as" is kept by map (D1013); **a globe never shows another planet while its own is made**: a plain ball meanwhile (D1014; the Earth on a
+  user's planet, seen by Map Studio, was the card's first seconds with a new kind of world). To be read at the next Windows
+  check: that the ball stands there on Direct3D.
+- 22 December 2026: **worlds without air are grey rock on the globe**, not olive, and a quick barren moon has no blue air
+  (D1015); the rule of D1013 made whole (colours and Plan's notes count too), seen to open by day also from a place in
+  the night.
+- 22 December 2026, evening: **step 3 (clouds and air) waits for the area's main session** (stopped until Thursday
+  24 December, 08:00 UTC), as the user was told by the control room. Until then step 2's session mends open points of the
+  globe's own and prepares step 3 without building it.
 
 ## What the user asked for
 

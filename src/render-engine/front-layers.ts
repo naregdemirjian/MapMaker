@@ -12,6 +12,8 @@
 // Only a move whose length is part of the history and kept (set by hand, the switch on) can be found under way by a
 // later change: every other move has arrived when its follower sets off (D9002). So the work here starts from the
 // engine's short list of those (`handMoves`), and a picture without one is not touched at all.
+// (D9008) With "each arrives before the next sets off" switched off, any change can be: the clock says which changes
+// move (`MoveClock.full`), and they are gone through in time order, so that every move is known before the next leans on it.
 import { type Engine, type Assignment, type CompiledTransition, type FaceState } from '../temporal-engine/engine.ts';
 import { type Instant, compare } from '../core-time/index.ts';
 import { inTurn } from '../domain/border-moves.ts';
@@ -34,6 +36,9 @@ export interface Held { a: Assignment; move: Move; k: number; /** The change who
  */
 export type LayerNote = { effectId: string; note: 'over' | 'again' | 'waits long' | 'overrules'; by?: string };
 
+/** (D9008) A move of a picture in which every change takes its full time: `k` times that when it waits for the front of `by`. */
+interface FullMove { a: Assignment; move: Move; k: number; by: string; at: { from: number; len: number } | null }
+
 export interface LayerEnv {
   moves: Moves;
   clock: MoveClock;
@@ -53,6 +58,52 @@ export class Layers {
   private info = new Map<string, { until: Instant | null; held: Held[] }>();
 
   heldOf = (moveId: string): number | undefined => this.held.get(moveId)?.k;
+
+  // ---- (D9008) land recorded again for its owner at the same moment
+  private past = 0;
+  private pastAt: Instant | null = null;
+  /** Of the changes another was recorded over at the same moment, those that may be under way at an instant (the ones over by an earlier picture are not asked again). */
+  *recordedOver(moves: Moves, clock: MoveClock, t: Instant): Generator<Assignment> {
+    const list = moves.engine.recordedOver(moves.layerId);
+    if (!list.length) return;
+    if (this.pastAt && compare(t, this.pastAt) < 0) this.past = 0;
+    this.pastAt = t;
+    let all = true;
+    for (let i = this.past; i < list.length && compare(list[i]!.t, t) <= 0; i++) {
+      const p = clock.specOf(list[i]!) ? clock.progressAt(list[i]!, t) : 1;
+      if (p < 1) { all = false; if (p >= 0) yield list[i]!; }
+      else if (all) this.past = i + 1;
+    }
+  }
+
+  // ---- (D9008) every change takes its full time
+  private gone: FullMove[] = [];
+  /** Those of them still on their way when the next one looked at sets off. */
+  private live: FullMove[] = [];
+  private next = 0;
+  /** The moves under way at the picture's place on its clock (`t`: its date, for those that go by history's own dates). Gone through as far as is asked for, each once. */
+  fullAt(env: LayerEnv, t: Instant): FullMove[] {
+    const { moves, clock } = env, full = clock.full!, now = full.now;
+    for (; this.next < full.changes.length; this.next++) {
+      const a = full.changes[this.next]!, at = full.at(a);
+      if (at ? at.from > now + 1e-6 : compare(a.t, t) > 0) break;
+      const spec = clock.specOf(a);
+      if (!spec || !inTurn(spec.inTurn)) continue;
+      const border = spec.style === 'border' && a.value !== null;
+      this.live = this.live.filter((g) => (g.at && at ? g.at.from + g.k * g.at.len > at.from : clock.progressAt(g.a, a.t) / g.k < 1));
+      // (The same owner's fronts still on their way when it sets off: where one of them is beside it, it may have to wait for it.)
+      const before = border ? this.live.filter((g) => same(g.a.value, a.value) && compare(g.a.t, a.t) < 0) : [];
+      const land = new Set(before.flatMap((g) => g.move.faces));
+      for (const move of border ? moves.piecesOf(a) : [moves.moveAt(a, -1, false)]) {
+        if (!move || !move.faces.length) continue;
+        const k = land.size && moves.beside(move, land) ? env.stretchOf(move, a, spec) : 1, by = k > 1 ? before[before.length - 1]!.a.effectId : '';
+        if (k > 1) this.held.set(move.id, { a, move, k, by });
+        const g: FullMove = { a, move, k, by, at };
+        this.gone.push(g); this.live.push(g);
+      }
+    }
+    return this.gone.filter((g) => (g.at ? g.at.from <= now + 1e-6 && now < g.at.from + g.k * g.at.len : compare(g.a.t, t) <= 0 && clock.progressAt(g.a, t) / g.k < 1));
+  }
 
   private covered = new Map<string, number[]>();
   /** The parcels of a change's land for one gainer whose latest change, in a stretch of time, is another one. Mostly none. */
@@ -133,7 +184,7 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
   const { moves, clock } = env, { engine, spaceId, layerId } = moves;
   const plain = { states, changing, sig, notes: [] as LayerNote[] };
   const hands = engine.handMoves(layerId);
-  if (!hands.length && !changing.length) return plain;
+  if (!hands.length && !changing.length && !clock.full && !engine.recordedOver(layerId).length) return plain;
   let out: Map<number, FaceState> | null = null, added: number[] | null = null;
   const done = new Set<number>(), notes: LayerNote[] = [], noted = new Set<string>();
   const h: [number, number] = [0x811c9dc5, 0x9e3779b9];
@@ -143,7 +194,7 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
   const underWay = (a: Assignment, f: number): { spec: CompiledTransition; p: number; move: string; k: number } | null => {
     const spec = clock.specOf(a);
     if (!spec) return null;
-    const raw = clock.progressAt(a, t);
+    const raw = clock.now ? clock.now(a) : clock.progressAt(a, t);
     const fresh = inTurn(spec.inTurn);
     const m = fresh ? moves.moveAt(a, f, spec.style === 'border') : undefined;
     const k = (m && L.held.get(m.id)?.k) || 1;
@@ -186,6 +237,12 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
     hash(h, `${f}:${list.map((e) => e.move).join('>')};`);
     n++;
   };
+  if (clock.full) {
+    // (D9008) Every change takes its full time: all the land of every move under way.
+    for (const g of L.fullAt(env, t)) { if (g.k > 1) note(g.a.effectId, 'waits long', g.by); for (const f of g.move.faces) cover(f); }
+    if (!out) return notes.length ? { ...plain, notes } : plain;
+    return { states: out, changing: added ? [...changing, ...(added as number[])] : changing, sig: `${sig}|L:${n}.${h[0]}.${h[1]}`, notes };
+  }
   // Land of a move under way that a later record covers (recorded again for its owner, or taken by another).
   const stretch = engine.stretchOf(t);
   let last: Assignment | null = null;
@@ -195,6 +252,10 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
     last = a;
     if (!inTurn(st!.transition.spec.inTurn)) continue;
     for (const f2 of L.coveredOf(moves, stretch, a, states)) cover(f2);
+  }
+  // (D9008) Land recorded again for its owner at the same moment: the first record's move shows there.
+  for (const A of L.recordedOver(moves, clock, t)) {
+    if (inTurn(clock.specOf(A)!.inTurn)) for (const f of moves.moveAt(A, -1, false)?.faces ?? []) if (states.get(f)?.assignment?.effectId !== A.effectId) cover(f);
   }
   for (const A of hands) {
     if (compare(A.t, t) > 0) break;

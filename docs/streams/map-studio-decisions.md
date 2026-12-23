@@ -3,6 +3,43 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4018. A look on its way: the map keeps the one it had (22 December 2026)
+
+**Why.** Seen while looking at D4017. On choosing the satellite colours the map fell back to its heights' tints: 1.3 s on
+the Earth, 1.8 to 2.7 s on a planet (here, without a graphics card). And a planet opened shows those tints until its
+colours are worked out, 4 to 7 s here: green lowlands on a dead world at −61 °C too, in the app's own look as well.
+
+**What.** `coverMeanwhile` (`src/ui/store.ts`): while the look chosen is made, the flat map shows the other of the two
+looks from space, where that is made already; nothing is started for it. Not the globe: it would make its pictures twice.
+`tintsMeanwhile` (`src/ui/mapcolour-source.ts`): a simulated world with nothing green on it is tinted meanwhile by the
+app's own palettes for such worlds (frozen over: ice; baked dry: volcanic; dead: desert with seas, moon without). A test
+goes over all the app's kinds of worlds. Other areas' files: `src/ui/store.ts`, `src/ui/components/MapView.tsx`.
+
+**Seen** in the app, every drawing noted: between the two looks none without either any more, on the Earth and on a
+planet; the dead world opens grey, the frozen one white (`pictures/planets-2/sheet-opening.jpg`).
+
+**Left.** The wait itself: a planet's climate is worked out again at each opening. An Earth-like one opens in the tints.
+
+### D4017. Satellite colours: a pole that never thaws is white on a world with open sea (22 December 2026)
+
+**Why.** The control room (D12003): planet 11's pole was bare brown inside a white ring. D4015's thinning did it (no snow
+under 5 mm a year, all of it from 15): 3 to 9 mm fall there, 28 °C below freezing, 5 below in the warmest month.
+
+**Measured.** The Earth's own land under the planets' climate gets under 15 mm on 62 % of the ground that never thaws,
+and the real one is white there: the thinning was wrong on every world with open sea. The worlds it was made for have none.
+The whole planet's fall in a year tells them apart: 0 mm (Mars-like), 7 (frozen over, six seeds: 6.7 to 7.4), 45 to 68 on
+worlds lit on one side alone (six seeds), 760 and more on the others.
+
+**What** (`wetAir`, `src/terrain/mapcolour.ts`). The thinning holds where the whole planet's fall is under 10 mm and is
+gone from 40 up: close in, from afar and in the history alike. A test has planet 11's own numbers.
+
+**Seen** in the app, before and now (`pictures/planets-2/sheet-pole.jpg`): both planets' poles white; the rest of their
+land, the frozen, the Mars-like and the one-sided world the same to the last point.
+
+**Left.** The app's own look has the same brown pole (seen): by the planet's own law ground with under 5 mm a year is bare
+(D261, `src/planet/life/kind.ts`). The same mend would fit there, but it is a planet's stage and its version: for the
+Planets area.
+
 ### D4016. Satellite colours: a world of bare rock keeps its own (22 December 2026)
 
 **Why.** The Globe area's note: in these colours a lava world was "a pale desert with nothing molten". So were the
@@ -31,7 +68,7 @@ and rain, and the planets' rule run over its land (`kit/planet-bench.ts`).
 - **The snow line** counts the snow that dry air takes back unmelted, and the snow high ranges catch beyond the land
   they stand in; smooth high ground catches less. Set on real mountains (a test: Tibet, Peru, the Khumbu, the Alps
   within 350 m). Polar land whose warmest month stays below freezing keeps its snow: it was bare beside a white sea.
-  Thin under 15 mm of fall a year, none under 5 (the planet's own amount, D261): cold worlds without snowfall were white.
+  Thin under 15 mm of fall a year, none under 5 (the planet's own amount, D261; D4017: only on worlds without open sea).
 - **The snow's edge** is a line on the heights, as sharp as the cells; in a dry land lower in hollows, higher on
   ridges (wind) and thin at first. No halo: rock and meadow by height only where plants grow below.
 - **Its shapes**: a soft shadow in the hollows, as the Earth's richer relief has (D359) and a planet's drawing not.

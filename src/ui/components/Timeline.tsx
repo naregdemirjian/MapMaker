@@ -19,6 +19,7 @@ import { Chips, FindEvent, FilterThere, useFound } from '../timeline/Head.tsx';
 import { StoryTime } from '../timeline/StoryTime.tsx';
 import { openMenu } from './ContextMenu.tsx';
 import { Icon } from './Icon.tsx';
+import { playWayItems } from './BorderMovesGroup.tsx';
 import { StoryLine, storyZoom, storyFoldAll, storyFit } from './StoryLine.tsx';
 
 /**
@@ -233,6 +234,7 @@ export function HistoryPlayControls({ folded }: { folded?: boolean } = {}) {
       ...(i < 0 ? [] : [{ label: 'Other speeds…', testId: 'history-speed-more', run: () => { const r = (ev: MouseEvent) => openMenu(ev, HISTORY_SPEEDS.map((x) => ({ label: x.label, checked: x.yps === store.historyPlay.yearsPerSecond, testId: `history-speed-${x.yps}`, run: () => store.set({ historyPlay: { ...store.historyPlay, yearsPerSecond: x.yps }, speedChosen: true }) })), 'Speed'); r(e.nativeEvent); } }]),
       'divider',
       { label: 'Play in a loop', checked: p.loop, testId: 'history-loop', run: () => s.set({ historyPlay: { ...store.historyPlay, loop: !store.historyPlay.loop } }) },
+      ...playWayItems(), // (D9008, border moves)
     ]);
     return <>{play}<button className="small tb-play-more" onClick={open} aria-haspopup="menu" title={`Speed: ${speed?.label ?? `${p.yearsPerSecond} years a second`}${p.loop ? ' · in a loop' : ''}`} data-testid="history-play-more">{p.loop && <Icon name="again" size={12} />}<Icon name="down" size={12} /></button></>;
   }

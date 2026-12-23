@@ -6,6 +6,7 @@ import { Arrangement, type IdSource, type KernelTable, type KernelRow } from '..
 import {
   TABLES, TABLE_NAMES, MAIN_BRANCH, type RowDiff, type TableName, type Rows, type AnyRow, type MapSpaceRow, type BranchRow, rowKey, invertDiffs, withDefaults,
 } from './schema.ts';
+import { movesWorkedOutAnew } from '../domain/border-settings.ts';
 
 export type Snapshot = { [K in TableName]?: Rows[K][] };
 
@@ -197,6 +198,8 @@ export class World {
       const a = d.before as BranchRow | null, b = d.after as BranchRow | null;
       if (!a || !b || a.parent_id !== b.parent_id || a.from_day !== b.from_day || a.from_ms !== b.from_ms) this.noteHistory(d.table, d.before, d.after);
     }
+    // (D9008) A map's word on its border moves switched: when each arrives is worked out again, at once.
+    else if (d.table === 'map_space' && movesWorkedOutAnew((d.before as MapSpaceRow).settings, (d.after as MapSpaceRow).settings)) this.noteHistory(d.table, d.before, d.after);
     if (d.table === 'map_space') {
       const sp = (d.after ?? d.before) as MapSpaceRow;
       if (!d.after) this.arrangements.delete(sp.id);

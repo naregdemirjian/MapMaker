@@ -2,9 +2,10 @@
 // A shot maps screen time (frames) to historical time through its time-remap keys, and to a camera
 // through its camera keys. Shot data lives in the `sequence` table, apart from the world data.
 import { graphicStyleOf, drawPanel, writeText, animState, lineProgress, accentInset, ANIMS_IN, ANIMS_OUT, type GraphicStyle, type AnimIn, type AnimOut } from './graphic-style.ts';
-import { type Instant, type Calendar, lerp, fromJSONValue, toJSONValue, gregorian, compare, diffMs, MONTHS as MONTH_NAMES, instant, MS_PER_DAY, type Precision } from '../core-time/index.ts';
+import { type Instant, type Calendar, addMs, lerp, fromJSONValue, toJSONValue, gregorian, compare, diffMs, MONTHS as MONTH_NAMES, instant, MS_PER_DAY, type Precision } from '../core-time/index.ts';
 import { type Camera, interpolateCamera, tiltOf, in3D, nearnessOf, depthPart, MAX_TILT } from '../render-engine/camera.ts';
 import { fillStatistics, type Statistic } from './statistics.ts';
+import { standingFrames, STANDS_AT, type StandingFrames } from './film-standing.ts';
 import type { CueAnchor, ShotEffects, FocusEffect, CalloutEffect } from '../render-engine/star-shot.ts';
 import type { PassName } from '../render-engine/map-renderer.ts';
 import type { LookValues } from '../star-look/fields.ts';
@@ -109,7 +110,12 @@ export function textBoxState(shot: ShotSettings, box: TextBox, frame: number, t:
     return { enter: k(secs - from), exit: to === null ? 1 : k(to - secs) };
   }
   const from = fromJSONValue(box.timing.from), to = box.timing.to ? fromJSONValue(box.timing.to) : null;
-  if (compare(t, from) < 0 || (to && compare(t, to) > 0)) return null;
+  // (D9008) By the date the film says: a text from its first date is there while it stands on it, one until its last date stays to the end.
+  const says = dateSaid(shot, t), ends = shot.standing ? shot.frames - 1 : 0;
+  if (compare(says, from) < 0 || (to && compare(says, to) > 0)) return null;
+  if (ends && (compare(from, dateAt(shot, 0)) === 0 || (to && compare(to, dateAt(shot, ends)) === 0))) {
+    return { enter: k(compare(from, dateAt(shot, 0)) === 0 ? frame / shot.fps : screenSecondsSince(shot, frame, from)), exit: !to ? 1 : k(compare(to, dateAt(shot, ends)) === 0 ? (ends - frame) / shot.fps : -screenSecondsSince(shot, frame, to)) };
+  }
   // (Seconds of the shot since history reached its start, and until it reaches its end.)
   return { enter: k(screenSecondsSince(shot, frame, from)), exit: to ? k(-screenSecondsSince(shot, frame, to)) : 1 };
 }
@@ -166,6 +172,10 @@ export interface ShotSettings {
   exportDir?: string | null;
   /** What to export (pass names, see export-driver.ts); absent: everything combined ('all') only. */
   exportPasses?: string[];
+  /** (D9008, border moves) The film stands on its first date before it moves on, and on its last at the end; absent: neither. */
+  standing?: import('./film-standing.ts').Standing;
+  /** (D9008) A film of the whole history or of a chapter: the length the software gave it (seconds). Of another length, the length is the user's. */
+  madeSeconds?: number;
   /** How border changes animate in this shot (absent: as recorded). */
   transitions?: ShotTransitions;
   /** The 'current events' box (absent: not shown). See events-box.ts. */
@@ -269,6 +279,13 @@ export interface ShotTransitions {
    * a half behind the dates and caught up by the last frame; 'dates', each exactly on its date. Absent: flow.
    */
   fast?: 'flow' | 'dates';
+  /**
+   * (D9008, with `inTurn`) "Each change arrives before the next one sets off" switched off: every change takes its full
+   * time, and the next step waits at the border. Absent: on.
+   */
+  full?: boolean;
+  /** (D9008) A film made before the overhaul and switched over by hand: how it showed its changes before (it can be switched back). */
+  switched?: 'recorded' | 'all';
   /** The moving front line of advancing fronts and expansions; its colour 'auto': the new owner's, lightened. */
   front: { show: boolean; color: string; width: number; glow: number; /** (D7003) Broken into dashes or dots. */ dash?: 'solid' | 'dashed' | 'dotted'; /** (D7003) The glow round the line; absent: as the line. */ glowColor?: string; /** (D7004) The country's border along a whole line; absent: drawn. */ border?: boolean };
   /** The look chosen (D137): a preset's id, or 'custom' once any part is changed by hand. */
@@ -367,13 +384,29 @@ export function shotProgress(a: { t: Instant; end: Instant }, t: Instant, o: { t
  * shot starts (that change is over).
  */
 export function screenSecondsSince(shot: ShotSettings, frame: number, t0: Instant): number {
+  return (frame - frameShowing(shot, t0)) / shot.fps;
+}
+/** The frame (and part of one) that shows an instant; before the shot starts −Infinity, after its end Infinity. */
+function frameShowing(shot: ShotSettings, t0: Instant): number {
   const last = shot.frames - 1;
   const cmp = (f: number) => { const x = timeAt(shot, f); return x.day !== t0.day ? x.day - t0.day : x.ms - t0.ms; };
-  if (cmp(0) > 0) return Infinity;
-  if (cmp(last) < 0) return -Infinity;
+  if (cmp(0) > 0) return -Infinity;
+  if (cmp(last) < 0) return Infinity;
   let lo = 0, hi = last;
   for (let i = 0; i < 40 && hi - lo > 1e-4; i++) { const mid = (lo + hi) / 2; if (cmp(mid) < 0) lo = mid; else hi = mid; }
-  return (frame - hi) / shot.fps;
+  return hi;
+}
+const clocks = new Map<string, WeakMap<Instant, number>>();
+/**
+ * (D9008) The same for a picture of a film, which asks it of every change of the history: where each instant falls is
+ * looked for once and kept (by the film's clock, `key`: all that says when it shows what), not anew for every frame.
+ */
+export function filmClock(shot: ShotSettings): { key: string; since: (frame: number) => (t0: Instant) => number } {
+  const key = `${shot.fps}|${shot.frames}|${JSON.stringify(shot.time)}${shot.standing ? `|${shot.standing.before}|${shot.standing.after}` : ''}`;
+  let at = clocks.get(key);
+  if (!at) { if (clocks.size >= 12) clocks.delete(clocks.keys().next().value!); clocks.set(key, (at = new WeakMap())); }
+  const places = at;
+  return { key, since: (frame) => (t0) => { let f = places.get(t0); if (f === undefined) places.set(t0, (f = frameShowing(shot, t0))); return (frame - f) / shot.fps; } };
 }
 
 export const RESOLUTIONS = [
@@ -470,6 +503,32 @@ function glideValue(frames: number[], values: number[], eases: Ease[], i: number
 
 /** Historical instant shown at a frame (the time remap). */
 export function timeAt(shot: ShotSettings, frame: number): Instant {
+  // (D9008) A film that stands at its start and end: its time keys fill what is between.
+  const st = shot.standing ? standingFrames(shot.standing, shot.fps, shot.frames) : null;
+  return st ? standingTimeAt(shot, frame, st) : keyedTimeAt(shot, frame);
+}
+/**
+ * (D9008) While a film stands, its date all but stands: the last moments before its first date, then the first ones
+ * after its last, a second of story a second and never quicker than the film itself goes. What it says is `dateAt`.
+ */
+function standingTimeAt(shot: ShotSettings, frame: number, st: StandingFrames): Instant {
+  const n = shot.frames - 1, inner = n - st.before - st.after;
+  if (frame >= st.before && frame <= n - st.after) return keyedTimeAt(shot, ((frame - st.before) / inner) * n);
+  const first = keyedTimeAt(shot, 0), last = keyedTimeAt(shot, n);
+  if (!Number.isFinite(first.day) || !Number.isFinite(last.day)) return frame < st.before ? first : last;
+  const own = diffMs(first, last) / (inner / shot.fps), rate = own > 0 ? Math.min(STANDS_AT, own) : STANDS_AT;
+  const by = (f: number) => Math.round((f / shot.fps) * rate);
+  return frame < st.before ? addMs(first, -by(st.before - frame)) : addMs(last, by(frame - (n - st.after)));
+}
+/** (D9008) The date a film says when it shows a moment: while it stands, its first or its last date. */
+export function dateSaid(shot: ShotSettings, t: Instant): Instant {
+  if (!shot.standing) return t;
+  const n = shot.frames - 1, a = keyedTimeAt(shot, 0), b = keyedTimeAt(shot, n);
+  return compare(a, b) > 0 ? t : compare(t, a) < 0 ? a : compare(t, b) > 0 ? b : t;
+}
+/** The date a film says at a frame. */
+export const dateAt = (shot: ShotSettings, frame: number): Instant => dateSaid(shot, timeAt(shot, frame));
+function keyedTimeAt(shot: ShotSettings, frame: number): Instant {
   const keys = sorted(shot.time);
   const { i, raw } = segmentOf(keys, frame);
   const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)];
@@ -733,7 +792,7 @@ const showsMemo = new WeakMap<Calendar, Map<string, DateShows>>();
 export function dateShows(shot: ShotSettings, p: Precision, cal: Calendar): DateShows {
   let memo = showsMemo.get(cal);
   if (!memo) showsMemo.set(cal, (memo = new Map()));
-  const key = JSON.stringify([shot.time, shot.frames, p]);
+  const key = JSON.stringify([shot.time, shot.frames, p, shot.standing, shot.fps]);
   let out = memo.get(key);
   if (out) return out;
   const months = new Set<string>();
@@ -741,7 +800,7 @@ export function dateShows(shot: ShotSettings, p: Precision, cal: Calendar): Date
   const names = MONTH_NAMES.join('|'), re = new RegExp(`\\b(?:${names})\\b`, 'g'), day = new RegExp(`\\d{2}(?=\\s+(?:${names})\\b)`);
   const n = Math.min(60, Math.max(1, shot.frames - 1));
   for (let i = 0; i <= n; i++) {
-    const text = cal.format(timeAt(shot, Math.round((i / n) * (shot.frames - 1))), p);
+    const text = cal.format(dateAt(shot, Math.round((i / n) * (shot.frames - 1))), p);
     for (const m of text.match(re) ?? []) months.add(m);
     if (day.test(text)) two = true;
   }
@@ -755,7 +814,7 @@ export function dateShows(shot: ShotSettings, p: Precision, cal: Calendar): Date
 /** `full` (D506, present-4): every text that is on at the frame drawn fully, not part way in or out (while editing). */
 export function overlaysAt(shot: ShotSettings, frame: number, t: Instant, cal: Calendar = gregorian, stats: Statistic[] = [], full = false): OverlayDraw[] {
   // ({date}, then each statistic's {name}, D171.)
-  const write = (text: string, p: Precision) => fillStatistics(text.replace(/\{date\}/g, cal.format(t, p)), stats, t);
+  const says = dateSaid(shot, t), write = (text: string, p: Precision) => fillStatistics(text.replace(/\{date\}/g, cal.format(says, p)), stats, says);
   const out: OverlayDraw[] = [];
   for (const o of shot.overlays) {
     if (o.box) {

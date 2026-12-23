@@ -6,6 +6,7 @@ import { GroupFilter } from '../components/EventGroups.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { HistoryPlayControls } from '../components/Timeline.tsx';
+import { playWayItems } from '../components/BorderMovesGroup.tsx';
 import { eventFilterSet, filterKey, fitWords, fitYears } from '../chapter.ts';
 import { eventsHere } from '../events-here.ts';
 import { nameMatches } from '../name-match.ts';
@@ -55,7 +56,7 @@ export function Chips() {
 
 export interface HeadStrip { open: boolean; short: boolean; toggle: () => void }
 /** The ☰: the rare choices. */
-function more(strip: HeadStrip, zoom: (f: number) => void): MenuItem[] {
+function more(strip: HeadStrip, zoom: (f: number) => void, full: boolean): MenuItem[] {
   // (What a narrow bar has no room for is here.)
   const branches = store.world!.rows('branch').length > 0, bar = document.querySelector('.tl-head.full'), gone = (what: string) => !!bar && ((bar.querySelector(what) as HTMLElement | null)?.offsetWidth ?? 0) < 24;
   const folded: MenuItem[] = [
@@ -72,6 +73,7 @@ function more(strip: HeadStrip, zoom: (f: number) => void): MenuItem[] {
     'divider',
     { label: 'Show the strip of changes', checked: strip.open, disabled: strip.short && !strip.open, why: 'Drag the timeline taller first', testId: 'timeline-strip', run: strip.toggle },
     { label: 'Name the other timelines under it', checked: store.timelineBranchRow, disabled: !branches, why: 'There is only one timeline', testId: 'timeline-branch-row', run: () => store.setTimelineDisplay({ branchRow: !store.timelineBranchRow }) },
+    ...(full ? [] : playWayItems()), // (D9008, border moves: where Play has no ▾ of its own)
   ];
 }
 
@@ -88,7 +90,7 @@ export function Head({ full, head, views, events, span, found, only, setOnly, zo
     <button className="small icon-only" onClick={() => zoom(1 / 1.6)} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in"><Icon name="plus" /></button>
   </span>;
   const toChosen = chosen.length > 0 && <button className="small" onClick={() => store.zoomTimelineTo(chosen)} title="The events chosen in view (F)" data-testid="timeline-zoom-chosen">To chosen</button>;
-  const rarer = <button className={`icon-only small plan-hide tl-more ${s.timelineRipple || !s.timelineSnap ? 'lit' : ''}`} onClick={(e) => openMenu(e, more(strip, zoom), 'The timeline')} aria-haspopup="menu" title="Rarer choices: snapping, moving later events, the events' colours, the strip of changes" data-testid="timeline-more"><Icon name="menu" /></button>;
+  const rarer = <button className={`icon-only small plan-hide tl-more ${s.timelineRipple || !s.timelineSnap ? 'lit' : ''}`} onClick={(e) => openMenu(e, more(strip, zoom, full), 'The timeline')} aria-haspopup="menu" title="Rarer choices: snapping, moving later events, the events' colours, the strip of changes" data-testid="timeline-more"><Icon name="menu" /></button>;
   if (full) return (
     <div className="tl-head full" data-testid="timeline-head" data-looks="">
       <HistoryPlayControls folded />

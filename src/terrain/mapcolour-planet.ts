@@ -98,14 +98,14 @@ export function planetMapColours(grid: ElevationGrid, radiusKm: number, climate:
 /**
  * A simulated planet's land in the satellite colours (RGB into the cover's pixels, its alpha kept): from its climate
  * model's pictures of the year's mean temperature (°C), rain and snow (mm a year) and, where there is one, the share
- * of the year that ice and snow lie (0 to 1), all laid like `pixels` (RGBA).
+ * of the year that ice and snow lie (0 to 1), all laid like `pixels` (RGBA). `wet`: how far its air carries water (wetAir).
  */
-export function climateMapColours(pixels: Uint8Array, temp: Float32Array, rain: Float32Array, ice: Float32Array | null, plants = true): Uint8Array {
+export function climateMapColours(pixels: Uint8Array, temp: Float32Array, rain: Float32Array, ice: Float32Array | null, plants = true, wet = 0): Uint8Array {
   const out = pixels.slice(), n = temp.length, land = tableOf(plants ? 'simulated' : 'bare');
   for (let k = 0; k < n; k++) {
     const t = temp[k];
     // (D4015: a cold land where next to nothing falls is bare, as in the planet's own kinds of land.)
-    let snow = coldForSnow(t) * snowCover(rain[k]);
+    let snow = coldForSnow(t) * snowCover(rain[k], wet);
     if (ice) snow = Math.max(snow, ss(ice[k], 0.8, 0.97));
     fromTable(land, t, moistureOf(rain[k], t), snow, out, 4 * k);
   }

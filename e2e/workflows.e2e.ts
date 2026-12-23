@@ -1613,7 +1613,7 @@ try {
     assert.deepEqual(await page.getByTestId('change-span').allInnerTexts(), [
       'Fade, from 1 January 1961 to 1 January 1964 (until the next change recorded)',
       'Fade, from 1 January 1964 to 1 January 1966 (until the next change recorded)',
-      'Fade, from 1 January 1966 to 1 January 1970 (until the next change recorded)',
+      'Fade, from 1 January 1966, until the change that follows on from it (at the latest 1 January 1970)', // (D9002)
     ]);
     // (The third chosen, in Properties: D210.)
     await page.getByTestId('change-row').nth(2).click();
@@ -2140,6 +2140,14 @@ try {
     await shotGroup('Timing');
     await page.getByTestId('shot-seconds').fill('1'); await page.getByTestId('shot-seconds').press('Enter');
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('sequence')[0]?.settings.includes('"frames":25'));
+    // (D9008) A film made now moves every change and stands at its ends, within its length. This step looks at one that
+    // does neither, by the film's own switches: its dates evenly over all of its frames.
+    for (const end of ['before', 'after']) { await page.getByTestId(`shot-stands-${end}-auto`).uncheck(); await page.getByTestId(`shot-stands-${end}`).fill('0'); await page.getByTestId(`shot-stands-${end}`).press('Enter'); }
+    await shotGroup('Transitions');
+    await page.getByTestId('transition-mode').selectOption('recorded');
+    await shotGroup('Timing');
+    await page.getByTestId('shot-seconds').fill('1'); await page.getByTestId('shot-seconds').press('Enter');
+    await page.waitForFunction(() => { const st = JSON.parse((window as any).__mapmaker.store.world.all('sequence')[0].settings); return st.frames === 25 && !st.standing && st.transitions.mode === 'recorded'; });
     // Camera: still for the whole shot. Zooming and dragging the preview frames it; a reset gives
     // the whole map; there are no start and end views any more.
     assert.equal(await page.getByTestId('set-start-view').count(), 0, 'no "use this view at the start"');
@@ -5781,7 +5789,7 @@ try {
       const s = (window as any).__mapmaker.store;
       const row = s.world.get('sequence', s.shotId), st = JSON.parse(row.settings);
       const times = s.engine.changeInstants().filter((t: any) => Number.isFinite(t.day));
-      return { name: row.name, from: st.time[0].at[0], to: st.time[st.time.length - 1].at[0], ease: [...new Set(st.time.map((k: any) => k.ease))], mode: st.transitions.mode, frames: st.frames, fps: st.fps, precision: st.overlays.find((o: any) => o.kind === 'date').datePrecision, first: times[0].day, last: times[times.length - 1].day, frame: s.shotFrame };
+      return { name: row.name, from: st.time[0].at[0], to: st.time[st.time.length - 1].at[0], ease: [...new Set(st.time.map((k: any) => k.ease))], mode: st.transitions.mode, frames: st.frames, fps: st.fps, precision: st.overlays.find((o: any) => o.kind === 'date').datePrecision, first: times[0].day, last: times[times.length - 1].day, frame: s.shotFrame, standing: st.standing };
     });
     assert.equal(whole.name, 'Whole history');
     assert.equal(whole.frame, whole.frames - 1, 'opens on its last frame, where the countries stand (D522)');
@@ -5789,7 +5797,12 @@ try {
     assert.ok(whole.to > whole.last && whole.to - whole.last <= Math.max(30, (whole.last - whole.first) * 0.02) + 1, 'to just after the last');
     assert.deepEqual([whole.ease, whole.mode, whole.precision, whole.fps], [['linear'], 'all', 'year', 24]);
     const years = (whole.to - whole.from) / 365.2425;
-    assert.equal(whole.frames, Math.max(2, Math.round(24 * Math.max(10, Math.min(120, years / 8)))), `a second for every eight years (${years.toFixed(0)} years in ${whole.frames} frames)`);
+    // (D9008) The dates as long as ever; the film stands at its ends on top of them, as much as is wanting: a second at
+    // least before the first change and after the last.
+    const before = Math.round(24 * whole.standing.before), after = Math.round(24 * whole.standing.after), dates = whole.frames - before - after;
+    assert.equal(dates, Math.max(2, Math.round(24 * Math.max(10, Math.min(120, years / 8)))), `a second for every eight years (${years.toFixed(0)} years in ${whole.frames} frames, ${before} and ${after} of them standing)`);
+    const frameOf = (day: number) => before + ((day - whole.from) / (whole.to - whole.from)) * (dates - 1);
+    assert.ok(frameOf(whole.first) >= 23 && whole.frames - frameOf(whole.last) >= 24, `the first change at frame ${frameOf(whole.first).toFixed(1)}, the last at ${frameOf(whole.last).toFixed(1)} of ${whole.frames}`);
     await page.getByTestId('undo').click();
     await h.saved();
     await page.getByTestId('studio-history').click();

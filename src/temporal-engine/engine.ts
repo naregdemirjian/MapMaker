@@ -8,6 +8,7 @@ import { branchCuts, seenAt, eventSeen } from './branches.ts';
 import { type Vec3, angle, e7ToVec, lonLatToVec } from '../geo-kernel/vec.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { inTurn, keepsLength, nextFollowing, nextStep, stageArrival, type MoveRecord } from '../domain/border-moves.ts';
+import { borderMovesOf, type BorderMoveSettings } from '../domain/border-settings.ts';
 
 /**
  * How a change animates. border ("Advancing front"): through the land from the border with the new owner's
@@ -586,9 +587,12 @@ export class Engine {
     const set = !!laterBy || (!!spec && ((!!spec.until && Number.isFinite(spec.until[0])) || (!!spec.for && spec.for.n > 0 && Number.isFinite(t.day))));
     // (D9004) New work with the switch "a length I set is never cut short" off: sped up to be done when the change that
     // follows on from it sets off (planStages), as a stage is; its own end is the latest it arrives.
-    const cut = set && inTurn(spec!.inTurn) && !!end && compare(end, t) > 0 && spec!.style !== 'instant' && !keepsLength(spec!.keep, this.keepsLengths(ef.space_id));
-    const byHand = set && !cut;
-    const staged = !!spec && spec.style !== 'instant' && !set && Number.isFinite(t.day) && !!eventEnd(ev) && inTurn(spec.inTurn);
+    // (D9008) With "each arrives before the next sets off" switched off nothing is cut short: a stage takes its event's
+    // whole time, as a length set by hand does, and the next step waits at its border.
+    const m = this.movesOf(ef.space_id), full = !!m.full && !!spec && inTurn(spec.inTurn);
+    const cut = set && !full && inTurn(spec!.inTurn) && !!end && compare(end, t) > 0 && spec!.style !== 'instant' && !keepsLength(spec!.keep, m.keepLengths);
+    const stage = !!spec && spec.style !== 'instant' && !set && Number.isFinite(t.day) && !!eventEnd(ev) && inTurn(spec.inTurn);
+    const byHand = (set && !cut) || (stage && full), staged = stage && !full;
     const lasts = !!end && compare(end, t) > 0;
     const hasTransition = spec && spec.style !== 'instant' && (lasts || staged);
     const compiled: CompiledTransition | null = hasTransition
@@ -1234,23 +1238,19 @@ export class Engine {
   private automaticOf(spaceId: string, layerId: string, a: Assignment, ev: EventRow, spec: TransitionSpec | null): Instant {
     const t = a.t, evEnd = eventEnd(ev);
     if (!Number.isFinite(t.day) || !spec || spec.style === 'instant') return t;
-    const auto = inTurn(spec.inTurn) ? stageArrival(evEnd, this.followerOf(spaceId, layerId, a)) ?? t : evEnd ?? t;
+    const auto = inTurn(spec.inTurn) && !this.movesOf(spaceId).full ? stageArrival(evEnd, this.followerOf(spaceId, layerId, a)) ?? t : evEnd ?? t;
     return compare(auto, t) < 0 ? t : auto;
   }
-  /** (D9004) Each map's word on lengths set by hand, read once for a state of history. */
-  private keeps = new Map<string, boolean | undefined>();
-  private keepsFor = -1;
-  private keepsLengths(spaceId: string | null): boolean | undefined {
-    if (!spaceId) return undefined;
-    if (this.keepsFor !== this.world.historyRevision) { this.keeps.clear(); this.keepsFor = this.world.historyRevision; }
-    if (!this.keeps.has(spaceId)) {
-      let v: boolean | undefined;
-      const row = this.world.get('map_space', spaceId);
-      // (Looked for before it is read whole: a map's settings can be long.)
-      if (row && row.settings.includes('"borderMoves"')) { try { v = (JSON.parse(row.settings) as { borderMoves?: { keepLengths?: boolean } } | null)?.borderMoves?.keepLengths; } catch { v = undefined; } }
-      this.keeps.set(spaceId, v);
-    }
-    return this.keeps.get(spaceId);
+  /** (D9008) Whether a map's changes take their full time each ("each arrives before the next sets off", switched off). */
+  takesFull(spaceId: string): boolean { return !!this.movesOf(spaceId).full; }
+  /** (D9004, D9008) Each map's word on how its borders move, read once for a state of history (a change of it is one: world.ts `applyOne`). */
+  private words = new Map<string, BorderMoveSettings>();
+  private wordsFor = -1;
+  private movesOf(spaceId: string | null): BorderMoveSettings {
+    if (this.wordsFor !== this.world.historyRevision) { this.words.clear(); this.wordsFor = this.world.historyRevision; }
+    let v = this.words.get(spaceId ?? '');
+    if (!v) this.words.set(spaceId ?? '', (v = borderMovesOf(spaceId ? this.world.get('map_space', spaceId) : null)));
+    return v;
   }
   /** For each gainer of each change asked about: when the change that follows on from it sets off. Kept for one state of history. */
   private followers = new Map<string, Instant | null>();
@@ -1425,6 +1425,36 @@ export class Engine {
       }
       list.sort(orderCmp);
       this.hands.set(layerId, list);
+    }
+    return list;
+  }
+
+  private twins = new Map<string, Assignment[]>();
+  private twinsFor = -1;
+  /**
+   * (D9008) The changes of a layer after which another was recorded for the same owner at the same moment. That one may
+   * record their land again: they are then under it from the start, though it takes nothing there. One record for each
+   * gainer of each, in time order.
+   */
+  recordedOver(layerId: string): readonly Assignment[] {
+    this.ensure();
+    if (this.twinsFor !== this.compiledRevision) { this.twins.clear(); this.twinsFor = this.compiledRevision; }
+    let list = this.twins.get(layerId);
+    if (!list) {
+      list = [];
+      const days = new Map<number, Assignment[][]>();
+      for (const [id, as] of this.effectAssignments) {
+        if (!as.length || !Number.isFinite(as[0].t.day) || this.effectLayer.get(id) !== layerId) continue;
+        const got = days.get(as[0].t.day);
+        if (got) got.push(as); else days.set(as[0].t.day, [as]);
+      }
+      for (const changes of days.values()) {
+        if (changes.length < 2) continue;
+        const all = changes.flatMap((as) => as.filter((a, i) => as.findIndex((b) => (b.value ?? '') === (a.value ?? '')) === i)).sort(orderCmp);
+        all.forEach((a, i) => { if (all.some((b, j) => j > i && b.effectId !== a.effectId && compare(a.t, b.t) === 0 && (a.value ?? '') === (b.value ?? ''))) list!.push(a); });
+      }
+      list.sort(orderCmp);
+      this.twins.set(layerId, list);
     }
     return list;
   }

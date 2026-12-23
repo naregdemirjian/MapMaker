@@ -139,6 +139,18 @@ export function cleanLooks(raw: unknown): KeptLook[] {
   return out;
 }
 
+/**
+ * (D1013) How a map's globe is shown as it opens: as was chosen on that map ("Shown as"); else an own planet that glows or
+ * has no air, with nothing drawn on its map yet (`bare`), as photographed; else as was last chosen.
+ */
+export const openingLook = (o: { chosen?: MapLook; last: MapLook; own: boolean; bare: boolean }): MapLook => o.chosen ?? (o.own && o.bare ? 'photo' : o.last);
+/** The looks chosen by map, as kept on this computer: made valid, the newest `KEPT_CHOICES` of them. */
+export function cleanChosen(raw: unknown): Record<string, MapLook> {
+  const known = (v: unknown): v is MapLook => MAP_LOOKS.some((l) => l.id === v);
+  return Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).filter((e): e is [string, MapLook] => known(e[1])).slice(-KEPT_CHOICES));
+}
+const KEPT_CHOICES = 300;
+
 /** Settings as kept (whatever was stored, made valid; the time is not kept: each visit starts now). */
 export function cleanSettings(raw: unknown, now: number): GlobeSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;

@@ -115,7 +115,8 @@ export function buildRegionMap(def: RegionMap, data: RegionData, exec: <T>(fn: (
     time: [{ frame: 0, at: [today.day, today.ms], ease: 'linear' }, { frame: frames - 1, at: [later.day, later.ms], ease: 'linear' }],
     camera: [{ frame: 0, camera: def.camera, ease: 'smooth' }, { frame: frames - 1, camera: def.camera, ease: 'smooth' }],
     overlays: [], layers: [], graticule: false, labels: true, cities: true, transparent: false,
-    transitions: { ...DEFAULT_TRANSITIONS, mode: 'recorded' },
+    // (D9008, border moves) As every new film: what changes on this map later moves in it by itself.
+    transitions: { ...DEFAULT_TRANSITIONS, front: { ...DEFAULT_TRANSITIONS.front }, mode: 'all', inTurn: true }, standing: { before: 0, after: 0, auto: 'both' },
   })) ?? '';
   return { spaceId, layerId, shotId };
 }

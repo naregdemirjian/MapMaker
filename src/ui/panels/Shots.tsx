@@ -6,7 +6,7 @@ import { useStore, store, type MenuItem } from '../store.ts';
 import { fmt } from '../inputs.tsx';
 import { fromStore } from '../../core-time/index.ts';
 import { sayYears } from '../../domain/plan-time.ts';
-import { timeAt, type ShotSettings } from '../../presentation/sequence.ts';
+import { dateAt, type ShotSettings } from '../../presentation/sequence.ts';
 import { calendarOfSpace } from '../../world-model/world-settings.ts';
 import { InlineName, NEW_SHOT_HINT } from '../components/Presentation.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
@@ -86,7 +86,7 @@ export function ShotsPanel() {
           {renaming === x.id
             ? <InlineName value={x.name} onDone={(n) => { setRenaming(null); if (n !== null) renameShot(x.id, n); }} />
             : <span className="row-title shot-row-name">{!said && <span className="shot-no">{x.no}</span>}{x.name} <StatusMark at={statusOf(w, 'shot', x.id)} /></span>}
-          <span className="muted row-more-of" data-testid="shot-row-when">{x.st ? `${sayYears(timeAt(x.st, 0), timeAt(x.st, x.st.frames - 1), cal)} · ${lasts(secondsOf(x))}` : ''}</span>
+          <span className="muted row-more-of" data-testid="shot-row-when">{x.st ? `${sayYears(dateAt(x.st, 0), dateAt(x.st, x.st.frames - 1), cal)} · ${lasts(secondsOf(x))}` : ''}</span>
           {many && <span className="muted row-more-of" data-testid="shot-row-map">{w.get('map_space', x.st?.spaceId ?? '')?.name ?? ''}</span>}
           {/* (present-80) On the Export page, what each was exported. */}
           {exportPage && <span className="muted row-more-of" data-testid="shot-row-exported">{exportedWords(exportedAt(x.id))}</span>}

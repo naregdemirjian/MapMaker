@@ -3,6 +3,116 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1016. While History plays, borders move on the globe as on the flat map (22 December 2026)
+
+**Why.** Left open in D1012: with D9006 a change glides over the flat map while History plays; on the globe it jumped.
+
+**What** (`playMoment`, `globe-map.ts`; `globe-state.ts`; tested). Each picture of the map for the globe is drawn at the
+flat map's own moment of Play, from the Borders area's one routine (`borderPlay`, D9006), asked once a picture as it wants
+to be: the same maps move (those made from now on), the same pace, the move under way finishes after the stop, "Play this
+move" too, none in Plan. Nothing of that area's is changed: its routine is handed the globe's drawing in place of the flat
+map's, to see there what is still on its way. A picture asked for by itself (another look) is of its own moment, and what
+changed while it was drawn follows at once (before, only at the next change).
+
+**Measured** in the test browser. The same moments on both: 5, 18, 35, 55, 74, 90, 99 % of the way at the same dates. A
+map picture for the globe 40 ms with a border on its way, 33 without (software); nothing more is drawn than D1012 does but
+for the seconds after a stop. In the app: played by the player, stopped inside a move, a look chosen inside one, a colour
+changed. Pictures: `docs/research/globe/overhaul/mends/D1016-play.jpg`.
+
+**Known.** Where a picture comes later than half a second after the last (this test browser at the whole window's size), a
+move begins anew at each and is not seen: it jumps, as before. How many a second a real card gives: not measured.
+
+### D1015. A world without air is grey rock on the globe, not olive (22 December 2026)
+
+**Why.** Left open in D1009, and D1013 made it matter: an airless planet now opens in "Photo", where it was olive; under
+the lamp before it was grey. The globe's land colours are fitted to the Earth's soils and plants, which such rock is not.
+
+**What** (`landInPlace`, `airless`, `globe-paint.ts`; tested). Ground without air is as bright as the fit has it, in its
+own hue: wholly without air, by degrees up to Mars's (as `bareRockColour` has the rock's colour). A quick barren moon has no
+air on the globe (it had the Earth's: a blue rim about "no sea, grey plains, craters"). Hot worlds as they were (D1009).
+Kept planets show it too: colours are not kept (D341).
+
+**Checked** in the app, before and now: `docs/research/globe/overhaul/mends/D1015-airless.jpg`. Half a second for the largest
+picture, between frames, these worlds only.
+
+### D1014. Never another planet on a planet's globe while its own is made (22 December 2026)
+
+**Why.** Map Studio (D4010) saw the Earth on a planet's globe for a while; the control room asked for it to be looked at.
+Three causes, each seen in the app:
+- a kind of world shown for the first time waits for the card (D1007), and the picture before stayed on the page: **the
+  Earth, on the user's own planet**, for as long as the card took (a card of 6 s pretended; on Windows some seconds);
+- from one own planet to another, the first stayed until the second was made (5 s in the test browser), then its map's
+  picture lay on the second's ground (5 s more);
+- a planet left while its pictures were being laid was laid on the next one's globe all the same (8 s).
+
+**What.**
+- As a globe opens for another map, what is on it of another goes at once, and what was in the making for it is not laid
+  (`letOthersGo`, `globe-state.ts`).
+- Meanwhile a plain grey ball stands there, as large as the planet, by its own star's light and in its own air (`awaits`),
+  with the line that says what is being made; the camera is placed once, at the start, so nothing jumps.
+- Until the card has the drawing of that kind of world, a ball of a small program of its own (`BALL_FS`, prepared with the
+  shared ones, no pictures): same place, size and side of light. A solar system's planets alike. Where the processor
+  draws, also for the seconds of the first frame.
+
+**Checked** in the test browser: the Earth, a lava world, an Earth-like planet and the Earth again, in "Photo" and "Your
+map"; the second opened at the very moment the first was laid; the pretended slow card with own planets, Mars and Saturn;
+where a globe opens (D1011: over the flat map's place by day and at night, from far, at a saved view). Pictures:
+`docs/research/globe/overhaul/mends/D1014-wait.jpg`. **Not checked:** a real card, Direct3D.
+
+### D1013. An own planet that glows or has no air, with nothing drawn on it, opens as photographed (22 December 2026)
+
+**Why.** Every globe opened in "Your map": the map under a lamp. For an own planet with nothing on it that is its bare
+ground, and a lava world was bright paint that did not glow until "Photo" was chosen (left open in D1010). The control
+room proposed "Photo" for planets that glow; first done for every own planet, hot or not (joined at 1db07919).
+**Taken back the same night but for planets that may glow (`mayGlow`) or have no air** (`photoFirst`, `globe-heat.ts`): the
+control room photographed seven kinds in both looks (`docs/research/control-room/globe-opens.jpg`). With air and no glow the
+photograph is the poorer picture today: no rivers, shallows or relief lines, a third dark, an icy quick planet brown and
+green. To be widened when step 3's clouds make it at least as rich.
+
+**What** (`openingLook`, `globe-state.ts`; tested).
+- The globe of such a planet opens in "Photo" while its map is as it was made (`bareMap`): nothing drawn on it, at no date, in no
+  storyline, not in Plan's notes, and its colours as they came (or as from space). With anything on it, or made an old
+  chart, say, in "Your map", as before. A changed ground or level of the sea leaves it bare: the photograph shows them. The
+  Earth's: as before. (The control room's conditions; the first rule, joined at 1db07919, missed colours and notes.)
+- "Shown as" is kept by map, on this computer, the last 300 (one choice for all maps before). A map without a choice of
+  its own opens as last chosen on any, but for the rule above. Kept the moment it is chosen: before, a page closed within
+  a third of a second lost it.
+- "Reset the look" leaves "Shown as" alone: it is chosen over the globe, not in that panel.
+
+**Known.** Which globes were opened before was never kept: a bare planet opens in "Photo" once more; "Your map" chosen
+there stays. In "Photo" a globe whose flat map stood over the planet's night opens on the whole planet by day (D1011). Plan's
+notes are read when Plan is first opened: a planet with something in the notes alone opens in "Photo" until then. A saved
+view, a film and a shot keep no look of the globe today (read, not tried): they are made in the one chosen. The Planet
+Studio's scorched kind and its hothouse open in "Photo" too: from the settings alone they may glow; by the model they do not
+(196 and 480 °C at most). The hothouse is a white ball in both looks, its map hidden by its air; the scorched one violet in both.
+
+**Checked** in the app: eleven openings over three maps, a look chosen, the page loaded again, a country drawn; coloured as
+an atlas and undone; a planned land in Plan. **Never on a black ball**: an Earth-like, a cold airless and a giant star's
+planet, each opened where it is midnight on the flat map: by day, whole. After the narrowing: nine kinds opened, each as the
+rule says. Pictures: `D1013-opens.jpg` (as they open now), `D1013-look.jpg` (the first rule), `D1013-night.jpg` in
+`docs/research/globe/overhaul/mends/`.
+
+### D1012. The map on the globe follows the date and every change (22 December 2026)
+
+**Why.** Found by the Borders area: the globe drew the Earth's map as it opened and never again. "Play history", under
+the globe itself, moved the date and nothing on the globe; a country's new colour did not show either. Older than this
+area's work (D445); own planets alike.
+
+**What** (`globe-state.ts`, `globe-map.ts`; the rule `mapNext` in `globe-boxes.ts`, tested).
+- Every change of the store is heard: another date, or the map changed, and its pictures are drawn again, one after the
+  other while it goes on changing, each of the newest state. Close in, what is in view comes first, and while the date
+  moves it alone; the rest catches up when it stands. Nothing is drawn while the globe is turned by hand.
+- A picture's drawer is kept and keeps the ground, as a film's frames do. The kept pictures (some 100 MB and more) are let
+  go when the globe leaves the page (`letKeptGo`, one line in the shared `map-renderer.ts`).
+
+**Measured** in the test browser (software), the Mongol example: a picture of the whole world 9.4 s the first time, 30 to
+100 ms while history plays, 0.4 s for another century; close in 2 to 150 ms. The first picture as before (at most 5 of
+255 on the globe). In the app: a date set, history played, a colour changed and undone, another map view and back; an own
+planet's date. Picture: `docs/research/globe/overhaul/mends/D1012-date.jpg`.
+
+**Not done.** Borders on their way (D9006) are not drawn on the globe: a change shows at its date (done: D1016). How many
+pictures a second a real card gives: not measured.
+
 ### D1011. An own planet's globe opens where its map stood, and at a saved view (22 December 2026)
 
 **Why.** Found while joining step 2. The Earth's globe opens over the place its flat map was looking at (planets-12); an

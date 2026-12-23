@@ -14,7 +14,9 @@ import { rasterize } from '../planet/mesh/transfer.ts';
 import { AIRLESS_ROCK, BIOME, BIOME_IDS, bareRockColour, rockColour } from '../planet/life/biomes.ts';
 import { CRUST } from '../planet/tectonics/plates.ts';
 import { GLOW_FROM, noonK, takenAt, type HeatSpec } from '../globe3d/heat.ts';
-import { globeLand } from './globe-paint.ts';
+import type { MapSpaceRow } from '../world-model/schema.ts';
+import { simOf } from '../world-model/world-settings.ts';
+import { airless, globeLand, specOf } from './globe-paint.ts';
 
 /** The size of the heat's pictures by place: the planet's cells are some 2 degrees wide, these 1.4. */
 export const HEAT_W = 256, HEAT_H = 128;
@@ -48,6 +50,16 @@ export function mayGlow(def: PlanetDefinition): boolean {
   const tau = opticalDepth(d, 288), hold = 1 + 0.75 * (tau.co2 + tau.ch4);
   const noon = dayShare(p) > 0 ? noonK({ overheadW: x.insolation * (1 - groundAlbedo(p)), hold }) : 0;
   return Math.max(noon, 1.25 * x.surfaceK) > GLOW_FROM[0];
+}
+
+/**
+ * (D1013) Whether an own planet with nothing drawn on it opens as photographed: where its ground may glow, or it has no
+ * air. Any other is richer today as its own map under a lamp (its rivers, its shallows, its relief, and no clouds in the
+ * photograph yet): to be widened when it is as rich there.
+ */
+export function photoFirst(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind' | 'name'>): boolean {
+  const def = simOf(space);
+  return (!!def && mayGlow(def)) || airless(specOf(space).pressureBar) > 0.9;
 }
 
 /** A stage's product, as the planet's pipeline gives it. */

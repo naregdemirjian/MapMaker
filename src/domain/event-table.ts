@@ -5,7 +5,7 @@ import type { World } from '../world-model/world.ts';
 import type { EventRow } from '../world-model/schema.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { compare, type Calendar, type Instant, fromStore } from '../core-time/index.ts';
-import { timeAt, type ShotSettings } from '../presentation/sequence.ts';
+import { dateAt, type ShotSettings } from '../presentation/sequence.ts';
 
 /** What an event holds: its changes (how many, by kind), who they are about, and how many places of land change hands in it. */
 export interface EventFacts { drawn: number; involves: string[]; changes: Array<[string, number]>; land: number }
@@ -84,7 +84,7 @@ function shotSpans(world: World): Array<[Instant, Instant, string]> {
   for (const sh of world.all('sequence')) {
     const st = parseJSON<ShotSettings | null>(sh.settings, null);
     if (!st || !(st.frames > 0)) continue;
-    const a = timeAt(st, 0), b = timeAt(st, st.frames - 1);
+    const a = dateAt(st, 0), b = dateAt(st, st.frames - 1);
     list.push(compare(a, b) <= 0 ? [a, b, sh.id] : [b, a, sh.id]);
   }
   spans.set(world, { revision, list });

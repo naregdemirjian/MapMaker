@@ -9,8 +9,8 @@ import { hasLand, landAt, type LandLedger, type LandLine } from '../../domain/la
 import { byChapter, eventDates, flowsOf, holdersAt, keyMoments, landChangedIn, landOfEvent, type Holding, type LandFlow } from '../../domain/thing-history.ts';
 import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import * as cmd from '../../domain/commands.ts';
-import type { ChapterSettings } from '../../domain/chapters.ts';
-import { cameraAt, timeAt, type ShotSettings } from '../../presentation/sequence.ts';
+import { chapterSettings, type ChapterSettings } from '../../domain/chapters.ts';
+import { cameraAt, dateAt, timeAt, type ShotSettings } from '../../presentation/sequence.ts';
 import { calendarOfSpace } from '../../world-model/world-settings.ts';
 import { openShot, settingsOf, shotMenu, shotsInOrder } from '../shot-actions.ts';
 import type { EventRow } from '../../world-model/schema.ts';
@@ -219,7 +219,7 @@ export function ShotLines({ list }: { list: ReadonlyArray<{ id: string; name: st
   const s = useStore();
   if (!list.length) return <div className="muted">None yet.</div>;
   return <div className="page-list" data-testid="page-shots"><Some list={list} most={5} line={(x) => (
-    <Line key={x.id} swatch={<Icon name="picture" size={12} className="muted" />} name={x.name} words={x.st ? sayYears(timeAt(x.st, 0), timeAt(x.st, x.st.frames - 1), calendarOfSpace(s.world!.get('map_space', x.st.spaceId))) : ''} title={`${x.name}. Click: opens it in Presentation`} go={() => openShot(x.id)} menu={() => shotMenu(x.id)} testId="page-shot" />
+    <Line key={x.id} swatch={<Icon name="picture" size={12} className="muted" />} name={x.name} words={x.st ? sayYears(dateAt(x.st, 0), dateAt(x.st, x.st.frames - 1), calendarOfSpace(s.world!.get('map_space', x.st.spaceId))) : ''} title={`${x.name}. Click: opens it in Presentation`} go={() => openShot(x.id)} menu={() => shotMenu(x.id)} testId="page-shot" />
   )} /></div>;
 }
 const inView = new Map<string, boolean>();
