@@ -394,7 +394,7 @@ export const PATCH_SCALE = 3;
  * time one place takes to come on (its rise; at least a small share of its growing, so that a front is never a hard
  * line); `gone` how far its leaving has got (0 to 1: fast at first, slower after, done when it has faded).
  */
-export function waysAt(s: FieldSource, age: number): { t: number; grow: number; gone: number } {
+export function waysAt(s: Pick<FieldSource, 'rise' | 'grow' | 'hold' | 'decay'>, age: number): { t: number; grow: number; gone: number } {
   const front = Math.max(s.rise, 0.06 * s.grow);
   const k = age <= s.rise + s.hold ? 1 : s.decay > 0 ? 0.5 ** ((age - s.rise - s.hold) / s.decay) : 0;
   return { t: front > 0 ? age / front : age >= 0 ? 1e6 : -1, grow: front > 0 ? s.grow / front : 0, gone: k >= 1 ? 0 : k < FADED ? 1 : (1 - Math.sqrt(k)) / (1 - Math.sqrt(FADED)) };
@@ -415,6 +415,8 @@ export function waysDrawn(s: FieldSource, age: number): { radius: number; value:
 export const comeShare = (w: { t: number; grow: number }, a: number, by = 1) => smooth01((w.t - w.grow * a) * by);
 /** (D13007) How much sooner the heart of a dressed drought comes on, so that a first pale tint is there within the month. */
 const sooner = (a: number) => 1 + 0.8 * (1 - Math.min(1, a / 0.12));
+/** (D13007) How far the heart of a dressed drought has come on (0 to 1): the first of it that is to be seen. */
+export const heartShare = (s: Pick<FieldSource, 'rise' | 'grow' | 'hold' | 'decay'>, age: number): number => comeShare(waysAt(s, age), 0, sooner(0));
 /** Whether a place has come at all (0 to 1, soon 1): what an outline of where it lies goes by. */
 export const seenShare = (w: { t: number; grow: number }, a: number) => smooth01(8 * (w.t - w.grow * a));
 /** How much of a place is left as the whole leaves (1 to 0), its staying power `g`: gone place by place, and a little paler all over. */

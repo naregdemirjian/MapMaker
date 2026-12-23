@@ -9,7 +9,7 @@
 // (`render-engine/disaster-real.ts` for what plays, `render-engine/disaster-dress.ts` for what spreads over the ground);
 // the tests check it.
 import type { DisasterId, DisasterLook, DisasterPlan } from './disasters.ts';
-import { DEFAULT_SOURCES, type FieldDress, type FieldSource } from './fields.ts';
+import { DEFAULT_SOURCES, heartShare, type FieldDress, type FieldSource } from './fields.ts';
 
 /** The kinds that play in seconds, and those that follow the days. */
 export const SUDDEN: readonly DisasterId[] = ['earthquake', 'volcano', 'meteor', 'accident'];
@@ -202,7 +202,8 @@ export function slowNow(kind: DisasterId, s: Pick<FieldSource, 'radiusKm' | 'gro
   const lives = (grown: number) => left(age, grown + s.hold, Math.max(1e-6, s.decay));
   if (kind === 'wildfire') { const g = Math.max(0.05, s.grow); return { reach: 0.5 * s.radiusKm * clamp(age / g), runs: 1 - smooth((age - g) / (0.15 * g + 1.5)), left: left(age, g + 240, 365) }; }
   if (kind === 'flood') { const v = lives(s.rise); return { reach: 0.6 * s.radiusKm * smooth(age / Math.max(1e-6, s.rise)) * Math.sqrt(v), runs: v, left: v }; }
-  return { reach: s.radiusKm * Math.sqrt(clamp(age / Math.max(1e-6, s.grow))), runs: lives(s.grow), left: lives(s.grow) };
+  // (Land pales long after a drought has come to it: only what is to be seen counts, or from far there is nothing at all in its first weeks.)
+  return { reach: s.radiusKm * Math.sqrt(clamp(age / Math.max(1e-6, s.grow))) * smooth((heartShare(s, age) - 0.12) / 0.3), runs: lives(s.grow), left: lives(s.grow) };
 }
 
 // ---- The conditions of a disaster with a look named (`planDisaster` of `disasters.ts`).
