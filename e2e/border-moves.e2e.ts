@@ -67,6 +67,9 @@ const asBefore = process.argv.includes('--before') || (oldWork && !newWork);
 const OLD = join(here, newWork ? 'border-moves.new-work.json.gz' : 'border-moves.old-work.json.gz');
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
 const worstOf = Number(process.argv.find((a) => a.startsWith('--worst='))?.slice(8) ?? 0);
+// `--strip[=30]`, with `--only`: each scenario chosen, picture after picture (from day `--from=` to `--to=`): strip-<its name>.png.
+const stripN = process.argv.find((a) => a === '--strip' || a.startsWith('--strip=')), numberOf = (name: string): number | undefined => { const a = process.argv.find((x) => x.startsWith(`--${name}=`)); return a ? Number(a.slice(name.length + 3)) : undefined; };
+const strip = stripN ? { n: Number(stripN.slice(8)) || 30, from: numberOf('from'), to: numberOf('to') } : null;
 const lotCount = Number(process.argv.find((a) => a.startsWith('--lot='))?.slice(6) ?? 300);
 // (Step 7's own scenarios have no marks from before it: old work and the pin of new work are asked of the others.)
 let scenarios: Scenario[] = [...named(), ...byLot(20261222, lotCount)].filter((s) => !oldWork || !s.step7);
@@ -98,7 +101,7 @@ try {
     await page.waitForFunction(() => !!(window as any).__mapmaker.store.basemap);
   };
 
-  type Out = { rows: Row[]; sheet: string; seconds: number; film: { changes: number; frames: number; meanMs: number; maxMs: number; underWay: number } | null; dumped?: string[]; old?: Record<string, string[]>; layered?: string[] };
+  type Out = { rows: Row[]; sheet: string; seconds: number; film: { changes: number; frames: number; meanMs: number; maxMs: number; underWay: number } | null; dumped?: string[]; old?: Record<string, string[]>; layered?: string[]; strips?: Array<{ name: string; png: string }> };
   const out: Out = { rows: [], sheet: '', seconds: 0, film: null };
   // The named ones together (the sheet of the worst cases and the film's timing are made in their project), then those by lot, fifty at a time.
   const batches: Scenario[][] = [scenarios.filter((x) => x.kind !== 'By lot')];
@@ -110,7 +113,7 @@ try {
     await project();
     const scenarios = batch;
     if (process.argv.includes('--dump')) await page.evaluate(() => { (window as any).__dump = true; });
-    const got: Out = await page.evaluate(async ({ scenarios, OWNERS, timeFilm, sheet, asBefore, oldWork, noPace, allTime, worstOf }) => {
+    const got: Out = await page.evaluate(async ({ scenarios, OWNERS, strip, timeFilm, sheet, asBefore, oldWork, noPace, allTime, worstOf }) => {
       const m = (window as any).__mapmaker, s = m.store, B = m.bench;
       const started = performance.now();
       const W = 130, H = 60, N = W * H, PX = 10, EDGE = 0.5, DAY = 86400000;
@@ -189,7 +192,7 @@ try {
       const cv = new OffscreenCanvas(W, H), cx = cv.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
       const fills = { ...B.PASS_DEFS.find((d: any) => d.name === 'fills') };
       const passes = new Set(['fills']);
-      interface Pic { own: Uint8Array; raw: Uint8ClampedArray; waits?: boolean; moving?: boolean }
+      interface Pic { own: Uint8Array; raw: Uint8ClampedArray; waits?: boolean; waiting?: Set<string>; moving?: boolean }
       /** Each point's owner (1 and up: the scenario's owners in OWNERS' order; 0 nobody; 255 not told), and its colour with its opacity worked in. */
       let palette: number[] = names.map((_, j) => j);
       const read = (): Pic => {
@@ -394,7 +397,8 @@ try {
             noted(r);
             const pic = read();
             // (D9004) A move that waits long behind a kept length is under way beyond its own recorded end.
-            pic.waits = (r.lastMoveNotes ?? []).some((n: any) => n.note === 'waits long');
+            pic.waiting = new Set((r.lastMoveNotes ?? []).filter((n: any) => n.note === 'waits long').map((n: any) => n.effectId));
+            pic.waits = pic.waiting.size > 0;
             if (allTime) pic.moving = r.movesAt(s.world, engine, spaceId, [layerId], isFilm ? B.timeAt(shot, pos) : instant(b.base + pos), isFilm ? B.transitionOptions(shot, pos) : undefined).length > 0;
             return pic;
           };
@@ -533,9 +537,11 @@ try {
                 const pEnd = pE === null ? null : isFilm ? Math.min(hi, Math.ceil(pE) + 1) : pE + EPS * 1000;
                 if (pEnd !== null) {
                   const pic = at(pEnd), rec = recordAt(dayAt(pEnd));
+                  // (D9010: one that waits behind a longer one still on its way arrives later than its own end.)
+                  const held = (A as any).change >= 0 && !!b.own[(A as any).change]?.effects.some((id) => pic.waiting?.has(id));
                   let el = 0, un = 0;
                   for (let p = 0; p < N; p++) if (A.inner[p] && rec[p] === A.g) { el++; if (pic.own[p] !== 255 && pic.own[p] !== A.g) un++; }
-                  if (el >= 12) judge(3, Math.min(un / (0.03 * el + 0.01), un / 12), un / el, `${label}: ${Math.round((100 * un) / el)}% of ${who}'s move of day ${A.d} (a kept length) not arrived at its own recorded end, day ${endA}`, pi, [pEnd]);
+                  if (el >= 12 && !held) judge(3, Math.min(un / (0.03 * el + 0.01), un / 12), un / el, `${label}: ${Math.round((100 * un) / el)}% of ${who}'s move of day ${A.d} (a kept length) not arrived at its own recorded end, day ${endA}`, pi, [pEnd]);
                 }
               } else if (pB !== null && !(isFilm && pA !== null && pF !== null && pF - pA < 1) && !(A.follower.g === A.g && at(pB).waits)) {
                 // (Not judged, D9004: a move that itself waits behind a kept length when its own owner records the land again: it goes on.)
@@ -851,8 +857,33 @@ try {
         o.font = '11px sans-serif'; o.fillStyle = '#333';
         o.fillText(c.note.slice(0, 96), x0, y0 + FH + 22);
       });
-      const bytes = new Uint8Array(await (await sheetCv.convertToBlob({ type: 'image/png' })).arrayBuffer());
-      let bin = ''; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      const textOf = async (cv: OffscreenCanvas): Promise<string> => {
+        const bytes = new Uint8Array(await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer());
+        let bin = ''; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+        return btoa(bin);
+      };
+      // (`--strip`: each scenario chosen, picture after picture, to look at.)
+      const strips: Array<{ name: string; png: string }> = [];
+      if (strip) for (const b of built) for (const [pi, play] of b.sc.plays.entries()) {
+        const isFilm = play.clock === 'film', first = Math.min(...b.sc.changes.map((q: any) => q.at)), lastEnd = Math.max(...b.sc.changes.map((q: any) => (q.tr?.until ?? (q.tr?.forDays ? q.at + q.tr.forDays : q.at))), ...(b.sc.events ?? []).map((e: any) => e.end ?? 0));
+        const r = new B.MapRenderer(); r.caching = 'off';
+        const view = B.makeView(b.cam, FW, FH), padD = Math.max(3, 2 * (play.dps ?? 1));
+        let shot: any = null, lo = strip.from ?? first - 1, hi = strip.to ?? lastEnd + 0.3 * (lastEnd - first);
+        if (isFilm) { shot = filmSettings(b, play, play.from ?? first - padD, (play.to ?? lastEnd + padD) + longer(b.sc, play, first, lastEnd)); shot.width = FW; shot.height = FH; r.quality = { ...B.EXPORT_QUALITY }; lo = 0; hi = shot.frames - 1; }
+        const cv = new OffscreenCanvas(6 * (FW + 4) + 4, 24 + Math.ceil(strip.n / 6) * (FH + 4)), g = cv.getContext('2d') as OffscreenCanvasRenderingContext2D;
+        g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#111'; g.font = '600 13px sans-serif'; g.textBaseline = 'middle';
+        g.fillText(`${b.sc.name} · ${isFilm ? 'a film' : 'standing on dates'}`, 6, 12);
+        for (let k = 0; k < strip.n; k++) {
+          const pos = lo + ((hi - lo) * k) / (strip.n - 1), tc = new OffscreenCanvas(FW, FH), tx = tc.getContext('2d') as OffscreenCanvasRenderingContext2D, x = 4 + (k % 6) * (FW + 4), y = 24 + Math.floor(k / 6) * (FH + 4);
+          if (isFilm) B.renderFrame(tx, r, s.world, s.engine, shot, Math.round(pos), { name: 'x', label: '', blend: 'Normal', passes: ['fills', 'borders'], overlays: false, background: false }, FW, FH, null);
+          else r.render(tx, view, s.world, s.engine, spaceId, instant(b.base + pos), { passes: new Set(['fills', 'borders']), transparent: true, layerIds: [layerId] });
+          g.fillStyle = '#39443a'; g.fillRect(x, y, FW, FH); g.drawImage(tc, x, y);
+          const said = [...new Set((r.lastMoveNotes ?? []).map((q: any) => q.note))].join(', ');
+          g.fillStyle = '#fff'; g.font = '11px sans-serif'; g.fillText(`${isFilm ? `frame ${Math.round(pos)}, day ${(daysOf(B.timeAt(shot, Math.round(pos))) - b.base).toFixed(1)}` : `day ${pos.toFixed(1)}`} ${said}`, x + 4, y + 9);
+        }
+        strips.push({ name: `${b.sc.name}${b.sc.plays.length > 1 ? ` (${pi + 1})` : ''}`, png: await textOf(cv) });
+      }
+      const bin = await textOf(sheetCv);
       const seconds = (performance.now() - started) / 1000;
 
       // ---- once, for later comparison: the time a frame takes in a Whole-history film of this history
@@ -880,8 +911,8 @@ try {
           film = { changes: s.world.all('effect').length, frames: warm.length, meanMs: Math.round(warm.reduce((x, y) => x + y, 0) / warm.length), maxMs: Math.round(Math.max(...warm)), underWay: under };
         }
       }
-      return { rows, sheet: btoa(bin), seconds, film, dumped: (window as any).__dumped };
-    }, { scenarios, OWNERS, timeFilm: first && !some && !oldWork && !allTime, sheet: (first || !!worstOf) && !oldWork, asBefore, oldWork, noPace: process.argv.includes('--no-pace'), allTime, worstOf });
+      return { rows, sheet: bin, seconds, film, dumped: (window as any).__dumped, strips };
+    }, { scenarios, OWNERS, strip, timeFilm: first && !some && !oldWork && !allTime, sheet: (first || !!worstOf) && !oldWork, asBefore, oldWork, noPace: process.argv.includes('--no-pace'), allTime, worstOf });
     return got;
   };
   for (const [bi, batch] of batches.entries()) if (batch.length && mine(bi)) await h.step(`${batch.length} scenarios built, played and measured (${bi ? 'by lot' : 'named'})`, async () => {
@@ -891,6 +922,7 @@ try {
     if (got.layered) out.layered = [...(out.layered ?? []), ...got.layered];
     if (first) { out.sheet = got.sheet; out.film = got.film; }
     if (worstOf && got.sheet) writeFileSync(join(h.out, `worst-${bi}.png`), Buffer.from(got.sheet, 'base64'));
+    for (const x of got.strips ?? []) writeFileSync(join(h.out, `strip-${x.name.replace(/[^A-Za-z0-9]+/g, '-').slice(0, 60)}.png`), Buffer.from(x.png, 'base64'));
     if (got.dumped) out.dumped = [...(out.dumped ?? []), ...got.dumped];
   });
 

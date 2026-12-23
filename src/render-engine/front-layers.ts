@@ -14,7 +14,7 @@
 // engine's short list of those (`handMoves`), and a picture without one is not touched at all.
 // (D9008) With "each arrives before the next sets off" switched off, any change can be: the clock says which changes
 // move (`MoveClock.full`), and they are gone through in time order, so that every move is known before the next leans on it.
-import { type Engine, type Assignment, type CompiledTransition, type FaceState } from '../temporal-engine/engine.ts';
+import { type Engine, type Assignment, type CompiledTransition, type FaceState, orderCmp } from '../temporal-engine/engine.ts';
 import { type Instant, compare } from '../core-time/index.ts';
 import { inTurn } from '../domain/border-moves.ts';
 import { type Moves, type Move, type MoveClock, whenAt } from './front-moves.ts';
@@ -44,6 +44,8 @@ export interface LayerEnv {
   clock: MoveClock;
   /** How many times its own time a move takes, from where its front starts (1: its own time). Works its front out. */
   stretchOf(m: Move, a: Assignment, spec: CompiledTransition): number;
+  /** (D9010) The moves that go as one front with a move, itself among them: they take as long as it does. */
+  partyOf(m: Move, a: Assignment, spec: CompiledTransition): readonly Move[];
 }
 
 const same = (a: string | null, b: string | null): boolean => (a ?? '') === (b ?? '');
@@ -55,9 +57,21 @@ const same = (a: string | null, b: string | null): boolean => (a ?? '') === (b ?
 export class Layers {
   /** The moves known to take longer than their own time, by their names. */
   readonly held = new Map<string, Held>();
-  private info = new Map<string, { until: Instant | null; held: Held[] }>();
 
   heldOf = (moveId: string): number | undefined => this.held.get(moveId)?.k;
+  /** (D9010) The moves asked whether they take longer than their own time. A front is made for longer only for these: so its pace and its picture always agree. */
+  private open = new Set<string>();
+  asks = (moveId: string): boolean => this.open.has(moveId);
+  /** (D9010) How many times its own time a move takes that lies beside an earlier one still on its way, and the moves that go as one front with it, which take as long. */
+  private takes(env: LayerEnv, move: Move, a: Assignment, spec: CompiledTransition, by: string): { k: number; party: readonly Move[] } {
+    const party = env.partyOf(move, a, spec), known = this.held.get(move.id);
+    if (known) return { k: known.k, party };
+    for (const m of party) this.open.add(m.id);
+    const k = env.stretchOf(move, a, spec);
+    if (!(k > 1)) return { k: 1, party };
+    for (const m of party) if (!this.held.has(m.id)) this.held.set(m.id, { a: m.a, move: m, k, by });
+    return { k, party };
+  }
 
   // ---- (D9008) land recorded again for its owner at the same moment
   private past = 0;
@@ -92,13 +106,16 @@ export class Layers {
       const border = spec.style === 'border' && a.value !== null;
       this.live = this.live.filter((g) => (g.at && at ? g.at.from + g.k * g.at.len > at.from : clock.progressAt(g.a, a.t) / g.k < 1));
       // (The same owner's fronts still on their way when it sets off: where one of them is beside it, it may have to wait for it.)
-      const before = border ? this.live.filter((g) => same(g.a.value, a.value) && compare(g.a.t, a.t) < 0) : [];
+      const before = border ? this.live.filter((g) => same(g.a.value, a.value) && (compare(g.a.t, a.t) < 0 || (orderCmp(g.a, a) < 0 && clock.lengthKey(g.a) !== clock.lengthKey(a)))) : [];
       const land = new Set(before.flatMap((g) => g.move.faces));
       for (const move of border ? moves.piecesOf(a) : [moves.moveAt(a, -1, false)]) {
         if (!move || !move.faces.length) continue;
-        const k = land.size && moves.beside(move, land) ? env.stretchOf(move, a, spec) : 1, by = k > 1 ? before[before.length - 1]!.a.effectId : '';
-        if (k > 1) this.held.set(move.id, { a, move, k, by });
-        const g: FullMove = { a, move, k, by, at };
+        if (land.size > 0 && moves.beside(move, land)) {
+          const got = this.takes(env, move, a, spec, before[before.length - 1]!.a.effectId);
+          // (Those of its front looked at before it take as long.)
+          if (got.k > 1) for (const g of this.live) if (g.k === 1 && got.party.some((m) => m.id === g.move.id)) { g.k = got.k; g.by = this.held.get(g.move.id)!.by; }
+        }
+        const held = this.held.get(move.id), g: FullMove = { a, move, k: held?.k ?? 1, by: held?.by ?? '', at };
         this.gone.push(g); this.live.push(g);
       }
     }
@@ -127,49 +144,75 @@ export class Layers {
     return list;
   }
 
-  /** The moves that wait on a kept length (and on those in turn), and the last moment any of them is under way (null: no end known). */
-  infoOf(env: LayerEnv, A: Assignment): { until: Instant | null; held: Held[] } {
-    const key = `${A.effectId}|${A.value ?? ''}`;
-    let got = this.info.get(key);
-    if (got) return got;
-    got = { until: A.t, held: [] };
-    this.info.set(key, got);
-    const { moves, clock } = env, { arr, engine, spaceId, layerId } = moves;
-    const topo = arr.topology();
-    const seen = new Set<string>();
-    const later = (x: Instant | null) => { if (got!.until && (!x || compare(x, got!.until) > 0)) got!.until = x; };
-    const visit = (a: Assignment, land: number[], k: number, depth: number): void => {
-      const until = whenAt(clock, a, k);
-      later(until);
-      if (a.value === null || depth > 4) return;
-      const own = new Set(land), looked = new Set<number>();
-      for (const f of land) for (const c of topo.facesCycles.get(f) ?? []) for (const h of topo.cycles.get(c) ?? []) {
-        const sg = arr.segments.get(h >> 1);
-        if (!sg) continue;
-        const n = sg.left_face === f ? sg.right_face : sg.left_face;
-        if (own.has(n) || looked.has(n)) continue;
-        looked.add(n);
-        for (const c2 of engine.laterOn(spaceId, layerId, n, a.t)) {
-          if (until && compare(c2.t, until) >= 0) break;
-          if (!same(c2.value, a.value)) continue;
-          const sp = clock.specOf(c2);
-          if (!sp || sp.style !== 'border' || !inTurn(sp.inTurn)) continue;
-          const m = moves.pieceAt(c2, n);
-          if (!m || seen.has(m.id)) continue;
-          seen.add(m.id);
-          const k2 = env.stretchOf(m, c2, sp);
-          if (!(k2 > 1)) continue;
-          const h2: Held = { a: c2, move: m, k: k2, by: a.effectId };
-          this.held.set(m.id, h2);
-          got!.held.push(h2);
-          visit(c2, m.faces, k2, depth + 1);
-        }
-      }
+  // ---- (D9010) the moves of a kept length, and those that wait behind one
+  /** The changes still to be looked at, in the record's order: the kept lengths, the longer ones of a day, and the later ones beside what is still on its way. */
+  private todo: Assignment[] | null = null;
+  /** Of the changes of one moment for one owner: those that by themselves take longer than one recorded after them, with these. */
+  private longer = new Map<Assignment, Assignment[]>();
+  private longerOnes(moves: Moves, clock: MoveClock): Assignment[] {
+    const { engine, layerId } = moves, out: Assignment[] = [];
+    const moving = (a: Assignment): boolean => { const sp = clock.specOf(a); return !!sp && sp.style === 'border' && inTurn(sp.inTurn); };
+    for (const a of engine.recordedOver(layerId)) {
+      const key = clock.lengthKey(a), others = a.value === null ? [] : engine.recordedAfter(a).filter((b) => clock.lengthKey(b) !== key);
+      if (!others.length || !moving(a)) continue;
+      const end = whenAt(clock, a, 1), its = others.filter((b) => { if (!moving(b)) return false; const e = whenAt(clock, b, 1); return !!e && (!end || compare(end, e) > 0); });
+      if (its.length) { this.longer.set(a, its); if (!a.transition?.byHand) out.push(a); }
+    }
+    return out;
+  }
+  private asked = new Set<string>();
+  private kept: KeptMove[] = [];
+  /**
+   * The moves of a kept length and those that wait behind one (behind several, or in a chain), as far as an instant:
+   * gone through in the record's order, each once, so that how long a move takes is known before the next leans on it.
+   */
+  keptTo(env: LayerEnv, t: Instant): readonly KeptMove[] {
+    const { moves, clock } = env, { engine, spaceId, layerId } = moves;
+    const todo = (this.todo ??= [...engine.handMoves(layerId), ...this.longerOnes(moves, clock)].sort(orderCmp));
+    const add = (c: Assignment): void => {
+      if (this.asked.has(`${c.effectId}|${c.value ?? ''}`) || todo.some((x) => x.effectId === c.effectId && same(x.value, c.value))) return;
+      let at = todo.length;
+      while (at > 0 && orderCmp(todo[at - 1]!, c) > 0) at--;
+      todo.splice(at, 0, c);
     };
-    visit(A, moves.moveAt(A, -1, false)?.faces ?? [], 1, 0);
-    return got;
+    while (todo.length && compare(todo[0]!.t, t) <= 0) {
+      const a = todo.shift()!, name = `${a.effectId}|${a.value ?? ''}`;
+      if (this.asked.has(name)) continue;
+      this.asked.add(name);
+      const spec = clock.specOf(a);
+      if (!spec || !inTurn(spec.inTurn)) continue;
+      const hand = !!a.transition?.byHand, border = spec.style === 'border' && a.value !== null, twins = this.longer.get(a) ?? [];
+      if (!hand && !border) continue;
+      // (One longer by itself is found on its way by those of its own moment alone: a later day's finds it arrived, D9002.)
+      const before = border ? this.kept.filter((g) => same(g.a.value, a.value) && orderCmp(g.a, a) < 0 && (!g.until || compare(a.t, g.until) < 0) && (compare(g.a.t, a.t) === 0 ? this.longer.get(g.a)?.includes(a) || g.k > 1 : g.k > 1 || !!g.a.transition?.byHand)) : [];
+      /** A move on its way past its own time, or for a length that is kept: with it those that may find it so. */
+      const keep = (m: Move, k: number): void => {
+        if (this.kept.some((g) => g.move.id === m.id)) return;
+        const until = whenAt(clock, m.a, k);
+        this.kept.push({ a: m.a, move: m, k, by: this.held.get(m.id)?.by ?? '', until, land: new Set(m.faces) });
+        if (m.value === null) return;
+        for (const c of k > 1 ? engine.recordedAfter(m.a) : this.longer.get(m.a) ?? []) add(c);
+        if (k > 1 || m.a.transition?.byHand) for (const n of moves.round(m)) for (const c of engine.laterOn(spaceId, layerId, n, m.a.t)) {
+          if (until && compare(c.t, until) >= 0) break;
+          if (same(c.value, m.value)) add(c);
+        }
+      };
+      for (const move of border ? moves.piecesOf(a) : [moves.moveAt(a, -1, false)]) {
+        if (!move || !move.faces.length) continue;
+        // (Of several beside it, the one that arrives last is the one it waits for.)
+        const beside = before.filter((g) => moves.beside(move, g.land)).sort((x, y) => (!x.until ? 1 : !y.until ? -1 : compare(x.until, y.until)));
+        const got = beside.length ? this.takes(env, move, a, spec, beside[beside.length - 1]!.a.effectId) : null;
+        const k = this.held.get(move.id)?.k ?? 1;
+        if (hand || k > 1 || twins.length) keep(move, k);
+        if (got && got.k > 1) for (const m of got.party) keep(m, got.k);
+      }
+    }
+    return this.kept;
   }
 }
+
+/** (D9010) A move of a kept length, or one that waits behind such a one (`k` times its own time, for the front of `by`), and until when it is under way (null: no end known). */
+interface KeptMove { a: Assignment; move: Move; k: number; by: string; until: Instant | null; land: ReadonlySet<number> }
 
 function hash(h: [number, number], s: string): void {
   for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h[0] = Math.imul(h[0] ^ c, 16777619) >>> 0; h[1] = (Math.imul(h[1] + c, 2246822519) ^ (h[1] >>> 13)) >>> 0; }
@@ -237,12 +280,22 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
     hash(h, `${f}:${list.map((e) => e.move).join('>')};`);
     n++;
   };
+  /** The land of a move under way; of one that takes longer than its own time also what its change records again for its owner (drawn with it, at its pace). */
+  const slow = new Set<string>();
+  const land = (g: { a: Assignment; move: Move; k: number; by: string }): void => {
+    if (g.k > 1) { note(g.a.effectId, 'waits long', g.by); slow.add(`${g.a.effectId}|${g.a.value ?? ''}`); }
+    for (const f of g.move.faces) cover(f);
+  };
+  const again = (): void => { if (slow.size) for (const f of changing) { const a = states.get(f)?.assignment; if (a && slow.has(`${a.effectId}|${a.value ?? ''}`)) cover(f); } };
   if (clock.full) {
     // (D9008) Every change takes its full time: all the land of every move under way.
-    for (const g of L.fullAt(env, t)) { if (g.k > 1) note(g.a.effectId, 'waits long', g.by); for (const f of g.move.faces) cover(f); }
+    for (const g of L.fullAt(env, t)) land(g);
+    again();
     if (!out) return notes.length ? { ...plain, notes } : plain;
     return { states: out, changing: added ? [...changing, ...(added as number[])] : changing, sig: `${sig}|L:${n}.${h[0]}.${h[1]}`, notes };
   }
+  // (D9010) The kept lengths and what waits behind a longer one: known before anything is drawn at their pace.
+  const kept = L.keptTo(env, t);
   // Land of a move under way that a later record covers (recorded again for its owner, or taken by another).
   const stretch = engine.stretchOf(t);
   let last: Assignment | null = null;
@@ -257,19 +310,11 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
   for (const A of L.recordedOver(moves, clock, t)) {
     if (inTurn(clock.specOf(A)!.inTurn)) for (const f of moves.moveAt(A, -1, false)?.faces ?? []) if (states.get(f)?.assignment?.effectId !== A.effectId) cover(f);
   }
-  for (const A of hands) {
-    if (compare(A.t, t) > 0) break;
-    const sp = clock.specOf(A);
-    if (!sp || !inTurn(sp.inTurn)) continue;
-    const info = L.infoOf(env, A);
-    if (info.until && compare(t, info.until) >= 0) continue;
-    if (clock.progressAt(A, t) < 1) for (const f of moves.moveAt(A, -1, false)?.faces ?? []) cover(f);
-    for (const hd of info.held) {
-      if (compare(hd.a.t, t) > 0 || !(clock.progressAt(hd.a, t) / hd.k < 1)) continue;
-      note(hd.a.effectId, 'waits long', hd.by);
-      for (const f of hd.move.faces) cover(f);
-    }
+  for (const g of kept) {
+    if (compare(g.a.t, t) > 0 || (g.until && compare(t, g.until) >= 0) || !(clock.progressAt(g.a, t) / g.k < 1)) continue;
+    land(g);
   }
+  again();
   if (!out) return notes.length ? { ...plain, notes } : plain;
   return { states: out, changing: added ? [...changing, ...(added as number[])] : changing, sig: `${sig}|L:${n}.${h[0]}.${h[1]}`, notes };
 }

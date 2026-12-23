@@ -409,7 +409,8 @@ export function noteWords(s: AppStore, n: Seen): string {
     case 'coast': return 'Starts from the coast: no shared border.';
     case 'last land': return 'Starts from the coast nearest to the land its owner still shows.';
     case 'waits': return 'Waits at the border until the move beside it has arrived there.';
-    case 'waits long': return `Held up by ${by}, as you set it: it goes on when that one has arrived.`;
+    case 'holds': return 'A part of it waits at the border until the move beside it has arrived there; the rest goes on.';
+    case 'waits long': return `Waits behind ${by}, still on its way: each place goes on when that one has arrived there, so this one arrives later.`;
     case 'held': return 'Sets off by itself: the move it leans on would arrive too late.';
     case 'over': return `${by} is drawn over it where that front has passed; this one goes on beneath to its own end, as you set it.`;
     case 'again': return `Its land is being taken by the same owner already (${by}): nothing starts again.`;

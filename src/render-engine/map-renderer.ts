@@ -4822,21 +4822,24 @@ export class MapRenderer {
     if (trl) ({ states, changing, sig, clock } = this.shotStates(engine, spaceId, layerId, tl, states, changing, trl, eventSecondsOf(world), eventLooks, arr));
     // (D9008) By history's own dates, on a map where every change takes its full time.
     if (clock === RECORDED_CLOCK && engine.takesFull(spaceId)) clock = { ...clock, key: 'recorded|full', full: { changes: engine.changesOf(layerId), at: () => null, now: 0 } };
+    // (D9010) A move that waits behind a longer one (set by hand, or of its own day) goes on when by the record
+    // everything has arrived: it is drawn by the same clock then as before.
+    const waiting = engine.handMoves(layerId).length > 0 || engine.recordedOver(layerId).length > 0;
     // (D7003) A look given to an event or to the project moves changes recorded with a movement too.
-    if ((project || eventLooks.size) && changing.length) {
+    if ((project || eventLooks.size) && (changing.length || waiting)) {
       const plain = states, moved = tr && own ? null : project;
       ({ states, sig } = movedStates(states, changing, sig, eventLooks, moved));
-      if (states !== plain) clock = movedClock(clock, eventLooks, moved, sig);
+      if (states !== plain || waiting) clock = movedClock(clock, eventLooks, moved, sig);
     }
     // (D9006) A run of steps keeps a steady pace: a step eases only at its run's ends.
     // (D9008: each its full time, also between the moves: the same clock throughout, whose moves are then gone through once.)
-    if (this.pacing && (changing.length || clock.full)) {
+    if (this.pacing && (changing.length || clock.full || waiting)) {
       const got = pacedStates(engine, spaceId, layerId, states, changing, sig, clock);
       ({ states, sig, clock } = got);
       for (const id of got.paced) this.lastMoveNotes.push({ effectId: id, note: 'pace' });
     }
     // (D9004) Moves that overlap, as layers: looked for only while something moves, or where the history has a length set by hand.
-    if (this.layering && (changing.length || engine.handMoves(layerId).length || engine.recordedOver(layerId).length || clock.full)) {
+    if (this.layering && (changing.length || waiting || clock.full)) {
       const got = this.layersOf(arr, engine, spaceId, layerId, clock, lookOf, tl, states, changing, sig);
       ({ states, changing, sig } = got);
       clock = got.clock;
@@ -4951,7 +4954,7 @@ export class MapRenderer {
     const env: MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions } = {
       moves: this.movesFor(arr, engine, spaceId, layerId), clock, lookOf,
       fieldOf: (m: Move, a: Assignment, spec: CompiledTransition, depth: number): FrontField | null => this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], depth),
-      ...(this.layering ? { heldOf: (id: string) => this.layersKept.get(lkey)?.heldOf(id) } : {}),
+      ...(this.layering ? { heldOf: (id: string) => this.layersKept.get(lkey)?.heldOf(id), asks: (id: string) => !!this.layersKept.get(lkey)?.asks(id) } : {}),
     };
     return env;
   }
@@ -4964,7 +4967,7 @@ export class MapRenderer {
       this.layersKept.set(lkey, (L = new Layers()));
     }
     const env = this.moveEnv(arr, engine, spaceId, layerId, clock, lookOf);
-    const got = layered({ moves: env.moves, clock, stretchOf: (m, a, spec) => { const f = this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], 1); return (f && this.moveStretch.get(f)) || 1; } }, L, t, states, changing, sig);
+    const got = layered({ moves: env.moves, clock, partyOf: (m, a, spec) => this.partyIn(env, m, a, spec), stretchOf: (m, a, spec) => { const f = this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], 1); return (f && this.moveStretch.get(f)) || 1; } }, L, t, states, changing, sig);
     return { ...got, clock };
   }
 
@@ -5029,6 +5032,11 @@ export class MapRenderer {
   private moveStretch = new WeakMap<FrontField, number>();
   private movesBusy = new Set<string>();
 
+  /** The moves that go as one front with a move, by the looks of their changes. */
+  private partyIn(env: MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions }, move: Move, a: Assignment, spec: CompiledTransition): Move[] {
+    return partyOf(env, move, a, spec, (x) => { const l = env.lookOf(x); return `${l.roughness}|${l.terrain}`; });
+  }
+
   /**
    * The field of a move's front: made from the map as it stands when the move sets off (the record and the picture's
    * clock), so the same whichever frame asks first, and over the move's whole land, so it keeps its shape when a
@@ -5049,8 +5057,7 @@ export class MapRenderer {
       if (this.movesBusy.has(key)) return null;
       this.movesBusy.add(key);
       try {
-        const alike = (x: Assignment): string => { const l = env.lookOf(x); return `${l.roughness}|${l.terrain}`; };
-        const party = kind === 'border' ? partyOf(env, move, a, spec, alike) : [move];
+        const party = kind === 'border' ? this.partyIn(env, move, a, spec) : [move];
         const fine = party.length > 1 ? FIELD_CELLS[FIELD_CELLS.length - 1] : cells;
         const pkey = `${head}|${party.map((m) => m.id).join('+')}|${fine}|${tail}`;
         f = this.partyFields.get(pkey);
@@ -5059,7 +5066,8 @@ export class MapRenderer {
           const front = movesFront(env, party, spec, depth);
           if (front) for (const way of front.ways()) {
             f = buildFrontField(front.rings, way.source, { roughness: look.roughness, seed: seedOf(party[0].effectId), cells: fine, slowAt: ground ? terrainSlowness(ground.grid, ground.seaLevel, look.terrain) : undefined });
-            if (f) { if (way.note) this.moveNotes.set(f, way.note); if (way.stretch) this.moveStretch.set(f, way.stretch); break; }
+            const longer = way.stretch ?? f?.stretch;
+            if (f) { if (way.note) this.moveNotes.set(f, longer ? 'waits long' : way.note); if (longer) this.moveStretch.set(f, longer); break; }
           }
           if (this.partyFields.size > 400) this.partyFields.clear();
           this.partyFields.set(pkey, f);
@@ -5089,7 +5097,8 @@ export class MapRenderer {
     if (field) {
       g.field = field;
       const note = this.moveNotes.get(field);
-      if (note) this.lastMoveNotes.push({ effectId: g.a.effectId, note });
+      // (That it waits long the layers have told, and for whom.)
+      if (note && note !== 'waits long') this.lastMoveNotes.push({ effectId: g.a.effectId, note });
       // (Land its owner still stood on is its from the first moment: shown as the move sets off.)
       const level = g.progress > 0 ? g.progress : field.still ? 1e-6 : 0;
       if (!(level > 0)) return;
@@ -8075,7 +8084,7 @@ function pacedStates(engine: Engine, spaceId: string, layerId: string, states: M
 /** (D9003) A clock whose recorded changes move as a look says (see `movedStates`). */
 function movedClock(clock: MoveClock, own: ReadonlyMap<string, OwnLook>, project: ChangeLook | null, sig: string): MoveClock {
   return {
-    ...clock, key: `${clock.key}|${sig.slice(sig.lastIndexOf('|as:'))}`,
+    ...clock, key: `${clock.key}|${sig.includes('|as:') ? sig.slice(sig.lastIndexOf('|as:')) : JSON.stringify([project, ...own])}`,
     specOf: (a) => { const was = clock.specOf(a); if (!was || was.shot) return was; const sp = movedAs(own.get(a.eventId), project, was); return sp ? (was.inTurn && !sp.inTurn ? { ...sp, inTurn: true } : sp) : was; },
   };
 }

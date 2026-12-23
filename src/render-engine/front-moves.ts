@@ -12,6 +12,8 @@
 //     where the advance stands);
 //  2. with no such border: from the border with land its owner is still taking, each place when the front there
 //     arrives (the move waits at that border), if that leaves it time to go;
+//     (D9010: before both, where a front still on its way comes at this border: one connected line from all of it, the
+//     part behind that front held until it has arrived, the rest on its own date; `front-field.ts`, kind 'line');
 //  3. with no border at all (overseas): from the stretch of its coast nearest to its owner's land;
 //  4. a country that holds nothing: from the middle; land given to nobody: from its outer edges (as before).
 // An expansion from a place and a dissolve are as before, one for each gainer.
@@ -20,7 +22,7 @@ import { type Engine, type Assignment, type CompiledTransition, orderCmp } from 
 import { type Instant, compare, add, addMs } from '../core-time/index.ts';
 import { E7, type Vec3 } from '../geo-kernel/vec.ts';
 import { inTurn, easeSetOff, easeArrive, uneaseSetOff, uneaseArrive } from '../domain/border-moves.ts';
-import { levelAt, insideAt, type FrontField, type FrontSource, type Rings } from './front-field.ts';
+import { levelAt, latestAt, comesAt, insideAt, stretchFor, LATEST_WAIT, type FrontField, type FrontSource, type Rings } from './front-field.ts';
 import { bowed, between, dirOf, lonLatOf } from './front-source.ts';
 
 /** The clock of a picture, as a move's start needs it: the working view's (history's own dates) or a film's. */
@@ -58,13 +60,13 @@ export interface Move { id: string; effectId: string; value: string | null; a: A
 const valueKey = (v: string | null): string => v ?? '';
 
 /** The parcels across a parcel's edges, with each edge's ends (longitude and latitude). */
-function* edgesOf(arr: Arrangement, f: number): Generator<{ other: number; from: [number, number]; to: [number, number] }> {
+function* edgesOf(arr: Arrangement, f: number): Generator<{ other: number; from: [number, number]; to: [number, number]; /** The parcel lies on the left of the edge. */ left: boolean }> {
   const topo = arr.topology();
   for (const c of topo.facesCycles.get(f) ?? []) for (const h of topo.cycles.get(c) ?? []) {
     const sg = arr.segments.get(h >> 1);
     if (!sg) continue;
     const a = arr.vertices.get(sg.a)!, b = arr.vertices.get(sg.b)!;
-    yield { other: sg.left_face === f ? sg.right_face : sg.left_face, from: [a.lon / E7, a.lat / E7], to: [b.lon / E7, b.lat / E7] };
+    yield { other: sg.left_face === f ? sg.right_face : sg.left_face, from: [a.lon / E7, a.lat / E7], to: [b.lon / E7, b.lat / E7], left: sg.left_face === f };
   }
 }
 
@@ -143,6 +145,17 @@ export class Moves {
   }
 
   byMoveId(id: string): Move | undefined { return this.byId.get(id); }
+  /** (D9010) The parcels round a move's land. */
+  round(m: Move): readonly number[] {
+    let r = this.rounds.get(m.id);
+    if (!r) {
+      const own = new Set(m.faces), out = new Set<number>();
+      for (const f of m.faces) for (const { other } of edgesOf(this.arr, f)) if (!own.has(other)) out.add(other);
+      this.rounds.set(m.id, (r = [...out]));
+    }
+    return r;
+  }
+  private rounds = new Map<string, number[]>();
   /** Whether a move's land lies beside any of these parcels. */
   beside(m: Move, land: ReadonlySet<number>): boolean {
     for (const f of m.faces) for (const { other } of edgesOf(this.arr, f)) if (land.has(other)) return true;
@@ -235,26 +248,22 @@ export interface MoveEnv {
   fieldOf(m: Move, a: Assignment, spec: CompiledTransition, depth: number): FrontField | null;
   /** (D9004) How many times its own time a move is known to take, waiting for another's front (front-layers.ts); absent: its own time. */
   heldOf?(moveId: string): number | undefined;
+  /** (D9010) Whether a move may be found to take longer than its own time: the layers have asked. */
+  asks?(moveId: string): boolean;
 }
 
 /**
  * What a way of starting says to the user (notes in place of glitches; shown from step 4 on): it waits at the border
  * for the front beside it; it could not wait (that front comes too late for its own time) and sets off by itself; it
- * starts from the coast, having no border with its owner's land.
+ * starts from the coast, having no border with its owner's land. (D9010) It holds: a part of it waits behind another
+ * front, the rest goes on its own date, as one line.
  */
-export type MoveNote = 'waits' | 'held' | 'coast' | 'waits long' | 'last land';
+export type MoveNote = 'waits' | 'held' | 'coast' | 'waits long' | 'last land' | 'holds';
 
-/** A move waits at the border of land its owner is still taking only when the front there arrives within this share of its own time. */
-const LATEST_WAIT = 0.75;
+export { stretchFor };
 
-/**
- * (D9004) A move whose neighbour front comes later than that waits all the same, and takes longer than its own time:
- * `first` is when the front beside it first arrives, in its own time (1: its own end). It then travels for a quarter
- * of its own time, and more the later the front comes, up to all of it. The answer: how many times its own time it takes.
- */
-export function stretchFor(first: number): number {
-  return first + Math.min(1, 0.25 + Math.max(0, first - LATEST_WAIT));
-}
+/** (D9010) A front comes at a border when its way there runs so far toward it (1: head-on; 0: it passes along it). */
+const HEAD_ON = 0.45;
 
 /** Another move under way when this one sets off, on a parcel beside it or of its own. */
 interface Lean { a: Assignment; spec: CompiledTransition; move: Move; raw0: number; level0: number; /** Times its own time it takes (D9004). */ k: number; field: () => FrontField | null }
@@ -371,7 +380,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
   return {
     rings, ways: function* () {
       // What lies across each edge when the move sets off.
-      const sure: number[] = [], leaning: Array<{ p: [number, number]; q: [number, number]; lean: Lean }> = [], coast: Array<[[number, number], [number, number]]> = [];
+      const sure: number[] = [], leaning: Array<{ p: [number, number]; q: [number, number]; left: boolean; lean: Lean }> = [], coast: Array<[[number, number], [number, number]]> = [];
       const across = new Map<number, { kind: 'held' } | { kind: 'taking' | 'losing'; lean: Lean } | null>();
       const acrossOf = (other: number) => {
         let x = across.get(other);
@@ -406,7 +415,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
           coast.push([p, q]);
           if (!x) continue;
           if (x.kind === 'held' || (x.kind === 'losing' && !reached(x.lean, midOf(p, q)))) sure.push(p[0], p[1], q[0], q[1]);
-          else if (x.kind === 'taking') { if (reached(x.lean, midOf(p, q))) sure.push(p[0], p[1], q[0], q[1]); else leaning.push({ p, q, lean: x.lean }); }
+          else if (x.kind === 'taking') { if (reached(x.lean, midOf(p, q))) sure.push(p[0], p[1], q[0], q[1]); else leaning.push({ p, q, left: e.left, lean: x.lean }); }
         }
       }
       // Land of its own its owner still stands on: an advance against it, under way, had not got there.
@@ -420,6 +429,10 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       const held = stood.length ? (lon: number, lat: number): boolean => stood.some((l) => { if (!(l.raw0 > 0)) return insideOf(l, lon, lat); const f = l.field()!; return insideAt(f, lon, lat) && !(levelAt(f, lon, lat) <= l.level0); }) : undefined;
       /** (An advance that has not moved yet has reached nothing: all of its land that is this move's too.) */
       const insideOf = (l: Lean, lon: number, lat: number): boolean => { const f = l.field(); return f ? insideAt(f, lon, lat) : true; };
+      // (D9010) One connected line behind fronts still on their way that come at this border: land falls there only
+      // when the land before it has fallen. (Where another front passes along the border each keeps its own pace.)
+      const line = env.heldOf ? holding() : null;
+      if (line) yield line;
       // 1. The border with land held for certain, and land still stood on.
       if (held || sure.length) yield { source: { kind: 'seeds', lonlat: sure, held } };
       // 2. The border with land the owner is still taking: each place when the front there arrives.
@@ -498,6 +511,53 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       }
       // 4. A country that holds no land: from the middle.
       yield { source: { kind: 'heart' } };
+
+      function holding(): { source: FrontSource; note: MoveNote } | null {
+        const frontOf = (l: Lean): FrontField | null => (l.spec.style === 'dissolve' ? null : l.field());
+        const comes: typeof leaning = [];
+        for (const l of new Set(leaning.map((x) => x.lean))) {
+          const f = frontOf(l), its = f ? leaning.filter((x) => x.lean === l) : [];
+          if (!f) continue;
+          const way = comesAt(f, its.flatMap(({ p, q }) => [p[0], p[1], q[0], q[1]]), its.map((x) => (x.left ? 1 : -1)));
+          its.forEach((x, i) => { if (way[i] >= HEAD_ON) comes.push(x); });
+        }
+        if (!comes.length) return null;
+        // (With no border of its own to set off from, all of the border it leans on counts.)
+        const before = held || sure.length ? comes : leaning;
+        // When another's front has come so far (its own time, in 24ths), in this move's own time.
+        const tables = new Map<Lean, number[]>();
+        const waitOf = (l: Lean, level: number): number => {
+          let tb = tables.get(l);
+          if (!tb) {
+            tb = [];
+            const theirs = clock.full?.at(l.a), mine = clock.full?.at(a);
+            for (let i = 0; i <= 24; i++) {
+              const raw = (i / 24) * l.k;
+              if (theirs && mine) { tb.push(Math.max(0, (theirs.from + raw * theirs.len - mine.from) / mine.len)); continue; }
+              const when = whenAt(clock, l.a, raw);
+              tb.push(when ? Math.max(0, clock.progressAt(a, when)) : 1e4);
+            }
+            tables.set(l, tb);
+          }
+          const x = unease(l.spec.easing, level) * 24, i = Math.min(23, Math.floor(x));
+          return tb[i] + (tb[i + 1] - tb[i]) * (x - i);
+        };
+        const lonlat = [...sure], waits: number[] = new Array(sure.length / 2).fill(0);
+        for (const { p, q, lean } of before) {
+          const f = frontOf(lean);
+          // (As closely as that front is known: it may arrive late at one place of a straight border, early at another.)
+          const n = f ? Math.max(1, Math.min(240, Math.ceil(Math.hypot((q[0] - p[0]) * Math.cos((p[1] * Math.PI) / 180), q[1] - p[1]) / (1.5 * f.dlat)))) : 1;
+          const at = (i: number): [number, number] => [p[0] + ((q[0] - p[0]) * i) / n, p[1] + ((q[1] - p[1]) * i) / n];
+          const wait = (x: [number, number]) => waitOf(lean, f ? latestAt(f, x[0], x[1]) : 1);
+          for (let i = 0, x = p, w = wait(p); i < n; i++) { const y = i + 1 === n ? q : at(i + 1), wy = wait(y); lonlat.push(x[0], x[1], y[0], y[1]); waits.push(w, wy); x = y; w = wy; }
+        }
+        // (Longer than its own time only when the layers ask, who then draw it at that pace: front-layers.ts.)
+        const known = party.map((m) => env.heldOf!(m.id)).find((k) => k !== undefined), may = party.some((m) => env.asks?.(m.id));
+        return {
+          source: { kind: 'line', lonlat, waits, held, ease: (x) => easeOf(spec.easing, x), unease: (y) => unease(spec.easing, y), ...(known ? { stretch: known } : may ? {} : { longest: 1 }) },
+          note: before.length === leaning.length && !sure.length && !held ? 'waits' : 'holds',
+        };
+      }
     },
   };
 }

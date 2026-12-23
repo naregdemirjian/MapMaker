@@ -26,6 +26,8 @@ export interface FrontField {
   travel: number;
   /** (D9003) Some of the change is its new owner's from the first moment (land it still stood on): reached at 0. */
   still?: boolean;
+  /** (D9010) How many times its own time the move takes, waiting behind another's front (a line that holds); absent: its own time. */
+  stretch?: number;
 }
 
 /** Where a front starts. */
@@ -47,7 +49,39 @@ export type FrontSource =
    * land the owner is still taking, reached when the front there arrives), and its pace is solved so that the last
    * place is still reached at 1.
    */
-  | { kind: 'seeds'; lonlat: ArrayLike<number>; times?: ArrayLike<number>; held?: (lon: number, lat: number) => boolean };
+  | { kind: 'seeds'; lonlat: ArrayLike<number>; times?: ArrayLike<number>; held?: (lon: number, lat: number) => boolean }
+  /**
+   * (D9010, the next step behind a longer move still under way) One connected line from all of these lines: `waits`
+   * (two for each line, one for each end) says when the land before each place of them has fallen, in the move's own
+   * time (0: as it sets off; 1: its own end; past 1: after it). `ease` and `unease`: how the move is eased, and the way
+   * back. `stretch`: how many times its own time it is known to take; absent: found here (`longest`: at most that).
+   */
+  | { kind: 'line'; lonlat: ArrayLike<number>; waits: ArrayLike<number>; held?: (lon: number, lat: number) => boolean; ease: (raw: number) => number; unease: (level: number) => number; stretch?: number; longest?: number };
+
+/**
+ * (D9004) A move whose neighbour front comes late waits all the same, and may take longer than its own time: `first`
+ * is when it can go on, in its own time (1: its own end). It then travels for the rest of its time when that is a
+ * quarter or more; else for a quarter of it, and more the later the front comes, up to all of it. The answer: how many
+ * times its own time it takes.
+ */
+export function stretchFor(first: number): number {
+  return first <= LATEST_WAIT ? 1 : first + Math.min(1, 0.25 + (first - LATEST_WAIT));
+}
+/** A move waits within its own time only when the front it waits for arrives within this share of it. */
+export const LATEST_WAIT = 0.75;
+
+/**
+ * (D9010) When a place falls, in a move's own time: `wait`, when the land behind it has fallen (0: at once), and `way`,
+ * how far it lies from the border as a share of the farthest place (0 to 1). With nothing to wait for, as the move is
+ * eased by itself; else the front goes on at `wait` with the speed of a front under way and is done when `stretchFor`
+ * says. Never earlier for a longer wait nor for a longer way, so what lies behind a place falls before it.
+ */
+export function fallsAt(wait: number, way: number, ease: (raw: number) => number, unease: (level: number) => number): number {
+  const y = Math.max(0, Math.min(1, way));
+  if (!(wait > 0)) return unease(y);
+  const k = stretchFor(wait), from = ease(wait / k);
+  return k * unease(from + y * (1 - from));
+}
 
 export interface FrontShape {
   /** How ragged the front is: 0 clean, 1 long fingers. */
@@ -155,6 +189,7 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
     const seeds: Array<[number, number]> = [];
     const offer = (c: number, t: number) => { if (c >= 0 && t < T[c]) T[c] = t; };
     if (source.kind === 'seeds') return seededField();
+    if (source.kind === 'line') return lineField();
     if (source.kind === 'lines') {
       const L = source.lonlat;
       const lines: Array<[number, number, number, number]> = [];
@@ -302,6 +337,76 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
     far = run(lo > 0 ? lo : hi);
     for (let c = 0; c < N; c++) if (T[c] < Infinity && T[c] > 1) T[c] = 1;
     return finish(1, 0, lo > 0 ? (1 - first) / lo : (size * cells) / 2, false, heldCells.length > 0);
+  }
+
+  /**
+   * (D9010) The field of a line that holds. Two fields from the same border, by the same marches: `d`, how far each
+   * place is from it; and the same with a head start for the places of the border whose land falls later (`w` for each
+   * unit of time), so that their difference says how long a place has to wait: at a place of the border until the land
+   * before it has fallen; outward from there as long (what lies behind a held place waits too); sideways less and less,
+   * so that far from it the move keeps its own date. The wait never shrinks outward (the second field grows no faster
+   * than the first along any way out), nor does the way: a place falls only after the land behind it, and the fallen
+   * land hangs together with the border whatever the waits are.
+   */
+  function lineField(): FrontField | null {
+    if (source.kind !== 'line') return null;
+    const L = source.lonlat, S = source.waits;
+    const D = new Float64Array(N).fill(Infinity), E = new Float64Array(N).fill(Infinity);
+    // The longest wait, and how far the places that wait lie apart.
+    let latest = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let q = 0; q < S.length; q++) if (S[q] > 0) {
+      const x = near(L[2 * q], west, east) * k, y = L[2 * q + 1];
+      if (S[q] > latest) latest = S[q];
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    const heldCells: number[] = [];
+    if (source.held) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const c = j * nx + i; if (inside[c] && source.held(lonOf(i), latOf(j))) heldCells.push(c); }
+    if (L.length < 4 && !heldCells.length) return null;
+    /** Every cell a line passes through and those round them, from the line's points; `late`: how much later each point starts. */
+    const run = (F: Float64Array, late: (s: number) => number): boolean => {
+      for (const c of heldCells) F[c] = Math.min(F[c], late(0));
+      for (let q = 0; q + 3 < L.length; q += 4) {
+        const ax = near(L[q], west, east), ay = L[q + 1], bx = near(L[q + 2], west, east), by = L[q + 3], sa = S[q / 2], sb = S[q / 2 + 1];
+        const len = Math.hypot((bx - ax) * k, by - ay) || 1;
+        walk([ax, ay], [bx, by], 0.4 * Math.min(dlon, dlat), (x, y) => {
+          const i0 = Math.floor((x - gw) / dlon), j0 = Math.floor((gn - y) / dlat), from = late(sa + ((sb - sa) * Math.hypot((x - ax) * k, y - ay)) / len);
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const i = i0 + di, j = j0 + dj;
+            if (i < 0 || j < 0 || i >= nx || j >= ny) continue;
+            const c = j * nx + i, t = from + arc(lonOf(i), latOf(j), x, y);
+            if (t < F[c]) F[c] = t;
+          }
+        });
+      }
+      const seeds: Array<[number, number]> = [];
+      for (let c = 0; c < N; c++) if (F[c] < Infinity) seeds.push([c, F[c]]);
+      if (!seeds.length) return false;
+      march(F, seeds, inside, nx, ny, hx, dlat, slow);
+      crossGaps(F, null, slow);
+      return true;
+    };
+    if (!run(D, () => 0)) return null;
+    let depth = 0;
+    for (let c = 0; c < N; c++) if (inside[c] && D[c] < Infinity && D[c] > depth) depth = D[c];
+    if (!(depth > 0)) return null;
+    // How steeply the line may lie between a part that goes ahead and one that is held: the move's own speed; for a long
+    // wait steeper, so that it is felt to the side no further than twice the move's depth, nor than the held stretch is long.
+    const w = latest > 0 ? Math.max(depth / 50, Math.min(depth, Math.min(2 * depth, 1.2 * Math.hypot(x1 - x0, y1 - y0)) / latest)) : depth;
+    if (latest > 0 && !run(E, (s) => w * (latest - s))) return null;
+    const falls = new Float64Array(N).fill(Infinity);
+    let last = 1;
+    for (let c = 0; c < N; c++) {
+      if (!(D[c] < Infinity)) continue;
+      falls[c] = fallsAt(latest > 0 ? Math.max(0, latest - (E[c] - D[c]) / w) : 0, D[c] / depth, source.ease, source.unease);
+      if (inside[c] && falls[c] > last) last = falls[c];
+    }
+    let K = source.stretch ?? (last > 1.002 ? last : 1);
+    // (A little more than it may take is taken as that: finer cells may find a little more than coarse ones.)
+    if (source.longest !== undefined && K > source.longest) { if (K > 1.05 * source.longest) return null; K = source.longest; }
+    for (let c = 0; c < N; c++) T[c] = falls[c] < Infinity ? source.ease(Math.min(1, falls[c] / K)) : Infinity;
+    const f = finish(1, 0, depth / Math.max(0.05, source.ease(1 / K)), false, heldCells.length > 0);
+    if (K > 1) f.stretch = K;
+    return f;
   }
 
   /** Step 5 above for any times: the pieces not reached, from the nearest land reached (`air`: how slowly the gap is crossed; null: at 1). */
@@ -613,6 +718,67 @@ export function insideAt(f: FrontField, lon: number, lat: number): boolean {
   const x = (near(lon, f.west, f.west + f.nx * f.dlon) - f.west) / f.dlon - 0.5, y = (f.north - lat) / f.dlat - 0.5;
   const i = Math.round(x), j = Math.round(y);
   return i >= 0 && j >= 0 && i < f.nx && j < f.ny && f.inside[j * f.nx + i] === 1;
+}
+
+/**
+ * (D9010) How a front comes at the edge of its land, for each piece of it (`edge`: lon0, lat0, lon1, lat1 in turn;
+ * `side`: 1 when the land beyond lies on the left of a piece, else -1). 1: head-on, straight at the land beyond; 0: it
+ * passes along that edge; below 0: it sets off from there. The front's way and the edge's are both taken over the
+ * land round the place (a crooked border is judged by the way it runs as a whole; fronts that meet cancel out).
+ */
+export function comesAt(f: FrontField, edge: ArrayLike<number>, side: ArrayLike<number>): Float64Array {
+  const { nx, ny, inside, at } = f, k = Math.cos(((f.north - (ny / 2) * f.dlat) * Math.PI) / 180);
+  const r = Math.max(3, Math.min(12, Math.round((0.3 * f.travel) / f.dlat))), n = side.length;
+  const cell = new Int32Array(n), ox = new Float64Array(nx * ny), oy = new Float64Array(nx * ny);
+  const clamp = (v: number, m: number): number => (v < 0 ? 0 : v >= m ? m - 1 : v);
+  for (let q = 0; q < n; q++) {
+    const ax = near(edge[4 * q], f.west, f.west + nx * f.dlon), bx = near(edge[4 * q + 2], f.west, f.west + nx * f.dlon), ay = edge[4 * q + 1], by = edge[4 * q + 3];
+    const c = clamp(Math.floor((f.north - (ay + by) / 2) / f.dlat), ny) * nx + clamp(Math.floor(((ax + bx) / 2 - f.west) / f.dlon), nx);
+    cell[q] = c; ox[c] -= (by - ay) * side[q]; oy[c] += (bx - ax) * k * side[q];
+  }
+  // (The front's way at a cell, of length 1.)
+  const gx = new Float32Array(nx * ny), gy = new Float32Array(nx * ny), known = new Uint8Array(nx * ny);
+  const slope = (c: number, i: number, last: number, step: number): number => {
+    const lo = i > 0 && inside[c - step] ? c - step : c, hi = i < last && inside[c + step] ? c + step : c;
+    return hi === lo ? 0 : (at[hi] - at[lo]) / ((hi - lo) / step);
+  };
+  const got = new Map<number, number>(), out = new Float64Array(n);
+  for (let q = 0; q < n; q++) {
+    let v = got.get(cell[q]);
+    if (v === undefined) {
+      const i0 = cell[q] % nx, j0 = Math.floor(cell[q] / nx);
+      let X = 0, Y = 0, GX = 0, GY = 0, m = 0;
+      for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+        const i = i0 + di, j = j0 + dj;
+        if (di * di + dj * dj > r * r || i < 0 || j < 0 || i >= nx || j >= ny) continue;
+        const c = j * nx + i;
+        X += ox[c]; Y += oy[c];
+        if (!inside[c]) continue;
+        if (!known[c]) {
+          const x = slope(c, i, nx - 1, 1) / (f.dlon * k), y = -slope(c, j, ny - 1, nx) / f.dlat, l = Math.hypot(x, y);
+          known[c] = 1; if (l > 0) { gx[c] = x / l; gy[c] = y / l; }
+        }
+        GX += gx[c]; GY += gy[c]; m++;
+      }
+      const l = Math.hypot(X, Y);
+      got.set(cell[q], (v = m && l > 0 ? (GX * X + GY * Y) / (m * l) : 0));
+    }
+    out[q] = v;
+  }
+  return out;
+}
+
+/** (D9010) When the last of the cells round a place is reached (0 to 1): from then on none of the land just there is still to be taken. */
+export function latestAt(f: FrontField, lon: number, lat: number): number {
+  const x = (near(lon, f.west, f.west + f.nx * f.dlon) - f.west) / f.dlon - 0.5, y = (f.north - lat) / f.dlat - 0.5;
+  const i0 = Math.round(x), j0 = Math.round(y);
+  let last = -1, any = 1;
+  for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) {
+    if (i < 0 || j < 0 || i >= f.nx || j >= f.ny) continue;
+    const c = j * f.nx + i;
+    if (f.inside[c]) { if (f.at[c] > last) last = f.at[c]; } else if (f.at[c] < any) any = f.at[c];
+  }
+  return Math.min(1, last >= 0 ? last : any);
 }
 
 // ---- the fast marching method
