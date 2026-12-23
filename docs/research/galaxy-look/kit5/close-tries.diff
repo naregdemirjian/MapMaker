@@ -1,0 +1,57 @@
+# Round 6, trial 49 (LOG.md section 11): the close view's two tries, NOT kept; a starting point for whoever takes the close view up.
+# On top of these lines in flow7.py, make7.py's F7 needs: fl_warm_near=1.0, fl_warm_fine=0.4, fl_warm_draw=12.0, fl_small=0.3, fl_calm=0.044
+# (at rest: 0.0, 0.6, 1.0, 1.0, 0.0). The whole view's dust stays the same (checked: to one part in ten million).
+--- a/kit5/flow7.py
++++ b/kit5/flow7.py
+@@ -55,7 +55,7 @@
+ 
+ 
+ @nb.njit(parallel=True, fastmath=True, cache=True)
+-def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, wand, swirl, wid, BX, BY, seed, sig0, z0m, hzm, act, DX, DY, ext, soft, clump, clL, lane2, lane2_o):
++def carry(out, x0, y0, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, wand, swirl, wid, BX, BY, seed, sig0, z0m, hzm, act, DX, DY, ext, soft, clump, clL, lane2, lane2_o, calm=0.0):
+     """Lays the parcels of every slice, carries them, and gathers them: out[slice, y, x] in solar masses a cubic unit."""
+     NZ, N, _ = out.shape; no = Ls.size; M = int((N + 2 * marg)); nt = tabs.shape[1]
+     for l in nb.prange(NZ):
+@@ -97,7 +97,7 @@
+                     tx = (gx * ys - gy * xs) * s / (r * r)                    # the shear's share, along the radius
+                     ex = c * gx - sn * gy; ey = sn * gx + c * gy
+                     k = (amps[o, it] * (1 - ft) + amps[o, it + 1] * ft) * L * m / (1 + s * s)
+-                    dx_ = ex + tx * x; dy_ = ey + tx * y; w3 = swirl if (o & 1) else -swirl; x += k * (dx_ - w3 * dy_); y += k * (dy_ + w3 * dx_)
++                    dx_ = ex + tx * x; dy_ = ey + tx * y; w3 = 0.0 if L < calm else swirl if (o & 1) else -swirl; x += k * (dx_ - w3 * dy_); y += k * (dy_ + w3 * dx_)
+                     if wid > 0:
+                         h2 = hsh(ii + 7919 * o, jj, l, seed + 78); x += wid * L * (((h2 & 1023) + ((h2 >> 10) & 1023)) / 1023.0 - 1.0) * 2.0; h2 = hsh(jj, ii + 7919 * o, l, seed + 79); y += wid * L * (((h2 & 1023) + ((h2 >> 10) & 1023)) / 1023.0 - 1.0) * 2.0
+                 if lane_o >= no:
+@@ -157,9 +157,9 @@
+     dr = 0.02; r = (np.arange(1600) + 0.5) * dr; tabs = np.zeros((n, r.size)); stab = np.zeros((n, r.size)); inner = 1 - sm((r - K['fl_in_r'][0]) / K['fl_in_r'][1]); heart = 1 - sm((r - 2.2) / 2.0)
+     # in the old inner disc little stirs the gas: the middle sizes are weak there (each left a short stroke of its own, like
+     # fur): broad long shades from the largest, with the finest threads on them, strongest across the bar
+-    amps = np.stack([a * (1 - K['fl_in'] * inner * sm((L - K['fl_in_L']) / 0.1) * (1 - sm((L - 0.6) / 0.7))) * (1 + K['fl_fine'] * heart * (1 - sm((L - 0.09) / 0.12))) * (1 + (K['fl_crisp'] if L < K['fl_crisp_L'] else 0.0)) for a, L in zip(amps, Ls)])          # the smallest, which only a closer view asks for, squeeze harder: crisp threads there, the whole picture unchanged
++    fine = K.get('fl_small_L', 0.044); amps = np.stack([a * (K.get('fl_small', 1.0) if L < fine else 1.0) * (1 - (0.0 if L < K.get('fl_free_L', 0.0) else K['fl_in']) * inner * sm((L - K['fl_in_L']) / 0.1) * (1 - sm((L - 0.6) / 0.7))) * (1 + K['fl_fine'] * heart * (1 - sm((L - 0.09) / 0.12))) * (1 + (K['fl_crisp'] if L < K['fl_crisp_L'] else 0.0)) for a, L in zip(amps, Ls)])          # the smallest, which only a closer view asks for, squeeze harder: crisp threads there, the whole picture unchanged
+     for o in range(n):
+-        life = K['fl_life'] * (Ls[o] / 0.1) ** K['fl_life_pow']
++        life = K['fl_life'] * (Ls[o] / 0.1) ** K['fl_life_pow'] * (K.get('fl_small_draw', 1.0) if Ls[o] < fine else 1.0)
+         stab[o] = -SPIN * np.minimum(life * V0 * r * r / (r * r + RC * RC) ** 1.5, K['fl_strain']) * sm((r - 1.0) / K['fl_wind']); tabs[o] = np.cumsum(stab[o] / r * dr)
+     zsc = K['fl_z'] / np.maximum(Ls, K['fl_z_L'])          # the smaller flows are nearly the same at every height: a leaning thread is a smear from above
+     lane_o = int((Ls[order] < K['lane_at']).sum()) if K['fl_small_first'] else int((Ls[order] >= K['lane_at']).sum())
+@@ -174,7 +174,7 @@
+     Ls, amps, rots, offs, tabs, stab, zsc, dr, lane_o, lane2_o = flows(K, d, K['seed'], least=least)
+     out = np.zeros((NZ, N, N), np.float32); marg = 0 if half >= 20 else int(K['fl_marg'] / d)
+     carry(out, cx - half, cy - half, d, marg, sub, zc, dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, K['fl_wand'], K['fl_swirl'], K['fl_width'], *bends(K), K['seed'],
+-          G['sig0'].astype(f), G['z0'].astype(f), G['hz'].astype(f), G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, soft, K['fl_clump'], K['fl_clump_L'], K['lane2'], lane2_o)
++          G['sig0'].astype(f), G['z0'].astype(f), G['hz'].astype(f), G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, soft, K['fl_clump'], K['fl_clump_L'], K['lane2'], lane2_o, K.get('fl_calm', 0.0))
+     return out, Ls
+ 
+ 
+@@ -213,9 +213,9 @@
+     cx, cy, half = box; d = 2 * half / N
+     out, Ls = lay(K, G, cx, cy, half, N, sub, soft=K['fl_soft'])
+     if K['fl_warm'] > 0:
+-        D = max(2 * d, K['fl_warm_cell']); h2 = min(half + 3 * D, 20.0) if half < 20 else half; M = int(round(2 * h2 / D)); D = 2 * h2 / M
+-        a, _ = lay({**K, **WARM, **K.get('warm', {})}, G, cx, cy, h2, M, 2, least=K['fl_warm_L'], soft=0.03)
+-        for l in range(a.shape[0]): a[l] = ndi.gaussian_filter(a[l], 0.025 / D)
++        n = min(1.0, d / 0.0176) ** K['fl_warm_near']; D = max(2 * d, K['fl_warm_cell'] * n); h2 = min(half + 3 * D, 20.0) if half < 20 else half; M = int(round(2 * h2 / D)); D = 2 * h2 / M
++        a, _ = lay({**K, **WARM, 'fl_calm': 0.0, 'fl_small_L': K['fl_warm_L'], 'fl_free_L': K['fl_warm_L'], 'fl_small': K['fl_warm_fine'], 'fl_small_draw': K['fl_warm_draw'], **K.get('warm', {})}, G, cx, cy, h2, M, 2, least=K['fl_warm_L'] * n, soft=0.03 * n)
++        for l in range(a.shape[0]): a[l] = ndi.gaussian_filter(a[l], 0.025 * n / D)
+         add_up(out, a, K['fl_warm'], K['fl_warm_in'], *K['fl_in_r'], cx - half, cy - half, d, cx - h2, cy - h2, D, cold(K, G), K['fl_warm_out'])
+     return out, Ls
+ 

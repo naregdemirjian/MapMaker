@@ -9,7 +9,7 @@ import { paintRuler, RULER, RULER_GROUND } from './axis.ts';
 import { paintBand, paintSign, type LandSign } from './bands.ts';
 import type { ChapterStrip } from './chapter-bars.ts';
 import type { LaidMark } from './lanes.ts';
-import { CHOSEN, GROUND, MUTED, paintBlock, paintEvent, paintPlate, type EventLook } from './paint.ts';
+import { CHOSEN, MUTED, paintBlock, paintEvent, paintPlate, type EventLook } from './paint.ts';
 import { CHAPTER, ROW, THIN, type Shape } from './shape.ts';
 
 /** An event of it: from when to when (in years; `long`: it has an end of its own). */
@@ -41,7 +41,8 @@ export const sidesOf = (v: Pick<HistoryView, 'w' | 'start' | 'end'>, e: { ys: nu
 
 export function paintStill(ctx: CanvasRenderingContext2D, v: HistoryView): void {
   const { w, h, geo } = v;
-  ctx.fillStyle = GROUND; ctx.fillRect(0, 0, w, h);
+  // (The ground is the box's own colour: the periods' lie between.)
+  ctx.clearRect(0, 0, w, h);
   paintRuler(ctx, w, h, v.start, v.end);
   // The dates of what is chosen: a faint stretch through all of it.
   ctx.fillStyle = 'rgba(255,209,102,0.09)';
