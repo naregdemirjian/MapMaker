@@ -3931,7 +3931,7 @@ try {
     }
     assert.deepEqual((await mine()).map((t) => [t.kind, t.look, t.shown]).sort(), PLACES.map(([k, , shown]) => [k, 'realistic', shown]).sort());
     // A strike keeps its own choice in the tool; a bombardment is not offered on a round map.
-    let l = await looksUntil((x) => x.realistic >= 4);
+    const l = await looksUntil((x) => x.realistic >= 4);
     assert.ok(l.realistic >= 4, `drawn as seen from above (${l.realistic})`);
     await h.screenshot('looks-from-above');
     // The eruption chosen: its lava switched off (with the rock it cools to), its ash cloud in a colour of its own; one undo each.
@@ -3950,9 +3950,10 @@ try {
     const f = await h.toPage([18.2, 48]);
     await page.mouse.click(f[0], f[1]);
     await page.waitForFunction((id) => (window as any).__mapmaker.store.selection?.id === id || document.querySelector('[data-testid=disaster-panel]')?.textContent?.includes('lood'), (await of('flood')).id);
+    // (What was placed plays too, some seconds: the flood's own play is asked for when all stands still.)
+    await page.waitForFunction(() => !(window as any).__disasterLooks.looksPlaying(), null, { timeout: 30000 });
     await page.getByTestId('disaster-look-play').click();
-    l = await looksUntil((x) => x.playing >= 1);
-    assert.ok(l.playing >= 1, 'it plays');
+    assert.ok(await page.evaluate(() => (window as any).__disasterLooks.looksPlaying()), 'it plays');
     // Its Symbol tried by one press, and back by one undo.
     await page.getByTestId('disaster-look-symbol').click();
     await h.saved();
@@ -8746,9 +8747,9 @@ try {
     await page.evaluate((ids) => (window as any).__mapmaker.store.set({ selection: { kind: 'event', id: ids[1] }, multi: { kind: 'event', ids } }), [made.one, made.two]);
     const at = await steps(), row = page.getByTestId('event-row-The last quorum');
     await row.click({ button: 'right' }); await page.getByTestId('menu-status').click(); await page.getByTestId('status-say-check').click();
-    assert.equal(await steps(), at + 1);
     await row.getByTestId('status-check').waitFor();
     await page.getByTestId('event-row-A quorum meets').getByTestId('status-check').waitFor();
+    assert.equal(await steps(), at + 1);
     await h.screenshot('status-marks');
     await row.click();
     await page.getByTestId('status-button').click(); await page.getByTestId('status-say-none').click();
@@ -10684,6 +10685,7 @@ try {
     await page.getByTestId('command-original-layout').click();
     assert.deepEqual(await page.locator('[data-testid^="dock-stack-story"] .dock-tab-name').allTextContents(), ['Story', 'Cast', 'Maps', 'Shots', 'Notes']);
     await page.getByTestId('dock-tab-cast').click();
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ castBy: 'name' })); // (D684: by the date viewed at first where no country is in a group)
     assert.deepEqual(await page.locator('[data-testid^="list-fold-cast:"] .cut').allTextContents(), ['Countries', 'People', 'Cities and others', 'Areas, lines and points']);
     await page.getByTestId(`entity-row-${A}`).waitFor();
     await page.getByTestId('list-fold-cast:countries').click();
@@ -10734,7 +10736,7 @@ try {
     assert.deepEqual(await page.locator('.list-panel').evaluateAll((els) => els.map((e) => e.getAttribute('data-list'))), ['countries', 'story']);
     await h.screenshot('lists-side-by-side');
     // (All lists again for the steps after this one.)
-    await page.evaluate(() => (window as any).__mapmaker.allLists());
+    await page.evaluate(() => { (window as any).__mapmaker.store.set({ castBy: null }); (window as any).__mapmaker.allLists(); });
   });
 
   await h.step('Properties in groups that fold and stay folded; a layer in Properties (D200)', async () => {
@@ -10744,7 +10746,7 @@ try {
     // A country: its properties in named groups.
     await page.getByTestId(`entity-row-${A}`).click();
     const groups = () => page.locator('.properties-panel .prop-head').allTextContents().then((t) => t.map((x) => x.replace(/^[▾▸]/, '').trim()));
-    assert.deepEqual((await groups()).map((g) => g.replace(/ \(\d+\)$/, '')).filter((g) => g !== 'Named in' /* (D679: only where a text or a name has it) */), ['Territory', 'Its events', 'Where its land came from', 'Where its land went', 'Others in its events', 'Notes and pictures', 'Relationships', 'Names over time', 'Diary'] /* (D537, history-53: the main group straight under its name; D678, D680) */);
+    assert.deepEqual((await groups()).map((g) => g.replace(/ \(\d+\)$/, '')).filter((g) => g !== 'Named in' && g !== 'Shots it is seen in' /* (D678, D679: only where a text or a name has it, or a shot shows it) */), ['Territory', 'Its events', 'Where its land came from', 'Where its land went', 'Others in its events', 'Notes and pictures', 'Relationships', 'Names over time', 'Diary'] /* (D537, history-53: the main group straight under its name; D678, D680) */);
     await page.getByTestId('relations').waitFor();
     // Folded, a group stays folded for the next country too, and after loading the project again.
     await page.getByTestId('group-head-entity:relations').click();
@@ -11623,7 +11625,8 @@ try {
   await h.step('Borders at the coast (D221): along the coastline by default, as drawn over the sea, or none; a country whose land carries on over the sea; undone', async () => {
     await page.getByTestId('studio-history').click();
     await h.chooseMap('Earth');
-    await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: -8.6, lat: 39.5, zoom: 4.4, rotation: 0, projection: 'equirectangular' }));
+    // (The plain map: an even sea to compare colours on. The Terrain tool of an earlier step leaves the Terrain view on, D530.)
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.chooseView('map'); s.setCamera({ lon: -8.6, lat: 39.5, zoom: 4.4, rotation: 0, projection: 'equirectangular' }); });
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
     const before = await steps();
     // A layer of its own (ending at the coast, as a new layer does), and a country drawn round Portugal, out over the Atlantic.

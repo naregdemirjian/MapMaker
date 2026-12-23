@@ -1141,4 +1141,4 @@ export const __test = {
 };
 
 // (For the app's tests and photographs, as window.__mapmaker is: the clock to hold, what the last frame drew.)
-if (typeof window !== 'undefined') (window as unknown as { __disasterLooks: unknown }).__disasterLooks = { playLooks, playSetLooks, holdLooksAt, previewLooks, lastLooks, strikes: strikesOfThing, things: (world: World) => [...disasterThings(world).values()] };
+if (typeof window !== 'undefined') (window as unknown as { __disasterLooks: unknown }).__disasterLooks = { playLooks, playSetLooks, holdLooksAt, previewLooks, looksPlaying, lastLooks, strikes: strikesOfThing, things: (world: World) => [...disasterThings(world).values()] };
