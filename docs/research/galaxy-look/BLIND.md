@@ -378,6 +378,12 @@ not decide: ours was chosen five times out of five when shown first, four out of
   3 in the sets); "loose scraps of arm" at the rim, 5 of 10; the bar, 1 of 10 (2 of 3 in the sets: "without a distinct nucleus"). The
   points, named by 9 of 10 two runs before, by nobody.
 
+**The close views** (galaxy g21; the critic's answers: `LOG.md` section 11, end). Two last tries at the close dust (trial 49) beside the rules as they
+were, at 8 and at 2.7 pc a pixel; two fresh judges, sides swapped, Hubble's M51 at the same scale beside them: **the rules as they were, 4 of
+4** (three "narrow", one "plain"). Against the new: "scored all over with short dark strokes slanting one way, like combed fur"; "rows of small
+scales, like rippled sand". The one kept, beside M51: "nearly" for one, "no" for the other ("mostly smeared, with wiry squiggles laid on top").
+Named by both: dust out of focus under sharp stars; threads of one width that lie on the dust and do not grow from it; the burnt middle.
+
 ### All runs together (round 6)
 
 | run | galaxy | the reference | ours | today's app | ours chosen over the reference |
@@ -400,6 +406,15 @@ Ours beside today's app: 15 of 15 (runs 2 to 4). No photograph was miscalled in 
 - **The sets measure little.** Every judge knows the seven photographs by name, so three strangers among them are always found; ours moved
   only between 91 and 97 %. The pairs tell more, **but only if each side comes first equally often**: when two pictures are level,
   judges go by the order (all ten chose the first in run 10, all six the second in run 12). A level pair then shows as a level count.
-- **The maker's eye was wrong three times against fresh judges**: g15 "holds beside the reference" lost 5 of 5, and 4 of 5 to the galaxy
-  before it; g22, liked best of all, lost 10 of 10; the gathered points, liked better, were only level. Let judges decide what is kept.
+- **The maker's eye was wrong four times against fresh judges**: g15 "holds beside the reference" lost 5 of 5, and 4 of 5 to the galaxy
+  before it; g22, liked best of all, lost 10 of 10; the gathered points, liked better, were only level; the
+  last close dust, liked on a strip, lost 4 of 4. Let judges decide what is kept.
 - The judges are fresh sessions of one language model, not people. The user's eye outranks them all.
+
+**The questions, word for word** (keep them, so that rounds can be compared). *A set* (`python3 blind7.py <picture> turn` lays out ten pictures): "Look at
+ten pictures of spiral galaxies, one after another, with the Read tool: <folder>/01.jpg to 10.jpg. Open nothing else: no other file, folder or project
+document; judge by your eye alone. For each picture answer in one line: number; PHOTOGRAPH or MADE; how sure you are in per cent; the one or two
+things in the picture that decide it for you. If you recognise a particular well-known picture, say so and say what it is. Then: rank all ten.
+Under 300 words in all." *A pair*: "Look at two pictures of a galaxy with the Read tool: <folder>/A.jpg and <folder>/B.jpg. Open nothing else ...
+Which is the better picture of a galaxy: more real, finer? You must choose one. Answer first with the letter alone on a line, then how clear the choice is
+(narrow, plain, or by far), then in two to four sentences why, then the worst fault of each picture in one line each. Under 150 words."

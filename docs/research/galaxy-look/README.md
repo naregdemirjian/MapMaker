@@ -69,7 +69,7 @@ To measure: `measure7.py` light by rings and pink, `bands7.py` how strongly ligh
 the dust's lines, each beside the reference and photographs. `spot7.py` finds a place worth a close look · `blind7.py` the
 judges' sets and pairs · `sheets7.py` the sheets. Round 5: `make6.py`, `look6.py`, `shots6.py`,
 `sheets6.py`, `blind6.py` (section 10). Round 4: `make5.py`, `look5.py`, `shots5.py`, `sheets5.py`, `blind5.py` (section 9).
-Two leads, tried once each: `lead_walls.py`, `lead_flow.py`.
+Two leads, tried once each: `lead_walls.py`, `lead_flow.py`. `close-tries.diff`: the last two tries at the close dust, not kept.
 
 ## Round 3's second kit (`kit4/`)
 

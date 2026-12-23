@@ -596,7 +596,8 @@ one lot, `seed`). *Made once for a galaxy*, steps 1 to 5; *for each view*, 6 to 
    dimmed colour by colour; every point through the dust before it. **Faint stars stay sharp** (none blurred over neighbours). **The light itself is
    grain**: times exp(0.045 x √(1.6 / light) x noise of half a pixel), 16 % at most.
 8. **The camera**: old 0.45, young 2.4, pink 1.6; blur 0.5 pixel; glare 7 % over 3 pixels and 3 % over 14; exposure 3.2, an asinh curve (knee 0.6,
-   white 9), the brightest toward white; a faint sky with some 300 far galaxies and 150 stars by lot (`sky7.py`).
+   white 9), the brightest toward white; a faint sky with some 300 far galaxies and 150 stars by lot (`sky7.py`). The grain's and
+   the sky's lots are drawn for each picture: in an app they must stay in their places.
 
 *A nearer view* makes 2 and 4 again for the part in sight, in finer cells: the same flows, smaller ones added after them.
 *Times* (Python on 4 cores): plan 21 s, dust 60 to 80, clusters 70, stars and pink 20: a galaxy in 168 to 218 s; whole view 50 to 90 s; close 6½ minutes
@@ -765,6 +766,20 @@ of dust at the telescope's three filters (from memory; to be looked up).
 48. **The light itself as grain** (`R6-64`): no light of stars is smooth; the fewer stars make it, the grainier it is (as one over the root of the
     light). Laid over 47. **The last picture: g21 with its stars laid so** (46 to 48 are the camera's; no new galaxy). **The thirteenth
     judging: ours 91 %, the reference 93 %; ours over the reference 9 of 10.**
+49. **The close view, two tries** (`R6-65`), after the critic's "no". The cause, read in the rules: the smoke is 45 to 90 % of the gas, but only flows over
+    120 pc moved it and it was blurred over 25 pc *at every nearness*: at 2.7 pc a pixel, a blur ten pixels wide under threads a pixel thin,
+    "nothing of middle size". And the smallest flows swirled as much as they squeezed, which bends every thread: "wriggly". *First try*: smoke in cells
+    as fine as the view, with small flows of its own: middle sizes appear, but as a net of round cells. *Second*: those small flows live twelve
+    times longer, so the turning draws them out; the flows under 44 pc without a swirl and at a third of their strength: shades lie along the lanes,
+    threads fork and taper. The whole view has no flow that small and stays as judged. **Two fresh judges, sides swapped,
+    each view apart: the rules as they were, 4 of 4** (three "narrow", one "plain"). The second try covers the outer disc with strokes "like
+    combed fur" and lays "rows of small scales" in the brown smoke. **Not kept** (its lines: `kit5/close-tries.diff`); on the strip my eye had
+    liked it. Both judges like one thing in it: "torn, crisp dust" where ours has "blurred blots". *Lead*: smoke of middle size with torn, crisp
+    edges, not all one way; threads that grow out of it, "taper, branch and join", not laid on it.
+50. **Colour in the grain.** Between the arms red against blue differs from pixel to pixel by 4 to 8 % in four photographs, by 0.9 in the reference and
+    1.0 in ours. Laid into the noise at two strengths: blue and orange blotches from afar, orange sparks in the dark dust close in; and a grain as strong
+    as M83's by measure is noise to the eye, not stars. **Not kept.** *Lead*: grain and its colour must come from many faint stars, each a point
+    with a colour of its own, not from noise laid on a haze.
 
 **Result.** *The mark is met*: ours is named by the judges no more surely than the reference (91 against 93 %), and in pairs ours is now chosen over
 it by 9 of 10 (0 of 25 in runs 2 to 6; over today's app earlier galaxies of the round won 15 of 15). *Dust by flow*: long lanes with a net

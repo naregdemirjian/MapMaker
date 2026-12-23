@@ -111,6 +111,20 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   calibrated (the reference itself among the photographs; pairs beside the reference and beside today's app).
   **The layout is settled: the user chose (b)** ("What the user asked for", below). Layout (a) lives on as the kept
   Milky Ways' own arms, under the same look.
+- 23 December 2026: **round 6 (D3006): dust made by flow, pink as glowing gas, starlight as grain**; nothing in the app changed. Kit
+  `kit5/make7.py`, `flow7.py`, `cam7.py`, `sky7.py`. The judges are calibrated: among photographs they name the user's reference
+  as made with 93 % sureness, ours with 91 %, today's app with 99 %. **Which is the better picture, ours or the reference: 9 of 10
+  fresh judges choose ours** (it lost 25 of 25 at the round's start). It wins as a photograph, not by its dust or its bar, which all
+  still find better in the reference. **From above the look is found.** Pictures, in this order: `docs/research/galaxy-look/r6-1-milky-way.jpg`
+  (both layouts, today's app, the reference; both tilted), `r6-2-close.jpg` (beside M51 and M83), `r6-3-layers.jpg`, `blind-6.jpg`; whole
+  ones in `full/r6-*`. A fresh critic: whole and tilted "nearly", close and nearest **no**; two last tries at the close dust
+  were refused by two fresh judges (4 of 4).
+  **The recipe, and every number fitted to the reference with a rule of our own for each: `LOG.md` section 11.** The galaxy to carry on
+  with is g21 with its stars laid as grain (the kit's settings as they stand), **not g22**, which fresh judges refused 10 of 10.
+  **Still wrong**: close in beside M51 at one scale; a flat grey-blue veil between and beyond the arms; loose scraps of arm at the rim; the
+  bar without a nucleus; tilted, no bulge above the disc. **Next, round 7** (the parent session's order): the same quality at every angle to edge
+  on; four other kinds of galaxy from the studio's own designs; our own rules for the fitted numbers; the middle; a draft in some 10 s. Before the
+  building plan: can the stars' grain stay in its place while a view turns.
 
 ## What the user asked for
 

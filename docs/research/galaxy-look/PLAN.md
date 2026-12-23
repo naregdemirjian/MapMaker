@@ -1,3 +1,5 @@
+> **23 December 2026, round 6 (D3006)**: dust made by flow, pink as glowing gas, starlight as grain (`kit5/make7.py`): from above, 9 of 10 fresh judges now choose our Milky Way over the reference (`r6-1-milky-way.jpg`); close in it is not there yet. The way to build by is the recipe in `LOG.md` section 11, not the history described below.
+>
 > **22 December 2026, round 5 (D3005)**: the new way's star light and arms mended (`kit5/make6.py`; two layouts of the Milky Way: `r5-1-milky-way.jpg`); blind judges still tell it (93 % against today's 83 %); `LOG.md` section 10.
 >
 > **22 December 2026, round 4 (D3004)**: the made history was compared with the other way (the design plus shaped random fields, `kit5/`); the other way did not beat it (blind judge and critic; `LOG.md` section 9). This plan stands as written; the two ways together were not tried.
