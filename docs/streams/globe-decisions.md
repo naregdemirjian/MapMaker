@@ -20,7 +20,8 @@ in NASA's; "Your map" off the map's own colours by 52 of 255 today, by 19 in it.
 **Round one, not kept**: the same mends with a curve that held bright things harder and night light three times as strong: the
 night sky grey, the Sun a hard white disc, the sunrise's arc dull.
 
-**Not known**: a real graphics card, the speed, eclipses, the Sun's face, other maps than one in "Your map".
+**Speed**: as today's within the noise (0.89 to 1.07 times, drawn in software). **Not known**: a real graphics card, eclipses, the
+Sun's face, other maps than one in "Your map".
 
 ### D1018. An own planet's ozone by its oxygen: no violet rim without it (23 December 2026)
 

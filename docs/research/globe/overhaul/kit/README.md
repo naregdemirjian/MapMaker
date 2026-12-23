@@ -116,4 +116,5 @@ copy's `src/globe3d/try.ts` (`globalThis.__try = { film: 0 }` in the page shows 
 The first keeps each still with its light before the curve, as numbers (`shots-earth.json`, `shots-solar.json` with the word
 `solar` last: the other views). `after.py` lays them beside NASA's, `film.py` holds the curves, `map-colours.py` says how true
 "Your map" is, `sheet.py` makes the sheet. For the same stills of the app as it is, a second copy with `readout.diff` in place of
-the trial (it only reads the light). Two at once went well here; a minute or two each.
+the trial (it only reads the light). Two at once went well here; a minute or two each. `light-time.mjs <port> <copy> <copy>` runs the
+app's own speed test in both, turn about (alone on the computer; three minutes).

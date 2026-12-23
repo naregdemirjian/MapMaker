@@ -38,7 +38,7 @@ It needs beside it: city lights, stars and airglow 2.2 times as strong; an eye t
 blinded by the Sun's own glare; one exposure for all planets.
 
 **"Your map"**: on the globe today its colours are off the map's own by 52 of 255 in the middle of the disc; through the new curve
-by 19 (one own planet with its look from space).
+by 19 (one own planet with its look from space; the sheet's row; in the trial only when asked: `lamp: 1`).
 
 **Not right yet, or not known**
 - Own planets' ground is dark in "Photo" until step 3's clouds. **A dry world's sand comes out lemon yellow**: its map has it at
@@ -46,8 +46,9 @@ by 19 (one own planet with its look from space).
   In the app today it is pale cream. The map's colour is one of the planets' own textures (set aside by the user for now);
   keeping it as snow is the globe's.
 - From low orbit the clouds are light grey where photographs have them white.
-- Not tried: a real graphics card and the speed (some more reckoning in the last step, one row more in a table made once: little
-  is expected), eclipses, the Sun's face, "Your map" of other maps, the atlas, glass.
+- **Speed**: in this container, which draws in software, a frame while moving took 1.05, 1.07 and 0.89 times as long as today's (the
+  whole Earth, the station's height, straight down): the same within the noise. Not tried on a real graphics card.
+- Not looked at: eclipses, the Sun's face, "Your map" of other maps, the atlas, glass.
 
 **If it is wanted**: the three faults first, each alone with a picture; then film, glow, night and eye together; then "Your map".
 Six of the globe's 85 tests hold numbers it changes (the frames' fingerprints, the eye, the air, the glow), and the settings of
