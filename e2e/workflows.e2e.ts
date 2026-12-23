@@ -285,40 +285,43 @@ try {
     await h.chooseMap('Earth');
   });
 
-  await h.step('Event groups: make groups on the timeline, put events in several, filter what the timeline lists', async () => {
-    const listed = () => page.evaluate(() => Array.from(document.querySelectorAll('.list-panel .event-row')).map((r) => r.textContent ?? '')); // (D587: the rows under a year's heading give no year)
+  await h.step('Chapters (event groups until D673): made in the Story list, events put in several, those listed chosen by their eyes', async () => {
+    // (Those of a chapter hidden by its eye stand there in grey.)
+    const listed = () => page.evaluate(() => Array.from(document.querySelectorAll('[data-testid="story-panel"] .event-row:not(.dim):not(.off)')).map((r) => r.textContent ?? ''));
     const has = (rows: string[], name: string) => rows.some((r) => r.includes(name));
-    const groupsOn = page.getByTestId('group-filter-button');
-    await groupsOn.click();
+    // (The Story list as it is at first, over the whole column: it draws only the lines in sight.)
+    const storyFront = async () => { await page.getByTestId('menu-window').click(); await page.getByTestId('command-original-layout').click(); await page.getByTestId('dock-tab-story').click(); await page.getByTestId('story-panel').waitFor(); };
+    await storyFront();
     for (const g of ['West', 'Treaties']) {
-      await page.getByTestId('new-group-name').fill(g);
-      await page.getByTestId('new-group-create').click();
-      await page.getByTestId(`group-show-${g}`).waitFor();
+      await page.getByTestId('gp-new-create').click();
+      await page.getByTestId('ask-input').fill(g);
+      await page.getByTestId('ask-ok').click();
+      await page.getByTestId(`gp-row-${g}`).waitFor();
     }
-    await h.screenshot('event-groups-popover');
-    await page.locator('.group-popover .close').click();
+    // (What was listed stays in sight as the first chapter is made: under Unsorted, D693.)
+    assert.ok(has(await listed(), 'Union'), 'the events are still listed');
+    await h.screenshot('chapters-made');
+    await page.getByTestId('events-more').click(); await page.getByTestId('story-open-all').click();
     // Occupation of the west: West; Border treaty: West and Treaties (more than one group).
     for (const [event, groups] of [['Occupation of the west', ['West']], ['Border treaty', ['West', 'Treaties']]] as const) {
-      await page.locator('.list-panel .row', { hasText: event }).first().click();
-      // (D548) The groups are behind "+ Group" in the event's panel.
+      await page.getByTestId(`event-row-${event}`).click();
+      // (D548) The chapters are behind "+ Chapter" on the event's page.
       await page.getByTestId('event-group-add').click();
       for (const g of groups) await page.getByTestId(`event-group-${g}`).check();
     }
     await h.saved();
-    // Filter: only Treaties.
-    await groupsOn.click();
-    await page.getByTestId('group-show-West').uncheck();
-    await page.getByTestId('group-show-ungrouped').uncheck();
+    // Only Treaties, by the eyes of the two others.
+    const eyes = () => page.evaluate(() => Array.from(document.querySelectorAll('[data-testid^="gp-show-"]')).map((e) => `${e.getAttribute('data-testid')!.slice(8)} ${e.getAttribute('aria-pressed')}`).sort());
+    for (const g of ['West', 'ungrouped']) { await page.getByTestId(`gp-row-${g}`).hover(); await page.getByTestId(`gp-show-${g}`).click(); }
     let rows = await listed();
-    assert.ok(has(rows, 'Border treaty') && !has(rows, 'Occupation of the west') && !has(rows, 'Union'), `only the Treaties group is listed: ${rows}`);
+    assert.ok(has(rows, 'Border treaty') && !has(rows, 'Occupation of the west') && !has(rows, 'Union'), `only the Treaties chapter is listed: ${rows}`);
     assert.match(await page.getByTestId('events-hidden').innerText(), /hidden by the choice of chapters/);
-    assert.match(await groupsOn.innerText(), /1 of 2 groups/);
-    // A new event made while filtering joins the shown group, so it stays visible.
-    await page.locator('.group-popover .close').click();
-    await page.getByTestId('add-events').click();
+    assert.deepEqual(await eyes(), ['Treaties true', 'West false', 'ungrouped false']);
+    // A new event made while filtering joins the shown chapter, so it stays visible.
+    await page.getByTestId('timebar-new-event').click();
     await page.getByTestId('event-name').fill('Second treaty');
     await page.getByTestId('event-start').fill('1960');
-    assert.ok(await page.locator('.modal').getByTestId('event-group-Treaties').isChecked(), 'the shown group is pre-ticked');
+    assert.ok(await page.locator('.modal').getByTestId('event-group-Treaties').isChecked(), 'the shown chapter is pre-ticked');
     await page.locator('.modal label', { hasText: 'Record what I draw next' }).locator('input').uncheck();
     await page.getByTestId('event-create').click();
     await h.saved();
@@ -326,30 +329,27 @@ try {
     assert.ok(has(rows, 'Second treaty'), 'the new event is listed');
     await h.screenshot('timeline-filtered-to-treaties');
     // The filter changes only the lists: the map still shows every event's history.
-    assert.equal(await h.ownerAt(P.b, '2011'), null, 'the fade (in no shown group) still applies');
+    assert.equal(await h.ownerAt(P.b, '2011'), null, 'the fade (in no shown chapter) still applies');
     // Remembered after reloading the page.
     await page.waitForTimeout(800); // the view (with the filter) is remembered half a second after the last change
     await page.reload();
     await page.locator('.project-row').first().dblclick();
     await page.getByTestId('home-continue').click(); // (D683: a project opens on its home)
     await page.getByTestId('map-canvas').waitFor();
-    await page.waitForFunction(() => /1 of 2 groups/.test(document.querySelector('[data-testid=group-filter-button]')?.textContent ?? ''), null, { timeout: 5000 })
-      .catch(async () => assert.fail(`the filter is remembered after reloading (button: "${await page.getByTestId('group-filter-button').textContent()}")`));
-    // Deleting a group keeps its events; show everything again.
-    await page.getByTestId('group-filter-button').click();
-    // (D520, timeline-53) Deleted at once, with an Undo note (no question).
-    await page.getByTestId('group-all').click();
-    // (D575, timeline-51; D674) Deleting is the Story list's ("Edit chapters…"), in the chapter's menu.
-    const back = await page.evaluate(() => (window as any).__mapmaker.store.pageNow());
-    await page.getByTestId('group-edit').click();
+    await storyFront();
+    await page.getByTestId('gp-row-West').waitFor();
+    assert.deepEqual(await eyes(), ['Treaties true', 'West false', 'ungrouped false'], 'the choice is remembered after reloading');
+    // Everything shown again. Deleting a chapter keeps its events: in its menu (D674), at once, with an Undo note (D520, timeline-53).
+    await page.getByTestId('events-hidden').getByRole('button').click();
     await page.getByTestId('gp-row-West').click({ button: 'right' });
     await page.getByTestId('track-delete').click();
-    await page.evaluate((p) => (window as any).__mapmaker.store.setPage(p), back);
+    await page.getByTestId('gp-row-West').waitFor({ state: 'detached' });
     rows = await listed();
     for (const e of ['Occupation of the west', 'Border treaty', 'Union', 'Second treaty']) assert.ok(has(rows, e), `${e} is listed again`);
     const members = await page.evaluate(() => (window as any).__mapmaker.store.world.all('event_group_member').length);
     assert.equal(members, 2, 'Border treaty and Second treaty remain in Treaties');
     await h.saved();
+    await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
 
   await h.step('Zooming in the middle of a brush stroke does not change the shape being drawn', async () => {
@@ -699,8 +699,8 @@ try {
     const ownersBefore = [await h.ownerAt(C1, '1550'), await h.ownerAt(C2, '1650')];
     const eventCount = () => page.evaluate(() => (window as any).__mapmaker.store.world.all('event').length) as Promise<number>;
     const eventsBefore = await eventCount();
-    // A new character: made under Characters, ready to place.
-    await page.locator('.list-panel').getByRole('button', { name: '+ Character' }).first().click();
+    // A new character: made under People (D684: one word for them everywhere), ready to place.
+    await page.locator('.list-panel').getByRole('button', { name: '+ Person' }).first().click();
     await page.getByTestId('new-character-name').fill('Ilse the Wanderer');
     await page.getByTestId('new-character-create').click();
     await page.getByTestId('character-panel').waitFor();
@@ -725,7 +725,7 @@ try {
     // Drag the marker with Select in 1600: that placement moves (no new one).
     await h.setDate('1600');
     await page.getByTestId('tool-select').click();
-    // Leaving the Characters tool takes its hint line away and the map grows: wait for that before
+    // Leaving the People tool takes its hint line away and the map grows: wait for that before
     // measuring where things are (the map now redraws faster than the page settles).
     await page.waitForTimeout(150);
     const from = await h.toPage(C2), to = await h.toPage(C3);
@@ -1068,7 +1068,7 @@ try {
     await h.saved();
     await page.getByTestId(`cities-of-${A}`).click();
     await page.getByTestId('entity-row-Testa Harbour').first().waitFor(); // (under its country, and in Places)
-    assert.match((await page.getByTestId(`entity-row-${A}`).textContent()) ?? '', /1 city/);
+    assert.match((await page.getByTestId(`cities-of-${A}`).getAttribute('title')) ?? '', /its city$/); // (D675: how many is said over the mark that folds them)
     // A second city right beside it: names and labels move apart, or the less important is hidden;
     // nothing drawn overlaps.
     await page.locator('.list-panel').getByRole('button', { name: '+ City' }).first().click();
@@ -1343,7 +1343,7 @@ try {
     await page.getByTestId('shot-editor').waitFor();
     await shotGroup('Sound');
     await page.getByTestId('shot-audio-file').setInputFiles({ name: 'Overture.wav', mimeType: 'audio/wav', buffer: wav });
-    assert.equal(await page.getByTestId('shot-audio-name').innerText(), '♪ Overture.wav');
+    assert.equal((await page.getByTestId('shot-audio-name').innerText()).trim(), 'Overture.wav'); // (its note a drawn icon, D664)
     await page.locator('[data-testid=shot-waveform] canvas').waitFor();
     await page.waitForFunction(() => { const c = document.querySelector('[data-testid=shot-waveform] canvas') as HTMLCanvasElement | null; if (!c || !c.width) return false; const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let lit = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) lit++; return lit > 50; });
     await h.screenshot('shot-sound');
