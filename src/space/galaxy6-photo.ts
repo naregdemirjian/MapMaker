@@ -208,8 +208,8 @@ function pointsJob(card: Card6, target: Pic, vs: string, fs: string, units: () =
 
 /** How faint a star of each kind is drawn: the old and the middle-aged (I magnitude), the young (V). */
 export interface Deep6 { old: number; aged: number; young: number }
-/** What is left of the smooth lights when their stars down to there are drawn. */
-export const leftOf = (d: Deep6): Left6 => { const rest = (v: V3): V3 => [1 - v[0], 1 - v[1], 1 - v[2]], old = rest(drawnShare(OLD_STARS, d.old)); return { old, body: old, aged: rest(drawnShare(AGED_STARS, d.aged)) }; };
+/** What is left of the smooth lights when their stars down to there are drawn. (Never less than nothing: nearer than a parsec and a half a pixel the drawn stars are a little redder than their light.) */
+export const leftOf = (d: Deep6): Left6 => { const rest = (v: V3): V3 => [Math.max(1 - v[0], 0), Math.max(1 - v[1], 0), Math.max(1 - v[2], 0)], old = rest(drawnShare(OLD_STARS, d.old)); return { old, body: old, aged: rest(drawnShare(AGED_STARS, d.aged)) }; };
 
 /** The folds of the pink clouds (the study's `flat8.GL`): how high they stand against their width, how little of it the smaller folds keep (0.6 in the study: close in each bright cloud was a net of fine upright fibres; 1 has none, from afar it looks the same; 1.6 lies flatter; as high in all as the study's 0.36 with its stronger ones), the widest fold (kpc); how deep a cell of glow is (kpc); how much of the glow is drawn. */
 export const FOLDS = { high: 0.41, keep: 1, wide: 0.48, deep: 0.005, share: 0.995 };
@@ -339,7 +339,7 @@ export class Photo6 {
   }
   free(): void { this.stars.free(); this.glow.free(); this.sky.free(); this.tone.free(); this.card.free(this.smooth, this.points, this.heaven, this.through); }
 }
-/** Whether the gas lifted above the layer shows: from the side, below this height over the disc. */
-const showsLifted = (e: Eye6): boolean => Math.abs(e.forward[2]) < Math.sin((35 * Math.PI) / 180);
+/** Whether the gas lifted above the layer shows: from the side, below 25 degrees over the disc (measured: from there up it changes the picture by half a step of 255 or less; from the side by 1.4, in wisps before the bright middle). */
+export const showsLifted = (e: Eye6): boolean => Math.abs(e.forward[2]) < Math.sin((25 * Math.PI) / 180);
 /** A picture emptied. */
 export const emptyJob = (card: Card6, p: Pic): PhotoJob => ({ kind: 'tone', units: 1, step: 1, weight: 1, draw: () => { card.into(p); card.gl.clearColor(0, 0, 0, 0); card.gl.clear(card.gl.COLOR_BUFFER_BIT); } });

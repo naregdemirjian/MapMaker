@@ -19,8 +19,8 @@ export const DEVELOP = {
   from: 1.5, soft: 0.35, wide: 61, edge: 0.25, top: 0.8, burnt: 0.01, least: 0.15,
   /** The lens's glow: how much of the light goes 3 pixels wide and 14 pixels wide. */
   glow: [0.07, 0.03] as const, noise: 0.006,
-  /** How wide the colour is softened (pixels). */
-  colour: 2,
+  /** How wide the colour is softened (pixels). (1: the grain of colour in the study's pictures as they were judged, as JPEGs; 2 washed out the small pink clouds.) */
+  colour: 1,
 };
 
 /** The curve's numbers: its knee k and its stretch a, and the light that shows as the sky's grey. */
