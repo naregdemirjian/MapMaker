@@ -3,6 +3,28 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4020. The land in detail: its line counts on through the colours, and goes when they are there (23 December 2026)
+
+**Why.** Found while looking at D4019. After any planet's land in detail was made, "Colouring the land in detail… 85 %, less
+than a minute left" stayed under the map and in the status bar until the app was opened again; each further planet left
+another. The colours were there. Since D502 (18 December), so in `main` (D660) too.
+
+**The cause.** One job counts the land and its colours. The one whose colours were awaited was found again by its settings'
+object, and `simOf` reads that anew at every call. And the map's drawing starts the colours a moment before the job waits
+for them, so the bar had no job to move: a comparison put right would not have helped it.
+
+**What** (`src/ui/relief-colouring.ts`, new; `src/ui/store.ts`). The jobs that wait for colours are kept by the relief's
+key, each its own, and looked up at every step. A project closed takes them along, unsaid: they have no Stop, and would
+have stood in the next project's bar with a note that leads nowhere. "Land of … ready" offers "Go to it" only where its map
+is not in view. Other areas' files: `src/ui/store.ts` (the interface area's D502), these lines alone.
+
+**Tested**: `test/relief-colouring.test.ts`, with the planet read afresh from its map at each step, as the app does.
+
+**Seen** in the app, before and now (`docs/research/map-studio/land-in-detail/`: `sheet-land-line.jpg`, and `lands.e2e.ts`,
+which tries it all again): one planet; two, the second waiting; another map and another project opened while the colours are
+made, then back; stopped; a land and colours that fail; made finer meanwhile. Before, every one left its line, eight at
+last, in the next project too. Now none: the bar runs on from 86 to 99 % and goes.
+
 ### D4019. Satellite colours: a planet whose seas have boiled away is coloured as the dry world it is (23 December 2026)
 
 **Why.** The Globe area's note, by the control room. `ownRock` (D4016) and `tintsMeanwhile` (D4018) read the model's first

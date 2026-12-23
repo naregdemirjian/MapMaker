@@ -108,11 +108,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   6. It opens in grey and then turns to sand. A closer foretaste needs a palette of its own ground's two colours.
   7. With its land in detail the foot of its old continents runs in steps, and rows of small round bumps cross the land
      (volcanoes, evenly spaced): the land's shape, in both looks. Under water they were not seen.
-  8. **Every planet, not a dry one alone**: once its land in detail is made, "Colouring the land in detail… 85 %, less
-     than a minute left" stays under the map until the project is opened again (since D502). The colours are there; only
-     the line stays. Cause, proved in the app: `endColouring` (`src/ui/store.ts`) asks whether it is the same planet by
-     the settings' object, and that is read anew at every drawing. Way out: compare the relief's key.
+  8. (Mended, D4020: "Colouring the land in detail… 85 %" stayed under every planet whose land was made.)
   9. A planet of the first calculation given no water comes out at −296 °C in Node; not looked at in the app.
+- 23 December 2026: **the line of a planet's land in detail counts on through its colours and goes when they are there
+  (D4020)**; since D502 it had stayed at 85 % for good, in `main` (D660) too. Every way it can go is tried in the app by
+  `docs/research/map-studio/land-in-detail/lands.e2e.ts`.
 
 ## What the user asked for
 
