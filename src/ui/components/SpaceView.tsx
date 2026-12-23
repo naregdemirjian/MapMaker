@@ -5,7 +5,7 @@
 // framing it sets the shot's still camera, as on other maps.
 import { MAP_DRAG_TYPE, linkDropped } from '../own-maps.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useLive, store, type MenuItem } from '../store.ts';
+import { useLiveMap, store, type MenuItem } from '../store.ts';
 import { controlsKey } from '../keys.ts';
 import * as cmd from '../../domain/commands.ts';
 import { makeSpaceView, orbitCamera, panSpaceCamera, dollySpaceCamera, turnChart, homeCamera, cameraToBody, placeOf, spaceCamera, widerSpace, type SpaceView as View3 } from '../../space/space-view.ts';
@@ -79,7 +79,7 @@ function galaxyNote(g: NonNullable<ReturnType<typeof spaceSettingsOf>>['galaxy']
 }
 
 export function SpaceView() {
-  const s = useLive();
+  const s = useLiveMap();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderer = useRef(new SpaceRenderer());

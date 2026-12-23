@@ -26,7 +26,7 @@ import { groupStyle, lookedEntity } from '../domain/group-looks.ts';
 import { shotLooksAt } from './shot-looks.ts';
 import { preloadImages, prepareVideos, imageNow, videoNow, drawImageFit } from '../render-engine/assets.ts';
 import { eventsBoxOf } from './events-box.ts';
-import { timeAt, type ShotSettings } from './sequence.ts';
+import { dateSaid, timeAt, type ShotSettings } from './sequence.ts';
 import { GRADES, drawPaper, vignetteOf } from './looks.ts';
 import { isSpaceMap, spaceSettingsOf, calendarOfSpace } from '../world-model/world-settings.ts';
 import { loadNearbyStars } from '../space/catalogue.ts';
@@ -561,7 +561,7 @@ export async function svgFrame(o: SvgFrameOptions): Promise<SvgFrame> {
   note(texts);
   defs.push(texts.defs());
 
-  const when = calendarOfSpace(world.get('map_space', shot.spaceId)).format(t, 'day');
+  const when = calendarOfSpace(world.get('map_space', shot.spaceId)).format(dateSaid(shot, t), 'day');
   const title = `${o.shotName}: ${when}`;
   const svg = [
     '<?xml version="1.0" encoding="UTF-8"?>',

@@ -356,6 +356,7 @@ test('a planet that cannot glow asks nothing of its model (D1008)', () => {
   for (const cold of ['desert', 'frozen', 'airless', 'ocean', 'tidally-locked'] as PresetId[]) assert.equal(mayGlow(newDefinition(cold, 7)), false, cold);
   const mercury = newDefinition('airless', 7); mercury.orbit.semiMajorAu = 0.39;
   assert.equal(mayGlow(mercury), false, 'Mercury\'s kind: 430 degrees at noon');
+  assert.equal(mayGlow(newDefinition('scorched', 7)), false, 'its seas boiled away: 196 degrees at most by its climate, not 2,039 (D1017)');
   assert.equal(mayGlow(newDefinition('lava', 7)), true);
   // (A quick rule from the planet's settings alone, to the safe side: a hothouse at 450 degrees is asked, and its
   // model then says that nothing glows: the test of the thick air below.)

@@ -46,7 +46,8 @@ try {
   });
 
   await h.step('every setting changes the picture, and both ends of its range draw a sound one', async () => {
-    const fields = [...SPACE_BACKGROUND_FIELDS, ...SPACE_STAR_FIELDS, ...SPACE_FIELDS].filter((f) => !f.itemOnly && f.key !== 'space.quality');
+    // (D6013) What counts in 3D alone is tried in 3D: e2e/star-space-3d.e2e.ts.
+    const fields = [...SPACE_BACKGROUND_FIELDS, ...SPACE_STAR_FIELDS, ...SPACE_FIELDS].filter((f) => !f.itemOnly && f.key !== 'space.quality' && !f.key.startsWith('deep3d.'));
     const dull: string[] = [], unsound: string[] = [];
     let least = Infinity, leastKey = '';
     for (const f of fields) {

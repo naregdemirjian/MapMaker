@@ -37,6 +37,19 @@ export interface MoveClock {
   whenAt?(a: Assignment, raw: number): Instant | null;
   /** (D9006) Whether a change arrives just as another sets off (the next step of its advance): the run goes straight on. */
   flows?(p: Assignment, n: Assignment): boolean;
+  /** (D9008) How far a change has come in the picture being drawn, where the clock runs on while the date stands; absent: `progressAt` the picture's moment. */
+  now?(a: Assignment): number;
+  /** (D9008) Every change takes its full time, also past the setting off of what follows on from it (the switch "each arrives before the next sets off", off). */
+  full?: FullClock;
+}
+/** (D9008) A film, or History's Play, in which every change takes its full time. */
+export interface FullClock {
+  /** The changes that move in it, in time order, one record for each gainer. */
+  changes: readonly Assignment[];
+  /** Where a change sets off on the clock (seconds from a fixed point of it) and how long it takes by itself; null: it goes by history's own dates. */
+  at(a: Assignment): { from: number; len: number } | null;
+  /** The place on the clock of the picture being drawn. */
+  now: number;
 }
 
 /** One move: the parcels one change gives one owner in one piece (`piece` −1: all of that owner's, pieces together). */
@@ -130,6 +143,13 @@ export class Moves {
   }
 
   byMoveId(id: string): Move | undefined { return this.byId.get(id); }
+  /** Whether a move's land lies beside any of these parcels. */
+  beside(m: Move, land: ReadonlySet<number>): boolean {
+    for (const f of m.faces) for (const { other } of edgesOf(this.arr, f)) if (land.has(other)) return true;
+    return false;
+  }
+  /** All the moves of a change's land for one gainer, each piece its own (for an advancing front). */
+  piecesOf(a: Assignment): readonly Move[] { return this.effect(a.effectId).pieces.get(valueKey(a.value)) ?? []; }
 
   /**
    * The move a parcel of a change under way belongs to. `split`: an advancing front (each piece its own move); else
@@ -410,6 +430,8 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
           for (let k = 0; k <= 12; k++) {
             const lv = k / 12;
             if (lv <= l.level0) { raws.push(0); continue; }
+            const theirs = clock.full?.at(l.a), mine = clock.full?.at(a);
+            if (theirs && mine) { raws.push(Math.max(0, (theirs.from + unease(l.spec.easing, lv) * l.k * theirs.len - mine.from) / mine.len)); continue; }
             const when = whenAt(clock, l.a, unease(l.spec.easing, lv) * l.k);
             raws.push(when ? Math.max(0, clock.progressAt(a, when)) : Infinity);
           }
@@ -435,7 +457,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
         const own = seeds(1);
         // In its own time, when the front it waits for leaves it a quarter of that to go.
         if (own.first <= LATEST_WAIT) yield { source: { kind: 'seeds', lonlat: own.lonlat, times: own.times }, note: 'waits' };
-        else if (env.heldOf && leaning.every(({ lean }) => lean.a.transition?.byHand || lean.k > 1)) {
+        else if (env.heldOf && leaning.every(({ lean }) => lean.a.transition?.byHand || lean.k > 1 || (!!clock.full && compare(lean.a.t, t0) < 0))) {
           // (D9004) Else, behind a length that is kept (or a move that itself waits so), it waits all the same and takes
           // longer. (Behind a move of its own day it still sets off by itself, below: front-layers.ts finds the moves
           // that wait long from the kept lengths alone.)

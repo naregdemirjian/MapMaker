@@ -6,12 +6,16 @@ import { isBaseEvent } from '../world-model/schema.ts';
 import type { ViewId } from './map-views.ts';
 import { store, type AppStore, type MenuItem, type DialogName } from './store.ts';
 import { STUDIOS, PAGES, PANELS, presents, panelOn, panelFits } from './shell/studios.ts';
-import { holderOf, visiblePanels, VIEWER } from './shell/dock.ts';
+import { panelSeen } from './shell/aside.ts';
+import { holderOf, VIEWER } from './shell/dock.ts';
 import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
 import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked, deleteThingsAsked, openHere, openMenu } from './components/ContextMenu.tsx';
 import { deleteChapterNow } from './chapter-acts.ts';
+import { deletePeriodsNow, newPeriodHere } from './period-acts.ts';
 import { savedViews } from '../domain/views.ts';
+import { hasBorderMoves } from '../domain/border-switches.ts';
+import { openMapMoves } from './border-move-ui.ts';
 import { openView, saveViewAsked, showViews, viewDate, viewItems } from './saved-views.ts';
 import { basemapSourceOf, isSpaceMap, terrainSourceOf, simOf, spaceSettingsOf } from '../world-model/world-settings.ts';
 import { renameMapAsked, copyMapNow, deleteMapNow } from './link-actions.ts';
@@ -92,9 +96,9 @@ export function defaultCompareTime(s: AppStore) {
 const panel = (id: string, name: string): Command => ({
   id: `panel-${id}`, name, visible: (s) => panelOn(id, s.pageNow()) && panelFits(id, s.pageNow(), space(s)), checked: (s) => s.panelOpen(id),
   // (shell-116) What a click does now: a panel in front closes; one behind another tab comes forward.
-  note: (s) => { const h = holderOf(s.dockNow(), id); return !h ? undefined : h.active === id && visiblePanels(s.dockNow()).includes(id) ? 'close' : 'bring forward'; },
+  note: (s) => (!holderOf(s.dockNow(), id) ? undefined : panelSeen(id) ? 'close' : 'bring forward'),
   // (D501: one in a folded column, out of sight, opens its column.)
-  run: (s) => { const h = holderOf(s.dockNow(), id); if (h && h.active === id && visiblePanels(s.dockNow()).includes(id)) s.closePanel(id); else s.openPanel(id); },
+  run: (s) => { if (panelSeen(id)) s.closePanel(id); else s.openPanel(id); },
 });
 // (shell-72, D553) In the Window menu the panels whose names are also studios' are called panels: Timeline, Looks, Time.
 const PANEL_MENU_NAMES: Record<string, string> = { timeline: 'Timeline panel', looks: 'Looks panel', timebar: 'Time bar' };
@@ -181,8 +185,8 @@ export const COMMANDS: Command[] = [
   { id: 'redo', name: 'Redo', shortcut: 'Ctrl+Y', enabled: (s) => planning() ? planNow().line.future.length > 0 : s.undoNow().canRedo || (!inStudio(s) && penInHand(s)), run: (s) => { if (planning()) planBack(true); else if (!inStudio(s) && penInHand(s)) s.penRedoPiece(); else s.redo(); } },
   // (continuity-14, D498) Right after a mistake Undo cannot mend: the versions and backups, found where Undo is.
   { id: 'versions-back', name: 'Go back to an earlier version…', run: dialog('versions') },
-  { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (storyItemChosen(s) || s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0 || s.chosen('feature').length > 0 || s.selection?.kind === 'chapter'),
-    run: (s) => { if (storyItemChosen(s)) { removeItems(chosenItems()); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (s.also) deleteThingsAsked([...ents, ...s.chosen('feature')]); else if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); else if (s.chosen('feature').length) deleteFeaturesAsked(s.chosen('feature')); else if (s.selection?.kind === 'chapter') deleteChapterNow(s.selection.id); } },
+  { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (storyItemChosen(s) || s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0 || s.chosen('feature').length > 0 || s.selection?.kind === 'chapter' || s.selection?.kind === 'period'),
+    run: (s) => { if (storyItemChosen(s)) { removeItems(chosenItems()); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (s.also) deleteThingsAsked([...ents, ...s.chosen('feature')]); else if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); else if (s.chosen('feature').length) deleteFeaturesAsked(s.chosen('feature')); else if (s.selection?.kind === 'chapter') deleteChapterNow(s.selection.id); else if (s.selection?.kind === 'period') deletePeriodsNow([s.selection.id]); } },
   // (D522, storyline-28) A placed thing chosen on the story line: what its own menu does, in the Edit menu too.
   { id: 'story-duplicate', name: 'Duplicate', visible: (s) => storyItemChosen(s), enabled: (s) => storyPlaced(s)?.kind !== 'link', run: (s) => { const it = storyPlaced(s); if (it) duplicateItem(it); } },
   { id: 'story-front', name: 'Bring to the front', visible: (s) => storyItemChosen(s), run: (s) => { const it = storyPlaced(s); if (it) orderItem(it, true); } },
@@ -231,6 +235,8 @@ export const COMMANDS: Command[] = [
   // (dialogs-9, D552) What is shown opened at its terrain part.
   { id: 'terrain-look', name: 'Terrain look…', enabled: (s) => world(s) && !!space(s) && !!terrainSourceOf(space(s)), run: (s) => { s.showPart = 'terrain'; s.set({ dialog: 'show' }); } },
   { id: 'sea-level', name: 'Sea level over time…', enabled: (s) => world(s) && earth(s) && space(s)?.kind !== 'plane', run: dialog('sea-level') },
+  // (D9008, border moves) The switches of how the map's borders move, in History's Properties: found by name in Find too.
+  { id: 'border-moves', name: 'Border moves…', enabled: (s) => world(s) && hasBorderMoves(space(s)), why: (s) => (space(s) ? 'On globes and flat maps' : 'Open a map first'), run: () => openMapMoves() },
   { id: 'calendar', name: 'Calendar…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: (s) => s.panelOrDialog('calendar', 'calendar') },
   // (D530, mapstudio-29, properties-57) The data's sources for every kind of map, the stars' database among them.
   { id: 'data-sources', name: 'Data sources and credits…', run: dialog('data-sources') },
@@ -271,6 +277,7 @@ export const COMMANDS: Command[] = [
   { id: 'statistics', name: 'Statistics…', enabled: (s) => world(s) && !!space(s) && space(s)!.kind !== 'plane' && !isSpaceMap(space(s)), run: (s) => s.panelOrDialog('statistics', 'statistics') },
   // History
   { id: 'new-event', name: 'New event…', shortcut: 'Ctrl+E', enabled: world, run: dialog('new-event') },
+  { id: 'new-period', name: 'New period…', enabled: (s) => world(s) && !s.onStarMap, run: () => newPeriodHere() },
   // (input-22, D497) Stopping a recording has a key of its own (Esc rightly leaves a recording on).
   { id: 'stop-recording', name: 'Stop recording into the event', shortcut: 'Ctrl+Shift+E', enabled: (s) => world(s) && !!s.recordEventId, run: (s) => s.set({ recordEventId: null }) },
   { id: 'event-types', name: 'Event types…', enabled: world, run: (s) => s.panelOrDialog('types', 'event-types') },
@@ -306,8 +313,9 @@ export const COMMANDS: Command[] = [
   ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: p.name, indent: true, checked: (s) => !atHome(s) && s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
   ...PANEL_COMMANDS,
   // (timeline-93) The Timeline page's small map folded down to its tab, or open again (as its tab's ▾ and a click on it).
-  { id: 'small-map', name: 'Small map', visible: (s) => s.pageNow() === 'timeline' && s.mode === 'world', checked: (s) => { const h = holderOf(s.dockNow(), VIEWER); return !!h && !s.groupShut(h.panels[0]); },
-    run: (s) => { const h = holderOf(s.dockNow(), VIEWER); if (h) s.shutGroup(h.panels[0], !s.groupShut(h.panels[0])); } },
+  { id: 'small-map', name: 'Small map', visible: (s) => s.pageNow() === 'timeline' && s.mode === 'world', checked: (s) => !s.groupShut(holderOf(s.dockNow(), VIEWER)?.panels[0] ?? VIEWER),
+    // (D685: in the timeline's corner; a map panel left where one arranged it.)
+    run: (s) => { const first = holderOf(s.dockNow(), VIEWER)?.panels[0] ?? VIEWER; s.shutGroup(first, !s.groupShut(first)); } },
   // (D501, shell-8) Every panel and bar out of sight but the map (in Presentation, the shot's preview), and back.
   // (D666) Shift with the key that turns to Plan, on either side.
   { id: 'map-alone', name: 'Show the map alone', shortcut: 'Shift+\\', keyedElsewhere: true, checked: (s) => (planning() ? sidesNow().alone : s.bare), run: (s) => (planning() ? planAlone() : s.toggleBare()) },
@@ -351,9 +359,9 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
   { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'save-view', 'saved-views', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states', 'guide-plan'] },
   // (shell-76) Delete this map at the foot, set apart, in red.
-  { id: 'map', name: 'Map', items: ['new-map', 'last-map', 'rename-map', 'copy-map', 'link-map', '-', 'terrain-look', 'sea-level', 'calendar', 'show', '-', 'open-planet-studio', 'own-add-star', 'own-add-planet', 'own-add-moon', 'space-look', 'galaxy-render', '-', 'new-layer', 'flat-library', '-', 'statistics', '-', 'delete-map'] },
+  { id: 'map', name: 'Map', items: ['new-map', 'last-map', 'rename-map', 'copy-map', 'link-map', '-', 'terrain-look', 'sea-level', 'border-moves', 'calendar', 'show', '-', 'open-planet-studio', 'own-add-star', 'own-add-planet', 'own-add-moon', 'space-look', 'galaxy-render', '-', 'new-layer', 'flat-library', '-', 'statistics', '-', 'delete-map'] },
   // (shell-82) 'Events', not to be confused with the History studio. (D537) Today's countries and cities are made in History.
-  { id: 'history', name: 'Events', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
+  { id: 'history', name: 'Events', items: ['new-event', 'new-period', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },
   // (shell-70, shell-71) Small headings; Presentation once, its Shots and Export under it.
   { id: 'window', name: 'Window', items: ['plan', '#Studios', 'home', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`)] : [`studio-${st.id}`])), '#Panels', 'small-map', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
@@ -484,7 +492,8 @@ export function commandForKey(e: KeyLike, s: AppStore = store): Command | null {
   // (Ctrl+Shift+Z is redo too.)
   if (matches(e, 'Ctrl+Shift+Z')) return canRun(command('redo'), s) ? command('redo') : null;
   // (D683) On the project's home a key does nothing in the room under it, unseen.
-  for (const c of COMMANDS) if (c.shortcut && !c.keyedElsewhere && matches(e, c.shortcut)) return canRun(c, s) && (!atHome(s) || AT_HOME.has(c.id) || /^(studio|page)-/.test(c.id)) ? c : null;
+  // (D685: and one that is not of this page leaves its letter to those that are: F was the Looks page's on the Timeline.)
+  for (const c of COMMANDS) if (c.shortcut && !c.keyedElsewhere && (!c.visible || c.visible(s)) && matches(e, c.shortcut)) return canRun(c, s) && (!atHome(s) || AT_HOME.has(c.id) || /^(studio|page)-/.test(c.id)) ? c : null;
   return null;
 }
 

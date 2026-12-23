@@ -80,6 +80,17 @@ export const SPACE_FIELDS: LookField[] = [
   { key: 'rift.dark', cat: 'dust', group: 'Nebulae and rifts', label: 'Darkness of rifts', hint: 'How little light the dust of a rift takes: at 1 a rift stays a dark lane even among bright stars', ...n(0, 1, 0.02), ...deep },
   { key: 'rift.depth', cat: 'dust', group: 'Nebulae and rifts', label: 'Thickness of rifts', hint: 'How thick the dust of a rift is: how much of the far sky and of the light it swallows', ...n(0, 6, 0.1), ...deep },
 
+  // ---- (D6013) The layer the dust makes when the map is seen in 3D (render-engine/star-space-3d.ts)
+  { key: 'deep3d.wave', cat: 'dust', group: 'In 3D', label: 'Rise and fall', hint: 'In 3D: how far the layer of dust rises above and dips below the map, in gentle waves. At 0 it lies flat on the map', ...n(0, 3, 0.05), ...deep },
+  { key: 'deep3d.relief', cat: 'dust', group: 'In 3D', label: 'Thick clouds stand higher', hint: 'In 3D: how much higher the dust stands where it is thick. High values make dunes of it', ...n(0, 2, 0.05), ...deep },
+  { key: 'deep3d.thick', cat: 'dust', group: 'In 3D', label: 'Thickness of the layer', hint: 'In 3D: how thick the layer of dust is, in light-years. Thin is sharp; thick is soft, and blurs when seen from low down', ...n(0.05, 3, 0.05), unit: 'ly', more: true, ...deep },
+  { key: 'deep3d.slices', cat: 'dust', group: 'In 3D', label: 'Slices', hint: 'In 3D: how many slices the layer is drawn in through its thickness. More is smoother from low down and takes longer', ...n(1, 11, 1), more: true, ...deep },
+  { key: 'deep3d.fold', cat: 'dust', group: 'In 3D', label: 'Thicker along its folds', hint: 'In 3D: where the layer bends along your line of sight you look through more dust, and it shows denser there. At 0 every place is as dense as on the flat map', ...n(0, 1, 0.05), more: true, ...deep },
+  { key: 'deep3d.endFrom', cat: 'dust', group: 'In 3D', label: 'Dust begins to thin out at', hint: 'In 3D the dust ends beyond the map: where it begins to thin out, in map sizes (1 is the edge of the map)', ...n(0.5, 3, 0.05), more: true, ...deep },
+  { key: 'deep3d.endTo', cat: 'dust', group: 'In 3D', label: 'Dust ends at', hint: 'In 3D: where the last of the dust ends, in map sizes (1 is the edge of the map)', ...n(0.6, 4, 0.05), more: true, ...deep },
+  { key: 'deep3d.starDim', cat: 'dust', group: 'In 3D', label: 'Stars behind dust', hint: 'In 3D: how much a star behind the dust is dimmed and reddened by it. At 0 every star shines through', ...n(0, 3, 0.05), more: true, ...deep },
+  { key: 'deep3d.table', cat: 'dust', group: 'In 3D', label: 'Table under the map', hint: 'In 3D: how strongly the pale table the map lies on shows over the dust. At 0 there is none', ...n(0, 1, 0.05), more: true, ...deep },
+
   // ---- Light
   { key: 'light.strength', cat: 'light', group: 'Star light on dust', label: 'Strength', hint: 'How much light the map’s stars throw on the dust. While Balance to the map is at 1 a brighter map is held back to the usual level: then this changes how far the light reaches more than how bright it is. The plain strength in the picture is Star light on dust, under Lens and film', ...n(0, 4, 0.05), ...deep },
   { key: 'light.contrast', cat: 'light', group: 'Star light on dust', label: 'Bright against faint', hint: 'How much more light a truly bright star gives than a faint one. At 0 every star lights the dust alike', ...n(0, 1, 0.01), ...deep },
@@ -137,6 +148,7 @@ export const SPACE_VALUES: LookValues = {
   'dust.amount': 1.2, 'dust.size': 24, 'dust.seed': 7, 'dust.dx': 0, 'dust.dy': 0, 'dust.from': 0.47, 'dust.to': 0.63,
   'dust.billows': 0.55, 'dust.threads': 1, 'dust.knots': 1, 'dust.fine': 0, 'dust.opacity': 1.25, 'dust.redden': 1,
   'dust.glow': 1.5, 'dust.glowColour': '#fffaf7', 'dust.side': 135, 'dust.sideMore': 0, 'dust.relief': 0.62, 'dust.thin': '#bfd9ff', 'dust.thick': '#f0e2d5',
+  'deep3d.wave': 1, 'deep3d.relief': 0.5, 'deep3d.thick': 0.25, 'deep3d.slices': 7, 'deep3d.fold': 0, 'deep3d.endFrom': 1.2, 'deep3d.endTo': 1.6, 'deep3d.starDim': 1, 'deep3d.table': 0,
   'nebula.glow': 1.35, 'nebula.lit': 0.5, 'nebula.ragged': 1, 'nebula.warm': '#ff5a86', 'nebula.cool': '#4f8dff', 'rift.depth': 2.5, 'rift.dark': 0.92,
   'dust.again': 1, 'dust.againStep': 8, 'dust.againFloor': 0.12, 'dust.againMost': 5, 'dust.againFrom': 53, 'dust.againTo': 170,
   'light.strength': 1, 'light.contrast': 0.36, 'light.reach': 60, 'light.clear': 1.25, 'light.shadow': 1, 'light.shadowStars': 12, 'light.slab': 5,

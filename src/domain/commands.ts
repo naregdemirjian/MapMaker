@@ -46,6 +46,7 @@ import { cleanIcon, type CharacterIcon, type RouteStyle } from '../render-engine
 import type { TerritoryFill, FrontTeeth } from '../render-engine/map-renderer.ts';
 export type { CharacterIcon } from '../render-engine/icons.ts';
 import { cleanStatistics, type Statistic } from '../presentation/statistics.ts';
+import { periodsLetGo } from './periods.ts';
 export { FEATURE_KINDS, DEFAULT_FEATURE_STYLE, isFeatureKind, featureStyle, type FeatureKind, type FeatureStyle } from '../render-engine/feature-style.ts';
 import { featureStyle as featureLook } from '../render-engine/feature-style.ts';
 import { cityFilterOf, placeMeta, placeMetaOf, sameCity, type CityFilter, type TodayPlace } from './places.ts';
@@ -167,7 +168,7 @@ export function createWorldIn(tx: Tx, name: string, radiusKm: number, basemap: B
     id: spaceId, name, kind: flat ? 'plane' : 'sphere', body_id: bodyId, radius_m: radiusKm * 1000, unit: null, parent_space_id: null,
     root_face: root, sort_order: w.all('map_space').length,
     // (D9006, border moves) A map made from now on: History's Play moves its plain changes (ui/border-play.ts).
-    settings: JSON.stringify(flat ? { projection: 'flat', basemap: 'none', widthKm: flat.widthKm } : { projection: 'equirectangular', basemap, borderMoves: { play: true } }),
+    settings: JSON.stringify(flat ? { projection: 'flat', basemap: 'none', widthKm: flat.widthKm, borderMoves: { play: true } } : { projection: 'equirectangular', basemap, borderMoves: { play: true } }),
   });
   tx.insert('face', { id: root, space_id: spaceId, parent_id: null, is_leaf: 1 });
   tx.insert('layer', {
@@ -2278,14 +2279,32 @@ export function insertEventIn(tx: Tx, e: EventInput): string {
   return id;
 }
 
-/** Create an event; `groups` puts it in those chapters in the same step; (D629) `presentation`, its settings there. */
-export function createEvent(world: World, e: EventInput & { presentation?: string }): CommandResult<string> {
-  for (const g of e.groups ?? []) if (!world.get('event_group', g)) throw new Error('That chapter no longer exists.');
-  return run(world, `Create event "${e.name}"`, (tx) => {
-    const id = insertEventIn(tx, e);
-    if (e.presentation) tx.patch('event', id, { presentation: e.presentation });
-    return id;
-  });
+export interface NewEvent extends EventInput {
+  /** (D629) Its settings on the story line. */
+  presentation?: string;
+  /** (D686) A chapter of that name inside `parent` (else on top): the one there is, or made with the event. */
+  newChapter?: { name: string; parent?: string };
+}
+function insertNewEvent(tx: Tx, e: NewEvent): string {
+  const name = e.newChapter?.name.trim(), parent = e.newChapter?.parent ?? '';
+  const into = name ? tx.world.all('event_group').find((g) => (g.parent_id || '') === parent && !isTheme(g) && g.name.toLowerCase() === name.toLowerCase())?.id ?? insertChapter(tx, { name, parent }) : null;
+  const id = insertEventIn(tx, into ? { ...e, groups: [into, ...(e.groups ?? [])] } : e);
+  if (e.presentation) tx.patch('event', id, { presentation: e.presentation });
+  return id;
+}
+const chaptersThere = (world: World, e: NewEvent): void => { for (const g of [...(e.groups ?? []), ...(e.newChapter?.parent ? [e.newChapter.parent] : [])]) if (!world.get('event_group', g)) throw new Error('That chapter no longer exists.'); };
+
+/** Create an event; `groups` puts it in those chapters in the same step. */
+export function createEvent(world: World, e: NewEvent): CommandResult<string> {
+  chaptersThere(world, e);
+  return run(world, `Create event "${e.name}"${e.newChapter ? ` in the chapter "${e.newChapter.name.trim()}"` : ''}`, (tx) => insertNewEvent(tx, e));
+}
+
+/** (D686) Several at once, as one step: lines pasted where one is typed. */
+export function createEvents(world: World, list: readonly NewEvent[]): CommandResult<string[]> {
+  if (!list.length) throw new Error('There are no events to add.');
+  for (const e of list) chaptersThere(world, e);
+  return run(world, list.length === 1 ? `Create event "${list[0].name}"` : `Create ${list.length} events`, (tx) => list.map((e) => insertNewEvent(tx, e)));
 }
 
 /** What a change changes, in a word, where it is one thing ("dates"): for the step's name (D680). */
@@ -2430,6 +2449,7 @@ export function deleteEvents(world: World, ids: string[]): CommandResult {
   if (!set.size) throw new Error('Choose at least one event.');
   const first = world.get('event', [...set][0])!.name;
   return run(world, set.size === 1 ? `Delete event "${first}"` : `Delete ${set.size} events`, (tx) => {
+    periodsLetGo(tx, set);
     for (const ef of world.all('effect')) if (set.has(ef.event_id)) tx.remove('effect', ef.id);
     for (const m of world.all('event_group_member')) if (set.has(m.event_id)) tx.remove('event_group_member', m.id);
     for (const id of set) tx.remove('event', id);
@@ -2492,6 +2512,7 @@ export function deleteBranch(world: World, id: string): CommandResult<number> {
   const gone = branchAndBelow(world, id);
   return run(world, gone.size > 1 ? `Delete branch "${row.name}" and the ${gone.size - 1} branch${gone.size === 2 ? '' : 'es'} from it` : `Delete branch "${row.name}"`, (tx) => {
     const events = new Set(world.all('event').filter((e) => gone.has(e.branch_id)).map((e) => e.id));
+    periodsLetGo(tx, events);
     for (const ef of world.all('effect')) if (events.has(ef.event_id)) tx.remove('effect', ef.id);
     for (const m of world.all('event_group_member')) if (events.has(m.event_id)) tx.remove('event_group_member', m.id);
     for (const e of events) tx.remove('event', e);
@@ -4716,6 +4737,7 @@ export function removeDisaster(world: World, id: string): CommandResult {
       if (all.some((st) => st.id === th.crater)) tx.update('map_space', { ...space, settings: JSON.stringify({ ...settings, sculpt: all.filter((st) => st.id !== th.crater) }) });
     }
     if (th.ownEvent && th.eventId && tx.world.get('event', th.eventId)) {
+      periodsLetGo(tx, new Set([th.eventId]));
       for (const m of tx.world.all('event_group_member')) if (m.event_id === th.eventId) tx.remove('event_group_member', m.id);
       tx.remove('event', th.eventId);
     }

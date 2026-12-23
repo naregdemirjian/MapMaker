@@ -12,6 +12,7 @@ import type { CoverSet, TerrainCover } from '../terrain/cover.ts';
 import type { DetailGrid } from '../terrain/detail.ts';
 import type { ElevationGrid } from '../terrain/grid.ts';
 import { climateMapColours } from '../terrain/mapcolour-planet.ts';
+import { wetAir } from '../terrain/mapcolour.ts';
 import { climatePatch, type ClimatePicture } from '../terrain/mapcolour-climate.ts';
 import { gridColours } from '../terrain/mapcolour-close.ts';
 import { coloursInWorkers } from '../terrain/mapcolour-tiles.ts';
@@ -30,7 +31,7 @@ export async function simMapCover(def: PlanetDefinition, opts: { frame?: number;
   // (How long ice and snow lie is known for today alone; an earlier moment's ice follows from its cold.)
   const ice = frame < 0 ? await picture('ice').catch(() => null) : null;
   // (D4009: on a planet where nothing grows, bare ground alone.)
-  return { ...base, pixels: climateMapColours(base.pixels, temp, rain, ice, def.life.vegetation !== 'none') };
+  return { ...base, pixels: climateMapColours(base.pixels, temp, rain, ice, def.life.vegetation !== 'none', wetAir(rain, base.width, base.height)) };
 }
 
 /** The same at every picture of its history, youngest first (for exports); `key` names them. */

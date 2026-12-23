@@ -19,9 +19,9 @@ import { FlatChosenBar } from './FlatChosenBar.tsx';
 import { WorkYearBadge } from './FlatBuild.tsx';
 import { MAIN_BRANCH } from '../../world-model/schema.ts';
 import { branchName } from '../../temporal-engine/branches.ts';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FrameMeter } from '../frame-meter.ts';
-import { useLive, useStore, store } from '../store.ts';
+import { useLiveMap, useStore, store } from '../store.ts';
 import { OwnMapSigns } from './OwnMapSigns.tsx';
 import { MapFrames } from './MapFrames.tsx';
 import { MAP_DRAG_TYPE, placeAt, ownMapsHere, openOwnMap, linkDropped, placesCanHaveMaps } from '../own-maps.ts';
@@ -59,6 +59,7 @@ import { geoCentroid } from 'd3-geo';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
 import { outlineOf, eventFaces, drawOutline } from '../map-outline.ts';
 import { cameraAt, timeAt, overlaysAt, drawOverlays, withStillCamera, unspun, moveOverlay, shotTransitions, trailsStart, newTextBox, resetCamera, type ShotSettings, type OverlayRect } from '../../presentation/sequence.ts';
+import { filmNow } from '../../presentation/film-moves.ts';
 import { PreviewExtras } from './Presentation.tsx';
 import { unfoldFor } from '../shell/dock.ts';
 import { playedOnMap, stageShown, worldPlayed } from '../change-stage.ts';
@@ -81,7 +82,7 @@ import { detailNeed, type DetailGrid } from '../../terrain/detail.ts';
 import { detailStack, detailLoading } from '../../terrain/detail-cache.ts';
 import { closeColours } from '../../terrain/mapcolour-tiles.ts';
 import { simCloseColours, wearColours } from '../mapcolour-sim.ts';
-import { ownRock } from '../mapcolour-source.ts';
+import { ownRock, tintsMeanwhile } from '../mapcolour-source.ts';
 import { coloursComeIn } from '../mapcolour-fade.ts';
 import { ownOverview, preparing, onPrepared } from '../../terrain/prepared.ts';
 import { PALETTES } from '../../terrain/look.ts';
@@ -197,7 +198,9 @@ export function currentShot(): ShotSettings | null {
   const w = store.world;
   if (!w || !store.shotId) return null;
   const row = w.get('sequence', store.shotId);
-  return row ? parseJSON<ShotSettings | null>(row.settings, null) : null;
+  const st = row ? parseJSON<ShotSettings | null>(row.settings, null) : null;
+  // (D9008, border moves) As the history stands now: how long the film stands at its ends is worked out from it.
+  return st && filmNow(w, store.engineFor(st.branch), st);
 }
 
 /** The frame rectangle of a shot inside the viewport (letterboxed). */
@@ -470,8 +473,10 @@ function compareTerrain<T extends { grid: unknown; key: string; seaLevel?: numbe
 }
 
 
-export function MapView() {
-  const s = useLive();
+/** (D685: drawn again when the map has a reason to be, not whenever the page round it is.) */
+export const MapView = memo(TheMap);
+function TheMap() {
+  const s = useLiveMap();
   // (D530, mapstudio-57) The Terrain tool taken in Map Studio while the view is Map: the Terrain view, to see the ground.
   useEffect(() => {
     const st = store, sp = st.world?.get('map_space', st.spaceId);
@@ -673,12 +678,15 @@ export function MapView() {
     riversDrawn.current = carved && on('rivers') ? carved.rivers : [];
     // The land's colours in the satellite look (D100): Earth's land cover, or a planet's biomes.
     // (With the biomes painted over it, D169.)
-    const bare = carved && terrainShown && look && PALETTES[look.palette].cover ? s.coverOf(space, carved, on('grain'), !!PALETTES[look.palette].own) : null;
+    // (Map Studio, D4018: while a look just chosen is on its way, the one it had, where that is made.)
+    const bare = carved && terrainShown && look && PALETTES[look.palette].cover ? s.coverOf(space, carved, on('grain'), !!PALETTES[look.palette].own) ?? s.coverMeanwhile(space, carved, on('grain'), !!PALETTES[look.palette].own) : null;
     const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000, !!look && !!PALETTES[look.palette].own) : null;
+    // (Map Studio, D4018: and a dead or frozen world, before any of its colours are there, not in an Earth's green tints.)
+    const tinted = !cover && simDef && carved && terrainShown && look && PALETTES[look.palette].cover ? tintsMeanwhile(simDef) : null, meanwhile = tinted && look ? { ...look, palette: tinted } : null;
     // (D338) A simulated planet's lakes on today's land in detail, as shapes (worked out a moment after its relief is there).
     const lakes = simDef && ground && ground.key.includes(':relief:') && on('lakes') ? s.lakesOf(simDef) : null;
     // (Rivers drawn on the map, D220: their water at any height.)
-    const terrain = ground && carved ? { grid: carved.grid, key: carved.key, look: terrainShown ? look : null, seaLevel, override: carved.touched && basemapSourceOf(space) === 'natural-earth' ? { data: carved.touched, key: carved.key } : null, rivers, drawnRivers: carved.rivers, lakes, cover, detail: null as DetailGrid | null, nest: null as TerrainNest | null, photo: null as PhotoRegion | null } : null;
+    const terrain = ground && carved ? { grid: carved.grid, key: carved.key, look: terrainShown ? meanwhile ?? look : null, seaLevel, override: carved.touched && basemapSourceOf(space) === 'natural-earth' ? { data: carved.touched, key: carved.key } : null, rivers, drawnRivers: carved.rivers, lakes, cover, detail: null as DetailGrid | null, nest: null as TerrainNest | null, photo: null as PhotoRegion | null } : null;
     if (terrain?.look) passes.add('terrain');
     if (on('borders')) passes.add('borders');
     if (on('features')) passes.add('features');
@@ -2851,7 +2859,7 @@ function TerrainLoading() {
 }
 
 function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
-  const s = useLive();
+  const s = useLiveMap();
   useJobs();
   const radius = s.world?.get('map_space', s.spaceId)?.radius_m ?? 6371000;
   const kmPerPx = (radius / 1000) * radiansPerPixel(view);
@@ -3017,7 +3025,7 @@ function EmptySheetLine() {
 
 /** (longwork-27) A simulated planet's map while its history is worked out: how far, and the time left, in the middle. */
 function SimWait() {
-  useLive();
+  useLiveMap();
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const sim = simOf(space);

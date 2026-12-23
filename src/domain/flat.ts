@@ -374,7 +374,7 @@ function makeSpace(tx: Tx, name: string, radiusKm: number, widthKm: number): str
   const spaceId = newId('space'), bodyId = newId('ent');
   tx.insert('entity', { id: bodyId, type_id: 'body', branch_id: 'main', name, color: '#7a8b99', notes: '', created_seq: w.nextSeq('entity'), style: '{}', group_id: '' });
   const root = w.ids.next('face');
-  tx.insert('map_space', { id: spaceId, name, kind: 'plane', body_id: bodyId, radius_m: radiusKm * 1000, unit: null, parent_space_id: null, root_face: root, sort_order: w.all('map_space').length, settings: JSON.stringify({ projection: 'flat', basemap: 'none', widthKm }) });
+  tx.insert('map_space', { id: spaceId, name, kind: 'plane', body_id: bodyId, radius_m: radiusKm * 1000, unit: null, parent_space_id: null, root_face: root, sort_order: w.all('map_space').length, settings: JSON.stringify({ projection: 'flat', basemap: 'none', widthKm, /* (D9008) History's Play moves its border changes, as on a globe made from now on. */ borderMoves: { play: true } }) });
   tx.insert('face', { id: root, space_id: spaceId, parent_id: null, is_leaf: 1 });
   tx.insert('layer', { id: newId('layer'), space_id: spaceId, kind: 'partition', name: 'Districts', sort_order: 0, visible: 1, style: JSON.stringify({ fillOpacity: 0.45, borderWidth: 1.4 }), export_pass: 'political' });
   return spaceId;

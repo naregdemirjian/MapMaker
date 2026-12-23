@@ -19,6 +19,11 @@ import { SideSwitch } from '../plan/PlanNotes.tsx';
 import { ChapterCrumb } from '../components/ChapterCrumb.tsx';
 import { OnlineCloud } from '../components/OnlineCloud.tsx';
 import { planning, turn } from '../plan/turn.ts';
+import { periodName, periodsAt, periodWhen } from '../../domain/periods.ts';
+import { openMenu } from '../components/ContextMenu.tsx';
+import { choosePeriod, periodMenu } from '../period-acts.ts';
+import { shownPeriods } from '../period-draft.ts';
+import { longSays } from '../time/period-dates.ts';
 
 /**
  * (shell-19, D553) On a wide window (1,880 points or more: the user's 1,916) the studios' bar goes up into the empty
@@ -42,6 +47,15 @@ export function CurrentDate() {
   return <DateField value={s.time} onChange={(t) => t && s.setTime(t)} testId="current-date" live steady={s.historyPlay.on ? { yearSizer: yearSizer(s.timeline.start, s.timeline.end, calendarNow()), dayOnly: true } : undefined} />;
 }
 
+/** (D658, D687) The user's period the date is in, beside it: the shortest of those that are to be named there. */
+function PeriodHere() {
+  const s = useLive(), w = s.world, p = w && !s.onStarMap ? periodsAt(shownPeriods(w).list.filter((q) => q.beside), s.time)[0] : undefined, cal = calendarNow();
+  if (!p) return null;
+  const name = periodName(p, cal);
+  return <button className="period-here" onClick={() => { if (!planning()) choosePeriod(p.id); }} onContextMenu={(e) => { if (!planning()) openMenu(e, periodMenu(p.id), name); }}
+    title={`${name}: ${p.name ? `${periodWhen(p, cal)}, ` : ''}${longSays(p.start, p.end, cal)}. The date is in this period. Click: its page`} data-testid="period-here"><span className="swatch period-mark" style={{ background: p.color }} /><span className="cut">{name}</span></button>;
+}
+
 /** The date viewed, with the steps to the changes before and after it, and comparing two dates: in the timeline's head (D201). */
 export function DateBar() {
   const s = useStore();
@@ -51,6 +65,7 @@ export function DateBar() {
           <button className="step-change icon-only" onClick={() => stepChange(-1)} title={s.pageNow() === 'timeline' ? 'To the event before' : 'Previous change (,)'} data-testid="step-change-back"><Icon name="to-start" /></button>
           <CurrentDate />
           <button className="step-change icon-only" onClick={() => stepChange(1)} title={s.pageNow() === 'timeline' ? 'To the next event' : 'Next change (.)'} data-testid="step-change-on"><Icon name="to-end" /></button>
+          <PeriodHere />
           {/* (D520, timeline-37) Not on the Timeline page: there it split the small map in two, its bar squeezed inside. */}
           {(s.pageNow() !== 'timeline' || s.compare.on) && <button className={s.compare.on ? 'on' : ''} onClick={() => command('compare').run(s)}
             title="Compare two dates, one each side of a line you drag" data-testid="compare-toggle">Compare</button>}

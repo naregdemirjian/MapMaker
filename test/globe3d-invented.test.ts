@@ -3,14 +3,20 @@
 // planet's longitude 0, its air.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isInventedMap, specOf, rampAt, forGlobe, globeLand, globeSea } from '../src/ui/globe-paint.ts';
-import { inventedWorld, inventedAir, subSolarOn } from '../src/globe3d/worlds.ts';
+import { airless, asItIsNow, bareGround, bareMap, isInventedMap, specOf, rampAt, forGlobe, globeLand, globeSea } from '../src/ui/globe-paint.ts';
+import { photoFirst } from '../src/ui/globe-heat.ts';
+import { inventedWorld, inventedAir, ozoneOver, subSolarOn } from '../src/globe3d/worlds.ts';
 import { cleanSettings, cleanLooks, planetLookOf, presetsFor, hexLinear, EARTH_SKY, DEFAULT_SETTINGS, PLANET_LOOK_KEYS } from '../src/globe3d/settings.ts';
 import { air, EARTH_AIR } from '../src/globe3d/scene.ts';
-import { newDefinition, canonicalDefinition, type PlanetDefinition } from '../src/planet/model/definition.ts';
+import { newDefinition, canonicalDefinition, definitionFromPreset, PRESETS, type PlanetDefinition, type PresetId } from '../src/planet/model/definition.ts';
 import { derive } from '../src/planet/model/physics.ts';
 import { SEA_FROM_SPACE } from '../src/terrain/look.ts';
 import type { ElevationGrid } from '../src/terrain/grid.ts';
+import { PLANET_PRESETS } from '../src/terrain/planet.ts';
+import * as cmd from '../src/domain/commands.ts';
+import { World } from '../src/world-model/world.ts';
+import { invertDiffs } from '../src/world-model/schema.ts';
+import { gregorian } from '../src/core-time/index.ts';
 
 const simSpace = (def: PlanetDefinition, name = 'Aster') => ({
   kind: 'sphere' as const, name, radius_m: def.body.radiusKm * 1000,
@@ -27,6 +33,42 @@ test('which maps are of an invented planet: a simulated one or a generated one, 
   assert.equal(isInventedMap(null), false);
 });
 
+test('(D1013) a map still as it was made: nothing drawn at any date, in any storyline or in the notes, coloured as it came', () => {
+  const world = new World();
+  cmd.seedProject(world, 'Planets');
+  const id = cmd.createSimPlanet(world, 'New', newDefinition('earthlike', 4)).result, bare = (n?: Parameters<typeof bareMap>[2]) => bareMap(world, id, n);
+  assert.ok(bare(), 'as made');
+  assert.ok(bareMap(world, cmd.createSimPlanet(world, 'Old', definitionFromPreset('earthlike', 4)).result), 'one of the first calculation, by its heights');
+  for (const k of Object.keys(PLANET_PRESETS) as Array<keyof typeof PLANET_PRESETS>) assert.ok(bareMap(world, cmd.createPlanet(world, k, 5000, { ...PLANET_PRESETS[k].params, seed: 9, preset: k }).result), `a quick planet, ${k}`);
+  // Another map's lands are not this one's; its own sea and its hidden terrain leave it bare; an old chart does not.
+  cmd.setWorldSeaLevel(world, id, [{ day: 0, ms: 0, m: -50 }]);
+  assert.ok(bare(), 'another level of the sea');
+  for (const look of [{ palette: 'atlas' as const }, { strength: 2 }, { relief: false }, { lightFrom: 90 }]) { const r = cmd.setWorldTerrain(world, id, look); assert.ok(!bare(), JSON.stringify(look)); world.applyDiffs(invertDiffs(r.diffs)); assert.ok(bare(), 'undone'); }
+  cmd.setWorldTerrain(world, id, null);
+  assert.ok(bare(), 'its terrain hidden');
+  // The plan's notes: something drawn on this map counts, words alone or another map's do not.
+  const map = { space: id, branch: 'main', layer: '', day: 0, ms: 0, lands: [], words: [], arrows: [] }, arrow = { id: 'a1', from: [0, 0], bend: [1, 1], to: [2, 0], raw: [] } as never;
+  assert.ok(bare([{}, { map }]), 'notes without a drawing');
+  assert.ok(!bare([{ map: { ...map, arrows: [arrow] } }]), 'an arrow in a note');
+  assert.ok(bare([{ map: { ...map, space: 'other', arrows: [arrow] } }]), "another map's");
+  // One person, only in another storyline, a hundred years on.
+  const Y = (year: number) => gregorian.fromCivil({ year, month: 1, day: 1 });
+  world.branch = cmd.createBranch(world, { name: 'What if', from: Y(2900) }).result;
+  const who = cmd.createEntity(world, { type_id: 'character', name: 'Ilse' }).result, eventId = cmd.createEvent(world, { name: 'Lands', start: Y(3000) }).result;
+  assert.ok(bare(), 'someone who is nowhere on the map');
+  cmd.placeCharacter(world, { spaceId: id, entity: who, lon: 10, lat: 10, mode: { kind: 'new', eventId } });
+  world.branch = 'main';
+  assert.ok(!bare(), 'on the map, in another storyline');
+});
+
+test('(D1013) opened as photographed with nothing drawn on it: a planet whose ground may glow, or without air; no other', () => {
+  const made = (Object.keys(PRESETS) as PresetId[]).filter((k) => photoFirst(simSpace(newDefinition(k, 5))));
+  // (By its settings alone: the hothouse may glow, and does not.)
+  assert.deepEqual(made.sort(), ['airless', 'hothouse', 'lava'], 'of the Planet Studio\'s kinds');
+  const quick = Object.keys(PLANET_PRESETS).filter((preset) => photoFirst({ ...planetSpace, settings: JSON.stringify({ planet: { preset, seed: 4 } }) }));
+  assert.deepEqual(quick, ['moon'], 'of the quick planets');
+});
+
 test("an invented planet's size, day, year, tilt and air: a simulated one's from its settings, a generated one's the Earth's", () => {
   const def = newDefinition('earthlike', 3), d = derive(def), s = specOf(simSpace(def));
   assert.equal(s.name, 'Aster');
@@ -41,6 +83,13 @@ test("an invented planet's size, day, year, tilt and air: a simulated one's from
   assert.equal(specOf(simSpace(newDefinition('tidally-locked', 3))).locked, true, 'a locked planet stays locked');
   const q = specOf(planetSpace);
   assert.deepEqual(q, { name: 'Quick', R: 5000, tiltDeg: 23.44, dayHours: 23.934, yearDays: 365.25, au: 1, locked: false, pressureBar: 1.013, gravityEarth: 1, scaleHeightKm: 8.5, star: { lightSun: 1, teffK: 5772, S: 1, seed: 1 } });
+  // (D1017) Its air as deep as the planet is hot now: dry where its seas have boiled away, as its own climate has it
+  // (108 degrees and 11.2 km; with the seas still in the balance 2,039 and 68); else, and where they are kept by hand,
+  // as the model says; and the first calculation's planets, which keep theirs, as before.
+  const deep = (d2: PlanetDefinition) => specOf(simSpace(d2)).scaleHeightKm, near9 = newDefinition('earthlike', 3), kept = newDefinition('scorched', 3), first = definitionFromPreset('scorched', 3);
+  near9.orbit.semiMajorAu = 0.9; kept.water.keep = true;
+  assert.ok(Math.abs(deep(newDefinition('scorched', 3)) - 11.4) < 0.3 && Math.abs(deep(near9) - 8) < 0.3, `${deep(newDefinition('scorched', 3))}, ${deep(near9)}`);
+  for (const as of [newDefinition('earthlike', 3), newDefinition('hothouse', 3), kept, first]) { assert.equal(asItIsNow(as), as); assert.equal(deep(as), derive(as).air.scaleHeightKm); }
   // (D1001) Its star: the planet's main star's light and temperature, the light the planet gets, and the planet's own
   // lot; (D1006) its mass too (for the size of its skin's cells).
   assert.deepEqual(s.star, { lightSun: d.stars[0].luminositySun, teffK: d.stars[0].teffK, S: d.insolationEarth, seed: def.seed, massSun: d.stars[0].massSun });
@@ -62,6 +111,27 @@ test("the map's colours as the globe's photograph has them: the land darker and 
   assert.ok(near(globeLand(49, 64, 53), [49, 55, 25], 6), `a forest: ${globeLand(49, 64, 53)}`);
   assert.ok(near(globeLand(176, 142, 104), [126, 107, 74], 16), `a desert: ${globeLand(176, 142, 104)}`);
   assert.deepEqual(globeLand(235, 238, 240), [235, 238, 240], 'snow and ice as they are');
+  // (D1015) Bare rock: as bright, in its own grey; snow as it is.
+  const light = (c: number[]) => 0.2126 * (c[0] / 255) ** 2.2 + 0.7152 * (c[1] / 255) ** 2.2 + 0.0722 * (c[2] / 255) ** 2.2;
+  for (const [r, g, b] of [[84, 83, 82], [30, 30, 30], [150, 148, 146]]) {
+    const soil = globeLand(r, g, b), rock = globeLand(r, g, b, 1);
+    assert.ok(Math.max(...rock) - Math.min(...rock) <= 4, `grey rock stays grey: ${rock}`);
+    assert.ok(Math.max(...soil) - Math.min(...soil) > 10 && Math.abs(light(rock) / light(soil) - 1) < 0.06, `and as bright: ${soil}, ${rock}`);
+  }
+  assert.ok(near(globeLand(235, 238, 240, 1), [235, 238, 240], 1), 'ice without air as it is');
+  assert.deepEqual([airless(0), airless(0.003), airless(0.006), airless(1)], [1, 0.5, 0, 0]);
+  // Which worlds' ground is such rock: under hardly any air, and where the rock is baked dry; by degrees less to a tenth
+  // of the Earth's air. A world whose seas boiled away and is mild since (0.9 AU, some 0 degrees) has the Earth's kinds
+  // of ground; so have the first calculation's worlds, however hot.
+  const bareBy = (def: PlanetDefinition) => bareGround(def, specOf(simSpace(def)).pressureBar), near9 = newDefinition('earthlike', 7);
+  near9.orbit.semiMajorAu = 0.9;
+  for (const id of Object.keys(PRESETS) as PresetId[]) {
+    const rock = ['airless', 'lava', 'scorched', 'hothouse', 'inactive'].includes(id), b = bareBy(newDefinition(id, 7));
+    assert.ok(rock ? b > 0.97 : b === 0, `${id}: ${b}`);
+  }
+  assert.deepEqual([bareBy(near9), bareBy(definitionFromPreset('scorched', 7))], [0, 0]);
+  assert.ok(bareGround(null, 0) === 1 && Math.abs(bareGround(null, 0.0245) - 0.5) < 0.01 && bareGround(null, 0.1) === 0 && bareGround(null, 1.013) === 0);
+  assert.equal(specOf({ ...planetSpace, settings: JSON.stringify({ planet: { preset: 'moon', seed: 4 } }) }).pressureBar, 0, 'a quick barren moon has no air');
   // (Brighter stays brighter.)
   for (let v = 1; v < 256; v += 3) assert.ok(globeLand(v, v, v)[1] >= globeLand(v - 1, v - 1, v - 1)[1]);
   // (The deep sea as the Blue Marble's, 3, 5, 20; the shallows lighter.)
@@ -132,7 +202,10 @@ test('an invented planet as a world: its seasons by its tilt, its day by its tur
 test("an invented planet's air: none when there is next to none, the Earth's like the Earth's, a thick one capped", () => {
   assert.equal(inventedAir(0), null);
   assert.equal(inventedAir(0.0004), null);
-  assert.deepEqual(inventedAir(1.013, 1, 8), { k: 1, dust: 1, H: 8, top: 96 });
+  assert.deepEqual(inventedAir(1.013, 1, 8), { k: 1, dust: 1, H: 8, top: 96, ozone: 1 });
+  // Its ozone: as much as its oxygen makes, however deep its air; none without oxygen.
+  assert.ok(Math.abs(inventedAir(1.013, 1, 16)!.ozone! - 0.5) < 1e-9 && inventedAir(92, 0.9, 15, 0)!.ozone === 0);
+  assert.ok(ozoneOver(0.2122) === 1 && ozoneOver(1) === 1 && Math.abs(ozoneOver(0.02122) - 169 / 279) < 1e-6 && ozoneOver(8e-6) === 0);
   const thin = inventedAir(0.006, 0.38, 11)!;
   assert.ok(thin.k! > 0.005 && thin.k! < 0.02 && thin.dust! < 0.02, JSON.stringify(thin));
   const thick = inventedAir(92, 0.9, 15)!;

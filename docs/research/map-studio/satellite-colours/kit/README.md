@@ -189,6 +189,10 @@ python3 -I $K/planet_sheets.py $W/now11 $W/before11 docs/research/map-studio/sat
 python3 -I $K/planet_sheets.py $W/now23 $W/before23 docs/research/map-studio/satellite-colours/pictures/planets-2 pair second
 ```
 
+`opening.e2e.ts` (D4018): what a planet's map shows before its colours are there, on changing the look and on opening its
+project; every drawing noted, the first land photographed (`sheet-opening.jpg`: the app before and now, `PRESET=inactive`
+and `frozen`).
+
 - Two runs of `planet-close.e2e.ts` at once need an address each (`PORT=4471` for the second): without it both
   browsers open the one app, and one planet is photographed under the other's name.
 

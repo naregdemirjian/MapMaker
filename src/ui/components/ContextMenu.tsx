@@ -3,11 +3,13 @@
 // delete, add to a group, go to. Every action is one undo step, however many it changes.
 import { thingMenuItems } from '../link-actions.ts';
 import { isPinned, setPinned, type Pin } from '../../domain/pins.ts';
-import { statusItem } from '../status.tsx';
+import { keyItem, statusItem } from '../status.tsx';
 import { showOnMap } from '../go-there.ts';
 import { useEffect } from 'react';
 import { useEscapeCloses, keyWords } from '../keys.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
+import { renameEvent } from '../timeline/acts.ts';
+import { periodFromEvents } from '../period-acts.ts';
 import { lookMenuItems } from '../looks-stage.ts';
 import * as cmd from '../../domain/commands.ts';
 import { chapterTitle, chapterTree, homeChapter } from '../../domain/chapters.ts';
@@ -42,7 +44,7 @@ export function ContextMenu() {
   // (scale-20) A long menu (one line per chapter) scrolls inside the window, so its last items (Delete) stay in reach.
   const x = Math.min(m.x, window.innerWidth - 260), top = Math.max(4, m.y);
   return (
-    <div className="context-menu" ref={(el) => { if (el && !bar) el.style.top = `${Math.max(4, Math.min(m.y, window.innerHeight - 8 - el.offsetHeight))}px`; }} style={{ left: x, top, maxHeight: bar ? window.innerHeight - top - 8 : window.innerHeight - 12, overflowY: 'auto' }} role="menu" data-testid="context-menu" onContextMenu={(e) => e.preventDefault()}>
+    <div className="context-menu" ref={(el) => { if (el && !bar) { el.style.top = `${Math.max(4, Math.min(m.y, window.innerHeight - 8 - el.offsetHeight))}px`; /* (D9008) A wide menu at the right edge, whole. */ el.style.left = `${Math.max(4, Math.min(x, window.innerWidth - 8 - el.offsetWidth))}px`; } }} style={{ left: x, top, maxHeight: bar ? window.innerHeight - top - 8 : window.innerHeight - 12, overflowY: 'auto' }} role="menu" data-testid="context-menu" onContextMenu={(e) => e.preventDefault()}>
       {m.title && <div className="menu-title">{m.title}</div>}
       {m.items.map((it, i) => it === 'divider' ? <hr key={i} />
         : 'heading' in it ? <div key={i} className="menu-heading">{it.heading}</div>
@@ -225,13 +227,13 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
      run: () => store.set({ time: fromStore(evs[0].start_day, evs[0].start_ms), selection: { kind: 'event', id: evs[0].id }, multi: null }) });
   // (D521, timeline-70) Rename and Draw in History from the menu.
   if (evs.length === 1) {
-    items.push({ label: 'Rename', shortcut: 'F2', testId: 'menu-event-rename', run: () => { store.set({ selection: { kind: 'event', id: evs[0].id }, multi: null }); store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); } });
+    items.push({ label: 'Rename', shortcut: 'F2', testId: 'menu-event-rename', run: () => renameEvent(evs[0].id) });
     if (store.pageNow() !== 'history') items.push({ label: 'Draw in History ↗', testId: 'menu-event-draw', run: () => store.drawInHistory(evs[0].id) });
   }
   if (evs.length === 1 && store.pageNow() === 'history') items.push({ label: 'Show on the map', testId: 'menu-event-show', run: () => showOnMap('event', evs[0].id) });
   // (D521, timeline-54) The chosen brought into view on the timeline.
   items.push({ label: evs.length === 1 ? 'Zoom to it' : 'Zoom to them', shortcut: 'F', testId: 'menu-zoom-chosen', run: () => store.zoomTimelineTo(evs.map((e) => e.id)) });
-  items.push(statusItem('event', evs.map((e) => e.id)));
+  items.push(keyItem(evs.map((e) => e.id)), statusItem('event', evs.map((e) => e.id)));
   // (D521, timeline-69) The chapters ticked where the events are in them: a click adds or takes out.
   items.push(...groupItems(w, evs.map((e) => e.id)));
   // (D521, timeline-68) A new chapter made straight from the events chosen; inside the one they are all in (D673: a
@@ -246,6 +248,8 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
     store.endGesture(false, `New chapter "${name.trim()}"`);
     if (id && store.eventFilter) store.set({ eventFilter: [...store.eventFilter, id] });
   } });
+  // (D658, D687) A period from the first of them to the last (or as long as one lasts), that stays where they are.
+  if (evs.length > 1 || evs[0]?.end_day !== null) items.push({ label: evs.length === 1 ? 'New period from it…' : `New period from these ${evs.length}…`, note: evs.length === 1 ? 'as long as it lasts' : 'from the first to the last', testId: 'menu-new-period-from', run: () => periodFromEvents(evs.map((e) => e.id)) });
   items.push('divider');
   // (A hand-over to Presentation, D245: "Make a shot of these events".)
   items.push({ label: evs.length === 1 ? 'Make a shot of it ↗' : `Make a shot of these ${evs.length} events ↗`, testId: 'menu-shot-of-events', run: () => store.shotOfEvents(evs.map((e) => e.id)) });

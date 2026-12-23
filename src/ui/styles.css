@@ -258,7 +258,7 @@ h4 { margin: 12px 0 4px; font-size: 12px; font-weight: 400; line-height: 16px; c
 h3.name-top { flex-wrap: wrap; gap: 4px 8px; }
 .name-in-place { flex: 1 1 6em; min-width: 0; height: 28px; margin-left: -4px; padding: 2px 4px; font-size: 15px; font-weight: 600; border-color: transparent; background: none; text-overflow: ellipsis; }
 .name-in-place:focus { border-color: var(--accent); background: var(--input-bg); outline: none; }
-.prop-group { border-top: 1px solid var(--line); }
+.prop-group { position: relative; border-top: 1px solid var(--line); }
 .prop-head { position: relative; display: flex; align-items: center; gap: 8px; width: calc(100% + 16px); min-height: 36px; margin-left: -16px; padding: 8px 0 8px 16px; border: none; background: none; font-size: 13px; font-weight: 600; text-align: left; }
 .prop-head:hover:not(:disabled) { background: none; color: var(--on-accent); }
 .prop-head > .twisty { position: absolute; left: 0; top: 10px; }
@@ -493,28 +493,17 @@ a { color: var(--accent-text); cursor: pointer; }
 /* (D677) Less room: words go before what they are said of. */
 .timebar:is(.mid, .slim) .tb-go > span, .timebar.slim .tb-rec-label, .timebar.slim .tb-play-more { display: none; }
 .timebar.mid .tb-row .datebar .date-field { width: 160px; }
+.timebar.mid .period-here { max-width: 112px; }
+.timebar.slim .period-here { display: none; }
 .timebar.slim .tb-row .datebar .date-field { width: 140px; }
 .timebar.slim .tb-record > select, .timebar.slim .tb-rec-chapter select { width: 110px; }
 .timebar:is(.tiny, .slim.rec) [data-testid='compare-toggle']:not(.on), .timebar.tiny :is(.tb-rec-chapter, .tb-zoom) { display: none; }
 .tb-zoom { display: inline-flex; flex: none; gap: 2px; }
 /* (input-17, D497) A plain arrow: a click or a drag here moves the date; nothing on the strip is stretched. */
 .tb-strip { display: block; width: 100%; height: 100%; cursor: default; touch-action: none; }
-.tl-body { flex: 1; min-height: 0; display: flex; }
-.tl-heads { flex: none; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); font-size: 12px; }
-.tl-heads-ruler { flex: none; display: flex; align-items: center; padding: 0 8px; color: var(--muted); font-size: 11px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
-.tl-heads-tracks { position: relative; overflow: hidden; flex: none; }
-.tl-track-head { position: absolute; left: 0; right: 0; display: flex; align-items: flex-start; gap: 4px; padding: 4px 8px 0; border: none; border-bottom: 1px solid var(--line-strong); border-radius: 0; background: none; text-align: left; overflow: hidden; }
-.tl-track-head:hover:not(:disabled) { background: var(--panel2); }
-.tl-track-head .swatch { margin-top: 2px; flex: none; }
-.tl-track-head .tl-track-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tl-track-head.dragging { z-index: 2; background: var(--panel2); box-shadow: var(--shadow); cursor: grabbing; }
-.tl-track-head.folded { padding-top: 0; font-size: 11px; line-height: 12px; align-items: center; color: var(--muted); }
-.tl-track-head.folded .swatch { width: 7px; height: 7px; margin-top: 0; }
 .tl-other-head { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px; border: none; border-top: 1px solid var(--line); border-radius: 0; background: var(--panel2); color: var(--muted); font-size: 11px; line-height: 16px; text-align: left; overflow: hidden; }
 .tl-other-head[aria-expanded=true] { align-items: flex-start; line-height: 20px; }
 .tl-other-names { display: flex; flex-direction: column; }
-.tl-canvas { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
-.tl-canvas canvas { position: absolute; left: 0; top: 0; }
 /* Properties in groups that fold (D200). */
 /* (A section that names itself under a group of the same name need not say it twice.) */
 /* (D508, properties-11) Not the boxes that come after a list and need their title: renaming, annexation, changes over time. */
@@ -698,6 +687,9 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .prop-body > .panel > h3 { display: none; }
 .datebar { display: inline-flex; align-items: center; gap: 4px; }
 .datebar input { width: 210px; text-align: center; font-weight: 600; }
+.period-here { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 180px; padding: 0 4px; border-color: transparent; background: none; }
+.period-here > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.period-here > .swatch { flex: none; }
 .spacer { flex: 1; }
 /* (D503, comfort-22) The chosen row: a light blue bar at its left edge as well as its tint. */
 /* A long name wraps beside its swatch instead of falling to a line of its own (the row wraps for its buttons). */
@@ -920,7 +912,7 @@ p.error { color: var(--danger-text); white-space: pre-line; }
 .group-actions { display: flex; gap: 8px; margin-bottom: 4px; }
 .group-actions .close { margin-left: auto; }
 .group-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
-.group-row label.check { flex: 1; min-width: 0; }
+.group-row label.check { flex: 1; min-width: 0; margin: 0; }
 .group-new { display: flex; gap: 8px; margin-top: 8px; }
 .group-new input { flex: 1; min-width: 0; }
 .group-new button { white-space: nowrap; }
@@ -1317,7 +1309,18 @@ input.count { width: 56px; padding: 2px 4px; }
 .move-notes.row { padding: 4px 12px 4px; max-width: 360px; }
 .move-note { font-size: 12px; color: var(--text); background: var(--note-bg); border-left: 2px solid var(--accent2); padding: 4px 8px; white-space: normal; }
 .moving-strip { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; z-index: 6; width: min(900px, calc(100% - 380px)); min-width: 560px; max-height: 55%; overflow: hidden auto; background: var(--over); border: 1px solid var(--line-strong); border-radius: 3px; padding: 8px 12px 8px; font-size: 12px; }
-.moving-head { margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.moving-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; white-space: nowrap; }
+.moving-head > .muted { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.moving-head > b, .moving-head > button { flex: none; }
+/* (D9008) The switches of the whole map, and an older map's way over; how long a film stands. */
+.border-moves-set > label.check { align-items: flex-start; }
+.border-moves-set > label.check > input { margin-top: 2px; }
+.prop-group.flash { animation: looks-flash 0.9s ease-out; }
+.old-moves { margin-top: 12px; padding: 8px; background: var(--note-bg); border-left: 2px solid var(--accent2); }
+.old-moves > p { margin: 0 0 8px; }
+.film-stands { display: flex; align-items: flex-end; gap: 12px; margin: 8px 0; }
+.film-stands > label { flex: 1; min-width: 0; margin: 0; }
+.film-stands > label.check { flex: none; margin-bottom: 4px; white-space: nowrap; }
 .moving-rows { display: grid; grid-template-columns: minmax(120px, 210px) minmax(160px, 1fr) minmax(0, 300px); column-gap: 12px; row-gap: 4px; align-items: center; }
 .moving-axis { position: relative; height: 15px; border-bottom: 1px solid var(--line); }
 .moving-axis { container-type: inline-size; }
@@ -2515,9 +2518,7 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .with-unit input { flex: 1; min-width: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -2px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .kind-editor > label > .with-unit { flex: 1 1 0; min-width: 0; margin-left: auto; }
-/* (D518) The Timeline: a new event named in place; the empty timeline's line; the country whose events are lit. */
-.tl-new-here { position: absolute; z-index: 3; }
-.tl-new-here input { width: 220px; height: 20px; padding: 0 8px; font-size: 12px; border: 2px solid var(--accent2); border-radius: 3px; background: var(--panel2); color: var(--text); }
+/* (D518) The Timeline: the empty timeline's line; the country whose events are lit. */
 .tl-empty { position: absolute; left: 0; right: 0; top: 45%; text-align: center; color: var(--muted); font-size: 13px; pointer-events: none; }
 .tl-empty button { pointer-events: auto; }
 .tl-lit { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--accent-text); white-space: nowrap; }
@@ -2554,7 +2555,6 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .statistics-panel .stat-keys input { width: 100%; min-width: 0; }
 .statistics-panel .stat-editor .row select { max-width: 100%; }
 /* (D520, timeline-57) The track names' column: its right edge dragged to widen it. */
-.tl-heads { position: relative; }
 .tl-heads-edge { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: ew-resize; z-index: 3; }
 .tl-heads-edge:hover { background: var(--accent); opacity: 0.5; }
 /* (D520, timeline-52) In the timeline's bar the Groups menu opens downward, tall enough for its New group box. */
@@ -2880,7 +2880,10 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 /* (D677) History's timeline under the map: names at the left, the time drawn beside them; the countries' rows scroll over both. */
 .ht { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; touch-action: none; user-select: none; }
 .ht-names { position: absolute; left: 0; top: 0; bottom: 0; background: var(--panel); border-right: 1px solid var(--line); font-size: 12px; }
-.ht-time { position: absolute; right: 0; top: 0; bottom: 0; }
+/* (Its ground is the box's own colour: between it and the picture of the events lie the periods' colours.) */
+.ht-time { position: absolute; right: 0; top: 0; bottom: 0; overflow: hidden; background: var(--input-bg); }
+.ht-time > canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+.ht-periods { position: absolute; left: 0; right: 0; }
 .ht-ground { position: absolute; left: 0; right: 0; bottom: 0; background: var(--input-bg); }
 .ht-name, .ht-head { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 var(--edge); color: var(--muted); }
 .ht-span { display: flex; align-items: center; height: 22px; padding: 0 4px 0 16px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
@@ -2929,21 +2932,23 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .story-row.row { min-height: 24px; padding-top: 0; padding-bottom: 0; }
 .story-none { display: flex; align-items: center; font-size: 11px; }
 .story-rows .events-year { display: flex; align-items: center; height: 24px; padding: 0 8px; }
+.story-rows .story-themes button.list-title { flex: 0 1 auto; }
 .story-rows .story-themes { height: 36px; padding: 0 8px 0 12px; border-top: 1px solid var(--line); }
 .chapter-row .row-name { font-weight: 600; }
-.chapter-row.off > .row-name, .chapter-row.off > .swatch { opacity: 0.5; }
-.chapter-row .story-hidden, .event-row .story-also { flex: none; display: inline-flex; color: var(--muted); }
-.chapter-row .row-count.at-now { color: var(--now); }
-.chapter-row .row-tools { position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; padding-left: 8px; background: var(--hover-bg); border-radius: 3px; opacity: 0; }
-.chapter-row.sel .row-tools { background: var(--sel); }
-.chapter-row:hover .row-tools, .chapter-row .row-tools:focus-within { opacity: 1; }
-.chapter-row .row-tools button { min-height: 0; height: 24px; padding: 0 4px; margin: 0; border: none; background: none; color: var(--muted); }
-.chapter-row .row-tools button:hover { background: none; color: var(--text); }
+.story-row.off > .row-name, .story-row.off > .swatch { opacity: 0.5; }
+.story-row .story-hidden, .event-row .story-also { flex: none; display: inline-flex; color: var(--muted); }
+.story-row .row-count.at-now { color: var(--now); }
+.story-row .row-tools { position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; padding-left: 8px; background: var(--hover-bg); border-radius: 3px; opacity: 0; }
+.story-row.sel .row-tools { background: var(--sel); }
+.story-row:hover .row-tools, .story-row .row-tools:focus-within { opacity: 1; }
+.story-row .row-tools button { min-height: 0; height: 24px; padding: 0 4px; margin: 0; border: none; background: none; color: var(--muted); }
+.story-row .row-tools button:hover { background: none; color: var(--text); }
 .chapter-row.drop-above { box-shadow: inset 0 2px 0 var(--accent); }
 .chapter-row.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
 .chapter-row.drop-on { outline: 1px dashed var(--accent); outline-offset: -1px; }
 .chapter-row > .swatch.round { width: 10px; height: 10px; border: none; }
 .swatch.event-mark { width: 8px; height: 8px; border: none; border-radius: 0; color: var(--muted); background: currentColor; box-shadow: none; }
+.swatch.period-mark { width: 12px; height: 4px; border: none; border-radius: 0; box-shadow: none; }
 .swatch.event-mark.undrawn { background: none; box-shadow: inset 0 0 0 1px currentColor; }
 .events-now-line { position: absolute; right: 8px; height: 2px; transform: translateY(-1px); background: var(--now); pointer-events: none; }
 /* (D674) A part of the Cast or the Maps list folds by its name. */
@@ -2962,6 +2967,8 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 /* (properties-50) The pages are dark: tick boxes, scroll bars and opened lists drawn dark too. */
 /* (properties-27) The name at the top, typed in place; (looks-20) its colour square picks a colour; (properties-43) ☰. */
 .swatch-pick { position: relative; cursor: pointer; overflow: hidden; }
+.swatch-pick.other { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+.swatch-pick.other:hover { color: var(--text); }
 .swatch-pick input[type="color"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; padding: 0; border: none; }
 .more-settings { position: relative; flex: none; }
 .more-button { color: var(--muted); }
@@ -3319,7 +3326,6 @@ html:not(.planning) .side-switch > :first-child { background: var(--hover-bg); c
 /* (D669) Planned events on the timeline: rows of their own under the tracks; the grid and the date's line run through them. */
 .plan-times { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .plan-times-top { position: absolute; left: 0; right: 0; height: 1px; background: var(--line-strong); }
-.tl-heads-cut { border-top: 1px solid var(--line-strong); }
 .plan-when { position: absolute; left: 0; top: 0; border-left: 1px dashed var(--on-accent); opacity: 0.3; }
 .plan-event { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 20px; font-size: 12px; line-height: 16px; white-space: pre; color: var(--on-accent); }
 .plan-event > i { flex: none; height: 14px; border: 1px dashed currentColor; border-radius: 3px; background: var(--tint); }
@@ -3488,3 +3494,226 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .story-chapter > .told:first-child { padding-top: 24px; }
 .story-next { display: flex; align-items: center; gap: 4px; margin: 16px 0; justify-self: start; }
 @media (max-width: 1100px) { .story-read { grid-template-columns: 200px minmax(0, 1fr); } .told { grid-template-columns: 96px minmax(0, 1fr); } .told-map { grid-column: 2; } }
+
+/* ---- (D659, D685) The timeline of the story's events: a row for each chapter, cards where there is room. On the Timeline page
+   with the small map in its corner; under another map as one low strip. One grid, its areas said by the page. ---- */
+.tl-room { flex: 1; min-height: 0; position: relative; }
+.tl-page { position: absolute; inset: 0; display: grid; background: var(--input-bg); }
+.tl-bar { grid-area: bar; min-width: 0; }
+.tl-corner { grid-area: corner; position: relative; display: flex; min-width: 0; min-height: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg); }
+.tl-corner-fold { position: absolute; right: 4px; top: 4px; z-index: 6; opacity: 0; }
+.tl-corner:hover .tl-corner-fold, .tl-corner-fold:focus-visible { opacity: 1; }
+.tl-blank { grid-area: blank; display: flex; align-items: flex-end; min-width: 0; padding: 0 8px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--panel); box-sizing: border-box; }
+.tl-whole-room { grid-area: whole; min-width: 0; background: var(--panel); }
+.tl-years { grid-area: years; position: relative; min-width: 0; overflow: hidden; border-bottom: 1px solid var(--line); box-sizing: border-box; }
+/* (D687) The user's periods: a line for each over the ruler, its name over it. */
+.tl-periods { grid-area: periods; position: relative; z-index: 4; min-width: 0; background: var(--panel); }
+.tl-periods-in { position: absolute; inset: 0; overflow: hidden auto; scrollbar-width: none; }
+.tl-periods-in > canvas { display: block; pointer-events: none; }
+.tl-periods-none { position: absolute; inset: 2px 12px 2px; display: flex; align-items: center; justify-content: center; margin: 0; border: 1px dashed transparent; border-radius: 3px; font-size: 12px; pointer-events: none; }
+.tl-periods-none > span { min-width: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-periods-none.first, .tl-periods:hover > .tl-periods-none { border-color: var(--line-strong); }
+.tl-periods-says { position: absolute; top: 100%; height: 20px; margin-top: 2px; border-radius: 3px; background: var(--text); color: var(--bg); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+.tl-names-room { grid-area: names; position: relative; min-width: 0; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
+.tl-names-shown { position: relative; overflow: hidden; }
+.tl-names-shown.cut, .tl-shown.cut { border-bottom: 1px solid var(--line-strong); box-sizing: border-box; }
+.tl-rows { grid-area: rows; position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.tl-strip { grid-area: strip; display: flex; min-width: 0; }
+.tl-years canvas, .tl-rows canvas, .tl-changes canvas, .tl-whole canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+.tl-shown { position: absolute; left: 0; right: 0; top: 0; overflow: hidden; pointer-events: none; }
+.tl-heads-edge { position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; cursor: ew-resize; z-index: 3; }
+.tl-heads-edge:hover { background: var(--accent); opacity: 0.5; }
+/* Its toolbar on the Timeline page: one row, where one is in the story in its middle. */
+.tl-head.full { height: 100%; min-height: 0; flex-wrap: nowrap; gap: 8px; border-bottom: none; }
+.tl-head.full > * { flex: none; }
+.tl-head.full > .tl-path { flex: 0 1 auto; min-width: 88px; overflow: hidden; }
+.tl-head.full > .tl-lit, .tl-head.full > .tl-recording { flex: 0 1 auto; min-width: 72px; overflow: hidden; }
+.tl-lit > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tl-lit > button, .tl-recording > button, .tl-recording > .icon { flex: none; }
+.tl-head.full > .spacer { flex: 1 1 0; }
+.tl-head.full .tl-find { width: 180px; height: 24px; }
+.tl-path { display: flex; align-items: center; gap: 4px; min-width: 0; margin: 0 8px; white-space: nowrap; }
+.tl-path > i { flex: none; color: var(--muted); font-style: normal; }
+.tl-crumb { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 0 4px; border-color: transparent; background: none; color: var(--muted); }
+.tl-crumb:hover:not(:disabled) { color: var(--text); }
+.tl-crumb.here { color: var(--text); font-weight: 600; }
+.tl-crumb-word { overflow: hidden; text-overflow: ellipsis; }
+.tl-crumb .swatch.round { flex: none; width: 10px; height: 10px; border: none; }
+.tl-path-facts { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.tl-path > .tl-crumb[data-testid="timeline-fit"] { flex: none; }
+.tl-path .ht-span { height: 24px; padding: 0; border: none; }
+.tl-path .ht-span { min-width: 0; }
+.tl-path .ht-span input { width: 150px; min-width: 60px; flex: 0 1 auto; }
+/* (Less room: first the facts and the way there, then what the wheel and the keys do too.) */
+@container tlhead (max-width: 900px) {
+  .tl-head.full .tl-path-facts, .tl-path.deep > .tl-crumb:not(.here), .tl-path.deep > i { display: none; }
+  .tl-head .period-here { max-width: 112px; }
+  .tl-head.full .tl-find { width: 120px; }
+}
+@container tlhead (max-width: 640px) {
+  .tl-head .period-here { display: none; }
+  .tl-head.full > .seg { display: none; }
+  .tl-head.full .datebar .date-field { width: 140px; }
+  .tl-head.full .tl-find:placeholder-shown:not(:focus) { width: 0; margin-left: -8px; padding: 0; border: none; opacity: 0; }
+}
+.tl-recording-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The whole story in one line. */
+.tl-whole { position: relative; height: 100%; }
+.tl-whole-end { position: absolute; left: 8px; bottom: 4px; color: var(--muted); font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.tl-whole-end.last { left: auto; right: 8px; }
+.tl-whole-frame { position: absolute; top: 2px; bottom: 2px; border: 1px solid var(--muted); border-radius: 3px; background: var(--tint); box-sizing: border-box; pointer-events: none; }
+/* The date: a white line down every row, its name on a plate over the ruler. */
+.tl-now, .tl-compared { position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--on-accent); pointer-events: none; will-change: transform; }
+.tl-compared { width: 0; border-left: 1px dashed var(--accent2); background: none; }
+.tl-flag { position: absolute; bottom: 4px; height: 18px; min-height: 0; padding: 0; border: none; border-radius: 3px; background: var(--text); color: var(--bg); font-size: 12px; font-weight: 600; line-height: 18px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+.tl-point { position: absolute; bottom: 0; margin-left: -4px; border: 4px solid transparent; border-bottom: none; border-top-color: var(--text); pointer-events: none; }
+.tl-flag.out:hover:not(:disabled) { background: var(--on-accent); }
+.tl-flag.out { left: 4px; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 4px; pointer-events: auto; cursor: pointer; }
+.tl-flag.out.later { left: auto; right: 4px; flex-direction: row-reverse; padding: 0 4px 0 8px; }
+.tl-span { position: absolute; bottom: 0; height: 4px; border: solid var(--accent2); border-width: 2px 2px 0; box-sizing: border-box; pointer-events: none; }
+/* The chapters' names: each at its row's line, with what there is of it under it. */
+.tl-names { position: relative; height: 100%; overflow: hidden; font-size: 12px; user-select: none; }
+.tl-name { position: absolute; left: 0; right: 0; padding-right: 8px; border-bottom: 1px solid var(--line); box-sizing: border-box; overflow: hidden; cursor: pointer; }
+.tl-name:hover { background: var(--hover-bg); }
+.tl-name.sel { background: var(--sel); }
+.tl-name.line { display: flex; align-items: center; }
+.tl-name.line > .tl-name-line { flex: 1; }
+.tl-name-line { display: flex; align-items: center; gap: 8px; min-width: 0; height: 22px; }
+.tl-name-line > .twisty { flex: none; }
+.tl-name .swatch.round { flex: none; width: 10px; height: 10px; border: none; }
+.tl-name-word { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.tl-name-none { flex: 0 1000 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tl-name-under { text-indent: 42px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 16px; font-variant-numeric: tabular-nums; }
+.low .tl-name-word { font-size: 12px; }
+.low .tl-name-none { flex: none; }
+.tl-name .row-tools { position: absolute; right: 0; top: 0; display: flex; align-items: center; height: 34px; max-height: 100%; padding: 0 4px 0 8px; background: var(--hover-bg); opacity: 0; }
+.tl-name:hover .row-tools, .tl-name:focus-within .row-tools { opacity: 1; }
+.tl-name.sel .row-tools { background: var(--sel); }
+.tl-name.held { z-index: 2; background: var(--panel2); box-shadow: var(--shadow); cursor: grabbing; }
+.tl-name.drop-on { background: var(--sel); }
+.tl-name.drop-above { box-shadow: inset 0 2px 0 var(--accent); }
+.tl-name.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
+.tl-names-foot { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 8px 0 24px; box-sizing: border-box; background: var(--panel); }
+.tl-names-foot.pinned, .tl-add.pinned { border-top: 1px solid var(--line-strong); }
+.tl-names-none { position: absolute; left: 0; right: 0; top: 0; margin: 0; padding: 12px 24px 0; font-size: 12px; line-height: 20px; }
+/* (D686) Adding is typing: the line under the rows, what it was taken to mean beside it. */
+.tl-add { position: absolute; left: 0; right: 0; z-index: 2; display: flex; align-items: center; gap: 16px; height: 40px; padding: 0 16px 0 12px; box-sizing: border-box; background: var(--input-bg); container: tladd / inline-size; }
+.tl-add-box { position: relative; display: flex; align-items: center; flex: 0 1 560px; min-width: 200px; }
+.tl-add-box > .icon { position: absolute; left: 8px; color: var(--muted); pointer-events: none; }
+.tl-add-box > input { flex: 1; min-width: 0; height: 28px; text-indent: 20px; text-overflow: ellipsis; }
+.tl-add .tl-add-box > input:not(:hover, :focus) { border-color: transparent; background: none; }
+.tl-add-box > input:focus { border-color: var(--accent); }
+.tl-said { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 12px; min-width: 0; font-size: 12px; white-space: nowrap; }
+.tl-said > * { flex: none; }
+.tl-said > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.tl-into { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 200px; }
+.tl-into .swatch.round { flex: none; width: 10px; height: 10px; border: none; }
+.tl-into-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container tladd (max-width: 1000px) { .tl-said-key { display: none; } }
+/* (No room beside it: over it.) */
+@container tladd (max-width: 860px) { .tl-add-box { flex: 1; } .tl-said { position: absolute; left: 12px; bottom: 100%; max-width: calc(100% - 24px); padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--panel2); box-sizing: border-box; } }
+/* (D687) A period's box, and the rows it shares with its page: what it is at the left, what is chosen at the right. */
+.period-box { position: fixed; z-index: 45; width: min(448px, calc(100vw - 16px)); padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 6px; box-sizing: border-box; background: var(--panel); box-shadow: var(--shadow); overflow: hidden auto; }
+.period-box-head { display: flex; align-items: center; gap: 12px; }
+.period-box-head > .swatch { flex: none; width: 20px; height: 20px; }
+.period-box-head > input { flex: 1; min-width: 0; height: 32px; font-size: 15px; font-weight: 600; }
+.period-box-head > input:focus { border-color: var(--accent); outline: none; }
+.period-box-says { margin: 4px 0 12px 32px; font-size: 12px; line-height: 16px; }
+.period-box-foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.period-box-foot > .muted { flex: 1; min-width: 0; font-size: 12px; }
+.period-fields { container: periodfields / inline-size; }
+.period-fields > hr { margin: 8px 0; border: none; border-top: 1px solid var(--line); }
+.period-field { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: start; min-height: 24px; margin: 8px 0; font-size: 12px; line-height: 24px; }
+.period-field select { width: 100%; }
+.period-field .seg { display: flex; }
+.period-dates { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; }
+.period-end { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 8px; white-space: nowrap; }
+.period-colours { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 24px; }
+.period-colours > button { width: 20px; height: 20px; min-height: 0; padding: 0; border-color: transparent; border-radius: 3px; }
+.period-colours > button:is(:hover, [aria-pressed="true"]) { outline: 2px solid var(--on-accent); outline-offset: -2px; }
+.period-colours > .swatch-pick { width: 20px; height: 20px; margin: 0; }
+.period-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.period-field label.check { margin: 0; line-height: 16px; }
+.period-chapters { max-height: 160px; margin: 8px 0 0; overflow: hidden auto; }
+.period-fields > label.check { margin: 8px 0; }
+@container periodfields (max-width: 330px) {
+  .period-field { grid-template-columns: minmax(0, 1fr); line-height: 20px; }
+}
+/* The box of a story not begun. */
+.tl-start-room { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: center; padding: 8px 16px; box-sizing: border-box; pointer-events: none; }
+.tl-start { width: min(860px, 100%); max-height: 100%; overflow: hidden auto; padding: 24px 32px; border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; background: var(--panel); pointer-events: auto; }
+.tl-start h3 { margin: 0; font-size: 20px; line-height: 28px; }
+.tl-start p { margin: 4px 0 16px; line-height: 20px; }
+.tl-start .tl-add-box > input { height: 44px; border-color: var(--line-strong); font-size: 15px; text-indent: 32px; }
+.tl-start .tl-add-box > input:focus { border-color: var(--accent); }
+.tl-start .tl-add-box > .icon { left: 16px; }
+.tl-start-said { display: flex; align-items: center; min-height: 24px; margin: 8px 0 24px; font-size: 12px; line-height: 20px; }
+.tl-start-said b { color: var(--text); font-weight: 600; }
+.tl-start-ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tl-start-ways > button { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 4px 12px; height: auto; padding: 12px; border-color: transparent; background: none; text-align: left; white-space: normal; line-height: 16px; }
+.tl-start-ways > button:hover:not(:disabled) { border-color: var(--line-strong); background: var(--hover-bg); }
+.tl-start-ways b { font-size: 13px; font-weight: 600; }
+.tl-start-ways > button > span { grid-column: 2; font-size: 12px; font-weight: 400; }
+.tl-start.low { padding: 12px 24px; }
+.tl-start.low p { margin: 0 0 8px; }
+.tl-start.low .tl-start-said { margin: 4px 0 8px; }
+.tl-start.low .tl-start-ways > button { padding: 4px 8px; }
+.tl-start.low .tl-start-ways > button > span { display: none; }
+/* An event written where it stands: its boxes on a card. */
+.tl-boxes { position: absolute; z-index: 5; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 4px 8px 4px 12px; border: 1px dashed var(--accent); border-radius: 3px; box-sizing: border-box; background: var(--panel2); box-shadow: var(--shadow); font-size: 12px; }
+.tl-boxes > i { position: absolute; left: -1px; top: -1px; bottom: -1px; width: 3px; background: var(--line-strong); }
+.tl-boxes input { width: 100%; }
+.tl-boxes .tl-boxes-name { font-size: 13px; font-weight: 600; }
+.tl-boxes input:focus { border-color: var(--accent); }
+.tl-boxes-when { position: relative; display: flex; align-items: center; }
+.tl-boxes-when > .icon { position: absolute; left: 8px; color: var(--muted); pointer-events: none; }
+.tl-boxes-when > input { text-indent: 20px; font-variant-numeric: tabular-nums; }
+.tl-boxes-when.wrong > input { border-color: var(--danger); }
+.tl-boxes-last { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tl-boxes-last > .tl-into { flex: 0 1 auto; }
+.tl-boxes-last > .link { flex: none; }
+.tl-boxes-keys { font-size: 11px; line-height: 16px; white-space: nowrap; }
+.tl-boxes.low { flex-direction: row; align-items: center; gap: 8px; }
+.tl-boxes.low > .tl-boxes-name { flex: 1 1 200px; }
+.tl-boxes.low > .tl-boxes-when { flex: 1 1 160px; }
+.tl-boxes.low > .tl-boxes-last { flex: none; }
+.tl-boxes.low .tl-into { max-width: 140px; }
+.tl-names-foot .link { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.tl-names-foot .link:hover { color: var(--text); }
+.tl-names-foot .group-filter { position: relative; top: auto; right: auto; }
+.tl-names-foot .group-popover { position: fixed; bottom: 32px; left: 8px; right: auto; max-height: min(70vh, 560px); }
+.link.tl-next { position: absolute; right: 8px; display: inline-flex; align-items: center; max-width: 60%; color: var(--muted); font-size: 12px; white-space: nowrap; pointer-events: auto; }
+.link.tl-next.last { right: auto; left: 4px; }
+.tl-next > span { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--input-bg); }
+.link.tl-next:hover { background: none; color: var(--text); }
+/* An event as a card. */
+.tl-cards { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.tl-card { position: absolute; display: flex; gap: 8px; padding: 8px 8px 8px 12px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--panel2); box-sizing: border-box; overflow: hidden; pointer-events: none; }
+.tl-card > i { position: absolute; left: -1px; top: -1px; bottom: -1px; width: 3px; }
+.tl-card.sel { border-color: var(--on-accent); }
+.tl-card.recording { border-color: var(--now); }
+.tl-card.off { border-style: dashed; }
+.tl-card.faded, .tl-card.off { opacity: 0.4; }
+.tl-card.held { z-index: 2; box-shadow: var(--shadow); }
+.tl-card-words { flex: 1; min-width: 0; line-height: 16px; }
+.tl-card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.tl-card-name > .icon, .tl-card-name > .problem-mark { margin-right: 4px; vertical-align: -1px; }
+.tl-card.small .tl-card-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.tl-key { color: var(--accent2); }
+.tl-card-rec { color: var(--now); }
+.tl-card-when { display: flex; flex-wrap: wrap; height: 16px; overflow: hidden; white-space: nowrap; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* (How long it lasts, where that fits beside the date.) */
+.tl-card-when > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tl-card-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 4px; color: var(--muted); font-size: 12px; }
+.tl-card-parts { margin-top: 4px; color: var(--muted); font-size: 12px; }
+.tl-card-parts > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-card-pic { flex: none; align-self: center; position: relative; border-radius: 3px; overflow: hidden; background: var(--bg); }
+.tl-card-pic, .tl-card-pic .map-picture { width: 78px; height: 58px; }
+.tl-card.small .tl-card-pic, .tl-card.small .tl-card-pic .map-picture { width: 54px; height: 48px; }
+.tl-card-pic > span { position: absolute; left: 2px; right: 2px; bottom: 2px; border-radius: 3px; background: var(--over); font-size: 11px; line-height: 14px; text-align: center; }
+.tl-card-draw { flex: none; align-self: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 62px; height: 58px; padding: 0; border: 1px dashed var(--line-strong); background: none; color: var(--muted); font-size: 12px; pointer-events: auto; }
+.tl-card-draw:hover:not(:disabled) { border-color: var(--muted); background: var(--hover-bg); color: var(--text); }
+/* The rows scrolled: a thin bar at their right end. The strip of every change. */
+.tl-scroll { position: absolute; top: 0; bottom: 0; right: 0; width: 12px; overflow: hidden auto; }
+.tl-changes { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.key-button.key { color: var(--accent2); }

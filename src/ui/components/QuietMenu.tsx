@@ -110,7 +110,7 @@ export function PreviewChoices() {
  * events change the map), and on the chosen event's places while "Follow the chosen event" is on.
  */
 export function usePreviewFollow(on: boolean) {
-  const s = useStore();
+  const s = store; // (The map calls it, and hears of changes itself: useLiveMap.)
   const ev = s.selection?.kind === 'event' ? s.selection.id : null;
   const first = on && !s.hasCamera();
   useEffect(() => {

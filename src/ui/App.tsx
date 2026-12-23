@@ -67,8 +67,13 @@ import { ProjectsPage } from './components/ProjectsPage.tsx';
 import { LinkDialog, goLinkBack } from './components/Links.tsx';
 import { OwnBodyDialog } from './components/OwnSystem.tsx';
 import { deleteChapterNow } from './chapter-acts.ts';
+import { PeriodBox } from './components/PeriodBox.tsx';
+import { deletePeriodsNow, openPeriodBox } from './period-acts.ts';
+import { standsAt } from './period-draft.ts';
 import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked, deleteThingsAsked } from './components/ContextMenu.tsx';
+import { stepOut } from './timeline/Path.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
+import { renameEvent } from './timeline/acts.ts';
 import { ShotPlayer } from './components/Presentation.tsx';
 import { currentShot } from './components/MapView.tsx';
 import { giveKey } from './give-keys.ts';
@@ -222,6 +227,8 @@ export function App() {
         // (D7005) Several designed together: back to the one.
         if (store.pageNow() === 'looks' && store.selection && (store.also || (store.multi && store.multi.ids.length > 1))) { store.set({ multi: null }); return; }
         if (store.selection || store.multi) { store.set({ selection: null, multi: null }); return; }
+        // (D685) On the Timeline page: the years back to all of the chapter, then out of the chapter.
+        if (store.pageNow() === 'timeline' && store.timelineView === 'tracks') { stepOut(); return; }
         if (store.mode === 'world' && hasTools(store.pageNow()) && store.tool !== 'select') store.set({ tool: 'select' });
       },
       // (A window's Ctrl+Z takes back only what was done since it opened, never something on the map behind it.)
@@ -282,8 +289,12 @@ export function App() {
         // (D551, views-102) Alt+←: back down the link last gone up.
         if (e.key === 'ArrowLeft' && e.altKey && !mod && goLinkBack()) { e.preventDefault(); return; }
         // (D547, properties-27) F2: the name of the thing chosen, ready for typing at the top of Properties.
+        if (e.key === 'F2' && !mod && store.selection?.kind === 'period') { e.preventDefault(); openPeriodBox(store.selection.id, standsAt(store.selection.id)); return; }
         if (e.key === 'F2' && !mod && store.selection && ['entity', 'event', 'layer', 'group', 'chapter'].includes(store.selection.kind)) {
-          e.preventDefault(); store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); return;
+          e.preventDefault();
+          // (D686) An event on the Timeline page: its boxes where it stands.
+          if (store.selection.kind === 'event') renameEvent(store.selection.id); else { store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); }
+          return;
         }
         // (input-26, D497) The story line's four tools have letters too: V Choose, N Note, T Words, L Line.
         if (page === 'timeline' && store.timelineView === 'story' && store.world && !mod && !e.altKey && STORY_KEYS[e.key.toLowerCase()]) {
@@ -364,6 +375,7 @@ export function App() {
         if (store.also) { e.preventDefault(); deleteThingsAsked([...ents, ...shapes]); }
         else if (ents.length) { e.preventDefault(); deleteEntitiesAsked(ents, false); } else if (evs.length) { e.preventDefault(); deleteEventsAsked(evs, false); } else if (chs.length) { e.preventDefault(); deleteChanges(chs); } else if (shapes.length) { e.preventDefault(); deleteFeaturesAsked(shapes); }
         else if (store.selection?.kind === 'chapter') { e.preventDefault(); deleteChapterNow(store.selection.id); }
+        else if (store.selection?.kind === 'period') { e.preventDefault(); deletePeriodsNow([store.selection.id]); }
       }
     };
     // (input-34, D497, D678) The mouse's Back and Forward side buttons: the same.
@@ -413,6 +425,7 @@ export function App() {
       {s.home && sharedLook(<Home />)}
       <PlanPortal />
       <EditPrompt />
+      {sharedLook(<PeriodBox />)}
       <ColourSwatches />
       {/* ((D609) The menus too: the star screen's menu bar opens the same menus as the main screen's, drawn alike.) */}
       {sharedLook(<ContextMenu />)}

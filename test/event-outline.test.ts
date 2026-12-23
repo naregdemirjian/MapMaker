@@ -2,7 +2,7 @@
 // folded and filtered.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { outline, heldCount, visibleRows, parentOf, type OutlineEvent, type OutlineNode } from '../src/domain/event-outline.ts';
+import { outline, heldCount, visibleRows, parentOf, holders, type OutlineEvent, type OutlineNode } from '../src/domain/event-outline.ts';
 
 const E = (id: string, start: number, end: number | null = null): OutlineEvent => ({ id, name: id, start, end });
 const shape = (list: OutlineNode[]): unknown => list.map((n) => (n.kids.length ? [n.id, shape(n.kids)] : n.id));
@@ -34,4 +34,15 @@ test('the rows shown: what folded events hold left out; filtered, the matches an
   // Filtered: the battle, with the war and the campaign holding it, whatever is folded.
   assert.deepEqual(ids(visibleRows(roots, () => true, (id) => id === 'battle')), ['war', 'campaign', 'battle']);
   assert.deepEqual(ids(visibleRows(roots, () => false, (id) => id === 'nothing')), []);
+});
+
+test('the one each event is in, worked out along the time, is the one of the tree', () => {
+  // (The same scatter each time: spans of every length, some at the same start, some moments, some kept apart.)
+  let seed = 7;
+  const any = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (let round = 0; round < 30; round++) {
+    const events: OutlineEvent[] = Array.from({ length: 60 }, (_, i) => { const start = Math.floor(any() * 40), long = any() < 0.4 ? null : Math.ceil(any() * any() * 40); return { ...E(`e${i}`, start, long === null ? null : start + long), ...(any() < 0.1 ? { apart: true } : {}) }; });
+    const roots = outline(events), held = holders(events);
+    for (const e of events) assert.equal(held.get(e.id) ?? null, parentOf(roots, e.id)?.id ?? null, `${round}: ${e.id}`);
+  }
 });

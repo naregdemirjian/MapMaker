@@ -176,3 +176,27 @@ test('an event made on the way goes where the user is working; one with its chap
   assert.deepEqual([a, b, c].map((e) => cmd.groupsOfEvent(world, e)), [[war], [], [war]]);
   assert.deepEqual(cmd.groupsOfEvent(world, d).map((g) => world.get('event_group', g)!.name), ['Peace']);
 });
+
+test('a new event with the chapter it begins: one step, taken back as one (D686)', () => {
+  const world = new World(); cmd.seedProject(world, 'Chapters');
+  const t = { day: 0, ms: 0 }, name = (id: string) => cmd.groupsOfEvent(world, id).map((g) => world.get('event_group', g)!.name);
+  const first = cmd.createEvent(world, { name: 'It begins', start: t, newChapter: { name: ' The war ' } });
+  assert.deepEqual(name(first.result), ['The war']);
+  assert.equal(first.label, 'Create event "It begins" in the chapter "The war"');
+  const war = cmd.groupsOfEvent(world, first.result)[0];
+  // The same name again: the chapter there is. Inside a chapter entered: one of its own there.
+  const [again, inside, both] = cmd.createEvents(world, [
+    { name: 'It goes on', start: t, newChapter: { name: 'the war' } },
+    { name: 'A front', start: t, newChapter: { name: 'The east', parent: war } },
+    { name: 'And another', start: t, newChapter: { name: 'The east', parent: war } }]).result;
+  assert.deepEqual([again, inside, both].map(name), [['The war'], ['The east'], ['The east']]);
+  assert.equal(world.all('event_group').length, 2);
+  assert.equal(world.get('event_group', cmd.groupsOfEvent(world, inside)[0])!.parent_id, war);
+  // Taken back: the event and its chapter together.
+  const other = new World(); cmd.seedProject(other, 'Chapters');
+  const made = cmd.createEvent(other, { name: 'It begins', start: t, newChapter: { name: 'The war' } });
+  other.applyDiffs(invertDiffs(made.diffs));
+  assert.deepEqual([other.all('event_group').length, other.get('event', made.result)], [0, undefined]);
+  assert.throws(() => cmd.createEvents(world, [{ name: 'Good', start: t }, { name: '', start: t }]), 'all of them or none');
+  assert.equal(world.all('event').some((e) => e.name === 'Good'), false);
+});

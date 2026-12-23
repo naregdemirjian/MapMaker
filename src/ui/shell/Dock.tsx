@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { useStore, store, type MenuItem, type AppStore } from '../store.ts';
 import { BUILD_TOOLS_W, buildToolsLeft } from '../components/FlatBuild.tsx';
 import { panelsOf, removePanel, dockPanel, floatPanel, placeFloat, resizeAt, resetSizesAt, activate, topStacks, visiblePanels, holds, holderOf, holderById, canFoldGroup, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
+import { asideAway, asideHere, cornerWanted, holdsMap, letAsideGo, useCornerRoom } from './aside.ts';
 import { panelInfo, panelOn, panelFits, closableOn, homeDock, defaultDock, ORGANISER, type Page } from './studios.ts';
 import { toolsFor } from '../tools.ts';
 import { keyWords } from '../keys.ts';
@@ -33,7 +34,7 @@ function hostFor(id: PanelId): HTMLDivElement {
 }
 
 /** Where a group shows the panel in front: that panel's element is put here. */
-function PanelSlot({ id, rests }: { id: PanelId; rests: string }) {
+export function PanelSlot({ id, rests }: { id: PanelId; rests: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current!, h = hostFor(id);
@@ -218,7 +219,7 @@ function Edge({ node, index, plan }: { node: DockSplit; index: number; plan: boo
 export function sideColumn(side: 'left' | 'right'): DockNode | null {
   const root = store.dockNow().root;
   if (root.kind !== 'split' || root.dir !== 'row') return null;
-  const v = root.children.findIndex((c) => holds(c, VIEWER));
+  const v = root.children.findIndex(holdsMap);
   if (v < 0) return null;
   const c = root.children[side === 'left' ? v - 1 : v + 1];
   if (!c || c.size <= 0 || (!c.folded && leastOf(c, 'w') < 100)) return null;
@@ -234,7 +235,7 @@ const namesIn = (n: DockNode): string => (n.kind === 'stack' ? n.panels : n.chil
  */
 function foldable(node: DockSplit, index: number): { node: DockNode; side: 'left' | 'right' } | null {
   if (node.dir !== 'row') return null;
-  const viewer = node.children.findIndex((c) => holds(c, VIEWER));
+  const viewer = node.children.findIndex(holdsMap);
   if (viewer < 0) return null;
   const side = viewer > index ? 'left' : 'right', c = node.children[side === 'left' ? index : index + 1];
   if (c.folded || c.size <= 0 || leastOf(c, 'w') < 100) return null;
@@ -293,7 +294,7 @@ const stays = (n: DockNode): boolean => (n.kind === 'stack' ? inSight(n.active) 
  * of its own, the one with the map does.
  */
 function inPlan(node: DockSplit): { cell: (i: number) => string; edge: (i: number) => boolean } {
-  const kept = node.children.map(stays), map = node.children.findIndex((c) => holds(c, VIEWER));
+  const kept = node.children.map(stays), map = node.children.findIndex(holdsMap);
   const fills = node.children.some((c, i) => kept[i] && !(c.size > 0)) ? -1 : kept[map] ? map : kept.lastIndexOf(true);
   return {
     cell: (i) => `${kept[i] ? '' : ' plan-away'}${i === map ? ' holds-map' : ''}${i === fills ? ' plan-fills' : ''}`,
@@ -303,14 +304,14 @@ function inPlan(node: DockSplit): { cell: (i: number) => string; edge: (i: numbe
 }
 /** The row the notes stand at the right end of: the outermost one with the map in it. */
 function notesRow(n: DockNode): string | null {
-  if (n.kind === 'stack' || !holds(n, VIEWER)) return null;
+  if (n.kind === 'stack' || !holdsMap(n)) return null;
   if (n.dir === 'row') return n.id;
   for (const c of n.children) { const r = notesRow(c); if (r) return r; }
   return null;
 }
 /** How wide the column of Work is that the notes stand in place of: the map's right edge stays where it is. */
 function takenRight(node: DockSplit): number {
-  const from = node.children.findIndex((c) => holds(c, VIEWER)) + 1;
+  const from = node.children.findIndex(holdsMap) + 1;
   let w = 0;
   node.children.forEach((c, i) => { if (i >= from && !stays(c)) w += (w ? 4 : 0) + (c.folded ? FOLDED_W : Math.max(c.size, leastOf(c, 'w'))); });
   return w;
@@ -349,14 +350,15 @@ function NodeView({ node, page, top, notes = null, inCol = false }: { node: Dock
   const shut = (c: DockNode) => !row && c.kind === 'stack' && canFoldGroup(c.panels, page) && store.groupShut(c.panels[0]) && !(c.panels.length === 1 && c.panels[0] === 'timebar');
   // (D390) The Tools panel is as wide as a flat map's building tools need: the column, and the choices beside it.
   const least = (c: DockNode) => Math.max(leastOf(c, row ? 'w' : 'h'), row && wide && c.kind === 'stack' && c.active === 'tools' ? BUILD_TOOLS_W : 0);
-  const viewer = node.children.findIndex((c) => holds(c, VIEWER));
+  const viewer = node.children.findIndex(holdsMap);
   // (A folded column is a thin strip; one that has come to hold the map is never folded.)
   // (D528) In a column, a folded group is a thin bar with its names, one click opening it.
-  const isFolded = (c: DockNode) => !!c.folded && !holds(c, VIEWER);
+  const isFolded = (c: DockNode) => !!c.folded && !holdsMap(c);
   const plan = inPlan(node);
   return (
     <div className={`dock-split ${row ? 'dock-row' : 'dock-col'}`}>
-      {node.children.map((c, i) => (
+      {/* (D685) The Timeline page's column of what is chosen: out of sight with nothing chosen. */}
+      {node.children.map((c, i) => (row && asideAway(c) ? null :
         <Fragment key={c.id}>
           {i > 0 && <Edge node={node} index={i - 1} plan={plan.edge(i - 1)} />}
           {isFolded(c)
@@ -373,7 +375,7 @@ function NodeView({ node, page, top, notes = null, inCol = false }: { node: Dock
             ? <div className={`dock-cell fits${plan.cell(i)}`} data-least={least(c)} style={{ flex: `0 1 ${Math.max(fit, least(c))}px`, minHeight: least(c), maxHeight: '67%' }} data-testid="dock-looks-fits">
               <NodeView node={c} page={page} top={top} notes={notes} inCol={!row} />
             </div>
-            : <div className={`dock-cell${plan.cell(i)}`} data-least={least(c)}
+            : <div className={`dock-cell${plan.cell(i)}${row && asideHere(c) ? ' aside' : ''}`} data-least={least(c)}
               // (D677) The timeline under the map: in a low window no more than half, however high it was made.
               style={{ flex: c.size > 0 && !(node.children.length === 2 && node.children.some(shut)) ? `0 0 ${Math.max(c.size, least(c))}px` : `${pair ? share[i] : 1} 1 0px`, [row ? 'minWidth' : 'minHeight']: least(c), ...(!row && viewer >= 0 && viewer !== i && holds(c, 'timebar') ? { maxHeight: 'max(50%, 100% - 320px)' } : {}) }}>
               <NodeView node={c} page={page} top={top} notes={notes} inCol={!row} />
@@ -470,7 +472,7 @@ function Tabs({ holder, page, onEmptyPress, shut }: { holder: DockStack | DockFl
               <span className="dock-tab-name">{lone || inBar ? <Icon name="grip" size={12} /> : title}</span>
               {/* (shell-59) The × of any tab under the pointer, not only the one in front. */}
               {!lone && !tight && closableOn(p, page) && <button className="dock-tab-close" aria-label={`Close ${title}`} title={`Close ${title}`} data-testid={`dock-close-${p}`}
-                onPointerDown={(e) => e.stopPropagation()} onClick={() => closeWithNote([p])}><Icon name="close" size={12} /></button>}
+                onPointerDown={(e) => e.stopPropagation()} onClick={() => { if ('kind' in holder && asideHere(holder)) letAsideGo(); else closeWithNote([p]); }}><Icon name="close" size={12} /></button>}
             </div>
           );
         })}
@@ -559,6 +561,10 @@ export function DockArea() {
   const own2 = big ? holderOf(layout, big) : null;
   const shown: DockStack = big ? { kind: 'stack', id: own2?.id ?? 'big', panels: [big], active: big, size: 0 } : alone;
   const lone = s.bare || first || !!big;
+  // (D685) On the Timeline page the small map stands in the timeline's own corner; the column of what is chosen is not
+  // drawn while it is out of sight.
+  const roomy = useCornerRoom(), seen = visiblePanels(layout).filter((p) => { const h = holderOf(layout, p); return !(h && 'kind' in h && asideAway(h)); });
+  if (!lone || big) { if (roomy && !seen.includes(VIEWER) && cornerWanted()) seen.push(VIEWER); }
   // (D666) In Plan the notes stand at the right of the map (with no row to stand in, at the window's right edge).
   const notes = lone ? null : notesRow(layout.root);
   // ((D607, timeline-136) Tracks and the story line are two tabs: asked for the story line (a key, a button of the
@@ -580,7 +586,7 @@ export function DockArea() {
       {s.bare && <button className="small bare-back plan-away" onClick={() => s.toggleBare()} data-testid="bare-back" title={keyWords('Show the panels and bars again (Shift+\\)')}>Show the panels</button>}
       <button className="small bare-back plan-only notes-back" onClick={() => planAlone(false)} data-testid="notes-back" title={keyWords('Show the notes again (Shift+\\)')}>Show the notes</button>
       {big && <button className="small bare-back plan-away" onClick={() => s.toggleBigPanel(big)} data-testid="big-back" title="Put the panels back as they were (or double-click its tab)">Show the other panels</button>}
-      {(s.bare ? [VIEWER] : first ? ['gallery'] : visiblePanels(layout)).map((id) => createPortal(<PanelContent id={id} />, hostFor(id), id))}
+      {(s.bare ? [VIEWER] : first ? ['gallery'] : seen).map((id) => createPortal(<PanelContent id={id} />, hostFor(id), id))}
     </div>
   );
 }
