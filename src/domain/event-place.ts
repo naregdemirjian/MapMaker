@@ -144,6 +144,29 @@ export function putIn(tx: Tx, ids: readonly string[], to: Put): void {
   }
 }
 
+/** Those just made put where they are to stand (`place`: an event there is by its id, one made with them by its number among them; `ids`: all of them). */
+export function putMade(tx: Tx, ids: readonly string[], places: ReadonlyArray<{ under?: string | number | null; after?: string | number | null } | undefined>): void {
+  const w = tx.world, of = (x: string | number | null | undefined) => (typeof x === 'number' ? ids[x] ?? null : x), none = (id: string) => undated(w.get('event', id)!);
+  const beside = new Map<string | null, number[]>();
+  ids.forEach((id, i) => {
+    const at = places[i];
+    if (!at) return;
+    // (Part of one made with them: no other has to give way.)
+    if (typeof at.under === 'number' && ids[at.under] !== id) { say(tx, id, { partOf: of(at.under)!, after: none(id) ? of(at.after) : undefined }); return; }
+    const under = of(at.under) ?? null;
+    if (under && (under === id || !w.get('event', under))) return;
+    if (!none(id)) {
+      // (Its dates alone put it there, or deeper: nothing needs to be said.)
+      if (!under) return;
+      const { inside } = standing(w, homeChapter(w, id));
+      for (let up = inside.get(id); up; up = inside.get(up)) if (up === under) return;
+    }
+    const l = beside.get(under);
+    if (l) l.push(i); else beside.set(under, [i]);
+  });
+  for (const [under, mine] of beside) putIn(tx, mine.map((i) => ids[i]), { under, after: of(places[mine[0]]!.after) });
+}
+
 const named = (evs: readonly EventRow[]): string => (evs.length === 1 ? `"${evs[0].name}"` : `${evs.length} events`);
 function chosen(w: World, ids: readonly string[]): EventRow[] {
   const evs = outermost(w, ids.filter((id) => !isBaseEvent(id) && w.get('event', id))).map((id) => w.get('event', id)!);

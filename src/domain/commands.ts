@@ -48,7 +48,7 @@ export type { CharacterIcon } from '../render-engine/icons.ts';
 import { cleanStatistics, type Statistic } from '../presentation/statistics.ts';
 import { periodsLetGo } from './periods.ts';
 import { placeOf } from './event-outline.ts';
-import { keepingPlaces, partsBy, partsLetGo, putIn, withItsParts, type Put } from './event-place.ts';
+import { keepingPlaces, partsBy, partsLetGo, putMade, withItsParts } from './event-place.ts';
 export { FEATURE_KINDS, DEFAULT_FEATURE_STYLE, isFeatureKind, featureStyle, type FeatureKind, type FeatureStyle } from '../render-engine/feature-style.ts';
 import { featureStyle as featureLook } from '../render-engine/feature-style.ts';
 import { cityFilterOf, placeMeta, placeMetaOf, sameCity, type CityFilter, type TodayPlace } from './places.ts';
@@ -2298,25 +2298,19 @@ function insertNewEvent(tx: Tx, e: NewEvent): string {
   if (e.presentation) tx.patch('event', id, { presentation: e.presentation });
   return id;
 }
-/** Those made put where they are to stand (`ids`: of all made with them). */
-function putNew(tx: Tx, e: NewEvent, id: string, ids: readonly string[]): void {
-  const of = (x: string | number | null | undefined) => (typeof x === 'number' ? ids[x] ?? null : x), under = of(e.place?.under) ?? null, after = of(e.place?.after);
-  if (!e.place || (under && (under === id || !tx.world.get('event', under)))) return;
-  if (under || isNoDate(e.start)) putIn(tx, [id], { under, after } satisfies Put);
-}
 const chaptersThere = (world: World, e: NewEvent): void => { for (const g of [...(e.groups ?? []), ...(e.newChapter?.parent ? [e.newChapter.parent] : [])]) if (!world.get('event_group', g)) throw new Error('That chapter no longer exists.'); };
 
 /** Create an event; `groups` puts it in those chapters in the same step. */
 export function createEvent(world: World, e: NewEvent): CommandResult<string> {
   chaptersThere(world, e);
-  return run(world, `Create event "${e.name}"${e.newChapter ? ` in the chapter "${e.newChapter.name.trim()}"` : ''}`, (tx) => { const id = insertNewEvent(tx, e); putNew(tx, e, id, [id]); return id; });
+  return run(world, `Create event "${e.name}"${e.newChapter ? ` in the chapter "${e.newChapter.name.trim()}"` : ''}`, (tx) => { const id = insertNewEvent(tx, e); putMade(tx, [id], [e.place]); return id; });
 }
 
 /** (D686) Several at once, as one step: lines pasted where one is typed. */
 export function createEvents(world: World, list: readonly NewEvent[]): CommandResult<string[]> {
   if (!list.length) throw new Error('There are no events to add.');
   for (const e of list) chaptersThere(world, e);
-  return run(world, list.length === 1 ? `Create event "${list[0].name}"` : `Create ${list.length} events`, (tx) => { const ids = list.map((e) => insertNewEvent(tx, e)); list.forEach((e, i) => putNew(tx, e, ids[i], ids)); return ids; });
+  return run(world, list.length === 1 ? `Create event "${list[0].name}"` : `Create ${list.length} events`, (tx) => { const ids = list.map((e) => insertNewEvent(tx, e)); putMade(tx, ids, list.map((e) => e.place)); return ids; });
 }
 
 /** What a change changes, in a word, where it is one thing ("dates"): for the step's name (D680). */

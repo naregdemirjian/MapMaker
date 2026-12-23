@@ -185,6 +185,17 @@ test('several written at once, inside one another', () => {
   assert.deepEqual(shape(), [['War', ['Landing', ['Plans', ['Spies']]]], 'Peace']);
 });
 
+test('lines pasted into the middle of a level, and a new one with a date under one chosen', () => {
+  const { w, war, add, shape } = project();
+  const a = add('a', Y(2030), Y(2035)), x = add('x', NO_DATE, undefined, { after: a });
+  assert.ok(x);
+  cmd.createEvents(w, [{ name: 'p', start: NO_DATE, groups: [war], place: { under: null, after: a } }, { name: 'p1', start: NO_DATE, groups: [war], place: { under: 0, after: null } }, { name: 'p2', start: Y(1900), groups: [war], place: { under: 0 } }, { name: 'q', start: NO_DATE, groups: [war], place: { under: null, after: 0 } }]);
+  assert.deepEqual(shape(), ['a', ['p', ['p1', 'p2']], 'q', 'x']);
+  // By its dates inside it already: nothing is said. Elsewhere: part of it by choice.
+  const b = add('b', Y(2031), undefined, { under: a }), c = add('c', Y(2050), undefined, { under: a });
+  assert.deepEqual(placeOf(w.get('event', b)!.presentation), {}); assert.deepEqual(placeOf(w.get('event', c)!.presentation), { partOf: a });
+});
+
 test('where one must lie', () => {
   const { w, add } = project();
   const war = add('War', Y(2030), Y(2035)), a = add('a', Y(2031)), b = add('b', Y(2033)), x = add('x', NO_DATE, undefined, { under: war, after: a }), y = add('y', NO_DATE, undefined, { under: x }), lone = add('lone', NO_DATE, undefined, undefined, null);
