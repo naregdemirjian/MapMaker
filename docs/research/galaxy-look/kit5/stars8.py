@@ -164,7 +164,7 @@ def veil(age): return 0.35 + 0.65 * min(age / 4.0, 1.0)          # the youngest 
 
 
 @nb.njit(parallel=True)
-def _young(phase, cx, cy, cz, mass, age, w, seed, vmax, mb, mm, mt, mv, sat, vi0, bv0, core, tight, start, x, y, z, lum, col):
+def _young(phase, cx, cy, cz, mass, age, w, seed, vmax, mb, mm, mt, mv, sat, vi0, bv0, core, tight, inv, start, x, y, z, lum, col):
     """phase 0: count; 1: fill. vmax: the faintest V magnitude asked for."""
     n = cx.size; ch = 256; out = np.zeros(n // ch + 2, np.int64); nbin = mb.size - 1
     for q0 in nb.prange(n // ch + 1):
@@ -181,11 +181,11 @@ def _young(phase, cx, cy, cz, mass, age, w, seed, vmax, mb, mm, mt, mv, sat, vi0
                     if V > vmax: continue
                     if not phase: s += 1; continue
                     # its place: half of a cluster stands close together, half has spread, in clumps within clumps, more with age
-                    sc = core * (0.6 + 0.12 * min(mass[c], 60.0) ** 0.5); wide = spread(age[c]); inn = uni(k, n0 + 4) < (0.6 if uni(key(seed, 7050, c, 0), 0) < tight else 0.04) * math.exp(-age[c] / 60.0)
+                    sc = core * (0.6 + 0.12 * min(mass[c], 60.0) ** 0.5); wide = inv * spread(age[c]); inn = uni(k, n0 + 4) < (0.6 if uni(key(seed, 7050, c, 0), 0) < tight else 0.04) * math.exp(-age[c] / 60.0)
                     if inn: rr = sc * math.exp(0.5 * gauss(k, n0 + 5)); dx = rr * gauss(k, n0 + 7); dy = rr * gauss(k, n0 + 9); dz = rr * gauss(k, n0 + 11)
                     else:
                         g1 = key(seed, 7100, c, int(6 * uni(k, n0 + 5))); g2 = key(seed, 7200, c, int(24 * uni(k, n0 + 6)))
-                        dx = wide * (0.75 * gauss(g1, 0) + 0.45 * gauss(g2, 0) + 0.40 * gauss(k, n0 + 7)); dy = wide * (0.75 * gauss(g1, 2) + 0.45 * gauss(g2, 2) + 0.40 * gauss(k, n0 + 9)); dz = 0.5 * min(wide, 0.05) * (gauss(g1, 4) + gauss(k, n0 + 11))
+                        dx = wide * (0.75 * gauss(g1, 0) + 0.45 * gauss(g2, 0) + 0.40 * gauss(k, n0 + 7)); dy = wide * (0.75 * gauss(g1, 2) + 0.45 * gauss(g2, 2) + 0.40 * gauss(k, n0 + 9)); dz = 0.5 * min(wide, 0.05 * inv) * (gauss(g1, 4) + gauss(k, n0 + 11))
                     x[q] = cx[c] + dx; y[q] = cy[c] + dy; z[q] = cz[c] + dz; lum[q] = 10 ** (-0.4 * (V - 4.83)) / LSUN * veil(age[c])
                     col[q, 0] = 10 ** (0.4 * sat * (vi - vi0)); col[q, 1] = 1.0; col[q, 2] = 10 ** (-0.4 * sat * (bv - bv0)); q += 1
         out[q0 + 1] = s
@@ -196,7 +196,7 @@ def young(G, vmax, box=None, weight=None, core=0.0022, tight=0.12):
     """The young stars down to the V magnitude vmax, within the box (kpc)."""
     C = G['C']; f32 = np.float32; ids = None; w = np.ones(C['x'].size, f32) if weight is None else weight.astype(f32); w = w.copy()
     if box is not None: w[~((C['x'] > box[0] - 0.9) & (C['x'] < box[1] + 0.9) & (C['y'] > box[2] - 0.9) & (C['y'] < box[3] + 0.9))] = 0
-    a = (C['x'], C['y'], C['z'], C['mass'], C['age'], w, G['K']['seed'] * 1000 + 5000, vmax, MB, _m, _t, _v, SAT, VI0, BV0, core, tight); e = np.empty(0, f32); e3 = np.empty((0, 3), f32)
+    a = (C['x'], C['y'], C['z'], C['mass'], C['age'], w, G['K']['seed'] * 1000 + 5000, vmax, MB, _m, _t, _v, SAT, VI0, BV0, core / G['K'].get('unit', 1.0), tight, 1.0 / G['K'].get('unit', 1.0)); e = np.empty(0, f32); e3 = np.empty((0, 3), f32)
     st = np.cumsum(_young(0, *a, np.zeros(1, np.int64), e, e, e, e, e3)); M = int(st[-1]); x, y, z, lum = (np.empty(M, f32) for _ in range(4)); col = np.empty((M, 3), f32); _young(1, *a, st, x, y, z, lum, col)
     return dict(x=x, y=y, z=z, lum=lum, col=col)
 
@@ -235,14 +235,14 @@ def young_shares(vmax, ages=(0.5, 2, 4, 6, 8, 11, 15, 20, 28, 40, 60, 90, 130, 2
 
 
 @nb.njit(parallel=True)
-def _rest(cx, cy, mass, age, w, seed, ta, tl, ext, x0, y0, half, N, out):
+def _rest(cx, cy, mass, age, w, seed, ta, tl, ext, x0, y0, half, N, inv, out):
     """The light of a cluster's stars that are not drawn: a few parcels, strewn in the same clumps as its stars."""
     nt = out.shape[0]
     for t in nb.prange(nt):
         for c in range(t, cx.size, nt):
             if w[c] <= 0: continue
             n = min(24, 3 + int(2.0 * mass[c] ** 0.5)); l = mass[c] * w[c] * MSUN * lin(age[c], ta, tl) / n / LSUN * veil(age[c])
-            wide = spread(age[c])
+            wide = inv * spread(age[c])
             for a in range(n):
                 k = key(seed, 7300, c, a); g1 = key(seed, 7100, c, int(6 * uni(k, 0))); g2 = key(seed, 7200, c, int(24 * uni(k, 1)))
                 x = cx[c] + wide * (0.75 * gauss(g1, 0) + 0.45 * gauss(g2, 0) + 0.40 * gauss(k, 2)); y = cy[c] + wide * (0.75 * gauss(g1, 2) + 0.45 * gauss(g2, 2) + 0.40 * gauss(k, 4))
@@ -254,6 +254,6 @@ def _rest(cx, cy, mass, age, w, seed, ta, tl, ext, x0, y0, half, N, out):
 def rest(G, vmax, weight, box=(0, 0, EXT), N=2048, soft=0.02):
     """The young light not drawn as stars, as a map (light a pixel of the map, in the kit's points a square kpc x 1.8e-5)."""
     C = G['C']; a, tot, sh = young_shares(vmax); out = np.zeros((4, N, N), np.float32)
-    _rest(C['x'], C['y'], C['mass'], C['age'], weight.astype(np.float32), G['K']['seed'] * 1000 + 5000, a, tot * (1 - sh), EXT, box[0], box[1], box[2], N, out)
+    _rest(C['x'], C['y'], C['mass'], C['age'], weight.astype(np.float32), G['K']['seed'] * 1000 + 5000, a, tot * (1 - sh), EXT, box[0], box[1], box[2], N, 1.0 / G['K'].get('unit', 1.0), out)
     from scipy import ndimage as ndi
     return (ndi.gaussian_filter(out.sum(0), soft / (2 * box[2]) * N) * (1.8e-5 / (2 * box[2] / N) ** 2)).astype(np.float32)

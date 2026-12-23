@@ -20,8 +20,8 @@ def held(I, s=0.55, b0=2.0, rad=60, eps=0.25, soft=0.35):
 
 
 def arms(I, Y, k=16):
-    """The arms' own broad light: the mean of the light's logarithm where the young stars' light is (a galaxy with hardly any: where its light is)."""
-    f = lambda a: a[:a.shape[0] // k * k, :a.shape[1] // k * k].reshape(a.shape[0] // k, k, -1, k).mean((1, 3)); i = f(I) + 1e-6; y = f(Y) + 0.05 * i; return float(np.exp((y * np.log(i)).sum() / y.sum()))
+    """The arms' own broad light: the mean of the light's logarithm where the young stars' light is (a galaxy with hardly any: where its light is, no part above the level half its light lies above)."""
+    f = lambda a: a[:a.shape[0] // k * k, :a.shape[1] // k * k].reshape(a.shape[0] // k, k, -1, k).mean((1, 3)); i = np.maximum(f(I), 0) + 1e-6; s = np.sort(i.ravel())[::-1]; half = s[np.searchsorted(np.cumsum(s), 0.5 * s.sum())]; y = np.maximum(f(Y), 0) + 0.05 * i / (1 + i / half); return float(np.exp((y * np.log(i)).sum() / y.sum()))
 
 
 def develop(lin, pts, seed, c):

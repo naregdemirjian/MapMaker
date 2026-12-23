@@ -227,7 +227,7 @@ def holes(G, box, N, col):
     y = C['age'] < K['hole_age']; a = C['age'][y]; m = C['mass'][y]
     rh = K['hole_r'] * m ** 0.3 * np.sqrt(np.maximum(a, 1.0) / 5.0)                  # kpc
     pk = np.clip((a - 2.0) / 8.0, 0, 1.3) * m ** 0.25
-    E = np.zeros_like(col); edges = [0, 0.03, 0.06, 0.12, 0.25, 9]
+    E = np.zeros_like(col); edges = [e / K.get('unit', 1.0) for e in (0, 0.03, 0.06, 0.12, 0.25, 9)]
     for lo, hi in zip(edges[:-1], edges[1:]):
         b = (rh >= lo) & (rh < hi)
         if not b.any(): continue

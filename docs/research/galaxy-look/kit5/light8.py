@@ -31,13 +31,14 @@ def light8(G, K):
     f = 0.8 * np.cos(th - 2 * math.pi * np.random.default_rng(seed + 71).random()) + 0.6 * glx.grf(N, 14.0, seed + 72) + 0.2 * glx.grf(N, 5.0, seed + 73); Rr = R * (1 - 0.12 * K['disc_rag'] * f * sm((R - 7.0) / 6.0))
     disc = K['disc_sun'] * np.exp(-(np.minimum(Rr, rb) - 8.18) / h - np.maximum(Rr - rb, 0) / ho) * sm((19.6 - R) / 2.5)
     # the middle
+    ox, oy = K.get('middle_off', (0.0, 0.0)); X = X - np.float32(ox); Y = Y - np.float32(oy); R = np.hypot(X, Y) + 1e-3          # a ragged galaxy's bar lies off its middle
     B = d['bar_len']; t = math.radians(d['bar_angle']); x = np.abs(math.cos(t) * X + math.sin(t) * Y); y = np.abs(-math.sin(t) * X + math.cos(t) * Y); on = min(1.0, d['bar'] / 0.25); bl = d['bulge'] / 0.12
     if on > 0: disc = disc * (1 - K['dip'] * on * np.exp(-(R / (K['dip_r'] * B)) ** 4))
     s = ((x / (K['bar_end'] * B)) ** 2.6 + (y / (K['bar_w'] * B)) ** 2.6) ** (1 / 2.6); bar = K['bar_sb'] * on * np.exp(-(s / 0.72) ** 2.2)          # blunt, soft ends
     a1, b1 = (K['box_a'] * B, K['box_b'] * B) if on > 0 else (d['bulge_r'] * 1.6, d['bulge_r'] * 1.6); s = np.hypot(x / a1, y / b1); box = K['box_sb'] * bl * np.exp(-(s ** K['box_p']) * 1.0)
     hb = K['box_h'] * (1 + K['box_waist'] * on * (np.exp(-((x - K['box_at'] * B) / (0.13 * B)) ** 2) - 0.5)) * (1 - 0.4 * sm((s - 3.0) / 3.0)); wing = K['wing_sb'] * bl * np.exp(-R / K['wing_r']) * sm((7.9 - R) / 2.0); u = np.maximum(R / K['ball_r'], 1e-3); ball = K['ball_lum'] / 1e6 * bl / (4 * math.pi * K['ball_r'] ** 2) * u * special.k1(u) * sm((7.9 - R) / 2.0)          # an exponential ball, seen from above; its height at each place such that it is round
     hq = K['ball_q'] * K['ball_r'] * np.sqrt(1 + 0.64 * u) / 0.693; mid = bar + box + wing + ball; height = (bar * K['bar_h'] + box * hb + wing * K['wing_h'] + ball * hq) / np.maximum(mid, 1e-6)
-    f32 = np.float32; G['old2d'] = (disc * wave).astype(f32); G['mid2d'] = mid.astype(f32); G['midh'] = np.maximum(height, 0.1).astype(f32)
+    R = np.hypot(X + np.float32(ox), Y + np.float32(oy)) + 1e-3; f32 = np.float32; G['old2d'] = (disc * wave).astype(f32); G['mid2d'] = mid.astype(f32); G['midh'] = np.maximum(height, 0.1).astype(f32)
     p = np.exp(-(Rr - 8.18) / (1.15 * h)) * np.exp(-np.maximum(Rr - rb, 0) * (1 / (1.4 * ho) - 1 / (1.15 * h))) * sm((19.6 - R) / 2.5)          # stars of 0.3 to 1 billion years: some four parts in ten of the disc's light at the Sun
     mot = L['haze'] / np.maximum(ring(L['haze']), 1e-9); mk = K['haze_mot_in'] + (K['haze_mot'] - K['haze_mot_in']) * sm((R - 1.1 * d['hR']) / (0.8 * d['hR']))          # mottled as star birth left it; the old middle long since mixed
     G['haze'] = (p * K['haze_k8'] * 5.0 * np.maximum(1 + mk * (np.clip(mot, 0.2, 3.0) - 1), 0.1)).astype(f32); return G

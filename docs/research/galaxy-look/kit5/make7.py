@@ -193,7 +193,7 @@ def pink7(G, sig, box, N, dust=None):
     threads round the dark lines, never as a disc; and a cluster some million years old has swept a hollow round itself."""
     K = G['K']; C = G['C']; dust = G['dust'] if dust is None else dust; cx, cy, half = box; f = EXT / half; pxk = N / (2 * half)
     y = (C['age'] < K['pk_age']) & (C['mass'] > K['pk_least']); a = C['age'][y]; m = C['mass'][y]
-    bu = burst(K, C['x'][y], C['y'][y]); rs = K['pk_reach'] * m ** 0.42 * (0.5 + a / 8.0) * bu ** 0.2; I = np.zeros((N, N), np.float32); edges = [0, 0.008, 0.012, 0.018, 0.027, 0.04, 0.06, 0.09, 9]
+    bu = burst(K, C['x'][y], C['y'][y]); rs = K['pk_reach'] * m ** 0.42 * (0.5 + a / 8.0) * bu ** 0.2; I = np.zeros((N, N), np.float32); edges = [e / K.get('unit', 1.0) for e in (0, 0.008, 0.012, 0.018, 0.027, 0.04, 0.06, 0.09, 9)]
     def lay(sel, r, amp):
         rr = max(float(np.average(r[sel])) * pxk, 0.5)
         return ndi.gaussian_filter(glx.splat2d(N, (C['x'][y][sel] - cx) * f, (C['y'][y][sel] - cy) * f, (amp[sel] * (r[sel] * pxk) ** 2 * 2 * np.pi).astype(np.float32)), rr)

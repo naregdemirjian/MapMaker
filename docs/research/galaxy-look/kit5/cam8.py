@@ -19,7 +19,7 @@ P_ = {k: stars8.shown(*v) for k, v in stars8.POP.items()}
 # the glow of hydrogen: its red line (with nitrogen's), against its blue-green one with oxygen's, and its two blue ones: 3.9 : 2.1 : 1.3, the red line laid on three times
 # over as photographers do; shown by the same rule as the stars (a half power); a little of its stars' own light comes with it. Thin gas glows redder.
 HIIB = np.array([1.0, 0.53, 0.56], np.float32); HIIA = np.array([1.0, 0.45, 0.49], np.float32)
-GAINS = dict(stars=2.4, hii=2.2)
+GAINS = dict(stars=2.4, hii=2.2); PINK = 0.15
 CAM8 = dict(wb=(1.0, 1.0, 1.0), toe=0.45, hl=0.75, psf=0.45, knee=0.6, ex=0.0, arms=1.27, hold=0.33, hold_b0=2.0, hold_rad=60, pure=(0.35, 0.2), vivid=-1.0)          # ex=0: the camera sets itself, so that the arms' broad light comes to `arms`; vivid: how much more strongly than the broad light single stars show their own colours (-1: by how near the eye is)
 A = dict(lat=28.0, lon=-60.0, zoom=0.0, tx=0.0, ty=0.0, tz=0.0, half=0.0, N=2048, layers=0, fine=1.0, W=1916, H=1118, crop=None, dist=15.0)
 F8 = dict(old_deep=-2.6, mid_deep=-2.6, v_deep=-2.0, deeper=0.0, w_old=1.0, w_mid=1.0, w_young=2.2, young_out=(19.5, 8.0), scat=0.5, scat_L=(0.03, 0.11), scat_ref=1.0)          # scat: the share of the young stars' light that dust near them throws about: a glow round them, as far as scat_L (kpc), most where gas is
@@ -186,7 +186,8 @@ def depths(K, pc):
 
 def stars(G, K, deep, box=None):
     """The catalogue's stars down to these depths, and the light that is left over as haze (the same for every view that asks as deep)."""
-    d = G['d']; N = G['old2d'].shape[0]; cell2 = (2 * 20.0 / N * 1000) ** 2; od, md, vd = deep; f32 = np.float32; pops = {}; C = G['C']; ro, rf = K['young_out']; w = make7.sm((ro - np.hypot(C['x'], C['y'])) / rf) * K['w_young']
+    d = G['d']; N = G['old2d'].shape[0]; un = K.get('unit', 1.0); cell2 = (2 * 20.0 / N * 1000 * un) ** 2; od, md, vd = deep;          # un: true kpc to a unit of the plan (kinds8): a small galaxy has fewer stars, each brighter against it
+    f32 = np.float32; pops = {}; C = G['C']; ro, rf = K['young_out']; w = make7.sm((ro - np.hypot(C['x'], C['y'])) / rf) * K['w_young']
     s, so = stars8.field(G, (G['old2d'] * (cell2 * K['w_old'])).astype(f32), 1, stars8.OLD, stars8.old_count, od, (1, 1, 1), box, (d['hz_old'], 0.9, 0.22)); s['col'] *= tint_old(s['x'], s['y'], d); pops['old'] = (s, True)
     s, sb = stars8.field(G, (G['mid2d'] * (cell2 * K['w_old'])).astype(f32), 3, stars8.OLD, stars8.old_count, od, P_['bulge'], box, (0.0, 0.0, 0.0), G['midh']); pops['body'] = (s, False)
     s, sm = stars8.field(G, (G['haze'] * (cell2 * K['w_mid'])).astype(f32), 2, stars8.MID, stars8.mid_count, md, P_['mid'], box, (-0.09, -0.09, 0.0)); pops['mid'] = (s, True)
@@ -195,19 +196,22 @@ def stars(G, K, deep, box=None):
         a = pops['young'][0] if box is None else stars8.young(G, vd, None, w); M = rest.shape[0]; c = 40.0 / M; g = glx.splat2d(M, a['x'], a['y'], a['lum']) * (1.8e-5 / c ** 2); q = sum(ndi.gaussian_filter(g, l / c) for l in K['scat_L']) / len(K['scat_L'])
         s = G['sig']; s = s.reshape(M, s.shape[0] // M, M, s.shape[1] // M).mean((1, 3)) if s.shape[0] >= M else ndi.zoom(s, M / s.shape[0], order=1); s = ndi.gaussian_filter(s, 0.02 / c); m = np.median(s[q > np.percentile(q, 80)]) * K['scat_ref']; q *= s / (s + m)
         rest = rest + (q * (sc * g.sum() / max(q.sum(), 1e-9))).astype(f32); pops['young'][0]['lum'] *= f32(1 - sc)
+    if un != 1:
+        rest = rest / f32(un * un)
+        for s, _ in pops.values(): s['lum'] /= f32(un * un)
     return pops, (1 - so * K['w_old'], 1 - sb * K['w_old'], (1 - sm * K['w_mid']) / SB), rest
 
 
 def expose(G, cam, W, H, log=lambda *a: None, fine=1.0, keep=None):
     """keep: a dict in which the stars are kept for the next view (then all of the galaxy's, not only those in sight)."""
-    t = time.time(); d = G['d']; K = {**F8, **G['K']}; deep = depths(K, cam[13] * 1000); one = 1.8e-5 * GAINS['stars']                             # a point of lum 1, seen at one kpc a pixel: this much light
+    t = time.time(); d = G['d']; K = {**F8, **G['K']}; pc = cam[13] * 1000 * K.get('unit', 1.0); deep = depths(K, pc); one = 1.8e-5 * GAINS['stars']                             # a point of lum 1, seen at one kpc a pixel: this much light
     zw = G['zw'].astype(np.float32); on = 'dbox' in G; b = np.array(G.get('dbox', (0, 0, 20.0)), np.float32); df = G['dust'] if on else np.zeros((2, 4, 4), np.float32); hf = G['hii'] if on else df; dw = G['dust0'] if on else G['dust']; hw = G['hii0'] if on else G['hii']; wi = G.get('wisp', np.zeros((2, 4, 4), np.float32)); fm = G['dmid'] if on else np.zeros((4, 4), np.float32)
     if keep is None: S = stars(G, K, deep, footprint(cam, W, H))
     else: S = keep[deep] if deep in keep else keep.setdefault(deep, stars(G, K, deep))
     pops, left, rest = S; log('stars: old %d body %d mid %d young %d, down to %.1f %.1f %.1f; %.0f s' % (*[pops[k][0]['x'].size for k in ('old', 'body', 'mid', 'young')], *deep, time.time() - t)); t = time.time()
     rn = K['heart_len']; P = np.array([d['hz_old'], K['heart_lum'] / 1e6 * d['bulge'] / 0.12 / (8 * math.pi * rn ** 3 * 0.75), rn, 0.3 * d['hR'], 3.3 * d['hR']], np.float64)          # the heart: so many Suns, in an egg-shaped exponential
     m = march8(W, H, cam, zw, G['old2d'], G['mid2d'], G['midh'], dw, hw, wi, df, hf, fm, on, b, G['haze'], rest, P_['mid'], P_['young'], P, P_['old_in'], P_['old_out'], P_['bulge'], HIIA, HIIB, KAP8, *left, 1.0, fine); log('march %.0f s' % (time.time() - t)); t = time.time()
-    L = dict(old=m[:, :, 0] / np.float32(SB), young=m[:, :, 1], pink=m[:, :, 2] * GAINS['hii'], through=m[:, :, 3])
+    L = dict(old=m[:, :, 0] / np.float32(SB), young=m[:, :, 1], pink=m[:, :, 2] * (G['pink_k'] if 'pink_k' in G else GAINS['hii']), through=m[:, :, 3], pc=pc)
     for k, (s, warp) in pops.items():
         n = s['x'].size; us, vs, wt = (np.empty(n, np.float32) for _ in range(3)); att = np.zeros((n, 3), np.float32); project(W, H, cam, zw, s['x'], s['y'], s['z'], dw, wi, df, fm, on, b, KAP8, warp, us, vs, wt, att, min(fine, 1.0))
         a = np.zeros((H, W, 3), np.float32); splat(us, vs, wt, s['lum'] * np.float32(one), s['col'], att, a); L[k + '_p'] = a
@@ -221,9 +225,16 @@ def develop(L, cam, c, seed, front=True, only=None):
     if front:
         if 'sky' not in L: L['sky'] = sky8.sky(cam, W, H, seed, L['through'])
         pts = pts + L['sky']
-    if c['ex'] == 0: c['ex'] = c['arms'] / tone8.arms(sum(L[k] for k in L if k not in ('through', 'sky')).mean(2), (L['young'] + L['young_p'] + L['pink']).mean(2))
-    if c['vivid'] < 0: c['vivid'] = 0.8 * min(max(math.log2(16.0 / (cam[13] * 1000)) / 3, 0), 1)
+    if c['ex'] == 0: c['ex'] = c['arms'] / tone8.arms(sum(L[k] for k in L if k not in ('through', 'sky', 'pc')).mean(2), (L['young'] + L['young_p'] + L['pink']).mean(2))
+    if c['vivid'] < 0: c['vivid'] = 0.8 * min(max(math.log2(16.0 / float(L.get('pc', cam[13] * 1000))) / 3, 0), 1)
     return tone8.develop(lin, pts, seed, c)
+
+
+def pink_law(G):
+    """The pink's strength by law, for every kind of galaxy: for one sun's worth of stars born a year hydrogen's red line gives 1.26e41 erg a second (Kennicutt 1998),
+    nitrogen's beside it four tenths more; laid on as strongly as through a filter 300 A wide it is 1.4e9 Suns. PINK: the share seen (half is spread thin through the disc, most of the rest hidden in its own clouds)."""
+    K = G['K']; u = K.get('unit', 1.0); C = G['C']; NZ, N, _ = G['hii'].shape; ro, rf = K.get('young_out', F8['young_out']); w = make7.sm((ro - np.hypot(C['x'], C['y'])) / rf) * K.get('w_young', F8['w_young'])
+    born = float((C['mass'] * w)[C['age'] < 10].sum() * stars8.MSUN / 1e7); have = float(G['hii'].sum(dtype=np.float64)) * (2 * glx.ZH / NZ) * SB * (40000.0 / N * u) ** 2; G['pink_k'] = PINK * 1.37e9 * born / max(have, 1e-9); return born
 
 
 def near(G, x, y, half, N):
@@ -237,7 +248,7 @@ def main(name, tag, kv):
     a = dict(A); c = {}; gk = {}
     for s in kv:
         k, v = s.split('=', 1); v = eval(v); (a if k in a else gk if k in make7.F7 or k in F8 or k in light8.L8 else c)[k] = v
-    G = pickle.load(open(O + 'G3_%s.pkl' % name, 'rb')); G['K'] = {**G['K'], **make7.F7, **F8, **light8.L8, **G.get('own', {}), **gk}; light8.light8(G, G['K'])
+    G = pickle.load(open(O + 'G3_%s.pkl' % name, 'rb')); G['K'] = {**G['K'], **make7.F7, **F8, **light8.L8, **G.get('own', {}), **gk}; light8.light8(G, G['K']); born = pink_law(G); print('%.2f suns of stars born a year; pink as the law gives, %.2f times as laid' % (born, G['pink_k']))
     if a['half'] > 0: G = near(G, a['tx'], a['ty'], a['half'], a['N'])
     cam = camera(a['lat'], a['lon'], a['zoom'], (a['tx'], a['ty'], a['tz']), a['W'], a['H'], a['crop'], a['dist']); log = lambda *x: print(*x, flush=True)
     if a['crop']: a['W'], a['H'] = a['crop'][2:]          # a window of the whole picture, for quick trials
