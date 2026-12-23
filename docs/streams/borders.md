@@ -275,7 +275,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
     as recorded (D9010, D9024). So a picture saved of a map paused there shows it taken, the paused map waiting.
   - The countries list counts land taken at once as leaving evenly until the event's longest border has arrived
     (`src/domain/land-ledger.ts`, the general interface's; found with D9024).
-  - The first time a front is seen it is worked out: a picture may take 230 to 350 ms once (D9021).
+  - The first time a front is seen it is worked out: a picture may take 230 to 350 ms once (D9021); where a longer move lies
+    beside another country taken on the same day some 90 ms more, and again when played on after a pause there (D9024).
   - On a date where something changes, Play begins with the map as it was before that date (by design).
   - Play on the globe was judged at moments, not for smoothness: the test browser takes 3 to 4 seconds a picture there.
   - A click on a country on the globe chooses nothing, as before (not asked for; `ownerSeen` and `globePoints` are ready for it).

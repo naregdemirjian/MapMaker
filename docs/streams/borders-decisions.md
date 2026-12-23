@@ -37,6 +37,7 @@ beside it (68 of 3,150 places other than on the date; now 16).
 it taken, as recorded; paused it stays as Play shows it (a picture saved then shows the date). **For the general interface**:
 the countries list counts land taken at once as leaving evenly until the event's longest border arrives (`land-ledger.ts`: a
 change ends with the event's last one); in the kept story Right, taken on 1 March, still has 860,000 km² on 28 March.
+**Cost**: the first picture of such a day, the first time it is played, some 90 ms longer (172 to 237 ms, no graphics card).
 
 **Held by** `border-views` (the real button, on the three views) and `border-speed`; both fail on the code before. A new scene
 of the yardstick asks its eight rules of the second border (it breaks none, nor did it before: it does not catch this
