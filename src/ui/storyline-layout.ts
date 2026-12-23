@@ -80,9 +80,9 @@ export const METRICS: SLMetrics = { stem: 14, stop: 13, line: 4.5, laneGap: 14, 
  * (D623) A section as the layout takes it: a named stretch across all the lines (an age, a book), from t0 to t1 (null:
  * to the end of the story), and the width its heading takes.
  */
-export interface SLSectionIn { id: string; t0: number; t1: number | null; w: number }
+export interface SLSectionIn { id: string; t0: number; t1: number | null; /** How wide its heading is; (D691) its name alone. */ w: number; name?: number }
 /** (D623) A section laid out: its band from x0 to x1 (within the lines' length), its heading in row `row` over the lines. */
-export interface SLSection { id: string; x0: number; x1: number; row: number; t0: number; t1: number | null; /** Cut short at the lines' start or end (the story goes on past it there). */ cut0: boolean; cut1: boolean; /** (D691) How long its heading may be, past its band too: as far as the next one beside it. */ room?: number }
+export interface SLSection { id: string; x0: number; x1: number; row: number; t0: number; t1: number | null; /** Cut short at the lines' start or end (the story goes on past it there). */ cut0: boolean; cut1: boolean; /** (D691) How long its heading may be, past its band too: as far as the next one beside it. */ room?: number; /** (D691) Where its heading stands, if before its band: at the chart's end there is no more room after it. */ from?: number }
 
 export interface SLOptions {
   /**
@@ -142,6 +142,8 @@ export interface SLStop {
   bar?: 'in' | 'out';
   /** (D642) A bar's length free for its name and dates: up to the first moment on it. */
   room?: number;
+  /** (D691) On a timeline: its name stands before it, near the end of the years. */
+  before?: boolean;
 }
 /** The ground of a longer event, open: what is inside it is laid on it. */
 export interface SLGround { id: string; line: string; x0: number; x1: number; y0: number; y1: number; y: number; within: number }
@@ -177,7 +179,7 @@ export interface SLLaid {
   /** How many moments the ruler has (even), for fitting it all in view. */
   moments: number;
   /** (D691) A timeline: where its years stand over the rows, and how many pixels a year has (0: not true to time). */
-  years?: { y: number; h: number; perYear: number };
+  years?: { y: number; h: number; perYear: number; /** Where they end. */ end: number };
 }
 
 export const SL = { pad: 70, padV: 10 };
@@ -235,26 +237,31 @@ export function sectionEdges(shown: readonly SLEvent[], o: SLOptions, room: Map<
 }
 /**
  * (D623) The sections' headings in rows, each in the first row where it meets none before it; none left of `lo`. (`most`,
- * D691: whole, past their bands' ends too, as long as that takes no more rows than so many.)
+ * D691: whole, past their bands' ends too, as long as that takes no more rows than so many, else their names alone; none
+ * past `hi`.)
  */
-export function headingRows(secs: readonly SLSectionIn[], lo: number, xOf: (t: number) => number, most = 0): Array<{ s: SLSectionIn; row: number }> {
-  const out: Array<{ s: SLSectionIn; row: number }> = [], rowEnd: number[] = [];
-  for (const s of [...secs].sort((a, b) => a.t0 - b.t0)) {
-    // (A heading wider than its band is cut short to it when drawn: it reaches no further than the band.)
-    const x = Math.max(lo, xOf(edgeOf(s.t0))), band = s.t1 === null ? Infinity : xOf(edgeOf(s.t1));
-    let row = rowEnd.findIndex((end) => end <= x + 0.5);
-    if (row < 0) row = rowEnd.length;
-    rowEnd[row] = most ? x + s.w + 24 : Math.min(x + s.w + 24, band);
-    out.push({ s, row });
-  }
-  return most && rowEnd.length > most ? headingRows(secs, lo, xOf) : out;
+export function headingRows(secs: readonly SLSectionIn[], lo: number, xOf: (t: number) => number, most = 0, hi = Infinity): Array<{ s: SLSectionIn; row: number; x: number }> {
+  const place = (whole: ((s: SLSectionIn) => number) | null) => {
+    const out: Array<{ s: SLSectionIn; row: number; x: number }> = [], rowEnd: number[] = [];
+    for (const s of [...secs].sort((a, b) => a.t0 - b.t0)) {
+      // (A heading wider than its band is cut short to it when drawn: it reaches no further than the band.)
+      const w = whole ? whole(s) : s.w, at = xOf(edgeOf(s.t0)), x = Math.max(lo, whole ? Math.min(at, hi - w - 20) : at), band = s.t1 === null ? Infinity : xOf(edgeOf(s.t1));
+      let row = rowEnd.findIndex((end) => end <= x + 0.5);
+      if (row < 0) row = rowEnd.length;
+      rowEnd[row] = whole ? x + w + 24 : Math.min(x + w + 24, band);
+      out.push({ s, row, x });
+    }
+    return { out, rows: rowEnd.length };
+  };
+  if (most) for (const wide of [(s: SLSectionIn) => s.w, (s: SLSectionIn) => s.name ?? s.w]) { const p = place(wide); if (p.rows <= most) return p.out; }
+  return place(null).out;
 }
 /** (D623) Each section's band within a stretch along the chart (cut short where the story goes on past it). */
-export function sectionBands(placed: ReadonlyArray<{ s: SLSectionIn; row: number }>, lx0: number, lx1: number, xOf: (t: number) => number): SLSection[] {
+export function sectionBands(placed: ReadonlyArray<{ s: SLSectionIn; row: number; x: number }>, lx0: number, lx1: number, xOf: (t: number) => number): SLSection[] {
   const out: SLSection[] = [];
-  for (const { s, row } of placed) {
+  for (const { s, row, x } of placed) {
     const a = xOf(edgeOf(s.t0)), b = s.t1 === null ? Infinity : xOf(edgeOf(s.t1)), x0 = Math.max(lx0, a), x1 = Math.min(lx1, b);
-    if (x1 - x0 >= 1) out.push({ id: s.id, x0, x1, row, t0: s.t0, t1: s.t1, cut0: a < lx0, cut1: b > lx1 });
+    if (x1 - x0 >= 1) out.push({ id: s.id, x0, x1, row, t0: s.t0, t1: s.t1, cut0: a < lx0, cut1: b > lx1, ...(x < x0 - 0.5 ? { from: x } : {}) });
   }
   return out;
 }

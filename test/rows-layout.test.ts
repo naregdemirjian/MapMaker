@@ -23,14 +23,21 @@ test('a row for each line, its events in lines of their own, none over another',
   for (const { s, y0, y1 } of boxes(l)) { const row = l.lines.find((x) => x.id === s.line)!; assert.ok(y0 >= row.top && y1 <= row.bottom, `${s.id} within its row`); }
 });
 
-test('a name in its bar where it fits, after its end where not; a mark has it at its right', () => {
-  const l = layoutRows([ev('long', 1000, 1050), ev('short', 1000, 1002), ev('day', 1060)], opts());
+test('a name in its bar where it fits, after its end where not; a mark has it at its right, near the end of the years at its left', () => {
+  const l = layoutRows([ev('long', 1000, 1050), ev('short', 1000, 1002), ev('day', 1060), ev('late', 1098), ev('last', 1099, 1100)], opts());
   const by = (id: string) => l.stops.find((s) => s.id === id)!;
   assert.equal(by('long').bar, 'in');
   assert.equal(by('short').bar, 'out');
   assert.ok(labelRect(by('short')).x0 > by('short').x1);
   assert.equal(by('day').bar, undefined);
   assert.ok(labelRect(by('day')).x0 > by('day').x0);
+  assert.ok(by('late').before && labelRect(by('late')).x1 < by('late').x0 - 6);
+  assert.ok(by('last').before && labelRect(by('last')).x1 < by('last').x0);
+  assert.equal(l.width, l.xOf(1100) + 20, 'no wider than its years');
+  apart(l);
+  // (With no room for it on either side, at its right: the chart is wider.)
+  const few = layoutRows([ev('one', 1000), ev('two', 1001)], opts());
+  assert.ok(few.stops.every((s) => !s.before) && few.width > 80);
 });
 
 test('a card takes the lines it needs: beside a mark, under a bar', () => {
@@ -55,6 +62,10 @@ test('sections stand over the years, the years over the rows', () => {
   assert.equal(l.sections.length, 2);
   assert.notEqual(l.sections[0].row, l.sections[1].row);
   assert.ok(l.years!.y > 0 && l.lines[0].top >= l.years!.y + l.years!.h);
+  // (The last one's heading, longer than its band, ends with the years.)
+  const m = layoutRows([ev('e', 1000), ev('f', 1100)], opts(40, { sections: [{ id: 's', t0: 1000, t1: 1090, w: 60 }, { id: 't', t0: 1090, t1: 1100, w: 90 }] }));
+  const t = m.sections.find((x) => x.id === 't')!;
+  assert.ok(t.from! < t.x0 && t.from! + 90 + 20 <= m.width + 0.5 && t.room! >= 90 + 20 - 0.5, JSON.stringify(t));
 });
 
 test('the whole fitted: as wide as the view; all: every row in view too; a page filled', () => {
@@ -67,6 +78,9 @@ test('the whole fitted: as wide as the view; all: every row in view too; a page 
   assert.ok(all.scale < 1);
   const l = lay(all.step);
   assert.ok(l.height <= 500 / all.scale && l.width + 212 <= 1300 / all.scale + 1);
+  // (A narrow view, names wider than half of it: a little smaller, so that the years have most of it.)
+  const wide = evs.map((e) => ({ ...e, box: { w: 240, h: 16 } })), slim = (step: number) => layoutRows(wide, opts(step)), n = fitRows(slim, { w: 640, h: 500 }, () => 150, false);
+  assert.ok(n.scale < 1 && n.scale >= 0.7 && slim(n.step).width <= 640 / n.scale - 162 + 1 && slim(n.step).years!.end > 0.6 * (640 / n.scale - 162), JSON.stringify([n, slim(n.step).width, slim(n.step).years]));
   const page = lay(pageRows(lay, 150, 1.41));
   assert.ok(Math.abs((page.width + 150) / page.height - 1.41) < 0.15, `${(page.width + 150) / page.height}`);
 });

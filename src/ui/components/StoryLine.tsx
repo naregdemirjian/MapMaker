@@ -555,7 +555,7 @@ export function StoryLine() {
     }
     const headW = (h: { head: string; date: string }) => Math.ceil(textWidth(h.head, secFont) * (st.sections.upper ? 1.08 : 1) + (h.date ? 12 + textWidth(h.date, f.date) : 0));
     m.sectionHead = Math.round(st.sections.titleSize * 1.3 + 10);
-    const sections = [...spans.values()].map((sp) => ({ id: sp.id, t0: sp.t0, t1: sp.t1, w: headW(sp) }));
+    const sections = [...spans.values()].map((sp) => ({ id: sp.id, t0: sp.t0, t1: sp.t1, w: headW(sp), ...(rows ? { name: headW({ head: sp.head, date: '' }) } : {}) }));
     m.reach = Math.max(0, (vh - 40 - (sections.length ? m.sectionHead : 0)) / Math.max(1, used.size) - st.layout.lineGap) / 2;
     const info = new Map<string, LineInfo>([[ONE, { name: '', color: st.lines.color }], [cmd.UNGROUPED, { name: 'Other events', color: st.lines.color }]]);
     for (const g of groups) info.set(g.id, { name: g.name, color: g.color });
@@ -1291,7 +1291,7 @@ export function StoryLine() {
     const nameText = (top: number, cx: number, anchor: 'middle' | 'start' | 'end') => l.lines.map((t, i) => <text key={`n${i}`} x={cx} y={top + f.nameLine * (i + 0.78)} textAnchor={anchor} style={{ font: f.name, fill: nameFill, ...rim }}>{t}</text>);
     const dateText = (top: number, cx: number, anchor: 'middle' | 'start' | 'end') => st.names.dates ? <text x={cx} y={top + f.dateLine * 0.76} textAnchor={anchor} style={{ font: f.date, fill: dateFill, ...rim }}>{l.date}</text> : null;
     // (D691) On a timeline: beside its mark, its date after it.
-    if (!l.card && rows) return <text x={r.x0} y={x.y + st.names.size * 0.36} style={{ font: f.name, fill: nameFill }}>{l.lines[0]}{l.date && <tspan dx={8} style={{ font: f.date, fill: dateFill }}>{l.date}</tspan>}</text>;
+    if (!l.card && rows) return <text x={x.before ? r.x1 : r.x0} textAnchor={x.before ? 'end' : undefined} y={x.y + st.names.size * 0.36} style={{ font: f.name, fill: nameFill }}>{l.lines[0]}{l.date && <tspan dx={8} style={{ font: f.date, fill: dateFill }}>{l.date}</tspan>}</text>;
     if (!l.card) {
       // (D642) Columns across: the text reads on from its stop (left-aligned in its box).
       const nh = l.lines.length * f.nameLine, an = down ? (x.side < 0 ? 'end' : 'start') : columns ? 'start' : 'middle', ax = down ? (x.side < 0 ? r.x1 : r.x0) : columns ? r.x0 : x.labelX;
@@ -1560,17 +1560,17 @@ export function StoryLine() {
    * is in view; cut short (its dates first) where the band is narrow. (D636) Down the page it runs down its strip at the
    * left, kept in view at the top and left.
    */
-  const headings = () => laid.sections.filter((sc) => visible(sc.x0, sc.x1)).map((sc) => {
-    const sp = spans.get(sc.id);
+  const headings = () => laid.sections.filter((sc) => visible(sc.from ?? sc.x0, sc.x1)).map((sc) => {
+    const sp = spans.get(sc.id), at = sc.from ?? sc.x0;
     if (!sp) return null;
-    const avail = Math.max(sc.x1 - sc.x0, sc.room ?? 0) - 20, ls = st.sections.upper ? 0.08 : 0;
+    const avail = Math.max(sc.x1 - at, sc.room ?? 0) - 20, ls = st.sections.upper ? 0.08 : 0;
     const nameW = (t: string) => textWidth(t, secFont) * (1 + ls);
     let head = sp.head, date = sp.date;
     if (nameW(head) + (date ? 12 + textWidth(date, f.date) : 0) > avail) date = '';
     if (nameW(head) > avail) head = avail > 30 ? fitText(head, secFont, avail / (1 + ls)) : '';
     const w = nameW(head) + (date ? 12 + textWidth(date, f.date) : 0);
     const sh = built.m.sectionHead ?? 26, rowY = 4 + sc.row * sh, shift = !win.stick ? 0 : Math.max(0, win.y0 + (down ? 50 : 0)), hy = rowY + shift + st.sections.titleSize * 0.95 + 4;
-    const hx = Math.max(sc.x0 + 10, Math.min(!win.stick ? Math.max(sc.x0 + 10, breaks ? win.x0 + 10 : sc.x0 + 10) : Math.max(sc.x0 + 10, win.x0 + (rows ? lead + 10 : down ? 10 : 54)), sc.x1 - 10 - w));
+    const hx = Math.max(at + 10, Math.min(!win.stick ? Math.max(at + 10, breaks ? win.x0 + 10 : at + 10) : Math.max(at + 10, win.x0 + (rows ? lead + 10 : down ? 10 : 54)), sc.x1 - 10 - w));
     const halo = rows ? {} : { paintOrder: 'stroke' as const, stroke: bg, strokeWidth: 4, strokeLinejoin: 'round' as const };
     // (D691) A period: a line in its colour under its name, as at the top of the timeline; a click chooses it.
     return (<g key={`sh${sc.id}`}>
