@@ -1,0 +1,28 @@
+# Close in: is one sheet of gas enough (four numbers a cell), or does the app need two, the cold threads and the diffuse gas (eight)? Both beside the volume, the same stars, the same pink clouds.   (LOG.md section 13)
+#   python3 close8.py <galaxy> <tag> <zoom,tx,ty,half> <x,y,w,h>          (KEEP=<file> keeps the slow flows)
+import sys, os, time, pickle, numpy as np; from PIL import Image; from scipy import ndimage as ndi
+import cam8, make8, flat8
+name, tag, v, win = sys.argv[1:5]; zoom, tx, ty, half = [float(q) for q in v.split(',')]; x, y, w, h = [int(q) for q in win.split(',')]; box = (tx, ty, half); f = np.float32; t = time.time()
+G = flat8.ready(name); A = flat8.picture(G, G['dust'], G['hii'], (0, 0, 20.0)); kf = os.environ.get('KEEP'); kf = cam8.O + kf if kf else None
+if kf and os.path.exists(kf): G['_maps'] = pickle.load(open(kf, 'rb'))
+st0 = make8.stack; two = {}; gl = {**flat8.GL, 'gl_n': 4}          # near, sixteen points to a glowing cell: four stand too far apart and show as a net
+def coarser(P, n): N = P.shape[0] // n; q = P.reshape(N, n, N, n, 4).astype(np.float64); c = q[..., 0]; m = lambda v: (v * c).sum((1, 3)) / np.maximum(c.sum((1, 3)), 1e-9); z = m(q[..., 1]); return np.ascontiguousarray(np.stack([c.mean((1, 3)), z, np.sqrt(np.maximum(m(q[..., 2] ** 2 + q[..., 1] ** 2) - z * z, 1e-8)), q[..., 3].mean((1, 3))], -1).astype(f))
+def stack(out, mid, deepc, cold, warm, z0c, hzc, z0w, hzw, x0, y0, X0, Y0, D, d, zs, ws, *rest):          # the two kinds of gas stood up one after the other, each measured by itself
+    rows = lambda a: flat8.three(a, zs.astype(f), ws.astype(f)); st0(out, mid, deepc, cold, np.zeros_like(warm), z0c, hzc, z0w, hzw, x0, y0, X0, Y0, D, d, zs, ws, *rest); two['cold'] = rows(out); a = np.zeros_like(out); st0(a, mid, deepc, np.zeros_like(cold), warm, z0c, hzc, z0w, hzw, x0, y0, X0, Y0, D, d, zs, ws, *rest); two['warm'] = rows(a); out += a; two['all'] = np.tensordot(ws.astype(f), out, 1)
+make8.stack = stack; G = cam8.near(G, tx, ty, half, 2048); make8.stack = st0
+if kf and not os.path.exists(kf): pickle.dump(G['_maps'], open(kf, 'wb'), protocol=4)
+pic, dense, zw = flat8.picture(G, G['dust'], G['hii'], box); full = np.tensordot(make8.slices(G['dust'].shape[0])[1].astype(f), G['dust'], 1); s = full / np.maximum(two['all'], 1e-6); clear = pic[..., 0] / np.maximum(full, 1e-6); plane = G['dmid'] + zw
+cold, warm = (np.stack([two[k][0] * s * clear, two[k][1] + plane, two[k][2], pic[..., 3]], -1).astype(f) for k in ('cold', 'warm')); q = pic[..., 0] > np.median(pic[..., 0]); print('ready in %.0f s; of the gas %.0f %% is cold; depth of the one sheet %.0f pc (%.0f to %.0f), of the cold %.1f, of the diffuse %.0f; the diffuse stands off the cold by %.0f pc' % (time.time() - t, 100 * cold[..., 0].sum() / (cold[..., 0].sum() + warm[..., 0].sum()), *(1000 * np.percentile(pic[..., 2][q], [50, 10, 90])), 1000 * np.median(cold[..., 2][q]), 1000 * np.median(warm[..., 2][q]), 1000 * np.median(np.abs(warm[..., 1] - cold[..., 1])[q])), flush=True)
+cam = cam8.camera(28, -60, zoom, (tx, ty, 0), crop=(x, y)); im = {}; keep = {}
+def shot(way, L, more): im[way] = cam8.develop(L, cam, {}, G['K']['seed']); Image.fromarray(im[way]).save(cam8.O + '%s_%s.png' % (tag, way)); print(way, more, flush=True)
+def tell(i): r = i['ray'][i['ray'] > 0]; return 'a ray takes %.0f steps (nine in ten under %.0f, most %d), a star %.1f readings; glowing cells %d; march %.0f s, points %.0f s; %.1f million stars' % (np.median(r), np.percentile(r, 90), r.max(), i['read'].mean(), i['glow'][1], i['march'], i['points'], sum(i['stars'].values()) / 1e6)
+for way, n, a, b in (('four', 0, pic, warm), ('eight', 1, cold, warm), ('coarse', 1, cold, coarser(warm, 4))):          # coarse: the diffuse gas in cells four times as wide
+    L, i = flat8.expose(G, cam, w, h, A, (box, a, b, dense, zw), n, 1, keep=keep, gl=gl); shot(way, L, tell(i))
+# the volume: its dust cleared where gas glows, as the pictures' is; the pink clouds as points, seen through it
+g = G['hii']; G['dust'] = G['dust'] * (1 - 0.75 * g / (g + 6)); G['hii'] = np.zeros_like(g); g0 = G['hii0']; G['dust0'] = G['dust0'] * (1 - 0.75 * g0 / (g0 + 6)); G['hii0'] = np.zeros_like(g0); G['C'] = G['C_flat']; t = time.time(); p0 = cam8.project; u = G['K'].get('unit', 1.0); got = []
+k0 = cam8.depths({**cam8.F8, **G['K']}, cam[13] * 1000 * u); L = cam8.expose(G, cam, w, h, fine=0.5, keep={k0: keep[(k0, 1)]}); R = G['glow_R']; a, _ = flat8.points(pic, dense, zw, box, R, u, gl, G['K']['seed'] * 1000); b, _ = flat8.points(*A[:2], A[2], (0, 0, 20.0), R, u, gl, G['K']['seed'] * 1000); o = ~((np.abs(b['x'] - tx) < half) & (np.abs(b['y'] - ty) < half)); pink = L['pink'] / G['pink_k']
+for s, cell in ((a, 2 * half / 2048), ({k: q[o] for k, q in b.items()}, 40.0 / 3072)):
+    n = s['x'].size; us, vs, wt = (np.empty(n, f) for _ in range(3)); att = np.zeros((n, 3), f); p0(w, h, cam, G['zw'].astype(f), s['x'], s['y'], s['z'], G['dust0'], G.get('wisp', np.zeros((2, 4, 4), f)), G['dust'], G['dmid'], True, np.array(box, f), cam8.KAP8, False, us, vs, wt, att, 0.5); q = np.zeros((h, w, 3), f); cam8.splat(us, vs, wt, s['lum'], s['col'], att, q); pink = pink + np.stack([ndi.gaussian_filter(np.maximum(q[..., k], 0), 0.45 * cell / cam[13]) for k in range(3)], -1)
+L['pink'] = pink * G['pink_k']; shot('volume', L, '%.0f s' % (time.time() - t))
+for k in ('four', 'eight', 'coarse'):
+    d = np.abs(im[k].astype(float) - im['volume'].astype(float)).mean(2); print('%s against the volume, of 255: mean %.2f, ninety-ninth hundredth %.1f; light %.1f against %.1f' % (k, d.mean(), np.percentile(d, 99), im[k].mean(), im['volume'].mean()))

@@ -151,6 +151,18 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   *Fresh judges*: chosen 4 of 4 over round 6's picture; but among photographs of their own kinds all five of ours are still named by three of three (fleecy 85 % sure, the Milky Way 90, ragged 95).
   **For the building plan**: `LOG.md` section 13 (what the app must hold): four numbers a cell in one flat picture stand for the whole volume of gas (151 MB for 1,800), and 30 steps a ray for 250, the same picture by eye.
   **What is left, worst first**: `LOG.md`, end of section 12 (pink clouds aslant; a net of dust that can be followed; a bright point in the middle; unequal stars; one hand in all).
+- **The parent session's verdict on round 7 (23 December).** Accepted. Looked at full size: the Milky Way from above, as a map opens and from the side, and
+  four other kinds, are photographs in kind, in one family with the reference, and far from today's app. **Not claimed: that they pass for photographs.** Among real ones
+  fresh judges still name all five (85 to 95 % sure), and the parent session's own eye finds the same three things: pink too alike, dust lanes one can follow, one hand in all.
+  *Why no round 8 in the kit*: a try there costs five minutes and a half-hour of judging; in the app it will cost seconds, and the app is the judge that counts.
+  *The last small order came back the same day*: aslant the pink clouds are round and ragged now, no smears (`trials/R7-27`; close in, fine upright fibres are left); close in the app needs
+  two sheets of gas, and with them equals the study's picture (`trials/R7-28`). Both are in the plan. **Round 7 is closed; the study ends here.**
+- 23 December 2026: **the building plan is written (D3008)**: `docs/research/galaxy-look/PLAN.md`, whole and new. Eight steps, one sub-session each; the Milky Way first, whole; then the
+  studio's galaxies with every dial; then kept galaxies, shown to the user first. Its base was tested: **the app's own graphics make the study's dust, cells alike 0.9993, in 6 s with no
+  graphics card** (`kit5/card/`). **Under way**: step 1 (the making) and step 2 (the photograph), a sub-session each; they share no files. Nothing waits for the user.
+- 23 December 2026: **step 1 of the plan is done (D3009): the app's own code makes a galaxy as the study did**, the default Milky Way and the studio's four kinds of the study, in slices on the graphics card
+  (`src/space/galaxy6-*.ts`); no screen uses it yet, nothing a user sees has changed. Photographed by the study's camera beside the accepted pictures: `docs/research/galaxy-look/b1-beside-the-accepted.jpg`. By eye the same
+  galaxies; knots and swirls lie elsewhere, since the lots are the app's own. 73 to 77 s in the test browser without a graphics card; a real card's time is not known. How to repeat the proof: `docs/research/galaxy-look/b1/README.md`.
 
 ## What the user asked for
 

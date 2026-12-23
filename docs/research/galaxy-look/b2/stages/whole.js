@@ -1,0 +1,7 @@
+// Whole photographs by the app's own programs of a galaxy laid out by export.py, for pictures.py:
+//   node run.mjs <folder> whole <view of the folder> [tag=x] [lat=28 lon=-60 zoom=0 x=0 y=0] [colour=2] [grain=1] [exposure=1 dust=1 gas=1 young=1 core=1 stars=1 background=1 glow=1] [lifted=0|1] [wide=1916 high=1118]
+const { gl, card, PHOTO } = B, view = A[0], o = Object.fromEntries(A.slice(1).map((v) => { const [k, x] = v.split('='); return [k, k === 'tag' ? x : +x]; })), { held, V } = await B.galaxy(view), e = o.lat === undefined ? { ...B.eye(V) } : PHOTO.longLens(o.lat, o.lon ?? -60, o.zoom ?? 0, o.wide ?? 1916, o.high ?? 1118, [o.x ?? 0, o.y ?? 0, 0]);
+const before = card.held, p = new PHOTO.Photo6(card, held, e.width, e.height), look = { ...PHOTO.PLAIN_LOOK }; for (const k of Object.keys(look)) if (o[k] !== undefined) look[k] = o[k];
+const d = PHOTO.deepIn(held, e), r = await B.run(p.still(e, look, { colour: o.colour, grain: o.grain, lifted: o.lifted === undefined ? undefined : !!o.lifted, deep: d }));
+await B.save(`my-${view}-whole${o.tag ?? ''}.bin`, B.readBytes(p.picture));
+return { ms: r.ms, slowest: r.slowest, slices: r.slices, by: r.by, unit: r.unit, deep: d, pc: 1000 * held.facts.unit * PHOTO.perPixel(e), level: p.tone.level, share: p.tone.share, kit: { level: V.level, held: V.held, deep: V.deep }, stars: p.stars.many, glow: p.glow.many, sky: p.sky.many, galaxy: before / 1e6, photo: (card.held - before) / 1e6, most: card.most / 1e6 };
