@@ -30,6 +30,9 @@ F9.update(fl_life=10.0, fl_life_pow=1.0, fl_strain=5.0, fl_max=1.6, pk_reach=0.0
 # In the old inner disc, where the turning winds fastest, the middle sizes lay as combed ripples: little stirs the gas there, so they are weaker (fl_in). The lanes gather their gas a second time before the smallest flows, and harder:
 # long lanes with threads in them, not broken ones.
 F9.update(fl_in=0.6, lane2=1.3, lane2_at=0.15)
+# How deep the whole galaxy's threads stand: 35 pc (their column stays). A cell of 13 pc holds several clouds at unequal heights; at 17 pc the smooth sheet folded into dark wavy wires, edge on and as short level strokes aslant;
+# at 50 the threads stood up as teeth. A finer map shows each cloud by itself: from cells of 4 pc down nothing is added.
+F9.update(tall=2.0)
 WZ = 0.96; WN = 48; WM = 1024                         # the lifted gas's own box: 0.96 kpc to each side in 48 slices, cells of 39 pc
 _dust7 = make7.dust7
 
@@ -115,7 +118,7 @@ def dust9(G, box, N, log=print):
         for l in range(b.shape[0]): b[l] = ndi.gaussian_filter(b[l], 0.025 / D)
         G['_maps'] = ((box, N), a, Ls, b)
     a, deepc = rounded(a, d, K); a = even(a, d, K['web_pow'], K['web_over']); zs, ws = slices(NZ); mid = np.zeros((N, N), f)
-    out = np.zeros((NZ, N, N), f); stack(out, mid, deepc, a, b, *[S[k].astype(f) for k in ('z0c', 'hzc', 'z0w', 'hzw')], cx - half, cy - half, cx - h2, cy - h2, D, d, zs, ws, qw, K['fl_warm'], K['fl_warm_in'], *K['fl_in_r'], K['fl_warm_out'], flow7.cold(K, G), K['seed'] * 1000, np.array(K['wave'], float))
+    out = np.zeros((NZ, N, N), f); stack(out, mid, deepc * f(1 + (K['tall'] - 1) * min(max((d - 0.004) / 0.008, 0.0), 1.0)), a, b, *[S[k].astype(f) for k in ('z0c', 'hzc', 'z0w', 'hzw')], cx - half, cy - half, cx - h2, cy - h2, D, d, zs, ws, qw, K['fl_warm'], K['fl_warm_in'], *K['fl_in_r'], K['fl_warm_out'], flow7.cold(K, G), K['seed'] * 1000, np.array(K['wave'], float))
     col = np.tensordot(ws.astype(f), out, 1); G['dmid'] = mid; log('sheets %.0f s (%d sizes, %.0f to %.0f pc); column mean %.1f' % (time.time() - t0, Ls.size, Ls[0] * 1000, Ls[-1] * 1000, col.mean()))
     ax = (np.arange(N, dtype=f) + 0.5) / N * 2 * half - half; X, Y = np.meshgrid(ax + cx, ax + cy); R = np.hypot(X, Y); rr = G['Rr'] if half >= EXT and N == G['Rr'].shape[0] else make5.samp(G['Rr'], X, Y); rich = np.clip(10 ** (-K['zgrad'] * (R - 8.0)), 0.25, 2.2) * sm((K['dust_out'] - rr) / K['dust_fade'])
     hole = make5.holes(G, box, N, col) * (1 - K['core'] * np.exp(-R ** 2 / K['core_r'] ** 2)); g = (hole * rich * K['kappa']).astype(f)
