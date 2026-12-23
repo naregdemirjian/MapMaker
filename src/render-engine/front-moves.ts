@@ -297,6 +297,51 @@ export function partyOf(env: MoveEnv, move: Move, a: Assignment, spec: CompiledT
   return [...party.values()].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
 }
 
+/** (D9010) The moves a change is drawn as: a front from the border in each connected part, anything else (an expansion, a fade) as one whole. */
+export function partsOf(env: MoveEnv, a: Assignment): readonly Move[] {
+  const sp = env.clock.specOf(a), m = sp?.style === 'border' && inTurn(sp.inTurn) ? null : env.moves.moveAt(a, -1, false);
+  return m ? [m] : env.moves.piecesOf(a);
+}
+
+/**
+ * (D9010) Of the moves for one owner at one moment (that of `a`): how many of them lie between each and land the owner
+ * holds for certain then (0: it has a border with such land). The nearer one goes first, whichever was recorded first.
+ */
+export function ranksOf(env: MoveEnv, a: Assignment): Map<string, number> {
+  const { moves, clock } = env, { arr, engine, spaceId, layerId } = moves, t = a.t;
+  const own = new Map<number, Move>();
+  /** (Whether a change is on its way on a parcel at that moment.) */
+  const moving = (an: Assignment, f: number): boolean => {
+    const sp = clock.specOf(an);
+    if (!sp || valueKey(engine.latest(spaceId, layerId, f, t, an)?.value ?? null) === valueKey(an.value)) return false;
+    const m = moves.moveAt(an, f, sp.style === 'border' && inTurn(sp.inTurn));
+    return !!m && clock.progressAt(an, t) / (env.heldOf?.(m.id) ?? 1) < 1;
+  };
+  const all = engine.recordedWith(layerId, a);
+  for (const x of all.length ? all : [a]) if (clock.specOf(x)) for (const m of partsOf(env, x)) for (const f of m.faces) if (!own.has(f)) own.set(f, m);
+  const next = new Map<Move, Set<Move>>(), out = new Map<string, number>();
+  let edge: Move[] = [];
+  for (const m of new Set(own.values())) {
+    const by = new Set<Move>();
+    let settled = false;
+    for (const f of m.faces) for (const { other } of edgesOf(arr, f)) {
+      const o = own.get(other);
+      if (o) { if (o !== m) by.add(o); continue; }
+      if (settled) continue;
+      const an = engine.latest(spaceId, layerId, other, t);
+      settled = !!an && an.value === a.value && !moving(an, other);
+    }
+    next.set(m, by);
+    if (settled) { out.set(m.id, 0); edge.push(m); }
+  }
+  for (let r = 1; edge.length; r++) {
+    const more: Move[] = [];
+    for (const m of edge) for (const o of next.get(m)!) if (!out.has(o.id)) { out.set(o.id, r); more.push(o); }
+    edge = more;
+  }
+  return out;
+}
+
 /**
  * The land of some moves that go as one front, and the ways its front can start, the first that gives a field
  * being the one (`front-field.ts` gives none when a way has no place to start from). `spec`: how they move as drawn.
@@ -382,6 +427,15 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       // What lies across each edge when the move sets off.
       const sure: number[] = [], leaning: Array<{ p: [number, number]; q: [number, number]; left: boolean; lean: Lean }> = [], coast: Array<[[number, number], [number, number]]> = [];
       const across = new Map<number, { kind: 'held' } | { kind: 'taking' | 'losing'; lean: Lean } | null>();
+      // Two moves of one moment never lean on each other: the one nearer to land held for certain goes first (D9010), of
+      // two alike the one that comes first in the record's order.
+      let ranks: Map<string, number> | undefined;
+      const goesFirst = (l: Lean): boolean => {
+        if (compare(l.a.t, t0) !== 0 || !env.heldOf) return orderCmp(l.a, a) < 0;
+        ranks ??= ranksOf(env, a);
+        const there = ranks.get(l.move.id) ?? Infinity, here = Math.min(...party.map((m) => ranks!.get(m.id) ?? Infinity));
+        return there === here ? orderCmp(l.a, a) < 0 : there < here;
+      };
       const acrossOf = (other: number) => {
         let x = across.get(other);
         if (x !== undefined) return x;
@@ -396,8 +450,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
         x = null;
         if (an && an.value === owner) {
           const l = leanOf(an, other);
-          // (Leaned on only when it comes before this move in the record's order: two moves of one moment never lean on each other.)
-          x = !l ? { kind: 'held' } : orderCmp(an, a) < 0 ? { kind: 'taking', lean: l } : null;
+          x = !l ? { kind: 'held' } : goesFirst(l) ? { kind: 'taking', lean: l } : null;
         } else if (an) {
           const l = leanOf(an, other);
           // (D9004: a change of the same moment that `an` overrules there never held the land.)

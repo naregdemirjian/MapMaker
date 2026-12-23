@@ -1450,22 +1450,27 @@ export class Engine {
       }
       for (const changes of days.values()) {
         if (changes.length < 2) continue;
-        const all = changes.flatMap((as) => as.filter((a, i) => as.findIndex((b) => (b.value ?? '') === (a.value ?? '')) === i)).sort(orderCmp);
-        const owners = new Map<string, Assignment[]>();
-        for (const a of all) { const k = a.value ?? '', got = owners.get(k); if (got) got.push(a); else owners.set(k, [a]); }
-        for (const its of owners.values()) its.forEach((a, i) => {
-          const later = its.slice(i + 1).filter((b) => b.effectId !== a.effectId && compare(a.t, b.t) === 0);
-          if (later.length) { list!.push(a); this.twinsAfter.set(a, later); }
+        // (Those of one moment for one owner, in the record's order: all but the last had another recorded after them.)
+        const moments = new Map<string, Assignment[]>();
+        for (const as of changes) as.forEach((a, i) => {
+          if (as.findIndex((b) => (b.value ?? '') === (a.value ?? '')) !== i) return;
+          const k = `${a.t.ms}|${a.value ?? ''}`, got = moments.get(k);
+          if (got) got.push(a); else moments.set(k, [a]);
         });
+        for (const its of moments.values()) if (its.length > 1) {
+          its.sort(orderCmp);
+          for (const a of its) this.twinsOf.set(a, its);
+          for (let i = 0; i + 1 < its.length; i++) list.push(its[i]);
+        }
       }
       list.sort(orderCmp);
       this.twins.set(layerId, list);
     }
     return list;
   }
-  private twinsAfter = new WeakMap<Assignment, Assignment[]>();
-  /** (D9010) The changes recorded after one of `recordedOver` for its owner at its moment, in the record's order (one record for each). */
-  recordedAfter(a: Assignment): readonly Assignment[] { return this.twinsAfter.get(a) ?? []; }
+  private twinsOf = new WeakMap<Assignment, Assignment[]>();
+  /** (D9010) All the changes recorded for one owner at one moment, by one of them (as `recordedOver` or `changesOf` give it): itself too, in the record's order; none when it is alone. */
+  recordedWith(layerId: string, a: Assignment): readonly Assignment[] { return this.recordedOver(layerId).length ? this.twinsOf.get(a) ?? [] : []; }
 
   /** (D9004) The changes of a parcel (its own, and those of the parcels it was cut from) later than a moment, earliest first. */
   laterOn(spaceId: string, layerId: string, face: number, after: Instant): Assignment[] {

@@ -4967,7 +4967,7 @@ export class MapRenderer {
       this.layersKept.set(lkey, (L = new Layers()));
     }
     const env = this.moveEnv(arr, engine, spaceId, layerId, clock, lookOf);
-    const got = layered({ moves: env.moves, clock, partyOf: (m, a, spec) => this.partyIn(env, m, a, spec), stretchOf: (m, a, spec) => { const f = this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], 1); return (f && this.moveStretch.get(f)) || 1; } }, L, t, states, changing, sig);
+    const got = layered({ ...env, partyOf: (m, a, spec) => this.partyIn(env, m, a, spec), stretchOf: (m, a, spec) => { const f = this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], 1); return (f && this.moveStretch.get(f)) || 1; } }, L, t, states, changing, sig);
     return { ...got, clock };
   }
 
