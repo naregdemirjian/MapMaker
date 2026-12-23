@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { ProjectDb, isHealthyDatabase, listBackups } from './db.ts';
 import { BASE_EVENT_ID, type MapSpaceRow } from '../world-model/schema.ts';
 import { calendarOfSpace } from '../world-model/world-settings.ts';
-import { fromStore } from '../core-time/index.ts';
+import { fromStore, NO_DATE } from '../core-time/index.ts';
 import { World } from '../world-model/world.ts';
 import { seedProject } from '../domain/commands.ts';
 import { projectResources, type ProjectResources } from './resources.ts';
@@ -377,8 +377,8 @@ export class ProjectRegistry {
       const maps = spaces.map((r) => r.name);
       // (Without the endless ones, before all time or for ever. Two rows read, not one number: a history of millions of years has more days than a number holds whole with its milliseconds.)
       const one = (sql: string): [number, number] | null => { try { const r = db.prepare(sql).get(BASE_EVENT_ID) as { d: number; m: number } | undefined; return r ? [Number(r.d), Number(r.m)] : null; } catch { return null; } };
-      const first = one('SELECT start_day AS d, start_ms AS m FROM event WHERE id != ? AND start_day > -9007199254740991 ORDER BY start_day, start_ms LIMIT 1');
-      const last = one('SELECT coalesce(end_day, start_day) AS d, coalesce(end_ms, start_ms) AS m FROM event WHERE id != ? AND coalesce(end_day, start_day) < 9007199254740991 ORDER BY coalesce(end_day, start_day) DESC, coalesce(end_ms, start_ms) DESC LIMIT 1');
+      const first = one(`SELECT start_day AS d, start_ms AS m FROM event WHERE id != ? AND start_day > -9007199254740991 AND start_day != ${NO_DATE.day} ORDER BY start_day, start_ms LIMIT 1`);
+      const last = one(`SELECT coalesce(end_day, start_day) AS d, coalesce(end_ms, start_ms) AS m FROM event WHERE id != ? AND coalesce(end_day, start_day) < 9007199254740991 AND start_day != ${NO_DATE.day} ORDER BY coalesce(end_day, start_day) DESC, coalesce(end_ms, start_ms) DESC LIMIT 1`);
       const span = spanOf(spaces[0] ? { settings: spaces[0].settings } as Pick<MapSpaceRow, 'settings'> : undefined, first, last);
       return {
         id, dir, created, modified: was.mtime.toISOString(), bytes: folderBytes(dir), maps, kind: spaces[0]?.kind ?? null, span,

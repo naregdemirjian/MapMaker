@@ -3,7 +3,7 @@
 // chapter have rows of their own, or stand all together in its one row: as the user folds them, and until then as the
 // height allows. Worked out from what it is given alone.
 import type { World } from '../../world-model/world.ts';
-import type { EventRow } from '../../world-model/schema.ts';
+import { hasDate, type EventRow } from '../../world-model/schema.ts';
 import { fromStore, toApproxYear } from '../../core-time/index.ts';
 import * as cmd from '../../domain/commands.ts';
 import { chaptersOfEvent, chapterTree, homeChapter, UNSORTED, type ChapterNode } from '../../domain/chapters.ts';
@@ -73,7 +73,7 @@ function itemsOf(w: World, events: readonly EventRow[], a: Asks, sig: string): M
   if (was?.key === full) return was.of;
   const facts = eventFacts(w), of = new Map<string, Item>();
   for (const e of events) {
-    if (Math.abs(e.start_day) >= 1e12) continue;
+    if (!hasDate(e)) continue;
     const ys = toApproxYear(fromStore(e.start_day, e.start_ms)), off = !!e.variant_group && !e.variant_active, name = off ? `${e.name} (inactive variant)` : e.name, star = keys.has(e.id), at = chaptersOfEvent(w, e.id), more = (star ? STAR : 0) + alsoWidth(at.length), f = facts.get(e.id);
     const [big, small] = a.widths(name, star);
     of.set(e.id, { id: e.id, e, name, off, ys, ye: e.end_day === null ? ys : Math.max(ys, toApproxYear(fromStore(e.end_day, e.end_ms ?? 0))), w: big + more, small: small + more, key: star, asked: a.found?.has(e.id), weight: f ? f.land || f.drawn : 0, land: f?.land ?? 0, of: at });

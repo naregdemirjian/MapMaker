@@ -12,10 +12,10 @@ import {
   Engine, canonicalFaces, leafDescendants, childrenMap, hashFaces, parseJSON, effectTime, eventStart, type Resolution, type TransitionSpec, type AnnexIntent, type PlaceIntent, type RenameIntent, type ShapeIntent, type RelateIntent, type SystemIntent, type LaneIntent, laneKey, type FeatureAnimStyle, isFeatureAnim,
   CLAIM_SLOTS, type ClaimSlot, type ClaimResolution,
 } from '../temporal-engine/engine.ts';
-import { type Instant, type Calendar, toStore, fromStore, NEG_INF, compare, isFiniteInstant, add, addMs, diff, stepDate, MS_PER_DAY, gregorian } from '../core-time/index.ts';
+import { type Instant, type Calendar, toStore, fromStore, isNoDate, NEG_INF, compare, isFiniteInstant, add, addMs, diff, stepDate, MS_PER_DAY, gregorian } from '../core-time/index.ts';
 import { branchAt, branchCuts, seenAt, branchName, branchAndBelow, branchLine } from '../temporal-engine/branches.ts';
 import {
-  BASE_EVENT_ID, MAIN_BRANCH, SCHEMA_VERSION, baseEventOf, isBaseEvent, type RowDiff, type EffectRow, type EventRow, type EntityRow, type LayerKind, type FeatureRow, type RelationRow, type MapSpaceRow, type LayerRow, type StarRow,
+  BASE_EVENT_ID, MAIN_BRANCH, SCHEMA_VERSION, baseEventOf, isBaseEvent, undated, type RowDiff, type EffectRow, type EventRow, type EntityRow, type LayerKind, type FeatureRow, type RelationRow, type MapSpaceRow, type LayerRow, type StarRow,
 } from '../world-model/schema.ts';
 import { type Vec3, vecToLonLat, normalize, lonLatToVec, angle, arcDirectionAtEnd } from '../geo-kernel/vec.ts';
 import { TopologyError, type PathStep } from '../geo-kernel/arrangement.ts';
@@ -47,6 +47,8 @@ import type { TerritoryFill, FrontTeeth } from '../render-engine/map-renderer.ts
 export type { CharacterIcon } from '../render-engine/icons.ts';
 import { cleanStatistics, type Statistic } from '../presentation/statistics.ts';
 import { periodsLetGo } from './periods.ts';
+import { placeOf } from './event-outline.ts';
+import { keepingPlaces, partsBy, partsLetGo, putIn, withItsParts, type Put } from './event-place.ts';
 export { FEATURE_KINDS, DEFAULT_FEATURE_STYLE, isFeatureKind, featureStyle, type FeatureKind, type FeatureStyle } from '../render-engine/feature-style.ts';
 import { featureStyle as featureLook } from '../render-engine/feature-style.ts';
 import { cityFilterOf, placeMeta, placeMetaOf, sameCity, type CityFilter, type TodayPlace } from './places.ts';
@@ -2258,7 +2260,7 @@ export function purgeDeletedOwners(world: World): CommandResult<number> {
 // ---------------------------------------------------------------- events
 
 export interface EventInput {
-  name: string; type_id?: string; start: Instant; end?: Instant | null; precision?: string; description?: string; precedence?: number;
+  name: string; type_id?: string; /** (`NO_DATE`: it has none yet, D689.) */ start: Instant; end?: Instant | null; precision?: string; description?: string; precedence?: number;
   /** Its chapters, the first its own (not said: where the user is working, `World.newEventsIn`; none: Unsorted). */
   groups?: string[];
 }
@@ -2266,10 +2268,12 @@ export interface EventInput {
 /** A new event, within a change being made (also by a plan put into the project, D670). */
 export function insertEventIn(tx: Tx, e: EventInput): string {
   if (!e.name.trim()) throw new Error('Give the event a name.');
-  if (e.end && compare(e.end, e.start) < 0) throw new Error('An event cannot end before it starts.');
+  // (D689: one with no date yet has no end either.)
+  const end_ = isNoDate(e.start) ? null : e.end;
+  if (end_ && compare(end_, e.start) < 0) throw new Error('An event cannot end before it starts.');
   const id = newId('evt');
   const [sd, sm] = toStore(e.start);
-  const end = e.end ? toStore(e.end) : null;
+  const end = end_ ? toStore(end_) : null;
   tx.insert('event', {
     id, type_id: e.type_id ?? 'general', branch_id: branchAt(tx.world, tx.world.branch, e.start), name: e.name.trim(), start_day: sd, start_ms: sm,
     end_day: end ? end[0] : null, end_ms: end ? end[1] : null, precision: e.precision ?? 'day', precedence: e.precedence ?? 0,
@@ -2284,6 +2288,8 @@ export interface NewEvent extends EventInput {
   presentation?: string;
   /** (D686) A chapter of that name inside `parent` (else on top): the one there is, or made with the event. */
   newChapter?: { name: string; parent?: string };
+  /** (D689) Its place in its chapter's list; of several made at once, one can be named by its number among them. */
+  place?: { under?: string | number | null; after?: string | number | null };
 }
 function insertNewEvent(tx: Tx, e: NewEvent): string {
   const name = e.newChapter?.name.trim(), parent = e.newChapter?.parent ?? '';
@@ -2292,19 +2298,25 @@ function insertNewEvent(tx: Tx, e: NewEvent): string {
   if (e.presentation) tx.patch('event', id, { presentation: e.presentation });
   return id;
 }
+/** Those made put where they are to stand (`ids`: of all made with them). */
+function putNew(tx: Tx, e: NewEvent, id: string, ids: readonly string[]): void {
+  const of = (x: string | number | null | undefined) => (typeof x === 'number' ? ids[x] ?? null : x), under = of(e.place?.under) ?? null, after = of(e.place?.after);
+  if (!e.place || (under && (under === id || !tx.world.get('event', under)))) return;
+  if (under || isNoDate(e.start)) putIn(tx, [id], { under, after } satisfies Put);
+}
 const chaptersThere = (world: World, e: NewEvent): void => { for (const g of [...(e.groups ?? []), ...(e.newChapter?.parent ? [e.newChapter.parent] : [])]) if (!world.get('event_group', g)) throw new Error('That chapter no longer exists.'); };
 
 /** Create an event; `groups` puts it in those chapters in the same step. */
 export function createEvent(world: World, e: NewEvent): CommandResult<string> {
   chaptersThere(world, e);
-  return run(world, `Create event "${e.name}"${e.newChapter ? ` in the chapter "${e.newChapter.name.trim()}"` : ''}`, (tx) => insertNewEvent(tx, e));
+  return run(world, `Create event "${e.name}"${e.newChapter ? ` in the chapter "${e.newChapter.name.trim()}"` : ''}`, (tx) => { const id = insertNewEvent(tx, e); putNew(tx, e, id, [id]); return id; });
 }
 
 /** (D686) Several at once, as one step: lines pasted where one is typed. */
 export function createEvents(world: World, list: readonly NewEvent[]): CommandResult<string[]> {
   if (!list.length) throw new Error('There are no events to add.');
   for (const e of list) chaptersThere(world, e);
-  return run(world, list.length === 1 ? `Create event "${list[0].name}"` : `Create ${list.length} events`, (tx) => list.map((e) => insertNewEvent(tx, e)));
+  return run(world, list.length === 1 ? `Create event "${list[0].name}"` : `Create ${list.length} events`, (tx) => { const ids = list.map((e) => insertNewEvent(tx, e)); list.forEach((e, i) => putNew(tx, e, ids[i], ids)); return ids; });
 }
 
 /** What a change changes, in a word, where it is one thing ("dates"): for the step's name (D680). */
@@ -2316,7 +2328,14 @@ function partChanged(patch: object, words: Record<string, string>): string | nul
 export function updateEvent(world: World, id: string, patch: Partial<EventInput> & { variant_group?: string | null; variant_active?: number }): CommandResult {
   if (isBaseEvent(id) && (patch.start || patch.end)) throw new Error('The starting map has no date.');
   const was = world.get('event', id), part = partChanged(patch, { description: 'notes', start: 'dates', end: 'dates', precision: 'dates', type_id: 'type' });
-  return run(world, patch.name !== undefined && patch.name !== was?.name ? `Rename the event to "${patch.name}"` : `Change the ${part ? `${part} of` : 'event'} "${was?.name ?? ''}"`, (tx) => {
+  // (D689) Its date given, or taken away: only from one that nothing is drawn in, at a date.
+  const none = !!was && undated(was), away = !!patch.start && isNoDate(patch.start), given = none && !!patch.start && !away;
+  if (none && !given && patch.end) throw new Error(`"${was.name}" has no date yet: give it its start first.`);
+  if (away) {
+    if (world.rows('effect').some((f) => f.event_id === id)) throw new Error(`"${was?.name}" has changes drawn in it: they need its date.`);
+    patch = { ...patch, end: null, precision: 'day' };
+  }
+  return run(world, patch.name !== undefined && patch.name !== was?.name ? `Rename the event to "${patch.name}"` : given ? `Give "${was.name}" its date` : away ? `Take the date of "${was?.name}" away` : `Change the ${part ? `${part} of` : 'event'} "${was?.name ?? ''}"`, (tx) => {
     const ev = world.get('event', id);
     if (!ev) throw new Error('Unknown event');
     const next: EventRow = { ...ev };
@@ -2334,7 +2353,10 @@ export function updateEvent(world: World, id: string, patch: Partial<EventInput>
     if (next.end_day !== null && (next.end_day < next.start_day || (next.end_day === next.start_day && (next.end_ms ?? 0) < next.start_ms))) {
       throw new Error('An event cannot end before it starts.');
     }
-    tx.update('event', next);
+    if (away) periodsLetGo(tx, new Set([id]));
+    // (Given a date while another timeline is viewed: it belongs where that date is, as one made there.)
+    if (given && ev.branch_id === world.branch) next.branch_id = branchAt(world, world.branch, patch.start!);
+    if (patch.start || patch.end !== undefined) keepingPlaces(tx, [id], () => tx.update('event', next)); else tx.update('event', next);
   });
 }
 
@@ -2343,8 +2365,9 @@ export function updateEvent(world: World, id: string, patch: Partial<EventInput>
  * length, and its changes recorded at dates of their own go with it. One undo step.
  */
 export function shiftEvents(world: World, ids: string[], unit: 'day' | 'month' | 'year', n: number, cal?: Calendar): CommandResult {
-  const evs = ids.map((id) => world.get('event', id)).filter((e): e is EventRow => !!e && !isBaseEvent(e.id));
-  if (!evs.length) throw new Error('Choose the events to move first.');
+  const some = ids.map((id) => world.get('event', id)).filter((e): e is EventRow => !!e && !isBaseEvent(e.id)), evs = some.filter((e) => !undated(e));
+  if (!some.length) throw new Error('Choose the events to move first.');
+  if (!evs.length) throw new Error(`${some.length === 1 ? `"${some[0].name}" has` : 'They have'} no date yet to move ${some.length === 1 ? 'it' : 'them'} from.`);
   if (!Number.isInteger(n) || n === 0) throw new Error('Move them by a whole number of days, months or years.');
   const step = (t: Instant) => stepDate(t, unit, n, cal);
   const amount = `${Math.abs(n)} ${unit}${Math.abs(n) === 1 ? '' : 's'}`;
@@ -2367,11 +2390,13 @@ export function retimeEvents(world: World, list: Retimed[], label: string): Comm
   const carried = new Map(rows.filter((x) => x.r.carry).map((x) => [x.e.id, x.r.carry!]));
   const dated = world.all('effect').filter((ef) => carried.has(ef.event_id) && ef.at_day !== null);
   return run(world, label, (tx) => {
-    for (const { r, e } of rows) {
-      const [sd, sm] = toStore(r.start);
-      const end = r.end ? toStore(r.end) : null;
-      tx.update('event', { ...e, start_day: sd, start_ms: sm, end_day: end ? end[0] : null, end_ms: end ? end[1] : null });
-    }
+    keepingPlaces(tx, rows.map((x) => x.e.id), () => {
+      for (const { r, e } of rows) {
+        const [sd, sm] = toStore(r.start);
+        const end = r.end ? toStore(r.end) : null;
+        tx.update('event', { ...e, start_day: sd, start_ms: sm, end_day: end ? end[0] : null, end_ms: end ? end[1] : null });
+      }
+    });
     for (const ef of dated) {
       const [d, ms] = toStore(carried.get(ef.event_id)!(fromStore(ef.at_day!, ef.at_ms ?? 0)));
       tx.update('effect', { ...ef, at_day: d, at_ms: ms });
@@ -2451,8 +2476,11 @@ export function deleteEvents(world: World, ids: string[]): CommandResult {
   return run(world, set.size === 1 ? `Delete event "${first}"` : `Delete ${set.size} events`, (tx) => {
     periodsLetGo(tx, set);
     for (const ef of world.all('effect')) if (set.has(ef.event_id)) tx.remove('effect', ef.id);
-    for (const m of world.all('event_group_member')) if (set.has(m.event_id)) tx.remove('event_group_member', m.id);
-    for (const id of set) tx.remove('event', id);
+    keepingPlaces(tx, set, () => {
+      partsLetGo(tx, set);
+      for (const m of world.all('event_group_member')) if (set.has(m.event_id)) tx.remove('event_group_member', m.id);
+      for (const id of set) tx.remove('event', id);
+    });
   });
 }
 
@@ -2553,6 +2581,7 @@ function eventForMode(tx: Tx, mode: EditMode): string {
 function recordable(world: World, eventId: string, at: [number, number] | null): void {
   const ev = world.get('event', eventId);
   if (!ev || isBaseEvent(ev.id)) return;
+  if (undated(ev)) throw new Error(`"${ev.name}" has no date yet: give it one first, then draw into it.`);
   const owner = ev.branch_id || MAIN_BRANCH;
   if (owner === world.branch) return;
   const t = at ? fromStore(at[0], at[1]) : eventStart(ev);
@@ -2771,13 +2800,14 @@ export function setEventApart(world: World, id: string, apart: boolean): Command
   const e = world.get('event', id);
   if (!e) throw new Error('That event no longer exists.');
   const p = parseJSON<Record<string, unknown>>(e.presentation, {}) ?? {};
-  if (apart) p.apart = true; else delete p.apart;
+  // (D689: nor part of one by choice.)
+  if (apart) { p.apart = true; delete p.partOf; } else delete p.apart;
   return run(world, apart ? `"${e.name}" on its own` : `"${e.name}" inside longer events again`, (tx) => tx.patch('event', id, { presentation: JSON.stringify(p) }));
 }
 
 /** (D518) Whether an event is drawn on its own, never inside a longer one (see setEventApart). */
 export function eventApart(presentation: string | null | undefined): boolean {
-  return parseJSON<Record<string, unknown>>(presentation ?? '', {})?.apart === true;
+  return placeOf(presentation).apart === true;
 }
 
 /**
@@ -2871,12 +2901,12 @@ export function moveEventToGroup(world: World, eventId: string, from: string | n
   const now = groupsOfEvent(world, eventId), home = homeChapter(world, eventId);
   const next = [...new Set([...(to ? [to] : []), ...now.filter((g) => g !== from)])];
   const name = to ? `"${world.get('event_group', to)!.name}"` : 'no chapter';
-  return run(world, `"${ev.name}" to ${name}`, (tx) => {
+  return run(world, `"${ev.name}" to ${name}`, (tx) => withItsParts(tx, eventId, () => {
     for (const m of world.all('event_group_member').filter((x) => x.event_id === eventId)) if (!next.includes(m.group_id)) tx.remove('event_group_member', m.id);
     for (const g of next) insertMember(tx, g, eventId);
     // (Its home moves with it; where it is in several, the one it went to is said to be its home.)
     if (to && home === from && !isTheme(world.get('event_group', to))) sayHome(tx, eventId, to);
-  });
+  }));
 }
 
 /** The chapter said to be an event's home, where it is in more than one (else the only one is). `mine`: its rows, where they are known. */
@@ -2895,18 +2925,21 @@ export function moveToChapter(world: World, eventIds: string[], chapter: string 
   if (!ids.length) throw new Error('Choose an event first.');
   if (c && isTheme(c)) return addEventsToGroup(world, ids, c.id);
   const what = ids.length === 1 ? `"${world.get('event', ids[0])!.name}"` : `${ids.length} events`;
-  return run(world, c ? `${what} to "${c.name}"` : `${what} out of ${ids.length === 1 ? 'its chapter' : 'their chapters'}`, (tx) => {
-    const homes = new Map(ids.map((id) => [id, homeChapter(world, id)])), rows = memberRows(world, new Set(ids));
-    for (const id of ids) {
-      const home = homes.get(id), mine = (rows.get(id) ?? []).filter((m) => !isTheme(world.get('event_group', m.group_id)));
-      // (Out of its chapter: out of all it is in, else the next would be its home unasked.)
-      const out = c ? mine.filter((m) => m.group_id === home && home !== c.id) : mine;
-      for (const m of out) tx.remove('event_group_member', m.id);
-      if (!c) continue;
-      insertMember(tx, c.id, id);
-      sayHome(tx, id, c.id, [...mine.filter((m) => !out.includes(m) && m.group_id !== c.id), world.get('event_group_member', `${c.id}|${id}`)!]);
-    }
-  });
+  // (D689: what is part of them by choice goes with them.)
+  return run(world, c ? `${what} to "${c.name}"` : `${what} out of ${ids.length === 1 ? 'its chapter' : 'their chapters'}`, (tx) => { const all = partsBy(world, ids); keepingPlaces(tx, all, () => homeTo(tx, all, chapter)); });
+}
+/** The same, within a change being made. */
+export function homeTo(tx: Tx, ids: readonly string[], chapter: string | null): void {
+  const world = tx.world, homes = new Map(ids.map((id) => [id, homeChapter(world, id)])), rows = memberRows(world, new Set(ids));
+  for (const id of ids) {
+    const home = homes.get(id), mine = (rows.get(id) ?? []).filter((m) => !isTheme(world.get('event_group', m.group_id)));
+    // (Out of its chapter: out of all it is in, else the next would be its home unasked.)
+    const out = chapter ? mine.filter((m) => m.group_id === home && home !== chapter) : mine;
+    for (const m of out) tx.remove('event_group_member', m.id);
+    if (!chapter) continue;
+    insertMember(tx, chapter, id);
+    sayHome(tx, id, chapter, [...mine.filter((m) => !out.includes(m) && m.group_id !== chapter), world.get('event_group_member', `${chapter}|${id}`)!]);
+  }
 }
 /** Some events' rows in chapters and themes, by event. */
 function memberRows(world: World, ids: ReadonlySet<string>): Map<string, EventGroupMemberRow[]> {
@@ -2940,11 +2973,11 @@ export function setEventGroups(world: World, eventId: string, groupIds: string[]
   if (!ev || isBaseEvent(ev.id)) throw new Error('Choose an event first.');
   for (const g of groupIds) if (!world.get('event_group', g)) throw new Error('That chapter no longer exists.');
   const want = new Set(groupIds), home = homeChapter(world, eventId);
-  return run(world, `Change the chapters of "${ev.name}"`, (tx) => {
+  return run(world, `Change the chapters of "${ev.name}"`, (tx) => withItsParts(tx, eventId, () => {
     for (const m of world.all('event_group_member').filter((x) => x.event_id === eventId)) if (!want.has(m.group_id)) tx.remove('event_group_member', m.id);
     for (const g of want) insertMember(tx, g, eventId);
     if (home && want.has(home) && homeChapter(world, eventId) !== home) sayHome(tx, eventId, home);
-  });
+  }));
 }
 
 /** Add many events to one chapter or theme (one undo step); events already in it are left as they are, and a home stays a home. */

@@ -3,7 +3,7 @@
 // (travellers, trade), a way to look and no home. Here only what is read from them, with no change made
 // (domain/commands.ts makes, moves and deletes them).
 import type { World } from '../world-model/world.ts';
-import { isBaseEvent, type EventGroupRow, type EventGroupMemberRow } from '../world-model/schema.ts';
+import { hasDate, isBaseEvent, type EventGroupRow, type EventGroupMemberRow } from '../world-model/schema.ts';
 import { compare, fromStore, type Instant } from '../core-time/index.ts';
 
 /** What a chapter keeps beside its name, colour and place (JSON in event_group.settings); nothing is set until the user sets it. */
@@ -117,8 +117,8 @@ export function chapterSpan(world: World, id: string, events: Iterable<{ id: str
   const row = chapterNode(world, id)?.row, set = row ? chapterSettings(row) : {};
   let from: Instant | null = null, to: Instant | null = null;
   if (!set.from || !set.to) for (const e of events) {
-    if (isBaseEvent(e.id) || !inChapter(world, e.id, id) || !Number.isFinite(e.start_day) || Math.abs(e.start_day) >= 1e12) continue;
-    const a = fromStore(e.start_day, e.start_ms), b = e.end_day !== null && Math.abs(e.end_day) < 1e12 ? fromStore(e.end_day, e.end_ms ?? 0) : a;
+    if (isBaseEvent(e.id) || !inChapter(world, e.id, id) || !hasDate(e)) continue;
+    const a = fromStore(e.start_day, e.start_ms), b = e.end_day !== null && hasDate({ start_day: e.end_day }) ? fromStore(e.end_day, e.end_ms ?? 0) : a;
     if (!from || compare(a, from) < 0) from = a;
     if (!to || compare(b, to) > 0) to = b;
   }
@@ -139,8 +139,7 @@ export function chapterFacts(world: World, events: Iterable<{ id: string; start_
     if (isBaseEvent(e.id)) continue;
     const in_ = new Set<string>(x.home.has(e.id) ? [] : [UNSORTED]);
     for (const g of x.of.get(e.id) ?? []) for (let n = x.byId.get(g); n && !in_.has(n.id); n = n.parent ? x.byId.get(n.parent) : undefined) in_.add(n.id);
-    const dated = Number.isFinite(e.start_day) && Math.abs(e.start_day) < 1e12;
-    const a = dated ? fromStore(e.start_day, e.start_ms) : null, b = !a ? null : e.end_day !== null && Math.abs(e.end_day) < 1e12 ? fromStore(e.end_day, e.end_ms ?? 0) : a;
+    const a = hasDate(e) ? fromStore(e.start_day, e.start_ms) : null, b = !a ? null : e.end_day !== null && hasDate({ start_day: e.end_day }) ? fromStore(e.end_day, e.end_ms ?? 0) : a;
     for (const g of in_) {
       const f = of(g);
       f.count++;

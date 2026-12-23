@@ -1,6 +1,7 @@
 // The tables of a Map Maker project. The same definitions drive the SQLite schema (server), the
 // in-memory replica (interface) and the generic row diffs used for saving, undo and redo.
 import type { VertexRow, SegmentRow, FaceRow } from '../geo-kernel/arrangement.ts';
+import { NO_DATE } from '../core-time/instant.ts';
 
 export type { VertexRow, SegmentRow, FaceRow };
 
@@ -286,4 +287,10 @@ export function baseEventOf(branch: string): string {
 /** The starting map, or a branch's own place for changes made without an event (see baseEventOf). */
 export function isBaseEvent(id: string): boolean {
   return id === BASE_EVENT_ID || id.startsWith(`${BASE_EVENT_ID}:`);
+}
+/** (D689) An event written down before its date is known: it has no place in time, and nothing can be drawn into it. */
+export const undated = (e: Pick<EventRow, 'start_day'>): boolean => e.start_day === NO_DATE.day;
+/** An event with a place in time: neither one with no date yet nor the starting map, which is before all time. */
+export function hasDate(e: Pick<EventRow, 'start_day'>): boolean {
+  return !undated(e) && Number.isFinite(e.start_day) && Math.abs(e.start_day) < Number.MAX_SAFE_INTEGER;
 }

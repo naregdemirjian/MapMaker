@@ -1,6 +1,6 @@
 // When an event is, as briefly as can be said (D685): "10 Jan – 2 Sep 2031", "Nov – Dec 1240", "1206–1240"; and how long
 // it lasts: "8 months". In the calendar of the map it is told in.
-import { compare, diffMs, MS_PER_DAY, toApproxYear, type Calendar, type Instant } from '../core-time/index.ts';
+import { compare, diffMs, isNoDate, MS_PER_DAY, toApproxYear, type Calendar, type Instant } from '../core-time/index.ts';
 import { sayMoment } from './plan-time.ts';
 
 /** A day, its month short; `year`: with it. */
@@ -11,6 +11,7 @@ const yearOnly = (t: Instant, cal: Calendar): boolean => cal.format(t, 'day') ==
 
 /** From when to when. `as`: how exactly it is meant (an event's own precision). `short`: by months, for a small card. */
 export function whenSays(start: Instant, end: Instant | null, cal: Calendar, as: string = 'day', short = false): string {
+  if (isNoDate(start)) return cal.format(start);
   const a = cal.toCivil(start), over = end && compare(end, start) > 0 ? end : null, b = over ? cal.toCivil(over) : null;
   if (as === 'year' || as === 'circa' || yearOnly(start, cal)) {
     const x = cal.format(start, as === 'circa' ? 'circa' : 'year'), y = over ? cal.format(over, 'year') : x, era = / \D+$/.exec(y)?.[0] ?? '';
@@ -27,7 +28,7 @@ const two = (n: number): string => String(n).padStart(2, '0');
 
 /** How long it lasts, in the unit that says it best; '': a moment. */
 export function lastsSays(start: Instant, end: Instant | null): string {
-  if (!end || compare(end, start) <= 0) return '';
+  if (!end || isNoDate(start) || compare(end, start) <= 0) return '';
   const days = Math.abs(diffMs(start, end)) / MS_PER_DAY, n = (v: number, one: string) => { const r = Math.max(1, Math.round(v)); return `${r.toLocaleString('en')} ${one}${r === 1 ? '' : 's'}`; };
   if (!Number.isFinite(days)) return n(toApproxYear(end) - toApproxYear(start), 'year');
   if (days < 1) return days * 24 < 1 ? n(days * 1440, 'minute') : n(days * 24, 'hour');
