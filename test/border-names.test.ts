@@ -85,7 +85,7 @@ function history(start: Record<string, Box[]>, steps: Step[]) {
   }
   const arr = w.arrangements.get(spaceId)!, entities = new Map(w.all('entity').map((e) => [e.id, e])), nameOf = new Map(Object.entries(ids).map(([n, id]) => [id, n])), lookOf = () => ({ roughness: 0, terrain: 0 }) as any;
   const view = makeView({ lon: 7, lat: 3, zoom: Math.log2(360 / 18), rotation: 0, projection: 'equirectangular' }, 1916, 1118);
-  const see = (R: any, day: number): Map<string, Seen> => {
+  const see = (R: any, day: number): { names: Map<string, Seen>; shown(lon: number, lat: number): string | null } => {
     const { tl, states, changing, sig, clock } = R.bordersAt(w, engine, spaceId, layerId, on(day), arr, undefined, { eventLooks: new Map(), project: null, own: false, lookOf }), env = R.moveEnv(arr, engine, spaceId, layerId, clock, lookOf);
     const snap = R.snapFor(`${engine.revision}|${engine.stretchOf(on(day))}|${sig}`, arr, states, changing, engine, spaceId, layerId), groups = new Map<string, any>();
     for (const cg of snap.groups.values()) {
@@ -102,10 +102,14 @@ function history(start: Record<string, Box[]>, steps: Step[]) {
       for (const l of list) { const g = groups.get(l.move); if (g && (g.field ? levelAt(g.field, lon, lat) <= g.progress : g.progress >= 0.5)) return l.value; }
       return list[list.length - 1].from;
     };
-    return new Map(labels.map((l: any) => { const [lon, lat] = view.projection.invert!([l.x, l.y])!, kept = !l.stays || l.stays([l.x - 2 * l.size, l.y - l.size / 2, l.x + 2 * l.size, l.y + l.size / 2]); return [nameOf.get(l.entityId)!, { x: l.x, y: l.y, size: l.size, clear: kept ? l.style.opacity : 0, lon, lat, on: nameOf.get(shown(lon, lat)!) ?? null, lines: l.lines.join('/') }]; }));
+    return { shown: (lon, lat) => nameOf.get(shown(lon, lat)!) ?? null, names: new Map(labels.map((l: any) => { const [lon, lat] = view.projection.invert!([l.x, l.y])!, kept = !l.stays || l.stays([l.x - 2 * l.size, l.y - l.size / 2, l.x + 2 * l.size, l.y + l.size / 2]); return [nameOf.get(l.entityId)!, { x: l.x, y: l.y, size: l.size, clear: kept ? l.style.opacity : 0, lon, lat, on: nameOf.get(shown(lon, lat)!) ?? null, lines: l.lines.join('/') }]; })) };
   };
   const kept = new MapRenderer();
-  return { at: (day: number) => see(kept, day), fresh: (day: number) => see(new MapRenderer(), day) };
+  return {
+    at: (day: number) => see(kept, day).names, fresh: (day: number) => see(new MapRenderer(), day).names,
+    /** How much of a box shows as a country's land. */
+    share: (day: number, name: string, [x0, y0, x1, y1]: Box): number => { const { shown } = see(kept, day); let n = 0; for (let i = 0; i < 40; i++) for (let j = 0; j < 30; j++) if (shown(x0 + ((x1 - x0) * (i + 0.5)) / 40, y0 + ((y1 - y0) * (j + 0.5)) / 30) === name) n++; return n / 1200; },
+  };
 }
 const days = (from: number, to: number, step: number) => Array.from({ length: Math.floor((to - from) / step + 1e-6) + 1 }, (_, i) => from + i * step);
 /** Every name that is written stands with its middle on its country's land as it shows, and none goes far from one picture to the next (halving the time between two until it does not matter): the most one went. */
@@ -133,6 +137,21 @@ test('the loser\'s name goes with what is left of its land, grows smaller, and i
   assert.ok(sizes[0] >= sizes[1] && sizes[1] > sizes[2] && sizes[2] > sizes[3], `smaller and smaller: ${sizes}`);
   assert.ok(places[0] < places[1] && places[1] < places[2], 'before the front');
   assert.ok((h.at(99).get('Middle')?.clear ?? 0) < 0.05 && !h.at(101).has('Middle'));
+});
+
+test('a name goes by the land that has fallen, not by the clock: behind a longer move, and through land wide at one end', () => {
+  // East's land lies behind a longer move: the front that takes it waits for that one, most of its time.
+  const land: Box = [6, 0, 14, 6], h = history({ West: [[0, 0, 2, 6]], Middle: [[2, 0, 6, 6]], East: [land] }, [{ at: 0, to: 'West', land: [2, 0, 6, 6], days: 100 }, { at: 20, to: 'West', land, days: 60 }]);
+  const rest = h.at(19).get('East')!, still = days(21, 140, 1).filter((d) => h.share(d, 'East', land) === 1);
+  assert.ok(still.length > 40, `it waits: ${still.length} days`);
+  for (const d of still.slice(0, -2)) { const l = h.at(d).get('East')!; assert.ok(Math.hypot(l.x - rest.x, l.y - rest.y) < 1e-6 && l.size === rest.size && l.clear === rest.clear, `day ${d}, with all of its land: ${JSON.stringify([rest, l])}`); }
+  const half = days(60, 160, 0.5).find((d) => h.share(d, 'East', land) <= 0.5)!, l = h.at(half).get('East')!;
+  assert.ok(l.clear > 0.99 && l.size > 0.6 * rest.size && l.x > rest.x, `day ${half}, with half of it: ${JSON.stringify([rest, l])}`);
+  steady(h, days(15, 170, 2), 'behind a longer move');
+  // Land four times as wide where the front comes from: most of it falls early.
+  const wide: Box = [2, 0, 5, 8], arm: Box = [5, 3, 14, 5], g = history({ West: [[0, 0, 2, 8]], Flag: [wide, arm] }, [{ at: 0, to: 'West', land: [2, 0, 14, 8], days: 100 }]);
+  const left = (d: number) => (24 * g.share(d, 'Flag', wide) + 18 * g.share(d, 'Flag', arm)) / 42, d0 = days(1, 99, 1).find((d) => left(d) < 0.45)!, w = g.at(-1).get('Flag')!, now = g.at(d0).get('Flag')!;
+  assert.ok(d0 < 45 && now.size <= w.size && now.clear > 0.99, `day ${d0}: ${JSON.stringify([w, now])}`);
 });
 
 test('at rest names stand where they stand without any of this, also at the first and the last moment of a move', () => {

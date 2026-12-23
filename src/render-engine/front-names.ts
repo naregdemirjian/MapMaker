@@ -20,7 +20,7 @@ import type { GeoProjection } from 'd3-geo';
 import type { Vec3 } from '../geo-kernel/vec.ts';
 import { compare } from '../core-time/index.ts';
 import type { Assignment, CompiledTransition, FaceState } from '../temporal-engine/engine.ts';
-import { levelAt, type FrontField } from './front-field.ts';
+import { fallenBy, levelAt, type FrontField, type Rings } from './front-field.ts';
 import { underOf } from './front-layers.ts';
 import { easeOf } from './front-moves.ts';
 import { blockHeightEm, textWidthEm } from './label-place.ts';
@@ -29,6 +29,8 @@ const RAD = Math.PI / 180;
 const toVec = (lon: number, lat: number): Vec3 => { const a = lon * RAD, b = lat * RAD; return [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)]; };
 const lonLat = (v: Vec3): [number, number] => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [Math.atan2(v[1], v[0]) / RAD, Math.asin(Math.max(-1, Math.min(1, v[2] / l))) / RAD]; };
 const smooth = (x: number): number => { const t = x < 0 ? 0 : x > 1 ? 1 : x; return t * t * (3 - 2 * t); };
+/** A table of even steps from 0 to 1, read between two of them. */
+const along = (t: Float64Array, x: number): number => { const u = Math.max(0, Math.min(1, x)) * (t.length - 1), i = Math.min(t.length - 2, Math.floor(u)); return t[i] + (t[i + 1] - t[i]) * (u - i); };
 /** The room a name of a size asks for: half the height of the widest shape like it that fits (label-place.ts lets a name spill a little). */
 const roomFor = (font: number, high: number): number => (font * high) / (Math.SQRT2 * 1.15);
 
@@ -245,10 +247,10 @@ export interface Among { first: number; last: number; on: readonly number[]; don
 export interface NameSource {
   /** Before the first change, and after each, in the record's order. Null: it has no place then (its country holds nothing). */
   rests: ReadonlyArray<RestPlace | null>;
-  /** Each change's land: so much of it falls to it once any of these moves has come (none named: it has fallen). */
-  changes: ReadonlyArray<ReadonlyArray<{ area: number; by: readonly number[] }>>;
-  /** The moves under way: how many of the changes were recorded before each, when it sets off and arrives (on one clock). */
-  moves: ReadonlyArray<{ change: number; from: number; to: number; ease(raw: number): number }>;
+  /** Each change's land, piece by piece: it falls to any of these moves (none named: it has fallen), and how much of it each has taken at a level (null: as much as the level says). */
+  changes: ReadonlyArray<ReadonlyArray<{ area: number; by: ReadonlyArray<{ move: number; fallen: Float64Array | null }> }>>;
+  /** The moves under way: how many of the changes were recorded before each, when it sets off and arrives (on one clock), and how many times its own time it takes (one that waits). */
+  moves: ReadonlyArray<{ change: number; from: number; to: number; stretch: number; ease(raw: number): number }>;
   /** Which connected part of all the land concerned each place at rest stands in. */
   parts(s: Among): readonly number[];
   /** The land of one part; null: none of it near these places of the glide changes hands. */
@@ -263,15 +265,15 @@ export interface NameSource {
 
 export interface NamePlace { pos: Vec3; font: number; total: number; area: number; lines: readonly string[]; /** How clearly it is written (0: not at all; 1: fully). */ clear: number }
 
-/** A place is worked out for this many moments (and one) in the time the quickest move takes. */
+/** A place is worked out for this many moments (and one) in the time the quickest move takes by itself. */
 const MOMENTS = 12;
 /** A name keeps so many times its own room between itself and what is not its country's, where there is as much; and as if it were so many times as tall. */
 const MARGIN = 2.5, AIR = 3;
-/** From one of them to the next a name goes so many of its widths at most (over its country's own land); one that has to go further, or over other land or the sea, fades out, and in again, over so many of them. */
+/** From one of them to the next a name goes so many of its widths at most, over its country's own land (one width where it grows or shrinks much); one that has to go further, or over other land or the sea, fades out, and in again, over so many of them. */
 const RUSH = 2, FADE = 1.5;
 
 /** The glide at a moment: how much each place at rest counts, and the part of the land it goes through. */
-interface Glide extends GlidePlace { w: readonly number[]; part: number; lines: readonly string[]; total: number; area: number; clear: number }
+interface Glide extends GlidePlace { w: readonly number[]; /** Its country's land is as at one of the rests. */ still: boolean; part: number; lines: readonly string[]; total: number; area: number; clear: number }
 /** A name's place at a moment, and the land it was worked out on. */
 interface Moment extends NamePlace { part: number; wide: number; at: [number, number] | null; own: Uint8Array | null; ground: Ground | null }
 /** A stretch of time with the same moves under way, from the last setting off to the first arrival. */
@@ -294,7 +296,7 @@ export class NamePlan {
       const { moves, rests } = this.o, its = on.map((i) => moves[i]), waits = moves.filter((_, i) => !on.includes(i) && !done.includes(i));
       const from = Math.max(...its.map((m) => m.from)), to = Math.max(from + 1e-6, Math.min(...its.map((m) => m.to)));
       const among: Among = { on, done, first: Math.min(...its.map((m) => m.change)), last: Math.min(rests.length - 1, ...waits.map((m) => m.change)) };
-      const n = Math.max(1, Math.min(MOMENTS, Math.round((MOMENTS * (to - from)) / Math.min(...its.map((m) => m.to - m.from)))));
+      const n = Math.max(1, Math.round(MOMENTS * Math.min(Math.max(...its.map((m) => m.stretch)), (to - from) / Math.min(...its.map((m) => (m.to - m.from) / m.stretch)))));
       this.spans.set(key, (s = { ...among, from, to, n, moments: new Array<Moment | null | undefined>(n + 1), parts: this.o.parts(among), grounds: new Map() }));
     }
     return s;
@@ -304,24 +306,25 @@ export class NamePlan {
   /** How far each move has come at a moment of a stretch. */
   private come(s: Span, x: number): number[] { return this.o.moves.map((m, i) => (s.done.includes(i) ? 1 : !s.on.includes(i) || x <= m.from ? 0 : x >= m.to ? 1 : m.ease((x - m.from) / (m.to - m.from)))); }
 
-  /** How much each place at rest counts at a moment: a change by how much of its land has fallen, never more than the one before it. */
-  private weights(s: Span, x: number): number[] {
+  /** How much each place at rest counts at a moment: a change by how much of its land has fallen, never more than the one before it; and whether the land is just that of one of them. */
+  private weights(s: Span, x: number): { w: number[]; still: boolean } {
     const come = this.come(s, x), w: number[] = [];
-    let before = 1;
+    let before = 1, still = true;
     this.o.changes.forEach((its, i) => {
       let had = 0, all = 0;
-      for (const l of its) { all += l.area; had += l.area * (l.by.length ? Math.max(...l.by.map((m) => come[m])) : 1); }
-      const q = i < s.first ? 1 : i >= s.last ? 0 : Math.min(before, all > 0 ? had / all : 1);
+      for (const l of its) { all += l.area; had += l.area * (l.by.length ? Math.max(...l.by.map((b) => (b.fallen ? along(b.fallen, come[b.move]) : come[b.move]))) : 1); }
+      const fell = i < s.first ? 1 : i >= s.last ? 0 : all > 0 ? had / all : 1, q = Math.min(before, fell);
+      if ((fell > 1e-6 && fell < 1 - 1e-6) || fell > before + 1e-6) still = false;
       w.push(before - q);
       before = q;
     });
     w.push(before);
-    return w;
+    return { w, still };
   }
 
   /** The glide at a moment; null: the country has no place for its name. */
   private glide(s: Span, x: number): Glide | null {
-    const { rests } = this.o, w = this.weights(s, x), parts = new Map<number, number>(), written = new Map<readonly string[], number>();
+    const { rests } = this.o, { w, still } = this.weights(s, x), parts = new Map<number, number>(), written = new Map<readonly string[], number>();
     let alive = 0, total = 0, area = 0;
     rests.forEach((r, i) => { if (r && w[i] > 0) { alive += w[i]; total += w[i] * r.total; area += w[i] * r.area; parts.set(s.parts[i], (parts.get(s.parts[i]) ?? 0) + w[i]); } });
     if (!(alive > 1e-6)) return null;
@@ -331,7 +334,7 @@ export class NamePlan {
     const lines = most(written), main = written.get(lines)!, l = Math.hypot(p[0], p[1], p[2]) || 1;
     let font = 0, aspect = 0, high = 0;
     rests.forEach((r, i) => { if (r && w[i] > 0 && s.parts[i] === part && r.lines === lines) { font += w[i] * r.font; aspect += w[i] * r.aspect; high += w[i] * r.high; } });
-    return { w, pos: [p[0] / l, p[1] / l, p[2] / l], font: font / main, aspect: aspect / main, high: high / main, lines, part, total, area, clear: smooth(alive / 0.2) };
+    return { w, still, pos: [p[0] / l, p[1] / l, p[2] / l], font: font / main, aspect: aspect / main, high: high / main, lines, part, total, area, clear: smooth(alive / 0.2) };
   }
 
   private groundOf(s: Span, part: number): Known | null {
@@ -357,8 +360,8 @@ export class NamePlan {
     if (!g) return null;
     const known = this.groundOf(s, g.part), ground = known?.ground ?? null, at = ground ? ground.toPlane(g.pos) : null;
     const m: Moment = { pos: g.pos, font: g.font, total: g.total, area: g.area, lines: g.lines, clear: g.clear, part: g.part, wide: g.aspect * g.high, at, own: ground ? ground.shown(this.come(s, x)) : null, ground };
-    // (Nothing on the move near it; or every change arrived or not begun: the place at rest, to the letter.)
-    if (!known || !ground || g.w.some((w) => w > 1 - 1e-6)) return m;
+    // (Nothing on the move near it; or all or nothing of every change has fallen: the place at rest, to the letter.)
+    if (!known || !ground || g.still) return m;
     const room = ground.room(m.own!, g.aspect), best = ground.most(room, known.stands);
     if (!at || !(best > 0)) return null;
     let sum = 0, had = 0, free = 0, fits = 0;
@@ -390,7 +393,8 @@ export class NamePlan {
     if (!a || !b) return !a && !b;
     if (a.part !== b.part || a.lines !== b.lines) return false;
     if (!a.ground || !a.at || !b.at) return true;
-    return Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) <= Math.max(2.5 * a.ground.cells.s, RUSH * Math.min(a.wide * a.font, b.wide * b.font)) && a.ground.joins(a.own!, b.own!, a.at, b.at);
+    const small = Math.min(a.font, b.font), rush = Math.max(a.font, b.font) < 2 * small ? RUSH : 1;
+    return Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) <= Math.max(2.5 * a.ground.cells.s, rush * small * Math.min(a.wide, b.wide)) && a.ground.joins(a.own!, b.own!, a.at, b.at);
   }
 
   /** The name's place at a moment of a stretch: a smooth curve through its moments; paler toward a time between two of them that do not go over into each other, and clearer again after it. */
@@ -448,6 +452,8 @@ export interface NamesNow<P extends PieceLike> extends Parcels {
   /** The change of a parcel recorded before one of them. */
   before(parcel: number, a: Assignment): Assignment | null;
   areaOf(parcel: number): number;
+  /** Its outline in longitude and latitude. */
+  ringsOf(parcel: number): Rings;
   /** Which connected part of these parcels each lies in. */
   partsOf(parcels: number[]): (parcel: number) => number;
   pieceOf(owner: string, parcels: number[]): P | null;
@@ -472,7 +478,7 @@ interface Country<P> {
   /** Its piece before the first change and after each. */
   pieces: Array<P | null>;
   holds(rest: number, parcel: number): boolean;
-  changes: Array<Array<{ area: number; by: number[] }>>;
+  changes: Array<Array<{ area: number; by: number[]; parcels: number[] }>>;
   /** How many of its changes were recorded before each of its moves (a move of others' may be none of them). */
   changeOf: number[];
   /** Every parcel it holds at one of these rests. */
@@ -488,6 +494,8 @@ export class MovingNames {
   private readonly pieces = new Map<string, unknown>();
   /** The planes names were placed in, with what is known of their cells, for the map's parcels as they stand. */
   private readonly planes = new Map<string, Lattice>();
+  /** How much of each of its parcels a front has taken at each level (−1: of all of its land). */
+  private readonly tables = new WeakMap<FrontField, Map<number, Float64Array | null>>();
   private planesOf = '';
   private plane(now: NamesNow<PieceLike>, lon: number): Lattice {
     if (this.planesOf !== now.map) { this.planes.clear(); this.planesOf = now.map; }
@@ -549,6 +557,19 @@ export class MovingNames {
     return s.chains;
   }
 
+  /** How much of these parcels a move has taken at each level: a front that waits, or goes through land wide at one end, takes much more of it at one time than at another. Null: as much as the level says (it comes to all of its land alike). */
+  private fallen(now: NamesNow<PieceLike>, m: MoveNow, parcels: number[]): Float64Array | null {
+    if (!frontOf(m)) return null;
+    let its = this.tables.get(m.field!);
+    if (!its) this.tables.set(m.field!, (its = new Map()));
+    const read = (f: number): Float64Array | null => { let t = its!.get(f); if (t === undefined) its!.set(f, (t = f < 0 ? fallenBy(m.field!, null) : fallenBy(m.field!, now.ringsOf(f)) ?? read(-1))); return t; };
+    if (parcels.length === 1) return read(parcels[0]);
+    const sum = new Float64Array(read(-1)?.length ?? 2);
+    let all = 0;
+    for (const f of parcels) { const t = read(f), a = now.areaOf(f); if (t) { all += a; for (let k = 0; k < sum.length; k++) sum[k] += a * t[k]; } }
+    return all > 0 ? sum.map((v) => v / all) : null;
+  }
+
   /** What is known of a country's land while these moves are under way. */
   private country<P extends PieceLike>(now: NamesNow<P>, s: Stretch, id: string): Country<P> {
     const key = `${id}|${now.kind}`, hit = s.countries.get(key) as Country<P> | undefined;
@@ -557,7 +578,7 @@ export class MovingNames {
     let first = now.moves.get(groups[0])!.a;
     for (const g of groups) { const a = now.moves.get(g)!.a; if (compare(a.t, first.t) < 0) first = a; }
     // Its changes since then, those of one moment together, each with the land it wins or loses by them.
-    const moments = new Map<string, { a: Assignment; land: Map<string, { area: number; by: number[] }> }>();
+    const moments = new Map<string, { a: Assignment; land: Map<string, { area: number; by: number[]; parcels: number[] }> }>();
     const turns = new Map<number, { was: boolean; to: Array<{ a: Assignment; mine: boolean }> }>();
     for (const [f, c] of this.chains(now, s)) {
       const size = now.areaOf(f);
@@ -578,7 +599,7 @@ export class MovingNames {
         let e = moments.get(day);
         if (!e) moments.set(day, (e = { a, land: new Map() }));
         const l = e.land.get(what);
-        if (l) l.area += size; else e.land.set(what, { area: size, by: done ? [] : by });
+        if (l) { l.area += size; l.parcels.push(f); } else e.land.set(what, { area: size, by: done ? [] : by, parcels: [f] });
       }
       if (its.to.length) turns.set(f, its);
     }
@@ -669,8 +690,8 @@ export class MovingNames {
       return { pos: toVec(r.pos[0], r.pos[1]), font: r.font, aspect: Math.max(0.2, Math.max(...r.lines.map((l) => textWidthEm(l, false, look.letterSpacing))) / high), high, lines: lines.get(name)!, total: r.piece.total, area: r.piece.area };
     });
     const src: NameSource = {
-      rests, changes: c.changes, wanted: look.asks, holds: c.holds, shows: view ? view.shows : null,
-      moves: times.map(({ from, to, m }, i) => ({ change: c.changeOf[i], from, to, ease: (raw) => (m.spec.shot || m.spec.style === 'border' || m.spec.style === 'advance' || m.spec.style === 'dissolve' ? easeOf(m.spec.easing, raw) : raw) })),
+      rests, changes: c.changes.map((its) => its.map(({ area, by, parcels }) => ({ area, by: by.map((move) => ({ move, fallen: this.fallen(now, times[move].m, parcels) })) }))), wanted: look.asks, holds: c.holds, shows: view ? view.shows : null,
+      moves: times.map(({ from, to, m }, i) => ({ change: c.changeOf[i], from, to, stretch: m.field?.stretch ?? 1, ease: (raw) => (m.spec.shot || m.spec.style === 'border' || m.spec.style === 'advance' || m.spec.style === 'dissolve' ? easeOf(m.spec.easing, raw) : raw) })),
       parts: ({ first, last }) => { const k = `${first},${last}`; let p = parts.get(k); if (!p) parts.set(k, (p = this.partsAmong(now, c, at, first, last))); return p; },
       ground: (span, part, glide) => {
         const its = src.parts(span), there = at.flatMap((r, i) => (r && its[i] === part && i >= span.first && i <= span.last ? [r] : []));
@@ -706,7 +727,8 @@ const STILL: Stack = { moves: [], base: true };
 /** How wide a front is for a small name's box (sharesAt), in shares of the move. */
 const SOFT = 0.05;
 /** When a move comes to a place: its front, or about half-way for one that comes to all of its land alike (a fade, patches; no round number: another change often sets off just half-way through). */
-const level = (m: MoveNow, lon: number, lat: number): number => (m.advance && m.field && m.spec.style !== 'dissolve' ? between(m.field, lon, lat) : 0.4871);
+const level = (m: MoveNow, lon: number, lat: number): number => (frontOf(m) ? between(m.field!, lon, lat) : 0.4871);
+const frontOf = (m: MoveNow): boolean => m.advance && !!m.field && m.spec.style !== 'dissolve';
 /** A front's field read between the middles of its cells (levelAt reads the cell a place lies in). */
 function between(f: FrontField, lon: number, lat: number): number {
   const turn = 360 * Math.round((f.west + (f.nx * f.dlon) / 2 - lon) / 360), u = (lon + turn - f.west) / f.dlon - 0.5, v = (f.north - lat) / f.dlat - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;

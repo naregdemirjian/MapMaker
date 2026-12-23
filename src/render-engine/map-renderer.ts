@@ -7236,7 +7236,7 @@ export class MapRenderer {
       lengthOf: (m) => clock.lengthOf(m.a) * (held?.heldOf(m.move ?? '') ?? 1),
       before: (f, a) => engine.latest(spaceId, layerId, f, tl, a),
       parcelAt: (lon, lat, near) => { try { const p = lonLatToVec(lon, lat); return near ? arr.locateBeside(p, lonLatToVec(near.lon, near.lat), near.parcel) : this.parcelAt(arr, p); } catch { return -1; } },
-      areaOf: (f) => arr.faceArea(f),
+      areaOf: (f) => arr.faceArea(f), ringsOf: (f) => arr.faceRingsLonLat(f),
       partsOf: (faces) => {
         const set = this.faceSet(arr, faces), gr = parcelGeometry(arr).graph(set.faces, arr.topology(), set.key), up = set.faces.map((_, i) => i), at = new Map(set.faces.map((f, i) => [f, i]));
         const find = (i: number): number => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };

@@ -720,6 +720,33 @@ export function insideAt(f: FrontField, lon: number, lat: number): boolean {
   return i >= 0 && j >= 0 && i < f.nx && j < f.ny && f.inside[j * f.nx + i] === 1;
 }
 
+/** (D9011) How many levels `fallenBy` tells of, but one. */
+const LEVELS = 64;
+/**
+ * (D9011) How much of some land of a change has fallen by each of 65 levels (0 to 1): of all of it, or of what lies
+ * within these rings. 0 at the first and 1 at the last: land reached at the very first moment does not count. Null: none
+ * of it falls on the way (or it is too small for the grid).
+ */
+export function fallenBy(f: FrontField, rings: Rings | null): Float64Array | null {
+  const { nx, ny, west, north, dlon, dlat, at, inside } = f, got = new Float64Array(LEVELS + 1), latOf = (j: number) => north - (j + 0.5) * dlat;
+  const row = (j: number, i0: number, i1: number) => { const w = Math.cos((latOf(j) * Math.PI) / 180); for (let i = i0, c = j * nx + i0; i <= i1; i++, c++) if (inside[c] && at[c] > 0) got[Math.min(LEVELS, Math.ceil(at[c] * LEVELS))] += w; };
+  if (rings) {
+    // (Even-odd, row by row, as the grid itself is filled.)
+    const xs: number[][] = Array.from({ length: ny }, () => []);
+    for (const r of unwrap(rings)) {
+      const by = near(r[0][0], west, west + nx * dlon) - r[0][0];
+      for (let a = 0, b = r.length - 1; a < r.length; b = a++) {
+        const [x0, y0] = r[b], [x1, y1] = r[a];
+        for (let j = Math.max(0, Math.floor((north - Math.max(y0, y1)) / dlat - 0.5)), last = Math.min(ny - 1, Math.ceil((north - Math.min(y0, y1)) / dlat - 0.5)); j <= last; j++) { const y = latOf(j); if ((y0 > y) !== (y1 > y)) xs[j].push(by + x0 + ((y - y0) * (x1 - x0)) / (y1 - y0)); }
+      }
+    }
+    xs.forEach((x, j) => { x.sort((p, q) => p - q); for (let q = 0; q + 1 < x.length; q += 2) row(j, Math.max(0, Math.ceil((x[q] - west) / dlon - 0.5)), Math.min(nx - 1, Math.floor((x[q + 1] - west) / dlon - 0.5))); });
+  } else for (let j = 0; j < ny; j++) row(j, 0, nx - 1);
+  for (let k = 1; k <= LEVELS; k++) got[k] += got[k - 1];
+  const all = got[LEVELS];
+  return all > 0 ? got.map((v) => v / all) : null;
+}
+
 /**
  * (D9010) How a front comes at the edge of its land, for each piece of it (`edge`: lon0, lat0, lon1, lat1 in turn;
  * `side`: 1 when the land beyond lies on the left of a piece, else -1). 1: head-on, straight at the land beyond; 0: it
