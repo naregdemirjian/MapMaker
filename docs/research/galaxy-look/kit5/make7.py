@@ -87,9 +87,9 @@ def bar_lanes(K, F, DX, DY):
     """The two dust lanes on the bar's leading edges: a broad swell of gas, swept to a line by the bar's own flow."""
     bar = F['bar']; c, s = math.cos(bar['angle']), math.sin(bar['angle']); N = DX.shape[0]; DX = DX.reshape(-1); DY = DY.reshape(-1); P = np.stack([F['X'].ravel(), F['Y'].ravel()], 1); g = np.zeros(N * N, np.float32); rng = np.random.default_rng(K['seed'] + 313)
     for sg in (1, -1):
-        tt = np.linspace(0.07, 1.12, 400); y = SPIN * sg * bar['half'] * ((0.16 if sg > 0 else 0.11) * np.sin(np.pi * np.clip(tt, 0, 1)) ** 0.8 * (1 - 0.35 * tt)) + 0.10 * found.noise1(400, 60, rng); x = sg * tt * bar['half']
+        e = K.get('bar_reach', 1.12); tt = np.linspace(0.07, e, 400); y = SPIN * sg * bar['half'] * ((0.16 if sg > 0 else 0.11) * np.sin(np.pi * np.clip(tt, 0, 1)) ** 0.8 * (1 - 0.35 * tt)) + 0.10 * found.noise1(400, 60, rng); x = sg * tt * bar['half']
         q = np.stack([c * x - s * y, s * x + c * y], 1); tg = np.gradient(q, axis=0); tg /= np.hypot(tg[:, 0], tg[:, 1])[:, None]; n = np.stack([-tg[:, 1], tg[:, 0]], 1)
-        w = (1.0 if sg > 0 else K['bar_even']) * sm((tt - 0.07) / 0.15) * sm((1.12 - tt) / 0.35) * np.clip(0.9 + 0.2 * found.noise1(400, 45, rng), 0, 1.2)
+        w = (1.0 if sg > 0 else K['bar_even']) * sm((tt - 0.07) / 0.15) * sm((e - tt) / (0.35 if e == 1.12 else 0.2)) * np.clip(0.9 + 0.2 * found.noise1(400, 45, rng), 0, 1.2)
         dist, idx = Tree(q).query(P, distance_upper_bound=1.6); I = np.nonzero(np.isfinite(dist))[0]; idx = idx[I]; t = ((P[I] - q[idx]) * n[idx]).sum(1); e = np.exp(-0.5 * (dist[I] / K['bar_lane']) ** 2) * w[idx] ** 2          # gas only where the flow gathers it: no blunt horn at the heart
         g[I] += (K['bar_gas'] * e).astype(np.float32); a = -t * K['bar_pull'] * np.minimum(w[idx], 1) * np.exp(-dist[I] / K['bar_sweep'])
         DX[I] += (a * n[idx, 0]).astype(np.float32); DY[I] += (a * n[idx, 1]).astype(np.float32)

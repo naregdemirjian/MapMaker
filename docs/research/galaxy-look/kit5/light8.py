@@ -14,9 +14,9 @@ from make5 import glx, sm, EXT
 L8 = dict(
     disc_sun=14.0, disc_h=1.05, disc_break=0.9, disc_out=0.45, disc_arm=0.70, disc_rag=0.5,          # the disc's light at 8.2 kpc; its scale over hR; where it breaks (of the radius); the outer scale
     dip=0.85, dip_r=0.9,                                                                              # beside the bar: how much thinner, how far (of the bar's half length)
-    bar_sb=215.0, bar_w=0.24, bar_end=1.0, bar_h=0.18,                                                # the long bar's light, half width and half length (of the design's), height (kpc)
+    bar_sb=190.0, bar_w=0.24, bar_end=1.0, bar_soft=(0.62, 1.5), bar_h=0.18,                                                # the long bar's light, half width and half length (of the design's), height (kpc)
     box_sb=150.0, box_a=0.28, box_b=0.18, box_p=1.0, box_h=0.80, box_waist=0.3, box_at=0.24,        # the bulge: light at its middle, its two lengths (of the bar's half length), height; the waist
-    ball_n=2.0, wing_sb=60.0, wing_r=1.8, wing_h=1.0, ball_lum=3.0e9, ball_r=0.55, ball_q=0.85, box_bar=2.1, ball_bar=0.2, wing_bar=0.25,                                                            # round it all a wide thin body of old stars, standing high: the far side's dust drowns behind it
+    ball_n=2.0, wing_sb=60.0, wing_r=1.8, wing_h=1.0, ball_lum=3.0e9, ball_r=0.55, ball_q=0.85, box_bar=1.8, ball_bar=0.2, wing_bar=0.25,                                                            # round it all a wide thin body of old stars, standing high: the far side's dust drowns behind it
     heart_lum=3.5e8, heart_len=0.055, haze_k8=1.0, haze_mot=1.1, haze_mot_in=0.2, haze_deep=0.07)
 
 
@@ -34,7 +34,7 @@ def light8(G, K):
     ox, oy = K.get('middle_off', (0.0, 0.0)); X = X - np.float32(ox); Y = Y - np.float32(oy); R = np.hypot(X, Y) + 1e-3          # a ragged galaxy's bar lies off its middle
     B = d['bar_len']; t = math.radians(d['bar_angle']); x = np.abs(math.cos(t) * X + math.sin(t) * Y); y = np.abs(-math.sin(t) * X + math.cos(t) * Y); on = min(1.0, d['bar'] / 0.25); bl = d['bulge'] / 0.12
     if on > 0: disc = disc * (1 - K['dip'] * on * np.exp(-(R / (K['dip_r'] * B)) ** 4))
-    s = ((x / (K['bar_end'] * B)) ** 2.6 + (y / (K['bar_w'] * B)) ** 2.6) ** (1 / 2.6); bar = K['bar_sb'] * on * np.exp(-(s / 0.72) ** 2.2)          # blunt, soft ends
+    s = ((x / (K['bar_end'] * B)) ** 2.6 + (y / (K['bar_w'] * B)) ** 2.6) ** (1 / 2.6); bar = K['bar_sb'] * on * np.exp(-(s / K['bar_soft'][0]) ** K['bar_soft'][1])          # its light falls steadily outward, as in middle spirals: with an even middle and firm sides (0.72, 2.2) it was a slab laid on the disc
     a1, b1 = (K['box_a'] * B, K['box_b'] * B) if on > 0 else (d['bulge_r'] * 1.6, d['bulge_r'] * 1.6); s = np.hypot(x / a1, y / b1); box = K['box_sb'] * bl * np.exp(-(s ** K['box_p']) * 1.0)
     hb = K['box_h'] * (1 + K['box_waist'] * on * (np.exp(-((x - K['box_at'] * B) / (0.13 * B)) ** 2) - 0.5)) * (1 - 0.4 * sm((s - 3.0) / 3.0)); wing = K['wing_sb'] * bl * np.exp(-R / K['wing_r']) * sm((7.9 - R) / 2.0); u = np.maximum(R / K['ball_r'], 1e-3); ball = K['ball_lum'] / 1e6 * bl / (4 * math.pi * K['ball_r'] ** 2) * u * special.k1(u) * sm((7.9 - R) / 2.0)          # an exponential ball, seen from above; its height at each place such that it is round
     hq = K['ball_q'] * K['ball_r'] * np.sqrt(1 + 0.64 * u) / 0.693

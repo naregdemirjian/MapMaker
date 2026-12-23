@@ -28,7 +28,7 @@ def settings(d):
     # many short pieces where the arms are fleecy
     K.update(sf_uneven=1.2 * (1 - 0.55 * f), complexes=0.8 * (1 - 0.45 * f), arm_gain=5.0 * (1 + 0.4 * f), swirl=6.0 + 8.0 * f, haze_mot=1.1 + 0.5 * f, bits=int(46 + 230 * f), bit_r=(min(5.0, r0), 17.0), bit_len=(1.0, 4.5 - 1.2 * f), bit_pitch=(0.5 * w, 0.19 * w), pieces=int(14 + 20 * f), spurs=0 if f > 0.5 or old or rag > 0.5 else 16, floor=0.75 + 0.1 * f)
     # what has a true size of its own
-    K.update(cx_size=0.07 / u, cx_sub=0.013 / u, pk_reach=0.0075 / u, pk_rag_L=0.14 / u, pk_warp=0.05 / u, hole_r=0.012 / u, cl_v=0.007 / u, scat_L=(0.03 / u, 0.11 / u), rip=0.030 * q, rip_cold=0.018 * q, rip_warm=0.045 * min(q, 1.8))
+    K.update(cx_size=0.07 / u, cx_sub=0.013 / u, pk_reach=0.006 / u, pk_rag_L=0.14 / u, pk_warp=0.05 / u, hole_r=0.012 / u, cl_v=0.007 / u, scat_L=(0.03 / u, 0.11 / u), rip=0.030 * q, rip_cold=0.018 * q, rip_warm=0.045 * min(q, 1.8))
     if old:                  # lens-shaped: old stars; its little gas has settled into a smooth, tightly wound ring
         K.update(bits=0, pieces=0, swirl=0.0, floor=0.3, sig_sun=0.25, ring=11.0, ring_r=5.0, ring_w=0.9, in_dust=0.0, act=0.6, act_arm=0.0, act_wand=0.2, fl_strain=6.0, fl_wind=2.0, fl_life=150.0,          # nothing stirs it anew: every swirl is old and long wound (wound 14 times they were too fine to be seen, and the unwound clouds alone showed)
                  rip=0.010 * q, rip_cold=0.006 * q, rip_warm=0.015 * q, disc_sun=20.0, sf_in=2.0, sf_in_w=1.0, gas_cloud=0.0, wisp=0.02, disc_rag=0.1, disc_arm=0.0, warp=0.1, fl_warm=0.35, fl_warm_in=0.35, fl_max=1.6, thread=1.1)

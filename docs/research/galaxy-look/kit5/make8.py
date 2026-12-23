@@ -23,7 +23,13 @@ F9.update(fl_strain=1.0, fl_wand=1.3, wave=(0.5, 0.12, 0.04), fl_slope=0.0, fl_m
 # With the net the gas can stand between the arms and within the bar's reach again (round 6 had twice as much there, as smooth veils); knots without a halo of their own: the thin glow is laid by law (cam8.pink_law)
 F9.update(floor=0.75, bay_gas=0.45, fl_warm_in=0.4, pk_halo=0.0, pk_reach=0.0075, pk_rag=0.6, pk_cap=4.0)
 # the bar's two lanes as heavy as real ones (20 to 40 Suns a square parsec; they had held 3 to 10); the arms' lanes no longer drawn to a line one cell wide, which broke into beads
-F9.update(bar_gas=16.0, bar_lane=0.17, bar_even=0.8, bar_pull=0.6, lane_c=(0.85, 0.55))
+F9.update(bar_gas=16.0, bar_lane=0.20, bar_even=1.0, bar_pull=0.6, bar_reach=1.25, bar_clear=0.92, lane_c=(0.92, 0.65))
+# Four judges of four: the net alone, seen from above, was "short flecks that do not flow". A swirl lives about as long as gas needs to cross it (at 10 km/s: 10 million years at 100 pc, 90 at 900), and all that while the
+# turning winds it: large swirls lie in long lanes that curl inward, small ones are hardly wound. (Before: life by the size's square, cut at one winding for all, or at five.)
+F9.update(fl_life=10.0, fl_life_pow=1.0, fl_strain=5.0, fl_max=1.6, pk_reach=0.006, pk_cap=3.0)
+# In the old inner disc, where the turning winds fastest, the middle sizes lay as combed ripples: little stirs the gas there, so they are weaker (fl_in). The lanes gather their gas a second time before the smallest flows, and harder:
+# long lanes with threads in them, not broken ones.
+F9.update(fl_in=0.6, lane2=1.3, lane2_at=0.15)
 WZ = 0.96; WN = 48; WM = 1024                         # the lifted gas's own box: 0.96 kpc to each side in 48 slices, cells of 39 pc
 _dust7 = make7.dust7
 

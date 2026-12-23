@@ -22,9 +22,9 @@ HIIB = np.array([1.0, 0.53, 0.56], np.float32); HIIA = np.array([1.0, 0.45, 0.49
 if stars8.SAT == 1.0: HIIB = np.array([1.0, 0.28, 0.31], np.float32); HIIA = np.array([1.0, 0.21, 0.23], np.float32)          # true colours (tone9): the lines' own ratio, a little of the stars' light with it
 GAINS = dict(stars=2.4, hii=2.2)
 # The camera takes hydrogen's red line through a narrow filter of its own and lays it into the red, as Hubble's press pictures do: with it M51, M83, NGC 1300 and NGC 2841 are pink over
-# 2.2, 1.3, 0.6 and 0.4 % of their discs, without it M101, M81's like and others over 0.0 to 0.15 %. LINE: Suns of red light for one Sun of stars born a year (Kennicutt 1998, nitrogen's line beside
-# it) through a filter 121 A wide (Hubble's present one). SEEN: what is not hidden (one magnitude). THIN: the share (six parts in ten) that comes not from knots but from thin gas along the arms: over blue starlight it is lavender.
-LINE = 1.26e41 * 1.4 / 121 / 4.3e29; SEEN = 0.40; THIN = 0.6; THIN_L = (0.25, 0.75); THIN_H = 0.12; THIN_FULL = 0.5
+# 2.2, 1.3, 0.6 and 0.4 % of their discs, without it M101, NGC 4414, NGC 7038 and IC 1954 over 0.0 to 0.15 %. LINE: Suns of red light for one Sun of stars born a year (Kennicutt 1998, nitrogen's line beside
+# it) through a filter 121 A wide (Hubble's present one). SEEN: what is not hidden (1.3 magnitudes). THIN: the share (six parts in ten) that comes not from knots but from thin gas along the arms: over blue starlight it is lavender.
+LINE = 1.26e41 * 1.4 / 121 / 4.3e29; SEEN = 0.30; THIN = 0.6; THIN_L = (0.25, 0.75); THIN_H = 0.12; THIN_FULL = 0.5
 CAM8 = dict(wb=(1.0, 1.0, 1.0), toe=0.45, hl=0.75, psf=0.45, knee=0.6, ex=0.0, arms=1.27, hold=0.33, hold_b0=2.0, hold_rad=60, pure=(0.35, 0.2), vivid=-1.0)          # ex=0: the camera sets itself, so that the arms' broad light comes to `arms`; vivid: how much more strongly than the broad light single stars show their own colours (-1: by how near the eye is)
 A = dict(lat=28.0, lon=-60.0, zoom=0.0, tx=0.0, ty=0.0, tz=0.0, half=0.0, N=2048, layers=0, fine=1.0, W=1916, H=1118, crop=None, dist=15.0)
 F8 = dict(old_deep=-2.6, mid_deep=-2.6, v_deep=-2.0, deeper=0.0, w_old=1.0, w_mid=1.0, w_young=2.2, young_out=(19.5, 8.0), scat=0.5, scat_L=(0.03, 0.11), scat_ref=1.0)          # scat: the share of the young stars' light that dust near them throws about: a glow round them, as far as scat_L (kpc), most where gas is
@@ -96,7 +96,7 @@ def march8(W, H, cam, zw, old2d, mid2d, midh, dust, hii, wisp, dustf, hiif, fmid
                     sz = 1.0 / math.cosh(zl / hzo); s2z = 1.0 / math.cosh(zl / 0.9)
                     e = bil(old2d, x, y, ext) * (0.78 * sz * sz / (2 * hzo) + 0.22 * s2z * s2z / 1.8)
                 eb = 0.0; en = Ln * math.exp(-min(m / rn, 60.0))
-                if R2 < 64.0 and az < 4.0:                             # the bar's and the bulge's body
+                if R2 < 196.0 and az < 4.0:                            # the bar's and the bulge's body
                     eb = bil(mid2d, x, y, ext)
                     if eb > 1e-4: hb = bil(midh, x, y, ext); cz = 1.0 / math.cosh(z / hb); eb = eb * cz * cz / (2 * hb)
                 wo = min(max((math.sqrt(R2) - r0) / r1, 0.0), 1.0)
