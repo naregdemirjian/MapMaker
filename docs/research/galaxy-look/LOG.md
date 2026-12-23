@@ -853,3 +853,33 @@ behind, fixed on the sphere), `tone8.py` (the developing), `turn8.py` (eight fra
   greatest gain of the round.
 - *Crisper points*, *calmer gaps* (the gas between the arms halved, `floor` 0.45), *a camera that sets itself* by the arms' own light, and the
   bright middle held back (the parent session's lead, 0.4 above level 2).
+- *A long lens* (the parent session's decision): the eye 15 radii off, not 3; from 3 the near half of the disc looked 1.6 times as deep as the far half,
+  the first tell of all judges.
+- *Dust's own reddening measured right* (0.594, 1, 1.335; ten photographs' dark threads: red dims 0.66 times, blue 1.25 times as much as green); at half
+  strength it was wrong. A camera's filters overlap: deep red never shows purer than so, and goes to brown.
+- *Light thrown about by dust*: half of the young stars' light comes back as a glow round them (30 and 110 pc), most where gas is: the arms' own glow, on
+  cells of 20 pc fixed to the disc.
+- *Broken pieces of arm by lot* outside the bar (46, from 1 to 4.5 kpc long); the haze of middle-aged stars mottled as star birth left it.
+
+**Judges, first two sets.** Tilted, ours among 7 famous photographs: named 3 of 3 (96 %), twice. From above against round 6 (each side first equally often):
+2 of 4, then 1 of 4: "arms of glitter without glow", "airbrushed grey between the arms", "dull"; round 6 lost on its middle, ink strokes and magenta.
+
+**Then, all by causes** (the second try):
+- *More young stars* (2.2 times: 4 suns a year). *One cluster in eight stays bound* and shines on as a dot for some hundred million years: the many faint
+  dots between the arms of every near spiral.
+- *White is the light of a spiral's disc* (B-V 0.55, V-I 0.90), colour at 0.6 of its true strength: gold within, blue in the arms. Against 14 photographs
+  (red and blue over green): old light ours 1.34 / 0.74, theirs 1.23 / 0.76; young 0.80 / 1.32, theirs 0.91 / 1.23, before the last step from 0.65 to 0.6.
+- *Threads as wide as a cell each*: the parcels gathered in lines one cell wide that broke into dashes ("ink strokes"). Less gas, half of it diffuse only within.
+- *The sky by real counts*, as for a galaxy 60 million parsecs off: few faint stars for each bright one, rays that grow with brightness, hundreds of far
+  galaxies as bright as ours would be. It was five times too faint.
+**From above against round 6: chosen 4 of 4, each "clearly"**: the mark is met (`R7-08`). What was better in round 6: the middle (broad dust, a bar).
+**Tilted, among 7 little-known galaxies (Hubble's pictures of the week, whole in the frame): named 3 of 3 (96, 93, 90 %)**; one: "at a glance attractive and
+plausible". No photograph miscalled. Tells: no round bulge standing over the disc, so that far dust shows as strongly as near dust; combed threads inside;
+two upright star crosses; a neat ellipse.
+
+**Step 3, the turn** (`R7-10`; the first view `R7-11`, from above `R7-12`). Mended for it, and with it those tells:
+- *A round body of old stars* (3e9 Suns, 0.55 kpc, nearly a ball) over the bar and the box: near dust now lies dark on it, far dust drowns behind it.
+- *Broad diffuse dust within* in place of threads; rays of the front stars aslant and longer in red; a rim that wanders.
+- *Edge on*: thinner sheets, each height wandering by itself, diffuse gas with depth, purity held: a dark, ragged brown lane under a glowing bulge. Still short of
+  NGC 4565: fewer standing wisps, less mottling, no star clouds in front of the lane.
+Eight frames, 0 to 90 degrees, the same stars: no slabs, steps, drips or streaks. Judges have not seen these last pictures.

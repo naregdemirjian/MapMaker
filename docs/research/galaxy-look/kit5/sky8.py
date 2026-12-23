@@ -5,7 +5,9 @@
 # whose discs shine at their middles as ours does, dimmed by their distance.
 import math, numpy as np
 
-GAL = 11000; STARS = 840                                  # over the whole sphere, seen from 3 radii off: some 800 (most of them mere specks) and 60 in the first view
+SLANT = (math.cos(0.62), math.sin(0.62))                  # how the telescope was turned
+
+GAL = 16000; STARS = 840                                  # over the whole sphere, seen from 3 radii off: some 800 (most of them mere specks) and 60 in the first view
 
 
 def sky(cam, W, H, seed, through=None):
@@ -23,7 +25,7 @@ def sky(cam, W, H, seed, through=None):
     for n in np.nonzero(ok & (x > -M) & (x < W + M) & (y > -M) & (y < H + M))[0]:
         a = size[n]; q_ = Q[n]; X, Y = int(math.floor(x[n])), int(math.floor(y[n])); fx, fy = x[n] - X, y[n] - Y; kind = q_[0]; th = np.pi * q_[1]; q = max(0.13, q_[2]) if kind > 0.3 else 0.6 + 0.4 * q_[2]
         c, s = np.cos(th), np.sin(th); u = ((xx - fx) * c + (yy - fy) * s) / a; v = (-(xx - fx) * s + (yy - fy) * c) / (a * q); r = np.hypot(u, v); far = q_[3] ** (0.6 if a < 1.5 else 1.8)
-        warm = np.array([1.0, 0.78 - 0.34 * far, 0.55 - 0.38 * far]); sb = 1.1 * np.exp(0.55 * g[n, 0]) * (1.0 if a > 1.2 else 1.6)
+        warm = np.array([1.0, 0.78 - 0.34 * far, 0.55 - 0.38 * far]); sb = 1.4 * np.exp(0.55 * g[n, 0]) * (1.0 if a > 1.2 else 1.6)
         if kind < 0.3: lay(X, Y, sb * 1.5 * np.exp(-1.7 * r ** 0.65), warm, True)
         elif kind < 0.84:
             d = np.exp(-1.3 * r)
@@ -35,6 +37,7 @@ def sky(cam, W, H, seed, through=None):
     for n in np.nonzero(ok & (x > -M) & (x < W + M) & (y > -M) & (y < H + M))[0]:
         X, Y = int(math.floor(x[n])), int(math.floor(y[n])); dx = xx - (x[n] - X); dy = yy - (y[n] - Y); t, g_ = Q[n]; L0 = b[n]
         col = [1.0, 0.72 + 0.25 * t, 0.4 + 0.75 * t] if g_ < 0.7 else [1.0, 0.6, 0.3] if g_ < 0.8 else [0.78, 0.89, 1.0]
-        r2 = dx * dx + dy * dy; L = min(30.0, 1.3 * L0 ** 0.45); ax = np.abs(dx); ay = np.abs(dy); core = np.exp(-r2 / 1.3) + 0.012 / (1 + r2 / 4.0) ** 1.4
-        spike = (np.exp(-ay * ay / 0.5) * np.exp(-ax / (L / 3 + 0.3)) + np.exp(-ax * ax / 0.5) * np.exp(-ay / (L / 3 + 0.3))) * 0.035 * (L0 > 25) * np.clip(1 - np.sqrt(r2) / M, 0, 1) ** 1.5; lay(X, Y, L0 * (core + spike), col, False)
+        r2 = dx * dx + dy * dy; ax = np.abs(SLANT[0] * dx + SLANT[1] * dy); ay = np.abs(-SLANT[1] * dx + SLANT[0] * dy); core = np.exp(-r2 / 1.1) + 0.030 / (1 + r2 / 3.0) ** 1.5; end = np.clip(1 - np.sqrt(r2) / M, 0, 1) ** 1.5
+        for q, r0 in enumerate((1.75, 1.5, 1.25)):          # the telescope's four rays, aslant, falling off as the square: as long as the star is bright, longer in red than in blue
+            spike = 0.040 * (np.exp(-ay * ay / 0.45) / (1 + (ax / r0) ** 2) + np.exp(-ax * ax / 0.45) / (1 + (ay / r0) ** 2)) * end; lay(X, Y, L0 * (core + spike), [col[q] if p == q else 0.0 for p in range(3)], False)
     return out

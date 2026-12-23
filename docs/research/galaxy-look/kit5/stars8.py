@@ -42,7 +42,7 @@ def poisson(m, u, g):
 
 
 # --- colours: a star's own B-V and V-I, shown as the camera shows the galaxy's: the strength of colour is one number ---
-SAT = 0.65; BV0 = 0.55; VI0 = 0.90                          # what shows as white
+SAT = 0.60; BV0 = 0.55; VI0 = 0.90                          # what shows as white
 
 
 def shown(bv, vi):
