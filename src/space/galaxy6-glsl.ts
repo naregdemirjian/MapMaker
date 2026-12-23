@@ -229,3 +229,72 @@ void main() {
   if (u_what == 0) { o = vec4(v_k * exp(-0.5 * q / (v_s.w * v_s.w)), 0.0, 0.0, 1.0); return; }
   vec3 w = max(vec3(1.0, 0.55, 0.33) * v_s.w, 0.5); o = vec4(v_k * dot(v_s.xyz, exp(-0.5 * q / (w * w))), 0.0, 0.0, 1.0);
 }`;
+
+/**
+ * The smooth lights (plan, E; the kit's `light8`), Suns a square parsec seen from above before any dust: the old disc,
+ * breaking to a steeper one near its rim, a weak wave on the arms, thinner beside a bar; the bar and the bulge about it,
+ * a round body, wide faint wings, and how high these stand; the stars of 0.3 to 1 billion years, mottled as star birth
+ * left them. u_plan: the arms' wave, how unevenly far the rim reaches, the mottling.
+ */
+export const LIGHT_FS = `${HEAD}
+uniform sampler2D u_plan; uniform float u_d, u_ly, u_scale, u_on, u_bl, u_sun, u_h, u_rb, u_ho, u_rag, u_dip, u_dipR, u_bar, u_barW, u_barH, u_box, u_boxH, u_boxWaist, u_boxAt, u_wing, u_wingR, u_wingH, u_ball, u_ballR, u_ballQ, u_ballN, u_ballB, u_mid, u_mottle, u_mottleIn; uniform vec2 u_soft, u_boxR, u_off; uniform vec3 u_barAt; out vec4 o;
+float smooth01(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+void main() {
+  vec2 x = gl_FragCoord.xy * u_d - 20.0; float R = length(x) + 1e-3; vec4 pl = textureLod(u_plan, (x + 20.0) / 40.0, 0.0);
+  float Rr = R * (1.0 - 0.12 * u_rag * pl.y * smooth01((R - 7.0) / 6.0)), rim = smooth01((19.6 - R) / 2.5), past = max(Rr - u_rb, 0.0);
+  float disc = u_sun * exp(-(min(Rr, u_rb) - 8.18) / u_h - past / u_ho) * rim * pl.x;
+  float mot = exp(-(Rr - 8.18) / (1.15 * u_h) - past * (1.0 / (1.4 * u_ho) - 1.0 / (1.15 * u_h))) * rim * u_mid * 5.0 * max(1.0 + mix(u_mottleIn, u_mottle, smooth01((R - 1.1 * u_scale) / (0.8 * u_scale))) * (clamp(pl.z, 0.2, 3.0) - 1.0), 0.1);
+  vec2 y = x - u_off; float B = u_barAt.x; R = length(y) + 1e-3; disc *= 1.0 - u_dip * u_on * exp(-pow(R / (u_dipR * B), 4.0));
+  vec2 b = abs(vec2(dot(y, u_barAt.yz), dot(y, vec2(-u_barAt.z, u_barAt.y))));
+  float s = pow(pow(b.x / B, 2.6) + pow(b.y / (u_barW * B), 2.6), 1.0 / 2.6), bar = u_bar * u_on * exp(-pow(s / u_soft.x, u_soft.y)), in7 = smooth01((7.9 - R) / 2.0);
+  s = length(b / u_boxR); float box = u_box * exp(-s), bh = (b.x - u_boxAt * B) / (0.13 * B), hb = u_boxH * (1.0 + u_boxWaist * u_on * (exp(-bh * bh) - 0.5)) * (1.0 - 0.4 * smooth01((s - 3.0) / 3.0));
+  float wing = u_wing * exp(-R / u_wingR) * in7, ball = u_ball * exp(-u_ballB * pow(max(R / u_ballR, 0.012), 1.0 / u_ballN)) * in7, hq = u_ballQ * length(vec2(0.7 * R, 0.04)), mid = bar + box + wing + ball;
+  o = vec4(disc, mid, max((bar * u_barH + box * hb + wing * u_wingH + ball * hq) / max(mid, 1e-6), 0.1) * u_ly, mot);
+}`;
+
+/** The ages (million years) at which a cluster's light is known (galaxy6-light.ts). */
+export const LIGHT_AGES = 15;
+/** The most parcels a cluster's undrawn light is strewn in. */
+export const STREW = 24;
+/** Lots of a cluster's own (from its key): whether it holds together; where its loose stars stand, in clumps within clumps. */
+const CLUMPS = `
+float un(uint k, int n) { return (float(hsh(int(k), n, 0, 7300u)) + 0.5) / 4294967296.0; }
+float bell(uint k, int n) { return sqrt(-2.0 * log(max(un(k, n), 1e-9))) * cos(6.2831853 * un(k, n + 1)); }
+bool holds(uint key) { return un(hsh(int(key), 0, 7050, 7300u), 0) < 0.12; }
+vec2 strewn(uint key, uint k) { uint a = hsh(int(key), int(6.0 * un(k, 0)), 7100, 7300u), b = hsh(int(key), int(24.0 * un(k, 1)), 7200, 7300u); return vec2(0.75 * bell(a, 0) + 0.45 * bell(b, 0) + 0.40 * bell(k, 2), 0.75 * bell(a, 2) + 0.45 * bell(b, 2) + 0.40 * bell(k, 4)); }
+`;
+/**
+ * The young light (plan, E; the kit's `stars8._rest`): each cluster's light in a few parcels, strewn as its stars are. The
+ * first number: what is not drawn as stars (nor as the one point a cluster that holds together shines as); the second:
+ * what is, for the light the dust throws about.
+ */
+export const STREW_VS = `${HEAD}${NOISE}${LIST}${CLUMPS}
+uniform float u_N, u_ages[${LIGHT_AGES}], u_total[${LIGHT_AGES}], u_drawn[${LIGHT_AGES}], u_unit, u_gain; uniform vec3 u_young; flat out ivec2 v_c; flat out vec4 v_w;
+void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_c = ivec2(0); v_w = vec4(0.0); }
+void main() {
+  int n = gl_VertexID / ${STREW}, a = gl_VertexID % ${STREW}; vec4 c = cluster(n); int many = min(${STREW}, 3 + int(2.0 * sqrt(c.w))); if (a >= many) { gone(); return; }
+  uvec2 m = more(n); float age = uintBitsToFloat(m.x), e = clamp((u_young.x - length(c.xy)) / u_young.y, 0.0, 1.0), w = e * e * (3.0 - 2.0 * e) * u_young.z * c.w * 64.0; if (w <= 0.0) { gone(); return; }
+  int i = 1; while (i < ${LIGHT_AGES - 1} && age >= u_ages[i]) i++; float t = clamp((age - u_ages[i - 1]) / (u_ages[i] - u_ages[i - 1]), 0.0, 1.0), all = mix(u_total[i - 1], u_total[i], t) * w, on = mix(u_drawn[i - 1], u_drawn[i], t) * w, off = all - on;
+  if (holds(m.y)) { float f = 0.5 * exp(-age / 250.0); if (off * f > 300.0) off *= 1.0 - f; }
+  // (the youngest still shine through the dust they were born in)
+  float veil = 0.35 + 0.65 * min(age / 4.0, 1.0); vec2 p = c.xy + min(0.026 + 0.0015 * age, 0.30) / u_unit * strewn(m.y, hsh(int(m.y), a, 7301, 7300u)), u = (p + 20.0) / 40.0 * u_N - 0.5, i0 = floor(u);
+  if (u.x < 0.0 || u.y < 0.0 || u.x >= u_N - 1.0 || u.y >= u_N - 1.0) { gone(); return; }
+  v_c = ivec2(i0); v_w = vec4(u - i0, vec2(off, on) * veil * u_gain / float(many)); gl_PointSize = 2.0; gl_Position = vec4((i0 + 1.0) / u_N * 2.0 - 1.0, 0.0, 1.0);
+}`;
+export const STREW_FS = `${HEAD}
+flat in ivec2 v_c; flat in vec4 v_w; out vec4 o;
+void main() { ivec2 d = ivec2(floor(gl_FragCoord.xy)) - v_c; if (d.x < 0 || d.x > 1 || d.y < 0 || d.y > 1) discard; o = vec4(v_w.zw * (d.x == 0 ? 1.0 - v_w.x : v_w.x) * (d.y == 0 ? 1.0 - v_w.y : v_w.y), 0.0, 1.0); }`;
+
+/** The haze: the young light left over with what the dust throws about, and hydrogen's thin glow along the arms, both Suns a square parsec. */
+export const HAZE_FS = `${HEAD}
+uniform sampler2D u_soft, u_gas, u_glow; uniform float u_half, u_thrown, u_full, u_half2, u_thin; out vec4 o;
+void main() {
+  vec2 k = gl_FragCoord.xy / vec2(textureSize(u_soft, 0)); vec4 s = texelFetch(u_soft, ivec2(gl_FragCoord.xy), 0); float d = textureLod(u_gas, k, 0.0).x, g = dot(textureLod(u_glow, k, 0.0).xy, vec2(0.5));
+  o = vec4(s.x + u_thrown * 0.5 * (s.y + s.z) * d / (d + u_half + 1e-9), u_thin * g / (g + u_full + 1e-12) * d / (d + u_half2 + 1e-9), 0.0, 1.0);
+}`;
+/** Four numbers of up to three pictures at the cells of a small one, to be read back: for what must be measured over the whole. u_n > 1: the first is the mean of a block of its source's cells. */
+export const GLEAN_FS = `${HEAD}
+uniform sampler2D u_a, u_b, u_c; uniform int u_n; uniform ivec4 u_from; out vec4 o;
+void main() {
+  vec2 k = gl_FragCoord.xy / u_size_; o = vec4(0.0);
+}`;
