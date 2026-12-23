@@ -90,6 +90,23 @@ test('far from the held part the line keeps its own date', () => {
   assert.ok(f.stretch! * un(levelAt(f, 1.5, 2)) >= 3);
 });
 
+test('a line that goes from one border to the next: every place of it on its way until the end, and no land beyond a narrow neck falls first', () => {
+  // A strip one degree deep on the left and four on the right; its lower side is where the line comes to rest.
+  const deep = (x: number) => (x < 6 ? 1 : 4), top: Array<[number, number]> = [[0, 0], [12, 0]], low: Array<[number, number]> = [[0, -1], [6, -1], [6, -4], [12, -4]];
+  const lines = (l: Array<[number, number]>) => l.slice(1).flatMap((q, i) => [...l[i], ...q]), strip: Rings = [[...top, ...[...low].reverse()]];
+  const f = buildFrontField(strip, { kind: 'seeds', lonlat: lines(top), until: lines(low) }, { roughness: 0, seed: 1 })!, one = buildFrontField(strip, { kind: 'seeds', lonlat: lines(top) }, { roughness: 0, seed: 1 })!;
+  for (const x of [1, 3, 5, 7.5, 9, 11]) for (const part of [0.25, 0.5, 0.75]) if (x < 5 || x > 7.6) assert.ok(Math.abs(levelAt(f, x, -part * deep(x)) - part) < 0.1, `${part} of the way at ${x}: ${levelAt(f, x, -part * deep(x))}`);
+  assert.ok(levelAt(one, 3, -0.9) < 0.3, 'as from the border alone the shallow part is over early');
+  // A room behind a neck: its middle lies far from the border and near nothing it comes to rest at but the walls.
+  const room: Array<[number, number]> = [[0, 0], [4, 0], [4, -2], [2.3, -2], [2.3, -3], [5, -3], [5, -7], [0, -7], [0, -3], [1.7, -3], [1.7, -2], [0, -2]], g = buildFrontField([room], { kind: 'seeds', lonlat: [0, 0, 4, 0], until: lines(room.slice(1).concat([room[0]])) }, { roughness: 0, seed: 1 })!;
+  for (let L = 0.05; L < 1; L += 0.05) {
+    const { nx, ny, inside, at } = g, seen = new Uint8Array(nx * ny), queue: number[] = [];
+    for (let c = 0; c < nx * ny; c++) if (inside[c] && at[c] <= L && g.north - (Math.floor(c / nx) + 0.5) * g.dlat > -1.5 * g.dlat) { seen[c] = 1; queue.push(c); }
+    while (queue.length) { const c = queue.pop()!; for (const n of [c - 1, c + 1, c - nx, c + nx]) if (n >= 0 && n < nx * ny && inside[n] && !seen[n] && at[n] <= L) { seen[n] = 1; queue.push(n); } }
+    for (let c = 0; c < nx * ny; c++) assert.ok(!(inside[c] && at[c] <= L) || seen[c], `an island at level ${L.toFixed(2)}`);
+  }
+});
+
 test('how a front comes at an edge: head-on, along it, also at the corner where it ends, or away from it', () => {
   // A strip taken from its west side to its east side.
   const box: Array<[number, number]> = [[0, 0], [8, 0], [8, 2], [0, 2]], f = buildFrontField([box] as unknown as Rings, { kind: 'seeds', lonlat: [0, 2, 0, 0] }, shape)!;

@@ -13,8 +13,8 @@ import { mapPlaysMoves, playTransitions, playClock } from '../src/ui/border-play
 
 const day = (n: number): Instant => instant(n, 0);
 interface Ch extends LaterChange { face: number }
-function row(changes: Array<[at: number, value: string | null, faces: number[]]>): { step: (k: number) => number | null } {
-  const all: Ch[] = changes.flatMap(([at, value, faces]) => faces.map((face) => ({ t: day(at), value, face })));
+function row(changes: Array<[at: number, value: string | null, faces: number[], effectId?: string]>): { step: (k: number) => number | null } {
+  const all: Ch[] = changes.flatMap(([at, value, faces, effectId]) => faces.map((face) => ({ t: day(at), value, face, effectId })));
   const rec: MoveRecord<Ch> = {
     laterOn: (face, after) => all.filter((c) => c.face === face && compare(c.t, after) > 0).sort((a, b) => compare(a.t, b.t)),
     beside: (face) => [face - 1, face + 1].filter((f) => f >= 0 && f <= 9),
@@ -31,6 +31,10 @@ test('the next step of an advance', () => {
   assert.equal(row([[0, 'W', [1, 2]], [10, 'E', [2]], [10, 'W', [3]]]).step(0), null, 'at the same moment too');
   assert.equal(row([[0, 'W', [1, 2]], [10, 'W', [3]], [20, 'E', [2]]]).step(0), 10, 'another owner after the next step: still a step');
   assert.equal(row([[0, 'W', [1, 2]], [0, 'W', [3]]]).step(0), null, 'the same day is no next step');
+  // (D9012) Land the very same change gives back does not break the run (each step of the generated border shifts does); land another change takes, or one before it, does.
+  assert.equal(row([[0, 'W', [1, 2], 'a'], [10, 'E', [2], 'b'], [10, 'W', [3], 'b']]).step(0), 10, 'given back by the next step itself');
+  assert.equal(row([[0, 'W', [1, 2], 'a'], [10, 'E', [2], 'c'], [10, 'W', [3], 'b']]).step(0), null, 'taken by another change of that moment');
+  assert.equal(row([[0, 'W', [1, 2], 'a'], [5, 'E', [2], 'b'], [10, 'W', [3], 'b']]).step(0), null, 'taken before');
 });
 
 test('a step of a run eases only at the run\'s ends', () => {

@@ -437,6 +437,8 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
   return {
     rings, ways: function* () {
       // What lies across each edge when the move sets off.
+      // (D9012) One of the border shifts generated for a change (D195): all of the line goes from the border of one step to that of the next in the step's time.
+      const until: number[] | null = env.heldOf && engine.oneOfShifts(a.effectId) ? [] : null;
       const sure: number[] = [], leaning: Array<{ p: [number, number]; q: [number, number]; left: boolean; lean: Lean }> = [], coast: Array<[[number, number], [number, number]]> = [];
       const across = new Map<number, { kind: 'held' } | { kind: 'taking' | 'losing'; lean: Lean } | null>();
       // Two moves of one moment never lean on each other: the one nearer to land held for certain goes first (D9010), of
@@ -475,9 +477,10 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       };
       for (const f of faces) for (const e of edgesOf(arr, f)) {
         if (inMove.has(e.other)) continue;
-        const x = acrossOf(e.other);
+        const x = acrossOf(e.other), rests = until && !x && latest(e.other)?.value === latest(f, latest(f) ?? undefined)?.value;
         for (const [p, q] of piecesOf(e.from, e.to)) {
           coast.push([p, q]);
+          if (rests) until!.push(p[0], p[1], q[0], q[1]);
           if (!x) continue;
           if (x.kind === 'held' || (x.kind === 'losing' && !reached(x.lean, midOf(p, q)))) sure.push(p[0], p[1], q[0], q[1]);
           else if (x.kind === 'taking') { if (reached(x.lean, midOf(p, q))) sure.push(p[0], p[1], q[0], q[1]); else leaning.push({ p, q, left: e.left, lean: x.lean }); }
@@ -499,7 +502,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       const line = env.heldOf ? holding() : null;
       if (line) yield line;
       // 1. The border with land held for certain, and land still stood on.
-      if (held || sure.length) yield { source: { kind: 'seeds', lonlat: sure, held } };
+      if (held || sure.length) yield { source: { kind: 'seeds', lonlat: sure, held, ...(until?.length ? { until } : {}) } };
       // 2. The border with land the owner is still taking: each place when the front there arrives.
       if (leaning.length) {
         // The move's own time (0 to 1; past 1: after its own end) at which the other's front is at each of its levels, in twelfths.

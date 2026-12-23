@@ -1352,6 +1352,11 @@ export class Engine {
     }
     return (st.before = best);
   }
+  /** (D9012) Whether a change is one of the border shifts generated for a change (D195), or the change they lead up to: the steps of one advance. */
+  oneOfShifts(effectId: string): boolean {
+    const it = parseJSON<{ op?: string; shifts?: unknown } | null>(this.world.get('effect', effectId)?.intent ?? '', null);
+    return !!it && (it.op === 'shift' || !!it.shifts);
+  }
   /** (D9006) One record for each gainer of each change of a layer, in time order (the starting map left out). Kept for one state of history. */
   private changes = new Map<string, Assignment[]>();
   private changesFor = -1;

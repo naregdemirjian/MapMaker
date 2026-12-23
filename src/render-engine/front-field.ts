@@ -47,9 +47,10 @@ export type FrontSource =
    * new owner still stands on when it sets off (its from the first moment). With `times` (two for each line, one for
    * each end, 0 to 1 within the change): the front waits at each place of a line until its time (the border of
    * land the owner is still taking, reached when the front there arrives), and its pace is solved so that the last
-   * place is still reached at 1.
+   * place is still reached at 1. (D9012) With `until`, the lines it comes to rest at: all of the line is on its way until
+   * the end, each place of it going from the one border to the other in the whole of the time, however wide the land is there.
    */
-  | { kind: 'seeds'; lonlat: ArrayLike<number>; times?: ArrayLike<number>; held?: (lon: number, lat: number) => boolean }
+  | { kind: 'seeds'; lonlat: ArrayLike<number>; times?: ArrayLike<number>; held?: (lon: number, lat: number) => boolean; until?: ArrayLike<number> }
   /**
    * (D9010, the next step behind a longer move still under way) One connected line from all of these lines: `waits`
    * (two for each line, one for each end) says when the land before each place of them has fallen, in the move's own
@@ -321,6 +322,7 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
     if (!times) {
       const far = run(1);
       if (!(far < Infinity)) return null;
+      if (source.until?.length) { shareOut(source.until, far); return finish(1, 0, far, false, heldCells.length > 0); }
       return finish(far, 0, far, false, heldCells.length > 0);
     }
     let first = Infinity;
@@ -407,6 +409,41 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
     const f = finish(1, 0, depth / Math.max(0.05, source.ease(1 / K)), false, heldCells.length > 0);
     if (K > 1) f.stretch = K;
     return f;
+  }
+
+  /**
+   * (D9012) The way each place lies from the border (`T`, the farthest `far`) as a share of the way from there to where
+   * the line comes to rest. No place falls before some land beside it that is nearer to the border: past a narrow neck
+   * the share alone would let the land beyond fall first.
+   */
+  function shareOut(rest: ArrayLike<number>, far: number): void {
+    const R = new Float64Array(N).fill(Infinity), seeds: Array<[number, number]> = [], outer = new Set<number>();
+    for (let q = 0; q + 3 < rest.length; q += 4) {
+      const ax = near(rest[q], west, east), ay = rest[q + 1], bx = near(rest[q + 2], west, east), by = rest[q + 3];
+      walk([ax, ay], [bx, by], 0.4 * Math.min(dlon, dlat), (x, y) => {
+        const i0 = Math.floor((x - gw) / dlon), j0 = Math.floor((gn - y) / dlat);
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+          const i = i0 + di, j = j0 + dj, c = j * nx + i;
+          if (i < 0 || j < 0 || i >= nx || j >= ny) continue;
+          if (!inside[c]) { outer.add(c); continue; }
+          R[c] = Math.min(R[c], arcToSegment(lonOf(i), latOf(j), ax, ay, bx, by));
+        }
+      });
+    }
+    for (let c = 0; c < N; c++) if (R[c] < Infinity) seeds.push([c, R[c]]);
+    march(R, seeds, inside, nx, ny, hx, dlat, slow);
+    const order: number[] = [], share = new Float64Array(N).fill(Infinity);
+    for (let c = 0; c < N; c++) if (T[c] < Infinity) { if (inside[c]) order.push(c); else share[c] = 0; }
+    order.sort((p, q) => T[p] - T[q] || p - q);
+    for (const c of order) {
+      let before = Infinity;
+      const i = c % nx;
+      for (const n of [i > 0 ? c - 1 : -1, i < nx - 1 ? c + 1 : -1, c - nx, c + nx]) if (n >= 0 && n < N && share[n] < before) before = share[n];
+      share[c] = Math.max(before < Infinity ? before : 0, R[c] < Infinity ? (T[c] > 0 ? T[c] / (T[c] + R[c]) : 0) : T[c] / far);
+    }
+    // (Beyond where it comes to rest: at the end, so that the line gets there just then.)
+    for (const c of outer) share[c] = 1;
+    for (let c = 0; c < N; c++) T[c] = share[c];
   }
 
   /** Step 5 above for any times: the pieces not reached, from the nearest land reached (`air`: how slowly the gap is crossed; null: at 1). */
