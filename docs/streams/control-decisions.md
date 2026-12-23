@@ -48,6 +48,11 @@ through step 7b (D9014 to D9024); its main session's last check found two old fa
 hand lost in films beside other land; flags and patterns that do not move with the border). The general interface runs its long browser test through once more. Galaxy builds in the
 app: steps 3a and 4a of eight under way. The user, asked whether Galaxy should pause to leave more for the other two: "Nah it's fine".
 
+**20:20 UTC the same day**: nobody was stopped, everything is pushed. The joined copy at `7a526ba4` (Borders' step 8, parts A and B, D9026 and
+D9027; Galaxy's steps 3a and 4a behind its switch): build and type check fine, **2,404 of 2,404 tests**. Still running: Borders' last look at the
+whole (its main session judges), Galaxy's step 3b. The user has been asked twice whether the globe gets the stronger colours, and once whether
+their app is to be updated on Thursday (the join into `main` and a Mac build): no answer yet, so neither is done.
+
 **What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made
 since; the globe `746885f8` (mostly made before the switch, saved after it), `0968c0ca` and on; Map Studio all after
 `bd6fd7f8`; disasters `c6a133f3` and on. Nothing was taken back: a step back to the last save would also lose the
