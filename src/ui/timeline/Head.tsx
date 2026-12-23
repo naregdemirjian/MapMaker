@@ -17,6 +17,7 @@ import { store, useLive, type MenuItem } from '../store.ts';
 import { holderOf } from '../shell/dock.ts';
 import { useRoom } from '../shell/room.ts';
 import { chooseEvent } from './acts.ts';
+import { whoOf } from './columns.ts';
 import { Path } from './Path.tsx';
 
 /** The Story list in front beside the timeline, by chapter: which are shown is chosen there (D575). */
@@ -26,24 +27,24 @@ export const chaptersBeside = (): boolean => { const g = holderOf(store.dockNow(
 export const FilterThere = () => (chaptersBeside() ? null : <GroupFilter />);
 
 const NONE: string[] = [];
-/** The events found by their names, in order of time (none while nothing is looked for). */
-export function useFound(): readonly string[] {
-  const s = useLive(), w = s.world!, find = s.timelineFind.trim(), key = [w.serial, w.tableRevision('event'), w.tableRevision('event_group_member'), s.branch, filterKey()].join('|');
-  return useMemo(() => { if (!find) return NONE; const f = eventFilterSet(); return eventsHere().filter((e) => cmd.eventShown(w, e.id, f) && nameMatches(e.name, find)).map((e) => e.id); },
+/** The events found by their names (`who`: and by who takes part in them), in order of time (none while nothing is looked for). */
+export function useFound(who = false): readonly string[] {
+  const s = useLive(), w = s.world!, find = s.timelineFind.trim(), key = [w.serial, w.tableRevision('event'), w.tableRevision('event_group_member'), who ? w.tableRevision('effect') : '', s.branch, filterKey()].join('|');
+  return useMemo(() => { if (!find) return NONE; const f = eventFilterSet(); return eventsHere().filter((e) => cmd.eventShown(w, e.id, f) && (nameMatches(e.name, find) || (who && nameMatches(whoOf(e, 999), find)))).map((e) => e.id); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [find, key]);
+    [find, key, who]);
 }
 
 /** The box that finds events by their names; `only`: the switch that shows those alone. */
-export function FindEvent({ found, only }: { found: readonly string[]; only?: { on: boolean; set: (on: boolean) => void } }) {
+export function FindEvent({ found, only, list }: { found: readonly string[]; only?: { on: boolean; set: (on: boolean) => void }; /** (D688) The List: only those found have lines. */ list?: boolean }) {
   const s = useLive(), find = s.timelineFind.trim(), [at, setAt] = useState(-1);
   const go = (by: number) => { const i = at < 0 ? (by > 0 ? 0 : found.length - 1) : (at + by + found.length) % found.length; setAt(i); chooseEvent(found[i]); };
   return <>
     <input type="search" className="tl-find" placeholder="Find an event" value={s.timelineFind} onChange={(e) => { store.set({ timelineFind: e.target.value }); setAt(-1); }}
       onKeyDown={(e) => { if (e.key === 'Escape' && s.timelineFind) { e.stopPropagation(); store.set({ timelineFind: '' }); } else if (e.key === 'Enter' && found.length) { e.preventDefault(); go(e.shiftKey ? -1 : 1); } }}
-      title="Matching events stand out; the rest are dimmed. Enter: the next one (Shift+Enter: the one before)" aria-label="Find an event on the timeline" data-testid="timeline-find" />
+      title={list ? 'Only the events found have lines, by name or by who takes part, with what holds them. Enter: the next one (Shift+Enter: the one before)' : 'Matching events stand out; the rest are dimmed. Enter: the next one (Shift+Enter: the one before)'} aria-label="Find an event on the timeline" data-testid="timeline-find" />
     {find && <span className="muted tl-found" data-testid="timeline-found">{found.length ? `${at >= 0 ? `${at + 1} of ` : ''}${found.length}` : 'none'}</span>}
-    {find && only && <button className={`small tl-only ${only.on ? 'on' : ''}`} onClick={() => only.set(!only.on)} aria-pressed={only.on} title="Show only the events found, so they get the room and their names" data-testid="timeline-find-only">Only these</button>}
+    {find && only && !list && <button className={`small tl-only ${only.on ? 'on' : ''}`} onClick={() => only.set(!only.on)} aria-pressed={only.on} title="Show only the events found, so they get the room and their names" data-testid="timeline-find-only">Only these</button>}
   </>;
 }
 
@@ -58,18 +59,20 @@ export function Chips() {
 
 export interface HeadStrip { open: boolean; short: boolean; toggle: () => void }
 /** The ☰: the rare choices. */
-function more(strip: HeadStrip, zoom: (f: number) => void, full: boolean, add: () => void, only: { on: boolean; set: (on: boolean) => void }): MenuItem[] {
+function more(strip: HeadStrip, zoom: (f: number) => void, full: boolean, add: () => void, only: { on: boolean; set: (on: boolean) => void }, as: HeadAs | undefined): MenuItem[] {
   // (What the bar has no room for just now is here.)
   const branches = store.world!.rows('branch').length > 0, bar = document.querySelector('.tl-head.full'), gone = (what: string) => !!bar && ((bar.querySelector(what) as HTMLElement | null)?.offsetWidth ?? 0) < 24;
   const folded: MenuItem[] = [
+    ...(as && gone('.tl-as') ? [{ label: 'As the story', checked: !as.list, testId: 'timeline-as-story-menu', run: () => as.set(false) }, { label: 'As a list', checked: as.list, testId: 'timeline-as-list-menu', run: () => as.set(true) }] : []),
     ...(gone('.tl-new') ? [{ label: 'New event', testId: 'timeline-new-menu', run: add }] : []),
     ...(gone('.tl-find') ? [{ label: 'Find an event…', shortcut: 'Ctrl+F', testId: 'timeline-find-menu', run: () => (bar!.querySelector('.tl-find') as HTMLInputElement).focus() }] : []),
     ...(gone('[data-testid="timeline-zoom-in"]') ? [{ label: 'Closer in', note: 'or the wheel', testId: 'timeline-zoom-in-menu', run: () => zoom(1 / 1.6) }, { label: 'Further out', testId: 'timeline-zoom-out-menu', run: () => zoom(1.6) }] : []),
     ...(gone('[data-testid="timeline-zoom-chosen"]') && store.chosen('event').length ? [{ label: 'The events chosen in view', shortcut: 'F', testId: 'timeline-zoom-chosen-menu', run: () => store.zoomTimelineTo(store.chosen('event')) }] : []),
-    ...(gone('[data-testid="timeline-find-only"]') && store.timelineFind.trim() ? [{ label: 'Show only the events found', checked: only.on, testId: 'timeline-find-only-menu', run: () => only.set(!only.on) }] : []),
+    ...(!as?.list && gone('[data-testid="timeline-find-only"]') && store.timelineFind.trim() ? [{ label: 'Show only the events found', checked: only.on, testId: 'timeline-find-only-menu', run: () => only.set(!only.on) }] : []),
   ];
   return [
     ...folded, ...(folded.length ? ['divider' as const] : []),
+    ...(as?.items() ?? []),
     { label: 'Snap', checked: store.timelineSnap, testId: 'timeline-snap-menu', note: 'to nearby event ends and changes (hold Alt to skip)', run: () => store.set({ timelineSnap: !store.timelineSnap }) },
     { label: 'Move later events too', checked: store.timelineRipple, testId: 'timeline-ripple-menu', note: 'moving an event moves those after it by as much', run: () => store.set({ timelineRipple: !store.timelineRipple }) },
     { heading: 'Colour the events by' },
@@ -83,21 +86,28 @@ function more(strip: HeadStrip, zoom: (f: number) => void, full: boolean, add: (
   ];
 }
 
-export function Head({ full, w, head, views, events, span, found, only, setOnly, add, zoom, strip }: {
+/** (D688) The page's two arrangements, the story or a list; and what the ☰ has for them. */
+export interface HeadAs { list: boolean; set: (list: boolean) => void; items: () => MenuItem[] }
+
+export function Head({ full, w, head, views, events, span, found, only, setOnly, add, zoom, strip, as }: {
   full: boolean; /** Its width. */ w: number; head?: React.ReactNode; views?: React.ReactNode; events: number; span: { from: number; to: number } | null;
   /** The events found by their names, in order of time. */
-  found: readonly string[]; only: boolean; setOnly: (on: boolean) => void; /** A new event, written at the date viewed. */ add: () => void; zoom: (f: number) => void; strip: HeadStrip;
+  found: readonly string[]; only: boolean; setOnly: (on: boolean) => void; /** A new event, written at the date viewed. */ add: () => void; zoom: (f: number) => void; strip: HeadStrip; as?: HeadAs;
 }) {
   const s = useLive(), chosen = s.chosen('event'), bar = useRef<HTMLDivElement>(null);
-  useRoom(bar, w, full ? 10 : 0);
+  useRoom(bar, w, full ? 11 : 0);
   const adding = s.pageNow() !== 'history' && <button className="small tl-new plan-hide" onClick={add} title="A new event at the date viewed, written in its place (Ctrl+E: in a window, with all its boxes); or double-click an empty place" data-testid="timeline-new">+ Event</button>;
-  const finding = <FindEvent found={found} only={{ on: only, set: setOnly }} />;
+  const finding = <FindEvent found={found} only={{ on: only, set: setOnly }} list={as?.list} />;
+  const ways = as && <span className="tl-as"><span className="seg">
+    <button className={`small${as.list ? '' : ' on'}`} aria-pressed={!as.list} onClick={() => as.set(false)} title="A row for each chapter: cards where there is room for them, then names, then marks" data-testid="timeline-as-story">Story</button>
+    <button className={`small${as.list ? ' on' : ''}`} aria-pressed={as.list} onClick={() => as.set(true)} title="A line for each event: its dates and the columns you choose, sorted as you like, changed in place" data-testid="timeline-as-list">List</button>
+  </span></span>;
   const zooming = <span className="seg">
     <button className="small icon-only" onClick={() => zoom(1.6)} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out"><Icon name="minus" /></button>
     <button className="small icon-only" onClick={() => zoom(1 / 1.6)} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in"><Icon name="plus" /></button>
   </span>;
   const toChosen = chosen.length > 0 && <button className="small tl-to-chosen" onClick={() => store.zoomTimelineTo(chosen)} title="The events chosen in view (F)" data-testid="timeline-zoom-chosen">To chosen</button>;
-  const rarer = <button className={`icon-only small plan-hide tl-more ${s.timelineRipple || !s.timelineSnap ? 'lit' : ''}`} onClick={(e) => openMenu(e, more(strip, zoom, full, add, { on: only, set: setOnly }), 'The timeline')} aria-haspopup="menu" title="Rarer choices: snapping, moving later events, the events' colours, the strip of changes" data-testid="timeline-more"><Icon name="menu" /></button>;
+  const rarer = <button className={`icon-only small plan-hide tl-more ${s.timelineRipple || !s.timelineSnap ? 'lit' : ''}`} onClick={(e) => openMenu(e, more(strip, zoom, full, add, { on: only, set: setOnly }, as), 'The timeline')} aria-haspopup="menu" title="Rarer choices: snapping, moving later events, the events' colours, the strip of changes" data-testid="timeline-more"><Icon name="menu" /></button>;
   if (full) return (
     <div className="tl-head full" ref={bar} data-testid="timeline-head" data-looks="">
       <HistoryPlayControls folded />
@@ -107,6 +117,7 @@ export function Head({ full, w, head, views, events, span, found, only, setOnly,
       <Chips />
       {s.timelineRipple && <button className="small on plan-hide" onClick={() => store.set({ timelineRipple: false })} aria-pressed title="Moving an event moves every event after it by as much. Click: no longer" data-testid="timeline-ripple">Moving later events too <Icon name="close" size={12} /></button>}
       <div className="spacer" />
+      {ways}
       {finding}
       {zooming}
       {adding}

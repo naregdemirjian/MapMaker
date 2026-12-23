@@ -132,6 +132,7 @@ export type DialogName =
   | 'label-style'
   | 'link-map'
   | 'merge'
+  | 'move-events'
   | 'new-event'
   | 'new-layer'
   | 'own-body'
@@ -599,6 +600,10 @@ export class AppStore {
   timelineSnap = true;
   /** The timeline shown as tracks, or as the story line (D378); the story line's room between moments (its zoom). */
   timelineView: 'tracks' | 'story' = 'tracks';
+  /** (D688) How the Timeline page has the events: as rows of the story, or a line for each; kept with the project. */
+  timelineAs: 'story' | 'list' = 'story';
+  /** What the lines of its list are in order of: 'date', 'name', or a column (`timeline/columns.ts`). */
+  timelineSort: { by: string; down: boolean } = { by: 'date', down: false };
   /** (D519, storyline-66) Tracks or Story line, chosen on each page apart (Map Studio's stays on Tracks unless switched). */
   timelineViews: Partial<Record<Page, 'tracks' | 'story'>> = {};
   /** (D519, storyline-19) Each story line's zoom (its room between moments), kept with the project's view. */
@@ -1489,7 +1494,7 @@ export class AppStore {
     if (!id) return;
     {
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, libraryBy: this.libraryBy, castLargest: this.castLargest, timeRows: this.timeRows, timeRowsBy: this.timeRowsBy, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: this.isFitted() ? null : { space: this.spaceId, ...this.timeline }, trail: this.trail.keep(), left: (this.home && this.leftOff) || this.whereLeft?.() }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, libraryBy: this.libraryBy, castLargest: this.castLargest, timeRows: this.timeRows, timeRowsBy: this.timeRowsBy, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', timelineAs: this.timelineAs, views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: this.isFitted() ? null : { space: this.spaceId, ...this.timeline }, trail: this.trail.keep(), left: (this.home && this.leftOff) || this.whereLeft?.() }));
       } catch { /* storage may be unavailable */ }
     }
   }
@@ -1504,6 +1509,7 @@ export class AppStore {
     this.chosenBefore = null;
     this.leftOff = null;
     this.timelineView = 'tracks';
+    this.timelineAs = 'story'; this.timelineSort = { by: 'date', down: false };
     this.timelineViews = {};
     this.storySteps = {};
     this.speedChosen = false;
@@ -1518,7 +1524,7 @@ export class AppStore {
     this.collapsed = [];
     this.multi = null; this.also = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { trail?: unknown; left?: unknown; spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; libraryBy?: unknown; timeRows?: unknown; timeRowsBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { timelineAs?: unknown; trail?: unknown; left?: unknown; spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; libraryBy?: unknown; timeRows?: unknown; timeRowsBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
       // (D683: a project never worked in on this computer.)
       if (!v) { this.leftOff = { at: 0 }; return; }
       if (typeof v.branch === 'string') this.useBranch(v.branch);
@@ -1546,6 +1552,7 @@ export class AppStore {
       if (Array.isArray(v.collapsed)) this.collapsed = v.collapsed.filter((k): k is string => typeof k === 'string');
       // (D496) The country or event that was chosen, and the Timeline as Tracks or Story line, come back too.
       if (v.timelineView === 'tracks' || v.timelineView === 'story') this.timelineView = v.timelineView;
+      if (v.timelineAs === 'list') this.timelineAs = 'list';
       if (v.views && typeof v.views === 'object') for (const [k, x] of Object.entries(v.views)) if (x === 'tracks' || x === 'story') this.timelineViews[k as Page] = x;
       { const here = this.timelineViews[this.pageNow()]; if (here) this.timelineView = here; }
       if (v.steps && typeof v.steps === 'object') for (const [k, x] of Object.entries(v.steps)) if (typeof x === 'number' && x > 0 && Number.isFinite(x)) this.storySteps[k] = x;

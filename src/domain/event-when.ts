@@ -37,3 +37,11 @@ export function lastsSays(start: Instant, end: Instant | null): string {
   const years = days / 365.2425;
   return n(years, 'year');
 }
+
+/** A length as it is typed ("35 days", "3 months", "2 y"): how many of which. Null: not understood. */
+export function readLasts(text: string): { n: number; unit: 'day' | 'month' | 'year' } | null {
+  const m = /^\s*(\d+)\s*(d|days?|w|weeks?|mo|months?|y|yrs?|years?)\.?\s*$/i.exec(text), n = m ? Number(m[1]) : 0;
+  if (!m || !(n > 0) || n > 1e9) return null;
+  const u = m[2][0].toLowerCase();
+  return u === 'w' ? { n: n * 7, unit: 'day' } : { n, unit: u === 'd' ? 'day' : u === 'm' ? 'month' : 'year' };
+}

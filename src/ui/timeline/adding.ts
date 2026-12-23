@@ -84,7 +84,7 @@ const MOST = 300;
 /** Several lines pasted, each an event, in one step; those from a spreadsheet by its columns: the name, from, to. */
 export function addLines(text: string, into: Into): string[] | null {
   const rows = text.split(/\r?\n/).map((l) => l.split('\t').map((c) => c.trim())).filter((r) => r.some(Boolean));
-  if (rows.length > MOST) { store.toast(`Those are ${rows.length.toLocaleString('en')} lines: as a list in a file (CSV) they can be read all at once, in the Table’s ☰.`, 'refusal'); return null; }
+  if (rows.length > MOST) { store.toast(`Those are ${rows.length.toLocaleString('en')} lines: as a list in a file (CSV) they can be read all at once, in the timeline’s ☰.`, 'refusal'); return null; }
   const list: Typed[] = [];
   let near = dayViewed(), undated = 0;
   for (const [i, r] of rows.entries()) {

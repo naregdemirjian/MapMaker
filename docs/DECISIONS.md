@@ -61,6 +61,42 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D688. The timeline's List: the Outline and the Table in one (stage 6 of the timeline, first part)
+
+**Files of other areas touched:** the Timeline page's (`src/ui/timeline/`), the Window menu, the pages' arrangements.
+- **Why.** Stage 6 of the plan (D659, part 3): two arrangements of one page, Story and List, instead of four tabs. The
+  Table and the Outline had each a page to themselves with no years, half their columns empty, and a chosen event left
+  the timeline behind.
+- **What it is.** Beside "Find an event" a switch: **Story | List**. As a list, each event is a line: its name under the
+  small map, then the columns, then its bar on the same ruler, with the periods and the date line through all of it.
+  Chapters are headings with their years and "15 of 20 drawn"; a heading stays at the top while its lines pass. Parts
+  stand in under what holds them. Folding is the same as the old tabs' (the same keys: what was folded stays folded).
+- **Choosing and changing.** A click chooses (Ctrl adds, Shift takes the run) and goes to the date; a double-click on a
+  name, When, Starts, Ends or Lasts changes it there ("1 Nov to 6 Dec 1240", "35 days"; up and down a day, with Shift a
+  month, with Alt a year); type, chapters and status open their menu. The arrows go from line to line, right opens, left
+  folds. Bars are dragged in time as in the Story; onto another chapter's lines, into that chapter.
+- **Columns**: When, Lasts, Drawn at first; Starts, Ends, Changes, Type, Chapters, Who takes part, Status and Shots by
+  choice; moved and taken away by a right click on their names; a click sorts by one (each chapter's lines in that
+  order). Two edges are dragged: the names' and the columns'.
+- **Move by…** (new): the events chosen, days, months or years, later or earlier, from any event's menu, the page of
+  several chosen and the timeline's menu. Lists in and out (CSV) are in the timeline's menu in both arrangements.
+- **The two tabs are gone**, and "Timeline as a list" stands in the Window menu. An arrangement kept with them opens
+  without them. Nothing they did is lost: each ability was looked up in their files and in the steps of the long test,
+  which now walk the same way through the List.
+- **Found by looking, and mended.** The heading "Unsorted" said "all drawn" whatever was in it: events in no chapter
+  were never counted (since D679, in the Story list's hints too). An empty box hung over "Add an event" in narrow rooms
+  (since D686). "Move by…" stayed open after moving (a command that gives nothing back was read as refused). As a list
+  the bar over the timeline ran past its end in narrow windows (it was measured by the years' width, not its own).
+- **Measured** on the large test project (1,000 events, 30 chapters), ms: a day later 32, a year 52, an event chosen 52,
+  sorted by another column 43, a chapter folded 23, from Story to List and back 37; pictures a second: the date dragged
+  41, slid along 61, down the lines 59, zoomed 60.
+- **Checked:** type check; 1,963 ordinary tests; seven new ones of the lines (`test/timeline-list.test.ts`), one of old
+  arrangements; the long test's steps of the Table, the Outline and the pages' arrangements; five scripts in the test
+  browser (choosing, changing, sorting, folding, dragging, finding, Plan, CSV) with no event, 7, 116 and 1,000 events,
+  at 1,916, 1,277 and 1,000 pixels.
+- **To come** (D689 on): writing it like an outline (Enter, Tab), parts by choice, events with no date yet; groups with
+  totals, many changed at once.
+
 ### D687. Periods: a stretch of time with a name and a colour (23 December 2026)
 
 **Files of other areas touched:** the Timeline page (`src/ui/timeline/`), `src/ui/components/HistoryTime.tsx` and `src/ui/time/`, the Story list, Find (its "When"), the diary's and Find's kinds, `src/domain/commands.ts` (deleting events or a timeline lets go of the periods that followed them), `src/ui/shell/Bars.tsx` (the name beside the date).
