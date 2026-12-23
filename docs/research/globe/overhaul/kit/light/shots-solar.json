@@ -1,0 +1,8 @@
+[
+ {"name":"mars","world":"mars","time":"2026-06-21T12:00:00Z","preset":"photo","W":1000,"H":900},
+ {"name":"jupiter","world":"jupiter","time":"2026-06-21T12:00:00Z","preset":"photo","W":1000,"H":900},
+ {"name":"saturn","world":"saturn","time":"2026-06-21T12:00:00Z","preset":"photo","W":1000,"H":900},
+ {"name":"venus","world":"venus","time":"2026-06-21T12:00:00Z","preset":"photo","W":1000,"H":900},
+ {"name":"mercury","world":"mercury","time":"2026-06-21T12:00:00Z","preset":"photo","W":1000,"H":900},
+ {"name":"neptune","world":"neptune","time":"2026-06-21T12:00:00Z","preset":"photo","W":1000,"H":900}
+]

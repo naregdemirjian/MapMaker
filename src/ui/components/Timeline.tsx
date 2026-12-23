@@ -225,7 +225,7 @@ export function HistoryPlayControls({ folded }: { folded?: boolean } = {}) {
     s.set({ historyPlay: { ...p, on: !p.on, ...(fit ? { yearsPerSecond: fit } : {}) } });
     if (p.on) s.setTime(s.time);
   };
-  const play = <button className={p.on ? 'on small' : 'small'} onClick={toggle} title={p.on ? 'Pause (Space)' : 'Play history from the date viewed (Space)'} data-testid="history-play">{/* (D551, views-30) Under the globe's own clock, said apart. */}<Icon name={p.on ? 'pause' : 'play'} size={12} /> {p.on ? 'Pause' : s.globeShown() ? 'Play history' : 'Play'}</button>;
+  const play = <button className={p.on ? 'on small' : 'small'} onClick={toggle} title={p.on ? 'Pause (Space)' : 'Play history from the date viewed (Space)'} data-testid="history-play">{/* (D551, views-30) Under the globe's own clock, said apart. */}<Icon name={p.on ? 'pause' : 'play'} size={12} /><span className="play-word"> {p.on ? 'Pause' : s.globeShown() ? 'Play history' : 'Play'}</span></button>;
   // (D537, history-27) In History's Time bar the speed and the loop wait in a small ▾ beside Play.
   if (folded) {
     const fit = fitSpeed, i = fit ? HISTORY_SPEEDS.findIndex((x) => x.yps === fit) : -1;

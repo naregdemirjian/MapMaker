@@ -61,6 +61,28 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D687. Periods: a stretch of time with a name and a colour (23 December 2026)
+
+**Files of other areas touched:** the Timeline page (`src/ui/timeline/`), `src/ui/components/HistoryTime.tsx` and `src/ui/time/`, the Story list, Find (its "When"), the diary's and Find's kinds, `src/domain/commands.ts` (deleting events or a timeline lets go of the periods that followed them), `src/ui/shell/Bars.tsx` (the name beside the date).
+
+**Why.** The user (D658): "I just want to create a period of time from 2030-2040 and label it "world war 3" and just want to colour code it as red. It doesn't change anything but now we get a small label at the top and the top has a red line", with lines dividing it from its neighbours and the background coloured "maybe", and "even be only applied to groups".
+
+**What.**
+- **Drawn along the top** of the Timeline page, or of History's timeline; or typed ("World War 3, 2030–2040") by "+", the menus, or from events chosen (then it follows their dates). A small box beside it: name, dates, colour, line thin or thick, lines at its ends (none, solid, dashed), a colour behind the events (none, light, strong), on every chapter or only some, on History's timeline too, its name beside the date. One step to undo.
+- **An end is pulled, the whole is dragged**; where two meet, both go with their border (Alt: only the one). It catches other periods' ends, events and the years named; Alt: nothing. It changes nothing else in the project.
+- **Rows the user names** (reigns, wars, ages), shown or hidden as a whole; those that overlap stand under one another; the map's own calendar's eras as a row in one step.
+- **A page of its own**: its events by chapter, what changed hands in it, notes, Zoom to it, Play it, Make a shot of it. In the Story list, under Find's "When", in the whole story's strip and in Plan (there the band is the date).
+
+**Kept** as `meta` rows (`period:<id>`, `period-rows`): no new file format; an older app leaves them alone.
+
+**Choices.** For the whole project, in every timeline of it; made while in a chapter, it is on that chapter. An end typed as a year is its first day, so 2030–2040 and 2040–2045 touch. No lines and no colour behind the events until they are asked for.
+
+**Measured** with 1,000 events: the Timeline page and History as quick as before; with 66 periods in three rows a step of the date costs some 5 ms more in History.
+
+**Found on the way and mended.** Two from the control room's look at D686: an empty project's box had no cursor when the page was opened by a click; the script for pictures waited four minutes. Three of D685, all mine: **History's timeline had no line for the date, and the Story line's chart filled only the top third of its page** (two style rules had gone with the old page's); the bar over the timeline ran past its end when the right column was open: it now measures itself and leaves out what is needed least (`src/ui/shell/room.ts`), which its ☰ then has.
+
+**Checked.** Type check, all 1,956 ordinary tests; scripts in the app on projects of no, 7, 116 and 1,000 events and in a calendar of one's own, at 1,000 × 640, 1,277 × 745 and 1,916 × 1,118 and the bar at every width between; Plan; the low panel; a new step of the long test. **Left without periods:** a star map's own timeline, History's one-line strip. **Next:** a column and a grouping by period in the List (6), a story line's sections from a row of periods (7).
+
 ### D686. Adding is typing: an event in one line, and its boxes where it stands (23 December 2026)
 
 **Files of other areas touched:** the Timeline page (`src/ui/timeline/`, the timeline area's, idle), `src/ui/components/HistoryTime.tsx`, the New event window, `src/domain/commands.ts` (`createEvent`, new `createEvents`).

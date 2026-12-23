@@ -35,7 +35,7 @@ export function layBand(lanes: readonly PeriodLane[], v: { w: number; start: num
       const a = x(p.start), b = x(p.end), next = l.list[i + 1], until = Math.min(next ? x(next.start) : Infinity, w);
       if (b < -GAP || a > w + GAP) return;
       // (Its name begins where it does, or at the edge of the view while that is further on; it may run past the end into empty time.)
-      const dots = v.colours(p).slice(0, 3), at = Math.max(a, 0) + EDGE + dots.length * DOT, name = periodName(p, cal), says = p.named ? fitName(name, until - at - GAP / 2, size.font, 600) : '';
+      const dots = v.colours(p).slice(0, 3), at = Math.max(a, 0) + EDGE + dots.length * DOT, name = periodName(p, cal), says = p.named ? fitName(name, until - at - GAP / 2, size.font, 600, 3) : '';
       list.push({ p, lane, a, b, says, at, w: says ? nameWidth(says, size.font, 600) : 0, dots: says ? dots : [] });
       free = Math.min(free, Math.max(0, a));
     });
