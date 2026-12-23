@@ -1,6 +1,7 @@
 import { TILES_MISSING } from '../terrain/missing.ts';
 import { removeItems } from './story-state.ts';
 import { CalendarDialog } from './components/CalendarDialog.tsx';
+import { MoveEventsDialog } from './components/MoveEvents.tsx';
 import { StatisticsDialog } from './components/StatisticsDialog.tsx';
 import { FlatSendDialog } from './components/FlatSend.tsx';
 import { FlatBringInDialog } from './components/FlatBringIn.tsx';
@@ -366,7 +367,7 @@ export function App() {
         const dn = page === 'looks' ? drawingNow() : null;
         if (dn) { e.preventDefault(); store.removeDrawing(dn.owner, dn.drawing.id); return; }
         // (On the story line, D379: the thing placed that is chosen. Only while the story line is what is seen and
-        // nothing was chosen since, D497: before, Delete on another page, or after choosing an event in the Table,
+        // nothing was chosen since, D497: before, Delete on another page, or after choosing an event in the list,
         // removed the note chosen earlier, out of sight, and left what was chosen.)
         const ents = store.chosen('entity'), evs = store.chosen('event'), chs = store.chosen('change'), shapes = store.chosen('feature');
         const story = page === 'timeline' && store.timelineView === 'story' && !store.selection && !store.multi;
@@ -440,6 +441,7 @@ export function App() {
       {s.dialog === 'show' && <ShowDialog />}
       {s.dialog === 'sea-level' && <SeaLevelDialog />}
       {s.dialog === 'calendar' && <CalendarDialog />}
+      {s.dialog === 'move-events' && <MoveEventsDialog />}
       {s.dialog === 'statistics' && <StatisticsDialog />}
       {s.dialog === 'flat-send' && <FlatSendDialog />}
       {s.dialog === 'flat-bring' && <FlatBringInDialog />}

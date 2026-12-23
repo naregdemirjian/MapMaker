@@ -66,8 +66,9 @@ export const PANELS: PanelInfo[] = [
   { id: 'properties', title: 'Properties', pages: EVERY, hint: 'What is selected (with nothing selected, the map)' },
   { id: 'looks', title: 'Looks', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'How the chosen thing is drawn: colour, borders, label (Ctrl+D)', minW: 200 },
   { id: 'effects', title: 'Effects', pages: ['history', 'timeline', 'looks', 'shots'], hint: 'The effects of what is chosen; with nothing chosen all of them, to drag onto something on the map or in the lists', minW: 170 },
-  { id: 'timeline', title: 'Timeline', pages: WORLD, hint: 'The date viewed, playing history, and the events on their tracks' },
-  // (D607, timeline-136) The story line a tab of its own beside Timeline, Table and Outline (before, a switch inside the Timeline tab).
+  // (D688) Its events as the story or as a list: the Table and the Outline of before.
+  { id: 'timeline', title: 'Timeline', pages: WORLD, hint: 'The date viewed, playing history, and the events, as the story or as a list' },
+  // (D607, timeline-136) The story line a tab of its own beside Timeline (before, a switch inside the Timeline tab).
   { id: 'story-line', title: 'Story line', pages: WORLD, hint: 'The events as stops on a line that splits where things happen at once' },
   // (History's compact time bar, D244: the full timeline is the Timeline studio's, and opened here from the Window menu.)
   // (D530, mapstudio-1, shell-27) Map Studio has the same slim line of time: the ground needs only the date.
@@ -77,9 +78,7 @@ export const PANELS: PanelInfo[] = [
   { id: 'branches', title: 'Branches', pages: ['timeline'], hint: 'Branches, alternative timelines that split off at a date: view, make, edit, delete', minW: 200 },
   { id: 'statistics', title: 'Statistics', pages: ['timeline'], hint: 'Numbers that change over time (people, armies…), shown as counters in shots', minW: 200 },
   { id: 'calendar', title: 'Calendar', pages: ['timeline'], hint: 'This map\'s calendar: the Gregorian, or your own months and eras', minW: 240 },
-  { id: 'event-outline', title: 'Outline', pages: ['timeline'], hint: 'Events as an outline, each inside the longer one holding it', minW: 280 },
   { id: 'story-design', title: 'Story line design', pages: WORLD, hint: 'The story line\'s look, and what is placed on it', minW: 260 },
-  { id: 'event-table', title: 'Table', pages: ['timeline'], hint: 'Events as a table: edit in place; bring in or save a list for a spreadsheet', minW: 320 },
   // (The Looks studio's own, D248.)
   { id: 'library', title: 'Library', pages: ['looks'], hint: 'The whole map\'s looks, and your own with names: how many wear each', minW: 200 },
   { id: 'parts', title: 'Parts', pages: ['looks'], hint: 'The thing\'s parts as drawn; choose one to edit it in Looks', minW: 200 },
@@ -198,23 +197,23 @@ const shotsDock = (effects = false, lists = organiser('shots')): DockLayout => (
 const looksRightD533 = () => split('col', [stack(['parts'], 210), stack(['looks']), stack(['effects'])], 380);
 
 function timelineDock(after: PanelId[] = []): DockLayout {
-  return { root: split('row', [{ ...organiser('story', 300, [], after), folded: true }, stack(['timeline', 'story-line', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 360, 'properties')]), floats: [] };
+  return { root: split('row', [{ ...organiser('story', 300, [], after), folded: true }, stack(['timeline', 'story-line']), stack(['properties', 'looks', 'story-design'], 360, 'properties')]), floats: [] };
 }
 /** Its first arrangement before the map stood in the timeline's corner (D674). */
 function timelineDockD674(after: PanelId[] = []): DockLayout {
   // (D674, D659) The small map in the corner is a small one: it follows the date, no more; the story has the column.
-  return { root: split('row', [split('col', [stack([VIEWER], 196), organiser('story', 0, [], after)], 300), stack(['timeline', 'story-line', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };
+  return { root: split('row', [split('col', [stack([VIEWER], 196), organiser('story', 0, [], after)], 300), stack(['timeline', 'story-line']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };
 }
 /** The Timeline page's first arrangement before the five lists (D553). */
 function timelineDockD553(own: PanelId[]): DockLayout {
   // (D518, timeline-28) Properties has the whole right column, Looks and Story line design one tab away beside it;
   // (timeline-95) the small map taller, nearer the Earth's shape, over the Chapters tab; (shell-10, D553) a share of the
   // column's height (half), not a fixed strip, and the column a little wider.
-  return { root: split('row', [split('col', [stack([VIEWER], 0), stack(own, 0, 'groups')], 320), stack(['timeline', 'story-line', 'event-table', 'event-outline']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };
+  return { root: split('row', [split('col', [stack([VIEWER], 0), stack(own, 0, 'groups')], 320), stack(['timeline', 'story-line']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };
 }
 /** The Timeline page's arrangement before D518: Properties over Looks and Story line design. */
 function timelineDockD501(own: PanelId[]): DockLayout {
-  return { root: split('row', [split('col', [stack([VIEWER], 200), stack(own, 0, 'groups')], 290), stack(['timeline', 'event-table', 'event-outline']), split('col', [stack(['properties']), stack(['looks', 'story-design'])], 320)]), floats: [] };
+  return { root: split('row', [split('col', [stack([VIEWER], 200), stack(own, 0, 'groups')], 290), stack(['timeline']), split('col', [stack(['properties']), stack(['looks', 'story-design'])], 320)]), floats: [] };
 }
 
 /** (D677) From this height on the time bar is History's timeline, lower a line of time: a strip as high as in the other rooms. */

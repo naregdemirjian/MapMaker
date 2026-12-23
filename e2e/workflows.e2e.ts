@@ -7465,9 +7465,9 @@ try {
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     assert.equal(await store('s.pageNow()'), 'timeline');
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
-    const small = await box('.tl-corner'), room = await box('[data-testid="dock-stack-timeline-story-line-event-table-event-outline"]');
+    const small = await box('.tl-corner'), room = await box('[data-testid="dock-stack-timeline-story-line"]');
     assert.ok(small.height <= 160 && small.width <= 300, 'the map very small, in the corner (D656)');
-    assert.ok(room.width > page.viewportSize()!.width - 60, `the timeline (with the story line, D607, and the table, D242) takes the room: ${room.width}`);
+    assert.ok(room.width > page.viewportSize()!.width - 60, `the timeline (with the story line, D607) takes the room: ${room.width}`);
     assert.equal(await page.locator('.dock-stack.aside').count(), 0, 'no column beside it until something is chosen');
     assert.equal(await page.getByTestId('tool-strip').count(), 0);
     assert.equal(await page.getByTestId('options-bar').count(), 0);
@@ -8259,7 +8259,7 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
 
-  await h.step('The table of events (D242): a list read from a file, planned under its group; a name and a date changed in place; two events moved together; the table written as a file; undone', async () => {
+  await h.step('The timeline as a list (D242, D688): a list read from a file, planned under its chapter; a name and dates changed in place; its columns; two events moved together; the list written as a file; undone', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
     await page.getByTestId('studio-history').click();
@@ -8267,44 +8267,70 @@ try {
     const before = await steps();
     await page.getByTestId('studio-timeline').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
-    await page.getByTestId('dock-tab-event-table').click();
-    await page.getByTestId('event-table').waitFor();
+    await page.getByTestId('timeline-as-list').click();
+    await page.getByTestId('timeline-list').waitFor();
+    const line = (name: string) => page.getByTestId(`line-${name}`), cell = (name: string, col: string) => line(name).locator(`[data-col="${col}"]`);
+    const column = async (id: string) => { await page.getByTestId('list-columns').click(); await page.getByTestId(`list-column-${id}`).click(); };
     const evOf = (name: string) => store(`(() => { const e = s.world.all('event').find((x) => x.name === ${JSON.stringify(name)}); return e ? { start: e.start_day, end: e.end_day, id: e.id } : null; })()`) as Promise<{ start: number; end: number | null; id: string } | null>;
     const day = (text: string) => page.evaluate((t) => (window as any).__mapmaker.bench.gregorian.parse(t).instant.day, text) as Promise<number>;
     // A list of two events read from a CSV file: planned (nothing drawn), the first under a group made for it.
-    await page.getByTestId('et-import').setInputFiles({ name: 'story.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,Starts,Ends,Type,Groups\nSiege of Sel,1350,1351,,Campaigns\nTreaty of Sel,1 June 1356,24 June 1356,,\n') });
+    await page.getByTestId('timeline-import-file').setInputFiles({ name: 'story.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,Starts,Ends,Type,Groups\nSiege of Sel,1350,1351,,Campaigns\nTreaty of Sel,1 June 1356,24 June 1356,,\n') });
     await h.saved();
-    await page.getByTestId('et-row-Siege of Sel').waitFor();
-    await page.getByTestId('et-chapter-Campaigns').waitFor();
-    assert.match((await page.getByTestId('et-row-Treaty of Sel').textContent())!, /to draw/, 'planned: nothing drawn yet');
+    // (Looked for by name: only these have lines.)
+    await page.getByTestId('timeline-find').fill('of Sel');
+    await line('Siege of Sel').waitFor();
+    await page.getByTestId('list-chapter-Campaigns').waitFor();
+    assert.match((await line('Treaty of Sel').textContent())!, /to draw/, 'planned: nothing drawn yet');
+    assert.match((await line('Treaty of Sel').textContent())!, /1 – 24 Jun 1356.*3 weeks/, 'when, and how long');
     assert.equal((await evOf('Treaty of Sel'))!.end, await day('24 June 1356'));
     // A name changed in place, then its start.
-    await page.getByTestId('et-row-Treaty of Sel').locator('td.et-name').dblclick();
-    await page.getByTestId('et-edit-name').fill('Peace of Sel');
-    await page.getByTestId('et-edit-name').press('Enter');
+    await cell('Treaty of Sel', 'name').dblclick();
+    await page.getByTestId('list-edit-name').fill('Peace of Sel');
+    await page.getByTestId('list-edit-name').press('Enter');
     await h.saved();
-    await page.getByTestId('et-row-Peace of Sel').locator('td.et-date').first().dblclick();
-    await page.getByTestId('et-edit-start').fill('2 June 1356');
-    await page.getByTestId('et-edit-start').press('Enter');
+    // (In a column of its own, one of those chosen by hand.)
+    await column('start'); await column('changes');
+    await cell('Peace of Sel', 'start').dblclick();
+    await page.getByTestId('list-edit-start').fill('2 June 1356');
+    await page.getByTestId('list-edit-start').press('Enter');
     await h.saved();
     assert.equal((await evOf('Peace of Sel'))!.start, await day('2 June 1356'));
-    await h.screenshot('event-table');
-    // The two chosen (a click, then Ctrl+click) and moved ten years later together, each keeping its length.
-    // (A click on the Groups cell puts the event in groups since D523, timeline-146: the Changes cell is clicked.)
-    await page.getByTestId('et-row-Siege of Sel').locator('td.et-changes').click();
-    await page.getByTestId('et-row-Peace of Sel').locator('td.et-changes').click({ modifiers: ['Control'] });
-    assert.equal(((await store('s.chosen("event")')) as string[]).length, 2);
-    await page.getByTestId('et-shift').click();
-    await page.getByTestId('et-shift-n').fill('10');
-    await page.getByTestId('et-shift-apply').click();
+    assert.equal((await evOf('Peace of Sel'))!.end, await day('24 June 1356'), 'its end stays');
+    // Both dates written in one: and as they were.
+    await cell('Peace of Sel', 'when').dblclick();
+    await page.getByTestId('list-edit-when').fill('5 to 9 June 1356');
+    await page.getByTestId('list-edit-when').press('Enter');
     await h.saved();
+    assert.deepEqual([(await evOf('Peace of Sel'))!.start, (await evOf('Peace of Sel'))!.end], [await day('5 June 1356'), await day('9 June 1356')]);
+    await page.getByTestId('undo').click(); await h.saved();
+    assert.equal((await evOf('Peace of Sel'))!.start, await day('2 June 1356'));
+    await h.screenshot('timeline-list');
+    // Sorted by its name's column, and by date again.
+    const order = () => page.locator('.tl-line:not(.head) .tl-line-word').allInnerTexts();
+    assert.deepEqual((await order()).filter((n) => / of Sel$/.test(n)).length, 2);
+    await page.getByTestId('list-sort-lasts').click();
+    assert.match(await page.getByTestId('list-sorted').innerText(), /^sorted by lasts/);
+    await page.getByTestId('list-sort-when').click();
+    assert.match(await page.getByTestId('list-sorted').innerText(), /^sorted by date/);
+    await column('start');
+    // The two chosen (a click, then Ctrl+click) and moved ten years later together, each keeping its length.
+    await cell('Siege of Sel', 'changes').click();
+    await cell('Peace of Sel', 'changes').click({ modifiers: ['Control'] });
+    assert.equal(((await store('s.chosen("event")')) as string[]).length, 2);
+    await line('Peace of Sel').click({ button: 'right', position: { x: 60, y: 12 } });
+    await page.getByTestId('menu-move-events').click();
+    await page.getByTestId('move-n').fill('10');
+    await page.getByTestId('move-apply').click();
+    await page.getByTestId('move-events').waitFor({ state: 'detached' });
+    await h.saved();
+    await column('changes');
     assert.equal((await evOf('Siege of Sel'))!.start, await day('1360'));
     assert.equal((await evOf('Siege of Sel'))!.end, await day('1361'));
     assert.equal((await evOf('Peace of Sel'))!.end, await day('24 June 1366'));
-    // The table written as a CSV file: read back, it holds them.
+    // The list written as a CSV file: read back, it holds them.
     await page.evaluate(() => { const w = window as any; w.__urlOf = URL.createObjectURL; URL.createObjectURL = (b: Blob) => { w.__lastBlob = b; return w.__urlOf(b); }; });
-    await page.getByTestId('et-more').click(); // (D524, timeline-129) behind the Table's ☰
-    await page.getByTestId('et-export').click();
+    await page.getByTestId('timeline-more').click();
+    await page.getByTestId('timeline-export').click();
     const csv = await page.evaluate(async () => { const w = window as any; URL.createObjectURL = w.__urlOf; return (await w.__lastBlob.text()) as string; });
     assert.match(csv, /^Name,Starts,Ends,Type,Chapters\n/);
     assert.match(csv, /\nPeace of Sel,2 June 1366,24 June 1366,/);
@@ -8313,8 +8339,10 @@ try {
     for (let i = 0; i < 20 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await steps(), before);
     assert.equal(await evOf('Siege of Sel'), null);
-    assert.equal(await page.getByTestId('et-row-Siege of Sel').count(), 0);
-    await page.getByTestId('dock-tab-timeline').click();
+    assert.equal(await line('Siege of Sel').count(), 0);
+    await page.getByTestId('timeline-find').fill('');
+    await page.getByTestId('timeline-as-story').click();
+    await page.getByTestId('timeline-list').waitFor({ state: 'detached' });
     await page.getByTestId('studio-history').click();
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
     await page.evaluate(() => (window as any).__mapmaker.allLists());
@@ -8984,7 +9012,7 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
 
-  await h.step('The outline of events (D247): a tab beside the timeline and the table; each event under the longer one holding it; folded and opened; the arrow keys; renamed in place; filtered; undone', async () => {
+  await h.step('The list as an outline (D247, D688): each event under the longer one holding it; folded and opened; the arrow keys; renamed in place; looked through; undone', async () => {
     const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
     await page.getByTestId('studio-history').click();
@@ -9004,22 +9032,26 @@ try {
     await h.saved();
     await page.getByTestId('studio-timeline').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
-    await page.getByTestId('dock-tab-event-outline').click();
-    const ol = page.getByTestId('outline');
+    await page.getByTestId('timeline-as-list').click();
+    const ol = page.getByTestId('timeline-list');
     await ol.waitFor();
-    const rows = () => ol.locator('.ol-row').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-depth')}:${e.querySelector('.ol-name')?.textContent ?? ''}`));
+    // (One chosen from elsewhere is brought into sight; its chapter's lines with it.)
+    for (const name of ['Treaty of the Fords', 'War of the Fords']) await page.evaluate((n) => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'event', id: s.world.all('event').find((e: { name: string }) => e.name === n).id }, multi: null }); }, name);
+    await page.getByTestId('line-War of the Fords').waitFor();
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
+    const rows = () => ol.locator('.tl-line:not(.head)').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-depth')}:${e.querySelector('.tl-line-word')?.textContent ?? ''}`));
     // (Its own events only, by name: other chapters may hold events of like names.)
     const mine = new Set(['War of the Fords', 'The northern campaign', 'Battle of the Fords', 'Siege of Sel', 'Siege of Sel castle', 'Treaty of the Fords']);
     const wars = async () => (await rows()).filter((r) => mine.has(r.slice(r.indexOf(':') + 1)));
     assert.deepEqual(await wars(), ['0:War of the Fords', '1:The northern campaign', '2:Battle of the Fords', '1:Siege of Sel', '0:Treaty of the Fords']);
-    await page.getByTestId('ol-chapter-Fords chapter').waitFor();
+    await page.getByTestId('list-chapter-Fords chapter').waitFor();
     await h.screenshot('timeline-outline');
     // Folded: what it holds is hidden, and counted.
-    await page.getByTestId('ol-twisty-War of the Fords').click();
+    await page.getByTestId('list-fold-War of the Fords').click();
     assert.deepEqual(await wars(), ['0:War of the Fords', '0:Treaty of the Fords']);
-    assert.equal(await page.getByTestId('ol-held-War of the Fords').innerText(), '3 within');
+    assert.equal(await page.getByTestId('list-held-War of the Fords').innerText(), '3 within');
     // A row chosen: the event selected, the date at its start; the arrow keys go along and open.
-    await page.getByTestId('ol-row-Treaty of the Fords').click();
+    await page.getByTestId('line-Treaty of the Fords').click({ position: { x: 120, y: 12 } });
     const id = (name: string) => store(`s.world.all('event').find((e) => e.name === ${JSON.stringify(name)}).id`);
     assert.deepEqual(await store('s.selection'), { kind: 'event', id: await id('Treaty of the Fords') });
     assert.equal(await store('s.time.day'), await store(`s.world.get('event', s.selection.id).start_day`));
@@ -9035,29 +9067,30 @@ try {
     assert.deepEqual(await store('s.selection'), { kind: 'event', id: await id('War of the Fords') }, 'up to what holds it');
     // Ctrl+click chooses another as well.
     await page.keyboard.down('Control');
-    await page.getByTestId('ol-row-Treaty of the Fords').click();
+    await page.getByTestId('line-Treaty of the Fords').click({ position: { x: 120, y: 12 } });
     await page.keyboard.up('Control');
     assert.equal(((await store(`s.chosen('event')`)) as string[]).length, 2);
     // Renamed in place, one undo step.
-    await page.getByTestId('ol-row-Siege of Sel').dblclick();
-    await page.getByTestId('ol-rename').fill('Siege of Sel castle');
-    await page.getByTestId('ol-rename').press('Enter');
+    await page.getByTestId('line-Siege of Sel').locator('[data-col="name"]').dblclick();
+    await page.getByTestId('list-edit-name').fill('Siege of Sel castle');
+    await page.getByTestId('list-edit-name').press('Enter');
     await h.saved();
-    await page.getByTestId('ol-row-Siege of Sel castle').waitFor();
+    await page.getByTestId('line-Siege of Sel castle').waitFor();
     // Filtered: the battle, with what holds it, opened.
-    await page.getByTestId('ol-filter').fill('Battle');
+    await page.getByTestId('timeline-find').fill('Battle');
     assert.deepEqual(await wars(), ['0:War of the Fords', '1:The northern campaign', '2:Battle of the Fords']);
-    await page.getByTestId('ol-filter').press('Escape');
+    await page.getByTestId('timeline-find').press('Escape');
     // Fold all, open all.
-    await page.getByTestId('ol-fold-all').click();
+    await page.getByTestId('timeline-more').click(); await page.getByTestId('list-fold-events').click();
     assert.deepEqual(await wars(), ['0:War of the Fords', '0:Treaty of the Fords']);
-    await page.getByTestId('ol-open-all').click();
+    await page.getByTestId('timeline-more').click(); await page.getByTestId('list-open-all').click();
     assert.equal((await wars()).length, 5);
     // Undone, step by step.
     for (let i = 0; i < 10 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await steps(), before);
     assert.equal(await store(`s.world.all('event').filter((e) => /Fords|Siege of Sel/.test(e.name)).length`), 0);
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
+    await page.getByTestId('timeline-as-story').click();
     await page.getByTestId('studio-history').click();
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });

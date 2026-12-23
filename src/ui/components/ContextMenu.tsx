@@ -233,6 +233,8 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
   if (evs.length === 1 && store.pageNow() === 'history') items.push({ label: 'Show on the map', testId: 'menu-event-show', run: () => showOnMap('event', evs[0].id) });
   // (D521, timeline-54) The chosen brought into view on the timeline.
   items.push({ label: evs.length === 1 ? 'Zoom to it' : 'Zoom to them', shortcut: 'F', testId: 'menu-zoom-chosen', run: () => store.zoomTimelineTo(evs.map((e) => e.id)) });
+  // (D242, D688) So many days, months or years later or earlier, together. (The window moves what is chosen.)
+  items.push({ label: 'Move by…', note: 'days, months or years', testId: 'menu-move-events', run: () => store.set({ ...(evs.every((e) => store.chosen('event').includes(e.id)) ? {} : { selection: { kind: 'event', id: evs[0].id }, multi: evs.length > 1 ? { kind: 'event', ids: evs.map((e) => e.id) } : null }), dialog: 'move-events' }) });
   items.push(keyItem(evs.map((e) => e.id)), statusItem('event', evs.map((e) => e.id)));
   // (D521, timeline-69) The chapters ticked where the events are in them: a click adds or takes out.
   items.push(...groupItems(w, evs.map((e) => e.id)));

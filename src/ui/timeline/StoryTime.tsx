@@ -630,10 +630,11 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
         { label: 'Fold every chapter', disabled: !listed.folds.chapters.length, testId: 'list-fold-chapters', run: foldAll(listed.folds.chapters) },
         { label: 'Fold what is inside events', disabled: !listed.folds.events.length, testId: 'list-fold-events', run: foldAll(listed.folds.events) },
         { label: 'Columns…', testId: 'list-columns-menu', run: () => openHere(columnItems, 'Columns') },
+        { label: 'Move the events chosen by…', disabled: !chosen.length, testId: 'list-move', run: () => store.set({ dialog: 'move-events' }) },
         'divider' as const,
       ] : []),
       ...(full ? [
-        { label: 'Bring in events from a list (CSV)…', note: 'a spreadsheet’s names and dates', testId: 'timeline-import', run: () => file.current?.click() },
+        { label: 'Bring in events from a list (CSV)…', testId: 'timeline-import', run: () => file.current?.click() },
         { label: 'Save the events as a list (CSV)', disabled: !story.items.size, testId: 'timeline-export', run: () => saveEventList([...story.items.values()].filter((q) => !foundSet || foundSet.has(q.id)).map((q) => q.e)) },
         'divider' as const,
       ] : []),
@@ -651,7 +652,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   const edge = <div className="tl-heads-edge" style={listed ? { left: names - 4, right: 'auto' } : undefined} title="Drag to give the names more room" data-testid="timeline-heads-edge" data-looks="" onPointerDown={widen(nameKey, names, full ? 180 : 90, 480)} />;
   return (
     <div className={`tl-page${full ? ' full' : ''}${low ? ' low' : ''}`} ref={root} style={{ gridTemplateAreas: areas, gridTemplateColumns: listed ? `${names}px ${cols}px minmax(0, 1fr)` : `${names}px minmax(0, 1fr)`, gridTemplateRows: full ? `${TOOLS}px ${wholeH}px ${bandH}px ${yearsH}px minmax(0, 1fr) ${stripH}px` : `auto ${bandH}px ${yearsH}px minmax(0, 1fr) ${stripH}px` }}>
-      <div className="tl-bar" ref={bar}><Head full={full} w={w} head={head} views={views} events={whole.items.size} span={whole.span} found={found} only={only} setOnly={setOnly} add={writeHere} zoom={(f) => zoomBy(f)} strip={{ open, short, toggle }} as={full ? as : undefined} /></div>
+      <div className="tl-bar" ref={bar}><Head full={full} w={w + cols} head={head} views={views} events={whole.items.size} span={whole.span} found={found} only={only} setOnly={setOnly} add={writeHere} zoom={(f) => zoomBy(f)} strip={{ open, short, toggle }} as={full ? as : undefined} /></div>
       {full && <input ref={file} type="file" hidden accept=".csv,text/csv,text/plain" onChange={(e) => { void readEventList(e.target.files?.[0]); e.target.value = ''; }} data-testid="timeline-import-file" />}
       {corner ? <div className="tl-corner"><PanelSlot id={VIEWER} rests="" /><button className="icon-only small tl-corner-fold plan-away" onClick={() => store.shutGroup(VIEWER, true)} title="Put the small map away (the Window menu brings it back too)" aria-label="Put the small map away" data-testid="corner-fold"><Icon name="close" size={12} /></button></div>
         : <div className="tl-blank" data-looks="">{full && mapInCorner() && <button className="link" onClick={() => store.shutGroup(VIEWER, false)} data-testid="corner-open">Show the small map</button>}</div>}

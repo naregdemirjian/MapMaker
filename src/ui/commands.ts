@@ -312,6 +312,9 @@ export const COMMANDS: Command[] = [
     run: (s) => { if (st.id === 'present' && s.studioNow() === 'present') s.setPage(s.pageNow() === 'shots' ? 'export' : 'shots'); else s.setStudio(st.id); } })),
   ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: p.name, indent: true, checked: (s) => !atHome(s) && s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
   ...PANEL_COMMANDS,
+  // (D688) The Timeline's other arrangement, where the panels of the Table and the Outline were.
+  { id: 'timeline-list', name: 'Timeline as a list', visible: (s) => s.pageNow() === 'timeline' && !s.onStarMap, checked: (s) => s.timelineAs === 'list' && panelSeen('timeline'),
+    run: (s) => { const list = !(s.timelineAs === 'list' && panelSeen('timeline')); s.openPanel('timeline'); s.set({ timelineAs: list ? 'list' : 'story' }); } },
   // (timeline-93) The Timeline page's small map folded down to its tab, or open again (as its tab's ▾ and a click on it).
   { id: 'small-map', name: 'Small map', visible: (s) => s.pageNow() === 'timeline' && s.mode === 'world', checked: (s) => !s.groupShut(holderOf(s.dockNow(), VIEWER)?.panels[0] ?? VIEWER),
     // (D685: in the timeline's corner; a map panel left where one arranged it.)
@@ -364,7 +367,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
   { id: 'history', name: 'Events', items: ['new-event', 'new-period', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },
   // (shell-70, shell-71) Small headings; Presentation once, its Shots and Export under it.
-  { id: 'window', name: 'Window', items: ['plan', '#Studios', 'home', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`)] : [`studio-${st.id}`])), '#Panels', 'small-map', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
+  { id: 'window', name: 'Window', items: ['plan', '#Studios', 'home', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`)] : [`studio-${st.id}`])), '#Panels', 'small-map', 'timeline-list', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
   { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'detail-test' /* (dialogs-111, D556) apart, as troubleshooting */, '-', 'about'] },
 ];
 
@@ -384,7 +387,7 @@ export const STAR_MENUS: typeof MENUS = [
  * the project. (In Presentation a view is what the shots show, kept with the map.)
  */
 const IN_PLAN = new Set(['plan', 'map-alone', 'new-project', 'projects', 'close-project', 'online-now', 'online-auto', 'online', 'show-exports', 'undo', 'redo', 'settings', 'drawing-speed', 'compare', 'guide-countries', 'guide-states', 'guide-plan',
-  'last-map', 'play', 'go-to-date', 'previous-change', 'next-change', 'shot-play', 'shot-play-all', 'small-map', 'ui-larger', 'ui-smaller', 'ui-normal', 'getting-started', 'help-texts', 'shortcuts', 'data-sources', 'detail-test', 'about']);
+  'last-map', 'play', 'go-to-date', 'previous-change', 'next-change', 'shot-play', 'shot-play-all', 'small-map', 'timeline-list', 'ui-larger', 'ui-smaller', 'ui-normal', 'getting-started', 'help-texts', 'shortcuts', 'data-sources', 'detail-test', 'about']);
 // (A window left open in Work keeps its place: none is opened over it.)
 const WINDOWS = new Set(['new-project', 'projects', 'online', 'settings', 'drawing-speed', 'getting-started', 'shortcuts', 'data-sources', 'detail-test']);
 const inPlan = (id: string, s: AppStore): boolean => WINDOWS.has(id) && workWindow() ? false : IN_PLAN.has(id) || /^(studio|page)-/.test(id) || (s.mode !== 'present' && /^view-/.test(id)) || FLAT_TICKS.some((t) => `flat-${t.id}` === id);

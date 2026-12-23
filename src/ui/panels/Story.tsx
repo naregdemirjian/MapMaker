@@ -92,7 +92,7 @@ function dateIn(e: EventRow, say: 'year' | 'month' | 'day'): string {
 function ChapterRow({ r, acts }: { r: Extract<StoryRow, { kind: 'chapter' }>; acts: MutableRefObject<Acts> }) {
   const s = store, unsorted = r.id === UNSORTED, shown = isShown(r.id), inIt = chapterNow() === r.id, chosen = s.selection?.kind === 'chapter' && s.selection.id === r.id;
   const f = r.facts, years = f?.from && f.to ? sayYears(f.from, f.to, calendarNow()) : '', now = !!f?.from && !!f.to && compare(acts.current.at, f.from) >= 0 && compare(acts.current.at, f.to) <= 0;
-  const what = r.theme ? 'theme' : 'chapter', far = unsorted ? [] : progressSays(chapterProgress(s.world!, eventsHere(), s.branch).get(r.id)), over = acts.current.over?.key === r.key ? ` drop-${acts.current.over.where}` : '';
+  const what = r.theme ? 'theme' : 'chapter', far = progressSays(chapterProgress(s.world!, eventsHere(), s.branch).get(r.id)), over = acts.current.over?.key === r.key ? ` drop-${acts.current.over.where}` : '';
   // (Chosen with a click, and opened; the open one clicked again folds. Unsorted has no page of its own: it only folds.)
   const press = (ev: MouseEvent) => {
     if (ev.detail > 1) return;

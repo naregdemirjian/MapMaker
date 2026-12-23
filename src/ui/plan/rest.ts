@@ -1,4 +1,4 @@
-// What stays in sight in Plan is looked at, never changed (D666): the Timeline, its groups, the table and the outline show
+// What stays in sight in Plan is looked at, never changed (D666): the Timeline, as the story or as a list, shows
 // the project, and only what is marked as looking works there: finding, folding, sorting, the zoom, what is shown, the date.
 // The mark is `data-looks` on a control, or on what holds it ("no": not this one in it; "all": it knows Plan itself).
 import { planning } from './turn.ts';

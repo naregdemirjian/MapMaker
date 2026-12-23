@@ -385,7 +385,7 @@ export function TimeBar() {
           <button className="small icon-only" onClick={() => nearer(1.4)} title="More years (the wheel over the timeline too)" aria-label="More years" data-testid="ht-out"><Icon name="minus" /></button>
           <button className="small icon-only" onClick={() => nearer(1 / 1.4)} title="Fewer years, closer in" aria-label="Closer in" data-testid="ht-in"><Icon name="plus" /></button>
         </span>}
-        <button className="small tb-go" onClick={() => s.jumpTo('timeline')} title="Go to Timeline: the events in order, their chapters and types, the table" data-testid="open-timeline"><span>Go to Timeline</span> <Icon name="open" size={12} /></button>
+        <button className="small tb-go" onClick={() => s.jumpTo('timeline')} title="Go to Timeline: the events in order, their chapters and types" data-testid="open-timeline"><span>Go to Timeline</span> <Icon name="open" size={12} /></button>
         {history && <button className="small icon-only" onClick={() => s.foldTime(tall)} title={tall ? 'Fold the timeline to one line' : 'Open the timeline: the chapters, the events and the countries’ land'} aria-label={tall ? 'Fold the timeline' : 'Open the timeline'} aria-expanded={tall} data-testid="ht-fold"><Icon name={tall ? 'down' : 'up'} /></button>}
         </>}
       </div>

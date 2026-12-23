@@ -23,7 +23,7 @@ export const cornerWanted = (): boolean => mapInCorner() && !cornerShut() && vis
 // ---- the column of what is chosen
 const isColumn = (n: DockNode): n is DockStack => n.kind === 'stack' && !n.folded && n.size > 0 && (n.active === 'properties' || n.active === 'looks');
 const anyChosen = (): boolean => !!store.selection || !!store.multi || !!store.designAll;
-/** (Beside the events alone, where nothing moves when it comes. Beside the story line's chart, the table and the outline it stands always, as it did: a first click there must not move what the second is meant for.) */
+/** (Beside the events alone, where nothing moves when it comes. Beside the story line's chart it stands always, as it did: a first click there must not move what the second is meant for.) */
 const comesAndGoes = (): boolean => onPage() && !store.asideAsked && holderOf(store.dockNow(), 'timeline')?.active === 'timeline';
 /** Whether a part of a row is out of sight just now: that column, with nothing chosen. */
 export const asideAway = (n: DockNode): boolean => isColumn(n) && comesAndGoes() && !anyChosen();

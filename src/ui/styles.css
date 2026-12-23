@@ -267,8 +267,7 @@ h3.name-top { flex-wrap: wrap; gap: 4px 8px; }
 .prop-body > :last-child { margin-bottom: 0; }
 .panel summary:not(.button-like), .look-parts summary:not(.button-like) { margin-left: -16px; }
 .twisty { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; color: var(--muted); cursor: pointer; }
-.twisty::after, .ol-twisty::after { content: ''; position: absolute; inset: -4px; }
-.ol-twisty { position: relative; }
+.twisty::after { content: ''; position: absolute; inset: -4px; }
 .twisty.blank { cursor: default; }
 /* Something said of the thing chosen, in one line. */
 .stat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
@@ -1151,14 +1150,6 @@ label.indent { margin-left: 24px; }
 .branch-line .swatch-main { border-radius: 50%; border: 0; }
 .branches-panel .branch-new { grid-template-columns: 1fr; }
 .statistics-panel .stat-editor .row label { min-width: 0; flex: 1 1 120px; }
-/* The table of events (D242). */
-.event-table-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.et-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--panel); }
-.et-tools .file-button { margin: 0; }
-.et-tools .et-find { margin-left: auto; width: 170px; padding: 4px 8px; }
-.et-shift { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 8px; background: var(--panel2); border-bottom: 1px solid var(--line); }
-.et-shift input[type=number] { width: 70px; }
-.et-scroll { flex: 1; min-height: 0; overflow: auto; }
 /* Drawings by hand (D251): a drawing chosen among the parts, its line and fill as fields. */
 .draw-field { display: inline-flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
 .draw-field label.check { margin: 0; white-space: nowrap; }
@@ -1187,46 +1178,11 @@ label.indent { margin-left: 24px; }
 /* A part's settings lit for a moment when it is chosen in the Parts panel. */
 @keyframes part-lit { from { box-shadow: 0 0 0 2px var(--accent2); } to { box-shadow: 0 0 0 2px transparent; } }
 .part-lit { animation: part-lit 1.4s ease-out; border-radius: 3px; }
-/* The outline of events (D247): rows indented by how deep they are held, a twisty for those holding others. */
-.event-outline-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; outline: none; }
-.ol-scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; }
-.ol-chapter { padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1; }
-.ol-row { display: flex; align-items: center; gap: 8px; min-height: 24px; padding-right: 8px; cursor: default; white-space: nowrap; }
-.ol-row:hover { background: var(--hover-bg); }
-.ol-row.sel, .ol-row.sel:hover { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent-text); }
-.ol-row.dim { opacity: 0.55; }
-.ol-twisty { flex: none; width: 16px; padding: 0; border: none; background: transparent; color: var(--muted); font-size: 11px; text-align: center; }
-.ol-twisty:hover:not(:disabled) { background: transparent; color: var(--text); }
-.ol-row .et-yes { color: var(--ok); font-weight: 600; width: 12px; text-align: center; }
-.ol-row .et-planned { display: inline-block; flex: none; width: 11px; height: 11px; border: 1.5px dashed var(--muted); border-radius: 3px; }
-.ol-name { overflow: hidden; text-overflow: ellipsis; }
-.ol-row input { padding: 2px 4px; min-width: 160px; }
-.ol-date { font-size: 12px; }
-.ol-held { font-size: 12px; margin-left: auto; }
-table.et { width: 100%; border-collapse: collapse; font-size: 12px; }
-table.et th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; font-size: 11px; color: var(--muted); padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-table.et th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; font-size: 11px; letter-spacing: 0.01em; color: var(--muted); padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-table.et td { padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; vertical-align: middle; }
-table.et tr.sel td { background: var(--sel); }
-table.et tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent-text); }
-table.et tr.dim td { color: var(--muted); }
-table.et tbody tr:not(.et-chapter):hover td { background: var(--hover-bg); }
-table.et tr.sel:hover td { background: var(--sel); }
-table.et .et-chapter td { background: var(--panel); padding: 4px 8px; border-bottom: 1px solid var(--line); }
-/* (D522, scale-22, scale-23) A list's heading with its + button, and a group's heading in the Table, stay while rows scroll. */
+/* (D522, scale-22) A list's heading with its + button stays while rows scroll. */
 .list-head { position: sticky; top: 0; z-index: 2; background: var(--panel); }
 /* In a panel only a row or two high the stuck heading would hide every row: there it scrolls with them. */
 .list-panel .lists { container-type: size; }
 @container (max-height: 110px) { .list-head { position: static; } }
-table.et .et-chapter td { position: sticky; top: 25px; z-index: 1; }
-table.et .et-drawn { width: 18px; text-align: center; }
-table.et .et-yes { color: var(--ok); font-weight: 600; }
-table.et .et-planned { display: inline-block; width: 11px; height: 11px; border: 1.5px dashed var(--muted); border-radius: 3px; vertical-align: middle; }
-table.et .et-todo { color: var(--accent2); }
-table.et .et-date { min-width: 90px; }
-table.et .et-date .date-field, table.et .et-name input { min-width: 150px; }
-table.et .et-type select { padding: 2px 4px; font-size: 12px; max-width: 140px; }
-table.et .et-shots { text-align: right; }
 .type-color { display: flex; align-items: center; gap: 2px; }
 .type-length { display: flex; gap: 4px; }
 .type-spread, .type-lasts { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -2372,10 +2328,6 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .bare-back { position: absolute; top: 8px; right: 10px; z-index: 20; opacity: 0.7; }
 .bare-back:hover { opacity: 1; }
 /* (D501, comfort-23) The smallest buttons easier to hit: a larger clickable area, not a wider tab. */
-/* (D501, scale-24) A group's heading in the Table and the Outline folds its events with a click. */
-.ol-chapter, table.et .et-chapter { cursor: pointer; }
-.ol-chapter:hover, table.et .et-chapter:hover td { color: var(--text); background: var(--panel2); }
-.ol-chapter .twisty, table.et .et-chapter .twisty { margin-right: 4px; }
 
 /* (D502) Long jobs: one place at the right of the status bar, one progress bar for every job's own place. */
 .job-bar { display: flex; align-items: center; gap: 8px; margin: 8px 0; min-width: 0; }
@@ -3187,11 +3139,6 @@ input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 .tl-head .tl-more.lit { box-shadow: inset 0 -2px 0 var(--accent); }
 .tl-head .datebar .date-field { width: 170px; }
 @container tlhead (max-width: 1080px) { .tl-wide-only { display: none !important; } .tl-head .tl-find { width: 120px; } }
-/* (D576, timeline-127, -128) The Table sorted by its headings; a type as a word with its colour. */
-.et th.et-sortable { cursor: pointer; user-select: none; }
-.et th.et-sortable:hover, .et th.et-sortable.sorted { color: var(--text); }
-.et .et-type-word { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.et th.et-drawn-head { font-weight: 400; color: var(--muted); font-size: 11px; }
 /* (D577, storyline-67) The story line's thin scroll bars where it goes on out of view. */
 .sl-scroll { position: absolute; z-index: 4; background: var(--tint); border-radius: 3px; cursor: grab; }
 .sl-scroll:hover { background: var(--line-strong); }
@@ -3272,7 +3219,7 @@ html:not(.planning) .plan-only, .planning .plan-away { display: none !important;
 /* What stays to be looked at (plan/rest.ts): the controls that would change it are greyed, the small ones of its rows gone. */
 .planning .at-rest :is(button, input, select, textarea):not([data-looks], [data-looks] *) { pointer-events: none; opacity: 0.5; }
 .planning .at-rest input[type="color"]:not([data-looks] *) { opacity: 1; }
-.planning .at-rest .row-tools:not([data-looks]), .planning .at-rest .et-editable { cursor: default; }
+.planning .at-rest .row-tools:not([data-looks]) { cursor: default; }
 .planning .at-rest .row-tools:not([data-looks]) { visibility: hidden !important; }
 /* The switch at the far right of the top bar: the half that is lit is where one is. */
 .side-switch { flex: none; display: flex; padding: 0; margin-left: 8px; background: var(--input-bg); color: var(--muted); overflow: hidden; }
@@ -3558,7 +3505,7 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-head[data-less~="7"] > .tl-path { margin: 0; }
 .tl-head[data-less~="8"] > .tl-new { display: none; }
 .tl-head[data-less~="9"] > .tl-path.deep { min-width: 112px; }
-.tl-head[data-less~="9"] > .tl-only, .tl-head[data-less~="9"]:has(.tl-only) > .tl-path { display: none; }
+.tl-head[data-less~="9"] > .tl-only, .tl-head[data-less~="9"]:has(.tl-find:not(:placeholder-shown)) > .tl-path { display: none; }
 .tl-head[data-less~="10"] .datebar > .icon-only { display: none; }
 .tl-recording-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The whole story in one line. */
@@ -3654,6 +3601,9 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-line.off .tl-line-word { color: var(--muted); }
 .tl-line input.wrong { border-color: var(--danger); }
 .tl-rows > .tl-names-foot { z-index: 2; justify-content: flex-start; gap: 16px; padding: 0 16px; background: var(--input-bg); }
+.move-by { display: flex; align-items: center; gap: 8px; }
+.move-by > input { width: 80px; }
+.move-by > select { width: 112px; }
 /* (D686) Adding is typing: the line under the rows, what it was taken to mean beside it. */
 .tl-add { position: absolute; left: 0; right: 0; z-index: 2; display: flex; align-items: center; gap: 16px; height: 40px; padding: 0 16px 0 12px; box-sizing: border-box; background: var(--input-bg); container: tladd / inline-size; }
 .tl-add-box { position: relative; display: flex; align-items: center; flex: 0 1 560px; min-width: 200px; }

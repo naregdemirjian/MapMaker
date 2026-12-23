@@ -2749,7 +2749,7 @@ function TheMap() {
       if (maps.length && openOwnMap(maps, e)) return;
     }
     // (D502, input-25) A country, city or person double-clicked with Select: its name ready for typing in Properties,
-    // as a double-click does on the star map and in the Outline and Table.
+    // as a double-click does on the star map and in the timeline's list.
     if (s.tool === 'select' && store.selection?.kind === 'point' && store.layerId && store.engine) {
       // (A country's land: the country holding it then.)
       const sel = store.selection, owner = store.engine.valueAtPoint(store.spaceId, store.layerId, lonLatToVec(sel.lon, sel.lat), store.time);

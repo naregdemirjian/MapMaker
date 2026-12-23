@@ -282,7 +282,7 @@ function useWindowHeight(): number {
 
 // ---- (D666) what stays in Plan
 /** The panels that show the project and stay in Plan; every other one is for changing it and goes out of sight. */
-const STAYS = new Set<string>([VIEWER, 'timebar', 'timeline', 'story-line', 'event-table', 'event-outline', 'types', 'statistics', 'calendar']);
+const STAYS = new Set<string>([VIEWER, 'timebar', 'timeline', 'story-line', 'types', 'statistics', 'calendar']);
 /** (D674) Beside the timeline the five lists stay too, the Story as its table of contents; in the other rooms the map takes their room. */
 const inSight = (id: PanelId): boolean => STAYS.has(id) || (ORGANISER.includes(id) && store.pageNow() === 'timeline');
 /** At rest in Plan (plan/rest.ts): a panel that stays, but for the map and the time bar, which know Plan themselves. */

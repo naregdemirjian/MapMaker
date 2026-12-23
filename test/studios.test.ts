@@ -46,7 +46,7 @@ test('each page opens with its own layout, holding only panels it can hold, the 
     // (D677) History: its timeline under the map, 30 % of the window's height (334 without a window).
     history: '([tools]@44 | [story,cast*,maps,shots,notes]@300 | ([viewer] / [timebar]@334) | [properties*,looks]@310)',
     // (D685) The small map stands in the timeline's own corner; the lists are folded; the page at the right comes with a choice.
-    timeline: '([story*,cast,maps,shots,notes]@300 | [timeline*,story-line,event-table,event-outline] | [properties*,looks,story-design]@360)',
+    timeline: '([story*,cast,maps,shots,notes]@300 | [timeline*,story-line] | [properties*,looks,story-design]@360)',
     looks: '([tools]@44 | [library*,story,cast,maps,shots,notes]@320 | [viewer] | [looks]@380)', // (D7001) the Looks panel alone at the right.
     // (D527) the shots list and Looks/Effects folded; the strip of clips needs less height; (D536) Looks over Effects.
     shots: '(([story,cast,maps,shots*,notes]@300 | [viewer] | ([shot] / [looks])@330) / [shot-timeline]@96)',
@@ -121,8 +121,15 @@ test('the layouts kept, made valid page by page: nothing kept, the first layouts
   assert.equal(sig(d.timeline.live.root), '([viewer] / [timeline*,story-line]@200)');
   assert.equal(sig(d.timeline.saved!.root), '([viewer] / [timeline*,story-line]@200)');
   // (Where it is already, nothing is added; on another page too its tab comes beside an unfolded Timeline, whose switch it was.)
-  const mine = { root: split('row', [stack([VIEWER]), stack(['story-line', 'event-table'], 0, 'event-table'), stack(['timeline'])]), floats: [] };
-  assert.equal(sig(cleanDocks({ timeline: { live: mine, saved: null }, organiser: 1 }).timeline.live.root), '([viewer] | [story-line,event-table*] | [timeline])');
+  const mine = { root: split('row', [stack([VIEWER]), stack(['story-line', 'types'], 0, 'types'), stack(['timeline'])]), floats: [] };
+  assert.equal(sig(cleanDocks({ timeline: { live: mine, saved: null }, organiser: 1 }).timeline.live.root), '([viewer] | [story-line,types*] | [timeline])');
+  // ((D688) The Table and the Outline, kept from before the timeline had its list: their tabs go, the rest stays as it was arranged; as it opened at first: the new first one.)
+  const table = { root: split('row', [stack([VIEWER]), stack(['event-table', 'story-line', 'event-outline'], 0, 'event-table'), stack(['timeline'])]), floats: [{ id: 'f1', panels: ['event-outline'], active: 'event-outline', x: 10, y: 10, w: 400, h: 300 }] };
+  const left = cleanDocks({ timeline: { live: table, saved: null }, organiser: 1 }).timeline.live;
+  assert.equal(sig(left.root), '([viewer] | [story-line] | [timeline])');
+  assert.deepEqual(left.floats, []);
+  const first = defaultDock('timeline'), asItWas = JSON.parse(JSON.stringify(first).replace('"story-line"', '"story-line","event-table","event-outline"')) as typeof first;
+  assert.equal(sig(cleanDocks({ timeline: { live: asItWas, saved: null }, organiser: 1 }).timeline.live.root), sig(first.root));
   assert.equal(sig(cleanDocks({ history: { live: { root: split('col', [stack([VIEWER]), stack(['timeline'])]), floats: [] }, saved: null }, organiser: 1 }).history.live.root), '([viewer] / [timeline*,story-line])');
 });
 
