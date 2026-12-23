@@ -674,6 +674,15 @@ function Page({ w: W, h: H, aside, head }: { w: number; h: number; aside: number
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (writing) nearLine(NEW_LINE); }, [writing, listed]);
   useEffect(() => setWriting(null), [asList, grouped]);
+  // (D693) As a list, grouped or sorted another way: what is chosen stays in sight; with nothing chosen, from the top.
+  const order = listed ? `${grouped}|${sort.by}|${sort.down}` : null, ordered = useRef(order);
+  useEffect(() => {
+    const was = ordered.current; ordered.current = order;
+    if (!order || !was || was === order) return;
+    const first = Math.min(...chosen.map((id) => listed!.at.get(lineId(id)) ?? Infinity));
+    if (first < Infinity) nearLine(listed!.lines[first].id); else setScroll(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order]);
   // (Another chapter: from the top.)
   const chapter = chapterNow(), entered = useRef(chapter);
   useEffect(() => { if (entered.current !== chapter) { entered.current = chapter; setScroll(0); } }, [chapter]);
