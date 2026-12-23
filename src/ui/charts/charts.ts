@@ -82,7 +82,7 @@ export function chartsMenu(e: React.MouseEvent): void {
 
 /** (D577, storyline-47, -48, -51) "Save as a picture ▾": how large it is said and chosen, the part in view or the whole. */
 export function saveMenu(e: React.MouseEvent): void {
-  const laid = store.storyLaid, page = storyNow(store.world!).page, size = (w: number, h: number) => `${Math.round(w).toLocaleString('en')} × ${Math.round(h).toLocaleString('en')}`;
+  const laid = store.storyLaid, st = storyNow(store.world!), page = st.page, size = (w: number, h: number) => `${Math.round(w).toLocaleString('en')} × ${Math.round(h).toLocaleString('en')}`;
   const whole = laid ? size((laid.drawn?.w ?? laid.width) + 56, (laid.drawn?.h ?? laid.height) + 56) : '', view = laid ? size(laid.view.w, laid.view.h) : '';
   openMenu(under(e), [
     { heading: 'The whole chart' },
@@ -99,10 +99,10 @@ export function saveMenu(e: React.MouseEvent): void {
     { label: 'As a picture (PNG)', testId: 'sd-export-view-png', run: () => storyExport('png', false, { part: 'view' }) },
     { label: 'As a picture, twice as large', run: () => storyExport('png', false, { part: 'view', width: (laid?.view.w ?? 1000) * 2 }) },
     { label: 'As a drawing (SVG)', run: () => storyExport('svg', false, { part: 'view' }) },
-    // (D518, storyline-6) Crowded events printed by name, not as "2 events" (the gathering on screen stays).
-    { heading: 'Naming every event (none gathered)' },
-    { label: 'As a picture (PNG), every event named', testId: 'sd-export-named-png', run: () => storyExport('png', true) },
-    { label: 'As a drawing (SVG), every event named', run: () => storyExport('svg', true) },
+    // (D518, storyline-6) Crowded events printed by name, not as "2 events" (the gathering on screen stays). A timeline names every event.
+    ...(st.kind === 'timeline' ? [] : [{ heading: 'Naming every event (none gathered)' },
+      { label: 'As a picture (PNG), every event named', testId: 'sd-export-named-png', run: () => storyExport('png', true) },
+      { label: 'As a drawing (SVG), every event named', run: () => storyExport('svg', true) }]),
   ], 'Save as a picture');
 }
 

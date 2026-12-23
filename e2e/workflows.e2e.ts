@@ -11299,6 +11299,18 @@ try {
     assert.equal(await page.getByTestId('sl-years').count(), 0);
     await page.getByTestId('undo').click(); await h.saved();
     await page.getByTestId('sl-years').waitFor();
+    // Closer in, the right button moves along it and leaves no menu behind; a right click opens one.
+    const room = (await page.getByTestId('story-line').boundingBox())!, stands = () => page.evaluate(() => (window as any).__mapmaker.store.storyLaid.ox as number);
+    await page.mouse.move(room.x + 600, room.y + room.height - 40);
+    for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(80); }
+    const from0 = await stands(), menus = page.locator('.context-menu');
+    await page.mouse.move(room.x + 700, room.y + room.height - 40); await page.mouse.down({ button: 'right' }); await page.mouse.move(room.x + 600, room.y + room.height - 40, { steps: 5 }); await page.mouse.up({ button: 'right' });
+    assert.ok(Math.abs((await stands()) - from0 - 100) < 2, 'moved along with the hand');
+    assert.equal(await menus.count(), 0, 'no menu after moving');
+    await page.mouse.click(room.x + 600, room.y + room.height - 40, { button: 'right' });
+    await menus.first().waitFor(); await page.keyboard.press('Escape');
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store, to = s.storyLaid.whole(false); s.set({ story: { step: to.step, scale: to.scale } }); window.dispatchEvent(new Event('mapmaker:story-home')); });
+    await page.waitForTimeout(200);
     // An event taken into another row is of that chapter; its date stays, dragged straight down.
     const [x, y] = await at('The dam breaks'), [, down] = await at('The rebuilding');
     await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 12, { steps: 3 }); await page.mouse.move(x, down, { steps: 6 }); await page.mouse.up(); await h.saved();

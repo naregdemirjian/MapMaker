@@ -1772,7 +1772,7 @@ button.dlook-sign.on { border-color: var(--accent); background: var(--sel); }
 .sl-tools .sl-switch.is-on { opacity: 1; border-style: solid; }
 .sl-tip { position: absolute; left: 50px; top: 10px; padding: 4px 8px; border-radius: 6px; background: var(--over); color: var(--text); font-size: 12px; pointer-events: none; z-index: 2; }
 /* (D626) Beside a stop being dragged: the date it would go to, and where; why not, where it cannot. */
-.sl-drop-tip { position: absolute; max-width: 240px; padding: 4px 8px; border-radius: 6px; background: var(--over); color: var(--text); font-size: 12px; pointer-events: none; z-index: 3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sl-drop-tip { position: absolute; max-width: 360px; padding: 4px 8px; border-radius: 6px; background: var(--over); color: var(--text); font-size: 12px; pointer-events: none; z-index: 3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sl-drop-tip.refused { color: var(--danger-text); white-space: normal; }
 .story-design { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .story-design .sd-tabs { display: flex; gap: 2px; padding: 4px 8px 0; }

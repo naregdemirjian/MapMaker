@@ -248,7 +248,8 @@ export function headingRows(secs: readonly SLSectionIn[], lo: number, xOf: (t: n
       const w = whole ? whole(s) : s.w, at = xOf(edgeOf(s.t0)), x = Math.max(lo, whole ? Math.min(at, hi - w - 20) : at), band = s.t1 === null ? Infinity : xOf(edgeOf(s.t1));
       let row = rowEnd.findIndex((end) => end <= x + 0.5);
       if (row < 0) row = rowEnd.length;
-      rowEnd[row] = whole ? x + w + 24 : Math.min(x + w + 24, band);
+      // (Whole: its row is its own as long as its band runs, too. There its name goes with the view.)
+      rowEnd[row] = whole ? Math.max(x + w + 24, band) : Math.min(x + w + 24, band);
       out.push({ s, row, x });
     }
     return { out, rows: rowEnd.length };

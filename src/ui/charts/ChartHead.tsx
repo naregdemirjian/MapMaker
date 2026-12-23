@@ -9,7 +9,7 @@ import { HistoryPlayControls } from '../components/Timeline.tsx';
 import { DateBar } from '../shell/Bars.tsx';
 import { holderOf } from '../shell/dock.ts';
 import { useRoom } from '../shell/room.ts';
-import { storyIdOf } from '../story-state.ts';
+import { storyIdOf, storyNow } from '../story-state.ts';
 import { store, useLive, type MenuItem } from '../store.ts';
 import { Chips, FilterThere, FindEvent, useFound } from '../timeline/Head.tsx';
 import { chartName, chartsMenu, layoutItems, saveMenu, under } from './charts.ts';
@@ -38,7 +38,7 @@ function ChartHead() {
           <button className="small icon-only" onClick={() => storyZoom(1 / 1.3)} title="Further out" aria-label="Zoom the chart out" data-testid="timeline-zoom-out"><Icon name="minus" /></button>
           <button className="small icon-only" onClick={() => storyZoom(1.3)} title="Closer in" aria-label="Zoom the chart in" data-testid="timeline-zoom-in"><Icon name="plus" /></button>
         </span>
-        <button className="small chart-fit" onClick={() => storyFit()} title="All of the chart in view (crowded events gathered)" data-testid="timeline-fit">Fit</button>
+        <button className="small chart-fit" onClick={() => storyFit()} title={storyNow(w).kind === 'timeline' ? 'All its years across the view, every event named' : 'All of the chart in view (crowded events gathered)'} data-testid="timeline-fit">Fit</button>
         <FilterThere />
         {design?.active !== 'story-design' && <button className="small plan-hide" onClick={() => store.openPanel('story-design')} title="How the chart looks, and what is placed on it" data-testid="story-design-open">Design…</button>}
         <button className="small chart-save plan-hide" onClick={saveMenu} aria-haspopup="menu" title="Save as a picture (reference pictures left out), into the project's exports" data-testid="sd-export"><span>Save<span className="chart-save-more"> as a picture</span></span><Icon name="down" size={12} /></button>

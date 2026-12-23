@@ -62,6 +62,9 @@ test('sections stand over the years, the years over the rows', () => {
   assert.equal(l.sections.length, 2);
   assert.notEqual(l.sections[0].row, l.sections[1].row);
   assert.ok(l.years!.y > 0 && l.lines[0].top >= l.years!.y + l.years!.h);
+  // (One within another has a row of its own, though the first one's name ends before it begins.)
+  const n = layoutRows([ev('e', 1000), ev('f', 1100)], opts(80, { sections: [{ id: 's', t0: 1000, t1: 1100, w: 60 }, { id: 't', t0: 1050, t1: 1060, w: 60 }] }));
+  assert.notEqual(n.sections[0].row, n.sections[1].row);
   // (The last one's heading, longer than its band, ends with the years.)
   const m = layoutRows([ev('e', 1000), ev('f', 1100)], opts(40, { sections: [{ id: 's', t0: 1000, t1: 1090, w: 60 }, { id: 't', t0: 1090, t1: 1100, w: 90 }] }));
   const t = m.sections.find((x) => x.id === 't')!;

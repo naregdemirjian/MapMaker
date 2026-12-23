@@ -480,7 +480,11 @@ export function StoryLine() {
     const partList = byParts ? partLines(partsOf, partName) : [];
     // (D648) The countries drawn (those with events, or every one), each after the one it broke away from (the latest
     // nearest: an earlier one's bend then passes where the later's line is not yet), with their own dates.
-    const cShown = byCountries ? countryOrder(cLines.filter((x) => settings.allCountries || withEvents.has(x.entity))) : [];
+    // (D691) On a timeline no line bends to another: in the order each first has an event (without one: its first land).
+    const cGiven = byCountries ? cLines.filter((x) => settings.allCountries || withEvents.has(x.entity)) : [], cFirst = new Map<string, number>();
+    if (rows) { for (const e of evs) for (const l of e.lines) cFirst.set(l, Math.min(cFirst.get(l) ?? Infinity, e.t0)); }
+    const cAt = (x: (typeof cGiven)[number]) => cFirst.get(partLine({ entity: x.entity })) ?? (x.start ? toApproxYear(x.start) : 1e12);
+    const cShown = rows ? [...cGiven].sort((a, b) => cAt(a) - cAt(b)) : countryOrder(cGiven);
     const cSpans = new Map<string, SLSpan>();
     {
       const shown = new Set(cShown.map((x) => x.entity)), yr = (t: Instant | null) => (t ? toApproxYear(t) : null);
@@ -572,8 +576,8 @@ export function StoryLine() {
     for (const x of cShown) {
       const ent = world.get('entity', x.entity), all = engine ? engine.namesOf(x.entity) : [];
       const at = x.start && engine ? engine.nameAt(x.entity, x.start) : null;
-      const renames = all.filter((r) => !x.start || compare(r.t, x.start) > 0).map((r) => ({ t: toApproxYear(r.t), name: r.name }));
-      info.set(partLine({ entity: x.entity }), { name: at ?? (x.start ? null : all[0]?.name) ?? ent?.name ?? 'A country', color: ent?.color || st.lines.color, ...(renames.length ? { renames } : {}) });
+      const renames = all.filter((r) => Number.isFinite(r.t.day) && (!x.start || compare(r.t, x.start) > 0) && (!x.end || compare(r.t, x.end) < 0)).map((r) => ({ t: toApproxYear(r.t), name: r.name }));
+      info.set(partLine({ entity: x.entity }), { name: at ?? (x.start ? null : all.find((r) => !Number.isFinite(r.t.day))?.name) ?? ent?.name ?? 'A country', color: ent?.color || st.lines.color, ...(renames.length ? { renames } : {}) });
     }
     // (D649) Each character's line in its colour, named as at its first place (or its first event).
     for (const c of chShown) {
@@ -1858,7 +1862,7 @@ export function StoryLine() {
         {/* (D523, storyline-61) An on/off switch apart from the tools; (timeline-117) the Design button above opens the design. */}
         {hasRefs && <><hr /><button className={`small sl-switch ${showRefs ? 'is-on' : ''}`} role="switch" aria-checked={showRefs} title={showRefs ? 'Reference pictures shown: click to hide them' : 'Reference pictures hidden: click to show them'} onClick={() => store.set({ storyRefs: !showRefs })} data-testid="sl-refs"><StoryIcon d={showRefs ? ICONS.eye : ICONS.eyeOff} /></button></>}
       </div>
-      {moving && <div className={`sl-drop-tip ${moving.refused ? 'refused' : ''}`} style={{ left: Math.min(size.w - 240, moving.px * z + 16), top: Math.max(4, moving.py * z - 34) }} data-testid="sl-drop-tip">{moving.tip}</div>}
+      {moving && <div className={`sl-drop-tip ${moving.refused ? 'refused' : ''}`} style={{ left: Math.max(4, Math.min(size.w - 360, moving.px * z + 16)), top: Math.max(4, moving.py * z - 34) }} data-testid="sl-drop-tip">{moving.tip}</div>}
       {tool !== 'select' && <div className="sl-tip">{tool === 'note' ? 'Click where the note goes' : tool === 'text' ? 'Click where the words go' : 'Drag between items · Shift: keep drawing'} · Esc to stop</div>}
       <input ref={files} type="file" accept="image/*" multiple hidden onChange={(e) => { const fl = e.target.files; if (fl?.length) void addStoryPictures(fl, placeAt.current ?? centre(), pictureRef); e.target.value = ''; }} data-testid="sl-picture-file" />
       {exp && <svg ref={exportSvg} style={{ position: 'absolute', left: -200000, top: 0, visibility: 'hidden' }} width={10} height={10}><g data-export="1">{down ? <g transform="matrix(0 1 1 0 0 0)">{breaks ? drawing('slre-') : main}</g> : breaks ? drawing('slre-') : main}</g></svg>}
@@ -1962,7 +1966,7 @@ async function saveStoryPicture(svg: SVGSVGElement, kind: 'png' | 'svg', name: s
   if (o.shapes && kind === 'svg') await wordsAsShapes(svg, copy);
   const text = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(copy)}`;
   // (D577, feedback-27) Into the project's exports, "Saved" said once it is written, with Show in folder.
-  if (kind === 'svg') { await saveToExports('Story line', `${name}.svg`, new Blob([text], { type: 'image/svg+xml' })); return; }
+  if (kind === 'svg') { await saveToExports('Charts', `${name}.svg`, new Blob([text], { type: 'image/svg+xml' })); return; }
   // (D577, storyline-47) The width asked for, within what a picture can hold.
   const fits = Math.min(16000 / w, 16000 / h, Math.sqrt(200e6 / (w * h)));
   const pixels = pg && o.page ? pagePixels(pg, o.page.portrait) : null;
@@ -1977,7 +1981,7 @@ async function saveStoryPicture(svg: SVGSVGElement, kind: 'png' | 'svg', name: s
   URL.revokeObjectURL(url);
   const blob = await new Promise<Blob | null>((done) => c.toBlob(done, 'image/png'));
   if (!blob) throw new Error('The picture is too large to save.');
-  await saveToExports('Story line', `${name}.png`, blob, `"${name}.png" (${c.width.toLocaleString('en')} × ${c.height.toLocaleString('en')} pixels)`);
+  await saveToExports('Charts', `${name}.png`, blob, `"${name}.png" (${c.width.toLocaleString('en')} × ${c.height.toLocaleString('en')} pixels)`);
 }
 
 /**
