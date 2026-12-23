@@ -129,7 +129,7 @@ export function changeOwners(s: S, f: EffectRow, area = true): Array<{ id: strin
 /** (properties-44) The rings of the land a change gives, to outline it on the map (at most a few thousand pieces). */
 export function changeRings(s: S, f: EffectRow): Array<Array<[number, number]>> | null {
   const w = s.world!;
-  if (f.kind !== 'assign' || !f.space_id || f.space_id !== s.spaceId) return null;
+  if (!givesLand(f) || !f.space_id || f.space_id !== s.spaceId) return null;
   const arr = w.arrangements.get(f.space_id);
   if (!arr) return null;
   const res = parseJSON<Resolution>(f.resolution, { set: [] });

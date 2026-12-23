@@ -210,6 +210,10 @@ test('the film of an event goes on until its border moves have arrived', () => {
   assert.equal(compare(eventsOver(w, engine, spaceId, [evs[0]], on(30)), on(90)), 0);
   assert.equal(compare(eventsOver(w, engine, spaceId, [evs[0]], on(120)), on(120)), 0, 'never shorter than asked');
   assert.equal(compare(eventsOver(w, engine, spaceId, [evs[1]], on(430)), on(430)), 0);
+  // A country annexed whole is waited for like any other change (D9013).
+  const who = (name: string) => w.all('entity').find((e) => e.name === name)!.id, end = cmd.createEvent(w, { name: 'The end', start: on(800), end: null }).result;
+  cmd.annex(w, engine, { spaceId, layerId: w.all('layer')[0]!.id, eventId: end, from: who('Middle'), to: who('West'), transition: { style: 'border', easing: 'smooth', inTurn: true, for: { n: 60, unit: 'day' } } });
+  assert.equal(compare(eventsOver(w, engine, spaceId, [end], on(830)), on(860)), 0);
   // A change still on its way beyond the film's last date does not keep the film waiting.
   const film = movingFilm(w, engine, plain(spaceId, 0, 30));
   assert.ok((film.frames - 1) / film.fps < 8, `${film.frames / film.fps} seconds`);

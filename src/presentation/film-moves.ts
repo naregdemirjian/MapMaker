@@ -12,7 +12,7 @@ import type { Engine, Assignment } from '../temporal-engine/engine.ts';
 import { type Instant, compare, addMs, fromJSONValue } from '../core-time/index.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
 import { borderMovesOf } from '../domain/border-settings.ts';
-import { hasBorderMoves } from '../domain/border-switches.ts';
+import { givesLand, hasBorderMoves } from '../domain/border-switches.ts';
 import { inTurn } from '../domain/border-moves.ts';
 import { cameraMoves, eventScreenSeconds, rescaleShot, screenSecondsSince, shotTransitions, timeAt, type ShotSettings, type ShotTransitions } from './sequence.ts';
 import { transitionOptions, visibleLayers } from './export-driver.ts';
@@ -155,7 +155,7 @@ export function eventsOver(world: World, engine: Engine, spaceId: string, eventI
   const mine = new Set(eventIds);
   let last = end;
   for (const f of world.all('effect')) {
-    if (f.space_id !== spaceId || f.kind !== 'assign' || !f.transition || !mine.has(f.event_id)) continue;
+    if (f.space_id !== spaceId || !givesLand(f) || !f.transition || !mine.has(f.event_id)) continue;
     const a = engine.arrivalOf(f.id, false);
     if (a && Number.isFinite(a.end.day) && compare(a.end, last) > 0) last = a.end;
   }
