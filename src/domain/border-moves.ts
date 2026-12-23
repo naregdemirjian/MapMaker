@@ -299,10 +299,8 @@ export function inFlow(fast: 'flow' | 'dates' | undefined | null): boolean {
 
 // ---- (D9022) History played at one speed and then at another, or stopped for a moment and played on
 
-/** A stretch of playing at one speed: from this date on, so many years of story a second. `stood`: for so many seconds the clock ran on there first while the date stood (Play had been stopped; what was under way went on). `was`: what was on its way as it began, by the move. */
-export interface PlayStretch { t: Instant; rate: number; stood?: number; was?: ReadonlyMap<string, SoFar> }
-/** How far a move is seen to have come (`p`), and its own count of it (`raw`: 1 when its own time is over; one that waits behind a longer move goes on to more). */
-export interface SoFar { p: number; raw: number }
+/** A stretch of playing at one speed: from this date on, so many years of story a second. `stood`: for so many seconds the clock ran on there first while the date stood (Play had been stopped; what was under way went on). */
+export interface PlayStretch { t: Instant; rate: number; stood?: number }
 
 const YEAR_MS = 365.2425 * 86_400_000;
 const msASecond = (g: PlayStretch): number => Math.max(1e-9, g.rate) * YEAR_MS;
@@ -328,16 +326,6 @@ export function playedAt(segs: readonly PlayStretch[], seconds: number): Instant
     left -= len;
   }
   return segs[0]!.t;
-}
-/**
- * How far a move is seen to have come that takes `k` times its own time, at its count `raw`. One that waits behind a longer
- * move waits for another time once the speed is changed, or Play was stopped (what goes by the dates stood still): it goes on from
- * where it was seen then, and arrives when the new wait is over.
- */
-export function waitsOn(was: SoFar | undefined, raw: number, k: number): number {
-  if (!was || Math.abs(was.raw / k - was.p) < 1e-4) return raw / k;
-  if (raw >= k) return Math.max(1, raw / k);
-  return raw <= was.raw ? was.p : was.p + ((1 - was.p) * (raw - was.raw)) / (k - was.raw);
 }
 /** The stretch in which a change sets off (one on the very date on which the next begins: before that). */
 const stretchAt = (segs: readonly PlayStretch[], t: Instant): number => { let i = segs.length - 1; while (i > 0 && compare(segs[i]!.t, t) >= 0) i--; return i; };

@@ -449,17 +449,20 @@ async function byHand(): Promise<void> {
     assert.deepEqual(await underWay(), [], 'and standing on the date nothing changes');
   });
 
-  await h.step('Paused inside a move and played again at once: the move carries on, no jump', async () => {
+  await h.step('Paused inside a move and played again at once: the move carries on, no jump, and the next one starts from its beginning', async () => {
     await stand(1950, 3, 1);
     await playButton.click();
     await page.waitForFunction((id) => (window as any).__mapmaker.store.renderer.lastMoves.some((x: any) => x.effectId === id && x.progress > 0.15), plain[0]);
-    const going = watch(1500);
+    const going = watch(2400);
     await playButton.click();
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(500);
     await playButton.click();
     const seen = await going;
-    await playButton.click();
+    if (await playing()) await playButton.click();
     assert.ok(steady(seen, plain[0], 'pause and play').length >= 5);
+    // (D9022: it set off as if it had been under way for as long as Play had been stopped.)
+    const second = steady(seen, plain[1], 'the next step');
+    assert.ok(second.length >= 3 && second[0] < 0.3, `the next step sets off from its beginning (${second[0]?.toFixed(2)})`);
   });
 
   await h.step('Esc stops Play: the move under way finishes, then rest', async () => {

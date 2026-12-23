@@ -16,7 +16,7 @@ import { store, type AppStore } from './store.ts';
 import { compare, diffMs, addMs, instant, toApproxYear, type Instant } from '../core-time/index.ts';
 import { DEFAULT_TRANSITIONS } from '../presentation/sequence.ts';
 import { borderMovesOf, playWay } from '../domain/border-settings.ts';
-import { playedTo, playedAt, type PlayStretch, type SoFar } from '../domain/border-moves.ts';
+import { playedTo, playedAt, type PlayStretch } from '../domain/border-moves.ts';
 import type { MapRenderer, ShotTransitionOptions } from '../render-engine/map-renderer.ts';
 import type { World } from '../world-model/world.ts';
 
@@ -165,10 +165,8 @@ export function playGoes(to: Instant): void {
 function playsAt(r: Run, rate: number): void {
   const g = r.segs[r.segs.length - 1]!, st = r.stopped, t = st?.t ?? r.last, stood = st?.on ?? 0;
   if (!st && g.rate === rate) return;
-  const was = new Map<string, SoFar>();
-  for (const m of (drawnBy ?? store.renderer).lastMoves) if (m.move && m.far) was.set(m.move, m.far);
-  if (compare(g.t, t) !== 0 || (st && r.segs.length === 1)) r.segs.push({ t, rate, stood, was });
-  else { g.rate = rate; g.stood = (g.stood ?? 0) + stood; g.was = was; }
+  if (compare(g.t, t) !== 0 || (st && r.segs.length === 1)) r.segs.push({ t, rate, stood });
+  else { g.rate = rate; g.stood = (g.stood ?? 0) + stood; }
   r.stopped = null; r.idle = 0;
 }
 /** When the last border still on its way by the dates arrives, if that is after `last` (both in years): one that waits behind a longer move. Null: none. */

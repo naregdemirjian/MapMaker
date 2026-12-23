@@ -92,22 +92,19 @@ function play(lot: number, how: { lengths?: boolean; full?: boolean }): { turns:
     const date = (): Instant => { const t = plus(day); return rate >= 1 / 12 ? instant(Math.round(t.day + t.ms / DAY)) : t; };
     Object.assign(s, { world: w, engine, spaceId, renderer, mode: 'world' });
     set(true); store.time = date(); playBegins(store.time);
-    const own = renderer as unknown as {
-      bordersAt: (...a: unknown[]) => { tl: Instant; states: Map<number, { assignment: Assignment; transition?: { spec: { easing?: string }; progress: number } }>; changing: number[]; clock: MoveClock };
-      movesFor: (...a: unknown[]) => { moveAt: (a: Assignment, f: number, border: boolean) => { id: string } | undefined };
-    };
-    /** How far each change is, as seen in the picture of now. */
-    const look = (): Map<string, number> => {
-      const p = borderPlay(store), out = new Map<string, number>();
-      const got = own.bordersAt(w, engine, spaceId, layerId, store.time, w.arrangements.get(spaceId)!, p?.transitions, { eventLooks: new Map(), project: null, own: true, lookOf: () => ({}) });
-      for (const a of changes) out.set(a.effectId, compare(a.t, got.tl) > 0 ? 0 : 1);
+    /** How far each change is in the picture of now: as seen (`p`, eased), and by its own count (1: its own time is over; one that waits behind a longer move goes on to `k`). */
+    type Far = { p: number; count: number; k: number };
+    const look = (): Map<string, Far> => {
+      const p = borderPlay(store), out = new Map<string, Far>();
+      const got = (renderer as unknown as { bordersAt: (...a: unknown[]) => { tl: Instant; states: Map<number, { assignment: Assignment; transition?: { spec: { easing?: string }; progress: number } }>; changing: number[]; clock: MoveClock } }).bordersAt(w, engine, spaceId, layerId, store.time, w.arrangements.get(spaceId)!, p?.transitions, { eventLooks: new Map(), project: null, own: true, lookOf: () => ({}) });
+      for (const a of changes) out.set(a.effectId, compare(a.t, got.tl) > 0 ? { p: 0, count: 0, k: 1 } : { p: 1, count: Infinity, k: 1 });
       const moves = new Map<string, unknown>();
       for (const f of got.changing) {
         const st = got.states.get(f), a = st?.assignment, tr = st?.transition;
         if (!a || !tr) continue;
-        out.set(a.effectId, ease(tr.spec.easing, tr.progress));
-        const move = own.movesFor(w.arrangements.get(spaceId)!, engine, spaceId, layerId).moveAt(a, f, true)?.id;
-        moves.set(a.effectId, { layerId, effectId: a.effectId, progress: tr.progress, line: null, until: got.clock.whenAt?.(a, 1) ?? null, left: 0.5, inTurn: true, move, far: { p: tr.progress, raw: got.clock.now ? got.clock.now(a) : got.clock.progressAt(a, got.tl) } });
+        const count = got.clock.now ? got.clock.now(a) : got.clock.progressAt(a, got.tl);
+        out.set(a.effectId, { p: ease(tr.spec.easing, tr.progress), count, k: tr.progress > 0 ? count / tr.progress : 1 });
+        moves.set(a.effectId, { layerId, effectId: a.effectId, progress: tr.progress, line: null, until: got.clock.whenAt?.(a, 1) ?? null, left: 0.5, inTurn: true });
       }
       renderer.lastMoves = [...moves.values()] as typeof renderer.lastMoves;
       return out;
@@ -119,12 +116,14 @@ function play(lot: number, how: { lengths?: boolean; full?: boolean }): { turns:
     const picture = (turn?: string) => {
       const cur = look();
       if (turn) out.turns++;
-      for (const [id, p] of cur) {
-        const q = last.get(id)!, says = `lot ${lot}, ${turn ?? (going ? 'playing' : 'standing')} at ${rate.toFixed(3)}: ${q.toFixed(3)} to ${p.toFixed(3)}`;
-        if (p < q - 1e-6) out.backs.push(says);
-        if (turn && Math.abs(p - q) > 2e-3) out.jumps.push(says);
+      for (const [id, a] of cur) {
+        const b = last.get(id)!, says = `lot ${lot}, ${turn ?? (going ? 'playing' : 'standing')} at ${rate.toFixed(3)}: ${b.p.toFixed(3)} (${b.count.toFixed(3)} of ${b.k.toFixed(3)}) to ${a.p.toFixed(3)} (${a.count.toFixed(3)} of ${a.k.toFixed(3)})`;
+        // (One that waits behind a longer move waits for another time at another speed: its front goes on by its own count.)
+        const waits = turn === 'another speed' && Math.max(a.k, b.k) > 1 + 1e-6;
+        if (a.count < b.count - 1e-6 || (!waits && a.p < b.p - 1e-6)) out.backs.push(says);
+        if (turn && (waits ? Number.isFinite(a.count) && a.count - b.count > 2e-3 : Math.abs(a.p - b.p) > 2e-3)) out.jumps.push(says);
         const n = next.get(id);
-        if (n && p < 1 - 1e-6 && (cur.get(n) ?? 0) > 1e-3) out.late.push(says);
+        if (n && a.p < 1 - 1e-6 && cur.get(n)!.p > 1e-3) out.late.push(says);
       }
       last = cur;
     };
