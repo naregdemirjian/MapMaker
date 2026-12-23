@@ -1053,13 +1053,15 @@ try {
     const was = JSON.parse(readFileSync(KEPT, 'utf8')) as Record<string, string>;
     // Clearly broken: half again over the pass mark, and so again when measured twice more by itself. (A dissolve's
     // patches are drawn by lot anew in every run, so a measure beside one wavers: the same scenario scores
-    // differently from run to run.)
+    // differently from run to run. Step 8: up to six times more then; one held a rule in 5 of 6 with any software
+    // and was broken three times in a row all the same.)
     const clear = (r: Row): number[] => r.rules.flatMap((x, k) => (x === 'broken' && r.over[k] >= 1.5 && was[r.name]?.[k] === '.' ? [k] : []));
     const worse: string[] = [];
     for (const r of rows.filter((x) => clear(x).length).slice(0, 12)) {
       let still = clear(r);
       const sc = scenarios.find((x) => x.name === r.name)!;
-      for (let again = 0; again < 2 && still.length; again++) { const one = (await measured([sc], false)).rows[0]; const now = clear(one); still = still.filter((k) => now.includes(k)); }
+      const byLots = sc.changes.some((c) => c.tr?.style === 'dissolve') || sc.plays.some((p) => p.style === 'dissolve');
+      for (let again = 0; again < (byLots ? 6 : 2) && still.length; again++) { const one = (await measured([sc], false)).rows[0]; const now = clear(one); still = still.filter((k) => now.includes(k)); }
       for (const k of still) worse.push(`${r.name}: rule ${k + 1} (${r.notes.find((n) => n.startsWith(`rule ${k + 1}`)) ?? ''})`);
     }
     if (worse.length) throw new Error(`${worse.length} rules kept before are broken now:\n${worse.slice(0, 40).join('\n')}`);
