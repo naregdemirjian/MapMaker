@@ -11,6 +11,7 @@ import type { GalaxyAppearance } from '../space/galaxy-look.ts';
 import { galaxyVolume, cardBack, shotOf, shotKey, type FinalPass, type GalaxyVolume } from '../space/galaxy-volume.ts';
 import { grainSeedOf } from '../space/galaxy-camera.ts';
 import { makeSpaceView, CAMERA_DISTANCE } from '../space/space-view.ts';
+import { galaxyLens } from '../space/galaxy6-view-on.ts';
 import { tilesIn, finalTiny } from './galaxy-tiles.ts';
 import { VideoFileEncoder, type VideoPlan } from './video-encoder.ts';
 import { MemoryFile } from '../export/memory-file.ts';
@@ -93,7 +94,9 @@ export async function makeGalaxyFilm(o: {
   const tiny = finalTiny(), samples = tiny?.samples ?? o.samples;
   const times = filmTimes(o.move, o.frames);
   const cameras = times.map((t) => filmCamera(o.move, o.camera, t, o.radius));
-  const shotAt = (i: number) => shotOf(makeSpaceView(cameras[i], W, H, o.radius), 1);
+  // (Round it: the galaxy's own lens; through it, the eye keeps where `filmCamera` puts it: D3011.)
+  const lens = o.move === 'round' ? galaxyLens(o.galaxy) : CAMERA_DISTANCE;
+  const shotAt = (i: number) => shotOf(makeSpaceView(cameras[i], W, H, o.radius, false, lens), 1);
   // (One grain for the whole film: the first frame's own, so that a still of it is the film's first frame.)
   const grainSeed = grainSeedOf(shotKey(shotAt(0)));
   const file = new MemoryFile(), encoder = new VideoFileEncoder(o.plan, file.write);

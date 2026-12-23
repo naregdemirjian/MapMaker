@@ -163,6 +163,14 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 23 December 2026: **step 1 of the plan is done (D3009): the app's own code makes a galaxy as the study did**, the default Milky Way and the studio's four kinds of the study, in slices on the graphics card
   (`src/space/galaxy6-*.ts`); no screen uses it yet, nothing a user sees has changed. Photographed by the study's camera beside the accepted pictures: `docs/research/galaxy-look/b1-beside-the-accepted.jpg`. By eye the same
   galaxies; knots and swirls lie elsewhere, since the lots are the app's own. 73 to 77 s in the test browser without a graphics card; a real card's time is not known. How to repeat the proof: `docs/research/galaxy-look/b1/README.md`.
+- **The parent session's verdict on step 1 (23 December).** Accepted, looked at full size: the Milky Way and the four kinds made by the app's own code stand beside the study's as twins of one family
+  (`docs/research/galaxy-look/b1-beside-the-accepted.jpg`). The young light nearer the middle of studio galaxies is kept: it makes them better (`b1-two-arms.jpg`). To mend in step 4: the short bright dash of arm below
+  the middle of the Milky Way (another lot). Seen for step 5: aslant, broad dust still has a few upright teeth (`b1-two-arms.jpg`, left of the middle).
+  **Under way**: step 2 (the photograph) and step 3a (in the real map, whole views); then 3b (close in, all other pictures) and 4.
+- 23 December 2026: **step 2 of the plan is done (D3010): the app's own code photographs a galaxy as the study did** (`src/space/galaxy6-photo*.ts`: `Photo6`, `longLens`, `heldOf`); no screen uses it yet, nothing a user sees has changed. Two fresh judges, seven pairs
+  each: six times no difference, eight times ours the better (the pink clouds have lost their upright strokes), never the study's. **The first galaxy made and photographed by the app itself: `docs/research/galaxy-look/b2-5-made-and-photographed.jpg`**; beside the
+  study's: `b2-1-milky-way.jpg`, `b2-2-close.jpg`, `b2-3-kinds.jpg`; the look dials: `b2-4-dials.jpg`. 9 to 16 s a still in the test browser without a graphics card (from the side 37, close in 40 to 50); a real card's time is not known. For 3b or 5: both judges saw that the
+  thin dark wisps between the arms, close in, repeat one small arch (in the study's pictures too); glow and the sky's stars have sizes in pixels, to be scaled for posters and small pictures. The proof: `b2/README.md`.
 
 ## What the user asked for
 

@@ -5,7 +5,7 @@ import type { Card6, MakeJob, Pic, Value } from './galaxy6-card.ts';
 import type { Made6 } from './galaxy6-making.ts';
 import * as GLSL from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
-import { AGED_STARS, BIN, drawnShare, faintestOld, LAWS_WIDE, lawTables, OLD_STARS } from './galaxy6-photo-stars.ts';
+import { AGED_STARS, BIN, drawnShare, faintestOld, FROM_AFAR, LAWS_WIDE, lawTables, OLD_STARS, youngShare } from './galaxy6-photo-stars.ts';
 import { Tone6 } from './galaxy6-photo-tone.ts';
 import { type Make6, RADIUS } from './galaxy6-settings.ts';
 
@@ -50,8 +50,12 @@ export function heldOf(m: Made6, s: Make6): Held6 {
     },
   };
 }
-/** How much of the smooth lights is left when their stars are drawn one by one: the old disc's, the bulge's, the middle-aged stars' (each in red, green and blue). */
-export interface Left6 { old: V3; body: V3; aged: V3 }
+/**
+ * How much of the smooth lights is left when their stars are drawn one by one: the old disc's and the bulge's, the
+ * middle-aged stars' (in red, green and blue); the young stars', against the haze as it is held (1, if not given).
+ * `sooner`: the same where a place is so bright that its stars end sooner, in equal steps up to the most, and the law of that (the programs' SOONER).
+ */
+export interface Left6 { old: V3; aged: V3; young?: number; sooner?: { law: V3; old: readonly V3[]; aged: readonly V3[] } }
 
 export type PhotoKind = 'rays' | 'count' | 'stars' | 'sky' | 'tone';
 export type PhotoJob = MakeJob<PhotoKind>;
@@ -112,11 +116,12 @@ function intoBoth(card: Card6, a: Pic, b: Pic): void {
 
 /** The rays (galaxy6-photo-glsl.ts, RAYS_FS) into two pictures of the view's size. `shift`: another start of every ray, for the mean of several pictures. */
 export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, out: { light: Pic; through: Pic }, o: { shift?: number; lifted?: boolean } = {}): PhotoJob {
-  const gl = card.gl, f = h.facts, fs = withParts(GLSL.RAYS_FS, parts(h, o.lifted ?? true)), one = 1 / FULL_LIGHT;
+  const gl = card.gl, f = h.facts, fs = withParts(GLSL.RAYS_FS, parts(h, o.lifted ?? true)), one = 1 / FULL_LIGHT, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
   const values: Values = {
     ...spaceValues(h, e, look), ...eyeValues(e), u_light: h.light, u_haze: h.haze, u_shift: o.shift ?? 0,
-    u_in: times(MIXED.inner, left.old, one), u_out: times(MIXED.outer, left.old, one), u_body: times(MIXED.bulge, left.body, one * look.core), u_heart: times(MIXED.bulge, f.heart[0] * one * look.core),
-    u_aged: times(MIXED.aged, left.aged, one), u_young: times(MIXED.young, one * look.young), u_thin: times(ROSE, one * look.gas),
+    u_left: row(left.sooner?.old ?? [left.old]), u_less: row(left.sooner?.aged ?? [left.aged]), u_sooner: left.sooner?.law ?? [0, 1, 0],
+    u_in: times(MIXED.inner, one), u_out: times(MIXED.outer, one), u_body: times(MIXED.bulge, one * look.core), u_heart: times(MIXED.bulge, f.heart[0] * one * look.core),
+    u_aged: times(MIXED.aged, one), u_young: times(MIXED.young, one * look.young * (left.young ?? 1)), u_thin: times(ROSE, one * look.gas),
     u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035, f.thinDeep, 1],
   };
   return {
@@ -206,10 +211,28 @@ function pointsJob(card: Card6, target: Pic, vs: string, fs: string, units: () =
   };
 }
 
-/** How faint a star of each kind is drawn: the old and the middle-aged (I magnitude), the young (V). */
-export interface Deep6 { old: number; aged: number; young: number }
-/** What is left of the smooth lights when their stars down to there are drawn. (Never less than nothing: nearer than a parsec and a half a pixel the drawn stars are a little redder than their light.) */
-export const leftOf = (d: Deep6): Left6 => { const rest = (v: V3): V3 => [Math.max(1 - v[0], 0), Math.max(1 - v[1], 0), Math.max(1 - v[2], 0)], old = rest(drawnShare(OLD_STARS, d.old)); return { old, body: old, aged: rest(drawnShare(AGED_STARS, d.aged)) }; };
+/**
+ * How faint a star of each kind is drawn: the old and the middle-aged (I magnitude), the young (V). `before`: where a
+ * place is brighter than this (Suns a square parsec), its old and middle-aged stars end the sooner, for fainter ones would
+ * not show before it; not given, they end alike everywhere, as the study's.
+ */
+export interface Deep6 { old: number; aged: number; young: number; before?: number }
+/** The law of that for the programs: bins for twice the light, one over the light from which on, how many at most (never sooner than from afar). */
+const soonerOf = (d: Deep6): V3 => (d.before ? [(2.5 * Math.log10(2)) / BIN, 1 / d.before, Math.max(d.old - FROM_AFAR, 0) / BIN] : [0, 1, 0]);
+let lastLeft: { key: string; left: Left6 } | null = null;
+/**
+ * What is left of the smooth lights when their stars down to there are drawn, `much` times as bright as they are (the dial
+ * "single stars"): what the points are given or lose, the haze loses or is given, so the galaxy keeps its light and its
+ * colour. (Never less than nothing: nearer than a parsec and a half a pixel the drawn stars are a little redder than their
+ * light.) `thrown`: the share of the young drawn stars' light that is in the haze as it is, thrown about by the dust.
+ */
+export function leftOf(d: Deep6, much = 1, thrown = 0.5): Left6 {
+  const key = [d.old, d.aged, d.young, d.before ?? 0, much, thrown].join(); if (lastLeft?.key === key) return lastLeft.left;
+  const rest = (l: typeof OLD_STARS, deep: number): V3 => { const v = drawnShare(l, deep); return [Math.max(1 - much * v[0], 0), Math.max(1 - much * v[1], 0), Math.max(1 - much * v[2], 0)]; };
+  const on = much === 1 ? 0 : (1 - thrown) * youngShare(d.young), left: Left6 = { old: rest(OLD_STARS, d.old), aged: rest(AGED_STARS, d.aged), young: Math.max((1 - much * on) / (1 - on), 0) }, law = soonerOf(d);
+  if (law[2] > 0) { const by = (l: typeof OLD_STARS, deep: number): V3[] => Array.from({ length: GLSL.SHARES }, (_, i) => rest(l, deep - (BIN * law[2] * i) / (GLSL.SHARES - 1))); left.sooner = { law, old: by(OLD_STARS, d.old), aged: by(AGED_STARS, d.aged) }; }
+  lastLeft = { key, left }; return left;
+}
 
 /** The folds of the pink clouds (the study's `flat8.GL`): how high they stand against their width, how little of it the smaller folds keep (0.6 in the study: close in each bright cloud was a net of fine upright fibres; 1 has none, from afar it looks the same; 1.6 lies flatter; as high in all as the study's 0.36 with its stronger ones), the widest fold (kpc); how deep a cell of glow is (kpc); how much of the glow is drawn. */
 export const FOLDS = { high: 0.41, keep: 1, wide: 0.48, deep: 0.005, share: 0.995 };
@@ -233,7 +256,7 @@ export class Stars6 {
   private laws6(h: Held6, d: Deep6, only: readonly number[]): Values {
     const cell = ((40 / h.light.w) * 1000 * h.facts.unit) ** 2;
     return {
-      u_laws: this.laws, u_light: h.light, u_lot: 1000 * h.facts.lot, u_have: [0.78 * cell, 0.22 * cell, cell, cell].map((v, i) => v * only[i]), u_deepest: [d.old, d.old, d.old, d.aged].map((m, i) => (m - (i === 3 ? AGED_STARS : OLD_STARS).from) / BIN),
+      u_laws: this.laws, u_light: h.light, u_lot: 1000 * h.facts.lot, u_have: [0.78 * cell, 0.22 * cell, cell, cell].map((v, i) => v * only[i]), u_deepest: [d.old, d.old, d.old, d.aged].map((m, i) => (m - (i === 3 ? AGED_STARS : OLD_STARS).from) / BIN), u_sooner: soonerOf(d),
       u_list: h.young.list, u_keys: h.young.keys, u_rise: this.rises, u_row: [h.young.wide, h.young.n], u_young: [h.facts.young[0], h.facts.young[1], h.facts.young[2] * only[4]], u_size: h.facts.unit, u_faintest: d.young, u_kept: 1 - h.facts.thrown,
     };
   }
@@ -303,7 +326,9 @@ export class Glow6 {
   free(): void { for (const s of this.sets) { s.sums.free(); this.card.free(s.cells); } }
 }
 /** How faint the stars are drawn in a view (the young: as far as the haze has left them out). */
-export const deepIn = (h: Held6, e: Eye6): Deep6 => { const m = faintestOld(1000 * h.facts.unit * perPixel(e)); return { old: m, aged: m, young: h.faintest }; };
+export const deepIn = (h: Held6, e: Eye6): Deep6 => { const m = faintestOld(1000 * h.facts.unit * perPixel(e)); return { old: m, aged: m, young: h.faintest, before: BRIGHT * Math.max(Math.abs(e.forward[2]), 0.1) }; };
+/** From what light on, along the line of sight (Suns a square parsec), the faintest stars are left to the haze: one at the limit is then a twenty-fifth of its pixel's light. (Without it 94 million stars were asked for close in at the middle, with it 27.) */
+const BRIGHT = 64;
 /** A cautious first guess of what a unit costs (ms), without a graphics card and with one: measured in the test browser (four processor cores), raised by half; a card's a tenth of that. */
 export function guessPhotoCosts(soft: boolean): Record<PhotoKind, number> {
   const f = soft ? 1.5 : 0.15;
@@ -327,7 +352,7 @@ export class Photo6 {
   still(e: Eye6, look: Look6 = PLAIN_LOOK, o: { deep?: Deep6; lifted?: boolean; colour?: number; grain?: number } = {}): PhotoJob[] {
     const { card, h } = this, d = o.deep ?? deepIn(h, e), lifted = o.lifted ?? showsLifted(e);
     return [
-      raysJob(card, h, e, look, leftOf(d), { light: this.smooth, through: this.through }, { lifted }), emptyJob(card, this.points), emptyJob(card, this.heaven),
+      raysJob(card, h, e, look, leftOf(d, look.stars, h.facts.thrown), { light: this.smooth, through: this.through }, { lifted }), emptyJob(card, this.points), emptyJob(card, this.heaven),
       ...this.glow.count(h, e), ...this.glow.draw(h, e, look, this.points, { lifted }), ...this.stars.count(h, e, d), ...this.stars.draw(h, e, look, d, this.points, { lifted }),
       this.sky.draw(e, this.through, 1, this.heaven), ...this.develop(look, o),
     ];

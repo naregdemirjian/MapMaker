@@ -5,6 +5,12 @@ import * as PHOTO from '../../../../src/space/galaxy6-photo.ts';
 import * as SKY6 from '../../../../src/space/galaxy6-photo-sky.ts';
 import * as TONE6 from '../../../../src/space/galaxy6-photo-tone.ts';
 import * as STARS from '../../../../src/space/galaxy6-photo-stars.ts';
+import { birthGround, birthsOf, type Clusters6 } from '../../../../src/space/galaxy6-births.ts';
+import { foundation6 } from '../../../../src/space/galaxy6-foundation.ts';
+import { guessMakeCosts } from '../../../../src/space/galaxy6-card.ts';
+import { Making6 } from '../../../../src/space/galaxy6-making.ts';
+import { RADIUS } from '../../../../src/space/galaxy6-settings.ts';
+import { planOf } from '../b1/designs.ts';
 
 const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2')!, card = new Card6(gl);
 const bin = async (n: string): Promise<Float32Array> => new Float32Array(await (await fetch(n)).arrayBuffer());
@@ -66,11 +72,22 @@ async function galaxy(view: string): Promise<{ held: PHOTO.Held6; M: any; V: any
     young: await clusters(M), faintest: M.faintest?.[V.haze] ?? V.deep[2],
     facts: { young: [...M.young_out, M.w_young] as any, thrown: M.scat, ly, unit: M.unit, lot: M.seed, oldDeep: M.hz_old, length: M.hR, heart: M.heart, warp: M.warp, thinDeep: M.thin_h, glow: M.glow_suns },
   };
-  const [old, body, aged] = M.left[V.haze]; return { held, M, V, left: { old, body, aged } };
+  const [old, , aged] = M.left[V.haze]; return { held, M, V, left: { old, aged } };          // (the bulge's: the old disc's)
 }
 /** The kit's camera as the app's numbers. */
 function eye(V: any): PHOTO.Eye6 {
   const c = V.cam as number[], far = Math.hypot(c[0] - (V.target?.[0] ?? 0), c[1] - (V.target?.[1] ?? 0), c[2] - (V.target?.[2] ?? 0));
   return { right: [c[3], c[4], c[5]], up: [c[6], c[7], c[8]], forward: [c[9], c[10], c[11]], target: (V.target ?? [0, 0, 0]) as PHOTO.V3, distance: far, focal: c[12], width: V.W, height: V.H };
 }
-Object.assign(window as any, { B: { gl, card, bin, json, run, read, readBytes, save, square, galaxy, eye, PHOTO, STARS, SKY6, TONE6, cost } });
+/** A galaxy by the app's own making (step 1: milky-way, m51, fleecy, lens or ragged), as the photograph's programs take it. */
+async function made(name: string, slice = 200): Promise<{ held: PHOTO.Held6; ms: number; slices: number; most: number }> {
+  const t0 = performance.now(), { s, courses, ly } = planOf(name), f = foundation6(s, courses), ground = birthGround(s, f), costs = guessMakeCosts(true), px = new Float32Array(4); let slices = 0;
+  const m = new Making6(card, s, f, { births: (now: any, past: any): Clusters6 => birthsOf(s, ground, now, past) }, { ly, pc: (1000 * s.unit * RADIUS) / (0.46 * 1118), lifted: true }); card.most = card.held;
+  while (!m.made) {
+    const t = performance.now(), parts = m.paint(slice, (k: MakeKind) => costs[k]); if (!parts.length) { await new Promise((r) => setTimeout(r, 1)); continue; }
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px); const ms = performance.now() - t, est = parts.reduce((a, p) => a + p.est, 0); slices++;
+    for (const p of parts) if (p.est > slice / 3) costs[p.kind] = costs[p.kind] * 0.7 + (0.3 * ms * p.est) / est / p.units;
+  }
+  return { held: PHOTO.heldOf(m.made, s), ms: Math.round(performance.now() - t0), slices, most: card.most / 1e6 };
+}
+Object.assign(window as any, { B: { made, gl, card, bin, json, run, read, readBytes, save, square, galaxy, eye, PHOTO, STARS, SKY6, TONE6, cost } });

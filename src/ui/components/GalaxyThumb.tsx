@@ -6,6 +6,7 @@ import { galaxyVolume } from '../../space/galaxy-volume.ts';
 import { galaxyShapeKey, appearanceOf } from '../../space/galaxy-look.ts';
 import { galaxyModel, type GalaxySettings } from '../../space/galaxy.ts';
 import { makeSpaceView, spaceCamera } from '../../space/space-view.ts';
+import { galaxyLens } from '../../space/galaxy6-view-on.ts';
 import type { Camera } from '../../render-engine/camera.ts';
 
 /** How a small picture sees its galaxy: tilted, as the studio opens; from the side; from above; or (D919) from so many degrees above the plane (the Sombrero's 6°). */
@@ -33,7 +34,7 @@ function pump(): void {
     if (!c) {
       const vol = galaxyVolume();
       try {
-        c = vol ? vol.thumb(job.g, appearanceOf(job.g.appearance), makeSpaceView(job.radius ? { ...cameraOf(job.view), zoom: 0.1 } : cameraOf(job.view), job.w, job.h, job.radius ?? galaxyModel(job.g).radiusLy)) : null;
+        c = vol ? vol.thumb(job.g, appearanceOf(job.g.appearance), makeSpaceView(job.radius ? { ...cameraOf(job.view), zoom: 0.1 } : cameraOf(job.view), job.w, job.h, job.radius ?? galaxyModel(job.g).radiusLy, false, galaxyLens(job.g))) : null;
       } catch { c = null; }
       if (c) { made.set(job.key, c); if (made.size > 120) made.delete(made.keys().next().value!); }
     }

@@ -27,6 +27,7 @@ import { heldStarsOf } from '../../domain/commands.ts';
 import { galaxyVolume, designDraft, rayAt, shotOf, DETAIL } from '../../space/galaxy-volume.ts';
 import { appearanceOf } from '../../space/galaxy-look.ts';
 import { makeSpaceView, orbitCamera, spaceCamera } from '../../space/space-view.ts';
+import { galaxyLens } from '../../space/galaxy6-view-on.ts';
 import type { Camera } from '../../render-engine/camera.ts';
 import { newSeed } from './Dialogs.tsx';
 import { useStudioKeys, keyWords } from '../keys.ts';
@@ -757,7 +758,7 @@ function Picture({ g, camera, onCamera, radius, label, brush }: { g: GalaxySetti
   const planeAt = (clientX: number, clientY: number): [number, number] | null => {
     const r = canvas.current?.getBoundingClientRect();
     if (!r || size.w < 2) return null;
-    const { ro, rd } = rayAt(shotOf(makeSpaceView(camera, size.w, size.h, radius), 1), clientX - r.left, clientY - r.top);
+    const { ro, rd } = rayAt(shotOf(makeSpaceView(camera, size.w, size.h, radius, false, galaxyLens(g)), 1), clientX - r.left, clientY - r.top);
     if (Math.abs(rd[2]) < 1e-6) return null;
     const t = -ro[2] / rd[2];
     return t > 0 ? [ro[0] + rd[0] * t, ro[1] + rd[1] * t] : null;
@@ -770,7 +771,7 @@ function Picture({ g, camera, onCamera, radius, label, brush }: { g: GalaxySetti
   };
   useEffect(() => { if (!brush) { stroke.current = null; setOutline({ at: null, pts: [] }); } }, [!!brush]);
   /** The brush's outline and the stroke's course on the picture (the galaxy's plane seen as the picture sees it). */
-  const sv = brush && size.w > 1 ? makeSpaceView(camera, size.w, size.h, radius) : null;
+  const sv = brush && size.w > 1 ? makeSpaceView(camera, size.w, size.h, radius, false, galaxyLens(g)) : null;
   const ring = sv && outline.at ? Array.from({ length: 33 }, (_, i) => { const a = (i / 32) * Math.PI * 2, q = sv.project([outline.at![0] + (brush!.size / 2) * Math.cos(a), outline.at![1] + (brush!.size / 2) * Math.sin(a), 0]); return q ? `${q[0].toFixed(1)},${q[1].toFixed(1)}` : null; }).filter(Boolean).join(' ') : '';
   const path = sv && outline.pts.length >= 4 ? Array.from({ length: outline.pts.length / 2 }, (_, i) => sv.project([outline.pts[i * 2], outline.pts[i * 2 + 1], 0])).filter((q): q is [number, number, number] => !!q).map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' ') : '';
   const [state, setState] = useState({ samples: 0, done: false, waiting: false, quick: false, held: false });
@@ -791,7 +792,7 @@ function Picture({ g, camera, onCamera, radius, label, brush }: { g: GalaxySetti
     const dpr = window.devicePixelRatio || 1, W = Math.round(size.w * dpr), H = Math.round(size.h * dpr);
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     const ctx = c.getContext('2d')!;
-    const v = makeSpaceView(camera, size.w, size.h, radius);
+    const v = makeSpaceView(camera, size.w, size.h, radius, false, galaxyLens(g));
     const look = appearanceOf(g.appearance), t0 = performance.now();
     let raf = 0, live = true, first = true;
     const frame = () => {

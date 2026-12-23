@@ -15,6 +15,7 @@ import { rowPivot, turnRow } from '../../space/solar-row.ts';
 import { galaxyImageNow, onGalaxyPictures } from '../../space/galaxy-pictures.ts';
 import { galaxyVolume, whenCardBack } from '../../space/galaxy-volume.ts';
 import { appearanceOf, currentRender } from '../../space/galaxy-look.ts';
+import { galaxyLens, renderLens } from '../../space/galaxy6-view-on.ts';
 import { pictureView, panPicture, zoomPicture, turnPicture, pictureCamera, isPictureCamera, pictureFit, toPicture } from '../../space/galaxy-picture-view.ts';
 import { galaxyRenderJob, onGalaxyRender, renderGalaxy, RENDER_SIZES, RENDER_QUALITIES, RENDER_MOST, renderUnits } from '../galaxy-render-job.ts';
 import { JobStops } from './Jobs.tsx';
@@ -157,8 +158,8 @@ export function SpaceView() {
   // (Side by side, D5000: as far as shows the whole row in this window, however it is turned.)
   const reach = (turn: number) => spaceReach(scene, own.w, own.h, turn);
   const camera: Camera = flatHere ? spaceCamera() : !shot && !chart && !picture && stored.rotation ? { ...stored, rotation: 0 } : stored;
-  const drawn = rendering && job ? pictureView({ file: '', width: job.width, height: job.height, camera: { lon: s.camera.lon, lat: s.camera.lat, zoom: s.camera.zoom, rotation: 0, target: s.camera.target as [number, number, number] | undefined }, shape: '', appearance: appearanceOf(null), exposure: 1, samples: 0, at: '' }, pictureCamera(), own.w, own.h, scene.radius)
-    : picture ? pictureView(picture, stored, own.w, own.h, scene.radius) : makeSpaceView(camera, own.w, own.h, reach(camera.rotation), chart);
+  const drawn = rendering && job ? pictureView({ file: '', width: job.width, height: job.height, camera: { lon: s.camera.lon, lat: s.camera.lat, zoom: s.camera.zoom, rotation: 0, target: s.camera.target as [number, number, number] | undefined }, shape: '', appearance: appearanceOf(null), exposure: 1, samples: 0, lens: galaxyLens(galaxy), at: '' }, pictureCamera(), own.w, own.h, scene.radius)
+    : picture ? pictureView(picture, stored, own.w, own.h, scene.radius) : makeSpaceView(camera, own.w, own.h, reach(camera.rotation), chart, galaxyLens(scene.galaxy));
   const view = shot ? drawn : widerSpace(drawn, { left, top, right: size.w - own.w - left, bottom: size.h - own.h - top });
   // (D671) In Plan the map, or the shot's picture, is written and drawn on (not the Timeline's small one, nor a render being made).
   const planDraws = plan && !lookOnly && !rendering;
@@ -269,7 +270,7 @@ export function SpaceView() {
   const centredOn = (st: Star, closer = false): Camera => {
     const p = placeOf(st);
     if (picture) {
-      const q = makeSpaceView({ ...picture.camera, projection: 'equirectangular' }, picture.width, picture.height, scene.radius).project(p);
+      const q = makeSpaceView({ ...picture.camera, projection: 'equirectangular' }, picture.width, picture.height, scene.radius, false, renderLens(picture)).project(p);
       if (!q) return stored;
       return { ...stored, zoom: closer ? Math.max(stored.zoom, 2) : stored.zoom, target: [Math.min(1, Math.max(0, q[0] / picture.width)), Math.min(1, Math.max(0, q[1] / picture.height)), 0] };
     }
@@ -359,7 +360,7 @@ export function SpaceView() {
       if (picture) setCamera(d.kind === 'slide' ? panPicture(d.start, picture, own.w, own.h, dx, dy) : turnPicture(d.start, own.w, own.h, ...inOwn([d.x, d.y]), ...inOwn(p)));
       return;
     }
-    const start = makeSpaceView(d.start, own.w, own.h, reach(d.start.rotation), chart);
+    const start = makeSpaceView(d.start, own.w, own.h, reach(d.start.rotation), chart, galaxyLens(scene.galaxy));
     if (d.kind === 'orbit' && scene.row && cat) { setCamera(turnRow(d.start, start, rowPivot(start, cat, scene.orbits ?? []), reach, ...inOwn([d.x, d.y]), ...inOwn(p))); return; }
     setCamera(d.kind === 'dolly' ? dollySpaceCamera(d.start, start, dy) : d.kind === 'orbit' ? (chart ? turnChart(d.start, start, ...inOwn([d.x, d.y]), ...inOwn(p)) : orbitCamera(d.start, dx, dy)) : panSpaceCamera(d.start, start, dx, dy));
   }
