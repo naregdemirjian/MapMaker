@@ -2513,9 +2513,7 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .with-unit input { flex: 1; min-width: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -2px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .kind-editor > label > .with-unit { flex: 1 1 0; min-width: 0; margin-left: auto; }
-/* (D518) The Timeline: a new event named in place; the empty timeline's line; the country whose events are lit. */
-.tl-new-here { position: absolute; z-index: 3; }
-.tl-new-here input { width: 220px; height: 20px; padding: 0 8px; font-size: 12px; border: 2px solid var(--accent2); border-radius: 3px; background: var(--panel2); color: var(--text); }
+/* (D518) The Timeline: the empty timeline's line; the country whose events are lit. */
 .tl-empty { position: absolute; left: 0; right: 0; top: 45%; text-align: center; color: var(--muted); font-size: 13px; pointer-events: none; }
 .tl-empty button { pointer-events: auto; }
 .tl-lit { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--accent-text); white-space: nowrap; }
@@ -3573,7 +3571,64 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-name.drop-on { background: var(--sel); }
 .tl-name.drop-above { box-shadow: inset 0 2px 0 var(--accent); }
 .tl-name.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
-.tl-names-foot { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 8px 0 24px; box-sizing: border-box; }
+.tl-names-foot { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 8px 0 24px; box-sizing: border-box; background: var(--panel); }
+.tl-names-foot.pinned, .tl-add.pinned { border-top: 1px solid var(--line-strong); }
+.tl-names-none { position: absolute; left: 0; right: 0; top: 0; margin: 0; padding: 12px 24px 0; font-size: 12px; line-height: 20px; }
+/* (D686) Adding is typing: the line under the rows, what it was taken to mean beside it. */
+.tl-add { position: absolute; left: 0; right: 0; z-index: 2; display: flex; align-items: center; gap: 16px; height: 40px; padding: 0 16px 0 12px; box-sizing: border-box; background: var(--input-bg); container: tladd / inline-size; }
+.tl-add-box { position: relative; display: flex; align-items: center; flex: 0 1 560px; min-width: 200px; }
+.tl-add-box > .icon { position: absolute; left: 8px; color: var(--muted); pointer-events: none; }
+.tl-add-box > input { flex: 1; min-width: 0; height: 28px; text-indent: 20px; text-overflow: ellipsis; }
+.tl-add .tl-add-box > input:not(:hover, :focus) { border-color: transparent; background: none; }
+.tl-add-box > input:focus { border-color: var(--accent); }
+.tl-said { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 12px; min-width: 0; font-size: 12px; white-space: nowrap; }
+.tl-said > * { flex: none; }
+.tl-said > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.tl-into { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 200px; }
+.tl-into .swatch.round { flex: none; width: 10px; height: 10px; border: none; }
+.tl-into-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container tladd (max-width: 1000px) { .tl-said-key { display: none; } }
+/* (No room beside it: over it.) */
+@container tladd (max-width: 860px) { .tl-add-box { flex: 1; } .tl-said { position: absolute; left: 12px; bottom: 100%; max-width: calc(100% - 24px); padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--panel2); box-sizing: border-box; } }
+/* The box of a story not begun. */
+.tl-start-room { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: center; padding: 8px 16px; box-sizing: border-box; pointer-events: none; }
+.tl-start { width: min(860px, 100%); max-height: 100%; overflow: hidden auto; padding: 24px 32px; border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; background: var(--panel); pointer-events: auto; }
+.tl-start h3 { margin: 0; font-size: 20px; line-height: 28px; }
+.tl-start p { margin: 4px 0 16px; line-height: 20px; }
+.tl-start .tl-add-box > input { height: 44px; border-color: var(--line-strong); font-size: 15px; text-indent: 32px; }
+.tl-start .tl-add-box > input:focus { border-color: var(--accent); }
+.tl-start .tl-add-box > .icon { left: 16px; }
+.tl-start-said { display: flex; align-items: center; min-height: 24px; margin: 8px 0 24px; font-size: 12px; line-height: 20px; }
+.tl-start-said b { color: var(--text); font-weight: 600; }
+.tl-start-ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tl-start-ways > button { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 4px 12px; height: auto; padding: 12px; border-color: transparent; background: none; text-align: left; white-space: normal; line-height: 16px; }
+.tl-start-ways > button:hover:not(:disabled) { border-color: var(--line-strong); background: var(--hover-bg); }
+.tl-start-ways b { font-size: 13px; font-weight: 600; }
+.tl-start-ways > button > span { grid-column: 2; font-size: 12px; font-weight: 400; }
+.tl-start.low { padding: 12px 24px; }
+.tl-start.low p { margin: 0 0 8px; }
+.tl-start.low .tl-start-said { margin: 4px 0 8px; }
+.tl-start.low .tl-start-ways > button { padding: 4px 8px; }
+.tl-start.low .tl-start-ways > button > span { display: none; }
+/* An event written where it stands: its boxes on a card. */
+.tl-boxes { position: absolute; z-index: 5; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 4px 8px 4px 12px; border: 1px dashed var(--accent); border-radius: 3px; box-sizing: border-box; background: var(--panel2); box-shadow: var(--shadow); font-size: 12px; }
+.tl-boxes > i { position: absolute; left: -1px; top: -1px; bottom: -1px; width: 3px; background: var(--line-strong); }
+.tl-boxes input { width: 100%; }
+.tl-boxes .tl-boxes-name { font-size: 13px; font-weight: 600; }
+.tl-boxes input:focus { border-color: var(--accent); }
+.tl-boxes-when { position: relative; display: flex; align-items: center; }
+.tl-boxes-when > .icon { position: absolute; left: 8px; color: var(--muted); pointer-events: none; }
+.tl-boxes-when > input { text-indent: 20px; font-variant-numeric: tabular-nums; }
+.tl-boxes-when.wrong > input { border-color: var(--danger); }
+.tl-boxes-last { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tl-boxes-last > .tl-into { flex: 0 1 auto; }
+.tl-boxes-last > .link { flex: none; }
+.tl-boxes-keys { font-size: 11px; line-height: 16px; white-space: nowrap; }
+.tl-boxes.low { flex-direction: row; align-items: center; gap: 8px; }
+.tl-boxes.low > .tl-boxes-name { flex: 1 1 200px; }
+.tl-boxes.low > .tl-boxes-when { flex: 1 1 160px; }
+.tl-boxes.low > .tl-boxes-last { flex: none; }
+.tl-boxes.low .tl-into { max-width: 140px; }
 .tl-names-foot .link { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
 .tl-names-foot .link:hover { color: var(--text); }
 .tl-names-foot .group-filter { position: relative; top: auto; right: auto; }

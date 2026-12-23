@@ -8,6 +8,7 @@ import { showOnMap } from '../go-there.ts';
 import { useEffect } from 'react';
 import { useEscapeCloses, keyWords } from '../keys.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
+import { renameEvent } from '../timeline/acts.ts';
 import { lookMenuItems } from '../looks-stage.ts';
 import * as cmd from '../../domain/commands.ts';
 import { chapterTitle, chapterTree, homeChapter } from '../../domain/chapters.ts';
@@ -225,7 +226,7 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
      run: () => store.set({ time: fromStore(evs[0].start_day, evs[0].start_ms), selection: { kind: 'event', id: evs[0].id }, multi: null }) });
   // (D521, timeline-70) Rename and Draw in History from the menu.
   if (evs.length === 1) {
-    items.push({ label: 'Rename', shortcut: 'F2', testId: 'menu-event-rename', run: () => { store.set({ selection: { kind: 'event', id: evs[0].id }, multi: null }); store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); } });
+    items.push({ label: 'Rename', shortcut: 'F2', testId: 'menu-event-rename', run: () => renameEvent(evs[0].id) });
     if (store.pageNow() !== 'history') items.push({ label: 'Draw in History ↗', testId: 'menu-event-draw', run: () => store.drawInHistory(evs[0].id) });
   }
   if (evs.length === 1 && store.pageNow() === 'history') items.push({ label: 'Show on the map', testId: 'menu-event-show', run: () => showOnMap('event', evs[0].id) });

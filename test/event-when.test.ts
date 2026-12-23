@@ -16,6 +16,10 @@ test('from when to when: what both ends share is said once', () => {
   assert.equal(says(d(1231, 8, 1), d(1259, 6, 1), 'day', true), 'Aug 1231 – Jun 1259');
   assert.equal(says(d(1206), d(1240), 'year'), '1206–1240');
   assert.equal(says(d(1206), null, 'year'), '1206');
+  assert.equal(says(d(-263), d(-145), 'year'), '264–146 BCE');
+  assert.equal(says(d(-43), d(14), 'year'), '44 BCE–14');
+  assert.equal(says(d(1200), d(1240), 'circa'), 'c. 1200–1240');
+  assert.equal(says(gregorian.parse('66 Ma')!.instant, gregorian.parse('60 Ma')!.instant), '66–60 million years ago');
   assert.equal(says(addMs(d(1945, 8, 6), 8 * 3_600_000), addMs(d(1945, 8, 6), 9.5 * 3_600_000)), '6 August 1945, 08:00 – 09:30');
 });
 
