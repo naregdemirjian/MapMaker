@@ -16,6 +16,8 @@ export async function open(port) {
   // since the strip below the map came in with the joined copy that evening, 1,308 before it.)
   // (`SMALL=1`: a map half as wide and high, for a quick look while something is being worked on.)
   const p = await b.newPage({ viewport: process.env.SMALL ? { width: 666 + 958, height: 440 + 559 } : { width: 2582, height: 1558 } });
+  // (A frame can take half a minute in software drawing while the heights of a new place are fetched and shaped: a picture waits for it.)
+  p.setDefaultTimeout(300_000);
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(`http://127.0.0.1:${port}/`); await p.waitForTimeout(1500);
   await p.getByTestId('project-new').click(); await p.getByTestId('project-name').fill('O ' + Date.now()); await p.getByTestId('project-create').click();

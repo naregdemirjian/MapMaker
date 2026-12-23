@@ -10,7 +10,7 @@ import { whereOnFlat } from '../../domain/flat.ts';
 import { useState } from 'react';
 import { disasterThings, disasterStages, disasterTemplate, spanText } from '../../domain/disaster-things.ts';
 import { setWords, setStrikes } from '../../domain/disaster-sets.ts';
-import { KIND_LOOKS, sizeText } from '../../domain/disaster-looks.ts';
+import { KIND_LOOKS, sizeSpan } from '../../domain/disaster-looks.ts';
 import type { Instant } from '../../core-time/index.ts';
 import { compare } from '../../core-time/index.ts';
 import { PropGroup } from '../shell/Group.tsx';
@@ -71,7 +71,7 @@ export function DisasterPanel({ id }: { id: string }) {
     <div className="panel disaster-panel" data-testid="disaster-panel">
       <h3>{set ? (th.kind === 'nuclear' ? setWords(set.count) : `${set.count.toLocaleString('en')} ${set.count === 1 ? KIND_LOOKS[th.kind].one : KIND_LOOKS[th.kind].many} brushed at once`) : th.name}</h3>
       {set
-        ? <p className="muted" data-testid="disaster-where">{set.least === set.most ? sizeText(th.kind, set.least) : `${sizeText(th.kind, set.least)} to ${sizeText(th.kind, set.most)}`}{th.t ? ` · from ${fmt(th.t)}` : ''}{over > 0 ? ` · over ${spanText(over)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>
+        ? <p className="muted" data-testid="disaster-where">{sizeSpan(th.kind, set.least, set.most)}{th.t ? ` · from ${fmt(th.t)}` : ''}{over > 0 ? ` · over ${spanText(over)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>
         : <p className="muted" data-testid="disaster-where">{where}{th.t ? ` · ${fmt(th.t)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>}
       {!th.look && !looks && <p className="muted">Drawn the older way: choose a wind or the ground below to give it a shape of its own.</p>}
       {looks && <DisasterLooks th={th} />}

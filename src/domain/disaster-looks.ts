@@ -101,6 +101,15 @@ export function sizeText(kind: DisasterId, size: number): string {
     case 'bombardment': return across(size);
   }
 }
+/** (D13007) The sizes of a brushed set, from its least to its most, what both say said once ("Spreads 10 to 40 km", "300 m to 1.5 km across"). */
+export function sizeSpan(kind: DisasterId, least: number, most: number): string {
+  const a = sizeText(kind, least).split(' '), b = sizeText(kind, most).split(' ');
+  let head = 0, tail = 0;
+  while (head < a.length && a[head] === b[head]) head++;
+  if (head === a.length) return a.join(' ');
+  while (a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  return [...a.slice(0, a.length - tail), 'to', ...b.slice(head)].join(' ');
+}
 
 /**
  * The few settings of a look; each absent where it has its usual value. `size`: the sign's width on the screen for a
