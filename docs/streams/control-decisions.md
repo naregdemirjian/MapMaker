@@ -36,9 +36,9 @@ finding): old names of buttons, most of them. Given whole to the general interfa
 changed where the app is right, the app mended where it lost something. To be green before the next join into `main`.
 
 **The other allowance runs low too** (23 December, 07:40 UTC): the records of the sessions show a warning on the weekly allowance
-(how much is left is not said); it is new on Thursday, 08:00 UTC, as well. At that moment three sessions run (Borders' step
-7b, Galaxy's round 7, the general interface), each asked to push every quarter hour, to join what is finished first and to keep
-its page true. All the other branches are pushed and at rest.
+(how much is left is not said); it is new on Thursday, 08:00 UTC, as well. At that moment three sessions run: Borders' step
+7b and Galaxy's round 7, whose main sessions know it (their reminders say so), and the general interface, told: push every
+quarter hour, finish the part in hand first, keep the page true. All the other branches are pushed and at rest.
 
 **What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made
 since; the globe `746885f8` (mostly made before the switch, saved after it), `0968c0ca` and on; Map Studio all after
