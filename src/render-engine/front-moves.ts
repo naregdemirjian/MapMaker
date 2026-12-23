@@ -22,7 +22,7 @@ import { type Engine, type Assignment, type CompiledTransition, orderCmp } from 
 import { type Instant, compare, add, addMs } from '../core-time/index.ts';
 import { E7, type Vec3 } from '../geo-kernel/vec.ts';
 import { inTurn, easeSetOff, easeArrive, uneaseSetOff, uneaseArrive } from '../domain/border-moves.ts';
-import { levelAt, latestAt, comesAt, insideAt, stretchFor, LATEST_WAIT, type FrontField, type FrontSource, type Rings } from './front-field.ts';
+import { betweenAt, levelAt, latestAt, comesAt, insideAt, stretchFor, LATEST_WAIT, type FrontField, type FrontSource, type Rings } from './front-field.ts';
 import { bowed, between, dirOf, lonLatOf } from './front-source.ts';
 
 /** The clock of a picture, as a move's start needs it: the working view's (history's own dates) or a film's. */
@@ -494,7 +494,16 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
         const l = leanOf(prior, f);
         if (l && !stood.includes(l) && (!(l.raw0 > 0) || l.field())) stood.push(l);
       }
-      const held = stood.length ? (lon: number, lat: number): boolean => stood.some((l) => { if (!(l.raw0 > 0)) return insideOf(l, lon, lat); const f = l.field()!; return insideAt(f, lon, lat) && !(levelAt(f, lon, lat) <= l.level0); }) : undefined;
+      // (By how much, told between that front's cells, so that this move sets off from its line: D9013.)
+      const held = stood.length ? (lon: number, lat: number): boolean | number => {
+        let best: boolean | number = false;
+        for (const l of stood) {
+          if (!(l.raw0 > 0)) { if (insideOf(l, lon, lat)) return true; continue; }
+          const f = l.field()!;
+          if (insideAt(f, lon, lat)) { const by = betweenAt(f, lon, lat) - l.level0; if (best === false || by > (best as number)) best = by; }
+        }
+        return best;
+      } : undefined;
       /** (An advance that has not moved yet has reached nothing: all of its land that is this move's too.) */
       const insideOf = (l: Lean, lon: number, lat: number): boolean => { const f = l.field(); return f ? insideAt(f, lon, lat) : true; };
       // (D9010) One connected line behind fronts still on their way that come at this border: land falls there only
@@ -560,22 +569,48 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       const last = !theirs.length && !!env.heldOf;
       if (last) theirs = land.losing.filter((f) => !inMove.has(f));
       if (theirs.length && coast.length) {
-        const all: Vec3[] = [];
-        for (const f of theirs) for (const ring of arr.faceRingsLonLat(f)) for (const p of bowed(ring)) all.push(dirOf(p));
-        const step = Math.max(1, Math.floor(all.length / 3000)), hs = all.filter((_, i) => i % step === 0);
-        const cstep = Math.max(1, Math.floor(coast.length / 1500));
-        const far = (v: Vec3): number => { let best = -1; for (const h of hs) { const d = v[0] * h[0] + v[1] * h[1] + v[2] * h[2]; if (d > best) best = d; } return Math.acos(Math.max(-1, Math.min(1, best))); };
         // (How far each piece of coast is: every piece of a short coast, every few of a long one and those beside them alike.)
-        const dist = new Float64Array(coast.length);
-        let nearest = Infinity, x = 0, y = 0, z = 0;
-        for (let i = 0; i < coast.length; i += cstep) { const v = dirOf(midOf(coast[i][0], coast[i][1])); const d = far(v); for (let j = i; j < Math.min(coast.length, i + cstep); j++) dist[j] = d; if (d < nearest) nearest = d; x += v[0]; y += v[1]; z += v[2]; }
+        const cstep = Math.max(1, Math.floor(coast.length / 1500));
+        let x = 0, y = 0, z = 0;
+        for (let i = 0; i < coast.length; i += cstep) { const v = dirOf(midOf(coast[i][0], coast[i][1])); x += v[0]; y += v[1]; z += v[2]; }
         const len = Math.hypot(x, y, z) || 1, mid: Vec3 = [x / len, y / len, z / len];
         let reach = 0;
-        for (let i = 0; i < coast.length; i += cstep) reach = Math.max(reach, angle(mid, dirOf(coast[i][0])));
-        const stretch = nearest + Math.max(0.08 * 2 * reach, 1e-4);
-        const lines: number[] = [];
-        for (let i = 0; i < coast.length; i++) if (dist[i] <= stretch) { const [p, q] = coast[i]; lines.push(p[0], p[1], q[0], q[1]); }
-        if (lines.length) yield { source: { kind: 'seeds', lonlat: lines }, note: last ? 'last land' : leaning.length ? 'held' : 'coast' };
+        for (let i = 0; i < coast.length; i += cstep) reach = Math.max(reach, (angle(mid, dirOf(coast[i][0])) * 180) / Math.PI);
+        // (D9013) As the map shows it, in degrees at the coast's own latitude: on the sphere, of two places straight across
+        // the sea the one nearer to the pole is the nearer, and the front would come ashore there first.
+        const lon0 = (Math.atan2(mid[1], mid[0]) * 180) / Math.PI, k = Math.max(0.05, Math.hypot(mid[0], mid[1])), flat = (p: readonly [number, number]): [number, number] => [((((p[0] - lon0) % 360) + 540) % 360 - 180) * k, p[1]];
+        const outline: number[] = [];
+        let points = 0;
+        const rings = theirs.flatMap((f) => arr.faceRingsLonLat(f).map((r) => bowed(r)));
+        for (const r of rings) points += r.length;
+        const step = Math.max(1, Math.floor(points / 3000));
+        for (const r of rings) for (let i = 0; i < r.length; i += step) { const a = flat(r[i]), b = flat(r[(i + step) % r.length] ?? r[0]); if (Math.abs(b[0] - a[0]) < 180 * k) outline.push(a[0], a[1], b[0], b[1]); }
+        const far = (p: readonly [number, number]): number => {
+          const [px, py] = flat(p);
+          let best = Infinity;
+          for (let q = 0; q < outline.length; q += 4) {
+            const ax = outline[q], ay = outline[q + 1], dx = outline[q + 2] - ax, dy = outline[q + 3] - ay, l2 = dx * dx + dy * dy, t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+            const u = px - ax - t * dx, w = py - ay - t * dy, d = u * u + w * w;
+            if (d < best) best = d;
+          }
+          return Math.sqrt(best);
+        };
+        const dist = new Float64Array(coast.length);
+        let nearest = Infinity;
+        for (let i = 0; i < coast.length; i += cstep) { const d = far(midOf(coast[i][0], coast[i][1])); for (let j = i; j < Math.min(coast.length, i + cstep); j++) dist[j] = d; if (d < nearest) nearest = d; }
+        const stretch = nearest + Math.max(0.08 * 2 * reach, 0.006), lines: number[] = [], late: number[] = [];
+        // Each place as much later as the crossing to it is longer: one front with the sea's, not one that bulges round every corner.
+        for (let i = 0; i < coast.length; i++) if (dist[i] <= stretch) {
+          const [p, q] = coast[i];
+          const n = cstep > 1 ? 1 : Math.max(1, Math.min(60, Math.ceil((40 * angle(dirOf(p), dirOf(q)) * 180) / Math.PI / Math.max(reach, 1e-6))));
+          const more = (e: readonly [number, number]): number => Math.max(0, (cstep > 1 ? dist[i] : far(e)) - nearest);
+          let x: [number, number] = p, w = more(p);
+          for (let j = 1; j <= n; j++) {
+            const y: [number, number] = j === n ? q : [p[0] + ((q[0] - p[0]) * j) / n, p[1] + ((q[1] - p[1]) * j) / n], v = more(y);
+            lines.push(x[0], x[1], y[0], y[1]); late.push(w, v); x = y; w = v;
+          }
+        }
+        if (lines.length) yield { source: { kind: 'seeds', lonlat: lines, late }, note: last ? 'last land' : leaning.length ? 'held' : 'coast' };
       }
       // 4. A country that holds no land: from the middle.
       yield { source: { kind: 'heart' } };
@@ -616,7 +651,8 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
           // (As closely as that front is known: it may arrive late at one place of a straight border, early at another.)
           const n = f ? Math.max(1, Math.min(240, Math.ceil(Math.hypot((q[0] - p[0]) * Math.cos((p[1] * Math.PI) / 180), q[1] - p[1]) / (1.5 * f.dlat)))) : 1;
           const at = (i: number): [number, number] => [p[0] + ((q[0] - p[0]) * i) / n, p[1] + ((q[1] - p[1]) * i) / n];
-          const wait = (x: [number, number]) => waitOf(lean, f ? latestAt(f, x[0], x[1]) : 1);
+          // (When its line gets there, and a quarter of a cell further; by its cells alone it would be up to a cell and a half, a dark stroke along the old border: D9013.)
+          const wait = (x: [number, number]) => waitOf(lean, f ? Math.min(latestAt(f, x[0], x[1]), betweenAt(f, x[0], x[1]) + (0.25 * f.dlat) / f.travel) : 1);
           for (let i = 0, x = p, w = wait(p); i < n; i++) { const y = i + 1 === n ? q : at(i + 1), wy = wait(y); lonlat.push(x[0], x[1], y[0], y[1]); waits.push(w, wy); x = y; w = wy; }
         }
         // (Longer than its own time only when the layers ask, who then draw it at that pace: front-layers.ts.)

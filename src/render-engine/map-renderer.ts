@@ -4554,7 +4554,8 @@ export class MapRenderer {
             const prev = engine.stepBefore(spaceId, layerId, a), hp = prev && how(prev);
             if (prev && hp && hp.spec.style === 'border' && flows(prev, a)) {
               const took = o.secondsSince(prev.t) - o.secondsSince(a.t);
-              if (Number.isFinite(took) && took >= TOO_FAST) v = lastStepSeconds(seconds, land(a), land(prev) / took);
+              // (After steps too quick to see, on their dates: no crawl after the rush. In the steady flow they took longer than their dates say.)
+              if (Number.isFinite(took) && (took >= TOO_FAST || (took > 0 && !inFlow(o.fast)))) v = lastStepSeconds(seconds, land(a), land(prev) / took);
             }
           }
         }

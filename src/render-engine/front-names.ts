@@ -20,7 +20,7 @@ import type { GeoProjection } from 'd3-geo';
 import type { Vec3 } from '../geo-kernel/vec.ts';
 import { compare } from '../core-time/index.ts';
 import type { Assignment, CompiledTransition, FaceState } from '../temporal-engine/engine.ts';
-import { fallenBy, levelAt, type FrontField, type Rings } from './front-field.ts';
+import { betweenAt, fallenBy, levelAt, type FrontField, type Rings } from './front-field.ts';
 import { underOf } from './front-layers.ts';
 import { easeOf } from './front-moves.ts';
 import { blockHeightEm, textWidthEm } from './label-place.ts';
@@ -727,16 +727,8 @@ const STILL: Stack = { moves: [], base: true };
 /** How wide a front is for a small name's box (sharesAt), in shares of the move. */
 const SOFT = 0.05;
 /** When a move comes to a place: its front, or about half-way for one that comes to all of its land alike (a fade, patches; no round number: another change often sets off just half-way through). */
-const level = (m: MoveNow, lon: number, lat: number): number => (frontOf(m) ? between(m.field!, lon, lat) : 0.4871);
+const level = (m: MoveNow, lon: number, lat: number): number => (frontOf(m) ? betweenAt(m.field!, lon, lat) : 0.4871);
 const frontOf = (m: MoveNow): boolean => m.advance && !!m.field && m.spec.style !== 'dissolve';
-/** A front's field read between the middles of its cells (levelAt reads the cell a place lies in). */
-function between(f: FrontField, lon: number, lat: number): number {
-  const turn = 360 * Math.round((f.west + (f.nx * f.dlon) / 2 - lon) / 360), u = (lon + turn - f.west) / f.dlon - 0.5, v = (f.north - lat) / f.dlat - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
-  let sum = 0, all = 0;
-  for (const [p, q, w] of [[i, j, (1 - a) * (1 - b)], [i + 1, j, a * (1 - b)], [i, j + 1, (1 - a) * b], [i + 1, j + 1, a * b]]) { const c = q * f.nx + p; if (p >= 0 && q >= 0 && p < f.nx && q < f.ny && f.inside[c] && Number.isFinite(f.at[c])) { sum += w * f.at[c]; all += w; } }
-  return all > 1e-6 ? sum / all : levelAt(f, lon, lat);
-}
-
 /** The box of the plane that holds these boxes of longitudes and latitudes, as far as the view shows them. */
 function boxOf(boxes: Array<readonly [number, number, number, number]>, plane: GeoProjection, view: ViewPart | null): [number, number, number, number] | null {
   let b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];

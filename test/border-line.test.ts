@@ -4,7 +4,7 @@
 // through the engine and the renderer: several longer moves, a chain, moves of one day in either order.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFrontField, comesAt, fallsAt, insideAt, levelAt, stretchFor, type FrontField, type FrontSource, type Rings } from '../src/render-engine/front-field.ts';
+import { betweenAt, buildFrontField, comesAt, fallsAt, insideAt, levelAt, stretchFor, type FrontField, type FrontSource, type Rings } from '../src/render-engine/front-field.ts';
 import { easeOf } from '../src/render-engine/front-moves.ts';
 import { underOf } from '../src/render-engine/front-layers.ts';
 import { MapRenderer } from '../src/render-engine/map-renderer.ts';
@@ -46,9 +46,10 @@ test('with nothing to wait for the line is as from the border by itself', () => 
   const b = band(12, 3, () => 0), f = buildFrontField(b.rings, line(b), shape)!, g = buildFrontField(b.rings, { kind: 'seeds', lonlat: b.lonlat }, shape)!;
   assert.equal(f.stretch, undefined);
   assert.deepEqual([f.nx, f.ny], [g.nx, g.ny]);
-  let worst = 0;
-  for (let c = 0; c < f.at.length; c++) if (f.inside[c]) worst = Math.max(worst, Math.abs(f.at[c] - g.at[c]));
-  assert.ok(worst < 0.02, `within a fiftieth of the way everywhere (${worst})`);
+  // (But for the cells the border itself passes through: those beyond it are behind the line, D9013.)
+  let worst = 0, ahead = 0;
+  for (let c = 0; c < f.at.length; c++) if (f.inside[c]) { const d = f.at[c] - g.at[c]; if (g.at[c] > 0.04) worst = Math.max(worst, Math.abs(d)); else ahead = Math.max(ahead, d); }
+  assert.ok(worst < 0.02 && ahead < 0.02, `within a fiftieth of the way everywhere (${worst}, ${ahead})`);
 });
 
 /** At a level, the parts of the reached land that do not hang together with the border's first places (cells). */
@@ -88,6 +89,30 @@ test('far from the held part the line keeps its own date', () => {
   for (let x = 14; x < 39; x += 1) for (const y of [2, 1.2]) assert.ok(Math.abs(f.stretch! * un(levelAt(f, x, y)) - un(levelAt(g, x, y))) < 0.04, `at ${x}, ${y}: on its own date`);
   // And next to it, it waits.
   assert.ok(f.stretch! * un(levelAt(f, 1.5, 2)) >= 3);
+});
+
+test('the line sets off from the border itself, at the moment its wait there is over (D9013)', () => {
+  // (From the middle of the first cells it stood still beside the front it takes over from, for as long as that needs for half a cell.)
+  for (const cells of [32, 48, 108]) {
+    const wait = (x: number) => x / 12, b = band(12, 3, wait), f = buildFrontField(b.rings, line(b), { ...shape, cells })!;
+    let worst = 0, across = 0;
+    for (let i = 0; i + 1 < b.top.length; i++) for (const u of [0.25, 0.75]) {
+      const x = b.top[i][0] + (b.top[i + 1][0] - b.top[i][0]) * u, y = b.top[i][1] + (b.top[i + 1][1] - b.top[i][1]) * u;
+      if (x < 1 || x > 11) continue;
+      const due = easeOf('smooth', wait(x) / f.stretch!), at = betweenAt(f, x, y);
+      worst = Math.max(worst, Math.abs(at - due)); across = Math.max(across, Math.abs(betweenAt(f, x, y - f.dlat) - at));
+    }
+    assert.ok(worst < 0.6 * across, `at the border when its wait is over, to half of what the front does in a cell (${cells} cells: ${worst} of ${across})`);
+  }
+});
+
+test('a front that sets off within land, where another stands: from that line, not from the middles of the cells (D9013)', () => {
+  // West stands as far as a slanting line across a box; what is taken back goes on from there.
+  const box: Array<[number, number]> = [[0, 0], [10, 0], [10, 3], [0, 3]], stands = (y: number) => 3 + 0.4 * y;
+  const from = (held: (lon: number, lat: number) => boolean | number) => buildFrontField([box] as unknown as Rings, { kind: 'seeds', lonlat: [0, 3, 0, 0], held }, { ...shape, cells: 48 })!;
+  const uneven = (f: FrontField) => { const at: number[] = []; for (let y = 0.4; y <= 2.6; y += 0.05) at.push(betweenAt(f, stands(y) + 0.6, y)); return Math.max(...at) - Math.min(...at); };
+  const line = uneven(from((x, y) => stands(y) - x)), steps = uneven(from((x, y) => x <= stands(y)));
+  assert.ok(line < 0.4 * steps, `as far from it everywhere at the same moment (${line}; by its cells alone ${steps})`);
 });
 
 test('a line that goes from one border to the next: every place of it on its way until the end, and no land beyond a narrow neck falls first', () => {
@@ -160,6 +185,15 @@ function oneLine(h: ReturnType<typeof row>, days: number[], what: string): numbe
   return days.map((d) => { let far = 0; for (const y of [0.5, 3, 5.5]) { const { out } = h.at(d, y); assert.ok(/^W+\.*$/.test(out), `${what}, day ${d}, height ${y}: ${out}`); far = Math.max(far, out.lastIndexOf('W') + 1); } return far; });
 }
 const days = (from: number, to: number, step: number) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
+
+test('a landing: one straight front, as far everywhere along a coast straight across from its owner\'s land (D9013)', () => {
+  // (Middle's land between them is as good as the sea: what is taken has no border with West's.)
+  const h = row([{ at: 0, from: 5, to: 9, days: 60 }]), heights = [0.3, 1.2, 2.4, 3.6, 4.8, 5.7];
+  for (const d of [12, 20, 30, 40, 50]) {
+    const far = heights.map((y) => { const { out } = h.at(d, y); assert.ok(/^W{10}\.{15}W*\.*$/.test(out), `day ${d}, height ${y}: ${out}`); return out.lastIndexOf('W'); });
+    assert.ok(far[0] > 24 && Math.max(...far) - Math.min(...far) <= 1, `day ${d}: as far at every height (${far.join(', ')})`);
+  }
+});
 
 test('the next step behind a longer move: one line, never back, and it arrives', () => {
   const h = row([{ at: 0, from: 2, to: 5, days: 240 }, { at: 90, from: 5, to: 8, days: 60 }]), far = oneLine(h, days(0, 330, 11), 'behind a longer one');
