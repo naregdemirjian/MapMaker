@@ -335,6 +335,15 @@ export function spotsAt(p: number, x: number, y: number, sm: number): number {
 
 /** Over how much of its leaving a place leaves (a share): the band between what has gone and what has not begun to. */
 export const LEAVE_BAND = 0.3;
+/**
+ * (D13007) The same for what lies on the ground seen from above, burnt land, the mud a flood left, the rock lava cooled to
+ * (`heals`): it stays where it lies and greens over by degrees everywhere at once, a little sooner here and later there,
+ * not patch by patch, and mud does not draw back to where the water was deepest.
+ */
+export const HEAL_BAND = 0.7;
+export const heals = (d: FieldSource['dress']): boolean => d === 'burnt' || d === 'mud' || d === 'crust';
+/** How long a source is seen (days): until it has faded; what greens over, until it is green to the eye, long before its last trace has gone. */
+export const seenFor = (s: FieldSource): number => lifespan(s) - (heals(s.dress) && s.decay > 0 ? s.decay * (Math.log2(1 / FADED) - 4.6) : 0);
 const c01 = (v: number) => Math.max(0, Math.min(1, v));
 const smooth01 = (x: number) => { const v = c01(x); return v * v * (3 - 2 * v); };
 
@@ -409,10 +418,10 @@ const sooner = (a: number) => 1 + 0.8 * (1 - Math.min(1, a / 0.12));
 /** Whether a place has come at all (0 to 1, soon 1): what an outline of where it lies goes by. */
 export const seenShare = (w: { t: number; grow: number }, a: number) => smooth01(8 * (w.t - w.grow * a));
 /** How much of a place is left as the whole leaves (1 to 0), its staying power `g`: gone place by place, and a little paler all over. */
-export function stayShare(gone: number, g: number): number {
+export function stayShare(gone: number, g: number, band = LEAVE_BAND): number {
   if (gone <= 0) return 1;
-  const l = LEAVE_BAND + (1 - LEAVE_BAND) * g;
-  return (1 - smooth01((gone - (l - LEAVE_BAND)) / LEAVE_BAND)) * (1 - 0.5 * gone);
+  const l = band + (1 - band) * g;
+  return (1 - smooth01((gone - (l - band)) / band)) * (1 - 0.5 * gone);
 }
 /** As `stayShare`, for an outline of where it still lies: all there, or gone. */
 export function stayEdge(gone: number, g: number): number {
@@ -424,10 +433,10 @@ export function stayEdge(gone: number, g: number): number {
  * (D13007) How much of a place is there `la` days after a fire or lava came to it (0 to 1): it comes on over the rise,
  * holds, and goes by its staying power `g`, as a spread's places do (`fields-gl.ts`).
  */
-export function placeLife(s: Pick<FieldSource, 'rise' | 'hold' | 'decay'>, la: number, g: number): number {
+export function placeLife(s: Pick<FieldSource, 'rise' | 'hold' | 'decay' | 'dress'>, la: number, g: number): number {
   if (!(la > 0)) return 0;
   const end = s.rise + s.hold, k = la <= end ? 1 : s.decay > 0 ? 0.5 ** ((la - end) / s.decay) : 0, come = s.rise > 0 ? smooth01(la / s.rise) : 1;
-  return come * come * stayShare(k >= 1 ? 0 : k < FADED ? 1 : (1 - Math.sqrt(k)) / (1 - Math.sqrt(FADED)), g);
+  return come * come * stayShare(k >= 1 ? 0 : k < FADED ? 1 : (1 - Math.sqrt(k)) / (1 - Math.sqrt(FADED)), g, heals(s.dress) ? HEAL_BAND : LEAVE_BAND);
 }
 /**
  * (D13007) Lava in a set, where none runs over the ground of its own: five tongues out of the vent, one reaching the
@@ -545,7 +554,7 @@ export function sourceValue(s: FieldSource, d: number, bearing: number, age: num
     }
     if (s.lives) { const p = livesAt(s, x, y); return s.intensity * p.f * placeLife(s, age - s.grow * p.a, p.g); }
     const [qx, qy] = s.shape === 'line' ? offLine(s, x, y) : [x, y], p = placeAt(s, qx, qy);
-    return s.intensity * p.f * comeShare(w, p.a, dressOf(s) && s.patches ? sooner(p.a) : 1) * stayShare(w.gone, p.g);
+    return s.intensity * p.f * comeShare(w, p.a, dressOf(s) && s.patches ? sooner(p.a) : 1) * stayShare(w.gone, p.g, heals(s.dress) ? HEAL_BAND : LEAVE_BAND);
   }
   const r = s.radiusKm * sizeAt(s, age);
   if (r <= 0) return 0;

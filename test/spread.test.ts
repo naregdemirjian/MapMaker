@@ -59,4 +59,11 @@ test('a flood fills the low ground up to the ridges around it, as deep as the wa
   assert.equal(v(-5, 50), 0, 'the sea is not drawn as flooded');
   assert.equal(spreadValue(g, s, -1, 0, 0, strengthAt), 0, 'nothing before it rises');
   assert.ok(spreadValue(g, s, -1, 0, 7, strengthAt) < 40, 'receding as it fades');
+  // (D13007) The mud it leaves lies as wide as the water stood, however long after: it does not draw back to the deepest places, it pales where it lies.
+  const mud = { ...s, dress: 'mud' as const }, share = (lon: number, age: number) => spreadValue(g, mud, lon, 0, age, strengthAt) / spreadValue(g, s, lon, 0, 2, strengthAt);
+  const low = world((lon) => (lon < -3 ? -50 : 60 + 12 * (lon + 3))), dale = spreadRaster('flood', s, [-2.5, 0], low, 'dale', R), at = (x: FieldSource, lon: number, age: number) => spreadValue(dale, x, lon, 0, age, strengthAt);
+  const shore = [-2.6, -2, -1, 0, 0.8].filter((lon) => at(s, lon, 2) > 1);
+  assert.ok(shore.length > 3 && shore.some((lon) => at(s, lon, 12) === 0), 'the water draws back');
+  assert.ok(shore.every((lon) => at(mud, lon, 12) > 0 && Math.abs(at(mud, lon, 12) / at(s, lon, 2) - strengthAt(s, 12)) < 1e-6), 'the mud lies where it was, all of it paler alike');
+  assert.ok(share(-1, 2) === 1 && share(-1, 9) > share(-1, 12) && share(-1, 60) === 0);
 });

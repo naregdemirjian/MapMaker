@@ -98,13 +98,14 @@ float steep() {
   return length(vec2(lum(a) - lum(b), lum(c) - lum(d))) * (1.0 - min(1.0, 2.0 * max(max(wetOf(a), wetOf(b)), max(wetOf(c), wetOf(d)))));
 }
 // How deep the water is, as the ground really takes it: a wide sheet has bays and spits along its shore (the heights it
-// was reckoned by are coarser than the map), islands stand in its shallows, and it is not on slopes.
-float flooded() {
-  float wide = far(34.0).r, thin = far(5.0).r;
+// was reckoned by are coarser than the map), islands stand in its shallows, and it is not on slopes. ('of': which of the
+// two numbers says how deep.)
+float flooded(vec2 of) {
+  float wide = dot(far(34.0), of), thin = dot(far(5.0), of);
   float n1 = near(420.0, vec2(0.51, 0.27)), n2 = near(130.0, vec2(0.17, 0.71)), n3 = near(44.0, vec2(0.83, 0.09)), n = 0.45 * n1 + 0.33 * n2 + 0.22 * n3 - 0.5;
   N1 = n1;
   S = ivec2(u_unit * 62.0 * sm(0.2, 0.6, wide / max(thin, 0.05)) * vec2(0.62 * n2 + 0.38 * n3 - 0.5, 0.45 * n1 - 0.35 * n2 + 0.40 * n3 - 0.25));
-  float d = val(ivec2(0)).r;
+  float d = dot(val(ivec2(0)), of);
   return max(0.0, d + 5.0 * n * sm(0.0, 1.2, d) * (1.0 - 0.8 * sm(1.0, 5.0, d)) - 11.0 * max(0.0, steep() - 0.035) * (1.0 - 0.6 * sm(3.0, 12.0, d)));
 }
 `;
@@ -172,45 +173,53 @@ void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
   a *= u_much.x * (1.0 - 0.45 * river());
 }`,
   // Burnt land: dark, its hills still seen, pale ash where it burnt hottest, islands the fire left, a scorched and frayed
-  // rim; browner and thinner as it greens again.
+  // rim. It greens again by degrees: brown, then like dry grass, flecked with green, longest on steep slopes; its edge stays
+  // where it was (the sums' second number: how burnt it was).
   burnt: `
 void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
-  float v = val(ivec2(0)).r / 55.0;
-  if (v <= 0.01) return;
-  // (How burnt it is just beside: the last of the whole, cut by its edge, is no thin line of its own.)
+  vec2 V = val(ivec2(0)) / 55.0; float v = V.r, was = V.g;
+  if (was <= 0.01 || v <= 0.002) return;
+  // (How burnt it was just beside: the last of the whole, cut by its edge, is no thin line of its own.)
   int e = int(2.0 * u_res);
-  float most = max(v, max(max(val(ivec2(e, 0)).r, val(ivec2(-e, 0)).r), max(val(ivec2(0, e)).r, val(ivec2(0, -e)).r)) / 55.0); most = mix(v, most, sm(0.12, 0.4, 1.0 - v / most));
+  float most = max(was, max(max(val(ivec2(e, 0)).g, val(ivec2(-e, 0)).g), max(val(ivec2(0, e)).g, val(ivec2(0, -e)).g)) / 55.0); most = mix(was, most, sm(0.12, 0.4, 1.0 - was / most));
   float n1 = near(300.0, vec2(0.17, 0.43)), n2 = near(80.0, vec2(0.67, 0.11)), g = ground(34.0, vec2(0.83, 0.21)), f = speckle(3.0, vec2(0.37, 0.05)), f2 = fine(8.0, vec2(0.59, 0.87));
   float lot = 0.45 * n1 + 0.25 * g + 0.3 * f2;
   // (How far inside its rim a place is, a half at the rim; the smaller the whole of it, the less it frays.)
-  float large = sm(0.12, 0.42, far(22.0).r / (55.0 * most)), in_ = far(3.0 + 6.0 * large).r / (55.0 * most), fray = sm(0.34, 0.64, 0.4 * n1 + 0.35 * n2 + 0.25 * f2);
+  float large = sm(0.12, 0.42, far(22.0).g / (55.0 * most)), in_ = far(3.0 + 6.0 * large).g / (55.0 * most), fray = sm(0.34, 0.64, 0.4 * n1 + 0.35 * n2 + 0.25 * f2);
   float cut = sm(-0.05, 0.07, in_ - 0.48 - 0.46 * large * fray), rim = (1.0 - sm(0.70, 1.04, in_ - 0.2 * fray)) * large;
   float isle = 0.88 * sm(0.60, 0.645, 0.38 * n1 + 0.34 * n2 + 0.28 * f2) * large;
-  a = sm(0.04, 0.42, v * (0.8 + 0.5 * lot)) * (1.0 - isle) * cut;
+  // (What is left of it.)
+  float left = min(1.0, 1.4 * v / was), mid = 4.0 * left * (1.0 - left);
+  left = clamp(left + mid * (0.5 * (lot - 0.5) + 0.2 * sm(0.02, 0.1, steep())), 0.0, 1.0);
+  a = sm(0.04, 0.42, was * (0.8 + 0.5 * lot)) * sm(0.0, 0.85, left) * (1.0 - 0.4 * mid * sm(0.52, 0.75, f2)) * (1.0 - isle) * cut;
   float L = lum(base), old = 1.0 - sm(0.35, 0.95, v + 0.25 * (n1 - 0.5)), hill = sm(0.0, 0.85, L);
   vec3 black = mix(u_tint * 0.7, u_tint * 1.5 + vec3(0.25, 0.225, 0.205), hill) * (0.86 + 0.28 * f + 0.2 * (n1 - 0.5));
   vec3 brown = mix(vec3(0.27, 0.20, 0.13), vec3(0.38, 0.30, 0.20), f2) * (0.6 + 0.9 * L);
-  col = mix(black, brown, max(old, 0.75 * rim));
+  col = mix(mix(black, brown, max(old, 0.75 * rim)), mix(vec3(0.35, 0.32, 0.18), vec3(0.47, 0.42, 0.26), f2) * (0.55 + 0.9 * L), sm(0.3, 0.9, 1.0 - left));
   // (Ash, pale grey, in flecks and drifts; rain takes it.)
   col = mix(col, vec3(0.47, 0.455, 0.44) * (0.7 + 0.7 * L), 0.5 * (1.0 - old) * (1.0 - rim) * sm(0.50, 0.8, 0.5 * n1 + 0.5 * f) * sm(0.45, 0.6, g));
   a *= 0.94 * u_much.x * (1.0 - 0.7 * river()) * (1.0 - 0.25 * rim);
 }`,
-  // The mud water leaves: a brown skin over everything, paler where it has dried.
+  // The mud water leaves: a brown skin over everything, paler where it has dried; as wide as the water was (the sums'
+  // second number), greening over by degrees, the thin of it first.
   mud: `
 void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
-  float d = flooded();
-  if (d <= 0.01) return;
+  float d = flooded(vec2(0.0, 1.0)); vec2 V = val(ivec2(0));
+  if (d <= 0.01 || V.r <= 0.002) return;
   float f = speckle(3.0, vec2(0.49, 0.93)), f2 = speckle(9.0, vec2(0.21, 0.67)), n1 = 0.75 * N1 + 0.25 * f2;
   float lot = 0.5 * n1 + 0.3 * f2 + 0.2 * f;
-  a = 0.8 * sm(0.0, 0.6, d) * (0.42 + 0.7 * sm(0.28, 0.7, lot + 0.05 * min(d, 4.0)));
+  float left = min(1.0, 1.4 * V.r / max(V.g, 1e-4)), mid = 4.0 * left * (1.0 - left);
+  left = clamp(left + mid * (0.5 * (lot - 0.5) + 0.2 * (sm(0.0, 4.0, d) - 0.5)), 0.0, 1.0);
+  a = 0.8 * sm(0.0, 0.6, d) * (0.42 + 0.7 * sm(0.28, 0.7, lot + 0.05 * min(d, 4.0))) * sm(0.0, 0.85, left);
   col = mix(u_tint * 0.80, u_tint * 1.14 + 0.02, sm(0.3, 0.75, 0.65 * n1 + 0.35 * f)) * (0.74 + 0.62 * lum(base));
+  col = mix(col, vec3(0.41, 0.41, 0.25) * (0.6 + 0.85 * lum(base)), 0.75 * sm(0.2, 0.9, 1.0 - left));
   a *= u_much.x * (1.0 - 0.8 * river());
 }`,
   // Floodwater: brown with mud where it is shallow, its own colour where it is deep, streaked by its flow; the ground
   // stands out of its shallows here and there, and is dark with wet at its edge.
   water: `
 void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
-  float d = flooded();
+  float d = flooded(vec2(1.0, 0.0));
   if (d <= 0.004) {
     a = 0.34 * sm(0.0, 0.35, far(3.0).r) * min(1.0, u_much.x) * (1.0 - wet(ivec2(0))); col = base * vec3(0.50, 0.46, 0.42);
     return;
@@ -229,16 +238,19 @@ void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
   col = body;
   a *= u_much.x;
 }`,
-  // The rock lava cools to: black, rough, its banks lit from the north-west as the hills are.
+  // The rock lava cools to: black, rough, its banks lit from the north-west as the hills are. In tens of years lichen and
+  // grass take it by degrees, brown, then green (the sums' second number: how much of it there was).
   crust: `
 void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
-  float v = min(1.0, val(ivec2(0)).r);
-  if (v <= 0.02) return;
+  vec2 V = min(val(ivec2(0)), 1.0); float v = V.g;
+  if (v <= 0.02 || V.r <= 0.002) return;
   int e = int(1.5 * u_unit + 0.5);
   float n1 = near(300.0, vec2(0.27, 0.61)), f = fine(3.0, vec2(0.67, 0.13)), f2 = fine(7.0, vec2(0.27, 0.93));
-  float bank = min(1.0, val(ivec2(e, -e)).r) - min(1.0, val(ivec2(-e, e)).r);
-  a = sm(0.05, 0.5, v);
+  float bank = min(1.0, val(ivec2(e, -e)).g) - min(1.0, val(ivec2(-e, e)).g);
+  float left = min(1.0, 1.4 * V.r / v), mid = 4.0 * left * (1.0 - left); left = clamp(left + 0.55 * mid * (0.5 * n1 + 0.5 * f2 - 0.5), 0.0, 1.0);
+  a = sm(0.05, 0.5, v) * sm(0.0, 0.8, left);
   col = u_tint * (0.72 + 0.5 * (n1 - 0.5) + 0.55 * f * f2) + 0.10 * base + vec3(0.30, 0.28, 0.26) * clamp(bank, -0.35, 0.8);
+  col = mix(col, mix(vec3(0.30, 0.25, 0.17), vec3(0.34, 0.35, 0.21), f2) * (0.55 + 0.9 * lum(base)), 0.85 * sm(0.15, 0.85, 1.0 - left));
   a *= 0.97 * u_much.x;
 }`,
   // Running lava: glowing down its middle and at its front, a black skin closing over it; its light on the ground beside it.

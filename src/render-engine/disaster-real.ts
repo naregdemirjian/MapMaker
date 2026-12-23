@@ -10,7 +10,7 @@
 import { accidentKm, accidentLeft, accidentMoment, eruptionKm, eruptionLeft, eruptionMoment, impactKm, impactLeft, impactMoment, left, playTime, quakeKm, quakeLeft, quakeMoment, usualColour, type RealColourKey } from '../domain/disaster-real.ts';
 import { aftershocks, type DisasterId } from '../domain/disasters.ts';
 import { partOf, partSize, type LookExtras, type LookStyle, type RealPart } from '../domain/disaster-looks.ts';
-import { gridFor, LIGHT, RealLayers, SPOT, type PuffColours, type RGB } from './disaster-real-gl.ts';
+import { LIGHT, RealLayers, SPOT, type PuffColours, type RGB } from './disaster-real-gl.ts';
 import type { Rows } from './disaster-stamps.ts';
 
 /** One disaster to draw: where it is on the picture, and what is known of it. */
@@ -53,9 +53,9 @@ const colourOf = (o: RealOne, key: RealColourKey): string => o.style?.[key] ?? u
 /** The puffs of a cloud in a colour: lit, in the shade (cooler and darker), sooty, and glowing where hot. */
 const cloudOf = (colour: string, hot = '#ff7a1e'): PuffColours => { const c = rgb(colour); return { lit: mix(c, WHITE, 0.36), dark: mix(times(c, 0.44), [0.24, 0.25, 0.29], 0.3), soot: mix(times(c, 0.6), [0.3, 0.27, 0.25], 0.5), hot: rgb(hot) }; };
 /** `size`: how wide its puffs are, in design points, when it is at its largest (one grid for all of its play); `rank`: what is laid later. */
-const puffs = (L: RealLayers, colour: string, hot: string | undefined, size: number, rank = 1): Rows => L.puffsOf(`${colour}${hot ?? ''}`, () => cloudOf(colour, hot), gridFor(size), rank);
+const puffs = (L: RealLayers, colour: string, hot: string | undefined, size: number, rank = 1): Rows => L.puffsOf(`${colour}${hot ?? ''}`, () => cloudOf(colour, hot), size, rank);
 /** Dust over broken ground: a haze, no billows. */
-const dusts = (L: RealLayers, colour: string, size: number): Rows => L.puffsOf(`${colour} haze`, () => ({ ...cloudOf(colour), haze: 1 }), gridFor(size), 0);
+const dusts = (L: RealLayers, colour: string, size: number): Rows => L.puffsOf(`${colour} haze`, () => ({ ...cloudOf(colour), haze: 1 }), size, 0);
 /**
  * The point its details go by, for a design point `u`: the same on any screen and in a film, up to two of the picture's
  * own points; a poster has many more points to a design point, and a cloud there is made of finer heaps, a torn line of
@@ -93,14 +93,15 @@ const finer = (o: RealOne, R: number): number => Math.min(1, o.detail * (1 + Mat
  * comes; a large smooth one would look like a boulder). Theirs come from its own number, so that nothing else is
  * drawn differently as one zooms in.
  */
-function heap(r: Rows, o: RealOne, sh: readonly number[], x: number, y: number, size: number, z: number, heat: number, soot: number, alpha: number, seed: number, soft: number): void {
+function heap(r: Rows, o: RealOne, sh: readonly number[], x: number, y: number, size: number, z: number, heat: number, soot: number, alpha: number, seed: number, soft: number, deep = 0): void {
   RealLayers.puff(r, x, y, sh, size, z, heat, soot, alpha, seed, soft);
-  const big = size / fineOf(o.unit), n = Math.round(clamp((big - 9) / 2.6, 0, 9) * finer(o, 4 * size) * (1 - smooth(1.6 * soft)));
+  const big = (size / fineOf(o.unit)) * (deep ? 0.36 : 1), n = deep > 2 ? 0 : Math.round(clamp((big - 9) / 2.6, 0, 9) * finer(o, 4 * size) * (1 - smooth(1.6 * soft)));
   if (n < 1 || !(alpha > 0.2)) return;
   const h = drawn((seed * 7919) | 0), a0 = TAU * h();
   for (let i = 0; i < n; i++) {
     const a = a0 + 2.39996 * i + 0.9 * h(), d = 0.9 * Math.sqrt((i + 0.35 + 0.5 * h()) / n), own = size * lerp(0.28, 0.5, h()) * (1.1 - 0.3 * d), e = d * size * Math.cos(a), s = d * size * Math.sin(a);
-    RealLayers.puff(r, x + sh[0] * e + sh[2] * s, y + sh[1] * e + sh[3] * s, sh, own, z + 0.86 * size * Math.sqrt(Math.max(0, 1 - 1.1 * d * d)) - 0.62 * own, heat * lerp(0.7, 1.1, h()), soot, alpha, seed + 17 * i + 5, soft);
+    // (Seen from very near each of them carries smaller ones in its turn.)
+    heap(r, o, sh, x + sh[0] * e + sh[2] * s, y + sh[1] * e + sh[3] * s, own, z + 0.86 * size * Math.sqrt(Math.max(0, 1 - 1.1 * d * d)) - 0.62 * own, heat * lerp(0.7, 1.1, h()), soot, alpha, seed + 17 * i + 5, soft, deep + 1);
   }
 }
 
@@ -301,6 +302,11 @@ function eruption(L: RealLayers, o: RealOne): void {
   if (m.shock && shock > 0 && o.size >= 4) { const far = Math.max(e.shock * kk, 26 * small); L.ripple(o.x, o.y, sh, 0, 0, m.shock.out * far, clamp(0.011 * far, 1.2 * u, 2.6 * u) * partSize(shock), 0.8 * m.shock.alpha * shock * o.stays * Math.max(near, 0.5), true); }
 
   const colour = colourOf(o, 'cloudColour'), wideOf = (0.26 * R) / u, v0 = fineOf(u);
+  // (Seen from far the glow in the cloud is a sign of the vent, as wide as the column; the nearer one comes the closer it
+  // keeps to the vent itself.)
+  const close = smooth((R / u - 160) / 500), keep = (r: Rows, from: number, wide: number) => {
+    if (close > 0) for (let i = from, d = r.data, q = from * r.width; i < r.n; i++, q += r.width) d[q + 8] *= lerp(1, Math.exp(-(((d[q] - o.x) ** 2 + (d[q + 1] - o.y) ** 2) / (wide * vent) ** 2)), close);
+  };
   // The plume: puffs carried downwind from the vent, wider and thinner the farther; as it ends it leaves the vent first.
   const plume = part('plume'), on = m.plume * (l.plume > 0 ? Math.min(1, 1.4 * l.plume) : 0) * o.stays;
   const long = 8 * R * (0.35 + 0.65 * m.plume), gone = 1 - l.plume, flow = 1.15 * o.age + (t < 60 ? 0.012 * t : 0);
@@ -320,18 +326,21 @@ function eruption(L: RealLayers, o: RealOne): void {
     // Its shadow on the ground, to the south-east.
     if (w !== null && near > 0) { const mid = 0.34 * long, sx = 0.22 * R; L.shade(o.x + sh[0] * (mid * de + sx) + sh[2] * (mid * ds + sx), o.y + sh[1] * (mid * de + sx) + sh[3] * (mid * ds + sx), turned(sh, de, ds, 0.42 * long, 0.42 * R), 0.3 * on * near * smooth(R / u / 40) * Math.min(1, plume) * (1 - gone)); }
     // The column itself, from above: a knot of puffs over the vent, highest of all, glowing in its folds.
-    const c = Math.round(9 * Math.max(0.5, finer(o, R))), boil = 0.9 * o.age + (t < 60 ? 0.05 * t : 0), hc = drawn(o.seed ^ 0x22);
+    const c = Math.round(9 * Math.max(0.5, finer(o, R))), boil = 0.9 * o.age + (t < 60 ? 0.05 * t : 0), hc = drawn(o.seed ^ 0x22), first = r.n;
     for (let i = 0; i < c; i++) {
       const g = hc() + boil * 1.6, f = g - Math.floor(g), a = TAU * (hc() + 0.618 * Math.floor(g)), d = 0.17 * R * Math.sqrt(f), pe = d * Math.cos(a) + 0.12 * R * f * de, ps = d * Math.sin(a) + 0.12 * R * f * ds;
-      RealLayers.puff(r, o.x + sh[0] * pe + sh[2] * ps, o.y + sh[1] * pe + sh[3] * ps, sh, R * lerp(0.1, 0.16, hc()), 0.34 * R * (1 - 0.5 * f), 0.62 * Math.min(1, lit) * (1 - f), 0.2, on * l.plume * Math.min(1, plume) * smooth(f / 0.12) * (1 - smooth((f - 0.8) / 0.2)), hc() * 997);
+      heap(r, o, sh, o.x + sh[0] * pe + sh[2] * ps, o.y + sh[1] * pe + sh[3] * ps, R * lerp(0.1, 0.16, hc()), 0.34 * R * (1 - 0.5 * f), 0.62 * Math.min(1, lit) * (1 - f), 0.2, on * l.plume * Math.min(1, plume) * smooth(f / 0.12) * (1 - smooth((f - 0.8) / 0.2)), hc() * 997, 0);
     }
+    keep(r, first, 2.6);
   }
   // The first burst's great cloud, pushed out from its middle; the wind takes it and it breaks up.
   const cloud = part('cloud');
   if (cloud > 0 && m.cloud) {
     const Rc = m.cloud.size * R * partSize(cloud), be = de * m.cloud.drift * R, bs = ds * m.cloud.drift * R, a0 = Math.min(1, cloud) * m.cloud.alpha * o.stays;
     L.shade(o.x + sh[0] * (be + 0.36 * Rc) + sh[2] * (bs + 0.36 * Rc), o.y + sh[1] * (be + 0.36 * Rc) + sh[3] * (bs + 0.36 * Rc), even(sh, 1.28 * Rc), 0.5 * a0 * near);
-    billows(puffs(L, colour, fire, wideOf), o, sh, 0x23, { e: be, s: bs, R: Rc, high: 0.42 * m.cloud.high, heat: m.cloud.heat * Math.min(1, glow), soot: 0.16 + 0.3 * m.cloud.heat, alpha: a0, soft: 0.75 * smooth((t - 9) / 9), boil: 0.028 * t, along: w === null ? 1 : 1 + 0.45 * m.cloud.drift, de, ds });
+    const r = puffs(L, colour, fire, wideOf), first = r.n;
+    billows(r, o, sh, 0x23, { e: be, s: bs, R: Rc, high: 0.42 * m.cloud.high, heat: m.cloud.heat * Math.min(1, glow), soot: 0.16 + 0.3 * m.cloud.heat, alpha: a0, soft: 0.75 * smooth((t - 9) / 9), boil: 0.028 * t, along: w === null ? 1 : 1 + 0.45 * m.cloud.drift, de, ds });
+    keep(r, first, 5.5);
   }
   // (The vent's light on what is above it.)
   if (lit > 0) L.light(o.x, o.y, even(sh, Math.max(3.2 * vent, 4 * small)), rgb(fire), 0.34 * lit * (1 - calm) * (m.cloud ? 1 - 0.8 * m.cloud.alpha * smooth((t - 2) / 2) : 1), LIGHT.soft);

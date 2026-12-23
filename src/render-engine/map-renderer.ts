@@ -56,7 +56,7 @@ import { detailHeightAt, type DetailGrid } from '../terrain/detail.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
 import { FieldPictures, edgePhases, waysKey, type DressGroup, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
 import { dressSums } from './disaster-dress.ts';
-import { spreadRaster, levelRaster, floodLevel, SLOPED_CELLS, type SpreadRaster, type SpreadKind, type SpreadGround } from '../domain/spread.ts';
+import { spreadRaster, levelRaster, floodLevel, standsAt, SLOPED_CELLS, type SpreadRaster, type SpreadKind, type SpreadGround } from '../domain/spread.ts';
 import { comeTo, inTongues, spreadWays } from '../domain/spread-ways.ts';
 import { waterRound } from './spread-land.ts';
 import { flatFieldGround, type FlatFieldGround } from '../domain/flat-disasters.ts';
@@ -3500,12 +3500,12 @@ export class MapRenderer {
           : spreadFor(a.source.spread, a.source, [a.lon, a.lat], terrain!.grid, terrain!.key, radiusKm, land && !land.terrainLand ? land.basemap : null);
         const box: [number, number, number, number] = [g.west, g.north - g.height * g.dLat, g.west + g.width * g.dLon, g.north];
         // (D13007: a dressed one, drawn anew in every frame, only where it has come to.)
-        const come = g.ways && dressOf(a.source) ? comeTo(g, a.age, floodLevel(g, a.source, a.strength), a.source.grow > 0 ? a.source.grow : 1).flatMap((b) => rects(b, beyond)) : null;
+        const level = floodLevel(g, a.source, standsAt(a.source, a.age, a.strength)), come = g.ways && dressOf(a.source) ? comeTo(g, a.age, level, a.source.grow > 0 ? a.source.grow : 1).flatMap((b) => rects(b, beyond)) : null;
         for (const { copy, rect: whole } of rects(box, beyond)) {
           const mine = come?.filter((c) => c.copy === copy).map((c) => c.rect);
           if (mine && !mine.length) continue;
           const rect: [number, number, number, number] = mine ? [Math.min(...mine.map((r) => r[0])), Math.min(...mine.map((r) => r[1])), Math.max(...mine.map((r) => r[2])), Math.max(...mine.map((r) => r[3]))] : whole;
-          spreads.push({ raster: g, rect, ...(mine ? { come: mine } : {}), age: a.age, rise: a.source.rise, hold: a.source.hold, decay: a.source.decay, value: a.source.intensity, level: floodLevel(g, a.source, a.strength), ...(a.source.outline ? { outline: outlineWord(a.source) } : {}), ...(g.ways ? { ways: { seed: shapeSeed(a.source), grow: a.source.grow > 0 ? a.source.grow : 1, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0 } } : {}) });
+          spreads.push({ raster: g, rect, ...(mine ? { come: mine } : {}), age: a.age, rise: a.source.rise, hold: a.source.hold, decay: a.source.decay, value: a.source.intensity, level, ...(a.source.outline ? { outline: outlineWord(a.source) } : {}), ...(g.ways ? { ways: { seed: shapeSeed(a.source), grow: a.source.grow > 0 ? a.source.grow : 1, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0 } } : {}) });
         }
         return !!g.ways && !!a.source.ground;
       }

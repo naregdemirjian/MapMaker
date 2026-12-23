@@ -6,7 +6,7 @@
 // by the field's ramp, see-through where there is little or nothing. The result is laid over the map
 // like the terrain's pictures (TerrainFrame: the sheet's plane and where it lies on the picture).
 import { INVERT_PLANE, PROJ, type TerrainFrame } from './terrain-gl.ts';
-import { FIELD_TYPES, PATH_STEPS, PATCH_SCALE, type FieldDress, type FieldType } from '../domain/fields.ts';
+import { FIELD_TYPES, HEAL_BAND, heals, PATH_STEPS, PATCH_SCALE, type FieldDress, type FieldType } from '../domain/fields.ts';
 import type { SpreadRaster } from '../domain/spread.ts';
 import { DRESS, Dresser, dressSums, type DressPass } from './disaster-dress.ts';
 
@@ -383,10 +383,14 @@ uniform vec2 u_whole;
 out vec4 outV;
 const float PI = 3.141592653589793;
 const float BAND = 0.3;
+// (D13007: what greens over by degrees where it lies, domain/fields.ts HEAL_BAND: its second number says how much of it there was.)
+const float WAS = 1.0e6;
+float bandOf(float line) { return line > WAS ? ${HEAL_BAND.toFixed(1)} : BAND; }
 ${INVERT_PLANE}
 ${SHAPES}
 float sm(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
-float stayShare(float gone, float g) { if (gone <= 0.0) return 1.0; float l = BAND + (1.0 - BAND) * g; return (1.0 - sm((gone - (l - BAND)) / BAND)) * (1.0 - 0.5 * gone); }
+float stayShare(float gone, float g, float band) { if (gone <= 0.0) return 1.0; float l = band + (1.0 - band) * g; return (1.0 - sm((gone - (l - band)) / band)) * (1.0 - 0.5 * gone); }
+float stayShare(float gone, float g) { return stayShare(gone, g, BAND); }
 float stayEdge(float gone, float g) { if (gone <= 0.0) return 1.0; float l = BAND + (1.0 - BAND) * g; return 1.0 - sm((gone - (l - 0.5 * BAND)) / (0.5 * BAND)); }
 vec2 cell(ivec2 p) { return texelFetch(u_r, clamp(p, ivec2(0), u_rsize - 1), 0).rg; }
 void main() {
@@ -425,6 +429,11 @@ void main() {
     float rag = 0.04 * u_level * shapeNoise(pc * 0.7, seedHash(n, 21u));
     val = v.x <= u_level + rag ? max(0.0, u_level + rag - v.y) : 0.0;
     ext = val;
+    float past = u_life.w - u_life.x - u_life.y;
+    if (u_line > WAS && past > 0.0) {
+      float k = u_life.z > 0.0 ? exp2(-past / u_life.z) : 0.0, g = clamp(0.5 + 0.8 * shapeNoise(pc * 0.11 + 3.7, seedHash(n, 23u)) + 0.55 * shapeNoise(pc * 0.5 + 9.1, seedHash(n, 24u)), 0.0, 1.0);
+      val *= stayShare(k < 0.004 ? 1.0 : (1.0 - sqrt(k)) / (1.0 - sqrt(0.004)), g, bandOf(u_line));
+    }
   } else {
     // The days since it came here: its front ragged below the cells, by lot.
     float per = 4.0 * u_ways.y / float(u_rsize.x);
@@ -454,7 +463,7 @@ void main() {
       float come = u_life.x > 0.0 ? sm(la / u_life.x) : 1.0;
       come *= come;
       float mottle = 1.0 + 0.3 * shapeNoise(pc * 0.9 + 1.3, seedHash(n, 25u));
-      val = u_value * come * stayShare(gone, g) * mottle;
+      val = u_value * come * stayShare(gone, g, bandOf(u_line)) * mottle;
       // (Dressed: the second number is how near behind its leading edge a place is, on the screen: 1 at it, a third six
       // points in, at any zoom.)
       ext = u_line > 0.0 ? u_value * exp(-la / max(u_line * px, 1e-6)) * min(1.0, la / max(px, 1e-6)) : u_value * sm(8.0 * la / max(per, 1e-6)) * stayEdge(gone, g);
@@ -493,10 +502,14 @@ uniform float u_line;
 out vec4 outV;
 const float PI = 3.141592653589793;
 const float BAND = 0.3;
+// (D13007: what greens over by degrees where it lies, domain/fields.ts HEAL_BAND: its second number says how much of it there was.)
+const float WAS = 1.0e6;
+float bandOf(float line) { return line > WAS ? ${HEAL_BAND.toFixed(1)} : BAND; }
 ${INVERT_PLANE}
 ${SHAPES}
 float sm(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
-float stayShare(float gone, float g) { if (gone <= 0.0) return 1.0; float l = BAND + (1.0 - BAND) * g; return (1.0 - sm((gone - (l - BAND)) / BAND)) * (1.0 - 0.5 * gone); }
+float stayShare(float gone, float g, float band) { if (gone <= 0.0) return 1.0; float l = band + (1.0 - band) * g; return (1.0 - sm((gone - (l - band)) / band)) * (1.0 - 0.5 * gone); }
+float stayShare(float gone, float g) { return stayShare(gone, g, BAND); }
 float stayEdge(float gone, float g) { if (gone <= 0.0) return 1.0; float l = BAND + (1.0 - BAND) * g; return 1.0 - sm((gone - (l - 0.5 * BAND)) / (0.5 * BAND)); }
 void main() {
   vec2 dev = vec2(gl_FragCoord.x * u_res, u_size.y - gl_FragCoord.y * u_res) + u_offset;
@@ -566,7 +579,7 @@ void main() {
       float gone1 = kk >= 1.0 ? 0.0 : kk < 0.004 ? 1.0 : (1.0 - sqrt(kk)) / (1.0 - sqrt(0.004)), g1 = clamp(0.5 + 1.1 * shapeNoise(at * 6.0 + vec2(2.9, 23.7), seedHash(n, 12u)), 0.0, 1.0);
       float come = v_g.z > 0.0 ? sm(la / v_g.z) : 1.0;
       ext = rim * exp(-la / max(u_line * v_g.y * kmPx / r, 1e-6));
-      f = rim * come * come * stayShare(gone1, g1);
+      f = rim * come * come * stayShare(gone1, g1, bandOf(u_line));
     }
   } else {
     // A circle at its full size (placeAt): each place comes at its own moment and leaves at its own.
@@ -597,7 +610,7 @@ void main() {
           float g1 = clamp(0.5 + 1.1 * shapeNoise(qq * 6.0 * scale + vec2(2.9, 23.7), seedHash(n, 12u)), 0.0, 1.0);
           float come = v_g.z > 0.0 ? sm(la / v_g.z) : 1.0;
           ext = rim * exp(-la / max(u_line * v_g.y * kmPx / r, 1e-6));
-          f = rim * come * come * stayShare(gone1, g1);
+          f = rim * come * come * stayShare(gone1, g1, bandOf(u_line));
         }
         outV = vec4(v_c.w * f * ground * u_scale, v_c.w * ext * ground * u_scale, 0.0, 1.0);
         return;
@@ -618,8 +631,8 @@ void main() {
       float tl = v_g.x - v_g.y * a;
       // (D13007: dressed, its heart comes on sooner: a first pale tint within the month.)
       if (u_line > 0.0 && pt > 0.0) tl *= 1.0 + 0.8 * (1.0 - min(1.0, a / 0.12));
-      ext = f * sm(8.0 * tl) * stayEdge(gone, g);
-      f *= sm(tl) * stayShare(gone, g);
+      ext = u_line > WAS ? f * sm(tl) : f * sm(8.0 * tl) * stayEdge(gone, g);
+      f *= sm(tl) * stayShare(gone, g, bandOf(u_line));
     }
   }
   outV = vec4(v_c.w * f * ground * u_scale, v_c.w * ext * ground * u_scale, 0.0, 1.0);
@@ -1028,7 +1041,7 @@ class FieldGL {
         // (On a coarser grid everything is that much smaller: the frame, where each lies, the whole picture.)
         const small = <T extends { rect: [number, number, number, number] }>(list: T[]): T[] => (res === 1 ? list : list.map((s) => ({ ...s, rect: [s.rect[0] / res, s.rect[1] / res, s.rect[2] / res, s.rect[3] / res] as [number, number, number, number] })));
         const fr = res === 1 ? f : { ...f, m: { a: f.m.a / res, b: f.m.b / res, c: f.m.c / res, d: f.m.d / res, e: f.m.e / res, f: f.m.f / res } as DOMMatrix };
-        this.sum(g.full, small(g.sources), small(g.rasters), fr, [x0 / res, y0 / res], sw, sh, radiusKm, mask, [whole[0] / res, whole[1] / res], (6 * unit) / res);
+        this.sum(g.full, small(g.sources), small(g.rasters), fr, [x0 / res, y0 / res], sw, sh, radiusKm, mask, [whole[0] / res, whole[1] / res], heals(g.dress) ? 1e9 : (6 * unit) / res);
         // (The picture of numbers goes to the group; the one it had serves for the next sum.)
         if (DRESS[g.dress].far) { gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.generateMipmap(gl.TEXTURE_2D); }
         const mine = this.tex, spare = k && k.w === sw && k.h === sh ? k.tex : null;
@@ -1050,7 +1063,7 @@ class FieldGL {
   /** Lets sums go that are used no more. */
   forget(kept: DressSums, still: (name: string) => boolean): void { for (const [n, k] of kept.sums) if (!still(n)) { if (kept.gl === this) this.gl.deleteTexture(k.tex); kept.sums.delete(n); } }
 
-  /** The values of sources and spreads added up in the picture of numbers; `line` (D13007, dressed ones): the second number says how near behind the leading edge of a fire or lava a place is, a third of the whole so many points of the screen in (0: as an outline needs it). */
+  /** The values of sources and spreads added up in the picture of numbers; `line` (D13007, dressed ones): the second number says how near behind the leading edge of a fire or lava a place is, a third of the whole so many points of the screen in (0: as an outline needs it; past a million, what greens over where it lies, `heals`: how much of it there was). */
   private sum(full: number, sources: FieldInstance[], rasters: FieldRaster[], f: TerrainFrame, offset: [number, number], w: number, h: number, radiusKm: number, mask: FieldMask | null, whole: [number, number], line = 0): void {
     const gl = this.gl, def = { full };
     // The sums.

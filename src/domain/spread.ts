@@ -231,6 +231,8 @@ export function floodLevel(g: SpreadRaster, s: FieldSource, k: number): number {
   const start = g.start ?? 0;
   return start + Math.max(0, s.intensity - g.base - start) * k;
 }
+/** (D13007) How high a flood stands at an age, a share of its height (`k`: its strength then): the mud it left lies as high as it stood. */
+export const standsAt = (s: FieldSource, age: number, k: number): number => (s.dress === 'mud' && age > s.rise ? 1 : k);
 
 /**
  * A spread's two numbers at a place, between the four nearest cells' middles of those it reaches, and
@@ -264,8 +266,8 @@ export function spreadValue(g: SpreadRaster, s: FieldSource, lon: number, lat: n
   if (a >= NEVER / 2) return 0;
   const x = Math.max(0, Math.min(1, (reach - 0.2) / 0.6)), edge = x * x * (3 - 2 * x);
   if (g.kind === 'flood') {
-    const level = floodLevel(g, s, strength(s, age));
-    return a <= level ? Math.max(0, level - b) * edge : 0;
+    const k = strength(s, age), up = standsAt(s, age, k), level = floodLevel(g, s, up);
+    return a <= level ? Math.max(0, level - b) * edge * (up > k ? k : 1) : 0;
   }
   return s.intensity * strength(s, age - a) * edge;
 }

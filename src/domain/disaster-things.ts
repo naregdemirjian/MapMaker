@@ -8,7 +8,7 @@ import { fromStore } from '../core-time/index.ts';
 import type { World } from '../world-model/world.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { sculptOf } from '../world-model/world-settings.ts';
-import { FIELD_TYPES, daysBetween, distanceBearing, fieldLayerStyleOf, fieldSourceOf, lifespan, sourceReach, sourceValue, strengthAt, aliveAt, type FieldSource, type FieldType } from './fields.ts';
+import { FIELD_TYPES, daysBetween, distanceBearing, fieldLayerStyleOf, fieldSourceOf, seenFor, sourceReach, sourceValue, strengthAt, aliveAt, type FieldSource, type FieldType } from './fields.ts';
 import { DISASTERS, areaPart, dangerZones, isDisasterId, lookChecked, nuclearRings, planDisaster, strikeLookAfter, type DisasterId, type DisasterLook, type DisasterPlan, type LookChange } from './disasters.ts';
 import { KIND_LOOKS, firesAt, partOf, signSize, sizeAsYield, staysAt, type RealPart } from './disaster-looks.ts';
 import { accidentKm, accidentLeft, eruptionKm, eruptionLeft, impactKm, impactLeft, quakeKm, quakeLeft } from './disaster-real.ts';
@@ -378,7 +378,7 @@ export function disasterStages(th: DisasterThing): Array<{ name: string; days: n
     if (p.source.hidden || p.type === 'shadow') continue;
     const s = p.source, at = seenAt(s);
     if (at !== null && at > 1e-7) out.push({ name: at < 1 / 24 || s.shape === 'ring' ? cap(p.name) : `${cap(p.name)} at its height`, days: at });
-    const life = lifespan(s);
+    const life = seenFor(s);
     if (life >= 1 && life < 36500) out.push({ name: `${cap(p.name)} gone`, days: life });
   }
   return [...out, ...lookStages(th)].sort((a, b) => a.days - b.days);

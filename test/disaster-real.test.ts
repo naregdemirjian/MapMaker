@@ -269,6 +269,9 @@ test('its stages in time name what the look leaves: when it has truly gone, only
   for (const n of ['Lava gone', 'Column of ash gone', 'Slopes green again']) assert.ok(names(rows('volcano')).includes(n), n);
   assert.deepEqual(names(rows('nuclear')), ['It strikes', 'Fires out']);
   assert.deepEqual(names(rows('drought')).filter((n) => /green|out$/.test(n)), [], 'a slow one: its conditions say it');
+  // (What greens over by degrees has gone when it is green to the eye: as the app's pictures show it.)
+  const gone = (id: DisasterId, name: string, from: number, to: number) => { const d = day(rows(id), name); assert.ok(d > from && d < to, `${name}: ${d.toFixed(0)} days`); };
+  gone('wildfire', 'Burnt land gone', 1500, 2200); gone('flood', 'Mud it left gone', 260, 420); gone('volcano', 'Cooled lava gone', 15_000, 22_000);
   // On the day itself it is gone, the day before the fires still glow.
   const out = day(rows('meteor'), 'Fires out');
   assert.ok(out > 3 && out < 9 && impactLeft(out + 0.1).fires <= 0.05 && impactLeft(out - 1).fires > 0.05);
@@ -368,6 +371,10 @@ test('in a set each place of a fire, of lava and of a flood lives its own life: 
   assert.deepEqual([placeLife(life, -1, 0.5), placeLife(life, 0, 0.5), placeLife(life, 0.3, 0.5), placeLife(life, 60, 0.5)], [0, 0, 1, 0]);
   const ages = Array.from({ length: 80 }, (_, i) => placeLife(life, 0.6 + i / 10, 0.5));
   assert.ok(ages.every((v, i) => i === 0 || v <= ages[i - 1] + 1e-9));
+  // Burnt land and cooled lava green over by degrees, everywhere at once: while a fire's places go one after the other, no place of theirs is bare before all have begun.
+  const years = Array.from({ length: 90 }, (_, i) => 0.6 + i / 10), at = (dress: FieldSource['dress'], g: number, la: number) => placeLife({ ...life, dress }, la, g);
+  for (const d of ['burnt', 'crust'] as const) assert.ok(years.every((la) => at(d, 0, la) > 0.02 || at(d, 1, la) < 0.75), d);
+  assert.ok(years.some((la) => at('fire', 0, la) < 0.02 && at('fire', 1, la) > 0.75));
   // Lava: narrow tongues from the vent, one of them the whole way, coming to their ends last; no two of a set alike.
   const wide: number[] = [];
   for (const seed of [3, 4, 5, 6]) {
@@ -459,11 +466,14 @@ test('on the working map a slow one just placed lives its life; a film and a hel
 });
 
 test('clouds are heaped on a grid by their own size, and values read blurred lie on squares of the ground, finer than the screen in no picture', async () => {
-  const { gridFor } = await import('../src/render-engine/disaster-real-gl.ts');
+  const { gridFor, bigFor } = await import('../src/render-engine/disaster-real-gl.ts');
   const { dressSums, DRESS } = await import('../src/render-engine/disaster-dress.ts');
   assert.deepEqual([gridFor(1), gridFor(16), gridFor(1e5)], [1, 1, 0.25]);
   let last = 1;
   for (let size = 1; size < 3000; size *= 1.1) { const g = gridFor(size); assert.ok(g <= last && g > 0); last = g; }
+  // (Its light by the size of its heaps: as ever for small ones, wider for large ones, in few steps, so that many clouds of about one size are drawn as one.)
+  const light = Array.from({ length: 90 }, (_, i) => bigFor(1.1 ** i));
+  assert.ok(light.every((v, i) => (1.1 ** i <= 16 ? v === 1 : v >= light[i - 1])) && light.at(-1)! > 4 && bigFor(24) < 1.5 && new Set(light).size < 20);
   for (const dress of Object.keys(DRESS) as Array<keyof typeof DRESS>) for (const unit of [1, 1.5, 2, 3, 4, 6, 8, 12]) {
     const { beyond, step, res } = dressSums(dress, unit), { far = 0, push = 0 } = DRESS[dress];
     assert.ok(beyond >= (far + push) * unit, 'summed as far beyond the picture as is read');
