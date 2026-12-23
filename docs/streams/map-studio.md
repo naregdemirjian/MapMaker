@@ -100,6 +100,19 @@ Kept true by the area's sessions at the end of every step: what is done, what is
      smooth outlines: no relief to see.
   4. A lava world's glow ends in soft waves some 800 km long, in the app's own look alike (a guess: the climate's
      coarse cells).
+- 23 December 2026: **a planet whose seas have boiled away has the satellite colours of the dry world it is (D4019)**, no
+  longer a baked rock's. `pictures/planets-2/sheet-dry-worlds.jpg`. **More for the main session, seen while looking, nothing
+  built**:
+  5. In these colours such a world is sand and grey-brown by its warmth and height alone: its old sea floors do not stand
+     out from the old continents, as they do (dark) in the app's own look.
+  6. It opens in grey and then turns to sand. A closer foretaste needs a palette of its own ground's two colours.
+  7. With its land in detail the foot of its old continents runs in steps, and rows of small round bumps cross the land
+     (volcanoes, evenly spaced): the land's shape, in both looks. Under water they were not seen.
+  8. **Every planet, not a dry one alone**: once its land in detail is made, "Colouring the land in detail… 85 %, less
+     than a minute left" stays under the map until the project is opened again (since D502). The colours are there; only
+     the line stays. Cause, proved in the app: `endColouring` (`src/ui/store.ts`) asks whether it is the same planet by
+     the settings' object, and that is read anew at every drawing. Way out: compare the relief's key.
+  9. A planet of the first calculation given no water comes out at −296 °C in Node; not looked at in the app.
 
 ## What the user asked for
 
