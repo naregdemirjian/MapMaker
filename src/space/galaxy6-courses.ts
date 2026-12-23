@@ -19,7 +19,9 @@ export function wander(n: number, long: number, a: number, b: number, lot: numbe
 }
 
 /** A line as it is drawn, before its strengths: its places, its weight (gas; old light), how wide it is, how its ends fade (shares of its length). */
-interface Line { x: number[]; y: number[]; weight: number; old: number; wide: number; wideOld: number; fade: readonly [number, number] }
+interface Line { x: number[]; y: number[]; weight: number; old: number; wide: number; wideOld: number; fade: readonly [number, number]; short?: boolean }
+/** The most gas a short piece carries at any place: by lot one in fifty would carry thrice that and shine as a bright dash by itself. */
+const SHORT_MOST = 2.4;
 
 /** A line's course: evenly spaced points, and what it carries at each: fading at its ends, wandering along its way, with gaps. */
 function courseOf(s: Make6, l: Line, k: number): Course6 {
@@ -36,6 +38,8 @@ function courseOf(s: Make6, l: Line, k: number): Course6 {
     c.gas[i] = l.weight * w * on * (1 - g.gap * smooth(1.4 * q[i] - 0.9));
     c.lane[i] = ends * on * Math.min(Math.max(0.9 + 0.3 * r[i], 0), 1) * Math.min(1, 0.55 + 0.45 * l.weight);          // the lane breaks and mends along its way
   }
+  const f = l.short ? SHORT_MOST / Math.max(...c.gas) : 1;
+  if (f < 1) for (let i = 0; i < n; i++) { c.gas[i] *= f; c.old[i] *= f; }
   return c;
 }
 
@@ -73,13 +77,13 @@ export function courses6(s: Make6, arms: readonly Arm6[]): Course6[] {
     if (spur) { const p = great[Math.floor(U(q, 0) * great.length)], i = Math.floor(p.x.length * between(q, 1, 0.02, 0.75)); r0 = Math.hypot(p.x[i], p.y[i]); th = Math.atan2(p.y[i], p.x[i]); a = between(q, 4, 32, 48); b = between(q, 5, 9, 16); long = between(q, 2, 1.6, 5); w = between(q, 3, 0.35, 0.8); }
     if (r0 > 12) w *= 0.8;
     const m = 100, n = wander(m, 0.2 * m, q, 7, lot), wide = between(q, 6, 0.18, 0.34);
-    lines.push({ ...drawn(r0, th, long, m, (u, i) => rad * (a + (b - a) * smooth(1.6 * u)) + 0.12 * n[i]), weight: w, old: 0.6 * w, wide, wideOld: 1.3 * wide, fade: spur ? [0.1, 0.6] : [0.35, 0.45] });
+    lines.push({ ...drawn(r0, th, long, m, (u, i) => rad * (a + (b - a) * smooth(1.6 * u)) + 0.12 * n[i]), weight: w, old: 0.6 * w, wide, wideOld: 1.3 * wide, fade: spur ? [0.1, 0.6] : [0.35, 0.45], short: true });
   }
   // the outer disc of real spirals is no even shade but short broken pieces of arm of many sizes with gaps between them
   const { bits, bitR, bitLength, bitPitch, bitWide } = s.arms;
   for (let k = 0; k < bits; k++) {
     const q = 1000 + k, m = 60, n = wander(m, m / 3, q, 7, lot), p = rad * (bitPitch[0] + bitPitch[1] * four(q, 8)), w = between(q, 3, 0.8, 2.2), wide = bitWide * between(q, 6, 0.1, 0.24);
-    lines.push({ ...drawn(Math.sqrt(between(q, 0, bitR[0] ** 2, bitR[1] ** 2)), between(q, 1, 0, 2 * Math.PI), bitLength[0] * (bitLength[1] / bitLength[0]) ** U(q, 2), m, (_, i) => p + 0.18 * n[i]), weight: w, old: 0.4 * w, wide, wideOld: 1.3 * wide, fade: [0.35, 0.45] });
+    lines.push({ ...drawn(Math.sqrt(between(q, 0, bitR[0] ** 2, bitR[1] ** 2)), between(q, 1, 0, 2 * Math.PI), bitLength[0] * (bitLength[1] / bitLength[0]) ** U(q, 2), m, (_, i) => p + 0.18 * n[i]), weight: w, old: 0.4 * w, wide, wideOld: 1.3 * wide, fade: [0.35, 0.45], short: true });
   }
   return lines.map((l, k) => courseOf(s, l, k));
 }

@@ -1,4 +1,4 @@
-// Bundles page.ts and runs one of the stages (stages/*.js, or a file: the body of an async function given B and the arguments) in the
+// Bundles page.ts and runs one of the stages (stages/*.js: the body of an async function given B and the arguments) in the
 // test browser:   node run.mjs <data folder> <stage> [argument ...]
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
@@ -19,7 +19,7 @@ const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--use-a
 p.on('console', (m) => console.log('page:', m.text())); p.on('pageerror', (e) => console.log('page error:', e.message)); p.setDefaultTimeout(0);
 try {
   await p.goto(`http://127.0.0.1:${srv.address().port}/`);
-  const body = fs.readFileSync(fs.existsSync(stage) ? stage : path.join(here, 'stages', `${stage}.js`), 'utf8');
+  const body = fs.readFileSync(path.join(here, 'stages', `${stage}.js`), 'utf8');
   const out = await p.evaluate(`(async (B, A) => {${body}\n})(window.B, ${JSON.stringify(args)})`);
   console.log(typeof out === 'string' ? out : JSON.stringify(out, null, 1));
 } catch (e) { console.error(String(e.message ?? e).slice(0, 3000)); process.exitCode = 1; } finally { await b.close(); srv.close(); }

@@ -53,8 +53,8 @@ import { armNames, newDesign, type GalaxyDesign } from '../src/space/galaxy-desi
 import { galaxyShapeKey } from '../src/space/galaxy-look.ts';
 
 process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
-// (D911: GALAXY_PORT for a second run beside another.)
-const h = new Harness('galaxy-studio', Number(process.env.GALAXY_PORT ?? 4431));
+// (D911: GALAXY_PORT for a second run beside another; its folders its own, D3011.)
+const h = new Harness(process.env.GALAXY_PORT ? `galaxy-studio-${process.env.GALAXY_PORT}` : 'galaxy-studio', Number(process.env.GALAXY_PORT ?? 4431));
 const REF = join(ROOT, 'e2e', 'reference', 'galaxy-stills');
 const WRITE = process.env.GALAXY_FINGERPRINTS === 'write', ADD = process.env.GALAXY_FINGERPRINTS === 'add';
 const ONLY = process.env.GALAXY_STUDIO_ONLY;
@@ -89,6 +89,8 @@ const W = 240, H = 150;
 async function main(): Promise<void> {
   await h.open();
   const { page } = h;
+  // (D3011: GALAXY_LOOK6=tiny (or on): the same steps with look 6 switched on, its galaxies small ones.)
+  if (process.env.GALAXY_LOOK6) await page.evaluate((v) => (window as any).__mapmaker.setLook6(v === 'tiny' ? 'tiny' : true), process.env.GALAXY_LOOK6);
 
   // (D916, step 9c: today's galaxies and the studio's made at steps 4b and 5a drawn as look 5 on their own shapes, decision 1:
   // their 15 pictures renewed with that decision entry; look 4's 3 as at step 9a.)

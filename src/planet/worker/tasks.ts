@@ -2,6 +2,7 @@
 // interface's thread when no workers are wanted (LocalExecutor) and in Node for tests.
 import { STAGES, type ProductData } from '../pipeline/stages.ts';
 import { galaxyPainter, type GalaxyPictureSpec } from '../../space/galaxy-picture.ts';
+import { GALAXY6_TASKS } from '../../space/galaxy6-view-work.ts';
 import { makeTile, makeTop, type DetailSource, type TileJob } from '../detail/levels.ts';
 import { reliefTile, reliefTop, type ReliefJob, type ReliefSource } from '../detail/relief.ts';
 import { reliefBase, groundBase, groundBaseRows, spreadColours, type CoverPicture } from '../detail/relief-map.ts';
@@ -69,6 +70,8 @@ export const TASKS: Record<string, (args: never, progress: Progress) => unknown>
   frozenSea: (args: { meshLevel: number; frozen: Float32Array; height: Float32Array; noSea: boolean; thin: boolean }) => frozenSea({ meshLevel: args.meshLevel, frozen: args.frozen, height: args.height, noSea: args.noSea, world: { thin: args.thin } }),
   /** Paints rows of a galaxy's picture (D193): the same pool of workers, nothing of the planetary engine. */
   galaxyRows: (args: { spec: GalaxyPictureSpec; y0: number; y1: number }) => galaxyPainter(args.spec).rows(args.y0, args.y1),
+  // (D3011) The processor's part of a galaxy of look 6.
+  ...GALAXY6_TASKS,
 };
 
 export async function runTask(task: string, args: unknown, progress: Progress): Promise<unknown> {

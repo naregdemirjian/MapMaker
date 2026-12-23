@@ -222,7 +222,7 @@ export interface SpaceSettings {
   look?: SkyLook;
   invented?: { seed: number; count: number; radiusLy: number; shape: 'sphere' | 'disc' };
   /** A galaxy map (D116): the Milky Way or one's own, its star systems and shape. */
-  galaxy?: { kind: 'milkyway' | 'invented'; seed: number; systems: number; arms: number; pitch: number; radiusLy: number; bar: boolean; baked?: boolean; appearance?: GalaxyAppearance; render?: GalaxyRender; v?: 2; design?: GalaxyDesign };
+  galaxy?: { kind: 'milkyway' | 'invented'; layout?: 2; seed: number; systems: number; arms: number; pitch: number; radiusLy: number; bar: boolean; baked?: boolean; appearance?: GalaxyAppearance; render?: GalaxyRender; v?: 2; design?: GalaxyDesign };
 }
 
 /** Whether a map is a map of the stars (D110). */
@@ -256,7 +256,7 @@ export function spaceSettingsOf(space: MapSpaceRow | null | undefined): SpaceSet
       if (designKnown(d)) { design = d; six = summaryOf(d); } else design = g.design as GalaxyDesign;
     }
     const gal = {
-      kind, seed: six.seed, systems: six.systems, arms: six.arms, pitch: six.pitch, radiusLy: six.radiusLy, bar: six.bar,
+      kind, ...(kind === 'milkyway' && g.layout === 2 ? { layout: 2 as const } : {}), seed: six.seed, systems: six.systems, arms: six.arms, pitch: six.pitch, radiusLy: six.radiusLy, bar: six.bar,
       ...(g.baked === true ? { baked: true } : {}), ...(g.appearance ? { appearance: appearanceOf(g.appearance) } : {}), ...(render ? { render } : {}),
       ...(design ? { v: 2 as const, design } : {}),
     };

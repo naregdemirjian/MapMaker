@@ -30,7 +30,7 @@ const reach = (r: number): number => Math.min(REACH, Math.ceil(r + 1.5));
 
 /** What of the sky is in the picture: SKY_NUMBERS each. */
 export function skyInView(D: Float32Array, lot: number, e: Eye6, galaxies = FAR_GALAXIES): number[] {
-  const out: number[] = [], { right: R, up: U, forward: F, focal: f, width: W, height: H } = e, wide = W / 2 + REACH, high = H / 2 + REACH;
+  const out: number[] = [], { right: R, up: U, forward: F, width: W, height: H } = e, f = e.focal, wide = W / 2 + REACH, high = H / 2 + REACH;
   for (let n = 0, m = D.length / 3; n < m; n++) {
     const x = D[3 * n], y = D[3 * n + 1], z = D[3 * n + 2], d = x * F[0] + y * F[1] + z * F[2];
     if (d < 0.2) continue;
@@ -104,15 +104,16 @@ export class Sky6 {
     for (let k = 0; k < 3; k++) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 4 * SKY_NUMBERS, 16 * k); gl.vertexAttribDivisor(k, 1); }
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }
-  /** `through`: what the galaxy's dust leaves of the light behind it (the rays' second picture); `gain`: how strong the sky is. */
-  draw(e: Eye6, through: Pic, gain: number, into: Pic): PhotoJob {
+  /** `through`: what the galaxy's dust leaves of the light behind it (the rays' second picture); `gain`: how strong the sky is; `big`: how large a pixel of the finished picture is in this one (a picture of fewer pixels, to be brought up). */
+  draw(e: Eye6, through: Pic, gain: number, into: Pic, big = 1): PhotoJob {
     const gl = this.card.gl;
     return {
-      kind: 'sky', units: 1, step: 1, weight: 1,
+      kind: 'sky', units: 1, step: 1, weight: 1, ready: () => this.card.ahead(SKY_VS, SKY_FS),
       draw: () => {
+        if (e.chart) return;
         const p = this.card.program(SKY_VS, SKY_FS), a = new Float32Array(skyInView((this.D ??= skyDirections(this.lot)), this.lot, e));
         this.many = a.length / SKY_NUMBERS;
-        this.card.into(into); this.card.use(p, { u_size: [e.width, e.height], u_big: 1, u_through: through, u_gain: gain });
+        this.card.into(into); this.card.use(p, { u_size: [e.width, e.height], u_big: big, u_through: through, u_gain: gain });
         gl.bindVertexArray(this.hand); gl.bindBuffer(gl.ARRAY_BUFFER, this.box); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STREAM_DRAW);
         gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.many); gl.disable(gl.BLEND);
         gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
