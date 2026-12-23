@@ -23,6 +23,7 @@ More stages of `app.ts`:
 |---|---|
 | `zooming [on\|tiny] [1.5,2.5,3.5] [speed]` | a zoom towards one place: at each nearness photographed while it moves, as it stops, and at rest (`../b3-14-*.jpg`) |
 | `render [on\|tiny] [2400x1400] [tile] [zoom]` | a "Photo-like picture" stopped half way by the status bar and taken up again, against the same made at once |
+| `small [on\|tiny] [seconds]` | the project's first page (map cards), the poster window, the studio's gallery so many seconds after opening |
 
 **The finer pieces** (`src/space/galaxy6-near.ts`): 1,024 cells a side, two cells more on each edge, 5.81 MB each on the card, 32 kept: 186 MB, whatever is looked at (as many as the coarsest level needs for any view from 15 parsecs a pixel on). What they are made with (45 MB) and a second haze while it
 is made (57 MB) go again. The whole galaxy keeps 30 MB for them (the diffuse gas, the wide light).

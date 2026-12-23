@@ -38,15 +38,15 @@ fineness to the next, over half a second, as the map does. A picture under way s
 
 | Parsecs a pixel | Level, pieces | Pieces made in | Picture | Light against the step before (of 255) |
 |---|---|---|---|---|
-| 14.9 | 1, 32 | 150 s | 55 s | -1 |
-| 7.5 | 1, 15 | 98 s | 38 s | +5 |
-| 3.7 | 2, 17 | 112 s | 53 s | -2 |
-| 1.9 | 3, 18 | 201 s | 67 s | -5 |
-| 0.93 | 4, 19 | 252 s | 99 s | -12 |
-| 0.47 | 5, 22 | 362 s | 126 s | - |
+| 14.9 | 1, 32 | 150 s | 55 s | - |
+| 7.5 | 1, 15 | 98 s | 38 s | -1 |
+| 3.7 | 2, 17 | 112 s | 53 s | +5 |
+| 1.9 | 3, 18 | 201 s | 67 s | -2 |
+| 0.93 | 4, 19 | 252 s | 99 s | -5 |
+| 0.47 | 5, 22 | 362 s | 126 s | -12 |
 
-Moving against at rest at three zooms in the app: light 0.1 to 0.2 of 255 apart, the worst square of 24 pixels 1.2; a frame 73 to 96 ms. **On the card**: the pieces 186 MB, always; in all 591 MB at rest close in, 813 at most while a step of the zoom is made ready (some 850 at the nearest; whole views 363, at most 585). A poster of 8,192 x 4,780: 26 min, 885 MB at most; made small it is the map's picture within 0.6 of 255 (squares of 16 pixels). Twice the map's size: 4 min; close in 53 min; no seams.
-A film's frame 24 to 44 s. A render and a poster held and resumed: 0 apart. The area's browser test with look 6 on (small galaxies): shots, resume, film, FINAL right; switch off: its 18 kept pictures identical. Types, 2,405 unit tests, build.
+Moving against at rest at four zooms in the app, down to 0.7 parsec a pixel: light 0.1 to 0.35 of 255 apart, the worst square of 24 pixels 3.0; a frame 73 to 96 ms. *Nothing shimmers*: a moving view one pixel further lies on itself within 1.6 to 1.9 of 255 (half of it the film's grain; squares of 8 pixels 0.15 to 0.19), at 15, 6 and 1.3 parsecs a pixel. **On the card**: the pieces 186 MB, always; in all 591 MB at rest close in, 813 at most while a step of the zoom is made ready (some 850 at the nearest; whole views 363, at most 585). A poster of 8,192 x 4,780: 26 min, 885 MB at most; made small it is the map's picture within 0.6 of 255 (squares of 16 pixels). Twice the map's size: 4 min; close in 53 min; no seams.
+A film's frame 24 to 44 s. A render and a poster held and resumed: 0 apart. The area's browser test with look 6 on (small galaxies): AREA; switch off: its 18 kept pictures identical. Types, 2,405 unit tests, build.
 
 **Tried and not kept.** The whole galaxy's own dust calmed in the same way (two tries): the arches go, and with them the ragged dust that makes the first view rich.
 
@@ -54,7 +54,7 @@ A film's frame 24 to 44 s. A render and a poster held and resumed: 0 apart. The 
 thumb takes seconds, since the galaxy is made for it (here 30 s): the studio's gallery stays dark so long.
 
 **For the next steps.** The opening view drawn from the 32 pieces of the first level has no arches (`b3-15`; 186 MB more, on a card some seconds): not built, the parent's choice. Step 6: the gallery needs kept pictures of its starting points. The test hooks `galaxySheet` and `galaxyFaceCheck` draw at once and give nothing for look 6 unless the picture was made before.
-Pictures `docs/research/galaxy-look/b3-11` to `b3-15`; tools and stages: `docs/research/galaxy-look/b3/README.md`.
+Pictures `docs/research/galaxy-look/b3-11` to `b3-16`; tools and stages: `docs/research/galaxy-look/b3/README.md`.
 
 ## D3013 (23 December 2026): the look's worst known fault mended: pink clouds and young star clouds of uneven sizes, in every kind
 

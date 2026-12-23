@@ -140,7 +140,8 @@ export class Card6 {
     gl.bindFramebuffer(gl.FRAMEBUFFER, p.fb);
     if (p.deep) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, p.tex, 0, layer);
     else if (made) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, p.tex, 0);
-    if (made && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('galaxy making: a picture that cannot be drawn into');
+    const is = made ? gl.checkFramebufferStatus(gl.FRAMEBUFFER) : gl.FRAMEBUFFER_COMPLETE;
+    if (is !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`galaxy making: a picture that cannot be drawn into (${p.w} x ${p.h}, ${is}${gl.isContextLost() ? ', the card is lost' : ''})`);
     gl.viewport(0, 0, p.w, p.h);
     gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     gl.colorMask(true, true, true, true);

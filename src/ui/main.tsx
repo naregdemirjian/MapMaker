@@ -222,7 +222,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
     const plan = galaxyPosterPlan(req, g, DEFAULT_APPEARANCE, o.samples ?? 2);
     const made = await makeGalaxyPoster({ projectId, plan, pieceSize: o.pieceSize, smallSamples: o.smallSamples ?? 4, map: o.map ?? 2048 });
     if (o.compare === false) return { file: made.file, bytes: made.bytes, pieces: made.pieces, seconds: made.seconds, width: plan.width, height: plan.height, rgb: '' };
-    const r = await galaxyVolume()!.render(g, DEFAULT_APPEARANCE, planShot(plan), { samples: plan.samples, tile: 512, smallSamples: o.smallSamples ?? 4, map: o.map ?? 2048 });
+    const r = await galaxyVolume()!.render(g, DEFAULT_APPEARANCE, planShot(plan), { samples: plan.samples, tile: 512, smallSamples: o.smallSamples ?? 4, map: o.map ?? 2048, over: false });
     const px = r.canvas.getContext('2d')!.getImageData(0, 0, plan.width, plan.height).data, rgb = new Uint8Array(plan.width * plan.height * 3);
     for (let i = 0; i < plan.width * plan.height; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
     let bin = '';

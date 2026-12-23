@@ -239,7 +239,7 @@ async function telling<T>(h: Harness, say: () => Promise<T>, test: (v: T) => boo
 export async function render(h: Harness, on = 'tiny', size = '2400x1400', tile = '256', zoom = '0'): Promise<void> {
   const [w, high] = size.split('x').map(Number), job = (): Promise<Any> => hook(h, 'galaxyRenderJob');
   await on6(h, on); await countMemory(h); await openGalaxy(h); await done(h, 'done', 500); if (zoom !== '0') { await camera(h, { zoom: Number(zoom), target: [-22000, 9000, 0] }); await done(h, 'closer', 500); }
-  const cam = await h.page.evaluate(() => (window as any).__mapmaker.store.camera), t0 = Date.now();
+  await shot(h, 'render-map'); const cam = await h.page.evaluate(() => (window as any).__mapmaker.store.camera), t0 = Date.now();
   await hook(h, 'galaxyRenderBegin', w, high, Number(tile)); const s = await telling(h, job, (j: Any) => !j || j.progress > 0.2, 1500);
   if (s && s.stage !== 'saving') { await h.page.getByTestId('jobs-stop').click(); await telling(h, job, (j: Any) => !j || (j.paused && !j.finalBusy), 60); await shot(h, 'render-held'); await h.page.getByTestId('jobs-resume').click(); }
   await telling(h, job, (j: Any) => !j, 1500); console.log(`made in ${((Date.now() - t0) / 1000).toFixed(0)} s`, await memory(h)); await h.page.waitForTimeout(1500); await shot(h, 'render-shown');
