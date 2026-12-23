@@ -187,7 +187,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 23 December 2026, **step 8 is done** (part C: D9028): the everyday stories told again with the real buttons, and four new ones
   (Poland moved west; Poland divided by three; Rome in four centuries; an event with a time of its own). Found and mended: an
   event told to take its own time on the screen lost it to the steps of other events (told 8 s, shown for 0.75; now for 8).
-  New work only. Pictures: `step8-flags.gif` (before beside now, moving), `step8-stories.png`. **Waits for the user** (stops
+  New work only. Pictures: `step8-flags.gif` (before beside now, moving), `step8-stories.png`. After the parent's check:
+  glows, raised edges and slabs on the move cost about what they did before part B, or less (D9029). **Waits for the user** (stops
   nothing): the default for fast films, as before. **Next**: nothing is planned; what is left, and why, is in the notes.
 
 ## What the user asked for
@@ -302,9 +303,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   - 13 of the yardstick's 418 scenes break a rule, each by little (which, and why: D9023).
   - Plain land let go to nobody keeps a faint line, a point wide, along its outer edge until the move is over (old, and in new
     work too: plain colours are drawn as before; D9027).
-  - Inner glows and raised edges cost about twice as much in Play as before D9027 (170 and 250 ms a picture at the user's size on
-    a computer without a graphics card), and a map full of flags plays slower there than a plain one: its dates pass more
-    slowly, nothing is skipped (D9028).
+  - A map full of flags plays slower than a plain one on a computer without a graphics card: its dates pass more slowly, nothing
+    is skipped (D9028). 3D slabs are the dearest look there: some 250 ms a picture while borders move (D9029).
   - Where two moves of unlike length meet, the border between their lands shows as a straight step until the longer one has passed.
   - Another speed chosen while borders move: one of 360 histories by lot, where lengths set by hand make steps wait (D9022, D9024).
   - Land of the same country that waits behind a longer move waits in Play and in films; on the date stood on it is taken,

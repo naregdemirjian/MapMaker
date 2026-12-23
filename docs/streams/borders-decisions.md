@@ -3,6 +3,33 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9029. Glows, raised edges and slabs on the move cost about what they did before D9027, or less (23 December 2026)
+
+**Why.** Since D9027 inner glows and raised edges cost about twice as much in Play while borders move. Found on the way, and
+not said there: 3D slabs too, which were dear already.
+
+**What.** The blur is not what costs (15 to 20 ms a picture). Every glow and slab of every country was painted on one spare canvas
+as large as the picture, and the browser copies such a canvas whole each time it is used again before the picture is painted
+(some 3 ms, 20 to 40 times a picture). While land is on the move each is now painted on a canvas no larger than the part of the
+country that is drawn again, and a country outside that part is not painted at all (`apart` in `map-renderer.ts`). The drawing
+itself is the same.
+
+**Measured** (the pictures of Play in which borders move, 1,916 by 1,118, ms, the middle one; the test computer has no graphics
+card):
+
+| | inner glow | raised edges | 3D slabs | inner shadow | flags | plain |
+|---|---|---|---|---|---|---|
+| before step 8 | 81 | 122 | 319 | 83 | 164 | 50 |
+| D9027 | 154 | 201 | 516 | 149 | 173 | 49 |
+| now | 98 | 88 | 254 | 93 | 166 | 49 |
+
+Compared with the software before, the lots of the names made alike. On the move, eight pictures of each look point by point: at
+most 1,240 of 2.1 million points differ (slabs; raised edges 301, glows 85), none by more than 2 steps of 255. At rest, and in
+work made the old way on the move, in Play and as a film is made: every picture the same to the pixel.
+
+**Not taken**: the walls of a slab swept by doubling (each step lays twice as many copies), 163 ms, but it draws their edges
+otherwise. A blur at half the size: there is little to win.
+
 ### D9028. The last look of step 8; an event's own time on the screen is kept too (23 December 2026)
 
 **Why.** Step 8, part C: the everyday stories told again with the real buttons, and four that nobody had told yet, chosen where

@@ -568,7 +568,9 @@ interface FaceGeo { geo: GeoPermissibleObjects; area: number; centroid: [number,
  * sheet's transform) or on the screen itself (shapes made for one frame). (D9027) `now`: painted and lined as the land of
  * a country stands in this picture, some of it on the move; the path is still what is cut to.
  */
-interface Shape { path: Path2D | BlockPath; onSheet: boolean; now?: { fill(c: CanvasRenderingContext2D, grow?: number): void; line(c: CanvasRenderingContext2D, e: StrokeEffect, width: number): void } }
+interface Shape { path: Path2D | BlockPath; onSheet: boolean; now?: { fill(c: CanvasRenderingContext2D, grow?: number, on?: Part): void; line(c: CanvasRenderingContext2D, e: StrokeEffect, width: number): void } }
+/** (D9029) A part of a canvas painted on a small canvas of its own: the large one, and where the small one's corner lies on it. */
+interface Part { c: CanvasRenderingContext2D; x: number; y: number }
 /** (D9027) A layer's land on the move whose owners wear more than a colour (`who`; `edges`: also what goes by their land's edge). */
 interface UnderWay {
   stretch: Stretch; who: Map<string, { edges: boolean }>;
@@ -580,6 +582,11 @@ interface UnderWay {
 const withinRects = (b: Box2, rects: readonly DeviceRect[]): Box2 => {
   const x0 = Math.max(b[0], Math.min(...rects.map((r) => r[0]))), y0 = Math.max(b[1], Math.min(...rects.map((r) => r[1])));
   return [x0, y0, Math.min(b[0] + b[2], Math.max(...rects.map((r) => r[0] + r[2]))) - x0, Math.min(b[1] + b[3], Math.max(...rects.map((r) => r[1] + r[3]))) - y0];
+};
+/** (D9029) The part of a box in which something is drawn (`region`: what is drawn again; null: everything), empty where nothing is. */
+const drawnIn = (b: Box2, region: readonly DeviceRect[] | null): Box2 => {
+  const its = region?.filter(([x, y, w, h]) => x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1]);
+  return !its ? b : its.length ? withinRects(b, its) : [0, 0, 0, 0];
 };
 /** Pictures of an owner's land: the parcels that share one, and where it lies (degrees); `land`: the box of the land it is carried on over, while it glides. */
 interface Shared { set: FaceSet; box: GeoBox; core: GeoBox; land?: GeoBox }
@@ -1089,31 +1096,55 @@ export class MapRenderer {
   }
 
   /**
+   * Something of a country painted apart (`paint`: where on that canvas, and a painter of shapes), then laid on `target`
+   * (`then`: lent what lays it on, moved so far). Apart is `tmp`, as large as the picture; with none (D9029: land on the
+   * move) a canvas no larger than the part of `box` where drawing is going on: one as large as the picture is copied whole
+   * by the browser each time it is used again (see scratch), for every glow and every slab of every country.
+   */
+  private apart(target: CanvasRenderingContext2D, tmp: CanvasRenderingContext2D | null, box: Box2, paint: (c: CanvasRenderingContext2D, at: Box2, fill: (s: Shape) => void) => void, then: (lay: (dx: number, dy: number) => void) => void): void {
+    const at = tmp ? box : drawnIn(box, this.region), [x, y, w, h] = at;
+    if (w <= 0 || h <= 0) return;
+    if (tmp) {
+      paint(tmp, at, (s) => this.fill(tmp, s));
+      then((dx, dy) => target.drawImage(tmp.canvas as CanvasImageSource, x, y, w, h, x + dx, y + dy, w, h));
+      return;
+    }
+    const o = this.outlines.canvas(target, at), was = paintRegionNow(), here = (rects: readonly DeviceRect[]) => rects.map(([rx, ry, rw, rh]) => [rx - x, ry - y, rw, rh] as DeviceRect);
+    if (this.region) this.clipTo(o, here(this.region));
+    setPaintRegion(was && here(was));
+    try { paint(o, [0, 0, w, h], (s) => { if (s.now) s.now.fill(o, 0, { c: target, x, y }); else this.fill(o, s); }); } finally { setPaintRegion(was); }
+    then((dx, dy) => target.drawImage(o.canvas as CanvasImageSource, 0, 0, w, h, x + dx, y + dy, w, h));
+    this.outlines.done(o);
+  }
+
+  /**
    * A shadow inside a country's edge (D182): the land all round it, in the shadow's colour, blurred and moved by
    * `dx, dy`, seen only within the country. Worked within the country's box (`box`, device pixels, with room for the
    * blur and the move) so that a layer of many countries does not blur the whole frame for each.
    */
-  private innerShadow(target: CanvasRenderingContext2D, tmp: CanvasRenderingContext2D, s: Shape, color: string, opacity: number, dx: number, dy: number, blur: number, box: Box2): void {
-    const [bx, by, bw, bh] = box;
-    if (bw <= 0 || bh <= 0 || opacity <= 0) return;
-    tmp.save();
-    tmp.setTransform(1, 0, 0, 1, 0, 0);
-    tmp.clearRect(bx, by, bw, bh);
-    tmp.fillStyle = color;
-    tmp.fillRect(bx, by, bw, bh);
-    tmp.restore();
-    tmp.save();
-    tmp.globalCompositeOperation = 'destination-out';
-    tmp.fillStyle = '#000';
-    this.fill(tmp, s);
-    tmp.restore();
-    target.save();
-    this.clip(target, s);
-    target.setTransform(1, 0, 0, 1, 0, 0);
-    target.globalAlpha = opacity;
-    if (blur > 0) target.filter = `blur(${(blur / 2).toFixed(2)}px)`;
-    target.drawImage(tmp.canvas as CanvasImageSource, bx, by, bw, bh, bx + dx, by + dy, bw, bh);
-    target.restore();
+  private innerShadow(target: CanvasRenderingContext2D, tmp: CanvasRenderingContext2D | null, s: Shape, color: string, opacity: number, dx: number, dy: number, blur: number, box: Box2): void {
+    if (opacity <= 0) return;
+    this.apart(target, tmp, box, (c, at, fill) => {
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(...at);
+      c.fillStyle = color;
+      c.fillRect(...at);
+      c.restore();
+      c.save();
+      c.globalCompositeOperation = 'destination-out';
+      c.fillStyle = '#000';
+      fill(s);
+      c.restore();
+    }, (lay) => {
+      target.save();
+      this.clip(target, s);
+      target.setTransform(1, 0, 0, 1, 0, 0);
+      target.globalAlpha = opacity;
+      if (blur > 0) target.filter = `blur(${(blur / 2).toFixed(2)}px)`;
+      lay(dx, dy);
+      target.restore();
+    });
   }
 
   /** An effect drawn inside a country, over its fill (D182); `boxOf(pad)`: the country's box in device pixels, with room. */
@@ -1122,7 +1153,7 @@ export class MapRenderer {
    * main body (France without its lands overseas), not cut at the canvas's edge, which gradients and light sweeps cross
    * (so they do not change as the map moves, nor cross half the world for a country with islands far away).
    */
-  private insideEffect(c: CanvasRenderingContext2D, tmp: CanvasRenderingContext2D, s: Shape, e: Effect, boxOf: (pad: number) => Box2, u: number, mainOf: () => Box2 = () => boxOf(0)): void {
+  private insideEffect(c: CanvasRenderingContext2D, tmp: CanvasRenderingContext2D | null, s: Shape, e: Effect, boxOf: (pad: number) => Box2, u: number, mainOf: () => Box2 = () => boxOf(0)): void {
     if (e.kind === 'inner-shadow') {
       const [dx, dy] = shadowOffset(e, u);
       this.innerShadow(c, tmp, s, e.color, e.opacity, dx, dy, e.blur * u, boxOf((e.distance + 3 * e.blur) * u + 4));
@@ -1192,25 +1223,28 @@ export class MapRenderer {
    * place to `dx, dy` pixels away (the farthest first), so that its fill drawn after stands on them as a slab's top.
    * Worked within the country's box on the canvas (`box`, device pixels).
    */
-  private drawSlab(target: CanvasRenderingContext2D, tmp: CanvasRenderingContext2D, s: Shape, color: string, shade: number, dx: number, dy: number, box: Box2): void {
-    const [bx, by, bw, bh] = box, n = Math.min(240, Math.ceil(Math.hypot(dx, dy)));
-    if (bw <= 0 || bh <= 0 || n < 1) return;
-    tmp.save();
-    tmp.setTransform(1, 0, 0, 1, 0, 0);
-    tmp.clearRect(bx, by, bw, bh);
-    tmp.restore();
-    tmp.save();
-    tmp.fillStyle = color;
-    this.fill(tmp, s);
-    tmp.setTransform(1, 0, 0, 1, 0, 0);
-    tmp.globalCompositeOperation = 'source-atop';
-    tmp.fillStyle = `rgba(0,0,0,${Math.max(0, Math.min(1, shade))})`;
-    tmp.fillRect(bx, by, bw, bh);
-    tmp.restore();
-    target.save();
-    target.setTransform(1, 0, 0, 1, 0, 0);
-    for (let k = n; k >= 1; k--) target.drawImage(tmp.canvas as CanvasImageSource, bx, by, bw, bh, bx + (dx * k) / n, by + (dy * k) / n, bw, bh);
-    target.restore();
+  private drawSlab(target: CanvasRenderingContext2D, tmp: CanvasRenderingContext2D | null, s: Shape, color: string, shade: number, dx: number, dy: number, box: Box2): void {
+    const n = Math.min(240, Math.ceil(Math.hypot(dx, dy)));
+    if (n < 1) return;
+    this.apart(target, tmp, box, (c, at, fill) => {
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(...at);
+      c.restore();
+      c.save();
+      c.fillStyle = color;
+      fill(s);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-atop';
+      c.fillStyle = `rgba(0,0,0,${Math.max(0, Math.min(1, shade))})`;
+      c.fillRect(...at);
+      c.restore();
+    }, (lay) => {
+      target.save();
+      target.setTransform(1, 0, 0, 1, 0, 0);
+      for (let k = n; k >= 1; k--) lay((dx * k) / n, (dy * k) / n);
+      target.restore();
+    });
   }
 
   private casts = new Casts();
@@ -3209,7 +3243,7 @@ export class MapRenderer {
                 const core = place ? placeNow(place, way!.level).at : this.fillClusters(arr, it.set, { kind: 'color' })[0]?.core, at = core ? this.boxesOnScreen(view, core)[0] : undefined;
                 return (main = this.deviceBox(at ? [at[0], at[1], at[2] - at[0], at[3] - at[1]] : this.screenBox(view, arr, it.land), cm, 0, lc.canvas.width, lc.canvas.height, Infinity));
               };
-              for (const e of inside) this.insideEffect(on, tmp, edge, e, boxIn, u, mainOf);
+              for (const e of inside) this.insideEffect(on, way ? null : tmp, edge, e, boxIn, u, mainOf);
             }
             // Its drawings by hand (D251), over its fill and effects, cut by its edge (where it holds the land).
             if (it.drawings) {
@@ -3248,8 +3282,8 @@ export class MapRenderer {
                 if (h <= 0) continue;
                 const a = (e.angle * Math.PI) / 180, box = this.deviceBox(this.screenBox(view, arr, order[k].land), cm, 0, lc.canvas.width, lc.canvas.height);
                 const slab = [order[k].edge, colorOf(order[k].owner) ?? '#888888', e.shade, Math.cos(a) * h * u, -Math.sin(a) * h * u, box] as const;
-                this.drawSlab(lc, tmp, ...slab);
-                if (clip) spillOps.push((target, scratch) => this.drawSlab(target, scratch, ...slab));
+                this.drawSlab(lc, way ? null : tmp, ...slab);
+                if (clip) spillOps.push((target, scratch) => this.drawSlab(target, way ? null : scratch, ...slab));
               }
               for (let k = i; k < j; k++) {
                 const it = order[k], box = this.screenBox(view, arr, it.set.faces);
@@ -5700,7 +5734,7 @@ export class MapRenderer {
         done: (q) => this.outlines.done(q),
       }));
     };
-    return { ...shape, now: { fill: (c, grow = 0) => { const o = outline(c); if (o) this.outlines.fill(c, o, grow); }, line: (c, e, w) => { const o = outline(c); if (o) this.outlines.line(c, o, e, w); } } };
+    return { ...shape, now: { fill: (c, grow = 0, on) => { const o = outline(on?.c ?? c); if (o) this.outlines.fill(c, on ? { c: o.c, at: [o.at[0] - on.x, o.at[1] - on.y, o.at[2], o.at[3]] } : o, grow); }, line: (c, e, w) => { const o = outline(c); if (o) this.outlines.line(c, o, e, w); } } };
   }
 
   /**
