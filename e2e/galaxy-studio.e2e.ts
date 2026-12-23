@@ -58,6 +58,8 @@ const h = new Harness(process.env.GALAXY_PORT ? `galaxy-studio-${process.env.GAL
 const REF = join(ROOT, 'e2e', 'reference', 'galaxy-stills');
 const WRITE = process.env.GALAXY_FINGERPRINTS === 'write', ADD = process.env.GALAXY_FINGERPRINTS === 'add';
 const ONLY = process.env.GALAXY_STUDIO_ONLY;
+// (D3014) With look 6 on (GALAXY_LOOK6): a draft is a finished picture with one ray, and one no larger than a map is drawn in one go, so what is to be stopped half way is larger.
+const LOOK6 = !!process.env.GALAXY_LOOK6;
 // (D911) Several steps at once: GALAXY_STUDIO_ONLY=face,ride.
 const ONLY_LIST = ONLY?.split(',');
 const only = (k: string): boolean => !ONLY_LIST || ONLY_LIST.includes(k);
@@ -1029,7 +1031,8 @@ async function main(): Promise<void> {
     await setShot({ frames: 2 });
     n0 = await drawn();
     const dirD = await exportNow('export-preview');
-    assert.equal((await drawn()) - n0, 0, 'a draft draws nothing through the final path');
+    assert.equal((await drawn()) - n0, LOOK6 ? 1 : 0, 'a draft draws nothing through the final path');
+    if (!LOOK6) {
     const draft = frameOf(dirD, 'all', 0);
     const cam = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.all('sequence')[0].settings).camera[0].camera; });
     const still = await h.hook<number[]>('galaxyStill', MW, cam, draft.width, draft.height, 32);
@@ -1045,6 +1048,7 @@ async function main(): Promise<void> {
     }
     console.log(`  (a draft frame against today's still of 32 samples laid on the sky: on average ${(dsum / dn).toFixed(3)} levels, ${(100 * dfar / dn).toFixed(3)} % of pixels more than 2 apart: the places' symbols)`);
     assert.ok(dfar / dn < 0.005 && dsum / dn < 0.5, 'a draft frame is today\'s');
+    }
     await page.getByTestId('export-galaxy').selectOption('good');
     await page.evaluate(() => (window as any).__mapmaker.setTinyFinals(null));
     await h.screenshot('shots-export-done');
@@ -1068,7 +1072,8 @@ async function main(): Promise<void> {
     await page.evaluate(() => (window as any).__mapmaker.setTinyFinals({ samples: 2, smallSamples: 2, map: 1024 }));
     const camera = await page.evaluate(() => (window as any).__mapmaker.store.camera);
     // A render of 768 x 448 in tiles of 128 (24 tiles), held after its first tiles by the status bar's Stop.
-    assert.equal(await h.hook('galaxyRenderBegin', 768, 448, 128), true);
+    const [rw, rh] = LOOK6 ? [2400, 1400] : [768, 448];
+    assert.equal(await h.hook('galaxyRenderBegin', rw, rh, 128), true);
     await page.waitForFunction(() => ((window as any).__mapmaker.galaxyRenderJob()?.progress ?? 0) > 0.15, undefined, { polling: 100 });
     await page.getByTestId('jobs-stop').click();
     await page.waitForFunction(() => (window as any).__mapmaker.galaxyRenderJob()?.paused === true && !(window as any).__mapmaker.galaxyRenderJob()?.finalBusy, undefined, { polling: 100 });
@@ -1096,7 +1101,7 @@ async function main(): Promise<void> {
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     await page.waitForFunction(() => !(window as any).__mapmaker.galaxyRenderJob(), undefined, { polling: 500 });
     // (Against the same made at once in the same tiles: what holding changes; the tiles against one whole are 6a's measure.)
-    const cmp = await h.hook<{ mean: number; most: number; off: number }>('galaxyRenderAgainstWhole', camera, 768, 448, 48, 128);
+    const cmp = await h.hook<{ mean: number; most: number; off: number }>('galaxyRenderAgainstWhole', camera, rw, rh, 48, 128);
     console.log(`  (the render held and resumed against the same made at once: on average ${cmp.mean.toFixed(4)} levels, at most ${cmp.most}, ${cmp.off} values apart)`);
     assert.ok(cmp.most <= 1 && cmp.mean <= 0.01, `held and resumed, the same picture (at most ${cmp.most} apart)`);
     // A poster made at once, then the same held and resumed, with "Also give the map this photograph".
@@ -1105,7 +1110,7 @@ async function main(): Promise<void> {
     await page.getByTestId('menu-file').click(); await page.getByTestId('command-export').click(); await page.getByTestId('export-export-poster').click();
     await page.getByTestId('poster-dialog').waitFor();
     await page.getByTestId('poster-by-pixels').check();
-    await page.getByTestId('poster-width').fill('1100');
+    await page.getByTestId('poster-width').fill(LOOK6 ? '2400' : '1100');
     await page.getByTestId('poster-format').selectOption('png');
     if (await page.getByTestId('poster-photo').isChecked()) await page.getByTestId('poster-photo').uncheck();
     await page.waitForFunction(() => (document.querySelector('[data-testid=poster-preview]') as HTMLCanvasElement)?.style.opacity === '1', undefined, { polling: 200 });

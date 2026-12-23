@@ -2,7 +2,8 @@
 // made small, the camera of a picture and of a film's near lens, and the pieces of gas the parts ask for.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawnLarger, Final6, gridOf, largerBy, shrunk } from '../src/space/galaxy6-final.ts';
+import { drawnLarger, Final6, gridOf, largerBy, shrunk, softly } from '../src/space/galaxy6-final.ts';
+import { shotsAbout, type GalaxyShot } from '../src/space/galaxy-volume.ts';
 import type { Card6 } from '../src/space/galaxy6-card.ts';
 import type { Made6 } from '../src/space/galaxy6-making.ts';
 import { discWarp } from '../src/space/galaxy6-make.ts';
@@ -78,4 +79,20 @@ test('a large picture close in is cut so that the pieces of every part find room
     assert.ok(c.level > 0, 'finer than the whole galaxy\'s own cells'); assert.ok(ways[c.at].every((p) => shownPieces(p, c.level, WARP, 24).length <= 24), 'all find room');
     assert.ok(c.level === 5 || cellAt(c.level) <= perPixel(e), `lat ${lat}, zoom ${zoom}: level ${c.level}, a cell is ${(cellAt(c.level) / perPixel(e)).toFixed(2)} of a pixel`);
   }
+});
+
+test('a film passes softly from one fineness to the next, and what would flicker hardly comes', () => {
+  // sixty frames: the gas's pieces come at frame 20, finer ones at 26; the haze's step changes at 20 too, and for one frame at 40 they are gone
+  const level = (i: number): number => (i < 20 || i === 40 ? 0 : i < 26 ? 1 : 2), step = (i: number): number => (i < 20 ? 0 : 1), over = 12;
+  const at = (i: number) => softly({ level: level(i), step: step(i) }, Array.from({ length: 60 }, (_, j) => ({ level: level(j), step: step(j), off: j - i })).filter((a) => a.off && Math.abs(a.off) < over), over);
+  const has = (i: number, k: 'level' | 'step', n: number): number => at(i).filter((d) => d[k] >= n).reduce((t, d) => t + d.share, 0);
+  for (let i = 0; i < 60; i++) {
+    const all = at(i); assert.ok(Math.abs(all.reduce((t, d) => t + d.share, 0) - 1) < 1e-9); assert.deepEqual([all[0].level, all[0].step], [level(i), step(i)], 'the finest first, and never finer than it asks for');
+    for (const [k, n] of [['level', 1], ['level', 2], ['step', 1]] as const) assert.ok(i === 0 || Math.abs(has(i, k, n) - has(i - 1, k, n)) <= 1 / over + 1e-9, `by degrees (${k} ${n} at frame ${i})`);
+  }
+  assert.deepEqual(at(10), [{ level: 0, step: 0, share: 1 }]); assert.equal(at(33).length > 1, true); assert.equal(has(55, 'level', 2), 1);
+  // the frames about one: within half a second, those of a film that loops from its end too, none where nothing moves
+  const shot = (i: number) => ({ width: i }) as unknown as GalaxyShot, about = shotsAbout(shot, 1, 48, 24, true)!;
+  assert.equal(about.over, 12); assert.equal(about.frames.length, 22); assert.deepEqual(about.frames.map((f) => f.shot.width).slice(0, 11), [38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 0]);
+  assert.deepEqual(shotsAbout(shot, 1, 48, 24)!.frames.map((f) => f.off), [-1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]); assert.equal(shotsAbout(() => null, 5, 48, 24), undefined);
 });

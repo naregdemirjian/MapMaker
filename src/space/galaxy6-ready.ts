@@ -105,8 +105,10 @@ export class Ready6 {
   settle(): void { if (this.lifting || !this.body) return; for (const b of [this.h, ...this.coarse]) b.lifted = null; this.card.free(this.body); this.body = null; }
   /** The gas whose cells are as coarse as rays this far apart (units) can still follow. */
   gasFor(apart: number): Held6 { let b = this.h; for (const c of this.coarse) if (40 / c.gas.w <= 0.95 * apart) b = c; return b; }
+  /** The haze's step for every view (a film's frame between two of them); null: each has its own. */
+  only: number | null = null;
   /** How many steps nearer a view is than those the haze was made for. */
-  private step(e: Eye6): number { return this.near ? Math.min(Math.max(Math.round((faintestYoung(1000 * this.h.facts.unit * perPixel(e)) - this.h.faintest) / STEP_DEEPER), 0), MOST_STEPS) : 0; }
+  step(e: Eye6): number { return this.only !== null ? this.only : this.near ? Math.min(Math.max(Math.round((faintestYoung(1000 * this.h.facts.unit * perPixel(e)) - this.h.faintest) / STEP_DEEPER), 0), MOST_STEPS) : 0; }
   /** The galaxy as a view takes it: its gas as coarse as rays `apart` (units) can follow; close in the finer pieces there are, and the haze that fits best. (`gas`: other cells of the whole galaxy's.) */
   heldFor(e: Eye6, apart = perPixel(e), gas = this.gasFor(apart)): Held6 {
     const near = this.near?.close(e, apart) ?? null, n = this.step(e), m = this.mist, thin = m && Math.abs(m.step - n) < n ? m : null;
@@ -121,6 +123,7 @@ export class Ready6 {
       // (a card without room for them: close in the whole galaxy's cells are shown larger)
       try { return this.near.next(e); } catch (error) { if (this.card.gl.isContextLost()) throw error; console.error('A galaxy of look 6 stays without finer pieces:', error); this.near.free(); this.near = null; return null; }
     }
+    this.near.pause();
     const { card, s } = this, m = this.making.made!, faintest = this.h.faintest + n * STEP_DEEPER, pic = card.pic(m.haze.w, m.haze.h, card.gl.RGBA16F, true), on = this.misting = { list: [] as Jobs6, at: { n: 0 }, pic };
     on.list.push(...hazeJobs(card, s, m.more, m.gas, m.list, m.births.born, faintest, pic, m.ly, () => {}), once(() => { card.free(this.mist?.pic); this.mist = { step: n, pic, faintest }; this.misting = null; }));
     return on;

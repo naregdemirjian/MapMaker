@@ -104,7 +104,7 @@ export class Near6 {
 
   /** The pieces a view asks for: so fine that a cell is no larger than `enough` of a pixel, if there are no more of them than `most`; else as fine as that allows. Null: the whole galaxy's cells do. */
   wanted(e: Eye6): Wanted6 | null {
-    const key = [e.width, e.height, ...middleOf(e), e.focal, e.distance, ...e.target, ...e.forward, this.only].join(); if (this.asked.key === key) return this.asked.is;
+    const key = [e.width, e.height, ...middleOf(e), e.focal, e.distance, ...e.target, ...e.forward, this.only, this.most].join(); if (this.asked.key === key) return this.asked.is;
     let is: Wanted6 | null = null;
     if (this.only !== null) { const list = this.only ? shownPieces(e, this.only, this.m.warp, this.room) : []; if (list.length && list.length <= this.room) is = { level: this.only, list }; }
     else if (!e.chart) for (let level = this.levelOf(e); level > 0 && !is; level--) { const list = shownPieces(e, level, this.m.warp, this.most); if (list.length && list.length <= this.most) is = { level, list }; else if (!list.length) break; }
@@ -112,9 +112,9 @@ export class Near6 {
   }
   /** The level whose cells are fine enough for a view (0: the whole galaxy's own). */
   private levelOf(e: Eye6): number { return e.chart ? 0 : Math.max(Math.min(Math.ceil(Math.log2(cellAt(0) / (this.enough * (e.distance / e.focal)))), MOST_LEVEL), 0); }
-  /** Which of these ways to cut a large picture into parts serves it best (`ways`: the parts of each, the best way first), and the level of the pieces for all of them: as fine as its pixels ask for, if those of every part find room together. */
-  cut(e: Eye6, ways: ReadonlyArray<readonly Eye6[]>): { at: number; level: number } {
-    for (let level = this.levelOf(e); level > 0; level--) for (let at = 0; at < ways.length; at++) if (ways[at].every((p) => shownPieces(p, level, this.m.warp, this.room).length <= this.room)) return { at, level };
+  /** Which of these ways to cut a large picture into parts serves it best (`ways`: the parts of each, the best way first), and the level of the pieces for all of them: as fine as its pixels ask for (or no finer than `most`), if those of every part find room together. */
+  cut(e: Eye6, ways: ReadonlyArray<readonly Eye6[]>, most = MOST_LEVEL): { at: number; level: number } {
+    for (let level = Math.min(this.levelOf(e), most); level > 0; level--) for (let at = 0; at < ways.length; at++) if (ways[at].every((p) => shownPieces(p, level, this.m.warp, this.room).length <= this.room)) return { at, level };
     return { at: 0, level: 0 };
   }
   /** How far the pieces for a view are: 2 all it asks for are there, 1 coarser ones stand in for some, 0 there are places without any. */
@@ -140,6 +140,8 @@ export class Near6 {
   }
   /** Lets go of a piece half made. */
   private drop(): void { const m = this.making; if (!m) return; this.spare.push(m.piece.layer); this.card.free(...m.pics); this.making = null; }
+  /** Lets go of a piece half made and of what they are made with: something else is made first, and needs the room. */
+  pause(): void { this.drop(); this.shut(); }
   /** Lets go of what pieces are made with. */
   private shut(): void { const g = this.ground, w = this.shop; this.card.free(g?.plan, g?.sheet, g?.bends, g?.calm, this.flows?.table, w?.cold, w?.one, w?.two); this.ground = this.flows = this.shop = null; }
   /** Lets go of all of it. */

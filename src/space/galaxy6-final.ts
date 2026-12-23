@@ -22,6 +22,10 @@ export interface FinalHost6 { allow(): number; sent(parts: Parts6): void; unit(k
  * `alpha`: its light as its own opacity, and nothing where there is only the camera's noise.
  */
 export interface FinalAsk6 { rays: number; over: boolean; alpha: boolean }
+/** How finely a picture is drawn: the level of its pieces of gas (0: none), and the haze's step (which stars are drawn one by one); and what share of the picture is drawn so. */
+export interface Drawn6 { level: number; step: number; share: number }
+/** A film's frames before and after one (how many off it each is), and how many frames a change of fineness takes. */
+export interface About6 { frames: ReadonlyArray<{ eye: Eye6; off: number }>; over: number }
 /** The largest part of a picture (pixels a side), and the smaller ones where so many pieces of gas find no room; how far its light is worked out beyond its edges. */
 const PART = 1024, SMALLER = [PART, 512, 256] as const, EDGE = 16;
 /** A picture's bytes are handed out tile by tile; so many parts are kept at most until all of theirs are (each some 4 MB). */
@@ -38,6 +42,18 @@ export function shrunk(px: Uint8Array | Uint8ClampedArray, W: number, H: number,
   const across = covers(w, W), down = covers(h, H), rows = new Float32Array(4 * w * H), out = new Uint8ClampedArray(4 * w * h);
   for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) { let r = 0, g = 0, b = 0, a = 0; for (const [i, f] of across[x]) { const k = 4 * (y * W + i), o = f * px[k + 3]; r += o * px[k]; g += o * px[k + 1]; b += o * px[k + 2]; a += o; } const k = 4 * (y * w + x); rows[k] = r; rows[k + 1] = g; rows[k + 2] = b; rows[k + 3] = a; }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let r = 0, g = 0, b = 0, a = 0; for (const [j, f] of down[y]) { const k = 4 * (j * w + x); r += f * rows[k]; g += f * rows[k + 1]; b += f * rows[k + 2]; a += f * rows[k + 3]; } const k = 4 * (y * w + x); if (a) { out[k] = r / a; out[k + 1] = g / a; out[k + 2] = b / a; out[k + 3] = a / (by * by); } }
+  return out;
+}
+/**
+ * A film passes from one fineness to the next by degrees, as the map does in half a second: the frames of `around` are those
+ * before and after one (`own`; how many frames off it each is, and how finely each is to be drawn), `over` how many frames a
+ * change takes. A frame has nothing finer than it asks for itself, all of it where no frame about it asks for less, and the
+ * nearer such a one is the less of it: so nothing comes or goes at once, and what would flicker does not come at all.
+ */
+export function softly(own: Pick<Drawn6, 'level' | 'step'>, around: ReadonlyArray<Pick<Drawn6, 'level' | 'step'> & { off: number }>, over: number): Drawn6[] {
+  const share = (k: 'level' | 'step', n: number): number => Math.min(1, ...around.filter((a) => a[k] < n).map((a) => Math.abs(a.off) / over));
+  const steps = (k: 'level' | 'step'): number[] => Array.from({ length: own[k] }, (_, i) => share(k, i + 1)), level = steps('level'), step = steps('step'), ends = [...new Set([...level, ...step, 1])].sort((a, b) => a - b), out: Drawn6[] = []; let from = 0;
+  for (const to of ends) { if (to <= from) continue; out.push({ level: level.filter((s) => s >= to).length, step: step.filter((s) => s >= to).length, share: to - from }); from = to; }
   return out;
 }
 /** A picture cut into equal parts of no more than so many pixels a side: how many across and down, and their size (even, so that what is worked out for two by two pixels lies alike in all of them). */
@@ -58,6 +74,8 @@ export class Final6 {
   /** How many times as large as asked for it is drawn (a small one), and then what of it is still to be handed out. */
   private up = 1; private small: { px: Uint8ClampedArray<ArrayBuffer>; left: number } | null = null;
   private gone = false; private grid = { across: 1, down: 1, w: 1, h: 1 }; private by = 1; private most: number | null = null;
+  /** How finely it is drawn: more than one while a film passes from one fineness to the next; and how finely the frames about it are to be, by their views. */
+  private drawn: Drawn6[] = []; private asks = new Map<string, Pick<Drawn6, 'level' | 'step'>>();
   /** The parts drawn and not yet all handed out: their bytes, the upper row first, and how many of their pixels are still to be asked for. */
   private made = new Map<string, { px: Uint8Array; left: number }>();
   /** Light-years to a unit of the galaxy's plan. */
@@ -72,7 +90,7 @@ export class Final6 {
   }
 
   /** The galaxy made, if it is not yet, and the view taken. */
-  async begin(eye: Eye6): Promise<this> {
+  async begin(eye: Eye6, about?: About6): Promise<this> {
     const g = this.galaxy;
     while (!g.whole || g.next) {
       if (g.next) { g.finish(); continue; }
@@ -81,32 +99,55 @@ export class Final6 {
       await this.host.turn();
     }
     if (!g.now) throw new Error('The graphics card could not hold the galaxy');
-    this.host.ready?.(0.8); await this.aim(eye, this.ask, (share) => this.host.ready?.(0.8 + 0.2 * share)); this.host.ready?.(1); return this;
+    this.host.ready?.(0.8); await this.aim(eye, this.ask, about, (share) => this.host.ready?.(0.8 + 0.2 * share)); this.host.ready?.(1); return this;
   }
-  /** Another view, or the same one laid otherwise. */
-  async aim(asked: Eye6, ask: Partial<FinalAsk6> = {}, tell?: (share: number) => void): Promise<this> {
-    const was = this.lightOf, up = this.up = drawnLarger(asked.width, asked.height), eye = up > 1 ? eyeAt(asked, up) : asked; this.ask = { ...this.ask, ...ask }; this.eye = eye; this.width = asked.width; this.height = asked.height; this.made.clear(); this.small = null;
-    const { r, card } = this, by = this.by = up > 1 ? 1 : largerBy(eye.width, eye.height), near = r.near, light = `${eyeKey(eye)}|${this.rays}`; this.lightOf = ''; this.exposure = exposureAt(r.meter, eye).level;
+  /** Another view, or the same one laid otherwise. (`about`: a film's frames before and after it.) */
+  async aim(asked: Eye6, ask: Partial<FinalAsk6> = {}, about?: About6, tell?: (share: number) => void): Promise<this> {
+    const up = this.up = drawnLarger(asked.width, asked.height), eye = up > 1 ? eyeAt(asked, up) : asked; this.ask = { ...this.ask, ...ask }; this.eye = eye; this.width = asked.width; this.height = asked.height; this.made.clear(); this.small = null;
+    const { r, card } = this, by = this.by = up > 1 ? 1 : largerBy(eye.width, eye.height), near = r.near; this.exposure = exposureAt(r.meter, eye).level;
     if (showsLifted(eye) && !r.h.lifted) { const l = r.lift(); await this.run(l.list, l.at); }
     // (as many pieces as find room, however long they take: a picture does not depend on how quick a card is)
-    if (near) { near.only = null; this.most ??= near.most; near.most = near.room; }
+    if (near) { this.most ??= near.most; near.most = near.room; }
+    this.drawn = await this.fineness(eye, about);
     // the view as the map shows it
     const e = by > 1 ? eyeAt(eye, 1 / by) : eye;
     if (this.whole && (this.whole.w !== e.width || this.whole.h !== e.height)) { this.whole.free(); this.whole = null; }
-    const f = (this.whole ??= new Frame6(card, e.width, e.height)); card.check();
-    if (was !== light) { await this.ready(e); const h = r.heldFor(e, perPixel(e), r.h); await this.run(r.light(f, h, e, this.lit, { lifted: showsLifted(e) && !!h.lifted, to: by > 1 ? 1 : this.rays, of: this.rays }), { n: 0 }, tell); }
-    const dials = this.dials, m = exposureAt(r.meter, eye);
-    await this.run([once(() => { f.tone.level = m.level; f.tone.share = m.share; }), ...f.tone.develop({ smooth: f.smooth, points: f.points, sky: f.heaven }, dials, r.h.facts.lot).filter((j) => j.units > 1)]);
+    this.whole ??= new Frame6(card, e.width, e.height); card.check(); await this.lay(e, this.drawn.at(-1)!, tell);
     if (by > 1) {
       // its parts: as large as the pieces they need find room for
-      const grids = SMALLER.map((n) => gridOf(eye.width, eye.height, n)); let best = { at: 0, level: 0 };
-      if (near) best = near.cut(eye, grids.map((g) => this.partsOf(g)));
-      this.grid = grids[best.at]; if (near) near.only = best.level;
+      this.grid = this.cuts(eye).best.grid;
       const w = this.grid.w + 2 * EDGE, h = this.grid.h + 2 * EDGE;
       if (this.part && (this.part.light.w !== w || this.part.light.h !== h)) this.letPart();
       this.part ??= { light: new Light6(card, w, h), tone: new Part6(card, w, h) }; card.check();
     } else { this.letPart(); this.grid = { across: 1, down: 1, w: eye.width, h: eye.height }; }
-    this.lightOf = light; return this;
+    return this;
+  }
+  /** The view as the map shows it, drawn this finely and developed: the picture itself, or what a larger one's parts are laid over (that is as fine as a map's own). */
+  private async lay(e: Eye6, d: Drawn6, tell?: (share: number) => void): Promise<void> {
+    const { r, by } = this, f = this.whole!, near = r.near, light = `${eyeKey(e)}|${this.rays}|${by > 1 ? '' : `${d.level},${d.step}`}`;
+    if (near) near.only = by > 1 ? null : d.level; r.only = by > 1 ? null : d.step;
+    if (this.lightOf !== light) { this.lightOf = ''; await this.ready(e); const h = r.heldFor(e, perPixel(e), r.h); await this.run(r.light(f, h, e, this.lit, { lifted: showsLifted(e) && !!h.lifted, to: by > 1 ? 1 : this.rays, of: this.rays }), { n: 0 }, tell); }
+    const m = exposureAt(r.meter, this.eye);
+    await this.run([once(() => { f.tone.level = m.level; f.tone.share = m.share; }), ...f.tone.develop({ smooth: f.smooth, points: f.points, sky: f.heaven }, this.dials, r.h.facts.lot).filter((j) => j.units > 1)]);
+    this.lightOf = light;
+  }
+  /** The ways to cut a large picture into parts: as large as the pieces they need find room for (no finer than `most`). */
+  private cuts(eye: Eye6, most?: number): { best: { grid: Final6['grid']; level: number } } {
+    const near = this.r.near, grids = SMALLER.map((n) => gridOf(eye.width, eye.height, n)), best = near ? near.cut(eye, grids.map((g) => this.partsOf(g, eye)), most) : { at: 0, level: 0 };
+    return { best: { grid: grids[best.at], level: best.level } };
+  }
+  /** How finely a view (as large as this picture) is to be drawn, by itself. */
+  private asksFor(eye: Eye6): Pick<Drawn6, 'level' | 'step'> {
+    const { r, asks } = this, near = r.near, key = eyeKey(eye); let is = asks.get(key);
+    if (!is) { r.only = null; if (near) near.only = null; is = { level: this.by > 1 ? this.cuts(eye).best.level : near?.wanted(eye)?.level ?? 0, step: r.step(eye) }; if (asks.size > 400) asks.clear(); asks.set(key, is); }
+    return is;
+  }
+  /** How finely this one is drawn: as it asks for itself; a film's frame by degrees (`softly`). */
+  private async fineness(eye: Eye6, about?: About6): Promise<Drawn6[]> {
+    const own = this.asksFor(eye), around: Array<Pick<Drawn6, 'level' | 'step'> & { off: number }> = []; if (!about || !this.r.near) return [{ ...own, share: 1 }];
+    let t = performance.now();
+    for (const a of about.frames) { around.push({ ...this.asksFor(this.up > 1 ? eyeAt(a.eye, this.up) : a.eye), off: a.off }); if (performance.now() - t > 8) { await this.host.turn(); t = performance.now(); } }
+    return softly(own, around, about.over);
   }
   /** What its light depends on; and what the developing alone does. */
   private get lit(): Look6 { return { ...this.look, exposure: 1, background: 1, glow: 1 }; }
@@ -116,15 +157,23 @@ export class Final6 {
   /** The haze and the finer pieces for a view, made where they are not there yet. */
   private async ready(e: Eye6): Promise<void> { for (let j = this.r.nearer(e); j; j = this.r.nearer(e)) await this.run(j.list, j.at); }
   /** The parts of the picture as views of their own (with their edges), from the lower left one on, row by row. */
-  private partsOf(g: { across: number; down: number; w: number; h: number }): Eye6[] {
-    return Array.from({ length: g.across * g.down }, (_, n) => partOf(this.eye, (n % g.across) * g.w - EDGE, Math.floor(n / g.across) * g.h - EDGE, g.w + 2 * EDGE, g.h + 2 * EDGE));
+  private partsOf(g: { across: number; down: number; w: number; h: number }, eye = this.eye): Eye6[] {
+    return Array.from({ length: g.across * g.down }, (_, n) => partOf(eye, (n % g.across) * g.w - EDGE, Math.floor(n / g.across) * g.h - EDGE, g.w + 2 * EDGE, g.h + 2 * EDGE));
   }
 
-  /** One part's bytes. */
+  /** One part's bytes: where a film passes from one fineness to the next, all of them laid over one another by their shares (their colour by how much of it there is). */
   private async draw(i: number, j: number): Promise<Uint8Array> {
+    const all = this.drawn; if (all.length === 1) return this.paint(i, j, all[0]);
+    let sum: Float32Array | null = null;
+    // (the one that is laid already first)
+    for (const d of [...all].reverse()) { if (this.by === 1) await this.lay(this.eye, d); const a = await this.paint(i, j, d), s = (sum ??= new Float32Array(a.length)); for (let k = 0; k < a.length; k += 4) { const o = d.share * a[k + 3]; s[k] += o * a[k]; s[k + 1] += o * a[k + 1]; s[k + 2] += o * a[k + 2]; s[k + 3] += o; } }
+    const s = sum!, out = new Uint8Array(s.length); for (let k = 0; k < s.length; k += 4) { const o = s[k + 3]; if (o > 0) for (let c = 0; c < 3; c++) out[k + c] = Math.round(s[k + c] / o); out[k + 3] = Math.round(o); }
+    return out;
+  }
+  private async paint(i: number, j: number, d: Drawn6): Promise<Uint8Array> {
     const { card, r, eye, by, grid: g } = this, w = this.whole!; let from: Pic, edge = 0;
     if (by > 1) {
-      const p = this.part!, e = this.partsOf(g)[j * g.across + i]; edge = EDGE; await this.ready(e);
+      const p = this.part!, e = this.partsOf(g)[j * g.across + i]; edge = EDGE; r.only = d.step; if (r.near) r.near.only = d.level; await this.ready(e);
       const h = r.heldFor(e, perPixel(e), r.h), mid = middleOf(e), base = middleOf(eyeAt(eye, 1 / by)), size = Math.min(eye.width, eye.height) / FIRST_HIGH;
       await this.run([
         ...r.light(p.light, h, e, this.lit, { lifted: showsLifted(eye) && !!h.lifted, to: this.rays, of: this.rays, big: Math.max(size, 1) }),
@@ -191,6 +240,6 @@ export class Final6 {
     const { galaxy: g, card } = this; g.lent = false; this.made.clear(); this.small = null;
     if (!card.gl.isContextLost()) { this.letPart(); this.whole?.free(); card.free(this.taken); }
     this.whole = null; this.taken = null;
-    if (this.own) g.free(); else if (g.now) { const n = g.now.near; g.now.rest(); if (n) { n.only = null; n.most = this.most ?? n.most; } }
+    if (this.own) g.free(); else if (g.now) { const n = g.now.near; g.now.rest(); g.now.only = null; if (n) { n.only = null; n.most = this.most ?? n.most; } }
   }
 }

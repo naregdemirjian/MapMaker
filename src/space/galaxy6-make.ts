@@ -22,7 +22,7 @@ export const SUB = 2;
  */
 export interface Fine6 { ground: number; gas: number; warm: number; past: number; lights: number; lifted: number; deep: number; clusters?: number; /** How many finer pieces are kept close in (galaxy6-near.ts; none: 0). */ pieces?: number }
 /** The finished galaxy. */
-export const WHOLE: Fine6 = { ground: 1024, gas: FINE, warm: WARM_CELLS, past: PAST, lights: LIGHT, lifted: 1024, deep: 48, pieces: 24 };
+export const WHOLE: Fine6 = { ground: 1024, gas: FINE, warm: WARM_CELLS, past: PAST, lights: LIGHT, lifted: 1024, deep: 48, pieces: 32 };
 
 /** The heights gas is added up at, and how thick each is: thin in the sheet's middle, wider and wider outward (units; the kit's `slices`). */
 export function heights(n = GLSL.HEIGHTS): { z: number[]; w: number[] } {

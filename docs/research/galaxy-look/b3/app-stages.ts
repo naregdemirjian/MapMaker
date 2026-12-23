@@ -243,3 +243,15 @@ export async function render(h: Harness, on = 'tiny', size = '2400x1400', tile =
   await telling(h, job, (j: Any) => !j, 1500); console.log(`made in ${((Date.now() - t0) / 1000).toFixed(0)} s`, await memory(h)); await h.page.waitForTimeout(1500); await shot(h, 'render-shown');
   console.log('against the same made at once:', JSON.stringify(await hook(h, 'galaxyRenderAgainstWhole', cam, w, high, 48, Number(tile))));
 }
+/**
+ * A zoom towards one place, as a card that keeps up shows it: near each of some nearnesses a stretch so slow that this
+ * computer's moving pictures keep up too (photographed while it goes on), the moment it stands still, and at rest.
+ */
+export async function zooming(h: Harness, on = 'on', zooms = '1.5,2.5,3.5', speed = '0.0006'): Promise<void> {
+  const at = { lat: 28, lon: -60, target: [-9459, -23157, 0] }; await on6(h, on); await countMemory(h); await openGalaxy(h); await done(h, 'done', 600);
+  for (const z of zooms.split(',').map(Number)) {
+    await camera(h, { ...at, zoom: z - 0.05 }); await h.page.waitForTimeout(300); await done(h, `zoom ${z - 0.05} at rest`, 900);
+    await move(h, 0, 0, Number(speed)); await h.page.waitForTimeout(9000); await shot(h, `zooming-${z}-1-moving`); const f = await stand(h), zoom = await h.page.evaluate(() => (window as any).__mapmaker.store.camera.zoom);
+    await shot(h, `zooming-${z}-2-stops`); console.log(`zoom ${z}: stopped at ${zoom.toFixed(3)}, while it moved ${frames(f)}`, JSON.stringify((await state(h)).drawn)); await h.page.waitForTimeout(300); await done(h, 'at rest', 900); await shot(h, `zooming-${z}-3-rest`); console.log(await memory(h));
+  }
+}
