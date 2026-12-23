@@ -98,6 +98,33 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   section 10, "Still wrong" and "Not tried"): one cheap test of whether the judges' tells are the framing, the
   sky and the grain; then pink (it needs the camera), the dust as a web (the walls lead, not reached), the
   middle's edge, the disc between the arms.
+- **The parent session's verdict on round 5, and its choice.** By my eye the first trial that is right in kind:
+  both layouts read as a spiral galaxy with arms, lanes and a bar, nearer the reference than today's app is; not
+  its quality. The two weakest things, plain in the close view (`docs/research/galaxy-look/full/r5-Fb-mw-close-top.jpg`):
+  **dust as dabs and dashes, pink as flat discs** (the "hard spots" the user names). A lead for the dust, from
+  five quick tries of my own beside M51: **the gas carried in one step by a flow** (random flows of every size,
+  and the arm's own flow toward the lane), so that it piles up where flows meet: thin lines netting the light,
+  knots, thick strands and fine threads together, a lane with the net running through it; the one try that reads
+  as made and not drawn (`kit5/lead_flow.py`, `trials/R5-06-lead-flow-net-beside-M51.jpg`; shells, cell walls and
+  a drawn net read as marble or as a pattern). **Round 6**: the dust by flow in place of the cloud field, stars
+  and pink born on its lines, pink as glowing gas in the camera (the camera may change for it), and the judges
+  calibrated (the reference itself among the photographs; pairs beside the reference and beside today's app).
+  **The layout is settled: the user chose (b)** ("What the user asked for", below). Layout (a) lives on as the kept
+  Milky Ways' own arms, under the same look.
+- 23 December 2026: **round 6 (D3006): dust made by flow, pink as glowing gas, starlight as grain**; nothing in the app changed. Kit
+  `kit5/make7.py`, `flow7.py`, `cam7.py`, `sky7.py`. The judges are calibrated: among photographs they name the user's reference
+  as made with 93 % sureness, ours with 91 %, today's app with 99 %. **Which is the better picture, ours or the reference: 9 of 10
+  fresh judges choose ours** (it lost 25 of 25 at the round's start). It wins as a photograph, not by its dust or its bar, which all
+  still find better in the reference. **From above the look is found.** Pictures, in this order: `docs/research/galaxy-look/r6-1-milky-way.jpg`
+  (both layouts, today's app, the reference; both tilted), `r6-2-close.jpg` (beside M51 and M83), `r6-3-layers.jpg`, `blind-6.jpg`; whole
+  ones in `full/r6-*`. A fresh critic: whole and tilted "nearly", close and nearest **no**; two last tries at the close dust
+  were refused by two fresh judges (4 of 4).
+  **The recipe, and every number fitted to the reference with a rule of our own for each: `LOG.md` section 11.** The galaxy to carry on
+  with is g21 with its stars laid as grain (the kit's settings as they stand), **not g22**, which fresh judges refused 10 of 10.
+  **Still wrong**: close in beside M51 at one scale; a flat grey-blue veil between and beyond the arms; loose scraps of arm at the rim; the
+  bar without a nucleus; tilted, no bulge above the disc. **Next, round 7** (the parent session's order): the same quality at every angle to edge
+  on; four other kinds of galaxy from the studio's own designs; our own rules for the fitted numbers; the middle; a draft in some 10 s. Before the
+  building plan: can the stars' grain stay in its place while a view turns.
 
 ## What the user asked for
 
@@ -112,6 +139,14 @@ In the user's words, added to as they give the tasks.
   picture ("I want to sell this eventually"). "Quality and aesthetic is #1 priority. Performance is second", after
   beauty. The studio may edit "the foundation" and make "the fully fledged galaxy" at the end, "taking as long as
   it needs". First: "plan, design, experiment", "analyse many photos".
+- 22 December 2026, asked which arms the default Milky Way gets (pictures: `docs/research/galaxy-look/r5-1-milky-way.jpg`):
+  **"Layout b"**: redrawn in the manner of their picture, two great arms from the bar, the Sun's place kept in a gap.
+  They were told that Milky Ways kept in a project keep their present arms. What the build must see to, read in the
+  code: a project keeps only the word "milkyway", so the new arms need a mark of their own (no mark: today's arms and
+  star systems, as `legacy/galaxy-v1.ts` has them, wearing the new look: D908); the 33 famous places stay where they
+  truly are; star systems by lot of a new Milky Way stand along the new arms; the new map's note "Real arms" must
+  be made true; the arms' names carry over (great: Scutum–Centaurus, Perseus; lesser: Sagittarius–Carina,
+  Norma–Outer; the spur: Orion–Cygnus), since (b) crosses the Sun's direction at their known distances.
 
 ## What is yours
 
