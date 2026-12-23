@@ -12158,6 +12158,7 @@ try {
     await page.getByTestId('map-link-now').waitFor();
     assert.equal(await page.getByTestId('map-link-now').textContent(), `This map is Linkton, a city on ${on}.`);
     assert.match(await page.getByTestId('map-crumb').textContent() ?? '', new RegExp(`^Linkton, a city on ${on.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    await h.saved();
     assert.match(await st(() => (window as any).__mapmaker.store.journal.undoLabel as string), /^Link "Linkton" as "Linkton", a city new on/);
     const city = await st(() => (window as any).__mapmaker.store.world.all('entity').find((e: any) => e.name === 'Linkton' && e.type_id === 'settlement')?.id as string);
     assert.ok(city, 'the city is in the project\'s lists at once');

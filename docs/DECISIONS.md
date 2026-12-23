@@ -91,7 +91,7 @@ planet's history are asked for); the terrain tool's row, a layer's page, the eve
     had no room at its edge and its sliders ran out of the window; a town's tools explained a dot that was not there. (Looked for
     by script since: words outside their panel, on every page, for every kind of thing that can be chosen: none left.)
   - The List grouped another way kept its place, and the events just chosen were nowhere to be seen: now they stay in sight, also
-    when it is sorted another way; with nothing chosen it begins at the top.
+    when it is sorted or narrowed another way, or everything is shown again; with nothing chosen it begins at the top.
 - **The test was behind:** names of buttons; the smaller map of the new arrangement (places by a border, tiles' zoom, patches
   sampled); the journal read before a step was written; one move for each piece of land (D9003); danger zones off at first
   (D13007); the Terrain view that the Terrain tool leaves on (D530); the Cast by date; rows out of view not in the page; the
