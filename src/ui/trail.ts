@@ -29,7 +29,9 @@ export type Home = 'project' | 'read';
 /** Steps kept, and how long one act may take that says itself in parts: the map first, then what is chosen on it (milliseconds). */
 const MOST = 80, ONE_ACT = 40, KEPT = 40;
 const roomOf = (s: Step): string => `${s.page}|${s.space}|${s.branch}|${s.shot}|${s.home ?? ''}|${(s.home && s.reading) || ''}`;
-const keyOf = (s: Step): string => `${roomOf(s)}|${JSON.stringify(s.selection)}`;
+/** (D690) Several chosen together: one step, however many are added to them, and not that of the last one clicked. */
+const several = (s: Step): boolean => (s.multi?.ids.length ?? 0) > 1;
+const keyOf = (s: Step): string => `${roomOf(s)}|${several(s) ? `several ${s.multi!.kind}` : JSON.stringify(s.selection)}`;
 
 export class Trail {
   private steps: Step[] = [];
@@ -42,7 +44,7 @@ export class Trail {
   see(now: Step, ms: number): void {
     const cur = this.steps[this.at], linked = this.linking;
     this.linking = false;
-    if (cur && keyOf(cur) === keyOf(now)) { cur.time = now.time; cur.camera = now.camera; cur.multi = now.multi; return; }
+    if (cur && keyOf(cur) === keyOf(now)) { cur.time = now.time; cur.camera = now.camera; cur.selection = now.selection; cur.multi = now.multi; return; }
     // (What was chosen let go: it stands as the last thing opened until another is.)
     const here = !!cur && roomOf(cur) === roomOf(now);
     if (here && !now.selection) return;
@@ -87,7 +89,7 @@ export class Trail {
   /** What was opened, the last first, each once. */
   recent(): Step[] {
     const seen = new Set<string>(), out: Step[] = [];
-    for (let i = this.steps.length - 1; i >= 0; i--) { const s = this.steps[i], k = JSON.stringify(s.selection); if (s.selection && !seen.has(k)) { seen.add(k); out.push(s); } }
+    for (let i = this.steps.length - 1; i >= 0; i--) { const s = this.steps[i], k = JSON.stringify(s.selection); if (s.selection && !several(s) && !seen.has(k)) { seen.add(k); out.push(s); } }
     return out;
   }
   clear(): void { this.steps = []; this.at = -1; this.when = -Infinity; this.linking = false; }

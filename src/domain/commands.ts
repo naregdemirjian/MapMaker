@@ -2319,6 +2319,14 @@ function partChanged(patch: object, words: Record<string, string>): string | nul
   return said.size === 1 ? [...said][0] || null : null;
 }
 
+/** (D690) Several events given one type, in one step. */
+export function setEventTypes(world: World, ids: readonly string[], type: string): CommandResult {
+  const evs = ids.map((id) => world.get('event', id)).filter((e): e is EventRow => !!e && !isBaseEvent(e.id));
+  if (!evs.length) throw new Error('Choose an event first.');
+  if (evs.length === 1) return updateEvent(world, evs[0].id, { type_id: type });
+  return run(world, `${evs.length} events: ${world.get('event_type', type)?.name ?? 'Event'}`, (tx) => { for (const e of evs) if (e.type_id !== type) tx.patch('event', e.id, { type_id: type }); });
+}
+
 export function updateEvent(world: World, id: string, patch: Partial<EventInput> & { variant_group?: string | null; variant_active?: number }): CommandResult {
   if (isBaseEvent(id) && (patch.start || patch.end)) throw new Error('The starting map has no date.');
   const was = world.get('event', id), part = partChanged(patch, { description: 'notes', start: 'dates', end: 'dates', precision: 'dates', type_id: 'type' });
@@ -2986,6 +2994,16 @@ export function addEventsToGroup(world: World, eventIds: string[], groupId: stri
       // (Shown in one that comes before its home: its home is said, so that it stays.)
       if (home && !isTheme(g) && place.get(groupId)! < place.get(home)!) tx.patch('event_group_member', `${home}|${id}`, { home: 1 });
     }
+  });
+}
+
+/** (D690) Many events taken out of one chapter or theme, in one step: the others they are in stay. */
+export function takeFromGroup(world: World, eventIds: readonly string[], groupId: string): CommandResult {
+  const g = world.get('event_group', groupId), these = new Set(eventIds), rows = world.rows('event_group_member').filter((m) => m.group_id === groupId && these.has(m.event_id));
+  if (!g) throw new Error('That chapter no longer exists.');
+  if (!rows.length) throw new Error(`None of them is in "${g.name}".`);
+  return run(world, `${rows.length === 1 ? `"${world.get('event', rows[0].event_id)?.name}"` : `${rows.length} events`} out of "${g.name}"`, (tx) => {
+    for (const m of rows) withItsParts(tx, m.event_id, () => { if (world.get('event_group_member', m.id)) tx.remove('event_group_member', m.id); });
   });
 }
 

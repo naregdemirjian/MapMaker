@@ -52,7 +52,7 @@ export function Line({ swatch, name, words, end, title, go, lit, menu, carry, no
   );
 }
 /** The first few lines, and the rest one click away. */
-function Some<T>({ list, most, line, more = 'more', testId }: { list: readonly T[]; most: number; line: (x: T, i: number) => ReactNode; more?: string; testId?: string }) {
+export function Some<T>({ list, most, line, more = 'more', testId }: { list: readonly T[]; most: number; line: (x: T, i: number) => ReactNode; more?: string; testId?: string }) {
   const [all, setAll] = useState(false), cut = !all && list.length > most + 1;
   return <>{(cut ? list.slice(0, most) : list).map(line)}{(cut || (all && list.length > most + 1)) && <button className="small page-more" data-looks="" onClick={() => setAll(!all)} data-testid={testId}>{cut ? `${list.length - most} ${more}` : 'Fewer'}</button>}</>;
 }

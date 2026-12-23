@@ -2477,7 +2477,7 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .quiet-preview { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .event-groups-here { margin: 8px 0; }
 .event-groups-here > .find-list { width: auto; max-height: 320px; margin-top: 4px; box-shadow: none; }
-.event-groups-here .field-label { display: block; color: var(--muted); margin-bottom: 4px; }
+.event-groups-here .field-label { display: block; color: var(--muted); margin-bottom: 4px; font-size: 12px; line-height: 16px; }
 .note-warn { color: var(--accent2); margin: 4px 0; }
 /* (D518, storyline-7) Words typed right on the story line. */
 .sl-words { position: absolute; z-index: 4; min-height: 24px; padding: 4px 8px; font-size: 13px; line-height: 1.35; border: 2px solid var(--accent2); border-radius: 3px; background: var(--over); color: var(--text); resize: none; }
@@ -3314,7 +3314,7 @@ html:not(.plan-alone) .notes-back { display: none; }
 .who-here { display: inline-flex; align-items: center; gap: 4px; }
 .page-line .page-words { flex: none; font-size: 11px; }
 .page-line .row-end { flex: none; margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.page-line > .date { min-width: 56px; }
+.page-line > .date { min-width: 84px; }
 .page-line.inside { padding-left: 24px; }
 .page-line .swatch, .holding .swatch { width: 12px; height: 12px; }
 .page-line .swatch.round { width: 8px; height: 8px; border: none; }
