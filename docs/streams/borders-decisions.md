@@ -3,6 +3,76 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9017. A way out of waiting: "On its own date instead" (23 December 2026)
+
+**Why.** Where a change waits behind a longer one, the box said so and offered nothing. The user: "These should also be
+toggleable just incase".
+
+**What.** In the box at the border and in the change's panel, under the note that says it waits, a tick "On its own date
+instead, without waiting" (off by itself; not shown where nothing waits). Ticked, the change goes by itself as another
+country's does (D9015). It stays ticked whatever arrival is chosen after (`alone` in its record; old work never has it).
+
+**Shared files.** `engine.ts`: `TransitionSpec.alone`, `goesAlone`.
+
+### D9016. A note speaks for the place clicked, or for most of the land (23 December 2026)
+
+**Why.** "Starts from the coast: no shared border" stood under Spain taking France; it was true of Corsica alone.
+
+**What.** Every note knows the parts of the land it is about. The box at a border says what is true of the part clicked
+(Corsica's own box still says it); the change's panel what is true of more than half of the land. What the record and
+the picture both say is said once, in the closer words. In the four stories below no box speaks of a coast now.
+
+**Shared files.** `map-renderer.ts`, `store.ts`: a note's parts, the box's part (a word each).
+
+### D9015. Another country taken on the same day keeps its own date (23 December 2026)
+
+**Why.** The user's own example: two moves at the same time, one takes longer. Told that France takes two months longer,
+Italy, taken on the same day and left on "Automatic", was held for five weeks: since D9010 whatever is taken beside a
+longer move waited for it.
+
+**What.** For new work:
+- A move of the same day on **another country's land** waits only as long as fits in its own time. Else it sets off by
+  itself, from its owner's free border, else a coast, else the border with the land under way, and arrives on its date.
+- As D9010 has it stay: the same country's land (or nobody's), else islands; and a step of a **later** day.
+- Lands count as one where they share a border with the same former owner on both sides (`oneLand`).
+- Rule 8 knows that another country's land, taken by itself, is no island. Six new scenarios.
+
+**Measured** (real countries, Play at a week a second; when the middle of a country is shown taken):
+
+| Story | before | now |
+|---|---|---|
+| `same`: France and Italy on 1 March, France told 2 months longer | neither ever | Italy 9 to 12 March, France 2 to 6 April |
+| `later`: the same, Germany taken on 1 April | neither ever | France 5 April, Germany 28 April |
+
+The yardstick: no mark of the 395 scenarios changes; the six new ones keep rules 1 to 6 and 8. `--old`, `--new`,
+`--new --no-pace` and `--full` pass with nothing kept anew.
+
+**Shared files.** `e2e/harness.ts`: a number added to every test's port (`MAPMAKER_E2E_PORT_ADD`), so that two
+copies can be tested side by side. **Pictures**: `step7b-before-same-day-film.png`, `step7b-after-same-day-*.png`.
+
+### D9014. Play goes on until the last border has arrived; Enter chooses the number shown (23 December 2026)
+
+**Why.** Play stopped on the last event's date. A conquest told to take two months longer and recorded last was never
+seen: it stood at its first day for good (story `last`), or half taken (`five`).
+
+**What.** On maps whose borders move by themselves, and for every change that carries the marker of new work:
+- **The history ends when its last border has arrived**: for Play, for the years the timeline shows, for the speed that
+  fits the story and for a film of the whole. A move that waits behind a longer one arrives after its own date: Play
+  sees that in the picture and goes on, a film works it out.
+- What moves by the seconds finishes at its own pace after the last date. Begun again, Play starts the borders' clock on
+  the very first date, so what changes on that day is seen to move.
+- **A loop** turned at the very moment the last change set off. Now it turns when all has arrived and has stood a second.
+- **Stopped by hand**, a move with long to wait is hurried to its end within six seconds; it jumped. On the globe every
+  move jumped at the stop.
+- Events with no date yet (D689) are left out of the end, the years, films and moves (a kept test).
+- **Enter on the number already shown** chooses it: "Later by", "After", in the box, the panel and the recording bar.
+
+**Measured** (as above): `last`: France never taken, now on 4 to 7 April, all of it when Play stops on 1 May. `five`: Spain
+never taken, now on 9 November; Play stops on 10 November with a last corner on its way, which arrives.
+
+**Shared files.** `Timeline.tsx` (where the player ends), `store.ts` (`historyYears`), `map-renderer.ts` (`lastMoves` tells
+until when). **Pictures**: `step7b-before-last-event-play.png`, `-five-play.png`, and the same with `after`.
+
 ### D9013. The leftovers of steps 2 to 5; annexed countries (23 December 2026)
 
 **Why.** Step 7a's list, the cheap ones; two trials each at most. All for new work.

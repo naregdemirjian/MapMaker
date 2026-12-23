@@ -148,6 +148,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   of steps drawn by hand flow like generated ones. **Now**: step 7b, the last, in the sub-session "Border shifts and
   transitions · step 7b": its list in the notes, those faults first. **Nothing waits for the user** but the default for
   fast films, as before.
+- 23 December 2026, **step 7b, its first five points are built and joined** (D9014 to D9017): Play goes on until the last
+  border has arrived; another country taken on the same day keeps its own date; notes speak for the place clicked; Enter
+  chooses the number shown; a tick lets a change that waits go on its own date. Old work, and new work where nothing of
+  this comes up, is drawn as before (nothing kept anew). Pictures: `docs/research/borders/step7b-before-*` and
+  `-after-*`. **Now**: the rest of 7b's list, from clicks (6) on.
 
 ## What the user asked for
 
@@ -366,8 +371,17 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   minute; the four side by side): a border clicked, "Later by", Play with the real button, the film; two sheets, and when
   each country is shown taken beside when it was recorded. `users-words.e2e.ts`: the box, dates, Play, the same border in
   the terrain view and on the globe. `runs-by-hand.e2e.ts`: how evenly a run of hand-drawn steps flows.
-- **Checks side by side**: the yardstick takes `--part=k/7`, four parts at once on four cores (every way in ten
-  minutes); the interface test `--part=hand|map|films`. The pace measure and anything timed: alone on the computer.
+- **Checks side by side** (D9015): `node e2e/border-all.mjs` runs every kept check of the area in parts, three at a time
+  (25 minutes; `--only=yard,ui`, `--at=4`), and the timed one last and alone; logs in `e2e/output/border-all/`. By hand:
+  the yardstick `--part=k/7`, its first part (the named scenarios) again in shares `--share=j/3`; the interface test
+  `--part=hand|map|films`. `MAPMAKER_E2E_PORT_ADD=200` moves every port, so a snapshot can be tested beside the
+  working folder.
+- **Where Play ends** (D9014): `historyYears` (`store.ts`) by `bordersOver` (`presentation/film-moves.ts`); the player asks
+  `arrivesAfter` and `playAtEnd` (`border-play.ts`) at its last date.
+- **What waits for a longer move, and what does not** (D9015, D9017): `byLands`, `ownerBefore`, `oneLand` in
+  `front-moves.ts`, `mayWait` in `front-layers.ts`; `alone` on a change's transition lets it go by itself.
+- **A note's parts** (D9016): `faces` on the renderer's notes; `notesOf(s, id, picture, face)` in `border-move-ui.ts`
+  says what is true of a part, or of more than half of the land.
 - **The shared browser tests that make films** (22 December): `vertical-slice.e2e.ts` passes whole (25 steps, 3
   minutes). `workflows.e2e.ts` is behind the names and buttons of today: of its first 40 steps some twenty fail on the joined
   copy with this area's work or without it ("+ Character", a list's filter; one that fails trips later ones). A step of
