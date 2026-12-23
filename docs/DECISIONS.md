@@ -61,6 +61,32 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D686. Adding is typing: an event in one line, and its boxes where it stands (23 December 2026)
+
+**Files of other areas touched:** the Timeline page (`src/ui/timeline/`, the timeline area's, idle), `src/ui/components/HistoryTime.tsx`, the New event window, `src/domain/commands.ts` (`createEvent`, new `createEvents`).
+
+**Why.** D659, idea 7. A new event was a window of ten boxes, or a name box without a date; an empty project showed one grey line of help with the date line running through it.
+
+**What.**
+- **One line makes an event**: "The war begins, 1 June 2030 in The war", Enter. What it was taken to mean (name, date, chapter) stands beside it as it is typed. Understood: every way the map's own calendar writes a date, "10 Jan – 2 Sep 2031",
+  "1939–45", "12 June" (of the year viewed), "for three weeks", "2030: the treaty", 6/1/2030 as the computer writes it. "in X" puts it in a chapter, made with it if it is new; the next lines go there too. Without a date: at the date
+  viewed. The line waits under the rows; what is written in it is kept while another page is looked at.
+- **Several lines pasted**, or the columns of a spreadsheet (name, from, to), are several events in one step.
+- **An empty project opens with that line as its one box**, the cursor in it, and the other ways to begin under it: a double-click on a date, the map, a list (CSV).
+- **Its boxes on a card in place** for a double-click, a stretch dragged, "+ Event" and the menu: name, when, chapter; Enter keeps it, Tab goes on, Esc leaves it, going elsewhere keeps it. **F2, Rename and a double-click open the same over an event that is
+  there**: name, dates and chapter changed in one step. "More…" is the whole window with what is written; one begun in it before stands back and can be had again. History's timeline has the same card.
+- Ctrl+E, the Events menu and the Story list's "+ Event" still open the window.
+
+**The rule of the reader** (`src/domain/event-line.ts`, no screen in it): nothing is refused, a line without a date is a name; what is after a comma counts as a date before what is not ("The long march, 1934" is no month of March); a number alone is a year only where it can be
+nothing else ("World War 3", "Flight 370" are names).
+
+**Measured** with 1,000 events: a letter 4 ms, Enter some 90 ms until the event is drawn; the page's other times as in D685 or a little quicker.
+
+**Found on the way and mended:** D685 said the bar under a star map is this page: it is not, a star map's screen keeps its own timeline (corrected there).
+
+**Checked.** Type check, all ordinary tests (nine new); five scripts in the app on projects of no, 7, 116 and 1,000 events, in History, in Plan and as a low panel under a map, at 1,000 × 640, 1,277 × 745 and 1,916 × 1,118; the page's scripts of D685 again; the
+long test's four steps that touch it and a new one, "Adding is typing". **Left:** periods (stage 5), the List (6).
+
 ### D685. The Timeline page made anew: the story fits the page, cards where there is room (23 December 2026)
 
 **Files of other areas touched:** the Timeline page is the timeline area's (`claude/timeline-story`, idle): the main line builds its overhaul (D659) there. `src/ui/shell/` (the dock), `keys`/`commands`, `Properties.tsx`.
@@ -75,7 +101,7 @@ Follows from D2. The test drives the real interface exactly as a person would.
 - **One row for each chapter**, as tall as it needs, with a line from its first event to its last; a filled mark is drawn, a hollow one still to draw. A row with nothing in view says what is next.
 - **The columns are gone**: the chapters' names are the rows' heads (show, hide, colour, order, rename there), the small map stands over them, and the page of what is chosen comes at the right only while something is chosen: the years
   give way at their end, so nothing moves under the hand.
-- Plan's rows, the changes of the map, snapping, stretching, "move later events too", recording, the finder: all as before, on the new page. The bar under a star map is the same page, low.
+- Plan's rows, the changes of the map, snapping, stretching, "move later events too", recording, the finder: all as before, on the new page. Put under a map as a panel it is the same page, low (a star map's screen keeps its own timeline: corrected with D686).
 
 **Measured** (in the app, 1,916 × 1,118): 7 events: 7 cards; 116 events: some 80 names; 600 events in ten chapters: all ten on the screen, some 105 names; 1,000 events in 30 chapters (nine rows: those inside another in its row): all on the screen. With 1,000 events:
 moving along the years 26 ms (was 66), closer 25 (66), sliding 61 pictures a second (19), the date dragged 47 (46), an event chosen 36 ms (60); **letting it go 77 ms (26)**: the wider page is laid out anew.

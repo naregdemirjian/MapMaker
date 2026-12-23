@@ -12,7 +12,11 @@ const yearOnly = (t: Instant, cal: Calendar): boolean => cal.format(t, 'day') ==
 /** From when to when. `as`: how exactly it is meant (an event's own precision). `short`: by months, for a small card. */
 export function whenSays(start: Instant, end: Instant | null, cal: Calendar, as: string = 'day', short = false): string {
   const a = cal.toCivil(start), over = end && compare(end, start) > 0 ? end : null, b = over ? cal.toCivil(over) : null;
-  if (as === 'year' || as === 'circa' || yearOnly(start, cal)) { const x = cal.format(start, as === 'circa' ? 'circa' : 'year'), y = over ? cal.format(over, 'year') : x; return x === y ? x : `${x}–${y}`; }
+  if (as === 'year' || as === 'circa' || yearOnly(start, cal)) {
+    const x = cal.format(start, as === 'circa' ? 'circa' : 'year'), y = over ? cal.format(over, 'year') : x, era = / \D+$/.exec(y)?.[0] ?? '';
+    // (What both end with is said once: "264–146 BCE", "66–60 million years ago".)
+    return !over || x === y || cal.format(start, 'year') === y ? x : `${era && x.endsWith(era) ? x.slice(0, -era.length) : x}–${y}`;
+  }
   if (!over || !b) return as === 'month' || short && a.day === 1 && !start.ms ? month(start, cal, true) : start.ms ? sayMoment(start, cal) : cal.format(start, 'day');
   // (Hours apart: the hours.)
   if (a.year === b.year && a.month === b.month && a.day === b.day) return `${cal.format(start, 'day')}, ${two(a.hour)}:${two(a.minute)} – ${two(b.hour)}:${two(b.minute)}`;

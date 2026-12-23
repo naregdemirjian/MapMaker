@@ -8,6 +8,7 @@ import { Fragment, useRef, useState } from 'react';
 import { useStore, store } from '../store.ts';
 import { chapterKey } from './EventOutline.tsx';
 import * as cmd from '../../domain/commands.ts';
+import { readEventList } from '../event-list.ts';
 import { eventsHere } from '../events-here.ts';
 import { eventVisible, sortedGroups } from '../components/EventGroups.tsx';
 import { chapterTitle, homeChapter } from '../../domain/chapters.ts';
@@ -18,7 +19,7 @@ import { TypeSelect, TypeDot } from '../components/EventTypes.tsx';
 import { openMenu, eventMenu, groupItems } from '../components/ContextMenu.tsx';
 import { statusOf } from '../../domain/status.ts';
 import { StatusMark } from '../status.tsx';
-import { eventFacts, changesText, involvesText, shotsOver, eventsCsv, parseEventsCsv } from '../../domain/event-table.ts';
+import { eventFacts, changesText, involvesText, shotsOver, eventsCsv } from '../../domain/event-table.ts';
 import { fromStore, type Instant } from '../../core-time/index.ts';
 import type { EventRow } from '../../world-model/schema.ts';
 import { Icon, Fold } from '../components/Icon.tsx';
@@ -85,15 +86,6 @@ export function EventTablePanel() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   };
-  const importList = async (file: File | undefined) => {
-    if (!file) return;
-    const { events: list, errors } = parseEventsCsv(await file.text(), cal);
-    if (list.length) {
-      const made = s.execute((wd) => cmd.importEvents(wd, list));
-      if (made) s.result(`${made.length === 1 ? 'One event' : `${made.length} events`} added from "${file.name}", nothing drawn into ${made.length === 1 ? 'it' : 'them'} yet.`);
-    }
-    if (errors.length) s.toast(`${errors.length === 1 ? 'A line' : `${errors.length} lines`} of "${file.name}" could not be read: ${errors.slice(0, 2).join(' ')}${errors.length > 2 ? ' …' : ''}`, 'error');
-  };
   const doShift = () => {
     if (!shift) return;
     // (D523, timeline-145) Earlier or later chosen in words; a minus sign typed still counts.
@@ -106,7 +98,7 @@ export function EventTablePanel() {
         <button className="small plan-hide" onClick={() => s.set({ dialog: 'new-event' })} data-testid="et-new" title="A new event (its changes are drawn in History)">+ Event</button>
         <button className="small plan-hide" disabled={!chosen.size} onClick={() => setShift(shift ? null : { n: '1', unit: 'year', later: true })} data-testid="et-shift" title={chosen.size ? 'The events chosen moved together, each keeping its length' : 'Choose events first (tick them, or click and Shift+click rows): then they can be moved together'}>Shift dates…</button>
         {/* (D524, timeline-129, -125) Lists in and out, and the Shots column, behind the Table's ☰. */}
-        <input ref={importBox} type="file" hidden accept=".csv,text/csv,text/plain" onChange={(ev) => { void importList(ev.target.files?.[0]); ev.target.value = ''; }} data-testid="et-import" />
+        <input ref={importBox} type="file" hidden accept=".csv,text/csv,text/plain" onChange={(ev) => { void readEventList(ev.target.files?.[0]); ev.target.value = ''; }} data-testid="et-import" />
         <button className="small icon-only plan-hide" title="More: import or export a list, columns" aria-label="More" data-testid="et-more" onClick={(e) => openMenu(e, [
           { label: 'Import a list (CSV)…', run: () => importBox.current?.click(), testId: 'et-import-menu' },
           { label: 'Export the list (CSV)', run: exportList, disabled: !events.length, testId: 'et-export' },

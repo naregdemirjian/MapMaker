@@ -2278,14 +2278,32 @@ export function insertEventIn(tx: Tx, e: EventInput): string {
   return id;
 }
 
-/** Create an event; `groups` puts it in those chapters in the same step; (D629) `presentation`, its settings there. */
-export function createEvent(world: World, e: EventInput & { presentation?: string }): CommandResult<string> {
-  for (const g of e.groups ?? []) if (!world.get('event_group', g)) throw new Error('That chapter no longer exists.');
-  return run(world, `Create event "${e.name}"`, (tx) => {
-    const id = insertEventIn(tx, e);
-    if (e.presentation) tx.patch('event', id, { presentation: e.presentation });
-    return id;
-  });
+export interface NewEvent extends EventInput {
+  /** (D629) Its settings on the story line. */
+  presentation?: string;
+  /** (D686) A chapter of that name inside `parent` (else on top): the one there is, or made with the event. */
+  newChapter?: { name: string; parent?: string };
+}
+function insertNewEvent(tx: Tx, e: NewEvent): string {
+  const name = e.newChapter?.name.trim(), parent = e.newChapter?.parent ?? '';
+  const into = name ? tx.world.all('event_group').find((g) => (g.parent_id || '') === parent && !isTheme(g) && g.name.toLowerCase() === name.toLowerCase())?.id ?? insertChapter(tx, { name, parent }) : null;
+  const id = insertEventIn(tx, into ? { ...e, groups: [into, ...(e.groups ?? [])] } : e);
+  if (e.presentation) tx.patch('event', id, { presentation: e.presentation });
+  return id;
+}
+const chaptersThere = (world: World, e: NewEvent): void => { for (const g of [...(e.groups ?? []), ...(e.newChapter?.parent ? [e.newChapter.parent] : [])]) if (!world.get('event_group', g)) throw new Error('That chapter no longer exists.'); };
+
+/** Create an event; `groups` puts it in those chapters in the same step. */
+export function createEvent(world: World, e: NewEvent): CommandResult<string> {
+  chaptersThere(world, e);
+  return run(world, `Create event "${e.name}"${e.newChapter ? ` in the chapter "${e.newChapter.name.trim()}"` : ''}`, (tx) => insertNewEvent(tx, e));
+}
+
+/** (D686) Several at once, as one step: lines pasted where one is typed. */
+export function createEvents(world: World, list: readonly NewEvent[]): CommandResult<string[]> {
+  if (!list.length) throw new Error('There are no events to add.');
+  for (const e of list) chaptersThere(world, e);
+  return run(world, list.length === 1 ? `Create event "${list[0].name}"` : `Create ${list.length} events`, (tx) => list.map((e) => insertNewEvent(tx, e)));
 }
 
 /** What a change changes, in a word, where it is one thing ("dates"): for the step's name (D680). */

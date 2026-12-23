@@ -70,6 +70,7 @@ import { deleteChapterNow } from './chapter-acts.ts';
 import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked, deleteThingsAsked } from './components/ContextMenu.tsx';
 import { stepOut } from './timeline/Path.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
+import { renameEvent } from './timeline/acts.ts';
 import { ShotPlayer } from './components/Presentation.tsx';
 import { currentShot } from './components/MapView.tsx';
 import { giveKey } from './give-keys.ts';
@@ -286,7 +287,10 @@ export function App() {
         if (e.key === 'ArrowLeft' && e.altKey && !mod && goLinkBack()) { e.preventDefault(); return; }
         // (D547, properties-27) F2: the name of the thing chosen, ready for typing at the top of Properties.
         if (e.key === 'F2' && !mod && store.selection && ['entity', 'event', 'layer', 'group', 'chapter'].includes(store.selection.kind)) {
-          e.preventDefault(); store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); return;
+          e.preventDefault();
+          // (D686) An event on the Timeline page: its boxes where it stands.
+          if (store.selection.kind === 'event') renameEvent(store.selection.id); else { store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); }
+          return;
         }
         // (input-26, D497) The story line's four tools have letters too: V Choose, N Note, T Words, L Line.
         if (page === 'timeline' && store.timelineView === 'story' && store.world && !mod && !e.altKey && STORY_KEYS[e.key.toLowerCase()]) {

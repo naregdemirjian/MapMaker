@@ -45,7 +45,7 @@ import { BAND, CHAPTER, LOW, ROW, shapeOf, THIN } from '../time/shape.ts';
 import { SpanBox } from '../time/SpanBox.tsx';
 import { LANE, snap } from '../timeline-layout.ts';
 import { eventMenu, openMenu } from './ContextMenu.tsx';
-import { NewEventHere } from './Timeline.tsx';
+import { EventBoxes, type Boxed } from '../timeline/EventBoxes.tsx';
 
 /** What is at a place of it. */
 type At = { on: 'years' | 'lanes' | 'empty' } | { on: 'chapter'; bar: ChapterBar } | { on: 'event'; id: string; part: 'whole' | 'start' | 'end' } | { on: 'block'; mark: LaidMark } | { on: 'sign'; id: string; sign: LandSign } | { on: 'row'; id: string };
@@ -69,7 +69,7 @@ export function HistoryTime() {
   const s = useLive(), world = s.world!, { on: plan } = useSides(), guided = useGuiding(), cal = calendarNow();
   const box = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null), still = useRef<HTMLCanvasElement>(null), live = useRef<HTMLCanvasElement>(null), list = useRef<HTMLDivElement>(null);
   const [[W, h], setSize] = useState<[number, number]>([1240, 298]), [scroll, setScroll] = useState(0), [every, setEvery] = useState(false), [moving, setMoving] = useState<Moving | null>(null);
-  const [card, setCard] = useState<{ x: number; y: number; says: CardSays } | null>(null), [naming, setNaming] = useState<{ x: number; y: number; t: Instant; group: string | null } | null>(null);
+  const [card, setCard] = useState<{ x: number; y: number; says: CardSays } | null>(null), [boxes, setBoxes] = useState<{ of: Boxed; x: number; y: number } | null>(null), pressed = useRef(-1);
   const hold = useRef<Hold | null>(null), pointer = useRef<{ x: number; y: number; at: At; alt: boolean } | null>(null), out = useRef<{ x0: number; x1: number } | null>(null);
   const names = W < 860 ? 160 : 200, w = Math.max(80, W - names), { start, end } = s.timeline, px = w / (end - start), x = (y: number) => (y - start) * px;
 
@@ -209,6 +209,10 @@ export function HistoryTime() {
     const [px0, y] = placeOf(e), t = e.target as HTMLElement;
     // (The names are the page's own, and so is the bar the rows are scrolled by.)
     if (px0 < 0 || t.closest('input, button, .on-map') || (t === list.current && e.nativeEvent.offsetX >= t.clientWidth)) return;
+    // (D686) A press that closed an event's boxes does nothing more on an empty place.
+    const closed = e.timeStamp === pressed.current;
+    pressed.current = -1;
+    if (closed && !planning() && e.button === 0 && at(px0, y).on === 'lanes') return;
     box.current!.setPointerCapture(e.pointerId);
     quiet();
     if (planning()) return planDown(e, px0, y);
@@ -435,7 +439,7 @@ export function HistoryTime() {
     if (a.on === 'sign') { const id = mainOf(a.sign).change.eventId; if (!isBaseEvent(id)) showOnMap('event', id); return; }
     if (a.on === 'chapter') { enterChapter(a.bar.id); return; }
     if (a.on === 'block') return;
-    if (a.on === 'lanes') { const t = timeAt(yearAt(px0)), id = chapterNow(); store.setTime(t); setNaming({ x: px0, y, t, group: id === UNSORTED ? null : id }); return; }
+    if (a.on === 'lanes') { const t = timeAt(yearAt(px0)), id = chapterNow(); store.setTime(t); setBoxes({ of: { start: t, into: id && id !== UNSORTED ? { id } : undefined }, x: px0, y }); return; }
     if (was) store.setTime(was.time, true);
     fitYears();
   }
@@ -459,8 +463,8 @@ export function HistoryTime() {
         <div className="ht-ground plan-only" style={{ top: geo.foot }} />
         {(plan || guide > 0) && <PlanOnTimeline frame={planned} />}
         <canvas ref={live} style={{ width: w, height: h }} />
-        {!events.length && !naming && <div className="tl-empty plan-away" style={{ top: geo.lane + 4 }} data-testid="ht-empty">No events yet: double-click here to add one at that date</div>}
-        {naming && <div className="on-map plan-away"><NewEventHere at={naming} onDone={() => setNaming(null)} /></div>}
+        {!events.length && !boxes && <div className="tl-empty plan-away" style={{ top: geo.lane + 4 }} data-testid="ht-empty">No events yet: double-click here to add one at that date</div>}
+        {boxes && <div className="on-map plan-away"><EventBoxes of={boxes.of} x={boxes.x} y={boxes.y} w={w} h={h} onDone={(_, press) => { pressed.current = press ?? -1; setBoxes(null); }} /></div>}
       </div>
       {geo.head < h && <RowsHead top={geo.head} width={names} unit={unit} />}
       {wantRows && <div className="ht-rows plan-away" ref={list} style={{ top: geo.rows }} onScroll={(e) => { const to = e.currentTarget.scrollTop; if (Math.abs(to - scrolled) > 0.5) flushSync(() => setScroll(to)); }} data-testid="ht-rows">

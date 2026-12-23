@@ -8,8 +8,10 @@ import { PLANET_PRESETS } from '../terrain/planet.ts';
 import { mapTouched, type PlanNote } from '../domain/plan.ts';
 import type { World } from '../world-model/world.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
-import { derive, withAirAsItIs } from '../planet/model/physics.ts';
+import { derive, waterState, withAirAsItIs } from '../planet/model/physics.ts';
+import type { PlanetDefinition } from '../planet/model/definition.ts';
 import type { InventedSpec } from '../globe3d/worlds.ts';
+import { ownRock } from './mapcolour-source.ts';
 
 /** Whether a map is of an invented planet (a simulated one, D156, or a generated one, D97). */
 export const isInventedMap = (space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined): boolean => {
@@ -36,6 +38,17 @@ function colouredAsMade(space: MapSpaceRow | undefined): boolean {
   return (['palette', 'colours', 'relief', 'strength', 'seaFloor', 'climate', 'lightFrom'] as const).every((k) => look[k] === plain[k]);
 }
 
+/**
+ * (D1017) A planet's settings as it is now, where its model reckons so (the second calculation's): without air it cannot
+ * hold (D261), and dry where its seas have boiled away. The model's first balance leaves such seas in place, whatever the
+ * heat: a scorched world of 108 degrees came out at 2,039, with air 68 km deep in place of 11.
+ */
+export function asItIsNow(def: PlanetDefinition): PlanetDefinition {
+  if (def.engine !== 2) return def;
+  const d = withAirAsItIs(def);
+  return waterState(d, d.water.oceanFraction).fate === 'boiled' ? { ...d, water: { ...d.water, oceanFraction: 0 } } : d;
+}
+
 /** The planet's size, day, year, tilt, air and star from its settings; a generated planet (which has only a size) the Earth's. */
 export function specOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind' | 'name'>): InventedSpec {
   const def = simOf(space);
@@ -48,10 +61,11 @@ export function specOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'
   // (D1008) Its air as it is (D261: none where the planet cannot hold it, for the planets whose model reckons so, the
   // second calculation's): the Planet Studio says of such a planet that its air has leaked away, its ground's heat
   // is reckoned without air, and the globe drew a sky over it.
-  const pressureBar = (def.engine === 2 ? withAirAsItIs(def) : def).atmosphere.pressureBar;
+  // (D1017) And as deep as it is by the heat of the planet as it is now, its seas gone where they have boiled away.
+  const now = asItIsNow(def), air = now === def ? d.air : derive(now).air;
   return {
     name: def.name || space.name, R, tiltDeg: def.body.tiltDeg, dayHours: def.body.dayHours, yearDays: d.yearDays, au: def.orbit.semiMajorAu,
-    locked: d.tidallyLocked, pressureBar, gravityEarth: d.gravityEarth, scaleHeightKm: d.air.scaleHeightKm,
+    locked: d.tidallyLocked, pressureBar: now.atmosphere.pressureBar, gravityEarth: d.gravityEarth, scaleHeightKm: air.scaleHeightKm, o2Bar: now.atmosphere.pressureBar * now.atmosphere.o2,
     star: { lightSun: main.luminositySun, teffK: main.teffK, S: d.insolationEarth, seed: def.seed, massSun: main.massSun },
   };
 }
@@ -93,8 +107,8 @@ const FIT_BYTES = FIT.map((f) => Uint8Array.from(f, (x) => toByte(x)));
 const lum = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 /**
  * A land colour (sRGB bytes at `o` in `px`) made as the globe's photograph would have it, in place. `bare`, 0 to 1 (D1015):
- * ground without air is rock and dust, not the Earth's soils and plants the fit is made on (grey came out olive): as
- * bright as the fit has it, in its own hue.
+ * ground of rock and dust, not the Earth's soils and plants the fit is made on (grey came out olive): as bright as the
+ * fit has it, in its own hue.
  */
 function landInPlace(px: Uint8ClampedArray, o: number, bare = 0): void {
   const r = px[o], g = px[o + 1], b = px[o + 2], l = lum(LIN[r], LIN[g], LIN[b]);
@@ -112,8 +126,16 @@ function landInPlace(px: Uint8ClampedArray, o: number, bare = 0): void {
   px[o + 1] = toByte(FIT[1][g] + (LIN[g] - FIT[1][g]) * keep);
   px[o + 2] = toByte(FIT[2][b] + (LIN[b] - FIT[2][b]) * keep);
 }
-/** (D1015) How far a planet's ground is rock without air: wholly under none, not at all from Mars's on (as bareRockColour has its colour). */
+/** (D1013) How far a planet is without air: wholly under none, not at all from Mars's on (as bareRockColour has its rock's colour). */
 export const airless = (pressureBar: number): number => 1 - Math.max(0, Math.min(1, pressureBar / 0.006));
+/**
+ * (D1015) How far a planet's ground is bare rock and dust, which keeps its own hue on the globe: wholly where no climate has
+ * made soil of it (`ownRock`, D4016: too little air for water, or baked dry; the second calculation's worlds, the first
+ * having Earth-like ground whatever its heat) and under air as thin as Mars's; under more, by degrees less, to none at a
+ * tenth of the Earth's.
+ */
+export const bareGround = (def: PlanetDefinition | null, pressureBar: number): number =>
+  def?.engine === 2 && ownRock(asItIsNow(def)) ? 1 : 1 - Math.max(0, Math.min(1, Math.log(Math.max(1e-9, pressureBar) / 0.006) / Math.log(0.1 / 0.006)));
 /** A land colour (sRGB bytes) as the globe's photograph would have it (`bare`: as above). */
 export function globeLand(r: number, g: number, b: number, bare = 0): [number, number, number] {
   const px = Uint8ClampedArray.of(r, g, b, 255);
@@ -130,7 +152,7 @@ export function globeSea(m: number): [number, number, number] {
  * The colours made the globe's (above), with the sea painted in by its depth, frozen sea white; where water stands;
  * and the heights (km above the sea): pure, for the tests. Rows `y0` to `y1` of the colours only, when given (the
  * heights and the water's picture are made whole; the app does the rows a few at a time, between frames). `bare`: how far
- * its ground is rock without air (`airless`).
+ * its ground is bare rock (`bareGround`).
  */
 export function forGlobe(grid: ElevationGrid, cover: { width: number; height: number; pixels: Uint8ClampedArray<ArrayBuffer>; ice?: boolean }, seaM: number,
   made?: { water: Uint8ClampedArray<ArrayBuffer>; km: Float32Array }, y0 = 0, y1 = cover.height, bare = 0): { water: Uint8ClampedArray<ArrayBuffer>; km: Float32Array } {

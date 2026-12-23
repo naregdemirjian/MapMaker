@@ -16,7 +16,7 @@ import { CRUST } from '../planet/tectonics/plates.ts';
 import { GLOW_FROM, noonK, takenAt, type HeatSpec } from '../globe3d/heat.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import { simOf } from '../world-model/world-settings.ts';
-import { airless, globeLand, specOf } from './globe-paint.ts';
+import { airless, asItIsNow, bareGround, globeLand, specOf } from './globe-paint.ts';
 
 /** The size of the heat's pictures by place: the planet's cells are some 2 degrees wide, these 1.4. */
 export const HEAT_W = 256, HEAT_H = 128;
@@ -43,10 +43,11 @@ const linear = (v: number) => { const x = v / 255; return x <= 0.04045 ? x / 12.
 /**
  * Whether a planet's ground could be hot enough to glow, from its settings alone: no stage of the planet's model is
  * asked for one that could not (the Earth-like, the cold, Mercury's kind). Generous: by the ground's balance under
- * its star overhead (with little or no air) and by its mean temperature (under thick air) with a quarter to spare.
+ * its star overhead (with little or no air) and by its mean temperature (under thick air) with a quarter to spare; as the
+ * planet is now, its seas gone where they have boiled away (D1017).
  */
 export function mayGlow(def: PlanetDefinition): boolean {
-  const d = withAirAsItIs(def), x = derive(d), p = d.atmosphere.pressureBar;
+  const d = asItIsNow(withAirAsItIs(def)), x = derive(d), p = d.atmosphere.pressureBar;
   const tau = opticalDepth(d, 288), hold = 1 + 0.75 * (tau.co2 + tau.ch4);
   const noon = dayShare(p) > 0 ? noonK({ overheadW: x.insolation * (1 - groundAlbedo(p)), hold }) : 0;
   return Math.max(noon, 1.25 * x.surfaceK) > GLOW_FROM[0];
@@ -115,12 +116,12 @@ export function heatFrom(def: PlanetDefinition, level: number, sea: Data | null,
     // (The Studio shades the colour's bytes; in light that is about its square.)
     shade[c] = (tone + (1 - tone) * g) ** 2;
   }
-  // The rock itself: the Studio's rock at the start of its glow, under this air, as the globe paints land
-  // (globe-paint.ts). Without air it is as dark, and grey as that rock is: the globe's land colours are fitted to the
-  // Earth's soils, and made it olive, sand beside the glowing ground. (So is all the ground of such a planet: `bare`.)
+  // The rock itself: the Studio's rock at the start of its glow, under this air, as the globe paints bare ground
+  // (globe-paint.ts: its own hue, not the Earth's soils', which made it olive, sand beside the glowing ground). Without
+  // air it is as dark, and grey as that rock is. (So is all the ground of such a planet: `bare`.)
   const at = rockColour(PAINT_FROM), under = sea ? bareRockColour(p) : BIOME.barren.colour;
   const lum = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  const painted = globeLand(...(at.map((v, k) => Math.round((v * under[k]) / BIOME.barren.colour[k])) as [number, number, number])).map(linear);
+  const painted = globeLand(...(at.map((v, k) => Math.round((v * under[k]) / BIOME.barren.colour[k])) as [number, number, number]), bareGround(def, p)).map(linear);
   const airless = (BIOME.barren.colour[0] - under[0]) / (BIOME.barren.colour[0] - AIRLESS_ROCK[0]), grey = AIRLESS_ROCK.map(linear);
   const rock = painted.map((v, k) => v + ((grey[k] * lum(painted)) / lum(grey) - v) * airless) as [number, number, number];
   const paintBy = rasterize(mesh, paint, HEAT_W, HEAT_H), shadeBy = rasterize(mesh, shade, HEAT_W, HEAT_H);

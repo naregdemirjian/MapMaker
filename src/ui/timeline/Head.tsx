@@ -77,13 +77,13 @@ function more(strip: HeadStrip, zoom: (f: number) => void, full: boolean): MenuI
   ];
 }
 
-export function Head({ full, head, views, events, span, found, only, setOnly, zoom, strip }: {
+export function Head({ full, head, views, events, span, found, only, setOnly, add, zoom, strip }: {
   full: boolean; head?: React.ReactNode; views?: React.ReactNode; events: number; span: { from: number; to: number } | null;
   /** The events found by their names, in order of time. */
-  found: readonly string[]; only: boolean; setOnly: (on: boolean) => void; zoom: (f: number) => void; strip: HeadStrip;
+  found: readonly string[]; only: boolean; setOnly: (on: boolean) => void; /** A new event, written at the date viewed. */ add: () => void; zoom: (f: number) => void; strip: HeadStrip;
 }) {
   const s = useLive(), chosen = s.chosen('event');
-  const adding = s.pageNow() !== 'history' && <button className="small plan-hide" onClick={() => store.set({ dialog: 'new-event' })} title="A new event at the date viewed (Ctrl+E); or double-click an empty place" data-testid="timeline-new">+ Event</button>;
+  const adding = s.pageNow() !== 'history' && <button className="small plan-hide" onClick={add} title="A new event at the date viewed, written in its place (Ctrl+E: in a window, with all its boxes); or double-click an empty place" data-testid="timeline-new">+ Event</button>;
   const finding = <FindEvent found={found} only={{ on: only, set: setOnly }} />;
   const zooming = <span className="seg">
     <button className="small icon-only" onClick={() => zoom(1.6)} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out"><Icon name="minus" /></button>

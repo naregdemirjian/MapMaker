@@ -9,6 +9,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D686** (23 December): an event written in one line is read by `src/domain/event-line.ts` (`readEventLine`, and `readWhen` for a box of dates; no screen: `test/event-line.test.ts`); what a typed line makes, `src/ui/timeline/adding.ts`; the line and
+  the start box, `AddLine.tsx`; the card with an event's boxes, `EventBoxes.tsx` (also in `HistoryTime.tsx`). An event is renamed through `renameEvent` (`timeline/acts.ts`): on the Timeline page where it stands, elsewhere on its page.
 - **D685** (23 December): the Timeline page is `src/ui/timeline/StoryTime.tsx`. **Which events, in which rows: `story.ts`; how much of each is drawn and where: `rows.ts` (no DOM: tested in `test/timeline-rows.test.ts`)**; drawn by `paint-rows.ts`, the cards by
   `Cards.tsx`; what is under the pointer: `at.ts`; what a hand does with an event: `acts.ts`. A panel that comes only for a choice: `src/ui/shell/aside.ts` (`panelSeen(id)` says whether a panel is on the screen, `panelOpen` whether it is in the layout).
 - **D684** (22 December): `src/ui/in-out.ts` (**a new way out of the app, or in, is a line of `WAYS`**, its window has `<InOutTabs>` on top, `components/InOut.tsx`); `entityTypeName()` in `commands.ts` says a kind's name.

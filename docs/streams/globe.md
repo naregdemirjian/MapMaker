@@ -60,6 +60,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026, evening: **step 3 (clouds and air) waits for the area's main session** (stopped until Thursday
   24 December, 08:00 UTC), as the user was told by the control room. Until then step 2's session mends open points of the
   globe's own and prepares step 3 without building it.
+- 23 December 2026: **step 3 is prepared, not built**: `docs/research/globe/overhaul/step3/BRIEF.md` (pictures before, real
+  photographs, the rule for how much cloud where, a trial on own planets outside the app, its cost, what is wrong with the
+  air today). In the app from it: two plain faults mended: the air of a planet whose seas boiled away was six times too
+  deep, and violet (D1017); bare rock under thin air was olive (D1015, further). And an own planet's ozone goes by its
+  oxygen: no violet rim round a Mars-like world (D1018).
 
 ## What the user asked for
 
@@ -139,7 +144,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   clouds by latitude in `src/planet/climate/`; the app's way to them in `src/ui/planet-engine.ts`; own solar
   systems in `src/space/own-system.ts`. What the globe is told of an invented planet: `specOf` in
   `src/ui/globe-paint.ts` and `InventedSpec` in `src/globe3d/worlds.ts` (its size, turning, star, its air as it is),
-  its heat `heatFrom` in `src/ui/globe-heat.ts` (no clouds today: step 3).
+  its heat `heatFrom` in `src/ui/globe-heat.ts` (no clouds today: step 3). **Ask `derive` about the planet as it is now**
+  (`asItIsNow`, `globe-paint.ts`, D1017): on the settings themselves it leaves seas in place that boiled away long ago, and
+  gives such a world thousands of degrees.
 - **The star's numbers do not agree with each other** in the planet model (size, temperature, light): the globe
   works the size out from the light and the temperature (D1001, `starRadiusKm`).
 - **Light since step 1** (D1001 to D1006). The rules in numbers are in `src/globe3d/light.ts` (the star's size and
