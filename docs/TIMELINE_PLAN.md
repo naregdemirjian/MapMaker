@@ -499,7 +499,9 @@ it follows their dates).
 | 5 | Periods (part 2's, drawn here) | the user's idea |
 | 6 | The List (the Outline and the Table in one) | |
 | 7 | The Story line chart to Presentation | |
-| 8 | History's timeline drawn the same way | |
+| 8 | History's timeline drawn the same way | the same names, marks and counts under the map |
+
+All eight are built (D685 to D692, 22 and 23 December).
 
 ## Measures (today → the drawings)
 

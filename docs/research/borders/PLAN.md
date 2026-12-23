@@ -1,7 +1,8 @@
 # Border transitions, made anew (plan, 22 December 2026, D9000)
 
 The user's words are on `docs/streams/borders.md`, "What the user asked for". This page is the plan for them: what was
-found, the rules, the ideas, the steps, the notes for building. **Nothing is built.**
+found, the rules, the ideas, the steps, the notes for building. **All of it is built** (22 and 23 December, D9001 to
+D9023): "today" below is the software before it. How it came out, step 0 beside now: `step7b-last-check.png` and D9023.
 
 Pictures (the software's own drawing in the test browser; made again by `photos.e2e.ts` in this folder):
 

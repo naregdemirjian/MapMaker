@@ -260,6 +260,10 @@ export function named(): Scenario[] {
   seven({ name: 'Real outlines: France slowly, Germany on the same day', hand: true, start: [{ owner: 'E', land: [REAL.Germany] }, { owner: 'M', land: [REAL.France] }, { owner: 'W', land: [REAL.Spain] }], changes: [{ at: 0, owner: 'W', land: [REAL.France], tr: by(240) }, { at: 0, owner: 'W', land: [REAL.Germany], tr: by(60) }], plays: [WORK, RECORDED] });
   seven({ name: 'Two countries of one day, one of them in two parts, then the next step behind them', hand: true, start: LONG_ROW, changes: [{ at: 0, owner: 'W', land: [R(2, 0, 4, 5)], tr: by(200) }, { at: 0, owner: 'W', land: [R(4, 0, 6, 5)], tr: by(60) }, { at: 0, owner: 'W', land: [R(6, 0, 10, 5)], tr: by(60) }, { at: 90, owner: 'W', land: [R(10, 0, 12, 5)], tr: by(60) }], plays: [WORK] });
   seven({ name: 'Another country quickly passed: the next one goes on when the front is there', hand: true, start: [{ owner: 'W', land: [R(0, 0, 2, 5)] }, { owner: 'M', land: [R(2, 0, 3, 5)] }, { owner: 'N', land: [R(3, 0, 10, 5)] }], changes: [{ at: 0, owner: 'W', land: [R(2, 0, 3, 5)], tr: by(40) }, { at: 0, owner: 'W', land: [R(3, 0, 10, 5)], tr: by(160) }], plays: [WORK] });
+  // ---- a country that holds nothing, set free with its islands (step 7b; D9023): the largest piece from its middle.
+  const HELD: Scenario['start'] = [{ owner: 'E', land: [R(0, 0, 8, 5), R(9, 0.5, 10, 2), R(10.8, 3, 12, 4.5)] }];
+  seven({ name: 'A country set free, two islands of its own with it', hand: true, start: HELD, changes: [{ at: 0, owner: 'N', land: [R(2, 0.5, 7, 4.5), R(9, 0.5, 10, 2), R(10.8, 3, 12, 4.5)], tr: by(90) }], plays: [WORK, RECORDED] });
+  seven({ name: 'A country set free on one day in two parts, plain, a film', start: HELD, changes: [{ at: 0, owner: 'N', land: [R(2, 0.5, 5, 4.5)] }, { at: 0, owner: 'N', land: [R(5, 0.5, 7, 4.5), R(9, 0.5, 10, 2)] }], plays: [film(SLOW)] });
   return s;
 }
 

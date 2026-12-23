@@ -44,7 +44,9 @@ try {
     await page.waitForTimeout(700);
   });
   const at = (lon: number, lat: number): Promise<[number, number]> => page.evaluate(([lo, la]) => {
-    const m = (window as any).__mapmaker, s = m.store, c = document.querySelector('[data-testid=map-canvas]')!.getBoundingClientRect();
+    const m = (window as any).__mapmaker, s = m.store;
+    if (s.viewNow() === 'globe') { const g = document.querySelector('[data-testid=globe-canvas]')!.getBoundingClientRect(), [on, W] = (window as any).__globe.projectorNow(), q = on(lo, la), k = W / g.width; return [g.left + q[0] / k, g.top + q[1] / k] as [number, number]; }
+    const c = document.querySelector('[data-testid=map-canvas]')!.getBoundingClientRect();
     const v = m.bench.makeView(s.camera, c.width, c.height), p = v.projection([lo, la]); return [c.left + p[0], c.top + p[1]];
   }, [lon, lat]);
   const day = (y: number, mo: number, d: number) => page.evaluate(([yy, mm, dd]) => { const m = (window as any).__mapmaker; m.store.setTime(m.bench.gregorian.fromCivil({ year: yy, month: mm, day: dd })); }, [y, mo, d]);
@@ -85,7 +87,8 @@ try {
     const items = (await page.getByTestId('view-menu').innerText()).replace(/\s*\n\s*/g, ' | ');
     console.log('\n  the menu:', items.slice(0, 200));
     await page.getByTestId('view-menu').getByRole('menuitemradio', { name: view === 'terrain' ? /Terrain/ : /Globe/ }).first().click();
-    await page.waitForTimeout(view === 'globe' ? 9000 : 4000);
+    if (view === 'globe') await page.waitForFunction(() => document.querySelector('[data-testid=globe-panel]')?.getAttribute('data-ready') === 'yes' && !!(window as any).__globeMap?.().base, undefined, { timeout: 60000 });
+    await page.waitForTimeout(4000);
     await shot(`6-${view}`);
     const canvas = await page.evaluate(() => [...document.querySelectorAll('canvas')].map((c) => { const b = c.getBoundingClientRect(); return `${c.dataset.testid ?? c.className}: ${Math.round(b.width)}x${Math.round(b.height)}`; }).filter((x) => !x.endsWith(': 0x0')).slice(0, 8));
     console.log('  on the page:', canvas.join('; '));

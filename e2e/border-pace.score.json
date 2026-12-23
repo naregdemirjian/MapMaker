@@ -288,5 +288,35 @@
   "last": 0.9774011299435029,
   "took": 7.833333333333333,
   "moves": 4
+ },
+ "run-slant|before": {
+  "uneven": 0.740369029346909,
+  "still": 1.625,
+  "longest": 0.4166666666666667,
+  "unseen": 0,
+  "behind": 0,
+  "last": 1.5728715687177597,
+  "took": 6.958333333333333,
+  "moves": 5
+ },
+ "run-slant|dates": {
+  "uneven": 0.28069173631848005,
+  "still": 0,
+  "longest": 0,
+  "unseen": 0,
+  "behind": 0,
+  "last": 1.1951093110753945,
+  "took": 7,
+  "moves": 5
+ },
+ "run-slant|flow": {
+  "uneven": 0.28069173631848005,
+  "still": 0,
+  "longest": 0,
+  "unseen": 0,
+  "behind": 0,
+  "last": 1.1951093110753945,
+  "took": 7,
+  "moves": 5
  }
 }

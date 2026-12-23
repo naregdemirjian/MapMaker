@@ -290,3 +290,33 @@ test('seeds: a piece across a gap is landed on all along the coast facing the fr
   assert.ok(Math.abs(a - b) < 0.05 && Math.abs(c - b) < 0.05, `the near coast together (${a}, ${b}, ${c})`);
   assert.ok(timeAt(f, 13.8, 5) > b, 'the far coast later');
 });
+
+// ---- (D9020) a step of a run drawn by hand: from its border to where it comes to rest in the whole of its time, where that is steadier
+/** How unevenly the land falls: the spread of what falls in each twentieth of the time, against an even share. */
+const uneven = (f: FrontField) => {
+  const taken = new Float64Array(20);
+  let all = 0;
+  for (let c = 0; c < f.at.length; c++) if (f.inside[c]) { taken[Math.min(19, Math.floor(f.at[c] * 20))]++; all++; }
+  return Math.sqrt(taken.reduce((n, x) => n + ((x * 20) / all - 1) ** 2, 0) / 20);
+};
+test('seeds that come to rest: a band wide at one end falls evenly, all of its line on the way until the end; a tongue and a square stay as they were', () => {
+  const way = (ring: Array<[number, number]>, until: number[], more: object, cells = 160) => buildFrontField([ring], { kind: 'seeds', lonlat: [ring[0][0], 0, ring[1][0], 0], ...(until.length ? { until, ...more } : {}) } as any, { roughness: 0, seed: 1, cells })!;
+  const band: Array<[number, number]> = [[0, 0], [10, 0], [10, 1], [0, 3]], far = [10, 1, 0, 3];
+  const plain = way(band, [], {}), told = way(band, far, { ifEven: true });
+  assert.deepEqual(told.at, way(band, far, {}).at, 'the band goes from the one border to the other');
+  assert.ok(uneven(told) < 0.5 * uneven(plain), `evenly (${uneven(plain).toFixed(2)} before, ${uneven(told).toFixed(2)})`);
+  assert.ok(timeAt(told, 9.5, 0.98) > 0.85 && timeAt(told, 0.5, 2.8) > 0.85, 'both ends arrive at the end');
+  assert.ok(timeAt(plain, 9.5, 0.98) < 0.45, 'without it the narrow end has long arrived');
+  for (const [name, ring] of [['a tongue', box(0, 0, 1.5, 8)], ['a square', box(0, 0, 4, 4)]] as const) {
+    const w = ring[1][0], h = ring[2][1], round = [w, 0, w, h, w, h, 0, h, 0, h, 0, 0];
+    assert.deepEqual(way([...ring], round, { ifEven: true }).at, way([...ring], [], {}).at, `${name} as it was`);
+  }
+  // The same way at every size it is drawn at.
+  for (const cells of [40, 96, 250]) assert.deepEqual(way(band, far, { ifEven: true }, cells).at, way(band, far, {}, cells).at, `at ${cells} cells`);
+});
+
+test('seeds that come to rest: a border along the edges of the cells sets off along all of it, not only by its corner', () => {
+  const f = buildFrontField([box(0, 0, 4, 4)], { kind: 'seeds', lonlat: [0, 0, 4, 0], until: [4, 0, 4, 4, 4, 4, 0, 4, 0, 4, 0, 0] }, { roughness: 0, seed: 1, cells: 160 })!;
+  assert.ok(timeAt(f, 2, 0.05) < 0.05, `its middle at once (${timeAt(f, 2, 0.05)})`);
+  assert.ok(Math.abs(timeAt(f, 2, 1) - 1 / 3) < 0.03, `a degree on, with two to the nearest side: a third (${timeAt(f, 2, 1)})`);
+});

@@ -9,12 +9,12 @@ import { parcelGeometry } from '../render-engine/parcel-geometry.ts';
 import { lonLatToVec } from '../geo-kernel/vec.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 
-export interface MapAt { engine: Engine; world: World; spaceId: string; layerId: string; t: Instant; view: View }
+export interface MapAt { engine: Engine; world: World; spaceId: string; layerId: string; t: Instant; view: View; /** (D9018) Whose land the picture shows at a place where borders are on their way (undefined: none is there; the record says whose it is). */ seen?: (lon: number, lat: number) => string | null | undefined }
 
-/** The country (or faction) holding the place under a point of the view, if any. */
+/** The country (or faction) whose land shows under a point of the view, if any. */
 export function ownerAtScreen(m: MapAt, x: number, y: number): string | null {
-  const ll = screenToLonLat(m.view, x, y);
-  return ll ? m.engine.valueAtPoint(m.spaceId, m.layerId, lonLatToVec(ll[0], ll[1]), m.t) : null;
+  const ll = screenToLonLat(m.view, x, y), seen = ll ? m.seen?.(ll[0], ll[1]) : null;
+  return seen !== undefined ? seen : m.engine.valueAtPoint(m.spaceId, m.layerId, lonLatToVec(ll![0], ll![1]), m.t);
 }
 
 /** Parcels, and all that touch them held by the same owner (land drawn in several parcels is still one piece). */
@@ -47,10 +47,10 @@ export function ownersInRect(m: MapAt, rect: readonly [number, number, number, n
   const arr = m.world.arrangement(m.spaceId), geom = parcelGeometry(arr), topo = arr.topology();
   const inside = (lon: number, lat: number) => { const p = lonLatToScreen(m.view, lon, lat); return !!p && p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1; };
   for (const [face, st] of m.engine.partitionState(m.spaceId, m.layerId, m.t)) {
-    if (!st.value || out.has(st.value)) continue;
+    if (!st.value || (out.has(st.value) && !st.transition)) continue;
     for (const c of topo.facesCycles.get(face) ?? []) {
       const [w, s, e, n] = geom.cycle(c, topo).box;
-      if (inside(w, s) && inside(e, s) && inside(w, n) && inside(e, n)) { out.add(st.value); break; }
+      if (inside(w, s) && inside(e, s) && inside(w, n) && inside(e, n)) { const lon = (w + e) / 2, lat = (s + n) / 2; out.add((st.transition && arr.locate(lonLatToVec(lon, lat)) === face && m.seen?.(lon, lat)) || st.value); break; }
     }
   }
   return [...out];

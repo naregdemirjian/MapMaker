@@ -219,7 +219,6 @@ test('a version 2 file gains entity styles when opened; its old undo history sti
 });
 
 test('event groups (D604, scale-2): a group whose events never sit inside one another; undoable', async () => {
-  const { nest } = await import('../src/ui/timeline-layout.ts');
   const { holders } = await import('../src/domain/event-outline.ts');
   const { world, ev } = project();
   const war = cmd.createEvent(world, { name: 'The Algerian War', start: Y(1954), end: Y(1962) }).result as string;
@@ -229,13 +228,10 @@ test('event groups (D604, scale-2): a group whose events never sit inside one an
   assert.equal(cmd.groupsApart(world).size, 0);
   const r = cmd.setGroupApart(world, g, true);
   assert.deepEqual([...cmd.groupsApart(world)], [g]);
-  // As the tracks and the Outline read it: each event apart when its group is.
-  const flat = cmd.groupsApart(world);
-  const bars = [{ id: war, x0: 0, x1: 800, labelW: 50, track: g }, { id: mali, x0: 600, x1: 608, labelW: 50, track: g, span: [600, 600] as [number, number] }];
-  assert.equal(nest(bars).top.length, 1, 'inside the war while the group nests');
-  assert.equal(nest(bars.map((b) => ({ ...b, apart: flat.has(b.track) }))).top.length, 2, 'on its own lane once the group says so');
-  const held = holders([{ id: war, name: 'War', start: 0, end: 3000, apart: flat.has(g) }, { id: mali, name: 'Mali', start: 2000, end: null, apart: flat.has(g) }]);
-  assert.equal(held.size, 0, 'the List has it beside the war, not under it');
+  // As the List reads it: each event apart when its group is.
+  const flat = cmd.groupsApart(world), held = (apart: boolean) => holders([{ id: war, name: 'War', start: 0, end: 3000, apart }, { id: mali, name: 'Mali', start: 2000, end: null, apart }]);
+  assert.equal(held(false).size, 1, 'the List has it under the war while the group nests');
+  assert.equal(held(flat.has(g)).size, 0, 'and beside it once the group says so');
   world.applyDiffs(invertDiffs(r.diffs));
   assert.equal(cmd.groupsApart(world).size, 0, 'undo brings nesting back');
   cmd.setGroupApart(world, g, true); cmd.deleteEventGroup(world, g);

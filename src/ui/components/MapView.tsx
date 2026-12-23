@@ -411,10 +411,10 @@ export function shownMapView(): { view: View; preview: boolean } | null { return
 export function shotCountryAt(sh: ShotSettings, lon: number, lat: number): string | null {
   const w = store.world, eng = store.engineFor(sh.branch);
   if (!w || !eng) return null;
-  const t = timeAt(sh, store.shotFrame), at = lonLatToVec(lon, lat);
+  const t = timeAt(sh, store.shotFrame), at = lonLatToVec(lon, lat), seen = (layer: string) => store.renderer.ownerShown(eng, store.spaceId, layer, lon, lat);
   const shown = w.all('layer').filter((l) => l.space_id === store.spaceId && l.kind === 'partition' && (sh.layers.length ? sh.layers.includes(l.id) : l.visible)).sort((a, b) => b.sort_order - a.sort_order);
   for (const l of shown) {
-    const id = eng.valueAtPoint(store.spaceId, l.id, at, t);
+    const shows = seen(l.id), id = shows !== undefined ? shows : eng.valueAtPoint(store.spaceId, l.id, at, t);
     if (!id) continue;
     const type = w.get('entity', id)?.type_id;
     return type === 'polity' || type === 'faction' ? id : null;
@@ -446,7 +446,7 @@ export function countryAtPage(pageX: number, pageY: number): string | null {
   if (store.compare.on && store.compare.side) width = Math.max(25, Math.floor((width - SIDE_GAP) / 2));
   if (pageX < r.left || pageX > r.left + width || pageY < r.top || pageY > r.bottom) return null;
   const v = shownView && !shownView.preview && shownView.view.width === width && shownView.view.height === r.height ? shownView.view : makeView(store.camera, width, r.height);
-  const id = ownerAtScreen({ engine: store.engine, world: store.world, spaceId: store.spaceId, layerId: store.layerId, t: store.time, view: v }, pageX - r.left, pageY - r.top);
+  const id = ownerAtScreen({ engine: store.engine, world: store.world, spaceId: store.spaceId, layerId: store.layerId, t: store.time, view: v, seen: (lon, lat) => store.ownerSeen(lon, lat) }, pageX - r.left, pageY - r.top);
   const type = id ? store.world.get('entity', id)?.type_id : undefined;
   return type === 'polity' || type === 'faction' ? id : null;
 }
@@ -2002,7 +2002,7 @@ function TheMap() {
     items.push({ label: 'Reset the camera', run: () => { const now = currentShot(); if (now) store.execute((w) => cmd.updateSequence(w, id, { settings: withStillCamera(now, resetCamera(now)) })); store.set({ presentCamera: null }); }, testId: 'preview-menu-reset' });
     openMenu(e, items, who ? store.world?.get('entity', who)?.name : undefined);
   }
-  const mapAt = (): MapAt => ({ engine: store.engine!, world: store.world!, spaceId: store.spaceId, layerId: store.layerId, t: store.time, view });
+  const mapAt = (): MapAt => ({ engine: store.engine!, world: store.world!, spaceId: store.spaceId, layerId: store.layerId, t: store.time, view, seen: (lon, lat) => store.ownerSeen(lon, lat) });
   /** Several countries chosen (D189): in the lists and on the map; the last of them the one selected. */
   function chooseCountries(ids: string[]): void {
     if (!ids.length) { store.set({ selection: null }); return; }
@@ -2329,7 +2329,7 @@ function TheMap() {
       // (A place clicked before, inside a country: that country is the first of those chosen.)
       const sel = store.selection;
       if (sel?.kind === 'point' && !store.multi) {
-        const first = store.engine!.valueAtPoint(store.spaceId, store.layerId, lonLatToVec(sel.lon, sel.lat), store.time);
+        const first = store.ownerSeen(sel.lon, sel.lat);
         if (first && first !== who && isCountry(first)) store.set({ selection: { kind: 'entity', id: first } });
       }
       store.pick('entity', who, { ctrlKey: true }, []);
@@ -2397,7 +2397,7 @@ function TheMap() {
           if (h) { store.set({ selection: { kind: 'layer', id }, multi: null, drawingId: h.id }); return; }
         }
         const at = screenToLonLat(view, d.startX, d.startY);
-        const owner = at && store.engine && store.layerId ? store.engine.valueAtPoint(store.spaceId, store.layerId, lonLatToVec(at[0], at[1]), store.time) : null;
+        const owner = at ? store.ownerSeen(at[0], at[1]) : null;
         store.set({ selection: owner ? { kind: 'entity', id: owner } : null });
         return;
       }
@@ -2752,7 +2752,7 @@ function TheMap() {
     // as a double-click does on the star map and in the timeline's list.
     if (s.tool === 'select' && store.selection?.kind === 'point' && store.layerId && store.engine) {
       // (A country's land: the country holding it then.)
-      const sel = store.selection, owner = store.engine.valueAtPoint(store.spaceId, store.layerId, lonLatToVec(sel.lon, sel.lat), store.time);
+      const sel = store.selection, owner = store.ownerSeen(sel.lon, sel.lat);
       if (owner && store.world?.get('entity', owner)) store.set({ selection: { kind: 'entity', id: owner } });
     }
     if (s.tool === 'select' && store.selection?.kind === 'entity') { store.openPanel('properties'); store.set({ focusName: store.focusName + 1 }); return; }

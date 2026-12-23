@@ -160,3 +160,26 @@ test('border shifts made again, without push-back, taken away; refused where the
   cmd.paintTerritory(s.world, s.engine, { spaceId: s.space, layerId: s.layer, ring: ring(box(-10, 20, 30, 30)), value: null, snap: 1e-9, mode: { kind: 'new', eventId: peace } });
   assert.throws(() => cmd.generateBorderShifts(s.world, s.engine, { effectId: s.world.all('effect').find((f) => f.event_id === peace)!.id, every: { n: 1, unit: 'month' }, until: Y(1951), pushBack: 0, roughness: 0, seed: 1, snap: 1e-9 }), /one country gains/);
 });
+
+test('a country annexed whole goes step by step too, and comes back whole (D9022)', () => {
+  const s = setup();
+  cmd.deleteEffect(s.world, s.change);
+  const id = cmd.annex(s.world, s.engine, { spaceId: s.space, layerId: s.layer, eventId: s.war, from: s.B, to: s.A }).result;
+  const stale = () => s.engine.conflicts.filter((c) => c.kind === 'stale').length, was = s.world.get('effect', id)!;
+  assert.equal(s.share(Y(1900, 1, 2)), 1); assert.equal(stale(), 0);
+  const r = cmd.generateBorderShifts(s.world, s.engine, { effectId: id, every: { n: 1, unit: 'month' }, until: Y(1901), pushBack: 0.5, roughness: 0.3, seed: 5, snap: 1e-9 });
+  assert.equal(r.result.steps, 12);
+  const shares = [0, 3, 6, 9, 11].map((m) => s.share(Y(1900, m + 1, 15)));
+  for (let k = 1; k < shares.length; k++) assert.ok(shares[k] > shares[k - 1], `more as the year goes (${shares.map((v) => v.toFixed(2)).join(', ')})`);
+  assert.ok(shares[0] < 0.3 && shares[4] < 1);
+  assert.equal(s.share(Y(1899, 12, 31)), 0); assert.equal(s.share(Y(1901, 1, 2)), 1, 'the annexation takes the last of it');
+  assert.equal(stale(), 0, 'nothing is called out of date');
+  // Made again, and taken away: the annexation as it was.
+  cmd.generateBorderShifts(s.world, s.engine, { effectId: id, every: { n: 2, unit: 'month' }, until: Y(1901), pushBack: 0.5, roughness: 0.3, seed: 6, snap: 1e-9 });
+  assert.equal(stale(), 0);
+  cmd.removeBorderShifts(s.world, id);
+  const now = s.world.get('effect', id)!;
+  assert.equal(cmd.generatedShifts(s.world, id).length, 0);
+  assert.deepEqual([now.kind, now.intent, now.resolution, now.basis_hash, now.transition], [was.kind, was.intent, was.resolution, was.basis_hash, was.transition]);
+  assert.equal(s.share(Y(1899, 12, 31)), 0); assert.equal(s.share(Y(1900, 1, 2)), 1);
+});

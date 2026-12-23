@@ -18,8 +18,16 @@ import { borderMovesOf, type BorderMoveSettings } from '../domain/border-setting
 import { givesLand } from '../domain/border-switches.ts';
 import { fmt } from './inputs.tsx';
 import { boxOfName, wordsPlace } from './border-words.ts';
+import type { MapRenderer } from '../render-engine/map-renderer.ts';
+import type { Picture } from './plan/picture.ts';
 
 type Pt = [number, number];
+/** (D9018) The map as it is seen: the flat map's view (its terrain too), or the globe, with who drew the map on it. */
+export type Globe = Picture & { drew(lon: number, lat: number): MapRenderer | null };
+export type Seeing = View | Globe;
+const onGlobe = (v: Seeing): v is Globe => 'drew' in v;
+const pointOf = (v: Seeing, lon: number, lat: number): readonly [number, number] | null => (onGlobe(v) ? v.on([lon, lat]) : lonLatToScreen(v, lon, lat));
+const placeOf = (v: Seeing, x: number, y: number): readonly number[] | null => (onGlobe(v) ? v.at(x, y) : screenToLonLat(v, x, y));
 
 /** A change of land on the map and layer in hand, with when it sets off and arrives. */
 export interface LandChange { id: string; eventId: string; t: Instant; end: Instant }
@@ -97,8 +105,8 @@ function shapeOf(s: AppStore, id: string): Shape | null {
 }
 
 /** A change's outline on screen: x and y of each piece's two ends (NaN where an end is off the map's face). */
-const onScreen = new WeakMap<View, Map<string, Float32Array>>();
-function screenOf(s: AppStore, v: View, id: string): Float32Array | null {
+const onScreen = new WeakMap<Seeing, Map<string, Float32Array>>();
+function screenOf(s: AppStore, v: Seeing, id: string): Float32Array | null {
   const sh = shapeOf(s, id);
   if (!sh) return null;
   let m = onScreen.get(v);
@@ -108,7 +116,7 @@ function screenOf(s: AppStore, v: View, id: string): Float32Array | null {
   if (!px) {
     px = new Float32Array(sh.segs.length);
     for (let i = 0; i < sh.segs.length; i += 2) {
-      const p = lonLatToScreen(v, sh.segs[i], sh.segs[i + 1]);
+      const p = pointOf(v, sh.segs[i], sh.segs[i + 1]);
       px[i] = p ? p[0] : NaN; px[i + 1] = p ? p[1] : NaN;
     }
     m.set(key, px);
@@ -134,26 +142,37 @@ export function bordersClickable(s: AppStore = store): boolean {
 }
 
 /**
+ * (D9018) The change whose front is under a place on the map as it is drawn, whether it moves by the record or because
+ * History plays. On the globe: the one that has come to a place within reach of the pointer and not to another.
+ */
+function frontAt(v: Seeing, p: Pt, s: AppStore): string | null {
+  if (!onGlobe(v)) {
+    const moving = s.renderer.lastMoves.filter((m) => m.layerId === s.layerId && m.line && m.progress < 1);
+    if (!moving.length || typeof document === 'undefined') return null;
+    scratch ??= document.createElement('canvas').getContext('2d');
+    if (!scratch) return null;
+    scratch.lineWidth = 2 * NEAR;
+    // (The fronts are kept as drawn, before the map was turned.)
+    const known = new Set(landChanges(s).map((c) => c.id)), [x, y] = rotatePoint(p[0], p[1], v.cx, v.cy, -v.rotation);
+    return moving.find((m) => known.has(m.effectId) && scratch!.isPointInStroke(m.line!, x, y))?.effectId ?? null;
+  }
+  const come = new Map<string, boolean>();
+  for (let r = 0; r <= NEAR; r += NEAR / 2) for (let k = 0; k < (r ? 12 : 1); k++) {
+    const ll = v.at(p[0] + r * Math.cos((k * Math.PI) / 6), p[1] + r * Math.sin((k * Math.PI) / 6));
+    if (ll) for (const m of v.drew(ll[0], ll[1])?.movesOn(s.layerId, ll[0], ll[1])?.moves ?? []) { if ((come.get(m.effectId) ?? m.there) !== m.there) return m.effectId; come.set(m.effectId, m.there); }
+  }
+  return null;
+}
+
+/**
  * The change whose border is under a place on the map (null: none): the front of a move under way, the outline of
  * the land of a change under way or made on the day shown; with an event chosen, the land of its changes too.
  */
-export function moveAt(v: View, p: Pt, s: AppStore = store): string | null {
+export function moveAt(v: Seeing, p: Pt, s: AppStore = store): string | null {
   if (!bordersClickable(s)) return null;
   const now = movesNow(s);
-  if (!now.length) return null;
-  let best: string | null = null, bestD = NEAR + 0.01;
-  // The front of a move under way, as the picture drew it.
-  const live = new Set(now.filter((m) => m.under).map((m) => m.id));
-  if (live.size && typeof document !== 'undefined') {
-    scratch ??= document.createElement('canvas').getContext('2d');
-    if (scratch) {
-      scratch.lineWidth = 2 * NEAR;
-      for (const mv of s.renderer.lastMoves) {
-        if (mv.layerId !== s.layerId || !mv.line || !live.has(mv.effectId)) continue;
-        if (scratch.isPointInStroke(mv.line, p[0], p[1])) { best = mv.effectId; bestD = NEAR / 2; break; }
-      }
-    }
-  }
+  let best = frontAt(v, p, s), bestD = best ? NEAR / 2 : NEAR + 0.01;
+  if (!now.length) return best;
   for (const m of now) {
     const px = screenOf(s, v, m.id);
     if (!px) continue;
@@ -172,7 +191,7 @@ export function moveAt(v: View, p: Pt, s: AppStore = store): string | null {
   // With an event chosen: the land of each of its changes.
   const mine = now.filter((m) => m.ofEvent);
   if (mine.length) {
-    const ll = screenToLonLat(v, p[0], p[1]), arr = s.world?.arrangements.get(s.spaceId);
+    const ll = placeOf(v, p[0], p[1]), arr = s.world?.arrangements.get(s.spaceId);
     if (ll && arr) {
       let face = -1;
       try { face = arr.locate(lonLatToVec(ll[0], ll[1])); } catch { face = -1; }
@@ -187,17 +206,17 @@ function laterEnd(now: MoveNow[], a: string, b: string): boolean {
 }
 
 /** The pointer moved over History's map with nothing held: the border under it is lit. Says the pointer's shape (null: as it was). */
-export function hoverBorder(v: View, p: Pt): string | null {
+export function hoverBorder(v: Seeing, p: Pt): string | null {
   const id = moveAt(v, p);
   if (id !== store.borderMove.hover) store.set({ borderMove: { ...store.borderMove, hover: id } });
   return id ? 'pointer' : null;
 }
 
 /** A click on History's map: on a border that moves or was just made, its box opens there (true: the click is taken). */
-export function clickBorder(v: View, p: Pt, page: { clientX: number; clientY: number }): boolean {
+export function clickBorder(v: Seeing, p: Pt, page: { clientX: number; clientY: number }): boolean {
   const id = moveAt(v, p);
   if (!id) { if (store.borderMove.box) store.set({ borderMove: { ...store.borderMove, box: null } }); return false; }
-  const ll = screenToLonLat(v, p[0], p[1]);
+  const ll = placeOf(v, p[0], p[1]);
   openMoveBox([id], page.clientX, page.clientY, ll ? [ll[0], ll[1]] : undefined, parcelNear(v, p, id));
   return true;
 }
@@ -206,11 +225,11 @@ export function openMoveBox(ids: string[], x: number, y: number, at?: [number, n
   store.set({ borderMove: { hover: ids[0] ?? null, box: { ids, x, y, ...(at ? { at } : {}), ...(face !== undefined ? { face } : {}) } } });
 }
 /** (D9016) The parcel of a change's land at a place on the map, or nearest to it there (a border is clicked from either side). */
-function parcelNear(v: View, p: Pt, id: string, s: AppStore = store): number | undefined {
+function parcelNear(v: Seeing, p: Pt, id: string, s: AppStore = store): number | undefined {
   const arr = s.world?.arrangements.get(s.spaceId), faces = shapeOf(s, id)?.faces;
   if (!arr || !faces) return undefined;
   for (let r = 0; r <= NEAR + 4; r += 2) for (let k = 0; k < (r ? 12 : 1); k++) {
-    const ll = screenToLonLat(v, p[0] + r * Math.cos((k * Math.PI) / 6), p[1] + r * Math.sin((k * Math.PI) / 6));
+    const ll = placeOf(v, p[0] + r * Math.cos((k * Math.PI) / 6), p[1] + r * Math.sin((k * Math.PI) / 6));
     if (!ll) continue;
     let f = -1;
     try { f = arr.locate(lonLatToVec(ll[0], ll[1])); } catch { continue; }
@@ -234,7 +253,7 @@ function trace(ctx: CanvasRenderingContext2D, px: Float32Array, width: number): 
 }
 
 /** Over History's map: a faint outline round the land of each change of the event chosen; the border under the pointer, or of the box, lit. */
-export function drawBorderMoves(ctx: CanvasRenderingContext2D, v: View, s: AppStore = store): void {
+export function drawBorderMoves(ctx: CanvasRenderingContext2D, v: Seeing, s: AppStore = store): void {
   if (s.pageNow() !== 'history' || s.mode !== 'world' || !s.engine || !s.layerId) return;
   const lit = s.borderMove.box?.ids ?? (s.borderMove.hover ? [s.borderMove.hover] : []);
   const now = eventChosen(s) || lit.length ? movesNow(s) : [];
@@ -266,7 +285,7 @@ export function drawBorderMoves(ctx: CanvasRenderingContext2D, v: View, s: AppSt
     ctx.font = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
     const wd = ctx.measureText(text).width + 14;
     // (D9013) Not over a country's name: beside it.
-    const names = s.renderer.lastLabels.filter((l) => l.drawn !== false && l.w && l.h).map((l) => { const [nx, ny] = rotatePoint(l.x, l.y, v.cx, v.cy, v.rotation); return boxOfName(nx, ny, l.w!, l.h!, (l.angle ?? 0) + v.rotation); });
+    const names = onGlobe(v) ? [] : s.renderer.lastLabels.filter((l) => l.drawn !== false && l.w && l.h).map((l) => { const [nx, ny] = rotatePoint(l.x, l.y, v.cx, v.cy, v.rotation); return boxOfName(nx, ny, l.w!, l.h!, (l.angle ?? 0) + v.rotation); });
     const [x, y] = wordsPlace({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, wd, 22, v.width, v.height, names);
     ctx.fillStyle = 'rgba(28,28,28,0.92)'; ctx.fillRect(x, y, wd, 22);
     ctx.strokeStyle = '#505050'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, wd - 1, 21);
@@ -413,6 +432,7 @@ let seen: Seen[] = [], seenSig = '';
 const watchers = new Set<() => void>();
 /** After each picture of History's map: what its border moves said of themselves (the renderer's `lastMoveNotes`). */
 export function sawMoveNotes(all: readonly Seen[]): void {
+  if (placeWatchers.size) setTimeout(() => { for (const f of placeWatchers) f(); }, 0);
   // (D9006: that a move keeps its run's pace, or is shown in a film's flow, is no note for the user; nor, D9008, that it is given the time to be seen.)
   const notes = all.filter((n) => n.note !== 'pace' && n.note !== 'behind' && n.note !== 'quick');
   const sig = notes.map((n) => `${n.effectId}|${n.note}|${n.by ?? ''}|${n.faces ? `${n.faces.length}.${n.faces[0]}` : ''}`).join(';');
@@ -426,6 +446,11 @@ const watch = (f: () => void) => { watchers.add(f); return () => { watchers.dele
 export function useSeenNotes(): readonly Seen[] {
   return useSyncExternalStore(watch, () => seen);
 }
+
+const placeWatchers = new Set<() => void>();
+const watchPlace = (f: () => void) => { placeWatchers.add(f); return () => { placeWatchers.delete(f); }; };
+/** (D9018) Whose land is seen at a place of the map (null: nobody's), kept up as the map is drawn: it changes as a border passes. */
+export function useOwnerSeen(lon: number, lat: number): string | null { return useSyncExternalStore(watchPlace, () => store.ownerSeen(lon, lat)); }
 
 /** A note of the picture in plain words. */
 export function noteWords(s: AppStore, n: Seen): string {

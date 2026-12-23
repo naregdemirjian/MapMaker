@@ -3,8 +3,6 @@
 import {
   type Instant, type Calendar, toApproxYear, fromApproxYear, gregorian, formatYear, floorTo, instant, add, MS_PER_DAY, DEEP_BEFORE_YEAR, PRESENT_YEAR, formatYearsAgo,
 } from '../../core-time/index.ts';
-import { calendarNow } from '../calendar-now.ts';
-import { uiFont } from '../ui-font.ts';
 
 /** How high the ruler is (pixels). */
 export const RULER = 22;
@@ -154,33 +152,5 @@ export function dateAt(y: number, yearsPerPx: number): Instant {
   return t;
 }
 
-/** The ruler and its lines down to `h` drawn, `w` wide, from the year `start` to `end`. */
 /** The ground of the ruler. */
 export const RULER_GROUND = '#252525';
-export function paintRuler(ctx: CanvasRenderingContext2D, w: number, h: number, start: number, end: number): void {
-  const xOf = (y: number) => ((y - start) / (end - start)) * w, u = chooseUnit((end - start) / w);
-  ctx.fillStyle = RULER_GROUND;
-  ctx.fillRect(0, 0, w, RULER);
-  ctx.font = uiFont();
-  ctx.textBaseline = 'middle';
-  ctx.lineWidth = 1;
-  // (D505, mapstudio-91) Long labels (deep time, a calendar's own eras) are written only where they do not run
-  // into the one before: every second, fourth… tick keeps its name, the others only their mark.
-  const tks = ticks(start, end, u, calendarNow());
-  const widest = tks.reduce((m, tk) => Math.max(m, ctx.measureText(tk.label).width), 0);
-  const gap = tks.length > 1 ? Math.abs(xOf(tks[1].t) - xOf(tks[0].t)) : Infinity;
-  const tStep = tks.length > 1 ? (tks[tks.length - 1].t - tks[0].t) / (tks.length - 1) || 1 : 1;
-  let every = 1;
-  while (every < 64 && gap * every < widest + 14) every *= 2;
-  for (const tk of tks) {
-    const x = xOf(tk.t);
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.beginPath(); ctx.moveTo(x + 0.5, RULER); ctx.lineTo(x + 0.5, h); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-    // (Counted from the year 0, not from the screen's edge, so the names do not hop as the years move by.)
-    const named = every === 1 || Math.round(tk.t / tStep) % every === 0;
-    ctx.beginPath(); ctx.moveTo(x + 0.5, RULER - (named ? 7 : 4)); ctx.lineTo(x + 0.5, RULER); ctx.stroke();
-    ctx.fillStyle = '#b0b0b0';
-    if (named) ctx.fillText(tk.label, x + 4, 10);
-  }
-}

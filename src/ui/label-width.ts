@@ -17,6 +17,8 @@ export function nameWidth(label: string, size: Size = 12, weight: 400 | 600 = 40
   }
   return w;
 }
+/** How wide an event's name is on a timeline: at full size, and small (`key`: a key event's is bolder). */
+export const eventWidths = (name: string, key: boolean): readonly [number, number] => [nameWidth(name, 13, key ? 600 : 400), nameWidth(name, 12, key ? 600 : 400)];
 /** (D576, timeline-63) A name shortened with "…" to fit a room (nothing where not even a letter and "…" fit; nor where fewer than `least` letters would be left). */
 export function fitName(label: string, room: number, size: Size = 12, weight: 400 | 600 = 400, least = 1): string {
   const width = (t: string) => nameWidth(t, size, weight);

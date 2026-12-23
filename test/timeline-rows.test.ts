@@ -1,7 +1,7 @@
 // The Timeline page's rows (D685): what each event shows by the room there is, and that none is out of sight unsaid.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beginsAt, CARDS, cardY, countWidth, laneY, layCards, layNames, layRows, seen, xOf, yearsToFit, type Look, type RowChapter, type RowEvent, type Scale } from '../src/ui/timeline/rows.ts';
+import { beginsAt, CARDS, cardY, countWidth, laneY, layCards, layNames, layRows, seen, tallOf, xOf, yearsToFit, type Look, type RowChapter, type RowEvent, type Scale } from '../src/ui/timeline/rows.ts';
 
 const ev = (id: string, ys: number, more: Partial<RowEvent> = {}): RowEvent => ({ id, ys, ye: ys, w: 90, small: 80, weight: 0, ...more });
 /** `n` events from `a` to `b`, scattered the same way each time. */
@@ -38,6 +38,26 @@ test('a name stands left of its mark where it would run out at the end of the st
   assert.equal(of.get('early')!.left, false);
   assert.equal(of.get('late')!.left, true);
   assert.ok(of.get('late')!.b <= xOf(s, 1098) + 4.01);
+});
+
+test('(D692) a long crowd is counted by stretches, each at its own place', () => {
+  for (const lanes of [2, 3, 5]) {
+    const events = many(600, 1000, 1500), s = scale(1000, 1500, 1200), laid = layNames(events, s, lanes), x = new Map(events.map((e) => [e.id, xOf(s, e.ys)]));
+    assert.ok(laid.counts.length >= 4, `${laid.counts.length} counts in ${lanes} lanes`);
+    for (const c of laid.counts) { const at = c.ids.map((id) => x.get(id)!), long = Math.max(...at) - Math.min(...at); assert.ok(long <= 280, `one count over ${Math.round(long)} pixels in ${lanes} lanes`); }
+    assert.ok(laid.names.length >= lanes * 4, `${laid.names.length} names in ${lanes} lanes`);
+  }
+});
+
+test("(D692) all events in one row, as on History's timeline: its names never lower than the lanes given", () => {
+  const all: RowChapter = { id: 'all', events: many(80, 1000, 1400) };
+  for (const lanes of [0, 1, 3, 7]) for (const [from, to] of [[990, 1410], [1200, 1210], [1500, 1600]]) {
+    const row = layRows([all], { scale: scale(from, to, 1050), from, to, room: tallOf(lanes), low: true, lanes }).rows[0];
+    assert.ok(row.h <= tallOf(lanes), `${lanes} lanes, ${from}`);
+    for (const n of row.names?.names ?? []) if (row.look === 'tight' && !row.gone?.has(n.id)) assert.ok(n.lane < lanes && laneY(row, n.lane) + 8 <= tallOf(lanes));
+    assert.equal(row.look, from === 1500 ? 'away' : lanes ? 'tight' : 'one');
+    if (from === 1500) assert.ok(row.last && !row.next, 'what came last is known');
+  }
 });
 
 test('few events are cards; an event too short to show what is inside it keeps it as its parts', () => {

@@ -16,6 +16,7 @@ import { FillSwatch } from '../components/CountryFill.tsx';
 import { lookedEntity } from '../../domain/group-looks.ts';
 import { fmt } from '../inputs.tsx';
 import { useLand } from '../land.ts';
+import { useOwnerSeen } from '../border-move-ui.ts';
 import { PropGroup } from '../shell/Group.tsx';
 import { HeldBy, NearHere } from './PageParts.tsx';
 
@@ -40,10 +41,12 @@ function GroundHere({ lon, lat }: { lon: number; lat: number }) {
 }
 
 export function PlacePage({ lon, lat }: { lon: number; lat: number }) {
-  const s = useStore(), w = s.world!, land = useLand();
+  const s = useStore(), w = s.world!, land = useLand(), value = useOwnerSeen(lon, lat);
   if (!s.layerId) return null;
-  const p = lonLatToVec(lon, lat), value = s.engine!.valueAtPoint(s.spaceId, s.layerId, p, s.time), face = w.arrangement(s.spaceId).locate(p);
+  const p = lonLatToVec(lon, lat), face = w.arrangement(s.spaceId).locate(p);
   const a = s.engine!.latest(s.spaceId, s.layerId, face, s.time), ev = a ? w.get('event', a.eventId) : null, next = s.engine!.nextChange(s.spaceId, s.layerId, [face], s.time), owner = value ? w.get('entity', value) : null;
+  // (D9018) The land has a new owner by its date, whose border is still on its way here.
+  const coming = !!a && !!ev && a.value !== value;
   const space = w.get('map_space', s.spaceId);
   return (
     <div className="panel" data-testid="point-panel">
@@ -55,7 +58,7 @@ export function PlacePage({ lon, lat }: { lon: number; lat: number }) {
         On {momentText(s.time)}: {owner ? <span className="who-here"><FillSwatch entity={lookedEntity(w, owner)} /> <b>{owner.name}</b></span> : <b>nobody</b>}
       </div>
       <p className="muted" data-testid="point-since">
-        {ev && <>Since {a!.t.day === -Infinity ? 'the starting map' : <>{fmt(a!.t, 'day')} (<button className="link" data-looks="" onClick={() => s.follow({ kind: 'event', id: ev.id })}>{isBaseEvent(ev.id) ? 'a change without an event' : ev.name}</button>)</>}. </>}
+        {coming ? <>{a!.value ? `${w.get('entity', a!.value)?.name ?? '?'}'s` : "Nobody's"} from {fmt(a!.t, 'day')} (<button className="link" data-looks="" onClick={() => s.follow({ kind: 'event', id: ev!.id })}>{isBaseEvent(ev!.id) ? 'a change without an event' : ev!.name}</button>): the border is still on its way here. </> : ev && <>Since {a!.t.day === -Infinity ? 'the starting map' : <>{fmt(a!.t, 'day')} (<button className="link" data-looks="" onClick={() => s.follow({ kind: 'event', id: ev.id })}>{isBaseEvent(ev.id) ? 'a change without an event' : ev.name}</button>)</>}. </>}
         {next ? `Until ${fmt(next, 'day')}.` : 'No later change recorded.'}
       </p>
       <div className="buttons">

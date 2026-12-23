@@ -37,7 +37,7 @@ export function BorderMoveBox() {
       const t = e.target as HTMLElement | null;
       pressed = null;
       if (!t || ref.current?.contains(t) || t.closest('.date-popup, .date-picker, .moving-strip')) return;
-      if (t.closest('[data-testid=map-canvas]')) { pressed = store.borderMove.box; return; }
+      if (t.closest('[data-testid=map-canvas], .globe-box')) { pressed = store.borderMove.box; return; }
       closeMoveBox();
     };
     const up = () => { const was = pressed; pressed = null; if (was) setTimeout(() => { if (store.borderMove.box === was) closeMoveBox(); }, 0); };

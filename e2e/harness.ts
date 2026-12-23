@@ -188,8 +188,8 @@ export class Harness {
   }
 
   /** Opens a page (D234): its studio by the studios bar, and in Presentation the page by its tab. */
-  async goto(p: 'map' | 'history' | 'timeline' | 'looks' | 'shots' | 'export'): Promise<void> {
-    const studio = p === 'shots' || p === 'export' ? 'present' : p;
+  async goto(p: 'map' | 'history' | 'timeline' | 'looks' | 'shots' | 'charts' | 'export'): Promise<void> {
+    const studio = p === 'shots' || p === 'charts' || p === 'export' ? 'present' : p;
     await this.page.getByTestId(`studio-${studio}`).click();
     if (studio === 'present') await this.page.getByTestId(`present-page-${p}`).click();
   }
