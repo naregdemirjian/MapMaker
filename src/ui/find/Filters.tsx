@@ -13,7 +13,7 @@ import type { EventRow } from '../../world-model/schema.ts';
 import { FillSwatch } from '../components/CountryFill.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { calendarNow } from '../calendar-now.ts';
-import { eventsHere } from '../events-here.ts';
+import { allHere } from '../events-here.ts';
 import { canBeInView } from '../in-view.ts';
 import { useEscapeCloses } from '../keys.ts';
 import type { LandLedger } from '../../domain/land-ledger.ts';
@@ -115,7 +115,7 @@ function Under({ part, ask, set, shut, toNear, land, answers }: { part: Part | '
         };
       }
       case 'chapter': {
-        const n = chapterCounts(w, eventsHere()), tree = chapterTree(w);
+        const n = chapterCounts(w, allHere()), tree = chapterTree(w);
         return { find: tree.length > 9 ? 'Which chapter?' : undefined, items: [...tree.map((c): Item => ({ key: c.id, label: c.row.name, mark: dot(c.row.color), end: String(n.get(c.id) ?? 0), on: ask.chapter === c.id, inside: c.depth })), { key: UNSORTED, label: 'In no chapter', mark: dot('transparent'), end: String(n.get(UNSORTED) ?? 0), on: ask.chapter === UNSORTED }], pick: (k) => set({ chapter: ask.chapter === k ? undefined : k }) };
       }
       case 'who': {

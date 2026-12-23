@@ -3,7 +3,7 @@
 // (travellers, trade), a way to look and no home. Here only what is read from them, with no change made
 // (domain/commands.ts makes, moves and deletes them).
 import type { World } from '../world-model/world.ts';
-import { hasDate, isBaseEvent, type EventGroupRow, type EventGroupMemberRow } from '../world-model/schema.ts';
+import { hasDate, isBaseEvent, undated, type EventGroupRow, type EventGroupMemberRow } from '../world-model/schema.ts';
 import { compare, fromStore, type Instant } from '../core-time/index.ts';
 
 /** What a chapter keeps beside its name, colour and place (JSON in event_group.settings); nothing is set until the user sets it. */
@@ -130,11 +130,11 @@ export function chapterSpan(world: World, id: string, events: Iterable<{ id: str
 }
 
 /** What a chapter holds: how many events, and from when to when (`own`: years set by hand). */
-export interface ChapterFacts { count: number; from: Instant | null; to: Instant | null; own: boolean }
+export interface ChapterFacts { count: number; /** (D689) How many of them have no date yet. */ waits: number; from: Instant | null; to: Instant | null; own: boolean }
 /** Every chapter's and theme's facts at once (`UNSORTED`: of those that wait), as `chapterCounts` and `chapterSpan` give them one by one. */
 export function chapterFacts(world: World, events: Iterable<{ id: string; start_day: number; start_ms: number; end_day: number | null; end_ms: number | null }>): Map<string, ChapterFacts> {
   const x = index(world), out = new Map<string, ChapterFacts>();
-  const of = (id: string): ChapterFacts => { let f = out.get(id); if (!f) out.set(id, (f = { count: 0, from: null, to: null, own: false })); return f; };
+  const of = (id: string): ChapterFacts => { let f = out.get(id); if (!f) out.set(id, (f = { count: 0, waits: 0, from: null, to: null, own: false })); return f; };
   for (const e of events) {
     if (isBaseEvent(e.id)) continue;
     const in_ = new Set<string>(x.home.has(e.id) ? [] : [UNSORTED]);
@@ -143,6 +143,7 @@ export function chapterFacts(world: World, events: Iterable<{ id: string; start_
     for (const g of in_) {
       const f = of(g);
       f.count++;
+      if (undated(e)) f.waits++;
       if (a && (!f.from || compare(a, f.from) < 0)) f.from = a;
       if (b && (!f.to || compare(b, f.to) > 0)) f.to = b;
     }

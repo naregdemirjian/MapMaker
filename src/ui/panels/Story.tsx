@@ -5,7 +5,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type MouseEvent, type MutableRefObject } from 'react';
 import { useStore, store, type MenuItem } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
-import type { EventRow } from '../../world-model/schema.ts';
+import { undated, type EventRow } from '../../world-model/schema.ts';
 import { chapterNode, chapterPath, chapterTree, chaptersOfEvent, homeChapter, isTheme, UNSORTED } from '../../domain/chapters.ts';
 import { chapterProgress, drawnTest, progressSays, statusOf, statusStamp } from '../../domain/status.ts';
 import { StatusMark } from '../status.tsx';
@@ -18,7 +18,7 @@ import { chapterMenu, newChapterAsked, placeByChapter, putByChapter } from '../c
 import { calendarNow } from '../calendar-now.ts';
 import { eventVisible, hiddenByHand } from '../components/EventGroups.tsx';
 import { eventMenu, openMenu } from '../components/ContextMenu.tsx';
-import { eventsHere } from '../events-here.ts';
+import { allHere, eventsHere } from '../events-here.ts';
 import { showOnMap } from '../go-there.ts';
 import { dateInView, showInShot } from '../shot-actions.ts';
 import { canBeInView, useInView } from '../in-view.ts';
@@ -81,6 +81,7 @@ function menuOf(id: string): MenuItem[] {
 /** An event's date where it stands: the year in a long chapter, the month in one of some years, the day in one. */
 function dateIn(e: EventRow, say: 'year' | 'month' | 'day'): string {
   const t = fromStore(e.start_day, e.start_ms);
+  if (undated(e)) return fmt(t);
   if (say === 'year' || e.precision === 'year') return fmt(t, 'year');
   const cal = calendarNow(), year = cal.format(t, 'year');
   // (Deep time has no months.)
@@ -92,7 +93,7 @@ function dateIn(e: EventRow, say: 'year' | 'month' | 'day'): string {
 function ChapterRow({ r, acts }: { r: Extract<StoryRow, { kind: 'chapter' }>; acts: MutableRefObject<Acts> }) {
   const s = store, unsorted = r.id === UNSORTED, shown = isShown(r.id), inIt = chapterNow() === r.id, chosen = s.selection?.kind === 'chapter' && s.selection.id === r.id;
   const f = r.facts, years = f?.from && f.to ? sayYears(f.from, f.to, calendarNow()) : '', now = !!f?.from && !!f.to && compare(acts.current.at, f.from) >= 0 && compare(acts.current.at, f.to) <= 0;
-  const what = r.theme ? 'theme' : 'chapter', far = progressSays(chapterProgress(s.world!, eventsHere(), s.branch).get(r.id)), over = acts.current.over?.key === r.key ? ` drop-${acts.current.over.where}` : '';
+  const what = r.theme ? 'theme' : 'chapter', far = progressSays(chapterProgress(s.world!, allHere(), s.branch).get(r.id)), over = acts.current.over?.key === r.key ? ` drop-${acts.current.over.where}` : '';
   // (Chosen with a click, and opened; the open one clicked again folds. Unsorted has no page of its own: it only folds.)
   const press = (ev: MouseEvent) => {
     if (ev.detail > 1) return;
@@ -111,7 +112,7 @@ function ChapterRow({ r, acts }: { r: Extract<StoryRow, { kind: 'chapter' }>; ac
   };
   return (
     <div {...asRow} onKeyDown={key} className={`row one-line story-row chapter-row${chosen ? ' sel' : ''}${inIt ? ' drawing' : ''}${shown ? '' : ' off'}${over}`} style={inset(r.depth)} data-testid={unsorted ? 'gp-row-ungrouped' : `gp-row-${r.name}`} data-chapter={r.id} aria-expanded={r.open}
-      title={`${r.name}: ${r.count} ${r.count === 1 ? 'event' : 'events'}${years ? `, ${sayWhen(f!.from!, f!.to!, calendarNow())}` : ''}${far.length ? `; ${far.join(', ')}` : ''}${shown ? '' : '. Hidden on the timeline'}. ${inIt ? `You are in this ${unsorted ? 'list' : what}` : `A double-click goes into it`}`}
+      title={`${r.name}: ${r.count} ${r.count === 1 ? 'event' : 'events'}${years ? `, ${sayWhen(f!.from!, f!.to!, calendarNow())}` : ''}${f?.waits ? `; ${f.waits} with no date yet` : ''}${far.length ? `; ${far.join(', ')}` : ''}${shown ? '' : '. Hidden on the timeline'}. ${inIt ? `You are in this ${unsorted ? 'list' : what}` : `A double-click goes into it`}`}
       onClick={press} onDoubleClick={() => { acts.current.fold(r.id, true); enterChapter(r.id); }}
       onContextMenu={(ev) => openMenu(ev, menuOf(r.id), r.name)}
       draggable={!unsorted} onDragStart={(ev) => { if (unsorted) return; carried = { chapter: r.id }; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', r.name); }}>
@@ -131,8 +132,8 @@ function ChapterRow({ r, acts }: { r: Extract<StoryRow, { kind: 'chapter' }>; ac
 }
 
 function EventLine({ r, year, date, acts, chosen, drawn, problems }: { r: Extract<StoryRow, { kind: 'event' }>; year: string | null; date: string; acts: MutableRefObject<Acts>; chosen: boolean; drawn: boolean; problems: string[] | undefined }) {
-  const s = store, w = s.world!, e = r.ev, c = typeColor(w, e.type_id), off = !!e.variant_group && !e.variant_active, type = w.get('event_type', e.type_id)?.name ?? e.type_id, said = statusOf(w, 'event', e.id);
-  const pick = (ev: MouseEvent) => { acts.current.settle(e.id); s.pick('event', e.id, ev, acts.current.order); if (!ev.ctrlKey && !ev.metaKey && !ev.shiftKey) { const t = fromStore(e.start_day, e.start_ms); if (s.mode === 'present') showInShot(t, e.name); else s.setTime(t); } };
+  const s = store, w = s.world!, e = r.ev, c = typeColor(w, e.type_id), off = !!e.variant_group && !e.variant_active, type = w.get('event_type', e.type_id)?.name ?? e.type_id, said = statusOf(w, 'event', e.id), waits = undated(e);
+  const pick = (ev: MouseEvent) => { acts.current.settle(e.id); s.pick('event', e.id, ev, acts.current.order); if (!waits && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey) { const t = fromStore(e.start_day, e.start_ms); if (s.mode === 'present') showInShot(t, e.name); else s.setTime(t); } };
   const elsewhere = r.away ? w.get('event_group', homeChapter(w, e.id) ?? '')?.name : null;
   return (
     <div {...asRow} className={`row one-line story-row event-row${chosen ? ' sel' : ''}${off ? ' dim' : ''}`} style={inset(r.depth)} data-testid={`event-row-${e.name}`} data-drop={`event:${e.id}`}
@@ -145,7 +146,7 @@ function EventLine({ r, year, date, acts, chosen, drawn, problems }: { r: Extrac
       draggable={r.chapter !== null} onDragStart={(ev) => { const cur = s.chosen('event'); carried = { events: cur.includes(e.id) ? cur : [e.id] }; ev.dataTransfer.effectAllowed = 'copyMove'; ev.dataTransfer.setData('text/plain', e.name); }}>
       {year !== null && <span className="date" title={fmt(fromStore(e.start_day, e.start_ms), e.precision === 'year' ? 'year' : 'day')}>{date}</span>}
       {/* (Its type's colour: filled where something is drawn in it, else only its outline.) */}
-      <span className={`swatch event-mark${drawn ? '' : ' undrawn'}`} style={c ? { color: c } : undefined} title={`${type}${said === 'none' ? ': nothing to draw' : drawn ? '' : ': nothing drawn yet'}`} data-testid={`event-type-swatch-${e.name}`} />
+      <span className={`swatch event-mark${waits ? ' waits' : drawn ? '' : ' undrawn'}`} style={c ? { color: c } : undefined} title={`${type}${waits ? ': no date yet' : said === 'none' ? ': nothing to draw' : drawn ? '' : ': nothing drawn yet'}`} data-testid={`event-type-swatch-${e.name}`} />
       <span className="row-name" title={e.name}>{e.name}{off ? <span className="muted"> (inactive)</span> : null}</span>
       {elsewhere && <span className="story-also" title={`From “${elsewhere}”, shown here too`}><Icon name="link" size={12} /></span>}
       {/* (D580, feedback-21) A History Health problem marked on its row. */}
@@ -229,7 +230,7 @@ export function StoryPanel() {
   const s = useStore(), w = s.world!, page = s.pageNow();
   // (On the Looks page things are designed, in Presentation shown: neither makes events.)
   const make = s.mode === 'world' && page !== 'looks', timeBar = page === 'history' && s.panelOpen('timebar');
-  const tree = chapterTree(w), events = eventsHere(), by = tree.length ? s.storyBy : 'date', filter = s.listFilters.events ?? '', find = filter.trim();
+  const tree = chapterTree(w), events = allHere(), dated = eventsHere(), by = tree.length ? s.storyBy : 'date', filter = s.listFilters.events ?? '', find = filter.trim();
   const now = chapterNow(), at = dateInView(), chosen = s.selection?.kind === 'event' || s.selection?.kind === 'chapter' || s.selection?.kind === 'period' ? s.selection : null, chosenKey = chosen ? `${chosen.kind}:${chosen.id}` : '';
 
   // Which chapters are open: those opened by hand (kept with the project), and by itself the way to what is chosen
@@ -264,9 +265,10 @@ export function StoryPanel() {
     const drawn = s.storyUndrawn ? drawnTest(w) : null, year = (e: EventRow) => fmt(fromStore(e.start_day, e.start_ms), 'year');
     // (scale-25, D587) A small heading over each year's events (each decade's in a story of more than 300 years); the
     // rows under a year's heading give only the day and the month.
-    const first = events.length ? year(events[0]) : '', last = events.length ? year(events[events.length - 1]) : '', decades = /^\d+$/.test(first) && /^\d+$/.test(last) && Number(last) - Number(first) > 300;
-    const headOf = (e: EventRow) => (decades ? `${Math.floor(Number(year(e)) / 10) * 10}s` : year(e));
+    const first = dated.length ? year(dated[0]) : '', last = dated.length ? year(dated[dated.length - 1]) : '', decades = /^\d+$/.test(first) && /^\d+$/.test(last) && Number(last) - Number(first) > 300;
+    const headOf = (e: EventRow) => (undated(e) ? 'No date yet' : decades ? `${Math.floor(Number(year(e)) / 10) * 10}s` : year(e));
     const dateOf = (e: EventRow) => {
+      if (undated(e)) return '';
       const t = fromStore(e.start_day, e.start_ms), y = year(e);
       if (decades) return fmt(t, e.precision === 'year' ? 'year' : 'day');
       if (e.precision === 'year') return '';
@@ -344,7 +346,7 @@ export function StoryPanel() {
   const setFilter = (v: string) => s.set({ listFilters: { ...s.listFilters, events: v } });
   const hidden = s.eventFilter ? events.reduce((n, e) => n + (hiddenByHand(w, e.id) ? 1 : 0), 0) : 0;
   // How many, from when to when: of the whole story, or by date of the chapter gone into.
-  const mine = by === 'date' && now ? events.filter((e) => eventVisible(w, e.id)) : events, ends = mine.length ? [fromStore(mine[0].start_day, mine[0].start_ms), fromStore(mine[mine.length - 1].start_day, mine[mine.length - 1].start_ms)] as const : null;
+  const mine = by === 'date' && now ? events.filter((e) => eventVisible(w, e.id)) : events, timed = mine === events ? dated : mine.filter((e) => !undated(e)), waiting = mine.length - timed.length, ends = timed.length ? [fromStore(timed[0].start_day, timed[0].start_ms), fromStore(timed[timed.length - 1].start_day, timed[timed.length - 1].start_ms)] as const : null;
   const many = `${find || s.storyUndrawn || around ? `${r.found.toLocaleString()} of ` : ''}${mine.length.toLocaleString()} ${mine.length === 1 ? 'event' : 'events'}`, years = ends ? sayYears(ends[0], ends[1], calendarNow()) : '';
   const newEvent = () => s.set({ dialog: 'new-event' });
   const menu = (): MenuItem[] => [
@@ -373,7 +375,7 @@ export function StoryPanel() {
         <button className="small icon-only" onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); openMenu({ clientX: b.left, clientY: b.bottom + 2, preventDefault: () => {} }, menu(), 'The story'); }} aria-haspopup="menu" title="How the story is listed, and more" aria-label="How the story is listed, and more" data-testid="events-more"><Icon name="down" size={12} /></button>
       </div>
       <div className="story-head">
-        <span className="muted cut story-count" title={ends ? `${many}, ${sayWhen(ends[0], ends[1], calendarNow())}` : undefined} data-testid="story-count">{mine.length > 0 && <><span>{many}</span>{!find && !s.storyUndrawn && !around && <span>{` · ${years}`}</span>}</>}</span>
+        <span className="muted cut story-count" title={ends || waiting ? [`${many}${ends ? `, ${sayWhen(ends[0], ends[1], calendarNow())}` : ''}`, waiting > 0 && `${waiting} with no date yet`].filter(Boolean).join('; ') : undefined} data-testid="story-count">{mine.length > 0 && <><span>{many}</span>{!find && !s.storyUndrawn && !around && years && <span>{` · ${years}`}</span>}</>}</span>
         {make && <button className="small plan-hide" onClick={() => void newChapterAsked()} title={now && now !== UNSORTED ? `A new chapter inside “${chapterName(now)}”` : 'A new chapter: a war, a reign, a century'} data-testid="gp-new-create">+ Chapter</button>}
         {/* (D538, history-123) In History the Time bar has "+ Event". */}
         {make && !timeBar && <button className="small plan-hide" onClick={newEvent} title={keyWords('A new event at the date being viewed (Ctrl+E)')} data-testid="add-events">+ Event</button>}

@@ -2903,6 +2903,8 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .swatch.event-mark { width: 8px; height: 8px; border: none; border-radius: 0; color: var(--muted); background: currentColor; box-shadow: none; }
 .swatch.period-mark { width: 12px; height: 4px; border: none; border-radius: 0; box-shadow: none; }
 .swatch.event-mark.undrawn { background: none; box-shadow: inset 0 0 0 1px currentColor; }
+/* (D689) With no date yet. */
+.swatch.event-mark.waits { border: 1px dashed currentColor; background: none; }
 .events-now-line { position: absolute; right: 8px; height: 2px; transform: translateY(-1px); background: var(--now); pointer-events: none; }
 /* (D674) A part of the Cast or the Maps list folds by its name. */
 .list-head button.list-title { display: flex; align-items: center; gap: 4px; min-height: 24px; margin: 0 0 0 -8px; padding: 0 4px; border: none; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; }

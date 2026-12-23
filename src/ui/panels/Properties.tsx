@@ -67,7 +67,7 @@ import { fmt, DateField, NumberField } from '../inputs.tsx';
 import { eventFacts, shotsAcross } from '../../domain/event-table.ts';
 import { drawnTest } from '../../domain/status.ts';
 import { KeyEventButton, StatusButton } from '../status.tsx';
-import { eventsHere, listedHere } from '../events-here.ts';
+import { allHere, eventsHere } from '../events-here.ts';
 import { flowsOf, eventsWith, whoIsIn } from '../../domain/thing-history.ts';
 import { landAt, spellsOf, type LandChange, type LandLedger, type LandLine } from '../../domain/land-ledger.ts';
 import { landUnit, useLand } from '../land.ts';
@@ -502,19 +502,19 @@ function MapPanel() {
 function StorySummary() {
   const s = useStore(), w = s.world!;
   const facts = eventFacts(w);
-  const evs = w.all('event').filter((ev) => !isBaseEvent(ev.id) && listedHere(ev));
-  if (!evs.length) return <p className="muted" data-testid="story-summary">No events yet: double-click empty time on the timeline for one.</p>;
-  let first = fromStore(evs[0].start_day, evs[0].start_ms), last = first;
+  const all = allHere(), evs = eventsHere(), waits = all.length - evs.length;
+  if (!all.length) return <p className="muted" data-testid="story-summary">No events yet: double-click empty time on the timeline for one.</p>;
+  let first = evs.length ? fromStore(evs[0].start_day, evs[0].start_ms) : null, last = first;
   for (const ev of evs) {
     const a = fromStore(ev.start_day, ev.start_ms), b = ev.end_day !== null ? fromStore(ev.end_day, ev.end_ms ?? 0) : a;
-    if (compare(a, first) < 0) first = a;
-    if (compare(b, last) > 0) last = b;
+    if (compare(a, first!) < 0) first = a;
+    if (compare(b, last!) > 0) last = b;
   }
-  const toDraw = evs.filter((ev) => !facts.has(ev.id)).length, groups = w.all('event_group').length;
+  const toDraw = all.filter((ev) => !facts.has(ev.id)).length, groups = w.all('event_group').length;
   return (
     <div className="story-summary" data-testid="story-summary">
-      <div>{fmt(first, 'year')} to {fmt(last, 'year')}</div>
-      <div>{evs.length.toLocaleString('en')} {evs.length === 1 ? 'event' : 'events'}{toDraw ? `, ${toDraw.toLocaleString('en')} still to draw` : ''}</div>
+      {first && last && <div>{fmt(first, 'year')} to {fmt(last, 'year')}</div>}
+      <div>{all.length.toLocaleString('en')} {all.length === 1 ? 'event' : 'events'}{waits ? `, ${waits.toLocaleString('en')} with no date yet` : ''}{toDraw ? `, ${toDraw.toLocaleString('en')} still to draw` : ''}</div>
       {groups > 0 && <div>{groups} {groups === 1 ? 'chapter' : 'chapters'}</div>}
     </div>
   );
@@ -721,7 +721,7 @@ function EntityPanel({ id }: { id: string }) {
   const timed = rows.filter((r) => r.time).map((r) => r.time!);
   const kindName = political ? (e.type_id === 'faction' ? 'faction' : 'country') : e.type_id === 'settlement' ? 'city' : e.type_id === 'character' ? 'character' : e.type_id === 'unit' ? 'unit' : 'one';
   // (D678) What it is and when, then its events by chapter, and who else is in them.
-  const years = area || !line ? landYears(line) : '', events = eventsWith(w, land, eventsHere(), id), others = whoIsIn(w, land, events, id), flows = line ? flowsOf(line) : null;
+  const years = area || !line ? landYears(line) : '', events = eventsWith(w, land, allHere(), id), others = whoIsIn(w, land, events, id), flows = line ? flowsOf(line) : null;
   const itsEvents = (events.length > 0 || onTimeline) && <PropGroup id="entity:events" title={`Its events${events.length ? ` (${events.length})` : ''}`}><EventsByChapter key={id} events={events} id={id} /></PropGroup>;
   const at = placeLike ? s.engine!.charactersAt(s.spaceId, s.time).find((c) => c.entity === id) ?? s.engine!.characterTrack(s.spaceId, id)[0] : undefined;
   return (

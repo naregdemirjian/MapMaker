@@ -21,7 +21,7 @@ import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { FillSwatch } from '../components/CountryFill.tsx';
 import { timesOf } from '../diary.ts';
 import { boxOf } from '../event-places.ts';
-import { eventsHere } from '../events-here.ts';
+import { allHere } from '../events-here.ts';
 import { landNow, landUnit } from '../land.ts';
 import { MapPicture, type PictureOf } from '../map-pictures.tsx';
 import { cameraFor, chapterEvents, coverOf, eventsFrame, landFrame, nearAngle, roundEvent } from '../page-facts.ts';
@@ -104,7 +104,7 @@ function whatOf(f: Found): string {
       const p = placeOf(f.id), holder = f.as === 'city' ? citiesInCountries(s).get(f.id) : undefined;
       return [f.as === 'city' ? 'City' : f.as === 'person' ? 'Person' : w.get('entity', f.id)?.type_id === 'unit' ? 'Military unit' : 'Other', holder && w.get('entity', holder)?.name, p ? (p.t && dated(p.t) ? `from ${cal.format(p.t, 'year')}` : '') : 'not on this map'].filter(Boolean).join(' · ');
     }
-    case 'chapter': { const n = chapterCounts(w, eventsHere()).get(f.id) ?? 0, theme = w.get('event_group', f.id)?.kind === 'theme'; return [theme ? 'Theme' : 'Chapter', years(f.start, f.end), `${n} ${n === 1 ? 'event' : 'events'}`].filter(Boolean).join(' · '); }
+    case 'chapter': { const n = chapterCounts(w, allHere()).get(f.id) ?? 0, theme = w.get('event_group', f.id)?.kind === 'theme'; return [theme ? 'Theme' : 'Chapter', years(f.start, f.end), `${n} ${n === 1 ? 'event' : 'events'}`].filter(Boolean).join(' · '); }
     case 'period': { const p = period(w, f.id); return p ? ['Period', p.name && periodWhen(p, cal), p.row && rowName(periodRows(w).find((r) => r.id === p.row))].filter(Boolean).join(' · ') : ''; }
     // (shell-90: in plain words, "A point in “Battles and sieges”".)
     case 'feature': { const l = w.get('layer', w.get('feature', f.id)?.layer_id ?? ''); return `${LAYER[l?.kind ?? ''] ?? 'A point'} in “${l?.name ?? 'a layer'}”${l && l.space_id !== s.spaceId ? ` · on ${w.get('map_space', l.space_id)?.name ?? 'another map'}` : ''}`; }

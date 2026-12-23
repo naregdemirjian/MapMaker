@@ -76,8 +76,9 @@ export function valueOf(by: string): ((x: Item) => string | number) | undefined 
   const w = store.world!, facts = eventFacts(w), changes = (id: string) => (facts.get(id)?.changes ?? []).reduce((n, [, m]) => n + m, 0);
   switch (by) {
     case 'name': return (x) => x.name;
-    case 'end': return (x) => x.ye;
-    case 'lasts': return (x) => x.ye - x.ys;
+    // (One with no date yet has neither.)
+    case 'end': return (x) => (x.waits ? '' : x.ye);
+    case 'lasts': return (x) => (x.waits ? '' : x.ye - x.ys);
     // (Those still to draw first.)
     case 'drawn': return (x) => (facts.has(x.id) ? x.land || changes(x.id) : statusOf(w, 'event', x.id) === 'none' ? 0 : -1);
     case 'changes': return (x) => changes(x.id);

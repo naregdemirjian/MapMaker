@@ -1,7 +1,7 @@
 // The Story list's rows (D656, D674), worked out without drawing any: the story as a table of contents (each chapter, those
 // inside it, its events under it; the themes; what waits unsorted), or every event by its date under the year's heading.
 import type { World } from '../world-model/world.ts';
-import type { EventRow } from '../world-model/schema.ts';
+import { undated, type EventRow } from '../world-model/schema.ts';
 import { compare, fromStore, type Instant } from '../core-time/index.ts';
 import type { Period, PeriodRow } from '../domain/periods.ts';
 import { chapterFacts, chapterNode, chapterTree, chaptersOfEvent, homeChapter, UNSORTED, type ChapterFacts, type ChapterNode } from '../domain/chapters.ts';
@@ -16,12 +16,12 @@ export type StoryRow =
   | { kind: 'periods'; key: string; open: boolean; count: number; depth: number }
   | { kind: 'lane'; key: string; row: PeriodRow; depth: number }
   | { kind: 'period'; key: string; p: Period; off: boolean; depth: number };
-/** Events in the order of time, each at its row: the date viewed is a line among them. */
+/** Events in the order of time, each at its row: the date viewed is a line among them (those with no date yet stand under them, in no run). */
 export interface StoryRun { events: EventRow[]; at: number[]; /** The end of the chapter they are of: past it there is no line (null: always one). */ until: Instant | null }
 export interface StoryRows { rows: StoryRow[]; runs: StoryRun[]; /** The events listed, each once, in their order. */ order: string[]; /** How many answer what is asked for, also in chapters that are folded. */ found: number }
 
 export interface StoryAsk {
-  /** The events of the timeline viewed, in the order of time. */
+  /** The events of the timeline viewed, in the order of time, those with no date yet (D689) after them. */
   events: EventRow[];
   by: 'chapter' | 'date';
   open: (chapter: string) => boolean;
@@ -54,6 +54,7 @@ function periodPart(rows: StoryRow[], o: StoryAsk): void {
 
 export function storyRows(w: World, o: StoryAsk): StoryRows {
   const rows: StoryRow[] = [], runs: StoryRun[] = [];
+  const run = (events: EventRow[], at: number[], until: Instant | null) => { let n = events.length; while (n && undated(events[n - 1])) n--; if (n) runs.push(n === events.length ? { events, at, until } : { events: events.slice(0, n), at: at.slice(0, n), until }); };
   const wanted = (e: EventRow) => (!o.wants || o.wants(e.id)) && (!o.finds || o.finds(e.name));
   if (o.by === 'date') {
     const events = o.events.filter((e) => wanted(e) && o.shows(e.id)), at: number[] = [];
@@ -64,7 +65,7 @@ export function storyRows(w: World, o: StoryAsk): StoryRows {
       at.push(rows.length);
       rows.push({ kind: 'event', key: e.id, ev: e, chapter: null, depth: 0, away: false, say: 'day' });
     }
-    if (events.length) runs.push({ events, at, until: null });
+    run(events, at, null);
     periodPart(rows, o);
     return { rows, runs, order: events.map((e) => e.id), found: events.length };
   }
@@ -84,7 +85,7 @@ export function storyRows(w: World, o: StoryAsk): StoryRows {
     if (!events.length) return;
     // (Said as exactly as the stretch asks for: the year in a century, the month in some years, the day in one.)
     const days = f?.from && f.to ? f.to.day - f.from.day : 0, say = days > 12 * 366 ? 'year' : days > 366 ? 'month' : 'day';
-    runs.push({ events, at: events.map((_, i) => rows.length + i), until: f?.to ?? null });
+    run(events, events.map((_, i) => rows.length + i), f?.to ?? null);
     for (const e of events) {
       rows.push({ kind: 'event', key: `${id}/${e.id}`, ev: e, chapter: id, depth, away: !theme && id !== UNSORTED && homeChapter(w, e.id) !== id, say });
       order.add(e.id);

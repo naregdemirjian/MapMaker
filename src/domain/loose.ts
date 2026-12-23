@@ -1,10 +1,10 @@
 // Loose ends (D656, D681): what looks left over in a project, found by the app and only ever shown where it is asked for:
-// events with nothing drawn (those that may want land apart from those that perhaps need none), events in no chapter, cities
+// events with no date yet, events with nothing drawn (those that may want land apart from those that perhaps need none), events in no chapter, cities
 // and people never put on a map, countries of one colour that cannot be told apart. Each can be left as it is, one by one or a
 // whole kind of them, and is then not shown again. What is left so is kept with the project (the row `aside` of `meta`).
 import { compare, type Instant } from '../core-time/index.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
-import { isBaseEvent, type EventRow } from '../world-model/schema.ts';
+import { isBaseEvent, undated, type EventRow } from '../world-model/schema.ts';
 import { isStarMap } from '../world-model/star-map.ts';
 import type { World } from '../world-model/world.ts';
 import { chapterTree, homeChapter } from './chapters.ts';
@@ -16,15 +16,17 @@ import { drawnTest, landLikely } from './status.ts';
 
 /** One loose end: the thing it is about (of countries of one colour: one of them, and the others). */
 export interface LooseEnd { kind: LooseKind; key: string; on: FoundKind; id: string; with?: string }
-export const LOOSE_KINDS: readonly LooseKind[] = ['land', 'noland', 'nochapter', 'noplace', 'colour'];
+export const LOOSE_KINDS: readonly LooseKind[] = ['nodate', 'land', 'noland', 'nochapter', 'noplace', 'colour'];
 
 /** All loose ends of a project, on the timeline and the map viewed; those left as they are among them (see `asideNow`). */
 export function looseEnds(w: World, events: readonly EventRow[], land: LandLedger | null, arr: Arrangement | null): Record<LooseKind, LooseEnd[]> {
-  const out: Record<LooseKind, LooseEnd[]> = { land: [], noland: [], nochapter: [], noplace: [], colour: [] };
+  const out: Record<LooseKind, LooseEnd[]> = { nodate: [], land: [], noland: [], nochapter: [], noplace: [], colour: [] };
   const drawn = drawnTest(w), likely = landLikely(w), chapters = chapterTree(w).some((n) => !n.theme);
   for (const e of events) {
     if (isBaseEvent(e.id)) continue;
-    if (!drawn(e.id)) { const kind = likely(e) ? 'land' : 'noland'; out[kind].push({ kind, key: `${kind}:${e.id}`, on: 'event', id: e.id }); }
+    // (D689: one without a date can have nothing drawn into it before it has one.)
+    if (undated(e)) out.nodate.push({ kind: 'nodate', key: `nodate:${e.id}`, on: 'event', id: e.id });
+    else if (!drawn(e.id)) { const kind = likely(e) ? 'land' : 'noland'; out[kind].push({ kind, key: `${kind}:${e.id}`, on: 'event', id: e.id }); }
     if (chapters && !homeChapter(w, e.id)) out.nochapter.push({ kind: 'nochapter', key: `nochapter:${e.id}`, on: 'event', id: e.id });
   }
   // (On a map of stars nobody is placed; a project with no other map has no place to give.)

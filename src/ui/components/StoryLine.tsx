@@ -4,7 +4,7 @@ import { toApproxYear, fromApproxYear, fromStore, instant, compare, MS_PER_DAY, 
 import { calendarNow } from '../calendar-now.ts';
 import { listedHere } from '../events-here.ts';
 import { branchTree, branchStart } from '../../temporal-engine/branches.ts';
-import { MAIN_BRANCH, isBaseEvent } from '../../world-model/schema.ts';
+import { MAIN_BRANCH, isBaseEvent, undated } from '../../world-model/schema.ts';
 import * as cmd from '../../domain/commands.ts';
 import { eventFilterSet, sortedGroups } from './EventGroups.tsx';
 import { filterKey } from '../chapter.ts';
@@ -403,7 +403,7 @@ export function StoryLine() {
     const brSpans = new Map<string, SLSpan>(), dashed = new Set<string>();
     for (const b of brTree) if (b.row) { const l = brLine(b.id); brSpans.set(l, { t0: toApproxYear(branchStart(b.row)), t1: null, from: brKnown.has(b.row.parent_id) ? brLine(b.row.parent_id) : brLine(MAIN_BRANCH) }); dashed.add(l); }
     for (const e of world.all('event')) {
-      if (!(byBranches ? !isBaseEvent(e.id) : listedHere(e)) || !cmd.eventShown(world, e.id, filter) || sectionEvents.has(e.id)) continue;
+      if (!(byBranches ? !isBaseEvent(e.id) && !undated(e) : listedHere(e)) || !cmd.eventShown(world, e.id, filter) || sectionEvents.has(e.id)) continue;
       const look = settings.looks[e.id] ?? {};
       if (look.hidden) continue;
       if (e.variant_group && !e.variant_active) { if (settings.variants === 'hide') continue; inactive.add(e.id); }

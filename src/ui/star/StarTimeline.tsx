@@ -3,7 +3,7 @@ import { useStore, store } from '../store.ts';
 import {
   type Instant, toApproxYear, fromApproxYear, gregorian, formatYear, floorTo, instant, add, compare, fromStore, MS_PER_DAY,
 } from '../../core-time/index.ts';
-import { BASE_EVENT_ID } from '../../world-model/schema.ts';
+import { BASE_EVENT_ID, undated } from '../../world-model/schema.ts';
 import * as cmd from '../../domain/commands.ts';
 import { GroupFilter, eventFilterSet } from '../components/EventGroups.tsx';
 import { starMapSettings, lonLatToPlane } from '../../world-model/star-map.ts';
@@ -267,7 +267,7 @@ export function Timeline() {
     lanesTop.current = top;
     // event bars in lanes
     const filter = eventFilterSet();
-    const events = s.world.all('event').filter((e) => e.id !== BASE_EVENT_ID && cmd.eventShown(s.world!, e.id, filter)).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
+    const events = s.world.all('event').filter((e) => e.id !== BASE_EVENT_ID && !undated(e) && cmd.eventShown(s.world!, e.id, filter)).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
     const groupColor = new Map(s.world.all('event_group').map((g) => [g.id, g.color]));
     const laneEnds: number[] = [];
     bars.current = [];

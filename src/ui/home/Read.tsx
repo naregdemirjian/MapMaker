@@ -10,7 +10,7 @@ import { eventDates, landOfEvent } from '../../domain/thing-history.ts';
 import type { EventRow } from '../../world-model/schema.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { Icon } from '../components/Icon.tsx';
-import { eventsHere } from '../events-here.ts';
+import { allHere } from '../events-here.ts';
 import { goThere } from '../find/find.ts';
 import { useKeptScroll } from '../kept-scroll.ts';
 import { useLand } from '../land.ts';
@@ -22,7 +22,7 @@ import { openThing } from '../things.ts';
 const PIC = { w: 224, h: 126 };
 
 export function Read() {
-  const s = useStore(), w = s.world!, land = useLand(), events = eventsHere(), tree = chapterTree(w), facts = chapterFacts(w, events), box = useRef<HTMLDivElement>(null);
+  const s = useStore(), w = s.world!, land = useLand(), events = allHere(), tree = chapterTree(w), facts = chapterFacts(w, events), box = useRef<HTMLDivElement>(null);
   const at = s.reading === UNSORTED ? UNSORTED : chapterNode(w, s.reading)?.id ?? '', node = chapterNode(w, at), loose = facts.get(UNSORTED)?.count ?? 0;
   useKeptScroll(`read:${s.projectId}:${at}`, box);
   const years = (id: string) => { const f = facts.get(id); return f?.from && f.to ? sayYears(f.from, f.to, calendarNow()) : ''; };
