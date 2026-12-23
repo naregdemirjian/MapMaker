@@ -74,15 +74,18 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
   const tryOn = (change: LookChange | null) => tryLook(change ? named.map((x) => x.id) : null, change ?? undefined);
   // (D13002) Many strikes brushed at once are one thing here: "this attack"; the numbers count strikes, not things.
   const set = th.set, total = strikeCount(all);
+  // (The three fit side by side: "All 1,000", without the kind's word, where there is no room for it.)
+  const oneWords = set ? (strike ? 'This attack' : 'This stroke') : 'This one', chosenWords = `Chosen${chosen.length ? ` ${chosen.length}` : ''}`;
+  const allWords = oneWords.length + chosenWords.length + count(total).length <= 25 ? count(total) : total.toLocaleString('en');
   const what = scope === 'one' ? (set ? `all ${count(set.count)} of this ${strike ? 'attack' : 'brush stroke'}` : `this ${one}`) : scope === 'all' ? `all ${count(total)} on this map` : `the ${count(strikeCount(targets))} chosen`;
   return (
     <div className="disaster-looks" data-testid="disaster-looks">
       <div className="dlook-line">
         <span className="dlook-label">Change</span>
         <span className="seg" role="group" aria-label="What a change goes to">
-          <button className={`small ${scope === 'one' ? 'on' : ''}`} onClick={() => setLookScope('one')} title={set ? `Changes go to the ${count(set.count)} of this ${strike ? 'attack' : 'brush stroke'}` : `Changes go to this ${one} alone`} data-testid="disaster-scope-one">{set ? (strike ? 'All of this attack' : 'All of this stroke') : 'This one'}</button>
-          <button className={`small ${scope === 'all' ? 'on' : ''}`} disabled={all.length < 2} onClick={() => setLookScope('all')} title={`Changes go to every ${strike ? 'nuclear strike' : one} on this map`} data-testid="disaster-scope-all">All {count(total)}</button>
-          <button className={`small ${scope === 'chosen' ? 'on' : ''}`} disabled={chosen.length < 1} onClick={() => setLookScope('chosen')} title={`Changes go to the ${K.many} chosen together: Ctrl+click ${K.many} on the map to add them or take them out`} data-testid="disaster-scope-chosen">Chosen{chosen.length ? ` ${chosen.length}` : ''}</button>
+          <button className={`small ${scope === 'one' ? 'on' : ''}`} onClick={() => setLookScope('one')} title={set ? `Changes go to the ${count(set.count)} of this ${strike ? 'attack' : 'brush stroke'}` : `Changes go to this ${one} alone`} data-testid="disaster-scope-one">{oneWords}</button>
+          <button className={`small ${scope === 'all' ? 'on' : ''}`} disabled={all.length < 2} onClick={() => setLookScope('all')} title={`Changes go to every ${strike ? 'nuclear strike' : one} on this map`} data-testid="disaster-scope-all">All {allWords}</button>
+          <button className={`small ${scope === 'chosen' ? 'on' : ''}`} disabled={chosen.length < 1} onClick={() => setLookScope('chosen')} title={`Changes go to the ${K.many} chosen together: Ctrl+click ${K.many} on the map to add them or take them out`} data-testid="disaster-scope-chosen">{chosenWords}</button>
         </span>
       </div>
       <div className="dlook-line">

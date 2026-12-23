@@ -598,6 +598,9 @@ function landReader(land: { canvas: CanvasImageSource; key: string }, W: number,
   const L = landSmall;
   return (x, y) => { const i = Math.floor((x / W) * L.w), j = Math.floor((y / H) * L.h); return i < 0 || j < 0 || i >= L.w || j >= L.h || L.a[4 * (j * L.w + i) + 3] > 96; };
 }
+/** (D13007) Of each brushed set, the members not drawn because they would lie in the sea, as far as a picture has asked: the mark of a chosen set leaves them out. */
+const seaOf = new Map<string, Set<number>>();
+export const membersAtSea = (id: string): ReadonlySet<number> | undefined => seaOf.get(id);
 /** (D13005) Whether a thing's signs keep to the land: a brushed set of a kind that lies on the ground, placed by the new ways and not told "land and sea". */
 const signsOnLand = (th: DisasterThing, look: DisasterLook): boolean => !!th.set && th.kind !== 'nuclear' && look.ways === 4 && (look.ground === 'land' || (look.ground === 'nature' && !!th.parts[0] && natureOf(th.parts[0].type, th.parts[0].name) === 'land'));
 /**
@@ -719,11 +722,18 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   const seenIn = new Set<number>();
   let onLand: ((x: number, y: number) => boolean) | null | undefined;
   const isLand = (x: number, y: number): boolean => { if (onLand === undefined) { const land = f.land(part); onLand = land ? landReader(land, PW, PH) : null; } return onLand ? onLand(x - ox, y - oy) : true; };
+  const ashore = (id: string, j: number, x: number, y: number): boolean => {
+    if (isLand(x, y)) { seaOf.get(id)?.delete(j); return true; }
+    let sea = seaOf.get(id);
+    if (!sea) seaOf.set(id, sea = new Set());
+    sea.add(j); lastLooks.atSea++;
+    return false;
+  };
 
   for (let i = 0; i < nv; i++) {
     const g = vgroup[i], G = groups[g], j = vj[i], look = G.look, s = G.s, lots = G.lots, x = vx[i], y = vy[i], k = vk[i], age = vage[i], sec = vsec[i], kt = s.kt[j], style = look.style, thin = vthin[i];
     const stays = staysAt(style, age);
-    if (!seenIn.has(g)) { seenIn.add(g); if (G.other && !G.real) { /* a sign */ } else if (look.appearance === 'realistic') lastLooks.realistic += s.n; else if (look.appearance === 'rings') lastLooks.rings += s.n; }
+    if (!seenIn.has(g)) { seenIn.add(g); if (seaOf.size && G.th.set && !G.onLand && !signsOnLand(G.th, look)) seaOf.delete(G.th.id); if (G.other && !G.real) { /* a sign */ } else if (look.appearance === 'realistic') lastLooks.realistic += s.n; else if (look.appearance === 'rings') lastLooks.rings += s.n; }
     const c = Math.cbrt(kt), gr = G.ground, least = !style?.trueSize, yf = yieldShare(kt);
     const shape = [vsh[4 * i], vsh[4 * i + 1], vsh[4 * i + 2], vsh[4 * i + 3]];
     // (What is round on the screen far out: on a globe's picture, round on the ground.)
@@ -732,7 +742,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
 
     if (G.real) {
       // (D13007) Another kind as it is seen from above; one of a set that would lie in the sea is not there, as with its sign.
-      if (G.onLand && !isLand(x, y)) { lastLooks.atSea++; continue; }
+      if (G.onLand && !ashore(G.th.id, j, x, y)) continue;
       const size = sizeOf(G.th, j), slow = G.slow ? slowNow(G.th.kind, G.slow.source, shownAge(G.th, age, at, !!f.secondsSince)) : null, seed = s.seed[j];
       // (A set's quakes each break their own way, about the way chosen.)
       const wind = G.th.kind === 'earthquake' ? G.th.windDeg * rad + (G.th.set ? 1.1 * (lots.stretch[j] - 0.5) : 0) : G.wind;
@@ -742,7 +752,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     }
     else if (look.appearance === 'symbol' || G.other) {
       // (D13005) A brushed sign of a kind that lies on the ground is not shown where it would stand in the sea.
-      if (stays > 0 && G.other && G.th.set && signsOnLand(G.th, look) && !isLand(x, y)) { lastLooks.atSea++; continue; }
+      if (stays > 0 && G.other && G.th.set && signsOnLand(G.th, look) && !ashore(G.th.id, j, x, y)) continue;
       if (stays > 0) { signs.push(i); if (playing && sec < arrivalSeconds(style)) lastLooks.playing++; }
     }
     else if (look.appearance === 'realistic') {

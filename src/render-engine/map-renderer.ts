@@ -128,8 +128,8 @@ function parseCss(c: string): [number, number, number] | null {
   const r = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(c.trim());
   return r ? [Number(r[1]), Number(r[2]), Number(r[3])] : null;
 }
-/** An outlined source's colour, and a mark behind it where it is a burning front (D13006: summed and laid on apart from the outlines). */
-const outlineWord = (s: FieldSource) => (s.dress === 'front' ? `${s.outline}!` : s.outline!);
+/** An outlined source's colour, and a mark behind it where it is a burning front (D13006: summed and laid on apart from the outlines), two where it is of the fainter kind (D13007; those placed before keep the first). */
+const outlineWord = (s: FieldSource) => (s.dress === 'front' ? `${s.outline}${s.lot === 2 ? '!!' : '!'}` : s.outline!);
 /** Spreads worked out (D103), the last few hundred: each once for its source's settings, place and the heights. */
 const spreads = new Map<string, SpreadRaster>();
 function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], grid: SpreadGround, gridKey: string, planetKm: number, coast: Basemap | null = null): SpreadRaster {

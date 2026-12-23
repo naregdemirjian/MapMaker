@@ -693,8 +693,14 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   vec2 here = both(p);
   if (u_dash == 2) {
-    // (D13006) Where it burns now: a soft band in the colour, fullest where it burns hardest; no line, no tint. (D13007:
-    // fainter, so that the ground shows through it and the outline stays the first thing seen.)
+    // (D13006) Where it burns now: a soft band in the colour, warmer to white where it burns hardest; no line, no tint.
+    float b = smoothstep(0.02, 0.7, here.r);
+    float s = 0.85 * b * b * u_opacity;
+    outColor = vec4(mix(u_colour, vec3(1.0, 0.93, 0.74), 0.45 * b * b) * s, s);
+    return;
+  }
+  if (u_dash == 3) {
+    // (D13007: those placed since: fainter, so that the ground shows through it and the outline stays the first thing seen.)
     float b = smoothstep(0.03, 1.05, here.r);
     float s = 0.56 * b * u_opacity;
     outColor = vec4(mix(u_colour, vec3(1.0, 0.93, 0.74), 0.22 * b) * s, s);
@@ -971,7 +977,7 @@ class FieldGL {
       gl.uniform2f(this.uo.u_size, w, h);
       gl.uniform2f(this.uo.u_offset, offset[0], offset[1]);
       // (D13006: a colour with a mark behind it: a fire's burning front.)
-      gl.uniform1i(this.uo.u_dash, colour.endsWith('!') ? 2 : OUTLINE_DASHED ? 1 : 0);
+      gl.uniform1i(this.uo.u_dash, colour.endsWith('!!') ? 3 : colour.endsWith('!') ? 2 : OUTLINE_DASHED ? 1 : 0);
       gl.uniform1i(this.uo.u_mask, 2);
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, mask ? this.maskTexture(mask) : null);
