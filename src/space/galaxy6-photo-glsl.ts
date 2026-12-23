@@ -3,11 +3,21 @@
 import { CLUMPS } from './galaxy6-glsl.ts';
 
 export const PHOTO_HEAD = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D; precision highp usampler2D;
+precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D; precision highp usampler2D; precision highp sampler2DArray;
 `;
 export const WHOLE_VS = `#version 300 es
 void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 
+/** The most finer pieces a view is taken with (galaxy6-near.ts). */
+export const MOST_PIECES = 40;
+/** Close in: which finer piece is in charge of a place (its picture's number and one more; 0: none), and where in the piece the place lies (0 to 1). u_page: the table's corner, one over a page's side. */
+const CHARGE = `
+uniform usampler2D u_pages; uniform vec3 u_page;
+uint charge(vec2 p, out vec2 at) {
+  vec2 q = (p - u_page.xy) * u_page.z; ivec2 t = ivec2(floor(q)); at = vec2(0.0); if (min(t.x, t.y) < 0 || max(t.x, t.y) > 31) return 0u;
+  uvec2 n = texelFetch(u_pages, t, 0).xy; at = (vec2(uvec2(n.y >> 4, n.y >> 10) & 63u) + fract(q)) / float(1u << (n.y & 15u)); return n.x;
+}
+`;
 /**
  * The gas as a ray meets it: a sheet (close in two: the cold threads and the diffuse gas) with a column, a middle that waves
  * and a depth of its own at every place; and from the side the gas lifted above it. A step is as long as the ray is far
@@ -17,8 +27,8 @@ export const SPACE = `
 const float EXT = 20.0;
 uniform sampler2D u_gas; uniform vec4 u_warp; uniform float u_unit, u_least;
 #ifdef CLOSE
-uniform sampler2D u_near, u_wide; uniform vec3 u_box;
-#endif
+uniform sampler2DArray u_near, u_stands; uniform sampler2D u_wide;
+${CHARGE}#endif
 #ifdef LIFTED
 uniform sampler3D u_lifted;
 #endif
@@ -26,11 +36,11 @@ struct Sheet { float c, z, s, c2, z2, s2; };
 vec2 onMap(vec2 p) { return p / (2.0 * EXT) + 0.5; }
 bool off(vec2 p) { return max(abs(p.x), abs(p.y)) > EXT - 0.02; }
 Sheet sheet(vec2 p) {
-#ifdef CLOSE
-  vec2 q = p - u_box.xy;
-  if (max(abs(q.x), abs(q.y)) < 0.985 * u_box.z) { q = q / (2.0 * u_box.z) + 0.5; vec4 a = textureLod(u_near, q, 0.0), b = textureLod(u_wide, q, 0.0); return Sheet(a.x, a.y * u_unit, a.z * u_unit, b.x, b.y * u_unit, b.z * u_unit); }
-#endif
   if (off(p)) return Sheet(0.0, 0.0, 0.04, 0.0, 0.0, 0.04);
+#ifdef CLOSE
+  vec2 q; uint n = charge(p, q);
+  if (n > 0u) { vec3 k = vec3((q * 1024.0 + 2.0) / 1028.0, float(n - 1u)); vec2 z = textureLod(u_stands, k, 0.0).xy * u_unit; vec4 b = textureLod(u_wide, onMap(p), 0.0); return Sheet(textureLod(u_near, k, 0.0).x, z.x, z.y, b.x, b.y * u_unit, b.z * u_unit); }
+#endif
   vec4 a = textureLod(u_gas, onMap(p), 0.0); return Sheet(a.x, a.y * u_unit, a.z * u_unit, 0.0, a.y * u_unit, a.z * u_unit);
 }
 // how high the plane itself stands here: its slow warp
@@ -340,31 +350,44 @@ void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); int side = textureSize(u_from, 0).x / u_n, q = c.x / side; c.x -= q * side; o = vec4(0.0);
   for (int j = 0; j < u_n; j++) for (int i = 0; i < u_n; i++) { float g = texelFetch(u_from, c * u_n + ivec2(i, j), 0).w; o += g * vec4(greaterThan(vec4(g), u_levels[q])); }
 }`;
-/** Which cells glow strongly enough to be drawn (u_least) and may be in the picture: thirty-two of them, eight by four, as the bits of a number. u_part: the picture's middle and half its width; u_hole: a piece another picture stands in for. */
-export const GLOWING_FS = `${PHOTO_HEAD}${SEEN}
-uniform sampler2D u_from; uniform float u_glows; uniform vec3 u_part, u_hole; out uvec4 o;
+/** The finer pieces side by side, eight to a row, each 128 by 256 numbers of thirty-two cells: which piece a number is of, and its first cell. (u_pieces: a piece's place in its level's rows, its level, its picture.) */
+const PIECES = `
+uniform sampler2DArray u_near, u_stands; uniform ivec4 u_pieces[${MOST_PIECES}]; uniform int u_piecesN;
+int pieceOf(ivec2 at, out ivec2 c) { ivec2 s = at / ivec2(128, 256); c = (at - s * ivec2(128, 256)) * ivec2(8, 4); return s.x + 8 * s.y; }
+float sideOf(ivec4 p) { return 40.0 / 3.0 * exp2(-float(p.z)); }
+`;
+/** Which cells glow strongly enough to be drawn (u_glows) and may be in the picture: thirty-two of them, eight by four, as the bits of a number. The whole galaxy's (`near`: those no finer piece is in charge of), or (`pieces`) the finer pieces' own. */
+export const GLOWING_FS = (what: '' | 'near' | 'pieces'): string => `${PHOTO_HEAD}${SEEN}${what ? CHARGE : ''}${what === 'pieces' ? PIECES : ''}
+uniform sampler2D u_from; uniform float u_glows; out uvec4 o;
 void main() {
-  ivec2 c = ivec2(gl_FragCoord.xy) * ivec2(8, 4); float cell = 2.0 * u_part.z / float(textureSize(u_from, 0).x); vec2 a = u_part.xy - u_part.z + vec2(c) * cell, m = a + vec2(4.0, 2.0) * cell; uint b = 0u; o = uvec4(0u);
-  if (!seen(vec3(m, -0.6), vec3(m, 0.6), 4.5 * cell)) return;
-  for (int j = 0; j < 4; j++) for (int i = 0; i < 8; i++) { vec2 p = abs(a + (vec2(i, j) + 0.5) * cell - u_hole.xy); if (max(p.x, p.y) >= u_hole.z && texelFetch(u_from, c + ivec2(i, j), 0).w > u_glows) b |= 1u << uint(8 * j + i); }
+  o = uvec4(0u); uint b = 0u;
+  ${what === 'pieces' ? `ivec2 c; int n = pieceOf(ivec2(gl_FragCoord.xy), c); if (n >= u_piecesN) return;
+  ivec4 P = u_pieces[n]; float side = sideOf(P), cell = side / 1024.0; vec2 a = vec2(P.xy) * side - 20.0 + vec2(c) * cell;` : `ivec2 c = ivec2(gl_FragCoord.xy) * ivec2(8, 4); float cell = 40.0 / float(textureSize(u_from, 0).x); vec2 a = vec2(c) * cell - 20.0;`}
+  vec2 m = a + vec2(4.0, 2.0) * cell; if (!seen(vec3(m, -0.6), vec3(m, 0.6), 4.5 * cell)) return;
+  for (int j = 0; j < 4; j++) for (int i = 0; i < 8; i++) {
+    ${what ? `vec2 q; uint by = charge(a + (vec2(i, j) + 0.5) * cell, q); if (by != ${what === 'near' ? '0u' : 'uint(P.w) + 1u'}) continue;` : ''}
+    if (${what === 'pieces' ? 'texelFetch(u_near, ivec3(c + ivec2(i, j) + 2, P.w), 0).y' : 'texelFetch(u_from, c + ivec2(i, j), 0).w'} > u_glows) b |= 1u << uint(8 * j + i);
+  }
   o.x = b;
 }`;
-export const GLOW_VS = (parts: string): string => `${PHOTO_HEAD}${parts}${CHANCE}${FIND}${SPACE}${RISE}
+/** The glowing cells as points (`parts`: the programs' parts; `pieces`: the finer pieces' cells): where the point stands, its light, its width. */
+export const GLOW_VS = (parts: string, pieces = false): string => `${PHOTO_HEAD}${parts}${CHANCE}${FIND}${SPACE}${RISE}${pieces ? PIECES.replace('uniform sampler2DArray u_near, u_stands; ', '') : ''}
 uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target, u_dust; uniform float u_focal, u_distance, u_sun, u_top, u_soft;
-uniform usampler2D u_cells; uniform sampler2D u_from; uniform vec3 u_part, u_rose, u_salmon; uniform int u_each; uniform float u_deepCell;
+uniform usampler2D u_cells; uniform sampler2D u_from; uniform vec3 u_rose, u_salmon; uniform int u_each; uniform float u_deepCell;
 flat out vec3 v_c; flat out vec4 v_light;
 ${BEFORE_AND_PLACE}
 void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_c = vec3(0.0, 0.0, 1.0); v_light = vec4(0.0); }
 void main() {
   uint n = mine(), each = uint(u_each * u_each); int sub = int(n % each); uvec3 f = find(n / each); uint b = texelFetch(u_cells, ivec2(f.xy), 0).x; int bit = 0; for (int k = int(f.z); bit < 32; bit++) { if (((b >> uint(bit)) & 1u) == 1u) { if (k == 0) break; k--; } }
   if (bit > 31) { gone(); return; }
-  ivec2 c = ivec2(f.xy) * ivec2(8, 4) + ivec2(bit & 7, bit >> 3); vec4 g = texelFetch(u_from, c, 0); float cell = 2.0 * u_part.z / float(textureSize(u_from, 0).x); uint s = hsh(c.x, c.y, sub, u_lot + 77u);
-  vec3 p = vec3(u_part.xy - u_part.z + (vec2(c) + (vec2(sub / u_each, sub % u_each) + vec2(lot(s), lot(s))) / float(u_each)) * cell, 0.0); p.z = g.y * u_unit + rise(p.xy, u_unit, (sub + c.x + 2 * c.y) % 4) + (u_deepCell + 0.3 * cell) * round_(s);
+  ${pieces ? `ivec2 c; ivec4 P = u_pieces[pieceOf(ivec2(f.xy), c)]; c += ivec2(bit & 7, bit >> 3); float side = sideOf(P), cell = side / 1024.0; vec2 a = vec2(P.xy) * side - 20.0; uint s = hsh(P.x * 1024 + c.x, P.y * 1024 + c.y, sub, u_lot + 77u + 1000u * uint(P.z));
+  vec3 k = vec3((vec2(c) + 2.5) / 1028.0, float(P.w)); vec4 g = vec4(texelFetch(u_near, ivec3(c + 2, P.w), 0).x, textureLod(u_stands, k, 0.0).xy, texelFetch(u_near, ivec3(c + 2, P.w), 0).y);` : `ivec2 c = ivec2(f.xy) * ivec2(8, 4) + ivec2(bit & 7, bit >> 3); vec4 g = texelFetch(u_from, c, 0); float cell = 40.0 / float(textureSize(u_from, 0).x); vec2 a = vec2(-20.0); uint s = hsh(c.x, c.y, sub, u_lot + 77u);`}
+  vec3 p = vec3(a + (vec2(c) + (vec2(sub / u_each, sub % u_each) + vec2(lot(s), lot(s))) / float(u_each)) * cell, 0.0); p.z = g.y * u_unit + rise(p.xy, u_unit, (sub + c.x + 2 * c.y) % 4) + (u_deepCell + 0.3 * cell) * round_(s);
   vec3 at; if (!inPicture(p, at)) { gone(); return; }
   // thin glow is rose, dense glow salmon
   float q = 0.7 * g.w / (2.5066 * 0.70711 * max(g.z * u_unit, 1e-3)); vec3 light = mix(u_rose, u_salmon, q / (q + 25.0)) * (g.w * cell * cell / float(each) * u_sun * at.z) * before(p);
   // as soft as a cell is wide, never harder than a pixel shows
-  float w = sqrt(0.2025 * cell * cell * at.z + u_soft * u_soft), e = w < 0.8 ? 2.0 : ceil(2.7 * w); vec2 i = floor(at.xy), t = at.xy - i, sum = vec2(0.0); for (int k = -2; k < 4; k++) sum += exp(-0.5 * (t - float(k)) * (t - float(k)) / (w * w)); if (w >= 0.8) sum = vec2(2.5066283 * w);
+  float w = sqrt(0.2025 * cell * cell * at.z + u_soft * u_soft), e = w < 0.8 ? 2.0 : ceil(2.7 * w); vec2 i = floor(at.xy), t = at.xy - i, sum = vec2(0.0); for (int l = -2; l < 4; l++) sum += exp(-0.5 * (t - float(l)) * (t - float(l)) / (w * w)); if (w >= 0.8) sum = vec2(2.5066283 * w);
   v_c = vec3(at.xy + 0.5, -0.5 / (w * w)); v_light = vec4(light, dot(light, vec3(1.0 / 3.0))) / (sum.x * sum.y); gl_PointSize = 2.0 * e; gl_Position = vec4((i + 1.0) / u_middle - 1.0, 0.0, 1.0);
 }`;
 export const GLOW_FS = `${PHOTO_HEAD}

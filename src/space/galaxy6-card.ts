@@ -21,8 +21,8 @@ export function guessMakeCosts(soft: boolean): Record<MakeKind, number> {
   return { parcels: 4.6e-5 * f, cells: 3.4e-5 * f, gas: 3e-4 * f, spots: 4e-3 * f, strew: 3.7e-3 * f, births: 1e-4 };
 }
 
-/** A picture on the card (`deep`: that many of them one on another, read as one body), with the frame to draw into it; `both`: a frame in which another is drawn beside it. */
-export interface Pic { tex: WebGLTexture; fb: WebGLFramebuffer | null; both?: WebGLFramebuffer; w: number; h: number; bytes: number; deep: number }
+/** A picture on the card (`deep`: that many of them one on another, read as one body, or, `apart`, each for itself), with the frame to draw into it; `both`: a frame in which another is drawn beside it. */
+export interface Pic { tex: WebGLTexture; fb: WebGLFramebuffer | null; both?: WebGLFramebuffer; w: number; h: number; bytes: number; deep: number; apart?: boolean }
 export type Value = number | boolean | readonly number[] | Float32Array | Pic;
 interface Uniform { at: WebGLUniformLocation; type: number }
 export interface Program { p: WebGLProgram; u: Map<string, Uniform> }
@@ -87,7 +87,7 @@ export class Card6 {
     for (const [name, v] of Object.entries(values)) {
       const u = prog.u.get(name);
       if (!u) continue;
-      if (typeof v === 'object' && 'tex' in v) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(v.deep ? gl.TEXTURE_3D : gl.TEXTURE_2D, v.tex); gl.uniform1i(u.at, unit++); continue; }
+      if (typeof v === 'object' && 'tex' in v) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(v.apart ? gl.TEXTURE_2D_ARRAY : v.deep ? gl.TEXTURE_3D : gl.TEXTURE_2D, v.tex); gl.uniform1i(u.at, unit++); continue; }
       const a = typeof v === 'object' ? v : [Number(v)];
       switch (u.type) {
         case gl.FLOAT: gl.uniform1fv(u.at, a); break;
@@ -103,20 +103,23 @@ export class Card6 {
     }
   }
 
-  /** A picture of w by h cells; `data`: its numbers at once, whole or of half the length (`halves`; else it is to be drawn into). `smooth`: read between cells. `deep`: so many one on another. */
-  pic(w: number, h: number, format: number, smooth: boolean, data: Float32Array | Uint32Array | Uint16Array | null = null, deep = 0): Pic {
-    const gl = this.gl, tex = gl.createTexture()!, bytes = w * h * Math.max(deep, 1) * bytesOf(gl, format), on = deep ? gl.TEXTURE_3D : gl.TEXTURE_2D, f = smooth ? gl.LINEAR : gl.NEAREST;
+  /** A picture of w by h cells; `data`: its numbers at once, whole or of half the length (`halves`; else it is to be drawn into). `smooth`: read between cells. `deep`: so many one on another (`apart`: each for itself). */
+  pic(w: number, h: number, format: number, smooth: boolean, data: Float32Array | Uint32Array | Uint16Array | null = null, deep = 0, apart = false): Pic {
+    const gl = this.gl, tex = gl.createTexture()!, bytes = w * h * Math.max(deep, 1) * bytesOf(gl, format), on = apart ? gl.TEXTURE_2D_ARRAY : deep ? gl.TEXTURE_3D : gl.TEXTURE_2D, f = smooth ? gl.LINEAR : gl.NEAREST;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(on, tex);
     if (deep) gl.texStorage3D(on, 1, format, w, h, deep); else gl.texStorage2D(on, 1, format, w, h);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(on, k, v);
-    if (data) {
-      const n = data.length / (w * h), whole = data instanceof Uint32Array;
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, whole ? gl.RG_INTEGER : n === 1 ? gl.RED : n === 2 ? gl.RG : gl.RGBA, whole ? gl.UNSIGNED_INT : data instanceof Uint16Array ? gl.HALF_FLOAT : gl.FLOAT, data);
-    }
     this.held += bytes; this.most = Math.max(this.most, this.held);
-    return { tex, fb: null, w, h, bytes, deep };
+    const p: Pic = { tex, fb: null, w, h, bytes, deep, ...(apart ? { apart } : {}) };
+    if (data) this.fill(p, data);
+    return p;
+  }
+  /** Lays numbers in the first rows of a picture. */
+  fill(p: Pic, data: Float32Array | Uint32Array | Uint16Array, rows = p.h): void {
+    const gl = this.gl, n = data.length / (p.w * rows), whole = data instanceof Uint32Array;
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, p.w, rows, whole ? gl.RG_INTEGER : n === 1 ? gl.RED : n === 2 ? gl.RG : gl.RGBA, whole ? gl.UNSIGNED_INT : data instanceof Uint16Array ? gl.HALF_FLOAT : gl.FLOAT, data);
   }
   /** Stops where the card could not give what was asked of it (it says so only when asked, and that takes a moment: after the large pictures alone). */
   check(): void { const gl = this.gl; if (!gl.isContextLost() && gl.getError() === gl.OUT_OF_MEMORY) throw new Error('The graphics card has no room for this galaxy'); }

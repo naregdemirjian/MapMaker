@@ -3,7 +3,7 @@
 //   the fine gas, the diffuse gas; the gas of nine older ages; the clusters born in all these (galaxy6-births.ts, on the
 //   processor); their holes and their light on the gas; the gas picture; the smooth lights; the haze.
 // What comes out is `Made6`: the contract with the camera.
-import { Card6, doJobs, type MakeJob, type MakeKind, type MakePart, type Pic } from './galaxy6-card.ts';
+import { Card6, doJobs, type MakeJob, type MakeKind, type MakePart, type Pic, type Value } from './galaxy6-card.ts';
 import { quantile, soften } from './galaxy6-fields.ts';
 import { AGES_LIT, LINE, LINE_SEEN, LINE_THIN, SUNS, THIN_FAR, THIN_FULL, clusterLight, gamma } from './galaxy6-light.ts';
 import { pn } from './galaxy6-lots.ts';
@@ -14,7 +14,7 @@ import { EXT, RADIUS, type Make6 } from './galaxy6-settings.ts';
 /** Cells a side of the pictures (the plan's table). */
 export const FINE = 3072, WARM_CELLS = 1536, PAST = 1024, LIGHT = 1536;
 /** Parcels a cell, along one side. */
-const SUB = 2;
+export const SUB = 2;
 /**
  * How finely a galaxy is made: cells a side of its foundation, of its gas, of the diffuse gas, of the gas of older ages, of
  * its lights, of the gas lifted above it (and how many slices of that). `lights` a multiple of WEIGH; `gas` one of `warm`
@@ -53,15 +53,20 @@ export function blurJobs(card: Card6, src: Pic, tmp: Pic, dst: Pic, widths: read
 /** The flows' tables as a picture. */
 export const tablePic = (card: Card6, f: Flows): Pic => card.pic(TABLE_N, f.L.length, card.gl.RGBA32F, false, f.table);
 
+/** What the parcels' way asks (the programs' CARRY), in cells `d` units wide. */
+interface Carry6 { zc?: number; dz?: number; leaves?: number; leaf?: number; soft?: number; clump?: number }
+export function carryValues(law: FlowLaw, f: Flows, lot: number, pics: { plan: Pic; bends: Pic; table: Pic }, d: number, o: Carry6 = {}): Record<string, Value> {
+  const zc = o.zc ?? 0, R = f.rot.flatMap((m) => [0, 3, 6, 1, 4, 7, 2, 5, 8].map((k) => m[k]));          // (the card's go by columns)
+  return {
+    u_plan: pics.plan, u_bends: pics.bends, u_tab: pics.table, u_no: f.L.length, u_laneO: f.lane, u_lane2O: f.lane2, u_nt: TABLE_N, u_l: o.leaf ?? 0,
+    u_x0: -EXT, u_y0: -EXT, u_q: d / SUB, u_share: Math.exp(-0.5 * zc * zc) / (SUB * SUB * (o.leaves ?? 1)), u_d: d, u_dr: TABLE_STEP, u_wand: law.wand, u_swirl: law.swirl, u_wid: law.width,
+    u_clump: o.clump ?? law.clump, u_clL: law.clumpL, u_lane2: law.lane2, u_zc: zc, u_dz: o.dz ?? 0, u_soft: o.soft ?? 0, u_seed: lot, u_L: f.L, u_zsc: f.zsc, u_R: R, u_off: f.off.flat(),
+  };
+}
 /** Gas carried: its parcels (SUB by SUB a cell) laid, carried by the flows and added up in one of the picture's four numbers. */
-export function carryJob(card: Card6, target: Pic, law: FlowLaw, f: Flows, lot: number, pics: { plan: Pic; bends: Pic; table: Pic }, o: { zc?: number; dz?: number; leaves?: number; leaf?: number; soft?: number; clump?: number; number?: number } = {}): MakeJob {
-  const n = target.w, d = (2 * EXT) / n, side = n * SUB, zc = o.zc ?? 0, at = o.number ?? 0;
-  const R = f.rot.flatMap((m) => [0, 3, 6, 1, 4, 7, 2, 5, 8].map((k) => m[k]));          // (the card's go by columns)
-  return card.points('parcels', target, GLSL.PARCEL_VS, GLSL.PARCEL_FS, side * side, () => ({
-    u_plan: pics.plan, u_bends: pics.bends, u_tab: pics.table, u_ns: side, u_no: f.L.length, u_laneO: f.lane, u_lane2O: f.lane2, u_nt: TABLE_N, u_l: o.leaf ?? 0,
-    u_x0: -EXT, u_y0: -EXT, u_q: d / SUB, u_share: Math.exp(-0.5 * zc * zc) / (SUB * SUB * (o.leaves ?? 1)), u_d: d, u_N: n, u_dr: TABLE_STEP, u_wand: law.wand, u_swirl: law.swirl, u_wid: law.width,
-    u_clump: o.clump ?? law.clump, u_clL: law.clumpL, u_lane2: law.lane2, u_zc: zc, u_dz: o.dz ?? 0, u_soft: o.soft ?? 0, u_seed: lot, u_L: f.L, u_zsc: f.zsc, u_R: R, u_off: f.off.flat(), u_mask: [0, 1, 2, 3].map((k) => (k === at ? 1 : 0)),
-  }), { on: at > 0, weight: f.L.length + 1.5 });
+export function carryJob(card: Card6, target: Pic, law: FlowLaw, f: Flows, lot: number, pics: { plan: Pic; bends: Pic; table: Pic }, o: Carry6 & { number?: number } = {}): MakeJob {
+  const n = target.w, side = n * SUB, at = o.number ?? 0;
+  return card.points('parcels', target, GLSL.PARCEL_VS, GLSL.PARCEL_FS, side * side, () => ({ ...carryValues(law, f, lot, pics, (2 * EXT) / n, o), u_ns: side, u_N: n, u_land: [-EXT, -EXT], u_mask: [0, 1, 2, 3].map((k) => (k === at ? 1 : 0)) }), { on: at > 0, weight: f.L.length + 1.5 });
 }
 
 /** The three leaves of the diffuse gas (their heights, over its depth). */
@@ -99,11 +104,16 @@ export function gasPics(card: Card6, s: Make6, n: number, warm: Pic): Gas6 {
   return { gas: card.pic(n, n, gl.R16F, false), mean: card.pic(m, m, gl.R16F, true), power: card.pic(m, m, gl.R16F, true), warm };
 }
 
-/** What the last two programs share. */
-const stackValues = (s: Make6, g: Ground6, a: Gas6, n: number): Record<string, number | readonly number[] | Pic> => ({
-  u_gas: a.gas, u_mean: a.mean, u_pmean: a.power, u_warm: a.warm, u_sheet: g.sheet, u_more: g.more, u_block: blockOf(s, (2 * EXT) / n), u_pow: s.sheet.power, u_wave: s.sheet.wave,
-  u_share: s.warm.share, u_shareIn: s.warm.inner, u_shareOut: s.warm.outer, u_r0: s.flow.innerR[0], u_rw: s.flow.innerR[1], u_leaf: LEAVES, u_seed: s.lot * 1000, u_lot: s.lot, u_d: (2 * EXT) / n,
+/** Where the gas of a place stands, and what becomes of it (the programs' LAID and TOLD): the same for the whole galaxy and its close pieces. */
+export const laidValues = (s: Make6, g: Pick<Ground6, 'sheet' | 'more'>): Record<string, Value> => ({ u_sheet: g.sheet, u_more: g.more, u_wave: s.sheet.wave, u_share: s.warm.share, u_shareIn: s.warm.inner, u_shareOut: s.warm.outer, u_r0: s.flow.innerR[0], u_rw: s.flow.innerR[1], u_seed: s.lot * 1000, u_lot: s.lot });
+export const toldValues = (s: Make6, ly: number): Record<string, Value> => ({
+  u_hole: s.dust.hole, u_core: s.dust.core, u_coreR: s.dust.coreR, u_zgrad: s.dust.grade, u_dustOut: s.dust.out, u_dustFade: s.dust.fade, u_kappa: s.dust.kappa, u_clear: s.dust.clear,
+  u_ref: s.glow.ref, u_gain: s.glow.gain * 60, u_ball: s.glow.ball, u_ballH: s.glow.ballH, u_cap: s.glow.cap, u_rag: s.glow.rag, u_ragL: s.glow.ragL, u_lwarp: s.glow.warp, u_disc: discWarp(s), u_ly: ly,
 });
+/** How much of the smooth pictures the map takes: their blocks go a little over its edge. */
+export const meanBy = (s: Make6, n: number): number => { const k = blockOf(s, (2 * EXT) / n); return n / (k * Math.ceil(n / k)); };
+/** What the last two programs share. */
+const stackValues = (s: Make6, g: Ground6, a: Gas6, n: number): Record<string, Value> => ({ ...laidValues(s, g), u_gas: a.gas, u_mean: a.mean, u_pmean: a.power, u_warm: a.warm, u_block: blockOf(s, (2 * EXT) / n), u_pow: s.sheet.power, u_leaf: LEAVES, u_d: (2 * EXT) / n });
 /** The gas's column alone, before any hole, each cell of `out` the mean of a block of the fine picture's. */
 export const columnJob = (card: Card6, s: Make6, g: Ground6, a: Gas6, out: Pic): MakeJob => {
   const n = a.gas.w, k = n / out.w;
@@ -111,14 +121,10 @@ export const columnJob = (card: Card6, s: Make6, g: Ground6, a: Gas6, out: Pic):
 };
 /** The disc's slow warp, which stars and gas share: how far (units), from what radius, over what breadth, turned how: far * smooth((r - from) / breadth)^2 * sin(angle - turned). */
 export const discWarp = (s: Make6): [number, number, number, number] => { const rm = 0.82 * RADIUS; return [0.9 * s.sheet.warp, 0.55 * rm, 0.8 * rm, 0.6]; };
-/** The gas picture: the dust's column (cleared where gas glows), its height and depth, the glow's column (lengths times `ly`). `gain` 0: no glow. `only`: the cold sheet or the diffuse gas alone (close in, each has a picture of its own). */
-export function gasJob(card: Card6, s: Make6, g: Ground6, a: Gas6, p: { broad: Pic; holes: Pic; light: Pic }, out: Pic, ly: number, gain = s.glow.gain * 60, only: 'cold' | 'diffuse' | null = null): MakeJob {
+/** The gas picture: the dust's column (cleared where gas glows), its height and depth, the glow's column (lengths times `ly`). `diffuse`: the diffuse gas alone, its column before any hole in the glow's place: close in it is a sheet of its own. */
+export function gasJob(card: Card6, s: Make6, g: Ground6, a: Gas6, p: { broad: Pic; holes: Pic; light: Pic }, out: Pic, ly: number, diffuse = false): MakeJob {
   const n = a.gas.w, d = (2 * EXT) / n, h = heights();
-  return card.pass('gas', out, GLSL.FULL_VS, GLSL.GAS_FS, () => ({
-    ...stackValues(s, g, a, n), u_holes: p.holes, u_broad: p.broad, u_light: p.light, u_zs: h.z, u_ws: h.w, u_deep: threads(s, d).deep, u_hole: s.dust.hole, u_core: s.dust.core, u_coreR: s.dust.coreR, u_zgrad: s.dust.grade,
-    u_dustOut: s.dust.out, u_dustFade: s.dust.fade, u_kappa: s.dust.kappa, u_ref: s.glow.ref, u_gain: gain, u_ball: s.glow.ball, u_ballH: s.glow.ballH, u_cap: s.glow.cap, u_rag: s.glow.rag, u_ragL: s.glow.ragL, u_lwarp: s.glow.warp,
-    u_disc: discWarp(s), u_ly: ly, u_clear: s.dust.clear, u_size: [out.w, out.h], u_only: only === 'cold' ? [1, 0, 0, 0] : only === 'diffuse' ? [0, 1, 1, 1] : [1, 1, 1, 1],
-  }));
+  return card.pass('gas', out, GLSL.FULL_VS, GLSL.GAS_FS, () => ({ ...stackValues(s, g, a, n), ...toldValues(s, ly), u_holes: p.holes, u_broad: p.broad, u_light: p.light, u_zs: h.z, u_ws: h.w, u_deep: threads(s, d).deep, u_size: [out.w, out.h], u_only: diffuse ? [0, 1, 1, 1] : [1, 1, 1, 1] }));
 }
 
 /** What a slice of the making costs without the engine's own measures. */
@@ -131,12 +137,18 @@ export interface List6 { list: Pic; keys: Pic; wide: number; n: number; young: n
  * the light the newborn throw on it (a picture of its own). `norm`: births come in bursts that leave all the light what it is.
  */
 export function spotJobs(card: Card6, s: Make6, l: List6, holes: Pic, light: Pic, norm: number): MakeJob[] {
-  const v = { u_list: l.list, u_keys: l.keys, u_wide: l.wide, u_seed: s.lot };
+  const v = { u_corner: [-EXT, -EXT], u_px: holes.w / (2 * EXT), u_N: holes.w, u_mask: [1, 0, 0, 1] };
   return [
-    card.points('spots', holes, GLSL.SPOT_VS, GLSL.SPOT_FS, l.young, () => ({ ...v, u_what: 0, u_N: holes.w, u_size: s.dust.holeR, u_age: s.dust.holeAge, u_least: 0 }), { weight: 1.5 }),
-    card.points('spots', light, GLSL.SPOT_VS, GLSL.SPOT_FS, l.young, () => ({ ...v, u_what: 1, u_N: light.w, u_size: s.glow.reach, u_age: s.glow.age, u_least: s.glow.least, u_steep: s.glow.steep, u_hollow: s.glow.hollow, u_core: s.glow.core, u_burst: s.births.burst, u_burstL: s.births.burstL, u_norm: norm })),
+    card.points('spots', holes, GLSL.SPOT_VS, GLSL.SPOT_FS, l.young, () => ({ ...spotValues(s, l, 'holes', norm), ...v }), { weight: 1.5 }),
+    card.points('spots', light, GLSL.SPOT_VS, GLSL.SPOT_FS, l.young, () => ({ ...spotValues(s, l, 'light', norm), ...v })),
   ];
 }
+/** The laws of the spots. */
+export const spotValues = (s: Make6, l: Pick<List6, 'list' | 'keys' | 'wide'>, what: 'holes' | 'light', norm: number): Record<string, Value> => ({
+  u_list: l.list, u_keys: l.keys, u_wide: l.wide, u_seed: s.lot, u_between: [0, 1e9],
+  ...(what === 'holes' ? { u_what: 0, u_size: s.dust.holeR, u_age: s.dust.holeAge, u_least: 0 }
+    : { u_what: 1, u_size: s.glow.reach, u_age: s.glow.age, u_least: s.glow.least, u_steep: s.glow.steep, u_hollow: s.glow.hollow, u_core: s.glow.core, u_burst: s.births.burst, u_burstL: s.births.burstL, u_norm: norm }),
+});
 /** Clusters as plain lists: places (units), masses, ages (million years); each one's key. */
 export interface Listed6 { n: number; x: ArrayLike<number>; y: ArrayLike<number>; z: ArrayLike<number>; mass: ArrayLike<number>; age: ArrayLike<number>; key: ArrayLike<number> }
 /** Births come in bursts, stretch by stretch of an arm: how much more or less of the very young is here (the card's SPOT_VS has the same). */
