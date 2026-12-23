@@ -983,7 +983,7 @@ A star's place, light and colour, and a flow's push at any place, are worked out
 | Step | Seconds | How it is worked out | A graphics card can do it |
 |---|---|---|---|
 | 1. The composition (1, 2, 3, 8) | 31 | each cell by itself; its distance to the arms' curves by a search tree | yes, if the distance is drawn as a picture of the curves |
-| 2. A first flow of the gas | 81 | 38 million parcels (four a cell), each alone, pushed once by each of ten sizes of flow (1,600 to 56 pc), then added up cell by cell | yes: each parcel drawn as a point that adds its weight |
+| 2. A first flow of the gas | 81 | 38 million parcels (four a cell), each alone, pushed once by each of ten sizes of flow (1,600 to 56 pc) and twice by the arms' pull (2), then added up cell by cell | yes: each parcel drawn as a point that adds its weight |
 | 3. Births | 93 | nine more flows, one for each age (4 million parcels each); then lots drawn against each map | the flows yes; the lots run in order here, but can be keyed like the stars (guess: easily) |
 | 4. Lifted gas | 3 | each cell by itself | yes |
 | 5. The fine dust and its glow | 66 + 20 | 38 million parcels through eleven sizes (1,600 to 39 pc); then each cloud's depth from its column, in blurs of seven widths | yes |
