@@ -18,7 +18,7 @@ New work only; a kept test; two new scenarios; rule 2 no longer asks such a coun
 | Story | Seen |
 |---|---|
 | Germany annexes Poland, with border shifts by the week | at most 17 places in one picture at a month a second, 3 at the speed offered; one Undo takes all 53 steps back |
-| A war: five countries taken, four set free, France told 42 days longer | at most 55 places in one picture; nothing turns back |
+| A war: 17 countries taken in five campaigns, set free in four; France told 42 days longer | at most 55 places in one picture; nothing turns back |
 | The east of France taken, most of it won back a month later | smooth, also where the first is still on its way |
 | Four countries on one day, France three months longer, Play pressed at once | the others in their own time; Play goes on until France arrives |
 | Germany split in two and united again; two countries joined, and set apart | each new country from its middle; nothing turns back |
@@ -26,7 +26,24 @@ New work only; a kept test; two new scenarios; rule 2 no longer asks such a coun
 The user's own words (`users-words.e2e.ts`) and the stories of D9015 were told again with the final software: as there, and
 the border answers in the terrain view and on the globe too.
 
-@@TABLE@@
+**Step 0 beside today**: the same 376 scenes (76 by hand, 300 by lot), scenes that break a rule, of those it is asked of:
+
+| Rule | Step 0 | Today |
+|---|---|---|
+| 1 no jump | 137 of 367 | 8 of 358 |
+| 2 starts at the border | 113 of 323 | 1 of 326 |
+| 3 arrived before the next | 182 of 271 | 3 of 276 |
+| 4 only forward | 52 of 367 | 1 of 358 |
+| 5 at rest, the record | 2 of 376 | 0 of 376 |
+| 6 one routine | 104 of 376 | 0 of 376 |
+| 7 clicked is what is seen | 178 of 201 | 0 of 376 |
+| 8 one line, no islands (asked since step 7; the old way) | 85 of 248 | 0 of 248 |
+| **any of them** | **299 of 376** | **13 of 376** |
+
+Played the old way and asked by today's yardstick (some rules are asked more strictly now), 275 of the 376 break a rule.
+The 27 scenes added since keep every rule. The 13: rule 1's eight are slivers (0.4 to 0.8 square degrees where two fronts
+meet, or land given to nobody); rule 2's one starts 0.7° from its land; rule 3's three have lengths set by hand, which
+are kept; rule 4's one is a fade beneath another move.
 
 **Old work** is drawn as at step 0: step 0's own pictures, made again, have every front the same to the pixel (`--old` too).
 
@@ -143,8 +160,9 @@ one seen. On the globe no border could be clicked.
 - **On the record on purpose**: what reads or writes history by its dates (split and merge, erasing borders, lists,
   characters, saved views, the library, journeys), and star maps.
 
-**Measured.** Rule 7 is asked of every second picture now, in films too (before: only standing on dates): @@RULE7@@. Its
-marks are kept anew for all scenarios because the question is another; the marks of rules 1 to 6 and 8 are as they were.
+**Measured.** Rule 7 is asked of every second picture now, in films too (before: standing on dates, of the record), but not
+of land that fades, which shows two colours at once: **broken in 199 scenarios, now in none**. Its marks are kept anew for
+all scenarios because the question is another; the marks of rules 1 to 6 and 8 are as they were.
 
 **Shared files**, a few lines each: `map-renderer.ts`, `store.ts`, `MapView.tsx`, `map-select.ts`, `choose-many.ts`,
 `look-press.ts`, `own-maps.ts`, `PlacePage.tsx`; the globe's `view.ts`, `globe-state.ts`, `Globe.tsx`.

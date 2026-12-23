@@ -48,7 +48,7 @@
 //  6 one routine: a frame drawn afresh, the same frame drawn after others (kept pictures), and a film "as recorded"
 //    against the working view at the same instant, agree;
 //  7 what is clicked is what is seen: what a click asks (`ownerShown` of the renderer that drew the picture, then the
-//    record; D9018) against the picture, on dates and in films;
+//    record; D9018) against the picture, on dates and in films (not of land that fades: it shows two colours at once);
 //  8 one line, no islands (step 7, D9010): a piece of an owner's land that stands apart from the rest of it in the
 //    picture stands apart in the record too, before the first change or after one of those begun by then, or is what its
 //    own move's front leaves last (at a jagged coast); and no later move of an owner runs on behind land that an earlier
@@ -431,11 +431,13 @@ try {
           const clicked = new Set<number>();
           const missed = (pic: Pic, t: any): number => {
             let bad = 0, asked = 0;
+            // (Land that fades from one owner's colour into another's shows both at once: not asked.)
+            const fades = new Set<number>([...(fresh.onTheWay.get(layerId)?.groups.values() ?? [])].filter((g: any) => !g.advance).flatMap((g: any) => g.faces));
             // (Which parcel a place lies in is known here for every point: looked up anew in every picture, real outlines took a minute.)
             fresh.parcelAt = () => face[asked];
             for (let y = 1; y < H - 1; y += 2) for (let x = 1; x < W - 1; x += 2) {
               const p = y * W + x, o = pic.own[p];
-              if (o === 255 || pic.own[p - 1] !== o || pic.own[p + 1] !== o || pic.own[p - W] !== o || pic.own[p + W] !== o) continue;
+              if (o === 255 || fades.has(face[p]) || pic.own[p - 1] !== o || pic.own[p + 1] !== o || pic.own[p - W] !== o || pic.own[p + W] !== o) continue;
               asked = p;
               const seen = fresh.ownerShown(engine, spaceId, layerId, b.lon0 - EDGE + (x + 0.5) / PX, b.lat0 + 5 + EDGE - (y + 0.5) / PX, isFilm ? undefined : t), v = seen !== undefined ? seen : engine.valueAtPoint(spaceId, layerId, vec[p], t, face[p]);
               if ((v ? idx.get(v) ?? 255 : 0) !== o) bad += 4;

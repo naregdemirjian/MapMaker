@@ -264,7 +264,13 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   both and chooses.
 - **Step 7's list is done**: 7a, the look (D9010 to D9013), and 7b, speed, clicks and the last check (D9014 to D9023).
 - **What is left** of the overhaul, and why (none has a cheap mend, or it is not this area's):
-@@LEFT@@
+  - 13 of the yardstick's 403 scenes break a rule, each by little (which, and why: D9023).
+  - Another speed or a pause while borders move: two of 360 histories by lot, where lengths set by hand make steps wait (D9022).
+  - The first time a front is seen it is worked out: a picture may take 230 to 350 ms once (D9021).
+  - On a date where something changes, Play begins with the map as it was before that date (by design).
+  - Play on the globe was judged at moments, not for smoothness: the test browser takes 3 to 4 seconds a picture there.
+  - A click on a country on the globe chooses nothing, as before (not asked for; `ownerSeen` and `globePoints` are ready for it).
+  - Fast films: a steady flow a little behind the dates is the default; the other way is one tick. The user's choice.
 - **Old work, two builds** (22 December): the scenes of `photos.e2e.ts`, all made the old way (four stages of one
   event, a film animating every change fast and slow, lengths by hand cut into, the overlapping step, two changes on
   one day), were drawn by a scratch copy of `cd15c621` (everything of the other areas, none of this area's steps)
