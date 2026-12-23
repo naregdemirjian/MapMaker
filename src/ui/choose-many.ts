@@ -3,7 +3,6 @@
 // point chosen, those; otherwise countries (D189, MapView.tsx).
 import { boxStrikes } from './strike-stage.ts';
 import { store } from './store.ts';
-import { lonLatToVec } from '../geo-kernel/vec.ts';
 import { lonLatToScreen, rotatePoint, screenToLonLat, type View } from '../render-engine/camera.ts';
 import { thingKind, type ThingKind } from './look-carry.ts';
 import { onTurnedLabel } from '../render-engine/label-style.ts';
@@ -24,7 +23,7 @@ export function placeAt(view: View, p: Pt, reach = 11): string | null {
   return [...r.lastCharacters, ...r.lastCities].find((c) => { const q = lonLatToScreen(view, c.lon, c.lat); return !!q && Math.hypot(q[0] - p[0], q[1] - p[1]) <= Math.max(reach, 'r' in c ? (c.r as number) * view.unit : 0); })?.entity ?? null;
 }
 /** The country whose land is under a point of the map. */
-function landAt(view: View, p: Pt): string | null { const ll = screenToLonLat(view, p[0], p[1]); return ll && store.engine && store.layerId ? store.engine.valueAtPoint(store.spaceId, store.layerId, lonLatToVec(ll[0], ll[1]), store.time) : null; }
+function landAt(view: View, p: Pt): string | null { const ll = screenToLonLat(view, p[0], p[1]); return ll ? store.ownerSeen(ll[0], ll[1]) : null; }
 const shapeAt = (view: View, p: Pt): string | null => { const [x, y] = rotatePoint(p[0], p[1], view.cx, view.cy, -view.rotation); return store.renderer.featureAt(x, y); };
 
 /** (D7008) Whose name is under a point of the map: of a country, a city or a person, an area, a line or a point. */

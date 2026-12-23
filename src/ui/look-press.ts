@@ -159,7 +159,7 @@ export function thingsUnder(view: View, p: Pt, river: string | null = null): Und
     if (d) out.push({ key: `drawing:${d.id}`, words: `${d.name}: drawing`, opens: { selection: owner === chosen ? { kind: 'entity', id: owner } : { kind: 'layer', id: owner }, multi: null, lookPart: 'drawings', drawingId: d.id }, mark: drawingMark(d) });
   }
   const ll = screenToLonLat(view, p[0], p[1]);
-  const land = ll && s.engine && s.layerId ? s.engine.valueAtPoint(s.spaceId, s.layerId, lonLatToVec(ll[0], ll[1]), s.time) : null;
+  const land = ll ? s.ownerSeen(ll[0], ll[1]) : null;
   // A border: seen from the country chosen where it is one of the two, else from the side the pointer is on.
   const b = borderAt(view, p);
   if (b && political(b.a) && (!b.b || political(b.b))) {

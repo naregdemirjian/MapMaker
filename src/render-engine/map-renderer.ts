@@ -19,7 +19,7 @@ import { parseJSON, slerpLonLat, orderCmp } from '../temporal-engine/engine.ts';
 import { type Instant, compare, diffMs, addMs } from '../core-time/index.ts';
 import { isBaseEvent, TABLES, TABLE_NAMES } from '../world-model/schema.ts';
 import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
-import { buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, type FrontField, type Rings } from './front-field.ts';
+import { betweenAt, buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, type FrontField, type Rings } from './front-field.ts';
 import { frontSourceOf } from './front-source.ts';
 import { Moves, partyOf, movesFront, mayTakeLonger, type FullClock, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
 import { Layers, layered, underOf, type LayerNote } from './front-layers.ts';
@@ -853,6 +853,42 @@ export class MapRenderer {
    * for any other the seconds until then on the picture's clock. `inTurn`: new work.
    */
   lastMoves: Array<{ layerId: string; effectId: string; progress: number; line: Path2D | null; until: Instant | null; left: number; inTurn: boolean }> = [];
+  /** (D9018) The layers of the last picture on which land was on its way, as they were drawn. */
+  private onTheWay = new Map<string, { spaceId: string; revision: number; engine: number; t: Instant; view: View; arr: Arrangement; states: Map<number, FaceState>; snap: LayerSnap; groups: Map<string, TransitionGroup> }>();
+  /**
+   * (D9018) Whose land the last picture shows at a place that is on its way from one country to another there (null:
+   * nobody's): what a click on it hits. Undefined where nothing is on its way, or where that picture was of another map,
+   * another history or (`t`) another date: the record says whose land it is.
+   */
+  ownerShown(engine: Engine, spaceId: string, layerId: string, lon: number, lat: number, t?: Instant): string | null | undefined {
+    const m = this.onTheWay.get(layerId);
+    if (!m || m.spaceId !== spaceId || m.engine !== engine.revision || (t && compare(m.t, t) !== 0)) return undefined;
+    const on = this.movesOn(layerId, lon, lat), first = on?.moves.find((x) => x.there);
+    return !on ? undefined : first ? first.to : on.from;
+  }
+  /** (D9018) The moves on their way at a place in the last picture, the upper first: whose land each makes it, and whether it had come there; `from`: whose it was before them all. Null: none. */
+  movesOn(layerId: string, lon: number, lat: number): { moves: Array<{ effectId: string; to: string | null; there: boolean }>; from: string | null } | null {
+    const m = this.onTheWay.get(layerId);
+    if (!m || m.arr.revision !== m.revision) return null;
+    let f = -1;
+    try { f = this.parcelAt(m.arr, lonLatToVec(lon, lat)); } catch { return null; }
+    const st = m.states.get(f), top = m.snap.groupOf.get(f);
+    if (!st?.transition || !st.assignment || !top) return null;
+    const under = underOf(st) ?? [];
+    return {
+      moves: [{ id: top.id, a: st.assignment }, ...under.map((u) => ({ id: u.move, a: u.a }))].map(({ id, a }) => { const g = m.groups.get(id); return { effectId: a.effectId, to: a.value, there: !g || this.hasReached(m.view, g, lon, lat) }; }),
+      from: under.length ? under[under.length - 1].from : st.transition.from,
+    };
+  }
+  /** Whether a move had come to a place of its land in the picture it was drawn in. */
+  private hasReached(view: View, g: TransitionGroup, lon: number, lat: number): boolean {
+    if (!g.advance) return g.progress >= 0.5;
+    if (g.field) return betweenAt(g.field, lon, lat) <= (g.progress > 0 ? g.progress : g.move !== undefined && g.field.still ? 1e-6 : -1);
+    const q = g.disc && view.projection([lon, lat]);
+    if (!q) return false;
+    const probe = (this.hitCtx ??= (new OffscreenCanvas(1, 1).getContext('2d') as unknown as CanvasRenderingContext2D));
+    return probe.isPointInPath(g.disc!, q[0], q[1], g.discRule);
+  }
   /** The effects each country was drawn with in the last frame (those turned on, in order: its own or its layer's, then its group's, D237). */
   lastLooks: Record<string, string[]> = {};
   /** What of the terrain the last frame drew (D95): its colours, relief over the plain land, relief over the territories; the sea level (D96). */
@@ -2809,6 +2845,7 @@ export class MapRenderer {
     this.lastFronts = [];
     this.lastMoveNotes = [];
     this.lastMoves = [];
+    this.onTheWay.clear();
     this.lastBehind = 0;
     const drawnLooks: Record<string, string[]> = {};
     let landKey = '', layerSig = '', animated = false, fillsLand = '';
@@ -2836,6 +2873,7 @@ export class MapRenderer {
         const k = (g.move !== undefined && held?.heldOf(g.move)) || 1, until = clock.whenAt?.(g.a, k) ?? null;
         this.lastMoves.push({ layerId, effectId: g.a.effectId, progress: g.progress, line: g.line ?? g.disc ?? null, until, left: until ? 0 : (1 - (g.raw ?? g.progress)) * k * clock.lengthOf(g.a) + this.lastBehind, inTurn: g.move !== undefined });
       }
+      if (tg.groups.size) this.onTheWay.set(layerId, { spaceId, revision: arr.revision, engine: engine.revision, t, view, arr, states, snap, groups: tg.groups });
       prepared.push({ id: layerId, ls, states, snap, tg, clip, wars, tl, clock });
       landKey += `|${snap.key}|${layer.style}|${clip ? 1 : 0}`;
       fillsLand += `|${snap.key}|${styleLessBorders(layer.style)}|${clip ? 1 : 0}`;
@@ -5514,6 +5552,7 @@ export class MapRenderer {
     this.lastMoveNotes = inner.lastMoveNotes;
     // (D9014: how long they still take is asked for here too; their fronts are lines of the flat picture.)
     this.lastMoves = inner.lastMoves.map((m) => ({ ...m, line: null }));
+    this.onTheWay = inner.onTheWay;
     // Between two changes, with nothing on the flat picture moving (no change animating, no character on
     // its way, no areas, lines or points, which may animate, no conditions, no video fills, every part of
     // it kept), the picture is the one drawn last: it is not sent to the graphics card again, and for the

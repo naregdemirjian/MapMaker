@@ -134,8 +134,7 @@ export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; s
       && (run.stopped ? compare(s.time, run.stopped.t) === 0 : diffMs(run.last, s.time) <= Math.max(2 * DAY_MS, 0.5 * rate * YEAR_MS));
     if (!run || !on) run = { spaceId: s.spaceId, segs: [{ t: s.time, rate }], last: s.time, extra: 0, stopped: null, idle: 0 };
     else {
-      // (Play pressed again while moves were still finishing: they carry on from where they are.)
-      if (run.stopped) { run.extra = run.stopped.extra + run.stopped.on; run.stopped = null; run.idle = 0; }
+      resumed(run);
       // (The speed changed while playing: a new stretch from this date; what is under way carries on without a jump.)
       const g = run.segs[run.segs.length - 1]!;
       if (g.rate !== rate) { if (compare(g.t, s.time) === 0) g.rate = rate; else run.segs.push({ t: s.time, rate }); }
@@ -179,6 +178,20 @@ export function playBegins(from: Instant): boolean {
   if (!w || !mapPlaysMoves(w, store.spaceId)) return false;
   if (!run || run.only || run.spaceId !== store.spaceId || compare(run.last, from) !== 0) run = { spaceId: store.spaceId, segs: [{ t: from, rate: store.historyPlay.yearsPerSecond }], last: from, extra: 0, stopped: null, idle: 0 };
   return true;
+}
+/**
+ * (D9019) The player moves the date on by a frame of playing: the borders' clock goes on with it, however long the next
+ * picture takes. (Told by the pictures alone, where they come more than half a second apart, as on the globe on a slow
+ * computer, playing seemed to begin anew at each, and borders jumped.)
+ */
+export function playGoes(to: Instant): void {
+  if (!run || run.only || run.spaceId !== store.spaceId || compare(to, run.last) < 0) return;
+  resumed(run);
+  run.last = to;
+}
+/** Play pressed again while moves were still finishing: they carry on from where they are. */
+function resumed(r: Run): void {
+  if (r.stopped) { r.extra = r.stopped.extra + r.stopped.on; r.stopped = null; r.idle = 0; }
 }
 /** When the last border still on its way by the dates arrives, if that is after `last` (both in years): one that waits behind a longer move. Null: none. */
 export function arrivesAfter(last: number): number | null {

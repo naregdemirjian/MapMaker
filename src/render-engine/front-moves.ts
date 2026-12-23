@@ -492,7 +492,15 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
     rings, ways: function* () {
       // What lies across each edge when the move sets off.
       // (D9012) One of the border shifts generated for a change (D195): all of the line goes from the border of one step to that of the next in the step's time.
-      const until: number[] | null = env.heldOf && engine.oneOfShifts(a.effectId) ? [] : null;
+      // (D9020) So it does in a step of a run drawn by hand, up to the land its loser keeps and the next step's, where that takes the land more evenly.
+      const shifts = !!env.heldOf && engine.oneOfShifts(a.effectId), ahead = new Set<number>();
+      let run = false;
+      if (env.heldOf && !shifts && clock.flows) for (const m of party) {
+        const next = engine.stepAfter(spaceId, layerId, m.a), prev = engine.stepBefore(spaceId, layerId, m.a);
+        if (next && clock.flows(m.a, next)) { run = true; for (const f of engine.landOf(spaceId, layerId, next)) ahead.add(f); }
+        else if (prev && clock.flows(prev, m.a)) run = true;
+      }
+      const until: number[] | null = shifts || run ? [] : null;
       const sure: number[] = [], leaning: Array<{ p: [number, number]; q: [number, number]; left: boolean; lean: Lean }> = [], coast: Array<[[number, number], [number, number]]> = [];
       const across = new Map<number, { kind: 'held' } | { kind: 'taking' | 'losing'; lean: Lean } | null>();
       // Two moves of one moment never lean on each other: the one nearer to land held for certain goes first (D9010), of
@@ -531,7 +539,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       };
       for (const f of faces) for (const e of edgesOf(arr, f)) {
         if (inMove.has(e.other)) continue;
-        const x = acrossOf(e.other), rests = until && !x && latest(e.other)?.value === latest(f, latest(f) ?? undefined)?.value;
+        const x = acrossOf(e.other), rests = until && !x && (ahead.has(e.other) || latest(e.other)?.value === latest(f, latest(f) ?? undefined)?.value);
         for (const [p, q] of piecesOf(e.from, e.to)) {
           coast.push([p, q]);
           if (rests) until!.push(p[0], p[1], q[0], q[1]);
@@ -570,7 +578,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       const rest = env.heldOf && own.length && own.length < leaning.length ? holding(own, false) : null;
       if (rest) yield rest;
       // 1. The border with land held for certain, and land still stood on.
-      if (held || sure.length) yield { source: { kind: 'seeds', lonlat: sure, held, ...(until?.length ? { until } : {}) } };
+      if (held || sure.length) yield { source: { kind: 'seeds', lonlat: sure, held, ...(until?.length ? { until, ...(run ? { ifEven: true } : {}) } : {}) } };
       // 2. The border with land the owner is still taking: each place when the front there arrives.
       if (leaning.length) {
         // The move's own time (0 to 1; past 1: after its own end) at which the other's front is at each of its levels, in twelfths.
