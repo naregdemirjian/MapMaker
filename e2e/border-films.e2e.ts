@@ -191,7 +191,7 @@ try {
     // Several events chosen: the button in Properties.
     await inHistory();
     await choose({ multi: { kind: 'event', ids: evs }, selection: { kind: 'event', id: evs[5] } });
-    await measure('Make a shot of six events', await made(() => page.getByRole('button', { name: /Make a shot of these 6 events/ }).click()), hist);
+    await measure('Make a shot of six events', await made(() => page.getByTestId('many-shot').click()), hist);
     // A chapter with the middle three, gone into: "+ Whole history" is then the chapter's.
     const chapter = await page.evaluate((ids) => { const m = (window as any).__mapmaker, s = m.store, id = s.execute((w: any) => m.bench.commands.createEventGroup(w, 'The middle years')); for (const e of ids) s.execute((w: any) => m.bench.commands.moveEventToGroup(w, e, null, id)); return id; }, evs.slice(1, 4));
     await choose({ multi: null, selection: null, chapter });
