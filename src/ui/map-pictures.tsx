@@ -20,7 +20,8 @@ import { finishLook } from '../presentation/looks.ts';
 import { MapRenderer, type PassName } from '../render-engine/map-renderer.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import { isStarMap } from '../world-model/star-map.ts';
-import { isPaleoEarth, planetOf, simOf } from '../world-model/world-settings.ts';
+import { isPaleoEarth, planetOf, simOf, spaceSettingsOf } from '../world-model/world-settings.ts';
+import { loadNearbyStars } from '../space/catalogue.ts';
 import { DEFAULT_SKY } from '../space/sky-look.ts';
 import { settingsOf } from './shot-actions.ts';
 import { store } from './store.ts';
@@ -40,9 +41,11 @@ const AT_HAND = 300, ON_DISK = 1500;
 const wants = new Map<HTMLCanvasElement, Want>(), kept = new Map<string, Kept>(), looked = new Set<string>();
 let renderer: MapRenderer | null = null, timer = 0, busy = false, touched = -Infinity, watching: IntersectionObserver | null = null;
 
+/** Raised when small pictures come to be drawn in another way: those kept from before are then made again. */
+const DRAWN = 2;
 /** What a picture hangs on beside what it is of: the project as it was last changed, and how the map is seen. */
 function stampOf(of: PictureOf): string {
-  const head = store.journal.head;
+  const head = `${DRAWN}:${store.journal.head}`;
   if ('shot' in of) return `${head}`;
   const c = of.camera, r = (n: number | undefined) => (n === undefined ? '' : Math.round(n * 1000));
   return [head, of.fit ? 'fit' : '', of.plain ? `plain ${of.plain.who ?? ''} ${of.plain.changed ?? ''}` : '', of.space, of.branch, of.t.day, of.t.ms, of.seen ?? store.flatView(of.space, false), c.projection, r(c.lon), r(c.lat), r(c.zoom), r(c.rotation), r(c.tilt), c.target?.map(r).join(':') ?? ''].join('|');
@@ -139,7 +142,8 @@ async function draw(w: Want): Promise<HTMLCanvasElement | 'more' | null> {
   // (A shot in its own shape, the whole of it.)
   const s = set ? Math.min(w.w / set.width, w.h / set.height) : 0, sw = set ? Math.max(4, Math.round(set.width * s)) : w.w, sh = set ? Math.max(4, Math.round(set.height * s)) : w.h, W = Math.round(sw * k), H = Math.round(sh * k);
   const shot: ShotSettings = set ?? mapShot(of as Exclude<PictureOf, { shot: string }>, space, sw, sh), frame = set ? Math.floor((set.frames - 1) / 2) : 0;
-  const ready = Promise.all([basemapFor(world, id), terrainFor(world, id, shot), preloadShot(world, shot, frame)]);
+  // (D693: and the stars round the Sun, which are read when first wanted: without them the picture stayed black.)
+  const ready = Promise.all([basemapFor(world, id), terrainFor(world, id, shot), preloadShot(world, shot, frame), three && spaceSettingsOf(space)?.catalogue === 'nearby' ? loadNearbyStars() : null]);
   // (A planet still being made is waited for no longer than this: the others come first.)
   const got = await Promise.race([ready, new Promise<null>((done) => { setTimeout(done, slow(space) ? 3000 : 20_000, null); })]);
   if (store.world !== world) return null;
