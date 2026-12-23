@@ -127,8 +127,7 @@ void main() {
   // (Ground broken along a fault: a strip along it, not the whole square.)
   vec2 at_ = abs(i_a.x - 3.0) < 0.5 ? vec2(a_corner.x, a_corner.y * (1.0 - i_a.w)) : a_corner;
   gl_Position = place((i_pos + vec2(i_m.x * at_.x + i_m.z * at_.y, i_m.y * at_.x + i_m.w * at_.y)) * u_scale);
-  // (A crater: whether land lies round it. The map draws a large one's own hollow as a lake at once: the crater is laid
-  // over it whole. One in the sea leaves nothing.)
+  // (A crater: whether land lies round it. One by the shore or in a lake is laid whole, one in the sea leaves nothing.)
   v_round = 1.0;
   if (u_masked && (i_a.x < 1.5 || abs(i_a.x - 9.0) < 0.5)) {
     float n = 0.0;
