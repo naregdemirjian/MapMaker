@@ -3,6 +3,153 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9023. The last check of the whole; a country set free starts from its middle (23 December 2026)
+
+**Why.** Step 7b's last point: step 0 beside today, and everyday stories of real countries told with the real windows and
+buttons, since the faults of D9014 to D9017 were found that way.
+
+**Found and mended.** A country set free with an island of its own (France with Corsica) started at the coast nearest to
+that island, in its far corner: the island, given to it that very day, counted as land to come from. Now the largest
+piece of what a country without land is given on a day starts from its middle, the others from their coast nearest to it.
+New work only; a kept test; two new scenarios; rule 2 no longer asks such a country for a border.
+
+**The stories** (`docs/research/borders/last-check.e2e.ts`; every picture of Play asked at 3,036 places):
+
+| Story | Seen |
+|---|---|
+| Germany annexes Poland, with border shifts by the week | at most 17 places in one picture at a month a second, 3 at the speed offered; one Undo takes all 53 steps back |
+| A war: five countries taken, four set free, France told 42 days longer | at most 55 places in one picture; nothing turns back |
+| The east of France taken, most of it won back a month later | smooth, also where the first is still on its way |
+| Four countries on one day, France three months longer, Play pressed at once | the others in their own time; Play goes on until France arrives |
+| Germany split in two and united again; two countries joined, and set apart | each new country from its middle; nothing turns back |
+
+The user's own words (`users-words.e2e.ts`) and the stories of D9015 were told again with the final software: as there, and
+the border answers in the terrain view and on the globe too.
+
+@@TABLE@@
+
+**Old work** is drawn as at step 0: step 0's own pictures, made again, have every front the same to the pixel (`--old` too).
+
+**Left.** On a date where something changes, Play begins with the map as it was before that date, though the map standing on
+it shows the change begun: by design, so that the change is seen to move.
+
+**Pictures**: `step7b-last-check.png` (step 0's scenes, then and now), `step7b-country-set-free.png`.
+
+### D9022. The small limits (23 December 2026)
+
+**Why.** Step 7b's list, point 10.
+
+**What.**
+- **Another speed chosen while History plays, or a pause.** What was under way jumped, by up to a whole step, or turned
+  back: its whole way was reckoned anew at the new speed. Now it goes on from where it is, at the pace it set off with
+  (faster only where the next one comes sooner now); what sets off after a pause starts from its beginning; what waits
+  behind a longer move goes on by its own count (`playedThrough` in `domain/border-moves.ts`).
+- **A date chosen by hand less than half a second of Play away** was taken for Play going on. The player tells its own
+  dates now; any other is a date by hand, shown as recorded. So also at a loop's turn.
+- **Border shifts for a country annexed whole** ("+ Annexation"), as for drawn land; taken away, all is as it was.
+- **The window "Border shifts"**, which nothing opened, is taken out; the same settings stand in the change's panel.
+
+**Measured** (histories by lot, Play driven picture by picture; places where land jumped / turned back):
+
+| | before (40 histories) | now (120 histories) |
+|---|---|---|
+| plain changes, 396 changes of speed or pauses | 92 / 46 | 0 / 0 |
+| lengths of their own, 379 | 130 / 75 | in 2 histories |
+| every change its full time, 379 | 9 / 4 | 0 / 0 |
+
+In the app, a step waiting behind a longer one, most points changing in one picture: paused and played on 248, now 40; sped
+up 111, now 74; nothing turns back.
+
+**Tried and not kept.** Keeping the share of the way a move had made: what waits behind a longer move went back.
+
+**Left.** Those two: Play stopped where the picture falls back on the record (lot 39), and two steps behind a much longer
+one at a week a second (lot 95). Rare.
+
+**Shared files.** `map-renderer.ts` (`shotStates`), `domain/commands.ts` (`generateBorderShifts`), `store.ts` and `App.tsx`
+(the window). Tests: `border-speed`, `border-shifts`.
+
+### D9021. A picture with moves under way costs less (23 December 2026)
+
+**Why.** Step 7b's list, point 8: Play at ten years a second draws fewer pictures the more borders move. Two tries.
+
+**What**, where the picture stays the same:
+- What only the coast calls for (territories cut at it, its line over them) is drawn only where a coastline lies in what is
+  being drawn (`blocks.ts` knows in squares of 32). Mostly a front moves inland.
+- Eight helper sheets instead of a few: one used again while the picture still holds it was copied whole.
+
+**Measured** (60 pictures of the Mongols' Play at ten years a second from 1206, 1,250 x 822, no graphics card, alone; ms):
+
+| | a picture | with 40 moves or more | the longest |
+|---|---|---|---|
+| before | 46.9 | 73.6 | 98.6 |
+| the sheets | 41.8 | 62.7 | 85.7 |
+| the coast | 42.3 | 67.3 | 83.8 |
+| both | 39.8 | 67.7 | 90.2 |
+
+The same picture: 40 pictures in four views, at most 5 points in one a shade apart.
+
+**Left.** The first time a front is seen it is worked out: 66 to 80 ms a picture then, the longest 230 to 350. After that the
+dear ones are the borders' clips (15 ms), names (12) and the fills that change (5).
+
+**Shared files.** `map-renderer.ts`, `blocks.ts`. Test: `block-near`.
+
+### D9020. Runs of steps drawn by hand flow (23 December 2026)
+
+**Why.** Step 7b's list, point 7 (the parent's decision): in a run of steps drawn by hand the front came to rest at every step
+where the land is wide here and narrow there.
+
+**What.** Where a step sets off from a border and flows into the next, or comes out of one, its front goes from its border to
+the next in the whole of its time at every place, as generated shifts do (D9012), **if the land then falls more evenly**.
+Both ways are tried on a small grid, the same for every size it is drawn at, and the steadier is drawn. New work only; the
+dates stay exact. Found on the way: of land shared out so, the first row of cells came all at once (generated shifts too).
+
+**Measured** (six monthly steps, wide at one end and narrow at the other by turns; a film; land taken in an eighth of a second,
+points of the picture): **0 to 1,637, now 164 to 806**. How uneven a step is by itself: wide at one end 0.52, now 0.16; narrow
+in the middle 0.55, now 0.19; drawn inside a country 0.52, now 0.18; a fan's second wedge 0.49, now 0.19. A square, a
+tongue, a ring, an L and land behind a neck stay as they were (the other way would be worse there). The pace measure's
+new scene: unevenness 0.52, now 0.28; at rest for 0.54 s, now 0. Its three rows are added to the marks, no other changes.
+
+**Tried and not kept.** To choose by which way a step faces: rules 1 and 6 broke in fans and pockets.
+
+**Shared files.** `map-renderer.ts` (a word). **Picture**: `step7b-runs-by-hand.gif`.
+
+### D9019. A kept test: the three views show the same moves at the same moments (23 December 2026)
+
+**What.** `e2e/border-views.e2e.ts` (`border-all.mjs`, group `views`, two minutes), at the user's size, with the real pointer
+and Play button, on the plain map, in the terrain view and on the globe: a border on its way is clicked and told to take
+longer; a click chooses the country seen (not on the globe); on a date, and in the middle of Play, the land each view
+shows as taken is what a drawing of that very moment by itself has.
+
+**Found by it and mended.** Where pictures come more than half a second apart (the globe on a slow computer), the borders' clock
+began anew at each and they jumped. The player now moves that clock on itself, however long a picture takes (`playGoes`).
+
+**Not judged.** How smooth Play is on the globe: the test browser takes 3 to 4 seconds a picture there.
+
+**Shared files.** `Timeline.tsx`: one line in the player.
+
+### D9018. A click hits the land that is seen; borders can be clicked on the globe (23 December 2026)
+
+**Why.** Step 7b's list, point 6. While borders move, a click asked the record of the date and chose another country than the
+one seen. On the globe no border could be clicked.
+
+**What.**
+- **Whose land shows at a place is asked of the picture last drawn** (the renderer's `ownerShown`, the store's `ownerSeen`):
+  for choosing one country or many, its menu, a look or a map dropped on it, a press in Looks, Presentation's preview. A
+  place's page says when its new owner's border is still on its way. In old maps too: a click is neither drawn nor played.
+- Where a fast film or Play runs a little behind the dates, all of the picture answers so, not only the land on its way.
+- **On the globe** a border lights up under the pointer, a click opens its box, an event's changes are outlined. A click on
+  a country does nothing there, as before (not asked for).
+- Another way of moving chosen in the change's panel lost "Later by", the keeping and D9017's tick: they stay now.
+- **On the record on purpose**: what reads or writes history by its dates (split and merge, erasing borders, lists,
+  characters, saved views, the library, journeys), and star maps.
+
+**Measured.** Rule 7 is asked of every second picture now, in films too (before: only standing on dates): @@RULE7@@. Its
+marks are kept anew for all scenarios because the question is another; the marks of rules 1 to 6 and 8 are as they were.
+
+**Shared files**, a few lines each: `map-renderer.ts`, `store.ts`, `MapView.tsx`, `map-select.ts`, `choose-many.ts`,
+`look-press.ts`, `own-maps.ts`, `PlacePage.tsx`; the globe's `view.ts`, `globe-state.ts`, `Globe.tsx`.
+**Picture**: `step7b-after-globe-click.png`.
+
 ### D9017. A way out of waiting: "On its own date instead" (23 December 2026)
 
 **Why.** Where a change waits behind a longer one, the box said so and offered nothing. The user: "These should also be

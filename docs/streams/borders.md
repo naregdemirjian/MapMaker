@@ -79,7 +79,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   pictures: `docs/research/borders/step5-*.gif`. **Waits for the user** (stops nothing): which way fast films go by
   default, seen in `step5-b`. **Next**: step 6 (the switches: Play for an older map, the project's keeping).
   **Left open**: in the flow labels and wars keep the film's date while borders run behind; globe and terrain view
-  not looked at while playing; the play-rate chooser with Play's clock not tested.
+  not looked at while playing; the play-rate chooser with Play's clock not tested (all three since: D9019, D9022).
 
 - 22 December 2026, **step 5 mended** (D9007): as first joined, History's real Play button and Space moved
   nothing (Play's clock listened to the store's other play routine; the kept test called that routine). Now on
@@ -153,6 +153,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   chooses the number shown; a tick lets a change that waits go on its own date. Old work, and new work where nothing of
   this comes up, is drawn as before (nothing kept anew). Pictures: `docs/research/borders/step7b-before-*` and
   `-after-*`. **Now**: the rest of 7b's list, from clicks (6) on.
+- 23 December 2026, **step 7b, the last, is built and joined** (D9018 to D9023), and with it **the overhaul is done**. A
+  click hits the land that is seen, also while borders move; borders can be clicked on the globe; runs of steps drawn by
+  hand flow; a kept test holds the three views to one picture; a picture with moves under way costs less; another speed or
+  a pause while History plays makes nothing jump; border shifts for a country annexed whole; a country set free spreads
+  from its middle. **Step 0 beside today**: `step7b-last-check.png`, and the table in D9023. Old work is drawn as at
+  step 0, to the pixel. **Waits for the user** (stops nothing): the default for fast films, as before. **Next**: nothing
+  is planned; what is left, and why, is in the notes ("What is left").
 
 ## What the user asked for
 
@@ -199,7 +206,7 @@ Since the overhaul: `src/domain/border-moves.ts`, `border-arrival.ts`; `src/rend
 `border-arrival`, `border-pace`, `border-films`, `border-switches`; `e2e/border-moves.e2e.ts`, `border-moves-ui.e2e.ts`,
 `border-pace.e2e.ts`, `border-films.e2e.ts` (their kept marks: the `.score.json` files beside them).
 Since step 7a: `src/render-engine/front-names.ts`, `src/ui/border-words.ts`; `test/border-line`, `border-names`,
-`border-words`.
+`border-words`. Since step 7b: `test/border-speed`, `block-near`; `e2e/border-views.e2e.ts`, `border-all.mjs`.
 
 ## Neighbours
 
@@ -218,7 +225,8 @@ D136, D137, D142 (transitions), D195 (generated border shifts), D86, D210, D222,
 
 ## The area's checks
 
-The tests above; `test/temporal-engine`, `engine-*` after any change to history.
+The tests above; `test/temporal-engine`, `engine-*` after any change to history. All of the area's kept checks in one run:
+`node e2e/border-all.mjs` after a build (25 minutes; best in a snapshot).
 
 ## Notes
 
@@ -254,43 +262,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   only the user can answer goes to the user without stopping what does not depend on it. Step 5's choice (fast
   films: moves on their dates, or a steady flow a little behind) is built both ways behind a switch; the user sees
   both and chooses.
-- **Step 7's list** (the parent session, 23 December; what weighs most stands first). Everything only for new work.
-  - **7a, the look: done** (D9010 to D9013; what was left, and why, is in D9013). On the globe looked at standing on
-    dates only: in Play, where borders move there too since D1016, the test browser draws a picture in 3 to 4 seconds.
-  - **7b, the last step, in this order** (what the user would meet first stands first):
-    1. **Play goes on until the last border has arrived.** It ends on the last event's date (`historyYears` in
-       `store.ts`, asked by `useHistoryPlayer` in `Timeline.tsx`; `storySpeed` there too, so the speed that fits the story
-       leaves a longer move out): a conquest told to take two months longer, recorded last, is never seen; in the story
-       `five` France stays half taken for good. Also the loop, and the years the timeline shows. Films do it right.
-    2. **Another country taken on the same day keeps its own date.** Told that France takes two months longer, Italy
-       (untouched: "Automatic, on its date") is held for five weeks in a film, and in Play for as long as France takes,
-       while the map standing on a date shows it taken. The user: two moves at the same time, one takes longer. So a
-       change of the same day on **another country's** land waits only as long as fits in its own time; else it sets off by
-       itself: from its free border, else its coast, else the border it shares with the land under way. As D9010 has it
-       stays: the same country's land (else islands), and a step of a **later** day (Germany a month after: the wait looks
-       right, story `later`). Rule 8 must know that another country's land taken by itself is no island.
-    3. **The note "Starts from the coast: no shared border"** stands under Spain taking France, and under Germany taking
-       France: true of Corsica alone. It speaks for the place clicked, or for the most of the land, or not at all.
-    4. **Enter on the number already shown** ("Later by 2 months", typed as 2 or left as it is) chooses nothing; only
-       another number, the unit or the words do. The same in "After", the change's panel and the recording bar.
-    5. **A way out of waiting**, if cheap: where the box says "Waits behind ..., so this one arrives later", a tick "On its
-       own date instead" (off by itself). The user: "These should also be toggleable."
-    6. **A click hits what is seen** (rule 7: 193 of 219 judged; lot 132 new with 7a): by whose land shows
-       (`front-names.ts`' `sharesAt`, or the fronts as drawn), for choosing a country, its menu, boxes and strokes. Border
-       clicks on the globe: none today (`users-words.e2e.ts`; in the terrain view they work).
-    7. **Runs of steps drawn by hand flow** as generated ones do (D9012's `until`), new work only: now the front comes to
-       rest at every step where the land is wide here and narrow there (`runs-by-hand.e2e.ts`: 0 to 1,637 points an eighth
-       of a second). The dates stay exact. The pace measure's marks that change by it are kept anew by name.
-    8. **What a picture with moves under way costs** (test browser, no graphics card): 62 ms with 360 moves at once, so 14
-       pictures a second when the Mongol example plays at ten years a second; 16 in the preview of a film of a great
-       history (21 before step 6); 60 with 16 real countries. 7a made a great history's first Play dearer: 73 moves at
-       once 110 ms, then 72 to 78 (90 and 72 before), of it names 9 and 4, the moves that wait 4 to 5.
-    9. A kept test that the plain map, the terrain view and the globe show the same moves at the same moments.
-    10. Small limits: a date less than half a second of Play away; the play-rate chooser with Play's clock; the loop's
-        turn; the window "Border shifts" that nothing opens; generated shifts for a country annexed whole.
-    11. **The last check of the whole**: the pictures of step 0 beside today's, the yardstick of step 0 beside today's,
-        and the user's own words tried with the real buttons on new maps of real countries (`real-stories.e2e.ts`,
-        `users-words.e2e.ts`, and stories of your own: faults like 1 to 4 were found by such trials, not by the yardstick).
+- **Step 7's list is done**: 7a, the look (D9010 to D9013), and 7b, speed, clicks and the last check (D9014 to D9023).
+- **What is left** of the overhaul, and why (none has a cheap mend, or it is not this area's):
+@@LEFT@@
 - **Old work, two builds** (22 December): the scenes of `photos.e2e.ts`, all made the old way (four stages of one
   event, a film animating every change fast and slow, lengths by hand cut into, the overlapping step, two changes on
   one day), were drawn by a scratch copy of `cd15c621` (everything of the other areas, none of this area's steps)
@@ -382,6 +356,23 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `front-moves.ts`, `mayWait` in `front-layers.ts`; `alone` on a change's transition lets it go by itself.
 - **A note's parts** (D9016): `faces` on the renderer's notes; `notesOf(s, id, picture, face)` in `border-move-ui.ts`
   says what is true of a part, or of more than half of the land.
+- **Whose land is clicked** (D9018): `store.ownerSeen` wherever the pointer asks whose land is *seen*, never the engine; it
+  asks the renderer that drew the picture (`ownerShown`; `movesOn`: every move at a place, and whether it had come there).
+  What reads or writes history by its dates keeps to the engine. A view for the pointer is a `Seeing`
+  (`border-move-ui.ts`): the flat map's, or the globe with the renderer that drew the map on it (`globeRendererAt`); what
+  of the globe can be pressed is told by `globePoints` (`globe-state.ts`).
+- **Play's clock through speeds and pauses** (D9019, D9022): the player tells every date it goes to (`playGoes`), so any other
+  is one chosen by hand. A run of playing is stretches of one speed (`PlayStretch`); how far a move has come through them
+  says `playedThrough` (`domain/border-moves.ts`), and what waits behind a longer move is planned without the pauses
+  (`plan` in the renderer's `shotStates`). `test/border-speed.test.ts` plays histories by lot with speeds and pauses.
+- **Runs drawn by hand** (D9020): `run` and `ahead` in `movesFront`; `ifEven` on a front's source has both ways made on a
+  small grid and `steadier` choose (`front-field.ts`).
+- **The coast in a picture that moves** (D9021): `coastIn` and `scratchesFor` in the renderer, `near` in `blocks.ts`; the
+  renderer's `coastEverywhere` draws as before, for tests.
+- **A country that holds nothing** (D9023): rule 3 and 4 of `movesFront`; `largest` picks the piece that starts from the middle.
+- **The three views** (D9019): `e2e/border-views.e2e.ts --part=flat|globe`. **The last check**:
+  `docs/research/borders/last-check.e2e.ts --story=annexed|war|back|longer|split` (a minute each) and
+  `photos-last.e2e.ts` (step 0's scenes made the old way and now, one sheet): both good for a look after any later change.
 - **The shared browser tests that make films** (22 December): `vertical-slice.e2e.ts` passes whole (25 steps, 3
   minutes). `workflows.e2e.ts` is behind the names and buttons of today: of its first 40 steps some twenty fail on the joined
   copy with this area's work or without it ("+ Character", a list's filter; one that fails trips later ones). A step of

@@ -7,6 +7,7 @@
 //            countries", as a new event); then the rest: Play from the first to the last at the speed offered
 //   back     Germany takes the east of France with the brush, France takes most of it back while it is still on its way
 //   longer   France and Italy taken on one day; "Later by 3 months" for France, and Play pressed at once
+//   split    Germany split in two along a line and united again; two countries joined into a new one, and set apart again
 //   node --disable-warning=ExperimentalWarning docs/research/borders/last-check.e2e.ts --story=war     (after a build; side by side)
 // To e2e/output/last-check-<story>/.
 import { join } from 'node:path';
@@ -15,7 +16,7 @@ import { Harness } from '../../../e2e/harness.ts';
 
 process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
 type YMD = [number, number, number];
-const STORIES = ['annexed', 'war', 'back', 'longer'], which = process.argv.find((a) => a.startsWith('--story='))?.slice(8) ?? 'annexed';
+const STORIES = ['annexed', 'war', 'back', 'longer', 'split'], which = process.argv.find((a) => a.startsWith('--story='))?.slice(8) ?? 'annexed';
 if (!STORIES.includes(which)) throw new Error(`--story= is one of ${STORIES.join(', ')}`);
 const h = new Harness(`last-check-${which}`, 4530 + STORIES.indexOf(which));
 const COUNTRIES = ['Spain', 'Portugal', 'France', 'Italy', 'Switzerland', 'Belgium', 'Netherlands', 'Luxembourg', 'Germany', 'Austria', 'Czech Republic', 'Denmark', 'Poland', 'Norway', 'Sweden', 'Hungary', 'Slovakia', 'Slovenia', 'Croatia', 'Bosnia and Herzegovina', 'Serbia', 'Greece', 'Albania', 'Lithuania', 'Latvia', 'Estonia', 'Belarus', 'Ukraine', 'Romania', 'Bulgaria'];
@@ -269,6 +270,23 @@ try {
       await play('play', day, null);
     });
     await h.step('The same at a week a second', () => play('play-week', [1900, 2, 24], /^1 week a second/, 40));
+  }
+  if (which === 'split') {
+    await h.step('Split, united, joined, set apart: what the Split tool, "Merge into one" and "Add today\'s countries" record', async () => {
+      await camera(13.5, 50.2, 26);
+      await page.evaluate(() => {
+        const g = (window as any).__mapmaker, s = g.store, B = g.bench, D = (y: number, m: number, d: number) => B.gregorian.fromCivil({ year: y, month: m, day: d }), id = (n: string) => s.world.all('entity').find((e: any) => e.name === n).id;
+        const on = { spaceId: s.spaceId, layerId: s.layerId }, V = (p: Array<[number, number]>) => p.map(([lo, la]) => B.lonLatToVec(lo, la));
+        s.execute((w: any, e: any) => B.commands.splitTerritory(w, e, { ...on, line: V([[10.8, 54.6], [10.7, 53.6], [11.2, 53.0], [10.7, 52.2], [10.2, 51.2], [10.9, 50.4], [12.1, 50.5], [12.4, 49.9]]), pick: B.lonLatToVec(12.8, 52.2), t: D(1949, 10, 7), snap: 1e-7, to: { name: 'East Germany', color: '#a65a5a' }, mode: { kind: 'change', t: D(1949, 10, 7) }, newEvent: { name: 'Germany divided', type_id: 'general', start: D(1949, 10, 7), end: null } }));
+        s.execute((w: any, e: any) => B.commands.mergeTerritory(w, e, { ...on, ids: [id('Germany'), id('East Germany')], into: id('Germany'), t: D(1950, 2, 3), mode: { kind: 'change', t: D(1950, 2, 3) }, newEvent: { name: 'United again', type_id: 'general', start: D(1950, 2, 3), end: null } }));
+        s.execute((w: any, e: any) => B.commands.mergeTerritory(w, e, { ...on, ids: [id('Czech Republic'), id('Slovakia')], into: { name: 'Czechoslovakia', color: '#6d86b0' }, t: D(1950, 5, 1), mode: { kind: 'change', t: D(1950, 5, 1) }, newEvent: { name: 'Two become one', type_id: 'general', start: D(1950, 5, 1), end: null } }));
+      });
+      await setDay([1950, 8, 1]);
+      await add(['Czech Republic', 'Slovakia'], 'Apart again');
+      await page.waitForTimeout(500);
+      await shot('1-recorded');
+    });
+    await h.step('Play at a month a second', () => play('play', [1949, 9, 25], /^1 month a second/));
   }
   await h.finish();
 } catch (e) {

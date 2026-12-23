@@ -2,7 +2,8 @@
 // front flow through them? (For step 7b; what step7-3-generated-shifts.png measures for generated steps.)
 //   node --disable-warning=ExperimentalWarning docs/research/borders/runs-by-hand.e2e.ts      (after a build, ten seconds)
 // It prints the land taken in each eighth of a second of a film made with the real "+ Whole history" (points of a picture
-// of 640 x 420), and writes a picture every half second to e2e/output/runs-by-hand/.
+// of 640 x 420), and writes a picture every half second to e2e/output/runs-by-hand/. (`--every=2`: of every second frame,
+// for a moving picture: `step7b-runs-by-hand.gif` has two builds side by side.)
 import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { Harness } from '../../../e2e/harness.ts';
@@ -46,7 +47,8 @@ try {
   await page.getByRole('button', { name: '+ Whole history' }).first().click();
   await page.waitForTimeout(500);
   await h.step('Every third picture of its film: land taken from one to the next', async () => {
-    const got = await page.evaluate(async () => {
+    const every = Number(process.argv.find((a) => a.startsWith('--every='))?.slice(8) ?? 12);
+    const got = await page.evaluate(async (every) => {
       const m = (window as any).__mapmaker, s = m.store, B = m.bench;
       const st = JSON.parse(s.world.get('sequence', s.shotId).settings);
       const W = 640, H = 420, def = { ...B.PASS_DEFS.find((d: any) => d.name === 'all') };
@@ -56,17 +58,20 @@ try {
       const c = new OffscreenCanvas(W, H), ctx = c.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
       const taken: number[] = [], pics: string[] = [], N = st.frames as number;
       let last: Uint8Array | null = null;
-      for (let f = 0; f < N; f += 3) {
+      for (let f = 0; f < N; f++) {
+        if (f % 3 && f % every) continue;
         B.renderFrame(ctx, r, s.world, s.engine, film, f, def, W, H, s.basemap);
-        const d = ctx.getImageData(0, 0, W, H).data, blue = new Uint8Array(W * H);
-        for (let i = 0; i < blue.length; i++) { const a = d[4 * i], b = d[4 * i + 2]; blue[i] = b > a + 40 ? 1 : a > b + 40 ? 2 : 0; }
-        let n = 0; if (last) for (let i = 0; i < blue.length; i++) if (last[i] === 2 && blue[i] === 1) n++;
-        taken.push(n); last = blue;
-        if (f % 12 === 0) { const x = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer()); let bin = ''; for (let i = 0; i < x.length; i += 8192) bin += String.fromCharCode(...x.subarray(i, i + 8192)); pics.push(btoa(bin)); }
+        if (f % 3 === 0) {
+          const d = ctx.getImageData(0, 0, W, H).data, blue = new Uint8Array(W * H);
+          for (let i = 0; i < blue.length; i++) { const a = d[4 * i], b = d[4 * i + 2]; blue[i] = b > a + 40 ? 1 : a > b + 40 ? 2 : 0; }
+          let n = 0; if (last) for (let i = 0; i < blue.length; i++) if (last[i] === 2 && blue[i] === 1) n++;
+          taken.push(n); last = blue;
+        }
+        if (f % every === 0) { const x = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer()); let bin = ''; for (let i = 0; i < x.length; i += 8192) bin += String.fromCharCode(...x.subarray(i, i + 8192)); pics.push(btoa(bin)); }
       }
       return { taken, pics, N };
-    });
-    got.pics.forEach((p, i) => writeFileSync(join(h.out, `p${String(i * 12).padStart(4, '0')}.png`), Buffer.from(p, 'base64')));
+    }, every);
+    got.pics.forEach((p, i) => writeFileSync(join(h.out, `p${String(i * every).padStart(4, '0')}.png`), Buffer.from(p, 'base64')));
     const t = got.taken, a = t.findIndex((n) => n > 30), b = t.length - 1 - [...t].reverse().findIndex((n) => n > 30), on = t.slice(a + 1, b);
     console.log(`\n  ${got.N} pictures; under way from ${(a / 8).toFixed(1)} to ${(b / 8).toFixed(1)} s; land taken in each eighth of a second: least ${Math.min(...on)}, most ${Math.max(...on)}\n  ${t.join(' ')}`);
   });
