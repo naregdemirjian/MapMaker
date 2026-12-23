@@ -10,11 +10,11 @@ from scipy import ndimage as ndi
 from make5 import glx, sm, EXT
 
 L8 = dict(
-    disc_sun=14.0, disc_h=1.3, disc_break=0.9, disc_out=0.45, disc_wave=1.0, disc_rag=0.35,          # the disc's light at 8.2 kpc; its scale over hR; where it breaks (of the radius); the outer scale
+    disc_sun=14.0, disc_h=1.3, disc_break=0.9, disc_out=0.45, disc_arm=0.45, disc_rag=0.35,          # the disc's light at 8.2 kpc; its scale over hR; where it breaks (of the radius); the outer scale
     dip=0.85, dip_r=0.9,                                                                              # beside the bar: how much thinner, how far (of the bar's half length)
     bar_sb=40.0, bar_w=0.10, bar_end=0.88, bar_h=0.18,                                               # the long bar's light, half width and end (of its half length), height (kpc)
-    box_sb=900.0, box_a=0.19, box_b=0.105, box_p=1.0, box_h=0.55, box_waist=0.3, box_at=0.24,        # the bulge: light at its middle, its two lengths (of the bar's half length), height; the waist
-    heart_lum=1.2e8, heart_len=0.07, haze_k8=1.0, haze_mot=0.45)
+    box_sb=450.0, box_a=0.23, box_b=0.13, box_p=1.0, box_h=0.55, box_waist=0.3, box_at=0.24,        # the bulge: light at its middle, its two lengths (of the bar's half length), height; the waist
+    heart_lum=2.5e8, heart_len=0.07, haze_k8=1.0, haze_mot=0.15)
 
 
 def light8(G, K):
@@ -22,7 +22,8 @@ def light8(G, K):
     d = G['d']; L = G['light']; N = L['old'].shape[0]; ax = (np.arange(N, dtype=np.float32) + 0.5) / N * 2 * EXT - EXT; X, Y = np.meshgrid(ax, ax); R = np.hypot(X, Y) + 1e-3; seed = K['seed'] * 1000
     # the arms' weak wave in the old stars: the composition's, against its own ring
     b = np.minimum((R * 20).astype(np.int32), 599); ring = lambda a: np.interp(R, (np.arange(600) + 0.5) / 20, ndi.gaussian_filter1d(np.bincount(b.ravel(), a.ravel(), 600) / np.maximum(np.bincount(b.ravel(), minlength=600), 1), 5))
-    wave = 1 + K['disc_wave'] * sm((R - 3.5) / 2.0) * (1 - sm((R - 13.0) / 4.0)) * np.clip(L['old'] / np.maximum(ring(L['old']), 1e-6) - 1, -0.6, 1.5)
+    if 'So' in L: wave = 1 + K['disc_arm'] * np.minimum(ndi.gaussian_filter(L['So'], 0.3 * N / (2 * EXT)) * sm((K['arm_out'] - L['Rw']) / K['arm_fade']), 1.4); wave = wave / np.maximum(ring(wave), 1e-6)
+    else: wave = 1 + sm((R - 3.5) / 2.0) * (1 - sm((R - 13.0) / 4.0)) * np.clip(L['old'] / np.maximum(ring(L['old']), 1e-6) - 1, -0.6, 1.5)
     h = K['disc_h'] * d['hR']; rb = K['disc_break'] * d['rmax']; ho = K['disc_out'] * h; th = np.arctan2(Y, X)
     f = 0.8 * np.cos(th - 2 * math.pi * np.random.default_rng(seed + 71).random()) + 0.6 * glx.grf(N, 14.0, seed + 72) + 0.2 * glx.grf(N, 5.0, seed + 73); Rr = R * (1 - 0.12 * K['disc_rag'] * f * sm((R - 7.0) / 6.0))
     disc = K['disc_sun'] * np.exp(-(np.minimum(Rr, rb) - 8.18) / h - np.maximum(Rr - rb, 0) / ho) * sm((19.6 - R) / 2.5)
