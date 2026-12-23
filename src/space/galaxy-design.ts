@@ -408,7 +408,7 @@ export function designArmNames(d: GalaxyDesign, legacy: string[]): string[] {
 // ---------- Keys (the plan, section 9: one for each tier) ----------
 
 /** A galaxy as its keys read it: the six fields it is drawn from, its design if a studio galaxy, its look. */
-export interface KeyedGalaxy extends GalaxySummary { kind: 'milkyway' | 'invented'; v?: 2; design?: GalaxyDesign; appearance?: object }
+export interface KeyedGalaxy extends GalaxySummary { kind: 'milkyway' | 'invented'; layout?: 2; v?: 2; design?: GalaxyDesign; appearance?: object }
 
 const keyedDesign = (g: Pick<KeyedGalaxy, 'kind' | 'v' | 'design'> & Partial<GalaxySummary>): GalaxyDesign | null => (g.kind === 'invented' && g.v === 2 && g.design && designKnown(g.design) ? liveDesign(g as KeyedGalaxy) : null);
 
@@ -459,10 +459,13 @@ export const lookOf = (d: GalaxyDesign | null | undefined): GalaxyLook => (d && 
 /** The looks a galaxy can be drawn with (D904 to D906; look 5, D915). */
 export type GalaxyLook = 1 | 2 | 3 | 4 | 5;
 
+/** The Milky Way's name among the keys: as every map before D3012 has it, or with its new arms. */
+const milkyKey = (g: { layout?: 2 }): string => (g.layout === 2 ? 'milkyway|2' : 'milkyway');
+
 /** The key of a galaxy's shape alone (its maps on the graphics card, its pictures, its render are kept under it). */
 export function shapeKeyOf(g: Omit<KeyedGalaxy, 'systems'>): string {
   const d = keyedDesign(g);
-  return g.kind === 'milkyway' ? 'milkyway' : !d || d.gen.shape === 0 ? legacyShapeKey({ ...g, systems: 0 }) : `v2|${keyOf(shapeOf1(d))}`;
+  return g.kind === 'milkyway' ? milkyKey(g) : !d || d.gen.shape === 0 ? legacyShapeKey({ ...g, systems: 0 }) : `v2|${keyOf(shapeOf1(d))}`;
 }
 
 /**
@@ -478,7 +481,7 @@ export function galaxyKeys(g: KeyedGalaxy): Record<'shape' | 'systems' | 'names'
   return {
     shape,
     systems: d && d.gen.systems >= 1 ? keyOf({ shape, gen: d.gen.systems, seed: d.seeds.systems, map: d.map }) : keyOf({ shape, gen: d?.gen.systems ?? 0, seed: g.seed, n: g.systems }),
-    names: g.kind === 'milkyway' ? 'milkyway' : keyOf(!d || d.gen.names === 0 ? { gen: 0, seed: g.seed, n: g.arms, renamed: part?.names ?? {} } : { gen: d.gen.names, seed: d.seeds.names, part: part?.id ?? 0, n: g.arms, renamed: part?.names ?? {} }),
+    names: g.kind === 'milkyway' ? milkyKey(g) : keyOf(!d || d.gen.names === 0 ? { gen: 0, seed: g.seed, n: g.arms, renamed: part?.names ?? {} } : { gen: d.gen.names, seed: d.seeds.names, part: part?.id ?? 0, n: g.arms, renamed: part?.names ?? {} }),
     light: keyOf({ ...look, exposure: 0, glow: 0 }),
     display: keyOf({ exposure: look.exposure, glow: look.glow }),
   };

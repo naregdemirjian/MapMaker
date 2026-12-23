@@ -21,6 +21,7 @@ import { gregorian, PRESENT_YEAR } from '../../core-time/index.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
 import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
 import { spaceCamera } from '../../space/space-view.ts';
+import { newMilkyWay } from '../../space/galaxy6-view-on.ts';
 import { PlanetChooser, newSeed, Modal } from './Dialogs.tsx';
 import { NewStarMapForm } from '../star/StarDialogs.tsx';
 import { VIEWER } from '../shell/dock.ts';
@@ -51,7 +52,7 @@ export const GROUPS: Record<GroupId, { title: string; kinds: KindCard[] }> = {
     { id: 'invented', name: 'Custom star map', blurb: 'In 3D: an invented star map, made at random', icon: 'stars3' },
   ] },
   galaxies: { title: 'Galaxies', kinds: [
-    { id: 'milkyway', name: 'The Milky Way', blurb: 'Its real arms and famous places', icon: 'galaxy' },
+    { id: 'milkyway', name: 'The Milky Way', blurb: 'Its arms, the Sun and famous places', icon: 'galaxy' },
     { id: 'galaxy', name: 'Custom galaxy', blurb: 'Your own galaxy, designed step by step', icon: 'galaxy2', beta: GALAXY_BETA },
   ] },
 };
@@ -209,7 +210,7 @@ export function MapGallery() {
     // (A star map with borders is made by its own form, below.)
     if (kind === 'starworld') return;
     const id = kind === 'milkyway' || kind === 'galaxy'
-      ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), 'galaxy', undefined, { ...gal, kind: kind === 'milkyway' ? 'milkyway' : 'invented', seed: kind === 'milkyway' ? 1 : gal.seed }))
+      ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), 'galaxy', undefined, { ...gal, kind: kind === 'milkyway' ? 'milkyway' : 'invented', seed: kind === 'milkyway' ? 1 : gal.seed, ...(kind === 'milkyway' ? newMilkyWay() : {}) }))
       : kind === 'stars' || kind === 'solar' || kind === 'customsolar' || kind === 'invented'
       ? s.execute((w) => cmd.createSpaceMap(w, nameFor(kind, name), kind === 'stars' ? 'nearby' : kind === 'customsolar' ? 'solar' : kind, kind === 'invented' ? inv : undefined, undefined, kind === 'customsolar'))
       : kind === 'flat' || kind === 'region' || kind === 'city'
@@ -390,7 +391,7 @@ export function MapGallery() {
               <label className="check"><input type="checkbox" checked={gal.bar} onChange={(e) => setGal({ ...gal, bar: e.target.checked })} /> A bar across the middle</label>
             </>}
           </div>
-          <KindNote testId="new-map-galaxy-note" tip={kind === 'milkyway' ? 'Real arms, the Sun and 33 famous places, plus your own star systems.' : 'Home system half way out; star systems along the arms for countries and lanes.'}></KindNote>
+          <KindNote testId="new-map-galaxy-note" tip={kind === 'milkyway' ? 'Its arms as best known, the Sun and 33 famous places, plus your own star systems.' : 'Home system half way out; star systems along the arms for countries and lanes.'}></KindNote>
         </> : kind === 'invented' ? <>
           <div className="two">
             <label>Stars<NumberField min={2} max={3000} step={1} value={inv.count} onCommit={(n) => setInv({ ...inv, count: Math.round(n) })} testId="new-map-invented-count" /></label>
