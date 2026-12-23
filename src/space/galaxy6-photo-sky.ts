@@ -1,0 +1,123 @@
+// Look 6 of the galaxies (D3010; the study's `kit5/sky8.py`): the sky a galaxy stands in, fixed on the sphere. Each far
+// galaxy behind it and each star before it has its direction, its size and its light once and for all, by keys of its own;
+// turning the view slides them as it should, going nearer spreads them apart. Far galaxies shine through the disc, dimmed
+// by its dust. How many and how bright: by the real sky's counts for a galaxy 60 million parsecs off.
+import type { Card6, Pic } from './galaxy6-card.ts';
+import { gauss, uni } from './galaxy6-lots.ts';
+import type { Eye6, PhotoJob } from './galaxy6-photo.ts';
+
+/** Far galaxies and stars in front over the whole sphere, for an eye fifteen radii off (it sees a twenty-fifth of the sky it would from three): some 1,100 (most of them mere specks) and 60 in a first view. */
+export const FAR_GALAXIES = 400_000, FRONT_STARS = 21_000;
+/** As far as a stamp goes (pixels), and the light that is left out beyond it (of 1; the picture's last step in the dark is ten times that). */
+const REACH = 90, NOTHING = 6e-4;
+/** The kinds of thing in the sky: a round galaxy; a disc, and one near enough to show its arms; a knot of an unruly one; a star. */
+export const SKY = { round: 0, disc: 1, arms: 2, knot: 3, star: 4 } as const;
+/** Numbers for one thing: its place and reach (pixels) and kind; size (pixels), flatness, slant, the arms' beginning; its colours. */
+export const SKY_NUMBERS = 12;
+
+/** The directions of everything in the sky, for a lot: three numbers each, first the far galaxies, then the stars. */
+export function skyDirections(lot: number, galaxies = FAR_GALAXIES, stars = FRONT_STARS): Float32Array {
+  const D = new Float32Array(3 * (galaxies + stars));
+  for (let n = 0; n < galaxies + stars; n++) {
+    const star = n >= galaxies, i = star ? n - galaxies : n, s = seed(lot, star), z = 2 * uni(i, 0, 0, s) - 1, a = 2 * Math.PI * uni(i, 0, 1, s), r = Math.sqrt(1 - z * z);
+    D[3 * n] = r * Math.cos(a); D[3 * n + 1] = r * Math.sin(a); D[3 * n + 2] = z;
+  }
+  return D;
+}
+const seed = (lot: number, star: boolean): number => 1000 * lot + (star ? 811 : 810);
+/** How far from its middle a law falls under NOTHING. */
+const reach = (r: number): number => Math.min(REACH, Math.ceil(r + 1.5));
+
+/** What of the sky is in the picture: SKY_NUMBERS each. */
+export function skyInView(D: Float32Array, lot: number, e: Eye6, galaxies = FAR_GALAXIES): number[] {
+  const out: number[] = [], { right: R, up: U, forward: F, focal: f, width: W, height: H } = e, wide = W / 2 + REACH, high = H / 2 + REACH;
+  for (let n = 0, m = D.length / 3; n < m; n++) {
+    const x = D[3 * n], y = D[3 * n + 1], z = D[3 * n + 2], d = x * F[0] + y * F[1] + z * F[2];
+    if (d < 0.2) continue;
+    const a = (f * (x * R[0] + y * R[1] + z * R[2])) / d, b = (f * (x * U[0] + y * U[1] + z * U[2])) / d;
+    if (Math.abs(a) > wide || Math.abs(b) > high) continue;
+    if (n < galaxies) farGalaxy(out, n, lot, W / 2 + a, H / 2 + b); else frontStar(out, n - galaxies, lot, W / 2 + a, H / 2 + b);
+  }
+  return out;
+}
+/** One far galaxy: three in ten round, half of them discs, the others unruly knots; redder the farther, the larger ones nearer. */
+function farGalaxy(out: number[], i: number, lot: number, x: number, y: number): void {
+  const s = seed(lot, false), u = (k: number): number => uni(i, 1, k, s), g = (k: number): number => gauss(i, 2, 2 * k, s);
+  const a = 0.4 * (1 - u(0) * (1 - (8 / 0.4) ** -1.9)) ** (-1 / 1.9), kind = u(1), far = u(4) ** (a < 1.5 ? 0.6 : 1.8), bright = 1.4 * Math.exp(0.55 * g(0)) * (a > 1.2 ? 1 : 1.6), slant = Math.PI * u(2);
+  if (kind < 0.3) out.push(x, y, reach(a * (Math.log((1.5 * bright) / NOTHING) / 1.7) ** (1 / 0.65)), SKY.round, a, 0.6 + 0.4 * u(3), slant, 0, bright, far, 0, 0);
+  else if (kind < 0.84) {
+    const q = Math.max(0.13, u(3)), arms = a > 2 && q > 0.3;
+    out.push(x, y, reach((a * Math.log((1.4 * bright) / NOTHING)) / 1.3), arms ? SKY.arms : SKY.disc, a, q, slant, 2 * Math.PI * u(6), bright, far, u(5) < 0.5 ? 1 : -1, 0);
+  } else for (let m = 0, n = 2 + Math.floor(4 * u(7)); m < n; m++) {
+    const w = a * (0.25 + 0.4 * u(8 + (m % 5))), l = 0.5 * bright * u(12 - (m % 5));
+    out.push(x + 0.8 * a * g(1 + 2 * m), y + 0.8 * a * g(2 + 2 * m), reach(w * Math.sqrt(2 * Math.log(Math.max(l / NOTHING, 2))) + 1), SKY.knot, w, 1, 0, 0, 0.55 * l, 0.78 * l, l, 0);
+  }
+}
+/** One star before the galaxy: many faint ones to a bright one; golden, red or blue. */
+function frontStar(out: number[], i: number, lot: number, x: number, y: number): void {
+  const s = seed(lot, true), l = 1.5 * (1 - uni(i, 1, 0, s) * (1 - 800 ** -0.42)) ** (-1 / 0.42), t = uni(i, 1, 1, s), k = uni(i, 1, 2, s);
+  const c = k < 0.55 ? [1, 0.7 + 0.3 * t, 0.36 + 0.72 * t] : k < 0.72 ? [1, 0.56 + 0.1 * t, 0.24 + 0.14 * t] : [0.66 + 0.22 * t, 0.82 + 0.1 * t, 1];
+  out.push(x, y, reach(3.5 * ((0.018 * l) / NOTHING) ** (1 / 1.7)), SKY.star, 1, 1, 0, 0, l * c[0], l * c[1], l * c[2], 0);
+}
+
+const SKY_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec4 a_at; layout(location = 1) in vec4 a_shape; layout(location = 2) in vec4 a_light;
+uniform vec2 u_size; uniform float u_big; flat out vec4 v_shape, v_light; flat out int v_kind; out vec2 v_p;
+void main() {
+  vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; v_p = c * a_at.z; v_shape = a_shape; v_light = a_light; v_kind = int(a_at.w + 0.5);
+  gl_Position = vec4((a_at.xy + v_p * u_big) / (0.5 * u_size) - 1.0, 0.0, 1.0);
+}`;
+/** The things in the sky, each with the lens's own softness (0.38 of a pixel) in it. */
+const SKY_FS = `#version 300 es
+precision highp float; precision highp int;
+flat in vec4 v_shape, v_light; flat in int v_kind; in vec2 v_p; uniform sampler2D u_through; uniform float u_gain; out vec4 o;
+vec3 galaxy(vec2 p) {
+  float a = v_shape.x, far = v_light.y, c = cos(v_shape.z), s = sin(v_shape.z); vec2 q = vec2(p.x * c + p.y * s, (p.y * c - p.x * s) / v_shape.y) / a; float r = max(length(q), 1e-4); vec3 warm = vec3(1.0, 0.78 - 0.34 * far, 0.55 - 0.38 * far);
+  if (v_kind == ${SKY.round}) return warm * 1.5 * exp(-1.7 * pow(r, 0.65));
+  float d = exp(-1.3 * r); if (v_kind == ${SKY.arms}) d *= clamp(0.75 + 0.75 * cos(2.0 * atan(q.y, q.x) - v_light.z * 4.2 * log(r + 0.25) + v_shape.w) * clamp(r / 0.5, 0.0, 1.0), 0.1, 2.0);
+  return 0.55 * d * mix(vec3(0.62, 0.78, 1.0), vec3(1.0, 0.74, 0.5), far) + 0.8 * exp(-pow(r / 0.3, 1.2)) * warm;
+}
+void main() {
+  vec2 p = v_p; float r2 = dot(p, p); vec3 c = vec3(0.0), t = texelFetch(u_through, ivec2(gl_FragCoord.xy), 0).rgb;
+  if (v_kind == ${SKY.star}) {
+    // a sharp middle, a faint wide glow, and the telescope's four rays, aslant, falling off as the square: as long as the star is bright, longer in red than in blue
+    vec2 a = abs(vec2(0.81388 * p.x - 0.58104 * p.y, 0.58104 * p.x + 0.81388 * p.y)); vec3 w = vec3(3.5, 3.0, 2.5); float end = pow(clamp(1.0 - sqrt(r2) / ${REACH.toFixed(1)}, 0.0, 1.0), 1.5);
+    c = v_light.rgb * (0.7563 * exp(-r2 / 1.19) + 0.022 / pow(1.0 + r2 / 3.0, 1.4) + 0.01322 * end * (exp(-a.y * a.y / 0.63) / (1.0 + pow(a.x / w, vec3(1.7))) + exp(-a.x * a.x / 0.63) / (1.0 + pow(a.y / w, vec3(1.7))))); t = vec3(1.0);
+  } else if (v_kind == ${SKY.knot}) { float s = v_shape.x * v_shape.x + 0.15; c = v_light.rgb * s / (s + 0.145) * exp(-0.5 * r2 / (s + 0.145)); }
+  else {
+    for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) c += galaxy(p + 0.6 * vec2(i, j)) * (i == 0 ? 0.5972 : 0.2014) * (j == 0 ? 0.5972 : 0.2014);
+    c *= v_light.x;
+  }
+  o = vec4(c * t * u_gain, 0.0);
+}`;
+
+/** The sky of one galaxy: its directions once, and what of it is in a view, drawn into a picture (added to what is there). */
+export class Sky6 {
+  private card: Card6; private lot: number; private D: Float32Array | null = null; private box: WebGLBuffer; private hand: WebGLVertexArrayObject;
+  /** How many things were in the last picture. */
+  many = 0;
+  constructor(card: Card6, lot: number) {
+    const gl = card.gl;
+    this.card = card; this.lot = lot; this.box = gl.createBuffer()!; this.hand = gl.createVertexArray()!;
+    gl.bindVertexArray(this.hand); gl.bindBuffer(gl.ARRAY_BUFFER, this.box);
+    for (let k = 0; k < 3; k++) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 4 * SKY_NUMBERS, 16 * k); gl.vertexAttribDivisor(k, 1); }
+    gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
+  /** `through`: what the galaxy's dust leaves of the light behind it (the rays' second picture); `gain`: how strong the sky is. */
+  draw(e: Eye6, through: Pic, gain: number, into: Pic): PhotoJob {
+    const gl = this.card.gl;
+    return {
+      kind: 'sky', units: 1, step: 1, weight: 1,
+      draw: () => {
+        const p = this.card.program(SKY_VS, SKY_FS), a = new Float32Array(skyInView((this.D ??= skyDirections(this.lot)), this.lot, e));
+        this.many = a.length / SKY_NUMBERS;
+        this.card.into(into); this.card.use(p, { u_size: [e.width, e.height], u_big: 1, u_through: through, u_gain: gain });
+        gl.bindVertexArray(this.hand); gl.bindBuffer(gl.ARRAY_BUFFER, this.box); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STREAM_DRAW);
+        gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.many); gl.disable(gl.BLEND);
+        gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
+      },
+    };
+  }
+  free(): void { this.card.gl.deleteBuffer(this.box); this.card.gl.deleteVertexArray(this.hand); this.D = null; }
+}

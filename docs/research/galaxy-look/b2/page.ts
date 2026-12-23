@@ -2,6 +2,8 @@
 // galaxies (export.py). Bundled and driven by run.mjs; what it makes is kept in the scratch folder, never in the repository.
 import { Card6, doJobs, type MakeJob, type MakeKind, type Pic } from '../../../../src/space/galaxy6-card.ts';
 import * as PHOTO from '../../../../src/space/galaxy6-photo.ts';
+import * as SKY6 from '../../../../src/space/galaxy6-photo-sky.ts';
+import * as TONE6 from '../../../../src/space/galaxy6-photo-tone.ts';
 import * as STARS from '../../../../src/space/galaxy6-photo-stars.ts';
 
 const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2')!, card = new Card6(gl);
@@ -31,6 +33,13 @@ function read(p: Pic, of = 4): Float32Array {
   for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) for (let c = 0; c < of; c++) out[(j * p.w + i) * of + c] = all[((p.h - 1 - j) * p.w + i) * 4 + c];
   return out;
 }
+/** A finished picture's bytes, the uppermost row first. */
+function readBytes(p: Pic): Uint8Array {
+  card.into(p);
+  const all = new Uint8Array(p.w * p.h * 4), out = new Uint8Array(p.w * p.h * 3); gl.readPixels(0, 0, p.w, p.h, gl.RGBA, gl.UNSIGNED_BYTE, all);
+  for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) for (let c = 0; c < 3; c++) out[(j * p.w + i) * 3 + c] = all[((p.h - 1 - j) * p.w + i) * 4 + c];
+  return out;
+}
 async function save(name: string, a: Float32Array | Uint8Array): Promise<void> {
   const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), step = 1 << 24;
   for (let at = 0; at < b.length; at += step) await fetch(`/save/${at ? 'on' : 'new'}/${name}`, { method: 'POST', body: b.slice(at, at + step) });
@@ -42,8 +51,8 @@ async function square(name: string, side: number, format: number, by: number[] |
 }
 /** The kit's clusters on the card: their list and their second picture. */
 async function clusters(M: any): Promise<PHOTO.Held6['young']> {
-  const c = await bin('clusters.bin'), n = M.clusters, wide = 1024, high = Math.ceil(n / wide), list = new Float32Array(wide * high * 4), keys = new Uint32Array(wide * high * 2), age = new Float32Array(keys.buffer);
-  for (let i = 0; i < n; i++) { list.set([c[i * 5], c[i * 5 + 1], c[i * 5 + 2], c[i * 5 + 3]], i * 4); age[i * 2] = c[i * 5 + 4]; keys[i * 2 + 1] = i; }
+  const c = await bin('clusters.bin'), z0 = M.risen ? null : await bin('clusters-z0.bin'), n = M.clusters, wide = 1024, high = Math.ceil(n / wide), list = new Float32Array(wide * high * 4), keys = new Uint32Array(wide * high * 2), age = new Float32Array(keys.buffer);
+  for (let i = 0; i < n; i++) { list.set([c[i * 5], c[i * 5 + 1], z0 ? z0[i] : c[i * 5 + 2], c[i * 5 + 3]], i * 4); age[i * 2] = c[i * 5 + 4]; keys[i * 2 + 1] = i; }
   return { list: card.pic(wide, high, gl.RGBA32F, false, list), keys: card.pic(wide, high, gl.RG32UI, false, keys), n, wide };
 }
 /** The kit's galaxy on the card, as the app will hold it. `near`: a close view's finer piece with it. */
@@ -52,9 +61,9 @@ async function galaxy(view: string): Promise<{ held: PHOTO.Held6; M: any; V: any
   const thick = await bin('lifted.bin'), deep = thick.length / 1024 / 1024, lifted = card.pic(1024, 1024, gl.R16F, true, null, deep);
   gl.bindTexture(gl.TEXTURE_3D, lifted.tex); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, 1024, 1024, deep, gl.RED, gl.FLOAT, thick);
   const held: PHOTO.Held6 = {
-    gas: await square('gas.bin', 3072, gl.RGBA16F, long), light: await square('light.bin', 1536, gl.RGBA16F, [1, 1, ly, 1]), haze: await square(`haze-${V.haze}.bin`, 1536, gl.RGBA16F), clouds: await square('clouds.bin', 768, gl.R16F), lifted,
+    gas: await square('gas.bin', 3072, gl.RGBA16F, long), light: await square('light.bin', 1536, gl.RGBA16F, [1, 1, ly, 1]), haze: await square(`haze-${V.haze}.bin`, 1536, gl.RGBA16F), clouds: await square('clouds.bin', 768, gl.R16F, [ly, ly, ly, ly]), lifted,
     near: V.box ? { gas: await square(`${view}-gas.bin`, 2048, gl.RGBA16F, long), wide: await square(`${view}-warm.bin`, 512, gl.RGBA16F, long), box: V.box } : null,
-    young: await clusters(M),
+    young: await clusters(M), faintest: M.faintest?.[V.haze] ?? V.deep[2],
     facts: { young: [...M.young_out, M.w_young] as any, thrown: M.scat, ly, unit: M.unit, lot: M.seed, oldDeep: M.hz_old, length: M.hR, heart: M.heart, warp: M.warp, thinDeep: M.thin_h, glow: M.glow_suns },
   };
   const [old, body, aged] = M.left[V.haze]; return { held, M, V, left: { old, body, aged } };
@@ -64,4 +73,4 @@ function eye(V: any): PHOTO.Eye6 {
   const c = V.cam as number[], far = Math.hypot(c[0] - (V.target?.[0] ?? 0), c[1] - (V.target?.[1] ?? 0), c[2] - (V.target?.[2] ?? 0));
   return { right: [c[3], c[4], c[5]], up: [c[6], c[7], c[8]], forward: [c[9], c[10], c[11]], target: (V.target ?? [0, 0, 0]) as PHOTO.V3, distance: far, focal: c[12], width: V.W, height: V.H };
 }
-Object.assign(window as any, { B: { gl, card, bin, json, run, read, save, square, galaxy, eye, PHOTO, STARS, cost } });
+Object.assign(window as any, { B: { gl, card, bin, json, run, read, readBytes, save, square, galaxy, eye, PHOTO, STARS, SKY6, TONE6, cost } });

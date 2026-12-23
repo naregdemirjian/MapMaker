@@ -4,8 +4,8 @@
 // data, and each finds its own cell by walking down these sums, and there, from the cell's key and its own number, its
 // place, light and colour. So a star is the same whatever the view: a nearer one only asks for fainter ones.
 // The laws are those of real stars (the study's kit, stars8.py), none fitted to a picture.
-import type { V3 } from './galaxy6-photo';
-import { AGES_LIT, along, clusterLight, starOf } from './galaxy6-light';
+import type { V3 } from './galaxy6-photo.ts';
+import { AGES_LIT, along, clusterLight, starOf } from './galaxy6-light.ts';
 
 /** A light of many stars: how many stars brighter than an I magnitude it has for one Sun of it, from its brightest on; their colours (V−I, B−V) by magnitude, how much these differ; the light's own colours. */
 interface Law6 { from: number; bins: number; count(m: number): number; vi: readonly [readonly number[], readonly number[]]; bv: readonly [readonly number[], readonly number[]]; differ: number; vi0: number; bv0: number }
@@ -71,5 +71,5 @@ export function lawTables(faintest: number): Float32Array {
   }
   return t;
 }
-/** How faint a star is drawn, for a pixel of so many parsecs: old and middle-aged ones (I magnitude); from afar as far as they make grain. */
-export const faintestOld = (pc: number): number => Math.max(-2.6, 2.78 - 5 * Math.log10(pc));
+/** How faint a star is drawn, for a pixel of so many parsecs: old and middle-aged ones (I magnitude): where it is some seventh of what shines behind it; from afar as far as they make grain. (The study's law with its rounding to half magnitudes, in the mean.) */
+export const faintestOld = (pc: number): number => Math.max(-2.55, 3.03 - 5 * Math.log10(pc));

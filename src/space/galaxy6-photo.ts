@@ -1,9 +1,13 @@
 // Look 6 of the galaxies (D3010; docs/research/galaxy-look/PLAN.md, section 3): the photograph of a made galaxy, as jobs the
 // engine hands to the graphics card a slice at a time (galaxy6-card.ts). The camera is given as numbers; nothing here keeps
 // a list of stars. The programs: galaxy6-photo-glsl.ts. The kit it is ported from: docs/research/galaxy-look/kit5/flat8.py.
-import type { Card6, MakeJob, Pic } from './galaxy6-card';
-import * as GLSL from './galaxy6-photo-glsl';
-import { AGED_STARS, BIN, drawnShare, LAWS_WIDE, lawTables, OLD_STARS } from './galaxy6-photo-stars';
+import type { Card6, MakeJob, Pic, Value } from './galaxy6-card.ts';
+import type { Made6 } from './galaxy6-making.ts';
+import * as GLSL from './galaxy6-photo-glsl.ts';
+import { Sky6 } from './galaxy6-photo-sky.ts';
+import { AGED_STARS, BIN, drawnShare, faintestOld, LAWS_WIDE, lawTables, OLD_STARS } from './galaxy6-photo-stars.ts';
+import { Tone6 } from './galaxy6-photo-tone.ts';
+import { type Make6, RADIUS } from './galaxy6-settings.ts';
 
 export type V3 = readonly [number, number, number];
 /** The camera: its three directions, what it looks at and from how far (units of the plan), its focal length and the picture's size (pixels). */
@@ -28,17 +32,30 @@ export interface Held6 {
   gas: Pic; light: Pic; haze: Pic; clouds: Pic; lifted: Pic | null; near: { gas: Pic; wide: Pic; box: V3 } | null;
   /** The young clusters: where and how heavy (`list`), how old, and their keys (`keys`); `wide` to a row, `n` in all. */
   young: { list: Pic; keys: Pic; wide: number; n: number };
+  /** The young stars brighter than this (V magnitude) are not in the haze: they are to be drawn. */
+  faintest: number;
   facts: Facts6;
+}
+/** How deep hydrogen's thin glow lies (kpc). */
+const THIN_DEEP = 0.12;
+/** A made galaxy (galaxy6-making.ts) as the camera takes it, with the plain numbers of its plan. */
+export function heldOf(m: Made6, s: Make6): Held6 {
+  const r = s.light.heartR;
+  return {
+    gas: m.gas, light: m.light, haze: m.haze, clouds: m.clouds, lifted: m.lifted, near: null, young: m.list, faintest: m.faintest,
+    facts: {
+      ly: m.ly, unit: m.unit, lot: s.lot, oldDeep: s.light.depth, length: s.scale, warp: m.warp, thinDeep: THIN_DEEP / m.unit, glow: m.glow, thrown: s.thrown.share, young: [...s.births.lightOut, s.births.light],
+      // (so many Suns, in an egg-shaped cloud thinning out by its length)
+      heart: [((s.light.heart / 1e6) * s.light.bulge) / (6 * Math.PI * r ** 3), r],
+    },
+  };
 }
 /** How much of the smooth lights is left when their stars are drawn one by one: the old disc's, the bulge's, the middle-aged stars' (each in red, green and blue). */
 export interface Left6 { old: V3; body: V3; aged: V3 }
 
 export type PhotoKind = 'rays' | 'count' | 'stars' | 'sky' | 'tone';
-export type PhotoJob = Omit<MakeJob, 'kind'> & { kind: PhotoKind };
-type Values = Record<string, number | boolean | readonly number[] | Float32Array | Pic>;
-/** The bench's own two hands, which it keeps to itself so far. */
-interface Hands { program(vs: string, fs: string): unknown; use(p: unknown, v: Values): void }
-export const hands = (card: Card6): Hands => card as unknown as Hands;
+export type PhotoJob = MakeJob<PhotoKind>;
+type Values = Record<string, Value>;
 
 /** What shows as light 1: so many Suns a square parsec. */
 export const FULL_LIGHT = 45.3;
@@ -52,6 +69,16 @@ export const ROSE: V3 = [1, 0.21, 0.23], SALMON: V3 = [1, 0.28, 0.31], REDDENS: 
 const times = (a: V3, ...by: Array<V3 | number>): V3 => by.reduce<V3>((v, b) => (typeof b === 'number' ? [v[0] * b, v[1] * b, v[2] * b] : [v[0] * b[0], v[1] * b[1], v[2] * b[2]]), a);
 /** Units of the plan a pixel, at what the camera looks at. */
 export const perPixel = (e: Eye6): number => e.distance / e.focal;
+/** How far off the eye stands, in the galaxy's own radii: a long lens, as in every photograph of a galaxy. */
+export const FAR_OFF = 15;
+/** The camera above `target` at a height of `lat` degrees over the disc, from the side `lon`; at `zoom` 0 the galaxy's radius takes 0.46 of the picture's shorter side, at each more twice as much. */
+export function longLens(lat: number, lon: number, zoom: number, width: number, height: number, target: V3 = [0, 0, 0]): Eye6 {
+  const p = (lat * Math.PI) / 180, y = (lon * Math.PI) / 180, distance = FAR_OFF * RADIUS;
+  return {
+    right: [-Math.sin(y), Math.cos(y), 0], up: [-Math.sin(p) * Math.cos(y), -Math.sin(p) * Math.sin(y), Math.cos(p)], forward: [-Math.cos(p) * Math.cos(y), -Math.cos(p) * Math.sin(y), -Math.sin(p)],
+    target, distance, focal: ((Math.min(width, height) * 0.46) / RADIUS) * 2 ** zoom * distance, width, height,
+  };
+}
 
 /** The programs' names for the way through the gas, which rays and stars share. */
 export function spaceValues(h: Held6, e: Eye6, look: Look6): Values {
@@ -95,13 +122,31 @@ export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6
   return {
     kind: 'rays', units: e.width * e.height, step: e.width, weight: 1,
     draw: (from, n) => {
-      const g = hands(card), p = g.program(GLSL.WHOLE_VS, fs);
-      intoBoth(card, out.light, out.through); g.use(p, values); gl.bindVertexArray(emptyOf(card));
+      const p = card.program(GLSL.WHOLE_VS, fs);
+      intoBoth(card, out.light, out.through); card.use(p, values); gl.bindVertexArray(emptyOf(card));
       gl.enable(gl.SCISSOR_TEST); gl.scissor(0, from / e.width, e.width, n / e.width); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
     },
   };
 }
 
+/** Something small, done at once. */
+const once = (draw: () => void, ready?: () => boolean): PhotoJob => ({ kind: 'count', units: 1, step: 1, weight: 1, draw, ready });
+/** Numbers brought back from the card without holding it up: one job asks for a piece of a picture, the next waits until it has come. */
+function backJobs(card: Card6, p: () => Pic, at: () => readonly [number, number, number, number], whole: boolean, then: (a: Float32Array | Uint32Array) => void): PhotoJob[] {
+  const gl = card.gl;
+  let buf: WebGLBuffer | null = null, sync: WebGLSync | null = null, n = 0;
+  return [
+    once(() => {
+      const [x, y, w, h] = at(); n = w * h * 4; card.into(p());
+      buf = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, n * 4, gl.STREAM_READ);
+      gl.readPixels(x, y, w, h, whole ? gl.RGBA_INTEGER : gl.RGBA, whole ? gl.UNSIGNED_INT : gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    }),
+    once(() => {
+      const a = whole ? new Uint32Array(n) : new Float32Array(n);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, a); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(buf); gl.deleteSync(sync); then(a);
+    }, () => !sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED || gl.isContextLost()),
+  ];
+}
 /** Counts in a square of cells, summed up two by two to one number (galaxy6-photo-glsl.ts, SUMS_FS): all the sums side by side in one picture, by which each point finds its own cell. */
 export class Sums6 {
   readonly all: Pic; readonly at: number[] = []; readonly size: Array<readonly [number, number]> = [];
@@ -122,8 +167,6 @@ export class Sums6 {
   /** The first sums by a program of their own, or from a picture of counts (`how`: what a cell of it holds); then the others, and their end brought back. */
   jobs(first: { fs: string; values: () => Values; weight: number } | { from: Pic; how: number }): PhotoJob[] {
     const card = this.card, gl = card.gl, [w, h] = this.size[0], one = 'fs' in first ? first : { fs: GLSL.SUMS_FS, values: (): Values => ({ u_from: first.from, u_off: [0, 0], u_size: [first.from.w, first.from.h], u_how: first.how }), weight: 1 };
-    let buf: WebGLBuffer | null = null, sync: WebGLSync | null = null;
-    const once = (draw: () => void, ready?: () => boolean): PhotoJob => ({ kind: 'count', units: 1, step: 1, weight: 1, draw, ready });
     return [
       cellsJob(card, this.all, w, h, one.fs, one.values, one.weight),
       once(() => {
@@ -131,25 +174,20 @@ export class Sums6 {
           cellsJob(card, this.small, ...this.size[k], GLSL.SUMS_FS, () => ({ u_from: this.all, u_off: this.at.slice(2 * k - 2, 2 * k), u_size: this.size[k - 1], u_how: 0 }), 1).draw(0, this.size[k][0] * this.size[k][1]);
           gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.all.tex); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, this.at[2 * k], this.at[2 * k + 1], 0, 0, ...this.size[k]);
         }
-        const k = this.size.length - 1; card.into(this.all);
-        buf = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, 16, gl.STREAM_READ);
-        gl.readPixels(this.at[2 * k], this.at[2 * k + 1], 1, 1, gl.RGBA_INTEGER, gl.UNSIGNED_INT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
       }),
-      once(() => {
-        const a = new Uint32Array(4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, a); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(buf); gl.deleteSync(sync); this.total = a[3];
-      }, () => !sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED || gl.isContextLost()),
+      ...backJobs(card, () => this.all, () => [this.at[this.at.length - 2], this.at[this.at.length - 1], 1, 1], true, (a) => { this.total = a[3]; }),
     ];
   }
   free(): void { this.card.free(this.all, this.small); }
 }
 /** A program over the first w by h cells of a picture, some rows at a time. */
-function cellsJob(card: Card6, target: Pic, w: number, h: number, fs: string, values: () => Values, weight: number): PhotoJob {
+function cellsJob(card: Card6, target: Pic | (() => Pic), w: number, h: number, fs: string, values: () => Values, weight: number): PhotoJob {
   const gl = card.gl;
   return {
     kind: 'count', units: w * h, step: w, weight,
     draw: (from, n) => {
-      const g = hands(card), p = g.program(GLSL.WHOLE_VS, fs);
-      card.into(target); g.use(p, values()); gl.bindVertexArray(emptyOf(card)); gl.disable(gl.BLEND);
+      const p = card.program(GLSL.WHOLE_VS, fs);
+      card.into(typeof target === 'function' ? target() : target); card.use(p, values()); gl.bindVertexArray(emptyOf(card)); gl.disable(gl.BLEND);
       gl.viewport(0, 0, w, h); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, from / w, w, n / w); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
     },
   };
@@ -161,8 +199,8 @@ function pointsJob(card: Card6, target: Pic, vs: string, fs: string, units: () =
     kind: 'stars', get units() { return units(); }, step: 1, weight,
     draw: (from, n) => {
       if (n <= 0) return;
-      const g = hands(card), p = g.program(vs, fs);
-      card.into(target); g.use(p, values()); gl.bindVertexArray(emptyOf(card));
+      const p = card.program(vs, fs);
+      card.into(target); card.use(p, values()); gl.bindVertexArray(emptyOf(card));
       gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArrays(gl.POINTS, from, n); gl.disable(gl.BLEND);
     },
   };
@@ -173,28 +211,38 @@ export interface Deep6 { old: number; aged: number; young: number }
 /** What is left of the smooth lights when their stars down to there are drawn. */
 export const leftOf = (d: Deep6): Left6 => { const rest = (v: V3): V3 => [1 - v[0], 1 - v[1], 1 - v[2]], old = rest(drawnShare(OLD_STARS, d.old)); return { old, body: old, aged: rest(drawnShare(AGED_STARS, d.aged)) }; };
 
+/** The folds of the pink clouds (the study's `flat8.GL`): how high they stand against their width, how little of it the smaller folds keep (0.6 in the study: close in each bright cloud was a net of fine upright fibres; 1 has none, from afar it looks the same; 1.6 lies flatter; as high in all as the study's 0.36 with its stronger ones), the widest fold (kpc); how deep a cell of glow is (kpc); how much of the glow is drawn. */
+export const FOLDS = { high: 0.41, keep: 1, wide: 0.48, deep: 0.005, share: 0.995 };
+/** The folds' values: down to two cells of the picture in hand (`near`: of the piece in view). */
+export function riseValues(h: Held6, near: number, keep = FOLDS.keep): Values {
+  const wide = FOLDS.wide / h.facts.unit, cell = near ? (2 * h.near!.box[2]) / h.near!.gas.w : 40 / h.gas.w;
+  return { u_clouds: h.clouds, u_rises: [FOLDS.high, keep, wide, Math.ceil(Math.log2(wide / (2 * cell)))], u_unit: 1 / h.facts.ly, u_lot: 1000 * h.facts.lot };
+}
+
 /** The stars of a galaxy in one view (galaxy6-photo-stars.ts): counted once for a view and a depth, then drawn, all of them or a share. */
 export class Stars6 {
-  private card: Card6; private cells: Pic; private laws: Pic; private field: Sums6; private young: Sums6;
+  private card: Card6; private cells: Pic; private laws: Pic; private rises: Pic; private risen = false; private field: Sums6; private young: Sums6;
   constructor(card: Card6, h: Held6) {
     const gl = card.gl;
     this.card = card; this.cells = card.pic(h.light.w, h.light.h, gl.RGBA16UI, false); this.field = new Sums6(card, h.light.w, h.light.h);
     this.young = new Sums6(card, h.young.wide, Math.ceil(h.young.n / h.young.wide)); this.laws = card.pic(LAWS_WIDE, 6, gl.RGBA32F, false);
+    this.rises = card.pic(h.young.wide, h.young.list.h, gl.R32F, false);
   }
   /** How many stars there are to draw (once counted). */
   get many(): { field: number; young: number } { return { field: this.field.total, young: this.young.total }; }
   private laws6(h: Held6, d: Deep6, only: readonly number[]): Values {
     const cell = ((40 / h.light.w) * 1000 * h.facts.unit) ** 2;
     return {
-      u_laws: this.laws, u_light: h.light, u_lot: h.facts.lot, u_have: [0.78 * cell, 0.22 * cell, cell, cell].map((v, i) => v * only[i]), u_deepest: [d.old, d.old, d.old, d.aged].map((m, i) => (m - (i === 3 ? AGED_STARS : OLD_STARS).from) / BIN),
-      u_list: h.young.list, u_keys: h.young.keys, u_wide: [h.young.wide, h.young.n], u_young: [h.facts.young[0], h.facts.young[1], h.facts.young[2] * only[4]], u_size: h.facts.unit, u_faintest: d.young, u_kept: 1 - h.facts.thrown,
+      u_laws: this.laws, u_light: h.light, u_lot: 1000 * h.facts.lot, u_have: [0.78 * cell, 0.22 * cell, cell, cell].map((v, i) => v * only[i]), u_deepest: [d.old, d.old, d.old, d.aged].map((m, i) => (m - (i === 3 ? AGED_STARS : OLD_STARS).from) / BIN),
+      u_list: h.young.list, u_keys: h.young.keys, u_rise: this.rises, u_row: [h.young.wide, h.young.n], u_young: [h.facts.young[0], h.facts.young[1], h.facts.young[2] * only[4]], u_size: h.facts.unit, u_faintest: d.young, u_kept: 1 - h.facts.thrown,
     };
   }
   /** Counts the stars that may be in the picture. `only`: tests ask for some kinds alone (thin disc, thick, body, middle-aged, young). */
   count(h: Held6, e: Eye6, d: Deep6, only: readonly number[] = [1, 1, 1, 1, 1]): PhotoJob[] {
     const card = this.card, gl = card.gl, v = (): Values => ({ ...eyeValues(e), ...this.laws6(h, d, only), u_unit: 1 / h.facts.ly });
     return [
-      { kind: 'count', units: 1, step: 1, weight: 1, draw: () => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.laws.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LAWS_WIDE, 6, gl.RGBA, gl.FLOAT, lawTables(d.young)); } },
+      ...(this.risen ? [] : [cellsJob(card, this.rises, this.rises.w, this.rises.h, GLSL.RISE_FS, () => ({ u_list: h.young.list, u_keys: h.young.keys, ...riseValues(h, 0) }), 4)]),
+      once(() => { this.risen = true; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.laws.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LAWS_WIDE, 6, gl.RGBA, gl.FLOAT, lawTables(d.young)); }),
       cellsJob(card, this.cells, this.cells.w, this.cells.h, GLSL.COUNT_FIELD_FS, v, 8), ...this.field.jobs({ from: this.cells, how: 1 }),
       ...this.young.jobs({ fs: GLSL.COUNT_YOUNG_FS, values: v, weight: 60 }),
     ];
@@ -211,7 +259,87 @@ export class Stars6 {
       pointsJob(card, into, GLSL.YOUNG_VS(p), GLSL.LAY_FS, () => of(this.young), () => ({ ...v, ...this.young.values(share, shares) })),
     ];
   }
-  free(): void { this.field.free(); this.young.free(); this.card.free(this.cells, this.laws); }
+  free(): void { this.field.free(); this.young.free(); this.card.free(this.cells, this.laws, this.rises); }
 }
+/** The pink clouds in one view: every cell of the gas that glows, as soft points at heights of their own. Close in the finer piece's cells, and the whole galaxy's outside it. */
+export class Glow6 {
+  private card: Card6;
+  /** The whole galaxy's picture and the finer piece: how strongly a cell must glow to be drawn (worked out once), which do, how many points a cell's side. */
+  private sets: Array<{ gas: Pic; part: V3; hole: V3; least: number; cells: Pic; sums: Sums6; each: number }>;
+  constructor(card: Card6, h: Held6) {
+    const set = (gas: Pic, part: V3, hole: V3, each: number): Glow6['sets'][number] => ({ gas, part, hole, each, least: -1, cells: card.pic(gas.w / 8, gas.h / 4, card.gl.R32UI, false), sums: new Sums6(card, gas.w / 8, gas.h / 4) });
+    this.card = card; this.sets = [set(h.gas, [0, 0, 20], h.near?.box ?? [0, 0, 0], 2), ...(h.near ? [set(h.near.gas, h.near.box, [0, 0, 0], 4)] : [])];
+  }
+  /** How many points there are to draw (once counted). */
+  get many(): number[] { return this.sets.map((s) => s.sums.total * s.each * s.each); }
+  /** The least glow a cell is drawn for: so that nearly all of it is (FOLDS.share), from how much lies above sixteen levels. */
+  private weigh(s: Glow6['sets'][number]): PhotoJob[] {
+    const card = this.card, n = 64, side = s.gas.w / n, levels = Array.from({ length: GLSL.LEVELS }, (_, k) => (k ? 1e-6 * 3 ** (k - 1) : 0));
+    let small: Pic | null = null;
+    return [
+      once(() => { small = card.pic(4 * side, side, card.gl.RGBA32F, false); }), cellsJob(card, () => small!, 4 * side, side, GLSL.LEVELS_FS, () => ({ u_from: s.gas, u_n: n, u_levels: levels }), 4000),
+      ...backJobs(card, () => small!, () => [0, 0, 4 * side, side], false, (a) => {
+        const sum = new Float64Array(GLSL.LEVELS); for (let i = 0; i < 4 * side * side; i++) for (let c = 0; c < 4; c++) sum[4 * Math.floor((i % (4 * side)) / side) + c] += a[4 * i + c];
+        let k = 1; while (k < GLSL.LEVELS - 1 && sum[k] > FOLDS.share * sum[0]) k++;
+        const t = (sum[k - 1] - FOLDS.share * sum[0]) / Math.max(sum[k - 1] - sum[k], 1e-30); s.least = sum[0] > 0 ? Math.exp(Math.log(Math.max(levels[k - 1], 1e-7)) * (1 - t) + Math.log(levels[k]) * t) : 1e30; card.free(small);
+      }),
+    ];
+  }
+  /** Finds the glowing cells that may be in the picture. */
+  count(h: Held6, e: Eye6): PhotoJob[] {
+    return this.sets.flatMap((s) => [
+      ...(s.least < 0 ? this.weigh(s) : []),
+      cellsJob(this.card, s.cells, s.cells.w, s.cells.h, GLSL.GLOWING_FS, () => ({ ...eyeValues(e), u_from: s.gas, u_glows: s.least, u_part: s.part, u_hole: s.hole }), 40), ...s.sums.jobs({ from: s.cells, how: 2 }),
+    ]);
+  }
+  /** Draws them into a picture, added to what is there. `soft`: the hardest point (pixels); `keep`: how much the smaller folds keep. */
+  draw(h: Held6, e: Eye6, look: Look6, into: Pic, o: { lifted?: boolean; share?: number; shares?: number; soft?: number; keep?: number } = {}): PhotoJob[] {
+    const p = parts(h, o.lifted ?? true), f = h.facts, share = o.share ?? 0, shares = o.shares ?? 1;
+    return this.sets.map((s, i) => pointsJob(this.card, into, GLSL.GLOW_VS(p), GLSL.GLOW_FS, () => Math.max(Math.ceil((s.sums.total * s.each * s.each - share) / shares), 0), () => ({
+      ...spaceValues(h, e, look), ...eyeValues(e), ...riseValues(h, i, o.keep), ...s.sums.values(share, shares), u_top: h.lifted && (o.lifted ?? true) ? 1 : 0.4, u_soft: o.soft ?? 0.35, u_deepCell: FOLDS.deep / f.unit,
+      u_cells: s.cells, u_from: s.gas, u_part: s.part, u_each: s.each, u_rose: ROSE, u_salmon: SALMON, u_sun: (look.gas * f.glow) / FULL_LIGHT,
+    }), 0.8));
+  }
+  free(): void { for (const s of this.sets) { s.sums.free(); this.card.free(s.cells); } }
+}
+/** How faint the stars are drawn in a view (the young: as far as the haze has left them out). */
+export const deepIn = (h: Held6, e: Eye6): Deep6 => { const m = faintestOld(1000 * h.facts.unit * perPixel(e)); return { old: m, aged: m, young: h.faintest }; };
+/** A cautious first guess of what a unit costs (ms), without a graphics card and with one: measured in the test browser (four processor cores), raised by half; a card's a tenth of that. */
+export function guessPhotoCosts(soft: boolean): Record<PhotoKind, number> {
+  const f = soft ? 1.5 : 0.15;
+  return { rays: 3e-3 * f, count: 3e-5 * f, stars: 2.2e-3 * f, sky: 200 * f, tone: 1.4e-5 * f };
+}
+/** A photograph of a made galaxy: its pictures on the card, for one size, and the work of a whole still, in order. */
+export class Photo6 {
+  readonly stars: Stars6; readonly glow: Glow6; readonly sky: Sky6; readonly tone: Tone6;
+  /** The smooth light and the points (their fourth number: the young stars' and the pink clouds' light), the sky, and what the dust leaves of what lies behind. */
+  readonly smooth: Pic; readonly points: Pic; readonly heaven: Pic; readonly through: Pic;
+  private card: Card6; private h: Held6;
+  constructor(card: Card6, h: Held6, width: number, height: number) {
+    const f = card.gl.RGBA16F;
+    this.card = card; this.h = h;
+    this.stars = new Stars6(card, h); this.glow = new Glow6(card, h); this.sky = new Sky6(card, h.facts.lot); this.tone = new Tone6(card, width, height);
+    this.smooth = card.pic(width, height, f, true); this.points = card.pic(width, height, f, true); this.heaven = card.pic(width, height, f, true); this.through = card.pic(width, height, f, false);
+  }
+  /** The finished picture. */
+  get picture(): Pic { return this.tone.picture; }
+  /** All the work of one still. `lifted`: with the gas above the layer (it shows only from the side). */
+  still(e: Eye6, look: Look6 = PLAIN_LOOK, o: { deep?: Deep6; lifted?: boolean; colour?: number; grain?: number } = {}): PhotoJob[] {
+    const { card, h } = this, d = o.deep ?? deepIn(h, e), lifted = o.lifted ?? showsLifted(e);
+    return [
+      raysJob(card, h, e, look, leftOf(d), { light: this.smooth, through: this.through }, { lifted }), emptyJob(card, this.points), emptyJob(card, this.heaven),
+      ...this.glow.count(h, e), ...this.glow.draw(h, e, look, this.points, { lifted }), ...this.stars.count(h, e, d), ...this.stars.draw(h, e, look, d, this.points, { lifted }),
+      this.sky.draw(e, this.through, 1, this.heaven), ...this.develop(look, o),
+    ];
+  }
+  /** The developing alone: all there is to do anew for another brightness, glow or sky. */
+  develop(look: Look6, o: { colour?: number; grain?: number } = {}): PhotoJob[] {
+    const x = { smooth: this.smooth, points: this.points, sky: this.heaven };
+    return [...this.tone.measure(x), ...this.tone.develop(x, look, this.h.facts.lot, o)];
+  }
+  free(): void { this.stars.free(); this.glow.free(); this.sky.free(); this.tone.free(); this.card.free(this.smooth, this.points, this.heaven, this.through); }
+}
+/** Whether the gas lifted above the layer shows: from the side, below this height over the disc. */
+const showsLifted = (e: Eye6): boolean => Math.abs(e.forward[2]) < Math.sin((35 * Math.PI) / 180);
 /** A picture emptied. */
 export const emptyJob = (card: Card6, p: Pic): PhotoJob => ({ kind: 'tone', units: 1, step: 1, weight: 1, draw: () => { card.into(p); card.gl.clearColor(0, 0, 0, 0); card.gl.clear(card.gl.COLOR_BUFFER_BIT); } });
