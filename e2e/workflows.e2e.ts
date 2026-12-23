@@ -11255,6 +11255,64 @@ try {
     for (let i = 0; i < 3; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await steps(), before);
     assert.equal(await page.getByTestId('ht-periods').count(), 0, 'no period: no line for them');
+    await page.evaluate(() => (window as any).__mapmaker.allLists());
+  });
+
+  await h.step('The charts (D691): the story as a line and as a timeline on Presentation\'s page Charts, a row for each chapter under the user\'s own periods; an event dragged into another row; in the list beneath the shots; saved as a drawing; undone', async () => {
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const chapter = (name: string) => page.evaluate((name) => { const w = (window as any).__mapmaker.store.world, e = w.all('event').find((x: any) => x.name === name); return w.all('event_group_member').filter((x: any) => x.event_id === e.id).map((x: any) => w.get('event_group', x.group_id).name).join(', ') as string; }, name);
+    /** Where an event, or the middle of a chapter's row, stands on the chart, on the window. */
+    const at = (what: string) => page.evaluate((what) => {
+      const s = (window as any).__mapmaker.store, w = s.world, l = s.storyLaid, r = document.querySelector('[data-testid="story-line"]')!.getBoundingClientRect();
+      const e = w.all('event').find((x: any) => x.name === what), g = w.all('event_group').find((x: any) => x.name === what);
+      const stop = e && l.stops.find((x: any) => x.id === e.id), row = g && l.lines.find((x: any) => x.id === g.id);
+      return stop ? [r.left + stop.x0 - l.ox, r.top + stop.y - l.oy] : [r.left + r.width * 0.7, r.top + (row.top + row.bottom) / 2 - l.oy];
+    }, what) as Promise<[number, number]>;
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    const before = await steps();
+    await page.getByTestId('studio-timeline').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    for (const one of ['The dam breaks, 3 March 2861 in The flood', 'The long rain, 2861 to 2864 in The flood', 'The new harbour, 7 May 2866 in The rebuilding', 'The bridge opens, 1 June 2869 in The rebuilding']) {
+      await page.locator('[data-testid="add-line"], [data-testid="start-line"]').click();
+      await page.keyboard.type(one); await page.keyboard.press('Enter'); await h.saved();
+      await page.keyboard.press('Escape');
+    }
+    await page.evaluate(() => { const m = (window as any).__mapmaker, g = m.bench.gregorian, day = (y: number) => g.fromCivil({ year: y, month: 1, day: 1 }); m.store.set({ selection: null, multi: null, timeline: { start: 2858, end: 2872 } }); m.store.setTime(day(2861)); });
+    const px = (year: number) => page.evaluate((year) => { const s = (window as any).__mapmaker.store, r = document.querySelector('[data-testid="timeline-periods"]')!.getBoundingClientRect(), { start, end } = s.timeline; return [r.x + ((year - start) / (end - start)) * r.width, r.y + 10]; }, year) as Promise<[number, number]>;
+    const from = await px(2861), to = await px(2865);
+    await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 8 }); await page.mouse.up();
+    await page.getByTestId('period-box').waitFor();
+    await page.keyboard.type('The wet years'); await page.keyboard.press('Enter'); await h.saved();
+    // Presentation's second page: the story as a line at first, then a timeline ready made, the periods over it.
+    await page.getByTestId('studio-present').click();
+    await page.getByTestId('present-page-charts').click();
+    await page.getByTestId('story-line').waitFor();
+    assert.equal(await page.getByTestId('sl-years').count(), 0, 'a story line has no years over it');
+    await page.getByTestId('chart-which').click(); await page.getByTestId('chart-ready').click(); await page.getByTestId('chart-ready-timeline').click(); await h.saved();
+    await page.getByTestId('sl-years').waitFor();
+    await page.getByTestId('sl-row-name-The flood').waitFor(); await page.getByTestId('sl-row-name-The rebuilding').waitFor();
+    assert.match(await page.getByTestId('sl-section-The wet years').textContent() ?? '', /The wet years/);
+    assert.match(await page.getByTestId('sl-stop-The new harbour').textContent() ?? '', /The new harbour\s*7 May 2866/);
+    // One undo turns it into a story line and back again; the switch does the same.
+    await page.getByTestId('sd-kind-story').click(); await h.saved();
+    assert.equal(await page.getByTestId('sl-years').count(), 0);
+    await page.getByTestId('undo').click(); await h.saved();
+    await page.getByTestId('sl-years').waitFor();
+    // An event taken into another row is of that chapter; its date stays, dragged straight down.
+    const [x, y] = await at('The dam breaks'), [, down] = await at('The rebuilding');
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 12, { steps: 3 }); await page.mouse.move(x, down, { steps: 6 }); await page.mouse.up(); await h.saved();
+    assert.equal(await chapter('The dam breaks'), 'The rebuilding');
+    await h.screenshot('charts-timeline');
+    // In the list beneath the shots; saved as a drawing.
+    await page.evaluate(() => (window as any).__mapmaker.store.openList('shots'));
+    assert.match(await page.getByTestId('chart-row-Timeline').innerText(), /Timeline by chapter/);
+    await page.getByTestId('sd-export').click(); await page.getByTestId('sd-export-svg').click();
+    await page.locator('.toast', { hasText: 'Timeline.svg' }).waitFor({ timeout: 30000 });
+    for (let i = 0; i < 12 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await steps(), before);
+    await page.getByTestId('studio-history').click();
+    await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
 
   await h.step('An event renames a country: from the event\'s start it is called so; one undo (D204)', async () => {
