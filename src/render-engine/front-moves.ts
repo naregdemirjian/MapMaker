@@ -15,7 +15,9 @@
 //     (D9010: before both, where a front still on its way comes at this border: one connected line from all of it, the
 //     part behind that front held until it has arrived, the rest on its own date; `front-field.ts`, kind 'line');
 //  3. with no border at all (overseas): from the stretch of its coast nearest to its owner's land;
-//  4. a country that holds nothing: from the middle; land given to nobody: from its outer edges (as before).
+//  4. a country that holds nothing: from the middle, of its largest piece if it is given several on one day (a country
+//     set free, with its islands: D9023; they from their coast nearest to it); land given to nobody: from its outer
+//     edges (as before).
 // An expansion from a place and a dissolve are as before, one for each gainer.
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { type Engine, type Assignment, type CompiledTransition, orderCmp } from '../temporal-engine/engine.ts';
@@ -109,6 +111,13 @@ export class Moves {
       for (const m of pieces) { this.byId.set(m.id, m); for (const f of m.faces) e.of.set(f, m); }
     }
     return e;
+  }
+
+  /** (D9023) The largest piece of some land. */
+  largest(land: number[]): number[] {
+    let best: number[] = [], most = -1;
+    for (const p of this.pieces([...land].sort((x, y) => x - y))) { let area = 0; for (const f of p) area += this.arr.faceArea(f); if (area > most) { most = area; best = p; } }
+    return best;
   }
 
   /** Land in pieces: parcels that touch along an edge are one piece; pieces a short gap apart go together. Each in order, the pieces by their first parcel. */
@@ -632,10 +641,16 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       }
       // 3. No border with its owner's land: from the stretch of its coast nearest to that land.
       const land = moves.heldBy(owner, t0, clock.key, (an, f) => !!leanOf(an, f));
-      let theirs = (land.sure.some((f) => !inMove.has(f)) ? land.sure : land.taking).filter((f) => !inMove.has(f));
+      const holds = land.sure.some((f) => !inMove.has(f));
+      let theirs = (holds ? land.sure : land.taking).filter((f) => !inMove.has(f));
+      // (D9023) What it is given at this very moment is no land to come from.
+      const given = !!env.heldOf && !holds && theirs.every((f) => compare(latest(f)!.t, t0) === 0), others = theirs;
+      if (given) theirs = [];
       // (D9004) A country that gains land while a move takes all it has: from the coast nearest to the land it still shows.
-      const last = !theirs.length && !!env.heldOf;
+      const last = !theirs.length && !!env.heldOf && land.losing.some((f) => !inMove.has(f));
       if (last) theirs = land.losing.filter((f) => !inMove.has(f));
+      // (D9023) A country that holds nothing, given several pieces at once: the largest from its middle, the others from their coast nearest to that one.
+      else if (given && others.length) { const main = moves.largest([...faces, ...others]); if (leaning.length) theirs = others; else if (!main.some((f) => inMove.has(f))) theirs = main; }
       if (theirs.length && coast.length) {
         // (How far each piece of coast is: every piece of a short coast, every few of a long one and those beside them alike.)
         const cstep = Math.max(1, Math.floor(coast.length / 1500));

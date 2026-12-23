@@ -275,3 +275,48 @@ test('the parts of one front wait together, though only one of them lies behind 
   oneLine(h, days(0, 330, 11), 'two parts');
   assert.deepEqual(h.at(120, 3).waits.map((n) => n.effectId).sort(), [h.effects[2], h.effects[3]].sort());
 });
+
+test('a country that holds nothing, given land in several pieces at once: from the middle of the largest, the others from their coast nearest to it (D9023)', () => {
+  const free = (o: { pieces: Array<[number, number]>[]; days?: number[]; holds?: [number, number] }) => {
+    const w = new World(), spaceId = cmd.seedProject(w, 'Free').result.spaceId, layerId = w.all('layer')[0].id, engine = new Engine(w);
+    const big = cmd.createEntity(w, { type_id: 'polity', name: 'Big' }).result, F = cmd.createEntity(w, { type_id: 'polity', name: 'Free' }).result;
+    const box = ([x0, x1]: [number, number]) => ring([[x0, 0], [x1, 0], [x1, 6], [x0, 6]]);
+    const paint = (rings: ReturnType<typeof ring>[], value: string, mode: cmd.EditMode, transition: TransitionSpec | null = null) => cmd.paintTerritory(w, engine, { spaceId, layerId, rings, value, snap: 1e-7, mode, transition });
+    paint([box([0, 13]), box([16, 18]), box([20, 21])], big, { kind: 'correct', t: START });
+    if (o.holds) paint([box(o.holds)], F, { kind: 'correct', t: START });
+    const ev = cmd.createEvent(w, { name: 'Free', start: on(0), end: null }).result;
+    o.pieces.forEach((its, i) => paint(its.map(box), F, { kind: 'new', eventId: ev, at: on(0) }, { style: 'border', easing: 'linear', inTurn: true, for: { n: o.days?.[i] ?? 100, unit: 'day' } }));
+    const arr = w.arrangements.get(spaceId)!, R: any = new MapRenderer(), look = { roughness: 0, terrain: 0 }, lookOf = () => look; // eslint-disable-line @typescript-eslint/no-explicit-any
+    /** The stretches of the row that are the free country's on a day. */
+    return (day: number): number[][] => {
+      const { states, clock } = R.bordersAt(w, engine, spaceId, layerId, on(day), arr, undefined, { eventLooks: new Map(), project: null, own: false, lookOf }), env = R.moveEnv(arr, engine, spaceId, layerId, clock, lookOf), out: number[][] = [];
+      let was = false;
+      for (let x = 0.05; x < 22; x += 0.1) {
+        const f = arr.locate(lonLatToVec(x, 3)), st = states.get(f);
+        let mine = (st?.value ?? null) === F;
+        if (mine && st.transition) { const m = env.moves.moveAt(st.assignment, f, true), fd = R.moveField(arr, env, m, st.assignment, st.transition.spec, look, 72, 0); mine = !!fd && levelAt(fd, x, 3) <= st.transition.progress; }
+        if (mine) { if (was) out[out.length - 1][1] = x; else out.push([x, x]); }
+        was = mine;
+      }
+      return out;
+    };
+  };
+  const near = (a: number, b: number, by: number, what: string) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} and ${b}`);
+  // The mainland (4 to 10, a square) from its middle, an island (16 to 18) from the side of the mainland.
+  const isle = free({ pieces: [[[4, 10], [16, 18]]] })(30);
+  assert.equal(isle.length, 2, `the two pieces, each one stretch: ${JSON.stringify(isle)}`);
+  near((isle[0][0] + isle[0][1]) / 2, 7, 0.6, 'the mainland from its middle');
+  near(isle[1][0], 16, 0.2, 'the island from the side of the mainland'); assert.ok(isle[1][1] < 17.6);
+  // Farther islands too: from the mainland, not from one another.
+  const three = free({ pieces: [[[4, 10], [16, 18], [20, 21]]] })(30);
+  near(three[1][0], 16, 0.2, 'the nearer island'); near(three[2][0], 20, 0.2, 'the farther island');
+  // Given by two changes of the day that touch: one front from the middle of both; the shorter first and by itself, the longer one goes on from it.
+  const two = free({ pieces: [[[4, 7]], [[7, 10]]] })(30);
+  assert.equal(two.length, 1); near((two[0][0] + two[0][1]) / 2, 7, 0.6, 'two changes, one front');
+  const unlike = free({ pieces: [[[4, 10]], [[10, 13]]], days: [40, 100] });
+  near((unlike(10)[0][0] + unlike(10)[0][1]) / 2, 7, 0.6, 'the first from its own middle');
+  assert.equal(unlike(60).length, 1); near(unlike(60)[0][0], 4, 0.2, 'the second goes on from it'); assert.ok(unlike(60)[0][1] > 10.5 && unlike(60)[0][1] < 12.9);
+  // With land of its own elsewhere it comes from there, as before.
+  const held = free({ pieces: [[[4, 10], [16, 18]]], holds: [20, 21] })(30);
+  near(held[0][1], 10, 0.2, 'the mainland from the side of its own land'); near(held[1][1], 18, 0.2, 'the island too');
+});
