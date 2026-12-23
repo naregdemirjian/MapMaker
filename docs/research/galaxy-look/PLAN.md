@@ -45,9 +45,10 @@ Everything follows from the design and its lot. Large things are worked out on t
 | Picture | Cells | Four numbers |
 |---|---|---|
 | gas | 3,072² | dust's column; height of the sheet's middle (the warp in it); its depth; the glow's column |
-| second | 3,072² | only if the last test asks for it (`LOG.md` 13): a second sheet, or the glow's own height and depth; thin hydrogen |
+| second | 3,072² | only if the last test asks for it (`LOG.md` 13): a second sheet, or the glow's own height and depth |
 | light | 1,536² | old disc; bar and bulge; their depth; stars of middle age |
-| haze | 1,536² | young light not drawn as stars, and light thrown about; tint (red, green, blue) where painted. Anew for each nearness |
+| haze | 1,536² | young light not drawn as stars, and light thrown about (anew for each nearness); thin hydrogen; two free (changed in step 1: thin hydrogen had no place but in "second") |
+| tint | 1,536² | red, green, blue: a picture of its own, held only where a galaxy is painted |
 | lifted | 1,024 × 1,024 × 48, one number | dust above the layer: made and read only when seen from the side (*guess*: under some 25°) |
 
 And the clusters' list as a picture (20 MB), and some twenty plain numbers. Some 310 MB on the card by arithmetic, without a second look at the smallest sizes that would do; the computer test already asks a card for 704.
