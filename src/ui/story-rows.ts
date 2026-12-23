@@ -44,10 +44,11 @@ function periodPart(rows: StoryRow[], o: StoryAsk): void {
   const open = !!o.finds || q.open, several = q.rows.length > 1;
   rows.push({ kind: 'periods', key: 'periods', open, count: list.length, depth: 0 });
   if (open) for (const row of q.rows) {
-    const mine = list.filter((p) => p.row === row.id);
+    // (Those of the first row, as long as that has no name of its own, stand at once under the heading.)
+    const mine = list.filter((p) => p.row === row.id), own = several && !!(row.id || row.name);
     // (A row with nothing in it is said too: it is there to be filled.)
-    if (several && (mine.length || !o.finds)) rows.push({ kind: 'lane', key: `lane:${row.id}`, row, depth: 0 });
-    for (const p of mine) rows.push({ kind: 'period', key: `period:${p.id}`, p, off: row.hidden, depth: several ? 1 : 0 });
+    if (own && (mine.length || !o.finds)) rows.push({ kind: 'lane', key: `lane:${row.id}`, row, depth: 0 });
+    for (const p of mine) rows.push({ kind: 'period', key: `period:${p.id}`, p, off: row.hidden, depth: own ? 1 : 0 });
   }
 }
 

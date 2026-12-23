@@ -64,7 +64,7 @@ button.primary:hover:not(:disabled) { background: var(--accent); border-color: v
 button.primary:disabled { background: var(--panel2); border-color: var(--line); color: var(--muted); opacity: 1; }
 button.danger { color: var(--danger-text); border-color: var(--danger-line); margin-top: 8px; }
 /* (D579, history-108) In a row of buttons the red one sits level with the others. */
-.buttons > button.danger { margin-top: 0; }
+.buttons > button.danger, .many-actions > button.danger { margin-top: 0; }
 button.warn { border-color: var(--accent2); color: var(--accent2); }
 button.link { color: var(--accent-text); background: none; border-color: transparent; }
 button.link:where(:not(.icon-only)) { padding: 2px 4px; }
@@ -1785,7 +1785,7 @@ button.dlook-sign.on { border-color: var(--accent); background: var(--sel); }
 .disaster-looks .dlook-own { width: 22px; height: 22px; object-fit: contain; border: 1px solid var(--line); border-radius: 3px; }
 /* The story line (D378): the timeline as a line that splits where things happen at once. */
 .tl-views { display: inline-flex; margin: 0 4px; }
-.story-line { position: relative; overflow: hidden; user-select: none; touch-action: none; cursor: default; }
+.story-line { position: relative; flex: 1; min-height: 0; overflow: hidden; user-select: none; touch-action: none; cursor: default; }
 .story-line.tool-note, .story-line.tool-text, .story-line.tool-link { cursor: crosshair; }
 .sl-path { fill: none; stroke-linejoin: round; }
 .sl-hit { cursor: pointer; }
@@ -3526,7 +3526,7 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 /* Its toolbar on the Timeline page: one row, where one is in the story in its middle. */
 .tl-head.full { height: 100%; min-height: 0; flex-wrap: nowrap; gap: 8px; border-bottom: none; }
 .tl-head.full > * { flex: none; }
-.tl-head.full > .tl-path { flex: 0 1 auto; min-width: 88px; overflow: hidden; }
+.tl-head.full > .tl-path { flex: 0 1 auto; min-width: max-content; overflow: hidden; }
 .tl-head.full > .tl-lit, .tl-head.full > .tl-recording { flex: 0 1 auto; min-width: 72px; overflow: hidden; }
 .tl-lit > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tl-lit > button, .tl-recording > button, .tl-recording > .icon { flex: none; }
@@ -3537,25 +3537,29 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-crumb { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 0 4px; border-color: transparent; background: none; color: var(--muted); }
 .tl-crumb:hover:not(:disabled) { color: var(--text); }
 .tl-crumb.here { color: var(--text); font-weight: 600; }
-.tl-crumb-word { overflow: hidden; text-overflow: ellipsis; }
+.tl-crumb-word { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
 .tl-crumb .swatch.round { flex: none; width: 10px; height: 10px; border: none; }
 .tl-path-facts { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 .tl-path > .tl-crumb[data-testid="timeline-fit"] { flex: none; }
-.tl-path .ht-span { height: 24px; padding: 0; border: none; }
-.tl-path .ht-span { min-width: 0; }
+.tl-path .ht-span { min-width: 0; height: 24px; padding: 0; border: none; }
 .tl-path .ht-span input { width: 150px; min-width: 60px; flex: 0 1 auto; }
-/* (Less room: first the facts and the way there, then what the wheel and the keys do too.) */
-@container tlhead (max-width: 900px) {
-  .tl-head.full .tl-path-facts, .tl-path.deep > .tl-crumb:not(.here), .tl-path.deep > i { display: none; }
-  .tl-head .period-here { max-width: 112px; }
-  .tl-head.full .tl-find { width: 120px; }
-}
-@container tlhead (max-width: 640px) {
-  .tl-head .period-here { display: none; }
-  .tl-head.full > .seg { display: none; }
-  .tl-head.full .datebar .date-field { width: 140px; }
-  .tl-head.full .tl-find:placeholder-shown:not(:focus) { width: 0; margin-left: -8px; padding: 0; border: none; opacity: 0; }
-}
+/* (Less room, `useRoom`: what goes, the least needed first. All of it is in the ☰ then, or has a key.) */
+.tl-head[data-less~="1"] .tl-find { width: 120px; }
+.tl-head[data-less~="1"] .period-here { max-width: 112px; }
+.tl-head[data-less~="2"] :is(.tl-path-facts, .tl-path.deep > .tl-crumb:not(.here), .tl-path.deep > i) { display: none; }
+.tl-head[data-less~="3"] .period-here { display: none; }
+.tl-head[data-less~="3"] .tl-crumb-word { max-width: 120px; }
+.tl-head[data-less~="4"] > :is(.seg, .tl-to-chosen) { display: none; }
+.tl-head[data-less~="5"] .tl-find:placeholder-shown:not(:focus) { width: 0; margin-left: -8px; padding: 0; border: none; opacity: 0; }
+.tl-head[data-less~="5"]:has(.tl-find:focus) > .tl-path { display: none; }
+.tl-head[data-less~="6"] .datebar .date-field { width: 140px; }
+.tl-head[data-less~="6"] .ht-span input { width: 100px; }
+.tl-head[data-less~="7"] :is(.tb-play-more, .play-word) { display: none; }
+.tl-head[data-less~="7"] > .tl-path { margin: 0; }
+.tl-head[data-less~="8"] > .tl-new { display: none; }
+.tl-head[data-less~="9"] > .tl-path.deep { min-width: 112px; }
+.tl-head[data-less~="9"] > .tl-only, .tl-head[data-less~="9"]:has(.tl-only) > .tl-path { display: none; }
+.tl-head[data-less~="10"] .datebar > .icon-only { display: none; }
 .tl-recording-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The whole story in one line. */
 .tl-whole { position: relative; height: 100%; }
@@ -3638,6 +3642,7 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .period-fields > label.check { margin: 8px 0; }
 @container periodfields (max-width: 330px) {
   .period-field { grid-template-columns: minmax(0, 1fr); line-height: 20px; }
+  .period-dates { grid-template-columns: 148px auto; gap: 4px 8px; }
 }
 /* The box of a story not begun. */
 .tl-start-room { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: center; padding: 8px 16px; box-sizing: border-box; pointer-events: none; }

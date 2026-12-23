@@ -220,7 +220,7 @@ about 340, the Outline about 210. The views a big project leans on most have had
   the faults (seen in the pictures, the first also read in the code); the sizes of the program.
 - A guess: the share of time in each view and the order of importance (from the jobs, not measured).
 
-# Part 2: the design (21 December 2026, D658; nothing built)
+# Part 2: the design (21 December 2026, D658; its periods built in D687, the rest replaced by part 3)
 
 The user (21 December): "Ok start the design, but remember do not actually implement it yet. And here are some other
 ideas you might want to consider along with any other ideas you have: 1. A way to make time periods, able to set

@@ -85,10 +85,12 @@ test('the user\'s periods under the rest, in their rows where there are several;
   assert.deepEqual(at({ finds: (n) => /siege/i.test(n) }, false), ['[Periods]', '= The siege years'], 'what is looked for is seen though they are folded');
   assert.deepEqual(at({ wants: (id) => id === e.fair }), []);
   const row = newPeriodRow(w, 'Reigns').result;
-  assert.deepEqual(at(), ['[Periods]', '<Periods>', '  = The long war', '  = The siege years', '<Reigns>'], 'an empty row is there to be filled');
+  assert.deepEqual(at(), ['[Periods]', '= The long war', '= The siege years', '<Reigns>'], 'an empty row is there to be filled');
   make('The old queen', 1220, 1250, row); changePeriodRow(w, row, { hidden: true });
   assert.deepEqual(at().slice(-2), ['<Reigns>', '  = The old queen (hidden)']);
-  assert.deepEqual(at({ by: 'date' }).filter((r) => !/\d/.test(r)).slice(0, 2), ['[Periods]', '<Periods>'], 'by date too');
+  assert.deepEqual(at({ by: 'date' }).filter((r) => !/\d/.test(r)).slice(0, 2), ['[Periods]', '= The long war'], 'by date too');
+  changePeriodRow(w, '', { name: 'Ages' });
+  assert.deepEqual(at().slice(0, 3), ['[Periods]', '<Ages>', '  = The long war'], 'the first row, given a name');
 });
 
 test('how many events a chapter holds and its years, those inside it counted; the unsorted ones', () => {

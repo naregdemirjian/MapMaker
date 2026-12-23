@@ -190,7 +190,7 @@ const Drawn = memo(function Drawn({ r, from, to, acts, dateOf }: { sig: string; 
     if (x.kind === 'event') return <EventLine key={x.key} r={x} year={x.chapter === null ? '' : null} date={x.chapter === null ? dateOf(x.ev) : dateIn(x.ev, x.say)} acts={acts} chosen={chosen.has(x.ev.id)} drawn={drawn(x.ev.id)} problems={problems.get(x.ev.id)} />;
     if (x.kind === 'year') return <div key={x.key} className="events-year" data-testid="events-year">{x.text}</div>;
     if (x.kind === 'head') return <div key={x.key} className="section-head story-themes" data-testid="story-themes"><span className="list-title">{x.text}</span><button className="small icon-only plan-hide" onClick={() => void newChapterAsked('', true)} title="New theme: events of any chapter can be under it" aria-label="New theme" data-testid="story-new-theme"><Icon name="plus" size={12} /></button></div>;
- if (x.kind === 'periods') return <div key={x.key} className="section-head story-themes list-head" data-testid="story-periods">
+ if (x.kind === 'periods') return <div key={x.key} className="section-head story-themes list-head" onContextMenu={(e) => openMenu(e, rowsMenu(''), 'Periods')} data-testid="story-periods">
       <button className="list-title" onClick={() => s.toggleCollapsed('story-periods')} aria-expanded={x.open} title={x.open ? 'Fold them' : 'Open them'} data-testid="story-periods-fold"><Fold open={x.open} /><span>Periods</span>{!x.open && <span className="muted">{x.count}</span>}</button>
       <button className="small icon-only plan-hide" onClick={() => newPeriodHere()} title="New period: a stretch of time with a name and a colour" aria-label="New period" data-testid="story-new-period"><Icon name="plus" size={12} /></button></div>;
     if (x.kind === 'lane') return <LaneLine key={x.key} row={x.row} />;
@@ -257,7 +257,7 @@ export function StoryPanel() {
   const near = s.listInView && canBeInView(), around = useInView(near);
   // The rows: worked out again only when the story, or what is asked of it, changes.
   const drawnKey = `${w.tableRevision('effect')}|${w.tableRevision('feature')}|${w.tableRevision('relation')}|${statusStamp(w)}`;
-  const key = [w.serial, w.tableRevision('event'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), w.tableRevision('branch'), s.branch, by, find, s.storyUndrawn ? drawnKey : '', around?.key ?? '', by === 'date' ? filterKey() : [...tree.map((n) => n.id), UNSORTED].filter(isOpen).join(','), calendarNow().name].join('|');
+  const key = [w.serial, w.tableRevision('event'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), w.tableRevision('branch'), s.branch, by, find, s.storyUndrawn ? drawnKey : '', around?.key ?? '', by === 'date' ? filterKey() : [...tree.map((n) => n.id), UNSORTED].filter(isOpen).join(','), s.collapsed.includes('story-periods'), calendarNow().name].join('|');
   const spans = periods(w), lanes = periodRows(w);
   const kept = useRef<{ key: string; spans: typeof spans; lanes: typeof lanes; n: number; r: StoryRows; tops: number[]; dateOf: (e: EventRow) => string }>(null as never);
   if (kept.current?.key !== key || kept.current.spans !== spans || kept.current.lanes !== lanes) {

@@ -6,7 +6,7 @@ import { compare, diffMs, addMs, type Instant } from '../../core-time/index.ts';
 import { readEventLine } from '../../domain/event-line.ts';
 import { changePeriods, keepPeriod, period, periodName, periodThere, periodWhen } from '../../domain/periods.ts';
 import { calendarNow } from '../calendar-now.ts';
-import { useEscapeCloses } from '../keys.ts';
+import { holderOf, useWindowKeys } from '../keys.ts';
 import { choosePeriod, seePeriod } from '../period-acts.ts';
 import { boxClosedBy, changeBoxed, forgetHeld, heldUnder, makingNow, standsAt, useMaking, type BoxAt } from '../period-draft.ts';
 import { onTurn } from '../plan/turn.ts';
@@ -59,8 +59,13 @@ function Box() {
     const next = { left: Math.round(Math.max(EDGE, Math.min(W - wide - EDGE, b ? b.x - 12 : (W - wide) / 2))), top: Math.round(b ? (below ? b.y1 + OFF : b.y0 - OFF - tall) : Math.max(EDGE, (H - tall) / 2)), max };
     if (!place || place.left !== next.left || place.top !== next.top || place.max !== next.max) setPlace(next);
   });
-  const leave = () => forgetHeld();
-  useEscapeCloses(leave);
+  // (Enter also where nothing of it has the keyboard: after a button of it was clicked.)
+  useWindowKeys((e) => {
+    if (e.key !== 'Escape' && (e.key !== 'Enter' || e.repeat || holderOf(e.target) !== 'none')) return false;
+    e.preventDefault();
+    if (e.key === 'Escape') forgetHeld(); else keepBoxed();
+    return true;
+  });
   /** What is still being written in a box of it (a date) is taken first. */
   const settle = () => { const el = document.activeElement; if (el instanceof HTMLElement && card.current?.contains(el)) el.blur(); };
   useEffect(() => {
