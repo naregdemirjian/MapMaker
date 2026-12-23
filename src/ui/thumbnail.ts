@@ -1,6 +1,7 @@
-// A project's small picture for the projects page (D372): the working view, taken a little after the project opens,
-// every ten minutes while it is open and nothing is being done, as it is closed, and as the window closes (D612). Kept in the project's folder;
-// never part of its history. None is taken while the user's own picture is the project's (D373).
+// A project's small picture for the projects page (D372): the working view, taken a little after the project opens (once
+// the hands rest), every ten minutes while it is open and nothing is being done, as it is closed, and as the window closes
+// (D612). Kept in the project's folder; never part of its history. None is taken while the user's own picture is the
+// project's (D373).
 import { store } from './store.ts';
 import { shownMapView } from './components/MapView.tsx';
 import { shownSpace } from './components/SpaceView.tsx';
@@ -65,7 +66,8 @@ export function thumbnailOnLeave(openedAt: number, now = performance.now()): voi
 }
 
 export function watchThumbnails(): void {
-  for (const ev of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(ev, () => { lastTouch = performance.now(); }, { capture: true, passive: true });
+  for (const ev of ['pointerdown', 'pointerup', 'keydown', 'wheel']) window.addEventListener(ev, () => { lastTouch = performance.now(); }, { capture: true, passive: true });
+  window.addEventListener('pointermove', (e) => { if (e.buttons) lastTouch = performance.now(); }, { capture: true, passive: true });
   let open: string | null = null;
   let openedAt = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -75,10 +77,12 @@ export function watchThumbnails(): void {
     open = store.projectId;
     openedAt = performance.now();
     clearTimeout(timer);
-    // (Later ones only while nothing is being done: a picture can take a second or two to draw.)
+    // (Only while nothing is being done: a picture can take a second or two to draw. The first waits for two seconds'
+    // rest, D693: it used to come twenty seconds after the opening, also in the middle of a drag.)
     if (open) timer = setTimeout(function again(first = true) {
-      if (first || performance.now() - lastTouch > 30_000) void takeThumbnail();
-      timer = setTimeout(() => again(false), first ? 10 * 60_000 : performance.now() - lastTouch > 30_000 ? 10 * 60_000 : 60_000);
+      const rested = performance.now() - lastTouch > (first ? 2000 : 30_000);
+      if (rested) void takeThumbnail();
+      timer = setTimeout(() => again(first && !rested), rested ? 10 * 60_000 : first ? 1000 : 60_000);
     }, 20_000);
   });
   store.beforeClose = () => { void takeThumbnail(); };
