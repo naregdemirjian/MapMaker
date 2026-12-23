@@ -1,7 +1,7 @@
 // All of the kept checks of the border moves, in parts side by side, each with a line when it is done (D9015); what
 // measures time (the pace) at the end, alone. After a build; best in a snapshot of its own (CLAUDE.md, "The routine").
 //   node e2e/border-all.mjs                    everything, three at a time (about 25 minutes)
-//   node e2e/border-all.mjs --only=yard,old    some of: types suite ui views films yard old new no-pace full pace
+//   node e2e/border-all.mjs --only=yard,old    some of: types suite ui views films yard old new no-pace full pace (or one part of them: yard-1-2)
 //   ... --at=4                                 so many at a time
 // The logs: e2e/output/border-all/<name>.log. At the end: the yardstick's table over all its parts, and what failed.
 import { spawn } from 'node:child_process';
@@ -15,7 +15,7 @@ const arg = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.le
 const wanted = arg('only')?.split(','), at = Number(arg('at') ?? 3);
 const node = (...a) => [process.execPath, ['--disable-warning=ExperimentalWarning', ...a]];
 const jobs = [];
-const add = (group, name, [cmd, args], alone = false) => { if (!wanted || wanted.includes(group)) jobs.push({ group, name, cmd, args, alone }); };
+const add = (group, name, [cmd, args], alone = false) => { if (!wanted || wanted.includes(group) || wanted.includes(name)) jobs.push({ group, name, cmd, args, alone }); };
 /** The yardstick in nine: its named scenarios in three shares, then those by lot, fifty each. */
 const yard = (group, ...how) => {
   for (let k = 1; k <= 3; k++) add(group, `${group}-1-${k}`, node('e2e/border-moves.e2e.ts', ...how, '--part=1/7', `--share=${k}/3`));

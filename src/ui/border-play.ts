@@ -133,7 +133,9 @@ export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; s
   const its = s.renderer.lastMoves;
   let left = 0, all = 0;
   for (const m of its) if (run.only || !m.until) { left = Math.max(left, m.left); all += 1 + m.left; }
-  if (its !== run.seen) { run.idle = all > 0 && (run.only || all !== run.left) ? 0 : run.idle + 1; run.seen = its; run.left = all; }
+  if (!all) run.idle++;
+  else if (its !== run.seen) run.idle = run.only || all !== run.left ? 0 : run.idle + 1;
+  run.seen = its; run.left = all;
   if (run.spaceId !== s.spaceId || compare(s.time, st.t) !== 0) { run = null; return null; }
   const history = `${s.engine?.revision}|${JSON.stringify(said)}`;
   if (!run.rests && (since > st.most || (run.idle > 3 && since > 0.25))) {

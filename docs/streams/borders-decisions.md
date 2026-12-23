@@ -38,8 +38,10 @@ it taken, as recorded; paused it stays as Play shows it. **For the general inter
 at once as leaving evenly until the event's longest border arrives (`land-ledger.ts`: a change ends with the event's last
 one); in the kept story Right, taken on 1 March, still has 860,000 km² on 28 March.
 
-**Shared files.** `map-renderer.ts` (`moveField`), `globe-map.ts` (the globe's; one line). Tests: `border-speed`,
-`border-views` (paused, on the three views). **Picture**: `step7b-paused.png`.
+**Held by** `border-views` (the real button, on the three views) and `border-speed`; both fail on the code before. A new scene
+of the yardstick asks its eight rules of the second border (it breaks none, nor did it before: it does not catch this
+fault). No mark was kept anew. **Shared files.** `map-renderer.ts` (`moveField`), `globe-map.ts` (the globe's; one line).
+**Picture**: `step7b-paused.png`.
 
 ### D9023. The last check of the whole; a country set free starts from its middle (23 December 2026)
 

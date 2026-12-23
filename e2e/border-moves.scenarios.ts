@@ -264,6 +264,8 @@ export function named(): Scenario[] {
   const HELD: Scenario['start'] = [{ owner: 'E', land: [R(0, 0, 8, 5), R(9, 0.5, 10, 2), R(10.8, 3, 12, 4.5)] }];
   seven({ name: 'A country set free, two islands of its own with it', hand: true, start: HELD, changes: [{ at: 0, owner: 'N', land: [R(2, 0.5, 7, 4.5), R(9, 0.5, 10, 2), R(10.8, 3, 12, 4.5)], tr: by(90) }], plays: [WORK, RECORDED] });
   seven({ name: 'A country set free on one day in two parts, plain, a film', start: HELD, changes: [{ at: 0, owner: 'N', land: [R(2, 0.5, 5, 4.5)] }, { at: 0, owner: 'N', land: [R(5, 0.5, 7, 4.5), R(9, 0.5, 10, 2)] }], plays: [film(SLOW)] });
+  // ---- a longer move beside another country taken at once on the same day (step 7b; D9024): it comes from that land too.
+  seven({ name: 'Two countries of one day, the longer one beside one taken at once', hand: true, start: [{ owner: 'W', land: [R(0, 0, 12, 1)] }, { owner: 'M', land: [R(0, 1, 6, 5)] }, { owner: 'N', land: [R(6, 1, 12, 5)] }], changes: [{ at: 0, owner: 'W', land: [R(0, 1, 6, 5)], tr: by(180) }, { at: 0, owner: 'W', land: [R(6, 1, 12, 5)] }], plays: [WORK, film(SLOW)] });
   return s;
 }
 
