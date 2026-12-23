@@ -4,13 +4,12 @@
 import { type Card6, doJobs, type MakeJob, type MakeKind, type MakePart, type Pic } from './galaxy6-card.ts';
 import { PAST_AGES, type Clusters6, type GasMap } from './galaxy6-births.ts';
 import { flowsOf, warmLaw } from './galaxy6-flow.ts';
-import { BENDS, GROUND, type Foundation6 } from './galaxy6-foundation.ts';
 import { faintestYoung } from './galaxy6-light.ts';
 import * as M from './galaxy6-make.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
 
-/** Cells a side of the map of how wide the pink clouds are; clusters to a row of their list. */
-const CLOUDS = 768, WIDE = 1024;
+/** Cells a side of the map of how wide the pink clouds are. */
+const CLOUDS = 768;
 
 /** What a made galaxy holds: all a photograph needs. Lengths in light-years but where units of the plan are named. */
 export interface Made6 {
@@ -32,19 +31,17 @@ export interface Made6 {
   glow: number; born: number;
   /** The disc's slow warp, which stars and gas share (galaxy6-make.ts, `discWarp`; units of the plan). */
   warp: readonly [number, number, number, number];
-  /** What a haze for another nearness is laid by. */
-  more: Pic;
+  /** What a haze for another nearness, and the gas above the layer, are laid by; the dust's column (WEIGH cells a side), the clusters on the processor. */
+  more: Pic; dust: Float32Array; births: M.Born6;
 }
 
-/** The processor's part: the births, from the gas as it is and that of the older ages. */
-export interface Work6 { births: (now: GasMap, past: readonly GasMap[]) => Promise<Clusters6> | Clusters6 }
-
-/** The clusters on the card. */
-export function listPics(card: Card6, c: Clusters6): M.List6 {
-  const high = Math.max(Math.ceil(c.n / WIDE), 1), list = new Float32Array(WIDE * high * 4), keys = new Uint32Array(WIDE * high * 2), age = new Float32Array(keys.buffer);
-  for (let i = 0; i < c.n; i++) { list[i * 4] = c.x[i]; list[i * 4 + 1] = c.y[i]; list[i * 4 + 2] = c.z[i]; list[i * 4 + 3] = c.mass[i]; age[i * 2] = c.age[i]; keys[i * 2 + 1] = c.key[i]; }
-  return { list: card.pic(WIDE, high, card.gl.RGBA32F, false, list), keys: card.pic(WIDE, high, card.gl.RG32UI, false, keys), wide: WIDE, n: c.n, young: c.young };
-}
+/** The foundation's maps as the card takes them (galaxy6-foundation.ts; whole numbers, or of half the length). */
+export type Maps6 = Record<'plan' | 'sheet' | 'more' | 'lights' | 'bends', Float32Array | Uint16Array>;
+/**
+ * The processor's part: the births, from the gas as it is and that of the older ages. `early`: a group's gas is there (the
+ * first's as it is; the older ones' by PAST_AGES), so that its clusters may be worked out while the card goes on.
+ */
+export interface Work6 { births: (now: GasMap, past: readonly GasMap[]) => Promise<Clusters6 | M.Born6> | Clusters6 | M.Born6; early?: (group: number, gas: GasMap) => void; /** The births of this very galaxy, made before (a card lost and regained). */ known?: M.Born6 }
 
 export class Making6 {
   /** The galaxy, once all is done. */
@@ -57,18 +54,18 @@ export class Making6 {
   private pics = new Set<Pic>();
   private part = 0; private before = 0; private units = 0;
 
-  /** `ly`: light-years a unit; `pc`: parsecs a pixel of the picture it is first seen in; `lifted`: with the gas above the layer; `cells`: a side of the gas picture (fewer for tests). */
-  constructor(card: Card6, s: Make6, f: Foundation6, work: Work6, o: { ly: number; pc: number; lifted: boolean; cells?: number }) {
+  /** `ly`: light-years a unit; `pc`: parsecs a pixel of the picture it is first seen in; `lifted`: with the gas above the layer; `fine`: how finely (the finished galaxy's cells). */
+  constructor(card: Card6, s: Make6, f: Maps6, work: Work6, o: { ly: number; pc: number; lifted: boolean; fine?: M.Fine6 }) {
     this.card = card;
-    const gl = card.gl, N = o.cells ?? M.FINE, cell = (2 * EXT) / N, few = M.WARM_CELLS, faintest = faintestYoung(o.pc);
+    const gl = card.gl, { gas: N, warm: few, past: old, lights: wide, lifted: up, deep } = o.fine ?? M.WHOLE, cell = (2 * EXT) / N, faintest = faintestYoung(o.pc), sideOf = (a: ArrayLike<number>, each: number): number => Math.round(Math.sqrt(a.length / each));
     const keep = (p: Pic): Pic => { this.pics.add(p); return p; }, let_ = (...p: Array<Pic | undefined>): void => { for (const q of p) if (q) { card.free(q); this.pics.delete(q); } };
-    const four = (n: number, a: Float32Array): Pic => keep(card.pic(n, n, gl.RGBA16F, true, a));
+    const four = (a: Float32Array | Uint16Array): Pic => { const n = sideOf(a, 4); return keep(card.pic(n, n, gl.RGBA16F, true, a)); };
     let plan: Pic, sheet: Pic, more: Pic, lights: Pic, bends: Pic, cold: Pic, warm: Pic, gas: Pic, a: M.Gas6, column: Pic, broad: Pic, holes: Pic, light: Pic, smooth: Pic, haze: Pic, list: M.List6, clouds: Pic, lifted: Pic | null = null;
-    let now: GasMap, born: Clusters6, wait: MakeJob[], glow = 0, dust: Float32Array;
-    const past: GasMap[] = [], ground = (): M.Ground6 => ({ plan, sheet, more, bends }), at = (i: number): { x: number; y: number; mass: number; age: number } => ({ x: born.x[i], y: born.y[i], mass: born.mass[i], age: born.age[i] });
+    let now: GasMap, born: M.Born6, wait: MakeJob[], glow = 0, dust: Float32Array;
+    const past: GasMap[] = [], ground = (): M.Ground6 => ({ plan, sheet, more, bends });
     this.stages = [
       ['fine gas', 0.33, () => {
-        plan = four(GROUND, f.plan); sheet = four(GROUND, f.sheet); more = four(GROUND, f.more); lights = four(GROUND, f.lights); bends = keep(card.pic(BENDS, BENDS, gl.RG16F, true, f.bends));
+        plan = four(f.plan); sheet = four(f.sheet); more = four(f.more); lights = four(f.lights); const b = sideOf(f.bends, 2); bends = keep(card.pic(b, b, gl.RG16F, true, f.bends));
         cold = keep(card.pic(N, N, gl.R16F, false));
         const flows = flowsOf(s.flow, cell, s.lot), table = M.tablePic(card, flows);
         return [M.carryJob(card, cold, s.flow, flows, s.lot, { plan, bends, table }), card.once(() => card.free(table))];
@@ -87,44 +84,45 @@ export class Making6 {
       }],
       ['column', 0.02, () => {
         column = keep(card.pic(few, few, gl.R16F, false));
-        return [M.columnJob(card, s, ground(), a, column), ...M.broughtBack(card, column, (v) => { now = { n: few, a: v }; })];
+        return [M.columnJob(card, s, ground(), a, column), ...(work.known ? [] : M.broughtBack(card, column, (v) => { now = { n: few, a: v }; work.early?.(0, now); }))];
       }],
-      ['older gas', 0.2, () => {
-        const three = [0, 1, 2].map(() => card.pic(M.PAST, M.PAST, gl.RGBA16F, false));
+      ['older gas', work.known ? 0 : 0.2, () => {
+        if (work.known) return [];
+        const three = [0, 1, 2].map(() => card.pic(old, old, gl.RGBA16F, false));
         return PAST_AGES.flatMap((age, g) => {
-          const flows = flowsOf(s.flow, (2 * EXT) / M.PAST, s.lot, age, g + 1), table = M.tablePic(card, flows), p = three[g >> 2];
+          const flows = flowsOf(s.flow, (2 * EXT) / old, s.lot, age, g + 1), table = M.tablePic(card, flows), p = three[g >> 2];
           return [
             M.carryJob(card, p, s.flow, flows, s.lot, { plan, bends, table }, { clump: 0, number: g & 3 }), card.once(() => card.free(table)),
-            ...((g & 3) === 3 || g === PAST_AGES.length - 1 ? [...card.back(p, (v) => { for (let c = 0; c <= (g & 3); c++) past.push({ n: M.PAST, a: Float32Array.from({ length: M.PAST * M.PAST }, (_, i) => v[i * 4 + c]) }); }), card.once(() => card.free(p))] : []),
+            ...((g & 3) === 3 || g === PAST_AGES.length - 1 ? [...card.back(p, (v) => { for (let c = 0; c <= (g & 3); c++) { const a = new Float32Array(old * old); for (let i = 0; i < a.length; i++) a[i] = v[i * 4 + c]; past.push({ n: old, a }); work.early?.(past.length, past[past.length - 1]); } }), card.once(() => card.free(p))] : []),
           ];
         });
       }],
       // (the card draws the smooth lights while the processor works on the births)
       ['smooth lights', 0.01, () => {
-        smooth = keep(card.pic(M.LIGHT, M.LIGHT, gl.RGBA16F, true));
-        wait = card.meanwhile(() => work.births(now, past), (c) => { born = c; list = listPics(card, c); keep(list.list); keep(list.keys); });
+        smooth = keep(card.pic(wide, wide, gl.RGBA16F, true));
+        wait = card.meanwhile<Clusters6 | M.Born6>(() => work.known ?? work.births(now, past), (c) => { born = 'list' in c ? c : M.packed(s, c); list = M.listPics(card, born); keep(list.list); keep(list.keys); });
         return [wait[0], M.lightJob(card, s, lights, smooth, o.ly), card.once(() => let_(lights))];
       }],
       ['births', 0.07, () => [wait[1], card.once(() => { past.length = 0; })]],
       ['holes and light', 0.02, () => {
         const tmp = card.pic(few, few, gl.R16F, false); broad = keep(card.pic(few, few, gl.R16F, true)); holes = keep(card.pic(N, N, gl.R16F, false)); light = keep(card.pic(N, N, gl.R16F, true));
-        return [...M.blurJobs(card, column, tmp, broad, [(0.15 * few) / (2 * EXT), 0, 0, 0]), card.once(() => { card.free(tmp); let_(column); }), ...M.spotJobs(card, s, list, holes, light, M.burstNorm(s, born.young, at))];
+        return [...M.blurJobs(card, column, tmp, broad, [(0.15 * few) / (2 * EXT), 0, 0, 0]), card.once(() => { card.free(tmp); let_(column); }), ...M.spotJobs(card, s, list, holes, light, born.norm)];
       }],
       ['gas picture', 0.06, () => [M.gasJob(card, s, ground(), a, { broad, holes, light }, gas, o.ly), card.once(() => let_(holes, light, broad, a.gas, a.mean, a.power, warm, sheet, plan, bends))]],
       ['haze', 0.05, () => {
-        haze = keep(card.pic(M.LIGHT, M.LIGHT, gl.RGBA16F, true));
-        return M.hazeJobs(card, s, more, gas, list, M.bornAYear(s, born.n, at), faintest, haze, o.ly, (w) => { glow = w.glow; dust = w.dust; });
+        haze = keep(card.pic(wide, wide, gl.RGBA16F, true));
+        return M.hazeJobs(card, s, more, gas, list, born.born, faintest, haze, o.ly, (w) => { glow = w.glow; dust = w.dust; });
       }],
       ['clouds', 0.01, () => {
         const small = card.pic(CLOUDS, CLOUDS, gl.R16F, false);
         return [M.meanJob(card, gas, 3, small), ...M.broughtBack(card, small, (v) => { card.free(small); clouds = keep(card.pic(CLOUDS, CLOUDS, gl.R16F, true, M.cloudWidths(s, v, CLOUDS).map((x) => x * o.ly))); })];
       }],
       ...(o.lifted ? [['lifted gas', 0.05, () => {
-        lifted = keep(card.pic(M.LIFTED.cells, M.LIFTED.cells, gl.R16F, true, null, M.LIFTED.deep));
-        return M.liftJobs(card, s, more, M.liftedMap(s, dust, born), lifted);
+        lifted = keep(card.pic(up, up, gl.R16F, true, null, deep));
+        return M.liftJobs(card, s, more, M.liftedMap(s, dust, born.recent), lifted);
       }] as [string, number, () => MakeJob[]]] : []),
       ['made', 0, () => {
-        this.made = { ly: o.ly, half: EXT * o.ly, unit: s.unit, gas, clouds, light: smooth, haze, faintest, lifted, list, glow, born: M.bornAYear(s, born.n, at), warp: M.discWarp(s), more };
+        this.made = { ly: o.ly, half: EXT * o.ly, unit: s.unit, gas, clouds, light: smooth, haze, faintest, lifted, list, glow, born: born.born, warp: M.discWarp(s), more, dust, births: born };
         return [];
       }],
     ];

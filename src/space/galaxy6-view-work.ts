@@ -1,0 +1,63 @@
+// Look 6 in the app (D3011): the processor's part of a galaxy's making, done by the app's workers so that the map goes on
+// meanwhile (planet/worker/tasks.ts; ui/galaxy-workers.ts hands them over): its foundation; the clusters of two groups of
+// ages at a time, each as soon as the card has brought its gas back; all of them gathered, as the card takes them.
+import { AGES, birthGround, gathered, groundFor, groupBorn, type BirthGround, type GasMap, type Group6 } from './galaxy6-births.ts';
+import type { Course6 } from './galaxy6-courses.ts';
+import { foundation6 } from './galaxy6-foundation.ts';
+import { packed, type Born6 } from './galaxy6-make.ts';
+import type { Maps6, Work6 } from './galaxy6-making.ts';
+import type { Make6 } from './galaxy6-settings.ts';
+
+/** Numbers at half their length, as the card keeps its pictures (to the nearest, a half to the even one): half the memory, and nothing to work out as they go to the card. */
+export function halves(a: Float32Array): Uint16Array {
+  const from = new Uint32Array(a.buffer, a.byteOffset, a.length), out = new Uint16Array(a.length);
+  for (let i = 0; i < from.length; i++) {
+    const x = from[i], sign = (x >>> 16) & 0x8000, v = x & 0x7fffffff;
+    if (v >= 0x477ff000) out[i] = sign | (v > 0x7f800000 ? 0x7e00 : 0x7c00);
+    else if (v >= 0x38800000) out[i] = sign | ((v - 0x38000000 + 0xfff + ((v >>> 13) & 1)) >>> 13);
+    else if (v < 0x33000000) out[i] = sign;
+    else { const m = (v & 0x7fffff) | 0x800000, by = 126 - (v >>> 23), q = m >>> by, rest = m - q * 2 ** by, half = 2 ** (by - 1); out[i] = sign | (q + (rest > half || (rest === half && (q & 1)) ? 1 : 0)); }
+  }
+  return out;
+}
+
+/** A foundation as it travels and is kept: the card's maps, and what the births ask of it. */
+export interface Kept6 extends Maps6 { ask: Pick<BirthGround, 'n' | 'may' | 'height'> }
+/** What the workers can be asked: all plain numbers and lists. */
+export const GALAXY6_TASKS = {
+  galaxy6Ground: (a: { s: Make6; courses: readonly Course6[]; cells: number }): Kept6 => {
+    const f = foundation6(a.s, a.courses, a.cells);
+    return { plan: halves(f.plan), sheet: halves(f.sheet), more: halves(f.more), lights: halves(f.lights), bends: halves(f.bends), ask: groundFor(f) };
+  },
+  galaxy6Born: (a: { s: Make6; ask: Kept6['ask']; from: number; gas: GasMap[] }): Group6[] => { const g = birthGround(a.s, a.ask); return a.gas.map((m, i) => groupBorn(a.s, g, m, a.from + i)); },
+  galaxy6Gather: (a: { s: Make6; groups: Group6[] }): Born6 => packed(a.s, gathered(a.s, a.groups)),
+};
+type Tasks6 = typeof GALAXY6_TASKS;
+/** Has a worker do a task (`signal`: no longer wanted). */
+export type Run6 = (task: string, args: unknown, signal?: AbortSignal) => Promise<unknown>;
+
+/** Without workers (Node, or where they fail): here and now. */
+const here: Run6 = async (task, args) => (GALAXY6_TASKS[task as keyof Tasks6] as (a: unknown) => unknown)(args);
+let run: Run6 = here;
+export function workGalaxies6With(f: Run6 | null): void { run = f ?? here; }
+async function ask<K extends keyof Tasks6>(task: K, args: Parameters<Tasks6[K]>[0], signal?: AbortSignal): Promise<ReturnType<Tasks6[K]>> {
+  try { return await run(task, args, signal) as ReturnType<Tasks6[K]>; }
+  catch (e) { if (signal?.aborted || run === here) throw e; return here(task, args) as Promise<ReturnType<Tasks6[K]>>; }
+}
+
+/** A galaxy's foundation, `cells` a side. */
+export const askGround = (s: Make6, courses: readonly Course6[], cells: number, signal?: AbortSignal): Promise<Kept6> => ask('galaxy6Ground', { s, courses, cells }, signal);
+/** The births of a galaxy with this foundation, for its making. */
+export function birthsWork(s: Make6, ground: Promise<Kept6>, signal?: AbortSignal): Work6 {
+  const gas: GasMap[] = [], pairs: Promise<Group6[]>[] = [], groups = AGES.length - 1;
+  return {
+    early: (group, map) => {
+      gas[group] = map;
+      const from = group - (group & 1), two = Math.min(from + 2, groups);
+      for (let g = from; g < two; g++) if (!gas[g]) return;
+      const maps = gas.slice(from, two); pairs[from >> 1] = ground.then((f) => ask('galaxy6Born', { s, ask: f.ask, from, gas: maps }, signal));
+      pairs[from >> 1].catch(() => {});          // (told where it is waited for)
+    },
+    births: async () => ask('galaxy6Gather', { s, groups: (await Promise.all(pairs)).flat() }, signal),
+  };
+}

@@ -29,7 +29,7 @@ export interface Program { p: WebGLProgram; u: Map<string, Uniform> }
 
 /** Bytes a cell of the formats used here. */
 const bytesOf = (gl: WebGL2RenderingContext, f: number): number =>
-  new Map<number, number>([[gl.R16F, 2], [gl.RG16F, 4], [gl.RGBA16F, 8], [gl.R32F, 4], [gl.RGBA32F, 16], [gl.RG32UI, 8]]).get(f) ?? 4;
+  new Map<number, number>([[gl.R16F, 2], [gl.RG16F, 4], [gl.RGBA16F, 8], [gl.R32F, 4], [gl.RGBA32F, 16], [gl.RG32UI, 8], [gl.RGBA16UI, 8], [gl.RGBA32UI, 16]]).get(f) ?? 4;
 
 export class Card6 {
   readonly gl: WebGL2RenderingContext;
@@ -41,20 +41,35 @@ export class Card6 {
     this.gl = gl;
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('float targets are not available');
     this.none = gl.createVertexArray()!;
+    this.beside = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
   }
 
+  /** Programs begun and not yet asked for: the browser makes them ready beside us. */
+  private begun = new Map<string, { p: WebGLProgram; parts: WebGLShader[] }>();
+  private beside: { COMPLETION_STATUS_KHR: number } | null;
+  /** Begins a program (a card takes up to a second over one), and tells whether it can be used without waiting. */
+  ahead(vs: string, fs: string): boolean {
+    const gl = this.gl, key = vs + fs;
+    if (this.programs.has(key)) return true;
+    let b = this.begun.get(key);
+    if (!b) {
+      const p = gl.createProgram()!, parts = ([[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const).map(([type, src]) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); return s; });
+      gl.linkProgram(p); this.begun.set(key, b = { p, parts });
+    }
+    return !this.beside || gl.isContextLost() || !!gl.getProgramParameter(b.p, this.beside.COMPLETION_STATUS_KHR);
+  }
   /** A program from its two shaders, made once (an error says which failed). */
   program(vs: string, fs: string): Program {
     const kept = this.programs.get(vs + fs);
     if (kept) return kept;
-    const gl = this.gl, p = gl.createProgram()!;
-    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
-      const s = gl.createShader(type)!;
-      gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`galaxy making, shader: ${gl.getShaderInfoLog(s)}`);
+    this.ahead(vs, fs);
+    const gl = this.gl, { p, parts } = this.begun.get(vs + fs)!;
+    this.begun.delete(vs + fs);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
+      for (const s of parts) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`galaxy making, shader: ${gl.getShaderInfoLog(s)}`);
+      throw new Error(`galaxy making, program: ${gl.getProgramInfoLog(p)}`);
     }
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`galaxy making, program: ${gl.getProgramInfoLog(p)}`);
+    for (const s of parts) gl.deleteShader(s);
     const u = new Map<string, Uniform>();
     for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number; i < n; i++) {
       const a = gl.getActiveUniform(p, i)!;
@@ -88,8 +103,8 @@ export class Card6 {
     }
   }
 
-  /** A picture of w by h cells; `data`: its numbers at once (else it is to be drawn into). `smooth`: read between cells. `deep`: so many one on another. */
-  pic(w: number, h: number, format: number, smooth: boolean, data: Float32Array | Uint32Array | null = null, deep = 0): Pic {
+  /** A picture of w by h cells; `data`: its numbers at once, whole or of half the length (`halves`; else it is to be drawn into). `smooth`: read between cells. `deep`: so many one on another. */
+  pic(w: number, h: number, format: number, smooth: boolean, data: Float32Array | Uint32Array | Uint16Array | null = null, deep = 0): Pic {
     const gl = this.gl, tex = gl.createTexture()!, bytes = w * h * Math.max(deep, 1) * bytesOf(gl, format), on = deep ? gl.TEXTURE_3D : gl.TEXTURE_2D, f = smooth ? gl.LINEAR : gl.NEAREST;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(on, tex);
@@ -97,8 +112,8 @@ export class Card6 {
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(on, k, v);
     if (data) {
       const n = data.length / (w * h), whole = data instanceof Uint32Array;
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, whole ? gl.RG_INTEGER : n === 1 ? gl.RED : n === 2 ? gl.RG : gl.RGBA, whole ? gl.UNSIGNED_INT : gl.FLOAT, data);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, whole ? gl.RG_INTEGER : n === 1 ? gl.RED : n === 2 ? gl.RG : gl.RGBA, whole ? gl.UNSIGNED_INT : data instanceof Uint16Array ? gl.HALF_FLOAT : gl.FLOAT, data);
     }
     this.held += bytes; this.most = Math.max(this.most, this.held);
     return { tex, fb: null, w, h, bytes, deep };
@@ -129,7 +144,7 @@ export class Card6 {
   points<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, units: number, values: () => Record<string, Value>, o: { each?: number; weight?: number; on?: boolean; mask?: readonly [boolean, boolean, boolean, boolean] } = {}): MakeJob<K> {
     const gl = this.gl, each = o.each ?? 1;
     return {
-      kind, units, step: 1, weight: o.weight ?? 1,
+      kind, units, step: 1, weight: o.weight ?? 1, ready: () => this.ahead(vs, fs),
       draw: (from, n) => {
         const prog = this.program(vs, fs);
         this.into(target);
@@ -147,7 +162,7 @@ export class Card6 {
   pass<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, values: () => Record<string, Value>, weight = 1, layer = 0): MakeJob<K> {
     const gl = this.gl;
     return {
-      kind, units: target.w * target.h, step: target.w, weight,
+      kind, units: target.w * target.h, step: target.w, weight, ready: () => this.ahead(vs, fs),
       draw: (from, n) => {
         const prog = this.program(vs, fs);
         this.into(target, layer);
@@ -195,8 +210,8 @@ export class Card6 {
 
   /** Lets go of the programs. */
   dispose(): void {
-    for (const p of this.programs.values()) this.gl.deleteProgram(p.p);
-    this.programs.clear();
+    for (const p of [...this.programs.values(), ...this.begun.values()]) this.gl.deleteProgram(p.p);
+    this.programs.clear(); this.begun.clear();
     this.gl.deleteVertexArray(this.none);
   }
 }

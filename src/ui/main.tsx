@@ -102,7 +102,8 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   // (The galaxy in three dimensions, D434: for the tests, drawing without it; how it stands; the render being made.)
   setGalaxyVolume,
   /** (D3011) Look 6 of the galaxies on or off, for the tests ('tiny': small galaxies, made in seconds); the map drawn again. */
-  setLook6(v: boolean | 'tiny') { setLook6(v); store.set({}); },
+  setLook6(v: boolean | 'tiny', quick?: number) { setLook6(v, quick); store.set({}); },
+  look6State() { return galaxyVolume()?.look6State ?? null; },
   /** (D502) The long jobs under way and the notes they left, for the tests. */
   jobs() { const j = jobsNow(); return { running: j.running.map((x) => ({ kind: x.kind, key: x.key, name: x.name, share: x.share, step: x.step ?? null })), notes: j.notes.map((n) => ({ kind: n.kind, text: n.text, how: n.how })), question: j.question?.text ?? null }; },
   resetJobs,

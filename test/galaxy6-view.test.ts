@@ -5,10 +5,17 @@ import { DEFAULT_GALAXY, galaxyModel, type GalaxySettings } from '../src/space/g
 import { newDesign } from '../src/space/galaxy-design.ts';
 import { DEFAULT_APPEARANCE, galaxyRenderOf, type GalaxyRender } from '../src/space/galaxy-look.ts';
 import { pictureView, pictureCamera } from '../src/space/galaxy-picture-view.ts';
-import { DRAFT, draws6, galaxyLens, lensNote, look6, setLook6, TINY, WHOLE } from '../src/space/galaxy6-view-on.ts';
+import { birthGround, birthsOf, type GasMap } from '../src/space/galaxy6-births.ts';
+import { foundation6 } from '../src/space/galaxy6-foundation.ts';
+import { WHOLE, packed, type Born6 } from '../src/space/galaxy6-make.ts';
+import { milkyWayPlan } from '../src/space/galaxy6-plan.ts';
+import { DRAFT, draws6, galaxyLens, lensNote, look6, setLook6, TINY } from '../src/space/galaxy6-view-on.ts';
+import { askGround, birthsWork, halves } from '../src/space/galaxy6-view-work.ts';
 import { FAR_OFF, longLens } from '../src/space/galaxy6-photo.ts';
 import { RADIUS } from '../src/space/galaxy6-settings.ts';
-import { CAMERA_DISTANCE, makeSpaceView, type Vec3 } from '../src/space/space-view.ts';
+import { above, exposureAt, eyeOf, follows, measured, placeIn, spreadOf, within } from '../src/space/galaxy6-view-eye.ts';
+import { DEVELOP } from '../src/space/galaxy6-photo-tone.ts';
+import { CAMERA_DISTANCE, makeSpaceView, widerSpace, type Vec3 } from '../src/space/space-view.ts';
 
 const CAM = { lon: -60, lat: 28, zoom: 0, rotation: 0, projection: 'equirectangular' as const };
 afterEach(() => setLook6(false));
@@ -23,7 +30,7 @@ test('on: the Milky Way of every new map and the studio\'s own galaxies, seen by
   const old: GalaxySettings = { ...DEFAULT_GALAXY, kind: 'invented', seed: 7 }, studio: GalaxySettings = { ...old, v: 2, design: newDesign(old, 5) };
   assert.ok(draws6(DEFAULT_GALAXY)); assert.ok(draws6(studio)); assert.equal(draws6(old), false); assert.equal(draws6(null), false);
   assert.equal(galaxyLens(DEFAULT_GALAXY), FAR_OFF); assert.equal(galaxyLens(old), CAMERA_DISTANCE); assert.equal(galaxyLens(undefined), CAMERA_DISTANCE); assert.deepEqual(lensNote(DEFAULT_GALAXY), { lens: FAR_OFF });
-  setLook6('tiny'); assert.equal(look6(), TINY);
+  setLook6('tiny'); assert.deepEqual(look6(), TINY); setLook6('tiny', 0); assert.equal(look6()!.quick, 0);
 });
 
 test('whatever the lens, what the eye circles is as large and as far across the picture', () => {
@@ -52,4 +59,54 @@ test('a kept render notes its lens, and what is drawn over it goes by that; none
 
 test('the sizes a galaxy is made in divide one another as its making asks', () => {
   for (const f of [WHOLE, DRAFT, TINY.draft, TINY.whole]) { assert.equal(f.gas % f.warm, 0); assert.equal(f.gas % 768, 0); assert.equal(f.lights % 384, 0); assert.equal(f.warm % 2 + f.past % 2, 0); }
+});
+
+test('numbers at half their length are the nearest there are', () => {
+  const v = [0, -0, 1, -2, 0.1, 65504, 65519.99, 65520, 1e9, -1e9, 6.1035e-5, 6e-5, 5.96e-8, 2.98e-8, 2.99e-8, 1e-9, 1 / 3, 1.00048828125, 1.00146484375, 2049, 2051, Infinity], h = halves(Float32Array.from(v));
+  const back = (x: number): number => { const s = x & 0x8000 ? -1 : 1, e = (x >> 10) & 31, m = x & 1023; return e === 31 ? s * (m ? NaN : Infinity) : e ? s * 2 ** (e - 15) * (1 + m / 1024) : s * 2 ** -24 * m; };
+  assert.deepEqual([...h].map(back), [0, -0, 1, -2, 0.0999755859375, 65504, 65504, Infinity, Infinity, -Infinity, 2 ** -14, 1007 * 2 ** -24, 2 ** -24, 0, 2 ** -24, 0, 0.333251953125, 1, 1.001953125, 2048, 2052, Infinity]);
+  for (let i = 0; i < 3000; i++) { const x = Math.fround(Math.exp((i / 3000) * 40 - 30) * (i & 1 ? 1 : -1)); if (Math.abs(x) < 65504) assert.ok(Math.abs(back(halves(Float32Array.of(x))[0]) - x) <= Math.max(Math.abs(x) / 2048, 2 ** -25) * 1.0001, `${x}`); }
+});
+
+test('the workers\' part gives the clusters the making asks for, whole or two groups at a time', async () => {
+  const { s: whole, courses } = milkyWayPlan(), s = { ...whole, births: { ...whole.births, clusters: 6000 } }, f = foundation6(s, courses, 128), kept = await askGround(s, courses, 128);
+  assert.equal(kept.plan.length, 4 * 128 * 128); assert.deepEqual(kept.more, halves(f.more));
+  const map = (n: number): GasMap => ({ n, a: Float32Array.from({ length: n * n }, (_, i) => { const k = 128 / n; return f.plan[4 * (Math.floor((Math.floor(i / n) + 0.5) * k) * 128 + Math.floor(((i % n) + 0.5) * k))]; }) });
+  const now = map(192), past = Array.from({ length: 9 }, () => map(128)), w = birthsWork(s, Promise.resolve(kept)); [now, ...past].forEach((g, i) => w.early!(i, g));
+  const two = await w.births(now, past) as Born6, one = packed(s, birthsOf(s, birthGround(s, f), now, past));
+  assert.ok(one.n > 5000 && one.young > 100 && one.born > 0 && one.norm > 0); assert.deepEqual(two, one);
+});
+
+test('the photograph\'s camera is the map\'s own: turned on the screen, off the window\'s middle, on a flat chart', () => {
+  const R = 60000, ly = R / RADIUS, cams = [{ ...CAM, lat: 40, lon: 25, zoom: 0.7, target: [5000, -9000, 200] as [number, number, number] }, { ...CAM, rotation: 33, lat: -12 }];
+  const views = [...cams.map((c) => makeSpaceView(c, 1600, 900, R, false, 15)), widerSpace(makeSpaceView(cams[0], 1200, 700, R, false, 15), { left: 250, top: 20, right: 150, bottom: 180 }), makeSpaceView({ ...CAM, rotation: -20, zoom: 1, target: [3000, 2000, 0] }, 1600, 900, R, true)];
+  views.forEach((v, n) => { for (const k of [1, 1.5]) {
+    const { eye, at, w, h } = eyeOf(v, k, ly); assert.deepEqual([w, h], [v.width * k, v.height * k]);
+    for (const p of [[-26670, 0, 0], [12000, 30000, -400], [0, 0, n === 3 ? 0 : 5000]] as Vec3[]) {
+      const q = placeIn(eye, p.map((c) => c / ly) as unknown as Vec3), s = v.project(p)!; assert.ok(Math.abs(q[0] - at[0] - s[0] * k) < 0.03 && Math.abs(h - (q[1] - at[1]) - s[1] * k) < 0.03, `view ${n}: ${q[0] - at[0]}, ${h - q[1] + at[1]} against ${s[0] * k}, ${s[1] * k}`);
+    }
+  } });
+});
+
+test('the last picture follows the view: what lies in the disc stays where it is', () => {
+  const now = longLens(30, 20, 0.5, 1600, 900, [2, -1, 0]), then = longLens(34, 12, 0.2, 800, 450, [1, 1, 0]), m = follows(now, then)!;
+  const through = (x: number, y: number): [number, number] => { const q = [0, 1, 2].map((r) => m[r] * x + m[3 + r] * y + m[6 + r]); return [q[0] / q[2], q[1] / q[2]]; };
+  for (const p of [[3, 4, 0], [-8, 2, 0], [0, 0, 0]] as Vec3[]) { const a = placeIn(now, p), b = placeIn(then, p), c = through(a[0], a[1]); assert.ok(Math.abs(c[0] * 800 - b[0]) < 1e-6 && Math.abs(c[1] * 450 - b[1]) < 1e-6); }
+  const same = follows(now, now)!; assert.ok(Math.abs(same[0] / same[8] - 1 / 1600) < 1e-12 && Math.abs(same[6]) < 1e-9);
+  // (from the side: moved and grown with the view)
+  const side = longLens(0, 0, 0, 1600, 900), near = longLens(1, 3, 1, 1600, 900), s = follows(near, side)!; assert.ok(Math.abs(s[0] / s[8] - 0.5 / 1600) < 1e-9);
+});
+
+test('what a view shows of the plane lies in the square that is counted', () => {
+  assert.equal(spreadOf(longLens(28, 0, 0, 1916, 1118)), null); assert.equal(spreadOf(longLens(0, 0, 5, 1916, 1118)), null);
+  const e = longLens(50, 30, 3, 1916, 1118, [6, 2, 0]), q = spreadOf(e)!, wide = spreadOf(e, 1.6)!; assert.ok(within(q, wide) && !within(wide, q) && within(q, null) && !within(null, q));
+  for (const p of [[6.5, 2, 0], [6, 3, 0.3], [4, 0, 0]] as Vec3[]) { const s = placeIn(e, p); if (s[0] > 0 && s[0] < 1916 && s[1] > 0 && s[1] < 1118) assert.ok(Math.abs(p[0] - q[0]) < q[2] && Math.abs(p[1] - q[1]) < q[2]); const a = placeIn(above(q), [q[0] + q[2], q[1], 0]); assert.ok(Math.abs(a[0] - 2000) < 0.01); }
+});
+
+test('the exposure of a small picture is the developing\'s own, and goes smoothly between the heights it is measured at', () => {
+  // (a bright middle on a faint disc)
+  const w = 120, h = 80, a = new Float32Array(w * h * 4); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const r = Math.hypot(i - 60, j - 40), v = 2 * Math.exp(-r / 14) + 60 * Math.exp(-((r / 5) ** 2)); a.set([v, v, v, 0.3 * Math.exp(-r / 20)], 4 * (j * w + i)); }
+  const m = measured(a, w, h); assert.ok(m.level > 0.2 && m.level < 3); assert.ok(m.share >= DEVELOP.least && m.share < 1);
+  const met = { level: [1, 1.2, 1.5, 2, 2.2, 2.4], share: [0.5, 0.5, 0.6, 0.7, 0.8, 0.8] }; assert.deepEqual(exposureAt(met, longLens(90, 0, 0, 10, 10)), { level: 2.4, share: 0.8 });
+  let was = exposureAt(met, longLens(-90, 0, 0, 10, 10)).level; for (let l = -90; l <= 90; l += 0.5) { const x = exposureAt(met, longLens(l, 0, 0, 10, 10)).level; assert.ok(Math.abs(Math.log(x / was)) < 0.03); was = x; }
 });

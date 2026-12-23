@@ -3,14 +3,12 @@
 // stands (`galaxyLens`), so that what is drawn over a galaxy always lies on it.
 import { studioDesign, type GalaxySettings } from './galaxy.ts';
 import { galaxyShapeKey, type GalaxyRender } from './galaxy-look.ts';
+import { WHOLE, type Fine6 } from './galaxy6-make.ts';
 import { FAR_OFF } from './galaxy6-photo.ts';
 import { milkyWayPlan, studioPlan, type Plan6 } from './galaxy6-plan.ts';
 import { CAMERA_DISTANCE } from './space-view.ts';
 
-/** How finely a galaxy is made: cells a side of its foundation, of its gas (and of the diffuse gas), of the gas of older ages, of its lights, of the gas lifted above it (and how many slices of that). `lights` a multiple of 384, `gas` of that, of 768 and of `warm`. */
-export interface Fine6 { ground: number; gas: number; warm: number; past: number; lights: number; lifted: number; deep: number; /** Only this share of the clusters (tests). */ clusters?: number }
-/** The finished galaxy; the draft seen before it. */
-export const WHOLE: Fine6 = { ground: 1024, gas: 3072, warm: 1536, past: 1024, lights: 1536, lifted: 1024, deep: 48 };
+/** The draft seen before the finished galaxy. */
 export const DRAFT: Fine6 = { ground: 512, gas: 1536, warm: 768, past: 512, lights: 1536, lifted: 512, deep: 24 };
 /** Small galaxies for tests: made in seconds in the test browser. */
 export const TINY: { draft: Fine6; whole: Fine6 } = {
@@ -18,10 +16,12 @@ export const TINY: { draft: Fine6; whole: Fine6 } = {
   whole: { ground: 256, gas: 1536, warm: 384, past: 256, lights: 384, lifted: 128, deep: 12, clusters: 0.02 },
 };
 
+/** How finely its galaxies are made; `quick`: tests ask for a way of making a moving view's pictures whatever this computer can (0: as on a fast card). */
+export interface On6 { draft: Fine6; whole: Fine6; quick?: number }
 /** (Tests) Whether look 6 draws the galaxies it can, and how finely; null: off, every picture as it is without it. */
-let on: { draft: Fine6; whole: Fine6 } | null = null;
-export function setLook6(v: boolean | 'tiny'): void { on = v ? (v === 'tiny' ? TINY : { draft: DRAFT, whole: WHOLE }) : null; }
-export const look6 = (): { draft: Fine6; whole: Fine6 } | null => on;
+let on: On6 | null = null;
+export function setLook6(v: boolean | 'tiny', quick?: number): void { on = v ? { ...(v === 'tiny' ? TINY : { draft: DRAFT, whole: WHOLE }), ...(quick === undefined ? {} : { quick }) } : null; }
+export const look6 = (): On6 | null => on;
 
 /** Whether look 6 draws this galaxy: the Milky Way as every new map has it, and the studio's galaxies of the studio's own shape. */
 export function draws6(g: GalaxySettings | null | undefined): boolean {
