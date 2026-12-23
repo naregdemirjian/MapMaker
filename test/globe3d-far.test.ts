@@ -173,6 +173,9 @@ test('the maps over the globe see as its camera: the world in the middle, the Su
   assert.ok(Math.hypot(pa[0] - W / 2, pa[1] - H / 2) < 19, `${pa}`);
   const pg = galacticView(fromSun(radec(266.405, -28.936)), W, H, [26670, 0, 0], 60000 * LY_KM).project([0, 0, 0])!;
   assert.ok(Math.hypot(pg[0] - W / 2, pg[1] - H / 2) < 3, `${pg}`);
+  // (D3015: the camera straight out: another view, so that the galaxy's picture is laid anew; the same place: the same.)
+  const out = (km: number) => galacticView(farCamera([0, -km, 0], [0, 0, 0]), W, H, [26670, 0, 0], 60000 * LY_KM).camera;
+  assert.deepEqual(out(1e18), out(1e18)); assert.notDeepEqual(out(1e18), out(1.001e18)); assert.notDeepEqual(out(1e18), out(2e18));
   // (The galactic axes: at right angles, as a turn of the equator's.)
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) assert.ok(near(dot(GALACTIC[i], GALACTIC[j]), i === j ? 1 : 0, 1e-8));
   // The Moon where the globe has it, and its orbit through it.

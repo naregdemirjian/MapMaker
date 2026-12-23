@@ -5,6 +5,8 @@ import { DEFAULT_GALAXY, type GalaxySettings } from '../src/space/galaxy.ts';
 import { galaxyLens, galaxyOpens, setLook6 } from '../src/space/galaxy6-view-on.ts';
 import { homeCamera, makeSpaceView, spaceCamera } from '../src/space/space-view.ts';
 import { systemsPlain } from '../src/space/space-renderer.ts';
+import { currentFace, MILKY_WAY_FACE } from '../src/space/galaxy-pictures.ts';
+import { existsSync } from 'node:fs';
 
 const MILKY_WAY: GalaxySettings = { ...DEFAULT_GALAXY, layout: 2 }, R = 60000;
 afterEach(() => setLook6(false));
@@ -26,4 +28,10 @@ test('star systems show quietly where they crowd, from the side above all, and p
   const of = (lat: number, zoom: number, n = 600): number => systemsPlain(makeSpaceView({ ...spaceCamera(zoom), lat }, 1258, 830, R, false, 15), R, n);
   assert.ok(of(1, 0.45) < 0.2); assert.ok(of(28, 0.45) > 0.5 && of(28, 0.45) < 0.9); assert.ok(of(90, 0.45) > of(28, 0.45)); assert.equal(of(28, 2, 100), 1); assert.equal(of(28, 0.45, 20), 1);
   for (const lat of [0, 45, 90]) for (const n of [0, 1, 5000]) assert.ok(of(lat, 0, n) >= 0.15 && of(lat, 0, n) <= 1);
+});
+
+test('the default Milky Way of the new look brings its own picture from above, for computers without 3D graphics and for the globe', () => {
+  assert.equal(currentFace(MILKY_WAY), null, 'the new look off');
+  setLook6(true); assert.equal(currentFace(MILKY_WAY), MILKY_WAY_FACE); assert.ok(existsSync(MILKY_WAY_FACE.file));
+  assert.equal(currentFace(DEFAULT_GALAXY), null, 'a Milky Way of before'); assert.equal(currentFace({ ...DEFAULT_GALAXY, kind: 'invented', seed: 7 }), null);
 });

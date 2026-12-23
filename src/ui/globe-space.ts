@@ -7,12 +7,15 @@ import type { SpaceView } from '../space/space-view.ts';
 import type { Camera } from '../render-engine/camera.ts';
 import { solarCatalogue, solarOrbits, MOONS, RADIUS_KM } from '../space/solar.ts';
 import { nearbyStarsNow, loadNearbyStars, type Star, type StarCatalogue } from '../space/catalogue.ts';
-import { galaxyCached, DEFAULT_GALAXY } from '../space/galaxy.ts';
+import { galaxyCached, DEFAULT_GALAXY, type GalaxySettings } from '../space/galaxy.ts';
+import { draws6, newMilkyWay } from '../space/galaxy6-view-on.ts';
 import { galaxyImageNow, galaxyImageReady } from '../space/galaxy-pictures.ts';
 import { presetLook, type SkyLook } from '../space/sky-look.ts';
 import { instant } from '../core-time/index.ts';
 import { farWeights, FAR_KM, LY_KM, AU_KM, GALACTIC, SUN_FROM_CENTRE_LY, type FarCamera, type Vec3 } from '../globe3d/far.ts';
 
+/** The Milky Way of new maps: with its new arms once the new look draws it (D3015). */
+const milkyWay = (): GalaxySettings => ({ ...DEFAULT_GALAXY, ...newMilkyWay() });
 /** The bodies of the solar system maps by the globe's worlds. */
 const BODY_OF: Record<string, number> = { mercury: 1, venus: 2, earth: 3, mars: 4, jupiter: 5, saturn: 6, uranus: 7, neptune: 8 };
 const EPS = (23.4392911 * Math.PI) / 180, CE = Math.cos(EPS), SE = Math.sin(EPS);
@@ -47,8 +50,9 @@ function pinhole(c: FarCamera, W: number, H: number, toCam: (p: Vec3) => Vec3, a
     return [W / 2 + (q[0] / q[2]) * f, H / 2 - (q[1] / q[2]) * f, Math.max(0.3, Math.min(2, near / q[2]))];
   };
   // (The renderer keeps a galaxy's picture while its camera is the same: this one says where the globe's camera is,
-  // rounded far below a pixel, so that the same view in the numbers' last digits is the same.)
-  const ang = (x: number) => Math.round(x * 1e6) / 1e6, q = Math.hypot(key[0], key[1], key[2]) * 1e-9 || 1, at = (x: number) => Math.round(x / q);
+  // rounded far below a pixel, so that the same view in the numbers' last digits is the same. D3015: how far off, too: it was
+  // left out, and while the globe's camera went straight out or in the galaxy's picture stood still under its names.)
+  const ang = (x: number) => Math.round(x * 1e6) / 1e6, at = (x: number) => Number(x.toPrecision(9));
   const camera: Camera = { lon: ang(Math.atan2(axes[2][1], axes[2][0])), lat: ang(Math.asin(Math.max(-1, Math.min(1, axes[2][2])))), zoom: 0, rotation: ang(Math.atan2(axes[1][0], axes[1][1])), projection: 'equirectangular', target: [at(key[0]), at(key[1]), at(key[2])] };
   const [w, h] = c.own ?? [W, H];
   return { camera, width: W, height: H, own: c.own && { x: (W - w) / 2, y: (H - h) / 2, w, h }, unit: w / 1920, scale: (f * unitKm) / near, project, right: axes[0], up: axes[1], forward: axes[2], target: [0, 0, 0] };
@@ -166,10 +170,10 @@ export function drawSpaceOn(ctx: CanvasRenderingContext2D, c: FarCamera, W: numb
     r.render(g, galacticView(c, W, H, [0, 0, 0], 15 * LY_KM), cat, { transparent: true, grid: false, dropLines: false, names: 'auto', look: sky });
   });
   lay('galaxy', wgt.galaxy, (g, r) => {
-    const gx = galaxyCached(DEFAULT_GALAXY), pic = galaxyImageNow(DEFAULT_GALAXY, true);
+    const g6 = milkyWay(), gx = galaxyCached(g6), pic = galaxyImageNow(g6, true);
     // (The galaxy's axes have their origin at its middle, the Sun 26,670 light-years toward -x.)
     const view = galacticView(c, W, H, [SUN_FROM_CENTRE_LY, 0, 0], 60000 * LY_KM);
-    r.render(g, view, gx.cat, { transparent: true, grid: false, dropLines: false, names: 'auto', dust: gx.dust, picture: pic, armNames: gx.arms, look: sky });
+    r.render(g, view, gx.cat, { transparent: true, grid: false, dropLines: false, names: 'auto', dust: gx.dust, picture: pic, armNames: gx.arms, look: sky, ...(draws6(g6) ? { atlas: { home: [-SUN_FROM_CENTRE_LY, 0, 0] as Vec3, homeName: 'Sun', clear: true } } : {}) });
   });
   return drawn;
 }
@@ -181,5 +185,5 @@ export function drawSpaceOn(ctx: CanvasRenderingContext2D, c: FarCamera, W: numb
  */
 export async function spaceReady(galaxy = true): Promise<void> {
   // (D442: the galaxy only where the camera may go that far.)
-  await Promise.all([loadNearbyStars().catch(() => null), galaxy ? galaxyImageReady(DEFAULT_GALAXY, true).catch(() => null) : null]);
+  await Promise.all([loadNearbyStars().catch(() => null), galaxy ? galaxyImageReady(milkyWay(), true).catch(() => null) : null]);
 }
