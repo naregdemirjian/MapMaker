@@ -9,7 +9,7 @@
 #          limit), clump stars, then the Sun's neighbours; how many for the old light: from how grainy real old galaxies are.
 # Light is in Suns (visual). LSUN = one unit of the kit's points (its 'lum') in Suns: by it the whole galaxy shines as the
 # Milky Way does, some 2e10 Suns.
-import math, numpy as np, numba as nb
+import os, math, numpy as np, numba as nb
 
 LSUN = 1960.0; MSUN = 64.0                                # a cluster of mass 1 in the kit: 64 suns' worth, so that 1.7 suns a year are born
 EXT = 20.0
@@ -42,7 +42,7 @@ def poisson(m, u, g):
 
 
 # --- colours: a star's own B-V and V-I, shown as the camera shows the galaxy's: the strength of colour is one number ---
-SAT = 0.60; BV0 = 0.55; VI0 = 0.90                          # what shows as white
+SAT = float(os.environ.get('GLX_SAT', 1.0)); BV0 = 0.55; VI0 = 0.90                          # what shows as white. True colours (1); 0.60 with round 3's curve (cam8 own=0), as every picture before R7-18
 
 
 def shown(bv, vi):

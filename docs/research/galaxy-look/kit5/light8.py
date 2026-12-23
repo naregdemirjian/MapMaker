@@ -16,8 +16,8 @@ L8 = dict(
     dip=0.85, dip_r=0.9,                                                                              # beside the bar: how much thinner, how far (of the bar's half length)
     bar_sb=100.0, bar_w=0.24, bar_end=1.0, bar_h=0.18,                                                # the long bar's light, half width and half length (of the design's), height (kpc)
     box_sb=150.0, box_a=0.28, box_b=0.18, box_p=1.0, box_h=0.80, box_waist=0.3, box_at=0.24,        # the bulge: light at its middle, its two lengths (of the bar's half length), height; the waist
-    wing_sb=60.0, wing_r=1.8, wing_h=1.0, ball_lum=3.0e9, ball_r=0.55, ball_q=0.85,                                                            # round it all a wide thin body of old stars, standing high: the far side's dust drowns behind it
-    heart_lum=3.5e8, heart_len=0.055, haze_k8=1.0, haze_mot=1.1, haze_mot_in=0.2)
+    ball_n=2.0, wing_sb=60.0, wing_r=1.8, wing_h=1.0, ball_lum=3.0e9, ball_r=0.55, ball_q=0.85,                                                            # round it all a wide thin body of old stars, standing high: the far side's dust drowns behind it
+    heart_lum=3.5e8, heart_len=0.055, haze_k8=1.0, haze_mot=1.1, haze_mot_in=0.2, haze_deep=0.07)
 
 
 def light8(G, K):
@@ -37,8 +37,12 @@ def light8(G, K):
     s = ((x / (K['bar_end'] * B)) ** 2.6 + (y / (K['bar_w'] * B)) ** 2.6) ** (1 / 2.6); bar = K['bar_sb'] * on * np.exp(-(s / 0.72) ** 2.2)          # blunt, soft ends
     a1, b1 = (K['box_a'] * B, K['box_b'] * B) if on > 0 else (d['bulge_r'] * 1.6, d['bulge_r'] * 1.6); s = np.hypot(x / a1, y / b1); box = K['box_sb'] * bl * np.exp(-(s ** K['box_p']) * 1.0)
     hb = K['box_h'] * (1 + K['box_waist'] * on * (np.exp(-((x - K['box_at'] * B) / (0.13 * B)) ** 2) - 0.5)) * (1 - 0.4 * sm((s - 3.0) / 3.0)); wing = K['wing_sb'] * bl * np.exp(-R / K['wing_r']) * sm((7.9 - R) / 2.0); u = np.maximum(R / K['ball_r'], 1e-3); ball = K['ball_lum'] / 1e6 * bl / (4 * math.pi * K['ball_r'] ** 2) * u * special.k1(u) * sm((7.9 - R) / 2.0)          # an exponential ball, seen from above; its height at each place such that it is round
-    hq = K['ball_q'] * K['ball_r'] * np.sqrt(1 + 0.64 * u) / 0.693; mid = bar + box + wing + ball; height = (bar * K['bar_h'] + box * hb + wing * K['wing_h'] + ball * hq) / np.maximum(mid, 1e-6)
+    hq = K['ball_q'] * K['ball_r'] * np.sqrt(1 + 0.64 * u) / 0.693
+    if K['ball_n'] > 1:          # real bulges rise steeply to a bright point (Sersic's law, 1 in late spirals, 2 in middle ones, 4 in lens-shaped ones); the same light within the same half-light radius
+        n = K['ball_n']; bn = 2 * n - 1 / 3 + 0.009876 / n; re = 2.03 * K['ball_r']; q = np.maximum(np.hypot(X, Y) / re, 0.012); ball = K['ball_lum'] / 1e6 * bl * bn ** (2 * n) / (2 * math.pi * n * re ** 2 * special.gamma(2 * n)) * np.exp(-bn * q ** (1 / n)) * sm((7.9 - R) / 2.0); hq = K['ball_q'] * np.hypot(0.7 * R, 0.04)
+    mid = bar + box + wing + ball; height = (bar * K['bar_h'] + box * hb + wing * K['wing_h'] + ball * hq) / np.maximum(mid, 1e-6)
     R = np.hypot(X + np.float32(ox), Y + np.float32(oy)) + 1e-3; f32 = np.float32; G['old2d'] = (disc * wave).astype(f32); G['mid2d'] = mid.astype(f32); G['midh'] = np.maximum(height, 0.1).astype(f32)
     p = np.exp(-(Rr - 8.18) / (1.15 * h)) * np.exp(-np.maximum(Rr - rb, 0) * (1 / (1.4 * ho) - 1 / (1.15 * h))) * sm((19.6 - R) / 2.5)          # stars of 0.3 to 1 billion years: some four parts in ten of the disc's light at the Sun
     mot = L['haze'] / np.maximum(ring(L['haze']), 1e-9); mk = K['haze_mot_in'] + (K['haze_mot'] - K['haze_mot_in']) * sm((R - 1.1 * d['hR']) / (0.8 * d['hR']))          # mottled as star birth left it; the old middle long since mixed
+    mot = ndi.gaussian_filter(mot, K['haze_deep'] * N / (2 * EXT)) if K['haze_deep'] > 0 else mot          # no finer than its layer is deep: aslant finer mottling stood up as hairs
     G['haze'] = (p * K['haze_k8'] * 5.0 * np.maximum(1 + mk * (np.clip(mot, 0.2, 3.0) - 1), 0.1)).astype(f32); return G

@@ -15,8 +15,11 @@ from make5 import glx, sm, hsh, EXT
 from flow7 import pnd, bl
 
 F9 = dict(rim_rag=0.10, npts=1000, nold=1000, gen_pts=1000, grain=0,
-          core=0.9, core_r=0.35, rip=0.030, rip_cold=0.018, rip_warm=0.045, rip_flare=0.8, rip_own=0.010, warm_z_L=0.2, floor=0.55, bits=46, bit_len=(1.0, 4.5), bit_r=(5.0, 17.0), kappa=0.15, fl_warm=0.2, fl_warm_in=0.7, fl_warm_out=0.6, bay_gas=0.65, swirl=6.0, thread=0.9, leafy=0, leaf_sub=3, nz_near=64, cloud_deep=0.00012, cloud_min=0.0015, cloud_max=0.012, unit=1.0, bit_pitch=(7.0, 2.6), bit_wide=1.0, middle_off=(0.0, 0.0), cloud_soft=0.7, thread_near=2.2, wing=(0.5, 0.020), wave=(1.0, 0.25, 0.08),                  # how far the sheets heave (rms, kpc), how deep each is (rms), how much more so at the rim, how far each height wanders by itself; over what height the diffuse gas changes its pattern; the gas between the arms (0.85 in round 6); short broken pieces of arm outside the bar: how many, how long, where (kpc); how much dust a gas has, and how much of it is diffuse; how wide the finest threads are (of a cell); a closer view's gas (dust9): parcels a cell, slices, how deep a cloud is for its column, at least, at most (kpc), its edge as soft as so much of that, the least width in cells, the share of it in wings and how wide they are
+          core=0.9, core_r=0.35, rip=0.030, rip_cold=0.018, rip_warm=0.045, rip_flare=0.8, rip_own=0.010, warm_z_L=0.2, floor=0.55, bits=46, bit_len=(1.0, 4.5), bit_r=(5.0, 17.0), kappa=0.15, fl_warm=0.2, fl_warm_in=0.7, fl_warm_out=0.6, bay_gas=0.65, swirl=6.0, thread=0.9, leafy=0, leaf_sub=3, nz_near=64, cloud_deep=0.00012, cloud_min=0.0015, cloud_max=0.012, unit=1.0, bit_pitch=(7.0, 2.6), bit_wide=1.0, middle_off=(0.0, 0.0), cloud_soft=0.7, thread_near=2.2, wing=(0.5, 0.020), web_pow=1.0, web_over=0.30, pk_ball=0.0, wave=(1.0, 0.25, 0.08),                  # how far the sheets heave (rms, kpc), how deep each is (rms), how much more so at the rim, how far each height wanders by itself; over what height the diffuse gas changes its pattern; the gas between the arms (0.85 in round 6); short broken pieces of arm outside the bar: how many, how long, where (kpc); how much dust a gas has, and how much of it is diffuse; how wide the finest threads are (of a cell); a closer view's gas (dust9): parcels a cell, slices, how deep a cloud is for its column, at least, at most (kpc), its edge as soft as so much of that, the least width in cells, the share of it in wings and how wide they are
           wisp=0.09, wisp_h=0.22, wisp_L=0.5, wisp_thin=0.14, wisp_patch=1.0, wisp_up=1.5, wisp_smoke=0.4)       # the lifted gas: its share, its height (kpc), its loops' size, how thin the threads (of their size), how unevenly spread, how drawn out upward, the share that is smoke
+# Three judges of four kinds all said it: loose scraps on an airbrushed disc, where photographs have ONE net of fine threads over everything. The cause was the winding
+# (5 times: it combed the net into strands) and the smooth share (60 to 70 % of the gas outside the arms). Now every size of flow squeezes alike, hardly wound, and nearly all gas is in the net.
+F9.update(fl_strain=1.0, fl_wand=1.3, wave=(0.5, 0.12, 0.04), fl_slope=0.0, fl_max=0.9, fl_most=0.9, fl_width=0.02, fl_wind=3.0, fl_warm=0.15, fl_warm_in=0.25, fl_warm_out=0.2, thread_near=1.3, wing=(0.3, 0.020), web_pow=0.6, web_over=0.30, pk_ball=0.3, complexes=0.8)
 WZ = 0.96; WN = 48; WM = 1024                         # the lifted gas's own box: 0.96 kpc to each side in 48 slices, cells of 39 pc
 _dust7 = make7.dust7
 
@@ -80,6 +83,14 @@ def rounded(a, d, K):
     return ((1 - q) * out + q * g(w)).astype(np.float32), t.astype(np.float32)
 
 
+def even(a, d, p, over):
+    """The gas's contrast within `over` (kpc) raised to the power p, its broad amount as it was: the flows alone gather nearly everything into threads
+    (spread of the logarithm 1.6 to 1.8); measured at 25 to 40 pc real gas has 0.5 to 1, with much between thread and void."""
+    if p == 1: return a
+    k = max(int(0.25 * over / d), 1); g = lambda q: ndi.zoom(ndi.gaussian_filter(q[:q.shape[0] // k * k, :q.shape[1] // k * k].reshape(q.shape[0] // k, k, -1, k).mean((1, 3)), over / d / k, mode='nearest'), k, order=1, mode='nearest', grid_mode=True) if k > 1 else ndi.gaussian_filter(q, over / d)
+    m = g(a); m = np.pad(m, [(0, a.shape[i] - m.shape[i]) for i in range(2)], mode='edge'); q = (a / np.maximum(m, 1e-4)) ** np.float32(p); n = g(q); n = np.pad(n, [(0, a.shape[i] - n.shape[i]) for i in range(2)], mode='edge'); return (m * q / np.maximum(n, 1e-4)).astype(np.float32)
+
+
 def dust9(G, box, N, log=print):
     """The gas of a square part as thin sheets standing in space: optical depth a kpc, and its column. A closer view has finer slices."""
     t0 = time.time(); K = G['K']; cx, cy, half = box; d = 2 * half / N; S = G['sheet'] if 'sheet' in G else sheets(G, K)['sheet']; NZ = K['nz'] if half >= 20 else int(K['nz_near']); f = np.float32
@@ -93,10 +104,10 @@ def dust9(G, box, N, log=print):
         b, _ = leaves(W, G, (cx, cy, h2), M, 2, qw * K['rip_warm'], K['rip_warm'], least=K['fl_warm_L'], soft=0.03)
         for l in range(b.shape[0]): b[l] = ndi.gaussian_filter(b[l], 0.025 / D)
         G['_maps'] = ((box, N), a, Ls, b)
-    a, deepc = rounded(a, d, K); zs, ws = slices(NZ); mid = np.zeros((N, N), f)
+    a, deepc = rounded(a, d, K); a = even(a, d, K['web_pow'], K['web_over']); zs, ws = slices(NZ); mid = np.zeros((N, N), f)
     out = np.zeros((NZ, N, N), f); stack(out, mid, deepc, a, b, *[S[k].astype(f) for k in ('z0c', 'hzc', 'z0w', 'hzw')], cx - half, cy - half, cx - h2, cy - h2, D, d, zs, ws, qw, K['fl_warm'], K['fl_warm_in'], *K['fl_in_r'], K['fl_warm_out'], flow7.cold(K, G), K['seed'] * 1000, np.array(K['wave'], float))
     col = np.tensordot(ws.astype(f), out, 1); G['dmid'] = mid; log('sheets %.0f s (%d sizes, %.0f to %.0f pc); column mean %.1f' % (time.time() - t0, Ls.size, Ls[0] * 1000, Ls[-1] * 1000, col.mean()))
-    ax = (np.arange(N, dtype=f) + 0.5) / N * 2 * half - half; X, Y = np.meshgrid(ax + cx, ax + cy); R = np.hypot(X, Y); rr = G['Rr'] if half >= EXT else make5.samp(G['Rr'], X, Y); rich = np.clip(10 ** (-K['zgrad'] * (R - 8.0)), 0.25, 2.2) * sm((K['dust_out'] - rr) / K['dust_fade'])
+    ax = (np.arange(N, dtype=f) + 0.5) / N * 2 * half - half; X, Y = np.meshgrid(ax + cx, ax + cy); R = np.hypot(X, Y); rr = G['Rr'] if half >= EXT and N == G['Rr'].shape[0] else make5.samp(G['Rr'], X, Y); rich = np.clip(10 ** (-K['zgrad'] * (R - 8.0)), 0.25, 2.2) * sm((K['dust_out'] - rr) / K['dust_fade'])
     hole = make5.holes(G, box, N, col) * (1 - K['core'] * np.exp(-R ** 2 / K['core_r'] ** 2)); g = (hole * rich * K['kappa']).astype(f)
     for l in range(NZ): out[l] *= g
     G['_rich'] = rich; return out, (col * hole).astype(f)

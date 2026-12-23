@@ -12,7 +12,7 @@ GAL = 16000; STARS = 840                                  # over the whole spher
 
 def sky(cam, W, H, seed, through=None):
     far = round(float(np.linalg.norm(cam[:3])) / (3 * 18.396), 1) ** 2; ng, ns = int(GAL * far), int(STARS * far)          # an eye further off sees less of the sky: as many in the picture all the same
-    rng = np.random.default_rng(seed + 4242); out = np.zeros((H, W, 3), np.float32); M = 40; yy, xx = np.mgrid[-M:M + 1, -M:M + 1].astype(np.float32)
+    rng = np.random.default_rng(seed + 4242); out = np.zeros((H, W, 3), np.float32); M = 90; yy, xx = np.mgrid[-M:M + 1, -M:M + 1].astype(np.float32)
     R, U, F, f = cam[3:6], cam[6:9], cam[9:12], cam[12]
     def places(n):
         z = 2 * rng.random(n) - 1; a = 2 * math.pi * rng.random(n); s = np.sqrt(1 - z * z); D = np.stack([s * np.cos(a), s * np.sin(a), z], 1); d = D @ F; ok = d > 0.2; d = np.where(ok, d, 1)
@@ -36,8 +36,8 @@ def sky(cam, W, H, seed, through=None):
     x, y, ok = places(ns); b = (1 - rng.random(ns) * (1 - 800.0 ** -0.42)) ** (-1 / 0.42) * 1.5; Q = rng.random((ns, 2))
     for n in np.nonzero(ok & (x > -M) & (x < W + M) & (y > -M) & (y < H + M))[0]:
         X, Y = int(math.floor(x[n])), int(math.floor(y[n])); dx = xx - (x[n] - X); dy = yy - (y[n] - Y); t, g_ = Q[n]; L0 = b[n]
-        col = [1.0, 0.72 + 0.25 * t, 0.4 + 0.75 * t] if g_ < 0.7 else [1.0, 0.6, 0.3] if g_ < 0.8 else [0.78, 0.89, 1.0]
-        r2 = dx * dx + dy * dy; ax = np.abs(SLANT[0] * dx + SLANT[1] * dy); ay = np.abs(-SLANT[1] * dx + SLANT[0] * dy); core = np.exp(-r2 / 1.1) + 0.030 / (1 + r2 / 3.0) ** 1.5; end = np.clip(1 - np.sqrt(r2) / M, 0, 1) ** 1.5
+        col = [1.0, 0.70 + 0.30 * t, 0.36 + 0.72 * t] if g_ < 0.55 else [1.0, 0.56 + 0.1 * t, 0.24 + 0.14 * t] if g_ < 0.72 else [0.66 + 0.22 * t, 0.82 + 0.1 * t, 1.0]
+        r2 = dx * dx + dy * dy; ax = np.abs(SLANT[0] * dx + SLANT[1] * dy); ay = np.abs(-SLANT[1] * dx + SLANT[0] * dy); core = np.exp(-r2 / 0.9) + 0.022 / (1 + r2 / 3.0) ** 1.4; end = np.clip(1 - np.sqrt(r2) / M, 0, 1) ** 1.5
         for q, r0 in enumerate((1.75, 1.5, 1.25)):          # the telescope's four rays, aslant, falling off as the square: as long as the star is bright, longer in red than in blue
-            spike = 0.040 * (np.exp(-ay * ay / 0.45) / (1 + (ax / r0) ** 2) + np.exp(-ax * ax / 0.45) / (1 + (ay / r0) ** 2)) * end; lay(X, Y, L0 * (core + spike), [col[q] if p == q else 0.0 for p in range(3)], False)
+            spike = 0.018 * (np.exp(-ay * ay / 0.34) / (1 + (ax / (2 * r0)) ** 1.7) + np.exp(-ax * ax / 0.34) / (1 + (ay / (2 * r0)) ** 1.7)) * end; lay(X, Y, L0 * (core + spike), [col[q] if p == q else 0.0 for p in range(3)], False)
     return out

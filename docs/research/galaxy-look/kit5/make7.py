@@ -218,6 +218,9 @@ def pink7(G, sig, box, N, dust=None):
             if b.any(): hal += lay(b, 2.2 * rs, np.minimum(p, 3.0))
         hal = K['pk_halo'] * (1 - np.exp(-hal))
     for l in range(dust.shape[0]): r = dust[l] * q; out[l] = I * r * r * np.exp(-r) + hal * r * np.exp(-0.3 * r)
+    if K.get('pk_ball', 0) > 0 and G['K'].get('leafy', 0):          # and the gas right round each cluster itself: a bright knot about the newborn, a ragged shell about one some million years old (I is hollow then)
+        import make8; z = make8.slices(dust.shape[0])[0]; h = 0.016 / K.get('unit', 1.0)
+        for l in range(dust.shape[0]): out[l] += np.float32(K['pk_ball'] * math.exp(-0.5 * (z[l] / h) ** 2)) * I
     return out * np.float32(K['pk_gain'] * 60.0)
 
 
