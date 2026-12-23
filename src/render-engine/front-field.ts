@@ -48,13 +48,14 @@ export type FrontSource =
    * each end, 0 to 1 within the change): the front waits at each place of a line until its time (the border of
    * land the owner is still taking, reached when the front there arrives), and its pace is solved so that the last
    * place is still reached at 1. (D9012) With `until`, the lines it comes to rest at: all of the line is on its way until
-   * the end, each place of it going from the one border to the other in the whole of the time, however wide the land is there.
+   * the end, each place of it going from the one border to the other in the whole of the time, however wide the land is there
+   * (`ifEven`, D9020: only where the land then falls more evenly, `steadier`; else as without).
    * With `late` (two for each line, one for each end, in degrees of arc; without `times`): how much farther the front has
    * to come to that place than to the nearest one (a landing: over the sea), at the same pace as over the land.
    * `held` may tell a number: more than 0 within the land held, less beyond it, 0 on its line (the levels of the front
    * that stands there): the move then sets off from that line itself, not from the corners of its cells (D9013).
    */
-  | { kind: 'seeds'; lonlat: ArrayLike<number>; times?: ArrayLike<number>; late?: ArrayLike<number>; held?: Held; until?: ArrayLike<number> }
+  | { kind: 'seeds'; lonlat: ArrayLike<number>; times?: ArrayLike<number>; late?: ArrayLike<number>; held?: Held; until?: ArrayLike<number>; ifEven?: boolean }
   /**
    * (D9010, the next step behind a longer move still under way) One connected line from all of these lines: `waits`
    * (two for each line, one for each end) says when the land before each place of them has fallen, in the move's own
@@ -111,6 +112,23 @@ export interface FrontShape {
   continuous?: boolean;
 }
 
+/** (D9020) Whether land falls more evenly by the first field than by the second: clearly less uneven, and never more of it at once. */
+function steadier(a: FrontField, b: FrontField): boolean {
+  const falls = (f: FrontField): { uneven: number; most: number } => {
+    const taken = new Float64Array(96);
+    let all = 0;
+    for (let c = 0; c < f.at.length; c++) if (f.inside[c]) {
+      const w = Math.cos(((f.north - (Math.floor(c / f.nx) + 0.5) * f.dlat) * Math.PI) / 180);
+      taken[Math.floor(Math.max(0, Math.min(0.9999, f.at[c])) * 96)] += w; all += w;
+    }
+    // (Over every twenty-fourth of the way: a thinner one holds too few cells to tell.)
+    const over = Array.from({ length: 93 }, (_, k) => ((taken[k] + taken[k + 1] + taken[k + 2] + taken[k + 3]) * 24) / (all || 1));
+    return { uneven: Math.sqrt(over.reduce((n, x) => n + (x - 1) ** 2, 0) / over.length), most: Math.max(...over) };
+  };
+  const x = falls(a), y = falls(b);
+  return x.uneven < 0.8 * y.uneven && x.most <= 1.1 * y.most;
+}
+
 /** Cells round the change: the land reached is carried this far beyond it, less one (room for soft edges). */
 const PAD = 8;
 
@@ -122,6 +140,12 @@ export type Rings = Array<Array<[number, number]>>;
  * from `source`. Null when the change is too small to be seen or spans the whole planet.
  */
 export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontShape): FrontField | null {
+  // (D9020: which way takes the land more evenly is found on a grid of its own, the same for every size it is drawn at.)
+  if (source.kind === 'seeds' && source.until?.length && source.ifEven) {
+    const { until, ifEven: _, ...plain } = source, small = { ...shape, cells: 64 };
+    const own = buildFrontField(rings, plain, small), shared = own && buildFrontField(rings, { ...plain, until }, small);
+    return buildFrontField(rings, own && shared && steadier(shared, own) ? { ...plain, until } : plain, shape);
+  }
   // 1. Longitudes made continuous (a change across the 180th meridian gets longitudes beyond 180).
   const rs = shape.continuous ? rings.filter((r) => r.length >= 3) : unwrap(rings);
   if (!rs.length) return null;
@@ -487,7 +511,8 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
     for (let c = 0; c < N; c++) if (T[c] < Infinity) { if (inside[c]) order.push(c); else share[c] = 0; }
     order.sort((p, q) => T[p] - T[q] || p - q);
     for (const c of order) {
-      let before = Infinity;
+      // (Right at the border it sets off from nothing lies nearer: a line that runs along the cells' edges has two rows of them.)
+      let before = T[c] <= size ? 0 : Infinity;
       const i = c % nx;
       for (const n of [i > 0 ? c - 1 : -1, i < nx - 1 ? c + 1 : -1, c - nx, c + nx]) if (n >= 0 && n < N && share[n] < before) before = share[n];
       share[c] = Math.max(before < Infinity ? before : 0, R[c] < Infinity ? (T[c] > 0 ? T[c] / (T[c] + R[c]) : 0) : T[c] / far);

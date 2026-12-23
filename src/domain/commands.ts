@@ -3956,6 +3956,8 @@ export interface BorderShifts {
   steps: number;
   /** How the change spread before (given back when the shifts are taken away). */
   transition: string;
+  /** (D9022) For a country annexed whole: what the annexation was worked out from (given back too). */
+  basis?: string;
 }
 
 export interface BorderShiftInput {
@@ -4034,7 +4036,8 @@ function mostlyReached(places: Array<[number, number]>, step: ShiftStep): boolea
  */
 export function generateBorderShifts(world: World, engine: Engine, o: BorderShiftInput): CommandResult<{ steps: number }> {
   const ef = world.get('effect', o.effectId), ev = ef ? world.get('event', ef.event_id) : undefined;
-  if (!ef || !ev || ef.kind !== 'assign' || !ef.space_id || !ef.layer_id) throw new Error('Choose a change of territory to generate border shifts for.');
+  // (D9022) A drawn or filled change, or a country annexed whole: what it held goes step by step, the annexation takes the last of it.
+  if (!ef || !ev || (ef.kind !== 'assign' && ef.kind !== 'annex') || !ef.space_id || !ef.layer_id) throw new Error('Choose a change of territory to generate border shifts for.');
   if (isBaseEvent(ev.id)) throw new Error('Border shifts are generated for a change in an event: the event says when they begin.');
   const intent = parseJSON<Record<string, unknown>>(ef.intent, {});
   if (intent.op === 'shift') throw new Error('This change is one of the generated shifts: generate them from the change they lead up to.');
@@ -4112,8 +4115,11 @@ export function generateBorderShifts(world: World, engine: Engine, o: BorderShif
     // The change itself: at the end, where the gainer holds all of it (and the event lasts at least until then).
     const until = toStore(o.until);
     const { shifts: _old, ...rest } = intent;
-    const kept: BorderShifts = { from: toStore(start), until, every: { n, unit: o.every.unit }, pushBack, roughness, seed, steps: steps.length, transition: made ? made.transition : ef.transition };
+    const basis = made ? made.basis : ef.basis_hash;
+    const kept: BorderShifts = { from: toStore(start), until, every: { n, unit: o.every.unit }, pushBack, roughness, seed, steps: steps.length, transition: made ? made.transition : ef.transition, ...(basis ? { basis } : {}) };
     tx.patch('effect', ef.id, { at_day: until[0], at_ms: until[1], transition: '', intent: JSON.stringify({ ...rest, shifts: kept }) });
+    // (An annexation is held to what its country has just before it: by then only the last of its land.)
+    if (ef.kind === 'annex') tx.patch('effect', ef.id, { basis_hash: hashFaces(engine.basisFor(world.get('effect', ef.id)!, (intent as unknown as AnnexIntent).from)) });
     const end = ev.end_day === null || ev.end_ms === null ? null : fromStore(ev.end_day, ev.end_ms);
     if (!end || compare(end, o.until) < 0) tx.patch('event', ev.id, { end_day: until[0], end_ms: until[1] });
     return { steps: steps.length };
@@ -4127,7 +4133,7 @@ export function removeBorderShifts(world: World, effectId: string): CommandResul
   return run(world, 'Remove generated border shifts', (tx) => {
     for (const f of generatedShifts(world, effectId)) tx.remove('effect', f.id);
     const { shifts: _old, ...rest } = parseJSON<Record<string, unknown>>(ef.intent, {});
-    tx.patch('effect', effectId, { at_day: made.from[0], at_ms: made.from[1], transition: made.transition ?? '', intent: JSON.stringify(rest) });
+    tx.patch('effect', effectId, { at_day: made.from[0], at_ms: made.from[1], transition: made.transition ?? '', intent: JSON.stringify(rest), ...(made.basis ? { basis_hash: made.basis } : {}) });
   });
 }
 

@@ -40,6 +40,8 @@ const pictures = process.argv.includes('--pictures');
 interface Scene {
   name: string; title: string;
   bounds: number[]; days: number[];
+  /** (D9020) Its strips are drawn slanting, wide at one end and narrow at the other by turns: so many degrees between a bound's two ends. */
+  slant?: number;
   /** Recorded as stages of one lasting event (moving through it), else plain changes, each an event of its own. */
   stages?: { end: number };
   play: { clock: 'film'; dps: number; mode: 'all' | 'recorded' } | { clock: 'play'; rate: number } | { clock: 'dates'; dps: number };
@@ -59,6 +61,7 @@ const SCENES: Scene[] = [
   { name: 'fast-12', title: 'A fast film: twelve steps, a quarter of a second apart', bounds: even(12), days: every(12, 30), play: { clock: 'film', dps: 120, mode: 'all' } },
   { name: 'play-1y', title: 'Play in History: four steps a year apart (0.2 s each)', bounds: even(4), days: every(4, 365), play: { clock: 'play', rate: 5 }, gif: 'c' },
   { name: 'play-10y', title: 'Play in History: four steps ten years apart (2 s each)', bounds: even(4), days: every(4, 3652), play: { clock: 'play', rate: 5 }, gif: 'c' },
+  { name: 'run-slant', title: 'A film: five steps wide at one end and narrow at the other by turns, 1.5 seconds apart', bounds: even(5), slant: 1.5, days: every(5, 60), play: { clock: 'film', dps: 40, mode: 'all' } },
 ];
 const WAYS = ['before', 'dates', 'flow'] as const;
 type Way = typeof WAYS[number];
@@ -90,13 +93,16 @@ try {
     const rgbOf = (c: string) => { const v = parseInt(c.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
     const cW = rgbOf(BLUE), cM = rgbOf(GREY);
 
+    /** How far a bound's upper end leans east, and its lower one west (degrees). */
+    const leanOf = (sc: any, k: number): number => (sc.slant && k > 0 && k < sc.bounds.length - 1 ? ((k % 2 ? 1 : -1) * sc.slant) / 2 : 0);
+
     // ---- building: each scene on land and dates of its own
     interface Built { sc: any; lon0: number; lat0: number; base: number; west: string }
     const built: Built[] = SCENES.map((sc: any, i: number) => {
       const lon0 = -160 + (i % 8) * 40, lat0 = 20 - Math.floor(i / 8) * 30;
       const base = B.gregorian.fromCivil({ year: 300 + 60 * i, month: 3, day: 1 }).day;
-      const ring = (x0: number, x1: number) => {
-        const c: Array<[number, number]> = [[x0, 0], [x1, 0], [x1, 5], [x0, 5]], pts: any[] = [];
+      const ring = (x0: number, x1: number, lean0 = 0, lean1 = 0) => {
+        const c: Array<[number, number]> = [[x0 - lean0, 0], [x1 - lean1, 0], [x1 + lean1, 5], [x0 + lean0, 5]], pts: any[] = [];
         for (let k = 0; k < 4; k++) { const [ax, ay] = c[k], [bx, by] = c[(k + 1) % 4], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 0.5)); for (let j = 0; j < n; j++) pts.push(B.lonLatToVec(lon0 + ax + ((bx - ax) * j) / n, lat0 + ay + ((by - ay) * j) / n)); }
         return pts;
       };
@@ -107,7 +113,7 @@ try {
       const ev = sc.stages ? exec((w) => B.commands.createEvent(w, { name: `${sc.name}`, start: instant(base), end: instant(base + sc.stages.end) })) : null;
       sc.days.forEach((d: number, k: number) => {
         const mode = ev ? { kind: 'new', eventId: ev, at: instant(base + d) } : { kind: 'new', eventId: exec((w) => B.commands.createEvent(w, { name: `${sc.name} ${k + 1}`, start: instant(base + d), end: null })) };
-        exec((w, e) => B.commands.paintTerritory(w, e, { spaceId, layerId, rings: [ring(sc.bounds[k], sc.bounds[k + 1])], value: west, snap: 1e-7, mode, transition: ev ? { style: 'border', easing: 'smooth', inTurn: true } : null }));
+        exec((w, e) => B.commands.paintTerritory(w, e, { spaceId, layerId, rings: [ring(sc.bounds[k], sc.bounds[k + 1], leanOf(sc, k), leanOf(sc, k + 1))], value: west, snap: 1e-7, mode, transition: ev ? { style: 'border', easing: 'smooth', inTurn: true } : null }));
       });
       return { sc, lon0, lat0, base, west };
     });
@@ -171,8 +177,10 @@ try {
       for (let k = 0; k < K; k++) {
         const pts: number[] = [];
         // (The picture is 13 degrees wide, the box in its middle: half a degree at each side; and 6 high around the box's 5.)
-        const x0 = Math.ceil((0.5 + sc.bounds[k]) * PX) + 1, x1 = Math.floor((0.5 + sc.bounds[k + 1]) * PX) - 2;
-        for (let y = 24; y < H - 24; y += 2) for (let x = x0; x <= x1; x++) pts.push(y * W + x);
+        for (let y = 24; y < H - 24; y += 2) {
+          const up = 1 - (2 * (y - 15)) / 150, x0 = Math.ceil((0.5 + sc.bounds[k] + up * leanOf(sc, k)) * PX) + 1, x1 = Math.floor((0.5 + sc.bounds[k + 1] + up * leanOf(sc, k + 1)) * PX) - 2;
+          for (let x = x0; x <= x1; x++) pts.push(y * W + x);
+        }
         strips.push(pts);
       }
       const area = strips.map((p) => p.length), total = area.reduce((x, y) => x + y, 0);

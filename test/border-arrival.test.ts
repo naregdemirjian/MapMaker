@@ -3,7 +3,7 @@
 // "later by" kept as said and worked out by the engine from history as it stands; "at once, it never moves".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { arrivalIn, withAlone, withArrival, withKeep, withRoutine, byHand, movesSpec, spanWords } from '../src/domain/border-arrival.ts';
+import { arrivalIn, withAlone, withArrival, withKeep, withRoutine, withStyle, byHand, movesSpec, spanWords } from '../src/domain/border-arrival.ts';
 import { World } from '../src/world-model/world.ts';
 import { Engine, type TransitionSpec } from '../src/temporal-engine/engine.ts';
 import * as cmd from '../src/domain/commands.ts';
@@ -94,6 +94,23 @@ test('"On its own date instead" (D9017): a word of its own beside the arrival, w
   assert.ok(same(now.t, was.t) && same(now.end, was.end) && !h.engine.neverMoves(id));
   h.set(id, withAlone(h.spec(id), false));
   assert.equal(h.engine.goesAlone(id), false);
+});
+
+test('another way of moving chosen: what was said of the arrival stays as said', () => {
+  const at = { origin: (): [number, number] => [10, 50], endless: true };
+  const told: TransitionSpec = { style: 'border', easing: 'smooth', inTurn: true, later: { n: 2, unit: 'month' }, keep: false, alone: true };
+  assert.deepEqual(withStyle(told, 'dissolve', at), { style: 'dissolve', easing: 'smooth', later: { n: 2, unit: 'month' }, keep: false, alone: true, inTurn: true });
+  assert.deepEqual(withStyle(told, 'advance', at), { style: 'advance', origin: [10, 50], easing: 'smooth', later: { n: 2, unit: 'month' }, keep: false, alone: true, inTurn: true });
+  // Automatic chosen by hand stays Automatic; a plain change that starts to move in an event without an end takes a year, as before.
+  assert.deepEqual(withStyle({ style: 'border', easing: 'smooth', inTurn: true }, 'fade', at), { style: 'fade', inTurn: true });
+  assert.deepEqual(withStyle(null, 'border', at), { style: 'border', easing: 'smooth', for: { n: 1, unit: 'year' }, inTurn: true });
+  assert.deepEqual(withStyle(null, 'border', { ...at, endless: false }), { style: 'border', easing: 'smooth', inTurn: true });
+  // Made before the overhaul: as it was.
+  assert.deepEqual(withStyle({ style: 'border', easing: 'smooth' }, 'fade', at), { style: 'fade', for: { n: 1, unit: 'year' } });
+  assert.deepEqual(withStyle({ style: 'advance', origin: [1, 2], origins: [[1, 2], [3, 4]], for: { n: 3, unit: 'month' }, next: true }, 'advance', at), { style: 'advance', origin: [1, 2], easing: 'smooth', for: { n: 3, unit: 'month' }, next: true, origins: [[1, 2], [3, 4]] });
+  // At once: a plain change again, still on its own date where told so.
+  assert.equal(withStyle({ style: 'border', for: { n: 1, unit: 'year' } }, 'instant', at), null);
+  assert.deepEqual(withStyle(told, 'instant', at), { style: 'instant', alone: true });
 });
 
 test('the user\'s example: two changes on one day; one told "later by 2 months" arrives two months later, the other is untouched', () => {

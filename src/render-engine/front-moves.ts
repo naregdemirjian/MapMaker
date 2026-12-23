@@ -15,7 +15,9 @@
 //     (D9010: before both, where a front still on its way comes at this border: one connected line from all of it, the
 //     part behind that front held until it has arrived, the rest on its own date; `front-field.ts`, kind 'line');
 //  3. with no border at all (overseas): from the stretch of its coast nearest to its owner's land;
-//  4. a country that holds nothing: from the middle; land given to nobody: from its outer edges (as before).
+//  4. a country that holds nothing: from the middle, of its largest piece if it is given several on one day (a country
+//     set free, with its islands: D9023; they from their coast nearest to it); land given to nobody: from its outer
+//     edges (as before).
 // An expansion from a place and a dissolve are as before, one for each gainer.
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { type Engine, type Assignment, type CompiledTransition, orderCmp } from '../temporal-engine/engine.ts';
@@ -41,7 +43,7 @@ export interface MoveClock {
   whenAt?(a: Assignment, raw: number): Instant | null;
   /** (D9006) Whether a change arrives just as another sets off (the next step of its advance): the run goes straight on. */
   flows?(p: Assignment, n: Assignment): boolean;
-  /** (D9008) How far a change has come in the picture being drawn, where the clock runs on while the date stands; absent: `progressAt` the picture's moment. */
+  /** (D9008) How far a change has come in the picture being drawn, where the clock runs on while the date stands (D9022: or ran on, Play having been stopped); absent: `progressAt` the picture's moment. */
   now?(a: Assignment): number;
   /** (D9008) Every change takes its full time, also past the setting off of what follows on from it (the switch "each arrives before the next sets off", off). */
   full?: FullClock;
@@ -109,6 +111,13 @@ export class Moves {
       for (const m of pieces) { this.byId.set(m.id, m); for (const f of m.faces) e.of.set(f, m); }
     }
     return e;
+  }
+
+  /** (D9023) The largest piece of some land. */
+  largest(land: number[]): number[] {
+    let best: number[] = [], most = -1;
+    for (const p of this.pieces([...land].sort((x, y) => x - y))) { let area = 0; for (const f of p) area += this.arr.faceArea(f); if (area > most) { most = area; best = p; } }
+    return best;
   }
 
   /** Land in pieces: parcels that touch along an edge are one piece; pieces a short gap apart go together. Each in order, the pieces by their first parcel. */
@@ -492,7 +501,16 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
     rings, ways: function* () {
       // What lies across each edge when the move sets off.
       // (D9012) One of the border shifts generated for a change (D195): all of the line goes from the border of one step to that of the next in the step's time.
-      const until: number[] | null = env.heldOf && engine.oneOfShifts(a.effectId) ? [] : null;
+      // (D9020) So it does in a step of a run drawn by hand, up to the land its loser keeps and the next step's, where that takes the land more evenly.
+      const shifts = !!env.heldOf && engine.oneOfShifts(a.effectId), ahead = new Set<number>();
+      let run = false;
+      const fronted = (x: Assignment | null): Assignment | null => (x && clock.specOf(x)?.style === 'border' ? x : null); // (one that fades in has no line to go on from)
+      if (env.heldOf && !shifts && clock.flows) for (const m of party) {
+        const next = fronted(engine.stepAfter(spaceId, layerId, m.a)), prev = fronted(engine.stepBefore(spaceId, layerId, m.a));
+        if (next && clock.flows(m.a, next)) { run = true; for (const f of engine.landOf(spaceId, layerId, next)) ahead.add(f); }
+        else if (prev && clock.flows(prev, m.a)) run = true;
+      }
+      const until: number[] | null = shifts || run ? [] : null;
       const sure: number[] = [], leaning: Array<{ p: [number, number]; q: [number, number]; left: boolean; lean: Lean }> = [], coast: Array<[[number, number], [number, number]]> = [];
       const across = new Map<number, { kind: 'held' } | { kind: 'taking' | 'losing'; lean: Lean } | null>();
       // Two moves of one moment never lean on each other: the one nearer to land held for certain goes first (D9010), of
@@ -531,7 +549,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       };
       for (const f of faces) for (const e of edgesOf(arr, f)) {
         if (inMove.has(e.other)) continue;
-        const x = acrossOf(e.other), rests = until && !x && latest(e.other)?.value === latest(f, latest(f) ?? undefined)?.value;
+        const x = acrossOf(e.other), rests = until && !x && (ahead.has(e.other) || latest(e.other)?.value === latest(f, latest(f) ?? undefined)?.value);
         for (const [p, q] of piecesOf(e.from, e.to)) {
           coast.push([p, q]);
           if (rests) until!.push(p[0], p[1], q[0], q[1]);
@@ -570,7 +588,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       const rest = env.heldOf && own.length && own.length < leaning.length ? holding(own, false) : null;
       if (rest) yield rest;
       // 1. The border with land held for certain, and land still stood on.
-      if (held || sure.length) yield { source: { kind: 'seeds', lonlat: sure, held, ...(until?.length ? { until } : {}) } };
+      if (held || sure.length) yield { source: { kind: 'seeds', lonlat: sure, held, ...(until?.length ? { until, ...(run ? { ifEven: true } : {}) } : {}) } };
       // 2. The border with land the owner is still taking: each place when the front there arrives.
       if (leaning.length) {
         // The move's own time (0 to 1; past 1: after its own end) at which the other's front is at each of its levels, in twelfths.
@@ -623,10 +641,16 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       }
       // 3. No border with its owner's land: from the stretch of its coast nearest to that land.
       const land = moves.heldBy(owner, t0, clock.key, (an, f) => !!leanOf(an, f));
-      let theirs = (land.sure.some((f) => !inMove.has(f)) ? land.sure : land.taking).filter((f) => !inMove.has(f));
+      const holds = land.sure.some((f) => !inMove.has(f));
+      let theirs = (holds ? land.sure : land.taking).filter((f) => !inMove.has(f));
+      // (D9023) What it is given at this very moment is no land to come from.
+      const given = !!env.heldOf && !holds && theirs.every((f) => compare(latest(f)!.t, t0) === 0), others = theirs;
+      if (given) theirs = [];
       // (D9004) A country that gains land while a move takes all it has: from the coast nearest to the land it still shows.
-      const last = !theirs.length && !!env.heldOf;
+      const last = !theirs.length && !!env.heldOf && land.losing.some((f) => !inMove.has(f));
       if (last) theirs = land.losing.filter((f) => !inMove.has(f));
+      // (D9023) A country that holds nothing, given several pieces at once: the largest from its middle, the others from their coast nearest to that one.
+      else if (given && others.length) { const main = moves.largest([...faces, ...others]); if (leaning.length) theirs = others; else if (!main.some((f) => inMove.has(f))) theirs = main; }
       if (theirs.length && coast.length) {
         // (How far each piece of coast is: every piece of a short coast, every few of a long one and those beside them alike.)
         const cstep = Math.max(1, Math.floor(coast.length / 1500));

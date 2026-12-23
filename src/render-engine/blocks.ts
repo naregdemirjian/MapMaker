@@ -22,6 +22,8 @@ interface Node { x0: number; y0: number; x1: number; y1: number; subs: Sub[] | n
 const LEAF_POINTS = 900;
 /** ...nor one this small (path units: sheet pixels). */
 const MIN_BLOCK = 96;
+/** The squares it is told by whether a line lies there at all (path units). */
+const SQUARE = 32;
 /** Each block keeps the shapes this far beyond its own square (room for line widths and soft edges). */
 const PAD = 16;
 
@@ -125,7 +127,7 @@ export class BlockPath {
     }
     this.subs.push(s);
     this.n += a.length >> 1;
-    this.root = null; this.all = null;
+    this.root = null; this.all = null; this.squares = null;
   }
 
   /** The number of points held. */
@@ -142,6 +144,54 @@ export class BlockPath {
       }
       return [x0, y0, x1, y1];
     });
+  }
+
+  /** (D9021) Which squares of the bounds any line runs through, kept: whether one lies somewhere at all. */
+  private squares: { w: number; h: number; on: Uint8Array } | null = null;
+  private marked(): { w: number; h: number; on: Uint8Array } {
+    this.end(false);
+    if (this.squares) return this.squares;
+    const [bx, by, ex, ey] = this.bounds, w = Math.max(1, Math.ceil((ex - bx) / SQUARE)), h = Math.max(1, Math.ceil((ey - by) / SQUARE)), on = new Uint8Array(w * h);
+    for (const { pts, closed } of this.subs) for (let i = closed ? 0 : 2; i < pts.length; i += 2) {
+      const j = i ? i - 2 : pts.length - 2;
+      let x0 = (pts[j] - bx) / SQUARE, y0 = (pts[j + 1] - by) / SQUARE, x1 = (pts[i] - bx) / SQUARE, y1 = (pts[i + 1] - by) / SQUARE;
+      if (y0 > y1) { [x0, x1] = [x1, x0]; [y0, y1] = [y1, y0]; }
+      // Row by row: the squares between where it comes into the row and where it leaves it.
+      for (let r = Math.max(0, Math.floor(y0)), last = Math.min(h - 1, Math.floor(y1)); r <= last; r++) {
+        const a = y1 > y0 ? x0 + ((x1 - x0) * (Math.max(y0, r) - y0)) / (y1 - y0) : x0, b = y1 > y0 ? x0 + ((x1 - x0) * (Math.min(y1, r + 1) - y0)) / (y1 - y0) : x1;
+        for (let q = Math.max(0, Math.floor(Math.min(a, b) - 1e-6)), end = Math.min(w - 1, Math.floor(Math.max(a, b) + 1e-6)); q <= end; q++) on[r * w + q] = 1;
+      }
+    }
+    return (this.squares = { w, h, on });
+  }
+  /**
+   * (D9021) Of some device rectangles, the parts any line comes within `reach` path units of (coarsely, and some whole
+   * squares more; none: none of them shows a line). `t`: the transform the path is drawn under. Null for a turned view.
+   */
+  near(t: DOMMatrix, rects: ReadonlyArray<DeviceRect>, reach: number): DeviceRect[] | null {
+    if (t.b !== 0 || t.c !== 0 || !(t.a > 0) || !(t.d > 0)) return null;
+    const { w, h, on } = this.marked(), [bx, by] = this.bounds, out: DeviceRect[] = [];
+    const col = (x: number) => ((x - t.e) / t.a - bx) / SQUARE, row = (y: number) => ((y - t.f) / t.d - by) / SQUARE, more = reach / SQUARE;
+    for (const [rx, ry, rw, rh] of rects) {
+      const c0 = Math.max(0, Math.floor(col(rx) - more)), c1 = Math.min(w - 1, Math.floor(col(rx + rw) + more)), r0 = Math.max(0, Math.floor(row(ry) - more)), r1 = Math.min(h - 1, Math.floor(row(ry + rh) + more));
+      // Runs of marked squares in a row, each grown by the reach; one below another of the same run is one with it.
+      let above: DeviceRect[] = [];
+      for (let r = r0; r <= r1; r++) {
+        const now: DeviceRect[] = [];
+        for (let q = c0; q <= c1; q++) {
+          if (!on[r * w + q]) continue;
+          let e = q; while (e < c1 && (on[r * w + e + 1] || (e + 2 <= c1 && on[r * w + e + 2]))) e++;
+          const x0 = Math.max(rx, Math.floor(t.a * (bx + q * SQUARE - reach) + t.e)), x1 = Math.min(rx + rw, Math.ceil(t.a * (bx + (e + 1) * SQUARE + reach) + t.e));
+          const y0 = Math.max(ry, Math.floor(t.d * (by + r * SQUARE - reach) + t.f)), y1 = Math.min(ry + rh, Math.ceil(t.d * (by + (r + 1) * SQUARE + reach) + t.f));
+          q = e;
+          if (!(x1 > x0 && y1 > y0)) continue;
+          const same = above.find((o) => o[0] === x0 && o[2] === x1 - x0);
+          if (same) { same[3] = y1 - same[1]; now.push(same); } else { const one: DeviceRect = [x0, y0, x1 - x0, y1 - y0]; now.push(one); out.push(one); }
+        }
+        above = now;
+      }
+    }
+    return out;
   }
 
   /** Everything as one path (for clipping to the shapes, and for views blocks cannot serve). */

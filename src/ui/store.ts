@@ -109,7 +109,6 @@ export type Mode = 'world' | 'present';
 export type DialogName =
   | 'add-cities'
   | 'add-countries'
-  | 'border-shifts'
   | 'branches'
   | 'calendar'
   | 'data-export'
@@ -300,6 +299,12 @@ export class AppStore {
   branch: string = MAIN_BRANCH;
   /** An engine for each timeline looked at (the one viewed, a shot's, the other side of a comparison), kept while the project is open. */
   private engines = new Map<string, Engine>();
+  /** (D9018) Whose land is seen at a place of the map open (null: nobody's): while borders are on their way there, as the last picture has it; else as the record says. */
+  ownerSeen(lon: number, lat: number, layerId: string = this.layerId): string | null {
+    if (!this.engine || !layerId) return null;
+    const seen = this.renderer.ownerShown(this.engine, this.spaceId, layerId, lon, lat, this.historyPlay.on ? undefined : this.time);
+    return seen !== undefined ? seen : this.engine.valueAtPoint(this.spaceId, layerId, lonLatToVec(lon, lat), this.time);
+  }
   /** History as a timeline has it (a branch that no longer exists: the main timeline). */
   engineFor(branch: string | undefined | null): Engine {
     const w = this.world;
@@ -874,8 +879,6 @@ export class AppStore {
   pickOrigin: string | null = null;
   /** (D9005, border moves) The border under the pointer in History (its change), and the box open at a border clicked. See border-move-ui.ts. */
   borderMove: { hover: string | null; box: { ids: string[]; x: number; y: number; at?: [number, number]; face?: number } | null } = { hover: null, box: null };
-  /** The change whose border shifts are being generated (D195: the dialog is open on it). */
-  shiftsFor: string | null = null;
   /** A callout (D107) whose place is chosen by the next click on the shot's preview: its overlay id. */
   pickCallout: string | null = null;
   /** What each change recorded into an event does: at once, or spreading for how long, and how (D86; kept on this computer). */
@@ -1620,7 +1623,7 @@ export class AppStore {
       const sel = patch.selection;
       let owner: string | null = null;
       if (sel.kind === 'entity') { const e = this.world?.get('entity', sel.id); if (e && (e.type_id === 'polity' || e.type_id === 'faction')) owner = e.id; }
-      else if (sel.kind === 'point' && this.engine && this.layerId) owner = this.engine.valueAtPoint(this.spaceId, this.layerId, lonLatToVec(sel.lon, sel.lat), this.time);
+      else if (sel.kind === 'point') owner = this.ownerSeen(sel.lon, sel.lat);
       if (owner) patch = { ...patch, paintValue: owner };
     }
     // (D578, history-33) A territory tool picked up with nobody in Give to: the country last given land to.

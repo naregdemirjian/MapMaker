@@ -4,13 +4,12 @@
 import { useStore } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { parseJSON, leafDescendants, effectTime, isUntracked, type Resolution, type TransitionSpec } from '../../temporal-engine/engine.ts';
-import { recordedNow } from '../../domain/border-moves.ts';
+import { withStyle } from '../../domain/border-arrival.ts';
 import { compare, fromStore, MS_PER_DAY, type Instant } from '../../core-time/index.ts';
 import { isBaseEvent, type EffectRow } from '../../world-model/schema.ts';
 import type { World } from '../../world-model/world.ts';
 import { PropGroup } from '../shell/Group.tsx';
-import { InlineDialog } from '../shell/DialogFrame.tsx';
-import { BorderShiftsDialog } from './BorderShifts.tsx';
+import { BorderShifts } from './BorderShifts.tsx';
 import { ChangeLength } from './RecordLength.tsx';
 import { RoutineTick, MoveNotes } from './ArrivalChoice.tsx';
 import { givesLand } from '../../domain/border-switches.ts';
@@ -159,30 +158,13 @@ export function regionCentre(s: S, f: EffectRow): [number, number] {
 /** Make a change happen in this way, keeping how long it takes (D86) and where it spreads from. */
 export function setChangeAnimation(s: S, f: EffectRow, style: string): void {
   const ev = s.world!.get('event', f.event_id);
-  const old = parseJSON<TransitionSpec | null>(f.transition, null);
-  let spec: TransitionSpec | null = null;
-  if (style === 'advance') spec = { style: 'advance', origin: old?.origin ?? regionCentre(s, f), easing: 'smooth' };
-  else if (style === 'border') spec = { style: 'border', easing: 'smooth' };
-  else if (style === 'dissolve') spec = { style: 'dissolve', easing: 'smooth' };
-  else if (style === 'fade') spec = { style: 'fade' };
-  // (In an event without an end, a change that starts to spread takes a year until chosen otherwise.)
-  if (spec) {
-    if (old?.until) spec.until = old.until;
-    else if (old?.for) spec.for = old.for;
-    else if (!ev || ev.end_day === null) spec.for = { n: 1, unit: 'year' };
-    if (old?.next) spec.next = true;
-    if (spec.style === 'advance' && old?.origins) spec.origins = old.origins;
-    // (D9002) A change that starts to move now is timed in turn where it has no length of its own; one that moved
-    // already keeps its timing.
-    if (!old || old.style === 'instant') spec = recordedNow(spec);
-    else if (old.inTurn !== undefined) spec.inTurn = old.inTurn;
-  }
+  const spec = withStyle(parseJSON<TransitionSpec | null>(f.transition, null), style, { origin: () => regionCentre(s, f), endless: !ev || ev.end_day === null });
   s.execute((wd) => cmd.setEffectTransition(wd, f.id, spec));
 }
 
 /** Whether a change can be given border shifts (D195): land that one country gains. */
 export function shiftable(f: EffectRow): boolean {
-  if (f.kind !== 'assign') return false;
+  if (!givesLand(f)) return false;
   const sets = parseJSON<Resolution>(f.resolution, { set: [] }).set;
   return sets.length === 1 && !!sets[0][1];
 }
@@ -270,9 +252,7 @@ export function ChangePanel({ id }: { id: string }) {
       {animatable && shiftable(f) && (
         <PropGroup id="change:shifts" title="Border shifts" folded>
           {made && <div className="muted" data-testid="change-shifts">Border shifts: {cmd.generatedShifts(w, f.id).length} generated, every {made.every.n === 1 ? made.every.unit : `${made.every.n} ${made.every.unit}s`}</div>}
-          {s.dialog === 'border-shifts' && s.shiftsFor === f.id
-            ? <p className="muted">Open in its own window.</p>
-            : <InlineDialog.Provider value={true}><BorderShiftsDialog key={f.id} effectId={f.id} /></InlineDialog.Provider>}
+          <BorderShifts key={f.id} effectId={f.id} />
         </PropGroup>
       )}
     </div>

@@ -6,7 +6,6 @@ import { linkOf, linkTo, linkMap, kindOfThing, mapsOn, LINK_KIND_NAMES, type Lin
 import { ownMapSigns, placesCanHaveMaps, type OwnMapSign } from './own-map-signs.ts';
 export { ownMapSigns, placesCanHaveMaps, type OwnMapSign };
 import { lonLatToScreen, screenToLonLat, type View } from '../render-engine/camera.ts';
-import { lonLatToVec } from '../geo-kernel/vec.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import { openMenu } from './components/ContextMenu.tsx';
 
@@ -45,7 +44,7 @@ export function placeAt(view: View, p: [number, number]): { thing: LinkThing; na
   const ll = screenToLonLat(view, p[0], p[1]);
   if (!ll) return null;
   for (const layer of w.all('layer').filter((l) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).sort((a, b) => b.sort_order - a.sort_order)) {
-    const owner = e.valueAtPoint(s.spaceId, layer.id, lonLatToVec(ll[0], ll[1]), s.time);
+    const owner = s.ownerSeen(ll[0], ll[1], layer.id);
     const ent = owner ? w.get('entity', owner) : undefined;
     if (ent) return { thing: { entity: ent.id }, name: ent.name };
   }

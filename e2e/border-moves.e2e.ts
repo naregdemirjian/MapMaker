@@ -41,13 +41,14 @@
 // The rules, as measured (a point's owner is the nearest owner's colour; points on a line or a highlight are left out):
 //  1 no jump: between two moments, land changing owner that does not shrink as the moments are taken closer;
 //  2 it starts at the border: the first land a move takes touches land its owner showed when it set off (with no
-//    shared border on record: the part of its land nearest to that owner's);
+//    shared border on record: the part of its land nearest to that owner's; a country that held none has none to come from: D9023);
 //  3 arrived before the next: when a move that follows on from it sets off, all its land shows its owner;
 //  4 only forward: land that came to show its owner does not show another before its next recorded change;
 //  5 at rest, the record: with nothing under way, and on a film's first and last frame, the picture is the record;
 //  6 one routine: a frame drawn afresh, the same frame drawn after others (kept pictures), and a film "as recorded"
 //    against the working view at the same instant, agree;
-//  7 what is clicked is what is seen: the engine's answer for a point (`valueAtPoint`) against the picture;
+//  7 what is clicked is what is seen: what a click asks (`ownerShown` of the renderer that drew the picture, then the
+//    record; D9018) against the picture, on dates and in films (not of land that fades: it shows two colours at once);
 //  8 one line, no islands (step 7, D9010): a piece of an owner's land that stands apart from the rest of it in the
 //    picture stands apart in the record too, before the first change or after one of those begun by then, or is what its
 //    own move's front leaves last (at a jagged coast); and no later move of an owner runs on behind land that an earlier
@@ -197,7 +198,7 @@ try {
       const cv = new OffscreenCanvas(W, H), cx = cv.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
       const fills = { ...B.PASS_DEFS.find((d: any) => d.name === 'fills') };
       const passes = new Set(['fills']);
-      interface Pic { own: Uint8Array; raw: Uint8ClampedArray; waits?: boolean; waiting?: Set<string>; moving?: boolean }
+      interface Pic { own: Uint8Array; raw: Uint8ClampedArray; waits?: boolean; waiting?: Set<string>; moving?: boolean; /** Rule 7: the points a click answers another owner at than the picture. */ missed?: number }
       /** Each point's owner (1 and up: the scenario's owners in OWNERS' order; 0 nobody; 255 not told), and its colour with its opacity worked in. */
       let palette: number[] = names.map((_, j) => j);
       const read = (): Pic => {
@@ -426,7 +427,25 @@ try {
             return pic;
           };
           const pics = new Map<number, Pic>();
-          const at = (pos: number): Pic => { let pic = pics.get(pos); if (!pic) pics.set(pos, (pic = draw(fresh, pos))); return pic; };
+          // Rule 7 asks what a click asks (D9018): the renderer that drew the picture, while it is the last one it drew; then the record.
+          const clicked = new Set<number>();
+          const missed = (pic: Pic, t: any): number => {
+            let bad = 0, asked = 0;
+            // (Land that fades from one owner's colour into another's shows both at once: not asked.)
+            const fades = new Set<number>([...(fresh.onTheWay.get(layerId)?.groups.values() ?? [])].filter((g: any) => !g.advance).flatMap((g: any) => g.faces));
+            // (Which parcel a place lies in is known here for every point: looked up anew in every picture, real outlines took a minute.)
+            fresh.parcelAt = () => face[asked];
+            for (let y = 1; y < H - 1; y += 2) for (let x = 1; x < W - 1; x += 2) {
+              const p = y * W + x, o = pic.own[p];
+              if (o === 255 || fades.has(face[p]) || pic.own[p - 1] !== o || pic.own[p + 1] !== o || pic.own[p - W] !== o || pic.own[p + W] !== o) continue;
+              asked = p;
+              const seen = fresh.ownerShown(engine, spaceId, layerId, b.lon0 - EDGE + (x + 0.5) / PX, b.lat0 + 5 + EDGE - (y + 0.5) / PX, isFilm ? undefined : t), v = seen !== undefined ? seen : engine.valueAtPoint(spaceId, layerId, vec[p], t, face[p]);
+              if ((v ? idx.get(v) ?? 255 : 0) !== o) bad += 4;
+            }
+            delete fresh.parcelAt;
+            return bad;
+          };
+          const at = (pos: number): Pic => { let pic = pics.get(pos); if (!pic) { pics.set(pos, (pic = draw(fresh, pos))); if (clicked.has(pos)) pic.missed = missed(pic, isFilm ? B.timeAt(shot, pos) : instant(b.base + pos)); } return pic; };
           // The moments looked at: evenly through, and round every date and every end.
           const set = new Set<number>([lo, hi]);
           const even = isFilm ? Math.min(hi - lo, 110) : 100;
@@ -438,6 +457,7 @@ try {
             else { set.add(p); set.add(p - EPS * 1000); }
           }
           const pos = [...set].sort((x, y) => x - y);
+          for (let k = 0; k < pos.length; k += 2) clicked.add(pos[k]);
           const days = pos.map(dayAt);
           /** The place on the clock just before a day: where the map stands when a change of that day sets off. */
           const justBefore = (day: number): number | null => { const p = posOf(day); return p === null ? null : isFilm ? Math.max(lo, p - 1e-4) : p - EPS * 1000; };
@@ -508,7 +528,8 @@ try {
                   let touch = 0, shown = false;
                   for (let p = 0; p < N; p++) { if (theirs(p)) shown = true; if (wide[p] && !A.mask[p] && (rb[p] === A.g || picA.own[p] === A.g)) touch++; }
                   const adj = touch >= 10;
-                  if (shown) {
+                  // (D9023) A country that showed no land when it set off has none to come from: of several pieces given it at once the largest starts from its middle.
+                  if (shown && (adj || pic0.own.includes(A.g))) {
                     const dist = distTo(theirs);
                     let ds = 1e6, dm = 1e6;
                     for (let p = 0; p < N; p++) if (A.mask[p]) { if (dist[p] < dm) dm = dist[p]; if (pic.own[p] === A.g && pic0.own[p] !== A.g && dist[p] < ds) ds = dist[p]; }
@@ -704,19 +725,9 @@ try {
             judge(8, hook / HOOK, hook / PX, `${label}: a later move has run on behind ${(hook / PX).toFixed(1)}° of land that is still to be taken, on day ${hookAt >= 0 ? dayAt(hookAt).toFixed(1) : ''}`, pi, hookAt >= 0 ? [hookAt] : []);
           }
           // Rule 7: what is clicked is what is seen.
-          if (!isFilm) {
+          {
             let worst = 0, where = -1;
-            for (let k = 0; k < pos.length; k += 2) {
-              const pic = at(pos[k]), t = instant(b.base + pos[k]);
-              let bad = 0;
-              for (let y = 1; y < H - 1; y += 2) for (let x = 1; x < W - 1; x += 2) {
-                const p = y * W + x, o = pic.own[p];
-                if (o === 255 || pic.own[p - 1] !== o || pic.own[p + 1] !== o || pic.own[p - W] !== o || pic.own[p + W] !== o) continue;
-                const v = engine.valueAtPoint(spaceId, layerId, vec[p], t, face[p]);
-                if ((v ? idx.get(v) ?? 255 : 0) !== o) bad += 4;
-              }
-              if (bad > worst) { worst = bad; where = pos[k]; }
-            }
+            for (let k = 0; k < pos.length; k += 2) { const bad = at(pos[k]).missed ?? 0; if (bad > worst) { worst = bad; where = pos[k]; } }
             judge(7, worst / (0.02 * N + 0.01), worst / PX / PX, `${label}: a click answers another owner than the picture over ${(worst / PX / PX).toFixed(1)} square degrees`, pi, where >= 0 ? [where] : []);
           }
         });
