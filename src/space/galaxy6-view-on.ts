@@ -17,6 +17,10 @@ export const TINY: { draft: Fine6; whole: Fine6 } = {
   whole: { ground: 256, gas: 1536, warm: 384, past: 256, lights: 384, lifted: 128, deep: 12, clusters: 0.02 },
 };
 
+/** The galaxy small pictures are taken of (galaxy6-small.ts). */
+const SMALL: Fine6 = { ground: 512, gas: 1024, warm: 512, past: 512, lights: 1024, lifted: 256, deep: 16 };
+export const small6 = (): Fine6 => (on?.whole.clusters ? on.draft : SMALL);
+
 /** How finely its galaxies are made; `quick`: tests ask for a way of making a moving view's pictures whatever this computer can (0: as on a fast card). */
 export interface On6 { draft: Fine6; whole: Fine6; quick?: number }
 /** (Tests) Whether look 6 draws the galaxies it can, and how finely; null: off, every picture as it is without it. */

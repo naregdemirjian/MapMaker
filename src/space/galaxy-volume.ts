@@ -30,7 +30,8 @@ import { Galaxy6, guessCosts6, type Kind6, type Parts6 } from './galaxy6-ready.t
 import { View6 } from './galaxy6-view.ts';
 import { Costs6 } from './galaxy6-view-costs.ts';
 import { eyeOfShot } from './galaxy6-view-eye.ts';
-import { draws6, look6, plan6Key, plan6Of } from './galaxy6-view-on.ts';
+import { drawnLarger, Small6 } from './galaxy6-small.ts';
+import { draws6, look6, plan6Key, plan6Of, small6 } from './galaxy6-view-on.ts';
 
 /** How finely a galaxy is prepared: while working, or for a render. */
 export type GalaxyDetail = 'work' | 'render';
@@ -2058,13 +2059,44 @@ export class GalaxyVolume {
   private sent6 = (parts: Parts6): void => this.sent(parts.map((p) => ({ kind: 'work', est: p.est, units: p.units, six: p.kind })));
   private unit6 = (kind: Kind6): number => this.costs6.unit(kind);
   /** (D3014) A final picture of a galaxy of look 6 begun (galaxy6-final.ts): of the galaxy the map's view has, or of one made for it. */
-  private async final6(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, ask: FinalAsk6, turn: () => Promise<void>, check: () => void): Promise<Final6> {
+  private async final6(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, ask: FinalAsk6, turn: () => Promise<void>, check: () => void, ready?: (share: number) => void): Promise<Final6> {
     // (one at a time: they share the galaxy and what is kept of it on the card)
     while ([...this.finals].some((f) => f instanceof Final6)) await turn();
-    const six = this.view6Of(), key = plan6Key(g), plan = plan6Of(g), make = (): Galaxy6 => new Galaxy6(six.card, key, plan, look6()!, this.soft), lent = six.lend(key, make);
-    const f = new Final6(six.card, { allow: () => this.allow('final'), sent: this.sent6, unit: this.unit6, turn, check }, lent ?? make(), !lent, look, ask);
+    // (of a galaxy the map does not show only the finished one is made)
+    const six = this.view6Of(), key = plan6Key(g), plan = plan6Of(g), { whole } = look6()!, lent = six.lend(key, () => new Galaxy6(six.card, key, plan, look6()!, this.soft));
+    const f = new Final6(six.card, { allow: () => this.allow('final'), sent: this.sent6, unit: this.unit6, turn, check, ready }, lent ?? new Galaxy6(six.card, key, plan, { draft: whole, whole }, this.soft), !lent, look, ask);
     this.finals.add(f);
     try { return await f.begin(eyeOfShot(shot, plan.ly)); } catch (e) { this.finalEnd(f); throw e; }
+  }
+  /** (D3014) Small pictures of galaxies of look 6: their maker, and those lately made. */
+  private smalls: Small6 | null = null; private smallKept = new Map<string, OffscreenCanvas>();
+  private smallKey(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { over?: boolean; alpha?: boolean }): string { return `${plan6Key(g)}|${JSON.stringify(look)}|${shotKey(shot)}|${o.over ? 'over' : ''}${o.alpha ? 'alpha' : ''}`; }
+  /**
+   * (D3014) A small picture of a galaxy: as `thumb` gives it at once, but those of look 6 are made first (a galaxy of
+   * their own, beside the map's view, in the slices it leaves; `thumb` then has them). `over`: laid over a sky, its own
+   * dark one is taken off; `alpha`: its light as its opacity. Null where the card cannot draw it.
+   */
+  async thumbSoon(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, o: { over?: boolean; alpha?: boolean } = {}): Promise<OffscreenCanvas | null> {
+    return this.ok && draws6(g) ? this.small6(g, look, (by) => shotOf(view, by), o) : this.thumb(g, look, view, o);
+  }
+  /** (`shot`: the camera, so many times as large.) */
+  private async small6(g: GalaxySettings, look: GalaxyAppearance, shot: (by: number) => GalaxyShot, o: { over?: boolean; alpha?: boolean }): Promise<OffscreenCanvas | null> {
+    const one = shot(1), key = this.smallKey(g, look, one, o), had = this.smallKept.get(key); if (had) return had;
+    const by = drawnLarger(one.width, one.height), plan = plan6Of(g), { card } = this.view6Of();
+    this.smalls ??= new Small6(card, {
+      allow: () => (this.finals.size || this.six?.moves ? 0 : this.allow('small')), sent: this.sent6, unit: this.unit6, check: () => { if (!this.ok) throw Object.assign(new Error('The graphics card was lost'), { name: 'CardLost' }); },
+      turn: async () => { await new Promise<void>((r) => setTimeout(r, 0)); this.tick++; },
+    }, (k, p) => { const small = small6(); return new Galaxy6(card, k, p, { draft: small, whole: small }, this.soft, false); });
+    try {
+      const { w, h, px } = await this.smalls.picture(plan6Key(g), plan, eyeOfShot(shot(by), plan.ly), look, { rays: by > 1 ? 1 : 4, over: !!o.over, alpha: !!o.alpha }, by), c = new OffscreenCanvas(w, h);
+      c.getContext('2d')!.putImageData(new ImageData(px, w, h), 0, 0); this.smallKept.set(key, c); if (this.smallKept.size > 60) this.smallKept.delete(this.smallKept.keys().next().value!);
+      return c;
+    } catch (e) { if (this.ok) console.warn('A small picture of a galaxy could not be made:', e); return null; }
+  }
+  /** (D3014) A galaxy's face from above, as `face` gives it at once: that of a galaxy of look 6 is made first. */
+  async faceSoon(g: GalaxySettings, look: GalaxyAppearance, size = FACE_SIZE): Promise<{ canvas: OffscreenCanvas; extent: number } | null> {
+    if (!this.ok || !draws6(g)) return this.face(g, look, size);
+    const extent = pictureExtent(drawnModel(g)), canvas = await this.small6(g, { ...look, background: 0 }, (by) => faceShot(size * by, extent), { over: true }); return canvas && { canvas, extent };
   }
   /** (D3011) The working view of a galaxy of look 6: the card holds one galaxy's at a time, so today's looks' are let go of; while a final picture is made it shows its latest (D909). */
   private view6(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, now: number): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held?: boolean } | null {
@@ -2475,8 +2507,10 @@ export class GalaxyVolume {
    * of its own (256², no single stars), with the design's one exposure; the working view's maps are left alone. On a
    * canvas of its own; null if the card cannot draw it.
    */
-  thumb(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView): OffscreenCanvas | null {
+  thumb(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, o: { over?: boolean; alpha?: boolean } = {}): OffscreenCanvas | null {
     if (!this.ok) return null;
+    // (D3014) Those of look 6 are made before (`thumbSoon`).
+    if (draws6(g)) return this.smallKept.get(this.smallKey(g, look, shotOf(view, 1), o)) ?? null;
     const key = volumeKey(g);
     if (this.thumbMaps && this.thumbMaps.key !== key) { this.freePrepared(this.thumbMaps); this.thumbMaps = null; }
     this.thumbMaps ??= this.makePrepared(g, THUMB_MAP, 0);

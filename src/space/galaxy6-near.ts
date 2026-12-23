@@ -63,16 +63,19 @@ const FINE_ENOUGH = 0.7, STEP = 2;
 /** The pieces of a level that a view shows, the nearest to its middle first; no further than `most` (then one too many tells that there are more). */
 export function shownPieces(e: Eye6, level: number, warp: readonly [number, number, number, number], most: number): Array<[number, number]> {
   // (places in the picture are told from where its lens points: a part of a larger one lies beside that)
-  const side = sideAt(level), rows = Math.round((2 * EXT) / side), high = 0.5, [mx0, my0] = middleOf(e), cx = e.width / 2 - mx0, cy = e.height / 2 - my0, at = (p: V3): [number, number] => { const q = p.map((v, i) => v - e.target[i]) as unknown as V3, s = e.focal / (e.distance + dot(q, e.forward)); return [s * dot(q, e.right), s * dot(q, e.up)]; };
+  const side = sideAt(level), rows = Math.round((2 * EXT) / side), high = 0.5, [mx0, my0] = middleOf(e), cx = e.width / 2 - mx0, cy = e.height / 2 - my0, deep = (p: V3): number => e.distance + dot(p.map((v, i) => v - e.target[i]) as unknown as V3, e.forward), at = (p: V3): [number, number] => { const q = p.map((v, i) => v - e.target[i]) as unknown as V3, s = e.focal / deep(p); return [s * dot(q, e.right), s * dot(q, e.up)]; };
   // (where the picture's corners meet the galaxy's plane, and how far that goes with the height)
-  const f = e.forward, flat = Math.abs(f[2]) < 1e-3, corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => {
-    const d = f.map((v, i) => v * e.focal + (cx + 0.5 * a * e.width) * e.right[i] + (cy + 0.5 * b * e.height) * e.up[i]), o = e.target.map((v, i) => v - f[i] * e.distance); return [-1, 1].map((z) => { const t = (z * high - o[2]) / d[2]; return [o[0] + t * d[0], o[1] + t * d[1]]; });
+  let flat = Math.abs(e.forward[2]) < 1e-3; const f = e.forward, corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => {
+    const d = f.map((v, i) => v * e.focal + (cx + 0.5 * a * e.width) * e.right[i] + (cy + 0.5 * b * e.height) * e.up[i]), o = e.target.map((v, i) => v - f[i] * e.distance); return [-1, 1].map((z) => { const t = (z * high - o[2]) / d[2]; flat ||= !(t > 0); return [o[0] + t * d[0], o[1] + t * d[1]]; });
   }).flat(), range = (i: 0 | 1): [number, number] => (flat ? [0, rows - 1] : [Math.max(Math.floor((Math.min(...corners.map((c) => c[i])) + EXT) / side), 0), Math.min(Math.floor((Math.max(...corners.map((c) => c[i])) + EXT) / side), rows - 1)]);
   const [x0, x1] = range(0), [y0, y1] = range(1), found: Array<[number, number, number]> = []; if ((x1 - x0 + 1) * (y1 - y0 + 1) > 40 * most + 400) return new Array(most + 1).fill([0, 0]);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const X = -EXT + x * side, Y = -EXT + y * side, near = Math.hypot(Math.max(X, -X - side, 0), Math.max(Y, -Y - side, 0)); if (near > 19.4) continue;          // (no gas out there)
     const mx = X + side / 2, my = Y + side / 2, r = Math.hypot(mx, my), k = Math.min(Math.max((r - warp[1]) / warp[2], 0), 1) ** 2 * (3 - 2 * Math.min(Math.max((r - warp[1]) / warp[2], 0), 1)), up = warp[0] * k * k * Math.sin(Math.atan2(my, mx) - warp[3]), h = 0.09 + 0.07 * Math.min(Math.max((r - 8) / 8, 0), 1);
-    const box = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => at([X + (n & 1) * side, Y + ((n >> 1) & 1) * side, up + (n & 4 ? h : -h)])), across = [box[1], box[2], box[4]].map((p) => [box[0][1] - p[1], p[0] - box[0][0]]);
+    const ends = [0, 1, 2, 3, 4, 5, 6, 7].map((n): V3 => [X + (n & 1) * side, Y + ((n >> 1) & 1) * side, up + (n & 4 ? h : -h)]), before = ends.filter((p) => deep(p) > 0.02 * e.distance).length;
+    // (beside or behind an eye close over the galaxy)
+    if (!before) continue; if (before < 8) { found.push([x, y, 1e6]); continue; }
+    const box = ends.map(at), across = [box[1], box[2], box[4]].map((p) => [box[0][1] - p[1], p[0] - box[0][0]]);
     if ([[1, 0], [0, 1], ...across].some(([a, b]) => { const v = box.map((p) => (p[0] - cx) * a + (p[1] - cy) * b), w = 0.5 * (Math.abs(a) * e.width + Math.abs(b) * e.height) + 2 * Math.hypot(a, b); return Math.min(...v) > w || Math.max(...v) < -w; })) continue;
     const m = at([mx, my, up]); found.push([x, y, Math.hypot(m[0] - cx, m[1] - cy)]);
   }

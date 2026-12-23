@@ -152,25 +152,29 @@ export class Galaxy6 {
   /** A picture other than the map's view is being made of it: it is not let go of meanwhile. */
   lent = false;
   readonly times: Record<string, number> = {};
-  private card: Card6; private soft: boolean; private stop = new AbortController(); private t0 = performance.now();
+  private card: Card6; private soft: boolean; private keep: boolean; private parts: number; private stop = new AbortController(); private t0 = performance.now();
   private left: Array<{ fine: Fine6; name: 'draft' | 'whole'; ground: Promise<Kept6>; have: Kept6 | null; failed?: unknown; known?: Born6 }> = [];
   private making: Making6 | null = null; private ready: { r: Ready6; jobs: PhotoJob[]; at: { n: number } } | null = null;
-  constructor(card: Card6, key: string, plan: Plan6, fine: { draft: Fine6; whole: Fine6 }, soft: boolean) {
+  /** (`draft` the same as `whole`: no draft. `keep`: what the processor makes of it is kept, for a card that comes back.) */
+  constructor(card: Card6, key: string, plan: Plan6, fine: { draft: Fine6; whole: Fine6 }, soft: boolean, keep = true) {
     this.card = card; this.key = key; this.soft = soft;
     // (tests: only a share of the clusters)
     const { s } = plan, share = fine.whole.clusters ?? 1;
     this.plan = share < 1 ? { ...plan, s: { ...s, births: { ...s.births, clusters: s.births.clusters * share } } } : plan;
-    if (saved?.key !== key) saved = { key };
-    const kept = saved!, ask = (cells: number, had: Kept6 | undefined, keep: (g: Kept6) => void): Promise<Kept6> => (had ? Promise.resolve(had) : askGround(this.plan.s, plan.courses, cells, this.stop.signal).then((g) => { keep(g); return g; }));
+    if (keep && saved?.key !== key) saved = { key };
+    this.keep = keep; const kept: NonNullable<typeof saved> = saved?.key !== key ? { key } : keep ? saved : { ...saved }, ask = (cells: number, had: Kept6 | undefined, keep: (g: Kept6) => void): Promise<Kept6> => (had ? Promise.resolve(had) : askGround(this.plan.s, plan.courses, cells, this.stop.signal).then((g) => { keep(g); return g; }));
     // (a galaxy whose finished one was made before starts its draft from the same foundation and the same clusters)
     const whole = ask(fine.whole.ground, kept.ground, (g) => { kept.ground = g; }), draft = kept.ground ? whole : fine.draft.ground === fine.whole.ground ? whole : ask(fine.draft.ground, kept.draftGround, (g) => { kept.draftGround = g; });
-    for (const [name, f, ground, known] of [['draft', fine.draft, draft, kept.births ?? kept.draftBirths], ['whole', fine.whole, whole, kept.births]] as const) {
+    for (const [name, f, ground, known] of [['draft', fine.draft, draft, kept.births ?? kept.draftBirths], ['whole', fine.whole, whole, kept.births]].slice(fine.draft === fine.whole ? 1 : 0) as Array<['draft' | 'whole', Fine6, Promise<Kept6>, Born6 | undefined]>) {
       const one: Galaxy6['left'][number] = { fine: f, name, ground, have: null, known }; this.left.push(one);
       ground.then((g) => { one.have = g; this.times[`${name}Ground`] ??= Math.round(performance.now() - this.t0); }, (e: unknown) => { one.failed = e; });
     }
+    this.parts = this.left.length;
   }
   /** Whether one is half made on the card. */
   get busy(): boolean { return !!this.making || !!this.ready; }
+  /** How far all of it is (of 1). */
+  get share(): number { return this.whole ? 1 : (this.done - 2 + this.parts) / this.parts; }
   /** How far it is: 0 to 1 the draft, to 2 the finished one. */
   get done(): number { const j = this.left[0]; return !j ? 2 : (j.name === 'draft' ? 0 : 1) + 0.97 * (this.ready ? 1 : this.making?.done ?? 0); }
   /** Goes on with the making for so long: what was sent to the card. */
@@ -195,7 +199,7 @@ export class Galaxy6 {
     if (!this.ready) {
       const r = new Ready6(this.card, this.making, this.plan.s, j.fine, this.soft, j.have, unit); this.ready = { r, jobs: r.jobs(), at: { n: 0 } };
       this.times[`${j.name}Made`] = Math.round(performance.now() - this.t0); this.card.check();
-      if (!this.card.gl.isContextLost() && saved?.key === this.key) { if (j.name === 'whole') { saved.births = this.making.made.births; saved.draftBirths = saved.draftGround = undefined; } else saved.draftBirths ??= this.making.made.births; }
+      if (this.keep && !this.card.gl.isContextLost() && saved?.key === this.key) { if (j.name === 'whole') { saved.births = this.making.made.births; saved.draftBirths = saved.draftGround = undefined; } else saved.draftBirths ??= this.making.made.births; }
     }
     const spent = parts.reduce((a, p) => a + p.est, 0), q = this.ready; if (spent < 0.8 * ms) parts.push(...doJobs(q.jobs, q.at, ms - spent, unit));
     if (!q.jobs.length) {

@@ -16,6 +16,7 @@ export interface Eye6 {
   right: V3; up: V3; forward: V3; target: V3; distance: number; focal: number; width: number; height: number; /** A flat chart: no sky lies behind it. */ chart?: true;
   /** A part of a larger picture (`partOf`): its corner there (pixels from the lower left one), and the larger picture's size. */
   part?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  /** How much of the sky's stars and far galaxies there are (1: all; an eye nearer than the map's sees more of the sky, a film's). */ sky?: number;
 }
 /** The part of a view's picture from x, y (pixels from its lower left corner), w by h large: the same light to the last bit wherever the picture is cut. */
 export const partOf = (e: Eye6, x: number, y: number, w: number, h: number): Eye6 => ({ ...e, width: w, height: h, part: e.part ? { ...e.part, x: e.part.x + x, y: e.part.y + y } : { x, y, w: e.width, h: e.height } });

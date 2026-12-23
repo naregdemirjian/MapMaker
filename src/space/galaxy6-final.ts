@@ -15,7 +15,7 @@ import { TAKEN_FS } from './galaxy6-view-glsl.ts';
 import { SKY_SHOWN } from './galaxy6-view.ts';
 
 /** What the engine gives (galaxy-volume.ts): the card's time and what each kind of work costs, as the map's view has them; between two slices the page has its turn, and the picture may be stopped there. */
-export interface FinalHost6 { allow(): number; sent(parts: Parts6): void; unit(kind: Kind6): number; turn(): Promise<void>; check(): void }
+export interface FinalHost6 { allow(): number; sent(parts: Parts6): void; unit(kind: Kind6): number; turn(): Promise<void>; check(): void; /** Told how far the galaxy and its first picture are (of 1), until the first tile can be asked for. */ ready?(share: number): void }
 /**
  * How a picture is to be: rays a pixel; `over`: laid over the map's own sky (its own dark sky is taken off), or as it is;
  * `alpha`: its light as its own opacity, and nothing where there is only the camera's noise.
@@ -43,7 +43,7 @@ export class Final6 {
   private whole: Frame6 | null = null;
   private part: { light: Light6; tone: Part6 } | null = null; private taken: Pic | null = null;
   /** How a larger one is cut, and which level of pieces it has. */
-  private grid = { across: 1, down: 1, w: 1, h: 1 }; private by = 1; private most: number | null = null;
+  private gone = false; private grid = { across: 1, down: 1, w: 1, h: 1 }; private by = 1; private most: number | null = null;
   /** The parts drawn and not yet all handed out: their bytes, the upper row first, and how many of their pixels are still to be asked for. */
   private made = new Map<string, { px: Uint8Array; left: number }>();
   /** Light-years to a unit of the galaxy's plan. */
@@ -62,6 +62,7 @@ export class Final6 {
     while (!g.whole || g.next) {
       if (g.next) { g.finish(); continue; }
       const ms = this.host.allow(); if (ms > 0) { const did = g.work(ms, this.host.unit); if (did.length) this.host.sent(did); }
+      this.host.ready?.(0.8 * g.share);
       await this.host.turn();
     }
     if (!g.now) throw new Error('The graphics card could not hold the galaxy');
@@ -157,6 +158,7 @@ export class Final6 {
   private letPart(): void { this.part?.light.free(); this.part?.tone.free(); this.part = null; }
   /** Lets go of all it holds; the galaxy goes back to the map's view. */
   free(): void {
+    if (this.gone) return; this.gone = true;
     const { galaxy: g, card } = this; g.lent = false; this.made.clear();
     if (!card.gl.isContextLost()) { this.letPart(); this.whole?.free(); card.free(this.taken); }
     this.whole = null; this.taken = null;

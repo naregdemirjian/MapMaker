@@ -82,6 +82,8 @@ export class View6 {
   get later(): number { return performance.now() - this.changed < MOVING_MS || this.was || this.job?.what === 'tone' ? 0 : LATER_MS; }
   /** Its galaxy for a picture other than the map's view, if it is this one (`make`: it has none yet); null: that picture has one of its own made. */
   lend(key: string, make: () => Galaxy6): Galaxy6 | null { const g = (this.galaxy ??= make()); return g.key === key && !g.error ? g : null; }
+  /** Whether the map's view moves, or moved a moment ago: small pictures wait then. */
+  get moves(): boolean { return performance.now() - this.changed < 3 * MOVING_MS; }
   /** Something went wrong with this galaxy: it is drawn as before look 6. */
   failed(key: string): boolean { return this.galaxy?.key === key && !!this.galaxy.error; }
 

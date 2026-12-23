@@ -9,6 +9,7 @@ import { spaceSettingsOf, simOf } from '../world-model/world-settings.ts';
 import { galaxyCatalogue, type GalaxySettings } from '../space/galaxy.ts';
 import { newDesign, FACE_LOOK, type GalaxyFace } from '../space/galaxy-design.ts';
 import { galaxyShapeKey, appearanceOf } from '../space/galaxy-look.ts';
+import { draws6 } from '../space/galaxy6-view-on.ts';
 import { galaxyVolume } from '../space/galaxy-volume.ts';
 import { Api } from './api.ts';
 import { definitionProblems, type PlanetDefinition } from '../planet/model/definition.ts';
@@ -111,19 +112,20 @@ export function galaxyToUse(work: GalaxySettings, spaceId: string | null): { g: 
  * draw it (those computers then paint the picture as before).
  */
 export async function galaxyFace(g: GalaxySettings, spaceId: string | null): Promise<GalaxyFace | null> {
-  const shape = galaxyShapeKey(g), had = g.design?.face;
-  if (had && had.shape === shape && had.look === FACE_LOOK) return had;
+  // (D3014: a galaxy of look 6 has a face of its own look)
+  const shape = galaxyShapeKey(g), had = g.design?.face, faceLook = draws6(g) ? 6 : FACE_LOOK;
+  if (had && had.shape === shape && had.look === faceLook) return had;
   const vol = galaxyVolume(), projectId = store.projectId;
   if (!vol || !projectId) return null;
   const sp = spaceId ? store.world?.get('map_space', spaceId) : null;
   const look = appearanceOf(sp ? spaceSettingsOf(sp)?.galaxy?.appearance : null);
   try {
-    const f = vol.face(g, look);
+    const f = await vol.faceSoon(g, look);
     if (!f) return null;
     const blob = await f.canvas.convertToBlob({ type: 'image/png' });
     const up = await Api.uploadAsset(projectId, new File([blob], 'galaxy-face.png', { type: 'image/png' }));
     if (store.projectId !== projectId) return null;
-    return { file: up.file, size: f.canvas.width, extent: f.extent, shape, look: FACE_LOOK, at: new Date().toISOString() };
+    return { file: up.file, size: f.canvas.width, extent: f.extent, shape, look: faceLook, at: new Date().toISOString() };
   } catch (e) {
     console.warn('The galaxy\'s face-on picture could not be kept:', e);
     return null;

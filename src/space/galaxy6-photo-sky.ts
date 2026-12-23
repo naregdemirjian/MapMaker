@@ -30,8 +30,9 @@ const reach = (r: number): number => Math.min(REACH, Math.ceil(r + 1.5));
 
 /** What of the sky is in the picture: SKY_NUMBERS each. `big`: how large what counts in pixels is drawn in it. */
 export function skyInView(D: Float32Array, lot: number, e: Eye6, galaxies = FAR_GALAXIES, big = 1): number[] {
-  const out: number[] = [], { right: R, up: U, forward: F, width: W, height: H } = e, f = e.focal, [mx, my] = middleOf(e), far = REACH * Math.max(big, 1);
-  for (let n = 0, m = D.length / 3; n < m; n++) {
+  const out: number[] = [], { right: R, up: U, forward: F, width: W, height: H } = e, f = e.focal, [mx, my] = middleOf(e), far = REACH * Math.max(big, 1), m = D.length / 3, share = e.sky ?? 1;
+  for (let n = 0; n < m; n++) {
+    if (n === Math.ceil(share * galaxies)) n = Math.max(n, galaxies); if (n >= galaxies + share * (m - galaxies)) break;
     const x = D[3 * n], y = D[3 * n + 1], z = D[3 * n + 2], d = x * F[0] + y * F[1] + z * F[2];
     if (d < 0.2) continue;
     const a = (f * (x * R[0] + y * R[1] + z * R[2])) / d, b = (f * (x * U[0] + y * U[1] + z * U[2])) / d;

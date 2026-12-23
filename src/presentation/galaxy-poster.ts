@@ -9,8 +9,8 @@ import type { Camera } from '../render-engine/camera.ts';
 import { galaxyModel, type GalaxySettings } from '../space/galaxy.ts';
 import type { GalaxyAppearance } from '../space/galaxy-look.ts';
 import { galaxyVolume, cardBack, shotOf, type FinalPass, type GalaxyShot, type GalaxyVolume } from '../space/galaxy-volume.ts';
-import { makeSpaceView } from '../space/space-view.ts';
-import { galaxyLens } from '../space/galaxy6-view-on.ts';
+import { makeSpaceView, type SpaceView } from '../space/space-view.ts';
+import { draws6, galaxyLens } from '../space/galaxy6-view-on.ts';
 import { tilesIn, finalTiny } from './galaxy-tiles.ts';
 export { FINAL_TILE, tilesIn, setTinyFinals } from './galaxy-tiles.ts';
 import { writePicture, pictureStart, requestPixels, fullPixels, type PieceDrawn, type PosterRequest, type PosterResult } from './poster.ts';
@@ -54,14 +54,22 @@ export function galaxyPosterPlan(r: PosterRequest, galaxy: GalaxySettings, look:
 export const planShot = (plan: Pick<GalaxyPosterPlan, 'galaxy' | 'camera' | 'chart' | 'width' | 'height'>): GalaxyShot =>
   shotOf(makeSpaceView(plan.camera, plan.width, plan.height, galaxyModel(plan.galaxy).radiusLy, plan.chart, galaxyLens(plan.galaxy)), 1);
 
+/** A poster's view on a small picture of it. */
+const previewView = (plan: GalaxyPosterPlan, width: number, height: number): SpaceView =>
+  makeSpaceView(galaxyPosterCamera(plan.camera, [plan.width, plan.height], [width, height]), width, height, galaxyModel(plan.galaxy).radiusLy, plan.chart, galaxyLens(plan.galaxy));
+const previewHeight = (plan: GalaxyPosterPlan, width: number): number => Math.max(1, Math.round((width * plan.height) / plan.width));
+/** (D3014) That picture made, where it takes a moment (a galaxy of look 6), before it is drawn. */
+export async function galaxyPosterPreviewReady(plan: GalaxyPosterPlan, width: number): Promise<void> {
+  if (draws6(plan.galaxy)) await galaxyVolume()?.thumbSoon(plan.galaxy, plan.look, previewView(plan, width, previewHeight(plan, width)));
+}
 /** A small picture of a galaxy poster (`width` px across), drawn at once as the Galaxy Studio's quick picture, onto `canvas`. False where the card cannot. */
 export function drawGalaxyPosterPreview(canvas: HTMLCanvasElement | OffscreenCanvas, plan: GalaxyPosterPlan, width: number): boolean {
-  const height = Math.max(1, Math.round((width * plan.height) / plan.width));
+  const height = previewHeight(plan, width);
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height);
-  const v = galaxyVolume();
-  const c = v?.quick(plan.galaxy, plan.look, makeSpaceView(galaxyPosterCamera(plan.camera, [plan.width, plan.height], [width, height]), width, height, galaxyModel(plan.galaxy).radiusLy, plan.chart, galaxyLens(plan.galaxy)), 1);
+  const v = galaxyVolume(), view = previewView(plan, width, height);
+  const c = draws6(plan.galaxy) ? v?.thumb(plan.galaxy, plan.look, view) : v?.quick(plan.galaxy, plan.look, view, 1);
   if (!c) return false;
   ctx.drawImage(c, 0, 0, width, height);
   return true;

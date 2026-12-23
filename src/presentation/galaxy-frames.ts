@@ -12,6 +12,7 @@ import type { GalaxySettings } from '../space/galaxy.ts';
 import type { GalaxyAppearance } from '../space/galaxy-look.ts';
 import { galaxyShapeKey } from '../space/galaxy-look.ts';
 import { galaxyVolume, cardBack, shotOf, shotKey, type FinalPass, type GalaxyVolume } from '../space/galaxy-volume.ts';
+import { draws6 } from '../space/galaxy6-view-on.ts';
 import type { SpaceView } from '../space/space-view.ts';
 import { tilesIn, finalTiny } from './galaxy-tiles.ts';
 import { cameraMoves, type ShotSettings } from './sequence.ts';
@@ -133,8 +134,8 @@ export class GalaxyFrames {
   end(): void { this.endPass(); this.kept.clear(); }
 }
 
-/** A shot's galaxy frames, or null for "Draft (as today)" (each frame's quick picture, as before step 6b). */
-export function galaxyFramesFor(shot: { galaxyDrawing?: unknown; camera?: ShotSettings['camera'] }, o: { isCancelled?: () => boolean; onTile?: (pixels: number) => void } = {}): GalaxyFrames | null {
+/** A shot's galaxy frames, or null for "Draft (as today)" (each frame's quick picture, as before step 6b); of a galaxy of look 6 (D3014) every frame is a finished picture, a draft with one ray a pixel. */
+export function galaxyFramesFor(shot: { galaxyDrawing?: unknown; camera?: ShotSettings['camera'] }, o: { isCancelled?: () => boolean; onTile?: (pixels: number) => void } = {}, galaxy?: GalaxySettings): GalaxyFrames | null {
   const d = GALAXY_DRAWINGS.find((x) => x.id === galaxyDrawingOf(shot))!;
-  return d.samples ? new GalaxyFrames(d.samples, o) : null;
+  return d.samples || draws6(galaxy) ? new GalaxyFrames(d.samples || 1, o) : null;
 }
