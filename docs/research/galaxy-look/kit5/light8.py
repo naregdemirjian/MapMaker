@@ -10,12 +10,12 @@ from scipy import ndimage as ndi
 from make5 import glx, sm, EXT
 
 L8 = dict(
-    disc_sun=14.0, disc_h=1.05, disc_break=0.9, disc_out=0.45, disc_arm=0.45, disc_rag=0.35,          # the disc's light at 8.2 kpc; its scale over hR; where it breaks (of the radius); the outer scale
+    disc_sun=14.0, disc_h=1.05, disc_break=0.9, disc_out=0.45, disc_arm=0.70, disc_rag=0.35,          # the disc's light at 8.2 kpc; its scale over hR; where it breaks (of the radius); the outer scale
     dip=0.85, dip_r=0.9,                                                                              # beside the bar: how much thinner, how far (of the bar's half length)
     bar_sb=60.0, bar_w=0.26, bar_end=1.0, bar_h=0.18,                                                # the long bar's light, half width and half length (of the design's), height (kpc)
-    box_sb=260.0, box_a=0.23, box_b=0.13, box_p=1.0, box_h=0.65, box_waist=0.3, box_at=0.24,        # the bulge: light at its middle, its two lengths (of the bar's half length), height; the waist
-    wing_sb=80.0, wing_r=1.8, wing_h=0.9,                                                            # round it all a wide thin body of old stars, standing high: the far side's dust drowns behind it
-    heart_lum=2.5e8, heart_len=0.07, haze_k8=1.0, haze_mot=0.15)
+    box_sb=200.0, box_a=0.28, box_b=0.18, box_p=1.0, box_h=0.80, box_waist=0.3, box_at=0.24,        # the bulge: light at its middle, its two lengths (of the bar's half length), height; the waist
+    wing_sb=120.0, wing_r=1.8, wing_h=1.0,                                                            # round it all a wide thin body of old stars, standing high: the far side's dust drowns behind it
+    heart_lum=3.5e8, heart_len=0.055, haze_k8=1.0, haze_mot=1.1, haze_mot_in=0.2)
 
 
 def light8(G, K):
@@ -36,4 +36,5 @@ def light8(G, K):
     hb = K['box_h'] * (1 + K['box_waist'] * on * (np.exp(-((x - K['box_at'] * B) / (0.13 * B)) ** 2) - 0.5)) * (1 - 0.4 * sm((s - 3.0) / 3.0)); wing = K['wing_sb'] * bl * np.exp(-R / K['wing_r']) * sm((7.9 - R) / 2.0); mid = bar + box + wing; height = (bar * K['bar_h'] + box * hb + wing * K['wing_h']) / np.maximum(mid, 1e-6)
     f32 = np.float32; G['old2d'] = (disc * wave).astype(f32); G['mid2d'] = mid.astype(f32); G['midh'] = np.maximum(height, 0.1).astype(f32)
     p = np.exp(-(R - 8.18) / (1.15 * h)) * np.exp(-np.maximum(R - rb, 0) * (1 / (1.4 * ho) - 1 / (1.15 * h))) * sm((19.6 - R) / 2.5)          # stars of 0.3 to 1 billion years: some four parts in ten of the disc's light at the Sun
-    mot = L['haze'] / np.maximum(ring(L['haze']), 1e-9); G['haze'] = (p * K['haze_k8'] * 5.0 * (1 + K['haze_mot'] * (np.clip(mot, 0.2, 3.0) - 1))).astype(f32); return G
+    mot = L['haze'] / np.maximum(ring(L['haze']), 1e-9); mk = K['haze_mot_in'] + (K['haze_mot'] - K['haze_mot_in']) * sm((R - 1.1 * d['hR']) / (0.8 * d['hR']))          # mottled as star birth left it; the old middle long since mixed
+    G['haze'] = (p * K['haze_k8'] * 5.0 * np.maximum(1 + mk * (np.clip(mot, 0.2, 3.0) - 1), 0.1)).astype(f32); return G

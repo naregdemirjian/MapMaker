@@ -15,7 +15,7 @@ from make5 import glx, sm, hsh, EXT
 from flow7 import pnd, bl
 
 F9 = dict(rim_rag=0.10, npts=1000, nold=1000, gen_pts=1000, grain=0,
-          core=0.9, core_r=0.35, rip=0.050, rip_cold=0.022, rip_warm=0.045, rip_flare=0.8, rip_own=0.015, warm_z_L=0.2, floor=0.45, bits=34, bit_len=(1.0, 4.5), bit_r=(9.0, 17.0),                  # how far the sheets heave (rms, kpc), how deep each is (rms), how much more so at the rim, how far each height wanders by itself; over what height the diffuse gas changes its pattern; the gas between the arms (0.85 in round 6); short broken pieces of arm in the outer disc: how many, how long, where (kpc)
+          core=0.9, core_r=0.35, rip=0.030, rip_cold=0.018, rip_warm=0.045, rip_flare=0.8, rip_own=0.010, warm_z_L=0.2, floor=0.55, bits=46, bit_len=(1.0, 4.5), bit_r=(5.0, 17.0), kappa=0.15, fl_warm=0.2, fl_warm_in=0.35, fl_warm_out=0.6, bay_gas=0.65, swirl=6.0, thread=0.9,                  # how far the sheets heave (rms, kpc), how deep each is (rms), how much more so at the rim, how far each height wanders by itself; over what height the diffuse gas changes its pattern; the gas between the arms (0.85 in round 6); short broken pieces of arm outside the bar: how many, how long, where (kpc); how much dust a gas has, and how much of it is diffuse; how wide the finest threads are (of a cell)
           wisp=0.09, wisp_h=0.22, wisp_L=0.5, wisp_thin=0.14, wisp_patch=1.0, wisp_up=1.5, wisp_smoke=0.4)       # the lifted gas: its share, its height (kpc), its loops' size, how thin the threads (of their size), how unevenly spread, how drawn out upward, the share that is smoke
 WZ = 0.96; WN = 48; WM = 1024                         # the lifted gas's own box: 0.96 kpc to each side in 48 slices, cells of 39 pc
 _dust7 = make7.dust7
@@ -34,7 +34,10 @@ def sheets(G, K):
 
 def dust8(G, box, N, log=print):
     if 'sheet' not in G: sheets(G, G['K'])
-    s, col = _dust7(G, box, N, log); cx, cy, half = box; ax = (np.arange(N, dtype=np.float32) + 0.5) / N * 2 * half - half; r2 = (ax[None] + cx) ** 2 + (ax[:, None] + cy) ** 2
+    s, col = _dust7(G, box, N, log); cx, cy, half = box; q = G['K'].get('thread', 0.0)
+    if q > 0:                                # the parcels gather in lines one cell wide, which broke into dashes: as wide as a cell each
+        for l in range(s.shape[0]): s[l] = ndi.gaussian_filter(s[l], q)
+    ax = (np.arange(N, dtype=np.float32) + 0.5) / N * 2 * half - half; r2 = (ax[None] + cx) ** 2 + (ax[:, None] + cy) ** 2
     f = 1 - G['K']['core'] * np.exp(-r2 / G['K']['core_r'] ** 2); s *= f[None].astype(np.float32); return s, col * f          # the nucleus has swept its nearest gas: it shows as a small bright point
 
 

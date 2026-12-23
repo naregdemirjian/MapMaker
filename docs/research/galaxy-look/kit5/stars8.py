@@ -42,7 +42,7 @@ def poisson(m, u, g):
 
 
 # --- colours: a star's own B-V and V-I, shown as the camera shows the galaxy's: the strength of colour is one number ---
-SAT = 0.5; BV0 = 0.42; VI0 = 0.62                          # what shows as white
+SAT = 0.65; BV0 = 0.55; VI0 = 0.90                          # what shows as white
 
 
 def shown(bv, vi):
@@ -199,6 +199,26 @@ def young(G, vmax, box=None, weight=None, core=0.0022, tight=0.12):
     a = (C['x'], C['y'], C['z'], C['mass'], C['age'], w, G['K']['seed'] * 1000 + 5000, vmax, MB, _m, _t, _v, SAT, VI0, BV0, core, tight); e = np.empty(0, f32); e3 = np.empty((0, 3), f32)
     st = np.cumsum(_young(0, *a, np.zeros(1, np.int64), e, e, e, e, e3)); M = int(st[-1]); x, y, z, lum = (np.empty(M, f32) for _ in range(4)); col = np.empty((M, 3), f32); _young(1, *a, st, x, y, z, lum, col)
     return dict(x=x, y=y, z=z, lum=lum, col=col)
+
+
+def young_colour(age):
+    """A cluster's mixed light by its age (million years): B-V, V-I (as measured in real clusters and computed for a mass law of Kroupa's)."""
+    a = np.log10(np.maximum(age, 1.0)); return np.interp(a, [0.0, 0.7, 1.0, 1.5, 2.0, 2.5], [-0.22, -0.18, 0.0, -0.02, 0.10, 0.22]), np.interp(a, [0.0, 0.7, 1.0, 1.5, 2.0, 2.5], [-0.20, -0.12, 0.30, 0.20, 0.25, 0.42])
+
+
+def bound(G, vmax, weight, tight=0.12, keep=0.5, life=250.0, least=300.0):
+    """One cluster in eight stays together for some hundred million years: what of its light is not drawn star by star shines as one point, at its place.
+    These are the many faint and few bright dots strewn between the arms of every near spiral. -> the points and, for every cluster, the share of its undrawn light they took."""
+    C = G['C']; n = C['x'].size; a, tot, sh = young_shares(vmax); s = _tight(n, G['K']['seed'] * 1000 + 5000, tight); f = s * keep * np.exp(-C['age'] / life); l = C['mass'] * weight * MSUN * np.interp(C['age'], a, tot * (1 - sh)) * f
+    k = np.nonzero(l > least)[0]; f = np.where(l > least, f, 0).astype(np.float32); bv, vi = young_colour(C['age'][k]); f32 = np.float32
+    return dict(x=C['x'][k].astype(f32), y=C['y'][k].astype(f32), z=C['z'][k].astype(f32), lum=(l[k] / LSUN).astype(f32), col=np.stack([10 ** (0.4 * SAT * (vi - VI0)), np.ones_like(bv), 10 ** (-0.4 * SAT * (bv - BV0))], 1).astype(f32)), f
+
+
+@nb.njit(parallel=True)
+def _tight(n, seed, tight):
+    out = np.zeros(n, np.float32)
+    for c in nb.prange(n): out[c] = 1.0 if uni(key(seed, 7050, c, 0), 0) < tight else 0.0
+    return out
 
 
 def young_shares(vmax, ages=(0.5, 2, 4, 6, 8, 11, 15, 20, 28, 40, 60, 90, 130, 200, 300)):
