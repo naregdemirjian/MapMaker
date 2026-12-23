@@ -99,8 +99,14 @@ export function twoFields(size: number, lot: number, one: Waves, two: Waves): [F
   return n < size ? [finer(re, n, size), finer(im, n, size)] : [re, im];
 }
 
-/** A map blurred by a bell `w` cells wide (three running means each way). */
+/** A map blurred by a bell `w` cells wide (three running means each way; a narrow one as it is). */
 export function soften(a: Float32Array, n: number, w: number): Float32Array {
+  if (w < 2) {
+    const r = Math.max(Math.ceil(4 * w), 1), k = Float64Array.from({ length: r + 1 }, (_, i) => Math.exp((-0.5 * i * i) / (w * w || 1e-9))), sum = k.reduce((t, v, i) => t + v * (i ? 2 : 1), 0), t = new Float32Array(n * n), out = new Float32Array(n * n), at = (i: number): number => (i < 0 ? 0 : i >= n ? n - 1 : i);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = k[0] * a[j * n + i]; for (let q = 1; q <= r; q++) v += k[q] * (a[j * n + at(i - q)] + a[j * n + at(i + q)]); t[j * n + i] = v / sum; }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = k[0] * t[j * n + i]; for (let q = 1; q <= r; q++) v += k[q] * (t[at(j - q) * n + i] + t[at(j + q) * n + i]); out[j * n + i] = v / sum; }
+    return out;
+  }
   // (three box means whose spreads add up to w²: widths by the usual rule)
   const ideal = Math.sqrt((12 * w * w) / 3 + 1), lo = Math.max(1, Math.floor(ideal) - (Math.floor(ideal) % 2 ? 0 : 1)), few = Math.round((12 * w * w - 3 * lo * lo - 12 * lo - 9) / (-4 * lo - 4));
   let src = Float32Array.from(a), dst = new Float32Array(n * n);

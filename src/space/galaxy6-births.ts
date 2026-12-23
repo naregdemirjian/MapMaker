@@ -3,7 +3,8 @@
 // map, the age's group and the how-manieth there. So a dial changed a little moves few clusters: where the gas thickens a
 // cluster more is born there, and all the others stay what and where they were. From the study's kit (make7.birth7,
 // clusters7; make6.clusters6), whose lots came from one long sequence.
-import { between, quantile, soften } from './galaxy6-fields.ts';
+import { between, near, quantile, several, soften, twoFields } from './galaxy6-fields.ts';
+import { GROUND, type Foundation6 } from './galaxy6-foundation.ts';
 import { gauss, hsh, poisson, uni } from './galaxy6-lots.ts';
 import { RC, SPIN, V0 } from './galaxy6-flow.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
@@ -14,6 +15,8 @@ export const AGES = [0, 4, 8, 14, 22, 35, 55, 85, 130, 200, 300] as const;
 export const PAST_AGES: readonly number[] = AGES.slice(1, -1).map((a, i) => (a + AGES[i + 2]) / 2);
 /** Under this age (million years) clusters stand in complexes. */
 const TOGETHER = 15;
+/** So many clusters has the richest complex of the study's pictures: of that one the width is its own whatever `grow` says. */
+const USUAL = 17;
 
 export interface Clusters6 {
   n: number; young: number;
@@ -22,6 +25,12 @@ export interface Clusters6 {
 }
 /** What the births need of the foundation, n cells a side: where stars may be born, how unevenly (two slow fields, spread 1, for each group's own mix), how the arms' pattern wanders, the height of the cold gas. */
 export interface BirthGround { n: number; may: Float32Array; uneven: (group: number) => Float32Array; wander: (group: number) => Float32Array; height: Float32Array }
+/** The births' ground from a foundation. Its slow fields are made when a group asks for them (two groups' at once), no more than those kept. */
+export function birthGround(s: Make6, f: Foundation6): BirthGround {
+  const lot = s.lot * 1000, pick = (a: Float32Array, c: number): Float32Array => Float32Array.from({ length: GROUND * GROUND }, (_, i) => a[i * 4 + c]), wave = several([0.8, 0.35], [0.6, 1.2]), slow = near(1);
+  const kept = (make: (pair: number) => [Float32Array, Float32Array]) => { let have = -1, two: [Float32Array, Float32Array]; return (group: number): Float32Array => { if (have !== group >> 1) { have = group >> 1; two = make(have); } return two[group & 1]; }; };
+  return { n: GROUND, may: pick(f.more, 2), height: pick(f.sheet, 0), uneven: kept((p) => twoFields(GROUND, lot + 2003 + 10 * p, wave, wave)), wander: kept((p) => twoFields(GROUND, lot + 2005 + 10 * p, slow, slow)) };
+}
 /** A picture of gas (solar masses a square parsec), n cells a side. */
 export interface GasMap { n: number; a: Float32Array }
 
@@ -95,7 +104,7 @@ function together(s: Make6, c: Clusters6, from: number, to: number, cap: number)
   const weight = all.map((i, q) => (1 - U(c.key[i], 0) * (1 - b.most ** -0.9)) ** (-1 / 0.9) * Math.min(at[q] / usual, 1.5) ** b.rich), sum = weight.reduce((a, v) => a + v, 0) || 1, share = (b.complexes * all.length) / sum;
   const add: number[][] = [], gone = new Uint8Array(to);
   all.forEach((i, q) => {
-    const k = c.key[i], many = poisson(weight[q] * share, U(k, 1)), th = Math.PI * G(k, 0), long = b.size * Math.exp(0.5 * G(k, 1)), bend = G(k, 2);
+    const k = c.key[i], many = poisson(weight[q] * share, U(k, 1)), th = Math.PI * G(k, 0), long = b.size * Math.exp(0.5 * G(k, 1)) * (Math.max(many, 1) / USUAL) ** b.grow, bend = G(k, 2);
     for (let m = 0; m < many; m++) {
       const me = hsh(k | 0, m, 7, lot + 2), sub = Math.min(Math.ceil(Math.log(U(me, 0)) / Math.log(1 - 0.28)), 9), hs = hsh(k | 0, sub, 8, lot + 3), t0 = G(hs, 0), t1 = G(hs, 1), wide = b.sub * Math.exp(0.4 * G(hs, 2));
       const u = long * t0 + wide * G(me, 1), v = 0.38 * long * t1 + 0.25 * long * (t0 * t0 - 1) * bend + wide * G(me, 2);

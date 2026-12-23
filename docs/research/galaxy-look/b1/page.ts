@@ -5,6 +5,11 @@ import * as MAKE from '../../../../src/space/galaxy6-make.ts';
 import * as LAWS from '../../../../src/space/galaxy6-light.ts';
 import * as FLOW from '../../../../src/space/galaxy6-flow.ts';
 import * as SETTINGS from '../../../../src/space/galaxy6-settings.ts';
+import { foundation6 } from '../../../../src/space/galaxy6-foundation.ts';
+import { milkyWayCourses } from '../../../../src/space/galaxy6-milky-way.ts';
+import { birthGround, birthsOf, type Clusters6 } from '../../../../src/space/galaxy6-births.ts';
+import { Making6 } from '../../../../src/space/galaxy6-making.ts';
+import { designOf, modelOf, studioCourses } from './designs.ts';
 
 const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2')!, card = new Card6(gl);
 const bin = async (n: string): Promise<Float32Array> => new Float32Array(await (await fetch(n)).arrayBuffer());
@@ -63,4 +68,21 @@ async function clusters(M: any): Promise<{ list: Pic; keys: Pic; n: number; wide
   for (let i = 0; i < n; i++) { list.set([c[i * 5], c[i * 5 + 1], c[i * 5 + 2], c[i * 5 + 3]], i * 4); age[i * 2] = c[i * 5 + 4]; keys[i * 2 + 1] = i; }
   return { list: card.pic(wide, high, gl.RGBA32F, false, list), keys: card.pic(wide, high, gl.RG32UI, false, keys), n, wide, c };
 }
-Object.assign(window as any, { B: { flowsFrom, lawFrom, ground, sheets, clusters, gl, card, bin, json, run, read, save, MAKE, FLOW, SETTINGS, LAWS } });
+/** A whole galaxy by the app's own making (the default Milky Way, or one of the studio's designs), a slice at a time: what each stage took, and what it held at most. */
+async function whole(name: string, o: { pc?: number; lifted?: boolean; cells?: number; clear?: number; slice?: number } = {}): Promise<any> {
+  const slice = o.slice ?? 200, times: Record<string, number> = {}, held: Record<string, number> = {}, t0 = performance.now(), own = name === 'milky-way', s = SETTINGS.settings6(own ? SETTINGS.MILKY_WAY_6 : designOf(name)); if (o.clear !== undefined) s.dust.clear = o.clear;
+  const ly = own ? 60000 / SETTINGS.RADIUS : modelOf(name).radiusLy / SETTINGS.RADIUS, f = foundation6(s, own ? milkyWayCourses() : studioCourses(name, s)); times.foundation = performance.now() - t0;
+  let c: Clusters6 | null = null; const ground = birthGround(s, f), work = { births: (now: any, past: any) => { const t = performance.now(); c = birthsOf(s, ground, now, past); times['births (processor)'] = performance.now() - t; return c; } };
+  // (parsecs a pixel in the first view: the galaxy's radius over 0.46 of the picture's height)
+  const m = new Making6(card, s, f, work, { ly, pc: o.pc ?? (1000 * s.unit * SETTINGS.RADIUS) / (0.46 * 1118), lifted: o.lifted ?? true, cells: o.cells }), cost = guessMakeCosts(true), px = new Float32Array(4), by: Record<string, { ms: number; est: number; units: number }> = {}; let slowest = 0, slices = 0; card.most = card.held;
+  while (!m.made) {
+    const t = performance.now(), parts = m.paint(slice, (k: MakeKind) => cost[k]), at = m.at; if (!parts.length) { await new Promise((r) => setTimeout(r, 1)); times[at] = (times[at] ?? 0) + performance.now() - t; continue; }
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px);
+    const ms = performance.now() - t, est = parts.reduce((a, p) => a + p.est, 0); times[at] = (times[at] ?? 0) + ms; held[at] = Math.round(card.held / 1e6);
+    for (const p of parts) { const b = by[p.kind] ??= { ms: 0, est: 0, units: 0 }; b.ms += (ms * p.est) / est; b.est += p.est; b.units += p.units; if (p.est > slice / 3) cost[p.kind] = cost[p.kind] * 0.7 + (0.3 * ms * p.est) / est / p.units; }
+    if (ms > slowest) { slowest = ms; (times as any).slowestAt = at; } slices++;
+    const e = gl.getError(); if (e) throw new Error(`gl ${e} in ${at}`);
+  }
+  return { s, m, made: m.made, clusters: c, f, times: Object.fromEntries(Object.entries(times).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])), held, most: Math.round(card.most / 1e6), slowest: Math.round(slowest), slices, all: Math.round(performance.now() - t0), costs: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.ms / v.units])) };
+}
+Object.assign(window as any, { B: { whole, flowsFrom, lawFrom, ground, sheets, clusters, gl, card, bin, json, run, read, save, MAKE, FLOW, SETTINGS, LAWS } });

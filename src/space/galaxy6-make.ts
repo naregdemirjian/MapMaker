@@ -5,6 +5,7 @@
 // What comes out is `Made6`: the contract with the camera.
 import { Card6, doJobs, type MakeJob, type MakeKind, type MakePart, type Pic } from './galaxy6-card.ts';
 import { quantile, soften } from './galaxy6-fields.ts';
+import type { Clusters6 } from './galaxy6-births.ts';
 import { AGES_LIT, LINE, LINE_SEEN, LINE_THIN, SUNS, THIN_FAR, THIN_FULL, clusterLight, gamma } from './galaxy6-light.ts';
 import { pn } from './galaxy6-lots.ts';
 import { TABLE_N, TABLE_STEP, flowsOf, warmLaw, type FlowLaw, type Flows } from './galaxy6-flow.ts';
@@ -101,13 +102,15 @@ export const columnJob = (card: Card6, s: Make6, g: Ground6, a: Gas6, out: Pic):
   const n = a.gas.w, k = n / out.w;
   return card.pass('cells', out, GLSL.FULL_VS, GLSL.COLUMN_FS, () => ({ ...stackValues(s, g, a, n), u_n: k }), 4 * k * k);
 };
-/** The gas picture: the dust's column, its height and depth, the glow's column (lengths times `ly`). `gain` 0: no glow. */
-export function gasJob(card: Card6, s: Make6, g: Ground6, a: Gas6, p: { broad: Pic; holes: Pic; light: Pic }, out: Pic, ly: number, gain = s.glow.gain * 60): MakeJob {
-  const n = a.gas.w, d = (2 * EXT) / n, h = heights(), rm = 0.82 * RADIUS;
+/** The disc's slow warp, which stars and gas share: how far (units), from what radius, over what breadth, turned how: far * smooth((r - from) / breadth)^2 * sin(angle - turned). */
+export const discWarp = (s: Make6): [number, number, number, number] => { const rm = 0.82 * RADIUS; return [0.9 * s.sheet.warp, 0.55 * rm, 0.8 * rm, 0.6]; };
+/** The gas picture: the dust's column (cleared where gas glows), its height and depth, the glow's column (lengths times `ly`). `gain` 0: no glow. `only`: the cold sheet or the diffuse gas alone (close in, each has a picture of its own). */
+export function gasJob(card: Card6, s: Make6, g: Ground6, a: Gas6, p: { broad: Pic; holes: Pic; light: Pic }, out: Pic, ly: number, gain = s.glow.gain * 60, only: 'cold' | 'diffuse' | null = null): MakeJob {
+  const n = a.gas.w, d = (2 * EXT) / n, h = heights();
   return card.pass('gas', out, GLSL.FULL_VS, GLSL.GAS_FS, () => ({
     ...stackValues(s, g, a, n), u_holes: p.holes, u_broad: p.broad, u_light: p.light, u_zs: h.z, u_ws: h.w, u_deep: threads(s, d).deep, u_hole: s.dust.hole, u_core: s.dust.core, u_coreR: s.dust.coreR, u_zgrad: s.dust.grade,
     u_dustOut: s.dust.out, u_dustFade: s.dust.fade, u_kappa: s.dust.kappa, u_ref: s.glow.ref, u_gain: gain, u_ball: s.glow.ball, u_ballH: s.glow.ballH, u_cap: s.glow.cap, u_rag: s.glow.rag, u_ragL: s.glow.ragL, u_lwarp: s.glow.warp,
-    u_disc: [0.9 * s.sheet.warp, 0.55 * rm, 0.8 * rm, 0.6], u_ly: ly,
+    u_disc: discWarp(s), u_ly: ly, u_clear: s.dust.clear, u_size: [out.w, out.h], u_only: only === 'cold' ? [1, 0, 0, 0] : only === 'diffuse' ? [0, 1, 1, 1] : [1, 1, 1, 1],
   }));
 }
 
@@ -124,7 +127,7 @@ export function spotJobs(card: Card6, s: Make6, l: List6, holes: Pic, light: Pic
   const v = { u_list: l.list, u_keys: l.keys, u_wide: l.wide, u_seed: s.lot };
   return [
     card.points('spots', holes, GLSL.SPOT_VS, GLSL.SPOT_FS, l.young, () => ({ ...v, u_what: 0, u_N: holes.w, u_size: s.dust.holeR, u_age: s.dust.holeAge, u_least: 0 }), { weight: 1.5 }),
-    card.points('spots', light, GLSL.SPOT_VS, GLSL.SPOT_FS, l.young, () => ({ ...v, u_what: 1, u_N: light.w, u_size: s.glow.reach, u_age: s.glow.age, u_least: s.glow.least, u_hollow: s.glow.hollow, u_core: s.glow.core, u_burst: s.births.burst, u_burstL: s.births.burstL, u_norm: norm })),
+    card.points('spots', light, GLSL.SPOT_VS, GLSL.SPOT_FS, l.young, () => ({ ...v, u_what: 1, u_N: light.w, u_size: s.glow.reach, u_age: s.glow.age, u_least: s.glow.least, u_steep: s.glow.steep, u_hollow: s.glow.hollow, u_core: s.glow.core, u_burst: s.births.burst, u_burstL: s.births.burstL, u_norm: norm })),
   ];
 }
 /** Births come in bursts, stretch by stretch of an arm: how much more or less of the very young is here (the card's SPOT_VS has the same). */
@@ -133,7 +136,7 @@ export const burstAt = (s: Make6, x: number, y: number): number =>
 /** All the newborns' light on the gas without the bursts over that with them. */
 export function burstNorm(s: Make6, n: number, at: (i: number) => { x: number; y: number; mass: number; age: number }): number {
   let a = 0, b = 0;
-  for (let i = 0; i < n; i++) { const c = at(i); if (c.age >= s.glow.age || c.mass <= s.glow.least) continue; const p = (1 - c.age / s.glow.age) ** 0.6 * c.mass; a += p; b += p * burstAt(s, c.x, c.y); }
+  for (let i = 0; i < n; i++) { const c = at(i); if (c.age >= s.glow.age || c.mass <= s.glow.least) continue; const p = (1 - c.age / s.glow.age) ** 0.6 * c.mass ** s.glow.steep; a += p; b += p * burstAt(s, c.x, c.y); }
   return b > 0 ? a / b : 1;
 }
 
@@ -170,11 +173,11 @@ export interface Weighed { glow: number; dust: Float32Array }
  * of those stars' light; hydrogen's thin glow (its amount by law from `born`, the Suns born a year). Anew for each
  * nearness, for with it the faintest star that is drawn.
  */
-export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, born: number, faintest: number, out: Pic, then: (w: Weighed) => void): MakeJob[] {
+export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, born: number, faintest: number, out: Pic, ly: number, then: (w: Weighed) => void): MakeJob[] {
   const gl = card.gl, n = out.w, d = (2 * EXT) / n, k = n / WEIGH, cell = (PC(s) * 2 * EXT) / n, coarse = ((PC(s) * 2 * EXT) / WEIGH) ** 2, light = clusterLight(faintest), sum = LINE * LINE_SEEN * born;
   const raw = card.pic(n, n, gl.RGBA16F, false), tmp = card.pic(n, n, gl.RGBA16F, false), soft = card.pic(n, n, gl.RGBA16F, false), small = card.pic(WEIGH, WEIGH, gl.RGBA32F, false);
   const [near, far] = s.thrown.far.map((v) => Math.hypot(v, 0.025) / d), first = Math.min(far, 12), step = 3;
-  const rich = { u_zgrad: s.dust.grade, u_dustOut: s.dust.out, u_dustFade: s.dust.fade, u_kappa: s.dust.kappa, u_more: more, u_gas: gas, u_soft: soft };
+  const rich = { u_zgrad: s.dust.grade, u_dustOut: s.dust.out, u_dustFade: s.dust.fade, u_kappa: s.dust.kappa, u_clear: s.dust.clear, u_ly: ly, u_more: more, u_gas: gas, u_soft: soft };
   const v = { u_half: 1, u_full: 1, u_half2: 1, u_thrown: 0, u_thin: 0 };
   let glow: Pic | null = null, drawn = 0, weighed: Weighed = { glow: 0, dust: new Float32Array(0) };
   const mean = (a: Float32Array, c: number): number => { let t = 0; for (let i = c; i < a.length; i += 4) t += a[i]; return t / (a.length / 4); };
@@ -203,5 +206,58 @@ export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, b
     }),
     card.pass('cells', out, GLSL.FULL_VS, GLSL.HAZE_FS, () => ({ ...rich, ...v, u_glow: glow! }), 3),
     card.once(() => { card.free(soft, small, glow); then(weighed); }),
+  ];
+}
+
+/** Brings a picture of one number back to the processor (its cells a side even), four cells packed in one. */
+export function broughtBack(card: Card6, p: Pic, then: (a: Float32Array) => void): MakeJob[] {
+  const m = p.w / 2, small = card.pic(m, m, card.gl.RGBA16F, false);
+  return [
+    card.pass('cells', small, GLSL.FULL_VS, GLSL.PACK_FS, () => ({ u_src: p })),
+    ...card.back(small, (a) => {
+      const n = p.w, out = new Float32Array(n * n);
+      for (let j = 0, c = 0; j < m; j++) for (let i = 0; i < m; i++, c += 4) { const o = 2 * j * n + 2 * i; out[o] = a[c]; out[o + 1] = a[c + 1]; out[o + n] = a[c + 2]; out[o + n + 1] = a[c + 3]; }
+      card.free(small); then(out);
+    }),
+  ];
+}
+/** One number of a picture, in blocks of its cells. */
+export const meanJob = (card: Card6, src: Pic, number: number, out: Pic): MakeJob => { const k = src.w / out.w; return card.pass('cells', out, GLSL.FULL_VS, GLSL.MEAN_FS, () => ({ u_src: src, u_n: k, u_of: number }), k * k); };
+
+/**
+ * How wide the cloud is in which a place glows (its half-width, units), from the glow's own column, n cells a side: how
+ * much of the glow is left when it is blurred wider and wider tells it (the kit's `flat8.widths`). A slow map, kept coarse.
+ */
+export function cloudWidths(s: Make6, glow: Float32Array, n: number): Float32Array {
+  const d = (2 * EXT) / n, wide = [0.04, 0.08, 0.16, 0.32].map((v) => v / s.unit), b = wide.map((w) => soften(glow, n, w / d)), most = 0.16 / s.unit, out = new Float32Array(n * n);
+  // (the faint skirts left out: under the value above which 97 hundredths of the glow lie)
+  const v = Float32Array.from(glow).sort(); let all = 0, t = 0, i = v.length; for (const x of v) all += x; while (i > 0 && t < 0.97 * all) t += v[--i];
+  for (let c = 0; c < out.length; c++) {
+    const r = b.map((m) => Math.min(Math.max(m[c] / Math.max(b[0][c], 1e-9), 0), 1)); let R = wide[0];
+    for (let k = 0; k < 3; k++) R += 0.5 * (r[k] + r[k + 1]) * (wide[k + 1] - wide[k]);
+    out[c] = (Math.min(0.8 * R, most) * b[0][c]) / (b[0][c] + 0.3 * v[i] + 1e-30);
+  }
+  return soften(out, n, 0.03 / s.unit / d);
+}
+
+/** Slices of the lifted gas, cells a side of its body, how high it reaches to each side (units). */
+export const LIFTED = { deep: 48, cells: 1024, high: 0.96 } as const;
+/** How much gas is lifted over each place (WEIGH cells a side): a share of the dust's column, more where stars were born of late (the kit's `make8.wisps`). */
+export function liftedMap(s: Make6, dust: Float32Array, c: Clusters6): Float32Array {
+  const n = WEIGH, k = n / (2 * EXT), m = new Float32Array(n * n), col = soften(dust, n, 0.3 * k), ring: number[] = [];
+  for (let i = 0; i < c.n; i++) { if (c.age[i] <= 3 || c.age[i] >= 60) continue; const u = Math.floor((c.x[i] + EXT) * k), v = Math.floor((c.y[i] + EXT) * k); if (u >= 0 && v >= 0 && u < n && v < n) m[v * n + u] += c.mass[i]; }
+  const born = soften(m, n, 0.22 * k);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = Math.hypot(i + 0.5 - n / 2, j + 0.5 - n / 2) / k; if (r > 4 && r < 9) ring.push(born[j * n + i]); }
+  const usual = quantile(ring, 0.8) || 1;
+  return col.map((v, i) => s.lifted.share * v * (0.25 + (1.5 * born[i]) / (usual + born[i])));
+}
+/** The lifted gas: a body of LIFTED.deep slices, from the map of how much there is. */
+export function liftJobs(card: Card6, s: Make6, more: Pic, map: Float32Array, out: Pic): MakeJob[] {
+  const l = s.lifted, m = card.pic(WEIGH, WEIGH, card.gl.R16F, true, map);
+  return [
+    ...Array.from({ length: out.deep }, (_, i) => card.pass('gas', out, GLSL.FULL_VS, GLSL.LIFT_FS, () => ({
+      u_map: m, u_more: more, u_z: ((i + 0.5) / out.deep) * 2 * LIFTED.high - LIFTED.high, u_high: l.high, u_size: l.size, u_thin: l.thin, u_up: l.up, u_smoke: l.smoke, u_cells: [out.w, out.h], u_seed: s.lot * 1000 + 700,
+    }), 0.35, i)),
+    card.once(() => card.free(m)),
   ];
 }
