@@ -94,7 +94,7 @@ void main() {
 }`;
 
 /** The numbers of chance: keys (galaxy6-lots.ts has the same), a star's own row of lots from one, and how many come where so many are expected. */
-const CHANCE = `
+export const CHANCE = `
 uint hsh(int i, int j, int k, uint s) { uint h = uint(i) * 374761393u; h += uint(j) * 668265263u; h += uint(k) * 83492791u; h += s * 1274126177u; h = (h ^ (h >> 13)) * 1274126177u; h = (h ^ (h >> 16)) * 1103515245u; return h ^ (h >> 15); }
 float part(uint h) { return (float(h) + 0.5) / 4294967296.0; }
 float lot(inout uint s) { s = s * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return part((w >> 22u) ^ w); }

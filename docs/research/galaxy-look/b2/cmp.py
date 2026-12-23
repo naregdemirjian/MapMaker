@@ -51,3 +51,12 @@ if what == 'glow':
         g = lambda q: [float(np.std((ndi.gaussian_filter(q, u) - ndi.gaussian_filter(q, v))[on])) for u, v in ((0, 1), (1, 2), (2, 4), (4, 8))]; print('       grain at 1, 2, 4, 8 pixels, against the kit:', ' '.join('%.3f' % (p / q) for p, q in zip(g(a.mean(2)), g(b.mean(2))))); k = [ndi.gaussian_filter(q.mean(2), 1.5)[on] for q in (a, b)]; print('       alike, seen a little softly: %.3f' % np.corrcoef(*k)[0, 1])
         A = shown(rest + a, pts); print('      ', of255(A, B, on)); im.append(('the app\'s clouds %s, the rest the kit\'s (twice as large)' % t, c(A))); Image.fromarray(A).save(D + 'cmp-glow-%s%s-app.png' % (view, t))
     Image.fromarray(B).save(D + 'cmp-glow-%s-kit.png' % view); sheet([im + [('the kit\'s', c(B))]], 'cmp-glow-%s.jpg' % view)
+
+if what == 'layers':          # the kit's own layers as the developing takes them: light and the young stars' share of it, the points as the lens shows them
+    from scipy import ndimage as ndi
+    g = lambda q: ndi.gaussian_filter(q, (0.45, 0.45, 0)); four = lambda a, y: np.concatenate([a, y.mean(2)[..., None]], 2).astype(f); yp = g(kit('young_p')); pink = kit('glow'); z = np.zeros((H, W, 3), f)
+    four(kit('old') + kit('young') + kit('thin') + pink, kit('young') + kit('thin') + pink).tofile(D + 'lay-%s-smooth.bin' % view); four(g(sum(kit(q) for q in ('old_p', 'body_p', 'mid_p', 'bound_p'))) + yp, yp).tofile(D + 'lay-%s-points.bin' % view); four(g(kit('sky')), z).tofile(D + 'lay-%s-sky.bin' % view)
+
+if what == 'tone':          # the app's developing beside the kit's, neither with noise
+    a = np.fromfile(D + 'my-%s-tone%s.bin' % (view, sys.argv[4] if len(sys.argv) > 4 else ''), np.uint8).reshape(H, W, 3); s = kit('old') + kit('young') + kit('thin') + kit('glow'); p = sum(kit(q) for q in ('old_p', 'body_p', 'mid_p', 'young_p', 'bound_p')) + kit('sky'); b = tone9.develop(s, p, 0, dict(noise=0.0), V['level']); on = s.sum(2) > 0.03
+    print(view, of255(a, b, on)); d = a.astype(float) - b; print('  by colour: mean %+.2f %+.2f %+.2f; in the sky: %.2f; the bright middle (over 180): %.2f against %.2f' % (*d[on].mean(0), np.abs(d[~on]).mean() if (~on).any() else 0, a[b.mean(2) > 180].mean(), b[b.mean(2) > 180].mean())); Image.fromarray(a).save(D + 'cmp-tone-%s-app.png' % view); Image.fromarray(b).save(D + 'cmp-tone-%s-kit.png' % view)

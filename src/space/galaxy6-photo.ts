@@ -181,8 +181,8 @@ export interface Deep6 { old: number; aged: number; young: number }
 /** What is left of the smooth lights when their stars down to there are drawn. */
 export const leftOf = (d: Deep6): Left6 => { const rest = (v: V3): V3 => [1 - v[0], 1 - v[1], 1 - v[2]], old = rest(drawnShare(OLD_STARS, d.old)); return { old, body: old, aged: rest(drawnShare(AGED_STARS, d.aged)) }; };
 
-/** The folds of the pink clouds (the study's `flat8.GL`): how high they stand against their width, how little of it the smaller folds keep (0.6 in the study: close in each bright cloud was a net of fine upright fibres; 1 has none, from afar it looks the same; 1.6 lies flatter), the widest fold (kpc); how deep a cell of glow is (kpc); how much of the glow is drawn. */
-export const FOLDS = { high: 0.36, keep: 1, wide: 0.48, deep: 0.005, share: 0.995 };
+/** The folds of the pink clouds (the study's `flat8.GL`): how high they stand against their width, how little of it the smaller folds keep (0.6 in the study: close in each bright cloud was a net of fine upright fibres; 1 has none, from afar it looks the same; 1.6 lies flatter; as high in all as the study's 0.36 with its stronger ones), the widest fold (kpc); how deep a cell of glow is (kpc); how much of the glow is drawn. */
+export const FOLDS = { high: 0.41, keep: 1, wide: 0.48, deep: 0.005, share: 0.995 };
 /** The folds' values: down to two cells of the picture in hand (`near`: of the piece in view). */
 export function riseValues(h: Held6, near: number, keep = FOLDS.keep): Values {
   const wide = FOLDS.wide / h.facts.unit, cell = near ? (2 * h.near!.box[2]) / h.near!.gas.w : 40 / h.gas.w;

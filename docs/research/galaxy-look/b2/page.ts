@@ -2,6 +2,8 @@
 // galaxies (export.py). Bundled and driven by run.mjs; what it makes is kept in the scratch folder, never in the repository.
 import { Card6, doJobs, type MakeJob, type MakeKind, type Pic } from '../../../../src/space/galaxy6-card.ts';
 import * as PHOTO from '../../../../src/space/galaxy6-photo.ts';
+import * as SKY6 from '../../../../src/space/galaxy6-photo-sky.ts';
+import * as TONE6 from '../../../../src/space/galaxy6-photo-tone.ts';
 import * as STARS from '../../../../src/space/galaxy6-photo-stars.ts';
 
 const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2')!, card = new Card6(gl);
@@ -29,6 +31,13 @@ function read(p: Pic, of = 4): Float32Array {
   card.into(p);
   const all = new Float32Array(p.w * p.h * 4), out = new Float32Array(p.w * p.h * of); gl.readPixels(0, 0, p.w, p.h, gl.RGBA, gl.FLOAT, all);
   for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) for (let c = 0; c < of; c++) out[(j * p.w + i) * of + c] = all[((p.h - 1 - j) * p.w + i) * 4 + c];
+  return out;
+}
+/** A finished picture's bytes, the uppermost row first. */
+function readBytes(p: Pic): Uint8Array {
+  card.into(p);
+  const all = new Uint8Array(p.w * p.h * 4), out = new Uint8Array(p.w * p.h * 3); gl.readPixels(0, 0, p.w, p.h, gl.RGBA, gl.UNSIGNED_BYTE, all);
+  for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) for (let c = 0; c < 3; c++) out[(j * p.w + i) * 3 + c] = all[((p.h - 1 - j) * p.w + i) * 4 + c];
   return out;
 }
 async function save(name: string, a: Float32Array | Uint8Array): Promise<void> {
@@ -64,4 +73,4 @@ function eye(V: any): PHOTO.Eye6 {
   const c = V.cam as number[], far = Math.hypot(c[0] - (V.target?.[0] ?? 0), c[1] - (V.target?.[1] ?? 0), c[2] - (V.target?.[2] ?? 0));
   return { right: [c[3], c[4], c[5]], up: [c[6], c[7], c[8]], forward: [c[9], c[10], c[11]], target: (V.target ?? [0, 0, 0]) as PHOTO.V3, distance: far, focal: c[12], width: V.W, height: V.H };
 }
-Object.assign(window as any, { B: { gl, card, bin, json, run, read, save, square, galaxy, eye, PHOTO, STARS, cost } });
+Object.assign(window as any, { B: { gl, card, bin, json, run, read, readBytes, save, square, galaxy, eye, PHOTO, STARS, SKY6, TONE6, cost } });
