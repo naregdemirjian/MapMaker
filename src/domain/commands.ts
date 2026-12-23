@@ -4580,7 +4580,7 @@ function replanDisaster(tx: Tx, th: DisasterThing, size: number, windDeg: number
     if (space && plan.crater && !craterId && terrainSourceOf(space) && th.t) {
       craterId = newId('stamp');
       const settings = worldSettings(space);
-      const stamp = { id: craterId, tool: 'crater' as const, path: [[th.at[0], th.at[1]]] as Array<[number, number]>, radiusKm: plan.crater.radiusKm, strength: plan.crater.depthM, seed: first?.source.seed ?? 1, from: { day: th.t.day, ms: th.t.ms } };
+      const stamp = { id: craterId, tool: 'crater' as const, path: [[th.at[0], th.at[1]]] as Array<[number, number]>, radiusKm: plan.crater.radiusKm, strength: plan.crater.depthM, seed: first?.source.seed ?? 1, from: { day: th.t.day, ms: th.t.ms }, dry: true as const };
       tx.update('map_space', { ...space, settings: JSON.stringify({ ...settings, sculpt: [...cleanStamps(settings.sculpt), ...cleanStamps([stamp])] }) });
     } else if (space && !plan.crater && craterId) {
       const sp = tx.world.get('map_space', space.id)!, settings = worldSettings(sp);
@@ -4838,7 +4838,7 @@ function disasterIn(tx: Tx, spaceId: string, plan: ReturnType<typeof planDisaste
   // The crater stays for good: a change to the terrain from the moment of the impact.
   if (plan.crater && craterId) {
     const settings = worldSettings(space);
-    const stamp = { id: craterId, tool: 'crater' as const, path: [[Math.round(lon * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5]] as Array<[number, number]>, radiusKm: plan.crater.radiusKm, strength: plan.crater.depthM, seed, from: { day: t.day, ms: t.ms } };
+    const stamp = { id: craterId, tool: 'crater' as const, path: [[Math.round(lon * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5]] as Array<[number, number]>, radiusKm: plan.crater.radiusKm, strength: plan.crater.depthM, seed, from: { day: t.day, ms: t.ms }, dry: true as const };
     tx.update('map_space', { ...space, settings: JSON.stringify({ ...settings, sculpt: [...cleanStamps(settings.sculpt), ...cleanStamps([stamp])] }) });
   }
 }

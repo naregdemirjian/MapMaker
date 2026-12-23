@@ -2,7 +2,7 @@
 // strips asked for in one visit of the test browser:
 //   OUT_DIR=<folder> node strip.mjs <port> '<json>'
 //   json: [{ "kind": "volcano", "size": 5, "at": [15, 37.7], "km": 1000, "secs": [1, 3, 8], "days": [0, 3], "name": "v", "style": {…}, "extras": {…} }, …]
-//   `secs`: seconds on the screen, at the day it strikes; `days`: days after it (its play over). `view`: terrain (usual), map or globe.
+//   `secs`: seconds on the screen, at the day it strikes; `days`: days after it (its play over). `view`: terrain (usual), map or globe; `settle`: ms before the first picture (the ground sharpens for half a minute among mountains).
 //   Pictures: <name>-s<seconds>.png, <name>-d<days>.png (the middle of the map, `box` wide and high: usual 958 x 640; 0: the whole).
 import { open, defaultLook } from '../lib.mjs';
 const a = await open(process.argv[2]), jobs = JSON.parse(process.argv[3]);
@@ -38,12 +38,12 @@ for (const j of jobs) {
   }
   let first = true;
   for (const sec of j.secs ?? []) {
-    if (first) { await hold(sec); await a.view(j.at[0], j.at[1], j.km, 0, 3500); first = false; }
+    if (first) { await hold(sec); await a.view(j.at[0], j.at[1], j.km, 0, j.settle ?? 3500); first = false; }
     const L = await hold(sec); await shot(`${j.name}-s${sec}`);
     console.log(j.name, sec, 's', JSON.stringify({ ms: +L.ms.toFixed(1), card: +L.card.toFixed(1), stamps: L.stamps, playing: L.playing }));
   }
   for (const d of j.days ?? []) {
-    await hold(1e9); await a.view(j.at[0], j.at[1], j.km, d, first ? 3500 : 900); first = false;
+    await hold(1e9); await a.view(j.at[0], j.at[1], j.km, d, first ? j.settle ?? 3500 : 900); first = false;
     const L = await hold(1e9); await shot(`${j.name}-d${d}`);
     console.log(j.name, d, 'days', JSON.stringify({ ms: +L.ms.toFixed(1), card: +L.card.toFixed(1), stamps: L.stamps }));
   }

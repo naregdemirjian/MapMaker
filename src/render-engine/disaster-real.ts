@@ -289,9 +289,11 @@ function eruption(L: RealLayers, o: RealOne): void {
   // The glow at the vent, over the ground and under the cloud; it shows through the column's thin parts too (`heat`).
   // (At sea none stays: the water closes over it.)
   const sea = !!o.land && !o.land(o.x, o.y), glow = part('glow'), vent = Math.max(e.vent * kk, 1.5 * small), lit = glow * l.glow * o.stays * (t < 20 ? smooth((t - 0.1) / 1) * (sea ? 1 - smooth((t - 6) / 8) : 1) : sea ? 0 : 1);
+  // (Once its burst and its plume are over it draws back into the crater: no lamp on the mountain.)
+  const calm = smooth((t - 12) / 8) * (1 - smooth(l.plume / 0.4));
   if (lit > 0) {
-    L.light(o.x, o.y, even(sh, 5.5 * vent), rgb(fire), 0.5 * lit, LIGHT.soft, true);
-    L.light(o.x, o.y, even(sh, Math.max(2 * vent, 3.1 * small)), rgb(fire), lit, LIGHT.core, true);
+    L.light(o.x, o.y, even(sh, lerp(5.5, 2.2, calm) * vent), rgb(fire), lerp(0.5, 0.3, calm) * lit, LIGHT.soft, true);
+    L.light(o.x, o.y, even(sh, Math.max(lerp(2, 0.95, calm) * vent, 3.1 * small)), rgb(fire), lerp(1, 0.9, calm) * lit, LIGHT.core, true);
   }
   const flash = part('glow');
   if (m.flash > 0 && flash > 0) L.light(o.x, o.y, even(sh, Math.max(0.55 * R, 11 * small)), [1, 0.86, 0.6], 0.85 * m.flash * flash * o.stays, LIGHT.soft);
@@ -331,7 +333,7 @@ function eruption(L: RealLayers, o: RealOne): void {
     billows(puffs(L, colour, fire, wideOf), o, sh, 0x23, { e: be, s: bs, R: Rc, high: 0.42 * m.cloud.high, heat: m.cloud.heat * Math.min(1, glow), soot: 0.16 + 0.3 * m.cloud.heat, alpha: a0, soft: 0.75 * smooth((t - 9) / 9), boil: 0.028 * t, along: w === null ? 1 : 1 + 0.45 * m.cloud.drift, de, ds });
   }
   // (The vent's light on what is above it.)
-  if (lit > 0) L.light(o.x, o.y, even(sh, Math.max(3.2 * vent, 4 * small)), rgb(fire), 0.34 * lit * (m.cloud ? 1 - 0.8 * m.cloud.alpha * smooth((t - 2) / 2) : 1), LIGHT.soft);
+  if (lit > 0) L.light(o.x, o.y, even(sh, Math.max(3.2 * vent, 4 * small)), rgb(fire), 0.34 * lit * (1 - calm) * (m.cloud ? 1 - 0.8 * m.cloud.alpha * smooth((t - 2) / 2) : 1), LIGHT.soft);
 }
 
 // ---- An impact: a trail of fire comes in, a flash, a fireball, the ground thrown up and out in a ring, dust that the
@@ -369,7 +371,7 @@ function impact(L: RealLayers, o: RealOne): void {
   const flash = part('flash');
   if (m.flash > 0 && flash > 0) L.light(o.x, o.y, even(sh, Math.max(0.36 * z.shock * kk, 20 * small) * partSize(flash)), [1, 0.985, 0.94], 1.25 * m.flash * flash * o.stays, LIGHT.soft);
   const ball = part('fireball');
-  if (m.fireball && ball > 0) { const r = F * m.fireball.size * partSize(ball); L.light(o.x, o.y, even(sh, 2.1 * r), rgb(fireC), 0.8 * m.fireball.alpha * ball * o.stays, LIGHT.soft); L.light(o.x, o.y, even(sh, 1.15 * r), mix(rgb(fireC), WHITE, 0.4 * m.fireball.alpha), 1.1 * m.fireball.alpha * ball * o.stays, LIGHT.core); }
+  if (m.fireball && ball > 0) { const r = F * m.fireball.size * partSize(ball); L.light(o.x, o.y, even(sh, 2.1 * r), rgb(fireC), 0.8 * m.fireball.alpha * ball * o.stays, LIGHT.soft); L.light(o.x, o.y, even(sh, 0.95 * r), mix(rgb(fireC), WHITE, 0.35 + 0.45 * m.fireball.alpha), 1.35 * m.fireball.alpha ** 1.7 * ball * o.stays, LIGHT.soft); }
   const shock = part('shock');
   if (m.shock && shock > 0) { const far = Math.max(z.shock * kk, 30 * small); L.ripple(o.x, o.y, sh, 0, 0, m.shock.out * far, clamp(0.0085 * far, 1.3 * u, 3 * u) * partSize(shock), 0.95 * m.shock.alpha * shock * o.stays * Math.max(near, 0.6), true); }
   const cloud = part('cloud');
@@ -384,15 +386,19 @@ function impact(L: RealLayers, o: RealOne): void {
     billows(puffs(L, dust, fireC, (0.22 * B) / u), o, sh, 0x32, { e: be, s: bs, R: Rc, high: 0.42 * tall, heat: m.cloud.heat, soot: 0.35 * m.cloud.heat, alpha: a0, soft: 0.85 * smooth((t - 6) / 10), boil: 0.02 * t, along: w === null ? 1 : 1 + 0.6 * m.cloud.drift, de, ds });
   }
   if (m.thrown) {
-    // The ground itself, thrown out in a low ring of jets.
-    const v = fineOf(u), r = puffs(L, soil, fireC, (0.18 * T) / u, 2), n = Math.round(clamp(20 + T / (2.4 * v), 12, (72 * u) / v) * finer(o, T)), ht = drawn(o.seed ^ 0x33), a0 = ht();
-    for (let i = 0; i < n; i++) {
-      const a = TAU * spread(i, a0), far = lerp(0.62, 1.12, ht()), sz = ht(), d = m.thrown.out * far * T * 1.15, pe = d * Math.cos(a), ps = d * Math.sin(a);
-      RealLayers.puff(r, o.x + sh[0] * pe + sh[2] * ps, o.y + sh[1] * pe + sh[3] * ps, drawnOut(sh, Math.cos(a), Math.sin(a), 1.8), T * lerp(0.13, 0.25, sz) * (0.45 + 0.6 * m.thrown.out), 0.5 * T * 4 * m.thrown.out * (1 - m.thrown.out) * lerp(0.4, 1, ht()), 0.75 * Math.max(0, 1 - 2.4 * m.thrown.out), 0.45, m.thrown.alpha * Math.min(1, cloud) * o.stays, ht() * 997);
+    // The ground itself, thrown out in jets like a splash, from under the cloud: each as far and as thick as its lot
+    // says, a string of clods that are largest at its foot and fray out at its head.
+    const v = fineOf(u), r = puffs(L, soil, fireC, (0.08 * T) / u, 0.5), jets = Math.round(clamp(9 + T / (3.2 * v), 7, (34 * u) / v) * finer(o, T)), ht = drawn(o.seed ^ 0x33), out = m.thrown.out, flies = 4 * out * (1 - out), each = clamp(T / (8 * v), 2, 7);
+    for (let i = 0; i < jets; i++) {
+      const a = (TAU * (i + 1.7 * ht())) / jets, far = lerp(0.8, 2.6, ht() ** 1.8), wide = lerp(0.6, 1.25, ht()), bend = 0.24 * (ht() - 0.5), n = Math.round(each * lerp(0.7, 1.5, (far - 0.8) / 1.8));
+      for (let k = 0; k < n; k++) {
+        const f = (k + 0.9 * ht()) / n, d = out * far * T * lerp(0.4, 1, f), at = a + bend * f + (0.16 * (ht() - 0.5) * T) / Math.max(d, 0.3 * T), pe = d * Math.cos(at), ps = d * Math.sin(at);
+        RealLayers.puff(r, o.x + sh[0] * pe + sh[2] * ps, o.y + sh[1] * pe + sh[3] * ps, drawnOut(sh, Math.cos(at), Math.sin(at), 1.15 + 2.2 * f), T * wide * lerp(0.15, 0.055, f) * lerp(0.75, 1.3, ht()) * (0.55 + 0.6 * out), 0.6 * T * flies * lerp(0.3, 1, ht()), 0.8 * Math.max(0, 1 - 2.6 * out - 0.4 * f), 0.4, m.thrown.alpha * lerp(1, 0.75, f) * Math.min(1, cloud) * o.stays, ht() * 997, 0.25 + 0.6 * f);
+      }
     }
   }
 }
-/** Whether land lies round a place (the map draws a large crater's hollow as a lake at once: its own middle does not say). */
+/** Whether it strikes land: at its middle, or for a third round its crater (one by the shore or in a lake throws up ground, not water alone). */
 function landRound(o: RealOne, sh: readonly number[], r: number): boolean {
   if (o.land!(o.x, o.y)) return true;
   let n = 0;
@@ -421,12 +427,14 @@ function accident(L: RealLayers, o: RealOne): void {
   const R = Math.max(burst, 5.5 * small) * partSize(cloud), colour = colourOf(o, 'cloudColour');
   // Steam and smoke rising for as long as the core burns: a thin plume.
   const stands = l.glow * m.glow * o.stays * Math.min(1, cloud);
-  if (stands > 0) {
+  if (stands > 0 && m.trail > 0) {
     const v0 = fineOf(u), r = puffs(L, colour, undefined, (0.42 * R) / u), long = blown ? 7 * R : 0, n = Math.round((blown ? clamp(10 + long / (7 * v0), 6, (44 * u) / v0) : 7) * finer(o, R)), flow = 2.3 * o.age + (t < 60 ? 0.016 * t : 0), hp = drawn(o.seed ^ 0x41), bend = hp() - 0.5, g0 = hp();
     for (let i = 0; i < n; i++) {
       const g = spread(i, g0) + flow, f = g - Math.floor(g), c = hp() + hp() - 1, sz = hp(), lot = hp(), v = f ** 1.2, a = v * long, off = c * R * (0.08 + 0.5 * v) + 0.6 * bend * R * v * v, pe = blown ? a * de - off * ds : 0.3 * R * c, ps = blown ? a * ds + off * de : 0.3 * R * (lot - 0.5);
+      // (It has only come so far downwind yet.)
+      const there = m.trail < 1 ? smooth((1.12 * m.trail - v) / 0.12) : 1;
       const size = R * (0.12 + 0.5 * v ** 0.75) * lerp(0.7, 1.25, sz), by = blown ? clamp((1.15 * long * v ** 0.17) / (n * size), lerp(2.6, 1, smooth((R / u - 10) / 16)), 9) : 1, soft = Math.max(smooth((v - 0.02) / 0.4), 0.8 * smooth((by - 1.3) / 2));
-      RealLayers.puff(r, o.x + sh[0] * pe + sh[2] * ps, o.y + sh[1] * pe + sh[3] * ps, by > 1.6 ? longer(sh, de, ds, by) : blown ? drawnOut(sh, de, ds, 1 + 0.7 * v) : sh, size, 0.22 * R * (1 - v) ** 2, 0.3 * Math.min(1, on) * Math.max(0, 1 - 6 * v), 0.4 * (1 - v) * lot, 0.75 * stands * smooth(f / 0.08) * (1 - v) ** 1.1 * lerp(0.6, 1, lot), hp() * 997, soft);
+      RealLayers.puff(r, o.x + sh[0] * pe + sh[2] * ps, o.y + sh[1] * pe + sh[3] * ps, by > 1.6 ? longer(sh, de, ds, by) : blown ? drawnOut(sh, de, ds, 1 + 0.7 * v) : sh, size, 0.22 * R * (1 - v) ** 2, 0.3 * Math.min(1, on) * Math.max(0, 1 - 6 * v), 0.4 * (1 - v) * lot, 0.75 * stands * there * smooth(f / 0.08) * (1 - v) ** 1.1 * lerp(0.6, 1, lot), hp() * 997, soft);
     }
   }
   if (m.cloud) {

@@ -155,21 +155,21 @@ export function impactMoment(t: number): ImpactMoment {
     flash: h >= 0 && h < 0.9 ? (1 - h / 0.9) ** 1.3 : 0,
     fireball: h >= 0 && h < 4.6 ? { size: 0.35 + 0.65 * Math.sqrt(h / 4.6), alpha: (1 - h / 4.6) ** 0.85 } : null,
     shock: s > 0 && s < 1 ? { out: Math.sqrt(s), alpha: 0.75 * (1 - s) ** 1.5 } : null,
-    thrown: th > 0 && th < 1 ? { out: 1 - (1 - th) ** 2.2, alpha: inFrom(th, 0, 0.1) * (1 - inFrom(th, 0.45, 1)) } : null,
-    cloud: h > 0.2 && alpha > 0.004 ? { size: 0.22 + 0.78 * (1 - Math.exp(-h / 4)) / (1 - Math.exp(-19 / 4)), alpha, drift: 0.05 * Math.max(0, h - 4) ** 1.2, heat: 1 - inFrom(h, 0.4, 4.2) } : null,
+    thrown: th > 0 && th < 1 ? { out: 1 - (1 - th) ** 3, alpha: inFrom(th, 0, 0.1) * (1 - inFrom(th, 0.45, 1)) } : null,
+    cloud: h > 0.2 && alpha > 0.004 ? { size: 0.13 + 0.87 * (1 - Math.exp(-h / 4)) / (1 - Math.exp(-19 / 4)), alpha, drift: 0.05 * Math.max(0, h - 4) ** 1.2, heat: 1 - inFrom(h, 0.4, 4.2) } : null,
     ground: inFrom(h, 0.5, 2.6), fires: inFrom(h, 1.6, 4),
   };
 }
 /** What is left of it: the burnt land greens, what was thrown out weathers over tens of years, the crater is for good. */
 export const impactLeft = (age: number) => ({ burnt: Math.max(0.12, left(age, 2 * YEAR, 4 * YEAR)), thrown: left(age, 10 * YEAR, 40 * YEAR), crater: Math.max(0.6, left(age, 30 * YEAR, 200 * YEAR)) });
 
-/** A nuclear accident `t` seconds into its play: the blast, the steam and dust thrown up, the core burning on, the ruined site. */
-export interface AccidentMoment { flash: number; cloud: { size: number; alpha: number; drift: number } | null; glow: number; ground: number }
+/** A nuclear accident `t` seconds into its play: the blast, the steam and dust thrown up, the core burning on, how far its smoke has come downwind (`trail`, 0 to 1), the ruined site. */
+export interface AccidentMoment { flash: number; cloud: { size: number; alpha: number; drift: number } | null; glow: number; trail: number; ground: number }
 export function accidentMoment(t: number): AccidentMoment {
-  if (!(t >= 0)) return { flash: 0, cloud: null, glow: 0, ground: 0 };
-  if (!Number.isFinite(t) || t >= 20) return { flash: 0, cloud: null, glow: 1, ground: 1 };
+  if (!(t >= 0)) return { flash: 0, cloud: null, glow: 0, trail: 0, ground: 0 };
+  if (!Number.isFinite(t) || t >= 20) return { flash: 0, cloud: null, glow: 1, trail: 1, ground: 1 };
   const alpha = inFrom(t, 0.05, 0.5) * (1 - inFrom(t, 5, 15));
-  return { flash: t < 0.8 ? (1 - t / 0.8) ** 1.3 : 0, cloud: t > 0.05 && alpha > 0.004 ? { size: 0.25 + 0.75 * (1 - Math.exp(-t / 3)), alpha, drift: 0.12 * Math.max(0, t - 2) ** 1.15 } : null, glow: inFrom(t, 0.3, 1.5), ground: inFrom(t, 0.4, 2) };
+  return { flash: t < 0.8 ? (1 - t / 0.8) ** 1.3 : 0, cloud: t > 0.05 && alpha > 0.004 ? { size: 0.25 + 0.75 * (1 - Math.exp(-t / 3)), alpha, drift: 0.12 * Math.max(0, t - 2) ** 1.15 } : null, glow: inFrom(t, 0.3, 1.5), trail: inFrom(t, 1, 13), ground: inFrom(t, 0.4, 2) };
 }
 /** What is left of it: the core burns for ten days; the pines downwind die within weeks and stand rust-brown for years; the site stays. */
 export const accidentLeft = (age: number) => ({ glow: left(age, 10, 2), forest: smooth((age - 2) / 24) * left(age, 3 * YEAR, 5 * YEAR), site: Math.max(0.5, left(age, 5 * YEAR, 30 * YEAR)) });
@@ -270,5 +270,7 @@ export function realPlan(kind: DisasterId, plan: DisasterPlan, look: DisasterLoo
   const water = kind === 'flood' ? of('flood') : undefined, lava = kind === 'volcano' ? of('fire', 'Lava') : undefined;
   if (water) sources.push({ type: 'damage', name: 'Mud it left', source: dressed(water, 'mud', ['mud'], undefined, { hold: 45, decay: 60, grow: water.grow ?? DEFAULT_SOURCES.flood.grow, noise: water.noise ?? DEFAULT_SOURCES.flood.noise }) });
   if (lava) sources.push({ type: 'damage', name: 'Cooled lava', source: dressed(lava, 'crust', ['lava'], undefined, { rise: 0.05, hold: 3650, decay: 3650 }) });
-  return { ...plan, sources };
+  // (An impact's crater is drawn by the look, finely at any zoom and as large as chosen; cut into the map's heights too it
+  // would be a lake of a few squares, and there before anything has struck.)
+  return { ...plan, sources, crater: null };
 }

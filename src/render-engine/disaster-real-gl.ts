@@ -137,7 +137,12 @@ uniform sampler2D u_noise; uniform sampler2D u_land; uniform bool u_masked; unif
 float nz(vec2 p) { return texture(u_noise, p).r; }
 float sm(float a, float b, float x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 vec2 S;
-// The height of a crater's ground at a place: a bowl (a flat floor and a peak where it is large), a raised rim, what was thrown out in ridges running outward.
+// The way out from a crater's middle at a place, bent by lot the farther out the more: what it threw lies along it.
+vec2 outward(vec2 p, float rc, float d) {
+  vec2 q = p / rc * 0.2; return normalize(p + rc * 1.3 * max(0.0, d - 1.0) * (vec2(nz(q + S), nz(q + S.yx + 0.37)) - 0.5) + 1e-6);
+}
+// The height of a crater's ground at a place: a bowl (a flat floor and a peak where it is large), a raised rim, and what
+// it threw out: a hummocky blanket, drawn out into ridges that wander away from it.
 float craterAt(vec2 p, float rc, float big) {
   float len = length(p); vec2 dir = p / max(len, 1e-4);
   float d = len / rc * (1.0 + 0.2 * (nz(dir * 0.23 + S) - 0.5));
@@ -146,9 +151,21 @@ float craterAt(vec2 p, float rc, float big) {
   float h = d < 1.0 ? mix(bowl, flat_, big) * 0.55 : 0.0;
   h += (0.27 + 0.16 * rough) * exp(-pow((d - 1.0) / (d < 1.0 ? 0.13 : 0.34), 2.0));
   h += big * 0.3 * (0.55 + 0.9 * (rough + 0.5)) * exp(-pow(d / 0.2, 2.0));
-  if (d > 1.0) { float ridge = nz(dir * 1.15 + vec2(0.05, 0.03) * d + S) - 0.5; h += (0.3 * ridge + 0.16 * rough) * pow(d, -1.1); }
+  if (d > 1.0) { float ridge = nz(outward(p, rc, d) * 0.62 + vec2(0.07, 0.04) * d + S) - 0.5, hump = nz(p / rc * 0.8 + S) - 0.5; h += (0.17 * ridge + 0.2 * rough + 0.17 * hump) * pow(d, -0.9); }
   else h += 0.09 * rough;
   return h;
+}
+// The height of a volcano's slope at a place: a cone, cut by gullies that wind down it and part as they go, a crater at
+// the top. (few: how near a large gully is, 0 in it.)
+float slopeAt(vec2 p, out float few) {
+  float l = length(p);
+  vec2 q = p + (vec2(nz(p * 0.3 + S), nz(p * 0.3 + S.yx + 0.37)) - 0.5) * 1.1 * l;
+  float m = max(length(q), 1e-4); vec2 d = q / m;
+  few = abs(nz(d * 0.2 + 0.05 * m + S) - 0.5);
+  float many = abs(nz(d * 0.52 + 0.12 * m + S.yx) - 0.5), k = sm(0.05, 0.3, l) * (1.0 - 0.7 * sm(0.4, 1.0, l));
+  float c = l * (0.8 + 0.5 * nz(d * 0.25 + S.yx)) / 0.075;
+  float whole = clamp(2.2 * nz(p * 0.7 + S) - 0.45, 0.15, 1.0);
+  return -0.9 * l + 0.35 * l * l + k * (0.42 * whole * few + 0.2 * (1.2 - whole) * sm(0.1, 0.5, l) * many + 0.17 * nz(p * 0.8 + S.yx) + 0.05 * nz(p * 2.3 + S)) - (c < 1.0 ? 0.14 * (1.0 - c * c) : 0.0);
 }
 // Slid slopes at a place of the ground and a step on towards the light (by: how finely it is looked at): how high the
 // fine unevenness stands over what is still whole there. (The broad unevenness is taken off: a fine speckle of many small
@@ -183,12 +200,13 @@ void main() {
     vec2 g = vec2(h1 - h0, h2 - h0) / e * rc;
     float lit = clamp(0.62 - 1.05 * dot(g, v_l) , 0.0, 1.5);
 #endif
-    float streak = nz(dir * 1.05 + vec2(0.04, 0.06) * d + S.yx), lobe = nz(dir * 0.34 + S);
-    float reach = mix(1.75, 1.0 / rc, clamp(0.1 + 1.05 * lobe, 0.0, 1.0));
+    vec2 way = outward(v_p, rc, d);
+    float streak = nz(way * 0.66 + vec2(0.05, 0.08) * d + S.yx), lobe = nz(way * 0.24 + S), patchy = nz(v_p / rc * 0.46 + S.yx);
+    float reach = mix(1.7, 1.0 / rc, clamp(0.1 + 1.05 * lobe, 0.0, 1.0));
     float floor_ = 1.0 - sm(0.45, 1.0, d);
-    vec3 thrown = c * (0.8 + 0.5 * (streak - 0.5)), melt = mix(c * 0.42, vec3(0.13, 0.105, 0.09), 0.65);
+    vec3 thrown = c * (0.8 + 0.22 * (streak - 0.5) + 0.34 * (patchy - 0.5)), melt = mix(c * 0.42, vec3(0.13, 0.105, 0.09), 0.65);
     c = mix(thrown, melt, floor_ * 0.85) * mix(0.42, 1.12, lit / 1.1);
-    a = d < 1.2 ? 1.0 : (1.0 - sm(1.2, reach, d)) * mix(1.0, clamp(0.25 + 1.3 * streak, 0.0, 1.0), sm(1.2, 2.0, d));
+    a = d < 1.2 ? 1.0 : (1.0 - sm(1.2, reach, d)) * mix(1.0, clamp(1.5 * streak + 1.5 * patchy - 0.95, 0.0, 1.0), sm(1.3, 2.4, d));
     a = min(0.97, a) * alpha;
     land = v_round * max(land, 1.0 - sm(1.25, 1.6, d));
 #elif KIND == 2
@@ -219,20 +237,19 @@ void main() {
     float wash = 0.5 * pow(1.0 - d, 1.7) * (0.3 + nz(g / ruin * 0.9 + S.yx));
     c = mix(vec3(0.3, 0.25, 0.195), c * (0.82 + 0.9 * clamp(h.x, 0.0, 0.3)) * (1.0 + 0.3 * lee), scar); a = max(wash, 0.68 * scar) * alpha;
 #elif KIND == 4
-    // The slopes round a vent: grey and scorched, cut by gullies running down, a dark mouth at the top.
-    float lobe = nz(dir * 0.3 + S), edge = 0.6 + 0.42 * lobe;
+    // The slopes round a vent: a scarred grey cone, its gullies pale with what came down them, a crater at the top whose
+    // rim stands in the light; its foot runs out in tongues, thinly.
     if (len >= 1.0) discard;
-    float e = 1.5 / v_px;
-    float g0 = nz(dir * 0.95 + 0.1 * len + S.yx), k = sm(0.05, 0.3, len) * (1.0 - sm(0.45, 0.95, len));
-    vec2 qx = v_p + vec2(e, 0.0), qy = v_p + vec2(0.0, e); float lx = length(qx), ly = length(qy);
-    float hx = -0.9 * lx + 0.3 * k * nz(qx / max(lx, 1e-4) * 0.95 + 0.1 * lx + S.yx), hy = -0.9 * ly + 0.3 * k * nz(qy / max(ly, 1e-4) * 0.95 + 0.1 * ly + S.yx), h0 = -0.9 * len + 0.3 * k * g0;
+    float e = 1.4 / v_px, few;
+    float hx = slopeAt(v_p + vec2(e, 0.0), few), hy = slopeAt(v_p + vec2(0.0, e), few), h0 = slopeAt(v_p, few);
     vec2 g = vec2(hx - h0, hy - h0) / e;
-    float lit = clamp(0.62 - 0.42 * dot(g, v_l), 0.0, 1.35);
-    float t = clamp((edge - len) / 0.42, 0.0, 1.0);
-    c = mix(vec3(0.33, 0.295, 0.26), vec3(0.2, 0.18, 0.17), t) * mix(0.45, 1.25, lit / 1.15);
-    float mouth = 1.0 - sm(0.045, 0.085, len * (0.9 + 0.4 * lobe));
-    c = mix(c, vec3(0.05, 0.035, 0.03), mouth);
-    a = t * t * (3.0 - 2.0 * t) * clamp(0.62 + 0.6 * g0, 0.0, 1.0) * alpha;
+    float lit = clamp(0.66 - 0.5 * dot(g, v_l), 0.12, 1.4), patchy = nz(v_p * 0.9 + S.yx);
+    vec2 w = vec2(nz(v_p * 0.35 + S), nz(v_p * 0.35 + S.yx + 0.37)) - 0.5;
+    float t = clamp((0.46 + 0.62 * nz(normalize(v_p + 0.5 * w * len + 1e-5) * 0.2 + S.yx) - len) / 0.36, 0.0, 1.0);
+    c = mix(vec3(0.4, 0.37, 0.335), vec3(0.235, 0.21, 0.195), 1.0 - sm(0.06, 0.42, len)) * (0.86 + 0.28 * patchy);
+    c = mix(c, vec3(0.52, 0.48, 0.43), 0.6 * (1.0 - sm(0.015, 0.075, few)) * sm(0.14, 0.34, len));
+    c *= mix(0.5, 1.28, lit / 1.2);
+    a = t * t * (3.0 - 2.0 * t) * clamp(0.7 + 0.5 * patchy, 0.0, 1.0) * alpha;
 #elif KIND == 5
     // The ruined site: bare, blackened ground, darkest where the building stood.
     float edge = 0.6 + 0.38 * nz(dir * 0.36 + S), n = nz(v_p * 0.9 + S.yx), t = clamp((edge - len) / 0.3, 0.0, 1.0);

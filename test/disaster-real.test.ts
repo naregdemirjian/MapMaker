@@ -70,7 +70,7 @@ test('every kind but a bombardment has the look, with parts, colours and extras 
 test('what is sudden plays some twenty seconds: nothing before it, no jump on the way, every share within its bounds, and only what stays at the end', () => {
   const numbers = (o: unknown, at = ''): Array<[string, number]> => (o === null || o === undefined ? [] : typeof o === 'number' ? [[at, o]] : Object.entries(o as object).flatMap(([k, v]) => numbers(v, at ? `${at}.${k}` : k)));
   const moments: Array<[string, (t: number) => object, string[]]> = [
-    ['earthquake', quakeMoment, ['open', 'ground']], ['volcano', eruptionMoment, ['plume', 'ground']], ['meteor', impactMoment, ['ground', 'fires']], ['accident', accidentMoment, ['glow', 'ground']],
+    ['earthquake', quakeMoment, ['open', 'ground']], ['volcano', eruptionMoment, ['plume', 'ground']], ['meteor', impactMoment, ['ground', 'fires']], ['accident', accidentMoment, ['glow', 'trail', 'ground']],
   ];
   for (const [kind, moment, stay] of moments) {
     assert.ok(numbers(moment(-0.01)).every(([, v]) => v === 0), `${kind}: nothing before`);
@@ -175,7 +175,7 @@ test('a plan as the look shows it: the same conditions, those that play in secon
     for (const size of [min, value, max]) {
       const plan = planDisaster(id, size, 60, look), before = planDisaster(id, size, 60, needs ? { ...base, stages: true } : base);
       assert.deepEqual(plan.sources.slice(0, before.sources.length).map((p) => [p.type, p.name]), before.sources.map((p) => [p.type, p.name]), `${id}: the same conditions, first`);
-      assert.deepEqual(plan.crater, before.crater, 'its crater as before');
+      assert.equal(plan.crater, null, 'its crater is drawn, not cut into the heights');
       const shown = plan.sources.filter((p) => !p.source.hidden && p.type !== 'wave');
       assert.deepEqual(shown.map((p) => [p.name, p.source.dress]), shows[id], `${id} of ${size}${stages ? ', in stages' : ''}`);
       for (const p of shown) assert.deepEqual([p.source.ground, p.source.outline, p.source.tint, p.source.much], ['land', undefined, undefined, undefined], `${id}: ${p.name}`);
@@ -250,6 +250,34 @@ test('from its Symbol to how it looks from above and back: one step, one undo, t
     assert.equal(state(th.id), before, `${what}: one undo, as before`);
     cmd.removeDisaster(world, th.id);
   }
+});
+
+test("an impact's crater: under its sign a hole in the heights, dry where there was land; seen from above it is drawn and the heights are left alone", async () => {
+  const { world, cmd, spaceId, t } = await project();
+  const { sculptOf } = await import('../src/world-model/world-settings.ts');
+  const { disasterThings } = await import('../src/domain/disaster-things.ts');
+  const { applyStamps, cleanStamps } = await import('../src/terrain/sculpt.ts');
+  const stamps = () => sculptOf(world.get('map_space', spaceId));
+  const sign = strikeLook(defaultLook('meteor'), 'symbol', undefined, undefined, undefined, 'meteor');
+  cmd.addDisaster(world, { spaceId, disaster: 'meteor', size: 8000, at: [20.1, 45.1], t, look: sign });
+  const [th] = disasterThings(world).values(), cut = stamps();
+  assert.deepEqual([cut.length, cut[0].id, cut[0].dry], [1, th.crater, true]);
+  // Low land to the east of the place, the sea to the west: the hole is as deep as it is, and no lake.
+  const W = 3600, H = 1800, data = new Int16Array(W * H), at = (lon: number, lat: number) => Math.floor((90 - lat) * 10) * W + Math.floor((lon + 180) * 10);
+  for (let k = 0; k < data.length; k++) data[k] = (k % W) >= 2000 ? 140 : -60;
+  const grid = { width: W, height: H, step: 1, data }, now = applyStamps(grid, cut, 6371).grid.data, kept = applyStamps(grid, cleanStamps(cut.map(({ dry: _d, ...s }) => s)), 6371).grid.data;
+  assert.equal(now[at(20.15, 45.15)], 10, 'its floor on the land: dry');
+  assert.ok(now[at(19.85, 45.15)] < -500, 'at sea: a hollow of the sea floor');
+  assert.ok(kept[at(20.15, 45.15)] < -500, 'one kept from before: as deep as it was cut');
+  assert.ok(now[at(21.12, 45.15)] > 300 && now[at(21.12, 45.15)] === kept[at(21.12, 45.15)], 'its rim, the same for both');
+  // Another size keeps it dry; seen from above the heights are as they were; its sign again: the hole again.
+  cmd.updateDisaster(world, th.id, { size: 4000 });
+  assert.deepEqual([stamps()[0].radiusKm, stamps()[0].dry], [40, true]);
+  cmd.setDisasterLooks(world, [th.id], { appearance: 'realistic' });
+  assert.deepEqual([stamps().length, disasterThings(world).get(th.id)!.crater], [0, null]);
+  cmd.setDisasterLooks(world, [th.id], { appearance: 'symbol' });
+  assert.deepEqual([stamps().length, stamps()[0].dry, stamps()[0].radiusKm], [1, true, 40]);
+  assert.equal(disasterThings(world).get(th.id)!.crater, stamps()[0].id);
 });
 
 test('its settings changed: smoke chosen is there and gone again, a part off is off in every condition of a set too', async () => {
