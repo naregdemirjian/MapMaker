@@ -1638,8 +1638,8 @@ try {
     // The second change's tick in the timeline's strip of changes, clicked: that change chosen, at its date (D210).
     await page.evaluate(() => (window as any).__mapmaker.store.set({ timeline: { start: 1950, end: 1980 } }));
     await page.waitForTimeout(150);
-    const tl = (await page.getByTestId('timeline').boundingBox())!;
-    await page.mouse.click(tl.x + tl.width * (1964 - 1950) / 30, tl.y + tl.height - 4);
+    const tl = (await page.getByTestId('timeline-changes').boundingBox())!;
+    await page.mouse.click(tl.x + tl.width * (1964 - 1950) / 30, tl.y + tl.height / 2);
     await page.waitForFunction(() => /^Change 2 of 3/.test(document.querySelector('[data-testid=change-when]')?.textContent ?? ''));
     assert.match((await page.getByTestId('change-when').textContent()) ?? '', /1 January 1964/);
     assert.ok(await page.evaluate(() => { const m = (window as any).__mapmaker, t = m.store.time, g = m.bench.gregorian.fromCivil({ year: 1964, month: 1, day: 1 }); return t.day === g.day && t.ms === g.ms; }), 'at its date');
@@ -2187,8 +2187,9 @@ try {
     // Back to following the clock (the exports below check the frames as they were): the same frames without it.
     await page.evaluate(() => { const m = (window as any).__mapmaker; const id = m.store.world.all('event').find((e: any) => e.name === 'Union').id; m.store.execute((w: any) => m.bench.commands.setEventScreenSeconds(w, id, null)); });
     const clock17 = await animating(17), clock23 = await animating(23);
-    assert.equal(own17.length, clock17.length + 1, `one more change under way: the union (${own17.map((p) => p.toFixed(2))} against ${clock17.map((p) => p.toFixed(2))})`);
-    assert.ok(own17.some((p) => p > 0.3 && p < 0.7 && !clock17.includes(p)), 'half way through its own time');
+    // (D9003: each piece of land that changes hands is a move of its own: the two of the union, both half way.)
+    assert.equal(own17.length, clock17.length + 2, `the union under way besides (${own17.map((p) => p.toFixed(2))} against ${clock17.map((p) => p.toFixed(2))})`);
+    assert.equal(own17.filter((p) => p > 0.3 && p < 0.7 && !clock17.includes(p)).length, 2, 'half way through its own time');
     assert.equal(own23.length, clock23.length, 'over by frame 23');
     await page.getByTestId('frame-slider').fill('12');
 
