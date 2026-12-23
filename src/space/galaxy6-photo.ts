@@ -99,13 +99,12 @@ export const withParts = (src: string, p: string): string => src.replace(GLSL.PH
 /** A drawing without data. */
 const empties = new WeakMap<Card6, WebGLVertexArrayObject>();
 const emptyOf = (card: Card6): WebGLVertexArrayObject => { let v = empties.get(card); if (!v) { v = card.gl.createVertexArray()!; empties.set(card, v); } return v; };
-/** A frame with several pictures in it, drawn into at once. */
-const frames = new WeakMap<Pic, WebGLFramebuffer>();
+/** Two pictures drawn into at once (the second always the same for the first: the frame is kept with that). */
 function intoBoth(card: Card6, a: Pic, b: Pic): void {
   const gl = card.gl;
-  let f = frames.get(a);
+  let f = a.both;
   if (!f) {
-    f = gl.createFramebuffer()!; frames.set(a, f);
+    f = a.both = gl.createFramebuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, f);
     [a, b].forEach((p, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, p.tex, 0));
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
@@ -125,7 +124,7 @@ export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6
     u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035, f.thinDeep, 1],
   };
   return {
-    kind: 'rays', units: e.width * e.height, step: e.width, weight: 1,
+    kind: 'rays', units: e.width * e.height, step: e.width, weight: 1, ready: () => card.ahead(GLSL.WHOLE_VS, fs),
     draw: (from, n) => {
       const p = card.program(GLSL.WHOLE_VS, fs);
       intoBoth(card, out.light, out.through); card.use(p, values); gl.bindVertexArray(emptyOf(card));
@@ -134,6 +133,9 @@ export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6
   };
 }
 
+/** The programs of a galaxy's photographs (without the close pieces), to be begun before they are asked for: a card takes up to a second over one. */
+export const photoPrograms = (): Array<readonly [string, string]> => ['', '#define LIFTED\n'].flatMap((p) => [[GLSL.WHOLE_VS, withParts(GLSL.RAYS_FS, p)], [GLSL.FIELD_VS(p), GLSL.LAY_FS], [GLSL.YOUNG_VS(p), GLSL.LAY_FS], [GLSL.GLOW_VS(p), GLSL.GLOW_FS]] as const)
+  .concat([GLSL.RISE_FS, GLSL.COUNT_FIELD_FS, GLSL.COUNT_YOUNG_FS, GLSL.SUMS_FS, GLSL.GLOWING_FS, GLSL.LEVELS_FS].map((fs) => [GLSL.WHOLE_VS, fs] as const));
 /** Something small, done at once. */
 const once = (draw: () => void, ready?: () => boolean): PhotoJob => ({ kind: 'count', units: 1, step: 1, weight: 1, draw, ready });
 /** Numbers brought back from the card without holding it up: one job asks for a piece of a picture, the next waits until it has come. */
@@ -189,7 +191,7 @@ export class Sums6 {
 function cellsJob(card: Card6, target: Pic | (() => Pic), w: number, h: number, fs: string, values: () => Values, weight: number): PhotoJob {
   const gl = card.gl;
   return {
-    kind: 'count', units: w * h, step: w, weight,
+    kind: 'count', units: w * h, step: w, weight, ready: () => card.ahead(GLSL.WHOLE_VS, fs),
     draw: (from, n) => {
       const p = card.program(GLSL.WHOLE_VS, fs);
       card.into(typeof target === 'function' ? target() : target); card.use(p, values()); gl.bindVertexArray(emptyOf(card)); gl.disable(gl.BLEND);
@@ -201,7 +203,7 @@ function cellsJob(card: Card6, target: Pic | (() => Pic), w: number, h: number, 
 function pointsJob(card: Card6, target: Pic, vs: string, fs: string, units: () => number, values: () => Values, weight = 1): PhotoJob {
   const gl = card.gl;
   return {
-    kind: 'stars', get units() { return units(); }, step: 1, weight,
+    kind: 'stars', get units() { return units(); }, step: 1, weight, ready: () => card.ahead(vs, fs),
     draw: (from, n) => {
       if (n <= 0) return;
       const p = card.program(vs, fs);

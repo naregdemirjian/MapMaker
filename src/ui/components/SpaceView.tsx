@@ -221,7 +221,9 @@ export function SpaceView() {
     });
     // (Not yet as smooth as it gets: drawn again next frame.)
     const lv = renderer.current.lastVolume;
-    if (lv && !lv.done && !frameAsked.current) frameAsked.current = requestAnimationFrame(() => { frameAsked.current = 0; force((n) => n + 1); });
+    // ((D3011) `later`: nothing new for so long (ms), while a galaxy at rest is made: the page's own drawing would only slow that.)
+    const again = () => { frameAsked.current = 0; force((n) => n + 1); };
+    if (lv && !lv.done && !frameAsked.current) frameAsked.current = lv.later ? window.setTimeout(again, lv.later) : requestAnimationFrame(again);
     // The box being drawn with the Star systems tool.
     const d = drag.current;
     if (d.kind === 'box') {

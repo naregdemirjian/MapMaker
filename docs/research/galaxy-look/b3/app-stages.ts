@@ -61,3 +61,20 @@ export async function turn(h: Harness, on = 'tiny', quick = '0', step = '1.2', r
   console.log(`while it turns: ${frames(await stand(h))}`, JSON.stringify(await state(h)));
   await shot(h, 'turn-4-stops'); await until(h, 'at rest', (s) => s.drawn?.samples >= 1, 60); await h.page.waitForTimeout(600); await shot(h, 'turn-5-rest');
 }
+/** All the pictures of the step: the first view (draft, then finished), from above, from the side, a turn, a zoom in. `on`: 'on' (the whole galaxy), 'tiny', 'off' (today's look). */
+export async function all(h: Harness, on = 'on', quick = '0', only = 'above,side,turn,zoom', which = 'milkyway'): Promise<void> {
+  const has = (k: string): boolean => only.split(',').includes(k), rest = async (name: string): Promise<void> => { await h.page.waitForTimeout(300); await until(h, name, (s) => !!s.drawn?.done, 240); await shot(h, name); };
+  await h.page.evaluate(([v, q]) => (window as any).__mapmaker.setLook6(v === 'tiny' ? 'tiny' : v === 'on', q === '' ? undefined : Number(q)), [on, quick] as const);
+  await openGalaxy(h, which); const t0 = Date.now(), at = (): string => `${((Date.now() - t0) / 1000).toFixed(0)} s after opening`;
+  await until(h, 'first picture', (s) => s.drawn != null && s.drawn.ready !== false, 200); await h.page.waitForTimeout(400); await shot(h, '1-first'); console.log(at());
+  if (on !== 'off') { await until(h, 'the draft at rest', (s) => s.drawn?.samples >= 1, 120); await h.page.waitForTimeout(500); await shot(h, '2-draft'); console.log(at()); }
+  await rest('3-first-view'); console.log(at());
+  if (has('above')) { await camera(h, { lat: 89.9 }); await rest('4-above'); }
+  if (has('side')) { await camera(h, { lat: 0 }); await rest('5-side'); }
+  if (has('turn')) {
+    await camera(h, { lat: 28 }); await h.page.waitForTimeout(1500); await move(h, 0.7, 0.05);
+    for (const n of [1, 2, 3]) { await h.page.waitForTimeout(2500); await shot(h, `6-turn-${n}`); }
+    console.log(`while it turns: ${frames(await stand(h))}`, JSON.stringify(await state(h))); await shot(h, '6-turn-4-stops'); await rest('6-turn-5-rest');
+  }
+  if (has('zoom')) for (const z of [0.52, 1.5, 2.5]) { await camera(h, { lat: 50, lon: -60, zoom: z, target: [-14000, 9000, 0] }); await rest(`7-zoom-${z}`); }
+}

@@ -21,8 +21,8 @@ export function guessMakeCosts(soft: boolean): Record<MakeKind, number> {
   return { parcels: 4.6e-5 * f, cells: 3.4e-5 * f, gas: 3e-4 * f, spots: 4e-3 * f, strew: 3.7e-3 * f, births: 1e-4 };
 }
 
-/** A picture on the card (`deep`: that many of them one on another, read as one body), with the frame to draw into it. */
-export interface Pic { tex: WebGLTexture; fb: WebGLFramebuffer | null; w: number; h: number; bytes: number; deep: number }
+/** A picture on the card (`deep`: that many of them one on another, read as one body), with the frame to draw into it; `both`: a frame in which another is drawn beside it. */
+export interface Pic { tex: WebGLTexture; fb: WebGLFramebuffer | null; both?: WebGLFramebuffer; w: number; h: number; bytes: number; deep: number }
 export type Value = number | boolean | readonly number[] | Float32Array | Pic;
 interface Uniform { at: WebGLUniformLocation; type: number }
 export interface Program { p: WebGLProgram; u: Map<string, Uniform> }
@@ -124,6 +124,7 @@ export class Card6 {
       if (!p || !p.bytes) continue;
       this.gl.deleteTexture(p.tex);
       if (p.fb) this.gl.deleteFramebuffer(p.fb);
+      if (p.both) this.gl.deleteFramebuffer(p.both);
       this.held -= p.bytes; p.bytes = 0;
     }
   }

@@ -271,6 +271,12 @@ export function cloudWidths(s: Make6, glow: Float32Array, n: number): Float32Arr
   return soften(out, n, 0.03 / s.unit / d);
 }
 
+/** The programs of the making, to be begun before they are asked for. */
+export const makePrograms = (): Array<readonly [string, string]> => [
+  [GLSL.PARCEL_VS, GLSL.PARCEL_FS], [GLSL.SPOT_VS, GLSL.SPOT_FS], [GLSL.STREW_VS, GLSL.STREW_FS],
+  ...[GLSL.BLUR_FS, GLSL.BLOCK_FS, GLSL.COLUMN_FS, GLSL.PACK_FS, GLSL.LIGHT_FS, GLSL.GAS_FS, GLSL.GLEAN_FS, GLSL.HAZE_FS, GLSL.MEAN_FS, GLSL.LIFT_FS].map((fs) => [GLSL.FULL_VS, fs] as const),
+];
+
 /** How high the lifted gas reaches to each side (units). */
 export const LIFTED_HIGH = 0.96;
 /** How much gas is lifted over each place (WEIGH cells a side): a share of the dust's column, more where stars were born of late (`recent`: their masses; the kit's `make8.wisps`). */

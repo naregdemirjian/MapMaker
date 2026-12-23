@@ -489,6 +489,8 @@ export class GalaxyVolume {
   /** (D3011) Look 6's galaxies: their making and their pictures, in these slices; what their kinds of work cost here. */
   private six: View6 | null = null;
   private costs6: Costs6<Kind6>;
+  /** After a frame of the working view: nothing new to show for so long (ms; 0: ask again at once). */
+  later = 0;
   /** (Tests) How look 6's galaxy stands. */
   get look6State(): View6['state'] { return this.six?.state ?? null; }
   /** The frame (D900): each call of the working view, the studio's picture or a render's turn is one; the slices sent in it are one batch. */
@@ -2000,6 +2002,7 @@ export class GalaxyVolume {
    * one of the view's; `alpha`: its light as its opacity.
    */
   view(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, now = performance.now()): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held?: boolean } | null {
+    this.later = 0;
     if (!this.ok) return null;
     // (D3011) A galaxy of look 6 is made and drawn by its own (galaxy6-view.ts), in these slices.
     if (draws6(g) && !this.six?.failed(plan6Key(g))) return this.view6(g, look, view, k, alpha, now);
@@ -2050,6 +2053,7 @@ export class GalaxyVolume {
     }
     this.six ??= new View6(new Card6(this.gl), this.canvas, { allow: () => this.allow('six'), sent: (parts) => this.sent(parts.map((p) => ({ kind: 'work', est: p.est, units: p.units, six: p.kind }))), pump: (f) => this.pump('six', f), unit: (kind) => this.costs6.unit(kind) }, this.soft);
     const r = this.six.view(plan6Key(g), () => plan6Of(g), look6()!, look, view, k, alpha, now, held);
+    this.later = this.six.later;
     return r && { ...r, close: 0, ...(held ? { held } : {}) };
   }
   /** (D909) What the working view showed while it waited for a final picture (drawn again only when that changes). */
@@ -2159,6 +2163,7 @@ export class GalaxyVolume {
    */
   design(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, now = performance.now(), o: { draft?: 'quick' | 'low'; again?: boolean } = {}): DesignFrame | null {
     if (!this.ok) return null;
+    this.six?.rest();
     this.frame(now);
     this.heldDrawn = '';
     const gl = this.gl, wk = this.work, st = this.studio;
@@ -2696,6 +2701,7 @@ export class GalaxyVolume {
     // (A turn: the next slice is sent once the card has done the last, D900.)
     const turn = async (): Promise<void> => { check(); await pause(); this.tick++; };
     check();
+    this.six?.rest();
     const p = this.makePrepared(g, o.map ?? DETAIL.render.map, STAR_COUNT);
     if (!p) throw new Error('The graphics card could not hold the galaxy');
     const ss = this.small(shot);

@@ -114,6 +114,9 @@ void main() {
   o = vec4(clamp(vec3(y + 1.402 * c.y, y - 0.344136 * c.x - 0.714136 * c.y, y + 1.772 * c.x), 0.0, 1.0), 1.0);
 }`;
 
+/** The programs of the developing, to be begun before they are asked for. */
+export const tonePrograms = (): Array<readonly [string, string]> => [HALF_FS, QUARTER_FS, BELL_FS, LOGS_FS, THIN_FS, SQUARE_FS, TONE_FS, COLOUR_FS, SOFTENED_FS].map((fs) => [WHOLE_VS, fs] as const);
+
 /** The pictures a developing begins with: the smooth light and the points (both with the young stars' light as the fourth number), and the sky. */
 export interface Exposed6 { smooth: Pic; points: Pic; sky: Pic }
 /** One picture's developing: its small pictures, and what the camera set itself to. */
