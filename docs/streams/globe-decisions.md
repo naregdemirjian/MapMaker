@@ -9,15 +9,16 @@ what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.
 
 **What** (`playMoment`, `globe-map.ts`; `globe-state.ts`; tested). Each picture of the map for the globe is drawn at the
 flat map's own moment of Play, from the Borders area's one routine (`borderPlay`, D9006), asked once a picture as it wants
-to be: the same maps move (those made from now on), the same pace, the move under way finishes after the stop, "Play this
-move" too, none in Plan. Nothing of that area's is changed: its routine is handed the globe's drawing in place of the flat
+to be: the same maps move (those made from now on, and those switched over, D9008), the same pace, the move under way
+finishes after the stop. Nothing of that area's is changed: its routine is handed the globe's drawing in place of the flat
 map's, to see there what is still on its way. A picture asked for by itself (another look) is of its own moment, and what
-changed while it was drawn follows at once (before, only at the next change).
+changed while it was drawn follows at once (before, only at the next change). ("Play this move" has its button on the flat
+map alone; none move in Plan: by the code, not tried on the globe.)
 
 **Measured** in the test browser. The same moments on both: 5, 18, 35, 55, 74, 90, 99 % of the way at the same dates. A
 map picture for the globe 40 ms with a border on its way, 33 without (software); nothing more is drawn than D1012 does but
 for the seconds after a stop. In the app: played by the player, stopped inside a move, a look chosen inside one, a colour
-changed. Pictures: `docs/research/globe/overhaul/mends/D1016-play.jpg`.
+changed. Again with Borders' step 6 taken in: the same. Pictures: `docs/research/globe/overhaul/mends/D1016-play.jpg`.
 
 **Known.** Where a picture comes later than half a second after the last (this test browser at the whole window's size), a
 move begins anew at each and is not seen: it jumps, as before. How many a second a real card gives: not measured.
