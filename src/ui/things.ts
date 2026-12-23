@@ -2,7 +2,9 @@
 // "What happened here?" for a place.
 import type { Instant } from '../core-time/index.ts';
 import { lonLatToVec } from '../geo-kernel/vec.ts';
+import { period, periodName } from '../domain/periods.ts';
 import { eventSpots } from '../domain/thing-history.ts';
+import { calendarNow } from './calendar-now.ts';
 import { landNow } from './land.ts';
 import { store, type Selection } from './store.ts';
 import { citiesNear } from './page-facts.ts';
@@ -15,6 +17,7 @@ export function nameOfThing(sel: Selection | null): string {
     case 'entity': return w.get('entity', sel.id)?.name ?? '';
     case 'event': return w.get('event', sel.id)?.name ?? '';
     case 'chapter': return w.get('event_group', sel.id)?.name ?? '';
+    case 'period': { const p = period(w, sel.id); return p ? periodName(p, calendarNow()) : ''; }
     case 'group': return w.get('entity_group', sel.id)?.name ?? '';
     case 'feature': return w.get('feature', sel.id)?.name || 'an area';
     case 'layer': return w.get('layer', sel.id)?.name ?? '';

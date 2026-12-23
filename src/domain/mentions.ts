@@ -4,8 +4,9 @@
 import type { World } from '../world-model/world.ts';
 import { isBaseEvent } from '../world-model/schema.ts';
 import { chapterSettings } from './chapters.ts';
+import { periods, type Period } from './periods.ts';
 
-export type NamedKind = 'entity' | 'event' | 'feature' | 'chapter';
+export type NamedKind = 'entity' | 'event' | 'feature' | 'chapter' | 'period';
 export interface NamedThing { kind: NamedKind; id: string; /** As it stands in the text. */ name: string }
 export interface Named extends NamedThing { /** Where in the text it stands first. */ at: number }
 /** A text of the project: whose it is, and which (its name, and its words). */
@@ -18,28 +19,29 @@ const LETTER = /[\p{L}\p{N}]/u;
 const nameable = (name: string): boolean => name.length >= 3 && LETTER.test(name) && !/^(new|untitled|unnamed)\b/i.test(name);
 const bounded = (text: string, from: number, to: number): boolean => !(from > 0 && LETTER.test(text[from - 1]) && LETTER.test(text[from])) && !(to < text.length && LETTER.test(text[to]) && LETTER.test(text[to - 1]));
 
-interface Names { key: string; /** Every name with whose it is, in an order of its own (rows move when they change). */ all: readonly string[]; /** By their first word, the longest first. */ by: Map<string, NamedThing[]>; /** What each of the project's own texts, read with them, names. */ read: Map<string, { t: OwnText; inName: readonly Named[]; inWords: readonly Named[] }> }
+interface Names { key: string; periods: readonly Period[]; /** Every name with whose it is, in an order of its own (rows move when they change). */ all: readonly string[]; /** By their first word, the longest first. */ by: Map<string, NamedThing[]>; /** What each of the project's own texts, read with them, names. */ read: Map<string, { t: OwnText; inName: readonly Named[]; inWords: readonly Named[] }> }
 const names = new WeakMap<World, Names>();
 const firstWord = (s: string): string => /[\p{L}\p{N}]+/u.exec(s)?.[0] ?? '';
-const RANK: Record<NamedKind, number> = { entity: 0, event: 1, chapter: 2, feature: 3 };
+const RANK: Record<NamedKind, number> = { entity: 0, event: 1, chapter: 2, period: 3, feature: 4 };
 const NAMED_TABLES = ['entity', 'event', 'event_group', 'feature'] as const;
 /** The names there are: worked out again only when one of them changed (not for a border drawn). */
 function index(w: World, former?: Former): Names {
-  const key = [...NAMED_TABLES, ...(former ? ['effect' as const] : [])].map((t) => w.tableRevision(t)).join('|') + (former ? `|${former.key}` : ''), was = names.get(w);
-  if (was?.key === key) return was;
+  const key = [...NAMED_TABLES, ...(former ? ['effect' as const] : [])].map((t) => w.tableRevision(t)).join('|') + (former ? `|${former.key}` : ''), was = names.get(w), of = periods(w);
+  if (was?.key === key && was.periods === of) return was;
   const all: NamedThing[] = [];
   const add = (kind: NamedKind, id: string, name: string) => { const n = name.trim(); if (nameable(n)) all.push({ kind, id, name: n }); };
   for (const e of w.rows('entity')) if (e.type_id !== 'body') { add('entity', e.id, e.name); for (const n of former?.of(e.id) ?? []) if (n !== e.name) add('entity', e.id, n); }
   for (const e of w.rows('event')) if (!isBaseEvent(e.id)) add('event', e.id, e.name);
   for (const g of w.rows('event_group')) add('chapter', g.id, g.name);
+  for (const p of of) add('period', p.id, p.name);
   for (const f of w.rows('feature')) add('feature', f.id, f.name);
   const listed = all.map((n) => `${n.id}\t${n.name}`).sort();
-  if (was && was.all.length === listed.length && was.all.every((x, i) => x === listed[i])) { was.key = key; return was; }
+  if (was && was.all.length === listed.length && was.all.every((x, i) => x === listed[i])) { was.key = key; was.periods = of; return was; }
   const by = new Map<string, NamedThing[]>();
   for (const n of all) { const f = firstWord(n.name), l = by.get(f); if (l) l.push(n); else by.set(f, [n]); }
   // (Of two with one name: a country or a person before an event, an event before a chapter or an area.)
   for (const l of by.values()) l.sort((a, b) => b.name.length - a.name.length || RANK[a.kind] - RANK[b.kind] || (a.id < b.id ? -1 : 1));
-  const out: Names = { key, all: listed, by, read: was ? stillRead(was, listed) : new Map() };
+  const out: Names = { key, periods: of, all: listed, by, read: was ? stillRead(was, listed) : new Map() };
   names.set(w, out);
   return out;
 }
@@ -83,18 +85,19 @@ function ownNames(names: Names, t: OwnText): { inName: readonly Named[]; inWords
   return out;
 }
 
-const texts = new WeakMap<World, { key: string; all: OwnText[] }>();
+const texts = new WeakMap<World, { key: string; periods: readonly Period[]; all: OwnText[] }>();
 /** Every text of the project that can name something. */
 export function ownTexts(w: World): readonly OwnText[] {
-  const key = [...NAMED_TABLES, 'sequence' as const].map((t) => w.tableRevision(t)).join('|'), was = texts.get(w);
-  if (was?.key === key) return was.all;
+  const key = [...NAMED_TABLES, 'sequence' as const].map((t) => w.tableRevision(t)).join('|'), was = texts.get(w), of = periods(w);
+  if (was?.key === key && was.periods === of) return was.all;
   const all: OwnText[] = [];
   for (const g of w.rows('event_group')) all.push({ kind: 'chapter', id: g.id, name: g.name, words: chapterSettings(g).summary ?? '' });
+  for (const p of of) all.push({ kind: 'period', id: p.id, name: p.name, words: p.notes });
   for (const e of [...w.rows('event')].sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms)) if (!isBaseEvent(e.id)) all.push({ kind: 'event', id: e.id, name: e.name, words: e.description });
   for (const e of w.rows('entity')) if (e.type_id !== 'body') all.push({ kind: 'entity', id: e.id, name: e.name, words: e.notes });
   for (const f of w.rows('feature')) all.push({ kind: 'feature', id: f.id, name: f.name, words: f.notes });
   for (const s of w.rows('sequence')) all.push({ kind: 'shot', id: s.id, name: s.name, words: '' });
-  texts.set(w, { key, all });
+  texts.set(w, { key, periods: of, all });
   return all;
 }
 

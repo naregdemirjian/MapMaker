@@ -6,7 +6,7 @@ import { clock, diaryDays, sayAgo, sayDay, sayLabels, sayTimes, WORK_NAMES, type
 import { chapterWithin } from '../../domain/chapters.ts';
 import { timesOf, workLog } from '../diary.ts';
 import { kindWord } from './NamedParts.tsx';
-import { openThing } from '../things.ts';
+import { nameOfThing, openThing } from '../things.ts';
 import { openShot } from '../shot-actions.ts';
 import { showOnMap } from '../go-there.ts';
 import { asRow } from '../rows.ts';
@@ -16,6 +16,7 @@ import { Modal } from '../components/Dialogs.tsx';
 /** What a thing is called now ('' : no longer there). */
 function nameNow({ kind, id }: Thing): string {
   const w = store.world!;
+  if (kind === 'period') return nameOfThing({ kind, id });
   if (kind === 'feature') { const f = w.get('feature', id); return f ? f.name || 'An area' : ''; }
   return w.get(kind === 'chapter' ? 'event_group' : kind === 'shot' ? 'sequence' : kind === 'map' ? 'map_space' : kind, id)?.name ?? '';
 }
@@ -30,7 +31,7 @@ function goThere(t: Thing, line?: DiaryLine): void {
   const maps = t.kind === 'map' ? [t] : line?.steps[line.steps.length - 1].touches.filter((x) => x.kind === 'map') ?? [];
   if (maps.length === 1 && maps[0].id !== s.spaceId && w.get('map_space', maps[0].id)) s.openMap(maps[0].id);
   if (t.kind === 'map') s.showMap();
-  else if (t.kind === 'chapter') openThing({ kind: 'chapter', id: t.id });
+  else if (t.kind === 'chapter' || t.kind === 'period') openThing({ kind: t.kind, id: t.id });
   else { showOnMap(t.kind, t.id); s.openPanel('properties'); }
 }
 

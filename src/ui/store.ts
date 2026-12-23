@@ -66,6 +66,7 @@ import { keyOf as contentKey } from '../planet/state/hash.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
 import { MAIN_BRANCH, isBaseEvent, invertDiffs, composeDiffs, type MapSpaceRow, type EventRow, type RowDiff } from '../world-model/schema.ts';
 import { DEFAULT_PERIOD, type PeriodSpec } from '../domain/history-view.ts';
+import { periodThere } from '../domain/periods.ts';
 import { setAssetBase } from '../render-engine/assets.ts';
 import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { applyPlan, type ClaimMode } from '../domain/commands.ts';
@@ -187,6 +188,8 @@ export type Selection =
   | { kind: 'group'; id: string }
   /** A chapter or a theme (D674): its page in Properties. */
   | { kind: 'chapter'; id: string }
+  /** A period of the timeline (D687): its page in Properties. */
+  | { kind: 'period'; id: string }
   | { kind: 'stars'; ids: string[] }
   | { kind: 'starGroup'; id: string }
   /** Star maps: a route, a place (free text and range rings included) or a region. */
@@ -3479,6 +3482,7 @@ export class AppStore {
     if (s.kind === 'entity' && !this.world.get('entity', s.id)) this.selection = null;
     if (s.kind === 'event' && !this.world.get('event', s.id)) this.selection = null;
     if (s.kind === 'chapter' && !this.world.get('event_group', s.id)) this.selection = null;
+    if (s.kind === 'period' && !periodThere(this.world, s.id)) this.selection = null;
     if (s.kind === 'shot' && !this.world.get('sequence', s.id)) this.selection = null;
     if (s.kind === 'starGroup' && !this.world.get('star_group', s.id)) this.selection = null;
     if (s.kind === 'route' && this.world.get('star_route', s.id)?.space_id !== this.spaceId) this.selection = null;
