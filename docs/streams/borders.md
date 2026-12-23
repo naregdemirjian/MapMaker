@@ -157,8 +157,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   click hits the land that is seen, also while borders move; borders can be clicked on the globe; runs of steps drawn by
   hand flow; a kept test holds the three views to one picture; a picture with moves under way costs less; another speed or
   a pause while History plays makes nothing jump; border shifts for a country annexed whole; a country set free spreads
-  from its middle. **Step 0 beside today**: `step7b-last-check.png`, and the table in D9023. Old work is drawn as at
-  step 0, to the pixel. **Waits for the user** (stops nothing): the default for fast films, as before. **Next**: nothing
+  from its middle. **Step 0 beside today**: of the same 376 scenes 299 broke a rule, now 13, each by little (the table in
+  D9023; `step7b-last-check.png`). Old work is drawn as at step 0, to the pixel. **Waits for the user** (stops nothing): the default for fast films, as before. **Next**: nothing
   is planned; what is left, and why, is in the notes ("What is left").
 
 ## What the user asked for

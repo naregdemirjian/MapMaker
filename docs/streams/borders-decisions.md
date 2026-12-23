@@ -68,11 +68,11 @@ it shows the change begun: by design, so that the change is seen to move.
 
 **Measured** (histories by lot, Play driven picture by picture; places where land jumped / turned back):
 
-| | before (40 histories) | now (120 histories) |
+| | before (40 histories, some 390 speeds and pauses) | now (120 histories, three times as many) |
 |---|---|---|
-| plain changes, 396 changes of speed or pauses | 92 / 46 | 0 / 0 |
-| lengths of their own, 379 | 130 / 75 | in 2 histories |
-| every change its full time, 379 | 9 / 4 | 0 / 0 |
+| plain changes | 92 / 46 | 0 / 0 |
+| lengths of their own | 130 / 75 | in 2 histories |
+| every change its full time | 9 / 4 | 0 / 0 |
 
 In the app, a step waiting behind a longer one, most points changing in one picture: paused and played on 248, now 40; sped
 up 111, now 74; nothing turns back.
