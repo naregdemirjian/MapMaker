@@ -117,6 +117,17 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   the change's panel (D684 names it); in Play the borders still jump on the globe, which follows the date since D1012
   (the globe's area). **Left out on purpose**: star maps (their own routine), the example projects.
 
+- 23 December 2026, **step 6 checked by the parent session** on the joined result (`ce070c9a`): type check, build, all
+  2,199 tests, the interface test (40 of 40), the film and pace measures, the yardstick (no scenario breaks a rule it
+  kept; any rule: 186 of 385, rule 7 wavers by one), `--old`, `--new`, `--new --no-pace`. Tried by hand besides: 16
+  real countries with five events and the real "+ Whole history" (292 pictures, no jump), Play in History, an older
+  example switched over with one button and back with one Undo. **Found there, and seen more than anything on step 7's
+  list**: (1) the next step behind a longer move runs round it in hooks and leaves it as islands and specks
+  (`step7-0-before-two.png`, `-bands.png`; whole real countries: one small fleck, `-real.png`); no rule of the
+  yardstick asks for one line; (2) names stay on land already taken (`step7-0-before-names.png`). **Now**: step 7, in
+  two sub-sessions one after the other: **7a the look**, then **7b speed and clicks**, with the last check of the
+  whole ("Step 7's list" in the notes). **Nothing waits for the user** but the default for fast films, as before.
+
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
@@ -215,6 +226,29 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   only the user can answer goes to the user without stopping what does not depend on it. Step 5's choice (fast
   films: moves on their dates, or a steady flow a little behind) is built both ways behind a switch; the user sees
   both and chooses.
+- **Step 7's list** (the parent session, 23 December; what weighs most stands first). Everything only for new work.
+  - **7a, the look.** (1) **The next step holds the line**: behind a longer move still under way, land falls only after
+    the land behind it has fallen: one connected line, no island that neither the record before nor after has, and far
+    from the longer one the next step keeps its date. Today the first way in `front-moves.ts` starts from the border
+    held for certain alone and spreads round the rest; the second starts wherever the longer one has arrived. An idea
+    that works on a model: `docs/research/borders/hold-the-line.py` (the rule and why it can make no island at its
+    head; two fields of the solver there is), its picture `step7-0-idea-hold-the-line.png`. The cases, day by day:
+    `docs/research/borders/long-move.e2e.ts --case=bands|two|real` (before: `step7-0-before-*.png`). A new rule for the
+    yardstick, no islands, over all scenarios, with these cases among them. (2) **Names during a move** stand on the
+    land shown as their country's, shrink and go with it, never on land already taken; the gainer's name does not
+    slide over the sea (`step7-0-before-names.png`). (3) **Generated border shifts** (D195) as one flowing front: see
+    first whether the run at one pace (D9006) already does it. (4) The leftovers, the cheap ones: the stepped or dented
+    front of a landing; the hairline and kink of a counter-attack; the slanted front of a waiting step; the notch in
+    `step3-3`; lots 127, 295, 135, 64, 96; slivers where fronts meet; the words above a lit border over a name; the last
+    quick step's full 1.5 s in a film "on the dates".
+  - **7b, speed and clicks.** (1) What a picture with moves under way costs (test browser, no graphics card): 62 ms with
+    360 moves at once, so 14 pictures a second when the Mongol example plays at ten years a second; 16 in the preview
+    of a film of a great history (21 before step 6); 43 with 16 real countries. (2) A click hits what is seen (rule 7:
+    182 or 183 scenarios). (3) Border clicks in the terrain view and on the globe. (4) A kept test that the plain map,
+    the terrain view and the globe show the same moves at the same moments. (5) Small limits: a date less than half a
+    second of Play away, the play-rate chooser with Play's clock, the loop's turn; the window "Border shifts" that
+    nothing opens. (6) The last check of the whole: the pictures of step 0 beside today's, the yardstick of step 0
+    beside today's, and the user's own words tried with the real buttons on a new map of real countries.
 - **Old work, two builds** (22 December): the scenes of `photos.e2e.ts`, all made the old way (four stages of one
   event, a film animating every change fast and slow, lengths by hand cut into, the overlapping step, two changes on
   one day), were drawn by a scratch copy of `cd15c621` (everything of the other areas, none of this area's steps)
