@@ -941,10 +941,12 @@ photograph miscalled:
 So the net of dust was chosen in pairs (4 of 4) but does not carry ours past a judge who sees real dust beside it. All three also said that ours give one another away: one blue-black sky, one cream middle,
 one pink; "I did not judge each one entirely on its own". Five of ours in one set is therefore a harder test than one among strangers.
 
-**What is left, worst first** (nothing more was tried, by the order):
-1. *The pink.* (a) Aslant a cloud is a flat smear with upright teeth, worst in the small ragged galaxy: each cell's glow stands as a little curtain (my reading of how it is built, not tested), but a real cloud is as tall as it is wide.
-   From above the same clouds are good. Likely cure (a guess): a height of its own for every cell of a cloud, up and down as far as the cloud is wide, and thin: a crumpled shell round its stars. (b) Sizes and brightness too alike:
-   many small, few great.
+**What is left, worst first** (nothing more was tried, by the order; 1a came after, in section 13):
+1. *The pink.* (a) Aslant a cloud was a flat smear with upright teeth, worst in the small ragged galaxy. **Mended in whole views** (section 13, `trials/R7-27`): each glowing cell has a height of its own. At 8 pc a pixel fine upright fibres are left.
+   (b) Sizes and brightness too alike: many small, few great. *No trial. The law to change is how strongly a cluster lights its gas, not how far*: a cloud's light now goes as its cluster's mass to the power 1.84, hydrogen's law wants 1, so `pk_steep` from 1.0 to 0.16;
+   and in the births the richest group of clusters, `cx_most`, from 120 to 15,000 (some 420 clusters, now 17), each group as wide as the cube root of its number (a guess). On numbers alone (`kit5/pinklaw.py`) the brightest cloud, the first ten and the first hundred
+   then hold 1.6, 11 and 35 % of the pink, as in the Milky Way (1.8, 12, 35: McKee and Williams 1997); now 1.2, 10, 49, with too few small ones (numbers go as light to the power -0.7, in real galaxies -1: Kennicutt and others 1989).
+   (The steep law is from round 5, when pink ruled the picture; since then hydrogen's law holds its total.)
 2. *The dust*: long lanes that branch and can be followed from the middle out, sharp here and soft there, darker on the near side; no short strokes of one length. In rings, threads that cross.
    *Going in, at some 8 pc a pixel* (`r7-3-close.jpg`, top), the thin dust between the arms lies in short wavy lines of one width: "lines instead of dust". Threads 35 pc deep there too soften them, no more (one try, not kept). At 2 and
    0.6 pc it holds.
@@ -958,7 +960,10 @@ one pink; "I did not judge each one entirely on its own". Five of ours in one se
 Counted on the Milky Way of round 7 at the map's size (1,916 × 1,118), on this machine: 4 ordinary processor cores, no graphics card, Python. *Guess* marks what was not measured. A map covers the
 whole galaxy (120,000 light-years); a number takes 4 bytes unless said.
 
-**In one line**: the whole volume of gas can be four numbers a cell in one flat picture; with them a ray needs 20 to 30 steps from above and aslant, up to 180 from the side, and the picture is the same by eye.
+**Lengths**: a parsec here is a thousandth of the kit's unit. 18.4 units go to a galaxy's radius, in the app 1.2 times its size dial, so for the Milky Way a unit is a kiloparsec there. *But the kit takes the dial itself for the radius* when it
+reckons what has a size or a brightness of its own (`unit` = 0.833 for the Milky Way: clusters, clouds, sheets of gas, how many stars and how faint). That is what was judged, so the port keeps 0.833; with 1 it would have 1.4 times the stars, each fainter.
+
+**In one line**: the whole volume of gas can be four numbers a cell in one flat picture (close in, a second and coarser one beside it); with them a ray needs 20 to 30 steps from above and aslant, up to 180 from the side, and the picture is the same by eye.
 
 **What is held.**
 
@@ -968,14 +973,14 @@ whole galaxy (120,000 light-years); a number takes 4 bytes unless said.
 | 2 | The arms' pull to their lanes; how strongly gas is stirred | 2,048 | 2 + 1 | 50 | 1,024 (guess) | the design's curves |
 | 3 | Heights and depths of the two sheets of gas (cold, warm); the disc's slow warp | 2,048; 256 | 4; 1 | 67 | 512 (guess); not needed after 4 | the lot, 1 |
 | 4 | **The dust**, fine | 3,072 × 24 slices | 1 | 906 | **3,072, 3 numbers**: column, height, depth (measured) | 1 to 3, by flows |
-| 5 | **The glowing gas** (pink knots), fine | 3,072 × 24 slices | 1 | 906 | **1 number more** in the same picture: its column (measured) | 4 and 9 |
+| 5 | **The glowing gas** (pink knots), fine | 3,072 × 24 slices | 1 | 906 | **1 number more** in the same picture: its column (measured). Its height needs none, only a small picture of 768 cells a side: how wide the cloud is there (measured, below) | 4 and 9 |
 | 6 | Hydrogen's thin glow along the arms | 1,536 | 1 | 9 | the same | 4 and 5 |
 | 7 | Gas lifted above the layer | 1,024 × 48 slices | 1 | 201 | leave out but from the side: 3 % of the dust | the lot, 1 |
 | 8 | Old light: the disc; the bar and bulge with their depth; stars of middle age | 2,048 | 1; 2; 1 | 67 | 1,024 (guess) | the design; 9's older gas |
 | 9 | **The list of clusters**: 972,228 | | 5 each: place, mass, age | 19 | the same | gas of ten ages, by flows |
 | 10 | Light of stars too faint to draw, and starlight thrown about by dust | 2,048 | 1 | 17 | 1,024 (guess) | 9, 4; anew for each nearness |
 
-4 and 5 together: 151 MB at 4 bytes, 75 at 2, in place of 1,812. 6, 8 and 10 fit in two pictures of four numbers. 1 to 3 serve every flow, the births and the dust alike. **Nothing else is held: no star, no flow.**
+4 and 5 together: 151 MB at 4 bytes, 75 at 2, in place of 1,812 (and 2 for the clouds' width). 6, 8 and 10 fit in two pictures of four numbers. 1 to 3 serve every flow, the births and the dust alike. **Nothing else is held: no star, no flow.**
 A star's place, light and colour, and a flow's push at any place, are worked out from a key (the galaxy's lot, a cell or cluster, a number): the same star comes back in every view, and any part can be asked for alone.
 
 **How it is made, in this order** (255 to 267 s for the Milky Way; other kinds 200 to 340 with others running beside; 6 GB of memory here, most of it for the slices that the four numbers replace).
@@ -1022,7 +1027,29 @@ magnitude -3 in place of -2.6 (old) and -2 (young) the whole views draw 2.3 mill
 - *Each star's dust the same way*: 14 readings a star in the first view, 12 from above, 55 from the side (nine in ten under 98).
 - *So a picture is*, in readings of the four numbers: 19 million for the rays and 60 million for the stars as it opens; 40 and 54 from above; 11 and 244 from the side. At the longer steps 12 and 25, 23 and 21, 8 and 140. The stars' dust is the larger
   part, and changes slowly as the view turns: it can be worked out for a share of the stars each frame (guess).
-- *Close in* keep two layers apart, the cold threads and the diffuse gas (four numbers more): there they stand at unequal heights. Not tested.
+
+**The pink's own height** (`kit5/flat8.py`, `trials/R7-27`; two tries, the second kept). **No new number in the fine picture.** The small picture says how wide the cloud is at each place (from the glow's own column, blurred by 40 to 320 pc).
+From it and a key each glowing cell works out its height over the dust's sheet: a noise as wide as the cloud, crumpled by smaller ones, so that a cloud is about as tall as wide; 5 to 9 pc thin. The cells are drawn as soft points like the stars, each with
+the dust before it, and the ray no longer reads the glow. Clusters under 8 million years rise with their cloud (none from 14). First try, one crumpled sheet: loops of wire. Kept: four sheets, each with folds of its own and a quarter of the light.
+- *First view*: the flat smears with teeth are round ragged clouds with hollows, plainest in the ragged galaxy; in the Milky Way a small gain. *From the side* small clouds stand where dashes lay. *From above* nothing changes (pink 1.01 % of the disc, before 0.98).
+- *8 pc a pixel, aslant: not better.* Rounder, but with fine upright fibres where the old clouds had smooth arcs. More points do not cure them. Cause, reckoned, not tried: the smallest folds stand nearly three times as steep as
+  the great ones (`gl_p` 0.6). To try in the app: 1 or more, or no fold under 50 pc.
+- *How many points*: 351,000 cells glow, 1.4 million points in a whole view (ragged galaxy 3.2). At 8 pc a pixel four points a cell show as a net of dots, sixteen do not (6.5 million for a piece a quarter of the map wide): a sheet's points no farther
+  apart than some third of a pixel.
+
+**Close in the app needs two sheets** (`kit5/close8.py`, `trials/R7-28`; one test, aslant). The cold threads are 7 pc deep (3 at 2 pc a pixel), the diffuse gas 50, and they stand 30 pc apart. One sheet has to call all of it 28: threads blur into smudges and
+thin bridges between clouds are lost. The same stars and pink in all; difference from the volume, of 255: mean / worst hundredth; steps of a ray; readings a star.
+
+| | 8 pc a pixel | 2 pc a pixel |
+|---|---|---|
+| One sheet, four numbers | 2.7 / 18; 35; 15 | 3.9 / 25; 36; 16 |
+| **Two sheets, eight numbers** | **0.9 / 9; 42; 20** | **1.0 / 7; 48; 24** |
+| The same, the diffuse sheet in cells four times as wide | the same | the same |
+
+So the second sheet costs a sixteenth more memory (4¼ numbers a cell), and a second reading at every step. The whole galaxy does with one (1.1 of 255). Where to change over: at some 25 pc a pixel, where 30 pc become more than a pixel (guess).
+
+**What JPEGs hid.** Every picture judged so far was a JPEG, which keeps colour at half the size. The same picture as a screen gets it has four to eight times the finest grain of colour (first view 3.8 against 0.8, 8 pc a pixel 9.0 against 1.1; the grain of light
+is the same): orange and blue dust between the clouds. So the app's last step should soften colour, not light, by about two pixels (guess: as a JPEG does), and its pictures be compared with the kit's as files of one kind.
 
 **A draft in 10 seconds** (a proposal, not made): one fine map of 1,536 cells in place of 3,072 (a quarter of the parcels), births from that same map, no lifted gas, half of the stars. It would leave out the finest threads
 (under some 80 pc) and the finest grain. Parcels, blurs, stars and rays are all work that a graphics card does side by side; I cannot time one here.
