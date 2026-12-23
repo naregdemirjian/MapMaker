@@ -35,14 +35,16 @@ export const PAGES = 32;
  * are twice as deep; from cells of `tall`'s first width (units) down nothing is added.
  */
 const CLOUDS = { deep: 0.00012, about: 0.006, least: 0.0015, most: 0.012, tall: [0.004, 0.012] as const };
+/** How much of that is added for cells so wide (units): all of it, some, nothing. */
+export const roughly = (cell: number): number => Math.min(Math.max((cell - CLOUDS.tall[0]) / (CLOUDS.tall[1] - CLOUDS.tall[0]), 0), 1);
 /**
  * How calm the sheet of threads lies close in: its height is the whole galaxy's, blurred by so much (units), without the small
  * waves. A sheet a few parsecs deep that heaves within a few hundred folds over itself where it is seen aslant: thin dark
  * strokes that lie level and repeat one small arch, and from above there is nothing. In the whole galaxy's cells, twice as
- * deep, the folds are lost. What the calming takes is in the sheet's depth in whole views (SPREAD: how much of it, level by
- * level, 0 those of whole views): a thinner layer of dust hides less of the stars, and the dark lanes along the arms were paler.
+ * deep, the folds are lost. What the calming takes is in the sheet's depth instead, by `roughly`: all of it in whole views, less
+ * of it in finer cells. A thinner layer of dust hides less of the stars, and the dark lanes along the arms were paler.
  */
-const CALM = 0.35; export const SPREAD = [1, 0, 0, 0, 0, 0];
+const CALM = 0.35;
 /** How much finer cells sharpen the gas, level by level, against the whole galaxy's: the mean of its contrast raised to the power it is evened by; its density where it glows (measured on the Milky Way, where dust and glow come out as the whole galaxy's within a fiftieth and a tenth; on two others the dust within a twelfth, once a sixth: docs/research/galaxy-look/b3/README.md). */
 export const TIGHTER = [1, 0.975, 0.94, 0.915, 0.92, 0.93], DENSER = [1, 3.2, 6, 8, 8, 8];
 /** Lights of young clusters wider than this (units) are laid in the coarser of two pictures: no spot of light is larger than a card can draw. How far a light is looked up beside its place. */
@@ -224,7 +226,7 @@ export class Near6 {
     let blocks: Pic | null = null, n = 0;
     const parcels = card.points('parcels', shop.cold, PIECE_VS, PARCEL_FS, 1, () => ({ ...carry, u_blocks: blocks!, u_row: row, u_N: WORK, u_land: work, u_mask: [1, 0, 0, 0] }), { weight: f.L.length + 1.5 });
     // the clouds' widths; the pictures of the young clusters' holes and light
-    const c = CLOUDS, low = Math.max(c.least, s.sheet.cloud * d), most = Math.max(c.most, low), soft = s.sheet.soft, widths = [0, 1, 2, 3].map((k) => (k < 2 || 0.5 * low * 2 ** k < 1.5 * soft * most ? (0.5 * low * 2 ** k) / d : 0)), tall = 1 + (s.sheet.tall - 1) * Math.min(Math.max((d - c.tall[0]) / (c.tall[1] - c.tall[0]), 0), 1);
+    const c = CLOUDS, low = Math.max(c.least, s.sheet.cloud * d), most = Math.max(c.most, low), soft = s.sheet.soft, widths = [0, 1, 2, 3].map((k) => (k < 2 || 0.5 * low * 2 ** k < 1.5 * soft * most ? (0.5 * low * 2 ** k) / d : 0)), tall = 1 + (s.sheet.tall - 1) * roughly(d);
     const about = this.about(x0, y0, side); keep(about.list); keep(about.keys);
     const wideCell = cellAt(1), wideOut = 0.6, wn = Math.ceil((side + 2 * wideOut) / wideCell), wideAt = [x0 - wideOut, y0 - wideOut], lightCell = Math.max(d, cellAt(3)), lightOut = LEAK + 3 * WIDE_LIGHT, ln = Math.ceil((side + 2 * lightOut) / lightCell), lightAt = [x0 - lightOut, y0 - lightOut], spots = keep(card.pic(wn, wn, gl.RG16F, true)), lights = keep(card.pic(ln, ln, gl.R16F, true)), norm = m.births.norm;
     const at1 = { u_corner: wideAt, u_px: 1 / wideCell, u_N: wn }, near = m.close!, cloud = { u_blurs: shop.two, u_in: [MARGIN, MARGIN], u_corner: corner, u_d: d, u_first: 0.5 * low, u_many: Math.max(widths.filter((v) => v > 0).length, 2), u_low: low, u_most: c.most, u_deepBy: c.deep, u_about: c.about, u_tall: tall };
@@ -247,7 +249,7 @@ export class Near6 {
         ...laid, u_wings: near.wings, u_mean: near.mean, u_pmean: near.power, u_wide: near.wide, u_broad: near.broad, u_spots: spots, u_lights: lights, u_spotsAt: [...wideAt, 1 / (wn * wideCell)], u_lightsAt: [...lightAt, 1 / (ln * lightCell)],
         u_wing: s.sheet.wing[0], u_softly: soft, u_meanBy: near.meanBy, u_pow: s.sheet.power, u_tighter: TIGHTER[p.level], u_denser: DENSER[p.level],
       }), 1, wide ? 0 : p.layer),
-      card.pass('gas', store.stands, FULL_VS, STANDS_FS, () => ({ ...laid, u_uneven: ground.uneven, u_spread: SPREAD[wide ? 0 : p.level] }), 1, p.layer), smaller(store.fine, store.half, wide ? 0 : p.layer), smaller(store.half, store.quarter),
+      card.pass('gas', store.stands, FULL_VS, STANDS_FS, () => ({ ...laid, u_uneven: ground.uneven, u_spread: roughly(wide ? 2 * d : d) }), 1, p.layer), smaller(store.fine, store.half, wide ? 0 : p.layer), smaller(store.half, store.quarter),
       card.once(() => { card.free(...pics); if (wide) this.wide!.pieces.push(p); else this.pieces.set(nameOf(p.level, p.x, p.y), p); this.making = null; if (last) this.shut(); }),
     ];
   }
