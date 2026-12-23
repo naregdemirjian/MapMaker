@@ -61,6 +61,36 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D690. The List grouped, narrowed, and changed many at once (stage 6 of the timeline, last part)
+
+**Files of other areas touched:** the Timeline page's (`src/ui/timeline/`), Find's `Filters.tsx` and `src/domain/find.ts`.
+- **Why.** The plan (part 2's Table): "every cell changes in place", columns chosen, "group by chapter, type, period or
+  status, with a total under each group", "filters by column, kept as a smart list in one click", "change many".
+- **Several chosen** have a page of their own on the right, in every arrangement: chapter, type, status, themes, part of,
+  key event, their dates moved or taken away, each for all of them and undone in one step; who they are, and a way back.
+- **Columns** also for the text, who takes part, the period, part of, when it was made and last changed. A cell changes in
+  place: a list to tick, a text to write.
+- **Grouped** by chapter, type, status or a row of periods. Every heading says its years, how much of it is drawn, the
+  regions that change hands. An event dropped under another type or status gets it; a line written under a heading is of
+  its type or status. In a row of periods an event stands in the shortest one it begins in; dropping changes nothing there.
+- **Narrowed** by type (several), chapter, who takes part, when, status, last change: from the link over the columns or a
+  right click on a column's name. What is asked stands over the columns, each part to change or take away, with how many
+  answer. Kept in one click among the lists of Find (D681), its name typed over; those lists stand in the same menu.
+- **Lines never go from under the hand.** One that no longer fits after a change stays and is counted ("1 no longer
+  fits"); a click there takes it away. A new event gets what is asked for (type, status, chapter), so it is seen.
+- **A period beside the lines** is a thin mark in its colour at the edge, one for each row of periods (three at most), its
+  name on hover: down the lines it reads as a bracket. The plan's divider lines were left out: with chapters as headings
+  a period begins and ends in each of them again, and the lines would have doubled.
+- **Decided.** What is asked is forgotten when the project is closed: a filter left on would look like lost events. The
+  grouping is kept. Part-of by Tab only by chapter: elsewhere the lines are not in the outline's order, and it says so.
+- **Found by looking, and mended.** Going back from one event to the several chosen before it did not work. The columns'
+  names did not go along when the columns were moved sideways (older, D688).
+- **Measured** on 1,000 events, ms: narrowed by another type 82, by who 91, by when 84; by type instead of by chapter 33;
+  chosen or a day later while narrowed 34 and 19. The marks of D688 hold (chosen 35, dragged 52 pictures a second).
+- **Checked:** type check; 2,026 ordinary tests, with new ones of the groups, their totals, several types; a new step of the
+  long test; scripts in the test browser (writing, dragging and undo by type and by status; narrowed by each part; Plan; 0, 7,
+  116 and 1,000 events; 1,916 to 1,000 pixels wide).
+
 ### D689. The List is written like an outline; events may have no date yet (stage 6 of the timeline, second part)
 
 **Files of other areas touched:** star maps' `StarTimeline.tsx`, `StarPanels.tsx`, `StarShots.tsx`; the story line's `StoryLine.tsx`; Presentation; the Story list; Find; the event's page.
