@@ -8,7 +8,6 @@ import { statusOf, type Status } from '../../domain/status.ts';
 import { takesPartOf, type TakesPart } from '../../domain/takes-part.ts';
 import { fromStore } from '../../core-time/index.ts';
 import type { EventRow } from '../../world-model/schema.ts';
-import type { World } from '../../world-model/world.ts';
 import { openMenu } from '../components/ContextMenu.tsx';
 import { timesOf } from '../diary.ts';
 import { store, type MenuItem } from '../store.ts';
@@ -133,13 +132,14 @@ export function sortItems(): MenuItem[] {
   return [...sorts.map((by): MenuItem => ({ label: by === 'date' ? 'Date' : by === 'name' ? 'Name' : COLUMNS.find((c) => c.sort === by)!.name, checked: now.by === by, note: by === 'date' ? 'the parts of an event under it' : undefined, testId: `list-sort-by-${by}`, run: () => sortBy(by, !!COLUMNS.find((c) => c.sort === by)?.late) })),
     'divider', { label: 'The other way round', checked: now.down, testId: 'list-sort-down', run: () => sortBy(now.by, !now.down) }];
 }
-/** A heading's own menu. */
-export function headingMenu(e: { clientX: number; clientY: number; preventDefault: () => void }, c: Column): void {
+/** A heading's own menu. `only`: the lines narrowed by it, where that can be. */
+export function headingMenu(e: { clientX: number; clientY: number; preventDefault: () => void }, c: Column, only: (() => void) | null): void {
   const i = shown.indexOf(c), now = store.timelineSort, is = (down: boolean) => now.by === c.sort && now.down === down;
   openMenu(e, [
     { label: c.sort === 'date' || c.late ? 'Earliest first' : 'Sort by it', checked: is(false), testId: 'list-heading-up', run: () => sortBy(c.sort, false) },
     { label: c.sort === 'date' || c.late ? 'Latest first' : 'Sort by it, the other way round', checked: is(true), testId: 'list-heading-down', run: () => sortBy(c.sort, true) },
     'divider',
+    ...(only ? [{ label: 'Only some of them…', testId: 'list-heading-only', run: only }, 'divider' as const] : []),
     { label: 'Move it left', disabled: i <= 0, testId: 'list-heading-left', run: () => moveColumn(c.id, -1) },
     { label: 'Move it right', disabled: i >= shown.length - 1, testId: 'list-heading-right', run: () => moveColumn(c.id, 1) },
     { label: 'Take it away', testId: 'list-heading-away', run: () => showColumn(c.id, false) },

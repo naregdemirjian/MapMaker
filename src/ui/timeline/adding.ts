@@ -13,6 +13,7 @@ import { undated } from '../../world-model/schema.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { chapterNow, chapterToShow, eventFilterSet, newEventChapters } from '../chapter.ts';
 import { store, type MenuItem } from '../store.ts';
+import { chapterAsked } from './narrow.ts';
 import { LOOSE } from './story.ts';
 
 /** The day viewed, as a new event begins on it (the date stopped amid a day: the day itself). */
@@ -27,8 +28,8 @@ export const around = (near: Instant = store.time): Around => ({ cal: calendarNo
 
 /** Where a new event goes: a chapter there is, one made with it, or none (Unsorted). */
 export type Into = { id: string } | { make: string } | null;
-/** Where it goes when nothing is said: the chapter gone into, else the first of those shown where only some are. */
-export const intoNow = (): Into => { const id = newEventChapters()[0]; return id ? { id } : null; };
+/** Where it goes when nothing is said: the one chapter the List is narrowed to, the one gone into, else the first of those shown where only some are. */
+export const intoNow = (): Into => { const asked = chapterAsked(), id = asked === undefined ? newEventChapters()[0] : asked; return id ? { id } : null; };
 export const intoOf = (c: EventLine['chapter']): Into => (!c || c.id === UNSORTED ? null : c.id ? { id: c.id } : { make: c.name });
 export function intoSays(into: Into): { name: string; colour: string | null } {
   if (into && 'make' in into) return { name: into.make, colour: null };

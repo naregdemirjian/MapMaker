@@ -4,7 +4,7 @@
 // new event under the one chosen (`WriteLine`), Tab puts events into the one above, Shift+Tab takes them out, Alt with ↑ ↓
 // moves those with no date yet; or they are dragged. Only the lines in sight are elements of the page. The bars beside them
 // are drawn with the years (`listRows`).
-import { memo, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import { compare, fromApproxYear, fromStore, NO_DATE, stepDate, type Instant } from '../../core-time/index.ts';
 import * as cmd from '../../domain/commands.ts';
 import { UNSORTED } from '../../domain/chapters.ts';
@@ -24,6 +24,7 @@ import { chapterMenu } from '../chapter-acts.ts';
 import { groupItems, openMenu } from '../components/ContextMenu.tsx';
 import { Fold, Icon } from '../components/Icon.tsx';
 import { timesOf } from '../diary.ts';
+import type { Part } from '../find/Filters.tsx';
 import { DateField } from '../inputs.tsx';
 import { showAlone, showChapter } from '../panels/Story.tsx';
 import { choosePeriod, periodMenu, zoomToPeriod } from '../period-acts.ts';
@@ -36,6 +37,8 @@ import { BOXED, CellBox, type Boxed } from './CellBoxes.tsx';
 import { columnItems, headingMenu, partOfOf, periodsOf, showColumn, sortBy, sortedSays, sortItems, whoIn, type Column, type ColumnId } from './columns.ts';
 import { groupChoices, groupNow, groupSays } from './groups.ts';
 import { foldOf, HEADING, lineAt, lineId, NEW_LINE, type List, type ListLine } from './list.ts';
+import { AskBox, Asked, askItems } from './Narrow.tsx';
+import { PART_OF } from './narrow.ts';
 import { carriedSays, dropAt, dropped, putInside, putOutside, putPast, type Dropping, type WritingNow } from './outline-acts.ts';
 import type { Chapter, Item } from './story.ts';
 import { WriteLine, type WriteActs } from './WriteLine.tsx';
@@ -392,19 +395,28 @@ export const ListLines = memo(function ListLines({ list, scroll, h, top, names, 
   );
 });
 
-/** Over the columns: which there are, what the lines stand under and are sorted by, and their names. */
-export const ListHeads = memo(function ListHeads({ columns, wide, h, heads }: { columns: readonly Column[]; wide: number; h: number; heads: RefObject<HTMLDivElement | null>; sig: string }) {
-  const sort = store.timelineSort, by = groupNow();
+/** How many the List is narrowed to. */
+export interface AskedNow { shown: number; all: number; besides: number }
+/** Over the columns: which there are, which events, what these stand under and are sorted by; and the columns' names. `tall`: how high what stands over the names is. */
+export const ListHeads = memo(function ListHeads({ columns, wide, h, heads, asked, again, tall }: { columns: readonly Column[]; wide: number; h: number; heads: RefObject<HTMLDivElement | null>; asked: AskedNow | null; again: () => void; tall: (h: number) => void; sig: string }) {
+  const sort = store.timelineSort, by = groupNow(), over = useRef<HTMLDivElement>(null), link = useRef<HTMLButtonElement>(null), [box, setBox] = useState<{ part: Part; from: HTMLElement } | null>(null), shut = useCallback(() => setBox(null), []);
+  useLayoutEffect(() => { const el = over.current!, say = () => tall(el.offsetHeight), o = new ResizeObserver(say); say(); o.observe(el); return () => o.disconnect(); }, [tall]);
+  const open = (part: Part, from: HTMLElement) => setBox((was) => (was?.part === part && was.from === from ? null : { part, from }));
   return (
     <div className="tl-heads" data-looks="">
-      <div className="tl-heads-links">
-        <button className="link" onClick={(e) => openMenu(e, columnItems(), 'Columns')} aria-haspopup="menu" title="Which columns are shown" data-testid="list-columns"><Icon name="plus" size={12} />Columns</button>
-        <button className="link" onClick={(e) => openMenu(e, groupChoices(), 'Group by')} aria-haspopup="menu" title="What the events stand under" data-testid="list-grouped">{groupSays(by)}<Icon name="down" size={12} /></button>
-        <button className="link" onClick={(e) => openMenu(e, sortItems(), 'Sort by')} aria-haspopup="menu" title="What the lines under a heading are in order of" data-testid="list-sorted">{sortedSays(sort)}<Icon name="down" size={12} /></button>
+      <div className="tl-heads-over" ref={over}>
+        {asked && <Asked {...asked} again={again} open={open} />}
+        <div className="tl-heads-links">
+          <button className="link" onClick={(e) => openMenu(e, columnItems(), 'Columns')} aria-haspopup="menu" title="Which columns are shown" data-testid="list-columns"><Icon name="plus" size={12} />Columns</button>
+          <button ref={link} className="link" onClick={(e) => openMenu(e, askItems((part) => setBox({ part, from: link.current! })), 'Only some of the events')} aria-haspopup="menu" title="Only some of the events: by type, by who takes part, and more" data-testid="list-filter">Filter<Icon name="down" size={12} /></button>
+          <button className="link" onClick={(e) => openMenu(e, groupChoices(), 'Group by')} aria-haspopup="menu" title="What the events stand under" data-testid="list-grouped">{groupSays(by)}<Icon name="down" size={12} /></button>
+          <button className="link" onClick={(e) => openMenu(e, sortItems(), 'Sort by')} aria-haspopup="menu" title="What the lines under a heading are in order of" data-testid="list-sorted">{sortedSays(sort)}<Icon name="down" size={12} /></button>
+        </div>
       </div>
       <div className="tl-heads-row" ref={heads} style={{ height: h }}><div style={{ width: wide }}>
-        {columns.map((c) => { const on = sort.by === c.sort && columns.find((q) => q.sort === c.sort) === c; return <button key={c.id} className={`tl-heading ${c.id}${on ? ' on' : ''}`} style={{ width: c.w }} onClick={() => sortBy(c.sort)} onContextMenu={(e) => headingMenu(e, c)} title={`${c.name}: ${c.says}. Click: sorted by it${on ? ', the other way round' : ''}. Right-click: move it, take it away`} data-testid={`list-sort-${c.id}`}>{c.name}{on && <Icon name={sort.down ? 'down' : 'up'} size={12} />}</button>; })}
+        {columns.map((c) => { const on = sort.by === c.sort && columns.find((q) => q.sort === c.sort) === c, part = PART_OF[c.id]; return <button key={c.id} className={`tl-heading ${c.id}${on ? ' on' : ''}`} style={{ width: c.w }} onClick={() => sortBy(c.sort)} onContextMenu={(e) => { const from = e.currentTarget; headingMenu(e, c, part ? () => setBox({ part, from }) : null); }} title={`${c.name}: ${c.says}. Click: sorted by it${on ? ', the other way round' : ''}. Right-click: ${part ? 'only some of them, ' : ''}move it, take it away`} data-testid={`list-sort-${c.id}`}>{c.name}{on && <Icon name={sort.down ? 'down' : 'up'} size={12} />}</button>; })}
       </div></div>
+      {box && <AskBox key={box.part} {...box} done={shut} />}
     </div>
   );
 });

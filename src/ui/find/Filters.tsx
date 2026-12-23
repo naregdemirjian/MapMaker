@@ -2,7 +2,7 @@
 // rest as it is typed); one that is set says so and has its own ×.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { chapterCounts, chapterTree, UNSORTED } from '../../domain/chapters.ts';
-import { asks, CHANGE_ASKED, FIND_KINDS, KIND_WORDS, listedAs, LOOSE_WORDS, narrows, STATUS_ASKED, type Ask, type AskedChange, type AskedStatus, type FindKind, type Found, type Sort } from '../../domain/find.ts';
+import { asks, askTypes, CHANGE_ASKED, FIND_KINDS, KIND_WORDS, listedAs, LOOSE_WORDS, narrows, STATUS_ASKED, typesAsked, type Ask, type AskedChange, type AskedStatus, type FindKind, type Found, type Sort } from '../../domain/find.ts';
 import { eventTypes, typeColor } from '../../domain/event-types.ts';
 import { fold } from '../../domain/fold.ts';
 import { periods } from '../../domain/periods.ts';
@@ -36,12 +36,12 @@ export function thingLine(w: World, id: string): Item {
   return { key: id, label: e.name, mark: as === 'country' ? <FillSwatch entity={lookedEntity(w, e)} /> : <span className="find-blank" />, end: KIND_WORDS[as].one.toLowerCase() };
 }
 /** A small list under a button: with a box to type in, where it may be long. */
-export function PickList({ items, find, pick, close, testId, stays, other }: { items: Item[]; find?: string; /** `typed`: found by typing. */ pick: (key: string, typed: boolean) => void; close: () => void; testId: string; /** (D690) It stays open: several can be picked, one after the other. */ stays?: boolean; /** A line for words that are nothing's name. */ other?: (words: string) => Item }) {
+export function PickList({ items, find, pick, close, testId, stays, other }: { items: Item[]; find?: string; /** `typed`: found by typing. */ pick: (key: string, typed: boolean, /** With Ctrl or Shift. */ also: boolean) => void; close: () => void; testId: string; /** (D690) It stays open: several can be picked, one after the other. */ stays?: boolean; /** A line for words that are nothing's name. */ other?: (words: string) => Item }) {
   const [words, setWords] = useState(''), [at, setAt] = useState(-1), list = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null);
   const want = fold(words.trim()), all = want ? items.filter((x) => !x.heading && fold(x.label).includes(want)).sort((a, b) => Number(!fold(a.label).startsWith(want)) - Number(!fold(b.label).startsWith(want))) : items, shown = other && want && !all.some((x) => fold(x.label) === want) ? [...all.slice(0, MOST), other(words.trim())] : all.slice(0, MOST);
   const lines = shown.flatMap((x, i) => (x.heading ? [] : [i])), hand = want && at < 0 ? lines[0] ?? -1 : at;
   useEscapeCloses(close);
-  const take = (key: string) => { pick(key, !!want); if (stays) { setWords(''); setAt(-1); (find ? box.current?.querySelector('input') : box.current)?.focus(); } };
+  const take = (key: string, also: boolean) => { pick(key, !!want, also); if (stays) { setWords(''); setAt(-1); (find ? box.current?.querySelector('input') : box.current)?.focus(); } };
   useEffect(() => { (find ? box.current?.querySelector('input') : box.current)?.focus(); }, [find]);
   useEffect(() => { list.current?.querySelector('.hand')?.scrollIntoView({ block: 'nearest' }); }, [hand]);
   return (
@@ -49,14 +49,14 @@ export function PickList({ items, find, pick, close, testId, stays, other }: { i
       const i = lines.indexOf(hand);
       if (e.key === 'ArrowDown') setAt(lines[Math.min(lines.length - 1, i + 1)] ?? -1);
       else if (e.key === 'ArrowUp') setAt(lines[Math.max(0, i - 1)] ?? -1);
-      else if (e.key === 'Enter' && shown[hand]) take(shown[hand].key);
+      else if (e.key === 'Enter' && shown[hand]) take(shown[hand].key, e.ctrlKey || e.metaKey || e.shiftKey);
       else return;
       e.preventDefault(); e.stopPropagation();
     }}>
       {find && <input value={words} placeholder={find} aria-label={find} onChange={(e) => { setWords(e.target.value); setAt(-1); }} data-testid={`${testId}-find`} />}
       <div className="find-list-rows" ref={list}>
         {shown.map((x, i) => (x.heading ? <div key={x.key} className="find-list-head muted">{x.label}</div>
-          : <div key={x.key} role="option" aria-selected={!!x.on} className={`row one-line${i === hand ? ' hand' : ''}${x.end === '0' ? ' dim' : ''}`} style={x.inside ? { paddingLeft: 8 + 16 * x.inside } : undefined} onPointerMove={() => i !== hand && setAt(i)} onClick={() => take(x.key)} data-testid={`${testId}-${x.label}`}>
+          : <div key={x.key} role="option" aria-selected={!!x.on} className={`row one-line${i === hand ? ' hand' : ''}${x.end === '0' ? ' dim' : ''}`} style={x.inside ? { paddingLeft: 8 + 16 * x.inside } : undefined} onPointerMove={() => i !== hand && setAt(i)} onClick={(e) => take(x.key, e.ctrlKey || e.metaKey || e.shiftKey)} data-testid={`${testId}-${x.label}`}>
             <span className="find-tick">{x.on && <Icon name="check" size={12} />}</span>{x.mark}<span className="row-name">{x.label}</span>{x.end && <span className="row-count muted">{x.end}</span>}
           </div>))}
         {!shown.length && <div className="muted find-list-head">Nothing called that.</div>}
@@ -66,13 +66,27 @@ export function PickList({ items, find, pick, close, testId, stays, other }: { i
   );
 }
 
-type Part = 'when' | 'kind' | 'chapter' | 'who' | 'where' | 'status' | 'changed' | 'sort';
-const NAMES: Record<Part, string> = { when: 'When', kind: 'Kind', chapter: 'Chapter', who: 'Who', where: 'Where', status: 'Status', changed: 'Changed', sort: 'Sort' };
+export type Part = 'when' | 'kind' | 'type' | 'chapter' | 'who' | 'where' | 'status' | 'changed' | 'sort';
+export const NAMES: Record<Part, string> = { when: 'When', kind: 'Kind', type: 'Type', chapter: 'Chapter', who: 'Who', where: 'Where', status: 'Status', changed: 'Changed', sort: 'Sort' };
 const SORTS: Array<[Sort | '', string]> = [['', 'Best match'], ['date', 'Date'], ['name', 'Name'], ['changed', 'Last changed']];
+
+/** What each part of it asks, in words ('': nothing). */
+export function askedBy(ask: Ask, w: World): Record<Part, string> {
+  const name = (id: string) => w.get('entity', id)?.name ?? '?', types = typesAsked(ask).map((t) => w.get('event_type', t)?.name ?? '?').join(', '), place = ask.where && ask.where !== 'view' ? ask.where.near : null;
+  return {
+    when: ask.when?.trim() ?? '', type: types, kind: types || (ask.kind ? KIND_WORDS[ask.kind].many : ''),
+    chapter: !ask.chapter ? '' : ask.chapter === UNSORTED ? 'none' : w.get('event_group', ask.chapter)?.name ?? '?', who: ask.who?.length ? `${name(ask.who[0])}${ask.who.length > 1 ? ` + ${ask.who.length - 1}` : ''}` : '',
+    where: place ? `near ${name(place)}` : ask.where ? 'in view' : '', status: ask.loose ? LOOSE_WORDS[ask.loose].name : ask.status ? STATUS_ASKED[ask.status] : '', changed: ask.changed ? CHANGE_ASKED[ask.changed].replace(/^(Not c|C)hanged /, (m) => (m.startsWith('Not') ? 'not ' : '')) : '', sort: '',
+  };
+}
+/** Each of them taken away. */
+export const WITHOUT: Record<Part, Partial<Ask>> = { when: { when: undefined }, kind: { kind: undefined, type: undefined }, type: { type: undefined }, chapter: { chapter: undefined }, who: { who: undefined }, where: { where: undefined }, status: { status: undefined, loose: undefined }, changed: { changed: undefined }, sort: { sort: undefined } };
+/** What a part's button is called. */
+export const partName = (p: Part, ask: Ask): string => (p === 'status' && ask.loose ? 'Loose end' : NAMES[p]);
 
 export function Filters({ ask, change, back, land, answers }: { ask: Ask; change: (a: Ask) => void; /** The keyboard back to the words. */ back: () => void; land: LandLedger | null; /** What answers with this left out of what is asked. */ answers: (without: Partial<Ask>) => Found[] }) {
   const s = store, w = s.world!, [open, setOpen] = useState<Part | null>(null), [near, setNear] = useState(false), bar = useRef<HTMLDivElement>(null), [x, setX] = useState(0);
-  const shut = () => { setOpen(null); setNear(false); }, done = () => { shut(); back(); }, set = (p: Partial<Ask>) => { shut(); change({ ...ask, ...p }); };
+  const shut = () => { setOpen(null); setNear(false); }, done = () => { shut(); back(); }, set = (p: Partial<Ask>, stays?: boolean) => { if (!stays) shut(); change({ ...ask, ...p }); };
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => { const t = e.target as HTMLElement; if (!t.closest('.find-under') && !t.closest(`[data-part="${open}"]`)) shut(); };
@@ -85,21 +99,15 @@ export function Filters({ ask, change, back, land, answers }: { ask: Ask; change
     if (b && u) setX(Math.max(0, Math.min(b.offsetLeft, bar.current!.clientWidth - u.offsetWidth)));
   }, [open, near]);
 
-  const name = (id: string) => w.get('entity', id)?.name ?? '?', chapterRow = ask.chapter && ask.chapter !== UNSORTED ? w.get('event_group', ask.chapter) : null, place = ask.where && ask.where !== 'view' ? ask.where.near : null;
-  const said: Record<Part, string> = {
-    when: ask.when?.trim() ?? '', kind: ask.type ? w.get('event_type', ask.type)?.name ?? '?' : ask.kind ? KIND_WORDS[ask.kind].many : '',
-    chapter: ask.chapter ? chapterRow?.name ?? (ask.chapter === UNSORTED ? 'none' : '?') : '', who: ask.who?.length ? `${name(ask.who[0])}${ask.who.length > 1 ? ` + ${ask.who.length - 1}` : ''}` : '',
-    where: place ? `near ${name(place)}` : ask.where ? 'in view' : '', status: ask.loose ? LOOSE_WORDS[ask.loose].name : ask.status ? STATUS_ASKED[ask.status] : '', changed: ask.changed ? CHANGE_ASKED[ask.changed].replace(/^(Not c|C)hanged /, (m) => (m.startsWith('Not') ? 'not ' : '')) : '', sort: '',
-  };
-  const none: Record<Part, Partial<Ask>> = { when: { when: undefined }, kind: { kind: undefined, type: undefined }, chapter: { chapter: undefined }, who: { who: undefined }, where: { where: undefined }, status: { status: undefined, loose: undefined }, changed: { changed: undefined }, sort: { sort: undefined } };
+  const said = askedBy(ask, w);
   const parts: Part[] = ['when', 'kind', ...(chapterTree(w).length || ask.chapter ? ['chapter' as const] : []), 'who', 'where', 'status', ...(planning() ? [] : ['changed' as const])];
   const toggle = (p: Part) => { setNear(false); if (open === p) done(); else setOpen(p); };
   return (
     <div className="find-filters" ref={bar} role="group" aria-label="Narrow it by" data-testid="find-filters">
       {parts.map((p) => (
         <span key={p} className={`find-filter${said[p] ? ' on' : ''}`} data-part={p}>
-          <button className="small" aria-expanded={open === p} aria-haspopup="listbox" onClick={() => toggle(p)} title={said[p] ? `${NAMES[p]}: ${said[p]}` : undefined} data-testid={`find-by-${p}`}><span className="cut">{said[p] ? <><span className="muted">{p === 'status' && ask.loose ? 'Loose end' : NAMES[p]}</span> {said[p]}</> : NAMES[p]}</span><Icon name="down" size={12} /></button>
-          {said[p] && <button className="small icon-only" aria-label={`Not by ${NAMES[p].toLowerCase()}`} title="Take it away" onClick={() => set(none[p])} data-testid={`find-not-${p}`}><Icon name="close" size={12} /></button>}
+          <button className="small" aria-expanded={open === p} aria-haspopup="listbox" onClick={() => toggle(p)} title={said[p] ? `${NAMES[p]}: ${said[p]}` : undefined} data-testid={`find-by-${p}`}><span className="cut">{said[p] ? <><span className="muted">{partName(p, ask)}</span> {said[p]}</> : NAMES[p]}</span><Icon name="down" size={12} /></button>
+          {said[p] && <button className="small icon-only" aria-label={`Not by ${NAMES[p].toLowerCase()}`} title="Take it away" onClick={() => set(WITHOUT[p])} data-testid={`find-not-${p}`}><Icon name="close" size={12} /></button>}
         </span>
       ))}
       {asks(ask) && <span className="find-filter find-sort" data-part="sort"><button className="small" aria-expanded={open === 'sort'} aria-haspopup="listbox" onClick={() => toggle('sort')} data-testid="find-by-sort"><span className="cut"><span className="muted">Sort</span> {ask.sort ? SORTS.find(([k]) => k === ask.sort)![1] : ask.words?.trim() ? 'Best match' : 'Date'}</span><Icon name="down" size={12} /></button></span>}
@@ -108,18 +116,27 @@ export function Filters({ ask, change, back, land, answers }: { ask: Ask; change
   );
 }
 
-function Under({ part, ask, set, shut, toNear, land, answers }: { part: Part | 'near'; ask: Ask; set: (p: Partial<Ask>) => void; shut: () => void; toNear: () => void; land: LandLedger | null; answers: (without: Partial<Ask>) => Found[] }) {
+/** The list of one part. `stays`: more than one can be picked, it stays open. */
+export function Under({ part, ask, set, shut, toNear, land, answers }: { part: Part | 'near'; ask: Ask; set: (p: Partial<Ask>, stays?: boolean) => void; shut: () => void; toNear: () => void; land: LandLedger | null; answers: (without: Partial<Ask>) => Found[] }) {
   const s = store, w = s.world!, dot = (c: string | null | undefined, cls = 'swatch round') => <span className={cls} style={c ? (cls.includes('event-mark') ? { color: c } : { background: c }) : undefined} />;
-  const list = useMemo((): { items: Item[]; find?: string; pick: (key: string) => void } => {
+  const list = useMemo((): { items: Item[]; find?: string; stays?: boolean; pick: (key: string, typed: boolean, also: boolean) => void } => {
+    const types = typesAsked(ask), mark = (id: string) => dot(typeColor(w, id), 'swatch event-mark'), other = (id: string) => askTypes(types.includes(id) ? types.filter((t) => t !== id) : [...types, id]);
     switch (part) {
+      case 'type': {
+        const n = new Map<string, number>();
+        for (const f of answers({ type: undefined })) if (f.kind === 'event') { const t = w.get('event', f.id)!.type_id; n.set(t, (n.get(t) ?? 0) + 1); }
+        const all = eventTypes(w).filter((t) => t.id !== 'base');
+        return { find: all.length > 14 ? 'Which type?' : undefined, stays: true, items: all.map((t): Item => ({ key: t.id, label: t.name, mark: mark(t.id), end: (n.get(t.id) ?? 0).toLocaleString(), on: types.includes(t.id) })), pick: (k) => set({ type: other(k) }, true) };
+      }
       case 'kind': {
         const found = answers({ kind: undefined, type: undefined }), n = new Map<string, number>(), up = (k: string) => n.set(k, (n.get(k) ?? 0) + 1), some = !!ask.words?.trim() || narrows({ ...ask, kind: undefined, type: undefined });
         for (const f of found) { up(f.as); if (f.kind === 'event') up(`type:${w.get('event', f.id)!.type_id}`); }
         const end = (k: string) => (some ? (n.get(k) ?? 0).toLocaleString() : undefined);
         return {
-          items: [...FIND_KINDS.map((k): Item => ({ key: k, label: KIND_WORDS[k].many, end: end(k), on: ask.kind === k && !ask.type })), { key: 'h', label: 'Events of one type', heading: true },
-            ...eventTypes(w).filter((t) => t.id !== 'base').map((t): Item => ({ key: `type:${t.id}`, label: t.name, mark: dot(typeColor(w, t.id), 'swatch event-mark'), end: end(`type:${t.id}`), on: ask.type === t.id }))],
-          pick: (k) => set(k.startsWith('type:') ? { type: ask.type === k.slice(5) ? undefined : k.slice(5), kind: undefined } : { kind: ask.kind === k ? undefined : k as FindKind, type: undefined }),
+          items: [...FIND_KINDS.map((k): Item => ({ key: k, label: KIND_WORDS[k].many, end: end(k), on: ask.kind === k && !types.length })), { key: 'h', label: 'Events of a type', heading: true },
+            ...eventTypes(w).filter((t) => t.id !== 'base').map((t): Item => ({ key: `type:${t.id}`, label: t.name, mark: mark(t.id), end: end(`type:${t.id}`), on: types.includes(t.id) }))],
+          // (With Ctrl: that one too, or no longer.)
+          pick: (k, _typed, also) => { const t = k.startsWith('type:') ? k.slice(5) : ''; set(t ? { type: also ? other(t) : types.length === 1 && types[0] === t ? undefined : t, kind: undefined } : { kind: ask.kind === k ? undefined : k as FindKind, type: undefined }, also && !!t); },
         };
       }
       case 'chapter': {
@@ -149,7 +166,7 @@ function Under({ part, ask, set, shut, toNear, land, answers }: { part: Part | '
 }
 
 /** The stretch of time, typed as anywhere in the app; the year viewed and what the timeline shows a click away. */
-function When({ ask, set, shut }: { ask: Ask; set: (p: Partial<Ask>) => void; shut: () => void }) {
+function When({ ask, set, shut }: { ask: Ask; set: (p: Partial<Ask>, stays?: boolean) => void; shut: () => void }) {
   const [text, setText] = useState(ask.when ?? ''), box = useRef<HTMLInputElement>(null), s = store, cal = calendarNow(), bad = !!text.trim() && !whenRead(text);
   useEscapeCloses(shut);
   useEffect(() => { box.current?.focus(); box.current?.select(); }, []);

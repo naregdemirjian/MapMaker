@@ -3567,6 +3567,20 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-as { display: inline-flex; }
 .tl-head[data-less~="11"] > .tl-as { display: none; }
 .tl-heads { grid-area: heads; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; border-right: 1px solid var(--line); background: var(--panel); box-sizing: border-box; }
+.tl-heads-over { flex: none; }
+/* (D690) Narrowed: by what, each to be changed or taken away; how many answer. */
+.tl-asked { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 4px; }
+.tl-asked-by { display: flex; flex-wrap: wrap; gap: 4px; }
+.tl-asked-by > .find-filter { max-width: 100%; }
+.tl-asked-by .icon-only { flex: none; }
+.tl-asked-words { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid var(--accent); border-right: none; border-radius: 3px 0 0 3px; box-sizing: border-box; background: var(--sel); font-size: 12px; }
+.tl-asked-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 24px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tl-asked-line > .link { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--muted); font-size: 12px; }
+.tl-asked-line > .link:hover:not(:disabled) { color: var(--text); }
+.tl-asked-line > .link:has(> .cut) { flex: 0 1 auto; min-width: 0; }
+.tl-asked-name { flex: 0 1 160px; min-width: 60px; }
+.tl-ask-box { position: fixed; z-index: 45; display: flex; }
+.tl-ask-box > .find-list { max-height: none; box-sizing: border-box; }
 .tl-heads-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; min-width: 0; padding: 0 4px 4px; }
 .tl-heads-links > .link { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .tl-heads-links > .link:hover:not(:disabled) { color: var(--text); }

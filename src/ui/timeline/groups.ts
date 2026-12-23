@@ -6,6 +6,7 @@ import { periodRows, periods } from '../../domain/periods.ts';
 import { setStatus, type Status } from '../../domain/status.ts';
 import { store, type MenuItem } from '../store.ts';
 import type { Typed } from './adding.ts';
+import { madeAsked } from './narrow.ts';
 
 /** The rows of periods that have any. */
 const rows = () => { const w = store.world!, some = new Set(periods(w).map((p) => p.row)); return periodRows(w).filter((r) => some.has(r.id)); };
@@ -22,8 +23,8 @@ export function groupChoices(): MenuItem[] {
   return [one('chapter', 'Chapter'), one('type', 'Type'), one('status', 'Status'), ...all.map((r) => one(`period:${r.id}`, r.name ? `Period: ${r.name}` : 'Period', r.name ? `period-${r.name}` : 'period'))];
 }
 
-/** What a new event is by the heading it is written under. */
-export const madeUnder = (group: string): Pick<Typed, 'type' | 'status'> => (group.startsWith('type:') && group.length > 5 ? { type: group.slice(5) } : group.startsWith('status:') && group.length > 7 ? { status: group.slice(7) as Status } : {});
+/** What a new event is by the heading it is written under, and by what the List is narrowed to. */
+export const madeUnder = (group: string): Pick<Typed, 'type' | 'status'> => ({ ...madeAsked(), ...(group.startsWith('type:') && group.length > 5 ? { type: group.slice(5) } : group.startsWith('status:') && group.length > 7 ? { status: group.slice(7) as Status } : {}) });
 /** Whether events can be put under a heading by hand: which period one stands in, its date says. */
 export const takesEvents = (group: string): boolean => (group.startsWith('type:') && group.length > 5) || group.startsWith('status:');
 export function putUnder(ids: readonly string[], group: string): boolean {

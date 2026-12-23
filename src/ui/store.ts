@@ -13,6 +13,7 @@ import { ROWS_OF, type RowsOf } from '../domain/land-rows.ts';
 import { World } from '../world-model/world.ts';
 import { keptAcrossMaps, opened } from './kept-choice.ts';
 import { Trail, type Home, type Step } from './trail.ts';
+import type { Ask } from '../domain/find.ts';
 import type { LeftOff } from './home/left.ts';
 import { appendAll } from './append-all.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
@@ -606,6 +607,8 @@ export class AppStore {
   timelineSort: { by: string; down: boolean } = { by: 'date', down: false };
   /** (D690) What they stand under: 'chapter', 'type', 'status', or 'period:' and the row of periods. */
   timelineGroup = 'chapter';
+  /** (D690) What the List shows only the events of (null: all of them); while the project is open. */
+  timelineAsk: Ask | null = null;
   /** (D519, storyline-66) Tracks or Story line, chosen on each page apart (Map Studio's stays on Tracks unless switched). */
   timelineViews: Partial<Record<Page, 'tracks' | 'story'>> = {};
   /** (D519, storyline-19) Each story line's zoom (its room between moments), kept with the project's view. */
@@ -1513,7 +1516,7 @@ export class AppStore {
     this.chosenBefore = null;
     this.leftOff = null;
     this.timelineView = 'tracks';
-    this.timelineAs = 'story'; this.timelineSort = { by: 'date', down: false }; this.timelineGroup = 'chapter';
+    this.timelineAs = 'story'; this.timelineSort = { by: 'date', down: false }; this.timelineGroup = 'chapter'; this.timelineAsk = null;
     this.timelineViews = {};
     this.storySteps = {};
     this.speedChosen = false;

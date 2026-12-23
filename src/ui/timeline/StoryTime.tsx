@@ -4,7 +4,7 @@
 // map as one low strip of the same. One hand holds it all (`whatAt` says what is under it): a click chooses, a drag moves an
 // event in time or into another chapter, pulls its ends, or draws a box; the ruler is the date. (D688) As a list the same
 // page has a line for each event instead, its words and columns beside it (`list.ts`, ListLines): one ruler, one hand.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { fromStore, toApproxYear, type Instant } from '../../core-time/index.ts';
 import * as cmd from '../../domain/commands.ts';
@@ -20,7 +20,7 @@ import { newChapterAsked } from '../chapter-acts.ts';
 import { eventMenu, openHere, openMenu } from '../components/ContextMenu.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { readEventList, saveEventList } from '../event-list.ts';
-import { allHere, eventsHere, undatedHere } from '../events-here.ts';
+import { allHere, undatedHere } from '../events-here.ts';
 import { spaceHeld, spaceUsed, touchpadOn, wheelOf, wheelPixels, zoomFactor } from '../gestures.ts';
 import { nameWidth } from '../label-width.ts';
 import { useLand } from '../land.ts';
@@ -57,8 +57,9 @@ import { columnItems, columnsNow, fromDiary, valueOf } from './columns.ts';
 import { EventBoxes, type Boxed } from './EventBoxes.tsx';
 import { FilterThere, Head, useFound } from './Head.tsx';
 import { groupNow, groupSays, madeUnder, putUnder, takesEvents } from './groups.ts';
-import { chaptersFor, groupsFor, headingOver, HEADING, LINE, lineAt, lineId, listOf as linesOf, listRows, NEW_LINE, type List } from './list.ts';
+import { chaptersFor, groupsFor, headingOver, HEADING, lineAt, lineId, listOf as linesOf, listRows, NEW_LINE, type List } from './list.ts';
 import { ListHeads, ListLines, type ListActs } from './ListLines.tsx';
+import { useNarrowed } from './narrow.ts';
 import { openTo, placeItems, stillThere, writingAt, type WritingNow } from './outline-acts.ts';
 import { PeriodBand, PeriodsBehind, type BandHand } from './PeriodBand.tsx';
 import { inSight, paintGround, paintHeld, paintRows, paintYears, type Held, type ItemLook, type RowsView } from './paint-rows.ts';
@@ -79,7 +80,7 @@ type Hold = { is: 'date' } | { is: 'plan' } | { is: 'period' }
 type Over = 'periods' | 'years' | 'rows';
 
 /** (Pixels.) The toolbar, the whole story, the ruler; the small map's height at least; the line under the last row; the room kept free at the right. */
-const TOOLS = 44, WHOLE = 34, YEARS = 26, YEARS_LOW = 22, CORNER = 156, FOOT = 40, EDGE = 12;
+const TOOLS = 44, WHOLE = 34, YEARS = 26, YEARS_LOW = 22, CORNER = 156, FOOT = 40, EDGE = 12, NONE_H = 44;
 /** The lines of periods seen at once (more are scrolled to). */
 const LANES = 6;
 /** How far a press goes before it is a drag; how near a date is caught; how long the hands rest before the rows settle (ms). */
@@ -122,7 +123,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   const branches = world.rows('branch').length > 0 && s.timelineBranchRow, stripOpen = STRIP.ticks + (branches ? STRIP.names : 0), top = bandH + (full ? TOOLS + WHOLE : barH), yearsH = full ? YEARS : YEARS_LOW;
   const short = H - top - yearsH - stripOpen < 60, open = !short && (studio ? s.collapsed.includes('tl:changes-open') : !s.collapsed.includes('tl:changes-shut')), stripH = open ? stripOpen : STRIP.shut;
   const toggle = () => store.toggleCollapsed(studio ? 'tl:changes-open' : 'tl:changes-shut');
-  const headH = full ? Math.max(corner ? CORNER : 0, TOOLS + WHOLE + bandH + YEARS) : barH + bandH + yearsH, wholeH = headH - TOOLS - bandH - YEARS;
+  const [overH, setOverH] = useState(0), headH = full ? Math.max(corner ? CORNER : 0, TOOLS + WHOLE + bandH + YEARS, asList ? TOOLS + overH + YEARS : 0) : barH + bandH + yearsH, wholeH = headH - TOOLS - bandH - YEARS;
   // (D689) The strip of those with no date yet, under the rows of the story, while there are any.
   const evKey = [world.serial, ...(['event', 'event_group', 'event_group_member', 'event_type', 'meta', 'branch', 'effect', 'feature', 'relation', 'entity'] as const).map((t) => world.tableRevision(t)), s.branch, s.spaceId, s.engine ? s.engine.revision : -1, cal.name].join('|'), shownKey = filterKey();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -131,14 +132,17 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
 
   // ---- what there is
   const find = s.timelineFind.trim();
-  const found = useFound(asList), foundSet = useMemo(() => (find ? new Set(found) : null), [find, found]), folds = s.collapsed.filter((k) => k.startsWith('tl:')).join('|'), listFolds = asList ? s.collapsed.filter((k) => k.startsWith('chap:') || k.startsWith('ol:')).join('|') : '', room = Math.round((rowsH - foot) / 10) * 10;
+  // (D690) As a list: only those that answer what it is narrowed to; and of these, those found by name.
+  const { of: narrowed, again, wrote } = useNarrowed(asList), byName = useFound(asList), found = useMemo(() => (narrowed ? byName.filter((id) => narrowed.ids.has(id)) : byName), [byName, narrowed]), light = useCallback((ids: readonly string[]) => { wrote(ids); setFresh(ids); }, [wrote]);
+  const foundSet = useMemo(() => (find ? new Set(found) : narrowed?.ids ?? null), [find, found, narrowed]), folds = s.collapsed.filter((k) => k.startsWith('tl:')).join('|'), listFolds = asList ? s.collapsed.filter((k) => k.startsWith('chap:') || k.startsWith('ol:')).join('|') : '', room = Math.round((rowsH - foot) / 10) * 10;
   // (`whole`: every event of it, for the years there are; `story`: what the rows show, which is only those found when that is asked.)
   const alone = only && !!foundSet && !asList, tell = (these: boolean) => storyOf(world, allHere(), { filter: eventFilterSet(), chapter: chapterNow(), folded: new Set(store.collapsed), room, found: foundSet, only: these, widths }, `${s.branch}|${s.spaceId}|${s.fontsLoaded}|${s.engine ? 1 : 0}`);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const whole = useMemo(() => tell(false), [evKey, shownKey, folds, room, foundSet, s.fontsLoaded]), story = useMemo(() => (alone ? tell(true) : whole), [whole, alone]);
   const byChapter = useMemo(() => new Map(story.chapters.map((c) => [c.id, c])), [story]), sort = s.timelineSort;
+  const asked = useMemo(() => { if (!narrowed) return null; const all = [...story.items.values(), ...story.waits], shown = all.filter((q) => foundSet!.has(q.id)); return { shown: shown.length, all: all.length, besides: shown.filter((q) => !narrowed.now.has(q.id)).length }; }, [narrowed, story, foundSet]);
   // (D689) Written like an outline: where a new event is being written.
-  const [asked, setWriting] = useState<WritingNow | null>(null), writing = useMemo(() => asked && stillThere(asked), [asked, evKey]);
+  const [writes, setWriting] = useState<WritingNow | null>(null), writing = useMemo(() => writes && stillThere(writes), [writes, evKey]);
   // (When things were made and changed is read in the background after a project is opened.)
   const diary = asList && fromDiary() ? workLog().version : 0;
   // (D690) Under their chapters, or under their types, their statuses, the periods they begin in.
@@ -504,7 +508,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
       const list = listNow.current, l = list?.lines[list.at.get(id) ?? -1];
       if (list && l) acts.current.write(writingAt(list, l));
     },
-    written: (ids, next) => { if (ids.length > 1 || !saidIfHidden(ids[0])) setFresh(ids); acts.current.write(next); },
+    written: (ids, next) => { if (ids.length > 1 || !saidIfHidden(ids[0])) light(ids); acts.current.write(next); },
     point: (id) => {
       if ((pointed.current?.id ?? null) === id) return;
       pointed.current = id ? { id, ch: lineId(id) } : null;
@@ -688,7 +692,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   // (D689) As a list: where the one chosen has its line, if it has no date yet: what to do beside it is said there.
   const waitsAt = (() => { const id = listed && chosen.length === 1 ? lineId(chosen[0]) : '', l = litLines.has(id) ? listed!.lines[listed!.at.get(id) ?? -1] : undefined; return l && l.y >= scrolled + (stays ? HEADING : 0) && l.y + l.h <= scrolled + shownH - under ? l.y - scrolled : null; })();
   // (D686) The line under the rows, where one is added by typing: at the foot of the room when they are taller than it.
-  const chapters = chapterTree(world).length > 0, footY = Math.min(laid.height - scrolled, shownH - foot), pinned = full && laid.height - scrolled > shownH - foot;
+  const chapters = chapterTree(world).length > 0, none = begun && !!foundSet && !!listed && !listed.lines.length, tall = none ? NONE_H : laid.height - scrolled, footY = Math.min(tall, shownH - foot), pinned = full && tall > shownH - foot;
   const boxed_ = !boxes ? { x: 0, y: 0 } : (() => { const id = boxes.of.id, p = id ? placeOf(v, id) : null; return p ? { x: p.a, y: p.y0 - scrolled + 20 } : { x: boxes.of.id === undefined ? x(toApproxYear(boxes.of.start)) : w / 2, y: boxes.y - scrolled }; })();
   const says = cal.format(s.time, 'day'), nx = Math.round(x(nowYear)), inside = nx >= -1 && nx <= w + 1, cmp = s.compare.on && s.mode === 'world' && !s.compare.same ? Math.round(x(toApproxYear(s.compare.time))) : null, plate = nameWidth(says, 12, 600) + 16;
   const bring = () => { const len = end - start; store.set({ timeline: { start: nowYear - len / 3, end: nowYear + (2 * len) / 3 } }); };
@@ -748,13 +752,13 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
           : <button className={`tl-flag out${nx < 0 ? '' : ' later'}`} onClick={bring} title="The date viewed lies outside these years. Click: bring it into view" data-testid="timeline-flag"><Icon name={nx < 0 ? 'left' : 'right'} size={12} />{says}</button>}
       </div>
       {listed ? <>
-        <ListHeads columns={columns} wide={wideCols} h={yearsH} heads={heads} sig={`${sort.by}|${sort.down}|${groupSays(grouped)}`} />
+        <ListHeads columns={columns} wide={wideCols} h={yearsH} heads={heads} asked={asked} again={again} tall={setOverH} sig={`${sort.by}|${sort.down}|${groupSays(grouped)}|${asked ? evKey : ''}`} />
         <div className="tl-lines-room" onPointerDown={(e) => { if (e.button === 1) e.preventDefault(); }}>
           <div className={`tl-lines-shown${cut ? ' cut' : ''}`} style={{ height: Math.max(0, shownH - (begun ? under : 0)) }}>
             <ListLines list={listed} scroll={scrolled} h={shownH} top={stays} names={names} wide={wideCols} columns={columns} heads={heads} chosen={chosenSet} head={headSel} entered={grouped === 'chapter' ? chapter : null} faded={dimmed} colour={colour} writing={writing} acts={acts} sig={`${evKey}|${byType}|${s.fontsLoaded}|${diary}`} />
-            {begun ? foundSet && !listed.lines.length && <p className="tl-names-none muted" data-testid="list-none">No event has “{find}” in its name, or anyone of that name taking part.</p> : !chapters && <p className="tl-names-none plan-away muted">No events yet.</p>}
+            {begun ? none && <p className="tl-names-none muted" data-testid="list-none">{!find ? 'No event answers that.' : `${narrowed ? 'None of these' : 'No event'} has “${find}” in its name, or anyone of that name taking part.`}</p> : !chapters && <p className="tl-names-none plan-away muted">No events yet.</p>}
           </div>
-          {begun && <div className={`tl-add plan-away${pinned ? ' pinned' : ''}`} style={{ top: footY }}><AddLine added={setFresh} /></div>}
+          {begun && <div className={`tl-add plan-away${pinned ? ' pinned' : ''}`} style={{ top: footY }}><AddLine added={light} /></div>}
           {edge}
           {!!columns.length && <div className="tl-heads-edge" title="Drag to give the columns more room, or the years" data-testid="list-edge" data-looks="" onPointerDown={widen(colsKey, cols, 60, wideCols)} />}
         </div>
