@@ -1,7 +1,7 @@
 // The List's columns (D688, D690): which are shown and in what order (kept on this computer), and what the lines are sorted
 // by. What stands in their cells is ListLines'.
 import { homeChapter } from '../../domain/chapters.ts';
-import { standing } from '../../domain/event-place.ts';
+import { insideOf } from '../../domain/event-place.ts';
 import { eventFacts, shotsOver } from '../../domain/event-table.ts';
 import { periodChapters, periodRows, periods, periodsAt, type Period } from '../../domain/periods.ts';
 import { statusOf, type Status } from '../../domain/status.ts';
@@ -98,18 +98,8 @@ export function periodsOf(x: Item): Period[] {
   const hidden = new Set(periodRows(w).flatMap((r) => (r.hidden ? [r.id] : [])));
   return periodsAt(all, fromStore(x.e.start_day, x.e.start_ms)).filter((p) => { if (hidden.has(p.row)) return false; const on = periodChapters(w, p); return !on || x.of.some((c) => on.has(c)); });
 }
-const insides = new WeakMap<World, { key: string; of: Map<string | null, ReadonlyMap<string, string>> }>();
 /** The event one is part of, by choice or by its dates (undefined: none). */
-export function partOfOf(e: EventRow): EventRow | undefined {
-  const w = store.world!, key = [w.branch, ...(['event', 'event_group', 'event_group_member', 'meta', 'branch'] as const).map((t) => w.tableRevision(t))].join('|');
-  let had = insides.get(w);
-  if (had?.key !== key) insides.set(w, (had = { key, of: new Map() }));
-  const c = homeChapter(w, e.id);
-  let inside = had.of.get(c);
-  if (!inside) had.of.set(c, (inside = standing(w, c).inside));
-  const id = inside.get(e.id);
-  return id === undefined ? undefined : w.get('event', id);
-}
+export const partOfOf = (e: EventRow): EventRow | undefined => { const w = store.world!, id = insideOf(w, homeChapter(w, e.id)).get(e.id); return id === undefined ? undefined : w.get('event', id); };
 /** What the lines are put in order by ('': nothing there, last whichever way); by date they are a tree, and need none. */
 export function valueOf(by: string): ((x: Item) => string | number) | undefined {
   const w = store.world!, facts = eventFacts(w), changes = (id: string) => (facts.get(id)?.changes ?? []).reduce((n, [, m]) => n + m, 0);

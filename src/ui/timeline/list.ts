@@ -1,13 +1,20 @@
-// The List (D659, D688): the story of the Timeline page as lines, one for each event, under its chapter; for reading,
-// sorting and changing many, and (D689) for writing it as an outline: those with no date yet stand where they were put, and a
-// line being written has its place among them. The same chapters, events and years as the Story's rows, so that the ruler, the
-// periods, the strip and the hand are one for both. Pure: which lines there are and where (`listOf`: nothing of the years in
+// The List (D659, D688): the story of the Timeline page as lines, one for each event, under its chapter (D690: or its type, its
+// status, its period); for reading, sorting and changing many, and (D689) for writing it as an outline: those with no date yet
+// stand where they were put, and a line being written has its place among them. The same chapters, events and years as the
+// Story's rows, so that the ruler, the periods, the strip and the hand are one for both. Pure: which lines there are and where (`listOf`: nothing of the years in
 // view), and the bars they have on the years (`listRows`, in the shape the rows are drawn in); their words are ListLines'.
+import type { Calendar } from '../../core-time/index.ts';
+import { fromStore } from '../../core-time/index.ts';
+import type { EventRow } from '../../world-model/schema.ts';
+import { undated } from '../../world-model/schema.ts';
 import type { World } from '../../world-model/world.ts';
 import * as cmd from '../../domain/commands.ts';
-import { chapterTree, homeChapter, UNSORTED } from '../../domain/chapters.ts';
+import { chaptersOfEvent, chapterTree, homeChapter, UNSORTED } from '../../domain/chapters.ts';
 import { holders, levels, type OutlineEvent } from '../../domain/event-outline.ts';
-import { outlineEvent } from '../../domain/event-place.ts';
+import { insideOf, outlineEvent } from '../../domain/event-place.ts';
+import { eventTypes, typeColor } from '../../domain/event-types.ts';
+import { periodChapters, periodName, periods, periodsAt } from '../../domain/periods.ts';
+import { STATUS_NAMES, statusesOf, statusOf } from '../../domain/status.ts';
 import { xOf, type Row, type Rows, type Scale } from './rows.ts';
 import { LOOSE, PLAIN, type Chapter, type Item } from './story.ts';
 
@@ -51,6 +58,8 @@ export interface ListLine {
 export interface Writing { chapter: string; under: string | null; below: string | null }
 export interface List {
   lines: ListLine[]; height: number;
+  /** (D690) What the headings are: 'chapter', 'type', 'status', or 'period:' and the row of periods. A line's `chapter` is the id of its heading. */
+  by: string;
   /** Latest first; and in order of a column, where nothing is under anything. */
   down: boolean; flat: boolean;
   /** For each line, the chapter it draws: a heading's own, and for an event one that has it alone. */
@@ -59,16 +68,20 @@ export interface List {
   at: ReadonlyMap<string, number>;
   /** All that can be folded. */
   folds: { chapters: string[]; events: string[] };
-  /** What must be open for an event to have a line: its chapter and those that one is in, the events it is a part of. */
+  /** What must be open for an event to have a line: its heading and those that one is in, the events it is a part of. */
   way: (event: string) => string[];
   /** The one an event is in (null: none), and the chapter it stands in. */
   holder: (event: string) => string | null; home: (event: string) => string | undefined;
   /** The events of a chapter that are in one of its events (null: in none), in the order they are shown in. */
   level: (chapter: string, under: string | null) => readonly string[];
+  /** (D690) Something is looked for: the lines are of those found; and all under a heading, with those of the chapters inside it. */
+  narrowed: boolean; all: (chapter: string) => string[];
 }
 
 /** What is asked of it. */
 export interface ListAsks {
+  /** (D690) What the headings are ('chapter' where nothing is said); the last one, of those that are under no other (null: there is none such); and a bar's colour, where it is not its heading's. */
+  by?: string; none?: ListChapter | null; tint?: (x: Item) => string;
   /** The chapters shown, in order. */
   chapters: readonly ListChapter[];
   /** The events shown, in order of their start, those with no date yet after them; and the one chapter each stands in (`UNSORTED`: in none). */
@@ -81,6 +94,8 @@ export interface ListAsks {
   /** Something is looked for: the events that answer. */
   keep: ((x: Item) => boolean) | null;
   sort: Sort; value?: (x: Item) => string | number;
+  /** (D690) Whether nothing of one is still to draw. */
+  drawn?: (id: string) => boolean;
   /** (D689) A line being written, and whether one after each chapter's last offers it. */
   write?: Writing | null; adds?: boolean;
 }
@@ -100,6 +115,32 @@ export function chaptersFor(w: World, filter: ReadonlySet<string> | null): Pick<
   };
 }
 
+/** (D690) The heading an event stands under where they are types, statuses, or the periods of one row (the shortest it begins in). */
+export function groupIn(w: World, by: string): (e: EventRow) => string {
+  if (by === 'type') return (e) => `type:${w.get('event_type', e.type_id) ? e.type_id : ''}`;
+  if (by === 'status') return (e) => `status:${statusOf(w, 'event', e.id) ?? ''}`;
+  // (One of certain chapters is of their events only.)
+  const mine = periods(w).filter((p) => `period:${p.row}` === by), on = new Map(mine.map((p) => [p.id, periodChapters(w, p)]));
+  return (e) => `period:${(undated(e) ? undefined : periodsAt(mine, fromStore(e.start_day, e.start_ms)).find((p) => { const of = on.get(p.id); return !of || chaptersOfEvent(w, e.id).some((c) => of.has(c)); })?.id) ?? ''}`;
+}
+/**
+ * (D690) Types, statuses or periods as the headings, for the events shown. An event stands under the one it is part of where
+ * that is under the same heading, never under one of another chapter that only holds it by its dates; its bar keeps its chapter's colour.
+ */
+export function groupsFor(w: World, by: string, items: readonly Item[], cal: Calendar): Pick<ListAsks, 'by' | 'none' | 'tint' | 'chapters' | 'homeOf' | 'outline'> {
+  const of = groupIn(w, by), at = new Map(items.map((x) => [x.id, of(x.e)])), some = new Set(at.values()), one = (id: string, name: string, colour: string): ListChapter => ({ id, name, colour, theme: false, parent: null });
+  const over = (id: string): string | undefined => insideOf(w, homeChapter(w, id)).get(id);
+  return {
+    by, homeOf: (x) => at.get(x.id)!,
+    chapters: by === 'type' ? eventTypes(w).filter((t) => some.has(`type:${t.id}`)).map((t) => one(`type:${t.id}`, t.name, typeColor(w, t.id) ?? PLAIN))
+      : by === 'status' ? statusesOf('event').map((s) => one(`status:${s}`, STATUS_NAMES[s], LOOSE))
+        : periods(w).filter((p) => `period:${p.row}` === by).map((p) => one(`period:${p.id}`, periodName(p, cal), p.color)),
+    none: one(`${by.split(':')[0]}:`, by === 'type' ? 'Event' : by === 'status' ? 'No status' : 'In no period', LOOSE),
+    tint: (x) => { const c = homeChapter(w, x.id); return (c && w.get('event_group', c)?.color) || (chapterTree(w).length ? LOOSE : PLAIN); },
+    outline: (group, x) => { let up = over(x.id); while (up && at.get(up) !== group) up = over(up); return { ...outlineEvent(x.e, true), partOf: up }; },
+  };
+}
+
 const push = <K, T>(m: Map<K, T[]>, k: K, x: T): void => { const l = m.get(k); if (l) l.push(x); else m.set(k, [x]); };
 /** Two values of a column, `down` the other way round: numbers by size, words as a reader sorts them; nothing ('') is last both ways. */
 const compared = (u: string | number, v: string | number, down: boolean): number => {
@@ -114,7 +155,8 @@ export function listOf(a: ListAsks): List {
   const homes = new Map<string, string>(), held = new Map<string, ReadonlyMap<string, string>>(), order = new Map<string, ReadonlyMap<string | null, readonly string[]>>(), up = new Map(a.chapters.map((c) => [c.id, c.parent]));
   for (const x of a.items) { const home = a.homeOf(x); homes.set(x.id, home); push(own, home, x); }
   for (const c of a.chapters) push(inside, c.parent, c);
-  if (own.has(UNSORTED) || a.entered === UNSORTED || a.write?.chapter === UNSORTED) push(inside, null, { id: UNSORTED, name: alone ? 'Events' : 'Unsorted', colour: alone ? PLAIN : LOOSE, parent: null, theme: false });
+  const none = a.none === undefined ? { id: UNSORTED, name: alone ? 'Events' : 'Unsorted', colour: alone ? PLAIN : LOOSE, parent: null, theme: false } : a.none;
+  if (none && (own.has(none.id) || a.entered === none.id || a.write?.chapter === none.id)) push(inside, null, none);
 
   let y = 0;
   const put = (l: Omit<ListLine, 'y'>) => { lines.push({ ...l, y }); y += l.h; };
@@ -127,7 +169,7 @@ export function listOf(a: ListAsks): List {
     const line = (x: Item, parts: number, more: Pick<ListLine, 'under' | 'held' | 'open' | 'only'>) => {
       const id = lineId(x.id);
       // (With no date yet it has a line, and nothing on the years.)
-      rows.set(id, { ...ch, events: x.waits ? [] : [x], total: x.waits ? 0 : 1, from: x.ys, to: x.ye, open: null, parts: 0, tints: null, shut: false });
+      rows.set(id, { ...ch, ...(a.tint ? { colour: a.tint(x) } : {}), events: x.waits ? [] : [x], total: x.waits ? 0 : 1, from: x.ys, to: x.ye, open: null, parts: 0, tints: null, shut: false });
       put({ id, chapter: ch.id, event: x, depth: parts, inset: inset(parts), h: LINE, ...more });
     };
     const w = a.write?.chapter === ch.id ? a.write : null, extra = (kind: 'new' | 'add', parts: number, under: string | null) => {
@@ -159,7 +201,8 @@ export function listOf(a: ListAsks): List {
       walk(0, null);
     }
     fresh(0, null);
-    if (a.adds && !a.keep && !ch.theme) extra('add', 0, null);
+    // (An empty type or status offers none: its heading is enough to write under, or to drop one on.)
+    if (a.adds && !a.keep && !ch.theme && (mine.length || !a.by || a.by === 'chapter')) extra('add', 0, null);
   };
 
   /** A chapter's heading with its lines (`hid`: what it is in is folded, only what can be folded in it is noted). */
@@ -172,11 +215,12 @@ export function listOf(a: ListAsks): List {
     if (!alone) folds.chapters.push(foldOf.chapter(c.id));
     for (const id of new Set(within.values())) folds.events.push(foldOf.event(id));
     if (!hid) {
-      const dated = all.filter((x) => !x.waits), ch: Chapter = {
+      // (While something is looked for, what its heading says is of those found.)
+      const told = a.keep ? all.filter(a.keep) : all, dated = told.filter((x) => !x.waits), ch: Chapter = {
         id: c.id, name: c.name, colour: c.colour, depth, theme: c.theme, open: null, parts: 0, inside: within, shut: !open,
         // (Folded, its life line has the marks of all in it; open, they are on lines of their own.)
-        events: open ? [] : dated.sort((p, q) => p.ys - q.ys), tints: open ? null : new Map(all.map((x) => [x.id, colours.get(a.homeOf(x)) ?? c.colour])),
-        total: dated.length, waits: all.length - dated.length, from: all.reduce((m, x) => Math.min(m, x.ys), Infinity), to: all.reduce((m, x) => Math.max(m, x.ye), -Infinity),
+        events: open ? [] : dated.sort((p, q) => p.ys - q.ys), tints: open ? null : new Map(told.map((x) => [x.id, a.tint ? a.tint(x) : colours.get(a.homeOf(x)) ?? c.colour])),
+        total: dated.length, waits: told.length - dated.length, from: dated.reduce((m, x) => Math.min(m, x.ys), Infinity), to: dated.reduce((m, x) => Math.max(m, x.ye), -Infinity), land: told.reduce((n, x) => n + x.land, 0), undrawn: a.drawn ? told.reduce((n, x) => n + (a.drawn!(x.id) ? 0 : 1), 0) : 0,
       };
       rows.set(c.id, ch);
       if (!alone) put({ id: c.id, chapter: c.id, event: null, depth, inset: HEAD + IN_CHAPTER * depth, under: null, held: all.length, open, h: HEADING });
@@ -194,7 +238,7 @@ export function listOf(a: ListAsks): List {
     return keys;
   };
   const level = (c: string, under: string | null): readonly string[] => { const l = order.get(c)?.get(under) ?? []; return down ? [...l].reverse() : l; };
-  return { lines, height: y, down, flat, rows, at: new Map(lines.map((l, i) => [l.id, i])), folds, way, holder, home: (event) => homes.get(event), level };
+  return { lines, height: y, by: a.by ?? 'chapter', down, flat, rows, at: new Map(lines.map((l, i) => [l.id, i])), folds, way, holder, home: (event) => homes.get(event), level, narrowed: !!a.keep, all: (id) => (a.keep ? every(id).filter(a.keep) : every(id)).map((x) => x.id) };
 }
 
 // ---- the places a new event can be written in (D689), as they are shown

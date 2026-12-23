@@ -43,14 +43,14 @@ function Who({ e, end }: { e: EventRow; end: (kept: boolean) => void }) {
     const drawn = (eventFacts(w).get(e.id)?.involves ?? []).filter((id) => !had.has(id) && canTakePart(w.get('entity', id)?.type_id ?? 'body')), seen = new Set([...had, ...drawn]);
     const line = (id: string): PickItem => ({ ...thingLine(w, id), label: nameOf({ entity: id }), on: on({ entity: id }) }), byName = (a: PickItem, b: PickItem) => a.label.localeCompare(b.label);
     const others = w.rows('entity').filter((x) => canTakePart(x.type_id) && !seen.has(x.id)).map((x) => line(x.id)).sort(byName);
-    return [...said.map((o): PickItem => ('entity' in o ? line(o.entity) : { key: `name:${o.name}`, label: o.name, end: 'a name', on: on(o) })), ...(drawn.length ? [{ key: 'h1', label: 'In what is drawn', heading: true }, ...drawn.map(line).sort(byName)] : []), ...(others.length && (said.length || drawn.length) ? [{ key: 'h2', label: 'Others', heading: true }] : []), ...others];
+    return [...said.map((o): PickItem => ('entity' in o ? line(o.entity) : { key: `name:${o.name}`, label: o.name, mark: <span className="find-blank" />, end: 'a name', on: on(o) })), ...(drawn.length ? [{ key: 'h1', label: 'In what is drawn', heading: true }, ...drawn.map(line).sort(byName)] : []), ...(others.length && (said.length || drawn.length) ? [{ key: 'h2', label: 'Others', heading: true }] : []), ...others];
   }, [e, top, w.tableRevision('entity'), w.tableRevision('effect')]);
   const pick = (key: string, typed: boolean) => {
     const one: TakesPart = key.startsWith('name:') ? { name: key.slice(5) } : { entity: key }, had = list.some((o) => sameOne(o, one));
     if (typed && !had && !top.some((o) => sameOne(o, one))) setTop([...top, one]);
     store.execute((wd) => setTakesPart(wd, e.id, toggled(list, one), had ? `${nameOf(one)} no longer takes part in "${e.name}"` : `${nameOf(one)} takes part in "${e.name}"`));
   };
-  return <PickList items={items} find="Who takes part?" pick={pick} close={() => end(true)} stays other={(words) => ({ key: `name:${words}`, label: words, end: 'not on the map' })} testId="list-who" />;
+  return <PickList items={items} find="Who takes part?" pick={pick} close={() => end(true)} stays other={(words) => ({ key: `name:${words}`, label: words, mark: <span className="find-blank" />, end: 'not on the map' })} testId="list-who" />;
 }
 
 /** The events it could be part of, as on its page; and none. */

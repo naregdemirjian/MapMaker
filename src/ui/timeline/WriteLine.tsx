@@ -4,12 +4,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type RefObject } from 'react';
 import { readEventLine } from '../../domain/event-line.ts';
 import { whenSays } from '../../domain/event-when.ts';
+import { chapterTree } from '../../domain/chapters.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { planning } from '../plan/turn.ts';
 import { store } from '../store.ts';
 import { around, intoOf, intoSays, whenOf } from './adding.ts';
+import { madeUnder } from './groups.ts';
 import { inward, outward, type List, type ListLine } from './list.ts';
-import { addAt, addLinesAt, chapterInto, type WritingNow } from './outline-acts.ts';
+import { addAt, addLinesAt, intoHere, type WritingNow } from './outline-acts.ts';
 
 export interface WriteActs {
   /** The line elsewhere (null: away). */
@@ -31,13 +33,13 @@ export function WriteLine({ l, at, list, names, when, acts, ended }: { l: ListLi
     return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true); };
   }, []);
 
-  const said = whenOf(line, true);
+  const as = madeUnder(at.chapter), said = whenOf(line, true, as.type);
   /** What is written, made. */
   const add = (more: boolean): boolean => {
     if (!line) return true;
     if (!line.name) { store.toast('Write its name too, as in “The war begins, 1 June 2030”.', 'refusal'); return false; }
     if (line.when?.backwards) { store.toast('It would end before it starts.', 'refusal'); return false; }
-    const made = addAt(list, at, { name: line.name, ...said, into: line.chapter ? intoOf(line.chapter) : chapterInto(at.chapter) });
+    const made = addAt(list, at, { name: line.name, ...said, ...as, into: line.chapter ? intoOf(line.chapter) : intoHere(list, at) });
     if (!made) return false;
     now.current.text = '';
     setText('');
@@ -75,7 +77,9 @@ export function WriteLine({ l, at, list, names, when, acts, ended }: { l: ListLi
     const made = addLinesAt(list, at, t);
     if (made) acts.current.written(made.ids, made.next);
   };
-  const part = at.under && (at.said || !line?.when) ? w.get('event', at.under)?.name : undefined, elsewhere = line?.chapter ? intoSays(intoOf(line.chapter)).name : null;
+  const part = at.under && (at.said || !line?.when) ? w.get('event', at.under)?.name : undefined;
+  // (D690) (Where they stand under something else than their chapters, its chapter is always said.)
+  const elsewhere = line?.chapter ? intoSays(intoOf(line.chapter)).name : list.by !== 'chapter' && !part && chapterTree(w).length ? intoSays(intoHere(list, at)).name : null;
   return (
     <div className="tl-line new plan-hide" style={{ top: l.y, height: l.h }} data-line={l.id} data-depth={l.depth} data-looks="" data-testid="list-new">
       <div className="tl-line-name" style={{ width: names, paddingLeft: l.inset }}>
@@ -86,7 +90,7 @@ export function WriteLine({ l, at, list, names, when, acts, ended }: { l: ListLi
         {line ? <>
           <span className={line.when ? '' : 'muted'} style={{ minWidth: when - 16 }}>{whenSays(said.start, said.end, cal, said.precision)}</span>
           {elsewhere !== null ? <span className="muted">in {elsewhere}</span> : part && <span className="muted">part of “{part}”</span>}
-        </> : <span className="muted">{at.under ? 'Tab: further in · Shift+Tab: out · Esc: enough' : 'Tab: part of the one above · Esc: enough'}</span>}
+        </> : <span className="muted">{list.flat ? 'Esc: enough' : at.under ? 'Tab: further in · Shift+Tab: out · Esc: enough' : 'Tab: part of the one above · Esc: enough'}</span>}
       </div>
     </div>
   );
