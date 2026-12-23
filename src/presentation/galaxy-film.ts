@@ -86,7 +86,7 @@ export const FILM_TILE = 256;
  */
 export async function makeGalaxyFilm(o: {
   galaxy: GalaxySettings; look: GalaxyAppearance; camera: Camera; radius: number; move: FilmMove; frames: number; samples: number; plan: VideoPlan;
-  onProgress?: (framesDone: number) => void; isCancelled?: () => boolean; isHeld?: () => boolean; whenGoOn?: () => Promise<void>;
+  onProgress?: (framesDone: number) => void; /** (D3014) How far getting the galaxy ready is (of 1), before the first frame. */ onReady?: (share: number) => void; isCancelled?: () => boolean; isHeld?: () => boolean; whenGoOn?: () => Promise<void>;
   /** (For the tests) Each frame as drawn, before it is encoded. */
   onFrame?: (i: number, frame: OffscreenCanvas) => void | Promise<void>;
 }): Promise<{ blob: Blob; exposure: number; seconds: number; frames: number }> {
@@ -115,7 +115,7 @@ export async function makeGalaxyFilm(o: {
           if (!pass) {
             vol = galaxyVolume();
             if (!vol) throw new Error('This computer cannot draw the galaxy in 3D.');
-            pass = await vol.finalBegin(o.galaxy, o.look, shot, { samples, signal: stopper.signal, pause, smallSamples: tiny?.smallSamples, map: tiny?.map, exposure, grainSeed });
+            pass = await vol.finalBegin(o.galaxy, o.look, shot, { samples, signal: stopper.signal, pause, smallSamples: tiny?.smallSamples, map: tiny?.map, exposure, grainSeed, onReady: (share) => { if (!i && !done.size) o.onReady?.(share); } });
           } else pass = await vol!.finalAim(pass, shot, { exposure });
           exposure ??= pass.exposure;
           for (let k = 0; k < tiles.length; k++) {

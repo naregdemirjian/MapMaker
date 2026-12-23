@@ -201,6 +201,7 @@ export function PosterDialog() {
     try {
       const out = await makeGalaxyPoster({
         projectId, plan, onProgress: (done, total) => { setProgress({ done, total, started }); if (!held.current) handle.update({ share: done / Math.max(1, total), step: 'Drawing' }); }, isCancelled: () => stop.current,
+        onReady: (share) => { if (!held.current) handle.update({ step: `Getting the galaxy ready: ${Math.round(100 * share)} %` }); },
         isHeld: () => held.current, whenGoOn: () => new Promise<void>((r) => { goOn.current = r; }), photoMost: photo ? RENDER_MOST : undefined,
       });
       // (D911) The map's photograph: its copy kept with the project and made the map's render (one step of Undo).

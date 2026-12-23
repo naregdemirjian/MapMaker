@@ -584,7 +584,7 @@ function RenderChip({ job }: { job: NonNullable<ReturnType<typeof galaxyRenderJo
   const l = rj ? leftWords(secondsLeft(rj, performance.now())) : '';
   return (
     <div className="scalebar space-note galaxy-rendering" data-testid="galaxy-rendering" data-progress={job.progress.toFixed(3)} title="The view is held until the render is done; Stop is in the status bar">
-      {job.stage === 'preparing' ? 'Getting the galaxy ready…' : job.stage === 'saving' ? 'Keeping the picture…' : `Rendering… ${Math.round(job.progress * 100)}%`}{l ? `, ${l}` : ''} · the view is held
+      {job.stage === 'preparing' ? `Getting the galaxy ready…${job.ready ? ` ${Math.round(job.ready * 100)}%` : ''}` : job.stage === 'saving' ? 'Keeping the picture…' : `Rendering… ${Math.round(job.progress * 100)}%`}{l ? `, ${l}` : ''} · the view is held
     </div>
   );
 }

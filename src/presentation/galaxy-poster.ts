@@ -81,7 +81,7 @@ export function drawGalaxyPosterPreview(canvas: HTMLCanvasElement | OffscreenCan
  * pixels drawn so far. Call `end` when done (made, stopped or failed).
  */
 export function finalPieces(o: {
-  galaxy: GalaxySettings; look: GalaxyAppearance; shot: GalaxyShot; samples: number; signal?: AbortSignal | (() => AbortSignal); pause?: () => Promise<void>; onTile?: (pixels: number) => void; smallSamples?: number; map?: number;
+  galaxy: GalaxySettings; look: GalaxyAppearance; shot: GalaxyShot; samples: number; signal?: AbortSignal | (() => AbortSignal); pause?: () => Promise<void>; onTile?: (pixels: number) => void; onReady?: (share: number) => void; smallSamples?: number; map?: number;
   /**
    * (D911) After the card's work was stopped (an AbortError): the wait while it is held (the pass let go meanwhile, so
    * the views go on; begun again after, the tile under way drawn again), or null when it was stopped for good.
@@ -93,7 +93,7 @@ export function finalPieces(o: {
   const begin = async (): Promise<FinalPass> => {
     vol = galaxyVolume();
     if (!vol) throw new Error('This computer cannot draw the galaxy in 3D.');
-    pass = await vol.finalBegin(o.galaxy, o.look, o.shot, { samples: o.samples, signal: signal(), pause: o.pause, smallSamples: o.smallSamples, map: o.map });
+    pass = await vol.finalBegin(o.galaxy, o.look, o.shot, { samples: o.samples, signal: signal(), pause: o.pause, smallSamples: o.smallSamples, map: o.map, onReady: o.onReady });
     return pass;
   };
   /** The piece at x, y of w by h px, drawn: on a canvas of its own, from its corner. */
@@ -129,7 +129,7 @@ export function finalPieces(o: {
  * are drawn (pixels done of all); stopped on `isCancelled` (the unfinished file taken away).
  */
 export async function makeGalaxyPoster(o: {
-  projectId: string; plan: GalaxyPosterPlan; onProgress?: (done: number, total: number) => void; isCancelled?: () => boolean;
+  projectId: string; plan: GalaxyPosterPlan; onProgress?: (done: number, total: number) => void; /** (D3014) How far getting the galaxy ready is (of 1), before the first tile. */ onReady?: (share: number) => void; isCancelled?: () => boolean;
   pieceSize?: number; smallSamples?: number; map?: number;
   /**
    * (D911) Held by its Stop: the card's work stops at its next slice and lets go of the card (the views go on); the
@@ -157,7 +157,7 @@ export async function makeGalaxyPoster(o: {
   };
   let done = 0;
   const t = finalTiny();
-  const pieces = finalPieces({ galaxy: plan.galaxy, look: plan.look, shot: planShot(plan), samples: t?.samples ?? plan.samples, signal: () => stopper.signal, pause, held, smallSamples: o.smallSamples ?? t?.smallSamples, map: o.map ?? t?.map, onTile: (n) => { done += n; o.onProgress?.(done, total); } });
+  const pieces = finalPieces({ galaxy: plan.galaxy, look: plan.look, shot: planShot(plan), samples: t?.samples ?? plan.samples, signal: () => stopper.signal, pause, held, smallSamples: o.smallSamples ?? t?.smallSamples, map: o.map ?? t?.map, onReady: (share) => { if (!done) o.onReady?.(share); }, onTile: (n) => { done += n; o.onProgress?.(done, total); } });
   const photo = o.photoMost ? photoGatherer(plan.width, plan.height, o.photoMost) : null;
   let exposure = 0;
   try {

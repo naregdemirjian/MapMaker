@@ -225,3 +225,21 @@ export async function close(h: Harness, on = 'on', zooms = '3.5,5,6'): Promise<v
   for (const z of zooms.split(',').map(Number)) { await camera(h, { lat: 45, lon: -60, zoom: z, target: [-22000, 9000, 0] }); await h.page.waitForTimeout(2500); await shot(h, `close-${z}-at-once`); await done(h, `zoom ${z}`, 300); await shot(h, `close-${z}`); console.log(await stateLine(h)); }
 }
 const stateLine = async (h: Harness): Promise<string> => { const s = await state(h); return `held ${s.held} MB, at most ${s.most}, ${s.error ?? 'no fault'}`; };
+
+// ---- Every other picture (D3014) ----
+const hook = <T>(h: Harness, name: string, ...a: unknown[]): Promise<T> => h.page.evaluate(([n, b]) => (window as any).__mapmaker[n as string](...(b as unknown[])), [name, a] as const);
+/** Tells what goes on, second by second, until `test` holds: what the render's job says, or what `say` gives. */
+async function telling<T>(h: Harness, say: () => Promise<T>, test: (v: T) => boolean, seconds: number): Promise<T> {
+  const t0 = Date.now(); let was = '', v: T; do { v = await say(); const l = JSON.stringify(v); if (l !== was) console.log(((Date.now() - t0) / 1000).toFixed(1), l.slice(0, 260)); was = l; if (test(v)) return v; await h.page.waitForTimeout(500); } while (Date.now() - t0 < seconds * 1000);
+  console.log('NOT within', seconds, 's'); return v;
+}
+/** A render of the map shown, held once its first tiles are there and taken up again, against the same made at once. */
+export async function render(h: Harness, on = 'tiny', size = '2400x1400', tile = '256', zoom = '0'): Promise<void> {
+  const [w, high] = size.split('x').map(Number), job = (): Promise<Any> => hook(h, 'galaxyRenderJob');
+  await on6(h, on); await countMemory(h); await openGalaxy(h); await done(h, 'done', 500); if (zoom !== '0') { await camera(h, { zoom: Number(zoom), target: [-22000, 9000, 0] }); await done(h, 'closer', 500); }
+  const cam = await h.page.evaluate(() => (window as any).__mapmaker.store.camera), t0 = Date.now();
+  await hook(h, 'galaxyRenderBegin', w, high, Number(tile)); const s = await telling(h, job, (j: Any) => !j || j.progress > 0.2, 1500);
+  if (s && s.stage !== 'saving') { await h.page.getByTestId('jobs-stop').click(); await telling(h, job, (j: Any) => !j || (j.paused && !j.finalBusy), 60); await shot(h, 'render-held'); await h.page.getByTestId('jobs-resume').click(); }
+  await telling(h, job, (j: Any) => !j, 1500); console.log(`made in ${((Date.now() - t0) / 1000).toFixed(0)} s`, await memory(h)); await h.page.waitForTimeout(1500); await shot(h, 'render-shown');
+  console.log('against the same made at once:', JSON.stringify(await hook(h, 'galaxyRenderAgainstWhole', cam, w, high, 48, Number(tile))));
+}

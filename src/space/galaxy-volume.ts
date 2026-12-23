@@ -30,7 +30,7 @@ import { Galaxy6, guessCosts6, type Kind6, type Parts6 } from './galaxy6-ready.t
 import { View6 } from './galaxy6-view.ts';
 import { Costs6 } from './galaxy6-view-costs.ts';
 import { eyeOfShot } from './galaxy6-view-eye.ts';
-import { drawnLarger, Small6 } from './galaxy6-small.ts';
+import { Small6 } from './galaxy6-small.ts';
 import { draws6, look6, plan6Key, plan6Of, small6 } from './galaxy6-view-on.ts';
 
 /** How finely a galaxy is prepared: while working, or for a render. */
@@ -2077,18 +2077,17 @@ export class GalaxyVolume {
    * dark one is taken off; `alpha`: its light as its opacity. Null where the card cannot draw it.
    */
   async thumbSoon(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, o: { over?: boolean; alpha?: boolean } = {}): Promise<OffscreenCanvas | null> {
-    return this.ok && draws6(g) ? this.small6(g, look, (by) => shotOf(view, by), o) : this.thumb(g, look, view, o);
+    return this.ok && draws6(g) ? this.small6(g, look, shotOf(view, 1), o) : this.thumb(g, look, view, o);
   }
-  /** (`shot`: the camera, so many times as large.) */
-  private async small6(g: GalaxySettings, look: GalaxyAppearance, shot: (by: number) => GalaxyShot, o: { over?: boolean; alpha?: boolean }): Promise<OffscreenCanvas | null> {
-    const one = shot(1), key = this.smallKey(g, look, one, o), had = this.smallKept.get(key); if (had) return had;
-    const by = drawnLarger(one.width, one.height), plan = plan6Of(g), { card } = this.view6Of();
+  private async small6(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { over?: boolean; alpha?: boolean }): Promise<OffscreenCanvas | null> {
+    const key = this.smallKey(g, look, shot, o), had = this.smallKept.get(key); if (had) return had;
+    const plan = plan6Of(g), { card } = this.view6Of(), { width: w, height: h } = shot;
     this.smalls ??= new Small6(card, {
       allow: () => (this.finals.size || this.six?.moves ? 0 : this.allow('small')), sent: this.sent6, unit: this.unit6, check: () => { if (!this.ok) throw Object.assign(new Error('The graphics card was lost'), { name: 'CardLost' }); },
       turn: async () => { await new Promise<void>((r) => setTimeout(r, 0)); this.tick++; },
     }, (k, p) => { const small = small6(); return new Galaxy6(card, k, p, { draft: small, whole: small }, this.soft, false); });
     try {
-      const { w, h, px } = await this.smalls.picture(plan6Key(g), plan, eyeOfShot(shot(by), plan.ly), look, { rays: by > 1 ? 1 : 4, over: !!o.over, alpha: !!o.alpha }, by), c = new OffscreenCanvas(w, h);
+      const px = await this.smalls.picture(plan6Key(g), plan, eyeOfShot(shot, plan.ly), look, { rays: 4, over: !!o.over, alpha: !!o.alpha }), c = new OffscreenCanvas(w, h);
       c.getContext('2d')!.putImageData(new ImageData(px, w, h), 0, 0); this.smallKept.set(key, c); if (this.smallKept.size > 60) this.smallKept.delete(this.smallKept.keys().next().value!);
       return c;
     } catch (e) { if (this.ok) console.warn('A small picture of a galaxy could not be made:', e); return null; }
@@ -2096,7 +2095,7 @@ export class GalaxyVolume {
   /** (D3014) A galaxy's face from above, as `face` gives it at once: that of a galaxy of look 6 is made first. */
   async faceSoon(g: GalaxySettings, look: GalaxyAppearance, size = FACE_SIZE): Promise<{ canvas: OffscreenCanvas; extent: number } | null> {
     if (!this.ok || !draws6(g)) return this.face(g, look, size);
-    const extent = pictureExtent(drawnModel(g)), canvas = await this.small6(g, { ...look, background: 0 }, (by) => faceShot(size * by, extent), { over: true }); return canvas && { canvas, extent };
+    const extent = pictureExtent(drawnModel(g)), canvas = await this.small6(g, { ...look, background: 0 }, faceShot(size, extent), { over: true }); return canvas && { canvas, extent };
   }
   /** (D3011) The working view of a galaxy of look 6: the card holds one galaxy's at a time, so today's looks' are let go of; while a final picture is made it shows its latest (D909). */
   private view6(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, now: number): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held?: boolean } | null {
@@ -2490,6 +2489,7 @@ export class GalaxyVolume {
    */
   quick(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number): OffscreenCanvas | null {
     if (!this.ok) return null;
+    if (draws6(g)) return this.thumb(g, look, view);
     const p = this.prepare(g, DETAIL.work.map, null);
     if (!p) return null;
     const shot = shotOf(view, k), qp = this.quickOwn;
@@ -2572,6 +2572,8 @@ export class GalaxyVolume {
    */
   still(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, samples = 24): OffscreenCanvas | null {
     if (!this.ok) return null;
+    // (D3014: a galaxy of look 6 is never drawn at once: what `thumbSoon` made, or the caller's flat picture.)
+    if (draws6(g)) return this.thumb(g, look, view, { over: true, alpha });
     const gl = this.gl;
     const p = this.prepare(g, DETAIL.work.map, null);
     if (!p) return null;
@@ -2747,7 +2749,7 @@ export class GalaxyVolume {
    * picture's own coordinates, so that the tiles meet without a seam, whatever pieces they are cut into. Rejects when
    * `signal` aborts it or the card is lost (an error named `CardLost`, D900). End it with `finalEnd`.
    */
-  async finalBegin(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; alpha?: boolean; background?: boolean; map?: number; signal?: AbortSignal; pause?: () => Promise<void>; smallSamples?: number; exposure?: number; grainSeed?: number; over?: boolean } = {}): Promise<FinalPass> {
+  async finalBegin(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; alpha?: boolean; background?: boolean; map?: number; signal?: AbortSignal; pause?: () => Promise<void>; smallSamples?: number; exposure?: number; grainSeed?: number; over?: boolean; /** (D3014) Told how far getting ready is (of 1), until the first tile can be drawn: look 6 makes its galaxy then. */ onReady?: (share: number) => void } = {}): Promise<FinalPass> {
     const alpha = !!o.alpha;
     const pause = o.pause ?? (() => new Promise<void>((r) => setTimeout(r, 0)));
     const check = (): void => {
@@ -2759,7 +2761,7 @@ export class GalaxyVolume {
     check();
     this.six?.rest();
     // (D3014) A galaxy of look 6 has its own way to its pictures, in these slices. (`over`: the picture is laid over the map's own sky.)
-    if (draws6(g) && !this.six?.failed(plan6Key(g))) return this.final6(g, look, shot, { rays: raysOf(o.samples ?? DETAIL.render.samples), over: !!o.over, alpha }, turn, check);
+    if (draws6(g) && !this.six?.failed(plan6Key(g))) return this.final6(g, look, shot, { rays: raysOf(o.samples ?? DETAIL.render.samples), over: !!o.over, alpha }, turn, check, o.onReady);
     const p = this.makePrepared(g, o.map ?? DETAIL.render.map, STAR_COUNT);
     if (!p) throw new Error('The graphics card could not hold the galaxy');
     const ss = this.small(shot);
@@ -2894,22 +2896,24 @@ export class GalaxyVolume {
    * with the picture so far as `into`, makes only the rest). Drawn a slice at a time, each sent once the card has done
    * the last. `smallSamples`: the samples of the small copy that sets its exposure and glow (fewer for the tests).
    */
-  async render(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; tile?: number; alpha?: boolean; background?: boolean; map?: number; signal?: AbortSignal; onTile?: (x: number, y: number, pixels: ImageData, progress: number) => void; onCanvas?: (c: OffscreenCanvas) => void; pause?: () => Promise<void>; done?: ReadonlySet<string>; into?: OffscreenCanvas; smallSamples?: number } = {}): Promise<{ canvas: OffscreenCanvas; exposure: number }> {
+  async render(g: GalaxySettings, look: GalaxyAppearance, shot: GalaxyShot, o: { samples?: number; tile?: number; alpha?: boolean; background?: boolean; map?: number; signal?: AbortSignal; onTile?: (x: number, y: number, pixels: ImageData, progress: number) => void; onCanvas?: (c: OffscreenCanvas) => void; pause?: () => Promise<void>; done?: ReadonlySet<string>; into?: OffscreenCanvas; smallSamples?: number; onReady?: (share: number) => void } = {}): Promise<{ canvas: OffscreenCanvas; exposure: number }> {
     const T = o.tile ?? 512;
     const pass = await this.finalBegin(g, look, shot, { ...o, over: true });
     try {
       const out = o.into && o.into.width === shot.width && o.into.height === shot.height ? o.into : new OffscreenCanvas(shot.width, shot.height);
       const ctx = out.getContext('2d')!;
       o.onCanvas?.(out);
-      const cols = Math.ceil(shot.width / T), rows = Math.ceil(shot.height / T), tiles = cols * rows;
-      let done = 0;
+      const cols = Math.ceil(shot.width / T), rows = Math.ceil(shot.height / T);
+      let done = 0, tiles = cols * rows;
       // (Tiles from the middle outward, so the part that matters most shows first.)
       const order: Array<[number, number]> = [];
       for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) order.push([i, j]);
       const mid = [(cols - 1) / 2, (rows - 1) / 2];
       order.sort((u, v) => Math.hypot(u[0] - mid[0], u[1] - mid[1]) - Math.hypot(v[0] - mid[0], v[1] - mid[1]));
-      for (const [i, j] of order) {
-        const x0 = i * T, y0 = j * T, w = Math.min(T, shot.width - x0), h = Math.min(T, shot.height - y0);
+      // (D3014: one of look 6 in the parts it is drawn in, whatever tiles are asked for: a part is worked out whole.)
+      const parts = pass instanceof Final6 ? pass.tiles : null;
+      if (parts) { const off = ([x, y, w, h]: readonly number[]): number => Math.hypot(x + w / 2 - shot.width / 2, y + h / 2 - shot.height / 2); parts.sort((a, b) => off(a) - off(b)); tiles = parts.length; }
+      for (const [x0, y0, w, h] of parts ?? order.map(([i, j]) => [i * T, j * T, Math.min(T, shot.width - i * T), Math.min(T, shot.height - j * T)])) {
         // (Made before the card was lost: kept as it is, D900.)
         if (o.done?.has(`${x0},${y0}`) && out === o.into) { done++; continue; }
         const img = new ImageData(await this.finalTile(pass, x0, y0, w, h), w, h);
