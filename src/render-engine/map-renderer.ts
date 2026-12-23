@@ -5062,7 +5062,8 @@ export class MapRenderer {
   private moveEnv(arr: Arrangement, engine: Engine, spaceId: string, layerId: string, clock: MoveClock, lookOf: (a: Assignment) => FrontLookOptions): MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions } {
     const lkey = `${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${clock.key}`;
     const env: MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions } = {
-      moves: this.movesFor(arr, engine, spaceId, layerId), clock, lookOf,
+      // (D9020: with `pacing` off no step is part of a run.)
+      moves: this.movesFor(arr, engine, spaceId, layerId), clock: this.pacing ? clock : { ...clock, flows: undefined }, lookOf,
       fieldOf: (m: Move, a: Assignment, spec: CompiledTransition, depth: number): FrontField | null => this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], depth),
       ...(this.layering ? { heldOf: (id: string) => this.layersKept.get(lkey)?.heldOf(id), asks: (id: string) => !!this.layersKept.get(lkey)?.asks(id) } : {}),
     };

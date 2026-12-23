@@ -50,7 +50,6 @@ import { ShowDialog } from './components/ShowDialog.tsx';
 import { SeaLevelDialog } from './components/SeaLevelDialog.tsx';
 import { SkyLookDialog } from './components/SkyLook.tsx';
 import { SolarRowDialog } from './components/SolarRow.tsx';
-import { BorderShiftsDialog } from './components/BorderShifts.tsx';
 import { DiaryDialog } from './panels/Diary.tsx';
 import { FindWindow } from './find/Find.tsx';
 import { EditPrompt, NewEventDialog, VersionsDialog, HealthDialog, DataSourcesDialog, OfflineNotice, ElsewhereNotice, AskDialog } from './components/Dialogs.tsx';
@@ -456,7 +455,6 @@ export function App() {
       {s.dialog === 'branches' && <BranchesDialog />}
       {s.dialog === 'sky-look' && <SkyLookDialog />}
       {s.dialog === 'solar-row' && <SolarRowDialog />}
-      {s.dialog === 'border-shifts' && <BorderShiftsDialog key={s.shiftsFor ?? ''} />}
       {s.dialog === 'merge' && <MergeDialog />}
       {s.dialog === 'give-regions' && <GiveRegionsDialog />}
       {s.dialog === 'zones' && <ZonesDialog />}

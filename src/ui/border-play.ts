@@ -88,6 +88,7 @@ export function playTransitions(_w: World, spaceId: string, at: Instant, rate: n
 interface Run {
   spaceId: string; segs: PlayStretch[]; only?: string;
   /** The date of the last picture while playing. */ last: Instant;
+  /** The player tells every date it goes to (`playGoes`): any other is one chosen by hand. */ told?: true;
   /** Seconds the clock has run on while the date stood. */ extra: number;
   /** Since Play stopped: when, the date it stopped on, and `extra` then. `at`, `on`: when the last picture was drawn, and how far the clock had run on; `most`: the longest it may. */
   stopped: { wall: number; t: Instant; extra: number; at: number; on: number; most: number } | null;
@@ -113,6 +114,8 @@ function playing(s: AppStore): number {
   return 0;
 }
 const DAY_MS = 86_400_000;
+/** Whether playing goes on to this date: the player's own; where it does not tell them, no farther than playing goes (half a second of it, or two days). */
+const goesOn = (r: Run, t: Instant, rate: number): boolean => compare(t, r.last) === 0 || (!r.told && compare(t, r.last) > 0 && diffMs(r.last, t) <= Math.max(2 * DAY_MS, 0.5 * rate * YEAR_MS));
 
 /**
  * For the map's picture now: the clock border moves are shown by, or null (the date viewed, as recorded). `seconds`
@@ -128,10 +131,8 @@ export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; s
   if (rate > 0 && !run?.only) {
     if (way === 'jump') { run = null; return { transitions: { ...playClock(s.spaceId, s.time, [{ t: s.time, rate }]), mode: 'instant', clockKey: 'jump' }, seconds: 0 }; }
     if (way !== 'all') { run = null; return null; }
-    // The same playing goes on: the date went forward by no more than playing does (half a second of it, or two days).
-    // The date set by hand, the loop back to the beginning, another map: playing begins anew from there.
-    const on = run && run.spaceId === s.spaceId && compare(s.time, run.last) >= 0
-      && (run.stopped ? compare(s.time, run.stopped.t) === 0 : diffMs(run.last, s.time) <= Math.max(2 * DAY_MS, 0.5 * rate * YEAR_MS));
+    // The same playing goes on. A date set by hand, the loop back to the beginning, another map: it begins anew from there.
+    const on = run && run.spaceId === s.spaceId && (run.stopped ? compare(s.time, run.stopped.t) === 0 : goesOn(run, s.time, rate));
     if (!run || !on) run = { spaceId: s.spaceId, segs: [{ t: s.time, rate }], last: s.time, extra: 0, stopped: null, idle: 0 };
     else {
       resumed(run);
@@ -147,7 +148,7 @@ export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; s
   if (!run.stopped) {
     // (Stopped by a date chosen by hand, on the time bar or anywhere: that date as recorded, nothing runs on.)
     const g = run.segs[run.segs.length - 1]!;
-    if (compare(s.time, run.last) < 0 || diffMs(run.last, s.time) > Math.max(2 * DAY_MS, 0.5 * g.rate * YEAR_MS)) { run = null; return null; }
+    if (!goesOn(run, s.time, g.rate)) { run = null; return null; }
     run.stopped = stoppedAt(s.time, run.extra, said.full || atEnd(s) ? RUN_ON_FULL : RUN_ON);
   }
   const wall = performance.now(), st = run.stopped, since = (wall - st.wall) / 1000;
@@ -188,6 +189,7 @@ export function playGoes(to: Instant): void {
   if (!run || run.only || run.spaceId !== store.spaceId || compare(to, run.last) < 0) return;
   resumed(run);
   run.last = to;
+  run.told = true;
 }
 /** Play pressed again while moves were still finishing: they carry on from where they are. */
 function resumed(r: Run): void {
@@ -209,6 +211,7 @@ export const wholeDay = (t: Instant): Instant => (t.ms > 0 ? instant(t.day + 1) 
 export function playAtEnd(t: Instant, loop: boolean): boolean {
   const w = store.world;
   if (!w || !mapPlaysMoves(w, store.spaceId)) return false;
+  if (run && !run.only && compare(t, run.last) > 0) run.last = t;
   if (!end || compare(end.t, t) !== 0) { end = { t, seen: 0 }; return loop; }
   if (!loop) return false;
   if (run) { end.seen = 0; return true; }

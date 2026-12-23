@@ -9,8 +9,7 @@ import { compare, fromStore, MS_PER_DAY, type Instant } from '../../core-time/in
 import { isBaseEvent, type EffectRow } from '../../world-model/schema.ts';
 import type { World } from '../../world-model/world.ts';
 import { PropGroup } from '../shell/Group.tsx';
-import { InlineDialog } from '../shell/DialogFrame.tsx';
-import { BorderShiftsDialog } from './BorderShifts.tsx';
+import { BorderShifts } from './BorderShifts.tsx';
 import { ChangeLength } from './RecordLength.tsx';
 import { RoutineTick, MoveNotes } from './ArrivalChoice.tsx';
 import { givesLand } from '../../domain/border-switches.ts';
@@ -165,7 +164,7 @@ export function setChangeAnimation(s: S, f: EffectRow, style: string): void {
 
 /** Whether a change can be given border shifts (D195): land that one country gains. */
 export function shiftable(f: EffectRow): boolean {
-  if (f.kind !== 'assign') return false;
+  if (!givesLand(f)) return false;
   const sets = parseJSON<Resolution>(f.resolution, { set: [] }).set;
   return sets.length === 1 && !!sets[0][1];
 }
@@ -253,9 +252,7 @@ export function ChangePanel({ id }: { id: string }) {
       {animatable && shiftable(f) && (
         <PropGroup id="change:shifts" title="Border shifts" folded>
           {made && <div className="muted" data-testid="change-shifts">Border shifts: {cmd.generatedShifts(w, f.id).length} generated, every {made.every.n === 1 ? made.every.unit : `${made.every.n} ${made.every.unit}s`}</div>}
-          {s.dialog === 'border-shifts' && s.shiftsFor === f.id
-            ? <p className="muted">Open in its own window.</p>
-            : <InlineDialog.Provider value={true}><BorderShiftsDialog key={f.id} effectId={f.id} /></InlineDialog.Provider>}
+          <BorderShifts key={f.id} effectId={f.id} />
         </PropGroup>
       )}
     </div>

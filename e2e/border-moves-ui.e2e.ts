@@ -477,10 +477,12 @@ async function byHand(): Promise<void> {
     await stand(1950, 3, 1);
     await playButton.click();
     await page.waitForFunction((id) => (window as any).__mapmaker.store.renderer.lastMoves.some((x: any) => x.effectId === id && x.progress > 0.15), plain[0]);
-    const going = watch(1200);
-    await speed(1 / 12);
+    // (Chosen as the user does, in the list beside Play.)
+    const going = watch(1800);
+    await page.getByTestId('history-speed').selectOption(String(1 / 12));
     const seen = await going;
     assert.ok(await playing(), 'it plays on');
+    assert.ok(Math.abs(await page.evaluate(() => (window as any).__mapmaker.store.historyPlay.yearsPerSecond) - 1 / 12) < 1e-6, 'at a month a second');
     const ps = steady(seen, plain[0], 'the speed changed');
     assert.ok(ps.length >= 5 && ps[ps.length - 1] > ps[0], 'and the move goes on');
     await playButton.click();
@@ -495,6 +497,13 @@ async function byHand(): Promise<void> {
     await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; s.set({ historyPlay: { ...s.historyPlay, on: false } }); s.setTime(m.bench.gregorian.fromCivil({ year: 1951, month: 3, day: 1 }), true); });
     await page.waitForTimeout(400);
     assert.deepEqual(await underWay(), [], 'nothing is under way on a date chosen by hand');
+    // (D9022) One only a few days on is chosen by hand as well: it was taken for playing on, and the borders ran on.
+    await stand(1950, 3, 1);
+    await playButton.click();
+    await page.waitForFunction((id) => (window as any).__mapmaker.store.renderer.lastMoves.some((x: any) => x.effectId === id && x.progress > 0.15), plain[0]);
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, on: false } }); s.setTime({ day: s.time.day + 20, ms: 0 }, true); });
+    await page.waitForTimeout(120);
+    assert.deepEqual(await underWay(), [], 'nor on one a few days on');
   });
 
   await h.step('The end of the history: Play stops by itself, the last change is still seen moving, then rest', async () => {

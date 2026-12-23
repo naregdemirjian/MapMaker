@@ -109,7 +109,6 @@ export type Mode = 'world' | 'present';
 export type DialogName =
   | 'add-cities'
   | 'add-countries'
-  | 'border-shifts'
   | 'branches'
   | 'calendar'
   | 'data-export'
@@ -884,8 +883,6 @@ export class AppStore {
   pickOrigin: string | null = null;
   /** (D9005, border moves) The border under the pointer in History (its change), and the box open at a border clicked. See border-move-ui.ts. */
   borderMove: { hover: string | null; box: { ids: string[]; x: number; y: number; at?: [number, number]; face?: number } | null } = { hover: null, box: null };
-  /** The change whose border shifts are being generated (D195: the dialog is open on it). */
-  shiftsFor: string | null = null;
   /** A callout (D107) whose place is chosen by the next click on the shot's preview: its overlay id. */
   pickCallout: string | null = null;
   /** What each change recorded into an event does: at once, or spreading for how long, and how (D86; kept on this computer). */

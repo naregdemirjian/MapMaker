@@ -495,8 +495,9 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       // (D9020) So it does in a step of a run drawn by hand, up to the land its loser keeps and the next step's, where that takes the land more evenly.
       const shifts = !!env.heldOf && engine.oneOfShifts(a.effectId), ahead = new Set<number>();
       let run = false;
+      const fronted = (x: Assignment | null): Assignment | null => (x && clock.specOf(x)?.style === 'border' ? x : null); // (one that fades in has no line to go on from)
       if (env.heldOf && !shifts && clock.flows) for (const m of party) {
-        const next = engine.stepAfter(spaceId, layerId, m.a), prev = engine.stepBefore(spaceId, layerId, m.a);
+        const next = fronted(engine.stepAfter(spaceId, layerId, m.a)), prev = fronted(engine.stepBefore(spaceId, layerId, m.a));
         if (next && clock.flows(m.a, next)) { run = true; for (const f of engine.landOf(spaceId, layerId, next)) ahead.add(f); }
         else if (prev && clock.flows(prev, m.a)) run = true;
       }
