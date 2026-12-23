@@ -20,7 +20,11 @@ P_ = {k: stars8.shown(*v) for k, v in stars8.POP.items()}
 # over as photographers do; shown by the same rule as the stars (a half power); a little of its stars' own light comes with it. Thin gas glows redder.
 HIIB = np.array([1.0, 0.53, 0.56], np.float32); HIIA = np.array([1.0, 0.45, 0.49], np.float32)
 if stars8.SAT == 1.0: HIIB = np.array([1.0, 0.28, 0.31], np.float32); HIIA = np.array([1.0, 0.21, 0.23], np.float32)          # true colours (tone9): the lines' own ratio, a little of the stars' light with it
-GAINS = dict(stars=2.4, hii=2.2); PINK = 0.15
+GAINS = dict(stars=2.4, hii=2.2)
+# The camera takes hydrogen's red line through a narrow filter of its own and lays it into the red, as Hubble's press pictures do: with it M51, M83, NGC 1300 and NGC 2841 are pink over
+# 2.2, 1.3, 0.6 and 0.4 % of their discs, without it M101, M81's like and others over 0.0 to 0.15 %. LINE: Suns of red light for one Sun of stars born a year (Kennicutt 1998, nitrogen's line beside
+# it) through a filter 121 A wide (Hubble's present one). SEEN: what is not hidden (one magnitude). THIN: the share (six parts in ten) that comes not from knots but from thin gas along the arms: over blue starlight it is lavender.
+LINE = 1.26e41 * 1.4 / 121 / 4.3e29; SEEN = 0.40; THIN = 0.6; THIN_L = (0.25, 0.75); THIN_H = 0.12; THIN_FULL = 0.5
 CAM8 = dict(wb=(1.0, 1.0, 1.0), toe=0.45, hl=0.75, psf=0.45, knee=0.6, ex=0.0, arms=1.27, hold=0.33, hold_b0=2.0, hold_rad=60, pure=(0.35, 0.2), vivid=-1.0)          # ex=0: the camera sets itself, so that the arms' broad light comes to `arms`; vivid: how much more strongly than the broad light single stars show their own colours (-1: by how near the eye is)
 A = dict(lat=28.0, lon=-60.0, zoom=0.0, tx=0.0, ty=0.0, tz=0.0, half=0.0, N=2048, layers=0, fine=1.0, W=1916, H=1118, crop=None, dist=15.0)
 F8 = dict(old_deep=-2.6, mid_deep=-2.6, v_deep=-2.0, deeper=0.0, w_old=1.0, w_mid=1.0, w_young=2.2, young_out=(19.5, 8.0), scat=0.5, scat_L=(0.03, 0.11), scat_ref=1.0)          # scat: the share of the young stars' light that dust near them throws about: a glow round them, as far as scat_L (kpc), most where gas is
@@ -64,7 +68,7 @@ def lifted(vol, x, y, z):
 
 
 @nb.njit(parallel=True, fastmath=True)
-def march8(W, H, cam, zw, old2d, mid2d, midh, dust, hii, wisp, dustf, hiif, fmid, on, box, haze, stream, hcol, scol, P, oldcol, oldout, bulgecol, hiia, hiib, KAP, ko, km, kh, ky, fine):
+def march8(W, H, cam, zw, old2d, mid2d, midh, dust, hii, wisp, dustf, hiif, fmid, on, box, haze, stream, thin, thinh, hcol, scol, P, oldcol, oldout, bulgecol, hiia, hiib, KAP, ko, km, kh, ky, fine):
     out = np.zeros((H, W, 4, 3), np.float32); ext = 20.0
     hzo, Ln, rn, r0, r1 = P; F = cam[12]; q = 0.75; s0 = min(max(0.0008, 0.35 * cam[13]), 0.003)
     for j in nb.prange(H):
@@ -109,6 +113,8 @@ def march8(W, H, cam, zw, old2d, mid2d, midh, dust, hii, wisp, dustf, hiif, fmid
                 if abs(zl) < 0.36 and R2 < ext * ext:                 # the haze of stars of 0.3 to 1 billion years, 90 pc thick; the young stars too faint to part, 35 pc (at 60 every cluster's rest stood up as a hair)
                     n = bil(haze, x, y, ext) * math.exp(-0.5 * (zl / 0.09) ** 2) / 0.2256; b2 = 2.4 * ky * bil(stream, x, y, ext) * math.exp(-0.5 * (zl / 0.035) ** 2) / 0.08773
                     N0 += w0 * (kh[0] * n * hcol[0] + b2 * scol[0]); N1 += w1 * (kh[1] * n * hcol[1] + b2 * scol[1]); N2 += w2 * (kh[2] * n * hcol[2] + b2 * scol[2])
+                if abs(zl) < 4 * thinh and R2 < ext * ext:            # hydrogen's thin glow along the arms
+                    n = bil(thin, x, y, ext) * math.exp(-0.5 * (zl / thinh) ** 2) / (2.5066 * thinh); M0 += w0 * n * hiia[0]; M1 += w1 * n * hiia[1]; M2 += w2 * n * hiia[2]
                 if g > 0:                      # thin glow rose, dense glow salmon
                     f = g / (g + 25.0)
                     M0 += w0 * g * (hiia[0] * (1 - f) + hiib[0] * f); M1 += w1 * g * (hiia[1] * (1 - f) + hiib[1] * f); M2 += w2 * g * (hiia[2] * (1 - f) + hiib[2] * f)
@@ -212,7 +218,7 @@ def expose(G, cam, W, H, log=lambda *a: None, fine=1.0, keep=None):
     else: S = keep[deep] if deep in keep else keep.setdefault(deep, stars(G, K, deep))
     pops, left, rest = S; log('stars: old %d body %d mid %d young %d, down to %.1f %.1f %.1f; %.0f s' % (*[pops[k][0]['x'].size for k in ('old', 'body', 'mid', 'young')], *deep, time.time() - t)); t = time.time()
     rn = K['heart_len']; P = np.array([d['hz_old'], K['heart_lum'] / 1e6 * d['bulge'] / 0.12 / (8 * math.pi * rn ** 3 * 0.75), rn, 0.3 * d['hR'], 3.3 * d['hR']], np.float64)          # the heart: so many Suns, in an egg-shaped exponential
-    m = march8(W, H, cam, zw, G['old2d'], G['mid2d'], G['midh'], dw, hw, wi, df, hf, fm, on, b, G['haze'], rest, P_['mid'], P_['young'], P, P_['old_in'], P_['old_out'], P_['bulge'], HIIA, HIIB, KAP8, *left, 1.0, fine); log('march %.0f s' % (time.time() - t)); t = time.time()
+    m = march8(W, H, cam, zw, G['old2d'], G['mid2d'], G['midh'], dw, hw, wi, df, hf, fm, on, b, G['haze'], rest, (G['thin'] / np.float32(max(G['pink_k'], 1e-9))) if 'thin' in G else np.zeros((4, 4), np.float32), THIN_H / K.get('unit', 1.0), P_['mid'], P_['young'], P, P_['old_in'], P_['old_out'], P_['bulge'], HIIA, HIIB, KAP8, *left, 1.0, fine); log('march %.0f s' % (time.time() - t)); t = time.time()
     L = dict(old=m[:, :, 0] / np.float32(SB), young=m[:, :, 1], pink=m[:, :, 2] * (G['pink_k'] if 'pink_k' in G else GAINS['hii']), through=m[:, :, 3], pc=pc)
     for k, (s, warp) in pops.items():
         n = s['x'].size; us, vs, wt = (np.empty(n, np.float32) for _ in range(3)); att = np.zeros((n, 3), np.float32); project(W, H, cam, zw, s['x'], s['y'], s['z'], dw, wi, df, fm, on, b, KAP8, warp, us, vs, wt, att, min(fine, 1.0))
@@ -236,9 +242,13 @@ def develop(L, cam, c, seed, front=True, only=None):
 
 def pink_law(G):
     """The pink's strength by law, for every kind of galaxy: for one sun's worth of stars born a year hydrogen's red line gives 1.26e41 erg a second (Kennicutt 1998),
-    nitrogen's beside it four tenths more; laid on as strongly as through a filter 300 A wide it is 1.4e9 Suns. PINK: the share seen (half is spread thin through the disc, most of the rest hidden in its own clouds)."""
+    nitrogen's beside it four tenths more. Half of what is seen comes from the knots, half from thin gas as far as their light reaches (THIN_L, kpc), most where gas is."""
     K = G['K']; u = K.get('unit', 1.0); C = G['C']; h = G['hii']; NZ, N, _ = h.shape; ws = make8.slices(NZ)[1] if 'dbox' in G else np.full(NZ, 2 * glx.ZH / NZ); cell = 2000.0 * (G['dbox'][2] if 'dbox' in G else 20.0) / N * u; ro, rf = K.get('young_out', F8['young_out']); w = make7.sm((ro - np.hypot(C['x'], C['y'])) / rf) * K.get('w_young', F8['w_young'])
-    born = float((C['mass'] * w)[C['age'] < 10].sum() * stars8.MSUN / 1e7); have = sum(float(h[l].sum(dtype=np.float64)) * ws[l] for l in range(NZ)) * SB * cell ** 2; G['pink_k'] = PINK * 1.37e9 * born / max(have, 1e-9); return born
+    born = float((C['mass'] * w)[C['age'] < 10].sum() * stars8.MSUN / 1e7); have = sum(float(h[l].sum(dtype=np.float64)) * ws[l] for l in range(NZ)) * SB * cell ** 2; light = LINE * SEEN * born; G['pink_k'] = (1 - THIN) * light / max(have, 1e-9)
+    if 'dbox' in G and (G['dbox'][2] < 20 or 'dust0' not in G): return born
+    n = 2; M = N // n; c = 40.0 / M; few = lambda v: sum(v[l].astype(np.float32) * np.float32(ws[l]) for l in range(NZ)).reshape(M, n, M, n).mean((1, 3)); q = few(h); s = few(G['dust']); q = sum(ndi.gaussian_filter(q, l / u / c) for l in THIN_L) / len(THIN_L)          # the light that reaches a place
+    on = q > np.percentile(q, 85); q = q / (q + THIN_FULL * np.median(q[on])) * s / (s + np.median(s[on]));          # thin gas takes up only so much of it, and glows where there is gas: along the arms, in the gas's own threads
+    G['thin'] = (q * (THIN * light / (max(float(q.sum()), 1e-9) * SB * (1000.0 * c * u) ** 2))).astype(np.float32); return born
 
 
 def whole(G, N=3072):

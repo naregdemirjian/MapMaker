@@ -20,6 +20,10 @@ F9 = dict(rim_rag=0.10, npts=1000, nold=1000, gen_pts=1000, grain=0,
 # Three judges of four kinds all said it: loose scraps on an airbrushed disc, where photographs have ONE net of fine threads over everything. The cause was the winding
 # (5 times: it combed the net into strands) and the smooth share (60 to 70 % of the gas outside the arms). Now every size of flow squeezes alike, hardly wound, and nearly all gas is in the net.
 F9.update(fl_strain=1.0, fl_wand=1.3, wave=(0.5, 0.12, 0.04), fl_slope=0.0, fl_max=0.9, fl_most=0.9, fl_width=0.02, fl_wind=3.0, fl_warm=0.15, fl_warm_in=0.25, fl_warm_out=0.2, thread_near=1.3, wing=(0.3, 0.020), web_pow=0.6, web_over=0.30, pk_ball=0.3, complexes=0.8)
+# With the net the gas can stand between the arms and within the bar's reach again (round 6 had twice as much there, as smooth veils); knots without a halo of their own: the thin glow is laid by law (cam8.pink_law)
+F9.update(floor=0.75, bay_gas=0.45, fl_warm_in=0.4, pk_halo=0.0, pk_reach=0.0075, pk_rag=0.6, pk_cap=4.0)
+# the bar's two lanes as heavy as real ones (20 to 40 Suns a square parsec; they had held 3 to 10); the arms' lanes no longer drawn to a line one cell wide, which broke into beads
+F9.update(bar_gas=16.0, bar_lane=0.17, bar_even=0.8, bar_pull=0.6, lane_c=(0.85, 0.55))
 WZ = 0.96; WN = 48; WM = 1024                         # the lifted gas's own box: 0.96 kpc to each side in 48 slices, cells of 39 pc
 _dust7 = make7.dust7
 
