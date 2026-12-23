@@ -40,3 +40,14 @@ if what == 'stars':          # by statistics: the light in each colour, the grai
         L = lambda q: ndi.gaussian_filter(q.mean(2), 16)[8::16, 8::16]; p, q = L(a), L(b); m = q > 0.05 * q.max(); print('       broad light, cell by cell: mean %.3f, scatter %.3f' % ((p[m] / q[m]).mean(), (p[m] / q[m]).std()))
     lin = kit('old') + kit('young') + kit('pink'); z = kit('sky'); a, b = (tone9.develop((lin + q + z).astype(f), np.zeros_like(z), M['seed'], {}, V['level']) for q in (ms, ks)); x, y, w = [int(q) for q in (sys.argv[5] if len(sys.argv) > 5 else '700,500,460').split(',')]; h = w * 3 // 4
     c = lambda im: Image.fromarray(im[y:y + h, x:x + w]).resize((2 * w, 2 * h), Image.NEAREST); sheet([[('the app\'s stars, the rest the kit\'s (twice as large)', c(a)), ('the kit\'s', c(b))]], 'cmp-stars-%s.jpg' % view); Image.fromarray(a).save(D + 'cmp-stars-%s-app.png' % view); Image.fromarray(b).save(D + 'cmp-stars-%s-kit.png' % view)
+
+if what == 'glow':
+    from scipy import ndimage as ndi
+    b = kit('glow'); rest = kit('old') + kit('young') + kit('thin'); pts = sum(kit(q) for q in ('old_p', 'body_p', 'mid_p', 'young_p', 'bound_p')) + kit('sky'); tags = [t if t != '-' else '' for t in (sys.argv[4].split(',') if len(sys.argv) > 4 else ['-'])]; x, y, w = [int(q) for q in (sys.argv[5] if len(sys.argv) > 5 else '700,500,460').split(',')]; h = w * 3 // 4; im = []
+    c = lambda q: Image.fromarray(q[y:y + h, x:x + w]).resize((2 * w, 2 * h), Image.NEAREST); on = ndi.gaussian_filter(b.mean(2), 6) > 0.003
+    B = shown(rest + b, pts)
+    for t in tags:
+        a = mine('glow' + t); print('%-6s light against the kit: red %.4f green %.4f blue %.4f; the measure %.4f' % (t, *(a[..., :3].sum((0, 1)) / b.sum((0, 1))), a[..., 3].sum() / b.mean(2).sum())); a = a[..., :3]
+        g = lambda q: [float(np.std((ndi.gaussian_filter(q, u) - ndi.gaussian_filter(q, v))[on])) for u, v in ((0, 1), (1, 2), (2, 4), (4, 8))]; print('       grain at 1, 2, 4, 8 pixels, against the kit:', ' '.join('%.3f' % (p / q) for p, q in zip(g(a.mean(2)), g(b.mean(2))))); k = [ndi.gaussian_filter(q.mean(2), 1.5)[on] for q in (a, b)]; print('       alike, seen a little softly: %.3f' % np.corrcoef(*k)[0, 1])
+        A = shown(rest + a, pts); print('      ', of255(A, B, on)); im.append(('the app\'s clouds %s, the rest the kit\'s (twice as large)' % t, c(A))); Image.fromarray(A).save(D + 'cmp-glow-%s%s-app.png' % (view, t))
+    Image.fromarray(B).save(D + 'cmp-glow-%s-kit.png' % view); sheet([im + [('the kit\'s', c(B))]], 'cmp-glow-%s.jpg' % view)

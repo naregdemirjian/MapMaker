@@ -42,8 +42,8 @@ async function square(name: string, side: number, format: number, by: number[] |
 }
 /** The kit's clusters on the card: their list and their second picture. */
 async function clusters(M: any): Promise<PHOTO.Held6['young']> {
-  const c = await bin('clusters.bin'), n = M.clusters, wide = 1024, high = Math.ceil(n / wide), list = new Float32Array(wide * high * 4), keys = new Uint32Array(wide * high * 2), age = new Float32Array(keys.buffer);
-  for (let i = 0; i < n; i++) { list.set([c[i * 5], c[i * 5 + 1], c[i * 5 + 2], c[i * 5 + 3]], i * 4); age[i * 2] = c[i * 5 + 4]; keys[i * 2 + 1] = i; }
+  const c = await bin('clusters.bin'), z0 = M.risen ? null : await bin('clusters-z0.bin'), n = M.clusters, wide = 1024, high = Math.ceil(n / wide), list = new Float32Array(wide * high * 4), keys = new Uint32Array(wide * high * 2), age = new Float32Array(keys.buffer);
+  for (let i = 0; i < n; i++) { list.set([c[i * 5], c[i * 5 + 1], z0 ? z0[i] : c[i * 5 + 2], c[i * 5 + 3]], i * 4); age[i * 2] = c[i * 5 + 4]; keys[i * 2 + 1] = i; }
   return { list: card.pic(wide, high, gl.RGBA32F, false, list), keys: card.pic(wide, high, gl.RG32UI, false, keys), n, wide };
 }
 /** The kit's galaxy on the card, as the app will hold it. `near`: a close view's finer piece with it. */
@@ -52,7 +52,7 @@ async function galaxy(view: string): Promise<{ held: PHOTO.Held6; M: any; V: any
   const thick = await bin('lifted.bin'), deep = thick.length / 1024 / 1024, lifted = card.pic(1024, 1024, gl.R16F, true, null, deep);
   gl.bindTexture(gl.TEXTURE_3D, lifted.tex); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, 1024, 1024, deep, gl.RED, gl.FLOAT, thick);
   const held: PHOTO.Held6 = {
-    gas: await square('gas.bin', 3072, gl.RGBA16F, long), light: await square('light.bin', 1536, gl.RGBA16F, [1, 1, ly, 1]), haze: await square(`haze-${V.haze}.bin`, 1536, gl.RGBA16F), clouds: await square('clouds.bin', 768, gl.R16F), lifted,
+    gas: await square('gas.bin', 3072, gl.RGBA16F, long), light: await square('light.bin', 1536, gl.RGBA16F, [1, 1, ly, 1]), haze: await square(`haze-${V.haze}.bin`, 1536, gl.RGBA16F), clouds: await square('clouds.bin', 768, gl.R16F, [ly, ly, ly, ly]), lifted,
     near: V.box ? { gas: await square(`${view}-gas.bin`, 2048, gl.RGBA16F, long), wide: await square(`${view}-warm.bin`, 512, gl.RGBA16F, long), box: V.box } : null,
     young: await clusters(M),
     facts: { young: [...M.young_out, M.w_young] as any, thrown: M.scat, ly, unit: M.unit, lot: M.seed, oldDeep: M.hz_old, length: M.hR, heart: M.heart, warp: M.warp, thinDeep: M.thin_h, glow: M.glow_suns },
