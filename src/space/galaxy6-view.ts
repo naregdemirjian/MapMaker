@@ -7,6 +7,7 @@
 // (galaxy6-view-eye.ts, `follows`), passing softly into the next.
 import { type Card6, doJobs, guessMakeCosts, type MakeJob, type MakeKind, type MakePart, type Pic } from './galaxy6-card.ts';
 import { type Born6, type Fine6, liftedMap, liftJobs, makePrograms } from './galaxy6-make.ts';
+import { along } from './galaxy6-light.ts';
 import { Making6 } from './galaxy6-making.ts';
 import { deepIn, type Deep6, emptyJob, type Eye6, Glow6, guessPhotoCosts, type Held6, heldOf, leftOf, type Left6, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, showsLifted, Stars6 } from './galaxy6-photo.ts';
 import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
@@ -15,7 +16,7 @@ import { FROM_AFAR, youngShare } from './galaxy6-photo-stars.ts';
 import { curveOf, DEVELOP, Tone6, tonePrograms } from './galaxy6-photo-tone.ts';
 import type { Plan6 } from './galaxy6-plan.ts';
 import { RADIUS } from './galaxy6-settings.ts';
-import { above, exposureAt, eyeAt, eyeKey, eyeMoved, eyeOf, follows, measured, METERED, type Meter6, spreadOf, within } from './galaxy6-view-eye.ts';
+import { above, exposureAt, eyeAt, eyeKey, eyeMoved, eyeOf, follows, measured, METERED, type Meter6, shownIn } from './galaxy6-view-eye.ts';
 import { COARSER_FS, GROWN_FS, SAME_FS, SHOW_FS } from './galaxy6-view-glsl.ts';
 import type { On6 } from './galaxy6-view-on.ts';
 import { askGround, birthsWork, type Kept6 } from './galaxy6-view-work.ts';
@@ -56,11 +57,17 @@ interface Quick6 { scale: number; by: number; fewer: number }
 const QUICK: readonly Quick6[] = [{ scale: 1, by: 2, fewer: 0 }, { scale: 1, by: 3, fewer: 0.5 }, { scale: 0.75, by: 2, fewer: 1 }, { scale: 0.5, by: 2, fewer: 1.5 }];
 /**
  * A moving picture is to take no longer than this on a card (ms), in slices so short that the page keeps its 60 frames a
- * second: the last picture follows the view meanwhile. (Without a card the page is slower than that anyway.) Its stars on
- * the first of these ways, and what the developing costs a pixel (in the card's units of `tone`).
+ * second: the last picture follows the view meanwhile. (Without a card the page is slower than that anyway.) What the
+ * developing costs a pixel (in the card's units of `tone`).
  */
-const QUICK_MS = 28, MOVING_SLICE = 14, QUICK_STARS = 1.2e6, TONE_UNITS = 32;
+const QUICK_MS = 28, MOVING_SLICE = 14, TONE_UNITS = 32;
+/** About how many stars a moving picture draws on the first of these ways, by the zoom (counted on the Milky Way). */
+const QUICK_STARS = [[0.5, 1.5, 2.5], [0.4e6, 1.1e6, 3e6]] as const;
+/** The stars of a moving view are counted for one so many times as wide and high: they serve until it has moved beyond that. */
+const ROOM = 1.25;
 
+/** How much nearer than a first view one is (in steps of the zoom). */
+const nearer = (e: Eye6): number => Math.log2(RADIUS / (0.46 * FIRST_HIGH) / perPixel(e));
 const once = (draw: () => void): PhotoJob => ({ kind: 'count', units: 1, step: 1, weight: 1, draw });
 /** Begins the programs these jobs ask for, all at once: a card makes several ready beside one another. */
 const begun = <J extends Pick<MakeJob, 'ready'>>(jobs: J[]): J[] => { for (const j of jobs) j.ready?.(); return jobs; };
@@ -68,8 +75,8 @@ const begun = <J extends Pick<MakeJob, 'ready'>>(jobs: J[]): J[] => { for (const
 /** What the processor has made of a galaxy, kept for a card that is lost and comes back (and for its close pieces): the finished one's; the draft's until then. */
 let saved: { key: string; ground?: Kept6; births?: Born6; draftBirths?: Born6; draftGround?: Kept6 } | null = null;
 
-/** Stars and pink clouds counted for a view, or for all views in a part of the galaxy (`at`, null: all of it), so faint (`deep`). */
-interface Sets6 { stars: Stars6; glow: Glow6; at: readonly [number, number, number] | null; deep: string }
+/** Stars and pink clouds counted for a view (`at`: a moving view's, and all that lie in it), so faint (`deep`). */
+interface Sets6 { stars: Stars6; glow: Glow6; at: Eye6 | null; deep: string }
 
 /** A galaxy on the card, got ready for its pictures. */
 class Ready6 {
@@ -101,7 +108,7 @@ class Ready6 {
     const smooth = { ...leftOf({ old: 9, aged: 9, young: h.faintest }, 0, h.facts.thrown) };
     return begun([
       ...this.coarse.map((c, i) => card.pass<PhotoKind>('count', c.gas, WHOLE_VS, COARSER_FS, () => ({ u_from: i ? this.coarse[i - 1].gas : h.gas }), 5)),
-      ...few.count(glow, above(null)),
+      ...few.count(glow, above()),
       ...METERED.flatMap((lat, i) => {
         const e = longLens(lat, -60, 0, w, high);
         return [
@@ -267,8 +274,8 @@ export class View6 {
 
   /** The finest way of making the moving pictures that keeps up on this card, by what each kind of work has cost. */
   private pace(e: Eye6): Quick6 {
-    const u = this.host.unit, n = e.width * e.height;
-    return QUICK.find((q) => n * q.scale ** 2 * (u('rays') / q.by ** 2 + TONE_UNITS * u('tone')) + QUICK_STARS * 4 ** -q.fewer * u('stars') + u('sky') < QUICK_MS) ?? QUICK[QUICK.length - 1];
+    const u = this.host.unit, n = e.width * e.height, stars = along(nearer(e), ...QUICK_STARS);
+    return QUICK.find((q) => n * q.scale ** 2 * (u('rays') / q.by ** 2 + TONE_UNITS * u('tone')) + stars * 4 ** -q.fewer * u('stars') + u('sky') < QUICK_MS) ?? QUICK[QUICK.length - 1];
   }
   private settled(now: number): boolean { const g = this.galaxy, w = this.wish; return !!g && g.whole && !g.next && !!w && !this.job && this.is?.key === w.key && this.is.samples >= SAMPLES.length && this.is.tone === w.tone && this.is.of === g.now && now - this.since >= this.lasts; }
 
@@ -345,15 +352,15 @@ export class View6 {
   }
   /** How faint a moving view's stars are drawn: some sixth of those at rest, always the brightest; more of them the nearer, in steps, as fewer lie in the picture. */
   private fewDeep(r: Ready6, e: Eye6): Deep6 {
-    const pc = 1000 * r.h.facts.unit * perPixel(e), z = Math.floor(2 * (Math.log2((1000 * r.h.facts.unit * RADIUS) / (0.46 * FIRST_HIGH) / pc) + 1e-6)) / 2 - this.quick.fewer, d = deepIn(r.h, e);
+    const z = Math.floor(2 * (nearer(e) + 1e-6)) / 2 - this.quick.fewer, d = deepIn(r.h, e);
     // (never fainter than from afar: at rest the bright places leave out no star above that)
     return { old: Math.min(d.old, FROM_AFAR, -3.75 + 0.7 * z), aged: Math.min(d.aged, FROM_AFAR, -3.75 + 0.7 * z), young: Math.min(d.young, -4 + 1.5 * z) };
   }
   /** A moving view's picture: fewer rays through coarser gas, the brightest stars, everything else in the haze. */
   private quickJob(r: Ready6, w: Wish6, full?: number): Job6 {
     const card = this.card, q = this.quick, sky = full ?? 1 / (1 + this.slides / BLURS), lifted = showsLifted(w.eye) && !!r.h.lifted, e = eyeAt(w.eye, q.scale), f = this.frame(e.width, e.height), few = f.few(q.by), small: Eye6 = { ...e, width: few.light.w, height: few.light.h, focal: e.focal / q.by }, d = this.fewDeep(r, w.eye), h = r.gasFor(q.by * perPixel(e)), glow = r.coarse[0] ?? r.h;
-    const at = spreadOf(e), deep = [d.old, d.aged, d.young].join(','), counts: PhotoJob[] = [], set = r.moving;
-    if (set.deep !== deep || !within(at, set.at)) { const wide = spreadOf(e, 1.8), eye = above(wide); counts.push(once(() => { set.deep = ''; }), ...set.stars.count(r.h, eye, d), ...set.glow.count(glow, eye), once(() => { set.at = wide; set.deep = deep; })); }
+    const deep = [d.old, d.aged, d.young].join(','), counts: PhotoJob[] = [], set = r.moving;
+    if (set.deep !== deep || !set.at || !shownIn(e, set.at)) { const wide: Eye6 = { ...e, width: ROOM * e.width, height: ROOM * e.height }; counts.push(once(() => { set.deep = ''; }), ...set.stars.count(r.h, wide, d), ...set.glow.count(glow, wide), once(() => { set.at = wide; set.deep = deep; })); }
     const grown = (from: Pic, into: Pic): PhotoJob => card.pass<PhotoKind>('tone', into, WHOLE_VS, GROWN_FS, () => ({ u_from: from, u_size: [f.w, f.h], u_by: q.by }), 1.5);
     return this.jobOf('quick', w, [
       ...counts, once(() => { f.holds = ''; }), raysJob(card, h, small, w.look, this.leftFew(r.h, d, w.look.stars), few, { lifted }), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), emptyJob(card, f.heaven),

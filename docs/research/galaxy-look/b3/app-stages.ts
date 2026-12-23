@@ -148,3 +148,62 @@ export async function slow(h: Harness, on = 'tiny', lat = '0', seconds = '10'): 
   for (let i = 0; i < Number(seconds) * 2; i++) { const s = await state(h), sl = await h.page.evaluate(() => (window as any).__mapmaker.galaxySlices().times.slice(-8).map(Math.round)); console.log((i / 2).toFixed(1), s.job, JSON.stringify(s.costs), JSON.stringify(sl)); await h.page.waitForTimeout(500); }
   console.log(`while it turns: ${frames(await stand(h))}`); await shot(h, 'slow');
 }
+/** What the hand does on such a map: a click on a star system, a drag, the wheel; then Plan's frame. */
+export async function hand(h: Harness, on = 'tiny'): Promise<void> {
+  const { page } = h, sel = (): Promise<string> => page.evaluate(() => JSON.stringify((window as any).__mapmaker.store.selection)), cam = (): Promise<Any> => page.evaluate(() => ({ ...(window as any).__mapmaker.store.camera }));
+  await on6(h, on); await openGalaxy(h); await done(h, 'done', 400);
+  // (a star system with no other within 25 px)
+  const find = (): Promise<Any> => page.evaluate(() => { const m = (window as any).__mapmaker, at: Any[] = []; for (let i = 1; i < 700; i++) { const p = m.starToPage(i); if (p) at.push([i, ...p]); } return at.find((a) => a[0] > 60 && a[1] > 700 && a[1] < 1200 && at.every((b) => b === a || Math.hypot(a[1] - b[1], a[2] - b[2]) > 25)) ?? at[0]; });
+  const s = await find(); await page.mouse.click(s[1], s[2]); await page.waitForTimeout(300); console.log('clicked star', s[0], 'chosen', await sel()); await shot(h, 'a-chosen');
+  const c0 = await cam(), [mx, my] = await page.evaluate(() => (window as any).__mapmaker.spaceMiddle());
+  await page.mouse.move(mx + 150, my + 260); await page.mouse.down(); for (let i = 1; i <= 24; i++) { await page.mouse.move(mx + 150 - 8 * i, my + 260 + 2 * i); await page.waitForTimeout(60); } await shot(h, 'b-dragging'); await page.mouse.up();
+  const c1 = await cam(); console.log('dragged 192 px and 48: turned', (c1.lon - c0.lon).toFixed(1), (c1.lat - c0.lat).toFixed(1)); await done(h, 'at rest after the drag'); await shot(h, 'c-dragged');
+  const t = await page.evaluate((i) => (window as any).__mapmaker.starToPage(i), s[0]); await page.mouse.move(mx, my); for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, -120); await page.waitForTimeout(50); } console.log('the chosen star now at', t, 'the wheel: zoom', (await cam()).zoom); await shot(h, 'd-wheel-at-once'); await done(h, 'at rest after the wheel'); await shot(h, 'e-wheel');
+  await page.getByText('Plan', { exact: true }).last().click(); await page.waitForTimeout(600); await done(h, 'Plan'); await shot(h, 'f-plan'); await page.getByText('Work', { exact: true }).last().click();
+}
+/** A shot of the map, in Presentation: its preview, played for a while, and at rest. */
+export async function presentation(h: Harness, on = 'tiny'): Promise<void> {
+  const { page } = h; await on6(h, on); await openGalaxy(h); await done(h, 'done', 400);
+  await page.getByTestId('studio-present').click(); await page.getByTestId('new-shot').click(); await page.getByTestId('shot-editor').waitFor(); await page.waitForTimeout(600); await shot(h, 'a-shot-at-once');
+  for (let i = 0; i < 6; i++) { const s = await state(h); console.log(i, s.job, JSON.stringify(s.drawn)); await page.waitForTimeout(2500); }
+  await done(h, 'a shot of it', 60); await shot(h, 'b-shot');
+}
+/** The same view at rest, as a moving picture (the camera trembles by a thousandth of a degree: on this computer a real turn's pictures come too late to be compared), and at rest again. */
+export async function same(h: Harness, on = 'on', views = '28:0,50:0.52,75:1.5'): Promise<void> {
+  await on6(h, on); await openGalaxy(h); await done(h, 'done', 400);
+  for (const v of views.split(',')) {
+    const [lat, zoom] = v.split(':').map(Number), name = `same-${lat}-${zoom}`;
+    await camera(h, { lat, zoom }); await h.page.waitForTimeout(400); await done(h, `${name} at rest`, 240); await shot(h, `${name}-rest`);
+    await h.page.evaluate(() => { const m = (window as any).__mapmaker, w = window as any; w.__go = true; w.__frames = []; let n = 0; const step = (): void => { if (!w.__go) return; const k = m.store.camera; m.store.setCamera({ ...k, lon: k.lon + (n++ % 2 ? -0.001 : 0.001) }); requestAnimationFrame(step); }; requestAnimationFrame(step); });
+    await until(h, `${name} moving`, (s) => s.drawn?.samples === 0 && !s.drawn?.done, 20); await h.page.waitForTimeout(9000); await shot(h, `${name}-moving`); await stand(h);
+  }
+}
+/** The turn of `all` alone, soon after opening: a frame's time, in this look or today's. */
+export async function turning(h: Harness, on = 'off', seconds = '10'): Promise<void> {
+  await on6(h, on); await countMemory(h); await openGalaxy(h); await until(h, 'a picture', (s) => s.drawn?.samples >= (on === 'off' ? 8 : 1), 300);
+  await camera(h, { lat: 28 }); await h.page.waitForTimeout(1500); await move(h, 0.7, 0.05); await h.page.waitForTimeout(500 * Number(seconds)); await shot(h, 'turning'); await h.page.waitForTimeout(500 * Number(seconds));
+  console.log(`while it turns: ${frames(await stand(h))}`, await memory(h));
+}
+/** (To find a fault by) what the moving picture of one view waits for, half a second at a time: the draft is enough. */
+export async function waits(h: Harness, on = 'on', lat = '75', zoom = '1.5', seconds = '20'): Promise<void> {
+  await on6(h, on); await openGalaxy(h); await until(h, 'the draft at rest', (s) => s.drawn?.samples >= 1, 200);
+  await camera(h, { lat: Number(lat), zoom: Number(zoom) }); await h.page.waitForTimeout(300); await until(h, 'at rest there', (s) => s.drawn?.samples >= 1, 200);
+  await h.page.evaluate(() => { const m = (window as any).__mapmaker, w = window as any; w.__go = true; w.__frames = []; let n = 0; const step = (): void => { if (!w.__go) return; const k = m.store.camera; m.store.setCamera({ ...k, lon: k.lon + (n++ % 2 ? -0.001 : 0.001) }); requestAnimationFrame(step); }; requestAnimationFrame(step); });
+  for (let i = 0; i < Number(seconds) * 2; i++) { const s = await state(h), sl = await h.page.evaluate(() => (window as any).__mapmaker.galaxySlices().times.slice(-6).map(Math.round)); console.log((i / 2).toFixed(1), s.job, JSON.stringify(s.costs), JSON.stringify(sl)); await h.page.waitForTimeout(500); }
+  await shot(h, 'moving');
+}
+/** How many points (stars, pink clouds) a moving picture draws at several zooms (million), and how long one takes here. */
+export async function points(h: Harness, on = 'on', zooms = '0,0.5,1,1.5,2,2.5,3.5', lat = '60'): Promise<void> {
+  await on6(h, on); await openGalaxy(h); await until(h, 'the draft at rest', (s) => s.drawn?.samples >= 1, 200);
+  for (const z of zooms.split(',').map(Number)) {
+    const r = await h.page.evaluate(async ([zoom, up]) => {
+      const m = (window as any).__mapmaker, s = m.store, seen = new Map<string, number>(); let n = 0, go = true, was = '', t0 = 0, took = 0;
+      const step = (): void => { if (!go) return; s.setCamera({ ...s.camera, lat: up, zoom, target: [-14000, 9000, 0], lon: -60 + (n++ % 2 ? -0.001 : 0.001) });
+        const j: string = m.look6State()?.job ?? '', [what, left, kind, at] = j.split(' '); if (what === 'quick' && kind === 'stars') seen.set(left, Number(at.split('/')[1]));
+        if (what === 'quick' && kind === 'rays' && was !== left + kind) { if (t0) took = performance.now() - t0; t0 = performance.now(); if (took) { go = false; return; } } was = left + kind; requestAnimationFrame(step); };
+      requestAnimationFrame(step); const end = performance.now() + 25000; while (go && performance.now() < end) await new Promise((f) => setTimeout(f, 50)); go = false;
+      return { points: [...seen.values()].map((v) => +(v / 1e6).toFixed(2)), took: Math.round(took) };
+    }, [z, Number(lat)] as const);
+    console.log(`zoom ${z}: ${r.points.reduce((a: number, b: number) => a + b, 0).toFixed(2)} million (${r.points.join(' + ')}), a picture every ${r.took} ms`);
+  }
+}

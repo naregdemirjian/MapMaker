@@ -11,10 +11,10 @@ import { WHOLE, packed, type Born6 } from '../src/space/galaxy6-make.ts';
 import { milkyWayPlan } from '../src/space/galaxy6-plan.ts';
 import { DRAFT, draws6, galaxyLens, lensNote, look6, setLook6, TINY } from '../src/space/galaxy6-view-on.ts';
 import { askGround, birthsWork, halves } from '../src/space/galaxy6-view-work.ts';
-import { FAR_OFF, longLens } from '../src/space/galaxy6-photo.ts';
+import { type Eye6, FAR_OFF, longLens } from '../src/space/galaxy6-photo.ts';
 import { RADIUS } from '../src/space/galaxy6-settings.ts';
 import { Costs6 } from '../src/space/galaxy6-view-costs.ts';
-import { above, exposureAt, eyeOf, follows, measured, placeIn, spreadOf, within } from '../src/space/galaxy6-view-eye.ts';
+import { above, exposureAt, eyeOf, follows, measured, placeIn, shownIn } from '../src/space/galaxy6-view-eye.ts';
 import { DEVELOP } from '../src/space/galaxy6-photo-tone.ts';
 import { CAMERA_DISTANCE, makeSpaceView, widerSpace, type Vec3 } from '../src/space/space-view.ts';
 
@@ -87,6 +87,8 @@ test('the photograph\'s camera is the map\'s own: turned on the screen, off the 
       const q = placeIn(eye, p.map((c) => c / ly) as unknown as Vec3), s = v.project(p)!; assert.ok(Math.abs(q[0] - at[0] - s[0] * k) < 0.03 && Math.abs(h - (q[1] - at[1]) - s[1] * k) < 0.03, `view ${n}: ${q[0] - at[0]}, ${h - q[1] + at[1]} against ${s[0] * k}, ${s[1] * k}`);
     }
   } });
+  // (a flat chart has no sky behind it, as in every look)
+  assert.deepEqual(views.map((v) => eyeOf(v, 1, ly).eye.chart ?? false), [false, false, false, true]);
 });
 
 test('the last picture follows the view: what lies in the disc stays where it is', () => {
@@ -98,10 +100,22 @@ test('the last picture follows the view: what lies in the disc stays where it is
   const side = longLens(0, 0, 0, 1600, 900), near = longLens(1, 3, 1, 1600, 900), s = follows(near, side)!; assert.ok(Math.abs(s[0] / s[8] - 0.5 / 1600) < 1e-9);
 });
 
-test('what a view shows of the plane lies in the square that is counted', () => {
-  assert.equal(spreadOf(longLens(28, 0, 0, 1916, 1118)), null); assert.equal(spreadOf(longLens(0, 0, 5, 1916, 1118)), null);
-  const e = longLens(50, 30, 3, 1916, 1118, [6, 2, 0]), q = spreadOf(e)!, wide = spreadOf(e, 1.6)!; assert.ok(within(q, wide) && !within(wide, q) && within(q, null) && !within(null, q));
-  for (const p of [[6.5, 2, 0], [6, 3, 0.3], [4, 0, 0]] as Vec3[]) { const s = placeIn(e, p); if (s[0] > 0 && s[0] < 1916 && s[1] > 0 && s[1] < 1118) assert.ok(Math.abs(p[0] - q[0]) < q[2] && Math.abs(p[1] - q[1]) < q[2]); const a = placeIn(above(q), [q[0] + q[2], q[1], 0]); assert.ok(Math.abs(a[0] - 2000) < 0.01); }
+test('the stars counted for a view serve every later one that shows no more of the galaxy', () => {
+  const wide = (e: Eye6, by = 1.25): Eye6 => ({ ...e, width: by * e.width, height: by * e.height });
+  for (const [lat, zoom] of [[90, 0], [60, 2.5], [28, 1], [6, 3], [0, 4]]) {
+    const e = longLens(lat, -60, zoom, 1258, 830, [3, -2, 0]), seen = (o: Eye6): boolean => shownIn(o, wide(e)), pc = e.distance / e.focal;
+    assert.ok(seen(e) && !shownIn(wide(e), e), `${lat}, ${zoom}`);
+    // (moved by a tenth of the picture, and by a fifth; turned a little; nearer; further off)
+    const moved = (by: number): Eye6 => ({ ...e, target: e.target.map((v, i) => v + by * 1258 * pc * e.right[i]) as unknown as Vec3 });
+    if (zoom >= 2.5) assert.ok(seen(moved(0.1)) && !seen(moved(0.2)), `${lat}, ${zoom}: moved`);
+    assert.ok(seen(longLens(lat, -60, zoom + 0.5, 1258, 830, [3, -2, 0]))); if (zoom) assert.ok(!seen(longLens(lat, -60, zoom - 0.5, 1258, 830, [3, -2, 0])));
+    // (every place of the disc in the later view was in the first one, if it says so)
+    for (const o of [moved(0.1), moved(0.2), longLens(lat - 1, -58, zoom, 1258, 830, [3, -2, 0]), longLens(lat - 4, -45, zoom, 1258, 830, [3, -2, 0])]) if (seen(o)) {
+      for (let x = -19; x <= 19; x += 0.5) for (let y = -19; y <= 19; y += 0.5) for (const z of [-0.5, 0, 0.5]) { const a = placeIn(o, [x, y, z]), b = placeIn(wide(e), [x, y, z]); if (a[0] > 0 && a[1] > 0 && a[0] < 1258 && a[1] < 830) assert.ok(b[0] >= 0 && b[1] >= 0 && b[0] <= 1.25 * 1258 && b[1] <= 1.25 * 830); }
+    }
+  }
+  // (the camera that sees it all)
+  for (const e of [longLens(28, 0, 0, 1916, 1118), longLens(0, 0, 5, 1916, 1118)]) assert.ok(shownIn(e, above()));
 });
 
 test('the exposure of a small picture is the developing\'s own, and goes smoothly between the heights it is measured at', () => {

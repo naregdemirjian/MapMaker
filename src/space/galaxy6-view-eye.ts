@@ -2,7 +2,7 @@
 // under its mark; where a picture taken from one side lies in another view (so that the last picture follows the map until
 // the next is there); how much of the galaxy a view shows; and the one exposure of a galaxy, by the height it is seen from.
 import { ownFrame, type SpaceView } from './space-view.ts';
-import { FAR_OFF, type Eye6, type V3 } from './galaxy6-photo.ts';
+import { type Eye6, type V3 } from './galaxy6-photo.ts';
 import { armsLight, curveOf, DEVELOP, heldShare } from './galaxy6-photo-tone.ts';
 import { EXT, RADIUS } from './galaxy6-settings.ts';
 
@@ -18,12 +18,10 @@ export function eyeOf(view: SpaceView, k: number, ly: number): { eye: Eye6; at: 
   const target = view.target.map((v) => v / ly) as unknown as V3, chart = !view.eye;
   const distance = chart ? CHART_FAR * RADIUS : Math.hypot(...view.eye!.map((v, i) => v - view.target[i])) / ly, focal = chart ? view.scale * k * ly * distance : view.focal! * k;
   const cx = (o.x + o.w / 2) * k, cy = (o.y + o.h / 2) * k, width = Math.round(2 * Math.max(cx, w - cx)), height = Math.round(2 * Math.max(cy, h - cy));
-  // (from a chart's distance the sky would be a single point: it is seen as from any map of a galaxy)
-  const sky = chart ? { sky: (view.scale * k * ly * FAR_OFF * RADIUS) / 2 ** view.camera.zoom } : {};
-  return { eye: { right, up, forward: view.forward, target, distance, focal, width, height, ...sky }, at: [width / 2 - cx, height / 2 - (h - cy)], w, h };
+  return { eye: { right, up, forward: view.forward, target, distance, focal, width, height, ...(chart ? { chart } : {}) }, at: [width / 2 - cx, height / 2 - (h - cy)], w, h };
 }
 /** The same view in more or fewer pixels. */
-export const eyeAt = (e: Eye6, f: number): Eye6 => ({ ...e, width: Math.max(1, Math.ceil(e.width * f)), height: Math.max(1, Math.ceil(e.height * f)), focal: e.focal * f, ...(e.sky ? { sky: e.sky * f } : {}) });
+export const eyeAt = (e: Eye6, f: number): Eye6 => ({ ...e, width: Math.max(1, Math.ceil(e.width * f)), height: Math.max(1, Math.ceil(e.height * f)), focal: e.focal * f });
 /** The same view, its middle moved by parts of a pixel. */
 export function eyeMoved(e: Eye6, x: number, y: number): Eye6 { const p = e.distance / e.focal; return { ...e, target: e.target.map((v, i) => v + p * (x * e.right[i] + y * e.up[i])) as unknown as V3 }; }
 export const eyeKey = (e: Eye6): string => [e.width, e.height, e.focal, e.distance, ...e.right, ...e.up, ...e.target].join(',');
@@ -60,26 +58,22 @@ export function placeIn(e: Eye6, p: V3): [number, number, number] {
   return [e.width / 2 + s * dot(q, e.right), e.height / 2 + s * dot(q, e.up), e.distance / d];
 }
 
-/**
- * The square of the galaxy's plane (its middle x, y and half its width, units) in which all lies that a view shows: `more`
- * times as wide, so that the view may move in it; null: nearly the whole galaxy, whatever is asked for.
- */
-export function spreadOf(e: Eye6, more = 1): readonly [number, number, number] | null {
-  let far = 0; const high = 0.6, [x0, y0] = e.target;
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-    // (where the corner's ray passes the layer's two faces)
-    const d = [0, 1, 2].map((i) => e.forward[i] * e.focal + (sx * e.width * e.right[i] + sy * e.height * e.up[i]) / 2), eye = [0, 1, 2].map((i) => e.target[i] - e.distance * e.forward[i]);
-    for (const z of [-high, high]) { const t = (z - eye[2]) / d[2]; if (!(t > 0) || !Number.isFinite(t)) return null; far = Math.max(far, Math.abs(eye[0] + t * d[0] - x0), Math.abs(eye[1] + t * d[1] - y0)); }
-  }
-  const half = far * more; return half > 0.6 * EXT ? null : [x0, y0, half];
+/** The corners of what a view shows of the galaxy: a flat box round it (`high`: half its height, units), cut by the picture's four sides. */
+function shownPart(e: Eye6, high = 1): V3[] {
+  const from = (p: V3): number[] => { const q = p.map((v, i) => v - e.target[i]) as unknown as V3, d = e.distance + dot(q, e.forward), x = (2 * e.focal * dot(q, e.right)) / e.width, y = (2 * e.focal * dot(q, e.up)) / e.height; return [d - x, d + x, d - y, d + y]; };
+  return [0, 1, 2].flatMap((a) => [-1, 1].flatMap((side) => {
+    let face = [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([u, v]) => { const p = [0, 0, 0]; p[a] = side; p[(a + 1) % 3] = u; p[(a + 2) % 3] = v; return [p[0] * EXT, p[1] * EXT, p[2] * high] as unknown as V3; });
+    for (let k = 0; k < 4; k++) face = face.flatMap((p, i) => {
+      const q = face[(i + 1) % face.length], f = from(p)[k], g = from(q)[k], cut = p.map((v, c) => v + (q[c] - v) * (f / (f - g))) as unknown as V3;
+      return f >= 0 ? (g >= 0 ? [p] : [p, cut]) : g >= 0 ? [cut] : [];
+    });
+    return face;
+  }));
 }
-/** Whether one such square lies in another. */
-export const within = (a: readonly [number, number, number] | null, b: readonly [number, number, number] | null): boolean => !b || (!!a && Math.abs(a[0] - b[0]) + a[2] <= b[2] && Math.abs(a[1] - b[1]) + a[2] <= b[2]);
-/** The camera that sees just such a square, straight from above and from very far: for the counting of what stands in it. */
-export function above(q: readonly [number, number, number] | null): Eye6 {
-  const [x, y, half] = q ?? [0, 0, 1.5 * EXT], distance = CHART_FAR * RADIUS, side = 2000;
-  return { right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1], target: [x, y, 0], distance, focal: (side / (2 * half)) * distance, width: side, height: side };
-}
+/** Whether all that a view shows of the galaxy lies in the picture of another one as well. */
+export const shownIn = (now: Eye6, then: Eye6): boolean => shownPart(now).every((p) => { const [x, y] = placeIn(then, p); return x >= 0 && y >= 0 && x <= then.width && y <= then.height; });
+/** The camera that sees the whole galaxy, straight from above and from very far: for the counting of all that stands in it. */
+export const above = (): Eye6 => { const distance = CHART_FAR * RADIUS, side = 2000; return { right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1], target: [0, 0, 0], distance, focal: (side / (3 * EXT)) * distance, width: side, height: side }; };
 
 /** The heights over the disc (degrees) at which a galaxy's exposure is measured, and what is found there: the arms' broad light, and how far the bright middle is held back (galaxy6-photo-tone.ts). */
 export const METERED = [0, 5, 12, 28, 50, 90] as const;
