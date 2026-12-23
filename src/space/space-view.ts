@@ -68,9 +68,10 @@ export const spaceCamera = (): Camera => ({ lon: -60, lat: 28, zoom: 0, rotation
 /**
  * A view of a space map. `chart` (D131): seen as a flat chart, straight down from above the galactic plane
  * and without perspective (every star as large wherever it stands), the way to the galactic centre (+x) to
- * the right; the camera's longitude and latitude are not used, its rotation turns the chart.
+ * the right; the camera's longitude and latitude are not used, its rotation turns the chart. `distance` (D3011): how far
+ * off the eye stands, in radii (a galaxy's lens: galaxy6-view-on.ts); what it circles is as large whatever it is.
  */
-export function makeSpaceView(cam: Camera, width: number, height: number, radiusLy = 50, chart = false): SpaceView {
+export function makeSpaceView(cam: Camera, width: number, height: number, radiusLy = 50, chart = false, distance = CAMERA_DISTANCE): SpaceView {
   if (chart) {
     const target: Vec3 = cam.target ?? [0, 0, 0];
     const scale = ((Math.min(width, height) * 0.46) / radiusLy) * Math.pow(2, cam.zoom);
@@ -89,7 +90,7 @@ export function makeSpaceView(cam: Camera, width: number, height: number, radius
   const right: Vec3 = [-Math.sin(yaw), Math.cos(yaw), 0];
   const up: Vec3 = [right[1] * forward[2] - right[2] * forward[1], right[2] * forward[0] - right[0] * forward[2], right[0] * forward[1] - right[1] * forward[0]];
   const target: Vec3 = cam.target ?? [0, 0, 0];
-  const D = CAMERA_DISTANCE * radiusLy;
+  const D = distance * radiusLy;
   const eye: Vec3 = [target[0] + toCam[0] * D, target[1] + toCam[1] * D, target[2] + toCam[2] * D];
   const scale = ((Math.min(width, height) * 0.46) / radiusLy) * Math.pow(2, cam.zoom);
   const cx = width / 2, cy = height / 2;

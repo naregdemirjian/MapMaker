@@ -31,6 +31,7 @@ import * as cmd from '../../domain/commands.ts';
 import { shownSpace } from './SpaceView.tsx';
 import { spaceSettingsOf } from '../../world-model/world-settings.ts';
 import { appearanceOf, galaxyShapeKey } from '../../space/galaxy-look.ts';
+import { lensNote } from '../../space/galaxy6-view-on.ts';
 import { galaxyVolume } from '../../space/galaxy-volume.ts';
 import { galaxyPosterPlan, drawGalaxyPosterPreview, makeGalaxyPoster, type GalaxyPosterPlan } from '../../presentation/galaxy-poster.ts';
 import { RENDER_QUALITIES, RENDER_MOST, renderUnits, galaxyRenderJob } from '../galaxy-render-job.ts';
@@ -212,7 +213,7 @@ export function PosterDialog() {
           store.execute((wd) => cmd.setGalaxyRender(wd, spaceId, {
             file: up.file, width: c.width, height: c.height,
             camera: { lon: cam.lon, lat: cam.lat, zoom: cam.zoom, rotation: 0, ...(cam.target ? { target: [cam.target[0], cam.target[1], cam.target[2]] as [number, number, number] } : {}) },
-            shape: galaxyShapeKey(plan.galaxy), appearance: plan.look, exposure, samples: plan.samples, at: new Date().toISOString(),
+            shape: galaxyShapeKey(plan.galaxy), appearance: plan.look, exposure, samples: plan.samples, ...lensNote(plan.galaxy), at: new Date().toISOString(),
           }));
           store.setGalaxyMode(spaceId, 'picture', true);
           gave = true;
