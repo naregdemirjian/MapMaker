@@ -47,7 +47,8 @@
 //    shared border on record: the part of its land nearest to that owner's; a country that held none has none to come from: D9023);
 //  3 arrived before the next: when a move that follows on from it sets off, all its land shows its owner; one told by hand
 //    that is still under way when its follower sets off (step 8, D9026) is asked when it has been shown for its time, and
-//    at six tenths of that more than a tenth of its land must still be to come: a length told is not cut short;
+//    at six tenths of that more than a tenth of its land must still be to come: a length told is not cut short (nor is
+//    an event's own time on the screen, D9028, by another event's step);
 //  4 only forward: land that came to show its owner does not show another before its next recorded change;
 //  5 at rest, the record: with nothing under way, and on a film's first and last frame, the picture is the record;
 //  6 one routine: a frame drawn afresh, the same frame drawn after others (kept pictures), and a film "as recorded"
@@ -585,14 +586,17 @@ try {
               // (D9010: so does a film that moves every change by its own seconds, since D9008, when the length can be seen in it.)
               // (D9026: in such a film, and in Play, always: it has arrived when it has been shown for the film's seconds and half
               // of its own, or for its own when that is longer; and it is not over long before, unless its next step is told by hand as well: a run.)
-              const bySeconds = isFilm && !play.restyle && play.timing !== 'event' && play.mode === 'all', takes = bySeconds ? Math.max((endA - A.d) / play.dps, play.seconds + (endA - A.d) / play.dps / 2) : 0;
-              const keptLength = endA > A.follower.d + EPS && A.changes.some((c: any) => c.tr) && (!isFilm || bySeconds || (!play.restyle && play.timing !== 'event' && play.mode === 'recorded'));
+              // (D9028: or for its event's own time on the screen, unless its next step is one of the same event.)
+              const bySeconds = isFilm && !play.restyle && play.timing !== 'event' && play.mode === 'all', ownOf = (m: any): number => (bySeconds ? Math.max(0, ...m.changes.map((c: any) => (c.ev !== undefined && sc.events[c.ev].seconds) || 0)) : 0);
+              const ownS = A.follower.changes.some((c: any) => c.ev !== undefined && A.changes.some((q: any) => q.ev === c.ev)) ? 0 : ownOf(A);
+              const takes = ownS || (bySeconds ? Math.max((endA - A.d) / play.dps, play.seconds + (endA - A.d) / play.dps / 2) : 0);
+              const keptLength = ownS > 0 || (endA > A.follower.d + EPS && A.changes.some((c: any) => c.tr) && (!isFilm || bySeconds || (!play.restyle && play.timing !== 'event' && play.mode === 'recorded')));
               if (keptLength) {
-                if (bySeconds && pA !== null && !A.follower.changes.some((c: any) => c.tr && (c.tr.until !== undefined || c.tr.forDays))) {
+                if (bySeconds && pA !== null && !ownOf(A.follower) && !A.follower.changes.some((c: any) => c.tr && (c.tr.until !== undefined || c.tr.forDays))) {
                   const p6 = Math.min(hi, pA + 0.6 * takes * 24), pic = at(p6), day6 = dayAt(p6);
                   let el = 0, un = 0;
                   for (let p = 0; p < N; p++) if (A.inner[p] && day6 < A.nextAt[p]) { el++; if (pic.own[p] !== 255 && pic.own[p] !== A.g) un++; }
-                  if (el >= 12) judge(3, un / el > 0.1 ? 0 : 1.5, un / el, `${label}: only ${Math.round((100 * un) / el)}% of ${who}'s move of day ${A.d} (told ${endA - A.d} days) is still to come when it has been shown for six tenths of its ${takes.toFixed(2)} s`, pi, [p6]);
+                  if (el >= 12) judge(3, un / el > 0.1 ? 0 : 1.5, un / el, `${label}: only ${Math.round((100 * un) / el)}% of ${who}'s move of day ${A.d} (told ${ownS ? `${ownS} s` : `${endA - A.d} days`}) is still to come when it has been shown for six tenths of its ${takes.toFixed(2)} s`, pi, [p6]);
                 }
                 const pE = bySeconds ? (pA === null ? null : pA + takes * 24) : posOf(endA);
                 const pEnd = pE === null ? null : isFilm ? Math.min(hi, Math.ceil(pE) + 1) : pE + EPS * 1000;

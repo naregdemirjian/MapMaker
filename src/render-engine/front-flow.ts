@@ -6,6 +6,7 @@
 //    evenly, whatever crowd of quick steps elsewhere holds the dates up meanwhile, and is not hurried afterwards.
 //  - The lengths told by hand that are kept: the film's seconds and half of what was told, or what was told when that is
 //    longer, whatever sets off meanwhile. What follows on waits for it as it does by the dates (D9004, D9010).
+//    (D9028) So is the time on the screen told for an event (D92), against the steps of other events.
 import type { Assignment } from '../temporal-engine/engine.ts';
 import { type Instant, compare } from '../core-time/index.ts';
 import { type Lag, lagOf, FLOWS_ON } from '../domain/border-moves.ts';
@@ -20,6 +21,8 @@ export interface Flow {
   lag: Lag;
   /** The changes whose length, told by hand, is kept (`nameOf`), and how long each is on the screen (seconds). */
   kept: ReadonlyMap<string, number>;
+  /** (D9028) Those of them whose event takes a time of its own on the screen. */
+  own?: ReadonlyMap<string, Assignment>;
   /** In a playing at several speeds: the flow until the last one was chosen, and the place from which this one is. */
   before?: Flow; from?: number;
 }
@@ -42,6 +45,8 @@ export interface ToldLengths {
   told: readonly Assignment[];
   /** The film's seconds for a change. */
   seconds: number;
+  /** (D9028) The seconds of a change whose event takes a time of its own on the screen. */
+  own?(a: Assignment): number | undefined;
   /** Seconds of the film from one date to another. */
   secs(a: Instant, b: Instant): number;
   /** The step of the same advance before a change, and the one after it. */
@@ -65,15 +70,17 @@ const LATE_AT_MOST = 1;
  * Which told lengths are kept in a film or a playing: all of them, but the steps of a run told one by one, each until the
  * next at the latest: they go as any run does, each until the next sets off (and the last of them at the run's pace, unless
  * it was told much longer than the steps before it). In rows: those of one advance that may have to wait for each other.
+ * (D9028) The steps of one event that takes a time of its own on the screen are such a run too.
  */
 export function keptLengths(q: ToldLengths): Told[][] {
   const run = new Set<string>(), rows = new Map<string, Told[]>();
   for (const a of q.told) {
-    const takes = q.secs(a.t, a.end), seconds = toldSeconds(q.seconds, takes);
+    const own = q.own?.(a), dates = q.secs(a.t, a.end), takes = own === undefined ? dates : Math.max(1e-3, Number.isFinite(dates) ? Math.min(dates, own) : 0), seconds = own ?? toldSeconds(q.seconds, takes);
     if (!Number.isFinite(seconds) || !(takes > 0)) continue;
     const name = nameOf(a), next = q.after(a), prev = q.before(a), inTime = !next || compare(a.end, next.t) <= 0;
-    if (next?.transition?.byHand && inTime && q.secs(a.t, next.t) < seconds) { run.add(name); continue; }
-    if (prev && inTime && run.has(nameOf(prev)) && takes <= 1.5 * q.secs(prev.t, a.t)) continue;
+    if (own !== undefined) { if (next?.eventId === a.eventId) continue; }
+    else if (next?.transition?.byHand && inTime && q.secs(a.t, next.t) < seconds) { run.add(name); continue; }
+    else if (prev && inTime && run.has(nameOf(prev)) && takes <= 1.5 * q.secs(prev.t, a.t)) continue;
     // The kept one of its advance that it may still have to wait for.
     let row: Told[] | undefined, by = 0;
     if (rows.size) for (let p = prev, to = a; p && !row; to = p, p = q.before(p)) {

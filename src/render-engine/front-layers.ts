@@ -17,7 +17,7 @@
 import { type Engine, type Assignment, type CompiledTransition, type FaceState, orderCmp } from '../temporal-engine/engine.ts';
 import { type Instant, compare } from '../core-time/index.ts';
 import { inTurn } from '../domain/border-moves.ts';
-import { type Moves, type Move, type MoveClock, type MoveEnv, partsOf, ranksOf, whenAt } from './front-moves.ts';
+import { type Moves, type Move, type MoveClock, type MoveEnv, lengthKept, partsOf, ranksOf, whenAt } from './front-moves.ts';
 
 /** A move under the top one of a parcel, still under way there. */
 export interface Under { a: Assignment; /** The group it is drawn in (its move's name). */ move: string; spec: CompiledTransition; progress: number; /** Who shows where it has not come. */ from: string | null }
@@ -47,6 +47,8 @@ export interface LayerEnv extends MoveEnv {
 }
 
 const same = (a: string | null, b: string | null): boolean => (a ?? '') === (b ?? '');
+/** The changes whose length is kept (`lengthKept`): the engine's list, and those of the picture's clock (D9028). */
+const handsOf = (moves: Moves, clock: MoveClock): readonly Assignment[] => { const its = moves.engine.handMoves(moves.layerId); return clock.own?.size ? [...its, ...[...clock.own.values()].filter((a) => !a.transition?.byHand)] : its; };
 
 /**
  * What is kept of a layer's overlapping moves for one state of history, of the map's parcels and one clock: for each
@@ -195,7 +197,7 @@ export class Layers {
       const its = all.filter(goes).map((a) => ({ a, end: this.endOf(clock, a) }));
       for (const x of its) {
         const shorter = its.filter((y) => y.end < x.end && goes(y.a) === 'border').map((y) => y.a);
-        if (shorter.length) { this.longer.set(x.a, shorter); if (!x.a.transition?.byHand) out.push(x.a); }
+        if (shorter.length) { this.longer.set(x.a, shorter); if (!lengthKept(clock, x.a)) out.push(x.a); }
       }
     }
     return out;
@@ -208,7 +210,7 @@ export class Layers {
    */
   keptTo(env: LayerEnv, t: Instant): readonly KeptMove[] {
     const { moves, clock } = env, { engine, spaceId, layerId } = moves;
-    const todo = (this.todo ??= [...engine.handMoves(layerId), ...this.longerOnes(moves, clock)].sort(orderCmp));
+    const todo = (this.todo ??= [...handsOf(moves, clock), ...this.longerOnes(moves, clock)].sort(orderCmp));
     let unsorted = true;
     const add = (c: Assignment): void => {
       if (this.asked.has(`${c.effectId}|${c.value ?? ''}`) || todo.some((x) => x.effectId === c.effectId && same(x.value, c.value))) return;
@@ -231,10 +233,10 @@ export class Layers {
       this.asked.add(name);
       const spec = clock.specOf(a);
       if (!spec || !inTurn(spec.inTurn)) continue;
-      const hand = !!a.transition?.byHand, border = spec.style === 'border' && a.value !== null, twins = this.longer.get(a) ?? [];
+      const hand = lengthKept(clock, a), border = spec.style === 'border' && a.value !== null, twins = this.longer.get(a) ?? [];
       if (!hand && !border && !twins.length) continue;
       // (One longer by itself is found on its way by those of its own moment alone: a later day's finds it arrived, D9002.)
-      const before = border ? this.kept.filter((g) => same(g.a.value, a.value) && (!g.until || compare(a.t, g.until) < 0) && (g.k > 1 || (compare(g.a.t, a.t) === 0 ? !!this.longer.get(g.a)?.includes(a) : !!g.a.transition?.byHand))) : [];
+      const before = border ? this.kept.filter((g) => same(g.a.value, a.value) && (!g.until || compare(a.t, g.until) < 0) && (g.k > 1 || (compare(g.a.t, a.t) === 0 ? !!this.longer.get(g.a)?.includes(a) : lengthKept(clock, g.a)))) : [];
       /** A move on its way past its own time, or for a length that is kept: with it those that may find it so. */
       const keep = (m: Move, k: number): void => {
         const known = this.kept.findIndex((g) => g.move.id === m.id);
@@ -244,7 +246,7 @@ export class Layers {
         if (known >= 0) this.kept[known] = g; else this.kept.push(g);
         if (m.value === null) return;
         for (const c of k > 1 ? engine.recordedWith(layerId, m.a) : this.longer.get(m.a) ?? []) add(c);
-        if (k > 1 || m.a.transition?.byHand) for (const n of moves.round(m)) for (const c of engine.laterOn(spaceId, layerId, n, m.a.t)) {
+        if (k > 1 || lengthKept(clock, m.a)) for (const n of moves.round(m)) for (const c of engine.laterOn(spaceId, layerId, n, m.a.t)) {
           if (until && compare(c.t, until) >= 0) break;
           if (same(c.value, m.value)) add(c);
         }
@@ -278,7 +280,7 @@ function hash(h: [number, number], s: string): void {
 export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number, FaceState>, changing: number[], sig: string): { states: Map<number, FaceState>; changing: number[]; sig: string; notes: LayerNote[] } {
   const { moves, clock } = env, { engine, spaceId, layerId } = moves;
   const plain = { states, changing, sig, notes: [] as LayerNote[] };
-  const hands = engine.handMoves(layerId);
+  const hands = handsOf(moves, clock);
   if (!hands.length && !changing.length && !clock.full && !engine.recordedOver(layerId).length) return plain;
   let out: Map<number, FaceState> | null = null, added: number[] | null = null;
   const done = new Set<number>(), notes: LayerNote[] = [], noted = new Set<string>();

@@ -20,7 +20,7 @@ type Unit = 'day' | 'month' | 'year';
 const TOLD: Array<[number, Unit] | null> = [null, [1, 'month'], [2, 'month'], [3, 'month'], [6, 'month'], [1, 'year'], [2, 'year'], [4, 'year']];
 const D = (year: number, month = 1, day = 1): Instant => gregorian.fromCivil({ year, month, day }), FPS = 24, YEAR_MS = 365.2425 * 86_400_000;
 
-interface How { told?: boolean; before?: boolean; follow?: boolean; keepLengths?: boolean; end: number }
+interface How { told?: boolean; before?: boolean; follow?: boolean; keepLengths?: boolean; end: number; /** (D9028) Each of the eight in an event of its own, which takes so many seconds on the screen. */ own?: Array<number | null> }
 /** The eight, each in a row of its own, its land between its taker's and a third country's: taken a year before, a month after, or half of it before and half after. */
 function make(o: How) {
   const w = new World(), spaceId = cmd.seedProject(w, 'Told').result.spaceId, layerId = w.all('layer')[0].id, engine = new Engine(w), START = instant(-Infinity, 0);
@@ -30,7 +30,8 @@ function make(o: How) {
   const step = (t: Instant, f: (k: number, mode: cmd.EditMode) => void) => { const eventId = cmd.createEvent(w, { name: 'step', start: t, end: null }).result; TOLD.forEach((_, k) => f(k, { kind: 'new', eventId })); };
   // (Nothing is beside the first: what happens elsewhere is not to be seen in it.)
   if (o.before) step(D(1939), (k, mode) => { if (k) paint(7, 10, k, T[k], mode); });
-  step(D(1940), (k, mode) => { const l = o.told !== false && TOLD[k]; paint(3, 7, k, T[k], mode, l ? { style: 'border', easing: 'smooth', inTurn: true, later: { n: l[0], unit: l[1] } } : null); });
+  if (o.own) o.own.forEach((s, k) => { const eventId = cmd.createEvent(w, { name: `own ${k}`, start: D(1940), end: null }).result; paint(3, 7, k, T[k], { kind: 'new', eventId }); if (s) cmd.setEventScreenSeconds(w, eventId, s); });
+  else step(D(1940), (k, mode) => { const l = o.told !== false && TOLD[k]; paint(3, 7, k, T[k], mode, l ? { style: 'border', easing: 'smooth', inTurn: true, later: { n: l[0], unit: l[1] } } : null); });
   if (o.follow) step(D(1940, 2), (k, mode) => { if (k) paint(o.before ? 10 : 7, 13, k, T[k], mode); });
   step(D(o.end), (k, mode) => { if (!k) paint(20, 21, k, T[k], mode); });
   setBorderMoves(w, spaceId, { play: true, ...(o.keepLengths === false ? { keepLengths: false } : {}) }, 'The map');
@@ -126,4 +127,22 @@ test('which told lengths are kept: all of them but a run told step by step; a lo
   // After a rest the next one has its whole length again.
   assert.equal(lengths([...row(20), mk('late', 1900, 30)])[20], toldSeconds(1.5, 0.3));
   assert.equal(toldSeconds(1.5, 1), 2); assert.equal(toldSeconds(1.5, 5), 5);
+});
+
+// (D9028) An event's own time on the screen (D92) was cut by the next step of another event, or lost to the pace of the step before it.
+test("an event's own time on the screen is kept, whatever the steps of other events do before or after it", () => {
+  const own = [null, 0.5, 1, 2, 3, 4, 6, 8];
+  const same = (what: string, g: Made, pictures: Iterable<{ t: Instant; tr: ShotTransitionOptions }>) => {
+    const got = seen(g, pictures, g.told), s = got.map(lasts);
+    own.forEach((want, k) => assert.ok(Math.abs(s[k] - (want ?? 1.5)) < 1.5 / FPS, `${what}: told ${want ?? 'nothing'} it takes ${s[k].toFixed(2)} s`));
+    assert.ok(Math.max(...got.map(([a]) => a)) - Math.min(...got.map(([a]) => a)) <= 1, `${what}: they set off in the pictures ${got.map(([a]) => a).join(' ')}`);
+  };
+  for (const c of CASES) for (const end of [1946, 1960]) { const g = make({ ...c, end, own }); same(`a film to ${end}, ${says(c)}`, g, film(g, c.before ? 1939 : 1940, end)); }
+  for (const c of CASES) { const g = make({ ...c, end: 1960, own }); same(`Play, a year a second, ${says(c)}`, g, play(g, c.before ? 1938 : 1939, 1, 14)); }
+  // What follows on waits at its border, and arrives after it, not long after.
+  const g = make({ follow: true, end: 1960, own }), a = seen(g, film(g, 1940, 1960), g.told), b = seen(g, film(g, 1940, 1960), g.after);
+  own.forEach((want, k) => { if (k) assert.ok(b[k][1] > a[k][1] && (b[k][1] - a[k][1]) / FPS < 1.6, `told ${want}: the next arrives ${((b[k][1] - a[k][1]) / FPS).toFixed(2)} s after it`); });
+  // Where "a length I set is never cut short" is off, this may be cut too, as before.
+  const cut = make({ follow: true, end: 1960, own, keepLengths: false }), c = seen(cut, film(cut, 1940, 1960), cut.told).map(lasts);
+  assert.ok(c[7] < 1, `cut short where told so: ${c[7].toFixed(2)} s`);
 });

@@ -3,6 +3,119 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9029. Glows, raised edges and slabs on the move cost about what they did before D9027, or less (23 December 2026)
+
+**Why.** Since D9027 inner glows and raised edges cost about twice as much in Play while borders move. Found on the way, and
+not said there: 3D slabs too, which were dear already.
+
+**What.** The blur is not what costs (15 to 20 ms a picture). Every glow and slab of every country was painted on one spare canvas
+as large as the picture, and the browser copies such a canvas whole each time it is used again before the picture is painted
+(some 3 ms, 20 to 40 times a picture). While land is on the move each is now painted on a canvas no larger than the part of the
+country that is drawn again, and a country outside that part is not painted at all (`apart` in `map-renderer.ts`). The drawing
+itself is the same.
+
+**Measured** (the pictures of Play in which borders move, 1,916 by 1,118, ms, the middle one; the test computer has no graphics
+card):
+
+| | inner glow | raised edges | 3D slabs | inner shadow | flags | plain |
+|---|---|---|---|---|---|---|
+| before step 8 | 81 | 122 | 319 | 83 | 164 | 50 |
+| D9027 | 154 | 201 | 516 | 149 | 173 | 49 |
+| now | 98 | 88 | 254 | 93 | 166 | 49 |
+
+Compared with the software before, the lots of the names made alike. On the move, eight pictures of each look point by point: at
+most 1,240 of 2.1 million points differ (slabs; raised edges 301, glows 85), none by more than 2 steps of 255. At rest, and in
+work made the old way on the move, in Play and as a film is made: every picture the same to the pixel.
+
+**Not taken**: the walls of a slab swept by doubling (each step lays twice as many copies), 163 ms, but it draws their edges
+otherwise. A blur at half the size: there is little to win.
+
+### D9028. The last look of step 8; an event's own time on the screen is kept too (23 December 2026)
+
+**Why.** Step 8, part C: the everyday stories told again with the real buttons, and four that nobody had told yet, chosen where
+the default is most likely to fail.
+
+**Found and mended: an event told to take its own time on the screen** (D92: "In presentations", in its panel) **lost it to the
+steps of other events** (left over by D9026). Told anything from half a second to 8, it was shown for 0.75 s when its taker
+took the next land a month or half a year later, and for 2.7 of 8 s when a step came just before it. Now it is shown for what was
+told, in films and in Play: it is kept as a told length is, what follows on waits at its border and goes straight on from there,
+and two such events close together share their time (D9026). Nothing elsewhere is held up by it. The steps of one event still go
+as a run, each until the next; where "A length I set is never cut short" is off, it is cut as before. New work only; films "as
+recorded" and films timed by the length of history are as they were.
+
+**The new stories** (`last-check.e2e.ts`; real buttons, every picture of Play asked at 3,036 places, their films looked at):
+
+| Story | Seen |
+|---|---|
+| Poland moved west on one day, all with flags: three countries take its east, it takes the east of Germany | nothing jumps or turns back, on the map, in the terrain view and on the globe |
+| Poland divided by three with the Split tool, one told two months longer; Denmark taken three weeks later | the longer one keeps its time, Denmark does not wait for it |
+| Rome in four centuries: 14 events, much of it overseas, France told seven years longer | smooth; landings from the nearest coast |
+| The west taken in an event of six seconds of its own, Spain and Portugal soon after | 6.00 s for all five countries; before the mend France had 2.13 |
+
+They found the two faults of part B's drawing too (the dark line across gliding flags, the gold specks: D9027).
+
+**Told again, as they were**: the stories of `real-stories`, `last-check` (four of them with flags as well), `users-words`,
+`runs-by-hand` and `long-move`; and, not looked at before, looks on their way on flat maps: right.
+
+**Left, and why**: in the notes of `borders.md` ("What is left"); new there: what inner glows, raised edges and a map full of
+flags cost in Play, and the straight step where two moves of unlike length meet. None is in the way of the defaults.
+
+**Checks.** The yardstick: 418 scenes, 13 break a rule, each by little, as before (rules 1 to 8: 8, 1, 3, 1, 0, 0, 0, 0); none of the
+kept marks differs. `--full`: 13 as well (its marks are kept now for part A's scenes too). Old work and new work are drawn as kept
+(`--old`, `--new`, `--new --no-pace`). Type check, build, all 2,405 tests, the interface test, the three views, films, looks, pace.
+
+**Held by** `border-told` and four scenes of the yardstick (418 now; the software before breaks its third rule in all four).
+**Shared files**: `map-renderer.ts` (`shotStates`), `engine.ts` (`timeKept`), `film-moves.ts`. **Pictures**: `step8-flags.gif` (before
+beside now, moving), `step8-stories.png` (the four new stories).
+
+### D9027. Land on its way wears its new owner's whole look (23 December 2026)
+
+**Why.** Step 8, part B, an old fault. With flags as fills the front was a thin line only: the land behind it kept its old
+flag until the move was over, then all flipped at once; gradients, textures, patterns, stripes, shadows and glows the same.
+A picture was placed by the land held before the move, and a country's effects were painted on the land it held.
+
+**What.** New work only, and only where someone who gains or loses land wears more than a plain colour: plain colours never
+come there.
+- **The land a front has reached wears the whole look of its new owner at once**, and what lay there is gone, beneath
+  see-through fills too; no seam to the owner's own land.
+- **Flags, pictures and gradients glide** from where they lie before the move to where they lie after it, by how far each
+  move is: they grow and shrink with the land, and nothing jumps when moves begin, end or overlap. A country taken whole
+  keeps its flag still; one that held nothing has its flag in its place from the first.
+- **Shadows, glows, lines, raised edges and slabs go by the land as it stands** in each picture.
+- **A soft front no longer begins with its whole soft edge there at once** (found on the way; with plain colours too): it
+  grows in as the front sets off.
+- **Two old faults found on the way, mended in all work.** A date stepped to: a country with a gradient that had gained land
+  showed a box of another shade round it, and glows ended there (only the land gained was drawn anew; now as much as the
+  looks reach). Along the coast: the narrow strip between a country's shape and the finer coastline took its flag's colours
+  from the wrong place, gold specks along Germany's black coast.
+
+**Measured** (`looks-on-the-way.e2e.ts`: Germany takes Poland, Denmark, then the west; the worst jump, a picture's change
+beside that of the pictures round it; the mark: under 3):
+
+| | flags | gradient | texture | stripes | pattern | inner glow | plain |
+|---|---|---|---|---|---|---|---|
+| before | 23.5 | 38.2 | 19.5 | 8.4 | 5.0 | 3.0 | 1.8 |
+| now | 1.5 | 1.8 | 1.9 | 1.9 | 1.8 | 1.6 | 1.7 |
+
+What a picture costs at 1,916 by 1,118 (the middle one of 61, ms; as a film is made / in Play): plain 285/47, now 281/46; flags
+361/181, now 363/184; on many islands 482/244, now 472/253; gradient 279/52, now 286/74; shadow 502/111, now 510/140;
+inner glow 326/88, now 402/170; raised edges 397/127, now 513/250 (the test computer has no graphics card; it is the blur
+along the edge, on twice as much land as before).
+
+**Tried and not kept.** Land taken off again within its own shape: a cut on these canvases is not softened, so the faint
+points of its edge stayed, a thin line round land long lost. The parts of one change followed each by itself: France's flag
+slid half way to Corsica while France was taken; moves in step now count as one. A gliding flag carried on past its edge,
+mirrored, edge to edge: a dark line across Poland's white; each copy now keeps to its own points.
+
+**Left.** With plain colours the same faint line, a point wide, stays round land let go to nobody until the move is over (an
+old one; plain colours are drawn as before, to the pixel). An old-style shadow of a country set higher than its taker is
+missing on the land just taken. Pictures as SVG show no moves, as before.
+
+**Held by** `e2e/border-looks.e2e.ts` (nine small worlds in 21 looks: no jump, nobody's land in another's look, pictures kept
+from one to the next, and a date stepped to, the same as drawn from nothing) and `test/front-looks`; `--old`, `--new`, `--new --no-pace`, `--full`
+and the yardstick are as before. **Shared file.** `map-renderer.ts` (`paintOwner`, `takeOver`, `standing`, `underWay`,
+`changesSince`, `mediaPattern`); the rest is in the new `src/render-engine/front-looks.ts`. **Pictures**: `step8-before-looks.png`, `step8-after-looks.png`.
+
 ### D9026. A length told by hand is kept in every film and at every speed of Play (23 December 2026)
 
 **Why.** Step 8, part A, the user's "hard part": told "Later by", a country was shown for less time than with nothing told

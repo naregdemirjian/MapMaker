@@ -51,7 +51,11 @@ export interface MoveClock {
   full?: FullClock;
   /** (D9026) Where a change sets off on the clock (seconds from a fixed point of it) and how long it takes by itself, in a film where a length told by hand is kept past the setting off of what follows on; null: it goes by history's own dates. */
   at?(a: Assignment): { from: number; len: number } | null;
+  /** (D9028) The changes whose event takes a time of its own on the screen, kept as a length told by hand is (`nameOf` in front-flow.ts). */
+  own?: ReadonlyMap<string, Assignment>;
 }
+/** Whether a change's length is kept, whatever sets off meanwhile: told by hand in the record, or (D9028) as its event's time on the screen. */
+export const lengthKept = (clock: MoveClock, a: Assignment): boolean => !!a.transition?.byHand || !!clock.own?.has(`${a.effectId}|${a.value ?? ''}`);
 /** (D9008) A film, or History's Play, in which every change takes its full time. */
 export interface FullClock {
   /** The changes that move in it, in time order, one record for each gainer. */
@@ -653,7 +657,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
         const inTime = seeds(1);
         // In its own time, when the front it waits for leaves it a quarter of that to go.
         if (inTime.first <= LATEST_WAIT) yield { source: { kind: 'seeds', lonlat: inTime.lonlat, times: inTime.times }, note: 'waits', waitsFor: namesOf(leaning) };
-        else if (env.heldOf && own.length && own.every(({ lean }) => lean.a.transition?.byHand || lean.k > 1 || (!!clock.full && compare(lean.a.t, t0) < 0))) {
+        else if (env.heldOf && own.length && own.every(({ lean }) => lengthKept(clock, lean.a) || lean.k > 1 || (!!clock.full && compare(lean.a.t, t0) < 0))) {
           // (D9004) Else, behind a length that is kept (or a move that itself waits so), it waits all the same and takes
           // longer. (Behind a move of its own day it still sets off by itself, below: front-layers.ts finds the moves
           // that wait long from the kept lengths alone.)
