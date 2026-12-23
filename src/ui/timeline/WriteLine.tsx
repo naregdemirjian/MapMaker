@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEv
 import { readEventLine } from '../../domain/event-line.ts';
 import { whenSays } from '../../domain/event-when.ts';
 import { calendarNow } from '../calendar-now.ts';
+import { planning } from '../plan/turn.ts';
 import { store } from '../store.ts';
 import { around, intoOf, intoSays, whenOf } from './adding.ts';
 import { inward, outward, type List, type ListLine } from './list.ts';
@@ -38,25 +39,28 @@ export function WriteLine({ l, at, list, names, when, acts, ended }: { l: ListLi
     if (line.when?.backwards) { store.toast('It would end before it starts.', 'refusal'); return false; }
     const made = addAt(list, at, { name: line.name, ...said, into: line.chapter ? intoOf(line.chapter) : chapterInto(at.chapter) });
     if (!made) return false;
+    now.current.text = '';
     setText('');
     // (The date goes to it, as to an event chosen: the next one is written from there on.)
     if (line.when) store.setTime(line.when.start);
     acts.current.written([made.id], more ? made.next : null);
     return true;
   };
-  const now = useRef({ add, text });
+  const now = useRef({ add, text }), enough = useRef(false);
   now.current = { add, text };
+  // (Another page, another arrangement: what is written is made all the same. Not by Esc.)
+  useEffect(() => () => { const { add: make, text: t } = now.current; if (t.trim() && !enough.current) setTimeout(() => { if (store.world === w) make(false); }, 0); }, []);
   useEffect(() => { const a = acts.current; a.flush = () => now.current.add(false); return () => { a.flush = undefined; }; }, [acts]);
   const left = () => {
-    // (Only the window lost the keyboard: the line waits.)
-    if (document.activeElement === box.current) return;
+    // (Only the window lost the keyboard, or it was turned to Plan: the line waits.)
+    if (document.activeElement === box.current || planning()) return;
     const go = () => { if (!box.current || document.activeElement === box.current) return; if (!now.current.text.trim()) acts.current.write(null); else now.current.add(false); };
     // (Pressed elsewhere: once that press has done what it does, so that nothing moves under the hand.)
     if (pressed.current) window.addEventListener('pointerup', () => setTimeout(go, 0), { once: true, capture: true }); else go();
   };
   const key = (e: KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return;
-    const mod = e.ctrlKey || e.metaKey, take = () => { e.preventDefault(); e.stopPropagation(); }, end = () => ended(at.below ?? at.under), to = (n: ReturnType<typeof inward>) => { if (n) acts.current.write({ ...n, said: true, earlier: at }); return !!n; };
+    const mod = e.ctrlKey || e.metaKey, take = () => { e.preventDefault(); e.stopPropagation(); }, end = () => { enough.current = true; ended(at.below ?? at.under); }, to = (n: ReturnType<typeof inward>) => { if (n) acts.current.write({ ...n, said: true, earlier: at }); return !!n; };
     if (e.key === 'Escape') { take(); end(); }
     else if (e.key === 'Enter' && !e.altKey) { take(); if (text.trim()) add(true); else if (!to(outward(list, at))) end(); }
     else if (e.key === 'Tab' && !mod && !e.altKey) { take(); to(e.shiftKey ? outward(list, at) : inward(list, at)); }

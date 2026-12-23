@@ -651,10 +651,10 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
     if (all.some((q) => q.ys < a || q.ys > b)) store.zoomTimelineTo(fresh.slice());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fresh]);
-  // (The line being written stays in sight; another arrangement, or Plan: nothing is being written.)
+  // (The line being written stays in sight, and waits while one plans; another arrangement: nothing is being written.)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (writing) nearLine(NEW_LINE); }, [writing, listed]);
-  useEffect(() => { if (!asList || plan) setWriting(null); }, [asList, plan]);
+  useEffect(() => { if (!asList) setWriting(null); }, [asList]);
   // (Another chapter: from the top.)
   const chapter = chapterNow(), entered = useRef(chapter);
   useEffect(() => { if (entered.current !== chapter) { entered.current = chapter; setScroll(0); } }, [chapter]);
@@ -771,7 +771,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
         {boxes && <div className="on-map plan-away"><EventBoxes key={boxes.of.id ?? 'new'} of={boxes.of} x={boxed_.x} y={boxed_.y} w={w} h={shownH} onDone={closeBoxes} /></div>}
         {most > 0 && <div className="tl-scroll" ref={slider} onScroll={(e) => { const to = e.currentTarget.scrollTop; if (Math.abs(to - scrolled) > 0.5) flushSync(() => setScroll(to)); }}><div style={{ height: rowsH + most }} /></div>}
       </div>
-      {trayH > 0 && <Tray waits={story.waits} names={left} colour={waitColour} chosen={chosenSet} lit={freshKey} found={foundSet} acts={trayActs.current} sig={`${evKey}|${byType}`} />}
+      {trayH > 0 && <Tray waits={story.waits} w={w} names={left} colour={waitColour} chosen={chosenSet} lit={freshKey} found={foundSet} acts={trayActs.current} sig={`${evKey}|${byType}|${s.fontsLoaded}`} />}
       <div className="tl-strip"><ChangesStrip w={w} h={stripH} names={left} start={start} end={end} open={open} short={short} toggle={toggle} years={(a, b) => { stir(); show(a, b); }} still={() => stir()} menu={(e, year) => menuAt(e, x(year), null)} sig={`${evKey}|${s.chosen('change').join()}|${s.timelineBranchRow}`} /></div>
       {card && !moving && <ChangeCard {...card} />}
     </div>
