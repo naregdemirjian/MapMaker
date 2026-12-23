@@ -11,7 +11,7 @@ for (const j of jobs) {
   const want = j.view ?? 'terrain';
   if (want !== view && want !== 'globe') await a.terrain(want === 'terrain');
   view = want;
-  const sets = j.kinds.map((kind, i) => ({ kind, least: j.least ?? RANGE[kind][0], most: j.most ?? RANGE[kind][1], seed: 11 + i, look: { ...defaultLook(kind), zones: undefined, ground: 'nature', ways: 4, appearance: j.look ?? (kind === 'nuclear' ? 'cloud' : 'realistic'), ...(j.style ? { style: j.style } : {}) } }));
+  const sets = j.kinds.map((kind, i) => ({ kind, least: j.least ?? RANGE[kind][0], most: j.most ?? RANGE[kind][1], seed: 11 + i, look: { ...defaultLook(kind), zones: undefined, ground: 'nature', ways: 4, appearance: j.look ?? 'realistic', ...(j.style ? { style: j.style } : {}) } }));
   const placed = await a.run((m, s, { j, sets }) => {
     while (window.__placed) { s.undo(); window.__placed--; }
     const t = performance.now();

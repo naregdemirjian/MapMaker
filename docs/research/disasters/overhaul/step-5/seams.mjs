@@ -9,7 +9,7 @@ import { open, defaultLook, OUT } from '../lib.mjs';
 const a = await open(process.argv[2]);
 for (const j of JSON.parse(process.argv[3])) {
   await a.terrain((j.view ?? 'terrain') === 'terrain');
-  const things = j.things.map((x, i) => ({ ...x, seed: 7 + i, look: { ...defaultLook(x.kind), zones: undefined, ground: 'nature', ways: 4, appearance: x.look ?? (x.kind === 'nuclear' ? 'cloud' : 'realistic'), ...(x.style ? { style: x.style } : {}), ...(x.extras ? { extras: x.extras } : {}) } }));
+  const things = j.things.map((x, i) => ({ ...x, seed: 7 + i, look: { ...defaultLook(x.kind), zones: undefined, ground: 'nature', ways: 4, appearance: x.look ?? 'realistic', ...(x.style ? { style: x.style } : {}), ...(x.extras ? { extras: x.extras } : {}) } }));
   // (An undo goes by the server: what is placed before it is back waits for it.)
   await a.run((m, s) => { while (window.__placed) { s.undo(); window.__placed--; } });
   await a.p.waitForFunction(() => !window.__mapmaker.store.stepping, null, { timeout: 60000 }); await a.p.waitForTimeout(300);
