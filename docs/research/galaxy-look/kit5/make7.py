@@ -8,14 +8,14 @@ from make5 import glx, found, found4, make3, make4, sm, EXT, OUT, SPIN
 
 F7 = dict(
     # the flows: the largest (kpc), sizes' ratio, the squeeze of the 100 pc size, more for larger (+) or smaller (-), the most
-    fl_max=1.6, fl_ratio=1.45, fl_cells=2.5, fl_amp=0.36, fl_slope=0.3, fl_most=0.65, fl_wand=0.8, fl_z=1.0, fl_z_L=0.5, fl_small_first=0, fl_swirl=0.8, fl_width=0.03, fl_bend=0.06, fl_marg=0.7,
-    fl_life=10.0, fl_life_pow=1.0, fl_strain=2.5, fl_wind=6.0,
+    fl_max=1.6, fl_ratio=1.45, fl_cells=2.5, fl_amp=0.42, fl_slope=0.2, fl_most=0.65, fl_wand=0.8, fl_z=1.0, fl_z_L=0.5, fl_small_first=0, fl_swirl=0.8, fl_width=0.03, fl_bend=0.06, fl_marg=0.7,
+    fl_life=8.0, fl_life_pow=2.0, fl_strain=5.0, fl_wind=6.0,
     # a line's soft side (kpc); the share of the gas that is diffuse, the least flow that moves it, its cell
     fl_soft=0.0, fl_in=0.0, fl_in_L=0.1, fl_in_r=(4.0, 4.0), fl_fine=0.0, fl_crisp=0.0, fl_crisp_L=0.05, fl_warm=0.45, fl_warm_in=0.35, fl_warm_out=0.8, cold_at=(0.2, 0.9), fl_warm_L=0.18, fl_warm_cell=0.02, fl_clump=0.1, fl_clump_L=0.13,
     # the arms' own flow to the lane: how much of the way (gas coming in; gas behind), from how far (kpc)
     lane_c=(0.9, 0.55), lane_w=(0.32, 0.3), lane_at=0.25,
     # the gas before any flow: the arms' swell (and the long shades between them: swirl)
-    kappa=0.24,
+    kappa=0.2,
     # pink: how far a cluster lights the gas (kpc, for a mass of 1), the density that glows well, its strength
     pk_reach=0.009, pk_ref=60.0, pk_gain=0.18, pk_steep=1.0, pk_least=0.4, pk_age=8.0, pk_hollow=0.8, pk_cap=2.5, hz_points=0.12, complexes=0.65, cx_most=120.0, cx_rich=1.0, cx_size=0.07, cx_sub=0.013, cl_rag=1.0, hold_light=2.0, hold_L=0.07, pk_rag=0.35, pk_rag_L=0.14, pk_halo=0.15, pk_warp=0.05, pk_core=1.0, burst=0.4, burst_L=1.3, burst_grain=0.7, stream=0.7, bay=0.42, bar2=3.0,
     lane_in=0.15, lane_share=0.35, lane2=0.9, lane2_at=0.1, floor=0.85,

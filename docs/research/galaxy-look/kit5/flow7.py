@@ -199,7 +199,8 @@ WARM = dict(fl_small_first=0, fl_amp=0.58, fl_slope=0.0, fl_most=0.65, fl_width=
 def cold(K, G):
     """Where the gas is cold and dense enough to stand in threads (1): the arms, the spurs, the inner disc. Between the arms (0)
     most of it is diffuse: there a photograph shows broad shades and few faint threads, not lines everywhere alike."""
-    if '_cold' not in G:
+    if G.get('_cold_at') != tuple(K['cold_at']):
+        G['_cold_at'] = tuple(K['cold_at'])
         s = ndi.gaussian_filter(G['sig0'].astype(np.float32), 0.16 / 40 * G['sig0'].shape[0])[2::4, 2::4]; n = s.shape[0]; g = (np.arange(n) + 0.5) / n * 40 - 20; R = np.hypot(g[None], g[:, None]); b = (R / 0.25).astype(int).ravel()
         m = ndi.gaussian_filter1d(np.bincount(b, s.ravel()) / np.maximum(np.bincount(b), 1), 2.0); t = s / np.maximum(m[b].reshape(n, n), 1e-6); G['_cold'] = np.maximum(sm((t - K['cold_at'][0]) / K['cold_at'][1]), 1 - sm((R - 3.5) / 2.5)).astype(np.float32)
     return G['_cold']

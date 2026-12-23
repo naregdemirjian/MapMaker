@@ -17,7 +17,7 @@ def one(G, kv, P, T):
         if not (k in a or k in cam7.GAINS or k in make7.F7 or k in G['K'] or k in known): raise SystemExit('no such setting: ' + k)          # one passed over in silence cost a false trial
         (a if k in a else g if k in cam7.GAINS else gk if k in make7.F7 or k in G['K'] else c)[k] = v
     G = dict(G); G['K'] = {**G['K'], **make7.F7, **G.get('own', {}), **gk}; make7.relight(G, G['K']); make7.restar(G, G['K']); T.append(time.time())
-    key = str([(k, G['K'][k]) for k in sorted(G['K']) if k[:3] in ('fl_', 'lan', 'kap', 'act', 'war')]); make7.patch(); box = (a['tx'], a['ty'], a['half'])
+    key = str([(k, G['K'][k]) for k in sorted(G['K']) if k[:3] in ('fl_', 'lan', 'kap', 'act', 'war', 'col')]); make7.patch(); box = (a['tx'], a['ty'], a['half'])
     key += str([(k, G['K'].get(k)) for k in COMP])
     if key not in _D and any(k in gk for k in COMP):
         K = {**G['K'], 'comp_n': 640}; make7.found.mw_strands = _MW; lay = (make7.make6.layout_b if K['layout'] == 'b' else lambda K, s: make7.make6.layout_a(K))(K, K['seed']); make7.found.mw_strands = lambda: lay

@@ -279,6 +279,23 @@ All three rank the reference above ours, today's app last. "08 [ours] could pass
   too even, 4. **The pink is named by nobody any more** (12 of 16 in the second run), nor is the haze.
 - For the reference: "its bar runs into the arms at both ends, the dust lies in thin branching threads along them".
 
+**Eighth run** (galaxy g17: the cause of the combed dust mended, a true net of threads; `LOG.md` 11, trial 33). No photograph
+miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 93, 85, 88 | **89 %** |
+| **Ours** | 92, 90, 90 | **91 %** |
+| Today's app | 99, 98, 98 | 98 % |
+
+All three rank the reference above ours, today's app last. **Pair, ours beside the reference: the reference 5 of 5, three times
+"narrow", twice "plain".** Ours is named less surely than in any run before, and yet loses every pair: the threads had become
+sharp, and now their fault was plain to see.
+
+- Named in ours: **the dust, 8 of 8** ("thin cracks laid over the disc", "crack-like squiggles of much the same size, more scattered
+  over the disc than gathered into lanes"); knots and clusters as "soft round dots" with "the same soft glow", 5; the bar, 4.
+- For ours: "a cleaner black sky and crisp, bright blue arms", "a truer black sky and a more natural fade at the rim".
+
 **The seven runs together** (the reference's mean, then ours): 92/97, 90/94, 92/95, 91/94, 93/92, 94/92, 93/94. Ours over today's
 app 15 of 15; ours over the reference 0 of 25, then 2 of 5. Three judges a run cannot part 92 from 94; what they can say is
 that since the fifth run ours is named about as surely as the reference, and today's app always more surely than both.
