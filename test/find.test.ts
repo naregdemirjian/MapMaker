@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { World } from '../src/world-model/world.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
 import * as cmd from '../src/domain/commands.ts';
-import { gregorian, NEG_INF, type Instant } from '../src/core-time/index.ts';
+import { gregorian, NEG_INF, NO_DATE, type Instant } from '../src/core-time/index.ts';
 import { askSays, asks, find, plainAsk, readAsk, removeList, savedLists, saveList, wordsIn, type Ask, type FindOn } from '../src/domain/find.ts';
 import { asideNow, leaveAsIs, looseEnds, openEnds } from '../src/domain/loose.ts';
 import { landLedger } from '../src/domain/land-ledger.ts';
@@ -118,4 +118,15 @@ test('loose ends: what may want land and what may not, no chapter, no place, one
   assert.deepEqual(openEnds(p.w, ends().nochapter), []); assert.equal(openEnds(p.w, ends().noland).length, 1);
   leaveAsIs(p.w, ['nochapter'], false, 'events in no chapter');
   assert.equal(asideNow(p.w).size, 0); assert.equal(p.w.get('meta', 'aside'), undefined);
+});
+
+test('loose ends: events with no date yet are under that alone until they have one; found by name all the same (D689)', () => {
+  const p = project(), ends = () => looseEnds(p.w, p.events(), landLedger(p.w, p.engine, p.space, p.layer), p.w.arrangement(p.space)), names = (l: Array<{ id: string }>) => l.map((x) => p.w.get('event', x.id)!.name);
+  assert.deepEqual(names(ends().nodate), []);
+  const id = cmd.createEvent(p.w, { name: 'The bridge falls', type_id: 'war', start: NO_DATE, groups: [p.chapter] }).result, e = ends();
+  assert.deepEqual([names(e.nodate), names(e.land), names(e.noland), names(e.nochapter)], [['The bridge falls'], ['Peace is made'], ['Ada Quill dies'], ['Ada Quill dies']]);
+  assert.deepEqual(p.got({ words: 'bridge' }), ['The bridge falls']);
+  cmd.updateEvent(p.w, id, { start: Y(1241) });
+  const now = ends();
+  assert.deepEqual([names(now.nodate), names(now.land)], [[], ['The bridge falls', 'Peace is made']]);
 });

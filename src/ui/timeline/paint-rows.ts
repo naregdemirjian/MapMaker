@@ -227,7 +227,7 @@ function paintEach(ctx: CanvasRenderingContext2D, v: RowsView, rows: readonly Ro
 export interface Held {
   /** The events moved, where they would be (years). */
   events?: ReadonlyMap<string, { ys: number; ye: number }>;
-  /** The date said, and where (years). */
+  /** Where (years), and the date said there (none: it is said by the hand). */
   at?: number; says?: string;
   /** The chapter they would come into. */
   into?: string | null;
@@ -263,10 +263,10 @@ export function paintHeld(ctx: CanvasRenderingContext2D, v: RowsView, held: Held
       else { ctx.fillStyle = STEM; const c = r.cards!.cards.find((q) => q.id === x.id)!; ctx.fillRect(Math.round(x0), y + 5, 1, y0 + cardY(r, c.row) - y - 5); }
     }
   }
-  if (held.at !== undefined && held.says) {
+  if (held.at !== undefined) {
     const x = at(held.at);
     ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(Math.round(x), 0, 1, h);
-    paintPlate(ctx, held.says, x + 4, 2, w, WORDS);
+    if (held.says) paintPlate(ctx, held.says, x + 4, 2, w, WORDS);
   }
   if (held.box) {
     const { x0, y0, x1, y1 } = held.box, a = Math.min(x0, x1), b = Math.min(y0, y1), bw = Math.abs(x1 - x0), bh = Math.abs(y1 - y0);

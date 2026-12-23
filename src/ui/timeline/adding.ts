@@ -53,6 +53,11 @@ export const usualEnd = (start: Instant): Instant | null => (isNoDate(start) ? n
 const noneKey = (): string => `mapmaker.adds.${store.timelineAs === 'list' && store.pageNow() === 'timeline' ? 'list' : 'story'}`;
 export const noneMeant = (): boolean => { try { const k = noneKey(), kept = localStorage.getItem(k); return kept ? kept === 'none' : k.endsWith('list'); } catch { return false; } };
 export const meanNone = (on: boolean): void => { try { localStorage.setItem(noneKey(), on ? 'none' : 'viewed'); } catch { /* not kept */ } store.notify(); };
+/** The two, to choose from; `then`: once one is chosen. */
+export const noneItems = (then: () => void): MenuItem[] => {
+  const none = noneMeant(), take = (on: boolean) => () => { meanNone(on); then(); };
+  return [{ heading: 'A line with no date in it' }, { label: `is on the date viewed, ${calendarNow().format(dayViewed(), 'day')}`, checked: !none, testId: 'none-viewed', run: take(false) }, { label: 'has no date yet', checked: none, testId: 'none-none', run: take(true) }];
+};
 /** When an event is, as its line says it. */
 export function whenOf(line: EventLine | null, none: boolean): { start: Instant; end: Instant | null; precision?: When['precision'] } {
   if (line?.when) return { start: line.when.start, end: line.when.end ?? usualEnd(line.when.start), precision: line.when.precision };
