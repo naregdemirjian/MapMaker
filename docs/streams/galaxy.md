@@ -163,6 +163,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 23 December 2026: **step 1 of the plan is done (D3009): the app's own code makes a galaxy as the study did**, the default Milky Way and the studio's four kinds of the study, in slices on the graphics card
   (`src/space/galaxy6-*.ts`); no screen uses it yet, nothing a user sees has changed. Photographed by the study's camera beside the accepted pictures: `docs/research/galaxy-look/b1-beside-the-accepted.jpg`. By eye the same
   galaxies; knots and swirls lie elsewhere, since the lots are the app's own. 73 to 77 s in the test browser without a graphics card; a real card's time is not known. How to repeat the proof: `docs/research/galaxy-look/b1/README.md`.
+- **The parent session's verdict on step 1 (23 December).** Accepted, looked at full size: the Milky Way and the four kinds made by the app's own code stand beside the study's as twins of one family
+  (`docs/research/galaxy-look/b1-beside-the-accepted.jpg`). The young light nearer the middle of studio galaxies is kept: it makes them better (`b1-two-arms.jpg`). To mend in step 4: the short bright dash of arm below
+  the middle of the Milky Way (another lot). Seen for step 5: aslant, broad dust still has a few upright teeth (`b1-two-arms.jpg`, left of the middle).
+  **Under way**: step 2 (the photograph) and step 3a (in the real map, whole views); then 3b (close in, all other pictures) and 4.
 
 ## What the user asked for
 

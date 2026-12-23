@@ -10906,6 +10906,8 @@ try {
     const st = <T,>(f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`) as Promise<T>;
     await page.getByTestId('studio-timeline').click();
     await h.chooseMap('Earth');
+    // (Nothing chosen: the page has the window's width, and the bar all its parts.)
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
     await page.getByTestId('timeline-fit').click();
     // The head: play, the date viewed, where one is in the story, finding, zoom, a new event, and the rarer choices.
     // (D520, timeline-37: Compare is not on the Timeline page.)
@@ -10983,10 +10985,13 @@ try {
     const at: [number, number] = [canvas.x + bar.x0, canvas.y + l.top + mine.y + mine.line];
     await page.mouse.click(at[0], at[1]);
     assert.deepEqual(await st('s.selection'), { kind: 'event', id });
-    // (The right column opens for it: the years step along where it would have covered the event's card.)
+    // (The right column opens for it: the years step along where it would have covered the event's card, and with fewer
+    // events in view the rows above may grow.)
     await page.getByTestId('event-panel').waitFor();
     await page.waitForTimeout(400);
-    at[0] = canvas.x + (await laid()).tracks.find((t) => t.id === gid)!.bars[0].x0;
+    const now = await laid(), here = now.tracks.find((t) => t.id === gid)!;
+    at[0] = canvas.x + here.bars[0].x0;
+    at[1] = canvas.y + now.top + here.y + here.line;
     const startOf = () => st<number>(`s.world.get('event', ${JSON.stringify(id)}).start_day`);
     const day0 = await startOf();
     const yearsPerPx = whole / canvas.width;
@@ -11018,9 +11023,10 @@ try {
     await page.getByTestId('timeline-new-name').waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await page.getByTestId('event-boxes').count(), 0);
-    // An event of another track dragged up or down onto the group's track joins the group. (All in view again: the right
-    // column has narrowed the years.)
-    await page.getByTestId('timeline-fit').click();
+    // An event of another track dragged up or down onto the group's track joins the group. (All in view again, by the key:
+    // the right column has narrowed the years, and the bar over them.)
+    await page.keyboard.press('Home');
+    await page.waitForTimeout(400);
     l2 = await laid();
     const other = l2.tracks.find((t) => t.id === '__ungrouped' && !t.folded && t.bars.some((b) => b.ids.length === 1))!;
     const ob = other.bars.find((b) => b.ids.length === 1)!;
