@@ -9,6 +9,8 @@ import * as cmd from '../../domain/commands.ts';
 import { eventFilterSet, sortedGroups } from './EventGroups.tsx';
 import { filterKey } from '../chapter.ts';
 import { layoutStoryline, labelRect, storyCrossings, lineCrossings, type SLEvent, type SLStop, type SLLaid, type SLMetrics } from '../storyline-layout.ts';
+import { periodName, periodRows, periods, rowName } from '../../domain/periods.ts';
+import { choosePeriod } from '../period-acts.ts';
 import { openMenu, eventMenu } from './ContextMenu.tsx';
 import type { MenuItem } from '../store.ts';
 import { nameMatches } from '../name-match.ts';
@@ -518,7 +520,7 @@ export function StoryLine() {
       const e = world.get('event', id);
       if (!e || undated(e)) return null;
       return { t0: toApproxYear(fromStore(e.start_day, e.start_ms)), t1: e.end_day !== null ? toApproxYear(fromStore(e.end_day, e.end_ms ?? 0)) : null, name: settings.looks[id]?.name?.trim() || e.name };
-    }, (d) => toApproxYear(instant(d)))) {
+    }, (d) => toApproxYear(instant(d)), (row) => periods(world).filter((x) => x.row === row).map((x) => ({ id: x.id, name: periodName(x, calendarNow()), t0: toApproxYear(x.start), t1: toApproxYear(x.end), color: x.color })))) {
       // (Until the next: its last year is the one before the next begins, not the next's first.)
       const end = sp.t1 === null ? null : yearText(sp.untilNext ? sp.t1 - 1 / 366 : sp.t1);
       const date = !st.names.dates ? '' : end === null ? `from ${yearText(sp.t0)}` : yearText(sp.t0) === end ? end : `${yearText(sp.t0)} – ${end}`;
@@ -831,8 +833,20 @@ export function StoryLine() {
   /** (D623) A section's menu: renamed, seen whole, its settings, removed (an event's shown again). */
   function sectionMenu(e: React.MouseEvent, id: string) {
     e.preventDefault(); e.stopPropagation();
-    const sp = spans.get(id), sec = settings.sections.find((x) => x.id === id);
+    const sp = spans.get(id), sec = settings.sections.find((x) => x.id === (sp?.of ?? id));
     if (!sp || !sec) return;
+    // (D691) A period of the timeline: named, dated and coloured there.
+    if (sp.period) {
+      const row = rowName(periodRows(world).find((r) => r.id === sec.row));
+      openMenu(e, [
+        { label: 'Its page', testId: 'sl-section-page', run: () => { choosePeriod(sp.period!); store.openPanel('properties'); } },
+        { label: 'All of it in view', run: () => zoomInto(sp.t0, sp.t1 ?? laid.tOf(laid.width)) },
+        { label: 'Sections…', run: () => { store.set({ storyTab: 'look' }); store.openPanel('story-design'); window.dispatchEvent(new Event('mapmaker:story-sections')); } },
+        'divider',
+        { label: `Take “${row}” off the chart`, note: 'the periods stay on the timeline', testId: 'sl-section-remove', run: () => changeStory((x) => ({ ...x, sections: x.sections.filter((y) => y.id !== sec.id) }), 'Take a row of periods off the chart') },
+      ], sp.name);
+      return;
+    }
     openMenu(e, [
       { label: 'Rename…', testId: 'sl-section-rename', run: () => renameSection(id) },
       { label: 'All of it in view', run: () => zoomInto(sp.t0, sp.t1 ?? laid.tOf(laid.width)) },
@@ -1471,9 +1485,11 @@ export function StoryLine() {
         const sp = spans.get(sc.id), i = laid.sections.indexOf(sc);
         // (D642) Wrapped: within its row.
         const y0 = !win.stick ? (breaks ? win.y0 : 0) : Math.min(0, win.y0), y1 = !win.stick ? (breaks ? win.y1 : laid.height) : Math.max(laid.height, win.y1);
+        // (D691) A period keeps its colour, seen (the look's bands are of one colour, every other paler).
+        const deep = sp?.period ? Math.max(0.1, st.sections.opacity) : st.sections.opacity * (i % 2 ? 0.45 : 1);
         return (
           <g key={`sec${sc.id}`} className="sl-section-band" pointerEvents="none">
-            {st.sections.bands && <rect x={sc.x0} y={y0} width={sc.x1 - sc.x0} height={y1 - y0} fill={colour(sp?.color ?? st.sections.fill)} fillOpacity={st.sections.opacity * (i % 2 ? 0.45 : 1)} />}
+            {st.sections.bands && <rect x={sc.x0} y={y0} width={sc.x1 - sc.x0} height={y1 - y0} fill={colour(sp?.color ?? st.sections.fill)} fillOpacity={deep} />}
             {st.sections.edges && !sc.cut0 && <line x1={sc.x0} x2={sc.x0} y1={y0} y2={y1} stroke={colour(st.sections.edgeColor)} />}
             {st.sections.edges && !sc.cut1 && <line x1={sc.x1} x2={sc.x1} y1={y0} y2={y1} stroke={colour(st.sections.edgeColor)} />}
           </g>
@@ -1552,13 +1568,15 @@ export function StoryLine() {
         const sh = built.m.sectionHead ?? 26, rowY = 4 + sc.row * sh, shift = !win.stick ? 0 : Math.max(0, win.y0 + (down ? 50 : 0)), hy = rowY + shift + st.sections.titleSize * 0.95 + 4;
         const hx = Math.max(sc.x0 + 10, Math.min(!win.stick ? Math.max(sc.x0 + 10, breaks ? win.x0 + 10 : sc.x0 + 10) : Math.max(sc.x0 + 10, win.x0 + (down ? 10 : 54)), sc.x1 - 10 - w));
         const halo = { paintOrder: 'stroke' as const, stroke: bg, strokeWidth: 4, strokeLinejoin: 'round' as const };
-        return (
-          <text key={`sh${sc.id}`} className="sl-section-head" {...along(hx, hy, rowY + shift - 4 + sh / 2)} data-testid={`sl-section-${sp.name}`} style={{ font: secFont, fill: colour(st.sections.titleColor), letterSpacing: ls ? `${ls}em` : undefined, ...halo }}
-            onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => { e.stopPropagation(); void renameSection(sc.id); }} onContextMenu={(e) => sectionMenu(e, sc.id)}>
-            <title>{`${sp.name}${sp.date ? `, ${sp.date}` : ''}: double-click to rename, right-click for more`}</title>
+        // (D691) A period: a line in its colour under its name, as at the top of the timeline; a click chooses it.
+        return (<g key={`sh${sc.id}`}>
+          {sp.period && <rect x={sc.x0} y={rowY + shift + sh - 8} width={sc.x1 - sc.x0} height={3} fill={colour(sp.color!)} pointerEvents="none" />}
+          <text className="sl-section-head" {...along(hx, hy, rowY + shift - 4 + sh / 2)} data-testid={`sl-section-${sp.name}`} style={{ font: secFont, fill: colour(st.sections.titleColor), letterSpacing: ls ? `${ls}em` : undefined, ...halo }}
+            onPointerDown={(e) => e.stopPropagation()} onClick={sp.period ? () => choosePeriod(sp.period!) : undefined} onDoubleClick={(e) => { e.stopPropagation(); if (sp.period) store.openPanel('properties'); else void renameSection(sc.id); }} onContextMenu={(e) => sectionMenu(e, sc.id)}>
+            <title>{`${sp.name}${sp.date ? `, ${sp.date}` : ''}: ${sp.period ? 'a period of the timeline; double-click for its page' : 'double-click to rename'}, right-click for more`}</title>
             {head}{date && <tspan dx={12} style={{ font: f.date, fill: colour(st.names.dateColor), letterSpacing: 'normal' }}>{date}</tspan>}
           </text>
-        );
+        </g>);
       })}
       {/* (D577, storyline-40) A line's name before its start; scrolled past it, pinned just above its line right of the
           tool strip (with a halo, so the line does not strike it through), and only while that line is in view.
@@ -1752,7 +1770,7 @@ export function StoryLine() {
       {tool !== 'select' && <div className="sl-tip">{tool === 'note' ? 'Click where the note goes' : tool === 'text' ? 'Click where the words go' : 'Drag between items · Shift: keep drawing'} · Esc to stop</div>}
       <input ref={files} type="file" accept="image/*" multiple hidden onChange={(e) => { const fl = e.target.files; if (fl?.length) void addStoryPictures(fl, placeAt.current ?? centre(), pictureRef); e.target.value = ''; }} data-testid="sl-picture-file" />
       {exp && <svg ref={exportSvg} style={{ position: 'absolute', left: -200000, top: 0, visibility: 'hidden' }} width={10} height={10}><g data-export="1">{down ? <g transform="matrix(0 1 1 0 0 0)">{breaks ? drawing('slre-') : main}</g> : breaks ? drawing('slre-') : main}</g></svg>}
-      {!laid.stops.length && !laid.grounds.length && <div className="sl-empty">No events yet: “+ Event” or a double-click on the timeline makes one.</div>}
+      {!laid.stops.length && !laid.grounds.length && <div className="sl-empty">No events yet. A double-click here makes one.</div>}
       {editing && (() => {
         const it = items.find((i) => i.id === editing.id);
         if (!it || it.kind === 'picture' || it.kind === 'title' || it.kind === 'key') return null;

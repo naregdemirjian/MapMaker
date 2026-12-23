@@ -82,6 +82,8 @@ function more(strip: HeadStrip, zoom: (f: number) => void, full: boolean, add: (
     { label: 'Show the periods', checked: periodsShown(), testId: 'timeline-periods-shown', run: () => showPeriods(!periodsShown()) },
     { label: 'Show the strip of changes', checked: strip.open, disabled: strip.short && !strip.open, why: 'Drag the timeline taller first', testId: 'timeline-strip', run: strip.toggle },
     { label: 'Name the other timelines under it', checked: store.timelineBranchRow, disabled: !branches, why: 'There is only one timeline', testId: 'timeline-branch-row', run: () => store.setTimelineDisplay({ branchRow: !store.timelineBranchRow }) },
+    'divider',
+    { label: 'As a chart ↗', note: 'in Presentation', testId: 'timeline-as-chart', run: () => store.setPage('charts') },
     ...(full ? [] : playWayItems()), // (D9008, border moves: where Play has no ▾ of its own)
   ];
 }

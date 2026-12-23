@@ -38,9 +38,11 @@ export interface LineLook { color?: string; width?: number; dash?: 'solid' | 'da
 /**
  * (D623) A section: a named stretch across all the lines (an age, a book). From an event (it follows the event's dates;
  * its name, the event's unless given) or from dates of its own (days since 1970; no end: it runs until the next
- * section begins, or to the end of the story). On the story line it is drawn instead of its event.
+ * section begins, or to the end of the story). On the story line it is drawn instead of its event. (D691) Or a whole row
+ * of periods (`row`, its id; '' the first): one entry, a section for each period in it, with its name, dates and colour,
+ * as they are now and as they change.
  */
-export interface StorySection { id: string; name: string; event?: string; start?: number; end?: number; color?: string }
+export interface StorySection { id: string; name: string; event?: string; row?: string; start?: number; end?: number; color?: string }
 
 /** (D627) The page a saved picture is made for: a size (see ui/story-pages.ts), turned upright or not, and the margin (a share of the page's shorter side). */
 export interface StoryPage { size: string; portrait: boolean; margin: number }
@@ -95,9 +97,9 @@ function readSections(got: unknown): StorySection[] {
   const out: StorySection[] = [];
   for (const x of got) {
     if (!x || typeof x !== 'object' || typeof x.id !== 'string') continue;
-    const event = typeof x.event === 'string' ? x.event : undefined;
-    if (!event && !isNum(x.start)) continue;
-    out.push({ id: x.id, name: typeof x.name === 'string' ? x.name : '', ...(event ? { event } : { start: x.start, ...(isNum(x.end) ? { end: x.end } : {}) }), ...(typeof x.color === 'string' && x.color ? { color: x.color } : {}) });
+    const event = typeof x.event === 'string' ? x.event : undefined, row = !event && typeof x.row === 'string' ? x.row : undefined;
+    if (!event && row === undefined && !isNum(x.start)) continue;
+    out.push({ id: x.id, name: typeof x.name === 'string' ? x.name : '', ...(event ? { event } : row !== undefined ? { row } : { start: x.start, ...(isNum(x.end) ? { end: x.end } : {}) }), ...(typeof x.color === 'string' && x.color ? { color: x.color } : {}) });
   }
   return out;
 }
@@ -118,15 +120,18 @@ function readPage(got: unknown): StoryPage {
 }
 
 /** (D623) A section where it lies, in years (t1 null: to the end of the story), named. */
-export interface SectionSpan { id: string; name: string; t0: number; t1: number | null; color?: string; event?: string; /** Its end is where the next begins. */ untilNext?: boolean }
+export interface SectionSpan { id: string; name: string; t0: number; t1: number | null; color?: string; event?: string; /** (D691) The period it is, and the entry it comes from (its row). */ period?: string; of?: string; /** Its end is where the next begins. */ untilNext?: boolean }
+/** (D691) A period as a section of a chart, its dates in years. */
+export interface PeriodSpan { id: string; name: string; t0: number; t1: number; color: string }
 
 /**
  * (D623) Where each section lies: an event's from its dates (gone: left out), others from their own; one with no end
  * (or from an event that is a moment) runs until the next section begins. In order of their starts.
  */
-export function sectionSpans(sections: StorySection[], eventOf: (id: string) => { t0: number; t1: number | null; name: string } | null, yearOfDay: (day: number) => number): SectionSpan[] {
+export function sectionSpans(sections: StorySection[], eventOf: (id: string) => { t0: number; t1: number | null; name: string } | null, yearOfDay: (day: number) => number, periodsOf: (row: string) => readonly PeriodSpan[] = () => []): SectionSpan[] {
   const out: SectionSpan[] = [];
   for (const s of sections) {
+    if (s.row !== undefined) { for (const p of periodsOf(s.row)) out.push({ id: `${s.id}:${p.id}`, name: p.name, t0: p.t0, t1: p.t1 > p.t0 ? p.t1 : null, color: s.color ?? p.color, period: p.id, of: s.id }); continue; }
     let t0: number, t1: number | null, name = s.name.trim();
     if (s.event) {
       const e = eventOf(s.event);

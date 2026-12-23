@@ -2452,6 +2452,8 @@ export class AppStore {
   }
   /** Design (D236): the Looks panel in front, in the page worked in if it holds one, else in the Looks studio. */
   design() {
+    // (D691) On a chart: how the event or thing chosen looks on it.
+    if (this.pageNow() === 'charts') { this.set({ storyTab: 'chosen' }); this.openPanel('story-design'); return; }
     if (!panelOn('looks', this.pageNow())) this.jumpTo('looks');
     this.openPanel('looks');
     // (D538, history-82) A short flash of the Looks panel, so a press with it already in view is seen to do something.

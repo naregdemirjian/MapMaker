@@ -184,7 +184,7 @@ export const STYLE_SECTIONS: Array<{ id: keyof StoryStyle; name: string; hint: s
     { key: 'fill', label: 'Gathered stop colour', type: 'color', when: (s) => s.collapse.on },
     { key: 'text', label: 'Its text colour', type: 'color', when: (s) => s.collapse.on },
   ] },
-  { id: 'sections', name: 'Sections', hint: 'bands for ages or books, their headings', fields: [
+  { id: 'sections', name: 'How sections look', hint: 'their bands, edges and headings', fields: [
     { key: 'bands', label: 'Show the bands', type: 'toggle', tip: 'A band behind all the lines for each section, every other one paler' },
     { key: 'fill', label: 'Band colour', type: 'color', when: (s) => s.sections.bands, tip: 'A section given a colour of its own keeps it' },
     { key: 'opacity', label: 'Band opacity', type: 'range', min: 0, max: 0.5, step: 0.01, when: (s) => s.sections.bands },

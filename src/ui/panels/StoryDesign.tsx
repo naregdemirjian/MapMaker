@@ -18,6 +18,10 @@ import type { World } from '../../world-model/world.ts';
 import { storyNow, styleOf, changeStory, previewStory, setStyle, setItem, removeItems, chosenItem } from '../story-state.ts';
 import { THEMES, STYLE_SECTIONS, FONTS, colour, type Field, type StoryStyle } from '../story-style.ts';
 import { PicturesSection } from '../components/Pictures.tsx';
+import { ChartSketch } from '../charts/ChartList.tsx';
+import { under } from '../charts/charts.ts';
+import { openMenu } from '../components/ContextMenu.tsx';
+import { periodRows, periods, rowName, type PeriodRow } from '../../domain/periods.ts';
 import { StoryIcon, STORY_ICONS, addSection } from '../components/StoryLine.tsx';
 import { TYPE_ICONS } from '../story-icons.ts';
 import { PAGES, pageOf, pagePixels } from '../story-pages.ts';
@@ -123,18 +127,6 @@ function Control({ f, value, preview, commit, testId }: { f: Field; value: unkno
 }
 
 /** A small drawing of a theme. */
-function ThemeSwatch({ st }: { st: StoryStyle }) {
-  const c = st.lines.color, bg = st.canvas.background;
-  return (
-    <svg viewBox="0 0 80 38" preserveAspectRatio="none">
-      <rect width="80" height="38" fill={bg} />
-      <path d="M4,24 L76,24 M22,24 C30,24 30,12 38,12 L52,12 C60,12 60,24 68,24" fill="none" stroke={c} strokeWidth={Math.min(5, st.lines.width * 0.6)} strokeLinecap="round" />
-      {[14, 45, 70].map((x, i) => <circle key={x} cx={x} cy={i === 1 ? 12 : 24} r={3} fill={st.stops.fill === 'solid' ? st.stops.color : st.stops.fill === 'own' ? st.stops.fillColor : bg} stroke={st.stops.colorBy === 'one' ? st.stops.color : c} strokeWidth={1.5} />)}
-      <rect x="6" y="29" width="18" height="3" rx="1" fill={st.names.color} /><rect x="36" y="4" width="20" height="3" rx="1" fill={st.names.color} />
-    </svg>
-  );
-}
-
 const ITEM_NAMES: Record<StoryItem['kind'], string> = { picture: 'Picture', note: 'Note', text: 'Words', link: 'Drawn line', title: 'Title', key: 'Key' };
 /** (D522, storyline-59) A picture by its caption or file, a line by its ends. */
 const endName = (w: World, items: StoryItem[], e: StoryEnd): string =>
@@ -185,7 +177,7 @@ export function StoryDesignPanel() {
         {THEMES.map((t) => (
           <button key={t.id} className={`sd-theme ${settings.theme === t.id ? 'on' : ''}`} title={`${t.name}: every part of the look as this theme has it (your own changes go; undo brings them back)`}
             onClick={() => { const own = Object.keys(settings.style).length > 0; changeStory((x) => ({ ...x, theme: t.id, style: {} }), `Chart theme: ${t.name}`); if (own) store.result('Your own changes to the look were replaced', { label: 'Undo', run: () => store.undo() }); }} data-testid={`sd-theme-${t.id}`}>
-            <ThemeSwatch st={t.style} /><span>{t.name}</span>
+            <ChartSketch st={t.style} /><span>{t.name}</span>
           </button>
         ))}
       </div>
@@ -465,12 +457,25 @@ function SectionList({ world, settings, st }: { world: World; settings: StorySet
     for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
     return next as unknown as StorySection;
   }) }), label);
+  // (D691) The rows of periods that are not its sections yet.
+  const rows = periodRows(world).map((r) => ({ ...r, n: periods(world).filter((p) => p.row === r.id).length })), free = rows.filter((r) => r.n && !settings.sections.some((x) => x.row === r.id));
+  const take = (r: PeriodRow) => addSection({ name: '', row: r.id }, `Sections from “${rowName(r)}”`);
   const sorted = [...settings.sections].sort((a, b) => (a.event ? world.get('event', a.event)?.start_day ?? 0 : a.start ?? 0) - (b.event ? world.get('event', b.event)?.start_day ?? 0 : b.start ?? 0));
   return (
     <div className="sd-fields" data-testid="sd-sections">
       {!sorted.length && <p className="sd-hint">A named stretch across all the lines: an age, a book. Right-click an event on the chart: <i>Make it a section</i> (it follows the event's dates); or right-click the line: <i>Start a section here</i>.</p>}
       {sorted.map((sec) => {
         const ev = sec.event ? world.get('event', sec.event) : null;
+        if (sec.row !== undefined) {
+          const r = rows.find((x) => x.id === sec.row);
+          return (
+            <div key={sec.id} className="sd-section" data-testid="sd-section-row">
+              <div className="sd-section-head"><b className="cut">{r ? rowName(r) : 'A row of periods no longer there'}</b><span className="spacer" />
+                <button className="small icon-only" title="Take them off the chart (the periods stay on the timeline)" aria-label="Take them off the chart" onClick={() => changeStory((x) => ({ ...x, sections: x.sections.filter((y) => y.id !== sec.id) }), 'Take a row of periods off the chart')} data-testid="sd-section-remove"><Icon name="close" size={12} /></button></div>
+              {r && <p className="sd-hint">{r.n === 1 ? '1 period' : `${r.n} periods`} of the timeline: their names, dates and colours follow it.</p>}
+            </div>
+          );
+        }
         return (
           <div key={sec.id} className="sd-section" data-testid="sd-section">
             <div className="sd-section-head"><Words value={sec.name} placeholder={ev?.name ?? 'A name'} testId="sd-section-name" onCommit={(v) => set(sec.id, { name: v.trim() }, 'Rename a section')} />
@@ -485,8 +490,10 @@ function SectionList({ world, settings, st }: { world: World; settings: StorySet
           </div>
         );
       })}
-      <div className="sd-row">
+      <div className="sd-ways">
         <button className="small" title="A section from the date viewed on, until the next one begins" onClick={async () => { const n = await store.askText('A new section', 'Its name (an age, a book…)', '', 'Add'); if (n?.trim()) addSection({ name: n.trim(), start: store.time.day }, 'Add a section'); }} data-testid="sd-section-add">+ From the date viewed</button>
+        <button className="small" disabled={!free.length} aria-haspopup={free.length > 1 ? 'menu' : undefined} title={!rows.some((r) => r.n) ? 'No periods yet: they are made on the Timeline page, over the years' : !free.length ? 'Your periods are sections already' : 'A section for each period, with its name, dates and colour, now and as they change'}
+          onClick={(e) => { if (free.length === 1) take(free[0]); else openMenu(under(e), free.map((r) => ({ label: rowName(r), note: r.n === 1 ? '1 period' : `${r.n} periods`, testId: `sd-section-periods-${rowName(r)}`, run: () => take(r) })), 'A row of periods'); }} data-testid="sd-section-periods">{free.length > 1 ? <>From a row of periods<Icon name="down" size={12} /></> : 'From the periods'}</button>
         <button className="small" disabled={!fresh.length} title={!eras.length ? 'The calendar of this map has no eras (a calendar of your own can have them)' : !fresh.length ? 'Its eras are sections already' : `A section for each era of the ${cal.name} calendar, each until the next`}
           onClick={() => changeStory((x) => ({ ...x, sections: [...x.sections, ...sectionsFromEras(x.sections, eras)] }), 'Sections from the calendar\'s eras')} data-testid="sd-section-eras">From the calendar's eras</button>
       </div>

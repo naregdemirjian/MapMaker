@@ -1,6 +1,7 @@
 // (D691) The charts of the story, seen and made in Presentation › Charts: which of them is shown, and what is done with a
 // whole one. A chart is a row of the table `story` (domain/story.ts); its look and what is placed on it: story-state.ts.
 import { characterJourneys } from '../../domain/story-journeys.ts';
+import { periodRows, periods } from '../../domain/periods.ts';
 import { readyRecipes, waitingRecipes } from '../../domain/story-recipes.ts';
 import { createStory, createStoryWith, deleteStory, renameStory, storiesOf, withDirection, withWrap } from '../../domain/story.ts';
 import { calendarDefOf } from '../../world-model/world-settings.ts';
@@ -32,7 +33,7 @@ export function readyCharts(): MenuItem[] {
     ...readyRecipes().map((r) => ({ label: r.name, note: r.like, testId: `chart-ready-${r.id}`, run: () => {
       const w = store.world!, cal = calendarNow(), eras = (calendarDefOf(w.get('map_space', store.spaceId))?.eras ?? []).map((x) => ({ name: x.name, startDay: cal.fromCivil({ year: x.start }).day }));
       // (D649) Characters placed on the maps: the Journeys chart draws their real journeys.
-      const ctx = { eras, travellers: !!store.engine && characterJourneys(w, store.engine).length > 0 }, made = store.execute((wd) => createStoryWith(wd, r.name, r.make!(ctx))), more = r.after?.(ctx);
+      const row = periodRows(w).find((q) => periods(w).some((x) => x.row === q.id)), ctx = { eras, ...(row ? { periods: row.id } : {}), travellers: !!store.engine && characterJourneys(w, store.engine).length > 0 }, made = store.execute((wd) => createStoryWith(wd, r.name, r.make!(ctx))), more = r.after?.(ctx);
       if (!made) return;
       openChart(made);
       store.set({ storyTab: 'look' });
@@ -48,11 +49,11 @@ export const newChartItems = (): MenuItem[] => [
   ...readyCharts(),
 ];
 
-/** One chart's own menu. (`null`: the first, not kept yet: it can be copied, no more.) */
-export function chartItems(id: string | null): MenuItem[] {
+/** One chart's own menu. (`null`: the first, not kept yet: it can be copied, no more. `open`: with the way to it, from another room.) */
+export function chartItems(id: string | null, open = store.pageNow() !== 'charts'): MenuItem[] {
   const w = store.world!, name = chartName(w, id);
   return [
-    ...(store.pageNow() !== 'charts' ? [{ label: 'Open in Presentation ↗', testId: 'chart-open', run: () => openChart(id) }] : []),
+    ...(open ? [{ label: 'Open in Presentation ↗', testId: 'chart-open', run: () => openChart(id) }] : []),
     { label: 'Copy…', testId: 'chart-copy', run: async () => { const n = await store.askText('Copy the chart', 'Name of the copy', `${name} (copy)`, 'Copy'), made = n && store.execute((wd) => createStory(wd, n, id)); if (made) openChart(made); } },
     ...(id ? [
       { label: 'Rename…', testId: 'chart-rename', run: async () => { const n = await store.askText('Rename the chart', 'New name', name, 'Rename'); if (n) store.execute((wd) => renameStory(wd, id, n)); } },

@@ -217,7 +217,7 @@ function timelineDockD674(after: PanelId[] = []): DockLayout {
 }
 /** The Timeline page's first arrangement before the five lists (D553). */
 function timelineDockD553(own: PanelId[]): DockLayout {
-  // (D518, timeline-28) Properties has the whole right column, Looks and Story line design one tab away beside it;
+  // (D518, timeline-28) Properties has the whole right column, Looks and the chart's design (then here) one tab away beside it;
   // (timeline-95) the small map taller, nearer the Earth's shape, over the Chapters tab; (shell-10, D553) a share of the
   // column's height (half), not a fixed strip, and the column a little wider.
   return { root: split('row', [split('col', [stack([VIEWER], 0), stack(own, 0, 'groups')], 320), stack(['timeline', 'story-line']), stack(['properties', 'looks', 'story-design'], 320, 'properties')]), floats: [] };

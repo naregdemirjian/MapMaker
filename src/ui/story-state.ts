@@ -32,6 +32,8 @@ export function changeStory(change: (s: StorySettings) => StorySettings, label: 
   if (!world) return;
   const id = storyIdOf(world);
   const made = store.execute((w) => saveStory(w, id, change, label));
+  // (D691) The first change to a chart makes it a kept one: seen at the zoom it was seen at.
+  if (made && made !== id) store.storySteps[made] = store.story.step;
   store.set({ storyDraft: null, ...(made && made !== id ? { storyId: made } : {}) });
 }
 
