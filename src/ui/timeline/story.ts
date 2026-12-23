@@ -75,7 +75,7 @@ export const alsoWidth = (n: number): number => (n > 1 ? 4 + Math.min(ALSO_MOST,
 
 const items = new WeakMap<World, { key: string; of: Map<string, Item> }>();
 /** The events, each once (kept while nothing of them changes). */
-function itemsOf(w: World, events: readonly EventRow[], a: Asks, sig: string): Map<string, Item> {
+function itemsOf(w: World, events: readonly EventRow[], a: Pick<Asks, 'found' | 'widths'>, sig: string): Map<string, Item> {
   const key = [sig, w.serial, ...(['event', 'effect', 'feature', 'relation', 'event_group', 'event_group_member'] as const).map((t) => w.tableRevision(t))].join('|'), keys = keyEvents(w), was = items.get(w);
   const full = `${key}|${[...keys].join()}|${a.found ? [...a.found].join() : ''}`;
   if (was?.key === full) return was.of;
@@ -138,4 +138,19 @@ export function storyOf(w: World, events: readonly EventRow[], a: Asks, sig = ''
   let from = Infinity, to = -Infinity, hours = false;
   for (const x of seen.values()) { from = Math.min(from, x.ys); to = Math.max(to, x.ye); hours ||= x.e.start_ms !== 0 || (x.e.end_ms ?? 0) !== 0; }
   return { chapters, items: seen, waits, span: seen.size ? { from, to, hours } : null };
+}
+
+/** (D692) The one row of History's timeline. */
+export const ALL = '__all';
+/** (D692) All of them in one row, by their start, each in the colour of the chapter it is told in. (Given the same events and `sig` as `storyOf`.) */
+export function allInOne(w: World, events: readonly EventRow[], a: Pick<Asks, 'filter' | 'widths'>, sig = ''): { row: Chapter; items: ReadonlyMap<string, Item>; span: Story['span'] } {
+  const items = new Map<string, Item>(), colours = new Map(chapterTree(w).map((n) => [n.id, n.row.color])), none = colours.size ? LOOSE : PLAIN;
+  let from = Infinity, to = -Infinity, hours = false;
+  for (const x of itemsOf(w, events, { found: null, widths: a.widths }, sig).values()) {
+    if (x.waits || !cmd.eventShown(w, x.id, a.filter)) continue;
+    items.set(x.id, x);
+    from = Math.min(from, x.ys); to = Math.max(to, x.ye); hours ||= x.e.start_ms !== 0 || (x.e.end_ms ?? 0) !== 0;
+  }
+  const list = [...items.values()], tints = new Map(list.map((x) => [x.id, colours.get(homeChapter(w, x.id) ?? '') ?? none]));
+  return { items, span: list.length ? { from, to, hours } : null, row: { id: ALL, name: 'Events', colour: LOOSE, depth: 0, theme: false, open: null, parts: 0, events: list, total: list.length, from, to, tints } };
 }

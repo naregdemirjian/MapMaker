@@ -76,15 +76,15 @@ function Line({ f }: { f: TimeFrame }) {
   return t && <div className="plan-when plan-only" style={{ transform: `translateX(${Math.round(xOn(f, t))}px)`, height: f.foot }} data-testid="plan-when" />;
 }
 
-/** An event's words being written, where they will stand. Enter, or going elsewhere: done. Escape: as it was. */
+/** An event's words being written, where they will stand: in Plan alone, also where the plan guides (D692). Enter, or going elsewhere: done. Escape: as it was. */
 function WriteBox({ f, y }: { f: TimeFrame; y: number }) {
   const b = useTimeHand((h) => h.box)!, input = useRef<HTMLInputElement>(null), { x0, x1 } = ends(f, b);
   useLayoutEffect(() => { const el = input.current!; el.focus({ preventScroll: true }); el.select(); }, []);
   // (After its box; within a long stretch; before it where there is no room at the right.)
   const seen = Math.min(x1 ?? x0, f.w) - Math.max(x0, 0), left = x1 !== null && seen > 160 ? Math.max(x0, 0) + 4 : x1 === null ? x0 + BOX : Math.max(x1, x0 + BOX), room = f.w - left - 8;
   return <>
-    <Bar cls=" lit" x0={x0} x1={x1} y={y} words="" f={f} />
-    <input ref={input} type="text" className="plan-write" spellCheck={false} defaultValue={b.text} aria-label="Words of the event" data-testid="plan-dating"
+    <Bar cls=" lit plan-only" x0={x0} x1={x1} y={y} words="" f={f} />
+    <input ref={input} type="text" className="plan-write plan-only" spellCheck={false} defaultValue={b.text} aria-label="Words of the event" data-testid="plan-dating"
       style={{ top: y, visibility: (x1 ?? x0) < -BOX || x0 > f.w ? 'hidden' : undefined, ...(room >= 160 ? { left, maxWidth: Math.min(WORDS, room) } : { left: 'auto', right: Math.max(8, f.w - x0 + 4) }) }}
       onChange={(e) => timeWritten(e.target.value)}
       onKeyDown={(e) => {

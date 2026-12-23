@@ -48,8 +48,8 @@ class Lane {
 }
 const lanesOf = (n: number): Lane[] => Array.from({ length: n }, () => new Lane());
 
-/** (Pixels.) Between two names; from a mark to its name; events nearer than this are counted together. */
-const GAP = 12, TO_NAME = 7, NEAR = 30;
+/** (Pixels.) Between two names; from a mark to its name; events nearer than this are counted together, though not over a longer stretch than that (D692: one count for a whole crowded line said neither where they are nor was its list of any use). */
+const GAP = 12, TO_NAME = 7, NEAR = 30, STRETCH = 240;
 
 /** The place of a name at a mark: right of it, or left of it where it would run out of the room. */
 const nameAt = (x: number, w: number, right: number): [a: number, b: number, left: boolean] => (x + TO_NAME + w <= right + 6 ? [x - 4, x + TO_NAME + w, false] : [x - TO_NAME - w, x + 4, true]);
@@ -67,8 +67,12 @@ export function layNames(events: readonly RowEvent[], s: Scale, lanes: number, s
     names.push({ id: e.id, lane, x, a, b, left: back, next: Infinity });
   }
   left.sort((p, q) => p.x - q.x);
-  const groups: Array<typeof left> = [];
-  for (const l of left) { const g = groups[groups.length - 1]; if (g && l.x - g[g.length - 1].x <= NEAR) g.push(l); else groups.push([l]); }
+  const near_: Array<typeof left> = [];
+  for (const l of left) { const g = near_[near_.length - 1]; if (g && l.x - g[g.length - 1].x <= NEAR) g.push(l); else near_.push([l]); }
+  const groups = near_.flatMap((g) => {
+    const from = g[0].x, long = g[g.length - 1].x - from, n = Math.ceil(long / STRETCH);
+    return n < 2 ? [g] : Array.from({ length: n }, (_, i) => g.filter((l) => Math.min(n - 1, Math.floor(((l.x - from) / long) * n)) === i)).filter((q) => q.length);
+  });
   const count = (ids: string[], lane: number, a: number, plus: boolean) => { const b = a + countWidth(ids.length, plus); rows[lane].add(a, b); counts.push({ ids, lane, a, b, plus }); };
   const byX = [...names].sort((p, q) => p.x - q.x), lost: Array<typeof left> = [];
   for (const g of groups) {
@@ -82,15 +86,27 @@ export function layNames(events: readonly RowEvent[], s: Scale, lanes: number, s
     }
     lost.push(g);
   }
-  // No room for a count of its own: with the nearest count that can grow; and where none can, the name that matters least makes room.
+  // No room for a count of its own: with a count near by that can grow; else, of the names near by, the one that matters least
+  // makes room (D692; before, with a count anywhere along the line, which said they were there).
   const grown = (c: Count, by: number): boolean => { const b = c.a + countWidth(c.ids.length + by, c.plus); rows[c.lane].drop(c.a); const ok = b <= s.right + 8 && rows[c.lane].free(c.a, b, 3); rows[c.lane].add(c.a, ok ? b : c.b); if (ok) c.b = b; return ok; };
+  const instead = (n: Placed, ids: string[]): boolean => {
+    const own = countWidth(ids.length + 1, false), a = n.left ? n.b - own : Math.min(n.a, s.right + 8 - own);
+    rows[n.lane].drop(n.a);
+    if (!rows[n.lane].free(a, a + own, 3)) { rows[n.lane].add(n.a, n.b); return false; }
+    names.splice(names.indexOf(n), 1); count([n.id, ...ids], n.lane, a, false);
+    return true;
+  };
+  const of = lost.length ? new Map(events.map((e) => [e.id, xOf(s, e.ys)])) : new Map<string, number>();
   for (const g of lost) {
-    const mid = (g[0].x + g[g.length - 1].x) / 2, ids = g.map((l) => l.e.id), to = [...counts].sort((p, q) => Math.abs(p.a - mid) - Math.abs(q.a - mid)).find((c) => grown(c, g.length));
+    const mid = (g[0].x + g[g.length - 1].x) / 2, ids = g.map((l) => l.e.id), far = (x: number) => Math.abs(x - mid), counted = [...counts].sort((p, q) => far(p.a) - far(q.a));
+    const together = (c: Count) => { const at = [...c.ids, ...ids].map((id) => of.get(id)!); return Math.max(...at) - Math.min(...at); };
+    const to = counted.find((c) => far(c.a) <= STRETCH && together(c) <= STRETCH + NEAR && grown(c, g.length));
     if (to) { to.ids.push(...ids); continue; }
-    const n = [...names].sort((p, q) => Math.abs(p.x - mid) - Math.abs(q.x - mid) || q.lane - p.lane)[0];
-    if (!n) { count(ids, lanes - 1, g[0].x - 4, false); continue; }
-    names.splice(names.indexOf(n), 1); rows[n.lane].drop(n.a);
-    count([n.id, ...ids], n.lane, n.left ? n.b - countWidth(g.length + 1, false) : n.a, false);
+    // (`names` are in the order of what they matter.)
+    if (names.filter((n) => far(n.x) <= STRETCH / 2).reverse().some((n) => instead(n, ids))) continue;
+    const any = counted.find((c) => grown(c, g.length));
+    if (any) { any.ids.push(...ids); continue; }
+    if (![...names].sort((p, q) => far(p.x) - far(q.x)).some((n) => instead(n, ids))) count(ids, lanes - 1, g[0].x - 4, false);
   }
   for (const n of names) for (const o of [...names, ...counts]) if (o.lane === n.lane && o.a > n.a && o.a < n.next) n.next = o.a;
   return { used: Math.max(0, ...names.map((n) => n.lane + 1), ...counts.map((c) => c.lane + 1)), names, counts };
@@ -150,12 +166,16 @@ export interface Frame {
   room: number;
   /** A low timeline (under a star map): heads of one line, no cards. */
   low?: boolean;
+  /** (D692) A low one whose height is given (History's): just so many lanes of names; none: the names on the line itself. */
+  lanes?: number;
   was?: Kept | null;
 }
 
 /** (Pixels.) A row's line, its first lane's middle under that, between lanes, and under the last. */
 const LANES = { names: { line: 20, first: 18, step: 19, foot: 18 }, tight: { line: 15, first: 15, step: 16, foot: 13 } } as const;
 const HEAD = 44, SHUT = 30, AWAY = 38, ONE = 26, LOW = 26;
+/** How high a low row with so many lanes of names is. */
+export const tallOf = (lanes: number): number => (lanes ? LANES.tight.line + LANES.tight.first + (lanes - 1) * LANES.tight.step + LANES.tight.foot : ONE);
 /** Lanes of names a row starts with, and has at most; how many names stand under cards at most. */
 const FEW = 5, LEAST = 3, MOST = 14, UNDER = 2;
 
@@ -267,7 +287,7 @@ export function layRows(chapters: readonly RowChapter[], f: Frame): Rows {
     const all = (look: 'names' | 'tight', lanes: number) => live.map((c) => named(c, look, lanes));
     /** The most lanes there is height for, from `a` to `b`; 0: not even the fewest. */
     const most = (look: 'names' | 'tight', a: number, b: number): number => { let best = 0; for (let n = a; n <= b; n++) { const ways = all(look, n); if (sum(ways) > left) break; best = n; if (!ways.some((w) => w.counted)) break; } return best; };
-    if (low) { const n = most('tight', 1, FEW); return n ? all('tight', n) : live.map(one); }
+    if (low) { const n = f.lanes ?? most('tight', 1, FEW); return n ? all('tight', n) : live.map(one); }
     const n = most('names', LEAST, MOST);
     let ways = n ? all('names', n) : (() => { const t = most('tight', LEAST, FEW) || most('tight', LEAST - 1, LEAST - 1) || LEAST; return all('tight', t); })();
     // (Cards where the height left allows, the chapter that takes the least first.)
@@ -284,7 +304,7 @@ export function layRows(chapters: readonly RowChapter[], f: Frame): Rows {
     const was = f.was?.get(c.id), h = was?.h ?? w?.h ?? flat(look), deep = was?.deep ?? w?.deep ?? 0;
     kept.set(c.id, { look, lanes: w?.lanes ?? 0, h, deep, ranks: w?.ranks ?? null, k: s.k, pins: w?.pins ?? [] }); counted += w?.counted ?? 0;
     const row: Row = {
-      id: c.id, look, y, h, line: look === 'one' || !w || low && look !== 'tight' ? h / 2 : g.line, first: g.first, step: g.step, names: w?.names ?? null, cards: w?.cards ?? null, pins: w?.pins ?? [], slid: w?.slid?.size ? w.slid : null, gone: w?.gone?.size ? w.gone : null, ranks: w?.ranks ?? null, deep, inView: mine.length,
+      id: c.id, look, y, h, line: f.lanes && look === 'away' ? LANES.tight.line : look === 'one' || !w || low && look !== 'tight' ? h / 2 : g.line, first: g.first, step: g.step, names: w?.names ?? null, cards: w?.cards ?? null, pins: w?.pins ?? [], slid: w?.slid?.size ? w.slid : null, gone: w?.gone?.size ? w.gone : null, ranks: w?.ranks ?? null, deep, inView: mine.length,
       next: c.events.find((e) => e.ys > to) ?? null, last: c.events.reduce<RowEvent | null>((l, e) => (e.ye < from && (!l || e.ye > l.ye) ? e : l), null),
     };
     y += h;

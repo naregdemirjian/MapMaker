@@ -2837,7 +2837,9 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 /* (Its ground is the box's own colour: between it and the picture of the events lie the periods' colours.) */
 .ht-time { position: absolute; right: 0; top: 0; bottom: 0; overflow: hidden; background: var(--input-bg); }
 .ht-time > canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
-.ht-periods { position: absolute; left: 0; right: 0; }
+.ht-periods { position: absolute; left: 0; right: 0; top: 0; z-index: 2; background: var(--panel); }
+.ht-years { position: absolute; left: 0; right: 0; pointer-events: none; }
+.ht-span-room { position: absolute; left: 0; right: 0; }
 .ht-ground { position: absolute; left: 0; right: 0; bottom: 0; background: var(--input-bg); }
 .ht-name, .ht-head { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 var(--edge); color: var(--muted); }
 .ht-span { display: flex; align-items: center; height: 22px; padding: 0 4px 0 16px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
@@ -2845,7 +2847,8 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .ht-span input:hover { border-color: var(--line); }
 .ht-span input:focus { background: var(--input-bg); }
 .ht-span button { height: 20px; border-color: transparent; background: none; }
-.ht-head { border-top: 1px solid var(--line); box-sizing: border-box; background: var(--panel); }
+.ht-head { border-bottom: 1px solid var(--line); box-sizing: border-box; background: var(--panel); }
+.ht-head.bare { border-color: transparent; }
 .ht-head button { display: inline-flex; align-items: center; gap: 4px; margin: 0 -4px; height: 19px; padding: 0 4px; border-color: transparent; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .ht-head button:hover { color: var(--text); }
 .ht-rows { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden auto; }
