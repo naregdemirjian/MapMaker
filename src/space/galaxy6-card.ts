@@ -18,7 +18,7 @@ export interface MakeJob<K extends string = MakeKind> {
 /** A cautious first guess of what a unit costs (ms), without a graphics card and with one: measured in the test browser (four processor cores), raised by half; a card's a tenth of that. */
 export function guessMakeCosts(soft: boolean): Record<MakeKind, number> {
   const f = soft ? 1.5 : 0.15;
-  return { parcels: 4e-5 * f, cells: 6e-5 * f, gas: 1.4e-3 * f, spots: 2.5e-3 * f, strew: 1e-3 * f, births: 1e-4 };
+  return { parcels: 4.6e-5 * f, cells: 3.4e-5 * f, gas: 3e-4 * f, spots: 4e-3 * f, strew: 3.7e-3 * f, births: 1e-4 };
 }
 
 /** A picture on the card (`deep`: that many of them one on another, read as one body), with the frame to draw into it. */

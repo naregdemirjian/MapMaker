@@ -77,7 +77,7 @@ const middleOf = (t: number): number => along(t, [[-5, 0.58], [-2, 0.45], [0, 0.
 /** How dense the glow of the median newborn cluster is, against the 60 its laws were found with: the study measured it on each made galaxy; it falls steadily along the row of kinds, so it goes by the kind here (what is measured on one galaxy changes with every dial). */
 const glowOf = (t: number): number => along(t, [[-2, 0.8258], [3.25, 0.3276], [4, 0.2675], [5, 0.2403], [10, 0.1579]], true);
 /** How many stars are born, by the kind; the Milky Way's kind 1. */
-const birthOf = (t: number): number => along(t, [[-5, 0.01], [-2, 0.04], [1, 0.12], [2, 0.3], [3, 0.65], [4, 1], [5, 1.25], [6, 1.35], [7, 1.45], [9, 1.7], [10, 1.85]]) / 0.7375;
+export const birthOf = (t: number): number => along(t, [[-5, 0.01], [-2, 0.04], [1, 0.12], [2, 0.3], [3, 0.65], [4, 1], [5, 1.25], [6, 1.35], [7, 1.45], [9, 1.7], [10, 1.85]]) / 0.7375;
 
 /** The default Milky Way's design: its plan is drawn at 1 kpc a unit, but its sizes in space go by this one (as the study's accepted pictures were made). */
 export const MILKY_WAY_6: Design6 = { kind: 3.25, bar: true, arms: 4, size: 50000, lot: 7, leans: [0.25763, 5.76089] };
