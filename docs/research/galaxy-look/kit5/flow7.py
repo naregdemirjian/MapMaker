@@ -206,15 +206,42 @@ def cold(K, G):
     return G['_cold']
 
 
+@nb.njit(parallel=True, fastmath=True)
+def heave(out, z0, x0, y0, d, dz, own=0.0, Lh=0.35, Lz=0.06, seed=0):
+    """Lifts every column to the height of the sheet at its place. After the flows, not before: they bring gas from places of different
+    height together, and every thread stood up as a curtain 250 pc tall. own: how far each height wanders by itself (kpc), so that a
+    cloud seen from its side is no wavy line."""
+    NZ, N, _ = out.shape; ZH = 0.5 * NZ * dz
+    for j in nb.prange(N):
+        c = np.empty(NZ, np.float32)
+        for i in range(N):
+            x = x0 + (i + 0.5) * d; y = y0 + (j + 0.5) * d; s = bl(z0, x, y, 20.0) / dz; k = int(math.floor(s)); f = s - k
+            for l in range(NZ): c[l] = out[l, j, i]
+            if own > 0:
+                for l in range(NZ): out[l, j, i] = 0.0
+                for l in range(NZ):
+                    if c[l] < 1e-3: continue
+                    z = -ZH + (l + 0.5) * dz; a = l + s + own / dz * (pnd(x / Lh, y / Lh, z / Lz, seed + 31)[0] + 0.6 * pnd(x / (0.4 * Lh), y / (0.4 * Lh), z / (0.7 * Lz), seed + 32)[0]); q = int(math.floor(a)); f = a - q
+                    if 0 <= q < NZ: out[q, j, i] += (1 - f) * c[l]
+                    if 0 <= q + 1 < NZ: out[q + 1, j, i] += f * c[l]
+                continue
+            for l in range(NZ):
+                a = c[l - k] if 0 <= l - k < NZ else 0.0; b = c[l - k - 1] if 0 <= l - k - 1 < NZ else 0.0; out[l, j, i] = (1 - f) * a + f * b
+
+
 def dust(K, G, box, N, sub=2):
     """The gas of a square part, carried: (24 slices, N, N), solar masses a square parsec a kpc of height. Two kinds of gas:
     the cold, which every flow gathers into lines; and a share that is warm and diffuse, which only the larger flows move:
     the brown veil round the lines."""
     cx, cy, half = box; d = 2 * half / N
-    out, Ls = lay(K, G, cx, cy, half, N, sub, soft=K['fl_soft'])
+    S = G.get('sheet')          # round 7 (make8.py): each kind of gas a thin sheet that heaves; before, one deep layer
+    out, Ls = lay(K, dict(G, z0=0 * S['z0c'], hz=S['hzc']) if S else G, cx, cy, half, N, sub, soft=K['fl_soft']); dz = 2 * make5.glx.ZH / K['nz']
+    if S: heave(out, S['z0c'], cx - half, cy - half, d, dz, K.get('rip_own', 0.0), seed=K['seed'] * 1000)
     if K['fl_warm'] > 0:
+        if S: G = dict(G, z0=0 * S['z0w'], hz=S['hzw'])
         D = max(2 * d, K['fl_warm_cell']); h2 = min(half + 3 * D, 20.0) if half < 20 else half; M = int(round(2 * h2 / D)); D = 2 * h2 / M
-        a, _ = lay({**K, **WARM, **K.get('warm', {})}, G, cx, cy, h2, M, 2, least=K['fl_warm_L'], soft=0.03)
+        a, _ = lay({**K, **WARM, **({'fl_z_L': K['warm_z_L']} if S and 'warm_z_L' in K else {}), **K.get('warm', {})}, G, cx, cy, h2, M, 2, least=K['fl_warm_L'], soft=0.03)
+        if S: heave(a, S['z0w'], cx - h2, cy - h2, D, dz, 1.6 * K.get('rip_own', 0.0), 0.5, 0.09, K['seed'] * 1000 + 50)
         for l in range(a.shape[0]): a[l] = ndi.gaussian_filter(a[l], 0.025 / D)
         add_up(out, a, K['fl_warm'], K['fl_warm_in'], *K['fl_in_r'], cx - half, cy - half, d, cx - h2, cy - h2, D, cold(K, G), K['fl_warm_out'])
     return out, Ls

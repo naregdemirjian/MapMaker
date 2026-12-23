@@ -1,3 +1,5 @@
+> **23 December 2026, round 7 (D3007)**: one galaxy, made once and photographed from any side, close in, and of every kind (`kit5/kinds8.py`, `cam8.py`), every number by a rule of our own: `r7-1-milky-way.jpg`, `r7-2-kinds.jpg`. **The way to build by is `LOG.md` section 12; what the app must hold for it, section 13.** The building plan comes from the parent session.
+>
 > **23 December 2026, round 6 (D3006)**: dust made by flow, pink as glowing gas, starlight as grain (`kit5/make7.py`): from above, 9 of 10 fresh judges now choose our Milky Way over the reference (`r6-1-milky-way.jpg`); close in it is not there yet. The way to build by is the recipe in `LOG.md` section 11, not the history described below.
 >
 > **22 December 2026, round 5 (D3005)**: the new way's star light and arms mended (`kit5/make6.py`; two layouts of the Milky Way: `r5-1-milky-way.jpg`); blind judges still tell it (93 % against today's 83 %); `LOG.md` section 10.
