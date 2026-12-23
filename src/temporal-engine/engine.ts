@@ -1249,6 +1249,12 @@ export class Engine {
     const auto = inTurn(spec.inTurn) && !this.movesOf(spaceId).full ? stageArrival(evEnd, this.followerOf(spaceId, layerId, a)) ?? t : evEnd ?? t;
     return compare(auto, t) < 0 ? t : auto;
   }
+  /** (D9030) When a change that was told a length would arrive with nothing told: its gainer's move (`arrivalOf` tells the latest of them all). */
+  untoldEnd(spaceId: string, layerId: string, a: Assignment): Instant {
+    this.ensure();
+    const ev = this.world.get('event', a.eventId);
+    return ev ? this.automaticOf(spaceId, layerId, a, ev, { style: a.transition?.style ?? 'border', inTurn: a.transition?.inTurn }) : a.t;
+  }
   /** (D9008) Whether a map's changes take their full time each ("each arrives before the next sets off", switched off). */
   takesFull(spaceId: string): boolean { return !!this.movesOf(spaceId).full; }
   /** (D9004, D9008) Each map's word on how its borders move, read once for a state of history (a change of it is one: world.ts `applyOne`). */
