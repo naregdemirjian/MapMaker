@@ -74,18 +74,21 @@ test('(D4018) while a planet\'s colours are worked out, a dead or frozen world i
 test('(D4019) a planet whose seas have boiled away is judged as it is now: a dry desert, not baked rock, until it is that hot', () => {
   const at = (id: PresetId, au: number, change: (d: PlanetDefinition) => void = () => {}) => { const d = newDefinition(id, 11); d.orbit.semiMajorAu = au; change(d); return d; };
   // An Earth nearer its star than its seas can stand: 61, 37, 17 and 0 °C now, by its first balance 1,729 to 1,362.
-  for (const au of [0.6, 0.7, 0.8, 0.9]) { const d = at('earthlike', au); assert.ok(!ownRock(d), `${au}`); assert.equal(tintsMeanwhile(d, true), 'desert', `${au}`); assert.equal(tintsMeanwhile(d), 'moon', `${au}`); }
+  // Not green while it waits either, though its settings still have the Earth's plants.
+  for (const au of [0.6, 0.7, 0.8, 0.9]) { const d = at('earthlike', au); assert.ok(!ownRock(d), `${au}`); assert.equal(tintsMeanwhile(d), 'moon', `${au}`); }
   // Nearer still most of its ground is past 100 °C in the warmest month: its own rock, as a scorched world.
-  for (const au of [0.4, 0.5]) { const d = at('earthlike', au); assert.ok(ownRock(d), `${au}`); assert.equal(tintsMeanwhile(d, true), 'volcanic', `${au}`); }
+  for (const au of [0.4, 0.5]) { const d = at('earthlike', au); assert.ok(ownRock(d), `${au}`); assert.equal(tintsMeanwhile(d), 'volcanic', `${au}`); }
   // Its seas standing: as before; frozen over: ice; the seas kept by hand in that heat: the heat they give.
-  for (const au of [0.95, 1, 1.1]) { const d = at('earthlike', au); assert.ok(!ownRock(d)); assert.equal(tintsMeanwhile(d, true), null); }
-  assert.equal(tintsMeanwhile(at('earthlike', 1.3), true), 'ice');
+  for (const au of [0.95, 1, 1.1]) { const d = at('earthlike', au); assert.ok(!ownRock(d)); assert.equal(tintsMeanwhile(d), null); }
+  assert.equal(tintsMeanwhile(at('earthlike', 1.3)), 'ice');
   assert.ok(ownRock(at('earthlike', 0.8, (d) => { d.water.keep = true; })));
-  // Given no water at all it is the same dry world; at the Earth's own distance that is -14 °C, without vapour to warm it: grey.
-  assert.equal(tintsMeanwhile(at('earthlike', 0.8, (d) => { d.water.depthKm = 0; d.water.oceanFraction = 0; }), true), 'desert');
-  assert.equal(tintsMeanwhile(at('earthlike', 1, (d) => { d.water.depthKm = 0; d.water.oceanFraction = 0; }), true), 'moon');
+  // Hot under heavy air (74 and 90 °C), its seas still standing: not baked, as before.
+  assert.ok(!ownRock(at('young-volcanic', 1.3, (d) => { d.atmosphere.pressureBar = 30; })));
+  assert.ok(!ownRock(at('desert', 1, (d) => { d.atmosphere.pressureBar = 30; })));
+  // Given no water at all it is the same dry world.
+  assert.equal(tintsMeanwhile(at('earthlike', 1, (d) => { d.water.depthKm = 0; d.water.oceanFraction = 0; })), 'moon');
   // The app's own kinds of worlds, made new: as they were.
   const kinds = Object.keys(PRESETS) as PresetId[], given = Object.fromEntries(kinds.map((id) => [id, newDefinition(id, 11)]));
   assert.deepEqual(kinds.filter((id) => ownRock(given[id])).sort(), ['airless', 'hothouse', 'lava', 'scorched']);
-  for (const own of [false, true]) assert.deepEqual(Object.fromEntries(kinds.map((id) => [id, tintsMeanwhile(given[id], own)]).filter(([, p]) => p)), { inactive: 'moon', airless: 'moon', frozen: 'ice', hothouse: 'volcanic', scorched: 'volcanic', lava: 'volcanic' });
+  assert.deepEqual(Object.fromEntries(kinds.map((id) => [id, tintsMeanwhile(given[id])]).filter(([, p]) => p)), { inactive: 'moon', airless: 'moon', frozen: 'ice', hothouse: 'volcanic', scorched: 'volcanic', lava: 'volcanic' });
 });

@@ -9,46 +9,51 @@ import { asItIsNow, derive, waterState, withAirAsItIs, WATER_TRIPLE_BAR } from '
 import { SCORCHED_FROM } from '../planet/life/biomes.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
 import type { TerrainPalette } from '../terrain/look.ts';
-import { COLD_AT } from '../terrain/mapcolour.ts';
 
 /**
- * (D4019) The year's mean (°C) from which a dry world is baked rock: from there on most of its ground is past
+ * (D4019) The year's mean (°C) from which a world without seas is baked rock: from there on most of its ground is past
  * SCORCHED_FROM in its warmest month, which is what the planet's own kinds of land go by (D259). Measured on twelve dry
  * worlds: at the Earth's tilt half of the ground is from 67 on, dry land swinging some 30 °C over the year (with no tilt
  * from about 88, at 45 degrees from about 50).
  */
 const BAKED_FROM = SCORCHED_FROM - 30;
+/**
+ * (D4019) A planet as it is now, its year's mean (°C), and whether its rock is baked dry at that. With the seas it once
+ * had, a desert world of 17 °C came out at 1,461.
+ */
+function nowOf(def: PlanetDefinition): { d: PlanetDefinition; warmth: number; baked: boolean } {
+  const d = asItIsNow(withAirAsItIs(def)), warmth = derive(d).surfaceK - 273.15;
+  return { d, warmth, baked: warmth >= (d.water.oceanFraction > 0 ? SCORCHED_FROM : BAKED_FROM) };
+}
 
 const rocks = new WeakMap<PlanetDefinition, boolean>();
 /**
  * (D4015) Whether a planet is bare rock no climate has coloured: too little air for liquid water (D261), or so hot that
  * its rock is baked dry (D259). Nothing on the Earth looks like it, so with the satellite colours too it keeps its own
  * rock's: the dark plains of an airless world, a lava world's molten face (as a quick planet without life keeps its own).
- * (D4019: judged as the planet is now. With the seas it once had, a desert world of 17 °C came out at 1,461.)
  */
 export function ownRock(def: PlanetDefinition): boolean {
   const have = rocks.get(def);
   if (have !== undefined) return have;
-  const d = asItIsNow(withAirAsItIs(def)), rock = d.atmosphere.pressureBar < WATER_TRIPLE_BAR || derive(d).surfaceK - 273.15 >= BAKED_FROM;
+  const { d, baked } = nowOf(def), rock = d.atmosphere.pressureBar < WATER_TRIPLE_BAR || baked;
   rocks.set(def, rock);
   return rock;
 }
 
-const tints = new WeakMap<PlanetDefinition, TerrainPalette | null | 'dry'>();
+const tints = new WeakMap<PlanetDefinition, TerrainPalette | null>();
 /**
  * (D4018) The palette a simulated planet's land is tinted by while its colours are worked out (some seconds after its
  * map is opened), where nothing on it is green: rock baked dry, a world frozen over, dead ground with seas or without.
- * Null: the chosen look's own tints, an Earth-like world's. (D4019) Without seas no rain falls and nothing grows, whatever
- * life its settings have: such a world under air, and not cold, is sand in the satellite colours (`own`), rock in the app's own look.
+ * Null: the chosen look's own tints, an Earth-like world's. (D4019: without seas no rain falls and nothing grows, whatever
+ * life its settings have.)
  */
-export function tintsMeanwhile(def: PlanetDefinition, own = false): TerrainPalette | null {
-  let p = tints.get(def);
-  if (p === undefined) {
-    const d = asItIsNow(withAirAsItIs(def)), warmth = derive(d).surfaceK - 273.15, fate = waterState(d, d.water.oceanFraction).fate, seas = fate === 'liquid' || fate === 'frozen';
-    p = warmth >= BAKED_FROM ? 'volcanic' : seas ? (warmth < -25 ? 'ice' : def.life.vegetation !== 'none' ? null : 'desert') : d.atmosphere.pressureBar < WATER_TRIPLE_BAR || warmth < COLD_AT ? 'moon' : 'dry';
-    tints.set(def, p);
-  }
-  return p === 'dry' ? (own ? 'desert' : 'moon') : p;
+export function tintsMeanwhile(def: PlanetDefinition): TerrainPalette | null {
+  const have = tints.get(def);
+  if (have !== undefined) return have;
+  const { d, warmth, baked } = nowOf(def), fate = waterState(d, d.water.oceanFraction).fate, seas = fate === 'liquid' || fate === 'frozen';
+  const p = baked ? 'volcanic' : seas && warmth < -25 ? 'ice' : def.life.vegetation !== 'none' && d.water.oceanFraction > 0 && fate !== 'sublimed' ? null : seas ? 'desert' : 'moon';
+  tints.set(def, p);
+  return p;
 }
 
 /** What the picture reads of a planet's ground source. */
