@@ -3,6 +3,44 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9026. A length told by hand is kept in every film and at every speed of Play (23 December 2026)
+
+**Why.** Step 8, part A, the user's "hard part": told "Later by", a country was shown for less time than with nothing told
+when the same taker also took land beside it shortly before or after. A film gave each step of a run only the time until
+the next one; and the one clock of a fast film, held still by a crowd elsewhere, hurried every move after it.
+
+**What.** New work only; films and Play alike, by the seconds of the screen (`front-flow.ts`).
+- **A told length lasts what was told, at the film's pace, and half a change's time more**, never less than a change with
+  nothing told. The step after it no longer cuts it, nor does the run it stands in pace it.
+- **Every move goes evenly from when its own date is shown**: what happens elsewhere no longer holds or hurries it.
+- **Where the next step already waits at its far border, the front goes straight on**, without braking.
+- **Told lengths that follow each other closely share**: where the last would come later than a change's time, each is
+  shown for the same part of its length, never less than by the dates.
+- An old fault of fast films (D9006): a crowd in the last pictures took the steady flow from every crowd before it.
+
+**Measured** (`told-longer.e2e.ts`: eight changes of one day, told nothing to four years later; alone, with a step a year
+before, a month after, both; films to 1946, 1960 and 2010: 96 changes):
+
+| | before | now |
+|---|---|---|
+| Shown for less than with nothing told | 50 | 0 |
+| Under way for less than one told less that set off with it | 39 | 0 |
+| The film to 1960, a step a month after: told nothing, 1 month, 1, 2, 4 years later (s) | 1.54, 0.79, 1.00, 1.25, 1.96 | 1.54, 1.58, 1.79, 2.04, 2.50 |
+
+All eight set off in one picture. **Play** at 1, 2 and 5 years a second, 96 more: none under by the clock; by the pictures
+(0.1 s each here) 3 were 0.1 s under.
+
+**Tried and not kept.** The first told lengths of a crowded row whole and the rest dropped (they rushed past in a tenth of
+a second); a gentle stop at every border of a row (stop and go, and a front that leans a little more at each).
+
+**Left.** An event's own time on the screen (D92) can still be cut by the step after it. Films "as recorded" are as they
+were. By the dates, a row of told lengths still brakes at each border.
+
+**Held by** ten new scenes of the yardstick, for films and Play (414 now; none of the 404 marks differs), and `border-told`.
+`--old`, `--new`, `--new --no-pace` and `--full` pass. A scene with patches drawn by lot is measured six times more before it
+counts as broken: one failed 1 time in 6 with any software. **Shared files.** `map-renderer.ts` (`shotStates`, `moveField`),
+`border-moves.ts`, `border-play.ts`. **Pictures**: `step8-before-told.png`, `step8-after-told.png`.
+
 ### D9025. A border that opens bit by bit is worked out three times as fast (23 December 2026)
 
 Made after the last check of step 7b; checked by the parent session and joined with the notes for step 8.

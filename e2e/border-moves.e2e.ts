@@ -1060,7 +1060,7 @@ try {
     for (const r of rows.filter((x) => clear(x).length).slice(0, 12)) {
       let still = clear(r);
       const sc = scenarios.find((x) => x.name === r.name)!;
-      const byLots = sc.changes.some((c) => c.tr?.style === 'dissolve') || sc.plays.some((p) => p.style === 'dissolve');
+      const byLots = sc.changes.some((c) => c.tr?.style === 'dissolve') || sc.plays.some((p) => p.clock === 'film' && p.style === 'dissolve');
       for (let again = 0; again < (byLots ? 6 : 2) && still.length; again++) { const one = (await measured([sc], false)).rows[0]; const now = clear(one); still = still.filter((k) => now.includes(k)); }
       for (const k of still) worse.push(`${r.name}: rule ${k + 1} (${r.notes.find((n) => n.startsWith(`rule ${k + 1}`)) ?? ''})`);
     }

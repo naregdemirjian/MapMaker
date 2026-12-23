@@ -2,16 +2,20 @@
 // session in its check after step 7b, for step 8). Eight countries are taken on 1 January 1940, one by itself, the others told
 // to arrive a month to four years later; with --follow each taker takes the country beside it a month later, with --before
 // it took that country a year before (a run of steps). First the eight are recorded with nothing told and nothing else
-// happening: what each takes by itself. Then as told. It prints both, twice: from its first land seen taken to its last (how
-// long it is on the screen: what is judged), and from 5 % of its land to 95 % (which goes by the land's shape too: one taken
-// from two sides, with the neighbour taken the year before, is quicker through its middle in the same time).
+// happening: what each takes by itself. Then as told. It prints both, three times: from its first land seen taken to its last
+// (how long it is on the screen: what is judged beside its own time by itself), how long its move is under way (what is judged
+// beside the others: their lands' shapes and how a move eases do not count in it), and from 5 % of its land to 95 % (which goes
+// by the land's shape: one taken from two sides, with the neighbour taken the year before, is quicker through its middle).
 //   node --disable-warning=ExperimentalWarning docs/research/borders/told-longer.e2e.ts --end=1960 --follow     (after a build)
 //   --end=1960      the year of the last change: the film of "+ Whole history" is 13 seconds whatever it is (1946, 1960, 2010)
 //   --play='1 year a second'   History's Play with the real button in place of the film; --dates: "Each exactly on its date"
 //   --trace=Libya,Algeria   the film as told, picture by picture: how far these have come, and how far the borders are behind
+//   --shots=1.6,2.2,3,3.9   the film as told at these seconds, as pictures (shot-1.png …, 1,520 by 840)
 //   --port=4590     films side by side, a minute each; Play alone (it goes by the real clock, and a full machine drops pictures)
 // What is wanted: nothing told longer is on the screen for less time than it takes by itself, the longer it is told the
 // longer it is there, and what sets off on one day sets off together. It asserts nothing.
+import { join } from 'node:path';
+import { writeFileSync } from 'node:fs';
 import { Harness } from '../../../e2e/harness.ts';
 
 process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
@@ -24,11 +28,11 @@ const PAIRS: Pair[] = [
 ];
 const FOLLOWS = process.argv.includes('--follow'), BEFORE = process.argv.includes('--before');
 const BESIDE: Array<[by: string, from: string]> = FOLLOWS || BEFORE ? [['France', 'Netherlands'], ['Germany', 'Czech Republic'], ['Italy', 'Austria'], ['Sweden', 'Finland'], ['Romania', 'Serbia'], ['Turkey', 'Iraq'], ['Egypt', 'Algeria']] : [];
-const END = Number(arg('end', '1960')), SPEED = arg('play', ''), DATES = process.argv.includes('--dates'), TRACE = arg('trace', '').split(',').filter(Boolean);
+const END = Number(arg('end', '1960')), SPEED = arg('play', ''), DATES = process.argv.includes('--dates'), TRACE = arg('trace', '').split(',').filter(Boolean), SHOTS = arg('shots', '').split(',').filter(Boolean).map(Number);
 const COUNTRIES = [...new Set([...PAIRS.flatMap((p) => [p[0], p[1]]), ...BESIDE.map((q) => q[1]), 'Ireland', 'United Kingdom'])];
 const h = new Harness(['told-longer', END, FOLLOWS ? 'follow' : '', BEFORE ? 'before' : '', DATES ? 'dates' : '', SPEED.replace(/\W+/g, '-')].filter(Boolean).join('-'), Number(arg('port', '4590')));
-/** When a country is seen taken: 5 % of its land and 95 % (its middle: a land taken from two sides is quicker there), the first of it and all of it. */
-type Seen = Record<string, [number, number, number, number]>;
+/** When a country is seen taken: 5 % of its land and 95 %, the first of it and all of it; and when its move sets off and arrives. */
+type Seen = Record<string, number[]>;
 
 try {
   await h.open();
@@ -92,11 +96,13 @@ try {
       for (const [, name, , , b] of pairs) { const list: number[] = [], of = id(name); for (let y = 0; y < H; y++) for (let q = 0; q < W; q++) { const lon = 14 + (q + 0.5 - W / 2) / k, lat = 47 - (y + 0.5 - H / 2) / k; if (lon < b[0] || lon > b[2] || lat < b[1] || lat > b[3]) continue; const i = (y * W + q) * 4; if (far(first, last, i) > 40 && s.ownerSeen(lon, lat) === of) list.push(i); }
         // (Without its very edge: a line of the country beside it is drawn there.)
         const has = new Set(list); pts[name] = list.filter((i) => [-4, 4, -4 * W, 4 * W].every((d) => has.has(i + d))); }
-      const seen: Record<string, [number, number, number, number]> = {};
+      const seen: Record<string, number[]> = {}, of: Record<string, string> = {};
+      for (const e of s.world.all('effect')) for (const [, name] of pairs) if (JSON.parse(e.intent).from === id(name)) of[e.id] = name;
       for (let n = 0; n < st.frames; n++) {
         const d = at(n);
-        for (const [, name] of pairs) { const l = pts[name], p = l.filter((i) => far(d, last, i) < far(d, first, i)).length / l.length; const on = (seen[name] ??= [-1, -1, -1, -1]); [p > 0.05, p > 0.95, p > 0.004, p > 0.996].forEach((ok, i) => { if (ok && on[i] < 0) on[i] = n / st.fps; }); }
-        if (Object.values(seen).every((q) => q[3] >= 0)) break;
+        for (const [, name] of pairs) { const l = pts[name], p = l.filter((i) => far(d, last, i) < far(d, first, i)).length / l.length; const on = (seen[name] ??= [-1, -1, -1, -1, -1, -1]); [p > 0.05, p > 0.95, p > 0.004, p > 0.996].forEach((ok, i) => { if (ok && on[i] < 0) on[i] = n / st.fps; }); }
+        for (const q of r.lastMoves) if (of[q.effectId] && q.progress > 0 && q.progress < 1) { const on = seen[of[q.effectId]]; if (on[4] < 0) on[4] = (n - 1) / st.fps; on[5] = (n + 1) / st.fps; }
+        if (Object.values(seen).every((q) => q[3] >= 0 && q[5] <= n / st.fps)) break;
       }
       const days = st.time.map((q: any) => Number(Array.isArray(q.at) ? q.at[0] : q.at.day)), on = st.time.map((q: any) => q.frame / st.fps);
       // (Seconds of film a year takes where the changes are: the steepest stretch of the film's time.)
@@ -118,12 +124,15 @@ try {
       const pts: Record<string, Array<[number, number]>> = {};
       for (const [, name, , , b] of pairs) { const out: Array<[number, number]> = []; for (let i = 0; i < 14; i++) for (let j = 0; j < 14; j++) { const lon = b[0] + ((i + 0.5) * (b[2] - b[0])) / 14, lat = b[1] + ((j + 0.5) * (b[3] - b[1])) / 14; if (s.ownerSeen(lon, lat) === id(name)) out.push([lon, lat]); } pts[name] = out; }
       s.setTime(B.gregorian.fromCivil(back)); await rest(800);
-      const seen: Record<string, [number, number, number, number]> = {}, button = document.querySelector('[data-testid=history-play]') as HTMLElement, t0 = performance.now(), now = () => (performance.now() - t0) / 1000;
+      const of: Record<string, string> = {};
+      for (const e of s.world.all('effect')) for (const [, name] of pairs) if (JSON.parse(e.intent).from === id(name)) of[e.id] = name;
+      const seen: Record<string, number[]> = {}, button = document.querySelector('[data-testid=history-play]') as HTMLElement, t0 = performance.now(), now = () => (performance.now() - t0) / 1000;
       button.click();
       while (now() < 16) {
         await new Promise((ok) => requestAnimationFrame(ok));
-        for (const [by, name] of pairs) { const l = pts[name], p = l.filter(([x, y]) => s.ownerSeen(x, y) === id(by)).length / l.length; const on = (seen[name] ??= [-1, -1, -1, -1]); [p > 0.05, p > 0.95, p > 0, p >= 1].forEach((ok, i) => { if (ok && on[i] < 0) on[i] = now(); }); }
-        if (Object.values(seen).every((q) => q[3] >= 0)) break;
+        for (const [by, name] of pairs) { const l = pts[name], p = l.filter(([x, y]) => s.ownerSeen(x, y) === id(by)).length / l.length; const on = (seen[name] ??= [-1, -1, -1, -1, -1, -1]); [p > 0.05, p > 0.95, p > 0, p >= 1].forEach((ok, i) => { if (ok && on[i] < 0) on[i] = now(); }); }
+        for (const q of s.renderer.lastMoves) if (of[q.effectId] && q.progress > 0 && q.progress < 1) { const on = seen[of[q.effectId]]; if (on[4] < 0) on[4] = now(); on[5] = now(); }
+        if (Object.values(seen).every((q) => q[3] >= 0 && q[5] < now() - 0.3)) break;
       }
       const year = 1 / s.historyPlay.yearsPerSecond;
       if (s.historyPlay.on) button.click();
@@ -159,6 +168,28 @@ try {
     await h.finish();
     process.exit(0);
   });
+  if (SHOTS.length) await h.step(`The film as told, at ${SHOTS.join(', ')} s`, async () => {
+    await record(true);
+    await page.getByTestId('studio-present').click();
+    await page.waitForTimeout(500);
+    await page.getByRole('button', { name: '+ Whole history' }).first().click();
+    await page.waitForTimeout(500);
+    const got = await page.evaluate(async (at) => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench, st = JSON.parse(s.world.get('sequence', s.shotId).settings), W = 1520, H = 840;
+      const cam = { lon: 14, lat: 41, zoom: Math.log2(360 / 70), rotation: 0, projection: 'equirectangular' }, f = { ...st, width: W, height: H, camera: st.camera.map((k: any) => ({ ...k, camera: { ...k.camera, ...cam } })) }, r = new B.MapRenderer();
+      r.quality = { ...B.EXPORT_QUALITY }; r.caching = 'off';
+      const c = new OffscreenCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D, def = { ...B.PASS_DEFS.find((d: any) => d.name === 'all') }, out: string[] = [];
+      for (const q of at) {
+        B.renderFrame(x, r, s.world, s.engine, f, Math.round(q * st.fps), def, W, H, s.basemap);
+        const b = new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer()); let t = ''; for (let k = 0; k < b.length; k += 8192) t += String.fromCharCode(...b.subarray(k, k + 8192));
+        out.push(btoa(t));
+      }
+      return out;
+    }, SHOTS);
+    got.forEach((png, i) => writeFileSync(join(h.out, `shot-${i + 1}.png`), Buffer.from(png, 'base64')));
+    await h.finish();
+    process.exit(0);
+  });
   const measure = SPEED ? inPlay : inFilm;
   let alone: Seen = {};
   await h.step('What each takes by itself: nothing told, nothing following', async () => {
@@ -173,11 +204,13 @@ try {
     await record(true);
     const { seen, year } = await measure();
     console.log(`\n  ${SPEED ? `Play, ${SPEED}` : `the film to ${END}${DATES ? ', each exactly on its date' : ''}`}: a year takes ${year.toFixed(2)} s${FOLLOWS ? '; the country beside each is taken a month later' : ''}${BEFORE ? '; the country beside each was taken a year before' : ''}`);
-    console.log('                                    from its first land to its last   from 5 % of it to 95 %');
-    console.log('  told                country       by itself    as told              by itself    as told     told, at this pace   sets off');
+    console.log('                                    from its first land to its last   its move is under way     from 5 % of it to 95 %');
+    console.log('  told                country       by itself    as told              by itself    as told      by itself    as told     told, at this pace   sets off');
+    let most = 0;
     for (const [, name, n, unit] of PAIRS) {
-      const s = seen[name], o = alone[name], long = (v: number[], i: number, j: number) => (v[j] < 0 ? Infinity : v[j] - v[i]), whole = [long(o, 2, 3), long(s, 2, 3)], middle = [long(o, 0, 1), long(s, 0, 1)], two = (l: number[]) => l.map((x) => `${x.toFixed(2)} s`.padEnd(13)).join('');
-      console.log(`  ${(n ? `later by ${n} ${unit}${n > 1 ? 's' : ''}` : 'automatic').padEnd(18)}  ${name.padEnd(12)}  ${two(whole)}        ${two(middle)}${(n ? `${((unit === 'year' ? n : n / 12) * year).toFixed(2)} s` : '').padEnd(20)} ${s[2].toFixed(2)} s${whole[1] < whole[0] * 0.95 ? '   SHORTER than by itself' : ''}`);
+      const s = seen[name], o = alone[name], long = (v: number[], i: number, j: number) => (v[j] < 0 ? Infinity : v[j] - v[i]), whole = [long(o, 2, 3), long(s, 2, 3)], middle = [long(o, 0, 1), long(s, 0, 1)], way = [long(o, 4, 5), long(s, 4, 5)], two = (l: number[]) => l.map((x) => `${x.toFixed(2)} s`.padEnd(13)).join('');
+      console.log(`  ${(n ? `later by ${n} ${unit}${n > 1 ? 's' : ''}` : 'automatic').padEnd(18)}  ${name.padEnd(12)}  ${two(whole)}        ${two(way)}${two(middle)}${(n ? `${((unit === 'year' ? n : n / 12) * year).toFixed(2)} s` : '').padEnd(20)} ${s[4].toFixed(2)} s${whole[1] < whole[0] * 0.95 ? '   SHORTER than by itself' : ''}${way[1] < most - 0.09 ? '   SHORTER than one told less' : ''}`);
+      most = Math.max(most, way[1]);
     }
   });
   await h.finish();
