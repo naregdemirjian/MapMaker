@@ -2476,6 +2476,7 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .tl-lit { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--accent-text); white-space: nowrap; }
 .quiet-preview { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .event-groups-here { margin: 8px 0; }
+.event-groups-here > .find-list { width: auto; max-height: 320px; margin-top: 4px; box-shadow: none; }
 .event-groups-here .field-label { display: block; color: var(--muted); margin-bottom: 4px; }
 .note-warn { color: var(--accent2); margin: 4px 0; }
 /* (D518, storyline-7) Words typed right on the story line. */
@@ -3597,6 +3598,19 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-in > .swatch.round { display: inline-block; margin-right: 4px; }
 .tl-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; }
 .tl-dot.hollow { border: 1px solid var(--muted); }
+.tl-dot.dashed { border: 1px dashed var(--muted); }
+/* (D689) The line that offers a new event, the one it is written in, and events in the hand. */
+.tl-line.add { color: var(--muted); }
+.tl-line.add:hover { color: var(--text); }
+.tl-plus { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; }
+.tl-line.new { z-index: 1; background: var(--input-bg); cursor: default; }
+.tl-line.new .tl-line-name { padding-right: 2px; }
+.tl-line.new .tl-line-facts > * { flex: none; }
+.tl-line.held { opacity: 0.45; }
+.tl-line.drop-on { outline: 1px solid var(--accent); outline-offset: -1px; z-index: 1; }
+.tl-drop { position: absolute; right: 0; z-index: 2; height: 2px; transform: translateY(-1px); background: var(--accent); pointer-events: none; }
+.tl-carried { position: fixed; z-index: 45; display: flex; align-items: center; gap: 12px; max-width: 360px; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 3px; box-sizing: border-box; background: var(--panel2); font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; }
+.tl-carried > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .tl-line.faded :is(.tl-line-word, .tl-key, .tl-line-held), .tl-line.faded > .tl-cell > * { opacity: 0.45; }
 .tl-line.off .tl-line-word { color: var(--muted); }
 .tl-line input.wrong { border-color: var(--danger); }

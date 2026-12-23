@@ -144,8 +144,10 @@ export function putIn(tx: Tx, ids: readonly string[], to: Put): void {
   }
 }
 
-/** Those just made put where they are to stand (`place`: an event there is by its id, one made with them by its number among them; `ids`: all of them). */
-export function putMade(tx: Tx, ids: readonly string[], places: ReadonlyArray<{ under?: string | number | null; after?: string | number | null } | undefined>): void {
+/** Where a new event is to stand: an event there is by its id, one made with it by its number among them (see `Put`). `own`: on top, though its dates alone would put it into another. */
+export interface PlaceOfNew { under?: string | number | null; after?: string | number | null; own?: boolean }
+/** Those just made put where they are to stand (`ids`: all of them). */
+export function putMade(tx: Tx, ids: readonly string[], places: ReadonlyArray<PlaceOfNew | undefined>): void {
   const w = tx.world, of = (x: string | number | null | undefined) => (typeof x === 'number' ? ids[x] ?? null : x), none = (id: string) => undated(w.get('event', id)!);
   const beside = new Map<string | null, number[]>();
   ids.forEach((id, i) => {
@@ -157,7 +159,7 @@ export function putMade(tx: Tx, ids: readonly string[], places: ReadonlyArray<{ 
     if (under && (under === id || !w.get('event', under))) return;
     if (!none(id)) {
       // (Its dates alone put it there, or deeper: nothing needs to be said.)
-      if (!under) return;
+      if (!under) { if (at.own) putIn(tx, [id], { under: null }); return; }
       const { inside } = standing(w, homeChapter(w, id));
       for (let up = inside.get(id); up; up = inside.get(up)) if (up === under) return;
     }
@@ -180,7 +182,8 @@ export function putInList(world: World, ids: readonly string[], to: Put): Comman
   if (to.under && (!h || isBaseEvent(to.under))) throw new Error('That event no longer exists.');
   const evs = chosen(world, ids);
   if (h) { const { inside } = standing(world, homeChapter(world, h.id)); for (const e of evs) for (let up: string | undefined = h.id; up; up = inside.get(up)) if (up === e.id) throw new Error(up === h.id ? 'An event cannot be part of itself.' : `"${h.name}" is part of "${e.name}" itself.`); }
-  return run(world, h ? `${named(evs)} part of "${h.name}"` : `${named(evs)} on ${evs.length === 1 ? 'its' : 'their'} own`, (tx) => putIn(tx, evs.map((e) => e.id), to));
+  const into = to.chapter !== undefined && evs.some((e) => homeChapter(world, e.id) !== to.chapter), out = evs.some((e) => standing(world, homeChapter(world, e.id)).inside.has(e.id));
+  return run(world, h ? `${named(evs)} part of "${h.name}"` : into ? `Move ${named(evs)} to ${to.chapter ? `"${world.get('event_group', to.chapter)?.name}"` : 'no chapter'}` : out ? `${named(evs)} on ${evs.length === 1 ? 'its' : 'their'} own` : `Move ${named(evs)}`, (tx) => putIn(tx, evs.map((e) => e.id), to));
 }
 
 /** (D689) Events taken one level out: into what holds the one that held them, or on top; those with no date yet right after it. */

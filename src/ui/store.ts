@@ -1371,6 +1371,8 @@ export class AppStore {
   contextMenu: ContextMenu | null = null;
   /** Counts up to ask the inspector to put the cursor in the name box (after a star or group is made). */
   focusName = 0;
+  /** (D689) The same, for the box of an event's date. */
+  focusDate = 0;
   /** (D551, views-102) After going up a link to the wider map: the way back to the closer one (Alt+←). */
   linkBack: { to: string; from: string; name: string } | null = null;
   /** (D551, views-49) Counts up to ask a galaxy map to open its Render… choices. */

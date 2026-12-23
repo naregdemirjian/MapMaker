@@ -35,6 +35,8 @@ export interface RowsView {
   chapter: string | null;
   /** (D688) The List: a row for each event, whose words stand beside; and the heading that stays at the top, and how high there. */
   list?: boolean; top?: { row: Row; y: number } | null;
+  /** (D689) Lines lit as those of events chosen are: of those with no date yet. */
+  lit?: ReadonlySet<string>;
   /** Where other timelines split off. */
   splits: ReadonlyArray<{ y: number; name: string; colour: string }>;
   /** The dates of the events chosen (D503): a faint band down every row. */
@@ -65,7 +67,7 @@ export function paintGround(ctx: CanvasRenderingContext2D, v: RowsView, /** As h
   const below = (draw: () => void) => { if (!top) { draw(); return; } ctx.save(); ctx.beginPath(); ctx.rect(0, top, w, h); ctx.clip(); draw(); ctx.restore(); };
   const tint = (r: Row, y: number) => {
     const x = v.list && r.look === 'one' ? v.chapters.get(r.id)?.events[0] : undefined;
-    if (r.id === v.chapter || (x && v.look(x).chosen)) { ctx.fillStyle = v.list ? 'rgba(76,138,220,0.24)' : 'rgba(76,138,220,0.10)'; ctx.fillRect(0, y, w, r.h); } else if (v.list && !x) { ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(0, y, w, r.h); }
+    if (r.id === v.chapter || v.lit?.has(r.id) || (x && v.look(x).chosen)) { ctx.fillStyle = v.list ? 'rgba(76,138,220,0.24)' : 'rgba(76,138,220,0.10)'; ctx.fillRect(0, y, w, r.h); } else if (v.list && r.look === 'shut') { ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(0, y, w, r.h); }
   };
   below(() => { for (const r of rows) tint(r, r.y - v.scroll); });
   if (v.top) tint(v.top.row, v.top.y);

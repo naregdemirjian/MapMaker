@@ -29,7 +29,7 @@ interface Item { key: string; label: string; mark?: ReactNode; end?: string; on?
 const MOST = 200;
 
 /** A small list under a button: with a box to type in, where it may be long. */
-function PickList({ items, find, pick, close, testId }: { items: Item[]; find?: string; pick: (key: string) => void; close: () => void; testId: string }) {
+export function PickList({ items, find, pick, close, testId }: { items: Item[]; find?: string; pick: (key: string) => void; close: () => void; testId: string }) {
   const [words, setWords] = useState(''), [at, setAt] = useState(-1), list = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null);
   const want = fold(words.trim()), all = want ? items.filter((x) => !x.heading && fold(x.label).includes(want)).sort((a, b) => Number(!fold(a.label).startsWith(want)) - Number(!fold(b.label).startsWith(want))) : items, shown = all.slice(0, MOST);
   const lines = shown.flatMap((x, i) => (x.heading ? [] : [i])), hand = want && at < 0 ? lines[0] ?? -1 : at;

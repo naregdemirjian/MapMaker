@@ -48,7 +48,7 @@ export type { CharacterIcon } from '../render-engine/icons.ts';
 import { cleanStatistics, type Statistic } from '../presentation/statistics.ts';
 import { periodsLetGo } from './periods.ts';
 import { placeOf } from './event-outline.ts';
-import { keepingPlaces, partsBy, partsLetGo, putMade, withItsParts } from './event-place.ts';
+import { keepingPlaces, partsBy, partsLetGo, putMade, withItsParts, type PlaceOfNew } from './event-place.ts';
 export { FEATURE_KINDS, DEFAULT_FEATURE_STYLE, isFeatureKind, featureStyle, type FeatureKind, type FeatureStyle } from '../render-engine/feature-style.ts';
 import { featureStyle as featureLook } from '../render-engine/feature-style.ts';
 import { cityFilterOf, placeMeta, placeMetaOf, sameCity, type CityFilter, type TodayPlace } from './places.ts';
@@ -2289,7 +2289,7 @@ export interface NewEvent extends EventInput {
   /** (D686) A chapter of that name inside `parent` (else on top): the one there is, or made with the event. */
   newChapter?: { name: string; parent?: string };
   /** (D689) Its place in its chapter's list; of several made at once, one can be named by its number among them. */
-  place?: { under?: string | number | null; after?: string | number | null };
+  place?: PlaceOfNew;
 }
 function insertNewEvent(tx: Tx, e: NewEvent): string {
   const name = e.newChapter?.name.trim(), parent = e.newChapter?.parent ?? '';

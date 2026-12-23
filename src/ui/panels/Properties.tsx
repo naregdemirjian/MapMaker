@@ -14,7 +14,7 @@ import { isPinned, setPinned } from '../../domain/pins.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, type Calendar, fromStore, compare, add } from '../../core-time/index.ts';
 import { calendarNow } from '../calendar-now.ts';
-import { isBaseEvent, MAIN_BRANCH, type EffectRow, type MapSpaceRow } from '../../world-model/schema.ts';
+import { isBaseEvent, MAIN_BRANCH, undated, type EffectRow, type MapSpaceRow } from '../../world-model/schema.ts';
 import { basemapSourceOf, terrainSourceOf, isSpaceMap, isGeologicalMap, simOf, spaceSettingsOf, planetOf } from '../../world-model/world-settings.ts';
 import { SolarScale } from '../components/SpaceView.tsx';
 import { parseJSON, isUntracked, resolutionOf, type TransitionSpec } from '../../temporal-engine/engine.ts';
@@ -47,7 +47,9 @@ import { PropGroup } from '../shell/Group.tsx';
 import { PlanetChooser, newSeed } from '../components/Dialogs.tsx';
 import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
 import { globeScope } from '../map-views.ts';
+import { lies, PartOf } from './PartOf.tsx';
 import { NameInPlace, ColourSquare, MoreSettings } from './PropParts.tsx';
+import { giveDate } from '../timeline/acts.ts';
 import { NamedIn, OwnText } from './NamedParts.tsx';
 import { ItsDiary } from './Diary.tsx';
 import { renameMap } from '../../domain/links.ts';
@@ -870,7 +872,7 @@ function EventPanel({ id }: { id: string }) {
   useEffect(() => { setDesc(e?.description ?? ''); }, [id, e?.description]);
   useEffect(() => { setForm(null); }, [id]);
   // (D502, input-25) Double-clicked on the map or the story line: its name ready for typing.
-  const focusKey = useFocusRequest(s.focusName), opened = useRef({ id: '', changes: 0 });
+  const focusKey = useFocusRequest(s.focusName), dateKey = useFocusRequest(s.focusDate, 'date'), opened = useRef({ id: '', changes: 0 }), land = useLand();
 
   if (!e) return null;
   const base = isBaseEvent(id);
@@ -878,6 +880,8 @@ function EventPanel({ id }: { id: string }) {
   if (opened.current.id !== id) opened.current = { id, changes: effects.length };
   const start = fromStore(e.start_day, e.start_ms);
   const end = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : null;
+  // (D689) With no date yet: where it lies by its place in the List; nothing can be drawn into it, and no shot shows it.
+  const none = undated(e), place = none ? lies(id) : null;
   const variants = e.variant_group ? w.all('event').filter((x) => x.variant_group === e.variant_group) : [];
   const owners = ownersFor(w, id, w.all('entity').filter((x) => x.type_id === 'polity' || x.type_id === 'faction'));
   // (D518, journeys-11) While it is recorded into, its changes come just under its name and dates.
@@ -887,7 +891,7 @@ function EventPanel({ id }: { id: string }) {
   // (D547, properties-45) Recording starts with the clock inside the event: at its start if the clock is outside it.
   const inside = compare(s.time, start) >= 0 && compare(s.time, end ?? start) <= 0;
   // (D678) What it did: the map before it and after it, and what each country gained and lost.
-  const land = useLand(), drawn = !base && !!eventFacts(w).get(id)?.drawn, shots = base ? [] : shotsAcross(w, e);
+  const drawn = !base && !!eventFacts(w).get(id)?.drawn, shots = base ? [] : shotsAcross(w, e);
   // (D518, timeline-87) On the Timeline page its map work is folded, one click away; open while it has none, so
   // + Renaming and + Annexation are in view (D592); the first made there does not fold it under the hand (D685).
   const changesGroup = (
@@ -972,15 +976,21 @@ function EventPanel({ id }: { id: string }) {
       {!base && <>
         <PropGroup id="event:event" title="Event">
         <label>Type<span className="row-inline"><TypeSelect value={e.type_id} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: t }))} testId="event-panel-type" /><button className="small" onClick={() => s.panelOrDialog('types', 'event-types')} title="Make, change and delete event types">Types…</button></span></label>
+        {none ? <>
+          <label>Starts<DateField key={dateKey || 'start'} autoFocus={!!dateKey} value={null} allowEmpty placeholder="no date yet" suggest={place?.near ?? s.time} onChange={(t) => t && giveDate(id, t)} testId="event-panel-start" /></label>
+          <p className="muted small-text" data-testid="event-lies">{place ? `${place.says} ` : ''}Nothing can be drawn into it before it has a date.</p>
+        </> : <>
         <label>Starts<DateField value={start} onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
         <label>Ends<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>
         {/* (D521, timeline-86) Or how long it lasts: its end set from its start. */}
         <LastsField start={start} onEnd={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} />
+        </>}
         {/* (D518, timeline-27) In the order the timeline uses them: name, type, dates, groups; the rest after. */}
         {w.all('event_group').length > 0 && <EventGroupTags key={id} eventId={id} />}
+        <PartOf key={`of-${id}`} id={id} />
         {/* Planned (D243): nothing drawn into it yet, as the table and the timeline's dashed bar say. */}
-        {!drawnTest(w)(id) && <p className="muted small-text" data-testid="event-planned">{s.pageNow() === 'history' ? 'Planned: press Record into this event, then draw on the map.' : 'Planned: nothing drawn yet.'}</p>}
-        <div className="buttons">
+        {!none && !drawnTest(w)(id) && <p className="muted small-text" data-testid="event-planned">{s.pageNow() === 'history' ? 'Planned: press Record into this event, then draw on the map.' : 'Planned: nothing drawn yet.'}</p>}
+        {!none && <div className="buttons">
           {s.recordEventId === id
             // (D502, journeys-10) The way back to drawing stays beside Stop on a page with no drawing tools.
             ? <><button onClick={() => s.set({ recordEventId: null })}>Stop recording</button>{s.pageNow() !== 'history' && <button className="primary" onClick={() => s.drawInHistory(id)} title="Opens History, recording into this event" data-testid="draw-in-history">Draw in History <Icon name="open" size={12} /></button>}</>
@@ -992,7 +1002,7 @@ function EventPanel({ id }: { id: string }) {
           {/* (D524, timeline-123) On the Timeline page a click on the bar goes to its start already. */}
           {s.pageNow() !== 'timeline' && <button onClick={() => s.setTime(start)}>Go to start</button>}
           {end && <button onClick={() => s.setTime(end)}>Go to end</button>}
-        </div>
+        </div>}
         {/* (D518, journeys-7) Another event is being recorded into: said, so strokes are not thought to go into this one. */}
         {s.recordEventId && s.recordEventId !== id && w.get('event', s.recordEventId) && <p className="note-warn small-text" data-testid="event-recording-other">Now recording into {w.get('event', s.recordEventId)!.name}. {s.pageNow() === 'history' ? 'Record into this event switches to this one.' : 'Draw in History switches to this one.'}</p>}
         {/* (D547, history-83) The rare one, folded. */}
@@ -1008,10 +1018,10 @@ function EventPanel({ id }: { id: string }) {
         <PicturesSection holder={{ kind: 'event', id }} />
         </PropGroup>
         <NamedIn key={`named-${id}`} id={id} />
-        {recording && changesGroup}
+        {recording && !none && changesGroup}
         {/* (D520, history-84) On History and the Timeline, folded, with Make a shot inside. */}
         <PropGroup id={presentFolded ? 'event:presentations-folded' : 'event:presentations'} title="In presentations" folded={presentFolded}>
-        {presentFolded && <div className="buttons">{makeShot}</div>}
+        {presentFolded && !none && <div className="buttons">{makeShot}</div>}
         {(() => {
           // In presentations (D92): following the clock, or taking its own time on screen.
           const own = eventScreenSeconds(e.presentation);
@@ -1038,7 +1048,7 @@ function EventPanel({ id }: { id: string }) {
         <GroupChecks eventId={id} />
         </PropGroup>}
       </>}
-      {!recording && changesGroup}
+      {!recording && !none && changesGroup}
       {!base && <>
         {/* (D547, properties-41) Folded unless it has some. */}
         <PropGroup id={variants.length > 1 ? 'event:versions' : 'event:versions-none'} title={variants.length > 1 ? `Variants of this event (${variants.length})` : 'Variants of this event'} folded={variants.length < 2}>
