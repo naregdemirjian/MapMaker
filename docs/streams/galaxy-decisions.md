@@ -46,7 +46,7 @@ measured once from six heights. The look dials act on the picture alone. *The ga
 soon made again goes too.
 
 **The long lens.** The eye stands 15 radii off for these galaxies, for all that is drawn over them too, from one place (`galaxyLens`); star maps, solar systems and looks 4 and 5 keep 3. A render kept in a project notes its lens (none: 3). A flat chart has no sky, as in every look.
-With look 6 the arms' names keep clear of the rings' distances (they were written over one another) and may slide a quarter turn along their arm: four of the five have room as a map opens.
+With look 6 the arms' names keep clear of the rings' distances (they were written over one another) and may slide a quarter turn along their arm. As a map opens three of the five find room (Perseus, Norma–Outer, Scutum–Centaurus); the others when it is turned or nearer.
 
 **Measured** (test browser, no graphics card, 1,916 x 1,118, alone on the machine).
 
@@ -60,7 +60,7 @@ With look 6 the arms' names keep clear of the rings' distances (they were writte
 
 **A real card's times are not known.** The foundation (2 s here for the draft, 4 s for the finished galaxy) and the clusters are the processor's part: a card does not make them quicker. Until the draft is there the map shows its marks over an empty sky, as today while its maps are made.
 
-**Looked at** at full size: `b3-*.jpg`. The Sun, the famous places, the star systems and the arms' names lie where the galaxy says. One view moving and at rest: the light alike within 0.2 of 255, the grain 7.9 against 8.1; no jump. Today's looks: the area's 18 kept pictures identical, switch off.
+**Looked at** at full size: `b3-*.jpg`. The Sun, the famous places, the star systems and the arms' names lie where the galaxy says. One view moving and at rest, at three zooms: the light alike within 0.2 of 255 on the mean (5 in the worst square of 24 pixels), the grain 7.9 against 8.1, 9.3 against 9.7 and 9.6; no jump to be seen (`b3-10`). Today's looks: the area's 18 kept pictures identical, switch off.
 With it on: the browser test's parts on slices, a lost card, star systems riding a changed galaxy, shots in layers and see-through, posters, a zoomable picture, renders and posters held and resumed (0 apart), films: right (small galaxies; those pictures are drawn by today's look through the long lens until step 3b).
 
 **Known, or not sure of.** The star systems' white dots are hard to tell from the galaxy's own stars in the bright arms, and from the side they cover the thin dust lane (step 4b). While a view turns, the far stars dim, as they would blur for a camera: with the long lens a degree is 130 pixels; back at rest. Closer than 25 parsecs a pixel the same cells are shown larger (3b).
