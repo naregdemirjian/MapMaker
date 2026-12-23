@@ -72,7 +72,7 @@ async function galaxy(view: string): Promise<{ held: PHOTO.Held6; M: any; V: any
     young: await clusters(M), faintest: M.faintest?.[V.haze] ?? V.deep[2],
     facts: { young: [...M.young_out, M.w_young] as any, thrown: M.scat, ly, unit: M.unit, lot: M.seed, oldDeep: M.hz_old, length: M.hR, heart: M.heart, warp: M.warp, thinDeep: M.thin_h, glow: M.glow_suns },
   };
-  const [old, body, aged] = M.left[V.haze]; return { held, M, V, left: { old, body, aged } };
+  const [old, , aged] = M.left[V.haze]; return { held, M, V, left: { old, aged } };          // (the bulge's: the old disc's)
 }
 /** The kit's camera as the app's numbers. */
 function eye(V: any): PHOTO.Eye6 {

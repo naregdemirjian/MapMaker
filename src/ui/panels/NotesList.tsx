@@ -2,7 +2,7 @@
 // the note, at its place and its date. Nothing is changed here, and nothing counted or marked as done.
 import { useStore, store } from '../store.ts';
 import { instant } from '../../core-time/index.ts';
-import { calendarOfSpace } from '../../world-model/world-settings.ts';
+import { calendarSaid } from '../calendar-now.ts';
 import { isBlank, mapTouched, noteAnswers, noteGlimpse, writtenAt, type PlanNote } from '../../domain/plan.ts';
 import { nextNote, openNote, usePlan } from '../plan/plan.ts';
 import { turn } from '../plan/turn.ts';
@@ -14,7 +14,7 @@ import { asRow } from '../rows.ts';
 function placeOf(n: PlanNote): { short: string; long: string } {
   const w = store.world, sp = n.place && w?.get('map_space', n.place.space);
   if (!w || !sp) return { short: '', long: '' };
-  const t = instant(n.place!.day, n.place!.ms), cal = calendarOfSpace(sp), many = w.all('map_space').length > 1;
+  const t = instant(n.place!.day, n.place!.ms), cal = calendarSaid(sp), many = w.all('map_space').length > 1;
   return { short: cal.format(t, 'year'), long: `${many ? `${sp.name}, ` : ''}${cal.format(t, 'day')}` };
 }
 

@@ -17,14 +17,18 @@ const electronPath = createRequire(import.meta.url)('electron') as unknown as st
 const ROOT = resolve(import.meta.dirname, '..');
 const OUT = join(ROOT, 'e2e', 'output', 'desktop');
 const PROJECTS = join(ROOT, '.tmp', 'desktop-projects');
+// (The app's own data, as the window's size kept between runs: of this test alone, or a run would find what the last one left.)
+const DATA = join(ROOT, '.tmp', 'desktop-data');
+const ARGS = [...(process.platform === 'linux' ? ['--no-sandbox'] : []), `--user-data-dir=${DATA}`, ROOT];
 rmSync(PROJECTS, { recursive: true, force: true });
+rmSync(DATA, { recursive: true, force: true });
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(PROJECTS, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
 const launch = async (): Promise<{ app: ElectronApplication; page: Page }> => {
   const app = await electron.launch({
-    args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), ROOT],
+    args: ARGS,
     env: { ...process.env, MAPMAKER_PROJECTS: PROJECTS, MAPMAKER_PORT: '4381' },
   });
   const page = await app.firstWindow();
@@ -191,7 +195,7 @@ try {
   });
 
   await step('Only one copy runs: starting it again brings the open window forward', async () => {
-    const second = spawn(electronPath, [...(process.platform === 'linux' ? ['--no-sandbox'] : []), ROOT], {
+    const second = spawn(electronPath, ARGS, {
       env: { ...process.env, MAPMAKER_PROJECTS: PROJECTS, MAPMAKER_PORT: '4381' }, stdio: 'ignore',
     });
     const exited = await new Promise<boolean>((res) => { second.once('exit', () => res(true)); setTimeout(() => { second.kill(); res(false); }, 15000); });
