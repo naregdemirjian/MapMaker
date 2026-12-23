@@ -4639,7 +4639,7 @@ export class MapRenderer {
       if (v === undefined) { v = 0; if (arr) for (const f of engine.landOf(spaceId, layerId, a)) v += arr.faceArea(f); landOf.set(k, v); }
       return v;
     };
-    /** Whether a step arrives just as the next step of its advance sets off, in this film; or, (D9026) its told length kept, finds that step waiting for it: it goes straight on into it too, and neither brakes at the border nor comes to it askew. */
+    /** Whether a step arrives just as the next step of its advance sets off, in this film; or, (D9026) its told length kept, finds that step waiting for it: it goes straight on into it too, and neither brakes at the border nor comes to it askew. (How soon the next one comes is asked of the dates: the flow, catching up after a rush, shows a lone step after it sooner.) */
     const flows = (p: Assignment, n: Assignment): boolean => {
       const hp = how(p), hn = how(n);
       if (!hp || !hn) return false;
@@ -4647,7 +4647,7 @@ export class MapRenderer {
       // (Each its full time by the film's seconds: the next one waits, none runs on into it. By history's own dates one may, as on the map.)
       if (!pacing || full) return false;
       const gap = secs(p.t, n.t);
-      return Number.isFinite(gap) && gap > 0 && (kept(p) ? gap < hp.seconds + 0.02 && !engine.goesAlone(n.effectId) : gap <= FLOWS_ON * hp.seconds);
+      return Number.isFinite(gap) && gap > 0 && (kept(p) ? gap < hp.seconds + 0.02 && !engine.goesAlone(n.effectId) : dates(p.t, n.t) <= FLOWS_ON * hp.seconds);
     };
     /** When the change that follows on from a change sets off, by which it has arrived. Null: none does, or (D9026) its length is kept (and it does not arrive just then all the same). */
     const nextOf = (a: Assignment): Instant | null => { const next = engine.followerOf(spaceId, layerId, a); return next && kept(a) && !(Math.abs(secs(a.t, next) - (quick(a) ?? 0)) < 0.02) ? null : next; };
@@ -4665,8 +4665,8 @@ export class MapRenderer {
             const prev = engine.stepBefore(spaceId, layerId, a), hp = prev && how(prev);
             if (prev && hp && hp.spec.style === 'border' && !kept(prev) && flows(prev, a)) {
               const took = secs(prev.t, a.t);
-              // (After steps too quick to see, on their dates: no crawl after the rush. In the steady flow they took longer than their dates say.)
-              if (Number.isFinite(took) && (took >= TOO_FAST || (took > 0 && !inFlow(o.fast)))) v = lastStepSeconds(seconds, land(a), land(prev) / took);
+              // (After steps too quick to see: no crawl after the rush. D9026: in the steady flow too, by the time they have on the screen.)
+              if (Number.isFinite(took) && (took >= TOO_FAST || (took > 0 && (behindIt || !inFlow(o.fast))))) v = lastStepSeconds(seconds, land(a), land(prev) / took);
             }
           }
         }

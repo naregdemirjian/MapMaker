@@ -17,6 +17,8 @@ the next one; and the one clock of a fast film, held still by a crowd elsewhere,
 - **Told lengths that follow each other closely share**: where the last would come later than a change's time, each is
   shown for the same part of its length, never less than by the dates.
 - An old fault of fast films (D9006): a crowd in the last pictures took the steady flow from every crowd before it.
+- After a rush of quick steps the last one goes on at their pace on the screen (in the war of `border-films`: 0.46 s; the old
+  clock hurried it, 0.71 s), and a town founded there stands 0.21 s on land not yet taken (0.33).
 
 **Measured** (`told-longer.e2e.ts`: eight changes of one day, told nothing to four years later; alone, with a step a year
 before, a month after, both; films to 1946, 1960 and 2010: 96 changes):
