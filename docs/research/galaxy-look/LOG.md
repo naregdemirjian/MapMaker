@@ -548,3 +548,212 @@ framing, the sky and the grain.
 **Not tried, for want of room**: step 5 (the dust close in, `lead_walls.py` multiplied into F's dust); a test of
 the framing guess (ours cropped off-centre with a photograph's sky and grain, in the same blind set), which is
 cheap and would say how much of 93 % is not the galaxy; the two together (A's placement, F's fields).
+
+## 11. Round 6 (22 December): dust made by flow, pink as glowing gas, the judges calibrated
+
+Why: round 5's two weakest things (dust as dabs and dashes, pink as flat discs), and a blind test with no known
+mark. Kit: `kit5/make7.py` (takes `make6`, replaces only what changes), `flow7.py` (the dust), `cam7.py` (the camera),
+`measure7.py`, `bands7.py` (ours beside the reference and photographs by numbers), `piece7.py` (one piece, many
+variants side by side in half a minute), `blind7.py`, `sheets7.py`. Run inside `kit5/` with `GLX_OUT` and `GLX_PHOTOS`
+set: `python3 make7.py g21` (3 minutes; `N=1024` a draft), `python3 cam7.py g21 f6 layers=1` (a minute),
+`python3 measure7.py g21 f6`, `python3 grain7.py f6`; tilted: `cam7.py g21 f6_55 incl=55`; close: `cam7.py g21 f6_close h=9 half=8.1
+N=2048 tx=3.25 ty=5.75`, nearest `h=3 half=2.6`. Layout (a): `make7.py a2 layout="'a'"`. A thing is tried on one
+piece: `piece7.py g21 out.jpg "key=value ..." "..."`, close in `near7.py`.
+
+**What changed in the making**
+
+- *Dust by flow* (`flow7.py`). The gas is some hundred million parcels, first smooth, with only the arms' swell. The
+  arms' own flow carries them toward the lane, then random flows of every size from 1.6 kpc down, the largest first; where
+  flows meet, lines pile up. **A flow's life grows with the square of its size** (8 million years at 100 pc, two billion at
+  1.6 kpc, but turned by no more than a set strain), so the disc's turning draws the large ones out into long lanes and
+  leaves the small ones be. Threads stand only where the gas is clearly denser than its ring's mean; the rest is smoke, moved
+  by the large flows only. The arms' flow is applied once more after the small ones: long lanes with the net running
+  through. Askable at any place and fineness.
+- *Stars and pink born on its lines*: clusters where the dust is dense, half of the youngest in complexes round a few
+  heavy ones; stars of an age in the gas of that age, as in round 5.
+- *Pink as glowing gas in three dimensions* (`pink7`, marched with the dust): light times density squared, dark where the
+  gas is too thick to be lit through: rims, threads and ragged knots; a small bright heart, a faint skirt, warped edges.
+- *Starlight*: a grain of single stars, points whose number falls as one over their brightness, as many as photographs
+  have; young stars of 10 to 300 million years as star clouds; the camera's nearness decides how faint a star is still
+  parted from the glow, so a near view shows as many again.
+- *The middle*: the bar's old light laid anew as a soft spindle with no edge, a round warm glow, a small bright heart; the net
+  of dust runs on beside the bar, whose own path is swept clear.
+- *Light by rings* set by measuring the reference's rings beside ours.
+
+**Trials, in order**
+
+1. **A first piece by flow beside M51 and M83** (`R6-01`; sent to the parent): reads as made, not drawn. Kept.
+2. **First wholes** (d1, g1, d2, g2): hairs, a dark crescent by the bar, slits. More spurs and pieces did not cure it.
+3. **Swirl, complexes, light by rings** (`R6-02`): the light came right, the hairs stayed.
+4. **Large flows first, with width** (`R6-03`, `R6-06`): bold strands far off, smeared close in. **Not kept for the cold gas
+   then**; small flows first (`R6-07`, `R6-08`) gave crisp nets close in and combed hairs far off.
+5. **Star birth that holds itself in** (g4, `R6-04`) and **stars by nearness** (`R6-05`): kept.
+6. **g5** (`R6-10`): less salt, a golden middle, the dust too timid.
+7. **The diffuse half of the gas moved by the large flows alone** (`R6-09`), clusters in complexes (g6, `R6-11`): the
+   first bold smoky dust. Kept.
+8. **Older young light as a stream, half the haze** (g7, `R6-12`): the first judging. Ours 97 %, the reference 92 %.
+9. **Small flows that live briefly, cloudlets along the lines** (`R6-13`): the combing gone. Kept.
+10. **Star grain, star clouds, ragged pink** (`R6-14`; g8, `R6-15`): points a thousand pixels 5.8 against the reference's
+    5.1 (g7: 1.9). Kept.
+11. **Lanes gathered a second time, clearer gaps** (`R6-16`; g9, `R6-17`): the second judging. **Ours beats today's app 5 of 5,
+    the reference beats ours 5 of 5**; the bar "a slab" for 13 of 16 judges.
+12. **The middle, three tries.** Two with darker bays and a brighter heart (still a slab: two bays multiplied gave the bar
+    straight edges and blunt ends). The third laid every part of the light apart and mixed them beside the reference
+    (`R6-18`): a spindle, a round glow, a heart. Kept.
+13. **Close views of g9** (`R6-19`): star crumbs of one size at 8 pc, clusters as white fog at 2.7 pc. The grain now follows
+    the camera's nearness, heavy clusters come apart into their stars. Kept.
+14. **Longer threads, unequal glowing pink** (`R6-20`): large flows first again, now with little width and the diffuse half
+    apart: woollier, no line that looks drawn. Kept. **g10** (`R6-21`): the heart glows; pink twice the reference's share.
+15. **g11** (`R6-22`): pink's strength by measure, the old stars' rim round (the gas's wavy rim had bitten a notch out of it),
+    the inner disc lighter: ring light within 9 % of the reference from the middle to 15 kpc. **The third judging: ours over
+    today's app 5 of 5 again, the reference over ours 5 of 5 again; the bar named by 4 of 13, not 13 of 16. But trial 14 had
+    made the dust between the arms worse**: "short dark scratches", 10 of 13.
+16. **Dust drawn out by the disc's turning** (`R6-23`, `R6-24`). Beside M51 and M83 at one scale, theirs is a dense net of
+    thin, long, brown lines along the arms, ours was few, thick, black, short strokes at every angle. A flow now lives as long
+    as it is large (100 pc: 10 million years, 1 kpc: 100), so the turning draws the large ones into trailing strands and
+    leaves the small ones be; not within the bar (there it wound rings round the heart); a larger flow added (1.6 kpc), sizes
+    closer together, flows weaker between the arms; red light dimmed less (Hubble's red is a deep red): brown, not black. Kept.
+17. **Stars in clouds, not an even powder** (the grain drawn from heavier, younger clusters); **the heart again** (`R6-25`): a dimmer
+    bar, a small whiter heart; the bar's two dust lanes unlike each other; more faint pink knots. Kept.
+18. **g12** (`R6-26`): the disc swirls, lanes run long and brown. Enlarged, the middle had a dust lane like a horn (its gas laid
+    wider than the flow that gathers it), two straight light seams above and below the heart (the bar's flow reached so far
+    out that its halves tore apart), and nested thin curves like a fingerprint (the turning wound too much inside 5 kpc).
+    Each mended at its cause (`R6-27`). Kept.
+19. **g13** (`R6-28`): the whole with those mends. **The fourth judging: over today's app 5 of 5, three of them "by far"; the
+    reference over ours 5 of 5.** All thirteen judges named the inner disc's dust ("short, hair-like strokes", "combed fur") and
+    ten the dust lane on the bar ("a squiggle like a crack": my last mend had made it wriggle).
+20. **The inner disc, enlarged beside the reference** (`R6-30`): theirs has broad, long, soft shades with the finest threads on them
+    and nothing in between; ours had only the in-between, for every middle-sized flow left a short stroke of its own. Mended:
+    within 5 kpc the middle flows are weak and seven tenths of the gas is diffuse and drawn out long; two dozen broad long
+    shades by lot, every ring keeping its gas (`swirls`); the bar's gas no longer swept to one line. First try too empty
+    (`R6-29a`), second kept (`R6-29`).
+21. **Star birth in bursts**: one stretch of an arm glows, the next has nothing under 8 million years; the star grain follows
+    (`burst`). Beads on a string became clumps of many sizes (`R6-29a`, below: left new, right old). Kept.
+22. **g14** (`R6-31`, `R6-33`): the best till then by far to my eye. Its heart was dull: four mixes of light (`R6-32`), a brighter, narrower one
+    kept, light by rings set again (this is the camera's: no new galaxy needed).
+    **The fifth judging: ours 92 %, the reference 93 %, today's app 99 %: the round's mark is met.** The reference over ours 5 of 5
+    still, but four times "narrow". Named now: the middle "out of focus" (5 of 8), the disc's even round fade (4 of 8): both
+    side effects of my own mends.
+23. **The middle in focus** (`R6-34`, `R6-35`): the finest flows strong across the bar, so veins of dust cross it (they had been silenced
+    there); half the gas there diffuse, not seven tenths; the bar's light with a little more shape and darker bays: between the
+    "slab" of g9 and the "smear" of g14. Kept.
+24. **A lane that is not one pen line**: close in, a faint arm's gas had been squeezed to a single long hair. The second gathering now
+    varies along the way, crisp here, feathered there. Kept.
+25. **The rim** (`R6-36`), the camera's business: patches wound along the turning made grooves like a gramophone record; patches of
+    1 to 2 kpc read as smoke; lopsided, with wide soft unevenness only: kept (and mended in 27).
+26. **g15** (`R6-37`, `R6-38`): 23 to 25 together, and a rosier pink. **The sixth judging: ours 92 %, the reference 94 %; the
+    reference over ours 5 of 5 (two "narrow"); the middle named by 8 of 8.** Bars longer or dimmer beside it (`R6-39`, `R6-40`)
+    read as beams or as an egg: not kept. **g14 beside g15: g14 4 of 5, "narrow" each time**: g15 has the better colour, pink,
+    dust and outline, but "a milky blue haze" over the outer disc; g14 is crisper, with an even round rim.
+27. **Two causes found by measuring, after several tries by eye had not** (`R6-41`, the middle enlarged beside the reference's).
+    *The haze*: my lopsided rim brightened the smooth blue light on one side up to 1.9 times; it may now only dim it. *The
+    smooth middle*: within 4 kpc the dust's fine detail was a fifth of its mean, 0.6 to 1.2 of it further out. Three
+    dampers lay on each other: 92 % of the gas beside the bar taken away (a setting of round 4), the stirring halved there,
+    and 80 % of the starlight taken from the bays to stand in for the dust that was not there. **A false trial on the way**:
+    the trial tool passed over that round 4 setting in silence, so four tiles were one picture; it now stops at a name it
+    does not know (every other setting given to it in this round was looked up: none was passed over).
+28. **The net beside a clear bar** (`R6-42`, `R6-43`): half the gas given back, stirred by the same flows as the disc further out,
+    the bar's own path swept clear (without that the bar was cut in two); the starlight back behind it (`R6-46`). Kept.
+29. **Pink in many small knots** (`R6-45`): births less in bursts, a lower cap on the brightest, a smaller reach, fainter
+    clusters lit as well. Kept.
+30. **g16, the last** (`R6-44`, `R6-47`): light by rings within 8 % of the reference out to 13 kpc. **The seventh judging: ours
+    94 %, the reference 93 %; ours over the reference 2 of 5, for the first time (0 of 25 before).** Pink and haze are named by
+    nobody. Named still, all in the middle: the bar "a blank glow" (6 of 8), the dust beside it "short brown brush-strokes that
+    don't read as real dust lanes" (7 of 8).
+31. **A critic on g16** (one fresh eye; the reference, and Hubble's M51 at the close view's own scale, beside it): whole "nearly", tilted
+    "nearly", close **no** ("soft smudges under oversized stars"), nearest **no** ("dots over blurred paint"). Named: dust and
+    gas blurred behind sharp stars; dust in short strokes; "combed", "drawn like scratches", "stamped" places close in.
+32. **Stars close in** (`R6-48`): most of them faint grain, few that stand out (`near_deep`, `near_dim`). Kept. Finer cells for the
+    dust in the same trial: nothing to be seen, at three times the work. Not kept.
+33. **The cause of the combed and blurred dust, found at last** (`R6-49`, `comb7.py`: one spot's dust alone, one thing switched off
+    at a time, twenty seconds a tile). The first clue: squeezing the smallest flows harder made the dust *more* blurred. Four
+    causes lay on each other, the first two in the rules since the first trial:
+    - *The bend.* A slow field bends where the flows are looked up, so that nets never lie one way. It was asked at the place
+      each parcel **came from**, not where it **is**: gas brought together from different places was then carried apart again
+      by every smaller flow. That smeared the threads one way and left streaks the other way: "combed". Now asked at the present place.
+    - *The bend was too steep* (0.3 kpc over 1.7 kpc): in places it stretched the net without limit, into hair. The rule made against
+      combing was what combed. Now 0.06: cells a little drawn out along the turning, as in real arms.
+    - *The soft side of a line* was laid last and always one way: a motion blur that drew each small knot into a streak. Taken out.
+    - *The smallest threads leaned* through the layer, so that from above each was a smear. They now stand nearly upright.
+    The dust is now **cells within cells, thick dark walls, thin threads, no combing**; its unevenness at one place went from 1.5 to
+    3.3 times the mean. The second gathering to the lanes comes before the smallest flows, which then net the lanes too.
+34. **g17** (`R6-50` the middle at three strengths, `R6-51` whole beside g16 and the reference): the first at full strength; weaker, single
+    lines read as cracks. The brush strokes beside the bar are gone, thin branching dust crosses it.
+    Close in (8 pc a pixel) the difference is greatest: a branching web with pink nebulae set in it. **The eighth judging: ours 91 %,
+    the lowest yet, the reference 89 %; the pair 5 of 5 to the reference, three "narrow".** Named by 8 of 8: threads "of much
+    the same size, scattered over the disc"; by 5 of 8: round soft clusters.
+35. **An order of sizes, and threads where the cold gas is** (`R6-52`): the large flows squeeze more than the small ones; between the arms
+    four fifths of the gas is diffuse, so broad shades there and few lines. Kept.
+36. **Ragged star clouds**: each group of clusters had been a round cloud, and a great one could stand alone at the rim: "glowing
+    balls". A group is now a few clumps along a bent, drawn-out patch, as rich as its neighbourhood allows; so is each cluster.
+    That crowded the light: 0.63 % of the arms burnt white, 0.10 % in the reference. Where young light piles up it is now held
+    back (`R6-53`): 0.05 %. Kept.
+37. **g18** (`R6-54`), 35 and 36 together. **The ninth judging: ours 94 %, the reference 91 %; the pair 5 of 5 to the reference.** Still the
+    dust, 8 of 8: "short worm-like strokes ... not continuous lanes".
+38. **How long is a dark line?** Drawn out alone and measured (`grain7.py`, "lines"): 20 pixels further along, the reference's and M51's
+    lines are still like themselves (0.11), ours no longer (0.04). The lanes were too short, not too few.
+39. **Large flows live longer** (`R6-55`): a flow's life now grows with the square of its size, so the turning draws the large ones out into
+    long lanes and leaves the small ones whole (a longer life for all alike combed the small ones). Dust a little thinner: the darkest
+    lines take 22 % of the light, before 25, the reference's 18, M51's 23. Kept (g19).
+40. **Crackle between the lanes** (`R6-56`). First guess, weaker smallest flows: wrong, nothing changed. The cause: threads were laid over a
+    half of the disc's area; now only where the gas is clearly denser than its ring's mean (a quarter of the area, two thirds of the
+    gas). And the design's gas was so beaded along the arms that it cut the lanes: smoother gas, unbroken lanes. Kept (g20).
+41. **The middle** (`R6-57`): hairs within 4 kpc. More of its gas diffuse, moved by broader flows, and more broad shades: smoky brown bands. Kept.
+42. **The sky** (`sky7.py`): judges missed "background galaxies"; now far galaxies by lot, very many small ones, few large. **g21** (`R6-58`).
+    **The tenth judging: the dust named by 1 of 10, no longer by all; ours 94 %, the reference 93 %; the pairs level**, 5 of 10, all "narrow",
+    each judge for the picture shown first. Named now: a flat haze between the arms (7 of 10), "an even sprinkle of dots" (6).
+43. **Star points gathered, a few much brighter** (`R6-59`); 44. **dust feathers between the arms** (`R6-60`); 45. **a slim bar with a small
+    nucleus**, its heart turned down, its sides dark (`R6-61`; the heart turned up only swelled the blank glow). Together **g22** (`R6-62`),
+    to my eye the best so far. **The eleventh judging: ours 96 %, the reference 91 %, the pairs 0 of 10**: "glitter strewn over fog", "short
+    scratchy dashes", "a soft beam of light". **None of the three kept** (their rules: commit `8950df59`).
+46. **The cause of "dots over fog" was the camera** (`R6-63`). It blurred every star but the brightest over three pixels: a few dots on a haze made of
+    all the others. In photographs starlight is grain all through: from pixel to pixel it differs by 3.8 to 7.5 % between the arms, ours by
+    1.9. Faint stars now stay sharp. **Six judges, the same galaxy with and without: 6 of 6 for the grain.** Kept.
+47. **Points gathered in the arms once more, now fewer and with more light beneath** (`R6-64`): as gathered as M51's by measure; 3 of 6 against 46,
+    level: "the outer disc goes soft and smoky".
+48. **The light itself as grain** (`R6-64`): no light of stars is smooth; the fewer stars make it, the grainier it is (as one over the root of the
+    light). Laid over 47. **The last picture: g21 with its stars laid so** (46 to 48 are the camera's; no new galaxy). **The thirteenth
+    judging: ours 91 %, the reference 93 %; ours over the reference 9 of 10.**
+
+**Result.** *The mark is met*: ours is named by the judges no more surely than the reference (91 against 93 %), and in pairs ours is now chosen over
+it by 9 of 10 (0 of 25 in runs 2 to 6; over today's app earlier galaxies of the round won 15 of 15). *Dust by flow*: long lanes with a net
+in them, in three dimensions, askable at any nearness; named as the worst fault by 1 judge of 10 where it had been by all. *Pink as glowing
+gas*: named as a fault by nobody in the last five runs, and by all nine who chose ours as a reason for it. `BLIND.md` has every run. **What
+ours wins by is being a photograph** (black sky, light that breaks up into stars, sharp to the rim), not by its dust or its bar: all ten still
+find the reference's dust richer or finer, seven its bar or middle better.
+
+**Amounts at the end** (`measure7.py`, `grain7.py`; g21 is layout (b), a2 layout (a), made by the same rules in one go):
+
+| | the reference | layout (b) | layout (a) | four photographs |
+|---|---|---|---|---|
+| light by rings to 15 kpc: what ours still needs | 1 | 0.85 to 1.01 | 0.90 to 1.11 | |
+| pink, share of the disc; knots, the largest in pixels | 1.08 %; 424, 575 | 1.29 %; 198, 1631 | 1.17 %; 244, 1789 | |
+| star points a thousand pixels, standing out by 15 / 30 / 60 | 5.1 / 1.7 / 0.29 | 5.8 / 1.9 / 0.28 | 6.0 / 2.0 / 0.30 | 7.6 to 18 / 2.6 to 7.7 / 0.5 to 1.8 |
+| grain from pixel to pixel, between the arms and in them | 2.0, 2.5 % | 3.8, 3.4 % | 3.8, 3.5 % | 3.8 to 7.5, 2.4 to 5.1 % |
+| points gathered (1: strewn evenly), cells of 24 pixels | 2.8 | 3.8 | 3.3 | 3.9 to 5.3 |
+| dark lines like themselves 12 and 20 pixels on | 0.24, 0.11 | 0.21, 0.07 | 0.15, 0.04 | 0.13 to 0.26, 0.02 to 0.11 |
+
+**Times** (4 cores): a galaxy 2¾ to 3½ minutes, the whole photographed in 50 s, tilted 80 s; close (8 pc a pixel) and nearest (2.7 pc) 5 to 9
+minutes, for they lay the dust anew, finer, where it is seen.
+
+**What is proven and what is a guess.** Proven: a painted Milky Way cannot pass the set test either, so "named by a judge" is no mark; pairs
+must show each side first equally often (level pictures are chosen by their order); how the stars' light is laid outweighs everything else
+tried: the same galaxy went from level to 9 of 10 by it alone; a lane's length can be measured, and was what the dust lacked; smooth places
+come from missing gas, not from the flows (27). Guesses, mine: that people see it as these judges do (they are sessions of one language
+model); that the flat veil between the arms wants colour and dust of its own, as the reference has; that the bar looks blank because all its
+light lies above what the camera can part. **Not tried: whether this grain can stay with its place while a view turns**; here it is laid for
+each picture anew, and in an app it must not swim. That is the first question for a building plan.
+
+**Still wrong, worst first.** (1) The disc between and beyond the arms: "a flat, even grey-blue veil that ends in a neat round fade" (9 of 10).
+(2) "Loose scraps of arm" at the rim, joined to nothing (5 of 10). (3) The bar: no nucleus, its ends do not flow into the arms. (4) The
+reference's dust forks and frays more finely. (5) Close in, few and crinkled dust threads over smooth shade (the critic, below). (6) One small crackled patch left of the middle, in both
+layouts (the same lot), and two or three round pink balls.
+
+**The critic on the last pictures** (one fresh eye, the reference and Hubble's M51 at the close view's scale beside it; the same four answers as
+for g16): whole **nearly** ("arms, star grain and colour hold up, but the centre is a blurred smear without a nucleus, and the outer dust is thin
+and broken"); tilted **nearly** ("convinces at a glance, but reads as picture 1 squashed flat: no bulge rises from the disc"); close **no** ("the
+dust is blurred strokes with wriggly threads on top, where picture 5's is one crisp branching web"); nearest **no** ("cracks drawn over coloured
+fog, sprinkled with near-identical white dots"). Good, to the same eye: the plan with two uneven arms, the restrained colour, the star grain.
+
+**Not reached.** Other kinds of galaxies and an edge-on view through this making (rounds 1 and 2 showed them only in their own older kits); the
+way and the history's stars together.

@@ -128,7 +128,7 @@ Notes: three judges agree within a few points, so one judge was a fair measure b
 not the galaxy at all (framing, sky, grain): no mend of arms or dust moves those. Two of ours in one set tell on
 each other.
 
-## Round 6 (22 December 2026): the reference among the photographs
+## Round 6 (22 and 23 December 2026): the reference among the photographs. `blind-6.jpg`
 
 Pictures by `kit5/blind7.py`, 800 pixels square, three fresh judges a set, three orders, told only that some may be
 computer-made. **Set 1**: ours (layout (b), dust by flow, pink as gas), today's app, **the user's reference** and the 7
@@ -259,7 +259,7 @@ All three rank the reference above ours and today's app last. **Pair, ours besid
   ("fades in a near-perfect circle", "like a vignette"). The haze was my lopsided rim, which brightened the smooth blue
   light on one side: mended (`LOG.md` 11, trial 27).
 
-**Seventh run** (galaxy g16, the last: a net of dust beside a clear bar, pink in many small knots, no haze from the rim). No
+**Seventh run** (galaxy g16: a net of dust beside a clear bar, pink in many small knots, no haze from the rim). No
 photograph miscalled.
 
 | | the three judges | mean |
@@ -309,6 +309,97 @@ four times "plain".** Named in ours, 8 of 8: the dust ("short worm-like strokes 
 strokes, like brush hairs or cracks laid over the disc, not continuous lanes"). Also: "almost no background galaxies" (2 of 3),
 "the round glow fades like a vignette". For ours: "good grainy star clouds", a cleaner sky, a more natural rim.
 
-**The seven runs together** (the reference's mean, then ours): 92/97, 90/94, 92/95, 91/94, 93/92, 94/92, 93/94. Ours over today's
-app 15 of 15; ours over the reference 0 of 25, then 2 of 5. Three judges a run cannot part 92 from 94; what they can say is
-that since the fifth run ours is named about as surely as the reference, and today's app always more surely than both.
+**Tenth run** (galaxy g21: long unbroken lanes, a smoky middle, a sky with far galaxies; `LOG.md` 11, trial 42). No photograph
+miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 95, 95, 90 | **93 %** |
+| **Ours** | 96, 93, 94 | **94 %** |
+| Today's app | 99, 99, 99 | 99 % |
+
+All three rank the reference above ours, today's app last. **Pairs, ours beside the reference, ten judges, each side first five
+times: ours 5 of 10, all ten "narrow". But every one of the ten chose the picture that was shown first**: the two are now so
+near that the order decides. (The first five of these alone said "ours 3 of 5", because ours stood first three times. From here
+on, each side comes first equally often; in the runs before, "ours 0 of 5" was no matter of order, "ours 2 of 5" may have been.)
+
+- For ours: "reads as one photograph: clean black sky with sharp foreground stars, blue arms that break into star grain, and dust
+  and pink knots lying along the arms' inner edges where they should."
+- Named in ours (counted by hand): the haze between the arms, 7 of 10 ("flat grey haze under an even sprinkle of dots"); the
+  dots, 6; the bar or core as soft, 4. The dust, named by 8 of 8 a run before, by 1 of 10.
+- For the reference: finer, branching dust; arms that fork and fray; the bar feeding the arms. Against it, ten of ten: its
+  painted outskirts.
+
+**Eleventh run** (galaxy g22: star points gathered and unequal, dust laid between the arms, a slim bar with a small nucleus;
+trials 43 to 45). No photograph miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 95, 88, 90 | **91 %** |
+| **Ours** | 96, 95, 96 | **96 %** |
+| Today's app | 99, 98, 99 | 99 % |
+
+**Pairs, ten judges, each side first five times: the reference 10 of 10, eight times "plain".** A step back, though the maker's
+own eye liked this picture best of all. Named: the bar, 9 of 10 ("a soft beam of light laid over a smooth beige disc"), the
+points, 9 ("glitter strewn over flat blue-grey fog"), the new dust, 8 ("short scratchy dashes"). **Not kept.**
+
+**Twelfth run: two pictures of the same galaxy (g21) against each other**, six fresh judges a time, each side first three times.
+What was changed is only how its stars are laid (trials 46 and 47).
+
+| | chosen | how clear |
+|---|---|---|
+| **Faint stars as fine grain** instead of blurred to a haze | **6 of 6** | three times "plain" (each time shown second), three times "narrow" |
+| **Points gathered in the arms, more light beneath**, against the first row's winner | 3 of 6 | "narrow" six times; all six chose the picture shown second: level |
+
+- "In B the arms break up into fine star grains and small clusters ... much as a large telescope resolves a nearby galaxy. In A the
+  same arms melt into a milky blue glow with dots strewn on top." The fault left, six of six: the grain "too even in size and
+  brightness, like salt", "with little smooth light beneath".
+- The second pair, faults: against the plain grain "same-size star specks scattered evenly over disc and halo, like salt"; against the
+  gathered points "the outer disc goes soft and smoky ... where stars should resolve". The last picture takes the good of both:
+  points and body gathered in the arms, and the smooth light itself as grain, the more so the fainter it is (trial 48).
+
+**Thirteenth run, the last** (galaxy g21 with its stars laid so; layout (b)). No photograph miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 96, 90, 93 | **93 %** |
+| **Ours** | 93, 92, 89 | **91 %** |
+| Today's app | 99, 98, 99 | 99 % |
+
+**Named less surely than the reference: the round's mark is met.** Two of the three rank ours above it. **Pairs, ten judges, each
+side first five times: ours 9 of 10**, four "plain", five "narrow"; the tenth "narrow" for the reference. This time the order did
+not decide: ours was chosen five times out of five when shown first, four out of five when shown second.
+
+- For ours: "reads at once as a telescope photograph: clean black sky, sharp spiked stars, arms that break up into fine points of blue
+  starlight, with pink knots and dark dust lying along their inner edges as they do in real spirals".
+- **It wins as a photograph, not by its dust or its bar.** All ten still say that the reference has the richer or finer dust; seven,
+  the better bar or middle. What costs it the pair is its painted outskirts, named by ten of ten.
+- Named in ours: the disc between and beyond the arms as "a flat, even grey-blue veil that ends in a neat round fade", 9 of 10 (and 3 of
+  3 in the sets); "loose scraps of arm" at the rim, 5 of 10; the bar, 1 of 10 (2 of 3 in the sets: "without a distinct nucleus"). The
+  points, named by 9 of 10 two runs before, by nobody.
+
+### All runs together (round 6)
+
+| run | galaxy | the reference | ours | today's app | ours chosen over the reference |
+|---|---|---|---|---|---|
+| 1 | g7 | 92 % | 97 % | 99 % | not asked |
+| 2 | g9 | 90 | 94 | 99 | 0 of 5 |
+| 3 | g11 | 92 | 95 | 99 | 0 of 5 |
+| 4 | g13 | 91 | 94 | 98 | 0 of 5 |
+| 5 | g14 | 93 | 92 | 99 | 0 of 5 (four "narrow") |
+| 6 | g15 | 94 | 92 | 99 | 0 of 5 (two "narrow") |
+| 7 | g16 | 93 | 94 | 99 | 2 of 5 |
+| 8 | g17 | 89 | 91 | 98 | 0 of 5 (three "narrow") |
+| 9 | g18 | 91 | 94 | 99 | 0 of 5 (one "narrow") |
+| 10 | g21 | 93 | 94 | 99 | 5 of 10, all "narrow"; the order decided |
+| 11 | g22, not kept | 91 | 96 | 99 | 0 of 10 |
+| **13** | **g21, its stars as grain** | **93** | **91** | **99** | **9 of 10** (four "plain") |
+
+Ours beside today's app: 15 of 15 (runs 2 to 4). No photograph was miscalled in any run. What to keep in mind:
+
+- **The sets measure little.** Every judge knows the seven photographs by name, so three strangers among them are always found; ours moved
+  only between 91 and 97 %. The pairs tell more, **but only if each side comes first equally often**: when two pictures are level,
+  judges go by the order (all ten chose the first in run 10, all six the second in run 12). A level pair then shows as a level count.
+- **The maker's eye was wrong three times against fresh judges**: g15 "holds beside the reference" lost 5 of 5, and 4 of 5 to the galaxy
+  before it; g22, liked best of all, lost 10 of 10; the gathered points, liked better, were only level. Let judges decide what is kept.
+- The judges are fresh sessions of one language model, not people. The user's eye outranks them all.

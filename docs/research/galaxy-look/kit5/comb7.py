@@ -1,3 +1,5 @@
+# One spot's dust alone, seen from above, with one thing of its flow changed or switched off a tile: how the cause of a fault is found (round 6).
+#   python3 comb7.py <galaxy> <out.jpg> "" "key=value ..." "nolane=1" ...    AT=x,y,half in the environment (kpc), N=pixels, COLS=tiles a row
 import sys, os, pickle, time, numpy as np
 sys.path.insert(0, os.environ.get('K5', '.')); sys.path.insert(0, '.')
 from PIL import Image, ImageDraw

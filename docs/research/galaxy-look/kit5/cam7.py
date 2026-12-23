@@ -69,9 +69,9 @@ HIIA = np.array([1.0, 0.47, 0.88], np.float32); HIIB = np.array([1.0, 0.58, 0.72
 SOFT_LEAST = 0.012                                      # close in, the light of the many faint stars runs together over 12 pc
 GAINS = dict(old=0.45, stars=2.4, hii=1.6)
 KAP7 = np.array([0.60, 1.0, 1.38], np.float32)           # Hubble's red is a deep red (F814W) that dust dims less: dust reads brown, not black
-CAM7 = dict(toe=0.45, hl=0.75, psf=0.6)                            # a faint sky, as photographs have; the brightest light goes to white
+CAM7 = dict(toe=0.45, hl=0.75, psf=0.5)                            # a faint sky, as photographs have; the brightest light goes to white
 BULGE = np.array([1.0, 0.85, 0.56], np.float32)
-A = dict(incl=0.0, az=180, h=36.0, tx=0.0, ty=0.0, half=0.0, N=2048, layers=0, W=1916, H=1118, sharp=2.0, clip=300.0, over=8.0, soft=0.1)
+A = dict(incl=0.0, az=180, h=36.0, tx=0.0, ty=0.0, half=0.0, N=2048, layers=0, W=1916, H=1118, sharp=2.0, clip=300.0, over=1.0, soft=0.04)
 
 
 def expose(G, incl=0, az=180, h=36, W=1916, H=1118, target=(0, 0, 0), sharp=1.3, clip=300.0, over=30.0, softk=0.045):
@@ -80,6 +80,10 @@ def expose(G, incl=0, az=180, h=36, W=1916, H=1118, target=(0, 0, 0), sharp=1.3,
     db = np.array(G.get('dbox', (0, 0, 20.0)), np.float32); hb = np.array(G.get('hbox', (0, 0, 20.0)), np.float32)
     hc = G.get('haze_col', (np.ones(3, np.float32),) * 2)
     old, pink, hz = march7(W, H, camv, G['zw'], G['old2d'], G['dust'], G['hii'], G.get('haze', np.zeros((4, 4), np.float32)), G.get('stream', np.zeros((4, 4), np.float32)), hc[0], hc[1], P, glx.OLDCOL, BULGE, HIIA, HIIB, KAP7, db, hb)
+    if K.get('light_grain', 0) > 0:           # no light of stars is smooth: it is grain, the more so the fewer stars make it (as one over the root of the light)
+        rn = np.random.default_rng(K['seed'] * 1000 + 91)
+        for im, k in ((old, 1.0), (hz, GAINS['stars'] / GAINS['old'])):
+            n = ndi.gaussian_filter(rn.standard_normal((H, W)).astype(np.float32), 0.5); im *= np.exp(np.minimum(K['light_grain'] * np.sqrt(1.6 / np.maximum(k * im.mean(2), 1e-3)), 0.16) * n / n.std())[..., None]
     s = G['stars']; lum = np.minimum(s['lum'], clip); soft = lum < over * min(1.0, h / 36) ** sharp; o = []          # the nearer the view, the fainter the stars it parts from the glow
     for sel in (soft, ~soft):
         a = np.zeros((H, W, 3), np.float32); glx.points(W, H, camv, G['zw'], s['x'][sel], s['y'][sel], s['z'][sel], lum[sel] * (1.8e-5 / (scale * scale)), s['col'][sel], G['dust'], 1.0, KAP7, a, db); o.append(a)

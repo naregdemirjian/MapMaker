@@ -63,9 +63,11 @@ The same tools; scratch folder by `GLX_OUT` (galaxies and shots) and `GLX_PHOTOS
 No history is run: the design sets the composition, and the detail is made on it. Each round's `make` takes the one before
 and replaces only what changes. **Round 6** (`LOG.md` section 11, with the commands): `make7.py` the galaxy (2 to 3 minutes
 on 4 cores) · `flow7.py` the dust carried by flows · `cam7.py` the photograph, from any side and nearness, with the glowing
-gas marched in three dimensions · `piece7.py` one piece in many variants side by side, half a minute each (the way to try a
-thing) · `measure7.py`, `bands7.py` ours beside the reference and photographs by numbers · `spot7.py` finds a place worth a
-close look · `blind7.py` the judges' sets and pairs · `sheets7.py` the sheets. Round 5: `make6.py`, `look6.py`, `shots6.py`,
+gas marched in three dimensions · `sky7.py` the sky behind, with far galaxies. To try a thing: `piece7.py` one piece in many
+variants side by side, half a minute each; `near7.py` the same for a strip of the close view; `comb7.py` one spot's dust alone.
+To measure: `measure7.py` light by rings and pink, `bands7.py` how strongly light and dark vary, `grain7.py` the stars' grain and
+the dust's lines, each beside the reference and photographs. `spot7.py` finds a place worth a close look · `blind7.py` the
+judges' sets and pairs · `sheets7.py` the sheets. Round 5: `make6.py`, `look6.py`, `shots6.py`,
 `sheets6.py`, `blind6.py` (section 10). Round 4: `make5.py`, `look5.py`, `shots5.py`, `sheets5.py`, `blind5.py` (section 9).
 Two leads, tried once each: `lead_walls.py`, `lead_flow.py`.
 
