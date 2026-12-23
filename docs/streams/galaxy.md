@@ -125,6 +125,19 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   bar without a nucleus; tilted, no bulge above the disc. **Next, round 7** (the parent session's order): the same quality at every angle to edge
   on; four other kinds of galaxy from the studio's own designs; our own rules for the fitted numbers; the middle; a draft in some 10 s. Before the
   building plan: can the stars' grain stay in its place while a view turns.
+- **The parent session's verdict on round 6, and the order of round 7 (23 December).** Agreed, looked at full size: from above the look
+  is found, and tilted it is near. Made again from the kit alone in another container: the same picture. What I read in the
+  app's own code settles what comes first:
+  1. *A new galaxy map opens tilted, 28° above the disc* (62° from face on), in true perspective from three radii away
+     (`src/space/space-view.ts`: `spaceCamera`, `CAMERA_DISTANCE`), and so do the gallery's small pictures. **That is the first
+     picture anyone sees**, not the view from above.
+  2. *The wheel goes in 64 times*, from 36 pc a pixel to 0.6: every user passes through the close view, where the critic says no.
+  3. *The app draws live*: stars, grain and dust need fixed places in space, drawn once for a galaxy, not for a picture.
+  **Round 7's order**: stars that stay; the first view as the app will show it (the bulge and bar as a body); a turn from 0 to 90°;
+  close in (Hubble's mosaics of Andromeda and M33: dust seen as fewer, redder stars); four other kinds; our own numbers.
+  **The burnt middle is mended by the developing alone** (`kit5/lead_tone.py`, `trials/R7-00-lead-the-bright-middle-held-back-right.jpg`):
+  the broad light of the bright middle is held back as in Hubble's press pictures, its detail left alone; the bar gets its heart
+  and its dust, the arms keep their light. By my eye only, not judged.
 
 ## What the user asked for
 
