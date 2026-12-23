@@ -5089,9 +5089,10 @@ export class MapRenderer {
             const longer = way.stretch ?? f?.stretch;
             if (f) { if (way.note) this.moveNotes.set(f, longer ? 'waits long' : way.note); if (longer) this.moveStretch.set(f, longer); break; }
           }
-          if (this.partyFields.size > 400) this.partyFields.clear();
-          this.partyFields.set(pkey, f);
-        }
+        } else this.partyFields.delete(pkey);
+        // (D9013: the last used last, the longest unused go first. All at once at 400, and a second Play of a great history worked out every front again.)
+        this.partyFields.set(pkey, f);
+        if (this.partyFields.size > 600) this.partyFields.delete(this.partyFields.keys().next().value!);
         this.fieldCells += f ? f.nx * f.ny : 0;
       } finally { this.movesBusy.delete(key); }
     } else this.fieldCache.delete(key);

@@ -23,6 +23,9 @@ export function setBorderMoves(world: World, spaceId: string, patch: BorderMoveS
   return run(world, label, (tx) => tx.patch('map_space', spaceId, { settings: JSON.stringify({ ...rest, ...(Object.keys(next).length ? { borderMoves: next } : {}) }) }));
 }
 
+/** Whether a change gives land: drawn or filled, or a country annexed whole (D9013). */
+export const givesLand = (f: { kind: string }): boolean => f.kind === 'assign' || f.kind === 'annex';
+
 // ---- an older map switched over as a whole
 
 export interface OldWork { /** Changes recorded as moving, made before. */ changes: string[]; /** Films made before that show their changes moving. */ films: string[]; /** Its Play says nothing of its own yet. */ play: boolean }
@@ -39,7 +42,7 @@ export function oldWorkOf(world: World, spaceId: string): OldWork {
   const space = world.get('map_space', spaceId);
   if (!hasBorderMoves(space)) return out;
   for (const f of world.all('effect')) {
-    if (f.space_id !== spaceId || f.kind !== 'assign' || !f.transition) continue;
+    if (f.space_id !== spaceId || !givesLand(f) || !f.transition) continue;
     const spec = parse<TransitionSpec>(f.transition);
     if (movesSpec(spec) && spec.inTurn === undefined) out.changes.push(f.id);
   }

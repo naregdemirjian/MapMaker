@@ -15,6 +15,7 @@ import { isBaseEvent, type EffectRow, type EventRow } from '../world-model/schem
 import { arrivalIn, withArrival, withKeep, withRoutine, byHand, movesSpec, spanWords, type Arrival } from '../domain/border-arrival.ts';
 import { inTurn, keepsLength } from '../domain/border-moves.ts';
 import { borderMovesOf, type BorderMoveSettings } from '../domain/border-settings.ts';
+import { givesLand } from '../domain/border-switches.ts';
 import { fmt } from './inputs.tsx';
 import { boxOfName, wordsPlace } from './border-words.ts';
 
@@ -36,7 +37,7 @@ export function landChanges(s: AppStore = store): LandChange[] {
   if (key === listKey) return list;
   const out: LandChange[] = [];
   for (const f of w.all('effect')) {
-    if (f.kind !== 'assign' || f.space_id !== s.spaceId || f.layer_id !== s.layerId) continue;
+    if (!givesLand(f) || f.space_id !== s.spaceId || f.layer_id !== s.layerId) continue;
     const ev = w.get('event', f.event_id);
     if (!ev) continue;
     const t = effectTime(f, ev);
@@ -287,7 +288,7 @@ export const mapMoves = (s: AppStore, spaceId: string | null | undefined): Borde
 
 export function moveInfo(s: AppStore, id: string): MoveInfo | null {
   const f = s.world?.get('effect', id), ev = f ? s.world!.get('event', f.event_id) : undefined;
-  if (!f || !ev || f.kind !== 'assign' || !s.engine) return null;
+  if (!f || !ev || !givesLand(f) || !s.engine) return null;
   const spec = parseJSON<TransitionSpec | null>(f.transition, null);
   const a = s.engine.arrivalOf(id), t0 = effectTime(f, ev);
   return {

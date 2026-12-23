@@ -13,6 +13,7 @@ import { InlineDialog } from '../shell/DialogFrame.tsx';
 import { BorderShiftsDialog } from './BorderShifts.tsx';
 import { ChangeLength } from './RecordLength.tsx';
 import { RoutineTick, MoveNotes } from './ArrivalChoice.tsx';
+import { givesLand } from '../../domain/border-switches.ts';
 import { fmt } from '../inputs.tsx';
 import { Icon } from './Icon.tsx';
 
@@ -251,8 +252,8 @@ export function ChangePanel({ id }: { id: string }) {
             </select>
           </label>
           <ChangeLength f={f} ev={ev} />
-          {f.kind === 'assign' && <RoutineTick id={f.id} />}
-          {f.kind === 'assign' && <MoveNotes id={f.id} />}
+          {givesLand(f) && <RoutineTick id={f.id} />}
+          {givesLand(f) && <MoveNotes id={f.id} />}
           {spec?.style === 'advance' && spec.origin && (() => {
             // An expansion's starting points (D91): more of them, and it spreads from all at once.
             const n = 1 + (spec.origins?.length ?? 0);

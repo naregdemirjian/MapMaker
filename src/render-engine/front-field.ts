@@ -419,20 +419,20 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
     const beyond = new Map<number, { near: number; way: number; wait: number }>(), ends = new Map<string, number>(), nameOf = (x: number, y: number) => `${x.toFixed(6)},${y.toFixed(6)}`;
     for (let q = 0; q + 1 < L.length; q += 2) { const n = nameOf(L[q], L[q + 1]); ends.set(n, (ends.get(n) ?? 0) + 1); }
     /** Each cell beyond the land's edges near a piece of line: how far from the piece, and from the place on it asked from. */
-    const besides = (a: [number, number], b: [number, number], tell: (c: number, way: number, x: number, y: number, i: number, j: number) => void) => walk(a, b, 0.4 * Math.min(dlon, dlat), (x, y) => {
+    const besides = (a: [number, number], b: [number, number], asked: (c: number) => boolean, tell: (c: number, way: number, x: number, y: number, i: number, j: number) => void) => walk(a, b, 0.4 * Math.min(dlon, dlat), (x, y) => {
       const i0 = Math.floor((x - gw) / dlon), j0 = Math.floor((gn - y) / dlat);
-      for (let j = Math.max(0, j0 - 1); j <= Math.min(ny - 1, j0 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(nx - 1, i0 + 1); i++) if (!within[j * nx + i]) tell(j * nx + i, arcToSegment(lonOf(i), latOf(j), a[0], a[1], b[0], b[1]), x, y, i, j);
+      for (let j = Math.max(0, j0 - 1); j <= Math.min(ny - 1, j0 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(nx - 1, i0 + 1); i++) if (!within[j * nx + i] && asked(j * nx + i)) tell(j * nx + i, arcToSegment(lonOf(i), latOf(j), a[0], a[1], b[0], b[1]), x, y, i, j);
     });
     for (let q = 0; q + 3 < L.length; q += 4) {
       const ax = near(L[q], west, east), ay = L[q + 1], bx = near(L[q + 2], west, east), by = L[q + 3], sa = S[q / 2], sb = S[q / 2 + 1], len = Math.hypot((bx - ax) * k, by - ay) || 1;
       const from = ends.get(nameOf(L[q], L[q + 1])) === 1, to = ends.get(nameOf(L[q + 2], L[q + 3])) === 1;
-      besides([ax, ay], [bx, by], (c, way, x, y, i, j) => {
+      besides([ax, ay], [bx, by], () => true, (c, way, x, y, i, j) => {
         const was = beyond.get(c), d = arc(lonOf(i), latOf(j), x, y);
         if (was && was.near <= d) { if (way < was.way) was.way = way; return; }
         beyond.set(c, { near: d, way: Math.min(way, was?.way ?? Infinity), wait: (from && x === ax && y === ay) || (to && x === bx && y === by) ? NaN : sa + ((sb - sa) * Math.hypot((x - ax) * k, y - ay)) / len });
       });
     }
-    for (const r of rs) for (let a = 0, b = r.length - 1; a < r.length; b = a++) besides(r[b], r[a], (c, way) => { const of = beyond.get(c); if (of && way < of.way - 0.05 * dlat) of.wait = NaN; });
+    for (const r of rs) for (let a = 0, b = r.length - 1; a < r.length; b = a++) besides(r[b], r[a], (c) => beyond.has(c), (c, way) => { const of = beyond.get(c)!; if (way < of.way - 0.05 * dlat) of.wait = NaN; });
     const when = (wait: number, way: number): number => source.ease(Math.min(1, fallsAt(wait, Math.min(1, way), source.ease, source.unease) / K));
     for (const [c, { way, wait }] of beyond) if (wait === wait) T[c] = 2 * when(wait, 0) - when(wait, way / depth);
     const f = finish(1, 0, depth / Math.max(0.05, source.ease(1 / K)), false, heldCells.length > 0);
