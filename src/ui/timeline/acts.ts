@@ -59,5 +59,15 @@ export function chooseEvent(id: string): void {
   const e = store.world!.get('event', id);
   if (e) store.set({ selection: { kind: 'event', id }, multi: null, time: fromStore(e.start_day, e.start_ms) });
 }
+/** (D686) The rows of the Timeline page, while they are drawn: an event's boxes opened over it. False: it has no place there. */
+let boxesOver: ((id: string) => boolean) | null = null;
+export const opensBoxes = (f: typeof boxesOver): void => { boxesOver = f; };
+/** An event's name ready for typing (F2, Rename): where it stands on the timeline, else at the top of its page. */
+export function renameEvent(id: string): void {
+  store.set({ selection: { kind: 'event', id }, multi: null });
+  if (store.pageNow() === 'timeline' && boxesOver?.(id)) return;
+  store.openPanel('properties');
+  store.set({ focusName: store.focusName + 1 });
+}
 /** A chapter chosen: its page. */
 export const chooseChapter = (id: string): void => { if (id !== cmd.UNGROUPED) store.set({ selection: { kind: 'chapter', id }, multi: null, designAll: null }); };

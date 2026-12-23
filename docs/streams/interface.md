@@ -36,8 +36,8 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
   `src/domain/views.ts`, `src/ui/saved-views.ts`). The project's home, over the room left
   (D683: `src/ui/home/`). One Export window and one Import window, each way a tab
   (D684: `src/ui/in-out.ts`); people are People everywhere. **The workflow is in.**
-- **The timeline is being built** (`docs/TIMELINE_PLAN.md`, part 3): the page for the events is in (D685: `src/ui/timeline/`), next typing to add,
-  periods, the List.
+- **The timeline is being built** (`docs/TIMELINE_PLAN.md`, part 3): the page for the events is in (D685: `src/ui/timeline/`), and typing to add
+  (D686); next periods, then the List.
 - The drafts before it, the plan (D660) and the sketchbook (D661), are not built: the user wanted neither.
 
 ## What the user asked for

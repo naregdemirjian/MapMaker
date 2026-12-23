@@ -10876,8 +10876,10 @@ try {
     await page.keyboard.press('Escape');
     await page.mouse.click(canvas.x + 4, canvas.y + l2.top + mine.y + mine.height - 3, { button: 'right' });
     await page.getByTestId('timeline-new-event').click();
-    assert.equal(await st<string>('s.dialog'), 'new-event');
-    await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: null }));
+    // (D686) Its boxes there; Esc leaves it.
+    await page.getByTestId('timeline-new-name').waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.getByTestId('event-boxes').count(), 0);
     // An event of another track dragged up or down onto the group's track joins the group.
     l2 = await laid();
     const other = l2.tracks.find((t) => t.id === '__ungrouped' && !t.folded && t.bars.some((b) => b.ids.length === 1))!;
@@ -10908,6 +10910,56 @@ try {
     // (The group made for this step is taken away again: one undo for each of what was done.)
     for (let i = 0; i < 12 && (await st<number>(`s.world.all('event_group').filter((g) => g.name === 'Track test').length`)) > 0; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await st<number>(`s.world.all('event_group').filter((g) => g.name === 'Track test').length`), 0);
+    await page.getByTestId('studio-history').click();
+  });
+
+  await h.step('Adding is typing (D686): an event written in one line with its date and a new chapter; the next one goes there too; several lines pasted; one changed where it stands; undone', async () => {
+    const store = (f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`);
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const event = (name: string) => page.evaluate((name) => { const m = (window as any).__mapmaker, w = m.store.world, e = w.all('event').find((x: any) => x.name === name); if (!e) return null; const said = (d: number) => { const c = m.bench.gregorian.toCivil({ day: d, ms: 0 }); return [c.year, c.month, c.day].join('-'); }; return [said(e.start_day), e.end_day === null ? null : said(e.end_day), e.precision, w.all('event_group_member').filter((x: any) => x.event_id === e.id).map((x: any) => w.get('event_group', x.group_id).name).join()]; }, name);
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    const before = await steps();
+    await page.getByTestId('studio-timeline').click();
+    await page.getByTestId('timeline').waitFor();
+    // Written in the line under the rows (with no event yet, in the box that starts the story): what it was taken to mean
+    // stands beside it, and Enter adds it, its new chapter with it.
+    await page.locator('[data-testid="add-line"], [data-testid="start-line"]').click();
+    await page.keyboard.type('The bridge falls, 2 May 2831 in The river war');
+    assert.match((await page.getByTestId('add-said').innerText()).replace(/\s+/g, ' '), /^The bridge falls 2 May 2831 The river war new/);
+    await page.keyboard.press('Enter');
+    await h.saved();
+    assert.deepEqual(await event('The bridge falls'), ['2831-5-2', null, 'day', 'The river war']);
+    assert.equal(await steps(), before + 1, 'the event and its chapter are one step');
+    assert.equal(await page.getByTestId('add-line').inputValue(), '', 'the line waits for the next one');
+    // The next one goes there too; a day without its year is in the year just written.
+    await page.keyboard.type('The long march, 10 May to 3 June');
+    await page.keyboard.press('Enter');
+    await h.saved();
+    assert.deepEqual(await event('The long march'), ['2831-5-10', '2831-6-3', 'day', 'The river war']);
+    // Several lines pasted (a spreadsheet's columns) are several events, in one step.
+    await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'Name\tFrom\tTo\nThe parley\t2832\t\nThe march home\t1 June 2832\t9 June 2832'); document.querySelector('[data-testid=add-line]')!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+    await h.saved();
+    assert.deepEqual([await event('The parley'), await event('The march home')], [['2832-1-1', null, 'year', 'The river war'], ['2832-6-1', '2832-6-9', 'day', 'The river war']]);
+    assert.equal(await steps(), before + 3);
+    // F2: its boxes where it stands; the name and the date changed are one step.
+    const id = await store(`s.world.all('event').find((e) => e.name === 'The parley').id`) as string;
+    await page.keyboard.press('Escape');
+    await page.evaluate((id) => (window as any).__mapmaker.store.set({ selection: { kind: 'event', id }, multi: null }), id);
+    await page.keyboard.press('F2');
+    await page.getByTestId('timeline-new-name').fill('The truce');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('4 March 2832');
+    await h.screenshot('timeline-event-in-place');
+    await page.keyboard.press('Enter');
+    await h.saved();
+    assert.deepEqual(await event('The truce'), ['2832-3-4', null, 'day', 'The river war']);
+    assert.equal(await steps(), before + 4);
+    // Undone, the chapter with them.
+    for (let i = 0; i < 4; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await steps(), before);
+    assert.equal(await store(`s.world.all('event_group').some((g) => g.name === 'The river war')`), false);
+    await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null }));
     await page.getByTestId('studio-history').click();
   });
 

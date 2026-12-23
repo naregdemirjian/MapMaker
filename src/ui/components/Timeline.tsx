@@ -1,20 +1,18 @@
 // The Timeline's two forms (D607, D685): the events, chapter by chapter (`timeline/StoryTime.tsx`), and the story line,
-// a chart of the same events as stops on a line; and what others take from here: playing through history, the step to
-// the next change, and naming a new event where it was asked for.
+// a chart of the same events as stops on a line; and what others take from here: playing through history and the step to
+// the next change.
 import { countryChangeTimes, chosenCountry } from '../country-changes.ts';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { useStore, useLive, store, type MenuItem } from '../store.ts';
 import { type Instant, instant, compare, fromApproxYear, fromStore, MS_PER_DAY, toApproxYear } from '../../core-time/index.ts';
 import * as cmd from '../../domain/commands.ts';
-import { defaultEnd } from '../../domain/event-types.ts';
 import { storiesOf, withDirection, withWrap } from '../../domain/story.ts';
 import { isGeologicalMap } from '../../world-model/world-settings.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
-import { eventFilterSet, newEventChapters } from '../chapter.ts';
+import { eventFilterSet } from '../chapter.ts';
 import { listedHere } from '../events-here.ts';
 import { activate, holderOf } from '../shell/dock.ts';
 import { storyNow, storyIdOf, changeStory, styleOf, withForm } from '../story-state.ts';
-import { RULER } from '../time/axis.ts';
 import { Chips, FindEvent, FilterThere, useFound } from '../timeline/Head.tsx';
 import { StoryTime } from '../timeline/StoryTime.tsx';
 import { openMenu } from './ContextMenu.tsx';
@@ -268,32 +266,4 @@ export function stepChange(dir: 1 | -1) {
   const t = store.time;
   const next = dir > 0 ? times.find((x) => compare(x, t) > 0) : [...times].reverse().find((x) => compare(x, t) < 0);
   if (next) store.setTime(next);
-}
-
-/**
- * (D518, timeline-19) A new event named where empty time was double-clicked: a bar with its name box open, Enter (or
- * a click away with a name typed) makes it there, in the track's group, of the type used last; Escape drops it.
- */
-export function NewEventHere({ at, onDone }: { at: { x: number; y: number; t: Instant; end?: Instant; group: string | null; /** No higher than here (a ruler is over it). */ top?: number }; onDone: () => void }) {
-  const [name, setName] = useState('');
-  const done = useRef(false);
-  const make = () => {
-    if (done.current) return;
-    done.current = true;
-    const w = store.world, n = name.trim();
-    if (w && n) {
-      const type = w.get('event_type', store.lastEventType) ? store.lastEventType : 'general';
-      const groups = at.group ? [at.group] : newEventChapters();
-      const id = store.execute((wd) => cmd.createEvent(wd, { name: n, type_id: type, start: at.t, end: at.end ?? defaultEnd(w, type, at.t), description: '', groups }));
-      if (id) store.set({ selection: { kind: 'event', id }, multi: null });
-    }
-    onDone();
-  };
-  return (
-    <div className="tl-new-here" style={{ left: Math.max(0, at.x - 4), top: Math.max(at.top ?? RULER, at.y - 10) }}>
-      <input autoFocus value={name} placeholder="Name of the new event" onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') make(); else if (e.key === 'Escape') { done.current = true; onDone(); } }}
-        onBlur={make} aria-label="Name of the new event" data-testid="timeline-new-name" />
-    </div>
-  );
 }

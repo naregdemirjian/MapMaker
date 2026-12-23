@@ -22,7 +22,7 @@ export function stepOut(): boolean {
 
 export function Path({ events, span }: { events: number; span: { from: number; to: number } | null }) {
   const at = chapterNow(), whole = fitted(), row = at ? store.world!.get('event_group', at) : undefined, cal = calendarNow(), name = chapterName(at);
-  const facts = `${events.toLocaleString('en')} ${events === 1 ? 'event' : 'events'}${span ? ` · ${sayYears(fromApproxYear(span.from + 1e-6), fromApproxYear(span.to), cal)}` : ''}`;
+  const facts = !events ? 'none yet' : `${events.toLocaleString('en')} ${events === 1 ? 'event' : 'events'}${span ? ` · ${sayYears(fromApproxYear(span.from + 1e-6), fromApproxYear(span.to), cal)}` : ''}`;
   const into = (e: React.MouseEvent) => { const r = e.currentTarget.getBoundingClientRect(); store.set({ menu: { x: r.left, y: r.bottom + 2, items: chapterItems(), title: undefined } }); };
   return (
     <div className={`tl-path${at || !whole ? ' deep' : ''}`} data-testid="timeline-path" data-looks="">
