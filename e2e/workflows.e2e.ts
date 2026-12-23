@@ -10984,6 +10984,8 @@ try {
     await page.mouse.click(at[0], at[1]);
     assert.deepEqual(await st('s.selection'), { kind: 'event', id });
     // (The right column opens for it: the years step along where it would have covered the event's card.)
+    await page.getByTestId('event-panel').waitFor();
+    await page.waitForTimeout(400);
     at[0] = canvas.x + (await laid()).tracks.find((t) => t.id === gid)!.bars[0].x0;
     const startOf = () => st<number>(`s.world.get('event', ${JSON.stringify(id)}).start_day`);
     const day0 = await startOf();

@@ -99,9 +99,12 @@ export function paleoBetween(p: Pick<PaleoSet, 'ages'>, age: number): { a: numbe
   return f >= 1 ? { a: i + 1, b: i + 1, f: 0 } : { a: i, b: i + 1, f };
 }
 
-/** The heights at an age: the two maps either side of it, blended (rounded to a ten-thousandth of a million years). */
+/**
+ * The heights at an age: the two maps either side of it, blended. (D693: by steps of ten thousand years, a five-hundredth
+ * of the way between two maps, half a kilometre of the plates' moving. By centuries, each one passed made the land anew.)
+ */
 export function paleoGridAt(p: PaleoSet, age: number): { grid: ElevationGrid; key: string; age: number } {
-  const { a, b, f } = paleoBetween(p, age);
+  const { a, b, f } = paleoBetween(p, Number.isFinite(age) ? Math.round(age * 100) / 100 : age);
   const at = p.ages[a] + (p.ages[b] - p.ages[a]) * f, key = `paleo:${at.toFixed(4)}`;
   const kept = blends.get(p)?.get(key);
   if (kept) return { grid: kept, key, age: at };
