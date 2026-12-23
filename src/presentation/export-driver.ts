@@ -35,6 +35,7 @@ import { shown, minLakeKm2, terrainLook, seaLevelPoints, planetOf, sculptOf, ter
 import { simTerrain, simCovers, simRunoff, simCoverFrame, quickPlanetCover } from '../ui/planet-engine.ts';
 import type { RiverRain } from '../terrain/rivers.ts';
 import { makeSpaceView, type SpaceView } from '../space/space-view.ts';
+import { galaxyLens } from '../space/galaxy6-view-on.ts';
 import type { SkyLook } from '../space/sky-look.ts';
 import { SpaceRenderer } from '../space/space-renderer.ts';
 import { loadNearbyStars } from '../space/catalogue.ts';
@@ -620,7 +621,7 @@ export function galaxyNeedAt(world: World, shot: ShotSettings, frame: number, de
   const scene = spaceScene(settings, timeAt(shot, frame));
   const camera = cameraAt(shot, frame), galaxy = scene.galaxy;
   if (!galaxy || (currentRender(galaxy) && isPictureCamera(camera))) return null;
-  const view = makeSpaceView(camera, width, height, scene.radius, !!settings.look?.chart || !!scene.row);
+  const view = makeSpaceView(camera, width, height, scene.radius, !!settings.look?.chart || !!scene.row, galaxyLens(galaxy));
   return galaxyNeedOf(galaxy, settings.look, view, transparent ?? (all ? shot.transparent : !def.background));
 }
 
@@ -662,7 +663,7 @@ export function drawSpaceFrame(ctx: CanvasRenderingContext2D, world: World, engi
   const camera = cameraAt(shot, frame), galaxy = scene.galaxy;
   const render = galaxy ? currentRender(galaxy) : null;
   const flat = render && isPictureCamera(camera) ? render : null;
-  const view: SpaceView = flat ? pictureView(flat, camera, width, height, scene.radius) : makeSpaceView(camera, width, height, spaceReach(scene, width, height, camera.rotation), !!look?.chart || !!scene.row);
+  const view: SpaceView = flat ? pictureView(flat, camera, width, height, scene.radius) : makeSpaceView(camera, width, height, spaceReach(scene, width, height, camera.rotation), !!look?.chart || !!scene.row, galaxyLens(galaxy));
   if (small) view.unit *= small;
   const all = def.name === 'all', back = def.passes.includes('background'), names = def.passes.includes('labels');
   const transparent = bare || (all ? shot.transparent : !def.background);

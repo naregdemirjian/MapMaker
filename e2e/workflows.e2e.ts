@@ -30,6 +30,9 @@ async function exportShot(button: 'export-preview' | 'export-full') {
   return { dir, manifest, frames };
 }
 
+/** The Library seen from its top: with many things in a project only the rows in view are on the page. */
+const libraryTop = () => h.page.getByTestId('library-rows').evaluate((e) => { e.scrollTop = 0; });
+
 /** Border changes of a step's own: as many years, one after another, in each of which a new country takes a piece of land; and an event that changes nothing. */
 async function borderChanges(name: string, count: number): Promise<{ ev: string[]; none: string }> {
   return h.page.evaluate(([name, count]) => {
@@ -9598,6 +9601,7 @@ try {
     await h.screenshot('looks-names');
     // All cities, all people: a strip of their own.
     await page.getByTestId('dock-tab-library').click();
+    await libraryTop();
     await page.locator('.library-row', { hasText: /^People/ }).first().click();
     assert.deepEqual([await store('s.designAll'), await page.getByTestId('look-strip').locator('button').allInnerTexts()], ['people', ['Marker', 'Name']]);
     await page.locator('.library-row', { hasText: /^Cities/ }).first().click();
@@ -9634,6 +9638,7 @@ try {
     await page.getByTestId('studio-looks').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.getByTestId('dock-tab-library').first().click();
+    await libraryTop();
     await page.getByTestId('library-changes').click();
     await part('front'); await page.getByTestId('change-front-dash').selectOption('dotted');
     await part('edge'); await page.getByTestId('change-roughness').fill('60'); await page.keyboard.press('Enter');
@@ -9738,6 +9743,7 @@ try {
     await page.getByTestId('studio-looks').click();
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     await page.getByTestId('dock-tab-library').first().click();
+    await libraryTop();
     await page.getByTestId('library-strikes').click();
     const stage = page.getByTestId('strike-stage'), pic = () => stage.locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.toDataURL());
     await stage.waitFor();
@@ -9822,6 +9828,7 @@ try {
     // From the globe view too: it gives way to the stage, and is back after it.
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: null }); s.chooseView('globe'); });
     await stage.waitFor({ state: 'detached' });
+    await libraryTop();
     await page.getByTestId('library-strikes').click();
     await stage.waitFor();
     await page.getByTestId('look-back').click();

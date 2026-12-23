@@ -52,13 +52,25 @@ float lifted(vec2 p, float z) { return abs(z) < 0.95 && !off(p) ? textureLod(u_l
 #endif
 `;
 
+/** How many steps the haze's shares are given in, from a dark place's to the brightest one's. */
+export const SHARES = 16;
+/**
+ * How many bins (half magnitudes) sooner the old and the middle-aged stars of a place end that is so bright (the light's
+ * cell): fainter ones would not show before it, and the haze keeps their light. u_sooner: bins for twice the light, one
+ * over the light from which on, how many at most.
+ */
+const SOONER = `
+uniform vec3 u_sooner;
+float sooner(vec4 l) { return min(u_sooner.x * log2(max((l.x + l.y + l.w) * u_sooner.y, 1.0)), u_sooner.z); }
+`;
 /** The rays: for every pixel the smooth light on its way to the eye (and how much of it is young light: the camera sets itself by that), and what the dust leaves of what lies behind. */
 export const RAYS_FS = `${PHOTO_HEAD}
 layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through;
 uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_scale, u_high, u_shift;
 uniform sampler2D u_light, u_haze;
 uniform vec3 u_dust, u_in, u_out, u_body, u_heart, u_aged, u_young, u_thin; uniform vec4 u_old, u_deep;
-${SPACE}
+uniform vec3 u_left[${SHARES}], u_less[${SHARES}];          // what is left of the old light and of the middle-aged stars', their drawn stars taken off, by how much sooner these end
+${SPACE}${SOONER}
 // the mean of the stars' law of height between two heights
 vec3 layer(vec3 a, vec3 b, vec3 h) { vec3 d = b - a, c = 1.0 / cosh(clamp(0.5 * (a + b) / h, -20.0, 20.0)); return mix(0.5 * (tanh(clamp(b / h, -9.0, 9.0)) - tanh(clamp(a / h, -9.0, 9.0))) / mix(d, vec3(1.0), equal(d, vec3(0.0))), 0.5 * c * c / h, lessThan(abs(d), 0.02 * h)); }
 void main() {
@@ -76,8 +88,9 @@ void main() {
     vec3 q = p + ds * d, m = 0.5 * (p + q); Sheet g = sheet(q.xy); float wq = plane(q.xy), f = q.z - g.z, f2 = q.z - g.z2, A = p.z - w, B = q.z - wq, r = length(m.xy);
     // the light of this step: the old disc, the bar and the bulge, the heart
     vec4 l = off(m.xy) ? vec4(0.0) : textureLod(u_light, onMap(m.xy), 0.0), hz = off(m.xy) ? vec4(0.0) : textureLod(u_haze, onMap(m.xy), 0.0);
+    float few = sooner(l) * ${(SHARES - 1).toFixed(1)} / max(u_sooner.z, 1e-3); int i = min(int(few), ${SHARES - 2}); few -= float(i);
     vec3 y = layer(vec3(A, A, p.z), vec3(B, B, q.z), vec3(u_old.x, 0.9, max(l.z * u_unit, 0.02)));
-    vec3 j = l.x * (0.78 * y.x + 0.22 * y.y) * mix(u_in, u_out, clamp((r - u_old.y) / u_old.z, 0.0, 1.0)) + l.y * y.z * u_body + u_heart * exp(-min(length(vec3(m.xy, m.z / 0.75)) / u_old.w, 60.0));
+    vec3 j = (l.x * (0.78 * y.x + 0.22 * y.y) * mix(u_in, u_out, clamp((r - u_old.y) / u_old.z, 0.0, 1.0)) + l.y * y.z * u_body) * mix(u_left[i], u_left[i + 1], few) + u_heart * exp(-min(length(vec3(m.xy, m.z / 0.75)) / u_old.w, 60.0));
     // the bells: the dust, the stars of middle age, the young too faint to part, thin hydrogen
     float s = 0.5 * (a.s + g.s); vec4 u = bell(vec4(e, A, A, A), vec4(f, B, B, B), vec4(s, u_deep.xyz)); float rho = 0.5 * (a.c + g.c) * u.x;
 #ifdef CLOSE
@@ -86,7 +99,7 @@ void main() {
 #ifdef LIFTED
     rho += lifted(m.xy, 0.5 * (A + B));
 #endif
-    vec3 k0 = exp(-rho * ds * u_dust), W = T * ds * (0.5 + 0.5 * k0); L += W * j; Y += W * (l.w * u.y * u_aged + hz.x * u.z * u_young + hz.y * u.w * u_thin);
+    vec3 k0 = exp(-rho * ds * u_dust), W = T * ds * (0.5 + 0.5 * k0); L += W * j; Y += W * (l.w * u.y * u_aged * mix(u_less[i], u_less[i + 1], few) + hz.x * u.z * u_young + hz.y * u.w * u_thin);
     T *= k0; t += ds; p = q; w = wq; a = g; e = f; e2 = f2;
     if (t >= t1 || max(T.r, T.g) < 1e-4) break;
   }
@@ -196,34 +209,35 @@ void main() { ivec2 k = ivec2(gl_FragCoord.xy - v_at); if (k.x < 0 || k.x > 3 ||
  * layer, the rest in a thick one), the bar's and bulge's, those of middle age. Each kind comes in bins of half a
  * magnitude: how many are in a bin goes by the cell's key; they stand in it one behind the other by brightness, so that
  * a view that sees a little fainter only adds stars at its faint end. u_have: the Suns of a cell of each kind for one of
- * its light; u_deepest: how many bins deep.
+ * its light; u_deepest: how many bins deep, less by g_sooner where it is bright.
  */
-const FIELD = `
+const FIELD = `${SOONER}
+float g_sooner;
 uniform sampler2D u_light; uniform uint u_lot; uniform vec4 u_have, u_deepest;
 vec4 suns(ivec2 c) { return texelFetch(u_light, c, 0).xxyw * u_have; }
 float standing(uint key, int k) { return part(hsh(int(key), k, 1, 4001u)); }
 int bright(ivec2 c, int kind, int b, float light, out int all, out uint key) {
-  key = hsh(c.x, c.y, b + 32 * kind, u_lot + 4000u); all = many(light * law(kind == 3 ? 1 : 0, b).x, key); float x = (u_deepest[kind] - float(b)) * float(all); int k = int(x);
+  key = hsh(c.x, c.y, b + 32 * kind, u_lot + 4000u); all = many(light * law(kind == 3 ? 1 : 0, b).x, key); float x = (u_deepest[kind] - g_sooner - float(b)) * float(all); int k = int(x);
   return x >= float(all) ? all : k + (standing(key, k) < x - float(k) ? 1 : 0);
 }
 `;
 export const COUNT_FIELD_FS = `${PHOTO_HEAD}${CHANCE}${LAWS}${FIELD}${SEEN}
 uniform float u_unit; out uvec4 o;
 void main() {
-  ivec2 c = ivec2(gl_FragCoord.xy); vec2 n = vec2(textureSize(u_light, 0)); vec3 p = vec3(gl_FragCoord.xy / n * 40.0 - 20.0, 0.0); vec4 s = suns(c); uvec4 has = uvec4(0u);
+  ivec2 c = ivec2(gl_FragCoord.xy); vec2 n = vec2(textureSize(u_light, 0)); vec3 p = vec3(gl_FragCoord.xy / n * 40.0 - 20.0, 0.0); vec4 s = suns(c); uvec4 has = uvec4(0u); g_sooner = sooner(texelFetch(u_light, c, 0));
   vec4 high = vec4(1.2, 2.4, 3.0 * texelFetch(u_light, c, 0).z * u_unit, 0.7);
   for (int kind = 0; kind < 4; kind++) {
     if (s[kind] <= 0.0 || u_deepest[kind] <= 0.0 || !seen(p - vec3(0.0, 0.0, high[kind]), p + vec3(0.0, 0.0, high[kind]), 40.0 / n.x)) continue;
-    int sum = 0, all; uint key; for (int b = 0; b < 20 && float(b) < u_deepest[kind]; b++) sum += bright(c, kind, b, s[kind], all, key); has[kind] = uint(min(sum, 65535));
+    int sum = 0, all; uint key; for (int b = 0; b < 20 && float(b) < u_deepest[kind] - g_sooner; b++) sum += bright(c, kind, b, s[kind], all, key); has[kind] = uint(min(sum, 65535));
   }
   o = has;
 }`;
 export const FIELD_VS = (parts: string): string => `${PHOTO_HEAD}${parts}${CHANCE}${LAWS}${FIELD}${FIND}${SPACE}${LAY}
 uniform usampler2D u_cells; uniform vec3 u_in, u_out, u_body, u_aged; uniform vec4 u_old, u_deep;
 void main() {
-  uvec3 f = find(mine()); ivec2 c = ivec2(f.xy); int n = int(f.z), kind = 0, b = 0, all = 0, k; uint key = 0u; uvec4 has = texelFetch(u_cells, c, 0);
+  uvec3 f = find(mine()); ivec2 c = ivec2(f.xy); int n = int(f.z), kind = 0, b = 0, all = 0, k; uint key = 0u; uvec4 has = texelFetch(u_cells, c, 0); g_sooner = sooner(texelFetch(u_light, c, 0));
   for (; kind < 3 && n >= int(has[kind]); kind++) n -= int(has[kind]);
-  float light = suns(c)[kind]; bool found = false; for (; b < 20 && float(b) < u_deepest[kind]; b++) { k = bright(c, kind, b, light, all, key); if (n < k) { found = true; break; } n -= k; }
+  float light = suns(c)[kind]; bool found = false; for (; b < 20 && float(b) < u_deepest[kind] - g_sooner; b++) { k = bright(c, kind, b, light, all, key); if (n < k) { found = true; break; } n -= k; }
   if (!found) { gone(); return; }
   uint s = hsh(int(key), n, 2, 4002u); float t = (float(n) + standing(key, n)) / float(all), wide = 40.0 / float(textureSize(u_light, 0).x);
   // its place: spread to the next cell's middle, so that no cell shows; its height by the law of its kind

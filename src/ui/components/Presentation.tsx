@@ -610,7 +610,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
       </div>
       {/* (present-6, D527) The page's main action pinned at the foot of the Export panel, always in view. */}
       {exportPage && <div className="export-foot" data-testid="export-foot">
-        <p className="muted" data-testid="export-summary">{shownSecs.toLocaleString('en')} seconds ({shot.frames.toLocaleString('en')} pictures{!video && pictures > 1 ? ` × ${pictures} parts` : ''}) at {shot.width} × {shot.height}
+        <p className="muted" data-testid="export-summary">{shownSecs.toLocaleString('en')} {shownSecs === 1 ? 'second' : 'seconds'} ({shot.frames.toLocaleString('en')} pictures{!video && pictures > 1 ? ` × ${pictures} parts` : ''}) at {shot.width} × {shot.height}
           {estimate?.key === estimateKey ? <>, <b data-testid="export-size">{video ? 'at most ' : ''}about {formatBytes(estimate.bytes)}</b></> : passes.length || video ? ', working out the size' : ''}.{exportGuessWords(exportUnits(shot.frames, pictures, shot.width, shot.height))}</p>
         <ShotExportPlace shotId={row.id} where={shot.exportDir ? 'the folder chosen under Where' : 'this project\'s exports folder'}
           buttons={<div className="buttons">

@@ -49,7 +49,7 @@ Everything follows from the design and its lot. Large things are worked out on t
 | light | 1,536² | old disc; bar and bulge; their depth; stars of middle age |
 | haze | 1,536² | young light not drawn as stars, and light thrown about (anew for each nearness); thin hydrogen; two free (changed in step 1: thin hydrogen had no place but in "second") |
 | tint | 1,536² | red, green, blue: a picture of its own, held only where a galaxy is painted |
-| lifted | 1,024 × 1,024 × 48, one number | dust above the layer: made and read only when seen from the side (*guess*: under some 25°) |
+| lifted | 1,024 × 1,024 × 48, one number | dust above the layer: made and read only when seen from the side (under 25°, measured in step 2) |
 
 And the clusters' list as a picture (23 MB), and some twenty plain numbers. In the code: `Made6` (`src/space/galaxy6-making.ts`), which gives each its unit. **Measured in step 1**: 147 MB on the card, 247 with the lifted gas, never more while it is made; the computer test already asks a card for 704.
 **Close in**: the same pictures for the piece in view, 2,048², with 14, 16 or 19 sizes of flow (8, 2, 0.6 pc a pixel). Larger sizes stay as they
@@ -62,13 +62,13 @@ threads as above, and the diffuse gas in a picture of its own (column, height, d
    sheet; dust and light in a step in closed form). It has no grain of its own, so 4 to 8 samples a pixel for smooth edges do, not 40.
 2. **Stars**, each dimmed and reddened by the dust before it (`cheap8.project`: 12 to 55 readings). Drawn as crisp points, never dots of
    changing size. **A star stays in its place**: every sample of the running mean may draw its own share of the stars, the same share every
-   time; a moving view draws the brightest share, its light made up from the haze.
+   time; a moving view draws the brightest share, its light made up from the haze. **How they reach the card without a list: D3010.**
 3. **The pink clouds as soft points**, not in the ray (`flat8.py`, `trials/R7-27`): each glowing cell four times, at heights by key, as tall as its cloud is wide, dimmed by
-   the dust before it as a star is; 1.4 million in a whole view. Clusters under 8 million years rise with their cloud. Thin hydrogen stays in the ray. *Close in* (8 pc a
-   pixel) fine upright fibres are left: try weaker small folds first (`gl_p` 1 or more); if two tries do not cure them, let the ray's smooth glow come in there.
+   the dust before it as a star is; 1.4 million in a whole view. Clusters under 8 million years rise with their cloud. Thin hydrogen stays in the ray. *Close in* fine upright
+   fibres were left: weaker small folds cured them (step 2, `FOLDS`).
    The sky behind (`sky8`: stars before it, far galaxies) is fixed on the sphere.
 4. **Developing** (`tone9.develop`): the camera sets itself by the arms' light; the bright middle held back broadly, its detail left alone. **Last, the colour (not the light) softened
-   by about two pixels**: every picture judged was a JPEG, which does so; a screen would show orange and blue dust between the clouds that no judge ever saw.
+   by one pixel** (step 2: two washed out the small pink clouds): every picture judged was a JPEG, which does so; a screen would show orange and blue dust between the clouds that no judge ever saw.
 5. **The lens**: `makeSpaceView` takes the distance as a parameter: 15 radii for galaxy maps, 3 for star maps and solar systems as now. Everything
    drawn over the galaxy uses the same. A render kept in a project notes its lens (no note: 3), and the marks over it use that one. A flight
    (`galaxy-film.ts`, "through") keeps a lens of its own.
@@ -125,14 +125,15 @@ Every step ends with pictures at the map's true size (1,916 × 1,118) beside the
 |---|---|---|---|
 | 1, **done (D3009)** | **The making** (A to E) in the app's code, for the Milky Way and the study's four kinds; files of its own | gas and light from above, beside the kit's | from the kit's own foundation the same gas (cells alike 0.999); from our own foundation the same by eye and by the spread of the gas; the time written down |
 | 2 | **The photograph** (section 3) from the kit's exported pictures, so that it does not wait for 1 | five views beside the kit's | rays within 3 of 255 on the mean; stars alike in number, light and colour; two fresh judges cannot say which is the study's |
-| 3 | **Into the engine**: slices, moving and resting, close maps to 0.6 pc, small and final pictures, a lost card, the processor-drawn card, the long lens, marks over it | the Milky Way in the real map, turned and zoomed | everything the map does now works; marks and star systems lie where the galaxy says; no jump on zooming |
+| 3a | **Into the engine, whole views**: slices, a draft first, moving and resting, a lost card, the processor-drawn card, the long lens, marks over it | the Milky Way in the real map, turned and zoomed to some 25 pc a pixel | everything the map does now works; marks and star systems lie where the galaxy says; nothing shimmers |
+| 3b | **Close in, and every other picture**: finer pieces to 0.6 pc a pixel with two sheets of gas; small and final pictures (gallery, renders, posters, films, exports) | a zoom from the whole galaxy to the nearest; a poster | no jump on zooming; a poster is the map's picture, sharper |
 | 4 | **The default Milky Way whole**: layout (b) with its mark, star systems along the new arms, names, the note, the gallery, renders, posters, films, exports, the globe's picture | new map from the gallery to a poster | a map made before opens as before; joined; **pictures from the app go to the user** |
 | 5 | **The look tuned in the app** (section 7) | before and after, beside photographs | judges, as in round 7: fewer than three of three name it, or two tries bring no more |
 | 6 | **The studio's galaxies**: 6a kinds, arms, middle, bar, birth, rings, brushes; 6b side, around it, little galaxies, faint; draft and finished galaxy; the 19 starts | every dial at two values; the starts beside their real twins | no dial lost; a kept design opens the same in shape |
 | 7 | **Kept galaxies** take the look (studio ones and those from before; today's Milky Way arms too) | before and after of each sort, **to the user first** | shapes and star systems the same to the light-year |
 | 8 | **Speed**: real cards (Windows through Direct3D, Mac; by GitHub's machines, with the user's leave), memory, weak cards | times before and after | the map moves as smoothly as now |
 
-1 and 2 share no files and may run beside one another. Each is ordered by the area's parent session, looked at by it full size, and closed on `docs/streams/galaxy.md`.
+1 and 2 share no files and may run beside one another; so may 3a and the first half of 4 (the mark, the star systems, the names, the lot). Each is ordered by the area's parent session, looked at by it full size, and closed on `docs/streams/galaxy.md`.
 
 ## 7. What the look still lacks, for step 5 (worst first)
 

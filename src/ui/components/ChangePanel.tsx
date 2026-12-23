@@ -14,6 +14,7 @@ import { ChangeLength } from './RecordLength.tsx';
 import { RoutineTick, MoveNotes } from './ArrivalChoice.tsx';
 import { givesLand } from '../../domain/border-switches.ts';
 import { fmt } from '../inputs.tsx';
+import { landWords } from '../land.ts';
 import { Icon } from './Icon.tsx';
 
 type S = ReturnType<typeof useStore>;
@@ -36,7 +37,8 @@ export function animationName(style: string | undefined): string {
 export function aboutKm2(km2: number): string {
   if (km2 >= 1e6) return `about ${(km2 / 1e6).toFixed(km2 >= 1e7 ? 1 : 2).replace(/\.?0+$/, '')} million km²`;
   if (km2 >= 1000) { const p = 10 ** (Math.floor(Math.log10(km2)) - 1); return `about ${(Math.round(km2 / p) * p).toLocaleString('en')} km²`; }
-  return `${Math.max(1, Math.round(km2)).toLocaleString('en')} km²`;
+  // (D693: a town's quarter to a tenth, as its list has it: 2.7, not 3.)
+  return km2 < 9.95 ? landWords(km2 * 1e6) : `${Math.round(km2).toLocaleString('en')} km²`;
 }
 
 /** (D549, properties-73) A moment as the map counts: with the time of day only when it has one. */
