@@ -1,22 +1,25 @@
 // When a change's border move arrives, chosen (docs/research/borders/PLAN.md, section 6; D9005): the same choices in
 // the box at a border clicked (rows), in the change's panel (a list), and their notes. Automatic first.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { compare, stepDate, fromStore, toStore, type Instant } from '../../core-time/index.ts';
 import { byHand, type Arrival, type ArrivalUnit } from '../../domain/border-arrival.ts';
-import { moveInfo, setArrival, setKeep, setRoutine, notesOf, useSeenNotes, heldNotes, changeName, type MoveInfo } from '../border-move-ui.ts';
+import { moveInfo, setArrival, setAlone, setKeep, setRoutine, notesOf, waitsBehind, useSeenNotes, heldNotes, changeName, type MoveInfo } from '../border-move-ui.ts';
 import { DateField, fmt } from '../inputs.tsx';
 import { Icon } from './Icon.tsx';
 
 export const UNITS: Array<[ArrivalUnit, string]> = [['day', 'days'], ['month', 'months'], ['year', 'years']];
 
-/** A whole number field saved when left or on Enter. */
-export function CountField({ value, onCommit, testId }: { value: number; onCommit: (n: number) => void; testId: string }) {
-  const [text, setText] = useState(String(value));
+/**
+ * A whole number field saved when left or on Enter. `chosen`: what it shows is in force. Where it is not (a number
+ * offered: "Later by 2 months"), Enter on the number as it stands, or typing the same one, chooses it (D9014).
+ */
+export function CountField({ value, onCommit, testId, chosen = true }: { value: number; onCommit: (n: number) => void; testId: string; chosen?: boolean }) {
+  const [text, setText] = useState(String(value)), typed = useRef(false);
   useEffect(() => setText(String(value)), [value]);
-  const commit = (t = text) => { const n = Math.round(Number(t)); if (n >= 1 && n !== value) onCommit(n); else setText(String(value)); };
+  const commit = (t: string, meant: boolean) => { const n = Math.round(Number(t)); typed.current = false; if (n >= 1 && (n !== value || (meant && !chosen))) onCommit(n); else setText(String(value)); };
   // (A step of the arrows or a drag, D228, takes effect at once; typing on Enter or on leaving.)
-  return <input className="count" type="number" min={1} step={1} value={text} onClick={(e) => e.stopPropagation()} onChange={(e) => { setText(e.target.value); if (!(e.nativeEvent as Event & { inputType?: string }).inputType) commit(e.target.value); }} onBlur={() => commit()} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} data-testid={testId} />;
+  return <input className="count" type="number" min={1} step={1} value={text} onClick={(e) => e.stopPropagation()} onChange={(e) => { typed.current = true; setText(e.target.value); if (!(e.nativeEvent as Event & { inputType?: string }).inputType) commit(e.target.value, true); }} onBlur={() => commit(text, typed.current)} onKeyDown={(e) => { if (e.key === 'Enter') commit(text, true); }} data-testid={testId} />;
 }
 
 /** The lengths last asked for, offered again (for this visit). */
@@ -63,7 +66,7 @@ function KeepTick({ ids, info, row }: { ids: string[]; info: MoveInfo; row?: boo
 
 /** In the box at the border: the choices as rows, with the day each one gives. */
 export function ArrivalRows({ ids }: { ids: string[] }) {
-  const { info, a, later, after, set, untilOf } = useArrival(ids);
+  const { info, a, later, after, set, untilOf, mixed } = useArrival(ids);
   if (!info) return null;
   const one = ids.length === 1;
   const row = (kind: Arrival['kind'], pick: () => void, body: React.ReactNode, day: string | null, testId: string) => (
@@ -80,8 +83,8 @@ export function ArrivalRows({ ids }: { ids: string[] }) {
   return (
     <>
       {row('auto', () => set({ kind: 'auto' }), 'Automatic', autoDay, 'move-auto')}
-      {row('later', () => set({ kind: 'later', ...later }), <>Later by <CountField value={later.n} onCommit={(n) => set({ kind: 'later', n, unit: later.unit })} testId="move-later-n" /> {units(later.unit, (unit) => set({ kind: 'later', n: later.n, unit }), 'move-later-unit')}</>, fmt(stepDate(info.automatic, later.unit, later.n)), 'move-later')}
-      {row('for', () => set({ kind: 'for', ...after }), <>After <CountField value={after.n} onCommit={(n) => set({ kind: 'for', n, unit: after.unit })} testId="move-for-n" /> {units(after.unit, (unit) => set({ kind: 'for', n: after.n, unit }), 'move-for-unit')}</>, fmt(stepDate(info.t, after.unit, after.n)), 'move-for')}
+      {row('later', () => set({ kind: 'later', ...later }), <>Later by <CountField value={later.n} onCommit={(n) => set({ kind: 'later', n, unit: later.unit })} chosen={a.kind === 'later' && !mixed} testId="move-later-n" /> {units(later.unit, (unit) => set({ kind: 'later', n: later.n, unit }), 'move-later-unit')}</>, fmt(stepDate(info.automatic, later.unit, later.n)), 'move-later')}
+      {row('for', () => set({ kind: 'for', ...after }), <>After <CountField value={after.n} onCommit={(n) => set({ kind: 'for', n, unit: after.unit })} chosen={a.kind === 'for' && !mixed} testId="move-for-n" /> {units(after.unit, (unit) => set({ kind: 'for', n: after.n, unit }), 'move-for-unit')}</>, fmt(stepDate(info.t, after.unit, after.n)), 'move-for')}
       {row('until', () => { if (a.kind !== 'until') set({ kind: 'until', until: toStore(untilOf(info)) }); }, a.kind === 'until'
         ? <span onClick={(e) => e.stopPropagation()}>On <DateField value={fromStore(a.until[0], a.until[1])} onChange={(t: Instant | null) => t && set({ kind: 'until', until: toStore(t) })} testId="move-until-date" /></span>
         : 'On a date…', null, 'move-until')}
@@ -152,13 +155,18 @@ export function RoutineTick({ id }: { id: string }) {
   );
 }
 
-/** The notes on a change, in place of glitches. Nothing when there are none. */
-export function MoveNotes({ id, row }: { id: string; row?: boolean }) {
+/** The notes on a change, in place of glitches (`face`: the parcel of its land clicked). Nothing when there are none. */
+export function MoveNotes({ id, row, face }: { id: string; row?: boolean; face?: number }) {
   const s = useStore();
   const picture = useSeenNotes();
-  const notes = notesOf(s, id, picture);
-  if (!notes.length) return null;
-  return <div className={row ? 'move-notes row' : 'move-notes'} data-testid="move-notes">{notes.map((n, i) => <div key={i} className="move-note">{n}</div>)}</div>;
+  const notes = notesOf(s, id, picture, face), waits = waitsBehind(s, id, picture);
+  if (!notes.length && !waits) return null;
+  return (
+    <>
+      {notes.length > 0 && <div className={row ? 'move-notes row' : 'move-notes'} data-testid="move-notes">{notes.map((n, i) => <div key={i} className="move-note">{n}</div>)}</div>}
+      {waits && <label className={row ? 'move-row tick' : 'inline'} title="On: it does not wait behind the longer move beside it; it goes by itself and arrives on its own date. Off: it waits at that border, so land falls there only when the land before it has."><input type="checkbox" checked={!!s.engine?.goesAlone(id)} onChange={(e) => setAlone([id], e.target.checked)} data-testid={row ? 'move-alone' : 'change-alone'} /> On its own date instead, without waiting</label>}
+    </>
+  );
 }
 
 /** In the list of the history's problems: the notes of border moves that hold whatever date is shown. Not problems: said, so nothing surprises. */

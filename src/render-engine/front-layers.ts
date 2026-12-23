@@ -34,7 +34,7 @@ export interface Held { a: Assignment; move: Move; k: number; /** The change who
  * owner was already taking, not taken again; it waits long for the front of `by`; it overrules a change of the same
  * moment (`by`) on some land, which never shows there.
  */
-export type LayerNote = { effectId: string; note: 'over' | 'again' | 'waits long' | 'overrules'; by?: string };
+export type LayerNote = { effectId: string; note: 'over' | 'again' | 'waits long' | 'overrules'; by?: string; /** (D9016) The parcels it speaks of: of a change in several parts, those of the part that waits. */ faces?: readonly number[] };
 
 /** (D9008) A move of a picture in which every change takes its full time: `k` times that when it waits for the front of `by`. */
 interface FullMove { a: Assignment; move: Move; k: number; by: string; at: { from: number; len: number } | null }
@@ -61,15 +61,18 @@ export class Layers {
   private open = new Set<string>();
   asks = (moveId: string): boolean => this.open.has(moveId);
   /** (D9010) How many times its own time a move takes that lies beside an earlier one still on its way, and the moves that go as one front with it, which take as long. */
-  private takes(env: LayerEnv, move: Move, a: Assignment, spec: CompiledTransition, by: string): { k: number; party: readonly Move[] } {
+  private takes(env: LayerEnv, move: Move, a: Assignment, spec: CompiledTransition, by: () => string): { k: number; party: readonly Move[] } {
     const party = env.partyOf(move, a, spec), known = this.held.get(move.id);
     if (known) return { k: known.k, party };
     for (const m of party) this.open.add(m.id);
     const k = env.stretchOf(move, a, spec);
     if (!(k > 1)) return { k: 1, party };
-    for (const m of party) if (!this.held.has(m.id)) this.held.set(m.id, { a: m.a, move: m, k, by });
+    const whose = by();
+    for (const m of party) if (!this.held.has(m.id)) this.held.set(m.id, { a: m.a, move: m, k, by: whose });
     return { k, party };
   }
+  /** (D9015) Whether a move may have to wait, longer than its own time, for one still on its way when it sets off: one of its own day only on the land of the same country; (D9017) none when it is told to go on its own date. */
+  private mayWait(moves: Moves, move: Move, g: { a: Assignment; move: Move }): boolean { return !moves.engine.goesAlone(move.effectId) && (compare(g.a.t, move.a.t) !== 0 || moves.oneLand(move, g.move)); }
 
   // ---- (D9008) land recorded again for its owner at the same moment
   private past = 0;
@@ -118,8 +121,11 @@ export class Layers {
       const land = new Set(before.flatMap((g) => g.move.faces));
       for (const move of border ? moves.piecesOf(a) : [moves.moveAt(a, -1, false)]) {
         if (!move || !move.faces.length) continue;
-        if (land.size > 0 && moves.beside(move, land)) {
-          const got = this.takes(env, move, a, spec, before[before.length - 1]!.a.effectId);
+        const its = land.size > 0 && moves.beside(move, land) ? before.filter((g) => this.mayWait(moves, move, g)) : [];
+        if (its.length) {
+          // (Of several, the one beside it that arrives last is the one it waits for.)
+          const endOf = (g: FullMove): number => (g.at ? g.at.from + g.k * g.at.len : Infinity);
+          const got = this.takes(env, move, a, spec, () => { const beside = its.filter((g) => moves.beside(move, new Set(g.move.faces))); return (beside.length ? beside : its).reduce((x, y) => (endOf(y) >= endOf(x) ? y : x)).a.effectId; });
           // (Those of its front looked at before it take as long.)
           if (got.k > 1) for (const g of this.live) if (g.k === 1 && got.party.some((m) => m.id === g.move.id)) { g.k = got.k; g.by = this.held.get(g.move.id)!.by; }
         }
@@ -246,8 +252,8 @@ export class Layers {
       for (const move of border ? moves.piecesOf(a) : [moves.moveAt(a, -1, false)]) {
         if (!move || !move.faces.length) continue;
         // (Of several beside it, the one that arrives last is the one it waits for.)
-        const beside = before.filter((g) => moves.beside(move, g.land)).sort((x, y) => (!x.until ? 1 : !y.until ? -1 : compare(x.until, y.until)));
-        const got = beside.length ? this.takes(env, move, a, spec, beside[beside.length - 1]!.a.effectId) : null;
+        const beside = before.filter((g) => moves.beside(move, g.land) && this.mayWait(moves, move, g)).sort((x, y) => (!x.until ? 1 : !y.until ? -1 : compare(x.until, y.until)));
+        const got = beside.length ? this.takes(env, move, a, spec, () => beside[beside.length - 1]!.a.effectId) : null;
         const k = this.held.get(move.id)?.k ?? 1;
         if (hand || k > 1 || twins.length) keep(move, k);
         if (got && got.k > 1) for (const m of got.party) keep(m, got.k);
@@ -329,7 +335,12 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
   /** The land of a move under way; of one that takes longer than its own time also what its change records again for its owner (drawn with it, at its pace). */
   const slow = new Set<string>();
   const land = (g: { a: Assignment; move: Move; k: number; by: string }): void => {
-    if (g.k > 1) { note(g.a.effectId, 'waits long', g.by); slow.add(`${g.a.effectId}|${g.a.value ?? ''}`); }
+    if (g.k > 1) {
+      note(g.a.effectId, 'waits long', g.by);
+      const said = notes.find((n) => n.note === 'waits long' && n.effectId === g.a.effectId)!;
+      said.faces = said.faces ? [...said.faces, ...g.move.faces] : g.move.faces;
+      slow.add(`${g.a.effectId}|${g.a.value ?? ''}`);
+    }
     for (const f of g.move.faces) cover(f);
   };
   const again = (): void => { if (slow.size) for (const f of changing) { const a = states.get(f)?.assignment; if (a && slow.has(`${a.effectId}|${a.value ?? ''}`)) cover(f); } };

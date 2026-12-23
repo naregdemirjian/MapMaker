@@ -145,18 +145,19 @@ test('how a front comes at an edge: head-on, along it, also at the corner where 
 // ---- small histories
 
 const base = gregorian.fromCivil({ year: 1900, month: 1, day: 1 }), START = instant(-Infinity, 0), on = (d: number): Instant => { const day = Math.floor(d); return { ...add(base, day), ms: Math.round((d - day) * 86_400_000) }; };
-interface Step { at: number; from: number; to: number; days: number; low?: number; high?: number; hand?: boolean; style?: 'border' | 'advance' }
+interface Step { at: number; from: number; to: number; days: number; low?: number; high?: number; hand?: boolean; style?: 'border' | 'advance'; alone?: boolean }
 
-/** West holds 0 to 2, Middle the rest as far as 14; each step gives West a stretch of it (from, to), as moving for so many days. */
-function row(steps: Step[]) {
+/** West holds 0 to 2, Middle the rest as far as 14 (`other`: from there on another country); each step gives West a stretch of it (from, to), as moving for so many days. */
+function row(steps: Step[], other = 14) {
   const w = new World(), spaceId = cmd.seedProject(w, 'Line').result.spaceId, layerId = w.all('layer')[0].id, engine = new Engine(w);
   const W = cmd.createEntity(w, { type_id: 'polity', name: 'West' }).result, M = cmd.createEntity(w, { type_id: 'polity', name: 'Middle' }).result;
   const paint = (x0: number, x1: number, value: string, mode: cmd.EditMode, transition: TransitionSpec | null = null, y0 = 0, y1 = 6) => cmd.paintTerritory(w, engine, { spaceId, layerId, ring: ring([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]), value, snap: 1e-7, mode, transition });
   paint(0, 2, W, { kind: 'correct', t: START });
-  paint(2, 14, M, { kind: 'correct', t: START });
+  paint(2, other, M, { kind: 'correct', t: START });
+  if (other < 14) paint(other, 14, cmd.createEntity(w, { type_id: 'polity', name: 'Other' }).result, { kind: 'correct', t: START });
   for (const s of steps) {
     const ev = cmd.createEvent(w, { name: `day ${s.at}`, start: on(s.at), end: s.hand === false ? on(s.at + s.days) : null }).result;
-    paint(s.from, s.to, W, { kind: 'new', eventId: ev, at: on(s.at) }, { style: s.style ?? 'border', easing: 'smooth', inTurn: true, ...(s.hand === false ? {} : { for: { n: s.days, unit: 'day' } }) }, s.low, s.high);
+    paint(s.from, s.to, W, { kind: 'new', eventId: ev, at: on(s.at) }, { style: s.style ?? 'border', easing: 'smooth', inTurn: true, ...(s.alone ? { alone: true } : {}), ...(s.hand === false ? {} : { for: { n: s.days, unit: 'day' } }) }, s.low, s.high);
   }
   const arr = w.arrangements.get(spaceId)!, R: any = new MapRenderer(), look = { roughness: 0, terrain: 0 }, lookOf = () => look; // eslint-disable-line @typescript-eslint/no-explicit-any
   /** Whose each place is on a day, along the row at this height; and what the moves say of themselves. */
@@ -174,7 +175,8 @@ function row(steps: Step[]) {
       }
       out += v === W ? 'W' : '.';
     }
-    const waits = (R.lastMoveNotes as Array<{ effectId: string; note: string; by?: string }>).filter((n) => n.note === 'waits long');
+    // (Which of the change's land waits is told too, D9016: here all of it, or one part.)
+    const waits = (R.lastMoveNotes as Array<{ effectId: string; note: string; by?: string; faces?: number[] }>).filter((n) => n.note === 'waits long').map(({ faces, ...n }) => { assert.ok(faces!.length > 0); return n; });
     return { out, waits };
   };
   const effects = w.all('effect').map((e) => e.id);
@@ -228,6 +230,43 @@ test('an expansion of the same day is waited for too, whichever was recorded fir
     for (const d of days(0, 420, 14)) for (const y of [0.5, 3, 5.5]) { const { out } = h.at(d, y); assert.ok(!/\.W/.test(out.slice(24, 27)), `day ${d}, height ${y}: ${out}`); }
     assert.equal(h.at(420, 3).out.lastIndexOf('W'), 39);
   }
+});
+
+test('another country taken on the same day keeps its own date, whichever was recorded first; the same country\'s land, and a later day\'s, waits (D9015)', () => {
+  for (const order of [0, 1]) {
+    const longer: Step = { at: 0, from: 2, to: 6, days: 240 }, far: Step = { at: 0, from: 6, to: 10, days: 60 };
+    const h = row(order ? [far, longer] : [longer, far], 6);
+    for (const y of [0.5, 3, 5.5]) {
+      for (const d of [20, 40]) { const { out, waits } = h.at(d, y); assert.match(out, /^W{10,14}\.{16,20}W+\.+$/, `day ${d}, height ${y}: from the border between the two, by itself: ${out}`); assert.deepEqual(waits, []); }
+      assert.match(h.at(61, y).out, /^W{10,16}\.+W{20}\.{20}$/, `height ${y}: all of it on its own date, the longer one still on its way`);
+      assert.match(h.at(241, y).out, /^W{50}\.{20}$/);
+    }
+  }
+  // Nothing between them but a day: it waits, as before.
+  assert.match(row([{ at: 0, from: 2, to: 6, days: 240 }, { at: 1, from: 6, to: 10, days: 60 }], 6).at(61, 3).out, /^W{10,16}\.+$/);
+  assert.match(row([{ at: 0, from: 2, to: 6, days: 240 }, { at: 0, from: 6, to: 10, days: 60 }]).at(61, 3).out, /^W{10,16}\.+$/);
+});
+
+test('what goes as one front with land that has to wait goes by itself on another country\'s land; with nothing to wait for the two are one front (D9015)', () => {
+  const longer: Step = { at: 0, from: 2, to: 4, days: 200 }, rest: Step = { at: 0, from: 4, to: 6, days: 60 }, far: Step = { at: 0, from: 6, to: 10, days: 60 };
+  for (const its of [[longer, rest, far], [far, rest, longer]]) {
+    const h = row(its, 6), { out, waits } = h.at(61, 3);
+    assert.match(out, /^W{10,14}\.+W{20}\.{20}$/, `the other country's on its own date: ${out}`);
+    assert.deepEqual(waits.map((n) => n.effectId), [h.effects[its.indexOf(rest)]], 'the rest of the same country\'s waits');
+    assert.match(h.at(300, 3).out, /^W{50}\.{20}$/);
+  }
+  oneLine(row([{ ...rest, from: 2 }, far], 6), days(0, 60, 5), 'one front over both');
+});
+
+test('told to go on its own date, a step does not wait behind a longer one: it goes by itself, and the step behind it as it would (D9017)', () => {
+  const longer: Step = { at: 0, from: 2, to: 6, days: 240 }, next: Step = { at: 60, from: 6, to: 10, days: 60 }, after: Step = { at: 130, from: 10, to: 12, days: 30 };
+  assert.match(row([longer, next, after]).at(121, 3).out, /^W{10,26}\.+$/, 'by itself it waits');
+  const h = row([longer, { ...next, alone: true }, after]);
+  assert.match(h.at(90, 3).out, /^W{10,20}\.+W+\.+$/);
+  assert.match(h.at(121, 3).out, /^W{10,29}\.+W{20}\.{20}$/, 'arrived on its own date');
+  assert.match(h.at(161, 3).out, /^W{10,29}\.+W{30}\.{10}$/, 'and the one behind it on its own');
+  assert.deepEqual([90, 121, 161].flatMap((d) => h.at(d, 3).waits), []);
+  assert.match(h.at(300, 3).out, /^W{60}\.{10}$/);
 });
 
 test('the parts of one front wait together, though only one of them lies behind the longer move', () => {

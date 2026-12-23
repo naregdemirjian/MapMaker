@@ -103,7 +103,8 @@ export class Harness {
   constructor(name: string, port: number) {
     this.projects = join(ROOT, '.tmp', `${name}-projects`);
     this.out = join(ROOT, 'e2e', 'output', name);
-    this.port = port;
+    // (Two copies of the software tested at the same time: the second one's ports so much higher.)
+    this.port = port + (Number(process.env.MAPMAKER_E2E_PORT_ADD) || 0);
     rmSync(this.projects, { recursive: true, force: true });
     rmSync(this.out, { recursive: true, force: true });
     mkdirSync(this.projects, { recursive: true });

@@ -26,8 +26,10 @@
 //                    every film: rule 3 is then not asked for (each takes its full time, the next one waits at the
 //                    border); all the others are, "at rest" when the picture has nothing under way. Its own kept score
 //                    (`border-moves.full-score.json`).
-//   ... --part=1/3   (D9008) every third batch (85 scenarios by hand, then six times 50 by lot), from the first: three such
+//   ... --part=1/3   (D9008) every third batch (those by hand, then six times 50 by lot), from the first: three such
 //                    runs side by side (each has a service, a project and pictures of its own) are the whole yardstick.
+//   ... --part=1/7 --share=1/3   (D9015) of those batches every third scenario only, from the first (all are built, so each
+//                    stands on the map as in the whole run). `border-all.mjs` runs everything so, side by side.
 //   ... --worst=8    (D9010) the sheets show the worst cases of that rule alone, those by lot too (`worst-<batch>.png`).
 //   ... --no-pace    with the renderer's `pacing` off (step 4's drawing): with --new, every scenario without a note of
 //                    D9004 must then be drawn exactly as kept.
@@ -50,7 +52,8 @@
 //    picture stands apart in the record too, before the first change or after one of those begun by then, or is what its
 //    own move's front leaves last (at a jagged coast); and no later move of an owner runs on behind land that an earlier
 //    one has still to take (where everything that moves is an advancing front: patches, fades and expansions from a
-//    place are islands by their nature).
+//    place are islands by their nature). Another country's land taken on the same day may fall by itself, before the
+//    land between them has: that is no island (D9015).
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -75,6 +78,7 @@ const lotCount = Number(process.argv.find((a) => a.startsWith('--lot='))?.slice(
 // (Step 7's own scenarios have no marks from before it: old work and the pin of new work are asked of the others.)
 let scenarios: Scenario[] = [...named(), ...byLot(20261222, lotCount)].filter((s) => !oldWork || !s.step7);
 const part = process.argv.find((a) => a.startsWith('--part='))?.slice(7).split('/').map(Number);
+const share = process.argv.find((a) => a.startsWith('--share='))?.slice(8).split('/').map(Number);
 const some = !!only || !!part;
 if (only) scenarios = scenarios.filter((s) => only.split(';').some((x) => s.name.includes(x)));
 
@@ -83,7 +87,7 @@ interface Row { name: string; kind: string; hand: boolean; rules: Mark[]; values
 
 // (Runs of different kinds can go on side by side: each has its own service, projects and pictures.)
 const [runName, runPort] = allTime ? ['border-moves-full', 4500] : newWork ? (process.argv.includes('--no-pace') ? ['border-moves-new-no-pace', 4510] : ['border-moves-new', 4520]) : oldWork ? ['border-moves-old', 4530] : ['border-moves', 4463];
-const h = new Harness(part ? `${runName}-${part[0]}` : runName, part ? (runPort === 4463 ? 4540 : runPort) + part[0] : runPort);
+const h = new Harness(part ? `${runName}-${part[0]}${share ? `-${share[0]}` : ''}` : runName, part ? (runPort === 4463 ? 4540 : runPort) + (share && share[0] > 1 ? 6 + share[0] : part[0]) : runPort);
 try {
   await h.open();
   const { page } = h;
@@ -114,7 +118,7 @@ try {
     await project();
     const scenarios = batch;
     if (process.argv.includes('--dump')) await page.evaluate(() => { (window as any).__dump = true; });
-    const got: Out = await page.evaluate(async ({ scenarios, OWNERS, strip, timeFilm, sheet, asBefore, oldWork, noPace, allTime, worstOf }) => {
+    const got: Out = await page.evaluate(async ({ scenarios, OWNERS, strip, timeFilm, sheet, asBefore, oldWork, noPace, allTime, worstOf, share }) => {
       const m = (window as any).__mapmaker, s = m.store, B = m.bench;
       const started = performance.now();
       const W = 130, H = 60, N = W * H, PX = 10, EDGE = 0.5, DAY = 86400000;
@@ -329,6 +333,24 @@ try {
           for (const [i, mv] of moves.entries()) if (mv.d <= r.d) for (let p = 0; p < N; p++) if (mv.mask[p] && (by[p] < 0 || moves[by[p]].d <= mv.d)) by[p] = i;
           return { ...r, of: piecesOf(r.rec, true).of, by };
         });
+        /**
+         * (D9015) An owner's moves of one day on the lands of several countries: each country's may fall by itself, so the
+         * record of the day before with only some of them done may be behind a moment too. Moves side by side that part
+         * one country's land (or nobody's) hang together: those wait for each other.
+         */
+        const some: Array<{ d: number; rec: Uint8Array; of: Int32Array }> = [];
+        for (const d of dates) for (const g of new Set(moves.filter((mv) => mv.d === d && mv.g).map((mv) => mv.g))) {
+          const its = moves.filter((mv) => mv.d === d && mv.g === g), rb = beforeOf.get(d)!, group = its.map((_, i) => i);
+          const find = (i: number): number => (group[i] === i ? i : (group[i] = find(group[i])));
+          const whose = new Int16Array(N).fill(-1);
+          its.forEach((mv, i) => { for (let p = 0; p < N; p++) if (mv.mask[p]) whose[p] = i; });
+          for (let p = 0; p < N; p++) for (const q of [p % W < W - 1 ? p + 1 : -1, p + W]) if (q >= 0 && q < N && whose[p] >= 0 && whose[q] >= 0 && rb[p] === rb[q]) group[Math.max(find(whose[p]), find(whose[q]))] = Math.min(find(whose[p]), find(whose[q]));
+          const groups = [...new Set(its.map((_, i) => find(i)))];
+          if (groups.length < 2) continue;
+          // (All ways of some of them done; with more than five, each alone, and all but each.)
+          const ways = groups.length <= 5 ? Array.from({ length: (1 << groups.length) - 2 }, (_, k) => groups.filter((_, i) => (k + 1) & (1 << i))) : groups.flatMap((x) => [[x], groups.filter((y) => y !== x)]);
+          for (const w of ways) { const rec = rb.slice(); for (let p = 0; p < N; p++) if (whose[p] >= 0 && w.includes(find(whose[p]))) rec[p] = g; some.push({ d, rec, of: piecesOf(rec, true).of }); }
+        }
         /** Is there a move with a later one of the same owner anywhere (only then can a later one run on behind it)? */
         const behindOthers = moves.some((A) => moves.some((Z) => Z.d > A.d && Z.g === A.g));
         for (const mv of moves) for (const { d, diff } of changedAt) if (d > mv.d) for (let p = 0; p < N; p++) if (mv.mask[p] && diff[p] && d < mv.nextAt[p]) mv.nextAt[p] = d;
@@ -655,7 +677,7 @@ try {
                 const it = size[j];
                 if (it.n < ISLAND || !it.solid || it.n <= most || !size.some((z, i) => i !== j && z.g === it.g && z.n > it.n)) continue;
                 // It stands apart in a record too, when the piece of that record it lies on holds nothing of a larger piece shown.
-                const apart = so.some((r) => {
+                const apart = [...so, ...some.filter((r) => r.d <= days[k] + EPS)].some((r) => {
                   const on = new Map<number, number>(), other = new Map<number, number>();
                   for (let p = 0; p < N; p++) if (of[p] >= 0 && r.rec[p] === it.g && pic.own[p] === it.g) { if (of[p] === j) on.set(r.of[p], (on.get(r.of[p]) ?? 0) + 1); else if (size[of[p]].n > it.n) other.set(r.of[p], (other.get(r.of[p]) ?? 0) + 1); }
                   return [...on].some(([c, n]) => n >= 4 && (other.get(c) ?? 0) < 4);
@@ -789,8 +811,9 @@ try {
       };
 
       // ---- all of them
-      const built: Built[] = scenarios.map((sc: any, i: number) => build(sc, i));
+      let built: Built[] = scenarios.map((sc: any, i: number) => build(sc, i));
       await s.flush();
+      if (share) built = built.filter((b) => b.i % share[1] === share[0] - 1);
       if (oldWork) {
         const old: Record<string, string[]> = {};
         const lot = (sc: any) => sc.changes.some((c: any) => c.tr?.style === 'dissolve') || sc.plays.some((p: any) => p.style === 'dissolve');
@@ -913,7 +936,7 @@ try {
         }
       }
       return { rows, sheet: bin, seconds, film, dumped: (window as any).__dumped, strips };
-    }, { scenarios, OWNERS, strip, timeFilm: first && !some && !oldWork && !allTime, sheet: (first || !!worstOf) && !oldWork, asBefore, oldWork, noPace: process.argv.includes('--no-pace'), allTime, worstOf });
+    }, { scenarios, OWNERS, strip, timeFilm: first && !some && !oldWork && !allTime, sheet: (first || !!worstOf) && !oldWork, asBefore, oldWork, noPace: process.argv.includes('--no-pace'), allTime, worstOf, share: batch.length > 1 ? share : undefined });
     return got;
   };
   for (const [bi, batch] of batches.entries()) if (batch.length && mine(bi)) await h.step(`${batch.length} scenarios built, played and measured (${bi ? 'by lot' : 'named'})`, async () => {

@@ -845,11 +845,15 @@ export class MapRenderer {
    * (D9003) What the last picture's border moves say of how they started: 'at once' (no front could be made: shown on
    * its date), and front-moves.ts' notes ('waits', 'held', 'coast').
    */
-  lastMoveNotes: Array<{ effectId: string; note: MoveNote | 'at once' | 'once' | 'pace' | 'behind' | 'quick' | LayerNote['note']; by?: string }> = [];
+  lastMoveNotes: Array<{ effectId: string; note: MoveNote | 'at once' | 'once' | 'pace' | 'behind' | 'quick' | LayerNote['note']; by?: string; /** (D9016) The parcels it speaks of (a change in several parts has a front for each). */ faces?: readonly number[] }> = [];
   /** (D9006) How far behind the dates the last picture's borders were shown (a fast film's steady flow), in seconds. */
   lastBehind = 0;
-  /** (D9005) The border moves under way in the last picture, each with its front on screen where it has one: so a click on a moving border finds its change. */
-  lastMoves: Array<{ layerId: string; effectId: string; progress: number; line: Path2D | null }> = [];
+  /**
+   * (D9005) The border moves under way in the last picture, each with its front on screen where it has one: so a click on
+   * a moving border finds its change. (D9014) `until`: when it arrives, for one that goes by history's own dates; `left`:
+   * for any other the seconds until then on the picture's clock. `inTurn`: new work.
+   */
+  lastMoves: Array<{ layerId: string; effectId: string; progress: number; line: Path2D | null; until: Instant | null; left: number; inTurn: boolean }> = [];
   /** The effects each country was drawn with in the last frame (those turned on, in order: its own or its layer's, then its group's, D237). */
   lastLooks: Record<string, string[]> = {};
   /** What of the terrain the last frame drew (D95): its colours, relief over the plain land, relief over the territories; the sea level (D96). */
@@ -2828,7 +2832,11 @@ export class MapRenderer {
       // Front lines (D89): the wars holding now, each as the side it is drawn from and the side its teeth face.
       const wars = ls.fronts ? warsAt(world, engine, tl, ls.fronts) : [];
       for (const [from, toward] of wars) this.lastFronts.push({ layerId, from, toward });
-      for (const g of tg.groups.values()) this.lastMoves.push({ layerId, effectId: g.a.effectId, progress: g.progress, line: g.line ?? g.disc ?? null });
+      const held = this.layersKept.get(`${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${clock.key}`);
+      for (const g of tg.groups.values()) {
+        const k = (g.move !== undefined && held?.heldOf(g.move)) || 1, until = clock.whenAt?.(g.a, k) ?? null;
+        this.lastMoves.push({ layerId, effectId: g.a.effectId, progress: g.progress, line: g.line ?? g.disc ?? null, until, left: until ? 0 : (1 - (g.raw ?? g.progress)) * k * clock.lengthOf(g.a) + this.lastBehind, inTurn: g.move !== undefined });
+      }
       prepared.push({ id: layerId, ls, states, snap, tg, clip, wars, tl, clock });
       landKey += `|${snap.key}|${layer.style}|${clip ? 1 : 0}`;
       fillsLand += `|${snap.key}|${styleLessBorders(layer.style)}|${clip ? 1 : 0}`;
@@ -4901,7 +4909,8 @@ export class MapRenderer {
   /**
    * (D9008) The changes on their way in the picture of a moment, worked out without drawing it (no canvas is needed):
    * how long a film must go on after its last change is found with it. `until`: when a change that goes by history's
-   * own dates arrives; null: it goes by the film's seconds. (The land's heights, which slow some fronts, are left out.)
+   * own dates arrives (one that waits behind a longer move: after its own date, D9014); null: it goes by the film's
+   * seconds. (The land's heights, which slow some fronts, are left out.)
    */
   movesAt(world: World, engine: Engine, spaceId: string, layerIds: readonly string[], t: Instant, transitions?: ShotTransitionOptions): Array<{ effectId: string; until: Instant | null }> {
     const arr = world.arrangements.get(spaceId), out = new Map<string, { effectId: string; until: Instant | null }>();
@@ -4913,11 +4922,18 @@ export class MapRenderer {
       const layer = world.get('layer', layerId);
       if (!layer || layer.space_id !== spaceId || layer.kind !== 'partition') continue;
       const { states, changing, clock } = this.bordersAt(world, engine, spaceId, layerId, t, arr, tr, { eventLooks, project, own: tr === transitions, lookOf });
+      const kept = this.layersKept.get(`${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${clock.key}`), held = kept?.held.size ? kept : null, moves = held && this.movesFor(arr, engine, spaceId, layerId);
       for (const f of changing) {
         const st = states.get(f), a = st?.assignment;
         if (!a || !st!.transition) continue;
         // (Land its new owner held already is on its way in the record alone: nothing of it is seen.)
-        for (const b of [a, ...(underOf(st) ?? []).map((u) => u.a)]) if (!out.has(b.effectId) && engine.landOf(spaceId, layerId, b).length) out.set(b.effectId, { effectId: b.effectId, until: clock.whenAt?.(b, 1) ?? null });
+        for (const u of [{ a, spec: st!.transition.spec, move: undefined as string | undefined }, ...(underOf(st) ?? [])]) {
+          const was = out.get(u.a.effectId);
+          if ((was && !held) || !engine.landOf(spaceId, layerId, u.a).length) continue;
+          const id = held && (u.move ?? moves!.moveAt(u.a, f, u.spec.style === 'border')?.id), until = clock.whenAt?.(u.a, (id && held!.heldOf(id)) || 1) ?? null;
+          if (!was) out.set(u.a.effectId, { effectId: u.a.effectId, until });
+          else if (was.until && until && compare(until, was.until) > 0) was.until = until;
+        }
       }
     }
     return [...out.values()];
@@ -5157,7 +5173,7 @@ export class MapRenderer {
       g.field = field;
       const note = this.moveNotes.get(field);
       // (That it waits long the layers have told, and for whom.)
-      if (note && note !== 'waits long') this.lastMoveNotes.push({ effectId: g.a.effectId, note });
+      if (note && note !== 'waits long') this.lastMoveNotes.push({ effectId: g.a.effectId, note, faces: move!.faces });
       // (Land its owner still stood on is its from the first moment: shown as the move sets off.)
       const level = g.progress > 0 ? g.progress : field.still ? 1e-6 : 0;
       if (!(level > 0)) return;
@@ -5170,7 +5186,7 @@ export class MapRenderer {
     if (g.spec.style === 'dissolve') { g.advance = false; return; }
     g.advance = false;
     g.progress = 1;
-    this.lastMoveNotes.push({ effectId: g.a.effectId, note: 'at once' });
+    this.lastMoveNotes.push({ effectId: g.a.effectId, note: 'at once', ...(move ? { faces: move.faces } : {}) });
   }
 
   /** The land a front has reached by `level` (0 to 1) on screen: its closed lines, filled by the even-odd rule; null when none. */
@@ -5534,7 +5550,8 @@ export class MapRenderer {
     this.lastTransitions = inner.lastTransitions;
     this.lastFronts = inner.lastFronts;
     this.lastMoveNotes = inner.lastMoveNotes;
-    this.lastMoves = [];
+    // (D9014: how long they still take is asked for here too; their fronts are lines of the flat picture.)
+    this.lastMoves = inner.lastMoves.map((m) => ({ ...m, line: null }));
     // Between two changes, with nothing on the flat picture moving (no change animating, no character on
     // its way, no areas, lines or points, which may animate, no conditions, no video fills, every part of
     // it kept), the picture is the one drawn last: it is not sent to the graphics card again, and for the
