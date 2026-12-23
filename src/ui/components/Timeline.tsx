@@ -18,6 +18,8 @@ import { StoryTime } from '../timeline/StoryTime.tsx';
 import { openMenu } from './ContextMenu.tsx';
 import { Icon } from './Icon.tsx';
 import { playWayItems } from './BorderMovesGroup.tsx';
+import { playBegins, playAtEnd, arrivesAfter } from '../border-play.ts';
+import { bordersOver } from '../../presentation/film-moves.ts';
 import { StoryLine, storyZoom, storyFoldAll, storyFit } from './StoryLine.tsx';
 
 /**
@@ -151,9 +153,11 @@ export function useHistoryPlayer(): void {
     // the years slide along to keep the playhead in sight.
     // (D687) Or over a stretch of it alone, a period.
     const over = store.historyPlay.over, hist = over ?? store.historyYears() ?? { start: store.timeline.start, end: store.timeline.end };
-    const last = over ? over.end : Math.max(hist.end, store.timeline.start), first = () => (over ? over.start : Math.min(hist.start, store.timeline.start));
+    let last = over ? over.end : Math.max(hist.end, store.timeline.start);
+    const first = () => (over ? over.start : Math.min(hist.start, store.timeline.start));
     // (From the beginning when playing at the end.)
-    if (y >= last - 1e-9) y = first();
+    const again = y >= last - 1e-9, from = again ? fromApproxYear((y = first())) : store.time;
+    if (playBegins(from) && again) store.setTime(from, true); // (D9014, border moves)
     const tick = () => {
       const p = store.historyPlay;
       if (!p.on || store.mode !== 'world') return;
@@ -163,8 +167,13 @@ export function useHistoryPlayer(): void {
       if (mine && compare(store.time, mine) !== 0) y = toApproxYear(store.time);
       y += dt * p.yearsPerSecond;
       const { start, end } = store.timeline;
+      // (D9014, border moves) A border that waits behind a longer one arrives after its own date: history is not over before.
+      if (y >= last && !over) last = arrivesAfter(last) ?? last;
       if (y >= last) {
-        if (!p.loop) { store.set({ historyPlay: { ...p, on: false } }); store.setTime(dayOf(fromApproxYear(last))); return; }
+        const at = dayOf(fromApproxYear(last)), waits = playAtEnd(at, p.loop);
+        if (!p.loop) { store.set({ historyPlay: { ...p, on: false } }); store.setTime(at); return; }
+        // (A loop turns when the last borders have arrived.)
+        if (waits) { y = last; mine = at; store.setTime(at, true); raf = requestAnimationFrame(tick); return; }
         y = first();
       }
       if (y > end || y < start) { const len = end - start; store.set({ timeline: { start: y - len * 0.1, end: y + len * 0.9 } }); }
@@ -204,6 +213,9 @@ export function storySpeed(): number | null {
     const a = toApproxYear(fromStore(e.start_day, e.start_ms)), b = e.end_day !== null ? toApproxYear(fromStore(e.end_day, e.end_ms ?? 0)) : a;
     lo = Math.min(lo, a); hi = Math.max(hi, b);
   }
+  // (D9014) Until its last border has arrived.
+  const arrived = lo < Infinity && bordersOver(w, store.engine, store.spaceId);
+  if (arrived) hi = Math.max(hi, toApproxYear(arrived));
   return hi > lo ? speedFor(hi - lo) : null;
 }
 /** The speed of the list that plays so many years in about half a minute. */
@@ -218,7 +230,7 @@ export function HistoryPlayControls({ folded }: { folded?: boolean } = {}) {
   const s = useStore();
   const p = s.historyPlay;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const fitSpeed = useMemo(() => storySpeed(), [s.world?.serial, s.world?.tableRevision('event'), s.spaceId]);
+  const fitSpeed = useMemo(() => storySpeed(), [s.world?.serial, s.world?.tableRevision('event'), s.world?.tableRevision('effect'), s.spaceId]);
   const toggle = () => {
     // (Not chosen by hand in this project: the speed that fits the story.)
     const fit = !p.on && !s.speedChosen ? storySpeed() : null;

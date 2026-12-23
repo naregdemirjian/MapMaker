@@ -487,6 +487,52 @@ async function byHand(): Promise<void> {
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, loop: false } }); });
   });
 
+  await h.step('A border told to take longer, the last of the history, and Play pressed at once (D9014): it goes on until that border has arrived, also in a loop', async () => {
+    await stand(1951, 6, 1);
+    const [x, y] = await at(98, 65);
+    await page.mouse.move(x - 40, y);
+    await page.mouse.move(x, y, { steps: 5 });
+    await page.mouse.click(x, y);
+    await page.getByTestId('border-move-box').waitFor();
+    // (Enter on the number it shows already is a choice like any other.)
+    const field = page.getByTestId('move-later-n'), months = Number(await field.inputValue()), month = 6 + months;
+    assert.equal(await page.getByTestId('move-auto').getAttribute('aria-checked'), 'true');
+    await field.focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await spec(plain[1]), null, 'looked at and left: nothing is chosen');
+    await field.focus();
+    await page.keyboard.press('Enter');
+    await until(plain[1], `s && s.later && s.later.n === ${months} && s.later.unit === "month"`);
+    assert.equal(await arrives(plain[1]), `1951-${month}-1`);
+    await page.keyboard.press('Escape');
+    const years = await page.evaluate(() => { const m = (window as any).__mapmaker, y = m.store.historyYears(), c = m.bench.gregorian.toCivil({ day: Math.round((y.end - 1970) * 365.2425), ms: 0 }); return `${c.year}-${c.month}-${c.day}`; });
+    assert.equal(years, `1951-${month}-1`, 'the history shown reaches as far');
+    const end = await page.evaluate((mo) => (window as any).__mapmaker.bench.gregorian.fromCivil({ year: 1951, month: mo, day: 1 }).day as number, month);
+    await speed(months / 12 / 4);
+    // Standing on the date of its event, the last of all: Play goes on from there, it does not begin again.
+    const going = watch(6000);
+    await playButton.click();
+    const seen = await going, ps = steady(seen, plain[1], 'until it has arrived');
+    assert.ok(!(await playing()), 'Play has stopped by itself');
+    assert.ok(seen.every((f, i) => i === 0 || f.day >= seen[i - 1].day), 'forward only: it went on from the date viewed');
+    assert.ok(Math.abs(seen[seen.length - 1].day - end) < 1e-6, `it stands on the day the border arrives (${seen[seen.length - 1].day - end} days off)`);
+    assert.ok(ps.length >= 20 && ps[ps.length - 1] > 0.9, `all of the move was seen (${ps.length} pictures, to ${ps[ps.length - 1]})`);
+    assert.deepEqual(seen[seen.length - 1].moves, [], 'then rest');
+    // In a loop: the finished map is seen for a moment, then it begins again.
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, loop: true } }); });
+    await stand(1951, month - 1, 10);
+    const round = watch(4500);
+    await playButton.click();
+    const all = await round, there = all.filter((f) => Math.abs(f.day - end) < 1e-6);
+    await playButton.click();
+    assert.ok(there.length >= 5 && there[there.length - 1].moves.length === 0, `the loop stands on its last date until all has arrived (${there.length} pictures)`);
+    assert.ok(all[all.length - 1].day < end - 200, 'then it begins again');
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, loop: false } }); });
+    await undo();
+    await until(plain[1], 's === null');
+    await speed(1);
+  });
+
   await h.step('The speed that fits the story (none chosen by hand): Play runs, nothing goes back, it ends at rest', async () => {
     await stand(1950, 3, 1);
     await page.evaluate(() => { (window as any).__mapmaker.store.set({ speedChosen: false }); });
