@@ -5,8 +5,7 @@ what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.
 
 ### D9025. A border that opens bit by bit is worked out three times as fast (23 December 2026)
 
-**On the branch alone**: made after the last check of step 7b and not joined; the next step joins it with its own checks, or
-takes its one commit back.
+Made after the last check of step 7b; checked by the parent session and joined with the notes for step 8.
 
 **Why.** D9024 made the first picture of some days 90 ms dearer. A front that starts at different moments along its border has
 its pace found by halving: about fifteen times the whole front worked out.
@@ -23,7 +22,8 @@ where a longer move lies beside a country taken on the same day (ms, no graphics
 | the first time, at a week / a month a second | 206 / 109 | 284 / 229 | 206 / 150 |
 | played on after a pause | 47 / 30 | 209 / 132 | 99 / 85 |
 
-The Mongols' Play is no dearer. **Not run on it**: the yardstick and the pins. Test: `front-field` (the last place at 1).
+The Mongols' Play is no dearer. The yardstick (the same table), `--old`, `--new`, `--new --no-pace` and the pace measure run
+on it by the parent: all pass; `--full` was not run again. Test: `front-field` (the last place at 1).
 
 ### D9024. Pausing Play changes no border (23 December 2026)
 
