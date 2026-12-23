@@ -1,14 +1,17 @@
 # The proof of the making: a galaxy made by the app's own code (stages/whole.js, with clear=0) photographed by the study's camera (cheap8's rays and readings,
 # cam8's stars, tone9's developing), as the study's accepted pictures were:   python3 picture.py <folder of the made galaxy> <K_<name>.json of the kit's galaxy of that kind> <out> [view ...]
 #   views: above, first, side, aslant (each writes <out>-<view>.jpg, 1,916 x 1,118).   GLX_OUT and the kit's folder (KIT) as for the kit.
+#   FLAT=1: by the study's last camera (flat8: the pink clouds as points, by the `clouds` picture; the dust as the making cleared it, so of a galaxy made without clear=0).
 import sys, os, json, math, time, numpy as np
 from scipy import ndimage as ndi
 from PIL import Image
 kit = os.environ.get('KIT', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit5')); sys.path[:0] = [kit, kit + '/../kit4', kit + '/../kit3']
 import cam8, make7, make8, light8, stars8, types
 # (cheap8 reads hydrogen's thin glow only within 0.4 units of the plane, where the volume's camera, cam8, goes four times the glow's own depth: a small galaxy's is 0.7 deep and lost more than half. Mended here, the kit left as it is.)
-src = open(kit + '/cheap8.py').read(); line = "                    v = bil(thin, xm, ym, ext) * gm(a, b1, thinh);"; assert src.count(line) == 1; cheap8 = types.ModuleType('cheap8'); cheap8.__file__ = kit + '/cheap8.py'
-exec(compile(src.replace(line, "                if min(abs(a), abs(b1)) < 4 * thinh or a * b1 < 0: " + line.strip()), 'cheap8.py', 'exec'), cheap8.__dict__)
+def camera(name, b):
+    src = open(kit + '/%s.py' % name).read(); line = "                    v = bil(thin, xm, ym, ext) * gm(a, %s, thinh);" % b; assert src.count(line) == 1; m = types.ModuleType(name); m.__file__ = kit + '/%s.py' % name
+    exec(compile(src.replace(line, "                if min(abs(a), abs(%s)) < 4 * thinh or a * %s < 0: " % (b, b) + line.strip()), name + '.py', 'exec'), m.__dict__); return m
+flat = os.environ.get('FLAT'); cheap8 = camera('flat8', 'bb') if flat else camera('cheap8', 'b1')
 D, kj, out = sys.argv[1:4]; views = sys.argv[4:] or ['above', 'first']; t0 = time.time(); f = np.float32; M = json.load(open(D + '/made.json')); J = json.load(open(kj)); ly = M['ly']
 def pic(n, c): a = np.fromfile('%s/%s.bin' % (D, n), f); m = int(round((a.size / c) ** 0.5)); return a.reshape(m, m, c)
 def to(a, n): c = (np.arange(n) + 0.5) / n * a.shape[0] - 0.5; return ndi.map_coordinates(a, np.meshgrid(c, c, indexing='ij'), order=1, mode='nearest', output=f)
@@ -22,6 +25,9 @@ def stars(G, K, deep, box=None): pops, left, _ = s0(G, K, deep, box); return pop
 def march(W, H, cam, zw, old2d, mid2d, midh, dust, hii, wisp, dustf, hiif, fmid, on, box, haze, stream, thin, thinh, hcol, scol, P, oldcol, oldout, bulgecol, hiia, hiib, KAP, ko, km, kh, ky, fine):
     return cheap8.march(W, H, cam, zw, old2d, mid2d, midh, haze, stream, thin, thinh, hcol, scol, P, oldcol, oldout, bulgecol, hiia, hiib, KAP, ko, km, kh, ky, C, Z, S, CG, A, near, np.zeros((H, W), np.int32), cap, wisp, 'wisp' in G)
 def project(W, H, cam, zw, sx, sy, sz, dust, wisp, dustf, fmid, on, box, KAP, warp, us, vs, wt, att, fine): cheap8.project(W, H, cam, zw, sx, sy, sz, KAP, warp, us, vs, wt, att, C, Z, S, A, near, np.zeros(sx.shape[0], np.int32), cap, wisp, 'wisp' in G)
-cam8.stars, cam8.march8, cam8.project = stars, march, project; print('ready in %.0f s' % (time.time() - t0), flush=True); keep = {}
+cam8.stars = stars
+if flat: whole = np.stack([C, Z, S, CG], -1), CG / (2.5066 * S * 0.70711), None; G['glow_R'] = (np.fromfile(D + '/clouds.bin', f) / ly).astype(f).reshape(768, 768)
+else: cam8.march8, cam8.project = march, project
+print('ready in %.0f s' % (time.time() - t0), flush=True); keep = {}
 for v in views:
-    cam = cam8.camera(*dict(above=(90, 180, 0.153), first=(28, -60, 0.0), side=(2, -60, 0.0), aslant=(40, -60, 0.0))[v]); L = cam8.expose(G, cam, 1916, 1118, print, 1.0, keep); Image.fromarray(cam8.develop(L, cam, {}, own['seed'])).save('%s-%s.jpg' % (out, v), quality=92); print(v, 'by %.0f s' % (time.time() - t0), flush=True)
+    cam = cam8.camera(*dict(above=(90, 180, 0.153), first=(28, -60, 0.0), side=(2, -60, 0.0), aslant=(40, -60, 0.0))[v]); L = cheap8.expose(G, cam, 1916, 1118, whole, keep=keep)[0] if flat else cam8.expose(G, cam, 1916, 1118, print, 1.0, keep); Image.fromarray(cam8.develop(L, cam, {}, own['seed'])).save('%s-%s.jpg' % (out, v), quality=92); print(v, 'by %.0f s' % (time.time() - t0), flush=True)

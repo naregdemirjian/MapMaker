@@ -6,7 +6,7 @@ import * as LAWS from '../../../../src/space/galaxy6-light.ts';
 import * as FLOW from '../../../../src/space/galaxy6-flow.ts';
 import * as SETTINGS from '../../../../src/space/galaxy6-settings.ts';
 import { foundation6 } from '../../../../src/space/galaxy6-foundation.ts';
-import { birthGround, birthsOf, type Clusters6 } from '../../../../src/space/galaxy6-births.ts';
+import { PAST_AGES, birthGround, birthsOf, type Clusters6 } from '../../../../src/space/galaxy6-births.ts';
 import { Making6 } from '../../../../src/space/galaxy6-making.ts';
 import { planOf } from './designs.ts';
 
@@ -84,4 +84,4 @@ async function whole(name: string, o: { pc?: number; lifted?: boolean; cells?: n
   }
   return { s, m, made: m.made, clusters: c, f, times: Object.fromEntries(Object.entries(times).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])), held, most: Math.round(card.most / 1e6), slowest: Math.round(slowest), slices, all: Math.round(performance.now() - t0), costs: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.ms / v.units])) };
 }
-Object.assign(window as any, { B: { whole, flowsFrom, lawFrom, ground, sheets, clusters, gl, card, bin, json, run, read, save, MAKE, FLOW, SETTINGS, LAWS } });
+Object.assign(window as any, { B: { whole, PAST_AGES, flowsFrom, lawFrom, ground, sheets, clusters, gl, card, bin, json, run, read, save, MAKE, FLOW, SETTINGS, LAWS } });

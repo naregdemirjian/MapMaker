@@ -1,5 +1,5 @@
 // How wide the pink clouds are, from the kit's own glow (final.bin's fourth number), by the app's `cloudWidths` (units of the plan):
-//   node clouds.ts <folder> -> my-clouds.bin (768 cells a side); beside it cmpclouds.py works out the kit's own.
+//   node clouds.ts <folder> -> my-clouds.bin (768 cells a side), against the kit's own `flat8.widths` of the same glow (alike 0.99996).
 import fs from 'node:fs';
 import { cloudWidths } from '../../../../src/space/galaxy6-make.ts';
 import { MILKY_WAY_6, settings6 } from '../../../../src/space/galaxy6-settings.ts';
