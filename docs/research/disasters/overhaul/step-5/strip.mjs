@@ -2,6 +2,7 @@
 // strips asked for in one visit of the test browser:
 //   OUT_DIR=<folder> node strip.mjs <port> '<json>'
 //   json: [{ "kind": "volcano", "size": 5, "at": [15, 37.7], "km": 1000, "secs": [1, 3, 8], "days": [0, 3], "name": "v", "style": {…}, "extras": {…} }, …]
+//   `look`: realistic (usual), symbol, or before (as one was placed before these looks were made).
 //   `secs`: seconds on the screen, at the day it strikes; `days`: days after it (its play over). `view`: terrain (usual), map or globe; `settle`: ms before the first picture (the ground sharpens for half a minute among mountains).
 //   Pictures: <name>-s<seconds>.png, <name>-d<days>.png (the middle of the map, `box` wide and high: usual 958 x 640; 0: the whole).
 import { open, defaultLook } from '../lib.mjs';
@@ -11,7 +12,7 @@ for (const j of jobs) {
   const want = j.view ?? 'terrain';
   if (want !== view && want !== 'globe') { await a.terrain(want === 'terrain'); }
   view = want;
-  const look = { ...defaultLook(j.kind), ...(j.zones ? {} : { zones: undefined }), ground: 'nature', ways: 4, appearance: j.look ?? 'realistic', ...(j.style ? { style: j.style } : {}), ...(j.extras ? { extras: j.extras } : {}) };
+  const look = j.look === 'before' ? defaultLook(j.kind) : { ...defaultLook(j.kind), ...(j.zones ? {} : { zones: undefined }), ground: 'nature', ways: 4, appearance: j.look ?? 'realistic', ...(j.style ? { style: j.style } : {}), ...(j.extras ? { extras: j.extras } : {}) };
   await a.run((m, s, { j, look }) => {
     // (Each by itself: what was placed before it is taken away.)
     while (window.__placed) { s.undo(); window.__placed--; }

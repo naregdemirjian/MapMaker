@@ -500,7 +500,7 @@ test('from near an impact burns on as land on fire and an accident as embers in 
 });
 
 test('while one zooms no piece of a cloud jumps: those there stay where they are, new ones grow out of the others', async () => {
-  const { drawReal } = await import('../src/render-engine/disaster-real.ts'), { RealLayers, bigFor } = await import('../src/render-engine/disaster-real-gl.ts');
+  const { drawReal } = await import('../src/render-engine/disaster-real.ts'), { RealLayers, SPOT, bigFor } = await import('../src/render-engine/disaster-real-gl.ts');
   // Each piece by its own number: where it is and how much of it there is, on the ground (those that share a number left out).
   const pieces = (kind: 'volcano' | 'meteor' | 'accident' | 'earthquake', size: number, k: number, sec: number) => {
     const L = new RealLayers(), out = new Map<number, { x: number; y: number; weight: number }>(), twice = new Set<number>();
@@ -523,6 +523,18 @@ test('while one zooms no piece of a cloud jumps: those there stay where they are
       before = now;
     }
     assert.ok(came > 20, `${kind}: more pieces from nearer (${came})`);
+  }
+  // What marks it from far passes into the land it scarred by degrees, not at one step.
+  const marks = (kind: 'meteor' | 'accident', size: number, k: number, age: number) => {
+    const L = new RealLayers();
+    drawReal(L, { kind, size, seed: 7, pace: 1, x: 0, y: 0, k, shape: [1.12, 0, 0, 0.89], round: [1, 0, 0, 1], age, sec: Infinity, wind: 1, stays: 1, thin: 1, share: 1, detail: 1, land: null, unit: 1 });
+    return [SPOT.dot, kind === 'meteor' ? SPOT.burnt : SPOT.site].map((what) => { const r = L.spots[what - 1]; let v = 0; for (let i = 0; i < r.n; i++) v += r.data[i * r.width + 8]; return v; });
+  };
+  for (const [kind, size, from, to, age] of [['meteor', 700, 0.1, 1.5, 1], ['accident', 5200, 1, 14, 20]] as const) {
+    let before = marks(kind, size, from, age);
+    assert.ok(before[0] > 0.3 && before[1] === 0, `${kind} from far: a dark spot`);
+    for (let k = from * 1.03; k < to; k *= 1.03) { const now = marks(kind, size, k, age); for (const i of [0, 1]) assert.ok(Math.abs(now[i] - before[i]) < 0.15, `${kind}, ${k.toFixed(2)} points a km: ${before[i].toFixed(2)} to ${now[i].toFixed(2)}`); before = now; }
+    assert.ok(before[0] === 0 && before[1] > 0.3, `${kind} from nearer: the land itself (${before})`);
   }
   // Its light goes with its size: in steps too small to see where few are in view.
   for (let size = 17; size < 1500; size *= 1.03) assert.ok(bigFor(size * 1.03, true) / bigFor(size, true) < 1.03, `the light of puffs ${size.toFixed(0)} points wide`);

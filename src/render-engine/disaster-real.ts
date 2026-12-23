@@ -126,10 +126,10 @@ function billows(r: Rows, o: RealOne, sh: readonly number[], salt: number, c: { 
     e += c.e; s += c.s;
     heap(r, o, sh, o.x + sh[0] * e + sh[2] * s, o.y + sh[1] * e + sh[3] * s, size, z, heat, soot, alpha, seed, soft);
   };
-  // (A cloud a few points wide, far out: half as many heaps.)
+  // (A cloud a few points wide in a crowd: half as many heaps.)
   // (Seen from near its sheet draws in under the billows and thins out all the way, and the billows at its rim, which
   // come and go, are smaller: a large faint one is a smooth disc that stands out from it.)
-  const round = R < 9 * u ? 3 : 6, near = smooth((R / u - 110) / 240), hs = drawn(o.seed ^ salt ^ 0x500);
+  const round = R < 9 * u && o.detail < 1 ? 3 : 6, near = smooth((R / u - 110) / 240), hs = drawn(o.seed ^ salt ^ 0x500);
   for (let i = 0; i <= round; i++) {
     const a = i ? (TAU * (i + 0.7 * hs())) / round : 0, lot = hs(), sz = hs();
     put(i ? 0.44 * R * lobe(a) : 0, a, R * (i ? lerp(0.46, 0.6, sz) : 0.66) * (1 - 0.14 * near), 0, 0.8 * c.heat * (i ? 0.6 : 1), c.soot, clamp(1.35 * c.alpha - 0.35 * lot) * lerp(0.95, 0.6, c.soft), hs() * 997, 0.62 + 0.38 * Math.max(c.soft, 0.85 * near));
@@ -209,11 +209,13 @@ function quake(L: RealLayers, o: RealOne): void {
   // The torn line, in pieces of a few points each, thinning towards its ends, with a few cracks leaving it.
   const crack = part('crack');
   if (crack > 0 && torn > 0) {
-    const n = Math.max(2, Math.min(LEVELS, Math.ceil(Math.log2((2 * half) / (6.5 * fineOf(u)) * Math.min(1, 0.4 + o.detail))))), N = 1 << n, line = faultLine(o.seed, n);
+    // (Its finest bends grow as one comes nearer.)
+    const deep = Math.log2(((2 * half) / (6.5 * fineOf(u))) * Math.min(1, 0.4 + o.detail)), n = Math.max(2, Math.min(LEVELS, Math.ceil(deep))), N = 1 << n, line = faultLine(o.seed, n), bends = clamp(deep - n + 1);
+    const lies = (i: number) => (i & 1 ? lerp(0.5 * (line[i - 1] + line[i + 1]), line[i], bends) : line[i]);
     const wide = clamp(0.0036 * 2 * half, lerp(0.8, 1.15, near) * u, 2.3 * u) * (0.55 + 0.1 * clamp(o.size - 5, 0, 4.5)) * partSize(crack), alpha = Math.min(1, crack) * l.crack * o.stays, pale = mix(rgb(colourOf(o, 'groundColour')), WHITE, 0.35);
     const place = (a: number, c: number): [number, number] => { const pe = half * (a * e - c * s), ps = half * (a * s + c * e); return [o.x + sh[0] * pe + sh[2] * ps, o.y + sh[1] * pe + sh[3] * ps]; };
     const wideAt = (a: number) => wide * (0.3 + 0.7 * Math.sqrt(Math.max(0, 1 - Math.abs(a) ** 2.6)));
-    const across = (a: number) => { const f = clamp((a + 1) / 2) * N, i = Math.min(N - 1, Math.floor(f)); return lerp(line[i], line[i + 1], f - i); };
+    const across = (a: number) => { const f = clamp((a + 1) / 2) * N, i = Math.min(N - 1, Math.floor(f)); return lerp(lies(i), lies(i + 1), f - i); };
     const lo = Math.max(-1, from - torn), hi = Math.min(1, from + torn);
     let a0 = lo, p0 = place(a0, across(a0));
     for (let i = Math.floor(((lo + 1) / 2) * N) + 1; a0 < hi; i++) {
@@ -221,8 +223,8 @@ function quake(L: RealLayers, o: RealOne): void {
       L.crack(p0[0], p0[1], p1[0], p1[1], wideAt(a0), wideAt(a1), o.seed % 977 + i, alpha, pale);
       a0 = a1; p0 = p1;
     }
-    const hb = drawn(o.seed ^ 0x11);
-    if (near > 0.3 && half > 34 * u) for (let b = 0, B = 3 + Math.floor(5 * hb()); b < B; b++) {
+    const hb = drawn(o.seed ^ 0x11), forks = smooth((half / u - 32) / 14);
+    if (near > 0.3 && forks > 0) for (let b = 0, B = 3 + Math.floor(5 * hb()); b < B; b++) {
       const at = 1.7 * (hb() - 0.5), side = hb() < 0.5 ? -1 : 1, long = lerp(0.05, 0.17, hb()), out = lerp(0.35, 0.95, hb()) * side, way = at >= from ? 1 : -1, wob = hb();
       const come = clamp((torn - Math.abs(at - from)) / 0.35);
       if (come <= 0) continue;
@@ -232,14 +234,14 @@ function quake(L: RealLayers, o: RealOne): void {
         dirA += 0.7 * (((wob * (i + 3) * 7.31) % 1) - 0.5);
         ca += (long / 5) * Math.cos(dirA) * way; cc += (long / 5) * Math.sin(dirA);
         const q1 = place(ca, cc);
-        L.crack(q0[0], q0[1], q1[0], q1[1], 0.62 * wideAt(at) * (1 - i / 5), 0.62 * wideAt(at) * (1 - (i + 1) / 5), o.seed % 877 + 31 * b + i, alpha * 0.9, pale);
+        L.crack(q0[0], q0[1], q1[0], q1[1], 0.62 * wideAt(at) * (1 - i / 5), 0.62 * wideAt(at) * (1 - (i + 1) / 5), o.seed % 877 + 31 * b + i, alpha * 0.9 * forks, pale);
         q0 = q1;
       }
     }
   }
   // Beside it, short cracks that run much as it does, one behind another, fewer the farther from it.
   if (crack > 0 && torn > 0 && near > 0.3 && half > 26 * u) {
-    const hz = drawn(o.seed ^ 0x13), z0 = hz(), n = Math.round(clamp((2 * half) / (13 * u), 6, 44) * finer(o, 0.3 * half)), pale = mix(rgb(colourOf(o, 'groundColour')), WHITE, 0.2), alpha = Math.min(1, crack) * l.crack * o.stays * smooth((near - 0.3) / 0.5);
+    const hz = drawn(o.seed ^ 0x13), z0 = hz(), n = Math.round(clamp((2 * half) / (13 * u), 6, 44) * finer(o, 0.3 * half)), pale = mix(rgb(colourOf(o, 'groundColour')), WHITE, 0.2), alpha = Math.min(1, crack) * l.crack * o.stays * smooth((near - 0.3) / 0.5) * smooth((half / u - 26) / 12);
     for (let i = 0; i < n; i++) {
       const at = 1.9 * (spread(i, z0) - 0.5), side = hz() < 0.5 ? -1 : 1, off = side * lerp(0.04, 0.42, hz() ** 2.2) * ruin, long = lerp(5 * u, 17 * u, hz() ** 2) + 0.012 * half, dir = 0.4 * (hz() - 0.5) + 0.2 * side, lot = hz(), bend = 0.5 * (hz() - 0.5);
       const come = clamp((torn - Math.abs(at - from) - 0.03) / 0.12);
@@ -363,7 +365,11 @@ function impact(L: RealLayers, o: RealOne): void {
   const C = z.crater * kk, near = smooth((z.burnt * kk / u - 9) / 14), sh = between(o, near), dry = !o.land || landRound(o, sh, Math.max(1.8 * C, 3 * u));
   const turn = TAU * h(), ground = part('ground'), crater = part('crater');
   if (dry) {
-    if (ground > 0) L.spot(near > 0.4 ? SPOT.burnt : SPOT.dot, o.x, o.y, turned(sh, Math.cos(turn), Math.sin(turn), Math.max(z.burnt * kk * partSize(ground), 7.6 * small), Math.max(z.burnt * kk * partSize(ground), 7.6 * small)), o.seed, 0.9 * m.ground * l.burnt * o.stays * Math.min(1, ground) * lerp(0.85, 1, near), near > 0.4 ? INK : [0.15, 0.115, 0.09]);
+    if (ground > 0) {
+      const r = Math.max(z.burnt * kk * partSize(ground), 7.6 * small), a = 0.9 * m.ground * l.burnt * o.stays * Math.min(1, ground) * lerp(0.85, 1, near), whole = smooth((near - 0.1) / 0.6);
+      if (whole < 1) L.spot(SPOT.dot, o.x, o.y, turned(sh, Math.cos(turn), Math.sin(turn), r, r), o.seed, a * (1 - whole), [0.15, 0.115, 0.09]);
+      if (whole > 0) L.spot(SPOT.burnt, o.x, o.y, turned(sh, Math.cos(turn), Math.sin(turn), r, r), o.seed, a * whole, INK);
+    }
     // (The crater keeps a least size, so that it is seen as one from far.)
     if (crater > 0) { const rc = Math.max(C * partSize(crater), 2.5 * small), share = 0.2; L.spot(rc > 9 * u ? SPOT.crater : SPOT.small, o.x, o.y, turned(sh, Math.cos(turn), Math.sin(turn), rc / share, rc / share), o.seed, m.ground * Math.max(l.crater, l.thrown) * o.stays * Math.min(1, crater), rgb(colourOf(o, 'groundColour')), share, clamp((Math.log10(o.size) - 2.5) / 1.2)); }
   }
@@ -438,7 +444,11 @@ function accident(L: RealLayers, o: RealOne): void {
   const forest = part('forest');
   if (forest > 0 && l.forest > 0) { const half = Math.max(0.62 * z.forest * kk, 6.5 * small) * partSize(forest), mid = 0.86 * half; L.spot(SPOT.forest, o.x + sh[0] * mid * de + sh[2] * mid * ds, o.y + sh[1] * mid * de + sh[3] * mid * ds, turned(sh, de, ds, half, 0.5 * half), o.seed, 0.96 * l.forest * o.stays * Math.min(1, forest), rgb(colourOf(o, 'groundColour'))); }
   const ground = part('ground'), site = 1.7 * z.site * kk * partSize(ground);
-  if (ground > 0) { const a = h() * TAU, r = Math.max(site, 4.4 * small); L.spot(r > 7 * u ? SPOT.site : SPOT.dot, o.x, o.y, turned(sh, Math.cos(a), Math.sin(a), r, r), o.seed, 0.95 * m.ground * l.site * o.stays * Math.min(1, ground), INK); }
+  if (ground > 0) {
+    const a = h() * TAU, r = Math.max(site, 4.4 * small), v = 0.95 * m.ground * l.site * o.stays * Math.min(1, ground), whole = smooth((r / u - 5.5) / 5);
+    if (whole < 1) L.spot(SPOT.dot, o.x, o.y, turned(sh, Math.cos(a), Math.sin(a), r, r), o.seed, v * (1 - whole), INK);
+    if (whole > 0) L.spot(SPOT.site, o.x, o.y, turned(sh, Math.cos(a), Math.sin(a), r, r), o.seed, v * whole, INK);
+  }
   const glow = part('glow'), on = glow * m.glow * l.glow * o.stays;
   // (Its core on fire: from far a lamp that marks the place; from near embers in the ruin, their light on the ground about them.)
   if (on > 0) {
