@@ -20,3 +20,6 @@ export function milkyWayCourses(): Course6[] {
     return c;
   });
 }
+/** Its arms alone: the two great ones, the two lesser, the spur by the Sun. */
+let arms: Course6[] | null = null;
+export const milkyWayArms = (): Course6[] => (arms ??= milkyWayCourses().slice(0, 5));

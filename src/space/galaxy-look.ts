@@ -31,7 +31,7 @@ export const sameAppearance = (a: GalaxyAppearance, b: GalaxyAppearance): boolea
  * What a galaxy's look in three dimensions depends on: its shape (not its star systems). Today's key for today's shape
  * ("milkyway", "own|seed|arms|pitch|radiusLy|bar"), a studio galaxy's drawn by it too (D901).
  */
-export function galaxyShapeKey(g: Pick<GalaxySettings, 'kind' | 'seed' | 'arms' | 'pitch' | 'radiusLy' | 'bar' | 'v' | 'design'>): string {
+export function galaxyShapeKey(g: Pick<GalaxySettings, 'kind' | 'seed' | 'arms' | 'pitch' | 'radiusLy' | 'bar' | 'layout' | 'v' | 'design'>): string {
   return shapeKeyOf(g);
 }
 

@@ -29,6 +29,8 @@ export function draws6(g: GalaxySettings | null | undefined): boolean {
   const d = studioDesign(g);
   return d ? d.gen.shape >= 1 : g.kind === 'milkyway';
 }
+/** What a new map of the Milky Way keeps to be the one with the new arms (galaxy-milky-way.ts), once look 6 draws it (D3012). */
+export const newMilkyWay = (): { layout?: 2 } => (on ? { layout: 2 } : {});
 /** What its making starts from, and the name of that. */
 export const plan6Of = (g: GalaxySettings): Plan6 => { const d = studioDesign(g); return d ? studioPlan(d) : milkyWayPlan(); };
 export const plan6Key = (g: GalaxySettings): string => galaxyShapeKey(g);
