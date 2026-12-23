@@ -36,8 +36,8 @@ test('a title and a key are placed things that survive a save', () => {
 });
 
 test('ready-made charts: those that work set real themes and settings; the rest say what they wait for', () => {
-  assert.equal(RECIPES.length, 8);
-  assert.deepEqual(readyRecipes().map((r) => r.id), ['cards', 'ages', 'metro', 'branches', 'columns', 'journeys', 'lifespans', 'countries']);
+  assert.equal(RECIPES.length, 9);
+  assert.deepEqual(readyRecipes().map((r) => r.id), ['cards', 'ages', 'timeline', 'metro', 'branches', 'columns', 'journeys', 'lifespans', 'countries']);
   for (const r of waitingRecipes()) assert.ok(r.waits, r.id);
   const ctx = { eras: [{ name: 'Age of Creation', startDay: -1000 }, { name: 'Age of Sorcery', startDay: 5000 }] };
   for (const r of readyRecipes()) {

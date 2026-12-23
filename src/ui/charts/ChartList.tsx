@@ -11,9 +11,21 @@ import type { StoryStyle } from '../story-style.ts';
 import { store, useStore } from '../store.ts';
 import { chartItems, chartName, newChart, openChart, readyCharts } from './charts.ts';
 
-/** A look in small: its ground, a line that parts and joins, its stops and names. */
+/** A look in small: its ground, a line that parts and joins, its stops and names. (A timeline: its rows, bars and marks.) */
 export function ChartSketch({ st }: { st: StoryStyle }) {
   const c = st.lines.color, bg = st.canvas.background;
+  if (st.layout.form === 'rows') return (
+    <svg viewBox="0 0 80 38" preserveAspectRatio="none" aria-hidden="true">
+      <rect width="80" height="38" fill={bg} />
+      {[8, 18, 28].map((y, i) => <g key={y}>
+        <path d={`M0,${y} L80,${y}`} stroke={st.names.color} strokeOpacity={0.3} strokeWidth={0.6} />
+        <rect x="3" y={y + 3} width={[10, 8, 11][i]} height="3" rx="1" fill={st.names.color} />
+        <rect x={[20, 34, 26][i]} y={y + 2.5} width={[26, 18, 34][i]} height="5" rx="1" fill={c} />
+        <circle cx={[56, 24, 70][i]} cy={y + 5} r="2" fill={c} />
+      </g>)}
+      {[20, 38, 56, 74].map((x) => <path key={x} d={`M${x},4 L${x},8`} stroke={st.names.dateColor} strokeWidth={0.8} />)}
+    </svg>
+  );
   return (
     <svg viewBox="0 0 80 38" preserveAspectRatio="none" aria-hidden="true">
       <rect width="80" height="38" fill={bg} />
@@ -25,8 +37,8 @@ export function ChartSketch({ st }: { st: StoryStyle }) {
 }
 
 const LINES: Record<StorySettings['lines'], string> = { one: '', groups: 'by chapter', takesPart: 'by who takes part', countries: 'by country', characters: 'by person', branches: 'by branch' };
-/** What a chart is: "Story line by chapter". */
-export const chartSays = (st: StorySettings): string => ['Story line', LINES[st.lines]].filter(Boolean).join(' ');
+/** What a chart is: "Story line by chapter", "Timeline by country". */
+export const chartSays = (st: StorySettings): string => [st.kind === 'timeline' ? 'Timeline' : 'Story line', LINES[st.lines]].filter(Boolean).join(' ');
 
 export function ChartList() {
   const s = useStore(), w = s.world!, kept = storiesOf(w), now = storyIdOf(w), here = s.pageNow() === 'charts';

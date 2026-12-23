@@ -49,6 +49,10 @@ export interface StoryPage { size: string; portrait: boolean; margin: number }
 export const DEFAULT_PAGE: StoryPage = { size: 'a4', portrait: false, margin: 0.06 };
 
 export interface StorySettings {
+  /** (D691) The kind of chart: a timeline (a row for each line, bars and marks in it, the years over them). Missing: a story line. */
+  kind?: 'timeline';
+  /** (D691) What the other kind had for its lines and spacing, for when it is turned back. */
+  other?: { lines: StorySettings['lines']; ruler: StorySettings['ruler'] };
   /**
    * One line, a line for each group, (D628) a line for each who takes part (its events' `takesPart`), or (D648) a line
    * for each country, from its first land on the map to its last (story-countries.ts), or (D649) a line for each
@@ -153,15 +157,21 @@ export function sectionsFromEras(have: StorySection[], eras: Array<{ name: strin
   return eras.filter((e) => !have.some((s) => !s.event && s.start === e.startDay && s.name === e.name)).map((e) => ({ id: newId('sec'), name: e.name, start: e.startDay }));
 }
 
+const LINES = ['groups', 'takesPart', 'countries', 'characters', 'branches'] as const;
+const readLines = (x: unknown): StorySettings['lines'] => LINES.find((l) => l === x) ?? 'one';
+const readRuler = (x: unknown): StorySettings['ruler'] => (x === 'time' || x === 'squeezed' ? x : 'even');
+
 /** A story line's settings as kept, anything missing as at first. */
 export function storySettings(world: World, id: string | null): StorySettings {
   const row = id ? world.get('story', id) : undefined;
   const got = parseJSON<Partial<StorySettings>>(row?.settings ?? '{}', {});
   return {
-    lines: got.lines === 'groups' || got.lines === 'takesPart' || got.lines === 'countries' || got.lines === 'characters' || got.lines === 'branches' ? got.lines : 'one',
+    ...(got.kind === 'timeline' ? { kind: 'timeline' as const } : {}),
+    ...(got.other && typeof got.other === 'object' ? { other: { lines: readLines(got.other.lines), ruler: readRuler(got.other.ruler) } } : {}),
+    lines: readLines(got.lines),
     ...(got.allCountries === true ? { allCountries: true } : {}),
     ...(typeof got.meet === 'boolean' ? { meet: got.meet } : {}),
-    ruler: got.ruler === 'time' || got.ruler === 'squeezed' ? got.ruler : 'even',
+    ruler: readRuler(got.ruler),
     ...(got.direction === 'down' ? { direction: 'down' as const } : {}),
     ...(got.wrap === true ? { wrap: true } : {}),
     folded: Array.isArray(got.folded) ? got.folded.filter((x): x is string => typeof x === 'string') : [],
@@ -175,6 +185,16 @@ export function storySettings(world: World, id: string | null): StorySettings {
     typeLooks: readTypeLooks(got.typeLooks),
     page: readPage(got.page),
   };
+}
+
+/**
+ * (D691) The other kind of chart: a timeline, or a story line. Its lines and spacing are as they were when it was last of
+ * that kind; the first time, a timeline has a row for each chapter and is true to time, a story line even.
+ */
+export function withKind(s: StorySettings, timeline: boolean): StorySettings {
+  if (timeline === (s.kind === 'timeline')) return s;
+  const { kind: _k, other, ...rest } = s, now = { lines: s.lines, ruler: s.ruler };
+  return timeline ? { ...rest, lines: s.lines === 'one' ? 'groups' : s.lines, ruler: 'time', ...other, other: now, kind: 'timeline' } : { ...rest, ruler: 'even', ...other, other: now };
 }
 
 /** (D636) Time down the page or across; across leaves the setting out (as story lines kept before have it). */

@@ -3,7 +3,7 @@
 import { characterJourneys } from '../../domain/story-journeys.ts';
 import { periodRows, periods } from '../../domain/periods.ts';
 import { readyRecipes, waitingRecipes } from '../../domain/story-recipes.ts';
-import { createStory, createStoryWith, deleteStory, renameStory, storiesOf, withDirection, withWrap } from '../../domain/story.ts';
+import { createStory, createStoryWith, deleteStory, renameStory, storiesOf, withDirection, withKind, withWrap } from '../../domain/story.ts';
 import { calendarDefOf } from '../../world-model/world-settings.ts';
 import type { World } from '../../world-model/world.ts';
 import { calendarNow } from '../calendar-now.ts';
@@ -18,6 +18,9 @@ export const chartName = (w: World, id: string | null): string => (id && w.get('
 export const chooseChart = (id: string | null): void => store.set({ storyId: id, storyDraft: null, storyItem: null, storyMany: [] });
 /** A chart seen, from whatever room. */
 export function openChart(id: string | null): void { chooseChart(id); if (store.pageNow() !== 'charts') store.setPage('charts'); }
+
+/** The two kinds of chart: a story line, or a timeline (a row for each line, bars and marks, the years over them). */
+export const turnChart = (timeline: boolean): void => { if ((storyNow(store.world!).kind === 'timeline') !== timeline) changeStory((x) => withKind(x, timeline), timeline ? 'Chart: a timeline' : 'Chart: a story line'); };
 
 /** A menu under the button that opens it. */
 export const under = (e: React.MouseEvent) => { const r = e.currentTarget.getBoundingClientRect(); return { clientX: r.left, clientY: r.bottom + 2, preventDefault: () => e.preventDefault() }; };
@@ -105,9 +108,12 @@ export function saveMenu(e: React.MouseEvent): void {
 
 /** How a story line is laid out: its lines, its spacing, its shape. */
 export function layoutItems(): MenuItem[] {
-  const st = storyNow(store.world!), down = st.direction === 'down';
+  const st = storyNow(store.world!), down = st.direction === 'down', rows = st.kind === 'timeline';
   return [
-    { heading: 'A line for' },
+    { heading: 'Kind' },
+    { label: 'Story line', checked: !rows, testId: 'story-kind-line', note: 'lines that part and meet', run: () => turnChart(false) },
+    { label: 'Timeline', checked: rows, testId: 'story-kind-timeline', note: 'rows, bars and years', run: () => turnChart(true) },
+    { heading: rows ? 'A row for' : 'A line for' },
     { label: 'The whole story', checked: st.lines === 'one', testId: 'story-lines-one', run: () => changeStory((x) => ({ ...x, lines: 'one' }), 'One line for the whole story') },
     { label: 'Each chapter', checked: st.lines === 'groups', testId: 'story-lines-groups', run: () => changeStory((x) => ({ ...x, lines: 'groups' }), 'A line per chapter') },
     // (D628) A line for each country, character or name ticked as taking part in events (their Properties).
@@ -119,15 +125,29 @@ export function layoutItems(): MenuItem[] {
     // (D650) The main timeline and each branch (what-if), a branch forking off dashed at its date.
     { label: 'Each branch (what-ifs)', checked: st.lines === 'branches', testId: 'story-lines-branches', note: 'forks off dashed at its date', run: () => changeStory((x) => ({ ...x, lines: 'branches', meet: false }), 'A line for each branch') },
     ...(st.lines === 'countries' ? [{ label: 'Also countries without events', checked: st.allCountries === true, testId: 'story-countries-all', note: 'every country of the time shown', run: () => changeStory((x) => { const { allCountries: _a, ...rest } = x; return x.allCountries ? rest : { ...rest, allCountries: true }; }, st.allCountries ? 'Only countries with events' : 'Every country on the chart') }] : []),
-    // (D629) Where lines share a stop: they meet in one stop, or stay apart, bridged.
-    { heading: 'Where lines share a stop' },
+    // (D629) Where lines share a stop: they meet in one stop, or stay apart, bridged. (D691: a timeline has no such.)
+    ...(rows ? [] : [{ heading: 'Where lines share a stop' } as MenuItem,
     { label: 'They meet', checked: st.meet === true, disabled: st.lines === 'one', testId: 'story-meet', run: () => changeStory((x) => ({ ...x, meet: true }), 'Chart: lines meet') },
-    { label: 'They stay apart, bridged', checked: st.meet !== true, disabled: st.lines === 'one', testId: 'story-bridged', run: () => changeStory((x) => ({ ...x, meet: false }), 'Chart: lines bridged') },
+    { label: 'They stay apart, bridged', checked: st.meet !== true, disabled: st.lines === 'one', testId: 'story-bridged', run: () => changeStory((x) => ({ ...x, meet: false }), 'Chart: lines bridged') }]),
     { heading: 'Spacing' },
     { label: 'Even, in order', checked: st.ruler === 'even', testId: 'story-ruler-even', run: () => changeStory((x) => ({ ...x, ruler: 'even' }), 'Spacing by time') },
     { label: 'True to time', checked: st.ruler === 'time', testId: 'story-ruler-time', run: () => changeStory((x) => ({ ...x, ruler: 'time' }), 'Spacing by time') },
     // (D623) The third spacing: true distances, long quiet gaps given little room (the "Ages" chart).
     { label: 'True to time, long gaps squeezed', checked: st.ruler === 'squeezed', testId: 'story-ruler-squeezed', run: () => changeStory((x) => ({ ...x, ruler: 'squeezed' }), 'Spacing by time, gaps squeezed') },
+    ...(rows ? [] : storyLineItems()),
+    'divider',
+    // (D649) Fit fits the lines too only while names stay readable; this, however small: every line in view.
+    { label: 'Fit all, smaller', testId: 'story-fit-all', note: `every ${rows ? 'row' : 'line'} in view; zoom in to read`, run: () => storyFit(true) },
+    ...(rows ? [] : [
+      { label: 'Fold long events', testId: 'story-fold', run: () => storyFoldAll(true) },
+      { label: 'Open all', disabled: !st.folded.length, testId: 'story-open', run: () => storyFoldAll(false) },
+    ]),
+  ];
+}
+/** What only a story line has: which way time runs, and its shape. */
+function storyLineItems(): MenuItem[] {
+  const st = storyNow(store.world!), down = st.direction === 'down';
+  return [
     // (D636) Time across or down the page; a long line wrapped onto rows (down: columns), like text.
     { heading: 'Time runs' },
     { label: 'Across', checked: !down, testId: 'story-across', run: () => changeStory((x) => withDirection(x, false), 'Chart across') },
@@ -137,10 +157,5 @@ export function layoutItems(): MenuItem[] {
     { heading: 'Shape' },
     ...([['lines', 'Lines', 'names above and below'], ['columns', 'Columns', 'text beside each line'], ['bars', 'Bars', 'lasting events as bars, names inside']] as const).map(([form, label, note]) => (
       { label, note, checked: styleOf(st).layout.form === form, testId: `story-form-${form}`, run: () => changeStory((x) => withForm(x, form), `Chart shape: ${label.toLowerCase()}`) })),
-    'divider',
-    // (D649) Fit fits the lines too only while names stay readable; this, however small: every line in view.
-    { label: 'Fit all, smaller', testId: 'story-fit-all', note: 'every line in view; zoom in to read', run: () => storyFit(true) },
-    { label: 'Fold long events', testId: 'story-fold', run: () => storyFoldAll(true) },
-    { label: 'Open all', disabled: !st.folded.length, testId: 'story-open', run: () => storyFoldAll(false) },
   ];
 }

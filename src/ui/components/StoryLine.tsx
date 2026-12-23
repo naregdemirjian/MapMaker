@@ -35,6 +35,10 @@ import { countryLines, countryOrder, type CountryLine } from '../../domain/story
 import { characterJourneys, journeyMeetings, type Journey } from '../../domain/story-journeys.ts';
 import type { SLSpan } from '../storyline-layout.ts';
 import { rowBreaks, makeTurn, pageRowWidth, turnBox, rowBands, type Span, type Drawn } from '../story-turn.ts';
+import { whenSays } from '../../domain/event-when.ts';
+import { chooseUnit, ticks } from '../time/axis.ts';
+import { fitRows, layoutRows, pageRows, rowYears } from '../charts/rows-layout.ts';
+import { HEAD_LINE, RowNames, RowsGround, YearLines, YearsOver, yearsTop, type RowsLook } from '../charts/RowsParts.tsx';
 
 const ONE = '__story';
 /** (D627) The least a stop is drawn when a type has an icon on it (the icon needs room). */
@@ -56,6 +60,13 @@ function plainLabel(name: string, date: string, st: StoryStyle, f: Fonts): Label
   const w = Math.max(...lines.map((l) => textWidth(l, f.name)), st.names.dates ? textWidth(date, f.date) : 0);
   return { card: false, lines, date, w: Math.ceil(w), h: lines.length * f.nameLine + (st.names.dates ? f.dateLine : 0), pic: null, picH: 0, desc: [], quote: [], pill: fitText(name, f.name, st.names.maxWidth) };
 }
+/** (D691) On a timeline a name stands on one line, its date after it. */
+function rowLabel(name: string, date: string, st: StoryStyle, f: Fonts): Label {
+  const line = fitText(name, f.name, LONGEST), d = st.names.dates ? date : '';
+  return { card: false, lines: [line], date: d, w: Math.ceil(textWidth(line, f.name) + (d ? 8 + textWidth(d, f.date) : 0)), h: f.nameLine, pic: null, picH: 0, desc: [], quote: [], pill: line };
+}
+/** (D691) How long a name may be on a timeline before it is cut; how wide a row's name is before it goes on in the next line; the room the tools take on screen. */
+const LONGEST = 420, HEAD_WIDE = 168, TOOLS = 56;
 function cardLabel(name: string, date: string, pic: string | null, text: string, st: StoryStyle, f: Fonts, quote = ''): Label {
   const inner = st.cards.width - 16;
   const lines = wrapText(name, f.name, inner, 3);
@@ -78,7 +89,7 @@ export function storyZoom(f: number): void {
 }
 function setStoryStep(step: number, scale: number): void {
   const st = store.world ? styleOf(storyNow(store.world)) : null;
-  const least = st?.collapse.on ? 0.5 : 30;
+  const least = st?.layout.form === 'rows' ? 0.05 : st?.collapse.on ? 0.5 : 30;
   store.set({ story: { step: Math.max(least, Math.min(420, step)), ...(scale < 0.999 ? { scale } : {}) } });
 }
 /**
@@ -90,7 +101,9 @@ let fitting = 0, fitAll = false;
 /** (D649) The least a story line is seen at by Fit: names still readable (about 9 px). */
 const READABLE = 0.7;
 export function storyFit(all = false): void {
-  const l = store.storyLaid;
+  const l = store.storyLaid, whole = l?.whole?.(all);
+  // (D691) A timeline: at once.
+  if (whole) { fitting = 0; setStoryStep(whole.step, whole.scale); window.dispatchEvent(new Event('mapmaker:story-home')); return; }
   fitting = 6; fitAll = all;
   // (D636) Down the page, the view's height; wrapped, as many rows as the view holds.
   if (l && l.width > 0) setStoryStep(store.story.step * Math.max(0.02, Math.min(4, (l.fit ?? l.view.w - 40) / l.width)), store.story.scale ?? 1);
@@ -146,7 +159,8 @@ export function itemBox(i: StoryItem, xOf: (t: number) => number, stack: string,
   return { x0, y0: i.y, x1: x0 + w, y1: i.y + lines.length * i.size * 1.2 };
 }
 
-interface Built { /** (D650) Lines drawn dashed (branches). */ dashed: Set<string>; laid: SLLaid; labels: Map<string, Label>; info: Map<string, LineInfo>; inactive: Set<string>; names: Map<string, string>; f: Fonts; m: Partial<SLMetrics>; spans: Map<string, SectionSpan & { head: string; date: string }>; secFont: string; sub: string; keyData: KeyData; /** (D628) Who each one's line is for. */ parts: Map<string, TakesPart>;
+interface Built { /** (D691) A timeline: laid at any room between moments; its rows' names, in lines, how wide they stand. */ lay: (step: number) => SLLaid; heads: Map<string, string[]>; column: number; headFont: string;
+  /** (D650) Lines drawn dashed (branches). */ dashed: Set<string>; laid: SLLaid; labels: Map<string, Label>; info: Map<string, LineInfo>; inactive: Set<string>; names: Map<string, string>; f: Fonts; m: Partial<SLMetrics>; spans: Map<string, SectionSpan & { head: string; date: string }>; secFont: string; sub: string; keyData: KeyData; /** (D628) Who each one's line is for. */ parts: Map<string, TakesPart>;
   /** (D648) What each event's map changes name (with a line for each country); (D649) whom its placements move (each character). */ named: Map<string, string[]>;
   /** (D649) Where characters are at one place at once: who, the place, the dates (with a line for each character). */ places: Map<string, PlaceMeet> }
 /** (D649) Characters at one place at one time, as drawn: the place's name, their names, the dates written. */
@@ -262,13 +276,16 @@ export function StoryLine() {
   const laidNow = useRef<SLLaid | null>(null);
   /** (D636) The room between moments a picture saved on a page is made at (down the page). */
   const fillStep = useRef<number | null>(null);
+  /** (D691) A timeline laid at any room between moments, and how wide its rows' names stand. */
+  const rowsNow = useRef<{ lay: (step: number) => SLLaid; column: number } | null>(null);
   /** (D568) The things placed where they are drawn (pinned ones beside their events), and where an event is. */
   const placedNow = useRef<StoryItem[]>([]);
   const anchorNow = useRef<(event: string) => Anchor | null>(() => null);
   /** Where the view is (for pasting, D519). */
   const viewNow = useRef({ ox: 0, oy: 0, w: 800, h: 300 });
   /** A date held under the pointer while the room between moments changes. */
-  const hold = useRef<null | { t: number; sx: number; sy: number; fy: number }>(null);
+  // (D691) On a timeline its row too, and how far down it: the rows grow and shrink as the years do.
+  const hold = useRef<null | { t: number; sx: number; sy: number; fy: number; row?: { id: string; at: number } | null }>(null);
   const showItem = useRef<((it: StoryItem) => void) | null>(null);
   /** (D568) Pin a thing placed to the event nearest it (from the design panel). */
   const pinNow = useRef<((id: string) => void) | null>(null);
@@ -277,14 +294,15 @@ export function StoryLine() {
   const settings = storyNow(world);
   const st = styleOf(settings);
   // (D636) Time down the page (the layout's "along" drawn downwards), and wrapped onto rows (down: columns).
-  const down = settings.direction === 'down', wrapOn = settings.wrap === true;
+  // (D691) The other kind of chart, a timeline: always across, its rows as high as their names need.
+  const rows = settings.kind === 'timeline', down = !rows && settings.direction === 'down', wrapOn = !rows && settings.wrap === true;
   // (D636) Saved on a page, down the page and not wrapped: the room between moments made such that the story line is
   // as long, beside its width, as the page is (wrapped, the rows do that).
-  const pageFill = !!exporting && !!exportAsk.current?.page && exportAsk.current.part !== 'view' && down && !wrapOn;
+  const pageFill = !!exporting && !!exportAsk.current?.page && exportAsk.current.part !== 'view' && (rows || (down && !wrapOn));
   if (!exporting) fillStep.current = null;
   else if (pageFill && fillStep.current === null) {
-    const l = laidNow.current, sh = pageShape(pageOf(settings.page.size), settings.page.portrait);
-    fillStep.current = l && l.width > 0 ? Math.max(s.story.step * 0.25, Math.min(s.story.step * 8, (s.story.step * (l.height * sh.h / sh.w)) / l.width)) : s.story.step;
+    const l = laidNow.current, sh = pageShape(pageOf(settings.page.size), settings.page.portrait), r = rowsNow.current;
+    fillStep.current = rows && r ? pageRows(r.lay, r.column, sh.w / sh.h) : l && l.width > 0 ? Math.max(s.story.step * 0.25, Math.min(s.story.step * 8, (s.story.step * (l.height * sh.h / sh.w)) / l.width)) : s.story.step;
   }
   const step = pageFill && fillStep.current !== null ? fillStep.current : s.story.step;
   /** The view's length along time, and across the lines; (D649) seen smaller (`z` below 1), the view holds more of it. */
@@ -300,6 +318,15 @@ export function StoryLine() {
     if (!kept) { const t = setTimeout(() => storyFit(), 80); return () => clearTimeout(t); }
   }, [storyKey]);
   useEffect(() => { store.storySteps[storyKey] = s.story.step; }, [s.story.step, storyKey]);
+  // (D691) Turned into the other kind of chart (or back, by an undo): fitted anew.
+  const kindWas = useRef({ key: storyKey, rows });
+  useEffect(() => {
+    const was = kindWas.current;
+    kindWas.current = { key: storyKey, rows };
+    if (was.rows === rows || (was.key && was.key !== storyKey)) return;
+    const t = setTimeout(() => storyFit(), 30);
+    return () => clearTimeout(t);
+  }, [storyKey, rows]);
 
   useEffect(() => {
     const el = wrap.current!;
@@ -419,7 +446,7 @@ export function StoryLine() {
       // (D627) A quote asks for a card (unless the card is turned off for it).
       const quote = (look.quote ?? '').trim();
       const card = look.card === 'on' || (look.card !== 'off' && (!!quote || (st.cards.show === 'pictures' ? !!pic : st.cards.show === 'all' ? !!(pic || desc) : false)));
-      const label = card ? cardLabel(name, date, pic, desc, st, f, quote) : plainLabel(name, date, st, f);
+      const label = card ? cardLabel(name, date, pic, desc, st, f, quote) : rows ? rowLabel(name, whenSays(start, end, calendarNow(), e.precision, true), st, f) : plainLabel(name, date, st, f);
       typesUsed.add(e.type_id);
       labels.set(e.id, label);
       const gs = cmd.groupsOfEvent(world, e.id).filter((g) => known.has(g));
@@ -444,7 +471,7 @@ export function StoryLine() {
         id: e.id, t0, t1: t1 !== null && t1 > t0 ? t1 : null, lines, kin: gs, box: down ? { w: label.h, h: label.w } : { w: label.w, h: label.h },
         titleW: textWidth(name, f.title) + (st.names.dates ? textWidth(date, f.date) + 12 : 0) + 30, pillW: textWidth(label.pill, f.name),
         // (D642) Inside a bar: its whole name (no wider than the look lets names be).
-        barW: Math.min(textWidth(name, f.name), st.names.maxWidth),
+        barW: rows ? textWidth(name, f.name) + (iconPath(settings.typeLooks[e.type_id]?.icon) ? f.nameLine : 0) : Math.min(textWidth(name, f.name), st.names.maxWidth),
         side: look.side === 'above' ? -1 : look.side === 'below' ? 1 : undefined,
         apart: look.apart === true || cmd.eventApart(e.presentation) || gs.some((g) => flat.has(g)),
       });
@@ -478,7 +505,7 @@ export function StoryLine() {
         chSpans.set(partLine({ entity: j.entity }), { t0: a.from === null ? null : yr(a.from), t1: b.to === null ? null : yr(b.to), ...(j.away.length ? { gaps: j.away.map((g): [number, number] => [toApproxYear(g.from), toApproxYear(g.to)]) } : {}) });
       }
       const shown = new Set(chShown.filter((c) => !settings.lineLooks[partLine({ entity: c })]?.hidden));
-      const meets = journeyMeetings(world, journeys).map((mt) => ({ mt, who: mt.who.filter((c) => shown.has(c)) })).filter((x) => x.who.length > 1);
+      const meets = (rows ? [] : journeyMeetings(world, journeys)).map((mt) => ({ mt, who: mt.who.filter((c) => shown.has(c)) })).filter((x) => x.who.length > 1);
       // (A meeting from the beginning or to the end: from the first date of the story, to its last.)
       const known = [...evs.flatMap((e) => [e.t0, e.t1 ?? e.t0]), ...meets.flatMap(({ mt }) => [yr(mt.from), yr(mt.to)]).filter((t): t is number => t !== null)];
       const lo = known.length ? Math.min(...known) : 0, hi = known.length ? Math.max(...known) : 0;
@@ -530,8 +557,6 @@ export function StoryLine() {
     m.sectionHead = Math.round(st.sections.titleSize * 1.3 + 10);
     const sections = [...spans.values()].map((sp) => ({ id: sp.id, t0: sp.t0, t1: sp.t1, w: headW(sp) }));
     m.reach = Math.max(0, (vh - 40 - (sections.length ? m.sectionHead : 0)) / Math.max(1, used.size) - st.layout.lineGap) / 2;
-    const laid = layoutStoryline([...evs, ...placeEvs].filter((e) => e.lines.some((l) => !settings.lineLooks[l]?.hidden)).map((e) => ({ ...e, lines: e.lines.filter((l) => !settings.lineLooks[l]?.hidden) })),
-      { ruler: settings.ruler, step, pxPerYear, lines: lines.filter((l) => !settings.lineLooks[l]?.hidden), folded: new Set(settings.folded), m, sections, meet: settings.meet === true && settings.lines !== 'one', ...(byCountries ? { spans: cSpans } : byBranches ? { spans: brSpans } : byChars ? { spans: chSpans, reorder: true } : {}) });
     const info = new Map<string, LineInfo>([[ONE, { name: '', color: st.lines.color }], [cmd.UNGROUPED, { name: 'Other events', color: st.lines.color }]]);
     for (const g of groups) info.set(g.id, { name: g.name, color: g.color });
     // (D628) Each one's line in its colour on the map. (D629) Named as the map names it at its first event (a typed
@@ -556,6 +581,20 @@ export function StoryLine() {
       info.set(partLine({ entity: c }), { name: (t && engine ? engine.nameAt(c, t) : null) ?? ent?.name ?? 'Someone', color: ent?.color || st.lines.color });
     }
     for (const b of brTree) info.set(brLine(b.id), { name: b.row?.name || 'Main timeline', color: b.row?.color || st.lines.color });
+    const seenLines = (l: string) => !settings.lineLooks[l]?.hidden;
+    const given = [...evs, ...placeEvs].filter((e) => e.lines.some(seenLines)).map((e) => ({ ...e, lines: e.lines.filter(seenLines) }));
+    const how = { ruler: settings.ruler, step, pxPerYear, lines: lines.filter(seenLines), folded: new Set(settings.folded), m, sections, meet: settings.meet === true && settings.lines !== 'one', ...(byCountries ? { spans: cSpans } : byBranches ? { spans: brSpans } : byChars ? { spans: chSpans, reorder: true } : {}) };
+    // (D691) A timeline: its rows' names at the left, each row at least as high as its name and the names it takes later.
+    const heads = new Map<string, string[]>(), headFont = `700 13px ${f.stack}`, least = new Map<string, number>(), over = new Map<string, number>();
+    if (rows && st.layout.lineNames) for (const l of how.lines) {
+      const x = info.get(l), words = x?.name ? wrapText(x.name, headFont, HEAD_WIDE, 3) : [];
+      if (!words.length) continue;
+      heads.set(l, words); least.set(l, words.length * HEAD_LINE + 4);
+      if (x!.renames?.length) over.set(l, HEAD_LINE - 2);
+    }
+    const column = heads.size ? Math.ceil(Math.max(40, ...[...heads.values()].flat().map((t) => textWidth(t, headFont)))) + 24 : 0;
+    const lay = (at: number): SLLaid => layoutRows(given, { ...how, step: at, pxPerYear: (pxPerYear * at) / step, least, over });
+    const laid = rows ? lay(step) : layoutStoryline(given, how);
     // (D627) A title's second line, and the key: each group's line and each type of event drawn (a colour in use, or an icon).
     const sub = first < last || evs.length ? `${yearText(first)}${last > first ? ` \u2013 ${yearText(last)}` : ''} \u00B7 ${evs.length} ${evs.length === 1 ? 'event' : 'events'}` : '';
     const keyData: KeyData = { lines: [], types: [] };
@@ -565,13 +604,13 @@ export function StoryLine() {
       const icon = settings.typeLooks[t.id]?.icon, col = typeColor(world, t.id);
       if (icon || (st.stops.colorBy === 'type' && col)) keyData.types.push({ kind: 'type', label: t.name, color: colour(col ?? st.lines.color), ...(icon ? { icon } : {}) });
     }
-    return { dashed, laid, labels, info, inactive, names, f, m, spans, secFont, sub, keyData, parts: new Map<string, TakesPart>([...partList.map((p): [string, TakesPart] => [p.line, p.one]), ...cShown.map((x): [string, TakesPart] => [partLine({ entity: x.entity }), { entity: x.entity }]), ...chShown.map((c): [string, TakesPart] => [partLine({ entity: c }), { entity: c }])]), named: byChars ? moves : named, places };
+    return { dashed, laid, lay, heads, column, headFont, labels, info, inactive, names, f, m, spans, secFont, sub, keyData, parts: new Map<string, TakesPart>([...partList.map((p): [string, TakesPart] => [p.line, p.one]), ...cShown.map((x): [string, TakesPart] => [partLine({ entity: x.entity }), { entity: x.entity }]), ...chShown.map((c): [string, TakesPart] => [partLine({ entity: c }), { entity: c }])]), named: byChars ? moves : named, places };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const { laid, labels, info, inactive, names, f, spans, secFont } = built;
   // (D627) What a title and a key say, from this story line as drawn.
   facts.name = world.get('story', storyIdOf(world) ?? '')?.name ?? 'Story line'; facts.sub = built.sub; facts.key = built.keyData;
-  laidNow.current = laid;
+  laidNow.current = laid; rowsNow.current = rows ? built : null;
   // (D568, storyline-20) Things pinned to an event drawn beside its stop, wherever the layout has put it.
   const anchorOf = (event: string) => pinAnchor(laid.stops, laid.grounds, event);
   const placed: StoryItem[] = settings.items.map((it) => (it.kind === 'link' ? it : pinnedPlace(it, anchorOf, itemScale(it, step), laid.tOf)));
@@ -579,7 +618,7 @@ export function StoryLine() {
 
   // Kept in view: sideways within the line's length, up and down in the middle when it all fits.
   // (With a line for each group: room at the left for their names; D636: down the page, at the top.)
-  const lead = settings.lines !== 'one' && st.layout.lineNames ? (down ? 40 : 130) : 0;
+  const lead = rows ? TOOLS / z + built.column : settings.lines !== 'one' && st.layout.lineNames ? (down ? 40 : 130) : 0;
   /** (D636) A thing placed, its box where it lies on the layout (turned with the story line). */
   const boxOf = (it: StoryItem, withStep = true) => itemBox(it, laid.xOf, f.stack, withStep ? step : undefined, down);
   // (D636) Wrapped: the rows, each cut where nothing straddles; a row as long as the view has room for (on a page saved,
@@ -637,7 +676,8 @@ export function StoryLine() {
   for (const it of placed) { const b = it.kind === 'link' ? null : boxOf(it); if (b) { const a = turn.toFlat(b.x0, b.y0), c = turn.toFlat(b.x1, b.y1); top = Math.min(top, a[1] - 20); bottom = Math.max(bottom, c[1] + 20); } }
   // (D636: down the page, the view starts clear of the tools: its across offset is the pan's less that room.)
   const PY = down ? 50 : 0;
-  const oy = bottom - top <= vh ? top - (vh - (bottom - top)) / 2 : Math.max(top, Math.min(bottom - vh, pan.y - PY));
+  // (D691) A timeline stands from the top, as the Timeline does.
+  const oy = bottom - top <= vh ? top - (rows ? 0 : (vh - (bottom - top)) / 2) : Math.max(top, Math.min(bottom - vh, pan.y - PY));
   {
     const [cx, cy] = turn.toScene(ox + vw / 2, oy + vh / 2);
     viewNow.current = { ox: cx - vw / 2, oy: cy - vh / 2, w: vw, h: vh };
@@ -662,19 +702,21 @@ export function StoryLine() {
     }
     // (After a zoom: the date that was under the pointer is under it still; wrapped, its row.)
     const h = hold.current;
-    if (h) { hold.current = null; if (breaks) setPan((p) => ({ ...p, y: turn.shift[turn.rowOf(laid.xOf(h.t))] + h.fy - h.sy + PY })); else setPan((p) => ({ ...p, x: laid.xOf(h.t) - h.sx + lead })); }
+    if (h) { hold.current = null; if (breaks) setPan((p) => ({ ...p, y: turn.shift[turn.rowOf(laid.xOf(h.t))] + h.fy - h.sy + PY })); else { const l = h.row ? laid.lines.find((x) => x.id === h.row!.id) : null; setPan((p) => ({ x: laid.xOf(h.t) - h.sx + lead, y: l ? l.top + h.row!.at * (l.bottom - l.top) - h.sy : p.y })); } }
   }, [laid]);
   showItem.current = (given) => {
     const it = placed.find((i) => i.id === given.id) ?? given;
     const a = it.kind === 'link' ? null : boxOf(it);
     if (a) { const [u, v] = turn.toFlat((a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2); setPan({ x: u - vw / 2 + lead, y: v - vh / 2 + PY }); }
   };
+  /** (D691) A timeline's row at a height, and how far down it that is (0 to 1). */
+  const rowUnder = (y: number) => { const l = rows ? laid.lines.find((x) => y >= x.top && y < x.bottom) : null; return l ? { id: l.id, at: (y - l.top) / (l.bottom - l.top) } : null; };
   /** (D636) A place of the layout where it is on the screen (turned, wrapped), and a point of the screen on the layout. */
   // (D649) Seen smaller: where it is on the screen as drawn smaller.
   const screenOf = (x: number, y: number) => { const [u, v] = turn.toFlat(x, y); return down ? { x: (v - oy) * z, y: (u - ox) * z } : { x: (u - ox) * z, y: (v - oy) * z }; };
   const sceneAt = (sx: number, sy: number) => { const [x, y] = turn.toScene((down ? sy : sx) + ox, (down ? sx : sy) + oy); return { x, y }; };
   /** The drawing's size as saved (whole). */
-  const drawnW = breaks ? leadF + rowsLong + 24 : laid.width, drawnH = breaks ? turn.end : laid.height;
+  const drawnW = breaks ? leadF + rowsLong + 24 : laid.width + built.column, drawnH = breaks ? turn.end : laid.height;
   store.storyLaid = {
     stops: laid.stops, grounds: laid.grounds, lines: laid.lines, sections: laid.sections, top: laid.top, paths: laid.paths.length, strands: laid.paths.filter((p) => p.strand).length, gaps: laid.gaps.length,
     bridges: laid.bridges.length, meets: laid.meets.length, order: laid.lines.map((l) => l.id), tangles: () => lineCrossings(laid), ox, oy, width: laid.width, height: laid.height, moments: laid.moments, view: size, scale: z,
@@ -686,6 +728,8 @@ export function StoryLine() {
     fit: fitLen, drawn: down ? { w: drawnH, h: drawnW } : { w: drawnW, h: drawnH }, rows: turn.rows, rowTops: turn.top, rowEnd: turn.end, down,
     place: (sx: number, sy: number) => { const p = sceneAt(sx / z, sy / z); return { t: laid.tOf(p.x), y: p.y }; },
     screenOf,
+    // (D691) A timeline: how the whole of it is fitted (at once; the story line in a few passes).
+    whole: rows ? (all: boolean) => fitRows(built.lay, size, (at) => TOOLS / at + built.column, all) : undefined,
   };
 
   // Saved as a picture: once drawn whole (off screen), measured, its pictures put inside it, and written to a file.
@@ -709,11 +753,13 @@ export function StoryLine() {
       const r = el.getBoundingClientRect(), qx = (e.clientX - r.left) / z, qy = (e.clientY - r.top) / z;
       // (D636) The date under the pointer, and where it is along the view and across (down the page: turned; wrapped: in its row).
       const at = sceneAt(qx, qy), sx = down ? qy : qx, sy = down ? qx : qy;
-      const keep = () => ({ t: laid.tOf(at.x), sx, sy, fy: sy + oy - turn.shift[turn.rowOf(at.x)] });
+      const keep = () => ({ t: laid.tOf(at.x), sx, sy, fy: sy + oy - turn.shift[turn.rowOf(at.x)], row: rowUnder(at.y) });
       /** A move on the screen, as a move of the view along and across. */
       const by = (mx: number, my: number) => setPan((p) => { const [fx, fy] = down ? [my, mx] : [mx, my]; return { x: Math.max(0, Math.min(maxX, p.x)) + fx, y: p.y + fy }; });
       // (D504, input-1) A pinch zooms the years, by how far the fingers move.
       if (way === 'pinch') { hold.current = keep(); storyZoom(1 / zoomFactor(dy, 100)); return; }
+      // (D691) Over the rows' names: down the rows, as on the Timeline.
+      if (rows && built.column && qx < lead && way !== 'shift') { by(0, dy); return; }
       if (way === 'ctrl' || way === 'alt') { by(0, dy); return; }
       if (way === 'shift') { by(dx || dy, 0); return; }
       // (D504, input-7) A swipe moves it, sideways and up and down.
@@ -742,7 +788,7 @@ export function StoryLine() {
   /** Zoomed in until what lies between two dates fills most of the view. */
   function zoomInto(t0: number, t1: number) {
     const span = Math.max(6, laid.xOf(t1) - laid.xOf(t0));
-    hold.current = { t: (t0 + t1) / 2, sx: vw / 2, sy: vh / 2, fy: laid.height / 2 };
+    hold.current = { t: (t0 + t1) / 2, sx: vw / 2, sy: vh / 2, fy: laid.height / 2, row: rowUnder(oy + vh / 2) };
     storyZoom(Math.max(1.6, Math.min(64, ((breaks ? rowW : vw) * 0.6) / span)));
   }
   const chooseItem = (id: string | null) => store.set({ storyItem: id, ...(id ? { selection: null, multi: null } : {}) });
@@ -1241,6 +1287,8 @@ export function StoryLine() {
     const rim = laid.meets.length ? { paintOrder: 'stroke', stroke: colour(st.canvas.background, '#10161d'), strokeWidth: 4, strokeLinejoin: 'round' as const } : {};
     const nameText = (top: number, cx: number, anchor: 'middle' | 'start' | 'end') => l.lines.map((t, i) => <text key={`n${i}`} x={cx} y={top + f.nameLine * (i + 0.78)} textAnchor={anchor} style={{ font: f.name, fill: nameFill, ...rim }}>{t}</text>);
     const dateText = (top: number, cx: number, anchor: 'middle' | 'start' | 'end') => st.names.dates ? <text x={cx} y={top + f.dateLine * 0.76} textAnchor={anchor} style={{ font: f.date, fill: dateFill, ...rim }}>{l.date}</text> : null;
+    // (D691) On a timeline: beside its mark, its date after it.
+    if (!l.card && rows) return <text x={r.x0} y={x.y + st.names.size * 0.36} style={{ font: f.name, fill: nameFill }}>{l.lines[0]}{l.date && <tspan dx={8} style={{ font: f.date, fill: dateFill }}>{l.date}</tspan>}</text>;
     if (!l.card) {
       // (D642) Columns across: the text reads on from its stop (left-aligned in its box).
       const nh = l.lines.length * f.nameLine, an = down ? (x.side < 0 ? 'end' : 'start') : columns ? 'start' : 'middle', ax = down ? (x.side < 0 ? r.x1 : r.x0) : columns ? r.x0 : x.labelX;
@@ -1377,7 +1425,9 @@ export function StoryLine() {
       </g>
     );
   };
-  const stopElsFor = () => laid.stops.filter((x) => own(x.x0) && visible(Math.min(x.x0, x.labelX - x.w / 2), Math.max(x.x1, x.labelX + x.w / 2))).map((x) => {
+  // (D691) A timeline can be many times as high as the view: what is above and below it is not drawn.
+  const inHeight = (x: SLStop) => { if (!rows || !win.stick) return true; const r = labelRect(x); return Math.max(r.y1, x.y + 20) >= win.y0 && Math.min(r.y0, x.y - 20) <= win.y1; };
+  const stopElsFor = () => laid.stops.filter((x) => own(x.x0) && visible(Math.min(x.x0, x.labelX - x.w / 2), Math.max(x.x1, x.labelX + x.w / 2)) && inHeight(x)).map((x) => {
     const own = settings.looks[x.id] ?? {};
     const c = x.kind === 'gathered' ? lineColour(x.line) : stopColour(x.id, x.line);
     const sel = x.kind === 'gathered' ? x.gathered!.some((g) => chosen.has(g)) : chosen.has(x.id);
@@ -1431,13 +1481,16 @@ export function StoryLine() {
     }
     const typeId = world.get('event', x.id)?.type_id ?? '', iconD = iconPath(settings.typeLooks[typeId]?.icon);
     const stopSize = own.size ?? (iconD ? Math.max(st.stops.size, ICON_STOP) : st.stops.size);
-    const r = labelRect(x), mr = stopSize / 2, first = named.get(x.id) === x.y;
+    // (D691) On a timeline each row names what is in it.
+    const r = labelRect(x), mr = stopSize / 2, first = rows || named.get(x.id) === x.y, stem = first && st.names.stemShow && !rows;
     // (D642) A bar: as thick as a name, filled with its colour; its name (and dates, where they fit) inside, along it.
     if (x.bar) {
       const bh = built.m.bar ?? 22, len = x.x1 - x.x0, ink = lightness(c) > 0.6 ? '#10161d' : '#ffffff';
       const pad = 8 + (iconD ? bh * 0.8 : 0), room = Math.min(len, x.room ?? len) - pad - 8, nm = names.get(x.id) ?? '', dt = st.names.dates ? l.date : '';
       const both = dt && textWidth(nm, f.name) + 10 + textWidth(dt, f.date) <= room;
-      const tx = x.x0 + pad, base = x.y + st.names.size * 0.36;
+      // (D691) On a timeline a long bar's name goes with the view, as far as the bar reaches.
+      const nw = textWidth(nm, f.name) + (both ? 10 + textWidth(dt, f.date) : 0);
+      const tx = rows && win.stick ? Math.max(x.x0 + pad, Math.min(win.x0 + lead + 8, x.x1 - 8 - nw)) : x.x0 + pad, base = x.y + st.names.size * 0.36;
       return (
         <g key={key} className="sl-stop sl-bar" opacity={dim(x.id) * (moving?.ids.includes(x.id) ? 0.35 : 1)} {...common} data-testid={`sl-stop-${name}`}>
           <title>{`${nm}${l.date ? `, ${l.date}` : ''}`}</title>
@@ -1448,7 +1501,7 @@ export function StoryLine() {
             {fitText(nm, f.name, both ? room - 10 - textWidth(dt, f.date) : room)}{both && <tspan dx={10} style={{ font: f.date, fill: ink, fillOpacity: 0.8 }}>{dt}</tspan>}
           </text>}
           {sel && <rect className="sl-halo" style={{ stroke: selC }} x={x.x0 - 4} y={x.y - bh / 2 - 4} width={len + 8} height={bh + 8} rx={Math.min(5, bh / 2) + 4} />}
-          {x.bar === 'out' && first && st.names.stemShow && <line x1={x.at ?? x.labelX} y1={x.y + x.side * (bh / 2)} x2={x.at ?? x.labelX} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
+          {x.bar === 'out' && stem && <line x1={x.at ?? x.labelX} y1={x.y + x.side * (bh / 2)} x2={x.at ?? x.labelX} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
           {x.bar === 'out' && first && label(x, l, sel, own.nameColor)}
         </g>
       );
@@ -1457,7 +1510,7 @@ export function StoryLine() {
       <g key={key} className="sl-stop" opacity={dim(x.id) * (moving?.ids.includes(x.id) ? 0.35 : 1)} {...common} data-testid={`sl-stop-${name}`}>
         {x.kind === 'folded' && <title>{`${x.within} events inside: zoom in to open it (double-click)`}</title>}
         {/* (D642) A name slid along further than its own width (columns): its tick leads to the name's near corner. */}
-        {first && st.names.stemShow && <line x1={x.at ?? x.labelX} y1={x.y + x.side * mr} x2={Math.max(r.x0 + 4, Math.min(r.x1 - 4, x.at ?? x.labelX))} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
+        {stem && <line x1={x.at ?? x.labelX} y1={x.y + x.side * mr} x2={Math.max(r.x0 + 4, Math.min(r.x1 - 4, x.at ?? x.labelX))} y2={x.side < 0 ? r.y1 : r.y0} stroke={colour(st.names.stemColor)} />}
         {meetMark(x, c, stopSize)}
         {x.kind === 'folded' && <rect x={x.x0 + 3} y={x.y - mr - 3} width={x.x1 - x.x0} height={mr * 2} rx={Math.min(mr, 4)} fill={fillOf(c)} stroke={c} strokeWidth={1.5} opacity={0.6} />}
         {mark(x, c, own.shape, stopSize)}
@@ -1476,35 +1529,80 @@ export function StoryLine() {
     if (gaps.length && g.x - gaps[gaps.length - 1].x < 130) continue;
     gaps.push(g);
   }
+  /** (D623) Sections: a band behind all the lines (every other one paler), a line at each edge where the story goes on. (D642: wrapped, within its row.) */
+  const sectionBands = (y0: number, y1: number) => laid.sections.filter((sc) => visible(sc.x0, sc.x1)).map((sc) => {
+    const sp = spans.get(sc.id), i = laid.sections.indexOf(sc);
+    // (D691) A period keeps its colour, seen (the look's bands are of one colour, every other paler).
+    const deep = sp?.period ? Math.max(0.1, st.sections.opacity) : st.sections.opacity * (i % 2 ? 0.45 : 1);
+    return (
+      <g key={`sec${sc.id}`} className="sl-section-band" pointerEvents="none">
+        {st.sections.bands && <rect x={sc.x0} y={y0} width={sc.x1 - sc.x0} height={y1 - y0} fill={colour(sp?.color ?? st.sections.fill)} fillOpacity={deep} />}
+        {st.sections.edges && !sc.cut0 && <line x1={sc.x0} x2={sc.x0} y1={y0} y2={y1} stroke={colour(st.sections.edgeColor)} />}
+        {st.sections.edges && !sc.cut1 && <line x1={sc.x1} x2={sc.x1} y1={y0} y2={y1} stroke={colour(st.sections.edgeColor)} />}
+      </g>
+    );
+  });
+  const gapEls = () => gaps.filter((g) => visible(g.x, g.x)).map((g) => {
+    // (D636) Down the page its words stand upright, left, over its line.
+    const gy = (!win.stick ? (breaks ? win.y0 : 0) + 14 : Math.max(14, win.y0 + 14 + (down ? 50 : 0))) + laid.top, gx = down ? g.x - 5 : g.x;
+    return (
+      <g key={`gap${g.x}`} className="sl-gap">
+        <line x1={g.x} y1={!win.stick ? (breaks ? win.y0 : 0) : Math.min(0, win.y0)} x2={g.x} y2={!win.stick ? (breaks ? win.y1 : laid.height) : Math.max(laid.height, win.y1)} stroke={colour(st.names.dateColor)} strokeOpacity={0.4} strokeDasharray="3 5" />
+        <text transform={up(gx, gy)} x={gx} y={gy} textAnchor={down ? 'start' : 'middle'} style={{ fill: colour(st.names.dateColor), font: `italic 400 11px ${stack}` }}>{`${Math.round(g.years).toLocaleString('en')} quiet years`}</text>
+      </g>
+    );
+  });
+  /**
+   * (D623) Each section's heading over the lines: on screen it stays in view at the top, and at the left while its band
+   * is in view; cut short (its dates first) where the band is narrow. (D636) Down the page it runs down its strip at the
+   * left, kept in view at the top and left.
+   */
+  const headings = () => laid.sections.filter((sc) => visible(sc.x0, sc.x1)).map((sc) => {
+    const sp = spans.get(sc.id);
+    if (!sp) return null;
+    const avail = Math.max(sc.x1 - sc.x0, sc.room ?? 0) - 20, ls = st.sections.upper ? 0.08 : 0;
+    const nameW = (t: string) => textWidth(t, secFont) * (1 + ls);
+    let head = sp.head, date = sp.date;
+    if (nameW(head) + (date ? 12 + textWidth(date, f.date) : 0) > avail) date = '';
+    if (nameW(head) > avail) head = avail > 30 ? fitText(head, secFont, avail / (1 + ls)) : '';
+    const w = nameW(head) + (date ? 12 + textWidth(date, f.date) : 0);
+    const sh = built.m.sectionHead ?? 26, rowY = 4 + sc.row * sh, shift = !win.stick ? 0 : Math.max(0, win.y0 + (down ? 50 : 0)), hy = rowY + shift + st.sections.titleSize * 0.95 + 4;
+    const hx = Math.max(sc.x0 + 10, Math.min(!win.stick ? Math.max(sc.x0 + 10, breaks ? win.x0 + 10 : sc.x0 + 10) : Math.max(sc.x0 + 10, win.x0 + (rows ? lead + 10 : down ? 10 : 54)), sc.x1 - 10 - w));
+    const halo = rows ? {} : { paintOrder: 'stroke' as const, stroke: bg, strokeWidth: 4, strokeLinejoin: 'round' as const };
+    // (D691) A period: a line in its colour under its name, as at the top of the timeline; a click chooses it.
+    return (<g key={`sh${sc.id}`}>
+      {sp.period && <rect x={sc.x0} y={rowY + shift + sh - 8} width={sc.x1 - sc.x0} height={3} fill={colour(sp.color!)} pointerEvents="none" />}
+      <text className="sl-section-head" {...along(hx, hy, rowY + shift - 4 + sh / 2)} data-testid={`sl-section-${sp.name}`} style={{ font: secFont, fill: colour(st.sections.titleColor), letterSpacing: ls ? `${ls}em` : undefined, ...halo }}
+        onPointerDown={(e) => e.stopPropagation()} onClick={sp.period ? () => choosePeriod(sp.period!) : undefined} onDoubleClick={(e) => { e.stopPropagation(); if (sp.period) store.openPanel('properties'); else void renameSection(sc.id); }} onContextMenu={(e) => sectionMenu(e, sc.id)}>
+        <title>{`${sp.name}${sp.date ? `, ${sp.date}` : ''}: ${sp.period ? 'a period of the timeline; double-click for its page' : 'double-click to rename'}, right-click for more`}</title>
+        {head}{date && <tspan dx={12} style={{ font: f.date, fill: colour(st.names.dateColor), letterSpacing: 'normal' }}>{date}</tspan>}
+      </text>
+    </g>);
+  });
+  /** (D691) What a timeline has besides its events: its rows, the years over them, their names. */
+  const rowsLook = (): RowsLook => {
+    const cal = calendarNow(), ink = colour(st.names.color), yearFont = `600 11px ${f.stack}`, [a, b] = win.stick ? [win.x0 + lead, win.x1] : [0, laid.width];
+    // (Scrolled past where a row takes another name: that name.)
+    const heads = new Map(built.heads);
+    if (win.stick) for (const l of laid.lines) { const now = (info.get(l.id)?.renames ?? []).filter((r) => laid.xOf(r.t) <= a).pop(); if (now && heads.has(l.id)) heads.set(l.id, wrapText(now.name, built.headFont, HEAD_WIDE, 3)); }
+    return {
+      laid, heads, column: built.column, tools: TOOLS / z, bg, ink, dateInk: colour(st.names.dateColor), font: built.headFont, yearFont, colourOf: lineColour,
+      years: rowYears(laid, a, b, { marks: (t0, t1, k) => ticks(t0, t1, chooseUnit(1 / k), cal), yearOf: yearText, room: (w) => textWidth(w, yearFont) + 14, quiet: st.canvas.gaps ? (n) => [`${n.toLocaleString('en')} quiet years`, `${n.toLocaleString('en')} years`, '\u2026'] : null }),
+    };
+  };
   /** (D636) The story line drawn: the part `w` of the layout (the view, or one row of it). */
-  const sceneFor = (w: typeof win) => { win = w; const cut = w.layer !== 'whole', whole = w.layer !== 'cut'; return (
+  const sceneFor = (w: typeof win) => {
+    win = w;
+    const cut = w.layer !== 'whole', whole = w.layer !== 'cut', look = rows ? rowsLook() : null;
+    // (D691) On a timeline what is placed over its years or its rows' names stays over them; the rest goes beneath them.
+    const placedHere = items.filter((i) => !(i.kind === 'picture' && i.reference)), onTop = look ? placedHere.filter((i) => { const b = i.kind === 'link' ? null : boxOf(i); return !!b && (b.y0 < laid.top || b.x0 < 0); }) : [];
+    return (
     <>
       {whole && showRefs && items.filter((i) => i.kind === 'picture' && i.reference).map(drawItem)}
-      {/* (D623) Sections: a band behind all the lines (every other one paler), a line at each edge where the story goes on. */}
-      {cut && laid.sections.filter((sc) => visible(sc.x0, sc.x1)).map((sc) => {
-        const sp = spans.get(sc.id), i = laid.sections.indexOf(sc);
-        // (D642) Wrapped: within its row.
-        const y0 = !win.stick ? (breaks ? win.y0 : 0) : Math.min(0, win.y0), y1 = !win.stick ? (breaks ? win.y1 : laid.height) : Math.max(laid.height, win.y1);
-        // (D691) A period keeps its colour, seen (the look's bands are of one colour, every other paler).
-        const deep = sp?.period ? Math.max(0.1, st.sections.opacity) : st.sections.opacity * (i % 2 ? 0.45 : 1);
-        return (
-          <g key={`sec${sc.id}`} className="sl-section-band" pointerEvents="none">
-            {st.sections.bands && <rect x={sc.x0} y={y0} width={sc.x1 - sc.x0} height={y1 - y0} fill={colour(sp?.color ?? st.sections.fill)} fillOpacity={deep} />}
-            {st.sections.edges && !sc.cut0 && <line x1={sc.x0} x2={sc.x0} y1={y0} y2={y1} stroke={colour(st.sections.edgeColor)} />}
-            {st.sections.edges && !sc.cut1 && <line x1={sc.x1} x2={sc.x1} y1={y0} y2={y1} stroke={colour(st.sections.edgeColor)} />}
-          </g>
-        );
-      })}
-      {cut && st.canvas.gaps && gaps.filter((g) => visible(g.x, g.x)).map((g) => {
-        // (D636) Down the page its words stand upright, left, over its line.
-        const gy = (!win.stick ? (breaks ? win.y0 : 0) + 14 : Math.max(14, win.y0 + 14 + (down ? 50 : 0))) + laid.top, gx = down ? g.x - 5 : g.x;
-        return (
-          <g key={`gap${g.x}`} className="sl-gap">
-            <line x1={g.x} y1={!win.stick ? (breaks ? win.y0 : 0) : Math.min(0, win.y0)} x2={g.x} y2={!win.stick ? (breaks ? win.y1 : laid.height) : Math.max(laid.height, win.y1)} stroke={colour(st.names.dateColor)} strokeOpacity={0.4} strokeDasharray="3 5" />
-            <text transform={up(gx, gy)} x={gx} y={gy} textAnchor={down ? 'start' : 'middle'} style={{ fill: colour(st.names.dateColor), font: `italic 400 11px ${stack}` }}>{`${Math.round(g.years).toLocaleString('en')} quiet years`}</text>
-          </g>
-        );
-      })}
+      {look && <RowsGround look={look} win={win} />}
+      {cut && sectionBands(!win.stick ? (breaks ? win.y0 : 0) : Math.min(0, win.y0), !win.stick ? (breaks ? win.y1 : laid.height) : rows ? laid.height : Math.max(laid.height, win.y1))}
+      {look && <YearLines look={look} win={win} />}
+      {cut && !look && st.canvas.gaps && gapEls()}
       {/* (D523, storyline-34) The date line behind names, notes and words; its mark at the top stays in front. */}
       {cut && st.canvas.playhead && !exp && <line className="sl-playhead" x1={px} y1={win.y0} x2={px} y2={win.y1} />}
       {cut && laid.grounds.filter((g) => visible(g.x0, g.x1)).map((g) => {
@@ -1539,7 +1637,7 @@ export function StoryLine() {
       {cut && laid.lines.filter((l) => l.gaps?.length).map((l) => {
         const w = settings.lineLooks[l.id]?.width ?? st.lines.width, c = lineColour(l.id);
         return <g key={`gap${l.id}`} pointerEvents="none" data-testid="sl-line-gap">{l.gaps!.map(([a, b]) => (
-          <g key={a}><line x1={a} x2={b} y1={l.y} y2={l.y} stroke={bg} strokeWidth={w + 2} /><line x1={a} x2={b} y1={l.y} y2={l.y} stroke={c} strokeWidth={Math.max(1.5, w / 2)} strokeDasharray={`${Math.max(4, w * 1.5)} ${Math.max(4, w * 1.5)}`} opacity={0.7} /></g>))}</g>;
+          <g key={a}><line x1={a} x2={b} y1={l.at ?? l.y} y2={l.at ?? l.y} stroke={bg} strokeWidth={w + 2} /><line x1={a} x2={b} y1={l.at ?? l.y} y2={l.at ?? l.y} stroke={c} strokeWidth={Math.max(1.5, w / 2)} strokeDasharray={`${Math.max(4, w * 1.5)} ${Math.max(4, w * 1.5)}`} opacity={0.7} /></g>))}</g>;
       })}
       {cut && st.lines.ends !== 'none' && laid.lines.map((l) => {
         const c = lineColour(l.id), w = settings.lineLooks[l.id]?.width ?? st.lines.width;
@@ -1553,36 +1651,12 @@ export function StoryLine() {
       {/* (D505, storyline-5) On screen a line's name stays in view at the left; in the saved picture, at the line's start. */}
       {cut && laid.bridges.filter((b) => visible(b.x, b.x)).map((b) => <rect key={`b${b.id}`} className="sl-bridge" x={b.x - 9} y={b.y0 - 9} width={18} height={b.y1 - b.y0 + 18} rx={9} fill={colour(st.names.color)} fillOpacity={0.06} stroke={colour(st.names.color)} strokeOpacity={0.35} />)}
       {whole && stopElsFor()}
-      {/* (D623) Each section's heading over the lines: on screen it stays in view at the top, and at the left while its
-          band is in view; cut short (its dates first) where the band is narrow. (D636) Down the page it runs down its
-          strip at the left, kept in view at the top and left. */}
-      {cut && laid.sections.filter((sc) => visible(sc.x0, sc.x1)).map((sc) => {
-        const sp = spans.get(sc.id);
-        if (!sp) return null;
-        const avail = sc.x1 - sc.x0 - 20, ls = st.sections.upper ? 0.08 : 0;
-        const nameW = (t: string) => textWidth(t, secFont) * (1 + ls);
-        let head = sp.head, date = sp.date;
-        if (nameW(head) + (date ? 12 + textWidth(date, f.date) : 0) > avail) date = '';
-        if (nameW(head) > avail) head = avail > 30 ? fitText(head, secFont, avail / (1 + ls)) : '';
-        const w = nameW(head) + (date ? 12 + textWidth(date, f.date) : 0);
-        const sh = built.m.sectionHead ?? 26, rowY = 4 + sc.row * sh, shift = !win.stick ? 0 : Math.max(0, win.y0 + (down ? 50 : 0)), hy = rowY + shift + st.sections.titleSize * 0.95 + 4;
-        const hx = Math.max(sc.x0 + 10, Math.min(!win.stick ? Math.max(sc.x0 + 10, breaks ? win.x0 + 10 : sc.x0 + 10) : Math.max(sc.x0 + 10, win.x0 + (down ? 10 : 54)), sc.x1 - 10 - w));
-        const halo = { paintOrder: 'stroke' as const, stroke: bg, strokeWidth: 4, strokeLinejoin: 'round' as const };
-        // (D691) A period: a line in its colour under its name, as at the top of the timeline; a click chooses it.
-        return (<g key={`sh${sc.id}`}>
-          {sp.period && <rect x={sc.x0} y={rowY + shift + sh - 8} width={sc.x1 - sc.x0} height={3} fill={colour(sp.color!)} pointerEvents="none" />}
-          <text className="sl-section-head" {...along(hx, hy, rowY + shift - 4 + sh / 2)} data-testid={`sl-section-${sp.name}`} style={{ font: secFont, fill: colour(st.sections.titleColor), letterSpacing: ls ? `${ls}em` : undefined, ...halo }}
-            onPointerDown={(e) => e.stopPropagation()} onClick={sp.period ? () => choosePeriod(sp.period!) : undefined} onDoubleClick={(e) => { e.stopPropagation(); if (sp.period) store.openPanel('properties'); else void renameSection(sc.id); }} onContextMenu={(e) => sectionMenu(e, sc.id)}>
-            <title>{`${sp.name}${sp.date ? `, ${sp.date}` : ''}: ${sp.period ? 'a period of the timeline; double-click for its page' : 'double-click to rename'}, right-click for more`}</title>
-            {head}{date && <tspan dx={12} style={{ font: f.date, fill: colour(st.names.dateColor), letterSpacing: 'normal' }}>{date}</tspan>}
-          </text>
-        </g>);
-      })}
+      {cut && !look && headings()}
       {/* (D577, storyline-40) A line's name before its start; scrolled past it, pinned just above its line right of the
           tool strip (with a halo, so the line does not strike it through), and only while that line is in view.
           (D636) Down the page: over its start, upright; scrolled past, pinned at the top beside its line. Wrapped:
           before each row (drawn with the row), the marks of renames here. */}
-      {cut && st.layout.lineNames && laid.lines.map((l) => {
+      {cut && !look && st.layout.lineNames && laid.lines.map((l) => {
         const li = info.get(l.id);
         let name = li?.name;
         if (!name) return null;
@@ -1611,7 +1685,20 @@ export function StoryLine() {
         const px0 = down ? win.x0 + 18 : left + 6, py0 = down ? l.y + 8 : l.y - 8;
         return <g key={`n${l.id}`}>{marks}<text key={`n${l.id}`} transform={up(px0, py0)} x={px0} y={py0} textAnchor="start" className="sl-line-pinned" style={{ font, fill: lineColour(l.id), ...halo }} data-testid={`sl-line-name-${name}`}>{name}</text></g>;
       })}
-      {whole && items.filter((i) => !(i.kind === 'picture' && i.reference)).map(drawItem)}
+      {/* (D691) A timeline's rows named anew along their lines (a country renamed). */}
+      {look && laid.lines.map((l) => (info.get(l.id)?.renames ?? []).map((r) => ({ ...r, x: laid.xOf(r.t) })).filter((r) => r.x > l.x0 && r.x < l.x1 && visible(r.x, r.x + 120)).map((r) => (
+        <g key={`rn${l.id}${r.t}`} className="sl-rename" pointerEvents="none" data-testid="sl-rename">
+          <line x1={r.x} x2={r.x} y1={l.at! - 4} y2={l.at! + 12} stroke={lineColour(l.id)} strokeWidth={2} />
+          <text x={r.x + 5} y={l.at! + 14} style={{ font: `italic 600 11px ${stack}`, fill: look.ink }}>{r.name}</text>
+        </g>)))}
+      {whole && placedHere.filter((i) => !onTop.includes(i)).map(drawItem)}
+      {look && <>
+        <YearsOver look={look} win={win} bands={sectionBands(yearsTop(win), yearsTop(win) + laid.years!.y)} />
+        {headings()}
+        {st.canvas.playhead && !exp && px >= win.x0 + lead - 6 && <><line className="sl-playhead" x1={px} y1={yearsTop(win) + laid.years!.y} x2={px} y2={yearsTop(win) + laid.top} /><path className="sl-playhead-top" d={`M${px - 6},${yearsTop(win) + laid.years!.y} h12 l-6,8 Z`} /></>}
+        <RowNames look={look} win={win} chosen={chosenItem?.startsWith('line:') ? chosenItem.slice(5) : null} chosenInk={selC} onPress={exp ? undefined : (line, e) => { if (tool === 'select' && e.button === 0) { e.stopPropagation(); chooseItem(`line:${line}`); } }} />
+        {onTop.map(drawItem)}
+      </>}
       {cut && !exp && (() => {
         // (D568) A thing pinned, chosen: a faint line to the stop of its event.
         const it = items.find((i) => i.id === chosenItem);
@@ -1629,7 +1716,8 @@ export function StoryLine() {
         return (
           <g className="sl-drop" pointerEvents="none" data-testid="sl-drop">
             {g && <rect x={g.x0 - 3} y={g.y0 - 3} width={g.x1 - g.x0 + 6} height={g.y1 - g.y0 + 6} rx={st.grounds.radius + 3} fill="none" stroke={c} strokeWidth={2} strokeDasharray="6 4" />}
-            {ln && <line x1={ln.x0} x2={ln.x1} y1={ln.y} y2={ln.y} stroke={c} strokeWidth={st.lines.width + 8} strokeOpacity={0.25} strokeLinecap="round" />}
+            {ln && rows && <rect x={win.x0} y={ln.top + 1} width={win.x1 - win.x0} height={ln.bottom - ln.top - 2} fill={c} fillOpacity={0.12} stroke={c} strokeOpacity={0.7} />}
+            {ln && !rows && <line x1={ln.x0} x2={ln.x1} y1={ln.y} y2={ln.y} stroke={c} strokeWidth={st.lines.width + 8} strokeOpacity={0.25} strokeLinecap="round" />}
             <line x1={moving.x} x2={moving.x} y1={win.y0} y2={win.y1} stroke={c} strokeWidth={1} strokeDasharray="3 4" strokeOpacity={0.8} />
             <circle cx={moving.x} cy={moving.y} r={r} fill={c} fillOpacity={0.35} stroke={c} strokeWidth={2} />
           </g>
@@ -1641,7 +1729,7 @@ export function StoryLine() {
         {guides.ys.map((y) => <line key={`gy${y}`} x1={win.x0} x2={win.x1} y1={y} y2={y} />)}
       </g>}
       {cut && box && <rect className="sl-box" x={Math.min(box.x0, box.x1) + ox} y={Math.min(box.y0, box.y1) + oy} width={Math.abs(box.x1 - box.x0)} height={Math.abs(box.y1 - box.y0)} />}
-      {cut && st.canvas.playhead && !exp && <path className="sl-playhead-top" d={`M${px - 6},${win.y0} L${px + 6},${win.y0} L${px},${win.y0 + 8} Z`} />}
+      {cut && !look && st.canvas.playhead && !exp && <path className="sl-playhead-top" d={`M${px - 6},${win.y0} L${px + 6},${win.y0} L${px},${win.y0 + 8} Z`} />}
     </>
   ); };
   /** (D636) Wrapped: each line's name before each row, as it is named there. */
@@ -1661,7 +1749,7 @@ export function StoryLine() {
   };
   /** (D636) Everything drawn: the view's part of the story line, or, wrapped, each row (in view) under the last, cut at its ends. */
   const drawing = (pre: string) => {
-    if (!breaks) return sceneFor({ x0: ox, x1: ox + vw, y0: oy, y1: oy + vh, stick: !exp });
+    if (!breaks) return sceneFor({ x0: ox, x1: ox + vw, y0: oy, y1: oy + vh, stick: !exp || (rows && exportAsk.current?.part === 'view') });
     const out: React.ReactNode[] = [];
     for (let k = 0; k < turn.rows; k++) {
       const a = breaks[k], b = breaks[k + 1];
@@ -1718,7 +1806,7 @@ export function StoryLine() {
         if (under) { e.stopPropagation(); openWords(under); return; }
         if (tool !== 'select') return; const p = local(e); store.setTime(dayOf(laid.tOf(p.x + ox)));
         // (D520, storyline-71) Beside a group's line: that group already ticked in New event.
-        const near = settings.lines !== 'one' ? laid.lines.reduce<{ id: string; d: number } | null>((m, l) => { const d = Math.abs(l.y - (p.y + oy)); return d < 40 && (!m || d < m.d) ? { id: l.id, d } : m; }, null) : null;
+        const near = rows ? rowUnder(p.y + oy) : settings.lines !== 'one' ? laid.lines.reduce<{ id: string; d: number } | null>((m, l) => { const d = Math.abs(l.y - (p.y + oy)); return d < 40 && (!m || d < m.d) ? { id: l.id, d } : m; }, null) : null;
         if (near && near.id !== cmd.UNGROUPED && settings.lines === 'groups' && world.get('event_group', near.id)) store.newEventGroup = near.id;
         // (D629) Beside one who takes part's line: they are already ticked in New event.
         if (near && (settings.lines === 'takesPart' || settings.lines === 'countries' || settings.lines === 'characters')) store.newEventTakesPart = built.parts.get(near.id) ?? null;

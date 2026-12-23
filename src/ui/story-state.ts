@@ -22,8 +22,9 @@ export function storyNow(world: World): StorySettings {
 
 /** The look: its theme with its own changes over it. */
 export function styleOf(s: StorySettings): StoryStyle {
-  const theme = THEMES.find((t) => t.id === s.theme) ?? THEMES[0];
-  return mergeStyle(theme.style, s.style);
+  const theme = THEMES.find((t) => t.id === s.theme) ?? THEMES[0], st = mergeStyle(theme.style, s.style);
+  // (D691) A timeline's shape is its rows, whatever shape its story line has.
+  return s.kind === 'timeline' ? { ...st, layout: { ...st.layout, form: 'rows' } } : st;
 }
 
 /** A change saved (one undo step). With no story line yet, the first is made. */

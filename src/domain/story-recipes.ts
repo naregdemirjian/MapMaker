@@ -31,6 +31,10 @@ export const RECIPES: Recipe[] = [
     answers: { lines: 'One story', ruler: 'By time, gaps squeezed, across', sections: 'Ages (the periods, or the calendar\'s eras)', look: 'Callouts: stems, quotes, pictures' },
     after: (c) => (c.eras.length || c.periods !== undefined ? null : 'No periods yet, and this map\'s calendar has no eras: add the ages under Sections.'),
     make: (c) => base({ theme: 'parchment', ruler: 'squeezed', style: { cards: { show: 'pictures', lines: 3 } }, sections: c.periods !== undefined ? [{ id: newId('sec'), name: '', row: c.periods }] : sectionsFromEras([], c.eras) }) },
+  // (D691) The other kind of chart: a timeline to print, the user's own periods over it.
+  { id: 'timeline', name: 'Timeline', like: 'a timeline to print',
+    answers: { lines: 'A row for each chapter', ruler: 'By time, across', sections: 'The periods', look: 'Rows: lasting events as bars, the rest marks; every name' },
+    make: (c) => base({ kind: 'timeline', theme: 'paper', lines: 'groups', ruler: 'time', sections: c.periods !== undefined ? [{ id: newId('sec'), name: '', row: c.periods }] : [] }) },
   { id: 'metro', name: 'Metro map', like: 'like the hobbit trail',
     answers: { lines: 'A line for each chapter; meet', ruler: 'Even, across, wrapped onto rows', sections: 'None', look: 'Metro: thick lines, round stations' },
     make: () => base({ theme: 'metro', lines: 'groups', meet: true, wrap: true }) },
