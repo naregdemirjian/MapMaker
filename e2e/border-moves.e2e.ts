@@ -20,7 +20,8 @@
 //                    (D9006) that a step keeps its run's pace ('pace'), or that a fast film is drawn in its steady flow,
 //                    a little behind the dates ('behind'); or (D9008) that a recorded change too short to be seen in a
 //                    film that moves every change is given the film's time ('quick'). Any other scenario drawn otherwise
-//                    fails. With --keep: kept anew.
+//                    fails. With --keep: kept anew. (D9013: kept anew by name for the 89 scenarios in which land is taken
+//                    from across the sea, or with no border on its taker's land: the landing's straight front.)
 //   ... --full       (D9008) with "Each change arrives before the next one sets off" switched off, for the map and for
 //                    every film: rule 3 is then not asked for (each takes its full time, the next one waits at the
 //                    border); all the others are, "at rest" when the picture has nothing under way. Its own kept score
