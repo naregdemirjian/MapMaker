@@ -13,7 +13,7 @@ import { eventFacts } from '../../domain/event-table.ts';
 import { period, periods } from '../../domain/periods.ts';
 import { typeColor } from '../../domain/event-types.ts';
 import { chapterProgress, drawnTest } from '../../domain/status.ts';
-import { calendarNow } from '../calendar-now.ts';
+import { calendarNow, calendarSaid } from '../calendar-now.ts';
 import { chapterNow, eventFilterSet, filterKey, fitYears } from '../chapter.ts';
 import { newChapterAsked } from '../chapter-acts.ts';
 import { eventMenu, openHere, openMenu } from '../components/ContextMenu.tsx';
@@ -243,7 +243,7 @@ function Page({ w: W, h: H, aside, head }: { w: number; h: number; aside: number
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v, rowsH, dpr, s.fontsLoaded]);
   // (The date viewed, on its plate over the years: a year's name it would cut is left out.)
-  const nowYear = toApproxYear(s.time), flag = flagAt(x(nowYear), w, cal.format(s.time, 'day'));
+  const nowYear = toApproxYear(s.time), flag = flagAt(x(nowYear), w, calendarSaid(world.get('map_space', s.spaceId)).format(s.time, 'day'));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { const g = ready(ruler.current, yearsH); if (g) paintYears(g, w, yearsH, start, end, [flag]); }, [w, yearsH, start, end, dpr, evKey, s.fontsLoaded, flag.a, flag.b]);
   const pointed = useRef<{ id: string; ch: string } | null>(null), paint = () => { const g = ready(live.current, rowsH); if (g) paintHeld(g, now.current, moving, plan ? null : pointed.current); };
