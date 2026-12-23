@@ -7923,6 +7923,8 @@ try {
     await page.evaluate((n) => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'entity', id: s.world.all('entity').find((e: any) => e.name === n).id }, multi: null }); }, A); // (no Properties on the Looks page, D533)
     await page.getByTestId('country-label-uppercase').uncheck();
     await h.saved();
+    // (The Looks page goes to the country chosen: both in view again.)
+    await page.evaluate(([a, b]) => (window as any).__mapmaker.store.setCamera({ lon: (a[0] + b[0]) / 2, lat: (a[1] + b[1]) / 2, zoom: 1.2, rotation: 0, projection: 'equirectangular' }), [P.a, P.b]);
     const mixed = JSON.stringify([A, B.toUpperCase()]);
     for (let i = 0; i < 30 && (await labels()) !== mixed; i++) await page.waitForTimeout(100);
     assert.equal(await labels(), mixed, 'its own setting wins; the other keeps the group\'s');
@@ -8806,7 +8808,10 @@ try {
     await diary.getByText('Today', { exact: true }).waitFor(); await line.waitFor();
     await h.screenshot('diary');
     await diary.getByTestId('diary-kind-l').click(); await line.waitFor({ state: 'detached' });
-    await diary.getByTestId('diary-kind-e').click(); await line.click();
+    // (Among events alone, those made one after another are one line, "Made 3 events": the names past the first few at a click.)
+    await diary.getByTestId('diary-kind-e').click(); await diary.getByTestId('diary-line').first().waitFor({ state: 'attached' }).catch(() => undefined);
+    if (await diary.getByTestId('diary-made-more').count()) await diary.getByTestId('diary-made-more').first().click();
+    await diary.locator('.diary-line, .diary-line button.link', { hasText: 'A diary is kept' }).last().click();
     await diary.waitFor({ state: 'detached' });
     assert.deepEqual(await page.evaluate(() => (window as any).__mapmaker.store.selection), { kind: 'event', id });
     await page.evaluate((id) => { const m = (window as any).__mapmaker; m.store.execute((w: any) => m.bench.commands.deleteEvents(w, [id])); m.store.set({ selection: null }); return m.store.flush(); }, id);
@@ -10711,7 +10716,8 @@ try {
     await page.getByTestId('dock-tab-countries').click();
     const all = await rows('entity').count();
     await page.getByTestId('list-filter-countries').fill('testa KING');
-    assert.deepEqual(await rows('entity').allTextContents().then((t) => t.map((x) => x.trim())), [A]);
+    // (By their names: a row says how much land it holds as well, D675.)
+    assert.deepEqual(await rows('entity').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.replace('entity-row-', ''))), [A]);
     await h.screenshot('list-filter');
     await page.getByTestId('list-filter-countries').press('Escape');
     assert.equal(await rows('entity').count(), all);
