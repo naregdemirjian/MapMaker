@@ -2,7 +2,7 @@
 // under its mark; where a picture taken from one side lies in another view (so that the last picture follows the map until
 // the next is there); how much of the galaxy a view shows; and the one exposure of a galaxy, by the height it is seen from.
 import { ownFrame, type SpaceView } from './space-view.ts';
-import { type Eye6, type V3 } from './galaxy6-photo.ts';
+import { FAR_OFF, type Eye6, type V3 } from './galaxy6-photo.ts';
 import { armsLight, curveOf, DEVELOP, heldShare } from './galaxy6-photo-tone.ts';
 import { EXT, RADIUS } from './galaxy6-settings.ts';
 
@@ -18,10 +18,12 @@ export function eyeOf(view: SpaceView, k: number, ly: number): { eye: Eye6; at: 
   const target = view.target.map((v) => v / ly) as unknown as V3, chart = !view.eye;
   const distance = chart ? CHART_FAR * RADIUS : Math.hypot(...view.eye!.map((v, i) => v - view.target[i])) / ly, focal = chart ? view.scale * k * ly * distance : view.focal! * k;
   const cx = (o.x + o.w / 2) * k, cy = (o.y + o.h / 2) * k, width = Math.round(2 * Math.max(cx, w - cx)), height = Math.round(2 * Math.max(cy, h - cy));
-  return { eye: { right, up, forward: view.forward, target, distance, focal, width, height }, at: [width / 2 - cx, height / 2 - (h - cy)], w, h };
+  // (from a chart's distance the sky would be a single point: it is seen as from any map of a galaxy)
+  const sky = chart ? { sky: (view.scale * k * ly * FAR_OFF * RADIUS) / 2 ** view.camera.zoom } : {};
+  return { eye: { right, up, forward: view.forward, target, distance, focal, width, height, ...sky }, at: [width / 2 - cx, height / 2 - (h - cy)], w, h };
 }
 /** The same view in more or fewer pixels. */
-export const eyeAt = (e: Eye6, f: number): Eye6 => ({ ...e, width: Math.max(1, Math.ceil(e.width * f)), height: Math.max(1, Math.ceil(e.height * f)), focal: e.focal * f });
+export const eyeAt = (e: Eye6, f: number): Eye6 => ({ ...e, width: Math.max(1, Math.ceil(e.width * f)), height: Math.max(1, Math.ceil(e.height * f)), focal: e.focal * f, ...(e.sky ? { sky: e.sky * f } : {}) });
 /** The same view, its middle moved by parts of a pixel. */
 export function eyeMoved(e: Eye6, x: number, y: number): Eye6 { const p = e.distance / e.focal; return { ...e, target: e.target.map((v, i) => v + p * (x * e.right[i] + y * e.up[i])) as unknown as V3 }; }
 export const eyeKey = (e: Eye6): string => [e.width, e.height, e.focal, e.distance, ...e.right, ...e.up, ...e.target].join(',');

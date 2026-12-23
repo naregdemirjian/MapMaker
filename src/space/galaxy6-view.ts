@@ -45,6 +45,8 @@ const MOST_PIXELS = 4.2e6, MAKE_MOVING = 8;
 const BLURS = 8;
 /** A view at rest whose galaxy or picture is being made is drawn again only so often (ms): the work goes on between the frames (the engine's pumps, which wait at most 300 ms for a frame). */
 const LATER_MS = 120;
+/** Not asked for a frame for so long (ms), it lets go of what is soon made again (half of what it holds on the card). */
+const AWAY_MS = 60e3;
 /** Where the samples of a picture at rest are taken: the first in the middle of a pixel, three round it. */
 const SAMPLES = [[0, 0], [0.33, 0], [-0.165, 0.286], [-0.165, -0.286]] as const;
 
@@ -133,7 +135,7 @@ class Galaxy6 {
   whole = false; error: unknown = null;
   readonly times: Record<string, number> = {};
   private card: Card6; private soft: boolean; private stop = new AbortController(); private t0 = performance.now();
-  private left: Array<{ fine: Fine6; name: 'draft' | 'whole'; ground: Promise<Kept6>; have: Kept6 | null; known?: Born6 }> = [];
+  private left: Array<{ fine: Fine6; name: 'draft' | 'whole'; ground: Promise<Kept6>; have: Kept6 | null; failed?: unknown; known?: Born6 }> = [];
   private making: Making6 | null = null; private ready: { r: Ready6; jobs: PhotoJob[]; at: { n: number } } | null = null;
   constructor(card: Card6, key: string, plan: Plan6, fine: { draft: Fine6; whole: Fine6 }, soft: boolean) {
     this.card = card; this.key = key; this.soft = soft;
@@ -145,25 +147,36 @@ class Galaxy6 {
     // (a galaxy whose finished one was made before starts its draft from the same foundation and the same clusters)
     const whole = ask(fine.whole.ground, kept.ground, (g) => { kept.ground = g; }), draft = kept.ground ? whole : fine.draft.ground === fine.whole.ground ? whole : ask(fine.draft.ground, kept.draftGround, (g) => { kept.draftGround = g; });
     for (const [name, f, ground, known] of [['draft', fine.draft, draft, kept.births ?? kept.draftBirths], ['whole', fine.whole, whole, kept.births]] as const) {
-      const one = { fine: f, name, ground, have: null as Kept6 | null, known }; this.left.push(one);
-      ground.then((g) => { one.have = g; this.times[`${name}Ground`] ??= Math.round(performance.now() - this.t0); }, (e: unknown) => { if (!this.stop.signal.aborted) this.error = e; });
+      const one: Galaxy6['left'][number] = { fine: f, name, ground, have: null, known }; this.left.push(one);
+      ground.then((g) => { one.have = g; this.times[`${name}Ground`] ??= Math.round(performance.now() - this.t0); }, (e: unknown) => { one.failed = e; });
     }
   }
+  /** Whether one is half made on the card. */
+  get busy(): boolean { return !!this.making || !!this.ready; }
   /** How far it is: 0 to 1 the draft, to 2 the finished one. */
   get done(): number { const j = this.left[0]; return !j ? 2 : (j.name === 'draft' ? 0 : 1) + 0.97 * (this.ready ? 1 : this.making?.done ?? 0); }
   /** Goes on with the making for so long: what was sent to the card. */
   work(ms: number, unit: (k: Kind6) => number): Parts6 {
+    try { return this.make(ms, unit); } catch (e) {
+      // (the finished one cannot be made here: the draft stays)
+      if (!this.now || this.card.gl.isContextLost()) throw e;
+      console.error('A galaxy of look 6 stays a draft:', e); this.making?.dispose(); if (this.ready) this.ready.r.free(); this.making = null; this.ready = null; this.left = []; this.whole = true; return [];
+    }
+  }
+  private make(ms: number, unit: (k: Kind6) => number): Parts6 {
     const j = this.left[0], parts: Parts6 = [];
+    if (j?.failed && !this.next) throw j.failed;
     if (!j || this.next || this.error || !j.have) return parts;
     if (!this.making) {
       const { s, ly } = this.plan;
       this.making = new Making6(this.card, s, j.have, { ...birthsWork(s, j.ground, this.stop.signal), ...(j.known ? { known: j.known } : {}) }, { ly, pc: (1000 * s.unit * RADIUS) / (0.46 * FIRST_HIGH), lifted: false, fine: j.fine });
+      this.card.check();
     }
     if (!this.making.made) parts.push(...this.making.paint(ms, unit));
     if (!this.making.made) return parts;
     if (!this.ready) {
       const r = new Ready6(this.card, this.making, this.plan.s, j.fine, this.soft); this.ready = { r, jobs: r.jobs(), at: { n: 0 } };
-      this.times[`${j.name}Made`] = Math.round(performance.now() - this.t0);
+      this.times[`${j.name}Made`] = Math.round(performance.now() - this.t0); this.card.check();
       if (!this.card.gl.isContextLost() && saved?.key === this.key) { if (j.name === 'whole') { saved.births = this.making.made.births; saved.draftBirths = saved.draftGround = undefined; } else saved.draftBirths ??= this.making.made.births; }
     }
     const spent = parts.reduce((a, p) => a + p.est, 0), q = this.ready; if (spent < 0.8 * ms) parts.push(...doJobs(q.jobs, q.at, ms - spent, unit));
@@ -174,6 +187,8 @@ class Galaxy6 {
     }
     return parts;
   }
+  /** What is half made is let go of, to be begun again (its foundation and clusters are kept); and what is soon made again. */
+  rest(): void { this.making?.dispose(); if (this.ready) this.ready.r.free(); this.making = null; this.ready = null; this.now?.rest(); }
   /** The finished galaxy in the draft's place. */
   finish(): void { if (this.next) { this.now?.free(); this.now = this.next; this.next = null; } }
   free(): void { this.stop.abort(); this.making?.dispose(); if (this.ready) this.ready.r.free(); this.now?.free(); this.next?.free(); this.now = this.next = null; this.making = null; this.ready = null; this.left = []; }
@@ -211,7 +226,7 @@ export class View6 {
   private is: Shown6 | null = null; private was: Shown6 | null = null; private spare: Pic | null = null; private since = 0; private lasts = 0;
   private job: Job6 | null = null; private wish: Wish6 | null = null; private changed = 0; private quick: Quick6 = QUICK[QUICK.length - 1];
   /** How far the far sky slides in a 60th of a second (pixels), lately; when it was last looked at. */
-  private slides = 0; private looked = 0;
+  private slides = 0; private looked = 0; private away: ReturnType<typeof setTimeout> | undefined;
   constructor(card: Card6, canvas: OffscreenCanvas, host: Host6, soft: boolean) {
     this.card = card; this.canvas = canvas; this.host = host; this.soft = soft;
     // (every program begun at once, while the processor lays the foundation)
@@ -232,6 +247,7 @@ export class View6 {
    * has the card (D909): nothing is made, the last picture stays.
    */
   view(key: string, plan: () => Plan6, fine: On6, look: Look6, view: SpaceView, k: number, alpha: boolean, now: number, held = false): { canvas: OffscreenCanvas; samples: number; done: boolean } | null {
+    clearTimeout(this.away); this.away = setTimeout(() => { if (!this.card.gl.isContextLost()) this.rest(); }, AWAY_MS);
     let g = this.galaxy;
     if (!g || g.key !== key) { if (held) return null; this.drop(); g = this.galaxy = new Galaxy6(this.card, key, plan(), fine, this.soft); }
     if (g.error) { if (this.is) this.dropPictures(); return null; }
@@ -293,7 +309,7 @@ export class View6 {
 
   private frame(w: number, h: number): Frame6 {
     let f = this.frames.find((x) => x.w === w && x.h === h);
-    if (!f) { for (const old of this.frames.splice(1)) old.free(); f = new Frame6(this.card, w, h); }
+    if (!f) { for (const old of this.frames.splice(1)) old.free(); f = new Frame6(this.card, w, h); this.card.check(); }
     this.frames = [f, ...this.frames.filter((x) => x !== f)];
     return f;
   }
@@ -403,14 +419,14 @@ export class View6 {
   /** Lets go of the galaxy and its last pictures. */
   private drop(): void { this.dropPictures(); this.galaxy?.free(); this.galaxy = null; }
   private dropPictures(): void { this.job = null; this.card.free(this.is?.pic, this.was?.pic, this.spare); this.is = this.was = this.spare = null; this.lasts = 0; for (const f of this.frames) f.holds = ''; }
-  /** Lets go of all but the made galaxy and the picture shown: the studio, or a final picture, wants the card. */
+  /** Lets go of all but the made galaxy and the picture shown: the studio, or a final picture, wants the card, or the map is no longer looked at. */
   rest(): void {
-    if (!this.frames.length) return;
+    if (!this.frames.length && !this.galaxy?.busy) return;
     this.job = null; this.letWas(); this.lasts = 0; this.card.free(this.spare); this.spare = null; for (const f of this.frames.splice(0)) f.free();
-    this.galaxy?.now?.rest(); this.leave();
+    this.galaxy?.rest(); this.leave();
   }
   /** Lets go of all it holds on the card (another look's galaxy is drawn now). */
-  clear(): void { if (!this.galaxy && !this.frames.length) return; this.drop(); for (const f of this.frames.splice(0)) f.free(); }
+  clear(): void { clearTimeout(this.away); if (!this.galaxy && !this.frames.length) return; this.drop(); for (const f of this.frames.splice(0)) f.free(); }
 }
 /** The dark sky as the developing shows it (of 1). */
 const SKY_SHOWN: readonly number[] = (() => { const c = curveOf(), m = DEVELOP.skyColour.reduce((a, v) => a + v, 0) / 3; return DEVELOP.skyColour.map((v) => Math.asinh((v * c.dark) / m / c.knee) / c.stretch); })();

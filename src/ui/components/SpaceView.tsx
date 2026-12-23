@@ -107,7 +107,7 @@ export function SpaceView() {
   // (After a card reset, the galaxy's 3D made ready again: drawn again at once, D900.)
   useEffect(() => whenCardBack(() => force((n) => n + 1)), []);
   // (The galaxy in three dimensions takes a sample more each frame while the view rests, until it has enough.)
-  const frameAsked = useRef(0);
+  const frameAsked = useRef(0), laterAsked = useRef(0);
   const [renderPanel, setRenderPanel] = useState(false);
   // (D551, views-49) The View button's Picture, with no picture yet: the Render… choices open.
   const renderAsk = s.galaxyRenderAsk;
@@ -222,8 +222,9 @@ export function SpaceView() {
     // (Not yet as smooth as it gets: drawn again next frame.)
     const lv = renderer.current.lastVolume;
     // ((D3011) `later`: nothing new for so long (ms), while a galaxy at rest is made: the page's own drawing would only slow that.)
-    const again = () => { frameAsked.current = 0; force((n) => n + 1); };
-    if (lv && !lv.done && !frameAsked.current) frameAsked.current = lv.later ? window.setTimeout(again, lv.later) : requestAnimationFrame(again);
+    window.clearTimeout(laterAsked.current);
+    if (lv && !lv.done && lv.later) laterAsked.current = window.setTimeout(() => force((n) => n + 1), lv.later);
+    else if (lv && !lv.done && !frameAsked.current) frameAsked.current = requestAnimationFrame(() => { frameAsked.current = 0; force((n) => n + 1); });
     // The box being drawn with the Star systems tool.
     const d = drag.current;
     if (d.kind === 'box') {

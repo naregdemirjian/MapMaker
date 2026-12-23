@@ -118,6 +118,8 @@ export class Card6 {
     this.held += bytes; this.most = Math.max(this.most, this.held);
     return { tex, fb: null, w, h, bytes, deep };
   }
+  /** Stops where the card could not give what was asked of it (it says so only when asked, and that takes a moment: after the large pictures alone). */
+  check(): void { const gl = this.gl; if (!gl.isContextLost() && gl.getError() === gl.OUT_OF_MEMORY) throw new Error('The graphics card has no room for this galaxy'); }
   /** Lets go of a picture. */
   free(...pics: Array<Pic | null | undefined>): void {
     for (const p of pics) {

@@ -287,7 +287,7 @@ interface SlicePart { kind: SliceKind; est: number; units: number; rows?: { acc:
  * The slices sent to the card in one frame (D900): which frame, when, their expected cost, their parts, the sync object
  * after them, who had one; when the card was seen to have done them (a fine timer looks every few ms).
  */
-interface Batch { tick: number; sent: number; spent: number; parts: SlicePart[]; fence: WebGLSync | null; served: Set<string>; done: number; aim: number }
+interface Batch { tick: number; sent: number; spent: number; parts: SlicePart[]; fence: WebGLSync | null; served: Set<string>; done: number; aim: number; /** (D3011) What the page's own frame may have taken of its time. */ page?: number }
 /** A picture's small copy: its samples, its glow, and the exposure its light calls for (read back without waiting). */
 interface Small { acc: Accumulator; glow: Target; tmp: Target; key: string; exposure: number; metered: number; fence: WebGLSync | null; pbo: WebGLBuffer | null; pending: string; blurred: number; got: number }
 
@@ -492,7 +492,7 @@ export class GalaxyVolume {
   /** After a frame of the working view: nothing new to show for so long (ms; 0: ask again at once). */
   later = 0;
   /** (Tests) How look 6's galaxy stands. */
-  get look6State(): View6['state'] { return this.six?.state ?? null; }
+  get look6State(): (View6['state'] & { costs: Record<string, number> }) | null { const s = this.six?.state; return s ? { ...s, costs: this.costs6.book } : null; }
   /** The frame (D900): each call of the working view, the studio's picture or a render's turn is one; the slices sent in it are one batch. */
   private tick = 0;
   /** The slices sent and not known to be done (D900). */
@@ -717,7 +717,7 @@ export class GalaxyVolume {
       if (!b || !b.fence || b.done || !this.ok) return;
       const st = gl.clientWaitSync(b.fence, 0, 0);
       if (st === gl.TIMEOUT_EXPIRED) { this.watching = setTimeout(look, 2) as unknown as number; return; }
-      b.done = performance.now();
+      b.done = performance.now(); b.page = this.pageIn(b.sent);
       this.pumpOn();
     };
     this.watching = setTimeout(look, 2) as unknown as number;
@@ -732,7 +732,11 @@ export class GalaxyVolume {
   /** When the latest frame came (pumps stop a moment after the last: a view no longer drawn). */
   private frameAt = 0;
   /** A frame of the working view or the studio's picture (D900): a new batch of slices; the pumps are its to set. */
-  private frame(now: number): void { this.tick++; this.pumps.clear(); this.frameAt = now; }
+  private frame(now: number): void { this.tick++; this.pumps.clear(); this.frameGap = now - this.frameAt; this.frameAt = now; }
+  /** How far that frame came after the one before. */
+  private frameGap = 0;
+  /** How much of a slice's time may be the page's own (D3011): a frame came while it ran, or just before (0: none did). (At most a slice's most: a slice longer than that and its aim is too long whoever took it.) */
+  private pageIn(sent: number): number { return this.frameAt > sent - 60 ? Math.min(1.3 * this.frameGap, SLICE_MOST) : 0; }
   /** A piece of work at rest to go on with between frames (not a render's: it keeps its own count). */
   private pump(who: string, f: () => void): void { if (who !== 'render') this.pumps.set(who, f); }
   private pumpOn(): void {
@@ -756,7 +760,7 @@ export class GalaxyVolume {
     if (st === gl.TIMEOUT_EXPIRED) return false;
     gl.deleteSync(b.fence);
     this.batch = null;
-    if (st !== gl.WAIT_FAILED) this.learn(b.parts, (b.done || now) - b.sent);
+    if (st !== gl.WAIT_FAILED) this.learn(b.parts, (b.done || now) - b.sent, b.page ?? this.pageIn(b.sent));
     return true;
   }
   /**
@@ -764,12 +768,12 @@ export class GalaxyVolume {
    * ways (expected and found under a quarter of a slice: a sample's last rows, a tiny draw) teaches nothing, its time
    * being mostly the slice's own.
    */
-  private learn(parts: SlicePart[], ms: number): void {
+  private learn(parts: SlicePart[], ms: number, page = 0): void {
     if (!parts.length) return;
     this.sliceTimes.push(ms);
     this.sliceEnds.push(performance.now());
     if (this.sliceTimes.length > 400) { this.sliceTimes.shift(); this.sliceEnds.shift(); }
-    if (parts[0].six) { this.costs6.learn(parts.map((p) => ({ kind: p.six!, est: p.est, units: p.units })), ms); return; }
+    if (parts[0].six) { this.costs6.learn(parts.map((p) => ({ kind: p.six!, est: p.est, units: p.units })), ms, page); return; }
     const shares = splitTime(ms, parts);
     parts.forEach((part, i) => {
       if (part.est < SLICE_AIM / 4 && shares[i] < SLICE_AIM / 4) return;
@@ -2054,7 +2058,8 @@ export class GalaxyVolume {
     this.six ??= new View6(new Card6(this.gl), this.canvas, { allow: () => this.allow('six'), sent: (parts) => this.sent(parts.map((p) => ({ kind: 'work', est: p.est, units: p.units, six: p.kind }))), pump: (f) => this.pump('six', f), unit: (kind) => this.costs6.unit(kind) }, this.soft);
     const r = this.six.view(plan6Key(g), () => plan6Of(g), look6()!, look, view, k, alpha, now, held);
     this.later = this.six.later;
-    return r && { ...r, close: 0, ...(held ? { held } : {}) };
+    // (finished, it counts as many samples as a finished picture of today's looks: the tests wait for those)
+    return r && { ...r, samples: r.done ? DETAIL.work.samples : r.samples, close: 0, ...(held ? { held } : {}) };
   }
   /** (D909) What the working view showed while it waited for a final picture (drawn again only when that changes). */
   private heldDrawn = '';

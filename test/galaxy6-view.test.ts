@@ -13,6 +13,7 @@ import { DRAFT, draws6, galaxyLens, lensNote, look6, setLook6, TINY } from '../s
 import { askGround, birthsWork, halves } from '../src/space/galaxy6-view-work.ts';
 import { FAR_OFF, longLens } from '../src/space/galaxy6-photo.ts';
 import { RADIUS } from '../src/space/galaxy6-settings.ts';
+import { Costs6 } from '../src/space/galaxy6-view-costs.ts';
 import { above, exposureAt, eyeOf, follows, measured, placeIn, spreadOf, within } from '../src/space/galaxy6-view-eye.ts';
 import { DEVELOP } from '../src/space/galaxy6-photo-tone.ts';
 import { CAMERA_DISTANCE, makeSpaceView, widerSpace, type Vec3 } from '../src/space/space-view.ts';
@@ -109,4 +110,15 @@ test('the exposure of a small picture is the developing\'s own, and goes smoothl
   const m = measured(a, w, h); assert.ok(m.level > 0.2 && m.level < 3); assert.ok(m.share >= DEVELOP.least && m.share < 1);
   const met = { level: [1, 1.2, 1.5, 2, 2.2, 2.4], share: [0.5, 0.5, 0.6, 0.7, 0.8, 0.8] }; assert.deepEqual(exposureAt(met, longLens(90, 0, 0, 10, 10)), { level: 2.4, share: 0.8 });
   let was = exposureAt(met, longLens(-90, 0, 0, 10, 10)).level; for (let l = -90; l <= 90; l += 0.5) { const x = exposureAt(met, longLens(l, 0, 0, 10, 10)).level; assert.ok(Math.abs(Math.log(x / was)) < 0.03); was = x; }
+});
+
+test('what a kind of work costs is learned from the work\'s own time: a slow page neither makes the slices small nor hides that one is much too large', () => {
+  // (slices of 40 ms by the book; a unit truly costs 0.002 ms; the page's frame takes 75 ms and falls into each)
+  const run = (c: Costs6<'rays' | 'stars'>, n: number, page: number, true_: number): number => { let units = 0; for (let i = 0; i < n; i++) { units = Math.max(1, Math.floor(40 / c.unit('stars'))); c.learn([{ kind: 'stars', est: units * c.unit('stars'), units }], page + units * true_, page ? 1.3 * page : 0); } return units; };
+  const c = new Costs6({ rays: 0.01, stars: 0.002 }); assert.equal(run(c, 200, 75, 0.002), 20000); assert.equal(c.unit('stars'), 0.002);
+  // (at rest the true cost is found from a first guess ten times too dear, and from one ten times too cheap)
+  for (const guess of [0.02, 0.0002]) { const d = new Costs6({ rays: 0.01, stars: guess }); run(d, 30, 0, 0.002); assert.ok(Math.abs(d.unit('stars') / 0.002 - 1) < 0.35, `${guess}: ${d.unit('stars')}`); }
+  // (a view that moves from the start: a guess far too cheap is seen through at once, one too dear as soon as a slice is over sooner than it should be)
+  const e = new Costs6({ rays: 0.01, stars: 0.00002 }); run(e, 3, 75, 0.002); assert.ok(e.unit('stars') > 0.0015 && e.unit('stars') < 0.0022, `${e.unit('stars')}`);
+  const f = new Costs6({ rays: 0.01, stars: 0.02 }); f.learn([{ kind: 'stars', est: 40, units: 2000 }], 6, 20); assert.ok(f.unit('stars') < 0.007);
 });

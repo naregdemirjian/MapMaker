@@ -11,7 +11,7 @@ import { type Make6, RADIUS } from './galaxy6-settings.ts';
 
 export type V3 = readonly [number, number, number];
 /** The camera: its three directions, what it looks at and from how far (units of the plan), its focal length and the picture's size (pixels). */
-export interface Eye6 { right: V3; up: V3; forward: V3; target: V3; distance: number; focal: number; width: number; height: number }
+export interface Eye6 { right: V3; up: V3; forward: V3; target: V3; distance: number; focal: number; width: number; height: number; /** The lens the far sky is seen by, where it is another one than the galaxy's (a flat chart's). */ sky?: number }
 /** What the look's dials say; 1: as the study settled it. */
 export interface Look6 { exposure: number; dust: number; gas: number; young: number; core: number; stars: number; background: number; glow: number }
 export const PLAIN_LOOK: Look6 = { exposure: 1, dust: 1, gas: 1, young: 1, core: 1, stars: 1, background: 1, glow: 1 };
