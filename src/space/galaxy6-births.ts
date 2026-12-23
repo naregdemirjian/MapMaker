@@ -3,6 +3,7 @@
 // map, the age's group and the how-manieth there. So a dial changed a little moves few clusters: where the gas thickens a
 // cluster more is born there, and all the others stay what and where they were. From the study's kit (make7.birth7,
 // clusters7; make6.clusters6), whose lots came from one long sequence.
+import { between, quantile, soften } from './galaxy6-fields.ts';
 import { gauss, hsh, poisson, uni } from './galaxy6-lots.ts';
 import { RC, SPIN, V0 } from './galaxy6-flow.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
@@ -23,38 +24,6 @@ export interface Clusters6 {
 export interface BirthGround { n: number; may: Float32Array; uneven: (group: number) => Float32Array; wander: (group: number) => Float32Array; height: Float32Array }
 /** A picture of gas (solar masses a square parsec), n cells a side. */
 export interface GasMap { n: number; a: Float32Array }
-
-/** A map blurred by a bell `w` cells wide (three running means each way). */
-export function soften(a: Float32Array, n: number, w: number): Float32Array {
-  // (three box means whose spreads add up to w²: widths by the usual rule)
-  const ideal = Math.sqrt((12 * w * w) / 3 + 1), lo = Math.max(1, Math.floor(ideal) - (Math.floor(ideal) % 2 ? 0 : 1)), few = Math.round((12 * w * w - 3 * lo * lo - 12 * lo - 9) / (-4 * lo - 4));
-  let src = Float32Array.from(a), dst = new Float32Array(n * n);
-  for (let k = 0; k < 3; k++) {
-    const r = ((k < few ? lo : lo + 2) - 1) / 2, m = 1 / (2 * r + 1);
-    for (const across of [true, false]) {
-      const s = across ? 1 : n, l = across ? n : 1;
-      for (let j = 0; j < n; j++) {
-        const o = j * l;
-        let t = src[o] * (r + 1);
-        for (let i = 0; i < r; i++) t += src[o + Math.min(i, n - 1) * s];
-        for (let i = 0; i < n; i++) { t += src[o + Math.min(i + r, n - 1) * s] - (i > r ? src[o + (i - r - 1) * s] : i ? src[o] : src[o]); dst[o + i * s] = t * m; }
-      }
-      [src, dst] = [dst, src];
-    }
-  }
-  return src;
-}
-/** The value under which a share `q` of the numbers lies. */
-export function quantile(v: Float32Array | number[], q: number): number {
-  const s = Float64Array.from(v).sort(), t = q * (s.length - 1), i = Math.floor(t);
-  return s.length ? s[i] + (s[Math.min(i + 1, s.length - 1)] - s[i]) * (t - i) : 0;
-}
-
-/** Reads a map between its cells. */
-function between(a: Float32Array, n: number, x: number, y: number): number {
-  const u = Math.min(Math.max(((x + EXT) / (2 * EXT)) * n - 0.5, 0), n - 1.001), v = Math.min(Math.max(((y + EXT) / (2 * EXT)) * n - 0.5, 0), n - 1.001), i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j, k = j * n + i;
-  return (a[k] * (1 - fu) + a[k + 1] * fu) * (1 - fv) + (a[k + n] * (1 - fu) + a[k + n + 1] * fu) * fv;
-}
 
 /**
  * How many clusters of a group are to be expected in each cell of its gas's map: star birth goes a little faster than the

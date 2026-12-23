@@ -9,7 +9,11 @@ export type MakeKind = 'parcels' | 'cells' | 'gas' | 'spots' | 'strew' | 'births
 /** What a slice held, as the engine's slices tell it (galaxy-volume.ts). */
 export interface MakePart { kind: MakeKind; est: number; units: number }
 /** One piece of work: `units` of a kind, done from `from` on, `step` at the least (a row of a picture); each unit `weight` times as dear as its kind's. */
-export interface MakeJob { kind: MakeKind; units: number; step: number; weight: number; draw(from: number, n: number): void }
+export interface MakeJob {
+  kind: MakeKind; units: number; step: number; weight: number; draw(from: number, n: number): void;
+  /** Not yet: it waits for numbers on their way back from the card, or for the processor's own work. */
+  ready?: () => boolean;
+}
 
 /** A cautious first guess of what a unit costs (ms), without a graphics card and with one: measured in the test browser (four processor cores), raised by half; a card's a tenth of that. */
 export function guessMakeCosts(soft: boolean): Record<MakeKind, number> {
@@ -17,8 +21,8 @@ export function guessMakeCosts(soft: boolean): Record<MakeKind, number> {
   return { parcels: 4e-5 * f, cells: 6e-5 * f, gas: 1.4e-3 * f, spots: 2.5e-3 * f, strew: 1e-3 * f, births: 1e-4 };
 }
 
-/** A picture on the card (or an array of layers), with the frame to draw into it. */
-export interface Pic { tex: WebGLTexture; fb: WebGLFramebuffer | null; w: number; h: number; bytes: number }
+/** A picture on the card (`deep`: that many of them one on another, read as one body), with the frame to draw into it. */
+export interface Pic { tex: WebGLTexture; fb: WebGLFramebuffer | null; w: number; h: number; bytes: number; deep: number }
 type Value = number | boolean | readonly number[] | Float32Array | Pic;
 interface Uniform { at: WebGLUniformLocation; type: number }
 interface Program { p: WebGLProgram; u: Map<string, Uniform> }
@@ -68,7 +72,7 @@ export class Card6 {
     for (const [name, v] of Object.entries(values)) {
       const u = prog.u.get(name);
       if (!u) continue;
-      if (typeof v === 'object' && 'tex' in v) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v.tex); gl.uniform1i(u.at, unit++); continue; }
+      if (typeof v === 'object' && 'tex' in v) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(v.deep ? gl.TEXTURE_3D : gl.TEXTURE_2D, v.tex); gl.uniform1i(u.at, unit++); continue; }
       const a = typeof v === 'object' ? v : [Number(v)];
       switch (u.type) {
         case gl.FLOAT: gl.uniform1fv(u.at, a); break;
@@ -84,21 +88,20 @@ export class Card6 {
     }
   }
 
-  /** A picture of w by h cells; `data`: its numbers at once (else it is to be drawn into). `smooth`: read between cells. */
-  pic(w: number, h: number, format: number, smooth: boolean, data: Float32Array | Uint32Array | null = null): Pic {
-    const gl = this.gl, tex = gl.createTexture()!, bytes = w * h * bytesOf(gl, format);
+  /** A picture of w by h cells; `data`: its numbers at once (else it is to be drawn into). `smooth`: read between cells. `deep`: so many one on another. */
+  pic(w: number, h: number, format: number, smooth: boolean, data: Float32Array | Uint32Array | null = null, deep = 0): Pic {
+    const gl = this.gl, tex = gl.createTexture()!, bytes = w * h * Math.max(deep, 1) * bytesOf(gl, format), on = deep ? gl.TEXTURE_3D : gl.TEXTURE_2D, f = smooth ? gl.LINEAR : gl.NEAREST;
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h);
-    const f = smooth ? gl.LINEAR : gl.NEAREST;
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.bindTexture(on, tex);
+    if (deep) gl.texStorage3D(on, 1, format, w, h, deep); else gl.texStorage2D(on, 1, format, w, h);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(on, k, v);
     if (data) {
       const n = data.length / (w * h), whole = data instanceof Uint32Array;
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, whole ? gl.RG_INTEGER : n === 1 ? gl.RED : n === 2 ? gl.RG : gl.RGBA, whole ? gl.UNSIGNED_INT : gl.FLOAT, data);
     }
     this.held += bytes; this.most = Math.max(this.most, this.held);
-    return { tex, fb: null, w, h, bytes };
+    return { tex, fb: null, w, h, bytes, deep };
   }
   /** Lets go of a picture. */
   free(...pics: Array<Pic | null | undefined>): void {
@@ -109,15 +112,14 @@ export class Card6 {
       this.held -= p.bytes; p.bytes = 0;
     }
   }
-  /** Makes a picture the one drawn into. */
-  into(p: Pic): void {
-    const gl = this.gl;
-    if (!p.fb) {
-      p.fb = gl.createFramebuffer()!;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, p.fb);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, p.tex, 0);
-      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('galaxy making: a picture that cannot be drawn into');
-    } else gl.bindFramebuffer(gl.FRAMEBUFFER, p.fb);
+  /** Makes a picture (`layer`: that one of several) the one drawn into. */
+  into(p: Pic, layer = 0): void {
+    const gl = this.gl, made = !p.fb;
+    if (!p.fb) p.fb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, p.fb);
+    if (p.deep) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, p.tex, 0, layer);
+    else if (made) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, p.tex, 0);
+    if (made && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('galaxy making: a picture that cannot be drawn into');
     gl.viewport(0, 0, p.w, p.h);
     gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     gl.colorMask(true, true, true, true);
@@ -142,13 +144,13 @@ export class Card6 {
     };
   }
   /** A program over a whole picture, some rows at a time. */
-  pass(kind: MakeKind, target: Pic, vs: string, fs: string, values: () => Record<string, Value>, weight = 1): MakeJob {
+  pass(kind: MakeKind, target: Pic, vs: string, fs: string, values: () => Record<string, Value>, weight = 1, layer = 0): MakeJob {
     const gl = this.gl;
     return {
       kind, units: target.w * target.h, step: target.w, weight,
       draw: (from, n) => {
         const prog = this.program(vs, fs);
-        this.into(target);
+        this.into(target, layer);
         this.use(prog, values());
         gl.bindVertexArray(this.none);
         gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, from / target.w, target.w, n / target.w);
@@ -160,6 +162,37 @@ export class Card6 {
   /** Something done at once, that costs next to nothing (or whose cost is not the card's). */
   once(f: () => void): MakeJob { return { kind: 'cells', units: 1, step: 1, weight: 1, draw: f }; }
 
+  /** Brings a picture back to the processor, four numbers a cell, without holding the card up: one job asks, the next waits until it has come and hands it on. */
+  back(p: Pic, then: (a: Float32Array) => void): MakeJob[] {
+    const gl = this.gl;
+    let buf: WebGLBuffer | null = null, sync: WebGLSync | null = null;
+    return [
+      this.once(() => {
+        this.into(p);
+        buf = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, p.w * p.h * 16, gl.STREAM_READ);
+        gl.readPixels(0, 0, p.w, p.h, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+      }),
+      {
+        ...this.once(() => {
+          const a = new Float32Array(p.w * p.h * 4);
+          gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, a); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+          gl.deleteBuffer(buf); gl.deleteSync(sync);
+          then(a);
+        }),
+        ready: () => !sync || gl.getSyncParameter(sync, gl.SYNC_STATUS) === gl.SIGNALED || gl.isContextLost(),
+      },
+    ];
+  }
+  /** Something the processor does meanwhile (in a worker): the jobs after it wait for what it brings. */
+  meanwhile<T>(start: () => Promise<T> | T, then: (v: T) => void): MakeJob[] {
+    let got: { v: T } | null = null, bad: unknown = null;
+    return [
+      this.once(() => { Promise.resolve().then(start).then((v) => { got = { v }; }, (e: unknown) => { bad = e ?? new Error('galaxy making'); }); }),
+      { ...this.once(() => { if (bad) throw bad; then(got!.v); }), ready: () => !!got || !!bad },
+    ];
+  }
+
   /** Lets go of the programs. */
   dispose(): void {
     for (const p of this.programs.values()) this.gl.deleteProgram(p.p);
@@ -170,13 +203,16 @@ export class Card6 {
 
 /**
  * Does as much of the jobs as fits `ms` (at least one step of the first), and takes what is finished off the list. The
- * engine sends these with its own fences and learns each kind's cost (`unit`: ms a unit of a kind, as known now).
+ * engine sends these with its own fences and learns each kind's cost (`unit`: ms a unit of a kind, as known now). Nothing
+ * done though there are jobs left: the first waits for something; ask again in a while.
  */
 export function doJobs(jobs: MakeJob[], at: { n: number }, ms: number, unit: (k: MakeKind) => number): MakePart[] {
   const parts: MakePart[] = [];
   let left = ms;
   while (jobs.length) {
-    const j = jobs[0], per = unit(j.kind) * j.weight, room = Math.floor(left / Math.max(per, 1e-12) / j.step) * j.step;
+    const j = jobs[0];
+    if (j.ready && !j.ready()) break;
+    const per = unit(j.kind) * j.weight, room = Math.floor(left / Math.max(per, 1e-12) / j.step) * j.step;
     if (parts.length && room < Math.min(j.step, j.units - at.n)) break;
     const n = Math.min(j.units - at.n, Math.max(room, j.step));
     j.draw(at.n, n);

@@ -6,6 +6,6 @@ const raw = card.pic(M.M, M.M, gl.RGBA16F, false, w4), tmp = card.pic(M.M, M.M, 
 const c = await B.clusters(M), holes = card.pic(N, N, gl.R16F, false), light = card.pic(N, N, gl.R16F, true), bw = s.warm.blur / (40 / M.M);
 const norm = MAKE.burstNorm(s, c.n, (i) => ({ x: c.c[i * 5], y: c.c[i * 5 + 1], mass: c.c[i * 5 + 3], age: c.c[i * 5 + 4] }));
 const half = card.pic(N / 2, N / 2, gl.R16F, false), h2 = card.pic(N / 2, N / 2, gl.R16F, false), broad = card.pic(N / 2, N / 2, gl.R16F, true), sg = 0.15 * (N / 2) / 40;
-const t1 = B.run([...MAKE.blurJobs(card, raw, tmp, warm, [bw, bw, bw, 0]), ...MAKE.threadJobs(card, s, cold, out, a)]), t2 = B.run([MAKE.columnJob(card, s, g, a, half), ...MAKE.blurJobs(card, half, h2, broad, [sg, 0, 0, 0])]);
-const t3 = B.run(MAKE.spotJobs(card, s, { ...c, young: c.n }, holes, light, norm)), t4 = B.run([MAKE.gasJob(card, s, g, a, { broad, holes, light }, out, 1)]);
+const t1 = await B.run([...MAKE.blurJobs(card, raw, tmp, warm, [bw, bw, bw, 0]), ...MAKE.threadJobs(card, s, cold, out, a)]), t2 = await B.run([MAKE.columnJob(card, s, g, a, half), ...MAKE.blurJobs(card, half, h2, broad, [sg, 0, 0, 0])]);
+const t3 = await B.run(MAKE.spotJobs(card, s, { ...c, young: c.n }, holes, light, norm)), t4 = await B.run([MAKE.gasJob(card, s, g, a, { broad, holes, light }, out, 1)]);
 await B.save('my-light.bin', B.read(light, 1)); await B.save('my-final.bin', B.read(out, 4)); return { t1, t2, t3, t4, norm, held: card.most / 1e6 };

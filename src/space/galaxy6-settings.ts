@@ -5,6 +5,7 @@
 // sheets of gas) is as much larger against a small galaxy as the galaxy is smaller: `unit` says how many true
 // kiloparsecs a unit is. Ages are in million years, gas in Suns a square parsec.
 import type { FlowLaw } from './galaxy6-flow.ts';
+import { uni } from './galaxy6-lots.ts';
 
 /** Half the map's width, and a galaxy's radius, in units of the plan. */
 export const EXT = 20, RADIUS = 18.396;
@@ -17,18 +18,20 @@ export interface Design6 {
   kind: number;
   /** Whether it has a bar; how many arms; its radius (light-years); its lot; how fleecy its arms are (0 to 1); how many stars are born (the Milky Way's kind: 1; not set: by the kind). */
   bar: boolean; arms: number; size: number; lot: number; fleece?: number; birth?: number;
+  /** Which way the gas leans, and which way the old disc's rim reaches farthest (radians; by lot if not given). */
+  leans?: readonly [number, number];
 }
 
 export interface Make6 {
   lot: number; unit: number;
   /** The disc's scale of length; the bar's half length and angle, whether there is one. */
   scale: number; bar: { on: boolean; half: number; angle: number };
-  /** The arms by rule: where they begin and end, their pitch (degrees), how many; short pieces, spurs and bits by lot. */
-  arms: { n: number; from: number; to: number; pitch: number; fleece: number; spurs: number; pieces: number; bits: number; bitR: readonly [number, number]; bitLength: readonly [number, number]; bitPitch: readonly [number, number]; bitWide: number };
+  /** The arms by rule: where they begin and end, their pitch (degrees), how many; how far each sways off its spiral (a share of the radius); short pieces, spurs and bits by lot. */
+  arms: { n: number; from: number; to: number; pitch: number; sway: number; fleece: number; spurs: number; pieces: number; bits: number; bitR: readonly [number, number]; bitLength: readonly [number, number]; bitPitch: readonly [number, number]; bitWide: number };
   /** The gas before any flow. */
   gas: {
     wander: number; armFrom: number; armRise: number; strongFrom: number; strongRise: number; vary: number; patch: number; gap: number;
-    laneOff: number; laneIn: number; laneShare: number; laneFall: number; lop: number; rimRag: number; lumps: number; cloud: number; reach: number;
+    laneOff: number; laneIn: number; laneShare: number; laneFall: number; lop: number; lopAt: number; rimRag: number; lumps: number; cloud: number; reach: number;
     floor: number; bay: number; gain: number; atSun: number; swirl: number; swirls: number;
     ring: number; ringR: number; ringW: number; heart: number; heartPitch: number; heartR: number;
     barGas: number; barWide: number; barPull: number; barSweep: number; barClear: number; barClearW: number; barLane: number; barLaneW: number; barBow: number; barReach: number;
@@ -50,7 +53,7 @@ export interface Make6 {
   glow: { age: number; least: number; reach: number; hollow: number; core: number; cap: number; ball: number; ballH: number; rag: number; ragL: number; warp: number; ref: number; gain: number };
   /** The smooth lights (Suns a square parsec). */
   light: {
-    sun: number; length: number; breakAt: number; out: number; arm: number; rag: number; armOut: readonly [number, number]; dip: number; dipR: number; depth: number;
+    sun: number; length: number; breakAt: number; out: number; arm: number; rag: number; ragAt: number; armOut: readonly [number, number]; dip: number; dipR: number; depth: number;
     bar: number; barW: number; barSoft: readonly [number, number]; barH: number; box: number; boxA: number; boxB: number; boxH: number; boxWaist: number; boxAt: number; boxBar: number;
     wing: number; wingR: number; wingH: number; wingBar: number; ball: number; ballR: number; ballQ: number; ballN: number; ballBar: number; bulge: number; bulgeR: number; heart: number; heartR: number; off: readonly [number, number];
     mid: number; mottle: number; mottleIn: number; mottleOwn: number; mottleSoft: number; midArm: number; midLength: number;
@@ -71,20 +74,22 @@ const along = (t: number, p: ReadonlyArray<readonly [number, number]>, log = fal
 };
 /** The middle's part of all the light, by the kind (as galaxy-links.ts). */
 const middleOf = (t: number): number => along(t, [[-5, 0.58], [-2, 0.45], [0, 0.33], [1, 0.25], [2, 0.2], [3, 0.15], [4, 0.11], [5, 0.07], [6, 0.05], [7, 0.03], [9, 0.024], [10, 0.021]], true);
+/** How dense the glow of the median newborn cluster is, against the 60 its laws were found with: the study measured it on each made galaxy; it falls steadily along the row of kinds, so it goes by the kind here (what is measured on one galaxy changes with every dial). */
+const glowOf = (t: number): number => along(t, [[-2, 0.8258], [3.25, 0.3276], [4, 0.2675], [5, 0.2403], [10, 0.1579]], true);
 /** How many stars are born, by the kind; the Milky Way's kind 1. */
 const birthOf = (t: number): number => along(t, [[-5, 0.01], [-2, 0.04], [1, 0.12], [2, 0.3], [3, 0.65], [4, 1], [5, 1.25], [6, 1.35], [7, 1.45], [9, 1.7], [10, 1.85]]) / 0.7375;
 
 /** The default Milky Way's design: its plan is drawn at 1 kpc a unit, but its sizes in space go by this one (as the study's accepted pictures were made). */
-export const MILKY_WAY_6: Design6 = { kind: 3.25, bar: true, arms: 4, size: 50000, lot: 7 };
+export const MILKY_WAY_6: Design6 = { kind: 3.25, bar: true, arms: 4, size: 50000, lot: 7, leans: [0.25763, 5.76089] };
 
 export function settings6(d: Design6): Make6 {
   const t = d.kind, u = (d.size * KPC_A_LY) / RADIUS, f = d.fleece ?? 0, bar = d.bar, ragged = smooth((t - 7) / 3) > 0.5, old = t < -0.5;
   const m = middleOf(t) / middleOf(3.25), b = d.birth ?? birthOf(t), w = Math.max(4, 1 + 4 * t), q = Math.min(1 / u, 2.2), from = bar ? 5 : 0.4 + 2.76 * Math.sqrt(m);
   const s: Make6 = {
     lot: d.lot, unit: u, scale: 3.3, bar: { on: bar, half: bar ? 4.5 : 0.8 * from, angle: Math.PI - (27 * Math.PI) / 180 },
-    arms: { n: old || ragged ? 0 : d.arms, from, to: 19, pitch: 0.8 * w, fleece: f, spurs: f > 0.5 || old || ragged ? 0 : 16, pieces: Math.trunc(14 + 20 * f), bits: Math.trunc(46 + 230 * f), bitR: [Math.min(5, from), 17], bitLength: [1, 4.5 - 1.2 * f], bitPitch: [0.5 * w, 0.19 * w], bitWide: 1 },
+    arms: { n: old || ragged ? 0 : d.arms, from, to: 19, pitch: 0.8 * w, sway: 0.045, fleece: f, spurs: f > 0.5 || old || ragged ? 0 : 16, pieces: Math.trunc(14 + 20 * f), bits: Math.trunc(46 + 230 * f), bitR: [Math.min(5, from), 17], bitLength: [1, 4.5 - 1.2 * f], bitPitch: [0.5 * w, 0.19 * w], bitWide: 1 },
     gas: {
-      wander: 0.16, armFrom: 3.7, armRise: 1, strongFrom: 3.4, strongRise: 1, vary: 0.6, patch: 0.9, gap: 0.3, laneOff: 0.35, laneIn: 0.15, laneShare: 0.35, laneFall: 1.1, lop: 0.12, rimRag: 0.1, lumps: 0.25, cloud: 0.25, reach: 2.5,
+      wander: 0.16, armFrom: 3.7, armRise: 1, strongFrom: 3.4, strongRise: 1, vary: 0.6, patch: 0.9, gap: 0.3, laneOff: 0.35, laneIn: 0.15, laneShare: 0.35, laneFall: 1.1, lop: 0.12, lopAt: d.leans?.[0] ?? 2 * Math.PI * uni(0, 0, 0, d.lot * 1000 + 90), rimRag: 0.1, lumps: 0.25, cloud: 0.25, reach: 2.5,
       floor: 0.75 + 0.1 * f, bay: 0.45, gain: 5 * (1 + 0.4 * f), atSun: 8 * b ** 0.3, swirl: 6 + 8 * f, swirls: 40, ring: 0, ringR: 0.38, ringW: 0.1, heart: 0.3, heartPitch: 14, heartR: 2.6,
       barGas: 16, barWide: 0.2, barPull: 0.6, barSweep: 0.35, barClear: 0.92, barClearW: 0.22, barLane: 0.2, barLaneW: 0.26, barBow: 0.13, barReach: 1.25,
       laneC: [0.92, 0.65], laneW: [0.32, 0.3], stir: 0.6, stirArm: 0.6, stirWander: 0.35,
@@ -98,9 +103,9 @@ export function settings6(d: Design6): Make6 {
     // (a small galaxy's gas is deeper for its size, not steeper)
     sheet: { heave: 0.03 * Math.min(q, 1.2), cold: 0.018 * Math.min(q, 1.2), warm: 0.045 * Math.min(q, 1.8), flare: 0.8, vary: 0.3, warp: 0.35, wave: [0.5, 0.12, 0.04], cloud: 1.3, soft: 0.7, wing: [0.3, 0.02], tall: 2 * Math.min(q / 1.2, 1.3), power: 0.6, over: 0.3 },
     dust: { kappa: 0.15, grade: 0.035, out: 19, fade: 5, core: 0.9, coreR: 0.35, hole: 0.15, holeAge: 30, holeR: 0.012 / u },
-    glow: { age: 8, least: 0.4, reach: 0.006 / u, hollow: 0.8, core: 1, cap: 3, ball: 0.3, ballH: 0.016 / u, rag: 0.6, ragL: 0.14 / u, warp: 0.05 / u, ref: 60, gain: 0.18 },
+    glow: { age: 8, least: 0.4, reach: 0.006 / u, hollow: 0.8, core: 1, cap: 3, ball: 0.3, ballH: 0.016 / u, rag: 0.6, ragL: 0.14 / u, warp: 0.05 / u, ref: 60 * glowOf(t), gain: 0.18 * glowOf(t) },
     light: {
-      sun: 14, length: 1.05, breakAt: 0.9, out: 0.45, arm: 0.7 * (1 - 0.8 * f), rag: 0.5, armOut: [19, 8], dip: 0.85, dipR: 0.9, depth: 0.3, bar: 190, barW: 0.24, barSoft: [0.62, 1.5], barH: 0.18,
+      sun: 14, length: 1.05, breakAt: 0.9, out: 0.45, arm: 0.7 * (1 - 0.8 * f), rag: 0.5, ragAt: d.leans?.[1] ?? 2 * Math.PI * uni(0, 0, 1, d.lot * 1000 + 90), armOut: [19, 8], dip: 0.85, dipR: 0.9, depth: 0.3, bar: 190, barW: 0.24, barSoft: [0.62, 1.5], barH: 0.18,
       box: 150, boxA: 0.28, boxB: 0.18, boxH: 0.8, boxWaist: 0.3, boxAt: 0.24, boxBar: 1.8, wing: 60, wingR: 1.8, wingH: 1, wingBar: 0.25, ball: 3e9, ballR: 0.55, ballQ: 0.85, ballBar: 0.2,
       ballN: along(t, [[-5, 4], [-2, 3.5], [0, 3], [2, 2.5], [3.25, 2], [5, 1.4], [7, 1], [10, 1]]), bulge: m, bulgeR: 0.25, heart: 3.5e8, heartR: 0.055, off: [0, 0],
       mid: clamp(b ** 0.6, 0.1, 1.6), mottle: 1.1 + 0.5 * f, mottleIn: 0.2, mottleOwn: 0.45, mottleSoft: 0.07, midArm: 0.8, midLength: 1.7,

@@ -237,7 +237,7 @@ void main() {
  * left them. u_plan: the arms' wave, how unevenly far the rim reaches, the mottling.
  */
 export const LIGHT_FS = `${HEAD}
-uniform sampler2D u_plan; uniform float u_d, u_ly, u_scale, u_on, u_bl, u_sun, u_h, u_rb, u_ho, u_rag, u_dip, u_dipR, u_bar, u_barW, u_barH, u_box, u_boxH, u_boxWaist, u_boxAt, u_wing, u_wingR, u_wingH, u_ball, u_ballR, u_ballQ, u_ballN, u_ballB, u_mid, u_mottle, u_mottleIn; uniform vec2 u_soft, u_boxR, u_off; uniform vec3 u_barAt; out vec4 o;
+uniform sampler2D u_plan; uniform float u_d, u_ly, u_scale, u_on, u_sun, u_h, u_rb, u_ho, u_rag, u_dip, u_dipR, u_bar, u_barW, u_barH, u_box, u_boxH, u_boxWaist, u_boxAt, u_wing, u_wingR, u_wingH, u_ball, u_ballR, u_ballQ, u_ballN, u_ballB, u_mid, u_mottle, u_mottleIn; uniform vec2 u_soft, u_boxR, u_off; uniform vec3 u_barAt; out vec4 o;
 float smooth01(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 void main() {
   vec2 x = gl_FragCoord.xy * u_d - 20.0; float R = length(x) + 1e-3; vec4 pl = textureLod(u_plan, (x + 20.0) / 40.0, 0.0);
@@ -285,16 +285,35 @@ export const STREW_FS = `${HEAD}
 flat in ivec2 v_c; flat in vec4 v_w; out vec4 o;
 void main() { ivec2 d = ivec2(floor(gl_FragCoord.xy)) - v_c; if (d.x < 0 || d.x > 1 || d.y < 0 || d.y > 1) discard; o = vec4(v_w.zw * (d.x == 0 ? 1.0 - v_w.x : v_w.x) * (d.y == 0 ? 1.0 - v_w.y : v_w.y), 0.0, 1.0); }`;
 
-/** The haze: the young light left over with what the dust throws about, and hydrogen's thin glow along the arms, both Suns a square parsec. */
-export const HAZE_FS = `${HEAD}
-uniform sampler2D u_soft, u_gas, u_glow; uniform float u_half, u_thrown, u_full, u_half2, u_thin; out vec4 o;
+/** How rich in dust the gas is: from its radius (metals), and its ragged rim (u_more's first number). */
+const RICH = `
+uniform float u_zgrad, u_dustOut, u_dustFade, u_kappa;
+float smooth01(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+float richAt(sampler2D more, vec2 k) { float R = length(k * 40.0 - 20.0); return clamp(pow(10.0, -u_zgrad * (R - 8.0)), 0.25, 2.2) * smooth01((u_dustOut - textureLod(more, k, 0.0).x) / u_dustFade); }
+// (from the light of the drawn stars' surroundings and the gas: what the dust throws about; from the glow round about and the dust: hydrogen's thin glow; neither yet brought to its amount)
+uniform float u_half, u_full, u_half2;
+float thrown(vec4 s, float d) { return 0.5 * (s.y + s.z) * d / (d + u_half + 1e-9); }
+float thin(float g, float d) { return g / (g + u_full + 1e-12) * d / (d + u_half2 + 1e-9); }
+`;
+/**
+ * What must be measured over a whole galaxy before its haze can be laid, each cell the mean of a block of u_n by u_n
+ * cells of the haze. u_what 0: the drawn stars' light about them, the gas, the glow, the dust; 1: the light thrown about
+ * and the thin glow, before they are brought to their amounts.
+ */
+export const GLEAN_FS = `${HEAD}${RICH}
+uniform sampler2D u_soft, u_gas, u_glow, u_more; uniform int u_n, u_what; out vec4 o;
 void main() {
-  vec2 k = gl_FragCoord.xy / vec2(textureSize(u_soft, 0)); vec4 s = texelFetch(u_soft, ivec2(gl_FragCoord.xy), 0); float d = textureLod(u_gas, k, 0.0).x, g = dot(textureLod(u_glow, k, 0.0).xy, vec2(0.5));
-  o = vec4(s.x + u_thrown * 0.5 * (s.y + s.z) * d / (d + u_half + 1e-9), u_thin * g / (g + u_full + 1e-12) * d / (d + u_half2 + 1e-9), 0.0, 1.0);
+  vec4 s = vec4(0.0); vec2 S = vec2(textureSize(u_soft, 0)); ivec2 p = ivec2(gl_FragCoord.xy) * u_n;
+  for (int j = 0; j < u_n; j++) for (int i = 0; i < u_n; i++) {
+    ivec2 q = p + ivec2(i, j); vec2 k = (vec2(q) + 0.5) / S; vec4 a = texelFetch(u_soft, q, 0), g = textureLod(u_gas, k, 0.0); float gas = g.x / (max(richAt(u_more, k), 0.02) * u_kappa);
+    s += u_what == 0 ? vec4(0.5 * (a.y + a.z), gas, g.w, g.x) : vec4(thrown(a, gas), thin(dot(textureLod(u_glow, k, 0.0).xy, vec2(0.5)), g.x), a.x, 0.0);
+  }
+  o = s / float(u_n * u_n);
 }`;
-/** Four numbers of up to three pictures at the cells of a small one, to be read back: for what must be measured over the whole. u_n > 1: the first is the mean of a block of its source's cells. */
-export const GLEAN_FS = `${HEAD}
-uniform sampler2D u_a, u_b, u_c; uniform int u_n; uniform ivec4 u_from; out vec4 o;
+/** The haze: the young light left over with what the dust throws about; hydrogen's thin glow along the arms; both Suns a square parsec. */
+export const HAZE_FS = `${HEAD}${RICH}
+uniform sampler2D u_soft, u_gas, u_glow, u_more; uniform float u_thrown, u_thin; out vec4 o;
 void main() {
-  vec2 k = gl_FragCoord.xy / u_size_; o = vec4(0.0);
+  vec2 k = gl_FragCoord.xy / vec2(textureSize(u_soft, 0)); vec4 s = texelFetch(u_soft, ivec2(gl_FragCoord.xy), 0); float d = textureLod(u_gas, k, 0.0).x;
+  o = vec4(s.x + u_thrown * thrown(s, d / (max(richAt(u_more, k), 0.02) * u_kappa)), u_thin * thin(dot(textureLod(u_glow, k, 0.0).xy, vec2(0.5)), d), 0.0, 1.0);
 }`;

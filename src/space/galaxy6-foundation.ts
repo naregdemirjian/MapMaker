@@ -1,0 +1,199 @@
+// Look 6 of the galaxies (D3009; docs/research/galaxy-look/PLAN.md, section 2, A): the foundation. From a design's numbers
+// (galaxy6-settings.ts) and its courses (galaxy6-courses.ts) the broad plan of a galaxy, 1,024 cells a side: how much gas
+// lies where, how strongly it is stirred, how far the arms draw it to their lanes; the sheets it lies in; where stars may
+// be born; the old light's plan. Plain arithmetic, for a worker; the graphics card makes the galaxy out of it
+// (galaxy6-make.ts). From the study's kit: make5.composition, make6.middle, make7.composition7, make8.sheets, light8.
+import { every, near, several, soften, twoFields } from './galaxy6-fields.ts';
+import { SPIN } from './galaxy6-flow.ts';
+import { pn, uni } from './galaxy6-lots.ts';
+import { wander, type Course6 } from './galaxy6-courses.ts';
+import { EXT, RADIUS, type Make6 } from './galaxy6-settings.ts';
+
+/** Cells a side of the foundation; of the slow field that bends the flows. */
+export const GROUND = 1024, BENDS = 512;
+export interface Foundation6 {
+  /** Four numbers a cell each. plan: gas (Suns a square parsec), how strongly it is stirred, how far the arms draw it (x, y, units). */
+  plan: Float32Array;
+  /** The middle and the depth of the cold gas's sheet, then of the diffuse gas's (units). */
+  sheet: Float32Array;
+  /** The radius with its ragged rim; how cold the gas is (1: in threads); how freely stars are born; how unevenly gas is lifted. */
+  more: Float32Array;
+  /** The old light's wave on the arms; how unevenly far the rim reaches; the mottling of the stars of middle age; nothing. */
+  lights: Float32Array;
+  /** Two numbers a cell, BENDS a side: how the places are bent at which the flows are looked up (units). */
+  bends: Float32Array;
+}
+
+const smooth = (x: number): number => { const t = x < 0 ? 0 : x > 1 ? 1 : x; return t * t * (3 - 2 * t); };
+const D = (2 * EXT) / GROUND, BLOCK = 16;
+/** Places of the cells (as they are, or pushed about), and for each block of cells the middle and half the breadth of its places. */
+interface Places { x: Float32Array; y: Float32Array; box: Float32Array }
+function placesOf(x: Float32Array, y: Float32Array): Places {
+  const N = GROUND, B = N / BLOCK, box = new Float32Array(B * B * 3);
+  for (let b = 0; b < B * B; b++) {
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const j0 = Math.floor(b / B) * BLOCK, i0 = (b % B) * BLOCK;
+    for (let j = j0; j < j0 + BLOCK; j++) for (let i = i0; i < i0 + BLOCK; i++) { const c = j * N + i, u = x[c], v = y[c]; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v; }
+    box[b * 3] = (x0 + x1) / 2; box[b * 3 + 1] = (y0 + y1) / 2; box[b * 3 + 2] = Math.hypot(x1 - x0, y1 - y0) / 2;
+  }
+  return { x, y, box };
+}
+/** For every cell nearer than `reach` to a line: the point of the line before the nearest place on it, how far on from that (0 to 1), and how far off the cell lies. */
+function nearLine(px: ArrayLike<number>, py: ArrayLike<number>, n: number, reach: number, p: Places, each: (cell: number, i: number, t: number, d: number) => void): void {
+  const N = GROUND, B = N / BLOCK, few = new Int32Array(n);
+  let step = 0; for (let i = 1; i < n; i++) step = Math.max(step, Math.hypot(px[i] - px[i - 1], py[i] - py[i - 1]));
+  for (let b = 0; b < B * B; b++) {
+    const cx = p.box[b * 3], cy = p.box[b * 3 + 1], h = p.box[b * 3 + 2]; let least = 1e9, m = 0;
+    for (let i = 0; i < n; i++) { const u = px[i] - cx, v = py[i] - cy, q = u * u + v * v; if (q < least) least = q; }
+    least = Math.sqrt(least); if (least > reach + h + step) continue;
+    const far = (least + 2 * h + step) ** 2; for (let i = 0; i < n; i++) { const u = px[i] - cx, v = py[i] - cy; if (u * u + v * v <= far) few[m++] = i; }
+    const j0 = Math.floor(b / B) * BLOCK, i0 = (b % B) * BLOCK;
+    for (let j = j0; j < j0 + BLOCK; j++) for (let e = i0; e < i0 + BLOCK; e++) {
+      const c = j * N + e, x = p.x[c], y = p.y[c]; let best = 1e9, k = 0;
+      for (let q = 0; q < m; q++) { const i = few[q], u = px[i] - x, v = py[i] - y, w = u * u + v * v; if (w < best) { best = w; k = i; } }
+      // (then along the two stretches that meet at the nearest point)
+      let at = Math.min(k, n - 2), t = k - at;
+      for (let q = k - 1; q <= k; q++) {
+        if (q < 0 || q >= n - 1) continue;
+        const u = px[q + 1] - px[q], v = py[q + 1] - py[q], f = Math.min(Math.max(((x - px[q]) * u + (y - py[q]) * v) / (u * u + v * v || 1), 0), 1), gx = x - px[q] - f * u, gy = y - py[q] - f * v, w = gx * gx + gy * gy;
+        if (w <= best) { best = w; at = q; t = f; }
+      }
+      const d = Math.sqrt(best); if (d <= reach) each(c, at, t, d);
+    }
+  }
+}
+/** A line's sideways direction at each of its points (length 1): to the left of its way. */
+function sideways(x: ArrayLike<number>, y: ArrayLike<number>, n: number): [Float64Array, Float64Array] {
+  const a = new Float64Array(n), b = new Float64Array(n);
+  for (let i = 0; i < n; i++) { const p = Math.max(i - 1, 0), q = Math.min(i + 1, n - 1), u = x[q] - x[p], v = y[q] - y[p], l = Math.hypot(u, v) || 1; a[i] = -v / l; b[i] = u / l; }
+  return [a, b];
+}
+/** The mean round each ring, smoothed (`w`: how many rings), as a function of the radius; `per` rings a unit. */
+function rings(a: Float32Array, per: number, w: number): (r: number) => number {
+  const N = GROUND, m = Math.ceil(30 * per), s = new Float64Array(m), c = new Float64Array(m), o = new Float64Array(m), r = Math.ceil(4 * w);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const b = Math.floor(Math.hypot((i + 0.5) * D - EXT, (j + 0.5) * D - EXT) * per); s[b] += a[j * N + i]; c[b]++; }
+  for (let b = 0; b < m; b++) s[b] /= c[b] || 1;
+  for (let b = 0; b < m; b++) { let t = 0, q = 0; for (let k = -r; k <= r; k++) { const f = Math.exp(-0.5 * (k / w) ** 2); t += f * s[Math.min(Math.max(b + k, 0), m - 1)]; q += f; } o[b] = t / q; }
+  return (x) => { const u = Math.min(Math.max(x * per - 0.5, 0), m - 1.001), b = Math.floor(u); return o[b] + (o[b + 1] - o[b]) * (u - b); };
+}
+
+export function foundation6(s: Make6, courses: readonly Course6[]): Foundation6 {
+  const N = GROUND, n2 = N * N, g = s.gas, lot = s.lot * 1000, hR = s.scale, rm = 0.82 * RADIUS, half = s.bar.half, cb = Math.cos(s.bar.angle), sb = Math.sin(s.bar.angle), f32 = (): Float32Array => new Float32Array(n2);
+  const plan = new Float32Array(n2 * 4), sheet = new Float32Array(n2 * 4), more = new Float32Array(n2 * 4), lights = new Float32Array(n2 * 4), X = f32(), Y = f32(), R = f32();
+  for (let j = 0, c = 0; j < N; j++) for (let i = 0; i < N; i++, c++) { X[c] = (i + 0.5) * D - EXT; Y[c] = (j + 0.5) * D - EXT; R[c] = Math.hypot(X[c], Y[c]) + 1e-4; }
+
+  // The arms. The gas does not follow the courses to the letter: the places are pushed about a little, as by great eddies.
+  const eddies = every(3.4, 0.25, 6), [wx, wy] = twoFields(N, lot + 11, eddies, eddies), So = f32(), Sg = f32(), DX = f32(), DY = f32();
+  for (let c = 0; c < n2; c++) { wx[c] = X[c] + g.wander * wx[c]; wy[c] = Y[c] + g.wander * wy[c]; }
+  const still = placesOf(X, Y), pushed = placesOf(wx, wy), add = (a: Float32Array, c: number, v: number): void => { a[c] = Math.max(a[c], v) * 0.6 + (a[c] + v) * 0.4; };
+  for (const k of courses) {
+    const [nx, ny] = sideways(k.x, k.y, k.n), w = k.wide, mix = (a: Float64Array, i: number, t: number): number => a[i] + (a[i + 1] - a[i]) * t;
+    for (let i = 0; i < k.n; i++) if (nx[i] * k.x[i] + ny[i] * k.y[i] < 0) { nx[i] = -nx[i]; ny[i] = -ny[i]; }          // outward
+    nearLine(k.x, k.y, k.n, Math.min(5, 4 * k.wideOld), still, (c, i, t, d) => add(So, c, mix(k.old, i, t) * Math.exp(-0.5 * (d / k.wideOld) ** 2)));
+    nearLine(k.x, k.y, k.n, Math.min(5, Math.max(7 * g.laneFall * w, 1.2)), pushed, (c, i, t, d) => {
+      const qx = mix(k.x, i, t), qy = mix(k.y, i, t), off = g.laneOff * w;
+      // a sharp rise on the side the gas comes in from (the lane), a slow fall behind it
+      const u = (Math.hypot(wx[c], wy[c]) >= Math.hypot(qx, qy) ? d : -d) + off, v = mix(k.gas, i, t);
+      if (v > 0) add(Sg, c, v * (u < 0 ? Math.exp(-0.5 * (u / (g.laneIn + 0.06 * w)) ** 2) : g.laneShare * Math.exp(-u / (0.2 * g.laneFall * w)) + (1 - g.laneShare) * Math.exp(-u / (g.laneFall * w))));
+      if (d > 2) return;
+      // the arms' own flow draws gas to that inner edge, never past it
+      const ax = mix(nx, i, t), ay = mix(ny, i, t), e = (wx[c] - qx) * ax + (wy[c] - qy) * ay + off, side = e < 0 ? 0 : 1, a = -e * g.laneC[side] * mix(k.lane, i, t) * Math.exp(-Math.abs(e) / (g.laneW[side] * (0.6 + 0.5 * w)));
+      DX[c] += a * ax; DY[c] += a * ay;
+    });
+  }
+
+  // The disc's gas: lopsided, its rim ragged, thinning out before the map ends; in complexes, here rich, there nearly empty.
+  const [rag, lumps] = twoFields(N, lot + 92, several([1, 3], [0.15, 1]), near(4)), [slow, uneven] = twoFields(N, lot + 91, near(12), several([0.6, 14], [0.2, 5])), [cloud, inner] = twoFields(N, lot + 401, several([0.8, 1.8], [0.6, 0.7]), several([1, 1.5], [0.7, 0.5]));
+  const Rw = f32(), Rr = f32(), sig = f32(), shade = shades(s, still), ringShade = rings(shade, 10, 4), xb = (c: number): number => cb * X[c] + sb * Y[c], yb = (c: number): number => -sb * X[c] + cb * Y[c];
+  let sum = 0, many = 0;
+  for (let c = 0; c < n2; c++) {
+    const r = R[c], w = Rw[c] = r / (1 + g.lop * Math.cos(Math.atan2(Y[c], X[c]) - g.lopAt) + 0.05 * slow[c]), q = Rr[c] = w * (1 + g.rimRag * rag[c]);
+    const v = Math.exp(-w / (1.8 * hR) + g.lumps * lumps[c]) * smooth((1.3 * rm - q) / (0.45 * rm)) * (g.floor * (1 - g.bay * Math.exp(-((r / (0.95 * half)) ** 4))) + g.gain * Sg[c]);
+    if (r > 7.5 && r < 8.5) { sum += v; many++; }
+    sig[c] = v;
+  }
+  const k0 = (g.atSun * many) / sum, k1 = (1 / 1.8 - 1 / g.reach) / hR;
+  for (let c = 0; c < n2; c++) {
+    const r = R[c];
+    let v = sig[c] * k0; if (g.ring > 0) v += g.ring * Math.exp(-0.5 * ((Math.hypot(xb(c), yb(c) / 0.8) - g.ringR) / g.ringW) ** 2);
+    v *= Math.exp((Math.min(Rw[c], 22) - 8) * k1) * smooth((18.5 - Math.max(Rr[c], Rw[c])) / 7) * smooth((19 - r) / 3) * Math.exp(g.cloud * cloud[c] - 0.5 * g.cloud ** 2) * (shade[c] / ringShade(r));
+    // the bar has swept its own path: the net of dust lies beside it, not over it
+    if (g.barClear > 0) v *= 1 - g.barClear * Math.exp(-((xb(c) / (0.95 * half)) ** 4) - (yb(c) / (g.barClearW * half)) ** 2);
+    sig[c] = v;
+  }
+  if (g.barGas > 0) barLanes(s, still, sig, DX, DY);
+  if (g.heart > 0) heart(s, X, Y, R, sig);
+
+  // How strongly it is stirred: more by the arms and in the inner disc, less toward the rim, wandering. The gas's sheets, and how deep they are.
+  const [stir, deep] = twoFields(N, lot + 64, near(2), near(1.5)), [a, b] = twoFields(N, lot + 81, several([0.88, 1.5], [0.45, 0.6], [0.15, 0.25]), several([0.88, 1.2], [0.45, 0.5], [0.15, 0.22])), [mottle, patch] = twoFields(N, lot + 301, several([0.7, 1.6], [0.6, 0.5], [0.4, 0.15]), several([0.75, 0.9], [0.66, 0.35]));
+  const cells = N / (2 * EXT), smoothGas = soften(sig, N, 0.16 * cells), ringGas = rings(smoothGas, 4, 2), l = s.light, t = s.births, own = s.sheet; let depth = 0;
+  for (let c = 0; c < n2; c++) depth += deep[c] = Math.exp(own.vary * deep[c]);
+  depth /= n2;
+  // The old stars' weak wave on the arms, against its own ring; the mottling of those of middle age, no finer than their layer is deep.
+  const wave = soften(So, N, 0.3 * cells), young = soften(So, N, 0.25 * cells);
+  for (let c = 0; c < n2; c++) {
+    const out = smooth((l.armOut[0] - Rw[c]) / l.armOut[1]); wave[c] = 1 + l.arm * Math.min(wave[c] * out, 1.4);
+    young[c] = Math.exp(-Rw[c] / (l.midLength * hR)) * smooth((23 - Rw[c]) / 14) * (1 + l.midArm * Math.min(young[c] * out, 1.4)) * Math.exp(l.mottleOwn * mottle[c]);
+  }
+  const ringWave = rings(wave, 20, 5), ringYoung = rings(young, 20, 5); for (let c = 0; c < n2; c++) young[c] /= Math.max(ringYoung(R[c]), 1e-9);
+  const mot = soften(young, N, l.mottleSoft * cells);
+  for (let c = 0; c < n2; c++) {
+    const r = R[c], o = c * 4, up = 1 + own.flare * smooth((r - 8) / 8), h = deep[c] / depth;
+    plan[o] = sig[c]; plan[o + 1] = Math.min(Math.max((g.stir + g.stirArm * Math.min(Sg[c], 1) + g.stirWander * stir[c]) * (1 - 0.35 * smooth((r - 8) / 8)), 0.2), 1.4); plan[o + 2] = DX[c]; plan[o + 3] = DY[c];
+    sheet[o] = own.heave * up * a[c]; sheet[o + 1] = own.cold * up * h; sheet[o + 2] = own.heave * up * (0.5 * a[c] + 0.87 * b[c]); sheet[o + 3] = own.warm * up * h;
+    more[o] = Rr[c];
+    // cold and dense enough to stand in threads: the arms, the spurs, the inner disc; between the arms most is diffuse
+    more[o + 1] = Math.max(smooth((smoothGas[c] / Math.max(ringGas(r), 1e-6) - s.warm.coldAt[0]) / s.warm.coldAt[1]), 1 - smooth((r - 3.5) / 2.5));
+    // stars are born in the arms, few between them, none in a ring round the bar, whose edge is a ragged ramp
+    more[o + 2] = smooth((t.out - Rr[c]) / t.fade) * smooth((Rr[c] - t.from + 0.5 * t.fromW) / t.fromW) ** 2 * (0.15 + Sg[c] / (0.3 + Sg[c])) * Math.exp(t.rag * inner[c] * smooth((7 - r) / 4));
+    more[o + 3] = Math.exp(s.lifted.patch * patch[c] - 0.5 * s.lifted.patch ** 2);
+    lights[o] = wave[c] / Math.max(ringWave(r), 1e-6); lights[o + 1] = 0.8 * Math.cos(Math.atan2(Y[c], X[c]) - l.ragAt) + uneven[c]; lights[o + 2] = mot[c];
+  }
+  const bends = new Float32Array(BENDS * BENDS * 2);
+  for (let j = 0, c = 0; j < BENDS; j++) for (let i = 0; i < BENDS; i++, c += 2) { const x = ((i + 0.5) / BENDS) * 2 * EXT - EXT, y = ((j + 0.5) / BENDS) * 2 * EXT - EXT; bends[c] = s.bend * pn(x / 1.7 + 3.3, y / 1.7 + 6.1, 0.5, s.lot + 910); bends[c + 1] = s.bend * pn((x + 8.8) / 1.7 + 3.3, (y - 13.3) / 1.7 + 6.1, 0.5, s.lot + 911); }
+  return { plan, sheet, more, lights, bends };
+}
+
+/** Broad long shades between the arms and in to the bar, by lot: where gas lies thicker along the turning, with no star birth to show for it. (A factor; every ring keeps its gas, only shared out anew.) */
+function shades(s: Make6, p: Places): Float32Array {
+  const out = new Float32Array(GROUND * GROUND).fill(1), lot = s.lot * 1000 + 720; if (!(s.gas.swirl > 0)) return out;
+  for (let k = 0; k < s.gas.swirls; k++) {
+    const U = (m: number, a: number, b: number): number => a + (b - a) * uni(k, m, 0, lot), m = 80, L = U(2, 5, 14), ds = L / m, pit = ((8 - 1.8 * [4, 5, 6, 7].reduce((t, i) => t + Math.log(uni(k, i, 0, lot)), 0)) * Math.PI) / 180, w1 = wander(m, 0.2 * m, k, 1, lot), w2 = wander(m, 0.15 * m, k, 2, lot), x = new Float64Array(m), y = new Float64Array(m), w = new Float64Array(m), wide = new Float64Array(m), strong = U(3, 0.5, 1.2), broad = U(8, 0.14, 0.34);
+    for (let i = 0, r = U(0, 1.3, 6.5), th = U(1, 0, 2 * Math.PI); i < m; i++) {
+      const u = i / (m - 1), q = pit + 0.16 * w1[i]; r += Math.sin(q) * ds; th -= SPIN * (Math.cos(q) / r) * ds; x[i] = r * Math.cos(th); y[i] = r * Math.sin(th);
+      w[i] = smooth(u / 0.35) * smooth((1 - u) / 0.45) * Math.min(Math.max(1 + 0.5 * w2[i], 0.1), 2) * strong; wide[i] = broad * (0.6 + 0.1 * r);
+    }
+    nearLine(x, y, m, 2, p, (c, i, t, d) => { const h = wide[i] + (wide[i + 1] - wide[i]) * t; out[c] += s.gas.swirl * (w[i] + (w[i + 1] - w[i]) * t) * Math.exp(-0.5 * (d / h) ** 2); });
+  }
+  for (let c = 0; c < out.length; c++) { const r = Math.hypot(p.x[c], p.y[c]); out[c] = 1 + (out[c] - 1) * smooth((r - 0.8) / 1.2) * (1 - smooth((r - 7.5) / 3.5)); }
+  return out;
+}
+
+/** The two dust lanes on the bar's leading edges: a broad swell of gas, swept to a line by the bar's own flow. */
+function barLanes(s: Make6, p: Places, sig: Float32Array, DX: Float32Array, DY: Float32Array): void {
+  const g = s.gas, m = 100, half = s.bar.half, c0 = Math.cos(s.bar.angle), s0 = Math.sin(s.bar.angle), lot = s.lot * 1000 + 730, k = half / 4.5;
+  for (const side of [1, -1]) {
+    const x = new Float64Array(m), y = new Float64Array(m), w = new Float64Array(m), bow = wander(m, 0.15 * m, side, 0, lot), un = wander(m, 0.1125 * m, side, 1, lot);
+    for (let i = 0; i < m; i++) {
+      const t = 0.07 + ((g.barReach - 0.07) * i) / (m - 1), a = side * t * half, b = SPIN * side * half * (side > 0 ? 0.16 : 0.11) * Math.sin(Math.PI * Math.min(t, 1)) ** 0.8 * (1 - 0.35 * t) + 0.1 * k * bow[i];
+      x[i] = c0 * a - s0 * b; y[i] = s0 * a + c0 * b; w[i] = smooth((t - 0.07) / 0.15) * smooth((g.barReach - t) / 0.2) * Math.min(Math.max(0.9 + 0.2 * un[i], 0), 1.2);
+    }
+    const [nx, ny] = sideways(x, y, m);
+    nearLine(x, y, m, 1.6, p, (c, i, t, d) => {
+      const q = w[i] + (w[i + 1] - w[i]) * t, ax = nx[i] + (nx[i + 1] - nx[i]) * t, ay = ny[i] + (ny[i + 1] - ny[i]) * t, off = (p.x[c] - x[i] - (x[i + 1] - x[i]) * t) * ax + (p.y[c] - y[i] - (y[i + 1] - y[i]) * t) * ay;
+      sig[c] += g.barGas * Math.exp(-0.5 * (d / g.barWide) ** 2) * q * q;          // gas only where the flow gathers it: no blunt horn at the heart
+      const a = -off * g.barPull * Math.min(q, 1) * Math.exp(-d / g.barSweep); DX[c] += a * ax; DY[c] += a * ay;
+    });
+  }
+}
+
+/** Faint dust spiralling into the heart: several thin ragged courses by lot, not a wave of one length. */
+function heart(s: Make6, X: Float32Array, Y: Float32Array, R: Float32Array, sig: Float32Array): void {
+  const g = s.gas, lot = s.lot * 1000 + 740, e = every(3.2, 0.15, 3), [wx, wy] = twoFields(GROUND, s.lot * 1000 + 21, e, e), t = Math.tan((g.heartPitch * Math.PI) / 180);
+  const ways = Array.from({ length: 7 }, (_, k) => { const u = (m: number): number => uni(k, m, 0, lot), p = t * (0.7 + 0.8 * u(1)); return { ph: 2 * Math.PI * u(0), p, wide: 0.05 + 0.07 * u(2), from: 0.25 + 0.5 * u(3), to: 2.5 + 3 * u(4), much: 0.5 + u(5), sin: Math.sin(Math.atan(p)) }; });
+  for (let c = 0; c < sig.length; c++) {
+    if (R[c] > 8) continue;
+    const x = X[c] + 0.25 * wx[c], y = Y[c] + 0.25 * wy[c], r = Math.hypot(x, y) + 1e-3, th = Math.atan2(y, x), ln = Math.log(r / 0.3); let v = 0;
+    for (const w of ways) { const u = (th - w.ph + (SPIN * ln) / w.p) / (2 * Math.PI), d = ((u - Math.round(u)) * 2 * Math.PI * r * w.sin) / (w.wide * (0.5 + r / 3)); if (d * d < 40) v += w.much * Math.exp(-0.5 * d * d) * smooth((r - w.from) / 0.5) * smooth((w.to - r) / 2); }
+    sig[c] += g.heart * v * Math.exp(-R[c] / g.heartR) * g.atSun;
+  }
+}

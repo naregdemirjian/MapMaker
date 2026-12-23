@@ -2,6 +2,7 @@
 // driven by run.mjs; what it makes is kept in the scratch folder beside its inputs, never in the repository.
 import { Card6, doJobs, guessMakeCosts, type MakeJob, type MakeKind, type Pic } from '../../../../src/space/galaxy6-card.ts';
 import * as MAKE from '../../../../src/space/galaxy6-make.ts';
+import * as LAWS from '../../../../src/space/galaxy6-light.ts';
 import * as FLOW from '../../../../src/space/galaxy6-flow.ts';
 import * as SETTINGS from '../../../../src/space/galaxy6-settings.ts';
 
@@ -9,11 +10,12 @@ const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2'
 const bin = async (n: string): Promise<Float32Array> => new Float32Array(await (await fetch(n)).arrayBuffer());
 const json = async (n: string): Promise<any> => (await fetch(n)).json();
 /** Runs jobs a slice at a time, each waited for; how long they took, the slowest slice, by kind. */
-function run(jobs: MakeJob[], slice = 200): { ms: number; slowest: number; slices: number; by: Record<string, number> } {
+async function run(jobs: MakeJob[], slice = 200): Promise<{ ms: number; slowest: number; slices: number; by: Record<string, number> }> {
   const cost = guessMakeCosts(true), at = { n: 0 }, px = new Float32Array(4), by: Record<string, number> = {}, t0 = performance.now();
   let slowest = 0, slices = 0;
   while (jobs.length) {
     const t = performance.now(), parts = doJobs(jobs, at, slice, (k: MakeKind) => cost[k]);
+    if (!parts.length) { await new Promise((r) => setTimeout(r, 1)); continue; }
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px);
     const ms = performance.now() - t, est = parts.reduce((a, p) => a + p.est, 0);
     for (const p of parts) { by[p.kind] = (by[p.kind] ?? 0) + (ms * p.est) / est; if (p.est > slice / 3) cost[p.kind] = cost[p.kind] * 0.7 + (0.3 * ms * p.est) / est / p.units; }
@@ -61,4 +63,4 @@ async function clusters(M: any): Promise<{ list: Pic; keys: Pic; n: number; wide
   for (let i = 0; i < n; i++) { list.set([c[i * 5], c[i * 5 + 1], c[i * 5 + 2], c[i * 5 + 3]], i * 4); age[i * 2] = c[i * 5 + 4]; keys[i * 2 + 1] = i; }
   return { list: card.pic(wide, high, gl.RGBA32F, false, list), keys: card.pic(wide, high, gl.RG32UI, false, keys), n, wide, c };
 }
-Object.assign(window as any, { B: { flowsFrom, lawFrom, ground, sheets, clusters, gl, card, bin, json, run, read, save, MAKE, FLOW, SETTINGS } });
+Object.assign(window as any, { B: { flowsFrom, lawFrom, ground, sheets, clusters, gl, card, bin, json, run, read, save, MAKE, FLOW, SETTINGS, LAWS } });
