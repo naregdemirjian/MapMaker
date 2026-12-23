@@ -85,7 +85,7 @@ export class Layers {
     this.pastAt = t;
     let all = true;
     for (let i = this.past; i < list.length && compare(list[i]!.t, t) <= 0; i++) {
-      const p = clock.specOf(list[i]!) ? clock.progressAt(list[i]!, t) : 1;
+      const p = clock.specOf(list[i]!) ? Math.min(clock.progressAt(list[i]!, t), clock.now?.(list[i]!) ?? Infinity) : 1;
       if (p < 1) { all = false; if (p >= 0) yield list[i]!; }
       else if (all) this.past = i + 1;
     }
@@ -368,7 +368,9 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
     if (inTurn(clock.specOf(A)!.inTurn)) for (const f of moves.moveAt(A, -1, false)?.faces ?? []) if (states.get(f)?.assignment?.effectId !== A.effectId) cover(f);
   }
   for (const g of kept) {
-    if (compare(g.a.t, t) > 0 || (g.until && compare(t, g.until) >= 0) || !(clock.progressAt(g.a, t) / g.k < 1)) continue;
+    // (D9026: by the picture's own clock where it has one: after a pause the dates, planned as if Play had never been stopped, are ahead of it.)
+    const raw = clock.now ? clock.now(g.a) : g.until && compare(t, g.until) >= 0 ? Infinity : clock.progressAt(g.a, t);
+    if (compare(g.a.t, t) > 0 || !(raw / g.k < 1)) continue;
     land(g);
   }
   again();

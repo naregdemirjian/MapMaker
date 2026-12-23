@@ -200,8 +200,11 @@ export const BEHIND_AT_MOST = 1.5;
 /** How fast the flow catches up with the dates when the steps are over: this much of what it is behind, each second of story shown. */
 const CATCH_UP = 0.5;
 
-/** A move too quick for the eye: where its date falls on a film's clock (seconds), and how long it has on the dates. */
-export interface FastMove { at: number; len: number }
+/**
+ * A move too quick for the eye: where its date falls on a film's clock (seconds), and how long it has on the dates.
+ * (D9026) `want`: the seconds one told a length of its own needs until what follows on from it sets off; absent: a quick step's.
+ */
+export interface FastMove { at: number; len: number; want?: number }
 /** How far behind the dates a film's flow is, at places of the clock the borders are shown by: [place, seconds behind], in order. */
 export type Lag = Array<[number, number]>;
 
@@ -226,25 +229,27 @@ export function flowLag(fast: readonly FastMove[], seconds: number, end = Infini
   const start = from ?? null;
   const moves = fast.filter((m) => Number.isFinite(m.at) && m.len >= ONE_PLACE && (!start || m.at + m.len > start.at + ONE_PLACE)), out: Lag = [];
   if (!moves.length) return start && start.lag > 0 ? [[start.at, start.lag], [start.at + start.lag / CATCH_UP, 0]] : out;
-  const want = Math.max(TOO_FAST, seconds / 2);
-  // The places where a quick step sets off or is over; of each stretch between two of them, how long the quickest step on it has on the dates (Infinity: none is).
+  const want = Math.max(TOO_FAST, seconds / 2), has1 = (m: FastMove): number => (m.want ? (m.len * want) / m.want : m.len);
+  // The places where a quick step sets off or is over; of each stretch between two of them, how long the quickest step on it has on the dates (Infinity: none is). (D9026: the quickest for what it needs.)
   const at: number[] = [];
   const sets = (m: FastMove) => (start ? Math.max(m.at, start.at) : m.at);
   for (const x of moves.flatMap((m) => [sets(m), m.at + m.len]).sort((x, y) => x - y)) if (!at.length || x - at[at.length - 1]! >= ONE_PLACE) at.push(x);
   const placeOf = (x: number) => { let lo = 0, hi = at.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (at[mid]! <= x) lo = mid; else hi = mid - 1; } return lo; };
   const has = new Array<number>(at.length - 1).fill(Infinity), free = at.map((_, i) => i);
   const nextFree = (i: number): number => { let j = i; while (free[j] !== j) j = free[j] = free[free[j]!]!; return j; };
-  for (const m of [...moves].sort((x, y) => x.len - y.len)) {
+  for (const m of [...moves].sort((x, y) => has1(x) - has1(y))) {
     const to = placeOf(m.at + m.len);
-    for (let i = nextFree(placeOf(sets(m))); i < to; i = nextFree(i)) { has[i] = m.len; free[i] = i + 1; }
+    for (let i = nextFree(placeOf(sets(m))); i < to; i = nextFree(i)) { has[i] = has1(m); free[i] = i + 1; }
   }
   /** How far behind it may be at a place: it must have caught up at the end. */
   const room = (x: number) => Math.max(0, Math.min(BEHIND_AT_MOST, CATCH_UP * (end - x)));
+  /** (D9026) What a crowd can have at most, whatever those before it give up: less than they, near the film's end. */
+  const cap = has.map(() => Infinity);
   /** Through some stretches with every step shown for so long: how far behind it is after each; null: more than it may. */
   const through = (c: Crowd, level: number, each?: (i: number, lag: number) => void): number | null => {
     let lag = c.from;
     for (let i = c.i0; i < c.i1; i++) {
-      const d = at[i + 1]! - at[i]!, more = d * Math.max(0, level / has[i]! - 1), most = room(at[i + 1]!);
+      const d = at[i + 1]! - at[i]!, more = d * Math.max(0, Math.min(level, cap[i]!) / has[i]! - 1), most = room(at[i + 1]!);
       if (more > 0 && lag + more > most + 1e-9) return null;
       lag = has[i] === Infinity ? Math.max(0, lag - CATCH_UP * d) : Math.min(lag + more, most);
       each?.(i, lag);
@@ -265,6 +270,7 @@ export function flowLag(fast: readonly FastMove[], seconds: number, end = Infini
     const fromLast = (c: Crowd | undefined) => (c ? Math.max(0, through(c, c.level)! - CATCH_UP * (at[i0]! - at[c.i1]!)) : start ? Math.max(0, start.lag - CATCH_UP * (at[i0]! - start.at)) : 0);
     let c = levelled({ i0, i1: i, from: fromLast(crowds[crowds.length - 1]), level: 0 });
     // (Still behind from the crowd before, which had more: the two share.)
+    if (c.from > 0 && end < Infinity && crowds.length && c.level < crowds[crowds.length - 1]!.level - 1e-6) cap.fill(levelled({ i0, i1: i, from: 0, level: 0 }).level, i0, i);
     while (c.from > 0 && crowds.length && c.level < crowds[crowds.length - 1]!.level - 1e-6) { const last = crowds.pop()!; c = levelled({ i0: last.i0, i1: c.i1, from: last.from, level: 0 }); }
     crowds.push(c);
   }
@@ -290,6 +296,16 @@ export function lagAt(lag: Lag, x: number): number {
     return l0 + ((l1 - l0) * (x - x0)) / (x1 - x0);
   }
   return 0;
+}
+
+/** (D9026) How far behind the flow is as it shows a date, by the date's own place on the film's clock (`lagAt`: at a moment of the film). */
+export function lagOf(lag: Lag, u: number): number {
+  if (!lag.length || u >= lag[lag.length - 1]![0]) return lag.length ? lag[lag.length - 1]![1] : 0;
+  if (!(u > lag[0]![0])) return lag[0]![1];
+  let lo = 0, hi = lag.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (lag[mid]![0] <= u) lo = mid; else hi = mid; }
+  const [u0, l0] = lag[lo]!, [u1, l1] = lag[hi]!;
+  return u1 > u0 ? l0 + ((l1 - l0) * (u - u0)) / (u1 - u0) : l1;
 }
 
 /** Whether a film (`ShotTransitions.fast`) shows steps too quick for the eye in one steady flow (the default), or each exactly on its date. */
@@ -329,33 +345,69 @@ export function playedAt(segs: readonly PlayStretch[], seconds: number): Instant
 }
 /** The stretch in which a change sets off (one on the very date on which the next begins: before that). */
 const stretchAt = (segs: readonly PlayStretch[], t: Instant): number => { let i = segs.length - 1; while (i > 0 && compare(segs[i]!.t, t) >= 0) i--; return i; };
-/** Seconds from one date to another at the speed at which the first was played. */
-export function secondsAsPlayed(segs: readonly PlayStretch[], a: Instant, b: Instant): number { return diffMs(a, b) / msASecond(segs[stretchAt(segs, a)]!); }
+/** (D9026) How far behind the dates the borders are as a date is shown (seconds), as planned in the stretch of that number: a fast flow. */
+export type Late = (stretch: number, t: Instant) => number;
+/** (D9026) A playing in seconds of the screen since it began: when a date is shown, as planned in a stretch; when the next stretch begins; the one in which a change is seen to set off. */
+function onScreen(segs: readonly PlayStretch[], late?: Late) {
+  const n = segs.length, upTo = segs.map((_, i) => (i + 1 < n ? segs.slice(0, i + 1) : segs));
+  const shows = (i: number, d: Instant): number => playedTo(upTo[i]!, d) + (late ? late(i, d) : 0);
+  const over = (i: number): number => (i + 1 < n ? playedTo(segs, segs[i + 1]!.t, true) : Infinity);
+  const setsOff = (t: Instant): number => { let i = 0; while (i + 1 < n && (compare(t, segs[i + 1]!.t) > 0 || shows(i, t) > over(i))) i++; return i; };
+  return { shows, over, setsOff };
+}
+/** (D9026) The same playing as if it had never been stopped: what waits behind a longer move is planned by that, so that its front goes on as it did while Play stood. */
+export function neverStopped(segs: readonly PlayStretch[]): PlayStretch[] {
+  const out: PlayStretch[] = [];
+  for (const { t, rate } of segs) if (!out.length || out[out.length - 1]!.rate !== rate) out.push({ t, rate });
+  return out;
+}
+/** Seconds from one date to another at the speed at which the first was played (D9026: `late`, on the screen). */
+export function secondsAsPlayed(segs: readonly PlayStretch[], a: Instant, b: Instant, late?: Late): number {
+  if (!late) return diffMs(a, b) / msASecond(segs[stretchAt(segs, a)]!);
+  const { shows, setsOff } = onScreen(segs, late), i = setsOff(a);
+  return shows(i, b) - shows(i, a);
+}
+
+/** (D9026) What else `playedThrough` may be told. */
+export interface PlayedMore {
+  /**
+   * When the move arrives by the history, for one told a length of its own that was too short to be seen at the speed it set
+   * off at (so it takes longer on the screen): slowed down or stopped on its way, it goes no further than the history has it.
+   */
+  told?: Instant;
+  /** It goes by the history's own dates: it has arrived when this one is shown, whatever the speed. */
+  end?: Instant;
+  /** A fast flow. */
+  late?: Late;
+  /** The date Play itself has come to, and for how many seconds it has stood there. Absent: `at`, `extra`. */
+  date?: Instant; stood?: number;
+}
 
 /**
  * How far a move has come at a date (`extra`: so many seconds later, the date standing), and the seconds since it set off
  * (`at` null: those it takes in all). It keeps the pace it set off with, `seconds` for all of it or until what follows on from
  * it (`next`) sets off, whatever speed is chosen on its way, and goes faster only where the next one comes sooner now: nothing
  * under way jumps, and nothing that has arrived sets off again. Past its end it goes on counting.
- * `told`: when it arrives by the history, for a move told a length of its own that was too short to be seen at the speed it set
- * off at (so it takes longer on the screen): slowed down or stopped on its way, it goes no further than the history has it.
+ * (D9026: gone through in seconds of the screen, in which a fast flow shows the dates a little later: a move goes evenly there too.)
  */
-export function playedThrough(segs: readonly PlayStretch[], seconds: number, t: Instant, next: Instant | null, at: Instant | null, extra = 0, told?: Instant): { progress: number; seconds: number } {
-  if (at && compare(at, t) < 0) return { progress: diffMs(t, at) / msASecond(segs[stretchAt(segs, t)]!) >= -ON_THE_DATE ? 0 : -1, seconds: 0 };
-  const first = stretchAt(segs, t), len = Math.max(1e-6, Math.min(seconds, next ? diffMs(t, next) / msASecond(segs[first]!) : Infinity));
-  let p = 0, took = 0, from = t;
+export function playedThrough(segs: readonly PlayStretch[], seconds: number, t: Instant, next: Instant | null, at: Instant | null, extra = 0, more: PlayedMore = {}): { progress: number; seconds: number } {
+  const { told, end } = more, { shows, over, setsOff } = onScreen(segs, more.late), first = setsOff(t), x0 = shows(first, t), x1 = at ? shows(segs.length - 1, at) + extra : Infinity;
+  if (at && compare(at, t) < 0) return { progress: x1 - extra - x0 >= -ON_THE_DATE ? 0 : -1, seconds: 0 };
+  const len = Math.max(1e-6, Math.min(seconds, next ? shows(first, next) - x0 : Infinity));
+  let p = 0, x = x0;
   for (let i = first; ; i++) {
-    const per = msASecond(segs[i]!), then = segs[i + 1], here = !then || (!!at && compare(at, then.t) <= 0), to = here ? at : then.t;
-    // What is left of its way: at its own pace, or by the time the next one sets off.
-    let rest = p < 1 ? Math.min((1 - p) * len, next ? diffMs(from, next) / per : Infinity) : 0;
+    const to = Math.min(x1, over(i)), here = to === x1;
+    // What is left of its way: at its own pace, or by the time the next one sets off; or until its own date is shown.
+    let rest = p < 1 ? (end ? shows(i, end) - x : Math.min((1 - p) * len, next ? shows(i, next) - x : Infinity)) : 0;
     if (p < 1 && !(rest > 1e-9)) { p = 1; rest = 0; }
-    const pace = p < 1 ? (1 - p) / rest : 1 / len, on = to ? diffMs(from, to) / per : Infinity, stands = here ? extra : then!.stood ?? 0;
-    if (!at && on + stands >= rest) return { progress: 1, seconds: took + rest };
-    const has = told && compare(to!, told) < 0 ? diffMs(t, to!) / diffMs(t, told) : Infinity;
-    p = i === first ? p + pace * on : Math.min(p + pace * on, Math.max(p, has));
-    if (stands > 0) p = Math.min(p + pace * stands, Math.max(p, has));
-    took += on + stands;
-    if (here) return { progress: p, seconds: took };
-    from = to!;
+    const pace = p < 1 ? (1 - p) / rest : 1 / len;
+    if (!at && to - x >= rest) return { progress: 1, seconds: x + rest - x0 };
+    // (Here the date moves, and then it may stand.)
+    const date = here ? more.date ?? at! : segs[i + 1]!.t, stood = here ? more.stood ?? extra : segs[i + 1]!.stood ?? 0, stands = Math.max(x, to - stood);
+    const has = told && compare(date, told) < 0 ? diffMs(t, date) / diffMs(t, told) : Infinity;
+    p = i === first ? p + pace * (stands - x) : Math.min(p + pace * (stands - x), Math.max(p, has));
+    if (to > stands) p = Math.min(p + pace * (to - stands), Math.max(p, has));
+    x = to;
+    if (here) return { progress: p, seconds: x - x0 };
   }
 }

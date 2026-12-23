@@ -18,7 +18,7 @@ export function whenSays(start: Instant, end: Instant | null, cal: Calendar, as:
     // (What both end with is said once: "264–146 BCE", "66–60 million years ago".)
     return !over || x === y || cal.format(start, 'year') === y ? x : `${era && x.endsWith(era) ? x.slice(0, -era.length) : x}–${y}`;
   }
-  if (!over || !b) return as === 'month' || short && a.day === 1 && !start.ms ? month(start, cal, true) : start.ms ? sayMoment(start, cal) : cal.format(start, 'day');
+  if (!over || !b) return as === 'month' ? month(start, cal, true) : start.ms ? sayMoment(start, cal) : cal.format(start, 'day');
   // (Hours apart: the hours.)
   if (a.year === b.year && a.month === b.month && a.day === b.day) return `${cal.format(start, 'day')}, ${two(a.hour)}:${two(a.minute)} – ${two(b.hour)}:${two(b.minute)}`;
   if (as === 'month' || short) return a.year === b.year ? (a.month === b.month ? (short ? `${a.day} – ${b.day} ${month(start, cal, true)}` : month(start, cal, true)) : `${month(start, cal, false)} – ${month(over, cal, true)}`) : `${month(start, cal, true)} – ${month(over, cal, true)}`;
