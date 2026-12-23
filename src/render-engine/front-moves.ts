@@ -118,7 +118,7 @@ export class Moves {
     const parent = land.map((_, i) => i);
     const find = (i: number): number => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
     const join = (i: number, j: number) => { const a = find(i), b = find(j); if (a !== b) parent[Math.max(a, b)] = Math.min(a, b); };
-    for (let i = 0; i < land.length; i++) for (const { other } of edgesOf(this.arr, land[i])) { const j = at.get(other); if (j !== undefined) join(i, j); }
+    for (let i = 0; i < land.length; i++) for (const other of this.across(land[i])) { const j = at.get(other); if (j !== undefined) join(i, j); }
     const roots = [...new Set(land.map((_, i) => find(i)))];
     if (roots.length > 1) {
       // Each piece: points along its outline, the direction of its middle, and how far it reaches from there.
@@ -147,12 +147,19 @@ export class Moves {
   }
 
   byMoveId(id: string): Move | undefined { return this.byId.get(id); }
+  /** (D9010) The parcels across a parcel's edges, each once, in the order they are met. */
+  across(f: number): readonly number[] {
+    let l = this.sides.get(f);
+    if (!l) { const s = new Set<number>(); for (const { other } of edgesOf(this.arr, f)) s.add(other); this.sides.set(f, (l = [...s])); }
+    return l;
+  }
+  private sides = new Map<number, readonly number[]>();
   /** (D9010) The parcels round a move's land. */
   round(m: Move): readonly number[] {
     let r = this.rounds.get(m.id);
     if (!r) {
       const own = new Set(m.faces), out = new Set<number>();
-      for (const f of m.faces) for (const { other } of edgesOf(this.arr, f)) if (!own.has(other)) out.add(other);
+      for (const f of m.faces) for (const other of this.across(f)) if (!own.has(other)) out.add(other);
       this.rounds.set(m.id, (r = [...out]));
     }
     return r;
@@ -160,7 +167,7 @@ export class Moves {
   private rounds = new Map<string, number[]>();
   /** Whether a move's land lies beside any of these parcels. */
   beside(m: Move, land: ReadonlySet<number>): boolean {
-    for (const f of m.faces) for (const { other } of edgesOf(this.arr, f)) if (land.has(other)) return true;
+    for (const f of m.faces) for (const other of this.across(f)) if (land.has(other)) return true;
     return false;
   }
   /** All the moves of a change's land for one gainer, each piece its own (for an advancing front). */
@@ -284,7 +291,7 @@ export function partyOf(env: MoveEnv, move: Move, a: Assignment, spec: CompiledT
   const party = new Map<string, Move>([[move.id, move]]), queue = [move];
   for (let q = 0; q < queue.length && party.size < 64; q++) {
     const m = queue[q], own = new Set(m.faces);
-    for (const f of m.faces) for (const { other } of edgesOf(moves.arr, f)) {
+    for (const f of m.faces) for (const other of moves.across(f)) {
       if (own.has(other)) continue;
       const an = moves.engine.latest(moves.spaceId, moves.layerId, other, a.t);
       if (!an || an.effectId === m.effectId || an.value !== move.value || compare(an.t, a.t) !== 0) continue;
@@ -299,6 +306,9 @@ export function partyOf(env: MoveEnv, move: Move, a: Assignment, spec: CompiledT
   return [...party.values()].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
 }
 
+/** (D9010) Whether a move whose front starts so may take longer than its own time: it waits somewhere past the share of it that leaves time to go. */
+export const mayTakeLonger = (way: { source: FrontSource; stretch?: number }): boolean => (way.source.kind === 'line' ? Array.prototype.some.call(way.source.waits, (w: number) => w > LATEST_WAIT) : (way.stretch ?? 1) > 1);
+
 /** (D9010) The moves a change is drawn as: a front from the border in each connected part, anything else (an expansion, a fade) as one whole. */
 export function partsOf(env: MoveEnv, a: Assignment): readonly Move[] {
   const sp = env.clock.specOf(a), m = sp?.style === 'border' && inTurn(sp.inTurn) ? null : env.moves.moveAt(a, -1, false);
@@ -310,7 +320,7 @@ export function partsOf(env: MoveEnv, a: Assignment): readonly Move[] {
  * holds for certain then (0: it has a border with such land). The nearer one goes first, whichever was recorded first.
  */
 export function ranksOf(env: MoveEnv, a: Assignment): Map<string, number> {
-  const { moves, clock } = env, { arr, engine, spaceId, layerId } = moves, t = a.t;
+  const { moves, clock } = env, { engine, spaceId, layerId } = moves, t = a.t;
   const own = new Map<number, Move>();
   /** (Whether a change is on its way on a parcel at that moment.) */
   const moving = (an: Assignment, f: number): boolean => {
@@ -326,7 +336,7 @@ export function ranksOf(env: MoveEnv, a: Assignment): Map<string, number> {
   for (const m of new Set(own.values())) {
     const by = new Set<Move>();
     let settled = false;
-    for (const f of m.faces) for (const { other } of edgesOf(arr, f)) {
+    for (const f of m.faces) for (const other of moves.across(f)) {
       const o = own.get(other);
       if (o) { if (o !== m) by.add(o); continue; }
       if (settled) continue;

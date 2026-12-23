@@ -40,11 +40,49 @@ export interface Stack { moves: ReadonlyArray<{ move: number; mine: boolean }>; 
 /** The cells of a grid in the plane: their size, the first one's corner, and how many. */
 export interface Cells { s: number; x0: number; y0: number; nx: number; ny: number }
 
-export interface GroundSource {
+export interface Parcels {
+  /** The parcel a place lies in (−1: none); `beside`: that of a place close by, where it is known. */
+  parcelAt(lon: number, lat: number, beside?: { lon: number; lat: number; parcel: number }): number;
+}
+
+/**
+ * What lies under the cells of a plane: each one's parcel, and its place. Asked for once and kept, for asking is most of
+ * the work of a grid, and the next moves of the same land ask for the same cells again.
+ */
+export class Lattice {
+  readonly projection: GeoProjection;
+  /** Sixteen by sixteen cells each: their parcels (−2: not asked for yet) and places. */
+  private readonly tiles = new Map<string, { parcel: Int32Array; places: Float32Array }>();
+  constructor(projection: GeoProjection) { this.projection = projection; }
+
+  under({ s, x0, y0, nx, ny }: Cells, map: Parcels): { parcel: Int32Array; places: Float32Array } {
+    const parcel = new Int32Array(nx * ny), places = new Float32Array(2 * nx * ny), I = Math.round(x0 / s), J = Math.round(y0 / s);
+    if (this.tiles.size > 4000) this.tiles.clear();
+    for (let j = J; j < J + ny; j++) for (let i = I, c = (j - J) * nx; i < I + nx;) {
+      const u = Math.floor(i / 16), v = Math.floor(j / 16), name = `${s}|${u}|${v}`;
+      let t = this.tiles.get(name);
+      if (!t) this.tiles.set(name, (t = { parcel: new Int32Array(256).fill(-2), places: new Float32Array(512) }));
+      for (let q = (j - 16 * v) * 16 + i - 16 * u; i < I + nx && i < 16 * (u + 1); i++, q++, c++) {
+        if (t.parcel[q] === -2) {
+          const ll = this.projection.invert?.([(i + 0.5) * s, (j + 0.5) * s]);
+          if (ll && Number.isFinite(ll[0]) && Number.isFinite(ll[1])) {
+            // (From the cell before it in its row, or above it: the same parcel mostly.)
+            const n = q % 16 && t.parcel[q - 1] >= 0 ? q - 1 : q >= 16 && t.parcel[q - 16] >= 0 ? q - 16 : -1;
+            t.parcel[q] = Math.max(-1, map.parcelAt(ll[0], ll[1], n < 0 ? undefined : { lon: t.places[2 * n], lat: t.places[2 * n + 1], parcel: t.parcel[n] }));
+            t.places[2 * q] = ll[0]; t.places[2 * q + 1] = ll[1];
+          } else t.parcel[q] = -1;
+        }
+        parcel[c] = t.parcel[q]; places[2 * c] = t.places[2 * q]; places[2 * c + 1] = t.places[2 * q + 1];
+      }
+    }
+    return { parcel, places };
+  }
+}
+
+export interface GroundSource extends Parcels {
   /** The plane names are placed in (label-place.ts), and the cells of it that count. */
-  projection: GeoProjection;
+  lattice: Lattice;
   cells: Cells;
-  parcelAt(lon: number, lat: number): number;
   /** Null: never the country's while these moves are under way. */
   stackOf(parcel: number): Stack | null;
   /** When a move's front comes to a place (0 to 1). */
@@ -53,17 +91,17 @@ export interface GroundSource {
   onLand: ((lon: number, lat: number) => boolean) | null;
 }
 
-/** About how many cells a grid has. */
+/** About how many cells a grid has; half as many in a hurry (names stand the same but for a hair). */
 const CELLS = 2000;
 
 /** The cells for a box of the plane. They have one of a row of sizes and lie on one lattice, so that the grids of the same land under other moves agree; `loose`: with some to spare, for a view that moves on. */
-export function cellsFor(box: readonly [number, number, number, number], loose = false): Cells {
+export function cellsFor(box: readonly [number, number, number, number], loose = false, many = CELLS): Cells {
   const w = Math.max(1e-9, box[2] - box[0]), h = Math.max(1e-9, box[3] - box[1]);
   // (Long narrow land has at least ten cells across.)
-  const want = Math.max(Math.min(Math.sqrt((w * h) / CELLS), Math.min(w, h) / 10), Math.sqrt((w * h) / (3 * CELLS)));
+  const want = Math.max(Math.min(Math.sqrt((w * h) / many), Math.min(w, h) / 10), Math.sqrt((w * h) / (3 * many)));
   const s = 2 ** (Math.round(2 * Math.log2(want)) / 2), step = loose ? 8 * s : s, x0 = Math.floor(box[0] / step) * step, y0 = Math.floor(box[1] / step) * step;
-  const many = (l: number) => Math.max(1, Math.ceil(l / step)) * Math.round(step / s);
-  return { s, x0, y0, nx: many(box[2] - x0), ny: many(box[3] - y0) };
+  const along = (l: number) => Math.max(1, Math.ceil(l / step)) * Math.round(step / s);
+  return { s, x0, y0, nx: along(box[2] - x0), ny: along(box[3] - y0) };
 }
 
 /** A measure of the room at each cell, and how much of it a name asks for. */
@@ -81,23 +119,18 @@ export class Ground {
   private readonly places: Float32Array;
 
   constructor(o: GroundSource) {
-    const { s, x0, y0, nx, ny } = (this.cells = o.cells), n = nx * ny, at = new Map<Stack, number>();
-    this.projection = o.projection;
-    this.parcel = new Int32Array(n).fill(-1);
+    const n = o.cells.nx * o.cells.ny, at = new Map<Stack, number>(), { parcel, places } = o.lattice.under(o.cells, o);
+    this.cells = o.cells; this.projection = o.lattice.projection; this.parcel = parcel; this.places = places;
     this.of = new Int16Array(n).fill(-1);
     this.land = new Uint8Array(n);
-    this.places = new Float32Array(2 * n);
-    for (let j = 0, c = 0; j < ny; j++) for (let i = 0; i < nx; i++, c++) {
-      const ll = o.projection.invert?.([x0 + (i + 0.5) * s, y0 + (j + 0.5) * s]);
-      if (!ll || !Number.isFinite(ll[0]) || !Number.isFinite(ll[1])) continue;
-      const f = o.parcelAt(ll[0], ll[1]), st = o.stackOf(f);
-      this.parcel[c] = f; this.places[2 * c] = ll[0]; this.places[2 * c + 1] = ll[1];
+    for (let c = 0; c < n; c++) {
+      const st = parcel[c] >= 0 ? o.stackOf(parcel[c]) : null;
       if (!st) continue;
       let k = at.get(st);
       if (k === undefined) { at.set(st, (k = this.stacks.length)); this.stacks.push(st); }
       this.of[c] = k;
-      for (let d = 0; d < st.moves.length; d++) (this.levels[d] ??= new Float32Array(n))[c] = o.levelAt(st.moves[d].move, ll[0], ll[1]);
-      if (!o.onLand || o.onLand(ll[0], ll[1])) this.land[c] = 1;
+      for (let d = 0; d < st.moves.length; d++) (this.levels[d] ??= new Float32Array(n))[c] = o.levelAt(st.moves[d].move, places[2 * c], places[2 * c + 1]);
+      if (!o.onLand || o.onLand(places[2 * c], places[2 * c + 1])) this.land[c] = 1;
     }
   }
 
@@ -115,8 +148,12 @@ export class Ground {
   }
   /** The cells on these parcels. */
   on(holds: (parcel: number) => boolean): Uint8Array {
-    const known = new Map<number, number>();
-    return Uint8Array.from(this.parcel, (f) => { let v = known.get(f); if (v === undefined) known.set(f, (v = f >= 0 && holds(f) ? 1 : 0)); return v; });
+    const out = new Uint8Array(this.parcel.length), known = new Map<number, number>();
+    for (let c = 0, f = -1, v = 0; c < out.length; c++) {
+      if (this.parcel[c] !== f) { f = this.parcel[c]; const k = f < 0 ? 0 : known.get(f); if (k === undefined) known.set(f, (v = holds(f) ? 1 : 0)); else v = k; }
+      if (v) out[c] = 1;
+    }
+    return out;
   }
 
   /** From the middle of each of these cells, how far it is to where they end, across counted `aspect` times shorter: the room there for a name's shape (0 beside them). */
@@ -230,8 +267,8 @@ export interface NamePlace { pos: Vec3; font: number; total: number; area: numbe
 const MOMENTS = 12;
 /** A name keeps so many times its own room between itself and what is not its country's, where there is as much; and as if it were so many times as tall. */
 const MARGIN = 2.5, AIR = 3;
-/** A name that has to leave one place for another fades out, and in, over so many of them. */
-const FADE = 1.5;
+/** From one of them to the next a name goes so many of its widths at most (over its country's own land); one that has to go further, or over other land or the sea, fades out, and in again, over so many of them. */
+const RUSH = 2, FADE = 1.5;
 
 /** The glide at a moment: how much each place at rest counts, and the part of the land it goes through. */
 interface Glide extends GlidePlace { w: readonly number[]; part: number; lines: readonly string[]; total: number; area: number; clear: number }
@@ -353,7 +390,7 @@ export class NamePlan {
     if (!a || !b) return !a && !b;
     if (a.part !== b.part || a.lines !== b.lines) return false;
     if (!a.ground || !a.at || !b.at) return true;
-    return Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) <= Math.max(2.5 * a.ground.cells.s, Math.min(a.wide * a.font, b.wide * b.font)) && a.ground.joins(a.own!, b.own!, a.at, b.at);
+    return Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) <= Math.max(2.5 * a.ground.cells.s, RUSH * Math.min(a.wide * a.font, b.wide * b.font)) && a.ground.joins(a.own!, b.own!, a.at, b.at);
   }
 
   /** The name's place at a moment of a stretch: a smooth curve through its moments; paler toward a time between two of them that do not go over into each other, and clearer again after it. */
@@ -397,9 +434,11 @@ export interface Rest<P> { pos: readonly [number, number]; font: number; lines: 
 export interface ViewPart { key: string; box(p: GeoProjection): [number, number, number, number] | null; shows(lon: number, lat: number): boolean }
 
 /** One picture of a layer, for the names whose countries' land is on the move. */
-export interface NamesNow<P extends PieceLike> {
-  /** Names the record and the parcels. */
-  record: string;
+export interface NamesNow<P extends PieceLike> extends Parcels {
+  /** Names the record and the parcels; and the parcels alone. */
+  record: string; map: string;
+  /** One of many pictures in quick succession. */
+  hurried: boolean;
   /** What stays the same while the same moves are under way (names what is kept), and the states of its parcels. */
   snap: { after: ReadonlyMap<string, { faces: readonly number[] }>; groupOf: ReadonlyMap<number, { id: string }> };
   states: ReadonlyMap<number, FaceState>;
@@ -408,7 +447,6 @@ export interface NamesNow<P extends PieceLike> {
   lengthOf(m: MoveNow): number;
   /** The change of a parcel recorded before one of them. */
   before(parcel: number, a: Assignment): Assignment | null;
-  parcelAt(lon: number, lat: number): number;
   areaOf(parcel: number): number;
   /** Which connected part of these parcels each lies in. */
   partsOf(parcels: number[]): (parcel: number) => number;
@@ -448,6 +486,18 @@ export class MovingNames {
   private readonly kept = new WeakMap<object, Stretch>();
   /** A country's piece after a moment of the record. */
   private readonly pieces = new Map<string, unknown>();
+  /** The planes names were placed in, with what is known of their cells, for the map's parcels as they stand. */
+  private readonly planes = new Map<string, Lattice>();
+  private planesOf = '';
+  private plane(now: NamesNow<PieceLike>, lon: number): Lattice {
+    if (this.planesOf !== now.map) { this.planes.clear(); this.planesOf = now.map; }
+    const key = `${now.kind}|${lon}`;
+    let l = this.planes.get(key);
+    if (l) this.planes.delete(key); else l = new Lattice(now.plane(lon));
+    this.planes.set(key, l);
+    if (this.planes.size > 24) this.planes.delete(this.planes.keys().next().value!);
+    return l;
+  }
 
   private stretch(now: NamesNow<PieceLike>): Stretch {
     let s = this.kept.get(now.snap);
@@ -600,7 +650,6 @@ export class MovingNames {
   }
 
   private source<P extends PieceLike>(now: NamesNow<P>, s: Stretch, id: string, c: Country<P>, at: Array<Rest<P> | null>, look: NameLook<P>, times: Array<{ from: number; to: number; m: MoveNow }>, view: ViewPart | null): NameSource {
-    const { parcelAt, onLand } = now;
     /** What lies on a parcel, for this country (null: never its own). */
     const stackOf = (f: number): Stack | null => {
       let st = c.stacks.get(f);
@@ -626,16 +675,23 @@ export class MovingNames {
       ground: (span, part, glide) => {
         const its = src.parts(span), there = at.flatMap((r, i) => (r && its[i] === part && i >= span.first && i <= span.last ? [r] : []));
         // (The plane of the first of its places in that part, turned by whole tens of degrees: the same for the next moves of this land.)
-        const lon = 10 * Math.round(there[0].piece.centreLon / 10), plane = now.plane(lon);
-        /** Whether a place is the country's, with none of the moves under way on it. */
-        const calm = (x: number, y: number): boolean | null => { const st = stackOf(parcelAt(x, y)); if (!st) return false; for (const m of st.moves) { if (span.done.includes(m.move)) return m.mine; if (span.on.includes(m.move)) return null; } return st.base; };
-        if (glide.every((p) => quiet(p, plane, calm))) return null;
-        const box = boxOf(there.map((r) => r.piece.box), plane, view), cells = box && cellsFor(box, !!view);
+        const lon = 10 * Math.round(there[0].piece.centreLon / 10), lattice = this.plane(now, lon), plane = lattice.projection;
+        const box = boxOf(there.map((r) => r.piece.box), plane, view), cells = box && cellsFor(box, !!view, now.hurried ? CELLS / 2 : CELLS);
         if (!cells) return null;
+        /** Whether a parcel is the country's, with none of the moves under way on it (null: one is). */
+        const known = new Map<number, boolean | null>();
+        const calm = (f: number): boolean | null => {
+          let v = known.get(f);
+          if (v === undefined) { const st = f < 0 ? null : stackOf(f), m = st?.moves.find((x) => span.done.includes(x.move) || span.on.includes(x.move)); known.set(f, (v = !st ? false : !m ? st.base : span.done.includes(m.move) ? m.mine : null)); }
+          return v;
+        };
+        // (Asked again only where the glide has gone on a little.)
+        let last: GlidePlace | null = null;
+        if (glide.every((p) => { if (last && near(last, p)) return true; last = p; return quiet(p, lattice, cells.s, now, calm); })) return null;
         const key = `${id}|${now.kind}|${lon}|${cells.s}|${cells.x0}|${cells.y0}|${cells.nx}|${cells.ny}|${times.map((t) => t.m.field?.nx ?? 0).join(',')}`;
         let g = s.grounds.get(key);
         if (!g) {
-          g = new Ground({ projection: plane, cells, parcelAt, stackOf, levelAt: (m, x, y) => level(times[m].m, x, y), onLand });
+          g = new Ground({ lattice, cells, parcelAt: now.parcelAt, stackOf, levelAt: (m, x, y) => level(times[m].m, x, y), onLand: now.onLand });
           if (s.grounds.size > 60) s.grounds.clear();
           s.grounds.set(key, g);
         }
@@ -671,11 +727,14 @@ function boxOf(boxes: Array<readonly [number, number, number, number]>, plane: G
   return b[2] > b[0] && b[3] > b[1] ? b : null;
 }
 
+/** Whether two places of a glide are the same but for a twentieth of the name's room. */
+const near = (a: GlidePlace, b: GlidePlace): boolean => { const r = 0.05 * roomFor(a.font, a.high); return Math.abs(b.font - a.font) < 0.05 * a.font && Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1], a.pos[2] - b.pos[2]) < r; };
 /** Whether a name at a place of its glide stands on its country's own land with nothing on the move beneath it (`calm`: true: its own, null: on the move). */
-function quiet(g: GlidePlace, plane: GeoProjection, calm: (lon: number, lat: number) => boolean | null): boolean {
-  const ll = lonLat(g.pos), p = plane(ll);
-  if (!p || !calm(ll[0], ll[1])) return false;
-  const r = 1.15 * roomFor(g.font, g.high);
-  for (let q = 0; q < 16; q++) { const c = Math.cos((q * Math.PI) / 8), h = Math.sin((q * Math.PI) / 8); for (const z of [0.55, 1]) { const at = plane.invert?.([p[0] + c * r * g.aspect * z, p[1] + h * r * z]); if (at && calm(at[0], at[1]) === null) return false; } }
+function quiet(g: GlidePlace, lattice: Lattice, s: number, map: Parcels, calm: (parcel: number) => boolean | null): boolean {
+  const ll = lonLat(g.pos), p = lattice.projection(ll);
+  if (!p || !Number.isFinite(p[0]) || !calm(map.parcelAt(ll[0], ll[1]))) return false;
+  const r = 1.15 * roomFor(g.font, g.high) + 0.5 * s, i = Math.floor((p[0] - r * g.aspect) / s), j = Math.floor((p[1] - r) / s), nx = Math.ceil((p[0] + r * g.aspect) / s) - i, ny = Math.ceil((p[1] + r) / s) - j;
+  const { parcel } = lattice.under({ s, x0: i * s, y0: j * s, nx, ny }, map);
+  for (let v = 0, c = 0; v < ny; v++) for (let u = 0; u < nx; u++, c++) if (Math.hypot(((i + u + 0.5) * s - p[0]) / g.aspect, (j + v + 0.5) * s - p[1]) <= r && calm(parcel[c]) === null) return false;
   return true;
 }

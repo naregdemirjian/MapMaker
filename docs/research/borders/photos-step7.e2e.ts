@@ -1,6 +1,7 @@
 // Step 7a's pictures (D9010, D9011): the names during a move, with real countries; films made with their real button and
 // Play with its own. Run on the build before and on the build now, then laid side by side.
-//   node scripts/build.mjs && node --disable-warning=ExperimentalWarning docs/research/borders/photos-step7.e2e.ts --frames=<dir> [--view=terrain]
+//   node scripts/build.mjs && node --disable-warning=ExperimentalWarning docs/research/borders/photos-step7.e2e.ts --frames=<dir> [--view=terrain] [--rate=6] [--span=0,99]
+//     (so many pictures of a second of film; from and to which second)
 //   node --disable-warning=ExperimentalWarning docs/research/borders/photos-step7.e2e.ts --play=<dir>       History's Play, the map's own canvas
 //   node --disable-warning=ExperimentalWarning docs/research/borders/photos-step7.e2e.ts --sheets=<before>,<now>[,<file>]
 // Written to e2e/output/photos-step7*/; copy what is kept to docs/research/borders/.
@@ -62,7 +63,7 @@ try {
       const before = await page.evaluate(() => (window as any).__mapmaker.store.world.all('sequence').map((q: any) => q.id) as string[]);
       await page.getByTestId('new-shot-history').click();
       const film = await (await page.waitForFunction((was) => { const s = (window as any).__mapmaker.store, q = s.shotId && s.world.get('sequence', s.shotId); return q && !was.includes(q.id) ? q.id : null; }, before)).jsonValue() as string;
-      const got = await page.evaluate(async (id) => {
+      const got = await page.evaluate(async ({ id, rate, span }) => {
         const m = (window as any).__mapmaker, s = m.store, B = m.bench, kept = JSON.parse(s.world.get('sequence', id).settings), now = B.borderMoves?.filmNow ? B.borderMoves.filmNow(s.world, s.engine, kept) : kept, W = 960, H = Math.round((W * now.height) / now.width);
         // (The camera closer in than the button puts it: France reaches to South America.)
         const near = { lon: 3, lat: 42, zoom: Math.log2(360 / 52), rotation: 0, projection: 'equirectangular' };
@@ -71,7 +72,7 @@ try {
         r.quality = { ...B.EXPORT_QUALITY };
         const pngs: string[] = [], times: number[] = [];
         let ms = 0;
-        for (let f = 0; f < now.frames; f += Math.max(1, Math.round(now.fps / 6))) {
+        for (let f = Math.round(span[0]! * now.fps); f < Math.min(now.frames, span[1]! * now.fps); f += Math.max(1, Math.round(now.fps / rate))) {
           cx.clearRect(0, 0, W, H);
           const t0 = performance.now();
           B.renderFrame(cx, r, s.world, s.engine, st, f, all, W, H, s.basemap);
@@ -80,7 +81,7 @@ try {
           pngs.push(btoa(bin)); times.push(f / now.fps);
         }
         return { pngs, times, seconds: now.frames / now.fps, ms: ms / pngs.length };
-      }, film);
+      }, { id: film, rate: Number(arg('rate') ?? 6), span: (arg('span') ?? '0,99').split(',').map(Number) });
       rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
       got.pngs.forEach((p, i) => writeFileSync(join(dir, `${String(i).padStart(3, '0')}.png`), Buffer.from(p, 'base64')));
       writeFileSync(join(dir, 'times.json'), JSON.stringify(got.times));

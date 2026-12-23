@@ -21,7 +21,7 @@ import { isBaseEvent, TABLES, TABLE_NAMES } from '../world-model/schema.ts';
 import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, type FrontField, type Rings } from './front-field.ts';
 import { frontSourceOf } from './front-source.ts';
-import { Moves, partyOf, movesFront, type FullClock, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
+import { Moves, partyOf, movesFront, mayTakeLonger, type FullClock, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
 import { Layers, layered, underOf, type LayerNote } from './front-layers.ts';
 import { MovingNames, type NamesNow } from './front-names.ts';
 import { terrainSlowness } from './front-terrain.ts';
@@ -4979,8 +4979,15 @@ export class MapRenderer {
       this.layersKept.set(lkey, (L = new Layers()));
     }
     const env = this.moveEnv(arr, engine, spaceId, layerId, clock, lookOf);
-    const got = layered({ ...env, partyOf: (m, a, spec) => this.partyIn(env, m, a, spec), stretchOf: (m, a, spec) => { const f = this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], 1); return (f && this.moveStretch.get(f)) || 1; } }, L, t, states, changing, sig);
+    const got = layered({ ...env, partyOf: (m, a, spec) => this.partyIn(env, m, a, spec), stretchOf: (m, a, spec) => this.stretchOf(arr, env, m, a, spec) }, L, t, states, changing, sig);
     return { ...got, clock };
+  }
+  /** (D9010) How many times its own time a move takes. Its front is worked out for this only where it may have to wait so long. */
+  private stretchOf(arr: Arrangement, env: MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions }, m: Move, a: Assignment, spec: CompiledTransition): number {
+    const way = movesFront(env, this.partyIn(env, m, a, spec), spec, 1)?.ways().next().value;
+    if (way && !mayTakeLonger(way)) return 1;
+    const f = this.moveField(arr, env, m, a, spec, env.lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], 1);
+    return (f && this.moveStretch.get(f)) || 1;
   }
 
   /** Fields of the changes under way, the last used last, with the cells they hold together. */
@@ -7225,10 +7232,10 @@ export class MapRenderer {
     const { groups, engine, spaceId, layerId, tl, clock } = moving, held = this.layersKept.get(`${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${clock.key}`), proj = view.camera.projection;
     const whole = (b: [number, number, number, number]) => vis === null || (b[1] >= vis.south && b[3] <= vis.north && [-360, 0, 360].some((k) => b[0] + k >= vis.west && b[2] + k <= vis.east));
     return {
-      snap, states, moves: groups, record: `${engine.revision}|${arr.spaceId}|${arr.revision}|${layerId}`, kind: `${mask ? 'land' : 'all'}|${proj}`,
+      snap, states, moves: groups, record: `${engine.revision}|${arr.spaceId}|${arr.revision}|${layerId}`, map: `${arr.spaceId}|${arr.revision}`, hurried: this.hurried, kind: `${mask ? 'land' : 'all'}|${proj}`,
       lengthOf: (m) => clock.lengthOf(m.a) * (held?.heldOf(m.move ?? '') ?? 1),
       before: (f, a) => engine.latest(spaceId, layerId, f, tl, a),
-      parcelAt: (lon, lat) => { try { return this.parcelAt(arr, lonLatToVec(lon, lat)); } catch { return -1; } },
+      parcelAt: (lon, lat, near) => { try { const p = lonLatToVec(lon, lat); return near ? arr.locateBeside(p, lonLatToVec(near.lon, near.lat), near.parcel) : this.parcelAt(arr, p); } catch { return -1; } },
       areaOf: (f) => arr.faceArea(f),
       partsOf: (faces) => {
         const set = this.faceSet(arr, faces), gr = parcelGeometry(arr).graph(set.faces, arr.topology(), set.key), up = set.faces.map((_, i) => i), at = new Map(set.faces.map((f, i) => [f, i]));

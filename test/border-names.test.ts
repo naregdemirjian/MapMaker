@@ -3,7 +3,7 @@
 // with what is left, the gainer's is not carried over the sea, nothing jumps where a further move sets off or one arrives.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cellsFor, Ground, type Stack } from '../src/render-engine/front-names.ts';
+import { cellsFor, Ground, Lattice, type Stack } from '../src/render-engine/front-names.ts';
 import { planeOf } from '../src/render-engine/label-place.ts';
 import { levelAt } from '../src/render-engine/front-field.ts';
 import { easeOf } from '../src/render-engine/front-moves.ts';
@@ -23,12 +23,12 @@ import { ring, rng } from './helpers.ts';
 const STILL: Stack = { moves: [], base: true };
 
 test('the room round each cell is the distance to where the land ends, across counted shorter', () => {
-  const plane = planeOf('equirectangular', 0);
+  const lattice = new Lattice(planeOf('equirectangular', 0));
   for (let seed = 1; seed <= 6; seed++) {
     const r = rng(seed), cells = { s: 0.01, x0: -0.2, y0: -0.12, nx: 40, ny: 24 }, land = Uint8Array.from({ length: 960 }, () => (r.bool(0.93) ? 1 : 0)), aspect = [1, 3, 6][seed % 3];
     let c = 0;
-    const g = new Ground({ projection: plane, cells, parcelAt: () => c++, stackOf: () => STILL, levelAt: () => 0, onLand: null }), room = g.room(land, aspect);
-    assert.equal(c, 960);
+    const g = new Ground({ lattice, cells, parcelAt: () => c++, stackOf: () => STILL, levelAt: () => 0, onLand: null }), room = g.room(land, aspect);
+    assert.equal(c, seed === 1 ? 960 : 0, 'each cell asked for once');
     for (let k = 0; k < 960; k++) {
       let least = Infinity;
       if (!land[k]) { assert.equal(room[k], 0); continue; }
@@ -44,6 +44,26 @@ test('a grid has about as many cells whatever its land\'s shape, and grids of on
   const a = cellsFor([0, 0, 1, 1]), b = cellsFor([0.13, 0.21, 1.1, 1.17]);
   assert.equal(a.s, b.s);
   assert.ok(Math.abs((b.x0 - a.x0) / a.s - Math.round((b.x0 - a.x0) / a.s)) < 1e-9);
+});
+
+test('the parcels under a grid: the same as asking for each place by itself', () => {
+  const r = rng(7), w = new World(), spaceId = cmd.seedProject(w, 'Cells').result.spaceId, layerId = w.all('layer')[0].id, engine = new Engine(w);
+  // (Countries of every size, some of them long and crooked, and one island in another.)
+  for (let k = 0; k < 14; k++) {
+    const x = r.int(0, 24), y = r.int(0, 14), id = cmd.createEntity(w, { type_id: 'polity', name: `C${k}` }).result, n = 5 + r.int(0, 5), big = 0.4 + 5 * r.next();
+    const pts = Array.from({ length: n }, (_, i): [number, number] => { const a = (2 * Math.PI * i) / n, d = big * (0.5 + 0.5 * r.next()); return [x + d * Math.cos(a), y + d * Math.sin(a)]; });
+    cmd.paintTerritory(w, engine, { spaceId, layerId, ring: ring(pts), value: id, snap: 1e-7, mode: { kind: 'correct', t: { day: -Infinity, ms: 0 } }, transition: null });
+  }
+  const arr = w.arrangements.get(spaceId)!, RAD = Math.PI / 180;
+  let asked = 0;
+  for (const box of [[-6, -6, 30, 20], [3, 2, 9, 6], [11, 5, 11.6, 5.4]] as const) for (const lon of [0, 20]) {
+    const lattice = new Lattice(planeOf('equirectangular', lon)), cells = cellsFor([(box[0] - lon) * RAD, -box[3] * RAD, (box[2] - lon) * RAD, -box[1] * RAD]);
+    const { parcel, places } = lattice.under(cells, {
+      parcelAt: (x, y, near) => { asked++; return near ? arr.locateBeside(lonLatToVec(x, y), lonLatToVec(near.lon, near.lat), near.parcel) : arr.locate(lonLatToVec(x, y)); },
+    });
+    for (let c = 0; c < parcel.length; c++) assert.equal(parcel[c], arr.locate(lonLatToVec(places[2 * c], places[2 * c + 1])), `cell ${c} at ${places[2 * c]}, ${places[2 * c + 1]}`);
+  }
+  assert.ok(asked > 5000);
 });
 
 // ---- small histories
