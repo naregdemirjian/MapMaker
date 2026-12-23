@@ -34,9 +34,9 @@ lot, their fronts worked out in four orders: always the same pictures.
 beside it (68 of 3,150 places other than on the date; now 16).
 
 **Left.** Where land of the same country waits behind a longer move (D9010), Play shows it waiting and the date stood on has
-it taken, as recorded; paused it stays as Play shows it. **For the general interface**: the countries list counts land taken
-at once as leaving evenly until the event's longest border arrives (`land-ledger.ts`: a change ends with the event's last
-one); in the kept story Right, taken on 1 March, still has 860,000 km² on 28 March.
+it taken, as recorded; paused it stays as Play shows it (a picture saved then shows the date). **For the general interface**:
+the countries list counts land taken at once as leaving evenly until the event's longest border arrives (`land-ledger.ts`: a
+change ends with the event's last one); in the kept story Right, taken on 1 March, still has 860,000 km² on 28 March.
 
 **Held by** `border-views` (the real button, on the three views) and `border-speed`; both fail on the code before. A new scene
 of the yardstick asks its eight rules of the second border (it breaks none, nor did it before: it does not catch this
