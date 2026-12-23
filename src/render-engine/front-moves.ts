@@ -21,7 +21,7 @@ import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { type Engine, type Assignment, type CompiledTransition, orderCmp } from '../temporal-engine/engine.ts';
 import { type Instant, compare, add, addMs } from '../core-time/index.ts';
 import { E7, type Vec3 } from '../geo-kernel/vec.ts';
-import { inTurn, easeSetOff, easeArrive, uneaseSetOff, uneaseArrive } from '../domain/border-moves.ts';
+import { inTurn, easeSetOff, easeArrive, uneaseSetOff, uneaseArrive, type SoFar } from '../domain/border-moves.ts';
 import { betweenAt, levelAt, latestAt, comesAt, insideAt, stretchFor, LATEST_WAIT, type FrontField, type FrontSource, type Rings } from './front-field.ts';
 import { bowed, between, dirOf, lonLatOf } from './front-source.ts';
 
@@ -43,6 +43,8 @@ export interface MoveClock {
   flows?(p: Assignment, n: Assignment): boolean;
   /** (D9008) How far a change has come in the picture being drawn, where the clock runs on while the date stands; absent: `progressAt` the picture's moment. */
   now?(a: Assignment): number;
+  /** (D9022) How far a move had come, as seen, when the speed of Play was last changed. */
+  was?: ReadonlyMap<string, SoFar>;
   /** (D9008) Every change takes its full time, also past the setting off of what follows on from it (the switch "each arrives before the next sets off", off). */
   full?: FullClock;
 }

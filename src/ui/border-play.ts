@@ -16,6 +16,7 @@ import { store, type AppStore } from './store.ts';
 import { compare, diffMs, addMs, instant, toApproxYear, type Instant } from '../core-time/index.ts';
 import { DEFAULT_TRANSITIONS } from '../presentation/sequence.ts';
 import { borderMovesOf, playWay } from '../domain/border-settings.ts';
+import { playedTo, playedAt, type PlayStretch, type SoFar } from '../domain/border-moves.ts';
 import type { MapRenderer, ShotTransitionOptions } from '../render-engine/map-renderer.ts';
 import type { World } from '../world-model/world.ts';
 
@@ -34,39 +35,14 @@ export function mapPlaysMoves(w: World, spaceId: string): boolean {
   return playWay(borderMovesOf(w.get('map_space', spaceId))) === 'all';
 }
 
-/** A stretch of playing at one speed: from this date on, so many years of story a second. */
-export interface PlayStretch { t: Instant; rate: number }
-
-/** Seconds of playing from the first stretch's date to `x` (the last stretch runs on). */
-function playedTo(segs: readonly PlayStretch[], x: Instant): number {
-  let sum = 0;
-  for (let i = 0; i < segs.length; i++) {
-    const a = segs[i]!, b = segs[i + 1];
-    if (compare(x, a.t) <= 0 && i > 0) break;
-    const to = b && compare(x, b.t) > 0 ? b.t : x;
-    sum += diffMs(a.t, to) / (Math.max(1e-9, a.rate) * YEAR_MS);
-  }
-  return sum;
-}
-/** The date so many seconds of playing after the first stretch's date. */
-function dateAt(segs: readonly PlayStretch[], seconds: number): Instant {
-  let left = seconds;
-  for (let i = 0; i < segs.length; i++) {
-    const a = segs[i]!, b = segs[i + 1], per = Math.max(1e-9, a.rate) * YEAR_MS;
-    const len = b ? diffMs(a.t, b.t) / per : Infinity;
-    if (left <= len) return addMs(a.t, Math.round(left * per));
-    left -= len;
-  }
-  return segs[0]!.t;
-}
-
 /**
  * The clock of History's Play, as the renderer takes a film's: `at`, the date the picture shows; `segs`, the
  * stretches played since the playing began (what changed before the first is finished); `extra`, seconds the clock
- * has run on while the date stood (after a stop). `only`: one change alone moves.
+ * has run on while the date stood (after a stop). `only`: one change alone moves. (D9022) Where the speed was changed,
+ * or Play stopped and went on, what was on its way then keeps its pace (border-moves.ts `playedThrough`).
  */
 export function playClock(spaceId: string, at: Instant, segs: readonly PlayStretch[], extra = 0, o: { fast?: 'flow' | 'dates'; only?: string; full?: boolean } = {}): ShotTransitionOptions {
-  const from = segs[0]!.t, now = playedTo(segs, at);
+  const from = segs[0]!.t, now = playedTo(segs, at, true), last = segs[segs.length - 1]!;
   const since = (then: number, more: number) => (t: Instant): number => (compare(t, from) < 0 ? Infinity : then - playedTo(segs, t) + more);
   return {
     ...DEFAULT_TRANSITIONS, front: { ...DEFAULT_TRANSITIONS.front }, mode: 'all', timing: 'seconds', seconds: PLAY_SECONDS, restyleRecorded: false, inTurn: true,
@@ -74,9 +50,11 @@ export function playClock(spaceId: string, at: Instant, segs: readonly PlayStret
     secondsSince: since(now, extra),
     earlier: (seconds) => {
       const c = Math.max(0, now + extra - seconds);
-      return c >= now ? { t: at, secondsSince: since(now, c - now) } : { t: dateAt(segs, c), secondsSince: since(c, 0) };
+      return c >= now ? { t: at, secondsSince: since(now, c - now) } : { t: playedAt(segs, c), secondsSince: since(c, 0) };
     },
-    clockKey: `play|${spaceId}|${segs.map((g) => `${g.t.day}.${g.t.ms}.${g.rate}`).join('|')}|${o.only ?? ''}`,
+    stretches: segs,
+    before: segs.length > 1 ? () => { const { secondsSince, clockKey, stretches, before } = playClock(spaceId, last.t, segs.slice(0, -1), last.stood ?? 0, o); return { secondsSince, clockKey, stretches, before }; } : undefined,
+    clockKey: `play|${spaceId}|${segs.map((g) => `${g.t.day}.${g.t.ms}.${g.rate}${g.stood ? `.${g.stood}` : ''}`).join('|')}|${o.only ?? ''}`,
   };
 }
 
@@ -89,9 +67,8 @@ interface Run {
   spaceId: string; segs: PlayStretch[]; only?: string;
   /** The date of the last picture while playing. */ last: Instant;
   /** The player tells every date it goes to (`playGoes`): any other is one chosen by hand. */ told?: true;
-  /** Seconds the clock has run on while the date stood. */ extra: number;
-  /** Since Play stopped: when, the date it stopped on, and `extra` then. `at`, `on`: when the last picture was drawn, and how far the clock had run on; `most`: the longest it may. */
-  stopped: { wall: number; t: Instant; extra: number; at: number; on: number; most: number } | null;
+  /** Since Play stopped: when, and the date it stopped on. `at`, `on`: when the last picture was drawn, and for how many seconds the clock had run on; `most`: the longest it may. */
+  stopped: { wall: number; t: Instant; at: number; on: number; most: number } | null;
   /** Pictures drawn since the stop with nothing under way. */ idle: number;
 }
 let run: Run | null = null;
@@ -133,15 +110,9 @@ export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; s
     if (way !== 'all') { run = null; return null; }
     // The same playing goes on. A date set by hand, the loop back to the beginning, another map: it begins anew from there.
     const on = run && run.spaceId === s.spaceId && (run.stopped ? compare(s.time, run.stopped.t) === 0 : goesOn(run, s.time, rate));
-    if (!run || !on) run = { spaceId: s.spaceId, segs: [{ t: s.time, rate }], last: s.time, extra: 0, stopped: null, idle: 0 };
-    else {
-      resumed(run);
-      // (The speed changed while playing: a new stretch from this date; what is under way carries on without a jump.)
-      const g = run.segs[run.segs.length - 1]!;
-      if (g.rate !== rate) { if (compare(g.t, s.time) === 0) g.rate = rate; else run.segs.push({ t: s.time, rate }); }
-      run.last = s.time;
-    }
-    return { transitions: playClock(run.spaceId, s.time, run.segs, run.extra, full), seconds: playedTo(run.segs, s.time) + run.extra };
+    if (!run || !on) run = { spaceId: s.spaceId, segs: [{ t: s.time, rate }], last: s.time, stopped: null, idle: 0 };
+    else { playsAt(run, rate); run.last = s.time; }
+    return { transitions: playClock(run.spaceId, s.time, run.segs, 0, full), seconds: playedTo(run.segs, s.time, true) };
   }
   if (!run) return null;
   // Play has stopped (or one move is played while the date stands): the clock runs on until what is under way has arrived.
@@ -149,7 +120,7 @@ export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; s
     // (Stopped by a date chosen by hand, on the time bar or anywhere: that date as recorded, nothing runs on.)
     const g = run.segs[run.segs.length - 1]!;
     if (!goesOn(run, s.time, g.rate)) { run = null; return null; }
-    run.stopped = stoppedAt(s.time, run.extra, said.full || atEnd(s) ? RUN_ON_FULL : RUN_ON);
+    run.stopped = stoppedAt(s.time, said.full || atEnd(s) ? RUN_ON_FULL : RUN_ON);
   }
   const wall = performance.now(), st = run.stopped, since = (wall - st.wall) / 1000;
   // (D9014: what goes by history's own dates stands where the date stands; it is the others that finish.)
@@ -165,10 +136,9 @@ export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; s
   // (D9014: one that has long to wait yet goes on faster, so that it has arrived in time; it jumped.)
   st.on += ((wall - st.at) / 1000) * Math.max(1, left / Math.max(0.1, st.most - since));
   st.at = wall;
-  const extra = st.extra + st.on;
-  return { transitions: playClock(run.spaceId, s.time, run.segs, extra, full), seconds: playedTo(run.segs, s.time) + extra };
+  return { transitions: playClock(run.spaceId, s.time, run.segs, st.on, full), seconds: playedTo(run.segs, s.time, true) + st.on };
 }
-const stoppedAt = (t: Instant, extra: number, most: number): NonNullable<Run['stopped']> => { const wall = performance.now(); return { wall, t, extra, at: wall, on: 0, most }; };
+const stoppedAt = (t: Instant, most: number): NonNullable<Run['stopped']> => { const wall = performance.now(); return { wall, t, at: wall, on: 0, most }; };
 
 // ---- (D9014) where History's player begins and ends
 
@@ -177,7 +147,7 @@ export function playBegins(from: Instant): boolean {
   end = null;
   const w = store.world;
   if (!w || !mapPlaysMoves(w, store.spaceId)) return false;
-  if (!run || run.only || run.spaceId !== store.spaceId || compare(run.last, from) !== 0) run = { spaceId: store.spaceId, segs: [{ t: from, rate: store.historyPlay.yearsPerSecond }], last: from, extra: 0, stopped: null, idle: 0 };
+  if (!run || run.only || run.spaceId !== store.spaceId || compare(run.last, from) !== 0) run = { spaceId: store.spaceId, segs: [{ t: from, rate: store.historyPlay.yearsPerSecond }], last: from, stopped: null, idle: 0 };
   return true;
 }
 /**
@@ -187,13 +157,19 @@ export function playBegins(from: Instant): boolean {
  */
 export function playGoes(to: Instant): void {
   if (!run || run.only || run.spaceId !== store.spaceId || compare(to, run.last) < 0) return;
-  resumed(run);
+  playsAt(run, store.historyPlay.yearsPerSecond);
   run.last = to;
   run.told = true;
 }
-/** Play pressed again while moves were still finishing: they carry on from where they are. */
-function resumed(r: Run): void {
-  if (r.stopped) { r.extra = r.stopped.extra + r.stopped.on; r.stopped = null; r.idle = 0; }
+/** Playing goes on from the date of the last picture at this speed: another one than before, or after a stop while what was under way was still finishing (what sets off later starts from its beginning all the same). */
+function playsAt(r: Run, rate: number): void {
+  const g = r.segs[r.segs.length - 1]!, st = r.stopped, t = st?.t ?? r.last, stood = st?.on ?? 0;
+  if (!st && g.rate === rate) return;
+  const was = new Map<string, SoFar>();
+  for (const m of (drawnBy ?? store.renderer).lastMoves) if (m.move && m.far) was.set(m.move, m.far);
+  if (compare(g.t, t) !== 0 || (st && r.segs.length === 1)) r.segs.push({ t, rate, stood, was });
+  else { g.rate = rate; g.stood = (g.stood ?? 0) + stood; g.was = was; }
+  r.stopped = null; r.idle = 0;
 }
 /** When the last border still on its way by the dates arrives, if that is after `last` (both in years): one that waits behind a longer move. Null: none. */
 export function arrivesAfter(last: number): number | null {
@@ -229,7 +205,7 @@ export function playPlainMove(id: string, t: Instant): boolean {
   if (!store.world || compare(store.time, t) < 0) return false;
   store.stopPlay();
   if (store.historyPlay.on) store.set({ historyPlay: { ...store.historyPlay, on: false } });
-  run = { spaceId: store.spaceId, segs: [{ t, rate: store.playRate }], last: store.time, extra: 0, only: id, stopped: stoppedAt(store.time, 0, RUN_ON), idle: 0 };
+  run = { spaceId: store.spaceId, segs: [{ t, rate: store.playRate }], last: store.time, only: id, stopped: stoppedAt(store.time, RUN_ON), idle: 0 };
   store.notify();
   return true;
 }

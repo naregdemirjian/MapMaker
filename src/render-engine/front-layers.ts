@@ -16,7 +16,7 @@
 // move (`MoveClock.full`), and they are gone through in time order, so that every move is known before the next leans on it.
 import { type Engine, type Assignment, type CompiledTransition, type FaceState, orderCmp } from '../temporal-engine/engine.ts';
 import { type Instant, compare } from '../core-time/index.ts';
-import { inTurn } from '../domain/border-moves.ts';
+import { inTurn, waitsOn } from '../domain/border-moves.ts';
 import { type Moves, type Move, type MoveClock, type MoveEnv, partsOf, ranksOf, whenAt } from './front-moves.ts';
 
 /** A move under the top one of a parcel, still under way there. */
@@ -293,7 +293,7 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
     const fresh = inTurn(spec.inTurn);
     const m = fresh ? moves.moveAt(a, f, spec.style === 'border') : undefined;
     const k = (m && L.held.get(m.id)?.k) || 1;
-    const p = raw / k;
+    const p = waitsOn(m && clock.was?.get(m.id), raw, k);
     if (!(p < 1)) return null;
     return { spec, p: Math.max(0, p), move: m?.id ?? a.effectId, k };
   };
@@ -320,7 +320,7 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
     const base = cur ? cur.value : null;
     const top = list[0];
     // (As it came: the latest change alone, under way in its own time.)
-    if (list.length === 1 && !again && !overruled && top.k === 1 && st.transition) return;
+    if (list.length === 1 && !again && !overruled && top.k === 1 && st.transition && !clock.was?.has(top.move)) return;
     const fromOf = (i: number): string | null => (i + 1 < list.length ? list[i + 1].a.value : base);
     const now: FaceState = { value: top.a.value, assignment: top.a, transition: { from: fromOf(0), progress: top.p, spec: top.spec, prior: top.lower } };
     if (list.length > 1) {
@@ -343,6 +343,11 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
     }
     for (const f of g.move.faces) cover(f);
   };
+  // (D9022) What waited longer until the speed was changed goes on from where it was seen then.
+  if (clock.was) for (const f of changing) {
+    const a = states.get(f)?.assignment, c = a && clock.was.get(moves.moveAt(a, f, clock.specOf(a)?.style === 'border')?.id ?? '');
+    if (c && Math.abs(c.raw - c.p) > 1e-4) cover(f);
+  }
   const again = (): void => { if (slow.size) for (const f of changing) { const a = states.get(f)?.assignment; if (a && slow.has(`${a.effectId}|${a.value ?? ''}`)) cover(f); } };
   if (clock.full) {
     // (D9008) Every change takes its full time: all the land of every move under way.
