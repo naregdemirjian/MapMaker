@@ -24,6 +24,10 @@ the test still reads the row. The app is right; with that one line read from the
 the general interface, whose list it is.
 At `9d3f6fe1` (23:05 UTC; the globe to D1014, Map Studio to D4018 in it): type check, build, 2,156 of 2,156.
 At `d0fc9367` (23:29 UTC; Star maps' L4 in it): the very code its session tested, by its own count 2,168 of 2,168; not run again.
+At `ddf2d87c` (23 December, 00:15 UTC; Borders' step 6 in it): 2,199 of 2,199 by the count of that area's main session.
+**The long test lags behind**: of the first 40 steps of `workflows.e2e.ts` some twenty fail with any area's work (Borders'
+finding): old names of buttons, most of them. Given whole to the general interface (00:20 UTC), step by step: the test
+changed where the app is right, the app mended where it lost something. To be green before the next join into `main`.
 
 **What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made
 since; the globe `746885f8` (mostly made before the switch, saved after it), `0968c0ca` and on; Map Studio all after
