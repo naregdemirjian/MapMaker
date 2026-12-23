@@ -8,11 +8,14 @@ import { Engine, type Assignment, type TransitionSpec } from '../src/temporal-en
 import * as cmd from '../src/domain/commands.ts';
 import { gregorian, addMs, instant, compare, type Instant } from '../src/core-time/index.ts';
 import { MapRenderer } from '../src/render-engine/map-renderer.ts';
-import type { MoveClock } from '../src/render-engine/front-moves.ts';
+import { easeOf, type MoveClock } from '../src/render-engine/front-moves.ts';
+import { levelAt } from '../src/render-engine/front-field.ts';
+import { underOf } from '../src/render-engine/front-layers.ts';
+import { lonLatToVec } from '../src/geo-kernel/vec.ts';
 import { easeSetOff, easeArrive, playedThrough, playedTo, playedAt, flowLag, lagAt, type PlayStretch } from '../src/domain/border-moves.ts';
 import { setBorderMoves } from '../src/domain/border-switches.ts';
 import { store } from '../src/ui/store.ts';
-import { borderPlay, playBegins, playGoes } from '../src/ui/border-play.ts';
+import { borderPlay, borderPlayRuns, playBegins, playGoes } from '../src/ui/border-play.ts';
 import { ring } from './helpers.ts';
 
 const DAY = 86_400_000, YEAR = 365.2425;
@@ -104,7 +107,8 @@ function play(lot: number, how: { lengths?: boolean; full?: boolean }): { turns:
         if (!a || !tr) continue;
         const count = got.clock.now ? got.clock.now(a) : got.clock.progressAt(a, got.tl);
         out.set(a.effectId, { p: ease(tr.spec.easing, tr.progress), count, k: tr.progress > 0 ? count / tr.progress : 1 });
-        moves.set(a.effectId, { layerId, effectId: a.effectId, progress: tr.progress, line: null, until: got.clock.whenAt?.(a, 1) ?? null, left: 0.5, inTurn: true });
+        const until = got.clock.whenAt?.(a, 1) ?? null, k = tr.progress > 0 ? count / tr.progress : 1;
+        moves.set(a.effectId, { layerId, effectId: a.effectId, progress: tr.progress, line: null, until, left: until ? 0 : (1 - tr.progress) * k * got.clock.lengthOf(a), inTurn: true });
       }
       renderer.lastMoves = [...moves.values()] as typeof renderer.lastMoves;
       return out;
@@ -164,4 +168,123 @@ test('the same where every change takes its full time', () => {
   const got = all(LOTS, { lengths: true, full: true });
   assert.ok(got.turns > 100);
   assert.deepEqual(got.jumps, []); assert.deepEqual(got.backs, []);
+});
+
+// ---- (D9024) paused, the map stays as it is
+
+/** Left is taken in 60 days, Right (another country's land, or the same country's) on the same day as one plain change; `own`: Left has a border of its own with the land of who takes them. */
+function beside(o: { leftFirst: boolean; oneLand: boolean; own: boolean }) {
+  const w = new World(), spaceId = cmd.seedProject(w, 'Beside').result.spaceId, layerId = w.all('layer')[0].id, engine = new Engine(w), START = instant(-Infinity, 0);
+  const [S, L, R] = ['South', 'Left', 'Right'].map((name) => cmd.createEntity(w, { type_id: 'polity', name }).result);
+  const paint = ([x0, y0, x1, y1]: number[], value: string, mode: cmd.EditMode, transition: TransitionSpec | null = null) => cmd.paintTerritory(w, engine, { spaceId, layerId, ring: ring([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]), value, snap: 1e-7, mode, transition });
+  const left = [0, 0, 6, 6], right = [6, 0, 12, 6];
+  paint([o.own ? 0 : 6, -2, 12, 0], S, { kind: 'correct', t: START });
+  paint(left, L, { kind: 'correct', t: START });
+  paint(right, o.oneLand ? L : R, { kind: 'correct', t: START });
+  const ev = cmd.createEvent(w, { name: 'South strikes', start: base, end: null }).result;
+  const both = [() => paint(left, S, { kind: 'new', eventId: ev, at: base }, { style: 'border', easing: 'smooth', inTurn: true, for: { n: 60, unit: 'day' } }), () => paint(right, S, { kind: 'new', eventId: ev, at: base })];
+  for (const f of o.leftFirst ? both : both.reverse()) f();
+  // (Something later, so that the history goes on.)
+  const later = cmd.createEvent(w, { name: 'Later', start: plus(400), end: null }).result;
+  paint([20, 0, 21, 1], S, { kind: 'new', eventId: later, at: plus(400) });
+  const renderer = new MapRenderer(), R2 = renderer as any, arr = w.arrangements.get(spaceId)!, look = { roughness: 0, terrain: 0 }, lookOf = () => look; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const places: Array<{ x: number; y: number; f: number; left: boolean }> = [];
+  for (let y = 0.25; y < 6; y += 0.5) for (let x = 0.25; x < 12; x += 0.5) places.push({ x, y, f: arr.locate(lonLatToVec(x, y)), left: x < 6 });
+  /** Whose each place is in a picture of the date with this clock ('S': South's), and what is on its way in it. */
+  const look1 = (t: Instant, transitions: unknown): string => {
+    const { states, changing, clock } = R2.bordersAt(w, engine, spaceId, layerId, t, arr, transitions, { eventLooks: new Map(), project: null, own: true, lookOf }) as { states: Map<number, any>; changing: number[]; clock: MoveClock }, env = R2.moveEnv(arr, engine, spaceId, layerId, clock, lookOf); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const moves = new Map<string, unknown>();
+    for (const f of changing) {
+      const st = states.get(f), a = st?.assignment as Assignment | undefined, tr = st?.transition;
+      if (!a || !tr) continue;
+      const count = clock.now ? clock.now(a) : clock.progressAt(a, t), until = clock.whenAt?.(a, 1) ?? null;
+      moves.set(a.effectId, { layerId, effectId: a.effectId, progress: tr.progress, line: null, until, left: until ? 0 : Math.max(0, 1 - count) * clock.lengthOf(a), inTurn: true });
+    }
+    renderer.lastMoves = [...moves.values()] as typeof renderer.lastMoves;
+    return places.map(({ x, y, f }) => {
+      const st = states.get(f);
+      let v = st?.value ?? null;
+      if (st?.transition) {
+        const list = [{ a: st.assignment as Assignment, spec: st.transition.spec, progress: st.transition.progress, from: st.transition.from, move: env.moves.moveAt(st.assignment, f, true)?.id }, ...(underOf(st) ?? [])];
+        v = list[list.length - 1].from;
+        for (const l of list) { const fd = R2.moveField(arr, env, env.moves.byMoveId(l.move), l.a, l.spec, look, 72, 0), lv = easeOf(l.spec.easing, l.progress); if (fd && lv > 0 && levelAt(fd, x, y) <= lv) { v = l.a.value; break; } }
+      }
+      return v === S ? 'S' : '.';
+    }).join('');
+  };
+  return { w, engine, spaceId, renderer, places, look: look1 };
+}
+
+test('paused at any moment with a longer move beside one taken at once on the same day: no front changes its shape, and the date set by hand shows the same (D9024)', () => {
+  const s = store as unknown as Record<string, unknown>, was = { now: performance.now, raf: (globalThis as Record<string, unknown>).requestAnimationFrame };
+  let now = 5000;
+  performance.now = () => now;
+  (globalThis as Record<string, unknown>).requestAnimationFrame = () => 1;
+  try {
+    for (const own of [true, false]) for (const oneLand of [false, true]) for (const leftFirst of [true, false]) {
+      const g = beside({ own, oneLand, leftFirst }), what = `${own ? 'a border of its own' : 'none of its own'}, ${oneLand ? 'one country' : 'two countries'}, ${leftFirst ? 'the longer' : 'the other'} recorded first`;
+      for (const [rate, stops] of [[7 / YEAR, [2, 6, 12, 20, 30, 45, 57]], [1 / 12, [5, 20, 40]]] as Array<[number, number[]]>) for (const stop of stops) {
+        let day = -3;
+        const set = (on: boolean) => { s.historyPlay = { on, yearsPerSecond: rate, loop: false }; };
+        const picture = () => { const p = borderPlay(store); return g.look(store.time, p?.transitions); };
+        Object.assign(s, { world: g.w, engine: g.engine, spaceId: g.spaceId, renderer: g.renderer, mode: 'world' });
+        set(true); store.time = plus(day); playBegins(store.time); picture();
+        while (day < stop) { now += 1000 / 30; day += (rate * YEAR) / 30; const t = plus(day); playGoes(t); store.time = t; picture(); }
+        const says = `${what}, ${rate > 0.05 ? 'a month' : 'a week'} a second, paused on day ${stop}`;
+        set(false);
+        // For eight seconds: what goes by the seconds arrives, nothing goes back, and then it rests. (It jumped 0.3 s after the pause, and at a month a second 6 s after it.)
+        let last = picture();
+        for (let after = 0; after < 8; ) {
+          now += after < 2 ? 50 : 150; after += after < 2 ? 0.05 : 0.15;
+          const cur = picture();
+          for (let i = 0; i < cur.length; i++) {
+            assert.ok(!(last[i] === 'S' && cur[i] !== 'S'), `${says}: ${g.places[i].x}, ${g.places[i].y} goes back after ${after.toFixed(2)} s`);
+            // (At a week a second the longer one goes by its dates: the date stands, and so does it.)
+            assert.ok(cur[i] === last[i] || (after < 2 && !(g.places[i].left && rate < 0.05)), `${says}: ${g.places[i].x}, ${g.places[i].y} turns after ${after.toFixed(2)} s`);
+          }
+          last = cur;
+        }
+        // The same date set by hand: the record's picture, the same but right at the front (a tenth, where all of the longer one takes two seconds and its neighbour one and a half).
+        const byHand = g.look(store.time, undefined), other = [...byHand].filter((c, i) => c !== last[i]).length;
+        assert.ok(other <= (rate < 0.05 ? 0.02 : 0.1) * last.length, `${says}: ${other} of ${last.length} places are another's with the date set by hand`);
+        // And played on from there: nothing goes back.
+        set(true); playBegins(store.time);
+        for (let k = 0; k < 20; k++) { const cur = picture(); for (let i = 0; i < cur.length; i++) assert.ok(!(last[i] === 'S' && cur[i] !== 'S'), `${says}, played on: ${g.places[i].x}, ${g.places[i].y} goes back`); last = cur; now += 1000 / 30; day += (rate * YEAR) / 30; const t = plus(day); playGoes(t); store.time = t; }
+      }
+    }
+  } finally { performance.now = was.now; (globalThis as Record<string, unknown>).requestAnimationFrame = was.raf; s.historyPlay = { on: false, yearsPerSecond: 1, loop: false }; }
+});
+
+test('a paused picture at rest ends when the date is set, the history changed or the project left; it asks for no more pictures (D9024)', () => {
+  const s = store as unknown as Record<string, unknown>, was = { now: performance.now, raf: (globalThis as Record<string, unknown>).requestAnimationFrame };
+  let now = 9000, next: (() => void) | null = null;
+  performance.now = () => now;
+  (globalThis as Record<string, unknown>).requestAnimationFrame = (f: () => void) => { next = f; return 1; };
+  try {
+    const g = beside({ own: true, oneLand: false, leftFirst: true });
+    const rested = () => {
+      Object.assign(s, { world: g.w, engine: g.engine, spaceId: g.spaceId, renderer: g.renderer, mode: 'world' });
+      let day = -1; const rate = 7 / YEAR, set = (on: boolean) => { s.historyPlay = { on, yearsPerSecond: rate, loop: false }; };
+      const picture = () => { const f = next; next = null; f?.(); const p = borderPlay(store); g.look(store.time, p?.transitions); return p; };
+      set(true); store.time = plus(day); playBegins(store.time); picture();
+      while (day < 30) { now += 1000 / 30; day += (rate * YEAR) / 30; const t = plus(day); playGoes(t); store.time = t; picture(); }
+      set(false);
+      for (let k = 0; k < 60; k++) { now += 50; picture(); }
+      const p = picture();
+      assert.ok(p?.rests && !borderPlayRuns(), 'it rests, and Play\'s clock does not run');
+      assert.equal(next, null, 'and it asks for no more pictures');
+      return { picture, set, at: p.seconds };
+    };
+    const a = rested();
+    for (let k = 0; k < 5; k++) { now += 5000; const p = a.picture(); assert.ok(p?.rests); assert.equal(p.seconds, a.at, 'the same picture for as long as nothing is touched'); }
+    store.time = plus(31); assert.equal(a.picture(), null, 'another date'); store.time = plus(30); assert.equal(a.picture(), null, 'and that one again: as recorded');
+    const b = rested();
+    cmd.setEntityColor(g.w, g.w.all('entity')[0].id, '#336699');
+    assert.ok(b.picture()?.rests, 'another colour changes no border');
+    const later = cmd.createEvent(g.w, { name: 'Much later', start: plus(500), end: null }).result;
+    cmd.paintTerritory(g.w, g.engine, { spaceId: g.spaceId, layerId: g.w.all('layer')[0].id, ring: ring([[22, 0], [23, 0], [23, 1], [22, 1]]), value: g.w.all('entity')[0].id, snap: 1e-7, mode: { kind: 'new', eventId: later, at: plus(500) }, transition: null });
+    assert.equal(b.picture(), null, 'the history changed');
+    const c = rested();
+    s.mode = 'present'; assert.equal(borderPlay(store), null); s.mode = 'world'; assert.equal(c.picture(), null, 'Presentation looked at in between');
+  } finally { performance.now = was.now; (globalThis as Record<string, unknown>).requestAnimationFrame = was.raf; s.historyPlay = { on: false, yearsPerSecond: 1, loop: false }; }
 });

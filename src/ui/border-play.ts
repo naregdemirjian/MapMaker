@@ -6,7 +6,11 @@
 //
 // (D9014) At the end of the history the date goes on until the last border with a length of its own has arrived, one that
 // waits behind a longer move too (`arrivesAfter`), and what moves by the seconds finishes at its own pace. A loop turns
-// when all of it has arrived and has been seen for a moment (`restsAtEnd`).
+// when all of it has arrived and has been seen for a moment (`playAtEnd`).
+//
+// (D9024) Paused, the map stays as Play left it. A change that goes by history's own dates may have set off beside one
+// that goes by the seconds, so by the date alone its front would have another shape: while such a change is on its way
+// the picture keeps Play's clock, standing still, until the date or the history is changed. Played on, it goes on from it.
 //
 // "Only new work": a map made from now on carries the marker (`WorldSettings.borderMoves.play`); a map made before
 // plays as it did, until it is switched over (D9008: the map's own word, border-settings.ts `playWay`: by themselves,
@@ -69,7 +73,8 @@ interface Run {
   /** The player tells every date it goes to (`playGoes`): any other is one chosen by hand. */ told?: true;
   /** Since Play stopped: when, and the date it stopped on. `at`, `on`: when the last picture was drawn, and for how many seconds the clock had run on; `most`: the longest it may. */
   stopped: { wall: number; t: Instant; at: number; on: number; most: number } | null;
-  /** Pictures drawn since the stop with nothing under way. */ idle: number;
+  /** Pictures drawn since the stop with nothing under way by the seconds; `seen`, `left`: the moves of the last one, and how long they had to go in all. */ idle: number; seen?: unknown; left?: number;
+  /** (D9024) What goes by the seconds has arrived and the picture stays: the history it is of, with the map's own word on its borders. */ rests?: string;
 }
 let run: Run | null = null;
 let frame = 0;
@@ -98,7 +103,7 @@ const goesOn = (r: Run, t: Instant, rate: number): boolean => compare(t, r.last)
  * For the map's picture now: the clock border moves are shown by, or null (the date viewed, as recorded). `seconds`
  * tells one picture of the same date from the next. Called once for each picture of History's working view.
  */
-export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; seconds: number } | null {
+export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; seconds: number; /** (D9024) It stands still. */ rests?: true } | null {
   const w = s.world;
   if (!w || s.mode !== 'world') { run = null; return null; }
   drawnBy = s.renderer;
@@ -124,10 +129,21 @@ export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; s
   }
   const wall = performance.now(), st = run.stopped, since = (wall - st.wall) / 1000;
   // (D9014: what goes by history's own dates stands where the date stands; it is the others that finish.)
-  let moving = false, left = 0;
-  for (const m of s.renderer.lastMoves) if (run.only || !m.until) { moving = true; left = Math.max(left, m.left); }
-  run.idle = moving ? 0 : run.idle + 1;
-  if (run.spaceId !== s.spaceId || compare(s.time, st.t) !== 0 || since > st.most || (run.idle > 3 && since > 0.25)) { run = null; return null; }
+  // (D9024: nor does one move that was told a length too short to be seen, once it is as far as the date has it.)
+  const its = s.renderer.lastMoves;
+  let left = 0, all = 0;
+  for (const m of its) if (run.only || !m.until) { left = Math.max(left, m.left); all += 1 + m.left; }
+  if (its !== run.seen) { run.idle = all > 0 && (run.only || all !== run.left) ? 0 : run.idle + 1; run.seen = its; run.left = all; }
+  if (run.spaceId !== s.spaceId || compare(s.time, st.t) !== 0) { run = null; return null; }
+  const history = `${s.engine?.revision}|${JSON.stringify(said)}`;
+  if (!run.rests && (since > st.most || (run.idle > 3 && since > 0.25))) {
+    if (run.only || !its.length) { run = null; return null; }
+    run.rests = history;
+  }
+  if (run.rests) {
+    if (run.rests !== history) { run = null; return null; }
+    return { transitions: playClock(run.spaceId, s.time, run.segs, st.on, full), seconds: playedTo(run.segs, s.time, true) + st.on, rests: true };
+  }
   if (!frame) frame = requestAnimationFrame(tick);
   if (run.only) {
     const g = run.segs[0]!, at = addMs(g.t, Math.round(since * g.rate * YEAR_MS));
@@ -167,7 +183,7 @@ function playsAt(r: Run, rate: number): void {
   if (!st && g.rate === rate) return;
   if (compare(g.t, t) !== 0 || (st && r.segs.length === 1)) r.segs.push({ t, rate, stood });
   else { g.rate = rate; g.stood = (g.stood ?? 0) + stood; }
-  r.stopped = null; r.idle = 0;
+  r.stopped = null; r.idle = 0; delete r.rests;
 }
 /** When the last border still on its way by the dates arrives, if that is after `last` (both in years): one that waits behind a longer move. Null: none. */
 export function arrivesAfter(last: number): number | null {
@@ -188,7 +204,7 @@ export function playAtEnd(t: Instant, loop: boolean): boolean {
   if (run && !run.only && compare(t, run.last) > 0) run.last = t;
   if (!end || compare(end.t, t) !== 0) { end = { t, seen: 0 }; return loop; }
   if (!loop) return false;
-  if (run) { end.seen = 0; return true; }
+  if (run && !run.rests) { end.seen = 0; return true; }
   end.seen ||= performance.now();
   if (performance.now() - end.seen < LOOP_RESTS * 1000) return true;
   end = null;
@@ -208,5 +224,5 @@ export function playPlainMove(id: string, t: Instant): boolean {
   return true;
 }
 
-/** Whether border moves are being shown by Play's clock now (for tests). */
-export const borderPlayRuns = (): boolean => !!run;
+/** Whether Play's clock runs now: borders may be on their way by it (a paused picture at rest does not count). */
+export const borderPlayRuns = (): boolean => !!run && !run.rests;

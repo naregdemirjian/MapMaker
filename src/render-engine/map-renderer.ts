@@ -21,7 +21,7 @@ import { isBaseEvent, TABLES, TABLE_NAMES } from '../world-model/schema.ts';
 import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { betweenAt, buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, type FrontField, type Rings } from './front-field.ts';
 import { frontSourceOf } from './front-source.ts';
-import { Moves, partyOf, movesFront, mayTakeLonger, type FullClock, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
+import { Moves, partyOf, movesFront, mayTakeLonger, sooner, type FullClock, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
 import { Layers, layered, underOf, type LayerNote } from './front-layers.ts';
 import { MovingNames, type NamesNow } from './front-names.ts';
 import { terrainSlowness } from './front-terrain.ts';
@@ -5085,7 +5085,7 @@ export class MapRenderer {
     const env: MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions } = {
       // (D9020: with `pacing` off no step is part of a run.)
       moves: this.movesFor(arr, engine, spaceId, layerId), clock: this.pacing ? clock : { ...clock, flows: undefined }, lookOf,
-      fieldOf: (m: Move, a: Assignment, spec: CompiledTransition, depth: number): FrontField | null => this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], depth),
+      fieldOf: (m: Move, a: Assignment, spec: CompiledTransition, depth: number, first?: boolean): FrontField | null => this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], depth, first),
       ...(this.layering ? { heldOf: (id: string) => this.layersKept.get(lkey)?.heldOf(id), asks: (id: string) => !!this.layersKept.get(lkey)?.asks(id) } : {}),
     };
     return env;
@@ -5181,14 +5181,16 @@ export class MapRenderer {
    * clock), so the same whichever frame asks first, and over the move's whole land, so it keeps its shape when a
    * later change takes some of that land. Null: it has no front (a fade), or none can be made.
    */
-  private moveField(arr: Arrangement, env: MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions }, move: Move, a: Assignment, spec: CompiledTransition, look: FrontLookOptions, cells: number, depth: number): FrontField | null {
+  private moveField(arr: Arrangement, env: MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions }, move: Move, a: Assignment, spec: CompiledTransition, look: FrontLookOptions, cells: number, depth: number, first = false): FrontField | null {
     if (spec.style !== 'border' && spec.style !== 'advance' && spec.style !== 'dissolve') return null;
     const kind = spec.style === 'advance' ? 'advance' : spec.style === 'dissolve' ? 'scatter' : 'border';
     const ground = kind !== 'scatter' && look.terrain > 0 ? this.frontGround : null;
     const origins = kind === 'advance' ? JSON.stringify(spec.origins ?? spec.origin ?? null) : '';
     const { moves, clock } = env;
     const head = `M|${arr.spaceId}|${arr.revision}|${moves.engine.revision}|${moves.layerId}`;
-    const tail = `${kind}|${origins}|${look.roughness}${ground ? `|${look.terrain}|${ground.key}|${ground.seaLevel}` : ''}|${spec.easing}|${clock.key}`;
+    // (D9024: the same as without `first`, where nothing was taken sooner on its day.)
+    if (first && !moves.engine.recordedWith(moves.layerId, move.a).some((b) => sooner(clock, b, a))) first = false;
+    const tail = `${kind}|${origins}|${look.roughness}${ground ? `|${look.terrain}|${ground.key}|${ground.seaLevel}` : ''}|${spec.easing}|${clock.key}${first ? '|first' : ''}`;
     const key = `${head}|${move.id}|${cells}|${clock.lengthKey(a)}|${tail}`;
     let f = this.fieldCache.get(key);
     if (f === undefined) {
@@ -5202,11 +5204,11 @@ export class MapRenderer {
         f = this.partyFields.get(pkey);
         if (f === undefined) {
           f = null;
-          const front = movesFront(env, party, spec, depth);
+          const front = movesFront(env, party, spec, depth, first);
           if (front) for (const way of front.ways()) {
             f = buildFrontField(front.rings, way.source, { roughness: look.roughness, seed: seedOf(party[0].effectId), cells: fine, slowAt: ground ? terrainSlowness(ground.grid, ground.seaLevel, look.terrain) : undefined });
             const longer = way.stretch ?? f?.stretch;
-            if (f) { if (way.note) this.moveNotes.set(f, longer ? 'waits long' : way.note); if (longer) this.moveStretch.set(f, longer); break; }
+            if (f) { if (way.note) this.moveNotes.set(f, longer ? 'waits long' : way.note); if (longer) this.moveStretch.set(f, longer); if (way.waitsFor?.length) f.waitsFor = way.waitsFor; break; }
           }
         } else this.partyFields.delete(pkey);
         // (D9013: the last used last, the longest unused go first. All at once at 400, and a second Play of a great history worked out every front again.)
