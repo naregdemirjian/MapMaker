@@ -246,7 +246,7 @@ export function comeTo(g: SpreadRaster, age: number, level: number, grow: number
     least.set(g.data, m);
   }
   // (Its front bends and is ragged by lot, `fields-gl.ts`: as much earlier as it can come.)
-  const by = g.kind === 'flood' ? 1.05 * level : age + 0.13 * grow + (6 * grow) / g.width, out: Array<[number, number, number, number]> = [];
+  const by = g.kind === 'flood' ? 1.05 * level : age + 0.16 * grow + (6 * grow) / g.width, out: Array<[number, number, number, number]> = [];
   if (g.kind === 'flood' ? level <= 0 : age < 0) return out;
   for (let b = 0; b < PARTS; b++) for (let a = 0; a < PARTS; a++) {
     if (m[b * PARTS + a] > by) continue;

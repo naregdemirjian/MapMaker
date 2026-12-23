@@ -439,7 +439,10 @@ void main() {
       // (The bends lie on squares turned by lot, at least a sixth of a right angle off the map's axes: no straight sides along it.)
       float turn = 0.3 + 0.9 * seedNumber(n, 28u);
       vec2 q = vec2(pc.x * cos(turn) + pc.y * sin(turn), pc.y * cos(turn) - pc.x * sin(turn));
-      la -= 0.13 * u_ways.y * shapeNoise(q * 0.06 + 5.1, seedHash(n, 26u)) * min(1.0, v.x / (0.12 * u_ways.y));
+      la -= u_ways.y * (0.13 * shapeNoise(q * 0.06 + 5.1, seedHash(n, 26u)) + 0.03 * shapeNoise(q * 0.21 + 1.7, seedHash(n, 29u))) * min(1.0, v.x / (0.12 * u_ways.y));
+      // (It ends as ragged as it ran: where the front itself, so bent, would come after its days; the cells it has reached
+      // end in round arcs.)
+      edge *= smoothstep(0.0, max(px, 1e-6), 0.95 * u_ways.y - (u_life.w - la));
     }
     if (la > 0.0) {
       // (Seen from far, a front still a few points of the screen wide: it holds at least as long as that takes it.)
@@ -571,8 +574,16 @@ void main() {
     warp = 0.8 * noise;
     float ct = cos(turn), st = sin(turn);
     vec2 qq = vec2((q.x * ct + q.y * st) / r / stretch, (-q.x * st + q.y * ct) / r * stretch);
-    vec2 u = qq + warp * vec2(shapeNoise(qq * scale, seedHash(n, 4u)), shapeNoise(qq * scale + vec2(31.7, 11.3), seedHash(n, 5u)));
-    float u2 = dot(u, u);
+    float pt = max(0.0, v_g.w), u2;
+    // (D13007: one area from first to last: its shape goes by the direction from its middle, as uneven, and as finely, as it is far out.)
+    bool one = pt > 0.0 && pt < 0.5;
+    if (one) {
+      float d = max(length(qq), 1e-9), h = d / (1.0 + warp * clamp(1.6 * shapeNoise(qq * (1.15 * scale * (0.25 + 0.75 * sqrt(d)) / d) + vec2(5.3, 8.1), seedHash(n, 4u)), -1.0, 1.0));
+      u2 = h * h;
+    } else {
+      vec2 u = qq + warp * vec2(shapeNoise(qq * scale, seedHash(n, 4u)), shapeNoise(qq * scale + vec2(31.7, 11.3), seedHash(n, 5u)));
+      u2 = dot(u, u);
+    }
     if (u2 < 1.0) {
       if (v_g.w < -0.5 && v_g.w > -2.5) {
         // (D13007) One that stands for a fire that spread (domain/fields.ts livesAt, placeLife): each place its
@@ -599,13 +610,14 @@ void main() {
         float big = 1.0 - min(1.0, 3.2 * abs(shapeNoise(1.5 * at + vec2(3.1, -3.1), seedHash(n, 14u)))), small = 1.0 - min(1.0, 3.2 * abs(shapeNoise(3.7 * at + vec2(7.7, -7.7), seedHash(n, 15u))));
         f = sm((1.5 * (1.0 - sqrt(u2)) + 0.85 * big + 0.4 * small - 1.1) / 0.55);
       }
-      float pt = max(0.0, v_g.w);
       float n1 = pt > 0.0 ? clamp(0.5 + 1.25 * shapeNoise(qq * ${PATCH_SCALE.toFixed(2)} * scale + vec2(17.3, 4.1), seedHash(n, 11u)), 0.0, 1.0) : 0.0;
-      float a = clamp((1.0 - pt) * u2 + pt * (0.2 * u2 + 0.8 * n1), 0.0, 1.0);
+      float a = clamp(one ? u2 * (1.0 + 2.0 * pt * (n1 - 0.5)) : (1.0 - pt) * u2 + pt * (0.2 * u2 + 0.8 * n1), 0.0, 1.0);
       float g = gone > 0.0 ? clamp(0.6 * (1.0 - u2) + 0.4 * clamp(0.5 + 1.25 * shapeNoise(qq * 3.1 * scale + vec2(2.9, 23.7), seedHash(n, 12u)), 0.0, 1.0), 0.0, 1.0) : 1.0;
-      // (D13007: one area from first to last: it leaves from its edge inwards.)
-      if (gone > 0.0 && pt > 0.0 && pt < 0.5) g = clamp(0.93 * (1.0 - u2) + 0.07 * clamp(0.5 + 1.25 * shapeNoise(qq * 3.1 * scale + vec2(2.9, 23.7), seedHash(n, 12u)), 0.0, 1.0), 0.0, 1.0);
+      // (It leaves from its edge inwards.)
+      if (gone > 0.0 && one) g = clamp(1.0 - u2 * (1.0 + 0.12 * (clamp(0.5 + 1.25 * shapeNoise(qq * 3.1 * scale + vec2(2.9, 23.7), seedHash(n, 12u)), 0.0, 1.0) - 0.5)), 0.0, 1.0);
       float tl = v_g.x - v_g.y * a;
+      // (D13007: dressed, its heart comes on sooner: a first pale tint within the month.)
+      if (u_line > 0.0 && pt > 0.0) tl *= 1.0 + 0.8 * (1.0 - min(1.0, a / 0.12));
       ext = f * sm(8.0 * tl) * stayEdge(gone, g);
       f *= sm(tl) * stayShare(gone, g);
     }

@@ -343,21 +343,30 @@ const smooth01 = (x: number) => { const v = c01(x); return v * v * (3 - 2 * v); 
  * there once it has come (as `blobAt`'s), when it comes (`a`: 0 the first places, 1 the last, of the days it grows) and
  * how long it stays when it leaves (`g`: 0 the first to go, 1 the last). By `patches` its coming is a front running out
  * from its middle (0) or patches of its own all over that join (towards 1). Its edges and thin places leave first.
- * (D13007: with a few patches, under a half, it is one area from first to last: it leaves from its edge inwards.)
+ * (D13007: with a few patches, under a half, it is one area from first to last: its shape goes by the direction from its
+ * middle and is as uneven, and as finely so, as it is far out: a line round it at any moment is one line. It leaves from
+ * its edge inwards.)
  */
 export function placeAt(s: FieldSource, x: number, y: number): { f: number; a: number; g: number } {
   const r = s.radiusKm, { turn, stretch, warp, scale } = shapeOf(s), n = shapeSeed(s);
   const ct = Math.cos(turn), st = Math.sin(turn);
   const qx = ((x * ct + y * st) / r) / stretch, qy = ((-x * st + y * ct) / r) * stretch;
-  const ux = qx + warp * shapeNoise(qx * scale, qy * scale, seedHash(n, 4)), uy = qy + warp * shapeNoise(qx * scale + 31.7, qy * scale + 11.3, seedHash(n, 5));
-  const u2 = ux * ux + uy * uy;
+  const p = s.patches ?? 0, one = p > 0 && p < 0.5;
+  let u2: number;
+  if (one) {
+    const d = Math.hypot(qx, qy) || 1e-9, k = (1.15 * scale * (0.25 + 0.75 * Math.sqrt(d))) / d;
+    u2 = (d / (1 + warp * Math.max(-1, Math.min(1, 1.6 * shapeNoise(qx * k + 5.3, qy * k + 8.1, seedHash(n, 4)))))) ** 2;
+  } else {
+    const ux = qx + warp * shapeNoise(qx * scale, qy * scale, seedHash(n, 4)), uy = qy + warp * shapeNoise(qx * scale + 31.7, qy * scale + 11.3, seedHash(n, 5));
+    u2 = ux * ux + uy * uy;
+  }
   if (u2 >= 1) return { f: 0, a: 1, g: 0 };
   const v = (1 - u2) ** 2 * Math.max(0, 1 + 0.3 * s.noise * shapeNoise(qx * 2.7 * scale, qy * 2.7 * scale, seedHash(n, 6)));
   const f = s.arms ? armsAt(n, qx * scale, qy * scale, Math.sqrt(u2)) : s.spots ? Math.min(1, 4 * v) * spotsAt(s.spots, qx * scale, qy * scale, seedHash(n, 8)) : v;
-  const p = s.patches ?? 0;
   const n1 = p > 0 ? c01(0.5 + 1.25 * shapeNoise(qx * PATCH_SCALE * scale + 17.3, qy * PATCH_SCALE * scale + 4.1, seedHash(n, 11))) : 0;
   const n2 = c01(0.5 + 1.25 * shapeNoise(qx * 3.1 * scale + 2.9, qy * 3.1 * scale + 23.7, seedHash(n, 12)));
-  return { f, a: c01((1 - p) * u2 + p * (0.2 * u2 + 0.8 * n1)), g: p > 0 && p < 0.5 ? c01(0.93 * (1 - u2) + 0.07 * n2) : c01(0.6 * (1 - u2) + 0.4 * n2) };
+  if (one) return { f, a: c01(u2 * (1 + 2 * p * (n1 - 0.5))), g: c01(1 - u2 * (1 + 0.12 * (n2 - 0.5))) };
+  return { f, a: c01((1 - p) * u2 + p * (0.2 * u2 + 0.8 * n1)), g: c01(0.6 * (1 - u2) + 0.4 * n2) };
 }
 /**
  * (D13007) How deep a flood of a set is at a place (0 to 1), where none runs over the ground of its own: full about its
@@ -393,8 +402,10 @@ export function waysDrawn(s: FieldSource, age: number): { radius: number; value:
   const w = waysAt(s, age), plume = s.shape === 'plume' && s.windKmPerDay > 0;
   return { radius: s.radiusKm, value: s.intensity * (plume && age < s.rise ? strengthAt(s, age) : 1), ways: [w.t, w.grow, w.gone, plume ? 0 : s.arms ? -3 : s.patches ?? 0] };
 }
-/** How far a place has come on (0 to 1), its arrival `a` (see `placeAt`). */
-export const comeShare = (w: { t: number; grow: number }, a: number) => smooth01(w.t - w.grow * a);
+/** How far a place has come on (0 to 1), its arrival `a` (see `placeAt`), and how many times sooner than usual (1). */
+export const comeShare = (w: { t: number; grow: number }, a: number, by = 1) => smooth01((w.t - w.grow * a) * by);
+/** (D13007) How much sooner the heart of a dressed drought comes on, so that a first pale tint is there within the month. */
+const sooner = (a: number) => 1 + 0.8 * (1 - Math.min(1, a / 0.12));
 /** Whether a place has come at all (0 to 1, soon 1): what an outline of where it lies goes by. */
 export const seenShare = (w: { t: number; grow: number }, a: number) => smooth01(8 * (w.t - w.grow * a));
 /** How much of a place is left as the whole leaves (1 to 0), its staying power `g`: gone place by place, and a little paler all over. */
@@ -534,7 +545,7 @@ export function sourceValue(s: FieldSource, d: number, bearing: number, age: num
     }
     if (s.lives) { const p = livesAt(s, x, y); return s.intensity * p.f * placeLife(s, age - s.grow * p.a, p.g); }
     const [qx, qy] = s.shape === 'line' ? offLine(s, x, y) : [x, y], p = placeAt(s, qx, qy);
-    return s.intensity * p.f * comeShare(w, p.a) * stayShare(w.gone, p.g);
+    return s.intensity * p.f * comeShare(w, p.a, dressOf(s) && s.patches ? sooner(p.a) : 1) * stayShare(w.gone, p.g);
   }
   const r = s.radiusKm * sizeAt(s, age);
   if (r <= 0) return 0;

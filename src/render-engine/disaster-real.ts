@@ -308,13 +308,14 @@ function eruption(L: RealLayers, o: RealOne): void {
     const r = puffs(L, colour, fire, wideOf), n = w === null ? 0 : Math.round(clamp(16 + long / (4.6 * v0), 7, (150 * u) / v0) * finer(o, R)), hp = drawn(o.seed ^ 0x21), bend = 0.9 * (hp() - 0.5), ph = TAU * hp(), g0 = hp();
     for (let i = 0; i < n; i++) {
       const g = spread(i, g0) + flow, f = g - Math.floor(g), c = hp() + hp() - 1, sz = hp(), lot = hp(), sd = hp() * 997 + 13 * (Math.floor(g) % 7);
-      // (Near the vent they are closer together, as the column feeds them; farther out a haze drawn out along the wind.)
-      const v = f ** 1.3, a = v * long, wide = R * (0.07 + 0.62 * v ** 0.8), soft0 = smooth((v - 0.06) / 0.62);
+      // (Near the vent they are closer together, as the column feeds them; farther out a haze drawn out along the wind, and
+      // so are its sides: no rope, a fan.)
+      const v = f ** 1.3, a = v * long, wide = R * (0.06 + 2.1 * v ** 1.1), soft0 = smooth((v - 0.05 + 0.2 * (lot - 0.5) * smooth(v / 0.12)) / 0.4);
       const there = smooth((v - 1.15 * gone + 0.12) / 0.12);
       if (there <= 0) continue;
       const off = c * wide * 0.8 + R * 0.75 * bend * v * v + 0.16 * R * Math.sin(5.2 * v + ph) * v, pe = a * de - off * ds, ps = a * ds + off * de;
-      const size = R * (0.085 + 0.4 * v ** 0.75) * lerp(0.62, 1.25, sz) * partSize(plume), by = clamp((1.15 * long * v ** 0.23) / (n * size), lerp(2.6, 1, smooth((R / u - 10) / 16)), 9), soft = Math.max(soft0, 0.8 * smooth((by - 1.3) / 2));
-      heap(r, o, by > 1.6 ? longer(sh, de, ds, by) : drawnOut(sh, de, ds, 1 + 0.9 * soft), o.x + sh[0] * pe + sh[2] * ps, o.y + sh[1] * pe + sh[3] * ps, size, 0.24 * R * (1 - v) ** 2 * lerp(0.4, 1, lot), 0, 0.3 * lot * (1 - v), on * there * Math.min(1, plume) * smooth(f / 0.05) * (1 - v) ** 1.05 * lerp(0.95, 0.5, soft) * lerp(0.7, 1, lot), sd, soft);
+      const size = R * (0.085 + 0.95 * v ** 0.95) * lerp(0.62, 1.25, sz) * partSize(plume), by = clamp((1.15 * long * v ** 0.23) / (n * size), lerp(2.6, 1, smooth((R / u - 10) / 16)), 9), side = smooth((Math.abs(c) - 0.5) / 0.4) * smooth((v - 0.04) / 0.16), soft = Math.max(soft0, 0.8 * smooth((by - 1.3) / 2), 0.7 * side), thin = smooth(2.2 * soft);
+      heap(r, o, by > 1.6 ? longer(sh, de, ds, by) : drawnOut(sh, de, ds, 1 + 0.9 * soft), o.x + sh[0] * pe + sh[2] * ps, o.y + sh[1] * pe + sh[3] * ps, size, 0.24 * R * (1 - v) ** 2 * lerp(0.4, 1, lot), 0, 0.3 * lot * (1 - v), on * there * Math.min(1, plume) * smooth(f / 0.05) * lerp(1, (1 - v) ** 1.1 * lerp(0.95, 0.42, soft) * lerp(0.7, 1, lot), thin), sd, soft);
     }
     // Its shadow on the ground, to the south-east.
     if (w !== null && near > 0) { const mid = 0.34 * long, sx = 0.22 * R; L.shade(o.x + sh[0] * (mid * de + sx) + sh[2] * (mid * ds + sx), o.y + sh[1] * (mid * de + sx) + sh[3] * (mid * ds + sx), turned(sh, de, ds, 0.42 * long, 0.42 * R), 0.3 * on * near * smooth(R / u / 40) * Math.min(1, plume) * (1 - gone)); }

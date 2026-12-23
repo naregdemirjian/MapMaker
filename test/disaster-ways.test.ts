@@ -99,7 +99,7 @@ test('a drought of before (D13005) comes in patches that join: it lies at its fu
 });
 
 test('a new drought is one area from first to last (D13007): it grows from its middle, whole, and leaves from its edge', () => {
-  for (const seed of [1, 7, 23, 104]) {
+  for (const seed of [1, 5, 7, 12, 23, 46, 104, 211]) {
     const s = { ...drought(), seed }, r = 2 * s.radiusKm, N = 60, step = (2 * r) / N; // (With room round it: what is free outside it hangs together.)
     // The places where it lies at an age (over what its outline goes by), and how many separate areas and holes they make.
     const pieces = (age: number) => {
@@ -109,7 +109,7 @@ test('a new drought is one area from first to last (D13007): it grows from its m
         for (let k = 0; k < N * N; k++) {
           if (seen[k] || on[k] !== want) continue;
           let n = 0; const todo = [k]; seen[k] = 1;
-          while (todo.length) { const q = todo.pop()!, x = q % N, y = Math.floor(q / N); n++; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < N && b < N && !seen[b * N + a] && on[b * N + a] === want) { seen[b * N + a] = 1; todo.push(b * N + a); } } }
+          while (todo.length) { const q = todo.pop()!, x = q % N, y = Math.floor(q / N); n++; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], ...(want ? [[1, 1], [-1, 1], [1, -1], [-1, -1]] : [])]) { const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < N && b < N && !seen[b * N + a] && on[b * N + a] === want) { seen[b * N + a] = 1; todo.push(b * N + a); } } }
           sizes.push(n);
         }
         return sizes.sort((a, b) => b - a);
@@ -117,16 +117,20 @@ test('a new drought is one area from first to last (D13007): it grows from its m
       return { lies: parts(true), free: parts(false) };
     };
     let was = 0;
-    for (const age of [120, 180, 270, 365, 550, 800]) {
+    for (const age of [30, 60, 120, 180, 270, 365, 550, 800]) {
       const { lies, free } = pieces(age), all = lies.reduce((a, b) => a + b, 0);
-      assert.ok(lies.length && lies[0] >= 0.97 * all, `${seed}: one area ${age} days in (${lies.join(' ')})`);
-      assert.ok(free.slice(1).reduce((a, b) => a + b, 0) <= 0.02 * all + 2, `${seed}: no holes ${age} days in (${free.join(' ')})`);
+      assert.ok(lies.length === 1, `${seed}: one area ${age} days in (${lies.join(' ')})`);
+      assert.ok(free.length === 1, `${seed}: no holes ${age} days in (${free.join(' ')})`);
       assert.ok(all >= was); was = all;
     }
     // Nearly nothing after three months; about its middle after half a year; full after two years.
     assert.ok(at(s, 0, 0, 90) < 0.5 * at(s, 0, 0, 800), `${seed}: hardly begun after three months`);
     assert.ok(at(s, 0, 0, 200) > 0.7 * at(s, 0, 0, 800), `${seed}: its middle dry after half a year`);
-    for (const back of [1, 2, 3]) { const { lies } = pieces(s.rise + s.hold + back * s.decay), all = lies.reduce((a, b) => a + b, 0); assert.ok(!all || lies[0] >= 0.9 * all, `${seed}: still one area as it leaves (${lies.join(' ')})`); assert.ok(all <= was); was = all; }
+    // (Seen from above, a first pale tint about its middle within the month; farther out as slow as ever.)
+    const seen = { ...s, dress: 'dry' as const }, tint = at(seen, 0, 0, 30) / at(s, 0, 0, 800);
+    assert.ok(tint > 0.12 && tint < 0.4, `${seed}: a first tint after a month (${tint.toFixed(2)})`);
+    for (const [x, y] of places(s.radiusKm, 8)) if (Math.hypot(x, y) > 0.6 * s.radiusKm) assert.ok(Math.abs(at(seen, x, y, 300) - at(s, x, y, 300)) < 1e-9);
+    for (const back of [1, 2, 3]) { const { lies } = pieces(s.rise + s.hold + back * s.decay), all = lies.reduce((a, b) => a + b, 0); assert.ok(lies.length <= 1, `${seed}: still one area as it leaves (${lies.join(' ')})`); assert.ok(all <= was); was = all; }
   }
 });
 
