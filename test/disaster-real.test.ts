@@ -481,3 +481,20 @@ test('clouds are heaped on a grid by their own size, and values read blurred lie
     assert.ok(res <= Math.max(1, unit / 1.5) && (unit > 1.5 || res === 1), 'never coarser than the screen shows');
   }
 });
+
+test('from near an impact burns on as land on fire and an accident as embers in its ruin, from far as points of light', async () => {
+  const { drawReal } = await import('../src/render-engine/disaster-real.ts'), { RealLayers, SPOT, LIGHT } = await import('../src/render-engine/disaster-real-gl.ts');
+  const drawn = (kind: 'meteor' | 'accident', size: number, k: number, age: number) => {
+    const L = new RealLayers();
+    L.clear();
+    drawReal(L, { kind, size, seed: 7, pace: 1, x: 900, y: 500, k, shape: [1.12, 0, 0, 0.89], round: [1, 0, 0, 1], age, sec: Infinity, wind: 1, stays: 1, thin: 1, share: 1, detail: 1, land: null, unit: 1 });
+    let cores = 0;
+    for (let i = 0; i < L.under.n; i++) if (L.under.data[i * L.under.width + 10] === LIGHT.core) cores++;
+    return { fires: L.spots[SPOT.fire - 1].n, cores };
+  };
+  for (const [kind, size, far, near] of [['meteor', 700, 1.5, 38], ['accident', 5200, 3, 96]] as const) {
+    const a = drawn(kind, size, far, 1), b = drawn(kind, size, near, 1);
+    assert.ok(a.fires === 0 && a.cores > 0, `${kind} from far: ${a.fires} fires, ${a.cores} lights`);
+    assert.ok(b.fires > 0 && b.cores === 0, `${kind} from near: ${b.fires} fires, ${b.cores} lights`);
+  }
+});

@@ -15,7 +15,7 @@ for (const j of jobs) {
   await a.run((m, s, { j, look }) => {
     // (Each by itself: what was placed before it is taken away.)
     while (window.__placed) { s.undo(); window.__placed--; }
-    for (const x of j.more ?? [{}]) s.execute((w) => m.bench.commands.addDisaster(w, { spaceId: s.spaceId, disaster: j.kind, size: x.size ?? j.size, windDeg: x.windDeg ?? j.windDeg ?? 60, at: x.at ?? j.at, t: s.t0, seed: x.seed ?? j.seed ?? 7, look }));
+    for (const [i, x] of (j.more ?? [{}]).entries()) s.execute((w) => m.bench.commands.addDisaster(w, { spaceId: s.spaceId, disaster: j.kind, size: x.size ?? j.size, windDeg: x.windDeg ?? j.windDeg ?? 60, at: x.at ?? j.at, t: s.t0, seed: x.seed ?? (j.seed ?? 7) + 101 * i, look }));
     window.__placed = j.more?.length ?? 1;
   }, { j, look });
   const box = j.box ?? [958, 640], shot = async (name) => {

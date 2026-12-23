@@ -17,8 +17,8 @@ import { Rows } from './disaster-stamps.ts';
 
 export type RGB = readonly [number, number, number];
 /** The kinds of ground a spot can be. */
-export const SPOT = { crater: 1, burnt: 2, broken: 3, slopes: 4, site: 5, forest: 6, stain: 7, dot: 8, /** a crater a few points wide */ small: 9 } as const;
-const UPWARD = [SPOT.dot, SPOT.stain, SPOT.forest, SPOT.burnt, SPOT.broken, SPOT.slopes, SPOT.site, SPOT.small, SPOT.crater];
+export const SPOT = { crater: 1, burnt: 2, broken: 3, slopes: 4, site: 5, forest: 6, stain: 7, dot: 8, /** a crater a few points wide */ small: 9, /** land on fire, from near */ fire: 10 } as const;
+const UPWARD = [SPOT.dot, SPOT.stain, SPOT.forest, SPOT.burnt, SPOT.broken, SPOT.slopes, SPOT.site, SPOT.small, SPOT.crater, SPOT.fire];
 /** How a light falls off: soft (a flash), a hot core (a fire), a trail with its head at the front. */
 export const LIGHT = { soft: 0, core: 1, trail: 2 } as const;
 
@@ -127,7 +127,7 @@ void main() {
   // (A crater: whether land lies round it. The map draws a large one's own hollow as a lake at once: the crater is laid
   // over it whole. One in the sea leaves nothing.)
   v_round = 1.0;
-  if (u_masked && (i_a.x < 1.5 || i_a.x > 8.5)) {
+  if (u_masked && (i_a.x < 1.5 || abs(i_a.x - 9.0) < 0.5)) {
     float n = 0.0;
     for (int i = 0; i < 12; i++) { float a = 0.5236 * float(i); vec2 q = 1.5 * i_a.w * vec2(cos(a), sin(a)); vec2 at = (i_pos + vec2(i_m.x * q.x + i_m.z * q.y, i_m.y * q.x + i_m.w * q.y)) * u_scale; n += textureLod(u_land, at / u_size, 0.0).a; }
     v_round = smoothstep(2.0, 5.0, n);
@@ -271,6 +271,24 @@ void main() {
     float patch_ = nz(v_p * vec2(0.62, 0.4) + S.yx), fine = nz(v_p * vec2(1.9, 1.3) + S);
     if (KIND == 6) { float t = sm(0.08, 0.62, across * along * (0.5 + 1.0 * patch_)); a = t * (0.42 + 0.42 * sm(0.3, 0.7, fine)) * alpha; c *= 0.72 + 0.5 * fine; }
     else a = sm(0.0, 1.0, across) * along * clamp(1.5 * patch_ - 0.2, 0.0, 1.0) * alpha;
+#elif KIND == 10
+    // Land on fire, seen from near (a: how strongly it burns; b: a front running out from burnt ground, 0, or a heap of
+    // embers, 1): the front ragged, out in places, white where it is hottest, embers and black ground behind it, its
+    // light on the land close by.
+    if (len >= 1.0) discard;
+    float on = v_a.w, heap = v_b.a, w = max(0.02, 1.2 / v_px);
+    float broad = nz(v_p * 0.27 + S), mid = nz(v_p * 0.85 + S.yx), fine = nz(v_p * 2.4 + S + 0.19);
+    float in_ = 0.47 - len + 1.05 * (broad - 0.5) + 0.42 * (mid - 0.5) + 0.12 * (fine - 0.5) - 1.6 * sm(0.62, 1.0, len);
+    float runs = mix(sm(0.34, 0.6, nz(v_p * 0.42 + S.yx + 0.31)), 1.0, 0.7 * heap), front = exp(-pow(in_ / w, 2.0)) * runs * (1.0 - 0.55 * heap);
+    float behind = in_ > 0.0 ? exp(-in_ / mix(0.09, 0.4, heap)) : 0.0, ember = behind * sm(0.52, 0.8, fine) * mix(runs, 1.0, 0.35);
+    float glow = exp(-abs(in_) / 0.13) * runs * (1.0 - len), heat = clamp(on * (front + mix(0.75, 0.9, heap) * ember + heap * sm(-0.03, 0.16, in_) * (0.25 + 1.1 * sm(0.3, 0.75, mid))), 0.0, 1.0);
+    vec3 hot = mix(mix(vec3(0.72, 0.15, 0.02), c, sm(0.1, 0.5, heat)), vec3(1.0, 0.93, 0.72), sm(0.62, 1.0, heat));
+    float char_ = 0.62 * sm(-0.02, mix(0.34, 0.07, runs), in_) * (0.55 + 0.75 * mid) * alpha, lit_ = 0.5 * on * glow;
+    // (Black ground, over it the light, over that the fire itself.)
+    vec3 sum = vec3(0.075, 0.062, 0.055) * char_; a = char_;
+    sum = sum * (1.0 - lit_) + vec3(0.95, 0.34, 0.06) * lit_; a = a + lit_ - a * lit_;
+    sum = sum * (1.0 - heat) + hot * heat; a = a + heat - a * heat;
+    c = sum / max(a, 1e-4);
 #else
     // A soft spot (from far).
     float t = clamp(1.0 - len, 0.0, 1.0); a = sm(0.0, 0.7, t) * alpha;

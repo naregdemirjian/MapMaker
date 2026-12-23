@@ -40,14 +40,14 @@ precision highp float;
 precision highp int;
 uniform highp sampler2D u_acc; uniform highp sampler2D u_far; uniform sampler2D u_under; uniform sampler2D u_noise;
 uniform vec2 u_size; uniform vec2 u_offset; uniform mat3 u_inv; uniform float u_S; uniform vec2 u_origin; uniform float u_lonRef; uniform int u_proj;
-uniform float u_round; uniform float u_full; uniform float u_opacity; uniform float u_unit; uniform vec3 u_tint; uniform vec2 u_much;
+uniform float u_round; uniform float u_full; uniform float u_opacity; uniform float u_unit; uniform vec3 u_tint; uniform float u_usual; uniform vec2 u_much;
 // (The values' picture: how large, how many pixels of this one each of its is, and how far this one's corner lies in it.)
 uniform vec2 u_sums; uniform float u_res; uniform vec2 u_pad;
 out vec4 outColor;
 const float PI = 3.141592653589793;
 ${INVERT_PLANE}
 // The pixel; its place (once round the planet: 1; as wide as it is high everywhere); how much of that a pixel is; how many km.
-ivec2 P, S = ivec2(0); vec2 Q; float PX; float KM; float N1 = 0.5;
+ivec2 P, S = ivec2(0); vec2 Q; float PX; float KM; float N1 = 0.5, AFAR = 0.0;
 float sm(float a, float b, float x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 // The values there (read so many points aside, S, where a dress frays its edge), and blurred over so many points of the screen.
 vec2 far(float px) { return textureLod(u_far, (vec2(P + S) + 0.5 + u_pad) / (u_sums * u_res), log2(max(1.0, px * u_unit / u_res))).rg * u_full; }
@@ -105,8 +105,9 @@ float flooded(vec2 of) {
   float n1 = near(420.0, vec2(0.51, 0.27)), n2 = near(130.0, vec2(0.17, 0.71)), n3 = near(44.0, vec2(0.83, 0.09)), n = 0.45 * n1 + 0.33 * n2 + 0.22 * n3 - 0.5;
   N1 = n1;
   S = ivec2(u_unit * 62.0 * sm(0.2, 0.6, wide / max(thin, 0.05)) * vec2(0.62 * n2 + 0.38 * n3 - 0.5, 0.45 * n1 - 0.35 * n2 + 0.40 * n3 - 0.25));
-  float d = dot(val(ivec2(0)), of);
-  return max(0.0, d + 5.0 * n * sm(0.0, 1.2, d) * (1.0 - 0.8 * sm(1.0, 5.0, d)) - 11.0 * max(0.0, steep() - 0.035) * (1.0 - 0.6 * sm(3.0, 12.0, d)));
+  // (Seen from far its shore, finer than the screen's points, is read blurred over two of them, or it is a line of specks.)
+  float d = dot(mix(val(ivec2(0)), far(2.4), AFAR), of);
+  return max(0.0, d + 5.0 * n * (1.0 - 0.6 * AFAR) * sm(0.0, 1.2, d) * (1.0 - 0.8 * sm(1.0, 5.0, d)) - 11.0 * max(0.0, steep() - 0.035) * (1.0 - 0.6 * sm(3.0, 12.0, d)));
 }
 `;
 // What each dress makes of a place: its colour there, how much of it (0: the map as it was), and the light it gives.
@@ -125,7 +126,7 @@ void main() {
   // (How much of the planet a pixel is, from places sixty-four pixels apart: zoomed in close, those of two pixels side by
   // side are the same but for their last figure, and what is told by them jumps from pixel to pixel.)
   placeAt(dev + 63.0 * vec2(P & 1) * vec2(1.0, -1.0), wide, unused);
-  PX = max(max(length(dFdx(wide)), length(dFdy(wide))) / 64.0, 1e-12); KM = PX * u_round * cos(phi);
+  PX = max(max(length(dFdx(wide)), length(dFdy(wide))) / 64.0, 1e-12); KM = PX * u_round * cos(phi); AFAR = sm(0.7, 2.8, KM * u_unit);
   vec4 under = texelFetch(u_under, P, 0);
   outColor = under;
   if (!on) return;
@@ -229,9 +230,10 @@ void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
   float l = max(0.0, -log2(620.0 * u_unit * PX)), k = floor(l), wide = 8.0 + log2(PX) + k;
   vec2 bend = 0.16 * vec2(n1 - 0.5, n2 - 0.5);
   float s0 = grain(Q * exp2(k) + bend + 0.19, wide + 1.5), s1 = grain(Q * exp2(k + 1.0) + bend + 0.61, wide + 2.5), run = mix(s0, s1, l - k), silty = 1.0 - sm(0.0, 0.10, abs(run - 0.5));
-  float deep = sm(0.2, 2.8, d + 1.4 * (n1 - 0.5));
-  vec3 silt = vec3(0.475, 0.405, 0.300), body = mix(silt, mix(silt * 0.85, u_tint, 0.8), deep);
-  body = mix(body, silt * 1.08, (0.16 + 0.22 * silty) * deep * sm(0.3, 0.7, n2));
+  // (Seen from far it is a small thing among many: more the blue that says water on this map, less of its mud. Not where a colour was chosen.)
+  float deep = sm(0.2, mix(2.8, 1.2, AFAR), d + 1.4 * (n1 - 0.5)), blue = AFAR * u_usual;
+  vec3 silt = vec3(0.475, 0.405, 0.300), own = mix(u_tint, vec3(0.20, 0.405, 0.545), 0.75 * blue), body = mix(silt, mix(silt * 0.85, own, mix(0.8, 0.95, blue)), deep);
+  body = mix(body, silt * 1.08, (0.16 + 0.22 * silty) * deep * sm(0.3, 0.7, n2) * (1.0 - 0.7 * blue));
   body *= 0.95 + 0.16 * (n2 - 0.5) + 0.05 * (f - 0.5);
   float dry_ = sm(0.6, 0.78, 0.55 * f + 0.45 * n2) * (1.0 - sm(0.2, 1.2, d));
   a = 0.94 * sm(0.0, 0.28, d) * (1.0 - 0.7 * dry_);
@@ -291,7 +293,7 @@ export interface DressPass { dress: FieldDress; tint: string | null; much: reado
 
 const rgb = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255];
 type Prog = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
-const UNIFORMS = ['u_size', 'u_acc', 'u_far', 'u_under', 'u_noise', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_round', 'u_full', 'u_opacity', 'u_unit', 'u_tint', 'u_much', 'u_sums', 'u_res', 'u_pad'];
+const UNIFORMS = ['u_size', 'u_acc', 'u_far', 'u_under', 'u_noise', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_round', 'u_full', 'u_opacity', 'u_unit', 'u_tint', 'u_usual', 'u_much', 'u_sums', 'u_res', 'u_pad'];
 
 /** The dresses on a graphics context (the conditions' own, `fields-gl.ts`): each program made when first needed. */
 export class Dresser {
@@ -378,7 +380,7 @@ export class Dresser {
       gl.uniformMatrix3fv(u.u_inv, false, inv);
       gl.uniform1f(u.u_S, f.S); gl.uniform2f(u.u_origin, f.ox, f.oy); gl.uniform1f(u.u_lonRef, (f.lonRef * Math.PI) / 180); gl.uniform1i(u.u_proj, PROJ[f.kind] ?? 0);
       gl.uniform1f(u.u_round, 2 * Math.PI * radiusKm); gl.uniform1f(u.u_full, s.full); gl.uniform1f(u.u_opacity, s.opacity); gl.uniform1f(u.u_unit, unit);
-      gl.uniform3f(u.u_tint, ...rgb(s.tint ?? DRESS[s.dress].tint)); gl.uniform2f(u.u_much, s.much[0] ?? 1, s.much[1] ?? 1);
+      gl.uniform3f(u.u_tint, ...rgb(s.tint ?? DRESS[s.dress].tint)); gl.uniform1f(u.u_usual, s.tint ? 0 : 1); gl.uniform2f(u.u_much, s.much[0] ?? 1, s.much[1] ?? 1);
       gl.bufferData(gl.ARRAY_BUFFER, s.tiles.subarray(0, 4 * s.n), gl.STREAM_DRAW);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, s.n);
       if (i === passes.length - 1) return;
