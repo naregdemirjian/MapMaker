@@ -856,26 +856,26 @@ export class MapRenderer {
    * for any other the seconds until then on the picture's clock. `inTurn`: new work.
    */
   lastMoves: Array<{ layerId: string; effectId: string; progress: number; line: Path2D | null; until: Instant | null; left: number; inTurn: boolean }> = [];
-  /** (D9018) The layers of the last picture on which land was on its way, as they were drawn. */
-  private onTheWay = new Map<string, { spaceId: string; revision: number; engine: number; t: Instant; view: View; arr: Arrangement; states: Map<number, FaceState>; snap: LayerSnap; groups: Map<string, TransitionGroup> }>();
+  /** (D9018) The layers of the last picture on which land was on its way, or which run behind the date `t` (a flow, D9006: drawn as of `tl`), as they were drawn. */
+  private onTheWay = new Map<string, { spaceId: string; revision: number; engine: number; t: Instant; tl: Instant; view: View; arr: Arrangement; states: Map<number, FaceState>; snap: LayerSnap; groups: Map<string, TransitionGroup> }>();
   /**
    * (D9018) Whose land the last picture shows at a place that is on its way from one country to another there (null:
-   * nobody's): what a click on it hits. Undefined where nothing is on its way, or where that picture was of another map,
-   * another history or (`t`) another date: the record says whose land it is.
+   * nobody's): what a click on it hits. So everywhere while borders run a little behind the date. Else undefined, or
+   * where that picture was of another map, another history or (`t`) another date: the record says whose land it is.
    */
   ownerShown(engine: Engine, spaceId: string, layerId: string, lon: number, lat: number, t?: Instant): string | null | undefined {
     const m = this.onTheWay.get(layerId);
     if (!m || m.spaceId !== spaceId || m.engine !== engine.revision || (t && compare(m.t, t) !== 0)) return undefined;
     const on = this.movesOn(layerId, lon, lat), first = on?.moves.find((x) => x.there);
-    return !on ? undefined : first ? first.to : on.from;
+    if (on) return first ? first.to : on.from;
+    if (compare(m.tl, m.t) === 0 || m.arr.revision !== m.revision) return undefined;
+    return m.states.get(this.drawnParcel(m.arr, lon, lat))?.value ?? null;
   }
   /** (D9018) The moves on their way at a place in the last picture, the upper first: whose land each makes it, and whether it had come there; `from`: whose it was before them all. Null: none. */
   movesOn(layerId: string, lon: number, lat: number): { moves: Array<{ effectId: string; to: string | null; there: boolean }>; from: string | null } | null {
     const m = this.onTheWay.get(layerId);
     if (!m || m.arr.revision !== m.revision) return null;
-    let f = -1;
-    try { f = this.parcelAt(m.arr, lonLatToVec(lon, lat)); } catch { return null; }
-    const st = m.states.get(f), top = m.snap.groupOf.get(f);
+    const f = this.drawnParcel(m.arr, lon, lat), st = m.states.get(f), top = m.snap.groupOf.get(f);
     if (!st?.transition || !st.assignment || !top) return null;
     const under = underOf(st) ?? [];
     return {
@@ -883,6 +883,7 @@ export class MapRenderer {
       from: under.length ? under[under.length - 1].from : st.transition.from,
     };
   }
+  private drawnParcel(arr: Arrangement, lon: number, lat: number): number { try { return this.parcelAt(arr, lonLatToVec(lon, lat)); } catch { return -1; } }
   /** Whether a move had come to a place of its land in the picture it was drawn in. */
   private hasReached(view: View, g: TransitionGroup, lon: number, lat: number): boolean {
     if (!g.advance) return g.progress >= 0.5;
@@ -2876,7 +2877,7 @@ export class MapRenderer {
         const k = (g.move !== undefined && held?.heldOf(g.move)) || 1, until = clock.whenAt?.(g.a, k) ?? null;
         this.lastMoves.push({ layerId, effectId: g.a.effectId, progress: g.progress, line: g.line ?? g.disc ?? null, until, left: until ? 0 : (1 - (g.raw ?? g.progress)) * k * clock.lengthOf(g.a) + this.lastBehind, inTurn: g.move !== undefined });
       }
-      if (tg.groups.size) this.onTheWay.set(layerId, { spaceId, revision: arr.revision, engine: engine.revision, t, view, arr, states, snap, groups: tg.groups });
+      if (tg.groups.size || compare(tl, t) !== 0) this.onTheWay.set(layerId, { spaceId, revision: arr.revision, engine: engine.revision, t, tl, view, arr, states, snap, groups: tg.groups });
       prepared.push({ id: layerId, ls, states, snap, tg, clip, wars, tl, clock });
       landKey += `|${snap.key}|${layer.style}|${clip ? 1 : 0}`;
       fillsLand += `|${snap.key}|${styleLessBorders(layer.style)}|${clip ? 1 : 0}`;

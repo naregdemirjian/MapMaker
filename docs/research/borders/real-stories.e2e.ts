@@ -1,7 +1,7 @@
 // Everyday stories with real countries, told as the user would: the changes recorded plainly, then one border clicked
-// with the real pointer and "Later by" chosen; Play with the real button, and the film of "+ Whole history". Found by
-// the parent session after step 7a (for step 7b): Play stops on the last event's date, and another country taken on the
-// same day waits for the longer one.
+// with the real pointer and "Later by" chosen; Play with the real button, and the film of "+ Whole history". So the
+// parent session found after step 7a that Play stopped on the last event's date and that another country taken on the
+// same day waited for the longer one (both mended: D9014, D9015).
 //   same   Spain takes France and Italy on one day; France is told to take two months longer
 //   later  Spain takes France (two months longer), and Germany a month after it sets off
 //   five   Germany takes Denmark, the Netherlands, Belgium, Luxembourg and France on one day; France six months longer; then Spain
@@ -90,11 +90,9 @@ try {
     for (; x <= x1; x += 3) { await page.mouse.move(x, y); await page.waitForTimeout(25); if (await page.evaluate(() => (window as any).__mapmaker.store.borderMove?.hover ?? null)) break; }
     await page.mouse.click(x, y);
     await page.getByTestId('border-move-box').waitFor();
-    // (Its words clicked, then the number: Enter on the number already shown chose nothing when this was written.)
-    await page.getByTestId('move-later').click({ position: { x: 50, y: 12 } });
-    await page.waitForTimeout(300);
+    // (The number, then Enter, also where it stands there already: D9014.)
     const n = page.getByTestId('move-later').locator('input').first();
-    if ((await n.inputValue()) !== String(story.months)) { await n.fill(String(story.months)); await n.press('Enter'); }
+    await n.fill(String(story.months)); await n.press('Enter');
     await page.waitForTimeout(400);
     console.log(`\n  the box: ${(await page.getByTestId('border-move-box').innerText()).replace(/\s*\n\s*/g, ' | ')}`);
     await page.screenshot({ path: join(h.out, 'box.png') });
