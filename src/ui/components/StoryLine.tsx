@@ -607,7 +607,10 @@ export function StoryLine() {
     return { dashed, laid, lay, heads, column, headFont, labels, info, inactive, names, f, m, spans, secFont, sub, keyData, parts: new Map<string, TakesPart>([...partList.map((p): [string, TakesPart] => [p.line, p.one]), ...cShown.map((x): [string, TakesPart] => [partLine({ entity: x.entity }), { entity: x.entity }]), ...chShown.map((c): [string, TakesPart] => [partLine({ entity: c }), { entity: c }])]), named: byChars ? moves : named, places };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  const { laid, labels, info, inactive, names, f, spans, secFont } = built;
+  const { labels, info, inactive, names, f, spans, secFont } = built;
+  // (D691) A chart with nothing on it stands at the date viewed: the first event, a note placed on it, take that date.
+  const bare = !built.laid.lines.length, seenAt = bare ? toApproxYear(s.time) : 0;
+  const laid = useMemo<SLLaid>(() => (bare ? { ...built.laid, tOf: () => seenAt } : built.laid), [built, bare, seenAt]);
   // (D627) What a title and a key say, from this story line as drawn.
   facts.name = world.get('story', storyIdOf(world) ?? '')?.name ?? 'Story line'; facts.sub = built.sub; facts.key = built.keyData;
   laidNow.current = laid; rowsNow.current = rows ? built : null;
@@ -739,7 +742,7 @@ export function StoryLine() {
     const name = (world.get('story', storyIdOf(world) ?? '')?.name ?? 'Story line').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Story line';
     // (D577, storyline-48) Only the part in view: the visible rectangle of the scene.
     // (D636) Down the page the view's rectangle turned; wrapped, the whole measured row by row (what is cut off a row not counted).
-    const ask = exportAsk.current, area = ask?.part === 'view' ? (down ? { x: oy, y: ox, w: size.w / z, h: size.h / z } : { x: ox, y: oy, w: size.w / z, h: size.h / z }) : null;
+    const ask = exportAsk.current, area = ask?.part === 'view' ? (down ? { x: oy, y: ox, w: size.w / z, h: size.h / z } : rows ? { x: ox + TOOLS / z, y: oy, w: (size.w - TOOLS) / z, h: size.h / z } : { x: ox, y: oy, w: size.w / z, h: size.h / z }) : null;
     const bbox = !area && breaks ? rowsBox(svg, down) : null;
     void saveStoryPicture(svg, kind, area ? `${name} (part)` : name, colour(st.canvas.background, '#10161d'), st.canvas, { area, bbox, width: ask?.width ?? null, shapes: !!ask?.shapes, page: ask?.page && !area ? settings.page : null }).catch((e) => store.toast((e as Error).message, 'error')).finally(() => { setExporting(null); setNamesAll(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1600,11 +1603,11 @@ export function StoryLine() {
     <>
       {whole && showRefs && items.filter((i) => i.kind === 'picture' && i.reference).map(drawItem)}
       {look && <RowsGround look={look} win={win} />}
-      {cut && sectionBands(!win.stick ? (breaks ? win.y0 : 0) : Math.min(0, win.y0), !win.stick ? (breaks ? win.y1 : laid.height) : rows ? laid.height : Math.max(laid.height, win.y1))}
+      {cut && sectionBands(!win.stick ? (breaks ? win.y0 : 0) : rows ? 0 : Math.min(0, win.y0), !win.stick ? (breaks ? win.y1 : laid.height) : rows ? laid.height : Math.max(laid.height, win.y1))}
       {look && <YearLines look={look} win={win} />}
       {cut && !look && st.canvas.gaps && gapEls()}
       {/* (D523, storyline-34) The date line behind names, notes and words; its mark at the top stays in front. */}
-      {cut && st.canvas.playhead && !exp && <line className="sl-playhead" x1={px} y1={win.y0} x2={px} y2={win.y1} />}
+      {cut && st.canvas.playhead && !exp && <line className="sl-playhead" x1={px} y1={look ? yearsTop(win) : win.y0} x2={px} y2={look ? Math.min(win.y1, laid.height) : win.y1} />}
       {cut && laid.grounds.filter((g) => visible(g.x0, g.x1)).map((g) => {
         const sel = chosen.has(g.id), name = names.get(g.id) ?? '', l = labels.get(g.id);
         // (D636) Down the page its title runs down its strip at the left, the fold mark upright at the top.
@@ -1693,7 +1696,7 @@ export function StoryLine() {
         </g>)))}
       {whole && placedHere.filter((i) => !onTop.includes(i)).map(drawItem)}
       {look && <>
-        <YearsOver look={look} win={win} bands={sectionBands(yearsTop(win), yearsTop(win) + laid.years!.y)} />
+        <YearsOver look={look} win={win} bands={sectionBands(yearsTop(win), yearsTop(win) + laid.top)} />
         {headings()}
         {st.canvas.playhead && !exp && px >= win.x0 + lead - 6 && <><line className="sl-playhead" x1={px} y1={yearsTop(win) + laid.years!.y} x2={px} y2={yearsTop(win) + laid.top} /><path className="sl-playhead-top" d={`M${px - 6},${yearsTop(win) + laid.years!.y} h12 l-6,8 Z`} /></>}
         <RowNames look={look} win={win} chosen={chosenItem?.startsWith('line:') ? chosenItem.slice(5) : null} chosenInk={selC} onPress={exp ? undefined : (line, e) => { if (tool === 'select' && e.button === 0) { e.stopPropagation(); chooseItem(`line:${line}`); } }} />
@@ -1718,7 +1721,7 @@ export function StoryLine() {
             {g && <rect x={g.x0 - 3} y={g.y0 - 3} width={g.x1 - g.x0 + 6} height={g.y1 - g.y0 + 6} rx={st.grounds.radius + 3} fill="none" stroke={c} strokeWidth={2} strokeDasharray="6 4" />}
             {ln && rows && <rect x={win.x0} y={ln.top + 1} width={win.x1 - win.x0} height={ln.bottom - ln.top - 2} fill={c} fillOpacity={0.12} stroke={c} strokeOpacity={0.7} />}
             {ln && !rows && <line x1={ln.x0} x2={ln.x1} y1={ln.y} y2={ln.y} stroke={c} strokeWidth={st.lines.width + 8} strokeOpacity={0.25} strokeLinecap="round" />}
-            <line x1={moving.x} x2={moving.x} y1={win.y0} y2={win.y1} stroke={c} strokeWidth={1} strokeDasharray="3 4" strokeOpacity={0.8} />
+            <line x1={moving.x} x2={moving.x} y1={rows ? yearsTop(win) + laid.top : win.y0} y2={rows ? Math.min(win.y1, laid.height) : win.y1} stroke={c} strokeWidth={1} strokeDasharray="3 4" strokeOpacity={0.8} />
             <circle cx={moving.x} cy={moving.y} r={r} fill={c} fillOpacity={0.35} stroke={c} strokeWidth={2} />
           </g>
         );
@@ -1786,7 +1789,8 @@ export function StoryLine() {
     // (D636) The view's middle on the layout (turned, in its row).
     const v = viewNow.current;
     const top = laid.stops.length ? Math.min(...laid.stops.map((x) => x.y)) : v.h / 2;
-    const y = Math.max(v.oy + 10, top - 120 - 200);
+    // (D691) On a timeline: under its rows, or in the middle of the view when they go on past it.
+    const y = rows ? (laid.height + 120 < v.oy + v.h ? laid.height + 16 : v.oy + Math.max(laid.top + 10, v.h / 2 - 100)) : Math.max(v.oy + 10, top - 120 - 200);
     let x = v.ox + v.w / 2 - 130;
     const boxes = placed.map((it) => (it.kind === 'link' ? null : boxOf(it))).filter((b): b is NonNullable<typeof b> => !!b);
     for (let i = 0; i < 12 && boxes.some((b) => b.x0 < x + 270 && b.x1 > x - 10 && b.y0 < y + 210 && b.y1 > y - 10); i++) x += 280;

@@ -151,7 +151,7 @@ export function StoryDesignPanel() {
 
   const tabs = (
     <div className="sd-tabs" role="tablist">
-      {([['look', 'Look'], ['chosen', item ? (item.kind === 'link' ? 'Drawn line' : ITEM_NAMES[item.kind]) : lineChosen ? (isPartLine(lineChosen) ? 'Line' : 'Group line') : event ? 'Event' : 'Chosen'], ['added', `Added${settings.items.length ? ` (${settings.items.length})` : ''}`]] as const).map(([k, n]) => (
+      {([['look', 'Look'], ['chosen', item ? (item.kind === 'link' ? 'Drawn line' : ITEM_NAMES[item.kind]) : lineChosen ? (settings.kind === 'timeline' ? 'Row' : 'Line') : event ? 'Event' : 'Chosen'], ['added', `Added${settings.items.length ? ` (${settings.items.length})` : ''}`]] as const).map(([k, n]) => (
         <button key={k} className={`small ${tab === k ? 'on' : ''}`} role="tab" aria-selected={tab === k} onClick={() => store.set({ storyTab: k })} data-testid={`sd-tab-${k}`}>{n}</button>
       ))}
     </div>
@@ -409,10 +409,16 @@ export function StoryDesignPanel() {
     const x = laid.ox + 110, y = kind === 'key' && title ? titleBox(title as Extract<StoryItem, { kind: 'title' }>, 0).y1 + 16 : laid.oy + 24;
     // (D636) Down the page or wrapped: at the view's top left as the screen shows it (the key under the title's height).
     const tb = title ? titleBox(title as Extract<StoryItem, { kind: 'title' }>, 0) : null;
-    const at = (laid.down || (laid.rows ?? 1) > 1) && laid.place ? laid.place(110, 24 + (kind === 'key' && tb ? tb.y1 - tb.y0 + 16 : 0)) : { t: laid.tOf(x), y };
-    const it = newItem(kind, at, { z: store.story.step });
+    const it = newItem(kind, (laid.down || (laid.rows ?? 1) > 1) && laid.place ? laid.place(110, 24 + (kind === 'key' && tb ? tb.y1 - tb.y0 + 16 : 0)) : { t: laid.tOf(x), y }, { z: store.story.step });
+    // (D691) On a timeline: a title over its years, a key under its last row, both from where the first event begins.
+    if (rows && it.kind !== 'link') {
+      const first = Math.min(...laid.stops.map((q) => q.x0)), box = it.kind === 'title' ? titleBox(it, 0) : null;
+      it.t = laid.tOf(Number.isFinite(first) ? first : 20);
+      it.y = box ? -(box.y1 - box.y0) - 12 : laid.height + 16;
+    }
     changeStory((x) => ({ ...x, items: [...x.items, it] }), kind === 'title' ? 'Add a title' : 'Add a key');
     store.set({ storyItem: it.id, storyTab: 'chosen', selection: null, multi: null });
+    if (rows) setTimeout(() => window.dispatchEvent(new CustomEvent('mapmaker:story-show', { detail: it })), 60);
   };
   const show = (it: StoryItem) => { store.set({ storyItem: it.id, selection: null, multi: null }); window.dispatchEvent(new CustomEvent('mapmaker:story-show', { detail: it })); };
   const added = (
