@@ -163,7 +163,7 @@ test('a slow one placed or played shows its life: from its first moment to its f
     // (A drought is a point until its heart is to be seen: not a day with neither.)
     if (id === 'drought') for (let age = 0; age <= full; age += 1) {
       const heart = Math.max(...[0, 1, 2, 3].map((q) => sourceValue(s, 0.02 * s.radiusKm, q * 1.6, age))) / sourceValue(s, 0.02 * s.radiusKm, 0, full), far = reach(age).reach;
-      assert.ok(far < 0.01 * size || heart > 0.12, `after ${age} days: ${far} km, its heart at ${heart}`);
+      assert.ok(far < 0.01 * size || heart > 0.2, `after ${age} days: ${far} km, its heart at ${heart}`);
       if (age >= 60) assert.ok(far > 0.2 * size, `after ${age} days it is an area`);
     }
   }

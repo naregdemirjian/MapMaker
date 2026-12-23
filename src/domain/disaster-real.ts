@@ -203,7 +203,7 @@ export function slowNow(kind: DisasterId, s: Pick<FieldSource, 'radiusKm' | 'gro
   if (kind === 'wildfire') { const g = Math.max(0.05, s.grow); return { reach: 0.5 * s.radiusKm * clamp(age / g), runs: 1 - smooth((age - g) / (0.15 * g + 1.5)), left: left(age, g + 240, 365) }; }
   if (kind === 'flood') { const v = lives(s.rise); return { reach: 0.6 * s.radiusKm * smooth(age / Math.max(1e-6, s.rise)) * Math.sqrt(v), runs: v, left: v }; }
   // (Land pales long after a drought has come to it: only what is to be seen counts, or from far there is nothing at all in its first weeks.)
-  return { reach: s.radiusKm * Math.sqrt(clamp(age / Math.max(1e-6, s.grow))) * smooth((heartShare(s, age) - 0.12) / 0.3), runs: lives(s.grow), left: lives(s.grow) };
+  return { reach: s.radiusKm * Math.sqrt(clamp(age / Math.max(1e-6, s.grow))) * smooth((heartShare(s, age) - 0.2) / 0.25), runs: lives(s.grow), left: lives(s.grow) };
 }
 
 // ---- The conditions of a disaster with a look named (`planDisaster` of `disasters.ts`).
