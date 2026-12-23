@@ -6,7 +6,7 @@
 import type { World } from '../world-model/world.ts';
 import { newId } from '../world-model/world.ts';
 import type { EventTypeRow } from '../world-model/schema.ts';
-import { add, instant, daysInMonth, type Instant, gregorian } from '../core-time/index.ts';
+import { add, compare, instant, daysInMonth, type Instant, gregorian } from '../core-time/index.ts';
 import { run, type CommandResult } from './commands.ts';
 
 export type Spread = 'instant' | 'border' | 'advance' | 'dissolve' | 'fade';
@@ -76,6 +76,23 @@ export function endAfter(start: Instant, len: { n: number; unit: 'day' | 'month'
   const year = Math.floor(total / 12), month = total - year * 12 + 1;
   // (31 January plus a month is the last day of February.)
   return instant(gregorian.fromCivil({ year, month, day: Math.min(c.day, daysInMonth(year, month)) }).day, start.ms);
+}
+
+/** (D693) How long it lasts, `endAfter` turned round: a whole number of the unit that ends just there; `about`: the nearest one. */
+export type LengthSaid = { n: number; unit: LengthUnit; about?: true };
+export function lengthIn(start: Instant, end: Instant | null, unit: LengthUnit): LengthSaid | null {
+  if (!end || compare(end, start) <= 0) return null;
+  const a = gregorian.toCivil(start), b = gregorian.toCivil(end), months = b.year * 12 + b.month - a.year * 12 - a.month;
+  const n = unit === 'day' ? end.day - start.day : unit === 'month' ? months : months / 12;
+  if (n >= 1 && Number.isInteger(n) && compare(endAfter(start, { n, unit }), end) === 0) return { n, unit };
+  const days = end.day - start.day + (end.ms - start.ms) / 86_400_000;
+  return { n: Math.max(1, Math.round(unit === 'day' ? days : days / (unit === 'month' ? 30.44 : 365.2425))), unit, about: true };
+}
+/** The same in the unit that says it best: whole years, else whole months, else days, or about so many. Null: a moment, or hours. */
+export function lengthNow(start: Instant, end: Instant | null): LengthSaid | null {
+  const year = lengthIn(start, end, 'year'), month = lengthIn(start, end, 'month'), days = lengthIn(start, end, 'day');
+  if (!year || !month || !days || (end!.day - start.day) * 86_400_000 + end!.ms - start.ms < 86_400_000) return null;
+  return !year.about ? year : !month.about ? month : days.n <= 100 ? days : days.n < 700 ? month : year;
 }
 
 function checkName(world: World, name: string, except?: string): string {

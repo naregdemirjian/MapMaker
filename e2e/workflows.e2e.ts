@@ -7854,14 +7854,14 @@ try {
     await page.getByTestId(`group-member-${B}`).waitFor();
     await page.getByTestId('dock-tab-looks').click(); // (D537: Looks a tab beside Properties)
     await page.getByTestId('looks-group').waitFor();
-    // Its members drawn in its colour: of five small patches about a place of each, the clearest (its label, cities and
-    // areas drawn over it aside) mostly of that colour.
+    // Its members drawn in its colour: of seven small patches about a place of each, two of them clear of the claim hatched
+    // over it, the clearest (its label, cities and areas drawn over it aside) mostly of that colour.
     const share = (ll: LL, kind: 'magenta' | 'green') => page.evaluate(([lon, lat, kd]) => {
       const p = (window as any).__mapmaker.lonLatToPage(lon, lat);
       const c = document.querySelector('[data-testid=map-canvas]') as HTMLCanvasElement;
       const r = c.getBoundingClientRect(), k = c.width / r.width, R = Math.round(10 * k), D = 36;
       let best = 0;
-      for (const [ox, oy] of [[0, 0], [0, D], [0, -D], [D, 0], [-D, 0]]) {
+      for (const [ox, oy] of [[0, 0], [0, D], [0, -D], [D, 0], [-D, 0], [0, 3 * D], [-3 * D, 0]]) {
         const d = c.getContext('2d')!.getImageData(Math.round((p[0] + ox - r.left) * k) - R, Math.round((p[1] + oy - r.top) * k) - R, 2 * R + 1, 2 * R + 1).data;
         let n = 0, m = 0;
         for (let i = 0; i < d.length; i += 4) {
@@ -8623,7 +8623,10 @@ try {
       s.execute((w: any) => cmd.paintTerritory(w, s.engine, { spaceId: s.spaceId, layerId: s.layerId, ring: [[-150, -50], [-140, -50], [-140, -40], [-150, -40]].map(([lon, lat]) => m.bench.lonLatToVec(lon, lat)), value: c, snap: 0, mode: { kind: 'new', eventId: ev } }));
       s.set({ timeRows: 'all', selection: null, multi: null });
     }, id);
-    const row = page.getByTestId('ht-row-Isle of Ten');
+    // (A row further down is reached with the wheel over the rows' names: only those in view are in the page.)
+    const row = page.getByTestId('ht-row-Isle of Ten'), names = (await page.getByTestId('ht-rows').boundingBox())!;
+    await page.mouse.move(names.x + 60, names.y + 20);
+    for (let i = 0; i < 40 && !(await row.count()); i++) { await page.mouse.wheel(0, 28); await page.waitForTimeout(60); }
     await row.scrollIntoViewIfNeeded();
     const at = async () => { const b = (await row.boundingBox())!; return { x: time.x + time.width / 4, y: b.y + 14 }; };
     let p = await at();
@@ -8745,10 +8748,12 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.store.openList('story'));
     await page.getByTestId('list-filter-events').fill('quorum');
     await page.evaluate((ids) => (window as any).__mapmaker.store.set({ selection: { kind: 'event', id: ids[1] }, multi: { kind: 'event', ids } }), [made.one, made.two]);
+    await h.saved();
     const at = await steps(), row = page.getByTestId('event-row-The last quorum');
     await row.click({ button: 'right' }); await page.getByTestId('menu-status').click(); await page.getByTestId('status-say-check').click();
     await row.getByTestId('status-check').waitFor();
     await page.getByTestId('event-row-A quorum meets').getByTestId('status-check').waitFor();
+    await h.saved();
     assert.equal(await steps(), at + 1);
     await h.screenshot('status-marks');
     await row.click();
@@ -12239,7 +12244,6 @@ try {
     // The project itself is as it was: a double click goes back to it (the popup only closes).
     await page.getByTestId('pp-view-home').click();
     await tile.dblclick();
-    await page.getByTestId('home-continue').click();
     await page.getByTestId('projects-popup').waitFor({ state: 'detached' });
     await page.getByTestId('map-canvas').waitFor();
     // File › Close project: the popup alone, as at the start; the project opened from it again.
