@@ -14,6 +14,10 @@ test('from when to when: what both ends share is said once', () => {
   assert.equal(says(d(1236, 9, 1), d(1238, 12, 3)), '1 Sep 1236 – 3 Dec 1238');
   assert.equal(says(d(1240, 11, 1), d(1240, 12, 6), 'day', true), 'Nov – Dec 1240');
   assert.equal(says(d(1231, 8, 1), d(1259, 6, 1), 'day', true), 'Aug 1231 – Jun 1259');
+  // (D693: one form on one chart. The first of a month is a day like any other; only what is meant by the month says no day.)
+  assert.equal(says(d(2034, 6, 1), null, 'day', true), '1 June 2034');
+  assert.equal(says(d(2032, 2, 26), null, 'day', true), '26 February 2032');
+  assert.equal(says(d(2034, 6, 1), null, 'month', true), 'Jun 2034');
   assert.equal(says(d(1206), d(1240), 'year'), '1206–1240');
   assert.equal(says(d(1206), null, 'year'), '1206');
   assert.equal(says(d(-263), d(-145), 'year'), '264–146 BCE');

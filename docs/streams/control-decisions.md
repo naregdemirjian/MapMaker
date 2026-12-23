@@ -34,6 +34,8 @@ is opened by its tab.
 **The long test lags behind**: of the first 40 steps of `workflows.e2e.ts` some twenty fail with any area's work (Borders'
 finding): old names of buttons, most of them. Given whole to the general interface (00:20 UTC), step by step: the test
 changed where the app is right, the app mended where it lost something. To be green before the next join into `main`.
+**Green, whole** (23 December, 14:40 UTC, its word and its page: 154 of 154 steps; the galaxy step in the run before; also the basic test, the
+desktop app's, the star maps' and the towns'; D693). Not run since two of its lines were changed: `e2e/galaxy-studio.e2e.ts` (told to Galaxy).
 
 **The other allowance runs low too** (23 December, 07:40 UTC): the records of the sessions show a warning on the weekly allowance
 (how much is left is not said); it is new on Thursday, 08:00 UTC, as well. At that moment three sessions run: Borders' step
@@ -42,7 +44,8 @@ quarter hour, finish the part in hand first, keep the page true. All the other b
 
 **13:40 UTC the same day**: nobody was stopped, everything is pushed. The joined copy at `da14d0a8` (Borders finished, the timeline
 whole, steps 1 and 2 of the galaxies' new look, which no screen uses yet): build and type check fine, **2,371 of 2,371 tests**. Borders' overhaul is
-done (D9014 to D9024; its own main session judged it). The general interface runs its long browser test through once more. Galaxy builds in the
+through step 7b (D9014 to D9024); its main session's last check found two old faults more, so there is a step 8 (since 14:15 UTC: a length told by
+hand lost in films beside other land; flags and patterns that do not move with the border). The general interface runs its long browser test through once more. Galaxy builds in the
 app: steps 3a and 4a of eight under way. The user, asked whether Galaxy should pause to leave more for the other two: "Nah it's fine".
 
 **What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made

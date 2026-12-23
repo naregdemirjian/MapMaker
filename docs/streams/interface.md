@@ -11,7 +11,7 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
 
 - 23 December 2026: **all four are in** ("Ok I want you to implement all of them", 22 December): the tidy-up (D654), Plan mode
   (D662), the workflow (D656), the timeline (D659). The frame changed under every area: take in the joined copy before
-  starting, and join often. The long browser test (`e2e/workflows.e2e.ts`) is up to date with them (D693: also how to run only
+  starting, and join often. **The long browser test (`e2e/workflows.e2e.ts`) is green, whole** (23 December; D693: also how to run only
   the steps a change touches; a step that fails is settled, test or app, never left out). **Now:** nothing in hand.
 - **The tidy-up is in** (D663 to D665): sizes, room and colours only from the sets at the top of `src/ui/styles.css`, icons
   only drawn (`src/ui/components/Icon.tsx`), both held by `test/ui-style.test.ts`; how a button, a field, a section and a

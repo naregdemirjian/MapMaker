@@ -79,19 +79,17 @@ planet's history are asked for); the terrain tool's row, a layer's page, the eve
     as the date box and its detailed land have it; the Earth through time goes by steps of ten thousand years.
   - **Pictures and exports of a planet** worked out climate, life and colours at every moment of its history to draw one date,
     also for the project's own small picture after each opening. Only the moments shown are asked for (`picturesShown`).
-  - A planet's dates said "1 January 2000" where the date box says "Today": the date's plate, saved views, shots, notes, the
-    home. A map of the nearest stars had a black small picture until one was on it (its stars are read when first wanted, and
-    nobody waited for them). The project's cover picture stopped the page for half a second twenty seconds after opening, also
-    in a drag: it waits for two seconds' rest. On the globe "Go to" and "Camera" stood taller than the box beside them.
-  - An event's page never said how long the event lasts: "Lasts" stood empty. The diary's "and 2 more" led nowhere. "This
-    change clashes" stayed after the clash was undone. In the event types' window "at once" was cut, the rows were loose.
-  - The terrain tool's last button stood alone on a second line at 1,600 pixels; the map's menu button covered a second row of
-    options; a layer's ticks were out of line. The foot of the Export page stood 20 pixels out at both sides and said
-    "1 seconds"; a town's quarter of 2.7 km² was said to be 3. The page of a chosen river, or of a stroke of the terrain brush,
-    had no room at its edge and its sliders ran out of the window; a town's tools explained a dot that was not there. (Looked for
-    by script since: words outside their panel, on every page, for every kind of thing that can be chosen: none left.)
-  - The List grouped another way kept its place, and the events just chosen were nowhere to be seen: now they stay in sight, also
-    when it is sorted or narrowed another way, or everything is shown again; with nothing chosen it begins at the top.
+  - A planet's dates said "1 January 2000" where the date box says "Today": the date's plate, saved views, shots, notes, home.
+  - A map of the nearest stars had a black small picture until one was on it (its stars are read when first wanted). The
+    project's cover picture stopped the page for half a second soon after opening, also in a drag: it waits for two seconds' rest.
+  - The List grouped, sorted or narrowed another way kept its place, and the events just chosen were nowhere to be seen: they stay
+    in sight now; with nothing chosen it begins at the top.
+  - An event's page never said how long the event lasts. The diary's "and 2 more" led nowhere. "This change clashes" stayed after
+    the clash was undone. A chart by rows said "Jun 2034" for the first of June beside "26 February 2032": a day is a day now.
+  - Out of line: the page of a chosen river or brush stroke (no room at its edge, its sliders out of the window), the foot of
+    Export (and "1 seconds"), the terrain tool's last button, the map's menu button over a second row of options, a layer's ticks,
+    the globe's "Go to" and "Camera", the event types' window. A town's quarter of 2.7 km² was said to be 3; its tools explained a
+    dot that was not there. (Words outside their panel, looked for by script on every page and kind of thing: none left.)
 - **The test was behind:** names of buttons; the smaller map of the new arrangement (places by a border, tiles' zoom, patches
   sampled); the journal read before a step was written; one move for each piece of land (D9003); danger zones off at first
   (D13007); the Terrain view that the Terrain tool leaves on (D530); the Cast by date; rows out of view not in the page; the
@@ -100,10 +98,11 @@ planet's history are asked for); the terrain tool's row, a layer's page, the eve
   `MAPMAKER_E2E_KEEP_GOING=1`. Most steps need: A second, Alternative versions, Annexation, A fade over, Chapters (event, Zooming in
   the, Drawing flow, Border pen, A character, A unit, A city, Recording into, Split and, "Areas, lines", Relationships, A shot framed;
   from "Groups' looks (D237)" on also Working with many. Past a failed step others fail that need it: settle the first one first.
-- **Checked:** type check; all 2,067 ordinary tests; the whole file in one run from the start (going on as
-  this is written); the basic browser test
-  (25 steps), the desktop app's (9; it now keeps its own data, or the window's size of the run before made it fail), the star
-  maps' (20) and the towns' (11). The galaxy step alone takes 28 minutes on a computer without a graphics card.
+- **Checked:** type check; all 2,374 ordinary tests (the counts in D673 to D692 leave out the 49 files of planets' tests, which
+  were not run at each of those steps); the whole file from the start, three times: 149 of 155 steps, then 152 of 154,
+  each fault settled as above, then **154 of 154** (the galaxy step, 28 minutes long without a graphics card, passed in the first
+  and was left out after). The basic browser test (25 steps), the desktop app's (9; it now keeps its own data, or the window's size
+  of the run before made it fail), the star maps' (20) and the towns' (11).
 
 ### D692. History's timeline drawn like the Timeline page (stage 8 of the timeline, the last)
 
