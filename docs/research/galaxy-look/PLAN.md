@@ -49,7 +49,7 @@ Everything follows from the design and its lot. Large things are worked out on t
 | light | 1,536² | old disc; bar and bulge; their depth; stars of middle age |
 | haze | 1,536² | young light not drawn as stars, and light thrown about (anew for each nearness); thin hydrogen; two free (changed in step 1: thin hydrogen had no place but in "second") |
 | tint | 1,536² | red, green, blue: a picture of its own, held only where a galaxy is painted |
-| lifted | 1,024 × 1,024 × 48, one number | dust above the layer: made and read only when seen from the side (*guess*: under some 25°) |
+| lifted | 1,024 × 1,024 × 48, one number | dust above the layer: made and read only when seen from the side (under 25°, measured in step 2) |
 
 And the clusters' list as a picture (23 MB), and some twenty plain numbers. In the code: `Made6` (`src/space/galaxy6-making.ts`), which gives each its unit. **Measured in step 1**: 147 MB on the card, 247 with the lifted gas, never more while it is made; the computer test already asks a card for 704.
 **Close in**: the same pictures for the piece in view, 2,048², with 14, 16 or 19 sizes of flow (8, 2, 0.6 pc a pixel). Larger sizes stay as they
@@ -62,13 +62,13 @@ threads as above, and the diffuse gas in a picture of its own (column, height, d
    sheet; dust and light in a step in closed form). It has no grain of its own, so 4 to 8 samples a pixel for smooth edges do, not 40.
 2. **Stars**, each dimmed and reddened by the dust before it (`cheap8.project`: 12 to 55 readings). Drawn as crisp points, never dots of
    changing size. **A star stays in its place**: every sample of the running mean may draw its own share of the stars, the same share every
-   time; a moving view draws the brightest share, its light made up from the haze.
+   time; a moving view draws the brightest share, its light made up from the haze. **How they reach the card without a list: D3010.**
 3. **The pink clouds as soft points**, not in the ray (`flat8.py`, `trials/R7-27`): each glowing cell four times, at heights by key, as tall as its cloud is wide, dimmed by
-   the dust before it as a star is; 1.4 million in a whole view. Clusters under 8 million years rise with their cloud. Thin hydrogen stays in the ray. *Close in* (8 pc a
-   pixel) fine upright fibres are left: try weaker small folds first (`gl_p` 1 or more); if two tries do not cure them, let the ray's smooth glow come in there.
+   the dust before it as a star is; 1.4 million in a whole view. Clusters under 8 million years rise with their cloud. Thin hydrogen stays in the ray. *Close in* fine upright
+   fibres were left: weaker small folds cured them (step 2, `FOLDS`).
    The sky behind (`sky8`: stars before it, far galaxies) is fixed on the sphere.
 4. **Developing** (`tone9.develop`): the camera sets itself by the arms' light; the bright middle held back broadly, its detail left alone. **Last, the colour (not the light) softened
-   by about two pixels**: every picture judged was a JPEG, which does so; a screen would show orange and blue dust between the clouds that no judge ever saw.
+   by one pixel** (step 2: two washed out the small pink clouds): every picture judged was a JPEG, which does so; a screen would show orange and blue dust between the clouds that no judge ever saw.
 5. **The lens**: `makeSpaceView` takes the distance as a parameter: 15 radii for galaxy maps, 3 for star maps and solar systems as now. Everything
    drawn over the galaxy uses the same. A render kept in a project notes its lens (no note: 3), and the marks over it use that one. A flight
    (`galaxy-film.ts`, "through") keeps a lens of its own.

@@ -3,6 +3,32 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3010 (23 December 2026): look 6, step 2: the app's own code photographs a galaxy as the study did; nothing a user sees has changed
+
+**Why.** Step 2 of the building plan (D3008): the *photograph*, from what a made galaxy holds to the finished picture. A port; two small tries were allowed.
+
+**What** (`src/space/galaxy6-photo*.ts`; tests `galaxy6-photo`). `new Photo6(card, heldOf(made, plan), width, height).still(eye, look)` gives the work of one still in slices, as the making's: the rays; the pink clouds as soft points; the stars;
+the sky, fixed on the sphere; the developing (`develop(look)` alone when only brightness, far galaxies or glow change). `longLens`: the eye 15 radii off. The eight look dials are plain numbers in it, 1 the study's picture (`b2-4-dials.jpg`).
+
+**How the stars reach the card** (it decides the speed). No list of them is kept. A pass counts, by keys, how many stars bright enough each cell of the light and each of the million clusters brings into the picture; the counts are summed two
+by two up to one number; so many points are drawn without data, and each walks down the sums (some ten readings) to its own cell and works out its place, light and colour there. Unequal numbers cost nothing; a star is the same in every
+view; every n-th point is an even share of all (for a moving view). The pink clouds the same way.
+
+**Proof.** Each stage against the study's own from the same galaxy (`docs/research/galaxy-look/b2/README.md`): rays 0.1 of 255 apart (the mark: 3), light of the stars within 0.7 %. Whole pictures: `b2-1-milky-way.jpg`, `b2-2-close.jpg`, `b2-3-kinds.jpg`.
+**Two fresh judges, seven pairs each: six times "no difference", eight times ours the better, never the study's.** The first galaxy made *and* photographed by the app's own code: `b2-5-made-and-photographed.jpg`.
+
+**The two small tries.** (1) *Upright fibres in pink clouds close in*: smaller folds a little weaker (1.0 for the study's 0.6; 1.6 lay flatter), all a seventh higher so that they stand as tall: kept, the judges chose it. (2) *The colour softened* by
+one pixel, not two: one has the grain of colour of the JPEGs the look was judged by; two washed out the small pink clouds.
+
+**Where it differs from the study's, and why.** Stars and sky by our own keys: they stand elsewhere, as many and as bright. Hydrogen's thin glow whole (the study's last camera lost half of it in small galaxies). The lifted gas only below 25 degrees (measured:
+above, it changes half a step of 255). Where a place is bright its faintest stars stay in the haze: at the middle, at 2 parsecs a pixel, 94 million stars became 27, the light the same, the grain a tenth softer. "Single stars" moves light between points and haze,
+so the galaxy keeps its colour.
+
+**Measured** (test browser, no graphics card, 1,916 x 1,118): a whole view 12 to 16 s, from the side 37, at 8 and 2 parsecs a pixel 40 to 50; the longest slice 1 to 2 s; 124 MB beside the galaxy's 247. **A real card's time is not known.**
+
+**Not sure of.** Both judges saw in both ways' pictures at 8 parsecs a pixel that the thin dark wisps between the arms repeat one small arch: it is in the gas's height as the study made it, for step 3b or 5. The two sheets of a close piece are proved
+only on the study's own pieces; the app does not make such yet. Glow, softening and the sky's stars have sizes in pixels: a poster or a small picture must scale them (step 3b).
+
 ## D3009 (23 December 2026): look 6, step 1: the app's own code makes a galaxy as the study did; nothing a user sees has changed
 
 **Why.** Step 1 of the building plan (D3008): the *making*, from a design to the pictures a photograph is taken of. A port, not a new trial.
