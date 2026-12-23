@@ -211,8 +211,11 @@ def dust(K, G, box, N, sub=2):
     the cold, which every flow gathers into lines; and a share that is warm and diffuse, which only the larger flows move:
     the brown veil round the lines."""
     cx, cy, half = box; d = 2 * half / N
-    out, Ls = lay(K, G, cx, cy, half, N, sub, soft=K['fl_soft'])
+    # the cold gas is a thin rippled sheet in a thicker smoky layer (all in one thick layer, every thread was a wall that stood up
+    # as a drip when the galaxy was tilted)
+    out, Ls = lay(K, dict(G, hz=G['hz'] * K.get('fl_cold_h', 1.0)), cx, cy, half, N, sub, soft=K['fl_soft'])
     if K['fl_warm'] > 0:
+        G = dict(G, hz=G['hz'] * K.get('fl_warm_h', 1.0))
         D = max(2 * d, K['fl_warm_cell']); h2 = min(half + 3 * D, 20.0) if half < 20 else half; M = int(round(2 * h2 / D)); D = 2 * h2 / M
         a, _ = lay({**K, **WARM, **K.get('warm', {})}, G, cx, cy, h2, M, 2, least=K['fl_warm_L'], soft=0.03)
         for l in range(a.shape[0]): a[l] = ndi.gaussian_filter(a[l], 0.025 / D)

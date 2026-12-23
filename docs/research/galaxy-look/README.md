@@ -106,7 +106,7 @@ Shown on the sheets:
 | heic1803a | NGC 3344 | ESA/Hubble |
 | potw1542a | M94 | ESA/Hubble |
 | heic0706a | NGC 1672 | ESA/Hubble |
-| potw1535a | M63 | ESA/Hubble |
+| potw1535a | M96 (NGC 3368; called M63 in rounds 1 to 6 by mistake) | ESA/Hubble |
 | heic1104a | NGC 2841 | ESA/Hubble |
 | opo9925a | NGC 4414 | ESA/Hubble |
 | heic1302a | M106 | ESA/Hubble |
