@@ -63,13 +63,19 @@ function gridOf(shape: PlaneShape): EdgeGrid {
   return (shape.grid = { x0, y0, cw, ch, nx, ny, cellStart: cellCount, cellEdges, colStart: colCount, colEdges });
 }
 
+/** The plane labels are placed in: a projection at scale 1, turned so that `centreLon` is in the middle. */
+export function planeOf(projectionName: ProjectionName, centreLon: number): GeoProjection {
+  const projection = factories[projectionName]().rotate([-centreLon, 0]).scale(1).translate([0, 0]).precision(0.1);
+  if (projectionName === 'mercator') projection.clipExtent(null);
+  return projection;
+}
+
 /**
  * The outline of a territory, given as border arcs (lon0, lat0, lon1, lat1 in degrees, any order and
  * direction), in the plane of `projection` turned so the territory is in the middle (`centreLon`).
  */
 export function planeShape(arcs: ArrayLike<number>, projectionName: ProjectionName, centreLon: number): PlaneShape {
-  const projection = factories[projectionName]().rotate([-centreLon, 0]).scale(1).translate([0, 0]).precision(0.1);
-  if (projectionName === 'mercator') projection.clipExtent(null);
+  const projection = planeOf(projectionName, centreLon);
   const maxLat = projectionName === 'mercator' ? 85 : 90;
   const out: number[] = [];
   const P = (lon: number, lat: number) => projection([lon, Math.max(-maxLat, Math.min(maxLat, lat))]);

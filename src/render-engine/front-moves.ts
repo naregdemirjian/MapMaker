@@ -35,6 +35,8 @@ export interface MoveClock {
   specOf(a: Assignment): CompiledTransition | null;
   /** Two changes of one moment with the same key take the same time. */
   lengthKey(a: Assignment): string;
+  /** (D9011) How long a change takes (in units of the clock's own, the same for all). */
+  lengthOf(a: Assignment): number;
   /** The instant at which a change has come so far (0 to 1); absent: found by trying. */
   whenAt?(a: Assignment, raw: number): Instant | null;
   /** (D9006) Whether a change arrives just as another sets off (the next step of its advance): the run goes straight on. */
