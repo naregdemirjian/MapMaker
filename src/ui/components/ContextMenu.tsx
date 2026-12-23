@@ -14,6 +14,7 @@ import { lookMenuItems } from '../looks-stage.ts';
 import * as cmd from '../../domain/commands.ts';
 import { chapterTitle, chapterTree, homeChapter } from '../../domain/chapters.ts';
 import { chapterNow } from '../chapter.ts';
+import { chapterFromEvents } from '../chapter-acts.ts';
 import { eventFacts } from '../../domain/event-table.ts';
 import { fromStore } from '../../core-time/index.ts';
 import { undated } from '../../world-model/schema.ts';
@@ -202,10 +203,7 @@ export function groupItems(w: World, ids: string[], all = false): MenuItem[] {
   for (const n of shown) {
     const g = n.row, every = ids.every((id) => cmd.groupsOfEvent(w, id).includes(g.id));
     items.push({ label: few && n.depth ? chapterTitle(w, g.id) : g.name, checked: every, indent: !few && n.depth > 0, note: n.theme ? 'theme' : undefined, testId: `menu-group-${g.name}`, run: () => {
-      if (!every) { store.execute((wd) => cmd.addEventsToGroup(wd, ids, g.id)); return; }
-      store.beginGesture();
-      for (const id of ids) store.execute((wd) => cmd.setEventGroups(wd, id, cmd.groupsOfEvent(wd, id).filter((x) => x !== g.id)));
-      store.endGesture(false, `Out of "${g.name}"`);
+      store.execute((wd) => (every ? cmd.takeFromGroup(wd, ids, g.id) : cmd.addEventsToGroup(wd, ids, g.id)));
     } });
   }
   // (It opens where this one is.)
@@ -244,18 +242,7 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
   items.push(keyItem(evs.map((e) => e.id)), statusItem('event', evs.map((e) => e.id)));
   // (D521, timeline-69) The chapters ticked where the events are in them: a click adds or takes out.
   items.push(...groupItems(w, evs.map((e) => e.id)));
-  // (D521, timeline-68) A new chapter made straight from the events chosen; inside the one they are all in (D673: a
-  // campaign out of a reign stays part of it).
-  items.push({ label: evs.length === 1 ? 'New chapter from it…' : `New chapter from these ${evs.length}…`, testId: 'menu-new-group-from', run: async () => {
-    const homes = new Set(evs.map((e) => homeChapter(w, e.id))), parent = homes.size === 1 ? [...homes][0] ?? '' : '';
-    const name = await store.askText('New chapter', parent ? `Its name (it goes inside “${w.get('event_group', parent)?.name}”, where they are now)` : 'Its name (a war, a dynasty, a region)', '', 'Create chapter');
-    if (!name?.trim()) return;
-    store.beginGesture();
-    const id = store.execute((wd) => cmd.createEventGroup(wd, name.trim(), undefined, { parent }));
-    if (id) store.execute((wd) => cmd.moveToChapter(wd, evs.map((e) => e.id), id));
-    store.endGesture(false, `New chapter "${name.trim()}"`);
-    if (id && store.eventFilter) store.set({ eventFilter: [...store.eventFilter, id] });
-  } });
+  items.push({ label: evs.length === 1 ? 'New chapter from it…' : `New chapter from these ${evs.length}…`, testId: 'menu-new-group-from', run: () => void chapterFromEvents(evs.map((e) => e.id)) });
   // (D658, D687) A period from the first of them to the last (or as long as one lasts), that stays where they are.
   if (dated.length > 1 || (dated.length && dated[0].end_day !== null)) items.push({ label: evs.length === 1 ? 'New period from it…' : `New period from these ${dated.length}…`, note: evs.length === 1 ? 'as long as it lasts' : 'from the first to the last', testId: 'menu-new-period-from', run: () => periodFromEvents(dated.map((e) => e.id)) });
   items.push('divider');

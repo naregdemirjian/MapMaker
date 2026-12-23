@@ -14,6 +14,7 @@ import { holderOf } from '../keys.ts';
 import { useSides } from '../plan/turn.ts';
 import { store, useStore } from '../store.ts';
 import { addEvent, addLines, around, dayViewed, intoItems, intoNow, intoOf, intoSays, noneItems, noneMeant, saidIfHidden, whenOf, type Into } from './adding.ts';
+import { madeAsked } from './narrow.ts';
 
 /** What stands in the line, and the chapter chosen for it: kept while another page is looked at. `ready`: the cursor goes into the next line drawn (the first event made, its box gives way to the line under the rows). */
 const kept: { project: string; text: string; into: Into | undefined; ready: boolean } = { project: '', text: '', into: undefined, ready: false };
@@ -61,13 +62,13 @@ function Line({ big, added, placeholder }: { big?: boolean; added: (ids: string[
     if (kept.ready || (big && !away && !store.dialog && !store.ask && !writing)) box.current?.focus();
     kept.ready = false;
   }, [away]);
-  const { start, end, precision } = whenOf(line, noneMeant()), waits = isNoDate(start);
+  const as = madeAsked(), { start, end, precision } = whenOf(line, noneMeant(), as.type), waits = isNoDate(start);
   const add = () => {
     if (!line) return;
     if (!line.name) { store.toast('Write its name too, as in “The war begins, 1 June 2030”.', 'refusal'); return; }
     if (line.when?.backwards) { store.toast('It would end before it starts.', 'refusal'); return; }
     kept.ready = !!big;
-    const id = addEvent({ name: line.name, start, end, precision, into });
+    const id = addEvent({ name: line.name, start, end, precision, into, ...as });
     if (!id) { kept.ready = false; return; }
     setText('');
     // (Written "in The war", the next ones go there too, until another is said: the chip shows it.)
@@ -89,7 +90,7 @@ function Line({ big, added, placeholder }: { big?: boolean; added: (ids: string[
     if (t.trim().split(/\r?\n/).filter((l) => l.trim()).length < 2 && !t.includes('\t')) return;
     e.preventDefault();
     kept.ready = !!big;
-    const ids = addLines(t, into);
+    const ids = addLines(t, into, undefined, as);
     if (ids) added(ids); else kept.ready = false;
   };
   const says = <span className="tl-said" data-testid="add-said">

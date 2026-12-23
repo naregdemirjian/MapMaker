@@ -12,11 +12,11 @@ import { Icon } from '../components/Icon.tsx';
 import { readDraft, writeDraft, type Draft, type FormWork } from '../drafts.ts';
 import { store, useStore } from '../store.ts';
 import { intoChapter } from './acts.ts';
-import { addEvent, around, intoNow, intoOf, intoSays, usualEnd, type Into } from './adding.ts';
+import { addEvent, around, intoNow, intoOf, intoSays, usualEnd, type Into, type Typed } from './adding.ts';
 import { IntoChip } from './AddLine.tsx';
 
 /** Where the card stands and what it begins with: a new event at a date (`end`: over a stretch), or (`id`) one there is. */
-export type Boxed = { id: string } | { id?: undefined; start: Instant; end?: Instant; /** (Not said: where new ones go.) */ into?: Into };
+export type Boxed = { id: string } | { id?: undefined; start: Instant; end?: Instant; /** (Not said: where new ones go.) */ into?: Into; /** (D690) Made under a type, or a status. */ as?: Pick<Typed, 'type' | 'status'> };
 /** (Pixels.) Its size: whole, and in a low room as one row. */
 const WIDE = 292, HIGH = 124, LOW = { w: 560, h: 34 }, OFF = 4;
 
@@ -28,7 +28,7 @@ export function EventBoxes({ of, x, y, w, h, onDone }: { of: Boxed; /** Its left
   const start = fresh?.start ?? own?.start ?? s.time, near = around(start);
   // (A date or a chapter written into a new one's name goes into its own box.)
   const line = useMemo(() => (fresh ? readEventLine(name, near) : null), [name, !fresh, cal, start]), typed = text?.trim() ? readWhen(text, near) : null;
-  const at: When = typed ?? (fresh ? line?.when : own) ?? { start, end: fresh?.end ?? usualEnd(start), precision: 'day' };
+  const at: When = typed ?? (fresh ? line?.when : own) ?? { start, end: fresh?.end ?? usualEnd(start, fresh?.as?.type), precision: 'day' };
   const wrong = !!text?.trim() && (!typed || !!typed.backwards), home = e ? homeChapter(world, e.id) : null;
   const into = chosen !== undefined ? chosen : e ? (home ? { id: home } : null) : line?.chapter ? intoOf(line.chapter) : fresh?.into !== undefined ? fresh.into : intoNow();
   const called = (line ? line.name : name).trim();
@@ -45,7 +45,7 @@ export function EventBoxes({ of, x, y, w, h, onDone }: { of: Boxed; /** Its left
     done.current = true;
     const when = wrong ? (own ?? { start, end: usualEnd(start), precision: 'day' as const }) : at;
     if (!e) {
-      const id = called ? addEvent({ name: called, start: when.start, end: when.end ?? usualEnd(when.start), precision: when.precision, into }) : null;
+      const id = called ? addEvent({ name: called, start: when.start, end: when.end ?? usualEnd(when.start, fresh?.as?.type), precision: when.precision, into, ...fresh?.as }) : null;
       if (id) store.set({ selection: { kind: 'event', id }, multi: null, time: when.start });
       onDone(id, press);
       return;

@@ -150,6 +150,8 @@ export function FieldToolOptions() {
   );
 }
 
+/** What the tool starts a kind with: its own wind and ground; its danger zones left unsaid, so that a look with a name shows none unless they are chosen (D13007). */
+const toolLook = (id: DisasterId) => ({ ...defaultLook(id), zones: undefined });
 /** The Disasters tool's look (D362): its wind and ground, or the kind's own where none is chosen. */
 export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unknown; burst?: unknown; rings?: unknown; zones?: unknown; air?: unknown; tsunami?: unknown; many?: boolean }): DisasterLook {
   const def = defaultLook(d.id);
@@ -158,9 +160,11 @@ export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unkno
   // (Danger zones and radiation in the air, D365: a strike's or an accident's, one at a click.)
   const radiation = (d.id === 'nuclear' || d.id === 'accident') && !d.many ? { zones: typeof d.zones === 'boolean' ? d.zones : !!def.zones, air: d.air === true } : {};
   // (In stages, D366: an earthquake's, an impact's or an eruption's, one at a click; a tsunami when chosen.)
-  const staged = (d.id === 'earthquake' || d.id === 'meteor' || d.id === 'volcano' || d.id === 'wildfire' || d.id === 'flood') && !d.many ? { stages: true, ...(d.id === 'earthquake' || d.id === 'meteor' ? { tsunami: d.tsunami === true } : {}) } : {};
+  // (D13007: and brushed wildfires with a ready-made look, for the land they burn, outlined or black, as a single one's.)
+  const round = store.world?.get('map_space', store.spaceId)?.kind !== 'plane', burns = d.id === 'wildfire' && round && looksUi.placeOther !== 'conditions';
+  const staged = (d.id === 'earthquake' || d.id === 'meteor' || d.id === 'volcano' || d.id === 'wildfire' || d.id === 'flood') && (!d.many || burns) ? { stages: true, ...(d.id === 'earthquake' || d.id === 'meteor' ? { tsunami: d.tsunami === true } : {}) } : {};
   // (D13005) On a round map: each part where its nature puts it unless chosen, by the new ways; a flat map's as before.
-  const round = store.world?.get('map_space', store.spaceId)?.kind !== 'plane', ground = isDisasterGround(d.ground) ? d.ground : def.ground;
+  const ground = isDisasterGround(d.ground) ? d.ground : def.ground;
   const base: DisasterLook = { wind: isDisasterWind(d.wind) ? d.wind : def.wind, ground: !round && ground === 'nature' ? groundBefore(d.id) : ground, ...(round ? { ways: 4 as const } : {}), ...strike, ...radiation, ...staged };
   // (D13001) A nuclear strike on a round map gets a ready-made look (a Symbol unless another is chosen in the tool), its
   // smoke and fallout off unless chosen; many with a brush are one thing with the same look (D13002).
@@ -169,10 +173,10 @@ export function disasterLook(d: { id: DisasterId; wind?: unknown; ground?: unkno
     if (d.many) return { ...base, ...appearanceChecked({ appearance: p.appearance, extras: p.extras, style: p.style, wears: p.wears }) };
     return strikeLook(base, p.appearance, { ...p.extras, ...(base.zones ? { zone: true as const } : {}) }, p.style, p.wears);
   }
-  // (D13004) Every other kind on a round map: its Symbol (a sign, and an outline where it covers ground) unless its
-  // conditions are chosen in the tool; its danger zone and name as chosen there.
-  if (d.id !== 'nuclear' && looksUi.placeOther === 'symbol' && store.world?.get('map_space', store.spaceId)?.kind !== 'plane') {
-    return strikeLook(base, 'symbol', base.zones ? { zone: true } : {}, undefined, undefined, d.id);
+  // (D13004) Every other kind on a round map: its Symbol (a sign, and an outline where it covers ground), or as seen
+  // from above (D13007), unless its conditions are chosen in the tool; its danger zones only when chosen there.
+  if (d.id !== 'nuclear' && looksUi.placeOther !== 'conditions' && store.world?.get('map_space', store.spaceId)?.kind !== 'plane') {
+    return strikeLook(base, looksUi.placeOther, d.zones === true ? { zone: true } : {}, undefined, undefined, d.id);
   }
   return base;
 }
@@ -204,7 +208,7 @@ const PRESET_VIEW_KM: Record<DisasterId, number> = { bombardment: 20, nuclear: 2
 /** A famous disaster placed where and when it happened (D367): a new event then, the date and map taken there, chosen. */
 export function placePreset(p: DisasterPreset): void {
   // (As chosen in the tool, when its settings were changed after choosing it; else as published.)
-  const d = store.disaster.id === p.kind ? { ...store.disaster, many: false } : { ...store.disaster, id: p.kind, size: p.size, windDeg: p.windDeg, many: false, ...defaultLook(p.kind), ...p.look };
+  const d = store.disaster.id === p.kind ? { ...store.disaster, many: false } : { ...store.disaster, id: p.kind, size: p.size, windDeg: p.windDeg, many: false, ...toolLook(p.kind), ...p.look };
   const t = gregorian.fromCivil({ year: p.when.year, month: p.when.month, day: p.when.day, hour: p.when.hour ?? 0, minute: p.when.minute ?? 0 });
   let made: string[] = [];
   const ev = store.execute((wd) => placedSources(cmd.addDisaster(wd, { spaceId: store.spaceId, disaster: p.kind, size: d.size, windDeg: d.windDeg, at: p.at, t, seed: 1 + Math.floor(Math.random() * 9973), look: disasterLook(d) }), (ids) => { made = ids; }));
@@ -233,13 +237,13 @@ export function DisasterToolOptions() {
     const things = [...disasterThings(s.world).values()];
     const lastKind = things.length ? things[things.length - 1].kind : null;
     const n = lastKind ? DISASTERS.find((x) => x.id === lastKind) : null;
-    if (n && n.id !== s.disaster.id) s.set({ disaster: { ...s.disaster, id: n.id as DisasterId, size: n.size.value, least: n.size.value, most: n.size.value, preset: undefined, ...defaultLook(n.id) } });
+    if (n && n.id !== s.disaster.id) s.set({ disaster: { ...s.disaster, id: n.id as DisasterId, size: n.size.value, least: n.size.value, most: n.size.value, preset: undefined, ...toolLook(n.id) } });
   }, [s.projectId]);
   // (D647) On a flat map: the disasters it offers, sized in metres (its own size, apart from round maps').
   const flat = s.world?.get('map_space', s.spaceId)?.kind === 'plane';
   const offered = disastersOn(flat);
   useEffect(() => {
-    if (!offered.some((x) => x.id === s.disaster.id)) { const n = offered[0]; s.set({ disaster: { ...s.disaster, id: n.id, many: false, flatSize: asOffered(n, flat).size.value, preset: undefined, ...defaultLook(n.id) } }); }
+    if (!offered.some((x) => x.id === s.disaster.id)) { const n = offered[0]; s.set({ disaster: { ...s.disaster, id: n.id, many: false, flatSize: asOffered(n, flat).size.value, preset: undefined, ...toolLook(n.id) } }); }
     else if (flat && s.disaster.many) s.set({ disaster: { ...s.disaster, many: false } });
   }, [flat, s.disaster.id, s.disaster.many]);
   const d0 = s.disaster, d = flat ? { ...d0, many: false } : d0, t = DISASTERS.find((x) => x.id === d.id)!, ts = asOffered(t, flat);
@@ -254,12 +258,12 @@ export function DisasterToolOptions() {
   return (
     <div className="toolbar sub disaster-options" data-testid="disaster-options">
       <label className="inline" title={t.hint}>Disaster
-        <select value={d.id} onChange={(e) => { const n = DISASTERS.find((x) => x.id === e.target.value)!; set(flat ? { id: n.id as DisasterId, flatSize: asOffered(n, true).size.value, ...defaultLook(n.id) } : { id: n.id as DisasterId, size: n.size.value, least: n.size.value, most: n.size.value, ...defaultLook(n.id) }); }} data-testid="disaster-kind">
+        <select value={d.id} onChange={(e) => { const n = DISASTERS.find((x) => x.id === e.target.value)!; set(flat ? { id: n.id as DisasterId, flatSize: asOffered(n, true).size.value, ...toolLook(n.id) } : { id: n.id as DisasterId, size: n.size.value, least: n.size.value, most: n.size.value, ...toolLook(n.id) }); }} data-testid="disaster-kind">
           {offered.map((x) => <option key={x.id} value={x.id}>{asOffered(x, flat).name}</option>)}
         </select>
       </label>
       {!flat && <label className="inline" title="Start from a famous disaster's kind, size and look; then click the map.">Like
-        <select value={d.preset && DISASTER_PRESETS.some((p) => p.id === d.preset && p.kind === d.id) ? d.preset : ''} onChange={(e) => { const p = DISASTER_PRESETS.find((x) => x.id === e.target.value); if (p) set({ id: p.kind, size: p.size, least: p.size, most: p.size, windDeg: p.windDeg, many: false, ...defaultLook(p.kind), ...p.look, preset: p.id }); else set({ preset: undefined }); }} data-testid="disaster-preset">
+        <select value={d.preset && DISASTER_PRESETS.some((p) => p.id === d.preset && p.kind === d.id) ? d.preset : ''} onChange={(e) => { const p = DISASTER_PRESETS.find((x) => x.id === e.target.value); if (p) set({ id: p.kind, size: p.size, least: p.size, most: p.size, windDeg: p.windDeg, many: false, ...toolLook(p.kind), ...p.look, preset: p.id }); else set({ preset: undefined }); }} data-testid="disaster-preset">
           <option value="">(none)</option>
           {DISASTER_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>

@@ -241,3 +241,21 @@ test('event groups (D604, scale-2): a group whose events never sit inside one an
   cmd.setGroupApart(world, g, true); cmd.deleteEventGroup(world, g);
   assert.equal(cmd.groupsApart(world).size, 0, 'a deleted group counts no more');
 });
+
+test('(D690) many events changed at once: one type for all, or out of one chapter, each in one step', () => {
+  const w = new World();
+  cmd.seedProject(w, 'P');
+  const ids = ['A', 'B', 'C'].map((name, i) => cmd.createEvent(w, { name, type_id: 'general', start: { day: i, ms: 0 } }).result!);
+  const war = cmd.createEventGroup(w, 'The war').result!, trade = cmd.createEventGroup(w, 'Trade', undefined, { theme: true }).result!;
+  cmd.moveToChapter(w, ids, war); cmd.addEventsToGroup(w, ids.slice(0, 2), trade);
+  const typed = cmd.setEventTypes(w, ids, 'war');
+  assert.equal(typed.label, '3 events: War');
+  assert.deepEqual(ids.map((id) => w.get('event', id)!.type_id), ['war', 'war', 'war']);
+  assert.deepEqual(cmd.setEventTypes(w, ids, 'war').diffs, [], 'nothing to change: no step');
+  // Out of a theme: only those that are under it are named, and their own chapter stays.
+  assert.equal(cmd.takeFromGroup(w, ids, trade).label, '2 events out of "Trade"');
+  assert.deepEqual(ids.map((id) => cmd.groupsOfEvent(w, id)), [[war], [war], [war]]);
+  assert.throws(() => cmd.takeFromGroup(w, ids, trade), /None of them/);
+  assert.equal(cmd.takeFromGroup(w, [ids[1]], war).label, '"B" out of "The war"');
+  assert.deepEqual(ids.map((id) => cmd.groupsOfEvent(w, id)), [[war], [], [war]]);
+});

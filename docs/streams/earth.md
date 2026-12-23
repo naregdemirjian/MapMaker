@@ -46,4 +46,13 @@ The tests above; a look in the test browser at three zooms.
 
 ## Notes
 
-What a later session of the area must know (in place of `docs/DEVELOPMENT.md`). Nothing yet.
+What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
+
+- **A plain fault to begin with: close in, the sea breaks off in straight-edged blocks** (found by the disasters, measured by the
+  control room, 23 December; `docs/research/control-room/sea-blocks.jpg`: Croatia at 300 km, southern Italy at 230). Cause: the
+  finer Terrain Tiles (zooms 9 and up) hold 0 m for the sea wherever their land data covers a square of a degree; those of
+  zoom 8 have the depth (off Cilento 0 against −600 m). `sea-tiles.py` beside the picture tries 43 coasts: Split (98 % of the sea
+  deeper than 20 m), Oslo and Bergen (zoom 10: all of it), Bangkok 22 %, Cilento 8 %, the others none. The way out is in the
+  code already, for the Caspian (`flatWater` in `detailBuilder`, `src/terrain/detail.ts`): where a tile has exactly 0 and the
+  heights kept (or zoom 8) lie well under the sea, take theirs. To watch: no step along the shore, no lowland taken for
+  sea (the Netherlands), what reads the heights (floods, fires, sculpting).

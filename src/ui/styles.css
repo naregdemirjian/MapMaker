@@ -2477,7 +2477,7 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .quiet-preview { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .event-groups-here { margin: 8px 0; }
 .event-groups-here > .find-list { width: auto; max-height: 320px; margin-top: 4px; box-shadow: none; }
-.event-groups-here .field-label { display: block; color: var(--muted); margin-bottom: 4px; }
+.event-groups-here .field-label { display: block; color: var(--muted); margin-bottom: 4px; font-size: 12px; line-height: 16px; }
 .note-warn { color: var(--accent2); margin: 4px 0; }
 /* (D518, storyline-7) Words typed right on the story line. */
 .sl-words { position: absolute; z-index: 4; min-height: 24px; padding: 4px 8px; font-size: 13px; line-height: 1.35; border: 2px solid var(--accent2); border-radius: 3px; background: var(--over); color: var(--text); resize: none; }
@@ -2901,7 +2901,7 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .chapter-row.drop-on { outline: 1px dashed var(--accent); outline-offset: -1px; }
 .chapter-row > .swatch.round { width: 10px; height: 10px; border: none; }
 .swatch.event-mark { width: 8px; height: 8px; border: none; border-radius: 0; color: var(--muted); background: currentColor; box-shadow: none; }
-.swatch.period-mark { width: 12px; height: 4px; border: none; border-radius: 0; box-shadow: none; }
+.swatch.period-mark { flex: none; width: 12px; height: 4px; border: none; border-radius: 0; box-shadow: none; }
 .swatch.event-mark.undrawn { background: none; box-shadow: inset 0 0 0 1px currentColor; }
 /* (D689) With no date yet. */
 .swatch.event-mark.waits { border: 1px dashed currentColor; background: none; }
@@ -3314,7 +3314,7 @@ html:not(.plan-alone) .notes-back { display: none; }
 .who-here { display: inline-flex; align-items: center; gap: 4px; }
 .page-line .page-words { flex: none; font-size: 11px; }
 .page-line .row-end { flex: none; margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.page-line > .date { min-width: 56px; }
+.page-line > .date { min-width: 84px; }
 .page-line.inside { padding-left: 24px; }
 .page-line .swatch, .holding .swatch { width: 12px; height: 12px; }
 .page-line .swatch.round { width: 8px; height: 8px; border: none; }
@@ -3505,7 +3505,7 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-path-facts { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 .tl-path > .tl-crumb[data-testid="timeline-fit"] { flex: none; }
 .tl-path .ht-span { min-width: 0; height: 24px; padding: 0; border: none; }
-.tl-path .ht-span input { width: 150px; min-width: 60px; flex: 0 1 auto; }
+.tl-path .ht-span input { field-sizing: content; width: auto; min-width: 60px; max-width: 200px; flex: 0 1 auto; text-overflow: ellipsis; }
 /* (Less room, `useRoom`: what goes, the least needed first. All of it is in the ☰ then, or has a key.) */
 .tl-head[data-less~="1"] .tl-find { width: 120px; }
 .tl-head[data-less~="1"] .period-here { max-width: 112px; }
@@ -3516,7 +3516,7 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-head[data-less~="5"] .tl-find:placeholder-shown:not(:focus) { width: 0; margin-left: -8px; padding: 0; border: none; opacity: 0; }
 .tl-head[data-less~="5"]:has(.tl-find:focus) > .tl-path { display: none; }
 .tl-head[data-less~="6"] .datebar .date-field { width: 140px; }
-.tl-head[data-less~="6"] .ht-span input { width: 100px; }
+.tl-head[data-less~="6"] .ht-span input { max-width: 100px; }
 .tl-head[data-less~="7"] :is(.tb-play-more, .play-word) { display: none; }
 .tl-head[data-less~="7"] > .tl-path { margin: 0; }
 .tl-head[data-less~="8"] > .tl-new { display: none; }
@@ -3567,7 +3567,21 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-as { display: inline-flex; }
 .tl-head[data-less~="11"] > .tl-as { display: none; }
 .tl-heads { grid-area: heads; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; border-right: 1px solid var(--line); background: var(--panel); box-sizing: border-box; }
-.tl-heads-links { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 0 4px 4px; }
+.tl-heads-over { flex: none; }
+/* (D690) Narrowed: by what, each to be changed or taken away; how many answer. */
+.tl-asked { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 4px; }
+.tl-asked-by { display: flex; flex-wrap: wrap; gap: 4px; }
+.tl-asked-by > .find-filter { max-width: 100%; }
+.tl-asked-by .icon-only { flex: none; }
+.tl-asked-words { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid var(--accent); border-right: none; border-radius: 3px 0 0 3px; box-sizing: border-box; background: var(--sel); font-size: 12px; }
+.tl-asked-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 24px; max-width: 400px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tl-asked-line > .link { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--muted); font-size: 12px; }
+.tl-asked-line > .link:hover:not(:disabled) { color: var(--text); }
+.tl-asked-line > .link:has(> .cut) { flex: 0 1 auto; min-width: 0; }
+.tl-asked-name { flex: 0 1 160px; min-width: 60px; }
+.tl-ask-box { position: fixed; z-index: 45; display: flex; }
+.tl-ask-box > .find-list { max-height: none; box-sizing: border-box; }
+.tl-heads-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; min-width: 0; max-width: 400px; padding: 0 4px 4px; }
 .tl-heads-links > .link { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .tl-heads-links > .link:hover:not(:disabled) { color: var(--text); }
 .tl-heads-row { flex: none; overflow: hidden; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); box-sizing: border-box; }
@@ -3587,7 +3601,11 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-line:hover { background: var(--hover-bg); }
 .tl-line.sel { background: var(--sel); }
 .tl-line-name { position: sticky; left: 0; z-index: 1; flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 8px; box-sizing: border-box; background: inherit; overflow: hidden; }
+/* (D690) The periods it begins in, as a mark at its edge: down the lines it reads as a bracket. */
+.tl-line-periods { position: absolute; left: 0; top: 0; bottom: 0; display: flex; gap: 2px; min-width: 12px; }
+.tl-line-periods > i { width: 3px; }
 .tl-line-name > .twisty, .tl-line-name > .muted, .tl-line-name > .status-mark { flex: none; }
+.tl-head-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 12px; color: var(--muted); }
 .tl-line-name > .swatch.round, .tl-cell .swatch.round { flex: none; width: 10px; height: 10px; border: none; }
 .tl-line-name > input { flex: 1; min-width: 0; }
 .tl-line-word { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3606,7 +3624,11 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-cell > span:not(.swatch) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tl-cell > .icon { flex: none; color: var(--muted); }
 .tl-cell > input, .tl-cell-date, .tl-cell-date > .date-field, .tl-cell-date input { flex: 1; min-width: 0; width: 100%; }
-.tl-cell:has(input) { padding: 0 2px; overflow: visible; }
+.tl-cell:has(> input, > .tl-cell-date) { padding: 0 2px; overflow: visible; }
+/* What opens at a cell: a list under it, a text over it. */
+.tl-cell-box { position: fixed; z-index: 45; display: flex; min-width: 0; white-space: normal; user-select: text; }
+.tl-cell-box > .find-list { width: 100%; max-height: none; box-sizing: border-box; }
+.tl-cell-box > .grow-text { width: 100%; max-height: 240px; box-sizing: border-box; box-shadow: var(--shadow); font-size: 12px; line-height: 16px; }
 .tl-cell > .link { min-height: 0; padding: 0; border: none; }
 .tl-cell > .link:hover:not(:disabled) { background: none; text-decoration: underline; }
 .tl-in { flex: 0 1 auto; }
@@ -3622,11 +3644,11 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-line.new .tl-line-name { padding-right: 2px; }
 .tl-line.new .tl-line-facts > * { flex: none; }
 .tl-line.held { opacity: 0.45; }
-.tl-line.drop-on { outline: 1px solid var(--accent); outline-offset: -1px; z-index: 1; }
+.tl-line.drop-on::after { content: ''; position: absolute; inset: 0; z-index: 2; border: 1px solid var(--accent); box-sizing: border-box; pointer-events: none; }
 .tl-drop { position: absolute; right: 0; z-index: 2; height: 2px; transform: translateY(-1px); background: var(--accent); pointer-events: none; }
 .tl-carried { position: fixed; z-index: 45; display: flex; align-items: center; gap: 12px; max-width: 360px; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 3px; box-sizing: border-box; background: var(--panel2); font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; }
 .tl-carried > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-.tl-line.faded :is(.tl-line-word, .tl-key, .tl-line-held), .tl-line.faded > .tl-cell > * { opacity: 0.45; }
+.tl-line.faded :is(.tl-line-word, .tl-key, .tl-line-held), .tl-line.faded > .tl-cell > :not(.tl-cell-box) { opacity: 0.45; }
 .tl-line.off .tl-line-word { color: var(--muted); }
 .tl-line input.wrong { border-color: var(--danger); }
 .tl-rows > .tl-names-foot { z-index: 2; justify-content: flex-start; gap: 16px; padding: 0 16px; background: var(--input-bg); }

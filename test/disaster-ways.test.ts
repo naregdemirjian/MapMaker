@@ -54,14 +54,15 @@ test('what was placed before is planned as before; a flat map takes none of the 
 test('a source keeps its ways through a file; patches only with them', () => {
   const s = drought();
   assert.equal(s.ways, 4);
-  assert.ok(s.patches! > 0.5, 'a drought comes in patches');
+  // (D13007: a new one is one area from its middle, its edge ragged; those of before in patches of their own, below.)
+  assert.ok(s.patches! > 0 && s.patches! < 0.5, 'a drought is one area');
   assert.deepEqual(fieldSourceOf(JSON.parse(JSON.stringify(s)), 'drought'), s);
   assert.equal(fieldSourceOf({ ...s, ways: undefined }, 'drought').patches, undefined);
   assert.equal(waysDrawn(fieldSourceOf({ ...s, ways: undefined }, 'drought'), 10), null, 'one of before is drawn as before');
 });
 
-test('a drought comes in patches that join, not as a balloon: it lies at its full size, and far places come before near ones', () => {
-  const s = drought(), r = s.radiusKm;
+test('a drought of before (D13005) comes in patches that join: it lies at its full size, and far places come before near ones', () => {
+  const s = { ...drought(), patches: 0.85, rise: 90, grow: 365 }, r = s.radiusKm;
   const full = s.rise + s.grow;
   assert.equal(sourceReach(s, 1), sourceReach(s, full), 'at its full size from the start');
   // Grown: each place as the shape of D362 has it.
@@ -95,6 +96,42 @@ test('a drought comes in patches that join, not as a balloon: it lies at its ful
   // Without patches (a strike's damage): a front from the middle, the nearer the sooner.
   const plain = { ...s, patches: undefined };
   for (const d of [0.2, 0.5, 0.8]) assert.ok(placeAt(plain, d * r, 0).a < placeAt(plain, (d + 0.15) * r, 0).a + 0.25);
+});
+
+test('a new drought is one area from first to last (D13007): it grows from its middle, whole, and leaves from its edge', () => {
+  for (const seed of [1, 5, 7, 12, 23, 46, 104, 211]) {
+    const s = { ...drought(), seed }, r = 2 * s.radiusKm, N = 60, step = (2 * r) / N; // (With room round it: what is free outside it hangs together.)
+    // The places where it lies at an age (over what its outline goes by), and how many separate areas and holes they make.
+    const pieces = (age: number) => {
+      const on = Array.from({ length: N * N }, (_, k) => at(s, -r + ((k % N) + 0.5) * step, -r + (Math.floor(k / N) + 0.5) * step, age) > 0.02 * s.intensity);
+      const parts = (want: boolean) => {
+        const seen = new Uint8Array(N * N), sizes: number[] = [];
+        for (let k = 0; k < N * N; k++) {
+          if (seen[k] || on[k] !== want) continue;
+          let n = 0; const todo = [k]; seen[k] = 1;
+          while (todo.length) { const q = todo.pop()!, x = q % N, y = Math.floor(q / N); n++; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], ...(want ? [[1, 1], [-1, 1], [1, -1], [-1, -1]] : [])]) { const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < N && b < N && !seen[b * N + a] && on[b * N + a] === want) { seen[b * N + a] = 1; todo.push(b * N + a); } } }
+          sizes.push(n);
+        }
+        return sizes.sort((a, b) => b - a);
+      };
+      return { lies: parts(true), free: parts(false) };
+    };
+    let was = 0;
+    for (const age of [30, 60, 120, 180, 270, 365, 550, 800]) {
+      const { lies, free } = pieces(age), all = lies.reduce((a, b) => a + b, 0);
+      assert.ok(lies.length === 1, `${seed}: one area ${age} days in (${lies.join(' ')})`);
+      assert.ok(free.length === 1, `${seed}: no holes ${age} days in (${free.join(' ')})`);
+      assert.ok(all >= was); was = all;
+    }
+    // Nearly nothing after three months; about its middle after half a year; full after two years.
+    assert.ok(at(s, 0, 0, 90) < 0.5 * at(s, 0, 0, 800), `${seed}: hardly begun after three months`);
+    assert.ok(at(s, 0, 0, 200) > 0.7 * at(s, 0, 0, 800), `${seed}: its middle dry after half a year`);
+    // (Seen from above, a first pale tint about its middle within the month; farther out as slow as ever.)
+    const seen = { ...s, dress: 'dry' as const }, tint = at(seen, 0, 0, 30) / at(s, 0, 0, 800);
+    assert.ok(tint > 0.12 && tint < 0.4, `${seed}: a first tint after a month (${tint.toFixed(2)})`);
+    for (const [x, y] of places(s.radiusKm, 8)) if (Math.hypot(x, y) > 0.6 * s.radiusKm) assert.ok(Math.abs(at(seen, x, y, 300) - at(s, x, y, 300)) < 1e-9);
+    for (const back of [1, 2, 3]) { const { lies } = pieces(s.rise + s.hold + back * s.decay), all = lies.reduce((a, b) => a + b, 0); assert.ok(lies.length <= 1, `${seed}: still one area as it leaves (${lies.join(' ')})`); assert.ok(all <= was); was = all; }
+  }
 });
 
 test('fading is place by place too: the edges and thin places first, the whole a little paler, all gone when it has faded', () => {

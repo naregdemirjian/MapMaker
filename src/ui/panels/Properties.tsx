@@ -47,6 +47,7 @@ import { PropGroup } from '../shell/Group.tsx';
 import { PlanetChooser, newSeed } from '../components/Dialogs.tsx';
 import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
 import { globeScope } from '../map-views.ts';
+import { ManyEvents } from './ManyEvents.tsx';
 import { lies, PartOf } from './PartOf.tsx';
 import { NameInPlace, ColourSquare, MoreSettings } from './PropParts.tsx';
 import { giveDate } from '../timeline/acts.ts';
@@ -276,6 +277,10 @@ function GroupPanel({ id }: { id: string }) {
   );
 }
 
+const KINDS = { entity: 'things', event: 'events', change: 'changes', feature: 'things' } as const;
+/** The events chosen, where they are several. */
+const manyEvents = (s: AppStore): string[] => (s.multi?.kind === 'event' && s.selection?.kind === 'event' && s.multi.ids.length > 1 ? s.multi.ids.filter((id) => !isBaseEvent(id) && s.world!.get('event', id)) : []);
+
 export function Inspector() {
   const s = useStore();
   const sel = s.selection;
@@ -284,16 +289,18 @@ export function Inspector() {
   const kind = sel?.kind ?? (s.flatMany.length ? 'many' : 'map');
   // (D547, properties-9; D678) Opened by a link on another thing's page: the way back to it.
   const from = s.linkedFrom();
+  // (D690) Several events: a page that changes them all, in place of the page of the last one clicked.
+  const several = manyEvents(s);
   useEffect(() => { for (let el = box.current?.parentElement ?? null; el && el !== document.body; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0; }, [kind]);
   return (
     <div className="properties-panel" ref={box}>
-      {from?.selection && <button className="link back-link page-back" data-looks="" onClick={() => s.walk(-1)} title={keyWords('Back to it, with the date and the view it was left with (Alt+←)')} data-testid="prop-back"><Icon name="arrow-left" size={12} /> {nameOfThing(from.selection)}</button>}
-      <ManyChosen />
+      {from?.selection && <button className="link back-link page-back" data-looks="" onClick={() => s.walk(-1)} title={keyWords('Back to it, with the date and the view it was left with (Alt+←)')} data-testid="prop-back"><Icon name="arrow-left" size={12} /> {from.multi && from.multi.ids.length > 1 && from.multi.kind === from.selection.kind ? `${from.multi.ids.length} ${KINDS[from.multi.kind]} chosen` : nameOfThing(from.selection)}</button>}
+      {several.length > 1 ? <ManyEvents ids={several} /> : <ManyChosen />}
       {!sel && !s.flatMany.length && (storyItemHere(s) ? <StoryItemPanel /> : <MapPanel />)}
       {/* (D530, mapstudio-85) On Map Studio a country, city or event chosen is a short summary; its editors are History's. */}
-      {(sel?.kind === 'entity' || sel?.kind === 'event') && s.pageNow() === 'map' && <StudioSummary kind={sel.kind} id={sel.id} />}
+      {(sel?.kind === 'entity' || (sel?.kind === 'event' && several.length < 2)) && s.pageNow() === 'map' && <StudioSummary kind={sel.kind} id={sel.id} />}
       {sel?.kind === 'entity' && s.pageNow() !== 'map' && <EntityPanel id={sel.id} />}
-      {sel?.kind === 'event' && s.pageNow() !== 'map' && <EventPanel id={sel.id} />}
+      {sel?.kind === 'event' && several.length < 2 && s.pageNow() !== 'map' && <EventPanel id={sel.id} />}
       {sel?.kind === 'point' && <PlacePage lon={sel.lon} lat={sel.lat} />}
       {sel?.kind === 'feature' && <FeaturePanel id={sel.id} />}
       {sel?.kind === 'disaster' && <DisasterPanel id={sel.id} />}
@@ -350,8 +357,8 @@ function StudioSummary({ kind, id }: { kind: 'entity' | 'event'; id: string }) {
 }
 
 /**
- * (D508, properties-6) Several countries, events or changes chosen (Ctrl or Shift): how many and which, and what can
- * be done to them all at once (the right-click menu's actions); the panel under it is the last one clicked.
+ * (D508, properties-6) Several countries, areas or changes chosen (Ctrl or Shift): how many and which, and what can
+ * be done to them all at once (the right-click menu's actions); the panel under it is the last one clicked. (Events: `ManyEvents`.)
  */
 function ManyChosen() {
   const s = useStore();
@@ -987,7 +994,7 @@ function EventPanel({ id }: { id: string }) {
         </>}
         {/* (D518, timeline-27) In the order the timeline uses them: name, type, dates, groups; the rest after. */}
         {w.all('event_group').length > 0 && <EventGroupTags key={id} eventId={id} />}
-        <PartOf key={`of-${id}`} id={id} />
+        <PartOf key={`of-${id}`} ids={[id]} />
         {/* Planned (D243): nothing drawn into it yet, as the table and the timeline's dashed bar say. */}
         {!none && !drawnTest(w)(id) && <p className="muted small-text" data-testid="event-planned">{s.pageNow() === 'history' ? 'Planned: press Record into this event, then draw on the map.' : 'Planned: nothing drawn yet.'}</p>}
         {!none && <div className="buttons">
