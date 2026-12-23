@@ -766,7 +766,7 @@ function EntityPanel({ id }: { id: string }) {
       {/* (D520, timeline-82) On the Timeline page: first the events it takes part in; its map parts folded. */}
       {onTimeline && itsEvents}
       {political && <PropGroup id={onTimeline ? 'entity:territory-folded' : 'entity:territory'} title="Territory" folded={onTimeline}>
-      <div className="stat" data-testid="entity-area" title={area ? `${Math.round(area / 1e6).toLocaleString('en')} km²` : undefined}>On {fmt(s.time)}: {area ? aboutKm2(area / 1e6) : 'no territory'}</div>
+      <div className="stat" data-testid="entity-area" title={area >= 1e7 ? `${Math.round(area / 1e6).toLocaleString('en')} km²` : undefined}>On {fmt(s.time)}: {area ? aboutKm2(area / 1e6) : 'no territory'}</div>
       {!area && <HeldLand id={id} line={line} />}
       {/* (D547, properties-33) No land on the date viewed: the way to its time. */}
       {!area && timed.length > 0 && <div className="buttons" data-testid="entity-go-time">

@@ -2527,7 +2527,8 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 /* (D527 to D529) Presentation: Shots and Export */
 .two.aligned { align-items: end; }
 .shot-from-event { align-self: flex-start; font-size: 11px; }
-.export-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 8px; margin: 0 -12px 0 calc(-1 * var(--edge)); padding: 12px 12px 12px var(--edge); background: var(--panel); border-top: 1px solid var(--line); }
+.export-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 12px var(--edge); background: var(--panel); border-top: 1px solid var(--line); }
+.export-foot summary { margin-left: -16px; }
 .frame-picture { display: flex; flex-direction: column; gap: 8px; }
 /* (D570) Several shots exported at once: the list scrolls when long. */
 .several-shots { display: flex; flex-direction: column; gap: 8px; }
