@@ -11067,6 +11067,70 @@ try {
     await page.evaluate(() => (window as any).__mapmaker.allLists());
   });
 
+  await h.step('The List by type, narrowed, and several changed at once (D690): three events given a type and a status together, the lines under their types with totals, only some of them with new ones made to fit, kept as a list; who takes part typed in its cell; undone', async () => {
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const event = (name: string) => page.evaluate((name) => { const w = (window as any).__mapmaker.store.world, e = w.all('event').find((x: any) => x.name === name); return e ? { type: w.get('event_type', e.type_id).name, status: w.get('meta', `status:event:${e.id}`)?.value ?? null, chapter: w.all('event_group_member').filter((x: any) => x.event_id === e.id).map((x: any) => w.get('event_group', x.group_id).name).join() } : null; }, name);
+    const lines = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.tl-lines .tl-line:not(.head):not(.add):not(.new)')].map((l) => l.dataset.testid!.slice(5)));
+    const name = (n: string) => page.getByTestId(`line-${n}`).locator('[data-col="name"]');
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    const before = await steps();
+    await page.getByTestId('studio-timeline').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    for (const one of ['The first alarm, 2 May 2831 in The long alarm', 'The bells, 4 May 2831 in The long alarm', 'The gates shut, 9 May 2831 in The long alarm', 'The watch stands down, 1 June 2831 in The long alarm']) {
+      await page.locator('[data-testid="add-line"], [data-testid="start-line"]').click();
+      await page.keyboard.type(one); await page.keyboard.press('Enter'); await h.saved();
+      await page.keyboard.press('Escape');
+    }
+    await page.getByTestId('timeline-as-list').click();
+    // Three of them chosen: the right column changes all three, a step each.
+    await name('The first alarm').click(); await name('The gates shut').click({ modifiers: ['Shift'] });
+    assert.match(await page.getByTestId('many-chosen').innerText(), /3 events/);
+    const was = await steps();
+    await page.getByTestId('many-type').selectOption({ label: 'War' }); await h.saved();
+    await page.getByTestId('many-status-check').click(); await h.saved();
+    assert.equal(await steps(), was + 2, 'a step for the type, a step for the status');
+    assert.deepEqual(await event('The bells'), { type: 'War', status: 'check', chapter: 'The long alarm' });
+    await h.screenshot('timeline-list-many');
+    // Under their types, each with its total.
+    await page.getByTestId('list-grouped').click(); await page.getByTestId('list-group-type').click();
+    assert.match(await page.getByTestId('list-chapter-War').innerText(), /War\s+2831[\s\S]*of \d+ drawn/);
+    // Only those to check: a new one written among them is to check as well, and of its heading's type.
+    await page.getByTestId('list-filter').click(); await page.getByTestId('list-ask-status').click(); await page.getByTestId('find-status-To check').click();
+    assert.deepEqual(await lines(), ['The first alarm', 'The bells', 'The gates shut']);
+    await name('The bells').click(); await page.keyboard.press('Enter');
+    await page.getByTestId('list-write').fill('The runners, 6 May 2831'); await page.keyboard.press('Enter'); await h.saved(); await page.keyboard.press('Escape');
+    assert.deepEqual(await event('The runners'), { type: 'War', status: 'check', chapter: 'The long alarm' });
+    assert.match(await page.getByTestId('list-asked-count').innerText(), /^4 of /);
+    // Kept as a list in one click, its name typed over; there again from the same link.
+    await page.getByTestId('list-asked-keep').click();
+    await page.getByTestId('list-asked-name').fill('Look at these'); await page.getByTestId('list-asked-name').press('Enter'); await h.saved();
+    await h.screenshot('timeline-list-narrowed');
+    await page.getByTestId('list-asked-all').click();
+    assert.ok((await lines()).includes('The watch stands down'), 'everything again');
+    await page.getByTestId('list-filter').click(); await page.getByTestId('list-ask-list-Look at these').click();
+    assert.equal((await lines()).length, 4);
+    await page.getByTestId('list-asked-all').click();
+    // Who takes part, typed in its cell.
+    await page.getByTestId('list-columns').click(); await page.getByTestId('list-column-who').click();
+    if (await page.locator('.context-menu').count()) await page.keyboard.press('Escape');
+    await page.getByTestId('line-The bells').locator('[data-col="who"]').dblclick();
+    await page.getByTestId('list-edit-who').getByRole('textbox').fill('The bell ringers'); await page.keyboard.press('Enter'); await h.saved();
+    await page.keyboard.press('Escape');
+    assert.match(await page.getByTestId('line-The bells').locator('[data-col="who"]').innerText(), /The bell ringers/);
+    // As it was: the columns, by chapter, and every step undone.
+    await page.getByTestId('list-columns').click(); await page.getByTestId('list-column-who').click();
+    if (await page.locator('.context-menu').count()) await page.keyboard.press('Escape');
+    await page.getByTestId('list-grouped').click(); await page.getByTestId('list-group-chapter').click();
+    for (let i = 0; i < 24 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await steps(), before);
+    assert.equal(await event('The bells'), null);
+    await page.getByTestId('timeline-as-story').click();
+    await page.evaluate(() => { const m = (window as any).__mapmaker; m.store.set({ selection: null, multi: null }); });
+    await page.getByTestId('studio-history').click();
+    await page.evaluate(() => (window as any).__mapmaker.allLists());
+  });
+
   await h.step('Periods (D687): a stretch of time drawn along the top, named and coloured; on History\'s timeline and beside the date too; its end pulled, its page, deleted and undone', async () => {
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
     const kept = () => page.evaluate(() => { const m = (window as any).__mapmaker; return m.store.world.all('meta').filter((r: any) => r.key.startsWith('period:')).map((r: any) => { const p = JSON.parse(r.value), said = ([d]: number[]) => { const c = m.bench.gregorian.toCivil({ day: d, ms: 0 }); return `${c.year}-${c.month}-${c.day}`; }; return [p.name, said(p.start), said(p.end), p.color, p.ends ?? 'none', p.behind ?? 'none']; }); });

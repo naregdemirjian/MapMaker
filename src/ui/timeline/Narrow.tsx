@@ -48,7 +48,7 @@ export function AskBox({ part, from, done }: { part: Part; from: HTMLElement; do
 const CHIPS: readonly Part[] = ['type', 'chapter', 'who', 'when', 'status', 'where', 'changed'];
 /** What is asked now. `shown` of `all`: how many lines there are; `besides`: of them, those that no longer answer. */
 export function Asked({ shown, all, besides, again, open }: { shown: number; all: number; besides: number; again: () => void; open: (part: Part, from: HTMLElement) => void }) {
-  const w = store.world!, a = store.timelineAsk!, said = askedBy(a, w), plan = planning(), its = listsHere(w).find((l) => isAsked(l, a)), [naming, setNaming] = useState<string | null>(null), name = useRef<HTMLInputElement>(null);
+  const w = store.world!, a = store.timelineAsk!, said = askedBy(a, w), its = listsHere(w).find((l) => isAsked(l, a)), [naming, setNaming] = useState<string | null>(null), name = useRef<HTMLInputElement>(null);
   const named = useMemo(() => (naming ? listsHere(w).find((l) => l.id === naming) : undefined), [naming, w.revision]);
   useEffect(() => { if (named) { name.current?.focus(); name.current?.select(); } }, [named?.id]);
   const keep = () => { const id = newId('list'); if (store.did((wd) => saveList(wd, { id, name: saysOf(a, w).slice(0, 80), ask: ofEvents(a) }))) setNaming(id); };
@@ -66,11 +66,11 @@ export function Asked({ shown, all, besides, again, open }: { shown: number; all
         <span data-testid="list-asked-count">{shown.toLocaleString('en')} of {all.toLocaleString('en')} events</span>
         {besides > 0 && <button className="link" onClick={again} title="Written or changed since it was asked, or by its date no longer one of them. Click: only those that answer now" data-testid="list-asked-besides">{besides === 1 ? '1 no longer fits' : `${besides} no longer fit`}</button>}
         <span className="spacer" />
-        {plan ? null : named ? <input ref={name} className="tl-asked-name" defaultValue={named.name} aria-label="The list’s name" data-testid="list-asked-name"
+        {named ? <input ref={name} className="tl-asked-name plan-away" defaultValue={named.name} aria-label="The list’s name" data-testid="list-asked-name"
           onKeyDown={(e) => { if (e.key !== 'Enter' && e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') e.currentTarget.value = named.name; back(); }}
           onBlur={(e) => { const v = e.target.value.trim(); setNaming(null); if (v && v !== named.name) store.execute((wd) => saveList(wd, { ...named, name: v })); }} />
-          : its ? <button className="link" aria-haspopup="menu" title={`Your list “${its.name}”: in Find, and under Filter here`} onClick={(e) => openMenu(e, [{ label: 'Rename', testId: 'list-asked-rename', run: () => setNaming(its.id) }, 'divider', { label: 'Delete the list', danger: true, testId: 'list-asked-delete', run: () => store.execute((wd) => removeList(wd, its.id)) }], its.name)} data-testid="list-asked-its"><span className="cut">{its.name}</span><Icon name="down" size={12} /></button>
-            : <button className="link" onClick={keep} title="Keeps what is asked in the project: the list always shows what answers it then, here and in Find" data-testid="list-asked-keep">Save as a list</button>}
+          : its ? <button className="link plan-away" aria-haspopup="menu" title={`Your list “${its.name}”: in Find, and under Filter here`} onClick={(e) => openMenu(e, [{ label: 'Rename', testId: 'list-asked-rename', run: () => setNaming(its.id) }, 'divider', { label: 'Delete the list', danger: true, testId: 'list-asked-delete', run: () => store.execute((wd) => removeList(wd, its.id)) }], its.name)} data-testid="list-asked-its"><span className="cut">{its.name}</span><Icon name="down" size={12} /></button>
+            : <button className="link plan-away" onClick={keep} title="Keeps what is asked in the project: the list always shows what answers it then, here and in Find" data-testid="list-asked-keep">Save as a list</button>}
         <button className="link" onClick={() => { showAll(); back(); }} data-testid="list-asked-all">Show all</button>
       </div>
     </div>

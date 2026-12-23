@@ -97,6 +97,13 @@ export function periodsOf(x: Item): Period[] {
   const hidden = new Set(periodRows(w).flatMap((r) => (r.hidden ? [r.id] : [])));
   return periodsAt(all, fromStore(x.e.start_day, x.e.start_ms)).filter((p) => { if (hidden.has(p.row)) return false; const on = periodChapters(w, p); return !on || x.of.some((c) => on.has(c)); });
 }
+/** (More rows of periods than these have no mark beside the lines.) */
+const MARKS = 3;
+/** The marks at the edge of an event's line: for each row of periods the one it begins in, or none of it. */
+export function periodMarks(x: Item): Array<Period | undefined> {
+  const w = store.world!, l = periodsOf(x), some = new Set(l.length ? periods(w).map((p) => p.row) : []);
+  return l.length ? periodRows(w).filter((r) => !r.hidden && some.has(r.id)).slice(0, MARKS).map((r) => l.find((p) => p.row === r.id)) : [];
+}
 /** The event one is part of, by choice or by its dates (undefined: none). */
 export const partOfOf = (e: EventRow): EventRow | undefined => { const w = store.world!, id = insideOf(w, homeChapter(w, e.id)).get(e.id); return id === undefined ? undefined : w.get('event', id); };
 /** What the lines are put in order by ('': nothing there, last whichever way); by date they are a tree, and need none. */

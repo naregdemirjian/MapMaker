@@ -34,7 +34,7 @@ import { store, type MenuItem } from '../store.ts';
 import { chooseChapter, giveDate } from './acts.ts';
 import { around, dayViewed } from './adding.ts';
 import { BOXED, CellBox, type Boxed } from './CellBoxes.tsx';
-import { columnItems, headingMenu, partOfOf, periodsOf, showColumn, sortBy, sortedSays, sortItems, whoIn, type Column, type ColumnId } from './columns.ts';
+import { columnItems, headingMenu, partOfOf, periodMarks, periodsOf, showColumn, sortBy, sortedSays, sortItems, whoIn, type Column, type ColumnId } from './columns.ts';
 import { groupChoices, groupNow, groupSays } from './groups.ts';
 import { foldOf, HEADING, lineAt, lineId, NEW_LINE, type List, type ListLine } from './list.ts';
 import { AskBox, Asked, askItems } from './Narrow.tsx';
@@ -167,11 +167,12 @@ function TypedCell({ c, x, done, level }: { c: Typed; x: Item; done: (kept: bool
 // ---- the lines
 
 interface LineActs { done: (kept: boolean) => void; level: (id: string, out: boolean) => void; date: (id: string) => void }
-const Line = memo(function Line({ l, names, columns, sel, one, typed, faded, held, into, colour, acts }: { l: ListLine; names: number; columns: readonly Column[]; sel: boolean; /** The only one chosen. */ one: boolean; typed: Typed | Boxed | null; faded: boolean; /** In the hand; and what is in the hand would become part of it. */ held: boolean; into: boolean; colour: string; acts: LineActs; sig: string }) {
-  const x = l.event!, e = x.e, said = statusOf(store.world!, 'event', e.id);
+const Line = memo(function Line({ l, names, columns, sel, one, typed, faded, held, into, colour, marked, acts }: { l: ListLine; names: number; columns: readonly Column[]; sel: boolean; /** The only one chosen. */ one: boolean; typed: Typed | Boxed | null; faded: boolean; /** In the hand; and what is in the hand would become part of it. */ held: boolean; into: boolean; colour: string; /** With the periods it begins in at its edge. */ marked: boolean; acts: LineActs; sig: string }) {
+  const x = l.event!, e = x.e, said = statusOf(store.world!, 'event', e.id), marks = marked ? periodMarks(x) : [];
   return (
     <div className={`tl-line${sel ? ' sel' : ''}${one ? ' one' : ''}${faded || l.only ? ' faded' : ''}${x.off ? ' off' : ''}${held ? ' held' : ''}${into ? ' drop-on' : ''}`} style={{ top: l.y, height: l.h }} role="option" aria-selected={sel} data-line={l.id} data-depth={l.depth} data-drop={`event:${e.id}`} data-looks="" data-testid={`line-${e.name}`}>
       <div className="tl-line-name" style={{ width: names, paddingLeft: l.inset }} data-col="name">
+        {marks.length > 0 && <span className="tl-line-periods" title={marks.flatMap((p) => (p ? [periodName(p, calendarNow())] : [])).join('\n')} data-testid={`list-periods-${e.name}`}>{marks.map((p, i) => <i key={i} style={p && { background: p.color }} />)}</span>}
         {l.held ? <span className="twisty" title={l.open ? 'Fold the events inside it' : `Open: ${events(l.held)} inside it`} data-testid={`list-fold-${e.name}`}><Fold open={l.open} /></span> : <span className={l.under ? 'tl-part' : 'tl-slot'} />}
         {typed === 'name' ? <TypedCell c="name" x={x} done={acts.done} level={acts.level} /> : <>
           {x.key && <span className="tl-key" title="A key event"><Icon name="star" size={12} /></span>}
@@ -384,7 +385,7 @@ export const ListLines = memo(function ListLines({ list, scroll, h, top, names, 
       onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop) el.scrollTop = 0; if (heads.current) heads.current.scrollLeft = el.scrollLeft; }}>
       <div className="tl-lines-in" style={{ width: names + wide }}>
         <div className="tl-lines-at" style={{ top: -scroll }}>
-          {shown.map((l) => (l.event ? <Line key={l.id} l={l} names={names} columns={columns} sel={chosen.has(l.event.id)} one={chosen.size === 1 && chosen.has(l.event.id)} typed={typed?.id === l.event.id ? typed.c : null} faded={!!faded?.(l.event.id)} held={!!hand?.ids.includes(l.event.id)} into={hand?.to?.where === 'on' && hand.to.line === l.id} colour={colour(list.rows.get(l.id)!, l.event)} acts={own_} sig={sig} /> : l.extra ? offer(l) : heading(l, l.y)))}
+          {shown.map((l) => (l.event ? <Line key={l.id} l={l} names={names} columns={columns} sel={chosen.has(l.event.id)} one={chosen.size === 1 && chosen.has(l.event.id)} typed={typed?.id === l.event.id ? typed.c : null} faded={!!faded?.(l.event.id)} held={!!hand?.ids.includes(l.event.id)} into={hand?.to?.where === 'on' && hand.to.line === l.id} colour={colour(list.rows.get(l.id)!, l.event)} marked={!list.by.startsWith('period:')} acts={own_} sig={sig} /> : l.extra ? offer(l) : heading(l, l.y)))}
           {writing && fresh && <WriteLine l={fresh} at={writing} list={list} names={names} when={dates} acts={acts} ended={ended} />}
           {mark && <i className="tl-drop" style={{ top: mark.y + (hand!.to!.where === 'below' ? mark.h : 0), left: hand!.to!.inset }} />}
         </div>
