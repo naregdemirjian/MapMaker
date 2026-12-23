@@ -1,0 +1,231 @@
+// Look 6 of the galaxies (D3009; docs/research/galaxy-look/PLAN.md, section 2, B to E): the graphics card's programs that
+// make a galaxy. They draw nothing anyone sees: they fill the pictures a made galaxy holds (galaxy6-make.ts), which the
+// camera's programs read. Lengths are in units of the plan (20 to each side of the middle).
+
+/** The numbers of chance (galaxy6-lots.ts has the same) and the noise with its slope. */
+const NOISE = `
+const float EXT = 20.0;
+uint hsh(int i, int j, int k, uint s) { uint h = uint(i) * 374761393u; h += uint(j) * 668265263u; h += uint(k) * 83492791u; h += s * 1274126177u; h = (h ^ (h >> 13)) * 1274126177u; h = (h ^ (h >> 16)) * 1103515245u; return h ^ (h >> 15); }
+vec3 gc(uint h) { return vec3(float(h & 1023u), float((h >> 10) & 1023u), float((h >> 20) & 1023u)) - 511.5; }
+const float PN = 1.0 / (511.5 * 0.191);
+// (the noise, and its slope)
+vec4 pnd(vec3 p, uint s) {
+  vec3 f0 = floor(p), f = p - f0; ivec3 c = ivec3(f0);
+  vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f - 1.0) * (f - 1.0); vec4 o = vec4(0.0);
+  for (int a = 0; a < 8; a++) {
+    ivec3 e = ivec3(a >> 2, (a >> 1) & 1, a & 1); vec3 fe = vec3(e), w = mix(1.0 - u, u, fe), dw = mix(-du, du, fe), g = gc(hsh(c.x + e.x, c.y + e.y, c.z + e.z, s));
+    float d = dot(g, f - fe), ww = w.x * w.y * w.z;
+    o.x += ww * d; o.yzw += ww * g + vec3(dw.x * w.y * w.z, w.x * dw.y * w.z, w.x * w.y * dw.z) * d;
+  }
+  return o * PN;
+}
+// (the noise alone)
+float pn(vec3 p, uint s) {
+  vec3 f0 = floor(p), f = p - f0; ivec3 c = ivec3(f0);
+  vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); float o = 0.0;
+  for (int a = 0; a < 8; a++) {
+    ivec3 e = ivec3(a >> 2, (a >> 1) & 1, a & 1); vec3 fe = vec3(e), w = mix(1.0 - u, u, fe);
+    o += w.x * w.y * w.z * dot(gc(hsh(c.x + e.x, c.y + e.y, c.z + e.z, s)), f - fe);
+  }
+  return o * PN;
+}
+`;
+
+const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+`;
+
+/** The most sizes of flow a parcel is carried by. */
+export const MOST_SIZES = 20;
+
+/**
+ * The gas (plan, B): every parcel is a point without data. From its number it finds its place, takes the gas laid there,
+ * and is carried a short way by each size of flow, the largest first, and twice by the arms' own pull to their lanes;
+ * then it is added into the four cells about it. (The kit's `flow7.carry`; the test of it: kit5/card/.)
+ */
+export const PARCEL_VS = `${HEAD}
+uniform int u_ns, u_no, u_laneO, u_lane2O, u_nt, u_l;
+uniform float u_x0, u_y0, u_q, u_share, u_d, u_N, u_dr, u_wand, u_swirl, u_wid, u_clump, u_clL, u_lane2, u_zc, u_dz, u_soft; uniform uint u_seed;
+uniform sampler2D u_plan, u_bends, u_tab;
+uniform float u_L[${MOST_SIZES}], u_zsc[${MOST_SIZES}]; uniform mat3 u_R[${MOST_SIZES}]; uniform vec3 u_off[${MOST_SIZES}];
+flat out ivec2 v_c; flat out vec3 v_w;
+${NOISE}
+vec4 plan(vec2 p) { return textureLod(u_plan, (p + EXT) / (2.0 * EXT), 0.0); }
+void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_c = ivec2(0); v_w = vec3(0.0); }
+void main() {
+  int ii = gl_VertexID % u_ns, jj = gl_VertexID / u_ns; uint h = hsh(ii, jj, u_l, u_seed + 77u);
+  vec2 p = vec2(u_x0, u_y0) + (vec2(ii, jj) + vec2(float(h & 1023u), float((h >> 10) & 1023u)) / 1023.0) * u_q;
+  if (dot(p, p) > 380.0) { gone(); return; }
+  vec4 m0 = plan(p); float w = m0.x * u_share; if (w < 2.5e-5) { gone(); return; }
+  float st = m0.y, zj = u_zc + (float((h >> 20) & 1023u) / 1023.0 - 0.5) * u_dz;
+  for (int o = 0; o <= u_no; o++) {
+    // the lanes gather their gas once more before the smallest flows net them, here a crisp lane, there a feathered one
+    if (o == u_lane2O && u_lane2 > 0.0) { float q1 = pn(vec3(p.x / 1.3 + 13.7, p.y / 1.3 + 4.9, 0.5), u_seed + 905u); p += u_lane2 * clamp(0.55 + 0.7 * q1, 0.1, 1.0) * plan(p).zw; }
+    if (o == u_laneO) p += plan(p).zw;
+    if (o == u_no) break;
+    // where the flow is looked up is bent by a slow field and wound by the turning
+    vec2 b = textureLod(u_bends, (p + EXT) / (2.0 * EXT), 0.0).xy;
+    float L = u_L[o], r = length(p) + 1e-6, t = r / u_dr; int it = min(int(t), u_nt - 2); float ft = t - float(it);
+    vec4 t0 = texelFetch(u_tab, ivec2(it, o), 0), t1 = texelFetch(u_tab, ivec2(it + 1, o), 0); float ph = mix(t0.x, t1.x, ft), s = t0.y, am = mix(t0.z, t1.z, ft);
+    float c = cos(ph), sn = sin(ph); vec2 pb = p + b, q = vec2(c * pb.x + sn * pb.y, -sn * pb.x + c * pb.y); mat3 R = u_R[o];
+    vec4 n = pnd(R * vec3(q / L, zj * u_zsc[o]) + u_off[o], u_seed + uint(o));
+    float lw = max(5.0 * L, 0.35), mm = st * max(0.0, 1.0 + u_wand * pn(vec3(q / lw + u_off[o].yz, 0.5 + u_off[o].x), u_seed + 500u + uint(o)));
+    vec2 g = (n.yzw * R).xy;                                   // the slope in the turned-back place
+    float tx = (g.x * q.y - g.y * q.x) * s / (r * r); vec2 e = vec2(c * g.x - sn * g.y, sn * g.x + c * g.y), dd = e + tx * p; float k = am * L * mm / (1.0 + s * s), w3 = (o & 1) == 1 ? u_swirl : -u_swirl;
+    p += k * (dd + w3 * vec2(-dd.y, dd.x));
+    if (u_wid > 0.0) {
+      uint h2 = hsh(ii + 7919 * o, jj, u_l, u_seed + 78u), h3 = hsh(jj, ii + 7919 * o, u_l, u_seed + 79u);
+      p += u_wid * L * 2.0 * (vec2(float((h2 & 1023u) + ((h2 >> 10) & 1023u)), float((h3 & 1023u) + ((h3 >> 10) & 1023u))) / 1023.0 - 1.0);
+    }
+  }
+  if (u_soft > 0.0) {
+    // gas leaves a line on the side it is carried to by the turning: that side is soft, the other sharp
+    float f = (float((ii & 1) + 2 * (jj & 1) + 4 * (u_l & 1)) + float((h >> 5) & 1023u) / 1024.0) / 8.0;
+    float w2 = u_soft * exp(0.8 * pn(vec3(p.x / 0.45 + 17.3, p.y / 0.45 + 5.1, 0.5), u_seed + 900u)) * -log(1.0 - 0.98 * f);
+    p += (0.6 * p + 0.8 * vec2(p.y, -p.x)) / (length(p) + 1e-6) * w2;
+  }
+  vec2 u = (p - vec2(u_x0, u_y0)) / u_d - 0.5;
+  if (u.x < 0.0 || u.y < 0.0 || u.x >= u_N - 1.0 || u.y >= u_N - 1.0) { gone(); return; }
+  if (u_clump > 0.0) { float c1 = pn(vec3(p.x / u_clL + 5.7, p.y / u_clL + 2.3, zj / u_clL), u_seed + 920u), c2 = pn(vec3(p.x / (0.45 * u_clL) + 1.9, p.y / (0.45 * u_clL) + 7.1, zj / (0.45 * u_clL)), u_seed + 921u); w *= exp(u_clump * (0.8 * c1 + 0.6 * c2) - 0.5 * u_clump * u_clump); }
+  vec2 i0 = floor(u); v_c = ivec2(i0); v_w = vec3(u - i0, w); gl_PointSize = 2.0; gl_Position = vec4((i0 + 1.0) / u_N * 2.0 - 1.0, 0.0, 1.0);
+}`;
+export const PARCEL_FS = `${HEAD}
+flat in ivec2 v_c; flat in vec3 v_w; uniform vec4 u_mask; out vec4 o;
+void main() { ivec2 d = ivec2(floor(gl_FragCoord.xy)) - v_c; if (d.x < 0 || d.x > 1 || d.y < 0 || d.y > 1) discard; o = u_mask * (v_w.z * (d.x == 0 ? 1.0 - v_w.x : v_w.x) * (d.y == 0 ? 1.0 - v_w.y : v_w.y)); }`;
+
+/** A triangle over the whole picture. */
+export const FULL_VS = `#version 300 es
+void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0), 0.0, 1.0); }`;
+
+/** The most cells to each side a blur reaches. */
+export const MOST_REACH = 40;
+/**
+ * Up to four blurs of different widths at once, along one side of the picture. u_from: each blur's own number of the
+ * source (0 to 3); u_w: their shares at 0, 1, 2 … cells off. u_sum: the four are added with these weights into one (the
+ * second way round), else kept apart.
+ */
+export const BLUR_FS = `${HEAD}
+uniform sampler2D u_src; uniform ivec2 u_dir; uniform int u_reach; uniform vec4 u_w[${MOST_REACH + 1}], u_sum; uniform ivec4 u_from; uniform bool u_one; out vec4 o;
+vec4 at(ivec2 p) { vec4 v = texelFetch(u_src, clamp(p, ivec2(0), textureSize(u_src, 0) - 1), 0); return vec4(v[u_from.x], v[u_from.y], v[u_from.z], v[u_from.w]); }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy); vec4 s = u_w[0] * at(p);
+  for (int k = 1; k <= u_reach; k++) s += u_w[k] * (at(p + k * u_dir) + at(p - k * u_dir));
+  o = u_one ? vec4(dot(s, u_sum), 0.0, 0.0, 1.0) : s;
+}`;
+
+/** The mean of blocks of cells; u_pow > 0: of (a cell over the smooth picture u_mean) raised to that power (the kit's `even`). */
+export const BLOCK_FS = `${HEAD}
+uniform sampler2D u_src, u_mean; uniform int u_n; uniform float u_pow; out vec4 o;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy) * u_n, S = textureSize(u_src, 0); float s = 0.0, c = 0.0; vec2 k = 1.0 / (float(u_n) * vec2(textureSize(u_mean, 0)));
+  for (int j = 0; j < u_n; j++) for (int i = 0; i < u_n; i++) {
+    ivec2 q = p + ivec2(i, j); if (q.x >= S.x || q.y >= S.y) continue;
+    float a = texelFetch(u_src, q, 0).x; if (u_pow > 0.0) a = pow(max(a, 0.0) / max(textureLod(u_mean, (vec2(q) + 0.5) * k, 0.0).x, 1e-4), u_pow);
+    s += a; c += 1.0;
+  }
+  o = vec4(s / max(c, 1.0), 0.0, 0.0, 1.0);
+}`;
+
+/**
+ * What the gas's last two programs share: the gas of a cell as four bells standing one on another (the kit's `stack`):
+ * the cold sheet, thin, waving up and down; the diffuse gas as three soft leaves about its own middle.
+ */
+const STACK = `
+uniform sampler2D u_gas, u_mean, u_pmean, u_warm, u_sheet, u_more; uniform float u_block, u_pow, u_cloud, u_wave[3], u_share, u_shareIn, u_shareOut, u_r0, u_rw; uniform vec3 u_leaf; uniform uint u_seed, u_lot;
+float smooth01(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+// (the cold gas's contrast evened out within a few hundred parsecs, its broad amount kept: the kit's 'even')
+float even(ivec2 p) {
+  float a = texelFetch(u_gas, p, 0).x; if (u_pow >= 1.0) return a;
+  vec2 k = (vec2(p) + 0.5) / (u_block * vec2(textureSize(u_mean, 0))); float m = textureLod(u_mean, k, 0.0).x;
+  return m * pow(max(a, 0.0) / max(m, 1e-4), u_pow) / max(textureLod(u_pmean, k, 0.0).x, 1e-4);
+}
+// (what part of the gas here is diffuse: less in the inner disc's threads, more where little cold gas is)
+float diffuse(vec2 x, float cold) { float q = mix(u_shareIn, u_share, smooth01((length(x) - u_r0) / u_rw)); return q + (max(u_shareOut, q) - q) * (1.0 - cold); }
+`;
+
+/** The gas's column alone (solar masses a square parsec), before any hole: where stars are born, and what holes and glow are measured by. */
+export const COLUMN_FS = `${HEAD}${STACK}
+uniform float u_d; uniform int u_n; out vec4 o;
+void main() {
+  float s = 0.0;
+  for (int j = 0; j < u_n; j++) for (int i = 0; i < u_n; i++) {
+    ivec2 p = ivec2(gl_FragCoord.xy) * u_n + ivec2(i, j); vec2 x = (vec2(p) + 0.5) * u_d - 20.0, k = (x + 20.0) / 40.0; float q = diffuse(x, textureLod(u_more, k, 0.0).y);
+    s += even(p) * (1.0 - q) + q * dot(textureLod(u_warm, k, 0.0).xyz, vec3(1.0));
+  }
+  o = vec4(s / float(u_n * u_n), 0.0, 0.0, 1.0);
+}`;
+
+/** The heights at which a column of gas is added up: 24, thin in the middle of the sheet, wider outward (the kit's `slices`). */
+export const HEIGHTS = 24;
+/**
+ * The gas picture (plan, C): the dust's column, the height of its middle (the disc's warp in it), its depth, the glow's
+ * column. The holes young clusters blow, how rich in dust the gas is, and the hydrogen that glows in it, added up over
+ * HEIGHTS heights: the glow goes as the density squared, but gas past a certain density is not lit through and stays dark.
+ */
+export const GAS_FS = `${HEAD}${NOISE}${STACK}
+uniform sampler2D u_holes, u_broad, u_light; uniform float u_d, u_zs[${HEIGHTS}], u_ws[${HEIGHTS}], u_deep, u_hole, u_core, u_coreR, u_zgrad, u_dustOut, u_dustFade, u_kappa, u_ref, u_gain, u_ball, u_ballH, u_cap, u_rag, u_ragL, u_lwarp, u_ly; uniform vec4 u_disc; out vec4 o;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy); vec2 x = gl_FragCoord.xy * u_d - 20.0, k = (x + 20.0) / 40.0; float R = length(x);
+  vec4 sh = textureLod(u_sheet, k, 0.0), mo = textureLod(u_more, k, 0.0); float q = diffuse(x, mo.y);
+  float wave = u_wave[0] * pn(vec3(x / 0.30, 0.5), u_seed + 41u) + u_wave[1] * pn(vec3(x / 0.13, 0.5), u_seed + 42u) + u_wave[2] * pn(vec3(x / 0.055, 0.5), u_seed + 43u);
+  float mid = sh.x + 0.85 * sh.y * wave, tw = max(0.42 * sh.w, 0.008);
+  vec4 c = vec4(even(p) * (1.0 - q), q * textureLod(u_warm, k, 0.0).xyz), z = vec4(0.0), t = vec4(u_deep, vec3(tw));
+  for (int n = 0; n < 3; n++) z[n + 1] = sh.z + sh.w * (u_leaf[n] + 0.35 * pn(vec3(x / 0.5, 3.7 * float(n)), u_seed + 51u)) - mid;
+  c *= step(vec4(1e-3), c); vec4 s = vec4(0.0);
+  for (int l = 0; l < ${HEIGHTS}; l++) { vec4 e = (vec4(u_zs[l]) - z) / t; s += u_ws[l] * exp(-0.5 * e * e); }
+  vec4 a = c / max(s, 1e-9) * step(vec4(1e-9), s);
+  // the holes: dense gas gives way last, so that their edges follow the threads
+  float col = dot(c, vec4(1.0)), rel = col / (textureLod(u_broad, k, 0.0).x + 0.5), hole = exp(-u_hole * texelFetch(u_holes, p, 0).x / pow(max(rel, 0.15), 0.7)) * (1.0 - u_core * exp(-R * R / (u_coreR * u_coreR)));
+  float rich = clamp(pow(10.0, -u_zgrad * (R - 8.0)), 0.25, 2.2) * smooth01((u_dustOut - mo.x) / u_dustFade), g = hole * rich * u_kappa, r1 = hole * rich / (max(rich, 0.05) * u_ref);
+  // the newborn stars' light: it leaks out unevenly, so that no knot is round
+  float light = 0.0;
+  if (u_gain > 0.0) {
+    vec2 w = vec2(0.8 * pn(vec3(x / 0.16 + vec2(3.3, 6.1), 0.5), u_lot + 931u) + 0.5 * pn(vec3(x / 0.07 + vec2(3.3, 6.1), 0.5), u_lot + 933u), 0.8 * pn(vec3(x / 0.16 + vec2(3.3, 6.1), 0.5), u_lot + 930u) + 0.5 * pn(vec3(x / 0.07 + vec2(3.3, 6.1), 0.5), u_lot + 932u));
+    float rg = u_rag * (0.7 * (1.2 - 2.4 * abs(pn(vec3(x / u_ragL + vec2(3.3, 6.1), 0.5), u_lot + 934u))) + 0.6 * pn(vec3(x / (0.5 * u_ragL) + vec2(3.3, 6.1), 0.5), u_lot + 935u));
+    light = u_cap * (1.0 - exp(-max(textureLod(u_light, k + u_lwarp * w / 40.0, 0.0).x * exp(rg - 0.5 * u_rag * u_rag), 0.0) / u_cap));
+  }
+  float C = 0.0, m = 0.0, v = 0.0, G = 0.0;
+  for (int l = 0; l < ${HEIGHTS}; l++) {
+    vec4 e = (vec4(u_zs[l]) - z) / t; float rho = dot(a, exp(-0.5 * e * e)), r = rho * r1, y = u_zs[l] / u_ballH;
+    C += u_ws[l] * rho; m += u_ws[l] * u_zs[l] * rho; v += u_ws[l] * u_zs[l] * u_zs[l] * rho; G += u_ws[l] * light * (r * r * exp(-r) + u_ball * exp(-0.5 * y * y));
+  }
+  float n = max(C, 1e-6); m /= n;
+  // the disc's slow warp, which stars and gas share
+  float wa = smooth01((R - u_disc.y) / u_disc.z), warp = u_disc.x * wa * wa * sin(atan(x.y, x.x) - u_disc.w);
+  o = vec4(C * g, (mid + m + warp) * u_ly, sqrt(max(v / n - m * m, 1e-5)) * u_ly, G * u_gain);
+}`;
+
+/** The clusters' list: their places (x, y, height, mass) and, in a second picture, their ages (million years) and keys. */
+const LIST = `
+uniform highp sampler2D u_list; uniform highp usampler2D u_keys; uniform int u_wide;
+vec4 cluster(int n) { return texelFetch(u_list, ivec2(n % u_wide, n / u_wide), 0); }
+uvec2 more(int n) { return texelFetch(u_keys, ivec2(n % u_wide, n / u_wide), 0).xy; }
+float ageOf(int n) { return uintBitsToFloat(more(n).x); }
+`;
+/**
+ * A round soft spot for each young cluster. u_what 0: the hole its winds and blasts have blown (larger with age and mass);
+ * 1: the light it throws on the gas about it (a bright small heart, hollow in the middle once it is some million years old).
+ */
+export const SPOT_VS = `${HEAD}${NOISE}${LIST}
+uniform int u_what; uniform uint u_seed; uniform float u_N, u_size, u_age, u_least, u_hollow, u_core, u_burst, u_burstL, u_norm; flat out vec2 v_c; flat out vec4 v_s; flat out float v_k;
+void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_c = vec2(0.0); v_s = vec4(1.0); v_k = 0.0; }
+void main() {
+  vec4 c = cluster(gl_VertexID); float a = ageOf(gl_VertexID), px = u_N / 40.0, r, k; if (a >= u_age || c.w <= u_least) { gone(); return; }
+  if (u_what == 0) { r = u_size * pow(c.w, 0.3) * sqrt(max(a, 1.0) / 5.0) * px; k = clamp((a - 2.0) / 8.0, 0.0, 1.3) * pow(c.w, 0.25); v_s = vec4(1.0, 0.0, 0.0, 0.0); r = max(r, 0.6); }
+  else {
+    // (births come in bursts, stretch by stretch of an arm)
+    float bu = exp(u_burst * (0.85 * pn(vec3(c.xy / u_burstL + vec2(3.3, 6.1), 0.5), u_seed + 960u) + 0.55 * pn(vec3(c.xy / (0.4 * u_burstL) + vec2(3.3, 6.1), 0.5), u_seed + 961u)) - 0.5 * u_burst * u_burst);
+    r = u_size * pow(c.w, 0.42) * (0.5 + a / 8.0) * pow(bu, 0.2) * px; k = pow(1.0 - a / u_age, 0.6) * c.w / 60.0 * bu * u_norm;
+    // three spots in one: each no narrower than half a cell, its light kept
+    vec3 w = max(vec3(1.0, 0.55, 0.33) * r, 0.5), q = vec3(1.0, 0.55, 0.33) * r / w; v_s = vec4(q.x * q.x, -clamp(a / 4.0, 0.0, 1.0) * u_hollow * q.y * q.y, u_core * q.z * q.z, 0.0);
+  }
+  if (k <= 0.0) { gone(); return; }
+  v_c = (c.xy + 20.0) * px; v_k = k; v_s.w = r; gl_PointSize = 2.0 * ceil(3.7 * max(r, 0.5)) + 1.0; gl_Position = vec4(v_c / u_N * 2.0 - 1.0, 0.0, 1.0);
+}`;
+export const SPOT_FS = `${HEAD}
+uniform int u_what; flat in vec2 v_c; flat in vec4 v_s; flat in float v_k; out vec4 o;
+void main() {
+  vec2 d = gl_FragCoord.xy - v_c; float q = dot(d, d);
+  if (u_what == 0) { o = vec4(v_k * exp(-0.5 * q / (v_s.w * v_s.w)), 0.0, 0.0, 1.0); return; }
+  vec3 w = max(vec3(1.0, 0.55, 0.33) * v_s.w, 0.5); o = vec4(v_k * dot(v_s.xyz, exp(-0.5 * q / (w * w))), 0.0, 0.0, 1.0);
+}`;
