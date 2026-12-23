@@ -85,3 +85,10 @@ function monthsOver(a: Instant, b: Instant, years: number, cal: Calendar): strin
   const from = stepDate(a, 'year', years, cal), n = Math.round(diffMs(from, b) / MS_PER_DAY / 30.436875);
   return n ? `${n} ${n === 1 ? 'month' : 'months'}` : '';
 }
+/** The years moved only as far as brings a period, or the beginning of a long one, into sight (`edge`: how far from the side); null: it is in sight; `far`: it is nowhere near. */
+export function intoSight(p: { start: Instant; end: Instant }, view: { start: number; end: number }, w: number, edge = 12): { start: number; end: number } | 'far' | null {
+  const px = w / (view.end - view.start), a = (toApproxYear(p.start) - view.start) * px, b = (toApproxYear(p.end) - view.start) * px, least = Math.min(w / 2, Math.max(120, b - a));
+  if (a > 1.5 * w || b < -0.5 * w) return 'far';
+  const by = (a > w - 60 ? a + least + edge - w : b < 60 ? b - least - edge : 0) / px;
+  return by ? { start: view.start + by, end: view.end + by } : null;
+}

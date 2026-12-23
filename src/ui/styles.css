@@ -493,6 +493,8 @@ a { color: var(--accent-text); cursor: pointer; }
 /* (D677) Less room: words go before what they are said of. */
 .timebar:is(.mid, .slim) .tb-go > span, .timebar.slim .tb-rec-label, .timebar.slim .tb-play-more { display: none; }
 .timebar.mid .tb-row .datebar .date-field { width: 160px; }
+.timebar.mid .period-here { max-width: 112px; }
+.timebar.slim .period-here { display: none; }
 .timebar.slim .tb-row .datebar .date-field { width: 140px; }
 .timebar.slim .tb-record > select, .timebar.slim .tb-rec-chapter select { width: 110px; }
 .timebar:is(.tiny, .slim.rec) [data-testid='compare-toggle']:not(.on), .timebar.tiny :is(.tb-rec-chapter, .tb-zoom) { display: none; }
@@ -685,6 +687,9 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .prop-body > .panel > h3 { display: none; }
 .datebar { display: inline-flex; align-items: center; gap: 4px; }
 .datebar input { width: 210px; text-align: center; font-weight: 600; }
+.period-here { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 180px; padding: 0 4px; border-color: transparent; background: none; }
+.period-here > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.period-here > .swatch { flex: none; }
 .spacer { flex: 1; }
 /* (D503, comfort-22) The chosen row: a light blue bar at its left edge as well as its tint. */
 /* A long name wraps beside its swatch instead of falling to a line of its own (the row wraps for its buttons). */
@@ -2875,7 +2880,10 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 /* (D677) History's timeline under the map: names at the left, the time drawn beside them; the countries' rows scroll over both. */
 .ht { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; touch-action: none; user-select: none; }
 .ht-names { position: absolute; left: 0; top: 0; bottom: 0; background: var(--panel); border-right: 1px solid var(--line); font-size: 12px; }
-.ht-time { position: absolute; right: 0; top: 0; bottom: 0; }
+/* (Its ground is the box's own colour: between it and the picture of the events lie the periods' colours.) */
+.ht-time { position: absolute; right: 0; top: 0; bottom: 0; overflow: hidden; background: var(--input-bg); }
+.ht-time > canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+.ht-periods { position: absolute; left: 0; right: 0; }
 .ht-ground { position: absolute; left: 0; right: 0; bottom: 0; background: var(--input-bg); }
 .ht-name, .ht-head { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 var(--edge); color: var(--muted); }
 .ht-span { display: flex; align-items: center; height: 22px; padding: 0 4px 0 16px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
@@ -2924,16 +2932,17 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .story-row.row { min-height: 24px; padding-top: 0; padding-bottom: 0; }
 .story-none { display: flex; align-items: center; font-size: 11px; }
 .story-rows .events-year { display: flex; align-items: center; height: 24px; padding: 0 8px; }
+.story-rows .story-themes button.list-title { flex: 0 1 auto; }
 .story-rows .story-themes { height: 36px; padding: 0 8px 0 12px; border-top: 1px solid var(--line); }
 .chapter-row .row-name { font-weight: 600; }
-.chapter-row.off > .row-name, .chapter-row.off > .swatch { opacity: 0.5; }
-.chapter-row .story-hidden, .event-row .story-also { flex: none; display: inline-flex; color: var(--muted); }
-.chapter-row .row-count.at-now { color: var(--now); }
-.chapter-row .row-tools { position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; padding-left: 8px; background: var(--hover-bg); border-radius: 3px; opacity: 0; }
-.chapter-row.sel .row-tools { background: var(--sel); }
-.chapter-row:hover .row-tools, .chapter-row .row-tools:focus-within { opacity: 1; }
-.chapter-row .row-tools button { min-height: 0; height: 24px; padding: 0 4px; margin: 0; border: none; background: none; color: var(--muted); }
-.chapter-row .row-tools button:hover { background: none; color: var(--text); }
+.story-row.off > .row-name, .story-row.off > .swatch { opacity: 0.5; }
+.story-row .story-hidden, .event-row .story-also { flex: none; display: inline-flex; color: var(--muted); }
+.story-row .row-count.at-now { color: var(--now); }
+.story-row .row-tools { position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; padding-left: 8px; background: var(--hover-bg); border-radius: 3px; opacity: 0; }
+.story-row.sel .row-tools { background: var(--sel); }
+.story-row:hover .row-tools, .story-row .row-tools:focus-within { opacity: 1; }
+.story-row .row-tools button { min-height: 0; height: 24px; padding: 0 4px; margin: 0; border: none; background: none; color: var(--muted); }
+.story-row .row-tools button:hover { background: none; color: var(--text); }
 .chapter-row.drop-above { box-shadow: inset 0 2px 0 var(--accent); }
 .chapter-row.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
 .chapter-row.drop-on { outline: 1px dashed var(--accent); outline-offset: -1px; }
@@ -3538,9 +3547,11 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 /* (Less room: first the facts and the way there, then what the wheel and the keys do too.) */
 @container tlhead (max-width: 900px) {
   .tl-head.full .tl-path-facts, .tl-path.deep > .tl-crumb:not(.here), .tl-path.deep > i { display: none; }
+  .tl-head .period-here { max-width: 112px; }
   .tl-head.full .tl-find { width: 120px; }
 }
 @container tlhead (max-width: 640px) {
+  .tl-head .period-here { display: none; }
   .tl-head.full > .seg { display: none; }
   .tl-head.full .datebar .date-field { width: 140px; }
   .tl-head.full .tl-find:placeholder-shown:not(:focus) { width: 0; margin-left: -8px; padding: 0; border: none; opacity: 0; }

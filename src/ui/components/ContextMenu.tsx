@@ -9,6 +9,7 @@ import { useEffect } from 'react';
 import { useEscapeCloses, keyWords } from '../keys.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { renameEvent } from '../timeline/acts.ts';
+import { periodFromEvents } from '../period-acts.ts';
 import { lookMenuItems } from '../looks-stage.ts';
 import * as cmd from '../../domain/commands.ts';
 import { chapterTitle, chapterTree, homeChapter } from '../../domain/chapters.ts';
@@ -247,6 +248,8 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
     store.endGesture(false, `New chapter "${name.trim()}"`);
     if (id && store.eventFilter) store.set({ eventFilter: [...store.eventFilter, id] });
   } });
+  // (D658, D687) A period from the first of them to the last (or as long as one lasts), that stays where they are.
+  if (evs.length > 1 || evs[0]?.end_day !== null) items.push({ label: evs.length === 1 ? 'New period from it…' : `New period from these ${evs.length}…`, note: evs.length === 1 ? 'as long as it lasts' : 'from the first to the last', testId: 'menu-new-period-from', run: () => periodFromEvents(evs.map((e) => e.id)) });
   items.push('divider');
   // (A hand-over to Presentation, D245: "Make a shot of these events".)
   items.push({ label: evs.length === 1 ? 'Make a shot of it ↗' : `Make a shot of these ${evs.length} events ↗`, testId: 'menu-shot-of-events', run: () => store.shotOfEvents(evs.map((e) => e.id)) });

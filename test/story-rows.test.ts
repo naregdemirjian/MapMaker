@@ -2,10 +2,11 @@
 // viewed among them; how many events a chapter holds and its years; the years said short.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { World } from '../src/world-model/world.ts';
+import { newId, World } from '../src/world-model/world.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { chapterFacts, UNSORTED } from '../src/domain/chapters.ts';
 import { sayYears } from '../src/domain/plan-time.ts';
+import { changePeriodRow, keepPeriod, newPeriodRow, periodRows, periods, PLAIN_PERIOD, rowName } from '../src/domain/periods.ts';
 import { gregorian, type Instant } from '../src/core-time/index.ts';
 import { lineIn, storyRows, type StoryAsk, type StoryRow } from '../src/ui/story-rows.ts';
 import { isBaseEvent, type EventRow } from '../src/world-model/schema.ts';
@@ -24,7 +25,7 @@ function story() {
   const ask = (more: Partial<StoryAsk> = {}): StoryAsk => ({ events, by: 'chapter', open: () => true, finds: null, wants: null, shows: () => true, headOf: (x: EventRow) => gregorian.format({ day: x.start_day, ms: 0 } as Instant, 'year'), ...more });
   return { w, e, wars, east, siege, trade, events, ask };
 }
-const said = (rows: StoryRow[]) => rows.map((r) => `${'  '.repeat(r.depth)}${r.kind === 'chapter' ? `${r.open ? '-' : '+'} ${r.name} ${r.count}` : r.kind === 'event' ? `${r.ev.name}${r.away ? ' (also)' : ''}` : `[${r.text}]`}`);
+const said = (rows: StoryRow[]) => rows.map((r) => `${'  '.repeat(r.depth)}${r.kind === 'chapter' ? `${r.open ? '-' : '+'} ${r.name} ${r.count}` : r.kind === 'event' ? `${r.ev.name}${r.away ? ' (also)' : ''}` : r.kind === 'periods' ? `[Periods${r.open ? '' : ` ${r.count}`}]` : r.kind === 'lane' ? `<${rowName(r.row)}>` : r.kind === 'period' ? `= ${r.p.name}${r.off ? ' (hidden)' : ''}` : `[${r.text}]`}`);
 
 test('by chapter: those inside a chapter first, then its own events; what waits unsorted; the themes under a heading', () => {
   const { w, ask } = story();
@@ -72,6 +73,22 @@ test('the line of the date viewed: among a chapter\'s events while it lies in it
   assert.equal(over(day(1290)), null, 'after it');
   const d = storyRows(w, ask({ by: 'date' }));
   assert.deepEqual([lineIn(d.runs[0], d.rows, day(1100)), said(d.rows)[lineIn(d.runs[0], d.rows, day(1255))!], lineIn(d.runs[0], d.rows, day(1900))], [0, '[1260]', d.rows.length]);
+});
+
+test('the user\'s periods under the rest, in their rows where there are several; found by name; not where only some events are asked for (D687)', () => {
+  const { w, e, ask } = story(), make = (name: string, a: number, b: number, row = '') => keepPeriod(w, { id: newId('per'), name, start: day(a), end: day(b), color: '#e5484d', row, on: [], notes: '', made: a, ...PLAIN_PERIOD });
+  const at = (more: Partial<StoryAsk> = {}, open = true) => said(storyRows(w, ask({ open: () => false, periods: { list: periods(w), rows: periodRows(w), open, says: (p) => p.name }, ...more })).rows).filter((r) => /^\s*[[<=]/.test(r) && !/Themes/.test(r));
+  assert.deepEqual(at(), [], 'no heading without any');
+  make('The long war', 1201, 1260); make('The siege years', 1290, 1310);
+  assert.deepEqual(at(), ['[Periods]', '= The long war', '= The siege years']);
+  assert.deepEqual(at({}, false), ['[Periods 2]'], 'folded');
+  assert.deepEqual(at({ finds: (n) => /siege/i.test(n) }, false), ['[Periods]', '= The siege years'], 'what is looked for is seen though they are folded');
+  assert.deepEqual(at({ wants: (id) => id === e.fair }), []);
+  const row = newPeriodRow(w, 'Reigns').result;
+  assert.deepEqual(at(), ['[Periods]', '<Periods>', '  = The long war', '  = The siege years', '<Reigns>'], 'an empty row is there to be filled');
+  make('The old queen', 1220, 1250, row); changePeriodRow(w, row, { hidden: true });
+  assert.deepEqual(at().slice(-2), ['<Reigns>', '  = The old queen (hidden)']);
+  assert.deepEqual(at({ by: 'date' }).filter((r) => !/\d/.test(r)).slice(0, 2), ['[Periods]', '<Periods>'], 'by date too');
 });
 
 test('how many events a chapter holds and its years, those inside it counted; the unsorted ones', () => {

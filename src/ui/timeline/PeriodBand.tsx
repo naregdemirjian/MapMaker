@@ -26,12 +26,12 @@ const canvasReady = (c: HTMLCanvasElement | null, w: number, h: number): CanvasR
 /** The colours of the chapters a period is on. */
 const coloursOf = (p: Period): string[] => p.on.flatMap((id) => store.world!.get('event_group', id)?.color ?? []);
 
-export const PeriodBand = memo(function PeriodBand({ w, h, start, end, low, chosen, begun, hand }: {
-  w: number; h: number; start: number; end: number; low: boolean; chosen: string | null;
-  /** There are events: the invitation stands back. */ begun: boolean; hand: RefObject<BandHand | null>;
+export const PeriodBand = memo(function PeriodBand({ w, h, start, end, low, history = false, chosen, begun = true, hand }: {
+  w: number; h: number; start: number; end: number; low: boolean; /** On History's timeline: only those wanted there. */ history?: boolean; chosen: string | null;
+  /** There are events: the invitation stands back. */ begun?: boolean; hand: RefObject<BandHand | null>;
   /** What else it looks like depends on. */ sig: string;
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null), room = useRef<HTMLDivElement>(null), world = store.world!, making = useMaking(), cal = calendarNow(), shown = shownPeriods(world), size: BandSize = low ? LOW_BAND : BAND, [hover, setHover] = useState<string | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null), room = useRef<HTMLDivElement>(null), world = store.world!, making = useMaking(), cal = calendarNow(), shown = shownPeriods(world, history), size: BandSize = low ? LOW_BAND : BAND, [hover, setHover] = useState<string | null>(null);
   const band = layBand(shown.lanes, { w, start, end, cal, size, colours: coloursOf }), tall = Math.max(h, shown.lanes.length * size.lane), look = useMemo(() => ({ chosen: new Set(chosen ? [chosen] : making.box ? shown.held : []), hover }), [chosen, hover, making.box, shown]);
   const frame = (): BandFrame => { const r = room.current!.getBoundingClientRect(); return { band, w, start, end, left: r.left, top: r.top - room.current!.scrollTop }; };
   const latest = useRef(frame);
@@ -39,13 +39,13 @@ export const PeriodBand = memo(function PeriodBand({ w, h, start, end, low, chos
   useLayoutEffect(() => { hand.current = { frame: () => latest.current(), point: setHover }; return () => { hand.current = null; }; }, [hand]);
   useEffect(() => bandThere({
     at: (id) => bandAt(latest.current(), id),
-    holds: (px, y) => { const f = latest.current(), r = room.current!.getBoundingClientRect(); if (px < r.left || px > r.right || y < r.top || y > r.bottom) return false; const on = onBand(f.band, px - f.left, y - f.top); return on.on === 'period' && shownPeriods(store.world!).held.has(on.of.p.id); },
-  }), []);
+    holds: (px, y) => { const f = latest.current(), r = room.current!.getBoundingClientRect(); if (px < r.left || px > r.right || y < r.top || y > r.bottom) return false; const on = onBand(f.band, px - f.left, y - f.top); return on.on === 'period' && shownPeriods(store.world!, history).held.has(on.of.p.id); },
+  }), [history]);
   useLayoutEffect(() => { const g = canvasReady(canvas.current, w, tall); if (g) paintBand(g, band, w, look); });
   // (In the hand: from when to when it is, at the end that is held.)
   const p = making.hand ? making.held[0] : null, x = (t: Period['start']) => ((toApproxYear(t) - start) / (end - start)) * w;
   const says = p ? `${whenSays(p.start, p.end, cal, 'day')} · ${longSays(p.start, p.end, cal)}` : '', wide = says ? nameWidth(says, 12, 600) + 16 : 0, at = p ? (making.hand === 'whole' ? (Math.max(0, x(p.start)) + Math.min(w, x(p.end))) / 2 : x(p[making.hand!])) : 0;
-  const none = !periods(world).length && !making.held.length;
+  const none = !history && !periods(world).length && !making.held.length;
   return <>
     <div className="tl-periods-in" ref={room}><canvas ref={canvas} style={{ width: w, height: tall }} /></div>
     {none && <p className={`tl-periods-none plan-away${begun ? '' : ' first'}`} data-testid="periods-none"><span className="muted">Periods: drag along here to mark a stretch of time (an age, a war, a reign), with a name and a colour</span></p>}
@@ -53,9 +53,9 @@ export const PeriodBand = memo(function PeriodBand({ w, h, start, end, low, chos
   </>;
 });
 
-/** Behind the events: from the top of the rows to their foot, or only in those of the chapters a period is on. */
-export const PeriodsBehind = memo(function PeriodsBehind({ w, h, start, end, rows }: { w: number; h: number; start: number; end: number; rows: ReadonlyArray<{ id: string; y: number; h: number }>; sig: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null), world = store.world!, making = useMaking(), shown = shownPeriods(world), any = making.held.length > 0 || shown.list.some((p) => p.behind !== 'none' || p.ends !== 'none');
-  useLayoutEffect(() => { const g = canvasReady(canvas.current, w, h); if (g) paintBehind(g, shown.list, { w, h, start, end, rows, chapters: (p) => periodChapters(world, p), held: shown.held }); });
+/** Behind the events: from the top of the rows to their foot, or only in those of the chapters a period is on. (History's timeline has no rows of chapters: there from `top` to the foot.) */
+export const PeriodsBehind = memo(function PeriodsBehind({ w, h, start, end, rows, top = 0, history = false }: { w: number; h: number; start: number; end: number; rows: ReadonlyArray<{ id: string; y: number; h: number }>; top?: number; history?: boolean; sig: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null), world = store.world!, making = useMaking(), shown = shownPeriods(world, history), any = making.held.length > 0 || shown.list.some((p) => p.behind !== 'none' || p.ends !== 'none');
+  useLayoutEffect(() => { const g = canvasReady(canvas.current, w, h); if (g) paintBehind(g, shown.list, { w, h: h - top, top, start, end, rows, chapters: (p) => (history ? null : periodChapters(world, p)), held: shown.held }); });
   return any ? <canvas ref={canvas} style={{ width: w, height: h }} data-testid="periods-behind" /> : null;
 });

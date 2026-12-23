@@ -25,7 +25,7 @@ import { useLand } from '../land.ts';
 import { lightChange } from '../lit-change.ts';
 import { eventsFrame } from '../page-facts.ts';
 import { newPeriodHere, newPeriodOver, periodsShown, seePeriod, showPeriods, zoomToPeriod } from '../period-acts.ts';
-import { boxClosedBy, useLanes } from '../period-draft.ts';
+import { boxClosedBy, shownPeriods, useLanes } from '../period-draft.ts';
 import { useGuiding } from '../plan/guide.ts';
 import { asksMenu } from '../plan/map-hand.ts';
 import { PlanOnTimeline, usePlanRows } from '../plan/PlanOnTimeline.tsx';
@@ -38,6 +38,7 @@ import { store, useLive, type MenuItem } from '../store.ts';
 import { dateAt } from '../time/axis.ts';
 import { ChangeCard, eventSays, type CardSays } from '../time/ChangeCard.tsx';
 import { BAND, LOW_BAND } from '../time/period-bands.ts';
+import { intoSight } from '../time/period-dates.ts';
 import { bandDown, bandMenu, bandMove, bandOver, bandStops, bandTwice, bandUp } from '../time/period-hand.ts';
 import { spanOf, spans, yearsOf, type Span } from '../time/moves.ts';
 import { snap } from '../timeline-layout.ts';
@@ -528,10 +529,9 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   useEffect(() => {
     const p = periodSel ? period(world, periodSel) : null;
     if (!p || hold.current) return;
-    const t = store.timeline, per = w / (t.end - t.start), a = (toApproxYear(p.start) - t.start) * per, b = (toApproxYear(p.end) - t.start) * per, least = Math.min(w / 2, Math.max(120, b - a));
-    if (a > 1.5 * w || b < -0.5 * w) { seePeriod(p); return; }
-    const by = a > w - 60 ? a + least + EDGE - w : b < 60 ? b - least - EDGE : 0;
-    if (by) { const to = { start: t.start + by / per, end: t.end + by / per }; if (covered.current && same(covered.current.now, t)) covered.current.now = to; stir(); store.yearsStill(to); }
+    const t = store.timeline, to = intoSight(p, t, w, EDGE);
+    if (to === 'far') seePeriod(p);
+    else if (to) { if (covered.current && same(covered.current.now, t)) covered.current.now = to; stir(); store.yearsStill(to); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodSel, aside]);
   // (Added by typing: one is brought into sight, several with their years.)
@@ -567,7 +567,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
       <div className="tl-bar" ref={bar}><Head full={full} head={head} views={views} events={whole.items.size} span={whole.span} found={found} only={only} setOnly={setOnly} add={writeHere} zoom={(f) => zoomBy(f)} strip={{ open, short, toggle }} /></div>
       {corner ? <div className="tl-corner"><PanelSlot id={VIEWER} rests="" /><button className="icon-only small tl-corner-fold plan-away" onClick={() => store.shutGroup(VIEWER, true)} title="Put the small map away (the Window menu brings it back too)" aria-label="Put the small map away" data-testid="corner-fold"><Icon name="close" size={12} /></button></div>
         : <div className="tl-blank" data-looks="">{full && mapInCorner() && <button className="link" onClick={() => store.shutGroup(VIEWER, false)} data-testid="corner-open">Show the small map</button>}</div>}
-      {full && <div className="tl-whole-room">{whole.span && whole.span.to > whole.span.from && <WholeStory w={w} h={wholeH} chapters={whole.chapters} span={whole.span} start={start} end={end} colour={colour} years={(a, b) => { stir(); show(a, b); }} still={() => stir()} />}</div>}
+      {full && <div className="tl-whole-room">{whole.span && whole.span.to > whole.span.from && <WholeStory w={w} h={wholeH} chapters={whole.chapters} periods={shownPeriods(world).lanes} span={whole.span} start={start} end={end} colour={colour} years={(a, b) => { stir(); show(a, b); }} still={() => stir()} />}</div>}
  {bandH > 0 && <div className="tl-periods" ref={band} data-testid="timeline-periods" data-looks="all" {...hands}>
         <PeriodBand w={w} h={bandH} start={start} end={end} low={!full} chosen={periodSel} begun={begun} hand={bandHand} sig={`${evKey}|${chapter}|${s.fontsLoaded}|${dpr}`} />
       </div>}
