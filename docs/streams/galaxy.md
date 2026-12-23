@@ -138,6 +138,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   **The burnt middle is mended by the developing alone** (`kit5/lead_tone.py`, `trials/R7-00-lead-the-bright-middle-held-back-right.jpg`):
   the broad light of the bright middle is held back as in Hubble's press pictures, its detail left alone; the bar gets its heart
   and its dust, the arms keep their light. By my eye only, not judged.
+- 23 December 2026, settled by the parent session for the building plan: **galaxy maps get a long lens, 15 radii off instead of 3, the field
+  narrowed to match** (everything as large on the screen, the wheel as before). From 3 radii the near half of the disc looks 1.63 times
+  as deep as the far half, "no telescope sees this": three of three judges' first or second reason to name the tilted view (round 7,
+  `trials/R7-03-the-first-view-beside-photographs.jpg`). What hangs on it: `CAMERA_DISTANCE` (`src/space/space-view.ts`) is also the star maps',
+  which keep theirs, and `galaxy-film.ts` reads it (a flight keeps a lens of its own); renders kept in a project were made with the
+  near lens, so the marks over them must keep it.
 
 ## What the user asked for
 
