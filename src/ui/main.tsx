@@ -9,7 +9,7 @@ import { setGalaxyGL } from '../space/galaxy-gl.ts';
 import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow } from '../space/galaxy-pictures.ts';
 import { galaxyVolume, setGalaxyVolume, setDesignDraft, loseCardForTest, shotOf, faceShot } from '../space/galaxy-volume.ts';
 import { runGalaxyCardTest } from '../space/galaxy-card-test.ts';
-import { setLook6 } from '../space/galaxy6-view-on.ts';
+import { galaxyLens, setLook6 } from '../space/galaxy6-view-on.ts';
 import { galaxyModel, galaxyCached, type GalaxySettings } from '../space/galaxy.ts';
 import { DEFAULT_APPEARANCE, appearanceOf } from '../space/galaxy-look.ts';
 import { makeSpaceView, spaceCamera } from '../space/space-view.ts';
@@ -116,7 +116,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
    */
   galaxyStill(g: GalaxySettings, camera: Camera, w: number, h: number, samples = 24): number[] | null {
     const v = galaxyVolume();
-    const c = v?.still(g, DEFAULT_APPEARANCE, makeSpaceView(camera, w, h, galaxyModel(g).radiusLy), 1, false, samples);
+    const c = v?.still(g, DEFAULT_APPEARANCE, makeSpaceView(camera, w, h, galaxyModel(g).radiusLy, false, galaxyLens(g)), 1, false, samples);
     if (!c) return null;
     const o = new OffscreenCanvas(w, h), ctx = o.getContext('2d')!;
     ctx.drawImage(c, 0, 0);
@@ -137,7 +137,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
    * back (the tiles made kept): how many tiles each made, and how far the two pictures are apart (levels in 255).
    */
   async galaxyRenderResume(g: GalaxySettings, camera: Camera, w: number, h: number, samples = 4) {
-    const shot = shotOf(makeSpaceView(camera, w, h, galaxyModel(g).radiusLy), 1), o = { samples, tile: 128, map: 2048, smallSamples: 4 };
+    const shot = shotOf(makeSpaceView(camera, w, h, galaxyModel(g).radiusLy, false, galaxyLens(g)), 1), o = { samples, tile: 128, map: 2048, smallSamples: 4 };
     const pixels = (c: OffscreenCanvas) => c.getContext('2d')!.getImageData(0, 0, w, h).data;
     const whole = await galaxyVolume()!.render(g, DEFAULT_APPEARANCE, shot, o);
     const a = pixels(whole.canvas);
@@ -163,7 +163,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   async galaxyTilesAgainstWhole(g: GalaxySettings, camera: Camera, w: number, h: number, o: { samples?: number; tile?: number; map?: number; smallSamples?: number; pixels?: boolean } = {}) {
     const v = galaxyVolume();
     if (!v) return null;
-    const shot = shotOf(makeSpaceView(camera, w, h, galaxyModel(g).radiusLy), 1), T = o.tile ?? 128;
+    const shot = shotOf(makeSpaceView(camera, w, h, galaxyModel(g).radiusLy, false, galaxyLens(g)), 1), T = o.tile ?? 128;
     const base = { samples: o.samples ?? 8, map: o.map ?? 4096, smallSamples: o.smallSamples ?? 8 };
     const px = (c: OffscreenCanvas) => c.getContext('2d')!.getImageData(0, 0, w, h).data;
     let t0 = performance.now();
@@ -201,7 +201,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
     ctx.font = uiFont(13); ctx.fillStyle = '#ddd'; ctx.textAlign = 'center';
     gs.forEach((g, i) => {
       const x = (i % cols) * w, y = Math.floor(i / cols) * (h + lh);
-      const c = v.thumb(g, appearanceOf(g.appearance), makeSpaceView({ ...spaceCamera(), zoom: 0.35 }, w, h, galaxyModel(g).radiusLy));
+      const c = v.thumb(g, appearanceOf(g.appearance), makeSpaceView({ ...spaceCamera(), zoom: 0.35 }, w, h, galaxyModel(g).radiusLy, false, galaxyLens(g)));
       if (c) ctx.drawImage(c, x, y);
       ctx.fillText(words[i] ?? '', x + w / 2, y + h + 15, w - 8);
     });
@@ -283,7 +283,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
     const v = galaxyVolume();
     if (!v) return false;
     const t0 = performance.now();
-    finalRun = v.render(g, DEFAULT_APPEARANCE, shotOf(makeSpaceView(camera, w, h, galaxyModel(g).radiusLy), 1), { samples, tile: 128, map: 2048, smallSamples: 4 }).then((r) => {
+    finalRun = v.render(g, DEFAULT_APPEARANCE, shotOf(makeSpaceView(camera, w, h, galaxyModel(g).radiusLy, false, galaxyLens(g)), 1), { samples, tile: 128, map: 2048, smallSamples: 4 }).then((r) => {
       const px = r.canvas.getContext('2d')!.getImageData(0, 0, w, h).data;
       let bin = '';
       for (let i = 0; i < px.length; i += 0x8000) bin += String.fromCharCode(...px.subarray(i, i + 0x8000));
@@ -317,7 +317,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   /** The same view as `galaxyStill`, drawn as the Galaxy Studio's quick picture (D491): its pixels (red, green, blue). */
   galaxyQuick(g: GalaxySettings, camera: Camera, w: number, h: number): number[] | null {
     const v = galaxyVolume();
-    const c = v?.quick(g, DEFAULT_APPEARANCE, makeSpaceView(camera, w, h, galaxyModel(g).radiusLy), 1);
+    const c = v?.quick(g, DEFAULT_APPEARANCE, makeSpaceView(camera, w, h, galaxyModel(g).radiusLy, false, galaxyLens(g)), 1);
     if (!c) return null;
     const o = new OffscreenCanvas(w, h), ctx = o.getContext('2d')!;
     ctx.drawImage(c, 0, 0);
@@ -345,7 +345,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
     const v = galaxyVolume();
     if (!g || !kept || !v) return null;
     const t = finalTiny();
-    const whole = await v.render(g, appearanceOf(g.appearance), shotOf(makeSpaceView({ ...camera, rotation: 0 }, kept.width, kept.height, galaxyModel(g).radiusLy), 1), { samples: t?.samples ?? samples, smallSamples: t?.smallSamples, map: t?.map, tile: tile ?? Math.max(kept.width, kept.height) });
+    const whole = await v.render(g, appearanceOf(g.appearance), shotOf(makeSpaceView({ ...camera, rotation: 0 }, kept.width, kept.height, galaxyModel(g).radiusLy, false, galaxyLens(g)), 1), { samples: t?.samples ?? samples, smallSamples: t?.smallSamples, map: t?.map, tile: tile ?? Math.max(kept.width, kept.height) });
     const a = kept.getContext('2d')!.getImageData(0, 0, kept.width, kept.height).data, b = whole.canvas.getContext('2d')!.getImageData(0, 0, kept.width, kept.height).data;
     let most = 0, sum = 0, off = 0;
     for (let i = 0; i < a.length; i++) { if ((i & 3) === 3) continue; const d = Math.abs(a[i] - b[i]); most = Math.max(most, d); sum += d; if (d) off++; }
