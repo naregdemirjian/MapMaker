@@ -28,6 +28,8 @@ export interface FrontField {
   still?: boolean;
   /** (D9010) How many times its own time the move takes, waiting behind another's front (a line that holds); absent: its own time. */
   stretch?: number;
+  /** (D9024) The moves whose fronts it waits for (their names); absent: none. */
+  waitsFor?: string[];
 }
 
 /** Where a front starts. */
@@ -360,14 +362,52 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
     for (const l of lines) first = Math.min(first, l[4], l[5]);
     if (heldCells.length) first = 0;
     if (!(first < 1)) { for (let c = 0; c < N; c++) T[c] = inside[c] ? 1 : Infinity; return finish(1, 0, (size * cells) / 2, false); }
-    // A pace too fast (the last cell before 1) and one too slow, then halved between.
-    let lo = 0, hi = 1 / Math.max(size, 1e-9) / cells;
-    let far = run(hi);
-    if (!(far < Infinity)) return null;
-    for (let i = 0; i < 40 && far < 1; i++) { lo = hi; hi *= 2; far = run(hi); }
-    for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (run(mid) < 1) lo = mid; else hi = mid; }
-    // (The faster of the two: no cell later than 1 but those no line reaches in time.)
-    far = run(lo > 0 ? lo : hi);
+    // The pace is the last of a fine row of paces (twelve halvings between one and twice as much) at which every cell is
+    // reached before 1: no cell comes later but those no line reaches in time. (D9024: looked for by the marches already
+    // made, each cell's time taken as straight between two paces: about five marches in place of fifteen, a march for each
+    // halving; the same pace to the bit.)
+    const start = 1 / Math.max(size, 1e-9) / cells;
+    /** The step of that row a pace lies in: its own beginning, and the next one's. */
+    const stepOf = (p: number): [number, number] => {
+      let lo = 0, hi = start;
+      while (hi <= p) { lo = hi; hi *= 2; }
+      for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (mid <= p) lo = mid; else hi = mid; }
+      return [lo, hi];
+    };
+    interface Tried { p: number; far: number; at: Float64Array }
+    const tryAt = (p: number): Tried => { const far = run(p); return { p, far, at: T.slice() }; };
+    /** The pace at which the last cell would be reached at 1, by two marches (`x` null: at no pace at all every cell is reached with the first). */
+    const between = (x: Tried | null, y: Tried): number => {
+      const p0 = x?.p ?? 0;
+      let best = Infinity;
+      for (let c = 0; c < N; c++) if (inside[c]) {
+        const t0 = x ? x.at[c] : first, up = y.at[c] - t0;
+        if (up > 0) best = Math.min(best, p0 + ((1 - t0) * (y.p - p0)) / up);
+      }
+      return best;
+    };
+    let under: Tried | null = null, over: Tried | null = null, last: Tried | null = null;
+    const least = stepOf(0)[1], most = start * 2 ** 40;
+    for (let n = 0; ; n++) {
+      let p = start;
+      if (n > 0) {
+        // (After ten marches by halves: the lines may be too crooked.)
+        if (under && over) p = n > 9 ? (under.p + over.p) / 2 : between(under, over);
+        else if (under) p = n > 9 ? 2 * under.p : between(last, under);
+        else p = n > 2 ? 0 : between(null, over!);
+        let [lo, hi] = stepOf(Math.min(p, most * (1 - 1e-9)));
+        if (over && lo >= over.p) [lo, hi] = stepOf(over.p * (1 - 1e-9));
+        if (under && lo <= under.p) hi = stepOf(under.p)[1];
+        p = lo === 0 || (under && lo <= under.p) ? hi : lo;
+      }
+      const it = tryAt(p);
+      if (!(it.far < Infinity)) return null;
+      if (it.far < 1) { last = under; under = it; } else over = it;
+      const top = over?.p ?? most;
+      if (under ? stepOf(under.p)[1] >= top : top <= least) break;
+    }
+    const lo = under?.p ?? 0;
+    T.set((under ?? over!).at);
     for (let c = 0; c < N; c++) if (T[c] < Infinity && T[c] > 1) T[c] = 1;
     return finish(1, 0, lo > 0 ? (1 - first) / lo : (size * cells) / 2, false, heldCells.length > 0);
   }

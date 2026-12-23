@@ -31,6 +31,9 @@
 //   ... --part=1/7 --share=1/3   (D9015) of those batches every third scenario only, from the first (all are built, so each
 //                    stands on the map as in the whole run). `border-all.mjs` runs everything so, side by side.
 //   ... --worst=8    (D9010) the sheets show the worst cases of that rule alone, those by lot too (`worst-<batch>.png`).
+//   ... --only='a name;another' --strip=30 --from=40 --to=70   picture after picture of these scenarios alone (days on the
+//                    dates, pictures of a film): strip-<name>.png. A scenario may also be a playing (`play: true`, step 8):
+//                    History's Play by its own clock, picture by picture, as the window shows it.
 //   ... --no-pace    with the renderer's `pacing` off (step 4's drawing): with --new, every scenario without a note of
 //                    D9004 must then be drawn exactly as kept.
 //
@@ -42,7 +45,9 @@
 //  1 no jump: between two moments, land changing owner that does not shrink as the moments are taken closer;
 //  2 it starts at the border: the first land a move takes touches land its owner showed when it set off (with no
 //    shared border on record: the part of its land nearest to that owner's; a country that held none has none to come from: D9023);
-//  3 arrived before the next: when a move that follows on from it sets off, all its land shows its owner;
+//  3 arrived before the next: when a move that follows on from it sets off, all its land shows its owner; one told by hand
+//    that is still under way when its follower sets off (step 8, D9026) is asked when it has been shown for its time, and
+//    at six tenths of that more than a tenth of its land must still be to come: a length told is not cut short;
 //  4 only forward: land that came to show its owner does not show another before its next recorded change;
 //  5 at rest, the record: with nothing under way, and on a film's first and last frame, the picture is the record;
 //  6 one routine: a frame drawn afresh, the same frame drawn after others (kept pictures), and a film "as recorded"
@@ -231,6 +236,9 @@ try {
         return shot;
       };
 
+      /** (D9026) A film's clock at a frame; or that of History's Play, at the film's speed and from its first day. */
+      const clockOf = (s: any, play: any, shot: any, pos: number): any => (play.play ? B.borderPlay(s.world, spaceId, B.timeAt(shot, pos), play.dps / 365.2425, B.timeAt(shot, 0), allTime ? { full: true } : {}) : B.transitionOptions(shot, pos));
+
       // ---- measuring one scenario as it stands
       const RULES = 8;
       interface Case { rule: number; value: number; note: string; play: number; at: number[] }
@@ -405,7 +413,7 @@ try {
           } else { lo = first - 10; hi = lastEnd + 10; }
           // (D9006) In a fast film's steady flow the borders are drawn by a clock a little behind the film's own (at most
           // 1.5 s; `border-pace.e2e.ts` measures how far): the rules are judged by the dates that clock shows.
-          const behind = (pos: number): number => (isFilm && B.transitionOptions && fresh.flowBehindAt ? fresh.flowBehindAt(s.world, engine, spaceId, layerId, B.transitionOptions(shot, pos)) * shot.fps : 0);
+          const behind = (pos: number): number => (isFilm && B.transitionOptions && fresh.flowBehindAt ? fresh.flowBehindAt(s.world, engine, spaceId, layerId, clockOf(s, play, shot, pos)) * shot.fps : 0);
           const dayAt = (pos: number): number => (isFilm ? daysOf(B.timeAt(shot, Math.max(0, pos - behind(pos)))) - b.base : pos);
           const posOf = (day: number): number | null => {
             if (!isFilm) return day;
@@ -416,14 +424,14 @@ try {
           };
           const draw = (r: any, pos: number): Pic => {
             cx.clearRect(0, 0, W, H);
-            if (isFilm) B.renderFrame(cx, r, s.world, engine, shot, pos, fills, W, H, null);
-            else r.render(cx, b.view, s.world, engine, spaceId, instant(b.base + pos), { passes, transparent: true, layerIds: [layerId] });
+            if (isFilm && !play.play) B.renderFrame(cx, r, s.world, engine, shot, pos, fills, W, H, null);
+            else r.render(cx, b.view, s.world, engine, spaceId, isFilm ? B.timeAt(shot, pos) : instant(b.base + pos), { passes, transparent: true, layerIds: [layerId], ...(play.play ? { transitions: clockOf(s, play, shot, pos) } : {}) });
             noted(r);
             const pic = read();
             // (D9004) A move that waits long behind a kept length is under way beyond its own recorded end.
             pic.waiting = new Set((r.lastMoveNotes ?? []).filter((n: any) => n.note === 'waits long').map((n: any) => n.effectId));
             pic.waits = pic.waiting.size > 0;
-            if (allTime) pic.moving = r.movesAt(s.world, engine, spaceId, [layerId], isFilm ? B.timeAt(shot, pos) : instant(b.base + pos), isFilm ? B.transitionOptions(shot, pos) : undefined).length > 0;
+            if (allTime) pic.moving = r.movesAt(s.world, engine, spaceId, [layerId], isFilm ? B.timeAt(shot, pos) : instant(b.base + pos), isFilm ? clockOf(s, play, shot, pos) : undefined).length > 0;
             return pic;
           };
           const pics = new Map<number, Pic>();
@@ -471,7 +479,7 @@ try {
             return st === 'border';
           };
           const inPlay = (mv: Move): boolean => { const p = posOf(mv.d); return p !== null && (!isFilm || dayAt(lo) < mv.d); };
-          const label = isFilm ? `film, ${play.mode === 'all' ? 'every change animated' : 'as recorded'}${play.timing === 'event' ? ', lengths through events' : ''}` : 'standing on dates';
+          const label = play.play ? `Play, ${play.dps / 365.2425 < 2 ? 'a year' : `${Math.round(play.dps / 365.2425)} years`} a second` : isFilm ? `film, ${play.mode === 'all' ? 'every change animated' : 'as recorded'}${play.timing === 'event' ? ', lengths through events' : ''}` : 'standing on dates';
 
           // Rule 1: no jump.
           {
@@ -575,9 +583,18 @@ try {
               // are judged as before.
               const endA = Math.max(-Infinity, ...A.changes.filter((c: any) => c.tr && (c.tr.until !== undefined || c.tr.forDays)).map(endOf));
               // (D9010: so does a film that moves every change by its own seconds, since D9008, when the length can be seen in it.)
-              const keptLength = endA > A.follower.d + EPS && A.changes.some((c: any) => c.tr) && (!isFilm || (!play.restyle && play.timing !== 'event' && (play.mode === 'recorded' || (endA - A.d) / play.dps >= 0.5)));
+              // (D9026: in such a film, and in Play, always: it has arrived when it has been shown for the film's seconds and half
+              // of its own, or for its own when that is longer; and it is not over long before, unless its next step is told by hand as well: a run.)
+              const bySeconds = isFilm && !play.restyle && play.timing !== 'event' && play.mode === 'all', takes = bySeconds ? Math.max((endA - A.d) / play.dps, play.seconds + (endA - A.d) / play.dps / 2) : 0;
+              const keptLength = endA > A.follower.d + EPS && A.changes.some((c: any) => c.tr) && (!isFilm || bySeconds || (!play.restyle && play.timing !== 'event' && play.mode === 'recorded'));
               if (keptLength) {
-                const pE = posOf(endA);
+                if (bySeconds && pA !== null && !A.follower.changes.some((c: any) => c.tr && (c.tr.until !== undefined || c.tr.forDays))) {
+                  const p6 = Math.min(hi, pA + 0.6 * takes * 24), pic = at(p6), day6 = dayAt(p6);
+                  let el = 0, un = 0;
+                  for (let p = 0; p < N; p++) if (A.inner[p] && day6 < A.nextAt[p]) { el++; if (pic.own[p] !== 255 && pic.own[p] !== A.g) un++; }
+                  if (el >= 12) judge(3, un / el > 0.1 ? 0 : 1.5, un / el, `${label}: only ${Math.round((100 * un) / el)}% of ${who}'s move of day ${A.d} (told ${endA - A.d} days) is still to come when it has been shown for six tenths of its ${takes.toFixed(2)} s`, pi, [p6]);
+                }
+                const pE = bySeconds ? (pA === null ? null : pA + takes * 24) : posOf(endA);
                 const pEnd = pE === null ? null : isFilm ? Math.min(hi, Math.ceil(pE) + 1) : pE + EPS * 1000;
                 if (pEnd !== null) {
                   const pic = at(pEnd), rec = recordAt(dayAt(pEnd));
@@ -603,7 +620,7 @@ try {
               // (`--full`: land an earlier change is still to reach when this one sets off shows that change's front first, then
               // this one's: no turning back. Only land with nothing earlier on its way is judged.)
               if (allTime) {
-                const before = new Set(r0.movesAt(s.world, engine, spaceId, [layerId], isFilm ? B.timeAt(shot, p0) : instant(b.base + p0), isFilm ? B.transitionOptions(shot, p0) : undefined).map((m: any) => m.effectId));
+                const before = new Set(r0.movesAt(s.world, engine, spaceId, [layerId], isFilm ? B.timeAt(shot, p0) : instant(b.base + p0), isFilm ? clockOf(s, play, shot, p0) : undefined).map((m: any) => m.effectId));
                 for (const E of moves) if (E.d < A.d && (E as any).change >= 0 && b.own[(E as any).change]?.effects.some((id) => before.has(id))) for (let p = 0; p < N; p++) if (E.mask[p]) gone[p] = 1;
               }
               for (let k = Math.max(0, k0); k < pos.length; k++) {
@@ -858,6 +875,11 @@ try {
         for (let round = 0; pick.length < 36 && round < (worstOf ? 36 : 12); round++) for (let rule = 1; rule <= RULES && pick.length < 36; rule++) { const x = byRule.get(rule)?.[round]; if (x) pick.push(x); }
         pick.sort((x, y) => x.c.rule - y.c.rule || y.c.value - x.c.value);
       }
+      /** One small picture: a film's frame, Play's, or the map on a date. */
+      const small = (tx: OffscreenCanvasRenderingContext2D, r: any, b: Built, play: any, shot: any, view: any, pos: number): void => {
+        if (shot && !play.play) B.renderFrame(tx, r, s.world, s.engine, shot, pos, { name: 'x', label: '', blend: 'Normal', passes: ['fills', 'borders'], overlays: false, background: false }, FW, FH, null);
+        else r.render(tx, view, s.world, s.engine, spaceId, shot ? B.timeAt(shot, pos) : instant(b.base + pos), { passes: new Set(['fills', 'borders']), transparent: true, layerIds: [layerId], ...(shot ? { transitions: clockOf(s, play, shot, pos) } : {}) });
+      };
       const FW = 260, FH = 120, pad = 8, cap = 30, colsN = 3, cellW = 2 * (FW + 4) + pad * 2;
       const rowsN = Math.ceil(pick.length / colsN);
       const sheetCv = new OffscreenCanvas(colsN * cellW + pad, 40 + rowsN * (FH + cap + pad) + pad), o = sheetCv.getContext('2d') as OffscreenCanvasRenderingContext2D;
@@ -877,8 +899,7 @@ try {
           const fc = new OffscreenCanvas(FW, FH), fx = fc.getContext('2d') as OffscreenCanvasRenderingContext2D;
           fx.fillStyle = '#39443a'; fx.fillRect(0, 0, FW, FH);
           const tc = new OffscreenCanvas(FW, FH), tx = tc.getContext('2d') as OffscreenCanvasRenderingContext2D;
-          if (isFilm) B.renderFrame(tx, r, s.world, s.engine, shot, pos, { name: 'x', label: '', blend: 'Normal', passes: ['fills', 'borders'], overlays: false, background: false }, FW, FH, null);
-          else r.render(tx, view, s.world, s.engine, spaceId, instant(b.base + pos), { passes: new Set(['fills', 'borders']), transparent: true, layerIds: [layerId] });
+          small(tx, r, b, play, shot, view, pos);
           fx.drawImage(tc, 0, 0);
           const fxp = x0 + j * (FW + 4);
           o.drawImage(fc, fxp, y0);
@@ -904,14 +925,13 @@ try {
         const r = new B.MapRenderer(); r.caching = 'off';
         const view = B.makeView(b.cam, FW, FH), padD = Math.max(3, 2 * (play.dps ?? 1));
         let shot: any = null, lo = strip.from ?? first - 1, hi = strip.to ?? lastEnd + 0.3 * (lastEnd - first);
-        if (isFilm) { shot = filmSettings(b, play, play.from ?? first - padD, (play.to ?? lastEnd + padD) + longer(b.sc, play, first, lastEnd)); shot.width = FW; shot.height = FH; r.quality = { ...B.EXPORT_QUALITY }; lo = 0; hi = shot.frames - 1; }
+        if (isFilm) { shot = filmSettings(b, play, play.from ?? first - padD, (play.to ?? lastEnd + padD) + longer(b.sc, play, first, lastEnd)); shot.width = FW; shot.height = FH; r.quality = { ...B.EXPORT_QUALITY }; lo = strip.from ?? 0; hi = strip.to ?? shot.frames - 1; }
         const cv = new OffscreenCanvas(6 * (FW + 4) + 4, 24 + Math.ceil(strip.n / 6) * (FH + 4)), g = cv.getContext('2d') as OffscreenCanvasRenderingContext2D;
         g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#111'; g.font = '600 13px sans-serif'; g.textBaseline = 'middle';
-        g.fillText(`${b.sc.name} · ${isFilm ? 'a film' : 'standing on dates'}`, 6, 12);
+        g.fillText(`${b.sc.name} · ${play.play ? `Play, ${Math.round(play.dps / 365.2425)} years a second` : isFilm ? 'a film' : 'standing on dates'}`, 6, 12);
         for (let k = 0; k < strip.n; k++) {
           const pos = lo + ((hi - lo) * k) / (strip.n - 1), tc = new OffscreenCanvas(FW, FH), tx = tc.getContext('2d') as OffscreenCanvasRenderingContext2D, x = 4 + (k % 6) * (FW + 4), y = 24 + Math.floor(k / 6) * (FH + 4);
-          if (isFilm) B.renderFrame(tx, r, s.world, s.engine, shot, Math.round(pos), { name: 'x', label: '', blend: 'Normal', passes: ['fills', 'borders'], overlays: false, background: false }, FW, FH, null);
-          else r.render(tx, view, s.world, s.engine, spaceId, instant(b.base + pos), { passes: new Set(['fills', 'borders']), transparent: true, layerIds: [layerId] });
+          small(tx, r, b, play, shot, view, isFilm ? Math.round(pos) : pos);
           g.fillStyle = '#39443a'; g.fillRect(x, y, FW, FH); g.drawImage(tc, x, y);
           const said = [...new Set((r.lastMoveNotes ?? []).map((q: any) => q.note))].join(', ');
           g.fillStyle = '#fff'; g.font = '11px sans-serif'; g.fillText(`${isFilm ? `frame ${Math.round(pos)}, day ${(daysOf(B.timeAt(shot, Math.round(pos))) - b.base).toFixed(1)}` : `day ${pos.toFixed(1)}`} ${said}`, x + 4, y + 9);
@@ -1033,13 +1053,15 @@ try {
     const was = JSON.parse(readFileSync(KEPT, 'utf8')) as Record<string, string>;
     // Clearly broken: half again over the pass mark, and so again when measured twice more by itself. (A dissolve's
     // patches are drawn by lot anew in every run, so a measure beside one wavers: the same scenario scores
-    // differently from run to run.)
+    // differently from run to run. Step 8: up to six times more then; one held a rule in 5 of 6 with any software
+    // and was broken three times in a row all the same.)
     const clear = (r: Row): number[] => r.rules.flatMap((x, k) => (x === 'broken' && r.over[k] >= 1.5 && was[r.name]?.[k] === '.' ? [k] : []));
     const worse: string[] = [];
     for (const r of rows.filter((x) => clear(x).length).slice(0, 12)) {
       let still = clear(r);
       const sc = scenarios.find((x) => x.name === r.name)!;
-      for (let again = 0; again < 2 && still.length; again++) { const one = (await measured([sc], false)).rows[0]; const now = clear(one); still = still.filter((k) => now.includes(k)); }
+      const byLots = sc.changes.some((c) => c.tr?.style === 'dissolve') || sc.plays.some((p) => p.clock === 'film' && p.style === 'dissolve');
+      for (let again = 0; again < (byLots ? 6 : 2) && still.length; again++) { const one = (await measured([sc], false)).rows[0]; const now = clear(one); still = still.filter((k) => now.includes(k)); }
       for (const k of still) worse.push(`${r.name}: rule ${k + 1} (${r.notes.find((n) => n.startsWith(`rule ${k + 1}`)) ?? ''})`);
     }
     if (worse.length) throw new Error(`${worse.length} rules kept before are broken now:\n${worse.slice(0, 40).join('\n')}`);

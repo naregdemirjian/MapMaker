@@ -220,7 +220,7 @@ export function BuildTools() {
         <button className={`build-step build-library ${lib ? 'on' : ''}`} aria-pressed={lib} onClick={() => setLib(!lib)} title="Your library, beside the tools&#10;The kinds, stamps, layouts, templates, lists of names and looks of this project; a click on one draws with it." data-testid="tool-library">
           <StepIcon html={LIBRARY_ICON} /><span className="build-name">Library</span>
         </button>
-        <span className="build-legend muted" data-testid="build-legend"><i className="build-dot" /> the map has some</span>
+        {(f.guides.length > 0 || BUILD_STEPS.some((st) => stepDone(st.id, f, spaceId))) && <span className="build-legend muted" data-testid="build-legend"><i className="build-dot" /> on the map</span>}
       </div>
       <div className="build-side" data-testid="build-side">
         {/* (flatcity-56) The Library opens beside the tools, not as a window over the map: browse and build at once. */}

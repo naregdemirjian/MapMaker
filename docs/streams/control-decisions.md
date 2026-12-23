@@ -34,11 +34,19 @@ is opened by its tab.
 **The long test lags behind**: of the first 40 steps of `workflows.e2e.ts` some twenty fail with any area's work (Borders'
 finding): old names of buttons, most of them. Given whole to the general interface (00:20 UTC), step by step: the test
 changed where the app is right, the app mended where it lost something. To be green before the next join into `main`.
+**Green, whole** (23 December, 14:40 UTC, its word and its page: 154 of 154 steps; the galaxy step in the run before; also the basic test, the
+desktop app's, the star maps' and the towns'; D693). Not run since two of its lines were changed: `e2e/galaxy-studio.e2e.ts` (told to Galaxy).
 
 **The other allowance runs low too** (23 December, 07:40 UTC): the records of the sessions show a warning on the weekly allowance
 (how much is left is not said); it is new on Thursday, 08:00 UTC, as well. At that moment three sessions run: Borders' step
 7b and Galaxy's round 7, whose main sessions know it (their reminders say so), and the general interface, told: push every
 quarter hour, finish the part in hand first, keep the page true. All the other branches are pushed and at rest.
+
+**13:40 UTC the same day**: nobody was stopped, everything is pushed. The joined copy at `da14d0a8` (Borders finished, the timeline
+whole, steps 1 and 2 of the galaxies' new look, which no screen uses yet): build and type check fine, **2,371 of 2,371 tests**. Borders' overhaul is
+through step 7b (D9014 to D9024); its main session's last check found two old faults more, so there is a step 8 (since 14:15 UTC: a length told by
+hand lost in films beside other land; flags and patterns that do not move with the border). The general interface runs its long browser test through once more. Galaxy builds in the
+app: steps 3a and 4a of eight under way. The user, asked whether Galaxy should pause to leave more for the other two: "Nah it's fine".
 
 **What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made
 since; the globe `746885f8` (mostly made before the switch, saved after it), `0968c0ca` and on; Map Studio all after
@@ -118,6 +126,10 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   1,916 and 1,280 wide): very good, clear and calm; the Story beside it too. Two small wishes sent: the years shown in the
   bar over it are cut off ("26 Feb 2032 – 9 Apr 203"); while an outline is written, the years beside it show some six
   weeks round the last line only, so of seven events one is seen.
+  **The timeline whole** (D690 to D692, the last three stages, joined at `da14d0a8`; 23 December, 14:05 UTC; the Mongol example and
+  an outline of seven events, at 1,916 and 1,280 wide): very good, nothing goes back. Both wishes are in. History's timeline
+  under the map reads like the page; the List under its types; the charts, as a line and as a timeline. One small wish passed on: a chart
+  writes an event of 1 June 2034 as "Jun 2034" beside "26 February 2032".
 - **Disasters, step 4** (D13005; 22 December, 20:00 UTC; in the app at 1,916 by 1,118, `claude/disasters` at `4685de6a`).
   Good: nothing on the sea, a drought at its full, the coasts, the brushed hundreds. **Sent back, to step 5** (it has
   the files in hand): a drought's first year and last ones. It comes as loose patches far from its sign, and as a

@@ -3,6 +3,109 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9026. A length told by hand is kept in every film and at every speed of Play (23 December 2026)
+
+**Why.** Step 8, part A, the user's "hard part": told "Later by", a country was shown for less time than with nothing told
+when the same taker also took land beside it shortly before or after. A film gave each step of a run only the time until
+the next one; and the one clock of a fast film, held still by a crowd elsewhere, hurried every move after it.
+
+**What.** New work only; films and Play alike, by the seconds of the screen (`front-flow.ts`).
+- **A told length lasts what was told, at the film's pace, and half a change's time more**, never less than a change with
+  nothing told. The step after it no longer cuts it, nor does the run it stands in pace it.
+- **Every move goes evenly from when its own date is shown**: what happens elsewhere no longer holds or hurries it.
+- **Where the next step already waits at its far border, the front goes straight on**, without braking.
+- **Told lengths that follow each other closely share**: where the last would come later than a change's time, each is
+  shown for the same part of its length, never less than by the dates.
+- An old fault of fast films (D9006): a crowd in the last pictures took the steady flow from every crowd before it.
+- After a rush of quick steps the last one goes on at their pace on the screen (in the war of `border-films`: 0.46 s; the old
+  clock hurried it, 0.71 s), and a town founded there stands 0.21 s on land not yet taken (0.33).
+
+**Measured** (`told-longer.e2e.ts`: eight changes of one day, told nothing to four years later; alone, with a step a year
+before, a month after, both; films to 1946, 1960 and 2010: 96 changes):
+
+| | before | now |
+|---|---|---|
+| Shown for less than with nothing told | 50 | 0 |
+| Under way for less than one told less that set off with it | 39 | 0 |
+| The film to 1960, a step a month after: told nothing, 1 month, 1, 2, 4 years later (s) | 1.54, 0.79, 1.00, 1.25, 1.96 | 1.54, 1.58, 1.79, 2.04, 2.50 |
+
+All eight set off in one picture. **Play** at 1, 2 and 5 years a second, 96 more: none under by the clock; by the pictures
+(0.1 s each here) 3 were 0.1 s under.
+
+**Tried and not kept.** The first told lengths of a crowded row whole and the rest dropped (they rushed past in a tenth of
+a second); a gentle stop at every border of a row (stop and go, and a front that leans a little more at each).
+
+**Left.** An event's own time on the screen (D92) can still be cut by the step after it. Films "as recorded" are as they
+were. By the dates, a row of told lengths still brakes at each border.
+
+**Held by** ten new scenes of the yardstick, for films and Play (414 now; none of the 404 marks differs), and `border-told`.
+`--old`, `--new`, `--new --no-pace` and `--full` pass. A scene with patches drawn by lot is measured six times more before it
+counts as broken: one failed 1 time in 6 with any software. **Shared files.** `map-renderer.ts` (`shotStates`, `moveField`),
+`border-moves.ts`, `border-play.ts`. **Pictures**: `step8-before-told.png`, `step8-after-told.png`.
+
+### D9025. A border that opens bit by bit is worked out three times as fast (23 December 2026)
+
+Made after the last check of step 7b; checked by the parent session and joined with the notes for step 8.
+
+**Why.** D9024 made the first picture of some days 90 ms dearer. A front that starts at different moments along its border has
+its pace found by halving: about fifteen times the whole front worked out.
+
+**What.** The fronts already worked out say where to look next (`seededField` in `front-field.ts`): four to six do, and the
+pace is the same to the bit, so nothing is drawn otherwise.
+
+**Measured.** 5,300 fronts by lot, worked out both ways (borders late all alike, from one end to the other, up and down,
+never in time; land held, islands, mountains): every one the same to the bit; 24 ms to 7. The longest picture in the app
+where a longer move lies beside a country taken on the same day (ms, no graphics card, one run each):
+
+| | before D9024 | D9024 | now |
+|---|---|---|---|
+| the first time, at a week / a month a second | 206 / 109 | 284 / 229 | 206 / 150 |
+| played on after a pause | 47 / 30 | 209 / 132 | 99 / 85 |
+
+The Mongols' Play is no dearer. The yardstick (the same table), `--old`, `--new`, `--new --no-pace` and the pace measure run
+on it by the parent: all pass; `--full` was not run again. Test: `front-field` (the last place at 1).
+
+### D9024. Pausing Play changes no border (23 December 2026)
+
+**Why.** The parent session told more tales with the real buttons and found two faults: a country set free began at the coast
+facing its own island (mended in D9023), and pausing Play made a border jump, where a longer move lies beside another
+country taken on the same day. In Play the quick country is itself on its way for a second and a half, so the longer move
+came from the old border alone; standing on the date the quick one is held at once, and the longer comes from it too.
+
+**What.** New work only.
+- **Paused, the map stays as Play left it**, on the globe too: what goes by the seconds finishes, then the picture rests
+  until the date or the history is changed; played on, it goes on from there (`border-play.ts`).
+- **A longer move also comes from land taken at once beside it on the same day, from when that front has been there**
+  (`front-moves.ts`): Play, films and the date stood on show one front. Not where one of the day waits for this move; so
+  that none waits for itself, who waits for whom is asked first without this rule.
+- **A length too short to be seen at Play's speed** (six weeks at a month a second) stood still half a second after the
+  pause and jumped six seconds later. It rests where the date has it.
+
+**Measured** with the real button: places that turn after the pause / that differ when the date is then set by hand:
+
+| | before | now |
+|---|---|---|
+| The kept story, a week a second, 14 March, 28 March, 14 April (of 1,440 places) | 60, 149, 101 / 0 | 0, 0, 0 / 12, 17, 6 |
+| Spain takes France and Italy, France two months longer, 1 April (of 18,700) | 228 / 0 | 0 / 6 |
+| Germany takes four in the west, France six weeks longer, 25 May (of 18,700) | 103 / 0 | 0 / 36 |
+
+The differences lie right at the front. 150 pauses of 0.1 to 3 s at three speeds: nothing jumps at playing on. 140 wars by
+lot, their fronts worked out in four orders: always the same pictures.
+
+**Tried and not kept.** The new border as part of the one line that holds (D9010): at a month a second it held the front back
+beside it (68 of 3,150 places other than on the date; now 16).
+
+**Left.** Where land of the same country waits behind a longer move (D9010), Play shows it waiting and the date stood on has
+it taken, as recorded; paused it stays as Play shows it (a picture saved then shows the date). **For the general interface**:
+the countries list counts land taken at once as leaving evenly until the event's longest border arrives (`land-ledger.ts`: a
+change ends with the event's last one); in the kept story Right, taken on 1 March, still has 860,000 km² on 28 March.
+**Cost**: the first picture of such a day, the first time it is played, some 90 ms longer (172 to 237 ms, no graphics card).
+
+**Held by** `border-views` (the real button, on the three views) and `border-speed`; both fail on the code before. A new scene
+of the yardstick asks its eight rules of the second border (it breaks none, nor did it before: it does not catch this
+fault). No mark was kept anew. **Shared files.** `map-renderer.ts` (`moveField`), `globe-map.ts` (the globe's; one line).
+**Picture**: `step7b-paused.png`.
+
 ### D9023. The last check of the whole; a country set free starts from its middle (23 December 2026)
 
 **Why.** Step 7b's last point: step 0 beside today, and everyday stories of real countries told with the real windows and
