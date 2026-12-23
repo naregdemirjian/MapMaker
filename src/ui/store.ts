@@ -34,6 +34,7 @@ import { planetKey, type PlanetParams } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
 import { simMapCover, simWholeCover } from './mapcolour-sim.ts';
 import { ownRock } from './mapcolour-source.ts';
+import { ReliefColouring } from './relief-colouring.ts';
 import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, coverMade, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
@@ -1978,13 +1979,14 @@ export class AppStore {
     const fromKept = quality === 'high' && finerFromKept(def), parts = reliefParts(quality, defaultWorkers(), fromKept);
     const all = parts.top + parts.tiles + parts.joins + parts.finer + parts.picture + parts.ground, landShare = all > 0 ? 1 - parts.ground / all : 1;
     const projectId = this.projectId, name = `Land of ${def.name}${quality === 'high' ? ' (High)' : ''}`;
+    const here = () => this.projectId === projectId && this.spaceId === spaceId && this.mode === 'world';
     const job = startJob({
       kind: 'relief', key: k, name, share: 0, step: 'Making the land in detail',
       // (longwork-25) The starting estimate stands until the real time left is known.
       guess: reliefSeconds(quality, defaultWorkers(), fromKept),
       stop: () => this.stopRelief(), losesWork: true,
       open: () => { if (this.projectId === projectId) this.openMap(spaceId); },
-      here: () => this.projectId === projectId && this.spaceId === spaceId && this.mode === 'world',
+      here,
       projectId,
     });
     this.reliefJob = job;
@@ -2001,9 +2003,13 @@ export class AppStore {
         if (this.projectId !== projectId) { job.stopped(); return; }
         // (longwork-26) Its colours follow in the same count, with no Stop of their own (they cannot be stopped).
         job.update({ share: landShare, step: 'Colouring the land', stop: undefined });
-        this.colourAfter = { def, job, from: landShare, spaceId };
+        this.colouring.wait(k, {
+          job, from: landShare,
+          ready: () => job.done(`Land of ${def.name} ready.`, here() ? undefined : { label: 'Go to it', run: () => { if (this.projectId === projectId && this.world?.get('map_space', spaceId)) this.openMap(spaceId); } }),
+          failed: () => job.failed(`The colours of the land of ${def.name} could not be made.`),
+        });
         this.groundOf(def);
-        if (!this.groundMaking(def)) this.endColouring(def, true);
+        if (!this.groundMaking(def)) this.colouring.end(k, true);
         this.notify();
         next();
       },
@@ -2016,16 +2022,8 @@ export class AppStore {
       },
     );
   }
-  /** (D502) A relief just made whose colours are being made: the job that counts them both. */
-  private colourAfter: { def: PlanetDefinition; job: JobHandle; from: number; spaceId: string } | null = null;
-  private endColouring(def: PlanetDefinition, ok: boolean): void {
-    const c = this.colourAfter;
-    if (!c || c.def !== def) return;
-    this.colourAfter = null;
-    const projectId = this.projectId;
-    if (ok) c.job.done(`Land of ${def.name} ready.`, { label: 'Go to it', run: () => { if (this.projectId === projectId && this.world?.get('map_space', c.spaceId)) this.openMap(c.spaceId); } });
-    else c.job.failed(`The colours of the land of ${def.name} could not be made.`);
-  }
+  /** (D502) The jobs of reliefs just made whose colours are being made: one job counts them both. (Map Studio, D4020: by the relief's key.) */
+  private colouring = new ReliefColouring();
   /** Stops a relief being made. */
   stopRelief(): void { this.reliefStop?.abort(); }
   /** (longwork-24) The land waiting for another planet's is not made after all. */
@@ -2047,10 +2045,9 @@ export class AppStore {
     if (!this.groundStates.has(k)) {
       this.groundStates.set(k, 'making');
       this.groundProgress = 0;
-      const c = this.colourAfter?.def === def ? this.colourAfter : null;
-      makeGround(def, relief, { onProgress: (f) => { this.groundProgress = f; if (c) c.job.update({ share: c.from + (1 - c.from) * f }); this.notifyLive(); } }).then(
-        () => { this.groundStates.delete(k); this.groundProgress = null; this.endColouring(def, true); this.notify(); },
-        (e: Error) => { this.groundStates.set(k, 'failed'); this.groundProgress = null; if (e.name !== 'AbortError') this.toast(e.message, 'error'); this.endColouring(def, e.name === 'AbortError'); this.notify(); },
+      makeGround(def, relief, { onProgress: (f) => { this.groundProgress = f; this.colouring.at(k, f); this.notifyLive(); } }).then(
+        () => { this.groundStates.delete(k); this.groundProgress = null; this.colouring.end(k, true); this.notify(); },
+        (e: Error) => { this.groundStates.set(k, 'failed'); this.groundProgress = null; if (e.name !== 'AbortError') this.toast(e.message, 'error'); this.colouring.end(k, e.name === 'AbortError'); this.notify(); },
       );
     }
     return null;
@@ -2984,7 +2981,8 @@ export class AppStore {
     // (D683) Where it was left, for the next time: what changed in the last half second too.
     this.saveViewNow();
     // (D502) Its long jobs end with it (asked before, where a person closed it); its notes go too.
-    if (this.projectId) { for (const j of jobsOf(this.projectId)) j.stop?.(); dropNotesOf(this.projectId); }
+    // (Map Studio, D4020: a land whose colours are on their way has no Stop, so it would stay in the next project's bar.)
+    if (this.projectId) { for (const j of jobsOf(this.projectId)) j.stop?.(); this.colouring.leave(); dropNotesOf(this.projectId); }
     this.reliefNext = null;
     try { this.beforeClose?.(); } catch { /* the picture is not worth a fault */ }
     // (What still waits to be written is written after the close, D496; not after a failed save, which nothing follows.)
