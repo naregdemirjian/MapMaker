@@ -17,7 +17,7 @@ import type { FieldDress } from '../domain/fields.ts';
 
 /** The usual colour of each dress (what `FieldSource.tint` changes); how far round a place it is drawn, screen points (a glow, a wet rim); over how many it reads the values round a place blurred at most (`far`), and how many aside from it (`push`). */
 export const DRESS: Record<FieldDress, { tint: string; margin: number; far?: number; push?: number }> = {
-  dry: { tint: '#d9a95a', margin: 0 }, ash: { tint: '#8f8b86', margin: 0 }, burnt: { tint: '#1c1613', margin: 0, far: 22 }, mud: { tint: '#8d7557', margin: 20, far: 34, push: 31 },
+  dry: { tint: '#d6b476', margin: 0 }, ash: { tint: '#8f8b86', margin: 0 }, burnt: { tint: '#1c1613', margin: 0, far: 22 }, mud: { tint: '#8d7557', margin: 20, far: 34, push: 31 },
   water: { tint: '#4a6a78', margin: 20, far: 34, push: 31 }, crust: { tint: '#2b2624', margin: 0 }, lava: { tint: '#ff6a1e', margin: 24, far: 16 }, fire: { tint: '#ff8a1c', margin: 32, far: 20 },
 };
 /**
@@ -151,7 +151,9 @@ void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
   float edge = 4.0 * v * (1.0 - v), d = v + 0.42 * (0.45 * n1 + 0.3 * n2 + 0.25 * n3 - 0.5) * edge;
   a = 0.84 * sm(0.11, 0.66, d);
   float L = lum(base);
-  vec3 straw = u_tint * (0.21 + 0.80 * L) / max(0.05, lum(u_tint));
+  vec3 straw = u_tint * (0.24 + 0.80 * L) / max(0.05, lum(u_tint));
+  // (Pale highland is bleached by it, not gilded.)
+  straw = mix(straw, vec3(lum(straw)), 0.45 * sm(0.35, 0.8, L));
   // (Some of it browner, brush and bare earth; some bleached: softly, or it is spotted like a hide.)
   float lot = 0.4 * n1 + 0.3 * n2 + 0.3 * f;
   straw *= mix(vec3(0.95, 0.91, 0.84), vec3(1.05, 1.06, 1.08), sm(0.25, 0.75, lot));

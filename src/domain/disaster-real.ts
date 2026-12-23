@@ -51,7 +51,7 @@ export const COLOURS_OF: Record<Exclude<DisasterId, 'nuclear' | 'bombardment'>, 
   flood: [{ key: 'groundColour', name: 'Water', usual: '#4a6a78' }],
   wildfire: [{ key: 'fireColour', name: 'Fire', usual: '#ff8a1c' }, { key: 'groundColour', name: 'Burnt land', usual: '#1c1613' }],
   meteor: [{ key: 'fireColour', name: 'Fireball', usual: '#ff8219' }, { key: 'cloudColour', name: 'Dust', usual: '#b29d7d' }, { key: 'groundColour', name: 'Thrown ground', usual: '#9b876b' }],
-  drought: [{ key: 'groundColour', name: 'Dried land', usual: '#d9a95a' }],
+  drought: [{ key: 'groundColour', name: 'Dried land', usual: '#d6b476' }],
   accident: [{ key: 'cloudColour', name: 'Steam and smoke', usual: '#d7d4ce' }, { key: 'groundColour', name: 'Dead forest', usual: '#7a4b31' }],
 };
 /** The usual value of a kind's colour (null: the kind's look has no such colour). */
