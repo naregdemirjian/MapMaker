@@ -5,7 +5,8 @@ import { chapterCounts, chapterTree, UNSORTED } from '../../domain/chapters.ts';
 import { asks, CHANGE_ASKED, FIND_KINDS, KIND_WORDS, listedAs, LOOSE_WORDS, narrows, STATUS_ASKED, type Ask, type AskedChange, type AskedStatus, type FindKind, type Found, type Sort } from '../../domain/find.ts';
 import { eventTypes, typeColor } from '../../domain/event-types.ts';
 import { fold } from '../../domain/fold.ts';
-import { periods, periodWhen } from '../../domain/periods.ts';
+import { periods } from '../../domain/periods.ts';
+import { sayYears } from '../../domain/plan-time.ts';
 import { lookedEntity } from '../../domain/group-looks.ts';
 import { whoIsIn } from '../../domain/thing-history.ts';
 import type { EventRow } from '../../world-model/schema.ts';
@@ -156,7 +157,7 @@ function When({ ask, set, shut }: { ask: Ask; set: (p: Partial<Ask>) => void; sh
       {named.length > 0 && <>
         <div className="find-list-head muted">Periods</div>
         <div className="find-list-rows">{named.map((p) => <div key={p.id} role="option" aria-selected={ask.when === p.name} className="row one-line" onClick={() => set({ when: p.name })} data-testid={`find-period-${p.name}`}>
-          <span className="swatch period-mark" style={{ background: p.color }} /><span className="row-name">{p.name}</span><span className="row-count muted">{periodWhen(p, cal)}</span></div>)}</div>
+          <span className="swatch period-mark" style={{ background: p.color }} /><span className="row-name">{p.name}</span><span className="row-count muted">{sayYears(p.start, p.end, cal)}</span></div>)}</div>
       </>}
     </div>
   );

@@ -10963,6 +10963,57 @@ try {
     await page.getByTestId('studio-history').click();
   });
 
+  await h.step('Periods (D687): a stretch of time drawn along the top, named and coloured; on History\'s timeline and beside the date too; its end pulled, its page, deleted and undone', async () => {
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const kept = () => page.evaluate(() => { const m = (window as any).__mapmaker; return m.store.world.all('meta').filter((r: any) => r.key.startsWith('period:')).map((r: any) => { const p = JSON.parse(r.value), said = ([d]: number[]) => { const c = m.bench.gregorian.toCivil({ day: d, ms: 0 }); return `${c.year}-${c.month}-${c.day}`; }; return [p.name, said(p.start), said(p.end), p.color, p.ends ?? 'none', p.behind ?? 'none']; }); });
+    /** Where a year lies along a timeline's top, on the window. */
+    const place = (testId: string, year: number) => page.evaluate(([testId, year]) => { const s = (window as any).__mapmaker.store, r = document.querySelector(`[data-testid="${testId}"]`)!.getBoundingClientRect(), { start, end } = s.timeline; return [r.x + (((year as number) - start) / (end - start)) * r.width, r.y + 10]; }, [testId, year] as const) as Promise<[number, number]>;
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    const before = await steps();
+    await page.getByTestId('studio-timeline').click();
+    await page.getByTestId('timeline-periods').waitFor();
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ selection: null, multi: null, timeline: { start: 2826, end: 2846 } }); });
+    // Drawn from one year to another; the box beside it names it, and gives it lines at its ends and a colour behind the events.
+    const draw = async (from: number, to: number) => { const a = await place('timeline-periods', from), b = await place('timeline-periods', to); await page.mouse.move(...a); await page.mouse.down(); await page.mouse.move(...b, { steps: 8 }); await page.mouse.up(); };
+    await draw(2830, 2840);
+    await page.getByTestId('period-box').waitFor();
+    await page.keyboard.type('World War 3');
+    await page.getByTestId('period-ends-dashed').click();
+    await page.getByTestId('period-behind-light').click();
+    await h.screenshot('period-box');
+    await page.keyboard.press('Enter');
+    await h.saved();
+    assert.deepEqual(await kept(), [['World War 3', '2830-1-1', '2840-1-1', '#e5484d', 'dashed', 'light']]);
+    assert.equal(await steps(), before + 1, 'drawn, named and coloured in one step');
+    // Its end pulled by two years.
+    await draw(2840, 2842);
+    await h.saved();
+    assert.equal((await kept())[0][2], '2842-1-1');
+    // Beside the date while the date is in it; a click there opens its page.
+    await page.evaluate(() => { const m = (window as any).__mapmaker; m.store.setTime(m.bench.gregorian.fromCivil({ year: 2835, month: 6, day: 1 })); });
+    assert.equal((await page.getByTestId('period-here').first().innerText()).trim(), 'World War 3');
+    await h.screenshot('periods-timeline');
+    await page.getByTestId('period-here').first().click();
+    await page.getByTestId('period-panel').waitFor();
+    // On History's timeline as well.
+    await page.getByTestId('studio-history').click();
+    await page.getByTestId('menu-window').click();
+    await page.getByTestId('command-original-layout').click();
+    await page.getByTestId('history-time').waitFor();
+    await page.evaluate(() => { (window as any).__mapmaker.store.set({ timeline: { start: 2826, end: 2846 } }); });
+    await page.getByTestId('ht-periods').waitFor();
+    await h.screenshot('periods-history');
+    // Deleted by its menu there; undone, all of it.
+    await page.mouse.click(...(await place('ht-periods', 2834)), { button: 'right' });
+    await page.getByTestId('period-delete').click();
+    await h.saved();
+    assert.deepEqual(await kept(), []);
+    for (let i = 0; i < 3; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await steps(), before);
+    assert.equal(await page.getByTestId('ht-periods').count(), 0, 'no period: no line for them');
+  });
+
   await h.step('An event renames a country: from the event\'s start it is called so; one undo (D204)', async () => {
     const st = <T,>(f: string) => page.evaluate(`(() => { const s = window.__mapmaker.store; return ${f}; })()`) as Promise<T>;
     await page.getByTestId('studio-timeline').click();

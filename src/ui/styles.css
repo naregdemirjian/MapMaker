@@ -1785,7 +1785,7 @@ button.dlook-sign.on { border-color: var(--accent); background: var(--sel); }
 .disaster-looks .dlook-own { width: 22px; height: 22px; object-fit: contain; border: 1px solid var(--line); border-radius: 3px; }
 /* The story line (D378): the timeline as a line that splits where things happen at once. */
 .tl-views { display: inline-flex; margin: 0 4px; }
-.story-line { position: relative; overflow: hidden; user-select: none; touch-action: none; cursor: default; }
+.story-line { position: relative; flex: 1; min-height: 0; overflow: hidden; user-select: none; touch-action: none; cursor: default; }
 .story-line.tool-note, .story-line.tool-text, .story-line.tool-link { cursor: crosshair; }
 .sl-path { fill: none; stroke-linejoin: round; }
 .sl-hit { cursor: pointer; }
