@@ -24,6 +24,7 @@ import { lookKindOf } from '../looks-parts.ts';
 import { marksAway } from '../look-marks.ts';
 import { Help } from '../components/Help.tsx';
 import { visiblePanels } from '../shell/dock.ts';
+import { undated } from '../../world-model/schema.ts';
 import { fromJSONValue, compare, fromStore } from '../../core-time/index.ts';
 
 /** In a panel's heading: its looks, in the Looks panel (brought to the front; Ctrl+D). */
@@ -142,7 +143,7 @@ function NotInShot() {
   const lo = ts.reduce((a, b) => (compare(a, b) <= 0 ? a : b)), hi = ts.reduce((a, b) => (compare(a, b) >= 0 ? a : b));
   const start = fromStore(ev.start_day, ev.start_ms), end = ev.end_day !== null ? fromStore(ev.end_day, ev.end_ms ?? 0) : start;
   if (compare(end, lo) >= 0 && compare(start, hi) <= 0) return null;
-  return <p className="muted small-text" data-testid="looks-not-in-shot">“{ev.name}” is not in this shot (its dates lie outside it); it stays chosen for the other pages.</p>;
+  return <p className="muted small-text" data-testid="looks-not-in-shot">“{ev.name}” is not in this shot ({undated(ev) ? 'it has no date yet' : 'its dates lie outside it'}); it stays chosen for the other pages.</p>;
 }
 
 /** The Looks panel: the looks of the thing chosen, one part at a time (panels/look/); on History and the Timeline the quick ones. */

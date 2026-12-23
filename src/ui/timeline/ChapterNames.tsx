@@ -41,10 +41,12 @@ function rowMenu(ch: Chapter, all: readonly Chapter[]): MenuItem[] {
   return [store.chapter === ch.id ? { label: 'Back to the whole story', testId: 'chapter-whole', run: () => enterChapter(null) } : { label: 'Go into it', testId: 'chapter-enter', run: () => enterChapter(ch.id) }, ...own];
 }
 
+/** (D689) How many more have no date yet. */
+const none = (ch: Chapter): string => (ch.waits ? `${ch.waits.toLocaleString('en')} with no date yet` : '');
 const events = (n: number): string => `${n.toLocaleString('en')} ${n === 1 ? 'event' : 'events'}`;
 /** What stands under a chapter's name: how much of it there is, or how much of it is in the years in view. */
 function under(ch: Chapter, r: Row): string {
-  if (!ch.total) return 'No events yet';
+  if (!ch.total) return none(ch) || 'No events yet';
   const parts = ch.open === false ? ` in ${ch.parts} ${ch.parts === 1 ? 'chapter' : 'chapters'}` : '';
   if (ch.events.length && r.inView < ch.events.length) return `${r.inView ? r.inView : 'none'} of its ${events(ch.events.length)}${parts} in view`;
   return `${events(ch.total)}${parts} · ${sayYears(fromApproxYear(ch.from + 1e-6), fromApproxYear(ch.to), calendarNow())}${ch.theme ? ' · a theme' : ''}`;
@@ -73,7 +75,7 @@ export const ChapterNames = memo(function ChapterNames({ laid, chapters, scroll,
         return (
           <div key={r.id} {...asRow} onKeyDown={key} className={`tl-name${line ? ' line' : ''}${chosen === ch.id ? ' sel' : ''}${now === ch.id ? ' in' : ''}${ch.theme ? ' theme' : ''}${own ? ' held' : ''}${carry?.far && carry.over?.id === ch.id ? ` drop-${carry.over.where}` : ''}`}
             style={{ top, height: r.h, paddingLeft: 8 + 16 * ch.depth, paddingTop: line ? undefined : Math.max(0, r.line - 11), ...(own ? { transform: `translateY(${carry!.dy}px)` } : {}) }} aria-expanded={!folded} aria-selected={chosen === ch.id} data-chapter={ch.id} data-testid={`track-${ch.name}`} data-looks=""
-            title={`${ch.name}: ${events(ch.total)}${says.length ? `; ${says.join(', ')}` : ''}. A click: its page; a double-click goes into it${ch.id === UNSORTED ? '' : '; drag it to put it in another place'}`}
+            title={`${ch.name}: ${events(ch.total)}${ch.waits ? `, and ${none(ch)}` : ''}${says.length ? `; ${says.join(', ')}` : ''}. A click: its page; a double-click goes into it${ch.id === UNSORTED ? '' : '; drag it to put it in another place'}`}
             onClick={press} onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('.twisty, button')) enterChapter(ch.id); }} onContextMenu={(e) => openMenu(e, rowMenu(ch, chapters), ch.name)}
             onPointerDown={(e) => { carried.current = false; if (e.button !== 0 || planning() || ch.id === UNSORTED || (e.target as HTMLElement).closest('.twisty, button')) return; e.currentTarget.setPointerCapture(e.pointerId); setCarry({ id: ch.id, y0: e.clientY, far: false, over: null, dy: 0 }); }}
             onPointerMove={(e) => { if (carry?.id !== ch.id) return; const dy = e.clientY - carry.y0, far_ = carry.far || Math.abs(dy) > 4; if (far_) setCarry({ ...carry, dy, far: true, over: overAt(e, ch.id) }); }}

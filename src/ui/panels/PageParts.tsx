@@ -13,7 +13,7 @@ import { chapterSettings, type ChapterSettings } from '../../domain/chapters.ts'
 import { cameraAt, dateAt, timeAt, type ShotSettings } from '../../presentation/sequence.ts';
 import { calendarOfSpace } from '../../world-model/world-settings.ts';
 import { openShot, settingsOf, shotMenu, shotsInOrder } from '../shot-actions.ts';
-import type { EventRow } from '../../world-model/schema.ts';
+import { hasDate, type EventRow } from '../../world-model/schema.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { chapterMenu } from '../chapter-acts.ts';
 import { chapterNow } from '../chapter.ts';
@@ -194,13 +194,13 @@ export function EventsByChapter({ events, id }: { events: readonly EventRow[]; /
   return (
     <div className="page-list" data-testid="events-by-chapter">
       {groups.map((g) => {
-        const key = g.chapter ?? '', row = g.chapter ? w.get('event_group', g.chapter) : null, open = (few || g.chapter === here) !== turned.has(key), span = [eventDates(g.events[0]).start, eventDates(g.events[g.events.length - 1]).start] as const;
+        const key = g.chapter ?? '', row = g.chapter ? w.get('event_group', g.chapter) : null, open = (few || g.chapter === here) !== turned.has(key), dated = g.events.filter(hasDate), years = dated.length ? sayYears(eventDates(dated[0]).start, eventDates(dated[dated.length - 1]).start, calendarNow()) : '';
         return (
           <div key={key}>
             <div {...asRow} data-looks="" className="row one-line page-line page-chapter" aria-expanded={open} onClick={() => { const n = new Set(turned); if (!n.delete(key)) n.add(key); setTurned(n); }} onContextMenu={(e) => { if (row) openMenu(e, chapterMenu(row.id), row.name); }}
               title={row ? `${g.events.length} ${g.events.length === 1 ? 'event' : 'events'} in “${row.name}”` : 'In no chapter'} data-testid={`page-chapter-${row?.name ?? 'Unsorted'}`}>
               <span className="twisty" aria-hidden="true"><Fold open={open} /></span><span className="swatch round" style={{ background: row?.color ?? 'transparent' }} /><span className="cut">{row?.name ?? 'Unsorted'}</span>
-              <span className="muted page-words">{sayYears(span[0], span[1], calendarNow())}</span><span className="row-end">{g.events.length}</span>
+              <span className="muted page-words">{years}</span><span className="row-end">{g.events.length}</span>
             </div>
             {open && g.events.map((e) => <EventLine key={e.id} e={e} inside end={amount(e)} />)}
           </div>

@@ -1,6 +1,6 @@
 // Planned events in time (D662, D669): the moment a place on the timeline stands for, no finer than the zoom shows it; how
 // a moment and a stretch are said; an event at another time. Years are counted as the timeline counts them (toApproxYear).
-import { DEEP_BEFORE_YEAR, PRESENT_YEAR, add, compare, floorTo, fromApproxYear, gregorian, instant, stepDate, toApproxYear, type Calendar, type Instant } from '../core-time/index.ts';
+import { DEEP_BEFORE_YEAR, PRESENT_YEAR, add, compare, floorTo, fromApproxYear, gregorian, instant, isNoDate, stepDate, toApproxYear, type Calendar, type Instant } from '../core-time/index.ts';
 import type { PlanEvent } from './plan.ts';
 
 /** What can be told apart on the timeline: a number of years, or one of the finer parts of a date. */
@@ -52,11 +52,13 @@ export function meantAs(t: Instant, cal: Calendar = gregorian): 'year' | 'month'
 }
 /** A moment in words, no finer than it is. */
 export function sayMoment(t: Instant, cal: Calendar = gregorian): string {
+  if (isNoDate(t)) return cal.format(t);
   const as = meantAs(t, cal);
   return as === 'year' ? cal.yearLabel(cal.toCivil(t).year) : cal.format(t, as);
 }
 /** A moment for a narrow column, no finer than it is: "1253", "Sep 1236", "11 Apr 1241". */
 export function sayShort(t: Instant, cal: Calendar = gregorian): string {
+  if (isNoDate(t)) return cal.format(t);
   const as = meantAs(t, cal), c = cal.toCivil(t), year = cal.yearLabel(c.year);
   return as === 'year' ? year : `${as === 'month' ? '' : `${c.day} `}${cal.monthName(c.year, c.month, true)} ${year}`;
 }

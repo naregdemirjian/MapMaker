@@ -27,7 +27,7 @@ import { PROJECTIONS, makeView, lonLatToScreen, type ProjectionName, type Camera
 import { DateField, NumberField, fmt } from '../inputs.tsx';
 import { currentShot, frameRect } from './MapView.tsx';
 import { TransitionLookControls } from './TransitionLook.tsx';
-import { isBaseEvent, MAIN_BRANCH } from '../../world-model/schema.ts';
+import { isBaseEvent, MAIN_BRANCH, undated } from '../../world-model/schema.ts';
 import { branchTree, branchName } from '../../temporal-engine/branches.ts';
 import { audioPlayer, audioPeaks, drawWaveform } from '../audio-track.ts';
 import { ShotKeys } from './ShotKeys.tsx';
@@ -189,7 +189,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
     update({ time: keys });
   };
   // (present-19) An event's dates for the shot, chosen from a list (this page has no list of events to choose from).
-  const events = w.all('event').filter((e) => !isBaseEvent(e.id)).sort((a, b) => a.start_day - b.start_day || (a.start_ms ?? 0) - (b.start_ms ?? 0));
+  const events = w.all('event').filter((e) => !isBaseEvent(e.id) && !undated(e)).sort((a, b) => a.start_day - b.start_day || (a.start_ms ?? 0) - (b.start_ms ?? 0));
   const useEventDates = (id: string) => {
     const ev = w.get('event', id);
     if (!ev) return;

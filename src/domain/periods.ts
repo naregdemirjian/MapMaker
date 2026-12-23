@@ -4,7 +4,7 @@
 // alike. Kept with the project, one row of the `meta` table for each ("period:<id>"), and one for the rows ("period-rows").
 import { compare, fromJSONValue, fromStore, isFiniteInstant, toJSONValue, type Calendar, type CalendarDef, type Instant } from '../core-time/index.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
-import type { EventRow } from '../world-model/schema.ts';
+import { hasDate, type EventRow } from '../world-model/schema.ts';
 import { newId, type Tx, type World } from '../world-model/world.ts';
 import { chapterNode, chapterWithin } from './chapters.ts';
 import { run, type CommandResult } from './commands.ts';
@@ -67,10 +67,10 @@ function read(text: string): Kept | null {
 }
 const text = ({ id: _, start, end, on, notes, ...p }: Period): string => JSON.stringify({ ...p, start: toJSONValue(start), end: toJSONValue(end), ...(on.length ? { on } : {}), ...(notes ? { notes } : {}) });
 
-const dated = (w: World, id: string | undefined): EventRow | undefined => { const e = id ? w.get('event', id) : undefined; return e && Number.isFinite(e.start_day) && Math.abs(e.start_day) < 1e12 ? e : undefined; };
+const dated = (w: World, id: string | undefined): EventRow | undefined => { const e = id ? w.get('event', id) : undefined; return e && hasDate(e) ? e : undefined; };
 /** From when to when a period is that begins and ends with these events, or at these dates. */
 export function periodDates(w: World, p: Pick<Period, 'from' | 'to' | 'start' | 'end'>): { start: Instant; end: Instant } {
-  const a = dated(w, p.from), b = dated(w, p.to), start = a ? fromStore(a.start_day, a.start_ms) : p.start, end = b ? (b.end_day !== null && Math.abs(b.end_day) < 1e12 ? fromStore(b.end_day, b.end_ms ?? 0) : fromStore(b.start_day, b.start_ms)) : p.end;
+  const a = dated(w, p.from), b = dated(w, p.to), start = a ? fromStore(a.start_day, a.start_ms) : p.start, end = b ? (b.end_day !== null && hasDate({ start_day: b.end_day }) ? fromStore(b.end_day, b.end_ms ?? 0) : fromStore(b.start_day, b.start_ms)) : p.end;
   return compare(start, end) <= 0 ? { start, end } : { start: end, end: start };
 }
 const inOrder = (a: Period, b: Period): number => compare(a.start, b.start) || compare(b.end, a.end) || a.made - b.made || a.id.localeCompare(b.id);

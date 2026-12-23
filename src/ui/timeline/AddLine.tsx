@@ -2,7 +2,7 @@
 // was taken to mean stands beside it as it is typed, with the chapter it goes into, to be changed there. An empty project
 // opens with the same line as its one box, the other ways to begin under it. Several lines pasted are several events.
 import { memo, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type RefObject } from 'react';
-import { stepDate } from '../../core-time/index.ts';
+import { isNoDate, stepDate } from '../../core-time/index.ts';
 import { readEventLine } from '../../domain/event-line.ts';
 import { whenSays } from '../../domain/event-when.ts';
 import { calendarNow } from '../calendar-now.ts';
@@ -13,7 +13,7 @@ import { readEventList } from '../event-list.ts';
 import { holderOf } from '../keys.ts';
 import { useSides } from '../plan/turn.ts';
 import { store, useStore } from '../store.ts';
-import { addEvent, addLines, around, dayViewed, intoItems, intoNow, intoOf, intoSays, saidIfHidden, usualEnd, type Into } from './adding.ts';
+import { addEvent, addLines, around, dayViewed, intoItems, intoNow, intoOf, intoSays, noneItems, noneMeant, saidIfHidden, whenOf, type Into } from './adding.ts';
 
 /** What stands in the line, and the chapter chosen for it: kept while another page is looked at. `ready`: the cursor goes into the next line drawn (the first event made, its box gives way to the line under the rows). */
 const kept: { project: string; text: string; into: Into | undefined; ready: boolean } = { project: '', text: '', into: undefined, ready: false };
@@ -25,6 +25,16 @@ export function IntoChip({ into, take, back }: { into: Into; take: (to: Into) =>
     <button className="small tl-into" aria-haspopup="menu" title={made ? `Goes into “${name}”, a new chapter made with it. Click: another` : `Goes into ${into ? `“${name}”` : 'no chapter'}. Click: another`} data-testid="add-into"
       onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); store.set({ menu: { x: r.left, y: r.bottom + 2, title: undefined, items: intoItems(into, (to) => { take(to); setTimeout(() => back?.current?.focus(), 0); }) } }); }}>
       {colour ? <span className="swatch round" style={{ background: colour }} /> : <Icon name="plus" size={12} />}<span className="tl-into-word">{name}</span>{made && <span className="muted">new</span>}<Icon name="down" size={12} />
+    </button>
+  );
+}
+
+/** (D689) The date of a line that says none: the date viewed, or none yet. A click: which of the two it means. */
+function WhenChip({ says, back }: { says: string; back: RefObject<HTMLInputElement | null> }) {
+  return (
+    <button className="small tl-into" aria-haspopup="menu" title="No date is written. Click: whether it is on the date viewed, or has none yet" data-testid="add-when"
+      onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); store.set({ menu: { x: r.left, y: r.bottom + 2, title: undefined, items: noneItems(() => { setTimeout(() => back.current?.focus(), 0); }) } }); }}>
+      <span className="tl-into-word">{says}</span><Icon name="down" size={12} />
     </button>
   );
 }
@@ -51,13 +61,13 @@ function Line({ big, added, placeholder }: { big?: boolean; added: (ids: string[
     if (kept.ready || (big && !away && !store.dialog && !store.ask && !writing)) box.current?.focus();
     kept.ready = false;
   }, [away]);
-  const start = line?.when?.start ?? dayViewed(), end = line?.when?.end ?? usualEnd(start);
+  const { start, end, precision } = whenOf(line, noneMeant()), waits = isNoDate(start);
   const add = () => {
     if (!line) return;
     if (!line.name) { store.toast('Write its name too, as in “The war begins, 1 June 2030”.', 'refusal'); return; }
     if (line.when?.backwards) { store.toast('It would end before it starts.', 'refusal'); return; }
     kept.ready = !!big;
-    const id = addEvent({ name: line.name, start, end, precision: line.when?.precision, into });
+    const id = addEvent({ name: line.name, start, end, precision, into });
     if (!id) { kept.ready = false; return; }
     setText('');
     // (Written "in The war", the next ones go there too, until another is said: the chip shows it.)
@@ -83,7 +93,7 @@ function Line({ big, added, placeholder }: { big?: boolean; added: (ids: string[
     if (ids) added(ids); else kept.ready = false;
   };
   const says = <span className="tl-said" data-testid="add-said">
-    {line && <>{line.name ? <b>{line.name}</b> : <span className="muted">its name?</span>}<span className={line.when ? '' : 'muted'} title={line.when ? undefined : 'No date written: the date viewed'}>{whenSays(start, end, cal, line.when?.precision)}</span></>}
+    {line && <>{line.name ? <b>{line.name}</b> : <span className="muted">its name?</span>}{line.when || line.none ? <span className={waits ? 'muted' : ''}>{waits ? 'no date yet' : whenSays(start, end, cal, precision)}</span> : <WhenChip says={waits ? 'no date yet' : whenSays(start, end, cal, precision)} back={box} />}</>}
     {(line || on || big) && <IntoChip into={into} take={setInto} back={box} />}
     {line && <span className="muted tl-said-key">Enter adds it</span>}
   </span>;

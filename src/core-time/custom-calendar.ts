@@ -6,7 +6,7 @@
 // are written counted back from its first era ("12 BF") unless the calendar has a year zero. Leap years follow
 // a rule like the Gregorian one (every n years, except every m, but every k), counted from an offset. Exact over
 // the whole range of instants: a whole cycle of leap years is counted at once.
-import { type Instant, MS_PER_DAY, instant, isFiniteInstant } from './instant.ts';
+import { type Instant, MS_PER_DAY, instant, isFiniteInstant, isNoDate } from './instant.ts';
 import { type Calendar, type CivilDate, type Precision, daysFromCivil } from './calendar.ts';
 
 export interface CalendarMonth { name: string; short?: string; days: number; leapDays?: number }
@@ -233,6 +233,7 @@ class DefinedCalendar implements Calendar {
   format(t: Instant, precision: Precision = 'minute'): string {
     if (t.day === -Infinity) return 'the beginning of time';
     if (t.day === Infinity) return 'the end of time';
+    if (isNoDate(t)) return 'no date yet';
     const c = this.toCivil(t);
     const y = this.yearLabel(c.year), mn = this.monthName(c.year, c.month);
     switch (precision) {

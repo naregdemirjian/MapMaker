@@ -1,8 +1,10 @@
 // What a hand on the timeline does to the events once it lets go (D209, D245, D576, D685): moved in time with those chosen
 // with them and, if wished, those after them; made longer or shorter; stretched together; put into another chapter. Each
 // of it exactly, by whole amounts of time, and as one step to undo.
-import { compare, fromStore, type Instant } from '../../core-time/index.ts';
+import { compare, fromStore, NO_DATE, type Instant } from '../../core-time/index.ts';
 import * as cmd from '../../domain/commands.ts';
+import { defaultEnd } from '../../domain/event-types.ts';
+import { undated } from '../../world-model/schema.ts';
 import { eventsHere } from '../events-here.ts';
 import { eventFilterSet } from '../chapter.ts';
 import { store } from '../store.ts';
@@ -54,13 +56,30 @@ export function intoChapter(ids: readonly string[], from: string, to: string): v
   store.endGesture(false, `${ids.length} events to ${into ? `"${w.get('event_group', into)?.name ?? 'the chapter'}"` : 'no chapter'}`);
 }
 
+/** (D689) An event with no date yet given one: where nothing says how long it lasts, as long as its kind usually does. The date goes there with it. */
+export function giveDate(id: string, start: Instant, end?: Instant | null, precision?: cmd.EventInput['precision']): boolean {
+  const e = store.world!.get('event', id);
+  if (!e || !store.did((w) => cmd.updateEvent(w, id, { start, end: end ?? defaultEnd(w, e.type_id, start), ...(precision ? { precision } : {}) }))) return false;
+  store.setTime(start);
+  return true;
+}
+
+/** The dates of events taken away, in one step: they keep their places in the List. */
+export function takeDates(ids: readonly string[]): void {
+  const w = store.world!, one = ids.length === 1;
+  if (!one) store.beginGesture();
+  for (const id of ids) store.execute((wd) => cmd.updateEvent(wd, id, { start: NO_DATE }));
+  if (!one) store.endGesture(false, `Take the dates of ${ids.length} events away`);
+  if (ids.every((id) => undated(w.get('event', id)!))) store.toast(`${one ? `“${w.get('event', ids[0])!.name}” has` : `${ids.length} events have`} no date now.`, 'info', { label: 'Undo', run: () => store.undo() });
+}
+
 /** An event chosen alone, the date at its start. */
 export function chooseEvent(id: string): void {
   const e = store.world!.get('event', id);
   if (e) store.set({ selection: { kind: 'event', id }, multi: null, time: fromStore(e.start_day, e.start_ms) });
 }
 /** (D686) The rows of the Timeline page, while they are drawn: an event's boxes opened over it. False: it has no place there. */
-let boxesOver: ((id: string) => boolean) | null = null;
+let boxesOver: ((id: string, date?: boolean) => boolean) | null = null;
 export const opensBoxes = (f: typeof boxesOver): void => { boxesOver = f; };
 /** An event's name ready for typing (F2, Rename): where it stands on the timeline, else at the top of its page. */
 export function renameEvent(id: string): void {
@@ -68,6 +87,13 @@ export function renameEvent(id: string): void {
   if (store.pageNow() === 'timeline' && boxesOver?.(id)) return;
   store.openPanel('properties');
   store.set({ focusName: store.focusName + 1 });
+}
+/** (D689) An event's date ready for typing: in its line of the List; else on its page. */
+export function askDate(id: string): void {
+  store.set({ selection: { kind: 'event', id }, multi: null });
+  if (store.pageNow() === 'timeline' && store.timelineAs === 'list' && boxesOver?.(id, true)) return;
+  store.openPanel('properties');
+  store.set({ focusDate: store.focusDate + 1 });
 }
 /** A chapter chosen: its page. */
 export const chooseChapter = (id: string): void => { if (id !== cmd.UNGROUPED) store.set({ selection: { kind: 'chapter', id }, multi: null, designAll: null }); };

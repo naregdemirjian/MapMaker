@@ -13,7 +13,7 @@ import type { EventRow } from '../../world-model/schema.ts';
 import { FillSwatch } from '../components/CountryFill.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { calendarNow } from '../calendar-now.ts';
-import { eventsHere } from '../events-here.ts';
+import { allHere } from '../events-here.ts';
 import { canBeInView } from '../in-view.ts';
 import { useEscapeCloses } from '../keys.ts';
 import type { LandLedger } from '../../domain/land-ledger.ts';
@@ -29,7 +29,7 @@ interface Item { key: string; label: string; mark?: ReactNode; end?: string; on?
 const MOST = 200;
 
 /** A small list under a button: with a box to type in, where it may be long. */
-function PickList({ items, find, pick, close, testId }: { items: Item[]; find?: string; pick: (key: string) => void; close: () => void; testId: string }) {
+export function PickList({ items, find, pick, close, testId }: { items: Item[]; find?: string; pick: (key: string) => void; close: () => void; testId: string }) {
   const [words, setWords] = useState(''), [at, setAt] = useState(-1), list = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null);
   const want = fold(words.trim()), all = want ? items.filter((x) => !x.heading && fold(x.label).includes(want)).sort((a, b) => Number(!fold(a.label).startsWith(want)) - Number(!fold(b.label).startsWith(want))) : items, shown = all.slice(0, MOST);
   const lines = shown.flatMap((x, i) => (x.heading ? [] : [i])), hand = want && at < 0 ? lines[0] ?? -1 : at;
@@ -115,7 +115,7 @@ function Under({ part, ask, set, shut, toNear, land, answers }: { part: Part | '
         };
       }
       case 'chapter': {
-        const n = chapterCounts(w, eventsHere()), tree = chapterTree(w);
+        const n = chapterCounts(w, allHere()), tree = chapterTree(w);
         return { find: tree.length > 9 ? 'Which chapter?' : undefined, items: [...tree.map((c): Item => ({ key: c.id, label: c.row.name, mark: dot(c.row.color), end: String(n.get(c.id) ?? 0), on: ask.chapter === c.id, inside: c.depth })), { key: UNSORTED, label: 'In no chapter', mark: dot('transparent'), end: String(n.get(UNSORTED) ?? 0), on: ask.chapter === UNSORTED }], pick: (k) => set({ chapter: ask.chapter === k ? undefined : k }) };
       }
       case 'who': {

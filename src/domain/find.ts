@@ -30,7 +30,7 @@ export const KIND_WORDS: Record<FindKind, { one: string; many: string }> = {
 };
 
 /** What the app finds loose (see loose.ts). */
-export type LooseKind = 'land' | 'noland' | 'nochapter' | 'noplace' | 'colour';
+export type LooseKind = 'nodate' | 'land' | 'noland' | 'nochapter' | 'noplace' | 'colour';
 /** How far a thing is said to be; `undrawn`: an event still to draw; `unsaid`: nothing is said of it. */
 export type AskedStatus = Status | 'undrawn' | 'unsaid';
 /** Last changed: today, in the last 7 or 30 days, or longer ago than that. */
@@ -365,6 +365,7 @@ export function askSays(ask: Ask, w: World, typeName: (id: string) => string): s
 export const STATUS_ASKED: Record<AskedStatus, string> = { undrawn: 'Still to draw', check: 'To check', draft: 'Drafts', done: 'Done', none: 'Nothing to draw', unsaid: 'Nothing said' };
 export const CHANGE_ASKED: Record<AskedChange, string> = { day: 'Changed today', week: 'Changed this week', month: 'Changed this month', longer: 'Not changed for a month' };
 export const LOOSE_WORDS: Record<LooseKind, { name: string; says: string }> = {
+  nodate: { name: 'No date yet', says: 'Events written down that have no date yet' },
   land: { name: 'May still need land', says: 'Events with nothing drawn yet that, by their names and types, look as if they change the map' },
   noland: { name: 'Perhaps nothing to draw', says: 'Events with nothing drawn that look as if there is nothing to draw: deaths, journeys, meetings' },
   nochapter: { name: 'In no chapter', says: 'Events that are in none of the chapters' },

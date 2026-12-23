@@ -1,7 +1,7 @@
 // Calendars translate instants to and from human dates. The Gregorian calendar comes first
 // (proleptic, astronomical year numbering internally: year 0 = 1 BCE). Fictional calendars
 // (custom-calendar.ts, D149) implement the same Calendar interface; the stored instants never change.
-import { type Instant, MS_PER_DAY, instant, isFiniteInstant, add } from './instant.ts';
+import { type Instant, MS_PER_DAY, instant, isFiniteInstant, isNoDate, add } from './instant.ts';
 
 export type Precision = 'exact' | 'millisecond' | 'second' | 'minute' | 'hour' | 'day' | 'month' | 'year' | 'decade' | 'century' | 'millennium' | 'circa';
 
@@ -139,6 +139,7 @@ export const gregorian: Calendar = {
   format(t, precision = 'minute') {
     if (t.day === -Infinity) return 'the beginning of time';
     if (t.day === Infinity) return 'the end of time';
+    if (isNoDate(t)) return 'no date yet';
     const c = this.toCivil(t);
     const y = formatYear(c.year);
     // (Deep time, D134: no days or months, only how long ago.)

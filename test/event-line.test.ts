@@ -111,3 +111,11 @@ test('a long text is read at once', () => {
   for (let i = 0; i < 5; i++) readEventLine(`${long}${i}`, { cal: gregorian, near, chapters });
   assert.ok((performance.now() - from) / 5 < 60, `${((performance.now() - from) / 5).toFixed(0)} ms`);
 });
+
+test('one that says it has no date yet (D689)', () => {
+  const none = (line: string) => { const r = readEventLine(line, { cal: gregorian, near, chapters }); return [r.name, r.none ? 'none' : '', r.chapter ? `${r.chapter.id ? '' : '+'}${r.chapter.name}` : ''].join('|'); };
+  for (const line of ['The king dies, no date', 'The king dies, no date yet', 'The king dies; undated', 'The king dies (no date)', 'The king dies – no date yet', 'The king dies, date unknown', 'The king dies, date to set']) assert.equal(none(line), 'The king dies|none|', line);
+  assert.equal(none('The king dies, no date, in The war'), 'The king dies|none|The war');
+  assert.equal(none('The king dies, no date in Aldmark'), 'The king dies|none|+Aldmark');
+  assert.equal(none('The undated letters'), 'The undated letters||'); assert.equal(none('There is no date yet'), 'There is no date yet||'); assert.equal(none('no date'), 'no date||');
+});
