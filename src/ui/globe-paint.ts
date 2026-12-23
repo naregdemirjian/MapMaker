@@ -65,7 +65,7 @@ export function specOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'
   const now = asItIsNow(def), air = now === def ? d.air : derive(now).air;
   return {
     name: def.name || space.name, R, tiltDeg: def.body.tiltDeg, dayHours: def.body.dayHours, yearDays: d.yearDays, au: def.orbit.semiMajorAu,
-    locked: d.tidallyLocked, pressureBar: now.atmosphere.pressureBar, gravityEarth: d.gravityEarth, scaleHeightKm: air.scaleHeightKm,
+    locked: d.tidallyLocked, pressureBar: now.atmosphere.pressureBar, gravityEarth: d.gravityEarth, scaleHeightKm: air.scaleHeightKm, o2Bar: now.atmosphere.pressureBar * now.atmosphere.o2,
     star: { lightSun: main.luminositySun, teffK: main.teffK, S: d.insolationEarth, seed: def.seed, massSun: main.massSun },
   };
 }

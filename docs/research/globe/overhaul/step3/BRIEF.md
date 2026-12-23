@@ -21,7 +21,7 @@ made and everything like that", "appearance is #1 priority", and never under 60 
 | `photos-clouds.jpg`, `photos-air.jpg` | NASA's photographs to judge by |
 | `weather-trial.jpg` | the trial's made-up weather over the real Earth, beside the app's Earth and NASA's |
 | `cover-maps.jpg` | how much cloud where: measured, by the rule, and as the app's climate assumes today |
-| `trial-ozone.jpg` | five own planets as they are, and with ozone by their oxygen (section 5) |
+| `trial-ozone.jpg` | five own planets before, and with ozone by their oxygen (in the app since, D1018) |
 
 **What the trial says**: with clouds from its own climate an own planet in "Photo" is clearly richer than in both of
 today's looks, through the Earth's cloud drawing as it is. So the yardstick can be reached by the clouds alone; the rest
@@ -77,12 +77,11 @@ the cover asked for is the cover drawn (65.2 % asked, 65.2 drawn).
 
 ## 5. The air, and what is wrong with it today
 
-Found while photographing; causes tried or read in the code. (Two were plain faults and are mended: a dry world's air was
-six times too deep and violet, D1017; bare rock was olive, D1015.)
+Found while photographing; causes tried or read in the code. (Three are mended: a dry world's air was six times too deep and
+violet, D1017; bare rock was olive, D1015; every own planet had the Earth's ozone, a violet rim, D1018.)
 
 | Seen | Cause | Mend |
 |---|---|---|
-| Every own planet has the Earth's ozone, and more the deeper its air (0.5 to 1.9 times, by the kinds): a violet rim and tinge | none is said for them (`inventedAir`), and the layer is widened with the air, not thinned | **ready, not in the app: `kit/clouds/ozone.diff`** (tested): by their oxygen. The Mars-like world loses its violet rim, the hothouse a tinge; the others hardly change |
 | A world with Mars's air has clear air; real Mars is dusty tan | its dust follows its pressure (almost none) | dust where it is dry and windy, as the app's real Mars has (dust 2.2, reddish); measured on Mars: an optical depth of 0.15 in the clear half of its year, to 0.4 in the dusty half, over 1 in a storm ([Mars's dust](https://link.springer.com/10.1007/s11214-024-01092-z)) |
 | A quick gas giant is mauve in "Photo", brown on its map (control room) | the Earth's air over it (tried without: golden), and the soils' colour rule on its bands: a quick planet has no settings of its own (`specOf`) | by its kind: a giant's air as the app's Jupiter, its bands' own hue (`bareGround`) |
 | Another gas changes nothing | only pressure and gravity are read | below |
@@ -98,10 +97,6 @@ my own estimate from measured refractive indices, to be checked against
 blue**: a gas changes how much, not the hue. Other colours come from dust, from a thick layer (white, then tan), from the
 star's colour, and from methane's orange haze where there is much of it and no oxygen (methane a tenth of the carbon
 dioxide or more: [Arney and others](https://arxiv.org/pdf/1610.04515)).
-
-**Ozone by oxygen** ([Cooke and others](https://arxiv.org/pdf/2102.11675), a global model): 279 units at the Earth's oxygen,
-169 at a tenth, 136 at a twentieth, 66 at a hundredth, 18 at a thousandth; none without oxygen. Taken by the oxygen's
-pressure and whatever the star: a guess.
 
 ## 6. How to draw it, and what it costs
 

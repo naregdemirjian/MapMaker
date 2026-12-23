@@ -63,7 +63,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 23 December 2026: **step 3 is prepared, not built**: `docs/research/globe/overhaul/step3/BRIEF.md` (pictures before, real
   photographs, the rule for how much cloud where, a trial on own planets outside the app, its cost, what is wrong with the
   air today). In the app from it: two plain faults mended: the air of a planet whose seas boiled away was six times too
-  deep, and violet (D1017); bare rock under thin air was olive (D1015, further).
+  deep, and violet (D1017); bare rock under thin air was olive (D1015, further). And an own planet's ozone goes by its
+  oxygen: no violet rim round a Mars-like world (D1018).
 
 ## What the user asked for
 

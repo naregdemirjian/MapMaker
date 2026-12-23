@@ -3,6 +3,22 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1018. An own planet's ozone by its oxygen: no violet rim without it (23 December 2026)
+
+**Why.** Every own planet had the Earth's ozone, and the more the deeper its air: a violet rim round a Mars-like world, a
+violet tinge on the hothouse. Air by its makeup is step 3's; this part was ready, and the control room asked for it now.
+
+**What** (`ozoneOver`, `inventedAir`, `worlds.ts`; tested). As much ozone as the oxygen above the ground makes, by a global
+model of the Earth's air with less of it (G. J. Cooke and others, 2022, https://arxiv.org/pdf/2102.11675): 279 units at the Earth's
+oxygen, 169 at a tenth, 66 at a hundredth, 18 at a thousandth. The layer is still as deep as the air, but thinner for it. Of the
+Earth's amount: the Mars-like world and the hothouse 0 (1.4 and 1.9 before), the scorched 1.0 (1.4), a super-Earth 1.0 (0.5),
+an Earth-like 1.0 (1.06). The Earth and the real planets: as before.
+
+**A guess**: that it goes by the oxygen's pressure, and the same under any star (a red dwarf's light makes it otherwise).
+
+**Checked** in the app: `docs/research/globe/overhaul/step3/trial-ozone.jpg` (before, and with it). The Mars-like world is clearly
+better; the hothouse stays a white ball (its cream deck is step 3's); the others hardly change.
+
 ### D1017. A planet whose seas boiled away has air as deep as it is, not six times too deep (23 December 2026)
 
 **Why.** Found while photographing for step 3: the Studio's scorched world, and an Earth-like planet a tenth nearer to its
@@ -28,8 +44,7 @@ rule (in "Photo" before), and its model is not asked for a glow it has not.
 **Checked** in the app, before and now: `docs/research/globe/overhaul/mends/D1017-air.jpg`; a planet by a giant star the same;
 six kinds opened, each as the rule says.
 
-**Not here**: ozone by a planet's oxygen is air by its makeup, step 3's: ready and tested in `kit/clouds/ozone.diff`, not in the
-app. Map Studio's `ownRock` and `tintsMeanwhile` read the same first balance, and take such a dry world of 0 degrees for rock
+**Not here**: ozone by a planet's oxygen (D1018). Map Studio's `ownRock` and `tintsMeanwhile` read the same first balance, and take such a dry world of 0 degrees for rock
 baked dry: told to the control room.
 
 ### D1016. While History plays, borders move on the globe as on the flat map (22 December 2026)
