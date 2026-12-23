@@ -1095,8 +1095,10 @@ label.indent { margin-left: 24px; }
 .row-inline select { flex: 1; min-width: 0; }
 .type-table { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; max-height: 52vh; overflow-y: auto; }
 .modal.types { width: min(940px, 96vw); max-width: 96vw; }
-.type-row { display: grid; grid-template-columns: 52px minmax(100px, 1fr) minmax(150px, 1.4fr) 150px 44px 118px; gap: 8px; align-items: center; }
-.type-row.head { font-weight: 600; font-size: 11px; color: var(--muted, var(--muted)); }
+.type-row { display: grid; grid-template-columns: 52px minmax(100px, 1fr) minmax(150px, 1.4fr) 162px 44px 118px; gap: 8px; align-items: center; }
+.type-table:not(.compact) .type-row > label { margin: 0; }
+.type-table:not(.compact) .type-row > label > select { margin: 0; vertical-align: top; }
+.type-row.head { font-weight: 600; font-size: 11px; color: var(--muted); }
 /* The Timeline studio's own panels (D241): narrow, so each type and branch takes two lines. */
 .type-table.compact { max-height: none; overflow: visible; }
 .type-table.compact .type-row { grid-template-columns: 38px minmax(0, 1fr) auto; grid-template-areas: "color name count" "spread spread spread" "length length length" "actions actions actions"; padding: 4px 0; border-bottom: 1px solid var(--line); }
@@ -1192,7 +1194,7 @@ label.indent { margin-left: 24px; }
 .type-length { display: flex; gap: 4px; }
 .type-spread, .type-lasts { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .type-table.compact .type-lasts { flex-direction: row; align-items: center; gap: 8px; }
-.type-length input { width: 66px; }
+.type-length input { width: 78px; }
 .type-length select { flex: 1; min-width: 0; }
 .type-actions { align-items: center; } .type-actions > button { margin: 0; vertical-align: middle; } /* (dialogs-156, D556) Copy and Delete on one line */
 .type-actions { display: flex; gap: 4px; }

@@ -682,7 +682,7 @@ function LastsField({ start, end, onEnd }: { start: Instant; end: Instant | null
     setUnit(u); setMade({ n, unit: u }); onEnd(endAfter(start, { n, unit: u }));
   };
   return (
-    <label className="lasts-field">Or lasts
+    <label className="lasts-field">Lasts
       <span className="row-inline">
         <input type="number" min={1} className={now?.about && text === null ? 'about' : undefined} value={text ?? (now ? String(now.n) : '')} placeholder="—" title={now?.about ? 'About so long' : undefined}
           onChange={(e) => { if ((e.nativeEvent as InputEvent).inputType) setText(e.target.value); else apply(e.target.value); }} onBlur={() => { if (text !== null) apply(text); }}
