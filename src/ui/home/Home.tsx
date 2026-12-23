@@ -114,7 +114,7 @@ function Left() {
   const s = useStore(), w = s.world!, now = viewNow();
   if (!now) return null;
   const into = recordingNow(), first = s.leftOff?.at === 0, chosen = s.selection && s.selection.kind !== 'change' ? nameOfThing(s.selection as Selection) : '', shot = now.shot ? w.get('sequence', now.shot)?.name : '';
-  const room = s.onStarMap && s.mode === 'world' ? { stars: 'Stars', territory: 'Territory', style: 'Looks' }[s.starMode] : now.page === 'export' ? PAGES.find((p) => p.id === 'export')!.name : STUDIOS.find((x) => x.id === studioOf(now.page as Page))!.name, chapter = chapterNow();
+  const room = s.onStarMap && s.mode === 'world' ? { stars: 'Stars', territory: 'Territory', style: 'Looks' }[s.starMode] : now.page === 'charts' || now.page === 'export' ? PAGES.find((p) => p.id === now.page)!.name : STUDIOS.find((x) => x.id === studioOf(now.page as Page))!.name, chapter = chapterNow();
   return (
     <section className="home-left" data-testid="home-left">
       <button className="small-map home-left-map" onClick={goOn} title="Back to work there" aria-label="Continue where you left off">

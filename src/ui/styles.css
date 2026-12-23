@@ -1772,14 +1772,13 @@ button.dlook-sign.on { border-color: var(--accent); background: var(--sel); }
 .sl-tools .sl-switch.is-on { opacity: 1; border-style: solid; }
 .sl-tip { position: absolute; left: 50px; top: 10px; padding: 4px 8px; border-radius: 6px; background: var(--over); color: var(--text); font-size: 12px; pointer-events: none; z-index: 2; }
 /* (D626) Beside a stop being dragged: the date it would go to, and where; why not, where it cannot. */
-.sl-drop-tip { position: absolute; max-width: 240px; padding: 4px 8px; border-radius: 6px; background: var(--over); color: var(--text); font-size: 12px; pointer-events: none; z-index: 3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sl-drop-tip { position: absolute; max-width: 360px; padding: 4px 8px; border-radius: 6px; background: var(--over); color: var(--text); font-size: 12px; pointer-events: none; z-index: 3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sl-drop-tip.refused { color: var(--danger-text); white-space: normal; }
 .story-design { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.story-design .sd-top { display: flex; gap: 4px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); }
-.story-design .sd-top select { flex: 1; min-width: 0; }
 .story-design .sd-tabs { display: flex; gap: 2px; padding: 4px 8px 0; }
 .story-design .sd-tabs button { flex: 1; border-radius: 6px 6px 0 0; }
 .story-design .sd-body { flex: 1; min-height: 0; overflow: auto; padding: 8px; }
+.sd-kind { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .story-design .sd-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 8px; margin-bottom: 8px; }
 .story-design .sd-theme { padding: 0; border-radius: 6px; overflow: hidden; border: 2px solid transparent; text-align: left; background: none; }
 .story-design .sd-theme.on { border-color: var(--accent); }
@@ -2529,6 +2528,8 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
    to say, each on one. (The room of a picture not drawn yet is there already, so that nothing moves when it comes.) */
 .map-picture { display: block; object-fit: contain; }
 .row-pic { flex: none; width: 80px; height: 45px; border-radius: 3px; background: var(--input-bg); }
+.chart-pic { display: block; overflow: hidden; }
+.chart-pic svg { display: block; width: 100%; height: 100%; }
 .shot-row, .map-row { flex-wrap: nowrap; min-height: 53px; padding: 4px 8px; }
 .row-words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 16px; }
@@ -3050,7 +3051,7 @@ body:has(.modal-back.see-through) .space-find { right: 420px; }
   body:has(.modal-back.see-through:not(.at-left) > .modal.wide) .toasts { right: 666px; }
   body:has(.modal > .in-out) .toasts { right: calc(min(760px, 62vw) + 26px); }
 }
-.dock-area.big-panel .bare-back { top: auto; bottom: 10px; z-index: 45; }
+.dock-area:is(.big-panel, [data-page="charts"]) .bare-back { top: auto; bottom: 10px; z-index: 45; }
 /* (start-49, D553) A card's text one short line; all of it on the card chosen (and on hover, its title). */
 /* (start-70) A kind's note: one line, the rest under More…. */
 .kind-note > p { margin: 4px 0 0; }
@@ -3179,9 +3180,9 @@ input[type=color].unset { opacity: 0.35; }
 .sea-flat .sea-level-table input[type=number] { width: 100%; min-width: 0; box-sizing: border-box; }
 
 /* (D622) At a laptop's size the frame starts ten pixels under the top and the shot's title sits at the top middle: the
-   Shots | Export switch goes to the top left corner there, off the title. */
+   Shots | Charts | Export switch goes to the top left corner there, off the title. */
 @media (max-width: 1500px) { .present-pages { left: 8px; transform: none; } }
-/* (D622) At a laptop's size the right column's tab rows ("Properties, Looks, Story line design"; "All, Camera, Map look,
+/* (D622) At a laptop's size the right column's tab rows ("Properties, Looks, Chart design"; "All, Camera, Map look,
    Text, Sound") fit on one line: a little less room between tabs. */
 @media (max-width: 1500px) {
 }
@@ -3198,6 +3199,9 @@ input[type=color].unset { opacity: 0.35; }
 .story-design .sd-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
 .story-line .sl-section-head { cursor: default; user-select: none; }
 .story-design .sd-section-head { display: flex; gap: 8px; align-items: center; }
+.story-design .sd-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.story-design .sd-ways button { white-space: nowrap; }
+.story-design .sd-section-head > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .story-design .sd-section-head input { flex: 1; min-width: 0; font-weight: 600; }
 /* (D921) The Galaxy Studio's brushes: what it paints, Tint's swatches, the brush's outline over the picture. */
 .gs-paint { width: 100%; margin: 4px 0 4px; }
@@ -3507,23 +3511,45 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-path .ht-span { min-width: 0; height: 24px; padding: 0; border: none; }
 .tl-path .ht-span input { field-sizing: content; width: auto; min-width: 60px; max-width: 200px; flex: 0 1 auto; text-overflow: ellipsis; }
 /* (Less room, `useRoom`: what goes, the least needed first. All of it is in the ☰ then, or has a key.) */
-.tl-head[data-less~="1"] .tl-find { width: 120px; }
-.tl-head[data-less~="1"] .period-here { max-width: 112px; }
-.tl-head[data-less~="2"] :is(.tl-path-facts, .tl-path.deep > .tl-crumb:not(.here), .tl-path.deep > i) { display: none; }
-.tl-head[data-less~="3"] .period-here { display: none; }
-.tl-head[data-less~="3"] .tl-crumb-word { max-width: 120px; }
-.tl-head[data-less~="4"] > :is(.seg, .tl-to-chosen) { display: none; }
-.tl-head[data-less~="5"] .tl-find:placeholder-shown:not(:focus) { width: 0; margin-left: -8px; padding: 0; border: none; opacity: 0; }
-.tl-head[data-less~="5"]:has(.tl-find:focus) > .tl-path { display: none; }
-.tl-head[data-less~="6"] .datebar .date-field { width: 140px; }
-.tl-head[data-less~="6"] .ht-span input { max-width: 100px; }
-.tl-head[data-less~="7"] :is(.tb-play-more, .play-word) { display: none; }
-.tl-head[data-less~="7"] > .tl-path { margin: 0; }
-.tl-head[data-less~="8"] > .tl-new { display: none; }
-.tl-head[data-less~="9"] > .tl-path.deep { min-width: 112px; }
-.tl-head[data-less~="9"] > .tl-only, .tl-head[data-less~="9"]:has(.tl-find:not(:placeholder-shown)) > .tl-path { display: none; }
-.tl-head[data-less~="10"] .datebar > .icon-only { display: none; }
+.tl-head.full[data-less~="1"] .tl-find { width: 120px; }
+.tl-head.full[data-less~="1"] .period-here { max-width: 112px; }
+.tl-head.full[data-less~="2"] :is(.tl-path-facts, .tl-path.deep > .tl-crumb:not(.here), .tl-path.deep > i) { display: none; }
+.tl-head.full[data-less~="3"] .period-here { display: none; }
+.tl-head.full[data-less~="3"] .tl-crumb-word { max-width: 120px; }
+.tl-head.full[data-less~="4"] > :is(.seg, .tl-to-chosen) { display: none; }
+.tl-head.full[data-less~="5"] .tl-find:placeholder-shown:not(:focus) { width: 0; margin-left: -8px; padding: 0; border: none; opacity: 0; }
+.tl-head.full[data-less~="5"]:has(.tl-find:focus) > .tl-path { display: none; }
+.tl-head.full[data-less~="6"] .datebar .date-field { width: 140px; }
+.tl-head.full[data-less~="6"] .ht-span input { max-width: 100px; }
+.tl-head.full[data-less~="7"] :is(.tb-play-more, .play-word) { display: none; }
+.tl-head.full[data-less~="7"] > .tl-path { margin: 0; }
+.tl-head.full[data-less~="8"] > .tl-new { display: none; }
+.tl-head.full[data-less~="9"] > .tl-path.deep { min-width: 112px; }
+.tl-head.full[data-less~="9"] > .tl-only, .tl-head.full[data-less~="9"]:has(.tl-find:not(:placeholder-shown)) > .tl-path { display: none; }
+.tl-head.full[data-less~="10"] .datebar > .icon-only { display: none; }
 .tl-recording-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* (D691) Presentation › Charts: one bar over the chart, the pages' switch in its middle where it stands over a shot; in a
+   smaller window first in it. What goes when there is less room (`useRoom`) is in its ☰, or is no more than a help. */
+.tl-head.chart-head { height: 44px; min-height: 0; flex-wrap: nowrap; gap: 12px; }
+.chart-side { flex: 1 1 0; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chart-side > * { flex: none; }
+.chart-side.end > :first-child { margin-left: auto; }
+.chart-head .present-pages { position: static; transform: none; flex: none; }
+.chart-head .present-pages .studio-page { height: 26px; }
+.chart-which, .chart-save { display: inline-flex; align-items: center; gap: 4px; }
+.chart-which { max-width: 240px; font-weight: 600; }
+.chart-which > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1500px) { .chart-head .present-pages { order: -1; } .chart-side:not(.end) { flex: 0 1 auto; } }
+.chart-head[data-less~="1"] .chart-which { max-width: 160px; }
+.chart-head[data-less~="2"] .period-here { display: none; }
+.chart-head[data-less~="3"] .seg { display: none; }
+.chart-head[data-less~="4"] .tl-find:placeholder-shown:not(:focus) { width: 0; margin-right: -8px; padding: 0; border: none; opacity: 0; }
+.chart-head[data-less~="5"] .datebar .date-field { width: 140px; }
+.chart-head[data-less~="6"] :is(.tb-play-more, .play-word) { display: none; }
+.chart-head[data-less~="7"] .chart-save-more { display: none; }
+.chart-head[data-less~="8"] .datebar > .icon-only { display: none; }
+.chart-head[data-less~="9"] .chart-fit { display: none; }
+.chart-head[data-less~="10"] .datebar { display: none; }
 /* The whole story in one line. */
 .tl-whole { position: relative; height: 100%; }
 .tl-whole-end { position: absolute; left: 8px; bottom: 4px; color: var(--muted); font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; pointer-events: none; }
@@ -3565,7 +3591,7 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-names-none { position: absolute; left: 0; right: 0; top: 0; margin: 0; padding: 12px 24px 0; font-size: 12px; line-height: 20px; }
 /* (D688) As a list: a line for each event, its name and the columns chosen beside its bar; the chapters are headings. */
 .tl-as { display: inline-flex; }
-.tl-head[data-less~="11"] > .tl-as { display: none; }
+.tl-head.full[data-less~="11"] > .tl-as { display: none; }
 .tl-heads { grid-area: heads; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; border-right: 1px solid var(--line); background: var(--panel); box-sizing: border-box; }
 .tl-heads-over { flex: none; }
 /* (D690) Narrowed: by what, each to be changed or taken away; how many answer. */

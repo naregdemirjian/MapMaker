@@ -22,6 +22,8 @@ import { FillSwatch } from '../components/CountryFill.tsx';
 import { timesOf } from '../diary.ts';
 import { boxOf } from '../event-places.ts';
 import { allHere } from '../events-here.ts';
+import { storySettings } from '../../domain/story.ts';
+import { chartSays } from '../charts/ChartList.tsx';
 import { landNow, landUnit } from '../land.ts';
 import { MapPicture, type PictureOf } from '../map-pictures.tsx';
 import { cameraFor, chapterEvents, coverOf, eventsFrame, landFrame, nearAngle, roundEvent } from '../page-facts.ts';
@@ -69,7 +71,7 @@ function pictureOf(f: Found): PictureOf | null {
 export function pictured(f: Found): boolean {
   const drawn = eventFacts(store.world!);
   switch (f.kind) {
-    case 'relation': case 'layer': case 'period': return false;
+    case 'relation': case 'layer': case 'period': case 'chart': return false;
     case 'event': return drawn.has(f.id);
     case 'entity': return !!landNow()?.lines.has(f.id) || !!placeOf(f.id);
     case 'chapter': return chapterEvents(f.id).some((e) => drawn.has(e.id));
@@ -109,6 +111,7 @@ function whatOf(f: Found): string {
     // (shell-90: in plain words, "A point in “Battles and sieges”".)
     case 'feature': { const l = w.get('layer', w.get('feature', f.id)?.layer_id ?? ''); return `${LAYER[l?.kind ?? ''] ?? 'A point'} in “${l?.name ?? 'a layer'}”${l && l.space_id !== s.spaceId ? ` · on ${w.get('map_space', l.space_id)?.name ?? 'another map'}` : ''}`; }
     case 'shot': return ['Shot', years(f.start, f.end)].filter(Boolean).join(' · ');
+    case 'chart': return `Chart · ${chartSays(storySettings(w, f.id))}`;
     case 'view': { const v = savedView(w, f.id); return v ? `Saved view · ${viewSays(v)}` : ''; }
     case 'map': return mapWord(f.id);
     case 'relation': return 'Relationship';
@@ -152,12 +155,12 @@ export function NameLit({ name, words }: { name: string; words: string }) { cons
 
 /** Everything a line says but what depends on the hand: drawn again only when the project or what is asked changes (`sig`). */
 export const FoundSaid = memo(function FoundSaid({ f, words, ago, note, pics }: { sig: string; f: Found; words: string; /** The list has pictures: the room of one is kept. */ pics: boolean; /** Its last change is said too. */ ago: boolean; /** Said under it in place of the rest. */ note?: string }) {
-  const w = store.world!, pic = useMemo(() => (pics && pictured(f) ? pictureOf(f) : null), [f, pics]), t = ago && f.kind !== 'relation' && f.kind !== 'layer' && f.kind !== 'view' ? timesOf(f.kind, f.id) : null, more = note ?? moreOf(f, words);
+  const w = store.world!, pic = useMemo(() => (pics && pictured(f) ? pictureOf(f) : null), [f, pics]), t = ago && f.kind !== 'relation' && f.kind !== 'layer' && f.kind !== 'chart' && f.kind !== 'view' ? timesOf(f.kind, f.id) : null, more = note ?? moreOf(f, words);
   return (
     <>
       {pics && <span className={`find-pic${pic ? '' : ' none'}`}>{pic && <MapPicture id={'shot' in pic ? `shot:${pic.shot}` : `find:${f.kind}:${f.id}`} of={pic} w={PIC.w} h={PIC.h} />}</span>}
       <span className="find-said">
-        <span className="find-name"><Mark f={f} /><b className="cut"><NameLit name={f.name || (f.kind === 'period' && nameOfThing({ kind: 'period', id: f.id })) || 'Unnamed'} words={words} /></b>{f.kind !== 'relation' && f.kind !== 'layer' && f.kind !== 'view' && f.kind !== 'period' && <StatusMark at={statusOf(w, f.kind as StatusKind, f.id)} />}</span>
+        <span className="find-name"><Mark f={f} /><b className="cut"><NameLit name={f.name || (f.kind === 'period' && nameOfThing({ kind: 'period', id: f.id })) || 'Unnamed'} words={words} /></b>{f.kind !== 'relation' && f.kind !== 'layer' && f.kind !== 'chart' && f.kind !== 'view' && f.kind !== 'period' && <StatusMark at={statusOf(w, f.kind as StatusKind, f.id)} />}</span>
         <span className="muted find-line cut">{whatOf(f)}{t ? ` · changed ${sayAgo(t.changed.at, Date.now())}` : ''}</span>
         {more && <span className="find-line cut">{more}</span>}
       </span>

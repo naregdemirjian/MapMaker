@@ -22,8 +22,9 @@ export function storyNow(world: World): StorySettings {
 
 /** The look: its theme with its own changes over it. */
 export function styleOf(s: StorySettings): StoryStyle {
-  const theme = THEMES.find((t) => t.id === s.theme) ?? THEMES[0];
-  return mergeStyle(theme.style, s.style);
+  const theme = THEMES.find((t) => t.id === s.theme) ?? THEMES[0], st = mergeStyle(theme.style, s.style);
+  // (D691) A timeline's shape is its rows, whatever shape its story line has.
+  return s.kind === 'timeline' ? { ...st, layout: { ...st.layout, form: 'rows' } } : st;
 }
 
 /** A change saved (one undo step). With no story line yet, the first is made. */
@@ -32,6 +33,8 @@ export function changeStory(change: (s: StorySettings) => StorySettings, label: 
   if (!world) return;
   const id = storyIdOf(world);
   const made = store.execute((w) => saveStory(w, id, change, label));
+  // (D691) The first change to a chart makes it a kept one: seen at the zoom it was seen at.
+  if (made && made !== id) store.storySteps[made] = store.story.step;
   store.set({ storyDraft: null, ...(made && made !== id ? { storyId: made } : {}) });
 }
 
@@ -84,7 +87,7 @@ export function lockItems(items: StoryItem[]): void {
 /** Things placed taken away, with the lines drawn to them. */
 export function removeItems(ids: string[]): void {
   const gone = new Set(ids);
-  changeStory((s) => ({ ...s, items: s.items.filter((i) => !gone.has(i.id) && !(i.kind === 'link' && ((('item' in i.from) && gone.has(i.from.item)) || (('item' in i.to) && gone.has(i.to.item))))) }), ids.length > 1 ? `Remove ${ids.length} things from the story line` : 'Remove from the story line');
+  changeStory((s) => ({ ...s, items: s.items.filter((i) => !gone.has(i.id) && !(i.kind === 'link' && ((('item' in i.from) && gone.has(i.from.item)) || (('item' in i.to) && gone.has(i.to.item))))) }), ids.length > 1 ? `Remove ${ids.length} things from the chart` : 'Remove from the chart');
   store.set({ storyItem: null, storyMany: [] });
 }
 

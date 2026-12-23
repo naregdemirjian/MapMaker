@@ -19,13 +19,13 @@ import { period, periods, periodSeen } from './periods.ts';
 import { savedView, savedViews } from './views.ts';
 
 /** What a thing found is, in the project's own tables. */
-export type FoundKind = 'event' | 'entity' | 'chapter' | 'period' | 'feature' | 'shot' | 'view' | 'map' | 'relation' | 'layer';
+export type FoundKind = 'event' | 'entity' | 'chapter' | 'period' | 'feature' | 'shot' | 'chart' | 'view' | 'map' | 'relation' | 'layer';
 /** And what it is listed as, in the order of the lists. */
-export const FIND_KINDS = ['event', 'country', 'city', 'person', 'other', 'area', 'chapter', 'period', 'shot', 'view', 'map', 'relation', 'layer'] as const;
+export const FIND_KINDS = ['event', 'country', 'city', 'person', 'other', 'area', 'chapter', 'period', 'shot', 'chart', 'view', 'map', 'relation', 'layer'] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 export const KIND_WORDS: Record<FindKind, { one: string; many: string }> = {
   event: { one: 'Event', many: 'Events' }, country: { one: 'Country', many: 'Countries' }, city: { one: 'City', many: 'Cities' }, person: { one: 'Person', many: 'People' }, other: { one: 'Other', many: 'Others' },
-  area: { one: 'Area, line or point', many: 'Areas, lines and points' }, chapter: { one: 'Chapter', many: 'Chapters' }, period: { one: 'Period', many: 'Periods' }, shot: { one: 'Shot', many: 'Shots' }, view: { one: 'Saved view', many: 'Saved views' }, map: { one: 'Map', many: 'Maps' },
+  area: { one: 'Area, line or point', many: 'Areas, lines and points' }, chapter: { one: 'Chapter', many: 'Chapters' }, period: { one: 'Period', many: 'Periods' }, shot: { one: 'Shot', many: 'Shots' }, chart: { one: 'Chart', many: 'Charts' }, view: { one: 'Saved view', many: 'Saved views' }, map: { one: 'Map', many: 'Maps' },
   relation: { one: 'Relationship', many: 'Relationships' }, layer: { one: 'Layer', many: 'Layers' },
 };
 
@@ -298,8 +298,12 @@ export function find(on: FindOn, ask: Ask): Found[] {
     if (!a.score || !wanted('view', v.id, 'view') || (ask.chapter && !(v.chapter && within?.has(v.chapter))) || (when && !meets(v.t, v.t, when))) continue;
     add({ kind: 'view', id: v.id, as: 'view', name: v.name, start: v.t, ...a }, a.score * 0.9);
   }
-  // Maps (by the name of the world on them too), relationships, layers: these have no time or chapter of their own.
+  // Maps (by the name of the world on them too), charts (D691), relationships, layers: these have no time or chapter of their own.
   if (!when && !ask.chapter) {
+    if (!who.length) for (const c of w.rows('story')) {
+      const a = answers(readOf(c, c.name, () => ''));
+      if (a.score && wanted('chart', c.id, 'chart')) add({ kind: 'chart', id: c.id, as: 'chart', name: c.name, ...a }, a.score * 0.9);
+    }
     if (!who.length) for (const m of w.rows('map_space')) {
       const body = m.body_id ? w.get('entity', m.body_id)?.name ?? '' : '', a = answers(readOf(m, m.name, () => ''), () => (body && body !== m.name ? [body] : []));
       if (a.score && wanted('map', m.id, 'map')) add({ kind: 'map', id: m.id, as: 'map', name: m.name, ...a }, a.score * 0.4);
@@ -332,6 +336,7 @@ export function foundOf(w: World, events: readonly EventRow[], kind: FoundKind, 
     case 'period': { const p = period(w, id); return p ? got('period', p.name, { start: p.start, end: p.end }) : null; }
     case 'feature': { const f = w.get('feature', id); return f ? got('area', f.name) : null; }
     case 'shot': { const s = w.get('sequence', id); return s ? got('shot', s.name) : null; }
+    case 'chart': { const c = w.get('story', id); return c ? got('chart', c.name) : null; }
     case 'view': { const v = savedView(w, id); return v ? got('view', v.name, { start: v.t }) : null; }
     case 'map': { const m = w.get('map_space', id); return m ? got('map', m.name) : null; }
     default: return null;
@@ -339,7 +344,7 @@ export function foundOf(w: World, events: readonly EventRow[], kind: FoundKind, 
 }
 
 /** Of things that answer the words alike, which kind is the likelier meant. */
-const MEANT: readonly FindKind[] = ['country', 'city', 'person', 'other', 'chapter', 'period', 'event', 'area', 'shot', 'view', 'map', 'relation', 'layer'];
+const MEANT: readonly FindKind[] = ['country', 'city', 'person', 'other', 'chapter', 'period', 'event', 'area', 'shot', 'chart', 'view', 'map', 'relation', 'layer'];
 
 function sorted(list: Found[], by: Sort | undefined, on: FindOn, words: boolean): Found[] {
   const rank = new Map(FIND_KINDS.map((k, i) => [k, i])), name = (a: Found, b: Found) => a.name.localeCompare(b.name), kind = (a: Found, b: Found) => rank.get(a.as)! - rank.get(b.as)!;

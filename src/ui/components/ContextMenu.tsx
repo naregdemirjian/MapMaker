@@ -235,7 +235,7 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
   }
   if (one && store.pageNow() === 'history') items.push({ label: 'Show on the map', testId: 'menu-event-show', run: () => showOnMap('event', evs[0].id) });
   // (D521, timeline-54) The chosen brought into view on the timeline.
-  if (dated.length) items.push({ label: evs.length === 1 ? 'Zoom to it' : 'Zoom to them', shortcut: 'F', testId: 'menu-zoom-chosen', run: () => store.zoomTimelineTo(evs.map((e) => e.id)) });
+  if (dated.length && store.pageNow() !== 'charts') items.push({ label: evs.length === 1 ? 'Zoom to it' : 'Zoom to them', shortcut: 'F', testId: 'menu-zoom-chosen', run: () => store.zoomTimelineTo(evs.map((e) => e.id)) });
   // (D242, D688) So many days, months or years later or earlier, together. (The window moves what is chosen.)
   if (dated.length) items.push({ label: 'Move by…', note: 'days, months or years', testId: 'menu-move-events', run: () => store.set({ ...(evs.every((e) => store.chosen('event').includes(e.id)) ? {} : { selection: { kind: 'event', id: evs[0].id }, multi: evs.length > 1 ? { kind: 'event', ids: evs.map((e) => e.id) } : null }), dialog: 'move-events' }) });
   if (bare.length && bare.length === evs.length) items.push({ label: evs.length === 1 ? 'Take its date away' : 'Take their dates away', note: evs.length === 1 ? 'no date yet, in its place' : 'no date yet, in their places', testId: 'menu-event-undate', run: () => takeDates(bare.map((e) => e.id)) });

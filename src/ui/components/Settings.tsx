@@ -51,7 +51,7 @@ export function SettingsDialog() {
         </div>
         {/* (D504, input-7) A touchpad's swipe moves the views; with a mouse the wheel zooms. */}
         <h4>Mouse and touchpad</h4>
-        <label className="check setting-check" title="On: a two-finger swipe moves the map, the Timeline, the story line and the strip of changes, up, down and sideways, and only a pinch zooms. Off: the wheel zooms, as with a mouse.">
+        <label className="check setting-check" title="On: a two-finger swipe moves the map, the Timeline, the chart and the strip of changes, up, down and sideways, and only a pinch zooms. Off: the wheel zooms, as with a mouse.">
           <input type="checkbox" checked={touchpad} onChange={(e) => setTouchpad(e.target.checked)} data-testid="setting-touchpad" /> I use a touchpad (swipe moves, pinch zooms)
         </label>
         <h4>Opening a project</h4>

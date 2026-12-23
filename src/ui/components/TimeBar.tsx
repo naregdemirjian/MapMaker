@@ -380,7 +380,7 @@ export function TimeBar() {
         <DateBar />
         {studio && <WorkYear />}
         <span className="spacer" />
-        {studio && !s.panelOpen('timeline') && <button className="small" onClick={() => s.openPanel('timeline')} title="Unfold the full Timeline here, over this line (its tracks, the story line, the events)" data-testid="unfold-timeline"><Icon name="up" size={12} /> Timeline</button>}
+        {studio && !s.panelOpen('timeline') && <button className="small" onClick={() => s.openPanel('timeline')} title="Unfold the full Timeline here, over this line (a row for each chapter)" data-testid="unfold-timeline"><Icon name="up" size={12} /> Timeline</button>}
         {tall && <span className="tb-zoom">
           <button className="small icon-only" onClick={() => nearer(1.4)} title="More years (the wheel over the timeline too)" aria-label="More years" data-testid="ht-out"><Icon name="minus" /></button>
           <button className="small icon-only" onClick={() => nearer(1 / 1.4)} title="Fewer years, closer in" aria-label="Closer in" data-testid="ht-in"><Icon name="plus" /></button>

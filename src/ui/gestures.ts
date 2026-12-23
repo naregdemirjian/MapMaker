@@ -83,19 +83,34 @@ export function spaceUp(now = performance.now()): boolean {
 let right: { x: number; y: number; moved: number } | null = null;
 export const RIGHT_SLOP = 4;
 export const rightMoved = (): boolean => !!right && right.moved >= RIGHT_SLOP;
+/** (D691) A menu asked for by a press over what the right button moves, waiting until the button is let go. */
+let held: MouseEvent | null = null;
+const MOVES = 'canvas, .story-line';
 
 if (typeof window !== 'undefined') {
   window.addEventListener('keydown', (e) => { if (e.key === 'Control') ctrlDown = true; }, true);
   window.addEventListener('keyup', (e) => { if (e.key === 'Control') ctrlDown = false; }, true);
   window.addEventListener('blur', () => { ctrlDown = false; if (space) spaceUp(); right = null; });
-  window.addEventListener('pointerdown', (e) => { right = e.button === 2 ? { x: e.clientX, y: e.clientY, moved: 0 } : null; }, true);
+  window.addEventListener('pointerdown', (e) => { held = null; right = e.button === 2 ? { x: e.clientX, y: e.clientY, moved: 0 } : null; }, true);
   window.addEventListener('pointermove', (e) => {
     if (!right || !(e.buttons & 2)) return;
     right.moved = Math.max(right.moved, Math.hypot(e.clientX - right.x, e.clientY - right.y));
   }, true);
-  // (On Windows the menu's event comes as the button is let go: after a drag, it is swallowed here, before any view.)
+  // (On Windows the menu's event comes as the button is let go: after a drag, it is swallowed here, before any view. On a
+  // Mac and on Linux it comes with the press, before it is known whether the view is to be moved: over a view it is kept
+  // back, D691, and comes as the button is let go, unless the view was moved.)
   window.addEventListener('contextmenu', (e) => {
+    if (e.isTrusted && right && e.buttons & 2 && e.target instanceof Element && e.target.closest(MOVES)) { e.preventDefault(); e.stopPropagation(); held = e; return; }
     if (rightMoved()) { e.preventDefault(); e.stopPropagation(); }
     right = null;
+  }, true);
+  window.addEventListener('pointerup', (e) => {
+    const h = held;
+    if (!h || e.button !== 2) return;
+    held = null;
+    if (rightMoved()) return;
+    // (After the view's own letting go, as on Windows.)
+    const { clientX, clientY, screenX, screenY, ctrlKey, shiftKey, altKey, metaKey } = h;
+    setTimeout(() => h.target!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, composed: true, view: window, button: 2, clientX, clientY, screenX, screenY, ctrlKey, shiftKey, altKey, metaKey })), 0);
   }, true);
 }

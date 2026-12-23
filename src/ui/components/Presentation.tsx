@@ -41,7 +41,7 @@ import { jobFor } from '../jobs.ts';
 import { startShotExport, startSeveralExport, SEVERAL, ShotExportPlace, exportUnits, exportGuessWords } from './ExportJob.tsx';
 import { openMenu } from './ContextMenu.tsx';
 import { keyWords } from '../keys.ts';
-import { PAGES, presents } from '../shell/studios.ts';
+import { PresentPages } from './PresentPages.tsx';
 import { shotsInOrder, settingsOf, chooseShot, createShot, wholeHistoryShot, deleteShot, renameShot, shotMenu, moveShotTo, noteExported, shotToOpen } from '../shot-actions.ts';
 import { Icon } from './Icon.tsx';
 import { ShotPicture } from '../map-pictures.tsx';
@@ -748,11 +748,7 @@ export function PreviewExtras({ frame }: { frame: { x: number; y: number; w: num
   const none = !s.world.all('sequence').length;
   const typing = s.shotTyping;
   return <>
-    <div className="present-pages" role="tablist" aria-label="Pages of Presentation" data-testid="present-pages">
-      {PAGES.filter((p) => presents(p.id)).map((p) => (
-        <button key={p.id} role="tab" aria-selected={p.id === page} className={`studio-page ${p.id === page ? 'on' : ''}`} onClick={() => s.setPage(p.id)} title={keyWords(`${p.name} (Alt+5 switches)`)} data-testid={`present-page-${p.id}`}>{p.name}</button>
-      ))}
-    </div>
+    <PresentPages />
     {none && page === 'shots' && <button className="primary make-first-shot" onClick={() => createShot()} title={NEW_SHOT_HINT} data-testid="make-first-shot">Make a shot of this view</button>}
     {!none && s.shotId && <div className="preview-guides">
       <button className="small ghost icon-only" onClick={() => setGuides(!guides)} aria-haspopup="menu" title="Guides on the preview: the thirds, the safe margin for titles" data-testid="preview-guides"><Icon name="menu" /></button>

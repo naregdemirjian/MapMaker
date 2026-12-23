@@ -76,7 +76,7 @@ export function GroupFilter() {
             <input placeholder="New chapter name" value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} data-testid="new-group-name" />
             <button className="small" onClick={create} disabled={!newName.trim()} data-testid="new-group-create">+ Chapter</button>
           </div>
-          <button className="small link" onClick={() => { setOpen(false); if (s.pageNow() !== 'timeline') s.setPage('timeline'); s.set({ storyBy: 'chapter' }); s.openPanel('story'); }} title="Rename, recolour, reorder or delete chapters in the Chapters tab" data-testid="group-edit">Edit chapters…</button>
+          <button className="small link" onClick={() => { setOpen(false); if (!s.atEvents()) s.setPage('timeline'); s.set({ storyBy: 'chapter' }); s.openPanel('story'); }} title="Rename, recolour, reorder or delete chapters, in the Story list" data-testid="group-edit">Edit chapters…</button>
       </GroupPopover>}
     </div>
   );

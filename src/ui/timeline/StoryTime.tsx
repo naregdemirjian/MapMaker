@@ -90,8 +90,8 @@ const NONE: string[] = [];
 const scrolls = new Map<string, number>();
 const kept = (key: string, a: number, b: number): number | null => { try { const n = Number(localStorage.getItem(key)); return n >= a && n <= b ? n : null; } catch { return null; } };
 
-/** The timeline in the room it is given. `head`: the date's box; `views`: the switch to the story line, where there are no tabs. */
-export function StoryTime({ head, views }: { head?: ReactNode; views?: ReactNode }) {
+/** The timeline in the room it is given. `head`: the date's box. */
+export function StoryTime({ head }: { head?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null), [size, setSize] = useState<{ w: number; h: number; aside: number } | null>(null);
   useLayoutEffect(() => {
     const el = box.current!;
@@ -100,10 +100,10 @@ export function StoryTime({ head, views }: { head?: ReactNode; views?: ReactNode
     look(); ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  return <div className="tl-room" ref={box}>{size && <Page {...size} head={head} views={views} />}</div>;
+  return <div className="tl-room" ref={box}>{size && <Page {...size} head={head} />}</div>;
 }
 
-function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside: number; head?: ReactNode; views?: ReactNode }) {
+function Page({ w: W, h: H, aside, head }: { w: number; h: number; aside: number; head?: ReactNode }) {
   const s = useLive(), world = s.world!, { on: plan } = useSides(), guided = useGuiding(), cal = calendarNow(), page = s.pageNow(), studio = page === 'timeline' && !s.onStarMap;
   const root = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null), area = useRef<HTMLDivElement>(null), years = useRef<HTMLDivElement>(null), slider = useRef<HTMLDivElement>(null), band = useRef<HTMLDivElement>(null), bandHand = useRef<BandHand | null>(null);
   const ground = useRef<HTMLCanvasElement>(null), still = useRef<HTMLCanvasElement>(null), live = useRef<HTMLCanvasElement>(null), ruler = useRef<HTMLCanvasElement>(null);
@@ -598,7 +598,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
     // (D521, timeline-54, -67) On the Timeline page: F the chosen in view, Home all of it. (F2: `App.tsx`.)
     const key = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null, evs = store.chosen('event'), sel = store.selection, p = sel?.kind === 'period' ? period(store.world!, sel.id) : null;
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || store.pageNow() !== 'timeline' || store.timelineView !== 'tracks' || t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || store.pageNow() !== 'timeline' || t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
       if (e.key.toLowerCase() === 'f' && !e.shiftKey && evs.length) { e.preventDefault(); store.zoomTimelineTo(evs); }
       else if (e.key.toLowerCase() === 'f' && !e.shiftKey && p) { e.preventDefault(); zoomToPeriod(p); }
       else if (e.key === 'Home') { e.preventDefault(); fitYears(); }
@@ -738,7 +738,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   const edge = <div className="tl-heads-edge" style={listed ? { left: names - 4, right: 'auto' } : undefined} title="Drag to give the names more room" data-testid="timeline-heads-edge" data-looks="" onPointerDown={widen(nameKey, names, full ? 180 : 90, 480)} />;
   return (
     <div className={`tl-page${full ? ' full' : ''}${low ? ' low' : ''}`} ref={root} style={{ gridTemplateAreas: trayH ? areas.replace('"strip strip"', '"tray tray" "strip strip"') : areas, gridTemplateColumns: listed ? `${names}px ${cols}px minmax(0, 1fr)` : `${names}px minmax(0, 1fr)`, gridTemplateRows: full ? `${TOOLS}px ${wholeH}px ${bandH}px ${yearsH}px minmax(0, 1fr) ${trayH ? `${trayH}px ` : ''}${stripH}px` : `auto ${bandH}px ${yearsH}px minmax(0, 1fr) ${stripH}px` }}>
-      <div className="tl-bar" ref={bar}><Head full={full} w={w + cols} head={head} views={views} events={whole.items.size + whole.waits.length} span={whole.span} found={found} only={only} setOnly={setOnly} add={writeHere} zoom={(f) => zoomBy(f)} strip={{ open, short, toggle }} as={full ? as : undefined} /></div>
+      <div className="tl-bar" ref={bar}><Head full={full} w={w + cols} head={head} events={whole.items.size + whole.waits.length} span={whole.span} found={found} only={only} setOnly={setOnly} add={writeHere} zoom={(f) => zoomBy(f)} strip={{ open, short, toggle }} as={full ? as : undefined} /></div>
       {full && <input ref={file} type="file" hidden accept=".csv,text/csv,text/plain" onChange={(e) => { void readEventList(e.target.files?.[0]); e.target.value = ''; }} data-testid="timeline-import-file" />}
       {corner ? <div className="tl-corner"><PanelSlot id={VIEWER} rests="" /><button className="icon-only small tl-corner-fold plan-away" onClick={() => store.shutGroup(VIEWER, true)} title="Put the small map away (the Window menu brings it back too)" aria-label="Put the small map away" data-testid="corner-fold"><Icon name="close" size={12} /></button></div>
         : <div className="tl-blank" data-looks="">{full && mapInCorner() && <button className="link" onClick={() => store.shutGroup(VIEWER, false)} data-testid="corner-open">Show the small map</button>}</div>}

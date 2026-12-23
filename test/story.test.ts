@@ -73,3 +73,22 @@ test('story lines (D623): sections kept; from an event, its dates; with no end, 
   assert.deepEqual(made.map((m) => [m.name, m.start]), [['Second Age', 100], ['Third Age', 200]]);
   assert.equal(sectionsFromEras(made, eras).length, 0, 'not twice');
 });
+
+test('a row of periods as sections (D691): one entry kept, a section for each period with its name, dates and colour; the row gone, none', async () => {
+  const { sectionSpans } = await import('../src/domain/story.ts');
+  const { RECIPES } = await import('../src/domain/story-recipes.ts');
+  const world = project();
+  const id = saveStory(world, null, (s) => ({ ...s, sections: [{ id: 'r', name: '', row: '' }, { id: 'k', name: '', row: 'khans' }, { id: 'a', name: 'After', start: 25568 }] }), 'x').result;
+  const got = storySettings(world, id);
+  assert.deepEqual(got.sections, [{ id: 'r', name: '', row: '' }, { id: 'k', name: '', row: 'khans' }, { id: 'a', name: 'After', start: 25568 }], 'the first row\'s id is empty: kept all the same');
+  const rows: Record<string, Array<{ id: string; name: string; t0: number; t1: number; color: string }>> = { '': [{ id: 'p1', name: 'World war 3', t0: 2030, t1: 2040, color: '#e5484d' }, { id: 'p2', name: 'A day', t0: 2035, t1: 2035, color: '#4f8fd9' }] };
+  const spans = sectionSpans(got.sections, () => null, (d) => 1970 + d / 365.25, (r) => rows[r] ?? []);
+  assert.deepEqual(spans.map((s) => [s.id, s.name, Math.round(s.t0), s.t1 && Math.round(s.t1), s.color, s.period, s.of]), [
+    ['r:p1', 'World war 3', 2030, 2040, '#e5484d', 'p1', 'r'], ['r:p2', 'A day', 2035, 2040, '#4f8fd9', 'p2', 'r'], ['a', 'After', 2040, null, undefined, undefined, undefined]]);
+  assert.deepEqual(sectionSpans(got.sections, () => null, (d) => d).map((s) => s.id), ['a'], 'read without periods: only its own');
+  // The chart of ages takes them from the periods where there are some, else from the calendar's eras.
+  const ages = RECIPES.find((r) => r.id === 'ages')!, eras = [{ name: 'First Age', startDay: 0 }];
+  assert.deepEqual(ages.make!({ eras, periods: '' }).sections.map((s) => [s.row, s.start]), [['', undefined]]);
+  assert.deepEqual(ages.make!({ eras }).sections.map((s) => [s.row, s.start]), [[undefined, 0]]);
+  assert.equal(ages.after!({ eras: [], periods: 'khans' }), null);
+});

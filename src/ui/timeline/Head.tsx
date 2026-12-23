@@ -82,6 +82,8 @@ function more(strip: HeadStrip, zoom: (f: number) => void, full: boolean, add: (
     { label: 'Show the periods', checked: periodsShown(), testId: 'timeline-periods-shown', run: () => showPeriods(!periodsShown()) },
     { label: 'Show the strip of changes', checked: strip.open, disabled: strip.short && !strip.open, why: 'Drag the timeline taller first', testId: 'timeline-strip', run: strip.toggle },
     { label: 'Name the other timelines under it', checked: store.timelineBranchRow, disabled: !branches, why: 'There is only one timeline', testId: 'timeline-branch-row', run: () => store.setTimelineDisplay({ branchRow: !store.timelineBranchRow }) },
+    'divider',
+    { label: 'As a chart ↗', note: 'in Presentation', testId: 'timeline-as-chart', run: () => store.setPage('charts') },
     ...(full ? [] : playWayItems()), // (D9008, border moves: where Play has no ▾ of its own)
   ];
 }
@@ -89,8 +91,8 @@ function more(strip: HeadStrip, zoom: (f: number) => void, full: boolean, add: (
 /** (D688) The page's two arrangements, the story or a list; and what the ☰ has for them. */
 export interface HeadAs { list: boolean; set: (list: boolean) => void; items: () => MenuItem[] }
 
-export function Head({ full, w, head, views, events, span, found, only, setOnly, add, zoom, strip, as }: {
-  full: boolean; /** Its width. */ w: number; head?: React.ReactNode; views?: React.ReactNode; events: number; span: { from: number; to: number } | null;
+export function Head({ full, w, head, events, span, found, only, setOnly, add, zoom, strip, as }: {
+  full: boolean; /** Its width. */ w: number; head?: React.ReactNode; events: number; span: { from: number; to: number } | null;
   /** The events found by their names, in order of time. */
   found: readonly string[]; only: boolean; setOnly: (on: boolean) => void; /** A new event, written at the date viewed. */ add: () => void; zoom: (f: number) => void; strip: HeadStrip; as?: HeadAs;
 }) {
@@ -141,7 +143,6 @@ export function Head({ full, w, head, views, events, span, found, only, setOnly,
       <FilterThere />
       <Chips />
       <div className="spacer" />
-      {views}
       {rarer}
     </div>
   );

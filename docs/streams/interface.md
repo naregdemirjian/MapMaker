@@ -39,8 +39,9 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
 - **The timeline is being built** (`docs/TIMELINE_PLAN.md`, part 3): the page for the events is in (D685: `src/ui/timeline/`), and typing to add
   (D686), and periods (D687), and the List, in place of the tabs Table and Outline (D688), written like an outline, with events that have no date yet
   (D689: a list of events for a timeline or a sum asks `eventsHere()`, which leaves them out; one to choose from, `allHere()`);
-  grouped, narrowed and changed many at once (D690: an `Ask` of Find's may hold several types, `typesAsked()`); next the
-  Story line's chart to Presentation › Charts (stage 7), then History's timeline drawn alike (stage 8).
+  grouped, narrowed and changed many at once (D690: an `Ask` of Find's may hold several types, `typesAsked()`).
+  The Story line's chart stands in Presentation › Charts, with a second kind, a timeline (D691: `src/ui/charts/`). Next
+  History's timeline drawn alike (stage 8).
 - The drafts before it, the plan (D660) and the sketchbook (D661), are not built: the user wanted neither.
 
 ## What the user asked for
