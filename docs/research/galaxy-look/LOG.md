@@ -20,9 +20,9 @@ scale (a galaxy about 1,100 pixels across) and close in. What they show, and wha
 - **Blue young stars**: grains, not blobs. A cloud of them is a denser patch of grain with a few bright points,
   lying just downstream of the pink. Outer arms are only this: blue grain patches with gaps.
 - **Grain everywhere**: at full size the disc is a carpet of points over a glow (M83, M101), steeply more faint ones.
-- **The middle** climbs smoothly to a small very bright heart; dust spirals right into it (M51, M63, M106).
+- **The middle** climbs smoothly to a small very bright heart; dust spirals right into it (M51, M96, M106).
 - **Tilted**: dust shows strongly on the near side (dark brown fibres against the middle's light) and hardly at all
-  on the far side (M63, M106, NGC 2841, M81); the bulge stands above the disc and hides the far lanes behind it.
+  on the far side (M96, M106, NGC 2841, M81); the bulge stands above the disc and hides the far lanes behind it.
 - **Edge on**: a dark, lumpy, ragged lane with brown translucent edges, wisps and chimneys rising out of it, blue
   knots and pink dots peeping through, the bulge glowing above and below; the lane thinner than the star layer
   (NGC 4565, NGC 891, NGC 4013, M104, NGC 5866).

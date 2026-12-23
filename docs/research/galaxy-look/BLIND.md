@@ -49,7 +49,7 @@ computer-made.
 
 **Judge 1, blind.** 14 pictures of one size, 7 ours (new views, none from the proof sheets: Milky Way at 30°,
 two-armed at 50° and at 87°, barred from above, fleecy at 20°, lens-shaped at 60°, Milky Way close) and 7
-photographs (M101, M63, NGC 2841, NGC 1300, NGC 4565, NGC 7049, M83 close). Told only that some are
+photographs (M101, M96 (called M63 until round 7), NGC 2841, NGC 1300, NGC 4565, NGC 7049, M83 close). Told only that some are
 computer-made. Made by `kit2/blind2.py`.
 
 **Result: 7 of 7 of ours named, no photograph miscalled.** Sure of ours: 95, 95, 95, 95, 85, 75, 75 %. The two
