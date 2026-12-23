@@ -8,7 +8,7 @@ import { changePeriods, keepPeriod, period, periodName, periodThere, periodWhen 
 import { calendarNow } from '../calendar-now.ts';
 import { useEscapeCloses } from '../keys.ts';
 import { choosePeriod, seePeriod } from '../period-acts.ts';
-import { changeBoxed, forgetHeld, heldUnder, makingNow, standsAt, useMaking, type BoxAt } from '../period-draft.ts';
+import { boxClosedBy, changeBoxed, forgetHeld, heldUnder, makingNow, standsAt, useMaking, type BoxAt } from '../period-draft.ts';
 import { onTurn } from '../plan/turn.ts';
 import { store, useStore } from '../store.ts';
 import { around } from '../timeline/adding.ts';
@@ -67,7 +67,7 @@ function Box() {
     const press = (e: globalThis.PointerEvent) => {
       const t = e.target;
       if (!(t instanceof Element) || card.current?.contains(t) || t.closest('.context-menu, .modal-back, .toasts, .date-popover') || heldUnder(e)) return;
-      settle(); keepBoxed();
+      settle(); keepBoxed(); boxClosedBy(e, true);
     };
     document.addEventListener('pointerdown', press, true);
     const turned = onTurn((on) => { if (on) { settle(); keepBoxed(); } });

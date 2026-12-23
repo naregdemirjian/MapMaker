@@ -54,7 +54,7 @@ export function onBand(band: Band, px: number, y: number): Under {
     const grip = Math.min(7, (q.b - q.a) / 3);
     if (px >= q.a && px <= q.b) return { on: 'period', of: q, side: px < q.a + grip ? 'start' : px > q.b - grip ? 'end' : null };
   }
-  for (const q of mine) { if (px < q.a && px >= q.a - 4) return { on: 'period', of: q, side: 'start' }; if (px > q.b && px <= q.b + 4) return { on: 'period', of: q, side: 'end' }; }
+  for (const q of mine) { if (px < q.a && px >= q.a - 3) return { on: 'period', of: q, side: 'start' }; if (px > q.b && px <= q.b + 3) return { on: 'period', of: q, side: 'end' }; }
   for (const q of mine) if (q.says && px > q.b && px <= q.at + q.w + 2) return { on: 'period', of: q, side: null };
   return { on: 'nothing', lane };
 }

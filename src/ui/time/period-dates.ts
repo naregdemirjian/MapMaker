@@ -26,7 +26,7 @@ export const after = (t: Instant, px: number, cal: Calendar): Instant => nextOf(
 export function before(t: Instant, px: number, cal: Calendar): Instant { const g = grainOf(px); return floorTo(addMs(t, -1), g.unit, g.unit === 'year' ? g.step : 1, cal); }
 
 /** How near a date is caught (pixels): another period's end or an event, and a mark named on the ruler. */
-const NEAR = 6, NAMED = 4;
+const NEAR = 8, NAMED = 6;
 /** The nearest of some dates to a year, if it is within reach of the hand. */
 function caughtBy(y: number, px: number, catches: readonly Instant[]): { t: Instant; far: number } | null {
   let best: { t: Instant; far: number } | null = null;

@@ -25,7 +25,7 @@ import { useLand } from '../land.ts';
 import { lightChange } from '../lit-change.ts';
 import { eventsFrame } from '../page-facts.ts';
 import { newPeriodHere, newPeriodOver, periodsShown, seePeriod, showPeriods, zoomToPeriod } from '../period-acts.ts';
-import { useLanes } from '../period-draft.ts';
+import { boxClosedBy, useLanes } from '../period-draft.ts';
 import { useGuiding } from '../plan/guide.ts';
 import { asksMenu } from '../plan/map-hand.ts';
 import { PlanOnTimeline, usePlanRows } from '../plan/PlanOnTimeline.tsx';
@@ -230,7 +230,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   const write = (of: Boxed, y: number) => { quiet(); setBoxes({ of, y: y + scrolled }); };
   const intoAt = (y: number) => { const id = chapterAt(y); return id ? { id } : undefined; };
   function down(e: PointerEvent) {
-    const t = e.target as HTMLElement, part = partOf(t), onYears = part === 'years', [px0, y] = place(e), closed = e.timeStamp === pressed.current;
+    const t = e.target as HTMLElement, part = partOf(t), onYears = part === 'years', [px0, y] = place(e), closed = e.timeStamp === pressed.current || boxClosedBy(e);
     pressed.current = -1;
     if (t.closest(`button, input, .tl-scroll, ${OVER}`)) return;
     if (closed && !planning() && part === 'rows' && e.button === 0 && at(px0, y).on === 'nothing') return;

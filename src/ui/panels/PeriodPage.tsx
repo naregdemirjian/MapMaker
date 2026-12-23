@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon.tsx';
 import { PeriodFields } from '../components/PeriodFields.tsx';
 import { useFocusRequest } from '../keys.ts';
 import { useLand } from '../land.ts';
+import { useMaking } from '../period-draft.ts';
 import { deletePeriodsNow, eventsOf, playPeriod, shotOfPeriod, zoomToPeriod } from '../period-acts.ts';
 import { PropGroup } from '../shell/Group.tsx';
 import { useStore } from '../store.ts';
@@ -18,7 +19,8 @@ import { EventsByChapter, LandChanged } from './PageParts.tsx';
 import { ColourSquare, NameInPlace } from './PropParts.tsx';
 
 export function PeriodPage({ id }: { id: string }) {
-  const s = useStore(), w = s.world!, p = period(w, id), focusKey = useFocusRequest(s.focusName), cal = calendarNow(), words = p?.notes ?? '', [text, setText] = useState(words), land = useLand();
+  // (In the hand, or with its box open: as it is there.)
+  const s = useStore(), w = s.world!, own = period(w, id), p = useMaking().held.find((q) => q.id === id && !!own) ?? own, focusKey = useFocusRequest(s.focusName), cal = calendarNow(), words = p?.notes ?? '', [text, setText] = useState(words), land = useLand();
   useEffect(() => setText(words), [id, words]);
   if (!p) return null;
   const events = eventsOf(p), name = periodName(p, cal), changed = land ? landChangedIn(land, events) : [], change = (how: Partial<Period>, label?: string) => { s.execute((wd) => changePeriods(wd, [id], how, label)); };

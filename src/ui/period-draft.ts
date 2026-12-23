@@ -36,6 +36,9 @@ export function letGoPeriods(as?: readonly Period[]): void { if (now.box) put({ 
 export function boxPeriod(p: Period, fresh: boolean, at: BoxAt | null): void { put({ held: [p], box: { fresh, touched: false, at, project: store.projectId ?? '' }, hand: null }); }
 /** Something of it said in its box. */
 export function changeBoxed(how: Partial<Period>): void { const [p, ...rest] = now.held; if (p && now.box) put({ held: [{ ...p, ...how }, ...rest], box: { ...now.box, touched: true }, hand: null }); }
+/** (As with an event's boxes, D686) The press that closed the box does nothing more on an empty place. */
+let closing = -1;
+export const boxClosedBy = (e: { timeStamp: number }, now_ = false): boolean => { if (now_) closing = e.timeStamp; return closing === e.timeStamp; };
 /** Nothing in the making any more. */
 export function forgetHeld(): void { if (now !== NOTHING) put(NOTHING); }
 

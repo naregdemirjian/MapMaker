@@ -23,9 +23,9 @@ export function zoomToPeriod(p: Pick<Period, 'start' | 'end'>): void {
 }
 /** Brought into sight where it is not, at the same zoom if it fits. */
 export function seePeriod(p: Pick<Period, 'start' | 'end'>): void {
-  const { start, end } = store.timeline, a = toApproxYear(p.start), b = toApproxYear(p.end), len = end - start;
-  if (b - a > len || b - a < len / 400) { if (a < start || b > end || b - a < len / 400) zoomToPeriod(p); return; }
-  if (a < start || a > end - len * 0.1) store.set({ timeline: { start: a - (len - (b - a)) / 2, end: b + (len - (b - a)) / 2 } });
+  const { start, end } = store.timeline, a = toApproxYear(p.start), b = toApproxYear(p.end), len = end - start, long = b - a, seen = Math.min(b, end) - Math.max(a, start);
+  if (long >= len / 400 && (seen >= long * 0.6 || seen >= len / 10)) return;
+  if (long > len || long < len / 400) zoomToPeriod(p); else store.set({ timeline: { start: a - (len - long) / 2, end: b + (len - long) / 2 } });
 }
 /** Its box opened: its name, dates, colour and looks. */
 export function openPeriodBox(id: string, at: BoxAt | null = null): void {

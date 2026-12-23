@@ -22,7 +22,10 @@ test('They are caught by the ends of other periods and by the marks the ruler na
   const view = { start: 2028, end: 2042 }, px = 1600 / 14, at = (t: ReturnType<typeof day>, off: number) => y(t) + off / px;
   assert.equal(says(dateUnder(at(day(2030), 3), px, view, gregorian, [])), '1 January 2030');
   assert.equal(says(dateUnder(at(day(2036, 11, 11), 5), px, view, gregorian, [day(2036, 11, 11)])), '11 November 2036');
-  assert.equal(says(dateUnder(at(day(2036, 11, 11), 7), px, view, gregorian, [day(2036, 11, 11)])), '1 December 2036');
+  assert.equal(says(dateUnder(at(day(2036, 11, 11), 9), px, view, gregorian, [day(2036, 11, 11)])), '1 December 2036');
+  // (A year named on the ruler draws further than the months beside it: 2030 is meant more often than its February.)
+  assert.equal(says(dateUnder(at(day(2030), 5), px, view, gregorian, [])), '1 January 2030');
+  assert.equal(says(dateUnder(at(day(2030), 8), px, view, gregorian, [])), '1 February 2030');
   // (With Alt: only rounded.)
   assert.equal(says(dateUnder(at(day(2036, 11, 11), 1), px, view, gregorian, null)), '1 November 2036');
   // Over many centuries.
