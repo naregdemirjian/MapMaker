@@ -24,7 +24,7 @@ one pixel, not two: one has the grain of colour of the JPEGs the look was judged
 above, it changes half a step of 255). Where a place is bright its faintest stars stay in the haze: at the middle, at 2 parsecs a pixel, 94 million stars became 27, the light the same, the grain a tenth softer. "Single stars" moves light between points and haze,
 so the galaxy keeps its colour.
 
-**Measured** (test browser, no graphics card, 1,916 x 1,118): a whole view 12 to 16 s, from the side 37, at 8 and 2 parsecs a pixel 40 to 50; the longest slice 1 to 2 s; 124 MB beside the galaxy's 247. **A real card's time is not known.**
+**Measured** (test browser, no graphics card, 1,916 x 1,118): a whole view 9 to 16 s, from the side 37, at 8 and 2 parsecs a pixel 40 to 50; the longest slice 1 to 2 s; 124 MB beside the galaxy's 247. **A real card's time is not known, nor how long Windows (Direct3D) takes to prepare the star programs.**
 
 **Not sure of.** Both judges saw in both ways' pictures at 8 parsecs a pixel that the thin dark wisps between the arms repeat one small arch: it is in the gas's height as the study made it, for step 3b or 5. The two sheets of a close piece are proved
 only on the study's own pieces; the app does not make such yet. Glow, softening and the sky's stars have sizes in pixels: a poster or a small picture must scale them (step 3b).

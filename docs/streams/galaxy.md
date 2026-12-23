@@ -169,7 +169,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   **Under way**: step 2 (the photograph) and step 3a (in the real map, whole views); then 3b (close in, all other pictures) and 4.
 - 23 December 2026: **step 2 of the plan is done (D3010): the app's own code photographs a galaxy as the study did** (`src/space/galaxy6-photo*.ts`: `Photo6`, `longLens`, `heldOf`); no screen uses it yet, nothing a user sees has changed. Two fresh judges, seven pairs
   each: six times no difference, eight times ours the better (the pink clouds have lost their upright strokes), never the study's. **The first galaxy made and photographed by the app itself: `docs/research/galaxy-look/b2-5-made-and-photographed.jpg`**; beside the
-  study's: `b2-1-milky-way.jpg`, `b2-2-close.jpg`, `b2-3-kinds.jpg`; the look dials: `b2-4-dials.jpg`. 12 to 16 s a still in the test browser without a graphics card (from the side 37, close in 40 to 50); a real card's time is not known. For 3b or 5: both judges saw that the
+  study's: `b2-1-milky-way.jpg`, `b2-2-close.jpg`, `b2-3-kinds.jpg`; the look dials: `b2-4-dials.jpg`. 9 to 16 s a still in the test browser without a graphics card (from the side 37, close in 40 to 50); a real card's time is not known. For 3b or 5: both judges saw that the
   thin dark wisps between the arms, close in, repeat one small arch (in the study's pictures too); glow and the sky's stars have sizes in pixels, to be scaled for posters and small pictures. The proof: `b2/README.md`.
 
 ## What the user asked for
