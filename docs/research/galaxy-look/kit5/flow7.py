@@ -179,21 +179,30 @@ def lay(K, G, cx, cy, half, N, sub, least=0.0, soft=0.0):
 
 
 @nb.njit(parallel=True, fastmath=True, cache=True)
-def add_up(out, a, share, share_in, r0, rw, x0, y0, d, X0, Y0, D):
-    """Adds the coarser cloud a (cell D) to out (cell d)."""
+def add_up(out, a, share, share_in, r0, rw, x0, y0, d, X0, Y0, D, cold, share_out):
+    """Adds the coarser cloud a (cell D) to out (cell d). Its share: less in the inner disc, more where little cold gas is."""
     NZ, N, _ = out.shape; M = a.shape[1]
     for l in nb.prange(NZ):
         for j in range(N):
             v = min(max((y0 + (j + 0.5) * d - Y0) / D - 0.5, 0.0), M - 1.001); jj = int(v); fv = v - jj
             for i in range(N):
                 u = min(max((x0 + (i + 0.5) * d - X0) / D - 0.5, 0.0), M - 1.001); ii = int(u); fu = u - ii
-                yy = y0 + (j + 0.5) * d; xx = x0 + (i + 0.5) * d; q = min(max((math.sqrt(xx * xx + yy * yy) - r0) / rw, 0.0), 1.0); q = share_in + (share - share_in) * q * q * (3 - 2 * q)
+                yy = y0 + (j + 0.5) * d; xx = x0 + (i + 0.5) * d; q = min(max((math.sqrt(xx * xx + yy * yy) - r0) / rw, 0.0), 1.0); q = share_in + (share - share_in) * q * q * (3 - 2 * q); q = q + (max(share_out, q) - q) * (1 - bl(cold, xx, yy, 20.0))
                 out[l, j, i] = (1 - q) * out[l, j, i] + q * ((a[l, jj, ii] * (1 - fu) + a[l, jj, ii + 1] * fu) * (1 - fv) + (a[l, jj + 1, ii] * (1 - fu) + a[l, jj + 1, ii + 1] * fu) * fv)
 
 
 # the diffuse gas: the largest flows first and strongly, each strand as wide as its flow (gas has pressure): bold and smoky
 # They live long, so the turning draws them out far, in the inner disc too: the broad dark swirls there
 WARM = dict(fl_small_first=0, fl_amp=0.58, fl_slope=0.0, fl_most=0.65, fl_width=0.06, fl_swirl=0.4, lane_at=0.4, fl_wind=2.4, fl_strain=3.5, fl_in=0.8, fl_in_L=-1.0)
+
+
+def cold(K, G):
+    """Where the gas is cold and dense enough to stand in threads (1): the arms, the spurs, the inner disc. Between the arms (0)
+    most of it is diffuse: there a photograph shows broad shades and few faint threads, not lines everywhere alike."""
+    if '_cold' not in G:
+        s = ndi.gaussian_filter(G['sig0'].astype(np.float32), 0.16 / 40 * G['sig0'].shape[0])[2::4, 2::4]; n = s.shape[0]; g = (np.arange(n) + 0.5) / n * 40 - 20; R = np.hypot(g[None], g[:, None]); b = (R / 0.25).astype(int).ravel()
+        m = ndi.gaussian_filter1d(np.bincount(b, s.ravel()) / np.maximum(np.bincount(b), 1), 2.0); t = s / np.maximum(m[b].reshape(n, n), 1e-6); G['_cold'] = np.maximum(sm((t - K['cold_at'][0]) / K['cold_at'][1]), 1 - sm((R - 3.5) / 2.5)).astype(np.float32)
+    return G['_cold']
 
 
 def dust(K, G, box, N, sub=2):
@@ -206,7 +215,7 @@ def dust(K, G, box, N, sub=2):
         D = max(2 * d, K['fl_warm_cell']); h2 = min(half + 3 * D, 20.0) if half < 20 else half; M = int(round(2 * h2 / D)); D = 2 * h2 / M
         a, _ = lay({**K, **WARM, **K.get('warm', {})}, G, cx, cy, h2, M, 2, least=K['fl_warm_L'], soft=0.03)
         for l in range(a.shape[0]): a[l] = ndi.gaussian_filter(a[l], 0.025 / D)
-        add_up(out, a, K['fl_warm'], K['fl_warm_in'], *K['fl_in_r'], cx - half, cy - half, d, cx - h2, cy - h2, D)
+        add_up(out, a, K['fl_warm'], K['fl_warm_in'], *K['fl_in_r'], cx - half, cy - half, d, cx - h2, cy - h2, D, cold(K, G), K['fl_warm_out'])
     return out, Ls
 
 

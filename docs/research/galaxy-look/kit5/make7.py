@@ -8,16 +8,16 @@ from make5 import glx, found, found4, make3, make4, sm, EXT, OUT, SPIN
 
 F7 = dict(
     # the flows: the largest (kpc), sizes' ratio, the squeeze of the 100 pc size, more for larger (+) or smaller (-), the most
-    fl_max=1.6, fl_ratio=1.45, fl_cells=2.5, fl_amp=0.52, fl_slope=0.0, fl_most=0.65, fl_wand=0.8, fl_z=1.0, fl_z_L=0.5, fl_small_first=0, fl_swirl=0.8, fl_width=0.03, fl_bend=0.06, fl_marg=0.7,
+    fl_max=1.6, fl_ratio=1.45, fl_cells=2.5, fl_amp=0.36, fl_slope=0.3, fl_most=0.65, fl_wand=0.8, fl_z=1.0, fl_z_L=0.5, fl_small_first=0, fl_swirl=0.8, fl_width=0.03, fl_bend=0.06, fl_marg=0.7,
     fl_life=10.0, fl_life_pow=1.0, fl_strain=2.5, fl_wind=6.0,
     # a line's soft side (kpc); the share of the gas that is diffuse, the least flow that moves it, its cell
-    fl_soft=0.0, fl_in=0.0, fl_in_L=0.1, fl_in_r=(4.0, 4.0), fl_fine=0.0, fl_crisp=0.0, fl_crisp_L=0.05, fl_warm=0.45, fl_warm_in=0.35, fl_warm_L=0.18, fl_warm_cell=0.02, fl_clump=0.1, fl_clump_L=0.13,
+    fl_soft=0.0, fl_in=0.0, fl_in_L=0.1, fl_in_r=(4.0, 4.0), fl_fine=0.0, fl_crisp=0.0, fl_crisp_L=0.05, fl_warm=0.45, fl_warm_in=0.35, fl_warm_out=0.8, cold_at=(0.2, 0.9), fl_warm_L=0.18, fl_warm_cell=0.02, fl_clump=0.1, fl_clump_L=0.13,
     # the arms' own flow to the lane: how much of the way (gas coming in; gas behind), from how far (kpc)
     lane_c=(0.9, 0.55), lane_w=(0.32, 0.3), lane_at=0.25,
     # the gas before any flow: the arms' swell (and the long shades between them: swirl)
     kappa=0.24,
     # pink: how far a cluster lights the gas (kpc, for a mass of 1), the density that glows well, its strength
-    pk_reach=0.009, pk_ref=60.0, pk_gain=0.18, pk_steep=1.0, pk_least=0.4, pk_age=8.0, pk_hollow=0.8, pk_cap=2.5, hz_points=0.12, complexes=0.65, pk_rag=0.35, pk_rag_L=0.14, pk_halo=0.15, pk_warp=0.05, pk_core=1.0, burst=0.4, burst_L=1.3, burst_grain=0.7, stream=0.7, bay=0.42, bar2=3.0,
+    pk_reach=0.009, pk_ref=60.0, pk_gain=0.18, pk_steep=1.0, pk_least=0.4, pk_age=8.0, pk_hollow=0.8, pk_cap=2.5, hz_points=0.12, complexes=0.65, cx_most=120.0, cx_rich=1.0, cx_size=0.07, cx_sub=0.013, cl_rag=1.0, hold_light=2.0, hold_L=0.07, pk_rag=0.35, pk_rag_L=0.14, pk_halo=0.15, pk_warp=0.05, pk_core=1.0, burst=0.4, burst_L=1.3, burst_grain=0.7, stream=0.7, bay=0.42, bar2=3.0,
     lane_in=0.15, lane_share=0.35, lane2=0.9, lane2_at=0.1, floor=0.85,
     # the composition: made once at this size whatever the galaxy's (so a draft is the same galaxy); broken arm pieces and
     # spurs by lot; the gas falling off more slowly outward; the bar's lanes (gas, from how far it is swept)
@@ -165,10 +165,19 @@ def birth7(K, F, col, g, amid, N):
 _clusters6 = make6.clusters6
 def clusters7(K, F, col, z0, rng):
     """Young clusters come in complexes: half of those under 15 Myr stand round a few heavy ones, within some 100 pc."""
-    C, Sm = _clusters6(K, F, col, z0, rng); y = np.nonzero(C['age'] < 15.0)[0]; n = y.size
-    w = (1 - rng.random(n) * (1 - 400.0 ** -0.9)) ** (-1 / 0.9); k = rng.random(n) < K['complexes']; par = y[rng.choice(n, k.sum(), p=w / w.sum())]; me = y[k]
-    d = 0.05 * np.exp(0.7 * rng.standard_normal(me.size)); th = 2 * np.pi * rng.random(me.size)
-    dx = np.zeros(C['x'].size, np.float32); dy = dx.copy(); dx[me] = C['x'][par] + d * np.cos(th) - C['x'][me]; dy[me] = C['y'][par] + d * np.sin(th) - C['y'][me]
+    C, Sm = _clusters6(K, F, col, z0, rng); y = np.nonzero(C['age'] < 15.0)[0]; n = y.size; T = rng.standard_normal((200003, 4)); ci = Sm['ci']
+    # a cluster is no round puff: its stars stand in a few loose clumps along a drawn-out, bent patch of the same size as before
+    ox = (Sm['x'] - C['x'][ci]).astype(np.float64); oy = (Sm['y'] - C['y'][ci]).astype(np.float64); nm = np.maximum(np.bincount(ci, minlength=C['x'].size), 1); sr = np.sqrt(np.bincount(ci, ox * ox + oy * oy, C['x'].size) / nm / 2)[ci]
+    h = (ci.astype(np.int64) * 7919 + np.minimum(rng.geometric(0.3, ci.size), 8) * 104729) % 200003; e = (ci.astype(np.int64) * 31 + 11) % 200003; th = np.pi * T[e, 0]; g = K['cl_rag']
+    u = 1.15 * sr * T[h, 0]; v = sr * (0.4 * T[h, 1] + 0.3 * (T[h, 0] ** 2 - 1) * T[e, 2]); Sm['x'] = (C['x'][ci] + (1 - 0.6 * g) * ox + g * (u * np.cos(th) - v * np.sin(th))).astype(np.float32); Sm['y'] = (C['y'][ci] + (1 - 0.6 * g) * oy + g * (u * np.sin(th) + v * np.cos(th))).astype(np.float32)
+    # a complex is as rich as its neighbourhood allows (a great one alone at the rim was a round glowing ball) ...
+    q = 128; i = np.clip(((C['x'][y] + EXT) / (2 * EXT) * q).astype(int), 0, q - 1); j = np.clip(((C['y'][y] + EXT) / (2 * EXT) * q).astype(int), 0, q - 1)
+    H = ndi.gaussian_filter(np.bincount(j * q + i, minlength=q * q).reshape(q, q).astype(np.float64), 1.5)[j, i]; H = H / np.percentile(H, 75)
+    w = (1 - rng.random(n) * (1 - K['cx_most'] ** -0.9)) ** (-1 / 0.9) * np.minimum(H, 1.5) ** K['cx_rich']; k = rng.random(n) < K['complexes']; par = y[rng.choice(n, k.sum(), p=w / w.sum())]; me = y[k]
+    # ... and ragged: a handful of sub-groups strewn along a crooked, drawn-out patch, not a round cloud
+    sub = np.minimum(rng.geometric(0.28, me.size), 9); h = (par * 7919 + sub * 104729) % 200003; e = T[(par * 31 + 5) % 200003]; th = np.pi * e[:, 0]; ax = K['cx_size'] * np.exp(0.5 * e[:, 1])
+    u = ax * T[h, 0] + K['cx_sub'] * np.exp(0.4 * T[h, 2]) * rng.standard_normal(me.size); v = 0.38 * ax * T[h, 1] + 0.25 * ax * (T[h, 0] ** 2 - 1) * e[:, 2] + K['cx_sub'] * np.exp(0.4 * T[h, 2]) * rng.standard_normal(me.size)
+    dx = np.zeros(C['x'].size, np.float32); dy = dx.copy(); dx[me] = C['x'][par] + u * np.cos(th) - v * np.sin(th) - C['x'][me]; dy[me] = C['y'][par] + u * np.sin(th) + v * np.cos(th) - C['y'][me]
     C['x'] = C['x'] + dx; C['y'] = C['y'] + dy; C['z'][me] = C['z'][par]; Sm['x'] = Sm['x'] + dx[Sm['ci']]; Sm['y'] = Sm['y'] + dy[Sm['ci']]; return C, Sm
 
 
@@ -291,6 +300,13 @@ def stream7(G, K):
     return (out * (t.sum(dtype=np.float64) / out.sum(dtype=np.float64)) * K['stream_k']).astype(np.float32)
 
 
+def hold(G, K, own, stream):
+    """Where young light piles up beyond what a crowded stretch of an arm gives, less of it: star clouds stay clouds of stars, not
+    white patches (young stars blow the gas away, so no place can go on for ever). A map of the whole, 1 or less."""
+    N = stream.shape[0]; T = glx.splat2d(N, own['x'], own['y'], own['lum'].astype(np.float32)) * np.float32(K['own_k']) + stream; T = ndi.gaussian_filter(T, K['hold_L'] * N / (2 * EXT)); q = 8; g = (np.arange(0, N, q) + 0.5) / N * 2 * EXT - EXT; R = np.hypot(g[None], g[:, None])
+    T0 = K['hold_light'] * np.percentile(T[::q, ::q][(R > 5) & (R < 12)], 95); return (1 + (T / T0) ** 2) ** -0.5
+
+
 def restar(G, K, h=36.0, box=None):
     """The stars' light shared anew: the clusters' own points, the smooth stream, and the grain."""
     L = G['light']; own = L.setdefault('stars', G['stars']); L.setdefault('stream', G['stream']); s = dict(own)
@@ -298,6 +314,8 @@ def restar(G, K, h=36.0, box=None):
     s['lum'] = s['lum'] * np.float32(K['own_k'] * min(1.0, h / 36.0) ** K['own_near'])          # near, these heavy clusters come apart into their stars
     if K['grain'] > 0: g = grain7(G, K, h, box); s = {k: np.concatenate([s[k], g[k]]) for k in s}
     G['stars'] = s; G['stream'] = stream7(G, K) if K['stream_pow'] > 0 else L['stream']
+    if K['hold_light'] > 0:
+        f = hold(G, K, own, G['stream']); N = f.shape[0]; G['stream'] = (G['stream'] * f).astype(np.float32); i = np.clip(((s['x'] + EXT) / (2 * EXT) * N).astype(int), 0, N - 1); j = np.clip(((s['y'] + EXT) / (2 * EXT) * N).astype(int), 0, N - 1); s['lum'] = (s['lum'] * f[j, i]).astype(np.float32)
 
 
 def patch():
