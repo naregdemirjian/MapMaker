@@ -41,7 +41,7 @@
 // The rules, as measured (a point's owner is the nearest owner's colour; points on a line or a highlight are left out):
 //  1 no jump: between two moments, land changing owner that does not shrink as the moments are taken closer;
 //  2 it starts at the border: the first land a move takes touches land its owner showed when it set off (with no
-//    shared border on record: the part of its land nearest to that owner's);
+//    shared border on record: the part of its land nearest to that owner's; a country that held none has none to come from: D9023);
 //  3 arrived before the next: when a move that follows on from it sets off, all its land shows its owner;
 //  4 only forward: land that came to show its owner does not show another before its next recorded change;
 //  5 at rest, the record: with nothing under way, and on a film's first and last frame, the picture is the record;
@@ -526,7 +526,8 @@ try {
                   let touch = 0, shown = false;
                   for (let p = 0; p < N; p++) { if (theirs(p)) shown = true; if (wide[p] && !A.mask[p] && (rb[p] === A.g || picA.own[p] === A.g)) touch++; }
                   const adj = touch >= 10;
-                  if (shown) {
+                  // (D9023) A country that showed no land when it set off has none to come from: of several pieces given it at once the largest starts from its middle.
+                  if (shown && (adj || pic0.own.includes(A.g))) {
                     const dist = distTo(theirs);
                     let ds = 1e6, dm = 1e6;
                     for (let p = 0; p < N; p++) if (A.mask[p]) { if (dist[p] < dm) dm = dist[p]; if (pic.own[p] === A.g && pic0.own[p] !== A.g && dist[p] < ds) ds = dist[p]; }
