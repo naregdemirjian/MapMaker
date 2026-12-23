@@ -12,7 +12,6 @@ import { chapterTree, homeChapter, UNSORTED } from '../../domain/chapters.ts';
 import { eventFacts } from '../../domain/event-table.ts';
 import { period, periods } from '../../domain/periods.ts';
 import { typeColor } from '../../domain/event-types.ts';
-import { whenSays } from '../../domain/event-when.ts';
 import { chapterProgress, drawnTest } from '../../domain/status.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { chapterNow, eventFilterSet, filterKey, fitYears } from '../chapter.ts';
@@ -22,7 +21,7 @@ import { Icon } from '../components/Icon.tsx';
 import { readEventList, saveEventList } from '../event-list.ts';
 import { allHere, undatedHere } from '../events-here.ts';
 import { spaceHeld, spaceUsed, touchpadOn, wheelOf, wheelPixels, zoomFactor } from '../gestures.ts';
-import { nameWidth } from '../label-width.ts';
+import { eventWidths, nameWidth } from '../label-width.ts';
 import { useLand } from '../land.ts';
 import { lightChange } from '../lit-change.ts';
 import { eventsFrame } from '../page-facts.ts';
@@ -40,6 +39,7 @@ import { workLog } from '../diary.ts';
 import { store, useLive, type MenuItem } from '../store.ts';
 import { dateAt } from '../time/axis.ts';
 import { ChangeCard, eventSays, type CardSays } from '../time/ChangeCard.tsx';
+import { DateFlag, flagAt } from '../time/DateFlag.tsx';
 import { BAND, LOW_BAND } from '../time/period-bands.ts';
 import { intoSight } from '../time/period-dates.ts';
 import { bandDown, bandMenu, bandMove, bandOver, bandStops, bandTwice, bandUp } from '../time/period-hand.ts';
@@ -54,6 +54,7 @@ import { ChangesStrip } from './ChangesStrip.tsx';
 import { splitsNow, STRIP } from './changes.ts';
 import { ChapterNames } from './ChapterNames.tsx';
 import { columnItems, columnsNow, fromDiary, valueOf } from './columns.ts';
+import { closerIn, countedSays, listCounted } from './counted.ts';
 import { EventBoxes, type Boxed } from './EventBoxes.tsx';
 import { FilterThere, Head, useFound } from './Head.tsx';
 import { groupNow, groupSays, madeUnder, putUnder, takesEvents } from './groups.ts';
@@ -136,7 +137,7 @@ function Page({ w: W, h: H, aside, head }: { w: number; h: number; aside: number
   const { of: narrowed, again, wrote } = useNarrowed(asList), byName = useFound(asList), found = useMemo(() => (narrowed ? byName.filter((id) => narrowed.ids.has(id)) : byName), [byName, narrowed]), light = useCallback((ids: readonly string[]) => { wrote(ids); setFresh(ids); }, [wrote]);
   const foundSet = useMemo(() => (find ? new Set(found) : narrowed?.ids ?? null), [find, found, narrowed]), folds = s.collapsed.filter((k) => k.startsWith('tl:')).join('|'), listFolds = asList ? s.collapsed.filter((k) => k.startsWith('chap:') || k.startsWith('ol:')).join('|') : '', room = Math.round((rowsH - foot) / 10) * 10;
   // (`whole`: every event of it, for the years there are; `story`: what the rows show, which is only those found when that is asked.)
-  const alone = only && !!foundSet && !asList, tell = (these: boolean) => storyOf(world, allHere(), { filter: eventFilterSet(), chapter: chapterNow(), folded: new Set(store.collapsed), room, found: foundSet, only: these, widths }, `${s.branch}|${s.spaceId}|${s.fontsLoaded}|${s.engine ? 1 : 0}`);
+  const alone = only && !!foundSet && !asList, tell = (these: boolean) => storyOf(world, allHere(), { filter: eventFilterSet(), chapter: chapterNow(), folded: new Set(store.collapsed), room, found: foundSet, only: these, widths: eventWidths }, `${s.branch}|${s.spaceId}|${s.fontsLoaded}|${s.engine ? 1 : 0}`);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const whole = useMemo(() => tell(false), [evKey, shownKey, folds, room, foundSet, s.fontsLoaded]), story = useMemo(() => (alone ? tell(true) : whole), [whole, alone]);
   const byChapter = useMemo(() => new Map(story.chapters.map((c) => [c.id, c])), [story]), sort = s.timelineSort;
@@ -241,8 +242,10 @@ function Page({ w: W, h: H, aside, head }: { w: number; h: number; aside: number
     if (t) paintRows(t, v);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v, rowsH, dpr, s.fontsLoaded]);
+  // (The date viewed, on its plate over the years: a year's name it would cut is left out.)
+  const nowYear = toApproxYear(s.time), flag = flagAt(x(nowYear), w, cal.format(s.time, 'day'));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => { const g = ready(ruler.current, yearsH); if (g) paintYears(g, w, yearsH, start, end); }, [w, yearsH, start, end, dpr, evKey, s.fontsLoaded]);
+  useLayoutEffect(() => { const g = ready(ruler.current, yearsH); if (g) paintYears(g, w, yearsH, start, end, [flag]); }, [w, yearsH, start, end, dpr, evKey, s.fontsLoaded, flag.a, flag.b]);
   const pointed = useRef<{ id: string; ch: string } | null>(null), paint = () => { const g = ready(live.current, rowsH); if (g) paintHeld(g, now.current, moving, plan ? null : pointed.current); };
   useLayoutEffect(paint);
 
@@ -387,13 +390,7 @@ function Page({ w: W, h: H, aside, head }: { w: number; h: number; aside: number
   }
   /** The chapter whose row is at a height (null: none, or the unsorted). */
   const chapterAt = (y: number): string | null => { const r = now.current.laid.rows.find((q) => y + scrolled >= q.y && y + scrolled < q.y + q.h), id = r && chapterOf(r.id); return id && id !== UNSORTED ? id : null; };
-  /** Events with no room for their names, as a list: each with its date, and closer in to all of them. */
-  function listOf(e: { clientX: number; clientY: number; preventDefault: () => void }, ids: readonly string[]) {
-    const all = ids.map((id) => story.items.get(id)).filter((q): q is Item => !!q).sort((a, b) => a.ys - b.ys), a = Math.min(...all.map((q) => q.ys)), b = Math.max(...all.map((q) => q.ys));
-    const closer = () => { const f = yearsToFit(a, b, all.some((q) => q.e.start_ms !== 0)), pad = (f.end - f.start) * 0.12; store.set({ timeline: { start: f.start - pad, end: f.end + pad } }); };
-    openMenu(e, [{ label: 'Zoom to them', testId: 'tl-count-zoom', run: closer }, 'divider',
-      ...all.map((q): MenuItem => ({ label: q.name, note: whenSays(fromStore(q.e.start_day, q.e.start_ms), q.e.end_day === null ? null : fromStore(q.e.end_day, q.e.end_ms ?? 0), cal, q.e.precision, true), checked: isChosen(q.id) || undefined, testId: `tl-count-${q.name}`, run: () => chooseEvent(q.id) }))], `${all.length} events`);
-  }
+  const listOf = (e: { clientX: number; clientY: number; preventDefault: () => void }, ids: readonly string[]) => listCounted(e, story.items, ids, isChosen);
   function menuAt(e: PointerEvent | MouseEvent, px0: number, on: On | null, over: Over = 'rows') {
     const t = timeAt(yearAt(px0)), y = Math.min(shownH, place(e)[1]), here: MenuItem[] = [
       { label: `New event on ${cal.format(t, 'day')}`, testId: 'timeline-new-event', run: () => { store.setTime(t); write({ start: t, ...newAt(y) }, y); } },
@@ -484,7 +481,7 @@ function Page({ w: W, h: H, aside, head }: { w: number; h: number; aside: number
     if (!key) { if (card) quiet(); return; }
     if (event) setWanted(true);
     waiting.current = window.setTimeout(() => {
-      const says: CardSays | null = event ? eventSays(event.id, landNow.current, null) : on?.on === 'count' ? { title: `${on.ids.length} ${on.ids.length === 1 ? 'event' : 'events'}`, when: '', lines: [...on.ids.slice(0, 6).map((id) => story.items.get(id)?.name ?? ''), ...(on.ids.length > 6 ? [`and ${on.ids.length - 6} more`] : [])], foot: 'Click: the list; or closer in to all of them', lit: null } : null;
+      const says: CardSays | null = event ? eventSays(event.id, landNow.current, null) : on?.on === 'count' ? countedSays(story.items, on.ids) : null;
       setCard(says && { x: e.clientX, y: e.clientY, says });
       lightChange(says?.lit ?? null);
     }, card ? 0 : 350);
@@ -555,8 +552,7 @@ function Page({ w: W, h: H, aside, head }: { w: number; h: number; aside: number
     const on = at(px0, y), e = on.on === 'event' ? world.get('event', on.id) : undefined;
     if (e) return { id: e.id, says: `${e.name} · Click: to its date`, click: () => store.setTime(fromStore(e.start_day, e.start_ms)) };
     if (on.on !== 'count') return null;
-    const ys = on.ids.map((id) => story.items.get(id)!.ys), f = yearsToFit(Math.min(...ys), Math.max(...ys));
-    return { id: null, says: `${on.ids.length} events · Click: closer in`, click: () => store.set({ timeline: f }) };
+    return { id: null, says: `${on.ids.length} events · Click: closer in`, click: () => closerIn(story.items, on.ids) };
   }
   function planOver(px0: number, y: number) {
     const on = y >= 0 && y < rowsH, of = on ? underPlan(px0, y) : null;
@@ -623,7 +619,7 @@ function Page({ w: W, h: H, aside, head }: { w: number; h: number; aside: number
   useEffect(() => () => { const z = sized.current; if (z?.aside) uncover(z.w, z.w + z.aside, 0); }, []);
 
   // ---- what is looked at stays in view: the date when it changes, an event when it is chosen; only as far as it needs
-  const nowYear = toApproxYear(s.time), arrived = useRef(false), one = chosen.length === 1 ? chosen[0] : null;
+  const arrived = useRef(false), one = chosen.length === 1 ? chosen[0] : null;
   // (All of it was in view, and nobody has moved the years since: what lies under that column comes into view with all the rest, in the room there is.)
   const allAgain = (year: number): boolean => { const all = store.fittedYears(), is = !!all && store.isFitted() && year >= all.start && year <= all.end; if (is) { covered.current = null; stir(); store.showFitted(all); } return is; };
   useEffect(() => {
@@ -696,7 +692,7 @@ function Page({ w: W, h: H, aside, head }: { w: number; h: number; aside: number
   // (D686) The line under the rows, where one is added by typing: at the foot of the room when they are taller than it.
   const chapters = chapterTree(world).length > 0, none = begun && !!foundSet && !!listed && !listed.lines.length, tall = none ? NONE_H : laid.height - scrolled, footY = Math.min(tall, shownH - foot), pinned = full && tall > shownH - foot;
   const boxed_ = !boxes ? { x: 0, y: 0 } : (() => { const id = boxes.of.id, p = id ? placeOf(v, id) : null; return p ? { x: p.a, y: p.y0 - scrolled + 20 } : { x: boxes.of.id === undefined ? x(toApproxYear(boxes.of.start)) : w / 2, y: boxes.y - scrolled }; })();
-  const says = cal.format(s.time, 'day'), nx = Math.round(x(nowYear)), inside = nx >= -1 && nx <= w + 1, cmp = s.compare.on && s.mode === 'world' && !s.compare.same ? Math.round(x(toApproxYear(s.compare.time))) : null, plate = nameWidth(says, 12, 600) + 16;
+  const cmp = s.compare.on && s.mode === 'world' && !s.compare.same ? Math.round(x(toApproxYear(s.compare.time))) : null;
   const bring = () => { const len = end - start; store.set({ timeline: { start: nowYear - len / 3, end: nowYear + (2 * len) / 3 } }); };
   const areas = listed ? (corner ? '"corner bar bar" "corner heads whole" "corner heads periods" "corner heads years" "lines lines rows" "strip strip strip"' : '"bar bar bar" "blank heads whole" "blank heads periods" "blank heads years" "lines lines rows" "strip strip strip"') : full ? (corner ? '"corner bar" "corner whole" "corner periods" "corner years" "names rows" "strip strip"' : '"bar bar" "blank whole" "blank periods" "blank years" "names rows" "strip strip"') : '"bar bar" "blank periods" "blank years" "names rows" "strip strip"';
   // (As a list: a place for each chapter's lines together, wherever they stand.)
@@ -749,9 +745,7 @@ function Page({ w: W, h: H, aside, head }: { w: number; h: number; aside: number
       <div className="tl-years" ref={years} data-testid="timeline-ruler" data-looks="all" {...hands} title={full ? undefined : 'Drag: the date. Double-click: all of it'}>
         <canvas ref={ruler} style={{ width: w, height: yearsH }} />
         {span && <i className="tl-span" style={{ left: x(span.a), width: Math.max(2, x(span.b) - x(span.a)) }} title={`Drag an end to stretch the ${chosen.length} events chosen`} />}
-        {inside && <i className="tl-point" style={{ left: nx }} />}
-        {inside ? <span className="tl-flag" style={{ left: Math.max(2, Math.min(w - plate - 2, nx - plate / 2)), width: plate }} data-testid="timeline-flag">{says}</span>
-          : <button className={`tl-flag out${nx < 0 ? '' : ' later'}`} onClick={bring} title="The date viewed lies outside these years. Click: bring it into view" data-testid="timeline-flag"><Icon name={nx < 0 ? 'left' : 'right'} size={12} />{says}</button>}
+        <DateFlag flag={flag} bring={bring} testId="timeline-flag" />
       </div>
       {listed ? <>
         <ListHeads columns={columns} wide={wideCols} h={yearsH} heads={heads} asked={asked} again={again} tall={setOverH} sig={`${sort.by}|${sort.down}|${groupSays(grouped)}|${asked ? evKey : ''}`} />
@@ -775,7 +769,7 @@ function Page({ w: W, h: H, aside, head }: { w: number; h: number; aside: number
         <canvas ref={ground} style={{ width: w, height: rowsH }} />
         <PeriodsBehind w={w} h={rowsH} start={start} end={end} rows={places} sig={`${evKey}|${chapter}|${dpr}`} />
         {cmp !== null && cmp >= 0 && cmp <= w && <div className="tl-compared" style={{ transform: `translateX(${cmp}px)` }} />}
-        {inside && <div className="tl-now" style={{ transform: `translateX(${nx}px)` }} />}
+        {!flag.out && <div className="tl-now" style={{ transform: `translateX(${flag.x}px)` }} />}
         <div className={`tl-shown${cut ? ' cut' : ''}`} style={{ height: shownH }}>
           <canvas ref={still} style={{ width: w, height: rowsH }} />
           {waitsAt !== null && !plan && <span className="tl-waits-here muted" style={{ top: waitsAt }} data-testid="list-waits-here">No date yet: double-click here, at its date</span>}
@@ -801,6 +795,4 @@ function Page({ w: W, h: H, aside, head }: { w: number; h: number; aside: number
   );
 }
 
-/** How wide a name is: at full size, and small. */
-const widths = (name: string, key: boolean): readonly [number, number] => [nameWidth(name, 13, key ? 600 : 400), nameWidth(name, 12, key ? 600 : 400)];
 const yearSays = (y: number): string => calendarNow().format(dateAt(y, 1 / 400), 'year');

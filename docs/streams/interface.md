@@ -9,9 +9,9 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
 
 ## Where things stand
 
-- 22 December 2026, **being built** ("Ok I want you to implement all of them"), in this order: the tidy-up (D654), Plan mode
-  (D662), the workflow (D656), the timeline (D659). The frame changes under every area: take in the joined copy before
-  starting, and join often.
+- 23 December 2026: **all four are in** ("Ok I want you to implement all of them", 22 December): the tidy-up (D654), Plan mode
+  (D662), the workflow (D656), the timeline (D659). The frame changed under every area: take in the joined copy before
+  starting, and join often. **Now:** the long browser test's steps that are out of date (`e2e/workflows.e2e.ts`), some at a time.
 - **The tidy-up is in** (D663 to D665): sizes, room and colours only from the sets at the top of `src/ui/styles.css`, icons
   only drawn (`src/ui/components/Icon.tsx`), both held by `test/ui-style.test.ts`; how a button, a field, a section and a
   form look: the blocks marked D664 and D665 there.
@@ -22,7 +22,7 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
   that changes the project carries the class `plan-away` (gone in Plan) or stands in a panel at rest there, where only what
   is marked `data-looks` works (`src/ui/plan/rest.ts`); a new kind of map takes its box from `useMapBox`
   (`src/ui/plan/turn.ts`), so that it stands still at the turn.
-- **The workflow is being built**: chapters are in (D673: the groups of events are chapters now, one inside another, gone into with the
+- **The workflow is in** (D673 to D684): chapters (D673: the groups of events are chapters now, one inside another, gone into with the
   crumb at the top; read them with `src/domain/chapters.ts`, narrow to them with `src/ui/chapter.ts`). The same
   five lists stand at the left of every room (D674: Story, Cast, Maps, Shots, Notes; `ORGANISER` in `src/ui/shell/studios.ts`): a list of
   your area belongs in one of them, or opens beside them. The Cast goes by the date viewed, with every country's land over time (D675:
@@ -35,13 +35,13 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
   lists and loose ends (D681: `src/ui/find/`; what your kind of map has to find goes in `extras.ts`). Saved views (D682:
   `src/domain/views.ts`, `src/ui/saved-views.ts`). The project's home, over the room left
   (D683: `src/ui/home/`). One Export window and one Import window, each way a tab
-  (D684: `src/ui/in-out.ts`); people are People everywhere. **The workflow is in.**
-- **The timeline is being built** (`docs/TIMELINE_PLAN.md`, part 3): the page for the events is in (D685: `src/ui/timeline/`), and typing to add
+  (D684: `src/ui/in-out.ts`); people are People everywhere.
+- **The timeline is in** (`docs/TIMELINE_PLAN.md`, part 3): the page for the events (D685: `src/ui/timeline/`), and typing to add
   (D686), and periods (D687), and the List, in place of the tabs Table and Outline (D688), written like an outline, with events that have no date yet
   (D689: a list of events for a timeline or a sum asks `eventsHere()`, which leaves them out; one to choose from, `allHere()`);
   grouped, narrowed and changed many at once (D690: an `Ask` of Find's may hold several types, `typesAsked()`).
-  The Story line's chart stands in Presentation › Charts, with a second kind, a timeline (D691: `src/ui/charts/`). Next
-  History's timeline drawn alike (stage 8).
+  The Story line's chart stands in Presentation › Charts, with a second kind, a timeline (D691: `src/ui/charts/`). History's
+  timeline is drawn by the page's own parts (D692). The date viewed is `--now`, white, on everything that shows time.
 - The drafts before it, the plan (D660) and the sketchbook (D661), are not built: the user wanted neither.
 
 ## What the user asked for

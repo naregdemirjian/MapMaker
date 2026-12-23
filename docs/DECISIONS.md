@@ -61,6 +61,37 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D692. History's timeline drawn like the Timeline page (stage 8 of the timeline, the last)
+
+**Files of other areas touched:** `src/ui/timeline/` (the Timeline page: counts, small marks, the date's plate, on both alike);
+`PlanOnTimeline.tsx`; the time bar's strip; the harness and four steps of the long test.
+- **Why.** The plan's last stage. Under the map events were short bars with cut names ("The empire d…") and grey blocks; the
+  Timeline page showed the same events in another way.
+- **What it is now.** From the top: the user's periods over the years, as on the page (they stood under them); the years with
+  the date on a white plate; the chapters; **all events in one row drawn like a chapter's row of the page**: marks on one line
+  (filled: drawn; hollow: to draw; thick: it lasts), whole names under it, the most important first, the rest counted at their
+  place ("+35"), a click opening the list; then the countries. Their heading stands beside the last names and takes no height.
+- **Where nothing lies in the years shown** it says so and leads there: "next: Genghis Khan proclaimed, 1206 ›".
+- **Better on both timelines.** A count covers at most a stretch of 240 pixels: one "+568" for a whole crowded line is now "+71
+  +109 +133 +137 +118", each where its events are (and never put with a count far off: a name near by makes room). Marks of
+  a crowded line are small, so that they do not run into a chain. A year's name the date's plate would cut is left out whole.
+- **The date viewed is white everywhere** time lies along a line: both timelines, the folded strip, the small graphs of the Cast
+  and of a country, the line in the Story list. Red stays for recording, for land lost and for the hand of a film.
+- **Decided.** The row keeps its number of lanes though few events are in view: the countries' rows under it would jump each time
+  the years come to rest. One size of marks for a whole line: two sizes on it (each by the crowd at its own place) were
+  tried and looked restless.
+- **At 1,916 × 1,118**, names whole / cut before → now: 7 events 5 / 2 → 7 / 0; 116 events 4 / 13 → 26 / 0; 600 events 0 / 3 → 32 / 0;
+  the countries' rows 5, 3, 3 as before.
+- **Found by looking, and mended.** An empty writing box of Plan stayed in sight in Work where the plan guides. "km²" stuck out
+  of the narrow column of a small window. The name of another timeline that splits off covered an event's name.
+- **Measured** (1,000 events, 243 countries; before → now): the date a day later 27 → 28 ms, a year 67 → 69, moved along by code
+  19 → 14, the date dragged 17 → 16 pictures a second, slid 61, the wheel 120.
+- **Gone from the code:** the old lanes and blocks (`time/lanes.ts`), the old tracks of `timeline-layout.ts`, the old ruler.
+- **Checked:** type check; 2,054 ordinary tests (lanes' own went, new ones for the counts, the row and the heights); in the test
+  browser every act of the hand (events, counts, chapters, signs, periods, the date, the wheel, the right button, Escape, Undo),
+  Plan, the guide, comparing, another timeline, playing, an empty project, windows of 1,916, 1,277 and 1,000, heights of 90 to
+  322; five kept steps; the borders area's own test (42 of 42).
+
 ### D691. The story line chart in Presentation › Charts, and a second kind of chart: a timeline (stage 7)
 
 **Files of other areas touched:** Presentation's pages and `Shots.tsx`; `StoryLine.tsx`, `StoryDesign.tsx`; Find; the Timeline's

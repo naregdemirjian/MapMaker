@@ -7540,9 +7540,9 @@ try {
     await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
     assert.equal(await store('s.pageNow()'), 'timeline');
     await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
-    const small = await box('.tl-corner'), room = await box('[data-testid="dock-stack-timeline-story-line"]');
+    const small = await box('.tl-corner'), room = await box('[data-testid="dock-stack-timeline"]');
     assert.ok(small.height <= 160 && small.width <= 300, 'the map very small, in the corner (D656)');
-    assert.ok(room.width > page.viewportSize()!.width - 60, `the timeline (with the story line, D607) takes the room: ${room.width}`);
+    assert.ok(room.width > page.viewportSize()!.width - 60, `the timeline takes the room: ${room.width}`);
     assert.equal(await page.locator('.dock-stack.aside').count(), 0, 'no column beside it until something is chosen');
     assert.equal(await page.getByTestId('tool-strip').count(), 0);
     assert.equal(await page.getByTestId('options-bar').count(), 0);
@@ -7569,7 +7569,10 @@ try {
     await page.getByTestId('studio-history').click();
     assert.equal(await store('s.tool'), 'lasso');
     await page.getByTestId('tool-select').click();
-    // Presentation: two pages, Shots and Export, each its own layout.
+    // Presentation: three pages, Shots, Charts (D691) and Export, each its own layout.
+    await h.goto('charts');
+    assert.equal(await store('s.pageNow()'), 'charts');
+    await page.locator('[data-testid^="dock-stack-story-line"]').first().waitFor();
     await h.goto('export');
     assert.equal(await store('s.mode'), 'present');
     assert.equal(await store('s.pageNow()'), 'export');
@@ -8517,7 +8520,8 @@ try {
       for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 2] + 40 && d[i + 1] > d[i + 2] + 25) n++;
       return n;
     });
-    if (await store('s.engine.changeInstants().length')) assert.ok(yellow > 0, 'the changes as ticks');
+    // (Those not under the event's own bar.)
+    if (await store(`s.changeTimes().some((t) => Math.abs(t.day - s.world.get('event', ${JSON.stringify(id)}).start_day) / 365.2425 > (s.timeline.end - s.timeline.start) * 0.02)`)) assert.ok(yellow > 0, 'the changes as ticks');
     // Recording into none, from the bar; then into the event again: from its start, the date being outside it.
     await page.getByTestId('timebar-record').selectOption('');
     assert.equal(await store('s.recordEventId'), null);
@@ -8549,11 +8553,11 @@ try {
     await page.keyboard.up('Alt');
     const want = 0.5 * s1 * 365.2425;
     assert.ok(Math.abs(d2 - d1 - want) <= Math.max(2, want * 0.01), `half the strip apart: ${d2 - d1} days, not ${want}`);
-    // The date drawn as a red line where it was clicked (the pointer gone, so as not to show the date under it).
+    // The date drawn as a white line where it was clicked (D692; the pointer gone, so as not to show the date under it).
     await page.mouse.move(sb.x + sb.width / 2, sb.y - 200);
     await page.waitForTimeout(100);
     const cols = await Promise.all([-2, -1, 0, 1].map((k) => pixel(sb.width * 0.75 + k, 2)));
-    assert.ok(cols.some(([r, g, b]) => r > 240 && Math.abs(g - 93) < 16 && Math.abs(b - 108) < 16), `the date's line: ${JSON.stringify(cols)}`);
+    assert.ok(cols.some((c) => c.every((v) => v > 240)), `the date's line: ${JSON.stringify(cols)}`);
     // History plays from the bar, the timeline closed (the app plays it, not the timeline).
     const speed = await store('s.historyPlay.yearsPerSecond') as number;
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, yearsPerSecond: 1 }, speedChosen: true }); }); // (D537: the speeds sit in the Play ▾ menu)
@@ -8594,11 +8598,12 @@ try {
     await page.getByTestId('command-original-layout').click();
     await page.getByTestId('history-time').waitFor();
     const before = await steps();
-    // Two years far from everything else, typed; a double-click in the lanes of events names one there.
+    // Two years far from everything else, typed; a double-click in the lanes of events names one there (under the line that
+    // says what was last, D692).
     await page.getByTestId('ht-span').fill('2700 \u2013 2701');
     await page.keyboard.press('Enter');
     const time = (await page.locator('.ht-time').boundingBox())!, lanes = (await page.getByTestId('ht-events').boundingBox())!;
-    await page.mouse.dblclick(time.x + time.width / 4, lanes.y + 8);
+    await page.mouse.dblclick(time.x + time.width / 4, lanes.y + 44);
     await page.keyboard.type('The islands taken');
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => (window as any).__mapmaker.store.world.all('event').some((e: any) => e.name === 'The islands taken'));
@@ -11228,7 +11233,10 @@ try {
     await page.keyboard.press('Enter');
     await h.saved();
     assert.deepEqual(await kept(), [['World War 3', '2830-1-1', '2840-1-1', '#e5484d', 'dashed', 'light']]);
-    assert.equal(await steps(), before + 1, 'drawn, named and coloured in one step');
+    await page.getByTestId('undo').click(); await h.saved();
+    assert.deepEqual([await kept(), await steps()], [[], before], 'drawn, named and coloured in one step');
+    await page.getByTestId('redo').click(); await h.saved();
+    assert.equal((await kept()).length, 1);
     // Its end pulled by two years.
     await draw(2840, 2842);
     await h.saved();

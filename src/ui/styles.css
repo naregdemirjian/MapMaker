@@ -27,8 +27,10 @@
   --accent: #1473e6; --accent-text: #5ea3f0; --focus: #7cc7ff;
   /* Yellow: to notice (a mark, a warning). */
   --accent2: #ffd166; --on-yellow: #1a1300; --note-bg: rgba(255, 209, 102, 0.08); --note-line: rgba(255, 209, 102, 0.3); --note-solid: #3d3320;
-  /* Red: taken away, wrong; and "now" (the date's line, recording). Green: done. */
-  --danger: #d1495b; --danger-text: #ffb3bd; --danger-line: #6b2b37; --danger-bg: #3a1d24; --now: #ff5d6c;
+  /* Red: taken away, wrong; being recorded, the hand of a film. Green: done. */
+  --danger: #d1495b; --danger-text: #ffb3bd; --danger-line: #6b2b37; --danger-bg: #3a1d24; --red: #ff5d6c;
+  /* (D692) The date viewed, wherever time lies along a line: white, so that no chapter's, period's or country's colour is mistaken for it. */
+  --now: #ffffff;
   --ok: #3a9d6e; --ok-text: #5fe08a; --ok-line: #24564a; --ok-bg: #15302a;
   /* Shadows. */
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.5); --shadow-small: 0 1px 3px rgba(0, 0, 0, 0.5); --text-over: 0 1px 2px #000000;
@@ -484,7 +486,7 @@ a { color: var(--accent-text); cursor: pointer; }
 .tb-record > select { display: inline-block; width: auto; min-width: 0; max-width: 240px; margin: 0; border: none; background: transparent; height: 20px; color: var(--text); }
 .tb-record.on { border-color: var(--danger); color: var(--danger-text); background: var(--danger-bg); }
 .tb-rec-dot { font-size: 11px; color: var(--muted); }
-.tb-record.on .tb-rec-dot { color: var(--now); }
+.tb-record.on .tb-rec-dot { color: var(--red); }
 .tb-rec-label { white-space: nowrap; }
 .tb-rec-chapter { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .tb-rec-chapter i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
@@ -527,7 +529,7 @@ a { color: var(--accent-text); cursor: pointer; }
 /* (D503, comfort-20) A clip's length, read often while timing a film: 11 pixels, lighter. */
 .shot-clip-len { font-size: 11px; line-height: 13px; color: var(--text); }
 .shot-clip.on .shot-clip-len { color: var(--text); }
-.shot-clip-head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -2px; background: var(--now); pointer-events: none; }
+.shot-clip-head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -2px; background: var(--red); pointer-events: none; }
 /* A settings window in place in Properties (D209). */
 .inline-dialog .modal-actions.close-only { display: none; }
 .inline-dialog .modal-actions { justify-content: flex-start; flex-wrap: wrap; }
@@ -793,7 +795,7 @@ button.link.back { display: block; margin-bottom: 4px; }
 .key-diamond.chosen { background: var(--accent2); border-color: var(--on-accent); }
 .key-diamond.hold { border-radius: 0 50% 50% 50%; }
 .key-diamond.after { opacity: 0.45; }
-.key-lane-head { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -2px; background: var(--now); pointer-events: none; }
+.key-lane-head { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -2px; background: var(--red); pointer-events: none; }
 /* The key beside a setting of looks in a shot (D240): hollow, keyed (blue), a key at this frame (filled). */
 .keyed { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 label.inline .keyed, .inline > .keyed, .look-grid .keyed { display: inline-flex; margin-top: 0; }
@@ -957,7 +959,7 @@ label.file-button input[type=file] { display: none !important; }
 /* Changes over time */
 .period-nav { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 .history-section .gain { color: var(--ok-text); }
-.history-section .loss { color: var(--now); }
+.history-section .loss { color: var(--red); }
 
 /* Right-click menus */
 .context-menu { position: fixed; z-index: 1000; width: max-content; min-width: 220px; max-width: 320px; background: var(--panel2); border: 1px solid var(--line-strong); border-radius: 3px; box-shadow: var(--shadow); padding: 4px; }
@@ -1762,8 +1764,8 @@ button.dlook-sign.on { border-color: var(--accent); background: var(--sel); }
 .sl-bridge { pointer-events: none; }
 .sl-gap line { stroke-dasharray: 3 5; }
 .sl-gap text { font-size: 11px; font-style: italic; }
-.sl-playhead { stroke: var(--now); stroke-width: 2; pointer-events: none; }
-.sl-playhead-top { fill: var(--now); pointer-events: none; }
+.sl-playhead { stroke: var(--red); stroke-width: 2; pointer-events: none; }
+.sl-playhead-top { fill: var(--red); pointer-events: none; }
 .sl-box { fill: var(--sel-over); stroke: var(--accent); pointer-events: none; }
 .sl-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); pointer-events: none; }
 .sl-tools { position: absolute; left: 8px; top: 8px; display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--over); border: 1px solid var(--line); border-radius: 6px; z-index: 2; }
@@ -2837,7 +2839,9 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 /* (Its ground is the box's own colour: between it and the picture of the events lie the periods' colours.) */
 .ht-time { position: absolute; right: 0; top: 0; bottom: 0; overflow: hidden; background: var(--input-bg); }
 .ht-time > canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
-.ht-periods { position: absolute; left: 0; right: 0; }
+.ht-periods { position: absolute; left: 0; right: 0; top: 0; z-index: 2; background: var(--panel); }
+.ht-years { position: absolute; left: 0; right: 0; pointer-events: none; }
+.ht-span-room { position: absolute; left: 0; right: 0; }
 .ht-ground { position: absolute; left: 0; right: 0; bottom: 0; background: var(--input-bg); }
 .ht-name, .ht-head { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 var(--edge); color: var(--muted); }
 .ht-span { display: flex; align-items: center; height: 22px; padding: 0 4px 0 16px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
@@ -2845,7 +2849,8 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .ht-span input:hover { border-color: var(--line); }
 .ht-span input:focus { background: var(--input-bg); }
 .ht-span button { height: 20px; border-color: transparent; background: none; }
-.ht-head { border-top: 1px solid var(--line); box-sizing: border-box; background: var(--panel); }
+.ht-head { border-bottom: 1px solid var(--line); box-sizing: border-box; background: var(--panel); }
+.ht-head.bare { border-color: transparent; }
 .ht-head button { display: inline-flex; align-items: center; gap: 4px; margin: 0 -4px; height: 19px; padding: 0 4px; border-color: transparent; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
 .ht-head button:hover { color: var(--text); }
 .ht-rows { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden auto; }
@@ -3467,6 +3472,8 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-periods-none { position: absolute; inset: 2px 12px 2px; display: flex; align-items: center; justify-content: center; margin: 0; border: 1px dashed transparent; border-radius: 3px; font-size: 12px; pointer-events: none; }
 .tl-periods-none > span { min-width: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-periods-none.first, .tl-periods:hover > .tl-periods-none { border-color: var(--line-strong); }
+/* (While a period is drawn or moved its years stand there: the date's own plate, which they would run into, steps aside.) */
+:is(.ht, .tl-page):has(.tl-periods-says) .tl-flag:not(button) { visibility: hidden; }
 .tl-periods-says { position: absolute; top: 100%; height: 20px; margin-top: 2px; border-radius: 3px; background: var(--text); color: var(--bg); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
 .tl-names-room { grid-area: names; position: relative; min-width: 0; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
 .tl-names-shown { position: relative; overflow: hidden; }
@@ -3556,7 +3563,7 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-whole-end.last { left: auto; right: 8px; }
 .tl-whole-frame { position: absolute; top: 2px; bottom: 2px; border: 1px solid var(--muted); border-radius: 3px; background: var(--tint); box-sizing: border-box; pointer-events: none; }
 /* The date: a white line down every row, its name on a plate over the ruler. */
-.tl-now, .tl-compared { position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--on-accent); pointer-events: none; will-change: transform; }
+.tl-now, .tl-compared { position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--now); pointer-events: none; will-change: transform; }
 .tl-compared { width: 0; border-left: 1px dashed var(--accent2); background: none; }
 .tl-flag { position: absolute; bottom: 4px; height: 18px; min-height: 0; padding: 0; border: none; border-radius: 3px; background: var(--text); color: var(--bg); font-size: 12px; font-weight: 600; line-height: 18px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
 .tl-point { position: absolute; bottom: 0; margin-left: -4px; border: 4px solid transparent; border-bottom: none; border-top-color: var(--text); pointer-events: none; }
@@ -3778,7 +3785,7 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-card { position: absolute; display: flex; gap: 8px; padding: 8px 8px 8px 12px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--panel2); box-sizing: border-box; overflow: hidden; pointer-events: none; }
 .tl-card > i { position: absolute; left: -1px; top: -1px; bottom: -1px; width: 3px; }
 .tl-card.sel { border-color: var(--on-accent); }
-.tl-card.recording { border-color: var(--now); }
+.tl-card.recording { border-color: var(--red); }
 .tl-card.off { border-style: dashed; }
 .tl-card.faded, .tl-card.off { opacity: 0.4; }
 .tl-card.held { z-index: 2; box-shadow: var(--shadow); }
@@ -3787,7 +3794,7 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-card-name > .icon, .tl-card-name > .problem-mark { margin-right: 4px; vertical-align: -1px; }
 .tl-card.small .tl-card-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 .tl-key { color: var(--accent2); }
-.tl-card-rec { color: var(--now); }
+.tl-card-rec { color: var(--red); }
 .tl-card-when { display: flex; flex-wrap: wrap; height: 16px; overflow: hidden; white-space: nowrap; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 /* (How long it lasts, where that fits beside the date.) */
 .tl-card-when > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

@@ -268,10 +268,10 @@ function TimeStrip() {
         }
       }
     }
-    // The date viewed. (D539, history-125) A wider mark. (D537, history-23) Outside the strip: a small red arrow at
-    // that end (a click there brings the date into view).
+    // The date viewed. (D539, history-125) A wider mark. (D537, history-23) Outside the strip: a small arrow at that end
+    // (a click there brings the date into view). (D692) White, as on the timeline unfolded.
     const now = xOf(toApproxYear(s.time));
-    ctx.fillStyle = '#ff5d6c';
+    ctx.fillStyle = '#ffffff';
     if (now < 0 || now > w) {
       const e0 = now < 0 ? 1 : w - 1, d = now < 0 ? 1 : -1;
       ctx.beginPath(); ctx.moveTo(e0, mid); ctx.lineTo(e0 + d * 9, mid - 7); ctx.lineTo(e0 + d * 9, mid + 7); ctx.closePath(); ctx.fill();
