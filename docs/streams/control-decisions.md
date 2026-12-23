@@ -74,6 +74,11 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   light must rise with it. What is left is the light itself: the desert as bright as thick cloud (0.92; NASA's 0.33), a blue veil
   over land. Not built: a prepared trial asked for, for the main session to judge **before** step 3, whose pictures go
   through the same curve.
+  **The trial** (D1019; 03:45 UTC; its sheet, `docs/research/globe/overhaul/step3/light.jpg`, looked at row by row): clearly better by day,
+  beside NASA's picture of the same minute nearly the same; "Your map" much nearer the map; the night as today. It found
+  three plain faults beside the curve; the first (the ground counts its own light as the sky's) read in the code here: so it
+  is. To be better before it goes in: the day's edge (the photographs have orange under the blue, the trial hardly any, and
+  the Sun a larger white blob than today), a dry world's lemon sand. Shown to the user, whose choice it is; nothing built before.
 - **For Map Studio, on Thursday, seen on the way** (old faults, nothing built): a quick barren moon and a quick gas giant have
   blue rivers on their flat maps (`climateOf` knows both as `barren`); a quick frozen world is white by its palette but, by its
   climate, bare land within 30 degrees of its equator ("Photo", the satellite colours).
