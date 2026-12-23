@@ -48,7 +48,7 @@ import { galaxyAlpha } from '../space/space-renderer.ts';
 import { galaxyFramesFor, type GalaxyFrames, type GalaxyNeed } from './galaxy-frames.ts';
 import type { GalaxySettings } from '../space/galaxy.ts';
 import { holdingsAt, lanesFor, warsAmong } from '../space/realms.ts';
-import { loadPaleo, paleoGridAt, ageOf, glacialSeaAt, type PaleoSet } from '../terrain/paleo.ts';
+import { loadPaleo, paleoBetween, paleoGridAt, ageOf, planetAgeOf, glacialSeaAt, type PaleoSet } from '../terrain/paleo.ts';
 import { loadBestRelief, reliefKey, reliefDetailNow, makeGround, makeLakes, coverPicture, GROUND_VERSION, RELIEF_CLOSE_M } from '../ui/planet-relief.ts';
 import { closeUpNow, closeLevelFor } from '../ui/planet-closeups.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
@@ -279,13 +279,27 @@ export interface Ground {
   /** A simulated planet's history (D156): the key its pictures are kept by; and its land seen from space through it (D167). */
   sim?: string; covers?: CoverSet | null;
   /** (D271) The water running off its land at each of its history's pictures, youngest first: its rivers follow it. */
-  runoffs?: RiverRain[];
+  runoffs?: Array<RiverRain | null>;
   /** (D277) Its relief at about 5 km, where made: today's frames are drawn from it, and close in from its close-ups. */
   relief?: ReliefMap | null; reliefKey?: string;
   /** (D288) The planet whose relief it is: its close-ups. */
   simDef?: PlanetDefinition;
   /** (Map Studio, D4009) With the satellite colours: the whole planet's land in detail coloured by the close-in rule. */
   mapCover?: TerrainCover | null;
+}
+
+/**
+ * (D693) Which of a planet's pictures (its climate, colours and run-off at each moment of its history, each some seconds'
+ * work) a shot shows: those either side of its moments, its today alone in a story's years. With no shot, all.
+ */
+export function picturesShown(set: Pick<PaleoSet, 'ages'>, shot: ShotSettings | null): boolean[] {
+  const on = set.ages.map((_, i) => !shot || i === 0);
+  if (shot) for (let k = 0; k < Math.max(1, shot.frames); k++) {
+    const { a, b, f } = paleoBetween(set, planetAgeOf(timeAt(shot, k)));
+    on[a] = true;
+    if (f > 0) on[b] = true;
+  }
+  return on;
 }
 
 /**
@@ -315,9 +329,10 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
     const r = await simTerrain(sim);
     // (Its biomes at each of its pictures, when the look colours the land by them: D167.)
     const own = shownLook && PALETTES[look.palette].own && !ownRock(sim); // (Map Studio, D4015: an airless or molten world keeps its own rock's colours)
-    const covers = shownLook && PALETTES[look.palette].cover ? await (own ? simMapCovers : simCovers)(sim, r.set.ages) : null;
+    const only = picturesShown(r.set, shot);
+    const covers = shownLook && PALETTES[look.palette].cover ? await (own ? simMapCovers : simCovers)(sim, r.set.ages, { only }) : null;
     // (And, for the second calculation, the water running off its land at each of them, for its rivers: D271.)
-    const runoffs = sim.engine === 2 && shown(space, 'export', 'rivers') ? await Promise.all(r.set.ages.map((_, i) => simRunoff(sim, { frame: simCoverFrame(i, r.set.ages.length) }))) : null;
+    const runoffs = sim.engine === 2 && shown(space, 'export', 'rivers') ? await Promise.all(r.set.ages.map((_, i) => (only[i] ? simRunoff(sim, { frame: simCoverFrame(i, r.set.ages.length) }) : null))) : null;
     // (Its relief at about 5 km, where made: D277, the finest made, D285; with its ground's colours where the look
     // colours the land, D279.)
     const best = sim.engine === 2 ? await loadBestRelief(sim).catch(() => null) : null, relief = best?.relief ?? null;
@@ -513,8 +528,7 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   const space = world.get('map_space', shot.spaceId);
   const view = makeView(cameraAt(shot, frame), width, height);
   // The Earth through geological time (D134): the heights of the frame's moment, and the sea of the last glacial cycle.
-  const paleo = ground?.paleo ? paleoGridAt(ground.paleo, ageOf(t)) : null;
-  const simKey = ground?.sim, coverSet = ground?.covers ?? null;
+  const simKey = ground?.sim, coverSet = ground?.covers ?? null, paleo = ground?.paleo ? paleoGridAt(ground.paleo, simKey ? planetAgeOf(t) : ageOf(t)) : null;
   // (D271: the run-off of the history's picture nearest the frame's moment.)
   const runoffs = ground?.runoffs ?? null, ages = ground?.paleo?.ages ?? [];
   let nearest = 0;
@@ -545,7 +559,7 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   // The land's colours in the satellite look (D100): Earth's land cover, or the planet's biomes.
   const planet = planetOf(space);
   const bare = carved && terrainShown && PALETTES[look.palette].cover
-    ? (planet ? ground?.cover ?? coverNow(carved.grid, carved.key, (space?.radius_m ?? 6371008.8) / 1000, climateOf(planet), !!PALETTES[look.palette].own) : groundCover ?? (coverSet ? coverAt(coverSet, ageOf(t)) : ground?.cover ?? null))
+    ? (planet ? ground?.cover ?? coverNow(carved.grid, carved.key, (space?.radius_m ?? 6371008.8) / 1000, climateOf(planet), !!PALETTES[look.palette].own) : groundCover ?? (coverSet ? coverAt(coverSet, ageOf(t)) ?? coverSet.covers[0] : ground?.cover ?? null))
     : null;
   // (With the biomes painted over it, D169.)
   const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000, !!look && !!PALETTES[look.palette].own) : null;

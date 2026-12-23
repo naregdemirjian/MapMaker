@@ -30,7 +30,7 @@ import { loadViewSettings, saveViewSettings, DETAIL_TOLERANCE, type ViewSettings
 import { loadRecordLength, type RecordLength } from './record-length.ts';
 import { loadBasemap, loadBasemapDetail, type Basemap } from '../render-engine/basemap.ts';
 import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terrain/grid.ts';
-import { loadPaleo, paleoGridAt, ageOf, type PaleoSet } from '../terrain/paleo.ts';
+import { loadPaleo, paleoGridAt, ageOf, planetAgeOf, type PaleoSet } from '../terrain/paleo.ts';
 import { planetKey, type PlanetParams } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
 import { simMapCover, simWholeCover } from './mapcolour-sim.ts';
@@ -1734,7 +1734,7 @@ export class AppStore {
       const relief = def && ageOf(t) < 0.5 ? this.reliefOf(def) : null;
       if (relief?.base) relief.base.evenCells = true; // (D621)
       if (relief?.base) return { grid: relief.base, key: `sim:${sim.key}:paleo:0.0000:relief:${this.reliefKeyOf(def!)}${relief.lakes ? ':lakes' : ''}` };
-      const at = paleoGridAt(sim.set, ageOf(t));
+      const at = paleoGridAt(sim.set, planetAgeOf(t));
       at.grid.evenCells = true; // (D621)
       return { grid: at.grid, key: `sim:${sim.key}:${at.key}` };
     }

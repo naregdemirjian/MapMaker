@@ -10875,7 +10875,7 @@ try {
     await page.getByTestId('map-panel').waitFor();
     // (D482: the map's links, D441, are a group of their own; this list was left without it when they came.)
     // (D547, history-17: on History the map's groups wait folded under "About this map"; Getting started is one line once there is a country.)
-    assert.deepEqual(await groups(), ['About this map', 'Diary']);
+    assert.deepEqual(await groups(), ['Border moves', 'About this map', 'Diary']); // (D9003 on: how this map's borders move)
     assert.equal(await page.getByTestId('map-setup').count(), 0);
     await page.getByTestId('map-setup-in-studio').click();
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.pageNow()), 'map');
@@ -10983,6 +10983,8 @@ try {
     const at: [number, number] = [canvas.x + bar.x0, canvas.y + l.top + mine.y + mine.line];
     await page.mouse.click(at[0], at[1]);
     assert.deepEqual(await st('s.selection'), { kind: 'event', id });
+    // (The right column opens for it: the years step along where it would have covered the event's card.)
+    at[0] = canvas.x + (await laid()).tracks.find((t) => t.id === gid)!.bars[0].x0;
     const startOf = () => st<number>(`s.world.get('event', ${JSON.stringify(id)}).start_day`);
     const day0 = await startOf();
     const yearsPerPx = whole / canvas.width;
@@ -11014,7 +11016,9 @@ try {
     await page.getByTestId('timeline-new-name').waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await page.getByTestId('event-boxes').count(), 0);
-    // An event of another track dragged up or down onto the group's track joins the group.
+    // An event of another track dragged up or down onto the group's track joins the group. (All in view again: the right
+    // column has narrowed the years.)
+    await page.getByTestId('timeline-fit').click();
     l2 = await laid();
     const other = l2.tracks.find((t) => t.id === '__ungrouped' && !t.folded && t.bars.some((b) => b.ids.length === 1))!;
     const ob = other.bars.find((b) => b.ids.length === 1)!;
@@ -11495,7 +11499,8 @@ try {
   await h.step('Rivers drawn as guidance (D220): with the pen and the brush, their water shown above the sea, tributaries from the heights; chosen, a point moved, settings changed, taken away; undone', async () => {
     await page.getByTestId('studio-history').click();
     await h.chooseMap('Earth');
-    await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: 37, lat: 37.8, zoom: 3.4, rotation: 0, projection: 'equirectangular' }));
+    // (D530: the Terrain tool turns the Terrain view on: on before the first picture, so that the river is all that changes.)
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.chooseView('terrain'); s.setCamera({ lon: 37, lat: 37.8, zoom: 3.4, rotation: 0, projection: 'equirectangular' }); });
     await page.waitForTimeout(400);
     const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
     const before = await steps();

@@ -18,7 +18,7 @@ import { pins, setPinned } from '../../domain/pins.ts';
 import { sayWhen } from '../../domain/plan-time.ts';
 import { branchStart } from '../../temporal-engine/branches.ts';
 import { isBaseEvent, MAIN_BRANCH } from '../../world-model/schema.ts';
-import { calendarNow } from '../calendar-now.ts';
+import { calendarNow, calendarSaid } from '../calendar-now.ts';
 import { chapterMenu } from '../chapter-acts.ts';
 import { chapterNow, enterChapter, eventFilterSet, filterKey, fitChapter, fitYears } from '../chapter.ts';
 import { allHere, eventsHere } from '../events-here.ts';
@@ -173,7 +173,7 @@ export function HistoryTime() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resting, !!moving]);
   // (The date viewed, on its plate over the years; out of view, the plate stands at that end.)
-  const nowYear = toApproxYear(s.time), flag = flagAt(x(nowYear), w, cal.format(s.time, 'day'));
+  const nowYear = toApproxYear(s.time), flag = flagAt(x(nowYear), w, calendarSaid(world.get('map_space', s.spaceId)).format(s.time, 'day'));
   const compared = s.compare.on && s.mode === 'world' && !s.compare.same ? Math.round(x(toApproxYear(s.compare.time))) : null;
   const paint = () => {
     const g = ready(live.current), p = pointer.current, v = now.current;

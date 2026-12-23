@@ -167,6 +167,16 @@ export function ageOf(t: Instant): number {
   return Math.max(0, (PRESENT_DAY - (t.day + t.ms / 86_400_000)) / DAYS_PER_YEAR / 1e6);
 }
 
+/**
+ * (D693) An invented planet's age at an instant, as its pictures go: its today up to half a million years ago, as the
+ * date box says and as its relief goes (D277). A story's years are all its today: one land, whose shading, rivers and
+ * colours are made once and not anew for every century.
+ */
+export function planetAgeOf(t: Instant): number {
+  const age = ageOf(t);
+  return age < 0.5 ? 0 : age;
+}
+
 /** The instant an age (million years ago) is. */
 export function instantOfAge(ageMa: number): Instant {
   const d = PRESENT_DAY - ageMa * 1e6 * DAYS_PER_YEAR, day = Math.floor(d);
