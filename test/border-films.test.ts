@@ -210,6 +210,10 @@ test('the film of an event goes on until its border moves have arrived', () => {
   assert.equal(compare(eventsOver(w, engine, spaceId, [evs[0]], on(30)), on(90)), 0);
   assert.equal(compare(eventsOver(w, engine, spaceId, [evs[0]], on(120)), on(120)), 0, 'never shorter than asked');
   assert.equal(compare(eventsOver(w, engine, spaceId, [evs[1]], on(430)), on(430)), 0);
+  // A country annexed whole is waited for like any other change (D9013).
+  const who = (name: string) => w.all('entity').find((e) => e.name === name)!.id, end = cmd.createEvent(w, { name: 'The end', start: on(800), end: null }).result;
+  cmd.annex(w, engine, { spaceId, layerId: w.all('layer')[0]!.id, eventId: end, from: who('Middle'), to: who('West'), transition: { style: 'border', easing: 'smooth', inTurn: true, for: { n: 60, unit: 'day' } } });
+  assert.equal(compare(eventsOver(w, engine, spaceId, [end], on(830)), on(860)), 0);
   // A change still on its way beyond the film's last date does not keep the film waiting.
   const film = movingFilm(w, engine, plain(spaceId, 0, 30));
   assert.ok((film.frames - 1) / film.fps < 8, `${film.frames / film.fps} seconds`);
@@ -380,6 +384,18 @@ test('a fast film: who marches with a front stays with it, and nothing on the ma
   const { options } = frameSetup(w, film, 100, pass, 480, 270);
   assert.deepEqual(options.layerIds, [marks]);
   assert.deepEqual(options.clockLayers, visibleLayers(w, film));
+});
+
+test('a film that shows quick steps on their dates: the last one goes on at their pace, no crawl after the rush (D9013)', () => {
+  const { w, engine, spaceId } = strips([0, 3, 6, 9, 12, 15, 18, 21]), film = movingFilm(w, engine, plain(spaceId, -40, 80, 4));
+  const last = (fast: 'flow' | 'dates') => {
+    const shot = { ...film, transitions: { ...film.transitions!, fast } } as ShotSettings, r = new MapRenderer(), layers = visibleLayers(w, shot);
+    let n = 0;
+    for (let f = 0; f < shot.frames; f++) if (compare(timeAt(shot, f), on(21)) >= 0 && r.movesAt(w, engine, spaceId, layers, timeAt(shot, f), transitionOptions(shot, f)).length) n++;
+    return n / shot.fps;
+  };
+  const seconds = film.transitions!.seconds;
+  assert.ok(last('dates') > 0.25 * seconds && last('dates') < 0.6 * seconds, `on their dates it takes ${last('dates')} s of ${seconds}`);
 });
 
 test('where each change falls on a film\'s clock is looked for once, and is what it was', () => {

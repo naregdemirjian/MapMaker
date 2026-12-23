@@ -6,8 +6,9 @@
 //   real   real countries: France taken in eight months, Germany to follow after three
 //   node --disable-warning=ExperimentalWarning docs/research/borders/long-move.e2e.ts --case=bands      (after a build;
 //   the three can run side by side, half a minute each). Written to e2e/output/long-move-<case>/: a sheet of twelve days.
+//   ... --moving=<dir>   a picture of every third day instead, for a moving picture (`step7-1-two.gif`: two builds side by side)
 import { join } from 'node:path';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Harness } from '../../../e2e/harness.ts';
 
 process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
@@ -15,6 +16,7 @@ const CASES = ['bands', 'two', 'real'] as const, which = (process.argv.find((a) 
 if (!CASES.includes(which)) throw new Error(`--case= is one of ${CASES.join(', ')}`);
 /** The days of the sheet: so many times eleven days after 10 January. */
 const DAYS = { bands: [4, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 20], two: [2, 5, 7, 8, 9, 10, 11, 12, 13, 15, 17, 20], real: [4, 8, 10, 11, 12, 13, 14, 15, 16, 17, 19, 22] }[which];
+const moving = process.argv.find((a) => a.startsWith('--moving='))?.slice(9);
 const COUNTRIES = ['Spain', 'France', 'Italy', 'Switzerland', 'Belgium', 'Netherlands', 'Luxembourg', 'Germany', 'Austria', 'Denmark', 'Poland'];
 const h = new Harness(`long-move-${which}`, 4494 + CASES.indexOf(which));
 
@@ -90,11 +92,12 @@ try {
   });
   await h.step('Day by day', async () => {
     const shots: Array<{ png: string; day: string }> = [];
-    for (const k of DAYS) {
-      const day = await page.evaluate((n) => { const m = (window as any).__mapmaker, B = m.bench, t = { day: B.gregorian.fromCivil({ year: 1160, month: 1, day: 10 }).day + n * 11, ms: 0 }; m.store.setTime(t); const c = B.gregorian.toCivil(t); return `${c.day}/${c.month}`; }, k);
+    for (const k of moving ? Array.from({ length: 84 }, (_, i) => i * 3 - 9) : DAYS.map((d) => d * 11)) {
+      const day = await page.evaluate((n) => { const m = (window as any).__mapmaker, B = m.bench, t = { day: B.gregorian.fromCivil({ year: 1160, month: 1, day: 10 }).day + n, ms: 0 }; m.store.setTime(t); const c = B.gregorian.toCivil(t); return `${c.day}/${c.month}`; }, k);
       await page.waitForTimeout(250);
       shots.push({ day, png: (await page.screenshot({ clip: { x: 470, y: 90, width: 1000, height: 690 } })).toString('base64') });
     }
+    if (moving) { mkdirSync(moving, { recursive: true }); shots.forEach((s, i) => writeFileSync(join(moving, `${String(i).padStart(3, '0')}.png`), Buffer.from(s.png, 'base64'))); return; }
     const sheet = await page.evaluate(async (list) => {
       const W = 480, H = 331, cols = 4, cv = new OffscreenCanvas(cols * (W + 4), Math.ceil(list.length / cols) * (H + 4)), cx = cv.getContext('2d') as OffscreenCanvasRenderingContext2D;
       cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.font = '15px sans-serif'; cx.textBaseline = 'top'; cx.imageSmoothingQuality = 'high';

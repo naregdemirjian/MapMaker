@@ -551,6 +551,32 @@ async function byHand(): Promise<void> {
     assert.deepEqual(await underWay(), []);
     await write(settings);
   });
+
+  await h.step('A country annexed whole (D9013): its border lights up and is clicked like any other, and its panel says how it moves', async () => {
+    const id = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench, of = (name: string) => s.world.all('entity').find((e: any) => e.name === name).id;
+      const ev = s.execute((w: any) => B.commands.createEvent(w, { name: 'The end of East', start: B.gregorian.fromCivil({ year: 1955, month: 6, day: 1 }), end: null }));
+      return s.execute((w: any, e: any) => B.commands.annex(w, e, { spaceId: s.spaceId, layerId: s.layerId, eventId: ev, from: of('East'), to: of('West') })) as string;
+    });
+    await stand(1955, 6, 1);
+    const [x, y] = await at(98, 65);
+    await page.mouse.move(x - 40, y);
+    await page.mouse.move(x, y, { steps: 5 });
+    await page.waitForFunction((want) => (window as any).__mapmaker.store.borderMove.hover === want, id);
+    await page.mouse.click(x, y);
+    await page.getByTestId('border-move-box').waitFor();
+    assert.match((await page.getByTestId('move-title').textContent()) ?? '', /West annexes everything East holds/);
+    await shot('13-annexed-whole');
+    await page.getByTestId('move-later').click({ position: { x: 50, y: 12 } });
+    await until(id, 's && !!s.later');
+    await page.getByTestId('move-more').click();
+    await page.getByTestId('change-panel').waitFor();
+    assert.ok(await page.getByTestId('change-routine').isChecked(), 'made now: the new way, said in its panel too');
+    // Recorded before the overhaul, it is drawn as it was, says so and can be switched over like any other.
+    await page.evaluate((want) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setEffectTransition(w, want, { style: 'border', easing: 'smooth', for: { n: 3, unit: 'month' } })); }, id);
+    await page.getByTestId('change-routine-note').waitFor();
+    assert.equal(await page.getByTestId('change-routine').isChecked(), false);
+  });
 }
 
 // ---- the second part (D9008): the switches

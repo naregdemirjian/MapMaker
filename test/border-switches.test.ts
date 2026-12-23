@@ -193,3 +193,18 @@ test('what was told by hand is not switched over: a change told "at once", a map
   assert.deepEqual(oldWorkOf(w, spaceId), { changes: [], films: [], play: false });
   assert.equal(ids.length, 2);
 });
+
+test('a country annexed whole (D9013) is a change of land like any other: counted, switched over, and Undo brings it back', () => {
+  const { w, engine, spaceId, layerId, ids } = strips([0]);
+  const of = (name: string) => w.all('entity').find((e) => e.name === name)!.id;
+  const ev = cmd.createEvent(w, { name: 'The end of Middle', start: on(YEAR), end: on(3 * YEAR) }).result;
+  const id = cmd.annex(w, engine, { spaceId, layerId, eventId: ev, from: of('Middle'), to: of('West'), transition: { style: 'border' } }).result;
+  setBorderMoves(w, spaceId, { play: undefined }, 'x');
+  assert.deepEqual([w.get('effect', id)!.kind, w.get('effect', ids[0])!.transition], ['annex', '']);
+  assert.deepEqual(oldWorkOf(w, spaceId), { changes: [id], films: [], play: true });
+  const was = whole(w), r = switchMapOver(w, spaceId, (st) => filmOver(st as ShotSettings));
+  assert.equal((JSON.parse(w.get('effect', id)!.transition) as TransitionSpec).inTurn, true);
+  assert.deepEqual(oldWorkOf(w, spaceId), { changes: [], films: [], play: false });
+  undo(w, r);
+  assert.deepEqual(whole(w), was);
+});

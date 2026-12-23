@@ -39,8 +39,8 @@ export function keepsLength(own: boolean | undefined | null, project: boolean | 
   return own ?? project ?? true;
 }
 
-/** A later change of a parcel, as the planner needs it. */
-export interface LaterChange { t: Instant; value: string | null }
+/** A later change of a parcel, as the planner needs it (`effectId`: the change of the record it is part of). */
+export interface LaterChange { t: Instant; value: string | null; effectId?: string }
 
 /** What the planner asks of the record and the land. */
 export interface MoveRecord<C extends LaterChange = LaterChange> {
@@ -84,11 +84,10 @@ export function nextFollowing<C extends LaterChange>(rec: MoveRecord<C>, faces: 
 /**
  * (D9006) The next step of the same advance, when it is also the first change to follow on: the same owner gains
  * land beside this land before anybody takes any of it. A run of steps is a chain of these. Null: none, or another
- * owner's change (or its own owner's on the same land) comes first or at the same moment.
+ * owner's change (or its own owner's on the same land) comes first or at the same moment. (D9012: but for land the very
+ * same change gives back, as each step of the generated border shifts does.)
  */
 export function nextStep<C extends LaterChange>(rec: MoveRecord<C>, faces: readonly number[], t: Instant, value: string | null): C | null {
-  let taken: Instant | null = null;
-  for (const f of faces) for (const c of rec.laterOn(f, t)) { if (!taken || compare(c.t, taken) < 0) taken = c.t; break; }
   const own = new Set(faces), seen = new Set<number>();
   let best: C | null = null;
   for (const f of faces) for (const n of rec.beside(f)) {
@@ -99,7 +98,12 @@ export function nextStep<C extends LaterChange>(rec: MoveRecord<C>, faces: reado
       if (same(c.value, value) && !same(rec.heldBefore(n, c), value)) { best = c; break; }
     }
   }
-  return best && (!taken || compare(best.t, taken) < 0) ? best : null;
+  if (best) for (const f of faces) for (const c of rec.laterOn(f, t)) {
+    const after = compare(c.t, best.t);
+    if (after > 0) break;
+    if (after < 0 || c.effectId === undefined || c.effectId !== best.effectId) return null;
+  }
+  return best;
 }
 
 /**

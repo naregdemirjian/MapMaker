@@ -63,6 +63,8 @@ export interface Scenario {
    * the planner (D9002) and the new starts (D9003) must leave its picture as it was, to the pixel.
    */
   pin?: boolean;
+  /** Made with step 7 (D9010): not among the kept marks of `--old` and `--new`, which are never made anew for it. */
+  step7?: boolean;
 }
 
 /** The owners a scenario may use, with their colours (far apart, so a pixel's owner can be read from its colour). */
@@ -79,6 +81,21 @@ const STAGE: Moving = { style: 'border', easing: 'smooth' };
 const LIN: Moving = { style: 'border', easing: 'linear' };
 const WORK: Play = { clock: 'working' };
 const film = (dps: number, more: Partial<Extract<Play, { clock: 'film' }>> = {}): Play => ({ clock: 'film', mode: 'all', timing: 'seconds', seconds: 1.5, dps, ...more });
+/**
+ * (D9010) A border as crooked as a real one: number `k` from the top of the box down (0 to 4). The land between two of
+ * them (-1: the top of the box, 5: its bottom), from `x0` to `x1`.
+ */
+const crooked = (k: number, x: number): number => (k < 0 ? 5 : k > 4 ? 0 : Math.round((4.2 - 0.89 * k + 0.3 * Math.sin(1.7 * x + 1.3 * k) + 0.15 * Math.sin(4.1 * x + 2.1 * k) + 0.06 * Math.sin(9.7 * x + 3.3 * k)) * 1e3) / 1e3);
+const band = (a: number, b: number, x0 = 0, x1 = 12): Piece => {
+  const line = (k: number): Array<[number, number]> => (k < 0 || k > 4 ? [[x0, crooked(k, x0)], [x1, crooked(k, x1)]] : Array.from({ length: Math.round((x1 - x0) * 10) + 1 }, (_, i) => [x0 + i / 10, crooked(k, x0 + i / 10)] as [number, number]));
+  return [...line(b), ...line(a).reverse()].flat();
+};
+/** (D9010) Spain, France and Germany (Natural Earth, coarsely), turned and made small so that they fit a box. */
+const REAL: Record<'Spain' | 'France' | 'Germany', Piece> = {
+  Spain: [4.58, 1.65, 4.53, 1.6, 4.6, 1.55, 4.61, 1.42, 4.88, 1.15, 4.65, 1, 4.23, 1.11, 3.94, 1.31, 3.29, 1.25, 3.07, 1.18, 2.94, 0.86, 2.63, 0.92, 2.34, 0.77, 2.07, 0.94, 1.73, 0.89, 1.29, 1.44, 0.79, 1.56, 0.86, 1.93, 0.99, 1.96, 0.93, 1.99, 1, 2.23, 0.85, 2.34, 0.98, 2.48, 1.31, 2.51, 1.33, 2.69, 1.62, 2.77, 1.73, 3.08, 1.9, 2.98, 2.35, 3.31, 2.69, 3.29, 2.75, 3.5, 2.4, 3.85, 2.49, 3.97, 2.3, 4.06, 2.46, 4.12, 2.69, 4.5, 3.2, 4.29, 3.25, 4.07, 4.24, 2.69, 4.25, 2.55, 4.18, 2.51, 4.26, 2.21, 4.46, 1.87, 4.53, 1.9],
+  France: [7.63, 1.5, 7.45, 1.63, 6.8, 1.53, 7.03, 1.38, 6.91, 1.18, 6.79, 1.18, 6.74, 0.99, 6.52, 1.03, 6.5, 0.87, 6.3, 0.75, 6.38, 0.52, 6.21, 0.44, 5.68, 0.59, 5.61, 0.97, 5.43, 1.29, 5.02, 1.32, 4.88, 1.15, 4.61, 1.42, 4.6, 1.55, 4.58, 1.65, 4.53, 1.9, 4.46, 1.87, 4.26, 2.21, 4.18, 2.51, 4.25, 2.55, 4.24, 2.69, 4.36, 2.66, 4.85, 2.88, 5.16, 3.12, 5.07, 2.83, 5.2, 3.2, 5.43, 3.36, 5.43, 3.73, 5.53, 3.87, 5.64, 3.77, 5.52, 3.99, 5.58, 4.15, 5.35, 4.59, 5.36, 4.75, 5.48, 4.7, 5.47, 4.79, 5.54, 4.71, 5.47, 4.85, 5.53, 4.9, 5.94, 4.61, 5.93, 4.38, 6.24, 4.08, 6.52, 4.5, 6.64, 4.35, 6.55, 4.23, 6.88, 3.86, 6.85, 3.95, 6.93, 3.99, 7.41, 3.79, 7.66, 3.95, 7.9, 3.79, 7.82, 3.63, 7.9, 3.55, 7.84, 3.27, 7.92, 3.13, 7.81, 3.06, 8.01, 2.94, 7.89, 2.82, 8.06, 2.35, 8.03, 2.17, 8.17, 1.99, 8.24, 1.76, 7.84, 1.66],
+  Germany: [7.63, 1.5, 7.84, 1.66, 8.24, 1.76, 8.17, 1.99, 8.03, 2.17, 8.06, 2.35, 8.21, 2.42, 8.25, 2.6, 8.42, 2.64, 8.54, 2.93, 8.76, 2.96, 8.84, 3.13, 9.03, 2.95, 9.22, 2.99, 9.25, 3.14, 9.51, 3.14, 9.71, 3.33, 9.94, 3.14, 9.92, 2.93, 10.12, 3.04, 10.23, 2.88, 10.24, 2.65, 10.28, 3.15, 10.43, 3.14, 10.51, 3.32, 10.68, 3.07, 10.69, 2.91, 10.59, 2.89, 10.78, 2.58, 10.62, 2.49, 10.7, 2.35, 11.12, 2.2, 11.24, 1.82, 11.19, 1.57, 11.02, 1.38, 10.85, 1.36, 10.82, 1.13, 10.63, 0.95, 10.43, 0.67, 10.23, 0.61, 10.22, 0.78, 10.18, 0.73, 9.5, 1.06, 9.51, 1.14, 9.3, 0.74, 9.29, 0.26, 8.84, 0.34, 8.66, 0.1, 8.59, 0.37, 8.24, 0.58, 8.18, 0.77, 8.03, 0.76, 8.06, 0.93, 7.89, 1.31, 7.8, 1.29],
+};
 /** A year in ten seconds; forty years in ten seconds. */
 const SLOW = 36.5, FAST = 1460;
 /** Four plain steps westward to eastward, `gap` days apart. */
@@ -217,6 +234,23 @@ export function named(): Scenario[] {
   add({ name: 'Two touching pieces on one day, one owner, stages', kind: 'Land', start: ROW, events: [{ start: 0, end: 60 }], changes: [{ at: 0, owner: 'W', land: [strip(1)], ev: 0, tr: STAGE }, { at: 0, owner: 'W', land: [strip(2)], ev: 0, tr: STAGE }], plays: [WORK] });
   add({ name: 'Two countries take a third on one day, the second beside the first\'s gain only', kind: 'Owners', start: ROW_N, events: [{ start: 0, end: 60 }], changes: [{ at: 0, owner: 'W', land: [R(2, 0, 6, 4)], ev: 0, tr: STAGE }, { at: 0, owner: 'E', land: [R(6, 0, 10, 4)], ev: 0, tr: STAGE }], plays: [WORK, film(SLOW)] });
   add({ name: 'Three divide a fourth, one of them with no border on it', kind: 'Owners', start: [{ owner: 'W', land: [R(0, 0, 2, 3.5)] }, { owner: 'M', land: [R(2, 0, 10, 3.5)] }, { owner: 'E', land: [R(10, 0, 12, 3.5)] }, { owner: 'N', land: [R(0, 4.5, 12, 5)] }], events: [{ start: 0, end: 60 }], changes: [{ at: 0, owner: 'W', land: [], ev: 0, tr: STAGE, divide: { from: 'M', zones: [{ owner: 'W', land: [R(2, 0, 4.5, 3.5)] }, { owner: 'N', land: [R(4.5, 0, 7.5, 3.5)] }, { owner: 'E', land: [R(7.5, 0, 10, 3.5)] }] } }], plays: [WORK] });
+
+  // ---- the next step behind a longer move still under way (step 7; D9010): `docs/research/borders/long-move.e2e.ts`'s
+  // three cases, then the questions they leave. The next step holds the line: no island, and far from it its own date.
+  const by = (forDays: number): Moving => ({ ...STAGE, forDays });
+  const NORTH: Scenario['start'] = [{ owner: 'W', land: [band(-1, 0)] }, { owner: 'M', land: [band(0, 5)] }];
+  const seven = (x: Omit<Scenario, 'kind' | 'step7'>) => add({ ...x, kind: 'Timing', step7: true });
+  const RECORDED = film(SLOW, { mode: 'recorded' });
+  seven({ name: 'Bands: the next land all along behind a longer move', hand: true, start: NORTH, changes: [{ at: 0, owner: 'W', land: [band(0, 1)], tr: by(240) }, { at: 90, owner: 'W', land: [band(1, 2)], tr: by(90) }], plays: [WORK, RECORDED] });
+  seven({ name: 'Two at once, the eastern one longer, then the next step behind both', hand: true, start: NORTH, changes: [{ at: 0, owner: 'W', land: [band(0, 2, 0, 6)], tr: by(90) }, { at: 0, owner: 'W', land: [band(0, 2, 6, 12)], tr: by(240) }, { at: 90, owner: 'W', land: [band(2, 4)], tr: by(90) }], plays: [WORK, film(SLOW)] });
+  seven({ name: 'Real outlines: France slowly, Germany to follow', hand: true, start: [{ owner: 'E', land: [REAL.Germany] }, { owner: 'M', land: [REAL.France] }, { owner: 'W', land: [REAL.Spain] }], changes: [{ at: 0, owner: 'W', land: [REAL.France], tr: by(240) }, { at: 90, owner: 'W', land: [REAL.Germany], tr: by(90) }], plays: [WORK, RECORDED] });
+  seven({ name: 'Three longer moves with ends of their own, then the next step behind them', hand: true, start: NORTH, changes: [{ at: 0, owner: 'W', land: [band(0, 1, 0, 4)], tr: by(60) }, { at: 10, owner: 'W', land: [band(0, 1, 4, 8)], tr: by(140) }, { at: 20, owner: 'W', land: [band(0, 1, 8, 12)], tr: by(220) }, { at: 60, owner: 'W', land: [band(1, 3)], tr: by(90) }], plays: [WORK] });
+  seven({ name: 'A chain: three next steps, each behind the one before', hand: true, start: NORTH, changes: [{ at: 0, owner: 'W', land: [band(0, 1)], tr: by(240) }, { at: 60, owner: 'W', land: [band(1, 2)], tr: by(60) }, { at: 120, owner: 'W', land: [band(2, 3)], tr: by(60) }, { at: 180, owner: 'W', land: [band(3, 4)], tr: by(60) }], plays: [WORK] });
+  seven({ name: 'A next step with islands over the water', hand: true, start: [{ owner: 'W', land: [band(-1, 0)] }, { owner: 'M', land: [band(0, 2), R(1, 0.2, 4, 1.2), R(7, 0.2, 10, 1.2)] }], changes: [{ at: 0, owner: 'W', land: [band(0, 1)], tr: by(240) }, { at: 90, owner: 'W', land: [band(1, 2), R(1, 0.2, 4, 1.2), R(7, 0.2, 10, 1.2)], tr: by(90) }], plays: [WORK] });
+  seven({ name: 'A next step beside and round a longer one', hand: true, start: ROW, changes: [{ at: 0, owner: 'W', land: [R(2, 2.5, 7, 5)], tr: by(240) }, { at: 90, owner: 'W', land: [[2, 0, 10, 0, 10, 5, 7, 5, 7, 2.5, 2, 2.5]], tr: by(90) }], plays: [WORK] });
+  seven({ name: 'A next step between a longer move and its owner\'s other land', hand: true, start: [{ owner: 'W', land: [band(-1, 0), band(3, 5, 7, 12)] }, { owner: 'M', land: [band(0, 3), band(3, 5, 0, 7)] }], changes: [{ at: 0, owner: 'W', land: [band(0, 1)], tr: by(240) }, { at: 90, owner: 'W', land: [band(1, 3)], tr: by(90) }], plays: [WORK] });
+  seven({ name: 'Behind a move of its own day that is longer by its event', start: NORTH, events: [{ start: 0, end: 240 }, { start: 0, end: 90 }], changes: [{ at: 0, owner: 'W', land: [band(0, 1)], ev: 0, tr: STAGE }, { at: 0, owner: 'W', land: [band(1, 2)], ev: 1, tr: STAGE }], plays: [WORK] });
+  seven({ name: 'Another owner cuts into the next step while it holds', hand: true, start: [{ owner: 'W', land: [band(-1, 0)] }, { owner: 'M', land: [band(0, 4)] }, { owner: 'E', land: [band(4, 5)] }], changes: [{ at: 0, owner: 'W', land: [band(0, 2, 0, 6)], tr: by(90) }, { at: 0, owner: 'W', land: [band(0, 2, 6, 12)], tr: by(240) }, { at: 90, owner: 'W', land: [band(2, 4)], tr: by(90) }, { at: 130, owner: 'E', land: [band(3, 4, 4, 12)], tr: by(60) }], plays: [WORK] });
   return s;
 }
 

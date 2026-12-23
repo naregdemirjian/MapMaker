@@ -9,13 +9,15 @@ import { playPlainMove } from './border-play.ts';
 import * as cmd from '../domain/commands.ts';
 import { parseJSON, effectTime, type Resolution, type TransitionSpec } from '../temporal-engine/engine.ts';
 import { compare, diffMs, addMs, type Instant } from '../core-time/index.ts';
-import { lonLatToScreen, screenToLonLat, type View } from '../render-engine/camera.ts';
+import { lonLatToScreen, screenToLonLat, rotatePoint, type View } from '../render-engine/camera.ts';
 import { vecToLonLat, lonLatToVec } from '../geo-kernel/vec.ts';
 import { isBaseEvent, type EffectRow, type EventRow } from '../world-model/schema.ts';
 import { arrivalIn, withArrival, withKeep, withRoutine, byHand, movesSpec, spanWords, type Arrival } from '../domain/border-arrival.ts';
 import { inTurn, keepsLength } from '../domain/border-moves.ts';
 import { borderMovesOf, type BorderMoveSettings } from '../domain/border-settings.ts';
+import { givesLand } from '../domain/border-switches.ts';
 import { fmt } from './inputs.tsx';
+import { boxOfName, wordsPlace } from './border-words.ts';
 
 type Pt = [number, number];
 
@@ -35,7 +37,7 @@ export function landChanges(s: AppStore = store): LandChange[] {
   if (key === listKey) return list;
   const out: LandChange[] = [];
   for (const f of w.all('effect')) {
-    if (f.kind !== 'assign' || f.space_id !== s.spaceId || f.layer_id !== s.layerId) continue;
+    if (!givesLand(f) || f.space_id !== s.spaceId || f.layer_id !== s.layerId) continue;
     const ev = w.get('event', f.event_id);
     if (!ev) continue;
     const t = effectTime(f, ev);
@@ -244,13 +246,15 @@ export function drawBorderMoves(ctx: CanvasRenderingContext2D, v: View, s: AppSt
     ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5; ctx.stroke();
     // What it is, in a line above its land (only while pointed at: the box says it itself).
     if (s.borderMove.box) continue;
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity;
-    for (let i = 0; i < px.length; i += 2) { const x = px[i], y = px[i + 1]; if (x === x) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; } }
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < px.length; i += 2) { const x = px[i], y = px[i + 1]; if (x === x) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
     const text = tipOf(s, id);
     if (!text || !Number.isFinite(x0)) continue;
     ctx.font = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
     const wd = ctx.measureText(text).width + 14;
-    const x = Math.max(4, Math.min(v.width - wd - 4, (x0 + x1) / 2 - wd / 2)), y = Math.max(4, y0 - 28);
+    // (D9013) Not over a country's name: beside it.
+    const names = s.renderer.lastLabels.filter((l) => l.drawn !== false && l.w && l.h).map((l) => { const [nx, ny] = rotatePoint(l.x, l.y, v.cx, v.cy, v.rotation); return boxOfName(nx, ny, l.w!, l.h!, (l.angle ?? 0) + v.rotation); });
+    const [x, y] = wordsPlace({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, wd, 22, v.width, v.height, names);
     ctx.fillStyle = 'rgba(28,28,28,0.92)'; ctx.fillRect(x, y, wd, 22);
     ctx.strokeStyle = '#505050'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, wd - 1, 21);
     ctx.fillStyle = '#e0e0e0'; ctx.textBaseline = 'middle'; ctx.fillText(text, x + 7, y + 11.5);
@@ -284,7 +288,7 @@ export const mapMoves = (s: AppStore, spaceId: string | null | undefined): Borde
 
 export function moveInfo(s: AppStore, id: string): MoveInfo | null {
   const f = s.world?.get('effect', id), ev = f ? s.world!.get('event', f.event_id) : undefined;
-  if (!f || !ev || f.kind !== 'assign' || !s.engine) return null;
+  if (!f || !ev || !givesLand(f) || !s.engine) return null;
   const spec = parseJSON<TransitionSpec | null>(f.transition, null);
   const a = s.engine.arrivalOf(id), t0 = effectTime(f, ev);
   return {
@@ -409,7 +413,8 @@ export function noteWords(s: AppStore, n: Seen): string {
     case 'coast': return 'Starts from the coast: no shared border.';
     case 'last land': return 'Starts from the coast nearest to the land its owner still shows.';
     case 'waits': return 'Waits at the border until the move beside it has arrived there.';
-    case 'waits long': return `Held up by ${by}, as you set it: it goes on when that one has arrived.`;
+    case 'holds': return 'A part of it waits at the border until the move beside it has arrived there; the rest goes on.';
+    case 'waits long': return `Waits behind ${by}, still on its way: each place goes on when that one has arrived there, so this one arrives later.`;
     case 'held': return 'Sets off by itself: the move it leans on would arrive too late.';
     case 'over': return `${by} is drawn over it where that front has passed; this one goes on beneath to its own end, as you set it.`;
     case 'again': return `Its land is being taken by the same owner already (${by}): nothing starts again.`;

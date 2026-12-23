@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { playWay, type BorderMoveSettings, type PlayWay } from '../../domain/border-settings.ts';
-import { hasBorderMoves, oldWorkOf, setBorderMoves, switchMapOver, type OldWork } from '../../domain/border-switches.ts';
+import { givesLand, hasBorderMoves, oldWorkOf, setBorderMoves, switchMapOver, type OldWork } from '../../domain/border-switches.ts';
 import { filmOver } from '../../presentation/film-moves.ts';
 import type { ShotSettings } from '../../presentation/sequence.ts';
 import { mapMoves } from '../border-move-ui.ts';
@@ -47,7 +47,7 @@ function SwitchOver({ spaceId }: { spaceId: string }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const old = useMemo(() => oldWorkOf(w, spaceId), [w, spaceId, w.tableRevision('effect'), w.tableRevision('sequence'), w.tableRevision('map_space')]);
   // (Only its Play, on a map with no change of land yet: nothing to switch over. What is made from now on is new work.)
-  const any = old.changes.length > 0 || old.films.length > 0 || (old.play && w.all('effect').some((f) => f.space_id === spaceId && f.kind === 'assign' && f.event_id !== 'evt_base'));
+  const any = old.changes.length > 0 || old.films.length > 0 || (old.play && w.all('effect').some((f) => f.space_id === spaceId && givesLand(f) && f.event_id !== 'evt_base'));
   // (Switched over: said in the same place, as high as it was, so that nothing moves under the pointer. Gone when the panel is left.)
   const box = useRef<HTMLDivElement>(null), done = useRef<{ words: string; high: number } | null>(null);
   useEffect(() => { if (any) done.current = null; });

@@ -21,15 +21,16 @@ import { isBaseEvent, TABLES, TABLE_NAMES } from '../world-model/schema.ts';
 import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, type FrontField, type Rings } from './front-field.ts';
 import { frontSourceOf } from './front-source.ts';
-import { Moves, partyOf, movesFront, type FullClock, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
+import { Moves, partyOf, movesFront, mayTakeLonger, type FullClock, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
 import { Layers, layered, underOf, type LayerNote } from './front-layers.ts';
+import { MovingNames, type NamesNow } from './front-names.ts';
 import { terrainSlowness } from './front-terrain.ts';
 import { screenToLonLat, meridianOf, makeView, metresPerPixel, cornerReach, FLAT_EXTENT_DEG, DESIGN_WIDTH, type View, type Camera, type Room } from './camera.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { BasemapPainter, chooseScale, landMaskOf, visibleBounds, boxIntersects, drawRiverLines, drawDrawnRivers, drawRiverWater, drawPlanetLakes, lakeSetKey, leastLakeKm2, DEFAULT_BASEMAP_STYLE, LandMask, type Basemap, type BasemapStyle, type RiverSet, type LakeSet } from './basemap.ts';
 import type { RiverShape } from '../terrain/river-course.ts';
 import { INLAND_WATER } from '../planet/life/rock-colours.data.ts';
-import { planeShape, placeLabel, lineChoices, textWidthEm, blockHeightEm, LINE_HEIGHT, type PlaneShape } from './label-place.ts';
+import { planeOf, planeShape, placeLabel, lineChoices, textWidthEm, blockHeightEm, LINE_HEIGHT, type PlaneShape } from './label-place.ts';
 import { resolveLabelStyle, resolvePointStyle, labelSize, labelFont, labelText, labelPlaceOf, turnedBox, type LabelStyle, type CountryLabel, resolveCityStyle, cityImportance, cityThreshold, citiesShown, cityNameSize, cityClass, DEFAULT_CITY_STYLE, UNRATED_CITY, type CityStyle } from './label-style.ts';
 import { imageNow, videoNow, drawImageFit, assetEpoch, type MediaChannel } from './assets.ts';
 import { clusterPieces, joinBoxes, fitScales, type GeoBox, type FillPieces } from './fill-clusters.ts';
@@ -567,6 +568,8 @@ const solid = (p: Path2D | BlockPath): Path2D => (p instanceof BlockPath ? p.who
 /** The parcels of one owner (or one change), with a key that says exactly which outlines they are. */
 interface FaceSet { faces: number[]; key: string }
 
+/** (D9011) What a layer's labels need of the moves under way in it. */
+interface MovingLayer { groups: Map<string, TransitionGroup>; engine: Engine; spaceId: string; layerId: string; tl: Instant; clock: MoveClock }
 /** One animated change, as far as it stays the same throughout a stretch of time. */
 interface ChangeGroup {
   id: string;
@@ -630,6 +633,8 @@ interface TransitionGroup {
   spec: CompiledTransition;
   /** How far the change has progressed (0 to 1, eased). */
   progress: number;
+  /** (D9011) And before that. */
+  raw?: number;
   /** For a moving front: the area reached so far (null before anything is reached), in screen space. */
   disc: Path2D | null;
   /** How `disc` is filled: an advancing front from a border is a union of overlapping shapes. */
@@ -2797,7 +2802,7 @@ export class MapRenderer {
       if (!l) looks.set(a.eventId, (l = fullLook(id)));
       return l;
     };
-    const prepared: Array<{ id: string; ls: LayerStyle; states: Map<number, FaceState>; snap: LayerSnap; tg: { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> }; clip: boolean; wars: Array<[string, string]> }> = [];
+    const prepared: Array<{ id: string; ls: LayerStyle; states: Map<number, FaceState>; snap: LayerSnap; tg: { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> }; clip: boolean; wars: Array<[string, string]>; tl: Instant; clock: MoveClock }> = [];
     this.lastFronts = [];
     this.lastMoveNotes = [];
     this.lastMoves = [];
@@ -2824,7 +2829,7 @@ export class MapRenderer {
       const wars = ls.fronts ? warsAt(world, engine, tl, ls.fronts) : [];
       for (const [from, toward] of wars) this.lastFronts.push({ layerId, from, toward });
       for (const g of tg.groups.values()) this.lastMoves.push({ layerId, effectId: g.a.effectId, progress: g.progress, line: g.line ?? g.disc ?? null });
-      prepared.push({ id: layerId, ls, states, snap, tg, clip, wars });
+      prepared.push({ id: layerId, ls, states, snap, tg, clip, wars, tl, clock });
       landKey += `|${snap.key}|${layer.style}|${clip ? 1 : 0}`;
       fillsLand += `|${snap.key}|${styleLessBorders(layer.style)}|${clip ? 1 : 0}`;
       layerSig += `|${layerId}|${layer.style}|${clip ? 1 : 0}${wars.length ? `|w:${wars.map((w) => w.join('>')).join(',')}` : ''}`;
@@ -3369,8 +3374,8 @@ export class MapRenderer {
     const fineLand = closeCoast && terrain?.detail ? ((g: DetailGrid) => (lon: number, lat: number) => (detailHeightAt(g, lon, lat) ?? 1) > 0.5)(terrain.detail) : null;
     // (On a world without the Earth's coastline, a generated planet, names stand on the land its own heights make, D179.)
     const labelMask = opts.basemap ? landMaskOf(opts.basemap) : terrainLand && terrain ? this.terrainMask(terrain.grid, terrain.key, seaLevel) : null;
-    if (placesText && layout.labels) for (const { states, snap, clip } of prepared) {
-      for (const l of this.layerLabels(view, arr, snap, states, entities, clip ? labelMask : null, clip ? fineLand : null)) if (!labels.some((x) => x.entityId === l.entityId)) labels.push(l);
+    if (placesText && layout.labels) for (const { id: layerId, states, snap, clip, tg, tl, clock } of prepared) {
+      for (const l of this.layerLabels(view, arr, snap, states, entities, clip ? labelMask : null, clip ? fineLand : null, { groups: tg.groups, engine, spaceId, layerId, tl, clock })) if (!labels.some((x) => x.entityId === l.entityId)) labels.push(l);
     }
     // Country labels and city names are placed together: they move apart where they would overlap,
     // and where they cannot the one with less priority is hidden (larger countries, then smaller
@@ -4587,7 +4592,8 @@ export class MapRenderer {
             const prev = engine.stepBefore(spaceId, layerId, a), hp = prev && how(prev);
             if (prev && hp && hp.spec.style === 'border' && flows(prev, a)) {
               const took = o.secondsSince(prev.t) - o.secondsSince(a.t);
-              if (Number.isFinite(took) && took >= TOO_FAST) v = lastStepSeconds(seconds, land(a), land(prev) / took);
+              // (After steps too quick to see, on their dates: no crawl after the rush. In the steady flow they took longer than their dates say.)
+              if (Number.isFinite(took) && (took >= TOO_FAST || (took > 0 && !inFlow(o.fast)))) v = lastStepSeconds(seconds, land(a), land(prev) / took);
             }
           }
         }
@@ -4782,6 +4788,13 @@ export class MapRenderer {
         const next = engine.followerOf(spaceId, layerId, a), len = filmLength(secondsOf(a, h.seconds), { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
         return Number.isFinite(len) ? `s${Math.round(len * 1e4)}` : 'x';
       },
+      lengthOf: (a) => {
+        const h = how(a), since = o.secondsSince(a.t);
+        if (!h || h.end) return h ? since - o.secondsSince(h.end!) : 0;
+        if (!turn || full) return h.seconds;
+        const next = engine.followerOf(spaceId, layerId, a);
+        return filmLength(secondsOf(a, h.seconds), { since, sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
+      },
       whenAt: (a, raw) => { const h = how(a); return h?.end ? addMs(a.t, Math.round(raw * diffMs(a.t, h.end))) : undefined as unknown as Instant | null; },
       // (D9008) The clock runs on while the date stands: a film that holds, Play finishing its last moves.
       ...(full || o.secondsSince(t) > 0.02 ? { now: (a: Assignment) => { const h = how(a); return !h ? 1 : h.end ? diffMs(a.t, t) / Math.max(1, diffMs(a.t, h.end)) : planned(a, h.seconds); } } : {}),
@@ -4860,21 +4873,24 @@ export class MapRenderer {
     if (trl) ({ states, changing, sig, clock } = this.shotStates(engine, spaceId, layerId, tl, states, changing, trl, eventSecondsOf(world), eventLooks, arr));
     // (D9008) By history's own dates, on a map where every change takes its full time.
     if (clock === RECORDED_CLOCK && engine.takesFull(spaceId)) clock = { ...clock, key: 'recorded|full', full: { changes: engine.changesOf(layerId), at: () => null, now: 0 } };
+    // (D9010) A move that waits behind a longer one (set by hand, or of its own day) goes on when by the record
+    // everything has arrived: it is drawn by the same clock then as before.
+    const waiting = engine.handMoves(layerId).length > 0 || engine.recordedOver(layerId).length > 0;
     // (D7003) A look given to an event or to the project moves changes recorded with a movement too.
-    if ((project || eventLooks.size) && changing.length) {
+    if ((project || eventLooks.size) && (changing.length || waiting)) {
       const plain = states, moved = tr && own ? null : project;
       ({ states, sig } = movedStates(states, changing, sig, eventLooks, moved));
-      if (states !== plain) clock = movedClock(clock, eventLooks, moved, sig);
+      if (states !== plain || waiting) clock = movedClock(clock, eventLooks, moved, sig);
     }
     // (D9006) A run of steps keeps a steady pace: a step eases only at its run's ends.
     // (D9008: each its full time, also between the moves: the same clock throughout, whose moves are then gone through once.)
-    if (this.pacing && (changing.length || clock.full)) {
+    if (this.pacing && (changing.length || clock.full || waiting)) {
       const got = pacedStates(engine, spaceId, layerId, states, changing, sig, clock);
       ({ states, sig, clock } = got);
       for (const id of got.paced) this.lastMoveNotes.push({ effectId: id, note: 'pace' });
     }
     // (D9004) Moves that overlap, as layers: looked for only while something moves, or where the history has a length set by hand.
-    if (this.layering && (changing.length || engine.handMoves(layerId).length || engine.recordedOver(layerId).length || clock.full)) {
+    if (this.layering && (changing.length || waiting || clock.full)) {
       const got = this.layersOf(arr, engine, spaceId, layerId, clock, lookOf, tl, states, changing, sig);
       ({ states, changing, sig } = got);
       clock = got.clock;
@@ -4922,7 +4938,7 @@ export class MapRenderer {
       // Shot-made animations use the shot's easing; recorded fronts their own; recorded fades stay even.
       const progress = spec.shot || spec.style === 'advance' || spec.style === 'border' || spec.style === 'dissolve' ? ease(spec.easing, st.transition!.progress) : st.transition!.progress;
       const g: TransitionGroup = {
-        a: st.assignment!, faces: cg.region.faces, changingFaces: cg.changing.faces, advance, spec, progress, disc: null, discRule: 'evenodd', border: null,
+        a: st.assignment!, faces: cg.region.faces, changingFaces: cg.changing.faces, advance, spec, progress, raw: st.transition!.progress, disc: null, discRule: 'evenodd', border: null,
         region: this.setPath(sp, sheet, arr, cg.region), changing: cg.changing.faces.length ? this.setPath(sp, sheet, arr, cg.changing) : null,
         look: lookOf(st.assignment!), from: st.transition!.from,
         boxes: this.groupBoxes.get(cg) ?? (() => { const b: TransitionGroup['boxes'] = { key: '', changing: null, all: null }; this.groupBoxes.set(cg, b); return b; })(),
@@ -4989,7 +5005,7 @@ export class MapRenderer {
     const env: MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions } = {
       moves: this.movesFor(arr, engine, spaceId, layerId), clock, lookOf,
       fieldOf: (m: Move, a: Assignment, spec: CompiledTransition, depth: number): FrontField | null => this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], depth),
-      ...(this.layering ? { heldOf: (id: string) => this.layersKept.get(lkey)?.heldOf(id) } : {}),
+      ...(this.layering ? { heldOf: (id: string) => this.layersKept.get(lkey)?.heldOf(id), asks: (id: string) => !!this.layersKept.get(lkey)?.asks(id) } : {}),
     };
     return env;
   }
@@ -5002,8 +5018,15 @@ export class MapRenderer {
       this.layersKept.set(lkey, (L = new Layers()));
     }
     const env = this.moveEnv(arr, engine, spaceId, layerId, clock, lookOf);
-    const got = layered({ moves: env.moves, clock, stretchOf: (m, a, spec) => { const f = this.moveField(arr, env, m, a, spec, lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], 1); return (f && this.moveStretch.get(f)) || 1; } }, L, t, states, changing, sig);
+    const got = layered({ ...env, partyOf: (m, a, spec) => this.partyIn(env, m, a, spec), stretchOf: (m, a, spec) => this.stretchOf(arr, env, m, a, spec) }, L, t, states, changing, sig);
     return { ...got, clock };
+  }
+  /** (D9010) How many times its own time a move takes. Its front is worked out for this only where it may have to wait so long. */
+  private stretchOf(arr: Arrangement, env: MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions }, m: Move, a: Assignment, spec: CompiledTransition): number {
+    const way = movesFront(env, this.partyIn(env, m, a, spec), spec, 1)?.ways().next().value;
+    if (way && !mayTakeLonger(way)) return 1;
+    const f = this.moveField(arr, env, m, a, spec, env.lookOf(a), FIELD_CELLS[FIELD_CELLS.length - 1], 1);
+    return (f && this.moveStretch.get(f)) || 1;
   }
 
   /** Fields of the changes under way, the last used last, with the cells they hold together. */
@@ -5067,6 +5090,11 @@ export class MapRenderer {
   private moveStretch = new WeakMap<FrontField, number>();
   private movesBusy = new Set<string>();
 
+  /** The moves that go as one front with a move, by the looks of their changes. */
+  private partyIn(env: MoveEnv & { lookOf: (a: Assignment) => FrontLookOptions }, move: Move, a: Assignment, spec: CompiledTransition): Move[] {
+    return partyOf(env, move, a, spec, (x) => { const l = env.lookOf(x); return `${l.roughness}|${l.terrain}`; });
+  }
+
   /**
    * The field of a move's front: made from the map as it stands when the move sets off (the record and the picture's
    * clock), so the same whichever frame asks first, and over the move's whole land, so it keeps its shape when a
@@ -5087,8 +5115,7 @@ export class MapRenderer {
       if (this.movesBusy.has(key)) return null;
       this.movesBusy.add(key);
       try {
-        const alike = (x: Assignment): string => { const l = env.lookOf(x); return `${l.roughness}|${l.terrain}`; };
-        const party = kind === 'border' ? partyOf(env, move, a, spec, alike) : [move];
+        const party = kind === 'border' ? this.partyIn(env, move, a, spec) : [move];
         const fine = party.length > 1 ? FIELD_CELLS[FIELD_CELLS.length - 1] : cells;
         const pkey = `${head}|${party.map((m) => m.id).join('+')}|${fine}|${tail}`;
         f = this.partyFields.get(pkey);
@@ -5097,11 +5124,13 @@ export class MapRenderer {
           const front = movesFront(env, party, spec, depth);
           if (front) for (const way of front.ways()) {
             f = buildFrontField(front.rings, way.source, { roughness: look.roughness, seed: seedOf(party[0].effectId), cells: fine, slowAt: ground ? terrainSlowness(ground.grid, ground.seaLevel, look.terrain) : undefined });
-            if (f) { if (way.note) this.moveNotes.set(f, way.note); if (way.stretch) this.moveStretch.set(f, way.stretch); break; }
+            const longer = way.stretch ?? f?.stretch;
+            if (f) { if (way.note) this.moveNotes.set(f, longer ? 'waits long' : way.note); if (longer) this.moveStretch.set(f, longer); break; }
           }
-          if (this.partyFields.size > 400) this.partyFields.clear();
-          this.partyFields.set(pkey, f);
-        }
+        } else this.partyFields.delete(pkey);
+        // (D9013: the last used last, the longest unused go first. All at once at 400, and a second Play of a great history worked out every front again.)
+        this.partyFields.set(pkey, f);
+        if (this.partyFields.size > 600) this.partyFields.delete(this.partyFields.keys().next().value!);
         this.fieldCells += f ? f.nx * f.ny : 0;
       } finally { this.movesBusy.delete(key); }
     } else this.fieldCache.delete(key);
@@ -5127,7 +5156,8 @@ export class MapRenderer {
     if (field) {
       g.field = field;
       const note = this.moveNotes.get(field);
-      if (note) this.lastMoveNotes.push({ effectId: g.a.effectId, note });
+      // (That it waits long the layers have told, and for whom.)
+      if (note && note !== 'waits long') this.lastMoveNotes.push({ effectId: g.a.effectId, note });
       // (Land its owner still stood on is its from the first moment: shown as the move sets off.)
       const level = g.progress > 0 ? g.progress : field.still ? 1e-6 : 0;
       if (!(level > 0)) return;
@@ -7051,7 +7081,7 @@ export class MapRenderer {
     return best;
   }
 
-  private layerLabels(view: View, arr: Arrangement, snap: LayerSnap, states: Map<number, FaceState>, entities: Map<string, LabelEntity>, mask: LandMask | null = null, fineLand: ((lon: number, lat: number) => boolean) | null = null): LabelInfo[] {
+  private layerLabels(view: View, arr: Arrangement, snap: LayerSnap, states: Map<number, FaceState>, entities: Map<string, LabelEntity>, mask: LandMask | null = null, fineLand: ((lon: number, lat: number) => boolean) | null = null, moving: MovingLayer | null = null): LabelInfo[] {
     // How far each owner's changes have come (by area), for labels gliding with an animated change.
     // (Kept for the states it was worked out from: the same for every frame of the same moment.)
     let progress = this.progressOf.get(states);
@@ -7161,12 +7191,14 @@ export class MapRenderer {
     };
     const near = (p: OwnerPiece | undefined) => !!p && vis !== null && (boxIntersects(p.box, vis) || !!p.others?.some((o) => boxIntersects(o.box, vis)));
 
+    // (D9011) New work on the move: a name stands on the land shown as its country's (front-names.ts).
+    const onMove = moving && moving.groups.size && snap.animating ? this.namesNow(view, arr, snap, states, mask, fineLand, moving, vis, onScreen) : null, onTheMove = onMove && this.movingNames.concerned(onMove);
     const out: LabelInfo[] = [];
-    const owners = new Set([...piecesAfter.keys(), ...piecesBefore.keys()]);
+    const owners = new Set([...piecesAfter.keys(), ...piecesBefore.keys(), ...(onTheMove ?? [])]);
     for (const id of owners) {
       const pa = piecesAfter.get(id), pb = piecesBefore.get(id);
       // A country nowhere near the view has no label to place (most countries, close in).
-      if (vis !== null && !near(pa) && !near(pb)) continue;
+      if (vis !== null && !near(pa) && !near(pb) && (pa || pb)) continue;
       const named = entities.get(id)?.name, naming = id === this.naming, name = named || (naming ? 'New country' : '');
       if (!name) continue;
       const look = this.labelLook(id, name);
@@ -7179,6 +7211,22 @@ export class MapRenderer {
         if (total <= 0 || !p) continue;
         const size = labelSize(look.style, (Math.sqrt(total) * scale * 0.18) / view.unit) * view.unit;
         out.push({ text: look.text, lines: [look.text], x: p[0], y: p[1], size, style: look.style, entityId: id, priority: Infinity, pinned: true, ...(look.angle ? { angle: look.angle } : {}), ...(naming ? { naming } : {}) });
+        continue;
+      }
+      if (onMove && onTheMove!.has(id)) {
+        const st = look.style, per = view.unit / scale, most = 2 ** (Math.round(4 * Math.log2(st.maxSize * per)) / 4);
+        const got = this.movingNames.place(onMove, id, {
+          key: `${view.key}|${this.moving ? 1 : 0}${this.holdNames ? 1 : 0}${this.hurried ? 1 : 0}|${look.text}|${st.letterSpacing}|${st.sizeScale}|${st.maxSize}`, letterSpacing: st.letterSpacing,
+          rest: (piece) => { const r = placeSome(piece, look.text, st); return r && { pos: r.pos, font: r.fontPx / scale, lines: r.lines, piece: r.piece }; }, asks: (total) => Math.min(Math.sqrt(total) * 0.18 * st.sizeScale, most),
+        });
+        const p = got && view.projection(toLonLat(got.pos));
+        if (!got || !p || got.clear < 0.02) continue;
+        const size = labelSize(st, Math.min((Math.sqrt(got.total) * scale * 0.18) / view.unit, (got.font * scale) / view.unit)) * view.unit, lines = [...got.lines];
+        const hw = 0.8 * size * Math.max(...lines.map((l) => textWidthEm(l, false, st.letterSpacing))) + size, hh = size * (1.5 + 2 * lines.length);
+        if (p[0] + hw < 0 || p[0] - hw > view.width || p[1] + hh < 0 || p[1] - hh > view.height) continue;
+        const l: LabelInfo = { text: look.text, lines, x: p[0], y: p[1], size, style: got.clear < 1 ? { ...st, opacity: st.opacity * got.clear } : st, entityId: id, priority: got.area, ...(look.angle ? { angle: look.angle } : {}), ...(naming ? { naming } : {}) };
+        l.stays = this.staysMoving(view, onMove, id, l, (got.font * scale) / size);
+        out.push(l);
         continue;
       }
       const a = pa ? placeSome(pa, look.text, look.style) : null;
@@ -7216,6 +7264,62 @@ export class MapRenderer {
       out.push({ text: look.text, lines, x: p[0], y: p[1], size, style: look.style, entityId: id, priority: area, ...(look.angle ? { angle: look.angle } : {}), ...(stays ? { stays } : {}), ...(naming ? { naming } : {}) });
     }
     return out;
+  }
+
+  private movingNames = new MovingNames();
+  /** (D9011) What the names of countries with land on the move need to know of a picture of a layer. */
+  private namesNow(view: View, arr: Arrangement, snap: LayerSnap, states: Map<number, FaceState>, mask: LandMask | null, fineLand: ((lon: number, lat: number) => boolean) | null, moving: MovingLayer, vis: { west: number; east: number; south: number; north: number } | null, onScreen: (p: [number, number] | null) => boolean): NamesNow<OwnerPiece> {
+    const { groups, engine, spaceId, layerId, tl, clock } = moving, held = this.layersKept.get(`${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${clock.key}`), proj = view.camera.projection;
+    const whole = (b: [number, number, number, number]) => vis === null || (b[1] >= vis.south && b[3] <= vis.north && [-360, 0, 360].some((k) => b[0] + k >= vis.west && b[2] + k <= vis.east));
+    return {
+      snap, states, moves: groups, record: `${engine.revision}|${arr.spaceId}|${arr.revision}|${layerId}`, map: `${arr.spaceId}|${arr.revision}`, hurried: this.hurried, kind: `${mask ? 'land' : 'all'}|${proj}`,
+      lengthOf: (m) => clock.lengthOf(m.a) * (held?.heldOf(m.move ?? '') ?? 1),
+      before: (f, a) => engine.latest(spaceId, layerId, f, tl, a),
+      parcelAt: (lon, lat, near) => { try { const p = lonLatToVec(lon, lat); return near ? arr.locateBeside(p, lonLatToVec(near.lon, near.lat), near.parcel) : this.parcelAt(arr, p); } catch { return -1; } },
+      areaOf: (f) => arr.faceArea(f), ringsOf: (f) => arr.faceRingsLonLat(f),
+      partsOf: (faces) => {
+        const set = this.faceSet(arr, faces), gr = parcelGeometry(arr).graph(set.faces, arr.topology(), set.key), up = set.faces.map((_, i) => i), at = new Map(set.faces.map((f, i) => [f, i]));
+        const find = (i: number): number => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+        for (let q = 0; q < gr.n; q++) if (gr.across[q] >= 0) up[find(gr.of[q])] = find(gr.across[q]);
+        return (f) => { const i = at.get(f); return i === undefined ? -1 : find(i); };
+      },
+      pieceOf: (owner, faces) => this.ownerPieces(arr, new Map([[owner, this.faceSet(arr, faces)]]), mask).get(owner) ?? null,
+      inPiece: (piece, lon, lat) => insideArcs(piece.arcs, lon, lat),
+      onLand: mask ? (lon, lat) => mask.onLand(lon, lat) : null,
+      plane: (lon) => planeOf(proj, lon),
+      viewOf: (rests) => (rests.every((r) => whole(r.piece.box)) || !rests.every((r) => onScreen(view.projection([r.pos[0], r.pos[1]]) as [number, number] | null)) ? null : {
+        key: view.key,
+        shows: (lon, lat) => onScreen(view.projection([lon, lat]) as [number, number] | null) && (!fineLand || fineLand(lon, lat)),
+        box: (plane) => {
+          const b: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+          for (let i = 0; i <= 12; i++) for (const [x, y] of [[i / 12, 0], [i / 12, 1], [0, i / 12], [1, i / 12]]) {
+            const ll = screenToLonLat(view, x * view.width, y * view.height), q = ll ? plane(ll) : null;
+            if (q && Number.isFinite(q[0]) && Number.isFinite(q[1])) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); }
+          }
+          return b[2] > b[0] ? b : null;
+        },
+      }),
+    };
+  }
+  /**
+   * (D9011) Where a name on the move may stand when another's name is in its way: with its middle on its country's land as
+   * it shows now. One larger than fits there (`fits`: of its size, how much does) goes by the rule for a small country at
+   * rest (`staysOnOwn`), over gently as a front passes: written the paler the more of its box lies on another's land.
+   */
+  private staysMoving(view: View, now: NamesNow<OwnerPiece>, id: string, l: LabelInfo, fits: number): (b: [number, number, number, number]) => boolean {
+    const st = l.style, x0 = l.x, y0 = l.y, small = Math.max(0, Math.min(1, (0.8 - fits) / 0.1));
+    const at = (x: number, y: number): [number, number] => { const ll = view.projection.invert?.([x, y]); return ll && Number.isFinite(ll[0]) && Number.isFinite(ll[1]) ? this.movingNames.sharesAt(now, id, ll[0], ll[1]) : [0, 0]; };
+    return (b) => {
+      const x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2;
+      if (Math.abs(x - x0) + Math.abs(y - y0) > 1 && at(x, y)[0] < 0.5 && !small) return false;
+      if (!small) return true;
+      let own = 0, other = 0;
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { const [o, t] = at(b[0] + ((b[2] - b[0]) * (i + 0.5)) / 5, b[1] + ((b[3] - b[1]) * (j + 0.5)) / 3); own += o; other += t; }
+      const k = 1 - small * (1 - Math.min(1, own) * Math.max(0, Math.min(1, 4 - other)));
+      if (k < 0.02) return false;
+      l.style = k < 1 ? { ...st, opacity: st.opacity * k } : st;
+      return true;
+    };
   }
 
   /** (D668) The country whose name is being written, in this frame (RenderOptions.naming). */
@@ -8073,6 +8177,7 @@ const RECORDED_CLOCK: MoveClock = {
   specOf: (a) => (a.transition && compare(a.end, a.t) > 0 ? a.transition : null),
   progressAt: (a, t) => (!a.transition || compare(a.end, a.t) <= 0 ? 1 : compare(t, a.t) < 0 ? -1 : Math.max(compare(t, a.end) < 0 ? 0 : 1, diffMs(a.t, t) / Math.max(1, diffMs(a.t, a.end)))),
   lengthKey: (a) => `h${a.end.day}:${a.end.ms}`,
+  lengthOf: (a) => diffMs(a.t, a.end),
   whenAt: (a, raw) => addMs(a.t, Math.round(raw * diffMs(a.t, a.end))),
   flows: (p, n) => !!p.transition && !!n.transition && compare(p.end, p.t) > 0 && compare(n.end, n.t) > 0 && compare(p.end, n.t) === 0,
 };
@@ -8113,7 +8218,7 @@ function pacedStates(engine: Engine, spaceId: string, layerId: string, states: M
 /** (D9003) A clock whose recorded changes move as a look says (see `movedStates`). */
 function movedClock(clock: MoveClock, own: ReadonlyMap<string, OwnLook>, project: ChangeLook | null, sig: string): MoveClock {
   return {
-    ...clock, key: `${clock.key}|${sig.slice(sig.lastIndexOf('|as:'))}`,
+    ...clock, key: `${clock.key}|${sig.includes('|as:') ? sig.slice(sig.lastIndexOf('|as:')) : JSON.stringify([project, ...own])}`,
     specOf: (a) => { const was = clock.specOf(a); if (!was || was.shot) return was; const sp = movedAs(own.get(a.eventId), project, was); return sp ? (was.inTurn && !sp.inTurn ? { ...sp, inTurn: true } : sp) : was; },
   };
 }
@@ -8139,6 +8244,16 @@ function lighten(color: string, k: number): string {
   const h = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1];
   const ch = (i: number) => Math.round(parseInt(h.slice(i, i + 2), 16) + (255 - parseInt(h.slice(i, i + 2), 16)) * k);
   return `#${[0, 2, 4].map((i) => ch(i).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** (D9011) Whether a place lies inside an outline (lon0, lat0, lon1, lat1 in degrees, in any order): how often a line south from it crosses the outline. */
+function insideArcs(arcs: ArrayLike<number>, lon: number, lat: number): boolean {
+  let inside = false;
+  for (let i = 0; i < arcs.length; i += 4) {
+    const turn = 360 * Math.round((lon - (arcs[i] + arcs[i + 2]) / 2) / 360), a = arcs[i] + turn, b = arcs[i + 2] + turn;
+    if (a > lon !== b > lon && arcs[i + 1] + ((lon - a) / (b - a)) * (arcs[i + 3] - arcs[i + 1]) < lat) inside = !inside;
+  }
+  return inside;
 }
 
 /** A number from a change's id, seeding its front's pattern. */
