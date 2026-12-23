@@ -10,6 +10,7 @@ import {
   type ShotSettings, type Ease, type Cue, type CueKind, type FocusCue, type DrawCue, type NamesCue, type CalloutCue,
 } from '../../presentation/sequence.ts';
 import { passDefsFor, runExport, runStill, shotTheme, mattePowers } from '../../presentation/export-driver.ts';
+import { undated } from '../../world-model/schema.ts';
 import { isStarMap, starMapSettings } from '../../world-model/star-map.ts';
 import { themeList, themeLibrary, resolveLook, mapLook } from '../../star-look/look.ts';
 import { THEME_FIELDS, CATEGORIES, FIELD, FONTS, fontCss, fieldOffered, showValue, type LookField, type LookValue } from '../../star-look/fields.ts';
@@ -38,7 +39,7 @@ export function ShotsPanel() {
     if (changes.length) { start = changes[0]; end = changes[changes.length - 1]; if (compare(end, start) <= 0) end = add(start, 365); }
     if (s.selection?.kind === 'event') {
       const ev = w.get('event', s.selection.id);
-      if (ev && ev.id !== 'evt_base') {
+      if (ev && ev.id !== 'evt_base' && !undated(ev)) {
         start = fromStore(ev.start_day, ev.start_ms);
         end = ev.end_day !== null ? fromStore(ev.end_day, ev.end_ms ?? 0) : add(start, 30);
       }

@@ -3,14 +3,14 @@
 import { useStore, store, type MenuItem } from '../store.ts';
 import { chapterCounts, chapterTree, UNSORTED } from '../../domain/chapters.ts';
 import { chapterName, chapterNow, enterChapter } from '../chapter.ts';
-import { eventsHere } from '../events-here.ts';
+import { allHere } from '../events-here.ts';
 import { newChapterAsked } from '../chapter-acts.ts';
 import { planning, useSides } from '../plan/turn.ts';
 import { Icon } from './Icon.tsx';
 
 /** The chapters to go into, with how many events each holds. */
 export function chapterItems(): MenuItem[] {
-  const w = store.world!, now = chapterNow(), tree = chapterTree(w), counts = chapterCounts(w, eventsHere()), loose = counts.get(UNSORTED) ?? 0;
+  const w = store.world!, now = chapterNow(), tree = chapterTree(w), counts = chapterCounts(w, allHere()), loose = counts.get(UNSORTED) ?? 0;
   const line = (n: (typeof tree)[number]): MenuItem => ({ label: `${'\u2003'.repeat(n.depth)}${n.row.name}`, checked: now === n.id, note: String(counts.get(n.id) ?? 0), testId: `crumb-${n.row.name}`, run: () => enterChapter(n.id) });
   const themes = tree.filter((n) => n.theme);
   return [

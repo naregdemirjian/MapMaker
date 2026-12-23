@@ -2,9 +2,10 @@
 // changed, and the work can be read by day. The steps are the ones the project file has always kept (what Undo goes back
 // through), so it reaches back to the project's first day; nothing is asked of the user and nothing in the project changes.
 import type { World } from '../world-model/world.ts';
-import { isBaseEvent, type AnyRow, type EffectRow, type FeatureRow, type LayerRow, type RelationRow, type RowDiff, type TableName } from '../world-model/schema.ts';
+import { isBaseEvent, type AnyRow, type EffectRow, type EventRow, type FeatureRow, type LayerRow, type RelationRow, type RowDiff, type TableName } from '../world-model/schema.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { chapterWithin } from './chapters.ts';
+import { onlyFollows } from './event-outline.ts';
 
 /** What has a page of its own, and so a time it was made and changed. */
 export type WorkKind = 'event' | 'entity' | 'chapter' | 'feature' | 'shot' | 'map' | 'period';
@@ -48,7 +49,11 @@ export function touchedBy(diffs: readonly RowDiff[], get: Get): StepWork {
   for (const d of diffs) {
     const r = (d.after ?? d.before) as unknown as Record<string, unknown>, id = r.id as string, how: How = !d.before ? '+' : !d.after ? '-' : '~';
     switch (d.table) {
-      case 'event': if (!isBaseEvent(id)) touch('event', id, how); works.add('e'); break;
+      case 'event':
+        works.add('e');
+        // (D689: one with no date yet that only follows another now, because something beside it went or moved, was not worked on.)
+        if (!isBaseEvent(id) && !(d.before && d.after && onlyFollows(d.before as unknown as EventRow, d.after as unknown as EventRow))) touch('event', id, how);
+        break;
       case 'event_group': touch('chapter', id, how); works.add('e'); break;
       case 'event_group_member': touch('chapter', r.group_id, '~'); touch('event', r.event_id, '~'); works.add('e'); break;
       case 'event_type': case 'story': case 'branch': works.add('e'); break;

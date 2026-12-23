@@ -61,6 +61,38 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D689. The List is written like an outline; events may have no date yet (stage 6 of the timeline, second part)
+
+**Files of other areas touched:** star maps' `StarTimeline.tsx`, `StarPanels.tsx`, `StarShots.tsx`; the story line's `StoryLine.tsx`; Presentation; the Story list; Find; the event's page.
+- **Why.** The plan (D659, part 3): "written like an outline (Enter, Tab)", "parts by choice", "events with no date yet
+  keep their place in the outline and wait in a tray". Until now each event had to have a date the moment it was made.
+- **Writing.** Enter opens a line under the one chosen: a name, or a name with its date ("The siege, 3 May 2031"); Enter
+  makes it and opens the next. Tab: part of the one above; Shift+Tab: out again. The same keys put a chosen event in and
+  out, Alt+up and down past its neighbours, Ctrl+Enter writes its date (the plan's Ctrl+D is the Looks page's). "+ Add an
+  event" stands quietly after each chapter. An outline pasted (tabs, spaces or dashes) keeps its levels, in one step.
+- **Parts by choice.** What an event is part of was only read from its dates; now it can be said: Tab, dragging by the
+  name (before, into, after another; onto a chapter), or "Part of" on its page. Said, it stays when dates change.
+- **No date yet.** A moment beyond every calendar, kept in the same place as a date (no new form of the file). It is on
+  no timeline and nothing can be drawn into it; it stands where it was put, last where nothing says where, and is
+  counted apart ("10 with no date yet"). Its page says where its place puts it ("after “The Pact dissolves” (Feb 2041)").
+  Found under "No date yet" in Find and on the project's home.
+- **The strip** under the Story's rows holds them, only while there are any: one is dragged up onto its date (in no
+  chapter: into the row it is let go on). In the List: "Give it a date", or a double-click on the years beside it.
+- **A line without a date** means "no date yet" in the List and "on the date viewed" in the Story; a small word beside
+  what is typed says which, and changes it.
+- **Found by looking, and mended.** A name half written was lost by turning to Plan or to another page. The window went
+  white when the event shown on the right was taken away by an undo (older). Two events of one day changed places after
+  an undo. Events more than 2.7 billion years away were left off the timeline. Ctrl+A chose events of chapters not shown.
+  A star map's timeline ran to the year 27 billion for an event with no date.
+- **Decided.** The strip is the Story's only: in the List they have their lines. An event that has a chapter keeps it
+  wherever it is dropped: only its date was asked for.
+- **Measured** on 1,000 events and 800 without a date, ms: a letter 6, Enter (made, the next line open) 96 to 121, moved
+  or put in with a key 94 to 99, a day later 23, one given its date 56. The marks of D688 hold.
+- **Checked:** type check; 1,989 ordinary tests, with new ones of the order, the parts, what is typed and pasted; a new
+  step of the long test, and those of the List and of typing; scripts in the test browser (writing, moving, dragging in a
+  long list, Plan, finding, a list read with blank dates, every page's lists, a star map; 1,916 to 1,000 pixels wide).
+- **To come** (D690): groups with totals, more columns, many changed at once.
+
 ### D688. The timeline's List: the Outline and the Table in one (stage 6 of the timeline, first part)
 
 **Files of other areas touched:** the Timeline page's (`src/ui/timeline/`), the Window menu, the pages' arrangements.

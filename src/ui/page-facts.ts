@@ -7,7 +7,7 @@ import { eventDates, eventSpots, eventsNear, landOfEvent } from '../domain/thing
 import { flatOf, radiusOf } from '../domain/flat.ts';
 import { angle, lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { lonLatToScreen, makeView, type Camera } from '../render-engine/camera.ts';
-import { isBaseEvent, type EventRow } from '../world-model/schema.ts';
+import { hasDate, isBaseEvent, type EventRow } from '../world-model/schema.ts';
 import { boxInView, cameraOn, eventsBox, facesBox, type PlaceBox } from './event-places.ts';
 import { eventsHere } from './events-here.ts';
 import { landNow } from './land.ts';
@@ -44,13 +44,13 @@ export function eventsFrame(of: string, ids: string[]): { space: string; box: Pl
   return out;
 }
 
-/** The events of a chapter on the timeline viewed, in order of time. */
+/** The events of a chapter on the timeline viewed that have a date, in order of time. */
 export const chapterEvents = (id: string): EventRow[] => { const w = store.world; return w ? eventsHere().filter((e) => inChapter(w, e.id, id)) : []; };
 /** What a chapter's cover shows: the map kept for it, else its events' at their end; null: nothing. */
 export function coverOf(id: string, events: readonly EventRow[], w: number, h: number): { pic: Exclude<PictureOf, { shot: string }>; own: boolean; box: PlaceBox | null } | null {
   const world = store.world!, row = world.get('event_group', id), own = row ? chapterSettings(row).cover : undefined, { space, box } = eventsFrame(`chapter:${id}`, events.map((e) => e.id));
   if (own && world.get('map_space', own.space)) return { pic: { space: own.space, t: instant(own.day, own.ms), branch: store.branch, camera: own.camera as unknown as Camera }, own: true, box };
-  const last = events.length ? roundEvent(events.reduce((a, b) => (compare(eventDates(b).end ?? eventDates(b).start, eventDates(a).end ?? eventDates(a).start) > 0 ? b : a)).id) : null;
+  const dated = events.filter(hasDate), last = dated.length ? roundEvent(dated.reduce((a, b) => (compare(eventDates(b).end ?? eventDates(b).start, eventDates(a).end ?? eventDates(a).start) > 0 ? b : a)).id) : null;
   return last && world.get('map_space', space) ? { pic: { space, t: last.after, branch: store.branch, ...cameraFor(space, box, w, h) }, own: false, box } : null;
 }
 
@@ -83,7 +83,7 @@ export function firstMoment(): Instant {
 /** The moments just before an event and just after it is over (all its changes done). */
 export function roundEvent(id: string): { before: Instant; after: Instant } | null {
   const e = store.world?.get('event', id);
-  if (!e || isBaseEvent(id)) return null;
+  if (!e || isBaseEvent(id) || !hasDate(e)) return null;
   const start = fromStore(e.start_day, e.start_ms);
   let after = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : start;
   for (const c of landOfEvent(landNow(), id)) if (compare(c.end, after) > 0) after = c.end;

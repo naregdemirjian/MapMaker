@@ -21,7 +21,7 @@ import { movingFilm, broughtUpToDate, secondsFor, eventsOver, filmNow } from '..
 import { takeLockedSkipped, lockedSkippedIds, setLocked, updateSequence, createSequence, addDrawingShape, drawingsOfOwner, removeDrawing, type CommandResult } from '../domain/commands.ts';
 import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind, type LL as DrawLL } from '../domain/drawings.ts';
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
-import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
+import { type Instant, gregorian, toJSONValue, fromJSONValue, fromStore, add, compare, isNoDate, PRESENT_YEAR, addMs, diffMs, MS_PER_DAY } from '../core-time/index.ts';
 import { landBox } from './event-places.ts';
 import { type Camera, defaultCamera, flatCamera, defaultStarCamera, fitStarCamera, fillingCamera, keptOnMap, in3D, eyeFor, PROJECTIONS } from '../render-engine/camera.ts';
 import { MapRenderer, VIEW_QUALITY } from '../render-engine/map-renderer.ts';
@@ -65,7 +65,7 @@ import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import type { RiverRain } from '../terrain/rivers.ts';
 import { keyOf as contentKey } from '../planet/state/hash.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
-import { MAIN_BRANCH, isBaseEvent, invertDiffs, composeDiffs, type MapSpaceRow, type EventRow, type RowDiff } from '../world-model/schema.ts';
+import { MAIN_BRANCH, hasDate, isBaseEvent, undated, invertDiffs, composeDiffs, type MapSpaceRow, type EventRow, type RowDiff } from '../world-model/schema.ts';
 import { DEFAULT_PERIOD, type PeriodSpec } from '../domain/history-view.ts';
 import { periods, periodThere } from '../domain/periods.ts';
 import { setAssetBase } from '../render-engine/assets.ts';
@@ -1371,6 +1371,8 @@ export class AppStore {
   contextMenu: ContextMenu | null = null;
   /** Counts up to ask the inspector to put the cursor in the name box (after a star or group is made). */
   focusName = 0;
+  /** (D689) The same, for the box of an event's date. */
+  focusDate = 0;
   /** (D551, views-102) After going up a link to the wider map: the way back to the closer one (Alt+←). */
   linkBack: { to: string; from: string; name: string } | null = null;
   /** (D551, views-49) Counts up to ask a galaxy map to open its Render… choices. */
@@ -1570,12 +1572,12 @@ export class AppStore {
   /** (D505) A project opens inside its story: at the date last viewed when it lies within the events, else at the
    *  first event (never at 1 January 2000, six centuries after the Mongols). A project with no events keeps it. */
   private timeInStory() {
-    const evs = this.world?.all('event').filter((e) => !isBaseEvent(e.id) && Number.isFinite(e.start_day) && Math.abs(e.start_day) < 1e12) ?? [];
+    const evs = this.world?.all('event').filter((e) => !isBaseEvent(e.id) && hasDate(e)) ?? [];
     if (evs.length === 0) return;
     let lo = evs[0], hi = fromStore(evs[0].start_day, evs[0].start_ms);
     for (const e of evs) {
       if (compare(fromStore(e.start_day, e.start_ms), fromStore(lo.start_day, lo.start_ms)) < 0) lo = e;
-      const end = e.end_day !== null && Math.abs(e.end_day) < 1e12 ? fromStore(e.end_day, e.end_ms ?? 0) : fromStore(e.start_day, e.start_ms);
+      const end = e.end_day !== null && hasDate({ start_day: e.end_day }) ? fromStore(e.end_day, e.end_ms ?? 0) : fromStore(e.start_day, e.start_ms);
       if (compare(end, hi) > 0) hi = end;
     }
     const first = fromStore(lo.start_day, lo.start_ms);
@@ -1589,6 +1591,8 @@ export class AppStore {
   underHome(f: () => void): void { const was = this.homeStays; this.homeStays = true; try { f(); } finally { this.homeStays = was; } }
   private homeStays = false;
   set(patch: Partial<AppStore>) {
+    // (D689) An event with no date yet, gone to: the date viewed stays.
+    if (patch.time && isNoDate(patch.time)) { patch = { ...patch }; delete patch.time; }
     // (D683) Whatever is opened is seen: the project's home makes way for it.
     if (this.home && !this.homeStays && !('home' in patch) && (patch.selection || patch.page || patch.mode || patch.spaceId || patch.shotId || patch.starMode || patch.chapter)) patch = { ...patch, home: null };
     if (this.home && patch.home === null) this.leftOff = null;
@@ -2505,7 +2509,7 @@ export class AppStore {
    * it), a drawing tool in hand.
    */
   drawInHistory(id: string) {
-    if (!this.world?.get('event', id)) return;
+    if (!this.world?.get('event', id) || this.saidUndated(id)) return;
     this.jumpTo('history');
     // (D578, history-33) Give to starts on the one the event already gives land to (the Mongol Empire for Mohi),
     // else on the last country given land to; never on "Nobody".
@@ -2543,6 +2547,13 @@ export class AppStore {
     this.setCamera({ ...this.camera, lon: cam.lon, lat: cam.lat, zoom: cam.zoom });
   }
 
+  /** (D689) An event with no date yet: said to need one before anything is drawn in it. */
+  private saidUndated(id: string): boolean {
+    const e = this.world?.get('event', id);
+    if (!e || !undated(e)) return false;
+    this.toast(`“${e.name}” has no date yet: the map is drawn at a date. Give it one first.`, 'refusal');
+    return true;
+  }
   /**
    * What is drawn goes into an event without asking (D243, D244): from its start unless the date viewed is within it,
    * a drawing tool in hand; or (null) into none, the drawing asking again.
@@ -2550,6 +2561,7 @@ export class AppStore {
   recordInto(id: string | null) {
     const e = id ? this.world?.get('event', id) : null;
     if (!e) { this.set({ recordEventId: null }); return; }
+    if (this.saidUndated(e.id)) return;
     const start = fromStore(e.start_day, e.start_ms), end = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : start;
     const inside = compare(this.time, start) >= 0 && compare(this.time, end) <= 0;
     this.set({ recordEventId: e.id, time: inside ? this.time : start, tool: this.tool === 'select' ? 'lasso' : this.tool });
@@ -2623,7 +2635,7 @@ export class AppStore {
   /** `of` (D687): a period with these events in it, by its own name and dates. */
   shotOfEvents(ids: string[], of?: { name: string; start: Instant; end: Instant }) {
     const w = this.world;
-    const evs = (w ? ids.map((id) => w.get('event', id)).filter((e): e is EventRow => !!e) : []).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
+    const evs = (w ? ids.map((id) => w.get('event', id)).filter((e): e is EventRow => !!e && !undated(e)) : []).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
     if (!w || (!evs.length && !of)) return;
     const start = of?.start ?? fromStore(evs[0].start_day, evs[0].start_ms);
     const last = of?.end ?? evs.reduce((m, e) => { const t = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : fromStore(e.start_day, e.start_ms); return compare(t, m) > 0 ? t : m; }, start);
@@ -3505,7 +3517,7 @@ export class AppStore {
   /** Go to a date; `live`: while scrubbing (the panels catch up when the scrubbing pauses). */
   /** When the moment shown was last changed by dragging (performance.now()): while that goes on, the map places names less finely (see MapView). */
   timeDraggedAt = -Infinity;
-  setTime(t: Instant, live = false) { this.time = t; if (live) { this.timeDraggedAt = performance.now(); this.notifyLive(); } else this.notify(); }
+  setTime(t: Instant, live = false) { if (isNoDate(t)) return; this.time = t; if (live) { this.timeDraggedAt = performance.now(); this.notifyLive(); } else this.notify(); }
 
   /** After the map shown changed: the timeline fitted again when geological time (D134, D156) comes or goes. */
   /** (flatcity-26) Each flat map's tool and its settings, as left on it this visit. */
@@ -3566,7 +3578,7 @@ export class AppStore {
     const w = this.world;
     if (!w) return null;
     let lo = Infinity, hi = -Infinity, hours = false;
-    for (const e of w.rows('event')) { if (isBaseEvent(e.id)) continue; hours ||= e.start_ms !== 0 || !!e.end_ms; const a = e.start_day / 365.2425 + 1970, b = e.end_day !== null ? e.end_day / 365.2425 + 1970 : a; lo = Math.min(lo, a); hi = Math.max(hi, b); }
+    for (const e of w.rows('event')) { if (isBaseEvent(e.id) || undated(e)) continue; hours ||= e.start_ms !== 0 || !!e.end_ms; const a = e.start_day / 365.2425 + 1970, b = e.end_day !== null ? e.end_day / 365.2425 + 1970 : a; lo = Math.min(lo, a); hi = Math.max(hi, b); }
     for (const f of w.rows('effect')) if (f.at_day !== null) { const a = f.at_day / 365.2425 + 1970; lo = Math.min(lo, a); hi = Math.max(hi, a); }
     // (D687) No events yet: the periods that are marked already.
     if (!Number.isFinite(lo)) for (const p of periods(w)) { const a = p.start.day / 365.2425 + 1970, b = p.end.day / 365.2425 + 1970; hours ||= p.start.ms !== 0 || p.end.ms !== 0; lo = Math.min(lo, a); hi = Math.max(hi, b); }
@@ -3577,7 +3589,7 @@ export class AppStore {
     const w = this.world;
     if (!w) return;
     let lo = Infinity, hi = -Infinity;
-    for (const id of ids) { const e = w.get('event', id); if (!e) continue; const a = e.start_day / 365.2425 + 1970, b = e.end_day !== null ? e.end_day / 365.2425 + 1970 : a; lo = Math.min(lo, a); hi = Math.max(hi, b); }
+    for (const id of ids) { const e = w.get('event', id); if (!e || undated(e)) continue; const a = e.start_day / 365.2425 + 1970, b = e.end_day !== null ? e.end_day / 365.2425 + 1970 : a; lo = Math.min(lo, a); hi = Math.max(hi, b); }
     if (!Number.isFinite(lo)) return;
     const pad = Math.max(0.5, (hi - lo) * 0.2);
     this.set({ timeline: { start: lo - pad, end: hi + pad } });
@@ -3588,7 +3600,7 @@ export class AppStore {
     const here = this.world.get('map_space', this.spaceId);
     if (isGeologicalMap(here)) {
       const sim = simOf(here), span = sim ? (simParams(sim).durationMyr ?? 500) * 1e6 : 540e6;
-      const years = this.world.all('event').filter((e) => !isBaseEvent(e.id)).map((e) => e.start_day / 365.2425 + 1970);
+      const years = this.world.all('event').filter((e) => !isBaseEvent(e.id) && !undated(e)).map((e) => e.start_day / 365.2425 + 1970);
       return { start: Math.min(PRESENT_YEAR - span * 1.01 - 5e6, ...years), end: Math.max(PRESENT_YEAR + 50, ...years) };
     }
     // (D519, session-3) Changes made at a date without an event (a correction, people and cities placed) count too.

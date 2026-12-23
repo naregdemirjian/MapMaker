@@ -497,13 +497,13 @@ export function keyWords(text: string, mac: boolean = onMac()): string {
 // ---------------------------------------------------------------------------------------------------------------------
 // (D502, input-25) A double-click on a thing means its name: the panel showing it puts the cursor in its name box.
 
-let focusHandled = 0;
+const focusHandled = { name: 0, date: 0 };
 /**
  * Non-zero once each time the cursor has been asked into the name box (`store.focusName` counted up: a thing just made,
  * Rename chosen, or the thing double-clicked): the panel showing at that moment puts it there.
  */
-export function useFocusRequest(asked: number): number {
-  const key = asked !== focusHandled ? asked : 0;
-  useEffect(() => { focusHandled = asked; });
+export function useFocusRequest(asked: number, what: keyof typeof focusHandled = 'name'): number {
+  const key = asked !== focusHandled[what] ? asked : 0;
+  useEffect(() => { focusHandled[what] = asked; });
   return key;
 }

@@ -2,9 +2,9 @@
 // whether anything is drawn into it yet, who it involves, its changes by kind, the shots over it; and the list of
 // events as a CSV file, written and read back (events read from a list have nothing drawn: they are planned).
 import type { World } from '../world-model/world.ts';
-import type { EventRow } from '../world-model/schema.ts';
+import { undated, type EventRow } from '../world-model/schema.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
-import { compare, type Calendar, type Instant, fromStore } from '../core-time/index.ts';
+import { compare, type Calendar, type Instant, fromStore, NO_DATE } from '../core-time/index.ts';
 import { dateAt, type ShotSettings } from '../presentation/sequence.ts';
 
 /** What an event holds: its changes (how many, by kind), who they are about, and how many places of land change hands in it. */
@@ -93,6 +93,7 @@ function shotSpans(world: World): Array<[Instant, Instant, string]> {
 
 /** The shots that show some of an event's time (its span, or its moment). */
 export function shotsAcross(world: World, e: Pick<EventRow, 'start_day' | 'start_ms' | 'end_day' | 'end_ms'>): string[] {
+  if (undated(e)) return [];
   const start = fromStore(e.start_day, e.start_ms), end = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : start;
   return shotSpans(world).filter(([lo, hi]) => compare(start, hi) <= 0 && compare(end, lo) >= 0).map((x) => x[2]);
 }
@@ -108,7 +109,7 @@ export function eventsCsv(world: World, events: EventRow[], cal: Calendar, group
   const lines = ['Name,Starts,Ends,Type,Chapters'];
   for (const e of events) {
     const prec = e.precision === 'year' ? 'year' : 'day';
-    const start = cal.format(fromStore(e.start_day, e.start_ms), prec);
+    const start = undated(e) ? '' : cal.format(fromStore(e.start_day, e.start_ms), prec);
     const end = e.end_day !== null ? cal.format(fromStore(e.end_day, e.end_ms ?? 0), prec) : '';
     const type = world.get('event_type', e.type_id)?.name ?? '';
     lines.push([e.name, start, end, type, groupsOf(e.id).join('; ')].map(cell).join(','));
@@ -136,7 +137,7 @@ export interface ListedEvent { name: string; start: Instant; end: Instant | null
 /**
  * Events from a CSV file: a first line naming the columns (Name, Starts, Ends, Type, Chapters, in any order; a list
  * without it read in that order), then an event a line, its dates in the map's calendar. Lines that cannot be read
- * are named in `errors`.
+ * are named in `errors`; those without a date have `NO_DATE`.
  */
 export function parseEventsCsv(text: string, cal: Calendar): { events: ListedEvent[]; errors: string[] } {
   const lines = text.split(/\r?\n/).filter((l) => l.trim());
@@ -152,10 +153,11 @@ export function parseEventsCsv(text: string, cal: Calendar): { events: ListedEve
     const name = at(cName), s = cal.parse(at(cStart)), endText = at(cEnd), e = endText ? cal.parse(endText) : null;
     const n = i + (named ? 2 : 1);
     if (!name) { errors.push(`Line ${n}: no name.`); return; }
-    if (!s) { errors.push(`Line ${n} (${name}): its start "${at(cStart)}" is not a date.`); return; }
+    // (D689: a line without a date is an event that has none yet.)
+    if (!s && (at(cStart) || endText)) { errors.push(at(cStart) ? `Line ${n} (${name}): its start "${at(cStart)}" is not a date.` : `Line ${n} (${name}): it has an end but no start.`); return; }
     if (endText && !e) { errors.push(`Line ${n} (${name}): its end "${endText}" is not a date.`); return; }
-    if (e && compare(e.instant, s.instant) < 0) { errors.push(`Line ${n} (${name}): it ends before it starts.`); return; }
-    events.push({ name, start: s.instant, end: e?.instant ?? null, precision: s.precision === 'year' ? 'year' : 'day', type: at(cType), groups: at(cGroups).split(';').map((g) => g.trim()).filter(Boolean) });
+    if (e && s && compare(e.instant, s.instant) < 0) { errors.push(`Line ${n} (${name}): it ends before it starts.`); return; }
+    events.push({ name, start: s?.instant ?? NO_DATE, end: e?.instant ?? null, precision: s?.precision === 'year' ? 'year' : 'day', type: at(cType), groups: at(cGroups).split(';').map((g) => g.trim()).filter(Boolean) });
   });
   return { events, errors };
 }

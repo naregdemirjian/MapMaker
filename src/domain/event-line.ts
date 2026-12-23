@@ -16,6 +16,8 @@ export interface EventLine {
   name: string;
   /** Null: no date in it. */
   when: When | null;
+  /** (D689) It says that it has none yet: "The king dies, no date". */
+  none?: true;
   /** The chapter named: one there is, or (id null) one to be made. */
   chapter: { id: string | null; name: string } | null;
 }
@@ -198,6 +200,8 @@ const unquoted = (s: string): string => s.replace(/^["“”'‘’]\s*(.*?)\s*[
 /** What a line says. */
 export function readEventLine(text: string, a: Around): EventLine {
   const t = trim(text.slice(0, 400).replace(/\s+/g, ' ')), chapterOf = (x: string) => { const n = same(unquoted(x)); return n ? a.chapters?.find((c) => c.name.toLowerCase() === unquoted(x).toLowerCase()) ?? a.chapters?.find((c) => same(c.name) === n) : undefined; };
+  const none = /^(.*?)(?:\s*[,;(]|\s+[–—-])\s*(?:no date(?: yet)?|undated|date (?:unknown|to set))\)?(?:[\s,;]+in\s+(\S.*))?$/i.exec(t), bare = none && trim(none[1]);
+  if (none && bare) { const c = none[2] ? chapterOf(none[2]) : null; return { name: bare, when: null, none: true, chapter: none[2] ? { id: c?.id ?? null, name: c?.name ?? unquoted(none[2]) } : null }; }
   // After the date, "in" and a chapter: made if it is new.
   for (const m of t.matchAll(/[\s,;]+in\s+(?=\S)/gi)) {
     const x = trim(t.slice(m.index + m[0].length)), r = !x || find(x, a, true) ? null : atEnd(trim(t.slice(0, m.index)), a);

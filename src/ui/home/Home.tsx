@@ -29,7 +29,7 @@ import { openMenu } from '../components/ContextMenu.tsx';
 import { FillSwatch } from '../components/CountryFill.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { workLog } from '../diary.ts';
-import { eventsHere } from '../events-here.ts';
+import { allHere, eventsHere } from '../events-here.ts';
 import { looseOpen, openFind } from '../find/find.ts';
 import { fmt } from '../inputs.tsx';
 import { useKeptScroll } from '../kept-scroll.ts';
@@ -83,7 +83,7 @@ const projectName = (): string => store.projects.find((p) => p.id === store.proj
 // ---- the head: what the project is, and how much of it there is
 
 function Head() {
-  const s = useStore(), w = s.world!, events = eventsHere(), tree = chapterTree(w), facts = useMemo(() => chapterFacts(w, events), [w, w.revision, events]);
+  const s = useStore(), w = s.world!, events = allHere(), tree = chapterTree(w), facts = useMemo(() => chapterFacts(w, events), [w, w.revision, events]);
   const all = [...facts.values()], from = all.flatMap((f) => f.from ?? []).sort(compare)[0], to = all.flatMap((f) => f.to ?? []).sort(compare).at(-1);
   const n = (...types: string[]) => w.rows('entity').filter((e) => types.includes(e.type_id)).length, stars = w.rows('map_space').every((m) => isStarMap(m) || m.kind === 'space');
   const chapters = tree.filter((x) => !x.theme).length, themes = tree.length - chapters, inThem = chapters || themes ? ` in ${[chapters && many(chapters, 'chapter'), themes && many(themes, 'theme')].filter(Boolean).join(' and ')}` : '';
@@ -138,7 +138,7 @@ function Chapters() {
   const s = useStore(), w = s.world!, tree = chapterTree(w), [all, setAll] = useState(false), [drag, setDrag] = useState<{ id: string; before: string | null; over: string } | null>(null);
   const top = tree.filter((n) => !n.theme && !n.parent), list = [...top, ...tree.filter((n) => n.theme)], now = chapterNow();
   const mineAt = now ? list.findIndex((n) => n.id === chapterPath(w, now)[0]?.id) : -1, most = all ? list.length : Math.max(CARDS, Math.ceil((mineAt + 1) / 6) * 6);
-  const events = eventsHere(), facts = chapterFacts(w, events), far = chapterProgress(w, events, s.branch), times = chapterTimes(w, workLog()), loose = facts.get(UNSORTED)?.count ?? 0;
+  const events = allHere(), facts = chapterFacts(w, events), far = chapterProgress(w, events, s.branch), times = chapterTimes(w, workLog()), loose = facts.get(UNSORTED)?.count ?? 0;
   const add = <button className="small" onClick={() => void newChapterAsked('')} title="A new chapter of the story" data-testid="home-new-chapter"><Icon name="plus" size={12} />Chapter</button>;
   const drop = () => {
     const d = drag;

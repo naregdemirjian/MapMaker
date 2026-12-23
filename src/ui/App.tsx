@@ -26,7 +26,10 @@ import { stepChange as stepStarChange, starTimelineSlim } from './star/StarTimel
 import { leaveStage } from './change-stage.ts';
 import { putDown } from './look-hand.ts';
 import { setPageKeys, controlsKey, useEscapeCloses, somethingOpen } from './keys.ts';
-import { eventsHere } from './events-here.ts';
+import { allHere } from './events-here.ts';
+import { eventFilterSet } from './chapter.ts';
+import { eventShown } from '../domain/commands.ts';
+import { hasDate } from '../world-model/schema.ts';
 import { chooseAllFlat, flatEditKey } from './flat-tool.ts';
 import { countriesOf } from './components/SplitMerge.tsx';
 import { TopBar, useOneRow } from './shell/Bars.tsx';
@@ -106,8 +109,9 @@ const GLOBE_KEYS = new Set(['w', 'a', 's', 'd', 'r', 'f', 'arrowup', 'arrowdown'
 function chooseAll(): void {
   const page = store.pageNow();
   if (page === 'timeline') {
-    const ids = eventsHere().map((e) => e.id);
-    if (ids.length) store.set({ multi: { kind: 'event', ids }, selection: { kind: 'event', id: ids[ids.length - 1] }, storyItem: null });
+    // (D689) Only what is shown: with a chapter gone into, or one hidden, Delete must not reach what is out of sight.
+    const shown = eventFilterSet(), all = allHere().filter((e) => eventShown(store.world!, e.id, shown)), first = all.filter(hasDate).at(-1) ?? all.at(-1);
+    if (first) store.set({ multi: { kind: 'event', ids: all.map((e) => e.id) }, selection: { kind: 'event', id: first.id }, storyItem: null });
     return;
   }
   if (chooseAllFlat()) return;

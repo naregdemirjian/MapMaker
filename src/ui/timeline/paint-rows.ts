@@ -7,6 +7,7 @@ import { nameWidth } from '../label-width.ts';
 import { chooseUnit, RULER_GROUND, ticks } from '../time/axis.ts';
 import { GROUND, MUTED, paintPlate, RECORDED, WORDS } from '../time/paint.ts';
 import { uiFont } from '../ui-font.ts';
+import { TO_NAME } from './list.ts';
 import { beginsAt, CARDS, cardY, countSays, fits, laneY, xOf, type CardSize, type Row, type Rows, type Scale } from './rows.ts';
 import { ALSO, ALSO_MOST, STAR, type Chapter, type Item } from './story.ts';
 
@@ -35,6 +36,8 @@ export interface RowsView {
   chapter: string | null;
   /** (D688) The List: a row for each event, whose words stand beside; and the heading that stays at the top, and how high there. */
   list?: boolean; top?: { row: Row; y: number } | null;
+  /** (D689) Lines lit as those of events chosen are: of those with no date yet. */
+  lit?: ReadonlySet<string>;
   /** Where other timelines split off. */
   splits: ReadonlyArray<{ y: number; name: string; colour: string }>;
   /** The dates of the events chosen (D503): a faint band down every row. */
@@ -65,7 +68,7 @@ export function paintGround(ctx: CanvasRenderingContext2D, v: RowsView, /** As h
   const below = (draw: () => void) => { if (!top) { draw(); return; } ctx.save(); ctx.beginPath(); ctx.rect(0, top, w, h); ctx.clip(); draw(); ctx.restore(); };
   const tint = (r: Row, y: number) => {
     const x = v.list && r.look === 'one' ? v.chapters.get(r.id)?.events[0] : undefined;
-    if (r.id === v.chapter || (x && v.look(x).chosen)) { ctx.fillStyle = v.list ? 'rgba(76,138,220,0.24)' : 'rgba(76,138,220,0.10)'; ctx.fillRect(0, y, w, r.h); } else if (v.list && !x) { ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(0, y, w, r.h); }
+    if (r.id === v.chapter || v.lit?.has(r.id) || (x && v.look(x).chosen)) { ctx.fillStyle = v.list ? 'rgba(76,138,220,0.24)' : 'rgba(76,138,220,0.10)'; ctx.fillRect(0, y, w, r.h); } else if (v.list && r.look === 'shut') { ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(0, y, w, r.h); }
   };
   below(() => { for (const r of rows) tint(r, r.y - v.scroll); });
   if (v.top) tint(v.top.row, v.top.y);
@@ -201,7 +204,7 @@ function paintEach(ctx: CanvasRenderingContext2D, v: RowsView, rows: readonly Ro
     ctx.globalAlpha = 1;
     // ---- the names, and how many have none
     if (v.list) {
-      for (const n of r.names?.names ?? []) { const x = v.items.get(n.id), l = x && look(x); if (!x || l!.held || n.b - shift <= 0 || n.a - shift >= w) continue; ctx.globalAlpha = l!.faded ? 0.25 : 1; besideBar(ctx, x, (n.left ? n.a : n.x + 7) - shift, y, !!l!.chosen); }
+      for (const n of r.names?.names ?? []) { const x = v.items.get(n.id), l = x && look(x); if (!x || l!.held || n.b - shift <= 0 || n.a - shift >= w) continue; ctx.globalAlpha = l!.faded ? 0.25 : 1; besideBar(ctx, x, (n.left ? n.a : n.x + TO_NAME) - shift, y, !!l!.chosen); }
       ctx.globalAlpha = 1;
       continue;
     }
@@ -225,7 +228,7 @@ function paintEach(ctx: CanvasRenderingContext2D, v: RowsView, rows: readonly Ro
 export interface Held {
   /** The events moved, where they would be (years). */
   events?: ReadonlyMap<string, { ys: number; ye: number }>;
-  /** The date said, and where (years). */
+  /** Where (years), and the date said there (none: it is said by the hand). */
   at?: number; says?: string;
   /** The chapter they would come into. */
   into?: string | null;
@@ -255,16 +258,16 @@ export function paintHeld(ctx: CanvasRenderingContext2D, v: RowsView, held: Held
       if (!to || r.look === 'away') continue;
       const l = { ...v.look(x), held: false }, x0 = at(to.ys), small = r.look === 'tight' || r.look === 'one', put = r.names?.names.find((n) => n.id === x.id);
       (v.list && r.look === 'one' ? bar : mark)(ctx, x0, at(to.ye), y, v.colour(ch, x), l, !!x.key, w);
-      if (v.list) { if (put) besideBar(ctx, x, put.left ? x0 - (put.x - put.a) : at(to.ye) + 7, y, true); continue; }
+      if (v.list) { if (put) besideBar(ctx, x, put.left ? x0 - (put.x - put.a) : at(to.ye) + TO_NAME, y, true); continue; }
       // (Its card is moved by the page.)
       if (put || !r.cards?.cards.some((c) => c.id === x.id)) name(ctx, x, put && r.look === 'one' ? Math.max(x0, at(to.ye)) : x0, put ? y0 + laneY(r, put.lane) : r.look === 'one' || r.look === 'shut' ? y : y0 + laneY(r, 0), !!put?.left, small, v.colour(ch, x), l, [], put && r.look === 'one' ? 'line' : 'mark');
       else { ctx.fillStyle = STEM; const c = r.cards!.cards.find((q) => q.id === x.id)!; ctx.fillRect(Math.round(x0), y + 5, 1, y0 + cardY(r, c.row) - y - 5); }
     }
   }
-  if (held.at !== undefined && held.says) {
+  if (held.at !== undefined) {
     const x = at(held.at);
     ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(Math.round(x), 0, 1, h);
-    paintPlate(ctx, held.says, x + 4, 2, w, WORDS);
+    if (held.says) paintPlate(ctx, held.says, x + 4, 2, w, WORDS);
   }
   if (held.box) {
     const { x0, y0, x1, y1 } = held.box, a = Math.min(x0, x1), b = Math.min(y0, y1), bw = Math.abs(x1 - x0), bh = Math.abs(y1 - y0);

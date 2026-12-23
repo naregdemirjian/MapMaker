@@ -8,7 +8,7 @@ import { Icon } from '../components/Icon.tsx';
 import { HistoryPlayControls } from '../components/Timeline.tsx';
 import { playWayItems } from '../components/BorderMovesGroup.tsx';
 import { eventFilterSet, filterKey, fitWords, fitYears } from '../chapter.ts';
-import { eventsHere } from '../events-here.ts';
+import { allHere } from '../events-here.ts';
 import { nameMatches } from '../name-match.ts';
 import { fitPlans } from '../plan/time-hand.ts';
 import { periodsShown, showPeriods } from '../period-acts.ts';
@@ -27,10 +27,10 @@ export const chaptersBeside = (): boolean => { const g = holderOf(store.dockNow(
 export const FilterThere = () => (chaptersBeside() ? null : <GroupFilter />);
 
 const NONE: string[] = [];
-/** The events found by their names (`who`: and by who takes part in them), in order of time (none while nothing is looked for). */
+/** The events found by their names (`who`: and by who takes part in them), in order of time, those with no date yet last (none while nothing is looked for). */
 export function useFound(who = false): readonly string[] {
   const s = useLive(), w = s.world!, find = s.timelineFind.trim(), key = [w.serial, w.tableRevision('event'), w.tableRevision('event_group_member'), who ? w.tableRevision('effect') : '', s.branch, filterKey()].join('|');
-  return useMemo(() => { if (!find) return NONE; const f = eventFilterSet(); return eventsHere().filter((e) => cmd.eventShown(w, e.id, f) && (nameMatches(e.name, find) || (who && nameMatches(whoOf(e, 999), find)))).map((e) => e.id); },
+  return useMemo(() => { if (!find) return NONE; const f = eventFilterSet(); return allHere().filter((e) => cmd.eventShown(w, e.id, f) && (nameMatches(e.name, find) || (who && nameMatches(whoOf(e, 999), find)))).map((e) => e.id); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [find, key, who]);
 }
