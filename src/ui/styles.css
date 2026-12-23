@@ -2901,7 +2901,7 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .chapter-row.drop-on { outline: 1px dashed var(--accent); outline-offset: -1px; }
 .chapter-row > .swatch.round { width: 10px; height: 10px; border: none; }
 .swatch.event-mark { width: 8px; height: 8px; border: none; border-radius: 0; color: var(--muted); background: currentColor; box-shadow: none; }
-.swatch.period-mark { width: 12px; height: 4px; border: none; border-radius: 0; box-shadow: none; }
+.swatch.period-mark { flex: none; width: 12px; height: 4px; border: none; border-radius: 0; box-shadow: none; }
 .swatch.event-mark.undrawn { background: none; box-shadow: inset 0 0 0 1px currentColor; }
 /* (D689) With no date yet. */
 .swatch.event-mark.waits { border: 1px dashed currentColor; background: none; }
@@ -3606,7 +3606,11 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-cell > span:not(.swatch) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tl-cell > .icon { flex: none; color: var(--muted); }
 .tl-cell > input, .tl-cell-date, .tl-cell-date > .date-field, .tl-cell-date input { flex: 1; min-width: 0; width: 100%; }
-.tl-cell:has(input) { padding: 0 2px; overflow: visible; }
+.tl-cell:has(> input, > .tl-cell-date) { padding: 0 2px; overflow: visible; }
+/* What opens at a cell: a list under it, a text over it. */
+.tl-cell-box { position: fixed; z-index: 45; display: flex; min-width: 0; white-space: normal; user-select: text; }
+.tl-cell-box > .find-list { width: 100%; max-height: none; box-sizing: border-box; }
+.tl-cell-box > .grow-text { width: 100%; max-height: 240px; box-sizing: border-box; box-shadow: var(--shadow); font-size: 12px; line-height: 16px; }
 .tl-cell > .link { min-height: 0; padding: 0; border: none; }
 .tl-cell > .link:hover:not(:disabled) { background: none; text-decoration: underline; }
 .tl-in { flex: 0 1 auto; }
@@ -3626,7 +3630,7 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-drop { position: absolute; right: 0; z-index: 2; height: 2px; transform: translateY(-1px); background: var(--accent); pointer-events: none; }
 .tl-carried { position: fixed; z-index: 45; display: flex; align-items: center; gap: 12px; max-width: 360px; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 3px; box-sizing: border-box; background: var(--panel2); font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; }
 .tl-carried > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-.tl-line.faded :is(.tl-line-word, .tl-key, .tl-line-held), .tl-line.faded > .tl-cell > * { opacity: 0.45; }
+.tl-line.faded :is(.tl-line-word, .tl-key, .tl-line-held), .tl-line.faded > .tl-cell > :not(.tl-cell-box) { opacity: 0.45; }
 .tl-line.off .tl-line-word { color: var(--muted); }
 .tl-line input.wrong { border-color: var(--danger); }
 .tl-rows > .tl-names-foot { z-index: 2; justify-content: flex-start; gap: 16px; padding: 0 16px; background: var(--input-bg); }

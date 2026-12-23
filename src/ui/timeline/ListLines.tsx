@@ -12,6 +12,9 @@ import { readWhen, type When } from '../../domain/event-line.ts';
 import { changesText, eventFacts, shotsOver } from '../../domain/event-table.ts';
 import { endAfter, eventTypes, typeColor } from '../../domain/event-types.ts';
 import { lastsSays, readLasts, whenSays } from '../../domain/event-when.ts';
+import { clock, sayAgo, sayDay } from '../../domain/diary.ts';
+import { placeOf } from '../../domain/event-outline.ts';
+import { periodName, periodWhen } from '../../domain/periods.ts';
 import { sayYears } from '../../domain/plan-time.ts';
 import { STATUS_NAMES, statusOf, type Progress } from '../../domain/status.ts';
 import type { EventRow } from '../../world-model/schema.ts';
@@ -20,6 +23,7 @@ import { chapterNow, enterChapter } from '../chapter.ts';
 import { chapterMenu } from '../chapter-acts.ts';
 import { groupItems, openMenu } from '../components/ContextMenu.tsx';
 import { Fold, Icon } from '../components/Icon.tsx';
+import { timesOf } from '../diary.ts';
 import { DateField } from '../inputs.tsx';
 import { showAlone, showChapter } from '../panels/Story.tsx';
 import { planning } from '../plan/turn.ts';
@@ -27,15 +31,16 @@ import { StatusMark, statusItems } from '../status.tsx';
 import { store, type MenuItem } from '../store.ts';
 import { chooseChapter, giveDate } from './acts.ts';
 import { around, dayViewed } from './adding.ts';
-import { columnItems, headingMenu, showColumn, sortBy, sortedSays, sortItems, whoOf, type Column, type ColumnId } from './columns.ts';
+import { BOXED, CellBox, type Boxed } from './CellBoxes.tsx';
+import { columnItems, headingMenu, partOfOf, periodsOf, showColumn, sortBy, sortedSays, sortItems, whoIn, type Column, type ColumnId } from './columns.ts';
 import { foldOf, HEADING, lineAt, lineId, NEW_LINE, type List, type ListLine } from './list.ts';
 import { carriedSays, dropAt, dropped, putInside, putOutside, putPast, type Dropping, type WritingNow } from './outline-acts.ts';
 import type { Chapter, Item } from './story.ts';
 import { WriteLine, type WriteActs } from './WriteLine.tsx';
 
-/** What is typed into a cell; and what is chosen from a menu on it. */
+/** What is typed into a cell; and what is chosen on it, from a menu or a list under it. */
 type Typed = 'name' | 'when' | 'start' | 'end' | 'lasts';
-const TYPED: ReadonlySet<string> = new Set<Typed>(['name', 'when', 'start', 'end', 'lasts']), CHOSEN: ReadonlySet<string> = new Set<ColumnId>(['type', 'chapters', 'status']);
+const TYPED: ReadonlySet<string> = new Set<Typed>(['name', 'when', 'start', 'end', 'lasts']), CHOSEN: ReadonlySet<string> = new Set<ColumnId>(['type', 'chapters', 'status', 'who', 'partof']);
 /** What the page does for the lines, and the lines for the page. */
 export interface ListActs extends WriteActs {
   /** A line's own menu. */
@@ -55,6 +60,8 @@ export interface ListActs extends WriteActs {
 
 const startOf = (e: EventRow): Instant => fromStore(e.start_day, e.start_ms), endOf = (e: EventRow): Instant | null => (e.end_day === null ? null : fromStore(e.end_day, e.end_ms ?? 0));
 export const toggleFold = (l: ListLine): void => store.toggleCollapsed(l.event ? foldOf.event(l.event.id) : foldOf.chapter(l.chapter));
+/** How many of those who take part are named. */
+const WHO = 4;
 const events = (n: number): string => `${n.toLocaleString('en')} ${n === 1 ? 'event' : 'events'}`;
 
 // ---- what the cells say
@@ -75,7 +82,12 @@ function Said({ c, x, chapter, colour, one, date }: { c: ColumnId; x: Item; /** 
     case 'changes': return <span>{f ? f.changes.reduce((n, [, m]) => n + m, 0) : ''}</span>;
     case 'type': { const own = typeColor(w, e.type_id); return <>{own && <span className="swatch round" style={{ background: own }} />}<span>{w.get('event_type', e.type_id)?.name ?? 'Event'}</span></>; }
     case 'chapters': return <>{x.of.filter((id) => id !== chapter).map((id) => w.get('event_group', id)).map((g, i) => g && <span key={g.id} className="tl-in"><span className="swatch round" style={{ background: g.color }} />{g.name}{i < x.of.length - 2 ? ',' : ''}</span>)}</>;
-    case 'who': return <span>{whoOf(e, 3)}</span>;
+    case 'who': { const { said: list, drawn } = whoIn(e), all = [...list, ...drawn], more = all.length - WHO; return all.length ? <span>{list.slice(0, WHO).join(', ')}{drawn.length > 0 && list.length < WHO && <span className="muted">{list.length > 0 && ', '}{drawn.slice(0, WHO - list.length).join(', ')}</span>}{more > 0 && <span className="muted"> and {more} more</span>}</span> : null; }
+    // (The shortest by its name, the longer ones around it by their colours.)
+    case 'period': { const l = periodsOf(x), mark = (p: (typeof l)[number]) => <span key={p.id} className="swatch period-mark" style={{ background: p.color }} />; return l.length ? <>{mark(l[0])}<span>{periodName(l[0], cal)}</span>{l.slice(1, 5).map(mark)}</> : null; }
+    case 'partof': { const o = partOfOf(e); return o ? <span>{o.name}</span> : null; }
+    case 'text': return <span className="muted">{e.description.trim().split('\n', 1)[0].slice(0, 200)}</span>;
+    case 'made': case 'changed': { const t = timesOf('event', e.id), s = c === 'made' ? t?.made : t?.changed; return s ? <span className="muted">{sayAgo(s.at, Date.now())}</span> : null; }
     case 'status': return said ? <><StatusMark at={said} />{said === 'none' && <Icon name="none" size={12} />}<span>{STATUS_NAMES[said]}</span></> : null;
     case 'shots': return <span>{shotsOver(w, e) || ''}</span>;
   }
@@ -84,7 +96,11 @@ function Said({ c, x, chapter, colour, one, date }: { c: ColumnId; x: Item; /** 
 function hint(c: ColumnId, x: Item): string | undefined {
   const f = eventFacts(store.world!).get(x.id), how = x.waits && TYPED.has(c) && c !== 'end' && c !== 'lasts' ? 'It has no date yet. Double-click: type one' : TYPED.has(c) ? 'Double-click to change it' : CHOSEN.has(c) ? 'Double-click, or a click once it is chosen: change it' : undefined;
   if (c === 'drawn' || c === 'changes') return f ? changesText(f.changes) : statusOf(store.world!, 'event', x.id) === 'none' ? 'Nothing to draw' : 'Nothing is drawn in it yet';
-  if (c === 'who') return whoOf(x.e, 99) || undefined;
+  if (c === 'who') { const { said, drawn } = whoIn(x.e); return [said.join(', '), drawn.length ? `In what is drawn: ${drawn.join(', ')}` : '', how].filter(Boolean).join('\n'); }
+  if (c === 'period') { const l = periodsOf(x); return l.length ? `${l.map((p) => `${periodName(p, calendarNow())} (${periodWhen(p, calendarNow())})`).join('\n')}\nIt goes by its date` : undefined; }
+  if (c === 'partof') { const o = partOfOf(x.e); return o ? `Part of ${o.name}${placeOf(x.e.presentation).partOf === o.id ? '' : ', by its dates'}\n${how}` : how; }
+  if (c === 'text') return `${x.e.description.trim().slice(0, 600)}${x.e.description.trim() ? '\n' : ''}Double-click to write it`;
+  if (c === 'made' || c === 'changed') { const t = timesOf('event', x.id), s = c === 'made' ? t?.made : t?.changed; return s ? `${sayDay(s.at, Date.now())}, ${clock(s.at)}` : undefined; }
   return how;
 }
 /** What the menu on a cell offers. */
@@ -146,7 +162,7 @@ function TypedCell({ c, x, done, level }: { c: Typed; x: Item; done: (kept: bool
 // ---- the lines
 
 interface LineActs { done: (kept: boolean) => void; level: (id: string, out: boolean) => void; date: (id: string) => void }
-const Line = memo(function Line({ l, names, columns, sel, one, typed, faded, held, into, colour, acts }: { l: ListLine; names: number; columns: readonly Column[]; sel: boolean; /** The only one chosen. */ one: boolean; typed: Typed | null; faded: boolean; /** In the hand; and what is in the hand would become part of it. */ held: boolean; into: boolean; colour: string; acts: LineActs; sig: string }) {
+const Line = memo(function Line({ l, names, columns, sel, one, typed, faded, held, into, colour, acts }: { l: ListLine; names: number; columns: readonly Column[]; sel: boolean; /** The only one chosen. */ one: boolean; typed: Typed | Boxed | null; faded: boolean; /** In the hand; and what is in the hand would become part of it. */ held: boolean; into: boolean; colour: string; acts: LineActs; sig: string }) {
   const x = l.event!, e = x.e, said = statusOf(store.world!, 'event', e.id);
   return (
     <div className={`tl-line${sel ? ' sel' : ''}${one ? ' one' : ''}${faded || l.only ? ' faded' : ''}${x.off ? ' off' : ''}${held ? ' held' : ''}${into ? ' drop-on' : ''}`} style={{ top: l.y, height: l.h }} role="option" aria-selected={sel} data-line={l.id} data-depth={l.depth} data-drop={`event:${e.id}`} data-looks="" data-testid={`line-${e.name}`}>
@@ -160,8 +176,9 @@ const Line = memo(function Line({ l, names, columns, sel, one, typed, faded, hel
           {!l.open && <span className="tl-line-held muted" data-testid={`list-held-${e.name}`}>{l.held} within</span>}
         </>}
       </div>
-      {columns.map((c) => <div key={c.id} className={`tl-cell ${c.id}${TYPED.has(c.id) || CHOSEN.has(c.id) ? ' can' : ''}`} style={{ width: c.w }} data-col={c.id} title={typed === c.id ? undefined : hint(c.id, x)}>
-        {typed === c.id ? <TypedCell c={c.id as Typed} x={x} done={acts.done} level={acts.level} /> : <Said c={c.id} x={x} chapter={l.chapter} colour={colour} one={one} date={acts.date} />}
+      {columns.map((c) => <div key={c.id} className={`tl-cell ${c.id}${TYPED.has(c.id) || CHOSEN.has(c.id) || BOXED.has(c.id) ? ' can' : ''}`} style={{ width: c.w }} data-col={c.id} title={typed === c.id ? undefined : hint(c.id, x)}>
+        {typed === c.id && TYPED.has(c.id) ? <TypedCell c={c.id as Typed} x={x} done={acts.done} level={acts.level} /> : <Said c={c.id} x={x} chapter={l.chapter} colour={colour} one={one} date={acts.date} />}
+        {typed === c.id && BOXED.has(c.id) && <CellBox c={c.id as Boxed} e={e} done={acts.done} />}
       </div>)}
     </div>
   );
@@ -212,7 +229,7 @@ export const ListLines = memo(function ListLines({ list, scroll, h, top, names, 
   writing: WritingNow | null;
   acts: RefObject<ListActs>; /** Changes with what the cells say. */ sig: string;
 }) {
-  const room = useRef<HTMLDivElement>(null), [typed, setTyped] = useState<{ id: string; c: Typed } | null>(null), line = (id: string) => list.lines[list.at.get(id) ?? -1] as ListLine | undefined;
+  const room = useRef<HTMLDivElement>(null), [typed, setTyped] = useState<{ id: string; c: Typed | Boxed } | null>(null), line = (id: string) => list.lines[list.at.get(id) ?? -1] as ListLine | undefined;
   /** The box of an event's date, in the column that has it. */
   const date = (id: string) => { const c = columns.find((q) => q.id === 'when' || q.id === 'start')?.id; if (!c) showColumn('when', true); setTyped({ id, c: (c ?? 'when') as Typed }); };
   acts.current.edit = (id, when) => (when ? date(id) : setTyped({ id, c: 'name' }));
@@ -232,7 +249,7 @@ export const ListLines = memo(function ListLines({ list, scroll, h, top, names, 
   };
   const ids = () => list.lines.flatMap((l) => (l.event ? [l.event.id] : []));
   /** What a mouse is on: its line, and the column. */
-  const at = (e: MouseEvent) => { const t = e.target as HTMLElement, el = t.closest<HTMLElement>('[data-line]'); return { t, l: el ? line(el.dataset.line!) : undefined, c: t.closest<HTMLElement>('[data-col]')?.dataset.col, busy: !!t.closest('input, select, button, .date-field') }; };
+  const at = (e: MouseEvent) => { const t = e.target as HTMLElement, el = t.closest<HTMLElement>('[data-line]'); return { t, l: el ? line(el.dataset.line!) : undefined, c: t.closest<HTMLElement>('[data-col]')?.dataset.col, busy: !!t.closest('input, select, button, .date-field, .tl-cell-box') }; };
   const click = (e: MouseEvent) => {
     const { t, l, c, busy } = at(e), add = e.ctrlKey || e.metaKey || e.shiftKey;
     if (carried.current) { carried.current = false; return; }
@@ -243,7 +260,7 @@ export const ListLines = memo(function ListLines({ list, scroll, h, top, names, 
     if (planning()) { if (l.event) store.setTime(startOf(l.event.e)); return; }
     if (!l.event) { if (e.detail > 1) return; if (l.chapter === UNSORTED || chapter === l.chapter) { toggleFold(l); turned.current = l.id; } else { turned.current = null; chooseChapter(l.chapter); } return; }
     const id = l.event.id;
-    if (!add && c && CHOSEN.has(c) && chosen.size === 1 && chosen.has(id)) { openMenu(e, choices(c as ColumnId, id), l.event.e.name); return; }
+    if (!add && c && CHOSEN.has(c) && chosen.size === 1 && chosen.has(id)) { if (BOXED.has(c)) setTyped({ id, c: c as Boxed }); else openMenu(e, choices(c as ColumnId, id), l.event.e.name); return; }
     acts.current.byHand(id);
     store.pick('event', id, e, ids());
     if (!add) store.setTime(startOf(l.event.e));
@@ -254,7 +271,7 @@ export const ListLines = memo(function ListLines({ list, scroll, h, top, names, 
     // (What the first of the two clicks folded is as it was.)
     if (!l.event) { if (turned.current === l.id) toggleFold(l); turned.current = null; enterChapter(entered === l.chapter ? null : l.chapter); }
     else if (l.event.waits && c && c !== 'name' && TYPED.has(c)) date(l.event.id);
-    else if (c && TYPED.has(c)) setTyped({ id: l.event.id, c: c as Typed });
+    else if (c && (TYPED.has(c) || BOXED.has(c))) setTyped({ id: l.event.id, c: c as Typed | Boxed });
   };
   const menu = (e: MouseEvent) => {
     const { l, busy } = at(e);

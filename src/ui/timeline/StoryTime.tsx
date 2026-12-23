@@ -36,6 +36,7 @@ import { planning, useSides } from '../plan/turn.ts';
 import { asideWidth, cornerHasRoom, cornerShut, mapInCorner } from '../shell/aside.ts';
 import { PanelSlot } from '../shell/Dock.tsx';
 import { VIEWER } from '../shell/dock.ts';
+import { workLog } from '../diary.ts';
 import { store, useLive, type MenuItem } from '../store.ts';
 import { dateAt } from '../time/axis.ts';
 import { ChangeCard, eventSays, type CardSays } from '../time/ChangeCard.tsx';
@@ -52,7 +53,7 @@ import { Cards, type CardFlags } from './Cards.tsx';
 import { ChangesStrip } from './ChangesStrip.tsx';
 import { splitsNow, STRIP } from './changes.ts';
 import { ChapterNames } from './ChapterNames.tsx';
-import { columnItems, columnsNow, valueOf } from './columns.ts';
+import { columnItems, columnsNow, fromDiary, valueOf } from './columns.ts';
 import { EventBoxes, type Boxed } from './EventBoxes.tsx';
 import { FilterThere, Head, useFound } from './Head.tsx';
 import { chaptersFor, headingOver, HEADING, LINE, lineAt, lineId, listOf as linesOf, listRows, NEW_LINE, type List } from './list.ts';
@@ -137,9 +138,11 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
   const byChapter = useMemo(() => new Map(story.chapters.map((c) => [c.id, c])), [story]), sort = s.timelineSort;
   // (D689) Written like an outline: where a new event is being written.
   const [asked, setWriting] = useState<WritingNow | null>(null), writing = useMemo(() => asked && stillThere(asked), [asked, evKey]);
+  // (When things were made and changed is read in the background after a project is opened.)
+  const diary = asList && fromDiary() ? workLog().version : 0;
   const listed = useMemo(() => (asList ? linesOf({ ...chaptersFor(world, eventFilterSet()), items: [...story.items.values(), ...story.waits], write: writing, adds: true, folded: new Set(store.collapsed), entered: chapterNow(), keep: foundSet && ((x) => foundSet.has(x.id)), sort, value: valueOf(sort.by) }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [asList, story, evKey, shownKey, listFolds, foundSet, sort, writing]), listNow = useRef<List | null>(null);
+    [asList, story, evKey, shownKey, listFolds, foundSet, sort, writing, diary]), listNow = useRef<List | null>(null);
   listNow.current = listed;
   const rowsOf: ReadonlyMap<string, Chapter> = listed?.rows ?? byChapter, short_ = useMemo(() => (listed ? new Map([...story.items.values()].map((x) => [x.id, nameWidth(x.name, 12, 400)])) : null), [listed, story, s.fontsLoaded]);
   /** The chapter a row belongs to. */
@@ -734,7 +737,7 @@ function Page({ w: W, h: H, aside, head, views }: { w: number; h: number; aside:
         <ListHeads columns={columns} wide={wideCols} h={yearsH} heads={heads} sig={`${sort.by}|${sort.down}`} />
         <div className="tl-lines-room" onPointerDown={(e) => { if (e.button === 1) e.preventDefault(); }}>
           <div className={`tl-lines-shown${cut ? ' cut' : ''}`} style={{ height: Math.max(0, shownH - (begun ? under : 0)) }}>
-            <ListLines list={listed} scroll={scrolled} h={shownH} top={stays} names={names} wide={wideCols} columns={columns} heads={heads} chosen={chosenSet} chapter={chapterSel} entered={chapter} faded={dimmed} colour={colour} far={far} writing={writing} acts={acts} sig={`${evKey}|${byType}|${s.fontsLoaded}`} />
+            <ListLines list={listed} scroll={scrolled} h={shownH} top={stays} names={names} wide={wideCols} columns={columns} heads={heads} chosen={chosenSet} chapter={chapterSel} entered={chapter} faded={dimmed} colour={colour} far={far} writing={writing} acts={acts} sig={`${evKey}|${byType}|${s.fontsLoaded}|${diary}`} />
             {begun ? foundSet && !listed.lines.length && <p className="tl-names-none muted" data-testid="list-none">No event has “{find}” in its name, or anyone of that name taking part.</p> : !chapters && <p className="tl-names-none plan-away muted">No events yet.</p>}
           </div>
           {begun && <div className={`tl-add plan-away${pinned ? ' pinned' : ''}`} style={{ top: footY }}><AddLine added={setFresh} /></div>}

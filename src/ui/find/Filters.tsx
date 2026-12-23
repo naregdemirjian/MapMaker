@@ -10,6 +10,7 @@ import { sayYears } from '../../domain/plan-time.ts';
 import { lookedEntity } from '../../domain/group-looks.ts';
 import { whoIsIn } from '../../domain/thing-history.ts';
 import type { EventRow } from '../../world-model/schema.ts';
+import type { World } from '../../world-model/world.ts';
 import { FillSwatch } from '../components/CountryFill.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { calendarNow } from '../calendar-now.ts';
@@ -24,16 +25,23 @@ import { toApproxYear } from '../../core-time/index.ts';
 import { placeOf, whenRead } from './find.ts';
 
 /** One line of a small list. */
-interface Item { key: string; label: string; mark?: ReactNode; end?: string; on?: boolean; inside?: number; heading?: boolean }
+export interface PickItem { key: string; label: string; mark?: ReactNode; end?: string; on?: boolean; inside?: number; heading?: boolean }
+type Item = PickItem;
 /** As many as this are listed at once; the others as they are typed. */
 const MOST = 200;
 
+/** A country, person or city as a line of such a list. */
+export function thingLine(w: World, id: string): Item {
+  const e = w.get('entity', id)!, as = listedAs(e);
+  return { key: id, label: e.name, mark: as === 'country' ? <FillSwatch entity={lookedEntity(w, e)} /> : <span className="find-blank" />, end: KIND_WORDS[as].one.toLowerCase() };
+}
 /** A small list under a button: with a box to type in, where it may be long. */
-export function PickList({ items, find, pick, close, testId }: { items: Item[]; find?: string; pick: (key: string) => void; close: () => void; testId: string }) {
+export function PickList({ items, find, pick, close, testId, stays, other }: { items: Item[]; find?: string; /** `typed`: found by typing. */ pick: (key: string, typed: boolean) => void; close: () => void; testId: string; /** (D690) It stays open: several can be picked, one after the other. */ stays?: boolean; /** A line for words that are nothing's name. */ other?: (words: string) => Item }) {
   const [words, setWords] = useState(''), [at, setAt] = useState(-1), list = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null);
-  const want = fold(words.trim()), all = want ? items.filter((x) => !x.heading && fold(x.label).includes(want)).sort((a, b) => Number(!fold(a.label).startsWith(want)) - Number(!fold(b.label).startsWith(want))) : items, shown = all.slice(0, MOST);
+  const want = fold(words.trim()), all = want ? items.filter((x) => !x.heading && fold(x.label).includes(want)).sort((a, b) => Number(!fold(a.label).startsWith(want)) - Number(!fold(b.label).startsWith(want))) : items, shown = other && want && !all.some((x) => fold(x.label) === want) ? [...all.slice(0, MOST), other(words.trim())] : all.slice(0, MOST);
   const lines = shown.flatMap((x, i) => (x.heading ? [] : [i])), hand = want && at < 0 ? lines[0] ?? -1 : at;
   useEscapeCloses(close);
+  const take = (key: string) => { pick(key, !!want); if (stays) { setWords(''); setAt(-1); (find ? box.current?.querySelector('input') : box.current)?.focus(); } };
   useEffect(() => { (find ? box.current?.querySelector('input') : box.current)?.focus(); }, [find]);
   useEffect(() => { list.current?.querySelector('.hand')?.scrollIntoView({ block: 'nearest' }); }, [hand]);
   return (
@@ -41,14 +49,14 @@ export function PickList({ items, find, pick, close, testId }: { items: Item[]; 
       const i = lines.indexOf(hand);
       if (e.key === 'ArrowDown') setAt(lines[Math.min(lines.length - 1, i + 1)] ?? -1);
       else if (e.key === 'ArrowUp') setAt(lines[Math.max(0, i - 1)] ?? -1);
-      else if (e.key === 'Enter' && shown[hand]) pick(shown[hand].key);
+      else if (e.key === 'Enter' && shown[hand]) take(shown[hand].key);
       else return;
       e.preventDefault(); e.stopPropagation();
     }}>
       {find && <input value={words} placeholder={find} aria-label={find} onChange={(e) => { setWords(e.target.value); setAt(-1); }} data-testid={`${testId}-find`} />}
       <div className="find-list-rows" ref={list}>
         {shown.map((x, i) => (x.heading ? <div key={x.key} className="find-list-head muted">{x.label}</div>
-          : <div key={x.key} role="option" aria-selected={!!x.on} className={`row one-line${i === hand ? ' hand' : ''}${x.end === '0' ? ' dim' : ''}`} style={x.inside ? { paddingLeft: 8 + 16 * x.inside } : undefined} onPointerMove={() => i !== hand && setAt(i)} onClick={() => pick(x.key)} data-testid={`${testId}-${x.label}`}>
+          : <div key={x.key} role="option" aria-selected={!!x.on} className={`row one-line${i === hand ? ' hand' : ''}${x.end === '0' ? ' dim' : ''}`} style={x.inside ? { paddingLeft: 8 + 16 * x.inside } : undefined} onPointerMove={() => i !== hand && setAt(i)} onClick={() => take(x.key)} data-testid={`${testId}-${x.label}`}>
             <span className="find-tick">{x.on && <Icon name="check" size={12} />}</span>{x.mark}<span className="row-name">{x.label}</span>{x.end && <span className="row-count muted">{x.end}</span>}
           </div>))}
         {!shown.length && <div className="muted find-list-head">Nothing called that.</div>}
@@ -121,7 +129,7 @@ function Under({ part, ask, set, shut, toNear, land, answers }: { part: Part | '
       case 'who': {
         // (Those in the events found first, the ones in most of them at the top.)
         const events = answers({ kind: 'event' }).map((f) => w.get('event', f.id)).filter((e): e is EventRow => !!e), had = ask.who ?? [], first = whoIsIn(w, land, events, undefined).filter((x) => !had.includes(x.id)), n = new Map(first.map((x) => [x.id, x.n]));
-        const line = (id: string): Item => { const e = w.get('entity', id)!, as = listedAs(e); return { key: id, label: e.name, mark: as === 'country' ? <FillSwatch entity={lookedEntity(w, e)} /> : <span className="find-blank" />, end: n.has(id) ? `${n.get(id)} ${n.get(id) === 1 ? 'event' : 'events'}` : KIND_WORDS[as].one.toLowerCase(), on: had.includes(id) }; };
+        const line = (id: string): Item => ({ ...thingLine(w, id), ...(n.has(id) ? { end: `${n.get(id)} ${n.get(id) === 1 ? 'event' : 'events'}` } : {}), on: had.includes(id) });
         const others = w.rows('entity').filter((e) => e.type_id !== 'body' && !n.has(e.id) && !had.includes(e.id)).sort((a, b) => a.name.localeCompare(b.name));
         return { find: had.length ? 'And who else?' : 'Who is in it?', items: [...had.filter((id) => w.get('entity', id)).map(line), ...first.filter((x) => w.get('entity', x.id)).map((x) => line(x.id)), ...others.map((e) => line(e.id))], pick: (k) => set({ who: had.includes(k) ? had.filter((x) => x !== k) : [...had, k] }) };
       }

@@ -18,7 +18,7 @@ const startOf = (e: EventRow): Instant => fromStore(e.start_day, e.start_ms), en
 const says = (e: EventRow, short = false): string => whenSays(startOf(e), endOf(e), calendarNow(), e.precision, short);
 
 /** The other events some could be part of: those of their own chapter as its list has them, then the other chapters'. */
-function offered(ids: readonly string[]): Array<{ key: string; label: string; end?: string; on?: boolean; inside?: number; heading?: boolean }> {
+export function offered(ids: readonly string[]): Array<{ key: string; label: string; end?: string; on?: boolean; inside?: number; heading?: boolean }> {
   const w = store.world!, home = homeChapter(w, ids[0]), these = new Set(ids), here = new Map(allHere().map((e) => [e.id, e])), of = new Map<string | null, EventRow[]>();
   for (const e of here.values()) { const c = homeChapter(w, e.id), l = of.get(c); if (l) l.push(e); else of.set(c, [e]); }
   const tree = chapterTree(w).filter((n) => !n.theme).map((n) => n.id as string | null), order = [home, ...[...tree, null].filter((c) => c !== home)];
