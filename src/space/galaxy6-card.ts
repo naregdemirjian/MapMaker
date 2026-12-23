@@ -6,11 +6,11 @@
  * the gas picture; a young cluster's spot; a cluster's undrawn light strewn; a cell of the maps read back and worked on
  * the processor. */
 export type MakeKind = 'parcels' | 'cells' | 'gas' | 'spots' | 'strew' | 'births';
-/** What a slice held, as the engine's slices tell it (galaxy-volume.ts). */
-export interface MakePart { kind: MakeKind; est: number; units: number }
+/** What a slice held, as the engine's slices tell it (galaxy-volume.ts). (`K`: the kinds of work; the photograph has others than the making.) */
+export interface MakePart<K extends string = MakeKind> { kind: K; est: number; units: number }
 /** One piece of work: `units` of a kind, done from `from` on, `step` at the least (a row of a picture); each unit `weight` times as dear as its kind's. */
-export interface MakeJob {
-  kind: MakeKind; units: number; step: number; weight: number; draw(from: number, n: number): void;
+export interface MakeJob<K extends string = MakeKind> {
+  kind: K; units: number; step: number; weight: number; draw(from: number, n: number): void;
   /** Not yet: it waits for numbers on their way back from the card, or for the processor's own work. */
   ready?: () => boolean;
 }
@@ -23,9 +23,9 @@ export function guessMakeCosts(soft: boolean): Record<MakeKind, number> {
 
 /** A picture on the card (`deep`: that many of them one on another, read as one body), with the frame to draw into it. */
 export interface Pic { tex: WebGLTexture; fb: WebGLFramebuffer | null; w: number; h: number; bytes: number; deep: number }
-type Value = number | boolean | readonly number[] | Float32Array | Pic;
+export type Value = number | boolean | readonly number[] | Float32Array | Pic;
 interface Uniform { at: WebGLUniformLocation; type: number }
-interface Program { p: WebGLProgram; u: Map<string, Uniform> }
+export interface Program { p: WebGLProgram; u: Map<string, Uniform> }
 
 /** Bytes a cell of the formats used here. */
 const bytesOf = (gl: WebGL2RenderingContext, f: number): number =>
@@ -44,7 +44,7 @@ export class Card6 {
   }
 
   /** A program from its two shaders, made once (an error says which failed). */
-  private program(vs: string, fs: string): Program {
+  program(vs: string, fs: string): Program {
     const kept = this.programs.get(vs + fs);
     if (kept) return kept;
     const gl = this.gl, p = gl.createProgram()!;
@@ -65,7 +65,7 @@ export class Card6 {
     return made;
   }
   /** Uses a program with these values (a picture goes to a reading place of its own). */
-  private use(prog: Program, values: Record<string, Value>): void {
+  use(prog: Program, values: Record<string, Value>): void {
     const gl = this.gl;
     let unit = 0;
     gl.useProgram(prog.p);
@@ -126,7 +126,7 @@ export class Card6 {
   }
 
   /** Points without data added up in a picture (`units` of them, `each` for one unit), emptied first unless `on`. */
-  points(kind: MakeKind, target: Pic, vs: string, fs: string, units: number, values: () => Record<string, Value>, o: { each?: number; weight?: number; on?: boolean; mask?: readonly [boolean, boolean, boolean, boolean] } = {}): MakeJob {
+  points<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, units: number, values: () => Record<string, Value>, o: { each?: number; weight?: number; on?: boolean; mask?: readonly [boolean, boolean, boolean, boolean] } = {}): MakeJob<K> {
     const gl = this.gl, each = o.each ?? 1;
     return {
       kind, units, step: 1, weight: o.weight ?? 1,
@@ -144,7 +144,7 @@ export class Card6 {
     };
   }
   /** A program over a whole picture, some rows at a time. */
-  pass(kind: MakeKind, target: Pic, vs: string, fs: string, values: () => Record<string, Value>, weight = 1, layer = 0): MakeJob {
+  pass<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, values: () => Record<string, Value>, weight = 1, layer = 0): MakeJob<K> {
     const gl = this.gl;
     return {
       kind, units: target.w * target.h, step: target.w, weight,
@@ -160,10 +160,10 @@ export class Card6 {
     };
   }
   /** Something done at once, that costs next to nothing (or whose cost is not the card's). */
-  once(f: () => void): MakeJob { return { kind: 'cells', units: 1, step: 1, weight: 1, draw: f }; }
+  once(f: () => void): MakeJob<'cells'> { return { kind: 'cells', units: 1, step: 1, weight: 1, draw: f }; }
 
   /** Brings a picture back to the processor, four numbers a cell, without holding the card up: one job asks, the next waits until it has come and hands it on. */
-  back(p: Pic, then: (a: Float32Array) => void): MakeJob[] {
+  back(p: Pic, then: (a: Float32Array) => void): MakeJob<'cells'>[] {
     const gl = this.gl;
     let buf: WebGLBuffer | null = null, sync: WebGLSync | null = null;
     return [
@@ -185,7 +185,7 @@ export class Card6 {
     ];
   }
   /** Something the processor does meanwhile (in a worker): the jobs after it wait for what it brings. */
-  meanwhile<T>(start: () => Promise<T> | T, then: (v: T) => void): MakeJob[] {
+  meanwhile<T>(start: () => Promise<T> | T, then: (v: T) => void): MakeJob<'cells'>[] {
     let got: { v: T } | null = null, bad: unknown = null;
     return [
       this.once(() => { Promise.resolve().then(start).then((v) => { got = { v }; }, (e: unknown) => { bad = e ?? new Error('galaxy making'); }); }),
@@ -206,8 +206,8 @@ export class Card6 {
  * engine sends these with its own fences and learns each kind's cost (`unit`: ms a unit of a kind, as known now). Nothing
  * done though there are jobs left: the first waits for something; ask again in a while.
  */
-export function doJobs(jobs: MakeJob[], at: { n: number }, ms: number, unit: (k: MakeKind) => number): MakePart[] {
-  const parts: MakePart[] = [];
+export function doJobs<K extends string = MakeKind>(jobs: MakeJob<K>[], at: { n: number }, ms: number, unit: (k: K) => number): MakePart<K>[] {
+  const parts: MakePart<K>[] = [];
   let left = ms;
   while (jobs.length) {
     const j = jobs[0];
