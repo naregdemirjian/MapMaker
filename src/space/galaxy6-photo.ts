@@ -5,7 +5,7 @@ import type { Card6, MakeJob, Pic, Value } from './galaxy6-card.ts';
 import type { Made6 } from './galaxy6-making.ts';
 import * as GLSL from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
-import { AGED_STARS, BIN, drawnShare, faintestOld, LAWS_WIDE, lawTables, OLD_STARS } from './galaxy6-photo-stars.ts';
+import { AGED_STARS, BIN, drawnShare, faintestOld, LAWS_WIDE, lawTables, OLD_STARS, youngShare } from './galaxy6-photo-stars.ts';
 import { Tone6 } from './galaxy6-photo-tone.ts';
 import { type Make6, RADIUS } from './galaxy6-settings.ts';
 
@@ -50,8 +50,8 @@ export function heldOf(m: Made6, s: Make6): Held6 {
     },
   };
 }
-/** How much of the smooth lights is left when their stars are drawn one by one: the old disc's, the bulge's, the middle-aged stars' (each in red, green and blue). */
-export interface Left6 { old: V3; body: V3; aged: V3 }
+/** How much of the smooth lights is left when their stars are drawn one by one: the old disc's, the bulge's, the middle-aged stars' (each in red, green and blue); the young stars', against the haze as it is held (1, if not given). */
+export interface Left6 { old: V3; body: V3; aged: V3; young?: number }
 
 export type PhotoKind = 'rays' | 'count' | 'stars' | 'sky' | 'tone';
 export type PhotoJob = MakeJob<PhotoKind>;
@@ -116,7 +116,7 @@ export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6
   const values: Values = {
     ...spaceValues(h, e, look), ...eyeValues(e), u_light: h.light, u_haze: h.haze, u_shift: o.shift ?? 0,
     u_in: times(MIXED.inner, left.old, one), u_out: times(MIXED.outer, left.old, one), u_body: times(MIXED.bulge, left.body, one * look.core), u_heart: times(MIXED.bulge, f.heart[0] * one * look.core),
-    u_aged: times(MIXED.aged, left.aged, one), u_young: times(MIXED.young, one * look.young), u_thin: times(ROSE, one * look.gas),
+    u_aged: times(MIXED.aged, left.aged, one), u_young: times(MIXED.young, one * look.young * (left.young ?? 1)), u_thin: times(ROSE, one * look.gas),
     u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035, f.thinDeep, 1],
   };
   return {
@@ -208,8 +208,16 @@ function pointsJob(card: Card6, target: Pic, vs: string, fs: string, units: () =
 
 /** How faint a star of each kind is drawn: the old and the middle-aged (I magnitude), the young (V). */
 export interface Deep6 { old: number; aged: number; young: number }
-/** What is left of the smooth lights when their stars down to there are drawn. (Never less than nothing: nearer than a parsec and a half a pixel the drawn stars are a little redder than their light.) */
-export const leftOf = (d: Deep6): Left6 => { const rest = (v: V3): V3 => [Math.max(1 - v[0], 0), Math.max(1 - v[1], 0), Math.max(1 - v[2], 0)], old = rest(drawnShare(OLD_STARS, d.old)); return { old, body: old, aged: rest(drawnShare(AGED_STARS, d.aged)) }; };
+/**
+ * What is left of the smooth lights when their stars down to there are drawn, `much` times as bright as they are (the dial
+ * "single stars"): what the points are given or lose, the haze loses or is given, so the galaxy keeps its light and its
+ * colour. (Never less than nothing: nearer than a parsec and a half a pixel the drawn stars are a little redder than their
+ * light.) `thrown`: the share of the young drawn stars' light that is in the haze as it is, thrown about by the dust.
+ */
+export const leftOf = (d: Deep6, much = 1, thrown = 0.5): Left6 => {
+  const rest = (v: V3): V3 => [Math.max(1 - much * v[0], 0), Math.max(1 - much * v[1], 0), Math.max(1 - much * v[2], 0)], old = rest(drawnShare(OLD_STARS, d.old)), on = much === 1 ? 0 : (1 - thrown) * youngShare(d.young);
+  return { old, body: old, aged: rest(drawnShare(AGED_STARS, d.aged)), young: Math.max((1 - much * on) / (1 - on), 0) };
+};
 
 /** The folds of the pink clouds (the study's `flat8.GL`): how high they stand against their width, how little of it the smaller folds keep (0.6 in the study: close in each bright cloud was a net of fine upright fibres; 1 has none, from afar it looks the same; 1.6 lies flatter; as high in all as the study's 0.36 with its stronger ones), the widest fold (kpc); how deep a cell of glow is (kpc); how much of the glow is drawn. */
 export const FOLDS = { high: 0.41, keep: 1, wide: 0.48, deep: 0.005, share: 0.995 };
@@ -327,7 +335,7 @@ export class Photo6 {
   still(e: Eye6, look: Look6 = PLAIN_LOOK, o: { deep?: Deep6; lifted?: boolean; colour?: number; grain?: number } = {}): PhotoJob[] {
     const { card, h } = this, d = o.deep ?? deepIn(h, e), lifted = o.lifted ?? showsLifted(e);
     return [
-      raysJob(card, h, e, look, leftOf(d), { light: this.smooth, through: this.through }, { lifted }), emptyJob(card, this.points), emptyJob(card, this.heaven),
+      raysJob(card, h, e, look, leftOf(d, look.stars, h.facts.thrown), { light: this.smooth, through: this.through }, { lifted }), emptyJob(card, this.points), emptyJob(card, this.heaven),
       ...this.glow.count(h, e), ...this.glow.draw(h, e, look, this.points, { lifted }), ...this.stars.count(h, e, d), ...this.stars.draw(h, e, look, d, this.points, { lifted }),
       this.sky.draw(e, this.through, 1, this.heaven), ...this.develop(look, o),
     ];

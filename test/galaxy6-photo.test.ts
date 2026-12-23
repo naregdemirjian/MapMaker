@@ -6,7 +6,7 @@ import { starOf } from '../src/space/galaxy6-light.ts';
 import type { Made6 } from '../src/space/galaxy6-making.ts';
 import { deepIn, type Eye6, type Held6, heldOf, leftOf, longLens, perPixel, showsLifted, type V3 } from '../src/space/galaxy6-photo.ts';
 import { FAR_GALAXIES, FRONT_STARS, SKY, SKY_NUMBERS, skyDirections, skyInView } from '../src/space/galaxy6-photo-sky.ts';
-import { drawnShare, faintestOld, LAWS_WIDE, lawTables, LN_AGE_SPAN, OLD_STARS } from '../src/space/galaxy6-photo-stars.ts';
+import { drawnShare, faintestOld, LAWS_WIDE, lawTables, LN_AGE_SPAN, OLD_STARS, youngShare } from '../src/space/galaxy6-photo-stars.ts';
 import { armsLight, curveOf, DEVELOP, heldShare } from '../src/space/galaxy6-photo-tone.ts';
 import { milkyWayPlan, studioPlan } from '../src/space/galaxy6-plan.ts';
 import { newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
@@ -38,7 +38,11 @@ test('the light of the stars that are drawn is taken from the haze, no more', ()
   [0.76354, 0.87522, 0.93113].forEach((v, i) => near(l.old[i], v, 1e-3, 'the old')); [0.75742, 0.94854, 0.98801].forEach((v, i) => near(l.aged[i], v, 1e-3, 'the middle-aged'));
   let was: V3 = [0, 0, 0];
   for (let m = -4; m < 5; m += 0.5) { const s = drawnShare(OLD_STARS, m); s.forEach((v, i) => assert.ok(v >= was[i] && v < 1.2)); assert.ok(s[0] >= s[1] && s[1] >= s[2], 'bright old stars are red'); was = s; }
-  for (const v of Object.values(leftOf({ old: 5, aged: 5, young: 5 })).flat()) assert.ok(v >= 0 && v < 0.2);
+  const bare = leftOf({ old: 5, aged: 5, young: 5 }); for (const v of [...bare.old, ...bare.body, ...bare.aged]) assert.ok(v >= 0 && v < 0.2);
+  // the dial "single stars": what the points lose the haze is given, and the other way round
+  const d = { old: -2.55, aged: -2.5, young: -2 }, none = leftOf(d, 0), two = leftOf(d, 2), on = 0.5 * youngShare(-2);
+  assert.deepEqual([none.old, none.aged, l.young], [[1, 1, 1], [1, 1, 1], 1]); near(two.old[0], 1 - 2 * (1 - l.old[0]), 1e-9, 'twice the points');
+  near(none.young! * (1 - on), 1, 1e-9, 'the young without points'); near(two.young! * (1 - on) + 2 * on, 1, 1e-9, 'the young with twice the points'); assert.ok(youngShare(1) > youngShare(-2) + 0.1 && youngShare(1) < 1);
   // nearer: fainter ones; from afar as far as they make grain
   assert.equal(faintestOld(30), -2.55); near(faintestOld(2), 1.525, 0.01, 'at two parsecs a pixel');
   const h = { facts: { unit: 1 }, faintest: -1 } as Held6; assert.ok(deepIn(h, longLens(28, 0, 4, 1916, 1118)).old > deepIn(h, longLens(28, 0, 0, 1916, 1118)).old + 1); assert.equal(deepIn(h, longLens(28, 0, 0, 100, 100)).young, -1);

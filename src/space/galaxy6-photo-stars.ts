@@ -71,5 +71,10 @@ export function lawTables(faintest: number): Float32Array {
   }
   return t;
 }
+/** What share of the young stars' light is in those brighter than this (V magnitude). (Clusters are born as many in every million years; their light by age: AGES_LIT.) */
+export function youngShare(faintest: number): number {
+  const { total, drawn } = clusterLight(faintest), t = AGES_LIT, over = (v: number[]): number => v.reduce((a, x, i) => a + (i ? ((x + v[i - 1]) / 2) * (t[i] - t[i - 1]) : x * t[0]), 0);
+  return over(drawn) / over(total);
+}
 /** How faint a star is drawn, for a pixel of so many parsecs: old and middle-aged ones (I magnitude): where it is some seventh of what shines behind it; from afar as far as they make grain. (The study's law with its rounding to half magnitudes, in the mean.) */
 export const faintestOld = (pc: number): number => Math.max(-2.55, 3.03 - 5 * Math.log10(pc));
