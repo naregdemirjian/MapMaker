@@ -430,13 +430,17 @@ try {
           // Rule 7 asks what a click asks (D9018): the renderer that drew the picture, while it is the last one it drew; then the record.
           const clicked = new Set<number>();
           const missed = (pic: Pic, t: any): number => {
-            let bad = 0;
+            let bad = 0, asked = 0;
+            // (Which parcel a place lies in is known here for every point: looked up anew in every picture, real outlines took a minute.)
+            fresh.parcelAt = () => face[asked];
             for (let y = 1; y < H - 1; y += 2) for (let x = 1; x < W - 1; x += 2) {
               const p = y * W + x, o = pic.own[p];
               if (o === 255 || pic.own[p - 1] !== o || pic.own[p + 1] !== o || pic.own[p - W] !== o || pic.own[p + W] !== o) continue;
+              asked = p;
               const seen = fresh.ownerShown(engine, spaceId, layerId, b.lon0 - EDGE + (x + 0.5) / PX, b.lat0 + 5 + EDGE - (y + 0.5) / PX, isFilm ? undefined : t), v = seen !== undefined ? seen : engine.valueAtPoint(spaceId, layerId, vec[p], t, face[p]);
               if ((v ? idx.get(v) ?? 255 : 0) !== o) bad += 4;
             }
+            delete fresh.parcelAt;
             return bad;
           };
           const at = (pos: number): Pic => { let pic = pics.get(pos); if (!pic) { pics.set(pos, (pic = draw(fresh, pos))); if (clicked.has(pos)) pic.missed = missed(pic, isFilm ? B.timeAt(shot, pos) : instant(b.base + pos)); } return pic; };
