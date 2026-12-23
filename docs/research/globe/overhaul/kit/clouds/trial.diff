@@ -1,0 +1,122 @@
+--- a/src/globe3d/renderer.ts
++++ b/src/globe3d/renderer.ts
+@@ -609,7 +609,7 @@
+     });
+     const has = (n: Slot) => (f.textures[n] ? 1 : 0);
+     gl.uniform1f(u('u_hasDay'), has('u_day')); gl.uniform1f(u('u_hasNight'), has('u_night'));
+-    gl.uniform1f(u('u_hasClouds'), has('u_clouds')); gl.uniform1f(u('u_hasNrm'), has('u_nrm'));
++    gl.uniform1f(u('u_hasClouds'), has('u_clouds')); gl.uniform1f(u('u_trial'), this.tex['clouds:trial'] ? 1 : 0); gl.uniform1f(u('u_hasNrm'), has('u_nrm'));
+     gl.uniform1f(u('u_hasOverlay'), has('u_overlay')); gl.uniform1f(u('u_hasMoonTex'), has('u_moonCol'));
+     gl.uniform1f(u('u_hasStars'), has('u_stars')); gl.uniform1f(u('u_hasRingTex'), has('u_ringTex'));
+     gl.uniform3fv(u('u_airglow'), f.look.airglow);
+--- a/src/globe3d/shaders.ts
++++ b/src/globe3d/shaders.ts
+@@ -474,12 +474,20 @@
+ }
+ #endif
+ 
++uniform float u_trial;
+ float cloudAt(vec3 b) {
+ #ifdef CLOUDS
+   if (u_kind == 0 || u_kind == 5) {
+     if (u_hasClouds < 0.5) return 0.0;
++#ifdef FULLER
++    // (The trial of the full design's cost: the cover, and the shapes at two times, blended: three reads each time.)
++    vec2 uv = lonlatUV(b);
++    float cover = textureLod(u_clouds, uv, 5.0).r, c0 = sphereTex(u_clouds, uv).r, c1 = sphereTex(u_clouds, uv + vec2(0.00002, 0.0)).r;
++    return clamp(mix(c0, c1, 0.5) + 0.0001 * cover, 0.0, 1.0) * u_cloudGain;
++#else
+     float c = sphereTex(u_clouds, lonlatUV(b)).r;
+-    return clamp((c - 0.06) * 1.15, 0.0, 1.0) * u_cloudGain;
++    return (u_trial > 0.5 ? c : clamp((c - 0.06) * 1.15, 0.0, 1.0)) * u_cloudGain;
++#endif
+   }
+ #endif
+ #ifdef MADE_UP
+@@ -715,6 +723,10 @@
+   vec3 sunT = u_atmo > 0.5 ? transmittance(r, sunMu(r, mu)) : vec3(1.0);
+   float vis = aboveHorizon(r, mu) * moonEclipse(xc);
+   float wrap = clamp((mu + 0.12) / 1.12, 0.0, 1.0);
++#ifdef FULLER
++  // (The trial: a cloud's own side towards the star brighter, the far side darker: one more look, 9 km towards it.)
++  { vec3 side = l - n * mu; float s = length(side); if (s > 0.02) wrap *= clamp(1.0 - 0.75 * s * (cloudAt(u_pFrame * normalize(n + side / s * (9.0 / u_Rg))) - c) * 2.0, 0.35, 1.3); }
++#endif
+   float fwd = pow(max(dot(rd, l), 0.0), 8.0) * 0.6;
+   vec3 E = u_sunE * sunT * vis;
+   vec3 col = E * 0.82 / PI * (wrap * (0.75 + 0.25 * c) + fwd);
+@@ -1043,16 +1055,18 @@
+  *             else holds): for a frame that asks for one of those.
+  */
+ export type SceneKind = 'earth' | 'planet' | 'invented' | 'hot' | 'all';
+-export type ScenePart = 'MOON' | 'LIGHTS' | 'CLOUDS' | 'RELIEF' | 'OVERLAY' | 'RINGS' | 'SUN_PHOTO' | 'STAR_FACE' | 'DETAIL' | 'MADE_UP' | 'HEAT';
++const FULLER = (globalThis as any).__FULL ? ['FULLER'] : [];
++export type ScenePart = 'FULLER' | 'MOON' | 'LIGHTS' | 'CLOUDS' | 'RELIEF' | 'OVERLAY' | 'RINGS' | 'SUN_PHOTO' | 'STAR_FACE' | 'DETAIL' | 'MADE_UP' | 'HEAT';
+ export const SCENE_PARTS: Record<SceneKind, ScenePart[]> = {
+   earth: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'SUN_PHOTO'],
+   planet: ['RINGS', 'SUN_PHOTO'],
+-  invented: ['RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE'],
+-  hot: ['RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
++  invented: ['RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'CLOUDS', ...(FULLER as ScenePart[])],
++  hot: ['RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'CLOUDS', ...(FULLER as ScenePart[])],
+   all: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'DETAIL', 'MADE_UP'],
+ };
+ /** The pictures each part reads (the shader's names for them). */
+ const PART_PICTURES: Record<ScenePart, Slot[]> = {
++  FULLER: [],
+   MOON: ['u_moonCol', 'u_moonNrm'], LIGHTS: ['u_night'], CLOUDS: ['u_clouds'], RELIEF: ['u_nrm'], OVERLAY: ['u_overlay', 'u_ovDetail'],
+   RINGS: ['u_ringTex'], SUN_PHOTO: ['u_sunTex'], STAR_FACE: [], DETAIL: ['u_detail'], MADE_UP: [], HEAT: ['u_heat', 'u_heatDay'],
+ };
+--- a/src/globe3d/view.ts
++++ b/src/globe3d/view.ts
+@@ -569,6 +569,7 @@
+     if (own && t['heat:place']) { out.u_heat = t['heat:place']; if (t['heat:day']) out.u_heatDay = t['heat:day']; }
+     // (The looks lit by a lamp have no clouds and no night: their pictures are not read.)
+     if (!own && this.settings.clouds && photo) out.u_clouds = t.clouds;
++    if (own && this.settings.clouds && photo && t['clouds:trial']) out.u_clouds = t['clouds:trial'];
+     if (!own && t.night && photo) out.u_night = t.night;
+     if (!own && t.moon) { out.u_moonCol = t.moon; out.u_moonNrm = t.moonNrm; }
+     const need = mapPictureOf(look);
+@@ -980,17 +981,16 @@
+           const f = this.frame(W, H, presetView(p, this.settings.time, this.world()));
+           const run = (q: Quality, n: number) => {
+             this.renderer.render(f, q); this.renderer.sync();       // (the first prepares the targets)
+-            const t0 = performance.now();
+-            for (let i = 0; i < n; i++) this.renderer.render(f, q);
+-            this.renderer.sync();
+-            return (performance.now() - t0) / n;
++            const all: number[] = [];
++            for (let i = 0; i < n; i++) { const t0 = performance.now(); this.renderer.render(f, q); this.renderer.sync(); all.push(performance.now() - t0); }
++            return all.sort((x, y) => x - y)[Math.floor((n - 1) / 2)];
+           };
+-          const n = this.renderer.software ? 2 : frames;
++          const n = this.renderer.software ? 7 : frames;
+           const quickMs = run(QUICK, n);
+           await wait();
+           this.renderer.pollTimings();
+           const gpuQuickMs = this.renderer.gpuMs;
+-          const sharpMs = run(SHARP, Math.max(1, Math.round(n / 2)));
++          const sharpMs = run(SHARP, 5);
+           const row = { view: PRESETS.find((x) => x.id === p)!.name, size: `${W.toLocaleString('en-GB')} × ${H.toLocaleString('en-GB')}`, quickMs, sharpMs, gpuQuickMs };
+           rows.push(row);
+           onRow?.(row);
+--- a/src/ui/globe-planet.ts
++++ b/src/ui/globe-planet.ts
+@@ -96,3 +96,18 @@
+     heights: { width: grid.width, height: grid.height, km },
+   };
+ }
++
++// ---- the trial (a throwaway copy): the open planet's climate, at the climate's cells
++import { derive, withAirAsItIs } from '../planet/model/physics.ts';
++import { meshAt } from '../planet/mesh/icosphere.ts';
++import { toLevel } from '../planet/mesh/transfer.ts';
++(window as any).__climate = async () => {
++  const space = store.world!.get('map_space', store.spaceId)!, def = simOf(space)!, p = planetPipeline(), params = simParams(def), L = params.level;
++  const temp: any = (await p.product('temperature', def, params)).data, cl: any = (await p.product('climate', def, params)).data;
++  const n5 = meshAt(L).n, m4 = meshAt(4), deg = 180 / Math.PI, x = derive(withAirAsItIs(def)), h = temp.heights as Int16Array;
++  const down = (f: ArrayLike<number>) => Array.from(toLevel(f as any, L, 4), (v: number) => +v.toFixed(3));
++  const col = (f: ArrayLike<number>, m: number) => Array.prototype.slice.call(f, m * n5, (m + 1) * n5) as number[];
++  return { level: L, n: m4.n, lat: Array.from(m4.lat, (v: number) => v * deg), lon: Array.from(m4.lon, (v: number) => v * deg), area: Array.from(m4.area),
++    land: down(Float64Array.from(h, (v) => (v >= 0 ? 1 : 0))), T: Array.from({ length: 12 }, (_, m) => down(col(cl.monthly, m))), P: Array.from({ length: 12 }, (_, m) => down(col(cl.precipMonthly, m))), currents: down(cl.currents),
++    hadley: x.hadleyEdgeDeg, cells: x.cellsPerHemisphere, clouds: def.atmosphere.clouds, dayHours: x.solarDayHours, locked: x.tidallyLocked, meanRain: cl.meanPrecip, seaShare: temp.seaShare, bar: def.atmosphere.pressureBar };
++};
