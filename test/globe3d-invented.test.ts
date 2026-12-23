@@ -4,10 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { airless, bareMap, isInventedMap, specOf, rampAt, forGlobe, globeLand, globeSea } from '../src/ui/globe-paint.ts';
+import { photoFirst } from '../src/ui/globe-heat.ts';
 import { inventedWorld, inventedAir, subSolarOn } from '../src/globe3d/worlds.ts';
 import { cleanSettings, cleanLooks, planetLookOf, presetsFor, hexLinear, EARTH_SKY, DEFAULT_SETTINGS, PLANET_LOOK_KEYS } from '../src/globe3d/settings.ts';
 import { air, EARTH_AIR } from '../src/globe3d/scene.ts';
-import { newDefinition, canonicalDefinition, definitionFromPreset, type PlanetDefinition } from '../src/planet/model/definition.ts';
+import { newDefinition, canonicalDefinition, definitionFromPreset, PRESETS, type PlanetDefinition, type PresetId } from '../src/planet/model/definition.ts';
 import { derive } from '../src/planet/model/physics.ts';
 import { SEA_FROM_SPACE } from '../src/terrain/look.ts';
 import type { ElevationGrid } from '../src/terrain/grid.ts';
@@ -58,6 +59,14 @@ test('(D1013) a map still as it was made: nothing drawn at any date, in any stor
   cmd.placeCharacter(world, { spaceId: id, entity: who, lon: 10, lat: 10, mode: { kind: 'new', eventId } });
   world.branch = 'main';
   assert.ok(!bare(), 'on the map, in another storyline');
+});
+
+test('(D1013) opened as photographed with nothing drawn on it: a planet whose ground may glow, or without air; no other', () => {
+  const made = (Object.keys(PRESETS) as PresetId[]).filter((k) => photoFirst(simSpace(newDefinition(k, 5))));
+  // (By its settings alone: the scorched kind may glow, and does not.)
+  assert.deepEqual(made.sort(), ['airless', 'hothouse', 'lava', 'scorched'], 'of the Planet Studio\'s kinds');
+  const quick = Object.keys(PLANET_PRESETS).filter((preset) => photoFirst({ ...planetSpace, settings: JSON.stringify({ planet: { preset, seed: 4 } }) }));
+  assert.deepEqual(quick, ['moon'], 'of the quick planets');
 });
 
 test("an invented planet's size, day, year, tilt and air: a simulated one's from its settings, a generated one's the Earth's", () => {

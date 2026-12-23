@@ -59,15 +59,18 @@ map"; the second opened at the very moment the first was laid; the pretended slo
 where a globe opens (D1011: over the flat map's place by day and at night, from far, at a saved view). Pictures:
 `docs/research/globe/overhaul/mends/D1014-wait.jpg`. **Not checked:** a real card, Direct3D.
 
-### D1013. An own planet nothing is drawn on opens as photographed (22 December 2026)
+### D1013. An own planet that glows or has no air, with nothing drawn on it, opens as photographed (22 December 2026)
 
 **Why.** Every globe opened in "Your map": the map under a lamp. For an own planet with nothing on it that is its bare
 ground, and a lava world was bright paint that did not glow until "Photo" was chosen (left open in D1010). The control
-room proposed "Photo" for planets that glow; done for every own planet, hot or not: one rule, and "Photo" is where any
-planet has its star, its night, its air and its glow.
+room proposed "Photo" for planets that glow; first done for every own planet, hot or not (joined at 1db07919).
+**Taken back the same night but for planets that may glow (`mayGlow`) or have no air** (`photoFirst`, `globe-heat.ts`): the
+control room photographed seven kinds in both looks (`docs/research/control-room/globe-opens.jpg`). With air and no glow the
+photograph is the poorer picture today: no rivers, shallows or relief lines, a third dark, an icy quick planet brown and
+green. To be widened when step 3's clouds make it at least as rich.
 
 **What** (`openingLook`, `globe-state.ts`; tested).
-- An own planet's globe opens in "Photo" while its map is as it was made (`bareMap`): nothing drawn on it, at no date, in no
+- The globe of such a planet opens in "Photo" while its map is as it was made (`bareMap`): nothing drawn on it, at no date, in no
   storyline, not in Plan's notes, and its colours as they came (or as from space). With anything on it, or made an old
   chart, say, in "Your map", as before. A changed ground or level of the sea leaves it bare: the photograph shows them. The
   Earth's: as before. (The control room's conditions; the first rule, joined at 1db07919, missed colours and notes.)
@@ -79,11 +82,14 @@ planet has its star, its night, its air and its glow.
 **Known.** Which globes were opened before was never kept: a bare planet opens in "Photo" once more; "Your map" chosen
 there stays. In "Photo" a globe whose flat map stood over the planet's night opens on the whole planet by day (D1011). Plan's
 notes are read when Plan is first opened: a planet with something in the notes alone opens in "Photo" until then. A saved
-view, a film and a shot keep no look of the globe today (read, not tried): they are made in the one chosen.
+view, a film and a shot keep no look of the globe today (read, not tried): they are made in the one chosen. The Planet
+Studio's scorched kind and its hothouse open in "Photo" too: from the settings alone they may glow; by the model they do not
+(196 and 480 °C at most). The hothouse is a white ball in both looks, its map hidden by its air; the scorched one violet in both.
 
 **Checked** in the app: eleven openings over three maps, a look chosen, the page loaded again, a country drawn; coloured as
 an atlas and undone; a planned land in Plan. **Never on a black ball**: an Earth-like, a cold airless and a giant star's
-planet, each opened where it is midnight on the flat map: by day, whole. Pictures: `D1013-look.jpg`, `D1013-night.jpg` in
+planet, each opened where it is midnight on the flat map: by day, whole. After the narrowing: nine kinds opened, each as the
+rule says. Pictures: `D1013-opens.jpg` (as they open now), `D1013-look.jpg` (the first rule), `D1013-night.jpg` in
 `docs/research/globe/overhaul/mends/`.
 
 ### D1012. The map on the globe follows the date and every change (22 December 2026)

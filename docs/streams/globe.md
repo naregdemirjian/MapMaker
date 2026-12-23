@@ -49,8 +49,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **the map on the globe follows the date** and every change made on it (D1012; the fault the Borders
   area found). While History plays, borders move on the globe as on the flat map, by the Borders area's own routine
   (D1016).
-- 22 December 2026: **an own planet with nothing drawn on its map opens in "Photo"**, hot or not, and "Shown as" is kept by
-  map (D1013); **a globe never shows another planet while its own is made**: a plain ball meanwhile (D1014; the Earth on a
+- 22 December 2026: **an own planet with nothing drawn on its map opens in "Photo" where its ground may glow or it has no
+  air**, any other in "Your map" until its clouds make the photograph as rich (the control room's sheet of seven:
+  `docs/research/control-room/globe-opens.jpg`), and "Shown as" is kept by map (D1013); **a globe never shows another planet while its own is made**: a plain ball meanwhile (D1014; the Earth on a
   user's planet, seen by Map Studio, was the card's first seconds with a new kind of world). To be read at the next Windows
   check: that the ball stands there on Direct3D.
 - 22 December 2026: **worlds without air are grey rock on the globe**, not olive, and a quick barren moon has no blue air

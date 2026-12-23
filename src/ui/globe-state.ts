@@ -17,6 +17,7 @@ import { store } from './store.ts';
 import { saveToExports } from './save-export.ts';
 import { inventedNow, openMayGlow, openSpec } from './globe-planet.ts';
 import { bareMap } from './globe-paint.ts';
+import { photoFirst } from './globe-heat.ts';
 import { borderPlayRuns } from './border-play.ts';
 import { planNow } from './plan/plan.ts';
 import { planVideo, VideoFileEncoder } from '../presentation/video-encoder.ts';
@@ -173,8 +174,8 @@ export function globeForMap(): void {
 
 /** (D1013) The map open shown as a map opens (openingLook), unless it is already. Whether that changed it. */
 function lookAsOpened(): boolean {
-  const id = store.spaceId, own = state.scope === 'invented', plan = planNow();
-  const mapLook = openingLook({ chosen: chosen[id], last: lastLook, own, bare: own && bareMap(store.world!, id, plan.key === store.projectId ? plan.book.notes : []) });
+  const id = store.spaceId, own = state.scope === 'invented', plan = planNow(), space = own ? store.world!.get('map_space', id) : undefined;
+  const mapLook = openingLook({ chosen: chosen[id], last: lastLook, own, bare: !!space && photoFirst(space) && bareMap(store.world!, id, plan.key === store.projectId ? plan.book.notes : []) });
   if (mapLook === state.settings.mapLook) return false;
   set({ settings: { ...state.settings, mapLook } });
   view?.set({ mapLook });
