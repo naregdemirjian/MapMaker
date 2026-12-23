@@ -1,5 +1,5 @@
 // C whole: the gas picture with the kit's own clusters' holes and glow, from its carried gas: against final.bin (as cheap8.py makes the four numbers from the kit's volume).
-const M = await B.json('meta.json'), { gl, card, MAKE, SETTINGS } = B, N = M.N, s = SETTINGS.settings6(SETTINGS.MILKY_WAY_6), K = M.K; s.lot = K.seed; s.sheet.warp = 0; Object.assign(s.glow, { ref: M.pk_ref, gain: M.pk_gain });
+const M = await B.json('meta.json'), { gl, card, MAKE, SETTINGS } = B, N = M.N, s = SETTINGS.settings6(SETTINGS.MILKY_WAY_6), K = M.K; s.lot = K.seed; s.sheet.warp = 0; Object.assign(s.glow, { ref: M.pk_ref, gain: M.pk_gain }); s.dust.clear = 0;          // (the kit's picture is not cleared where gas glows: its rays do that)
 const g = { ...(await B.ground(M)), ...(await B.sheets(M)) }, cold = card.pic(N, N, gl.R16F, false, await B.bin('cold.bin'));
 const w3 = await B.bin('warm.bin'), w4 = new Float32Array(M.M * M.M * 4); for (let i = 0; i < M.M * M.M; i++) for (let c = 0; c < 3; c++) w4[i * 4 + c] = w3[i * 3 + c];
 const raw = card.pic(M.M, M.M, gl.RGBA16F, false, w4), tmp = card.pic(M.M, M.M, gl.RGBA16F, false), warm = card.pic(M.M, M.M, gl.RGBA16F, true), out = card.pic(N, N, gl.RGBA16F, true), a = MAKE.gasPics(card, s, N, warm);

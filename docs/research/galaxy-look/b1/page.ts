@@ -69,8 +69,8 @@ async function clusters(M: any): Promise<{ list: Pic; keys: Pic; n: number; wide
   return { list: card.pic(wide, high, gl.RGBA32F, false, list), keys: card.pic(wide, high, gl.RG32UI, false, keys), n, wide, c };
 }
 /** A whole galaxy by the app's own making (the default Milky Way, or one of the studio's designs), a slice at a time: what each stage took, and what it held at most. */
-async function whole(name: string, o: { pc?: number; lifted?: boolean; cells?: number; clear?: number; slice?: number } = {}): Promise<any> {
-  const slice = o.slice ?? 200, times: Record<string, number> = {}, held: Record<string, number> = {}, t0 = performance.now(), own = name === 'milky-way', s = SETTINGS.settings6(own ? SETTINGS.MILKY_WAY_6 : designOf(name)); if (o.clear !== undefined) s.dust.clear = o.clear;
+async function whole(name: string, o: { pc?: number; lifted?: boolean; cells?: number; clear?: number; slice?: number; lot?: number } = {}): Promise<any> {
+  const slice = o.slice ?? 200, times: Record<string, number> = {}, held: Record<string, number> = {}, t0 = performance.now(), own = name === 'milky-way', s = SETTINGS.settings6(own ? SETTINGS.MILKY_WAY_6 : designOf(name)); if (o.clear !== undefined) s.dust.clear = o.clear; if (o.lot) s.lot = o.lot;
   const ly = own ? 60000 / SETTINGS.RADIUS : modelOf(name).radiusLy / SETTINGS.RADIUS, f = foundation6(s, own ? milkyWayCourses() : studioCourses(name, s)); times.foundation = performance.now() - t0;
   let c: Clusters6 | null = null; const ground = birthGround(s, f), work = { births: (now: any, past: any) => { const t = performance.now(); c = birthsOf(s, ground, now, past); times['births (processor)'] = performance.now() - t; return c; } };
   // (parsecs a pixel in the first view: the galaxy's radius over 0.46 of the picture's height)

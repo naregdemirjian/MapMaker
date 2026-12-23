@@ -265,10 +265,16 @@ void main() {
 export const LIGHT_AGES = 15;
 /** The most parcels a cluster's undrawn light is strewn in. */
 export const STREW = 24;
-/** Lots of a cluster's own (from its key): whether it holds together; where its loose stars stand, in clumps within clumps. */
-const CLUMPS = `
+/**
+ * Lots of a cluster's own (from its key): whether it holds together (then `one(age)` of what is not drawn of it as stars
+ * shines as one point, if that is over ONE_LEAST Suns); where its loose stars stand, in clumps within clumps. The camera
+ * draws by the same lots.
+ */
+export const CLUMPS = `
 float un(uint k, int n) { return (float(hsh(int(k), n, 0, 7300u)) + 0.5) / 4294967296.0; }
 float bell(uint k, int n) { return sqrt(-2.0 * log(max(un(k, n), 1e-9))) * cos(6.2831853 * un(k, n + 1)); }
+const float ONE_LEAST = 300.0;
+float one(float age) { return 0.5 * exp(-age / 250.0); }
 bool holds(uint key) { return un(hsh(int(key), 0, 7050, 7300u), 0) < 0.12; }
 vec2 strewn(uint key, uint k) { uint a = hsh(int(key), int(6.0 * un(k, 0)), 7100, 7300u), b = hsh(int(key), int(24.0 * un(k, 1)), 7200, 7300u); return vec2(0.75 * bell(a, 0) + 0.45 * bell(b, 0) + 0.40 * bell(k, 2), 0.75 * bell(a, 2) + 0.45 * bell(b, 2) + 0.40 * bell(k, 4)); }
 `;
@@ -284,7 +290,7 @@ void main() {
   int n = gl_VertexID / ${STREW}, a = gl_VertexID % ${STREW}; vec4 c = cluster(n); int many = min(${STREW}, 3 + int(2.0 * sqrt(c.w))); if (a >= many) { gone(); return; }
   uvec2 m = more(n); float age = uintBitsToFloat(m.x), e = clamp((u_young.x - length(c.xy)) / u_young.y, 0.0, 1.0), w = e * e * (3.0 - 2.0 * e) * u_young.z * c.w * 64.0; if (w <= 0.0) { gone(); return; }
   int i = 1; while (i < ${LIGHT_AGES - 1} && age >= u_ages[i]) i++; float t = clamp((age - u_ages[i - 1]) / (u_ages[i] - u_ages[i - 1]), 0.0, 1.0), all = mix(u_total[i - 1], u_total[i], t) * w, on = mix(u_drawn[i - 1], u_drawn[i], t) * w, off = all - on;
-  if (holds(m.y)) { float f = 0.5 * exp(-age / 250.0); if (off * f > 300.0) off *= 1.0 - f; }
+  if (holds(m.y)) { float f = one(age); if (off * f > ONE_LEAST) off *= 1.0 - f; }
   // (the youngest still shine through the dust they were born in)
   float veil = 0.35 + 0.65 * min(age / 4.0, 1.0); vec2 p = c.xy + min(0.026 + 0.0015 * age, 0.30) / u_unit * strewn(m.y, hsh(int(m.y), a, 7301, 7300u)), u = (p + 20.0) / 40.0 * u_N - 0.5, i0 = floor(u);
   if (u.x < 0.0 || u.y < 0.0 || u.x >= u_N - 1.0 || u.y >= u_N - 1.0) { gone(); return; }
