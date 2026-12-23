@@ -403,8 +403,8 @@ label.check { display: flex; align-items: center; gap: 8px; color: var(--text); 
 .build-col .build-step.build-library { margin-top: auto; }
 .build-dot { position: absolute; right: 8px; top: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--ok); }
 .build-dot.sym { background: var(--danger); }
-.build-legend { display: flex; align-items: center; gap: 4px; padding: 4px; font-size: 11px; white-space: nowrap; }
-.build-legend .build-dot { position: static; }
+.build-legend { display: flex; align-items: center; gap: 16px; padding: 4px 4px 4px 12px; font-size: 11px; white-space: nowrap; }
+.build-legend .build-dot { position: static; flex: none; }
 .build-pinrow { display: flex; align-items: center; }
 .build-pinrow .build-step, .build-pinrow > .build-name { flex: 1; min-width: 0; }
 .build-pinrow > .build-name { padding: 4px 8px; font-size: 12px; }
@@ -753,8 +753,12 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .river-settings { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .river-settings input[type=range] { width: 90px; vertical-align: middle; }
 .river-settings input[type=number] { width: 56px; }
-.river-sel .river-settings { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin: 4px 0 8px; }
-.river-sel .river-settings input[type=range] { width: 100%; }
+.river-sel, .river-sel .river-settings { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.river-sel { margin: 0 0 16px; }
+/* (D693) In Properties a line each: its name, its slider, what it is now. */
+.river-sel label.inline:not(.check) { display: grid; grid-template-columns: 96px minmax(0, 1fr) 36px; }
+.river-sel label.inline > b { order: 2; text-align: right; }
+.river-sel .river-settings input[type=range] { width: 100%; order: 1; }
 /* Finding a star on a map of space (D215). */
 .space-find { position: absolute; top: 10px; right: 10px; width: 260px; z-index: 5; }
 .space-find input { width: 100%; background: var(--over); }

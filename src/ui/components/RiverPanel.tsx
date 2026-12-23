@@ -60,19 +60,19 @@ export function RiverLooks({ id, spaceId }: { id: string; spaceId: string }) {
 export function RiverPanel({ id, spaceId }: { id: string; spaceId: string }) {
   const s = useStore();
   const st = sculptOf(s.world!.get('map_space', spaceId)).find((x) => x.id === id && x.tool === 'river');
-  if (!st) return <div className="river-panel" data-testid="river-panel"><h3>River</h3><p className="muted">This river is no longer on the map.</p></div>;
+  if (!st) return <div className="panel" data-testid="river-panel"><h3>River</h3><p className="muted">This river is no longer on the map.</p></div>;
   const spec = st.river ?? LEGACY_RIVER;
   const update = (patch: Parameters<typeof cmd.updateTerrainStamp>[3]) => s.execute((wd) => cmd.updateTerrainStamp(wd, spaceId, id, patch));
   const n = st.path.length;
   return (
-    <div className="river-panel" data-testid="river-panel">
+    <div className="panel" data-testid="river-panel">
       {/* (mapstudio-126) How to change its points: in the title's hover hint. */}
-      <h3 title={`Worked out from its ${n} points. With Select on the map, drag a point to move it, Alt+click one to take it away, double-click the line between two to put one in.`} data-testid="river-title">River</h3>
+      <h3 className="name-top" title={`Worked out from its ${n} points. With Select on the map, drag a point to move it, Alt+click one to take it away, double-click the line between two to put one in.`} data-testid="river-title">River</h3>
+      <div className="page-kind"><span className="muted" data-testid="river-sel-when">{st.from ? `From ${fmt(fromStore(st.from.day, st.from.ms))} on` : 'At every date'}</span></div>
       {!st.river && <p className="muted">Drawn before rivers kept their settings: change one to make it like the rivers drawn now.</p>}
       <div className="river-sel">
         <RiverSettings value={spec} onChange={(patch) => update({ river: { ...spec, ...patch } })} idPrefix="river-sel" />
       </div>
-      <p className="muted" data-testid="river-sel-when">{st.from ? `From ${fmt(fromStore(st.from.day, st.from.ms))} on.` : 'At every date.'}</p>
       <div className="buttons">
         <button onClick={() => update({ seed: 1 + Math.floor(Math.random() * 999_999) })} title="The same river winding and branching another way" data-testid="river-sel-reshape">Another shape</button>
         <button className="danger" onClick={() => { s.execute((wd) => cmd.removeTerrainStamp(wd, spaceId, id)); s.set({ selection: null }); }} data-testid="river-sel-delete">Delete the river</button>
@@ -89,13 +89,14 @@ export function RiverPanel({ id, spaceId }: { id: string; spaceId: string }) {
 export function StrokePanel({ id, spaceId }: { id: string; spaceId: string }) {
   const s = useStore();
   const st = sculptOf(s.world!.get('map_space', spaceId)).find((x) => x.id === id && x.tool !== 'river');
-  if (!st) return <div className="river-panel" data-testid="stroke-panel"><h3>Stroke</h3><p className="muted">This stroke is no longer on the map.</p></div>;
+  if (!st) return <div className="panel" data-testid="stroke-panel"><h3>Stroke</h3><p className="muted">This stroke is no longer on the map.</p></div>;
   const tool = SCULPT_TOOLS.find((t) => t.id === st.tool);
   const update = (patch: Parameters<typeof cmd.updateTerrainStamp>[3]) => s.execute((wd) => cmd.updateTerrainStamp(wd, spaceId, id, patch));
   const resize = (f: number) => { const next = scaledStroke(st.path, st.radiusKm, f); update({ path: next.path, radiusKm: Math.round(next.radiusKm * 10) / 10 }); };
   return (
-    <div className="river-panel" data-testid="stroke-panel">
-      <h3 title="With Select on the map, drag the stroke to move it, drag its square handle to make it larger or smaller; Delete takes it away." data-testid="stroke-title">{tool?.name ?? 'Stroke'}</h3>
+    <div className="panel" data-testid="stroke-panel">
+      <h3 className="name-top" title="With Select on the map, drag the stroke to move it, drag its square handle to make it larger or smaller; Delete takes it away." data-testid="stroke-title">{tool?.name ?? 'Stroke'}</h3>
+      <div className="page-kind"><span className="muted" data-testid="stroke-when">{st.from ? `From ${fmt(fromStore(st.from.day, st.from.ms))} on` : 'At every date'}</span></div>
       <div className="river-sel">
         <label className="inline" title="The brush's width, in kilometres">Width (km)
           <NumberField min={1} max={5000} step={1} value={Math.round(st.radiusKm * 10) / 10} onCommit={(v) => update({ radiusKm: v })} testId="stroke-width" />
@@ -106,7 +107,6 @@ export function StrokePanel({ id, spaceId }: { id: string; spaceId: string }) {
           </label>
         )}
       </div>
-      <p className="muted" data-testid="stroke-when">{st.from ? `From ${fmt(fromStore(st.from.day, st.from.ms))} on.` : 'At every date.'}</p>
       <div className="buttons">
         <button onClick={() => resize(0.8)} title="The whole stroke smaller, about its middle" data-testid="stroke-smaller">Smaller</button>
         <button onClick={() => resize(1.25)} title="The whole stroke larger, about its middle" data-testid="stroke-larger">Larger</button>

@@ -87,7 +87,9 @@ planet's history are asked for); the terrain tool's row, a layer's page, the eve
     change clashes" stayed after the clash was undone. In the event types' window "at once" was cut, the rows were loose.
   - The terrain tool's last button stood alone on a second line at 1,600 pixels; the map's menu button covered a second row of
     options; a layer's ticks were out of line. The foot of the Export page stood 20 pixels out at both sides and said
-    "1 seconds"; a town's quarter of 2.7 km² was said to be 3.
+    "1 seconds"; a town's quarter of 2.7 km² was said to be 3. The page of a chosen river, or of a stroke of the terrain brush,
+    had no room at its edge and its sliders ran out of the window; a town's tools explained a dot that was not there. (Looked for
+    by script since: words outside their panel, on every page, for every kind of thing that can be chosen: none left.)
   - The List grouped another way kept its place, and the events just chosen were nowhere to be seen: now they stay in sight, also
     when it is sorted another way; with nothing chosen it begins at the top.
 - **The test was behind:** names of buttons; the smaller map of the new arrangement (places by a border, tiles' zoom, patches
