@@ -1665,7 +1665,7 @@ export class AppStore {
       return;
     }
     const m: Message = {
-      id, text, kind, count: 1, at: Date.now(), stay: o.stay ?? (kind === 'error' || !!win), ms: o.while ? WAIT_MOST : readingMs(text, !!action), ...(win ? { win } : {}), ...(o.while ? { holds: o.while } : {}),
+      id, text, kind, count: 1, at: Date.now(), stay: o.stay ?? (kind === 'error' || !!win), ms: o.while && !o.brief ? WAIT_MOST : readingMs(text, !!action), ...(win ? { win } : {}), ...(o.while ? { holds: o.while } : {}),
       ...(action ? { action } : {}), ...(details ? { details } : {}), ...(o.group ? { group: o.group, parts: [o.part ?? text] } : {}),
     };
     const lead = o.group === 'undo' ? (parts: string[]) => groupText('Undid', parts) : o.group === 'redo' ? (parts: string[]) => groupText('Redid', parts) : undefined;
@@ -3418,7 +3418,9 @@ export class AppStore {
         p.seen = new Set(engine.conflicts.map(key));
         if (fresh.length) {
           const c = fresh[0], other = c.otherEventId ? this.world?.get('event', c.otherEventId) : undefined;
-          this.toast(other ? `This change clashes with ${quotedOnce(other.name)}: see History Health.` : `This change made a problem in History Health: ${c.message}`, 'info', { label: 'Show', run: () => this.set({ dialog: 'health' }) });
+          this.toast(other ? `This change clashes with ${quotedOnce(other.name)}: see History Health.` : `This change made a problem in History Health: ${c.message}`, 'info', { label: 'Show', run: () => this.set({ dialog: 'health' }) },
+            // (D693) Undone or mended meanwhile: nothing left to say.
+            { brief: true, while: () => this.engine === engine && engine.conflicts.some((x) => key(x) === key(c)) });
         }
         const evs = this.problemEventMap(), evChanged = [...evs.keys()].join() !== [...(p.events?.keys() ?? [])].join();
         p.revision = engine.revision; p.count = count; p.events = evs;

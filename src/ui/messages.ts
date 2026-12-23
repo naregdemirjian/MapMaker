@@ -42,6 +42,8 @@ export interface MessageOptions {
   details?: string; stay?: boolean; group?: string; part?: string;
   /** (feedback-16) A step the app waits for: the message stays while this holds (at most two minutes, and ×). */
   while?: () => boolean;
+  /** (D693) With `while`: no longer than it takes to read, gone sooner once it no longer holds. */
+  brief?: boolean;
 }
 
 /** The longest a waiting step's message stays by itself. */
