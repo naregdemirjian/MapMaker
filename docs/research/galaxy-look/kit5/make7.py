@@ -11,9 +11,9 @@ F7 = dict(
     fl_max=1.6, fl_ratio=1.45, fl_cells=2.5, fl_amp=0.42, fl_slope=0.2, fl_most=0.65, fl_wand=0.8, fl_z=1.0, fl_z_L=0.5, fl_small_first=0, fl_swirl=0.8, fl_width=0.03, fl_bend=0.06, fl_marg=0.7,
     fl_life=8.0, fl_life_pow=2.0, fl_strain=5.0, fl_wind=6.0,
     # a line's soft side (kpc); the share of the gas that is diffuse, the least flow that moves it, its cell
-    fl_soft=0.0, fl_in=0.0, fl_in_L=0.1, fl_in_r=(4.0, 4.0), fl_fine=0.0, fl_crisp=0.0, fl_crisp_L=0.05, fl_warm=0.45, fl_warm_in=0.35, fl_warm_out=0.8, cold_at=(0.2, 0.9), fl_warm_L=0.18, fl_warm_cell=0.02, fl_clump=0.1, fl_clump_L=0.13,
+    fl_soft=0.0, fl_in=0.0, fl_in_L=0.1, fl_in_r=(4.0, 4.0), fl_fine=0.0, fl_crisp=0.0, fl_crisp_L=0.05, fl_warm=0.45, fl_warm_in=0.7, fl_warm_out=0.9, cold_at=(0.7, 1.4), fl_warm_L=0.12, fl_warm_cell=0.02, fl_clump=0.1, fl_clump_L=0.13,
     # the arms' own flow to the lane: how much of the way (gas coming in; gas behind), from how far (kpc)
-    lane_c=(0.9, 0.55), lane_w=(0.32, 0.3), lane_at=0.25,
+    lane_c=(0.95, 0.7), lane_w=(0.32, 0.3), lane_at=0.25,
     # the gas before any flow: the arms' swell (and the long shades between them: swirl)
     kappa=0.2,
     # pink: how far a cluster lights the gas (kpc, for a mass of 1), the density that glows well, its strength
@@ -21,10 +21,10 @@ F7 = dict(
     lane_in=0.15, lane_share=0.35, lane2=0.9, lane2_at=0.1, floor=0.85,
     # the composition: made once at this size whatever the galaxy's (so a draft is the same galaxy); broken arm pieces and
     # spurs by lot; the gas falling off more slowly outward; the bar's lanes (gas, from how far it is swept)
-    mid_disc=0.24, outer=0.28, star_lum=0.52, age_pow=0.88, zgrad=0.035, gen_lum=0.19, gas_cloud=0.45, haze_arm=0.8, haze_mottle=0.45, sf_hold=1.5, vary=0.6, gap=0.5,
+    mid_disc=0.24, outer=0.28, star_lum=0.52, age_pow=0.88, zgrad=0.035, gen_lum=0.19, gas_cloud=0.25, haze_arm=0.8, haze_mottle=0.45, sf_hold=1.5, vary=0.6, gap=0.3,
     # the light by rings (kpc, how much more than make6's), found by measuring the reference's rings beside ours
     lit_r=(0, 1.4, 2.4, 4.0, 5.6, 6.5, 9, 10.5, 12, 14, 16, 18), haze_k=0.5, lit_m=(1.0, 1.2, 1.9, 1.55, 1.35, 1.0, 1.64, 1.72, 1.86, 2.2, 7.0, 16.0), rim_round=0.9, rim_rag=0.35, act_bar=0.0, bay_gas=0.45, bar_clear=0.7, bar_clear_w=0.22, near_deep=0.7, near_dim=0.4,
-    grain=50000, grain_far=0.003, grain_old=0.13, grain_pow=1.2, grain_age=30.0, own_k=0.5, own_near=0.8, stream_soft=0.8, stream_pow=0.5, stream_k=1.0, heart=400.0, heart_wide=25.0, heart_r=0.14, mid_bay=0.6, mid_bay_w=0.35, mid_bar=0.75, mid_a=0.8, mid_b=0.13, mid_p=2.0, mid_glow=0.7, mid_glow_r=0.5, bar_k=0.0, comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, swirl=6.0, swirl_n=24, bar_gas=2.5, bar_lane=0.3, bar_sweep=0.35, bar_pull=0.35, bar_even=0.55, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.6, act_arm=0.6, act_wand=0.35)
+    grain=50000, grain_far=0.003, grain_old=0.13, grain_pow=1.2, grain_age=30.0, own_k=0.5, own_near=0.8, stream_soft=0.8, stream_pow=0.5, stream_k=1.0, heart=400.0, heart_wide=25.0, heart_r=0.14, mid_bay=0.6, mid_bay_w=0.35, mid_bar=0.75, mid_a=0.8, mid_b=0.13, mid_p=2.0, mid_glow=0.7, mid_glow_r=0.5, bar_k=0.0, comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, swirl=10.0, swirl_n=40, bar_gas=2.5, bar_lane=0.3, bar_sweep=0.35, bar_pull=0.35, bar_even=0.55, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.6, act_arm=0.6, act_wand=0.35)
 
 
 def laneflow(K, N, seed, F):

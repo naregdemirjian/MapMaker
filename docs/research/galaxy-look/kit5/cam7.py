@@ -6,9 +6,9 @@
 import sys, os, math, pickle, time, numpy as np, numba as nb
 from scipy import ndimage as ndi
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'kit4'))
-import look4, make7
+import look4, make7, sky7
 from make5 import glx
-shot3 = look4.shot3; dustat = glx.dustat; bil = glx.bil
+shot3 = look4.shot3; shot3.glx.front_sky = sky7.front_sky; dustat = glx.dustat; bil = glx.bil
 
 
 @nb.njit(parallel=True, fastmath=True)
@@ -87,6 +87,11 @@ def expose(G, incl=0, az=180, h=36, W=1916, H=1118, target=(0, 0, 0), sharp=1.3,
     z = np.zeros_like(old); return dict(old=old, old_p=z, hii=pink, hii_p=z, stars=hz + ndi.gaussian_filter(o[0], (sp, sp, 0)), stars_p=o[1])
 
 
+def seed(a):
+    """Another piece of sky behind every view (one sky behind two pictures was noticed)."""
+    return 7 + int(abs(a['incl'] * 7 + (a['az'] - 180) * 13 + (a['h'] - 36) * 101 + a['tx'] * 1700 + a['ty'] * 2900)) % 100003
+
+
 def main(name, tag, kv):
     a = dict(A); g = {}; c = dict(CAM7); gk = {}
     for s in kv:
@@ -96,13 +101,13 @@ def main(name, tag, kv):
     if a['half'] > 0: G = make7.local(G, a['tx'], a['ty'], a['half'], a['N'])
     if 'light' in G: make7.restar(G, G['K'], a['h'], (a['tx'], a['ty'], max(1.0, a['W'] / a['H']) * a['h'] / 2 / max(math.cos(math.radians(a['incl'])), 0.3)) if a['h'] < 20 else None)
     L = expose(G, a['incl'], a['az'], a['h'], a['W'], a['H'], (a['tx'], a['ty'], 0), a['sharp'], a['clip'], a['over'], a['soft']); np.savez(look4.O + 'L4_%s_%s.npz' % (name, tag), **L)
-    im, _ = look4.dev(name, tag, {**GAINS, **g}, c, suffix='_' + tag); return im, g, c, a
+    im, _ = look4.dev(name, tag, {**GAINS, **g}, c, '_' + tag, seed(a)); return im, g, c, a
 
 
 if __name__ == '__main__':
     t = time.time(); name, tag = sys.argv[1:3]; im, g, c, a = main(name, tag, sys.argv[3:])
     if a['layers']:
-        look4.dev(name, tag + '_old', {**GAINS, **g, 'stars': 0, 'hii': 0}, c, '_' + tag); look4.dev(name, tag + '_young', {**GAINS, **g, 'old': 0}, c, '_' + tag)
+        look4.dev(name, tag + '_old', {**GAINS, **g, 'stars': 0, 'hii': 0}, c, '_' + tag, seed(a)); look4.dev(name, tag + '_young', {**GAINS, **g, 'old': 0}, c, '_' + tag, seed(a))
     if a['incl'] == 0 and a['h'] == 36:
         import look6; print(look6.amounts(im))
     print(tag, 'photographed in %.0f s' % (time.time() - t))
