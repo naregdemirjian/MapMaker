@@ -1,9 +1,20 @@
-// Events read from a list in a file (D242, D686): a spreadsheet's names and dates, each line an event, from the Table and
-// from the Timeline page of a story not begun.
+// Events read from a list in a file, and written as one (D242, D686, D688): a spreadsheet's names and dates, each line an
+// event, from the Timeline page.
 import * as cmd from '../domain/commands.ts';
-import { parseEventsCsv } from '../domain/event-table.ts';
+import { eventsCsv, parseEventsCsv } from '../domain/event-table.ts';
+import type { EventRow } from '../world-model/schema.ts';
 import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
+
+/** The events written as a list a spreadsheet opens: names, dates, types, chapters (D242). */
+export function saveEventList(events: EventRow[]): void {
+  const w = store.world!, named = (id: string) => cmd.groupsOfEvent(w, id).map((g) => w.get('event_group', g)?.name ?? '').filter(Boolean);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([eventsCsv(w, events, calendarNow(), named)], { type: 'text/csv' }));
+  a.download = 'events.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
 
 /** The events of a file added in one step, and what of it could not be read said. */
 export async function readEventList(file: File | undefined): Promise<void> {

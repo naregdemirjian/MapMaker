@@ -14,6 +14,8 @@ export type On = OnEvent | OnCount | OnNothing;
 const END = 5, LONG = 18, HANDLE = 9;
 
 export function whatAt(v: RowsView, x: number, y: number, chosen: (id: string) => boolean): On {
+  // (The heading that stays over the List's lines.)
+  if (v.top && y < v.top.y + v.top.row.h) return { on: 'nothing', row: v.top.row };
   const row = inSight(v).find((r) => y >= r.y - v.scroll && y < r.y - v.scroll + r.h) ?? null;
   if (!row || row.look === 'away' || row.look === 'empty') return { on: 'nothing', row };
   const ch = v.chapters.get(row.id), top = row.y - v.scroll, at = (year: number) => xOf(v.scale, year) - v.shift;
@@ -40,7 +42,7 @@ export function whatAt(v: RowsView, x: number, y: number, chosen: (id: string) =
     // (Of an end and a mark side by side, the nearer.)
     if (end && (!best || end.d < best.d)) return event(end.id, 'mark', 'end');
     if (best) { const e = v.items.get(best.id)!; return event(best.id, 'mark', chosen(best.id) && at(e.ye) - at(e.ys) >= LONG && best.d <= END ? 'start' : null); }
-    if (over && row.look !== 'one') return event(over.id, 'mark');
+    if (over && (v.list || row.look !== 'one')) return event(over.id, 'mark');
   }
   // ---- a name, or a count
   const half = row.look === 'one' ? row.h / 2 : row.step / 2, lane = (n: number) => Math.abs(y - top - laneY(row, n)) <= half;

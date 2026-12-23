@@ -3600,6 +3600,60 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-names-foot { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 8px 0 24px; box-sizing: border-box; background: var(--panel); }
 .tl-names-foot.pinned, .tl-add.pinned { border-top: 1px solid var(--line-strong); }
 .tl-names-none { position: absolute; left: 0; right: 0; top: 0; margin: 0; padding: 12px 24px 0; font-size: 12px; line-height: 20px; }
+/* (D688) As a list: a line for each event, its name and the columns chosen beside its bar; the chapters are headings. */
+.tl-as { display: inline-flex; }
+.tl-head[data-less~="11"] > .tl-as { display: none; }
+.tl-heads { grid-area: heads; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; border-right: 1px solid var(--line); background: var(--panel); box-sizing: border-box; }
+.tl-heads-links { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 0 4px 4px; }
+.tl-heads-links > .link { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tl-heads-links > .link:hover:not(:disabled) { color: var(--text); }
+.tl-heads-row { flex: none; overflow: hidden; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); box-sizing: border-box; }
+.tl-heads-row > div { display: flex; height: 100%; }
+.tl-heading { flex: none; display: inline-flex; align-items: center; justify-content: flex-start; gap: 4px; height: 100%; min-height: 0; padding: 0 8px; border: none; border-radius: 0; box-sizing: border-box; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tl-heading:hover:not(:disabled) { background: var(--hover-bg); color: var(--text); }
+.tl-heading.on, .tl-heading.on:not(:hover) { background: none; color: var(--text); }
+.tl-lines-room { grid-area: lines; position: relative; min-width: 0; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
+.tl-lines-shown { position: relative; overflow: hidden; }
+.tl-lines-shown.cut { border-bottom: 1px solid var(--line-strong); box-sizing: border-box; }
+.tl-lines { position: absolute; inset: 0; overflow: auto hidden; scrollbar-width: thin; outline: none; font-size: 12px; user-select: none; }
+.tl-lines-in { position: relative; height: 100%; min-width: 100%; overflow: clip; }
+.tl-lines-at { position: absolute; left: 0; right: 0; }
+.tl-line { position: absolute; left: 0; right: 0; display: flex; border-bottom: 1px solid var(--line); box-sizing: border-box; background: var(--panel); cursor: pointer; }
+.tl-line.head { background: var(--panel2); }
+.tl-lines-in > .tl-line.head { z-index: 2; border-bottom-color: var(--line-strong); }
+.tl-line:hover { background: var(--hover-bg); }
+.tl-line.sel { background: var(--sel); }
+.tl-line-name { position: sticky; left: 0; z-index: 1; flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 8px; box-sizing: border-box; background: inherit; overflow: hidden; }
+.tl-line-name > .twisty, .tl-line-name > .muted, .tl-line-name > .status-mark { flex: none; }
+.tl-line-name > .swatch.round, .tl-cell .swatch.round { flex: none; width: 10px; height: 10px; border: none; }
+.tl-line-name > input { flex: 1; min-width: 0; }
+.tl-line-word { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-line-word.key { font-weight: 600; }
+.tl-line.head .tl-line-word { font-size: 13px; font-weight: 600; }
+.tl-line.head.theme .tl-line-word { font-weight: 400; }
+.tl-key { flex: none; display: inline-flex; margin-right: -4px; color: var(--accent2); }
+.tl-line-held { white-space: nowrap; font-size: 11px; }
+/* (Where a twisty would be: nothing, or the corner that says it is a part of the one above.) */
+.tl-slot, .tl-part { position: relative; flex: none; align-self: stretch; width: 16px; }
+.tl-part::before { content: ''; position: absolute; left: 4px; top: 0; width: 8px; height: 50%; border: solid var(--line-strong); border-width: 0 0 1px 1px; box-sizing: border-box; }
+.tl-line .row-tools { position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 4px 0 8px; background: inherit; opacity: 0; }
+.tl-line:hover .row-tools, .tl-line .row-tools:focus-within { opacity: 1; }
+.tl-line-facts { flex: 1; display: flex; align-items: center; gap: 16px; min-width: 0; padding: 0 8px; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tl-cell { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 8px; box-sizing: border-box; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tl-cell > span:not(.swatch) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tl-cell > .icon { flex: none; color: var(--muted); }
+.tl-cell > input, .tl-cell-date, .tl-cell-date > .date-field, .tl-cell-date input { flex: 1; min-width: 0; width: 100%; }
+.tl-cell:has(input) { padding: 0 2px; overflow: visible; }
+.tl-cell > .link { min-height: 0; padding: 0; border: none; }
+.tl-cell > .link:hover:not(:disabled) { background: none; text-decoration: underline; }
+.tl-in { flex: 0 1 auto; }
+.tl-in > .swatch.round { display: inline-block; margin-right: 4px; }
+.tl-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; }
+.tl-dot.hollow { border: 1px solid var(--muted); }
+.tl-line.faded :is(.tl-line-word, .tl-key, .tl-line-held), .tl-line.faded > .tl-cell > * { opacity: 0.45; }
+.tl-line.off .tl-line-word { color: var(--muted); }
+.tl-line input.wrong { border-color: var(--danger); }
+.tl-rows > .tl-names-foot { z-index: 2; justify-content: flex-start; gap: 16px; padding: 0 16px; background: var(--input-bg); }
 /* (D686) Adding is typing: the line under the rows, what it was taken to mean beside it. */
 .tl-add { position: absolute; left: 0; right: 0; z-index: 2; display: flex; align-items: center; gap: 16px; height: 40px; padding: 0 16px 0 12px; box-sizing: border-box; background: var(--input-bg); container: tladd / inline-size; }
 .tl-add-box { position: relative; display: flex; align-items: center; flex: 0 1 560px; min-width: 200px; }
@@ -3608,6 +3662,7 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-add .tl-add-box > input:not(:hover, :focus) { border-color: transparent; background: none; }
 .tl-add-box > input:focus { border-color: var(--accent); }
 .tl-said { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 12px; min-width: 0; font-size: 12px; white-space: nowrap; }
+.tl-said:empty { display: none; }
 .tl-said > * { flex: none; }
 .tl-said > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .tl-into { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 200px; }
