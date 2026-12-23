@@ -26,6 +26,8 @@ export interface FrontField {
   travel: number;
   /** (D9003) Some of the change is its new owner's from the first moment (land it still stood on): reached at 0. */
   still?: boolean;
+  /** (D9010) How many times its own time the move takes, waiting behind another's front (a line that holds); absent: its own time. */
+  stretch?: number;
 }
 
 /** Where a front starts. */
@@ -45,9 +47,49 @@ export type FrontSource =
    * new owner still stands on when it sets off (its from the first moment). With `times` (two for each line, one for
    * each end, 0 to 1 within the change): the front waits at each place of a line until its time (the border of
    * land the owner is still taking, reached when the front there arrives), and its pace is solved so that the last
-   * place is still reached at 1.
+   * place is still reached at 1. (D9012) With `until`, the lines it comes to rest at: all of the line is on its way until
+   * the end, each place of it going from the one border to the other in the whole of the time, however wide the land is there.
+   * With `late` (two for each line, one for each end, in degrees of arc; without `times`): how much farther the front has
+   * to come to that place than to the nearest one (a landing: over the sea), at the same pace as over the land.
+   * `held` may tell a number: more than 0 within the land held, less beyond it, 0 on its line (the levels of the front
+   * that stands there): the move then sets off from that line itself, not from the corners of its cells (D9013).
    */
-  | { kind: 'seeds'; lonlat: ArrayLike<number>; times?: ArrayLike<number>; held?: (lon: number, lat: number) => boolean };
+  | { kind: 'seeds'; lonlat: ArrayLike<number>; times?: ArrayLike<number>; late?: ArrayLike<number>; held?: Held; until?: ArrayLike<number> }
+  /**
+   * (D9010, the next step behind a longer move still under way) One connected line from all of these lines: `waits`
+   * (two for each line, one for each end) says when the land before each place of them has fallen, in the move's own
+   * time (0: as it sets off; 1: its own end; past 1: after it). `ease` and `unease`: how the move is eased, and the way
+   * back. `stretch`: how many times its own time it is known to take; absent: found here (`longest`: at most that).
+   */
+  | { kind: 'line'; lonlat: ArrayLike<number>; waits: ArrayLike<number>; held?: Held; ease: (raw: number) => number; unease: (level: number) => number; stretch?: number; longest?: number };
+
+/** The land of a change its new owner still stands on (see 'seeds'). */
+export type Held = (lon: number, lat: number) => boolean | number;
+
+/**
+ * (D9004) A move whose neighbour front comes late waits all the same, and may take longer than its own time: `first`
+ * is when it can go on, in its own time (1: its own end). It then travels for the rest of its time when that is a
+ * quarter or more; else for a quarter of it, and more the later the front comes, up to all of it. The answer: how many
+ * times its own time it takes.
+ */
+export function stretchFor(first: number): number {
+  return first <= LATEST_WAIT ? 1 : first + Math.min(1, 0.25 + (first - LATEST_WAIT));
+}
+/** A move waits within its own time only when the front it waits for arrives within this share of it. */
+export const LATEST_WAIT = 0.75;
+
+/**
+ * (D9010) When a place falls, in a move's own time: `wait`, when the land behind it has fallen (0: at once), and `way`,
+ * how far it lies from the border as a share of the farthest place (0 to 1). With nothing to wait for, as the move is
+ * eased by itself; else the front goes on at `wait` with the speed of a front under way and is done when `stretchFor`
+ * says. Never earlier for a longer wait nor for a longer way, so what lies behind a place falls before it.
+ */
+export function fallsAt(wait: number, way: number, ease: (raw: number) => number, unease: (level: number) => number): number {
+  const y = Math.max(0, Math.min(1, way));
+  if (!(wait > 0)) return unease(y);
+  const k = stretchFor(wait), from = ease(wait / k);
+  return k * unease(from + y * (1 - from));
+}
 
 export interface FrontShape {
   /** How ragged the front is: 0 clean, 1 long fingers. */
@@ -116,6 +158,7 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
       for (let i = i0; i <= i1; i++) inside[j * nx + i] = 1;
     }
   }
+  const within = source.kind === 'line' ? inside.slice() : inside;
   const cellOf = (x: number, y: number) => {
     const i = Math.floor((x - gw) / dlon), j = Math.floor((gn - y) / dlat);
     return i >= 0 && j >= 0 && i < nx && j < ny ? j * nx + i : -1;
@@ -155,6 +198,7 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
     const seeds: Array<[number, number]> = [];
     const offer = (c: number, t: number) => { if (c >= 0 && t < T[c]) T[c] = t; };
     if (source.kind === 'seeds') return seededField();
+    if (source.kind === 'line') return lineField();
     if (source.kind === 'lines') {
       const L = source.lonlat;
       const lines: Array<[number, number, number, number]> = [];
@@ -250,17 +294,16 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
    */
   function seededField(): FrontField | null {
     if (source.kind !== 'seeds') return null;
-    const L = source.lonlat, times = source.times ?? null;
+    const L = source.lonlat, times = source.times ?? source.late ?? null;
     const lines: Array<[number, number, number, number, number, number]> = [];
     for (let q = 0; q + 3 < L.length; q += 4) lines.push([near(L[q], west, east), L[q + 1], near(L[q + 2], west, east), L[q + 3], times ? Math.max(0, times[q / 2]) : 0, times ? Math.max(0, times[q / 2 + 1]) : 0]);
-    const heldCells: number[] = [];
-    if (source.held) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const c = j * nx + i; if (inside[c] && source.held(lonOf(i), latOf(j))) heldCells.push(c); }
+    const heldCells = heldOf(source.held);
     if (!lines.length && !heldCells.length) return null;
     /** The times at a pace (level for a degree of arc); the latest among the change's cells. */
     const run = (pace: number): number => {
       T.fill(Infinity);
       const offer = (c: number, t: number) => { if (c >= 0 && t < T[c]) T[c] = t; };
-      for (const c of heldCells) offer(c, 0);
+      for (const [c, d] of heldCells) offer(c, d * pace);
       for (const [ax, ay, bx, by, ta, tb] of lines) {
         const len = Math.hypot((bx - ax) * k, by - ay) || 1;
         walk([ax, ay], [bx, by], 0.4 * Math.min(dlon, dlat), (x, y) => {
@@ -283,9 +326,10 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
       for (let c = 0; c < N; c++) if (inside[c] && T[c] > latest) latest = T[c];
       return latest;
     };
-    if (!times) {
+    if (!source.times) {
       const far = run(1);
       if (!(far < Infinity)) return null;
+      if (source.until?.length) { shareOut(source.until, far); return finish(1, 0, far, false, heldCells.length > 0); }
       return finish(far, 0, far, false, heldCells.length > 0);
     }
     let first = Infinity;
@@ -302,6 +346,155 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
     far = run(lo > 0 ? lo : hi);
     for (let c = 0; c < N; c++) if (T[c] < Infinity && T[c] > 1) T[c] = 1;
     return finish(1, 0, lo > 0 ? (1 - first) / lo : (size * cells) / 2, false, heldCells.length > 0);
+  }
+
+  /**
+   * (D9010) The field of a line that holds. Two fields from the same border, by the same marches: `d`, how far each
+   * place is from it; and the same with a head start for the places of the border whose land falls later (`w` for each
+   * unit of time), so that their difference says how long a place has to wait: at a place of the border until the land
+   * before it has fallen; outward from there as long (what lies behind a held place waits too); sideways less and less,
+   * so that far from it the move keeps its own date. The wait never shrinks outward (the second field grows no faster
+   * than the first along any way out), nor does the way: a place falls only after the land behind it, and the fallen
+   * land hangs together with the border whatever the waits are.
+   */
+  function lineField(): FrontField | null {
+    if (source.kind !== 'line') return null;
+    const L = source.lonlat, S = source.waits;
+    const D = new Float64Array(N).fill(Infinity), E = new Float64Array(N).fill(Infinity);
+    // The longest wait, and how far the places that wait lie apart.
+    let latest = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let q = 0; q < S.length; q++) if (S[q] > 0) {
+      const x = near(L[2 * q], west, east) * k, y = L[2 * q + 1];
+      if (S[q] > latest) latest = S[q];
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    const heldCells = heldOf(source.held);
+    if (L.length < 4 && !heldCells.length) return null;
+    /** Every cell a line passes through and those round them, from the line's points; `late`: how much later each point starts. */
+    const run = (F: Float64Array, late: (s: number) => number): boolean => {
+      for (const [c, d] of heldCells) F[c] = Math.min(F[c], late(0) + d);
+      for (let q = 0; q + 3 < L.length; q += 4) {
+        const ax = near(L[q], west, east), ay = L[q + 1], bx = near(L[q + 2], west, east), by = L[q + 3], sa = S[q / 2], sb = S[q / 2 + 1];
+        const len = Math.hypot((bx - ax) * k, by - ay) || 1;
+        walk([ax, ay], [bx, by], 0.4 * Math.min(dlon, dlat), (x, y) => {
+          const i0 = Math.floor((x - gw) / dlon), j0 = Math.floor((gn - y) / dlat), from = late(sa + ((sb - sa) * Math.hypot((x - ax) * k, y - ay)) / len);
+          for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+            const i = i0 + di, j = j0 + dj;
+            if (i < 0 || j < 0 || i >= nx || j >= ny) continue;
+            const c = j * nx + i, t = from + arc(lonOf(i), latOf(j), x, y);
+            if (t < F[c]) F[c] = t;
+          }
+        });
+      }
+      const seeds: Array<[number, number]> = [];
+      for (let c = 0; c < N; c++) if (F[c] < Infinity) seeds.push([c, F[c]]);
+      if (!seeds.length) return false;
+      march(F, seeds, inside, nx, ny, hx, dlat, slow);
+      crossGaps(F, null, slow);
+      return true;
+    };
+    if (!run(D, () => 0)) return null;
+    let depth = 0;
+    for (let c = 0; c < N; c++) if (inside[c] && D[c] < Infinity && D[c] > depth) depth = D[c];
+    if (!(depth > 0)) return null;
+    // How steeply the line may lie between a part that goes ahead and one that is held: the move's own speed; for a long
+    // wait steeper, so that it is felt to the side no further than twice the move's depth, nor than the held stretch is long.
+    const w = latest > 0 ? Math.max(depth / 50, Math.min(depth, Math.min(2 * depth, 1.2 * Math.hypot(x1 - x0, y1 - y0)) / latest)) : depth;
+    if (latest > 0 && !run(E, (s) => w * (latest - s))) return null;
+    const falls = new Float64Array(N).fill(Infinity);
+    let last = 1;
+    for (let c = 0; c < N; c++) {
+      if (!(D[c] < Infinity)) continue;
+      // (Behind the line of the land held: below 0 by as much as a place as far beyond it, see `heldOf`.)
+      falls[c] = D[c] < 0 ? -fallsAt(0, Math.min(1, -D[c] / depth), source.ease, source.unease) : fallsAt(latest > 0 ? Math.max(0, latest - (E[c] - D[c]) / w) : 0, D[c] / depth, source.ease, source.unease);
+      if (inside[c] && falls[c] > last) last = falls[c];
+    }
+    let K = source.stretch ?? (last > 1.002 ? last : 1);
+    // (A little more than it may take is taken as that: finer cells may find a little more than coarse ones.)
+    if (source.longest !== undefined && K > source.longest) { if (K > 1.05 * source.longest) return null; K = source.longest; }
+    for (let c = 0; c < N; c++) T[c] = falls[c] < Infinity ? (falls[c] < 0 ? -source.ease(Math.min(1, -falls[c] / K)) : source.ease(Math.min(1, falls[c] / K))) : Infinity;
+    // (D9013) The cells just beyond the border (their middles are) as much before its own time as a place as far within it
+    // comes after: so the line sets off from the border itself, not from the middle of the first cells, and goes on from
+    // the one that arrives there. Only those the border is the nearest edge of the land to; not round its own ends.
+    const beyond = new Map<number, { near: number; way: number; wait: number }>(), ends = new Map<string, number>(), nameOf = (x: number, y: number) => `${x.toFixed(6)},${y.toFixed(6)}`;
+    for (let q = 0; q + 1 < L.length; q += 2) { const n = nameOf(L[q], L[q + 1]); ends.set(n, (ends.get(n) ?? 0) + 1); }
+    /** Each cell beyond the land's edges near a piece of line: how far from the piece, and from the place on it asked from. */
+    const besides = (a: [number, number], b: [number, number], asked: (c: number) => boolean, tell: (c: number, way: number, x: number, y: number, i: number, j: number) => void) => walk(a, b, 0.4 * Math.min(dlon, dlat), (x, y) => {
+      const i0 = Math.floor((x - gw) / dlon), j0 = Math.floor((gn - y) / dlat);
+      for (let j = Math.max(0, j0 - 1); j <= Math.min(ny - 1, j0 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(nx - 1, i0 + 1); i++) if (!within[j * nx + i] && asked(j * nx + i)) tell(j * nx + i, arcToSegment(lonOf(i), latOf(j), a[0], a[1], b[0], b[1]), x, y, i, j);
+    });
+    for (let q = 0; q + 3 < L.length; q += 4) {
+      const ax = near(L[q], west, east), ay = L[q + 1], bx = near(L[q + 2], west, east), by = L[q + 3], sa = S[q / 2], sb = S[q / 2 + 1], len = Math.hypot((bx - ax) * k, by - ay) || 1;
+      const from = ends.get(nameOf(L[q], L[q + 1])) === 1, to = ends.get(nameOf(L[q + 2], L[q + 3])) === 1;
+      besides([ax, ay], [bx, by], () => true, (c, way, x, y, i, j) => {
+        const was = beyond.get(c), d = arc(lonOf(i), latOf(j), x, y);
+        if (was && was.near <= d) { if (way < was.way) was.way = way; return; }
+        beyond.set(c, { near: d, way: Math.min(way, was?.way ?? Infinity), wait: (from && x === ax && y === ay) || (to && x === bx && y === by) ? NaN : sa + ((sb - sa) * Math.hypot((x - ax) * k, y - ay)) / len });
+      });
+    }
+    for (const r of rs) for (let a = 0, b = r.length - 1; a < r.length; b = a++) besides(r[b], r[a], (c) => beyond.has(c), (c, way) => { const of = beyond.get(c)!; if (way < of.way - 0.05 * dlat) of.wait = NaN; });
+    const when = (wait: number, way: number): number => source.ease(Math.min(1, fallsAt(wait, Math.min(1, way), source.ease, source.unease) / K));
+    for (const [c, { way, wait }] of beyond) if (wait === wait) T[c] = 2 * when(wait, 0) - when(wait, way / depth);
+    const f = finish(1, 0, depth / Math.max(0.05, source.ease(1 / K)), false, heldCells.length > 0);
+    if (K > 1) f.stretch = K;
+    return f;
+  }
+
+  /**
+   * The cells of the land held, each with its way from the line that land ends at (degrees of arc): 0, or, when `held`
+   * tells numbers (D9013), below 0 by how far the line lies beyond the cell's middle, and the cells just past the line
+   * by how far it lies behind them. So the line is where it stands, not at the corners of cells.
+   */
+  function heldOf(held: Held | undefined): Array<[number, number]> {
+    const out: Array<[number, number]> = [];
+    if (!held) return out;
+    const m = new Float64Array(N);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const c = j * nx + i; if (!inside[c]) continue; const v = held(lonOf(i), latOf(j)); m[c] = v === true ? Infinity : v === false ? -Infinity : v; }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const c = j * nx + i, is = m[c] > 0;
+      if (!inside[c]) continue;
+      // How far the line is each way, as a share of a cell (a neighbour told by no number: at the cell itself, as before).
+      const to = (n: number): number => (!inside[n] || m[n] > 0 === is ? Infinity : Number.isFinite(m[c]) && Number.isFinite(m[n]) ? m[c] / (m[c] - m[n]) : is ? 0 : Infinity);
+      const a = Math.min(i > 0 ? to(c - 1) : Infinity, i < nx - 1 ? to(c + 1) : Infinity) * hx[j], b = Math.min(j > 0 ? to(c - nx) : Infinity, j < ny - 1 ? to(c + nx) : Infinity) * dlat;
+      const way = a < Infinity && b < Infinity ? (a > 0 && b > 0 ? (a * b) / Math.hypot(a, b) : 0) : Math.min(a, b);
+      if (is) out.push([c, way < Infinity ? -way : 0]); else if (way < Infinity) out.push([c, way]);
+    }
+    return out;
+  }
+
+  /**
+   * (D9012) The way each place lies from the border (`T`, the farthest `far`) as a share of the way from there to where
+   * the line comes to rest. No place falls before some land beside it that is nearer to the border: past a narrow neck
+   * the share alone would let the land beyond fall first.
+   */
+  function shareOut(rest: ArrayLike<number>, far: number): void {
+    const R = new Float64Array(N).fill(Infinity), seeds: Array<[number, number]> = [], outer = new Set<number>();
+    for (let q = 0; q + 3 < rest.length; q += 4) {
+      const ax = near(rest[q], west, east), ay = rest[q + 1], bx = near(rest[q + 2], west, east), by = rest[q + 3];
+      walk([ax, ay], [bx, by], 0.4 * Math.min(dlon, dlat), (x, y) => {
+        const i0 = Math.floor((x - gw) / dlon), j0 = Math.floor((gn - y) / dlat);
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+          const i = i0 + di, j = j0 + dj, c = j * nx + i;
+          if (i < 0 || j < 0 || i >= nx || j >= ny) continue;
+          if (!inside[c]) { outer.add(c); continue; }
+          R[c] = Math.min(R[c], arcToSegment(lonOf(i), latOf(j), ax, ay, bx, by));
+        }
+      });
+    }
+    for (let c = 0; c < N; c++) if (R[c] < Infinity) seeds.push([c, R[c]]);
+    march(R, seeds, inside, nx, ny, hx, dlat, slow);
+    const order: number[] = [], share = new Float64Array(N).fill(Infinity);
+    for (let c = 0; c < N; c++) if (T[c] < Infinity) { if (inside[c]) order.push(c); else share[c] = 0; }
+    order.sort((p, q) => T[p] - T[q] || p - q);
+    for (const c of order) {
+      let before = Infinity;
+      const i = c % nx;
+      for (const n of [i > 0 ? c - 1 : -1, i < nx - 1 ? c + 1 : -1, c - nx, c + nx]) if (n >= 0 && n < N && share[n] < before) before = share[n];
+      share[c] = Math.max(before < Infinity ? before : 0, R[c] < Infinity ? (T[c] > 0 ? T[c] / (T[c] + R[c]) : 0) : T[c] / far);
+    }
+    // (Beyond where it comes to rest: at the end, so that the line gets there just then.)
+    for (const c of outer) share[c] = 1;
+    for (let c = 0; c < N; c++) T[c] = share[c];
   }
 
   /** Step 5 above for any times: the pieces not reached, from the nearest land reached (`air`: how slowly the gap is crossed; null: at 1). */
@@ -330,7 +523,8 @@ export function buildFrontField(rings: Rings, source: FrontSource, shape: FrontS
   for (let c = 0; c < N; c++) {
     if (T[c] === Infinity) continue;
     if (!inside[c] && patches) continue;
-    at[c] = span > 0 ? Math.max(0, (T[c] - base) / span) : 0;
+    // (Below 0 just within land held from the first moment, so that its line lies between the cells: `heldOf`; and just beyond the border a line sets off from.)
+    at[c] = span > 0 ? Math.max(-0.4, (T[c] - base) / span) : 0;
   }
   for (let c = 0; c < N; c++) if (inside[c] && !(at[c] < Infinity)) at[c] = 1;
   // 7. Carried beyond the change by a few cells (each takes the time of the cell it is reached from, ring by
@@ -608,11 +802,107 @@ export function levelAt(f: FrontField, lon: number, lat: number): number {
   return f.at[j * f.nx + i];
 }
 
+/** A field read between the middles of its cells (`levelAt` reads the cell a place lies in). */
+export function betweenAt(f: FrontField, lon: number, lat: number): number {
+  const turn = 360 * Math.round((f.west + (f.nx * f.dlon) / 2 - lon) / 360), u = (lon + turn - f.west) / f.dlon - 0.5, v = (f.north - lat) / f.dlat - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
+  let sum = 0, all = 0;
+  for (const [p, q, w] of [[i, j, (1 - a) * (1 - b)], [i + 1, j, a * (1 - b)], [i, j + 1, (1 - a) * b], [i + 1, j + 1, a * b]]) { const c = q * f.nx + p; if (p >= 0 && q >= 0 && p < f.nx && q < f.ny && f.inside[c] && Number.isFinite(f.at[c])) { sum += w * f.at[c]; all += w; } }
+  return all > 1e-6 ? sum / all : levelAt(f, lon, lat);
+}
+
 /** (D9003) Whether a place lies in a cell of the change. */
 export function insideAt(f: FrontField, lon: number, lat: number): boolean {
   const x = (near(lon, f.west, f.west + f.nx * f.dlon) - f.west) / f.dlon - 0.5, y = (f.north - lat) / f.dlat - 0.5;
   const i = Math.round(x), j = Math.round(y);
   return i >= 0 && j >= 0 && i < f.nx && j < f.ny && f.inside[j * f.nx + i] === 1;
+}
+
+/** (D9011) How many levels `fallenBy` tells of, but one. */
+const LEVELS = 64;
+/**
+ * (D9011) How much of some land of a change has fallen by each of 65 levels (0 to 1): of all of it, or of what lies
+ * within these rings. 0 at the first and 1 at the last: land reached at the very first moment does not count. Null: none
+ * of it falls on the way (or it is too small for the grid).
+ */
+export function fallenBy(f: FrontField, rings: Rings | null): Float64Array | null {
+  const { nx, ny, west, north, dlon, dlat, at, inside } = f, got = new Float64Array(LEVELS + 1), latOf = (j: number) => north - (j + 0.5) * dlat;
+  const row = (j: number, i0: number, i1: number) => { const w = Math.cos((latOf(j) * Math.PI) / 180); for (let i = i0, c = j * nx + i0; i <= i1; i++, c++) if (inside[c] && at[c] > 0) got[Math.min(LEVELS, Math.ceil(at[c] * LEVELS))] += w; };
+  if (rings) {
+    // (Even-odd, row by row, as the grid itself is filled.)
+    const xs: number[][] = Array.from({ length: ny }, () => []);
+    for (const r of unwrap(rings)) {
+      const by = near(r[0][0], west, west + nx * dlon) - r[0][0];
+      for (let a = 0, b = r.length - 1; a < r.length; b = a++) {
+        const [x0, y0] = r[b], [x1, y1] = r[a];
+        for (let j = Math.max(0, Math.floor((north - Math.max(y0, y1)) / dlat - 0.5)), last = Math.min(ny - 1, Math.ceil((north - Math.min(y0, y1)) / dlat - 0.5)); j <= last; j++) { const y = latOf(j); if ((y0 > y) !== (y1 > y)) xs[j].push(by + x0 + ((y - y0) * (x1 - x0)) / (y1 - y0)); }
+      }
+    }
+    xs.forEach((x, j) => { x.sort((p, q) => p - q); for (let q = 0; q + 1 < x.length; q += 2) row(j, Math.max(0, Math.ceil((x[q] - west) / dlon - 0.5)), Math.min(nx - 1, Math.floor((x[q + 1] - west) / dlon - 0.5))); });
+  } else for (let j = 0; j < ny; j++) row(j, 0, nx - 1);
+  for (let k = 1; k <= LEVELS; k++) got[k] += got[k - 1];
+  const all = got[LEVELS];
+  return all > 0 ? got.map((v) => v / all) : null;
+}
+
+/**
+ * (D9010) How a front comes at the edge of its land, for each piece of it (`edge`: lon0, lat0, lon1, lat1 in turn;
+ * `side`: 1 when the land beyond lies on the left of a piece, else -1). 1: head-on, straight at the land beyond; 0: it
+ * passes along that edge; below 0: it sets off from there. The front's way and the edge's are both taken over the
+ * land round the place (a crooked border is judged by the way it runs as a whole; fronts that meet cancel out).
+ */
+export function comesAt(f: FrontField, edge: ArrayLike<number>, side: ArrayLike<number>): Float64Array {
+  const { nx, ny, inside, at } = f, k = Math.cos(((f.north - (ny / 2) * f.dlat) * Math.PI) / 180);
+  const r = Math.max(3, Math.min(12, Math.round((0.3 * f.travel) / f.dlat))), n = side.length;
+  const cell = new Int32Array(n), ox = new Float64Array(nx * ny), oy = new Float64Array(nx * ny);
+  const clamp = (v: number, m: number): number => (v < 0 ? 0 : v >= m ? m - 1 : v);
+  for (let q = 0; q < n; q++) {
+    const ax = near(edge[4 * q], f.west, f.west + nx * f.dlon), bx = near(edge[4 * q + 2], f.west, f.west + nx * f.dlon), ay = edge[4 * q + 1], by = edge[4 * q + 3];
+    const c = clamp(Math.floor((f.north - (ay + by) / 2) / f.dlat), ny) * nx + clamp(Math.floor(((ax + bx) / 2 - f.west) / f.dlon), nx);
+    cell[q] = c; ox[c] -= (by - ay) * side[q]; oy[c] += (bx - ax) * k * side[q];
+  }
+  // (The front's way at a cell, of length 1.)
+  const gx = new Float32Array(nx * ny), gy = new Float32Array(nx * ny), known = new Uint8Array(nx * ny);
+  const slope = (c: number, i: number, last: number, step: number): number => {
+    const lo = i > 0 && inside[c - step] ? c - step : c, hi = i < last && inside[c + step] ? c + step : c;
+    return hi === lo ? 0 : (at[hi] - at[lo]) / ((hi - lo) / step);
+  };
+  const got = new Map<number, number>(), out = new Float64Array(n);
+  for (let q = 0; q < n; q++) {
+    let v = got.get(cell[q]);
+    if (v === undefined) {
+      const i0 = cell[q] % nx, j0 = Math.floor(cell[q] / nx);
+      let X = 0, Y = 0, GX = 0, GY = 0, m = 0;
+      for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+        const i = i0 + di, j = j0 + dj;
+        if (di * di + dj * dj > r * r || i < 0 || j < 0 || i >= nx || j >= ny) continue;
+        const c = j * nx + i;
+        X += ox[c]; Y += oy[c];
+        if (!inside[c]) continue;
+        if (!known[c]) {
+          const x = slope(c, i, nx - 1, 1) / (f.dlon * k), y = -slope(c, j, ny - 1, nx) / f.dlat, l = Math.hypot(x, y);
+          known[c] = 1; if (l > 0) { gx[c] = x / l; gy[c] = y / l; }
+        }
+        GX += gx[c]; GY += gy[c]; m++;
+      }
+      const l = Math.hypot(X, Y);
+      got.set(cell[q], (v = m && l > 0 ? (GX * X + GY * Y) / (m * l) : 0));
+    }
+    out[q] = v;
+  }
+  return out;
+}
+
+/** (D9010) When the last of the cells round a place is reached (0 to 1): from then on none of the land just there is still to be taken. */
+export function latestAt(f: FrontField, lon: number, lat: number): number {
+  const x = (near(lon, f.west, f.west + f.nx * f.dlon) - f.west) / f.dlon - 0.5, y = (f.north - lat) / f.dlat - 0.5;
+  const i0 = Math.round(x), j0 = Math.round(y);
+  let last = -1, any = 1;
+  for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) {
+    if (i < 0 || j < 0 || i >= f.nx || j >= f.ny) continue;
+    const c = j * f.nx + i;
+    if (f.inside[c]) { if (f.at[c] > last) last = f.at[c]; } else if (f.at[c] < any) any = f.at[c];
+  }
+  return Math.min(1, last >= 0 ? last : any);
 }
 
 // ---- the fast marching method

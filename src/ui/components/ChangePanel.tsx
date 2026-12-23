@@ -13,6 +13,7 @@ import { InlineDialog } from '../shell/DialogFrame.tsx';
 import { BorderShiftsDialog } from './BorderShifts.tsx';
 import { ChangeLength } from './RecordLength.tsx';
 import { RoutineTick, MoveNotes } from './ArrivalChoice.tsx';
+import { givesLand } from '../../domain/border-switches.ts';
 import { fmt } from '../inputs.tsx';
 import { Icon } from './Icon.tsx';
 
@@ -128,7 +129,7 @@ export function changeOwners(s: S, f: EffectRow, area = true): Array<{ id: strin
 /** (properties-44) The rings of the land a change gives, to outline it on the map (at most a few thousand pieces). */
 export function changeRings(s: S, f: EffectRow): Array<Array<[number, number]>> | null {
   const w = s.world!;
-  if (f.kind !== 'assign' || !f.space_id || f.space_id !== s.spaceId) return null;
+  if (!givesLand(f) || !f.space_id || f.space_id !== s.spaceId) return null;
   const arr = w.arrangements.get(f.space_id);
   if (!arr) return null;
   const res = parseJSON<Resolution>(f.resolution, { set: [] });
@@ -251,8 +252,8 @@ export function ChangePanel({ id }: { id: string }) {
             </select>
           </label>
           <ChangeLength f={f} ev={ev} />
-          {f.kind === 'assign' && <RoutineTick id={f.id} />}
-          {f.kind === 'assign' && <MoveNotes id={f.id} />}
+          {givesLand(f) && <RoutineTick id={f.id} />}
+          {givesLand(f) && <MoveNotes id={f.id} />}
           {spec?.style === 'advance' && spec.origin && (() => {
             // An expansion's starting points (D91): more of them, and it spreads from all at once.
             const n = 1 + (spec.origins?.length ?? 0);
