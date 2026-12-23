@@ -259,6 +259,16 @@ export async function zooming(h: Harness, on = 'on', zooms = '1.5,2.5,3.5', spee
   console.log('at the most:', await peak(h));
 }
 
+/** A map opens: what is there when, first from the whole galaxy's own cells, then from the pieces for whole views; how it turns with them; and passing over to the finer ones. */
+export async function opening(h: Harness, on = 'on', zooms = '1.1,1.5', step = '0.25'): Promise<void> {
+  await on6(h, on, '0'); await countMemory(h); await openGalaxy(h); const said = async (name: string, test: (s: Any) => boolean): Promise<void> => { await until(h, name, test, 1500); await h.page.waitForTimeout(700); await shot(h, `opening-${name.replaceAll(' ', '-')}`); console.log(await memory(h)); };
+  await said('1 first picture', (s) => s.drawn?.ready !== false && s.drawn != null); await said('2 all its rays', (s) => s.done >= 2 && s.drawn?.samples >= 4); await said('3 done', (s) => !!s.drawn?.done);
+  for (const lat of [50, 12, 90]) { await camera(h, { lat }); await h.page.waitForTimeout(300); await done(h, `${lat} degrees`, 300); await shot(h, `opening-at-${lat}`); }
+  await camera(h, { lat: 28 }); await h.page.waitForTimeout(300); await done(h, 'back', 300); await move(h, Number(step)); await h.page.waitForTimeout(6000); await shot(h, 'opening-4-turning'); console.log(`while it turns: ${frames(await stand(h))}`); await done(h, 'at rest', 300);
+  for (const z of zooms.split(',').map(Number)) { await camera(h, { zoom: z }); await h.page.waitForTimeout(300); await shot(h, `opening-zoom-${z}-1-at-once`); await done(h, `zoom ${z}`, 900); await shot(h, `opening-zoom-${z}-2-rest`); console.log(await memory(h)); }
+  await camera(h, { zoom: 0.45 }); await h.page.waitForTimeout(400); await shot(h, 'opening-5-out-again'); await done(h, 'out again', 300); console.log(await memory(h), await stateLine(h), 'at the most:', await peak(h));
+}
+
 /** The small pictures of a galaxy map: the project's first page, a saved view's, the poster window's, the studio's gallery (`starts`: how long to wait for that, seconds). */
 export async function small(h: Harness, on = 'tiny', starts = '100'): Promise<void> {
   const { page } = h, drawn = (sel: string): Promise<number> => page.evaluate((q) => [...document.querySelectorAll(q)].filter((c) => { const k = c as HTMLCanvasElement; if (!(k instanceof HTMLCanvasElement) || !k.width) return false; const d = k.getContext('2d')?.getImageData(0, 0, k.width, k.height).data; let lit = 0; if (d) for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] + d[i + 1] + d[i + 2] > 120) lit++; return lit > 40; }).length, sel);

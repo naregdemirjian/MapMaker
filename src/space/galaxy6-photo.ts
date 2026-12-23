@@ -95,7 +95,7 @@ export function longLens(lat: number, lon: number, zoom: number, width: number, 
 }
 
 /** The finer pieces as the programs take them. */
-const nearValues = (n: Close6): Values => ({ u_near: n.fine, u_stands: n.stands, u_wide: n.wide, u_pages: n.pages, u_page: [...n.corner, 1 / n.side], u_pieces: n.pieces.flatMap((p) => [p.x, p.y, p.level, p.layer]), u_piecesN: n.pieces.length });
+const nearValues = (n: Close6): Values => ({ u_near: n.fine, u_stands: n.stands, u_under: (n.under ?? n).half, u_underStands: (n.under ?? n).stands, u_below: !!n.under, u_wide: n.wide, u_pages: n.pages, u_page: [...n.corner, 1 / n.side], u_pieces: n.pieces.flatMap((p) => [p.x, p.y, p.level, p.layer]), u_piecesN: n.pieces.length });
 /** The programs' names for the way through the gas, which rays and stars share. */
 export function spaceValues(h: Held6, e: Eye6, look: Look6): Values {
   const f = h.facts, v: Values = { u_gas: h.gas, u_warp: f.warp, u_unit: 1 / f.ly, u_least: 0.5 * perPixel(e), u_dust: times(REDDENS, look.dust) };

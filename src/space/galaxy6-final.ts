@@ -126,7 +126,7 @@ export class Final6 {
   private async lay(e: Eye6, d: Drawn6, tell?: (share: number) => void): Promise<void> {
     const { r, by } = this, f = this.whole!, near = r.near, light = `${eyeKey(e)}|${this.rays}|${by > 1 ? '' : `${d.level},${d.step}`}`;
     if (near) near.only = by > 1 ? null : d.level; r.only = by > 1 ? null : d.step;
-    if (this.lightOf !== light) { this.lightOf = ''; await this.ready(e); const h = r.heldFor(e, perPixel(e), r.h); await this.run(r.light(f, h, e, this.lit, { lifted: showsLifted(e) && !!h.lifted, to: by > 1 ? 1 : this.rays, of: this.rays }), { n: 0 }, tell); }
+    if (this.lightOf !== light) { this.lightOf = ''; const half = r.near?.lacks(e) ? 0.8 : 0; await this.ready(e, (s) => tell?.(half * s)); const h = r.heldFor(e, perPixel(e), r.h); await this.run(r.light(f, h, e, this.lit, { lifted: showsLifted(e) && !!h.lifted, to: by > 1 ? 1 : this.rays, of: this.rays }), { n: 0 }, (s) => tell?.(half + (1 - half) * s)); }
     const m = exposureAt(r.meter, this.eye);
     await this.run([once(() => { f.tone.level = m.level; f.tone.share = m.share; }), ...f.tone.develop({ smooth: f.smooth, points: f.points, sky: f.heaven }, this.dials, r.h.facts.lot).filter((j) => j.units > 1)]);
     this.lightOf = light;
@@ -155,7 +155,7 @@ export class Final6 {
   /** Rays for a pixel as it is drawn: as many as asked for in one of the picture's. */
   private get rays(): number { return Math.max(1, Math.round(this.ask.rays / (this.up * this.up))); }
   /** The haze and the finer pieces for a view, made where they are not there yet. */
-  private async ready(e: Eye6): Promise<void> { for (let j = this.r.nearer(e); j; j = this.r.nearer(e)) await this.run(j.list, j.at); }
+  private async ready(e: Eye6, tell?: (share: number) => void): Promise<void> { const all = this.r.near?.lacks(e) ?? 0; for (let j = this.r.nearer(e); j; j = this.r.nearer(e)) { await this.run(j.list, j.at); if (all) tell?.(1 - (this.r.near?.lacks(e) ?? 0) / all); } }
   /** The parts of the picture as views of their own (with their edges), from the lower left one on, row by row. */
   private partsOf(g: { across: number; down: number; w: number; h: number }, eye = this.eye): Eye6[] {
     return Array.from({ length: g.across * g.down }, (_, n) => partOf(eye, (n % g.across) * g.w - EDGE, Math.floor(n / g.across) * g.h - EDGE, g.w + 2 * EDGE, g.h + 2 * EDGE));

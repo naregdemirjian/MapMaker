@@ -7,7 +7,7 @@ import { shotsAbout, type GalaxyShot } from '../src/space/galaxy-volume.ts';
 import type { Card6 } from '../src/space/galaxy6-card.ts';
 import type { Made6 } from '../src/space/galaxy6-making.ts';
 import { discWarp } from '../src/space/galaxy6-make.ts';
-import { Near6, cellAt, shownPieces, sideAt } from '../src/space/galaxy6-near.ts';
+import { layerOf, Near6, cellAt, shownPieces, sideAt, WIDE_PIECES } from '../src/space/galaxy6-near.ts';
 import { FAR_OFF, longLens, middleOf, partOf, perPixel, type Eye6 } from '../src/space/galaxy6-photo.ts';
 import { EXT, RADIUS } from '../src/space/galaxy6-settings.ts';
 import { milkyWayPlan } from '../src/space/galaxy6-plan.ts';
@@ -73,12 +73,23 @@ test('a film\'s near lens looks at the galaxy\'s plane, and has only the map\'s 
 });
 
 test('a large picture close in is cut so that the pieces of every part find room, as fine as its pixels ask for', () => {
-  const n = new Near6(null as unknown as Card6, S, { warp: WARP } as unknown as Made6, () => { throw new Error('nothing is made'); }, 24), parts = (e: Eye6, most: number): Eye6[] => { const g = gridOf(e.width, e.height, most); return Array.from({ length: g.across * g.down }, (_, k) => partOf(e, (k % g.across) * g.w - 16, Math.floor(k / g.across) * g.h - 16, g.w + 32, g.h + 32)); };
+  const n = new Near6(null as unknown as Card6, S, { warp: WARP } as unknown as Made6, () => { throw new Error('nothing is made'); }, 24, true), parts = (e: Eye6, most: number): Eye6[] => { const g = gridOf(e.width, e.height, most); return Array.from({ length: g.across * g.down }, (_, k) => partOf(e, (k % g.across) * g.w - 16, Math.floor(k / g.across) * g.h - 16, g.w + 32, g.h + 32)); };
   for (const [lat, zoom, W, H] of [[28, 0, 8192, 4780], [28, 3, 3832, 2236], [8, 2, 3832, 2236], [90, 4, 8192, 4780]]) {
     const e = eyeAt(longLens(lat, -60, zoom, 1916, 1118, [-2.9, -7.1, 0]), W / 1916), ways = [1024, 512, 256].map((m) => parts({ ...e, width: W, height: H }, m)), c = n.cut({ ...e, width: W, height: H }, ways);
     assert.ok(c.level > 0, 'finer than the whole galaxy\'s own cells'); assert.ok(ways[c.at].every((p) => shownPieces(p, c.level, WARP, 24).length <= 24), 'all find room');
     assert.ok(c.level === 5 || cellAt(c.level) <= perPixel(e), `lat ${lat}, zoom ${zoom}: level ${c.level}, a cell is ${(cellAt(c.level) / perPixel(e)).toFixed(2)} of a pixel`);
   }
+});
+
+test('whole views have pieces of the first level all over the galaxy, each in a picture of its own', () => {
+  const n = new Near6(null as unknown as Card6, S, { warp: WARP } as unknown as Made6, () => { throw new Error('nothing is made'); }, 24, true), side = sideAt(1);
+  assert.deepEqual(WIDE_PIECES.map(([x, y]) => layerOf(x, y)).sort((a, b) => a - b), Array.from({ length: 32 }, (_, i) => i), 'the thirty-two pictures, each once');
+  // (all the gas there is lies in them; and they are what a view of all of it from above asks for)
+  for (let i = 0; i < 3000; i++) { const r = 18.8 * Math.sqrt((i + 0.5) / 3000), a = 2.39996 * i, x = Math.floor((r * Math.cos(a) + EXT) / side), y = Math.floor((r * Math.sin(a) + EXT) / side); assert.ok(WIDE_PIECES.some((p) => p[0] === x && p[1] === y), `a place ${r.toFixed(1)} out`); }
+  const above = longLens(90, -60, -0.2, 1916, 1118, [0, 0, 0]), names = (l: ReadonlyArray<readonly number[]>): string => l.map((p) => p.join()).sort().join(' '); assert.equal(names(shownPieces(above, 1, WARP, 400)), names(WIDE_PIECES));
+  // a whole view asks for no finer ones, and lacks them all to begin with; without the setting it lacks nothing
+  for (const lat of [90, 50, 28, 12]) { const e = longLens(lat, -60, 0.45, 1258, 830, [0, 0, 0]); assert.equal(n.wanted(e), null); assert.equal(n.stage(e), 0); assert.equal(n.lacks(e), 32); assert.equal(n.close(e, perPixel(e)), null, 'the whole galaxy\'s own cells until they are there'); }
+  const off = new Near6(null as unknown as Card6, S, { warp: WARP } as unknown as Made6, () => { throw new Error('nothing is made'); }, 24, false), e = longLens(28, -60, 0.45, 1258, 830, [0, 0, 0]); assert.equal(off.stage(e), 2); assert.equal(off.lacks(e), 0);
 });
 
 test('a film passes softly from one fineness to the next, and what would flicker hardly comes', () => {

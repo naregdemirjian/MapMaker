@@ -34,12 +34,20 @@ void main() {
   }
   o = vec4(c * hole * rich * u_kappa * left(G, t), G, 0.0, 1.0);
 }`;
-/** How high a piece's cold sheet stands and how deep it is (both times u_ly), in cells four times as wide. */
+/** How uneven the whole galaxy's cold sheet is about the calm one (u_calm): the square of what lies between them. */
+export const UNEVEN_FS = `${HEAD}${NOISE}${LAID}
+uniform sampler2D u_calm; out vec4 o;
+void main() { vec2 k = gl_FragCoord.xy / vec2(textureSize(u_sheet, 0)); float h = middle(k * 40.0 - 20.0, textureLod(u_sheet, k, 0.0)) - textureLod(u_calm, k, 0.0).x; o = vec4(h * h, 0.0, 0.0, 1.0); }`;
+/**
+ * How high a piece's cold sheet stands and how deep it is (both times u_ly), in cells four times as wide. u_spread: whether
+ * what the calming took from the sheet's unevenness (u_uneven) is in its depth (whole views): so its dust lies as wide about
+ * the plane as before, and hides as much of the stars' light.
+ */
 export const STANDS_FS = `${HEAD}${NOISE}${LAID}${TOLD}${CLOUD}
-out vec4 o;
+uniform sampler2D u_uneven; uniform float u_spread; out vec4 o;
 void main() {
-  vec2 p = gl_FragCoord.xy * 4.0, x = u_corner + p * u_d; vec4 b = textureLod(u_blurs, (p + vec2(u_in)) / vec2(textureSize(u_blurs, 0)), 0.0);
-  o = vec4((middle(x, textureLod(u_sheet, x / 40.0 + 0.5, 0.0)) + warped(x, length(x))) * u_ly, deepOf(b) * u_tall * u_ly, 0.0, 1.0);
+  vec2 p = gl_FragCoord.xy * 4.0, x = u_corner + p * u_d; vec4 b = textureLod(u_blurs, (p + vec2(u_in)) / vec2(textureSize(u_blurs, 0)), 0.0); float t = deepOf(b) * u_tall;
+  o = vec4((middle(x, textureLod(u_sheet, x / 40.0 + 0.5, 0.0)) + warped(x, length(x))) * u_ly, sqrt(t * t + u_spread * textureLod(u_uneven, x / 40.0 + 0.5, 0.0).x) * u_ly, 0.0, 1.0);
 }`;
 /** A piece in cells twice as wide, for rays that stand further apart. */
 export const HALF_FS = `${HEAD}

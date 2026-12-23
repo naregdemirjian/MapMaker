@@ -68,7 +68,7 @@ export class Ready6 {
     const gl = card.gl, h = heldOf(m.made!, s);
     this.card = card; this.making = m; this.h = h; this.fine = fine; this.s = s;
     for (let n = h.gas.w / 2; n >= 256 && this.coarse.length < 3; n /= 2) this.coarse.push({ ...h, gas: card.pic(n, n, gl.RGBA16F, true) });
-    this.sky = new Sky6(card, h.facts.lot); this.near = m.made!.close && fine.pieces ? new Near6(card, s, m.made!, () => ground, fine.pieces) : null;
+    this.sky = new Sky6(card, h.facts.lot); this.near = m.made!.close && fine.pieces ? new Near6(card, s, m.made!, () => ground, fine.pieces, !!fine.wides) : null;
     if (this.near) { this.near.most = Math.min(Math.max(Math.floor(PIECES_MS / pieceWork(unit)), PIECES_LEAST), this.near.room); if (!soft) for (const [vs, fs] of [...nearPrograms(), ...photoPrograms(true)]) card.ahead(vs, fs); }
   }
   private set(h: Held6): Sets6 { return { stars: new Stars6(this.card, this.h), glow: new Glow6(this.card, h), at: null, deep: '' }; }
@@ -76,7 +76,7 @@ export class Ready6 {
   get moving(): Sets6 { return (this.few ??= this.set(this.coarse[0] ?? this.h)); }
   get resting(): Sets6 { return (this.all ??= this.set(this.h)); }
   /** Lets go of what is soon made again: the card is wanted for something else. */
-  rest(): void { for (const s of [this.few, this.all]) { s?.stars.free(); s?.glow.free(); } this.few = this.all = null; this.settle(); this.near?.free(); if (!this.misting) { this.card.free(this.mist?.pic); this.mist = null; } }
+  rest(): void { for (const s of [this.few, this.all]) { s?.stars.free(); s?.glow.free(); } this.few = this.all = null; this.settle(); this.near?.rest(); if (!this.misting) { this.card.free(this.mist?.pic); this.mist = null; } }
   /** What is to be done before its first picture: the coarser gas; the exposure from every height, each from a small picture with all the light smooth. */
   jobs(): PhotoJob[] {
     const { card, h } = this, gl = card.gl, w = 479, high = 280, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false), rays = this.coarse[1] ?? this.coarse[0] ?? h, glow = this.coarse[0] ?? h, few = this.moving.glow;
@@ -116,12 +116,14 @@ export class Ready6 {
   }
   /** How much of what a view close in asks for is there, of ALL: the haze for its stars; pieces in every place, those of its own fineness. */
   far(e: Eye6): number { return this.near ? this.near.stage(e) + (this.step(e) && this.step(e) !== this.mist?.step ? 0 : 1) : ALL; }
+  /** Whether it is a whole view: the galaxy's own cells are as fine as it asks for. */
+  whole(e: Eye6): boolean { return !this.near?.wanted(e); }
   /** The work on what is not there yet, a part at a time; it goes on where it was left. */
   nearer(e: Eye6): { list: Jobs6; at: { n: number } } | null {
     const n = this.step(e); if (this.misting) return this.misting; if (!this.near) return null;
     if (!n || n === this.mist?.step) {
       // (a card without room for them: close in the whole galaxy's cells are shown larger)
-      try { return this.near.next(e); } catch (error) { if (this.card.gl.isContextLost()) throw error; console.error('A galaxy of look 6 stays without finer pieces:', error); this.near.free(); this.near = null; return null; }
+      try { return this.near.next(e); } catch (error) { if (this.card.gl.isContextLost()) throw error; console.error('A galaxy of look 6 stays without finer pieces:', error); if (this.near.widely) this.near.rest(true); else { this.near.free(); this.near = null; } return null; }
     }
     this.near.pause();
     const { card, s } = this, m = this.making.made!, faintest = this.h.faintest + n * STEP_DEEPER, pic = card.pic(m.haze.w, m.haze.h, card.gl.RGBA16F, true), on = this.misting = { list: [] as Jobs6, at: { n: 0 }, pic };

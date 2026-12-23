@@ -890,6 +890,7 @@ async function main(): Promise<void> {
     assert.ok(((await page.evaluate(() => (window as any).__mapmaker.galaxyVolume()?.drawn?.samples)) ?? 0) >= 2, 'the map keeps its picture meanwhile');
     await h.screenshot('final-map-waits');
     await page.evaluate(() => (window as any).__mapmaker.galaxyFinalDone());
+    if (LOOK6) await page.evaluate(() => (window as any).__mapmaker.store.notify());
     await page.getByTestId('galaxy-held').waitFor({ state: 'detached' });
   });
 

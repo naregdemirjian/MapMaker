@@ -149,9 +149,9 @@ export class View6 {
     if (side && !r.h.lifted) { const l = r.lift(); return this.jobOf('lift', w, l.list, l.at); }
     if (!side && r.h.lifted && Math.abs(w.eye.forward[2]) > 0.6) r.settle();
     if (!is.samples || is.of !== r || (side && !is.lifted)) return this.restJob(r, w, FADE_MS);
-    // close in: a picture as soon as coarser pieces cover it, then with all of them
-    const far = r.far(w.eye); if (far > is.far && far >= 2) return this.restJob(r, w, FINISH_MS);
-    if (far < ALL) { const n = r.nearer(w.eye); if (n) return this.jobOf('near', w, n.list, n.at); is.far = ALL; }
+    // close in: a picture as soon as coarser pieces cover it, then with all of them; a whole view has all its rays first (its own cells are as fine), then the pieces for whole views
+    const far = r.far(w.eye), all = is.samples >= SAMPLES.length; if (far > is.far && far >= 2) return this.restJob(r, w, FINISH_MS, all);
+    if (far < ALL && (all || !r.whole(w.eye))) { const n = r.nearer(w.eye); if (n) return this.jobOf('near', w, n.list, n.at); is.far = ALL; }
     return is.samples < SAMPLES.length && g.whole ? this.finerJob(g.now, w) : null;
   }
 
@@ -209,19 +209,19 @@ export class View6 {
       ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 }, this.is?.samples || full ? FADE_MS : 0)),
     ]);
   }
-  /** A view at rest: every pixel its ray, every star. */
-  private restJob(r: Ready6, w: Wish6, fade: number): Job6 {
+  /** A view at rest: every pixel its ray (or `all` of them), every star. */
+  private restJob(r: Ready6, w: Wish6, fade: number, all = false): Job6 {
     const e = w.eye, f = this.frame(e.width, e.height), far = r.far(e), h = r.heldFor(e, perPixel(e), r.h), lifted = showsLifted(e) && !!h.lifted;
     return this.jobOf('rest', w, [
-      once(() => { f.holds = ''; }), ...r.light(f, h, e, w.look, { lifted }), once(() => { f.holds = w.key; }),
-      ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: 1, of: r, tone: w.tone, sky: 1, lifted, far }, fade)),
+      once(() => { f.holds = ''; }), ...r.light(f, h, e, w.look, { lifted, to: all ? SAMPLES.length : 1 }), once(() => { f.holds = w.key; }),
+      ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: all ? SAMPLES.length : 1, of: r, tone: w.tone, sky: 1, lifted, far }, fade)),
     ]);
   }
   /** The view at rest once more: more rays round each pixel's middle, for smooth edges. */
   private finerJob(r: Ready6, w: Wish6): Job6 {
-    const e = w.eye, f = this.frame(e.width, e.height), h = r.heldFor(e, perPixel(e), r.h), lifted = showsLifted(e) && !!h.lifted;
+    const e = w.eye, f = this.frame(e.width, e.height), h = r.heldFor(e, perPixel(e), r.h), lifted = showsLifted(e) && !!h.lifted, far = this.is!.far;
     if (f.holds !== w.key) return this.restJob(r, w, FADE_MS);
-    return this.jobOf('finer', w, [...r.light(f, h, e, w.look, { lifted, from: 1, to: SAMPLES.length }), ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: SAMPLES.length, of: r, tone: w.tone, sky: 1, lifted, far: ALL }, FADE_MS))]);
+    return this.jobOf('finer', w, [...r.light(f, h, e, w.look, { lifted, from: 1, to: SAMPLES.length }), ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: SAMPLES.length, of: r, tone: w.tone, sky: 1, lifted, far }, FADE_MS))]);
   }
   /** Another brightness, glow or sky: the light in hand developed anew. */
   private toneJob(is: Shown6, w: Wish6): Job6 {

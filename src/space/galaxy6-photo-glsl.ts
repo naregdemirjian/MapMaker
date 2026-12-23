@@ -27,8 +27,14 @@ export const SPACE = `
 const float EXT = 20.0;
 uniform sampler2D u_gas; uniform vec4 u_warp; uniform float u_unit, u_least;
 #ifdef CLOSE
-uniform sampler2DArray u_near, u_stands; uniform sampler2D u_wide;
-${CHARGE}#endif
+uniform sampler2DArray u_near, u_stands, u_under, u_underStands; uniform sampler2D u_wide; uniform bool u_below;
+${CHARGE}
+// where no finer piece is in charge the whole view's is (u_below), if there is one: six rows of six without the corners
+uint below(vec2 p, out vec2 at) {
+  vec2 q = (p + EXT) * 0.15; ivec2 t = clamp(ivec2(q), 0, 5); at = q - vec2(t); if (!u_below || (t.x % 5 == 0 && t.y % 5 == 0)) return 0u;
+  return uint(6 * t.y + t.x - (t.y > 0 ? 1 : 0) - (t.y > 4 ? 1 : 0));
+}
+#endif
 #ifdef LIFTED
 uniform sampler3D u_lifted;
 #endif
@@ -38,8 +44,12 @@ bool off(vec2 p) { return max(abs(p.x), abs(p.y)) > EXT - 0.02; }
 Sheet sheet(vec2 p) {
   if (off(p)) return Sheet(0.0, 0.0, 0.04, 0.0, 0.0, 0.04);
 #ifdef CLOSE
-  vec2 q; uint n = charge(p, q);
-  if (n > 0u) { vec3 k = vec3((q * 1024.0 + 2.0) / 1028.0, float(n - 1u)); vec2 z = textureLod(u_stands, k, 0.0).xy * u_unit; vec4 b = textureLod(u_wide, onMap(p), 0.0); return Sheet(textureLod(u_near, k, 0.0).x, z.x, z.y, b.x, b.y * u_unit, b.z * u_unit); }
+  vec2 q; uint n = charge(p, q); bool own = n > 0u; if (!own) n = below(p, q);
+  if (n > 0u) {
+    vec3 k = vec3((q * 1024.0 + 2.0) / 1028.0, float(n - 1u)); vec4 b = textureLod(u_wide, onMap(p), 0.0);
+    float c = own ? textureLod(u_near, k, 0.0).x : textureLod(u_under, k, 0.0).x; vec2 z = (own ? textureLod(u_stands, k, 0.0).xy : textureLod(u_underStands, k, 0.0).xy) * u_unit;
+    return Sheet(c, z.x, z.y, b.x, b.y * u_unit, b.z * u_unit);
+  }
 #endif
   vec4 a = textureLod(u_gas, onMap(p), 0.0); return Sheet(a.x, a.y * u_unit, a.z * u_unit, 0.0, a.y * u_unit, a.z * u_unit);
 }
