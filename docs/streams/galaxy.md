@@ -160,6 +160,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 23 December 2026: **the building plan is written (D3008)**: `docs/research/galaxy-look/PLAN.md`, whole and new. Eight steps, one sub-session each; the Milky Way first, whole; then the
   studio's galaxies with every dial; then kept galaxies, shown to the user first. Its base was tested: **the app's own graphics make the study's dust, cells alike 0.9993, in 6 s with no
   graphics card** (`kit5/card/`). **Under way**: step 1 (the making) and step 2 (the photograph), a sub-session each; they share no files. Nothing waits for the user.
+- 23 December 2026: **step 1 of the plan is done (D3009): the app's own code makes a galaxy as the study did**, the default Milky Way and the studio's four kinds of the study, in slices on the graphics card
+  (`src/space/galaxy6-*.ts`); no screen uses it yet, nothing a user sees has changed. Photographed by the study's camera beside the accepted pictures: `docs/research/galaxy-look/b1-beside-the-accepted.jpg`. By eye the same
+  galaxies; knots and swirls lie elsewhere, since the lots are the app's own. 73 to 77 s in the test browser without a graphics card; a real card's time is not known. How to repeat the proof: `docs/research/galaxy-look/b1/README.md`.
 
 ## What the user asked for
 
