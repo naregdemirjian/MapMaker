@@ -65,6 +65,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   air today). In the app from it: two plain faults mended: the air of a planet whose seas boiled away was six times too
   deep, and violet (D1017); bare rock under thin air was olive (D1015, further). And an own planet's ozone goes by its
   oxygen: no violet rim round a Mars-like world (D1018).
+- 23 December 2026: **why the globe is paler than photographs** (the control room's finding): checked, and a proposal drawn
+  outside the app, to be judged before step 3 (D1019; the sheet: `docs/research/globe/overhaul/step3/light.jpg`). Nothing of it is built.
 
 ## What the user asked for
 

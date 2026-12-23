@@ -105,3 +105,15 @@ run from the repository's root; what is fetched (NASA, ISCCP) goes to the folder
   (three and a half minutes; the second times it. Port 5061 is refused by browsers.) It calls `planet.py`: a planet's own climate
   made into its weather.
 - `step3-before.py <shots> <out.jpg>`: the sheet of the eight worlds as they were before the step.
+
+**The light's trial** (why the globe is paler than photographs; `../step3/BRIEF.md`, section 0; nothing of it is in the app). In
+`light/`: `trial.diff`, made against the app of 23 December, for a scratch copy as "The trial" above; its switches are in the
+copy's `src/globe3d/try.ts` (`globalThis.__try = { film: 0 }` in the page shows today's curve, and so on for each part). Then:
+
+    node docs/research/globe/overhaul/kit/light/light-dump.mjs <scratch copy> <out> 5130 docs/research/globe/overhaul/kit/light/shots-epic.json
+    TOD=1200 MAPLOOK=1 LAMP=1 node docs/research/globe/overhaul/kit/light/own-shots.mjs <scratch copy> <out> 5131 'earth4=earthlike'
+
+The first keeps each still with its light before the curve, as numbers (`shots-earth.json`, `shots-solar.json` with the word
+`solar` last: the other views). `after.py` lays them beside NASA's, `film.py` holds the curves, `map-colours.py` says how true
+"Your map" is, `sheet.py` makes the sheet. For the same stills of the app as it is, a second copy with `readout.diff` in place of
+the trial (it only reads the light). Two at once went well here; a minute or two each.
