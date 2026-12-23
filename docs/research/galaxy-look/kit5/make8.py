@@ -15,7 +15,7 @@ from make5 import glx, sm, hsh, EXT
 from flow7 import pnd, bl
 
 F9 = dict(rim_rag=0.10, npts=1000, nold=1000, gen_pts=1000, grain=0,
-          rip=0.050, rip_cold=0.028, rip_warm=0.040, rip_flare=0.8,                  # how far the sheets heave (rms, kpc), how deep each is (rms), how much more so at the rim
+          core=0.9, core_r=0.35, rip=0.050, rip_cold=0.022, rip_warm=0.035, rip_flare=0.8,                  # how far the sheets heave (rms, kpc), how deep each is (rms), how much more so at the rim
           wisp=0.05, wisp_h=0.22, wisp_L=0.5, wisp_thin=0.14, wisp_patch=1.0, wisp_up=1.5, wisp_smoke=0.4)       # the lifted gas: its share, its height (kpc), its loops' size, how thin the threads (of their size), how unevenly spread, how drawn out upward, the share that is smoke
 WZ = 0.96; WN = 48; WM = 1024                         # the lifted gas's own box: 0.96 kpc to each side in 48 slices, cells of 39 pc
 _dust7 = make7.dust7
@@ -34,7 +34,8 @@ def sheets(G, K):
 
 def dust8(G, box, N, log=print):
     if 'sheet' not in G: sheets(G, G['K'])
-    return _dust7(G, box, N, log)
+    s, col = _dust7(G, box, N, log); cx, cy, half = box; ax = (np.arange(N, dtype=np.float32) + 0.5) / N * 2 * half - half; r2 = (ax[None] + cx) ** 2 + (ax[:, None] + cy) ** 2
+    f = 1 - G['K']['core'] * np.exp(-r2 / G['K']['core_r'] ** 2); s *= f[None].astype(np.float32); return s, col * f          # the nucleus has swept its nearest gas: it shows as a small bright point
 
 
 @nb.njit(parallel=True, fastmath=True)

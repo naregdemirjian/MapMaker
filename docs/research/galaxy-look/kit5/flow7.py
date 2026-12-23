@@ -206,17 +206,33 @@ def cold(K, G):
     return G['_cold']
 
 
+@nb.njit(parallel=True, fastmath=True)
+def heave(out, z0, x0, y0, d, dz):
+    """Lifts every column to the height of the sheet at its place. After the flows, not before: they bring gas from places of different
+    height together, and every thread stood up as a curtain 250 pc tall."""
+    NZ, N, _ = out.shape
+    for j in nb.prange(N):
+        c = np.empty(NZ, np.float32)
+        for i in range(N):
+            s = bl(z0, x0 + (i + 0.5) * d, y0 + (j + 0.5) * d, 20.0) / dz; k = int(math.floor(s)); f = s - k
+            for l in range(NZ): c[l] = out[l, j, i]
+            for l in range(NZ):
+                a = c[l - k] if 0 <= l - k < NZ else 0.0; b = c[l - k - 1] if 0 <= l - k - 1 < NZ else 0.0; out[l, j, i] = (1 - f) * a + f * b
+
+
 def dust(K, G, box, N, sub=2):
     """The gas of a square part, carried: (24 slices, N, N), solar masses a square parsec a kpc of height. Two kinds of gas:
     the cold, which every flow gathers into lines; and a share that is warm and diffuse, which only the larger flows move:
     the brown veil round the lines."""
     cx, cy, half = box; d = 2 * half / N
     S = G.get('sheet')          # round 7 (make8.py): each kind of gas a thin sheet that heaves; before, one deep layer
-    out, Ls = lay(K, dict(G, z0=S['z0c'], hz=S['hzc']) if S else G, cx, cy, half, N, sub, soft=K['fl_soft'])
+    out, Ls = lay(K, dict(G, z0=0 * S['z0c'], hz=S['hzc']) if S else G, cx, cy, half, N, sub, soft=K['fl_soft']); dz = 2 * make5.glx.ZH / K['nz']
+    if S: heave(out, S['z0c'], cx - half, cy - half, d, dz)
     if K['fl_warm'] > 0:
-        if S: G = dict(G, z0=S['z0w'], hz=S['hzw'])
+        if S: G = dict(G, z0=0 * S['z0w'], hz=S['hzw'])
         D = max(2 * d, K['fl_warm_cell']); h2 = min(half + 3 * D, 20.0) if half < 20 else half; M = int(round(2 * h2 / D)); D = 2 * h2 / M
         a, _ = lay({**K, **WARM, **K.get('warm', {})}, G, cx, cy, h2, M, 2, least=K['fl_warm_L'], soft=0.03)
+        if S: heave(a, S['z0w'], cx - h2, cy - h2, D, dz)
         for l in range(a.shape[0]): a[l] = ndi.gaussian_filter(a[l], 0.025 / D)
         add_up(out, a, K['fl_warm'], K['fl_warm_in'], *K['fl_in_r'], cx - half, cy - half, d, cx - h2, cy - h2, D, cold(K, G), K['fl_warm_out'])
     return out, Ls
