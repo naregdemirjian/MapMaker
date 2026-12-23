@@ -72,7 +72,7 @@ if __name__ == '__main__':
     if os.path.exists(D + 'meta.json') and not a.get('anew'): was = json.load(open(D + 'meta.json')); M['left'], M['views'] = was['left'], was['views']          # another run may add views
     def told(deep, tag):
         rest, left = rest_of(G2, deep); np.stack([resized(rest, 1536) * f(2.4 * SB), resized(thin, 1536), np.zeros((1536, 1536), f), np.zeros((1536, 1536), f)], -1).astype(f).tofile(D + 'haze-%s.bin' % tag); M['left'][tag] = [left[0].tolist(), left[1].tolist(), (left[2] * SB).tolist()]
-    deep = cam8.depths(K, 36.0); told(deep, 'whole'); json.dump(M, open(D + 'meta.json', 'w')); print(name, 'laid out in %.0f s' % (time.time() - t), flush=True); keep = {}
+    deep = cam8.depths(K, cam8.camera(*flat8.VIEWS['first'])[13] * 1000 * u); told(deep, 'whole'); json.dump(M, open(D + 'meta.json', 'w')); print(name, 'laid out in %.0f s' % (time.time() - t), flush=True); keep = {}
     for v in [q for q in a['views'].split(',') if q]:
         lat, lon, zoom = flat8.VIEWS[v]; cam = cam8.camera(lat, lon, zoom); M['views'][v] = {**yard(G, cam, 1916, 1118, A, None, 0, D, v, keep), 'lat': lat, 'lon': lon, 'zoom': zoom, 'haze': 'whole'}; json.dump(M, open(D + 'meta.json', 'w'))
     keep = {}

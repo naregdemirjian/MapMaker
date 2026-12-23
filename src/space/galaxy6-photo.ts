@@ -2,8 +2,12 @@
 // engine hands to the graphics card a slice at a time (galaxy6-card.ts). The camera is given as numbers; nothing here keeps
 // a list of stars. The programs: galaxy6-photo-glsl.ts. The kit it is ported from: docs/research/galaxy-look/kit5/flat8.py.
 import type { Card6, MakeJob, Pic, Value } from './galaxy6-card.ts';
+import type { Made6 } from './galaxy6-making.ts';
 import * as GLSL from './galaxy6-photo-glsl.ts';
-import { AGED_STARS, BIN, drawnShare, LAWS_WIDE, lawTables, OLD_STARS } from './galaxy6-photo-stars.ts';
+import { Sky6 } from './galaxy6-photo-sky.ts';
+import { AGED_STARS, BIN, drawnShare, faintestOld, LAWS_WIDE, lawTables, OLD_STARS } from './galaxy6-photo-stars.ts';
+import { Tone6 } from './galaxy6-photo-tone.ts';
+import { type Make6, RADIUS } from './galaxy6-settings.ts';
 
 export type V3 = readonly [number, number, number];
 /** The camera: its three directions, what it looks at and from how far (units of the plan), its focal length and the picture's size (pixels). */
@@ -28,7 +32,23 @@ export interface Held6 {
   gas: Pic; light: Pic; haze: Pic; clouds: Pic; lifted: Pic | null; near: { gas: Pic; wide: Pic; box: V3 } | null;
   /** The young clusters: where and how heavy (`list`), how old, and their keys (`keys`); `wide` to a row, `n` in all. */
   young: { list: Pic; keys: Pic; wide: number; n: number };
+  /** The young stars brighter than this (V magnitude) are not in the haze: they are to be drawn. */
+  faintest: number;
   facts: Facts6;
+}
+/** How deep hydrogen's thin glow lies (kpc). */
+const THIN_DEEP = 0.12;
+/** A made galaxy (galaxy6-making.ts) as the camera takes it, with the plain numbers of its plan. */
+export function heldOf(m: Made6, s: Make6): Held6 {
+  const r = s.light.heartR;
+  return {
+    gas: m.gas, light: m.light, haze: m.haze, clouds: m.clouds, lifted: m.lifted, near: null, young: m.list, faintest: m.faintest,
+    facts: {
+      ly: m.ly, unit: m.unit, lot: s.lot, oldDeep: s.light.depth, length: s.scale, warp: m.warp, thinDeep: THIN_DEEP / m.unit, glow: m.glow, thrown: s.thrown.share, young: [...s.births.lightOut, s.births.light],
+      // (so many Suns, in an egg-shaped cloud thinning out by its length)
+      heart: [((s.light.heart / 1e6) * s.light.bulge) / (6 * Math.PI * r ** 3), r],
+    },
+  };
 }
 /** How much of the smooth lights is left when their stars are drawn one by one: the old disc's, the bulge's, the middle-aged stars' (each in red, green and blue). */
 export interface Left6 { old: V3; body: V3; aged: V3 }
@@ -49,6 +69,16 @@ export const ROSE: V3 = [1, 0.21, 0.23], SALMON: V3 = [1, 0.28, 0.31], REDDENS: 
 const times = (a: V3, ...by: Array<V3 | number>): V3 => by.reduce<V3>((v, b) => (typeof b === 'number' ? [v[0] * b, v[1] * b, v[2] * b] : [v[0] * b[0], v[1] * b[1], v[2] * b[2]]), a);
 /** Units of the plan a pixel, at what the camera looks at. */
 export const perPixel = (e: Eye6): number => e.distance / e.focal;
+/** How far off the eye stands, in the galaxy's own radii: a long lens, as in every photograph of a galaxy. */
+export const FAR_OFF = 15;
+/** The camera above `target` at a height of `lat` degrees over the disc, from the side `lon`; at `zoom` 0 the galaxy's radius takes 0.46 of the picture's shorter side, at each more twice as much. */
+export function longLens(lat: number, lon: number, zoom: number, width: number, height: number, target: V3 = [0, 0, 0]): Eye6 {
+  const p = (lat * Math.PI) / 180, y = (lon * Math.PI) / 180, distance = FAR_OFF * RADIUS;
+  return {
+    right: [-Math.sin(y), Math.cos(y), 0], up: [-Math.sin(p) * Math.cos(y), -Math.sin(p) * Math.sin(y), Math.cos(p)], forward: [-Math.cos(p) * Math.cos(y), -Math.cos(p) * Math.sin(y), -Math.sin(p)],
+    target, distance, focal: ((Math.min(width, height) * 0.46) / RADIUS) * 2 ** zoom * distance, width, height,
+  };
+}
 
 /** The programs' names for the way through the gas, which rays and stars share. */
 export function spaceValues(h: Held6, e: Eye6, look: Look6): Values {
@@ -272,5 +302,44 @@ export class Glow6 {
   }
   free(): void { for (const s of this.sets) { s.sums.free(); this.card.free(s.cells); } }
 }
+/** How faint the stars are drawn in a view (the young: as far as the haze has left them out). */
+export const deepIn = (h: Held6, e: Eye6): Deep6 => { const m = faintestOld(1000 * h.facts.unit * perPixel(e)); return { old: m, aged: m, young: h.faintest }; };
+/** A cautious first guess of what a unit costs (ms), without a graphics card and with one: measured in the test browser (four processor cores), raised by half; a card's a tenth of that. */
+export function guessPhotoCosts(soft: boolean): Record<PhotoKind, number> {
+  const f = soft ? 1.5 : 0.15;
+  return { rays: 3e-3 * f, count: 3e-5 * f, stars: 2.2e-3 * f, sky: 200 * f, tone: 1.4e-5 * f };
+}
+/** A photograph of a made galaxy: its pictures on the card, for one size, and the work of a whole still, in order. */
+export class Photo6 {
+  readonly stars: Stars6; readonly glow: Glow6; readonly sky: Sky6; readonly tone: Tone6;
+  /** The smooth light and the points (their fourth number: the young stars' and the pink clouds' light), the sky, and what the dust leaves of what lies behind. */
+  readonly smooth: Pic; readonly points: Pic; readonly heaven: Pic; readonly through: Pic;
+  private card: Card6; private h: Held6;
+  constructor(card: Card6, h: Held6, width: number, height: number) {
+    const f = card.gl.RGBA16F;
+    this.card = card; this.h = h;
+    this.stars = new Stars6(card, h); this.glow = new Glow6(card, h); this.sky = new Sky6(card, h.facts.lot); this.tone = new Tone6(card, width, height);
+    this.smooth = card.pic(width, height, f, true); this.points = card.pic(width, height, f, true); this.heaven = card.pic(width, height, f, true); this.through = card.pic(width, height, f, false);
+  }
+  /** The finished picture. */
+  get picture(): Pic { return this.tone.picture; }
+  /** All the work of one still. `lifted`: with the gas above the layer (it shows only from the side). */
+  still(e: Eye6, look: Look6 = PLAIN_LOOK, o: { deep?: Deep6; lifted?: boolean; colour?: number; grain?: number } = {}): PhotoJob[] {
+    const { card, h } = this, d = o.deep ?? deepIn(h, e), lifted = o.lifted ?? showsLifted(e);
+    return [
+      raysJob(card, h, e, look, leftOf(d), { light: this.smooth, through: this.through }, { lifted }), emptyJob(card, this.points), emptyJob(card, this.heaven),
+      ...this.glow.count(h, e), ...this.glow.draw(h, e, look, this.points, { lifted }), ...this.stars.count(h, e, d), ...this.stars.draw(h, e, look, d, this.points, { lifted }),
+      this.sky.draw(e, this.through, 1, this.heaven), ...this.develop(look, o),
+    ];
+  }
+  /** The developing alone: all there is to do anew for another brightness, glow or sky. */
+  develop(look: Look6, o: { colour?: number; grain?: number } = {}): PhotoJob[] {
+    const x = { smooth: this.smooth, points: this.points, sky: this.heaven };
+    return [...this.tone.measure(x), ...this.tone.develop(x, look, this.h.facts.lot, o)];
+  }
+  free(): void { this.stars.free(); this.glow.free(); this.sky.free(); this.tone.free(); this.card.free(this.smooth, this.points, this.heaven, this.through); }
+}
+/** Whether the gas lifted above the layer shows: from the side, below this height over the disc. */
+const showsLifted = (e: Eye6): boolean => Math.abs(e.forward[2]) < Math.sin((35 * Math.PI) / 180);
 /** A picture emptied. */
 export const emptyJob = (card: Card6, p: Pic): PhotoJob => ({ kind: 'tone', units: 1, step: 1, weight: 1, draw: () => { card.into(p); card.gl.clearColor(0, 0, 0, 0); card.gl.clear(card.gl.COLOR_BUFFER_BIT); } });
