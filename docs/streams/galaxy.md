@@ -145,6 +145,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   which keep theirs, and `galaxy-film.ts` reads it (a flight keeps a lens of its own); renders kept in a project were made with the
   near lens, so the marks over them must keep it.
 
+- 23 December 2026: **round 7 is done (D3007): one galaxy, made once, photographed from any side, close in, and of every kind**; nothing in the app changed. Kit `docs/research/galaxy-look/kit5/`: `kinds8.py` (makes),
+  `cam8.py` (photographs), `make8.py`, `stars8.py`, `light8.py`, `tone9.py`, `sky8.py`. Pictures, in this order: `docs/research/galaxy-look/r7-1-milky-way.jpg` (from above, as the app opens it, from the side; beside today's
+  app, the reference, M81, NGC 4565), `r7-2-kinds.jpg` (four other kinds beside real ones), `r7-3-close.jpg`; whole ones in `full/r7-*`. Every number that was fitted to the user's reference is now a rule of our own.
+  *Fresh judges*: chosen 4 of 4 over round 6's picture; but among photographs of their own kinds all five of ours are still named by three of three (fleecy 85 % sure, the Milky Way 90, ragged 95).
+  **For the building plan**: `LOG.md` section 13 (what the app must hold): four numbers a cell in one flat picture stand for the whole volume of gas (151 MB for 1,800), and 30 steps a ray for 250, the same picture by eye.
+  **What is left, worst first**: `LOG.md`, end of section 12 (pink clouds aslant; a net of dust that can be followed; a bright point in the middle; unequal stars; one hand in all).
+
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.

@@ -893,3 +893,136 @@ Eight frames, 0 to 90 degrees, the same stars: no slabs, steps, drips or streaks
   Measured on M33 (red over green, tenth to ninetieth part): 0.8 to 3.0; ours was 0.5 to 1.5.
 - *Still missing*: M33's orange carpet (old stars as thick as young ones; our arm is bluer); shaded dust goes blue-black, theirs brown; the pink has no inner build
   (bubbles, pillars), and its rings round dark cores look alike; hardly a bright star in front. Not judged.
+
+**Step 5, four other kinds** (`kinds8.py`: from the studio's own dials, one maker for all; first `R7-14` to `R7-17`). What has a size of its own in space (clusters, knots, the sheets' depth)
+keeps it, whatever the galaxy's size. Two tries each; what the first lacked: *two arms*, lanes thin as hairs; *fleecy*, too smooth; *lens*, dust in blotches (now one old, long-wound flow);
+*ragged*, long streaks and a lone star for a heart.
+**Three judges, twelve pictures, five of them ours: all five named by all three**, no photograph miscalled. How sure: the Milky Way 86 % (rounds before: 90 to 97), two arms 92, lens 93, ragged 94,
+fleecy 95. All three gave the same first reason: *the dust*. "Loose scraps", "puffs", "storm cloud"; no net from broad veils to threads as thin as hairs. Then: pink beside the blue clusters, not round
+them; a flat cream middle without a bright point; upright hairs at the rim; square front stars of one colour.
+
+**The net of dust: the round's second great gain.** *Measured* (`bands.py`): the finest contrast (under 1 pixel) against the broad (8 to 16) is 0.59 to 1.33 in six photographs, 0.40 in ours:
+"airbrushed", in numbers; 0.58 now. *Cause*: 60 to 70 % of the gas outside the arms lay as a smooth veil. *Now*: every size of flow squeezes alike and 80 % of the gas is in the net, laid for the whole galaxy as
+step 4's thin waving sheet, in cells of 13 pc; its contrast within 300 pc softened (power 0.6): real gas varies less than flows alone would make it. With it: a bulge that rises to a bright point
+(Sersic's law, 2 in middle spirals, 4 in lenses); front stars small and round with thin long rays and more colours.
+
+**Step 6, our own numbers.** What was still fitted to the reference: the camera and the pink.
+- *The camera* (`tone9.py`), by four statements: the arms' broad light comes out at middle grey (0.46), with contrast 1.35 there; the sky at 9 of 255; the middle's brightest hundredth at four fifths of
+  white, only the nucleus and stars beyond; each colour through the same curve by itself, colours true (before: 0.6 of their strength, and four more numbers).
+- *The pink*, by laws alone (below). *Star birth*: 2.5 Suns a year for this Milky Way (the real one: some 2).
+- *Left as they are*: how much gas an arm gathers, and the lots' sizes; they come from the design or from published averages, none from the reference.
+
+**The Milky Way's three losses** (the parent session's finding: pink over 0.14 % of the disc, arms teal, the bar a round glow, too little dust within).
+- *Pink and lavender*. By the kit's rule Hubble's pictures that carry hydrogen's own narrow band have: M51 2.2 %, M83 1.3, NGC 1300 0.6, NGC 2841 0.4; those without it M101 0.0, NGC 4414 0.0,
+  NGC 7038 0.1, IC 1954 0.15. So our camera has that band: 1.26e41 erg a second for a Sun of stars born a year (Kennicutt 1998), nitrogen's line beside it, a filter 121 A wide (Hubble's), 1.3 magnitudes
+  hidden. Four parts in ten come from the knots, six from thin gas (published: 30 to 70 %), which takes up only so much light: evenly along the arms, in the gas's own threads. **0.98 % of the disc.**
+- *The bar*: the round body held three times the bar's light. Where there is a bar the bulge is the bar itself seen thick. Its light falls steadily outward and meets the arms: with an even middle
+  and firm sides it was "a slab laid on the disc". Along it a lane as heavy as real ones (20 to 40 Suns a square parsec).
+- *The dust within*: three settings had each taken a third of it; now broad shades with threads in them.
+- *Judged twice, four judges each, from above against `R7-12`, each side first twice.* First (`R7-18`; pink 1.64 %): **4 of 4 for the old one**, "plain": "short flecks that do not flow", "a slab laid on", "confetti".
+  Mended by those reasons: a swirl lives as long as gas needs to cross it (at 10 km/s: 10 million years at 100 pc, 90 at 900) and is wound all that while, so large ones lie in long lanes that curl inward; the
+  middle sizes are weak in the old inner disc (there they lay as ripples); the lanes gather their gas harder; smaller knots of pink. Then (`R7-20`): **4 of 4 for the new one** (1 plain, 3 narrow), all for the
+  bar. Asked "what kind of galaxy is this?" a fresh eye says "barred spiral, SBbc".
+- *The depth of a thread* (found by my eye, edge on): at 17 pc the smooth sheet folded into dark wavy wires, aslant into short level strokes. Crumpling the sheet: scribbles, not kept. Threads 35 pc deep for the
+  whole galaxy, their column as it was: both gone, the dust reads as clouds (`R7-22`, `R7-23`; at 50 pc they stood up as teeth).
+- *A small galaxy's gas is deeper for its size, not steeper* (`kinds8.py`): heaving more, its sheet stood in little arches aslant (fleecy, two arms). Mended for the last pictures.
+
+**The kinds judged once more, the last** (three fresh judges, the same photographs, words and orders as before; ours with the net, the threads' depth, the new bar and pink). **All five named by all three again**, no
+photograph miscalled:
+
+| | before | now | what the three said first |
+|---|---|---|---|
+| Fleecy | 95 % | **85** (78, 90, 88) | dark "stains" on the disc that belong to no lane |
+| The Milky Way | 86 | 90 (87, 92, 92) | dust "like smoke", "short fibres of one size" |
+| Lens-shaped | 93 | 91 (88, 93, 92) | its ring "like combed fur", where NGC 7049's is crossing threads |
+| Two arms | 92 | 93 (91, 93, 94) | "short, separate, parallel dabs"; pink "strung like beads" |
+| Ragged | 94 | 95 (94, 95, 95) | the pink "with comb-like teeth" |
+
+So the net of dust was chosen in pairs (4 of 4) but does not carry ours past a judge who sees real dust beside it. All three also said that ours give one another away: one blue-black sky, one cream middle,
+one pink; "I did not judge each one entirely on its own". Five of ours in one set is therefore a harder test than one among strangers.
+
+**What is left, worst first** (nothing more was tried, by the order):
+1. *The pink.* (a) Aslant a cloud is a flat smear with upright teeth, worst in the small ragged galaxy: each cell's glow stands as a little curtain (my reading of how it is built, not tested), but a real cloud is as tall as it is wide.
+   From above the same clouds are good. Likely cure (a guess): a height of its own for every cell of a cloud, up and down as far as the cloud is wide, and thin: a crumpled shell round its stars. (b) Sizes and brightness too alike:
+   many small, few great.
+2. *The dust*: long lanes that branch and can be followed from the middle out, sharp here and soft there, darker on the near side; no short strokes of one length. In rings, threads that cross.
+   *Going in, at some 8 pc a pixel* (`r7-3-close.jpg`, top), the thin dust between the arms lies in short wavy lines of one width: "lines instead of dust". Threads 35 pc deep there too soften them, no more (one try, not kept). At 2 and
+   0.6 pc it holds.
+3. *The middle*: a small bright point in every kind that has one; now a cream glow (two arms, ragged).
+4. *The stars*: more unequal in light, gathered in clumps, orange and red ones among the blue; crisper grain.
+5. *One hand in all*: let the lot vary the sky's tone, the pink and the middle's cream a little, as different telescopes do, and put more far galaxies in the sky.
+6. *Edge on*, few wisps stand out of the lane. *Nearest*, the pink has no inner build.
+
+## 13. What the app must hold (23 December, for the building plan)
+
+Counted on the Milky Way of round 7 at the map's size (1,916 × 1,118), on this machine: 4 ordinary processor cores, no graphics card, Python. *Guess* marks what was not measured. A map covers the
+whole galaxy (120,000 light-years); a number takes 4 bytes unless said.
+
+**In one line**: the whole volume of gas can be four numbers a cell in one flat picture; with them a ray needs 20 to 30 steps from above and aslant, up to 180 from the side, and the picture is the same by eye.
+
+**What is held.**
+
+| | What | Cells a side | Numbers a cell | MB here | Enough for the app | Made from |
+|---|---|---|---|---|---|---|
+| 1 | Gas by the design: arms, bar, gaps | 2,048 | 1 | 17 | 1,024 (guess) | the design's curves |
+| 2 | The arms' pull to their lanes; how strongly gas is stirred | 2,048 | 2 + 1 | 50 | 1,024 (guess) | the design's curves |
+| 3 | Heights and depths of the two sheets of gas (cold, warm); the disc's slow warp | 2,048; 256 | 4; 1 | 67 | 512 (guess); not needed after 4 | the lot, 1 |
+| 4 | **The dust**, fine | 3,072 × 24 slices | 1 | 906 | **3,072, 3 numbers**: column, height, depth (measured) | 1 to 3, by flows |
+| 5 | **The glowing gas** (pink knots), fine | 3,072 × 24 slices | 1 | 906 | **1 number more** in the same picture: its column (measured) | 4 and 9 |
+| 6 | Hydrogen's thin glow along the arms | 1,536 | 1 | 9 | the same | 4 and 5 |
+| 7 | Gas lifted above the layer | 1,024 × 48 slices | 1 | 201 | leave out but from the side: 3 % of the dust | the lot, 1 |
+| 8 | Old light: the disc; the bar and bulge with their depth; stars of middle age | 2,048 | 1; 2; 1 | 67 | 1,024 (guess) | the design; 9's older gas |
+| 9 | **The list of clusters**: 972,228 | | 5 each: place, mass, age | 19 | the same | gas of ten ages, by flows |
+| 10 | Light of stars too faint to draw, and starlight thrown about by dust | 2,048 | 1 | 17 | 1,024 (guess) | 9, 4; anew for each nearness |
+
+4 and 5 together: 151 MB at 4 bytes, 75 at 2, in place of 1,812. 6, 8 and 10 fit in two pictures of four numbers. 1 to 3 serve every flow, the births and the dust alike. **Nothing else is held: no star, no flow.**
+A star's place, light and colour, and a flow's push at any place, are worked out from a key (the galaxy's lot, a cell or cluster, a number): the same star comes back in every view, and any part can be asked for alone.
+
+**How it is made, in this order** (255 to 267 s for the Milky Way; other kinds 200 to 340 with others running beside; 6 GB of memory here, most of it for the slices that the four numbers replace).
+
+| Step | Seconds | How it is worked out | A graphics card can do it |
+|---|---|---|---|
+| 1. The composition (1, 2, 3, 8) | 31 | each cell by itself; its distance to the arms' curves by a search tree | yes, if the distance is drawn as a picture of the curves |
+| 2. A first flow of the gas | 81 | 38 million parcels (four a cell), each alone, pushed once by each of ten sizes of flow (1,600 to 56 pc), then added up cell by cell | yes: each parcel drawn as a point that adds its weight |
+| 3. Births | 93 | nine more flows, one for each age (4 million parcels each); then lots drawn against each map | the flows yes; the lots run in order here, but can be keyed like the stars (guess: easily) |
+| 4. Lifted gas | 3 | each cell by itself | yes |
+| 5. The fine dust and its glow | 66 + 20 | 38 million parcels through eleven sizes (1,600 to 39 pc); then each cloud's depth from its column, in blurs of seven widths | yes |
+
+Step 2 only feeds step 3: with births taken from step 5's own map it falls away (guess: nothing would be seen of it). Only two things run in order: a parcel's sizes, one after another, from large to small (for each parcel by itself),
+and the steps of a ray.
+
+**Made once**: 1 to 9. **Made for each nearness**: a finer piece of 4 and 5 where the eye is (2,048 cells a side), the same flows with more, smaller sizes, so nothing seen before changes: 14 sizes at 8 pc a pixel (56 s alone), 16 at 2 pc,
+19 at 0.6 pc; how faint a star is drawn, and 10 with it. **Made for each view**: the stars' places on the picture, the dust before each, the ray through every pixel, the sky, the developing (80 s here: 24 + 18, 27, 6, the rest reading).
+
+| View | Stars drawn (millions) | Of them old, bar and bulge, middling, young | Steps of a ray here: middle (most) | Pixels whose ray meets the galaxy |
+|---|---|---|---|---|
+| As it opens, 36 pc a pixel | 4.5 | 1.8, 1.5, 0.2, 1.0 | 253 (274) | 44 % |
+| From above, 32 pc | 4.5 | the same | 244 (259) | 77 % |
+| From the side, 36 pc | 4.5 | the same | 48 (656) | 34 % |
+| 8 pc a pixel | 9.1 | 2.9, 3.2, 0.7, 2.3 | 269 | all |
+| 2 pc | 16.1 | 8.5, 0.4, 2.6, 4.6 | 282 | all |
+| 0.6 pc, the nearest | 27.2 | 18.9, 0.4, 5.4, 2.4 | 282 | all |
+
+(Lens-shaped 2.6, two arms 3.0 as they open.) A star is drawn if it gives a seventh of what shines behind it in a pixel. It needs seven numbers (place, light, colour) and the dust between it and the eye. *Fewer stars*: down to
+magnitude -3 in place of -2.6 (old) and -2 (young) the whole views draw 2.3 million, half; the light of the rest then lies in the haze: a softer grain, not tried on judges.
+
+**The four numbers put to the test** (`kit5/three8.py`, `cheap8.py`; `trials/R7-24`, `R7-25`, `R7-26`). The same galaxy, stars and camera; differences in the finished picture, of 255, on the galaxy: mean / worst hundredth.
+
+| | First view | From above | From the side |
+|---|---|---|---|
+| The volume, as now | 253 steps a ray | 244 | 48 (most 656) |
+| Four numbers, the same steps | 0.9 / 8 | | 1.6 / 11 |
+| **Four numbers, steps set by where the sheet lies** | **30 (most 55)**: 1.1 / 9 | **30 (42)**: 0.3 / 1.3 | **19, nine in ten under 109 (178)**: 2.2 / 13 |
+| The same, longer steps | 18 (34): 1.9 / 15 | 17 (25): 0.3 / 2 | 19, under 65 (99): 3.2 / 18; some grain |
+| 30 steps, without the lifted gas | 1.4 / 10 | 0.6 / 3 | 4.8 / 16: keep it there |
+| Longer still | 12: 6.5 / 43, breaks into grain | 10: 1.1 / 9 | |
+
+- *How a step is set*: its length is 0.35 of the height over the sheet (the map of heights says where that is), plus 10 pc, divided by how steeply the ray falls; never over 100 pc near the layer. What lies in a step is taken in
+  closed form (dust and light are bells of known height and depth), not at a point: that is why long steps do.
+- *Each star's dust the same way*: 14 readings a star in the first view, 12 from above, 55 from the side (nine in ten under 98).
+- *So a picture is*, in readings of the four numbers: 19 million for the rays and 60 million for the stars as it opens; 40 and 54 from above; 11 and 244 from the side. At the longer steps 12 and 25, 23 and 21, 8 and 140. The stars' dust is the larger
+  part, and changes slowly as the view turns: it can be worked out for a share of the stars each frame (guess).
+- *Close in* keep two layers apart, the cold threads and the diffuse gas (four numbers more): there they stand at unequal heights. Not tested.
+
+**A draft in 10 seconds** (a proposal, not made): one fine map of 1,536 cells in place of 3,072 (a quarter of the parcels), births from that same map, no lifted gas, half of the stars. It would leave out the finest threads
+(under some 80 pc) and the finest grain. Parcels, blurs, stars and rays are all work that a graphics card does side by side; I cannot time one here.
