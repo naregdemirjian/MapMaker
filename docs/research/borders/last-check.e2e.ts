@@ -12,7 +12,8 @@
 //   three    (step 8) Poland divided by Germany, Austria and Ukraine with the Split tool, one of the three told to take two months
 //            longer; three weeks later Germany takes Denmark
 //   rome     (step 8) Italy takes in three centuries what was Rome's, much of it overseas, France told to take seven years longer
-// The last three play History (west and three also show one moment in the three views), then make the film of "+ Whole history"
+//   own      (step 8, D9028) The attack in the west told in its panel to take six seconds of its own on the screen; Spain a month later, then Portugal
+// The last four play History (west and three also show one moment in the three views), then make the film of "+ Whole history"
 // and export it (24 pictures of it, and how long each change is seen).
 // --flags: the countries filled with their flags (west and three have them anyway; --plain: not).
 //   node --disable-warning=ExperimentalWarning docs/research/borders/last-check.e2e.ts --story=war     (after a build; side by side)
@@ -23,7 +24,7 @@ import { Harness } from '../../../e2e/harness.ts';
 
 process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
 type YMD = [number, number, number];
-const STORIES = ['annexed', 'war', 'back', 'longer', 'split', 'west', 'three', 'rome'], which = process.argv.find((a) => a.startsWith('--story='))?.slice(8) ?? 'annexed';
+const STORIES = ['annexed', 'war', 'back', 'longer', 'split', 'west', 'three', 'rome', 'own'], which = process.argv.find((a) => a.startsWith('--story='))?.slice(8) ?? 'annexed';
 if (!STORIES.includes(which)) throw new Error(`--story= is one of ${STORIES.join(', ')}`);
 const flags = !process.argv.includes('--plain') && (process.argv.includes('--flags') || which === 'west' || which === 'three');
 const h = new Harness(`last-check-${which}${process.argv.includes('--flags') ? '-flags' : ''}`, 4530 + STORIES.indexOf(which));
@@ -416,6 +417,23 @@ try {
     });
     await h.step('Play from the first to the last at the speed offered', () => play('play', [-215, 1, 1], null, 60));
     await h.step('The film of four centuries', () => film('film', [15, 42, 62]));
+  }
+  if (which === 'own') {
+    await h.step('Three events recorded with "+ Annexation", the first told to take six seconds of its own on the screen', async () => {
+      await camera(4, 47.5, 44);
+      await annexed('The attack in the west', [1940, 5, 10], 'Germany', ['Denmark', 'Netherlands', 'Belgium', 'Luxembourg', 'France']);
+      const head = page.getByTestId('group-head-event:presentations-folded');
+      if ((await head.count()) && (await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+      await page.getByTestId('event-screen').selectOption('own');
+      await page.getByTestId('event-screen-seconds').fill('6');
+      await page.getByTestId('event-screen-seconds').press('Enter');
+      await page.waitForTimeout(300);
+      await shot('1-its-own-time');
+      await annexed('Spain gives way', [1940, 6, 10], 'Germany', ['Spain']);
+      await annexed('Portugal too', [1940, 8, 1], 'Germany', ['Portugal']);
+    });
+    await h.step('Play at a month a second', () => play('play', [1940, 4, 20], /^1 month a second/));
+    await h.step('The film', () => film('film', [4, 47.5, 44]));
   }
   await h.finish();
 } catch (e) {

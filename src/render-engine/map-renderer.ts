@@ -4683,6 +4683,8 @@ export class MapRenderer {
     const dates = (a: Instant, b: Instant): number => (!behindIt ? secs(a, b) : segs && Number.isFinite(o.secondsSince(a)) ? secondsAsPlayed(segs, a, b) : o.secondsSince(a) + lateIn(flow!, a) - o.secondsSince(b) - lateIn(flow!, b));
     /** (D9026) Whether a change's length, told by hand, is kept: nothing that follows on cuts it short, and no run gives it its pace. */
     const kept = (a: Assignment): boolean => !!told?.size && told.has(nameOf(a));
+    /** (D9028) Its event's own time on the screen: kept as a told length is, and shared as one (`shareOut`). */
+    const ownTime = (a: Assignment): number | undefined => { const s = own(a); return s && told?.size ? told.get(nameOf(a)) ?? s : s; };
     const key0 = `film|${o.mode}|${o.timing}|${o.seconds}|${o.restyleRecorded ? 1 : 0}|${turn ? 1 : 0}|${o.style}|${o.easing}|${[...eventSeconds].join(',')}|${[...eventLooks.keys()].join(',')}|${o.clockKey ?? ''}${pacing ? `|pace:${o.fast ?? ''}:${o.only ?? ''}${full ? ':full' : ''}` : ''}`;
     // (D9008) A change recorded as moving whose own time is too short to be seen at the film's pace (a month, at eight
     // years a second) is given the film's time for a change: half of its own on top, so that of two that set off together
@@ -4721,7 +4723,7 @@ export class MapRenderer {
       return Number.isFinite(gap) && gap > 0 && (kept(p) ? gap < hp.seconds + 0.02 && !engine.goesAlone(n.effectId) : dates(p.t, n.t) <= FLOWS_ON * hp.seconds);
     };
     /** When the change that follows on from a change sets off, by which it has arrived. Null: none does, or (D9026) its length is kept (and it does not arrive just then all the same). */
-    const nextOf = (a: Assignment): Instant | null => { const next = engine.followerOf(spaceId, layerId, a); return next && kept(a) && !(Math.abs(secs(a.t, next) - (quick(a) ?? 0)) < 0.02) ? null : next; };
+    const nextOf = (a: Assignment): Instant | null => { const next = engine.followerOf(spaceId, layerId, a); return next && kept(a) && !(Math.abs(secs(a.t, next) - (ownTime(a) ?? quick(a) ?? 0)) < 0.02) ? null : next; };
     /** The film's seconds for a change, as a step of a run: until the next step when that comes soon; the last at the pace of the one before. */
     const secondsOf = (a: Assignment, seconds: number): number => {
       if (!pacing || full || kept(a)) return seconds;
@@ -4754,10 +4756,16 @@ export class MapRenderer {
       let got = this.flows.get(key);
       if (!got) {
         const since = o.secondsSince, s = Math.max(1e-3, o.seconds);
-        const rows = o.mode !== 'all' || o.timing !== 'seconds' || o.restyleRecorded ? [] : keptLengths({
-          told: engine.handMoves(layerId).filter((a) => Number.isFinite(since(a.t)) && !own(a) && (!o.only || a.effectId === o.only)), seconds: s, secs,
+        const keepable = o.mode === 'all' && o.timing === 'seconds' && !o.restyleRecorded, inIt = (a: Assignment): boolean => Number.isFinite(since(a.t)) && (!o.only || a.effectId === o.only);
+        // (D9028) The changes of events with a time of their own, where something follows on from them or they go on from another event's step: kept as told lengths are, unless those may be cut short.
+        const besides = (a: Assignment): boolean => { const prev = engine.stepBefore(spaceId, layerId, a); return !!engine.followerOf(spaceId, layerId, a) || (!!prev && prev.eventId !== a.eventId); };
+        const timed = keepable && eventSeconds.size ? engine.changesOf(layerId).filter((a) => !!own(a) && inIt(a) && !engine.neverMoves(a.effectId) && engine.timeKept(spaceId, a) && besides(a)) : [];
+        const hands = keepable ? engine.handMoves(layerId).filter((a) => inIt(a) && !own(a)) : [];
+        const rows = !hands.length && !timed.length ? [] : keptLengths({
+          told: timed.length ? [...hands, ...timed].sort(orderCmp) : hands, seconds: s, secs, own,
           before: (a) => engine.stepBefore(spaceId, layerId, a), after: (a) => engine.stepAfter(spaceId, layerId, a),
         });
+        const owns = new Map(timed.filter((a) => rows.some((row) => row.some((x) => x.name === nameOf(a)))).map((a) => [nameOf(a), a]));
         const flowNow = (): Flow => {
           keeps.clear(); quicks.clear(); paced.clear();
           for (const row of rows) for (const x of row) keeps.set(x.name, x.seconds);
@@ -4771,7 +4779,8 @@ export class MapRenderer {
             if (!first) { first = a.t; origin = sa; }
             const next = engine.followerOf(spaceId, layerId, a), sn = next ? since(next) : NaN;
             if (!Number.isFinite(sn)) continue;
-            // (One told by hand: what follows on sets off when it has come as far as by the dates.)
+            // (One told by hand: what follows on sets off when it has come as far as by the dates. D9028: an event's own time holds nothing up elsewhere; what follows on waits at its border.)
+            if (kept(a) && own(a)) continue;
             if (kept(a)) { const want = wantOf(h.seconds, secs(a.t, a.end), sa - sn); if (want > sa - sn + 1e-3) fast.push({ at: origin - sa, len: sa - sn, want }); continue; }
             const len = Math.min(secondsOf(a, h.seconds), sa - sn);
             if (len < TOO_FAST) fast.push({ at: origin - sa, len: Math.max(0, len) });
@@ -4780,7 +4789,7 @@ export class MapRenderer {
           const g = segs?.[segs.length - 1], was = first && g && o.before ? this.shotStates(engine, spaceId, layerId, START_OF_TIME, NO_STATES, [], { ...o, ...o.before() }, eventSeconds, eventLooks, arr, true) : null, behind = was?.behind ?? 0;
           const from = g && { at: origin - (since(g.t) - (g.stood ?? 0)) - behind, lag: behind };
           return {
-            anchor: first, place: (d) => origin - since(d), kept: keeps,
+            anchor: first, place: (d) => origin - since(d), kept: keeps, ...(owns.size ? { own: owns } : {}),
             lag: first && (fast.length || behind) ? flowLag(fast, s, o.secondsToEnd === undefined ? undefined : origin + o.secondsToEnd, from) : [],
             ...(was?.flow ? { before: was.flow, from: from!.at } : {}),
           };
@@ -4819,7 +4828,7 @@ export class MapRenderer {
     };
     const progressOf = (a: Assignment): number => {
       if (!turn) return shotProgress(a, t, o, own(a));
-      const ownS = own(a);
+      const ownS = ownTime(a);
       if (ownS && ownS > 0) return planned(a, ownS);
       const q = quick(a);
       if (q) return planned(a, q, true);
@@ -4930,7 +4939,7 @@ export class MapRenderer {
     }
     function moving(a: Assignment): { spec: CompiledTransition; seconds: number; end: Instant | null; quick?: true } | null {
       if (o.mode === 'instant') return null;
-      const ownS = own(a), recorded = !!a.transition && compare(a.end, a.t) > 0;
+      const ownS = ownTime(a), recorded = !!a.transition && compare(a.end, a.t) > 0;
       const byShot = (sp: CompiledTransition) => {
         if (ownS && ownS > 0) return { spec: sp, seconds: ownS, end: null };
         if (o.timing === 'event' && compare(a.end, a.t) > 0) {
@@ -4951,6 +4960,7 @@ export class MapRenderer {
     };
     const clock: MoveClock = {
       key: key0,
+      ...(flow?.own ? { own: flow.own } : {}),
       flows,
       specOf: (a) => how(a)?.spec ?? null,
       progressAt: (a, at) => {
@@ -5064,7 +5074,7 @@ export class MapRenderer {
     if (clock === RECORDED_CLOCK && engine.takesFull(spaceId)) clock = { ...clock, key: 'recorded|full', full: { changes: engine.changesOf(layerId), at: () => null, now: 0 } };
     // (D9010) A move that waits behind a longer one (set by hand, or of its own day) goes on when by the record
     // everything has arrived: it is drawn by the same clock then as before.
-    const waiting = engine.handMoves(layerId).length > 0 || engine.recordedOver(layerId).length > 0;
+    const waiting = engine.handMoves(layerId).length > 0 || engine.recordedOver(layerId).length > 0 || !!clock.own?.size;
     // (D7003) A look given to an event or to the project moves changes recorded with a movement too.
     if ((project || eventLooks.size) && (changing.length || waiting)) {
       const plain = states, moved = tr && own ? null : project;

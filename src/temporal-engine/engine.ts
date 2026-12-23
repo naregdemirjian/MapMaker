@@ -1442,6 +1442,9 @@ export class Engine {
     return list;
   }
 
+  /** (D9028) Whether a time told for a change is kept when a later one sets off: not where "a length I set is never cut short" is off, for it or for the map. */
+  timeKept(spaceId: string, a: Assignment): boolean { this.ensure(); return !!a.transition?.byHand || (!this.cutEnds.has(a.effectId) && keepsLength(undefined, this.movesOf(spaceId).keepLengths)); }
+
   private twins = new Map<string, Assignment[]>();
   private twinsFor = -1;
   /**

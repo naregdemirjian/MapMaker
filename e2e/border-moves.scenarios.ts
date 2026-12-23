@@ -282,6 +282,12 @@ export function named(): Scenario[] {
   told({ name: 'Five steps, each told to arrive as the next sets off', start: ROW, changes: [0, 1, 2, 3, 4].map((k) => ({ at: 60 * k, owner: 'W', land: [R(2 + 1.6 * k, 0, 3.6 + 1.6 * k, 5)], tr: by(60) })) });
   told({ name: 'Real outlines: France told a year, Germany a month later', start: [{ owner: 'E', land: [REAL.Germany] }, { owner: 'M', land: [REAL.France] }, { owner: 'W', land: [REAL.Spain] }], changes: [{ at: 0, owner: 'W', land: [REAL.France], tr: by(365) }, { at: 30, owner: 'W', land: [REAL.Germany] }] });
   told({ name: 'The last change of all told two years, quick steps before it', start: ROW, changes: [{ at: 0, owner: 'W', land: [strip(1)] }, { at: 20, owner: 'W', land: [strip(2)] }, { at: 40, owner: 'W', land: [strip(3, 4)], tr: by(730) }] });
+  // ---- an event with a time of its own on the screen, among the steps of other events (step 8; D9028): shown for that time, as a told length is.
+  const timed = (x: Omit<Scenario, 'kind' | 'step7' | 'plays'>) => seven({ ...x, plays: [film(FAST, after(x, FAST)), { ...film(YEARLY, after(x, YEARLY)), play: true as const }] });
+  timed({ name: 'An event\'s own four seconds, after a step the year before, with steps a month and a year after', start: ROW, events: [{ start: 365, end: null, seconds: 4 }], changes: [{ at: 0, owner: 'W', land: [strip(1)] }, { at: 365, owner: 'W', land: [strip(2)], ev: 0 }, { at: 395, owner: 'W', land: [strip(3)] }, { at: 760, owner: 'W', land: [strip(4)] }] });
+  timed({ name: 'Two events with times of their own a month apart, a plain step after them', start: ROW, events: [{ start: 0, end: null, seconds: 2 }, { start: 30, end: null, seconds: 3 }], changes: [{ at: 0, owner: 'W', land: [strip(1)], ev: 0 }, { at: 30, owner: 'W', land: [strip(2)], ev: 1 }, { at: 60, owner: 'W', land: [strip(3)] }] });
+  timed({ name: 'Another country cuts into an event\'s own five seconds', start: ROW, events: [{ start: 0, end: null, seconds: 5 }], changes: [{ at: 0, owner: 'W', land: [strip(1, 3)], ev: 0 }, { at: 45, owner: 'E', land: [R(7, 0, 10, 5)] }] });
+  timed({ name: 'Real outlines: France in an event\'s own five seconds, Germany a month later', start: [{ owner: 'E', land: [REAL.Germany] }, { owner: 'M', land: [REAL.France] }, { owner: 'W', land: [REAL.Spain] }], events: [{ start: 0, end: null, seconds: 5 }], changes: [{ at: 0, owner: 'W', land: [REAL.France], ev: 0 }, { at: 30, owner: 'W', land: [REAL.Germany] }] });
   return s;
 }
 

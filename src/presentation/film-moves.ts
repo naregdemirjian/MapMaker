@@ -50,7 +50,8 @@ function spread(shot: ShotSettings, dates: number, s: Standing): ShotSettings {
 function lookedFor(world: World, tr: ShotTransitions): number {
   let own = 0;
   for (const e of world.all('event')) if (e.presentation?.includes('"screen"')) own = Math.max(own, eventScreenSeconds(e.presentation) ?? 0);
-  return Math.min(120, Math.max(8, 2 * tr.seconds + 4, own + 2) * (tr.full ? 2 : 1));
+  // (D9028: what follows on from an event's own time waits for it, and arrives after it.)
+  return Math.min(120, Math.max(8, 2 * tr.seconds + 4, own && own + 2 * tr.seconds + 2) * (tr.full ? 2 : 1));
 }
 /** Two looks are this far apart (seconds): every move of a film lasts longer. */
 const LOOKS_APART = 0.25;
