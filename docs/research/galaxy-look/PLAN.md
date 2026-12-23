@@ -45,7 +45,7 @@ Everything follows from the design and its lot. Large things are worked out on t
 | Picture | Cells | Four numbers |
 |---|---|---|
 | gas | 3,072² | dust's column; height of the sheet's middle (the warp in it); its depth; the glow's column |
-| second | 3,072² | only if the last test asks for it (`LOG.md` 13): a second sheet, or the glow's own height and depth |
+| clouds | 768² | one number: how wide the pink cloud is there (`flat8.widths`); from it and a key each glowing cell has its own height |
 | light | 1,536² | old disc; bar and bulge; their depth; stars of middle age |
 | haze | 1,536² | young light not drawn as stars, and light thrown about (anew for each nearness); thin hydrogen; two free (changed in step 1: thin hydrogen had no place but in "second") |
 | tint | 1,536² | red, green, blue: a picture of its own, held only where a galaxy is painted |
@@ -53,7 +53,8 @@ Everything follows from the design and its lot. Large things are worked out on t
 
 And the clusters' list as a picture (20 MB), and some twenty plain numbers. Some 310 MB on the card by arithmetic, without a second look at the smallest sizes that would do; the computer test already asks a card for 704.
 **Close in**: the same pictures for the piece in view, 2,048², with 14, 16 or 19 sizes of flow (8, 2, 0.6 pc a pixel). Larger sizes stay as they
-were, so nothing seen before changes.
+were, so nothing seen before changes. **Nearer than some 25 pc a pixel (*guess*) the dust needs two sheets** (measured, `kit5/close8.py`, `trials/R7-28`): the cold
+threads as above, and the diffuse gas in a picture of its own (column, height, depth; 512²); with one sheet threads blur and thin bridges are lost.
 
 ## 3. How it is photographed
 
@@ -62,8 +63,12 @@ were, so nothing seen before changes.
 2. **Stars**, each dimmed and reddened by the dust before it (`cheap8.project`: 12 to 55 readings). Drawn as crisp points, never dots of
    changing size. **A star stays in its place**: every sample of the running mean may draw its own share of the stars, the same share every
    time; a moving view draws the brightest share, its light made up from the haze.
-3. **Glow**, thin and dense (`cam8`: rose to salmon), the sky behind (`sky8`: stars before it, far galaxies), fixed on the sphere.
-4. **Developing** (`tone9.develop`): the camera sets itself by the arms' light; the bright middle held back broadly, its detail left alone.
+3. **The pink clouds as soft points**, not in the ray (`flat8.py`, `trials/R7-27`): each glowing cell four times, at heights by key, as tall as its cloud is wide, dimmed by
+   the dust before it as a star is; 1.4 million in a whole view. Clusters under 8 million years rise with their cloud. Thin hydrogen stays in the ray. *Close in* (8 pc a
+   pixel) fine upright fibres are left: try weaker small folds first (`gl_p` 1 or more); if two tries do not cure them, let the ray's smooth glow come in there.
+   The sky behind (`sky8`: stars before it, far galaxies) is fixed on the sphere.
+4. **Developing** (`tone9.develop`): the camera sets itself by the arms' light; the bright middle held back broadly, its detail left alone. **Last, the colour (not the light) softened
+   by about two pixels**: every picture judged was a JPEG, which does so; a screen would show orange and blue dust between the clouds that no judge ever saw.
 5. **The lens**: `makeSpaceView` takes the distance as a parameter: 15 radii for galaxy maps, 3 for star maps and solar systems as now. Everything
    drawn over the galaxy uses the same. A render kept in a project notes its lens (no note: 3), and the marks over it use that one. A flight
    (`galaxy-film.ts`, "through") keeps a lens of its own.
@@ -131,7 +136,8 @@ Every step ends with pictures at the map's true size (1,916 × 1,118) beside the
 
 ## 7. What the look still lacks, for step 5 (worst first)
 
-1. Pink: clouds too alike in size and strength; aslant they stood as curtains (last order of round 7).
+1. Pink: clouds too alike in size and strength. The law to change is known (`LOG.md` 12, 1b; `kit5/pinklaw.py`): a cloud's light by its cluster's mass itself, not its 1.84th power
+   (`pk_steep` 0.16), and the richest groups of clusters far richer (`cx_most` 15,000). On numbers it gives the Milky Way's published shares; no picture was made of it.
 2. Dust lanes that the eye can follow like lines; short wavy threads close in.
 3. A bright point in the middle of two-armed and ragged galaxies. 4. Stars too even: no loose groups, no gaps.
 5. One hand in all: the lot must also choose the sky, the warmth, the pink's strength, the depth of the developing.
@@ -139,7 +145,7 @@ Every step ends with pictures at the map's true size (1,916 × 1,118) beside the
 
 ## 8. Measured, and guessed
 
-- **Measured**: the dust in the browser (`kit5/card/README.md`); four numbers for the volume, 30 steps for 250 (`LOG.md` 13); what judges say (`BLIND.md`).
+- **Measured**: the dust in the browser (`kit5/card/README.md`); four numbers for the volume, 30 steps for 250, two sheets close in (`LOG.md` 13); what judges say (`BLIND.md`).
 - **Guessed**: every time on a real graphics card; memory; the draft's speed; that births may come from the fine gas itself (the study made a first flow only for them);
   that the smaller foundation (1,024) shows no difference; that half of the stars do in a moving view.
 - **Risks**: the look may stay a little short of a photograph for a trained eye; Direct3D may be slow to prepare the programs; weak cards may need 5 to 15 s for a
@@ -148,7 +154,8 @@ Every step ends with pictures at the map's true size (1,916 × 1,118) beside the
 ## 9. For the builder
 
 - One unit of the kit is a kiloparsec (3,261.56 light-years); its map reaches 20 from the middle; the app's Milky Way has a radius of 60,000 light-years (its size of
-  50,000 times 1.2). The kit's angles, handedness and first view are the app's.
+  50,000 times 1.2). The kit's angles, handedness and first view are the app's. What has a true size or brightness of its own (clusters, clouds, sheets, stars) is reckoned
+  with `unit` 0.833 for the Milky Way: that is what was judged, keep it.
 - The kit's numbers: `make7.F7`, `make8.F9`, `cam8.F8`, `CAM8`, `light8.L8`, `tone9.py`, over them the galaxy's own (`kinds8.settings`). They are kept as they are: this is a port,
   not a new trial. A number changed for the app's sake is written down.
 - `hsh` and `pnd` are whole-number exact in WebGL2; `flow7`'s size tables, turnings and offsets come from numpy's lots: export them for the comparison, make our own by `hsh` in the app.

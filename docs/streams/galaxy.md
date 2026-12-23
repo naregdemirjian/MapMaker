@@ -155,10 +155,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   four other kinds, are photographs in kind, in one family with the reference, and far from today's app. **Not claimed: that they pass for photographs.** Among real ones
   fresh judges still name all five (85 to 95 % sure), and the parent session's own eye finds the same three things: pink too alike, dust lanes one can follow, one hand in all.
   *Why no round 8 in the kit*: a try there costs five minutes and a half-hour of judging; in the app it will cost seconds, and the app is the judge that counts.
-  One last small order was given on 23 December (pink clouds aslant; whether close in needs four or eight numbers a cell).
+  *The last small order came back the same day*: aslant the pink clouds are round and ragged now, no smears (`trials/R7-27`; close in, fine upright fibres are left); close in the app needs
+  two sheets of gas, and with them equals the study's picture (`trials/R7-28`). Both are in the plan. **Round 7 is closed; the study ends here.**
 - 23 December 2026: **the building plan is written (D3008)**: `docs/research/galaxy-look/PLAN.md`, whole and new. Eight steps, one sub-session each; the Milky Way first, whole; then the
   studio's galaxies with every dial; then kept galaxies, shown to the user first. Its base was tested: **the app's own graphics make the study's dust, cells alike 0.9993, in 6 s with no
-  graphics card** (`kit5/card/`). **Next**: step 1 (the making), then step 2 (the photograph); they share no files. Nothing waits for the user.
+  graphics card** (`kit5/card/`). **Under way**: step 1 (the making) and step 2 (the photograph), a sub-session each; they share no files. Nothing waits for the user.
 
 ## What the user asked for
 
