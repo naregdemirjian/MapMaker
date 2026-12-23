@@ -464,6 +464,7 @@ export function noteWords(s: AppStore, n: Seen): string {
     case 'waits long': return `Waits behind ${by}, still on its way: each place goes on when that one has arrived there, so this one arrives later.`;
     case 'held': return 'Goes on its own date: the move beside it takes longer, so it does not wait for that one.';
     case 'over': return `${by} is drawn over it where that front has passed; this one goes on beneath to its own end, as you set it.`;
+    case 'until over': return `Sets off when ${by} has arrived: an event with a time of its own on the screen is shown whole, and what follows on from it waits.`;
     case 'again': return `Its land is being taken by the same owner already (${by}): nothing starts again.`;
     case 'overrules': return `Wins over ${by}, recorded for the same moment.`;
     case 'once': return 'In this film it moves as it was recorded, once.';
@@ -530,7 +531,7 @@ function speaksFor(s: AppStore, id: string, n: Seen, picture: readonly Seen[], f
 /** (D9017) Whether the way out of waiting is to be offered for a change: it waits behind a longer move (in the picture shown, or by the record), or it was told not to. */
 export function waitsBehind(s: AppStore, id: string, picture: readonly Seen[]): boolean {
   if (s.engine?.goesAlone(id)) return true;
-  return picture.some((n) => n.effectId === id && n.note === 'waits long') || heldNotes(s).some((h) => h.others.includes(id) && sameGainer(s, h.effectId, id));
+  return picture.some((n) => n.effectId === id && (n.note === 'waits long' || n.note === 'until over')) || heldNotes(s).some((h) => h.others.includes(id) && sameGainer(s, h.effectId, id));
 }
 const sameGainer = (s: AppStore, a: string, b: string): boolean => { const g = new Set(s.engine!.landsOf(a).map((l) => l.value ?? '')); return s.engine!.landsOf(b).some((l) => l.value !== null && g.has(l.value)); };
 

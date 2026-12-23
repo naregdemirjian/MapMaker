@@ -316,7 +316,9 @@ export function inFlow(fast: 'flow' | 'dates' | undefined | null): boolean {
 // ---- (D9022) History played at one speed and then at another, or stopped for a moment and played on
 
 /** A stretch of playing at one speed: from this date on, so many years of story a second. `stood`: for so many seconds the clock ran on there first while the date stood (Play had been stopped; what was under way went on). */
-export interface PlayStretch { t: Instant; rate: number; stood?: number }
+export interface PlayStretch { t: Instant; rate: number; stood?: number; /** (D9030) How far everything had come in the last picture before it, by layer. */ seen?: ReadonlyMap<string, Seen> }
+/** (D9030) How far a layer's moves had come in a picture whose borders showed the date `at`, by their names: as drawn (`p`, 0 to 1) and by their own count, with their land. What had set off by then and is not among them had arrived. */
+export interface Seen { at: Instant; moves: ReadonlyMap<string, { p: number; count: number; faces: readonly number[] }> }
 
 const YEAR_MS = 365.2425 * 86_400_000;
 const msASecond = (g: PlayStretch): number => Math.max(1e-9, g.rate) * YEAR_MS;
@@ -367,6 +369,11 @@ export function secondsAsPlayed(segs: readonly PlayStretch[], a: Instant, b: Ins
   const { shows, setsOff } = onScreen(segs, late), i = setsOff(a);
   return shows(i, b) - shows(i, a);
 }
+
+/** (D9030) When a date is shown in a playing (seconds of the screen since it began), as planned in the stretch in which it is; and which that is. */
+export function shownIn(segs: readonly PlayStretch[], t: Instant, late?: Late): { at: number; stretch: number } { const { shows, setsOff } = onScreen(segs, late), stretch = setsOff(t); return { at: shows(stretch, t), stretch }; }
+/** (D9030) Seconds of the screen from a date being shown to another date (`extra`: so many seconds later, the date standing). */
+export function sinceShown(segs: readonly PlayStretch[], t: Instant, at: Instant, extra = 0, late?: Late): number { return onScreen(segs, late).shows(segs.length - 1, at) + extra - shownIn(segs, t, late).at; }
 
 /** (D9026) What else `playedThrough` may be told. */
 export interface PlayedMore {

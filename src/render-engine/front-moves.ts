@@ -25,7 +25,7 @@ import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { type Engine, type Assignment, type CompiledTransition, orderCmp } from '../temporal-engine/engine.ts';
 import { type Instant, compare, add, addMs } from '../core-time/index.ts';
 import { E7, type Vec3 } from '../geo-kernel/vec.ts';
-import { inTurn, easeSetOff, easeArrive, uneaseSetOff, uneaseArrive } from '../domain/border-moves.ts';
+import { inTurn, easeSetOff, easeArrive, uneaseSetOff, uneaseArrive, type Seen } from '../domain/border-moves.ts';
 import { betweenAt, levelAt, latestAt, comesAt, insideAt, stretchFor, LATEST_WAIT, type FrontField, type FrontSource, type Rings } from './front-field.ts';
 import { bowed, between, dirOf, lonLatOf } from './front-source.ts';
 
@@ -51,8 +51,14 @@ export interface MoveClock {
   full?: FullClock;
   /** (D9026) Where a change sets off on the clock (seconds from a fixed point of it) and how long it takes by itself, in a film where a length told by hand is kept past the setting off of what follows on; null: it goes by history's own dates. */
   at?(a: Assignment): { from: number; len: number } | null;
-  /** (D9028) The changes whose event takes a time of its own on the screen, kept as a length told by hand is (`nameOf` in front-flow.ts). */
+  /** (D9028) The changes whose event takes a time of its own on the screen, kept as a length told by hand is (`nameOf` in front-flow.ts); (D9030) with those that wait for such a one. */
   own?: ReadonlyMap<string, Assignment>;
+  /** (D9030) The date that is shown as a change really sets off that waits for an event's own time on the screen to be over; null: its own. */
+  setsOff?(a: Assignment): Instant | null;
+  /** (D9030) In a playing whose speed was changed, or that was stopped and went on: how far everything had come then (front-layers.ts `drawnAt`). */
+  seen?: Seen;
+  /** (D9030) For how many seconds more such a change waits in the picture being drawn, and for which other (`nameOf`); null: it does not. */
+  waitLeft?(a: Assignment): { left: number; by: string } | null;
 }
 /** Whether a change's length is kept, whatever sets off meanwhile: told by hand in the record, or (D9028) as its event's time on the screen. */
 export const lengthKept = (clock: MoveClock, a: Assignment): boolean => !!a.transition?.byHand || !!clock.own?.has(`${a.effectId}|${a.value ?? ''}`);
@@ -401,14 +407,14 @@ export function partsOf(env: MoveEnv, a: Assignment): readonly Move[] {
  * holds for certain then (0: it has a border with such land). The nearer one goes first, whichever was recorded first.
  */
 export function ranksOf(env: MoveEnv, a: Assignment): Map<string, number> {
-  const { moves, clock } = env, { engine, spaceId, layerId } = moves, t = a.t;
+  const { moves, clock } = env, { engine, spaceId, layerId } = moves, t = a.t, shown = clock.setsOff?.(a) ?? t;
   const own = new Map<number, Move>();
   /** (Whether a change is on its way on a parcel at that moment.) */
   const moving = (an: Assignment, f: number): boolean => {
     const sp = clock.specOf(an);
     if (!sp || valueKey(engine.latest(spaceId, layerId, f, t, an)?.value ?? null) === valueKey(an.value)) return false;
     const m = moves.moveAt(an, f, sp.style === 'border' && inTurn(sp.inTurn));
-    return !!m && clock.progressAt(an, t) / (env.heldOf?.(m.id) ?? 1) < 1;
+    return !!m && clock.progressAt(an, shown) / (env.heldOf?.(m.id) ?? 1) < 1;
   };
   const all = engine.recordedWith(layerId, a);
   for (const x of all.length ? all : [a]) if (clock.specOf(x)) for (const m of partsOf(env, x)) for (const f of m.faces) if (!own.has(f)) own.set(f, m);
@@ -451,7 +457,8 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
   if (!rings.length) return null;
   // (The earliest of them in the record's order: the one whose word on what lies before it counts.)
   const a = party.map((m) => m.a).reduce((x, y) => (orderCmp(y, x) < 0 ? y : x));
-  const owner = a.value, t0 = a.t;
+  // (`shown`, D9030: the date shown as it sets off: a later one where it waited for an event's own time to be over. What has arrived by then is held.)
+  const owner = a.value, t0 = a.t, shown = clock.setsOff?.(a) ?? t0;
   const kind = spec.style === 'advance' ? 'advance' : spec.style === 'dissolve' ? 'scatter' : 'border';
   if (kind === 'scatter') return { rings, ways: function* () { yield { source: { kind: 'scatter' } }; } };
   if (kind === 'advance') {
@@ -465,7 +472,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
   const leanOf = (an: Assignment, face: number): Lean | null => {
     const sp = clock.specOf(an);
     if (!sp) return null;
-    const own = clock.progressAt(an, t0);
+    const own = clock.progressAt(an, shown);
     // (A move that waits long for another's front is under way past its own time: D9004.)
     if (!(own < 1) && !env.heldOf) return null;
     const m = moves.moveAt(an, face, sp.style === 'border' && inTurn(sp.inTurn));
@@ -542,6 +549,8 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
       let ranks: Map<string, number> | undefined;
       const goesFirst = (l: Lean): boolean => {
         if (compare(l.a.t, t0) !== 0 || !env.heldOf) return orderCmp(l.a, a) < 0;
+        const first = clock.setsOff ? compare(clock.setsOff(l.a) ?? t0, shown) : 0;
+        if (first) return first < 0;
         ranks ??= ranksOf(env, a);
         const there = ranks.get(l.move.id) ?? Infinity, here = Math.min(...party.map((m) => ranks!.get(m.id) ?? Infinity));
         return there === here ? orderCmp(l.a, a) < 0 : there < here;
@@ -673,7 +682,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
         }
       }
       // 3. No border with its owner's land: from the stretch of its coast nearest to that land.
-      const land = moves.heldBy(owner, t0, clock.key, (an, f) => !!leanOf(an, f));
+      const land = moves.heldBy(owner, t0, shown === t0 ? clock.key : `${clock.key}|${shown.day}.${shown.ms}`, (an, f) => !!leanOf(an, f));
       const holds = land.sure.some((f) => !inMove.has(f));
       let theirs = (holds ? land.sure : land.taking).filter((f) => !inMove.has(f));
       // (D9023) What it is given at this very moment is no land to come from.

@@ -22,8 +22,8 @@ import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { betweenAt, buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, stretchFor, type FrontField, type Rings } from './front-field.ts';
 import { frontSourceOf } from './front-source.ts';
 import { Moves, partyOf, movesFront, mayTakeLonger, sooner, whenFound, type FullClock, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
-import { Layers, layered, underOf, type LayerNote } from './front-layers.ts';
-import { keptLengths, shareOut, inOrder, nameOf, lateIn, isBehind, wantOf, type Flow, type Told, type Least } from './front-flow.ts';
+import { Layers, layered, underOf, drawnAt, seenIn, type LayerNote } from './front-layers.ts';
+import { keptLengths, shareOut, inOrder, waitsOn, nameOf, lateIn, isBehind, wantOf, type Flow, type Told, type Least, type Wait, type Waiting } from './front-flow.ts';
 import { MovingNames, type NamesNow } from './front-names.ts';
 import { Outlines, type Stretch, carriedOn, changesRound, inPlaceOf, paintLand, placeNow, stretchOf } from './front-looks.ts';
 import { terrainSlowness } from './front-terrain.ts';
@@ -50,7 +50,7 @@ import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '..
 import { campaignArrow, smoothLine, lineLength, arrowBodyLength, marksAlong, cutLineBetween, mixColor } from './routes.ts';
 import { shotProgress, eventScreenSeconds } from '../presentation/sequence.ts';
 import { eventChangeLook, projectChangeLook, withProjectLook, fullLook, movedAs, type ChangeLook } from '../presentation/change-look.ts';
-import { inTurn, filmProgress, filmLength, pacedEase, easeSetOff, easeArrive, lastStepSeconds, flowLag, lagAt, inFlow, secondsAsPlayed, playedTo, playedThrough, neverStopped, FLOWS_ON, TOO_FAST, type FastMove, type Late, type PlayStretch } from '../domain/border-moves.ts';
+import { inTurn, filmProgress, filmLength, pacedEase, easeSetOff, easeArrive, lastStepSeconds, flowLag, lagAt, inFlow, secondsAsPlayed, playedTo, playedThrough, shownIn, sinceShown, neverStopped, FLOWS_ON, TOO_FAST, type FastMove, type Late, type PlayStretch, type Seen } from '../domain/border-moves.ts';
 import { iconById, iconOfStyle, unitOfStyle, drawIcon, type CharacterIcon, type RouteStyle } from './icons.ts';
 import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageKind, type TerrainSea, type TerrainOverride, type TerrainNest } from './terrain-gl.ts';
 import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
@@ -883,7 +883,7 @@ export class MapRenderer {
    * a moving border finds its change. (D9014) `until`: when it arrives, for one that goes by history's own dates; `left`:
    * for any other the seconds until then on the picture's clock. `inTurn`: new work.
    */
-  lastMoves: Array<{ layerId: string; effectId: string; progress: number; line: Path2D | null; until: Instant | null; left: number; inTurn: boolean }> = [];
+  lastMoves: Array<{ layerId: string; effectId: string; progress: number; line: Path2D | null; until: Instant | null; left: number; inTurn: boolean; /** (D9030) By its event's own time on the screen, or waiting for one that goes by it. */ own?: true }> = [];
   /** (D9018) The layers of the last picture on which land was on its way, or which run behind the date `t` (a flow, D9006: drawn as of `tl`), as they were drawn. */
   private onTheWay = new Map<string, { spaceId: string; revision: number; engine: number; t: Instant; tl: Instant; view: View; arr: Arrangement; states: Map<number, FaceState>; snap: LayerSnap; groups: Map<string, TransitionGroup> }>();
   /**
@@ -2911,6 +2911,7 @@ export class MapRenderer {
     this.lastFronts = [];
     this.lastMoveNotes = [];
     this.lastMoves = [];
+    this.lastSeen.clear();
     this.onTheWay.clear();
     this.lastBehind = 0;
     const drawnLooks: Record<string, string[]> = {};
@@ -2937,7 +2938,8 @@ export class MapRenderer {
       const held = this.layersKept.get(`${engine.revision}|${arr.revision}|${spaceId}|${layerId}|${clock.key}`);
       for (const g of tg.groups.values()) {
         const k = (g.move !== undefined && held?.heldOf(g.move)) || 1, until = clock.whenAt?.(g.a, k) ?? null;
-        this.lastMoves.push({ layerId, effectId: g.a.effectId, progress: g.progress, line: g.line ?? g.disc ?? null, until, left: until ? 0 : (1 - (g.raw ?? g.progress)) * k * clock.lengthOf(g.a) + this.lastBehind, inTurn: g.move !== undefined });
+        const goes = clock.seen ? drawnAt(clock.seen, g.a, g.move ?? g.a.effectId, clock.now?.(g.a) ?? clock.progressAt(g.a, tl), k).left : (1 - (g.raw ?? g.progress)) * k;
+        this.lastMoves.push({ layerId, effectId: g.a.effectId, progress: g.progress, line: g.line ?? g.disc ?? null, until, left: until ? 0 : goes * clock.lengthOf(g.a) + (clock.waitLeft?.(g.a)?.left ?? 0) + this.lastBehind, inTurn: g.move !== undefined, ...(clock.own?.has(nameOf(g.a)) ? { own: true as const } : {}) });
       }
       if (tg.groups.size || compare(tl, t) !== 0) this.onTheWay.set(layerId, { spaceId, revision: arr.revision, engine: engine.revision, t, tl, view, arr, states, snap, groups: tg.groups });
       const ll = layerLookOf(ls.look);
@@ -4713,6 +4715,17 @@ export class MapRenderer {
     const flow = pacing && !full ? o.shown?.flow : undefined, behindIt = !!flow && isBehind(flow), keeps = new Map<string, number>(), told = probe ? keeps : flow?.kept;
     const lateBy = (flow: Flow, by: readonly PlayStretch[] | null): Late | undefined => (isBehind(flow) ? (i, d) => { let f = flow; for (let k = (by?.length ?? 1) - 1; k > i && f.before; k--) f = f.before; return lateIn(f, d); } : undefined);
     const late = flow && lateBy(flow, played), latePlan = plan === played ? late : flow && lateBy(o.shown!.plan, plan);
+    /**
+     * (D9030) A change that waits until an event's own time on the screen is over where it goes: for how long after its date
+     * is shown, and how long it then takes. `planned`: as if Play had never been stopped. (A pause may have given it the time.)
+     */
+    let waits = flow?.waits;
+    const waitOf = (a: Assignment, planned = false): Wait | undefined => {
+      const plans = probe ? waits : o.shown?.plan.waits;
+      if (!waits?.size && !plans?.size) return undefined;
+      const name = nameOf(a), w = plans?.get(name);
+      return planned ? w : waits?.get(name) ?? (w && { ...w, wait: 0 });
+    };
     const secs = (a: Instant, b: Instant): number => { const sa = o.secondsSince(a); return segs && Number.isFinite(sa) ? secondsAsPlayed(segs, a, b, late) : sa - o.secondsSince(b); };
     const dates = (a: Instant, b: Instant): number => (!behindIt ? secs(a, b) : segs && Number.isFinite(o.secondsSince(a)) ? secondsAsPlayed(segs, a, b) : o.secondsSince(a) + lateIn(flow!, a) - o.secondsSince(b) - lateIn(flow!, b));
     /** (D9026) Whether a change's length, told by hand, is kept: nothing that follows on cuts it short, and no run gives it its pace. */
@@ -4727,6 +4740,8 @@ export class MapRenderer {
     const quicks = new Map<string, number | null>(), overs = new Map<string, boolean>();
     const overBefore = (a: Assignment): boolean => { let v = overs.get(a.effectId); if (v === undefined) overs.set(a.effectId, (v = o.secondsSince(a.t) === Infinity)); return v; };
     const quick = (a: Assignment): number | null => {
+      const w = waitOf(a);
+      if (w) return a.transition && compare(a.end, a.t) > 0 ? w.seconds : null;
       if (!pacing || o.mode !== 'all' || o.timing !== 'seconds' || o.restyleRecorded || !a.transition || compare(a.end, a.t) <= 0 || (o.only && a.effectId !== o.only)) return null;
       const k = `${a.effectId}|${a.value ?? ''}`;
       let q = quicks.get(k);
@@ -4750,14 +4765,17 @@ export class MapRenderer {
     const flows = (p: Assignment, n: Assignment): boolean => {
       const hp = how(p), hn = how(n);
       if (!hp || !hn) return false;
+      // (D9030: one that waits for an event's own time goes straight on from that one alone.)
+      const w = waitOf(p), wn = waitOf(n);
+      if (wn && wn.by !== nameOf(p)) return false;
       if (hp.end) return compare(hp.end, n.t) === 0;
       // (Each its full time by the film's seconds: the next one waits, none runs on into it. By history's own dates one may, as on the map.)
       if (!pacing || full) return false;
-      const gap = secs(p.t, n.t);
-      return Number.isFinite(gap) && gap > 0 && (kept(p) ? gap < hp.seconds + 0.02 && !engine.goesAlone(n.effectId) : dates(p.t, n.t) <= FLOWS_ON * hp.seconds);
+      const gap = secs(p.t, n.t) - (w?.wait ?? 0);
+      return Number.isFinite(gap) && (gap > 0 || !!w) && (kept(p) ? gap < hp.seconds + 0.02 && !engine.goesAlone(n.effectId) : dates(p.t, n.t) <= FLOWS_ON * hp.seconds);
     };
     /** When the change that follows on from a change sets off, by which it has arrived. Null: none does, or (D9026) its length is kept (and it does not arrive just then all the same). */
-    const nextOf = (a: Assignment): Instant | null => { const next = engine.followerOf(spaceId, layerId, a); return next && kept(a) && !(Math.abs(secs(a.t, next) - (ownTime(a) ?? quick(a) ?? 0)) < 0.02) ? null : next; };
+    const nextOf = (a: Assignment): Instant | null => { if (waitOf(a)) return null; const next = engine.followerOf(spaceId, layerId, a); return next && kept(a) && !(Math.abs(secs(a.t, next) - (ownTime(a) ?? quick(a) ?? 0)) < 0.02) ? null : next; };
     /** The film's seconds for a change, as a step of a run: until the next step when that comes soon; the last at the pace of the one before. */
     const secondsOf = (a: Assignment, seconds: number): number => {
       if (!pacing || full || kept(a)) return seconds;
@@ -4795,7 +4813,7 @@ export class MapRenderer {
         const besides = (a: Assignment): boolean => { const prev = engine.stepBefore(spaceId, layerId, a); return !!engine.followerOf(spaceId, layerId, a) || (!!prev && prev.eventId !== a.eventId); };
         const timed = keepable && eventSeconds.size ? engine.changesOf(layerId).filter((a) => !!own(a) && inIt(a) && !engine.neverMoves(a.effectId) && engine.timeKept(spaceId, a) && besides(a)) : [];
         const hands = keepable ? engine.handMoves(layerId).filter((a) => inIt(a) && !own(a)) : [];
-        const asked = timed.length ? [...hands, ...timed].sort(orderCmp) : hands, moves = arr && hands.length ? this.movesFor(arr, engine, spaceId, layerId) : null;
+        const asked = timed.length ? [...hands, ...timed].sort(orderCmp) : hands, moves = arr && asked.length ? this.movesFor(arr, engine, spaceId, layerId) : null;
         // (D9030) What a change takes with nothing told, by the flow found so far: one told longer is never there sooner, nor before those that set off with it.
         const shown = (a: Instant, b: Instant): number => secs(a, b) + (got ? lateIn(got, b) - lateIn(got, a) : 0);
         const untold = (a: Assignment, seconds: number): number => {
@@ -4824,7 +4842,7 @@ export class MapRenderer {
             const p = its.has(n) ? null : engine.latest(spaceId, layerId, n, a.t);
             if (!p || (p.value ?? '') !== (a.value ?? '') || compare(p.t, a.t) === 0 || seen.has(nameOf(p))) continue;
             seen.add(nameOf(p));
-            const h = Number.isFinite(p.t.day) ? how(p) : null, left = !h ? 0 : (h.end ? shown(p.t, h.end) : after(p, kept(p) ? h.seconds : untold(p, h.seconds))) - shown(p.t, a.t);
+            const h = Number.isFinite(p.t.day) ? how(p) : null, left = !h ? 0 : (h.end ? shown(p.t, h.end) : (waitOf(p)?.wait ?? 0) + after(p, kept(p) ? h.seconds : untold(p, h.seconds))) - shown(p.t, a.t);
             if (!(left > 0.02)) return takes;
             // (One that never arrives in this film is waited for as long as the change takes by itself.)
             wait = Math.max(wait, Number.isFinite(left) ? left : takes);
@@ -4848,15 +4866,35 @@ export class MapRenderer {
           const its = alone(a), beside = engine.recordedWith(layerId, a).map((b) => (b === a ? 0 : alone(b)?.takes ?? 0));
           return its && { alone: its.takes, step: its.step, beside: Math.max(0, ...beside), longer: secs(engine.untoldEnd(spaceId, layerId, a), a.end), with: `${a.t.day}.${a.t.ms}|${a.value ?? ''}` };
         };
+        const apart = new Set<string>();
         const kepts = (): Told[][] => (there.clear(), !asked.length ? [] : keptLengths({
           told: asked, seconds: s, secs, own, least,
           before: (a) => engine.stepBefore(spaceId, layerId, a), after: (a) => engine.stepAfter(spaceId, layerId, a),
-        }));
-        let rows = kepts();
-        const owns = new Map(timed.filter((a) => rows.some((row) => row.some((x) => x.name === nameOf(a)))).map((a) => [nameOf(a), a]));
-        const flowNow = (): Flow => {
-          keeps.clear(); quicks.clear(); paced.clear();
+        }, apart));
+        // (D9022) After a change of speed or a pause the flow goes on from as far behind as it was; (D9030) what had set off by then, or had begun to wait, keeps the length and the wait planned for it.
+        const was = segs && o.before ? this.shotStates(engine, spaceId, layerId, START_OF_TIME, NO_STATES, [], { ...o, ...o.before() }, eventSeconds, eventLooks, arr, true) : null;
+        const lateNow = () => (segs && got ? lateBy(got, segs) : undefined), then = (t: Instant): Flow | undefined => (was?.flow && shownIn(segs!, t, lateNow()).stretch < segs!.length - 1 ? was.flow : undefined);
+        const byName = new Map(engine.changesOf(layerId).map((a) => [nameOf(a), a] as const)), owns = new Map<string, Assignment>();
+        const lengthsNow = (): Told[][] => {
+          const its = kepts();
+          if (!was?.flow) return its;
+          const rows = its.map((row) => row.filter((x) => { const f = then(x.t), v = f?.kept.get(x.name); if (v !== undefined) x.seconds = x.least = v; return !f || v !== undefined; })).filter((row) => row.length);
+          // (One that would not be kept at this speed, had it not set off before.)
+          const there = new Set(rows.flatMap((row) => row.map((x) => x.name)));
+          for (const [name, v] of was.flow.kept) { const a = byName.get(name); if (a && !there.has(name) && !was.flow.waits?.has(name) && then(a.t)) rows.push([{ name, t: a.t, at: 0, takes: v, seconds: v, least: v }]); }
+          return rows;
+        };
+        let rows = lengthsNow(), short: ReadonlyMap<string, { a: Assignment; seconds: number }> = new Map();
+        /** The lengths as found so far. */
+        const lay = (): void => {
+          keeps.clear(); quicks.clear(); paced.clear(); there.clear(); owns.clear();
           for (const row of rows) for (const x of row) keeps.set(x.name, x.seconds);
+          for (const a of timed) if (keeps.has(nameOf(a))) owns.set(nameOf(a), a);
+          for (const [n, w] of waits ?? []) { keeps.set(n, w.seconds); owns.set(n, byName.get(n)!); }
+          for (const [n, x] of short) { keeps.set(n, x.seconds); owns.set(n, x.a); }
+        };
+        const flowNow = (): Flow => {
+          lay();
           const fast: FastMove[] = [];
           let first: Instant | null = null, origin = 0;
           if (inFlow(o.fast) && o.earlier) for (const a of engine.changesOf(layerId)) {
@@ -4867,19 +4905,18 @@ export class MapRenderer {
             if (!first) { first = a.t; origin = sa; }
             const next = engine.followerOf(spaceId, layerId, a), sn = next ? since(next) : NaN;
             if (!Number.isFinite(sn)) continue;
-            // (One told by hand: what follows on sets off when it has come as far as by the dates. D9028: an event's own time holds nothing up elsewhere; what follows on waits at its border.)
-            if (kept(a) && own(a)) continue;
+            // (One told by hand: what follows on sets off when it has come as far as by the dates. D9028: an event's own time holds nothing up elsewhere, nor, D9030, does one that waits for it; what follows on waits at its border.)
+            if (owns.has(nameOf(a))) continue;
             if (kept(a)) { const want = wantOf(h.seconds, secs(a.t, a.end), sa - sn); if (want > sa - sn + 1e-3) fast.push({ at: origin - sa, len: sa - sn, want }); continue; }
             const len = Math.min(secondsOf(a, h.seconds), sa - sn);
             if (len < TOO_FAST) fast.push({ at: origin - sa, len: Math.max(0, len) });
           }
-          // (D9022) After a change of speed or a pause the flow goes on from as far behind as it was.
-          const g = segs?.[segs.length - 1], was = first && g && o.before ? this.shotStates(engine, spaceId, layerId, START_OF_TIME, NO_STATES, [], { ...o, ...o.before() }, eventSeconds, eventLooks, arr, true) : null, behind = was?.behind ?? 0;
+          const g = segs?.[segs.length - 1], from1 = first && g ? was : null, behind = from1?.behind ?? 0;
           const from = g && { at: origin - (since(g.t) - (g.stood ?? 0)) - behind, lag: behind };
           return {
-            anchor: first, place: (d) => origin - since(d), kept: keeps, ...(owns.size ? { own: owns } : {}),
+            anchor: first, place: (d) => origin - since(d), kept: keeps, ...(owns.size ? { own: owns } : {}), ...(waits?.size ? { waits } : {}),
             lag: first && (fast.length || behind) ? flowLag(fast, s, o.secondsToEnd === undefined ? undefined : origin + o.secondsToEnd, from) : [],
-            ...(was?.flow ? { before: was.flow, from: from!.at } : {}),
+            ...(from1?.flow ? { before: from1.flow, from: from!.at } : {}),
           };
         };
         const settled = (): Flow => {
@@ -4887,13 +4924,41 @@ export class MapRenderer {
           for (let k = 0; k < 6; k++) { const shared = shareOut(rows, s, (d) => lateIn(got!, d)); if (!inOrder(rows) && !shared) break; got = flowNow(); }
           return got;
         };
+        /** (D9030) What waits for an event's own time to be over, by the flow and the lengths found so far. (Nothing before the first length that is kept.) */
+        const movers = timed.length ? engine.changesOf(layerId).filter((a) => orderCmp(a, asked[0]!) >= 0 && inIt(a) && !engine.neverMoves(a.effectId)) : [];
+        const waitsNow = (): void => {
+          // (Each in its usual time, as if none waited.)
+          waits = undefined; short = new Map(); lay();
+          const late = lateNow(), inRow = new Map(rows.flatMap((row) => row.map((x) => [x.name, x.seconds] as const))), takes = new Map<string, ReturnType<Waiting['takes']>>();
+          const its = waitsOn({
+            changes: movers.filter((a) => !!how(a)),
+            begins: (a) => { const name = nameOf(a); return inRow.has(name) || !!then(a.t)?.waits?.has(name); },
+            shown: (a) => (segs ? shownIn(segs, a.t, late).at : lateIn(got!, a.t) - since(a.t)),
+            takes: (a) => {
+              const name = nameOf(a);
+              let v = takes.get(name);
+              if (!v) {
+                const h = how(a)!, sec = own(a), row = inRow.get(name), next = engine.stepAfter(spaceId, layerId, a), follows = engine.followerOf(spaceId, layerId, a), before = then(a.t), w = before?.waits?.get(name);
+                const usual = row ?? (sec ? (next?.eventId === a.eventId ? Math.max(TOO_FAST, Math.min(sec, shown(a.t, next.t))) : sec) : h.end ? shown(a.t, h.end) : Math.max(TOO_FAST, h.spec.style === 'border' ? untold(a, h.seconds) : follows ? Math.min(h.seconds, shown(a.t, follows)) : h.seconds));
+                takes.set(name, (v = { seconds: before?.kept.get(name) ?? usual, as: sec ? 'own' : row !== undefined || h.end ? 'dates' : 'plain', kept: row !== undefined, ...(before ? { set: { wait: w?.wait ?? 0, by: w?.by ?? '' } } : {}) }));
+              }
+              return v;
+            },
+            land: (a) => engine.landOf(spaceId, layerId, a), beside: (f) => moves!.across(f),
+            holds: (f, a) => { const p = engine.latest(spaceId, layerId, f, a.t); return !!p && (p.value ?? '') === (a.value ?? '') && compare(p.t, a.t) !== 0; },
+            alone: (a) => engine.goesAlone(a.effectId), end: o.secondsToEnd ?? Infinity,
+          });
+          waits = its.waits; short = its.lengths;
+          lay();
+        };
         got = settled();
-        // (What those beside them take hangs on the flow and on the lengths kept before them: told again by both as they are now.)
-        for (let k = 0; k < 3 && hands.length; k++) {
-          const were = new Map(keeps);
-          rows = kepts();
+        // (What those beside them take hangs on the flow and on the lengths kept before them, and who waits for whom on both: told again by all as they are now.)
+        for (let k = 0; k < 5 && (hands.length || timed.length); k++) {
+          const were = new Map(keeps), had = waits;
+          if (timed.length && moves) waitsNow();
+          if (hands.length) rows = lengthsNow();
           got = settled();
-          if (were.size === keeps.size && [...were].every(([name, x]) => Math.abs((keeps.get(name) ?? Infinity) - x) < 0.02)) break;
+          if (were.size === keeps.size && [...were].every(([name, x]) => Math.abs((keeps.get(name) ?? Infinity) - x) < 0.02) && (had?.size ?? 0) === (waits?.size ?? 0) && [...waits ?? []].every(([name, w]) => Math.abs((had?.get(name)?.wait ?? Infinity) - w.wait) < 0.02)) break;
         }
         if (this.flows.size >= 8) this.flows.delete(this.flows.keys().next().value!);
         this.flows.set(key, got);
@@ -4913,7 +4978,22 @@ export class MapRenderer {
       if (played) return inPlay(at ? plan! : played, a, 1, at ?? t, at ? 0 : o.secondsSince(t), false, end).progress;
       return (sa - (at ? o.secondsSince(at) : 0)) / Math.max(1e-6, sa - se);
     };
+    /** (D9030) How far one that waits has come at a date (null: in this picture): 0 as long as it waits. */
+    const waited = (a: Assignment, w: Wait, at: Instant | null): number => {
+      const by = segs && (at ? plan! : segs), since = by ? sinceShown(by, a.t, at ?? t, at ? 0 : o.secondsSince(t), at ? latePlan : late) : o.secondsSince(a.t) - (at ? o.secondsSince(at) : 0);
+      return since >= -1e-3 ? Math.max(0, since - w.wait) / w.seconds : -1;
+    };
+    /** (D9030) The date that is shown so many seconds after a change's own (as planned). */
+    const shownLater = (a: Assignment, seconds: number): Instant => {
+      const passed = (ms: number): boolean => waited(a, { wait: 0, seconds: 1, by: '' }, addMs(a.t, ms)) >= seconds + 0.01;
+      let lo = 0, hi = 86_400_000;
+      while (hi < 4e14 && !passed(hi)) { lo = hi; hi *= 2; }
+      while (hi - lo > 1) { const mid = Math.floor((lo + hi) / 2); if (passed(mid)) hi = mid; else lo = mid; }
+      return addMs(a.t, hi);
+    };
     const planned = (a: Assignment, seconds: number, quickly?: boolean): number => {
+      const w = waitOf(a);
+      if (w) return waited(a, w, null);
       if (played && (quickly || (segs && !full)) && !overBefore(a)) return inPlay(played, a, seconds, t, o.secondsSince(t), quickly).progress;
       if (full) { const s = o.secondsSince(a.t); return s >= -1e-3 ? Math.max(0, s) / Math.max(1e-3, seconds) : -1; }
       const next = nextOf(a);
@@ -4921,12 +5001,15 @@ export class MapRenderer {
     };
     /** How long a change takes on the film's clock, from setting off until it has arrived. */
     const lasts = (a: Assignment, seconds: number): number => {
+      const w = waitOf(a);
+      if (w) return w.seconds;
       const next = nextOf(a);
       if (segs && !overBefore(a)) return inPlay(plan!, a, seconds, null, 0).seconds;
       return filmLength(secondsOf(a, seconds), { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
     };
     const progressOf = (a: Assignment): number => {
       if (!turn) return shotProgress(a, t, o, own(a));
+      if (waitOf(a)) return planned(a, 0);
       const ownS = ownTime(a);
       if (ownS && ownS > 0) return planned(a, ownS);
       const q = quick(a);
@@ -5038,7 +5121,8 @@ export class MapRenderer {
     }
     function moving(a: Assignment): { spec: CompiledTransition; seconds: number; end: Instant | null; quick?: true } | null {
       if (o.mode === 'instant') return null;
-      const ownS = ownTime(a), recorded = !!a.transition && compare(a.end, a.t) > 0;
+      const ownS = ownTime(a), recorded = !!a.transition && compare(a.end, a.t) > 0, w = waitOf(a);
+      if (w) return { spec: a.transition && (recorded || ownS) ? mark(a.transition) : specOf(a), seconds: w.seconds, end: null };
       const byShot = (sp: CompiledTransition) => {
         if (ownS && ownS > 0) return { spec: sp, seconds: ownS, end: null };
         if (o.timing === 'event' && compare(a.end, a.t) > 0) {
@@ -5057,9 +5141,11 @@ export class MapRenderer {
       if ((isBaseEvent(a.eventId) && a.t.day === -Infinity) || (o.mode !== 'all' && !ownS) || (o.only && a.effectId !== o.only)) return null;
       return byShot(ownS && a.transition ? mark(a.transition) : specOf(a));
     };
+    const seen = segs?.[segs.length - 1]!.seen?.get(layerId);
     const clock: MoveClock = {
       key: key0,
       ...(flow?.own ? { own: flow.own } : {}),
+      ...(seen && compare(seen.at, segs![segs!.length - 1]!.t) <= 0 ? { seen } : {}),
       flows,
       specOf: (a) => how(a)?.spec ?? null,
       progressAt: (a, at) => {
@@ -5067,9 +5153,10 @@ export class MapRenderer {
         if (!h) return 1;
         if (compare(at, a.t) < 0) return -1;
         if (h.end) return Math.max(compare(at, h.end) < 0 ? 0 : 1, dated(a, h.end, at));
-        const s0 = o.secondsSince(at), sa = o.secondsSince(a.t);
+        const s0 = o.secondsSince(at), sa = o.secondsSince(a.t), w = waitOf(a, true);
         // (Outside the film nothing is under way.)
         if (!Number.isFinite(s0) || !Number.isFinite(sa)) return 1;
+        if (w) return waited(a, w, at);
         if (plan && (h.quick || segs)) return inPlay(plan, a, h.seconds, at, 0, h.quick).progress;
         if (!turn || full) return (sa - s0) / h.seconds;
         const next = nextOf(a), sn = next ? o.secondsSince(next) : null;
@@ -5080,7 +5167,8 @@ export class MapRenderer {
         if (!h) return 'x';
         if (h.end) return `h${h.end.day}:${h.end.ms}`;
         if (!turn || full) return `s${h.seconds}`;
-        const len = lasts(a, h.seconds);
+        const len = lasts(a, h.seconds), w = waitOf(a, true);
+        if (w) return `w${Math.round(w.wait * 1e3)}:${Math.round(len * 1e4)}`;
         return Number.isFinite(len) ? `s${Math.round(len * 1e4)}${segs ? `:${Math.round(secondsOf(a, h.seconds) * 1e4)}` : ''}` : 'x';
       },
       lengthOf: (a) => {
@@ -5091,13 +5179,17 @@ export class MapRenderer {
       },
       whenAt: (a, raw) => { const h = how(a); return !h?.end ? undefined as unknown as Instant | null : latePlan && raw !== 1 ? whenFound(clock, a, raw) : addMs(a.t, Math.round(raw * diffMs(a.t, h.end))); },
       // (D9026) Where a length told by hand is kept, what waits for it is told by the seconds: they go on where the date stands.
-      ...(told?.size ? { at: (a: Assignment) => { const h = how(a), sa = o.secondsSince(a.t); return !h || (h.end && !latePlan) || !Number.isFinite(sa) || (h.end && !Number.isFinite(o.secondsSince(h.end))) ? null : { from: plan ? playedTo(plan, a.t) + (latePlan ? latePlan(plan.length - 1, a.t) : 0) : -sa, len: Math.max(1e-6, clock.lengthOf(a)) }; } } : {}),
+      ...(told?.size ? { at: (a: Assignment) => { const h = how(a), sa = o.secondsSince(a.t); return !h || (h.end && !latePlan) || !Number.isFinite(sa) || (h.end && !Number.isFinite(o.secondsSince(h.end))) ? null : { from: (plan ? playedTo(plan, a.t) + (latePlan ? latePlan(plan.length - 1, a.t) : 0) : -sa) + (waitOf(a, true)?.wait ?? 0), len: Math.max(1e-6, clock.lengthOf(a)) }; } } : {}),
+      // (D9030) A change that waits for an event's own time to be over sets off when this date is shown.
+      ...(waits?.size || o.shown?.plan.waits?.size ? { setsOff: (a: Assignment) => { const w = waitOf(a, true); return w && w.wait > 0 ? (w.date ??= shownLater(a, w.wait)) : null; }, waitLeft: (a: Assignment) => { const w = waitOf(a); return w ? { left: Math.max(0, w.wait - waited(a, { ...w, wait: 0, seconds: 1 }, null)), by: w.by } : null; } } : {}),
       // (D9008) The clock runs on while the date stands: a film that holds, Play finishing its last moves.
       ...(full || segs || o.secondsSince(t) > (o.stretches ? 1e-3 : 0.02) ? { now: (a: Assignment) => { const h = how(a); return !h ? 1 : h.end ? dated(a, h.end, null) : planned(a, h.seconds, h.quick); } } : {}),
       ...(full ? { full: this.fullClock(engine, layerId, key0, o, how) } : {}),
     };
     if (pacing) for (const id of active) { const a = engine.assignmentsOf(id)[0]; if (a && [...paced].some(([k, v]) => k.startsWith(`${id}|`) && v !== Number(k.slice(k.lastIndexOf('|') + 1)))) this.lastMoveNotes.push({ effectId: id, note: 'pace' }); }
     if (quicks.size) for (const id of active) if (quick(engine.assignmentsOf(id)[0]!)) this.lastMoveNotes.push({ effectId: id, note: 'quick' });
+    // (D9030) What has not set off yet, and for whom it waits.
+    if (waits?.size) for (const [name, w] of waits) { const a = flow!.own!.get(name)!; if (active.has(a.effectId) && clock.waitLeft!(a)!.left > 1e-3) this.lastMoveNotes.push({ effectId: a.effectId, note: 'until over', by: w.by.slice(0, w.by.indexOf('|')) }); }
     return { states: out ?? states, changing: now, sig: `${o.mode}|${o.restyleRecorded ? 1 : 0}|${now.length}|${[...active].sort().join(',')}`, clock };
   }
   /** (D9008) Where every change of a film (or of a playing) sets off on its clock, when each takes its full time. Kept by the history's state, the layer and the film's clock. */
@@ -5188,14 +5280,18 @@ export class MapRenderer {
       for (const id of got.paced) this.lastMoveNotes.push({ effectId: id, note: 'pace' });
     }
     // (D9004) Moves that overlap, as layers: looked for only while something moves, or where the history has a length set by hand.
-    if (this.layering && (changing.length || waiting || clock.full)) {
+    if (this.layering && (changing.length || waiting || clock.full || clock.seen?.moves.size)) {
       const got = this.layersOf(arr, engine, spaceId, layerId, clock, lookOf, tl, states, changing, sig);
       ({ states, changing, sig } = got);
       clock = got.clock;
       for (const n of got.notes) this.lastMoveNotes.push(n);
     }
+    if (tr?.stretches) this.lastSeen.set(layerId, () => seenIn(this.movesFor(arr, engine, spaceId, layerId), clock, tl, states, changing));
     return { tl, states, changing, sig, clock };
   }
+  /** (D9030) The last picture of History's Play, layer by layer: how far everything had come in it. */
+  private lastSeen = new Map<string, () => Seen>();
+  seen(): ReadonlyMap<string, Seen> { return new Map([...this.lastSeen].map(([id, its]) => [id, its()])); }
   /**
    * (D9008) The changes on their way in the picture of a moment, worked out without drawing it (no canvas is needed):
    * how long a film must go on after its last change is found with it. `until`: when a change that goes by history's
@@ -5938,6 +6034,9 @@ export class MapRenderer {
     this.lastMoveNotes = inner.lastMoveNotes;
     // (D9014: how long they still take is asked for here too; their fronts are lines of the flat picture.)
     this.lastMoves = inner.lastMoves.map((m) => ({ ...m, line: null }));
+    // (D9030: and how far it is behind the dates, and what Play goes on from at another speed.)
+    this.lastBehind = inner.lastBehind;
+    this.lastSeen = new Map(inner.lastSeen);
     this.onTheWay = inner.onTheWay;
     // Between two changes, with nothing on the flat picture moving (no change animating, no character on
     // its way, no areas, lines or points, which may animate, no conditions, no video fills, every part of

@@ -21,8 +21,10 @@ export interface Flow {
   lag: Lag;
   /** The changes whose length, told by hand, is kept (`nameOf`), and how long each is on the screen (seconds). */
   kept: ReadonlyMap<string, number>;
-  /** (D9028) Those of them whose event takes a time of its own on the screen. */
+  /** (D9028) Those of them whose event takes a time of its own on the screen, and (D9030) those that wait for such a one. */
   own?: ReadonlyMap<string, Assignment>;
+  /** (D9030) The changes that wait until an event's own time on the screen is over where they go. */
+  waits?: ReadonlyMap<string, Wait>;
   /** In a playing at several speeds: the flow until the last one was chosen, and the place from which this one is. */
   before?: Flow; from?: number;
 }
@@ -77,10 +79,12 @@ const LATE_AT_MOST = 1;
  * (D9028) The steps of one event that takes a time of its own on the screen are such a run too.
  * (D9030) One told longer than by itself is never shown for less than with nothing told, nor there before others that set off
  * with it for the same taker and were told nothing, or less: half of what was told comes on top of the longest any of them
- * takes with nothing told. A step of such a run is kept after all where the run would not leave it as long.
+ * takes with nothing told. A step of such a run is kept after all where the run would not leave it as long. (`apart`: those
+ * found so; asked again as the flow is found more closely, they stay so.)
  */
-export function keptLengths(q: ToldLengths): Told[][] {
-  const lows = new Map(q.told.map((a) => [a, (q.own?.(a) === undefined && q.least?.(a)) || null] as const)), apart = new Set<string>();
+export function keptLengths(q: ToldLengths, apart = new Set<string>()): Told[][] {
+  const lows = new Map(q.told.map((a) => [a, (q.own?.(a) === undefined && q.least?.(a)) || null] as const));
+  for (const [a, low] of lows) if (low && low.beside > low.step + 0.02) apart.add(nameOf(a));
   for (let k = 0; ; k++) {
     const rows = rowsOf(q, lows, apart), its = new Set(rows.flatMap((row) => row.map((x) => x.name))), had = apart.size;
     // (One that would go as a step of a run while one told no more than it, that sets off with it, is kept: it would be there first.)
@@ -95,7 +99,7 @@ function rowsOf(q: ToldLengths, lows: ReadonlyMap<Assignment, Least | null>, apa
     const low = lows.get(a) ?? null, least = low ? Math.max(low.alone, low.beside) : 0;
     const seconds = own ?? Math.max(toldSeconds(q.seconds, takes), low ? least + low.longer / 2 : 0);
     if (!Number.isFinite(seconds) || !(takes > 0)) continue;
-    const name = nameOf(a), next = q.after(a), prev = q.before(a), inTime = !next || compare(a.end, next.t) <= 0, asRun = !apart.has(name) && (!low || low.beside <= low.step + 0.02);
+    const name = nameOf(a), next = q.after(a), prev = q.before(a), inTime = !next || compare(a.end, next.t) <= 0, asRun = !apart.has(name);
     if (own !== undefined) { if (next?.eventId === a.eventId) continue; }
     else if (asRun && next?.transition?.byHand && inTime && q.secs(a.t, next.t) < seconds) { run.add(name); continue; }
     else if (asRun && prev && inTime && run.has(nameOf(prev)) && takes <= 1.5 * q.secs(prev.t, a.t)) continue;
@@ -150,4 +154,108 @@ export function inOrder(rows: readonly Told[][]): boolean {
     if (most > x.seconds + 0.01) { x.seconds = x.least = most; any = true; }
   }
   return any;
+}
+
+// ---- (D9030) an event's own time on the screen is seen whole: what follows on from it waits
+
+/** A change that waits: for so many seconds after its date is shown; how long it then takes; and for which other (`nameOf`). `date`: the one shown as it sets off (found when first asked for). */
+export interface Wait { wait: number; seconds: number; by: string; date?: Instant }
+
+/** What the waiting asks of the record and of the film. All in seconds of the screen. */
+export interface Waiting {
+  /** The changes that move in the film, in time order, one record for each gainer. */
+  changes: readonly Assignment[];
+  /** When a change's date is shown. */
+  shown(a: Assignment): number;
+  /** Whether a change is kept whatever sets off meanwhile, or was found to wait before the speed was changed: with none of those on its way nothing waits. */
+  begins(a: Assignment): boolean;
+  /** How long a change takes once it has set off, what that is, and whether it is kept. `set`: it had set off, or had begun to wait, before the speed was changed: as it was planned then. */
+  takes(a: Assignment): { seconds: number; as: 'own' | 'dates' | 'plain'; kept: boolean; set?: { wait: number; by: string } };
+  land(a: Assignment): readonly number[];
+  beside(face: number): readonly number[];
+  /** Whether a parcel is its taker's as a change's date comes (not by another change of that very moment). */
+  holds(face: number, a: Assignment): boolean;
+  /** Told to go on its own date. */
+  alone(a: Assignment): boolean;
+  /** The film's last picture (Infinity: it has no end to mind). */
+  end: number;
+}
+/** A change still on its way as the next one looked at is shown. `arrives`: at the latest; `goes`: were it to wait at no border; `delay`: how much later than by itself; `whole`: for the sake of an event's own time on the screen. */
+interface OnItsWay { a: Assignment; name: string; as: 'own' | 'dates' | 'plain'; land: ReadonlySet<number>; arrives: number; goes: number; delay: number; whole: boolean; behind: OnItsWay[] }
+/** Two moments closer than this (seconds) are one. */
+const NEAR = 0.02;
+
+/**
+ * (D9030) Which changes wait for an event's own time on the screen, so that it is seen whole:
+ *  - a later change of land that such an event is still taking sets off when the event has arrived there, and then goes in
+ *    its own time; what depends on that one waits in turn (one told in dates, or a later step of the same event, is not
+ *    waited for longer than it was itself held up: by the record it never was whole);
+ *  - the next event with a time of its own for the same taker, beside it, sets off when it has arrived. Any other next step
+ *    waits at its border (D9010).
+ * Nothing else on the map waits, nor what is told to go on its own date. Where the last of such a chain would arrive after
+ * the film's last picture, all of the chain are shown for the same share of their lengths. `lengths`: those so shortened.
+ */
+export function waitsOn(q: Waiting): { waits: Map<string, Wait>; lengths: Map<string, { a: Assignment; seconds: number }> } {
+  const shares = new Map<string, number>();
+  const gone = (): { waits: Map<string, Wait>; all: OnItsWay[] } => {
+    const waits = new Map<string, Wait>(), all: OnItsWay[] = [];
+    let live: OnItsWay[] = [];
+    for (const a of q.changes) {
+      if (!live.length && !q.begins(a)) continue;
+      const x = q.shown(a);
+      if (live.length) live = live.filter((g) => g.arrives > x + NEAR);
+      if (!live.length && !q.begins(a)) continue;
+      const its = q.takes(a), land = q.land(a), name = nameOf(a);
+      if (!land.length) continue;
+      const seconds = Math.max(1e-3, its.seconds * (shares.get(name) ?? 1)), behind: OnItsWay[] = [];
+      let sets = x, by = '';
+      const until = (g: OnItsWay, at: number): void => { if (at > x + NEAR) behind.push(g); if (at > sets + NEAR) { sets = at; by = g.name; } };
+      const before = q.alone(a) ? [] : live.filter((g) => compare(g.a.t, a.t) < 0), same = (g: OnItsWay): boolean => a.value !== null && g.a.value === a.value;
+      // The land it takes is still being taken.
+      for (const g of before) if (g.whole && land.some((f) => g.land.has(f))) until(g, g.as === 'dates' || g.a.eventId === a.eventId ? Math.min(g.arrives, x + g.delay) : g.arrives);
+      const next = before.filter((g) => same(g) && land.some((f) => q.beside(f).some((n) => g.land.has(n))));
+      if (its.as === 'own') for (const g of next) if (g.whole && g.a.eventId !== a.eventId) until(g, g.arrives);
+      // Whether its taker holds land beside it that is there; if not, the first of it that will be.
+      let first: OnItsWay | null = null, held = !next.length;
+      if (!held) {
+        const own = new Set(land);
+        for (const f of land) for (const n of held ? [] : q.beside(f)) {
+          if (own.has(n) || !q.holds(n, a)) continue;
+          const g = next.findLast((y) => y.land.has(n));
+          if (!g || g.arrives <= sets + NEAR) held = true;
+          else if (!first || g.arrives < first.arrives) first = g;
+        }
+      }
+      if (its.as === 'own' && !held && first) { until(first, first.arrives); held = true; }
+      if (its.set) { sets = x + its.set.wait; by = its.set.by; }
+      // (A step whose only border is with land still on its way waits there, at the most until that has arrived: D9010.)
+      const late = held ? 0 : Math.max(0, ...next.map((g) => (g.whole ? g.arrives - sets : 0))), goes = sets + seconds, arrives = late > NEAR ? sets + seconds * stretchFor(late / seconds) : goes;
+      if (late > NEAR) for (const g of next) if (g.whole && g.arrives > sets + NEAR && !behind.includes(g)) behind.push(g);
+      const waits1 = sets > x + NEAR, whole = (its.as === 'own' && its.kept) || waits1 || late > NEAR;
+      if (waits1) waits.set(name, { wait: sets - x, seconds, by });
+      if (!whole && !its.kept) continue;
+      const g: OnItsWay = { a, name, as: its.as, land: new Set(land), arrives, goes, delay: Math.max(0, arrives - x - seconds), whole, behind };
+      live.push(g); all.push(g);
+    }
+    return { waits, all };
+  };
+  let got = gone();
+  const lengths = new Map<string, { a: Assignment; seconds: number }>();
+  if (Number.isFinite(q.end)) for (let k = 0; k < 4; k++) {
+    const late = got.all.filter((g) => g.goes > q.end + 1e-3 && g.behind.length);
+    if (!late.length) break;
+    // All that wait for each other, up to those that come too late.
+    const chain = new Map<string, OnItsWay>(), queue = [...late];
+    for (const g of queue) if (!chain.has(g.name)) { chain.set(g.name, g); queue.push(...g.behind); }
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 16; i++) {
+      const mid = (lo + hi) / 2;
+      for (const n of chain.keys()) shares.set(n, mid);
+      if (gone().all.some((g) => chain.has(g.name) && g.goes > q.end)) hi = mid; else lo = mid;
+    }
+    for (const n of chain.keys()) shares.set(n, lo);
+    got = gone();
+    for (const g of chain.values()) lengths.set(g.name, { a: g.a, seconds: Math.max(1e-3, q.takes(g.a).seconds * lo) });
+  }
+  return { waits: got.waits, lengths };
 }

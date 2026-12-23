@@ -16,7 +16,7 @@
 // move (`MoveClock.full`), and they are gone through in time order, so that every move is known before the next leans on it.
 import { type Engine, type Assignment, type CompiledTransition, type FaceState, orderCmp } from '../temporal-engine/engine.ts';
 import { type Instant, compare } from '../core-time/index.ts';
-import { inTurn } from '../domain/border-moves.ts';
+import { inTurn, type Seen } from '../domain/border-moves.ts';
 import { type Moves, type Move, type MoveClock, type MoveEnv, lengthKept, partsOf, ranksOf, whenAt } from './front-moves.ts';
 
 /** A move under the top one of a parcel, still under way there. */
@@ -32,12 +32,39 @@ export interface Held { a: Assignment; move: Move; k: number; /** The change who
 /**
  * What the layers say to the user (shown from step 4 on): drawn over another change still under way (`by`); land its
  * owner was already taking, not taken again; it waits long for the front of `by`; it overrules a change of the same
- * moment (`by`) on some land, which never shows there.
+ * moment (`by`) on some land, which never shows there; (D9030) it has not set off yet, waiting until `by` has arrived.
  */
-export type LayerNote = { effectId: string; note: 'over' | 'again' | 'waits long' | 'overrules'; by?: string; /** (D9016) The parcels it speaks of: of a change in several parts, those of the part that waits. */ faces?: readonly number[] };
+export type LayerNote = { effectId: string; note: 'over' | 'again' | 'waits long' | 'overrules' | 'until over'; by?: string; /** (D9016) The parcels it speaks of: of a change in several parts, those of the part that waits. */ faces?: readonly number[] };
 
 /** (D9008) A move of a picture in which every change takes its full time: `k` times that when it waits for the front of `by`. */
 interface FullMove { a: Assignment; move: Move; k: number; by: string; at: { from: number; len: number } | null }
+
+/**
+ * How far a move is drawn that is at `count` of its own time and takes `k` times that; `left`: how much of its own time it
+ * has still to go. (D9030) After a change of Play's speed, or a pause, it goes on from where it was last seen, whatever it
+ * waits for takes from then on, and is there when that lets it: nothing jumps, nothing turns back.
+ */
+export function drawnAt(seen: Seen | undefined, a: Assignment, move: string, count: number, k: number): { p: number; left: number } {
+  if (!seen || compare(a.t, seen.at) > 0) return { p: count / k, left: k - count };
+  const was = seen.moves.get(move);
+  if (!was) return { p: 1, left: 0 };
+  const goes = Math.max(1e-6, k - was.count, (1 - was.p) * k), gone = Math.min(1, Math.max(0, count - was.count) / goes);
+  return { p: was.p + (1 - was.p) * gone, left: goes * (1 - gone) };
+}
+/** How far the moves of a picture have come, by their names (`drawnAt`). */
+export function seenIn(moves: Moves, clock: MoveClock, t: Instant, states: ReadonlyMap<number, FaceState>, changing: readonly number[]): Seen {
+  const out = new Map<string, { p: number; count: number; faces: number[] }>();
+  for (const f of changing) {
+    const st = states.get(f), tr = st?.transition;
+    if (!tr || !st!.assignment) continue;
+    const top = { a: st!.assignment, move: (inTurn(tr.spec.inTurn) && moves.moveAt(st!.assignment, f, tr.spec.style === 'border')?.id) || st!.assignment.effectId, progress: tr.progress };
+    for (const u of [top, ...(underOf(st) ?? [])]) {
+      const its = out.get(u.move);
+      if (its) its.faces.push(f); else out.set(u.move, { p: Math.max(0, u.progress), count: clock.now ? clock.now(u.a) : clock.progressAt(u.a, t), faces: [f] });
+    }
+  }
+  return { at: t, moves: out };
+}
 
 export interface LayerEnv extends MoveEnv {
   /** How many times its own time a move takes, from where its front starts (1: its own time). Works its front out. */
@@ -281,7 +308,7 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
   const { moves, clock } = env, { engine, spaceId, layerId } = moves;
   const plain = { states, changing, sig, notes: [] as LayerNote[] };
   const hands = handsOf(moves, clock);
-  if (!hands.length && !changing.length && !clock.full && !engine.recordedOver(layerId).length) return plain;
+  if (!hands.length && !changing.length && !clock.full && !engine.recordedOver(layerId).length && !clock.seen?.moves.size) return plain;
   let out: Map<number, FaceState> | null = null, added: number[] | null = null;
   const done = new Set<number>(), notes: LayerNote[] = [], noted = new Set<string>();
   const h: [number, number] = [0x811c9dc5, 0x9e3779b9];
@@ -295,9 +322,9 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
     const fresh = inTurn(spec.inTurn);
     const m = fresh ? moves.moveAt(a, f, spec.style === 'border') : undefined;
     const k = (m && L.held.get(m.id)?.k) || 1;
-    const p = raw / k;
+    const move = m?.id ?? a.effectId, { p } = drawnAt(clock.seen, a, move, raw, k);
     if (!(p < 1)) return null;
-    return { spec, p: Math.max(0, p), move: m?.id ?? a.effectId, k };
+    return { spec, p: Math.max(0, p), move, k };
   };
   const cover = (f: number): void => {
     if (done.has(f)) return;
@@ -322,12 +349,12 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
     const base = cur ? cur.value : null;
     const top = list[0];
     // (As it came: the latest change alone, under way in its own time.)
-    if (list.length === 1 && !again && !overruled && top.k === 1 && st.transition) return;
+    if (list.length === 1 && !again && !overruled && top.k === 1 && st.transition && Math.abs(st.transition.progress - top.p) < 1e-9) return;
     const fromOf = (i: number): string | null => (i + 1 < list.length ? list[i + 1].a.value : base);
     const now: FaceState = { value: top.a.value, assignment: top.a, transition: { from: fromOf(0), progress: top.p, spec: top.spec, prior: top.lower } };
     if (list.length > 1) {
       unders.set(now, list.slice(1).map((e, i) => ({ a: e.a, move: e.move, spec: e.spec, progress: e.p, from: fromOf(i + 1) })));
-      for (let i = 1; i < list.length; i++) note(list[i - 1].a.effectId, 'over', list[i].a.effectId);
+      for (let i = 1; i < list.length; i++) if (!((clock.waitLeft?.(list[i - 1].a)?.left ?? 0) > 0)) note(list[i - 1].a.effectId, 'over', list[i].a.effectId);
     }
     (out ??= new Map(states)).set(f, now);
     if (!st.transition) (added ??= []).push(f);
@@ -372,9 +399,11 @@ export function layered(env: LayerEnv, L: Layers, t: Instant, states: Map<number
   for (const g of kept) {
     // (D9026: by the picture's own clock where it has one: after a pause the dates, planned as if Play had never been stopped, are ahead of it.)
     const raw = clock.now ? clock.now(g.a) : g.until && compare(t, g.until) >= 0 ? Infinity : clock.progressAt(g.a, t);
-    if (compare(g.a.t, t) > 0 || !(raw / g.k < 1)) continue;
+    if (compare(g.a.t, t) > 0 || !(drawnAt(clock.seen, g.a, g.move.id, raw, g.k).p < 1)) continue;
     land(g);
   }
+  // (D9030) What was drawn elsewhere than its count has it, when the speed was changed.
+  if (clock.seen) for (const [id, was] of clock.seen.moves) if (Math.abs(was.p * (L.heldOf(id) ?? 1) - was.count) > 1e-6) for (const f of was.faces) cover(f);
   again();
   if (!out) return notes.length ? { ...plain, notes } : plain;
   return { states: out, changing: added ? [...changing, ...(added as number[])] : changing, sig: `${sig}|L:${n}.${h[0]}.${h[1]}`, notes };

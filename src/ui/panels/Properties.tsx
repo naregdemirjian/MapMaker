@@ -1044,7 +1044,7 @@ function EventPanel({ id }: { id: string }) {
           // In presentations (D92): following the clock, or taking its own time on screen.
           const own = eventScreenSeconds(e.presentation);
           return (
-            <label title="Give its changes a set time on screen, however fast the clock runs">{/* (D523, properties-102) The heading says it. */}
+            <label title="Give its changes a set time on screen, however fast the clock runs. They are shown for the whole of it: what takes the same land next, and the next such event beside it, wait until it is over">{/* (D523, properties-102) The heading says it. */}
               <span className="row-inline" aria-label="In presentations">
                 <select value={own ? 'own' : 'clock'} onChange={(ev) => s.execute((wd) => cmd.setEventScreenSeconds(wd, id, ev.target.value === 'own' ? 2 : null))} data-testid="event-screen">
                   <option value="clock">Follows the clock</option>

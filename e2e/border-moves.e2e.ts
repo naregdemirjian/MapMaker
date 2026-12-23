@@ -48,7 +48,9 @@
 //  3 arrived before the next: when a move that follows on from it sets off, all its land shows its owner; one told by hand
 //    that is still under way when its follower sets off (step 8, D9026) is asked when it has been shown for its time, and
 //    at six tenths of that more than a tenth of its land must still be to come: a length told is not cut short (nor is
-//    an event's own time on the screen, D9028, by another event's step);
+//    an event's own time on the screen, D9028, by another event's step; D9030: nor in a row of such events, where the
+//    next one waits and is asked from when it sets off; and all its land has shown its owner by the end of it, also
+//    where that changes hands again before);
 //  4 only forward: land that came to show its owner does not show another before its next recorded change;
 //  5 at rest, the record: with nothing under way, and on a film's first and last frame, the picture is the record;
 //  6 one routine: a frame drawn afresh, the same frame drawn after others (kept pictures), and a film "as recorded"
@@ -204,7 +206,7 @@ try {
       const cv = new OffscreenCanvas(W, H), cx = cv.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
       const fills = { ...B.PASS_DEFS.find((d: any) => d.name === 'fills') };
       const passes = new Set(['fills']);
-      interface Pic { own: Uint8Array; raw: Uint8ClampedArray; waits?: boolean; waiting?: Set<string>; moving?: boolean; /** Rule 7: the points a click answers another owner at than the picture. */ missed?: number }
+      interface Pic { own: Uint8Array; raw: Uint8ClampedArray; waits?: boolean; waiting?: Set<string>; /** (D9030) What has not set off yet: an event's own time on the screen goes on where it goes. */ until?: Set<string>; moving?: boolean; /** Rule 7: the points a click answers another owner at than the picture. */ missed?: number }
       /** Each point's owner (1 and up: the scenario's owners in OWNERS' order; 0 nobody; 255 not told), and its colour with its opacity worked in. */
       let palette: number[] = names.map((_, j) => j);
       const read = (): Pic => {
@@ -245,7 +247,7 @@ try {
       interface Case { rule: number; value: number; note: string; play: number; at: number[] }
       /** (D9003) The moves the pictures said they could make no front for ('at once'), and those held past their own time. */
       let atOnce = new Set<string>(), heldUp = new Set<string>(), layered = new Set<string>();
-      const LAYERED = ['over', 'again', 'waits long', 'overrules', 'once', 'last land', /* D9006 */ 'pace', 'behind', /* D9008 */ 'quick'];
+      const LAYERED = ['over', 'again', 'waits long', 'overrules', 'once', 'last land', /* D9006 */ 'pace', 'behind', /* D9008 */ 'quick', /* D9030 */ 'until over'];
       const noted = (r: any) => { for (const n of r.lastMoveNotes ?? []) if (n.note === 'at once') atOnce.add(n.effectId); else if (n.note === 'held') heldUp.add(n.effectId); else if (LAYERED.includes(n.note)) layered.add(n.effectId); };
       const measure = (b: Built, phase: string): { marks: number[]; values: number[]; overs: number[]; cases: Case[] } => {
         const sc = b.sc, arr = s.world.arrangement(spaceId), engine = s.engine;
@@ -432,6 +434,7 @@ try {
             // (D9004) A move that waits long behind a kept length is under way beyond its own recorded end.
             pic.waiting = new Set((r.lastMoveNotes ?? []).filter((n: any) => n.note === 'waits long').map((n: any) => n.effectId));
             pic.waits = pic.waiting.size > 0;
+            pic.until = new Set((r.lastMoveNotes ?? []).filter((n: any) => n.note === 'until over').map((n: any) => n.effectId));
             if (allTime) pic.moving = r.movesAt(s.world, engine, spaceId, [layerId], isFilm ? B.timeAt(shot, pos) : instant(b.base + pos), isFilm ? clockOf(s, play, shot, pos) : undefined).length > 0;
             return pic;
           };
@@ -572,6 +575,16 @@ try {
                 }
               }
             }
+            // (D9030: one that waits for an event's own time to be over is asked from when it sets off.)
+            const waitsAt = (p: number): boolean => (A as any).change >= 0 && !!b.own[(A as any).change]?.effects.some((id) => at(p).until?.has(id));
+            const setsOff = (pA: number): number => { let a1 = Math.ceil(pA) + 1; if (a1 >= hi || !waitsAt(a1)) return pA; let z1 = hi; while (z1 - a1 > 1) { const mid = (a1 + z1) >> 1; if (waitsAt(mid)) a1 = mid; else z1 = mid; } return z1; };
+            // Rule 3, of an event's own time on the screen where its land changes hands again before that is over (D9030): all of it has shown its owner by then.
+            if (isFilm && !allTime && !play.restyle && play.timing !== 'event' && play.mode === 'all' && posOf(A.d) !== null && !A.follower?.changes.some((c: any) => c.ev !== undefined && A.changes.some((q: any) => q.ev === c.ev))) {
+              const ownS = Math.max(0, ...A.changes.map((c: any) => (c.ev !== undefined && sc.events[c.ev].seconds) || 0)), pE = ownS && Math.min(hi, Math.floor(setsOff(posOf(A.d)!) + ownS * 24) - 1), pic = ownS ? at(pE) : null;
+              let el = 0, un = 0;
+              if (pic) for (let p = 0; p < N; p++) if (A.inner[p] && A.nextAt[p] < dayAt(pE)) { el++; if (pic.own[p] !== 255 && pic.own[p] !== A.g) un++; }
+              if (el >= 12) judge(3, un / (0.03 * el + 0.01), un / el, `${label}: ${Math.round((100 * un) / el)}% of the land of ${who}'s move of day ${A.d} that changes hands again does not show its owner when the event's own ${ownS} s are over`, pi, [pE]);
+            }
             // Rule 3: arrived before the next sets off.
             if (A.follower && !allTime) {
               const pB = justBefore(A.follower.d);
@@ -591,14 +604,16 @@ try {
               const ownS = A.follower.changes.some((c: any) => c.ev !== undefined && A.changes.some((q: any) => q.ev === c.ev)) ? 0 : ownOf(A);
               const takes = ownS || (bySeconds ? Math.max((endA - A.d) / play.dps, play.seconds + (endA - A.d) / play.dps / 2) : 0);
               const keptLength = ownS > 0 || (endA > A.follower.d + EPS && A.changes.some((c: any) => c.tr) && (!isFilm || bySeconds || (!play.restyle && play.timing !== 'event' && play.mode === 'recorded')));
+              const off = pA !== null && keptLength && bySeconds ? setsOff(pA) : pA;
               if (keptLength) {
-                if (bySeconds && pA !== null && !ownOf(A.follower) && !A.follower.changes.some((c: any) => c.tr && (c.tr.until !== undefined || c.tr.forDays))) {
-                  const p6 = Math.min(hi, pA + 0.6 * takes * 24), pic = at(p6), day6 = dayAt(p6);
+                // (D9030: an event's own time is whole in a row of such events too.)
+                if (bySeconds && off !== null && (ownS || !ownOf(A.follower)) && !A.follower.changes.some((c: any) => c.tr && (c.tr.until !== undefined || c.tr.forDays))) {
+                  const p6 = Math.min(hi, off + 0.6 * takes * 24), pic = at(p6), day6 = dayAt(p6);
                   let el = 0, un = 0;
                   for (let p = 0; p < N; p++) if (A.inner[p] && day6 < A.nextAt[p]) { el++; if (pic.own[p] !== 255 && pic.own[p] !== A.g) un++; }
                   if (el >= 12) judge(3, un / el > 0.1 ? 0 : 1.5, un / el, `${label}: only ${Math.round((100 * un) / el)}% of ${who}'s move of day ${A.d} (told ${ownS ? `${ownS} s` : `${endA - A.d} days`}) is still to come when it has been shown for six tenths of its ${takes.toFixed(2)} s`, pi, [p6]);
                 }
-                const pE = bySeconds ? (pA === null ? null : pA + takes * 24) : posOf(endA);
+                const pE = bySeconds ? (off === null ? null : off + takes * 24) : posOf(endA);
                 const pEnd = pE === null ? null : isFilm ? Math.min(hi, Math.ceil(pE) + 1) : pE + EPS * 1000;
                 if (pEnd !== null) {
                   const pic = at(pEnd), rec = recordAt(dayAt(pEnd));
@@ -629,6 +644,8 @@ try {
               }
               for (let k = Math.max(0, k0); k < pos.length; k++) {
                 const pic = at(pos[k]), day = days[k];
+                // (D9030: nothing of it is shown while it waits for an event's own time to be over where it goes.)
+                if (pic.until?.size && (A as any).change >= 0 && b.own[(A as any).change]?.effects.some((id) => pic.until!.has(id))) continue;
                 for (let p = 0; p < N; p++) {
                   if (!A.inner[p] || day >= A.nextAt[p] - EPS || gone[p]) continue;
                   const o = pic.own[p];
@@ -642,6 +659,8 @@ try {
           // Rule 5: at rest, the record.
           {
             const secondsOf = (c: any) => Math.max(play.seconds ?? 0, c.ev !== undefined ? sc.events[c.ev].seconds ?? 0 : 0);
+            // (D9030: what waits for events with a time of their own, one after the other, is over when all of theirs is and its own.)
+            const inRow = (sc.events ?? []).reduce((n: number, e: any) => n + (e.seconds ?? 0), 0);
             let worst = 0, where = -1, what = '';
             for (let k = 0; k < pos.length; k++) {
               const day = days[k];
@@ -652,7 +671,7 @@ try {
                 const p = posOf(c.at);
                 // (D9006) A step of a run lasts until the next step when that comes within two and a half times the
                 // film's seconds, and a run's last step up to twice them: only then is it surely over.
-                return p === null || (pos[k] - p) / 24 >= secondsOf(c) * (asBefore ? 1 : 2.5) + 0.25;
+                return p === null || (pos[k] - p) / 24 >= (asBefore ? secondsOf(c) : Math.max(2.5 * secondsOf(c), inRow && 2.5 * play.seconds + inRow)) + 0.25;
               }));
               if (!rest) continue;
               let pic = at(pos[k]), rec = recordAt(day);
@@ -728,8 +747,10 @@ try {
                 // The rest of a land still to be taken may come apart by its own move's front (at a jagged coast, between
                 // two fronts): that is no fault. It is one when what lies behind it was taken before it.
                 // (Nor is land that a change recorded at once has given its owner in one go.)
+                // (D9030: land that a change will give back which still waits has its earlier move's front to come.)
+                const waits = (mv: any): boolean => !!pic.until?.size && mv.change >= 0 && !!b.own[mv.change]?.effects.some((id) => pic.until!.has(id));
                 let rest = 0, beside = 0, before = 0, atOnceN = 0;
-                for (let p = 0; p < N; p++) if (of[p] === j && pic.own[p] === it.g) { if (so[so.length - 1].rec[p] !== it.g) rest++; else if (by[p] >= 0 && !meant(moves[by[p]])) atOnceN++; if (ahead[p]) { beside++; if (ahead[p] === 2) before++; } }
+                for (let p = 0; p < N; p++) if (of[p] === j && pic.own[p] === it.g) { if (so[so.length - 1].rec[p] !== it.g || (by[p] >= 0 && waits(moves[by[p]]))) rest++; else if (by[p] >= 0 && !meant(moves[by[p]])) atOnceN++; if (ahead[p]) { beside++; if (ahead[p] === 2) before++; } }
                 if (rest > it.n / 2 ? !(before >= 2 && before > beside / 3) : atOnceN > it.n / 2) continue;
                 most = it.n; who = it.g;
               }
