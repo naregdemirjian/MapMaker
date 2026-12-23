@@ -10,6 +10,7 @@ import { eventFacts } from '../../domain/event-table.ts';
 import { typeColor } from '../../domain/event-types.ts';
 import { lookedEntity } from '../../domain/group-looks.ts';
 import { sentenceAt } from '../../domain/mentions.ts';
+import { period, periodRows, periodWhen, rowName } from '../../domain/periods.ts';
 import { sayWhen, sayYears } from '../../domain/plan-time.ts';
 import { drawnTest, statusOf, type StatusKind } from '../../domain/status.ts';
 import { landChangedIn } from '../../domain/thing-history.ts';
@@ -30,6 +31,7 @@ import { plusMinus } from '../panels/PageParts.tsx';
 import { pictureOfView, viewSays } from '../saved-views.ts';
 import { StatusMark } from '../status.tsx';
 import { store } from '../store.ts';
+import { nameOfThing } from '../things.ts';
 import { dated, placeOf } from './find.ts';
 
 /** The pictures' size. */
@@ -67,7 +69,7 @@ function pictureOf(f: Found): PictureOf | null {
 export function pictured(f: Found): boolean {
   const drawn = eventFacts(store.world!);
   switch (f.kind) {
-    case 'relation': case 'layer': return false;
+    case 'relation': case 'layer': case 'period': return false;
     case 'event': return drawn.has(f.id);
     case 'entity': return !!landNow()?.lines.has(f.id) || !!placeOf(f.id);
     case 'chapter': return chapterEvents(f.id).some((e) => drawn.has(e.id));
@@ -103,6 +105,7 @@ function whatOf(f: Found): string {
       return [f.as === 'city' ? 'City' : f.as === 'person' ? 'Person' : w.get('entity', f.id)?.type_id === 'unit' ? 'Military unit' : 'Other', holder && w.get('entity', holder)?.name, p ? (p.t && dated(p.t) ? `from ${cal.format(p.t, 'year')}` : '') : 'not on this map'].filter(Boolean).join(' · ');
     }
     case 'chapter': { const n = chapterCounts(w, eventsHere()).get(f.id) ?? 0, theme = w.get('event_group', f.id)?.kind === 'theme'; return [theme ? 'Theme' : 'Chapter', years(f.start, f.end), `${n} ${n === 1 ? 'event' : 'events'}`].filter(Boolean).join(' · '); }
+    case 'period': { const p = period(w, f.id); return p ? ['Period', p.name && periodWhen(p, cal), p.row && rowName(periodRows(w).find((r) => r.id === p.row))].filter(Boolean).join(' · ') : ''; }
     // (shell-90: in plain words, "A point in “Battles and sieges”".)
     case 'feature': { const l = w.get('layer', w.get('feature', f.id)?.layer_id ?? ''); return `${LAYER[l?.kind ?? ''] ?? 'A point'} in “${l?.name ?? 'a layer'}”${l && l.space_id !== s.spaceId ? ` · on ${w.get('map_space', l.space_id)?.name ?? 'another map'}` : ''}`; }
     case 'shot': return ['Shot', years(f.start, f.end)].filter(Boolean).join(' · ');
@@ -118,6 +121,7 @@ function textOf(f: Found): string {
   const w = store.world!;
   if (f.kind === 'event') return eventText(w.get('event', f.id)!);
   if (f.kind === 'chapter') return chapterSettings(w.get('event_group', f.id)!).summary ?? '';
+  if (f.kind === 'period') return period(w, f.id)?.notes ?? '';
   if (f.kind === 'shot') { try { const o = (JSON.parse(w.get('sequence', f.id)!.settings) as { overlays?: Array<{ kind: string; text: string }> }).overlays ?? []; return o.filter((x) => x.kind === 'text').map((x) => x.text).join('\n'); } catch { return ''; } }
   return f.kind === 'entity' || f.kind === 'feature' || f.kind === 'relation' ? w.get(f.kind, f.id)?.notes ?? '' : '';
 }
@@ -138,6 +142,7 @@ function Mark({ f }: { f: Found }) {
   const w = store.world!;
   if (f.kind === 'entity' && f.as !== 'person' && f.as !== 'city') { const e = w.get('entity', f.id); return e ? <FillSwatch entity={lookedEntity(w, e)} /> : null; }
   if (f.kind === 'event') { const c = typeColor(w, w.get('event', f.id)?.type_id ?? ''); return <span className={`swatch event-mark${drawnTest(w)(f.id) ? '' : ' undrawn'}`} style={c ? { color: c } : undefined} />; }
+ if (f.kind === 'period') return <span className="swatch period-mark" style={{ background: period(w, f.id)?.color }} />;
   if (f.kind === 'chapter') return <span className="swatch round" style={{ background: w.get('event_group', f.id)?.color }} />;
   return null;
 }
@@ -152,7 +157,7 @@ export const FoundSaid = memo(function FoundSaid({ f, words, ago, note, pics }: 
     <>
       {pics && <span className={`find-pic${pic ? '' : ' none'}`}>{pic && <MapPicture id={'shot' in pic ? `shot:${pic.shot}` : `find:${f.kind}:${f.id}`} of={pic} w={PIC.w} h={PIC.h} />}</span>}
       <span className="find-said">
-        <span className="find-name"><Mark f={f} /><b className="cut"><NameLit name={f.name || 'Unnamed'} words={words} /></b>{f.kind !== 'relation' && f.kind !== 'layer' && f.kind !== 'view' && <StatusMark at={statusOf(w, f.kind as StatusKind, f.id)} />}</span>
+        <span className="find-name"><Mark f={f} /><b className="cut"><NameLit name={f.name || (f.kind === 'period' && nameOfThing({ kind: 'period', id: f.id })) || 'Unnamed'} words={words} /></b>{f.kind !== 'relation' && f.kind !== 'layer' && f.kind !== 'view' && f.kind !== 'period' && <StatusMark at={statusOf(w, f.kind as StatusKind, f.id)} />}</span>
         <span className="muted find-line cut">{whatOf(f)}{t ? ` · changed ${sayAgo(t.changed.at, Date.now())}` : ''}</span>
         {more && <span className="find-line cut">{more}</span>}
       </span>

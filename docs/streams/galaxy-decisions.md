@@ -3,6 +3,44 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3006 (23 December 2026): the new look, round 6: dust made by flow, pink as glowing gas, starlight as grain; from above the new Milky Way is now chosen over the user's reference by 9 of 10 fresh judges; close in it is not there yet; nothing built
+
+**Result first**: among 7 photographs three fresh judges name ours as made with 91 % sureness, **the user's reference 93 %**, today's
+app 99 %. **Asked which of two is the better picture, more real and finer, 9 of 10 choose ours over the reference** (four "plain"; each
+side shown first equally often), where it lost 25 of 25 at the round's start; earlier galaxies of the round won 15 of 15 against
+today's app. **It wins as a photograph** (black sky, light that breaks up into stars, sharp to the rim): all ten still call the
+reference's dust richer or finer, seven its bar or middle better. **A fresh critic**: the whole "nearly", tilted "nearly", close **no**,
+nearest **no** ("wriggly threads" over "coloured fog"). Two last tries at the
+close dust were refused by two fresh judges, 4 of 4.
+
+**Why**: round 5's two weakest things (dust as dabs, pink as flat discs), and a blind test with no known mark. **What**
+(`docs/research/galaxy-look/kit5/`: `make7.py`, `flow7.py`, `cam7.py`, `sky7.py`; nothing in `src/`):
+- *Dust*: a hundred million parcels of gas carried by random flows from 1.6 kpc to 9 pc, the largest first, and by the arms' own flow to
+  their lanes. A flow lives by the square of its size, so the disc's turning draws the large ones out into long lanes. Threads stand
+  only where the gas is dense; the rest is smoke. In three dimensions, askable at any place and nearness.
+- *Pink*: glowing gas marched through with the dust: rims, threads and ragged knots, a bright heart, a faint skirt.
+- *Stars*: born on the dust's lines, in bursts and ragged clouds. **No starlight is smooth**: faint stars stay sharp, the points stand
+  gathered in the arms, and the light itself is grain, the more so the fainter it is.
+- *Layout (a)*, the kept Milky Ways' arms, made by the same rules in one go: it holds up by my eye (not judged).
+
+**Measured**: light by rings within 15 % of the reference's out to 15 kpc, most rings within 6; pink 1.29 % of the disc (1.08); star points
+5.8 a thousand pixels (5.1; photographs 7.6 to 18); dark lines nearly as long as the reference's and M51's. A galaxy in 2¾ to 3½
+minutes, the whole photographed in 50 s, a close view in 5 to 9 minutes. **The whole recipe, and every number fitted to the
+reference with a rule of our own for each: `LOG.md` section 11**; every judging (13): `BLIND.md`. Pictures: `r6-1-milky-way.jpg`,
+`r6-2-close.jpg`, `r6-3-layers.jpg`, `blind-6.jpg`, `full/r6-*`, `trials/R6-*`.
+
+**What it cost to learn**: (1) Every judge knows a painted Milky Way by name, so it cannot pass among photographs; pairs tell more, but only
+with each side first equally often. (2) How the stars' light is laid outweighed all else: the same galaxy went from level to 9 of
+10 by it alone. (3) My eye was wrong four times against fresh judges: g22, which it liked best, lost 10 of 10. (4) The judges are one language
+model, not people: the user's eye outranks them.
+
+**Tried and not kept**: dust feathers between the arms, much brighter points and a slim bar with a nucleus (g22); a longer life for
+flows of every size (combs); threads everywhere (crackle); the smallest flows squeezed harder (smears); colour in the grain (blotches).
+
+**Open, worst first**: close in, beside M51 at one scale; a flat grey-blue veil between and beyond the arms (9 of 10); loose scraps of arm
+at the rim (5 of 10); the bar without a nucleus; tilted, no bulge above the disc. **Not tried**: other kinds and an edge-on view through this
+making; whether the grain can stay in its place while a view turns, which an app needs.
+
 ## D3005 (22 December 2026): the new look, round 5: the new way's star light and arms mended by their causes; arms read as arms in two layouts; a stranger's eye still tells it more easily than today's app; nothing built
 
 **Result first**: three fresh blind judges, twice (before and after one round of mends), named all four of ours

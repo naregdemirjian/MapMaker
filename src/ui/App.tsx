@@ -67,6 +67,9 @@ import { ProjectsPage } from './components/ProjectsPage.tsx';
 import { LinkDialog, goLinkBack } from './components/Links.tsx';
 import { OwnBodyDialog } from './components/OwnSystem.tsx';
 import { deleteChapterNow } from './chapter-acts.ts';
+import { PeriodBox } from './components/PeriodBox.tsx';
+import { deletePeriodsNow, openPeriodBox } from './period-acts.ts';
+import { standsAt } from './period-draft.ts';
 import { ContextMenu, deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked, deleteThingsAsked } from './components/ContextMenu.tsx';
 import { stepOut } from './timeline/Path.tsx';
 import { HistoryPlayer } from './components/Timeline.tsx';
@@ -286,6 +289,7 @@ export function App() {
         // (D551, views-102) Alt+←: back down the link last gone up.
         if (e.key === 'ArrowLeft' && e.altKey && !mod && goLinkBack()) { e.preventDefault(); return; }
         // (D547, properties-27) F2: the name of the thing chosen, ready for typing at the top of Properties.
+        if (e.key === 'F2' && !mod && store.selection?.kind === 'period') { e.preventDefault(); openPeriodBox(store.selection.id, standsAt(store.selection.id)); return; }
         if (e.key === 'F2' && !mod && store.selection && ['entity', 'event', 'layer', 'group', 'chapter'].includes(store.selection.kind)) {
           e.preventDefault();
           // (D686) An event on the Timeline page: its boxes where it stands.
@@ -371,6 +375,7 @@ export function App() {
         if (store.also) { e.preventDefault(); deleteThingsAsked([...ents, ...shapes]); }
         else if (ents.length) { e.preventDefault(); deleteEntitiesAsked(ents, false); } else if (evs.length) { e.preventDefault(); deleteEventsAsked(evs, false); } else if (chs.length) { e.preventDefault(); deleteChanges(chs); } else if (shapes.length) { e.preventDefault(); deleteFeaturesAsked(shapes); }
         else if (store.selection?.kind === 'chapter') { e.preventDefault(); deleteChapterNow(store.selection.id); }
+        else if (store.selection?.kind === 'period') { e.preventDefault(); deletePeriodsNow([store.selection.id]); }
       }
     };
     // (input-34, D497, D678) The mouse's Back and Forward side buttons: the same.
@@ -420,6 +425,7 @@ export function App() {
       {s.home && sharedLook(<Home />)}
       <PlanPortal />
       <EditPrompt />
+      {sharedLook(<PeriodBox />)}
       <ColourSwatches />
       {/* ((D609) The menus too: the star screen's menu bar opens the same menus as the main screen's, drawn alike.) */}
       {sharedLook(<ContextMenu />)}

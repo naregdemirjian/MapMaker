@@ -2,16 +2,21 @@
 // hands as bars, and a frame round the years in view. The frame is dragged along, or by its ends; a click elsewhere
 // brings the view there; with all of the story in view, a stretch drawn over the line is what is looked at.
 import { memo, useLayoutEffect, useMemo, useRef } from 'react';
-import { fromApproxYear } from '../../core-time/index.ts';
+import { fromApproxYear, toApproxYear } from '../../core-time/index.ts';
+import type { PeriodLane } from '../../domain/periods.ts';
 import { calendarNow } from '../calendar-now.ts';
 import { fitYears } from '../chapter.ts';
+import { shownPeriods, useMaking } from '../period-draft.ts';
+import { store } from '../store.ts';
 import { ENDS, paintWhole } from './paint-rows.ts';
 import type { Chapter, Item } from './story.ts';
 
+/** The most lines of periods at its top. */
+const LINES = 3;
 interface Hold { is: 'move' | 'start' | 'end' | 'draw'; x: number; start: number; end: number; far: boolean }
 
-export const WholeStory = memo(function WholeStory({ w, h, chapters, span, start, end, colour, years, still }: {
-  w: number; h: number; chapters: readonly Chapter[]; span: { from: number; to: number }; start: number; end: number; colour: (ch: Chapter, x: Item) => string;
+export const WholeStory = memo(function WholeStory({ w, h, chapters, periods: lanes, span, start, end, colour, years, still }: {
+  w: number; h: number; chapters: readonly Chapter[]; /** The user's periods, in their lines. */ periods: readonly PeriodLane[]; span: { from: number; to: number }; start: number; end: number; colour: (ch: Chapter, x: Item) => string;
   /** Other years in view, while they are moved; and once they lie still. */
   years: (a: number, b: number) => void; still: () => void;
 }) {
@@ -27,12 +32,15 @@ export const WholeStory = memo(function WholeStory({ w, h, chapters, span, start
     const most = Math.max(1, ...bins.values());
     return { marks, land: [...bins].map(([b, n]) => ({ y: span.from + (b / (room / 3)) * long, share: n / most })) };
   }, [chapters, span.from, long, room, colour]);
+  // (One being drawn or named: as it is in the hand.)
+  const held = useMaking().held.length > 0, now = held ? shownPeriods(store.world!).lanes : lanes;
+  const lines = useMemo(() => now.slice(0, LINES).flatMap((l, line) => l.list.map((p) => ({ from: toApproxYear(p.start), to: toApproxYear(p.end), colour: p.color, line }))), [now]);
   useLayoutEffect(() => {
     const c = canvas.current!, dpr = window.devicePixelRatio || 1, cw = Math.max(1, Math.round(w * dpr)), ch = Math.max(1, Math.round(h * dpr)), g = c.getContext('2d')!;
     if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    paintWhole(g, { w, h, from: span.from, to: span.to, marks, land });
-  }, [w, h, marks, land, span.from, span.to]);
+    paintWhole(g, { w, h, from: span.from, to: span.to, marks, land, periods: lines });
+  }, [w, h, marks, land, lines, span.from, span.to]);
 
   const all = start <= span.from + long * 1e-6 && end >= span.to - long * 1e-6, a = Math.max(ENDS - 8, Math.min(w - ENDS + 2, x(start))), b = Math.max(a + 6, Math.min(w - ENDS + 8, x(end)));
   const at = (e: { clientX: number }) => e.clientX - box.current!.getBoundingClientRect().left;

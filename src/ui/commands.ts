@@ -12,6 +12,7 @@ import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
 import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked, deleteThingsAsked, openHere, openMenu } from './components/ContextMenu.tsx';
 import { deleteChapterNow } from './chapter-acts.ts';
+import { deletePeriodsNow, newPeriodHere } from './period-acts.ts';
 import { savedViews } from '../domain/views.ts';
 import { hasBorderMoves } from '../domain/border-switches.ts';
 import { openMapMoves } from './border-move-ui.ts';
@@ -184,8 +185,8 @@ export const COMMANDS: Command[] = [
   { id: 'redo', name: 'Redo', shortcut: 'Ctrl+Y', enabled: (s) => planning() ? planNow().line.future.length > 0 : s.undoNow().canRedo || (!inStudio(s) && penInHand(s)), run: (s) => { if (planning()) planBack(true); else if (!inStudio(s) && penInHand(s)) s.penRedoPiece(); else s.redo(); } },
   // (continuity-14, D498) Right after a mistake Undo cannot mend: the versions and backups, found where Undo is.
   { id: 'versions-back', name: 'Go back to an earlier version…', run: dialog('versions') },
-  { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (storyItemChosen(s) || s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0 || s.chosen('feature').length > 0 || s.selection?.kind === 'chapter'),
-    run: (s) => { if (storyItemChosen(s)) { removeItems(chosenItems()); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (s.also) deleteThingsAsked([...ents, ...s.chosen('feature')]); else if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); else if (s.chosen('feature').length) deleteFeaturesAsked(s.chosen('feature')); else if (s.selection?.kind === 'chapter') deleteChapterNow(s.selection.id); } },
+  { id: 'delete', name: 'Delete what is chosen', shortcut: 'Delete', keyedElsewhere: true, enabled: (s) => world(s) && (storyItemChosen(s) || s.chosen('entity').length > 0 || s.chosen('event').length > 0 || s.chosen('change').length > 0 || s.chosen('feature').length > 0 || s.selection?.kind === 'chapter' || s.selection?.kind === 'period'),
+    run: (s) => { if (storyItemChosen(s)) { removeItems(chosenItems()); return; } const ents = s.chosen('entity'), evs = s.chosen('event'), chs = s.chosen('change'); if (s.also) deleteThingsAsked([...ents, ...s.chosen('feature')]); else if (ents.length) deleteEntitiesAsked(ents, false); else if (evs.length) deleteEventsAsked(evs, false); else if (chs.length) deleteChanges(chs); else if (s.chosen('feature').length) deleteFeaturesAsked(s.chosen('feature')); else if (s.selection?.kind === 'chapter') deleteChapterNow(s.selection.id); else if (s.selection?.kind === 'period') deletePeriodsNow([s.selection.id]); } },
   // (D522, storyline-28) A placed thing chosen on the story line: what its own menu does, in the Edit menu too.
   { id: 'story-duplicate', name: 'Duplicate', visible: (s) => storyItemChosen(s), enabled: (s) => storyPlaced(s)?.kind !== 'link', run: (s) => { const it = storyPlaced(s); if (it) duplicateItem(it); } },
   { id: 'story-front', name: 'Bring to the front', visible: (s) => storyItemChosen(s), run: (s) => { const it = storyPlaced(s); if (it) orderItem(it, true); } },
@@ -276,6 +277,7 @@ export const COMMANDS: Command[] = [
   { id: 'statistics', name: 'Statistics…', enabled: (s) => world(s) && !!space(s) && space(s)!.kind !== 'plane' && !isSpaceMap(space(s)), run: (s) => s.panelOrDialog('statistics', 'statistics') },
   // History
   { id: 'new-event', name: 'New event…', shortcut: 'Ctrl+E', enabled: world, run: dialog('new-event') },
+  { id: 'new-period', name: 'New period…', enabled: (s) => world(s) && !s.onStarMap, run: () => newPeriodHere() },
   // (input-22, D497) Stopping a recording has a key of its own (Esc rightly leaves a recording on).
   { id: 'stop-recording', name: 'Stop recording into the event', shortcut: 'Ctrl+Shift+E', enabled: (s) => world(s) && !!s.recordEventId, run: (s) => s.set({ recordEventId: null }) },
   { id: 'event-types', name: 'Event types…', enabled: world, run: (s) => s.panelOrDialog('types', 'event-types') },
@@ -359,7 +361,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
   // (shell-76) Delete this map at the foot, set apart, in red.
   { id: 'map', name: 'Map', items: ['new-map', 'last-map', 'rename-map', 'copy-map', 'link-map', '-', 'terrain-look', 'sea-level', 'border-moves', 'calendar', 'show', '-', 'open-planet-studio', 'own-add-star', 'own-add-planet', 'own-add-moon', 'space-look', 'galaxy-render', '-', 'new-layer', 'flat-library', '-', 'statistics', '-', 'delete-map'] },
   // (shell-82) 'Events', not to be confused with the History studio. (D537) Today's countries and cities are made in History.
-  { id: 'history', name: 'Events', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
+  { id: 'history', name: 'Events', items: ['new-event', 'new-period', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },
   // (shell-70, shell-71) Small headings; Presentation once, its Shots and Export under it.
   { id: 'window', name: 'Window', items: ['plan', '#Studios', 'home', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`)] : [`studio-${st.id}`])), '#Panels', 'small-map', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },

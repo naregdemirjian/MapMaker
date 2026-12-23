@@ -46,6 +46,7 @@ import { cleanIcon, type CharacterIcon, type RouteStyle } from '../render-engine
 import type { TerritoryFill, FrontTeeth } from '../render-engine/map-renderer.ts';
 export type { CharacterIcon } from '../render-engine/icons.ts';
 import { cleanStatistics, type Statistic } from '../presentation/statistics.ts';
+import { periodsLetGo } from './periods.ts';
 export { FEATURE_KINDS, DEFAULT_FEATURE_STYLE, isFeatureKind, featureStyle, type FeatureKind, type FeatureStyle } from '../render-engine/feature-style.ts';
 import { featureStyle as featureLook } from '../render-engine/feature-style.ts';
 import { cityFilterOf, placeMeta, placeMetaOf, sameCity, type CityFilter, type TodayPlace } from './places.ts';
@@ -2448,6 +2449,7 @@ export function deleteEvents(world: World, ids: string[]): CommandResult {
   if (!set.size) throw new Error('Choose at least one event.');
   const first = world.get('event', [...set][0])!.name;
   return run(world, set.size === 1 ? `Delete event "${first}"` : `Delete ${set.size} events`, (tx) => {
+    periodsLetGo(tx, set);
     for (const ef of world.all('effect')) if (set.has(ef.event_id)) tx.remove('effect', ef.id);
     for (const m of world.all('event_group_member')) if (set.has(m.event_id)) tx.remove('event_group_member', m.id);
     for (const id of set) tx.remove('event', id);
@@ -2510,6 +2512,7 @@ export function deleteBranch(world: World, id: string): CommandResult<number> {
   const gone = branchAndBelow(world, id);
   return run(world, gone.size > 1 ? `Delete branch "${row.name}" and the ${gone.size - 1} branch${gone.size === 2 ? '' : 'es'} from it` : `Delete branch "${row.name}"`, (tx) => {
     const events = new Set(world.all('event').filter((e) => gone.has(e.branch_id)).map((e) => e.id));
+    periodsLetGo(tx, events);
     for (const ef of world.all('effect')) if (events.has(ef.event_id)) tx.remove('effect', ef.id);
     for (const m of world.all('event_group_member')) if (events.has(m.event_id)) tx.remove('event_group_member', m.id);
     for (const e of events) tx.remove('event', e);
@@ -4734,6 +4737,7 @@ export function removeDisaster(world: World, id: string): CommandResult {
       if (all.some((st) => st.id === th.crater)) tx.update('map_space', { ...space, settings: JSON.stringify({ ...settings, sculpt: all.filter((st) => st.id !== th.crater) }) });
     }
     if (th.ownEvent && th.eventId && tx.world.get('event', th.eventId)) {
+      periodsLetGo(tx, new Set([th.eventId]));
       for (const m of tx.world.all('event_group_member')) if (m.event_id === th.eventId) tx.remove('event_group_member', m.id);
       tx.remove('event', th.eventId);
     }

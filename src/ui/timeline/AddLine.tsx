@@ -10,7 +10,8 @@ import { homeChapter } from '../../domain/chapters.ts';
 import { chapterNow } from '../chapter.ts';
 import { Icon } from '../components/Icon.tsx';
 import { readEventList } from '../event-list.ts';
-import { planning } from '../plan/turn.ts';
+import { holderOf } from '../keys.ts';
+import { useSides } from '../plan/turn.ts';
 import { store, useStore } from '../store.ts';
 import { addEvent, addLines, around, dayViewed, intoItems, intoNow, intoOf, intoSays, saidIfHidden, usualEnd, type Into } from './adding.ts';
 
@@ -43,7 +44,13 @@ function useLine() {
 /** The line itself. `big`: the box of a story not begun; `added`: the events made, to show them where they are. */
 function Line({ big, added, placeholder }: { big?: boolean; added: (ids: string[]) => void; placeholder: string }) {
   const { text, setText, line, into, setInto, cal } = useLine(), box = useRef<HTMLInputElement>(null), [on, setOn] = useState(false);
-  useEffect(() => { if (kept.ready || (big && !planning() && !store.home && !store.dialog && !store.ask && (document.activeElement ?? document.body) === document.body)) box.current?.focus(); kept.ready = false; }, []);
+  const away = useSides().on || !!store.home;
+  // (The box of a story not begun has the keyboard as soon as the page is seen: taken from the tab just pressed, not from a box being written in.)
+  useEffect(() => {
+    const a = document.activeElement as HTMLElement | null, h = holderOf(a), writing = (h === 'text' || h === 'list') && a!.checkVisibility({ visibilityProperty: true });
+    if (kept.ready || (big && !away && !store.dialog && !store.ask && !writing)) box.current?.focus();
+    kept.ready = false;
+  }, [away]);
   const start = line?.when?.start ?? dayViewed(), end = line?.when?.end ?? usualEnd(start);
   const add = () => {
     if (!line) return;

@@ -127,3 +127,294 @@ stars, equal pin-points); no resolved star grain or sensor noise.
 Notes: three judges agree within a few points, so one judge was a fair measure before. Half of what they name is
 not the galaxy at all (framing, sky, grain): no mend of arms or dust moves those. Two of ours in one set tell on
 each other.
+
+## Round 6 (22 and 23 December 2026): the reference among the photographs. `blind-6.jpg`
+
+Pictures by `kit5/blind7.py`, 800 pixels square, three fresh judges a set, three orders, told only that some may be
+computer-made. **Set 1**: ours (layout (b), dust by flow, pink as gas), today's app, **the user's reference** and the 7
+photographs. **Set 2**: ours alone among the 7, but framed as a photograph is: tilted 24°, off the middle, cut by the
+frame, an empty patch of a real photograph's sky and grain laid over it (for this test only; nothing of it is kept).
+
+First run (galaxy g7). No photograph miscalled; every picture that is not one was named:
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 95, 90, 90 | **92 %** |
+| Ours | 98, 97, 95 | 97 % |
+| Today's app | 99, 99, 98 | 99 % |
+| Ours, framed as a photograph | 93, 92, 94 | 93 % |
+
+Order of how convincing, all three judges alike: the photographs, the reference, ours, today's app.
+- **The reference is named as surely as ours were in round 5.** "Named by a judge" is therefore no mark that a painted
+  Milky Way can pass: the mark is "no more surely than the reference".
+- All judges say that they **knew all seven photographs by name** (M83, M101, NGC 1300 ...), so an unknown galaxy tells on
+  itself. One saw the working folder's name. The second run turns and mirrors the photographs and hides the folder.
+- The frame, the sky and the grain are worth some 4 points of sureness, not the half that round 5 guessed. One judge
+  of the framed picture: "passes at first glance"; another: "its colours and outer arms nearly pass".
+- **What they name** (counted from their reports): the bar, "a smooth cream lozenge with no bright nucleus" (all three of
+  set 2); stars as "soft round blobs of nearly one size" and dust "like short combed hairs" (all three of set 1); pink
+  "round, alike and sprinkled everywhere" (four of the six). In the photographs they praise dust that is "torn",
+  "woolly", "broken into irregular flecks".
+
+**Second run** (galaxy g9, after mends for those four: star grain, woolly dust, long lanes, ragged pink), every picture
+mirrored or turned by lot, the folder's name hidden. No photograph miscalled; all seven were still
+known (one judge gave one of them a wrong name).
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 93, 88, 88 | **90 %** |
+| Ours | 95, 95, 93 | 94 % |
+| Today's app | 99, 99, 99 | 99 % |
+| Ours, framed as a photograph | 94, 93, 93 | 93 % |
+
+**Pairs** ("which is the better picture of a galaxy: more real, finer?"), five fresh judges each, sides swapped:
+
+| | chosen | how clear |
+|---|---|---|
+| **Ours beside today's app** | **ours 5 of 5** | "plain" five times |
+| Ours beside the reference | the reference 5 of 5 | "plain" five times, "by far" never |
+
+- For ours against today's: "the arms are built of unresolved starlight, with grain, dust and pink nebulae all sitting in
+  one disc"; "passes for a telescope photograph at first glance". Against today's: "confetti on fog", "stamped dots",
+  dust "like thin brown pen strokes". For today's: "the better core, with a bright point nucleus and a soft falloff".
+- For the reference against ours: "long, branching filaments that wind with the arms", "a hot core fading through warm
+  inner arms", pink "of many sizes and brightnesses". Against the reference: smeared outskirts, dark blotches in the sky.
+- **What is named in ours** (counted from the sixteen reports): **the bar, 13 of 16** ("a flat, sharp-edged slab with blunt
+  ends and almost no nucleus"); **the pink, 12 of 16** ("near-identical red knots strung like beads", "hard-edged flakes
+  of one tint"; two others praise it); **the dust, all five who saw it beside the reference and nobody else** ("short
+  crumbs", "scattered flecks instead of lanes"); the inner disc ("a flat, evenly mottled brown plate"); "evenly speckled".
+
+**Third run** (galaxy g11: a glowing heart, unequal glowing pink, light by rings set; the plain set and the pairs; the framed
+set was left out, its question being answered). No photograph miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 93, 90, 92 | **92 %** |
+| Ours | 96, 95, 95 | 95 % |
+| Today's app | 99, 99, 99 | 99 % |
+
+**Pairs: ours beside today's app: ours 5 of 5, "plain" each time. Ours beside the reference: the reference 5 of 5, "plain".**
+
+- Named in ours (counted by hand from the thirteen reports, only where the words are about ours): **the dust between the arms,
+  10 of 13** ("short, disconnected black scratches that never join into proper lanes", "dark cracks like a noise pattern,
+  ignoring the arms"); **the star grain too even, 8 of 13** ("the same fine star powder everywhere"); pink alike, 6; **the
+  bar, 4** (it was 13 of 16). The heart was mended; a change to the dust made in the same step had made the dust worse.
+
+**Fourth run** (galaxy g13: dust drawn out by the disc's turning, star clouds unequal, a smaller, whiter heart). No photograph
+miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 94, 90, 90 | **91 %** |
+| Ours | 95, 93, 94 | 94 % |
+| Today's app | 99, 98, 98 | 98 % |
+
+**Pairs: ours beside today's app: ours 5 of 5, now three times "by far" and twice "plain". Ours beside the reference: the
+reference 5 of 5, "plain" each time.** For ours against today's: "A passes for a telescope photograph at first glance". Two of
+the three on the set: ours "could pass at a glance", today's app not.
+
+- Named in ours: **the dust in the inner disc, 13 of 13** ("short, brushed strokes like hair", "combed fur"); **the dust lane
+  on the bar, 10 of 13** ("a dark squiggle like a crack"); knots strung evenly "like beads", 6; stars "sprinkled evenly like
+  spray" or arms as "even bands", 4. All ten who placed the dust's fault placed it in the inner disc, not between the outer
+  arms as before. The first two had plain causes and were mended at once (`LOG.md` 11, trial 20).
+
+**Fifth run** (galaxy g14: the inner disc with broad long shades in place of hair, a bar without a crack, star birth in bursts, a
+brighter heart). No photograph miscalled. **For the first time ours is named no more surely than the reference: the mark
+that the first run set.**
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 96, 96, 88 | **93 %** |
+| **Ours** | 90, 93, 93 | **92 %** |
+| Today's app | 99, 99, 98 | 99 % |
+
+One of the three ranks ours above the reference, two below; today's app is last for all three. With three judges a run, a
+difference of some 3 points is chance: read it as "alike".
+
+**Pair, ours beside the reference: the reference 5 of 5 still, but four times "narrow"** (in the three runs before "plain" each
+time) and once "plain". For ours: "crisper star grain and the cleaner, more photographic sky, which keeps it close". The pair
+with today's app was not asked again (15 of 15 for ours in the three runs before).
+
+- Named in ours: **the middle, 5 of 8, all five of the pairs** ("a soft, out-of-focus glow, barely joined to the crisp arms
+  around it"); the disc's even round fade, 4 ("like a vignette"); pink patches alike or "stamped on", 4; dust as "hairline
+  cracks" or "torn scraps", 4; a sky with almost no far galaxies, 1.
+- Named in the reference, by all five of the pairs: murky, smoky outskirts, "which look painted".
+
+**Sixth run** (galaxy g15: veins across the bar, a lopsided rim, a rosier pink). No photograph miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 92, 95, 94 | **94 %** |
+| **Ours** | 91, 93, 93 | **92 %** |
+| Today's app | 99, 99, 99 | 99 % |
+
+All three rank the reference above ours and today's app last. **Pair, ours beside the reference: the reference 5 of 5, twice
+"narrow", three times "plain"**: no better than the fifth run.
+
+- Named in ours: **the middle, 8 of 8** ("a soft, out-of-focus smear with little structure"); the dust, 6 ("short separate
+  dabs", "blotchy dust instead of clear lanes"); arms closing "into near-rings", 3; pink "pasted-on", blotchy or
+  alike, 3; an even haze or fade, 4.
+- **g14 beside g15**, five fresh judges, sides swapped: **g14 4 of 5, "narrow" every time**. All five prefer g15's colour or
+  pink, and all five fault its haze ("a milky blue haze over the outer disc softens the star clouds"); four fault g14's rim
+  ("fades in a near-perfect circle", "like a vignette"). The haze was my lopsided rim, which brightened the smooth blue
+  light on one side: mended (`LOG.md` 11, trial 27).
+
+**Seventh run** (galaxy g16: a net of dust beside a clear bar, pink in many small knots, no haze from the rim). No
+photograph miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 94, 90, 94 | **93 %** |
+| **Ours** | 94, 95, 94 | **94 %** |
+| Today's app | 99, 99, 99 | 99 % |
+
+All three rank the reference above ours, today's app last. "08 [ours] could pass at a quick glance or small size."
+**Pair, ours beside the reference: ours 2 of 5, for the first time (0 of 25 in the five runs before)**, once "plain" and once
+"narrow"; the reference 3 of 5, twice "plain", once "narrow". All five judges faulted the reference's outskirts.
+
+- For ours: "reads as a telescope photograph: its arms break up into crisp star clouds and pink knots, dust lanes hug the arms'
+  inner edges"; "a cleaner black sky and a more natural outer disc".
+- **What is still named lies in one place, the middle**: the dust beside the bar, 7 of 8 ("short brown brush-strokes that don't
+  read as real dust lanes"); the bar itself, 6 of 8 ("a blank glow", "burnt-out ... with no distinct nucleus"). Star specks
+  too even, 4. **The pink is named by nobody any more** (12 of 16 in the second run), nor is the haze.
+- For the reference: "its bar runs into the arms at both ends, the dust lies in thin branching threads along them".
+
+**Eighth run** (galaxy g17: the cause of the combed dust mended, a true net of threads; `LOG.md` 11, trial 33). No photograph
+miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 93, 85, 88 | **89 %** |
+| **Ours** | 92, 90, 90 | **91 %** |
+| Today's app | 99, 98, 98 | 98 % |
+
+All three rank the reference above ours, today's app last. **Pair, ours beside the reference: the reference 5 of 5, three times
+"narrow", twice "plain".** Ours is named less surely than in any run before, and yet loses every pair: the threads had become
+sharp, and now their fault was plain to see.
+
+- Named in ours: **the dust, 8 of 8** ("thin cracks laid over the disc", "crack-like squiggles of much the same size, more scattered
+  over the disc than gathered into lanes"); knots and clusters as "soft round dots" with "the same soft glow", 5; the bar, 4.
+- For ours: "a cleaner black sky and crisp, bright blue arms", "a truer black sky and a more natural fade at the rim".
+
+**Ninth run** (galaxy g18: large flows lead, ragged star clouds; `LOG.md` 11, trial 37). No photograph miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 95, 88, 90 | **91 %** |
+| **Ours** | 94, 94, 93 | **94 %** |
+| Today's app | 99, 99, 99 | 99 % |
+
+All three rank the reference above ours, today's app last. **Pair, ours beside the reference: the reference 5 of 5, once "narrow",
+four times "plain".** Named in ours, 8 of 8: the dust ("short worm-like strokes that ignore the arms", "short, dark, scratchy
+strokes, like brush hairs or cracks laid over the disc, not continuous lanes"). Also: "almost no background galaxies" (2 of 3),
+"the round glow fades like a vignette". For ours: "good grainy star clouds", a cleaner sky, a more natural rim.
+
+**Tenth run** (galaxy g21: long unbroken lanes, a smoky middle, a sky with far galaxies; `LOG.md` 11, trial 42). No photograph
+miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 95, 95, 90 | **93 %** |
+| **Ours** | 96, 93, 94 | **94 %** |
+| Today's app | 99, 99, 99 | 99 % |
+
+All three rank the reference above ours, today's app last. **Pairs, ours beside the reference, ten judges, each side first five
+times: ours 5 of 10, all ten "narrow". But every one of the ten chose the picture that was shown first**: the two are now so
+near that the order decides. (The first five of these alone said "ours 3 of 5", because ours stood first three times. From here
+on, each side comes first equally often; in the runs before, "ours 0 of 5" was no matter of order, "ours 2 of 5" may have been.)
+
+- For ours: "reads as one photograph: clean black sky with sharp foreground stars, blue arms that break into star grain, and dust
+  and pink knots lying along the arms' inner edges where they should."
+- Named in ours (counted by hand): the haze between the arms, 7 of 10 ("flat grey haze under an even sprinkle of dots"); the
+  dots, 6; the bar or core as soft, 4. The dust, named by 8 of 8 a run before, by 1 of 10.
+- For the reference: finer, branching dust; arms that fork and fray; the bar feeding the arms. Against it, ten of ten: its
+  painted outskirts.
+
+**Eleventh run** (galaxy g22: star points gathered and unequal, dust laid between the arms, a slim bar with a small nucleus;
+trials 43 to 45). No photograph miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 95, 88, 90 | **91 %** |
+| **Ours** | 96, 95, 96 | **96 %** |
+| Today's app | 99, 98, 99 | 99 % |
+
+**Pairs, ten judges, each side first five times: the reference 10 of 10, eight times "plain".** A step back, though the maker's
+own eye liked this picture best of all. Named: the bar, 9 of 10 ("a soft beam of light laid over a smooth beige disc"), the
+points, 9 ("glitter strewn over flat blue-grey fog"), the new dust, 8 ("short scratchy dashes"). **Not kept.**
+
+**Twelfth run: two pictures of the same galaxy (g21) against each other**, six fresh judges a time, each side first three times.
+What was changed is only how its stars are laid (trials 46 and 47).
+
+| | chosen | how clear |
+|---|---|---|
+| **Faint stars as fine grain** instead of blurred to a haze | **6 of 6** | three times "plain" (each time shown second), three times "narrow" |
+| **Points gathered in the arms, more light beneath**, against the first row's winner | 3 of 6 | "narrow" six times; all six chose the picture shown second: level |
+
+- "In B the arms break up into fine star grains and small clusters ... much as a large telescope resolves a nearby galaxy. In A the
+  same arms melt into a milky blue glow with dots strewn on top." The fault left, six of six: the grain "too even in size and
+  brightness, like salt", "with little smooth light beneath".
+- The second pair, faults: against the plain grain "same-size star specks scattered evenly over disc and halo, like salt"; against the
+  gathered points "the outer disc goes soft and smoky ... where stars should resolve". The last picture takes the good of both:
+  points and body gathered in the arms, and the smooth light itself as grain, the more so the fainter it is (trial 48).
+
+**Thirteenth run, the last** (galaxy g21 with its stars laid so; layout (b)). No photograph miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 96, 90, 93 | **93 %** |
+| **Ours** | 93, 92, 89 | **91 %** |
+| Today's app | 99, 98, 99 | 99 % |
+
+**Named less surely than the reference: the round's mark is met.** Two of the three rank ours above it. **Pairs, ten judges, each
+side first five times: ours 9 of 10**, four "plain", five "narrow"; the tenth "narrow" for the reference. This time the order did
+not decide: ours was chosen five times out of five when shown first, four out of five when shown second.
+
+- For ours: "reads at once as a telescope photograph: clean black sky, sharp spiked stars, arms that break up into fine points of blue
+  starlight, with pink knots and dark dust lying along their inner edges as they do in real spirals".
+- **It wins as a photograph, not by its dust or its bar.** All ten still say that the reference has the richer or finer dust; seven,
+  the better bar or middle. What costs it the pair is its painted outskirts, named by ten of ten.
+- Named in ours: the disc between and beyond the arms as "a flat, even grey-blue veil that ends in a neat round fade", 9 of 10 (and 3 of
+  3 in the sets); "loose scraps of arm" at the rim, 5 of 10; the bar, 1 of 10 (2 of 3 in the sets: "without a distinct nucleus"). The
+  points, named by 9 of 10 two runs before, by nobody.
+
+**The close views** (galaxy g21; the critic's answers: `LOG.md` section 11, end). Two last tries at the close dust (trial 49) beside the rules as they
+were, at 8 and at 2.7 pc a pixel; two fresh judges, sides swapped, Hubble's M51 at the same scale beside them: **the rules as they were, 4 of
+4** (three "narrow", one "plain"). Against the new: "scored all over with short dark strokes slanting one way, like combed fur"; "rows of small
+scales, like rippled sand". The one kept, beside M51: "nearly" for one, "no" for the other ("mostly smeared, with wiry squiggles laid on top").
+Named by both: dust out of focus under sharp stars; threads of one width that lie on the dust and do not grow from it; the burnt middle.
+
+### All runs together (round 6)
+
+| run | galaxy | the reference | ours | today's app | ours chosen over the reference |
+|---|---|---|---|---|---|
+| 1 | g7 | 92 % | 97 % | 99 % | not asked |
+| 2 | g9 | 90 | 94 | 99 | 0 of 5 |
+| 3 | g11 | 92 | 95 | 99 | 0 of 5 |
+| 4 | g13 | 91 | 94 | 98 | 0 of 5 |
+| 5 | g14 | 93 | 92 | 99 | 0 of 5 (four "narrow") |
+| 6 | g15 | 94 | 92 | 99 | 0 of 5 (two "narrow") |
+| 7 | g16 | 93 | 94 | 99 | 2 of 5 |
+| 8 | g17 | 89 | 91 | 98 | 0 of 5 (three "narrow") |
+| 9 | g18 | 91 | 94 | 99 | 0 of 5 (one "narrow") |
+| 10 | g21 | 93 | 94 | 99 | 5 of 10, all "narrow"; the order decided |
+| 11 | g22, not kept | 91 | 96 | 99 | 0 of 10 |
+| **13** | **g21, its stars as grain** | **93** | **91** | **99** | **9 of 10** (four "plain") |
+
+Ours beside today's app: 15 of 15 (runs 2 to 4). No photograph was miscalled in any run. What to keep in mind:
+
+- **The sets measure little.** Every judge knows the seven photographs by name, so three strangers among them are always found; ours moved
+  only between 91 and 97 %. The pairs tell more, **but only if each side comes first equally often**: when two pictures are level,
+  judges go by the order (all ten chose the first in run 10, all six the second in run 12). A level pair then shows as a level count.
+- **The maker's eye was wrong four times against fresh judges**: g15 "holds beside the reference" lost 5 of 5, and 4 of 5 to the galaxy
+  before it; g22, liked best of all, lost 10 of 10; the gathered points, liked better, were only level; the
+  last close dust, liked on a strip, lost 4 of 4. Let judges decide what is kept.
+- The judges are fresh sessions of one language model, not people. The user's eye outranks them all.
+
+**The questions, word for word** (keep them, so that rounds can be compared). *A set* (`python3 blind7.py <picture> turn` lays out ten pictures): "Look at
+ten pictures of spiral galaxies, one after another, with the Read tool: <folder>/01.jpg to 10.jpg. Open nothing else: no other file, folder or project
+document; judge by your eye alone. For each picture answer in one line: number; PHOTOGRAPH or MADE; how sure you are in per cent; the one or two
+things in the picture that decide it for you. If you recognise a particular well-known picture, say so and say what it is. Then: rank all ten.
+Under 300 words in all." *A pair*: "Look at two pictures of a galaxy with the Read tool: <folder>/A.jpg and <folder>/B.jpg. Open nothing else ...
+Which is the better picture of a galaxy: more real, finer? You must choose one. Answer first with the letter alone on a line, then how clear the choice is
+(narrow, plain, or by far), then in two to four sentences why, then the worst fault of each picture in one line each. Under 150 words."

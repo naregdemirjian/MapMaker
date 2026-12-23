@@ -12,6 +12,7 @@ import { chapterTimes, clock, sayAgo, WORK_NAMES, type Work } from '../../domain
 import { LOOSE_WORDS } from '../../domain/find.ts';
 import { linkOf, LINK_KIND_NAMES, mapTree } from '../../domain/links.ts';
 import { LOOSE_KINDS } from '../../domain/loose.ts';
+import { period } from '../../domain/periods.ts';
 import { sayYears } from '../../domain/plan-time.ts';
 import { chapterProgress, statusOf } from '../../domain/status.ts';
 import { typeColor } from '../../domain/event-types.ts';
@@ -247,17 +248,17 @@ function Views() {
 
 /** What was opened last, each as it was left: its page, its map and its date. */
 function Opened() {
-  const s = useStore(), w = s.world!, list = s.trail.recent().filter((x) => x.selection && 'id' in x.selection && (['event', 'entity', 'chapter', 'feature'] as const).some((k) => k === x.selection!.kind) && s.canRevisit(x)).slice(0, OPENED);
+  const s = useStore(), w = s.world!, list = s.trail.recent().filter((x) => x.selection && 'id' in x.selection && (['event', 'entity', 'chapter', 'period', 'feature'] as const).some((k) => k === x.selection!.kind) && s.canRevisit(x)).slice(0, OPENED);
   if (!list.length) return null;
   const facts = chapterFacts(w, eventsHere());
   return (
     <Part title="Recently opened" testId="home-opened">
       {list.map((x) => {
-        const sel = x.selection as { kind: 'event' | 'entity' | 'chapter' | 'feature'; id: string }, name = nameOfThing(sel), e = sel.kind === 'entity' ? w.get('entity', sel.id) : undefined, ev = sel.kind === 'event' ? w.get('event', sel.id) : undefined, type = ev && typeColor(w, ev.type_id), f = sel.kind === 'chapter' ? facts.get(sel.id) : undefined;
-        const when = ev ? fmt(eventDates(ev).start, 'year') : f?.from && f.to ? sayYears(f.from, f.to, calendarNow()) : '';
+        const sel = x.selection as { kind: 'event' | 'entity' | 'chapter' | 'period' | 'feature'; id: string }, pd = sel.kind === 'period' ? period(w, sel.id) : null, name = nameOfThing(sel), e = sel.kind === 'entity' ? w.get('entity', sel.id) : undefined, ev = sel.kind === 'event' ? w.get('event', sel.id) : undefined, type = ev && typeColor(w, ev.type_id), f = sel.kind === 'chapter' ? facts.get(sel.id) : undefined;
+        const when = ev ? fmt(eventDates(ev).start, 'year') : f?.from && f.to ? sayYears(f.from, f.to, calendarNow()) : pd ? sayYears(pd.start, pd.end, calendarNow()) : '';
         return (
           <div {...asRow} key={`${sel.kind}:${sel.id}`} className="row one-line" onClick={() => s.revisit(x)} title={`${name}\nClick: open it as it was left, ${fmt(x.time)}`} data-testid={`home-opened-${name}`}>
-            {e && (e.type_id === 'polity' || e.type_id === 'faction') ? <FillSwatch entity={lookedEntity(w, e)} /> : sel.kind === 'chapter' ? <span className="swatch round" style={{ background: w.get('event_group', sel.id)?.color }} /> : <span className="swatch event-mark" style={type ? { color: type } : undefined} />}
+            {e && (e.type_id === 'polity' || e.type_id === 'faction') ? <FillSwatch entity={lookedEntity(w, e)} /> : sel.kind === 'chapter' ? <span className="swatch round" style={{ background: w.get('event_group', sel.id)?.color }} /> : pd ? <span className="swatch period-mark" style={{ background: pd.color }} /> : <span className="swatch event-mark" style={type ? { color: type } : undefined} />}
             <span className="cut">{name}</span><span className="muted page-words">{kindWord(sel)}</span><span className="row-end">{when}</span>
           </div>
         );

@@ -10,6 +10,7 @@ import { chapterNode, chapterPath, chapterTree, chaptersOfEvent, homeChapter, is
 import { chapterProgress, drawnTest, progressSays, statusOf, statusStamp } from '../../domain/status.ts';
 import { StatusMark } from '../status.tsx';
 import { typeColor } from '../../domain/event-types.ts';
+import { changePeriodRow, periodName, periodRows, periods, periodsAt, periodWhen, rowName, type PeriodRow } from '../../domain/periods.ts';
 import { sayWhen, sayYears } from '../../domain/plan-time.ts';
 import { compare, fromStore, type Instant } from '../../core-time/index.ts';
 import { chapterName, chapterNow, enterChapter, filterKey } from '../chapter.ts';
@@ -29,11 +30,13 @@ import { keyWords } from '../keys.ts';
 import { nameMatches } from '../name-match.ts';
 import { asRow } from '../rows.ts';
 import { useKeptScroll } from '../kept-scroll.ts';
+import { choosePeriod, newPeriodHere, periodMenu, rowsMenu, zoomToPeriod } from '../period-acts.ts';
+import { longSays } from '../time/period-dates.ts';
 import { lineIn, storyRows, type StoryRow, type StoryRows } from '../story-rows.ts';
 
 /** Heights as the style sheet has them (.story-rows): with them the rows out of sight need not be drawn. */
 const ROW = 24, HEAD = 36, ALL = 200;
-const heightOf = (r: StoryRow) => (r.kind === 'head' ? HEAD : ROW);
+const heightOf = (r: StoryRow) => (r.kind === 'head' || r.kind === 'periods' ? HEAD : ROW);
 const inset = (depth: number): CSSProperties => ({ paddingLeft: 8 + 16 * depth });
 
 /** What is carried over the list: events, or a chapter (what is dragged is read by the browser only as it is let go). */
@@ -153,6 +156,32 @@ function EventLine({ r, year, date, acts, chosen, drawn, problems }: { r: Extrac
   );
 }
 
+/** (D687) One of the user's periods: a click its page, a double-click the timeline closer to it. */
+function PeriodLine({ r, acts, chosen }: { r: Extract<StoryRow, { kind: 'period' }>; acts: MutableRefObject<Acts>; chosen: boolean }) {
+  const { p } = r, cal = calendarNow(), name = periodName(p, cal);
+  return (
+    <div {...asRow} className={`row one-line story-row${chosen ? ' sel' : ''}${r.off ? ' off' : ''}`} style={{ paddingLeft: 12 + 16 * r.depth }} data-testid={`story-period-${name}`} title={`${name}: ${longSays(p.start, p.end, cal)}${r.off ? '. Its row is hidden on the timelines' : ''}. Double-click: the timeline closer to it`}
+      onClick={() => { acts.current.settle(p.id); choosePeriod(p.id); }} onDoubleClick={() => zoomToPeriod(p)} onContextMenu={(ev) => openMenu(ev, periodMenu(p.id), name)}>
+      <span className="swatch period-mark" style={{ background: p.color }} /><span className="row-name">{name}</span>
+      {p.name && <span className={`row-count muted${periodsAt([p], acts.current.at).length ? ' at-now' : ''}`}>{periodWhen(p, cal)}</span>}
+    </div>
+  );
+}
+/** The row periods stand in, where there are several. */
+function LaneLine({ row }: { row: PeriodRow }) {
+  const name = rowName(row), menu = (ev: MouseEvent) => openMenu(ev, rowsMenu(row.id, { label: 'New period in it…', run: () => newPeriodHere(row.id) }), name);
+  return (
+    <div className={`row one-line story-row${row.hidden ? ' off' : ''}`} style={{ paddingLeft: 12 }} onContextMenu={menu} data-testid={`story-lane-${name}`}>
+      <span className="row-name muted">{name}</span>
+      {row.hidden && <Icon name="eye-off" size={14} className="story-hidden" />}
+      <span className="row-tools" data-looks="no">
+        <button className="icon-only" onClick={() => store.execute((w) => changePeriodRow(w, row.id, { hidden: !row.hidden }))} aria-pressed={!row.hidden} title={row.hidden ? 'Show this row on the timelines' : 'Hide this row on the timelines'} data-testid={`story-lane-eye-${name}`}><Icon name={row.hidden ? 'eye-off' : 'eye'} size={14} /></button>
+        <button className="icon-only" onClick={menu} title="More" aria-label={`Menu of the row ${name}`} data-testid={`story-lane-more-${name}`}><Icon name="more" size={14} /></button>
+      </span>
+    </div>
+  );
+}
+
 /** The rows from one to another. Drawn again only when `sig` changes: never for a step of the date alone. */
 const Drawn = memo(function Drawn({ r, from, to, acts, dateOf }: { sig: string; r: StoryRows; from: number; to: number; acts: MutableRefObject<Acts>; dateOf: (e: EventRow) => string }) {
   const s = store, w = s.world!, chosen = new Set(s.chosen('event')), drawn = drawnTest(w), problems = s.problemEvents();
@@ -161,6 +190,11 @@ const Drawn = memo(function Drawn({ r, from, to, acts, dateOf }: { sig: string; 
     if (x.kind === 'event') return <EventLine key={x.key} r={x} year={x.chapter === null ? '' : null} date={x.chapter === null ? dateOf(x.ev) : dateIn(x.ev, x.say)} acts={acts} chosen={chosen.has(x.ev.id)} drawn={drawn(x.ev.id)} problems={problems.get(x.ev.id)} />;
     if (x.kind === 'year') return <div key={x.key} className="events-year" data-testid="events-year">{x.text}</div>;
     if (x.kind === 'head') return <div key={x.key} className="section-head story-themes" data-testid="story-themes"><span className="list-title">{x.text}</span><button className="small icon-only plan-hide" onClick={() => void newChapterAsked('', true)} title="New theme: events of any chapter can be under it" aria-label="New theme" data-testid="story-new-theme"><Icon name="plus" size={12} /></button></div>;
+ if (x.kind === 'periods') return <div key={x.key} className="section-head story-themes list-head" data-testid="story-periods">
+      <button className="list-title" onClick={() => s.toggleCollapsed('story-periods')} aria-expanded={x.open} title={x.open ? 'Fold them' : 'Open them'} data-testid="story-periods-fold"><Fold open={x.open} /><span>Periods</span>{!x.open && <span className="muted">{x.count}</span>}</button>
+      <button className="small icon-only plan-hide" onClick={() => newPeriodHere()} title="New period: a stretch of time with a name and a colour" aria-label="New period" data-testid="story-new-period"><Icon name="plus" size={12} /></button></div>;
+    if (x.kind === 'lane') return <LaneLine key={x.key} row={x.row} />;
+    if (x.kind === 'period') return <PeriodLine key={x.key} r={x} acts={acts} chosen={s.selection?.kind === 'period' && s.selection.id === x.p.id} />;
     return <div key={x.key} className="story-row story-none muted" style={{ paddingLeft: 24 + 16 * x.depth }}>{x.text}</div>;
   })}</>;
 }, (a, b) => a.sig === b.sig);
@@ -196,7 +230,7 @@ export function StoryPanel() {
   // (On the Looks page things are designed, in Presentation shown: neither makes events.)
   const make = s.mode === 'world' && page !== 'looks', timeBar = page === 'history' && s.panelOpen('timebar');
   const tree = chapterTree(w), events = eventsHere(), by = tree.length ? s.storyBy : 'date', filter = s.listFilters.events ?? '', find = filter.trim();
-  const now = chapterNow(), at = dateInView(), chosen = s.selection?.kind === 'event' || s.selection?.kind === 'chapter' ? s.selection : null, chosenKey = chosen ? `${chosen.kind}:${chosen.id}` : '';
+  const now = chapterNow(), at = dateInView(), chosen = s.selection?.kind === 'event' || s.selection?.kind === 'chapter' || s.selection?.kind === 'period' ? s.selection : null, chosenKey = chosen ? `${chosen.kind}:${chosen.id}` : '';
 
   // Which chapters are open: those opened by hand (kept with the project), and by itself the way to what is chosen
   // elsewhere and to the chapter gone into, until another is chosen.
@@ -224,8 +258,9 @@ export function StoryPanel() {
   // The rows: worked out again only when the story, or what is asked of it, changes.
   const drawnKey = `${w.tableRevision('effect')}|${w.tableRevision('feature')}|${w.tableRevision('relation')}|${statusStamp(w)}`;
   const key = [w.serial, w.tableRevision('event'), w.tableRevision('event_group'), w.tableRevision('event_group_member'), w.tableRevision('branch'), s.branch, by, find, s.storyUndrawn ? drawnKey : '', around?.key ?? '', by === 'date' ? filterKey() : [...tree.map((n) => n.id), UNSORTED].filter(isOpen).join(','), calendarNow().name].join('|');
-  const kept = useRef<{ key: string; n: number; r: StoryRows; tops: number[]; dateOf: (e: EventRow) => string }>(null as never);
-  if (kept.current?.key !== key) {
+  const spans = periods(w), lanes = periodRows(w);
+  const kept = useRef<{ key: string; spans: typeof spans; lanes: typeof lanes; n: number; r: StoryRows; tops: number[]; dateOf: (e: EventRow) => string }>(null as never);
+  if (kept.current?.key !== key || kept.current.spans !== spans || kept.current.lanes !== lanes) {
     const drawn = s.storyUndrawn ? drawnTest(w) : null, year = (e: EventRow) => fmt(fromStore(e.start_day, e.start_ms), 'year');
     // (scale-25, D587) A small heading over each year's events (each decade's in a story of more than 300 years); the
     // rows under a year's heading give only the day and the month.
@@ -238,10 +273,11 @@ export function StoryPanel() {
       const full = fmt(t, 'day');
       return full.endsWith(y) ? full.slice(0, -y.length).replace(/[\s,]+$/, '') : full;
     };
-    const r = storyRows(w, { events, by, open: isOpen, finds: find ? (name) => nameMatches(name, find) : null, wants: drawn || around ? (id) => (!drawn || !drawn(id)) && (!around || around.event(id)) : null, shows: (id) => eventVisible(w, id), headOf });
+    const r = storyRows(w, { events, by, open: isOpen, finds: find ? (name) => nameMatches(name, find) : null, wants: drawn || around ? (id) => (!drawn || !drawn(id)) && (!around || around.event(id)) : null, shows: (id) => eventVisible(w, id), headOf,
+      periods: { list: spans, rows: lanes, open: !s.collapsed.includes('story-periods'), says: (p) => periodName(p, calendarNow()) } });
     const tops = [0];
     for (const x of r.rows) tops.push(tops[tops.length - 1] + heightOf(x));
-    kept.current = { key, n: (kept.current?.n ?? 0) + 1, r, tops, dateOf };
+    kept.current = { key, spans, lanes, n: (kept.current?.n ?? 0) + 1, r, tops, dateOf };
   }
   const { r, tops, dateOf } = kept.current, count = r.rows.length;
   const lines = r.runs.flatMap((run) => { const i = lineIn(run, r.rows, at); return i === null ? [] : [{ y: tops[i], left: by === 'date' ? 8 : 8 + 16 * (r.rows[run.at[0]] as { depth: number }).depth }]; });
@@ -269,7 +305,7 @@ export function StoryPanel() {
   useLayoutEffect(() => {
     if (chosen?.id !== picked.current) picked.current = null;
     if (!chosen) return;
-    const home = chosen.kind === 'event' ? homeChapter(w, chosen.id) ?? UNSORTED : null, places = r.rows.flatMap((x, i) => ((chosen.kind === 'event' ? x.kind === 'event' && x.ev.id === chosen.id : x.kind === 'chapter' && x.id === chosen.id) ? [i] : []));
+    const home = chosen.kind === 'event' ? homeChapter(w, chosen.id) ?? UNSORTED : null, places = r.rows.flatMap((x, i) => ((chosen.kind === 'event' ? x.kind === 'event' && x.ev.id === chosen.id : chosen.kind === 'period' ? x.kind === 'period' && x.p.id === chosen.id : x.kind === 'chapter' && x.id === chosen.id) ? [i] : []));
     const el = box.current, inView = (i: number) => !!el && tops[i] >= el.scrollTop && tops[i + 1] <= el.scrollTop + el.clientHeight;
     const i = places.find(inView) ?? places.find((k) => (r.rows[k] as { chapter?: string }).chapter === home) ?? places[0];
     if (i !== undefined) into(tops[i], tops[i + 1] - tops[i]);
@@ -296,7 +332,7 @@ export function StoryPanel() {
   };
 
   const [from, to] = [Math.min(win[0], count), Math.min(win[1], count)];
-  const within = by === 'chapter' ? r.rows.slice(from, to).map((x) => (x.kind === 'chapter' && x.facts?.from && x.facts.to && compare(at, x.facts.from) >= 0 && compare(at, x.facts.to) <= 0 ? 1 : 0)).join('') : '';
+  const within = by === 'chapter' || spans.length ? r.rows.slice(from, to).map((x) => (x.kind === 'chapter' ? x.facts?.from && x.facts.to && compare(at, x.facts.from) >= 0 && compare(at, x.facts.to) <= 0 : x.kind === 'period' && periodsAt([x.p], at).length) ? 1 : 0).join('') : '';
   const sig = [kept.current.n, from, to, chosenKey, s.chosen('event').join(','), now ?? '', s.eventFilter?.join(',') ?? '*', drawnKey, [...s.problemEvents().keys()].join(','), over ? `${over.key}/${over.where}` : '', w.tableRevision('event_type'), within].join('|');
 
   // (D7005) Ctrl+A in the list, or in its filter with something typed: all it shows, the one chosen staying first.
@@ -323,6 +359,7 @@ export function StoryPanel() {
       { label: 'New event…', shortcut: 'Ctrl+E', testId: 'events-new', run: newEvent },
       { label: 'New chapter…', testId: 'story-new-chapter', run: () => void newChapterAsked() },
       { label: 'New theme…', testId: 'story-new-theme-menu', run: () => void newChapterAsked('', true) },
+      { label: 'New period…', note: 'a stretch of time with a name and a colour', testId: 'story-new-period-menu', run: () => newPeriodHere() },
       { label: 'Event types…', testId: 'open-event-types', run: () => s.panelOrDialog('types', 'event-types') }] satisfies MenuItem[] : []),
   ];
   return (
