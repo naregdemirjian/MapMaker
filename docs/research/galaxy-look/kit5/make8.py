@@ -15,7 +15,7 @@ from make5 import glx, sm, hsh, EXT
 from flow7 import pnd, bl
 
 F9 = dict(rim_rag=0.10, npts=1000, nold=1000, gen_pts=1000, grain=0,
-          core=0.9, core_r=0.35, rip=0.030, rip_cold=0.018, rip_warm=0.045, rip_flare=0.8, rip_own=0.010, warm_z_L=0.2, floor=0.55, bits=46, bit_len=(1.0, 4.5), bit_r=(5.0, 17.0), kappa=0.15, fl_warm=0.2, fl_warm_in=0.7, fl_warm_out=0.6, bay_gas=0.65, swirl=6.0, thread=0.9,                  # how far the sheets heave (rms, kpc), how deep each is (rms), how much more so at the rim, how far each height wanders by itself; over what height the diffuse gas changes its pattern; the gas between the arms (0.85 in round 6); short broken pieces of arm outside the bar: how many, how long, where (kpc); how much dust a gas has, and how much of it is diffuse; how wide the finest threads are (of a cell)
+          core=0.9, core_r=0.35, rip=0.030, rip_cold=0.018, rip_warm=0.045, rip_flare=0.8, rip_own=0.010, warm_z_L=0.2, floor=0.55, bits=46, bit_len=(1.0, 4.5), bit_r=(5.0, 17.0), kappa=0.15, fl_warm=0.2, fl_warm_in=0.7, fl_warm_out=0.6, bay_gas=0.65, swirl=6.0, thread=0.9, leafy=0, leaf_sub=3, nz_near=64, cloud_deep=0.00012, cloud_min=0.0015, cloud_max=0.012, cloud_soft=0.7, thread_near=2.2, wing=(0.5, 0.020), wave=(1.0, 0.25, 0.08),                  # how far the sheets heave (rms, kpc), how deep each is (rms), how much more so at the rim, how far each height wanders by itself; over what height the diffuse gas changes its pattern; the gas between the arms (0.85 in round 6); short broken pieces of arm outside the bar: how many, how long, where (kpc); how much dust a gas has, and how much of it is diffuse; how wide the finest threads are (of a cell); a closer view's gas (dust9): parcels a cell, slices, how deep a cloud is for its column, at least, at most (kpc), its edge as soft as so much of that, the least width in cells, the share of it in wings and how wide they are
           wisp=0.09, wisp_h=0.22, wisp_L=0.5, wisp_thin=0.14, wisp_patch=1.0, wisp_up=1.5, wisp_smoke=0.4)       # the lifted gas: its share, its height (kpc), its loops' size, how thin the threads (of their size), how unevenly spread, how drawn out upward, the share that is smoke
 WZ = 0.96; WN = 48; WM = 1024                         # the lifted gas's own box: 0.96 kpc to each side in 48 slices, cells of 39 pc
 _dust7 = make7.dust7
@@ -32,7 +32,78 @@ def sheets(G, K):
     C['z'] = (C['z_was'] + q(G['sheet']['z0c'])).astype(f); return G
 
 
+def leaves(K, G, box, N, sub, zc, dz, least=0.0, soft=0.0):
+    """The gas carried by the flows, as they are at these few heights, as columns (solar masses a square parsec): one map for each height."""
+    cx, cy, half = box; d = 2 * half / N; f = np.float32; Ls, amps, rots, offs, tabs, stab, zsc, dr, lane_o, lane2_o = flow7.flows(K, d, K['seed'], least=least); out = np.zeros((len(zc), N, N), f); one = np.ones((4, 4), f)
+    flow7.carry(out, cx - half, cy - half, d, 0 if half >= 20 else int(K['fl_marg'] / d), sub, np.asarray(zc, float), dz, Ls, amps, lane_o, rots, offs, tabs, stab, dr, zsc, K['fl_wand'], K['fl_swirl'], K['fl_width'], *flow7.bends(K), K['seed'],
+                G['sig0'].astype(f), 0 * one, one, G['act'].astype(f), G['DX'].astype(f), G['DY'].astype(f), 20.0, soft, K['fl_clump'], K['fl_clump_L'], K['lane2'], lane2_o)
+    out *= f(math.sqrt(2 * math.pi) / len(zc)); return out, Ls
+
+
+ZA = 0.006; ZT = 0.40                    # a close view's slices follow the sheet of cold gas: 1 pc thick in its middle, wider and wider outward, to 400 pc
+def slices(NZ):
+    """The slices' middles and thicknesses (kpc from the sheet's middle)."""
+    e = ZA * np.sinh(np.linspace(-1, 1, NZ + 1) * math.asinh(ZT / ZA)); return ZA * np.sinh((np.arange(NZ) + 0.5 - NZ / 2) / (NZ / 2) * math.asinh(ZT / ZA)), np.diff(e)
+
+
+@nb.njit(parallel=True, fastmath=True)
+def stack(out, mid, deepc, cold, warm, z0c, hzc, z0w, hzw, x0, y0, X0, Y0, D, d, zs, ws, qw, share, share_in, r0, rw, share_out, coldat, seed, wave):
+    """Stands the maps in space: the cold gas as one sheet that waves up and down as deep as its layer is, each cloud as deep as it is dense
+    (clouds of a like density are: a thread is a strand, not a wall); the diffuse gas as a few soft leaves."""
+    NZ, N, _ = out.shape; M = warm.shape[1]; nw = warm.shape[0]
+    for j in nb.prange(N):
+        y = y0 + (j + 0.5) * d; v = min(max((y - Y0) / D - 0.5, 0.0), M - 1.001); jj = int(v); fv = v - jj
+        for i in range(N):
+            x = x0 + (i + 0.5) * d; u = min(max((x - X0) / D - 0.5, 0.0), M - 1.001); ii = int(u); fu = u - ii; r = math.sqrt(x * x + y * y)
+            q = min(max((r - r0) / rw, 0.0), 1.0); q = share_in + (share - share_in) * q * q * (3 - 2 * q); q = q + (max(share_out, q) - q) * (1 - bl(coldat, x, y, 20.0)); c = cold[j, i] * (1 - q)
+            if True:
+                h = bl(hzc, x, y, 20.0); w = wave[0] * pnd(x / 0.30, y / 0.30, 0.5, seed + 41)[0] + wave[1] * pnd(x / 0.13, y / 0.13, 0.5, seed + 42)[0] + wave[2] * pnd(x / 0.055, y / 0.055, 0.5, seed + 43)[0]
+                mid[j, i] = bl(z0c, x, y, 20.0) + 0.85 * h * w; t = deepc[j, i]; s = 0.0
+                if c > 1e-3:
+                    for l in range(NZ): s += ws[l] * math.exp(-0.5 * (zs[l] / t) ** 2)
+                    for l in range(NZ): out[l, j, i] += c * math.exp(-0.5 * (zs[l] / t) ** 2) / s
+            hw = bl(hzw, x, y, 20.0); zw = bl(z0w, x, y, 20.0)
+            for k in range(nw):
+                c = q * ((warm[k, jj, ii] * (1 - fu) + warm[k, jj, ii + 1] * fu) * (1 - fv) + (warm[k, jj + 1, ii] * (1 - fu) + warm[k, jj + 1, ii + 1] * fu) * fv)
+                if c < 1e-3: continue
+                z = zw + hw * (qw[k] + 0.35 * pnd(x / 0.5, y / 0.5, 3.7 * k, seed + 51)[0]) - mid[j, i]; t = max(0.42 * hw, 0.008); s = 0.0
+                for l in range(NZ): s += ws[l] * math.exp(-0.5 * ((zs[l] - z) / t) ** 2)
+                if s > 1e-9:
+                    for l in range(NZ): out[l, j, i] += c * math.exp(-0.5 * ((zs[l] - z) / t) ** 2) / s
+
+
+def rounded(a, d, K):
+    """A cloud is as soft at its edge as it is deep, and has thin wings: how deep it is follows from how much gas lies about it. -> its column, its depth (kpc)."""
+    q, w = K['wing']; g = lambda s: ndi.gaussian_filter(a, s / d) if s > 0.15 * d else a; lo = max(K['cloud_min'], K['thread_near'] * d)
+    t = np.clip(K['cloud_deep'] * g(0.006), lo, max(K['cloud_max'], lo)); s = K['cloud_soft'] * t; S = [0.5 * lo * 2 ** n for n in range(7)]; S = [x for x in S if x < 1.5 * s.max()]; B = [g(x) for x in S]; i = np.clip(np.log2(s / S[0]), 0, len(S) - 1.001); k = i.astype(int); f = i - k; out = np.zeros_like(a)
+    for n in range(len(S)): out += B[n] * (np.where(k == n, 1 - f, 0) + np.where(k == n - 1, f, 0))
+    return ((1 - q) * out + q * g(w)).astype(np.float32), t.astype(np.float32)
+
+
+def dust9(G, box, N, log=print):
+    """The gas of a square part as thin sheets standing in space: optical depth a kpc, and its column. A closer view has finer slices."""
+    t0 = time.time(); K = G['K']; cx, cy, half = box; d = 2 * half / N; S = G['sheet'] if 'sheet' in G else sheets(G, K)['sheet']; NZ = K['nz'] if half >= 20 else int(K['nz_near']); f = np.float32
+    if 'act' not in G: G['DX'], G['DY'] = make7._F['flow']; G['act'] = make7._F['act']
+    kept = G.get('_maps')          # the slow step, kept for trials that only stand it up anew
+    if kept is None or kept[0] != (box, N):
+        a, Ls = leaves(K, G, box, N, int(K['leaf_sub']), [0.0], 0.0, soft=K['fl_soft']); a = a[0]
+    else: a, Ls, b = kept[1:]
+    D = max(2 * d, K['fl_warm_cell']); h2 = min(half + 3 * D, 20.0) if half < 20 else half; M = int(round(2 * h2 / D)); D = 2 * h2 / M; qw = np.array([-1.05, 0.0, 1.05]); W = {**K, **flow7.WARM, 'fl_z_L': K['warm_z_L'], **K.get('warm', {})}
+    if kept is None or kept[0] != (box, N):
+        b, _ = leaves(W, G, (cx, cy, h2), M, 2, qw * K['rip_warm'], K['rip_warm'], least=K['fl_warm_L'], soft=0.03)
+        for l in range(b.shape[0]): b[l] = ndi.gaussian_filter(b[l], 0.025 / D)
+        G['_maps'] = ((box, N), a, Ls, b)
+    a, deepc = rounded(a, d, K); zs, ws = slices(NZ); mid = np.zeros((N, N), f)
+    out = np.zeros((NZ, N, N), f); stack(out, mid, deepc, a, b, *[S[k].astype(f) for k in ('z0c', 'hzc', 'z0w', 'hzw')], cx - half, cy - half, cx - h2, cy - h2, D, d, zs, ws, qw, K['fl_warm'], K['fl_warm_in'], *K['fl_in_r'], K['fl_warm_out'], flow7.cold(K, G), K['seed'] * 1000, np.array(K['wave'], float))
+    col = np.tensordot(ws.astype(f), out, 1); G['dmid'] = mid; log('sheets %.0f s (%d sizes, %.0f to %.0f pc); column mean %.1f' % (time.time() - t0, Ls.size, Ls[0] * 1000, Ls[-1] * 1000, col.mean()))
+    ax = (np.arange(N, dtype=f) + 0.5) / N * 2 * half - half; X, Y = np.meshgrid(ax + cx, ax + cy); R = np.hypot(X, Y); rr = G['Rr'] if half >= EXT else make5.samp(G['Rr'], X, Y); rich = np.clip(10 ** (-K['zgrad'] * (R - 8.0)), 0.25, 2.2) * sm((K['dust_out'] - rr) / K['dust_fade'])
+    hole = make5.holes(G, box, N, col) * (1 - K['core'] * np.exp(-R ** 2 / K['core_r'] ** 2)); g = (hole * rich * K['kappa']).astype(f)
+    for l in range(NZ): out[l] *= g
+    G['_rich'] = rich; return out, (col * hole).astype(f)
+
+
 def dust8(G, box, N, log=print):
+    if G['K'].get('leafy', 0): return dust9(G, box, N, log)
     if 'sheet' not in G: sheets(G, G['K'])
     s, col = _dust7(G, box, N, log); cx, cy, half = box; q = G['K'].get('thread', 0.0)
     if q > 0:                                # the parcels gather in lines one cell wide, which broke into dashes: as wide as a cell each

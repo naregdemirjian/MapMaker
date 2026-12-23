@@ -8,6 +8,7 @@ from scipy import ndimage as ndi
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'kit4'))
 import look4, make7, stars8, sky8, light8, tone8
 from make5 import glx
+from stars8 import key, uni
 from PIL import Image
 shot3 = look4.shot3; dustat = glx.dustat; bil = glx.bil; O = look4.O
 
@@ -19,7 +20,7 @@ P_ = {k: stars8.shown(*v) for k, v in stars8.POP.items()}
 # over as photographers do; shown by the same rule as the stars (a half power); a little of its stars' own light comes with it. Thin gas glows redder.
 HIIB = np.array([1.0, 0.53, 0.56], np.float32); HIIA = np.array([1.0, 0.45, 0.49], np.float32)
 GAINS = dict(stars=2.4, hii=2.2)
-CAM8 = dict(wb=(1.0, 1.0, 1.0), toe=0.45, hl=0.75, psf=0.45, knee=0.6, ex=0.0, arms=1.27, hold=0.33, hold_b0=2.0, hold_rad=60, pure=(0.35, 0.2))          # ex=0: the camera sets itself, so that the arms' broad light comes to `arms`
+CAM8 = dict(wb=(1.0, 1.0, 1.0), toe=0.45, hl=0.75, psf=0.45, knee=0.6, ex=0.0, arms=1.27, hold=0.33, hold_b0=2.0, hold_rad=60, pure=(0.35, 0.2), vivid=-1.0)          # ex=0: the camera sets itself, so that the arms' broad light comes to `arms`; vivid: how much more strongly than the broad light single stars show their own colours (-1: by how near the eye is)
 A = dict(lat=28.0, lon=-60.0, zoom=0.0, tx=0.0, ty=0.0, tz=0.0, half=0.0, N=2048, layers=0, fine=1.0, W=1916, H=1118, crop=None, dist=15.0)
 F8 = dict(old_deep=-2.6, mid_deep=-2.6, v_deep=-2.0, deeper=0.0, w_old=1.0, w_mid=1.0, w_young=2.2, young_out=(19.5, 8.0), scat=0.5, scat_L=(0.03, 0.11), scat_ref=1.0)          # scat: the share of the young stars' light that dust near them throws about: a glow round them, as far as scat_L (kpc), most where gas is
 
@@ -33,9 +34,23 @@ def camera(lat, lon, zoom, target=(0, 0, 0), W=1916, H=1118, crop=None, dist=15.
 
 @nb.njit(inline='always')
 def two(fine, whole, x, y, z, b, on):
-    """The dust (or glow) at a place: the finer box where there is one, the whole galaxy's elsewhere."""
-    if on and abs(x - b[0]) < 0.985 * b[2] and abs(y - b[1]) < 0.985 * b[2]: return dustat(fine, x - b[0], y - b[1], z, b[2])
+    """The dust (or glow) at a place: the finer box where there is one, the whole galaxy's elsewhere. on: the finer box is asked, z is then the height over its sheet."""
+    if on: return sheetat(fine, x - b[0], y - b[1], z, b[2])
     return dustat(whole, x, y, z, 20.0)
+
+
+@nb.njit(inline='always')
+def inside(x, y, b): return abs(x - b[0]) < 0.985 * b[2] and abs(y - b[1]) < 0.985 * b[2]
+
+
+ZA = 0.006; ZT = 0.40; ASH = math.asinh(ZT / ZA)
+@nb.njit(inline='always')
+def sheetat(vol, x, y, z, ext):
+    """A close view's gas: its slices follow the sheet and are thin in its middle (make8.slices)."""
+    NZ = vol.shape[0]; N = vol.shape[1]; u = (x + ext) / (2 * ext) * N - 0.5; v = (y + ext) / (2 * ext) * N - 0.5; t = (math.asinh(z / ZA) / ASH + 1.0) * 0.5 * NZ - 0.5
+    if u < 0 or v < 0 or t < 0 or u >= N - 1 or v >= N - 1 or t >= NZ - 1: return 0.0
+    i = int(u); j = int(v); l = int(t); fu = u - i; fv = v - j; ft = t - l; a = vol[l]; b = vol[l + 1]
+    return (1 - ft) * ((a[j, i] * (1 - fu) + a[j, i + 1] * fu) * (1 - fv) + (a[j + 1, i] * (1 - fu) + a[j + 1, i + 1] * fu) * fv) + ft * ((b[j, i] * (1 - fu) + b[j, i + 1] * fu) * (1 - fv) + (b[j + 1, i] * (1 - fu) + b[j + 1, i + 1] * fu) * fv)
 
 
 @nb.njit(inline='always')
@@ -48,9 +63,9 @@ def lifted(vol, x, y, z):
 
 
 @nb.njit(parallel=True, fastmath=True)
-def march8(W, H, cam, zw, old2d, mid2d, midh, dust, hii, wisp, dustf, hiif, on, box, haze, stream, hcol, scol, P, oldcol, oldout, bulgecol, hiia, hiib, KAP, ko, km, kh, ky, fine):
+def march8(W, H, cam, zw, old2d, mid2d, midh, dust, hii, wisp, dustf, hiif, fmid, on, box, haze, stream, hcol, scol, P, oldcol, oldout, bulgecol, hiia, hiib, KAP, ko, km, kh, ky, fine):
     out = np.zeros((H, W, 4, 3), np.float32); ext = 20.0
-    hzo, Ln, rn, r0, r1 = P; F = cam[12]; q = 0.75
+    hzo, Ln, rn, r0, r1 = P; F = cam[12]; q = 0.75; s0 = min(max(0.0008, 0.35 * cam[13]), 0.003)
     for j in nb.prange(H):
         for i in range(W):
             px = i - cam[14] + 0.5; py = cam[15] - j - 0.5
@@ -67,7 +82,8 @@ def march8(W, H, cam, zw, old2d, mid2d, midh, dust, hii, wisp, dustf, hiif, on, 
                 x = ox + t * dx; y = oy + t * dy; z = oz + t * dz; R2 = x * x + y * y; az = abs(z); m = math.sqrt(R2 + z * z / (q * q))
                 if az < 1.0: ds = min(0.012 / (abs(dz) + 0.08), 0.09) * fine
                 else: ds = max(0.03, 0.3 * (az - 0.95) / (abs(dz) + 1e-3)); ds = min(ds, 1.0)
-                ds = min(ds, 0.12 * m + 0.02)
+                ds = min(ds, 0.12 * m + 0.02); f1 = on and az < 0.8 and inside(x, y, box)
+                if f1: ds = min(ds, (0.3 * abs(z - bil(zw, x, y, ext) - bil(fmid, x - box[0], y - box[1], box[2])) + s0) / (abs(dz) + 0.25))
                 if first: t += ds * jit; first = False; x = ox + t * dx; y = oy + t * dy; z = oz + t * dz; R2 = x * x + y * y; m = math.sqrt(R2 + z * z / (q * q)); az = abs(z)
                 e = 0.0; zl = z
                 if az < 5.0 and R2 < ext * ext:
@@ -82,7 +98,8 @@ def march8(W, H, cam, zw, old2d, mid2d, midh, dust, hii, wisp, dustf, hiif, on, 
                 j0 = e * ko[0] * (oldcol[0] * (1 - wo) + oldout[0] * wo) + eb * km[0] * bulgecol[0]; j1 = e * ko[1] * (oldcol[1] * (1 - wo) + oldout[1] * wo) + eb * km[1] * bulgecol[1]; j2 = e * ko[2] * (oldcol[2] * (1 - wo) + oldout[2] * wo) + eb * km[2] * bulgecol[2]
                 j0 += en * bulgecol[0]; j1 += en * bulgecol[1]; j2 += en * bulgecol[2]
                 rho = 0.0; g = 0.0
-                if abs(zl) < 0.42 and R2 < ext * ext: rho = two(dustf, dust, x, y, zl, box, on); g = two(hiif, hii, x, y, zl, box, on)
+                if abs(zl) < 0.42 and R2 < ext * ext:
+                    f1 = on and inside(x, y, box); zf = zl - bil(fmid, x - box[0], y - box[1], box[2]) if f1 else zl; rho = two(dustf, dust, x, y, zf, box, f1); g = two(hiif, hii, x, y, zf, box, f1)
                 if g > 0: rho *= 1.0 - 0.75 * g / (g + 6.0)          # where gas glows, its stars' light and wind have cleared most of the dust
                 if abs(zl) < 0.96 and R2 < ext * ext: rho += lifted(wisp, x, y, zl)
                 a0 = math.exp(-rho * KAP[0] * ds); a1 = math.exp(-rho * KAP[1] * ds); a2 = math.exp(-rho * KAP[2] * ds)
@@ -102,9 +119,9 @@ def march8(W, H, cam, zw, old2d, mid2d, midh, dust, hii, wisp, dustf, hiif, on, 
 
 
 @nb.njit(parallel=True, fastmath=True)
-def project(W, H, cam, zw, sx, sy, sz, dust, wisp, dustf, on, box, KAP, warp, us, vs, wt, att):
+def project(W, H, cam, zw, sx, sy, sz, dust, wisp, dustf, fmid, on, box, KAP, warp, us, vs, wt, att, fine):
     """Each star's place in the picture, how strongly it shines there (as one over the square of its distance), what the dust before it leaves."""
-    ext = 20.0; F = cam[12]
+    ext = 20.0; F = cam[12]; s0 = min(max(0.0008, 0.35 * cam[13]), 0.003)
     for k in nb.prange(sx.shape[0]):
         x = sx[k]; y = sy[k]; z = sz[k]
         if warp: z += bil(zw, x, y, ext)
@@ -112,12 +129,13 @@ def project(W, H, cam, zw, sx, sy, sz, dust, wisp, dustf, on, box, KAP, warp, us
         us[k] = cam[14] + s * (rx * cam[3] + ry * cam[4] + rz * cam[5]) - 0.5; vs[k] = cam[15] - s * (rx * cam[6] + ry * cam[7] + rz * cam[8]) - 0.5; wt[k] = s * s
         if d < 1.0 or us[k] < 1 or vs[k] < 1 or us[k] >= W - 2 or vs[k] >= H - 2: wt[k] = 0.0; continue
         nn = 1.0 / math.sqrt(rx * rx + ry * ry + rz * rz); dx = -rx * nn; dy = -ry * nn; dz = -rz * nn          # toward the eye
-        tau = 0.0; ds = min(0.012 / (abs(dz) + 0.08), 0.09); t = ds * 0.5
+        tau = 0.0; d0 = min(0.012 / (abs(dz) + 0.08), 0.09) * fine; ju = uni(key(7, k, 0, 0), 0); t = 0.0; first = True
         while True:
             xx = x + t * dx; yy = y + t * dy; zz = z + t * dz
             if xx * xx + yy * yy > ext * ext or (abs(zz) > 1.4 and zz * dz > 0): break
-            zl = zz - bil(zw, xx, yy, ext)
-            if abs(zl) < 0.42: tau += two(dustf, dust, xx, yy, zl, box, on) * ds
+            zl = zz - bil(zw, xx, yy, ext); f1 = on and inside(xx, yy, box); zf = zl - bil(fmid, xx - box[0], yy - box[1], box[2]) if f1 else zl; ds = min(d0, (0.3 * abs(zf) + s0) / (abs(dz) + 0.25)) if f1 else d0
+            if first: first = False; t = ds * ju; continue
+            if abs(zl) < 0.42: tau += two(dustf, dust, xx, yy, zf, box, f1) * ds
             if abs(zl) < 0.96: tau += lifted(wisp, xx, yy, zl) * ds
             t += ds
             if tau > 14: break
@@ -183,15 +201,15 @@ def stars(G, K, deep, box=None):
 def expose(G, cam, W, H, log=lambda *a: None, fine=1.0, keep=None):
     """keep: a dict in which the stars are kept for the next view (then all of the galaxy's, not only those in sight)."""
     t = time.time(); d = G['d']; K = {**F8, **G['K']}; deep = depths(K, cam[13] * 1000); one = 1.8e-5 * GAINS['stars']                             # a point of lum 1, seen at one kpc a pixel: this much light
-    zw = G['zw'].astype(np.float32); on = 'dbox' in G; b = np.array(G.get('dbox', (0, 0, 20.0)), np.float32); df = G['dust'] if on else np.zeros((2, 4, 4), np.float32); hf = G['hii'] if on else df; dw = G['dust0'] if on else G['dust']; hw = G['hii0'] if on else G['hii']; wi = G.get('wisp', np.zeros((2, 4, 4), np.float32))
+    zw = G['zw'].astype(np.float32); on = 'dbox' in G; b = np.array(G.get('dbox', (0, 0, 20.0)), np.float32); df = G['dust'] if on else np.zeros((2, 4, 4), np.float32); hf = G['hii'] if on else df; dw = G['dust0'] if on else G['dust']; hw = G['hii0'] if on else G['hii']; wi = G.get('wisp', np.zeros((2, 4, 4), np.float32)); fm = G['dmid'] if on else np.zeros((4, 4), np.float32)
     if keep is None: S = stars(G, K, deep, footprint(cam, W, H))
     else: S = keep[deep] if deep in keep else keep.setdefault(deep, stars(G, K, deep))
     pops, left, rest = S; log('stars: old %d body %d mid %d young %d, down to %.1f %.1f %.1f; %.0f s' % (*[pops[k][0]['x'].size for k in ('old', 'body', 'mid', 'young')], *deep, time.time() - t)); t = time.time()
     rn = K['heart_len']; P = np.array([d['hz_old'], K['heart_lum'] / 1e6 * d['bulge'] / 0.12 / (8 * math.pi * rn ** 3 * 0.75), rn, 0.3 * d['hR'], 3.3 * d['hR']], np.float64)          # the heart: so many Suns, in an egg-shaped exponential
-    m = march8(W, H, cam, zw, G['old2d'], G['mid2d'], G['midh'], dw, hw, wi, df, hf, on, b, G['haze'], rest, P_['mid'], P_['young'], P, P_['old_in'], P_['old_out'], P_['bulge'], HIIA, HIIB, KAP8, *left, 1.0, fine); log('march %.0f s' % (time.time() - t)); t = time.time()
+    m = march8(W, H, cam, zw, G['old2d'], G['mid2d'], G['midh'], dw, hw, wi, df, hf, fm, on, b, G['haze'], rest, P_['mid'], P_['young'], P, P_['old_in'], P_['old_out'], P_['bulge'], HIIA, HIIB, KAP8, *left, 1.0, fine); log('march %.0f s' % (time.time() - t)); t = time.time()
     L = dict(old=m[:, :, 0] / np.float32(SB), young=m[:, :, 1], pink=m[:, :, 2] * GAINS['hii'], through=m[:, :, 3])
     for k, (s, warp) in pops.items():
-        n = s['x'].size; us, vs, wt = (np.empty(n, np.float32) for _ in range(3)); att = np.zeros((n, 3), np.float32); project(W, H, cam, zw, s['x'], s['y'], s['z'], dw, wi, df, on, b, KAP8, warp, us, vs, wt, att)
+        n = s['x'].size; us, vs, wt = (np.empty(n, np.float32) for _ in range(3)); att = np.zeros((n, 3), np.float32); project(W, H, cam, zw, s['x'], s['y'], s['z'], dw, wi, df, fm, on, b, KAP8, warp, us, vs, wt, att, min(fine, 1.0))
         a = np.zeros((H, W, 3), np.float32); splat(us, vs, wt, s['lum'] * np.float32(one), s['col'], att, a); L[k + '_p'] = a
     log('points %.0f s' % (time.time() - t)); return L
 
@@ -204,7 +222,15 @@ def develop(L, cam, c, seed, front=True, only=None):
         if 'sky' not in L: L['sky'] = sky8.sky(cam, W, H, seed, L['through'])
         pts = pts + L['sky']
     if c['ex'] == 0: c['ex'] = c['arms'] / tone8.arms(sum(L[k] for k in L if k not in ('through', 'sky')).mean(2), (L['young'] + L['young_p'] + L['pink']).mean(2))
+    if c['vivid'] < 0: c['vivid'] = 0.8 * min(max(math.log2(16.0 / (cam[13] * 1000)) / 3, 0), 1)
     return tone8.develop(lin, pts, seed, c)
+
+
+def near(G, x, y, half, N):
+    """A closer view: finer gas for this part. Its slices are thinner, so its gas is denser: the pink, which goes with the density squared, is told so."""
+    import make8; make7.patch(); K = {**make8.F9, **G['K']}; dw, hw = G['dust'], G['hii']; G = dict(G); G['K'] = K; K['leafy'] = 1; v, sig = make8.dust8(G, (x, y, half), N); M = dw.shape[1]; g = lambda q: int(np.clip((q + 20.0) / 40.0 * M, 0, M)); old = dw[:, g(y - half):g(y + half), g(x - half):g(x + half)]
+    ws = make8.slices(v.shape[0])[1].astype(np.float32); f = float(np.tensordot(ws, v * v, 1).sum(dtype=np.float64) / np.tensordot(ws, v, 1).sum(dtype=np.float64)) / float((old.astype(np.float64) ** 2).sum() / old.sum(dtype=np.float64)); K['pk_ref'] = K['pk_ref'] * f; K['pk_gain'] = K['pk_gain'] * f; print('the finer gas is %.1f times as dense where it is' % f, flush=True)
+    G['dust'] = v; G['hii'] = make7.pink7(G, sig, (x, y, half), N); G['dbox'] = G['hbox'] = (x, y, half); G['dust0'], G['hii0'] = dw, hw; return G
 
 
 def main(name, tag, kv):
@@ -212,7 +238,7 @@ def main(name, tag, kv):
     for s in kv:
         k, v = s.split('=', 1); v = eval(v); (a if k in a else gk if k in make7.F7 or k in F8 or k in light8.L8 else c)[k] = v
     G = pickle.load(open(O + 'G3_%s.pkl' % name, 'rb')); G['K'] = {**G['K'], **make7.F7, **F8, **light8.L8, **G.get('own', {}), **gk}; light8.light8(G, G['K'])
-    if a['half'] > 0: dw, hw = G['dust'], G['hii']; G = make7.local(G, a['tx'], a['ty'], a['half'], a['N']); G['dust0'], G['hii0'] = dw, hw
+    if a['half'] > 0: G = near(G, a['tx'], a['ty'], a['half'], a['N'])
     cam = camera(a['lat'], a['lon'], a['zoom'], (a['tx'], a['ty'], a['tz']), a['W'], a['H'], a['crop'], a['dist']); log = lambda *x: print(*x, flush=True)
     if a['crop']: a['W'], a['H'] = a['crop'][2:]          # a window of the whole picture, for quick trials
     L = expose(G, cam, a['W'], a['H'], log, a['fine']); np.savez(O + 'L8_%s_%s.npz' % (name, tag), cam=cam, **L); im = develop(L, cam, c, G['K']['seed']); Image.fromarray(im).save(O + tag + '.jpg', quality=92); return im, L, cam, c, a, G

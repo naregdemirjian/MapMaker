@@ -883,3 +883,13 @@ two upright star crosses; a neat ellipse.
 - *Edge on*: thinner sheets, each height wandering by itself, diffuse gas with depth, purity held: a dark, ragged brown lane under a glowing bulge. Still short of
   NGC 4565: fewer standing wisps, less mottling, no star clouds in front of the lane.
 Eight frames, 0 to 90 degrees, the same stars: no slabs, steps, drips or streaks. Judges have not seen these last pictures.
+
+**Step 4, close in** (`R7-13`: 8, 2 and 0.6 parsecs a pixel beside Andromeda and M33). Two tries.
+- *Before*: a cloud was a wall as deep as a slice (33 pc): upright edges, combs, steps.
+- *Kept, the gas*: a close view's gas is carried once, as a map, and stands in space as one thin sheet that waves by some 25 pc. Its slices follow the sheet (1 pc in
+  its middle, wider outward), a ray's steps shorten near it: no steps at any nearness, and quicker. A cloud is as soft at its edge as it is deep (2 to 12 pc, by its
+  column); half of its gas lies in wings of 20 pc: without them, hairs. *For the app*: three maps (column, height, depth) can stand for the volume.
+- *Kept, the stars*: from 16 to 2 pc a pixel single stars show their own colour up to 1.8 times as strongly against the broad light round them, whose colour stays.
+  Measured on M33 (red over green, tenth to ninetieth part): 0.8 to 3.0; ours was 0.5 to 1.5.
+- *Still missing*: M33's orange carpet (old stars as thick as young ones; our arm is bluer); shaded dust goes blue-black, theirs brown; the pink has no inner build
+  (bubbles, pillars), and its rings round dark cores look alike; hardly a bright star in front. Not judged.
