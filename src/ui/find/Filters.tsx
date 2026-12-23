@@ -5,6 +5,8 @@ import { chapterCounts, chapterTree, UNSORTED } from '../../domain/chapters.ts';
 import { asks, CHANGE_ASKED, FIND_KINDS, KIND_WORDS, listedAs, LOOSE_WORDS, narrows, STATUS_ASKED, type Ask, type AskedChange, type AskedStatus, type FindKind, type Found, type Sort } from '../../domain/find.ts';
 import { eventTypes, typeColor } from '../../domain/event-types.ts';
 import { fold } from '../../domain/fold.ts';
+import { periods } from '../../domain/periods.ts';
+import { sayYears } from '../../domain/plan-time.ts';
 import { lookedEntity } from '../../domain/group-looks.ts';
 import { whoIsIn } from '../../domain/thing-history.ts';
 import type { EventRow } from '../../world-model/schema.ts';
@@ -145,11 +147,18 @@ function When({ ask, set, shut }: { ask: Ask; set: (p: Partial<Ask>) => void; sh
   useEffect(() => { box.current?.focus(); box.current?.select(); }, []);
   const year = cal.format(s.time, 'year'), shows = spanSays(s.timeline.start, s.timeline.end, cal), y = toApproxYear(s.time);
   const ready = [{ text: year, says: 'the year viewed' }, ...(shows !== year && Number.isFinite(y) ? [{ text: shows, says: 'what the timeline shows' }] : [])];
+  // (D687) The user's periods, each by its name: a search kept so goes with it where it goes. While something is typed, those it is in the name of.
+  const typed = text.trim().toLowerCase(), named = periods(s.world!).filter((p) => p.name && (!typed || text === ask.when || p.name.toLowerCase().includes(typed)));
   return (
     <div className="find-list find-when" data-testid="find-when">
-      <input ref={box} value={text} placeholder="1235 – 1245" aria-label="From when to when" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); if (!bad) set({ when: text.trim() || undefined }); }} data-testid="find-when-text" />
-      <div className={`find-list-head ${bad ? 'warn' : 'muted'}`}>{bad ? 'Not a date it can read.' : 'A year, a month, a day, or from one to another. Enter.'}</div>
+      <input ref={box} value={text} placeholder="1235 – 1245" aria-label="From when to when" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); if (!bad) set({ when: text.trim() || undefined }); else if (named.length) set({ when: named[0].name }); }} data-testid="find-when-text" />
+      <div className={`find-list-head ${bad && !named.length ? 'warn' : 'muted'}`}>{bad ? (named.length ? 'Enter: the first of these.' : 'Not a date it can read.') : 'A year, a month, a day, or from one to another. Enter.'}</div>
       {ready.map((r) => <div key={r.says} role="option" aria-selected={ask.when === r.text} className="row one-line" onClick={() => set({ when: r.text })}><span className="row-name">{r.text}</span><span className="row-count muted">{r.says}</span></div>)}
+      {named.length > 0 && <>
+        <div className="find-list-head muted">Periods</div>
+        <div className="find-list-rows">{named.map((p) => <div key={p.id} role="option" aria-selected={ask.when === p.name} className="row one-line" onClick={() => set({ when: p.name })} data-testid={`find-period-${p.name}`}>
+          <span className="swatch period-mark" style={{ background: p.color }} /><span className="row-name">{p.name}</span><span className="row-count muted">{sayYears(p.start, p.end, cal)}</span></div>)}</div>
+      </>}
     </div>
   );
 }

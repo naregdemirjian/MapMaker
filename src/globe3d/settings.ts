@@ -140,8 +140,8 @@ export function cleanLooks(raw: unknown): KeptLook[] {
 }
 
 /**
- * (D1013) How a map's globe is shown as it opens: as was chosen on that map ("Shown as"); else an own planet with nothing
- * drawn on its map yet (`bare`) as photographed, for "Your map" would show its ground alone; else as was last chosen.
+ * (D1013) How a map's globe is shown as it opens: as was chosen on that map ("Shown as"); else an own planet that glows or
+ * has no air, with nothing drawn on its map yet (`bare`), as photographed; else as was last chosen.
  */
 export const openingLook = (o: { chosen?: MapLook; last: MapLook; own: boolean; bare: boolean }): MapLook => o.chosen ?? (o.own && o.bare ? 'photo' : o.last);
 /** The looks chosen by map, as kept on this computer: made valid, the newest `KEPT_CHOICES` of them. */

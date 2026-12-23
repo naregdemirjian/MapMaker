@@ -89,10 +89,12 @@ try {
     await shoot('sim', [['world', 10, 15, 0], ['mid', 20, 30, 2.5]]);
   });
   // (D4016) Other kinds of worlds, by their presets' names: PRESETS=lava,airless,scorched,hothouse
+  // (D4019: earthlike@0.8 at another distance from its star)
   for (const preset of (process.env.PRESETS ?? '').split(',').filter(Boolean)) await h.step(`A simulated planet: ${preset}`, async () => {
     await page.evaluate((preset) => {
       const m = (window as any).__mapmaker, s = m.store;
-      const id = s.execute((w: any) => m.bench.commands.createSimPlanet(w, preset, m.bench.planet.newDefinition(preset, 11)));
+      const [kind, au] = preset.split('@'), d = m.bench.planet.newDefinition(kind, 11);
+      const id = s.execute((w: any) => m.bench.commands.createSimPlanet(w, preset, au ? { ...d, orbit: { ...d.orbit, semiMajorAu: Number(au) } } : d));
       s.set({ spaceId: id, layerId: s.world.all('layer').find((l: any) => l.space_id === id)?.id ?? '', selection: null });
     }, preset);
     await page.getByTestId('relief-make').waitFor({ timeout: 3_600_000 });

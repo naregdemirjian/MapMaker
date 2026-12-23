@@ -9,7 +9,13 @@
 // The note after closing is components/Kept.tsx; what each kind's note says and does is registered here (`keptKind`).
 
 /** A draft: the work as it is (anything that can be written as JSON), when it was last changed, and what a kind adds. */
-export interface Draft<T> { v: 1; work: T; savedAt: number }
+export interface Draft<T> {
+  v: 1;
+  work: T;
+  savedAt: number;
+  /** (D686) Written just now in a smaller form of the same (an event's card on the timeline): the window goes on with it and does not speak of before. */
+  handed?: true;
+}
 
 /** What the note after closing says and offers for a kind of work. */
 export interface KeptKind {

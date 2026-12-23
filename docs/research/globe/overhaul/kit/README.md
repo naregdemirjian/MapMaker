@@ -89,3 +89,32 @@ at those strengths; it runs in a build from before the step too (no setting ther
 (And the lava world farther out: `mild170`, `mild310`, `mild560` with `{"distance":216}`, `168`, `120`: times the Earth's
 light.) Four at once went well here (three to six minutes). `step2-sheets.py` lays them out; its first lines say which
 folders it takes, the head of each sheet which shots.
+
+**Step 3's preparation** (clouds and air; `../step3/BRIEF.md` says what came of it; nothing of it is in the app). In `clouds/`,
+run from the repository's root; what is fetched (NASA, ISCCP) goes to the folder named, never into the repository:
+
+- `measured.py`: what the Earth's clouds measure; `fields.ts` and `cover.py`: the app's own climate of the Earth and the rule
+  for how much cloud where, against the satellites; `shapes.py`: widths, stretch and share of a cloud picture; `weather.py`:
+  the made-up weather, beside NASA's. Each file's first lines say how to run it.
+- **The trial on own planets**: `trial.diff` (clouds on them through the Earth's drawing; the heavier drawing for timing), made
+  against the app of 23 December. In a scratch copy, as "The trial" above, then
+
+      ROOT=<scratch> node docs/research/globe/overhaul/kit/clouds/trial-planet.mjs <out> 5086 desert
+      ROOT=<scratch> FULL=1 REUSE=1 node docs/research/globe/overhaul/kit/clouds/trial-planet.mjs <out> 5086 desert time
+
+  (three and a half minutes; the second times it. Port 5061 is refused by browsers.) It calls `planet.py`: a planet's own climate
+  made into its weather.
+- `step3-before.py <shots> <out.jpg>`: the sheet of the eight worlds as they were before the step.
+
+**The light's trial** (why the globe is paler than photographs; `../step3/BRIEF.md`, section 0; nothing of it is in the app). In
+`light/`: `trial.diff`, made against the app of 23 December, for a scratch copy as "The trial" above; its switches are in the
+copy's `src/globe3d/try.ts` (`globalThis.__try = { film: 0 }` in the page shows today's curve, and so on for each part). Then:
+
+    node docs/research/globe/overhaul/kit/light/light-dump.mjs <scratch copy> <out> 5130 docs/research/globe/overhaul/kit/light/shots-epic.json
+    TOD=1200 MAPLOOK=1 LAMP=1 node docs/research/globe/overhaul/kit/light/own-shots.mjs <scratch copy> <out> 5131 'earth4=earthlike'
+
+The first keeps each still with its light before the curve, as numbers (`shots-earth.json`, `shots-solar.json` with the word
+`solar` last: the other views). `after.py` lays them beside NASA's, `film.py` holds the curves, `map-colours.py` says how true
+"Your map" is, `sheet.py` makes the sheet. For the same stills of the app as it is, a second copy with `readout.diff` in place of
+the trial (it only reads the light). Two at once went well here; a minute or two each. `light-time.mjs <port> <copy> <copy>` runs the
+app's own speed test in both, turn about (alone on the computer; three minutes).

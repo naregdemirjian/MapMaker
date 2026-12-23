@@ -6,6 +6,12 @@ import * as C from '../src/globe3d/camera.ts';
 import { R_EARTH, dot, normalize, sub } from '../src/globe3d/astro.ts';
 import { cleanChosen, cleanSettings, DEFAULT_SETTINGS, MAP_LOOKS, mapPictureOf, lampLit, openingLook, paleNames } from '../src/globe3d/settings.ts';
 import { flatToLonLat, pictureSize, holds, inBox, mapNext } from '../src/ui/globe-boxes.ts';
+import { mapContentKey, playMoment } from '../src/ui/globe-map.ts';
+import { store } from '../src/ui/store.ts';
+import * as cmd from '../src/domain/commands.ts';
+import { World } from '../src/world-model/world.ts';
+import { Engine } from '../src/temporal-engine/engine.ts';
+import { addMs, gregorian } from '../src/core-time/index.ts';
 
 const RAD = Math.PI / 180;
 
@@ -108,6 +114,33 @@ test('the map on the globe follows the project (D1012): what is drawn next', () 
   for (const moves of [false, true]) for (const close of [false, true]) {
     assert.equal(mapNext({ ...at, now: 'c', moves, close, held: true }), 'wait', 'nothing is drawn while the globe is turned');
   }
+});
+
+test("(D1016) while History plays the globe's map is drawn at the flat map's own moments, and for a moment after the stop", () => {
+  const w = new World(), t0 = gregorian.fromCivil({ year: 1940 }), frame = globalThis.requestAnimationFrame, clock = performance.now;
+  let wall = 1000;
+  globalThis.requestAnimationFrame = () => 0;
+  performance.now = () => wall;
+  try {
+    store.world = w;
+    store.spaceId = cmd.seedProject(w, 'Play').result.spaceId;
+    store.engine = new Engine(w);
+    const moment = (days: number, on: boolean): string | null => {
+      store.time = addMs(t0, days * 86_400_000);
+      store.historyPlay = { ...store.historyPlay, on, yearsPerSecond: 1 };
+      return playMoment() ? /\|play-([\d.]+)$/.exec(mapContentKey())![1] : null;
+    };
+    assert.equal(moment(0, false), null, 'a date stood on: as recorded');
+    assert.deepEqual([moment(0, true), moment(73.0485, true), moment(146.097, true)], ['0.000', '0.200', '0.400'], 'played at a year a second');
+    // Stopped: the date stands, the clock runs on, each picture is another one; nothing on its way, soon the date as recorded.
+    const after = [];
+    for (let i = 0; i < 6; i++, wall += 100) after.push(moment(146.097, false));
+    assert.deepEqual(after, ['0.400', '0.500', '0.600', null, null, null]);
+    assert.doesNotMatch(mapContentKey(), /play/);
+    // Played, and a date chosen by hand: that date as recorded, at once.
+    moment(200, true);
+    assert.equal(moment(3000, false), null);
+  } finally { globalThis.requestAnimationFrame = frame; performance.now = clock; }
 });
 
 test('the flat pictures: their places, their sizes within what the card takes, and what they hold', () => {

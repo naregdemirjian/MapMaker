@@ -3,6 +3,7 @@
 import type { World } from '../world-model/world.ts';
 import type { EventRow } from '../world-model/schema.ts';
 import { compare, fromStore, type Instant } from '../core-time/index.ts';
+import type { Period, PeriodRow } from '../domain/periods.ts';
 import { chapterFacts, chapterNode, chapterTree, chaptersOfEvent, homeChapter, UNSORTED, type ChapterFacts, type ChapterNode } from '../domain/chapters.ts';
 
 export type StoryRow =
@@ -10,7 +11,11 @@ export type StoryRow =
   | { kind: 'chapter'; key: string; id: string; name: string; color: string; depth: number; theme: boolean; open: boolean; holds: boolean; count: number; facts: ChapterFacts | null }
   /** `chapter`: the one it is listed under; `away`: at home in another and shown here too; `say`: how exactly its date is said there. */
   | { kind: 'event'; key: string; ev: EventRow; chapter: string | null; depth: number; away: boolean; say: 'year' | 'month' | 'day' }
-  | { kind: 'year' | 'head' | 'empty'; key: string; text: string; depth: number; /** (An empty chapter's.) */ chapter?: string };
+  | { kind: 'year' | 'head' | 'empty'; key: string; text: string; depth: number; /** (An empty chapter's.) */ chapter?: string }
+  /** (D687) The user's periods, under the rest: their heading, the rows they stand in where there are several, and they themselves (`off`: their row is hidden on the timelines). */
+  | { kind: 'periods'; key: string; open: boolean; count: number; depth: number }
+  | { kind: 'lane'; key: string; row: PeriodRow; depth: number }
+  | { kind: 'period'; key: string; p: Period; off: boolean; depth: number };
 /** Events in the order of time, each at its row: the date viewed is a line among them. */
 export interface StoryRun { events: EventRow[]; at: number[]; /** The end of the chapter they are of: past it there is no line (null: always one). */ until: Instant | null }
 export interface StoryRows { rows: StoryRow[]; runs: StoryRun[]; /** The events listed, each once, in their order. */ order: string[]; /** How many answer what is asked for, also in chapters that are folded. */ found: number }
@@ -28,6 +33,23 @@ export interface StoryAsk {
   shows: (id: string) => boolean;
   /** By date: the heading an event stands under (its year). */
   headOf: (e: EventRow) => string;
+  /** The user's periods and their rows; `says`: what one is called. */
+  periods?: { list: readonly Period[]; rows: readonly PeriodRow[]; open: boolean; says: (p: Period) => string };
+}
+
+/** The periods at the foot of the list, in their rows. (They are no events: not where only some of those are asked for.) */
+function periodPart(rows: StoryRow[], o: StoryAsk): void {
+  const q = o.periods, list = q && !o.wants ? q.list.filter((p) => !o.finds || o.finds(q.says(p))) : [];
+  if (!q || !list.length) return;
+  const open = !!o.finds || q.open, several = q.rows.length > 1;
+  rows.push({ kind: 'periods', key: 'periods', open, count: list.length, depth: 0 });
+  if (open) for (const row of q.rows) {
+    // (Those of the first row, as long as that has no name of its own, stand at once under the heading.)
+    const mine = list.filter((p) => p.row === row.id), own = several && !!(row.id || row.name);
+    // (A row with nothing in it is said too: it is there to be filled.)
+    if (own && (mine.length || !o.finds)) rows.push({ kind: 'lane', key: `lane:${row.id}`, row, depth: 0 });
+    for (const p of mine) rows.push({ kind: 'period', key: `period:${p.id}`, p, off: row.hidden, depth: own ? 1 : 0 });
+  }
 }
 
 export function storyRows(w: World, o: StoryAsk): StoryRows {
@@ -43,6 +65,7 @@ export function storyRows(w: World, o: StoryAsk): StoryRows {
       rows.push({ kind: 'event', key: e.id, ev: e, chapter: null, depth: 0, away: false, say: 'day' });
     }
     if (events.length) runs.push({ events, at, until: null });
+    periodPart(rows, o);
     return { rows, runs, order: events.map((e) => e.id), found: events.length };
   }
   // The events each chapter lists itself; those of the chapters inside it stand under them.
@@ -88,6 +111,7 @@ export function storyRows(w: World, o: StoryAsk): StoryRows {
     rows.push({ kind: 'head', key: 'themes', text: 'Themes', depth: 0 });
     for (const n of themes) walk(n);
   }
+  periodPart(rows, o);
   return { rows, runs, order: [...order], found: listed.length };
 }
 

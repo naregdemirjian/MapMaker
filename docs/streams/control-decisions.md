@@ -24,6 +24,14 @@ the test still reads the row. The app is right; with that one line read from the
 the general interface, whose list it is.
 At `9d3f6fe1` (23:05 UTC; the globe to D1014, Map Studio to D4018 in it): type check, build, 2,156 of 2,156.
 At `d0fc9367` (23:29 UTC; Star maps' L4 in it): the very code its session tested, by its own count 2,168 of 2,168; not run again.
+At `ddf2d87c` (23 December, 00:15 UTC; Borders' step 6 in it): 2,199 of 2,199 by the count of that area's main session.
+At `86e9872c` (00:37 UTC; Star maps' L4, Borders' step 6 and the globe to D1016 together): type check, build, 2,202 of 2,202.
+At `0eaaa95b` (02:08 UTC; the globe's D1017 and the new Timeline page, D685 and D686): type check, build, 2,215 of 2,215.
+The Timeline page looked at, full and empty: very good; sent back, small: the cursor is not in the empty page's box when it
+is opened by its tab.
+**The long test lags behind**: of the first 40 steps of `workflows.e2e.ts` some twenty fail with any area's work (Borders'
+finding): old names of buttons, most of them. Given whole to the general interface (00:20 UTC), step by step: the test
+changed where the app is right, the app mended where it lost something. To be green before the next join into `main`.
 
 **What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made
 since; the globe `746885f8` (mostly made before the switch, saved after it), `0968c0ca` and on; Map Studio all after
@@ -53,9 +61,35 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   real Earth's sea is as pale); the Earth is rich by its clouds and its ground. Asked for: "Photo" only where the ground may
   glow or there is no air, "Your map" for the rest as before, until step 3's clouds are in; then judged again on that sheet.
   For step 3: a quick planet's air is the Earth's, whatever its kind (the gas giant's purple).
+  **Mended** (`0581b56b`, joined 00:20 UTC; looked at again at `86e9872c`): six kinds opened, each as the rule says; a lava world
+  at full size, smooth. The script opens each kind in a browser of its own now (one planet's look had carried over to the next).
+- **Globe, D1015's second part, D1017 and step 3's brief** (23 December, 02:00 UTC): bare rock in its own hue, and a dry world's air as
+  deep as it is (8 km for 48, no violet): both good. The brief can be started from: by my eye too its trial's clouds make
+  "Photo" the richer look. Its patch for ozone by oxygen: asked for now (a Mars-like world loses its violet rim; nothing worse).
+- **The whole globe is paler than photographs, the real Earth too** (found holding step 3's NASA pictures beside the app's Earth;
+  `docs/research/control-room/globe-contrast.jpg`). My "the air is right" above only compared the app with itself. Clear sea
+  89 108 141 in the app, 34 48 65 in NASA's (EPIC); a plain display of the app's very light would give 64 78 104, so a good part is
+  the film curve (AgX with a contrast of 1.12; it is made to be followed by more). Tried in a copy: contrast 1.35 with colour
+  1.4 (the sea too blue); **1.6 with 1.1: clearly deeper**, sea 51 69 104. It dims the city lights and hides the Milky Way: their
+  light must rise with it. What is left is the light itself: the desert as bright as thick cloud (0.92; NASA's 0.33), a blue veil
+  over land. Not built: a prepared trial asked for, for the main session to judge **before** step 3, whose pictures go
+  through the same curve.
+  **The trial** (D1019; 03:45 UTC; its sheet, `docs/research/globe/overhaul/step3/light.jpg`, looked at row by row): clearly better by day,
+  beside NASA's picture of the same minute nearly the same; "Your map" much nearer the map; the night as today. It found
+  three plain faults beside the curve; the first (the ground counts its own light as the sky's) read in the code here: so it
+  is. To be better before it goes in: the day's edge (the photographs have orange under the blue, the trial hardly any, and
+  the Sun a larger white blob than today), a dry world's lemon sand. Shown to the user, whose choice it is; nothing built before.
 - **For Map Studio, on Thursday, seen on the way** (old faults, nothing built): a quick barren moon and a quick gas giant have
   blue rivers on their flat maps (`climateOf` knows both as `barren`); a quick frozen world is white by its palette but, by its
   climate, bare land within 30 degrees of its equator ("Photo", the satellite colours).
+- **For Map Studio, a fault of D4015 and D4018** (found by the globe, checked here): `ownRock` and `tintsMeanwhile` read the
+  heat of a planet with its seas still in place. An Earth-like planet at 0.6 to 0.9 of the Earth's distance, dry and at 61 to
+  0 degrees, counts as rock baked dry (1,729 to 1,362 degrees): no satellite colours, lava's tints as it opens. The way
+  out: `asItIsNow` (D1017). Asked of the session that made them.
+  **Mended** (D4019, joined at `29b78184`, 04:00 UTC; 2,233 of 2,233 by its count; its sheet looked at): deserts now, grey as they
+  open. **Found by it, on every planet**: once the land in detail is made, "Colouring the land in detail… 85 %" stays under the
+  map until the project is opened again (`endColouring` compares the settings' object, made anew each time). **Mended** (D4020,
+  joined at `d2b14b51`, 04:50 UTC; 2,237 of 2,237 by its count; its picture and its code looked at): good. It is in `main` too, since D502.
 - **Star maps, L4, Deep space in 3D** (D6013; 22 December, 23:30 UTC; its pictures beside the design, both maps' views, the
   flight). Very good, nothing goes back. By its own word: speed on a real card not measured; low down the foremost veils
   softer and bluer than the design's; shots, exports and posters still draw plain space with dots (L5, for the main session).

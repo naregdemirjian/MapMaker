@@ -12,6 +12,8 @@ import type { Engine } from '../temporal-engine/engine.ts';
 import type { World } from '../world-model/world.ts';
 import { terrainSourceOf } from '../world-model/world-settings.ts';
 import type { MapPicture } from '../globe3d/settings.ts';
+import { borderPlay } from './border-play.ts';
+import { planning } from './plan/turn.ts';
 import { pictureSize } from './globe-boxes.ts';
 import { isInventedMap } from './globe-planet.ts';
 
@@ -43,18 +45,26 @@ let planned: MapPlanned | null = null;
 /** Is it another than before? */
 export function setMapPlanned(p: MapPlanned | null): boolean { const other = p?.key !== planned?.key; planned = p; return other; }
 
+/**
+ * (D1016) The moment of Play the map is drawn at: the flat map's own (D9006), by which borders are on their way while
+ * History plays, and for a moment after it stops. Null: the date as recorded (in Plan always, as there).
+ */
+let moment: ReturnType<typeof borderPlay> = null;
+/** The renderer that drew the last picture: Play's clock runs on while anything in it is still on its way. */
+let drewLast: MapRenderer | null = null;
+/** Takes the moment of the next picture (once for each, as the flat map does). Whether Play's clock runs. */
+export function playMoment(): boolean {
+  moment = planning() ? null : borderPlay(drewLast ? Object.create(store, { renderer: { value: drewLast } }) as typeof store : store);
+  return !!moment;
+}
+
 /** What the map shows now: its pictures are drawn again when this changes. */
 export function mapContentKey(): string {
   const e = store.engine;
-  return `${store.projectId}|${store.world?.revision ?? 0}|${e?.revision ?? 0}|${store.branch}|${store.spaceId}|${store.time.day}|${store.time.ms}${planned ? `|${planned.key}` : ''}`;
+  return `${store.projectId}|${store.world?.revision ?? 0}|${e?.revision ?? 0}|${store.branch}|${store.spaceId}|${store.time.day}|${store.time.ms}${planned ? `|${planned.key}` : ''}${moment ? `|play-${moment.seconds.toFixed(3)}` : ''}`;
 }
 /** (D1014) Whether a picture's key is of the map open now (whatever its date and its changes). */
 export const ofMapOpen = (key: string): boolean => { const k = key.split('|'); return k[0] === String(store.projectId) && k[4] === store.spaceId; };
-/** (D1013) Whether nothing is drawn on a map yet: no change of its history, nothing on its layers. */
-export function bareMap(w: World, spaceId: string): boolean {
-  const layers = new Set(w.all('layer').filter((l) => l.space_id === spaceId).map((l) => l.id));
-  return !w.all('effect').some((e) => e.space_id === spaceId || (!!e.layer_id && layers.has(e.layer_id))) && !w.all('feature').some((f) => layers.has(f.layer_id));
-}
 /** The key of the same map in Work, without the note in hand. */
 export const unplanned = (key: string): string => key.replace(/\|plan-[^|]*/, '');
 
@@ -88,7 +98,7 @@ export const newDrawer = (): Drawer => ({ renderer: new MapRenderer(), canvas: n
 export async function drawFlatMap(kind: MapPicture, box: [number, number, number, number], round: boolean, perRad: number, unit: number, most = 16e6, by: Drawer | null = null): Promise<FlatMap | null> {
   if (globeMapProblem('earth') && globeMapProblem('invented')) return null;
   const t0 = performance.now();
-  const key = mapContentKey(), noted = planned;
+  const key = mapContentKey(), noted = planned, played = moment;
   const world = store.world!, engine = store.engine!, spaceId = store.spaceId, time = store.time;
   const size = pictureSize(box, round, perRad, most);
   const b: [number, number, number, number] = round ? [-180, box[1], 180, box[3]] : box;
@@ -112,6 +122,7 @@ export async function drawFlatMap(kind: MapPicture, box: [number, number, number
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
   renderer.quality = { ...EXPORT_QUALITY };
   renderer.caching = by ? 'always' : 'off';
-  renderer.render(ctx, view, noted?.world ?? world, noted?.engine ?? engine, spaceId, t, { ...options, moving: false, holdNames: false, fillAround: false, textsApart: true, plan: noted?.plan });
+  renderer.render(ctx, view, noted?.world ?? world, noted?.engine ?? engine, spaceId, t, { ...options, moving: false, holdNames: false, fillAround: false, textsApart: true, plan: noted?.plan, ...(played ? { transitions: played.transitions, mediaSeconds: played.seconds } : {}) });
+  drewLast = renderer;
   return { key, kind, canvas: size, picture: canvas, box: b, round, perRad: size.perRad, renderer, unit, ms: performance.now() - t0, by };
 }

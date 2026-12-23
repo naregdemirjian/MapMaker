@@ -2,6 +2,7 @@
 // map) in groups that fold; with nothing selected, the map's own (tidy stage, D213: moved here from Panels.tsx).
 import { keyWords, useFocusRequest } from '../keys.ts';
 import { ChapterPage } from './ChapterPage.tsx';
+import { PeriodPage } from './PeriodPage.tsx';
 import { MapLinkGroup, ThingMaps } from '../components/Links.tsx';
 import { useState, useEffect, useRef } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
@@ -63,7 +64,7 @@ import { branchName } from '../../temporal-engine/branches.ts';
 import { fmt, DateField, NumberField } from '../inputs.tsx';
 import { eventFacts, shotsAcross } from '../../domain/event-table.ts';
 import { drawnTest } from '../../domain/status.ts';
-import { StatusButton } from '../status.tsx';
+import { KeyEventButton, StatusButton } from '../status.tsx';
 import { eventsHere, listedHere } from '../events-here.ts';
 import { flowsOf, eventsWith, whoIsIn } from '../../domain/thing-history.ts';
 import { landAt, spellsOf, type LandChange, type LandLedger, type LandLine } from '../../domain/land-ledger.ts';
@@ -301,6 +302,7 @@ export function Inspector() {
       {sel?.kind === 'stroke' && <StrokePanel id={sel.id} spaceId={sel.spaceId} />}
       {sel?.kind === 'group' && <GroupPanel id={sel.id} />}
       {sel?.kind === 'chapter' && <ChapterPage id={sel.id} />}
+      {sel?.kind === 'period' && <PeriodPage id={sel.id} />}
       {s.flatMany.length > 0 && <div className="panel"><FlatManyPanel /></div>}
       {sel?.kind === 'flat' && <div className="panel"><FlatThingProperties id={sel.id} /></div>}
     </div>
@@ -868,11 +870,12 @@ function EventPanel({ id }: { id: string }) {
   useEffect(() => { setDesc(e?.description ?? ''); }, [id, e?.description]);
   useEffect(() => { setForm(null); }, [id]);
   // (D502, input-25) Double-clicked on the map or the story line: its name ready for typing.
-  const focusKey = useFocusRequest(s.focusName);
+  const focusKey = useFocusRequest(s.focusName), opened = useRef({ id: '', changes: 0 });
 
   if (!e) return null;
   const base = isBaseEvent(id);
   const effects = changesOf(w, id);
+  if (opened.current.id !== id) opened.current = { id, changes: effects.length };
   const start = fromStore(e.start_day, e.start_ms);
   const end = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : null;
   const variants = e.variant_group ? w.all('event').filter((x) => x.variant_group === e.variant_group) : [];
@@ -886,9 +889,9 @@ function EventPanel({ id }: { id: string }) {
   // (D678) What it did: the map before it and after it, and what each country gained and lost.
   const land = useLand(), drawn = !base && !!eventFacts(w).get(id)?.drawn, shots = base ? [] : shotsAcross(w, e);
   // (D518, timeline-87) On the Timeline page its map work is folded, one click away; open while it has none, so
-  // + Renaming and + Annexation are in view (D592).
+  // + Renaming and + Annexation are in view (D592); the first made there does not fold it under the hand (D685).
   const changesGroup = (
-      <PropGroup id={s.pageNow() === 'timeline' ? 'event:changes-tl' : 'event:changes'} title="Changes" folded={s.pageNow() === 'timeline' && effects.length > 0}>
+      <PropGroup id={s.pageNow() === 'timeline' ? 'event:changes-tl' : 'event:changes'} title="Changes" folded={s.pageNow() === 'timeline' && opened.current.changes > 0}>
       {/* Each change chosen here (D210) shows in Properties with its animation, length, starting points and border shifts. */}
       {effects.map((f) => {
         const span = base ? null : changeSpanText(f, e), style = parseJSON<TransitionSpec | null>(f.transition, null)?.style;
@@ -947,7 +950,7 @@ function EventPanel({ id }: { id: string }) {
           <button className="danger" onClick={() => { deleteEventsAsked([id]); if (!store.world?.get('event', id)) s.set({ selection: null, recordEventId: s.recordEventId === id ? null : s.recordEventId }); }} data-testid="event-delete">Delete this event</button>
         </MoreSettings>
       </>}</h3>
-      {!base && <div className="page-kind"><span className="muted" data-testid="event-line">{w.get('event_type', e.type_id)?.name ?? 'Event'} · {sayWhen(start, end, calendarNow())}</span><StatusButton kind="event" id={id} /><DesignButton /></div>}
+      {!base && <div className="page-kind"><span className="muted" data-testid="event-line">{w.get('event_type', e.type_id)?.name ?? 'Event'} · {sayWhen(start, end, calendarNow())}</span><KeyEventButton id={id} /><StatusButton kind="event" id={id} /><DesignButton /></div>}
       {/* (D580, feedback-21) A History Health problem said where the event is: what it clashes with, the way to it. */}
       {(() => { const clash = s.problemEvents().get(id); return clash ? <div className="problem-line" data-testid="event-problem"><span className="problem-mark">!</span> {clash.length ? <>Clashes with {clash.slice(0, 3).map((n) => `“${n}”`).join(', ')}{clash.length > 3 ? ` and ${clash.length - 3} more` : ''}.</> : 'Has a problem in its history.'} <button className="small link" onClick={() => s.set({ dialog: 'health' })} data-testid="event-problem-show">History Health</button></div> : null; })()}
       {w.all('branch').length > 0 && (() => {

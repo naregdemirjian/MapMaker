@@ -488,6 +488,8 @@ export function NewEventDialog() {
   const [aimed] = useState(() => { const g = s.newEventGroup; return g && w.get('event_group', g) ? g : null; });
   const [groupsKept, setGroups] = useField<string[]>(form, 'groups', () => aimed ? [aimed] : newEventChapters());
   // (D629) Opened beside one who takes part's line on the story line: they are ticked (taken out with their ×).
+  // (D686) A chapter named on the timeline's card and not there yet: made with the event.
+  const [newChapter, setNewChapter] = useField(form, 'newChapter', '');
   const [part, setPart] = useState(() => { const p = s.newEventTakesPart; return p && (!('entity' in p) || w.get('entity', p.entity)) ? p : null; });
   useEffect(() => { store.newEventGroup = null; store.newEventTakesPart = null; if (aimed && !groupsKept.includes(aimed)) setGroups([...groupsKept, aimed]); }, []);
   const partName = part ? ('entity' in part ? w.get('entity', part.entity)?.name ?? '' : part.name) : '';
@@ -498,7 +500,7 @@ export function NewEventDialog() {
   useEffect(() => { try { localStorage.setItem('mapmaker.newEventMore', moreOpen ? '1' : '0'); } catch { /* storage may be unavailable */ } }, [moreOpen]);
   const create = (draw = false, another = false) => {
     if (!start) { s.toast('Give the event a start date.', 'refusal'); return; }
-    const id = s.execute((wd) => cmd.createEvent(wd, { name, type_id: type, start, end, description: desc, groups, ...(part ? { presentation: JSON.stringify({ takesPart: [part] }) } : {}) }));
+    const id = s.execute((wd) => cmd.createEvent(wd, { name, type_id: type, start, end, description: desc, groups, ...(newChapter ? { newChapter: { name: newChapter } } : {}), ...(part ? { presentation: JSON.stringify({ takesPart: [part] }) } : {}) }));
     if (!id) return;
     form.done();
     s.lastEventType = type;
@@ -520,6 +522,7 @@ export function NewEventDialog() {
       {/* (D537, history-29) Enter in the name makes the event. */}
       <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); create(); } }} placeholder="e.g. Fall of the Northern March" data-testid="event-name" /></label>
       <label>Starts<DateField value={start} onChange={(t) => { setStart(t); follow(type, t); }} testId="event-start" /></label>
+      {newChapter && <div className="row-inline" data-testid="event-new-chapter"><span className="field-label">In a new chapter</span><span className="group-tag">{newChapter}<button className="remove-x icon-only" title={`Not in “${newChapter}”`} aria-label={`Not in “${newChapter}”`} onClick={() => setNewChapter('')}><Icon name="close" size={12} /></button></span></div>}
       {part && <div className="row-inline" data-testid="event-takes-part"><span className="field-label">Who takes part</span><span className="group-tag">{partName}<button className="remove-x icon-only" title={`${partName} does not take part`} aria-label={`${partName} does not take part`} onClick={() => setPart(null)}><Icon name="close" size={12} /></button></span></div>}
       <label>Ends (optional)<DateField value={end} allowEmpty placeholder="no end (one day)" suggest={start} onChange={(t) => { setEnd(t); setEndTyped(true); }} testId="event-end" /></label>
       {/* (D538, history-66) The type, the words and the chapters under "More" (open again once opened). */}

@@ -33,7 +33,7 @@ export function useDraft<T>(kind: string, target: string, base: T, o: { memory?:
   const [start] = useState(() => readDraft<Draft<T>>(kind, target));
   const [work, setWork] = useState<T>(start ? start.work : base);
   const differs = o.differs ?? ((a: T, b: T) => !sameWork(a, b));
-  const [resumed, setResumed] = useState(!!start && differs(start.work, base));
+  const [resumed, setResumed] = useState(!!start && !start.handed && differs(start.work, base));
   // (Once used, the draft is gone and stays gone, whatever is still drawn of the window as it closes.)
   const used = useRef(false);
   // (What the window starts with changed meanwhile, by Undo or elsewhere: work not touched follows it.)

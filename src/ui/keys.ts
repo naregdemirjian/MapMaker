@@ -304,7 +304,7 @@ function menuArrows(e: KeyboardEvent): boolean {
 
 /**
  * The list last clicked in (comfort-7): the up and down arrows walk its rows, each chosen as by a click, until a click
- * lands somewhere else. (The Timeline's Outline has done so all along; the left and right arrows stay the date's.)
+ * lands somewhere else. (The timeline's list has done so all along; the left and right arrows stay the date's.)
  */
 let listInHand: HTMLElement | null = null;
 const rowsOf = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>('.row')].filter(seen);

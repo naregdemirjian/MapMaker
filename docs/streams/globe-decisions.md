@@ -3,6 +3,108 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1019. Why the globe is paler than photographs: a study and a proposal, nothing built (23 December 2026)
+
+**Why.** The control room held the app's Earth beside NASA's: clear sea 89 108 141 against 34 48 65 (D12003), and asked for a
+check of the cause and one proposal, in two rounds, outside the app, to be judged before step 3.
+
+**What was found** (the light before the last step read out as numbers, at the moments of three of NASA's pictures). The film
+curve is the largest cause; the glow over everything the next. Three are plain faults: the ground under air lights itself (the
+table of the sky's light holds the ground's own), the ground's picture is read as plain light though NASA brightened it to be
+looked at, and ozone takes a quarter of the red it should (the violet edge). The clouds are not too dim.
+
+**The proposal**, drawn on the Earth, six real planets, six own ones: `docs/research/globe/overhaul/step3/light.jpg`; its text and what is
+open are section 0 of the brief beside it; the trial is `kit/light/trial.diff`. In numbers: clear sea 84 109 149 today, 31 49 93 in it, 35 50 69
+in NASA's; "Your map" off the map's own colours by 52 of 255 today, by 19 in it.
+
+**Round one, not kept**: the same mends with a curve that held bright things harder and night light three times as strong: the
+night sky grey, the Sun a hard white disc, the sunrise's arc dull.
+
+**Speed**: as today's within the noise (0.89 to 1.07 times, drawn in software). **Not known**: a real graphics card, eclipses, the
+Sun's face, other maps than one in "Your map".
+
+### D1018. An own planet's ozone by its oxygen: no violet rim without it (23 December 2026)
+
+**Why.** Every own planet had the Earth's ozone, and the more the deeper its air: a violet rim round a Mars-like world, a
+violet tinge on the hothouse. Air by its makeup is step 3's; this part was ready, and the control room asked for it now.
+
+**What** (`ozoneOver`, `inventedAir`, `worlds.ts`; tested). As much ozone as the oxygen above the ground makes, by a global
+model of the Earth's air with less of it (G. J. Cooke and others, 2022, https://arxiv.org/pdf/2102.11675): 279 units at the Earth's
+oxygen, 169 at a tenth, 66 at a hundredth, 18 at a thousandth. The layer is still as deep as the air, but thinner for it. Of the
+Earth's amount: the Mars-like world and the hothouse 0 (1.4 and 1.9 before), the scorched 1.0 (1.4), a super-Earth 1.0 (0.5),
+an Earth-like 1.0 (1.06). The Earth and the real planets: as before.
+
+**A guess**: that it goes by the oxygen's pressure, and the same under any star (a red dwarf's light makes it otherwise).
+
+**Checked** in the app: `docs/research/globe/overhaul/step3/trial-ozone.jpg` (before, and with it). The Mars-like world is clearly
+better; the hothouse stays a white ball (its cream deck is step 3's); the others hardly change.
+
+### D1017. A planet whose seas boiled away has air as deep as it is, not six times too deep (23 December 2026)
+
+**Why.** Found while photographing for step 3: the Studio's scorched world, and an Earth-like planet a tenth nearer to its
+star than the Earth, had a deep violet sky. The globe took the depth of a planet's air from the model's first balance, which
+leaves the seas in place whatever the heat: 2,039 degrees for a world of 108.
+
+**What** (`asItIsNow`, `globe-paint.ts`; tested). The second calculation's planets are read as they are now: without air they
+cannot hold (as D1008 did), and dry where the model says that their seas boiled away. The air is then as deep as by the
+planet's own climate:
+
+| | before | now | by its climate |
+|---|---|---|---|
+| scorched | 68.0 km | 11.4 | 11.2 |
+| the same nearer in (0.3 of the Earth's distance) | 83.3 | 13.9 | 13.7 |
+| Earth-like at 0.9 of the Earth's distance | 48.1 | 8.0 | 8.0 |
+
+Every other as before; so too seas kept by hand, where the model itself says 2,033 degrees, and the first calculation's
+planets, which keep their seas. Kept planets show it: nothing of them is changed.
+
+**With it**: whether a planet may glow goes by the same (`mayGlow`), so the scorched kind opens in "Your map" by D1013's own
+rule (in "Photo" before), and its model is not asked for a glow it has not.
+
+**Checked** in the app, before and now: `docs/research/globe/overhaul/mends/D1017-air.jpg`; a planet by a giant star the same;
+six kinds opened, each as the rule says.
+
+**Not here**: ozone by a planet's oxygen (D1018). Map Studio's `ownRock` and `tintsMeanwhile` read the same first balance, and take such a dry world of 0 degrees for rock
+baked dry: told to the control room.
+
+### D1016. While History plays, borders move on the globe as on the flat map (22 December 2026)
+
+**Why.** Left open in D1012: with D9006 a change glides over the flat map while History plays; on the globe it jumped.
+
+**What** (`playMoment`, `globe-map.ts`; `globe-state.ts`; tested). Each picture of the map for the globe is drawn at the
+flat map's own moment of Play, from the Borders area's one routine (`borderPlay`, D9006), asked once a picture as it wants
+to be: the same maps move (those made from now on, and those switched over, D9008), the same pace, the move under way
+finishes after the stop. Nothing of that area's is changed: its routine is handed the globe's drawing in place of the flat
+map's, to see there what is still on its way. A picture asked for by itself (another look) is of its own moment, and what
+changed while it was drawn follows at once (before, only at the next change). ("Play this move" has its button on the flat
+map alone; none move in Plan: by the code, not tried on the globe.)
+
+**Measured** in the test browser. The same moments on both: 5, 18, 35, 55, 74, 90, 99 % of the way at the same dates. A
+map picture for the globe 40 ms with a border on its way, 33 without (software); nothing more is drawn than D1012 does but
+for the seconds after a stop. In the app: played by the player, stopped inside a move, a look chosen inside one, a colour
+changed. Again with Borders' step 6 taken in: the same. Pictures: `docs/research/globe/overhaul/mends/D1016-play.jpg`.
+
+**Known.** Where a picture comes later than half a second after the last (this test browser at the whole window's size), a
+move begins anew at each and is not seen: it jumps, as before. How many a second a real card gives: not measured.
+
+### D1015. A world without air is grey rock on the globe, not olive (22 December 2026)
+
+**Why.** Left open in D1009, and D1013 made it matter: an airless planet now opens in "Photo", where it was olive; under
+the lamp before it was grey. The globe's land colours are fitted to the Earth's soils and plants, which such rock is not.
+
+**What** (`landInPlace`, `airless`, `globe-paint.ts`; tested). Ground without air is as bright as the fit has it, in its
+own hue: wholly without air, by degrees up to Mars's (as `bareRockColour` has the rock's colour). A quick barren moon has no
+air on the globe (it had the Earth's: a blue rim about "no sea, grey plains, craters"). Hot worlds as they were (D1009).
+Kept planets show it too: colours are not kept (D341).
+
+**Checked** in the app, before and now: `docs/research/globe/overhaul/mends/D1015-airless.jpg`. Half a second for the largest
+picture, between frames, these worlds only.
+
+**Further, 23 December** (`bareGround`): the rule ended exactly at Mars's air, and the Studio's inactive world (a hair over it)
+was olive; so was the rock of worlds baked dry. Now wholly bare where Map Studio's rule for the flat map says so (D4016: too
+little air for water, or rock baked dry), so that both views agree; else by degrees up to a tenth of the Earth's air.
+Pictures: `mends/D1017-air.jpg`. Under an air like the Earth's it hardly shows.
+
 ### D1014. Never another planet on a planet's globe while its own is made (22 December 2026)
 
 **Why.** Map Studio (D4010) saw the Earth on a planet's globe for a while; the control room asked for it to be looked at.
@@ -27,26 +129,38 @@ map"; the second opened at the very moment the first was laid; the pretended slo
 where a globe opens (D1011: over the flat map's place by day and at night, from far, at a saved view). Pictures:
 `docs/research/globe/overhaul/mends/D1014-wait.jpg`. **Not checked:** a real card, Direct3D.
 
-### D1013. An own planet nothing is drawn on opens as photographed (22 December 2026)
+### D1013. An own planet that glows or has no air, with nothing drawn on it, opens as photographed (22 December 2026)
 
 **Why.** Every globe opened in "Your map": the map under a lamp. For an own planet with nothing on it that is its bare
 ground, and a lava world was bright paint that did not glow until "Photo" was chosen (left open in D1010). The control
-room proposed "Photo" for planets that glow; done for every own planet, hot or not: one rule, and "Photo" is where any
-planet has its star, its night, its air and its glow.
+room proposed "Photo" for planets that glow; first done for every own planet, hot or not (joined at 1db07919).
+**Taken back the same night but for planets that may glow (`mayGlow`) or have no air** (`photoFirst`, `globe-heat.ts`): the
+control room photographed seven kinds in both looks (`docs/research/control-room/globe-opens.jpg`). With air and no glow the
+photograph is the poorer picture today: no rivers, shallows or relief lines, a third dark, an icy quick planet brown and
+green. To be widened when step 3's clouds make it at least as rich.
 
 **What** (`openingLook`, `globe-state.ts`; tested).
-- An own planet's globe opens in "Photo" while nothing is drawn on its map (no change of its history, nothing on its
-  layers); with a country or a name on it in "Your map", as before. The Earth's: as before.
+- The globe of such a planet opens in "Photo" while its map is as it was made (`bareMap`): nothing drawn on it, at no date, in no
+  storyline, not in Plan's notes, and its colours as they came (or as from space). With anything on it, or made an old
+  chart, say, in "Your map", as before. A changed ground or level of the sea leaves it bare: the photograph shows them. The
+  Earth's: as before. (The control room's conditions; the first rule, joined at 1db07919, missed colours and notes.)
 - "Shown as" is kept by map, on this computer, the last 300 (one choice for all maps before). A map without a choice of
   its own opens as last chosen on any, but for the rule above. Kept the moment it is chosen: before, a page closed within
   a third of a second lost it.
 - "Reset the look" leaves "Shown as" alone: it is chosen over the globe, not in that panel.
 
 **Known.** Which globes were opened before was never kept: a bare planet opens in "Photo" once more; "Your map" chosen
-there stays. In "Photo" a globe whose flat map stood over the planet's night opens on the whole planet by day (D1011).
+there stays. In "Photo" a globe whose flat map stood over the planet's night opens on the whole planet by day (D1011). Plan's
+notes are read when Plan is first opened: a planet with something in the notes alone opens in "Photo" until then. A saved
+view, a film and a shot keep no look of the globe today (read, not tried): they are made in the one chosen. The Planet
+Studio's hothouse opens in "Photo" too: from the settings alone it may glow; by the model it does not (480 °C at most). It is
+a white ball in both looks, its map hidden by its air. (The scorched kind did so too, and was violet in both, until D1017.)
 
-**Checked** in the app: eleven openings over three maps, a look chosen, the page loaded again, a country drawn. Pictures:
-`docs/research/globe/overhaul/mends/D1013-look.jpg`.
+**Checked** in the app: eleven openings over three maps, a look chosen, the page loaded again, a country drawn; coloured as
+an atlas and undone; a planned land in Plan. **Never on a black ball**: an Earth-like, a cold airless and a giant star's
+planet, each opened where it is midnight on the flat map: by day, whole. After the narrowing: nine kinds opened, each as the
+rule says. Pictures: `D1013-opens.jpg` (as they open now), `D1013-look.jpg` (the first rule), `D1013-night.jpg` in
+`docs/research/globe/overhaul/mends/`.
 
 ### D1012. The map on the globe follows the date and every change (22 December 2026)
 
@@ -66,8 +180,8 @@ area's work (D445); own planets alike.
 255 on the globe). In the app: a date set, history played, a colour changed and undone, another map view and back; an own
 planet's date. Picture: `docs/research/globe/overhaul/mends/D1012-date.jpg`.
 
-**Not done.** Borders on their way (D9006) are not drawn on the globe: a change shows at its date. How many pictures a
-second a real card gives: not measured.
+**Not done.** Borders on their way (D9006) are not drawn on the globe: a change shows at its date (done: D1016). How many
+pictures a second a real card gives: not measured.
 
 ### D1011. An own planet's globe opens where its map stood, and at a saved view (22 December 2026)
 

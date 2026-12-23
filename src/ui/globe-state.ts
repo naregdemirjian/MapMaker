@@ -10,12 +10,16 @@ import type { View, Projector } from '../globe3d/camera.ts';
 import type { Eclipse, EclipseKind } from '../globe3d/eclipses.ts';
 import type { PathKind } from '../globe3d/paths.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
-import { bareMap, drawFlatMap, globeMapProblem, mapContentKey, newDrawer, ofMapOpen, setMapPlanned, unplanned, type Drawer, type FlatMap, type MapPlanned } from './globe-map.ts';
+import { drawFlatMap, globeMapProblem, mapContentKey, newDrawer, ofMapOpen, playMoment, setMapPlanned, unplanned, type Drawer, type FlatMap, type MapPlanned } from './globe-map.ts';
 import { flatToLonLat, pictureSize, holds, inBox, mapNext } from './globe-boxes.ts';
 import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
 import { saveToExports } from './save-export.ts';
 import { inventedNow, openMayGlow, openSpec } from './globe-planet.ts';
+import { bareMap } from './globe-paint.ts';
+import { photoFirst } from './globe-heat.ts';
+import { borderPlayRuns } from './border-play.ts';
+import { planNow } from './plan/plan.ts';
 import { planVideo, VideoFileEncoder } from '../presentation/video-encoder.ts';
 import { videoSize, type VideoFormat, type VideoQuality } from '../export/video-codecs.ts';
 import { MemoryFile } from '../export/memory-file.ts';
@@ -161,15 +165,21 @@ export function globeForMap(): void {
   const changed = scope !== state.scope;
   if (changed || reach !== state.reach) set({ scope, far, reach });
   view?.setReach(reach);
-  if (sp && scope !== 'solar') {
-    const own = scope === 'invented', mapLook = openingLook({ chosen: chosen[sp.id], last: lastLook, own, bare: own && bareMap(store.world!, sp.id) });
-    if (mapLook !== state.settings.mapLook) { set({ settings: { ...state.settings, mapLook } }); view?.set({ mapLook }); }
-    if (view) letOthersGo(view, own);
-  }
+  if (sp && scope !== 'solar') { lookAsOpened(); if (view) letOthersGo(view, scope === 'invented'); }
   const world = scope === 'earth' ? 'earth' : scope === 'invented' ? 'invented' : state.settings.world === 'invented' ? 'earth' : state.settings.world;
   if (changed) view?.set({ mapLook: drawn().mapLook });
   if (world !== state.settings.world) setGlobe({ world });
   else if (view && state.ready) void refreshInvented().then(() => refreshMap());
+}
+
+/** (D1013) The map open shown as a map opens (openingLook), unless it is already. Whether that changed it. */
+function lookAsOpened(): boolean {
+  const id = store.spaceId, own = state.scope === 'invented', plan = planNow(), space = own ? store.world!.get('map_space', id) : undefined;
+  const mapLook = openingLook({ chosen: chosen[id], last: lastLook, own, bare: !!space && photoFirst(space) && bareMap(store.world!, id, plan.key === store.projectId ? plan.book.notes : []) });
+  if (mapLook === state.settings.mapLook) return false;
+  set({ settings: { ...state.settings, mapLook } });
+  view?.set({ mapLook });
+  return true;
 }
 
 /**
@@ -501,8 +511,12 @@ async function refreshInvented(): Promise<boolean> {
   return true;
 }
 
-/** (D672) In Plan the map on the globe has the countries of the note in hand (null: the project's). */
-export function globePlanned(p: MapPlanned | null): void { if (setMapPlanned(p) && view && state.ready) void refreshMap(); }
+/** (D672) In Plan the map on the globe has the countries of the note in hand (null: the project's); (D1013) seen as such, where the planet was bare before. */
+export function globePlanned(p: MapPlanned | null): void {
+  if (!setMapPlanned(p) || !view || !state.ready) return;
+  if (state.scope === 'invented') lookAsOpened();
+  void refreshMap();
+}
 
 /** The date the map is shown at: History's, in the map's own calendar. */
 function mapDate(): string {
@@ -515,6 +529,13 @@ function mapDate(): string {
  * photo's look none is needed: the pictures are let go.
  */
 async function refreshMap(quick = false): Promise<void> {
+  if (following) return drawMap(quick);
+  // (D1016: asked for by itself, another look chosen, say: of the moment it is drawn at; what came meanwhile follows.)
+  playMoment();
+  await drawMap(quick);
+  followMap();
+}
+async function drawMap(quick: boolean): Promise<void> {
   const v = view;
   if (!v || !state.ready) return;
   // (Another planet: the map's pictures wait on the card for the Earth's return.)
@@ -630,7 +651,7 @@ const DATE_RESTS = 300;
 function followMap(): void {
   const date = `${store.time.day}|${store.time.ms}`;
   if (date !== dateSeen) { dateSeen = date; dateMovedAt = performance.now(); }
-  if (!following && host && view && state.ready && mapPictureOf(drawn().mapLook) && mapOnWorld() && flat.base && !flat.base.key.startsWith(mapContentKey())) void follow();
+  if (!following && host && view && state.ready && mapPictureOf(drawn().mapLook) && mapOnWorld() && flat.base && (borderPlayRuns() || !flat.base.key.startsWith(mapContentKey()))) void follow();
 }
 async function follow(): Promise<void> {
   following = true;
@@ -639,7 +660,8 @@ async function follow(): Promise<void> {
     for (let missed = 0; missed < 4;) {
       const v = view, kind = mapPictureOf(drawn().mapLook);
       if (!v || !host || !state.ready || !kind || !mapOnWorld() || state.map.problem) return;
-      const moves = store.historyPlay.on || performance.now() - dateMovedAt < DATE_RESTS, now = `${mapContentKey()}|${kind}`;
+      // (D1016: borders on their way too, by the clock of History's Play; it runs on for a moment after the date stands.)
+      const moves = playMoment() || store.historyPlay.on || performance.now() - dateMovedAt < DATE_RESTS, now = `${mapContentKey()}|${kind}`;
       const next = mapNext({ now, world: flat.base?.key ?? '', view: flat.detail?.key ?? '', moves, close: closeIn(v), held: !v.resting });
       if (next === 'done') return;
       let rest = 60;

@@ -41,20 +41,32 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   giant star the night's glow is nearly black at True as the eye sees it (× 8 reads, and the camera "Everything
   visible" shows it whole, white to deep red); molten rock's mirror glint of its star is not drawn (step 9). The
   parent's to place: the globe opens in "Your map", lit by a lamp, where a hot planet is painted hot but does not
-  glow until "Photo" is chosen (D1010); cold airless planets are olive (D1009); in Map Studio's satellite colours
+  glow until "Photo" is chosen (D1010; mended, D1013); cold airless planets are olive (D1009; mended, D1015); in Map Studio's satellite colours
   (D4003) a lava world is a pale desert with nothing molten, on the map and in "Your map" ("Photo" is the same in
   either colours). For step 3's first Windows check: read how long each kind of world's drawing takes there
   ("prepared by the card", D1010). **Next: step 3 (clouds and air).**
 - 22 December 2026: an own planet's globe opens where its flat map stood, or at a saved view, as the Earth's (D1011).
 - 22 December 2026: **the map on the globe follows the date** and every change made on it (D1012; the fault the Borders
-  area found). Open there: borders on their way (D9006) jump on the globe at their date.
-- 22 December 2026: **an own planet with nothing drawn on its map opens in "Photo"**, hot or not, and "Shown as" is kept by
-  map (D1013); **a globe never shows another planet while its own is made**: a plain ball meanwhile (D1014; the Earth on a
+  area found). While History plays, borders move on the globe as on the flat map, by the Borders area's own routine
+  (D1016).
+- 22 December 2026: **an own planet with nothing drawn on its map opens in "Photo" where its ground may glow or it has no
+  air**, any other in "Your map" until its clouds make the photograph as rich (the control room's sheet of seven:
+  `docs/research/control-room/globe-opens.jpg`), and "Shown as" is kept by map (D1013); **a globe never shows another planet while its own is made**: a plain ball meanwhile (D1014; the Earth on a
   user's planet, seen by Map Studio, was the card's first seconds with a new kind of world). To be read at the next Windows
   check: that the ball stands there on Direct3D.
+- 22 December 2026: **worlds without air are grey rock on the globe**, not olive, and a quick barren moon has no blue air
+  (D1015); the rule of D1013 made whole (colours and Plan's notes count too), seen to open by day also from a place in
+  the night.
 - 22 December 2026, evening: **step 3 (clouds and air) waits for the area's main session** (stopped until Thursday
   24 December, 08:00 UTC), as the user was told by the control room. Until then step 2's session mends open points of the
   globe's own and prepares step 3 without building it.
+- 23 December 2026: **step 3 is prepared, not built**: `docs/research/globe/overhaul/step3/BRIEF.md` (pictures before, real
+  photographs, the rule for how much cloud where, a trial on own planets outside the app, its cost, what is wrong with the
+  air today). In the app from it: two plain faults mended: the air of a planet whose seas boiled away was six times too
+  deep, and violet (D1017); bare rock under thin air was olive (D1015, further). And an own planet's ozone goes by its
+  oxygen: no violet rim round a Mars-like world (D1018).
+- 23 December 2026: **why the globe is paler than photographs** (the control room's finding): checked, and a proposal drawn
+  outside the app, to be judged before step 3 (D1019; the sheet: `docs/research/globe/overhaul/step3/light.jpg`). Nothing of it is built.
 
 ## What the user asked for
 
@@ -134,7 +146,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   clouds by latitude in `src/planet/climate/`; the app's way to them in `src/ui/planet-engine.ts`; own solar
   systems in `src/space/own-system.ts`. What the globe is told of an invented planet: `specOf` in
   `src/ui/globe-paint.ts` and `InventedSpec` in `src/globe3d/worlds.ts` (its size, turning, star, its air as it is),
-  its heat `heatFrom` in `src/ui/globe-heat.ts` (no clouds today: step 3).
+  its heat `heatFrom` in `src/ui/globe-heat.ts` (no clouds today: step 3). **Ask `derive` about the planet as it is now**
+  (`asItIsNow`, `globe-paint.ts`, D1017): on the settings themselves it leaves seas in place that boiled away long ago, and
+  gives such a world thousands of degrees.
 - **The star's numbers do not agree with each other** in the planet model (size, temperature, light): the globe
   works the size out from the light and the temperature (D1001, `starRadiusKm`).
 - **Light since step 1** (D1001 to D1006). The rules in numbers are in `src/globe3d/light.ts` (the star's size and
