@@ -183,8 +183,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 23 December 2026, **step 8, part B, is built and joined** (D9027): land on its way wears its new owner's whole look (flag,
   picture, gradient, texture, pattern, stripes, shadows, glows, raised edges) from the moment the front has passed, and
   flags and gradients glide as the land grows or shrinks. The worst jump: flags 23.5, now 1.5; gradients 38.2, now 1.8; no
-  look over 3. Plain colours are drawn as before, to the pixel (`step8-before-looks.png`, `step8-after-looks.png`). **Now**:
-  part C, the last look at the whole.
+  look over 3. Plain colours are drawn as before, to the pixel (`step8-before-looks.png`, `step8-after-looks.png`).
+- 23 December 2026, **step 8 is done** (part C: D9028): the everyday stories told again with the real buttons, and four new ones
+  (Poland moved west; Poland divided by three; Rome in four centuries; an event with a time of its own). Found and mended: an
+  event told to take its own time on the screen lost it to the steps of other events (told 8 s, shown for 0.75; now for 8).
+  New work only. Pictures: `step8-flags.gif` (before beside now, moving), `step8-stories.png`. **Waits for the user** (stops
+  nothing): the default for fast films, as before. **Next**: nothing is planned; what is left, and why, is in the notes.
 
 ## What the user asked for
 
@@ -293,13 +297,15 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   to be mended for new work, with nothing to switch on; old work stays as it is, `--old`):
   - **A. A length told by hand was lost in films and in Play**: done (D9026).
   - **B. Land on its way did not wear its new owner's look** (an old fault, not made by the overhaul): done (D9027).
-  - Then the last look at the whole: the everyday stories again, the pictures before and after for the user, and what is
-    left in the notes brought up to date.
+  - **C. The last look at the whole**: done (D9028).
 - **What is left** of the overhaul, and why (none has a cheap mend, or it is not this area's):
-  - 13 of the yardstick's 414 scenes break a rule, each by little (which, and why: D9023).
+  - 13 of the yardstick's 418 scenes break a rule, each by little (which, and why: D9023).
   - Plain land let go to nobody keeps a faint line, a point wide, along its outer edge until the move is over (old, and in new
     work too: plain colours are drawn as before; D9027).
-  - An event's own time on the screen (D92) can be cut short by the step after it, as a length told by hand was before D9026.
+  - Inner glows and raised edges cost about twice as much in Play as before D9027 (170 and 250 ms a picture at the user's size on
+    a computer without a graphics card), and a map full of flags plays slower there than a plain one: its dates pass more
+    slowly, nothing is skipped (D9028).
+  - Where two moves of unlike length meet, the border between their lands shows as a straight step until the longer one has passed.
   - Another speed chosen while borders move: one of 360 histories by lot, where lengths set by hand make steps wait (D9022, D9024).
   - Land of the same country that waits behind a longer move waits in Play and in films; on the date stood on it is taken,
     as recorded (D9010, D9024). So a picture saved of a map paused there shows it taken, the paused map waiting.
@@ -348,7 +354,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   flow draws a layer's borders as of that earlier moment; `flowBehindAt` tells how far behind.
 - **What is worked out once for a whole film or playing** (D9026) is in `src/render-engine/front-flow.ts`: how far behind the
   dates the borders are (`lateIn`), which told lengths are kept and how long each is on the screen (`keptLengths`,
-  `toldSeconds`, `shareOut`). A move's progress is told in seconds of the screen from when its own date is shown. Measured with
+  `toldSeconds`, `shareOut`); an event's own time on the screen is kept the same way (D9028: `Flow.own`, asked by `lengthKept` in
+  `front-moves.ts`). A move's progress is told in seconds of the screen from when its own date is shown. Measured with
   `docs/research/borders/told-longer.e2e.ts` (its head says how; films side by side, Play alone).
 - **What land on its way wears** (D9027) is in `src/render-engine/front-looks.ts`: where pictures lie while land is on the move
   (`placesOf`, `placeNow`: every moment lies between the places at rest, by how far each move is), and the land as it stands

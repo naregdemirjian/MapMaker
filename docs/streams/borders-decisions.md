@@ -3,6 +3,44 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9028. The last look of step 8; an event's own time on the screen is kept too (23 December 2026)
+
+**Why.** Step 8, part C: the everyday stories told again with the real buttons, and four that nobody had told yet, chosen where
+the default is most likely to fail.
+
+**Found and mended: an event told to take its own time on the screen** (D92: "In presentations", in its panel) **lost it to the
+steps of other events** (left over by D9026). Told anything from half a second to 8, it was shown for 0.75 s when its taker
+took the next land a month or half a year later, and for 2.7 of 8 s when a step came just before it. Now it is shown for what was
+told, in films and in Play: it is kept as a told length is, what follows on waits at its border and goes straight on from there,
+and two such events close together share their time (D9026). Nothing elsewhere is held up by it. The steps of one event still go
+as a run, each until the next; where "A length I set is never cut short" is off, it is cut as before. New work only; films "as
+recorded" and films timed by the length of history are as they were.
+
+**The new stories** (`last-check.e2e.ts`; real buttons, every picture of Play asked at 3,036 places, their films looked at):
+
+| Story | Seen |
+|---|---|
+| Poland moved west on one day, all with flags: three countries take its east, it takes the east of Germany | nothing jumps or turns back, on the map, in the terrain view and on the globe |
+| Poland divided by three with the Split tool, one told two months longer; Denmark taken three weeks later | the longer one keeps its time, Denmark does not wait for it |
+| Rome in four centuries: 14 events, much of it overseas, France told seven years longer | smooth; landings from the nearest coast |
+| The west taken in an event of six seconds of its own, Spain and Portugal soon after | 6.00 s for all five countries; before the mend France had 2.13 |
+
+They found the two faults of part B's drawing too (the dark line across gliding flags, the gold specks: D9027).
+
+**Told again, as they were**: the stories of `real-stories`, `last-check` (four of them with flags as well), `users-words`,
+`runs-by-hand` and `long-move`; and, not looked at before, looks on their way on flat maps: right.
+
+**Left, and why**: in the notes of `borders.md` ("What is left"); new there: what inner glows, raised edges and a map full of
+flags cost in Play, and the straight step where two moves of unlike length meet. None is in the way of the defaults.
+
+**Checks.** The yardstick: 418 scenes, 13 break a rule, each by little, as before (rules 1 to 8: 8, 1, 3, 1, 0, 0, 0, 0); none of the
+kept marks differs. `--full`: 13 as well (its marks are kept now for part A's scenes too). Old work and new work are drawn as kept
+(`--old`, `--new`, `--new --no-pace`). Type check, build, all 2,405 tests, the interface test, the three views, films, looks, pace.
+
+**Held by** `border-told` and four scenes of the yardstick (418 now; the software before breaks its third rule in all four).
+**Shared files**: `map-renderer.ts` (`shotStates`), `engine.ts` (`timeKept`), `film-moves.ts`. **Pictures**: `step8-flags.gif` (before
+beside now, moving), `step8-stories.png` (the four new stories).
+
 ### D9027. Land on its way wears its new owner's whole look (23 December 2026)
 
 **Why.** Step 8, part B, an old fault. With flags as fills the front was a thin line only: the land behind it kept its old
