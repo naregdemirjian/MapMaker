@@ -1,7 +1,7 @@
 // The Timeline page's rows (D685): what each event shows by the room there is, and that none is out of sight unsaid.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CARDS, cardY, countWidth, laneY, layCards, layNames, layRows, seen, xOf, yearsToFit, type Look, type RowChapter, type RowEvent, type Scale } from '../src/ui/timeline/rows.ts';
+import { beginsAt, CARDS, cardY, countWidth, laneY, layCards, layNames, layRows, seen, xOf, yearsToFit, type Look, type RowChapter, type RowEvent, type Scale } from '../src/ui/timeline/rows.ts';
 
 const ev = (id: string, ys: number, more: Partial<RowEvent> = {}): RowEvent => ({ id, ys, ye: ys, w: 90, small: 80, weight: 0, ...more });
 /** `n` events from `a` to `b`, scattered the same way each time. */
@@ -78,8 +78,20 @@ test('a chapter with nothing in the years in view says what comes next, or came 
 
 test('an event that began before the years in view stays named at their edge', () => {
   const events = [ev('reign', 1200, { ye: 1300 }), ...many(20, 1240, 1250)], laid = rowsOf([{ id: 'a', events }], 1238, 1252, 1200, 400), row = laid.rows[0];
-  assert.ok(row.pins.some((p) => p.id === 'reign'));
+  assert.ok(row.pins.some((p) => p.id === 'reign') || row.slid?.has('reign'));
   assert.ok(seen(events[0], 1238, 1252));
+});
+
+test('a card or a name slides along the left edge until its event ends, or the next one comes', () => {
+  // (A hundred pixels a year: a reign of ten years, the next one in its row sixteen years after it began.)
+  const s: Scale = { origin: 1200, k: 100, right: 4000 }, at = (from: number, events: RowEvent[]) => { const f = { scale: s, from, to: from + 16, room: 900 }, row = layRows([{ id: 'a', events }], f).rows[0], c = row.cards!.cards.find((q) => q.id === 'reign')!; return { c, row, left: row.pins.some((p) => p.id === 'reign') ? 12 : beginsAt(row, c) - xOf(s, from) }; };
+  const long = [ev('reign', 1200, { ye: 1210 }), ev('war', 1216)];
+  assert.equal(at(1199, long).left, 99, 'in its own place while its beginning is in view');
+  assert.equal(at(1202, long).left, 12);
+  assert.equal(at(1206, long).left, 12);
+  assert.ok(Math.abs(at(1209.9, long).left - (10 - 24)) < 1e-6, 'it goes with the end of its event');
+  const met = at(1207, [ev('reign', 1200, { ye: 1230 }), ...[0, 1, 2].map((i) => ev(`w${i}`, 1209.5, { ye: 1209.6 + i / 10 }))]);
+  assert.ok(met.left < 12 && Math.abs(met.left + CARDS.big.w + 10 - (met.c.next - xOf(s, 1207))) < 1e-6, 'and makes room for the next in its row');
 });
 
 test('while the years are moved the rows keep their looks and heights', () => {

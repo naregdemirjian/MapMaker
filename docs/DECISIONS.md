@@ -61,6 +61,32 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D685. The Timeline page made anew: the story fits the page, cards where there is room (23 December 2026)
+
+**Files of other areas touched:** the Timeline page is the timeline area's (`claude/timeline-story`, idle): the main line builds its overhaul (D659) there. `src/ui/shell/` (the dock), `keys`/`commands`, `Properties.tsx`.
+
+**Why.** D659. The page opened on 200 empty years, drew every event as a bar of one height with its name cut, gave a third of its width to columns, and lost whatever had no room without saying so.
+
+**What** (stages 1 to 3 of `docs/TIMELINE_PLAN.md`, part 3; `src/ui/timeline/`).
+- **The years fit the story** on arrival, and again when events come or go, until the view is moved by hand. The wheel zooms at the pointer; zooming in is a path ("All events › China and the east › 1236 to 1244"), back a step with
+  Esc or the arrow. The strip of the whole story over the years shows where one is.
+- **An event shows as much as its room allows**: a card (name, date, two lines of its text, the map at its date), a name, a mark. Key events (★) and those that change most land keep their names longest. What has no room is counted
+  ("+8", "6 more"); a count opens into a list. Nothing is left out silently.
+- **One row for each chapter**, as tall as it needs, with a line from its first event to its last; a filled mark is drawn, a hollow one still to draw. A row with nothing in view says what is next.
+- **The columns are gone**: the chapters' names are the rows' heads (show, hide, colour, order, rename there), the small map stands over them, and the page of what is chosen comes at the right only while something is chosen: the years
+  give way at their end, so nothing moves under the hand.
+- Plan's rows, the changes of the map, snapping, stretching, "move later events too", recording, the finder: all as before, on the new page. The bar under a star map is the same page, low.
+
+**Measured** (in the app, 1,916 × 1,118): 7 events: 7 cards; 116 events: some 80 names; 600 events in ten chapters: all ten on the screen, some 105 names; 1,000 events in 30 chapters (nine rows: those inside another in its row): all on the screen. With 1,000 events:
+moving along the years 26 ms (was 66), closer 25 (66), sliding 61 pictures a second (19), the date dragged 47 (46), an event chosen 36 ms (60); **letting it go 77 ms (26)**: the wider page is laid out anew.
+**The map is no longer drawn again when only the timeline's years move** (`useLiveMap` in `store.ts`), nor when the page round it is (`memo`): it was drawn three times at each click.
+
+**Found on the way and mended:** the date stood twice over the Story line; F did nothing on the Timeline (the Looks page's key); "changed today 13:16" at the top of a page was cut to one figure; the first change made on an event's page
+folded the group it was made in; on windows under 1,640 points the names' column changed its width when an event was clicked, and everything slid.
+
+**Checked.** Type check, all ordinary tests; ten scripts through every action of the page on projects of no, 7, 116, 600 and 1,000 events and on a star map, in Work and in Plan, at 1,000 × 640, 1,277 × 745, 1,916 × 1,118, 2,129 × 1,242; the kept
+steps of the long test that touch the page, brought along. **Left:** the start box and typing to add (stage 4), periods (5), the List (6).
+
 ### D684. The workflow's last rules: one Export, one Import, one name for each thing (22 December 2026)
 
 **Files of other areas touched:** `FlatSend.tsx`, `FlatBringIn.tsx`, `FlatLibrary.tsx`, `FlatLinked.tsx`, `FlatBuild.tsx` (their words; the first two stand at the side of the map), `ImportBorders.tsx`,

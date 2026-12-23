@@ -39,14 +39,14 @@ test('every panel has a name and the pages it opens in; the viewer opens everywh
   assert.ok(['types', 'branches', 'statistics', 'calendar'].every((p) => panelOn(p, 'timeline') && !panelOn(p, 'history')), 'the Timeline studio\'s own panels (D241, D246)');
 });
 
-test('each page opens with its own layout, holding only panels it can hold, the viewer among them', () => {
+test('each page opens with its own layout, holding only panels it can hold, the map among them, or the timeline on its page', () => {
   const want: Record<Page, string> = {
     // (D674) The same five lists at the left of every room, the one the room is for in front.
     map: '(([tools]@44 | [story,cast,maps*,shots,notes]@300 | [viewer] | [properties]@350) / [timebar]@84)',
     // (D677) History: its timeline under the map, 30 % of the window's height (334 without a window).
     history: '([tools]@44 | [story,cast*,maps,shots,notes]@300 | ([viewer] / [timebar]@334) | [properties*,looks]@310)',
-    // (D656) a very small map in the corner, over the lists.
-    timeline: '(([viewer]@196 / [story*,cast,maps,shots,notes])@300 | [timeline*,story-line,event-table,event-outline] | [properties*,looks,story-design]@320)',
+    // (D685) The small map stands in the timeline's own corner; the lists are folded; the page at the right comes with a choice.
+    timeline: '([story*,cast,maps,shots,notes]@300 | [timeline*,story-line,event-table,event-outline] | [properties*,looks,story-design]@360)',
     looks: '([tools]@44 | [library*,story,cast,maps,shots,notes]@320 | [viewer] | [looks]@380)', // (D7001) the Looks panel alone at the right.
     // (D527) the shots list and Looks/Effects folded; the strip of clips needs less height; (D536) Looks over Effects.
     shots: '(([story,cast,maps,shots*,notes]@300 | [viewer] | ([shot] / [looks])@330) / [shot-timeline]@96)',
@@ -57,7 +57,7 @@ test('each page opens with its own layout, holding only panels it can hold, the 
     assert.equal(sig(l.root), want[id], id);
     assert.deepEqual(l.floats, []);
     const panels = panelsOf(l);
-    assert.ok(panels.includes(VIEWER), id);
+    assert.ok(panels.includes(id === 'timeline' ? 'timeline' : VIEWER), id);
     for (const p of panels) assert.ok(panelOn(p, id), `${p} in ${id}`);
     assert.equal(new Set(panels).size, panels.length, `${id}: each panel once`);
   }
@@ -140,7 +140,11 @@ test('the layouts kept from before the five lists (D674): an untouched one becom
   // By hand: Events and Chapters are the Story list now; the others join them, what was in front stays there.
   const mine = split('row', [stack([VIEWER]), stack(['groups', 'types', 'events'], 0, 'types'), stack(['timeline', 'story-line'])]);
   assert.equal(sig(cleanDocks({ timeline: dock(mine) }).timeline.live.root), '([viewer] | [story,cast,maps,shots,notes,types*] | [timeline*,story-line])');
-  assert.equal(sig(cleanDocks({ timeline: dock(split('row', [stack([VIEWER]), stack(['groups', 'types'])])) }).timeline.live.root), '([viewer] | [story*,cast,maps,shots,notes,types])', 'the one in front, under its new name');
+  assert.equal(sig(cleanDocks({ timeline: dock(split('row', [stack([VIEWER]), stack(['groups', 'types']), stack(['timeline'])])) }).timeline.live.root), '([viewer] | [story*,cast,maps,shots,notes,types] | [timeline*,story-line])', 'the one in front, under its new name');
+  // (D685) The Timeline page without its timeline (from before it could not be closed there): as it opens at first.
+  assert.ok(sameShape(cleanDocks({ timeline: dock(split('row', [stack([VIEWER]), stack(['groups', 'types'])])) }).timeline.live, defaultDock('timeline')));
+  // (D685) The map's own panel closed by hand on that page: it stays closed; in the first layout it needs no place of its own.
+  assert.ok(!panelsOf(defaultDock('timeline')).includes(VIEWER));
   // Put in once: closed since, they stay closed.
   assert.equal(sig(cleanDocks({ history: dock(split('row', [stack(['countries', 'story']), stack([VIEWER])])), organiser: 1 }).history.live.root), '([countries*,story] | [viewer])');
 });

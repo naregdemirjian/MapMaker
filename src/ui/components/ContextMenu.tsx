@@ -3,7 +3,7 @@
 // delete, add to a group, go to. Every action is one undo step, however many it changes.
 import { thingMenuItems } from '../link-actions.ts';
 import { isPinned, setPinned, type Pin } from '../../domain/pins.ts';
-import { statusItem } from '../status.tsx';
+import { keyItem, statusItem } from '../status.tsx';
 import { showOnMap } from '../go-there.ts';
 import { useEffect } from 'react';
 import { useEscapeCloses, keyWords } from '../keys.ts';
@@ -231,7 +231,7 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
   if (evs.length === 1 && store.pageNow() === 'history') items.push({ label: 'Show on the map', testId: 'menu-event-show', run: () => showOnMap('event', evs[0].id) });
   // (D521, timeline-54) The chosen brought into view on the timeline.
   items.push({ label: evs.length === 1 ? 'Zoom to it' : 'Zoom to them', shortcut: 'F', testId: 'menu-zoom-chosen', run: () => store.zoomTimelineTo(evs.map((e) => e.id)) });
-  items.push(statusItem('event', evs.map((e) => e.id)));
+  items.push(keyItem(evs.map((e) => e.id)), statusItem('event', evs.map((e) => e.id)));
   // (D521, timeline-69) The chapters ticked where the events are in them: a click adds or takes out.
   items.push(...groupItems(w, evs.map((e) => e.id)));
   // (D521, timeline-68) A new chapter made straight from the events chosen; inside the one they are all in (D673: a

@@ -9,7 +9,7 @@ import { Icon } from '../components/Icon.tsx';
 import { MapPicture } from '../map-pictures.tsx';
 import { cameraFor, eventsFrame, roundEvent } from '../page-facts.ts';
 import { store } from '../store.ts';
-import { CARDS, cardY, type CardSize, type Row } from './rows.ts';
+import { beginsAt, CARDS, cardY, fits, type CardSize, type Row } from './rows.ts';
 import { inSight, type RowsView } from './paint-rows.ts';
 import type { Item } from './story.ts';
 
@@ -35,7 +35,7 @@ const Card = memo(function Card({ x, size, left, top, colour, parts, dx, f, pinn
       <i style={{ background: colour }} />
       <div className="tl-card-words">
         <div className="tl-card-name">{f.recorded && <Icon name="record" size={12} className="tl-card-rec" />}{x.key && <Icon name="star" size={12} className="tl-key" />}{f.problem && <span className="problem-mark">!</span>}{x.name}</div>
-        <div className="tl-card-when">{when}{size === 'big' && lasts && ` · ${lasts}`}</div>
+        <div className="tl-card-when"><span>{when}</span>{size === 'big' && lasts && <span>{`\u00a0· ${lasts}`}</span>}</div>
         {size === 'big' && (parts.length ? <div className="tl-card-parts">{parts.slice(0, parts.length > 2 ? 1 : 2).map((p) => <div key={p.id}>└ {p.name}</div>)}{parts.length > 2 && <div>└ {parts[1].name} and {parts.length - 2} more</div>}</div>
           : text && <div className="tl-card-text">{text}</div>)}
       </div>
@@ -55,10 +55,10 @@ export const Cards = memo(function Cards({ v, held, flags, sig }: { v: RowsView;
   };
   return <>
     <div className="tl-cards" style={{ transform: `translate(${base - v.shift}px, ${-v.scroll}px)` }}>
-      {rows.flatMap((r) => { const { w } = CARDS[r.look as CardSize]; return r.cards!.cards.filter((c) => c.a - v.shift + w > -80 && c.a - v.shift < v.w + 80).map((c) => card(r, c.id, c.a - base, r.y + cardY(r, c.row), c.parts, false)); })}
+      {rows.flatMap((r) => { const { w, h } = CARDS[r.look as CardSize]; return r.cards!.cards.filter((c) => !r.gone?.has(c.id) && fits(r, cardY(r, c.row), h) && beginsAt(r, c) - v.shift + w > -80 && c.a - v.shift < v.w + 80).map((c) => card(r, c.id, beginsAt(r, c) - base, r.y + cardY(r, c.row), c.parts, false)); })}
     </div>
     <div className="tl-cards" style={{ transform: `translateY(${-v.scroll}px)` }}>
-      {rows.flatMap((r) => r.pins.filter((p) => p.card).map((p) => card(r, p.id, 12, r.y + cardY(r, p.lane), NONE, true)))}
+      {rows.flatMap((r) => r.pins.filter((p) => p.card && fits(r, cardY(r, p.lane), CARDS[r.look as CardSize].h)).map((p) => card(r, p.id, 12, r.y + cardY(r, p.lane), NONE, true)))}
     </div>
   </>;
 });

@@ -28,7 +28,7 @@ export function keepArrangement(page: Page, name: string, layout: DockLayout): v
 export function applyArrangement(name: string): void {
   const page = store.pageNow(), a = arrangementsOf(page).find((x) => x.name === name);
   if (!a) return;
-  store.setDock(cleanLayout(a.layout, (p) => p === VIEWER || panelOn(p, page), defaultDock(page)));
+  store.setDock(cleanLayout(a.layout, (p) => p === VIEWER || panelOn(p, page), defaultDock(page), [page === 'timeline' ? 'timeline' : VIEWER]));
 }
 
 /** Asks a name, then keeps the page's arrangement under it. */

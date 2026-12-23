@@ -7,7 +7,7 @@ import { nameWidth } from '../label-width.ts';
 import { chooseUnit, RULER_GROUND, ticks } from '../time/axis.ts';
 import { GROUND, MUTED, paintPlate, RECORDED, WORDS } from '../time/paint.ts';
 import { uiFont } from '../ui-font.ts';
-import { cardY, countSays, laneY, xOf, type Row, type Rows, type Scale } from './rows.ts';
+import { beginsAt, CARDS, cardY, countSays, fits, laneY, xOf, type CardSize, type Row, type Rows, type Scale } from './rows.ts';
 import { ALSO, ALSO_MOST, STAR, type Chapter, type Item } from './story.ts';
 
 /** How one event is to look. */
@@ -35,6 +35,8 @@ export interface RowsView {
   chapter: string | null;
   /** Where other timelines split off. */
   splits: ReadonlyArray<{ y: number; name: string; colour: string }>;
+  /** The dates of the events chosen (D503): a faint band down every row. */
+  bands: ReadonlyArray<{ a: number; b: number }>;
 }
 
 const STAR_COLOUR = '#ffd166', PILL = '#303030', PILL_WORDS = '#bdbdbd', LINES = 'rgba(255,255,255,0.07)', STEM = 'rgba(255,255,255,0.16)', STRONG = '#f4f4f4';
@@ -53,13 +55,15 @@ function star(ctx: CanvasRenderingContext2D, cx: number, cy: number, r = 5.5): v
 }
 
 /** The ground: the lines of the years, the rows, the chapter chosen, where other timelines split off. */
-export function paintGround(ctx: CanvasRenderingContext2D, v: RowsView): void {
-  const { w, h, start, end } = v, k = w / (end - start), x = (y: number) => (y - start) * k;
+export function paintGround(ctx: CanvasRenderingContext2D, v: RowsView, /** As high as the room, which the rows may not fill. */ h = v.h): void {
+  const { w, start, end } = v, k = w / (end - start), x = (y: number) => (y - start) * k;
   ctx.fillStyle = GROUND; ctx.fillRect(0, 0, w, h);
   const rows = inSight(v);
   for (const r of rows) if (r.id === v.chapter) { ctx.fillStyle = 'rgba(76,138,220,0.10)'; ctx.fillRect(0, r.y - v.scroll, w, r.h); }
   const u = chooseUnit(1 / k);
   for (const t of ticks(start, end, u, calendarNow())) { ctx.fillStyle = `rgba(255,255,255,${major(u, t) ? 0.07 : 0.035})`; ctx.fillRect(Math.round(x(t.t)), 0, 1, h); }
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  for (const b of v.bands) { const a = Math.max(-2, x(b.a)), z = Math.min(w + 2, x(b.b)); if (z > -2 && a < w + 2) ctx.fillRect(Math.round(a), 0, Math.max(1, Math.round(z - a)), h); }
   ctx.fillStyle = LINES;
   for (const r of rows) ctx.fillRect(0, Math.round(r.y + r.h - v.scroll) - 1, w, 1);
   for (const s of v.splits) {
@@ -141,7 +145,7 @@ export function paintRows(ctx: CanvasRenderingContext2D, v: RowsView): void {
     if (b > -OUT && a < w + OUT && r.look !== 'empty') { ctx.globalAlpha = 0.4; ctx.strokeStyle = ch.colour; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a, y); ctx.lineTo(Math.max(b, a), y); ctx.stroke(); ctx.globalAlpha = 1; }
     if (r.look === 'away' || r.look === 'empty') continue;
     const looks = new Map<string, ItemLook>(), look = (x: Item) => { let l = looks.get(x.id); if (!l) looks.set(x.id, (l = v.look(x))); return l; };
-    const small = r.look === 'tight' || r.look === 'one', top = (lane: number) => y0 - r.y + r.y + (laneY(r, lane)), draw = (id: string, sx: number, sy: number, left: boolean, from: 'mark' | 'line' | 'edge') => {
+    const small = r.look === 'tight' || r.look === 'one', top = (lane: number) => y0 + laneY(r, lane), draw = (id: string, sx: number, sy: number, left: boolean, from: 'mark' | 'line' | 'edge') => {
       const x = v.items.get(id);
       if (!x) return;
       const l = look(x);
@@ -154,8 +158,9 @@ export function paintRows(ctx: CanvasRenderingContext2D, v: RowsView): void {
     if (r.cards) {
       ctx.fillStyle = STEM;
       const stem = (x: number, to: number) => { if (x > -OUT && x < w + OUT) ctx.fillRect(Math.round(x), y + 5, 1, to - y - 5); };
-      for (const c of r.cards.cards) if (!look(v.items.get(c.id)!).held) stem(c.x - shift, y0 + cardY(r, c.row));
-      for (const n of r.names?.names ?? []) if (!look(v.items.get(n.id)!).held) stem(n.x - shift, y0 + laneY(r, n.lane) - 6);
+      const { h: tall } = CARDS[r.look as CardSize];
+      for (const c of r.cards.cards) if (!r.gone?.has(c.id) && fits(r, cardY(r, c.row), tall) && !look(v.items.get(c.id)!).held) stem(c.x - shift, y0 + cardY(r, c.row));
+      for (const n of r.names?.names ?? []) if (fits(r, laneY(r, n.lane), 8) && !look(v.items.get(n.id)!).held) stem(n.x - shift, y0 + laneY(r, n.lane) - 6);
     }
     // ---- the marks, those of the events that last under the others
     const seen = ch.events.filter((x) => !(x.ye < v.start - 1e-9 && at(x.ye) < -OUT) && at(x.ys) < w + OUT), lasting = seen.filter((x) => x.ye > x.ys), moments = seen.filter((x) => x.ye <= x.ys);
@@ -163,11 +168,12 @@ export function paintRows(ctx: CanvasRenderingContext2D, v: RowsView): void {
     ctx.globalAlpha = 1;
     // ---- the names, and how many have none
     if (r.look === 'one') { for (const n of r.names?.names ?? []) if (n.b - shift > 0 && n.a - shift < w) draw(n.id, n.x - shift, y, false, 'line'); continue; }
-    for (const n of r.names?.names ?? []) if (n.b - shift > 0 && n.a - shift < w) draw(n.id, n.x - shift, top(n.lane), n.left, 'mark');
-    for (const p of r.pins) if (!p.card) draw(p.id, 8, top(p.lane), false, 'edge');
+    const there = (id: string, lane: number) => !r.gone?.has(id) && fits(r, laneY(r, lane), 8);
+    for (const n of r.names?.names ?? []) { const by = beginsAt(r, n) - n.a; if (n.b + by - shift > 0 && n.a - shift < w && there(n.id, n.lane)) draw(n.id, n.x + by - shift, top(n.lane), n.left, by > 3 ? 'edge' : 'mark'); }
+    for (const p of r.pins) if (!p.card && there(p.id, p.lane)) draw(p.id, 8, top(p.lane), false, 'edge');
     ctx.font = uiFont(11, 600);
     for (const c of r.names?.counts ?? []) {
-      if (c.b - shift < 0 || c.a - shift > w) continue;
+      if (c.b - shift < 0 || c.a - shift > w || !there(c.ids[0], c.lane)) continue;
       const cx = Math.round(c.a - shift), cy = Math.round(top(c.lane)), says = countSays(c.ids.length, c.plus), all = c.ids.every((id) => { const x = v.items.get(id); return !x || look(x).faded; }), on = c.ids.some((id) => { const x = v.items.get(id); return !!x && look(x).chosen; });
       ctx.globalAlpha = all ? 0.25 : 1;
       ctx.fillStyle = on ? '#2f4a68' : PILL; ctx.beginPath(); ctx.roundRect(cx, cy - 9, c.b - c.a, 18, 9); ctx.fill();

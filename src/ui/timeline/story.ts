@@ -109,8 +109,10 @@ export function storyOf(w: World, events: readonly EventRow[], a: Asks, sig = ''
     const apartAll = apart.has(id), held = apartAll ? new Map<string, string>() : holders(mine.map((x) => ({ id: x.id, name: x.name, start: x.ys, end: x.ye > x.ys ? x.ye : null, apart: apartNow(x.e) })));
     return { id, ...base, events: mine, inside: held, shut: a.folded.has(keyOf.line(id)) || (!mine.length && base.open === true), total: every.length, from: every.reduce((m, x) => Math.min(m, x.ys), Infinity), to: every.reduce((m, x) => Math.max(m, x.ye), -Infinity), tints };
   };
-  const chapters: Chapter[] = [], walk = (n: ChapterNode, depth: number) => {
+  const chapters: Chapter[] = [], alone = a.only && !!a.found, walk = (n: ChapterNode, depth: number) => {
     const kids = inside.get(n.id) ?? [], open = kids.length ? isOpen(n) : null, every = kids.length ? sorted(withThose(n)) : own.get(n.id) ?? [], mine = open === false ? every : own.get(n.id) ?? [];
+    // (Only the events found: a chapter with none of them has no row.)
+    if (alone && !every.length) return;
     const colours = open === false ? new Map(every.map((x) => { const g = [...x.of].reverse().find((id) => by.get(id) && !by.get(id)!.theme && shownRow(id)) ?? n.id; return [x.id, by.get(g)!.row.color] as const; })) : null;
     const count = (k: ChapterNode): number => 1 + (inside.get(k.id) ?? []).reduce((s, q) => s + count(q), 0);
     chapters.push(row(n.id, { name: n.row.name, colour: n.row.color, depth, theme: n.theme, open, parts: kids.reduce((s, k) => s + count(k), 0) }, mine, every, colours));

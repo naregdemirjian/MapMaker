@@ -9,6 +9,8 @@ The approved architecture is the Claude Doc "Map Maker — Technical Architectur
 
 ## Status at a glance (28 November 2026, Stages 2, 3, 4, 6, 8 to 14 done; Stage 7 mostly done)
 
+- **D685** (23 December): the Timeline page is `src/ui/timeline/StoryTime.tsx`. **Which events, in which rows: `story.ts`; how much of each is drawn and where: `rows.ts` (no DOM: tested in `test/timeline-rows.test.ts`)**; drawn by `paint-rows.ts`, the cards by
+  `Cards.tsx`; what is under the pointer: `at.ts`; what a hand does with an event: `acts.ts`. A panel that comes only for a choice: `src/ui/shell/aside.ts` (`panelSeen(id)` says whether a panel is on the screen, `panelOpen` whether it is in the layout).
 - **D684** (22 December): `src/ui/in-out.ts` (**a new way out of the app, or in, is a line of `WAYS`**, its window has `<InOutTabs>` on top, `components/InOut.tsx`); `entityTypeName()` in `commands.ts` says a kind's name.
 - **D683** (22 December): the project's home. `src/ui/home/Home.tsx`, `Read.tsx` (the story to read), `left.ts` (where one was: what a room must have back is told to `whereLeft` and `putBack` there). `store.home`,
   `openHome(chapter?)`, `leaveReading()`; `atHome()` and `runCommand()` in `commands.ts` (**a new command that works on the project as a whole goes into `AT_HOME`**; menus run commands by `runCommand`, never `c.run`).
