@@ -27,11 +27,18 @@ At `d0fc9367` (23:29 UTC; Star maps' L4 in it): the very code its session tested
 At `ddf2d87c` (23 December, 00:15 UTC; Borders' step 6 in it): 2,199 of 2,199 by the count of that area's main session.
 At `86e9872c` (00:37 UTC; Star maps' L4, Borders' step 6 and the globe to D1016 together): type check, build, 2,202 of 2,202.
 At `0eaaa95b` (02:08 UTC; the globe's D1017 and the new Timeline page, D685 and D686): type check, build, 2,215 of 2,215.
+At `8d41a0c1` (23 December, 07:27 UTC; all of the globe's step 2, Map Studio to D4020, Borders' step 7a, Disasters' step 5, the
+timeline's List): type check, build, 2,316 of 2,316 (in four shares side by side: 9 minutes, the planets' tests the longest).
 The Timeline page looked at, full and empty: very good; sent back, small: the cursor is not in the empty page's box when it
 is opened by its tab.
 **The long test lags behind**: of the first 40 steps of `workflows.e2e.ts` some twenty fail with any area's work (Borders'
 finding): old names of buttons, most of them. Given whole to the general interface (00:20 UTC), step by step: the test
 changed where the app is right, the app mended where it lost something. To be green before the next join into `main`.
+
+**The other allowance runs low too** (23 December, 07:40 UTC): the records of the sessions show a warning on the weekly allowance
+(how much is left is not said); it is new on Thursday, 08:00 UTC, as well. At that moment three sessions run: Borders' step
+7b and Galaxy's round 7, whose main sessions know it (their reminders say so), and the general interface, told: push every
+quarter hour, finish the part in hand first, keep the page true. All the other branches are pushed and at rest.
 
 **What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made
 since; the globe `746885f8` (mostly made before the switch, saved after it), `0968c0ca` and on; Map Studio all after
@@ -97,6 +104,20 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   500 km, days 30 to year 55, and six other kinds in Realistic). Good, the best of this area so far; the drought sent back
   after step 4 is one area with one outline. Sent back, small: a loose loop beside the outline now and then; Realistic shows
   nothing of a drought on day 30; a volcano's smoke does not widen downwind.
+  **Step 5 whole** (D13006, D13007, joined at `8d41a0c1`; 23 December, 07:30 UTC; its ten sheets, and last evening's 45 pictures
+  taken again at the same places and days): very good, nothing goes back. All three things sent back are mended. For the
+  main session, by the step's own word: 1,000 at once 104 to 291 ms in software drawing (mark 60); a volcano at sea has no
+  glow; flat plates on a great cloud's shaded side from very near; a set spread over days shows nothing in the first
+  moments of its play. Of the two faults it saw in the map itself, Portugal's straight edge is the land (a real fault valley at
+  8.4° W: in the raw heights too); the light rectangle off southern Italy is a fault of the Earth's heights: next line.
+- **For the Earth area: the sea breaks off in straight-edged blocks close in** (in `main` too, since the finer heights came in; seen in the
+  app off Croatia and southern Italy, `docs/research/control-room/sea-blocks.jpg`). The finer height tiles give the sea 0 m
+  where their land data covers whole squares of a degree; the coarser ones have its depth. On 5 of 43 coasts tried
+  (`sea-tiles.py` beside it): Croatia and Norway nearly the whole sea, Bangkok a fifth. Cause and way out on `earth.md`.
+- **General interface, the timeline's List** (D688, D689; 23 December, 07:36 UTC; the Mongol example, and an outline written by hand at
+  1,916 and 1,280 wide): very good, clear and calm; the Story beside it too. Two small wishes sent: the years shown in the
+  bar over it are cut off ("26 Feb 2032 – 9 Apr 203"); while an outline is written, the years beside it show some six
+  weeks round the last line only, so of seven events one is seen.
 - **Disasters, step 4** (D13005; 22 December, 20:00 UTC; in the app at 1,916 by 1,118, `claude/disasters` at `4685de6a`).
   Good: nothing on the sea, a drought at its full, the coasts, the brushed hundreds. **Sent back, to step 5** (it has
   the files in hand): a drought's first year and last ones. It comes as loose patches far from its sign, and as a

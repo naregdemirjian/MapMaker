@@ -55,16 +55,17 @@ import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
 import type { TerrainCover } from '../terrain/cover.ts';
 import { detailHeightAt, type DetailGrid } from '../terrain/detail.ts';
 import type { PhotoRegion } from '../terrain/photo.ts';
-import { FieldPictures, edgePhases, waysKey, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
-import { spreadRaster, levelRaster, floodLevel, SLOPED_CELLS, type SpreadRaster, type SpreadKind, type SpreadGround } from '../domain/spread.ts';
-import { spreadWays } from '../domain/spread-ways.ts';
+import { FieldPictures, edgePhases, waysKey, type DressGroup, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
+import { dressSums } from './disaster-dress.ts';
+import { spreadRaster, levelRaster, floodLevel, standsAt, SLOPED_CELLS, type SpreadRaster, type SpreadKind, type SpreadGround } from '../domain/spread.ts';
+import { comeTo, inTongues, spreadWays } from '../domain/spread-ways.ts';
 import { waterRound } from './spread-land.ts';
 import { flatFieldGround, type FlatFieldGround } from '../domain/flat-disasters.ts';
 import { heightsOf } from '../domain/flat-ground.ts';
-import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, plumeLength, waysDrawn, daysBetween, lifespan, DEFAULT_SOURCES, FIELD_TYPES, type FieldSource } from '../domain/fields.ts';
+import { activeSources, fieldLayerStyleOf, sourceReach, plumeBounds, sizeAt, shapeSeed, ringAt, sourcePlace, plumeLength, waysDrawn, daysBetween, lifespan, dressOf, DEFAULT_SOURCES, DRESSES, FIELD_TYPES, type ActiveSource, type FieldSource } from '../domain/fields.ts';
 import { disasterThings } from '../domain/disaster-things.ts';
 import { nuclearRings, dangerZones, faultLength, aftershocks } from '../domain/disasters.ts';
-import { drawDisasterLooks } from './disaster-draw.ts';
+import { conditionsShown, drawDisasterLooks } from './disaster-draw.ts';
 import { PALETTES, rampAt, DEFAULT_TERRAIN_LOOK, type TerrainLook } from '../terrain/look.ts';
 import { flatOf, useYear, radiusOf, seaNow, thingsOf, standsIn, yearShown } from '../domain/flat.ts';
 import { FlatPainter, FLAT_PASSES, FLAT_UNDER, FLAT_OVER, flatContentKey, flatMoves, type FlatPass } from './flat-draw.ts';
@@ -128,15 +129,15 @@ function parseCss(c: string): [number, number, number] | null {
   const r = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(c.trim());
   return r ? [Number(r[1]), Number(r[2]), Number(r[3])] : null;
 }
-/** An outlined source's colour, and a mark behind it where it is a burning front (D13006: summed and laid on apart from the outlines). */
-const outlineWord = (s: FieldSource) => (s.dress === 'front' ? `${s.outline}!` : s.outline!);
+/** An outlined source's colour, and a mark behind it where it is a burning front (D13006: summed and laid on apart from the outlines), two where it is of the fainter kind (D13007; those placed before keep the first). */
+const outlineWord = (s: FieldSource) => (s.dress === 'front' ? `${s.outline}${s.lot === 2 ? '!!' : '!'}` : s.outline!);
 /** Spreads worked out (D103), the last few hundred: each once for its source's settings, place and the heights. */
 const spreads = new Map<string, SpreadRaster>();
 function spreadFor(kind: SpreadKind, s: FieldSource, centre: [number, number], grid: SpreadGround, gridKey: string, planetKm: number, coast: Basemap | null = null): SpreadRaster {
   // (D13006: a fire or lava of the new ways keeps to the land by the coast the map draws, where it draws the Earth's.)
   const water = coast && s.ways === 4 && kind !== 'flood' ? waterRound(coast, centre, 2 * Math.max(0.05, s.radiusKm), planetKm) : null;
   if (water) gridKey += `|${water.key}`;
-  const key = `${kind}|${gridKey}|${centre[0]},${centre[1]}|${planetKm}|${s.radiusKm}|${s.grow}|${s.windDeg}|${s.windKmPerDay}|${s.seed}|${s.slope ? s.intensity : ''}${s.ways === 4 ? `|ways${kind === 'flood' ? s.intensity : ''}` : ''}`;
+  const key = `${kind}|${gridKey}|${centre[0]},${centre[1]}|${planetKm}|${s.radiusKm}|${s.grow}|${s.windDeg}|${s.windKmPerDay}|${s.seed}|${s.slope ? s.intensity : ''}${s.ways === 4 ? `|ways${kind === 'flood' ? s.intensity : kind === 'lava' && inTongues(s) ? 'tongues' : ''}${s.lot ?? ''}` : ''}`;
   let g = spreads.get(key);
   if (!g) {
     // (D13005: one of the new ways by them.)
@@ -3357,13 +3358,13 @@ export class MapRenderer {
     // Fields (D102): radiation, fire, floods, heatmaps, over the territories and under the features.
     // (D647: on a flat map, over its roads and buildings, below.)
     const fieldsNow = () => {
-      if (opts.passes.has('fields')) this.drawFields(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey });
+      if (opts.passes.has('fields')) this.drawFields(ctx, view, sheet, world, engine, spaceId, t, opts.layerIds, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey }, !!opts.transitions?.secondsSince);
       // Nuclear strikes drawn as map rings, with their legend (D364).
       this.lastRings = 0; this.lastZones = 0; this.lastFaults = 0;
       if (opts.passes.has('fields')) this.drawStrikeRings(ctx, view, sheet, world, spaceId, t, m0);
       else this.lastFields = [];
       // Disasters with a ready-made look (D13001): drawn by their own file, over the conditions.
-      if (opts.passes.has('fields')) drawDisasterLooks(ctx, { world, spaceId, t, view, sheet, secondsSince: opts.transitions?.secondsSince, mediaSeconds: opts.mediaSeconds, land: () => this.fieldLand(ctx, view, sheet, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey }), onSphere: !!opts.textsApart });
+      if (opts.passes.has('fields')) drawDisasterLooks(ctx, { world, spaceId, t, view, sheet, secondsSince: opts.transitions?.secondsSince, mediaSeconds: opts.mediaSeconds, land: (whole) => this.fieldLand(ctx, view, sheet, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey }, whole), layers: opts.layerIds, alone: opts.passes.size === 1 && opts.layerIds.length === 1, onSphere: !!opts.textsApart });
     };
     if (!flatHere) fieldsNow();
     // One label per country: a country on several layers (its land, and its military control, say) is
@@ -3462,7 +3463,7 @@ export class MapRenderer {
    * The field layers (D102), each a picture made on the graphics card from the sources in force at
    * `t`: every source drawn as a rectangle around its reach, in each copy of the planet the sheet shows.
    */
-  private drawFields(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], terrain: TerrainShown | null, land?: { basemap: Basemap | null; terrainLand: boolean; seaLevel: number; frameKey: string }): void {
+  private drawFields(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, world: World, engine: Engine, spaceId: string, t: Instant, layerIds: string[], terrain: TerrainShown | null, land?: { basemap: Basemap | null; terrainLand: boolean; seaLevel: number; frameKey: string }, film = false): void {
     this.lastFields = [];
     const space = world.get('map_space', spaceId);
     // (D647: and on a flat map, on its hidden sphere; spreading over its own ground.)
@@ -3475,8 +3476,8 @@ export class MapRenderer {
     const W = ctx.canvas.width, H = ctx.canvas.height;
     const frame: TerrainFrame = { kind: sheet.kind, S: sheet.S, ox: sheet.ox, oy: sheet.oy, lonRef: sheet.lonRef, m, width: W, height: H };
     const maxLat = sheet.kind === 'mercator' ? 85.05 : 90;
-    /** The rectangles on the picture of a box of longitude and latitude, one for each copy of the planet shown (sampled across, as the projection curves the box). */
-    const rects = (box: [number, number, number, number]): Array<{ copy: number; rect: [number, number, number, number] }> => {
+    /** The rectangles on the picture of a box of longitude and latitude, one for each copy of the planet shown (sampled across, as the projection curves the box); `beyond`: and so many points outside the picture. */
+    const rects = (box: [number, number, number, number], beyond = 0): Array<{ copy: number; rect: [number, number, number, number] }> => {
       const out: Array<{ copy: number; rect: [number, number, number, number] }> = [];
       for (const copy of sheet.copies(box)) {
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -3487,18 +3488,77 @@ export class MapRenderer {
           const X = m.a * sx + m.c * sy + m.e, Y = m.b * sx + m.d * sy + m.f;
           if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y;
         }
-        x0 = Math.max(0, Math.floor(x0) - 2); y0 = Math.max(0, Math.floor(y0) - 2); x1 = Math.min(W, Math.ceil(x1) + 2); y1 = Math.min(H, Math.ceil(y1) + 2);
+        x0 = Math.max(-beyond, Math.floor(x0) - 2); y0 = Math.max(-beyond, Math.floor(y0) - 2); x1 = Math.min(W + beyond, Math.ceil(x1) + 2); y1 = Math.min(H + beyond, Math.ceil(y1) + 2);
         if (x1 > x0 && y1 > y0) out.push({ copy, rect: [x0, y0, x1, y1] });
       }
       return out;
     };
+    /** A condition in force as it is drawn: a spread's grid or a row for each copy of the planet, added to `inst` or `spreads`; whether it keeps to its ground. */
+    const place = (a: ActiveSource, style: ReturnType<typeof fieldLayerStyleOf>, inst: FieldInstance[], spreads: FieldRaster[]): boolean => {
+      // (D13007: a dress that reads the values blurred reads some that lie beyond the picture.)
+      const worn = dressOf(a.source), sums = worn ? dressSums(worn, view.unit) : null, beyond = sums && sums.beyond ? sums.beyond + sums.step : 0;
+      // Spreading over the terrain (D103), where there is terrain; elsewhere a circle.
+      if (a.source.shape === 'spread' && (terrain || flatGround)) {
+        // (D647: on a flat map, its own ground; a flood to a level over the whole map.)
+        const g = flatGround
+          ? (a.source.level && a.source.spread === 'flood' ? levelFor(a.source, [a.lon, a.lat], flatGround) : spreadFor(a.source.spread, a.source, [a.lon, a.lat], flatGround.at, flatGround.key, radiusKm))
+          : spreadFor(a.source.spread, a.source, [a.lon, a.lat], terrain!.grid, terrain!.key, radiusKm, land && !land.terrainLand ? land.basemap : null);
+        const box: [number, number, number, number] = [g.west, g.north - g.height * g.dLat, g.west + g.width * g.dLon, g.north];
+        // (D13007: a dressed one, drawn anew in every frame, only where it has come to.)
+        const level = floodLevel(g, a.source, standsAt(a.source, a.age, a.strength)), come = g.ways && dressOf(a.source) ? comeTo(g, a.age, level, a.source.grow > 0 ? a.source.grow : 1).flatMap((b) => rects(b, beyond)) : null;
+        for (const { copy, rect: whole } of rects(box, beyond)) {
+          const mine = come?.filter((c) => c.copy === copy).map((c) => c.rect);
+          if (mine && !mine.length) continue;
+          const rect: [number, number, number, number] = mine ? [Math.min(...mine.map((r) => r[0])), Math.min(...mine.map((r) => r[1])), Math.max(...mine.map((r) => r[2])), Math.max(...mine.map((r) => r[3]))] : whole;
+          spreads.push({ raster: g, rect, ...(mine ? { come: mine } : {}), age: a.age, rise: a.source.rise, hold: a.source.hold, decay: a.source.decay, value: a.source.intensity, level, ...(a.source.outline ? { outline: outlineWord(a.source) } : {}), ...(g.ways ? { ways: { seed: shapeSeed(a.source), grow: a.source.grow > 0 ? a.source.grow : 1, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0 } } : {}) });
+        }
+        return !!g.ways && !!a.source.ground;
+      }
+      // (Where it lies now, D364: shifted, or carried by the wind as a whole.)
+      if (a.source.shift || a.source.drift) { const [lon, lat] = sourcePlace(a.source, a.lon, a.lat, a.age, radiusKm); a.lon = lon; a.lat = lat; }
+      // (How strong it is over the least that shows, D362: a strong plume is seen farther out.)
+      const peak = a.source.intensity * a.strength * (a.weight ?? 1), ratio = peak / (0.0005 * (style.full ?? FIELD_TYPES[style.type].full));
+      const reach = sourceReach(a.source, a.age, ratio), rho = reach / radiusKm, rhoDeg = (rho * 180) / Math.PI;
+      const south = Math.max(-maxLat, a.lat - rhoDeg), north = Math.min(maxLat, a.lat + rhoDeg);
+      if (south >= north) return false;
+      const half = Math.abs(a.lat) + rhoDeg >= 89.9 ? 180 : (Math.asin(Math.min(1, Math.sin(rho) / Math.cos((a.lat * Math.PI) / 180))) * 180) / Math.PI;
+      // (A plume: the box fitted to it, long and narrow, D233.)
+      const box: [number, number, number, number] = plumeBounds(a.source, a.age, a.lon, a.lat, radiusKm, ratio) ?? [a.lon - half, south, a.lon + half, north];
+      // (A ring, D364: as far out as it has spread, fading as it goes.)
+      const ring = a.source.shape === 'ring' && a.source.form === 2 ? ringAt(a.source, a.age) : null;
+      // (D13005) One that comes and goes place by place: at its full size and strength, with what its program needs.
+      const w4 = waysDrawn(a.source, a.age);
+      const r = w4 ? w4.radius : ring ? ring.at : a.source.radiusKm * sizeAt(a.source, a.age);
+      for (const { copy, rect: [x0, y0, x1, y1] } of rects(box, beyond)) {
+        inst.push({
+          ...(w4 ? { ways: w4.ways, ...(w4.life ? { life: w4.life } : {}) } : {}),
+          rect: [x0, y0, x1, y1], lon: ((a.lon + 360 * copy) * Math.PI) / 180, lat: (a.lat * Math.PI) / 180,
+          radius: r, value: w4 ? w4.value * (a.weight ?? 1) : a.source.intensity * a.strength * (a.weight ?? 1) * (ring ? ring.fade : 1), noise: a.source.noise, ...(ring ? { ring: ring.width } : {}),
+          ...(a.source.shape === 'line' && a.source.form === 2 ? { line: { dir: (a.source.windDeg * Math.PI) / 180, length: a.source.lineKm ?? 0 } } : {}),
+          plume: a.source.shape === 'plume' && a.source.windKmPerDay > 0 ? { dir: (a.source.windDeg * Math.PI) / 180, length: plumeLength(a.source, a.age) } : null,
+          // (The shapes of D362 have no use for the old edge's phases: the first says how patchy a plume is, the second how fast it widens, D365.)
+          // (A ring's: its crests' spacing and how many, D366.)
+          phases: ring ? [0, ring.spacing, a.source.crests ?? 1] : a.source.form === 2 ? [a.source.patchy ?? 0, a.source.widen ?? 0, a.source.spots ?? 0] : edgePhases(a.source.seed),
+          ...(a.source.form === 2 || a.source.ground ? { form: { v2: a.source.form === 2, seed: a.source.form === 2 ? shapeSeed(a.source) : 0, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0, bend: a.source.bend ?? 0, wind: a.source.windKmPerDay } } : {}),
+          // (D13004: a disaster's area shown as an outline; the conditions' drawing sums these apart.)
+          ...(a.source.outline ? { outline: outlineWord(a.source) } : {}),
+        });
+      }
+      return !!a.source.ground;
+    };
+    /** What a picture of these shows: every rectangle and setting, and where the sheet lies on it. */
+    const keyOf = (inst: FieldInstance[], spreads: FieldRaster[]): string => `${hashInstances(inst)}${waysKey(inst)}|${spreads.map((r) => `${r.raster.key}@${r.rect.join(',')}:${r.age}:${r.value}:${r.level}${r.ways ? `:${r.rise}:${r.hold}:${r.decay}:${r.ways.seed}:${r.ways.ground}` : ''}`).join(';')}|${sheet.kind}|${sheet.S}|${sheet.ox}|${sheet.oy}|${sheet.lonRef}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${radiusKm}`;
+    const mostOf = this.quality.tolerance < VIEW_QUALITY.tolerance ? SCATTER_DRAWN_EXPORT : SCATTER_DRAWN_VIEW;
+    // (D13007) Conditions dressed as what they are, seen from above: gathered from every layer, laid into the map first.
+    const layers: Array<{ layerId: string; style: ReturnType<typeof fieldLayerStyleOf>; active: ActiveSource[]; dressed: number; drawn: number }> = [];
+    const groups = new Map<string, DressGroup & { grounded: boolean }>();
     for (const layerId of layerIds) {
       const layer = world.get('layer', layerId);
       if (!layer || layer.kind !== 'field' || layer.space_id !== spaceId) continue;
       const style = fieldLayerStyleOf(layer.style);
       // (Disasters scattered by the thousand, D233: as many of each scatter as the drawing allows, each standing for
       // several; exports draw more of them.)
-      const active = activeSources(world, engine, layerId, t, compare, this.quality.tolerance < VIEW_QUALITY.tolerance ? SCATTER_DRAWN_EXPORT : SCATTER_DRAWN_VIEW);
+      const active = conditionsShown(world, spaceId, layerId, style.type, t, mostOf, film, activeSources(world, engine, layerId, t, compare, mostOf));
       // A heatmap worked out from a layer of points (D105): each point in force a soft spot, worth 1.
       const from = style.from ? world.get('layer', style.from) : undefined;
       if (from && from.kind === 'point' && from.space_id === spaceId) {
@@ -3508,59 +3568,33 @@ export class MapRenderer {
           if (p && p.length >= 2) active.push({ id: fa.feature, name: '', lon: p[0], lat: p[1], source: spot, age: 1, strength: 1 });
         }
       }
+      const at = { layerId, style, active, dressed: 0, drawn: 0 };
+      layers.push(at);
+      if (!active.some((a) => dressOf(a.source))) continue;
+      at.active = [];
+      for (const a of active) {
+        const dress = dressOf(a.source);
+        if (!dress) { at.active.push(a); continue; }
+        const word = `${dress}|${a.source.tint ?? ''}|${a.source.much?.join(',') ?? ''}|${style.opacity}`;
+        let g = groups.get(word);
+        if (!g) { g = { word, dress, tint: a.source.tint ?? null, much: a.source.much ?? [], opacity: style.opacity, full: FIELD_TYPES[style.type].full, sources: [], rasters: [], key: '', grounded: false }; groups.set(word, g); }
+        const n = g.sources.length + g.rasters.length;
+        if (place(a, style, g.sources, g.rasters)) g.grounded = true;
+        at.dressed++; at.drawn += g.sources.length + g.rasters.length - n;
+      }
+    }
+    if (groups.size || this.fieldPictures.dressing) {
+      const order = [...groups.values()].filter((g) => g.sources.length + g.rasters.length > 0).sort((a, b) => DRESSES.indexOf(a.dress) - DRESSES.indexOf(b.dress));
+      for (const g of order) g.key = keyOf(g.sources, g.rasters);
+      this.fieldPictures.dressed(ctx, order, frame, radiusKm, order.some((g) => g.grounded) && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null, view.unit);
+    }
+    for (const { layerId, style, active, dressed, drawn } of layers) {
       const inst: FieldInstance[] = [], spreads: FieldRaster[] = [];
       let grounded = false;
-      for (const a of active) {
-        // Spreading over the terrain (D103), where there is terrain; elsewhere a circle.
-        if (a.source.shape === 'spread' && (terrain || flatGround)) {
-          // (D647: on a flat map, its own ground; a flood to a level over the whole map.)
-          const g = flatGround
-            ? (a.source.level && a.source.spread === 'flood' ? levelFor(a.source, [a.lon, a.lat], flatGround) : spreadFor(a.source.spread, a.source, [a.lon, a.lat], flatGround.at, flatGround.key, radiusKm))
-            : spreadFor(a.source.spread, a.source, [a.lon, a.lat], terrain!.grid, terrain!.key, radiusKm, land && !land.terrainLand ? land.basemap : null);
-          const box: [number, number, number, number] = [g.west, g.north - g.height * g.dLat, g.west + g.width * g.dLon, g.north];
-          for (const { rect } of rects(box)) {
-            spreads.push({ raster: g, rect, age: a.age, rise: a.source.rise, hold: a.source.hold, decay: a.source.decay, value: a.source.intensity, level: floodLevel(g, a.source, a.strength), ...(a.source.outline ? { outline: outlineWord(a.source) } : {}), ...(g.ways ? { ways: { seed: shapeSeed(a.source), grow: a.source.grow > 0 ? a.source.grow : 1, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0 } } : {}) });
-          }
-          if (g.ways && a.source.ground) grounded = true;
-          continue;
-        }
-        // (Where it lies now, D364: shifted, or carried by the wind as a whole.)
-        if (a.source.shift || a.source.drift) { const [lon, lat] = sourcePlace(a.source, a.lon, a.lat, a.age, radiusKm); a.lon = lon; a.lat = lat; }
-        // (How strong it is over the least that shows, D362: a strong plume is seen farther out.)
-        const peak = a.source.intensity * a.strength * (a.weight ?? 1), ratio = peak / (0.0005 * (style.full ?? FIELD_TYPES[style.type].full));
-        const reach = sourceReach(a.source, a.age, ratio), rho = reach / radiusKm, rhoDeg = (rho * 180) / Math.PI;
-        const south = Math.max(-maxLat, a.lat - rhoDeg), north = Math.min(maxLat, a.lat + rhoDeg);
-        if (south >= north) continue;
-        const half = Math.abs(a.lat) + rhoDeg >= 89.9 ? 180 : (Math.asin(Math.min(1, Math.sin(rho) / Math.cos((a.lat * Math.PI) / 180))) * 180) / Math.PI;
-        // (A plume: the box fitted to it, long and narrow, D233.)
-        const box: [number, number, number, number] = plumeBounds(a.source, a.age, a.lon, a.lat, radiusKm, ratio) ?? [a.lon - half, south, a.lon + half, north];
-        if (a.source.ground) grounded = true;
-        // (A ring, D364: as far out as it has spread, fading as it goes.)
-        const ring = a.source.shape === 'ring' && a.source.form === 2 ? ringAt(a.source, a.age) : null;
-        // (D13005) One that comes and goes place by place: at its full size and strength, with what its program needs.
-        const w4 = waysDrawn(a.source, a.age);
-        const r = w4 ? w4.radius : ring ? ring.at : a.source.radiusKm * sizeAt(a.source, a.age);
-        for (const { copy, rect: [x0, y0, x1, y1] } of rects(box)) {
-          inst.push({
-            ...(w4 ? { ways: w4.ways } : {}),
-            rect: [x0, y0, x1, y1], lon: ((a.lon + 360 * copy) * Math.PI) / 180, lat: (a.lat * Math.PI) / 180,
-            radius: r, value: w4 ? w4.value * (a.weight ?? 1) : a.source.intensity * a.strength * (a.weight ?? 1) * (ring ? ring.fade : 1), noise: a.source.noise, ...(ring ? { ring: ring.width } : {}),
-            ...(a.source.shape === 'line' && a.source.form === 2 ? { line: { dir: (a.source.windDeg * Math.PI) / 180, length: a.source.lineKm ?? 0 } } : {}),
-            plume: a.source.shape === 'plume' && a.source.windKmPerDay > 0 ? { dir: (a.source.windDeg * Math.PI) / 180, length: plumeLength(a.source, a.age) } : null,
-            // (The shapes of D362 have no use for the old edge's phases: the first says how patchy a plume is, the second how fast it widens, D365.)
-            // (A ring's: its crests' spacing and how many, D366.)
-            phases: ring ? [0, ring.spacing, a.source.crests ?? 1] : a.source.form === 2 ? [a.source.patchy ?? 0, a.source.widen ?? 0, a.source.spots ?? 0] : edgePhases(a.source.seed),
-            ...(a.source.form === 2 || a.source.ground ? { form: { v2: a.source.form === 2, seed: a.source.form === 2 ? shapeSeed(a.source) : 0, ground: a.source.ground === 'land' ? 1 : a.source.ground === 'sea' ? 2 : 0, bend: a.source.bend ?? 0, wind: a.source.windKmPerDay } } : {}),
-            // (D13004: a disaster's area shown as an outline; the conditions' drawing sums these apart.)
-            ...(a.source.outline ? { outline: outlineWord(a.source) } : {}),
-          });
-        }
-      }
-      this.lastFields.push({ layer: layerId, sources: active.length, drawn: inst.length + spreads.length });
+      for (const a of active) if (place(a, style, inst, spreads)) grounded = true;
+      this.lastFields.push({ layer: layerId, sources: active.length + dressed, drawn: inst.length + spreads.length + drawn });
       if (!inst.length && !spreads.length) continue;
-      // (What the picture shows: every rectangle and setting, and where the sheet lies on it.)
-      const spreadKey = spreads.map((r) => `${r.raster.key}@${r.rect.join(',')}:${r.age}:${r.value}:${r.level}${r.ways ? `:${r.rise}:${r.hold}:${r.decay}:${r.ways.seed}:${r.ways.ground}` : ''}`).join(';');
-      const key = `${hashInstances(inst)}${waysKey(inst)}|${spreadKey}|${style.type}|${style.opacity}|${style.full}|${sheet.kind}|${sheet.S}|${sheet.ox}|${sheet.oy}|${sheet.lonRef}|${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}|${radiusKm}`;
+      const key = `${keyOf(inst, spreads)}|${style.type}|${style.opacity}|${style.full}`;
       const mask = grounded && flatGround ? this.flatLand(ctx, view, sheet, flatGround) : grounded && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null;
       const image = this.fieldPictures.image(layerId, key, style.type, style.opacity, inst, frame, radiusKm, spreads, style.full, mask, view.unit);
       if (!image) continue;
@@ -3576,20 +3610,23 @@ export class MapRenderer {
    * (the coastline's, or the terrain's where it decides, D96; lakes as water), over the whole canvas, at most
    * FIELD_LAND_MOST pixels across (larger canvases at a smaller scale). Kept while the frame stays.
    */
-  private fieldLand(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, terrain: TerrainShown | null, land: { basemap: Basemap | null; terrainLand: boolean; seaLevel: number; frameKey: string }): FieldMask | null {
-    const ground = land.terrainLand && terrain ? terrain : null;
+  private fieldLand(ctx: CanvasRenderingContext2D, view: View, sheet: Sheet, terrain: TerrainShown | null, land: { basemap: Basemap | null; terrainLand: boolean; seaLevel: number; frameKey: string }, whole = false): FieldMask | null {
+    // (`whole`, D13007: the land of the whole of a large picture drawn in pieces, small, without the close-up heights
+    // fetched for one piece: where each disaster of a set stands is asked of it, so that every piece has the same answer.)
+    const ground = land.terrainLand && terrain ? (whole ? { ...terrain, detail: null } : terrain) : null;
     if (!ground && !land.basemap) return null;
-    const W = ctx.canvas.width, H = ctx.canvas.height, k = Math.min(1, FIELD_LAND_MOST / Math.max(W, H));
+    const W = whole ? Math.max(1, Math.round(view.width)) : ctx.canvas.width, H = whole ? Math.max(1, Math.round(view.height)) : ctx.canvas.height, k = Math.min(1, (whole ? 768 : FIELD_LAND_MOST) / Math.max(W, H));
     const w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
     const partial = this.region && !this.regionWhole ? `|part${JSON.stringify(this.region)}` : '';
-    const key = `${land.frameKey}|${w}x${h}|${ground ? `${ground.key}|${land.seaLevel}|${terrain?.detail?.key ?? ''}` : 'coast'}${partial}`;
-    let c = this.fieldLandCanvas;
+    const key = `${whole ? 'whole|' : ''}${land.frameKey}|${w}x${h}|${ground ? `${ground.key}|${land.seaLevel}|${ground.detail?.key ?? ''}` : 'coast'}${partial}`;
+    let c = whole ? this.fieldLandWhole : this.fieldLandCanvas;
     if (!c || c.canvas.width !== w || c.canvas.height !== h) {
       const canvas = new OffscreenCanvas(w, h);
-      c = this.fieldLandCanvas = { canvas, ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D, key: '' };
+      c = { canvas, ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D, key: '' };
+      if (whole) this.fieldLandWhole = c; else this.fieldLandCanvas = c;
     }
     if (c.key !== key) {
-      const g = c.ctx, at = new DOMMatrix([k, 0, 0, k, 0, 0]).multiply(ctx.getTransform());
+      const g = c.ctx, at = whole ? new DOMMatrix([k, 0, 0, k, 0, 0]) : new DOMMatrix([k, 0, 0, k, 0, 0]).multiply(ctx.getTransform());
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, w, h);
       g.fillStyle = '#fff';
@@ -3604,6 +3641,7 @@ export class MapRenderer {
     return { canvas: c.canvas, key };
   }
   private fieldLandCanvas: { canvas: OffscreenCanvas; ctx: CanvasRenderingContext2D; key: string } | null = null;
+  private fieldLandWhole: { canvas: OffscreenCanvas; ctx: CanvasRenderingContext2D; key: string } | null = null;
 
   /** (D647) A flat map's ground as the fields read it: heights at a place of its hidden sphere, its sea, its box, kept while they stay. */
   private flatGroundKept: FlatFieldGround | null = null;

@@ -4617,7 +4617,7 @@ export function updateDisaster(world: World, id: string, patch: { size?: number;
  * name), keeping its shape and, unless `asPlanned` says so of its kind, whether it is shown; those the plan has and
  * the disaster lacks placed as its others are; its crater made, resized or taken away; its own event renamed.
  */
-function replanDisaster(tx: Tx, th: DisasterThing, size: number, windDeg: number, look: DisasterLook | undefined, plan: ReturnType<typeof planDisaster>, asPlanned: (type: FieldType) => boolean): void {
+function replanDisaster(tx: Tx, th: DisasterThing, size: number, windDeg: number, look: DisasterLook | undefined, plan: ReturnType<typeof planDisaster>, asPlanned: (type: FieldType, name: string) => boolean): void {
   const space = tx.world.get('map_space', th.spaceId);
   const tag = { size, windDeg, ...(look ? { look } : {}) };
   {
@@ -4635,9 +4635,10 @@ function replanDisaster(tx: Tx, th: DisasterThing, size: number, windDeg: number
       if (f && at < 0) tx.patch('feature', f.id, { style: restyle(f, { ...p.source, hidden: true }, tag) });
       if (!f || at < 0) continue;
       done.add(at);
-      const planned = plan.sources[at].source, hidden = asPlanned(plan.sources[at].type) ? planned.hidden : p.source.hidden;
+      const planned = plan.sources[at].source, hidden = asPlanned(plan.sources[at].type, plan.sources[at].name) ? planned.hidden : p.source.hidden;
       const source = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...planned, hidden: undefined, seed: p.source.seed, ...(hidden ? { hidden: true } : {}) }, p.type);
-      tx.patch('feature', f.id, { style: restyle(f, source, tag) });
+      // (D13007: which of the plan's conditions it is, where the plan has them in another order now.)
+      tx.patch('feature', f.id, { style: restyle(f, source, at === p.part ? tag : { ...tag, part: at }) });
     }
     // Conditions the plan has and the disaster lacks (a strike given a burst, D364): placed as its others are.
     const first = th.parts.find((p) => p.effectId && tx.world.get('effect', p.effectId));
@@ -4647,7 +4648,7 @@ function replanDisaster(tx: Tx, th: DisasterThing, size: number, windDeg: number
     if (space && plan.crater && !craterId && terrainSourceOf(space) && th.t) {
       craterId = newId('stamp');
       const settings = worldSettings(space);
-      const stamp = { id: craterId, tool: 'crater' as const, path: [[th.at[0], th.at[1]]] as Array<[number, number]>, radiusKm: plan.crater.radiusKm, strength: plan.crater.depthM, seed: first?.source.seed ?? 1, from: { day: th.t.day, ms: th.t.ms } };
+      const stamp = { id: craterId, tool: 'crater' as const, path: [[th.at[0], th.at[1]]] as Array<[number, number]>, radiusKm: plan.crater.radiusKm, strength: plan.crater.depthM, seed: first?.source.seed ?? 1, from: { day: th.t.day, ms: th.t.ms }, dry: true as const };
       tx.update('map_space', { ...space, settings: JSON.stringify({ ...settings, sculpt: [...cleanStamps(settings.sculpt), ...cleanStamps([stamp])] }) });
     } else if (space && !plan.crater && craterId) {
       const sp = tx.world.get('map_space', space.id)!, settings = worldSettings(sp);
@@ -4694,11 +4695,37 @@ export function setDisasterLooks(world: World, ids: string[], change: LookChange
   return run(world, looksLabel(things), (tx) => {
     for (const j of jobs) {
       // (D13002) A set brushed at once: its sources keep their recipe; they take the look in their tags and are shown as the look says (a strike's not at all).
-      if (j.th.set) { adopt(tx, j.th); for (const p of j.th.parts) { const f = tx.world.get('feature', p.featureId); if (f) tx.patch('feature', f.id, { style: restyle(f, j.setSource(p), { look: j.look, set: { least: j.th.set.least, most: j.th.set.most } }) }); } continue; }
+      if (j.th.set) { adopt(tx, j.th); for (const p of j.th.parts) { const f = tx.world.get('feature', p.featureId); if (f) tx.patch('feature', f.id, { style: restyle(f, j.setSource(p), { look: j.look, set: { least: j.th.set.least, most: j.th.set.most } }) }); } setLacks(tx, j.th, j.look, j.plan); continue; }
       replanDisaster(tx, j.th, j.th.size, j.th.windDeg, j.look, j.plan, j.asPlanned);
     }
     return jobs.length;
   });
+}
+
+/**
+ * (D13007) The conditions a brushed set of another kind than strikes lacks and its look shows (the mud its floods leave,
+ * smoke chosen for its fires): placed as its others are, by the same recipe, sized as its least and its most.
+ */
+function setLacks(tx: Tx, th: DisasterThing, look: DisasterLook, plan: ReturnType<typeof planDisaster>): void {
+  const first = th.parts[0], ef = first?.effectId ? tx.world.get('effect', first.effectId) : undefined, tag = disasterTagOf(tx.world.get('feature', first?.featureId ?? '')?.style), sc = th.set?.scatter;
+  if (th.kind === 'nuclear' || !first || !ef || !tag || !sc) return;
+  const has = new Set(th.parts.map((p) => p.name.toLowerCase())), lo = planDisaster(th.kind, th.set!.least, th.windDeg, look), hi = planDisaster(th.kind, th.set!.most, th.windDeg, look);
+  plan.sources.forEach((p, i) => {
+    if (p.source.hidden || has.has(p.name.toLowerCase())) return;
+    const layer = fieldLayerFor(tx, th.spaceId, p.type), base = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...p.source, seed: first.source.seed }, p.type), fid = newId('feat');
+    tx.insert('feature', { id: fid, layer_id: layer.id, name: `${th.name}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source: { ...base, scatter: { ...sc, ...scatterShares(base, sameIn(lo, p, i), sameIn(hi, p, i)) } }, disaster: { ...tag, look, part: i } }), notes: '', created_seq: tx.world.nextSeq('feature'), group_id: tx.world.get('feature', first.featureId)?.group_id ?? '' });
+    writeShape(tx, fid, { kind: 'new', eventId: ef.event_id, at: ef.at_day !== null && ef.at_day !== undefined ? fromStore(ef.at_day, ef.at_ms ?? 0) : null }, { parts: [[sc.path[0][0], sc.path[0][1]]], anim: null });
+  });
+}
+/** (D13007) The same condition in the plan of another size: by its name, for a larger one may have more of them (the wave round the world of a great eruption, before its lava's). */
+function sameIn(plan: ReturnType<typeof planDisaster>, p: { type: FieldType; name: string }, i: number): Partial<FieldSource> | undefined {
+  const like = (x: { type: FieldType; name: string } | undefined) => x?.type === p.type && x.name === p.name;
+  return (like(plan.sources[i]) ? plan.sources[i] : plan.sources.find(like) ?? (plan.sources[i]?.type === p.type ? plan.sources[i] : undefined))?.source;
+}
+/** How much smaller and larger, weaker and stronger the least and the most of a scatter are than the middle one it is kept as. */
+function scatterShares(base: FieldSource, lo: Partial<FieldSource> | undefined, hi: Partial<FieldSource> | undefined): Pick<Scatter, 'reach' | 'strength'> {
+  const ratio = (a: number | undefined, b: number) => (a !== undefined && b > 0 ? Math.max(1e-4, a / b) : 1);
+  return { reach: [ratio(lo?.radiusKm ?? base.radiusKm, base.radiusKm), ratio(hi?.radiusKm ?? base.radiusKm, base.radiusKm)], strength: [ratio(lo?.intensity ?? base.intensity, base.intensity), ratio(hi?.intensity ?? base.intensity, base.intensity)] };
 }
 
 /** The map's first field layer of a kind, made where there is none (named after its kind). */
@@ -4829,9 +4856,7 @@ export function addDisasterScatter(world: World, o: { spaceId: string; disaster:
         layer = tx.insert('layer', { id: newId('layer'), space_id: space.id, kind: 'field', name: ln, sort_order: tx.world.all('layer').filter((l) => l.space_id === space.id).length, visible: 1, style: JSON.stringify({ field: { type: p.type, opacity: 1 } }), export_pass: ln.toLowerCase().replace(/\W+/g, '-') });
       }
       const base = fieldSourceOf({ ...DEFAULT_SOURCES[p.type], ...p.source, seed }, p.type);
-      const ratio = (a: number | undefined, b: number) => (a !== undefined && b > 0 ? Math.max(1e-4, a / b) : 1);
-      const l = lo.sources[i]?.source ?? p.source, h = hi.sources[i]?.source ?? p.source;
-      const scatter: Scatter = { path, widthKm: o.widthKm, count, seed: setTag && o.disaster !== 'nuclear' ? seed : seed + i * 104729, reach: [ratio(l.radiusKm, base.radiusKm), ratio(h.radiusKm, base.radiusKm)], strength: [ratio(l.intensity, base.intensity), ratio(h.intensity, base.intensity)], spreadDays: o.spreadDays };
+      const scatter: Scatter = { path, widthKm: o.widthKm, count, seed: setTag && o.disaster !== 'nuclear' ? seed : seed + i * 104729, ...scatterShares(base, sameIn(lo, p, i) ?? p.source, sameIn(hi, p, i) ?? p.source), spreadDays: o.spreadDays };
       const id = newId('feat');
       tx.insert('feature', { id, layer_id: layer.id, name: `${name}: ${p.name.toLowerCase()}`, entity_id: '', style: JSON.stringify({ source: { ...base, scatter }, ...(setTag ? { disaster: { ...setTag, part: i } } : {}) }), notes: '', created_seq: tx.world.nextSeq('feature'), group_id: '' });
       writeShape(tx, id, { kind: 'new', eventId, at }, { parts: [[path[0][0], path[0][1]]], anim: null });
@@ -4882,7 +4907,7 @@ function disasterIn(tx: Tx, spaceId: string, plan: ReturnType<typeof planDisaste
   // The crater stays for good: a change to the terrain from the moment of the impact.
   if (plan.crater && craterId) {
     const settings = worldSettings(space);
-    const stamp = { id: craterId, tool: 'crater' as const, path: [[Math.round(lon * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5]] as Array<[number, number]>, radiusKm: plan.crater.radiusKm, strength: plan.crater.depthM, seed, from: { day: t.day, ms: t.ms } };
+    const stamp = { id: craterId, tool: 'crater' as const, path: [[Math.round(lon * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5]] as Array<[number, number]>, radiusKm: plan.crater.radiusKm, strength: plan.crater.depthM, seed, from: { day: t.day, ms: t.ms }, dry: true as const };
     tx.update('map_space', { ...space, settings: JSON.stringify({ ...settings, sculpt: [...cleanStamps(settings.sculpt), ...cleanStamps([stamp])] }) });
   }
 }

@@ -3,6 +3,46 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D13000. The rules: `docs/STREAMS.md`.
 
+## D13007: The Realistic look of every other kind, seen from above (23 December 2026)
+
+**Why.** Step 5 of the plan (D13000, design 8): only a strike had a look seen from above; an earthquake, eruption,
+flood, wildfire, impact, drought or accident had its Symbol or clouds of colour.
+- **Realistic beside Symbol** for these seven on a round map (a bombardment is placed on flat maps alone: none), from
+  straight above, true to size. Sizes, moments, what is left after so many days: `src/domain/disaster-real.ts`.
+- **What is sudden plays on the screen's clock** (20 s usual): a quake's fault tears both ways and the ground ripples
+  out; an eruption's column bursts up and drifts off as a fan that thins; an impact streaks in, flashes, throws out jets
+  of ground; an accident bursts and steams. Clouds are heaps on heaps however near, lit by the size of their heaps, and
+  grow new ones as one zooms in, with no jump. The torn fault, ash, lava, crater, burnt land and dead forest stay by the
+  dates, for years; the stages say when each has gone.
+- **What is slow follows the days**, laid by a shader that reads what the map shows beneath (`disaster-dress.ts`): brown
+  water in the low ground and its mud, a burning edge and black land, land that dries and keeps its relief, ash, lava.
+  Burnt land, mud and cooled lava pale and green over where they lie, by degrees (`heals`), not patch by patch. Placed or
+  played on the working map it lives its days in ten seconds; films and exports follow the dates alone.
+- **Settings as the strike's**: each part on, off and how strong, up to three colours, how long it plays and stays,
+  larger than life. Only when chosen: smoke, fallout, the zone, its name, aftershocks (new).
+- **Many at once**: each its own by lot, the same in every frame of a film; what would lie in the sea is left out;
+  floods seen from far are bluer, or they read as rock. From near fires are burning land, not lamps (`SPOT.fire`).
+- **A new drought is one area with a soft edge** in every look, from its middle, leaving from its edge (sent back from
+  step 4, D12003), its outline one line at any moment (loose loops in 29 of 100 before, in their first month). Seen from
+  above it is a point until its land has paled, some five weeks in (`heartShare`; before, nothing was to be seen).
+- **A new impact's crater is no lake.** Seen from above it is drawn, the heights left alone; under its Symbol it is cut
+  into them as before, but dry where there was land (`dry` on the stamp). Kept droughts and craters stay as they were.
+- **Mended on the way**: a brushed set's sizes were matched by their place in the plan (300 eruptions blackened the land;
+  a kept set keeps its numbers); a poster in pieces is the same over each join; a lost graphics context draws once more;
+  a look goes with its hidden layers and is not pressed there; "Conditions" can be exported alone.
+
+**Checked.** Type check, build, all 2,316 tests (21 new); the disasters' steps of the long test, one new, by name (not
+the whole). Kept ones: a project saved by the build before, every kind in every way it could be kept (150 conditions),
+opened in both: 24 pictures the same but for one point by one shade (`kept-project.mjs`). By eye at 1,916 × 1,118 in the
+terrain view, the map view and on the globe: `overhaul/step-5/`. Our part of a frame in software drawing (a graphics
+card is far quicker: a guess): 300 of a kind far out 17 to 151 ms, all kinds 79 to 83, close in up to 327; 1,000 at once
+104 to 291 playing, 101 to 210 at rest; a new day of 300 slow ones 0.2 (fires) to 1.9 s (floods).
+**Not kept.** Clouds of hard-edged balls or lit in fixed points of the screen; thrown ground as long lumps (a dahlia) or
+straight rays; an ash plume as wide by the vent as far off (a rope); a set's flood as a round pool; dried land in gold
+(orange when small, gilded highlands: now straw, paler where the land is pale).
+**Guesses, faults left.** Colours, lengths and how fast land heals: by eye and rough rules. 1,000 at once miss the mark
+of 60 ms in software drawing. A volcano at sea has no glow; no play on the globe (step 6); a fire gets over water under 1.2 km.
+
 ## D13006: Faults mended before step 5: the long test, fires at water, a look taken off (22 December 2026)
 
 **Why.** Faults known after steps 1 to 4, asked to be mended first and joined on their own.
@@ -30,7 +70,8 @@ what was tried and not kept. The first entry is D13000. The rules: `docs/STREAMS
 **Checked.** Type check, build, all 2,094 tests. In the test browser: the nine disaster steps of the long test
 pass, run by name (not the whole test, 45 minutes); its two "Conditions" steps too (the first needs a shot made by an
 earlier step, so it fails when run alone, as before). Kept ones and strikes on the build before and after: 41 of
-41 pictures the same to the pixel (`kept.mjs` 13, `same.mjs` 20, `same-kinds.mjs` 8). By eye: a
+41 pictures the same to the pixel (`kept.mjs` 13, `same.mjs` 20, `same-kinds.mjs` 8: it stopped early, before the
+impact; the rest are proved in D13007). By eye: a
 30 km fire by the Gulf of Corinth at days 1, 2 and 5; the front and the line round 200 strikes.
 
 **Guesses, faults left.** The width of a river (1.2 km) and of the front were chosen by eye. A strait truly narrower
