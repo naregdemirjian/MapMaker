@@ -3,8 +3,11 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { store } from '../store.ts';
 
-/** `w`: the bar's width; `steps`: how many there are (none: nothing is left out). Measured only when the width or what stands in the bar has changed. */
-export function useRoom(bar: RefObject<HTMLElement | null>, w: number, steps: number): void {
+const right = (e: Element): number => e.getBoundingClientRect().right;
+/** The last thing in the bar ends inside it. */
+const lastFits = (el: HTMLElement): boolean => right(el.lastElementChild!) <= right(el) - parseFloat(getComputedStyle(el).paddingRight) + 0.5;
+/** `w`: the bar's width; `steps`: how many there are (none: nothing is left out); `fits`: whether all of it has room. Measured only when the width or what stands in the bar has changed. */
+export function useRoom(bar: RefObject<HTMLElement | null>, w: number, steps: number, fits: (bar: HTMLElement) => boolean = lastFits): void {
   const had = useRef('');
   useLayoutEffect(() => {
     const el = bar.current;
@@ -12,8 +15,8 @@ export function useRoom(bar: RefObject<HTMLElement | null>, w: number, steps: nu
     const key = [w, steps, el.childElementCount, store.fontsLoaded, el.textContent].join('|');
     if (key === had.current) return;
     had.current = key;
-    const right = (e: Element) => e.getBoundingClientRect().right, taken: number[] = [];
+    const taken: number[] = [];
     delete el.dataset.less;
-    for (let n = 1; n <= steps && right(el.lastElementChild!) > right(el) - parseFloat(getComputedStyle(el).paddingRight) + 0.5; n++) { taken.push(n); el.dataset.less = taken.join(' '); }
+    for (let n = 1; n <= steps && !fits(el); n++) { taken.push(n); el.dataset.less = taken.join(' '); }
   });
 }

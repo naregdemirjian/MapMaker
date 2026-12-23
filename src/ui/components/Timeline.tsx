@@ -1,125 +1,20 @@
-// The Timeline's two forms (D607, D685): the events, chapter by chapter (`timeline/StoryTime.tsx`), and the story line,
-// a chart of the same events as stops on a line; and what others take from here: playing through history and the step to
-// the next change.
+// The Timeline: the events, chapter by chapter (`timeline/StoryTime.tsx`; the story line, a chart of them, is in `charts/`
+// since D691); and what others take from here: playing through history and the step to the next change.
 import { countryChangeTimes, chosenCountry } from '../country-changes.ts';
 import { useEffect, useMemo, type ReactNode } from 'react';
-import { useStore, useLive, store, type MenuItem } from '../store.ts';
+import { useStore, useLive, store } from '../store.ts';
 import { type Instant, instant, compare, fromApproxYear, fromStore, MS_PER_DAY, toApproxYear } from '../../core-time/index.ts';
 import * as cmd from '../../domain/commands.ts';
-import { storiesOf, withDirection, withWrap } from '../../domain/story.ts';
 import { isGeologicalMap } from '../../world-model/world-settings.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
 import { eventFilterSet } from '../chapter.ts';
 import { listedHere } from '../events-here.ts';
-import { activate, holderOf } from '../shell/dock.ts';
-import { storyNow, storyIdOf, changeStory, styleOf, withForm } from '../story-state.ts';
-import { Chips, FindEvent, FilterThere, useFound } from '../timeline/Head.tsx';
 import { StoryTime } from '../timeline/StoryTime.tsx';
 import { openMenu } from './ContextMenu.tsx';
 import { Icon } from './Icon.tsx';
 import { playWayItems } from './BorderMovesGroup.tsx';
-import { StoryLine, storyZoom, storyFoldAll, storyFit } from './StoryLine.tsx';
 
-/**
- * (D607, timeline-136) The events or the story line made the one in use (its tab brought forward): on the Timeline page
- * the design panel beside follows, as the switch inside the Timeline tab did (D519).
- */
-function chooseView(v: 'tracks' | 'story'): void {
-  store.set({ timelineView: v });
-  if (store.pageNow() !== 'timeline') return;
-  if (v === 'story') store.openPanel('story-design');
-  else { const g = holderOf(store.dockNow(), 'story-design'); if (g && g.active === 'story-design' && 'kind' in g && g.panels.includes('properties')) store.setDock(activate(store.dockNow(), g.id, 'properties')); }
-}
-
-/**
- * `view`: (D607, timeline-136) the Timeline tab's events, or the Story line tab's line; unset (the star map's bar): as
- * the store says.
- */
-export function Timeline({ head, view }: { head?: ReactNode; view?: 'tracks' | 'story' }) {
-  const s = useStore(), story = (view ?? s.timelineView) === 'story';
-  // ((D607) Two tabs now: the one shown last, or clicked in, is the one the keys and the hints follow.)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (view && store.timelineView !== view) chooseView(view); }, []);
-  const views = view ? null : <span className="tl-views seg" role="group" aria-label="How the timeline is shown">
-    <button className={`small ${story ? '' : 'on'}`} onClick={() => chooseView('tracks')} aria-pressed={!story} title="Events chapter by chapter, true to time" data-testid="timeline-view-tracks">Chapters</button>
-    <button className={`small ${story ? 'on' : ''}`} onClick={() => chooseView('story')} aria-pressed={story} title="Events as stops on a line that splits where things happen at once" data-testid="timeline-view-story">Story line</button>
-  </span>;
-  return (
-    <div className="timeline" onPointerDownCapture={() => { if (view && store.timelineView !== view) store.set({ timelineView: view }); }}>
-      {story ? <><StoryHead head={head} views={views} /><StoryLine /></> : <StoryTime head={head} views={views} />}
-    </div>
-  );
-}
-
-/** The toolbar over the story line. */
-function StoryHead({ head, views }: { head?: ReactNode; views: ReactNode }) {
-  const s = useLive(), studio = s.pageNow() === 'timeline', all = storiesOf(s.world!), found = useFound(), design = holderOf(s.dockNow(), 'story-design');
-  return (
-    <div className="tl-head" data-testid="timeline-head" data-looks="">
-      <HistoryPlayControls folded={studio} />
-      {head}
-      {s.pageNow() !== 'history' && <button className="small plan-hide" onClick={() => store.set({ dialog: 'new-event' })} title="A new event at the date viewed (Ctrl+E); or double-click an empty place" data-testid="timeline-new">+ Event</button>}
-      <FindEvent found={found} />
-      <span className="seg">
-        <button className="small icon-only" onClick={() => storyZoom(1 / 1.3)} title="Further out" aria-label="Zoom the timeline out" data-testid="timeline-zoom-out"><Icon name="minus" /></button>
-        <button className="small icon-only" onClick={() => storyZoom(1.3)} title="Closer in" aria-label="Zoom the timeline in" data-testid="timeline-zoom-in"><Icon name="plus" /></button>
-      </span>
-      <button className="small" onClick={() => storyFit()} title="All of the story line in view (crowded events gathered)" data-testid="timeline-fit">Fit</button>
-      <FilterThere />
-      <Chips />
-      <div className="spacer" />
-      {views}
-      {all.length > 1 && <select value={storyIdOf(s.world!) ?? ''} onChange={(e) => store.set({ storyId: e.target.value, storyDraft: null, storyItem: null })} title="Which story line to show" aria-label="Story line" data-testid="story-which">
-        {all.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-      </select>}
-      {/* (D577) Not while the design panel is already in front beside it (the bar stays on one row). */}
-      {!(studio && design?.active === 'story-design') && <button className="small plan-hide" onClick={() => store.openPanel('story-design')} title="Design the story line" data-testid="story-design-open">Story design…</button>}
-      <button className="icon-only small plan-hide tl-more" onClick={(e) => openMenu(e, storyMenu(), 'The story line')} aria-haspopup="menu" title="How the story line is laid out: its lines, its spacing, its shape" data-testid="timeline-more"><Icon name="menu" /></button>
-    </div>
-  );
-}
-
-/** The story line's ☰: how it is laid out. */
-function storyMenu(): MenuItem[] {
-  const st = storyNow(store.world!);
-  return [
-    { heading: 'A line for' },
-    { label: 'The whole story', checked: st.lines === 'one', testId: 'story-lines-one', run: () => changeStory((x) => ({ ...x, lines: 'one' }), 'One line for the whole story') },
-    { label: 'Each chapter', checked: st.lines === 'groups', testId: 'story-lines-groups', run: () => changeStory((x) => ({ ...x, lines: 'groups' }), 'A line per chapter') },
-    // (D628) A line for each country, character or name ticked as taking part in events (their Properties).
-    { label: 'Each who takes part', checked: st.lines === 'takesPart', testId: 'story-lines-parts', note: 'as ticked in each event\'s Properties', run: () => changeStory((x) => ({ ...x, lines: 'takesPart', meet: x.meet ?? true }), 'A line for each who takes part') },
-    // (D648) A line for each country from the map's history: from its first land to its last, off the one it broke away from.
-    { label: 'Each country', checked: st.lines === 'countries', testId: 'story-lines-countries', note: 'from the map: its first land to its last', run: () => changeStory((x) => ({ ...x, lines: 'countries', meet: false }), 'A line for each country') },
-    // (D649) A line for each character, from where it is placed on the maps: lines meet where they are at one place.
-    { label: 'Each person', checked: st.lines === 'characters', testId: 'story-lines-characters', note: 'from the map: meeting where they are at one place', run: () => changeStory((x) => ({ ...x, lines: 'characters', meet: x.meet ?? true }), 'A line for each character') },
-    // (D650) The main timeline and each branch (what-if), a branch forking off dashed at its date.
-    { label: 'Each branch (what-ifs)', checked: st.lines === 'branches', testId: 'story-lines-branches', note: 'forks off dashed at its date', run: () => changeStory((x) => ({ ...x, lines: 'branches', meet: false }), 'A line for each branch') },
-    ...(st.lines === 'countries' ? [{ label: 'Also countries without events', checked: st.allCountries === true, testId: 'story-countries-all', note: 'every country of the time shown', run: () => changeStory((x) => { const { allCountries: _a, ...rest } = x; return x.allCountries ? rest : { ...rest, allCountries: true }; }, st.allCountries ? 'Only countries with events' : 'Every country on the story line') }] : []),
-    // (D629) Where lines share a stop: they meet in one stop, or stay apart, bridged.
-    { heading: 'Where lines share a stop' },
-    { label: 'They meet', checked: st.meet === true, disabled: st.lines === 'one', testId: 'story-meet', run: () => changeStory((x) => ({ ...x, meet: true }), 'Story line: lines meet') },
-    { label: 'They stay apart, bridged', checked: st.meet !== true, disabled: st.lines === 'one', testId: 'story-bridged', run: () => changeStory((x) => ({ ...x, meet: false }), 'Story line: lines bridged') },
-    { heading: 'Spacing' },
-    { label: 'Even, in order', checked: st.ruler === 'even', testId: 'story-ruler-even', run: () => changeStory((x) => ({ ...x, ruler: 'even' }), 'Spacing by time') },
-    { label: 'True to time', checked: st.ruler === 'time', testId: 'story-ruler-time', run: () => changeStory((x) => ({ ...x, ruler: 'time' }), 'Spacing by time') },
-    // (D623) The third spacing: true distances, long quiet gaps given little room (the "Ages" chart).
-    { label: 'True to time, long gaps squeezed', checked: st.ruler === 'squeezed', testId: 'story-ruler-squeezed', run: () => changeStory((x) => ({ ...x, ruler: 'squeezed' }), 'Spacing by time, gaps squeezed') },
-    // (D636) Time across or down the page; a long line wrapped onto rows (down: columns), like text.
-    { heading: 'Time runs' },
-    { label: 'Across', checked: st.direction !== 'down', testId: 'story-across', run: () => changeStory((x) => withDirection(x, false), 'Story line across') },
-    { label: 'Downwards', checked: st.direction === 'down', testId: 'story-down', note: 'names left and right', run: () => changeStory((x) => withDirection(x, true), 'Story line downwards') },
-    { label: st.direction === 'down' ? 'Wrapped onto columns' : 'Wrapped onto rows', checked: st.wrap === true, testId: 'story-wrap', note: 'a long line goes on in the next, like text', run: () => changeStory((x) => withWrap(x, x.wrap !== true), st.wrap ? 'Story line in one long line' : 'Story line wrapped') },
-    // (D642) The shape of the look: names above and below; text beside each line; lasting events as bars.
-    { heading: 'Shape' },
-    ...([['lines', 'Lines', 'names above and below'], ['columns', 'Columns', 'text beside each line'], ['bars', 'Bars', 'lasting events as bars, names inside']] as const).map(([form, label, note]) => (
-      { label, note, checked: styleOf(st).layout.form === form, testId: `story-form-${form}`, run: () => changeStory((x) => withForm(x, form), `Story line shape: ${label.toLowerCase()}`) })),
-    'divider',
-    // (D649) Fit fits the lines too only while names stay readable; this, however small: every line in view.
-    { label: 'Fit all, smaller', testId: 'story-fit-all', note: 'every line in view; zoom in to read', run: () => storyFit(true) },
-    { label: 'Fold long events', testId: 'story-fold', run: () => storyFoldAll(true) },
-    { label: 'Open all', disabled: !st.folded.length, testId: 'story-open', run: () => storyFoldAll(false) },
-  ];
-}
+export const Timeline = ({ head }: { head?: ReactNode }) => <div className="timeline"><StoryTime head={head} /></div>;
 
 /** Speeds history can be played at, in years a second, with how they are written. */
 export const HISTORY_SPEEDS: Array<{ yps: number; label: string }> = [
@@ -263,8 +158,8 @@ export function HistoryPlayControls({ folded }: { folded?: boolean } = {}) {
 export function stepChange(dir: 1 | -1) {
   const e = store.engine, w = store.world;
   if (!e || !w) return;
-  // (D521, timeline-44) On the Timeline page: from event to event (their starts), not through every change.
-  const times = store.pageNow() === 'timeline'
+  // (D521, timeline-44) On the Timeline page and beside a chart: from event to event (their starts), not through every change.
+  const times = store.atEvents()
     ? [...new Set(w.all('event').filter((x) => !isBaseEvent(x.id) && listedHere(x) && cmd.eventShown(w, x.id, eventFilterSet())).map((x) => `${x.start_day}:${x.start_ms}`))].map((k) => { const [d, m] = k.split(':').map(Number); return fromStore(d, m); }).sort(compare)
     // (D539, history-92) With one country chosen in History: its own changes.
     : (() => { const c = store.pageNow() === 'history' ? chosenCountry() : null, own = c ? countryChangeTimes(w, c) : []; return own.length ? own : store.changeTimes(); })();

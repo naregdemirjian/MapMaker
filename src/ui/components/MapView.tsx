@@ -964,7 +964,7 @@ function TheMap() {
     // (D575, timeline-34) On the Timeline's small map: the places the chosen events change outlined, those of the event
     // under the pointer lit. (D580, feedback-19, -22) Land outlined for a moment: left alone because locked, or the
     // land of a History Health problem pointed at.
-    if (!presentation && s.engine && s.pageNow() === 'timeline') {
+    if (!presentation && s.engine && s.atEvents()) {
       const chosenEv = s.chosen('event');
       if (chosenEv.length) drawOutline(ctx, v, outlineOf(w, s.spaceId, eventFaces(w, s.engine, chosenEv, s.spaceId)), '#ffd166');
       if (s.timelineHover && !chosenEv.includes(s.timelineHover)) drawOutline(ctx, v, outlineOf(w, s.spaceId, eventFaces(w, s.engine, [s.timelineHover], s.spaceId)), 'rgba(255, 255, 255, 0.95)', true);

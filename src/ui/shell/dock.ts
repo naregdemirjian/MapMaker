@@ -44,19 +44,6 @@ export function panelsOf(l: DockLayout): PanelId[] {
   return out;
 }
 
-/**
- * (timeline-93) Whether a group of a column can fold down to its tabs: any but the map's, and on the Timeline page the
- * small map's too (the timeline is the work there; one click on its tab, or Window › Small map, brings it back).
- */
-/**
- * (D607) A tab put just after another in the group holding it, where the layout lacks it (a panel added in an update,
- * shown where it belongs); a layout without `after`, or with the tab already, is left as it is.
- */
-export function withTabAfter(l: DockLayout, after: PanelId, tab: PanelId): DockLayout {
-  if (holderOf(l, tab) || !holderOf(l, after)) return l;
-  const put = <T extends { panels: PanelId[] }>(x: T): T => (x.panels.includes(after) ? { ...x, panels: [...x.panels.slice(0, x.panels.indexOf(after) + 1), tab, ...x.panels.slice(x.panels.indexOf(after) + 1)] } : x);
-  return { root: mapNode(l.root, (n) => (n.kind === 'stack' ? put(n) : n)), floats: l.floats.map(put) };
-}
 /** (D674) A layout with those of `tabs` it lacks put after the last of them there is, in the group that has most of `among`; one without such a group is left as it is. */
 export function withTabs(l: DockLayout, tabs: PanelId[], among: PanelId[]): DockLayout {
   const missing = tabs.filter((t) => !holderOf(l, t));
@@ -74,7 +61,11 @@ export function withTabFirst(l: DockLayout, beside: PanelId, tab: PanelId): Dock
   const put = <T extends { panels: PanelId[] }>(x: T): T => (x.panels.includes(beside) ? { ...x, panels: [tab, ...x.panels] } : x);
   return { root: mapNode(l.root, (n) => (n.kind === 'stack' ? put(n) : n)), floats: l.floats.map(put) };
 }
-export const canFoldGroup = (panels: PanelId[], page: string): boolean => !panels.includes(VIEWER) || page === 'timeline';
+/**
+ * (timeline-93) Whether a group of a column can fold down to its tabs: any but the map's, and on the pages of the events
+ * the small map's too (they are the work there; one click on its tab, or Window › Small map, brings it back).
+ */
+export const canFoldGroup = (panels: PanelId[], page: string): boolean => !panels.includes(VIEWER) || page === 'timeline' || page === 'charts';
 
 /** The groups not folded away (D501): those of a folded column are out of sight. */
 function* openStacks(n: DockNode): Generator<DockStack> {
@@ -141,7 +132,7 @@ function mapNode(n: DockNode, fn: (n: DockNode) => DockNode): DockNode {
 /**
  * A tree put in order: empty groups taken away, a split of one child replaced by that child (taking the split's
  * size), a split inside one of the same direction opened into it, and at least one flexible child in every split
- * (the one holding the viewer, else the timeline's, else the last). Null when nothing is left.
+ * (the one holding the viewer, else the timeline's or the chart's, else the last). Null when nothing is left.
  */
 export function normalize(n: DockNode): DockNode | null {
   if (n.kind === 'stack') {
@@ -158,7 +149,7 @@ export function normalize(n: DockNode): DockNode | null {
   if (!kids.length) return null;
   if (kids.length === 1) return { ...kids[0], size: n.size, ...(n.folded ? { folded: true } : {}) };
   if (!kids.some((k) => k.size <= 0)) {
-    const main = [VIEWER, 'timeline'].map((id) => kids.findIndex((k) => contains(k, id))).find((at) => at >= 0) ?? -1;
+    const main = [VIEWER, 'timeline', 'story-line'].map((id) => kids.findIndex((k) => contains(k, id))).find((at) => at >= 0) ?? -1;
     const i = main >= 0 ? main : kids.length - 1;
     kids[i] = { ...kids[i], size: 0 };
   }

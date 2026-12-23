@@ -370,7 +370,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
    * list open at once, each in a group of its own down the left, where the one column of all the lists was.
    */
   allLists() {
-    for (const page of ['map', 'history', 'timeline', 'looks'] as Page[]) store.setDock({ root: withAllLists((page === 'history' ? historyD674() : defaultDock(page)).root), floats: [] }, page);
+    for (const page of ['map', 'history', 'timeline', 'looks', 'charts'] as Page[]) store.setDock({ root: withAllLists((page === 'history' ? historyD674() : defaultDock(page)).root), floats: [] }, page);
   },
   bench: { flat: { ...flatCmd, ...flatGround, ...flatThings, painter: () => store.renderer.flatPainter }, links: { linkMap, linkMapToNew, placeMap, placeOf }, takeThumbnail, commands, gregorian, lonLatToVec, runExport, renderFrame, terrainFor, detailForFrame, poster: { PAPERS, posterPlan, makePoster, drawPosterPreview, piecesOf }, svgFrame, newTextBox, PASS_DEFS, defaultShot, cameraAt, timeAt, borderPlay: playTransitions, borderMoves: { set: setBorderMoves, old: oldWorkOf, switchOver: switchMapOver, filmNow, movingFilm }, transitionOptions, EXPORT_QUALITY, decodeCountries, COUNTRY_GROUP_COLORS, MapRenderer, makeView, Engine, labelStats, chooseScale, heightAt, sculpted, activeSources, compare, planet: planetBench, relief: { quick: setReliefQuick, kept: keptRelief, keysKept: reliefKeysKept, lastDetail: lastReliefDetail, lastCloseUp } },
   /** A view of the map for a camera and size (for off-screen comparisons in tests). */

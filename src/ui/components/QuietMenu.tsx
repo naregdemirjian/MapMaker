@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom';
 import { useStore, store } from '../store.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
 import { listedHere } from '../events-here.ts';
-import { drawsOn, type Page } from '../shell/studios.ts';
+import { drawsOn, ofEvents, type Page } from '../shell/studios.ts';
 import { Icon } from './Icon.tsx';
 
 /** How a map's own controls are shown on the page in hand. */
@@ -30,7 +30,7 @@ export interface MapCalm {
  */
 export function mapCalm(page: Page, space: boolean, ownScreen = false): MapCalm {
   if (ownScreen) return { quiet: false, remakes: true, adds: true, lookOnly: false };
-  const timeline = page === 'timeline';
+  const timeline = ofEvents(page);
   return { quiet: timeline || (space && page !== 'map'), remakes: page === 'map', adds: drawsOn(page), lookOnly: timeline };
 }
 
@@ -81,7 +81,7 @@ export function QuietMenu({ children, title = 'This map’s own choices: how it 
 /** The map's views (Map, Terrain, Globe…) as the View button offers them, for a quiet map's ☰. Nothing of the map changes. */
 export function QuietViews() {
   const s = useStore();
-  const views = s.viewsNow().filter((v) => v.id !== 'globe' || s.pageNow() !== 'timeline');
+  const views = s.viewsNow().filter((v) => v.id !== 'globe' || !s.atEvents());
   if (views.length < 2) return null;
   return (
     <div className="seg quiet-views" role="group" aria-label="How the map is seen">
@@ -96,7 +96,7 @@ export function QuietViews() {
  */
 export function PreviewChoices() {
   const s = useStore();
-  if (s.pageNow() !== 'timeline' || s.mode !== 'world') return null;
+  if (!s.atEvents()) return null;
   return (
     <div className="quiet-preview">
       <label className="check" title="When an event is chosen, the small map moves to the land and places it changes"><input type="checkbox" checked={s.previewFollow} onChange={(e) => s.set({ previewFollow: e.target.checked })} data-testid="preview-follow" /> Follow the chosen event</label>

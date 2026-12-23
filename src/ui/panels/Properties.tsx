@@ -7,6 +7,7 @@ import { MapLinkGroup, ThingMaps } from '../components/Links.tsx';
 import { useState, useEffect, useRef } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
 import { FlatMapProperties, FlatThingProperties, FlatManyPanel } from '../components/FlatBuild.tsx';
+import { ofEvents } from '../shell/studios.ts';
 import { useStore, store, type DialogName, type MenuItem, type AppStore } from '../store.ts';
 import { storyNow } from '../story-state.ts';
 import { entityMenu, eventMenu, featureMenu, deleteChanges, deleteEntitiesAsked, deleteEventsAsked } from '../components/ContextMenu.tsx';
@@ -318,8 +319,8 @@ export function Inspector() {
   );
 }
 
-/** (D519, storyline-18) A thing placed on the story line is what is chosen (the story line seen, nothing else chosen). */
-const storyItemHere = (s: AppStore) => s.pageNow() === 'timeline' && s.timelineView === 'story' && !!s.storyItem && !s.storyItem.startsWith('line:') && !!s.world && storyNow(s.world).items.some((i) => i.id === s.storyItem);
+/** (D519, storyline-18) A thing placed on the chart is what is chosen (a chart seen, nothing else chosen). */
+const storyItemHere = (s: AppStore) => s.pageNow() === 'charts' && !!s.storyItem && !s.storyItem.startsWith('line:') && !!s.world && storyNow(s.world).items.some((i) => i.id === s.storyItem);
 function StoryItemPanel() {
   const s = useStore();
   const it = storyNow(s.world!).items.find((i) => i.id === s.storyItem);
@@ -329,7 +330,7 @@ function StoryItemPanel() {
   return (
     <div className="panel" data-testid="story-item-panel">
       <h2>{kind}{words ? `: ${words.split('\n')[0].slice(0, 60)}` : ''}</h2>
-      <p className="muted">On the story line. Its settings are in Story line design.</p>
+      <p className="muted">On the chart. Its settings are in Chart design.</p>
       <button className="small" onClick={() => { store.set({ storyTab: 'chosen' }); store.openPanel('story-design'); }} data-testid="story-item-settings">Its settings…</button>
     </div>
   );
@@ -437,9 +438,9 @@ function MapPanel() {
   const kindLine = isSpaceMap(sp) ? spaceWords(sp) : source === 'earth' && sp.kind !== 'plane' ? 'The Earth (a globe)' : mapKindLine(sp);
   const show = <InlineSettings id="map:show" title="What the map shows" dialog="show"><ShowDialog /></InlineSettings>;
   const calendar = <InlineSettings id="map:calendar" title={isGeologicalMap(sp) ? 'Dates: millions of years ago' : `Calendar: ${calendarNow().name}`} dialog="calendar" open={() => s.panelOrDialog('calendar', 'calendar')}><CalendarDialog /></InlineSettings>;
-  // (D547, history-17) On History and the Timeline, nothing chosen: the map's name, what a click shows here, the guide
+  // (D547, history-17) On History, the Timeline and beside a chart, nothing chosen: the map's name, what a click shows here, the guide
   // and the way to Map Studio (History) or the story in a few numbers (Timeline); the rest folded under "About this map".
-  const brief = page === 'history' || page === 'timeline';
+  const events = ofEvents(page), brief = page === 'history' || events;
   const guide = basemapSourceOf(sp) === 'natural-earth' && (
     <label className="check" title="Today's country borders as a drawing aid. Never exported. Also in View › Guides.">
       <input type="checkbox" data-testid="reference-borders-toggle" checked={s.referenceBorders} onChange={(e) => s.set({ referenceBorders: e.target.checked })} /> Present-day borders (guide)
@@ -461,7 +462,7 @@ function MapPanel() {
       {/* (D451) A solar system of the user's own: what it holds. */}
       <OwnBodiesGroup />
       {/* (D548, views-16) Links are not shown on the Timeline page; in Map Studio further down. */}
-      {!studio && page !== 'timeline' && <MapLinkGroup />}
+      {!studio && !events && <MapLinkGroup />}
       {/* The map's settings in place (D209), folded until opened; each also opens in its own window from its title and the menus.
           (D547, dialogs-24) The speed of the working view is in Edit › Settings only. */}
       {flatOf(sp) ? (
@@ -475,7 +476,7 @@ function MapPanel() {
         {studio && basemapSourceOf(sp) === 'natural-earth' && <InlineSettings id="map:sea" title="Sea level over time" dialog="sea-level"><SeaLevelDialog /></InlineSettings>}
         {studio && !isSpaceMap(sp) && calendar}
         {/* (D520, properties-21) Not on the Timeline page: its Statistics tab beside Groups shows the same. */}
-        {!studio && !isSpaceMap(sp) && sp.kind !== 'plane' && page !== 'timeline' && <InlineSettings id="map:statistics" title="Statistics" dialog="statistics"><StatisticsDialog /></InlineSettings>}
+        {!studio && !isSpaceMap(sp) && sp.kind !== 'plane' && !events && <InlineSettings id="map:statistics" title="Statistics" dialog="statistics"><StatisticsDialog /></InlineSettings>}
       </>}
       {/* (D441) What this map is on another map, and the maps of its own places. */}
       {studio && <MapLinkGroup />}
@@ -487,19 +488,19 @@ function MapPanel() {
       <h3 className="name-top"><NameInPlace value={sp.name} focusKey={focusKey} onRename={(n) => s.execute((wd) => renameMap(wd, sp.id, n))} testId="map-name" title="The map's name: click to change it" /><StatusButton kind="map" id={sp.id} /></h3>
       {brief ? <>
         {/* (shell-4) On the Timeline page, nothing chosen: one quiet line, the story's numbers and + New event only. */}
-        <p className="muted" data-testid="map-panel-hint">{page === 'timeline' ? 'Choose an event to see it here.' : 'Click a country, a city or an event to see it here.'}</p>
+        <p className="muted" data-testid="map-panel-hint">{events ? 'Choose an event to see it here.' : 'Click a country, a city or an event to see it here.'}</p>
         {page === 'history' && <div className="map-brief">
           {guide}
           <button className="link pad-link" onClick={() => s.jumpTo('map')} data-testid="map-setup-in-studio" title="Its geography, terrain and lakes, sea level, calendar and data: in Map Studio">Set up this map in Map Studio <Icon name="open" size={12} /></button>
         </div>}
         {/* (D9008, border moves) How the borders of this map move: every switch of it in one place. */}
         {page === 'history' && <BorderMovesGroup />}
-        {page === 'timeline' && <StorySummary />}
+        {events && <StorySummary />}
         {/* (D550, properties-58) A new event in view on the Timeline page, at the date viewed. */}
-        {page === 'timeline' && <button className="small" onClick={() => s.set({ dialog: 'new-event' })} data-testid="map-new-event" title="A new event starting on the date viewed (Ctrl+E)">+ New event on {momentText(s.time)}…</button>}
-        {page !== 'timeline' && <PropGroup id="map:about" title="About this map" folded>{about}</PropGroup>}
+        {events && <button className="small" onClick={() => s.set({ dialog: 'new-event' })} data-testid="map-new-event" title="A new event starting on the date viewed (Ctrl+E)">+ New event on {momentText(s.time)}…</button>}
+        {!events && <PropGroup id="map:about" title="About this map" folded>{about}</PropGroup>}
       </> : about}
-      {!(brief && page === 'timeline') && <><ItsDiary kind="map" id={sp.id} /><StartGroup /></>}
+      {!events && <><ItsDiary kind="map" id={sp.id} /><StartGroup /></>}
       {studio && <button className="link faint-credits" onClick={() => s.set({ dialog: 'data-sources' })} data-testid="data-sources" title="Where the map's data comes from (also Help › Data sources and credits…)">Credits</button>}
     </div>
   );
@@ -637,7 +638,7 @@ export function QuickStart({ folds = false }: { folds?: boolean }) {
       <h3>Getting started</h3>
       {/* (D547, history-60, properties-24) Fitted to the page: the Timeline has no brush, so its steps are events; on
           other pages than History the brush is a link that opens History with it in hand. */}
-      {store.pageNow() === 'timeline' ? <ol className="steps">
+      {ofEvents(store.pageNow()) ? <ol className="steps">
         <li>Double-click empty time on the timeline for an <b>event</b>, or right-click it.</li>
         <li>Give it a name, a type and its dates in this panel.</li>
         <li>Draw its changes in History: <b>Draw in History <Icon name="open" size={12} /></b> in its Properties.</li>
@@ -707,7 +708,7 @@ function typesHere(w: World, spaceId: string, now: string) {
 const NEAREST = 5;
 
 function EntityPanel({ id }: { id: string }) {
-  const s = useStore(), w = s.world!, e = w.get('entity', id), onTimeline = s.pageNow() === 'timeline', history = s.pageNow() === 'history', land = useLand();
+  const s = useStore(), w = s.world!, e = w.get('entity', id), onTimeline = ofEvents(s.pageNow()), history = s.pageNow() === 'history', land = useLand();
   const [notes, setNotes] = useState(e?.notes ?? '');
   const [allChanges, setAllChanges] = useState(false);
   useEffect(() => { setNotes(e?.notes ?? ''); }, [id, e?.notes]);
@@ -893,7 +894,7 @@ function EventPanel({ id }: { id: string }) {
   const owners = ownersFor(w, id, w.all('entity').filter((x) => x.type_id === 'polity' || x.type_id === 'faction'));
   // (D518, journeys-11) While it is recorded into, its changes come just under its name and dates.
   const recording = !base && s.recordEventId === id;
-  const presentFolded = s.pageNow() === 'history' || s.pageNow() === 'timeline';
+  const events = ofEvents(s.pageNow()), presentFolded = s.pageNow() === 'history' || events;
   const makeShot = <button onClick={() => s.shotOfEvent(id)} title="A shot of its time, of the map as you see it, in Presentation" data-testid="make-shot">Make a shot <Icon name="open" size={12} /></button>;
   // (D547, properties-45) Recording starts with the clock inside the event: at its start if the clock is outside it.
   const inside = compare(s.time, start) >= 0 && compare(s.time, end ?? start) <= 0;
@@ -902,7 +903,7 @@ function EventPanel({ id }: { id: string }) {
   // (D518, timeline-87) On the Timeline page its map work is folded, one click away; open while it has none, so
   // + Renaming and + Annexation are in view (D592); the first made there does not fold it under the hand (D685).
   const changesGroup = (
-      <PropGroup id={s.pageNow() === 'timeline' ? 'event:changes-tl' : 'event:changes'} title="Changes" folded={s.pageNow() === 'timeline' && opened.current.changes > 0}>
+      <PropGroup id={events ? 'event:changes-tl' : 'event:changes'} title="Changes" folded={events && opened.current.changes > 0}>
       {/* Each change chosen here (D210) shows in Properties with its animation, length, starting points and border shifts. */}
       {effects.map((f) => {
         const span = base ? null : changeSpanText(f, e), style = parseJSON<TransitionSpec | null>(f.transition, null)?.style;
@@ -1007,7 +1008,7 @@ function EventPanel({ id }: { id: string }) {
               : <button className="primary" onClick={() => s.drawInHistory(id)} title="Opens History, recording into this event" data-testid="draw-in-history">Draw in History <Icon name="open" size={12} /></button>}
           {!presentFolded && makeShot}
           {/* (D524, timeline-123) On the Timeline page a click on the bar goes to its start already. */}
-          {s.pageNow() !== 'timeline' && <button onClick={() => s.setTime(start)}>Go to start</button>}
+          {!events && <button onClick={() => s.setTime(start)}>Go to start</button>}
           {end && <button onClick={() => s.setTime(end)}>Go to end</button>}
         </div>}
         {/* (D518, journeys-7) Another event is being recorded into: said, so strokes are not thought to go into this one. */}
@@ -1045,7 +1046,7 @@ function EventPanel({ id }: { id: string }) {
           );
         })()}
         {/* (D518, timeline-28) On the Timeline page, Looks is a tab away: the event's one look setting is here. */}
-        {s.pageNow() === 'timeline' && <label title="How its changes look when they animate, here and in every shot: as the shot's look, or a look of their own">Look of its changes
+        {events && <label title="How its changes look when they animate, here and in every shot: as the shot's look, or a look of their own">Look of its changes
           <ChangeLookSelect event={id} none="As the shot's look" testId="event-look-here" />
         </label>}
         {/* (D678) The shots that show its time. */}

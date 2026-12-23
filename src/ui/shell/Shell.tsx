@@ -5,7 +5,7 @@ import { MessagesButton } from '../components/Messages.tsx';
 import { JobsPlace } from '../components/Jobs.tsx';
 import { Help } from '../components/Help.tsx';
 import { useHelp } from '../help.ts';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStore } from '../store.ts';
 import { useEscapeCloses, keyWords } from '../keys.ts';
 import { STUDIOS, PAGES, studioOf, hasTools, presents } from './studios.ts';
@@ -135,8 +135,8 @@ function ViewButton() {
   const seen = () => { try { localStorage.setItem(FOOTER_KEY, String(openedTimes() + 1)); } catch { /* storage may be unavailable */ } };
   // (D551, views-45) Opened: the keyboard is in it, on the view that is on.
   useEffect(() => { if (open) (menu.current?.querySelector<HTMLElement>('.view-choice.on') ?? menu.current?.querySelector<HTMLElement>('.view-choice:not(:disabled)'))?.focus(); }, [open]);
-  // (D518, space-3) On the Timeline page the button steered only the small map: its ☰ offers the views there.
-  if (!views.length || (s.mode === 'world' && s.pageNow() === 'timeline')) return null;
+  // (D518, space-3) On the Timeline page, and beside a chart, the button steered only the small map: its ☰ offers the views there.
+  if (!views.length || s.atEvents()) return null;
   const presenting = s.mode === 'present';
   // (D498, flatcity-5) A flat or city map's ticks, under Map: the close-up, the heights and the tilt. A mark on the
   // button while Heights or Tilted is on (the close-up is on from the start: it is named in the hover, not counted).
@@ -240,7 +240,7 @@ export function StatusBar() {
   const problems = s.problemCount();
   const page = s.pageNow();
   const found = TOOLS.find((t) => t.id === s.tool), tool = found && toolSaid(found, solarMap(s.world, s.spaceId));
-  const globeHere = s.globeShown() && page !== 'timeline';
+  const globeHere = s.globeShown(), room = PAGES.find((p) => p.id === page)!.name;
   const solarGlobe = globeHere && globeScope(s.world?.get('map_space', s.spaceId)) === 'solar';
   // (D500, shell-42) With help texts off the line names the page or the tool in hand only; its hint waits behind a ?.
   const seen = useToolSeen(s.tool);
@@ -252,9 +252,9 @@ export function StatusBar() {
           // solar system its own views.
           : globeHere ? <><b>Globe view</b> · {solarGlobe ? 'A planet of this solar system as a globe in space. Drag to turn it, right-drag to look around, scroll to come closer; Space runs its clock. To see the whole system again, choose View › Orbits or Side by side.' : 'This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Plain map or Terrain (or take a tool in hand).'}</>
           // (words-8, D685) The Timeline's events: the best tips; the rest on hover.
-          : page === 'timeline' && s.timelineView !== 'story' && s.timelineAs === 'list' ? <><b>Timeline</b> as a list · <span title={keyWords('A line written without a date has none yet: Ctrl+Enter gives it one. Alt+Up and Alt+Down move the chosen; Shift+Tab takes it out of the one it is in. The arrow keys go from line to line, open and fold. Ctrl+click adds one to the choice, Shift+click takes the run, Ctrl+A all. A click on a column’s name sorts by it.')}>Enter: a new line under the one chosen. Tab: part of the one above. Double-click a cell to change it there. F2: its name.</span></>
-          : page === 'timeline' && s.timelineView !== 'story' ? <><b>Timeline</b> · <span title={keyWords('Drag an event to move it, its ends to retime it, onto another row to put it in that chapter; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all, Esc goes back a step.')}>Double-click an empty place for a new event there. Scroll to come closer: more names, then cards. Esc: back a step.</span></>
-          : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' && s.timelineView === 'story' ? keyWords(storyHint(s.storyTool)) : page === 'timeline' ? <span title={keyWords('Double-click empty time for a new event; drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.')}>{keyWords(' Double-click empty time for an event; drag one to move it, its ends to retime it; F zooms to it, Home shows all.')}</span> : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
+          : page === 'timeline' && s.timelineAs === 'list' ? <><b>Timeline</b> as a list · <span title={keyWords('A line written without a date has none yet: Ctrl+Enter gives it one. Alt+Up and Alt+Down move the chosen; Shift+Tab takes it out of the one it is in. The arrow keys go from line to line, open and fold. Ctrl+click adds one to the choice, Shift+click takes the run, Ctrl+A all. A click on a column’s name sorts by it.')}>Enter: a new line under the one chosen. Tab: part of the one above. Double-click a cell to change it there. F2: its name.</span></>
+          : page === 'charts' ? <><b>Charts</b> · {chartHint(s.storyTool)}</>
+          : page === 'timeline' ? <><b>Timeline</b> · <span title={keyWords('Drag an event to move it, its ends to retime it, onto another row to put it in that chapter; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all, Esc goes back a step.')}>Double-click an empty place for a new event there. Scroll to come closer: more names, then cards. Esc: back a step.</span></>
           // (input-20) Every drawing tool's help says how to move the map with the tool in hand (not Shift+drag, which
           // draws); on a Mac the hints write the Command sign for Ctrl (input-32).
           // (flatcity-13) A building tool of a flat map: its own name and how-to.
@@ -263,7 +263,7 @@ export function StatusBar() {
           // (the Select tool's hint is all keys; the whole hint of any tool on hover there).
           : tool ? <><b>{tool.name} ({tool.key})</b> · {tool.id === 'select' ? `${keyWords(selectHint(s.world, s.spaceId, page, s.viewNow() === 'row')).replace(/\.$/, '')} · \\: plan` : keyWords(toolKeys(tool.id))}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
   // (The framing hint stays: present-12.)
-  const named = s.home || presents(page) ? null : globeHere ? <b>Globe view</b> : !hasTools(page) ? <b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
+  const named = s.home || presents(page) ? null : globeHere ? <b>Globe view</b> : !hasTools(page) ? <b>{room}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
   // (start-44, D552) Before the first map: no hints about countries, and no History Health.
   const first = firstMapOnly(s);
   return (
@@ -286,10 +286,10 @@ export function StatusBar() {
   );
 }
 
-/** (D519, storyline-13) The story line's own moves, or the tip of its tool in hand. */
-function storyHint(tool: string): string {
-  if (tool === 'note') return ' Note: click on the story line where it goes, then type its words (Esc: put the tool down).';
-  if (tool === 'text') return ' Words: click on the story line where they go, then type them (Esc: put the tool down).';
-  if (tool === 'link') return ' Line: drag from an event, a picture or a note to another, or anywhere; Shift keeps the tool (Esc: put it down).';
-  return ' Story line: click an event to choose it, double-click a note or words to type in them; the wheel zooms, Shift+wheel or a right-drag moves along, Ctrl+wheel moves up and down; the arrows nudge the thing placed that is chosen; Delete takes it out.';
+/** (D519, storyline-13) What can be done on a chart (the best of it; the rest on hover), or the tip of its tool in hand. */
+function chartHint(tool: string): ReactNode {
+  if (tool === 'note') return 'Note: click on the chart where it goes, then type its words. Esc: put the tool down.';
+  if (tool === 'text') return 'Words: click on the chart where they go, then type them. Esc: put the tool down.';
+  if (tool === 'link') return 'Line: drag from an event, a picture or a note to another, or anywhere; Shift keeps the tool. Esc: put it down.';
+  return <span title={keyWords('Double-click a note or words to type in them. Shift+wheel or a right-drag moves along, Ctrl+wheel up and down. The arrows nudge the thing placed that is chosen; Delete takes it out.')}>Click an event to choose it, an empty place twice for a new one. The wheel zooms; a right-drag moves along.</span>;
 }

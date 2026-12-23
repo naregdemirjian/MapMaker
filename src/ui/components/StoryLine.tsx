@@ -319,7 +319,7 @@ export function StoryLine() {
     if (e.key === 'Escape' && drag.current?.kind === 'link') { e.preventDefault(); drag.current = null; setLinking(null); return; }
     if (e.key === 'Escape' && drag.current?.kind === 'stop') { e.preventDefault(); if (drag.current.moved) dropped.current = performance.now(); drag.current = null; setMoving(null); return; } if (e.key === 'Escape' && (store.storyTool !== 'select' || store.storyItem)) { e.preventDefault(); store.set({ storyTool: 'select', storyItem: null }); }
     // (D523, storyline-21) Esc lets go of a chosen event too, as it does a note.
-    else if (e.key === 'Escape' && store.timelineView === 'story' && store.pageNow() === 'timeline' && (store.selection?.kind === 'event' || store.multi) && !(document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLSelectElement)) { e.preventDefault(); store.set({ selection: null, multi: null }); } };
+    else if (e.key === 'Escape' && store.pageNow() === 'charts' && (store.selection?.kind === 'event' || store.multi) && !(document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLSelectElement)) { e.preventDefault(); store.set({ selection: null, multi: null }); } };
     window.addEventListener('keydown', esc);
     // (D519, storyline-15) The arrows nudge the thing placed that is chosen (Shift: ten times as far), not the date.
     const nudge = (e: KeyboardEvent) => {
@@ -328,21 +328,21 @@ export function StoryLine() {
       const t = e.target as HTMLElement | null;
       if (!d || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
       const id = store.storyItem, w = store.world;
-      if (!id || !w || store.selection || store.multi || store.timelineView !== 'story' || store.pageNow() !== 'timeline') return;
+      if (!id || !w || store.selection || store.multi || store.pageNow() !== 'charts') return;
       const it = placedNow.current.find((i) => i.id === id), l = laidNow.current;
       if (!it || it.kind === 'link' || it.locked || !l) return;
       e.preventDefault(); e.stopPropagation();
       const k = e.shiftKey ? 10 : 1;
       // (D568) Pinned: its distance from its event's stop changed. (storyline-16: every thing chosen, but those locked.)
       const all = chosenItems().map((x) => placedNow.current.find((i) => i.id === x)).filter((i): i is Exclude<StoryItem, { kind: 'link' }> => !!i && i.kind !== 'link' && !i.locked);
-      changeStory((st0) => all.reduce((acc, i) => setItem(i.id, moveTo(i, l.xOf(i.t) + d[0] * k, i.y + d[1] * k, anchorNow.current, itemScale(i, store.story.step), l.tOf) as Partial<StoryItem>)(acc), st0), 'Nudge on the story line');
+      changeStory((st0) => all.reduce((acc, i) => setItem(i.id, moveTo(i, l.xOf(i.t) + d[0] * k, i.y + d[1] * k, anchorNow.current, itemScale(i, store.story.step), l.tOf) as Partial<StoryItem>)(acc), st0), 'Nudge on the chart');
     };
     // (D519, storyline-17) Ctrl+C and Ctrl+V for notes, words and pictures, also from one story line to another.
     const copyPaste = (e: KeyboardEvent): boolean => {
       const k = e.key.toLowerCase(), t = e.target as HTMLElement | null;
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (k !== 'c' && k !== 'v') || t?.closest?.('input, textarea, select, [contenteditable="true"]')) return false;
       const w = store.world, l = laidNow.current, v = viewNow.current;
-      if (!w || !l || store.timelineView !== 'story' || store.pageNow() !== 'timeline') return false;
+      if (!w || !l || store.pageNow() !== 'charts') return false;
       if (k === 'c') {
         const it = !store.selection && !store.multi ? storyNow(w).items.find((i) => i.id === store.storyItem) : undefined;
         if (!it || it.kind === 'link') return false;
@@ -358,7 +358,7 @@ export function StoryLine() {
       const pin = same && storyClip.pin ? { pin: { ...storyClip.pin, dy: storyClip.pin.dy + 24 } } : { pin: undefined };
       const copy = { ...storyClip, id: newItem(storyClip.kind, { t: 0, y: 0 }).id, ...at, ...pin } as StoryItem;
       storyClip = copy;
-      changeStory((x) => ({ ...x, items: [...x.items, copy] }), 'Paste on the story line');
+      changeStory((x) => ({ ...x, items: [...x.items, copy] }), 'Paste on the chart');
       store.set({ storyItem: copy.id, selection: null, multi: null });
       return true;
     };
@@ -736,7 +736,7 @@ export function StoryLine() {
   const local = (e: { clientX: number; clientY: number }) => { const q = screenPt(e), p = sceneAt(q.x, q.y); return { x: p.x - ox, y: p.y - oy }; };
   /** (D636) The pointer as the view moves: along and across the view (turned, not unwrapped). */
   const flatLocal = (e: { clientX: number; clientY: number }) => { const q = screenPt(e); return down ? { x: q.y, y: q.x } : q; };
-  const toggleFold = (id: string) => changeStory((x) => ({ ...x, folded: x.folded.includes(id) ? x.folded.filter((y) => y !== id) : [...x.folded, id] }), settings.folded.includes(id) ? 'Open it on the story line' : 'Fold to one stop');
+  const toggleFold = (id: string) => changeStory((x) => ({ ...x, folded: x.folded.includes(id) ? x.folded.filter((y) => y !== id) : [...x.folded, id] }), settings.folded.includes(id) ? 'Open it on the chart' : 'Fold to one stop');
   /** Zoomed in until what lies between two dates fills most of the view. */
   function zoomInto(t0: number, t1: number) {
     const span = Math.max(6, laid.xOf(t1) - laid.xOf(t0));
@@ -782,18 +782,18 @@ export function StoryLine() {
     }, label);
     const fold = settings.folded.includes(id);
     const own: MenuItem[] = [
-      ...(holds || holders.length ? [{ label: fold ? 'Open it on the line' : 'Fold to one stop', run: () => (many ? changeStory((x) => ({ ...x, folded: fold ? x.folded.filter((y) => !holders.includes(y)) : [...new Set([...x.folded, ...holders])] }), fold ? 'Open on the story line' : 'Fold to one stop') : toggleFold(id)) }] : []),
-      { label: 'Its look on this story line…', run: () => { store.set({ selection: { kind: 'event', id }, multi: null, storyTab: 'chosen' }); store.openPanel('story-design'); } },
+      ...(holds || holders.length ? [{ label: fold ? 'Open it on the line' : 'Fold to one stop', run: () => (many ? changeStory((x) => ({ ...x, folded: fold ? x.folded.filter((y) => !holders.includes(y)) : [...new Set([...x.folded, ...holders])] }), fold ? 'Open on the chart' : 'Fold to one stop') : toggleFold(id)) }] : []),
+      { label: 'Its look on this chart…', run: () => { store.set({ selection: { kind: 'event', id }, multi: null, storyTab: 'chosen' }); store.openPanel('story-design'); } },
       { label: l.card === 'on' ? 'No card' : 'Show as a card', run: () => setLooks({ card: l.card === 'on' ? 'off' : 'on' }, many ? 'Change how events are shown' : 'Change how an event is shown') },
       // (D519, storyline-24) The line starts from it at once and follows the pointer; a click ends it.
       ...(many ? [] : [{ label: 'Draw a line from it', run: () => startLink({ event: id }, e) }]),
       // (D623) A section across all the lines that follows the event's dates, drawn instead of it.
       ...(many ? [] : [{ label: 'Make it a section', testId: 'sl-make-section', run: () => addSection({ name: '', event: id }, 'Make an event a section') }]),
-      ...(insideBox(id) && !l.apart ? [{ label: 'Not inside the longer event on this story line', run: () => setLooks({ apart: true }, 'Take out of a longer event on the story line') }] : []),
+      ...(insideBox(id) && !l.apart ? [{ label: 'Not inside the longer event on this chart', run: () => setLooks({ apart: true }, 'Take out of a longer event on the chart') }] : []),
       ...(l.apart ? [{ label: 'Inside longer events again', run: () => setLooks({ apart: undefined }, 'Inside longer events again') }] : []),
       // (D626, story line step 4) A group of their own, on a line of their own.
       { label: many ? `Pull out these ${ids.length} as a side story…` : 'Pull out as a side story…', testId: 'sl-pull-out', run: () => void pullOutSide(ids) },
-      { label: many ? 'Hide them on this story line' : 'Hide on this story line', run: () => setLooks({ hidden: true }, many ? 'Hide events on the story line' : 'Hide an event on the story line') },
+      { label: many ? 'Hide them on this chart' : 'Hide on this chart', run: () => setLooks({ hidden: true }, many ? 'Hide events on the chart' : 'Hide an event on the chart') },
       'divider',
     ];
     openMenu(e, [...own, ...eventMenu(world, ids)], ids.length > 1 ? `${ids.length} events` : world.get('event', id)?.name);
@@ -812,7 +812,7 @@ export function StoryLine() {
     store.endGesture(false, `Pull out "${name}" as a side story`);
     if (!g) return;
     if (store.eventFilter) store.set({ eventFilter: [...store.eventFilter, g] });
-    if (one) store.toast(`The story line now has a line for each chapter${settings.lines === 'takesPart' ? ' (not for each who takes part)' : settings.lines === 'countries' ? ' (not for each country)' : settings.lines === 'characters' ? ' (not for each character)' : ''} (Design: "A line for")`, 'info');
+    if (one) store.toast(`The chart now has a line for each chapter${settings.lines === 'takesPart' ? ' (not for each who takes part)' : settings.lines === 'countries' ? ' (not for each country)' : settings.lines === 'characters' ? ' (not for each character)' : ''} (Design: "A line for")`, 'info');
   }
   /** (D568, storyline-20) A thing placed pinned to an event where it lies now (null: unpinned, left where it is). */
   function pinItem(id: string, event: string | null) {
@@ -827,7 +827,7 @@ export function StoryLine() {
   // (D649) Not to where characters meet (no event).
   const nearestTo = (it: StoryItem) => { const b = it.kind === 'link' ? null : boxOf(it); return b ? nearestEvent(laid.stops.filter((x) => !isPlaceStop(x.id)), b) : null; };
   unpinNow.current = (id) => pinItem(id, null);
-  pinNow.current = (id) => { const it = placed.find((i) => i.id === id), ev = it ? nearestTo(it) : null; if (ev) pinItem(id, ev); else if (it) store.toast('No event on the story line to pin it to', 'info'); };
+  pinNow.current = (id) => { const it = placed.find((i) => i.id === id), ev = it ? nearestTo(it) : null; if (ev) pinItem(id, ev); else if (it) store.toast('No event on the chart to pin it to', 'info'); };
   /** (D623) A section's menu: renamed, seen whole, its settings, removed (an event's shown again). */
   function sectionMenu(e: React.MouseEvent, id: string) {
     e.preventDefault(); e.stopPropagation();
@@ -1126,8 +1126,8 @@ export function StoryLine() {
       if (!d.others.length) store.set({ selection: { kind: 'event', id: d.id }, multi: null });
       return;
     }
-    if (d?.kind === 'move') { if (d.moved) changeStory(movedAll(d, p), d.others?.length ? `Move ${d.others.length + 1} things on the story line` : 'Move on the story line'); return; }
-    if (d?.kind === 'resize' || d?.kind === 'bend') { const draft = store.storyDraft; if (draft) changeStory(() => draft, d.kind === 'resize' ? 'Resize on the story line' : 'Bend a line'); return; }
+    if (d?.kind === 'move') { if (d.moved) changeStory(movedAll(d, p), d.others?.length ? `Move ${d.others.length + 1} things on the chart` : 'Move on the chart'); return; }
+    if (d?.kind === 'resize' || d?.kind === 'bend') { const draft = store.storyDraft; if (draft) changeStory(() => draft, d.kind === 'resize' ? 'Resize on the chart' : 'Bend a line'); return; }
     if (d?.kind === 'end') {
       const to = targetAt(e.clientX, e.clientY, d.id) ?? pointAt(p);
       changeStory(setItem(d.id, (i) => (i.kind === 'link' ? { ...i, [d.which]: to } : i)), 'Move the end of a line');
@@ -1669,7 +1669,7 @@ export function StoryLine() {
   const scrollBar = (alongTime: boolean, total: number, at0: number, set: (p: { x: number; y: number }, d: number) => { x: number; y: number }) => {
     // (D649) Seen smaller: placed on the screen as drawn smaller.
     const vert = alongTime === down, view = alongTime ? vw : vh, k = view / total, len = Math.max(24, view * k * z), at = at0 * k * z;
-    const tip = alongTime ? 'The story line goes on along its time: drag (or Shift and the wheel) to see the rest' : 'The story line goes on beside: drag (or the wheel with Ctrl) to see the rest';
+    const tip = alongTime ? 'The chart goes on along its time: drag (or Shift and the wheel) to see the rest' : 'The chart goes on beside: drag (or the wheel with Ctrl) to see the rest';
     return <div className={`sl-scroll ${vert ? 'v' : 'h'}`} style={vert ? { top: at, height: len } : { left: at, width: len }} title={tip} data-testid={`sl-scroll-${vert ? 'v' : 'h'}`}
       onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); const c0 = vert ? e.clientY : e.clientX; const el = e.currentTarget; const mv = (ev: PointerEvent) => setPan((p) => set(p, ((vert ? ev.clientY : ev.clientX) - c0) / k / z)); const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); }} />;
   };
@@ -1781,7 +1781,7 @@ const placeAt = { current: null as null | { t: number; y: number } };
  * (D577, storyline-47, -48, -51) What is saved: the whole story line or only the part in view, a picture's width in
  * pixels (null: as it is drawn on screen), and in a drawing (SVG) the words as shapes, so that no font is needed.
  */
-export interface StoryExportAsk { kind: 'png' | 'svg'; names: boolean; part?: 'whole' | 'view'; width?: number | null; shapes?: boolean; /** (D627) Made for the page set in the story line's settings. */ page?: boolean }
+export interface StoryExportAsk { kind: 'png' | 'svg'; names: boolean; part?: 'whole' | 'view'; width?: number | null; shapes?: boolean; /** (D627) Made for the page set in the chart's settings. */ page?: boolean }
 export function storyExport(kind: 'png' | 'svg', names = false, more: Omit<StoryExportAsk, 'kind' | 'names'> = {}): void {
   window.dispatchEvent(new CustomEvent('mapmaker:story-export', { detail: { kind, names, ...more } }));
 }

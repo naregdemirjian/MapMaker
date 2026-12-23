@@ -84,7 +84,7 @@ export function lockItems(items: StoryItem[]): void {
 /** Things placed taken away, with the lines drawn to them. */
 export function removeItems(ids: string[]): void {
   const gone = new Set(ids);
-  changeStory((s) => ({ ...s, items: s.items.filter((i) => !gone.has(i.id) && !(i.kind === 'link' && ((('item' in i.from) && gone.has(i.from.item)) || (('item' in i.to) && gone.has(i.to.item))))) }), ids.length > 1 ? `Remove ${ids.length} things from the story line` : 'Remove from the story line');
+  changeStory((s) => ({ ...s, items: s.items.filter((i) => !gone.has(i.id) && !(i.kind === 'link' && ((('item' in i.from) && gone.has(i.from.item)) || (('item' in i.to) && gone.has(i.to.item))))) }), ids.length > 1 ? `Remove ${ids.length} things from the chart` : 'Remove from the chart');
   store.set({ storyItem: null, storyMany: [] });
 }
 

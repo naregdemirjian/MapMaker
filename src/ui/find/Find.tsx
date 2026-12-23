@@ -255,9 +255,9 @@ export function FindBox() {
       if (e.key === 'F3' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!stepRun(e.shiftKey ? -1 : 1)) openFind(); return; }
       if (!(e.ctrlKey || e.metaKey) || e.altKey || !/^[fk]$/i.test(e.key)) return;
       e.preventDefault();
-      // (D523, shell-50) On the Timeline page Ctrl+F goes to the timeline's own Find (Ctrl+K still here).
+      // (D523, shell-50) On the Timeline page and beside a chart Ctrl+F goes to their own Find (Ctrl+K still here).
       const own = e.key.toLowerCase() === 'f' ? document.querySelector<HTMLInputElement>('[data-testid="timeline-find"]') : null;
-      if (own && store.pageNow() === 'timeline') { own.focus(); own.select(); return; }
+      if (own && store.atEvents()) { own.focus(); own.select(); return; }
       openFind();
     };
     window.addEventListener('keydown', key);

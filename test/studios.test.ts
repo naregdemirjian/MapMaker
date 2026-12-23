@@ -2,7 +2,7 @@
 // kept of the layouts on this computer made valid again.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STUDIOS, PAGES, PANELS, ORGANISER, studioOf, presents, drawsOn, isPage, panelOn, defaultDock, homeDock, historyD674, cleanDocks, loadPage, type Page } from '../src/ui/shell/studios.ts';
+import { STUDIOS, PAGES, PANELS, ORGANISER, studioOf, presents, drawsOn, isPage, mainPanel, panelOn, defaultDock, homeDock, historyD674, cleanDocks, loadPage, type Page } from '../src/ui/shell/studios.ts';
 import type { DockLayout } from '../src/ui/shell/dock.ts';
 import { panelsOf, sameShape, stack, split, openPanel, removePanel, holderOf, VIEWER, type DockNode } from '../src/ui/shell/dock.ts';
 import { toolsFor, toolForKey, toolOnPage } from '../src/ui/tools.ts';
@@ -16,11 +16,11 @@ function sig(n: DockNode): string {
   return `(${n.children.map(sig).join(n.dir === 'row' ? ' | ' : ' / ')})${size}`;
 }
 
-test('five studios (the globe is a view, not a studio, D439); Presentation has two pages, the others one each', () => {
+test('five studios (the globe is a view, not a studio, D439); Presentation has three pages (D691), the others one each', () => {
   assert.deepEqual(STUDIOS.map((s) => s.name), ['Map Studio', 'History', 'Timeline', 'Looks', 'Presentation']);
-  assert.deepEqual(STUDIOS.map((s) => s.pages), [['map'], ['history'], ['timeline'], ['looks'], ['shots', 'export']]);
-  assert.deepEqual(PAGES.map((p) => [p.id, studioOf(p.id)]), [['map', 'map'], ['history', 'history'], ['timeline', 'timeline'], ['looks', 'looks'], ['shots', 'present'], ['export', 'present']]);
-  assert.deepEqual(PAGES.filter((p) => presents(p.id)).map((p) => p.id), ['shots', 'export']);
+  assert.deepEqual(STUDIOS.map((s) => s.pages), [['map'], ['history'], ['timeline'], ['looks'], ['shots', 'charts', 'export']]);
+  assert.deepEqual(PAGES.map((p) => [p.id, studioOf(p.id)]), [['map', 'map'], ['history', 'history'], ['timeline', 'timeline'], ['looks', 'looks'], ['shots', 'present'], ['charts', 'present'], ['export', 'present']]);
+  assert.deepEqual(PAGES.filter((p) => presents(p.id)).map((p) => p.id), ['shots', 'export'], 'the charts are of the world\'s events, not of a shot');
   assert.deepEqual(PAGES.filter((p) => drawsOn(p.id)).map((p) => p.id), ['map', 'history'], 'the tools to draw with: Map Studio and History');
   assert.ok(isPage('looks') && !isPage('world') && !isPage(null));
 });
@@ -46,10 +46,11 @@ test('each page opens with its own layout, holding only panels it can hold, the 
     // (D677) History: its timeline under the map, 30 % of the window's height (334 without a window).
     history: '([tools]@44 | [story,cast*,maps,shots,notes]@300 | ([viewer] / [timebar]@334) | [properties*,looks]@310)',
     // (D685) The small map stands in the timeline's own corner; the lists are folded; the page at the right comes with a choice.
-    timeline: '([story*,cast,maps,shots,notes]@300 | [timeline*,story-line] | [properties*,looks,story-design]@360)',
+    timeline: '([story*,cast,maps,shots,notes]@300 | [timeline] | [properties*,looks]@360)',
     looks: '([tools]@44 | [library*,story,cast,maps,shots,notes]@320 | [viewer] | [looks]@380)', // (D7001) the Looks panel alone at the right.
     // (D527) the shots list and Looks/Effects folded; the strip of clips needs less height; (D536) Looks over Effects.
     shots: '(([story,cast,maps,shots*,notes]@300 | [viewer] | ([shot] / [looks])@330) / [shot-timeline]@96)',
+    charts: '([story,cast,maps,shots*,notes]@300 | [story-line] | [story-design*,properties]@330)', // (D691) as the Shots page, the chart in its middle.
     export: '(([story,cast,maps,shots*,notes]@300 | [viewer] | [export]@380) / [shot-timeline]@96)',
   };
   for (const { id } of PAGES) {
@@ -57,14 +58,14 @@ test('each page opens with its own layout, holding only panels it can hold, the 
     assert.equal(sig(l.root), want[id], id);
     assert.deepEqual(l.floats, []);
     const panels = panelsOf(l);
-    assert.ok(panels.includes(id === 'timeline' ? 'timeline' : VIEWER), id);
+    assert.ok(panels.includes(mainPanel(id)), id);
     for (const p of panels) assert.ok(panelOn(p, id), `${p} in ${id}`);
     assert.equal(new Set(panels).size, panels.length, `${id}: each panel once`);
   }
 });
 
 test('History\'s time bar (D244, D530): History\'s and Map Studio\'s; the full Timeline opened there is a tab beside the time bar (D677)', () => {
-  assert.ok(panelOn('timebar', 'history') && panelOn('timebar', 'map') && !['timeline', 'looks', 'shots', 'export'].some((p) => panelOn('timebar', p as Page)));
+  assert.ok(panelOn('timebar', 'history') && panelOn('timebar', 'map') && !['timeline', 'looks', 'shots', 'charts', 'export'].some((p) => panelOn('timebar', p as Page)));
   assert.ok(panelOn('timeline', 'history'), 'the full timeline can still be opened in History');
   // Not in History's first layout: placed where homeDock puts it, not floating.
   const first = defaultDock('history');
@@ -117,20 +118,26 @@ test('the layouts kept, made valid page by page: nothing kept, the first layouts
   // The layout worked in, unreadable: the one saved stands in for it.
   const saved = { root: split('col', [stack([VIEWER]), stack(['timeline'], 200)]), floats: [] };
   const d = cleanDocks({ timeline: { live: { root: 42 }, saved }, organiser: 1 });
-  // ((D607, timeline-136) Kept from before the story line had a tab of its own: its tab beside Timeline, behind it.)
-  assert.equal(sig(d.timeline.live.root), '([viewer] / [timeline*,story-line]@200)');
-  assert.equal(sig(d.timeline.saved!.root), '([viewer] / [timeline*,story-line]@200)');
-  // (Where it is already, nothing is added; on another page too its tab comes beside an unfolded Timeline, whose switch it was.)
-  const mine = { root: split('row', [stack([VIEWER]), stack(['story-line', 'types'], 0, 'types'), stack(['timeline'])]), floats: [] };
-  assert.equal(sig(cleanDocks({ timeline: { live: mine, saved: null }, organiser: 1 }).timeline.live.root), '([viewer] | [story-line,types*] | [timeline])');
+  assert.equal(sig(d.timeline.live.root), '([viewer] / [timeline]@200)');
+  assert.equal(sig(d.timeline.saved!.root), '([viewer] / [timeline]@200)');
+  // (D691) The story line and its design, tabs there until they came to Presentation: they go, the rest stays as it was arranged; as it opened at first: the new first one.
+  const mine = { root: split('row', [stack([VIEWER]), stack(['story-line', 'types'], 0, 'types'), stack(['timeline', 'story-line']), stack(['looks', 'story-design'], 300, 'story-design')]), floats: [{ id: 'f1', panels: ['story-line'], active: 'story-line', x: 10, y: 10, w: 400, h: 300 }] };
+  const clean = cleanDocks({ timeline: { live: mine, saved: null }, organiser: 1 }).timeline.live;
+  assert.equal(sig(clean.root), '([viewer] | [types] | [timeline] | [looks]@300)');
+  assert.deepEqual(clean.floats, []);
+  const then = JSON.parse(JSON.stringify(defaultDock('timeline')).replace('"timeline"', '"timeline","story-line"').replace('"looks"', '"looks","story-design"')) as DockLayout;
+  assert.equal(sig(then.root), '([story*,cast,maps,shots,notes]@300 | [timeline*,story-line] | [properties*,looks,story-design]@360)');
+  assert.ok(sameShape(cleanDocks({ timeline: { live: then, saved: null }, organiser: 1 }).timeline.live, defaultDock('timeline')));
+  // (The chart's page cannot be without the chart.)
+  assert.ok(sameShape(cleanDocks({ charts: { live: { root: stack(['story-design']), floats: [] }, saved: null }, organiser: 1 }).charts.live, defaultDock('charts')));
   // ((D688) The Table and the Outline, kept from before the timeline had its list: their tabs go, the rest stays as it was arranged; as it opened at first: the new first one.)
-  const table = { root: split('row', [stack([VIEWER]), stack(['event-table', 'story-line', 'event-outline'], 0, 'event-table'), stack(['timeline'])]), floats: [{ id: 'f1', panels: ['event-outline'], active: 'event-outline', x: 10, y: 10, w: 400, h: 300 }] };
+  const table = { root: split('row', [stack([VIEWER]), stack(['event-table', 'types', 'event-outline'], 0, 'event-table'), stack(['timeline'])]), floats: [{ id: 'f1', panels: ['event-outline'], active: 'event-outline', x: 10, y: 10, w: 400, h: 300 }] };
   const left = cleanDocks({ timeline: { live: table, saved: null }, organiser: 1 }).timeline.live;
-  assert.equal(sig(left.root), '([viewer] | [story-line] | [timeline])');
+  assert.equal(sig(left.root), '([viewer] | [types] | [timeline])');
   assert.deepEqual(left.floats, []);
-  const first = defaultDock('timeline'), asItWas = JSON.parse(JSON.stringify(first).replace('"story-line"', '"story-line","event-table","event-outline"')) as typeof first;
+  const first = defaultDock('timeline'), asItWas = JSON.parse(JSON.stringify(first).replace('"timeline"', '"timeline","story-line","event-table","event-outline"')) as typeof first;
   assert.equal(sig(cleanDocks({ timeline: { live: asItWas, saved: null }, organiser: 1 }).timeline.live.root), sig(first.root));
-  assert.equal(sig(cleanDocks({ history: { live: { root: split('col', [stack([VIEWER]), stack(['timeline'])]), floats: [] }, saved: null }, organiser: 1 }).history.live.root), '([viewer] / [timeline*,story-line])');
+  assert.equal(sig(cleanDocks({ history: { live: { root: split('col', [stack([VIEWER]), stack(['timeline'])]), floats: [] }, saved: null }, organiser: 1 }).history.live.root), '([viewer] / [timeline])');
 });
 
 test('the layouts kept from before the five lists (D674): an untouched one becomes the new one; one arranged by hand gets them once, where its lists are', () => {
@@ -146,8 +153,8 @@ test('the layouts kept from before the five lists (D674): an untouched one becom
   for (const timeline of [false, true]) assert.ok(sameShape(cleanDocks({ history: { live: historyD674(timeline), saved: null }, organiser: 1 }).history.live, defaultDock('history')), `the Timeline open: ${timeline}`);
   // By hand: Events and Chapters are the Story list now; the others join them, what was in front stays there.
   const mine = split('row', [stack([VIEWER]), stack(['groups', 'types', 'events'], 0, 'types'), stack(['timeline', 'story-line'])]);
-  assert.equal(sig(cleanDocks({ timeline: dock(mine) }).timeline.live.root), '([viewer] | [story,cast,maps,shots,notes,types*] | [timeline*,story-line])');
-  assert.equal(sig(cleanDocks({ timeline: dock(split('row', [stack([VIEWER]), stack(['groups', 'types']), stack(['timeline'])])) }).timeline.live.root), '([viewer] | [story*,cast,maps,shots,notes,types] | [timeline*,story-line])', 'the one in front, under its new name');
+  assert.equal(sig(cleanDocks({ timeline: dock(mine) }).timeline.live.root), '([viewer] | [story,cast,maps,shots,notes,types*] | [timeline])');
+  assert.equal(sig(cleanDocks({ timeline: dock(split('row', [stack([VIEWER]), stack(['groups', 'types']), stack(['timeline'])])) }).timeline.live.root), '([viewer] | [story*,cast,maps,shots,notes,types] | [timeline])', 'the one in front, under its new name');
   // (D685) The Timeline page without its timeline (from before it could not be closed there): as it opens at first.
   assert.ok(sameShape(cleanDocks({ timeline: dock(split('row', [stack([VIEWER]), stack(['groups', 'types'])])) }).timeline.live, defaultDock('timeline')));
   // (D685) The map's own panel closed by hand on that page: it stays closed; in the first layout it needs no place of its own.

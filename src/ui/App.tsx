@@ -17,7 +17,7 @@ import { StudioBar, StatusBar } from './shell/Shell.tsx';
 import { PlanLine, PlanPortal } from './plan/PlanNotes.tsx';
 import './plan/plan-keys.ts';
 import { DockArea } from './shell/Dock.tsx';
-import { hasTools } from './shell/studios.ts';
+import { hasTools, ofEvents } from './shell/studios.ts';
 import { arrowStep, stepDate } from '../core-time/steps.ts';
 import { add, fromApproxYear, toApproxYear, instant, MS_PER_DAY } from '../core-time/index.ts';
 import { calendarNow } from './calendar-now.ts';
@@ -108,9 +108,9 @@ const GLOBE_KEYS = new Set(['w', 'a', 's', 'd', 'r', 'f', 'arrowup', 'arrowdown'
 /** Ctrl+A (input-14): everything of the page chosen: the Timeline's events, a flat map's things, a map's countries. */
 function chooseAll(): void {
   const page = store.pageNow();
-  if (page === 'timeline') {
-    // (D689) Only what is shown: with a chapter gone into, or one hidden, Delete must not reach what is out of sight.
-    const shown = eventFilterSet(), all = allHere().filter((e) => eventShown(store.world!, e.id, shown)), first = all.filter(hasDate).at(-1) ?? all.at(-1);
+  if (ofEvents(page)) {
+    // (D689) Only what is shown: with a chapter gone into, or one hidden, Delete must not reach what is out of sight. (A chart has none without a date.)
+    const shown = eventFilterSet(), all = allHere().filter((e) => (page === 'timeline' || hasDate(e)) && eventShown(store.world!, e.id, shown)), first = all.filter(hasDate).at(-1) ?? all.at(-1);
     if (first) store.set({ multi: { kind: 'event', ids: all.map((e) => e.id) }, selection: { kind: 'event', id: first.id }, storyItem: null });
     return;
   }
@@ -233,7 +233,7 @@ export function App() {
         if (store.pageNow() === 'looks' && store.selection && (store.also || (store.multi && store.multi.ids.length > 1))) { store.set({ multi: null }); return; }
         if (store.selection || store.multi) { store.set({ selection: null, multi: null }); return; }
         // (D685) On the Timeline page: the years back to all of the chapter, then out of the chapter.
-        if (store.pageNow() === 'timeline' && store.timelineView === 'tracks') { stepOut(); return; }
+        if (store.pageNow() === 'timeline') { stepOut(); return; }
         if (store.mode === 'world' && hasTools(store.pageNow()) && store.tool !== 'select') store.set({ tool: 'select' });
       },
       // (A window's Ctrl+Z takes back only what was done since it opened, never something on the map behind it.)
@@ -282,10 +282,10 @@ export function App() {
         // A plain letter takes its tool in hand (while nothing is being drawn or asked, in a page that draws on the map).
         const page = store.pageNow();
         // (D548, shell-32) 1, 2, 3…: the map's views in the View button's order; ` the next one. (Not on the Timeline
-        // page, whose small map has its views in its ☰.)
+        // page or beside a chart, whose small map has its views in its ☰.)
         // (words-11, -12) With a tool that gives land in hand on History, 1–9 and 0 choose who gets it, I the country under the pointer.
         if (!store.globeShown() && giveKey(e, page)) { e.preventDefault(); return; }
-        if (store.world && !mod && !e.altKey && !e.shiftKey && page !== 'timeline' && (/^[1-9]$/.test(e.key) || e.key === '`')) {
+        if (store.world && !mod && !e.altKey && !e.shiftKey && !ofEvents(page) && (/^[1-9]$/.test(e.key) || e.key === '`')) {
           const views = store.viewsNow().filter((v) => !v.disabled);
           const all = store.viewsNow(), now = all.findIndex((v) => v.on);
           const want = e.key === '`' ? views[(views.indexOf(all[now]) + 1) % Math.max(1, views.length)] : all[Number(e.key) - 1];
@@ -302,7 +302,7 @@ export function App() {
           return;
         }
         // (input-26, D497) The story line's four tools have letters too: V Choose, N Note, T Words, L Line.
-        if (page === 'timeline' && store.timelineView === 'story' && store.world && !mod && !e.altKey && STORY_KEYS[e.key.toLowerCase()]) {
+        if (page === 'charts' && store.world && !mod && !e.altKey && STORY_KEYS[e.key.toLowerCase()]) {
           e.preventDefault();
           store.set({ storyTool: STORY_KEYS[e.key.toLowerCase()] });
           return;
@@ -347,7 +347,7 @@ export function App() {
           // (D521, timeline-45) On the Timeline page a plain arrow steps by a small mark of the ruler (a fiftieth of the
           // years in view, rounded): a day barely moved the playhead with centuries in view. The keys with Ctrl as before.
           const plain = !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
-          if (plain && store.pageNow() === 'timeline' && store.timelineView === 'tracks') {
+          if (plain && store.pageNow() === 'timeline') {
             const span = (store.timeline.end - store.timeline.start) / 50, d = e.key === 'ArrowRight' ? 1 : -1;
             const days = span * 365.2425;
             const unit = [1, 7, 30.436875, 91.3, 365.2425, 5 * 365.2425, 10 * 365.2425, 25 * 365.2425, 50 * 365.2425, 100 * 365.2425, 500 * 365.2425, 1000 * 365.2425].find((u) => u >= days * 0.7) ?? days;
@@ -365,7 +365,7 @@ export function App() {
       // Delete: everything chosen in the lists (the Border points tool uses Delete for points). Backspace too
       // (input-11: a Mac laptop's delete key sends it), but for a drawing tool in hand, where it only takes back points.
       const page = store.pageNow();
-      const backspace = e.key === 'Backspace' && !mod && !e.altKey && (store.tool === 'select' || !hasTools(page)) && (page !== 'timeline' || store.storyTool === 'select');
+      const backspace = e.key === 'Backspace' && !mod && !e.altKey && (store.tool === 'select' || !hasTools(page)) && (page !== 'charts' || store.storyTool === 'select');
       if ((e.key === 'Delete' || backspace) && store.tool !== 'vertex' && store.mode !== 'present' && !store.pending) {
         // (In the Looks studio, a drawing chosen of the country designed is what goes, D251.)
         const dn = page === 'looks' ? drawingNow() : null;
@@ -374,7 +374,7 @@ export function App() {
         // nothing was chosen since, D497: before, Delete on another page, or after choosing an event in the list,
         // removed the note chosen earlier, out of sight, and left what was chosen.)
         const ents = store.chosen('entity'), evs = store.chosen('event'), chs = store.chosen('change'), shapes = store.chosen('feature');
-        const story = page === 'timeline' && store.timelineView === 'story' && !store.selection && !store.multi;
+        const story = page === 'charts' && !store.selection && !store.multi;
         if (story && store.storyItem && !store.storyItem.startsWith('line:')) { e.preventDefault(); removeItems([store.storyItem]); return; }
         // (No question asked, D376: undo brings it back.)
         if (store.also) { e.preventDefault(); deleteThingsAsked([...ents, ...shapes]); }

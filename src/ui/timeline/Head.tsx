@@ -89,8 +89,8 @@ function more(strip: HeadStrip, zoom: (f: number) => void, full: boolean, add: (
 /** (D688) The page's two arrangements, the story or a list; and what the ☰ has for them. */
 export interface HeadAs { list: boolean; set: (list: boolean) => void; items: () => MenuItem[] }
 
-export function Head({ full, w, head, views, events, span, found, only, setOnly, add, zoom, strip, as }: {
-  full: boolean; /** Its width. */ w: number; head?: React.ReactNode; views?: React.ReactNode; events: number; span: { from: number; to: number } | null;
+export function Head({ full, w, head, events, span, found, only, setOnly, add, zoom, strip, as }: {
+  full: boolean; /** Its width. */ w: number; head?: React.ReactNode; events: number; span: { from: number; to: number } | null;
   /** The events found by their names, in order of time. */
   found: readonly string[]; only: boolean; setOnly: (on: boolean) => void; /** A new event, written at the date viewed. */ add: () => void; zoom: (f: number) => void; strip: HeadStrip; as?: HeadAs;
 }) {
@@ -141,7 +141,6 @@ export function Head({ full, w, head, views, events, span, found, only, setOnly,
       <FilterThere />
       <Chips />
       <div className="spacer" />
-      {views}
       {rarer}
     </div>
   );

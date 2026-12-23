@@ -204,8 +204,8 @@ export function saveStory(world: World, id: string | null, change: (s: StorySett
 /** (D627) A new story line that starts from settings given (a ready-made chart's): one undo step. */
 export function createStoryWith(world: World, name: string, settings: StorySettings): CommandResult<string> {
   const n = name.trim();
-  if (!n) throw new Error('Give the story line a name.');
-  return run(world, `New story line "${n}"`, (tx) => {
+  if (!n) throw new Error('Give the chart a name.');
+  return run(world, `New chart "${n}"`, (tx) => {
     const id = newId('story');
     tx.insert('story', { id, name: n, created_seq: tx.world.nextSeq('story'), settings: JSON.stringify(settings) });
     return id;
@@ -215,9 +215,9 @@ export function createStoryWith(world: World, name: string, settings: StorySetti
 /** A new story line, empty or a copy of another (its look, pictures, notes and lines). */
 export function createStory(world: World, name: string, copyOf: string | null = null): CommandResult<string> {
   const n = name.trim();
-  if (!n) throw new Error('Give the story line a name.');
+  if (!n) throw new Error('Give the chart a name.');
   const settings = copyOf ? JSON.stringify(storySettings(world, copyOf)) : JSON.stringify(DEFAULT_STORY);
-  return run(world, copyOf ? `Copy the story line as "${n}"` : `New story line "${n}"`, (tx) => {
+  return run(world, copyOf ? `Copy the chart as "${n}"` : `New chart "${n}"`, (tx) => {
     const id = newId('story');
     tx.insert('story', { id, name: n, created_seq: tx.world.nextSeq('story'), settings });
     return id;
@@ -226,15 +226,15 @@ export function createStory(world: World, name: string, copyOf: string | null = 
 
 export function renameStory(world: World, id: string, name: string): CommandResult {
   const row = world.get('story', id), n = name.trim();
-  if (!row) throw new Error('That story line no longer exists.');
-  if (!n) throw new Error('Give the story line a name.');
-  return run(world, `Rename the story line "${n}"`, (tx) => tx.update('story', { ...row, name: n }));
+  if (!row) throw new Error('That chart no longer exists.');
+  if (!n) throw new Error('Give the chart a name.');
+  return run(world, `Rename the chart "${n}"`, (tx) => tx.update('story', { ...row, name: n }));
 }
 
 export function deleteStory(world: World, id: string): CommandResult {
   const row = world.get('story', id);
-  if (!row) throw new Error('That story line no longer exists.');
-  return run(world, `Delete the story line "${row.name}"`, (tx) => tx.remove('story', id));
+  if (!row) throw new Error('That chart no longer exists.');
+  return run(world, `Delete the chart "${row.name}"`, (tx) => tx.remove('story', id));
 }
 
 /** Something new to place, with its first look. */

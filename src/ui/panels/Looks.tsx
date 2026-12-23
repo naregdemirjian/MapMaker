@@ -5,6 +5,7 @@
 // in Properties, and Ctrl+D) brings it to the front.
 import { Icon, signed } from '../components/Icon.tsx';
 import { keyWords } from '../keys.ts';
+import { ofEvents } from '../shell/studios.ts';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
@@ -146,10 +147,10 @@ function NotInShot() {
   return <p className="muted small-text" data-testid="looks-not-in-shot">“{ev.name}” is not in this shot ({undated(ev) ? 'it has no date yet' : 'its dates lie outside it'}); it stays chosen for the other pages.</p>;
 }
 
-/** The Looks panel: the looks of the thing chosen, one part at a time (panels/look/); on History and the Timeline the quick ones. */
+/** The Looks panel: the looks of the thing chosen, one part at a time (panels/look/); on History, the Timeline and beside a chart the quick ones. */
 export function LooksPanel() {
   const s = useStore();
-  const page = s.pageNow(), quick = page === 'history' || page === 'timeline', sel = s.selection;
+  const page = s.pageNow(), quick = page === 'history' || ofEvents(page), sel = s.selection;
   // (What has no quick looks of its own shows its parts there too.)
   const parts = !quick || (sel && sel.kind !== 'entity' && sel.kind !== 'group') ? lookPanel(s) : null;
   return (
