@@ -28,6 +28,8 @@ export interface FrontField {
   still?: boolean;
   /** (D9010) How many times its own time the move takes, waiting behind another's front (a line that holds); absent: its own time. */
   stretch?: number;
+  /** (D9024) The moves whose fronts it waits for (their names); absent: none. */
+  waitsFor?: string[];
 }
 
 /** Where a front starts. */

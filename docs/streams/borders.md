@@ -160,6 +160,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   from its middle. **Step 0 beside today**: of the same 376 scenes 299 broke a rule, now 13, each by little (the table in
   D9023; `step7b-last-check.png`). Old work is drawn as at step 0, to the pixel. **Waits for the user** (stops nothing): the default for fast films, as before. **Next**: nothing
   is planned; what is left, and why, is in the notes ("What is left").
+- 23 December 2026, **pausing Play changes no border** (D9024), a fault the parent session found in its last check: with a
+  longer move beside another country taken on the same day a front took another shape a fifth of a second after the pause.
+  The paused map stays as Play left it, and Play, films and the date stood on show one front. Held by `border-views` (the
+  real button, on the three views) and `border-speed`. **Waits for the user** (stops nothing): the default for fast
+  films, as before. **Next**: nothing is planned.
 
 ## What the user asked for
 
@@ -262,11 +267,16 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   only the user can answer goes to the user without stopping what does not depend on it. Step 5's choice (fast
   films: moves on their dates, or a steady flow a little behind) is built both ways behind a switch; the user sees
   both and chooses.
-- **Step 7's list is done**: 7a, the look (D9010 to D9013), and 7b, speed, clicks and the last check (D9014 to D9023).
+- **Step 7's list is done**: 7a, the look (D9010 to D9013), and 7b, speed, clicks and the last check (D9014 to D9024).
 - **What is left** of the overhaul, and why (none has a cheap mend, or it is not this area's):
-  - 13 of the yardstick's 403 scenes break a rule, each by little (which, and why: D9023).
-  - Another speed or a pause while borders move: two of 360 histories by lot, where lengths set by hand make steps wait (D9022).
-  - The first time a front is seen it is worked out: a picture may take 230 to 350 ms once (D9021).
+  - 13 of the yardstick's 404 scenes break a rule, each by little (which, and why: D9023).
+  - Another speed chosen while borders move: one of 360 histories by lot, where lengths set by hand make steps wait (D9022, D9024).
+  - Land of the same country that waits behind a longer move waits in Play and in films; on the date stood on it is taken,
+    as recorded (D9010, D9024). So a picture saved of a map paused there shows it taken, the paused map waiting.
+  - The countries list counts land taken at once as leaving evenly until the event's longest border has arrived
+    (`src/domain/land-ledger.ts`, the general interface's; found with D9024).
+  - The first time a front is seen it is worked out: a picture may take 230 to 350 ms once (D9021); where a longer move lies
+    beside another country taken on the same day some 90 ms more, and again when played on after a pause there (D9024).
   - On a date where something changes, Play begins with the map as it was before that date (by design).
   - Play on the globe was judged at moments, not for smoothness: the test browser takes 3 to 4 seconds a picture there.
   - A click on a country on the globe chooses nothing, as before (not asked for; `ownerSeen` and `globePoints` are ready for it).
@@ -309,6 +319,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   2 minutes; it fails when a mark gets worse than `border-pace.score.json` (`--keep` keeps anew); `--pictures`
   makes the moving pictures and stills (needs ffmpeg) in `e2e/output/border-pace/`. The yardstick's `--no-pace`
   measures with pacing off.
+- **Paused** (D9024): `borderPlay` goes on giving Play's clock, standing still (`rests`), until the date or the history
+  changes. A longer move opens a second border when a neighbour taken at once that day has been taken (`opens` in
+  `front-moves.ts`); a move's field is asked in two ways, `first` (who waits for whom) and as it is drawn.
 - **History's Play** (D9006, D9007) is `src/ui/border-play.ts`: it follows `store.historyPlay` (History's own
   player in `Timeline.tsx`; not `timePlaying`, the star maps' routine, which it serves too) and gives the renderer
   a clock as a film's options, kept in stretches of one speed each (`playClock`); only on a map whose settings hold

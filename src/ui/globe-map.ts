@@ -55,7 +55,7 @@ let drewLast: MapRenderer | null = null;
 /** Takes the moment of the next picture (once for each, as the flat map does). Whether Play's clock runs. */
 export function playMoment(): boolean {
   moment = planning() ? null : borderPlay(drewLast ? Object.create(store, { renderer: { value: drewLast } }) as typeof store : store);
-  return !!moment;
+  return !!moment && !moment.rests;
 }
 
 /** What the map shows now: its pictures are drawn again when this changes. */

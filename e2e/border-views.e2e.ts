@@ -3,7 +3,8 @@
 // user's window size, on the plain map, in the terrain view and on the globe: the picture (its colours) says whose land
 // shows at a place; a click there must choose that country, and a border on its way must open its box. Then on a date
 // and in the middle of History's Play (its real button): the land each view shows as taken is what a drawing of that
-// very moment by itself has.
+// very moment by itself has. And paused with that button, in the south a longer move lying beside another country taken
+// at once on the same day (D9024): the picture stays as it is, and the date set by hand shows the same.
 //   node scripts/build.mjs && node --disable-warning=ExperimentalWarning e2e/border-views.e2e.ts
 //   ... --part=flat | --part=globe     the plain map and the terrain view; the globe (both can run at once, a minute or two)
 // Pictures are written to e2e/output/border-views/ (of one part: border-views-<part>/).
@@ -53,6 +54,14 @@ try {
     // A later change, so that the history does not end with the first: East takes the north back in the summer.
     const back = s.execute((w: any) => B.commands.createEvent(w, { name: 'East comes back', start: D(7, 1), end: null }));
     const again = paint([102, 62, 114, 68], 'East', { kind: 'new', eventId: back, at: D(7, 1) });
+    // Ten years later in the south (Mongolia): South takes Left in two months and, on the same day, Right.
+    for (const [n, c] of [['South', '#6a4fa3'], ['Left', '#6f9b5c'], ['Right', '#c9727b']]) s.execute((w: any) => B.commands.createEntity(w, { type_id: 'polity', name: n, color: c }));
+    paint([84, 38, 120, 41], 'South', { kind: 'correct', t: START });
+    paint([84, 41, 102, 51], 'Left', { kind: 'correct', t: START });
+    paint([102, 41, 120, 51], 'Right', { kind: 'correct', t: START });
+    const strikes = B.gregorian.fromCivil({ year: 1950, month: 3, day: 1 }), sv = s.execute((w: any) => B.commands.createEvent(w, { name: 'South strikes', start: strikes, end: null }));
+    paint([84, 41, 102, 51], 'South', { kind: 'new', eventId: sv, at: strikes }, { style: 'border', easing: 'smooth', inTurn: true, for: { n: 2, unit: 'month' } });
+    paint([102, 41, 120, 51], 'South', { kind: 'new', eventId: sv, at: strikes });
     s.set({ selection: null, multi: null });
     s.setCamera({ ...s.camera, lon: 102, lat: 62, zoom: Math.log2(360 / 60), rotation: 0, projection: 'equirectangular' });
     s.setTime(D(4, 1));
@@ -174,11 +183,12 @@ try {
       return out;
     };
     const apart = (a: number[], b: number[]) => Math.hypot(...a.map((v, k) => v - b[k]));
-    /** Which moments are looked at: a date stood on, or one of History's Play, begun with its real button and held there. */
-    const MOMENTS: Array<{ name: string; day?: [number, number]; play?: { from: [number, number]; to: [number, number, number]; speed: string; rate: number } }> = [
+    /** Which moments are looked at: a date stood on, or one of History's Play, begun with its real button and held there, or (`pause`) paused there with that button and at rest. */
+    const MOMENTS: Array<{ name: string; day?: [number, number]; play?: { from: [number, number]; to: [number, number, number]; speed: string; rate: number }; pause?: true }> = [
       { name: 'on 1 April', day: [4, 1] },
       { name: 'in Play at a day a second, half a second into 1 March', play: { from: [2, 29], to: [3, 1, 0.5], speed: '1 day a second', rate: 1 / 365.2425 } },
       { name: 'in Play at a week a second, on 6 March', play: { from: [2, 26], to: [3, 6, 0], speed: '1 week a second', rate: 7 / 365.2425 } },
+      { name: 'paused in Play at a week a second, on 24 March', play: { from: [2, 26], to: [3, 24, 0], speed: '1 week a second', rate: 7 / 365.2425 }, pause: true },
     ];
     /** The same moment drawn beside the page by a renderer of its own: whose land shows at each place ('W': West's, 'M': Middle's). */
     const drawn = (play: { from: [number, number]; rate: number } | null) => page.evaluate(([places, pl]) => {
@@ -204,31 +214,75 @@ try {
           await day(...from); await page.waitForTimeout(300);
           await page.getByTestId('history-speed').selectOption({ label: speed });
           // (Held at the first picture from that moment on: the player's next frame is taken from it. Play is on, its clock stands with the date.)
-          await page.evaluate(([mo, d, share]) => {
+          if (m.pause) {
+            await page.evaluate(async ([mo, d]) => {
+              const mm = (window as any).__mapmaker, B = mm.bench, X = B.gregorian.fromCivil({ year: 1940, month: mo, day: d }), button = document.querySelector('[data-testid=history-play]') as HTMLButtonElement;
+              button.click();
+              while (B.compare(mm.store.time, X) < 0) await new Promise((r) => requestAnimationFrame(() => r(null)));
+              button.click();
+            }, to);
+            await page.waitForTimeout(1500);
+          } else await page.evaluate(([mo, d, share]) => {
             const mm = (window as any).__mapmaker, s = mm.store, B = mm.bench, X = B.gregorian.fromCivil({ year: 1940, month: mo, day: d }), real = Object.getPrototypeOf(s).setTime, w = window as any;
             X.ms = Math.round(share * 86400000); w.__held = false;
             s.setTime = (t: any, live?: boolean) => { real.call(s, t, live); if (!live || w.__held || B.compare(t, X) < 0) return; w.__held = true; const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => { window.requestAnimationFrame = raf; return 0; }; };
           }, to);
-          await page.getByTestId('history-play').click();
-          await page.waitForFunction(() => (window as any).__held, undefined, { timeout: 40000 });
+          if (!m.pause) { await page.getByTestId('history-play').click(); await page.waitForFunction(() => (window as any).__held, undefined, { timeout: 40000 }); }
         }
         await settled();
         const on = (await read()).map((c, i) => { const a = apart(c, before[i]), b = apart(c, after[i]), d = apart(before[i], after[i]); return d < 25 || Math.min(a, b) > 0.35 * d ? '?' : a < b ? 'M' : 'W'; }), want = await drawn(m.play ?? null);
         await shot(`4-${MOMENTS.indexOf(m) + 1}-${way}`);
-        if (m.play) {
-          assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.historyPlay.on), true, 'Play is still on');
+        if (m.play) assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.historyPlay.on), !m.pause, m.pause ? 'Play has stopped' : 'Play is still on');
+        if (m.play && !m.pause) {
           await page.evaluate(() => { delete (window as any).__mapmaker.store.setTime; });
           await page.getByTestId('history-play').click();
         }
         const W = 24, told = on.filter((c) => c !== '?').length, taken = on.filter((c) => c === 'W').length, wanted = [...want.owner].filter((c, i) => c === 'W' && on[i] !== '?').length;
         console.log(`\n  ${want.date} of the day, ${want.moves} moves on their way: ${taken} of ${told} places taken, ${wanted} in the drawing`);
-        assert.ok(want.moves >= (m.play ? 2 : 1), 'something is under way');
+        assert.ok(want.moves >= (m.play && !m.pause ? 2 : 1), 'something is under way');
         assert.ok(told > 0.8 * PLACES.length, `most places are told: ${told}`);
         // (A place right at the front may fall either way: one beside which the drawing shows both.)
         const front = (i: number) => [i - 1, i + 1, i - W, i + W].some((j) => j >= 0 && j < want.owner.length && (Math.abs(j - i) > 1 || Math.floor(j / W) === Math.floor(i / W)) && want.owner[j] !== want.owner[i]);
         assert.deepEqual(PLACES.filter((_, i) => on[i] !== '?' && on[i] !== want.owner[i] && !front(i)), [], 'another country shows there');
+        // (D9024: the longer move comes from land taken at once beside it on the same day, in Play as on the date stood on: one shape.)
+        if (m.pause) { const stood = await drawn(null); assert.deepEqual(PLACES.filter((_, i) => stood.owner[i] !== want.owner[i] && !front(i)), [], 'the date stood on shows another front'); }
       });
     }
+  }
+
+  // Paused with the real button in the middle of Play (D9024). Every picture is asked who holds each place, from the third
+  // after the pause until well after it has settled, and then with the date set anew by hand.
+  for (const way of WAYS.filter((w) => w !== 'globe')) {
+    await h.step(`${NAME[way]}: paused on three dates, a longer move beside another country taken on the same day: no front changes its shape`, async () => {
+      await see(way);
+      await page.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; s.set({ selection: null, multi: null }); s.setCamera({ ...s.camera, lon: 102, lat: 45, zoom: Math.log2(360 / 60), rotation: 0, projection: 'equirectangular' }); });
+      await page.mouse.move(958, 6);
+      await page.getByTestId('history-speed').selectOption({ label: '1 week a second' });
+      for (const [mo, d] of [[3, 14], [3, 28], [4, 14]]) {
+        const got = await page.evaluate(async ([month, dd]) => {
+          const m = (window as any).__mapmaker, s = m.store, B = m.bench, D = (mm: number, x: number) => B.gregorian.fromCivil({ year: 1950, month: mm, day: x }), want = D(month, dd);
+          const button = document.querySelector('[data-testid=history-play]') as HTMLButtonElement, frame = () => new Promise((r) => requestAnimationFrame(() => r(null))), wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+          const pts: Array<[number, number]> = []; for (let la = 41.25; la < 51; la += 0.5) for (let lo = 84.25; lo < 120; lo += 0.5) pts.push([lo, la]);
+          const south = s.world.all('entity').find((e: any) => e.name === 'South').id, look = () => pts.map(([lo, la]) => s.ownerSeen(lo, la) === south), other = (a: boolean[], b: boolean[]) => a.filter((v, i) => v !== b[i]).length;
+          s.setTime(D(2, 26)); await wait(400);
+          button.click();
+          while (B.compare(s.time, want) < 0) await frame();
+          button.click();
+          await frame(); await frame(); await frame();
+          const first = look(), t0 = performance.now(); let was = first, turned = 0, when = 0;
+          while (performance.now() - t0 < 2500) { const now = look(), n = other(was, now); if (n) { turned += n; when = performance.now() - t0; } was = now; await frame(); }
+          const t = s.time, on = s.historyPlay.on, g = B.gregorian.toCivil(t);
+          s.setTime({ day: t.day + 1, ms: 0 }); await wait(300); s.setTime(t); await wait(500);
+          return { on, turned, when: Math.round(when), byHand: other(was, look()), taken: was.filter(Boolean).length, of: pts.length, date: `${g.day}/${g.month}` };
+        }, [mo, d] as const);
+        console.log(`\n  paused on ${got.date}: ${got.taken} of ${got.of} places taken; ${got.turned} turn after the pause${got.turned ? ` (the last ${got.when} ms after)` : ''}, ${got.byHand} with the date set by hand`);
+        if (mo === 3 && d === 28) await shot(`5-${way}-paused`);
+        assert.equal(got.on, false, 'Play has stopped');
+        assert.ok(got.taken > got.of / 2 && got.taken < got.of, 'the longer one is on its way');
+        assert.equal(got.turned, 0, 'nothing turns after the pause');
+        assert.ok(got.byHand <= 0.02 * got.of, 'and the date set by hand shows the same, but right at the front');
+      }
+    });
   }
   assert.deepEqual(h.pageErrors, [], 'no errors in the page');
   console.log(`\n${h.results.filter((r) => r.ok).length} of ${h.results.length} steps passed. Pictures: ${h.out}`);

@@ -3,6 +3,47 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9024. Pausing Play changes no border (23 December 2026)
+
+**Why.** The parent session told more tales with the real buttons and found two faults: a country set free began at the coast
+facing its own island (mended in D9023), and pausing Play made a border jump, where a longer move lies beside another
+country taken on the same day. In Play the quick country is itself on its way for a second and a half, so the longer move
+came from the old border alone; standing on the date the quick one is held at once, and the longer comes from it too.
+
+**What.** New work only.
+- **Paused, the map stays as Play left it**, on the globe too: what goes by the seconds finishes, then the picture rests
+  until the date or the history is changed; played on, it goes on from there (`border-play.ts`).
+- **A longer move also comes from land taken at once beside it on the same day, from when that front has been there**
+  (`front-moves.ts`): Play, films and the date stood on show one front. Not where one of the day waits for this move; so
+  that none waits for itself, who waits for whom is asked first without this rule.
+- **A length too short to be seen at Play's speed** (six weeks at a month a second) stood still half a second after the
+  pause and jumped six seconds later. It rests where the date has it.
+
+**Measured** with the real button: places that turn after the pause / that differ when the date is then set by hand:
+
+| | before | now |
+|---|---|---|
+| The kept story, a week a second, 14 March, 28 March, 14 April (of 1,440 places) | 60, 149, 101 / 0 | 0, 0, 0 / 12, 17, 6 |
+| Spain takes France and Italy, France two months longer, 1 April (of 18,700) | 228 / 0 | 0 / 6 |
+| Germany takes four in the west, France six weeks longer, 25 May (of 18,700) | 103 / 0 | 0 / 36 |
+
+The differences lie right at the front. 150 pauses of 0.1 to 3 s at three speeds: nothing jumps at playing on. 140 wars by
+lot, their fronts worked out in four orders: always the same pictures.
+
+**Tried and not kept.** The new border as part of the one line that holds (D9010): at a month a second it held the front back
+beside it (68 of 3,150 places other than on the date; now 16).
+
+**Left.** Where land of the same country waits behind a longer move (D9010), Play shows it waiting and the date stood on has
+it taken, as recorded; paused it stays as Play shows it (a picture saved then shows the date). **For the general interface**:
+the countries list counts land taken at once as leaving evenly until the event's longest border arrives (`land-ledger.ts`: a
+change ends with the event's last one); in the kept story Right, taken on 1 March, still has 860,000 km² on 28 March.
+**Cost**: the first picture of such a day, the first time it is played, some 90 ms longer (172 to 237 ms, no graphics card).
+
+**Held by** `border-views` (the real button, on the three views) and `border-speed`; both fail on the code before. A new scene
+of the yardstick asks its eight rules of the second border (it breaks none, nor did it before: it does not catch this
+fault). No mark was kept anew. **Shared files.** `map-renderer.ts` (`moveField`), `globe-map.ts` (the globe's; one line).
+**Picture**: `step7b-paused.png`.
+
 ### D9023. The last check of the whole; a country set free starts from its middle (23 December 2026)
 
 **Why.** Step 7b's last point: step 0 beside today, and everyday stories of real countries told with the real windows and
