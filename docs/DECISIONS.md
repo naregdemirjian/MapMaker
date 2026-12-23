@@ -98,7 +98,8 @@ planet's history are asked for); the terrain tool's row, a layer's page, the eve
   `MAPMAKER_E2E_KEEP_GOING=1`. Most steps need: A second, Alternative versions, Annexation, A fade over, Chapters (event, Zooming in
   the, Drawing flow, Border pen, A character, A unit, A city, Recording into, Split and, "Areas, lines", Relationships, A shot framed;
   from "Groups' looks (D237)" on also Working with many. Past a failed step others fail that need it: settle the first one first.
-- **Checked:** type check; all 2,087 ordinary tests; the whole file from the start, three times: 149 of 155 steps, then 152 of 154,
+- **Checked:** type check; all 2,374 ordinary tests (the counts in D673 to D692 leave out the 49 files of planets' tests, which
+  were not run at each of those steps); the whole file from the start, three times: 149 of 155 steps, then 152 of 154,
   each fault settled as above, then **154 of 154** (the galaxy step, 28 minutes long without a graphics card, passed in the first
   and was left out after). The basic browser test (25 steps), the desktop app's (9; it now keeps its own data, or the window's size
   of the run before made it fail), the star maps' (20) and the towns' (11).
