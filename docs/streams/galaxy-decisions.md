@@ -3,6 +3,37 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3013 (23 December 2026): the look's worst known fault mended: pink clouds and young star clouds of uneven sizes, in every kind
+
+**Why.** The first item of the plan's step 5, tried early because the law was known (`LOG.md` section 12, 1b) and three numbers decide it: the glowing clouds were too alike, many of one middling size: the first on round 7's list of what still gives ours away.
+
+**What.** A cluster's glow, all of it, goes as its mass to the power 1.3 (before 1.84; hydrogen's own law asks 1); the richest group of clusters may be forty times as rich (Milky Way 4,000, before 100), and a group is as wide as the cube root of its number.
+The pink light in all stays what the star birth makes.
+
+**What was seen** (`b4-3-pink-law.jpg`, before left, after right; also a fleecy and a ragged galaxy, from above and as a map opens, and the Milky Way's arm close in). A few great clouds with bright knots of blue stars in them, many small ones between; young stars in clumps of
+every size where they lay evenly, so the arms look rougher. That was the fourth fault of the list too, and is half mended by it. Judged by the parent session alone, no strangers yet.
+
+**Tried and not kept.** Hydrogen's law in full (the power 1, the richest group 15,000): the pink breaks up into crumbs and loses its great clouds, and the blue rules.
+
+## D3012 (23 December 2026): the Milky Way of new maps: its mark, its arms by name, star systems along them, its lot; maps before untouched
+
+**Why.** The first half of the plan's step 4 (D3008), by the parent session beside step 3a. The user chose layout (b) (22 December); a project keeps only "milkyway", so maps made before need telling apart from new ones.
+
+**What.** *The mark*: `layout` 2 in a galaxy map's record; none means the Milky Way of every map before, its arms, star systems, names and kept renders to the bit (its fingerprints, D489, unchanged). It travels with the record through every command; a render of
+the one is never shown for the other. **New maps get it only once the new look is on** (`newMilkyWay`, behind step 3a's switch), so nothing a user sees has changed but two lines of words. *The model* (`galaxy-milky-way.ts`): five named arms, the same 33 places at the same
+points, star systems by number along the arms (62 % on them, as before; none beyond the disc's light), each arm's name on a stretch that shows. For what reads arms as plain spirals (the painter of computers without 3D, the glow of points) five such, fitted.
+
+**Its arms are where they are measured** toward and away from the Sun: Scutum–Centaurus 5.5 thousand parsecs from the middle (measured, Reid and others 2014: 5.8), Sagittarius–Carina 6.6 (6.8), the spur 8.65 (8.5), Perseus 10.25 (10.1), Outer 13.3 (13.8); a
+test holds them within half a thousand. The far side is a guess, as in every drawing of the Milky Way; so the New map page now says "Its arms as best known, the Sun and 33 famous places, plus your own star systems".
+
+**Its lot: 20**, chosen by the parent session's eye among nineteen made and photographed by the app's own code, from above and as a map opens (`docs/research/galaxy-look/b4/`, 85 s each). The arms are the user's in all of them; what is short beside them, the clouds and the
+stars differ. Pictures: `b4-1-milky-way-as-a-map-opens.jpg`, `b4-2-milky-way-from-above.jpg`. *The bright dash* in the first pictures (`b1-milky-way-from-above.jpg`) was one short piece of arm of 46 that carried three times the gas of the next: by lot one in fifty does. No short piece carries more than 2.4 times now, in every galaxy. *The spur by the
+Sun* carried a twelfth of what a spur does and was not seen at all; now it does, faintly.
+
+**Checked.** 5 new tests; the types; the whole test run and the build; not yet seen in the app itself (the switch is step 3a's, still being built).
+
+**Open (4b)**: a new map to open a little closer (zoom 0.45, as `b4-*.jpg` are taken); the picture of computers without 3D and the globe's far view (tell the globe's area first), from one photograph of this galaxy kept with the app; then the switch.
+
 ## D3010 (23 December 2026): look 6, step 2: the app's own code photographs a galaxy as the study did; nothing a user sees has changed
 
 **Why.** Step 2 of the building plan (D3008): the *photograph*, from what a made galaxy holds to the finished picture. A port; two small tries were allowed.
