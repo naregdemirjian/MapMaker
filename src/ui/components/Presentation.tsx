@@ -19,6 +19,7 @@ import { VIDEO_QUALITIES, type VideoQuality } from '../../export/video-codecs.ts
 import { eventsBoxOf, DEFAULT_EVENTS_BOX, EVENTS_BOX_SIZES, sizingOf, withSizing, type EventsBox, type EventsBoxSizing } from '../../presentation/events-box.ts';
 import { LOOKS, LOOK_IDS, GRADES, resolveLook, type LookId, type GradeId, type ShotLook } from '../../presentation/looks.ts';
 import { isSpaceMap, calendarOfSpace, statisticsOf, spaceSettingsOf } from '../../world-model/world-settings.ts';
+import { calendarSaid } from '../calendar-now.ts';
 import { GALAXY_DRAWINGS, galaxyDrawingOf, type GalaxyDrawing } from '../../presentation/galaxy-frames.ts';
 import { fillStatistics } from '../../presentation/statistics.ts';
 import { spaceCamera } from '../../space/space-view.ts';
@@ -1019,7 +1020,7 @@ export function ShotTimeline() {
         <button className="icon-only" onClick={() => s.set({ shotFrame: shot.frames - 1, presentCamera: null, playing: false })} title={keyWords('To the last frame (End)')} data-testid="to-last-frame"><Icon name="to-end" /></button>
         {/* (present-72) Over and over, while its look is tuned. */}
         <label className="check loop-switch" title="Play this shot over and over"><input type="checkbox" checked={s.playLoop} onChange={(e) => s.set({ playLoop: e.target.checked })} data-testid="play-loop" /> Loop</label>
-        <span className="frame-info" data-testid="frame-info">Frame {s.shotFrame + 1} / {shot.frames} · {(s.shotFrame / shot.fps).toFixed(2)} s · <b>{calendarOfSpace(s.world?.get('map_space', shot.spaceId)).format(t, precision)}</b></span>
+        <span className="frame-info" data-testid="frame-info">Frame {s.shotFrame + 1} / {shot.frames} · {(s.shotFrame / shot.fps).toFixed(2)} s · <b>{calendarSaid(s.world?.get('map_space', shot.spaceId)).format(t, precision)}</b></span>
       </div>
       <ShotClips />
       {shot.audio && <Waveform audio={shot.audio} seconds={shot.frames / shot.fps} at={s.shotFrame / shot.fps} />}

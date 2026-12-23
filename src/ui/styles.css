@@ -1936,7 +1936,7 @@ button.dlook-sign.on { border-color: var(--accent); background: var(--sel); }
 .globe-sheet { flex: none; width: 320px; max-width: 45%; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); }
 .globe-sheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 12px; border-bottom: 1px solid var(--line); }
 .globe-sheet-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
-.globe-pick { display: inline-flex; align-items: center; gap: 4px; pointer-events: auto; background: var(--over); border: 1px solid var(--line-strong); border-radius: 3px; padding: 0 0 0 8px; text-shadow: none; }
+.globe-pick { display: inline-flex; align-items: center; gap: 4px; margin: 0; pointer-events: auto; background: var(--over); border: 1px solid var(--line-strong); border-radius: 3px; padding: 0 0 0 8px; text-shadow: none; }
 .globe-pick select { width: auto; margin: 0; padding: 2px 4px; background: transparent; border: none; color: inherit; font-weight: 600; }
 .globe-pick select option { background: var(--panel); color: var(--text); }
 .globe-sheet-buttons { justify-content: flex-end; }

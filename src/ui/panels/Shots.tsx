@@ -7,7 +7,7 @@ import { fmt } from '../inputs.tsx';
 import { fromStore } from '../../core-time/index.ts';
 import { sayYears } from '../../domain/plan-time.ts';
 import { dateAt, type ShotSettings } from '../../presentation/sequence.ts';
-import { calendarOfSpace } from '../../world-model/world-settings.ts';
+import { calendarSaid } from '../calendar-now.ts';
 import { InlineName, NEW_SHOT_HINT } from '../components/Presentation.tsx';
 import { openMenu } from '../components/ContextMenu.tsx';
 import { Icon } from '../components/Icon.tsx';
@@ -68,7 +68,7 @@ export function ShotsPanel() {
   const now = chapterNow(), mine = now ? shots.filter((x) => shotIn(w, x.st, now)) : shots, rest = now ? shots.filter((x) => !mine.includes(x)) : [];
 
   const line = (x: Shot) => {
-    const cal = calendarOfSpace(w.get('map_space', x.st?.spaceId ?? '')), said = x.name.startsWith(`${x.no} `);
+    const cal = calendarSaid(w.get('map_space', x.st?.spaceId ?? '')), said = x.name.startsWith(`${x.no} `);
     return (
       <div {...asRow} data-looks="" className={`row shot-row ${s.shotId === x.id ? 'sel' : ''} ${over === x.id ? 'drop-before' : ''}`} data-testid="shot-row" data-shot={x.id}
         draggable={renaming !== x.id}

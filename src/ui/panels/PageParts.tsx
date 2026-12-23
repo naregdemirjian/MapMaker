@@ -11,10 +11,9 @@ import { lonLatToVec } from '../../geo-kernel/vec.ts';
 import * as cmd from '../../domain/commands.ts';
 import { chapterSettings, type ChapterSettings } from '../../domain/chapters.ts';
 import { cameraAt, dateAt, timeAt, type ShotSettings } from '../../presentation/sequence.ts';
-import { calendarOfSpace } from '../../world-model/world-settings.ts';
 import { openShot, settingsOf, shotMenu, shotsInOrder } from '../shot-actions.ts';
 import { hasDate, type EventRow } from '../../world-model/schema.ts';
-import { calendarNow } from '../calendar-now.ts';
+import { calendarNow, calendarSaid } from '../calendar-now.ts';
 import { chapterMenu } from '../chapter-acts.ts';
 import { chapterNow } from '../chapter.ts';
 import { entityMenu, eventMenu, openMenu } from '../components/ContextMenu.tsx';
@@ -219,7 +218,7 @@ export function ShotLines({ list }: { list: ReadonlyArray<{ id: string; name: st
   const s = useStore();
   if (!list.length) return <div className="muted">None yet.</div>;
   return <div className="page-list" data-testid="page-shots"><Some list={list} most={5} line={(x) => (
-    <Line key={x.id} swatch={<Icon name="picture" size={12} className="muted" />} name={x.name} words={x.st ? sayYears(dateAt(x.st, 0), dateAt(x.st, x.st.frames - 1), calendarOfSpace(s.world!.get('map_space', x.st.spaceId))) : ''} title={`${x.name}. Click: opens it in Presentation`} go={() => openShot(x.id)} menu={() => shotMenu(x.id)} testId="page-shot" />
+    <Line key={x.id} swatch={<Icon name="picture" size={12} className="muted" />} name={x.name} words={x.st ? sayYears(dateAt(x.st, 0), dateAt(x.st, x.st.frames - 1), calendarSaid(s.world!.get('map_space', x.st.spaceId))) : ''} title={`${x.name}. Click: opens it in Presentation`} go={() => openShot(x.id)} menu={() => shotMenu(x.id)} testId="page-shot" />
   )} /></div>;
 }
 const inView = new Map<string, boolean>();

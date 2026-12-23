@@ -40,7 +40,7 @@ import { coverOf } from '../page-facts.ts';
 import { DiaryDays } from '../panels/Diary.tsx';
 import { kindWord } from '../panels/NamedParts.tsx';
 import { asRow } from '../rows.ts';
-import { openView, pictureOfView, saveViewAsked, viewItems, viewNow, viewSays } from '../saved-views.ts';
+import { viewDate, openView, pictureOfView, saveViewAsked, viewItems, viewNow, viewSays } from '../saved-views.ts';
 import { PAGES, STUDIOS, studioOf, type Page } from '../shell/studios.ts';
 import { StatusMark } from '../status.tsx';
 import { nameOfThing } from '../things.ts';
@@ -123,7 +123,7 @@ function Left() {
       <div className="home-left-words">
         {!first && <span className="muted">{`Where you left off${s.leftOff?.at ? ` · ${whenLeft(s.leftOff.at)}` : ''}`}</span>}
         <h3 data-testid="home-left-room">{[room, chapter && chapterName(chapter)].filter(Boolean).join(' · ')}</h3>
-        <span>{[fmt(now.t), w.rows('map_space').length > 1 && w.get('map_space', now.space)?.name].filter(Boolean).join(' · ')}</span>
+        <span>{[viewDate(now), w.rows('map_space').length > 1 && w.get('map_space', now.space)?.name].filter(Boolean).join(' · ')}</span>
         {(shot || chosen) && <span className="cut">{shot ? `The shot “${shot}”` : chosen[0].toUpperCase() + chosen.slice(1)}</span>}
         {into && <span className="home-recording" data-testid="home-recording"><Icon name="record" size={12} />Recording into “{w.get('event', into)!.name}”</span>}
         <button className="primary" onClick={goOn} data-testid="home-continue">{first ? 'Open the map' : 'Continue'}</button>

@@ -10,7 +10,7 @@ import { cameraAt } from '../presentation/sequence.ts';
 import { GLOBE_FILL, type Camera } from '../render-engine/camera.ts';
 import { MAIN_BRANCH } from '../world-model/schema.ts';
 import { newId } from '../world-model/world.ts';
-import { calendarOfSpace } from '../world-model/world-settings.ts';
+import { calendarSaid } from './calendar-now.ts';
 import { chapterName, chapterNow, enterChapter } from './chapter.ts';
 import { globeOpensAt, globeViewNow } from './globe-state.ts';
 import { opened } from './kept-choice.ts';
@@ -154,7 +154,7 @@ export function viewItems(id: string): MenuItem[] {
 }
 
 /** Its date, in its map's own calendar. */
-export const viewDate = (v: { space: string; t: Instant }): string => calendarOfSpace(store.world?.get('map_space', v.space)).format(v.t, 'day');
+export const viewDate = (v: { space: string; t: Instant }): string => calendarSaid(store.world?.get('map_space', v.space)).format(v.t, 'day');
 /** Its date and room, and its map where the project has several. */
 export function viewSays(v: SavedView): string {
   const w = store.world!, room = isPage(v.page) ? STUDIOS.find((x) => x.id === studioOf(v.page as Page))?.name ?? PAGES[0].name : '';
