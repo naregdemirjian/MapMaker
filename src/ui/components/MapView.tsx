@@ -682,7 +682,7 @@ function TheMap() {
     const bare = carved && terrainShown && look && PALETTES[look.palette].cover ? s.coverOf(space, carved, on('grain'), !!PALETTES[look.palette].own) ?? s.coverMeanwhile(space, carved, on('grain'), !!PALETTES[look.palette].own) : null;
     const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000, !!look && !!PALETTES[look.palette].own) : null;
     // (Map Studio, D4018: and a dead or frozen world, before any of its colours are there, not in an Earth's green tints.)
-    const tinted = !cover && simDef && carved && terrainShown && look && PALETTES[look.palette].cover ? tintsMeanwhile(simDef) : null, meanwhile = tinted && look ? { ...look, palette: tinted } : null;
+    const tinted = !cover && simDef && carved && terrainShown && look && PALETTES[look.palette].cover ? tintsMeanwhile(simDef, !!PALETTES[look.palette].own) : null, meanwhile = tinted && look ? { ...look, palette: tinted } : null;
     // (D338) A simulated planet's lakes on today's land in detail, as shapes (worked out a moment after its relief is there).
     const lakes = simDef && ground && ground.key.includes(':relief:') && on('lakes') ? s.lakesOf(simDef) : null;
     // (Rivers drawn on the map, D220: their water at any height.)

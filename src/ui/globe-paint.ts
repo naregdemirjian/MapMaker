@@ -8,7 +8,7 @@ import { PLANET_PRESETS } from '../terrain/planet.ts';
 import { mapTouched, type PlanNote } from '../domain/plan.ts';
 import type { World } from '../world-model/world.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
-import { derive, waterState, withAirAsItIs } from '../planet/model/physics.ts';
+import { asItIsNow, derive } from '../planet/model/physics.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
 import type { InventedSpec } from '../globe3d/worlds.ts';
 import { ownRock } from './mapcolour-source.ts';
@@ -38,16 +38,8 @@ function colouredAsMade(space: MapSpaceRow | undefined): boolean {
   return (['palette', 'colours', 'relief', 'strength', 'seaFloor', 'climate', 'lightFrom'] as const).every((k) => look[k] === plain[k]);
 }
 
-/**
- * (D1017) A planet's settings as it is now, where its model reckons so (the second calculation's): without air it cannot
- * hold (D261), and dry where its seas have boiled away. The model's first balance leaves such seas in place, whatever the
- * heat: a scorched world of 108 degrees came out at 2,039, with air 68 km deep in place of 11.
- */
-export function asItIsNow(def: PlanetDefinition): PlanetDefinition {
-  if (def.engine !== 2) return def;
-  const d = withAirAsItIs(def);
-  return waterState(d, d.water.oceanFraction).fate === 'boiled' ? { ...d, water: { ...d.water, oceanFraction: 0 } } : d;
-}
+/** (D1017) A planet's settings as it is now: its place is beside the model's own rules since D4019. */
+export { asItIsNow };
 
 /** The planet's size, day, year, tilt, air and star from its settings; a generated planet (which has only a size) the Earth's. */
 export function specOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind' | 'name'>): InventedSpec {

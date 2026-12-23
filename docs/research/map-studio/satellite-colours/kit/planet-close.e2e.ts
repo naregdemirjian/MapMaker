@@ -8,6 +8,8 @@
 // DUMP=<folder>: the planet's heights and climate as the map has them, to choose places from (planet-*.bin, sizes in
 // planet.json); QUALITY=high the land at 2.5 km; TIMES=1 prints how long each view took to rest; WHOLE=0 for an app
 // from before D4009 (it has no picture of the whole planet from its detailed land to wait for).
+// PRESET=desert another kind of planet than the Earth-like; PRESET=earthlike@0.8 at another distance from its star (D4019;
+// dry worlds and those of bare rock have no picture of the whole planet in the satellite colours before that: WHOLE=0).
 // WORLD=earth: the looks and the places on the project's Earth map instead (offline unless MAPMAKER_TILES_ONLINE=1).
 import { writeFileSync, mkdirSync, existsSync, cpSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,12 +37,13 @@ try {
     await page.getByTestId('new-map-create').click();
     await page.getByTestId('studio-history').click();
     await page.getByTestId('map-canvas').waitFor();
-    await page.evaluate((seed) => {
-      const m = (window as any).__mapmaker, s = m.store;
-      const def = m.bench.planet.newDefinition('earthlike', seed);
+    await page.evaluate(([seed, kind]) => {
+      const m = (window as any).__mapmaker, s = m.store, [preset, au] = kind.split('@');
+      const def = m.bench.planet.newDefinition(preset, seed);
+      if (au) def.orbit = { ...def.orbit, semiMajorAu: Number(au) };
       const id = s.execute((w: any) => m.bench.commands.createSimPlanet(w, `Planet ${seed}`, def));
       s.set({ spaceId: id, layerId: s.world.all('layer').find((l: any) => l.space_id === id)?.id ?? '', selection: null });
-    }, SEED);
+    }, [SEED, process.env.PRESET ?? 'earthlike'] as const);
     await h.saved();
     const t0 = Date.now(), make = process.env.QUALITY === 'high' ? 'relief-make-high' : 'relief-make';
     await page.getByTestId(make).waitFor({ timeout: 3_600_000 });
