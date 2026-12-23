@@ -13,19 +13,19 @@ shot3 = look4.shot3; dustat = glx.dustat; bil = glx.bil; O = look4.O
 
 RAD = 60000 * 0.000306601                               # 60,000 light-years in kpc
 SB = 45.3                                                # what shows as light 1: 45 Suns a square parsec
-KAP8 = np.array([0.60, 1.0, 1.38], np.float32)
+KAP8 = np.array([0.594, 1.0, 1.335], np.float32)          # dust's own reddening (Cardelli and others 1989); ten photographs' dark threads dim red 0.66 and blue 1.25 times as much as green, ours 0.62 and 1.15
 P_ = {k: stars8.shown(*v) for k, v in stars8.POP.items()}
 # the glow of hydrogen: its red line (with nitrogen's), against its blue-green one with oxygen's, and its two blue ones: 3.9 : 2.1 : 1.3, the red line laid on three times
 # over as photographers do; shown by the same rule as the stars (a half power); a little of its stars' own light comes with it. Thin gas glows redder.
 HIIB = np.array([1.0, 0.53, 0.56], np.float32); HIIA = np.array([1.0, 0.45, 0.49], np.float32)
 GAINS = dict(stars=2.4, hii=1.6)
-CAM8 = dict(wb=(1.0, 1.0, 1.0), toe=0.45, hl=0.75, psf=0.0, knee=0.6, ex=0.0, arms=1.27, hold=0.4, hold_b0=2.0, hold_rad=60)          # ex=0: the camera sets itself, so that the arms' broad light comes to `arms`
-A = dict(lat=28.0, lon=-60.0, zoom=0.0, tx=0.0, ty=0.0, tz=0.0, half=0.0, N=2048, layers=0, fine=1.0, W=1916, H=1118, crop=None, dist=3.0)
-F8 = dict(old_deep=-2.6, mid_deep=-2.6, v_deep=-2.0, deeper=0.0, w_old=1.0, w_mid=1.0, w_young=1.0, young_out=(19.5, 8.0))
+CAM8 = dict(wb=(1.0, 1.0, 1.0), toe=0.45, hl=0.75, psf=0.45, knee=0.6, ex=0.0, arms=1.27, hold=0.4, hold_b0=2.0, hold_rad=60, pure=(0.35, 0.2))          # ex=0: the camera sets itself, so that the arms' broad light comes to `arms`
+A = dict(lat=28.0, lon=-60.0, zoom=0.0, tx=0.0, ty=0.0, tz=0.0, half=0.0, N=2048, layers=0, fine=1.0, W=1916, H=1118, crop=None, dist=15.0)
+F8 = dict(old_deep=-2.6, mid_deep=-2.6, v_deep=-2.0, deeper=0.0, w_old=1.0, w_mid=1.0, w_young=1.0, young_out=(19.5, 8.0), scat=0.5, scat_L=(0.03, 0.11), scat_ref=1.0)          # scat: the share of the young stars' light that dust near them throws about: a glow round them, as far as scat_L (kpc), most where gas is
 
 
-def camera(lat, lon, zoom, target=(0, 0, 0), W=1916, H=1118, crop=None, dist=3.0):
-    """dist: how many radii off the eye stands (the app's 3; a telescope's is without end; the size at the middle stays). crop: (x, y) of a smaller window's corner in the whole picture; its size is asked for where the light is gathered."""
+def camera(lat, lon, zoom, target=(0, 0, 0), W=1916, H=1118, crop=None, dist=15.0):
+    """dist: how many radii off the eye stands (15, a long lens, settled by the parent session; the app now has 3; the size at the middle stays). crop: (x, y) of a smaller window's corner in the whole picture; its size is asked for where the light is gathered."""
     p, y = math.radians(lat), math.radians(lon); toc = np.array([math.cos(p) * math.cos(y), math.cos(p) * math.sin(y), math.sin(p)]); fwd = -toc
     right = np.array([-math.sin(y), math.cos(y), 0.0]); up = np.cross(right, fwd); D = dist * RAD; focal = min(W, H) * 0.46 / RAD * 2 ** zoom * D
     return np.concatenate([np.array(target, float) + toc * D, right, up, fwd, [focal, D / focal, W / 2 - (crop[0] if crop else 0), H / 2 - (crop[1] if crop else 0)]]).astype(np.float64)
@@ -171,7 +171,12 @@ def stars(G, K, deep, box=None):
     s, so = stars8.field(G, (G['old2d'] * (cell2 * K['w_old'])).astype(f32), 1, stars8.OLD, stars8.old_count, od, (1, 1, 1), box, (d['hz_old'], 0.9, 0.22)); s['col'] *= tint_old(s['x'], s['y'], d); pops['old'] = (s, True)
     s, sb = stars8.field(G, (G['mid2d'] * (cell2 * K['w_old'])).astype(f32), 3, stars8.OLD, stars8.old_count, od, P_['bulge'], box, (0.0, 0.0, 0.0), G['midh']); pops['body'] = (s, False)
     s, sm = stars8.field(G, (G['haze'] * (cell2 * K['w_mid'])).astype(f32), 2, stars8.MID, stars8.mid_count, md, P_['mid'], box, (-0.09, -0.09, 0.0)); pops['mid'] = (s, True)
-    pops['young'] = (stars8.young(G, vd, box, w), True); return pops, (1 - so * K['w_old'], 1 - sb * K['w_old'], (1 - sm * K['w_mid']) / SB), stars8.rest(G, vd, w)
+    pops['young'] = (stars8.young(G, vd, box, w), True); rest = stars8.rest(G, vd, w); sc = K['scat']
+    if sc > 0:                               # what the drawn stars lose to the dust about them comes back as a glow (all of the galaxy's stars, whatever the view asks for)
+        a = pops['young'][0] if box is None else stars8.young(G, vd, None, w); M = rest.shape[0]; c = 40.0 / M; g = glx.splat2d(M, a['x'], a['y'], a['lum']) * (1.8e-5 / c ** 2); q = sum(ndi.gaussian_filter(g, l / c) for l in K['scat_L']) / len(K['scat_L'])
+        s = G['sig']; s = s.reshape(M, s.shape[0] // M, M, s.shape[1] // M).mean((1, 3)) if s.shape[0] >= M else ndi.zoom(s, M / s.shape[0], order=1); s = ndi.gaussian_filter(s, 0.02 / c); m = np.median(s[q > np.percentile(q, 80)]) * K['scat_ref']; q *= s / (s + m)
+        rest = rest + (q * (sc * g.sum() / max(q.sum(), 1e-9))).astype(f32); pops['young'][0]['lum'] *= f32(1 - sc)
+    return pops, (1 - so * K['w_old'], 1 - sb * K['w_old'], (1 - sm * K['w_mid']) / SB), rest
 
 
 def expose(G, cam, W, H, log=lambda *a: None, fine=1.0, keep=None):

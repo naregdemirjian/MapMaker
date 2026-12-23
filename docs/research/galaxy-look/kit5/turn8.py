@@ -1,8 +1,8 @@
-# The turn: one galaxy, the same stars, from above to edge on.  python3 turn8.py <galaxy> <out.jpg> [lats=90,75,...] [lon=-60] [dist=16] [key=value]
+# The turn: one galaxy, the same stars, from above to edge on.  python3 turn8.py <galaxy> <out.jpg> [lats=90,75,...] [lon=-60] [dist=15] [key=value]
 import sys, os, time, pickle, numpy as np
 from PIL import Image, ImageDraw
 import cam8, make7, light8
-O = cam8.O; name, out = sys.argv[1:3]; lats = (90, 75, 60, 45, 28, 14, 6, 0.01); lon = -60.0; dist = 16.0; gk = {}; c = {}
+O = cam8.O; name, out = sys.argv[1:3]; lats = (90, 75, 60, 45, 28, 14, 6, 0.01); lon = -60.0; dist = 15.0; gk = {}; c = {}
 for a in sys.argv[3:]:
     k, v = a.split('=', 1)
     if k == 'lats': lats = eval('(' + v + ',)')

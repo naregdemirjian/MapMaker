@@ -30,6 +30,9 @@ def develop(lin, pts, seed, c):
     img = img * (c['ex'] * np.array(c['wb'], np.float32)) + c['toe'] * np.array([0.5, 0.6, 1.0], np.float32) * 0.2; I = img.mean(2) + 1e-9
     if c.get('hold', 1.0) < 1: k0 = held(I, c['hold'], c['hold_b0'], c['hold_rad']).astype(np.float32); img = img * k0[..., None]; I = I * k0
     k, w = c['knee'], c['white']; y = np.arcsinh(I / k) / np.arcsinh(w / k); y = np.where(y > 0.8, 0.8 + 0.2 * np.tanh((y - 0.8) / 0.2), y)
-    rgb = img * (y / I)[..., None]; mx = rgb.max(2, keepdims=True); hw = np.clip((mx - 0.55) / 0.6, 0, 1) ** 1.5 * c['hl']; rgb = rgb * (1 - hw) + np.minimum(mx, 1.0) * hw; mx = rgb.max(2); o = mx > 1; rgb[o] = rgb[o] / mx[o][:, None]
+    rgb = img * (y / I)[..., None]; mx = rgb.max(2, keepdims=True)
+    if c.get('pure'):          # a camera's three filters overlap: deep dust's red never shows purer than so (NGC 4565's lane is brown where its light is truly red)
+        a, b = c['pure']; n = np.clip(rgb / np.maximum(mx, 1e-6), 1e-3, 1); S = 1 - n.min(2, keepdims=True); T = np.where(S > a, a + b * np.tanh((S - a) / b), S); rgb = mx * np.where(S > a, n ** (np.log(1 - T) / np.log(np.minimum(1 - S, 0.999))), n)          # as a power of itself: red to brown, not to pink
+    mx = rgb.max(2, keepdims=True); hw = np.clip((mx - 0.55) / 0.6, 0, 1) ** 1.5 * c['hl']; rgb = rgb * (1 - hw) + np.minimum(mx, 1.0) * hw; mx = rgb.max(2); o = mx > 1; rgb[o] = rgb[o] / mx[o][:, None]
     rng = np.random.default_rng(seed); n = c['noise']; rgb = rgb + n * rng.standard_normal(rgb.shape) * (0.6 + rgb) ** 0.5 + n * 0.5 * rng.standard_normal(rgb.shape[:2])[..., None]
     return (np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8)

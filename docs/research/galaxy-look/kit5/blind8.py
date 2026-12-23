@@ -8,7 +8,7 @@ def cut(f, w, x, y):
     i = Image.open(PH + f + '.jpg'); i.draft('RGB', (2 * w, 2 * w)); i = i.convert('RGB'); i = i.resize((w, int(i.height * w / i.width)), Image.LANCZOS); return i.crop((x, y, x + W, y + H))
 photos = [('photo M81', cut('heic0710a', 1400, 170, 150)), ('photo NGC 4414', cut('opo9925a', 1100, 20, 130)), ('photo NGC 7331', cut('potw1805a', 1400, 340, 230)), ('photo M63', cut('potw1536a', 1100, 20, 240)), ('photo NGC 6744', cut('eso1118a', 1250, 60, 220)),
           ('photo NGC 2841', cut('heic1104a', 1200, 60, 120)), ('photo M96', cut('potw1535a', 1200, 60, 260))]
-v = Image.open(O + sys.argv[1] + '.jpg').convert('RGB'); ours = v.crop((430, 350, 1490, 910))
+v = Image.open(O + sys.argv[1] + '.jpg').convert('RGB'); ours = v.crop((430, 279, 1490, 839))
 for n, seed in enumerate((3401, 3402, 3403)):
     it = [('OURS', ours)] + photos; rn = random.Random(seed); rn.shuffle(it); D = B + 't%d/' % (n + 1); os.makedirs(D, exist_ok=True)
     with open(B + 'key_t%d.txt' % (n + 1), 'w') as f:

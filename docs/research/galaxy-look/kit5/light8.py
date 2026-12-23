@@ -13,8 +13,8 @@ L8 = dict(
     disc_sun=14.0, disc_h=1.05, disc_break=0.9, disc_out=0.45, disc_arm=0.45, disc_rag=0.35,          # the disc's light at 8.2 kpc; its scale over hR; where it breaks (of the radius); the outer scale
     dip=0.85, dip_r=0.9,                                                                              # beside the bar: how much thinner, how far (of the bar's half length)
     bar_sb=60.0, bar_w=0.26, bar_end=1.0, bar_h=0.18,                                                # the long bar's light, half width and half length (of the design's), height (kpc)
-    box_sb=260.0, box_a=0.23, box_b=0.13, box_p=1.0, box_h=0.55, box_waist=0.3, box_at=0.24,        # the bulge: light at its middle, its two lengths (of the bar's half length), height; the waist
-    wing_sb=60.0, wing_r=1.8, wing_h=0.9,                                                            # round it all a wide thin body of old stars, standing high: the far side's dust drowns behind it
+    box_sb=260.0, box_a=0.23, box_b=0.13, box_p=1.0, box_h=0.65, box_waist=0.3, box_at=0.24,        # the bulge: light at its middle, its two lengths (of the bar's half length), height; the waist
+    wing_sb=80.0, wing_r=1.8, wing_h=0.9,                                                            # round it all a wide thin body of old stars, standing high: the far side's dust drowns behind it
     heart_lum=2.5e8, heart_len=0.07, haze_k8=1.0, haze_mot=0.15)
 
 

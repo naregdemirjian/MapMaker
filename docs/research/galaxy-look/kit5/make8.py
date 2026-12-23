@@ -15,8 +15,8 @@ from make5 import glx, sm, hsh, EXT
 from flow7 import pnd, bl
 
 F9 = dict(rim_rag=0.10, npts=1000, nold=1000, gen_pts=1000, grain=0,
-          core=0.9, core_r=0.35, rip=0.050, rip_cold=0.022, rip_warm=0.035, rip_flare=0.8,                  # how far the sheets heave (rms, kpc), how deep each is (rms), how much more so at the rim
-          wisp=0.05, wisp_h=0.22, wisp_L=0.5, wisp_thin=0.14, wisp_patch=1.0, wisp_up=1.5, wisp_smoke=0.4)       # the lifted gas: its share, its height (kpc), its loops' size, how thin the threads (of their size), how unevenly spread, how drawn out upward, the share that is smoke
+          core=0.9, core_r=0.35, rip=0.050, rip_cold=0.022, rip_warm=0.045, rip_flare=0.8, rip_own=0.015, warm_z_L=0.2, floor=0.45, bits=34, bit_len=(1.0, 4.5), bit_r=(9.0, 17.0),                  # how far the sheets heave (rms, kpc), how deep each is (rms), how much more so at the rim, how far each height wanders by itself; over what height the diffuse gas changes its pattern; the gas between the arms (0.85 in round 6); short broken pieces of arm in the outer disc: how many, how long, where (kpc)
+          wisp=0.09, wisp_h=0.22, wisp_L=0.5, wisp_thin=0.14, wisp_patch=1.0, wisp_up=1.5, wisp_smoke=0.4)       # the lifted gas: its share, its height (kpc), its loops' size, how thin the threads (of their size), how unevenly spread, how drawn out upward, the share that is smoke
 WZ = 0.96; WN = 48; WM = 1024                         # the lifted gas's own box: 0.96 kpc to each side in 48 slices, cells of 39 pc
 _dust7 = make7.dust7
 
@@ -24,7 +24,7 @@ _dust7 = make7.dust7
 def sheets(G, K):
     """Where the middle of each kind of gas lies and how deep it is; the young clusters keep to the cold gas they were born in."""
     N = G['hz'].shape[0]; s = K['seed'] * 1000; g = lambda L, k: glx.grf(N, L, s + k); f = np.float32; ax = (np.arange(N) + 0.5) / N * 2 * EXT - EXT; X, Y = np.meshgrid(ax, ax); fl = 1 + K['rip_flare'] * sm((np.hypot(X, Y) - 8.0) / 8.0)
-    a = 0.75 * g(1.5, 81) + 0.55 * g(0.5, 82) + 0.35 * g(0.22, 83); b = 0.75 * g(1.2, 84) + 0.55 * g(0.45, 85) + 0.35 * g(0.2, 86); h = G['hz'] / G['hz'].mean()
+    a = 0.88 * g(1.5, 81) + 0.45 * g(0.6, 82) + 0.15 * g(0.25, 83); b = 0.88 * g(1.2, 84) + 0.45 * g(0.5, 85) + 0.15 * g(0.22, 86); h = G['hz'] / G['hz'].mean()
     G['sheet'] = dict(z0c=(K['rip'] * fl * a).astype(f), hzc=(K['rip_cold'] * fl * h).astype(f), z0w=(K['rip'] * fl * (0.5 * a + 0.87 * b)).astype(f), hzw=(K['rip_warm'] * fl * h).astype(f))
     if 'C' not in G: G['z0'] = G['sheet']['z0c']; return G          # a new galaxy: its clusters are still to be born, in these sheets
     C = G['C']; q = lambda m: glx.sample(m, C['x'], C['y'], mode='nearest')
@@ -74,10 +74,24 @@ def warp(G, K):
     G['zw'] = (0.9 * G['d']['warp'] * sm((R - 0.55 * rm) / (0.8 * rm)) ** 2 * np.sin(np.arctan2(Y, X) - 0.6)).astype(np.float32); return G
 
 
+_more = make7.more_courses
+def courses(K, seed):
+    """The outer disc of real spirals is no even shade but short broken pieces of arm of many sizes with gaps between them (M81): more courses by lot."""
+    was = any(s['name'].startswith('by lot') for s in make7.found.mw_strands()[0]); K, (st, bar, rmax) = _more(K, seed); n = int(K['bits'])
+    if was or n == 0: return K, (st, bar, rmax)
+    rng = np.random.default_rng(seed + 9191); add = []; a, b = K['bit_r']
+    for k in range(n):
+        r0 = math.sqrt(rng.uniform(a * a, b * b)); th0 = rng.uniform(0, 2 * math.pi); u0 = rng.random(); L = K['bit_len'][0] * (K['bit_len'][1] / K['bit_len'][0]) ** u0; m = 120; pit = np.radians(7 + rng.gamma(4, 2.6)) + 0.18 * make7.found.noise1(m, 40, rng); ds = L / m
+        r = r0 + np.cumsum(np.sin(pit)) * ds; th = th0 + np.cumsum(np.cos(pit) / r) * ds; w = rng.uniform(0.8, 2.2)
+        add.append((dict(name='by lot b%d' % k, weight=0.3, width=0.3, pts=np.stack([r * np.cos(th), r * np.sin(th)], 1), fade=(0.35, 0.45)), w, rng.uniform(0.10, 0.24)))
+    st = list(st) + [s for s, _, _ in add]; K = dict(K); K['weights'] = list(K['weights']) + [w for _, w, _ in add]; K['wold'] = list(K['wold']) + [0.4 * w for _, w, _ in add]; K['sigma'] = list(K['sigma']) + [s for _, _, s in add]; K['sig_old'] = list(K['sig_old']) + [1.3 * s for _, _, s in add]; K['arm_end'] = list(K['arm_end']) + [0] * n
+    return K, (st, bar, rmax)
+
+
 def build(K, log=print):
     """A whole galaxy: the plan, the gas in its sheets, the stars' birthplaces, the pink, the lifted gas."""
     make7.F7.update({k: v for k, v in F9.items() if k in make7.F7}); make7.patch(); make5.dust5 = dust8; make7.dust7 = dust8; make6.F6.update({k: v for k, v in F9.items() if k not in make7.F7})
-    make7.relight = make7.restar = lambda G, K, *a: None
+    make7.more_courses = courses; make7.relight = make7.restar = lambda G, K, *a: None
     G = make7.build(K, log); G['light']['So'] = make7._F['F']['So'].astype(np.float32); G['light']['Sg'] = make7._F['F']['Sg'].astype(np.float32); G['own'] = {**F9, **K}
     for k in ('stars', 'stream'): G.pop(k, None)
     return wisps(warp(G, G['K']), G['K'], log)
