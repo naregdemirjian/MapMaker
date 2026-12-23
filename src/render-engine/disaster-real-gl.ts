@@ -420,7 +420,7 @@ void main() { gl_Position = place((i_pos + vec2(i_m.x * a_corner.x + i_m.z * a_c
 const FS_PUFF = (large: boolean) => `${HEAD}
 #define LARGE ${large ? 1 : 0}
 in vec2 v_p; flat in vec4 v_a; flat in vec4 v_b;
-uniform sampler2D u_noise; uniform float u_high; out vec4 o;
+uniform sampler2D u_noise; uniform float u_high; uniform float u_wisps; out vec4 o;
 void main() {
   if (dot(v_p, v_p) >= 1.0) discard;
   // (One that comes or goes is a haze for that while: no pale disc with an edge.)
@@ -432,11 +432,16 @@ void main() {
   float dome = sqrt(1.0 - q), n1 = texture(u_noise, v_p * 0.36 + s.yx).r;
   // (A haze thins all the way out: no disc is seen.)
   float cov = smoothstep(0.0, mix(0.42, 0.95, soft), mix(dome, 1.0 - q, soft) + mix(0.12, 0.7, soft) * (n1 - 0.5)) * smoothstep(1.0, 0.86, dot(v_p, v_p)) * mix(1.0, 1.0 - q, soft * soft);
+#if LARGE == 1
+  // (Seen from near a large one that thins, or is a haze, is frayed at its rim: a plain round one would be a balloon.)
+  float wisp = u_wisps * smoothstep(0.1, 0.5, soft) * smoothstep(14.0, 40.0, v_a.x);
+  cov *= mix(1.0, smoothstep(0.2, 0.75, 0.5 * texture(u_noise, v_p * 0.85 + s).r + 0.5 * texture(u_noise, v_p * 2.3 + s.yx).r + 1.6 * (dome - 0.4)), wisp);
+#endif
   if (cov <= 0.003) discard;
   // (A large one has finer billows on it; one that fades sinks, so that no disc is left standing.)
 #if LARGE == 1
   // (Round heaps with narrow folds between: how far a value lies from the middle. Plain unevenness, as deep as it is high, is rock.)
-  float fine = 0.34 * abs(texture(u_noise, v_p * 0.8 + s).r - 0.5) + 0.2 * smoothstep(16.0, 50.0, v_a.x) * abs(texture(u_noise, v_p * 1.9 + s.yx).r - 0.5) - 0.06;
+  float fine = 0.34 * abs(texture(u_noise, v_p * 0.8 + s).r - 0.5) + 0.2 * smoothstep(16.0, 50.0, v_a.x) * abs(texture(u_noise, v_p * 1.9 + s.yx).r - 0.5) - 0.06; fine *= 1.0 + 0.6 * wisp;
 #else
   float fine = 0.0;
 #endif
@@ -687,8 +692,8 @@ export class RealGL {
       for (const large of [false, true]) {
         const r = large ? few : many;
         if (!r.n) continue;
-        const m = this.prog(large ? 'puff' : 'puffSmall', VS_PUFF, FS_PUFF(large), [['i_pos', 2], ['i_m', 4], ['i_a', 4], ['i_b', 4]], ['u_noise', 'u_high', 'u_to', 'u_rim']);
-        at(m); bind(2, this.noiseTex); gl.uniform1i(m.u.u_noise, 2); gl.uniform1f(m.u.u_high, high);
+        const m = this.prog(large ? 'puff' : 'puffSmall', VS_PUFF, FS_PUFF(large), [['i_pos', 2], ['i_m', 4], ['i_a', 4], ['i_b', 4]], ['u_noise', 'u_high', 'u_wisps', 'u_to', 'u_rim']);
+        at(m); bind(2, this.noiseTex); gl.uniform1i(m.u.u_noise, 2); gl.uniform1f(m.u.u_high, high); gl.uniform1f(m.u.u_wisps, Math.max(0, Math.min(1, (b.big - 1.15) / 0.8)));
         rows(m, r);
       }
       const lit = k < 1 ? this.target(`lit ${k}`, cw, ch, false, true) : null;

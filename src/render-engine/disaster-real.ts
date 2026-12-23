@@ -95,7 +95,7 @@ const finer = (o: RealOne, R: number): number => Math.min(1, o.detail * (1 + Mat
  */
 function heap(r: Rows, o: RealOne, sh: readonly number[], x: number, y: number, size: number, z: number, heat: number, soot: number, alpha: number, seed: number, soft: number, deep = 0): void {
   RealLayers.puff(r, x, y, sh, size, z, heat, soot, alpha, seed, soft);
-  const big = (size / fineOf(o.unit)) * (deep ? 0.36 : 1), n = deep > 2 ? 0 : Math.round(clamp((big - 9) / 2.6, 0, 9) * finer(o, 4 * size) * (1 - smooth(1.6 * soft)));
+  const big = (size / fineOf(o.unit)) * (deep ? 0.36 : 1), n = deep > 2 ? 0 : Math.round(clamp((big - 9) / 2.6, 0, 9) * finer(o, 4 * size) * (1 - smooth(lerp(1.6, 1.05, smooth((big - 24) / 40)) * soft)));
   if (n < 1 || !(alpha > 0.1)) return;
   const h = drawn((seed * 7919) | 0), a0 = TAU * h();
   for (let i = 0; i < n; i++) {
