@@ -296,6 +296,19 @@ sharp, and now their fault was plain to see.
   over the disc than gathered into lanes"); knots and clusters as "soft round dots" with "the same soft glow", 5; the bar, 4.
 - For ours: "a cleaner black sky and crisp, bright blue arms", "a truer black sky and a more natural fade at the rim".
 
+**Ninth run** (galaxy g18: large flows lead, ragged star clouds; `LOG.md` 11, trial 37). No photograph miscalled.
+
+| | the three judges | mean |
+|---|---|---|
+| **The reference** | 95, 88, 90 | **91 %** |
+| **Ours** | 94, 94, 93 | **94 %** |
+| Today's app | 99, 99, 99 | 99 % |
+
+All three rank the reference above ours, today's app last. **Pair, ours beside the reference: the reference 5 of 5, once "narrow",
+four times "plain".** Named in ours, 8 of 8: the dust ("short worm-like strokes that ignore the arms", "short, dark, scratchy
+strokes, like brush hairs or cracks laid over the disc, not continuous lanes"). Also: "almost no background galaxies" (2 of 3),
+"the round glow fades like a vignette". For ours: "good grainy star clouds", a cleaner sky, a more natural rim.
+
 **The seven runs together** (the reference's mean, then ours): 92/97, 90/94, 92/95, 91/94, 93/92, 94/92, 93/94. Ours over today's
 app 15 of 15; ours over the reference 0 of 25, then 2 of 5. Three judges a run cannot part 92 from 94; what they can say is
 that since the fifth run ours is named about as surely as the reference, and today's app always more surely than both.

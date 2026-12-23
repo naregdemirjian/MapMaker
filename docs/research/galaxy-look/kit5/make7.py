@@ -11,7 +11,7 @@ F7 = dict(
     fl_max=1.6, fl_ratio=1.45, fl_cells=2.5, fl_amp=0.42, fl_slope=0.2, fl_most=0.65, fl_wand=0.8, fl_z=1.0, fl_z_L=0.5, fl_small_first=0, fl_swirl=0.8, fl_width=0.03, fl_bend=0.06, fl_marg=0.7,
     fl_life=8.0, fl_life_pow=2.0, fl_strain=5.0, fl_wind=6.0,
     # a line's soft side (kpc); the share of the gas that is diffuse, the least flow that moves it, its cell
-    fl_soft=0.0, fl_in=0.0, fl_in_L=0.1, fl_in_r=(4.0, 4.0), fl_fine=0.0, fl_crisp=0.0, fl_crisp_L=0.05, fl_warm=0.45, fl_warm_in=0.7, fl_warm_out=0.9, cold_at=(0.7, 1.4), fl_warm_L=0.12, fl_warm_cell=0.02, fl_clump=0.1, fl_clump_L=0.13,
+    fl_soft=0.0, fl_in=0.0, fl_in_L=0.1, fl_in_r=(4.0, 4.0), fl_fine=0.0, fl_crisp=0.0, fl_crisp_L=0.05, fl_warm=0.45, fl_warm_in=0.7, fl_warm_out=0.85, cold_at=(0.55, 1.4), fl_warm_L=0.12, fl_warm_cell=0.02, fl_clump=0.1, fl_clump_L=0.13,
     # the arms' own flow to the lane: how much of the way (gas coming in; gas behind), from how far (kpc)
     lane_c=(0.95, 0.7), lane_w=(0.32, 0.3), lane_at=0.25,
     # the gas before any flow: the arms' swell (and the long shades between them: swirl)
@@ -24,7 +24,7 @@ F7 = dict(
     mid_disc=0.24, outer=0.28, star_lum=0.52, age_pow=0.88, zgrad=0.035, gen_lum=0.19, gas_cloud=0.25, haze_arm=0.8, haze_mottle=0.45, sf_hold=1.5, vary=0.6, gap=0.3,
     # the light by rings (kpc, how much more than make6's), found by measuring the reference's rings beside ours
     lit_r=(0, 1.4, 2.4, 4.0, 5.6, 6.5, 9, 10.5, 12, 14, 16, 18), haze_k=0.5, lit_m=(1.0, 1.2, 1.9, 1.55, 1.35, 1.0, 1.64, 1.72, 1.86, 2.2, 7.0, 16.0), rim_round=0.9, rim_rag=0.35, act_bar=0.0, bay_gas=0.45, bar_clear=0.7, bar_clear_w=0.22, near_deep=0.7, near_dim=0.4,
-    grain=50000, grain_far=0.003, grain_old=0.13, grain_pow=1.2, grain_age=30.0, own_k=0.5, own_near=0.8, stream_soft=0.8, stream_pow=0.5, stream_k=1.0, heart=400.0, heart_wide=25.0, heart_r=0.14, mid_bay=0.6, mid_bay_w=0.35, mid_bar=0.75, mid_a=0.8, mid_b=0.13, mid_p=2.0, mid_glow=0.7, mid_glow_r=0.5, bar_k=0.0, comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, swirl=10.0, swirl_n=40, bar_gas=2.5, bar_lane=0.3, bar_sweep=0.35, bar_pull=0.35, bar_even=0.55, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.6, act_arm=0.6, act_wand=0.35)
+    grain=44000, grain_clump=0.0, grain_arm=0.9, grain_law=0.9, grain_top=110.0, grain_far=0.003, grain_old=0.05, grain_pow=1.2, grain_age=20.0, own_k=0.5, own_near=0.8, stream_soft=0.8, stream_pow=0.5, stream_k=1.0, heart=80.0, heart_wide=4.0, heart_r=0.14, mid_bay=0.83, mid_bay_w=0.35, mid_bar=0.65, mid_a=0.95, mid_b=0.11, mid_p=2.0, mid_glow=0.5, mid_glow_r=0.27, bar_k=0.0, comp_n=1024, pieces=14, spurs=16, gas_scale=2.5, swirl=10.0, swirl_n=40, swirl2=8.0, swirl2_n=60, swirl2_w=0.16, bar_gas=2.5, bar_lane=0.3, bar_sweep=0.35, bar_pull=0.35, bar_even=0.55, sf_uneven=1.2, young_col=(0.60, 0.84, 1.0), gen_col=(0.74, 0.88, 1.0), act=0.6, act_arm=0.6, act_wand=0.35)
 
 
 def laneflow(K, N, seed, F):
@@ -105,7 +105,16 @@ def swirls(K, F, seed):
         pit = np.radians(8 + rng.gamma(4, 1.8)) + 0.16 * found.noise1(m, 60, rng); r = r0 + np.cumsum(np.sin(pit)) * ds; th = th0 + SPIN * -np.cumsum(np.cos(pit) / r) * ds
         q = np.stack([r * np.cos(th), r * np.sin(th)], 1); w = sm(u / 0.35) * sm((1 - u) / 0.45) * np.clip(1 + 0.5 * found.noise1(m, 45, rng), 0.1, 2) * rng.uniform(0.5, 1.2); wd = rng.uniform(0.14, 0.34) * (0.6 + 0.1 * r)
         dist, idx = Tree(q).query(P, distance_upper_bound=2.0); I = np.nonzero(np.isfinite(dist))[0]; idx = idx[I]; g[I] += (w[idx] * np.exp(-0.5 * (dist[I] / wd[idx]) ** 2)).astype(np.float32)
-    f = 1 + K['swirl'] * g.reshape(N, N) * sm((F['R'] - 0.8) / 1.2) * (1 - sm((F['R'] - 7.5) / 3.5)); b = np.minimum((F['R'] * 10).astype(np.int32), 299); mean = np.bincount(b.ravel(), f.ravel(), 300) / np.maximum(np.bincount(b.ravel(), minlength=300), 1)
+    f = 1 + K['swirl'] * g.reshape(N, N) * sm((F['R'] - 0.8) / 1.2) * (1 - sm((F['R'] - 7.5) / 3.5))
+    if K['swirl2'] > 0:                       # further out, thinner ones: feathers that leave the arms and trail between them
+        g = np.zeros(N * N, np.float32); rng = np.random.default_rng(seed + 5252)
+        for k in range(int(K['swirl2_n'])):
+            r0 = 5.5 + 8.5 * rng.random() ** 0.8; th0 = rng.uniform(0, 2 * math.pi); L = rng.uniform(3.0, 8.0); m = 240; u = np.linspace(0, 1, m); ds = L / m
+            pit = np.radians(12 + rng.gamma(4, 3.0)) + 0.2 * found.noise1(m, 50, rng); r = r0 + np.cumsum(np.sin(pit)) * ds; th = th0 + SPIN * -np.cumsum(np.cos(pit) / r) * ds
+            q = np.stack([r * np.cos(th), r * np.sin(th)], 1); w = sm(u / 0.2) * (1 - u) ** 0.8 * np.clip(1 + 0.6 * found.noise1(m, 40, rng), 0.1, 2) * rng.uniform(0.4, 1.3); wd = K['swirl2_w'] * rng.uniform(0.6, 1.6)
+            dist, idx = Tree(q).query(P, distance_upper_bound=1.2); I = np.nonzero(np.isfinite(dist))[0]; idx = idx[I]; g[I] += (w[idx] * np.exp(-0.5 * (dist[I] / wd) ** 2)).astype(np.float32)
+        f = f + K['swirl2'] * g.reshape(N, N) * sm((F['R'] - 5.0) / 2.0) * (1 - sm((F['R'] - 12.5) / 3.0))
+    b = np.minimum((F['R'] * 10).astype(np.int32), 299); mean = np.bincount(b.ravel(), f.ravel(), 300) / np.maximum(np.bincount(b.ravel(), minlength=300), 1)
     F['sig'] = (F['sig'] * f / np.interp(F['R'], (np.arange(300) + 0.5) / 10, ndi.gaussian_filter1d(mean, 4))).astype(np.float32)
 
 
@@ -253,15 +262,21 @@ def grain7(G, K, h=36.0, box=None):
     brightness; so a nearer view (h, kpc high) must go down to fainter ones, by the square of its nearness, and then shows as
     many again, few bright and many faint, as Hubble's M83 does at every scale. Laid only within the box (kpc) looked at.
     Most drift from the young clusters, some belong to the old disc."""
-    rng = np.random.default_rng(K['seed'] * 1000 + 777); C = G['C']; f = np.float32; near = min(1.0, h / 36.0); L0 = 1.2 * near ** (2 + K['near_deep']);          # close in, most stars are faint grain, few stand out
-    n = K['grain'] * min(1.0, h / 36.0) ** 0.15 * 6.5 / L0
-    w = C['mass'].astype(np.float64) ** K['grain_pow'] * np.exp(-C['age'] / K['grain_age']) * burst(K, C['x'], C['y']) ** K['burst_grain']; W = w.sum(); hz = G['light']['haze'][::4, ::4]; m = hz.shape[0]; q = hz.ravel().astype(np.float64); Q = q.sum(); cell = 2 * EXT / m; I = np.arange(w.size); J = np.arange(q.size)
+    rng = np.random.default_rng(K['seed'] * 1000 + 777); C = G['C']; f = np.float32; near = min(1.0, h / 36.0); L0 = 1.2 * near ** (2 + K['near_deep']); pw = K['grain_law']; top = K['grain_top']          # close in, most stars are faint grain, few stand out
+    n = K['grain'] * min(1.0, h / 36.0) ** 0.15 * (6.5 / L0) ** pw
+    # stars stand gathered: photographs' points scatter twice to thrice as much from place to place as ours strewn by age and mass alone
+    M = 1024; gath = np.exp(K['grain_clump'] * (0.75 * glx.grf(M, 0.35, K['seed'] * 1000 + 778) + 0.75 * glx.grf(M, 1.1, K['seed'] * 1000 + 779)))
+    if K['grain_arm'] > 0:                    # and they stand where the young light is, few between the arms
+        t = G['light']['stream']; t = ndi.gaussian_filter(t, 0.15 / (2 * EXT) * t.shape[0]); t = t[(np.arange(M) + 0.5).astype(int) * t.shape[0] // M][:, (np.arange(M) + 0.5).astype(int) * t.shape[1] // M]; g = (np.arange(M) + 0.5) / M * 2 * EXT - EXT; b = (np.hypot(g[None], g[:, None]) / 0.25).astype(int); r = ndi.gaussian_filter1d(np.bincount(b.ravel(), t.ravel()) / np.maximum(np.bincount(b.ravel()), 1), 3)
+        gath = gath * np.clip(t / np.maximum(r[b], 1e-9), 0.03, 5.0) ** K['grain_arm']
+    at = lambda x, y: gath[np.clip(((y + EXT) / (2 * EXT) * M).astype(int), 0, M - 1), np.clip(((x + EXT) / (2 * EXT) * M).astype(int), 0, M - 1)]
+    w = C['mass'].astype(np.float64) ** K['grain_pow'] * np.exp(-C['age'] / K['grain_age']) * burst(K, C['x'], C['y']) ** K['burst_grain'] * at(C['x'], C['y']); W = w.sum(); hz = G['light']['haze'][::4, ::4]; m = hz.shape[0]; q = (hz * gath[np.arange(m) * M // m][:, np.arange(m) * M // m]).ravel().astype(np.float64); Q = q.sum(); cell = 2 * EXT / m; I = np.arange(w.size); J = np.arange(q.size)
     if box is not None:
         cx, cy, b = box[0], box[1], box[2] + 0.3; I = np.nonzero((np.abs(C['x'] - cx) < b) & (np.abs(C['y'] - cy) < b))[0]; g = (np.arange(m) + 0.5) * cell - EXT; J = np.nonzero(((np.abs(g - cy) < b)[:, None] & (np.abs(g - cx) < b)[None]).ravel())[0]
     n1 = int(n * (1 - K['grain_old']) * w[I].sum() / W); n2 = int(n * K['grain_old'] * q[J].sum() / Q); i = I[rng.choice(I.size, n1, p=w[I] / w[I].sum())]; a = C['age'][i]
     d = 0.015 + K['grain_far'] * a; x = C['x'][i] + d * rng.standard_normal(n1); y = C['y'][i] + d * rng.standard_normal(n1); z = 0.5 * C['z'][i] + 0.03 * rng.standard_normal(n1)
     j = J[rng.choice(J.size, n2, p=q[J] / q[J].sum())]; x2 = ((j % m) + rng.random(n2)) * cell - EXT; y2 = ((j // m) + rng.random(n2)) * cell - EXT
-    lum = L0 / (1 - rng.random(n1 + n2) * (1 - L0 / 60.0)); lum = lum * np.exp(-lum / 60.0) * near ** K['near_dim']
+    lum = L0 * (1 - rng.random(n1 + n2) * (1 - (L0 / top) ** pw)) ** (-1 / pw); lum = lum * np.exp(-lum / top) * near ** K['near_dim']
     c1 = np.array([0.66, 0.84, 1.0]) * np.exp(0.10 * rng.standard_normal((n1, 1)) * np.array([1.0, 0.2, -0.8])); c1[rng.random(n1) < 0.13] = (1.0, 0.62, 0.42); c2 = np.array([1.0, 0.92, 0.80]) * np.exp(0.12 * rng.standard_normal((n2, 1)) * np.array([0.4, -0.2, -1.0]))
     return dict(x=np.r_[x, x2].astype(f), y=np.r_[y, y2].astype(f), z=np.r_[z, 0.08 * rng.standard_normal(n2)].astype(f), lum=lum.astype(f), col=np.concatenate([c1, c2]).astype(f))
 
