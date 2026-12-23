@@ -88,7 +88,8 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   out: `asItIsNow` (D1017). Asked of the session that made them.
   **Mended** (D4019, joined at `29b78184`, 04:00 UTC; 2,233 of 2,233 by its count; its sheet looked at): deserts now, grey as they
   open. **Found by it, on every planet**: once the land in detail is made, "Colouring the land in detail… 85 %" stays under the
-  map until the project is opened again (`endColouring` compares the settings' object, made anew each time). Its mend asked for.
+  map until the project is opened again (`endColouring` compares the settings' object, made anew each time). **Mended** (D4020,
+  joined at `d2b14b51`, 04:50 UTC; 2,237 of 2,237 by its count; its picture and its code looked at): good. It is in `main` too, since D502.
 - **Star maps, L4, Deep space in 3D** (D6013; 22 December, 23:30 UTC; its pictures beside the design, both maps' views, the
   flight). Very good, nothing goes back. By its own word: speed on a real card not measured; low down the foremost veils
   softer and bluer than the design's; shots, exports and posters still draw plain space with dots (L5, for the main session).
