@@ -60,9 +60,24 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   For step 3: a quick planet's air is the Earth's, whatever its kind (the gas giant's purple).
   **Mended** (`0581b56b`, joined 00:20 UTC; looked at again at `86e9872c`): six kinds opened, each as the rule says; a lava world
   at full size, smooth. The script opens each kind in a browser of its own now (one planet's look had carried over to the next).
+- **Globe, D1015's second part, D1017 and step 3's brief** (23 December, 02:00 UTC): bare rock in its own hue, and a dry world's air as
+  deep as it is (8 km for 48, no violet): both good. The brief can be started from: by my eye too its trial's clouds make
+  "Photo" the richer look. Its patch for ozone by oxygen: asked for now (a Mars-like world loses its violet rim; nothing worse).
+- **The whole globe is paler than photographs, the real Earth too** (found holding step 3's NASA pictures beside the app's Earth;
+  `docs/research/control-room/globe-contrast.jpg`). My "the air is right" above only compared the app with itself. Clear sea
+  89 108 141 in the app, 34 48 65 in NASA's (EPIC); a plain display of the app's very light would give 64 78 104, so a good part is
+  the film curve (AgX with a contrast of 1.12; it is made to be followed by more). Tried in a copy: contrast 1.35 with colour
+  1.4 (the sea too blue); **1.6 with 1.1: clearly deeper**, sea 51 69 104. It dims the city lights and hides the Milky Way: their
+  light must rise with it. What is left is the light itself: the desert as bright as thick cloud (0.92; NASA's 0.33), a blue veil
+  over land. Not built: a prepared trial asked for, for the main session to judge **before** step 3, whose pictures go
+  through the same curve.
 - **For Map Studio, on Thursday, seen on the way** (old faults, nothing built): a quick barren moon and a quick gas giant have
   blue rivers on their flat maps (`climateOf` knows both as `barren`); a quick frozen world is white by its palette but, by its
   climate, bare land within 30 degrees of its equator ("Photo", the satellite colours).
+- **For Map Studio, a fault of D4015 and D4018** (found by the globe, checked here): `ownRock` and `tintsMeanwhile` read the
+  heat of a planet with its seas still in place. An Earth-like planet at 0.6 to 0.9 of the Earth's distance, dry and at 61 to
+  0 degrees, counts as rock baked dry (1,729 to 1,362 degrees): no satellite colours, lava's tints as it opens. The way
+  out: `asItIsNow` (D1017). Asked of the session that made them.
 - **Star maps, L4, Deep space in 3D** (D6013; 22 December, 23:30 UTC; its pictures beside the design, both maps' views, the
   flight). Very good, nothing goes back. By its own word: speed on a real card not measured; low down the foremost veils
   softer and bluer than the design's; shots, exports and posters still draw plain space with dots (L5, for the main session).
