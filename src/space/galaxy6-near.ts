@@ -70,7 +70,7 @@ export function shownPieces(e: Eye6, level: number, warp: readonly [number, numb
   }).flat(), range = (i: 0 | 1): [number, number] => (flat ? [0, rows - 1] : [Math.max(Math.floor((Math.min(...corners.map((c) => c[i])) + EXT) / side), 0), Math.min(Math.floor((Math.max(...corners.map((c) => c[i])) + EXT) / side), rows - 1)]);
   const [x0, x1] = range(0), [y0, y1] = range(1), found: Array<[number, number, number]> = []; if ((x1 - x0 + 1) * (y1 - y0 + 1) > 40 * most + 400) return new Array(most + 1).fill([0, 0]);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    const X = -EXT + x * side, Y = -EXT + y * side, near = Math.hypot(Math.max(X, -X - side, 0), Math.max(Y, -Y - side, 0)); if (near > 19.4) continue;          // (no gas out there)
+    const X = -EXT + x * side, Y = -EXT + y * side, near = Math.hypot(Math.max(X, -X - side, 0), Math.max(Y, -Y - side, 0)); if (near > 18.8) continue;          // (no gas out there but a breath: the four corners of the coarsest level)
     const mx = X + side / 2, my = Y + side / 2, r = Math.hypot(mx, my), k = Math.min(Math.max((r - warp[1]) / warp[2], 0), 1) ** 2 * (3 - 2 * Math.min(Math.max((r - warp[1]) / warp[2], 0), 1)), up = warp[0] * k * k * Math.sin(Math.atan2(my, mx) - warp[3]), h = 0.09 + 0.07 * Math.min(Math.max((r - 8) / 8, 0), 1);
     const ends = [0, 1, 2, 3, 4, 5, 6, 7].map((n): V3 => [X + (n & 1) * side, Y + ((n >> 1) & 1) * side, up + (n & 4 ? h : -h)]), before = ends.filter((p) => deep(p) > 0.02 * e.distance).length;
     // (beside or behind an eye close over the galaxy)
@@ -136,7 +136,7 @@ export class Near6 {
     this.drop(); if (!next) { if (this.only === null) this.shut(); return null; }
     if (!this.spare.length) { const old = [...this.pieces].filter(([n]) => !names.has(n)).sort((a, b) => a[1].used - b[1].used)[0]; if (!old) return null; this.pieces.delete(old[0]); this.spare.push(old[1].layer); }
     const piece: Piece6 = { level, x: next[0], y: next[1], layer: this.spare.pop()!, used: this.now }, pics = new Set<Pic>();
-    const making = { piece, pics, list: this.jobs(piece, pics), at: { n: 0 } }; this.making = making; return making;
+    const making = { piece, pics, list: this.jobs(piece, pics, this.only === null && lack.length === 1 && level === w.level), at: { n: 0 } }; this.making = making; return making;
   }
   /** Lets go of a piece half made. */
   private drop(): void { const m = this.making; if (!m) return; this.spare.push(m.piece.layer); this.card.free(...m.pics); this.making = null; }
@@ -177,8 +177,8 @@ export class Near6 {
     return { list: this.card.pic(wide, high, this.card.gl.RGBA32F, false, list), keys: this.card.pic(wide, high, this.card.gl.RG32UI, false, keys), wide, n: take.length };
   }
 
-  /** All the work of one piece. */
-  private jobs(p: Piece6, pics: Set<Pic>): MakeJob[] {
+  /** All the work of one piece (`last`: a view has all of its own then, and what they are made with goes). */
+  private jobs(p: Piece6, pics: Set<Pic>, last: boolean): MakeJob[] {
     const { card, s, m } = this, gl = card.gl, keep = (q: Pic): Pic => { pics.add(q); return q; }, d = cellAt(p.level), side = sideAt(p.level), x0 = -EXT + p.x * side, y0 = -EXT + p.y * side, corner = [x0 - EDGE * d, y0 - EDGE * d], work = corner.map((v) => v - MARGIN * d);
     const four = (a: Float32Array | Uint16Array): Pic => { const n = Math.round(Math.sqrt(a.length / 4)); return card.pic(n, n, gl.RGBA16F, true, a); };
     if (!this.store) {
@@ -218,7 +218,7 @@ export class Near6 {
         u_wing: s.sheet.wing[0], u_softly: soft, u_meanBy: near.meanBy, u_pow: s.sheet.power, u_tighter: TIGHTER[p.level], u_denser: DENSER[p.level],
       }), 1, p.layer),
       card.pass('gas', store.stands, FULL_VS, STANDS_FS, () => laid, 1, p.layer), smaller(store.fine, store.half), smaller(store.half, store.quarter),
-      card.once(() => { card.free(...pics); this.pieces.set(nameOf(p.level, p.x, p.y), p); this.making = null; }),
+      card.once(() => { card.free(...pics); this.pieces.set(nameOf(p.level, p.x, p.y), p); this.making = null; if (last) this.shut(); }),
     ];
   }
 }

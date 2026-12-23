@@ -22,6 +22,40 @@ Its making again, after a change to the Milky Way's look: `docs/research/galaxy-
 
 Three new tests and one more line in the globe's. All behind the switch, but for the globe's mend. **Not yet**: the switch (after step 3b).
 
+## D3014 (23 December 2026): look 6, step 3b: close in, and every other picture by the new galaxies; still behind the switch
+
+**Why.** Step 3b of the building plan (D3008). Nearer than some 15 parsecs a pixel the whole galaxy's cells (13 parsecs) were only shown larger; renders, posters, films, shots, see-through stills and small pictures of these galaxies were still drawn by today's look.
+
+**Close in** (`galaxy6-near*.ts`). *Finer pieces* of gas round the place looked at, on a grid fixed to the galaxy: five levels, cells of 6.5 to 0.41 parsecs, 1,024 cells a side, by the same laws and lots as the whole, in slices while the map goes on. A view asks for the level whose cells are no wider than 0.7 of a
+pixel, if no more than 32 pieces cover it (on a slow card fewer, so coarser). A few coarser ones come first; when all are there the picture passes over in half a second; while the view moves, what is there serves. *Two sheets* (D3010): the threads are the pieces', the diffuse gas one picture of the whole galaxy. *Stars*: a step of the zoom draws
+stars 1.5 magnitudes fainter one by one, and takes them out of the haze. *The faults*: the thin dark arches and the teeth in broad dust came from the height of the sheet the threads lie in, which heaves by small waves; a thin sheet folds over itself where it is seen aslant. The pieces lie in the same sheet, calmed. The pink clouds have an inside down to the nearest.
+
+**Every other picture** (`galaxy6-final.ts`, `galaxy6-small.ts`). *Renders, posters, zoomable pictures, shots, exports, films*: a picture as large as a map's is the map's at rest. A larger one is the same view first (it gives what counts in the map's pixels: the lens's glow, the holding back of the bright middle; sky stars and grain grow with the picture), then parts of
+1,024 pixels with pieces as fine as their own pixels ask for; drawn from the middle outward, held and taken up again. *Smaller ones* (map cards, thumbs, faces, small films) are the map's picture made small, each pixel the mean of what it covers. *See-through*: an empty place is empty. *A film's near lens* sees as many sky stars as the map's. *A film passes softly* from one
+fineness to the next, over half a second, as the map does. A picture under way says how far the galaxy itself is.
+
+**Measured** (test browser, no graphics card, software drawing on one core of four, others busy; 1,916 x 1,118).
+
+| Parsecs a pixel | Level, pieces | Pieces made in | Picture | Light against the step before (of 255) |
+|---|---|---|---|---|
+| 14.9 | 1, 32 | 150 s | 55 s | -1 |
+| 7.5 | 1, 15 | 98 s | 38 s | +5 |
+| 3.7 | 2, 17 | 112 s | 53 s | -2 |
+| 1.9 | 3, 18 | 201 s | 67 s | -5 |
+| 0.93 | 4, 19 | 252 s | 99 s | -12 |
+| 0.47 | 5, 22 | 362 s | 126 s | - |
+
+Moving against at rest at three zooms in the app: light 0.1 to 0.2 of 255 apart, the worst square of 24 pixels 1.2; a frame 73 to 96 ms. **On the card**: the pieces 186 MB, always; in all 591 MB at rest close in, 813 at most while a step of the zoom is made ready (some 850 at the nearest; whole views 363, at most 585). A poster of 8,192 x 4,780: 26 min, 885 MB at most; made small it is the map's picture within 0.6 of 255 (squares of 16 pixels). Twice the map's size: 4 min; close in 53 min; no seams.
+A film's frame 24 to 44 s. A render and a poster held and resumed: 0 apart. The area's browser test with look 6 on (small galaxies): shots, resume, film, FINAL right; switch off: its 18 kept pictures identical. Types, 2,405 unit tests, build.
+
+**Tried and not kept.** The whole galaxy's own dust calmed in the same way (two tries): the arches go, and with them the ragged dust that makes the first view rich.
+
+**Known, or not sure of.** No real card's times are known. The dust's fine shape changes as the pieces come in (from arches to threads): once, softly, near 15 parsecs a pixel. A few upright red strokes are left in pink clouds seen aslant. On galaxies other than the Milky Way the pieces' pink is 0.5 to 1.1 of the whole's, their dust 1.0 to 1.16. A small galaxy's
+thumb takes seconds, since the galaxy is made for it (here 30 s): the studio's gallery stays dark so long.
+
+**For the next steps.** The opening view drawn from the 32 pieces of the first level has no arches (`b3-15`; 186 MB more, on a card some seconds): not built, the parent's choice. Step 6: the gallery needs kept pictures of its starting points. The test hooks `galaxySheet` and `galaxyFaceCheck` draw at once and give nothing for look 6 unless the picture was made before.
+Pictures `docs/research/galaxy-look/b3-11` to `b3-15`; tools and stages: `docs/research/galaxy-look/b3/README.md`.
+
 ## D3013 (23 December 2026): the look's worst known fault mended: pink clouds and young star clouds of uneven sizes, in every kind
 
 **Why.** The first item of the plan's step 5, tried early because the law was known (`LOG.md` section 12, 1b) and three numbers decide it: the glowing clouds were too alike, many of one middling size: the first on round 7's list of what still gives ours away.

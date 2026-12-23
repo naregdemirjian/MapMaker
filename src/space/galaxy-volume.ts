@@ -97,7 +97,7 @@ export interface ShotsAbout { frames: ReadonlyArray<{ shot: GalaxyShot; off: num
 /** Those within half a second of one (`at`: a frame's shot, null where it is this one's own; `loops`: the last frame is followed by the first). None: undefined. */
 export function shotsAbout(at: (frame: number) => GalaxyShot | null, i: number, frames: number, fps: number, loops = false): ShotsAbout | undefined {
   const over = Math.max(1, Math.round(fps / 2)), out: Array<{ shot: GalaxyShot; off: number }> = [];
-  for (let k = Math.ceil(i - over); k <= i + over; k++) { const off = k - i, j = loops ? (k + frames) % frames : k; if (Math.abs(off) < 1e-6 || Math.abs(off) >= over || j < 0 || j > frames - 1) continue; const shot = at(j); if (shot) out.push({ shot, off }); }
+  for (let k = Math.ceil(i - over); k <= i + over; k++) { const off = k - i, j = loops ? ((k % frames) + frames) % frames : k; if (Math.abs(off) < 1e-6 || Math.abs(off) >= over || j < 0 || j > frames - 1) continue; const shot = at(j); if (shot) out.push({ shot, off }); }
   return out.length ? { frames: out, over } : undefined;
 }
 export function shotOf(view: SpaceView, k = 1): GalaxyShot {
