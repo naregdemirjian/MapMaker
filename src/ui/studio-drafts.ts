@@ -11,7 +11,6 @@ import { newDesign, FACE_LOOK, type GalaxyFace } from '../space/galaxy-design.ts
 import { galaxyShapeKey, appearanceOf } from '../space/galaxy-look.ts';
 import { galaxyVolume } from '../space/galaxy-volume.ts';
 import { Api } from './api.ts';
-import { spaceCamera } from '../space/space-view.ts';
 import { definitionProblems, type PlanetDefinition } from '../planet/model/definition.ts';
 import { gregorian, PRESENT_YEAR } from '../core-time/index.ts';
 import { VIEWER } from './shell/dock.ts';
@@ -162,7 +161,7 @@ export function applyGalaxy(work: GalaxySettings, name: string, spaceId: string 
   if (!id) return false;
   // (As the New map page does: the map in front, seen at an angle, all of it in view.)
   s.set({ spaceId: id, layerId: s.world!.all('layer').find((l) => l.space_id === id && l.kind === 'partition')?.id ?? s.world!.all('layer').find((l) => l.space_id === id)?.id ?? '', selection: null, tool: 'select' });
-  s.setCamera(spaceCamera());
+  s.setCamera(s.spaceHome());
   s.openPanel(VIEWER);
   dropDraft('galaxy', 'new');
   return true;

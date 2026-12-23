@@ -20,7 +20,6 @@ import type { MapLink } from '../../world-model/world-settings.ts';
 import { gregorian, PRESENT_YEAR } from '../../core-time/index.ts';
 import { isBaseEvent } from '../../world-model/schema.ts';
 import { planetParamsOf, type PlanetParams } from '../../terrain/planet.ts';
-import { spaceCamera } from '../../space/space-view.ts';
 import { newMilkyWay } from '../../space/galaxy6-view-on.ts';
 import { PlanetChooser, newSeed, Modal } from './Dialogs.tsx';
 import { NewStarMapForm } from '../star/StarDialogs.tsx';
@@ -238,7 +237,7 @@ export function MapGallery() {
       // (D381) A new flat map opens on the build bar's first step; (flatcity-27) a new city on Layout, its streets first.
       ...(flat ? { tool: 'build' as const, flatTool: { ...s.flatTool, ...(startGround ? { ground: startGround } : {}), step: kind === 'city' ? 'layout' as const : 'ground' as const, ...(kind === 'city' ? { names: { ...s.flatTool.names, nk: 'district' } } : {}) }, flatDraft: [] } : {}) });
     // A map of space opens looking down at its plane at an angle, all of it in view.
-    if (space) s.setCamera(spaceCamera());
+    if (space) s.setCamera(s.spaceHome());
     // The Earth through geological time (D134): its timeline from 540 million years ago to today, at Pangaea.
     if (kind === 'paleo') { s.fitTimeline(); s.setTime(gregorian.fromCivil({ year: PRESENT_YEAR - 250_000_000 })); }
     const y = Math.round(Number(startYear));

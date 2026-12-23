@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLiveMap, store, type MenuItem } from '../store.ts';
 import { controlsKey } from '../keys.ts';
 import * as cmd from '../../domain/commands.ts';
-import { makeSpaceView, orbitCamera, panSpaceCamera, dollySpaceCamera, turnChart, homeCamera, cameraToBody, placeOf, spaceCamera, widerSpace, type SpaceView as View3 } from '../../space/space-view.ts';
+import { makeSpaceView, orbitCamera, panSpaceCamera, dollySpaceCamera, turnChart, homeCamera, cameraToBody, placeOf, widerSpace, type SpaceView as View3 } from '../../space/space-view.ts';
 import { SpaceRenderer, type DrawnStar } from '../../space/space-renderer.ts';
 import { spaceScene, spaceReach } from '../../space/scene.ts';
 import { rowPivot, turnRow } from '../../space/solar-row.ts';
@@ -157,7 +157,7 @@ export function SpaceView() {
   const flatHere = !picture && isPictureCamera(stored) && settings?.catalogue === 'galaxy';
   // (Side by side, D5000: as far as shows the whole row in this window, however it is turned.)
   const reach = (turn: number) => spaceReach(scene, own.w, own.h, turn);
-  const camera: Camera = flatHere ? spaceCamera() : !shot && !chart && !picture && stored.rotation ? { ...stored, rotation: 0 } : stored;
+  const camera: Camera = flatHere ? store.spaceHome() : !shot && !chart && !picture && stored.rotation ? { ...stored, rotation: 0 } : stored;
   const drawn = rendering && job ? pictureView({ file: '', width: job.width, height: job.height, camera: { lon: s.camera.lon, lat: s.camera.lat, zoom: s.camera.zoom, rotation: 0, target: s.camera.target as [number, number, number] | undefined }, shape: '', appearance: appearanceOf(null), exposure: 1, samples: 0, lens: galaxyLens(galaxy), at: '' }, pictureCamera(), own.w, own.h, scene.radius)
     : picture ? pictureView(picture, stored, own.w, own.h, scene.radius) : makeSpaceView(camera, own.w, own.h, reach(camera.rotation), chart, galaxyLens(scene.galaxy));
   const view = shot ? drawn : widerSpace(drawn, { left, top, right: size.w - own.w - left, bottom: size.h - own.h - top });
@@ -211,7 +211,7 @@ export function SpaceView() {
     renderer.current.render(ctx, view, cat, {
       transparent: !!shot?.transparent, grid: !scene.row && (shot ? shot.graticule : true), dropLines: scene.dropLines !== false, row: scene.row, live: true,
       names: shot && !shot.labels ? 'none' : lookOnly ? 'few' : 'auto', selected: shot ? null : laneFrom ?? (s.selection?.kind === 'star' ? s.selection.id : null), holdings, lanes,
-      rings: scene.rings, axisLabel: scene.axisLabel, orbits: scene.orbits, realmReach: scene.realmReach, armNames: scene.armNames, planets: scene.planets, atlas: scene.atlas,
+      rings: scene.rings, axisLabel: scene.axisLabel, orbits: scene.orbits, realmReach: scene.realmReach, armNames: scene.armNames, planets: scene.planets, atlas: scene.atlas && !shot && (s.tool === 'systems' || s.tool === 'lanes') ? { ...scene.atlas, pick: true } : scene.atlas,
       // (The galaxy: its render, the picture being rendered, in three dimensions, or where the card cannot, flat.)
       photo: rendering ? job!.canvas : picture ? imageNow(picture.file) : undefined,
       volume: galaxy && volumeOk && !rendering ? { galaxy, look: appearanceOf(galaxy.appearance) } : undefined,
@@ -415,7 +415,7 @@ export function SpaceView() {
         { label: `Bring the view to ${st.name}`, run: () => setCamera(centredOn(st, true)), testId: 'space-menu-go' },
         { label: 'Its properties', run: () => store.openPanel('properties'), testId: 'space-menu-properties' },
       ] : [
-        { label: 'The whole map in view', run: () => store.setCamera(picture ? pictureCamera() : homeCamera(stored, chart)), testId: 'space-menu-home' },
+        { label: 'The whole map in view', run: () => store.setCamera(picture ? pictureCamera() : homeCamera(stored, chart, store.spaceHome().zoom)), testId: 'space-menu-home' },
         { label: 'How it looks…', run: () => store.set({ dialog: 'sky-look' }), testId: 'space-menu-look' },
       ];
       openMenu({ clientX: e.clientX, clientY: e.clientY, preventDefault: () => undefined }, items, st?.name ?? space?.name);
@@ -487,7 +487,7 @@ export function SpaceView() {
   const zoom = <div className="hud-buttons">
     <button className="icon-only" title="Zoom in" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, own.w, own.h, 0.5) : { ...camera, zoom: Math.min(scene.row ? 9 : Infinity, camera.zoom + 0.5) })}><Icon name="plus" /></button>
     <button className="icon-only" title="Zoom out" onClick={() => store.setCamera(picture ? zoomPicture(stored, picture, own.w, own.h, -0.5) : { ...camera, zoom: Math.max(scene.row ? -1.5 : -Infinity, camera.zoom - 0.5) })}><Icon name="minus" /></button>
-    <button className="icon-only" title="Whole map" onClick={() => store.setCamera(picture ? pictureCamera() : homeCamera(stored, chart))} data-testid="space-home"><Icon name="home" /></button>
+    <button className="icon-only" title="Whole map" onClick={() => store.setCamera(picture ? pictureCamera() : homeCamera(stored, chart, store.spaceHome().zoom))} data-testid="space-home"><Icon name="home" /></button>
   </div>;
   // (space-28, D542) Held stars keep their numbers when the stars are made again, so other stars become theirs: said
   // on the button before, and after with Undo at hand.

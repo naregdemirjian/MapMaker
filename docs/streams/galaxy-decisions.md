@@ -3,6 +3,17 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3015 (23 December 2026): the Milky Way whole in the app, step 4b (under way): how near it opens, star systems that do not cloud it
+
+(D3014 is step 3b's.)
+
+**It opens nearer.** The new look's light ends well inside the outer ring, so a galaxy opened small in its map. A galaxy of the new look opens (and stands at the Whole map button, and at a shot's Reset camera) as near as the shape of its map allows with the outer ring in view, a third nearer at most (zoom 0.45). Flat charts, today's looks and every other map of space open as before.
+
+**Its star systems show quietly where they crowd.** Their white dots looked like the galaxy's own stars, and from the side they lay over the dust lane like beads. Now each is as plain as it has room (full at some 30 pixels to itself; a seventh of that at the least), so they are quiet in the whole view, gone from the lane, and plain close in.
+With a tool in hand that takes star systems (Star systems, Lanes) all are plain; one chosen or held always is.
+
+**Seen in the app** (`b4-4-in-the-app-as-it-opens.jpg`, `b4-5-in-the-app-from-the-side.jpg`). Two new tests. Behind the switch, like the rest.
+
 ## D3013 (23 December 2026): the look's worst known fault mended: pink clouds and young star clouds of uneven sizes, in every kind
 
 **Why.** The first item of the plan's step 5, tried early because the law was known (`LOG.md` section 12, 1b) and three numbers decide it: the glowing clouds were too alike, many of one middling size: the first on round 7's list of what still gives ours away.

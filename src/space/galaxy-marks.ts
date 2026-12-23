@@ -214,9 +214,9 @@ const PLANETARY = /\b(Ring|Helix|Cat's Eye) Nebula\b/;
  * A place by the symbol star atlases give its kind, `r` pixels across from its middle: the Sun a ring with a dot,
  * black holes dark rings, nebulae squares, planetary nebulae rings with four rays, open clusters dotted rings,
  * globular clusters crossed rings, the remains of supernovae bursts of rays, pulsars beams, stars four-pointed,
- * galaxies ellipses; star systems small points.
+ * galaxies ellipses; star systems small points (`strength`: how plain these are, 0 to 1).
  */
-export function placeMark(ctx: CanvasRenderingContext2D, kind: string, name: string, x: number, y: number, r: number, colour: string, u: number): void {
+export function placeMark(ctx: CanvasRenderingContext2D, kind: string, name: string, x: number, y: number, r: number, colour: string, u: number, strength = 1): void {
   const lw = Math.max(0.8, 1.25 * u);
   ctx.save();
   ctx.lineWidth = lw;
@@ -290,8 +290,8 @@ export function placeMark(ctx: CanvasRenderingContext2D, kind: string, name: str
       break;
     case 'star system':
       // (Small and light, a faint shadow round it: hundreds of them must not cloud the galaxy.)
-      ctx.fillStyle = 'rgba(0,0,0,0.28)'; circle(r + Math.max(0.6, 0.8 * u)); ctx.fill();
-      ctx.globalAlpha = 0.85; ctx.fillStyle = colour; circle(r); ctx.fill();
+      ctx.globalAlpha = strength; ctx.fillStyle = 'rgba(0,0,0,0.28)'; circle(r + Math.max(0.6, 0.8 * u)); ctx.fill();
+      ctx.globalAlpha = 0.85 * strength; ctx.fillStyle = colour; circle(r); ctx.fill();
       break;
     default:
       circle(r); ctx.stroke();

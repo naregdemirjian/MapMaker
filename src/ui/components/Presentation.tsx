@@ -22,7 +22,6 @@ import { isSpaceMap, calendarOfSpace, statisticsOf, spaceSettingsOf } from '../.
 import { calendarSaid } from '../calendar-now.ts';
 import { GALAXY_DRAWINGS, galaxyDrawingOf, type GalaxyDrawing } from '../../presentation/galaxy-frames.ts';
 import { fillStatistics } from '../../presentation/statistics.ts';
-import { spaceCamera } from '../../space/space-view.ts';
 import { LABEL_FONTS } from '../../render-engine/label-style.ts';
 import { PROJECTIONS, makeView, lonLatToScreen, type ProjectionName, type Camera } from '../../render-engine/camera.ts';
 import { DateField, NumberField, fmt } from '../inputs.tsx';
@@ -325,7 +324,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
         <Group title="Camera" help={cameraMoves(shot) ? undefined : spaceMap ? 'The view stays still for the whole shot. Drag turns, Shift-drag moves, scroll zooms; double-click a star to circle it.' : 'The view stays still for the whole shot.'}>
           {cameraMoves(shot) && <p className="muted" data-testid="camera-moves">Moving camera: framing or resetting makes it still.</p>}
           <div className="buttons">
-            <button onClick={() => setCamera(spaceMap ? spaceCamera() : resetCamera(shot))} data-testid="reset-camera" title={spaceMap ? 'All of it in view, from above at an angle' : 'The whole map, straight and centred'}>Reset camera</button>
+            <button onClick={() => setCamera(spaceMap ? store.spaceHome(space?.id, [shot.width, shot.height]) : resetCamera(shot))} data-testid="reset-camera" title={spaceMap ? 'All of it in view, from above at an angle' : 'The whole map, straight and centred'}>Reset camera</button>
             {!spaceMap && <button onClick={() => setCamera(fillCamera(shot, liveCamera))} data-testid="fill-frame" title="The map as large as fills the whole frame: no dark bands inside it">Fill the frame</button>}
           </div>
           {spaceMap ? null : <>

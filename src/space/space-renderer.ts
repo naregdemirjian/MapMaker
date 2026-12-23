@@ -76,9 +76,10 @@ export interface SpaceDrawOptions {
   armNames?: Array<{ name: string; at: Vec3; path?: Vec3[] }>;
   /**
    * A galaxy map (D434): drawn as an atlas of the galaxy (as its look says): lines of longitude from the Sun (or home),
-   * places by their kinds' symbols, the arms' names along them.
+   * places by their kinds' symbols, the arms' names along them. `clear` (D3011, D3015): over the new look, which its marks
+   * keep clear of and its star systems do not cloud; `pick`: a tool that takes star systems is in hand (all of them plain).
    */
-  atlas?: { home: Vec3; homeName: string; clear?: boolean };
+  atlas?: { home: Vec3; homeName: string; clear?: boolean; pick?: boolean };
   /** How the map looks (D130, D131, D132); absent: the natural look. */
   look?: SkyLook;
   /** Screen seconds into a shot (stars twinkle with it); absent: still. */
@@ -279,6 +280,7 @@ export class SpaceRenderer {
       }
     }
     // (As photographed, D191: the light comes from the Sun as drawn, out of the picture too, D5001: once it had left it, every planet was lit from the left.)
+    const plain = atlas?.clear && !atlas.pick ? systemsPlain(view, cat.radiusLy, placed.reduce((n, p) => n + (p.s.minor ? 1 : 0), 0)) : 1;
     const sun = look.photo ? cat.byId.get(0) : undefined, sunAt = sun?.size ? view.project([sun.x, sun.y, sun.z]) : null;
     for (const { s, x, y, k, truly } of placed) {
       // (Planets and moons keep their sizes; a star's size follows its brightness as much as the look says.)
@@ -302,7 +304,7 @@ export class SpaceRenderer {
       const flicker = flickerOf(look, o.seconds, s.id);
       // (The Sun seen as a star, D217: a blazing point of light with rays.)
       // (A galaxy map as an atlas, D434: each place by its kind's symbol, star systems as small points.)
-      if (atlas) { const kind = s.kind ?? 'star system'; r = (s.minor ? 1.2 : s.id === 0 ? 4.8 : 4.3) * u * Math.min(1.6, grow); placeMark(ctx, kind, s.name, x, y, r, s.minor && held && look.colours === 'owner' ? held.color : ATLAS_COLOURS[kind] ?? '#ffffff', u); }
+      if (atlas) { const kind = s.kind ?? 'star system'; r = (s.minor ? 1.2 : s.id === 0 ? 4.8 : 4.3) * u * Math.min(1.6, grow); placeMark(ctx, kind, s.name, x, y, r, s.minor && held && look.colours === 'owner' ? held.color : ATLAS_COLOURS[kind] ?? '#ffffff', u, held || s.id === o.selected ? 1 : plain); }
       else if (s.id === 0 && s.size && look.sunAsStar) { r = this.sunStar(ctx, x, y, look, u, flicker); }
       else if (!(photo && this.photoBody(ctx, s.id, x, y, pictured, sunAt && [sunAt[0], sunAt[1]], look, !!o.live))) this.star(ctx, x, y, r, colour, look, weight, flicker, u);
       if (o.planets?.has(s.id)) { ctx.strokeStyle = 'rgba(120,220,200,0.7)'; ctx.lineWidth = Math.max(0.8, 1.1 * u); ctx.setLineDash([2 * u, 2 * u]); ctx.beginPath(); ctx.arc(x, y, r + 4.5 * u, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
@@ -1233,6 +1235,15 @@ export class SpaceRenderer {
       this.lastNames.push(s.name);
     }
   }
+}
+
+/**
+ * (D3015) How plainly the star systems of a galaxy of the new look show (0 to 1): quiet where they crowd, plain where each
+ * has some room, so that they do not cloud the galaxy (from the side they lay over its dust lane like beads).
+ */
+export function systemsPlain(view: SpaceView, radius: number, systems: number): number {
+  const lean = view.chart ? 1 : Math.max(0.02, Math.abs(view.forward[2])), disc = Math.min(Math.PI * (0.8 * radius * view.scale) ** 2 * lean, view.width * view.height);
+  return Math.max(0.15, Math.min(1, Math.sqrt(disc / Math.max(1, systems)) / (45 * view.unit)));
 }
 
 /**
