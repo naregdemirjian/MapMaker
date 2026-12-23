@@ -8,9 +8,10 @@ import { fromStore } from '../core-time/index.ts';
 import type { World } from '../world-model/world.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { sculptOf } from '../world-model/world-settings.ts';
-import { FIELD_TYPES, daysBetween, distanceBearing, fieldLayerStyleOf, fieldSourceOf, lifespan, sourceReach, sourceValue, strengthAt, aliveAt, type FieldSource, type FieldType } from './fields.ts';
+import { FIELD_TYPES, daysBetween, distanceBearing, fieldLayerStyleOf, fieldSourceOf, seenFor, sourceReach, sourceValue, strengthAt, aliveAt, type FieldSource, type FieldType } from './fields.ts';
 import { DISASTERS, areaPart, dangerZones, isDisasterId, lookChecked, nuclearRings, planDisaster, strikeLookAfter, type DisasterId, type DisasterLook, type DisasterPlan, type LookChange } from './disasters.ts';
-import { KIND_LOOKS, signSize, sizeAsYield, staysAt } from './disaster-looks.ts';
+import { KIND_LOOKS, firesAt, partOf, signSize, sizeAsYield, staysAt, type RealPart } from './disaster-looks.ts';
+import { accidentKm, accidentLeft, eruptionKm, eruptionLeft, impactKm, impactLeft, quakeKm, quakeLeft } from './disaster-real.ts';
 import { setStrikes, setYields, strikeAt, type DisasterSet } from './disaster-sets.ts';
 
 /** What each source of a disaster carries: which disaster, what was asked for, and which of its conditions this is. */
@@ -250,12 +251,14 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
   let best: string | null = null, bestD = Infinity;
   for (const th of disasterThings(world).values()) {
     if (th.spaceId !== spaceId || !th.t || compare(th.t, t) > 0) continue;
+    // (D13007) All its layers hidden: nothing of it is seen, nothing to press.
+    if (th.parts.length && !th.parts.some((p) => world.get('layer', p.layerId)?.visible)) continue;
     // (D13002) A set: the nearest of its strikes that has struck, pressed on its sign, its burnt ground or within its
     // outer ring (one kept from before: on its blast).
     if (th.set) {
       const s = setStrikes(th.set), age0 = daysBetween(th.t, t), look = th.look, a = look?.appearance, burst = look?.burst ?? 'air';
       const other = th.kind !== 'nuclear';
-      const reach = (j: number) => (!a ? Math.max(nearKm, other ? 0 : 0.9 * Math.cbrt(s.kt[j])) : a === 'symbol' || other ? (nearKm * signSize(look!.style, sizeAsYield(th.kind, s.kt[j]))) / 20 : Math.max(nearKm, a === 'rings' ? nuclearRings(s.kt[j], burst)[0].km : burntKm(s.kt[j], burst) * (look!.style?.larger ?? 1)));
+      const reach = (j: number) => (!a ? Math.max(nearKm, other ? 0 : 0.9 * Math.cbrt(s.kt[j])) : other && a === 'realistic' ? Math.max(nearKm, realPressKm(th.kind, s.kt[j]) * (look!.style?.larger ?? 1)) : a === 'symbol' || other ? (nearKm * signSize(look!.style, sizeAsYield(th.kind, s.kt[j]))) / 20 : Math.max(nearKm, a === 'rings' ? nuclearRings(s.kt[j], burst)[0].km : burntKm(s.kt[j], burst) * (look!.style?.larger ?? 1)));
       const at = strikeAt(s, lon, lat, reach, (j) => age0 >= s.delay[j] && (!a || staysAt(look!.style, age0 - s.delay[j]) > 0), radiusKm);
       if (at && at.km < bestD) { best = th.id; bestD = at.km; }
       continue;
@@ -270,8 +273,9 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
     // outer ring, on its burnt ground; within its danger zone while that stands.
     if (!hit && th.look?.appearance) {
       // (D13004: any kind's sign.)
-      const look = th.look, a = th.kind === 'nuclear' ? look.appearance : 'symbol';
-      if (staysAt(look.style, age) > 0) hit = a === 'symbol' ? d <= (nearKm * signSize(look.style, sizeAsYield(th.kind, th.size))) / 20 : d <= (a === 'rings' ? nuclearRings(th.size, look.burst ?? 'air')[0].km : burntKm(th.size, look.burst ?? 'air') * (look.style?.larger ?? 1));
+      // (D13007: seen from above, another kind is pressed on what it left: its crater and burnt land, its broken ground.)
+      const look = th.look, a = look.appearance, big = look.style?.larger ?? 1;
+      if (staysAt(look.style, age) > 0) hit = th.kind !== 'nuclear' && a === 'realistic' ? d <= Math.max(nearKm, realPressKm(th.kind, th.size) * big) || (th.kind === 'earthquake' && Math.abs(Math.sin(b - th.windDeg * (Math.PI / 180))) * d <= nearKm && d <= 0.5 * quakeKm(th.size).fault * big) : a === 'symbol' ? d <= (nearKm * signSize(look.style, sizeAsYield(th.kind, th.size))) / 20 : d <= (a === 'rings' ? nuclearRings(th.size, look.burst ?? 'air')[0].km : burntKm(th.size, look.burst ?? 'air') * (look.style?.larger ?? 1));
       const z = look.extras?.zone ? dangerZones(th.kind, th.size, look) : null;
       if (!hit && z && age <= z.years * 365.25 && d <= z.nogo) hit = true;
     }
@@ -287,6 +291,17 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
   return best;
 }
 
+/** (D13007) How far round its place another kind with the Realistic look is pressed, km: the ground it plainly changed (what spreads over the ground is pressed where it lies). */
+export function realPressKm(kind: DisasterId, size: number): number {
+  switch (kind) {
+    case 'earthquake': return 0.6 * quakeKm(size).ruin;
+    case 'volcano': return eruptionKm(size).slopes;
+    case 'meteor': return 0.6 * impactKm(size).burnt;
+    case 'accident': return accidentKm(size).site;
+    default: return 0;
+  }
+}
+
 /** How far a strike's burnt ground reaches in the Realistic look (D13001), km: a little past where most houses fall. */
 export const burntKm = (kt: number, burst: 'air' | 'ground') => 1.3 * nuclearRings(kt, burst)[2].km;
 
@@ -298,20 +313,26 @@ export function strikesOn(world: World, spaceId: string, kind: DisasterId = 'nuc
 /**
  * (D13004) What giving disasters a look, or a change to it, comes to for each (`setDisasterLooks` of the commands): its
  * look after, its conditions planned by it, and which of them are shown as the plan says (the others keep what was
- * switched by hand): all of them when the look is given to one kept from before or taken off again; else only what the change is about (a strike's fallout and smoke, a kind's outlined area). `setSource`:
+ * switched by hand): all of them when the look is given to one kept from before or taken off again, or (D13007) another kind goes from its Symbol to how it looks from above or back; else only what the change is about (a strike's fallout and smoke, a kind's outlined area; what the plan shows now and did not, or the other way round). `setSource`:
  * a brushed set's condition as the look shows it (a strike's not at all; another kind's as its plan says).
  */
-export function lookJobs(things: DisasterThing[], change: LookChange): Array<{ th: DisasterThing; look: DisasterLook; plan: DisasterPlan; asPlanned: (type: FieldType) => boolean; setSource: (p: DisasterPart) => FieldSource }> {
+export function lookJobs(things: DisasterThing[], change: LookChange): Array<{ th: DisasterThing; look: DisasterLook; plan: DisasterPlan; asPlanned: (type: FieldType, name: string) => boolean; setSource: (p: DisasterPart) => FieldSource }> {
   return things.map((th) => {
     const look = lookChecked(strikeLookAfter(th, change), th.kind)!, was = th.look?.extras ?? {}, plan = planDisaster(th.kind, th.size, th.windDeg, look);
     const fallout = !!look.extras?.fallout !== !!was.fallout, smoke = !!look.extras?.smoke !== !!was.smoke;
     // (D13005: and when it takes the new ways with its look, every part is planned by them.)
-    const whole = !th.look?.appearance || !look.appearance || (!th.look?.ways && look.ways === 4), area = th.kind !== 'nuclear' ? plan.sources[areaPart(plan)]?.type : undefined;
-    const asPlanned = (type: FieldType) => whole || (fallout && type === 'fallout') || (smoke && type === 'haze') || type === area || (th.kind === 'wildfire' && type === 'fire');
+    const other = th.kind !== 'nuclear', whole = !th.look?.appearance || !look.appearance || (!th.look?.ways && look.ways === 4) || (other && th.look?.appearance !== look.appearance), area = other && look.appearance !== 'realistic' ? plan.sources[areaPart(plan)]?.type : undefined;
+    // (D13007) Which conditions of another kind are shown by its look before and after: those that differ go by the plan.
+    const shown = (l: DisasterPlan) => new Set(l.sources.filter((p) => !p.source.hidden).map((p) => p.name.toLowerCase()));
+    const before = other && !whole ? shown(planDisaster(th.kind, th.size, th.windDeg, th.look ?? undefined)) : null, now = before ? shown(plan) : null;
+    const asPlanned = (type: FieldType, name: string) => whole || (fallout && type === 'fallout') || (smoke && type === 'haze') || type === area || (th.kind === 'wildfire' && type === 'fire' && look.appearance !== 'realistic') || (!!before && before.has(name.toLowerCase()) !== now!.has(name.toLowerCase()));
     const setSource = (p: DisasterPart): FieldSource => {
-      const { hidden: _h, outline: _o, dress: _d, ...rest } = p.source, planned = plan.sources[p.part]?.source;
-      if (th.kind === 'nuclear') return look.appearance ? { ...rest, hidden: true } : rest;
-      return { ...rest, ...(planned?.hidden ? { hidden: true as const } : {}), ...(planned?.outline ? { outline: planned.outline, ground: 'land' as const } : {}), ...(planned?.dress ? { dress: planned.dress } : {}), ...(planned && (planned.dress || p.source.dress) ? { rise: planned.rise!, hold: planned.hold!, decay: planned.decay! } : {}) };
+      const { hidden: _h, outline: _o, dress: _d, tint: _t, much: _m, ...rest } = p.source;
+      if (!other) return look.appearance ? { ...rest, hidden: true } : rest;
+      // (By its name: a look has conditions of its own after the others, which another look's plan does not have.)
+      const planned = plan.sources.find((q) => q.name.toLowerCase() === p.name.toLowerCase())?.source;
+      if (!planned) return { ...rest, hidden: true };
+      return { ...rest, ...(planned.hidden ? { hidden: true as const } : {}), ...(planned.outline ? { outline: planned.outline, ground: 'land' as const } : {}), ...(planned.dress ? { dress: planned.dress } : {}), ...(planned.tint ? { tint: planned.tint } : {}), ...(planned.much ? { much: planned.much } : {}), ...(planned.dress || p.source.dress || look.appearance === 'realistic' || th.look?.appearance === 'realistic' ? { rise: planned.rise ?? rest.rise, hold: planned.hold ?? rest.hold, decay: planned.decay ?? rest.decay } : {}) };
     };
     return { th, look, plan, asPlanned, setSource };
   });
@@ -357,10 +378,24 @@ export function disasterStages(th: DisasterThing): Array<{ name: string; days: n
     if (p.source.hidden || p.type === 'shadow') continue;
     const s = p.source, at = seenAt(s);
     if (at !== null && at > 1e-7) out.push({ name: at < 1 / 24 || s.shape === 'ring' ? cap(p.name) : `${cap(p.name)} at its height`, days: at });
-    const life = lifespan(s);
+    const life = seenFor(s);
     if (life >= 1 && life < 36500) out.push({ name: `${cap(p.name)} gone`, days: life });
   }
-  return out.sort((a, b) => a.days - b.days);
+  return [...out, ...lookStages(th)].sort((a, b) => a.days - b.days);
+}
+/** (D13007) What a look leaves that no condition says, and when it has gone or healed: of the parts it shows; all of it, where it is told to stay so long and no longer. */
+function lookStages(th: DisasterThing): Array<{ name: string; days: number }> {
+  const look = th.look, stays = look?.appearance ? look.style?.stays : undefined, rows: Array<[RealPart, string, number]> = [];
+  const until = (f: (age: number) => number, low: number) => { let a = 0, b = 150_000; for (let i = 0; i < 48; i++) { const m = (a + b) / 2; if (f(m) > low) a = m; else b = m; } return b; };
+  if (look?.appearance === 'realistic') switch (th.kind) {
+    case 'nuclear': rows.push(['fires', 'Fires out', until(firesAt, 0.05)]); break;
+    case 'earthquake': rows.push(['ground', 'Broken ground grown over', until((a) => quakeLeft(a).ground, 0.25)]); break;
+    case 'volcano': rows.push(['plume', 'Column of ash gone', until((a) => eruptionLeft(a, th.size).plume, 0.05)], ['ground', 'Slopes green again', until((a) => eruptionLeft(a, th.size).slopes, 0.5)]); break;
+    case 'meteor': rows.push(['fires', 'Fires out', until((a) => impactLeft(a).fires, 0.05)], ['ground', 'Burnt land green again', until((a) => impactLeft(a).burnt, 0.15)]); break;
+    case 'accident': rows.push(['glow', 'Core burnt out', until((a) => accidentLeft(a).glow, 0.05)], ['forest', 'Forest downwind dead', 26], ['forest', 'Forest green again', until((a) => (a < 30 ? 1 : accidentLeft(a).forest), 0.1)]); break;
+    default: break;
+  }
+  return [...rows.filter(([part, , days]) => partOf(look!.style, part) > 0 && (!stays || days < stays)).map(([, name, days]) => ({ name, days })), ...(stays ? [{ name: 'All of it gone', days: stays }] : [])];
 }
 
 /** A template by its kind. */

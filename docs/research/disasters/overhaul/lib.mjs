@@ -16,6 +16,8 @@ export async function open(port) {
   // since the strip below the map came in with the joined copy that evening, 1,308 before it.)
   // (`SMALL=1`: a map half as wide and high, for a quick look while something is being worked on.)
   const p = await b.newPage({ viewport: process.env.SMALL ? { width: 666 + 958, height: 440 + 559 } : { width: 2582, height: 1558 } });
+  // (A frame can take half a minute in software drawing while the heights of a new place are fetched and shaped: a picture waits for it.)
+  p.setDefaultTimeout(300_000);
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(`http://127.0.0.1:${port}/`); await p.waitForTimeout(1500);
   await p.getByTestId('project-new').click(); await p.getByTestId('project-name').fill('O ' + Date.now()); await p.getByTestId('project-create').click();
@@ -38,7 +40,9 @@ export async function open(port) {
           const g = window.__globe; if (!g) return setTimeout(go, 500);
           const R = 6371, r = R + altKm, lo = lon * Math.PI / 180, la = lat * Math.PI / 180;
           const pos = [r * Math.cos(la) * Math.cos(lo), r * Math.cos(la) * Math.sin(lo), r * Math.sin(la)], n = Math.hypot(...pos);
-          g.goTo({ ...g.view, pos, fwd: pos.map((v) => -v / n), up: [0, 0, 1] }, true);
+          // (North up, square to the way it looks: not square, the picture is drawn out.)
+          const up = [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)];
+          g.goTo({ ...g.view, pos, fwd: pos.map((v) => -v / n), up }, true);
         };
         go();
       }, { lon, lat, altKm, days });

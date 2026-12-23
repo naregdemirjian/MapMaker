@@ -27,11 +27,18 @@ At `d0fc9367` (23:29 UTC; Star maps' L4 in it): the very code its session tested
 At `ddf2d87c` (23 December, 00:15 UTC; Borders' step 6 in it): 2,199 of 2,199 by the count of that area's main session.
 At `86e9872c` (00:37 UTC; Star maps' L4, Borders' step 6 and the globe to D1016 together): type check, build, 2,202 of 2,202.
 At `0eaaa95b` (02:08 UTC; the globe's D1017 and the new Timeline page, D685 and D686): type check, build, 2,215 of 2,215.
+At `8d41a0c1` (23 December, 07:27 UTC; all of the globe's step 2, Map Studio to D4020, Borders' step 7a, Disasters' step 5, the
+timeline's List): type check, build, 2,316 of 2,316 (in four shares side by side: 9 minutes, the planets' tests the longest).
 The Timeline page looked at, full and empty: very good; sent back, small: the cursor is not in the empty page's box when it
 is opened by its tab.
 **The long test lags behind**: of the first 40 steps of `workflows.e2e.ts` some twenty fail with any area's work (Borders'
 finding): old names of buttons, most of them. Given whole to the general interface (00:20 UTC), step by step: the test
 changed where the app is right, the app mended where it lost something. To be green before the next join into `main`.
+
+**The other allowance runs low too** (23 December, 07:40 UTC): the records of the sessions show a warning on the weekly allowance
+(how much is left is not said); it is new on Thursday, 08:00 UTC, as well. At that moment three sessions run: Borders' step
+7b and Galaxy's round 7, whose main sessions know it (their reminders say so), and the general interface, told: push every
+quarter hour, finish the part in hand first, keep the page true. All the other branches are pushed and at rest.
 
 **What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made
 since; the globe `746885f8` (mostly made before the switch, saved after it), `0968c0ca` and on; Map Studio all after
@@ -74,6 +81,11 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   light must rise with it. What is left is the light itself: the desert as bright as thick cloud (0.92; NASA's 0.33), a blue veil
   over land. Not built: a prepared trial asked for, for the main session to judge **before** step 3, whose pictures go
   through the same curve.
+  **The trial** (D1019; 03:45 UTC; its sheet, `docs/research/globe/overhaul/step3/light.jpg`, looked at row by row): clearly better by day,
+  beside NASA's picture of the same minute nearly the same; "Your map" much nearer the map; the night as today. It found
+  three plain faults beside the curve; the first (the ground counts its own light as the sky's) read in the code here: so it
+  is. To be better before it goes in: the day's edge (the photographs have orange under the blue, the trial hardly any, and
+  the Sun a larger white blob than today), a dry world's lemon sand. Shown to the user, whose choice it is; nothing built before.
 - **For Map Studio, on Thursday, seen on the way** (old faults, nothing built): a quick barren moon and a quick gas giant have
   blue rivers on their flat maps (`climateOf` knows both as `barren`); a quick frozen world is white by its palette but, by its
   climate, bare land within 30 degrees of its equator ("Photo", the satellite colours).
@@ -81,6 +93,10 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   heat of a planet with its seas still in place. An Earth-like planet at 0.6 to 0.9 of the Earth's distance, dry and at 61 to
   0 degrees, counts as rock baked dry (1,729 to 1,362 degrees): no satellite colours, lava's tints as it opens. The way
   out: `asItIsNow` (D1017). Asked of the session that made them.
+  **Mended** (D4019, joined at `29b78184`, 04:00 UTC; 2,233 of 2,233 by its count; its sheet looked at): deserts now, grey as they
+  open. **Found by it, on every planet**: once the land in detail is made, "Colouring the land in detail… 85 %" stays under the
+  map until the project is opened again (`endColouring` compares the settings' object, made anew each time). **Mended** (D4020,
+  joined at `d2b14b51`, 04:50 UTC; 2,237 of 2,237 by its count; its picture and its code looked at): good. It is in `main` too, since D502.
 - **Star maps, L4, Deep space in 3D** (D6013; 22 December, 23:30 UTC; its pictures beside the design, both maps' views, the
   flight). Very good, nothing goes back. By its own word: speed on a real card not measured; low down the foremost veils
   softer and bluer than the design's; shots, exports and posters still draw plain space with dots (L5, for the main session).
@@ -88,6 +104,20 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   500 km, days 30 to year 55, and six other kinds in Realistic). Good, the best of this area so far; the drought sent back
   after step 4 is one area with one outline. Sent back, small: a loose loop beside the outline now and then; Realistic shows
   nothing of a drought on day 30; a volcano's smoke does not widen downwind.
+  **Step 5 whole** (D13006, D13007, joined at `8d41a0c1`; 23 December, 07:30 UTC; its ten sheets, and last evening's 45 pictures
+  taken again at the same places and days): very good, nothing goes back. All three things sent back are mended. For the
+  main session, by the step's own word: 1,000 at once 104 to 291 ms in software drawing (mark 60); a volcano at sea has no
+  glow; flat plates on a great cloud's shaded side from very near; a set spread over days shows nothing in the first
+  moments of its play. Of the two faults it saw in the map itself, Portugal's straight edge is the land (a real fault valley at
+  8.4° W: in the raw heights too); the light rectangle off southern Italy is a fault of the Earth's heights: next line.
+- **For the Earth area: the sea breaks off in straight-edged blocks close in** (in `main` too, since the finer heights came in; seen in the
+  app off Croatia and southern Italy, `docs/research/control-room/sea-blocks.jpg`). The finer height tiles give the sea 0 m
+  where their land data covers whole squares of a degree; the coarser ones have its depth. On 5 of 43 coasts tried
+  (`sea-tiles.py` beside it): Croatia and Norway nearly the whole sea, Bangkok a fifth. Cause and way out on `earth.md`.
+- **General interface, the timeline's List** (D688, D689; 23 December, 07:36 UTC; the Mongol example, and an outline written by hand at
+  1,916 and 1,280 wide): very good, clear and calm; the Story beside it too. Two small wishes sent: the years shown in the
+  bar over it are cut off ("26 Feb 2032 – 9 Apr 203"); while an outline is written, the years beside it show some six
+  weeks round the last line only, so of seven events one is seen.
 - **Disasters, step 4** (D13005; 22 December, 20:00 UTC; in the app at 1,916 by 1,118, `claude/disasters` at `4685de6a`).
   Good: nothing on the sea, a drought at its full, the coasts, the brushed hundreds. **Sent back, to step 5** (it has
   the files in hand): a drought's first year and last ones. It comes as loose patches far from its sign, and as a

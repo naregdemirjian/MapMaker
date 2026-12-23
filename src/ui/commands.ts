@@ -5,7 +5,7 @@ import { manyChosen } from './look-edit.ts';
 import { isBaseEvent } from '../world-model/schema.ts';
 import type { ViewId } from './map-views.ts';
 import { store, type AppStore, type MenuItem, type DialogName } from './store.ts';
-import { STUDIOS, PAGES, PANELS, presents, panelOn, panelFits } from './shell/studios.ts';
+import { STUDIOS, PAGES, PANELS, closableOn, panelOn, panelFits } from './shell/studios.ts';
 import { panelSeen } from './shell/aside.ts';
 import { holderOf, VIEWER } from './shell/dock.ts';
 import { matches, type KeyLike } from './shell/shortcuts.ts';
@@ -29,7 +29,7 @@ import { removeItems, chosenItem, chosenItems, orderItem, duplicateItem, lockIte
 const storyPlaced = (s: AppStore) => (s.world ? chosenItem(s.world) : null);
 /** (storyline-16) Every thing placed that is chosen (several, or the one). */
 const storyAllChosen = (s: AppStore) => { const w = s.world; if (!w) return []; const ids = new Set(chosenItems()); return storyNow(w).items.filter((i) => ids.has(i.id)); };
-const storyItemChosen = (s: AppStore) => s.pageNow() === 'timeline' && s.timelineView === 'story' && !s.selection && !s.multi && !!s.storyItem && !s.storyItem.startsWith('line:');
+const storyItemChosen = (s: AppStore) => s.pageNow() === 'charts' && !s.selection && !s.multi && !!s.storyItem && !s.storyItem.startsWith('line:');
 import { Api } from './api.ts';
 import { galaxyVolume } from '../space/galaxy-volume.ts';
 import { canSize, offeredSizes, setUiSize, stepSize, uiSizeNow } from './ui-size.ts';
@@ -96,7 +96,7 @@ export function defaultCompareTime(s: AppStore) {
 const panel = (id: string, name: string): Command => ({
   id: `panel-${id}`, name, visible: (s) => panelOn(id, s.pageNow()) && panelFits(id, s.pageNow(), space(s)), checked: (s) => s.panelOpen(id),
   // (shell-116) What a click does now: a panel in front closes; one behind another tab comes forward.
-  note: (s) => (!holderOf(s.dockNow(), id) ? undefined : panelSeen(id) ? 'close' : 'bring forward'),
+  note: (s) => (!holderOf(s.dockNow(), id) ? undefined : !panelSeen(id) ? 'bring forward' : closableOn(id, s.pageNow()) ? 'close' : undefined),
   // (D501: one in a folded column, out of sight, opens its column.)
   run: (s) => { if (panelSeen(id)) s.closePanel(id); else s.openPanel(id); },
 });
@@ -305,20 +305,24 @@ export const COMMANDS: Command[] = [
     setTimeout(() => { const d = document.querySelector<HTMLDetailsElement>('[data-testid="frame-picture"]'); if (d) { d.open = true; d.scrollIntoView({ block: 'nearest' }); } }, 60);
   } },
   // Window
-  // (present-86, D529) Alt+5 again, in Presentation: from Shots to Export and back.
+  // (present-86, D529) Alt+5 again, in Presentation: its next page, round and round.
   { id: 'home', name: 'Project home', shortcut: 'Alt+0', enabled: (s) => !!s.world?.rows('map_space').length, checked: (s) => atHome(s), run: (s) => s.openHome() },
   { id: 'read-story', name: 'Read the story so far', enabled: (s) => world(s) && s.world!.rows('event').some((e) => !isBaseEvent(e.id)), run: (s) => s.openHome('') },
   ...STUDIOS.map((st, i): Command => ({ id: `studio-${st.id}`, name: st.name, shortcut: `Alt+${i + 1}`, checked: (s) => !atHome(s) && s.studioNow() === st.id,
-    run: (s) => { if (st.id === 'present' && s.studioNow() === 'present') s.setPage(s.pageNow() === 'shots' ? 'export' : 'shots'); else s.setStudio(st.id); } })),
-  ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: p.name, indent: true, checked: (s) => !atHome(s) && s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
+    run: (s) => { if (st.pages.length > 1 && s.studioNow() === st.id) s.setPage(st.pages[(st.pages.indexOf(s.pageNow()) + 1) % st.pages.length]); else s.setStudio(st.id); } })),
+  ...PAGES.filter((p) => p.studio === 'present').map((p): Command => ({ id: `page-${p.id}`, name: p.name, indent: true, checked: (s) => !atHome(s) && s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
   ...PANEL_COMMANDS,
+  // (D688) The Timeline's other arrangement, where the panels of the Table and the Outline were.
+  { id: 'timeline-list', name: 'Timeline as a list', visible: (s) => s.pageNow() === 'timeline' && !s.onStarMap, checked: (s) => s.timelineAs === 'list' && panelSeen('timeline'),
+    run: (s) => { const list = !(s.timelineAs === 'list' && panelSeen('timeline')); s.openPanel('timeline'); s.set({ timelineAs: list ? 'list' : 'story' }); } },
   // (timeline-93) The Timeline page's small map folded down to its tab, or open again (as its tab's ▾ and a click on it).
-  { id: 'small-map', name: 'Small map', visible: (s) => s.pageNow() === 'timeline' && s.mode === 'world', checked: (s) => !s.groupShut(holderOf(s.dockNow(), VIEWER)?.panels[0] ?? VIEWER),
+  // (D691) Beside a chart a panel of its own, there when it is asked for.
+  { id: 'small-map', name: 'Small map', visible: (s) => s.atEvents(), checked: (s) => (s.pageNow() === 'charts' ? s.panelOpen(VIEWER) : !s.groupShut(holderOf(s.dockNow(), VIEWER)?.panels[0] ?? VIEWER)),
     // (D685: in the timeline's corner; a map panel left where one arranged it.)
-    run: (s) => { const first = holderOf(s.dockNow(), VIEWER)?.panels[0] ?? VIEWER; s.shutGroup(first, !s.groupShut(first)); } },
+    run: (s) => { if (s.pageNow() === 'charts') { if (s.panelOpen(VIEWER)) s.closePanel(VIEWER); else s.openPanel(VIEWER); return; } const first = holderOf(s.dockNow(), VIEWER)?.panels[0] ?? VIEWER; s.shutGroup(first, !s.groupShut(first)); } },
   // (D501, shell-8) Every panel and bar out of sight but the map (in Presentation, the shot's preview), and back.
   // (D666) Shift with the key that turns to Plan, on either side.
-  { id: 'map-alone', name: 'Show the map alone', shortcut: 'Shift+\\', keyedElsewhere: true, checked: (s) => (planning() ? sidesNow().alone : s.bare), run: (s) => (planning() ? planAlone() : s.toggleBare()) },
+  { id: 'map-alone', name: 'Show the map alone', nameNow: (s) => (s.pageNow() === 'charts' ? 'Show the chart alone' : 'Show the map alone'), shortcut: 'Shift+\\', keyedElsewhere: true, checked: (s) => (planning() ? sidesNow().alone : s.bare), run: (s) => (planning() ? planAlone() : s.toggleBare()) },
   // (D662, D666) The window's other side: notes and a map to draw on, where nothing changes the project.
   { id: 'plan', name: 'Plan', shortcut: '\\', keyedElsewhere: true, checked: () => planning(), run: () => turn() },
   // (shell-53) Each side column of panels hidden or shown by itself (folded to its thin strip, as its ‹ › does).
@@ -363,8 +367,8 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
   // (shell-82) 'Events', not to be confused with the History studio. (D537) Today's countries and cities are made in History.
   { id: 'history', name: 'Events', items: ['new-event', 'new-period', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },
-  // (shell-70, shell-71) Small headings; Presentation once, its Shots and Export under it.
-  { id: 'window', name: 'Window', items: ['plan', '#Studios', 'home', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`)] : [`studio-${st.id}`])), '#Panels', 'small-map', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
+  // (shell-70, shell-71) Small headings; Presentation once, its pages under it.
+  { id: 'window', name: 'Window', items: ['plan', '#Studios', 'home', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...st.pages.map((p) => `page-${p}`)] : [`studio-${st.id}`])), '#Panels', 'small-map', 'timeline-list', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
   { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'detail-test' /* (dialogs-111, D556) apart, as troubleshooting */, '-', 'about'] },
 ];
 
@@ -384,7 +388,7 @@ export const STAR_MENUS: typeof MENUS = [
  * the project. (In Presentation a view is what the shots show, kept with the map.)
  */
 const IN_PLAN = new Set(['plan', 'map-alone', 'new-project', 'projects', 'close-project', 'online-now', 'online-auto', 'online', 'show-exports', 'undo', 'redo', 'settings', 'drawing-speed', 'compare', 'guide-countries', 'guide-states', 'guide-plan',
-  'last-map', 'play', 'go-to-date', 'previous-change', 'next-change', 'shot-play', 'shot-play-all', 'small-map', 'ui-larger', 'ui-smaller', 'ui-normal', 'getting-started', 'help-texts', 'shortcuts', 'data-sources', 'detail-test', 'about']);
+  'last-map', 'play', 'go-to-date', 'previous-change', 'next-change', 'shot-play', 'shot-play-all', 'small-map', 'timeline-list', 'ui-larger', 'ui-smaller', 'ui-normal', 'getting-started', 'help-texts', 'shortcuts', 'data-sources', 'detail-test', 'about']);
 // (A window left open in Work keeps its place: none is opened over it.)
 const WINDOWS = new Set(['new-project', 'projects', 'online', 'settings', 'drawing-speed', 'getting-started', 'shortcuts', 'data-sources', 'detail-test']);
 const inPlan = (id: string, s: AppStore): boolean => WINDOWS.has(id) && workWindow() ? false : IN_PLAN.has(id) || /^(studio|page)-/.test(id) || (s.mode !== 'present' && /^view-/.test(id)) || FLAT_TICKS.some((t) => `flat-${t.id}` === id);
@@ -517,8 +521,8 @@ export const OTHER_SHORTCUTS: Array<[string, string]> = [
   ['Esc', 'Back out one step: stop what plays, give up what is being drawn, let go of what is chosen, take Select in hand; close the window or menu that is open'],
   ['Backspace', 'Take back the last point of any shape being drawn; with Select, delete what is chosen'],
   ['Wheel', 'Zoom (with "I use a touchpad" in Settings: a two-finger swipe moves them)'],
-  ['Pinch', 'Zoom the map, the Timeline, the story line or the strip of changes'],
-  ['Space held, and drag', 'Move the map, the Timeline or the story line, whatever tool is in hand (a quick tap plays history)'],
+  ['Pinch', 'Zoom the map, the Timeline, the chart or the strip of changes'],
+  ['Space held, and drag', 'Move the map, the Timeline or the chart, whatever tool is in hand (a quick tap plays history)'],
   ['Double-click the timeline', 'The years or an event’s bar: fit the whole history; empty time in a track: a new event there'],
   // (input-18) The mouse's and the touchpad's ways, written nowhere else.
   ['Right- or middle-drag', 'Move the map, also with a drawing tool in hand'],

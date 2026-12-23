@@ -10,7 +10,7 @@ import { whereOnFlat } from '../../domain/flat.ts';
 import { useState } from 'react';
 import { disasterThings, disasterStages, disasterTemplate, spanText } from '../../domain/disaster-things.ts';
 import { setWords, setStrikes } from '../../domain/disaster-sets.ts';
-import { KIND_LOOKS, sizeText } from '../../domain/disaster-looks.ts';
+import { KIND_LOOKS, sizeSpan } from '../../domain/disaster-looks.ts';
 import type { Instant } from '../../core-time/index.ts';
 import { compare } from '../../core-time/index.ts';
 import { PropGroup } from '../shell/Group.tsx';
@@ -71,7 +71,7 @@ export function DisasterPanel({ id }: { id: string }) {
     <div className="panel disaster-panel" data-testid="disaster-panel">
       <h3>{set ? (th.kind === 'nuclear' ? setWords(set.count) : `${set.count.toLocaleString('en')} ${set.count === 1 ? KIND_LOOKS[th.kind].one : KIND_LOOKS[th.kind].many} brushed at once`) : th.name}</h3>
       {set
-        ? <p className="muted" data-testid="disaster-where">{set.least === set.most ? sizeText(th.kind, set.least) : `${sizeText(th.kind, set.least)} to ${sizeText(th.kind, set.most)}`}{th.t ? ` · from ${fmt(th.t)}` : ''}{over > 0 ? ` · over ${spanText(over)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>
+        ? <p className="muted" data-testid="disaster-where">{sizeSpan(th.kind, set.least, set.most)}{th.t ? ` · from ${fmt(th.t)}` : ''}{over > 0 ? ` · over ${spanText(over)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>
         : <p className="muted" data-testid="disaster-where">{where}{th.t ? ` · ${fmt(th.t)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>}
       {!th.look && !looks && <p className="muted">Drawn the older way: choose a wind or the ground below to give it a shape of its own.</p>}
       {looks && <DisasterLooks th={th} />}
@@ -102,7 +102,7 @@ export function DisasterPanel({ id }: { id: string }) {
             <input type="checkbox" checked={!!th.look?.tsunami} onChange={(e) => update({ tsunami: e.target.checked })} data-testid="disaster-sel-tsunami" /> Tsunami
           </label>
         )}
-        {(th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano' || ((th.kind === 'wildfire' || th.kind === 'flood') && !flat)) && !th.look?.stages && <div className="buttons"><button className="small" onClick={() => update({ stages: true })} title={({ earthquake: 'Give it its fault, shaking, seismic waves and aftershocks', meteor: 'Give it its shock waves', volcano: 'Give it its eruption cloud, its ash on the ground and its shock waves', wildfire: 'Give it the burnt land it leaves', flood: 'Let its water stop along the lie of the land, not on a circle' } as Record<string, string>)[th.kind] + ''} data-testid="disaster-sel-staged">Show it in stages</button></div>}
+        {(th.kind === 'earthquake' || th.kind === 'meteor' || th.kind === 'volcano' || ((th.kind === 'wildfire' || th.kind === 'flood') && !flat)) && !th.look?.stages && (!named || (th.kind === 'wildfire' && th.look?.appearance === 'symbol')) && <div className="buttons"><button className="small" onClick={() => update({ stages: true })} title={({ earthquake: 'Give it its fault, shaking, seismic waves and aftershocks', meteor: 'Give it its shock waves', volcano: 'Give it its eruption cloud, its ash on the ground and its shock waves', wildfire: 'Give it the burnt land it leaves', flood: 'Let its water stop along the lie of the land, not on a circle' } as Record<string, string>)[th.kind] + ''} data-testid="disaster-sel-staged">Show it in stages</button></div>}
         {th.kind === 'accident' && <div className="buttons">{ACCIDENT_SIZES.map(([v, label, hint]) => <button key={v} className={`small ${th.size === v ? 'on' : ''}`} onClick={() => update({ size: v })} title={hint} data-testid={`disaster-sel-release-${v}`}>{label}</button>)}</div>}
         {(th.kind === 'nuclear' || th.kind === 'accident') && !named && !set && <>
           <label className="check inline" title="Closed and no-go zones with warning signs, for years (accidents: decades).">

@@ -3,12 +3,12 @@
 // chapter have rows of their own, or stand all together in its one row: as the user folds them, and until then as the
 // height allows. Worked out from what it is given alone.
 import type { World } from '../../world-model/world.ts';
-import type { EventRow } from '../../world-model/schema.ts';
+import { hasDate, type EventRow } from '../../world-model/schema.ts';
 import { fromStore, toApproxYear } from '../../core-time/index.ts';
 import * as cmd from '../../domain/commands.ts';
 import { chaptersOfEvent, chapterTree, homeChapter, UNSORTED, type ChapterNode } from '../../domain/chapters.ts';
 import { eventFacts } from '../../domain/event-table.ts';
-import { holders } from '../../domain/event-outline.ts';
+import { holders, placeOf, type Place } from '../../domain/event-outline.ts';
 import { keyEvents } from '../../domain/key-events.ts';
 import type { RowChapter, RowEvent } from './rows.ts';
 
@@ -21,6 +21,8 @@ export interface Item extends RowEvent {
   land: number;
   /** The chapters and themes it is in. */
   of: readonly string[];
+  /** (D689) It has no date yet: `ys` and `ye` are no years (later than all, and earlier). */
+  waits?: true;
 }
 /** A chapter's row. */
 export interface Chapter extends RowChapter {
@@ -32,11 +34,17 @@ export interface Chapter extends RowChapter {
   parts: number;
   /** How many events it has, those of the chapters inside it with them, and their years, first to last. */
   total: number; from: number; to: number;
+  /** (D689) How many more there are with no date yet. */
+  waits?: number;
+  /** (D690) Of a heading of the List: how many places of land change hands in them, and how many of them are still to draw. */
+  land?: number; undrawn?: number;
   /** All together: the colour of the chapter each event is in. */
   tints: ReadonlyMap<string, string> | null;
 }
 export interface Story {
   chapters: Chapter[]; items: ReadonlyMap<string, Item>;
+  /** (D689) Those with no date yet, as they were written down: in no row, waiting beside them. */
+  waits: readonly Item[];
   /** The first start and the last end (years), and whether an event has an hour of its own; null: no events. */
   span: { from: number; to: number; hours: boolean } | null;
 }
@@ -73,25 +81,25 @@ function itemsOf(w: World, events: readonly EventRow[], a: Asks, sig: string): M
   if (was?.key === full) return was.of;
   const facts = eventFacts(w), of = new Map<string, Item>();
   for (const e of events) {
-    if (Math.abs(e.start_day) >= 1e12) continue;
-    const ys = toApproxYear(fromStore(e.start_day, e.start_ms)), off = !!e.variant_group && !e.variant_active, name = off ? `${e.name} (inactive variant)` : e.name, star = keys.has(e.id), at = chaptersOfEvent(w, e.id), more = (star ? STAR : 0) + alsoWidth(at.length), f = facts.get(e.id);
+    const waits = !hasDate(e), ys = waits ? Infinity : toApproxYear(fromStore(e.start_day, e.start_ms)), off = !!e.variant_group && !e.variant_active, name = off ? `${e.name} (inactive variant)` : e.name, star = keys.has(e.id), at = chaptersOfEvent(w, e.id), more = (star ? STAR : 0) + alsoWidth(at.length), f = facts.get(e.id);
     const [big, small] = a.widths(name, star);
-    of.set(e.id, { id: e.id, e, name, off, ys, ye: e.end_day === null ? ys : Math.max(ys, toApproxYear(fromStore(e.end_day, e.end_ms ?? 0))), w: big + more, small: small + more, key: star, asked: a.found?.has(e.id), weight: f ? f.land || f.drawn : 0, land: f?.land ?? 0, of: at });
+    of.set(e.id, { id: e.id, e, name, off, ...(waits ? { waits } : {}), ys, ye: waits ? -Infinity : e.end_day === null ? ys : Math.max(ys, toApproxYear(fromStore(e.end_day, e.end_ms ?? 0))), w: big + more, small: small + more, key: star, asked: a.found?.has(e.id), weight: f ? f.land || f.drawn : 0, land: f?.land ?? 0, of: at });
   }
   items.set(w, { key: full, of });
   return of;
 }
 
-/** The chapters' rows with their events. `events`: those of the timeline viewed, by their start; `sig`: what they and their widths hang on besides the project. */
+/** The chapters' rows with their events. `events`: those of the timeline viewed, by their start, those with no date yet after them; `sig`: what they and their widths hang on besides the project. */
 export function storyOf(w: World, events: readonly EventRow[], a: Asks, sig = ''): Story {
   const all = itemsOf(w, events, a, sig), tree = chapterTree(w), shownRow = (id: string) => !a.filter || a.filter.has(id), apart = cmd.groupsApart(w);
-  const flat = new Map<string, boolean>(), apartNow = (e: EventRow) => { let v = flat.get(e.id); if (v === undefined) flat.set(e.id, (v = cmd.eventApart(e.presentation))); return v; };
+  const places = new Map<string, Place>(), place = (e: EventRow): Place => { let p = places.get(e.id); if (!p) places.set(e.id, (p = placeOf(e.presentation))); return p; };
   // ---- the events of each chapter shown; under a theme alone they wait all the same, unsorted (D673)
-  const own = new Map<string, Item[]>(), add = (id: string, x: Item) => { const l = own.get(id); if (l) l.push(x); else own.set(id, [x]); }, seen = new Map<string, Item>();
+  const own = new Map<string, Item[]>(), add = (id: string, x: Item) => { const l = own.get(id); if (l) l.push(x); else own.set(id, [x]); }, seen = new Map<string, Item>(), waits: Item[] = [], waitsIn = new Map<string, string[]>();
   for (const x of all.values()) {
     if (!cmd.eventShown(w, x.id, a.filter) || (a.only && a.found && !x.asked)) continue;
-    seen.set(x.id, x);
     const at = x.of.filter(shownRow);
+    if (x.waits) { waits.push(x); for (const g of at) waitsIn.set(g, [...(waitsIn.get(g) ?? []), x.id]); continue; }
+    seen.set(x.id, x);
     for (const g of at) add(g, x);
     if (!at.length || (!homeChapter(w, x.id) && shownRow(UNSORTED))) add(UNSORTED, x);
   }
@@ -102,12 +110,15 @@ export function storyOf(w: World, events: readonly EventRow[], a: Asks, sig = ''
   for (const n of nodes) { const up = over(n); if (up) { const l = inside.get(up.id); if (l) l.push(n); else inside.set(up.id, [n]); } }
   const rowsIfOpen = nodes.length + (own.has(UNSORTED) ? 1 : 0);
   const isOpen = (n: ChapterNode): boolean => a.chapter === n.id || a.folded.has(keyOf.rows(n.id)) || (!a.folded.has(keyOf.one(n.id)) && rowsIfOpen * LEAST_ROW <= a.room);
+  const waitsWith = (id: string): string[] => [...(waitsIn.get(id) ?? []), ...(inside.get(id) ?? []).flatMap((k) => waitsWith(k.id))];
   const withThose = (n: ChapterNode): Item[] => { const kids = inside.get(n.id); return kids ? [...(own.get(n.id) ?? []), ...kids.flatMap(withThose)] : own.get(n.id) ?? []; };
   const sorted = (l: Item[]): Item[] => { const once = [...new Set(l)]; return once.length === l.length && once.every((x, i) => !i || once[i - 1].ys <= x.ys) ? once : once.sort((p, q) => p.ys - q.ys || p.e.start_day - q.e.start_day || p.e.start_ms - q.e.start_ms); };
 
   const row = (id: string, base: Pick<Chapter, 'name' | 'colour' | 'depth' | 'theme' | 'open' | 'parts'>, mine: Item[], every: Item[], tints: Chapter['tints']): Chapter => {
-    const apartAll = apart.has(id), held = apartAll ? new Map<string, string>() : holders(mine.map((x) => ({ id: x.id, name: x.name, start: x.ys, end: x.ye > x.ys ? x.ye : null, apart: apartNow(x.e) })));
-    return { id, ...base, events: mine, inside: held, shut: a.folded.has(keyOf.line(id)) || (!mine.length && base.open === true), total: every.length, from: every.reduce((m, x) => Math.min(m, x.ys), Infinity), to: every.reduce((m, x) => Math.max(m, x.ye), -Infinity), tints };
+    // (Part of one by choice, and within its dates: in it here too. Outside them it stands on its own, at its own.)
+    const some = mine.some((x) => place(x.e).partOf), here = some ? new Map(mine.map((x) => [x.id, x])) : null, chosen = (x: Item) => { const h = here?.get(place(x.e).partOf ?? ''); return h && h.ye > h.ys && x.ys >= h.ys && x.ye <= h.ye ? h.id : undefined; };
+    const held = apart.has(id) && !some ? new Map<string, string>() : holders(mine.map((x) => ({ id: x.id, name: x.name, start: x.ys, end: x.ye > x.ys ? x.ye : null, apart: apart.has(id) || place(x.e).apart, partOf: chosen(x) })));
+    return { id, ...base, events: mine, inside: held, shut: a.folded.has(keyOf.line(id)) || (!mine.length && base.open === true), total: every.length, waits: new Set(waitsWith(id)).size, from: every.reduce((m, x) => Math.min(m, x.ys), Infinity), to: every.reduce((m, x) => Math.max(m, x.ye), -Infinity), tints };
   };
   const chapters: Chapter[] = [], alone = a.only && !!a.found, walk = (n: ChapterNode, depth: number) => {
     const kids = inside.get(n.id) ?? [], open = kids.length ? isOpen(n) : null, every = kids.length ? sorted(withThose(n)) : own.get(n.id) ?? [], mine = open === false ? every : own.get(n.id) ?? [];
@@ -126,5 +137,5 @@ export function storyOf(w: World, events: readonly EventRow[], a: Asks, sig = ''
 
   let from = Infinity, to = -Infinity, hours = false;
   for (const x of seen.values()) { from = Math.min(from, x.ys); to = Math.max(to, x.ye); hours ||= x.e.start_ms !== 0 || (x.e.end_ms ?? 0) !== 0; }
-  return { chapters, items: seen, span: seen.size ? { from, to, hours } : null };
+  return { chapters, items: seen, waits, span: seen.size ? { from, to, hours } : null };
 }

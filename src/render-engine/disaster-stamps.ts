@@ -511,13 +511,14 @@ class StampGL {
 }
 
 let shared: StampGL | null | undefined;
-let failed = false;
+let failed = false, had = false;
 /** The stamps' own drawing on the graphics card (null: none here). */
 export function stampGL(): StampGL | null {
   if (failed) return null;
   if (shared === undefined || (shared && shared.lost)) {
     try { shared = StampGL.create(); } catch (e) { console.error(e); shared = null; }
-    if (!shared) failed = true;
+    // (None at all here; but none just after one was lost: the next picture asks again.)
+    if (shared) had = true; else if (had) { shared = undefined; return null; } else failed = true;
   }
   return shared;
 }

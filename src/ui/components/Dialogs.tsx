@@ -532,10 +532,10 @@ export function NewEventDialog() {
         <label>Description<textarea rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="event-desc" /></label>
         {w.all('event_group').length > 0 && <><h4>Chapters</h4><GroupChecks value={groups} onChange={setGroups} /></>}
       </details>
-      {/* (D523, timeline-98) Nothing is drawn on the Timeline page: "Create and draw in History ↗" does it there. */}
-      {s.pageNow() !== 'timeline' && <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event{record && s.tool === 'select' && s.pageNow() === 'history' ? <span className="muted"> (the Territory brush is taken up)</span> : null}</label>}
+      {/* (D523, timeline-98) Nothing is drawn on the Timeline page or beside a chart: "Create and draw in History ↗" does it there. */}
+      {!s.atEvents() && <label className="check"><input type="checkbox" checked={record} onChange={(e) => setRecord(e.target.checked)} /> Record what I draw next into this event{record && s.tool === 'select' && s.pageNow() === 'history' ? <span className="muted"> (the Territory brush is taken up)</span> : null}</label>}
       <div className="modal-actions"><button onClick={cancel} data-testid="event-cancel">Cancel</button>
-        {s.pageNow() === 'timeline' && <button onClick={() => create(true)} title="Make the event, then draw its changes in History (its Territory brush in hand)" data-testid="event-create-draw">Create and draw in History <Icon name="open" size={12} /></button>}
+        {s.atEvents() && <button onClick={() => create(true)} title="Make the event, then draw its changes in History (its Territory brush in hand)" data-testid="event-create-draw">Create and draw in History <Icon name="open" size={12} /></button>}
         <button onClick={() => create(false, true)} title="Make this event and open the window again for the next one" data-testid="event-create-another">Create and add another</button>
         <button className="primary" onClick={() => create()} data-testid="event-create">Create event</button></div>
     </Modal>

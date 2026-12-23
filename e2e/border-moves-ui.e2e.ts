@@ -322,6 +322,41 @@ async function byHand(): Promise<void> {
     await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: null }));
   });
 
+  await h.step('A step that waits behind the longer one: told so, and the way out of it, "On its own date instead" (D9017)', async () => {
+    // West goes on into East's land behind the south, on 1 April, for ten days: the south arrives on 1 May.
+    const next = await page.evaluate(([ev]) => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench, before = new Set(s.world.all('effect').map((f: any) => f.id));
+      const ring = ([w, a, e, b]: number[]) => { const pts: Array<[number, number]> = []; for (let x = w; x < e - 1e-9; x += 0.5) pts.push([x, a]); for (let y = a; y < b - 1e-9; y += 0.5) pts.push([e, y]); for (let x = e; x > w + 1e-9; x -= 0.5) pts.push([x, b]); for (let y = b; y > a + 1e-9; y -= 0.5) pts.push([w, y]); return pts.map(([x, y]) => B.lonLatToVec(x, y)); };
+      s.execute((w: any, e: any) => B.commands.paintTerritory(w, e, { spaceId: s.spaceId, layerId: s.layerId, ring: ring([114, 56, 120, 62]), value: s.world.all('entity').find((x: any) => x.name === 'West').id, snap: 1e-7, mode: { kind: 'new', eventId: ev, at: B.gregorian.fromCivil({ year: 1940, month: 4, day: 1 }) }, transition: { style: 'border', easing: 'smooth', inTurn: true, for: { n: 10, unit: 'day' } } }));
+      s.set({ selection: null, multi: null });
+      return s.world.all('effect').find((f: any) => !before.has(f.id)).id as string;
+    }, [made.ev]);
+    await day(1940, 4, 9);
+    await page.waitForTimeout(400);
+    const [x, y] = await at(120, 59);
+    await page.mouse.move(x - 30, y); await page.mouse.move(x, y, { steps: 3 });
+    await page.mouse.click(x, y);
+    await page.getByTestId('border-move-box').waitFor();
+    await page.waitForFunction(() => /Waits behind West's change of 1 March 1940/.test(document.querySelector('[data-testid=border-move-box] [data-testid=move-notes]')?.textContent ?? ''));
+    const tick = page.getByTestId('move-alone');
+    assert.equal(await tick.isChecked(), false, 'off by itself');
+    await shot('9b-it-waits');
+    const west = () => page.evaluate((id) => (window as any).__mapmaker.store.renderer.lastMoves.find((q: any) => q.effectId === id)?.progress ?? null, next);
+    const waiting = await west();
+    await tick.click();
+    await until(next, 's && s.alone === true && s.for.n === 10');
+    await page.waitForFunction(() => /Goes on its own date/.test(document.querySelector('[data-testid=border-move-box] [data-testid=move-notes]')?.textContent ?? '') && !/Waits behind/.test(document.querySelector('[data-testid=border-move-box] [data-testid=move-notes]')?.textContent ?? ''));
+    assert.equal(await tick.isChecked(), true, 'and it can be unticked there');
+    const going = await west();
+    assert.ok(waiting !== null && going !== null && going > 0.8 && waiting < 0.5, `eight days on it has come ${going} of its way, not ${waiting}`);
+    await shot('9c-on-its-own-date');
+    await undo();
+    await until(next, 's && s.alone === undefined && s.for.n === 10');
+    await page.keyboard.press('Escape');
+    await undo();
+    await page.waitForFunction((id) => !(window as any).__mapmaker.store.world.get('effect', id), next);
+  });
+
   // ---- (D9006) Play in History, and "Play this move" for a change that arrives on its date
   // In 1950 and 1951 East takes the north back in two plain steps (nothing recorded but the change: Automatic).
   const plain = await page.evaluate(() => {
@@ -487,6 +522,52 @@ async function byHand(): Promise<void> {
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, loop: false } }); });
   });
 
+  await h.step('A border told to take longer, the last of the history, and Play pressed at once (D9014): it goes on until that border has arrived, also in a loop', async () => {
+    await stand(1951, 6, 1);
+    const [x, y] = await at(98, 65);
+    await page.mouse.move(x - 40, y);
+    await page.mouse.move(x, y, { steps: 5 });
+    await page.mouse.click(x, y);
+    await page.getByTestId('border-move-box').waitFor();
+    // (Enter on the number it shows already is a choice like any other.)
+    const field = page.getByTestId('move-later-n'), months = Number(await field.inputValue()), month = 6 + months;
+    assert.equal(await page.getByTestId('move-auto').getAttribute('aria-checked'), 'true');
+    await field.focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await spec(plain[1]), null, 'looked at and left: nothing is chosen');
+    await field.focus();
+    await page.keyboard.press('Enter');
+    await until(plain[1], `s && s.later && s.later.n === ${months} && s.later.unit === "month"`);
+    assert.equal(await arrives(plain[1]), `1951-${month}-1`);
+    await page.keyboard.press('Escape');
+    const years = await page.evaluate(() => { const m = (window as any).__mapmaker, y = m.store.historyYears(), c = m.bench.gregorian.toCivil({ day: Math.round((y.end - 1970) * 365.2425), ms: 0 }); return `${c.year}-${c.month}-${c.day}`; });
+    assert.equal(years, `1951-${month}-1`, 'the history shown reaches as far');
+    const end = await page.evaluate((mo) => (window as any).__mapmaker.bench.gregorian.fromCivil({ year: 1951, month: mo, day: 1 }).day as number, month);
+    await speed(months / 12 / 4);
+    // Standing on the date of its event, the last of all: Play goes on from there, it does not begin again.
+    const going = watch(6000);
+    await playButton.click();
+    const seen = await going, ps = steady(seen, plain[1], 'until it has arrived');
+    assert.ok(!(await playing()), 'Play has stopped by itself');
+    assert.ok(seen.every((f, i) => i === 0 || f.day >= seen[i - 1].day), 'forward only: it went on from the date viewed');
+    assert.ok(Math.abs(seen[seen.length - 1].day - end) < 1e-6, `it stands on the day the border arrives (${seen[seen.length - 1].day - end} days off)`);
+    assert.ok(ps.length >= 20 && ps[ps.length - 1] > 0.9, `all of the move was seen (${ps.length} pictures, to ${ps[ps.length - 1]})`);
+    assert.deepEqual(seen[seen.length - 1].moves, [], 'then rest');
+    // In a loop: the finished map is seen for a moment, then it begins again.
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, loop: true } }); });
+    await stand(1951, month - 1, 10);
+    const round = watch(4500);
+    await playButton.click();
+    const all = await round, there = all.filter((f) => Math.abs(f.day - end) < 1e-6);
+    await playButton.click();
+    assert.ok(there.length >= 5 && there[there.length - 1].moves.length === 0, `the loop stands on its last date until all has arrived (${there.length} pictures)`);
+    assert.ok(all[all.length - 1].day < end - 200, 'then it begins again');
+    await page.evaluate(() => { const s = (window as any).__mapmaker.store; s.set({ historyPlay: { ...s.historyPlay, loop: false } }); });
+    await undo();
+    await until(plain[1], 's === null');
+    await speed(1);
+  });
+
   await h.step('The speed that fits the story (none chosen by hand): Play runs, nothing goes back, it ends at rest', async () => {
     await stand(1950, 3, 1);
     await page.evaluate(() => { (window as any).__mapmaker.store.set({ speedChosen: false }); });
@@ -550,6 +631,32 @@ async function byHand(): Promise<void> {
     await page.waitForTimeout(300);
     assert.deepEqual(await underWay(), []);
     await write(settings);
+  });
+
+  await h.step('A country annexed whole (D9013): its border lights up and is clicked like any other, and its panel says how it moves', async () => {
+    const id = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench, of = (name: string) => s.world.all('entity').find((e: any) => e.name === name).id;
+      const ev = s.execute((w: any) => B.commands.createEvent(w, { name: 'The end of East', start: B.gregorian.fromCivil({ year: 1955, month: 6, day: 1 }), end: null }));
+      return s.execute((w: any, e: any) => B.commands.annex(w, e, { spaceId: s.spaceId, layerId: s.layerId, eventId: ev, from: of('East'), to: of('West') })) as string;
+    });
+    await stand(1955, 6, 1);
+    const [x, y] = await at(98, 65);
+    await page.mouse.move(x - 40, y);
+    await page.mouse.move(x, y, { steps: 5 });
+    await page.waitForFunction((want) => (window as any).__mapmaker.store.borderMove.hover === want, id);
+    await page.mouse.click(x, y);
+    await page.getByTestId('border-move-box').waitFor();
+    assert.match((await page.getByTestId('move-title').textContent()) ?? '', /West annexes everything East holds/);
+    await shot('13-annexed-whole');
+    await page.getByTestId('move-later').click({ position: { x: 50, y: 12 } });
+    await until(id, 's && !!s.later');
+    await page.getByTestId('move-more').click();
+    await page.getByTestId('change-panel').waitFor();
+    assert.ok(await page.getByTestId('change-routine').isChecked(), 'made now: the new way, said in its panel too');
+    // Recorded before the overhaul, it is drawn as it was, says so and can be switched over like any other.
+    await page.evaluate((want) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setEffectTransition(w, want, { style: 'border', easing: 'smooth', for: { n: 3, unit: 'month' } })); }, id);
+    await page.getByTestId('change-routine-note').waitFor();
+    assert.equal(await page.getByTestId('change-routine').isChecked(), false);
   });
 }
 

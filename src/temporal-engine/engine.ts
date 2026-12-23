@@ -45,6 +45,8 @@ export interface TransitionSpec {
   later?: { n: number; unit: 'day' | 'month' | 'year' };
   /** (D9005) With the style 'instant': at once, and it never moves, also in a film that animates every change. */
   never?: boolean;
+  /** (D9017) It does not wait behind a longer move still on its way: it goes by itself, on its own date. (With the style 'instant': a plain change, with this word alone.) */
+  alone?: boolean;
 }
 export interface Resolution { set: Array<[number[], string | null]> }
 export interface AnnexIntent { op: 'annex'; from: string; to: string }
@@ -523,6 +525,7 @@ export class Engine {
     this.cutEnds.clear();
     this.laterBy.clear();
     this.nevers.clear();
+    this.alones.clear();
     this.conflictList = null;
     const events = new Map(w.all('event').map((e) => [e.id, e]));
     const effects = w.all('effect').sort((a, b) => a.ordinal - b.ordinal || (a.id < b.id ? -1 : 1));
@@ -601,6 +604,7 @@ export class Engine {
     if (compiled && (staged || cut || laterBy)) this.staged.add(ef.id);
     if (compiled && laterBy) this.laterBy.set(ef.id, laterBy);
     if (spec?.never && spec.style === 'instant') this.nevers.add(ef.id);
+    if (spec?.alone) this.alones.add(ef.id);
     if (compiled && cut) this.cutEnds.set(ef.id, end!);
     const res = resolutionOf(ef);
     const list: Assignment[] = [];
@@ -657,6 +661,7 @@ export class Engine {
     this.cutEnds.delete(id);
     this.laterBy.delete(id);
     this.nevers.delete(id);
+    this.alones.delete(id);
     const list = this.effectAssignments.get(id);
     if (!list) return;
     const layerId = this.effectLayer.get(id)!;
@@ -1196,6 +1201,9 @@ export class Engine {
   private nevers = new Set<string>();
   /** (D9005) Whether a change was told never to move. */
   neverMoves(effectId: string): boolean { this.ensure(); return this.nevers.has(effectId); }
+  /** (D9017) The changes told not to wait behind a longer move still on its way. */
+  private alones = new Set<string>();
+  goesAlone(effectId: string): boolean { this.ensure(); return this.alones.has(effectId); }
   /**
    * (D9005) When a change of land sets off and arrives as history stands, and when it would arrive by itself
    * (Automatic: a stage when the change that follows on from it sets off, at the latest its event's end; a plain
@@ -1352,6 +1360,11 @@ export class Engine {
     }
     return (st.before = best);
   }
+  /** (D9012) Whether a change is one of the border shifts generated for a change (D195), or the change they lead up to: the steps of one advance. */
+  oneOfShifts(effectId: string): boolean {
+    const it = parseJSON<{ op?: string; shifts?: unknown } | null>(this.world.get('effect', effectId)?.intent ?? '', null);
+    return !!it && (it.op === 'shift' || !!it.shifts);
+  }
   /** (D9006) One record for each gainer of each change of a layer, in time order (the starting map left out). Kept for one state of history. */
   private changes = new Map<string, Assignment[]>();
   private changesFor = -1;
@@ -1450,14 +1463,27 @@ export class Engine {
       }
       for (const changes of days.values()) {
         if (changes.length < 2) continue;
-        const all = changes.flatMap((as) => as.filter((a, i) => as.findIndex((b) => (b.value ?? '') === (a.value ?? '')) === i)).sort(orderCmp);
-        all.forEach((a, i) => { if (all.some((b, j) => j > i && b.effectId !== a.effectId && compare(a.t, b.t) === 0 && (a.value ?? '') === (b.value ?? ''))) list!.push(a); });
+        // (Those of one moment for one owner, in the record's order: all but the last had another recorded after them.)
+        const moments = new Map<string, Assignment[]>();
+        for (const as of changes) as.forEach((a, i) => {
+          if (as.findIndex((b) => (b.value ?? '') === (a.value ?? '')) !== i) return;
+          const k = `${a.t.ms}|${a.value ?? ''}`, got = moments.get(k);
+          if (got) got.push(a); else moments.set(k, [a]);
+        });
+        for (const its of moments.values()) if (its.length > 1) {
+          its.sort(orderCmp);
+          for (const a of its) this.twinsOf.set(a, its);
+          for (let i = 0; i + 1 < its.length; i++) list.push(its[i]);
+        }
       }
       list.sort(orderCmp);
       this.twins.set(layerId, list);
     }
     return list;
   }
+  private twinsOf = new WeakMap<Assignment, Assignment[]>();
+  /** (D9010) All the changes recorded for one owner at one moment, by one of them (as `recordedOver` or `changesOf` give it): itself too, in the record's order; none when it is alone. */
+  recordedWith(layerId: string, a: Assignment): readonly Assignment[] { return this.recordedOver(layerId).length ? this.twinsOf.get(a) ?? [] : []; }
 
   /** (D9004) The changes of a parcel (its own, and those of the parcels it was cut from) later than a moment, earliest first. */
   laterOn(spaceId: string, layerId: string, face: number, after: Instant): Assignment[] {

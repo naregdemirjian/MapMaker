@@ -66,9 +66,10 @@ export interface SLMetrics {
   sectionHead: number;
   /**
    * (D642) The shape of the look: lines (names above and below), columns (names on one side, `place` below) or bars
-   * (a lasting event as a bar `bar` thick with its name inside, or after its end where it is too short).
+   * (a lasting event as a bar `bar` thick with its name inside, or after its end where it is too short). (D691) Rows:
+   * the other kind of chart, a timeline (`charts/rows-layout.ts` lays it).
    */
-  form: 'lines' | 'columns' | 'bars';
+  form: 'lines' | 'columns' | 'bars' | 'rows';
   bar: number;
   /** (D642) A name's box centred over its stop, or starting at it (columns across: text that reads from the line on). */
   align: 'middle' | 'start';
@@ -79,9 +80,9 @@ export const METRICS: SLMetrics = { stem: 14, stop: 13, line: 4.5, laneGap: 14, 
  * (D623) A section as the layout takes it: a named stretch across all the lines (an age, a book), from t0 to t1 (null:
  * to the end of the story), and the width its heading takes.
  */
-export interface SLSectionIn { id: string; t0: number; t1: number | null; w: number }
+export interface SLSectionIn { id: string; t0: number; t1: number | null; /** How wide its heading is; (D691) its name alone. */ w: number; name?: number }
 /** (D623) A section laid out: its band from x0 to x1 (within the lines' length), its heading in row `row` over the lines. */
-export interface SLSection { id: string; x0: number; x1: number; row: number; t0: number; t1: number | null; /** Cut short at the lines' start or end (the story goes on past it there). */ cut0: boolean; cut1: boolean }
+export interface SLSection { id: string; x0: number; x1: number; row: number; t0: number; t1: number | null; /** Cut short at the lines' start or end (the story goes on past it there). */ cut0: boolean; cut1: boolean; /** (D691) How long its heading may be, past its band too: as far as the next one beside it. */ room?: number; /** (D691) Where its heading stands, if before its band: at the chart's end there is no more room after it. */ from?: number }
 
 export interface SLOptions {
   /**
@@ -141,6 +142,8 @@ export interface SLStop {
   bar?: 'in' | 'out';
   /** (D642) A bar's length free for its name and dates: up to the first moment on it. */
   room?: number;
+  /** (D691) On a timeline: its name stands before it, near the end of the years. */
+  before?: boolean;
 }
 /** The ground of a longer event, open: what is inside it is laid on it. */
 export interface SLGround { id: string; line: string; x0: number; x1: number; y0: number; y1: number; y: number; within: number }
@@ -154,13 +157,15 @@ export interface SLBridge { id: string; x: number; y0: number; y1: number }
  */
 export interface SLMeet { id: string; host: string; lines: string[]; x0: number; x1: number; y0: number; y1: number }
 /** A long quiet gap squeezed (even ruler, or squeezed true time). */
-export interface SLGap { x: number; years: number }
+export interface SLGap { x: number; years: number; /** (D691) The dates it lies between. */ t0?: number; t1?: number }
 export interface SLLine {
   id: string; y: number; x0: number; x1: number; top: number; bottom: number;
   /** (D648) Where it bends off the line it starts from, and into the line it ends in (at that line's height). */
   from?: { line: string; x: number; y: number }; into?: { line: string; x: number; y: number };
   /** (D648) Stretches along it where it is not there (a country without land for a while), from x to x. */
   gaps?: Array<[number, number]>;
+  /** (D691) Where its line is drawn, if not at `y` (a timeline's row: along its top). */
+  at?: number;
 }
 export interface SLLaid {
   stops: SLStop[]; grounds: SLGround[]; paths: SLPath[]; bridges: SLBridge[]; gaps: SLGap[]; lines: SLLine[];
@@ -173,6 +178,8 @@ export interface SLLaid {
   xOf: (t: number) => number; tOf: (x: number) => number;
   /** How many moments the ruler has (even), for fitting it all in view. */
   moments: number;
+  /** (D691) A timeline: where its years stand over the rows, and how many pixels a year has (0: not true to time). */
+  years?: { y: number; h: number; perYear: number; /** Where they end. */ end: number };
 }
 
 export const SL = { pad: 70, padV: 10 };
@@ -211,6 +218,54 @@ function together(a: SLEvent, b: SLEvent): boolean {
 }
 const countIn = (n: Node): number => n.kids.reduce((s, k) => s + 1 + countIn(k), 0);
 const idsIn = (n: Node, out: string[] = []): string[] => { for (const k of n.kids) { out.push(k.e.id); idsIn(k, out); } return out; };
+
+/** (D623) A section's edge: just before what starts there, so that what starts with a section lies inside it. */
+const edgeOf = (t: number) => t - Math.max(1e-7, Math.abs(t) * 1e-12);
+/**
+ * (D623) The sections within the story, and their edges as moments of their own; on the even ruler half a step from the
+ * moment before each and from the one after (`room`), so an edge falls between stops and the line grows no longer.
+ */
+export function sectionEdges(shown: readonly SLEvent[], o: SLOptions, room: Map<number, number>): { first: number; last: number; secs: SLSectionIn[]; edges: number[] } {
+  const first = shown.length ? Math.min(...shown.map((e) => e.t0)) : 0, last = shown.length ? Math.max(...shown.map(endOf)) : 0;
+  const secs = shown.length ? (o.sections ?? []).filter((s) => s.t0 <= last && (s.t1 === null || s.t1 > first)) : [];
+  const edges = [...new Set(secs.flatMap((s) => [s.t0, s.t1]).filter((t): t is number => t !== null && t >= first && t <= last).map(edgeOf))].sort((a, b) => a - b);
+  if (o.ruler === 'even' && edges.length) {
+    const es = new Set(edges), all = [...new Set([...shown.map((e) => e.t0), ...edges])].sort((a, b) => a - b);
+    all.forEach((t, i) => { if (!es.has(t)) return; if (i > 0 && !room.has(all[i - 1])) room.set(all[i - 1], o.step / 2); room.set(t, o.step / 2); });
+  }
+  return { first, last, secs, edges };
+}
+/**
+ * (D623) The sections' headings in rows, each in the first row where it meets none before it; none left of `lo`. (`most`,
+ * D691: whole, past their bands' ends too, as long as that takes no more rows than so many, else their names alone; none
+ * past `hi`.)
+ */
+export function headingRows(secs: readonly SLSectionIn[], lo: number, xOf: (t: number) => number, most = 0, hi = Infinity): Array<{ s: SLSectionIn; row: number; x: number }> {
+  const place = (whole: ((s: SLSectionIn) => number) | null) => {
+    const out: Array<{ s: SLSectionIn; row: number; x: number }> = [], rowEnd: number[] = [];
+    for (const s of [...secs].sort((a, b) => a.t0 - b.t0)) {
+      // (A heading wider than its band is cut short to it when drawn: it reaches no further than the band.)
+      const w = whole ? whole(s) : s.w, at = xOf(edgeOf(s.t0)), x = Math.max(lo, whole ? Math.min(at, hi - w - 20) : at), band = s.t1 === null ? Infinity : xOf(edgeOf(s.t1));
+      let row = rowEnd.findIndex((end) => end <= x + 0.5);
+      if (row < 0) row = rowEnd.length;
+      // (Whole: its row is its own as long as its band runs, too. There its name goes with the view.)
+      rowEnd[row] = whole ? Math.max(x + w + 24, band) : Math.min(x + w + 24, band);
+      out.push({ s, row, x });
+    }
+    return { out, rows: rowEnd.length };
+  };
+  if (most) for (const wide of [(s: SLSectionIn) => s.w, (s: SLSectionIn) => s.name ?? s.w]) { const p = place(wide); if (p.rows <= most) return p.out; }
+  return place(null).out;
+}
+/** (D623) Each section's band within a stretch along the chart (cut short where the story goes on past it). */
+export function sectionBands(placed: ReadonlyArray<{ s: SLSectionIn; row: number; x: number }>, lx0: number, lx1: number, xOf: (t: number) => number): SLSection[] {
+  const out: SLSection[] = [];
+  for (const { s, row, x } of placed) {
+    const a = xOf(edgeOf(s.t0)), b = s.t1 === null ? Infinity : xOf(edgeOf(s.t1)), x0 = Math.max(lx0, a), x1 = Math.min(lx1, b);
+    if (x1 - x0 >= 1) out.push({ id: s.id, x0, x1, row, t0: s.t0, t1: s.t1, cut0: a < lx0, cut1: b > lx1, ...(x < x0 - 0.5 ? { from: x } : {}) });
+  }
+  return out;
+}
 
 /** What a ruler gives: where a date lies and the date at a place; (D623) its pixels a year (by time), and which squeezed gap a date is after. */
 export interface SLRuler { xOf: (t: number) => number; tOf: (x: number) => number; gaps: SLGap[]; width: number; ms: number[]; k: number; segOf: (t: number) => number }
@@ -256,7 +311,7 @@ export function ruler(starts: number[], ends: number[], o: Pick<SLOptions, 'rule
   const evIdx = ms.map((_, i) => i).filter((i) => !edgeSet.has(ms[i]));
   if (evIdx.length >= 4) {
     const ds = evIdx.slice(1).map((m, i) => ms[m] - ms[evIdx[i]]).sort((a, b) => a - b), med = ds[ds.length >> 1];
-    for (let j = 0; j < evIdx.length - 1; j++) { const a = evIdx[j], b = evIdx[j + 1], d = ms[b] - ms[a]; if (med > 0 && d >= med * 8) gaps.push({ x: (xi(a) + xi(b)) / 2, years: d }); }
+    for (let j = 0; j < evIdx.length - 1; j++) { const a = evIdx[j], b = evIdx[j + 1], d = ms[b] - ms[a]; if (med > 0 && d >= med * 8) gaps.push({ x: (xi(a) + xi(b)) / 2, years: d, t0: ms[a], t1: ms[b] }); }
   }
   return { xOf, tOf, gaps, width: at[n - 1] + tail * o.step + SL.pad, ms, k: 0, segOf: () => 0 };
 }
@@ -304,7 +359,7 @@ function squeezed(starts: number[], ends: number[], edges: number[], o: Pick<SLO
     while (b - a > 1) { const m = (a + b) >> 1; if (xs[m] <= x) a = m; else b = m; }
     return xs[b] === xs[a] ? pts[a] : pts[a] + ((x - xs[a]) / (xs[b] - xs[a])) * (pts[b] - pts[a]);
   };
-  const gaps = long.map(([a, b]) => ({ x: (xOf(a) + xOf(b)) / 2, years: b - a }));
+  const gaps = long.map(([a, b]) => ({ x: (xOf(a) + xOf(b)) / 2, years: b - a, t0: a, t1: b }));
   // (Which squeezed gap a date is after: crowded events are never gathered across one.)
   const segOf = (t: number) => long.filter(([, b]) => b <= t).length;
   return { xOf, tOf, gaps, width: xs[n - 1] + SL.pad, ms, k, segOf };
@@ -747,14 +802,7 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions, namedBelow: Rea
   // (D623) Sections: each edge within the story a moment of its own, just before what starts there (so that what starts
   // with a section lies inside it); on the even ruler half a step from the moment before it and from the one after,
   // so an edge falls between stops and the line grows no longer.
-  const first = shown.length ? Math.min(...shown.map((e) => e.t0)) : 0, lastT = shown.length ? Math.max(...shown.map(endOf)) : 0;
-  const edgeOf = (t: number) => t - Math.max(1e-7, Math.abs(t) * 1e-12);
-  const secs = shown.length ? (o.sections ?? []).filter((s) => s.t0 <= lastT && (s.t1 === null || s.t1 > first)) : [];
-  const edges = [...new Set(secs.flatMap((s) => [s.t0, s.t1]).filter((t): t is number => t !== null && t >= first && t <= lastT).map(edgeOf))].sort((a, b) => a - b);
-  if (o.ruler === 'even' && edges.length) {
-    const es = new Set(edges), all = [...new Set([...shown.map((e) => e.t0), ...edges])].sort((a, b) => a - b);
-    all.forEach((t, i) => { if (!es.has(t)) return; if (i > 0 && !room.has(all[i - 1])) room.set(all[i - 1], o.step / 2); room.set(t, o.step / 2); });
-  }
+  const { first, secs, edges } = sectionEdges(shown, o, room);
   const r = ruler(shown.map((e) => e.t0), shown.map(endOf), o, room, edges);
   // The cells crowded events are gathered in: a power of two of moments (even) or of years (time) at least the room
   // a name needs, on either side of the line (names go above and below in turn). (D623) Never across a section's edge,
@@ -784,18 +832,7 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions, namedBelow: Rea
     }
   }
   // (D623) The sections' headings in rows over the lines: each in the first row where it meets none before it.
-  const placedSecs: Array<{ s: SLSectionIn; row: number }> = [];
-  {
-    const rowEnd: number[] = [], lo = r.xOf(first) - 40;
-    for (const s of [...secs].sort((a, b) => a.t0 - b.t0)) {
-      // (A heading wider than its band is cut short to it when drawn: it reaches no further than the band.)
-      const x = Math.max(lo, r.xOf(edgeOf(s.t0))), band = s.t1 === null ? Infinity : r.xOf(edgeOf(s.t1));
-      let row = rowEnd.findIndex((end) => end <= x + 0.5);
-      if (row < 0) row = rowEnd.length;
-      rowEnd[row] = Math.min(x + s.w + 24, band);
-      placedSecs.push({ s, row });
-    }
-  }
+  const placedSecs = headingRows(secs, r.xOf(first) - 40, r.xOf);
   const rows = placedSecs.length ? Math.max(...placedSecs.map((p) => p.row)) + 1 : 0;
   const top = rows ? rows * m.sectionHead + 4 : 0;
   const laid: SLLaid = { stops: [], grounds: [], paths: [], bridges: [], gaps: r.gaps, lines: [], meets: [], sections: [], top, width: r.width, height: 0, xOf: r.xOf, tOf: r.tOf, moments: r.ms.length };
@@ -842,12 +879,7 @@ export function layoutStoryline(events: SLEvent[], o: SLOptions, namedBelow: Rea
   }
   // (D623) Each section's band, within the lines' length (cut short where the story goes on past it).
   if (laid.lines.length) {
-    const lx0 = Math.min(...laid.lines.map((l) => l.x0)), lx1 = Math.max(...laid.lines.map((l) => l.x1));
-    for (const { s, row } of placedSecs) {
-      const a = laid.xOf(edgeOf(s.t0)), b = s.t1 === null ? Infinity : laid.xOf(edgeOf(s.t1));
-      const x0 = Math.max(lx0, a), x1 = Math.min(lx1, b);
-      if (x1 - x0 >= 1) laid.sections.push({ id: s.id, x0, x1, row, t0: s.t0, t1: s.t1, cut0: a < lx0, cut1: b > lx1 });
-    }
+    laid.sections = sectionBands(placedSecs, Math.min(...laid.lines.map((l) => l.x0)), Math.max(...laid.lines.map((l) => l.x1)), laid.xOf);
   }
   // (D629) Lines meeting at the stops they share.
   if (o.meet) {

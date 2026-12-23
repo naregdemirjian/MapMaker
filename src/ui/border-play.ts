@@ -4,24 +4,30 @@
 // on sets off, steady through a run of steps. When Play stops, moves under way finish in their own time: the clock
 // they are shown by runs on for a moment while the date stands. Standing on a date nothing changes.
 //
+// (D9014) At the end of the history the date goes on until the last border with a length of its own has arrived, one that
+// waits behind a longer move too (`arrivesAfter`), and what moves by the seconds finishes at its own pace. A loop turns
+// when all of it has arrived and has been seen for a moment (`restsAtEnd`).
+//
 // "Only new work": a map made from now on carries the marker (`WorldSettings.borderMoves.play`); a map made before
 // plays as it did, until it is switched over (D9008: the map's own word, border-settings.ts `playWay`: by themselves,
 // only those recorded as moving, or a jump). "Play this move" plays one change this way on any map: it is asked for by
 // hand and changes nothing.
 import { store, type AppStore } from './store.ts';
-import { compare, diffMs, addMs, type Instant } from '../core-time/index.ts';
+import { compare, diffMs, addMs, instant, toApproxYear, type Instant } from '../core-time/index.ts';
 import { DEFAULT_TRANSITIONS } from '../presentation/sequence.ts';
 import { borderMovesOf, playWay } from '../domain/border-settings.ts';
-import type { ShotTransitionOptions } from '../render-engine/map-renderer.ts';
+import type { MapRenderer, ShotTransitionOptions } from '../render-engine/map-renderer.ts';
 import type { World } from '../world-model/world.ts';
 
 const YEAR_MS = 365.2425 * 86_400_000;
 /** The seconds a plain change is shown for while History plays: a film's own. */
 export const PLAY_SECONDS = DEFAULT_TRANSITIONS.seconds;
-/** The longest the clock runs on after Play has stopped (a last step may take twice the seconds, a flow is behind by as much again). */
+/** The longest the clock runs on after Play has been stopped by hand (a last step may take twice the seconds, a flow is behind by as much again). */
 const RUN_ON = 6;
-/** (D9008) The same where every change takes its full time and the next one waits for it. */
+/** (D9008, D9014) The same where every change takes its full time and the next one waits for it, and at the end of the history. */
 const RUN_ON_FULL = 60;
+/** (D9014) How long a loop shows the finished map before it begins again. */
+const LOOP_RESTS = 1;
 
 /** Whether History's Play moves the plain changes of a map: maps made from now on (the marker in the map's settings), and those switched over. */
 export function mapPlaysMoves(w: World, spaceId: string): boolean {
@@ -83,11 +89,17 @@ interface Run {
   spaceId: string; segs: PlayStretch[]; only?: string;
   /** The date of the last picture while playing. */ last: Instant;
   /** Seconds the clock has run on while the date stood. */ extra: number;
-  /** Since Play stopped: when, the date it stopped on, and `extra` then. */ stopped: { wall: number; t: Instant; extra: number } | null;
+  /** Since Play stopped: when, the date it stopped on, and `extra` then. `at`, `on`: when the last picture was drawn, and how far the clock had run on; `most`: the longest it may. */
+  stopped: { wall: number; t: Instant; extra: number; at: number; on: number; most: number } | null;
   /** Pictures drawn since the stop with nothing under way. */ idle: number;
 }
 let run: Run | null = null;
 let frame = 0;
+/** (D9014) The end of the history, where Play has stopped by itself or a loop is about to turn; `seen`: since when everything has arrived there. */
+let end: { t: Instant; seen: number } | null = null;
+const atEnd = (s: AppStore): boolean => !!end && compare(end.t, s.time) === 0;
+/** What drew the last picture (the globe's map has a renderer of its own). */
+let drawnBy: MapRenderer | null = null;
 const tick = (): void => { frame = 0; if (run?.stopped) store.notify(); };
 /**
  * Whether History is playing, and how fast (years of story a second). History's own player (the Play button of its
@@ -95,7 +107,8 @@ const tick = (): void => { frame = 0; if (run?.stopped) store.notify(); };
  * (`timePlaying`: the star maps' timeline, previews, and the tests' `togglePlay`) is served as well.
  */
 function playing(s: AppStore): number {
-  if (s.historyPlay.on) return s.historyPlay.yearsPerSecond;
+  // (A loop at its end: the date stands, and what is under way finishes.)
+  if (s.historyPlay.on) return atEnd(s) ? 0 : s.historyPlay.yearsPerSecond;
   if (s.timePlaying) return (s as unknown as { playEnd: { rate: number } | null }).playEnd?.rate || s.playRate;
   return 0;
 }
@@ -108,6 +121,7 @@ const DAY_MS = 86_400_000;
 export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; seconds: number } | null {
   const w = s.world;
   if (!w || s.mode !== 'world') { run = null; return null; }
+  drawnBy = s.renderer;
   const rate = playing(s);
   // (D9008) The map's own word: borders move by themselves, only those recorded as moving do (as on any date), or none does.
   const said = borderMovesOf(w.get('map_space', s.spaceId)), way = playWay(said), full = said.full ? { full: true } : {};
@@ -121,7 +135,7 @@ export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; s
     if (!run || !on) run = { spaceId: s.spaceId, segs: [{ t: s.time, rate }], last: s.time, extra: 0, stopped: null, idle: 0 };
     else {
       // (Play pressed again while moves were still finishing: they carry on from where they are.)
-      if (run.stopped) { run.extra = run.stopped.extra + Math.min(said.full ? RUN_ON_FULL : RUN_ON, (performance.now() - run.stopped.wall) / 1000); run.stopped = null; run.idle = 0; }
+      if (run.stopped) { run.extra = run.stopped.extra + run.stopped.on; run.stopped = null; run.idle = 0; }
       // (The speed changed while playing: a new stretch from this date; what is under way carries on without a jump.)
       const g = run.segs[run.segs.length - 1]!;
       if (g.rate !== rate) { if (compare(g.t, s.time) === 0) g.rate = rate; else run.segs.push({ t: s.time, rate }); }
@@ -135,19 +149,60 @@ export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; s
     // (Stopped by a date chosen by hand, on the time bar or anywhere: that date as recorded, nothing runs on.)
     const g = run.segs[run.segs.length - 1]!;
     if (compare(s.time, run.last) < 0 || diffMs(run.last, s.time) > Math.max(2 * DAY_MS, 0.5 * g.rate * YEAR_MS)) { run = null; return null; }
-    run.stopped = { wall: performance.now(), t: s.time, extra: run.extra };
+    run.stopped = stoppedAt(s.time, run.extra, said.full || atEnd(s) ? RUN_ON_FULL : RUN_ON);
   }
-  const since = (performance.now() - run.stopped.wall) / 1000;
-  const moving = s.renderer.lastMoves.length > 0;
+  const wall = performance.now(), st = run.stopped, since = (wall - st.wall) / 1000;
+  // (D9014: what goes by history's own dates stands where the date stands; it is the others that finish.)
+  let moving = false, left = 0;
+  for (const m of s.renderer.lastMoves) if (run.only || !m.until) { moving = true; left = Math.max(left, m.left); }
   run.idle = moving ? 0 : run.idle + 1;
-  if (run.spaceId !== s.spaceId || compare(s.time, run.stopped.t) !== 0 || since > (said.full && !run.only ? RUN_ON_FULL : RUN_ON) || (run.idle > 3 && since > 0.25)) { run = null; return null; }
+  if (run.spaceId !== s.spaceId || compare(s.time, st.t) !== 0 || since > st.most || (run.idle > 3 && since > 0.25)) { run = null; return null; }
   if (!frame) frame = requestAnimationFrame(tick);
   if (run.only) {
     const g = run.segs[0]!, at = addMs(g.t, Math.round(since * g.rate * YEAR_MS));
     return { transitions: playClock(run.spaceId, at, run.segs, 0, { only: run.only }), seconds: since };
   }
-  const extra = run.stopped.extra + since;
+  // (D9014: one that has long to wait yet goes on faster, so that it has arrived in time; it jumped.)
+  st.on += ((wall - st.at) / 1000) * Math.max(1, left / Math.max(0.1, st.most - since));
+  st.at = wall;
+  const extra = st.extra + st.on;
   return { transitions: playClock(run.spaceId, s.time, run.segs, extra, full), seconds: playedTo(run.segs, s.time) + extra };
+}
+const stoppedAt = (t: Instant, extra: number, most: number): NonNullable<Run['stopped']> => { const wall = performance.now(); return { wall, t, extra, at: wall, on: 0, most }; };
+
+// ---- (D9014) where History's player begins and ends
+
+/** Playing begins on a date: the borders' clock with it, so that what changes on that very date is seen to move (true: the map's borders go by it). */
+export function playBegins(from: Instant): boolean {
+  end = null;
+  const w = store.world;
+  if (!w || !mapPlaysMoves(w, store.spaceId)) return false;
+  if (!run || run.only || run.spaceId !== store.spaceId || compare(run.last, from) !== 0) run = { spaceId: store.spaceId, segs: [{ t: from, rate: store.historyPlay.yearsPerSecond }], last: from, extra: 0, stopped: null, idle: 0 };
+  return true;
+}
+/** When the last border still on its way by the dates arrives, if that is after `last` (both in years): one that waits behind a longer move. Null: none. */
+export function arrivesAfter(last: number): number | null {
+  let on: Instant | null = null;
+  for (const m of (drawnBy ?? store.renderer).lastMoves) if (m.until && m.inTurn && (!on || compare(m.until, on) > 0)) on = m.until;
+  const y = on ? toApproxYear(wholeDay(on)) : -Infinity;
+  return y > last + 1e-6 ? y : null;
+}
+/** The first midnight by which a moment has come. */
+export const wholeDay = (t: Instant): Instant => (t.ms > 0 ? instant(t.day + 1) : t);
+/**
+ * The player has come to the end of the history, `t`: what moves by the seconds there finishes at its own pace. For a
+ * loop, whether it has still to wait: until everything has arrived, and a moment longer for the finished map to be seen.
+ */
+export function playAtEnd(t: Instant, loop: boolean): boolean {
+  const w = store.world;
+  if (!w || !mapPlaysMoves(w, store.spaceId)) return false;
+  if (!end || compare(end.t, t) !== 0) { end = { t, seen: 0 }; return loop; }
+  if (!loop) return false;
+  if (run) { end.seen = 0; return true; }
+  end.seen ||= performance.now();
+  if (performance.now() - end.seen < LOOP_RESTS * 1000) return true;
+  end = null;
+  return false;
 }
 
 /**
@@ -158,7 +213,7 @@ export function playPlainMove(id: string, t: Instant): boolean {
   if (!store.world || compare(store.time, t) < 0) return false;
   store.stopPlay();
   if (store.historyPlay.on) store.set({ historyPlay: { ...store.historyPlay, on: false } });
-  run = { spaceId: store.spaceId, segs: [{ t, rate: store.playRate }], last: store.time, extra: 0, only: id, stopped: { wall: performance.now(), t: store.time, extra: 0 }, idle: 0 };
+  run = { spaceId: store.spaceId, segs: [{ t, rate: store.playRate }], last: store.time, extra: 0, only: id, stopped: stoppedAt(store.time, 0, RUN_ON), idle: 0 };
   store.notify();
   return true;
 }

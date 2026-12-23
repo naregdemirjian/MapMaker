@@ -5,6 +5,7 @@
 // in Properties, and Ctrl+D) brings it to the front.
 import { Icon, signed } from '../components/Icon.tsx';
 import { keyWords } from '../keys.ts';
+import { ofEvents } from '../shell/studios.ts';
 import { useStore, store } from '../store.ts';
 import * as cmd from '../../domain/commands.ts';
 import { parseJSON } from '../../temporal-engine/engine.ts';
@@ -24,6 +25,7 @@ import { lookKindOf } from '../looks-parts.ts';
 import { marksAway } from '../look-marks.ts';
 import { Help } from '../components/Help.tsx';
 import { visiblePanels } from '../shell/dock.ts';
+import { undated } from '../../world-model/schema.ts';
 import { fromJSONValue, compare, fromStore } from '../../core-time/index.ts';
 
 /** In a panel's heading: its looks, in the Looks panel (brought to the front; Ctrl+D). */
@@ -142,13 +144,13 @@ function NotInShot() {
   const lo = ts.reduce((a, b) => (compare(a, b) <= 0 ? a : b)), hi = ts.reduce((a, b) => (compare(a, b) >= 0 ? a : b));
   const start = fromStore(ev.start_day, ev.start_ms), end = ev.end_day !== null ? fromStore(ev.end_day, ev.end_ms ?? 0) : start;
   if (compare(end, lo) >= 0 && compare(start, hi) <= 0) return null;
-  return <p className="muted small-text" data-testid="looks-not-in-shot">“{ev.name}” is not in this shot (its dates lie outside it); it stays chosen for the other pages.</p>;
+  return <p className="muted small-text" data-testid="looks-not-in-shot">“{ev.name}” is not in this shot ({undated(ev) ? 'it has no date yet' : 'its dates lie outside it'}); it stays chosen for the other pages.</p>;
 }
 
-/** The Looks panel: the looks of the thing chosen, one part at a time (panels/look/); on History and the Timeline the quick ones. */
+/** The Looks panel: the looks of the thing chosen, one part at a time (panels/look/); on History, the Timeline and beside a chart the quick ones. */
 export function LooksPanel() {
   const s = useStore();
-  const page = s.pageNow(), quick = page === 'history' || page === 'timeline', sel = s.selection;
+  const page = s.pageNow(), quick = page === 'history' || ofEvents(page), sel = s.selection;
   // (What has no quick looks of its own shows its parts there too.)
   const parts = !quick || (sel && sel.kind !== 'entity' && sel.kind !== 'group') ? lookPanel(s) : null;
   return (

@@ -110,6 +110,8 @@ export interface TerrainStamp {
   river?: RiverSpec;
   /** How many times it has been changed since it was made (D220: moved points, other settings). */
   rev?: number;
+  /** (D13007) A crater that is no lake: where there was land, its floor stays above the sea. None: as deep as it is cut. */
+  dry?: true;
 }
 
 /** Stamps as stored, checked (anything broken left out). */
@@ -133,6 +135,7 @@ export function cleanStamps(raw: unknown): TerrainStamp[] {
       ...(tip && !isRoundTip(tip) ? { tip } : {}),
       ...(river ? { river } : {}),
       ...(rev ? { rev } : {}),
+      ...(s.tool === 'crater' && s.dry === true ? { dry: true as const } : {}),
     });
   }
   return out;
@@ -379,7 +382,8 @@ function applyStamp(e: Float32Array, touched: Uint8Array, W: number, H: number, 
     case 'crater': {
       for (let q = 0; q < m; q++) {
         const k = index[q], u = dist[q];
-        e[k] += u < 1 ? strength * (u * u - 1) + 0.25 * strength : 0.25 * strength * Math.exp(-(((u - 1) / 0.25) ** 2));
+        const h = e[k] + (u < 1 ? strength * (u * u - 1) + 0.25 * strength : 0.25 * strength * Math.exp(-(((u - 1) / 0.25) ** 2)));
+        e[k] = s.dry && e[k] > 0 ? Math.max(h, Math.min(e[k], 10)) : h;
         mark(k);
       }
       break;

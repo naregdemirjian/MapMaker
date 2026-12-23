@@ -14,6 +14,7 @@ import { Icon } from '../components/Icon.tsx';
 import { chapterName, chapterNow, enterChapter } from '../chapter.ts';
 import { chapterMenu } from '../chapter-acts.ts';
 import { eventsHere } from '../events-here.ts';
+import { ChartList } from '../charts/ChartList.tsx';
 import { ShotPicture } from '../map-pictures.tsx';
 import { StatusMark } from '../status.tsx';
 import { statusOf } from '../../domain/status.ts';
@@ -127,6 +128,7 @@ export function ShotsPanel() {
         </div>
       </section>
       {rest.length > 0 && <Section title="Other shots" fold="shots:others" folds count={rest.length}>{listed(rest)}</Section>}
+      <ChartList />
     </div>
   );
 }

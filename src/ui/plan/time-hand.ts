@@ -249,7 +249,7 @@ export function toEvent(id: string): boolean {
   const x = plannedOf(id);
   if (!x || !store.world) return false;
   if (x.note !== planNow().at) pickNote(x.note, { end: true });
-  if (!hand.there) { store.setPage('timeline'); if (store.timelineView !== 'tracks') store.set({ timelineView: 'tracks' }); store.openPanel('timeline'); }
+  if (!hand.there) { store.setPage('timeline'); store.openPanel('timeline'); }
   seeYears(yearsOf(x.e));
   put({ lit: id });
   window.clearTimeout(out);

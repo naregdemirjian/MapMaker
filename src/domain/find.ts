@@ -19,18 +19,18 @@ import { period, periods, periodSeen } from './periods.ts';
 import { savedView, savedViews } from './views.ts';
 
 /** What a thing found is, in the project's own tables. */
-export type FoundKind = 'event' | 'entity' | 'chapter' | 'period' | 'feature' | 'shot' | 'view' | 'map' | 'relation' | 'layer';
+export type FoundKind = 'event' | 'entity' | 'chapter' | 'period' | 'feature' | 'shot' | 'chart' | 'view' | 'map' | 'relation' | 'layer';
 /** And what it is listed as, in the order of the lists. */
-export const FIND_KINDS = ['event', 'country', 'city', 'person', 'other', 'area', 'chapter', 'period', 'shot', 'view', 'map', 'relation', 'layer'] as const;
+export const FIND_KINDS = ['event', 'country', 'city', 'person', 'other', 'area', 'chapter', 'period', 'shot', 'chart', 'view', 'map', 'relation', 'layer'] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 export const KIND_WORDS: Record<FindKind, { one: string; many: string }> = {
   event: { one: 'Event', many: 'Events' }, country: { one: 'Country', many: 'Countries' }, city: { one: 'City', many: 'Cities' }, person: { one: 'Person', many: 'People' }, other: { one: 'Other', many: 'Others' },
-  area: { one: 'Area, line or point', many: 'Areas, lines and points' }, chapter: { one: 'Chapter', many: 'Chapters' }, period: { one: 'Period', many: 'Periods' }, shot: { one: 'Shot', many: 'Shots' }, view: { one: 'Saved view', many: 'Saved views' }, map: { one: 'Map', many: 'Maps' },
+  area: { one: 'Area, line or point', many: 'Areas, lines and points' }, chapter: { one: 'Chapter', many: 'Chapters' }, period: { one: 'Period', many: 'Periods' }, shot: { one: 'Shot', many: 'Shots' }, chart: { one: 'Chart', many: 'Charts' }, view: { one: 'Saved view', many: 'Saved views' }, map: { one: 'Map', many: 'Maps' },
   relation: { one: 'Relationship', many: 'Relationships' }, layer: { one: 'Layer', many: 'Layers' },
 };
 
 /** What the app finds loose (see loose.ts). */
-export type LooseKind = 'land' | 'noland' | 'nochapter' | 'noplace' | 'colour';
+export type LooseKind = 'nodate' | 'land' | 'noland' | 'nochapter' | 'noplace' | 'colour';
 /** How far a thing is said to be; `undrawn`: an event still to draw; `unsaid`: nothing is said of it. */
 export type AskedStatus = Status | 'undrawn' | 'unsaid';
 /** Last changed: today, in the last 7 or 30 days, or longer ago than that. */
@@ -41,8 +41,8 @@ export type Sort = 'date' | 'name' | 'changed';
 export interface Ask {
   words?: string;
   kind?: FindKind;
-  /** (Of events: of this type.) */
-  type?: string;
+  /** (Of events: of this type; D690: or of one of these.) */
+  type?: string | readonly string[];
   /** The stretch of time, as it was typed ("1235 – 1245"). */
   when?: string;
   chapter?: string;
@@ -55,10 +55,14 @@ export interface Ask {
   loose?: LooseKind;
   sort?: Sort;
 }
+/** The types asked for (none: whichever). */
+export const typesAsked = (a: Ask): readonly string[] => (!a.type ? [] : typeof a.type === 'string' ? [a.type] : a.type);
+/** Some types, as they are asked for (one alone as it always was, so that a list kept is read by an earlier version too). */
+export const askTypes = (ids: readonly string[]): Ask['type'] => (ids.length > 1 ? [...ids].sort() : ids[0]);
 /** Whether anything at all is asked (an order alone finds nothing). */
 export const asks = (a: Ask): boolean => !!a.words?.trim() || narrows(a);
 /** Whether more is asked than words. */
-export const narrows = (a: Ask): boolean => !!(a.kind || a.type || a.when?.trim() || a.chapter || a.who?.length || a.where || a.status || a.changed || a.loose);
+export const narrows = (a: Ask): boolean => !!(a.kind || typesAsked(a).length || a.when?.trim() || a.chapter || a.who?.length || a.where || a.status || a.changed || a.loose);
 /** Only what is said, for keeping. */
 export function plainAsk(a: Ask): Ask {
   const out: Ask = {};
@@ -189,7 +193,7 @@ export function find(on: FindOn, ask: Ask): Found[] {
   const { world: w, engine, events, land } = on, q = wordsOf(ask.words ?? '');
   if (!q && !narrows(ask)) return [];
   const out: Found[] = [];
-  const everyone = everyoneIn(w, land), when = ask.when?.trim() ? on.when : null, who = (ask.who ?? []).filter((id) => w.get('entity', id));
+  const types = new Set(typesAsked(ask)), everyone = everyoneIn(w, land), when = ask.when?.trim() ? on.when : null, who = (ask.who ?? []).filter((id) => w.get('entity', id));
   if (ask.when?.trim() && !when) return [];
 
   // The chapter asked for: its events, who is in them, and what they draw.
@@ -205,7 +209,7 @@ export function find(on: FindOn, ask: Ask): Found[] {
 
   /** What every kind of thing is asked alike. */
   const wanted = (kind: FoundKind, id: string, as: FindKind): boolean => {
-    if (ask.kind ? as !== ask.kind : !!ask.type && as !== 'event') return false;
+    if (ask.kind ? as !== ask.kind : types.size && as !== 'event') return false;
     if (ask.status) {
       if (drawn) { if (kind !== 'event' || drawn(id)) return false; }
       else {
@@ -246,7 +250,7 @@ export function find(on: FindOn, ask: Ask): Found[] {
   }
   // Events: by their own names and texts, else by who is in them.
   for (const e of events) {
-    if (ask.type && e.type_id !== ask.type) continue;
+    if (types.size && !types.has(e.type_id)) continue;
     let a = answers(readOf(e, e.name, () => eventText(e)));
     if (!a.score) {
       const cast = everyone.get(e.id);
@@ -294,8 +298,12 @@ export function find(on: FindOn, ask: Ask): Found[] {
     if (!a.score || !wanted('view', v.id, 'view') || (ask.chapter && !(v.chapter && within?.has(v.chapter))) || (when && !meets(v.t, v.t, when))) continue;
     add({ kind: 'view', id: v.id, as: 'view', name: v.name, start: v.t, ...a }, a.score * 0.9);
   }
-  // Maps (by the name of the world on them too), relationships, layers: these have no time or chapter of their own.
+  // Maps (by the name of the world on them too), charts (D691), relationships, layers: these have no time or chapter of their own.
   if (!when && !ask.chapter) {
+    if (!who.length) for (const c of w.rows('story')) {
+      const a = answers(readOf(c, c.name, () => ''));
+      if (a.score && wanted('chart', c.id, 'chart')) add({ kind: 'chart', id: c.id, as: 'chart', name: c.name, ...a }, a.score * 0.9);
+    }
     if (!who.length) for (const m of w.rows('map_space')) {
       const body = m.body_id ? w.get('entity', m.body_id)?.name ?? '' : '', a = answers(readOf(m, m.name, () => ''), () => (body && body !== m.name ? [body] : []));
       if (a.score && wanted('map', m.id, 'map')) add({ kind: 'map', id: m.id, as: 'map', name: m.name, ...a }, a.score * 0.4);
@@ -328,6 +336,7 @@ export function foundOf(w: World, events: readonly EventRow[], kind: FoundKind, 
     case 'period': { const p = period(w, id); return p ? got('period', p.name, { start: p.start, end: p.end }) : null; }
     case 'feature': { const f = w.get('feature', id); return f ? got('area', f.name) : null; }
     case 'shot': { const s = w.get('sequence', id); return s ? got('shot', s.name) : null; }
+    case 'chart': { const c = w.get('story', id); return c ? got('chart', c.name) : null; }
     case 'view': { const v = savedView(w, id); return v ? got('view', v.name, { start: v.t }) : null; }
     case 'map': { const m = w.get('map_space', id); return m ? got('map', m.name) : null; }
     default: return null;
@@ -335,7 +344,7 @@ export function foundOf(w: World, events: readonly EventRow[], kind: FoundKind, 
 }
 
 /** Of things that answer the words alike, which kind is the likelier meant. */
-const MEANT: readonly FindKind[] = ['country', 'city', 'person', 'other', 'chapter', 'period', 'event', 'area', 'shot', 'view', 'map', 'relation', 'layer'];
+const MEANT: readonly FindKind[] = ['country', 'city', 'person', 'other', 'chapter', 'period', 'event', 'area', 'shot', 'chart', 'view', 'map', 'relation', 'layer'];
 
 function sorted(list: Found[], by: Sort | undefined, on: FindOn, words: boolean): Found[] {
   const rank = new Map(FIND_KINDS.map((k, i) => [k, i])), name = (a: Found, b: Found) => a.name.localeCompare(b.name), kind = (a: Found, b: Found) => rank.get(a.as)! - rank.get(b.as)!;
@@ -350,11 +359,11 @@ function sorted(list: Found[], by: Sort | undefined, on: FindOn, words: boolean)
 
 /** What a list is called before the user calls it something else: what it asks for, in words. */
 export function askSays(ask: Ask, w: World, typeName: (id: string) => string): string {
-  const name = (id: string) => w.get('entity', id)?.name ?? 'one deleted since', out: string[] = [];
+  const name = (id: string) => w.get('entity', id)?.name ?? 'one deleted since', out: string[] = [], types = typesAsked(ask);
   if (ask.words?.trim()) out.push(`“${ask.words.trim()}”`);
   if (ask.loose) out.push(LOOSE_WORDS[ask.loose].name);
   if (ask.status) out.push(STATUS_ASKED[ask.status]);
-  if (ask.type) out.push(typeName(ask.type)); else if (ask.kind) out.push(KIND_WORDS[ask.kind].many);
+  if (types.length) out.push(types.map(typeName).join(', ')); else if (ask.kind) out.push(KIND_WORDS[ask.kind].many);
   if (ask.chapter) out.push(ask.chapter === UNSORTED ? 'In no chapter' : w.get('event_group', ask.chapter)?.name ?? 'A chapter deleted since');
   if (ask.who?.length) out.push(`With ${ask.who.map(name).join(' and ')}`);
   if (ask.where) out.push(ask.where === 'view' ? 'In view on the map' : `Near ${name(ask.where.near)}`);
@@ -365,6 +374,7 @@ export function askSays(ask: Ask, w: World, typeName: (id: string) => string): s
 export const STATUS_ASKED: Record<AskedStatus, string> = { undrawn: 'Still to draw', check: 'To check', draft: 'Drafts', done: 'Done', none: 'Nothing to draw', unsaid: 'Nothing said' };
 export const CHANGE_ASKED: Record<AskedChange, string> = { day: 'Changed today', week: 'Changed this week', month: 'Changed this month', longer: 'Not changed for a month' };
 export const LOOSE_WORDS: Record<LooseKind, { name: string; says: string }> = {
+  nodate: { name: 'No date yet', says: 'Events written down that have no date yet' },
   land: { name: 'May still need land', says: 'Events with nothing drawn yet that, by their names and types, look as if they change the map' },
   noland: { name: 'Perhaps nothing to draw', says: 'Events with nothing drawn that look as if there is nothing to draw: deaths, journeys, meetings' },
   nochapter: { name: 'In no chapter', says: 'Events that are in none of the chapters' },
@@ -394,7 +404,7 @@ export function readAsk(x: Record<string, unknown>): Ask {
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v : undefined), one = <T extends string>(v: unknown, of: readonly T[]) => (of.includes(v as T) ? (v as T) : undefined);
   const near = (x.where as { near?: unknown } | undefined)?.near;
   return plainAsk({
-    words: text(x.words), kind: one(x.kind, FIND_KINDS), type: text(x.type), when: text(x.when), chapter: text(x.chapter), who: Array.isArray(x.who) ? x.who.filter((i): i is string => typeof i === 'string') : undefined,
+    words: text(x.words), kind: one(x.kind, FIND_KINDS), type: Array.isArray(x.type) ? askTypes(x.type.filter((i): i is string => typeof i === 'string' && !!i)) : text(x.type), when: text(x.when), chapter: text(x.chapter), who: Array.isArray(x.who) ? x.who.filter((i): i is string => typeof i === 'string') : undefined,
     where: x.where === 'view' ? 'view' : typeof near === 'string' ? { near } : undefined, status: one(x.status, Object.keys(STATUS_ASKED) as AskedStatus[]), changed: one(x.changed, Object.keys(CHANGE_ASKED) as AskedChange[]),
     loose: one(x.loose, Object.keys(LOOSE_WORDS) as LooseKind[]), sort: one(x.sort, ['date', 'name', 'changed'] as const),
   });

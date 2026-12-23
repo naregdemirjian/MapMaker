@@ -5,7 +5,7 @@ import { useStore, store, type StarMode } from '../store.ts';
 import type { World } from '../../world-model/world.ts';
 import * as cmd from '../../domain/commands.ts';
 import { type Instant, gregorian, fromStore, formatYear, compare, NEG_INF } from '../../core-time/index.ts';
-import { BASE_EVENT_ID, type EffectRow } from '../../world-model/schema.ts';
+import { BASE_EVENT_ID, undated, type EffectRow } from '../../world-model/schema.ts';
 import { basemapSourceOf } from '../../world-model/world-settings.ts';
 import { isStarMap, starMapSettings, lonLatToPlane, steradiansToSquareLy } from '../../world-model/star-map.ts';
 import { nearestStar } from '../../world-model/stars.ts';
@@ -435,18 +435,18 @@ export function EventPanel({ id, extra }: { id: string; extra?: React.ReactNode 
       {base ? <h3>The starting map</h3> : <h3 className="name-head" title="Click to rename"><input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== e.name && s.execute((wd) => cmd.updateEvent(wd, id, { name: name.trim() }))} data-keep="" /></h3>}
       {!base && <>
         <label>Type<select value={e.type_id} onChange={(ev) => s.execute((wd) => cmd.updateEvent(wd, id, { type_id: ev.target.value }))}>{w.all('event_type').filter((t) => t.id !== 'base').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-        <label>Starts<DateField value={start} onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
-        <label>Ends<DateField value={end} allowEmpty placeholder="(instantaneous)" onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>
+        <label>Starts<DateField value={undated(e) ? null : start} placeholder="no date yet" onChange={(t) => t && s.execute((wd) => cmd.updateEvent(wd, id, { start: t }))} testId="event-panel-start" /></label>
+        {!undated(e) && <label>Ends<DateField value={end} allowEmpty placeholder="(instantaneous)" onChange={(t) => s.execute((wd) => cmd.updateEvent(wd, id, { end: t }))} testId="event-panel-end" /></label>}
         <label>Description<textarea rows={4} value={desc} onChange={(ev) => setDesc(ev.target.value)} onBlur={() => desc !== e.description && s.execute((wd) => cmd.updateEvent(wd, id, { description: desc }))} data-keep="" /></label>
         <h4>Groups</h4>
         <GroupChecks eventId={id} />
-        <div className="buttons">
+        {undated(e) ? <p className="muted">Nothing can be drawn into it before it has a date.</p> : <div className="buttons">
           {s.recordEventId === id
             ? <button onClick={() => s.set({ recordEventId: null })}>Stop recording</button>
             : <button onClick={() => s.set({ recordEventId: id, time: compare(s.time, start) < 0 ? start : s.time, tool: s.tool === 'select' ? (s.onStarMap ? 'claim' : 'lasso') : s.tool })} title="Every territory you draw goes into this event, without asking" data-testid="record-event">Record into this event</button>}
           <button onClick={() => s.setTime(start)}>Go to start</button>
           {end && <button onClick={() => s.setTime(end)}>Go to end</button>}
-        </div>
+        </div>}
       </>}
       {!base && extra}
       <h4>Changes</h4>

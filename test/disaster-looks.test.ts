@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { planDisaster, DISASTERS, defaultLook, lookBefore, oldLook, lookChecked, strikeLook, strikeLookAfter, styleAfter, nuclearRings, type DisasterLook } from '../src/domain/disasters.ts';
-import { signWords, appearanceChecked, KIND_LOOKS, sizeAsYield, sizeText, signsOf, extrasOf, signSize, staysAt, firesAt, strikeLot, strikeMoment, signArrival, arrivalSeconds, playLength, yieldText, SIGN_SIZE, STRIKE_SECONDS, type LookStyle } from '../src/domain/disaster-looks.ts';
+import { signWords, appearanceChecked, KIND_LOOKS, sizeAsYield, sizeText, sizeSpan, signsOf, extrasOf, signSize, staysAt, firesAt, strikeLot, strikeMoment, signArrival, arrivalSeconds, playLength, yieldText, SIGN_SIZE, STRIKE_SECONDS, type LookStyle } from '../src/domain/disaster-looks.ts';
 import { disasterThings, disasterAt, strikesOn, burntKm } from '../src/domain/disaster-things.ts';
 import { gregorian, compare } from '../src/core-time/index.ts';
 
@@ -358,13 +358,18 @@ test('every other kind has a Symbol look: a sign, its area as an outline kept to
     assert.equal(appearanceChecked({ appearance: 'symbol', style: { sign: K.sign, colour: K.colour } }, d.id).style, undefined);
     assert.deepEqual(appearanceChecked({ appearance: 'rings', style: { sign: 'dot', colour: '#ffd23c', area: false } }, d.id), { appearance: 'symbol', style: { sign: 'dot', ...(d.id === 'accident' ? {} : { colour: '#ffd23c' }), ...(K.area ? { area: false as const } : {}) } });
     assert.equal(signsOf(d.id)[0].id, K.sign);
-    assert.deepEqual(extrasOf(d.id).map((x) => x.id), d.id === 'accident' ? ['zone', 'name'] : ['name']);
+    // (D13007: smoke, an accident's fallout; an earthquake's aftershocks with the look that marks them.)
+    assert.deepEqual(extrasOf(d.id).map((x) => x.id), d.id === 'accident' ? ['zone', 'fallout', 'smoke', 'name'] : d.id === 'wildfire' || d.id === 'meteor' ? ['smoke', 'name'] : ['name']);
+    assert.equal(extrasOf(d.id, 'realistic').some((x) => x.id === 'aftershocks'), d.id === 'earthquake');
     // Sizes: a larger one's sign is larger, between the strikes' least and most.
     assert.ok(sizeAsYield(d.id, d.size.min) >= 5 && sizeAsYield(d.id, d.size.max) <= 20000.001 && sizeAsYield(d.id, d.size.value) > sizeAsYield(d.id, d.size.min));
     assert.ok(signSize(undefined, sizeAsYield(d.id, d.size.max)) > signSize(undefined, sizeAsYield(d.id, d.size.min)));
   }
   assert.deepEqual([sizeText('earthquake', 7.5), sizeText('volcano', 5), sizeText('flood', 8), sizeText('wildfire', 60), sizeText('meteor', 500), sizeText('meteor', 1500), sizeText('drought', 500), sizeText('accident', 5200), sizeText('nuclear', 1000)],
     ['Magnitude 7.5', 'Explosivity 5', 'Water up 8 m', 'Spreads 60 km', '500 m across', '1.5 km across', 'Reaches 500 km', '5,200 PBq', '1 Mt']);
+  // (D13007) A brushed set's, from the least to the most.
+  assert.deepEqual([sizeSpan('wildfire', 10, 40), sizeSpan('earthquake', 6, 7.5), sizeSpan('meteor', 300, 1500), sizeSpan('meteor', 300, 700), sizeSpan('flood', 2, 8), sizeSpan('nuclear', 100, 5000), sizeSpan('nuclear', 100, 300), sizeSpan('accident', 100, 5200), sizeSpan('drought', 300, 300)],
+    ['Spreads 10 to 40 km', 'Magnitude 6.0 to 7.5', '300 m to 1.5 km across', '300 to 700 m across', 'Water up 2 to 8 m', '100 kt to 5 Mt', '100 to 300 kt', '100 to 5,200 PBq', 'Reaches 300 km']);
   // A drought kept from before is drawn by its conditions; given the look in one step, it is a sign and an outline.
   cmd.addDisaster(world, { spaceId, disaster: 'drought', size: 500, at: [20, 40], t, look: defaultLook('drought') });
   const id = [...disasterThings(world).values()].at(-1)!.id, thing = () => disasterThings(world).get(id)!;

@@ -13,6 +13,9 @@ export interface Instant {
 
 export const NEG_INF: Instant = Object.freeze({ day: -Infinity, ms: 0 });
 export const POS_INF: Instant = Object.freeze({ day: Infinity, ms: 0 });
+/** No date yet (D689): one day, 27 billion years off, by which an event that is written down before its date is known is kept. A day like any other to all that sorts or subtracts; what goes along the time leaves it out. */
+export const NO_DATE: Instant = Object.freeze({ day: 1e13, ms: 0 });
+export const isNoDate = (t: Instant): boolean => t.day === NO_DATE.day;
 
 /** Build a normalised instant: ms is carried into days so that 0 <= ms < MS_PER_DAY. */
 export function instant(day: number, ms = 0): Instant {

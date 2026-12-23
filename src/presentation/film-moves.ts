@@ -9,10 +9,10 @@
 // time as well. Its length, dates and everything set in it stay as they are.
 import type { World } from '../world-model/world.ts';
 import type { Engine, Assignment } from '../temporal-engine/engine.ts';
-import { type Instant, compare, addMs, fromJSONValue } from '../core-time/index.ts';
+import { type Instant, compare, addMs, fromJSONValue, isNoDate } from '../core-time/index.ts';
 import { MapRenderer } from '../render-engine/map-renderer.ts';
-import { borderMovesOf } from '../domain/border-settings.ts';
-import { hasBorderMoves } from '../domain/border-switches.ts';
+import { borderMovesOf, playWay } from '../domain/border-settings.ts';
+import { givesLand, hasBorderMoves } from '../domain/border-switches.ts';
 import { inTurn } from '../domain/border-moves.ts';
 import { cameraMoves, eventScreenSeconds, rescaleShot, screenSecondsSince, shotTransitions, timeAt, type ShotSettings, type ShotTransitions } from './sequence.ts';
 import { transitionOptions, visibleLayers } from './export-driver.ts';
@@ -152,14 +152,48 @@ export function movingFilm(world: World, engine: Engine, shot: ShotSettings): Sh
 
 /** When the last of some events is over on a map: the latest of their ends, and of the arrivals of the border moves recorded in them. */
 export function eventsOver(world: World, engine: Engine, spaceId: string, eventIds: readonly string[], end: Instant): Instant {
-  const mine = new Set(eventIds);
+  const mine = new Set(eventIds), of = (id: string) => mine.has(world.get('effect', id)?.event_id ?? '');
   let last = end;
   for (const f of world.all('effect')) {
-    if (f.space_id !== spaceId || f.kind !== 'assign' || !f.transition || !mine.has(f.event_id)) continue;
+    if (f.space_id !== spaceId || !givesLand(f) || !f.transition || !mine.has(f.event_id)) continue;
     const a = engine.arrivalOf(f.id, false);
     if (a && Number.isFinite(a.end.day) && compare(a.end, last) > 0) last = a.end;
   }
+  // (D9014) One that waits behind a longer move arrives after its own date.
+  const layers = engine.takesFull(spaceId) || partitionsOf(world, spaceId).some((id) => engine.handMoves(id).length || engine.recordedOver(id).length) ? partitionsOf(world, spaceId) : [];
+  for (let k = 0, more = true; layers.length && more && k < 8; k++) {
+    more = false;
+    for (const m of (quiet ??= new MapRenderer()).movesAt(world, engine, spaceId, layers, last)) if (m.until && compare(m.until, last) > 0 && of(m.effectId)) { last = m.until; more = true; }
+  }
   return last;
+}
+const partitionsOf = (world: World, spaceId: string): string[] => world.all('layer').filter((l) => l.space_id === spaceId && l.kind === 'partition').map((l) => l.id);
+
+const over = new WeakMap<Engine, { key: string; at: Instant | null }>();
+/**
+ * (D9014) When the borders of a map are done: the last moment at which one of them sets off or, moving for a time that
+ * is part of the history, arrives. History is not over before, whatever the date of its last event: Play goes on until
+ * then, and the years shown reach so far. New work only: on a map whose Play moves its borders all of its changes, on
+ * any other those recorded the new way. Null: none, or the map's borders jump in Play. (One that waits behind a longer
+ * move arrives later still: whoever draws the picture knows it, `lastMoves`.)
+ */
+export function bordersOver(world: World, engine: Engine | null, spaceId: string): Instant | null {
+  const space = world.get('map_space', spaceId), way = playWay(borderMovesOf(space));
+  if (!engine || !hasBorderMoves(space) || way === 'jump') return null;
+  // (A map made before, with nothing in it recorded the new way: no more is asked, its history is not even gone through.)
+  if (way !== 'all' && !someNew(world, spaceId)) return null;
+  const key = `${engine.revision}|${world.arrangements.get(spaceId)?.revision}|${spaceId}|${way}`, kept = over.get(engine);
+  if (kept?.key === key) return kept.at;
+  let at: Instant | null = null;
+  for (const id of partitionsOf(world, spaceId)) for (const a of engine.changesOf(id)) {
+    if ((way === 'all' || inTurn(a.transition?.inTurn)) && !isNoDate(a.t) && (!at || compare(a.end, at) > 0) && engine.landOf(spaceId, id, a).length) at = a.end;
+  }
+  over.set(engine, { key, at });
+  return at;
+}
+function someNew(world: World, spaceId: string): boolean {
+  for (const f of world.rows('effect')) if (f.space_id === spaceId && f.transition?.includes('"inTurn"')) return true;
+  return false;
 }
 
 /** The moment after a film's last: what changed on its last date has been shown there, and is not shown again by a film that goes on from it. */

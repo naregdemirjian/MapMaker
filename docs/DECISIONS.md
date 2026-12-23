@@ -61,6 +61,161 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D691. The story line chart in Presentation › Charts, and a second kind of chart: a timeline (stage 7)
+
+**Files of other areas touched:** Presentation's pages and `Shots.tsx`; `StoryLine.tsx`, `StoryDesign.tsx`; Find; the Timeline's
+`Head.tsx`; `src/ui/gestures.ts` (the right button in every view); `src/ui/shell/studios.ts`.
+- **Why.** The plan (part 3, decision 3): "The Story line chart moves to Presentation › Charts, read and designed there";
+  part 2: "Nothing is lost: every setting and every story line kept comes along (each is a chart)", its sections from a
+  row of periods, and "two kinds of chart: a story line, or the Tracks with their periods (a timeline to print)".
+- **The page.** Presentation has three pages now: Shots, Charts, Export. Charts has one bar over the chart, its design on
+  the right. On screen it is "the chart"; "Story line" is a kind of it. A project left at the old tab opens here. The
+  charts stand under the shots in the list at the left, each with a small drawing of itself, and Find finds them.
+- **Sections from a row of periods.** A section may be a whole row of the user's periods: their names, colours and years,
+  always as they are now. A click chooses the period, a double-click opens its page.
+- **The second kind, Timeline:** a row for each chapter (or for each who takes part, each country, or all in one), the
+  sections' names and the years on top, an event that lasts as a bar, a moment as a mark, every event named with its date.
+  It has its own Fit (all years in the width) and "Fit all, smaller". The same looks, notes, pictures and ways to save as a
+  story line; settings that mean nothing for a kind are not shown there. A chart is turned from one kind to the other
+  and back without losing anything.
+- **Decided.** No new file format: the kind is one more word in a chart's settings, and an older version draws it as a
+  story line. A timeline always runs across: down the page the names would lie on their side. A narrow view shows it a
+  little smaller (to 0.7) so that the years get most of the room.
+- **Found by looking, and mended.** On every chart by country, one there from the start and renamed later was labelled
+  with its later name from its beginning (older, D648). A right drag left a menu open on a Mac and on Linux, where it opens
+  at the press, so the chart could be moved only once: over a map or chart the menu now waits until the button is let go.
+  A chart jumped back to the whole when its first note was placed. An event made on an empty chart was dated 1 BCE. The
+  first drafts of the timeline cut names at the right edge, left the years a fifth of a small window, and ran two
+  headings into each other: names near the end now stand before their marks, and each period going on has a line of its own.
+- **Measured** on 1,000 events in 30 chapters, ms: timeline: the date a day or a year later 10, an event chosen 10, closer 21,
+  moved along 61 pictures a second; story line 8, 8, 10, 40, 61. Turned from one kind to the other 135.
+- **Not done:** after deleting a chart and undoing it, it is back in the list but another stays in view.
+- **Checked:** type check; 2,065 ordinary tests, with new ones for the rows, the names, the headings and the fit; a new step
+  of the long test; scripts in the test browser: 7, 116 and 1,000 events; 1,916 to 1,000 pixels wide; one chapter; by
+  country; Plan; every way to save; the right button on maps, star maps, city maps, shots and timelines.
+
+### D690. The List grouped, narrowed, and changed many at once (stage 6 of the timeline, last part)
+
+**Files of other areas touched:** the Timeline page's (`src/ui/timeline/`), Find's `Filters.tsx` and `src/domain/find.ts`.
+- **Why.** The plan (part 2's Table): "every cell changes in place", columns chosen, "group by chapter, type, period or
+  status, with a total under each group", "filters by column, kept as a smart list in one click", "change many".
+- **Several chosen** have a page of their own on the right, in every arrangement: chapter, type, status, themes, part of,
+  key event, their dates moved or taken away, each for all of them and undone in one step; who they are, and a way back.
+- **Columns** also for the text, who takes part, the period, part of, when it was made and last changed. A cell changes in
+  place: a list to tick, a text to write.
+- **Grouped** by chapter, type, status or a row of periods. Every heading says its years, how much of it is drawn, the
+  regions that change hands. An event dropped under another type or status gets it; a line written under a heading is of
+  its type or status. In a row of periods an event stands in the shortest one it begins in; dropping changes nothing there.
+- **Narrowed** by type (several), chapter, who takes part, when, status, last change: from the link over the columns or a
+  right click on a column's name. What is asked stands over the columns, each part to change or take away, with how many
+  answer. Kept in one click among the lists of Find (D681), its name typed over; those lists stand in the same menu.
+- **Lines never go from under the hand.** One that no longer fits after a change stays and is counted ("1 no longer
+  fits"); a click there takes it away. A new event gets what is asked for (type, status, chapter), so it is seen.
+- **A period beside the lines** is a thin mark in its colour at the edge, one for each row of periods (three at most), its
+  name on hover: down the lines it reads as a bracket. The plan's divider lines were left out: with chapters as headings
+  a period begins and ends in each of them again, and the lines would have doubled.
+- **Decided.** What is asked is forgotten when the project is closed: a filter left on would look like lost events. The
+  grouping is kept. Part-of by Tab only by chapter: elsewhere the lines are not in the outline's order, and it says so.
+- **Found by looking, and mended.** Going back from one event to the several chosen before it did not work. The columns'
+  names did not go along when the columns were moved sideways (older, D688). Writing an outline into a new project, the
+  years stayed narrow round the last line: now all of it stays in view until one moves the years by hand; an event that
+  lies under the column on the right brings all the rest with it. The years said in the bar were cut off.
+- **Measured** on 1,000 events, ms: narrowed by another type 82, by who 91, by when 84; by type instead of by chapter 33;
+  chosen or a day later while narrowed 34 and 19. The marks of D688 hold (chosen 35, dragged 52 pictures a second).
+- **Checked:** type check; 2,026 ordinary tests, with new ones of the groups, their totals, several types; a new step of the
+  long test; scripts in the test browser (writing, dragging and undo by type and by status; narrowed by each part; Plan; 0, 7,
+  116 and 1,000 events; 1,916 to 1,000 pixels wide).
+
+### D689. The List is written like an outline; events may have no date yet (stage 6 of the timeline, second part)
+
+**Files of other areas touched:** star maps' `StarTimeline.tsx`, `StarPanels.tsx`, `StarShots.tsx`; the story line's `StoryLine.tsx`; Presentation; the Story list; Find; the event's page.
+- **Why.** The plan (D659, part 3): "written like an outline (Enter, Tab)", "parts by choice", "events with no date yet
+  keep their place in the outline and wait in a tray". Until now each event had to have a date the moment it was made.
+- **Writing.** Enter opens a line under the one chosen: a name, or a name with its date ("The siege, 3 May 2031"); Enter
+  makes it and opens the next. Tab: part of the one above; Shift+Tab: out again. The same keys put a chosen event in and
+  out, Alt+up and down past its neighbours, Ctrl+Enter writes its date (the plan's Ctrl+D is the Looks page's). "+ Add an
+  event" stands quietly after each chapter. An outline pasted (tabs, spaces or dashes) keeps its levels, in one step.
+- **Parts by choice.** What an event is part of was only read from its dates; now it can be said: Tab, dragging by the
+  name (before, into, after another; onto a chapter), or "Part of" on its page. Said, it stays when dates change.
+- **No date yet.** A moment beyond every calendar, kept in the same place as a date (no new form of the file). It is on
+  no timeline and nothing can be drawn into it; it stands where it was put, last where nothing says where, and is
+  counted apart ("10 with no date yet"). Its page says where its place puts it ("after “The Pact dissolves” (Feb 2041)").
+  Found under "No date yet" in Find and on the project's home.
+- **The strip** under the Story's rows holds them, only while there are any: one is dragged up onto its date (in no
+  chapter: into the row it is let go on). In the List: "Give it a date", or a double-click on the years beside it.
+- **A line without a date** means "no date yet" in the List and "on the date viewed" in the Story; a small word beside
+  what is typed says which, and changes it.
+- **Found by looking, and mended.** A name half written was lost by turning to Plan or to another page. The window went
+  white when the event shown on the right was taken away by an undo (older). Two events of one day changed places after
+  an undo. Events more than 2.7 billion years away were left off the timeline. Ctrl+A chose events of chapters not shown.
+  A star map's timeline ran to the year 27 billion for an event with no date.
+- **Decided.** The strip is the Story's only: in the List they have their lines. An event that has a chapter keeps it
+  wherever it is dropped: only its date was asked for.
+- **Measured** on 1,000 events and 800 without a date, ms: a letter 6, Enter (made, the next line open) 96 to 121, moved
+  or put in with a key 94 to 99, a day later 23, one given its date 56. The marks of D688 hold.
+- **Checked:** type check; 1,989 ordinary tests, with new ones of the order, the parts, what is typed and pasted; a new
+  step of the long test, and those of the List and of typing; scripts in the test browser (writing, moving, dragging in a
+  long list, Plan, finding, a list read with blank dates, every page's lists, a star map; 1,916 to 1,000 pixels wide).
+- **To come** (D690): groups with totals, more columns, many changed at once.
+
+### D688. The timeline's List: the Outline and the Table in one (stage 6 of the timeline, first part)
+
+**Files of other areas touched:** the Timeline page's (`src/ui/timeline/`), the Window menu, the pages' arrangements.
+- **Why.** Stage 6 of the plan (D659, part 3): two arrangements of one page, Story and List, instead of four tabs. The
+  Table and the Outline had each a page to themselves with no years, half their columns empty, and a chosen event left
+  the timeline behind.
+- **What it is.** Beside "Find an event" a switch: **Story | List**. As a list, each event is a line: its name under the
+  small map, then the columns, then its bar on the same ruler, with the periods and the date line through all of it.
+  Chapters are headings with their years and "15 of 20 drawn"; a heading stays at the top while its lines pass. Parts
+  stand in under what holds them. Folding is the same as the old tabs' (the same keys: what was folded stays folded).
+- **Choosing and changing.** A click chooses (Ctrl adds, Shift takes the run) and goes to the date; a double-click on a
+  name, When, Starts, Ends or Lasts changes it there ("1 Nov to 6 Dec 1240", "35 days"; up and down a day, with Shift a
+  month, with Alt a year); type, chapters and status open their menu. The arrows go from line to line, right opens, left
+  folds. Bars are dragged in time as in the Story; onto another chapter's lines, into that chapter.
+- **Columns**: When, Lasts, Drawn at first; Starts, Ends, Changes, Type, Chapters, Who takes part, Status and Shots by
+  choice; moved and taken away by a right click on their names; a click sorts by one (each chapter's lines in that
+  order). Two edges are dragged: the names' and the columns'.
+- **Move by…** (new): the events chosen, days, months or years, later or earlier, from any event's menu, the page of
+  several chosen and the timeline's menu. Lists in and out (CSV) are in the timeline's menu in both arrangements.
+- **The two tabs are gone**, and "Timeline as a list" stands in the Window menu. An arrangement kept with them opens
+  without them. Nothing they did is lost: each ability was looked up in their files and in the steps of the long test,
+  which now walk the same way through the List.
+- **Found by looking, and mended.** The heading "Unsorted" said "all drawn" whatever was in it: events in no chapter
+  were never counted (since D679, in the Story list's hints too). An empty box hung over "Add an event" in narrow rooms
+  (since D686). "Move by…" stayed open after moving (a command that gives nothing back was read as refused). As a list
+  the bar over the timeline ran past its end in narrow windows (it was measured by the years' width, not its own).
+- **Measured** on the large test project (1,000 events, 30 chapters), ms: a day later 32, a year 52, an event chosen 52,
+  sorted by another column 43, a chapter folded 23, from Story to List and back 37; pictures a second: the date dragged
+  41, slid along 61, down the lines 59, zoomed 60.
+- **Checked:** type check; 1,963 ordinary tests; seven new ones of the lines (`test/timeline-list.test.ts`), one of old
+  arrangements; the long test's steps of the Table, the Outline and the pages' arrangements; five scripts in the test
+  browser (choosing, changing, sorting, folding, dragging, finding, Plan, CSV) with no event, 7, 116 and 1,000 events,
+  at 1,916, 1,277 and 1,000 pixels.
+- **To come** (D689 on): writing it like an outline (Enter, Tab), parts by choice, events with no date yet; groups with
+  totals, many changed at once.
+
+### D687. Periods: a stretch of time with a name and a colour (23 December 2026)
+
+**Files of other areas touched:** the Timeline page (`src/ui/timeline/`), `src/ui/components/HistoryTime.tsx` and `src/ui/time/`, the Story list, Find (its "When"), the diary's and Find's kinds, `src/domain/commands.ts` (deleting events or a timeline lets go of the periods that followed them), `src/ui/shell/Bars.tsx` (the name beside the date).
+
+**Why.** The user (D658): "I just want to create a period of time from 2030-2040 and label it "world war 3" and just want to colour code it as red. It doesn't change anything but now we get a small label at the top and the top has a red line", with lines dividing it from its neighbours and the background coloured "maybe", and "even be only applied to groups".
+
+**What.**
+- **Drawn along the top** of the Timeline page, or of History's timeline; or typed ("World War 3, 2030–2040") by "+", the menus, or from events chosen (then it follows their dates). A small box beside it: name, dates, colour, line thin or thick, lines at its ends (none, solid, dashed), a colour behind the events (none, light, strong), on every chapter or only some, on History's timeline too, its name beside the date. One step to undo.
+- **An end is pulled, the whole is dragged**; where two meet, both go with their border (Alt: only the one). It catches other periods' ends, events and the years named; Alt: nothing. It changes nothing else in the project.
+- **Rows the user names** (reigns, wars, ages), shown or hidden as a whole; those that overlap stand under one another; the map's own calendar's eras as a row in one step.
+- **A page of its own**: its events by chapter, what changed hands in it, notes, Zoom to it, Play it, Make a shot of it. In the Story list, under Find's "When", in the whole story's strip and in Plan (there the band is the date).
+
+**Kept** as `meta` rows (`period:<id>`, `period-rows`): no new file format; an older app leaves them alone.
+
+**Choices.** For the whole project, in every timeline of it; made while in a chapter, it is on that chapter. An end typed as a year is its first day, so 2030–2040 and 2040–2045 touch. No lines and no colour behind the events until they are asked for.
+
+**Measured** with 1,000 events: the Timeline page and History as quick as before; with 66 periods in three rows a step of the date costs some 5 ms more in History.
+
+**Found on the way and mended.** Two from the control room's look at D686: an empty project's box had no cursor when the page was opened by a click; the script for pictures waited four minutes. Three of D685, all mine: **History's timeline had no line for the date, and the Story line's chart filled only the top third of its page** (two style rules had gone with the old page's); the bar over the timeline ran past its end when the right column was open: it now measures itself and leaves out what is needed least (`src/ui/shell/room.ts`), which its ☰ then has.
+
+**Checked.** Type check, all 1,956 ordinary tests; scripts in the app on projects of no, 7, 116 and 1,000 events and in a calendar of one's own, at 1,000 × 640, 1,277 × 745 and 1,916 × 1,118 and the bar at every width between; Plan; the low panel; a new step of the long test. **Left without periods:** a star map's own timeline, History's one-line strip. **Next:** a column and a grouping by period in the List (6), a story line's sections from a row of periods (7).
+
 ### D686. Adding is typing: an event in one line, and its boxes where it stands (23 December 2026)
 
 **Files of other areas touched:** the Timeline page (`src/ui/timeline/`, the timeline area's, idle), `src/ui/components/HistoryTime.tsx`, the New event window, `src/domain/commands.ts` (`createEvent`, new `createEvents`).

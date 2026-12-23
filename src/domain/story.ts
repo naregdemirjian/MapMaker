@@ -38,15 +38,21 @@ export interface LineLook { color?: string; width?: number; dash?: 'solid' | 'da
 /**
  * (D623) A section: a named stretch across all the lines (an age, a book). From an event (it follows the event's dates;
  * its name, the event's unless given) or from dates of its own (days since 1970; no end: it runs until the next
- * section begins, or to the end of the story). On the story line it is drawn instead of its event.
+ * section begins, or to the end of the story). On the story line it is drawn instead of its event. (D691) Or a whole row
+ * of periods (`row`, its id; '' the first): one entry, a section for each period in it, with its name, dates and colour,
+ * as they are now and as they change.
  */
-export interface StorySection { id: string; name: string; event?: string; start?: number; end?: number; color?: string }
+export interface StorySection { id: string; name: string; event?: string; row?: string; start?: number; end?: number; color?: string }
 
 /** (D627) The page a saved picture is made for: a size (see ui/story-pages.ts), turned upright or not, and the margin (a share of the page's shorter side). */
 export interface StoryPage { size: string; portrait: boolean; margin: number }
 export const DEFAULT_PAGE: StoryPage = { size: 'a4', portrait: false, margin: 0.06 };
 
 export interface StorySettings {
+  /** (D691) The kind of chart: a timeline (a row for each line, bars and marks in it, the years over them). Missing: a story line. */
+  kind?: 'timeline';
+  /** (D691) What the other kind had for its lines and spacing, for when it is turned back. */
+  other?: { lines: StorySettings['lines']; ruler: StorySettings['ruler'] };
   /**
    * One line, a line for each group, (D628) a line for each who takes part (its events' `takesPart`), or (D648) a line
    * for each country, from its first land on the map to its last (story-countries.ts), or (D649) a line for each
@@ -95,9 +101,9 @@ function readSections(got: unknown): StorySection[] {
   const out: StorySection[] = [];
   for (const x of got) {
     if (!x || typeof x !== 'object' || typeof x.id !== 'string') continue;
-    const event = typeof x.event === 'string' ? x.event : undefined;
-    if (!event && !isNum(x.start)) continue;
-    out.push({ id: x.id, name: typeof x.name === 'string' ? x.name : '', ...(event ? { event } : { start: x.start, ...(isNum(x.end) ? { end: x.end } : {}) }), ...(typeof x.color === 'string' && x.color ? { color: x.color } : {}) });
+    const event = typeof x.event === 'string' ? x.event : undefined, row = !event && typeof x.row === 'string' ? x.row : undefined;
+    if (!event && row === undefined && !isNum(x.start)) continue;
+    out.push({ id: x.id, name: typeof x.name === 'string' ? x.name : '', ...(event ? { event } : row !== undefined ? { row } : { start: x.start, ...(isNum(x.end) ? { end: x.end } : {}) }), ...(typeof x.color === 'string' && x.color ? { color: x.color } : {}) });
   }
   return out;
 }
@@ -118,15 +124,18 @@ function readPage(got: unknown): StoryPage {
 }
 
 /** (D623) A section where it lies, in years (t1 null: to the end of the story), named. */
-export interface SectionSpan { id: string; name: string; t0: number; t1: number | null; color?: string; event?: string; /** Its end is where the next begins. */ untilNext?: boolean }
+export interface SectionSpan { id: string; name: string; t0: number; t1: number | null; color?: string; event?: string; /** (D691) The period it is, and the entry it comes from (its row). */ period?: string; of?: string; /** Its end is where the next begins. */ untilNext?: boolean }
+/** (D691) A period as a section of a chart, its dates in years. */
+export interface PeriodSpan { id: string; name: string; t0: number; t1: number; color: string }
 
 /**
  * (D623) Where each section lies: an event's from its dates (gone: left out), others from their own; one with no end
  * (or from an event that is a moment) runs until the next section begins. In order of their starts.
  */
-export function sectionSpans(sections: StorySection[], eventOf: (id: string) => { t0: number; t1: number | null; name: string } | null, yearOfDay: (day: number) => number): SectionSpan[] {
+export function sectionSpans(sections: StorySection[], eventOf: (id: string) => { t0: number; t1: number | null; name: string } | null, yearOfDay: (day: number) => number, periodsOf: (row: string) => readonly PeriodSpan[] = () => []): SectionSpan[] {
   const out: SectionSpan[] = [];
   for (const s of sections) {
+    if (s.row !== undefined) { for (const p of periodsOf(s.row)) out.push({ id: `${s.id}:${p.id}`, name: p.name, t0: p.t0, t1: p.t1 > p.t0 ? p.t1 : null, color: s.color ?? p.color, period: p.id, of: s.id }); continue; }
     let t0: number, t1: number | null, name = s.name.trim();
     if (s.event) {
       const e = eventOf(s.event);
@@ -148,15 +157,21 @@ export function sectionsFromEras(have: StorySection[], eras: Array<{ name: strin
   return eras.filter((e) => !have.some((s) => !s.event && s.start === e.startDay && s.name === e.name)).map((e) => ({ id: newId('sec'), name: e.name, start: e.startDay }));
 }
 
+const LINES = ['groups', 'takesPart', 'countries', 'characters', 'branches'] as const;
+const readLines = (x: unknown): StorySettings['lines'] => LINES.find((l) => l === x) ?? 'one';
+const readRuler = (x: unknown): StorySettings['ruler'] => (x === 'time' || x === 'squeezed' ? x : 'even');
+
 /** A story line's settings as kept, anything missing as at first. */
 export function storySettings(world: World, id: string | null): StorySettings {
   const row = id ? world.get('story', id) : undefined;
   const got = parseJSON<Partial<StorySettings>>(row?.settings ?? '{}', {});
   return {
-    lines: got.lines === 'groups' || got.lines === 'takesPart' || got.lines === 'countries' || got.lines === 'characters' || got.lines === 'branches' ? got.lines : 'one',
+    ...(got.kind === 'timeline' ? { kind: 'timeline' as const } : {}),
+    ...(got.other && typeof got.other === 'object' ? { other: { lines: readLines(got.other.lines), ruler: readRuler(got.other.ruler) } } : {}),
+    lines: readLines(got.lines),
     ...(got.allCountries === true ? { allCountries: true } : {}),
     ...(typeof got.meet === 'boolean' ? { meet: got.meet } : {}),
-    ruler: got.ruler === 'time' || got.ruler === 'squeezed' ? got.ruler : 'even',
+    ruler: readRuler(got.ruler),
     ...(got.direction === 'down' ? { direction: 'down' as const } : {}),
     ...(got.wrap === true ? { wrap: true } : {}),
     folded: Array.isArray(got.folded) ? got.folded.filter((x): x is string => typeof x === 'string') : [],
@@ -170,6 +185,16 @@ export function storySettings(world: World, id: string | null): StorySettings {
     typeLooks: readTypeLooks(got.typeLooks),
     page: readPage(got.page),
   };
+}
+
+/**
+ * (D691) The other kind of chart: a timeline, or a story line. Its lines and spacing are as they were when it was last of
+ * that kind; the first time, a timeline has a row for each chapter and is true to time, a story line even.
+ */
+export function withKind(s: StorySettings, timeline: boolean): StorySettings {
+  if (timeline === (s.kind === 'timeline')) return s;
+  const { kind: _k, other, ...rest } = s, now = { lines: s.lines, ruler: s.ruler };
+  return timeline ? { ...rest, lines: s.lines === 'one' ? 'groups' : s.lines, ruler: 'time', ...other, other: now, kind: 'timeline' } : { ...rest, ruler: 'even', ...other, other: now };
 }
 
 /** (D636) Time down the page or across; across leaves the setting out (as story lines kept before have it). */
@@ -204,8 +229,8 @@ export function saveStory(world: World, id: string | null, change: (s: StorySett
 /** (D627) A new story line that starts from settings given (a ready-made chart's): one undo step. */
 export function createStoryWith(world: World, name: string, settings: StorySettings): CommandResult<string> {
   const n = name.trim();
-  if (!n) throw new Error('Give the story line a name.');
-  return run(world, `New story line "${n}"`, (tx) => {
+  if (!n) throw new Error('Give the chart a name.');
+  return run(world, `New chart "${n}"`, (tx) => {
     const id = newId('story');
     tx.insert('story', { id, name: n, created_seq: tx.world.nextSeq('story'), settings: JSON.stringify(settings) });
     return id;
@@ -215,9 +240,9 @@ export function createStoryWith(world: World, name: string, settings: StorySetti
 /** A new story line, empty or a copy of another (its look, pictures, notes and lines). */
 export function createStory(world: World, name: string, copyOf: string | null = null): CommandResult<string> {
   const n = name.trim();
-  if (!n) throw new Error('Give the story line a name.');
+  if (!n) throw new Error('Give the chart a name.');
   const settings = copyOf ? JSON.stringify(storySettings(world, copyOf)) : JSON.stringify(DEFAULT_STORY);
-  return run(world, copyOf ? `Copy the story line as "${n}"` : `New story line "${n}"`, (tx) => {
+  return run(world, copyOf ? `Copy the chart as "${n}"` : `New chart "${n}"`, (tx) => {
     const id = newId('story');
     tx.insert('story', { id, name: n, created_seq: tx.world.nextSeq('story'), settings });
     return id;
@@ -226,15 +251,15 @@ export function createStory(world: World, name: string, copyOf: string | null = 
 
 export function renameStory(world: World, id: string, name: string): CommandResult {
   const row = world.get('story', id), n = name.trim();
-  if (!row) throw new Error('That story line no longer exists.');
-  if (!n) throw new Error('Give the story line a name.');
-  return run(world, `Rename the story line "${n}"`, (tx) => tx.update('story', { ...row, name: n }));
+  if (!row) throw new Error('That chart no longer exists.');
+  if (!n) throw new Error('Give the chart a name.');
+  return run(world, `Rename the chart "${n}"`, (tx) => tx.update('story', { ...row, name: n }));
 }
 
 export function deleteStory(world: World, id: string): CommandResult {
   const row = world.get('story', id);
-  if (!row) throw new Error('That story line no longer exists.');
-  return run(world, `Delete the story line "${row.name}"`, (tx) => tx.remove('story', id));
+  if (!row) throw new Error('That chart no longer exists.');
+  return run(world, `Delete the chart "${row.name}"`, (tx) => tx.remove('story', id));
 }
 
 /** Something new to place, with its first look. */

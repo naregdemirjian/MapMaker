@@ -220,7 +220,7 @@ test('a version 2 file gains entity styles when opened; its old undo history sti
 
 test('event groups (D604, scale-2): a group whose events never sit inside one another; undoable', async () => {
   const { nest } = await import('../src/ui/timeline-layout.ts');
-  const { outline } = await import('../src/domain/event-outline.ts');
+  const { holders } = await import('../src/domain/event-outline.ts');
   const { world, ev } = project();
   const war = cmd.createEvent(world, { name: 'The Algerian War', start: Y(1954), end: Y(1962) }).result as string;
   const mali = ev('Mali independent', 1960);
@@ -234,10 +234,28 @@ test('event groups (D604, scale-2): a group whose events never sit inside one an
   const bars = [{ id: war, x0: 0, x1: 800, labelW: 50, track: g }, { id: mali, x0: 600, x1: 608, labelW: 50, track: g, span: [600, 600] as [number, number] }];
   assert.equal(nest(bars).top.length, 1, 'inside the war while the group nests');
   assert.equal(nest(bars.map((b) => ({ ...b, apart: flat.has(b.track) }))).top.length, 2, 'on its own lane once the group says so');
-  const roots = outline([{ id: war, name: 'War', start: 0, end: 3000, apart: flat.has(g) }, { id: mali, name: 'Mali', start: 2000, end: null, apart: flat.has(g) }]);
-  assert.equal(roots.length, 2, 'the Outline files it beside the war, not under it');
+  const held = holders([{ id: war, name: 'War', start: 0, end: 3000, apart: flat.has(g) }, { id: mali, name: 'Mali', start: 2000, end: null, apart: flat.has(g) }]);
+  assert.equal(held.size, 0, 'the List has it beside the war, not under it');
   world.applyDiffs(invertDiffs(r.diffs));
   assert.equal(cmd.groupsApart(world).size, 0, 'undo brings nesting back');
   cmd.setGroupApart(world, g, true); cmd.deleteEventGroup(world, g);
   assert.equal(cmd.groupsApart(world).size, 0, 'a deleted group counts no more');
+});
+
+test('(D690) many events changed at once: one type for all, or out of one chapter, each in one step', () => {
+  const w = new World();
+  cmd.seedProject(w, 'P');
+  const ids = ['A', 'B', 'C'].map((name, i) => cmd.createEvent(w, { name, type_id: 'general', start: { day: i, ms: 0 } }).result!);
+  const war = cmd.createEventGroup(w, 'The war').result!, trade = cmd.createEventGroup(w, 'Trade', undefined, { theme: true }).result!;
+  cmd.moveToChapter(w, ids, war); cmd.addEventsToGroup(w, ids.slice(0, 2), trade);
+  const typed = cmd.setEventTypes(w, ids, 'war');
+  assert.equal(typed.label, '3 events: War');
+  assert.deepEqual(ids.map((id) => w.get('event', id)!.type_id), ['war', 'war', 'war']);
+  assert.deepEqual(cmd.setEventTypes(w, ids, 'war').diffs, [], 'nothing to change: no step');
+  // Out of a theme: only those that are under it are named, and their own chapter stays.
+  assert.equal(cmd.takeFromGroup(w, ids, trade).label, '2 events out of "Trade"');
+  assert.deepEqual(ids.map((id) => cmd.groupsOfEvent(w, id)), [[war], [war], [war]]);
+  assert.throws(() => cmd.takeFromGroup(w, ids, trade), /None of them/);
+  assert.equal(cmd.takeFromGroup(w, [ids[1]], war).label, '"B" out of "The war"');
+  assert.deepEqual(ids.map((id) => cmd.groupsOfEvent(w, id)), [[war], [], [war]]);
 });

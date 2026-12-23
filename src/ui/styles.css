@@ -64,7 +64,7 @@ button.primary:hover:not(:disabled) { background: var(--accent); border-color: v
 button.primary:disabled { background: var(--panel2); border-color: var(--line); color: var(--muted); opacity: 1; }
 button.danger { color: var(--danger-text); border-color: var(--danger-line); margin-top: 8px; }
 /* (D579, history-108) In a row of buttons the red one sits level with the others. */
-.buttons > button.danger { margin-top: 0; }
+.buttons > button.danger, .many-actions > button.danger { margin-top: 0; }
 button.warn { border-color: var(--accent2); color: var(--accent2); }
 button.link { color: var(--accent-text); background: none; border-color: transparent; }
 button.link:where(:not(.icon-only)) { padding: 2px 4px; }
@@ -267,8 +267,7 @@ h3.name-top { flex-wrap: wrap; gap: 4px 8px; }
 .prop-body > :last-child { margin-bottom: 0; }
 .panel summary:not(.button-like), .look-parts summary:not(.button-like) { margin-left: -16px; }
 .twisty { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; color: var(--muted); cursor: pointer; }
-.twisty::after, .ol-twisty::after { content: ''; position: absolute; inset: -4px; }
-.ol-twisty { position: relative; }
+.twisty::after { content: ''; position: absolute; inset: -4px; }
 .twisty.blank { cursor: default; }
 /* Something said of the thing chosen, in one line. */
 .stat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
@@ -1151,14 +1150,6 @@ label.indent { margin-left: 24px; }
 .branch-line .swatch-main { border-radius: 50%; border: 0; }
 .branches-panel .branch-new { grid-template-columns: 1fr; }
 .statistics-panel .stat-editor .row label { min-width: 0; flex: 1 1 120px; }
-/* The table of events (D242). */
-.event-table-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.et-tools { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--panel); }
-.et-tools .file-button { margin: 0; }
-.et-tools .et-find { margin-left: auto; width: 170px; padding: 4px 8px; }
-.et-shift { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 8px; background: var(--panel2); border-bottom: 1px solid var(--line); }
-.et-shift input[type=number] { width: 70px; }
-.et-scroll { flex: 1; min-height: 0; overflow: auto; }
 /* Drawings by hand (D251): a drawing chosen among the parts, its line and fill as fields. */
 .draw-field { display: inline-flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
 .draw-field label.check { margin: 0; white-space: nowrap; }
@@ -1187,46 +1178,11 @@ label.indent { margin-left: 24px; }
 /* A part's settings lit for a moment when it is chosen in the Parts panel. */
 @keyframes part-lit { from { box-shadow: 0 0 0 2px var(--accent2); } to { box-shadow: 0 0 0 2px transparent; } }
 .part-lit { animation: part-lit 1.4s ease-out; border-radius: 3px; }
-/* The outline of events (D247): rows indented by how deep they are held, a twisty for those holding others. */
-.event-outline-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; outline: none; }
-.ol-scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; }
-.ol-chapter { padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1; }
-.ol-row { display: flex; align-items: center; gap: 8px; min-height: 24px; padding-right: 8px; cursor: default; white-space: nowrap; }
-.ol-row:hover { background: var(--hover-bg); }
-.ol-row.sel, .ol-row.sel:hover { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent-text); }
-.ol-row.dim { opacity: 0.55; }
-.ol-twisty { flex: none; width: 16px; padding: 0; border: none; background: transparent; color: var(--muted); font-size: 11px; text-align: center; }
-.ol-twisty:hover:not(:disabled) { background: transparent; color: var(--text); }
-.ol-row .et-yes { color: var(--ok); font-weight: 600; width: 12px; text-align: center; }
-.ol-row .et-planned { display: inline-block; flex: none; width: 11px; height: 11px; border: 1.5px dashed var(--muted); border-radius: 3px; }
-.ol-name { overflow: hidden; text-overflow: ellipsis; }
-.ol-row input { padding: 2px 4px; min-width: 160px; }
-.ol-date { font-size: 12px; }
-.ol-held { font-size: 12px; margin-left: auto; }
-table.et { width: 100%; border-collapse: collapse; font-size: 12px; }
-table.et th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; font-size: 11px; color: var(--muted); padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-table.et th { position: sticky; top: 0; z-index: 1; background: var(--panel); text-align: left; font-weight: 600; font-size: 11px; letter-spacing: 0.01em; color: var(--muted); padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-table.et td { padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; vertical-align: middle; }
-table.et tr.sel td { background: var(--sel); }
-table.et tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent-text); }
-table.et tr.dim td { color: var(--muted); }
-table.et tbody tr:not(.et-chapter):hover td { background: var(--hover-bg); }
-table.et tr.sel:hover td { background: var(--sel); }
-table.et .et-chapter td { background: var(--panel); padding: 4px 8px; border-bottom: 1px solid var(--line); }
-/* (D522, scale-22, scale-23) A list's heading with its + button, and a group's heading in the Table, stay while rows scroll. */
+/* (D522, scale-22) A list's heading with its + button stays while rows scroll. */
 .list-head { position: sticky; top: 0; z-index: 2; background: var(--panel); }
 /* In a panel only a row or two high the stuck heading would hide every row: there it scrolls with them. */
 .list-panel .lists { container-type: size; }
 @container (max-height: 110px) { .list-head { position: static; } }
-table.et .et-chapter td { position: sticky; top: 25px; z-index: 1; }
-table.et .et-drawn { width: 18px; text-align: center; }
-table.et .et-yes { color: var(--ok); font-weight: 600; }
-table.et .et-planned { display: inline-block; width: 11px; height: 11px; border: 1.5px dashed var(--muted); border-radius: 3px; vertical-align: middle; }
-table.et .et-todo { color: var(--accent2); }
-table.et .et-date { min-width: 90px; }
-table.et .et-date .date-field, table.et .et-name input { min-width: 150px; }
-table.et .et-type select { padding: 2px 4px; font-size: 12px; max-width: 140px; }
-table.et .et-shots { text-align: right; }
 .type-color { display: flex; align-items: center; gap: 2px; }
 .type-length { display: flex; gap: 4px; }
 .type-spread, .type-lasts { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -1785,7 +1741,7 @@ button.dlook-sign.on { border-color: var(--accent); background: var(--sel); }
 .disaster-looks .dlook-own { width: 22px; height: 22px; object-fit: contain; border: 1px solid var(--line); border-radius: 3px; }
 /* The story line (D378): the timeline as a line that splits where things happen at once. */
 .tl-views { display: inline-flex; margin: 0 4px; }
-.story-line { position: relative; overflow: hidden; user-select: none; touch-action: none; cursor: default; }
+.story-line { position: relative; flex: 1; min-height: 0; overflow: hidden; user-select: none; touch-action: none; cursor: default; }
 .story-line.tool-note, .story-line.tool-text, .story-line.tool-link { cursor: crosshair; }
 .sl-path { fill: none; stroke-linejoin: round; }
 .sl-hit { cursor: pointer; }
@@ -1816,14 +1772,13 @@ button.dlook-sign.on { border-color: var(--accent); background: var(--sel); }
 .sl-tools .sl-switch.is-on { opacity: 1; border-style: solid; }
 .sl-tip { position: absolute; left: 50px; top: 10px; padding: 4px 8px; border-radius: 6px; background: var(--over); color: var(--text); font-size: 12px; pointer-events: none; z-index: 2; }
 /* (D626) Beside a stop being dragged: the date it would go to, and where; why not, where it cannot. */
-.sl-drop-tip { position: absolute; max-width: 240px; padding: 4px 8px; border-radius: 6px; background: var(--over); color: var(--text); font-size: 12px; pointer-events: none; z-index: 3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sl-drop-tip { position: absolute; max-width: 360px; padding: 4px 8px; border-radius: 6px; background: var(--over); color: var(--text); font-size: 12px; pointer-events: none; z-index: 3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sl-drop-tip.refused { color: var(--danger-text); white-space: normal; }
 .story-design { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.story-design .sd-top { display: flex; gap: 4px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); }
-.story-design .sd-top select { flex: 1; min-width: 0; }
 .story-design .sd-tabs { display: flex; gap: 2px; padding: 4px 8px 0; }
 .story-design .sd-tabs button { flex: 1; border-radius: 6px 6px 0 0; }
 .story-design .sd-body { flex: 1; min-height: 0; overflow: auto; padding: 8px; }
+.sd-kind { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .story-design .sd-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 8px; margin-bottom: 8px; }
 .story-design .sd-theme { padding: 0; border-radius: 6px; overflow: hidden; border: 2px solid transparent; text-align: left; background: none; }
 .story-design .sd-theme.on { border-color: var(--accent); }
@@ -2372,10 +2327,6 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 .bare-back { position: absolute; top: 8px; right: 10px; z-index: 20; opacity: 0.7; }
 .bare-back:hover { opacity: 1; }
 /* (D501, comfort-23) The smallest buttons easier to hit: a larger clickable area, not a wider tab. */
-/* (D501, scale-24) A group's heading in the Table and the Outline folds its events with a click. */
-.ol-chapter, table.et .et-chapter { cursor: pointer; }
-.ol-chapter:hover, table.et .et-chapter:hover td { color: var(--text); background: var(--panel2); }
-.ol-chapter .twisty, table.et .et-chapter .twisty { margin-right: 4px; }
 
 /* (D502) Long jobs: one place at the right of the status bar, one progress bar for every job's own place. */
 .job-bar { display: flex; align-items: center; gap: 8px; margin: 8px 0; min-width: 0; }
@@ -2519,12 +2470,13 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -2px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .kind-editor > label > .with-unit { flex: 1 1 0; min-width: 0; margin-left: auto; }
 /* (D518) The Timeline: the empty timeline's line; the country whose events are lit. */
-.tl-empty { position: absolute; left: 0; right: 0; top: 45%; text-align: center; color: var(--muted); font-size: 13px; pointer-events: none; }
+.tl-empty { position: absolute; left: 50%; top: 45%; width: max-content; max-width: calc(100% - 32px); padding: 4px 8px; border-radius: 3px; box-sizing: border-box; transform: translateX(-50%); background: var(--input-bg); text-align: center; color: var(--muted); font-size: 13px; pointer-events: none; }
 .tl-empty button { pointer-events: auto; }
 .tl-lit { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--accent-text); white-space: nowrap; }
 .quiet-preview { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .event-groups-here { margin: 8px 0; }
-.event-groups-here .field-label { display: block; color: var(--muted); margin-bottom: 4px; }
+.event-groups-here > .find-list { width: auto; max-height: 320px; margin-top: 4px; box-shadow: none; }
+.event-groups-here .field-label { display: block; color: var(--muted); margin-bottom: 4px; font-size: 12px; line-height: 16px; }
 .note-warn { color: var(--accent2); margin: 4px 0; }
 /* (D518, storyline-7) Words typed right on the story line. */
 .sl-words { position: absolute; z-index: 4; min-height: 24px; padding: 4px 8px; font-size: 13px; line-height: 1.35; border: 2px solid var(--accent2); border-radius: 3px; background: var(--over); color: var(--text); resize: none; }
@@ -2576,6 +2528,8 @@ body.space-hand .map-canvas, body.space-hand [data-testid=timeline], body.space-
    to say, each on one. (The room of a picture not drawn yet is there already, so that nothing moves when it comes.) */
 .map-picture { display: block; object-fit: contain; }
 .row-pic { flex: none; width: 80px; height: 45px; border-radius: 3px; background: var(--input-bg); }
+.chart-pic { display: block; overflow: hidden; }
+.chart-pic svg { display: block; width: 100%; height: 100%; }
 .shot-row, .map-row { flex-wrap: nowrap; min-height: 53px; padding: 4px 8px; }
 .row-words { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 16px; }
@@ -2948,8 +2902,10 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .chapter-row.drop-on { outline: 1px dashed var(--accent); outline-offset: -1px; }
 .chapter-row > .swatch.round { width: 10px; height: 10px; border: none; }
 .swatch.event-mark { width: 8px; height: 8px; border: none; border-radius: 0; color: var(--muted); background: currentColor; box-shadow: none; }
-.swatch.period-mark { width: 12px; height: 4px; border: none; border-radius: 0; box-shadow: none; }
+.swatch.period-mark { flex: none; width: 12px; height: 4px; border: none; border-radius: 0; box-shadow: none; }
 .swatch.event-mark.undrawn { background: none; box-shadow: inset 0 0 0 1px currentColor; }
+/* (D689) With no date yet. */
+.swatch.event-mark.waits { border: 1px dashed currentColor; background: none; }
 .events-now-line { position: absolute; right: 8px; height: 2px; transform: translateY(-1px); background: var(--now); pointer-events: none; }
 /* (D674) A part of the Cast or the Maps list folds by its name. */
 .list-head button.list-title { display: flex; align-items: center; gap: 4px; min-height: 24px; margin: 0 0 0 -8px; padding: 0 4px; border: none; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; }
@@ -3095,7 +3051,7 @@ body:has(.modal-back.see-through) .space-find { right: 420px; }
   body:has(.modal-back.see-through:not(.at-left) > .modal.wide) .toasts { right: 666px; }
   body:has(.modal > .in-out) .toasts { right: calc(min(760px, 62vw) + 26px); }
 }
-.dock-area.big-panel .bare-back { top: auto; bottom: 10px; z-index: 45; }
+.dock-area:is(.big-panel, [data-page="charts"]) .bare-back { top: auto; bottom: 10px; z-index: 45; }
 /* (start-49, D553) A card's text one short line; all of it on the card chosen (and on hover, its title). */
 /* (start-70) A kind's note: one line, the rest under More…. */
 .kind-note > p { margin: 4px 0 0; }
@@ -3187,11 +3143,6 @@ input.find-box::-webkit-calendar-picker-indicator { display: none !important; }
 .tl-head .tl-more.lit { box-shadow: inset 0 -2px 0 var(--accent); }
 .tl-head .datebar .date-field { width: 170px; }
 @container tlhead (max-width: 1080px) { .tl-wide-only { display: none !important; } .tl-head .tl-find { width: 120px; } }
-/* (D576, timeline-127, -128) The Table sorted by its headings; a type as a word with its colour. */
-.et th.et-sortable { cursor: pointer; user-select: none; }
-.et th.et-sortable:hover, .et th.et-sortable.sorted { color: var(--text); }
-.et .et-type-word { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.et th.et-drawn-head { font-weight: 400; color: var(--muted); font-size: 11px; }
 /* (D577, storyline-67) The story line's thin scroll bars where it goes on out of view. */
 .sl-scroll { position: absolute; z-index: 4; background: var(--tint); border-radius: 3px; cursor: grab; }
 .sl-scroll:hover { background: var(--line-strong); }
@@ -3229,9 +3180,9 @@ input[type=color].unset { opacity: 0.35; }
 .sea-flat .sea-level-table input[type=number] { width: 100%; min-width: 0; box-sizing: border-box; }
 
 /* (D622) At a laptop's size the frame starts ten pixels under the top and the shot's title sits at the top middle: the
-   Shots | Export switch goes to the top left corner there, off the title. */
+   Shots | Charts | Export switch goes to the top left corner there, off the title. */
 @media (max-width: 1500px) { .present-pages { left: 8px; transform: none; } }
-/* (D622) At a laptop's size the right column's tab rows ("Properties, Looks, Story line design"; "All, Camera, Map look,
+/* (D622) At a laptop's size the right column's tab rows ("Properties, Looks, Chart design"; "All, Camera, Map look,
    Text, Sound") fit on one line: a little less room between tabs. */
 @media (max-width: 1500px) {
 }
@@ -3248,6 +3199,9 @@ input[type=color].unset { opacity: 0.35; }
 .story-design .sd-hint { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
 .story-line .sl-section-head { cursor: default; user-select: none; }
 .story-design .sd-section-head { display: flex; gap: 8px; align-items: center; }
+.story-design .sd-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.story-design .sd-ways button { white-space: nowrap; }
+.story-design .sd-section-head > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .story-design .sd-section-head input { flex: 1; min-width: 0; font-weight: 600; }
 /* (D921) The Galaxy Studio's brushes: what it paints, Tint's swatches, the brush's outline over the picture. */
 .gs-paint { width: 100%; margin: 4px 0 4px; }
@@ -3272,7 +3226,7 @@ html:not(.planning) .plan-only, .planning .plan-away { display: none !important;
 /* What stays to be looked at (plan/rest.ts): the controls that would change it are greyed, the small ones of its rows gone. */
 .planning .at-rest :is(button, input, select, textarea):not([data-looks], [data-looks] *) { pointer-events: none; opacity: 0.5; }
 .planning .at-rest input[type="color"]:not([data-looks] *) { opacity: 1; }
-.planning .at-rest .row-tools:not([data-looks]), .planning .at-rest .et-editable { cursor: default; }
+.planning .at-rest .row-tools:not([data-looks]) { cursor: default; }
 .planning .at-rest .row-tools:not([data-looks]) { visibility: hidden !important; }
 /* The switch at the far right of the top bar: the half that is lit is where one is. */
 .side-switch { flex: none; display: flex; padding: 0; margin-left: 8px; background: var(--input-bg); color: var(--muted); overflow: hidden; }
@@ -3364,7 +3318,7 @@ html:not(.plan-alone) .notes-back { display: none; }
 .who-here { display: inline-flex; align-items: center; gap: 4px; }
 .page-line .page-words { flex: none; font-size: 11px; }
 .page-line .row-end { flex: none; margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.page-line > .date { min-width: 56px; }
+.page-line > .date { min-width: 84px; }
 .page-line.inside { padding-left: 24px; }
 .page-line .swatch, .holding .swatch { width: 12px; height: 12px; }
 .page-line .swatch.round { width: 8px; height: 8px; border: none; }
@@ -3519,6 +3473,19 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-names-shown.cut, .tl-shown.cut { border-bottom: 1px solid var(--line-strong); box-sizing: border-box; }
 .tl-rows { grid-area: rows; position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 .tl-strip { grid-area: strip; display: flex; min-width: 0; }
+/* (D689) The strip of events with no date yet, under the story's rows. */
+.tl-tray { grid-area: tray; display: flex; min-width: 0; border-top: 1px solid var(--line); box-sizing: border-box; background: var(--panel); }
+.tl-tray-head { flex: none; display: flex; align-items: center; gap: 8px; height: auto; padding: 0 8px; border: none; border-right: 1px solid var(--line); border-radius: 0; background: none; font-size: 12px; text-align: left; }
+.tl-tray-row { flex: 1; min-width: 0; overflow: auto hidden; scrollbar-width: none; }
+.tl-tray-row > div { position: relative; height: 100%; }
+.tl-chip { position: absolute; top: 5px; display: flex; align-items: center; gap: 8px; padding: 0 8px; box-sizing: border-box; border-color: var(--line); background: var(--panel2); font-size: 12px; font-weight: 400; cursor: grab; }
+.tl-chip-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-chip .tl-dot.dashed { border-color: currentColor; }
+.tl-chip.sel { border-color: var(--text); background: var(--sel); }
+.tl-chip.faded { opacity: 0.35; }
+.tl-chip.held { opacity: 0.5; }
+.planning .tl-chip { cursor: default; }
+.tl-waits-here { position: absolute; left: 12px; height: 30px; font-size: 12px; line-height: 30px; white-space: nowrap; }
 .tl-years canvas, .tl-rows canvas, .tl-changes canvas, .tl-whole canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
 .tl-shown { position: absolute; left: 0; right: 0; top: 0; overflow: hidden; pointer-events: none; }
 .tl-heads-edge { position: absolute; top: 0; bottom: 0; right: -4px; width: 8px; cursor: ew-resize; z-index: 3; }
@@ -3526,7 +3493,7 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 /* Its toolbar on the Timeline page: one row, where one is in the story in its middle. */
 .tl-head.full { height: 100%; min-height: 0; flex-wrap: nowrap; gap: 8px; border-bottom: none; }
 .tl-head.full > * { flex: none; }
-.tl-head.full > .tl-path { flex: 0 1 auto; min-width: 88px; overflow: hidden; }
+.tl-head.full > .tl-path { flex: 0 1 auto; min-width: max-content; overflow: hidden; }
 .tl-head.full > .tl-lit, .tl-head.full > .tl-recording { flex: 0 1 auto; min-width: 72px; overflow: hidden; }
 .tl-lit > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tl-lit > button, .tl-recording > button, .tl-recording > .icon { flex: none; }
@@ -3537,26 +3504,52 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-crumb { display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 0 4px; border-color: transparent; background: none; color: var(--muted); }
 .tl-crumb:hover:not(:disabled) { color: var(--text); }
 .tl-crumb.here { color: var(--text); font-weight: 600; }
-.tl-crumb-word { overflow: hidden; text-overflow: ellipsis; }
+.tl-crumb-word { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
 .tl-crumb .swatch.round { flex: none; width: 10px; height: 10px; border: none; }
 .tl-path-facts { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
 .tl-path > .tl-crumb[data-testid="timeline-fit"] { flex: none; }
-.tl-path .ht-span { height: 24px; padding: 0; border: none; }
-.tl-path .ht-span { min-width: 0; }
-.tl-path .ht-span input { width: 150px; min-width: 60px; flex: 0 1 auto; }
-/* (Less room: first the facts and the way there, then what the wheel and the keys do too.) */
-@container tlhead (max-width: 900px) {
-  .tl-head.full .tl-path-facts, .tl-path.deep > .tl-crumb:not(.here), .tl-path.deep > i { display: none; }
-  .tl-head .period-here { max-width: 112px; }
-  .tl-head.full .tl-find { width: 120px; }
-}
-@container tlhead (max-width: 640px) {
-  .tl-head .period-here { display: none; }
-  .tl-head.full > .seg { display: none; }
-  .tl-head.full .datebar .date-field { width: 140px; }
-  .tl-head.full .tl-find:placeholder-shown:not(:focus) { width: 0; margin-left: -8px; padding: 0; border: none; opacity: 0; }
-}
+.tl-path .ht-span { min-width: 0; height: 24px; padding: 0; border: none; }
+.tl-path .ht-span input { field-sizing: content; width: auto; min-width: 60px; max-width: 200px; flex: 0 1 auto; text-overflow: ellipsis; }
+/* (Less room, `useRoom`: what goes, the least needed first. All of it is in the ☰ then, or has a key.) */
+.tl-head.full[data-less~="1"] .tl-find { width: 120px; }
+.tl-head.full[data-less~="1"] .period-here { max-width: 112px; }
+.tl-head.full[data-less~="2"] :is(.tl-path-facts, .tl-path.deep > .tl-crumb:not(.here), .tl-path.deep > i) { display: none; }
+.tl-head.full[data-less~="3"] .period-here { display: none; }
+.tl-head.full[data-less~="3"] .tl-crumb-word { max-width: 120px; }
+.tl-head.full[data-less~="4"] > :is(.seg, .tl-to-chosen) { display: none; }
+.tl-head.full[data-less~="5"] .tl-find:placeholder-shown:not(:focus) { width: 0; margin-left: -8px; padding: 0; border: none; opacity: 0; }
+.tl-head.full[data-less~="5"]:has(.tl-find:focus) > .tl-path { display: none; }
+.tl-head.full[data-less~="6"] .datebar .date-field { width: 140px; }
+.tl-head.full[data-less~="6"] .ht-span input { max-width: 100px; }
+.tl-head.full[data-less~="7"] :is(.tb-play-more, .play-word) { display: none; }
+.tl-head.full[data-less~="7"] > .tl-path { margin: 0; }
+.tl-head.full[data-less~="8"] > .tl-new { display: none; }
+.tl-head.full[data-less~="9"] > .tl-path.deep { min-width: 112px; }
+.tl-head.full[data-less~="9"] > .tl-only, .tl-head.full[data-less~="9"]:has(.tl-find:not(:placeholder-shown)) > .tl-path { display: none; }
+.tl-head.full[data-less~="10"] .datebar > .icon-only { display: none; }
 .tl-recording-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* (D691) Presentation › Charts: one bar over the chart, the pages' switch in its middle where it stands over a shot; in a
+   smaller window first in it. What goes when there is less room (`useRoom`) is in its ☰, or is no more than a help. */
+.tl-head.chart-head { height: 44px; min-height: 0; flex-wrap: nowrap; gap: 12px; }
+.chart-side { flex: 1 1 0; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chart-side > * { flex: none; }
+.chart-side.end > :first-child { margin-left: auto; }
+.chart-head .present-pages { position: static; transform: none; flex: none; }
+.chart-head .present-pages .studio-page { height: 26px; }
+.chart-which, .chart-save { display: inline-flex; align-items: center; gap: 4px; }
+.chart-which { max-width: 240px; font-weight: 600; }
+.chart-which > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1500px) { .chart-head .present-pages { order: -1; } .chart-side:not(.end) { flex: 0 1 auto; } }
+.chart-head[data-less~="1"] .chart-which { max-width: 160px; }
+.chart-head[data-less~="2"] .period-here { display: none; }
+.chart-head[data-less~="3"] .seg { display: none; }
+.chart-head[data-less~="4"] .tl-find:placeholder-shown:not(:focus) { width: 0; margin-right: -8px; padding: 0; border: none; opacity: 0; }
+.chart-head[data-less~="5"] .datebar .date-field { width: 140px; }
+.chart-head[data-less~="6"] :is(.tb-play-more, .play-word) { display: none; }
+.chart-head[data-less~="7"] .chart-save-more { display: none; }
+.chart-head[data-less~="8"] .datebar > .icon-only { display: none; }
+.chart-head[data-less~="9"] .chart-fit { display: none; }
+.chart-head[data-less~="10"] .datebar { display: none; }
 /* The whole story in one line. */
 .tl-whole { position: relative; height: 100%; }
 .tl-whole-end { position: absolute; left: 8px; bottom: 4px; color: var(--muted); font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; pointer-events: none; }
@@ -3596,6 +3589,98 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-names-foot { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 8px 0 24px; box-sizing: border-box; background: var(--panel); }
 .tl-names-foot.pinned, .tl-add.pinned { border-top: 1px solid var(--line-strong); }
 .tl-names-none { position: absolute; left: 0; right: 0; top: 0; margin: 0; padding: 12px 24px 0; font-size: 12px; line-height: 20px; }
+/* (D688) As a list: a line for each event, its name and the columns chosen beside its bar; the chapters are headings. */
+.tl-as { display: inline-flex; }
+.tl-head.full[data-less~="11"] > .tl-as { display: none; }
+.tl-heads { grid-area: heads; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; border-right: 1px solid var(--line); background: var(--panel); box-sizing: border-box; }
+.tl-heads-over { flex: none; }
+/* (D690) Narrowed: by what, each to be changed or taken away; how many answer. */
+.tl-asked { display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 4px; }
+.tl-asked-by { display: flex; flex-wrap: wrap; gap: 4px; }
+.tl-asked-by > .find-filter { max-width: 100%; }
+.tl-asked-by .icon-only { flex: none; }
+.tl-asked-words { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid var(--accent); border-right: none; border-radius: 3px 0 0 3px; box-sizing: border-box; background: var(--sel); font-size: 12px; }
+.tl-asked-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 24px; max-width: 400px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tl-asked-line > .link { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--muted); font-size: 12px; }
+.tl-asked-line > .link:hover:not(:disabled) { color: var(--text); }
+.tl-asked-line > .link:has(> .cut) { flex: 0 1 auto; min-width: 0; }
+.tl-asked-name { flex: 0 1 160px; min-width: 60px; }
+.tl-ask-box { position: fixed; z-index: 45; display: flex; }
+.tl-ask-box > .find-list { max-height: none; box-sizing: border-box; }
+.tl-heads-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; min-width: 0; max-width: 400px; padding: 0 4px 4px; }
+.tl-heads-links > .link { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tl-heads-links > .link:hover:not(:disabled) { color: var(--text); }
+.tl-heads-row { flex: none; overflow: hidden; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); box-sizing: border-box; }
+.tl-heads-row > div { display: flex; height: 100%; }
+.tl-heading { flex: none; display: inline-flex; align-items: center; justify-content: flex-start; gap: 4px; height: 100%; min-height: 0; padding: 0 8px; border: none; border-radius: 0; box-sizing: border-box; background: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tl-heading:hover:not(:disabled) { background: var(--hover-bg); color: var(--text); }
+.tl-heading.on, .tl-heading.on:not(:hover) { background: none; color: var(--text); }
+.tl-lines-room { grid-area: lines; position: relative; min-width: 0; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
+.tl-lines-shown { position: relative; overflow: hidden; }
+.tl-lines-shown.cut { border-bottom: 1px solid var(--line-strong); box-sizing: border-box; }
+.tl-lines { position: absolute; inset: 0; overflow: auto hidden; scrollbar-width: thin; outline: none; font-size: 12px; user-select: none; }
+.tl-lines-in { position: relative; height: 100%; min-width: 100%; overflow: clip; }
+.tl-lines-at { position: absolute; left: 0; right: 0; }
+.tl-line { position: absolute; left: 0; right: 0; display: flex; border-bottom: 1px solid var(--line); box-sizing: border-box; background: var(--panel); cursor: pointer; }
+.tl-line.head { background: var(--panel2); }
+.tl-lines-in > .tl-line.head { z-index: 2; border-bottom-color: var(--line-strong); }
+.tl-line:hover { background: var(--hover-bg); }
+.tl-line.sel { background: var(--sel); }
+.tl-line-name { position: sticky; left: 0; z-index: 1; flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 8px; box-sizing: border-box; background: inherit; overflow: hidden; }
+/* (D690) The periods it begins in, as a mark at its edge: down the lines it reads as a bracket. */
+.tl-line-periods { position: absolute; left: 0; top: 0; bottom: 0; display: flex; gap: 2px; min-width: 12px; }
+.tl-line-periods > i { width: 3px; }
+.tl-line-name > .twisty, .tl-line-name > .muted, .tl-line-name > .status-mark { flex: none; }
+.tl-head-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 12px; color: var(--muted); }
+.tl-line-name > .swatch.round, .tl-cell .swatch.round { flex: none; width: 10px; height: 10px; border: none; }
+.tl-line-name > input { flex: 1; min-width: 0; }
+.tl-line-word { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-line-word.key { font-weight: 600; }
+.tl-line.head .tl-line-word { font-size: 13px; font-weight: 600; }
+.tl-line.head.theme .tl-line-word { font-weight: 400; }
+.tl-key { flex: none; display: inline-flex; margin-right: -4px; color: var(--accent2); }
+.tl-line-held { white-space: nowrap; font-size: 11px; }
+/* (Where a twisty would be: nothing, or the corner that says it is a part of the one above.) */
+.tl-slot, .tl-part { position: relative; flex: none; align-self: stretch; width: 16px; }
+.tl-part::before { content: ''; position: absolute; left: 4px; top: 0; width: 8px; height: 50%; border: solid var(--line-strong); border-width: 0 0 1px 1px; box-sizing: border-box; }
+.tl-line .row-tools { position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; padding: 0 4px 0 8px; background: inherit; opacity: 0; }
+.tl-line:hover .row-tools, .tl-line .row-tools:focus-within { opacity: 1; }
+.tl-line-facts { flex: 1; display: flex; align-items: center; gap: 16px; min-width: 0; padding: 0 8px; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tl-cell { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 8px; box-sizing: border-box; overflow: hidden; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tl-cell > span:not(.swatch) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tl-cell > .icon { flex: none; color: var(--muted); }
+.tl-cell > input, .tl-cell-date, .tl-cell-date > .date-field, .tl-cell-date input { flex: 1; min-width: 0; width: 100%; }
+.tl-cell:has(> input, > .tl-cell-date) { padding: 0 2px; overflow: visible; }
+/* What opens at a cell: a list under it, a text over it. */
+.tl-cell-box { position: fixed; z-index: 45; display: flex; min-width: 0; white-space: normal; user-select: text; }
+.tl-cell-box > .find-list { width: 100%; max-height: none; box-sizing: border-box; }
+.tl-cell-box > .grow-text { width: 100%; max-height: 240px; box-sizing: border-box; box-shadow: var(--shadow); font-size: 12px; line-height: 16px; }
+.tl-cell > .link { min-height: 0; padding: 0; border: none; }
+.tl-cell > .link:hover:not(:disabled) { background: none; text-decoration: underline; }
+.tl-in { flex: 0 1 auto; }
+.tl-in > .swatch.round { display: inline-block; margin-right: 4px; }
+.tl-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; }
+.tl-dot.hollow { border: 1px solid var(--muted); }
+.tl-dot.dashed { border: 1px dashed var(--muted); }
+/* (D689) The line that offers a new event, the one it is written in, and events in the hand. */
+.tl-line.add { color: var(--muted); }
+.tl-line.add:hover { color: var(--text); }
+.tl-plus { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; }
+.tl-line.new { z-index: 1; background: var(--input-bg); cursor: default; }
+.tl-line.new .tl-line-name { padding-right: 2px; }
+.tl-line.new .tl-line-facts > * { flex: none; }
+.tl-line.held { opacity: 0.45; }
+.tl-line.drop-on::after { content: ''; position: absolute; inset: 0; z-index: 2; border: 1px solid var(--accent); box-sizing: border-box; pointer-events: none; }
+.tl-drop { position: absolute; right: 0; z-index: 2; height: 2px; transform: translateY(-1px); background: var(--accent); pointer-events: none; }
+.tl-carried { position: fixed; z-index: 45; display: flex; align-items: center; gap: 12px; max-width: 360px; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 3px; box-sizing: border-box; background: var(--panel2); font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; }
+.tl-carried > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.tl-line.faded :is(.tl-line-word, .tl-key, .tl-line-held), .tl-line.faded > .tl-cell > :not(.tl-cell-box) { opacity: 0.45; }
+.tl-line.off .tl-line-word { color: var(--muted); }
+.tl-line input.wrong { border-color: var(--danger); }
+.tl-rows > .tl-names-foot { z-index: 2; justify-content: flex-start; gap: 16px; padding: 0 16px; background: var(--input-bg); }
+.move-by { display: flex; align-items: center; gap: 8px; }
+.move-by > input { width: 80px; }
+.move-by > select { width: 112px; }
 /* (D686) Adding is typing: the line under the rows, what it was taken to mean beside it. */
 .tl-add { position: absolute; left: 0; right: 0; z-index: 2; display: flex; align-items: center; gap: 16px; height: 40px; padding: 0 16px 0 12px; box-sizing: border-box; background: var(--input-bg); container: tladd / inline-size; }
 .tl-add-box { position: relative; display: flex; align-items: center; flex: 0 1 560px; min-width: 200px; }
@@ -3604,6 +3689,7 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-add .tl-add-box > input:not(:hover, :focus) { border-color: transparent; background: none; }
 .tl-add-box > input:focus { border-color: var(--accent); }
 .tl-said { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 12px; min-width: 0; font-size: 12px; white-space: nowrap; }
+.tl-said:empty { display: none; }
 .tl-said > * { flex: none; }
 .tl-said > b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .tl-into { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 200px; }
@@ -3638,6 +3724,7 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .period-fields > label.check { margin: 8px 0; }
 @container periodfields (max-width: 330px) {
   .period-field { grid-template-columns: minmax(0, 1fr); line-height: 20px; }
+  .period-dates { grid-template-columns: 148px auto; gap: 4px 8px; }
 }
 /* The box of a story not begun. */
 .tl-start-room { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: center; padding: 8px 16px; box-sizing: border-box; pointer-events: none; }

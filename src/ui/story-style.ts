@@ -11,9 +11,10 @@ export interface StoryStyle {
   /**
    * (D642) `form`: the shape of the look. Lines: names above and below the stops (as before). Columns: text beside each
    * line, all on one side (down the page: at the right), cards as bare text. Bars: a lasting event as a bar with its
-   * name inside (outside, after its end, where the bar is too short). Missing in kept story lines: lines.
+   * name inside (outside, after its end, where the bar is too short). Missing in kept story lines: lines. (D691) Rows:
+   * the other kind of chart, a timeline (never kept here: `styleOf`, by the chart's kind).
    */
-  layout: { form: 'lines' | 'columns' | 'bars'; place: 'alternate' | 'above' | 'below'; laneGap: number; lineGap: number; bendLength: number; lineNames: boolean };
+  layout: { form: 'lines' | 'columns' | 'bars' | 'rows'; place: 'alternate' | 'above' | 'below'; laneGap: number; lineGap: number; bendLength: number; lineNames: boolean };
   lines: { width: number; strandWidth: number; bend: Bend; curve: number; corner: number; cap: 'round' | 'butt' | 'square'; dash: 'solid' | 'dashed' | 'dotted'; opacity: number; colorBy: 'group' | 'one'; color: string; glow: number; ends: 'none' | 'arrow' | 'dot' };
   stops: { shape: StopShape; size: number; outline: number; fill: 'background' | 'solid' | 'own'; colorBy: 'type' | 'line' | 'one'; color: string; fillColor: string };
   names: { font: FontId; size: number; weight: 'normal' | 'bold'; color: string; upper: boolean; maxWidth: number; stem: number; stemShow: boolean; stemColor: string; dates: boolean; dateSize: number; dateColor: string; dateFirst: boolean; italic: boolean };
@@ -107,6 +108,16 @@ export type Field =
   | { key: string; label: string; type: 'choice'; options: Array<[string, string]>; when?: (s: StoryStyle) => boolean; tip?: string }
   | { key: string; label: string; type: 'picture'; when?: (s: StoryStyle) => boolean; tip?: string };
 
+/**
+ * (D691) What means nothing on a timeline: bends and side lines, ticks to names (they stand beside their marks, on one
+ * line), boxes round longer events (they are bars), gathering (every event is named).
+ */
+const NOT_IN_ROWS: Partial<Record<keyof StoryStyle, true | string[]>> = {
+  lines: ['strandWidth', 'bend', 'curve', 'corner', 'glow'], names: ['maxWidth', 'dateFirst', 'stem', 'stemShow', 'stemColor'], layout: ['form', 'place', 'bendLength', 'laneGap'], grounds: true, collapse: true,
+};
+/** Whether a part of the look has a meaning for this look's kind of chart. */
+export const fieldCounts = (sec: keyof StoryStyle, key: string, s: StoryStyle): boolean => { const no = s.layout.form === 'rows' ? NOT_IN_ROWS[sec] : undefined; return !no || (no !== true && !no.includes(key)); };
+
 /** The sections of the look, in the order the panel shows them. */
 export const STYLE_SECTIONS: Array<{ id: keyof StoryStyle; name: string; hint: string; fields: Field[] }> = [
   { id: 'lines', name: 'Lines', hint: 'thickness, bends, colour', fields: [
@@ -184,7 +195,7 @@ export const STYLE_SECTIONS: Array<{ id: keyof StoryStyle; name: string; hint: s
     { key: 'fill', label: 'Gathered stop colour', type: 'color', when: (s) => s.collapse.on },
     { key: 'text', label: 'Its text colour', type: 'color', when: (s) => s.collapse.on },
   ] },
-  { id: 'sections', name: 'Sections', hint: 'bands for ages or books, their headings', fields: [
+  { id: 'sections', name: 'How sections look', hint: 'their bands, edges and headings', fields: [
     { key: 'bands', label: 'Show the bands', type: 'toggle', tip: 'A band behind all the lines for each section, every other one paler' },
     { key: 'fill', label: 'Band colour', type: 'color', when: (s) => s.sections.bands, tip: 'A section given a colour of its own keeps it' },
     { key: 'opacity', label: 'Band opacity', type: 'range', min: 0, max: 0.5, step: 0.01, when: (s) => s.sections.bands },

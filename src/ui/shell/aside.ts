@@ -7,8 +7,11 @@ import { holderOf, holds, visiblePanels, VIEWER, type DockNode, type DockStack, 
 const onPage = (): boolean => store.pageNow() === 'timeline' && !store.onStarMap;
 /** The small map belongs in the timeline's corner: on the Timeline page, where it has no panel of its own. */
 export const mapInCorner = (): boolean => onPage() && !holderOf(store.dockNow(), VIEWER);
-/** Whether a part of the layout holds the map: its panel, or the timeline it stands in the corner of. */
-export const holdsMap = (n: DockNode): boolean => holds(n, VIEWER) || (holds(n, 'timeline') && mapInCorner());
+/**
+ * Whether a part of the layout holds the map: its panel, or the timeline it stands in the corner of. On Charts (D691) the
+ * chart, what the others stand round there: a small map beside it is one of them.
+ */
+export const holdsMap = (n: DockNode): boolean => (store.pageNow() === 'charts' ? holds(n, 'story-line') : holds(n, VIEWER) || (holds(n, 'timeline') && mapInCorner()));
 
 // ---- whether the timeline has room for that corner (it says so itself: arranged low, it has not)
 let room = true;
@@ -23,7 +26,7 @@ export const cornerWanted = (): boolean => mapInCorner() && !cornerShut() && vis
 // ---- the column of what is chosen
 const isColumn = (n: DockNode): n is DockStack => n.kind === 'stack' && !n.folded && n.size > 0 && (n.active === 'properties' || n.active === 'looks');
 const anyChosen = (): boolean => !!store.selection || !!store.multi || !!store.designAll;
-/** (Beside the events alone, where nothing moves when it comes. Beside the story line's chart, the table and the outline it stands always, as it did: a first click there must not move what the second is meant for.) */
+/** (Beside the events alone, where nothing moves when it comes.) */
 const comesAndGoes = (): boolean => onPage() && !store.asideAsked && holderOf(store.dockNow(), 'timeline')?.active === 'timeline';
 /** Whether a part of a row is out of sight just now: that column, with nothing chosen. */
 export const asideAway = (n: DockNode): boolean => isColumn(n) && comesAndGoes() && !anyChosen();

@@ -18,11 +18,15 @@ import type { World } from '../world-model/world.ts';
 import { calendarOfSpace } from '../world-model/world-settings.ts';
 import type { View } from './camera.ts';
 import { projectPoint, type Sheet } from './plane.ts';
-import { disasterThings, type DisasterThing } from '../domain/disaster-things.ts';
+import { disasterThings, lookJobs, type DisasterPart, type DisasterThing } from '../domain/disaster-things.ts';
 import { lotsOf, oneStrike, setSeconds, setStrikes, type Lots, type Strikes } from '../domain/disaster-sets.ts';
 import { Crowd, CROWD_CELL, signRoom, signShares, thinOf, yieldShare } from '../domain/disaster-many.ts';
 import { Sheet as PictureSheet, StampLayers, stampGL, type Slot } from './disaster-stamps.ts';
-import { daysBetween } from '../domain/fields.ts';
+import { drawReal, realHalf } from './disaster-real.ts';
+import { drawRealPicture } from './disaster-pictures.ts';
+import { RealLayers, realGL } from './disaster-real-gl.ts';
+import { fullAfter, isSlow, lifeAge, realReachKm, slowNow, LIFE_SECONDS } from '../domain/disaster-real.ts';
+import { DEFAULT_SOURCES, aliveAt, daysBetween, fieldLayerStyleOf, fieldSourceOf, sourcesShown, type ActiveSource, type FieldSource, type FieldType } from '../domain/fields.ts';
 import { nuclearRings, dangerZones, strikeLookAfter, natureOf, type DisasterId, type DisasterLook, type LookChange } from '../domain/disasters.ts';
 import { arrivalSeconds, firesAt, lotNumber, partOf, partSize, playLength, signArrival, signSize, staysAt, strikeLot, strikeMoment, yieldText, colourOfKind, signOfKind, sizeAsYield, sizeText, signWords, KIND_LOOKS, PLAY_SECONDS, RINGS, RING_SECONDS, RING_WIDTH, SIGN_COLOUR, STRIKE_SECONDS, type Appearance, type LookStyle, type StrikeLot, type StrikeMoment, type StrikeSign } from '../domain/disaster-looks.ts';
 import { imageNow } from './assets.ts';
@@ -75,6 +79,74 @@ function liveSecondsOf(id: string, j: number, at: number): number {
   if (t0 !== t0) return Infinity;
   const sec = (at - t0) / 1000;
   return sec > g.len ? Infinity : sec;
+}
+
+// ---- (D13007) A slow one's life on the screen: a flood, a fire or a drought just placed or played is shown from its
+// first day to its full extent in some seconds, stands there a while, and goes back to the date viewed. On the working
+// map alone: a film follows its dates.
+/** Seconds since a slow thing was set going (a set's by its first); infinite: it is not. */
+function slowSeconds(th: DisasterThing, at: number): number {
+  if (!th.set) return liveSeconds(th.id, at);
+  const g = goingSets.get(th.id);
+  if (!g) return Infinity;
+  let t0 = Infinity;
+  for (let j = 0; j < g.at.length; j++) if (g.at[j] < t0) t0 = g.at[j];
+  return Math.max(0, (at - t0) / 1000);
+}
+/**
+ * How old a slow thing is shown on the working map: as old as it is, or as far as its life has played. One whose look
+ * from above is being tried is shown at its full extent, where it is not there yet or is gone.
+ */
+function shownAge(th: DisasterThing, age: number, at: number, film: boolean): number {
+  if (film || held !== null || !isSlow(th.kind)) return age;
+  const main = slowOf(th);
+  if (!main) return age;
+  if (preview?.ids.has(th.id)) {
+    const full = fullAfter(main.source);
+    return lookNow(th)?.appearance !== 'realistic' || (age >= full && aliveAt(main.source, age) > 0.3) ? age : full;
+  }
+  if (th.look?.appearance !== 'realistic') return age;
+  const sec = slowSeconds(th, at);
+  if (!Number.isFinite(sec)) return age;
+  const play = LIFE_SECONDS * ((th.look.style?.playSeconds ?? PLAY_SECONDS) / PLAY_SECONDS);
+  return sec >= play ? age : lifeAge(sec, play, fullAfter(main.source), age);
+}
+
+/**
+ * The conditions of a layer as the working map shows them: those in force at the date viewed (`active`), but a slow
+ * disaster just placed or played lives its life on the screen, and one whose look is being tried shows that look.
+ */
+export function conditionsShown(world: World, spaceId: string, layerId: string, type: FieldType, t: Instant, most: number, film: boolean, active: ActiveSource[]): ActiveSource[] {
+  if (film || held !== null || (!preview && !going.size && !goingSets.size)) return active;
+  const things = disasterThings(world), at = nowMs();
+  let out = active;
+  for (const id of new Set([...going.keys(), ...goingSets.keys(), ...(preview?.ids ?? [])])) {
+    const th = things.get(id);
+    if (!th || th.kind === 'nuclear' || th.spaceId !== spaceId || !th.t || !th.look?.appearance) continue;
+    const tried = preview?.ids.has(id) ? preview.change : null, age = daysBetween(th.t, t);
+    if (age < 0 || (!tried && (!isSlow(th.kind) || th.look.appearance !== 'realistic' || !Number.isFinite(slowSeconds(th, at))))) continue;
+    const parts = tried ? triedParts(world, th, tried) : th.parts, mine = new Set(th.parts.map((p) => p.featureId));
+    out = out.filter((a) => { const h = a.id.indexOf('#'); return !mine.has(h < 0 ? a.id : a.id.slice(0, h)); });
+    for (const p of parts) if (p.layerId === layerId && p.type === type && !p.source.hidden) out.push(...sourcesShown(p.featureId, p.name, type, p.source, th.at[0], th.at[1], age, most, (a) => shownAge(th, a, at, false)));
+  }
+  return out;
+}
+/** A thing's conditions as a look being tried would have them (worked out once for each trying). */
+let triedNow: { th: DisasterThing; change: LookChange; parts: DisasterPart[] } | null = null;
+function triedParts(world: World, th: DisasterThing, change: LookChange): DisasterPart[] {
+  if (triedNow?.th === th && triedNow.change === change) return triedNow.parts;
+  const job = lookJobs([th], change)[0], named = (n: string) => n.toLowerCase();
+  let parts: DisasterPart[];
+  if (th.set) parts = th.parts.map((p) => ({ ...p, source: job.setSource(p) }));
+  else parts = job.plan.sources.flatMap((q, i) => {
+    const has = th.parts.find((p) => named(p.name) === named(q.name)), seed = (has ?? th.parts[0]).source.seed;
+    const layerId = has?.layerId ?? world.rows('layer').filter((l) => l.space_id === th.spaceId && l.kind === 'field' && fieldLayerStyleOf(l.style).type === q.type).sort((a, b) => a.sort_order - b.sort_order)[0]?.id;
+    if (!layerId) return [];
+    const hidden = !has || job.asPlanned(q.type, q.name) ? q.source.hidden : has.source.hidden;
+    return [{ featureId: has?.featureId ?? `${th.id}:${i}`, effectId: null, layerId, type: q.type, part: i, name: q.name, source: fieldSourceOf({ ...DEFAULT_SOURCES[q.type], ...q.source, hidden: undefined, seed, ...(hidden ? { hidden: true } : {}) }, q.type) }];
+  });
+  triedNow = { th, change, parts };
+  return parts;
 }
 
 // ---- A look tried before it is kept (pointing at a picture in the row): these strikes drawn as if changed so.
@@ -428,8 +500,13 @@ export interface LooksFrame {
   secondsSince?: (t0: Instant) => number;
   /** Screen seconds into a film (0 on the working map): for what flickers. */
   mediaSeconds?: number;
-  /** The map's land as a picture over the whole frame, and a word that changes when it does (null: the map has none; nothing is cut). Asked for only when needed. */
-  land: () => { canvas: CanvasImageSource; key: string } | null;
+  /**
+   * The map's land as a picture over the whole frame, and a word that changes when it does (null: the map has none;
+   * nothing is cut). Asked for only when needed. `whole`: of all of a large picture of which a piece is drawn.
+   */
+  land: (whole?: boolean) => { canvas: CanvasImageSource; key: string } | null;
+  /** The layers shown (absent: all): a look is drawn while any layer its disaster lies on is; `alone`: one layer is exported by itself. */
+  layers?: readonly string[]; alone?: boolean;
   /** The picture is laid on a globe: what is drawn round on the screen elsewhere (a sign, a point of light) is round on the ground here, so that it is round on the globe. */
   onSphere?: boolean;
 }
@@ -438,7 +515,7 @@ export interface LooksFrame {
 export const lastLooks = { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, strikes: 0, seen: 0, stamps: 0, ms: 0, card: 0, sphere: false, /** (D13005) Brushed signs not shown because they would stand in the sea. */ atSea: 0 };
 
 const pictureSheet = { now: null as PictureSheet | null };
-const layers = new StampLayers();
+const layers = new StampLayers(), realLayers = new RealLayers();
 const slotOf = (key: string, size: number, pic: () => Picture): Slot | null => {
   const sh = pictureSheet.now ?? (pictureSheet.now = new PictureSheet());
   return sh.slot(key, size, (c, s) => c.drawImage(pic() as CanvasImageSource, 0, 0, s, s));
@@ -496,7 +573,15 @@ interface Group {
   th: DisasterThing; look: DisasterLook; /** (D13004) Not a nuclear strike: a Symbol whatever is named. */ other: boolean; s: Strikes; lots: Lots; age0: number; sec: (j: number, age: number) => number; wind: number | null; ground: boolean; tried: boolean;
   /** (D13003) How long its look plays on the screen; a strike past its seconds (only what stays), by its settings. */
   len: number; settled: StrikeMoment;
+  /** (D13007) Another kind as it is seen from above; a slow one's main condition (its life says how far it is), and the size it is planned for. */
+  real: boolean; slow: { source: FieldSource; size: number } | null; /** Of a set, only what stands on land is there. */ onLand?: boolean;
 }
+/** (D13007) A slow kind's main condition: its fire, its floodwater, its dried land. */
+const slowOf = (th: DisasterThing): Group['slow'] => {
+  if (!isSlow(th.kind)) return null;
+  const type = th.kind === 'wildfire' ? 'fire' : th.kind === 'flood' ? 'flood' : 'drought', p = th.parts.find((q) => q.type === type);
+  return p ? { source: p.source, size: th.size } : null;
+};
 
 /**
  * Every nuclear strike of the map with a look named, as it is at `t`, drawn on `ctx`. Those kept from before (no look
@@ -513,8 +598,27 @@ function landReader(land: { canvas: CanvasImageSource; key: string }, W: number,
   const L = landSmall;
   return (x, y) => { const i = Math.floor((x / W) * L.w), j = Math.floor((y / H) * L.h); return i < 0 || j < 0 || i >= L.w || j >= L.h || L.a[4 * (j * L.w + i) + 3] > 96; };
 }
+/** (D13007) Of each brushed set, the members not drawn because they would lie in the sea, as far as a picture has asked: the mark of a chosen set leaves them out. */
+const seaOf = new Map<string, Set<number>>();
+export const membersAtSea = (id: string): ReadonlySet<number> | undefined => seaOf.get(id);
 /** (D13005) Whether a thing's signs keep to the land: a brushed set of a kind that lies on the ground, placed by the new ways and not told "land and sea". */
 const signsOnLand = (th: DisasterThing, look: DisasterLook): boolean => !!th.set && th.kind !== 'nuclear' && look.ways === 4 && (look.ground === 'land' || (look.ground === 'nature' && !!th.parts[0] && natureOf(th.parts[0].type, th.parts[0].name) === 'land'));
+/**
+ * (D13007) Whether a disaster's look goes with the layers shown: with any it lies on; with one exported by itself only
+ * where that is the topmost of its own (of those where something of it is drawn as a condition, if there are any), or it
+ * would be there again in every layer's pictures.
+ */
+export function withLayers(th: DisasterThing, f: Pick<LooksFrame, 'world' | 'layers' | 'alone'>): boolean {
+  if (!f.layers || !th.parts.length) return true;
+  let any = false, top: string | null = null, high = -Infinity;
+  for (const p of th.parts) {
+    if (f.layers.includes(p.layerId)) any = true;
+    if (!f.alone) { if (any) return true; continue; }
+    const l = f.world.get('layer', p.layerId), at = (l?.sort_order ?? 0) + (p.source.hidden ? 0 : 1e6);
+    if (l?.visible && at > high) { high = at; top = l.id; }
+  }
+  return any && (top === null || f.layers.includes(top));
+}
 export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame): void {
   Object.assign(lastLooks, { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, strikes: 0, seen: 0, stamps: 0, ms: 0, card: 0, atSea: 0 });
   const began = nowMs();
@@ -524,7 +628,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   const groups: Group[] = [];
   const at = nowMs();
   for (const th of disasterThings(world).values()) {
-    if (th.spaceId !== spaceId || !th.t || !th.look?.appearance || th.look.flat || compare(th.t, t) > 0) continue;
+    if (th.spaceId !== spaceId || !th.t || !th.look?.appearance || th.look.flat || compare(th.t, t) > 0 || !withLayers(th, f)) continue;
     const look = lookNow(th);
     if (!look?.appearance) continue;
     const s = strikesOfThing(th), t0 = th.t, tried = !!preview?.ids.has(th.id);
@@ -533,7 +637,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     else if (held !== null) { const h = held; sec = typeof h === 'number' ? () => h : (_j, age) => age * h.perDay; }
     else if (f.secondsSince) { const since = f.secondsSince, of = setSeconds(s.span, (d) => since(d > 0 ? after(t0, d) : t0)); sec = (j) => of(s.delay[j]); }
     else { const id = th.id; sec = th.set ? (j) => liveSecondsOf(id, j, at) : () => liveSeconds(id, at); }
-    groups.push({ th, look, other: th.kind !== 'nuclear', s, lots: lotsOf(s), age0: daysBetween(t0, t), sec, wind: look.wind === 'none' ? null : th.windDeg * (Math.PI / 180), ground: look.burst === 'ground', tried, len: playLength(look.style), settled: look.style?.parts ? strikeMoment(Infinity, PACE_1, look.style) : SETTLED });
+    groups.push({ th, look, other: th.kind !== 'nuclear', s, lots: lotsOf(s), age0: daysBetween(t0, t), sec, wind: look.wind === 'none' ? null : th.windDeg * (Math.PI / 180), ground: look.burst === 'ground', tried, len: playLength(look.style), settled: look.style?.parts ? strikeMoment(Infinity, PACE_1, look.style) : SETTLED, ...(th.kind !== 'nuclear' && look.appearance === 'realistic' ? { real: true, slow: slowOf(th), onLand: signsOnLand(th, look) } : { real: false, slow: null }) });
     lastLooks.strikes += s.n;
   }
   if (!groups.length) return;
@@ -541,6 +645,13 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   const [pk, pe, pf] = sheet.placement(view);
   const m = ctx.getTransform().multiply(new DOMMatrix([pk, 0, 0, pk, pe, pf]));
   const W = ctx.canvas.width, H = ctx.canvas.height, maxLat = sheet.kind === 'mercator' ? 85.05 : 90, kind = sheet.kind, S = sheet.S;
+  // (D13007) A large picture is drawn in pieces, and what lies over a join must be the same from both sides: every piece
+  // works through all that is in the whole picture (how crowded a place is, how finely each one is made, which of a set
+  // would stand in the sea), and draws what falls on it. The whole lies on this canvas from (`ox`, `oy`), `PW` × `PH`; on
+  // the working map and in a film it is the canvas itself.
+  const own = ctx.getTransform(), ww = own.a * view.width, wh = own.d * view.height;
+  const part = !own.b && !own.c && (Math.abs(own.e) > 0.5 || Math.abs(own.f) > 0.5 || ww > W + 1 || wh > H + 1);
+  const ox = part ? own.e : 0, oy = part ? own.f : 0, PW = part ? ww : W, PH = part ? wh : H;
   let PX = 0, PY = 0;
   const toScreen = (lon: number, lat: number): boolean => {
     const [px, py] = projectPoint(kind, lon - sheet.lonRef, lat > maxLat ? maxLat : lat < -maxLat ? -maxLat : lat);
@@ -557,7 +668,9 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   let nv = 0;
   for (let g = 0; g < groups.length; g++) {
     const G = groups[g], s = G.s, ex = G.look.extras, long = (ex?.smoke ? 420 : 0) + (ex?.fallout ? 260 : 0);
-    const reachDeg = Math.min(60, (long + 400) / perDeg + 60 * u / (k0 * perDeg));
+    // (D13007: another kind seen from above reaches as far as its own waves, plume or shock.)
+    const realKm = G.real ? realReachKm(G.th.kind, G.th.set ? G.th.set.most : G.th.size) * (G.look.style?.larger ?? 1) : 0;
+    const reachDeg = Math.min(60, Math.max(long + 400, realKm) / perDeg + 60 * u / (k0 * perDeg));
     const copies = sheet.copies([s.box[0] - reachDeg * 2, Math.max(-90, s.box[1] - reachDeg), s.box[2] + reachDeg * 2, Math.min(90, s.box[3] + reachDeg)]);
     for (const copy of copies) for (let j = 0; j < s.n; j++) {
       const age = G.age0 - s.delay[j];
@@ -566,8 +679,8 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
       if (!toScreen(lon, lat)) continue;
       const x = PX, y = PY, c = Math.cbrt(s.kt[j]);
       // (Its light reaches about one and a half kilometres for each kiloton's cube root; three times that for the map's stretch.)
-      const far = (4.8 * c * (G.look.style?.larger ?? 1) + long) * k0 * 2 + 70 * u;
-      if (x < -far || y < -far || x > W + far || y > H + far) continue;
+      const far = (G.real ? realKm : 4.8 * c * (G.look.style?.larger ?? 1) + long) * k0 * 2 + 70 * u;
+      if (x < ox - far || y < oy - far || x > ox + PW + far || y > oy + PH + far) continue;
       // (A step east and a step north of it on the picture: how many screen points a kilometre is there, each way.)
       const dLat = lat > 80 ? -0.04 : 0.04, dLon = 0.04 / Math.max(0.05, Math.cos(lat * rad));
       if (!toScreen(lon + dLon, lat)) continue;
@@ -588,11 +701,15 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   lastLooks.seen = nv; lastLooks.sphere = wrapped;
   if (!nv) { lastLooks.ms = nowMs() - began; return; }
   // How crowded each place is: a point of light is smaller and fainter the more crowd round it.
-  const crowd = new Crowd(W, H, CROWD_CELL * u);
-  for (let i = 0; i < nv; i++) crowd.add(vx[i], vy[i]);
-  for (let i = 0; i < nv; i++) vthin[i] = thinOf(crowd.near(vx[i], vy[i]));
+  const crowd = new Crowd(PW, PH, CROWD_CELL * u);
+  for (let i = 0; i < nv; i++) crowd.add(vx[i] - ox, vy[i] - oy);
+  for (let i = 0; i < nv; i++) vthin[i] = thinOf(crowd.near(vx[i] - ox, vy[i] - oy));
 
-  layers.clear();
+  layers.clear(); realLayers.clear();
+  // (D13007: how finely each of the others is made, by how many of them are in view.)
+  let reals = 0;
+  for (let i = 0; i < nv; i++) if (groups[vgroup[i]].real) reals++;
+  const detail = Math.min(1, Math.max(0.12, Math.sqrt(9 / Math.max(1, reals)))); realLayers.finely = detail >= 1;
   const L = layers, sh4 = [1, 0, 0, 1], M = [0, 0, 0, 0], M2 = [0, 0, 0, 0];
   const dotS = slotOf('dot', 64, DOT), flashS = slotOf('flash', 64, FLASH), fireS = slotOf('fire', 64, FIRE), emberS = slotOf('ember', 64, EMBER), sootS = slotOf('soot', 64, SOOT), softS = slotOf('soft', 64, SOFT), coreS = slotOf('core', 64, CORE);
   const cal = calendarOfSpace(space);
@@ -604,20 +721,38 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   let ringNear = 0, ringCount = 0;
   const seenIn = new Set<number>();
   let onLand: ((x: number, y: number) => boolean) | null | undefined;
+  const isLand = (x: number, y: number): boolean => { if (onLand === undefined) { const land = f.land(part); onLand = land ? landReader(land, PW, PH) : null; } return onLand ? onLand(x - ox, y - oy) : true; };
+  const ashore = (id: string, j: number, x: number, y: number): boolean => {
+    if (isLand(x, y)) { seaOf.get(id)?.delete(j); return true; }
+    let sea = seaOf.get(id);
+    if (!sea) seaOf.set(id, sea = new Set());
+    sea.add(j); lastLooks.atSea++;
+    return false;
+  };
 
   for (let i = 0; i < nv; i++) {
     const g = vgroup[i], G = groups[g], j = vj[i], look = G.look, s = G.s, lots = G.lots, x = vx[i], y = vy[i], k = vk[i], age = vage[i], sec = vsec[i], kt = s.kt[j], style = look.style, thin = vthin[i];
     const stays = staysAt(style, age);
-    if (!seenIn.has(g)) { seenIn.add(g); if (G.other) { /* a sign */ } else if (look.appearance === 'realistic') lastLooks.realistic += s.n; else if (look.appearance === 'rings') lastLooks.rings += s.n; }
+    if (!seenIn.has(g)) { seenIn.add(g); if (seaOf.size && G.th.set && !G.onLand && !signsOnLand(G.th, look)) seaOf.delete(G.th.id); if (G.other && !G.real) { /* a sign */ } else if (look.appearance === 'realistic') lastLooks.realistic += s.n; else if (look.appearance === 'rings') lastLooks.rings += s.n; }
     const c = Math.cbrt(kt), gr = G.ground, least = !style?.trueSize, yf = yieldShare(kt);
     const shape = [vsh[4 * i], vsh[4 * i + 1], vsh[4 * i + 2], vsh[4 * i + 3]];
     // (What is round on the screen far out: on a globe's picture, round on the ground.)
     const rd = wrapped ? shape : ROUND;
     const playing = Number.isFinite(sec) && sec < G.len && !G.tried;
 
-    if (look.appearance === 'symbol' || G.other) {
+    if (G.real) {
+      // (D13007) Another kind as it is seen from above; one of a set that would lie in the sea is not there, as with its sign.
+      if (G.onLand && !ashore(G.th.id, j, x, y)) continue;
+      const size = sizeOf(G.th, j), slow = G.slow ? slowNow(G.th.kind, G.slow.source, shownAge(G.th, age, at, !!f.secondsSince)) : null, seed = s.seed[j];
+      // (A set's quakes each break their own way, about the way chosen.)
+      const wind = G.th.kind === 'earthquake' ? G.th.windDeg * rad + (G.th.set ? 1.1 * (lots.stretch[j] - 0.5) : 0) : G.wind;
+      if (playing && !slow) lastLooks.playing++;
+      drawReal(realLayers, { kind: G.th.kind, size, seed, x, y, k, shape, round: rd, age, sec: playing ? sec : Infinity, pace: lots.pace[j], wind, style, extras: look.extras, stays, thin, share: yf, unit: u, detail, land: isLand, ...(slow ? { reach: slow.reach * (G.th.set ? size / G.slow!.size : 1), runs: slow.runs, left: slow.left } : {}) });
+      if (look.extras?.name && !G.th.set && stays > 0) labels.push({ x, y: y + realHalf({ kind: G.th.kind, size, k, style, unit: u }) + 12 * u, text: nameOf(world, G.th, cal), px: 12 * u, alpha: stays, shape: wrapped ? shape : null });
+    }
+    else if (look.appearance === 'symbol' || G.other) {
       // (D13005) A brushed sign of a kind that lies on the ground is not shown where it would stand in the sea.
-      if (stays > 0 && G.other && G.th.set && signsOnLand(G.th, look)) { if (onLand === undefined) { const land = f.land(); onLand = land ? landReader(land, W, H) : null; } if (onLand && !onLand(x, y)) { lastLooks.atSea++; continue; } }
+      if (stays > 0 && G.other && G.th.set && signsOnLand(G.th, look) && !ashore(G.th.id, j, x, y)) continue;
       if (stays > 0) { signs.push(i); if (playing && sec < arrivalSeconds(style)) lastLooks.playing++; }
     }
     else if (look.appearance === 'realistic') {
@@ -750,7 +885,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     const n = signs.length, sx = new Float32Array(n), sy = new Float32Array(n), sz = new Float32Array(n), allow = new Float32Array(n), kts = new Float32Array(n);
     for (let q = 0; q < n; q++) {
       const i = signs[q], G = groups[vgroup[i]];
-      sx[q] = vx[i]; sy[q] = vy[i]; kts[q] = G.s.kt[vj[i]]; sz[q] = signSize(G.look.style, kts[q]) * u; allow[q] = signRoom(crowd.near(vx[i], vy[i]));
+      sx[q] = vx[i]; sy[q] = vy[i]; kts[q] = G.s.kt[vj[i]]; sz[q] = signSize(G.look.style, kts[q]) * u; allow[q] = signRoom(crowd.near(vx[i] - ox, vy[i] - oy));
     }
     const order = Array.from({ length: n }, (_, q) => q).sort((a, b) => kts[b] - kts[a] || groups[vgroup[signs[a]]].s.seed[vj[signs[a]]] - groups[vgroup[signs[b]]].s.seed[vj[signs[b]]]);
     const { scale, share } = signShares(sx, sy, sz, order, allow, n);
@@ -814,9 +949,23 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   const frameAt = ctx.getTransform();
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  lastLooks.stamps = L.count;
-  const gl = L.empty ? null : stampGL();
-  if (gl && pictureSheet.now) {
+  lastLooks.stamps = L.count + realLayers.count;
+  // (D13007: the other kinds seen from above, on a canvas of their own, under the strikes'.)
+  // (Twice at most: where the graphics card lets everything go in the middle, a driver's reset, once more.)
+  for (let turn = 0; turn < 2 && !realLayers.empty; turn++) {
+    const RL = realLayers, rgl = realGL();
+    if (!rgl) break;
+    let land: ReturnType<LooksFrame['land']> = null;
+    if (RL.grounded) { ctx.save(); ctx.setTransform(frameAt); land = f.land(); ctx.restore(); }
+    const t1 = nowMs(), scale = rgl.draw(RL, { width: W, height: H, unit: u, part, land: land ? { canvas: land.canvas as TexImageSource, key: land.key } : null });
+    if (rgl.lost) continue;
+    if (scale === 1) ctx.drawImage(rgl.canvas, 0, 0); else ctx.drawImage(rgl.canvas, 0, 0, W, H);
+    lastLooks.card = nowMs() - t1;
+    break;
+  }
+  for (let turn = 0; turn < 2 && !L.empty && pictureSheet.now; turn++) {
+    const gl = stampGL();
+    if (!gl) break;
     const needsLand = L.burn.n + L.fallout.n + L.fire.n + L.ringed.n > 0;
     let land: ReturnType<LooksFrame['land']> = null;
     // (Asked for with the frame's own placing: the map makes its land's picture by it.)
@@ -828,8 +977,10 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     L.pallDrift = ((t.day % 4096) + t.ms / DAY) * (160 / Rkm);
     const t1 = nowMs();
     const scale = gl.draw(L, pictureSheet.now, { width: W, height: H, unit: u, land: land ? { canvas: land.canvas as TexImageSource, key: land.key } : null, plane: [inv.a / S, inv.b / S, inv.c / S, inv.d / S, inv.e / S + sheet.ox, inv.f / S + sheet.oy] });
+    if (gl.lost) continue;
     if (scale === 1) ctx.drawImage(gl.canvas, 0, 0); else ctx.drawImage(gl.canvas, 0, 0, W, H);
-    lastLooks.card = nowMs() - t1;
+    lastLooks.card += nowMs() - t1;
+    break;
   }
   // A danger zone, when chosen: a dashed line round the area kept out of, a small sign on it, while it stands.
   for (const z of zones) {
@@ -924,6 +1075,8 @@ export function drawLookPicture(ctx: Ctx, w: number, h: number, look: Appearance
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   const x = w / 2, y = h / 2, seed = o.seed ?? 3, unit = h / 70;
   const kind = o.kind ?? 'nuclear';
+  // (D13007: another kind as it is seen from above, on a piece of hilly ground.)
+  if (look === 'realistic' && kind !== 'nuclear') { drawRealPicture(ctx, w, h, kind, o.style); ctx.restore(); return; }
   if (look === 'symbol') {
     const colour = colourOfKind(kind, o.style), size = Math.min(0.62 * h, 0.62 * h * (signSize(o.style, o.kt) / signSize(o.style, 1000)) ** 0.5), g = o.style?.glow ?? 1;
     // (D13004) A kind that covers ground: its area's quiet outline round the sign.

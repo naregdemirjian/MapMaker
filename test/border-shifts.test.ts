@@ -111,6 +111,15 @@ test('border shifts generated for a change: real changes month by month, all of 
   } finally { Engine.verify = false; }
 });
 
+test('the generated steps are one advance: each the next step of the one before, whatever the other side takes back at it (D9012)', () => {
+  const s = setup();
+  cmd.generateBorderShifts(s.world, s.engine, { effectId: s.change, every: { n: 1, unit: 'month' }, until: Y(1901), pushBack: 0.8, roughness: 0.35, seed: 4, snap: 1e-8 });
+  const steps = [...cmd.generatedShifts(s.world, s.change).map((f) => f.id), s.change], of = (id: string, who: string) => s.engine.assignmentsOf(id).find((a) => a.value === who);
+  assert.ok(steps.length >= 12 && steps.filter((id) => of(id, s.B)).length > 3, 'some of it given back at several steps');
+  for (let i = 0; i + 1 < steps.length; i++) assert.equal(s.engine.stepAfter(s.space, s.layer, of(steps[i], s.A)!)?.effectId, steps[i + 1], `step ${i + 1}`);
+  assert.ok(steps.every((id) => s.engine.oneOfShifts(id)) && !s.world.all('effect').some((f) => !steps.includes(f.id) && s.engine.oneOfShifts(f.id)));
+});
+
 test('border shifts made again, without push-back, taken away; refused where they make no sense', () => {
   const s = setup();
   const gen = (o: Partial<Parameters<typeof cmd.generateBorderShifts>[2]> = {}) => cmd.generateBorderShifts(s.world, s.engine, { effectId: s.change, every: { n: 2, unit: 'month' }, until: Y(1901), pushBack: 0.7, roughness: 0.3, seed: 5, snap: 1e-9, ...o });

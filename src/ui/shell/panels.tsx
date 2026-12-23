@@ -4,6 +4,7 @@ import { useStore, store } from '../store.ts';
 import { isSpaceMap } from '../../world-model/world-settings.ts';
 import { MapView } from '../components/MapView.tsx';
 import { SpaceView } from '../components/SpaceView.tsx';
+import { ChartPanel } from '../charts/ChartHead.tsx';
 import { Timeline } from '../components/Timeline.tsx';
 import { StoryDesignPanel } from '../panels/StoryDesign.tsx';
 import { ShotEditor, ShotTimeline } from '../components/Presentation.tsx';
@@ -18,9 +19,7 @@ import { EffectsPanel } from '../panels/Effects.tsx';
 import { StoryPanel } from '../panels/Story.tsx';
 import { NotesList } from '../panels/NotesList.tsx';
 import { TypesPanel, BranchesPanel, StatisticsPanel } from '../panels/TimelinePanels.tsx';
-import { EventTablePanel } from '../panels/EventTable.tsx';
 import { CalendarPanel } from '../components/CalendarDialog.tsx';
-import { EventOutlinePanel } from '../panels/EventOutline.tsx';
 import { LookPartsPanel } from '../panels/LookParts.tsx';
 import { LooksLibrary } from '../panels/LooksLibrary.tsx';
 import { StageBar } from '../components/StageBar.tsx';
@@ -30,7 +29,7 @@ import { strikeSubject } from '../strike-stage.ts';
 import { changeSubject, stageShown } from '../change-stage.ts';
 import { TimeBar } from '../components/TimeBar.tsx';
 import { GlobePanel } from '../components/Globe.tsx';
-import { presents } from './studios.ts';
+import { ofEvents, presents } from './studios.ts';
 import { VIEWER, type PanelId } from './dock.ts';
 import { panelInfo } from './studios.ts';
 import { lookOpen, wearerIds } from '../look-hand.ts';
@@ -72,8 +71,8 @@ export function PanelContent({ id }: { id: PanelId }) {
     case 'looks': return <LooksPanel />;
     case 'effects': return <EffectsPanel />;
     case 'properties': return <Inspector />;
-    case 'timeline': return <Timeline view="tracks" head={<DateBar />} />;
-    case 'story-line': return <Timeline view="story" head={<DateBar />} />;
+    case 'timeline': return <Timeline head={<DateBar />} />;
+    case 'story-line': return <ChartPanel />;
     case 'timebar': return <TimeBar />;
     case 'shots': return <ShotsPanel />;
     case 'shot': return <ShotEditor />;
@@ -84,9 +83,7 @@ export function PanelContent({ id }: { id: PanelId }) {
     case 'types': return <TypesPanel />;
     case 'branches': return <BranchesPanel />;
     case 'statistics': return <StatisticsPanel />;
-    case 'event-table': return <EventTablePanel />;
     case 'calendar': return <CalendarPanel />;
-    case 'event-outline': return <EventOutlinePanel />;
     case 'library': return <LooksLibrary />;
     case 'parts': return <LookPartsPanel />;
     case 'story-design': return <StoryDesignPanel />;
@@ -97,8 +94,8 @@ export function PanelContent({ id }: { id: PanelId }) {
 /** The name on a panel's tab (the viewer is the map, or in Presentation the shot's preview). */
 export function panelTitle(id: PanelId, page: Parameters<typeof presents>[0]): string {
   // (D524, timeline-92) On the Timeline page too the small map is a preview.
-  // (D551, views-41) On the Timeline page it bears the map's name ("Earth").
-  if (id === VIEWER) return presents(page) ? 'Preview' : page === 'timeline' ? store.world?.get('map_space', store.spaceId)?.name ?? 'Preview' : 'Map';
+  // (D551, views-41) On the Timeline page, and beside a chart, it bears the map's name ("Earth").
+  if (id === VIEWER) return presents(page) ? 'Preview' : ofEvents(page) ? store.world?.get('map_space', store.spaceId)?.name ?? 'Preview' : 'Map';
   // (D530) On a flat or city map the Countries panel holds its districts and owners.
   if (id === 'countries' && store.world?.get('map_space', store.spaceId)?.kind === 'plane') return 'Districts';
   return panelInfo(id)?.title ?? id;

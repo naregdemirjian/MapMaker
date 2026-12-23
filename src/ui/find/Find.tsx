@@ -7,6 +7,7 @@ import { askSays, asks as isAsked, FIND_KINDS, KIND_WORDS, LOOSE_WORDS, narrows,
 import { asideNow, leaveAsIs, LOOSE_KINDS } from '../../domain/loose.ts';
 import { newId } from '../../world-model/world.ts';
 import { setStatus, statusStamp, type StatusKind } from '../../domain/status.ts';
+import { chartItems } from '../charts/charts.ts';
 import { viewItems } from '../saved-views.ts';
 import { groupItems, openHere, openMenu, pinItem } from '../components/ContextMenu.tsx';
 import { Icon } from '../components/Icon.tsx';
@@ -112,10 +113,10 @@ function Window({ f: { ask: first }, plan }: { f: Finding; plan: boolean }) {
     e.preventDefault();
   };
   const menu = (f: Found): MenuItem[] => {
-    const said = f.kind !== 'relation' && f.kind !== 'layer' && f.kind !== 'view', row = rows.find((r) => r.is === 'found' && r.f === f), left = asked.loose && looseNow()[asked.loose].filter((l) => l.on === f.kind && l.id === f.id);
+    const said = f.kind !== 'relation' && f.kind !== 'layer' && f.kind !== 'chart' && f.kind !== 'view', row = rows.find((r) => r.is === 'found' && r.f === f), left = asked.loose && looseNow()[asked.loose].filter((l) => l.on === f.kind && l.id === f.id);
     return [
       { label: 'Go there', shortcut: 'Enter', testId: 'find-go', run: () => go(row) },
-      ...(!plan && f.kind === 'view' ? viewItems(f.id).slice(1) : []),
+      ...(!plan && f.kind === 'view' ? viewItems(f.id).slice(1) : !plan && f.kind === 'chart' ? chartItems(f.id, false) : []),
       ...(!plan && pageOf(f) ? [{ label: 'Only its page', shortcut: 'Alt+Enter', testId: 'find-page', run: () => go(row, true) }] : []),
       ...(plan ? [] : [
         ...(said || f.kind === 'event' ? ['divider' as const] : []),
@@ -255,9 +256,9 @@ export function FindBox() {
       if (e.key === 'F3' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!stepRun(e.shiftKey ? -1 : 1)) openFind(); return; }
       if (!(e.ctrlKey || e.metaKey) || e.altKey || !/^[fk]$/i.test(e.key)) return;
       e.preventDefault();
-      // (D523, shell-50) On the Timeline page Ctrl+F goes to the timeline's own Find (Ctrl+K still here).
+      // (D523, shell-50) On the Timeline page and beside a chart Ctrl+F goes to their own Find (Ctrl+K still here).
       const own = e.key.toLowerCase() === 'f' ? document.querySelector<HTMLInputElement>('[data-testid="timeline-find"]') : null;
-      if (own && store.pageNow() === 'timeline') { own.focus(); own.select(); return; }
+      if (own && store.atEvents()) { own.focus(); own.select(); return; }
       openFind();
     };
     window.addEventListener('keydown', key);

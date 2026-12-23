@@ -3,6 +3,7 @@
 // as "+ name" buttons, never filled in unasked.
 import { useState } from 'react';
 import { useStore } from '../store.ts';
+import { undated } from '../../world-model/schema.ts';
 import { fromStore } from '../../core-time/index.ts';
 import { takesPartOf, setTakesPart, suggestedTakesPart, fromTyped, toggled, sameOne, canTakePart, type TakesPart } from '../../domain/takes-part.ts';
 import { PropGroup } from '../shell/Group.tsx';
@@ -19,7 +20,7 @@ export function TakesPartGroup({ eventId }: { eventId: string }) {
   // A thing's name, and the one it had on the event's date where they differ ("Prussia (then Brandenburg)").
   const nameOf = (one: TakesPart) => {
     if ('name' in one) return one.name;
-    const own = w.get('entity', one.entity)!.name, then = s.engine?.nameAt(one.entity, at);
+    const own = w.get('entity', one.entity)!.name, then = undated(e) ? null : s.engine?.nameAt(one.entity, at);
     return then && then !== own ? `${own} (then ${then})` : own;
   };
   const chosen = new Set(list.flatMap((o) => ('entity' in o ? [o.entity] : [])));
@@ -42,7 +43,7 @@ export function TakesPartGroup({ eventId }: { eventId: string }) {
           {list.map((o) => <span key={'entity' in o ? o.entity : `n:${o.name}`} className="group-tag" data-testid="takes-part-tag">{nameOf(o)}
             <button className="remove-x icon-only" title={`${nameOf(o)} does not take part`} aria-label={`${nameOf(o)} does not take part`} onClick={() => save(toggled(list, o), `${nameOf(o)} no longer takes part in "${e.name}"`)}><Icon name="close" size={12} /></button></span>)}
         </span>}
-        {!list.length && <p className="muted small-text">Nobody chosen. Who you add here can have a line of their own on the story line.</p>}
+        {!list.length && <p className="muted small-text">Nobody chosen. Who you add here can have a line of their own on a chart.</p>}
         {offered.length > 0 && <div className="takes-part-offered" data-testid="takes-part-offered">
           <span className="field-label" title="The countries, people and cities its changes on the map name. Nothing is added until you choose it.">In its changes</span>
           <span className="group-tags">

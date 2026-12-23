@@ -16,12 +16,13 @@ import { chapterToShow } from '../chapter.ts';
 import { goToResult, showOnMap } from '../go-there.ts';
 import { timesOf, workLog } from '../diary.ts';
 import { boxInView, eventsBox, landBox } from '../event-places.ts';
-import { eventsHere } from '../events-here.ts';
+import { allHere, eventsHere } from '../events-here.ts';
 import type { InView } from '../in-view.ts';
 import { landNow } from '../land.ts';
 import { chapterEvents, eventsFrame, goToMoment, nearAngle } from '../page-facts.ts';
 import { planning } from '../plan/turn.ts';
 import { openView } from '../saved-views.ts';
+import { openChart } from '../charts/charts.ts';
 import { openShot } from '../shot-actions.ts';
 import { store, type Selection } from '../store.ts';
 import { openThing } from '../things.ts';
@@ -60,7 +61,7 @@ export function endRun(): void { run = null; tell(); }
 export function isThere(w: World, x: At): boolean {
   if (x.kind === 'view') return !!savedView(w, x.id);
   if (x.kind === 'period') return periodThere(w, x.id);
-  return !!w.get(x.kind === 'chapter' ? 'event_group' : x.kind === 'shot' ? 'sequence' : x.kind === 'map' ? 'map_space' : x.kind, x.id);
+  return !!w.get(x.kind === 'chapter' ? 'event_group' : x.kind === 'shot' ? 'sequence' : x.kind === 'chart' ? 'story' : x.kind === 'map' ? 'map_space' : x.kind, x.id);
 }
 /** What is asked under "When", as two moments (null: not understood). (D687) A period's name is one too: a list kept so follows it. */
 export function whenRead(text: string | undefined): { from: Instant; to: Instant } | null {
@@ -95,7 +96,7 @@ function nearTo(id: string): (kind: FoundKind, id: string) => boolean {
 let ends: { key: string; of: ReturnType<typeof looseEnds> } | null = null;
 export function looseNow(): ReturnType<typeof looseEnds> {
   const w = store.world!, land = landNow(), key = `${w.serial}|${w.revision}|${store.branch}|${store.spaceId}|${land?.changes.length ?? -1}`;
-  if (ends?.key !== key) ends = { key, of: looseEnds(w, eventsHere(), land, w.arrangements.has(store.spaceId) ? w.arrangement(store.spaceId) : null) };
+  if (ends?.key !== key) ends = { key, of: looseEnds(w, allHere(), land, w.arrangements.has(store.spaceId) ? w.arrangement(store.spaceId) : null) };
   return ends.of;
 }
 /** (Those left as they are too: the window shows them on their own.) */
@@ -110,14 +111,14 @@ export function findNow(a: Ask, land: LandLedger | null, view: InView | null): F
     : nearTo(a.where.near);
   const open = a.loose ? new Set(looseOpen(a.loose).map((l) => `${l.on}:${l.id}`)) : null;
   return find({
-    world: w, engine: store.engine, events: eventsHere(), land, when: whenRead(a.when), where, now: Date.now(),
-    changed: (kind, id) => (kind === 'view' ? savedView(w, id)?.made ?? null : kind === 'relation' || kind === 'layer' ? null : timesOf(kind, id)?.changed.at ?? null),
+    world: w, engine: store.engine, events: allHere(), land, when: whenRead(a.when), where, now: Date.now(),
+    changed: (kind, id) => (kind === 'view' ? savedView(w, id)?.made ?? null : kind === 'relation' || kind === 'layer' || kind === 'chart' ? null : timesOf(kind, id)?.changed.at ?? null),
     loose: open ? (kind, id) => open.has(`${kind}:${id}`) : undefined,
   }, a);
 }
 /** With nothing asked: what was opened last, then what was changed last. */
 export function lastSeen(most: number): { opened: Found[]; changed: Found[] } {
-  const w = store.world!, had = new Set<string>(), events = eventsHere(), listed = new Set(events.map((e) => e.id)), out = { opened: [] as Found[], changed: [] as Found[] };
+  const w = store.world!, had = new Set<string>(), events = allHere(), listed = new Set(events.map((e) => e.id)), out = { opened: [] as Found[], changed: [] as Found[] };
   const add = (to: Found[], x: At) => { const k = `${x.kind}:${x.id}`; if (to.length >= most || had.has(k) || !isThere(w, x) || (x.kind === 'event' && !listed.has(x.id))) return; had.add(k); const f = foundOf(w, events, x.kind, x.id); if (f) to.push(f); };
   for (const s of store.trail.recent()) if (s.selection && 'id' in s.selection && (s.selection.kind === 'event' || s.selection.kind === 'entity' || s.selection.kind === 'chapter' || s.selection.kind === 'period' || s.selection.kind === 'feature')) add(out.opened, { kind: s.selection.kind, id: s.selection.id });
   const steps = workLog().steps;
@@ -133,6 +134,7 @@ export const answersKey = (land: LandLedger | null, view: InView | null): string
 export function goThere(x: At): void {
   const s = store, w = s.world!, e = s.engine;
   if (x.kind === 'shot') { openShot(x.id); return; }
+  if (x.kind === 'chart') { openChart(x.id); return; }
   if (x.kind === 'view') { openView(x.id); return; }
   // (In Presentation what is found stays there: the shot's frame goes to it, or it is chosen.)
   if (s.mode === 'present' && x.kind !== 'map') { if (x.kind === 'chapter' || x.kind === 'period') s.set({ selection: { kind: x.kind, id: x.id }, multi: null }); else goToResult({ kind: x.kind, id: x.id }); return; }

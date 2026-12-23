@@ -8,7 +8,7 @@ import { cameraAt, dateAt, defaultShot, shotTransitions, timeAt, type Ease, type
 import { eventsOver, filmNow, justAfter, movingFilm } from '../presentation/film-moves.ts';
 import { planVideo } from '../presentation/video-encoder.ts';
 import type { Camera } from '../render-engine/camera.ts';
-import { isBaseEvent, MAIN_BRANCH } from '../world-model/schema.ts';
+import { isBaseEvent, MAIN_BRANCH, undated } from '../world-model/schema.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { chapterNode, inChapter, chapterTree, chapterWithin, homeChapter, isTheme, UNSORTED } from '../domain/chapters.ts';
 import { chapterNow, spanNow } from './chapter.ts';
@@ -139,7 +139,8 @@ export function createShot(from?: string | ShotStart): string | null {
   const own = typeof from === 'object' ? from : null, first = own?.at ?? s.time;
   let start: Instant = first, end: Instant = add(first, 365), fromEvent: string | undefined;
   const evId = own || from === 'date' ? null : (from as string | undefined) ?? (s.selection?.kind === 'event' ? s.selection.id : null);
-  const ev = evId ? w.get('event', evId) : null;
+  // (D689: one with no date yet says nothing of when.)
+  const chosen = evId ? w.get('event', evId) : null, ev = chosen && !undated(chosen) ? chosen : null;
   if (ev && !isBaseEvent(ev.id)) {
     start = fromStore(ev.start_day, ev.start_ms);
     end = ev.end_day !== null ? fromStore(ev.end_day, ev.end_ms ?? 0) : add(start, 30);

@@ -2,7 +2,7 @@
 // saved layout, and switched to with one click in the Window menu. Nothing else of the page changes.
 import { store } from '../store.ts';
 import { cleanLayout, VIEWER, type DockLayout } from './dock.ts';
-import { panelOn, defaultDock, type Page } from './studios.ts';
+import { panelOn, defaultDock, mainPanel, type Page } from './studios.ts';
 
 const KEY = 'mapmaker.arrangements';
 type Kept = Partial<Record<Page, Array<{ name: string; layout: DockLayout }>>>;
@@ -28,7 +28,7 @@ export function keepArrangement(page: Page, name: string, layout: DockLayout): v
 export function applyArrangement(name: string): void {
   const page = store.pageNow(), a = arrangementsOf(page).find((x) => x.name === name);
   if (!a) return;
-  store.setDock(cleanLayout(a.layout, (p) => p === VIEWER || panelOn(p, page), defaultDock(page), [page === 'timeline' ? 'timeline' : VIEWER]));
+  store.setDock(cleanLayout(a.layout, (p) => p === VIEWER || panelOn(p, page), defaultDock(page), [mainPanel(page)]));
 }
 
 /** Asks a name, then keeps the page's arrangement under it. */

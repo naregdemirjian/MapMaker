@@ -8,13 +8,16 @@ import { showOnMap } from '../go-there.ts';
 import { useEffect } from 'react';
 import { useEscapeCloses, keyWords } from '../keys.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
-import { renameEvent } from '../timeline/acts.ts';
+import { askDate, renameEvent, takeDates } from '../timeline/acts.ts';
 import { periodFromEvents } from '../period-acts.ts';
 import { lookMenuItems } from '../looks-stage.ts';
 import * as cmd from '../../domain/commands.ts';
 import { chapterTitle, chapterTree, homeChapter } from '../../domain/chapters.ts';
 import { chapterNow } from '../chapter.ts';
+import { chapterFromEvents } from '../chapter-acts.ts';
+import { eventFacts } from '../../domain/event-table.ts';
 import { fromStore } from '../../core-time/index.ts';
+import { undated } from '../../world-model/schema.ts';
 import type { World } from '../../world-model/world.ts';
 import { Icon, signed } from './Icon.tsx';
 import { askNewGroup, deleteGroupAll, groupingItems } from '../group-things.ts';
@@ -200,10 +203,7 @@ export function groupItems(w: World, ids: string[], all = false): MenuItem[] {
   for (const n of shown) {
     const g = n.row, every = ids.every((id) => cmd.groupsOfEvent(w, id).includes(g.id));
     items.push({ label: few && n.depth ? chapterTitle(w, g.id) : g.name, checked: every, indent: !few && n.depth > 0, note: n.theme ? 'theme' : undefined, testId: `menu-group-${g.name}`, run: () => {
-      if (!every) { store.execute((wd) => cmd.addEventsToGroup(wd, ids, g.id)); return; }
-      store.beginGesture();
-      for (const id of ids) store.execute((wd) => cmd.setEventGroups(wd, id, cmd.groupsOfEvent(wd, id).filter((x) => x !== g.id)));
-      store.endGesture(false, `Out of "${g.name}"`);
+      store.execute((wd) => (every ? cmd.takeFromGroup(wd, ids, g.id) : cmd.addEventsToGroup(wd, ids, g.id)));
     } });
   }
   // (It opens where this one is.)
@@ -219,40 +219,35 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
   if (!evs.length) return [];
   const items: MenuItem[] = [];
   // (D537, history-50) Recording into it first, in History (else only in its Properties).
-  if (evs.length === 1 && store.pageNow() === 'history') {
+  if (evs.length === 1 && !undated(evs[0]) && store.pageNow() === 'history') {
     const on = store.recordEventId === evs[0].id;
     items.push({ label: on ? 'Stop recording into it' : 'Record into this event', testId: 'menu-record-into', run: () => store.recordInto(on ? null : evs[0].id) });
   }
-  if (evs.length === 1) items.push({ label: 'Go to its start', // (D524, timeline-149) apart from 'Go to the date clicked'
+  // (D689) With no date yet: it stands nowhere in time, and nothing can be drawn in it.
+  const dated = evs.filter((e) => !undated(e)), one = evs.length === 1 && dated.length === 1, bare = dated.filter((e) => !eventFacts(w).get(e.id)?.drawn);
+  if (evs.length === 1 && !one) items.push({ label: 'Give it a date', ...(store.pageNow() === 'timeline' && store.timelineAs === 'list' ? { shortcut: 'Ctrl+Enter' } : {}), testId: 'menu-event-date', run: () => askDate(evs[0].id) });
+  if (one) items.push({ label: 'Go to its start', // (D524, timeline-149) apart from 'Go to the date clicked'
      run: () => store.set({ time: fromStore(evs[0].start_day, evs[0].start_ms), selection: { kind: 'event', id: evs[0].id }, multi: null }) });
   // (D521, timeline-70) Rename and Draw in History from the menu.
   if (evs.length === 1) {
     items.push({ label: 'Rename', shortcut: 'F2', testId: 'menu-event-rename', run: () => renameEvent(evs[0].id) });
-    if (store.pageNow() !== 'history') items.push({ label: 'Draw in History ↗', testId: 'menu-event-draw', run: () => store.drawInHistory(evs[0].id) });
+    if (one && store.pageNow() !== 'history') items.push({ label: 'Draw in History ↗', testId: 'menu-event-draw', run: () => store.drawInHistory(evs[0].id) });
   }
-  if (evs.length === 1 && store.pageNow() === 'history') items.push({ label: 'Show on the map', testId: 'menu-event-show', run: () => showOnMap('event', evs[0].id) });
+  if (one && store.pageNow() === 'history') items.push({ label: 'Show on the map', testId: 'menu-event-show', run: () => showOnMap('event', evs[0].id) });
   // (D521, timeline-54) The chosen brought into view on the timeline.
-  items.push({ label: evs.length === 1 ? 'Zoom to it' : 'Zoom to them', shortcut: 'F', testId: 'menu-zoom-chosen', run: () => store.zoomTimelineTo(evs.map((e) => e.id)) });
+  if (dated.length && store.pageNow() !== 'charts') items.push({ label: evs.length === 1 ? 'Zoom to it' : 'Zoom to them', shortcut: 'F', testId: 'menu-zoom-chosen', run: () => store.zoomTimelineTo(evs.map((e) => e.id)) });
+  // (D242, D688) So many days, months or years later or earlier, together. (The window moves what is chosen.)
+  if (dated.length) items.push({ label: 'Move by…', note: 'days, months or years', testId: 'menu-move-events', run: () => store.set({ ...(evs.every((e) => store.chosen('event').includes(e.id)) ? {} : { selection: { kind: 'event', id: evs[0].id }, multi: evs.length > 1 ? { kind: 'event', ids: evs.map((e) => e.id) } : null }), dialog: 'move-events' }) });
+  if (bare.length && bare.length === evs.length) items.push({ label: evs.length === 1 ? 'Take its date away' : 'Take their dates away', note: evs.length === 1 ? 'no date yet, in its place' : 'no date yet, in their places', testId: 'menu-event-undate', run: () => takeDates(bare.map((e) => e.id)) });
   items.push(keyItem(evs.map((e) => e.id)), statusItem('event', evs.map((e) => e.id)));
   // (D521, timeline-69) The chapters ticked where the events are in them: a click adds or takes out.
   items.push(...groupItems(w, evs.map((e) => e.id)));
-  // (D521, timeline-68) A new chapter made straight from the events chosen; inside the one they are all in (D673: a
-  // campaign out of a reign stays part of it).
-  items.push({ label: evs.length === 1 ? 'New chapter from it…' : `New chapter from these ${evs.length}…`, testId: 'menu-new-group-from', run: async () => {
-    const homes = new Set(evs.map((e) => homeChapter(w, e.id))), parent = homes.size === 1 ? [...homes][0] ?? '' : '';
-    const name = await store.askText('New chapter', parent ? `Its name (it goes inside “${w.get('event_group', parent)?.name}”, where they are now)` : 'Its name (a war, a dynasty, a region)', '', 'Create chapter');
-    if (!name?.trim()) return;
-    store.beginGesture();
-    const id = store.execute((wd) => cmd.createEventGroup(wd, name.trim(), undefined, { parent }));
-    if (id) store.execute((wd) => cmd.moveToChapter(wd, evs.map((e) => e.id), id));
-    store.endGesture(false, `New chapter "${name.trim()}"`);
-    if (id && store.eventFilter) store.set({ eventFilter: [...store.eventFilter, id] });
-  } });
+  items.push({ label: evs.length === 1 ? 'New chapter from it…' : `New chapter from these ${evs.length}…`, testId: 'menu-new-group-from', run: () => void chapterFromEvents(evs.map((e) => e.id)) });
   // (D658, D687) A period from the first of them to the last (or as long as one lasts), that stays where they are.
-  if (evs.length > 1 || evs[0]?.end_day !== null) items.push({ label: evs.length === 1 ? 'New period from it…' : `New period from these ${evs.length}…`, note: evs.length === 1 ? 'as long as it lasts' : 'from the first to the last', testId: 'menu-new-period-from', run: () => periodFromEvents(evs.map((e) => e.id)) });
+  if (dated.length > 1 || (dated.length && dated[0].end_day !== null)) items.push({ label: evs.length === 1 ? 'New period from it…' : `New period from these ${dated.length}…`, note: evs.length === 1 ? 'as long as it lasts' : 'from the first to the last', testId: 'menu-new-period-from', run: () => periodFromEvents(dated.map((e) => e.id)) });
   items.push('divider');
   // (A hand-over to Presentation, D245: "Make a shot of these events".)
-  items.push({ label: evs.length === 1 ? 'Make a shot of it ↗' : `Make a shot of these ${evs.length} events ↗`, testId: 'menu-shot-of-events', run: () => store.shotOfEvents(evs.map((e) => e.id)) });
+  if (dated.length) items.push({ label: evs.length === 1 ? 'Make a shot of it ↗' : dated.length === 1 ? 'Make a shot of the one with a date ↗' : `Make a shot of these ${dated.length} events ↗`, testId: 'menu-shot-of-events', run: () => store.shotOfEvents(dated.map((e) => e.id)) });
   items.push({ label: evs.length === 1 ? 'Delete this event' : `Delete ${evs.length} events`, danger: true, testId: 'menu-delete-events', run: () => deleteEventsAsked(evs.map((e) => e.id), false) }); // (D520, timeline-53: as the Delete key, no question)
   return items;
 }

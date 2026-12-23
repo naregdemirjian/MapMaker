@@ -17,14 +17,14 @@ export function nameWidth(label: string, size: Size = 12, weight: 400 | 600 = 40
   }
   return w;
 }
-/** (D576, timeline-63) A name shortened with "…" to fit a room (nothing where not even a letter and "…" fit). */
-export function fitName(label: string, room: number, size: Size = 12, weight: 400 | 600 = 400): string {
+/** (D576, timeline-63) A name shortened with "…" to fit a room (nothing where not even a letter and "…" fit; nor where fewer than `least` letters would be left). */
+export function fitName(label: string, room: number, size: Size = 12, weight: 400 | 600 = 400, least = 1): string {
   const width = (t: string) => nameWidth(t, size, weight);
   if (width(label) <= room) return label;
   if (room < width('W…')) return '';
   let lo = 1, hi = label.length - 1;
   while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (width(`${label.slice(0, m).trimEnd()}…`) <= room) lo = m; else hi = m - 1; }
-  return `${label.slice(0, lo).trimEnd()}…`;
+  return lo < least ? '' : `${label.slice(0, lo).trimEnd()}…`;
 }
 /** The letters have come in: what was measured in others is measured anew. */
 export const forgetWidths = (): void => kept.clear();

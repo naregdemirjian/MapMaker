@@ -76,6 +76,21 @@ Land and sea, and how things spread (`a-drought-before-after.jpg` to `l-floods-i
 
 ## Step 5 (D13006, D13007): `step-5/`
 
+Photographs of the app: each kind through its play and its days (`a-` to `c-`), close up (`d-`), six of a kind (`e-`),
+hundreds (`f-`), all kinds together (`g-`), the map view and the globe (`h-`), each kind as before, as its Symbol and
+as seen from above (`i-`), the panel (`j-`).
+
 | Script | Makes |
 |---|---|
+| `step-5/strip.mjs 4317 '<json>'` | one of a kind in its Realistic look (or its Symbol, or as one was placed before these looks) through its seconds and its days, in the terrain view, the map view or on the globe (what to ask for: the top of the file) |
+| `step-5/many.mjs 4317 '<json>'` | hundreds or thousands of a kind, or of all kinds together, by the brush, far and near, with frame times |
+| `step-5/life.mjs 4317 '<json>'` | a flood, a fire, a drought living its days on the screen after "Play"; a look tried by pointing at its picture |
+| `step-5/panel.mjs 4317 [kinds]` | each kind placed with the tool, its panel, "More" open, a part switched off, a colour changed, each one undo |
+| `step-5/seams.mjs 4317 '<json>'` | a piece of a large poster drawn in one go and in the pieces a poster is drawn in: how far they differ |
+| `step-5/passes.mjs 4317 '<json>'` | the conditions exported by themselves laid over the map without them, beside the full picture; which layer's own pictures hold the looks |
+| `step-5/kept-project.mjs make 4318 <name>`, then `see 4317 <name>` | a project with every kind in every way it could be kept, saved by the build before, opened and photographed in each build (`ONLY=<part of a name>` for some of the pictures); `same.py` compares. The truest test: the scripts below place anew with each build's own command, and an impact placed anew has a dry crater since D13007 |
 | `step-1/kept.mjs`, `step-3/same.mjs`, `step-3/same-kinds.mjs` with `same.py` | run on the build before step 5 and after: kept ones to the pixel (`lib.mjs` opens a window whose map is 1,916 × 1,118) |
+
+`lib.mjs`: `globe(lon, lat, altKm, days, wait)` is the globe's camera; `run(fn, arg)` runs `fn(m, s, arg)` in the app (`m`:
+`window.__mapmaker` with `bench.commands`; `s`: the store). An undo goes by the server: wait for `!s.stepping` before the
+next command.

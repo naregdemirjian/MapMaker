@@ -85,7 +85,7 @@ export function HistoryTime() {
   const evKey = [world.serial, world.tableRevision('event'), world.tableRevision('event_group'), world.tableRevision('event_group_member'), world.tableRevision('branch'), s.branch, filterKey(), s.engine ? 1 : 0].join('|');
   const events = useMemo((): Ev[] => {
     const shown = eventFilterSet();
-    return eventsHere().filter((e) => cmd.eventShown(world, e.id, shown) && Math.abs(e.start_day) < 1e12).map((e) => {
+    return eventsHere().filter((e) => cmd.eventShown(world, e.id, shown)).map((e) => {
       const ys = toApproxYear(fromStore(e.start_day, e.start_ms)), ye = e.end_day === null ? ys : toApproxYear(fromStore(e.end_day, e.end_ms ?? 0)), off = !!e.variant_group && !e.variant_active;
       return { id: e.id, name: off ? `${e.name} (inactive variant)` : e.name, type: e.type_id, off, ys, ye, long: ye > ys };
     });

@@ -3,6 +3,213 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9017. A way out of waiting: "On its own date instead" (23 December 2026)
+
+**Why.** Where a change waits behind a longer one, the box said so and offered nothing. The user: "These should also be
+toggleable just incase".
+
+**What.** In the box at the border and in the change's panel, under the note that says it waits, a tick "On its own date
+instead, without waiting" (off by itself; not shown where nothing waits). Ticked, the change goes by itself as another
+country's does (D9015). It stays ticked whatever arrival is chosen after (`alone` in its record; old work never has it).
+
+**Shared files.** `engine.ts`: `TransitionSpec.alone`, `goesAlone`.
+
+### D9016. A note speaks for the place clicked, or for most of the land (23 December 2026)
+
+**Why.** "Starts from the coast: no shared border" stood under Spain taking France; it was true of Corsica alone.
+
+**What.** Every note knows the parts of the land it is about. The box at a border says what is true of the part clicked
+(Corsica's own box still says it); the change's panel what is true of more than half of the land. What the record and
+the picture both say is said once, in the closer words. In the four stories below no box speaks of a coast now.
+
+**Shared files.** `map-renderer.ts`, `store.ts`: a note's parts, the box's part (a word each).
+
+### D9015. Another country taken on the same day keeps its own date (23 December 2026)
+
+**Why.** The user's own example: two moves at the same time, one takes longer. Told that France takes two months longer,
+Italy, taken on the same day and left on "Automatic", was held for five weeks: since D9010 whatever is taken beside a
+longer move waited for it.
+
+**What.** For new work:
+- A move of the same day on **another country's land** waits only as long as fits in its own time. Else it sets off by
+  itself, from its owner's free border, else a coast, else the border with the land under way, and arrives on its date.
+- As D9010 has it stay: the same country's land (or nobody's), else islands; and a step of a **later** day.
+- Lands count as one where they share a border with the same former owner on both sides (`oneLand`).
+- Rule 8 knows that another country's land, taken by itself, is no island. Six new scenarios.
+
+**Measured** (real countries, Play at a week a second; when the middle of a country is shown taken):
+
+| Story | before | now |
+|---|---|---|
+| `same`: France and Italy on 1 March, France told 2 months longer | neither ever | Italy 9 to 12 March, France 2 to 6 April |
+| `later`: the same, Germany taken on 1 April | neither ever | France 5 April, Germany 28 April |
+
+The yardstick: no mark of the 395 scenarios changes; the six new ones keep rules 1 to 6 and 8. `--old`, `--new`,
+`--new --no-pace` and `--full` pass with nothing kept anew.
+
+**Shared files.** `e2e/harness.ts`: a number added to every test's port (`MAPMAKER_E2E_PORT_ADD`), so that two
+copies can be tested side by side. **Pictures**: `step7b-before-same-day-film.png`, `step7b-after-same-day-*.png`.
+
+### D9014. Play goes on until the last border has arrived; Enter chooses the number shown (23 December 2026)
+
+**Why.** Play stopped on the last event's date. A conquest told to take two months longer and recorded last was never
+seen: it stood at its first day for good (story `last`), or half taken (`five`).
+
+**What.** On maps whose borders move by themselves, and for every change that carries the marker of new work:
+- **The history ends when its last border has arrived**: for Play, for the years the timeline shows, for the speed that
+  fits the story and for a film of the whole. A move that waits behind a longer one arrives after its own date: Play
+  sees that in the picture and goes on, a film works it out.
+- What moves by the seconds finishes at its own pace after the last date. Begun again, Play starts the borders' clock on
+  the very first date, so what changes on that day is seen to move.
+- **A loop** turned at the very moment the last change set off. Now it turns when all has arrived and has stood a second.
+- **Stopped by hand**, a move with long to wait is hurried to its end within six seconds; it jumped. On the globe every
+  move jumped at the stop.
+- Events with no date yet (D689) are left out of the end, the years, films and moves (a kept test).
+- **Enter on the number already shown** chooses it: "Later by", "After", in the box, the panel and the recording bar.
+
+**Measured** (as above): `last`: France never taken, now on 4 to 7 April, all of it when Play stops on 1 May. `five`: Spain
+never taken, now on 9 November; Play stops on 10 November with a last corner on its way, which arrives.
+
+**Shared files.** `Timeline.tsx` (where the player ends), `store.ts` (`historyYears`), `map-renderer.ts` (`lastMoves` tells
+until when). **Pictures**: `step7b-before-last-event-play.png`, `-five-play.png`, and the same with `after`.
+
+### D9013. The leftovers of steps 2 to 5; annexed countries (23 December 2026)
+
+**Why.** Step 7a's list, the cheap ones; two trials each at most. All for new work.
+
+| What was seen | Now |
+|---|---|
+| A landing's front stepped or dented, bulging from a corner (`step2-1`, `step2-2`) | One straight front: each place of the coast comes in as much later as the crossing to it is longer (`FrontSource` 'seeds' with `late`) |
+| A dark stroke at the old border for days where the next step takes over (`step3-3`) | It goes on from the border itself: the cells just beyond it count as as far before their time as those within come after |
+| What is taken back sets off in a staircase (`step2-4`) | From the line where the advance stands, read between the cells (`Held` may be a number) |
+| The last of a run of quick steps crawls up to 1.5 s in a film "on the dates" | It keeps the run's pace: eight steps take 1.1 s where it was 1.9, twelve 3.1 where it was 3.8 |
+| The words above a lit border cover a country's name | They stand at the nearest place round the land that is clear of names (`ui/border-words.ts`) |
+| The hairline of a counter-attack; the slanted front of a waiting step (`step3-4`); lots 295 and 23 | Gone already, by D9004's layers, D9008 and D9010's line |
+| **Found on the way**: a country annexed whole ("+ Annexation") did not light up under the pointer, had no new way's tick, was left out by "switch over" and by the length of an event's film | A change of land like a drawn one, in all four (`givesLand` in `border-switches.ts`; a step in the interface test) |
+
+**Measured.** Rule 2 (starts at the border) broken in 1 scenario (2 before this step), islands in none; rule 7 (a click hits
+what is seen) in 193 (192: lot 132), for step 7b. `--new` differs in 89 of 318 pinned scenarios, every one a landing: with
+that mend alone taken out it passes everywhere. Their marks are kept anew by name; the other 229 as they were.
+
+**Tried and not kept.** The first trial for the landing measured the crossing on the globe: of two places straight across
+the sea the one nearer to the pole is nearer, so the front came in slanting, and rule 2 broke in 7. Now it is measured as
+the map shows it. The first for the takeover only let the next step wait for the front's own line: no change to be seen.
+
+**Left, and why.**
+- Where two fronts meet, the last strip between them goes at once (rule 1: lots 117, 118, 138, 172, 177, 294, and land
+  given to nobody, twice): one cell of the grid, about 5 pixels at the user's size.
+- Lot 135: a fade goes on under the front that takes its land back, until that front is there. As it should be.
+- Lot 127, new in rule 2: a step behind land that fades in takes over 0.7 degrees off its owner's land. Before, it set off
+  alone in the middle of foreign land, which no rule counted. With "arrives before the next" off, lots 64, 94 and 96 start
+  0.4 to 2 degrees off, as they did.
+- Generated border shifts are offered for land drawn or filled, not for a country annexed whole.
+
+**Shared files.** `map-renderer.ts`: the condition for the last step's pace. New: `ui/border-words.ts`,
+`test/border-words.test.ts`. **Pictures**: `step7-4-leftovers.png`.
+
+### D9012. Generated border shifts move as one flowing front (23 December 2026)
+
+**Why.** Step 7a's list: the shifts generated for a change (D195) as one front; see first whether the run at one pace
+(D9006) does it. It did not: in a film of twelve monthly steps the front came nearly to rest at every one and surged
+between.
+
+**What.** Only for the steps generated for a change and the change they lead up to (`engine.oneOfShifts`), only in new
+films and in Play; standing on a date shows what it did.
+- **A run goes on over land the very same change gives back.** Every generated step gives the other side a little back,
+  and `nextStep` took any land lost at that moment for the end of the run.
+- **Each step goes from its border to the next one's in the whole of its time**, at every place of the line
+  (`FrontSource` 'seeds' with `until`: the way from the one border as a share of the way between the two; no place falls
+  before the land beside it that is nearer, so no land beyond a narrow neck falls first). A front of one speed crossed
+  the thin places of a step at once and stood there until the next.
+
+**Measured** (Poland taken by Germany in twelve monthly steps made with the real window, "+ Whole history", 12 seconds;
+land taken from one eighth of a second to the next while the front is on its way, in points of the picture):
+
+| | least | most | nearly at rest |
+|---|---|---|---|
+| before | 19 | 2,269 | at every step |
+| now | 498 | 1,533, mostly 600 to 1,100 | never |
+
+**Not done.** The same would even out a run of steps drawn by hand whose land is wide here and narrow there; it would
+change the look of D9006's runs, so it is only named here.
+
+**Shared files.** `engine.ts`: `oneOfShifts`. **Pictures**: `step7-3-generated-shifts.png`.
+
+### D9011. A country's name stands on the land it still has, or has by now (23 December 2026)
+
+**Why.** Step 7a's list. While borders moved, a name glided in a straight line from its place before to its place after:
+over the sea, over land already taken, ahead of its own front (`step7-0-before-names.png`).
+
+**What.** For new work; names put by hand and older work as before. At rest names stand exactly where they stood.
+- **Its way** goes through the places at rest after each change still being shown, each counted by **how much of its land
+  has fallen** (not by the clock: behind a longer move, or through land wide at one end, the two are far apart). So
+  nothing jumps where a move sets off or arrives, however many overlap.
+- **It keeps to its land as shown**: at the nearest place to that way with room for it, pushed on before a front that
+  takes its land, held back behind one that wins it land, as large as fits there. With nothing left it is gone.
+- **Where it would cross land or sea that is not its country's** it fades out in the one place and in at the other.
+- The same picture played, scrubbed and in a film; plain map, terrain view, posters. Worked out on a coarse grid of the
+  land, for at most thirteen moments from one setting off or arrival to the next, only where land moves near the name.
+
+**Measured** over the 395 scenarios of the yardstick, 28,835 pictures:
+
+| | before | now |
+|---|---|---|
+| Scenarios in which a name's middle stands off its country's land | 108 | 0 |
+| ... a loser's name is left on land it has lost | 89 | 0 |
+| ... a name jumps | 119 | 0 |
+| Of all names' area, off their land | 5.6 % | 0.1 % |
+
+**What it costs**, milliseconds a picture in Play, the first time and again (test browser, no graphics card; wavers by
+some 5): 16 real countries 28 and 23 before, now 29 and 25, the names 1.4 and 0.6 of it (0.2 before). The Mongol example at
+ten years a second, 73 moves at once: 90 and 72 before, now 110 and 72 to 78, the names 9 and 4: for step 7b.
+
+**Tried and not kept.** Fewer cells (1,000 or 1,400 instead of 2,000: hardly quicker; in Play half are used); whole
+blocks of cells asked for at once where no border comes near (slower: the outlines are looked through each time).
+
+**Limits.** With "arrives before the next" off: in lots 97, 266 and 288 a name stands half-way through a fade on land half
+its own; where a change without a move gives land at once the name goes at once (lots 34, 219), as at rest.
+
+**Shared files.** `map-renderer.ts`: `layerLabels` asks the new `front-names.ts` for names on the move, `namesNow`,
+`staysMoving`, `insideArcs`; both clocks tell a move's length; the fronts worked out for moves that go together are kept,
+the longest unused going first (all were thrown away at 400; 408 of them, 8 MB, in the Mongol example). `label-place.ts`:
+`planeOf`, the plane names are placed in.
+New: `front-names.ts`, `test/border-names.test.ts`. **Pictures**: `step7-2-names.png`.
+
+### D9010. The next step holds the line behind a longer move (23 December 2026)
+
+**Why.** The user's "hard part": a longer move must not be "overruled by a transition that actually comes sooner than when
+that initial transition was to be completed". Since D9004 the timing held, but day by day it looked wrong: the next step ran
+round the longer one in hooks and left it as shrinking islands and specks (`step7-0-before-*.png`). Its front started from
+the free part of the border alone and spread round the rest.
+
+**What.** One front, from all of the border at once. Behind the longer move each place waits until that move has arrived
+there; the longer one keeps its length and its look; far from it the next step keeps its own date. The parent session's
+idea (`hold-the-line.py`), with these answers to what it left open:
+- **Length and easing.** A place that waits has the move's own easing over again from when its wait ends, stretched
+  (`fallsAt`); it never falls earlier for a longer wait or a longer way, so no land falls before the land behind it. The
+  free part's times are the move's own, whatever the whole takes. The line slopes from the free to the held part as gently
+  as the longer one leaves it: felt no further than twice the move's depth, nor than the held stretch is long.
+- **Several longer moves**, each with its own end: every place waits for the one before it. **A chain**: a step that waits
+  is itself a longer move to the one after it. **Water**: over a gap as before.
+- **A longer move of the same day** (lengths by themselves too, and expansions) is waited for alike. Which of a day's moves
+  goes first is told by how near they lie to land already held, not by which was recorded first.
+- **Beside** a longer move is not behind it: whether its front comes at the border or runs along it decides (`comesAt`).
+- The box and the panel say it: "Waits behind West's change of 1 March …, so this one arrives later."
+
+**Measured** by a new rule 8 of the yardstick, *one line, no islands*, over 395 scenarios (ten new ones: these cases): broken
+in 11 of 267 judged before, now in none; with "arrives before the next" off 19, now none. No other rule worse by it; `--old`
+and `--new` unchanged by it. One line on every day looked at in the three cases of `long-move.e2e.ts` at 1,916 x 1,118, with
+crooked borders and real countries, plain map and terrain view; the second on the globe, standing on dates.
+
+**Seen besides.** A film of one event whose change takes four months is 1.5 s longer (9.5 s): the step waiting behind it now
+goes at its own pace (2.2 s), where it rushed through in 0.9. That one mark of the film measure is kept anew.
+
+**Tried and not kept.** A slope as steep as the longest wait allows: what is held then catches up as a wall.
+
+**Files.** `front-field.ts` (kind 'line'), `front-moves.ts` (`holding`, `ranksOf`, `partsOf`), `test/border-line.test.ts`.
+Shared: `map-renderer.ts` (the moves that wait long, asked for once a picture). **Pictures**: `step7-1-two.gif` (moving,
+before beside now), `step7-1-before-now.png`; the twelve days of each case `step7-1-two.png`, `-bands.png`, `-real.png`.
+
 ### D9009. Every part of border moves has a switch; an older map switched over as a whole (22 December 2026)
 
 **Why.** The plan's step 6 (D9000, sections 7 and 10). The user, of the timing and of a length kept to its end: "These

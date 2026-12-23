@@ -58,16 +58,16 @@ function PeriodHere() {
 
 /** The date viewed, with the steps to the changes before and after it, and comparing two dates: in the timeline's head (D201). */
 export function DateBar() {
-  const s = useStore();
+  const s = useStore(), events = s.atEvents();
   return (
     <div className="datebar">
           {/* (D539, history-25) |◀ and ▶|: steps to a change, not Play. */}
-          <button className="step-change icon-only" onClick={() => stepChange(-1)} title={s.pageNow() === 'timeline' ? 'To the event before' : 'Previous change (,)'} data-testid="step-change-back"><Icon name="to-start" /></button>
+          <button className="step-change icon-only" onClick={() => stepChange(-1)} title={events ? 'To the event before' : 'Previous change (,)'} data-testid="step-change-back"><Icon name="to-start" /></button>
           <CurrentDate />
-          <button className="step-change icon-only" onClick={() => stepChange(1)} title={s.pageNow() === 'timeline' ? 'To the next event' : 'Next change (.)'} data-testid="step-change-on"><Icon name="to-end" /></button>
+          <button className="step-change icon-only" onClick={() => stepChange(1)} title={events ? 'To the next event' : 'Next change (.)'} data-testid="step-change-on"><Icon name="to-end" /></button>
           <PeriodHere />
-          {/* (D520, timeline-37) Not on the Timeline page: there it split the small map in two, its bar squeezed inside. */}
-          {(s.pageNow() !== 'timeline' || s.compare.on) && <button className={s.compare.on ? 'on' : ''} onClick={() => command('compare').run(s)}
+          {/* (D520, timeline-37) Not on the Timeline page, nor beside a chart: there it split the small map in two, its bar squeezed inside. */}
+          {(!events || s.compare.on) && <button className={s.compare.on ? 'on' : ''} onClick={() => command('compare').run(s)}
             title="Compare two dates, one each side of a line you drag" data-testid="compare-toggle">Compare</button>}
 
         </div>

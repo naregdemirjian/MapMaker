@@ -7,7 +7,7 @@ import * as cmd from '../src/domain/commands.ts';
 import { chapterFacts, UNSORTED } from '../src/domain/chapters.ts';
 import { sayYears } from '../src/domain/plan-time.ts';
 import { changePeriodRow, keepPeriod, newPeriodRow, periodRows, periods, PLAIN_PERIOD, rowName } from '../src/domain/periods.ts';
-import { gregorian, type Instant } from '../src/core-time/index.ts';
+import { gregorian, NO_DATE, type Instant } from '../src/core-time/index.ts';
 import { lineIn, storyRows, type StoryAsk, type StoryRow } from '../src/ui/story-rows.ts';
 import { isBaseEvent, type EventRow } from '../src/world-model/schema.ts';
 
@@ -85,10 +85,12 @@ test('the user\'s periods under the rest, in their rows where there are several;
   assert.deepEqual(at({ finds: (n) => /siege/i.test(n) }, false), ['[Periods]', '= The siege years'], 'what is looked for is seen though they are folded');
   assert.deepEqual(at({ wants: (id) => id === e.fair }), []);
   const row = newPeriodRow(w, 'Reigns').result;
-  assert.deepEqual(at(), ['[Periods]', '<Periods>', '  = The long war', '  = The siege years', '<Reigns>'], 'an empty row is there to be filled');
+  assert.deepEqual(at(), ['[Periods]', '= The long war', '= The siege years', '<Reigns>'], 'an empty row is there to be filled');
   make('The old queen', 1220, 1250, row); changePeriodRow(w, row, { hidden: true });
   assert.deepEqual(at().slice(-2), ['<Reigns>', '  = The old queen (hidden)']);
-  assert.deepEqual(at({ by: 'date' }).filter((r) => !/\d/.test(r)).slice(0, 2), ['[Periods]', '<Periods>'], 'by date too');
+  assert.deepEqual(at({ by: 'date' }).filter((r) => !/\d/.test(r)).slice(0, 2), ['[Periods]', '= The long war'], 'by date too');
+  changePeriodRow(w, '', { name: 'Ages' });
+  assert.deepEqual(at().slice(0, 3), ['[Periods]', '<Ages>', '  = The long war'], 'the first row, given a name');
 });
 
 test('how many events a chapter holds and its years, those inside it counted; the unsorted ones', () => {
@@ -101,4 +103,16 @@ test('the years said short: one era once; long ago in words', () => {
   assert.equal(sayYears(day(-499), day(-199)), '500–200 BCE');
   assert.equal(sayYears(day(-49), day(14)), '50 BCE to 14');
   assert.match(sayYears(day(-65_999_999), day(1)), / to 1$/);
+});
+
+test('events with no date yet: after the others of their chapter, by date under a heading of their own at the end; the date line passes them by; counted (D689)', () => {
+  const { w, east } = story();
+  cmd.createEvent(w, { name: 'The bridge falls', start: NO_DATE, groups: [east] });
+  const events = w.all('event').filter((x) => !isBaseEvent(x.id)).sort((a, b) => a.start_day - b.start_day), ask = (more: Partial<StoryAsk> = {}): StoryAsk => ({ events, by: 'chapter', open: () => true, finds: null, wants: null, shows: () => true, headOf: (x: EventRow) => gregorian.format({ day: x.start_day, ms: 0 } as Instant, 'year'), ...more });
+  const r = storyRows(w, ask()), run = r.runs.find((x) => (r.rows[x.at[0]] as { chapter?: string }).chapter === east)!;
+  assert.deepEqual(said(r.rows).slice(0, 5), ['- The wars 4', '  - The east 3', '    The march east', '    The fall of the east', '    The bridge falls']);
+  assert.equal(lineIn(run, r.rows, day(1290)), null, 'after its last date, not before the one with none');
+  assert.deepEqual(said(storyRows(w, ask({ by: 'date' })).rows).slice(-2), ['[no date yet]', 'The bridge falls']);
+  const f = chapterFacts(w, events).get(east)!;
+  assert.deepEqual([f.count, f.waits], [3, 1]);
 });

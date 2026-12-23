@@ -5,7 +5,7 @@
 import type { World } from '../world-model/world.ts';
 import { isBaseEvent, type EventRow } from '../world-model/schema.ts';
 import { run, type CommandResult } from './commands.ts';
-import { chapterNode, chaptersOfEvent } from './chapters.ts';
+import { chapterNode, chaptersOfEvent, homeChapter, UNSORTED } from './chapters.ts';
 import { eventFacts } from './event-table.ts';
 
 export type Status = 'draft' | 'check' | 'done' | 'none';
@@ -95,6 +95,7 @@ export function chapterProgress(w: World, events: readonly { id: string }[], sig
     if (isBaseEvent(e.id)) continue;
     const st = said.get(`event:${e.id}`), undrawn = !drawn(e.id), into = new Set<string>();
     for (const g of chaptersOfEvent(w, e.id)) for (let n = chapterNode(w, g); n && !into.has(n.id); n = n.parent ? chapterNode(w, n.parent) : undefined) into.add(n.id);
+    if (homeChapter(w, e.id) === null) into.add(UNSORTED);
     for (const g of into) {
       let p = of.get(g);
       if (!p) of.set(g, (p = { events: 0, toDraw: 0, draft: 0, check: 0, done: 0 }));

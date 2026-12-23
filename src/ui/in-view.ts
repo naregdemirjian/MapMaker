@@ -28,10 +28,10 @@ export interface InView {
   parcel(face: number): boolean;
 }
 
-/** Whether the map viewed is one that is looked at in parts (not the stars, nor the small map of the Timeline). */
+/** Whether the map viewed is one that is looked at in parts (not the stars, nor the small map beside the events). */
 export function canBeInView(): boolean {
   const s = store, space = s.world?.get('map_space', s.spaceId);
-  return !!space && !!s.engine && space.kind !== 'space' && !isStarMap(space) && s.pageNow() !== 'timeline';
+  return !!space && !!s.engine && space.kind !== 'space' && !isStarMap(space) && !s.atEvents();
 }
 function pictureNow(): Picture | null {
   if (!canBeInView()) return null;

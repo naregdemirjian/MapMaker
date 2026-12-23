@@ -5,6 +5,7 @@
 // fade by themselves, the crater stays. The sizes are rough rules for a map, not physics.
 import type { FieldSource, FieldType } from './fields.ts';
 import { appearanceChecked, KIND_LOOKS, type Appearance, type ExtraId, type LookExtras, type LookStyle } from './disaster-looks.ts';
+import { EXTRA_CONDITIONS, extrasPlan, realPlan } from './disaster-real.ts';
 
 export type DisasterId = 'nuclear' | 'earthquake' | 'volcano' | 'flood' | 'wildfire' | 'meteor' | 'drought' | 'accident' | 'bombardment';
 
@@ -406,8 +407,10 @@ const fmt = (v: number) => (v >= 1000 && v % 1000 === 0 ? `${v / 1000} Mt` : `${
  */
 export function planDisaster(id: DisasterId, size: number, windDeg = 90, look?: DisasterLook): DisasterPlan {
   if (look?.flat) return planFlat(id, size, windDeg, look);
-  // (D13004) Another kind with a look named: its Symbol.
-  if (id !== 'nuclear' && look?.appearance) return asSymbol(id, planned(id, size, windDeg, look), look);
+  // (D13004) Another kind with a look named: its Symbol, or (D13007) as it looks from above: that is made of conditions
+  // some kinds have only in their stages (a fire's burnt land, an eruption's ash on the ground), whether told so or not
+  // (a brushed set, one placed before D366).
+  if (id !== 'nuclear' && look?.appearance) return look.appearance === 'realistic' ? realPlan(id, planned(id, size, windDeg, id === 'volcano' || id === 'wildfire' || id === 'flood' ? { ...look, stages: true } : look), look) : asSymbol(id, planned(id, size, windDeg, look), look);
   return planned(id, size, windDeg, look);
 }
 
@@ -425,7 +428,8 @@ function asSymbol(id: DisasterId, plan: DisasterPlan, look: DisasterLook): Disas
       if (i === area) { const { hidden: _h, ...src } = p.source; return { ...p, source: { ...src, outline: colour, ground: 'land' as const } }; }
       // (D13006) A wildfire: where it burns now, as a soft bright band inside its outline.
       if (area >= 0 && id === 'wildfire' && p.type === 'fire') { const { hidden: _h, ...src } = p.source; return { ...p, source: { ...src, ...FRONT(src.grow ?? 1), outline: colour, dress: 'front' as const, ground: 'land' as const } }; }
-      return p.type === 'wave' || p.type === 'airborne' ? p : { ...p, source: { ...p.source, hidden: true as const } };
+      // (D13007: what is shown with it only when chosen, thin smoke or fallout, likewise.)
+      return p.type === 'wave' || p.type === 'airborne' || EXTRA_CONDITIONS.includes(p.name) ? p : { ...p, source: { ...p.source, hidden: true as const } };
     }),
   };
 }
@@ -439,32 +443,39 @@ export function areaPart(plan: DisasterPlan): number {
 
 /**
  * (D13005) A plan's numbers for the new ways, kind by kind (what was placed before keeps the plan before): a drought
- * comes on in patches all over its area that join, not from its middle; a wildfire is a thin bright front with embers
- * behind it, not a broad burning band.
+ * is one area that spreads from its middle over two years, softly, its edge ragged, and leaves from its edge (D13007; in
+ * patches all over its area before: those placed so keep them); a wildfire is a thin bright front with embers behind it,
+ * not a broad burning band.
  */
 function inWays(id: DisasterId, plan: DisasterPlan, look?: DisasterLook): DisasterPlan {
   if (look?.ways !== 4 || look.flat) return plan;
   return {
     ...plan, sources: plan.sources.map((p) => {
-      if (id === 'drought' && p.type === 'drought') return { ...p, source: { ...p.source, patches: 0.85, rise: 90 } };
+      if (id === 'drought' && p.type === 'drought') return { ...p, source: { ...p.source, patches: 0.06, rise: 200, grow: 600, noise: 0.34 } };
       // (A fire's front: a place burns a day or so, its embers longer; the burnt land shows as the fire there dies.)
-      if (id === 'wildfire' && p.type === 'fire') return { ...p, source: { ...p.source, rise: 0.08, hold: 0.15, decay: 0.4 } };
-      if (id === 'wildfire' && p.type === 'damage') return { ...p, source: { ...p.source, rise: 3 } };
+      if (id === 'wildfire' && p.type === 'fire') return { ...p, source: { ...p.source, rise: 0.08, hold: 0.15, decay: 0.4, lot: 2 } };
+      if (id === 'wildfire' && p.type === 'damage') return { ...p, source: { ...p.source, rise: 3, lot: 2 } };
       return p;
     }),
   };
 }
 
 function planned(id: DisasterId, size: number, windDeg: number, look?: DisasterLook): DisasterPlan {
+  // (D13007) What another kind's look shows only when chosen: conditions of its own, after the others.
+  const more = (plan: DisasterPlan): DisasterPlan => {
+    if (id === 'nuclear' || !look?.appearance || !look.extras) return plan;
+    const r = DISASTERS.find((d) => d.id === id)!.size, extra = extrasPlan(id, Math.max(r.min, Math.min(r.max, Number.isFinite(size) ? size : r.value)), windDeg, look);
+    return extra.length ? { ...plan, sources: [...plan.sources, ...extra] } : plan;
+  };
   if (look?.stages && (id === 'earthquake' || id === 'meteor' || id === 'volcano' || id === 'wildfire' || id === 'flood')) {
     const t = DISASTERS.find((d) => d.id === id)!;
-    return withLook(inWays(id, planStages(id, Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg), look), look);
+    return withLook(more(inWays(id, planStages(id, Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg), look)), look);
   }
   if (id === 'nuclear' && look?.burst) {
     const t = DISASTERS.find((d) => d.id === id)!;
     return withLook(planNuclear(Math.max(t.size.min, Math.min(t.size.max, Number.isFinite(size) ? size : t.size.value)), windDeg, look), look);
   }
-  const plan = inWays(id, planOf(id, size, windDeg), look);
+  const plan = more(inWays(id, planOf(id, size, windDeg), look));
   // (D13002) Many strikes at once, placed with a look named: one thing, drawn by the map itself from its recipe
   // (`render-engine/disaster-draw.ts`), its smoke and fallout too when chosen. Its three conditions of before are kept,
   // not shown, as a single strike's are.

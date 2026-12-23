@@ -7,6 +7,7 @@ import { nameWidth } from '../label-width.ts';
 import { chooseUnit, RULER_GROUND, ticks } from '../time/axis.ts';
 import { GROUND, MUTED, paintPlate, RECORDED, WORDS } from '../time/paint.ts';
 import { uiFont } from '../ui-font.ts';
+import { TO_NAME } from './list.ts';
 import { beginsAt, CARDS, cardY, countSays, fits, laneY, xOf, type CardSize, type Row, type Rows, type Scale } from './rows.ts';
 import { ALSO, ALSO_MOST, STAR, type Chapter, type Item } from './story.ts';
 
@@ -33,6 +34,10 @@ export interface RowsView {
   also: (ch: Chapter, x: Item) => string[];
   /** The chapter chosen. */
   chapter: string | null;
+  /** (D688) The List: a row for each event, whose words stand beside; and the heading that stays at the top, and how high there. */
+  list?: boolean; top?: { row: Row; y: number } | null;
+  /** (D689) Lines lit as those of events chosen are: of those with no date yet. */
+  lit?: ReadonlySet<string>;
   /** Where other timelines split off. */
   splits: ReadonlyArray<{ y: number; name: string; colour: string }>;
   /** The dates of the events chosen (D503): a faint band down every row. */
@@ -58,14 +63,21 @@ function star(ctx: CanvasRenderingContext2D, cx: number, cy: number, r = 5.5): v
 export function paintGround(ctx: CanvasRenderingContext2D, v: RowsView, /** As high as the room, which the rows may not fill. */ h = v.h): void {
   const { w, start, end } = v, k = w / (end - start), x = (y: number) => (y - start) * k;
   ctx.fillStyle = GROUND; ctx.fillRect(0, 0, w, h);
-  const rows = inSight(v);
-  for (const r of rows) if (r.id === v.chapter) { ctx.fillStyle = 'rgba(76,138,220,0.10)'; ctx.fillRect(0, r.y - v.scroll, w, r.h); }
+  const rows = inSight(v), top = v.top ? v.top.y + v.top.row.h : 0;
+  /** (The List's lines go under the heading that stays.) */
+  const below = (draw: () => void) => { if (!top) { draw(); return; } ctx.save(); ctx.beginPath(); ctx.rect(0, top, w, h); ctx.clip(); draw(); ctx.restore(); };
+  const tint = (r: Row, y: number) => {
+    const x = v.list && r.look === 'one' ? v.chapters.get(r.id)?.events[0] : undefined;
+    if (r.id === v.chapter || v.lit?.has(r.id) || (x && v.look(x).chosen)) { ctx.fillStyle = v.list ? 'rgba(76,138,220,0.24)' : 'rgba(76,138,220,0.10)'; ctx.fillRect(0, y, w, r.h); } else if (v.list && r.look === 'shut') { ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(0, y, w, r.h); }
+  };
+  below(() => { for (const r of rows) tint(r, r.y - v.scroll); });
+  if (v.top) tint(v.top.row, v.top.y);
   const u = chooseUnit(1 / k);
   for (const t of ticks(start, end, u, calendarNow())) { ctx.fillStyle = `rgba(255,255,255,${major(u, t) ? 0.07 : 0.035})`; ctx.fillRect(Math.round(x(t.t)), 0, 1, h); }
   ctx.fillStyle = 'rgba(255,255,255,0.05)';
   for (const b of v.bands) { const a = Math.max(-2, x(b.a)), z = Math.min(w + 2, x(b.b)); if (z > -2 && a < w + 2) ctx.fillRect(Math.round(a), 0, Math.max(1, Math.round(z - a)), h); }
-  ctx.fillStyle = LINES;
-  for (const r of rows) ctx.fillRect(0, Math.round(r.y + r.h - v.scroll) - 1, w, 1);
+  below(() => { ctx.fillStyle = LINES; for (const r of rows) ctx.fillRect(0, Math.round(r.y + r.h - v.scroll) - 1, w, 1); });
+  if (v.top) { ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(0, Math.round(top) - 1, w, 1); }
   for (const s of v.splits) {
     const sx = x(s.y);
     if (sx < -OUT || sx > w) continue;
@@ -109,7 +121,19 @@ function mark(ctx: CanvasRenderingContext2D, x0: number, x1: number, y: number, 
   ctx.beginPath(); ctx.arc(x0, y, look.drawn ? r : r - 0.5, 0, Math.PI * 2);
   if (look.drawn) { ctx.fillStyle = colour; ctx.fill(); ctx.strokeStyle = GROUND; ctx.lineWidth = 1.5; ctx.stroke(); } else { ctx.fillStyle = GROUND; ctx.fill(); ctx.strokeStyle = colour; ctx.lineWidth = 1.6; ctx.stroke(); }
   if (look.recorded || look.chosen) { ctx.beginPath(); ctx.arc(x0, y, r + 4, 0, Math.PI * 2); ctx.strokeStyle = look.recorded ? RECORDED : '#ffffff'; ctx.lineWidth = look.recorded ? 2 : 1.6; ctx.stroke(); }
-  if (look.problem) { ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(x0 + 5, y - 5, 4, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = GROUND; ctx.fillRect(x0 + 4.25, y - 8, 1.5, 3.5); ctx.fillRect(x0 + 4.25, y - 3.5, 1.5, 1.5); }
+  if (look.problem) problem(ctx, x0, y);
+}
+function problem(ctx: CanvasRenderingContext2D, x0: number, y: number): void { ctx.fillStyle = '#ffb347'; ctx.beginPath(); ctx.arc(x0 + 5, y - 5, 4, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = GROUND; ctx.fillRect(x0 + 4.25, y - 8, 1.5, 3.5); ctx.fillRect(x0 + 4.25, y - 3.5, 1.5, 1.5); }
+
+/** An event on its own line of the List: its bar, filled once something is drawn in it. At once, or too short to be seen as a bar: its mark. */
+const BAR_FROM = 8, barBox = (ctx: CanvasRenderingContext2D, x0: number, x1: number, y: number, r: number, w: number): void => { const a = Math.max(x0, -OUT), b = Math.min(x1, w + OUT); ctx.beginPath(); ctx.roundRect(a, y - r, Math.max(0, b - a), 2 * r, r); };
+function bar(ctx: CanvasRenderingContext2D, x0: number, x1: number, y: number, colour: string, look: ItemLook, key: boolean, w: number): void {
+  if (x1 - x0 < BAR_FROM) { mark(ctx, x0, x0, y, colour, look, key, w); return; }
+  if (x1 < -OUT || x0 > w + OUT) return;
+  const r = key ? 5 : 4;
+  if (look.drawn) { barBox(ctx, x0, x1, y, r, w); ctx.fillStyle = colour; ctx.fill(); } else { barBox(ctx, x0 + 0.8, x1 - 0.8, y, r - 0.8, w); ctx.fillStyle = GROUND; ctx.fill(); ctx.strokeStyle = colour; ctx.lineWidth = 1.6; ctx.stroke(); }
+  if (look.recorded || look.chosen) { barBox(ctx, x0 - 3, x1 + 3, y, r + 3, w); ctx.strokeStyle = look.recorded ? RECORDED : '#ffffff'; ctx.lineWidth = look.recorded ? 2 : 1.6; ctx.stroke(); }
+  if (look.problem) problem(ctx, Math.max(x0, 0), y);
 }
 
 /** A name in a lane: its small mark at `x`, and its words after it, or before it. */
@@ -132,17 +156,29 @@ function name(ctx: CanvasRenderingContext2D, x: Item, at: number, y: number, lef
   }
 }
 
+/** The name beside an event's bar in the List, where its line has it already: small and quiet. */
+function besideBar(ctx: CanvasRenderingContext2D, x: Item, at: number, y: number, chosen: boolean): void {
+  ctx.font = uiFont(12, 400);
+  ctx.fillStyle = chosen ? WORDS : MUTED;
+  ctx.fillText(x.name, Math.round(at), y + 0.5);
+}
+
 /** Every chapter's line, its events' marks, names and counts. */
 export function paintRows(ctx: CanvasRenderingContext2D, v: RowsView): void {
-  const { w, scale, shift } = v, at = (y: number) => xOf(scale, y) - shift;
-  ctx.clearRect(0, 0, w, v.h);
+  ctx.clearRect(0, 0, v.w, v.h);
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-  for (const r of inSight(v)) {
-    const ch = v.chapters.get(r.id), y0 = r.y - v.scroll, y = y0 + r.line;
+  if (v.top) { ctx.save(); ctx.beginPath(); ctx.rect(0, v.top.y + v.top.row.h, v.w, v.h); ctx.clip(); }
+  paintEach(ctx, v, inSight(v), v.scroll);
+  if (v.top) { ctx.restore(); paintEach(ctx, v, [v.top.row], v.top.row.y - v.top.y); }
+}
+function paintEach(ctx: CanvasRenderingContext2D, v: RowsView, rows: readonly Row[], scroll: number): void {
+  const { w, scale, shift } = v, at = (y: number) => xOf(scale, y) - shift;
+  for (const r of rows) {
+    const ch = v.chapters.get(r.id), y0 = r.y - scroll, y = y0 + r.line;
     if (!ch || !ch.total) continue;
     // ---- its life, from its first event to its last
     const a = Math.max(at(ch.from), -OUT), b = Math.min(at(ch.to), w + OUT);
-    if (b > -OUT && a < w + OUT && r.look !== 'empty') { ctx.globalAlpha = 0.4; ctx.strokeStyle = ch.colour; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a, y); ctx.lineTo(Math.max(b, a), y); ctx.stroke(); ctx.globalAlpha = 1; }
+    if (b > -OUT && a < w + OUT && r.look !== 'empty' && !(v.list && r.look === 'one')) { ctx.globalAlpha = 0.4; ctx.strokeStyle = ch.colour; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a, y); ctx.lineTo(Math.max(b, a), y); ctx.stroke(); ctx.globalAlpha = 1; }
     if (r.look === 'away' || r.look === 'empty') continue;
     const looks = new Map<string, ItemLook>(), look = (x: Item) => { let l = looks.get(x.id); if (!l) looks.set(x.id, (l = v.look(x))); return l; };
     const small = r.look === 'tight' || r.look === 'one', top = (lane: number) => y0 + laneY(r, lane), draw = (id: string, sx: number, sy: number, left: boolean, from: 'mark' | 'line' | 'edge') => {
@@ -164,9 +200,14 @@ export function paintRows(ctx: CanvasRenderingContext2D, v: RowsView): void {
     }
     // ---- the marks, those of the events that last under the others
     const seen = ch.events.filter((x) => !(x.ye < v.start - 1e-9 && at(x.ye) < -OUT) && at(x.ys) < w + OUT), lasting = seen.filter((x) => x.ye > x.ys), moments = seen.filter((x) => x.ye <= x.ys);
-    for (const x of [...lasting, ...moments]) { const l = look(x); if (l.held) continue; ctx.globalAlpha = l.faded ? 0.25 : 1; mark(ctx, at(x.ys), at(x.ye), y, v.colour(ch, x), l, !!x.key, w); }
+    for (const x of [...lasting, ...moments]) { const l = look(x); if (l.held) continue; ctx.globalAlpha = l.faded ? 0.25 : 1; (v.list && r.look === 'one' ? bar : mark)(ctx, at(x.ys), at(x.ye), y, v.colour(ch, x), l, !!x.key, w); }
     ctx.globalAlpha = 1;
     // ---- the names, and how many have none
+    if (v.list) {
+      for (const n of r.names?.names ?? []) { const x = v.items.get(n.id), l = x && look(x); if (!x || l!.held || n.b - shift <= 0 || n.a - shift >= w) continue; ctx.globalAlpha = l!.faded ? 0.25 : 1; besideBar(ctx, x, (n.left ? n.a : n.x + TO_NAME) - shift, y, !!l!.chosen); }
+      ctx.globalAlpha = 1;
+      continue;
+    }
     if (r.look === 'one') { for (const n of r.names?.names ?? []) if (n.b - shift > 0 && n.a - shift < w) draw(n.id, n.x - shift, y, false, 'line'); continue; }
     const there = (id: string, lane: number) => !r.gone?.has(id) && fits(r, laneY(r, lane), 8);
     for (const n of r.names?.names ?? []) { const by = beginsAt(r, n) - n.a; if (n.b + by - shift > 0 && n.a - shift < w && there(n.id, n.lane)) draw(n.id, n.x + by - shift, top(n.lane), n.left, by > 3 ? 'edge' : 'mark'); }
@@ -187,7 +228,7 @@ export function paintRows(ctx: CanvasRenderingContext2D, v: RowsView): void {
 export interface Held {
   /** The events moved, where they would be (years). */
   events?: ReadonlyMap<string, { ys: number; ye: number }>;
-  /** The date said, and where (years). */
+  /** Where (years), and the date said there (none: it is said by the hand). */
   at?: number; says?: string;
   /** The chapter they would come into. */
   into?: string | null;
@@ -200,10 +241,15 @@ export function paintHeld(ctx: CanvasRenderingContext2D, v: RowsView, held: Held
   const rows = inSight(v);
   if (hover && !held) {
     const x = v.items.get(hover.id), r = rows.find((q) => q.id === hover.ch);
-    if (x && r && r.look !== 'away') { const hx = at(x.ys), y = r.y - v.scroll + r.line; if (hx > -OUT && hx < w + OUT) { ctx.beginPath(); ctx.arc(hx, y, (x.key ? MARK_KEY : MARK) + 4, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.2; ctx.stroke(); } }
+    // (In the List: its line lit as its words are, and its bar.)
+    const under = v.top ? v.top.y + v.top.row.h : 0;
+    if (r && v.list) { const y = Math.max(under, r.y - v.scroll); ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(0, y, w, Math.max(0, r.y - v.scroll + r.h - y)); }
+    if (x && r && v.list && r.look === 'one' && at(x.ye) - at(x.ys) >= BAR_FROM) { const y = r.y - v.scroll + r.line; if (y - 8 > under && at(x.ye) > -OUT && at(x.ys) < w + OUT) { barBox(ctx, at(x.ys) - 3, at(x.ye) + 3, y, 7, w); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.2; ctx.stroke(); } }
+    else if (x && r && r.look !== 'away') { const hx = at(x.ys), y = r.y - v.scroll + r.line; if (hx > -OUT && hx < w + OUT && y - 8 > under) { ctx.beginPath(); ctx.arc(hx, y, (x.key ? MARK_KEY : MARK) + 4, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.2; ctx.stroke(); } }
   }
   if (!held) return;
-  if (held.into) { const r = rows.find((q) => q.id === held.into); if (r) { ctx.fillStyle = 'rgba(76,138,220,0.18)'; ctx.fillRect(0, r.y - v.scroll, w, r.h); } }
+  // (In the List: the chapter's heading and every line of it.)
+  if (held.into) { ctx.fillStyle = 'rgba(76,138,220,0.18)'; for (const r of rows) if (v.chapters.get(r.id)?.id === held.into) ctx.fillRect(0, r.y - v.scroll, w, r.h); }
   if (held.events) for (const r of rows) {
     const ch = v.chapters.get(r.id)!, y = r.y - v.scroll + r.line, y0 = r.y - v.scroll;
     if (!ch) continue;
@@ -211,16 +257,17 @@ export function paintHeld(ctx: CanvasRenderingContext2D, v: RowsView, held: Held
       const to = held.events.get(x.id);
       if (!to || r.look === 'away') continue;
       const l = { ...v.look(x), held: false }, x0 = at(to.ys), small = r.look === 'tight' || r.look === 'one', put = r.names?.names.find((n) => n.id === x.id);
-      mark(ctx, x0, at(to.ye), y, v.colour(ch, x), l, !!x.key, w);
+      (v.list && r.look === 'one' ? bar : mark)(ctx, x0, at(to.ye), y, v.colour(ch, x), l, !!x.key, w);
+      if (v.list) { if (put) besideBar(ctx, x, put.left ? x0 - (put.x - put.a) : at(to.ye) + TO_NAME, y, true); continue; }
       // (Its card is moved by the page.)
       if (put || !r.cards?.cards.some((c) => c.id === x.id)) name(ctx, x, put && r.look === 'one' ? Math.max(x0, at(to.ye)) : x0, put ? y0 + laneY(r, put.lane) : r.look === 'one' || r.look === 'shut' ? y : y0 + laneY(r, 0), !!put?.left, small, v.colour(ch, x), l, [], put && r.look === 'one' ? 'line' : 'mark');
       else { ctx.fillStyle = STEM; const c = r.cards!.cards.find((q) => q.id === x.id)!; ctx.fillRect(Math.round(x0), y + 5, 1, y0 + cardY(r, c.row) - y - 5); }
     }
   }
-  if (held.at !== undefined && held.says) {
+  if (held.at !== undefined) {
     const x = at(held.at);
     ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(Math.round(x), 0, 1, h);
-    paintPlate(ctx, held.says, x + 4, 2, w, WORDS);
+    if (held.says) paintPlate(ctx, held.says, x + 4, 2, w, WORDS);
   }
   if (held.box) {
     const { x0, y0, x1, y1 } = held.box, a = Math.min(x0, x1), b = Math.min(y0, y1), bw = Math.abs(x1 - x0), bh = Math.abs(y1 - y0);

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { World } from '../src/world-model/world.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
 import * as cmd from '../src/domain/commands.ts';
-import { gregorian, NEG_INF, type Instant } from '../src/core-time/index.ts';
-import { askSays, asks, find, plainAsk, readAsk, removeList, savedLists, saveList, wordsIn, type Ask, type FindOn } from '../src/domain/find.ts';
+import { gregorian, NEG_INF, NO_DATE, type Instant } from '../src/core-time/index.ts';
+import { askSays, asks, askTypes, find, plainAsk, readAsk, removeList, savedLists, saveList, typesAsked, wordsIn, type Ask, type FindOn } from '../src/domain/find.ts';
 import { asideNow, leaveAsIs, looseEnds, openEnds } from '../src/domain/loose.ts';
 import { landLedger } from '../src/domain/land-ledger.ts';
 import { setStatus } from '../src/domain/status.ts';
@@ -79,6 +79,20 @@ test('filters: kind, type, when, chapter, who, status, changed, where; together'
   assert.deepEqual(p.got({ words: 'mark', kind: 'country', sort: 'name' }), ['Northmark', 'Southmark']);
 });
 
+test('several types at once (D690): events of any of them; one alone is kept as it always was', () => {
+  const p = project(), kinds = ['war', 'treaty'];
+  assert.deepEqual(p.got({ type: kinds }), ['The war of the marks', 'Peace is made']);
+  assert.deepEqual(p.got({ type: [...kinds, 'general'], who: [p.north] }), ['The war of the marks']);
+  assert.deepEqual([askTypes([]), askTypes(['war']), askTypes(['war', 'treaty']), askTypes(['treaty', 'war'])], [undefined, 'war', ['treaty', 'war'], ['treaty', 'war']]);
+  assert.deepEqual([typesAsked({}), typesAsked({ type: 'war' }), typesAsked({ type: kinds })], [[], ['war'], kinds]);
+  // (None of them left is nothing asked.)
+  assert.deepEqual([asks({ type: [] }), plainAsk({ type: [] }), asks({ type: kinds })], [false, {}, true]);
+  assert.equal(askSays({ type: kinds }, p.w, (t) => p.w.get('event_type', t)!.name), 'War, Treaty');
+  saveList(p.w, { id: 'l1', name: 'Wars and treaties', ask: { type: kinds } });
+  assert.deepEqual(savedLists(p.w)[0].ask, { type: ['treaty', 'war'] });
+  assert.deepEqual([readAsk({ type: ['war', 3, ''] }), readAsk({ type: [] }), readAsk({ type: 'war' })], [{ type: 'war' }, {}, { type: 'war' }]);
+});
+
 test('the words found are lit where they are written, accents or not', () => {
   const t = 'The Kağan of Đại Việt; ﬁne Zürich, Zu\u0308rich again';
   for (const [typed, there] of [['kagan', 'Kağan'], ['zurich', 'Zürich'], ['viet', 'Việt'], ['fine', 'ﬁne'], ['xyz zurich', 'Zürich']]) { const m = wordsIn(t, typed)!; assert.equal(t.slice(m.at, m.at + m.length), there, typed); }
@@ -118,4 +132,15 @@ test('loose ends: what may want land and what may not, no chapter, no place, one
   assert.deepEqual(openEnds(p.w, ends().nochapter), []); assert.equal(openEnds(p.w, ends().noland).length, 1);
   leaveAsIs(p.w, ['nochapter'], false, 'events in no chapter');
   assert.equal(asideNow(p.w).size, 0); assert.equal(p.w.get('meta', 'aside'), undefined);
+});
+
+test('loose ends: events with no date yet are under that alone until they have one; found by name all the same (D689)', () => {
+  const p = project(), ends = () => looseEnds(p.w, p.events(), landLedger(p.w, p.engine, p.space, p.layer), p.w.arrangement(p.space)), names = (l: Array<{ id: string }>) => l.map((x) => p.w.get('event', x.id)!.name);
+  assert.deepEqual(names(ends().nodate), []);
+  const id = cmd.createEvent(p.w, { name: 'The bridge falls', type_id: 'war', start: NO_DATE, groups: [p.chapter] }).result, e = ends();
+  assert.deepEqual([names(e.nodate), names(e.land), names(e.noland), names(e.nochapter)], [['The bridge falls'], ['Peace is made'], ['Ada Quill dies'], ['Ada Quill dies']]);
+  assert.deepEqual(p.got({ words: 'bridge' }), ['The bridge falls']);
+  cmd.updateEvent(p.w, id, { start: Y(1241) });
+  const now = ends();
+  assert.deepEqual([names(now.nodate), names(now.land)], [[], ['The bridge falls', 'Peace is made']]);
 });

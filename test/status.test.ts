@@ -8,6 +8,7 @@ import { Engine } from '../src/temporal-engine/engine.ts';
 import { gregorian } from '../src/core-time/index.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { eventFacts } from '../src/domain/event-table.ts';
+import { UNSORTED } from '../src/domain/chapters.ts';
 import { chapterProgress, drawnTest, landLikely, progressSays, setStatus, statuses, statusOf, statusStamp, statusesOf } from '../src/domain/status.ts';
 
 const year = (y: number) => gregorian.fromCivil({ year: y });
@@ -73,6 +74,8 @@ test('an event with nothing to draw no longer counts as unfinished; a chapter ad
   assert.deepEqual(p.get(west), { events: 2, toDraw: 1, draft: 0, check: 1, done: 0 });
   assert.deepEqual(p.get(kiev), { events: 1, toDraw: 1, draft: 0, check: 1, done: 0 });
   assert.deepEqual(progressSays(p.get(west)), ['1 still to draw', '1 to check']);
+  // (D688) Those in no chapter have a count of their own.
+  assert.deepEqual(p.get(UNSORTED), { events: 1, toDraw: 1, draft: 0, check: 0, done: 0 });
   assert.deepEqual(progressSays(undefined), []);
 });
 

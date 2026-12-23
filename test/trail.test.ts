@@ -92,3 +92,17 @@ test("the project's home is a step; what was opened is kept with the project's v
   assert.equal(again.recent().length, 3);
   again.load('damaged'); assert.deepEqual(again.recent(), []);
 });
+
+test('(D690) several chosen together are one step, and not that of the last one clicked', () => {
+  const w = walk(), many = (...ids: string[]): Partial<Step> => ({ multi: { kind: 'entity', ids } });
+  w.open(at('history', 'a'));
+  w.open(at('history', 'b', many('a', 'b'))); w.open(at('history', 'c', many('a', 'b', 'c')));
+  // One of them opened by a link on their page: the way back to all of them.
+  w.open(at('history', 'c'), true);
+  assert.deepEqual(w.t.from(w.now())?.multi?.ids, ['a', 'b', 'c']);
+  const back = w.go(-1)!;
+  assert.deepEqual([id(back), back.multi?.ids], ['history:c', ['a', 'b', 'c']]);
+  assert.equal(id(w.go(-1)), 'history:a', 'one step, however many were added');
+  // Each opened alone is among those opened of late; the last clicked of several is not for that.
+  assert.deepEqual(w.t.recent().map(id), ['history:c', 'history:a']);
+});

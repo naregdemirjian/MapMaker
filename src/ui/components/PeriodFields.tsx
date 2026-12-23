@@ -76,7 +76,7 @@ export function PeriodFields({ p, change, box = false }: { p: Period; change: Ch
       {(rows.length > 1 || (!box && rows[0].name)) && <Field name="In the row"><select value={p.row} onChange={(e) => change({ row: e.target.value })} aria-label="The row it stands in" data-testid="period-row">{rows.map((r) => <option key={r.id} value={r.id}>{rowName(r)}</option>)}</select></Field>}
       <hr />
       <label className="check"><input type="checkbox" checked={p.history} onChange={(e) => change({ history: e.target.checked })} data-testid="period-history" /> Also on History’s timeline</label>
-      <label className="check"><input type="checkbox" checked={p.beside} onChange={(e) => change({ beside: e.target.checked })} data-testid="period-beside" /> Its name beside the date, while the date is in it</label>
+      <label className="check"><input type="checkbox" checked={p.beside} onChange={(e) => change({ beside: e.target.checked })} data-testid="period-beside" /> Its name beside the date, while in it</label>
     </div>
   );
 }

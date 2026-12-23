@@ -44,8 +44,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 22 December 2026: **the faults known after step 4 are mended and joined** (D13006, step 5's part A): a look taken off
   leaves nothing behind; a sign with its name says its size once; a fire keeps to its side of open water; a Symbol
   wildfire shows where it burns now; a chosen attack is marked by one line round it; the long test's disaster steps are
-  green again, with a step for the looks. **Next: step 5's part B**, the Realistic look of every other kind. Nothing
-  waits for the user.
+  green again, with a step for the looks.
+- 23 December 2026: **step 5 is built and joined, whole** (D13007): every other kind on a round map has its Realistic
+  look beside its Symbol, as seen from straight above and true to size. An earthquake, an eruption, an impact and an
+  accident play in seconds and leave what they leave; a flood, a wildfire and a drought follow the days, laid on the
+  map's own ground. Parts, strengths, colours, length and size are settings; smoke, fallout, zone, name and
+  aftershocks only when chosen. Many of a kind are each their own. Kept ones are drawn as before. Pictures:
+  `docs/research/disasters/overhaul/step-5/`. **Next: step 6** of the plan. Nothing waits for the user.
 
 ## What the user asked for
 
@@ -89,7 +94,9 @@ fallout and radiation, fire, smoke, floods, lava, earthquakes, waves, missiles, 
 `missiles`, `view-fields`; `docs/research/disasters/`. Since D13001 also `src/domain/disaster-looks.ts`,
 `src/render-engine/disaster-draw.ts`, `src/ui/disaster-looks-ui.ts`, `src/ui/components/DisasterLooks.tsx`,
 `test/disaster-looks`. Since D13002 also `src/domain/disaster-sets.ts`, `disaster-many.ts`,
-`src/render-engine/disaster-stamps.ts`, `test/disaster-sets`.
+`src/render-engine/disaster-stamps.ts`, `test/disaster-sets`. Since D13007 also `src/domain/disaster-real.ts`,
+`src/render-engine/disaster-real.ts`, `disaster-real-gl.ts`, `disaster-dress.ts`, `disaster-pictures.ts`,
+`test/disaster-real`.
 
 New files of the area are yours too: name them so that it shows.
 
@@ -98,7 +105,8 @@ New files of the area are yours too: name them so that it shows.
 - **The Earth**: you draw over its ground and change nothing of it. Two meeting places: `fields-gl.ts` takes the
   terrain's own maths from the Earth's `terrain-gl.ts` (`PROJ`, `INVERT_PLANE`, `TerrainFrame`), and conditions that
   spread over the land (fire, lava, floods: D103) read its heights. Read them, do not reshape them; if the Earth
-  area changes one, fit yours to it when you take in the joined copy.
+  area changes one, fit yours to it when you take in the joined copy. A disaster's crater in the heights is a stamp of
+  `src/terrain/sculpt.ts`; since D13007 it can say `dry` (where there was land its floor stays above the sea).
 - **Looks**: its plan's step 3 (`docs/research/looks/PLAN.md`: the nuclear detonation's looks, as animation, symbol
   or rings) was agreed with the user before this area was made, and may change `DisasterLook` and the strike's
   drawing as that plan says. Before changing how a strike is drawn, read that plan's progress table (§6): while its
@@ -111,9 +119,9 @@ New files of the area are yours too: name them so that it shows.
   `const th = disasterThings(w).get(id); return th ? <DisasterLooks th={th} /> : null;` (`DisasterLooks` from
   `src/ui/components/DisasterLooks.tsx`; it brings its own scope row, pictures, settings and undo step; since
   D13004 it serves every kind of disaster on a round map: do not mount it for one on a flat map). The looks' names
-  for a list: `APPEARANCES` in `src/domain/disaster-looks.ts` (other kinds than the strike have Symbol alone for now;
+  for a list: `APPEARANCES` in `src/domain/disaster-looks.ts` (other kinds than the strike have Symbol and Realistic;
   each kind's sign, colour and words: `KIND_LOOKS`); a small picture of one: `LookPicture` in `DisasterLooks.tsx`
-  (it takes `kind`).
+  (it takes `kind`, and draws the Realistic look of any of them).
   **Asked by the Looks area (22 December, for their step 3: one strike alone on a plain stage, played again and
   again, its settings beside it), not built yet; for the parent to place (our step 6 holds the seam)**: (1) the
   drawing without a map: one strike in a given look at a given second, in the middle of a plain canvas at so many
@@ -126,6 +134,17 @@ New files of the area are yours too: name them so that it shows.
   range and usual value in D13003 and in `LookStyle`; `wears` (their named look's id) rides on the look beside
   `appearance`, and `setDisasterLooks` hands it on (`LookChange.wears`, `null` takes it off). A change names only
   what changes. For a stage: `signArrival(sec, style, phase)`, `strikeMoment(sec, lot, style)`, `playLength(style)`.
+  **The other kinds' Realistic look (D13007; nothing of theirs is changed)**: the same `LookStyle`, each kind with names
+  of its own, all of them in `src/domain/disaster-looks.ts`. `appearancesOf(kind)`: which looks it has (a bombardment
+  Symbol alone). `partsOf(kind)`: the names for `style.parts` (0 off, 1 usual, 2 most): earthquake `crack`, `waves`,
+  `dust`, `ground`; volcano `glow`, `shock`, `cloud`, `plume`, `lava`, `ash`, `ground`; flood `water`, `mud`; wildfire
+  `fires`, `embers`, `ground`; meteor `streak`, `flash`, `fireball`, `shock`, `cloud`, `crater`, `ground`, `fires`;
+  drought `dry`, `dust`; accident `flash`, `cloud`, `glow`, `ground`, `forest`. `coloursOf(kind)`: which of `fireColour`,
+  `cloudColour` and `groundColour` (new) it uses, their names and usual values. `extrasOf(kind, look)`: what is shown only
+  when chosen (`aftershocks` is new: an earthquake's, with Realistic). `playSeconds`, `larger` and `stays` as the
+  strike's; a slow kind (`isSlow` in `disaster-real.ts`) shows its days in half of `playSeconds`. `appearanceChecked(o,
+  kind)` keeps a kind to its own: always hand it the kind. The tool's choice for them is `looksUi.placeOther` ('symbol',
+  'realistic', 'conditions').
 - **Flat maps and city maps** have disasters of their own (`src/domain/flat-disasters.ts`): theirs.
 - **Border shifts and transitions**: a front moving through land is theirs (`front-*.ts`); a condition spreading is yours.
 - A disaster is an event with changes: the events' pages are the timeline area's. The frame that draws everything
@@ -196,9 +215,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   before, and `step-3/same.mjs` on the build before and after (`same.py` compares). `a.run` of `lib.mjs` drops
   `undefined`: take a setting off with `null`.
 - **Another kind's Symbol (D13004)**: its table is `KIND_LOOKS` (`disaster-looks.ts`): sign, colour, whether it
-  covers ground, its words. `planDisaster` with a look named hides every condition but the area's
-  (`asSymbol`, `areaPart`), which carries `outline` (a colour) and `ground: 'land'`. Other kinds have the Symbol
-  alone until step 5: `appearanceChecked(o, kind)` turns any other look into it. Their signs go through the strike's
+  covers ground, its words. `planDisaster` with a Symbol named hides every condition but the area's
+  (`asSymbol`, `areaPart`), which carries `outline` (a colour) and `ground: 'land'`. `appearanceChecked(o, kind)` turns a
+  look the kind does not have into its Symbol. Their signs go through the strike's
   rows with the size as a yield (`sizeAsYield`). The outline is drawn in `fields-gl.ts` (`OUTLINE`, `sum`); a
   strike's sheet of pictures must stay as it was (no new picture for strikes), or `same.mjs` differs by a rounding.
   Proofs to add to the list above: `step-3/same-kinds.mjs` before and after, `step-3/kinds.mjs`, `step-3/hand.mjs`.
@@ -215,8 +234,30 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **Faults known after step 4**, still there after D13006: a new moment of 300 brushed droughts takes 1.0 s to sum in
   software drawing (0.5 to 0.7 before; not measured on a real graphics card); the outline is plain, the dashed way is in
   the program switched off (`OUTLINE_DASHED`; `step-4/k-plain-or-dashed.jpg`); a strait truly narrower than 1.2 km
-  still lets a fire over; a large meteor's crater (4 km deep) is drawn as a lake from the moment it strikes, as before
-  step 4, and its burnt land stops at that shore. (Mended in D13006: fires over wide water, no front on a Symbol's fire.)
+  still lets a fire over. (Mended in D13006: fires over wide water, no front on a Symbol's fire; in D13007: a large
+  meteor's crater that was a lake from the moment it struck; one kept from before still is.)
+- **Another kind's Realistic look (D13007)**. What it is made of, its true sizes, the moments of its play and what is
+  left after so many days: `src/domain/disaster-real.ts` (plain arithmetic, tested). `realPlan` there turns a plan into
+  the look's: what plays in seconds is hidden as a condition and drawn by `src/render-engine/disaster-real.ts` (rows of
+  numbers) with the programs of `disaster-real-gl.ts` (spots, cracks, ripples, shocks, clouds of puffs lit as one
+  surface); what spreads keeps its condition with a `dress`, drawn by `disaster-dress.ts` (one shader that reads what the
+  map shows beneath) through `dressed` in `fields-gl.ts`. The row's small pictures: `disaster-pictures.ts`. A part more:
+  `PARTS_OF`, `realPlan` or the drawing, a test; what it leaves: a row in `lookStages` (`disaster-things.ts`), the list
+  the panel jumps by. A Realistic impact has no stamp in the heights: its crater is drawn. The arithmetic of places in a
+  set (`tonguesAt`, `armsAt`, `livesAt` in `fields.ts`) stands in `fields-gl.ts` too: change both alike. What greens over
+  where it lies (`heals`: burnt land, mud, cooled lava) has in the sums' second number how much of it there was: its edge
+  goes by that, its paling by the share left.
+- **Two clocks for a slow one**: placed or played on the working map it lives its days in ten seconds (`lifeAge`,
+  `conditionsShown`), then the date holds; a film, an export and a held clock (`holdLooksAt`) follow the date alone.
+- **Whatever lies over the join of two pieces of a poster must be the same from both sides**: nothing of a cloud, a
+  dress or a crowd may hang on the picture's own size or corner (`gridFor`, `bigFor`, `dressSums`; clouds are heaped so far
+  beyond the picture as their light reads; `step-5/seams.mjs` shows it).
+- **In software drawing every branch of a shader is worked through**: split a program, or skip by a loop of one round.
+  No backticks in a shader's comments (the shaders are template strings). A lost graphics context draws once more (`again`).
+- **Faults known after step 5**: a set spread over days shows nothing at first when "Play" is pressed before most have
+  begun; a volcano in the sea has a plume and no glow; plays do not run on the globe, which keeps the picture it was
+  entered with; 1,000 of a kind miss the plan's 60 ms in software drawing (104 to 291 while they play); under a Symbol an
+  impact at sea is a hollow of the sea floor; seen from very near (25 km wide) an eruption's shaded side shows a few plates.
 - **What the long test's disaster steps prove**: what is drawn the old way, on disasters kept from before
   (`keptDisaster`); what is placed and edited, on new ones. "Conditions: a radiation layer" needs a shot made by an
   earlier step, so it fails when run alone.

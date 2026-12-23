@@ -11,7 +11,7 @@ import { useStore, store, type MenuItem, type AppStore } from '../store.ts';
 import { BUILD_TOOLS_W, buildToolsLeft } from '../components/FlatBuild.tsx';
 import { panelsOf, removePanel, dockPanel, floatPanel, placeFloat, resizeAt, resetSizesAt, activate, topStacks, visiblePanels, holds, holderOf, holderById, canFoldGroup, MIN_W, MIN_H, VIEWER, type DockNode, type DockSplit, type DockStack, type DockFloat, type Zone, type PanelId } from './dock.ts';
 import { asideAway, asideHere, cornerWanted, holdsMap, letAsideGo, useCornerRoom } from './aside.ts';
-import { panelInfo, panelOn, panelFits, closableOn, homeDock, defaultDock, ORGANISER, type Page } from './studios.ts';
+import { panelInfo, panelOn, panelFits, closableOn, homeDock, defaultDock, mainPanel, ORGANISER, type Page } from './studios.ts';
 import { toolsFor } from '../tools.ts';
 import { keyWords } from '../keys.ts';
 import { PanelContent, panelTitle } from './panels.tsx';
@@ -282,9 +282,9 @@ function useWindowHeight(): number {
 
 // ---- (D666) what stays in Plan
 /** The panels that show the project and stay in Plan; every other one is for changing it and goes out of sight. */
-const STAYS = new Set<string>([VIEWER, 'timebar', 'timeline', 'story-line', 'event-table', 'event-outline', 'types', 'statistics', 'calendar']);
-/** (D674) Beside the timeline the five lists stay too, the Story as its table of contents; in the other rooms the map takes their room. */
-const inSight = (id: PanelId): boolean => STAYS.has(id) || (ORGANISER.includes(id) && store.pageNow() === 'timeline');
+const STAYS = new Set<string>([VIEWER, 'timebar', 'timeline', 'story-line', 'types', 'statistics', 'calendar']);
+/** (D674) Beside the timeline the five lists stay too, the Story as its table of contents; in the other rooms the map takes their room. (D691) Beside a chart no small map: the chart is what stays. */
+const inSight = (id: PanelId): boolean => (id === VIEWER ? store.pageNow() !== 'charts' : STAYS.has(id) || (ORGANISER.includes(id) && store.pageNow() === 'timeline'));
 /** At rest in Plan (plan/rest.ts): a panel that stays, but for the map and the time bar, which know Plan themselves. */
 const rests = (id: PanelId): string => (inSight(id) && id !== VIEWER && id !== 'timebar' ? ' at-rest' : '');
 const stays = (n: DockNode): boolean => (n.kind === 'stack' ? inSight(n.active) : n.children.some(stays));
@@ -549,13 +549,13 @@ export function DockArea() {
   const powers = sp?.kind !== 'space' || !!s.world?.all('entity').some((e) => e.type_id === 'polity' || e.type_id === 'faction');
   const layout = panelsOf(s.dockNow()).reduce((l, p) => (panelFits(p, page, sp, powers) && !(onlySelect && p === 'tools') ? l : removePanel(l, p)), s.dockNow());
   const top = topStacks(layout.root);
-  // (D501) The map alone: its group only, filling the area, the map in front; the rest is as it was, out of sight. (The
+  // (D501) The map alone (D691: on Charts the chart): its group only, filling the area, the map in front; the rest is as it was, out of sight. (The
   // panels' contents stay in the same place in the tree, so the map is not drawn again from nothing.)
-  const own = s.bare ? holderOf(layout, VIEWER) : null;
+  const what = page === 'charts' ? mainPanel(page) : VIEWER, own = s.bare ? holderOf(layout, what) : null;
   // (start-44, D552) Until a project's first map is made, Map Studio is the gallery alone, across the window: the empty
   // lists, the Timeline and the empty map come back, in their places, the moment the map is made.
   const first = !s.bare && firstMapOnly(s);
-  const alone: DockStack = first ? { kind: 'stack', id: 'first-map', panels: ['gallery'], active: 'gallery', size: 0 } : { kind: 'stack', id: own?.id ?? 'alone', panels: [VIEWER], active: VIEWER, size: 0 };
+  const alone: DockStack = first ? { kind: 'stack', id: 'first-map', panels: ['gallery'], active: 'gallery', size: 0 } : { kind: 'stack', id: own?.id ?? 'alone', panels: [what], active: what, size: 0 };
   // (shell-21, D553) One panel across the window, from a double-click on its tab (while it is open here).
   const big = !s.bare && !first && s.bigPanel && visiblePanels(layout).includes(s.bigPanel) ? s.bigPanel : null;
   const own2 = big ? holderOf(layout, big) : null;
@@ -567,17 +567,6 @@ export function DockArea() {
   if (!lone || big) { if (roomy && !seen.includes(VIEWER) && cornerWanted()) seen.push(VIEWER); }
   // (D666) In Plan the notes stand at the right of the map (with no row to stand in, at the window's right edge).
   const notes = lone ? null : notesRow(layout.root);
-  // ((D607, timeline-136) Tracks and the story line are two tabs: asked for the story line (a key, a button of the
-  // design panel, a project opened on it), its tab comes forward, and Tracks' likewise. Only when the choice changes,
-  // so closing a tab is not undone.)
-  const asked = useRef(s.timelineView);
-  useEffect(() => {
-    if (asked.current === s.timelineView) return;
-    asked.current = s.timelineView;
-    const want = s.timelineView === 'story' ? 'story-line' : 'timeline', other = want === 'story-line' ? 'timeline' : 'story-line';
-    const shown = (id: PanelId) => { const h = holderOf(store.dockNow(), id); return !!h && h.active === id; };
-    if (!shown(want) && (shown(other) || (want === 'story-line' && page === 'timeline')) && panelOn(want, page)) store.openPanel(want);
-  }, [s.timelineView, page]);
   return (
     <div className={`dock-area ${s.bare ? 'bare' : ''}${first ? ' first-map' : ''}${big ? ' big-panel' : ''}`} data-page={page} data-testid="dock-area">
       <div className="dock-root">{lone ? <StackView s={shown} page={page} top={false} /> : <NodeView node={layout.root} page={page} top={top} notes={notes} />}{!notes && <NotesCell />}</div>
@@ -586,7 +575,7 @@ export function DockArea() {
       {s.bare && <button className="small bare-back plan-away" onClick={() => s.toggleBare()} data-testid="bare-back" title={keyWords('Show the panels and bars again (Shift+\\)')}>Show the panels</button>}
       <button className="small bare-back plan-only notes-back" onClick={() => planAlone(false)} data-testid="notes-back" title={keyWords('Show the notes again (Shift+\\)')}>Show the notes</button>
       {big && <button className="small bare-back plan-away" onClick={() => s.toggleBigPanel(big)} data-testid="big-back" title="Put the panels back as they were (or double-click its tab)">Show the other panels</button>}
-      {(s.bare ? [VIEWER] : first ? ['gallery'] : seen).map((id) => createPortal(<PanelContent id={id} />, hostFor(id), id))}
+      {(s.bare ? [what] : first ? ['gallery'] : seen).map((id) => createPortal(<PanelContent id={id} />, hostFor(id), id))}
     </div>
   );
 }
