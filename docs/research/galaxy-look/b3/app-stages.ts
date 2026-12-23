@@ -131,7 +131,7 @@ export async function own(h: Harness, on = 'tiny', which = 'm51,fleecy,sombrero,
   await on6(h, on); let n = 0;
   for (const name of which.split(',')) {
     const t0 = Date.now(); await openOwn(h, name, n++ > 0);
-    await until(h, `${name}: begun`, (s) => s.done < 2, 20); await done(h, name, 200); console.log(`${name}: ${((Date.now() - t0) / 1000).toFixed(0)} s in all`); await shot(h, `own-${name}`);
+    await until(h, `${name}: begun`, (s) => s.done < 2, 20); await done(h, name, 400); console.log(`${name}: ${((Date.now() - t0) / 1000).toFixed(0)} s in all`); await shot(h, `own-${name}`);
   }
 }
 /** The studio opened over a map of an own galaxy, and closed again: the card is the studio's meanwhile. */

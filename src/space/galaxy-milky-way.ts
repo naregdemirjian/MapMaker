@@ -69,13 +69,13 @@ export function milkyWaySystems(g: GalaxySettings): StarCatalogue {
 
 /** Where each arm's name stands (its angle from the Sun's side, degrees, the way the galaxy turns), on a stretch that shows well and apart from the others. */
 const NAMED: readonly number[] = [-120, 75, -60, 175, 0];
-/** The arms' names, each at a place of its arm and along it (`armLabels` for the maps before). */
+/** The arms' names, each at a place of its arm and along it (`armLabels` for the maps before): a quarter turn either way to slide along, clear of the rings' distances (D3011). */
 export function milkyWayNames(): Array<{ name: string; at: Vec3; path: Vec3[] }> {
   return milkyWayArms().map((c, k) => {
     const beta: number[] = []; let before = 0;
     for (let i = 0; i < c.n; i++) { let b = 180 - (Math.atan2(c.y[i], c.x[i]) * 180) / Math.PI; if (i) b += 360 * Math.round((before - b) / 360); else b = MILKY_WAY_2.arms[k].to + (((b - MILKY_WAY_2.arms[k].to) % 360) + 540) % 360 - 180; beta.push(b); before = b; }
     const at = beta.reduce((best, b, i) => (Math.abs(b - NAMED[k]) < Math.abs(beta[best] - NAMED[k]) ? i : best), 0), p = (i: number): Vec3 => [c.x[i] * KPC, c.y[i] * KPC, 0];
-    const path = beta.flatMap((b, i) => (Math.abs(b - beta[at]) <= 70 && Math.hypot(c.x[i], c.y[i]) * KPC <= MILKY_WAY_2.radiusLy ? [p(i)] : []));
+    const path = beta.flatMap((b, i) => (Math.abs(b - beta[at]) <= 90 && Math.hypot(c.x[i], c.y[i]) * KPC <= MILKY_WAY_2.radiusLy ? [p(i)] : []));
     return { name: MILKY_WAY_2.arms[k].name, at: p(at), path: path.reverse() };
   });
 }

@@ -8,6 +8,7 @@ The app itself in the test browser at the user's map size, look 6 on (a test hoo
 |---|---|
 | `all [on\|tiny\|off] [quick 0] [above,side,turn,zoom]` | the Milky Way from opening to rest, the views, a turn, the zoom; times, memory (on: some six minutes) |
 | `turned`, `same`, `turning` | a slow turn in three moments; one view moving and at rest; a frame's time in a turn |
+| `close` | closer than the whole galaxy's cells reach: that nothing breaks |
 | `points`, `waits`, `trace`, `slow` | how many stars a moving picture draws at each zoom; what the work waits for |
 | `dials`, `lost`, `skies`, `own`, `studio`, `hand`, `presentation` | the look dials, a lost card, light skies and charts, own galaxies, the studio over a map, click, drag, wheel and Plan, a shot |
 

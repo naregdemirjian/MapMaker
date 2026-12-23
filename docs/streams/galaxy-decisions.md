@@ -34,6 +34,40 @@ Sun* carried a twelfth of what a spur does and was not seen at all; now it does,
 
 **Open (4b)**: a new map to open a little closer (zoom 0.45, as `b4-*.jpg` are taken); the picture of computers without 3D and the globe's far view (tell the globe's area first), from one photograph of this galaxy kept with the app; then the switch.
 
+## D3011 (23 December 2026): look 6, step 3a: the new galaxies in the real map, whole views; behind a switch that only tests turn on
+
+**Why.** Step 3a of the building plan (D3008): the making (D3009) and the photograph (D3010) were code that no screen used.
+
+**What** (`src/space/galaxy6-view*.ts`, tests `galaxy6-view`; `galaxy-volume.ts` only branches). *The switch*, off: every picture as before. On: the Milky Way of new maps and the studio's galaxies; a Milky Way of a map made before, and a galaxy of the six
+settings alone, keep their looks. *Made while the map goes on*: the foundation and the clusters in workers, the card's part in D900's slices with costs of its own, learned as it goes; a draft first (a quarter of the cells), then the finished galaxy in its place by
+a cross-fade of half a second. What the processor made is kept for a card that is lost and comes back. *At rest* every pixel has its ray, every star is drawn, four samples make the edges smooth. *Moving*: a ray for two by two pixels or fewer, through coarser gas;
+always the same brightest stars, the light of the rest in the haze; four ways, the finest that the card keeps up with. Between two pictures the last one is laid where the view of now has it, so the map moves at the page's own pace on any card. *One exposure* a galaxy,
+measured once from six heights. The look dials act on the picture alone. *The gas above the layer* (100 MB) is made when a galaxy is first at rest seen from the side, and let go of from above; after a minute without a frame, or when another picture wants the card, what is
+soon made again goes too.
+
+**The long lens.** The eye stands 15 radii off for these galaxies, for all that is drawn over them too, from one place (`galaxyLens`); star maps, solar systems and looks 4 and 5 keep 3. A render kept in a project notes its lens (none: 3). A flat chart has no sky, as in every look.
+With look 6 the arms' names keep clear of the rings' distances (they were written over one another) and may slide a quarter turn along their arm: four of the five have room as a map opens.
+
+**Measured** (test browser, no graphics card, 1,916 x 1,118, alone on the machine).
+
+| The Milky Way as a map opens | Today's look | The new one |
+|---|---|---|
+| first picture | 5 s | 27 s (the draft; sharp at rest 36 s) |
+| finished | 246 s (37 of its 40 samples) | 111 s, sharp 130 s |
+| a frame while turning (middle, one in ten over) | 47 ms, 54 ms | 97 ms, 140 ms |
+| on the card | 76 MB | 337 MB; 437 with the gas above the layer; 479 at most, while it is made |
+| a view at rest, from above, from the side, 25 and 13 parsecs a pixel | – | 18 s, 75 s, 30 s and 26 s |
+
+**A real card's times are not known.** The foundation (2 s here for the draft, 4 s for the finished galaxy) and the clusters are the processor's part: a card does not make them quicker. Until the draft is there the map shows its marks over an empty sky, as today while its maps are made.
+
+**Looked at** at full size: `b3-*.jpg`. The Sun, the famous places, the star systems and the arms' names lie where the galaxy says. One view moving and at rest: the light alike within 0.2 of 255, the grain 7.9 against 8.1; no jump. Today's looks: the area's 18 kept pictures identical, switch off.
+With it on: the browser test's parts on slices, a lost card, star systems riding a changed galaxy, shots in layers and see-through, posters, a zoomable picture, renders and posters held and resumed (0 apart), films: right (small galaxies; those pictures are drawn by today's look through the long lens until step 3b).
+
+**Known, or not sure of.** The star systems' white dots are hard to tell from the galaxy's own stars in the bright arms, and from the side they cover the thin dust lane (step 4b). While a view turns, the far stars dim, as they would blur for a camera: with the long lens a degree is 130 pixels; back at rest. Closer than 25 parsecs a pixel the same cells are shown larger (3b).
+
+**For step 3b.** `Galaxy6`, `Frame6`, `View6` (making, pictures of one size, what the map asks); `Eye6.chart`; `shownIn` and `ROOM` (which stars are counted for a moving view); `Costs6`; a close-in moving picture draws up to 3 million points. Tools: `docs/research/galaxy-look/b3/`; the area's browser test runs with look 6 on by
+`GALAXY_LOOK6=tiny`; two runs beside one another now have folders of their own (`GALAXY_PORT`).
+
 ## D3010 (23 December 2026): look 6, step 2: the app's own code photographs a galaxy as the study did; nothing a user sees has changed
 
 **Why.** Step 2 of the building plan (D3008): the *photograph*, from what a made galaxy holds to the finished picture. A port; two small tries were allowed.

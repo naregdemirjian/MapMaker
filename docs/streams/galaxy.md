@@ -13,9 +13,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   study's; two fresh judges saw no difference or preferred ours, never the study's. **Not claimed: that they pass for photographs** (among real ones the study's were still named, 85 to 95 % sure).
 - Step 4a (D3012): the Milky Way of new maps has its mark, the five arms by name, star systems along them and its lot, chosen by eye among nineteen (`b4-1-*.jpg`, `b4-2-*.jpg`). Behind the switch like the rest.
 - The look's worst known fault mended early (D3013, `b4-3-pink-law.jpg`): pink clouds and star clouds of uneven sizes, in every kind.
-- **Under way**: step 3a (in the real map, whole views: its own session). **Next**: 3b (close in, all other pictures), 4b (the Milky Way whole, switched on; then pictures from the app go to the user), 5 to 8.
+- Step 3a (D3011, `b3-*.jpg`): the new galaxies in the real map, whole views: made while the map moves (a draft first), the same moving and at rest, everything drawn over them in its place, today's looks unchanged. Behind the switch.
+- **Next**: 3b (close in, all other pictures), 4b (the Milky Way whole, switched on; then pictures from the app go to the user), 5 to 8.
 - **Known faults of the look, for step 5, worst first**: aslant and close in, the thin dark wisps between the arms lie level and repeat one small arch, and broad dust has a few upright teeth (`b1-two-arms.jpg`, `b2-2-close.jpg`); no bright
   point in the middle of two-armed and ragged galaxies; one hand in all (sky, warmth, pink); few orange and red stars among the blue; few wisps from the side.
+- **For 4b**: the star systems' white dots are hard to tell from the galaxy's own stars in the bright arms, and from the side they cover the thin dust lane.
 - **Not known**: how fast a real graphics card makes and draws them; how long Windows (Direct3D) takes to prepare the star programs. Both need the user's leave for a machine at GitHub, once, in step 8.
 - **Waits for the user**: nothing.
 
