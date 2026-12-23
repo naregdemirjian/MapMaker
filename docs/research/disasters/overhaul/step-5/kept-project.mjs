@@ -23,8 +23,9 @@ if (what === 'make') {
     i = 0; for (const [d, least, most] of [['wildfire', 10, 60], ['drought', 100, 400], ['flood', 3, 15], ['volcano', 3, 6], ['earthquake', 6, 8], ['meteor', 100, 900], ['accident', 500, 6000]]) { const x = 14 + 7 * (i % 4), y = -11 - 9 * Math.floor(i / 4); s.execute((w) => C.addDisasterScatter(w, { spaceId: s.spaceId, disaster: d, least, most, windDeg: 60, path: [[x, y], [x + 4, y]], widthKm: 400, count: 15, spreadDays: 2, t: s.t0, seed: 15 + i, look: look(d) })); i++; }
   }, { size: SIZE, looks: Object.fromEntries([...Object.keys(SIZE), 'nuclear'].map((d) => [d, defaultLook(d)])) });
   await a.run(async (_m, s, name) => { await s.renameProject?.(name); }, name).catch(() => undefined);
-  await a.p.waitForTimeout(4000);
-  console.log(await a.run((_m, s) => JSON.stringify({ project: s.projectId, name: s.projectName, things: window.__disasterLooks.things(s.world).length, t0: s.t0, space: s.spaceId })), a.errs);
+  // (All of it saved, not only drawn: closed after four seconds, a project held a third of it.)
+  await a.p.evaluate(() => window.__mapmaker.store.flush()); await a.p.waitForTimeout(2000);
+  console.log(await a.run((_m, s) => JSON.stringify({ project: s.projectId, name: s.projectName, things: window.__disasterLooks.things(s.world).length, conditions: s.world.all('feature').length, t0: s.t0, space: s.spaceId })), a.errs);
   await a.b.close();
 } else {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -37,6 +38,7 @@ if (what === 'make') {
   await p.waitForFunction(() => { const s = window.__mapmaker?.store; return !!s?.world && !!s.projectId && !!document.querySelector('canvas'); }, null, { timeout: 60000 }); await p.waitForTimeout(3000);
   const studio = p.getByTestId('studio-history'); if (await studio.count()) { await studio.click(); await p.waitForTimeout(1500); }
   const t0 = await p.evaluate(() => { const s = window.__mapmaker.store; s.set({ selection: null }); window.__disasterLooks.holdLooksAt?.(1e9); return [...window.__disasterLooks.things(s.world)][0].t; });
+  console.log(await p.evaluate(() => { const s = window.__mapmaker.store; return JSON.stringify({ things: window.__disasterLooks.things(s.world).length, conditions: s.world.all('feature').length }); }));
   const canvas = p.locator('canvas').first();
   for (const terrain of [true, false]) {
     await p.evaluate((on) => window.__mapmaker.store.chooseView(on ? 'terrain' : 'map'), terrain); await p.waitForTimeout(3000);
