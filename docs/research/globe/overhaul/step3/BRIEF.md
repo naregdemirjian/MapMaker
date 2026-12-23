@@ -12,8 +12,9 @@ halo). **A trial: nothing of it is in the app** (D1019).
 ![Today, the proposal, what to judge by](light.jpg)
 
 **Verdict**: it is right. The film curve, the last step that turns light into a picture, is the largest cause, not the only one.
-The proposal is plainly better by day, on the planets, on a lava world and in "Your map"; at night the same. **At the day's edge
-its colours are the photographs', but with less red than today**: a matter of taste, for the main session or the user.
+The proposal is plainly better by day, on the planets, on a lava world and in "Your map"; at night the same. **To be better before
+it goes in** (the control room, D12003): the day's edge, a dry world's sand, the clouds from low orbit; all three below. Whether
+the user wants it, the control room has asked them.
 
 The same minute in NASA's picture and in the app (22 October 2015; red, green, blue of 255):
 
@@ -41,6 +42,10 @@ blinded by the Sun's own glare; one exposure for all planets.
 by 19 (one own planet with its look from space; the sheet's row; in the trial only when asked: `lamp: 1`).
 
 **Not right yet, or not known**
+- **The day's edge**: the blue is the photographs', but the orange under it is hardly there (thin and dim), and the Sun's white blob
+  is larger than today's. Where I would look first (not tried): the haze in the lowest kilometres, which throws its light
+  forward, so toward the camera at a sunrise; the eye, which opens there by two stops and makes the blob; and a view as narrow
+  as the photograph's before judging.
 - Own planets' ground is dark in "Photo" until step 3's clouds. **A dry world's sand comes out lemon yellow**: its map has it at
   255 255 186 (the Sahara's: 193 160 117, its brightest 216 190 149), and `landInPlace` (globe-paint.ts) keeps all that is bright as snow.
   In the app today it is pale cream. The map's colour is one of the planets' own textures (set aside by the user for now);
