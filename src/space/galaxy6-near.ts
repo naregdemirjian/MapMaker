@@ -11,6 +11,7 @@ import { blurJobs, carryValues, laidValues, spotValues, SUB, tablePic, toldValue
 import type { Made6, Maps6 } from './galaxy6-making.ts';
 import { HALF_FS, NEAR_FS, STANDS_FS } from './galaxy6-near-glsl.ts';
 import type { Eye6, V3 } from './galaxy6-photo.ts';
+import { MOST_PIECES } from './galaxy6-photo-glsl.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
 
 /** Cells a side of a piece; the cells beyond its edge it holds as well, for reading between cells; how far beyond those its gas is worked out, for the blurs. */
@@ -37,20 +38,27 @@ const CLOUDS = { deep: 0.00012, about: 0.006, least: 0.0015, most: 0.012, tall: 
  */
 const CALM = 0.35;
 /** How much finer cells sharpen the gas, level by level, against the whole galaxy's: the mean of its contrast raised to the power it is evened by; its density where it glows (measured on the Milky Way and four other galaxies: docs/research/galaxy-look/b3/README.md). */
-export const TIGHTER = [1, 0.975, 0.94, 0.915, 0.92, 0.93], DENSER = [1, 3, 5.7, 7, 7, 7];
+export const TIGHTER = [1, 0.975, 0.94, 0.915, 0.92, 0.93], DENSER = [1, 3.2, 6, 8, 8, 8];
 /** Lights of young clusters wider than this (units) are laid in the coarser of two pictures: no spot of light is larger than a card can draw. How far a light is looked up beside its place. */
 const WIDE_LIGHT = 0.03, LEAK = 0.12;
 
 /** A piece in the store: its level, its place in that level's rows, which of the pictures holds it, when it was last asked for. */
 export interface Piece6 { level: number; x: number; y: number; layer: number; used: number }
-/** The pieces as a photograph takes them (galaxy6-photo.ts). `fine`: the cold sheet's dust and the glow, a picture for each; `stands`: how high it stands and how deep it is; `wide`: the diffuse gas; `pages`: which piece is in charge where, from `corner` on, a page `side` units; the pieces in charge; the finest cells; another number for another set. */
-export interface Close6 { fine: Pic; stands: Pic; wide: Pic; pages: Pic; corner: readonly [number, number]; side: number; pieces: readonly Piece6[]; cell: number; of: string }
+/** The pieces as a photograph takes them (galaxy6-photo.ts). `fine`: the cold sheet's dust and the glow, a picture for each; `stands`: how high it stands and how deep it is; `wide`: the diffuse gas; `pages`: which piece is in charge where, from `corner` on, a page `side` units; the pieces in charge; the finest cells of them; another name for another set. */
+export interface Close6 { fine: Pic; /** The same in cells twice as wide. */ half: Pic; stands: Pic; wide: Pic; pages: Pic; corner: readonly [number, number]; side: number; pieces: readonly Piece6[]; cell: number; of: string }
 
+
+/** The programs of the pieces, to be begun before they are asked for. */
+export const nearPrograms = (): Array<readonly [string, string]> => [[PIECE_VS, PARCEL_FS], ...[PROBE_FS, NEAR_FS, STANDS_FS, HALF_FS].map((fs) => [FULL_VS, fs] as const)];
+/** What a piece of the finest level costs (ms), by what a unit of each kind of work does: nearly all of it is the parcels'. */
+export const pieceWork = (unit: (k: 'parcels' | 'cells' | 'gas') => number): number => 1.35e8 * unit('parcels') + 9e6 * unit('cells') + 1.1e6 * unit('gas');
 
 const nameOf = (level: number, x: number, y: number): string => `${level}/${x}/${y}`;
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-/** A cell of the pieces is this part of a pixel at most, if there is room for all of them. */
-const FINE_ENOUGH = 0.7;
+/** What a view asks for: pieces of one level, the nearest to its middle first. */
+export interface Wanted6 { level: number; list: Array<[number, number]> }
+/** A cell of the pieces is this part of a pixel at most, if there is room for all of them; the pieces that come first are so many levels coarser. */
+const FINE_ENOUGH = 0.7, STEP = 2;
 
 /** The pieces of a level that a view shows, the nearest to its middle first; no further than `most` (then one too many tells that there are more). */
 export function shownPieces(e: Eye6, level: number, warp: readonly [number, number, number, number], most: number): Array<[number, number]> {
@@ -80,26 +88,37 @@ export class Near6 {
   private pieces = new Map<string, Piece6>(); private spare: number[]; private now = 0; private young: Map<number, number[]> | null = null;
   /** The piece being made, and what is still to do. */
   private making: { piece: Piece6; list: MakeJob[]; at: { n: number }; pics: Set<Pic> } | null = null;
-  private laid: { key: string; close: Close6 | null } = { key: '', close: null }; private sets = 0;
-  constructor(card: Card6, s: Make6, m: Made6, maps: () => Pick<Maps6, 'plan' | 'sheet' | 'bends'>, room: number) { this.card = card; this.s = s; this.m = m; this.maps = maps; this.room = room; this.spare = Array.from({ length: room }, (_, i) => i); }
+  private laid: { key: string; close: Close6 | null } = { key: '', close: null }; private sets = 0; private asked: { key: string; is: Wanted6 | null } = { key: '', is: null };
+  /** The most pieces a view may ask for (as many as are kept, or as soon as they are to be there); how wide a cell may be (pixels), if there is room. */
+  most: number; enough = FINE_ENOUGH;
+  constructor(card: Card6, s: Make6, m: Made6, maps: () => Pick<Maps6, 'plan' | 'sheet' | 'bends'>, room: number) { this.card = card; this.s = s; this.m = m; this.maps = maps; this.room = this.most = Math.min(room, MOST_PIECES); this.spare = Array.from({ length: this.room }, (_, i) => i); }
 
-  /** The pieces a view asks for: so fine that a cell is no larger than FINE_ENOUGH of a pixel, if there is room for all of them; else as fine as there is room. Null: the whole galaxy's cells do. */
-  wanted(e: Eye6): { level: number; list: Array<[number, number]> } | null {
-    if (e.chart) return null;
-    for (let level = Math.min(Math.ceil(Math.log2(cellAt(0) / (FINE_ENOUGH * (e.distance / e.focal)))), MOST_LEVEL); level > 0; level--) { const list = shownPieces(e, level, this.m.warp, this.room); if (list.length <= this.room) return list.length ? { level, list } : null; }
-    return null;
+  /** The pieces a view asks for: so fine that a cell is no larger than `enough` of a pixel, if there are no more of them than `most`; else as fine as that allows. Null: the whole galaxy's cells do. */
+  wanted(e: Eye6): Wanted6 | null {
+    const key = [e.width, e.height, e.focal, e.distance, ...e.target, ...e.forward].join(); if (this.asked.key === key) return this.asked.is;
+    let is: Wanted6 | null = null;
+    if (!e.chart) for (let level = Math.min(Math.ceil(Math.log2(cellAt(0) / (this.enough * (e.distance / e.focal)))), MOST_LEVEL); level > 0 && !is; level--) { const list = shownPieces(e, level, this.m.warp, this.most); if (list.length && list.length <= this.most) is = { level, list }; else if (!list.length) break; }
+    this.asked = { key, is }; return is;
   }
-  /** Whether every piece a view asks for is there. */
-  has(e: Eye6): boolean { const w = this.wanted(e); return !w || w.list.every(([x, y]) => this.pieces.has(nameOf(w.level, x, y))); }
+  /** How far the pieces for a view are: 2 all it asks for are there, 1 coarser ones stand in for some, 0 there are places without any. */
+  stage(e: Eye6): 0 | 1 | 2 {
+    const w = this.wanted(e); if (!w || w.list.every(([x, y]) => this.pieces.has(nameOf(w.level, x, y)))) return 2;
+    return w.list.every(([x, y]) => this.standIn(w.level, x, y)) ? 1 : 0;
+  }
+  /** The piece in charge of a place until its own is there: up to STEP levels coarser. */
+  private standIn(level: number, x: number, y: number): Piece6 | undefined { for (let up = 0; up <= STEP && up < level; up++) { const p = this.pieces.get(nameOf(level - up, x >> up, y >> up)); if (p) return p; } return undefined; }
 
-  /** The work on the next piece a view asks for (it goes on where it was left); null: all of them are there. */
+  /** The work on the next piece a view asks for (it goes on where it was left); null: all of them are there. First come a few coarser ones that cover the view, then its own. */
   next(e: Eye6): { list: MakeJob[]; at: { n: number } } | null {
-    const w = this.wanted(e), names = new Set(w?.list.map(([x, y]) => nameOf(w.level, x, y))); this.now++;
-    for (const n of names) { const p = this.pieces.get(n); if (p) p.used = this.now; }
-    const m = this.making; if (m && names.has(nameOf(m.piece.level, m.piece.x, m.piece.y))) return m;
-    this.drop(); const next = w?.list.find(([x, y]) => !this.pieces.has(nameOf(w.level, x, y))); if (!next) { this.shut(); return null; }
+    const w = this.wanted(e); this.now++; if (!w) { this.drop(); this.shut(); return null; }
+    const own = w.list.map(([x, y]) => nameOf(w.level, x, y)), names = new Set(own), lack = w.list.filter(([x, y]) => !this.pieces.has(nameOf(w.level, x, y)));
+    for (const [x, y] of w.list) { const p = this.standIn(w.level, x, y); if (p) p.used = this.now; }
+    let level = w.level, next: [number, number] | undefined = lack[0];
+    if (w.level > STEP) { const bare = lack.find(([x, y]) => !this.standIn(w.level, x, y)); if (bare) { level -= STEP; next = [bare[0] >> STEP, bare[1] >> STEP]; names.add(nameOf(level, ...next)); } }
+    const m = this.making; if (m && names.has(nameOf(m.piece.level, m.piece.x, m.piece.y)) && m.piece.level === level) return m;
+    this.drop(); if (!next) { this.shut(); return null; }
     if (!this.spare.length) { const old = [...this.pieces].filter(([n]) => !names.has(n)).sort((a, b) => a[1].used - b[1].used)[0]; if (!old) return null; this.pieces.delete(old[0]); this.spare.push(old[1].layer); }
-    const piece: Piece6 = { level: w!.level, x: next[0], y: next[1], layer: this.spare.pop()!, used: this.now }, pics = new Set<Pic>();
+    const piece: Piece6 = { level, x: next[0], y: next[1], layer: this.spare.pop()!, used: this.now }, pics = new Set<Pic>();
     const making = { piece, pics, list: this.jobs(piece, pics), at: { n: 0 } }; this.making = making; return making;
   }
   /** Lets go of a piece half made. */
@@ -110,21 +129,24 @@ export class Near6 {
   free(): void { this.drop(); this.shut(); const s = this.store; this.card.free(s?.fine, s?.half, s?.quarter, s?.stands, s?.pages); this.store = null; this.pieces.clear(); this.spare = Array.from({ length: this.room }, (_, i) => i); this.laid = { key: '', close: null }; }
 
   /**
-   * The pieces there are for a view, each place in the charge of the finest one: those the view asks for, or coarser ones
-   * from before; null where there is none. `apart`: how far its rays stand from one another (units): the cells are taken
-   * so wide that they can follow.
+   * The pieces there are for a view, each place in the charge of the finest one: those the view asks for, until they are
+   * there finer ones from a nearer view and coarser ones; null where there is none. `apart`: how far its rays stand from
+   * one another (units): the cells are taken so wide that they can follow.
    */
   close(e: Eye6, apart: number): Close6 | null {
     const w = this.pieces.size ? this.wanted(e) : null; if (!w) return null;
-    const { level, list } = w, side = sideAt(level), first = [0, 1].map((i) => Math.round(list.reduce((a, p) => a + p[i], 0) / list.length) - PAGES / 2), data = new Uint32Array(2 * PAGES * PAGES), on = new Set<Piece6>(), seen = new Set(list.map(([x, y]) => (y - first[1]) * PAGES + x - first[0]));
+    // (the table's pages are as fine as the finest piece it tells of)
+    const reach = (i: 0 | 1): number => Math.max(...w.list.map((p) => p[i])) - Math.min(...w.list.map((p) => p[i])) + 1, wide = Math.max(reach(0), reach(1)); let finer = 0;
+    if (this.stage(e) < 2) for (const p of this.pieces.values()) { const up = p.level - w.level; if (up > finer && wide << up <= PAGES && w.list.some(([x, y]) => p.x >> up === x && p.y >> up === y)) finer = up; }
+    const level = w.level + finer, side = sideAt(level), first = [0, 1].map((i) => Math.floor(((Math.min(...w.list.map((p) => p[i])) + Math.max(...w.list.map((p) => p[i])) + 1) / 2) * 2 ** finer) - PAGES / 2), data = new Uint32Array(2 * PAGES * PAGES), on = new Set<Piece6>(), seen = new Set(w.list.map(([x, y]) => nameOf(0, x, y)));
     for (let j = 0; j < PAGES; j++) for (let i = 0; i < PAGES; i++) for (let up = 0; up < level; up++) {
       const x = first[0] + i, y = first[1] + j, p = this.pieces.get(nameOf(level - up, x >> up, y >> up)); if (!p) continue;
-      const c = 2 * (j * PAGES + i), m = (1 << up) - 1; data[c] = p.layer + 1; data[c + 1] = up | ((x & m) << 4) | ((y & m) << 10); if (seen.has(c / 2)) on.add(p); break;
+      const c = 2 * (j * PAGES + i), m = (1 << up) - 1; data[c] = p.layer + 1; data[c + 1] = up | ((x & m) << 4) | ((y & m) << 10); if (seen.has(nameOf(0, x >> finer, y >> finer))) on.add(p); break;
     }
     if (!on.size) return null;
     const s = this.store!, key = `${level}:${first}:${data.join()}:${[...on].map((p) => p.layer)}`;
-    if (key !== this.laid.key || !this.laid.close) { this.card.fill(s.pages, data); this.laid = { key, close: { fine: s.fine, stands: s.stands, wide: this.m.close!.wide, pages: s.pages, corner: [-EXT + first[0] * side, -EXT + first[1] * side], side, pieces: [...on], cell: cellAt(level), of: String(++this.sets) } }; }
-    const d = cellAt(level); return { ...this.laid.close!, fine: 4 * d <= 0.95 * apart ? s.quarter : 2 * d <= 0.95 * apart ? s.half : s.fine };
+    if (key !== this.laid.key || !this.laid.close) { this.card.fill(s.pages, data); this.laid = { key, close: { fine: s.fine, half: s.half, stands: s.stands, wide: this.m.close!.wide, pages: s.pages, corner: [-EXT + first[0] * side, -EXT + first[1] * side], side, pieces: [...on], cell: cellAt(Math.max(...[...on].map((p) => p.level))), of: String(++this.sets) } }; }
+    const d = this.laid.close!.cell; return { ...this.laid.close!, fine: 4 * d <= 0.95 * apart ? s.quarter : 2 * d <= 0.95 * apart ? s.half : s.fine };
   }
 
   /** The young clusters whose light or holes may reach a square (units), as the card takes them. */

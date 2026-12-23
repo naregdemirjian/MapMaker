@@ -6,9 +6,10 @@
 // What is on the canvas is always a picture that is finished: the last one, laid where the view of now has it
 // (galaxy6-view-eye.ts, `follows`), passing softly into the next.
 import { type Card6, doJobs, guessMakeCosts, type MakeJob, type MakeKind, type MakePart, type Pic } from './galaxy6-card.ts';
-import { type Born6, type Fine6, liftedMap, liftJobs, makePrograms } from './galaxy6-make.ts';
-import { along } from './galaxy6-light.ts';
+import { type Born6, type Fine6, hazeJobs, liftedMap, liftJobs, makePrograms } from './galaxy6-make.ts';
+import { along, faintestYoung } from './galaxy6-light.ts';
 import { Making6 } from './galaxy6-making.ts';
+import { Near6, nearPrograms, pieceWork } from './galaxy6-near.ts';
 import { deepIn, type Deep6, emptyJob, type Eye6, Glow6, guessPhotoCosts, type Held6, heldOf, leftOf, type Left6, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, showsLifted, Stars6 } from './galaxy6-photo.ts';
 import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
@@ -66,6 +67,15 @@ const QUICK_STARS = [[0.5, 1.5, 2.5], [0.4e6, 1.1e6, 3e6]] as const;
 /** The stars of a moving view are counted for one so many times as wide and high: they serve until it has moved beyond that. */
 const ROOM = 1.25;
 
+/**
+ * Close in, the finer pieces of the gas (galaxy6-near.ts): those of a view are to be made in this time at most (ms: on a
+ * slower card they are coarser), never fewer than so many. How many magnitudes fainter stars a step of the zoom shows; the
+ * most steps the haze is made anew for.
+ */
+const PIECES_MS = 6000, PIECES_LEAST = 8, STEP_DEEPER = 5 * Math.log10(2), MOST_STEPS = 5;
+/** All there is for a view close in (`Ready6.far`). */
+const ALL = 3;
+
 /** How much nearer than a first view one is (in steps of the zoom). */
 const nearer = (e: Eye6): number => Math.log2(RADIUS / (0.46 * FIRST_HIGH) / perPixel(e));
 const once = (draw: () => void): PhotoJob => ({ kind: 'count', units: 1, step: 1, weight: 1, draw });
@@ -88,20 +98,23 @@ class Ready6 {
   private few: Sets6 | null = null; private all: Sets6 | null = null;
   readonly sky: Sky6;
   private card: Card6; private making: Making6; private s: Plan6['s'];
+  /** Close in: the finer pieces of the gas; the haze without the fainter stars drawn there (for how many steps nearer), and the next one being made. */
+  near: Near6 | null; private mist: { step: number; pic: Pic; faintest: number } | null = null; private misting: { list: Jobs6; at: { n: number }; pic: Pic } | null = null;
   /** The gas above the layer being made, and its picture (some 100 MB). */
   private lifting: { list: Jobs6; at: { n: number } } | null = null; private body: Pic | null = null;
-  constructor(card: Card6, m: Making6, s: Plan6['s'], fine: Fine6, soft: boolean) {
+  constructor(card: Card6, m: Making6, s: Plan6['s'], fine: Fine6, soft: boolean, ground: Kept6, unit: (k: Kind6) => number) {
     const gl = card.gl, h = heldOf(m.made!, s);
     this.card = card; this.making = m; this.h = h; this.fine = fine; this.s = s;
     for (let n = h.gas.w / 2; n >= 256 && this.coarse.length < 3; n /= 2) this.coarse.push({ ...h, gas: card.pic(n, n, gl.RGBA16F, true) });
-    this.sky = new Sky6(card, h.facts.lot);
+    this.sky = new Sky6(card, h.facts.lot); this.near = m.made!.close && fine.pieces ? new Near6(card, s, m.made!, () => ground, fine.pieces) : null;
+    if (this.near) { this.near.most = Math.min(Math.max(Math.floor(PIECES_MS / pieceWork(unit)), PIECES_LEAST), this.near.room); if (!soft) for (const [vs, fs] of [...nearPrograms(), ...photoPrograms(true)]) card.ahead(vs, fs); }
   }
   private set(h: Held6): Sets6 { return { stars: new Stars6(this.card, this.h), glow: new Glow6(this.card, h), at: null, deep: '' }; }
   /** (The pink clouds of a moving view from the coarser gas: a quarter as many points.) */
   get moving(): Sets6 { return (this.few ??= this.set(this.coarse[0] ?? this.h)); }
   get resting(): Sets6 { return (this.all ??= this.set(this.h)); }
   /** Lets go of what is soon made again: the card is wanted for something else. */
-  rest(): void { for (const s of [this.few, this.all]) { s?.stars.free(); s?.glow.free(); } this.few = this.all = null; this.settle(); }
+  rest(): void { for (const s of [this.few, this.all]) { s?.stars.free(); s?.glow.free(); } this.few = this.all = null; this.settle(); this.near?.free(); if (!this.misting) { this.card.free(this.mist?.pic); this.mist = null; } }
   /** What is to be done before its first picture: the coarser gas; the exposure from every height, each from a small picture with all the light smooth. */
   jobs(): PhotoJob[] {
     const { card, h } = this, gl = card.gl, w = 479, high = 280, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false), rays = this.coarse[1] ?? this.coarse[0] ?? h, glow = this.coarse[0] ?? h, few = this.moving.glow;
@@ -130,7 +143,27 @@ class Ready6 {
   settle(): void { if (this.lifting || !this.body) return; for (const b of [this.h, ...this.coarse]) b.lifted = null; this.card.free(this.body); this.body = null; }
   /** The gas whose cells are as coarse as rays this far apart (units) can still follow. */
   gasFor(apart: number): Held6 { let b = this.h; for (const c of this.coarse) if (40 / c.gas.w <= 0.95 * apart) b = c; return b; }
-  free(): void { this.rest(); this.sky.free(); this.card.free(this.body, ...this.coarse.map((c) => c.gas)); this.making.dispose(); }
+  /** How many steps nearer a view is than those the haze was made for. */
+  private step(e: Eye6): number { return this.near ? Math.min(Math.max(Math.round((faintestYoung(1000 * this.h.facts.unit * perPixel(e)) - this.h.faintest) / STEP_DEEPER), 0), MOST_STEPS) : 0; }
+  /** The galaxy as a view takes it: its gas as coarse as rays `apart` (units) can follow; close in the finer pieces there are, and the haze that fits best. (`gas`: other cells of the whole galaxy's.) */
+  heldFor(e: Eye6, apart = perPixel(e), gas = this.gasFor(apart)): Held6 {
+    const near = this.near?.close(e, apart) ?? null, n = this.step(e), m = this.mist, thin = m && Math.abs(m.step - n) < n ? m : null;
+    return near || thin ? { ...gas, near, ...(thin ? { haze: thin.pic, faintest: thin.faintest } : {}) } : gas;
+  }
+  /** How much of what a view close in asks for is there, of ALL: the haze for its stars; pieces in every place, those of its own fineness. */
+  far(e: Eye6): number { return this.near ? this.near.stage(e) + (this.step(e) && this.step(e) !== this.mist?.step ? 0 : 1) : ALL; }
+  /** The work on what is not there yet, a part at a time; it goes on where it was left. */
+  nearer(e: Eye6): { list: Jobs6; at: { n: number } } | null {
+    const n = this.step(e); if (this.misting) return this.misting; if (!this.near) return null;
+    if (!n || n === this.mist?.step) {
+      // (a card without room for them: close in the whole galaxy's cells are shown larger)
+      try { return this.near.next(e); } catch (error) { if (this.card.gl.isContextLost()) throw error; console.error('A galaxy of look 6 stays without finer pieces:', error); this.near.free(); this.near = null; return null; }
+    }
+    const { card, s } = this, m = this.making.made!, faintest = this.h.faintest + n * STEP_DEEPER, pic = card.pic(m.haze.w, m.haze.h, card.gl.RGBA16F, true), on = this.misting = { list: [] as Jobs6, at: { n: 0 }, pic };
+    on.list.push(...hazeJobs(card, s, m.more, m.gas, m.list, m.births.born, faintest, pic, m.ly, () => {}), once(() => { card.free(this.mist?.pic); this.mist = { step: n, pic, faintest }; this.misting = null; }));
+    return on;
+  }
+  free(): void { this.rest(); this.near?.free(); this.sky.free(); this.card.free(this.body, this.mist?.pic, this.misting?.pic, ...this.coarse.map((c) => c.gas)); this.making.dispose(); }
 }
 
 /** A galaxy on its way: the draft, then the finished one. */
@@ -176,13 +209,13 @@ class Galaxy6 {
     if (!j || this.next || this.error || !j.have) return parts;
     if (!this.making) {
       const { s, ly } = this.plan;
-      this.making = new Making6(this.card, s, j.have, { ...birthsWork(s, j.ground, this.stop.signal), ...(j.known ? { known: j.known } : {}) }, { ly, pc: (1000 * s.unit * RADIUS) / (0.46 * FIRST_HIGH), lifted: false, fine: j.fine });
+      this.making = new Making6(this.card, s, j.have, { ...birthsWork(s, j.ground, this.stop.signal), ...(j.known ? { known: j.known } : {}) }, { ly, pc: (1000 * s.unit * RADIUS) / (0.46 * FIRST_HIGH), lifted: false, fine: j.fine, close: !!j.fine.pieces });
       this.card.check();
     }
     if (!this.making.made) parts.push(...this.making.paint(ms, unit));
     if (!this.making.made) return parts;
     if (!this.ready) {
-      const r = new Ready6(this.card, this.making, this.plan.s, j.fine, this.soft); this.ready = { r, jobs: r.jobs(), at: { n: 0 } };
+      const r = new Ready6(this.card, this.making, this.plan.s, j.fine, this.soft, j.have, unit); this.ready = { r, jobs: r.jobs(), at: { n: 0 } };
       this.times[`${j.name}Made`] = Math.round(performance.now() - this.t0); this.card.check();
       if (!this.card.gl.isContextLost() && saved?.key === this.key) { if (j.name === 'whole') { saved.births = this.making.made.births; saved.draftBirths = saved.draftGround = undefined; } else saved.draftBirths ??= this.making.made.births; }
     }
@@ -220,8 +253,8 @@ class Frame6 {
 }
 
 /** A finished picture: of which view, seen how, how many samples it has (0: a moving view's), of which galaxy, developed how. */
-interface Shown6 { pic: Pic; key: string; eye: Eye6; samples: number; of: Ready6; tone: string; /** How strong its far sky is; whether the gas above the layer was there. */ sky: number; lifted: boolean }
-interface Job6 { what: 'quick' | 'rest' | 'finer' | 'tone' | 'lift'; key: string; tone: string; list: Jobs6; at: { n: number }; begun: boolean }
+interface Shown6 { pic: Pic; key: string; eye: Eye6; samples: number; of: Ready6; tone: string; /** How strong its far sky is; whether the gas above the layer was there; how much of what is drawn close in (`Ready6.far`). */ sky: number; lifted: boolean; far: number }
+interface Job6 { what: 'quick' | 'rest' | 'finer' | 'tone' | 'lift' | 'near'; key: string; tone: string; list: Jobs6; at: { n: number }; begun: boolean }
 /** What the map's frame asks for. */
 interface Wish6 { key: string; tone: string; eye: Eye6; look: Look6; dials: Look6 }
 
@@ -277,7 +310,7 @@ export class View6 {
     const u = this.host.unit, n = e.width * e.height, stars = along(nearer(e), ...QUICK_STARS);
     return QUICK.find((q) => n * q.scale ** 2 * (u('rays') / q.by ** 2 + TONE_UNITS * u('tone')) + stars * 4 ** -q.fewer * u('stars') + u('sky') < QUICK_MS) ?? QUICK[QUICK.length - 1];
   }
-  private settled(now: number): boolean { const g = this.galaxy, w = this.wish; return !!g && g.whole && !g.next && !!w && !this.job && this.is?.key === w.key && this.is.samples >= SAMPLES.length && this.is.tone === w.tone && this.is.of === g.now && now - this.since >= this.lasts; }
+  private settled(now: number): boolean { const g = this.galaxy, w = this.wish; return !!g && g.whole && !g.next && !!w && !this.job && this.is?.key === w.key && this.is.samples >= SAMPLES.length && this.is.far >= ALL && this.is.tone === w.tone && this.is.of === g.now && now - this.since >= this.lasts; }
 
   /** A slice of the work: the view's pictures first, the making with what time is left. */
   private work(now: number): void {
@@ -311,6 +344,9 @@ export class View6 {
     if (side && !r.h.lifted) { const l = r.lift(); return this.jobOf('lift', w, l.list, l.at); }
     if (!side && r.h.lifted && Math.abs(w.eye.forward[2]) > 0.6) r.settle();
     if (!is.samples || is.of !== r || (side && !is.lifted)) return this.restJob(r, w, FADE_MS);
+    // close in: a picture as soon as coarser pieces cover it, then with all of them
+    const far = r.far(w.eye); if (far > is.far && far >= 2) return this.restJob(r, w, FINISH_MS);
+    if (far < ALL) { const n = r.nearer(w.eye); if (n) return this.jobOf('near', w, n.list, n.at); is.far = ALL; }
     return is.samples < SAMPLES.length && g.whole ? this.finerJob(g.now, w) : null;
   }
 
@@ -358,35 +394,35 @@ export class View6 {
   }
   /** A moving view's picture: fewer rays through coarser gas, the brightest stars, everything else in the haze. */
   private quickJob(r: Ready6, w: Wish6, full?: number): Job6 {
-    const card = this.card, q = this.quick, sky = full ?? 1 / (1 + this.slides / BLURS), lifted = showsLifted(w.eye) && !!r.h.lifted, e = eyeAt(w.eye, q.scale), f = this.frame(e.width, e.height), few = f.few(q.by), small: Eye6 = { ...e, width: few.light.w, height: few.light.h, focal: e.focal / q.by }, d = this.fewDeep(r, w.eye), h = r.gasFor(q.by * perPixel(e)), glow = r.coarse[0] ?? r.h;
-    const deep = [d.old, d.aged, d.young].join(','), counts: PhotoJob[] = [], set = r.moving;
+    const card = this.card, q = this.quick, sky = full ?? 1 / (1 + this.slides / BLURS), lifted = showsLifted(w.eye) && !!r.h.lifted, e = eyeAt(w.eye, q.scale), f = this.frame(e.width, e.height), few = f.few(q.by), small: Eye6 = { ...e, width: few.light.w, height: few.light.h, focal: e.focal / q.by }, d = this.fewDeep(r, w.eye), h = r.heldFor(w.eye, q.by * perPixel(e)), few0 = r.coarse[0] ?? r.h, glow: Held6 = h.near ? { ...few0, near: { ...h.near, fine: h.near.half, cell: 2 * h.near.cell } } : few0;
+    const deep = [d.old, d.aged, d.young, h.near?.of].join(','), counts: PhotoJob[] = [], set = r.moving;
     if (set.deep !== deep || !set.at || !shownIn(e, set.at)) { const wide: Eye6 = { ...e, width: ROOM * e.width, height: ROOM * e.height }; counts.push(once(() => { set.deep = ''; }), ...set.stars.count(r.h, wide, d), ...set.glow.count(glow, wide), once(() => { set.at = wide; set.deep = deep; })); }
     const grown = (from: Pic, into: Pic): PhotoJob => card.pass<PhotoKind>('tone', into, WHOLE_VS, GROWN_FS, () => ({ u_from: from, u_size: [f.w, f.h], u_by: q.by }), 1.5);
     return this.jobOf('quick', w, [
-      ...counts, once(() => { f.holds = ''; }), raysJob(card, h, small, w.look, this.leftFew(r.h, d, w.look.stars), few, { lifted }), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), emptyJob(card, f.heaven),
-      ...set.glow.draw(h, e, w.look, f.points, { lifted }), ...set.stars.draw(h, e, w.look, d, f.points, { lifted }), r.sky.draw(e, f.through, sky, f.heaven, q.scale), once(() => { f.holds = w.key; }),
-      ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted }, this.is?.samples || full ? FADE_MS : 0)),
+      ...counts, once(() => { f.holds = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, w.look.stars), few, { lifted }), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), emptyJob(card, f.heaven),
+      ...set.glow.draw(glow, e, w.look, f.points, { lifted }), ...set.stars.draw(h, e, w.look, d, f.points, { lifted }), r.sky.draw(e, f.through, sky, f.heaven, q.scale), once(() => { f.holds = w.key; }),
+      ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 }, this.is?.samples || full ? FADE_MS : 0)),
     ]);
   }
   /** A view at rest: every pixel its ray, every star. */
   private restJob(r: Ready6, w: Wish6, fade: number): Job6 {
-    const card = this.card, e = w.eye, f = this.frame(e.width, e.height), h = r.h, d = deepIn(h, e), set = r.resting, seen = eyeKey(e), lifted = showsLifted(e) && !!h.lifted;
+    const card = this.card, e = w.eye, f = this.frame(e.width, e.height), far = r.far(e), h = r.heldFor(e, perPixel(e), r.h), d = deepIn(h, e), set = r.resting, seen = [eyeKey(e), h.near?.of, d.young].join(), lifted = showsLifted(e) && !!h.lifted;
     return this.jobOf('rest', w, [
       ...(set.deep === seen ? [] : [once(() => { set.deep = ''; }), ...set.glow.count(h, e), ...set.stars.count(h, e, d), once(() => { set.deep = seen; })]), once(() => { f.holds = ''; }), raysJob(card, h, e, w.look, leftOf(d, w.look.stars, h.facts.thrown), { light: f.smooth, through: f.through }, { lifted }), emptyJob(card, f.points), emptyJob(card, f.heaven),
       ...set.glow.draw(h, e, w.look, f.points, { lifted }), ...set.stars.draw(h, e, w.look, d, f.points, { lifted }), r.sky.draw(e, f.through, 1, f.heaven), once(() => { f.holds = w.key; }),
-      ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: 1, of: r, tone: w.tone, sky: 1, lifted }, fade)),
+      ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: 1, of: r, tone: w.tone, sky: 1, lifted, far }, fade)),
     ]);
   }
   /** The view at rest once more: more rays round each pixel's middle, for smooth edges. */
   private finerJob(r: Ready6, w: Wish6): Job6 {
-    const card = this.card, gl = card.gl, e = w.eye, f = this.frame(e.width, e.height), h = r.h, left = leftOf(deepIn(h, e), w.look.stars, h.facts.thrown), lifted = showsLifted(e) && !!h.lifted;
+    const card = this.card, gl = card.gl, e = w.eye, f = this.frame(e.width, e.height), h = r.heldFor(e, perPixel(e), r.h), left = leftOf(deepIn(h, e), w.look.stars, h.facts.thrown), lifted = showsLifted(e) && !!h.lifted;
     if (f.holds !== w.key) return this.restJob(r, w, FADE_MS);
     return this.jobOf('finer', w, [
       ...SAMPLES.slice(1).flatMap(([x, y], i) => [
         raysJob(card, h, eyeMoved(e, x, y), w.look, left, { light: f.one, through: f.through }, { shift: (i + 1) / SAMPLES.length, lifted }),
         this.added(f.one, f.smooth, 1 / (i + 2)),
       ]),
-      once(() => gl.disable(gl.BLEND)), ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: SAMPLES.length, of: r, tone: w.tone, sky: 1, lifted }, FADE_MS)),
+      once(() => gl.disable(gl.BLEND)), ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: SAMPLES.length, of: r, tone: w.tone, sky: 1, lifted, far: ALL }, FADE_MS)),
     ]);
   }
   /** One sample more in a picture's mean. */

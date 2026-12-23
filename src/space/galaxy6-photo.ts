@@ -292,14 +292,14 @@ export class Stars6 {
 /** The pink clouds in one view: every cell of the gas that glows, as soft points at heights of their own. Close in the finer pieces' cells, and the whole galaxy's where there is none. */
 export class Glow6 {
   private card: Card6;
-  /** The whole galaxy's cells and the finer pieces': which glow, how many points a cell's side. How strongly a cell must glow to be drawn (worked out once). */
-  private sets: Array<{ near: boolean; cells: Pic; sums: Sums6; each: number }>; private least = -1; private gas: Pic;
-  constructor(card: Card6, h: Held6) {
-    const set = (near: boolean, w: number, high: number, each: number): Glow6['sets'][number] => ({ near, each, cells: card.pic(w, high, card.gl.R32UI, false), sums: new Sums6(card, w, high) });
-    this.card = card; this.gas = h.gas; this.sets = [set(false, h.gas.w / 8, h.gas.h / 4, 2), ...(h.near ? [set(true, 128 * Math.min(h.near.pieces.length, 8), 256 * Math.ceil(h.near.pieces.length / 8), NEAR_EACH)] : [])];
-  }
+  /** The whole galaxy's cells and the finer pieces' (from when there are some): which glow, how many points a cell's side; which of the two were counted last. How strongly a cell must glow to be drawn (worked out once). */
+  private sets: Array<{ cells: Pic; sums: Sums6; each: number }>; private near = false; private least = -1; private gas: Pic;
+  constructor(card: Card6, h: Held6) { this.card = card; this.gas = h.gas; this.sets = [this.set(h.gas.w / 8, h.gas.h / 4, 2)]; }
+  private set(w: number, high: number, each: number): Glow6['sets'][number] { return { each, cells: this.card.pic(w, high, this.card.gl.R32UI, false), sums: new Sums6(this.card, w, high) }; }
+  /** The sets a galaxy's view has: with finer pieces both. */
+  private of(h: Held6): Glow6['sets'] { if (h.near && this.sets.length < 2) this.sets.push(this.set(1024, 256 * Math.ceil(GLSL.MOST_PIECES / 8), 1)); return h.near ? this.sets : this.sets.slice(0, 1); }
   /** How many points there are to draw (once counted). */
-  get many(): number[] { return this.sets.map((s) => s.sums.total * s.each * s.each); }
+  get many(): number[] { return this.sets.slice(0, this.near ? 2 : 1).map((s) => s.sums.total * s.each * s.each); }
   /** The least glow a cell is drawn for: so that nearly all of it is (FOLDS.share), from how much lies above sixteen levels. */
   private weigh(): PhotoJob[] {
     const card = this.card, n = 64, side = this.gas.w / n, levels = Array.from({ length: GLSL.LEVELS }, (_, k) => (k ? 1e-6 * 3 ** (k - 1) : 0));
@@ -315,22 +315,22 @@ export class Glow6 {
   }
   /** Finds the glowing cells that may be in the picture. */
   count(h: Held6, e: Eye6): PhotoJob[] {
-    return [...(this.least < 0 ? this.weigh() : []), ...this.sets.flatMap((s) => [
-      cellsJob(this.card, s.cells, s.cells.w, s.cells.h, GLSL.GLOWING_FS(s.near ? 'pieces' : h.near ? 'near' : ''), () => ({ ...eyeValues(e), ...(h.near ? nearValues(h.near) : {}), u_from: h.gas, u_glows: this.least }), 40), ...s.sums.jobs({ from: s.cells, how: 2 }),
+    return [...(this.least < 0 ? this.weigh() : []), once(() => { this.near = !!h.near; if (h.near) this.sets[1].each = Math.min(Math.max(Math.ceil(h.near.cell / (CLOSE_BY * perPixel(e))), 1), 4); }), ...this.of(h).flatMap((s, i) => [
+      cellsJob(this.card, s.cells, s.cells.w, s.cells.h, GLSL.GLOWING_FS(i ? 'pieces' : h.near ? 'near' : ''), () => ({ ...eyeValues(e), ...(h.near ? nearValues(h.near) : {}), u_from: h.gas, u_glows: this.least }), 40), ...s.sums.jobs({ from: s.cells, how: 2 }),
     ])];
   }
   /** Draws them into a picture, added to what is there. `soft`: the hardest point (pixels); `keep`: how much the smaller folds keep. */
   draw(h: Held6, e: Eye6, look: Look6, into: Pic, o: { lifted?: boolean; share?: number; shares?: number; soft?: number; keep?: number } = {}): PhotoJob[] {
     const p = parts(h, o.lifted ?? true), f = h.facts, share = o.share ?? 0, shares = o.shares ?? 1;
-    return this.sets.map((s) => pointsJob(this.card, into, GLSL.GLOW_VS(p, s.near), GLSL.GLOW_FS, () => Math.max(Math.ceil((s.sums.total * s.each * s.each - share) / shares), 0), () => ({
-      ...spaceValues(h, e, look), ...eyeValues(e), ...riseValues(h, s.near ? 1 : 0, o.keep), ...s.sums.values(share, shares), u_top: h.lifted && (o.lifted ?? true) ? 1 : 0.4, u_soft: o.soft ?? 0.35, u_deepCell: FOLDS.deep / f.unit,
+    return this.of(h).map((s, i) => pointsJob(this.card, into, GLSL.GLOW_VS(p, !!i), GLSL.GLOW_FS, () => Math.max(Math.ceil((s.sums.total * s.each * s.each - share) / shares), 0), () => ({
+      ...spaceValues(h, e, look), ...eyeValues(e), ...riseValues(h, i, o.keep), ...s.sums.values(share, shares), u_top: h.lifted && (o.lifted ?? true) ? 1 : 0.4, u_soft: o.soft ?? 0.35, u_deepCell: FOLDS.deep / f.unit,
       u_cells: s.cells, u_from: h.gas, u_each: s.each, u_rose: ROSE, u_salmon: SALMON, u_sun: (look.gas * f.glow) / FULL_LIGHT,
     }), 0.8));
   }
   free(): void { for (const s of this.sets) { s.sums.free(); this.card.free(s.cells); } }
 }
-/** Points to a side of a finer piece's cell (the study: four stand too far apart and show as a net). */
-const NEAR_EACH = 4;
+/** How far apart the points of a finer piece's cells may stand (pixels): further, a sheet of them shows as a net of dots. */
+const CLOSE_BY = 0.36;
 /** How faint the stars are drawn in a view (the young: as far as the haze has left them out). */
 export const deepIn = (h: Held6, e: Eye6): Deep6 => { const m = faintestOld(1000 * h.facts.unit * perPixel(e)); return { old: m, aged: m, young: h.faintest, before: BRIGHT * Math.max(Math.abs(e.forward[2]), 0.1) }; };
 /** From what light on, along the line of sight (Suns a square parsec), the faintest stars are left to the haze: one at the limit is then a twenty-fifth of its pixel's light. (Without it 94 million stars were asked for close in at the middle, with it 27.) */

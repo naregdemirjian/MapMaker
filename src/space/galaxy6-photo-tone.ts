@@ -100,7 +100,9 @@ const TONE_FS = `${PHOTO_HEAD}${CHANCE}${LIGHT}${SOFTLY}
 uniform sampler2D u_held; uniform float u_share, u_from, u_softly, u_knee, u_stretch, u_noise; uniform uint u_lot; ${OUT}
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); vec2 p = gl_FragCoord.xy; vec3 x = light(c, lens(p)); vec2 h = textureLod(u_held, p / (4.0 * vec2(textureSize(u_held, 0))), 0.0).xy;
-  x *= exp(-(1.0 - u_share) * u_softly * log(1.0 + exp((h.x * softly(0.5 * p) + h.y - u_from) / u_softly)));
+  // (no pixel is held back for more light than twice its own: one that only lies beside a star stood out black)
+  float broad = min(h.x * softly(0.5 * p) + h.y, log(dot(x, vec3(1.0 / 3.0)) + 1e-9) + 0.7);
+  x *= exp(-(1.0 - u_share) * u_softly * log(1.0 + exp((broad - u_from) / u_softly)));
   vec3 y = asinh(x / u_knee) / u_stretch; y = mix(y, 0.8 + 0.2 * tanh((y - 0.8) / 0.2), vec3(greaterThan(y, vec3(0.8))));
   uint s = hsh(c.x, c.y, 5, u_lot); vec3 n = vec3(round_(s), round_(s), round_(s)); o = vec4(clamp(y + u_noise * (n * sqrt(0.6 + y) + 0.5 * round_(s)), 0.0, 1.0), 1.0);
 }`;
