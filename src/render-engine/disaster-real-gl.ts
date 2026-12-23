@@ -39,20 +39,23 @@ export const gridFor = (size: number): number => { const want = (16 / Math.max(1
  * How many times larger than usual the heaps of a cloud are whose puffs are about `size` design points wide: its folds and
  * the shadows in it, what its light is reckoned by, grow with them. (In fixed points they would be hairlines on a heap that
  * fills the screen, and the heap two flat tones, spotted like a hide.) In steps, one for each grid and a few beyond the
- * coarsest, so that many clouds of about one size are still drawn as one.
+ * coarsest, so that many clouds of about one size are still drawn as one; where few are in view (`finely`) in steps too
+ * small to see, or a cloud's light would jump as one zooms.
  */
-export const bigFor = (size: number): number => { const g = gridFor(size), s = g > 0.25 ? 16 * g ** (-1 / 0.55) : 200 * 1.5 ** Math.max(0, Math.round(Math.log(size / 200) / Math.log(1.5))); return Math.max(1, s / 16) ** BIG_POWER; };
+export const bigFor = (size: number, finely = false): number => { const g = gridFor(size), s = finely ? 16 * 1.05 ** Math.round(Math.log(Math.max(16, size) / 16) / Math.log(1.05)) : g > 0.25 ? 16 * g ** (-1 / 0.55) : 200 * 1.5 ** Math.max(0, Math.round(Math.log(size / 200) / Math.log(1.5))); return Math.max(1, s / 16) ** BIG_POWER; };
 const BIG_POWER = 0.5;
 
 /** The layers of a frame. */
 export class RealLayers {
   // (Spots by their kind and ripples by theirs, each with a small program of its own.)
   spots = Object.values(SPOT).map(() => new Rows(14)); cracks = new Rows(12); waves = new Rows(16); shocks = new Rows(16); shades = new Rows(12); under = new Rows(12); lights = new Rows(12);
-  puffs = new Map<string, PuffBatch>();
+  puffs = new Map<string, PuffBatch>(); private spare: Rows[] = [];
+  /** Whether few are in view: each cloud's light then goes by its own size (`bigFor`), whatever it costs to draw it apart. */
+  finely = false;
   private get all(): Rows[] { return [...this.spots, this.cracks, this.waves, this.shocks, this.shades, this.under, this.lights]; }
   clear(): void {
     for (const r of this.all) r.clear();
-    for (const [k, b] of this.puffs) { if (!b.used) this.puffs.delete(k); b.used = false; b.rows.clear(); }
+    for (const [k, b] of this.puffs) { b.rows.clear(); if (!b.used) { this.puffs.delete(k); if (this.spare.length < 8) this.spare.push(b.rows); } b.used = false; }
   }
   get empty(): boolean { return this.count === 0; }
   get count(): number { let n = 0; for (const r of this.all) n += r.n; for (const b of this.puffs.values()) n += b.rows.n; return n; }
@@ -88,9 +91,9 @@ export class RealLayers {
   light(x: number, y: number, m: ArrayLike<number>, colour: RGB, alpha: number, how: number, below = false): void { this.round(below ? this.under : this.lights, x, y, m, colour, alpha, how); }
   /** The puffs of a colour whose heaps are about `size` design points wide, on a grid of their own; those of a higher `rank` are laid over the others. */
   puffsOf(colour: string, colours: () => PuffColours, size = 1, rank = 1): Rows {
-    const grid = gridFor(size), big = bigFor(size), key = `${rank}|${grid}|${big}|${colour}`;
+    const grid = gridFor(size), big = bigFor(size, this.finely), key = `${rank}|${grid}|${big}|${colour}`;
     let b = this.puffs.get(key);
-    if (!b) { b = { ...colours(), rows: new Rows(14), used: true, grid, big, rank }; this.puffs.set(key, b); }
+    if (!b) { b = { ...colours(), rows: this.spare.pop() ?? new Rows(14), used: true, grid, big, rank }; this.puffs.set(key, b); }
     b.used = true;
     return b.rows;
   }
@@ -453,18 +456,21 @@ void main() {
 const FS_CLOUD = `${HEAD}
 uniform sampler2D u_acc; uniform vec2 u_grid; uniform float u_unit; uniform float u_big; uniform float u_high; uniform vec3 u_lit; uniform vec3 u_dark; uniform vec3 u_soot; uniform vec3 u_hot; uniform float u_haze; uniform int u_rim; out vec4 o;
 vec4 at(ivec2 p) { return texelFetch(u_acc, clamp(p, ivec2(0), ivec2(u_grid) - 1), 0); }
+vec2 one_;
+float high(vec2 p) { return textureLod(u_acc, clamp(p, vec2(0.5), u_grid - 0.5) * one_, 0.0).r; }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy) + u_rim; vec4 c = at(p);
   o = vec4(0.0);
   // (A loop of one round: what has no cloud is left out also where there is no graphics card.)
   for (int once = 0; once < 1 && c.a > 0.004; once++) {
   // (Its measures grow with its heaps.)
-  float k = 1.0 / u_high, h = c.r * k, U = u_unit * u_big;
-  int e = max(1, int(1.2 * U + 0.5)), e2 = 4 * e, e3 = 13 * e;
-  float l = at(p - ivec2(e, 0)).r * k, r = at(p + ivec2(e, 0)).r * k, d = at(p - ivec2(0, e)).r * k, t = at(p + ivec2(0, e)).r * k;
-  float l2 = at(p - ivec2(e2, 0)).r * k, r2 = at(p + ivec2(e2, 0)).r * k, d2 = at(p - ivec2(0, e2)).r * k, t2 = at(p + ivec2(0, e2)).r * k;
-  float l3 = at(p - ivec2(e3, 0)).r * k, r3 = at(p + ivec2(e3, 0)).r * k, d3 = at(p - ivec2(0, e3)).r * k, t3 = at(p + ivec2(0, e3)).r * k;
-  vec2 g1 = vec2(r - l, t - d) / float(2 * e), g2 = vec2(r2 - l2, t2 - d2) / float(2 * e2), g3 = vec2(r3 - l3, t3 - d3) / float(2 * e3);
+  // (Read between the points of the grid: how far the light reaches is no whole number of them, and does not jump as one zooms.)
+  float k = 1.0 / u_high, h = c.r * k, U = u_unit * u_big, V = U * (1.0 + 0.1 * clamp((u_big - 1.0) / 0.3, 0.0, 1.0)), e = max(1.0, V), e2 = 4.0 * e, e3 = 13.0 * e;
+  vec2 m = vec2(p) + 0.5; one_ = 1.0 / vec2(textureSize(u_acc, 0));
+  float l = high(m - vec2(e, 0.0)) * k, r = high(m + vec2(e, 0.0)) * k, d = high(m - vec2(0.0, e)) * k, t = high(m + vec2(0.0, e)) * k;
+  float l2 = high(m - vec2(e2, 0.0)) * k, r2 = high(m + vec2(e2, 0.0)) * k, d2 = high(m - vec2(0.0, e2)) * k, t2 = high(m + vec2(0.0, e2)) * k;
+  float l3 = high(m - vec2(e3, 0.0)) * k, r3 = high(m + vec2(e3, 0.0)) * k, d3 = high(m - vec2(0.0, e3)) * k, t3 = high(m + vec2(0.0, e3)) * k;
+  vec2 g1 = vec2(r - l, t - d) / (2.0 * e), g2 = vec2(r2 - l2, t2 - d2) / (2.0 * e2), g3 = vec2(r3 - l3, t3 - d3) / (2.0 * e3);
   // (A steep rim counts no more than a slope: no hard lines round each heap.)
   g1 /= 1.0 + 0.7 * length(g1);
   vec2 g = 0.2 * g1 + 0.42 * g2 + 0.85 * g3;
@@ -472,7 +478,7 @@ void main() {
   // (Every heap light on its round top and dark in the folds round it, whichever side the light comes from: that is what tells cloud from rock.)
   float around = 0.25 * (l2 + r2 + d2 + t2), wide = 0.25 * (l3 + r3 + d3 + t3), hollow = clamp((around - h) / (5.0 * U + 0.35 * around), 0.0, 1.0), behind = 0.0;
   float top = mix(0.8, 1.0, smoothstep(-2.6 * U, 0.9 * U, h - around)) * mix(0.66, 1.0, smoothstep(-9.0 * U, 3.0 * U, h - wide));
-  for (int i = 1; i <= 3; i++) { float s = float(i * i) * 4.5 * U; float q = at(p + ivec2(-0.7 * s, 0.7 * s)).r * k; behind = max(behind, smoothstep(0.0, 1.1 * s, q - h - 0.8 * s)); }
+  for (int i = 1; i <= 3; i++) { float s = float(i * i) * 4.5 * U; float q = high(m + vec2(-0.7 * s, 0.7 * s)) * k; behind = max(behind, smoothstep(0.0, 1.1 * s, q - h - 0.8 * s)); }
   // (In the shade of large heaps the sky still lights their tops: else they are flat slabs, one on the other, seen from near.)
   float sun = smoothstep(0.16, 0.94, lit) * top * (1.0 - 0.36 * behind) * 1.12, sky = min(0.3, 0.16 * (u_big - 1.0)) * top * (0.3 + 0.7 * normalize(vec3(-g1 - g2, 1.0)).z);
   float shade = mix(sun + sky * (1.0 - min(1.0, sun)), 0.45 + 0.42 * lit, u_haze);
@@ -682,7 +688,7 @@ export class RealGL {
       gl.enable(gl.SCISSOR_TEST);
       gl.activeTexture(gl.TEXTURE0);
       // (One for each grid, never made smaller within a size of the picture: clouds of several sizes in a frame do not remake it.)
-      const was = this.targets.get(`heap ${k}`), heap = this.target(`heap ${k}`, Math.max(was?.w ?? 0, 64 * Math.ceil(gw / 64)), Math.max(was?.h ?? 0, 64 * Math.ceil(gh / 64)), true), high = this.floats ? 1 : 1 / 1024;
+      const was = this.targets.get(`heap ${k}`), heap = this.target(`heap ${k}`, Math.max(was?.w ?? 0, 64 * Math.ceil(gw / 64)), Math.max(was?.h ?? 0, 64 * Math.ceil(gh / 64)), true, true), high = this.floats ? 1 : 1 / 1024;
       gl.bindFramebuffer(gl.FRAMEBUFFER, heap.fbo); gl.viewport(0, 0, gw, gh); clip(rim); gl.clear(gl.COLOR_BUFFER_BIT);
       // (Heights, heat and soot: the most of any puff there. Covering: one over another. Neither asks which came first: the
       // small ones by a shorter program.)
@@ -708,7 +714,7 @@ export class RealGL {
       rows(c, this.tiles);
       if (!lit) continue;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
-      const l = this.prog(k <= 0.4 ? 'layCurved' : 'lay', VS_TILE, FS_LAY(k <= 0.4), [['i_rect', 4]], ['u_acc', 'u_cells']);
+      const l = this.prog(k < 0.9 ? 'layCurved' : 'lay', VS_TILE, FS_LAY(k < 0.9), [['i_rect', 4]], ['u_acc', 'u_cells']);
       use(l); over(); bind(0, lit.tex); gl.uniform1i(l.u.u_acc, 0); gl.uniform2f(l.u.u_cells, cw, ch);
       rows(l, this.tiles);
     }

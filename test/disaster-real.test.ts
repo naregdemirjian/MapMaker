@@ -498,3 +498,32 @@ test('from near an impact burns on as land on fire and an accident as embers in 
     assert.ok(b.fires > 0 && b.cores === 0, `${kind} from near: ${b.fires} fires, ${b.cores} lights`);
   }
 });
+
+test('while one zooms no piece of a cloud jumps: those there stay where they are, new ones grow out of the others', async () => {
+  const { drawReal } = await import('../src/render-engine/disaster-real.ts'), { RealLayers, bigFor } = await import('../src/render-engine/disaster-real-gl.ts');
+  // Each piece by its own number: where it is and how much of it there is, on the ground (those that share a number left out).
+  const pieces = (kind: 'volcano' | 'meteor' | 'accident' | 'earthquake', size: number, k: number, sec: number) => {
+    const L = new RealLayers(), out = new Map<number, { x: number; y: number; weight: number }>(), twice = new Set<number>();
+    L.finely = true;
+    drawReal(L, { kind, size, seed: 7, pace: 1, x: 0, y: 0, k, shape: [1.12, 0, 0, 0.89], round: [1, 0, 0, 1], age: 0, sec, wind: 1, stays: 1, thin: 1, share: 1, detail: 1, land: null, unit: 1 });
+    for (const b of L.puffs.values()) for (let i = 0; i < b.rows.n; i++) { const o = i * b.rows.width, f = b.rows.data, id = f[o + 10]; if (out.has(id)) twice.add(id); out.set(id, { x: f[o] / k, y: f[o + 1] / k, weight: (f[o + 6] * f[o + 9]) / k }); }
+    for (const id of twice) out.delete(id);
+    return out;
+  };
+  for (const [kind, size, from, to, sec] of [['volcano', 5, 1.2, 12, 5], ['meteor', 700, 1.2, 8, 2.2], ['meteor', 700, 1.2, 8, 5], ['accident', 5200, 6, 40, 3], ['earthquake', 7.8, 1, 8, 6]] as const) {
+    let before = pieces(kind, size, from, sec), came = 0;
+    for (let k = from * 1.03; k < to; k *= 1.03) {
+      const now = pieces(kind, size, k, sec), large = Math.max(...[...now.values()].map((p) => p.weight)), at = `${kind} at ${sec} s, ${k.toFixed(2)} points a km`;
+      for (const [id, p] of now) {
+        const q = before.get(id);
+        if (!q) { came++; assert.ok(p.weight < 0.3 * large, `${at}: a piece comes ${(p.weight / large).toFixed(2)} of the largest`); continue; }
+        assert.ok(Math.hypot(p.x - q.x, p.y - q.y) < 0.12 * large && Math.abs(p.weight - q.weight) < 0.2 * large, `${at}: a piece moves ${(Math.hypot(p.x - q.x, p.y - q.y) / large).toFixed(2)}, changes ${((p.weight - q.weight) / large).toFixed(2)}`);
+      }
+      for (const [id, q] of before) assert.ok(now.has(id) || q.weight < 0.3 * large, `${at}: a piece goes that was ${(q.weight / large).toFixed(2)} of the largest`);
+      before = now;
+    }
+    assert.ok(came > 20, `${kind}: more pieces from nearer (${came})`);
+  }
+  // Its light goes with its size: in steps too small to see where few are in view.
+  for (let size = 17; size < 1500; size *= 1.03) assert.ok(bigFor(size * 1.03, true) / bigFor(size, true) < 1.03, `the light of puffs ${size.toFixed(0)} points wide`);
+});

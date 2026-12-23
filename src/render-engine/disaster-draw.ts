@@ -709,7 +709,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   // (D13007: how finely each of the others is made, by how many of them are in view.)
   let reals = 0;
   for (let i = 0; i < nv; i++) if (groups[vgroup[i]].real) reals++;
-  const detail = Math.min(1, Math.max(0.12, Math.sqrt(9 / Math.max(1, reals))));
+  const detail = Math.min(1, Math.max(0.12, Math.sqrt(9 / Math.max(1, reals)))); realLayers.finely = detail >= 1;
   const L = layers, sh4 = [1, 0, 0, 1], M = [0, 0, 0, 0], M2 = [0, 0, 0, 0];
   const dotS = slotOf('dot', 64, DOT), flashS = slotOf('flash', 64, FLASH), fireS = slotOf('fire', 64, FIRE), emberS = slotOf('ember', 64, EMBER), sootS = slotOf('soot', 64, SOOT), softS = slotOf('soft', 64, SOFT), coreS = slotOf('core', 64, CORE);
   const cal = calendarOfSpace(space);
