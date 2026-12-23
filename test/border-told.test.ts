@@ -9,7 +9,7 @@ import * as cmd from '../src/domain/commands.ts';
 import { setBorderMoves } from '../src/domain/border-switches.ts';
 import { gregorian, addMs, instant, type Instant } from '../src/core-time/index.ts';
 import { MapRenderer, type ShotTransitionOptions } from '../src/render-engine/map-renderer.ts';
-import { keptLengths, toldSeconds, nameOf } from '../src/render-engine/front-flow.ts';
+import { keptLengths, shareOut, toldSeconds, nameOf } from '../src/render-engine/front-flow.ts';
 import { defaultShot, timeAt } from '../src/presentation/sequence.ts';
 import { transitionOptions } from '../src/presentation/export-driver.ts';
 import { movingFilm, secondsFor } from '../src/presentation/film-moves.ts';
@@ -101,9 +101,15 @@ test('what follows on waits for a length told by hand, and arrives after it; wit
   assert.ok(s.slice(2).every((x) => x < 1.2), `cut short by what follows: ${s.map((x) => x.toFixed(2)).join(' ')}`);
 });
 
-test('which told lengths are kept: all of them but a run told step by step, and those by which an advance would fall far behind', () => {
+test('which told lengths are kept: all of them but a run told step by step; a long crowded row shares the time evenly', () => {
   const at = (d: number): Instant => ({ day: d, ms: 0 }), mk = (id: string, d: number, len: number): Assignment => ({ effectId: id, value: 'V', t: at(d), end: at(d + len), transition: len ? { byHand: true } : null } as unknown as Assignment);
-  const kept = (list: Assignment[]) => { const k = keptLengths({ told: list.filter((a) => a.transition), seconds: 1.5, secs: (a, b) => (b.day - a.day) / 100, before: (a) => list[list.indexOf(a) - 1] ?? null, after: (a) => list[list.indexOf(a) + 1] ?? null }); return list.map((a) => (k.has(nameOf(a)) ? 1 : 0)).join(''); };
+  /** `behind`: how much later than on its date each step is shown. */
+  const lengths = (list: Assignment[], behind = 0) => {
+    const rows = keptLengths({ told: list.filter((a) => a.transition), seconds: 1.5, secs: (a, b) => (b.day - a.day) / 100, before: (a) => list[list.indexOf(a) - 1] ?? null, after: (a) => list[list.indexOf(a) + 1] ?? null }), late = (t: Instant) => behind * list.findIndex((a) => a.t.day === t.day);
+    for (let k = 0; k < 6 && shareOut(rows, 1.5, late); k++);
+    return list.map((a) => rows.flat().find((x) => x.name === nameOf(a))?.seconds ?? 0);
+  };
+  const kept = (list: Assignment[]) => lengths(list).map((x) => (x ? 1 : 0)).join('');
   // One among automatic steps: kept, longer or shorter than its gap to the next.
   assert.equal(kept([mk('a', 0, 0), mk('b', 100, 30), mk('c', 200, 0)]), '010');
   assert.equal(kept([mk('a', 0, 0), mk('b', 100, 300), mk('c', 200, 0)]), '010');
@@ -111,9 +117,13 @@ test('which told lengths are kept: all of them but a run told step by step, and 
   assert.equal(kept([mk('a', 0, 20), mk('b', 20, 20), mk('c', 40, 20), mk('d', 60, 20)]), '0000');
   // The last of them told much longer: that one is.
   assert.equal(kept([mk('a', 0, 20), mk('b', 20, 20), mk('c', 40, 200)]), '001');
-  // Many longer than their gaps, one after the other: the first few.
-  assert.equal(kept(Array.from({ length: 6 }, (_, i) => mk(`s${i}`, i * 20, 30))), '111000');
-  // After a rest the next one is again.
-  assert.equal(kept([...Array.from({ length: 5 }, (_, i) => mk(`s${i}`, i * 20, 30)), mk('late', 900, 30)]), '111001');
+  // Several longer than their gaps, one after the other: each its whole length.
+  const row = (n: number) => Array.from({ length: n }, (_, i) => mk(`s${i}`, i * 20, 30));
+  for (const n of [2, 3, 6]) assert.ok(lengths(row(n), 0.3).every((x) => x === toldSeconds(1.5, 0.3)), `${n}: ${lengths(row(n), 0.3)}`);
+  // Very many: all the same share of it, the smaller the less the borders fall behind the dates, never less than on them.
+  const [many, dates] = [lengths(row(20), 0.08), lengths(row(20))];
+  assert.ok(many.every((x) => Math.abs(x - many[0]) < 1e-9 && x > 0.8 && x < 1.65), String(many)); assert.ok(dates.every((x) => x >= 0.3 && x < many[0]), String(dates));
+  // After a rest the next one has its whole length again.
+  assert.equal(lengths([...row(20), mk('late', 1900, 30)])[20], toldSeconds(1.5, 0.3));
   assert.equal(toldSeconds(1.5, 1), 2); assert.equal(toldSeconds(1.5, 5), 5);
 });

@@ -99,6 +99,10 @@ test('the flow shares its time among the steps, not among their dates (D9008)', 
   const close = flowLag([{ at: 10, len: 0.01 }, { at: 10.01, len: 0.01 }, { at: 10.1, len: 0.001 }], 1.5, 60);
   assert.ok(shown(close, 10.1, 10.101) > 0.45 && Math.abs(shown(close, 10, 10.01) - shown(close, 10.1, 10.101)) < 0.01);
   // Far apart, each has all it needs.
+  // (D9026) Steps in a film's very last pictures have no time to be shown longer; those before them keep theirs, as far as they have caught up by then.
+  const last = [{ at: 10, len: 0.05 }, { at: 10.05, len: 0.05 }, { at: 10.1, len: 0.05 }, { at: 12.4, len: 0.05 }, { at: 12.45, len: 0.05 }], ends = flowLag(last, 1.5, 12.5);
+  assert.ok(Math.max(...ends.map(([, l]) => l)) > 1, `with steps at the end: ${JSON.stringify(ends)}`);
+  assert.ok(ends.every(([x, l]) => l <= 0.5 * Math.max(0, 12.5 - x) + 1e-6), 'and it has caught up by the last picture');
   const far = flowLag([{ at: 10, len: 0.01 }, { at: 20, len: 0.01 }], 1.5, 60);
   assert.ok(Math.abs(shown(far, 10, 10.01) - 0.75) < 0.01 && Math.abs(shown(far, 20, 20.01) - 0.75) < 0.01);
 });

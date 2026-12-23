@@ -38,6 +38,8 @@ export type Play =
     style?: 'border' | 'advance' | 'dissolve' | 'fade';
     /** The film's first and last day (else a little before the first change and after the last). */
     from?: number; to?: number;
+    /** (D9026) No film: History's Play at this speed, by its own clock. */
+    play?: true;
   };
 export type Edit =
   | { op: 'move'; change: number; to: number }
@@ -63,7 +65,7 @@ export interface Scenario {
    * the planner (D9002) and the new starts (D9003) must leave its picture as it was, to the pixel.
    */
   pin?: boolean;
-  /** Made with step 7 (D9010): not among the kept marks of `--old` and `--new`, which are never made anew for it. */
+  /** Made with step 7 (D9010) or after it: not among the kept marks of `--old` and `--new`, which are never made anew for it. */
   step7?: boolean;
 }
 
@@ -266,6 +268,20 @@ export function named(): Scenario[] {
   seven({ name: 'A country set free on one day in two parts, plain, a film', start: HELD, changes: [{ at: 0, owner: 'N', land: [R(2, 0.5, 5, 4.5)] }, { at: 0, owner: 'N', land: [R(5, 0.5, 7, 4.5), R(9, 0.5, 10, 2)] }], plays: [film(SLOW)] });
   // ---- a longer move beside another country taken at once on the same day (step 7b; D9024): it comes from that land too.
   seven({ name: 'Two countries of one day, the longer one beside one taken at once', hand: true, start: [{ owner: 'W', land: [R(0, 0, 12, 1)] }, { owner: 'M', land: [R(0, 1, 6, 5)] }, { owner: 'N', land: [R(6, 1, 12, 5)] }], changes: [{ at: 0, owner: 'W', land: [R(0, 1, 6, 5)], tr: by(180) }, { at: 0, owner: 'W', land: [R(6, 1, 12, 5)] }], plays: [WORK, film(SLOW)] });
+  // ---- a length told by hand among quick steps, in fast films and in Play (step 8; D9026): shown for its time, whatever comes before, inside or after it.
+  // (Six seconds after the last change: as a film of the whole history has them, until all have come.)
+  const YEARLY = 365.2425, after = (x: { changes: Change[] }, dps: number) => ({ to: Math.max(...x.changes.map((c) => c.at)) + 6 * dps });
+  const told = (x: Omit<Scenario, 'kind' | 'step7' | 'hand' | 'plays'>) => seven({ ...x, hand: true, plays: [film(FAST, after(x, FAST)), ...[YEARLY, 5 * YEARLY].map((dps) => ({ ...film(dps, after(x, dps)), play: true as const }))] });
+  told({ name: 'Told two years, after a step the year before, with steps a month and a year after', start: ROW, changes: [{ at: 0, owner: 'W', land: [strip(1)] }, { at: 365, owner: 'W', land: [strip(2)], tr: by(730) }, { at: 395, owner: 'W', land: [strip(3)] }, { at: 760, owner: 'W', land: [strip(4)] }] });
+  told({ name: 'Two of one day, one told a year, a next step behind each a month later', start: ROW, changes: [{ at: 0, owner: 'W', land: [R(2, 0, 4, 2.5)] }, { at: 0, owner: 'W', land: [R(2, 2.5, 4, 5)], tr: by(365) }, { at: 30, owner: 'W', land: [R(4, 0, 6, 2.5)] }, { at: 30, owner: 'W', land: [R(4, 2.5, 6, 5)] }] });
+  told({ name: 'Told four years, the land beside it taken before and after', start: ROW, changes: [{ at: 0, owner: 'W', land: [R(2, 0, 6, 1.7)] }, { at: 200, owner: 'W', land: [R(2, 1.7, 6, 3.4)], tr: by(1461) }, { at: 230, owner: 'W', land: [R(2, 3.4, 6, 5)] }] });
+  told({ name: 'Another country cuts into one told two years', start: ROW, changes: [{ at: 0, owner: 'W', land: [strip(1, 3)], tr: by(730) }, { at: 45, owner: 'E', land: [R(7, 0, 10, 5)] }] });
+  told({ name: 'Told two years, and taken back when it is half done', start: ROW, changes: [{ at: 0, owner: 'W', land: [strip(1, 2)], tr: by(730) }, { at: 365, owner: 'M', land: [strip(1)] }] });
+  told({ name: 'Five steps, each told twice as long as it is until the next', start: ROW, changes: [0, 1, 2, 3, 4].map((k) => ({ at: 60 * k, owner: 'W', land: [R(2 + 1.6 * k, 0, 3.6 + 1.6 * k, 5)], tr: by(120) })) });
+  told({ name: 'Ten steps, each told three times as long as it is until the next', start: ROW, changes: Array.from({ length: 10 }, (_, k) => ({ at: 40 * k, owner: 'W', land: [R(2 + 0.8 * k, 0, 2.8 + 0.8 * k, 5)], tr: by(120) })) });
+  told({ name: 'Five steps, each told to arrive as the next sets off', start: ROW, changes: [0, 1, 2, 3, 4].map((k) => ({ at: 60 * k, owner: 'W', land: [R(2 + 1.6 * k, 0, 3.6 + 1.6 * k, 5)], tr: by(60) })) });
+  told({ name: 'Real outlines: France told a year, Germany a month later', start: [{ owner: 'E', land: [REAL.Germany] }, { owner: 'M', land: [REAL.France] }, { owner: 'W', land: [REAL.Spain] }], changes: [{ at: 0, owner: 'W', land: [REAL.France], tr: by(365) }, { at: 30, owner: 'W', land: [REAL.Germany] }] });
+  told({ name: 'The last change of all told two years, quick steps before it', start: ROW, changes: [{ at: 0, owner: 'W', land: [strip(1)] }, { at: 20, owner: 'W', land: [strip(2)] }, { at: 40, owner: 'W', land: [strip(3, 4)], tr: by(730) }] });
   return s;
 }
 

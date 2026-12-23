@@ -243,11 +243,13 @@ export function flowLag(fast: readonly FastMove[], seconds: number, end = Infini
   }
   /** How far behind it may be at a place: it must have caught up at the end. */
   const room = (x: number) => Math.max(0, Math.min(BEHIND_AT_MOST, CATCH_UP * (end - x)));
+  /** (D9026) What a crowd can have at most, whatever those before it give up: less than they, near the film's end. */
+  const cap = has.map(() => Infinity);
   /** Through some stretches with every step shown for so long: how far behind it is after each; null: more than it may. */
   const through = (c: Crowd, level: number, each?: (i: number, lag: number) => void): number | null => {
     let lag = c.from;
     for (let i = c.i0; i < c.i1; i++) {
-      const d = at[i + 1]! - at[i]!, more = d * Math.max(0, level / has[i]! - 1), most = room(at[i + 1]!);
+      const d = at[i + 1]! - at[i]!, more = d * Math.max(0, Math.min(level, cap[i]!) / has[i]! - 1), most = room(at[i + 1]!);
       if (more > 0 && lag + more > most + 1e-9) return null;
       lag = has[i] === Infinity ? Math.max(0, lag - CATCH_UP * d) : Math.min(lag + more, most);
       each?.(i, lag);
@@ -268,6 +270,7 @@ export function flowLag(fast: readonly FastMove[], seconds: number, end = Infini
     const fromLast = (c: Crowd | undefined) => (c ? Math.max(0, through(c, c.level)! - CATCH_UP * (at[i0]! - at[c.i1]!)) : start ? Math.max(0, start.lag - CATCH_UP * (at[i0]! - start.at)) : 0);
     let c = levelled({ i0, i1: i, from: fromLast(crowds[crowds.length - 1]), level: 0 });
     // (Still behind from the crowd before, which had more: the two share.)
+    if (c.from > 0 && end < Infinity && crowds.length && c.level < crowds[crowds.length - 1]!.level - 1e-6) cap.fill(levelled({ i0, i1: i, from: 0, level: 0 }).level, i0, i);
     while (c.from > 0 && crowds.length && c.level < crowds[crowds.length - 1]!.level - 1e-6) { const last = crowds.pop()!; c = levelled({ i0: last.i0, i1: c.i1, from: last.from, level: 0 }); }
     crowds.push(c);
   }
