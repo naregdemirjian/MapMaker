@@ -89,3 +89,20 @@ at those strengths; it runs in a build from before the step too (no setting ther
 (And the lava world farther out: `mild170`, `mild310`, `mild560` with `{"distance":216}`, `168`, `120`: times the Earth's
 light.) Four at once went well here (three to six minutes). `step2-sheets.py` lays them out; its first lines say which
 folders it takes, the head of each sheet which shots.
+
+**Step 3's preparation** (clouds and air; `../step3/BRIEF.md` says what came of it; nothing of it is in the app). In `clouds/`,
+run from the repository's root; what is fetched (NASA, ISCCP) goes to the folder named, never into the repository:
+
+- `measured.py`: what the Earth's clouds measure; `fields.ts` and `cover.py`: the app's own climate of the Earth and the rule
+  for how much cloud where, against the satellites; `shapes.py`: widths, stretch and share of a cloud picture; `weather.py`:
+  the made-up weather, beside NASA's. Each file's first lines say how to run it.
+- **The trial on own planets**: `trial.diff` (clouds on them through the Earth's drawing; the heavier drawing for timing) and
+  `ozone.diff` (ozone by a planet's oxygen, with its test: ready to be taken in), both made against the app of 23 December.
+  In a scratch copy, as "The trial" above, then
+
+      ROOT=<scratch> node docs/research/globe/overhaul/kit/clouds/trial-planet.mjs <out> 5086 desert
+      ROOT=<scratch> FULL=1 REUSE=1 node docs/research/globe/overhaul/kit/clouds/trial-planet.mjs <out> 5086 desert time
+
+  (three and a half minutes; the second times it. Port 5061 is refused by browsers.) It calls `planet.py`: a planet's own climate
+  made into its weather.
+- `step3-before.py <shots> <out.jpg>`: the sheet of the eight worlds as they were before the step.

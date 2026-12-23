@@ -36,6 +36,7 @@ k2, p2 = fit(terms(R, 3)); say('trial 2, the measured rain', k2, p2); k3, p3 = f
 print("the app's rain beside the measured:", score(P, None, R), 'mm a month; means %.0f and %.0f' % (mean(P), mean(R)))
 for name, s in (('sea', land < 0.3), ('land', land > 0.7), ('within 25 degrees', al < 25), ('25 to 60', (al >= 25) & (al < 60)), ('beyond 60', al >= 60)): print('  trial 1', name, score(p1, s), '| trial 2', score(p2, s))
 for k in (1.2, 1.35, 1.5): q = np.clip(mean(p1) + (p1 - mean(p1)) * k, 0, 100); print(f'  trial 1 stretched {k} times about its mean:', score(q), 'lowest and highest twentieth', np.percentile(q, [5, 95]).round(), 'measured', np.percentile(Y, [5, 95]).round())
+np.savez(f'{S}/rule.npz', stretched=np.clip(mean(p1) + (p1 - mean(p1)) * 1.35, 0, 100), rule=p1, measured=Y)   # (for weather.py)
 if len(sys.argv) > 2:
     from PIL import Image, ImageDraw, ImageFont
     w0, h0 = 600, 300; LA, LO = np.meshgrid(90 - (np.arange(h0) + .5) * 180 / h0, -180 + (np.arange(w0) + .5) * 360 / w0, indexing='ij'); q = unit(LA, LO).reshape(-1, 3); idx = np.zeros((len(q), 4), int); wt = np.zeros((len(q), 4))

@@ -3,6 +3,35 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1017. A planet whose seas boiled away has air as deep as it is, not six times too deep (23 December 2026)
+
+**Why.** Found while photographing for step 3: the Studio's scorched world, and an Earth-like planet a tenth nearer to its
+star than the Earth, had a deep violet sky. The globe took the depth of a planet's air from the model's first balance, which
+leaves the seas in place whatever the heat: 2,039 degrees for a world of 108.
+
+**What** (`asItIsNow`, `globe-paint.ts`; tested). The second calculation's planets are read as they are now: without air they
+cannot hold (as D1008 did), and dry where the model says that their seas boiled away. The air is then as deep as by the
+planet's own climate:
+
+| | before | now | by its climate |
+|---|---|---|---|
+| scorched | 68.0 km | 11.4 | 11.2 |
+| the same nearer in (0.3 of the Earth's distance) | 83.3 | 13.9 | 13.7 |
+| Earth-like at 0.9 of the Earth's distance | 48.1 | 8.0 | 8.0 |
+
+Every other as before; so too seas kept by hand, where the model itself says 2,033 degrees, and the first calculation's
+planets, which keep their seas. Kept planets show it: nothing of them is changed.
+
+**With it**: whether a planet may glow goes by the same (`mayGlow`), so the scorched kind opens in "Your map" by D1013's own
+rule (in "Photo" before), and its model is not asked for a glow it has not.
+
+**Checked** in the app, before and now: `docs/research/globe/overhaul/mends/D1017-air.jpg`; a planet by a giant star the same;
+six kinds opened, each as the rule says.
+
+**Not here**: ozone by a planet's oxygen is air by its makeup, step 3's: ready and tested in `kit/clouds/ozone.diff`, not in the
+app. Map Studio's `ownRock` and `tintsMeanwhile` read the same first balance, and take such a dry world of 0 degrees for rock
+baked dry: told to the control room.
+
 ### D1016. While History plays, borders move on the globe as on the flat map (22 December 2026)
 
 **Why.** Left open in D1012: with D9006 a change glides over the flat map while History plays; on the globe it jumped.
@@ -35,6 +64,11 @@ Kept planets show it too: colours are not kept (D341).
 
 **Checked** in the app, before and now: `docs/research/globe/overhaul/mends/D1015-airless.jpg`. Half a second for the largest
 picture, between frames, these worlds only.
+
+**Further, 23 December** (`bareGround`): the rule ended exactly at Mars's air, and the Studio's inactive world (a hair over it)
+was olive; so was the rock of worlds baked dry. Now wholly bare where Map Studio's rule for the flat map says so (D4016: too
+little air for water, or rock baked dry), so that both views agree; else by degrees up to a tenth of the Earth's air.
+Pictures: `mends/D1017-air.jpg`. Under an air like the Earth's it hardly shows.
 
 ### D1014. Never another planet on a planet's globe while its own is made (22 December 2026)
 
@@ -84,8 +118,8 @@ green. To be widened when step 3's clouds make it at least as rich.
 there stays. In "Photo" a globe whose flat map stood over the planet's night opens on the whole planet by day (D1011). Plan's
 notes are read when Plan is first opened: a planet with something in the notes alone opens in "Photo" until then. A saved
 view, a film and a shot keep no look of the globe today (read, not tried): they are made in the one chosen. The Planet
-Studio's scorched kind and its hothouse open in "Photo" too: from the settings alone they may glow; by the model they do not
-(196 and 480 °C at most). The hothouse is a white ball in both looks, its map hidden by its air; the scorched one violet in both.
+Studio's hothouse opens in "Photo" too: from the settings alone it may glow; by the model it does not (480 °C at most). It is
+a white ball in both looks, its map hidden by its air. (The scorched kind did so too, and was violet in both, until D1017.)
 
 **Checked** in the app: eleven openings over three maps, a look chosen, the page loaded again, a country drawn; coloured as
 an atlas and undone; a planned land in Plan. **Never on a black ball**: an Earth-like, a cold airless and a giant star's
