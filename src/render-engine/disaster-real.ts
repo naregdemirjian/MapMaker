@@ -350,7 +350,7 @@ function impact(L: RealLayers, o: RealOne): void {
     if (crater > 0) { const rc = Math.max(C * partSize(crater), 2.5 * small), share = 0.2; L.spot(rc > 9 * u ? SPOT.crater : SPOT.small, o.x, o.y, turned(sh, Math.cos(turn), Math.sin(turn), rc / share, rc / share), o.seed, m.ground * Math.max(l.crater, l.thrown) * o.stays * Math.min(1, crater), rgb(colourOf(o, 'groundColour')), share, clamp((Math.log10(o.size) - 2.5) / 1.2)); }
   }
   // Fires in the burnt land, for some days.
-  const fires = part('fires'), on = m.fires * left(o.age, 1.2, 1.3) * o.stays * fires;
+  const fires = part('fires'), on = m.fires * l.fires * o.stays * fires;
   if (fires > 0 && on > 0 && dry) {
     if (near < 1) L.light(o.x, o.y, even(sh, 5 * small), EMBER, 0.85 * Math.min(1, on) * (1 - near), LIGHT.core, true);
     const hf = drawn(o.seed ^ 0x31);

@@ -160,8 +160,8 @@ export function impactMoment(t: number): ImpactMoment {
     ground: inFrom(h, 0.5, 2.6), fires: inFrom(h, 1.6, 4),
   };
 }
-/** What is left of it: the burnt land greens, what was thrown out weathers over tens of years, the crater is for good. */
-export const impactLeft = (age: number) => ({ burnt: Math.max(0.12, left(age, 2 * YEAR, 4 * YEAR)), thrown: left(age, 10 * YEAR, 40 * YEAR), crater: Math.max(0.6, left(age, 30 * YEAR, 200 * YEAR)) });
+/** What is left of it: fires for some days, the burnt land greens, what was thrown out weathers over tens of years, the crater is for good. */
+export const impactLeft = (age: number) => ({ fires: left(age, 1.2, 1.3), burnt: Math.max(0.12, left(age, 2 * YEAR, 4 * YEAR)), thrown: left(age, 10 * YEAR, 40 * YEAR), crater: Math.max(0.6, left(age, 30 * YEAR, 200 * YEAR)) });
 
 /** A nuclear accident `t` seconds into its play: the blast, the steam and dust thrown up, the core burning on, how far its smoke has come downwind (`trail`, 0 to 1), the ruined site. */
 export interface AccidentMoment { flash: number; cloud: { size: number; alpha: number; drift: number } | null; glow: number; trail: number; ground: number }

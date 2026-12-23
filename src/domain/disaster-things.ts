@@ -10,8 +10,8 @@ import { parseJSON } from '../temporal-engine/engine.ts';
 import { sculptOf } from '../world-model/world-settings.ts';
 import { FIELD_TYPES, daysBetween, distanceBearing, fieldLayerStyleOf, fieldSourceOf, lifespan, sourceReach, sourceValue, strengthAt, aliveAt, type FieldSource, type FieldType } from './fields.ts';
 import { DISASTERS, areaPart, dangerZones, isDisasterId, lookChecked, nuclearRings, planDisaster, strikeLookAfter, type DisasterId, type DisasterLook, type DisasterPlan, type LookChange } from './disasters.ts';
-import { KIND_LOOKS, signSize, sizeAsYield, staysAt } from './disaster-looks.ts';
-import { accidentKm, eruptionKm, impactKm, quakeKm } from './disaster-real.ts';
+import { KIND_LOOKS, firesAt, partOf, signSize, sizeAsYield, staysAt, type RealPart } from './disaster-looks.ts';
+import { accidentKm, accidentLeft, eruptionKm, eruptionLeft, impactKm, impactLeft, quakeKm, quakeLeft } from './disaster-real.ts';
 import { setStrikes, setYields, strikeAt, type DisasterSet } from './disaster-sets.ts';
 
 /** What each source of a disaster carries: which disaster, what was asked for, and which of its conditions this is. */
@@ -251,6 +251,8 @@ export function disasterAt(world: World, spaceId: string, t: Instant, lon: numbe
   let best: string | null = null, bestD = Infinity;
   for (const th of disasterThings(world).values()) {
     if (th.spaceId !== spaceId || !th.t || compare(th.t, t) > 0) continue;
+    // (D13007) All its layers hidden: nothing of it is seen, nothing to press.
+    if (th.parts.length && !th.parts.some((p) => world.get('layer', p.layerId)?.visible)) continue;
     // (D13002) A set: the nearest of its strikes that has struck, pressed on its sign, its burnt ground or within its
     // outer ring (one kept from before: on its blast).
     if (th.set) {
@@ -379,7 +381,21 @@ export function disasterStages(th: DisasterThing): Array<{ name: string; days: n
     const life = lifespan(s);
     if (life >= 1 && life < 36500) out.push({ name: `${cap(p.name)} gone`, days: life });
   }
-  return out.sort((a, b) => a.days - b.days);
+  return [...out, ...lookStages(th)].sort((a, b) => a.days - b.days);
+}
+/** (D13007) What a look leaves that no condition says, and when it has gone or healed: of the parts it shows; all of it, where it is told to stay so long and no longer. */
+function lookStages(th: DisasterThing): Array<{ name: string; days: number }> {
+  const look = th.look, stays = look?.appearance ? look.style?.stays : undefined, rows: Array<[RealPart, string, number]> = [];
+  const until = (f: (age: number) => number, low: number) => { let a = 0, b = 150_000; for (let i = 0; i < 48; i++) { const m = (a + b) / 2; if (f(m) > low) a = m; else b = m; } return b; };
+  if (look?.appearance === 'realistic') switch (th.kind) {
+    case 'nuclear': rows.push(['fires', 'Fires out', until(firesAt, 0.05)]); break;
+    case 'earthquake': rows.push(['ground', 'Broken ground grown over', until((a) => quakeLeft(a).ground, 0.25)]); break;
+    case 'volcano': rows.push(['plume', 'Column of ash gone', until((a) => eruptionLeft(a, th.size).plume, 0.05)], ['ground', 'Slopes green again', until((a) => eruptionLeft(a, th.size).slopes, 0.5)]); break;
+    case 'meteor': rows.push(['fires', 'Fires out', until((a) => impactLeft(a).fires, 0.05)], ['ground', 'Burnt land green again', until((a) => impactLeft(a).burnt, 0.15)]); break;
+    case 'accident': rows.push(['glow', 'Core burnt out', until((a) => accidentLeft(a).glow, 0.05)], ['forest', 'Forest downwind dead', 26], ['forest', 'Forest green again', until((a) => (a < 30 ? 1 : accidentLeft(a).forest), 0.1)]); break;
+    default: break;
+  }
+  return [...rows.filter(([part, , days]) => partOf(look!.style, part) > 0 && (!stays || days < stays)).map(([, name, days]) => ({ name, days })), ...(stays ? [{ name: 'All of it gone', days: stays }] : [])];
 }
 
 /** A template by its kind. */

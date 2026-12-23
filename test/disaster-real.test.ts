@@ -252,6 +252,34 @@ test('from its Symbol to how it looks from above and back: one step, one undo, t
   }
 });
 
+test('its stages in time name what the look leaves: when it has truly gone, only of the parts shown, nothing after the day all of it goes', async () => {
+  const { world, cmd, spaceId, t } = await project();
+  const { disasterThings, disasterStages } = await import('../src/domain/disaster-things.ts');
+  const rows = (id: DisasterId, style?: LookStyle, appearance: 'realistic' | 'symbol' = 'realistic') => {
+    cmd.addDisaster(world, { spaceId, disaster: id, size: sizeOf(id).value, windDeg: 60, at: [15, 42], t, seed: 5, look: { ...real(id, style ? { style } : {}), appearance } });
+    const th = [...disasterThings(world).values()].at(-1)!, all = disasterStages(th);
+    cmd.removeDisaster(world, th.id);
+    assert.deepEqual(all.map((r) => r.days), [...all.map((r) => r.days)].sort((a, b) => a - b), id);
+    return all;
+  };
+  const names = (list: ReturnType<typeof rows>) => list.map((r) => r.name), day = (list: ReturnType<typeof rows>, name: string) => list.find((r) => r.name === name)!.days;
+  assert.deepEqual(names(rows('meteor')), ['It strikes', 'Fires out', 'Burnt land green again']);
+  assert.deepEqual(names(rows('earthquake')), ['It strikes', 'Broken ground grown over']);
+  assert.deepEqual(names(rows('accident')), ['It strikes', 'Core burnt out', 'Forest downwind dead', 'Forest green again']);
+  for (const n of ['Lava gone', 'Column of ash gone', 'Slopes green again']) assert.ok(names(rows('volcano')).includes(n), n);
+  assert.deepEqual(names(rows('nuclear')), ['It strikes', 'Fires out']);
+  assert.deepEqual(names(rows('drought')).filter((n) => /green|out$/.test(n)), [], 'a slow one: its conditions say it');
+  // On the day itself it is gone, the day before the fires still glow.
+  const out = day(rows('meteor'), 'Fires out');
+  assert.ok(out > 3 && out < 9 && impactLeft(out + 0.1).fires <= 0.05 && impactLeft(out - 1).fires > 0.05);
+  assert.ok(accidentLeft(day(rows('accident'), 'Forest downwind dead')).forest === 1 && accidentLeft(day(rows('accident'), 'Forest green again')).forest < 0.11);
+  // A part switched off has no row; a look that stays a month has one for its end and none after; a sign has none of them.
+  assert.deepEqual(names(rows('meteor', { parts: { fires: 0 } })), ['It strikes', 'Burnt land green again']);
+  assert.deepEqual(rows('meteor', { stays: 30 }).slice(-1), [{ name: 'All of it gone', days: 30 }]);
+  assert.deepEqual(names(rows('meteor', { stays: 30 })), ['It strikes', 'Fires out', 'All of it gone']);
+  assert.deepEqual(names(rows('accident', undefined, 'symbol')).filter((n) => /Forest|Core/.test(n)), []);
+});
+
 test("an impact's crater: under its sign a hole in the heights, dry where there was land; seen from above it is drawn and the heights are left alone", async () => {
   const { world, cmd, spaceId, t } = await project();
   const { sculptOf } = await import('../src/world-model/world-settings.ts');
@@ -316,6 +344,11 @@ test('pressed where it is seen from above: on its broken fault from end to end, 
     assert.equal(at(10, deg(1.2 * r)), null, `${id}: not ${(1.2 * r).toFixed(1)} km off`);
     if (id === 'earthquake') { const half = quakeKm(size).fault / 2; assert.ok(half > 1.3 * r); assert.equal(at(10 + deg(0.95 * half), 0), thing.id, 'at the far end of its fault'); assert.equal(at(10 + deg(0.95 * half), deg(4)), null, 'not beside it'); }
     assert.equal(at(10, 0, -1), null, 'not before it struck');
+    // One of its layers hidden: still seen, still pressed; all of them: nothing there to press.
+    const layers = [...new Set(thing.parts.map((p) => p.layerId))];
+    layers.forEach((l, i) => { cmd.updateLayer(world, l, { visible: 0 }); assert.equal(at(10, 0), i < layers.length - 1 ? thing.id : null, `${id}: ${i + 1} of ${layers.length} layers hidden`); });
+    for (const l of layers) cmd.updateLayer(world, l, { visible: 1 });
+    assert.equal(at(10, 0), thing.id);
     cmd.removeDisaster(world, thing.id);
   }
 });

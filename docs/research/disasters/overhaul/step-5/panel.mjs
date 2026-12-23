@@ -27,7 +27,7 @@ for (const kind of kinds) {
   await p.getByTestId(`disaster-more-part-${parts[0]}`).uncheck(); await p.waitForTimeout(200);
   const off = await a.run((m, s) => { const id = s.selection.id; const ev = window.__disasterLooks.things(s.world).find((t) => t.id === id); return { style: ev.look.style ?? null, parts: ev.parts.map((q) => `${q.name}${q.source.hidden ? ' (off)' : ''}${q.source.dress ? ` [${q.source.dress}]` : ''}`) }; }).catch((e) => e.message);
   console.log(kind, 'off', JSON.stringify(off));
-  await a.run((m, s) => { s.undo(); }); await p.waitForTimeout(150);
+  await a.run((m, s) => { s.undo(); }); await p.waitForTimeout(50); await p.waitForFunction(() => !window.__mapmaker.store.stepping); await p.waitForTimeout(300);
   console.log(kind, 'back', await p.getByTestId(`disaster-more-part-${parts[0]}`).isChecked());
   // (Taken away again: the next one lies on a clean map.)
   await a.run((m, s) => { for (const t of window.__disasterLooks.things(s.world)) s.execute((w) => m.bench.commands.removeDisaster(w, t.id)); });
