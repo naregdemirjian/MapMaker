@@ -1,7 +1,7 @@
 // All of the kept checks of the border moves, in parts side by side, each with a line when it is done (D9015); what
 // measures time (the pace) at the end, alone. After a build; best in a snapshot of its own (CLAUDE.md, "The routine").
-//   node e2e/border-all.mjs                    everything, three at a time (about 25 minutes)
-//   node e2e/border-all.mjs --only=yard,old    some of: types suite ui views films yard old new no-pace full pace (or one part of them: yard-1-2)
+//   node e2e/border-all.mjs                    everything, three at a time (about half an hour)
+//   node e2e/border-all.mjs --only=yard,old    some of: types suite ui views films looks yard old new no-pace full pace (or one part of them: yard-1-2)
 //   ... --at=4                                 so many at a time
 // The logs: e2e/output/border-all/<name>.log. At the end: the yardstick's table over all its parts, and what failed.
 import { spawn } from 'node:child_process';
@@ -30,6 +30,7 @@ yard('old', '--old');
 yard('new', '--new');
 yard('no-pace', '--new', '--no-pace');
 add('films', 'films', node('e2e/border-films.e2e.ts'));
+for (let k = 1; k <= 7; k++) add('looks', `looks-${k}`, node('e2e/border-looks.e2e.ts', `--part=${k}/7`));
 add('types', 'types', ['npx', ['tsc', '-p', 'tsconfig.json']]);
 add('pace', 'pace', node('e2e/border-pace.e2e.ts'), true);
 

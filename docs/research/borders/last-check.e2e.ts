@@ -8,18 +8,26 @@
 //   back     Germany takes the east of France with the brush, France takes most of it back while it is still on its way
 //   longer   France and Italy taken on one day; "Later by 3 months" for France, and Play pressed at once
 //   split    Germany split in two along a line and united again; two countries joined into a new one, and set apart again
+//   west     (step 8) Poland moved west: on one day it loses its east to Ukraine, Belarus and Lithuania and gains the east of Germany
+//   three    (step 8) Poland divided by Germany, Austria and Ukraine with the Split tool, one of the three told to take two months
+//            longer; three weeks later Germany takes Denmark
+//   rome     (step 8) Italy takes in three centuries what was Rome's, much of it overseas, France told to take seven years longer
+// The last three play History (west and three also show one moment in the three views), then make the film of "+ Whole history"
+// and export it (24 pictures of it, and how long each change is seen).
+// --flags: the countries filled with their flags (west and three have them anyway; --plain: not).
 //   node --disable-warning=ExperimentalWarning docs/research/borders/last-check.e2e.ts --story=war     (after a build; side by side)
 // To e2e/output/last-check-<story>/.
 import { join } from 'node:path';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { Harness } from '../../../e2e/harness.ts';
 
 process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
 type YMD = [number, number, number];
-const STORIES = ['annexed', 'war', 'back', 'longer', 'split'], which = process.argv.find((a) => a.startsWith('--story='))?.slice(8) ?? 'annexed';
+const STORIES = ['annexed', 'war', 'back', 'longer', 'split', 'west', 'three', 'rome'], which = process.argv.find((a) => a.startsWith('--story='))?.slice(8) ?? 'annexed';
 if (!STORIES.includes(which)) throw new Error(`--story= is one of ${STORIES.join(', ')}`);
-const h = new Harness(`last-check-${which}`, 4530 + STORIES.indexOf(which));
-const COUNTRIES = ['Spain', 'Portugal', 'France', 'Italy', 'Switzerland', 'Belgium', 'Netherlands', 'Luxembourg', 'Germany', 'Austria', 'Czech Republic', 'Denmark', 'Poland', 'Norway', 'Sweden', 'Hungary', 'Slovakia', 'Slovenia', 'Croatia', 'Bosnia and Herzegovina', 'Serbia', 'Greece', 'Albania', 'Lithuania', 'Latvia', 'Estonia', 'Belarus', 'Ukraine', 'Romania', 'Bulgaria'];
+const flags = !process.argv.includes('--plain') && (process.argv.includes('--flags') || which === 'west' || which === 'three');
+const h = new Harness(`last-check-${which}${process.argv.includes('--flags') ? '-flags' : ''}`, 4530 + STORIES.indexOf(which));
+const COUNTRIES = ['Spain', 'Portugal', 'France', 'Italy', 'Switzerland', 'Belgium', 'Netherlands', 'Luxembourg', 'Germany', 'Austria', 'Czech Republic', 'Denmark', 'Poland', 'Norway', 'Sweden', 'Hungary', 'Slovakia', 'Slovenia', 'Croatia', 'Bosnia and Herzegovina', 'Serbia', 'Greece', 'Albania', 'Lithuania', 'Latvia', 'Estonia', 'Belarus', 'Ukraine', 'Romania', 'Bulgaria', ...(which === 'rome' ? ['Tunisia', 'Libya', 'Egypt', 'Algeria', 'Morocco', 'Turkey', 'Syria', 'United Kingdom'] : [])];
 
 try {
   await h.open();
@@ -38,7 +46,7 @@ try {
       cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.font = '14px sans-serif'; cx.textBaseline = 'top'; cx.imageSmoothingQuality = 'high';
       for (const [i, s] of all.entries()) {
         const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${s.png}`)).blob()), x = (i % cols) * (W + 4), y = Math.floor(i / cols) * (H + 4);
-        cx.drawImage(im, x, y, W, H); cx.fillStyle = '#fff'; cx.fillText(s.says, x + 6, y + 5);
+        const k = Math.min(W / im.width, H / im.height); cx.drawImage(im, x, y, im.width * k, im.height * k); cx.fillStyle = '#fff'; cx.fillText(s.says, x + 6, y + 5);
       }
       const bytes = new Uint8Array(await (await cv.convertToBlob({ type: 'image/png' })).arrayBuffer()); let bin = '';
       for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
@@ -56,6 +64,7 @@ try {
     for (const n of names) { await page.getByTestId('country-search').fill(n); await page.getByTestId(`country-${n}`).check(); }
     await page.getByTestId('country-search').fill('');
     await page.getByTestId(event ? 'countries-as-event' : 'countries-as-start').check();
+    if (flags) { const more = page.getByTestId('add-countries-more'); if (!(await more.evaluate((x) => (x as HTMLDetailsElement).open))) await more.locator('summary').click(); await page.getByTestId('countries-flags').check(); }
     if (event) await page.getByLabel('Event name').fill(event);
     await page.getByTestId('add-countries-go').click();
     await page.getByTestId('add-countries').waitFor({ state: 'detached', timeout: 60000 });
@@ -146,6 +155,52 @@ try {
     }
     console.log(`    turned back within a second and a half: ${turned.length}${turned.length ? `: ${turned.slice(0, 6).join('; ')}` : ''}`);
     writeFileSync(join(h.out, `${name}.json`), JSON.stringify(got));
+  };
+
+  type Way = 'map' | 'terrain' | 'globe';
+  /** The View button: the plain map, the terrain view, the globe. */
+  const see = async (way: Way) => {
+    if (await page.evaluate((w) => (window as any).__mapmaker.store.viewNow() === w, way)) return;
+    await page.getByTestId('view-button').click();
+    await page.getByTestId('view-menu').getByRole('menuitemradio', { name: way === 'map' ? /^Plain map/ : way === 'terrain' ? /^Terrain/ : /^Globe/ }).first().click();
+    await page.waitForFunction((w) => (window as any).__mapmaker.store.viewNow() === w, way);
+    if (way === 'globe') await page.waitForFunction(() => document.querySelector('[data-testid=globe-panel]')?.getAttribute('data-ready') === 'yes' && !!(window as any).__globeMap?.().base, undefined, { timeout: 60000 });
+    await page.waitForTimeout(way === 'map' ? 900 : 5000);
+  };
+  /** One moment, its borders on the move, in the three views. */
+  const views = async (d: YMD) => {
+    await setDay(d);
+    for (const way of ['map', 'terrain', 'globe'] as Way[]) { await see(way); await shot(`view-${way}`); }
+    await see('map');
+  };
+
+  /**
+   * The film of the whole history by its own button, framed on the story's land (`lon`, `lat`, degrees wide): how long each
+   * change is seen under way, and 24 pictures of it as "Quick test export" writes them.
+   */
+  const film = async (name: string, frame: [number, number, number], from = 0, to = 1e9) => {
+    await page.getByTestId('studio-present').click();
+    await page.waitForTimeout(500);
+    await page.getByRole('button', { name: '+ Whole history' }).first().click();
+    await page.waitForTimeout(1200);
+    await page.evaluate(([lon, lat, wide]) => {
+      const m = (window as any).__mapmaker, s = m.store, st = JSON.parse(s.world.get('sequence', s.shotId).settings);
+      s.execute((w: any) => m.bench.commands.updateSequence(w, s.shotId, { settings: { ...st, camera: st.camera.map((k: any) => ({ ...k, camera: { ...k.camera, lon, lat, zoom: Math.log2(360 / wide) } })) } }));
+    }, frame);
+    const got = await page.evaluate(() => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench, st = JSON.parse(s.world.get('sequence', s.shotId).settings), W = 480, H = 270, r = new B.MapRenderer(), moves = new Map<string, [number, number]>();
+      const c = new OffscreenCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true }), def = { ...B.PASS_DEFS.find((d: any) => d.name === 'fills') };
+      for (let n = 0; n < st.frames; n++) { B.renderFrame(x, r, s.world, s.engine, st, n, def, W, H, null); for (const q of r.lastMoves) if (q.progress > 0 && q.progress < 1) { const w = moves.get(q.effectId); if (w) w[1] = n; else moves.set(q.effectId, [n, n]); } }
+      const says = [...moves].map(([id, [a, b]]) => { const e = s.world.get('effect', id), ev = s.world.get('event', e.event_id); return `${ev?.name ?? '?'}: ${(a / st.fps).toFixed(2)} to ${(b / st.fps).toFixed(2)} s, ${((b - a + 1) / st.fps).toFixed(2)} s`; });
+      return { says, seconds: st.frames / st.fps, fps: st.fps as number, frames: st.frames as number };
+    });
+    console.log(`\n  the film, ${got.seconds.toFixed(1)} s; each change seen under way:\n    ${got.says.join('\n    ')}`);
+    await page.getByTestId('present-page-export').click();
+    await page.getByTestId('export-preview').click();
+    await page.getByTestId('export-result').waitFor({ timeout: 300000 });
+    const dir = join(((await page.locator('[data-testid=export-result] .path').textContent()) ?? '').trim(), 'all'), files = readdirSync(dir).filter((f) => f.endsWith('.png')).sort();
+    const a = Math.round(from * got.fps), z = Math.min(files.length - 1, Math.round(to * got.fps));
+    await sheet(Array.from({ length: 24 }, (_, i) => Math.round(a + ((z - a) * i) / 23)).map((n) => ({ png: readFileSync(join(dir, files[n])).toString('base64'), says: `${(n / got.fps).toFixed(2)} s` })), name);
   };
 
   await h.step('A new project, real countries by "Add today\'s countries"', async () => {
@@ -287,6 +342,80 @@ try {
       await shot('1-recorded');
     });
     await h.step('Play at a month a second', () => play('play', [1949, 9, 25], /^1 month a second/));
+  }
+  if (which === 'west') {
+    await h.step('Poland as it was, and the borders moved west on one day', async () => {
+      await camera(20.5, 52.2, 27);
+      await page.evaluate(() => {
+        const g = (window as any).__mapmaker, s = g.store, B = g.bench, id = (n: string) => s.world.all('entity').find((e: any) => e.name === n).id, on = { spaceId: s.spaceId, layerId: s.layerId, snap: 1e-7 };
+        const V = (p: Array<[number, number]>) => p.map(([lo, la]) => B.lonLatToVec(lo, la)).reverse();
+        // (Clockwise as listed.) The east of Poland, by who takes it; the east of Germany.
+        const south: Array<[number, number]> = [[23.6, 51.55], [25.3, 51.95], [27.6, 51.5], [27.0, 50.7], [26.2, 50.0], [26.3, 48.6], [25.2, 47.95], [24.4, 48.2], [22.7, 49.05], [22.75, 49.65], [24.05, 50.55]];
+        const north: Array<[number, number]> = [[23.6, 51.55], [23.6, 52.5], [23.9, 52.9], [23.5, 53.95], [24.3, 53.95], [26.0, 54.3], [26.7, 55.2], [27.8, 54.2], [27.4, 53.2], [27.6, 51.5], [25.3, 51.95]];
+        const vilnius: Array<[number, number]> = [[23.5, 53.95], [24.4, 54.6], [24.9, 55.2], [25.8, 55.3], [26.7, 55.2], [26.0, 54.3], [24.3, 53.95]];
+        const west: Array<[number, number]> = [[14.2, 53.95], [16.4, 54.6], [17.9, 54.85], [17.7, 53.9], [16.6, 53.2], [15.9, 52.4], [17.2, 51.6], [18.6, 50.9], [18.4, 49.95], [16.7, 50.05], [14.95, 50.8], [14.6, 51.9], [14.1, 52.9]];
+        const paint = (ring: Array<[number, number]>, who: string, mode: any) => s.execute((w: any, e: any) => B.commands.paintTerritory(w, e, { ...on, rings: [V(ring)], value: id(who), mode, transition: null }));
+        for (const r of [south, north, vilnius]) paint(r, 'Poland', { kind: 'correct', t: { day: -Infinity, ms: 0 } });
+        paint(west, 'Germany', { kind: 'correct', t: { day: -Infinity, ms: 0 } });
+        const eventId = s.execute((w: any) => B.commands.createEvent(w, { name: 'The borders moved west', start: B.gregorian.fromCivil({ year: 1945, month: 8, day: 2 }), end: null }));
+        for (const [r, who] of [[south, 'Ukraine'], [north, 'Belarus'], [vilnius, 'Lithuania'], [west, 'Poland']] as Array<[Array<[number, number]>, string]>) paint(r, who, { kind: 'new', eventId });
+        s.set({ selection: null, multi: null });
+      });
+      await setDay([1945, 8, 1]);
+      await page.waitForTimeout(600);
+      await shot('1-before');
+      await setDay([1945, 8, 3]);
+      await page.waitForTimeout(400);
+      await shot('2-after');
+    });
+    await h.step('Play at a week a second', () => play('play', [1945, 7, 25], /^1 week a second/));
+    await h.step('One moment in the three views', () => views([1945, 8, 12]));
+    await h.step('Play in the terrain view', async () => { await see('terrain'); await play('play-terrain', [1945, 7, 25], /^1 week a second/); await see('map'); });
+    await h.step('The film', () => film('film', [18.5, 52.2, 26], 4.9, 6.6));
+  }
+  if (which === 'three') {
+    await h.step('Poland divided in one event with the Split tool; Denmark three weeks later', async () => {
+      await camera(18.5, 51.5, 34);
+      await page.evaluate(() => {
+        const g = (window as any).__mapmaker, s = g.store, B = g.bench, D = (y: number, m: number, d: number) => B.gregorian.fromCivil({ year: y, month: m, day: d }), id = (n: string) => s.world.all('entity').find((e: any) => e.name === n).id;
+        const on = { spaceId: s.spaceId, layerId: s.layerId }, V = (p: Array<[number, number]>) => p.map(([lo, la]) => B.lonLatToVec(lo, la)), t = D(1772, 8, 5);
+        const eventId = s.execute((w: any) => B.commands.createEvent(w, { name: 'Poland divided', start: t, end: null })), mode = { kind: 'new', eventId };
+        s.execute((w: any, e: any) => B.commands.splitTerritory(w, e, { ...on, line: V([[19.4, 54.9], [19.6, 53.4], [18.9, 52.4], [18.3, 51.6], [18.6, 50.6], [18.7, 49.2]]), pick: B.lonLatToVec(17, 52.6), t, snap: 1e-7, to: id('Germany'), mode }));
+        s.execute((w: any, e: any) => B.commands.splitTerritory(w, e, { ...on, line: V([[17.9, 51.0], [19.6, 50.75], [21.2, 50.7], [22.4, 50.9], [24.6, 51.0]]), pick: B.lonLatToVec(21, 49.9), t, snap: 1e-7, to: id('Austria'), mode }));
+        s.execute((w: any, e: any) => B.commands.annex(w, e, { ...on, eventId, from: id('Poland'), to: id('Ukraine'), transition: null }));
+      });
+      await annexed('Denmark', [1772, 8, 26], 'Germany', ['Denmark']);
+      await setDay([1772, 8, 5]);
+      await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
+      await page.waitForTimeout(500);
+      await clickBorder([23.4, 51.3], [25.4, 51.3]);
+      await laterBy(2, 'month');
+      await shot('1-longer');
+      await page.keyboard.press('Escape');
+    });
+    await h.step('Play at a week a second', () => play('play', [1772, 7, 28], /^1 week a second/));
+    await h.step('One moment in the three views', () => views([1772, 9, 1]));
+    await h.step('The film', () => film('film', [18.5, 51.5, 34], 0.5, 7));
+  }
+  if (which === 'rome') {
+    await h.step('Three centuries recorded with "+ Annexation"', async () => {
+      await camera(15, 42, 62);
+      const TOOK: Array<[string, YMD, string[]]> = [['Hispania', [-205, 1, 1], ['Spain']], ['Carthage', [-145, 1, 1], ['Tunisia']], ['Greece taken', [-145, 6, 1], ['Greece']], ['Asia', [-132, 1, 1], ['Turkey']], ['Cyrenaica', [-73, 1, 1], ['Libya']], ['Syria taken', [-63, 1, 1], ['Syria']],
+        ['Gaul', [-57, 3, 1], ['France', 'Belgium']], ['Egypt taken', [-29, 8, 1], ['Egypt']], ['The Alps', [-14, 1, 1], ['Switzerland', 'Austria']], ['Illyricum', [8, 1, 1], ['Slovenia', 'Croatia', 'Bosnia and Herzegovina', 'Serbia']], ['Mauretania', [42, 1, 1], ['Algeria', 'Morocco']], ['Britain', [43, 5, 1], ['United Kingdom']], ['Thrace', [46, 1, 1], ['Bulgaria']], ['Dacia', [106, 8, 1], ['Romania']]];
+      for (const [name, d, from] of TOOK) await annexed(name, d, 'Italy', from);
+      await setDay([-57, 3, 1]);
+      await page.evaluate(() => (window as any).__mapmaker.store.set({ selection: null, multi: null }));
+      await camera(4, 45.5, 24);
+      await page.waitForTimeout(500);
+      await clickBorder([5.6, 44.8], [8.6, 44.8]);
+      await laterBy(7, 'year');
+      await shot('1-gaul-longer');
+      await page.keyboard.press('Escape');
+      await camera(15, 42, 62);
+      await page.waitForTimeout(400);
+    });
+    await h.step('Play from the first to the last at the speed offered', () => play('play', [-215, 1, 1], null, 60));
+    await h.step('The film of four centuries', () => film('film', [15, 42, 62]));
   }
   await h.finish();
 } catch (e) {
