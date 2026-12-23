@@ -2,10 +2,15 @@
 // sorted, looked through; the bars beside their names; the heading that stays at the top.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { UNSORTED } from '../src/domain/chapters.ts';
-import type { EventRow } from '../src/world-model/schema.ts';
+import { fromStore, gregorian, NO_DATE, toApproxYear } from '../src/core-time/index.ts';
+import * as cmd from '../src/domain/commands.ts';
+import { chaptersOfEvent, UNSORTED } from '../src/domain/chapters.ts';
+import { changePeriods, keepPeriod, newPeriodLook, type Period } from '../src/domain/periods.ts';
+import { setStatus } from '../src/domain/status.ts';
+import { undated, type EventRow } from '../src/world-model/schema.ts';
+import { World } from '../src/world-model/world.ts';
 import type { Item } from '../src/ui/timeline/story.ts';
-import { aboveIn, addLineId, beneath, comesAfter, foldOf, HEADING, headingOver, inward, LINE, lineAt, lineId, listOf, listRows, NEW_LINE, outward, TO_NAME, type ListAsks, type ListChapter, type Writing } from '../src/ui/timeline/list.ts';
+import { aboveIn, addLineId, beneath, comesAfter, foldOf, groupsFor, HEADING, headingOver, inward, LINE, lineAt, lineId, listOf, listRows, NEW_LINE, outward, TO_NAME, type ListAsks, type ListChapter, type Writing } from '../src/ui/timeline/list.ts';
 
 const item = (id: string, ys: number, ye = ys): Item => ({ id, e: { id, name: id, created_seq: 0 } as EventRow, name: id, off: false, ys, ye, w: 40, small: 36, weight: 0, land: 0, of: [] });
 /** A war of three battles (one of them a siege with an assault in it), a peace; a second front inside the war's chapter; a fair in none. */
@@ -65,24 +70,24 @@ test('looked through: only what answers, with what holds it; chapters open for i
 /** With events that have no date yet: a plan after the siege, its two steps in it, an idea at the end; a truce in the second front. */
 const none = (id: string): Item => ({ ...item(id, Infinity, -Infinity), waits: true }), PLAN = none('plan'), STEP1 = none('step1'), STEP2 = none('step2'), IDEA = none('idea'), TRUCE = none('truce');
 const PLACE: Record<string, { partOf?: string; after?: string | null }> = { plan: { partOf: 'war', after: 'siege' }, step1: { partOf: 'plan', after: null }, step2: { partOf: 'plan', after: 'step1' }, truce: {} };
-const undated = (more: Partial<ListAsks> = {}): ListAsks => ask({ items: [...ALL, PLAN, STEP2, STEP1, IDEA, TRUCE], homeOf: (x) => HOME[x.id] ?? (x.id === 'truce' ? 'B' : 'A'),
+const waiting = (more: Partial<ListAsks> = {}): ListAsks => ask({ items: [...ALL, PLAN, STEP2, STEP1, IDEA, TRUCE], homeOf: (x) => HOME[x.id] ?? (x.id === 'truce' ? 'B' : 'A'),
   outline: (_c, x) => ({ id: x.id, name: x.name, start: x.waits ? 0 : x.ys, end: x.ye > x.ys ? x.ye : null, ...(x.waits ? { waits: true, ...PLACE[x.id] } : {}) }), ...more });
 
 test('no date yet (D689): each where it was put; nothing of them on the years', () => {
-  assert.deepEqual(said(undated()), ['[A 11]', 'war -6', '  siege -1', '    assault', '  plan -2', '    step1', '    step2', '  raid', 'peace', 'idea', '  [B 2]', 'east', 'truce', `[${UNSORTED} 1]`, 'fair']);
-  const l = listOf(undated()), rows = listRows(l, { origin: 1200, k: 100, right: 1100 }, 1200, 1212, () => 60).rows, of = (id: string) => rows[l.at.get(lineId(id))!];
+  assert.deepEqual(said(waiting()), ['[A 11]', 'war -6', '  siege -1', '    assault', '  plan -2', '    step1', '    step2', '  raid', 'peace', 'idea', '  [B 2]', 'east', 'truce', `[${UNSORTED} 1]`, 'fair']);
+  const l = listOf(waiting()), rows = listRows(l, { origin: 1200, k: 100, right: 1100 }, 1200, 1212, () => 60).rows, of = (id: string) => rows[l.at.get(lineId(id))!];
   assert.deepEqual([of('plan').look, of('plan').names, of('raid').look, rows[0].look], ['empty', null, 'one', 'shut']);
   assert.deepEqual([l.rows.get(lineId('plan'))!.events, l.rows.get('A')!.from, l.rows.get('A')!.to, l.rows.get('A')!.total, l.rows.get('A')!.waits, l.rows.get('B')!.waits], [[], 1200, 1211, 6, 5, 1]);
-  assert.deepEqual(listOf(undated({ folded: new Set([foldOf.chapter('A')]) })).rows.get('A')!.events.map((x) => x.id), ['war', 'siege', 'assault', 'east', 'raid', 'peace'], 'a folded chapter: the marks of those with a date');
+  assert.deepEqual(listOf(waiting({ folded: new Set([foldOf.chapter('A')]) })).rows.get('A')!.events.map((x) => x.id), ['war', 'siege', 'assault', 'east', 'raid', 'peace'], 'a folded chapter: the marks of those with a date');
   assert.deepEqual(l.way('step1'), ['A', undefined].slice(0, 1).map(() => foldOf.chapter('A')).concat([foldOf.event('plan'), foldOf.event('war')]));
   // (Latest first: every level the other way round. By a column: last where it hangs on their dates.)
-  assert.deepEqual(said(undated({ sort: { by: 'date', down: true } })).slice(0, 11), ['[A 11]', 'idea', 'peace', 'war -6', '  raid', '  plan -2', '    step2', '    step1', '  siege -1', '    assault', '  [B 2]']);
-  const lasts = (down: boolean) => said(undated({ sort: { by: 'lasts', down }, value: (x) => (x.waits ? '' : x.ye - x.ys) })).slice(1, 10);
+  assert.deepEqual(said(waiting({ sort: { by: 'date', down: true } })).slice(0, 11), ['[A 11]', 'idea', 'peace', 'war -6', '  raid', '  plan -2', '    step2', '    step1', '  siege -1', '    assault', '  [B 2]']);
+  const lasts = (down: boolean) => said(waiting({ sort: { by: 'lasts', down }, value: (x) => (x.waits ? '' : x.ye - x.ys) })).slice(1, 10);
   assert.deepEqual([lasts(true)[0], lasts(true).slice(5).sort(), lasts(false).slice(5).sort()], ['war', ['idea', 'plan', 'step1', 'step2'], ['idea', 'plan', 'step1', 'step2']]);
 });
 
 test('a line being written stands where the event will; one after each chapter offers it', () => {
-  const at = (write: Writing, more: Partial<ListAsks> = {}) => said(undated({ write, ...more })), A = 'A';
+  const at = (write: Writing, more: Partial<ListAsks> = {}) => said(waiting({ write, ...more })), A = 'A';
   assert.deepEqual(at({ chapter: A, under: null, below: null }).slice(0, 3), ['[A 11]', '<new>', 'war -6']);
   assert.deepEqual(at({ chapter: A, under: 'war', below: null }).slice(1, 4), ['war -6', '  <new>', '  siege -1']);
   // (Beneath one with parts: after them all.)
@@ -93,7 +98,7 @@ test('a line being written stands where the event will; one after each chapter o
   assert.deepEqual(at({ chapter: A, under: 'plan', below: 'gone' }).slice(4, 9), ['  plan -2', '    step1', '    step2', '    <new>', '  raid']);
   assert.deepEqual(at({ chapter: A, under: 'gone', below: null }).slice(8, 11), ['peace', 'idea', '<new>']);
   // (In none: that place is there, though nothing is in it.)
-  assert.deepEqual(said(undated({ items: [WAR], write: { chapter: UNSORTED, under: null, below: null } })), ['[A 1]', 'war', '  [B 0]', `[${UNSORTED} 0]`, '<new>']);
+  assert.deepEqual(said(waiting({ items: [WAR], write: { chapter: UNSORTED, under: null, below: null } })), ['[A 1]', 'war', '  [B 0]', `[${UNSORTED} 0]`, '<new>']);
   assert.deepEqual(said(ask({ adds: true })), ['[A 6]', 'war -3', '  siege -1', '    assault', '  raid', 'peace', '<add>', '  [B 1]', 'east', '<add>', `[${UNSORTED} 1]`, 'fair', '<add>']);
   assert.ok(!said(ask({ adds: true, keep: () => true })).includes('<add>') && said(ask({ adds: true, entered: 'T' })).slice(-4).join() === `[T 0],[${UNSORTED} 1],fair,<add>`, 'not while something is looked for, nor in a theme');
   const l = listOf(ask({ adds: true, write: { chapter: 'B', under: null, below: 'east' } })), rows = listRows(l, { origin: 1200, k: 100, right: 1100 }, 1200, 1212, () => 60).rows;
@@ -101,12 +106,12 @@ test('a line being written stands where the event will; one after each chapter o
 });
 
 test('where one is written: beneath a line, a level in, a level out; and what it comes after', () => {
-  const l = listOf(undated({ adds: true })), line = (id: string) => l.lines[l.at.get(id)!], ev = (id: string) => beneath(l, line(lineId(id)));
+  const l = listOf(waiting({ adds: true })), line = (id: string) => l.lines[l.at.get(id)!], ev = (id: string) => beneath(l, line(lineId(id)));
   assert.deepEqual(beneath(l, line('A')), { chapter: 'A', under: null, below: null });
   assert.deepEqual(beneath(l, line(addLineId('A'))), { chapter: 'A', under: null, below: 'idea' });
   assert.deepEqual([ev('war'), ev('raid'), ev('peace')], [{ chapter: 'A', under: 'war', below: null }, { chapter: 'A', under: 'war', below: 'raid' }, { chapter: 'A', under: null, below: 'peace' }]);
   // (Its parts folded away: beside it.)
-  const shut = listOf(undated({ folded: new Set([foldOf.event('war')]) }));
+  const shut = listOf(waiting({ folded: new Set([foldOf.event('war')]) }));
   assert.deepEqual(beneath(shut, shut.lines[1]), { chapter: 'A', under: null, below: 'war' });
   assert.deepEqual([inward(l, ev('raid')), inward(l, ev('plan')), inward(l, inward(l, ev('peace'))!)], [{ chapter: 'A', under: 'raid', below: null }, null, null]);
   assert.deepEqual(inward(l, { chapter: 'A', under: 'war', below: 'plan' }), { chapter: 'A', under: 'plan', below: 'step2' });
@@ -114,10 +119,10 @@ test('where one is written: beneath a line, a level in, a level out; and what it
   assert.deepEqual([aboveIn(l, 'plan'), aboveIn(l, 'siege'), aboveIn(l, 'truce'), aboveIn(l, 'nobody')], ['siege', null, 'east', null]);
   assert.deepEqual([comesAfter(l, ev('raid')), comesAfter(l, beneath(l, line('A')))], ['raid', null]);
   // (Latest first: beneath one is before it.)
-  const down = listOf(undated({ sort: { by: 'date', down: true } })), below = (b: string | null, under: string | null = null) => comesAfter(down, { chapter: 'A', under, below: b });
+  const down = listOf(waiting({ sort: { by: 'date', down: true } })), below = (b: string | null, under: string | null = null) => comesAfter(down, { chapter: 'A', under, below: b });
   assert.deepEqual([below('idea'), below('war'), below(null), below('raid', 'war')], ['peace', null, 'idea', 'plan']);
   // (By a column nothing is under anything, and nothing says what it comes after.)
-  const flat = listOf(undated({ sort: { by: 'name', down: false }, value: (x) => x.name })), f = beneath(flat, flat.lines[flat.at.get(lineId('raid'))!]);
+  const flat = listOf(waiting({ sort: { by: 'name', down: false }, value: (x) => x.name })), f = beneath(flat, flat.lines[flat.at.get(lineId('raid'))!]);
   assert.deepEqual([f, inward(flat, f), comesAfter(flat, f), aboveIn(flat, 'raid')], [{ chapter: 'A', under: null, below: 'raid' }, null, undefined, null]);
 });
 
@@ -155,4 +160,54 @@ test('the heading stays at the top while its lines pass, and the next one pushes
   assert.deepEqual([lineAt(l, 0), lineAt(l, HEADING - 1), lineAt(l, HEADING), lineAt(l, 1e6)], [0, 0, 1, l.lines.length]);
   // (No heading of its own: none stays.)
   assert.equal(headingOver(listOf(ask({ chapters: [], homeOf: () => UNSORTED })), 40), null);
+});
+
+// ---- (D690) under something else than their chapters
+
+/** A project: a war with a siege and an assault in it, a peace; a second front in a chapter of its own; an idea with no date yet. */
+function project() {
+  const w = new World();
+  cmd.seedProject(w, 'Grouped');
+  const [war, east] = ['The war', 'The east'].map((n) => cmd.createEventGroup(w, n, n === 'The war' ? '#aa0000' : '#0000aa').result!), y = (year: number) => gregorian.fromCivil({ year });
+  const make = (name: string, type_id: string, group: string | null, from: number | null, to?: number) => cmd.createEvent(w, { name, type_id, start: from === null ? NO_DATE : y(from), end: to ? y(to) : null, groups: group ? [group] : [] }).result!;
+  const ids = { war: make('War', 'war', war, 1200, 1210), siege: make('Siege', 'conquest', war, 1202, 1204), assault: make('Assault', 'conquest', war, 1203), peace: make('Peace', 'treaty', war, 1211), front: make('Front', 'war', east, 1205, 1207), idea: make('Idea', 'war', war, null) };
+  const items = (): Item[] => w.all('event').filter((e) => e.id in Object.fromEntries(Object.values(ids).map((i) => [i, 1]))).map((e) => ({ ...item(e.id, undated(e) ? Infinity : toApproxYear(fromStore(e.start_day, e.start_ms)), undated(e) ? -Infinity : toApproxYear(fromStore(e.end_day ?? e.start_day, e.end_ms ?? 0))), e, name: e.name, of: chaptersOfEvent(w, e.id), ...(undated(e) ? { waits: true as const } : {}) })).sort((p, q) => p.ys - q.ys);
+  const lines = (by: string, more: Partial<ListAsks> = {}) => { const all = items(); return listOf({ ...groupsFor(w, by, all, gregorian), items: all, folded: new Set(), entered: null, keep: null, sort: { by: 'date', down: false }, ...more }); };
+  const says = (l: ReturnType<typeof lines>) => l.lines.map((x) => (x.event ? `${'  '.repeat(x.depth)}${x.event.name}` : x.extra ? `<${x.extra}>` : `[${l.rows.get(x.id)!.name} ${x.held}]`));
+  return { w, war, east, ids, items, lines, says, y };
+}
+
+test('by type (D690): under another only where it is part of it and of the same type; each bar in its chapter’s colour', () => {
+  const { w, ids, lines, says } = project(), l = lines('type', { adds: true });
+  assert.deepEqual(says(l), ['[Conquest 2]', 'Siege', '  Assault', '<add>', '[War 3]', 'War', 'Front', 'Idea', '<add>', '[Treaty 1]', 'Peace', '<add>']);
+  // (The front lies within the war's dates, but in another chapter: beside it.)
+  assert.deepEqual([l.holder(ids.front), l.holder(ids.assault), l.home(ids.front), l.by], [null, ids.siege, 'type:war', 'type']);
+  assert.deepEqual([l.rows.get(lineId(ids.front))!.colour, l.rows.get(lineId(ids.war))!.colour], ['#0000aa', '#aa0000']);
+  // (What it is in is of another type: under the next one up that is of its own.)
+  cmd.updateEvent(w, ids.siege, { type_id: 'treaty' }); cmd.updateEvent(w, ids.war, { type_id: 'conquest' });
+  assert.deepEqual([lines('type').holder(ids.assault), lines('type').holder(ids.siege)], [ids.war, null]);
+});
+
+test('by status (D690): every status in its order, those with none last; empty ones offer nothing', () => {
+  const { w, ids, lines, says } = project();
+  setStatus(w, 'event', [ids.siege, ids.front], 'done');
+  assert.deepEqual(says(lines('status', { adds: true })), ['[Draft 0]', '[To check 0]', '[Done 2]', 'Siege', 'Front', '<add>', '[Nothing to draw 0]', '[No status 4]', 'War', '  Assault', 'Peace', 'Idea', '<add>']);
+  assert.deepEqual(says(lines('status', { keep: (x) => x.id === ids.front })), ['[Done 2]', 'Front']);
+});
+
+test('by period (D690): the shortest of its row that an event begins in; with no date, or of other chapters: in none', () => {
+  const { w, war, ids, lines, says, y } = project(), look = newPeriodLook(w), of = (id: string, name: string, from: number, to: number, more: object = {}) => keepPeriod(w, { ...look, id, name, start: y(from), end: y(to), row: '', on: [], notes: '', made: 0, ...more } as Period);
+  of('p1', 'The long age', 1200, 1300); of('p2', 'The crisis', 1202, 1206);
+  assert.deepEqual(says(lines('period:')), ['[The long age 2]', 'War', 'Peace', '[The crisis 3]', 'Siege', '  Assault', 'Front', '[In no period 1]', 'Idea']);
+  // (One of a chapter is of its events only.)
+  changePeriods(w, ['p2'], { on: [war] });
+  assert.equal(lines('period:').home(ids.front), 'period:p1');
+});
+
+test('the total of a heading (D690): the years, the land, what is still to draw, those with no date; while something is looked for, of those found', () => {
+  const { ids, items, lines } = project(), all = items().map((x) => ({ ...x, land: x.id === ids.siege ? 4 : x.id === ids.front ? 3 : 0 })), told = (l: ReturnType<typeof lines>, id: string) => { const r = l.rows.get(id)!; return [Math.round(r.from), Math.round(r.to), r.total, r.waits, r.land, r.undrawn]; };
+  const more = { items: all, drawn: (id: string) => id !== ids.war };
+  assert.deepEqual([told(lines('type', more), 'type:war'), told(lines('type', more), 'type:conquest')], [[1200, 1210, 2, 1, 3, 1], [1202, 1204, 2, 0, 4, 0]]);
+  const l = lines('type', { ...more, keep: (x) => x.id === ids.front });
+  assert.deepEqual([told(l, 'type:war'), l.lines[0].held, l.narrowed, l.all('type:war')], [[1205, 1207, 1, 0, 3, 0], 3, true, [ids.front]]);
 });

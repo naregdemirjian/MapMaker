@@ -36,6 +36,8 @@ export interface Chapter extends RowChapter {
   total: number; from: number; to: number;
   /** (D689) How many more there are with no date yet. */
   waits?: number;
+  /** (D690) Of a heading of the List: how many places of land change hands in them, and how many of them are still to draw. */
+  land?: number; undrawn?: number;
   /** All together: the colour of the chapter each event is in. */
   tints: ReadonlyMap<string, string> | null;
 }

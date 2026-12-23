@@ -2,7 +2,7 @@
 // said (D673).
 import { store, type MenuItem } from './store.ts';
 import * as cmd from '../domain/commands.ts';
-import { chapterNode, chapterPath, chapterTree, isTheme, UNSORTED } from '../domain/chapters.ts';
+import { chapterNode, chapterPath, chapterTree, homeChapter, isTheme, UNSORTED } from '../domain/chapters.ts';
 import { chapterName, chapterNow, enterChapter, fitChapter, leaveDeleted } from './chapter.ts';
 import { statusItem } from './status.tsx';
 
@@ -17,6 +17,28 @@ export async function newChapterAsked(parent?: string, theme = false): Promise<s
   // (D683: made on the project's home, its card comes there.)
   if (id) store.set({ ...(store.eventFilter ? { eventFilter: [...store.eventFilter, id] } : {}), ...(store.home ? {} : { selection: { kind: 'chapter' as const, id }, multi: null, designAll: null }) });
   return id ?? null;
+}
+
+/** (D521, timeline-68) A new chapter made straight from some events; inside the one they are all in (D673: a campaign out of a reign stays part of it). */
+export async function chapterFromEvents(ids: readonly string[]): Promise<void> {
+  const w = store.world!, homes = new Set(ids.map((id) => homeChapter(w, id))), parent = homes.size === 1 ? [...homes][0] ?? '' : '';
+  const name = await store.askText('New chapter', parent ? `Its name (it goes inside “${w.get('event_group', parent)?.name}”, where they are now)` : 'Its name (a war, a dynasty, a region)', '', 'Create chapter');
+  if (!name?.trim()) return;
+  store.beginGesture();
+  const id = store.execute((wd) => cmd.createEventGroup(wd, name.trim(), undefined, { parent }));
+  if (id) store.execute((wd) => cmd.moveToChapter(wd, [...ids], id));
+  store.endGesture(false, `New chapter "${name.trim()}"`);
+  if (id && store.eventFilter) store.set({ eventFilter: [...store.eventFilter, id] });
+}
+/** (D690) A new theme that some events are under, whatever chapters they are in. */
+export async function themeFromEvents(ids: readonly string[]): Promise<void> {
+  const name = await store.askText('New theme', 'Its name (travellers, trade: events of any chapter can be under it)', '', 'Create theme');
+  if (!name?.trim()) return;
+  store.beginGesture();
+  const id = store.execute((wd) => cmd.createEventGroup(wd, name.trim(), undefined, { theme: true }));
+  if (id) store.execute((wd) => cmd.addEventsToGroup(wd, [...ids], id));
+  store.endGesture(false, `New theme "${name.trim()}"`);
+  if (id && store.eventFilter) store.set({ eventFilter: [...store.eventFilter, id] });
 }
 
 export async function renameChapterAsked(id: string): Promise<void> {

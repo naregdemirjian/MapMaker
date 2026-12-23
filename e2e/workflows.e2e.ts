@@ -3900,6 +3900,81 @@ try {
     assert.equal((await mine()).length, 0);
   });
 
+  await h.step('Disasters as seen from above (D13007): every other kind placed with the Realistic look, by the tool\'s own row; what plays and what follows the days; a part switched off and a colour chosen, one undo each; a flood played; fires brushed as one thing', async () => {
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: 22, lat: 49, zoom: 5, rotation: 0, projection: 'equirectangular' }));
+    await h.setDate('1450');
+    const head = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const before = await head();
+    const things = () => page.evaluate(() => [...(window as any).__disasterLooks.things((window as any).__mapmaker.store.world)].map((t: any) => ({ id: t.id, kind: t.kind, n: t.set?.count ?? 1, look: t.look?.appearance ?? null, style: t.look?.style ?? null, shown: t.parts.filter((q: any) => !q.source.hidden).map((q: any) => q.source.dress ?? q.type).sort() }))) as Promise<Array<{ id: string; kind: string; n: number; look: string | null; style: any; shown: string[] }>>;
+    const old = new Set((await things()).map((t) => t.id)), mine = async () => (await things()).filter((t) => !old.has(t.id)), of = async (kind: string) => (await mine()).find((t) => t.kind === kind)!;
+    // One of each, on land, the look chosen once in the tool's row.
+    await page.getByTestId('tool-disaster').click();
+    const PLACES: Array<[string, LL, string[]]> = [
+      ['earthquake', [18.2, 52], []], ['volcano', [20.6, 52], ['ash', 'crust', 'lava']], ['meteor', [23, 52], []], ['accident', [25.6, 52], []],
+      ['flood', [18.2, 48], ['mud', 'water']], ['wildfire', [21, 48.5], ['burnt', 'fire']], ['drought', [25, 47.8], ['dry']],
+    ];
+    for (const [kind, ll] of PLACES) {
+      await page.getByTestId('disaster-kind').selectOption(kind);
+      await page.getByTestId('disaster-place-look-realistic').click();
+      const p = await h.toPage(ll);
+      await page.mouse.click(p[0], p[1]);
+      await h.saved();
+    }
+    assert.deepEqual((await mine()).map((t) => [t.kind, t.look, t.shown]).sort(), PLACES.map(([k, , shown]) => [k, 'realistic', shown]).sort());
+    // A strike keeps its own choice in the tool; a bombardment is not offered on a round map.
+    let l = await looksUntil((x) => x.realistic >= 4);
+    assert.ok(l.realistic >= 4, `drawn as seen from above (${l.realistic})`);
+    await h.screenshot('looks-from-above');
+    // The eruption chosen: its lava switched off (with the rock it cools to), its ash cloud in a colour of its own; one undo each.
+    await page.getByTestId('tool-select').click();
+    const v = await h.toPage([20.6, 52]);
+    await page.mouse.click(v[0], v[1]);
+    await page.getByTestId('disaster-panel').waitFor();
+    if (!(await page.getByTestId('disaster-more-part-lava').count())) await page.getByTestId('disaster-look-more').click();
+    await page.getByTestId('disaster-more-part-lava').click();
+    await h.saved();
+    assert.deepEqual((await of('volcano')).shown, ['ash']);
+    assert.deepEqual((await of('volcano')).style, { parts: { lava: 0 } });
+    await page.getByTestId('undo').click(); await h.saved();
+    assert.deepEqual([(await of('volcano')).shown, (await of('volcano')).style], [['ash', 'crust', 'lava'], null]);
+    // The flood chosen and played: its first days, its full extent, and the date viewed again.
+    const f = await h.toPage([18.2, 48]);
+    await page.mouse.click(f[0], f[1]);
+    await page.waitForFunction((id) => (window as any).__mapmaker.store.selection?.id === id || document.querySelector('[data-testid=disaster-panel]')?.textContent?.includes('lood'), (await of('flood')).id);
+    await page.getByTestId('disaster-look-play').click();
+    l = await looksUntil((x) => x.playing >= 1);
+    assert.ok(l.playing >= 1, 'it plays');
+    // Its Symbol tried by one press, and back by one undo.
+    await page.getByTestId('disaster-look-symbol').click();
+    await h.saved();
+    assert.deepEqual([(await of('flood')).look, (await of('flood')).shown], ['symbol', ['flood']]);
+    await page.getByTestId('undo').click(); await h.saved();
+    assert.deepEqual([(await of('flood')).look, (await of('flood')).shown], ['realistic', ['mud', 'water']]);
+    // Sixty fires brushed: one thing with the look, their edges and burnt land in the same places.
+    await page.getByTestId('tool-disaster').click();
+    await page.getByTestId('disaster-kind').selectOption('wildfire');
+    await page.getByTestId('disaster-place').selectOption('many');
+    for (const [id, x] of [['disaster-count', '60'], ['disaster-brush-km', '150'], ['disaster-least', '10'], ['disaster-most', '40'], ['disaster-over', '0']] as const) await page.getByTestId(id).fill(x);
+    const a = await h.toPage([18, 45.9]), b = await h.toPage([25.5, 45.9]);
+    await page.mouse.move(a[0], a[1]); await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(a[0] + ((b[0] - a[0]) * i) / 8, a[1]);
+    await page.mouse.up();
+    await h.saved();
+    const set = (await mine()).filter((t) => t.n > 1);
+    assert.deepEqual(set.map((t) => [t.kind, t.n, t.look, t.shown]), [['wildfire', 60, 'realistic', ['burnt', 'fire']]]);
+    await h.setDate('1451');
+    await h.screenshot('looks-from-above-later');
+    // All taken back; the tool as it was.
+    await page.getByTestId('disaster-place').selectOption('one');
+    await page.getByTestId('disaster-place-look-symbol').click();
+    await page.getByTestId('tool-select').click();
+    for (let i = 0; i < 14 && (await head()) !== before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await head(), before);
+    assert.equal((await mine()).length, 0);
+  });
+
   await h.step('Famous disasters (D367): Hiroshima chosen and placed where and when it happened, the date and the map taken there; undone', async () => {
     await page.getByTestId('studio-history').click();
     const head = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
@@ -11062,6 +11137,70 @@ try {
     for (let i = 0; i < 16 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await steps(), before);
     assert.equal(await event('The harbour'), null);
+    await page.evaluate(() => { const m = (window as any).__mapmaker; m.store.set({ selection: null, multi: null }); });
+    await page.getByTestId('studio-history').click();
+    await page.evaluate(() => (window as any).__mapmaker.allLists());
+  });
+
+  await h.step('The List by type, narrowed, and several changed at once (D690): three events given a type and a status together, the lines under their types with totals, only some of them with new ones made to fit, kept as a list; who takes part typed in its cell; undone', async () => {
+    const steps = async () => (await page.evaluate(() => (window as any).__mapmaker.store.journal.head)) as number;
+    const event = (name: string) => page.evaluate((name) => { const w = (window as any).__mapmaker.store.world, e = w.all('event').find((x: any) => x.name === name); return e ? { type: w.get('event_type', e.type_id).name, status: w.get('meta', `status:event:${e.id}`)?.value ?? null, chapter: w.all('event_group_member').filter((x: any) => x.event_id === e.id).map((x: any) => w.get('event_group', x.group_id).name).join() } : null; }, name);
+    const lines = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.tl-lines .tl-line:not(.head):not(.add):not(.new)')].map((l) => l.dataset.testid!.slice(5)));
+    const name = (n: string) => page.getByTestId(`line-${n}`).locator('[data-col="name"]');
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    const before = await steps();
+    await page.getByTestId('studio-timeline').click();
+    await page.getByTestId('layout-menu').click(); await page.getByTestId('reset-workspace').click();
+    for (const one of ['The first alarm, 2 May 2831 in The long alarm', 'The bells, 4 May 2831 in The long alarm', 'The gates shut, 9 May 2831 in The long alarm', 'The watch stands down, 1 June 2831 in The long alarm']) {
+      await page.locator('[data-testid="add-line"], [data-testid="start-line"]').click();
+      await page.keyboard.type(one); await page.keyboard.press('Enter'); await h.saved();
+      await page.keyboard.press('Escape');
+    }
+    await page.getByTestId('timeline-as-list').click();
+    // Three of them chosen: the right column changes all three, a step each.
+    await name('The first alarm').click(); await name('The gates shut').click({ modifiers: ['Shift'] });
+    assert.match(await page.getByTestId('many-chosen').innerText(), /3 events/);
+    const was = await steps();
+    await page.getByTestId('many-type').selectOption({ label: 'War' }); await h.saved();
+    await page.getByTestId('many-status-check').click(); await h.saved();
+    assert.equal(await steps(), was + 2, 'a step for the type, a step for the status');
+    assert.deepEqual(await event('The bells'), { type: 'War', status: 'check', chapter: 'The long alarm' });
+    await h.screenshot('timeline-list-many');
+    // Under their types, each with its total.
+    await page.getByTestId('list-grouped').click(); await page.getByTestId('list-group-type').click();
+    assert.match(await page.getByTestId('list-chapter-War').innerText(), /War\s+2831[\s\S]*of \d+ drawn/);
+    // Only those to check: a new one written among them is to check as well, and of its heading's type.
+    await page.getByTestId('list-filter').click(); await page.getByTestId('list-ask-status').click(); await page.getByTestId('find-status-To check').click();
+    assert.deepEqual(await lines(), ['The first alarm', 'The bells', 'The gates shut']);
+    await name('The bells').click(); await page.keyboard.press('Enter');
+    await page.getByTestId('list-write').fill('The runners, 6 May 2831'); await page.keyboard.press('Enter'); await h.saved(); await page.keyboard.press('Escape');
+    assert.deepEqual(await event('The runners'), { type: 'War', status: 'check', chapter: 'The long alarm' });
+    assert.match(await page.getByTestId('list-asked-count').innerText(), /^4 of /);
+    // Kept as a list in one click, its name typed over; there again from the same link.
+    await page.getByTestId('list-asked-keep').click();
+    await page.getByTestId('list-asked-name').fill('Look at these'); await page.getByTestId('list-asked-name').press('Enter'); await h.saved();
+    await h.screenshot('timeline-list-narrowed');
+    await page.getByTestId('list-asked-all').click();
+    assert.ok((await lines()).includes('The watch stands down'), 'everything again');
+    await page.getByTestId('list-filter').click(); await page.getByTestId('list-ask-list-Look at these').click();
+    assert.equal((await lines()).length, 4);
+    await page.getByTestId('list-asked-all').click();
+    // Who takes part, typed in its cell.
+    await page.getByTestId('list-columns').click(); await page.getByTestId('list-column-who').click();
+    if (await page.locator('.context-menu').count()) await page.keyboard.press('Escape');
+    await page.getByTestId('line-The bells').locator('[data-col="who"]').dblclick();
+    await page.getByTestId('list-edit-who').getByRole('textbox').fill('The bell ringers'); await page.keyboard.press('Enter'); await h.saved();
+    await page.keyboard.press('Escape');
+    assert.match(await page.getByTestId('line-The bells').locator('[data-col="who"]').innerText(), /The bell ringers/);
+    // As it was: the columns, by chapter, and every step undone.
+    await page.getByTestId('list-columns').click(); await page.getByTestId('list-column-who').click();
+    if (await page.locator('.context-menu').count()) await page.keyboard.press('Escape');
+    await page.getByTestId('list-grouped').click(); await page.getByTestId('list-group-chapter').click();
+    for (let i = 0; i < 24 && (await steps()) > before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
+    assert.equal(await steps(), before);
+    assert.equal(await event('The bells'), null);
+    await page.getByTestId('timeline-as-story').click();
     await page.evaluate(() => { const m = (window as any).__mapmaker; m.store.set({ selection: null, multi: null }); });
     await page.getByTestId('studio-history').click();
     await page.evaluate(() => (window as any).__mapmaker.allLists());

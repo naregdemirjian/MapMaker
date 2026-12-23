@@ -44,6 +44,17 @@ export function standing(w: World, chapter: string | null): Standing {
   return { inside, levels: levels(list, inside), waits: new Set(mine.filter(undated).map((e) => e.id)) };
 }
 
+const insides = new WeakMap<World, { key: string; of: Map<string | null, ReadonlyMap<string, string>> }>();
+/** The same, only what each event is inside; kept until something of them changes. */
+export function insideOf(w: World, chapter: string | null): ReadonlyMap<string, string> {
+  const key = [w.branch, ...(['event', 'event_group', 'event_group_member', 'meta', 'branch'] as const).map((t) => w.tableRevision(t))].join('|');
+  let had = insides.get(w);
+  if (had?.key !== key) insides.set(w, (had = { key, of: new Map() }));
+  let inside = had.of.get(chapter);
+  if (!inside) had.of.set(chapter, (inside = standing(w, chapter).inside));
+  return inside;
+}
+
 /** A level is made to stand in this order: what those with no date in it follow is said anew, for as few as it takes. */
 function inThisOrder(tx: Tx, wanted: readonly string[]): void {
   const w = tx.world, row = (id: string) => w.get('event', id)!, waits = new Set(wanted.filter((id) => undated(row(id)))), before = (id: string) => wanted[wanted.indexOf(id) - 1] ?? null;

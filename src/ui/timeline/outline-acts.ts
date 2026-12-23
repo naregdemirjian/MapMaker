@@ -3,12 +3,13 @@
 // (`event-place.ts`); here it is read from the List as it is shown (latest first, or by a column).
 import { isNoDate } from '../../core-time/index.ts';
 import { homeChapter, UNSORTED } from '../../domain/chapters.ts';
-import { moveInList, putInList, standing, takeOut } from '../../domain/event-place.ts';
+import { insideOf, moveInList, putInList, standing, takeOut } from '../../domain/event-place.ts';
 import * as cmd from '../../domain/commands.ts';
 import { undated } from '../../world-model/schema.ts';
 import { store, type MenuItem } from '../store.ts';
-import { addEvent, addLines, putByHand, type Into, type Typed } from './adding.ts';
-import { aboveIn, beneath, comesAfter, foldOf, type List, type ListLine, type Writing } from './list.ts';
+import { addEvent, addLines, intoNow, putByHand, type Into, type Typed } from './adding.ts';
+import { groupSays, madeUnder, putUnder, takesEvents } from './groups.ts';
+import { aboveIn, beneath, comesAfter, foldOf, groupIn, type List, type ListLine, type Writing } from './list.ts';
 
 /** A new event being written: its place; `said`: the level is the user's own word, whatever date it gets (else its dates decide). */
 export interface WritingNow extends Writing { said: boolean; /** Where the one before it was written: there again, once that is undone. */ earlier?: WritingNow }
@@ -21,7 +22,13 @@ export function stillThere(w: WritingNow): WritingNow {
 }
 const nameOf = (id: string): string => store.world!.get('event', id)?.name ?? '';
 const plural = (n: number): string => (n === 1 ? 'one event' : `${n} events`);
-export const chapterInto = (chapter: string): Into => (chapter === UNSORTED ? null : { id: chapter });
+const chapterInto = (chapter: string): Into => (chapter === UNSORTED ? null : { id: chapter });
+/** The chapter an event written there goes into: the one it stands under; (D690) where they stand under something else, that of the event beside it. */
+export function intoHere(list: List, w: Writing): Into {
+  if (list.by === 'chapter') return chapterInto(w.chapter);
+  const id = w.under ?? w.below, home = id && homeChapter(store.world!, id);
+  return id ? (home ? { id: home } : null) : intoNow();
+}
 
 /** Right beneath a line. */
 export function writingAt(list: List, l: ListLine): WritingNow {
@@ -36,7 +43,9 @@ export function openTo(list: List, w: Pick<Writing, 'chapter' | 'under'>): void 
 
 /** Beneath one just made there: at the same level, if it is still in it (its dates may have put it elsewhere). */
 function beneathMade(list: List, w: WritingNow, id: string): WritingNow {
-  const world = store.world!, home = homeChapter(world, id), was = w.chapter === UNSORTED ? null : w.chapter, theme = !!was && world.get('event_group', was)?.kind === 'theme', chapter = home === was || theme ? w.chapter : home ?? UNSORTED;
+  const world = store.world!, home = homeChapter(world, id);
+  if (list.by !== 'chapter') { const g = groupIn(world, list.by)(world.get('event', id)!), in_ = g === w.chapter && !list.flat && !!w.under && insideOf(world, home).get(id) === w.under; return { chapter: g, under: in_ ? w.under : null, below: id, said: in_ && w.said }; }
+  const was = w.chapter === UNSORTED ? null : w.chapter, theme = !!was && world.get('event_group', was)?.kind === 'theme', chapter = home === was || theme ? w.chapter : home ?? UNSORTED;
   if (list.flat) return { chapter, under: null, below: id, said: false };
   const { inside } = standing(world, home), over = (x: string): string | null => inside.get(x) ?? null;
   let at: string = id;
@@ -45,14 +54,16 @@ function beneathMade(list: List, w: WritingNow, id: string): WritingNow {
 }
 /** The event written there, made in one step; `next`: where the one after it is written. Null: refused (and said why). */
 export function addAt(list: List, w: WritingNow, t: Typed): { id: string; next: WritingNow } | null {
-  const same = JSON.stringify(t.into) === JSON.stringify(chapterInto(w.chapter)), place = !same ? undefined : isNoDate(t.start) ? { under: w.under, after: comesAfter(list, w) } : w.said ? { under: w.under, own: w.under === null } : undefined;
+  // (Beside one of another type, say, it stands where its chapter puts it.)
+  const same = JSON.stringify(t.into) === JSON.stringify(intoHere(list, w)), own = list.by === 'chapter', place = !same || (!own && !w.under) ? undefined : !own ? { under: w.under } : isNoDate(t.start) ? { under: w.under, after: comesAfter(list, w) } : w.said ? { under: w.under, own: w.under === null } : undefined;
   const id = addEvent({ ...t, place });
   return id ? { id, next: { ...beneathMade(list, w, id), earlier: w } } : null;
 }
 /** Lines pasted there. */
 export function addLinesAt(list: List, w: WritingNow, text: string): { ids: string[]; next: WritingNow } | null {
-  const ids = addLines(text, chapterInto(w.chapter), { under: w.under, after: comesAfter(list, w), said: w.said });
+  const own = list.by === 'chapter', ids = addLines(text, intoHere(list, w), own ? { under: w.under, after: comesAfter(list, w), said: w.said } : w.under ? { under: w.under, said: w.said } : undefined, madeUnder(w.chapter));
   if (!ids) return null;
+  if (!own) return { ids, next: { ...beneathMade(list, w, ids[ids.length - 1]), earlier: w } };
   // (Beneath the last of them that stands at that level.)
   const { inside } = standing(store.world!, homeChapter(store.world!, ids[ids.length - 1])), top = [...ids].reverse().find((id) => (inside.get(id) ?? null) === w.under);
   return { ids, next: { ...beneathMade(list, w, top ?? ids[ids.length - 1]), earlier: w } };
@@ -60,7 +71,12 @@ export function addLinesAt(list: List, w: WritingNow, text: string): { ids: stri
 
 // ---- events there are
 
-const flat = (list: List): boolean => { if (list.flat) store.toast('Sorted by a column, no event stands inside another here: sort them by date first.', 'refusal'); return list.flat; };
+/** Whether they do not stand as an outline now (and said why): sorted by a column, or under something else than their chapters. */
+const flat = (list: List): boolean => {
+  if (list.flat) store.toast('Sorted by a column, no event stands inside another here: sort them by date first.', 'refusal');
+  else if (list.by !== 'chapter') store.toast(`Grouped ${groupSays(list.by)}, events are not put inside one another: group them by chapter first.`, 'refusal');
+  return list.flat || list.by !== 'chapter';
+};
 /** Of some events the one whose line comes first, of those in no other of them. */
 const firstOf = (list: List, ids: readonly string[]): string | undefined => {
   const all = new Set(ids), inOne = (id: string) => { for (let up = list.holder(id); up; up = list.holder(up)) if (all.has(up)) return true; return false; };
@@ -84,7 +100,7 @@ export const putPast = (list: List, ids: readonly string[], by: -1 | 1): boolean
 
 /** What the menu of events has for their places in the List. */
 export function placeItems(list: List, ids: readonly string[]): MenuItem[] {
-  if (list.flat) return [];
+  if (list.flat || list.by !== 'chapter') return [];
   const first = firstOf(list, ids), up = overThem(list, ids), holder = first ? list.holder(first) : null, one = ids.length === 1 ? store.world!.get('event', ids[0]) : undefined;
   return [
     { label: up ? `Part of “${nameOf(up)}”` : 'Part of the one above', shortcut: 'Tab', disabled: !up, why: 'No event stands above it at its level', testId: 'event-into', run: () => void putInside(list, ids) },
@@ -100,10 +116,13 @@ export interface Dropping { line: string; where: 'above' | 'on' | 'below'; inset
 /** `f`: how far down the line (0 to 1). Null: nothing would change, or it cannot go there. */
 export function dropAt(list: List, ids: readonly string[], l: ListLine, f: number): Dropping | null {
   const carried = new Set(ids), home = l.chapter, title = home === UNSORTED ? 'no chapter' : `“${store.world!.get('event_group', home)?.name ?? ''}”`, from = new Set(ids.map((id) => list.home(id)));
-  const elsewhere = from.size > 1 || !from.has(home), whole = (where: Dropping['where']): Dropping | null => (elsewhere ? { line: l.id, where, inset: l.inset, chapter: home, under: null, says: `Into ${title}` } : null);
+  const elsewhere = from.size > 1 || !from.has(home), head = list.at.has(home) ? home : l.id;
+  // (D690) Under another type, or another status: that is what they are then. Under a period: nothing, its dates say so.
+  if (list.by !== 'chapter') return elsewhere && takesEvents(home) ? { line: head, where: 'on', inset: l.inset, chapter: home, under: null, says: list.rows.get(head)!.name } : null;
+  const whole = (where: Dropping['where']): Dropping | null => (elsewhere ? { line: l.id, where, inset: l.inset, chapter: home, under: null, says: `Into ${title}` } : null);
   if (l.extra) return elsewhere ? whole('above') : null;
   if (!l.event) return whole('on');
-  if (list.flat) return whole('on');
+  if (list.flat) return elsewhere ? { ...whole('on')!, line: head } : null;
   for (let up: string | null = l.event.id; up; up = list.holder(up)) if (carried.has(up)) return null;
   const T = l.event.id;
   if (f >= 0.28 && f <= 0.72) return ids.every((id) => list.holder(id) === T) ? null : { line: l.id, where: 'on', inset: l.inset, chapter: home, under: T, ...(list.down ? { after: null } : {}), says: `Part of “${nameOf(T)}”` };
@@ -118,6 +137,7 @@ export function dropAt(list: List, ids: readonly string[], l: ListLine, f: numbe
   return { line: l.id, where: f > 0.5 ? 'below' : 'above', inset: f > 0.5 && w.under === T ? l.inset + 18 : l.inset, chapter: home, under: w.under, after, says: w.under && !same ? `Part of “${nameOf(w.under)}”` : elsewhere ? `Into ${title}` : same ? 'Here' : 'On its own' };
 }
 export function dropped(list: List, ids: readonly string[], d: Dropping): void {
+  if (list.by !== 'chapter') { if (putUnder(ids, d.chapter)) openTo(list, d); return; }
   const theme = store.world!.get('event_group', d.chapter)?.kind === 'theme';
   if (theme && !d.under) { store.did((w) => cmd.addEventsToGroup(w, [...ids], d.chapter)); return; }
   if (store.did((w) => putInList(w, ids, { under: d.under, after: d.after, chapter: d.under ? undefined : d.chapter === UNSORTED ? null : d.chapter }))) openTo(list, d);

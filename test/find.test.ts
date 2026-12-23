@@ -5,7 +5,7 @@ import { World } from '../src/world-model/world.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { gregorian, NEG_INF, NO_DATE, type Instant } from '../src/core-time/index.ts';
-import { askSays, asks, find, plainAsk, readAsk, removeList, savedLists, saveList, wordsIn, type Ask, type FindOn } from '../src/domain/find.ts';
+import { askSays, asks, askTypes, find, plainAsk, readAsk, removeList, savedLists, saveList, typesAsked, wordsIn, type Ask, type FindOn } from '../src/domain/find.ts';
 import { asideNow, leaveAsIs, looseEnds, openEnds } from '../src/domain/loose.ts';
 import { landLedger } from '../src/domain/land-ledger.ts';
 import { setStatus } from '../src/domain/status.ts';
@@ -77,6 +77,20 @@ test('filters: kind, type, when, chapter, who, status, changed, where; together'
   assert.deepEqual(p.got({ changed: 'longer' }, { changed, now }), ['Northmark'], 'what the diary does not know is not said to be old');
   assert.deepEqual(p.got({ where: 'view' }, { where: (_k, id) => id === p.city }), ['Quillport']);
   assert.deepEqual(p.got({ words: 'mark', kind: 'country', sort: 'name' }), ['Northmark', 'Southmark']);
+});
+
+test('several types at once (D690): events of any of them; one alone is kept as it always was', () => {
+  const p = project(), kinds = ['war', 'treaty'];
+  assert.deepEqual(p.got({ type: kinds }), ['The war of the marks', 'Peace is made']);
+  assert.deepEqual(p.got({ type: [...kinds, 'general'], who: [p.north] }), ['The war of the marks']);
+  assert.deepEqual([askTypes([]), askTypes(['war']), askTypes(['war', 'treaty']), askTypes(['treaty', 'war'])], [undefined, 'war', ['treaty', 'war'], ['treaty', 'war']]);
+  assert.deepEqual([typesAsked({}), typesAsked({ type: 'war' }), typesAsked({ type: kinds })], [[], ['war'], kinds]);
+  // (None of them left is nothing asked.)
+  assert.deepEqual([asks({ type: [] }), plainAsk({ type: [] }), asks({ type: kinds })], [false, {}, true]);
+  assert.equal(askSays({ type: kinds }, p.w, (t) => p.w.get('event_type', t)!.name), 'War, Treaty');
+  saveList(p.w, { id: 'l1', name: 'Wars and treaties', ask: { type: kinds } });
+  assert.deepEqual(savedLists(p.w)[0].ask, { type: ['treaty', 'war'] });
+  assert.deepEqual([readAsk({ type: ['war', 3, ''] }), readAsk({ type: [] }), readAsk({ type: 'war' })], [{ type: 'war' }, {}, { type: 'war' }]);
 });
 
 test('the words found are lit where they are written, accents or not', () => {

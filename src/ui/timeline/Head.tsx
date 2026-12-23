@@ -30,7 +30,7 @@ const NONE: string[] = [];
 /** The events found by their names (`who`: and by who takes part in them), in order of time, those with no date yet last (none while nothing is looked for). */
 export function useFound(who = false): readonly string[] {
   const s = useLive(), w = s.world!, find = s.timelineFind.trim(), key = [w.serial, w.tableRevision('event'), w.tableRevision('event_group_member'), who ? w.tableRevision('effect') : '', s.branch, filterKey()].join('|');
-  return useMemo(() => { if (!find) return NONE; const f = eventFilterSet(); return allHere().filter((e) => cmd.eventShown(w, e.id, f) && (nameMatches(e.name, find) || (who && nameMatches(whoOf(e, 999), find)))).map((e) => e.id); },
+  return useMemo(() => { if (!find) return NONE; const f = eventFilterSet(); return allHere().filter((e) => cmd.eventShown(w, e.id, f) && (nameMatches(e.name, find) || (who && nameMatches(whoOf(e), find)))).map((e) => e.id); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [find, key, who]);
 }
