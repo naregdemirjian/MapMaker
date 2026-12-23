@@ -26,7 +26,7 @@ def arms(I, Y, k=16):
 
 def develop(lin, pts, seed, c):
     """round 3's shot3.develop with the bright broad light held back before its curve (hold=1: exactly as before)."""
-    img = lin + ndi.gaussian_filter(pts, (c['psf'], c['psf'], 0)); img = 0.90 * img + 0.07 * ndi.gaussian_filter(img, (3.0, 3.0, 0)) + 0.03 * ndi.gaussian_filter(img, (14.0, 14.0, 0))
+    img = np.maximum(lin + (ndi.gaussian_filter(pts, (c['psf'], c['psf'], 0)) if c['psf'] > 0 else pts), 0); img = 0.90 * img + 0.07 * ndi.gaussian_filter(img, (3.0, 3.0, 0)) + 0.03 * ndi.gaussian_filter(img, (14.0, 14.0, 0))
     img = img * (c['ex'] * np.array(c['wb'], np.float32)) + c['toe'] * np.array([0.5, 0.6, 1.0], np.float32) * 0.2; I = img.mean(2) + 1e-9
     if c.get('hold', 1.0) < 1: k0 = held(I, c['hold'], c['hold_b0'], c['hold_rad']).astype(np.float32); img = img * k0[..., None]; I = I * k0
     k, w = c['knee'], c['white']; y = np.arcsinh(I / k) / np.arcsinh(w / k); y = np.where(y > 0.8, 0.8 + 0.2 * np.tanh((y - 0.8) / 0.2), y)

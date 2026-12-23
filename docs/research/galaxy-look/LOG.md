@@ -823,3 +823,33 @@ fog, sprinkled with near-identical white dots"). Good, to the same eye: the plan
 
 **Not reached.** Other kinds of galaxies and an edge-on view through this making (rounds 1 and 2 showed them only in their own older kits); the
 way and the history's stars together.
+
+## 12. Round 7 (23 December): made to be seen from every side
+
+Why: the app opens a galaxy aslant (62 degrees from face on), turns it live and goes in 64 times; round 6 was made for one
+picture from above. Kit (`kit5/`, run with `PYTHONPATH=kit5`, `GLX_OUT` and `GLX_PHOTOS` set): `make8.py` (the galaxy, 3 minutes), `stars8.py`
+(its stars, once and for all), `light8.py` (its old light by rules), `cam8.py` (the app's camera, 1 minute a view), `sky8.py` (the sky
+behind, fixed on the sphere), `tone8.py` (the developing), `turn8.py` (eight frames, the same stars), `blind8.py` (the judges' sets).
+
+**Step 1, stars that stay.**
+- *Every star comes from one catalogue.* Each number of chance is worked out from a key (the galaxy's lot, a cell of its map or one of its
+  clusters, a kind of star): any part can be asked for alone and gives the same stars. A view only chooses how faint a star it still draws;
+  the light of the drawn ones is taken out of the smooth haze, so nothing is added and nothing jumps.
+- *Laws of real stars, nothing fitted*: masses by Kroupa's law; light and colour by mass and age; red giants as many as make a real
+  old disc grainy (Tonry and others 2001). The whole shines as the Milky Way does, 2e10 Suns; light 1 = 45 Suns a square parsec.
+- *Measured*: two views one degree apart, the fine detail alike 0.83 / 0.75 / 0.90 (three sizes) once the shift is undone, 0.03 / 0.01 / 0.16 as it
+  stands. 2.7 million stars in place of 18.8 million points.
+
+**Step 2, the first view.** What was mended, and by what cause:
+- *A middle with a body*: a long bar with blunt ends, a boxy waisted bulge, a wide thin old body round both, a small heart, each with its own
+  height, so that it stands above the disc and the far side's dust drowns behind it. One disc by the design's own scale, breaking near its rim.
+  The twelve brightnesses by rings and the hand-mixed middle of round 6 are gone.
+- *Gas in thin heaving sheets.* It lay as one layer 75 pc deep, alike at every height: from above nothing was wrong with that; aslant every thread
+  was a wall and rows of walls looked like combed tassels. Now each kind of gas is a sheet 20 to 35 pc deep that heaves by 50 pc (the
+  Milky Way's nearest wave of clouds: 160), raised after the flows, so that a thread lies at one height.
+- *Two mistakes of round 6 found*: the young stars did not follow the warp that their dust followed; the outer gas was cut into round islands.
+- *One rule for every colour* (step 6's first part): a star's or a population's true colour (B-V, V-I), shown at half strength, white at
+  0.42 and 0.62. The hand-chosen colours and the violet cast of rounds 3 to 6 are gone; hydrogen's pink by its true lines. By my eye the
+  greatest gain of the round.
+- *Crisper points*, *calmer gaps* (the gas between the arms halved, `floor` 0.45), *a camera that sets itself* by the arms' own light, and the
+  bright middle held back (the parent session's lead, 0.4 above level 2).

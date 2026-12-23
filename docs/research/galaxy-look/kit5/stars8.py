@@ -45,9 +45,13 @@ def poisson(m, u, g):
 SAT = 0.5; BV0 = 0.42; VI0 = 0.62                          # what shows as white
 
 
-def table(rows):
-    """(I magnitude or V, how many a sun of light above this, V-I, B-V) -> arrays of bins of half a magnitude."""
-    return np.array(rows, np.float64)
+def shown(bv, vi):
+    """Light of this colour (B-V, V-I) as the camera shows it: red, green, blue for green 1. The one rule for all colours: stars and smooth light."""
+    return np.array([10 ** (0.4 * SAT * (vi - VI0)), 1.0, 10 ** (-0.4 * SAT * (bv - BV0))], np.float32)
+
+
+# the mixed light of whole populations, as measured in real galaxies (B-V, V-I)
+POP = dict(bulge=(0.98, 1.22), old_in=(0.92, 1.15), old_out=(0.70, 0.95), mid=(0.30, 0.50), young=(0.0, 0.10))
 
 
 # old light (over 2 billion years): by I magnitude: how many stars brighter, for one sun of the old light; V-I; B-V

@@ -10,10 +10,11 @@ from scipy import ndimage as ndi
 from make5 import glx, sm, EXT
 
 L8 = dict(
-    disc_sun=14.0, disc_h=1.3, disc_break=0.9, disc_out=0.45, disc_arm=0.45, disc_rag=0.35,          # the disc's light at 8.2 kpc; its scale over hR; where it breaks (of the radius); the outer scale
+    disc_sun=14.0, disc_h=1.05, disc_break=0.9, disc_out=0.45, disc_arm=0.45, disc_rag=0.35,          # the disc's light at 8.2 kpc; its scale over hR; where it breaks (of the radius); the outer scale
     dip=0.85, dip_r=0.9,                                                                              # beside the bar: how much thinner, how far (of the bar's half length)
-    bar_sb=40.0, bar_w=0.10, bar_end=0.88, bar_h=0.18,                                               # the long bar's light, half width and end (of its half length), height (kpc)
-    box_sb=450.0, box_a=0.23, box_b=0.13, box_p=1.0, box_h=0.55, box_waist=0.3, box_at=0.24,        # the bulge: light at its middle, its two lengths (of the bar's half length), height; the waist
+    bar_sb=60.0, bar_w=0.26, bar_end=1.0, bar_h=0.18,                                                # the long bar's light, half width and half length (of the design's), height (kpc)
+    box_sb=260.0, box_a=0.23, box_b=0.13, box_p=1.0, box_h=0.55, box_waist=0.3, box_at=0.24,        # the bulge: light at its middle, its two lengths (of the bar's half length), height; the waist
+    wing_sb=60.0, wing_r=1.8, wing_h=0.9,                                                            # round it all a wide thin body of old stars, standing high: the far side's dust drowns behind it
     heart_lum=2.5e8, heart_len=0.07, haze_k8=1.0, haze_mot=0.15)
 
 
@@ -30,9 +31,9 @@ def light8(G, K):
     # the middle
     B = d['bar_len']; t = math.radians(d['bar_angle']); x = np.abs(math.cos(t) * X + math.sin(t) * Y); y = np.abs(-math.sin(t) * X + math.cos(t) * Y); on = min(1.0, d['bar'] / 0.25); bl = d['bulge'] / 0.12
     if on > 0: disc = disc * (1 - K['dip'] * on * np.exp(-(R / (K['dip_r'] * B)) ** 4))
-    bar = K['bar_sb'] * on * (1 - sm((x / B - K['bar_end'] + 0.3) / 0.6)) * np.exp(-0.5 * (y / (K['bar_w'] * B * (1 - 0.35 * np.minimum(x / B, 1)))) ** 2)
+    s = ((x / (K['bar_end'] * B)) ** 2.6 + (y / (K['bar_w'] * B)) ** 2.6) ** (1 / 2.6); bar = K['bar_sb'] * on * np.exp(-(s / 0.72) ** 2.2)          # blunt, soft ends
     a1, b1 = (K['box_a'] * B, K['box_b'] * B) if on > 0 else (d['bulge_r'] * 1.6, d['bulge_r'] * 1.6); s = np.hypot(x / a1, y / b1); box = K['box_sb'] * bl * np.exp(-(s ** K['box_p']) * 1.0)
-    hb = K['box_h'] * (1 + K['box_waist'] * on * (np.exp(-((x - K['box_at'] * B) / (0.13 * B)) ** 2) - 0.5)) * (1 - 0.4 * sm((s - 3.0) / 3.0)); mid = bar + box; height = (bar * K['bar_h'] + box * hb) / np.maximum(mid, 1e-6)
+    hb = K['box_h'] * (1 + K['box_waist'] * on * (np.exp(-((x - K['box_at'] * B) / (0.13 * B)) ** 2) - 0.5)) * (1 - 0.4 * sm((s - 3.0) / 3.0)); wing = K['wing_sb'] * bl * np.exp(-R / K['wing_r']) * sm((7.9 - R) / 2.0); mid = bar + box + wing; height = (bar * K['bar_h'] + box * hb + wing * K['wing_h']) / np.maximum(mid, 1e-6)
     f32 = np.float32; G['old2d'] = (disc * wave).astype(f32); G['mid2d'] = mid.astype(f32); G['midh'] = np.maximum(height, 0.1).astype(f32)
     p = np.exp(-(R - 8.18) / (1.15 * h)) * np.exp(-np.maximum(R - rb, 0) * (1 / (1.4 * ho) - 1 / (1.15 * h))) * sm((19.6 - R) / 2.5)          # stars of 0.3 to 1 billion years: some four parts in ten of the disc's light at the Sun
     mot = L['haze'] / np.maximum(ring(L['haze']), 1e-9); G['haze'] = (p * K['haze_k8'] * 5.0 * (1 + K['haze_mot'] * (np.clip(mot, 0.2, 3.0) - 1))).astype(f32); return G

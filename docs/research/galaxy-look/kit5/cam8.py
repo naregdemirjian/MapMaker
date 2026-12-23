@@ -14,17 +14,20 @@ shot3 = look4.shot3; dustat = glx.dustat; bil = glx.bil; O = look4.O
 RAD = 60000 * 0.000306601                               # 60,000 light-years in kpc
 SB = 45.3                                                # what shows as light 1: 45 Suns a square parsec
 KAP8 = np.array([0.60, 1.0, 1.38], np.float32)
-HIIA = np.array([1.0, 0.47, 0.88], np.float32); HIIB = np.array([1.0, 0.58, 0.72], np.float32); BULGE = np.array([1.0, 0.85, 0.56], np.float32)
+P_ = {k: stars8.shown(*v) for k, v in stars8.POP.items()}
+# the glow of hydrogen: its red line (with nitrogen's), against its blue-green one with oxygen's, and its two blue ones: 3.9 : 2.1 : 1.3, the red line laid on three times
+# over as photographers do; shown by the same rule as the stars (a half power); a little of its stars' own light comes with it. Thin gas glows redder.
+HIIB = np.array([1.0, 0.53, 0.56], np.float32); HIIA = np.array([1.0, 0.45, 0.49], np.float32)
 GAINS = dict(stars=2.4, hii=1.6)
-CAM8 = dict(toe=0.45, hl=0.75, psf=0.5, knee=0.6, ex=0.0, arms=1.27, hold=0.4, hold_b0=2.0, hold_rad=60)          # ex=0: the camera sets itself, so that the arms' broad light comes to `arms`
-A = dict(lat=28.0, lon=-60.0, zoom=0.0, tx=0.0, ty=0.0, tz=0.0, half=0.0, N=2048, layers=0, fine=1.0, W=1916, H=1118, crop=None)
+CAM8 = dict(wb=(1.0, 1.0, 1.0), toe=0.45, hl=0.75, psf=0.0, knee=0.6, ex=0.0, arms=1.27, hold=0.4, hold_b0=2.0, hold_rad=60)          # ex=0: the camera sets itself, so that the arms' broad light comes to `arms`
+A = dict(lat=28.0, lon=-60.0, zoom=0.0, tx=0.0, ty=0.0, tz=0.0, half=0.0, N=2048, layers=0, fine=1.0, W=1916, H=1118, crop=None, dist=3.0)
 F8 = dict(old_deep=-2.6, mid_deep=-2.6, v_deep=-2.0, deeper=0.0, w_old=1.0, w_mid=1.0, w_young=1.0, young_out=(19.5, 8.0))
 
 
-def camera(lat, lon, zoom, target=(0, 0, 0), W=1916, H=1118, crop=None):
-    """crop: (x, y) of a smaller window's corner in the whole picture; its size is asked for where the light is gathered."""
+def camera(lat, lon, zoom, target=(0, 0, 0), W=1916, H=1118, crop=None, dist=3.0):
+    """dist: how many radii off the eye stands (the app's 3; a telescope's is without end; the size at the middle stays). crop: (x, y) of a smaller window's corner in the whole picture; its size is asked for where the light is gathered."""
     p, y = math.radians(lat), math.radians(lon); toc = np.array([math.cos(p) * math.cos(y), math.cos(p) * math.sin(y), math.sin(p)]); fwd = -toc
-    right = np.array([-math.sin(y), math.cos(y), 0.0]); up = np.cross(right, fwd); D = 3 * RAD; focal = min(W, H) * 0.46 / RAD * 2 ** zoom * D
+    right = np.array([-math.sin(y), math.cos(y), 0.0]); up = np.cross(right, fwd); D = dist * RAD; focal = min(W, H) * 0.46 / RAD * 2 ** zoom * D
     return np.concatenate([np.array(target, float) + toc * D, right, up, fwd, [focal, D / focal, W / 2 - (crop[0] if crop else 0), H / 2 - (crop[1] if crop else 0)]]).astype(np.float64)
 
 
@@ -45,9 +48,9 @@ def lifted(vol, x, y, z):
 
 
 @nb.njit(parallel=True, fastmath=True)
-def march8(W, H, cam, zw, old2d, mid2d, midh, dust, hii, wisp, dustf, hiif, on, box, haze, stream, hcw, hcb, P, oldcol, bulgecol, hiia, hiib, KAP, ko, km, kh, ky, fine):
+def march8(W, H, cam, zw, old2d, mid2d, midh, dust, hii, wisp, dustf, hiif, on, box, haze, stream, hcol, scol, P, oldcol, oldout, bulgecol, hiia, hiib, KAP, ko, km, kh, ky, fine):
     out = np.zeros((H, W, 4, 3), np.float32); ext = 20.0
-    hzo, Ln, rn = P; F = cam[12]; q = 0.75
+    hzo, Ln, rn, r0, r1 = P; F = cam[12]; q = 0.75
     for j in nb.prange(H):
         for i in range(W):
             px = i - cam[14] + 0.5; py = cam[15] - j - 0.5
@@ -75,9 +78,9 @@ def march8(W, H, cam, zw, old2d, mid2d, midh, dust, hii, wisp, dustf, hiif, on, 
                 if R2 < 64.0 and az < 4.0:                             # the bar's and the bulge's body
                     eb = bil(mid2d, x, y, ext)
                     if eb > 1e-4: hb = bil(midh, x, y, ext); cz = 1.0 / math.cosh(z / hb); eb = eb * cz * cz / (2 * hb)
-                wo = 0.7 * min(max((math.sqrt(R2) - 2.5) / 9.0, 0.0), 1.0)
-                j0 = e * ko[0] * (oldcol[0] * (1 - wo) + 0.74 * wo) + eb * km[0] * bulgecol[0]; j1 = e * ko[1] * (oldcol[1] * (1 - wo) + 0.87 * wo) + eb * km[1] * bulgecol[1]; j2 = e * ko[2] * (oldcol[2] * (1 - wo) + 1.0 * wo) + eb * km[2] * bulgecol[2]
-                j0 += en; j1 += 0.95 * en; j2 += 0.87 * en
+                wo = min(max((math.sqrt(R2) - r0) / r1, 0.0), 1.0)
+                j0 = e * ko[0] * (oldcol[0] * (1 - wo) + oldout[0] * wo) + eb * km[0] * bulgecol[0]; j1 = e * ko[1] * (oldcol[1] * (1 - wo) + oldout[1] * wo) + eb * km[1] * bulgecol[1]; j2 = e * ko[2] * (oldcol[2] * (1 - wo) + oldout[2] * wo) + eb * km[2] * bulgecol[2]
+                j0 += en * bulgecol[0]; j1 += en * bulgecol[1]; j2 += en * bulgecol[2]
                 rho = 0.0; g = 0.0
                 if abs(zl) < 0.42 and R2 < ext * ext: rho = two(dustf, dust, x, y, zl, box, on); g = two(hiif, hii, x, y, zl, box, on)
                 if abs(zl) < 0.96 and R2 < ext * ext: rho += lifted(wisp, x, y, zl)
@@ -86,8 +89,7 @@ def march8(W, H, cam, zw, old2d, mid2d, midh, dust, hii, wisp, dustf, hiif, on, 
                 L0 += w0 * j0; L1 += w1 * j1; L2 += w2 * j2
                 if abs(zl) < 0.36 and R2 < ext * ext:                 # the haze of stars of 0.3 to 1 billion years, 90 pc thick; the young stars too faint to part, 60 pc
                     n = bil(haze, x, y, ext) * math.exp(-0.5 * (zl / 0.09) ** 2) / 0.2256; b2 = 2.4 * ky * bil(stream, x, y, ext) * math.exp(-0.5 * (zl / 0.06) ** 2) / 0.1504
-                    k = min(max((math.sqrt(R2) - 3.0) / 6.0, 0.0), 1.0); k = k * k * (3 - 2 * k)
-                    N0 += w0 * kh[0] * n * (hcw[0] * (1 - k) + hcb[0] * k) + w0 * b2 * 0.74; N1 += w1 * kh[1] * n * (hcw[1] * (1 - k) + hcb[1] * k) + w1 * b2 * 0.88; N2 += w2 * kh[2] * n * (hcw[2] * (1 - k) + hcb[2] * k) + w2 * b2
+                    N0 += w0 * (kh[0] * n * hcol[0] + b2 * scol[0]); N1 += w1 * (kh[1] * n * hcol[1] + b2 * scol[1]); N2 += w2 * (kh[2] * n * hcol[2] + b2 * scol[2])
                 if g > 0:                      # thin glow rose, dense glow salmon
                     f = g / (g + 25.0)
                     M0 += w0 * g * (hiia[0] * (1 - f) + hiib[0] * f); M1 += w1 * g * (hiia[1] * (1 - f) + hiib[1] * f); M2 += w2 * g * (hiia[2] * (1 - f) + hiib[2] * f)
@@ -121,14 +123,23 @@ def project(W, H, cam, zw, sx, sy, sz, dust, wisp, dustf, on, box, KAP, warp, us
         att[k, 0] = math.exp(-tau * KAP[0]); att[k, 1] = math.exp(-tau * KAP[1]); att[k, 2] = math.exp(-tau * KAP[2])
 
 
+@nb.njit(inline='always')
+def cub(t):
+    t = abs(t); return 1 + t * t * (1.5 * t - 2.5) if t < 1 else 2 + t * (-4 + t * (2.5 - 0.5 * t)) if t < 2 else 0.0
+
+
 @nb.njit(fastmath=True)
 def splat(us, vs, wt, lum, col, att, out):
+    """Each star on the picture as a finer picture of it, made smaller, would show it: crisp (a cubic with faint shoulders)."""
+    H, W, _ = out.shape; a = np.empty(4); b = np.empty(4)
     for k in range(us.shape[0]):
         if wt[k] <= 0: continue
         i = int(us[k]); j = int(vs[k]); fu = us[k] - i; fv = vs[k] - j; l = lum[k] * wt[k]
-        for c in range(3):
-            v = l * col[k, c] * att[k, c]
-            out[j, i, c] += v * (1 - fu) * (1 - fv); out[j, i + 1, c] += v * fu * (1 - fv); out[j + 1, i, c] += v * (1 - fu) * fv; out[j + 1, i + 1, c] += v * fu * fv
+        if i < 1 or j < 1 or i > W - 3 or j > H - 3: continue
+        for q in range(4): a[q] = cub(fu + 1 - q); b[q] = cub(fv + 1 - q)
+        c0 = l * col[k, 0] * att[k, 0]; c1 = l * col[k, 1] * att[k, 1]; c2 = l * col[k, 2] * att[k, 2]
+        for q in range(4):
+            for p in range(4): w = a[p] * b[q]; out[j + q - 1, i + p - 1, 0] += w * c0; out[j + q - 1, i + p - 1, 1] += w * c1; out[j + q - 1, i + p - 1, 2] += w * c2
 
 
 def footprint(cam, W, H, pad=0.8):
@@ -144,13 +155,9 @@ def footprint(cam, W, H, pad=0.8):
     P = np.array(P); return (P[:, 0].min() - pad, P[:, 0].max() + pad, P[:, 1].min() - pad, P[:, 1].max() + pad)
 
 
-def tint_old(x, y):
-    """The old light's own colour from the middle outward, as march8 has it."""
-    wo = (0.7 * np.clip((np.hypot(x, y) - 2.5) / 9.0, 0, 1))[:, None]; return (np.asarray(glx.OLDCOL)[None] * (1 - wo) + np.array([[0.74, 0.87, 1.0]]) * wo).astype(np.float32)
-
-
-def tint_haze(x, y, hc):
-    k = np.clip((np.hypot(x, y) - 3.0) / 6.0, 0, 1); k = (k * k * (3 - 2 * k))[:, None]; return (hc[0][None] * (1 - k) + hc[1][None] * k).astype(np.float32)
+def tint_old(x, y, d):
+    """The old light's own colour, from the middle outward (older and richer in metals within), as march8 has it."""
+    wo = np.clip((np.hypot(x, y) - 0.3 * d['hR']) / (3.3 * d['hR']), 0, 1)[:, None]; return (P_['old_in'][None] * (1 - wo) + P_['old_out'][None] * wo).astype(np.float32)
 
 
 def depths(K, pc):
@@ -158,18 +165,24 @@ def depths(K, pc):
     d = K['deeper']; return max(K['old_deep'], 2.78 - 5 * math.log10(pc)) + d, max(K['mid_deep'], 2.78 - 5 * math.log10(pc)) + d, max(K['v_deep'], 3.64 - 5 * math.log10(pc)) + d
 
 
-def expose(G, cam, W, H, log=lambda *a: None, fine=1.0):
-    t = time.time(); d = G['d']; K = {**F8, **G['K']}; hc = G['haze_col']; N = G['old2d'].shape[0]; cell2 = (2 * 20.0 / N * 1000) ** 2; pc = cam[13] * 1000; box = footprint(cam, W, H)
-    od, md, vd = depths(K, pc); one = 1.8e-5 * GAINS['stars']                             # a point of lum 1, seen at one kpc a pixel: this much light
+def stars(G, K, deep, box=None):
+    """The catalogue's stars down to these depths, and the light that is left over as haze (the same for every view that asks as deep)."""
+    d = G['d']; N = G['old2d'].shape[0]; cell2 = (2 * 20.0 / N * 1000) ** 2; od, md, vd = deep; f32 = np.float32; pops = {}; C = G['C']; ro, rf = K['young_out']; w = make7.sm((ro - np.hypot(C['x'], C['y'])) / rf) * K['w_young']
+    s, so = stars8.field(G, (G['old2d'] * (cell2 * K['w_old'])).astype(f32), 1, stars8.OLD, stars8.old_count, od, (1, 1, 1), box, (d['hz_old'], 0.9, 0.22)); s['col'] *= tint_old(s['x'], s['y'], d); pops['old'] = (s, True)
+    s, sb = stars8.field(G, (G['mid2d'] * (cell2 * K['w_old'])).astype(f32), 3, stars8.OLD, stars8.old_count, od, P_['bulge'], box, (0.0, 0.0, 0.0), G['midh']); pops['body'] = (s, False)
+    s, sm = stars8.field(G, (G['haze'] * (cell2 * K['w_mid'])).astype(f32), 2, stars8.MID, stars8.mid_count, md, P_['mid'], box, (-0.09, -0.09, 0.0)); pops['mid'] = (s, True)
+    pops['young'] = (stars8.young(G, vd, box, w), True); return pops, (1 - so * K['w_old'], 1 - sb * K['w_old'], (1 - sm * K['w_mid']) / SB), stars8.rest(G, vd, w)
+
+
+def expose(G, cam, W, H, log=lambda *a: None, fine=1.0, keep=None):
+    """keep: a dict in which the stars are kept for the next view (then all of the galaxy's, not only those in sight)."""
+    t = time.time(); d = G['d']; K = {**F8, **G['K']}; deep = depths(K, cam[13] * 1000); one = 1.8e-5 * GAINS['stars']                             # a point of lum 1, seen at one kpc a pixel: this much light
     zw = G['zw'].astype(np.float32); on = 'dbox' in G; b = np.array(G.get('dbox', (0, 0, 20.0)), np.float32); df = G['dust'] if on else np.zeros((2, 4, 4), np.float32); hf = G['hii'] if on else df; dw = G['dust0'] if on else G['dust']; hw = G['hii0'] if on else G['hii']; wi = G.get('wisp', np.zeros((2, 4, 4), np.float32))
-    pops = {}; f32 = np.float32
-    s, so = stars8.field(G, (G['old2d'] * (cell2 * K['w_old'])).astype(f32), 1, stars8.OLD, stars8.old_count, od, (1, 1, 1), box, (d['hz_old'], 0.9, 0.22)); s['col'] *= tint_old(s['x'], s['y']); pops['old'] = (s, True)
-    s, sb = stars8.field(G, (G['mid2d'] * (cell2 * K['w_old'])).astype(f32), 3, stars8.OLD, stars8.old_count, od, BULGE, box, (0.0, 0.0, 0.0), G['midh']); pops['body'] = (s, False)
-    s, sm = stars8.field(G, (G['haze'] * (cell2 * K['w_mid'])).astype(f32), 2, stars8.MID, stars8.mid_count, md, (1, 1, 1), box, (-0.09, -0.09, 0.0)); s['col'] *= tint_haze(s['x'], s['y'], hc); pops['mid'] = (s, True)
-    C = G['C']; ro, rf = K['young_out']; w = make7.sm((ro - np.hypot(C['x'], C['y'])) / rf); pops['young'] = (stars8.young(G, vd, box, w * K['w_young']), True)
-    rest = stars8.rest(G, vd, w * K['w_young']); log('stars: old %d body %d mid %d young %d, down to %.1f %.1f %.1f; %.0f s' % (*[pops[k][0]['x'].size for k in ('old', 'body', 'mid', 'young')], od, md, vd, time.time() - t)); t = time.time()
-    rn = K['heart_len']; P = np.array([d['hz_old'], K['heart_lum'] / 1e6 * d['bulge'] / 0.12 / (8 * math.pi * rn ** 3 * 0.75), rn], np.float64)          # the heart: so many Suns, in an egg-shaped exponential
-    m = march8(W, H, cam, zw, G['old2d'], G['mid2d'], G['midh'], dw, hw, wi, df, hf, on, b, G['haze'], rest, hc[0], hc[1], P, glx.OLDCOL, BULGE, HIIA, HIIB, KAP8, 1 - so * K['w_old'], 1 - sb * K['w_old'], (1 - sm * K['w_mid']) / SB, 1.0, fine); log('march %.0f s' % (time.time() - t)); t = time.time()
+    if keep is None: S = stars(G, K, deep, footprint(cam, W, H))
+    else: S = keep[deep] if deep in keep else keep.setdefault(deep, stars(G, K, deep))
+    pops, left, rest = S; log('stars: old %d body %d mid %d young %d, down to %.1f %.1f %.1f; %.0f s' % (*[pops[k][0]['x'].size for k in ('old', 'body', 'mid', 'young')], *deep, time.time() - t)); t = time.time()
+    rn = K['heart_len']; P = np.array([d['hz_old'], K['heart_lum'] / 1e6 * d['bulge'] / 0.12 / (8 * math.pi * rn ** 3 * 0.75), rn, 0.3 * d['hR'], 3.3 * d['hR']], np.float64)          # the heart: so many Suns, in an egg-shaped exponential
+    m = march8(W, H, cam, zw, G['old2d'], G['mid2d'], G['midh'], dw, hw, wi, df, hf, on, b, G['haze'], rest, P_['mid'], P_['young'], P, P_['old_in'], P_['old_out'], P_['bulge'], HIIA, HIIB, KAP8, *left, 1.0, fine); log('march %.0f s' % (time.time() - t)); t = time.time()
     L = dict(old=m[:, :, 0] / np.float32(SB), young=m[:, :, 1], pink=m[:, :, 2] * GAINS['hii'], through=m[:, :, 3])
     for k, (s, warp) in pops.items():
         n = s['x'].size; us, vs, wt = (np.empty(n, np.float32) for _ in range(3)); att = np.zeros((n, 3), np.float32); project(W, H, cam, zw, s['x'], s['y'], s['z'], dw, wi, df, on, b, KAP8, warp, us, vs, wt, att)
@@ -194,7 +207,7 @@ def main(name, tag, kv):
         k, v = s.split('=', 1); v = eval(v); (a if k in a else gk if k in make7.F7 or k in F8 or k in light8.L8 else c)[k] = v
     G = pickle.load(open(O + 'G3_%s.pkl' % name, 'rb')); G['K'] = {**G['K'], **make7.F7, **F8, **light8.L8, **G.get('own', {}), **gk}; light8.light8(G, G['K'])
     if a['half'] > 0: dw, hw = G['dust'], G['hii']; G = make7.local(G, a['tx'], a['ty'], a['half'], a['N']); G['dust0'], G['hii0'] = dw, hw
-    cam = camera(a['lat'], a['lon'], a['zoom'], (a['tx'], a['ty'], a['tz']), a['W'], a['H'], a['crop']); log = lambda *x: print(*x, flush=True)
+    cam = camera(a['lat'], a['lon'], a['zoom'], (a['tx'], a['ty'], a['tz']), a['W'], a['H'], a['crop'], a['dist']); log = lambda *x: print(*x, flush=True)
     if a['crop']: a['W'], a['H'] = a['crop'][2:]          # a window of the whole picture, for quick trials
     L = expose(G, cam, a['W'], a['H'], log, a['fine']); np.savez(O + 'L8_%s_%s.npz' % (name, tag), cam=cam, **L); im = develop(L, cam, c, G['K']['seed']); Image.fromarray(im).save(O + tag + '.jpg', quality=92); return im, L, cam, c, a, G
 
