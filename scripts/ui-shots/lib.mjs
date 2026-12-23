@@ -83,7 +83,8 @@ export async function openExample(page, base, id) {
   await page.getByTestId(`example-${id}`).click();
   // (D683: a project with a story opens on its page; Continue goes on to the room it was left in.)
   const go = page.getByTestId('home-continue'), map = page.getByTestId('map-canvas').or(page.locator('.star-screen'));
-  await go.or(map).first().waitFor({ timeout: 240000 });
+  // (The home lies over the room left: that room's map is there too, but hidden, so only what is seen is waited for.)
+  await go.or(map).filter({ visible: true }).first().waitFor({ timeout: 240000 });
   if (await go.isVisible()) await go.click();
   await map.first().waitFor({ timeout: 240000 });
   await wait(page, 4000);

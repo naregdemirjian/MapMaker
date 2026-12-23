@@ -284,6 +284,18 @@ test('seeds with times: the front waits where the land beside it is reached late
   assert.ok(last > 0.97 && last <= 1.0001, `the last place at 1 (${last})`);
 });
 
+test('seeds with times: the last place is reached at 1, to a two-thousandth, however the border opens (D9025)', () => {
+  const ways: Record<string, (u: number) => number> = { 'late all alike': () => 0.7, 'from one end to the other': (u) => 0.9 * u, 'up and down': (u) => 0.4 + 0.5 * Math.sin(9 * u) ** 2, 'hardly any time left': (u) => (u < 0.2 ? 0.95 : 1.3), 'one half at once, the other never in time': (u) => (u < 0.5 ? 0 : 1.5) };
+  for (const [name, at] of Object.entries(ways)) for (const cells of [32, 108]) for (const rings of [[box(0, 0, 10, 10)], [box(0, 0, 10, 10), box(11, 2, 14, 8)]]) for (const slowAt of [undefined, (x: number, y: number) => (x > 3 && x < 5 && y > 2 ? 4 : 1)]) {
+    const lonlat: number[] = [], times: number[] = [];
+    for (let i = 0; i < 20; i++) { lonlat.push(0, i / 2, 0, (i + 1) / 2); times.push(at(i / 20), at((i + 1) / 20)); }
+    const f = buildFrontField(rings, { kind: 'seeds', lonlat, times }, { roughness: 0, seed: 1, cells, slowAt })!;
+    let last = 0;
+    for (let k = 0; k < f.at.length; k++) if (f.inside[k] && f.at[k] > last) last = f.at[k];
+    assert.ok(last > 0.9995 && last <= 1, `${name}, ${cells} cells, ${rings.length} pieces${slowAt ? ', mountains' : ''}: ${last}`);
+  }
+});
+
 test('seeds: a piece across a gap is landed on all along the coast facing the front, not at one point', () => {
   const f = buildFrontField([box(0, 0, 10, 10), box(11, 2, 14, 8)], { kind: 'seeds', lonlat: [0, 0, 0, 10] }, { roughness: 0, seed: 1 })!;
   const a = timeAt(f, 11.2, 3), b = timeAt(f, 11.2, 5), c = timeAt(f, 11.2, 7);

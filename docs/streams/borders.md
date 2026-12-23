@@ -165,6 +165,16 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   The paused map stays as Play left it, and Play, films and the date stood on show one front. Held by `border-views` (the
   real button, on the three views) and `border-speed`. **Waits for the user** (stops nothing): the default for fast
   films, as before. **Next**: nothing is planned.
+- 23 December 2026, **step 7b checked by the parent session** on the joined result (`16f921c1`; the fast checks again on
+  `12b80df5`; the yardstick and the pins again with D9025, `403f0b1d`): type check, build, all 2,373 tests, the interface
+  test, the three views, films and pace, the yardstick (13 of 404 scenes break a rule, none that it kept), `--old`, `--new`,
+  `--new --no-pace`, `--full`. The everyday stories told again with the real buttons and looked at: right, the pause too. A
+  whole war exported as a film file is the preview's picture for picture; borders on an invented planet and on a flat map
+  move as on the Earth. **Two faults of the defaults found by the parent's new trials**: a length told by hand is lost in
+  films and in Play when the same country takes land beside it shortly before or after (`step8-before-told.png`; on the
+  dates it is right), and flags, gradients, textures, patterns and stripes do not move with the border
+  (`step8-before-looks.png`; an old fault). **Now**: step 8, those two, in the sub-session "Border shifts and transitions
+  · step 8": its list is in the notes. **Waits for the user** (stops nothing): the default for fast films, as before.
 
 ## What the user asked for
 
@@ -268,6 +278,42 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   films: moves on their dates, or a steady flow a little behind) is built both ways behind a switch; the user sees
   both and chooses.
 - **Step 7's list is done**: 7a, the look (D9010 to D9013), and 7b, speed, clicks and the last check (D9014 to D9024).
+- **Step 8's list** (found by the parent session with new trials after 7b; both are faults of the defaults, so both are
+  to be mended for new work, with nothing to switch on; old work stays as it is, `--old`):
+  - **A. A length told by hand is lost in films and in Play when the same country takes land beside it shortly before or
+    after** (the user's "hard part"; on the dates stood on it is right). Measured with `told-longer.e2e.ts`: eight
+    changes of one day told to arrive a month to four years later. By themselves they are right, in the film and in
+    Play. Told after a step a year before (`--before`): in the film to 1960 (a year is 0.6 s; four years 2.4 s) four
+    years later is shown 0.58 s, shorter than with nothing told (1.00 s); in Play at a year a second two years later
+    0.39 s (alone 0.97 s). With a step a month after (`--follow`): the film: one year 0.17 s, two years 0.25 s, four
+    years 0.67 s, a month 0.67 s; Play: one year 0.26 s, four years 1.86 s. Why (`--trace=Portugal,Algeria,Libya`, read
+    in `shotStates`): `secondsOf` paces a change told by hand like any step of the run (`lastStepSeconds` after a step
+    before it; the next step after it), and `quick` gives up where what follows on sets off inside it. In a crowd the
+    one clock of the steady flow then holds it still while the crowd has its time and hurries it after (Portugal, with
+    nothing beside it: still for 0.75 s, then done in 0.33 s, alone 0.71 s). **Wanted**: a change told longer is never on
+    the screen for less time than with nothing told, nor for less than one told less that set off with it, whatever comes
+    before, inside or after it, in every film and at every speed of Play; what set off on one day is seen to set off
+    together, but for land that waits by the rules there are; what follows on waits or goes its way by the rules there
+    are (D9004, D9010, D9015), and no rule of the yardstick that holds now breaks. Where it comes with it: an automatic
+    change with nothing beside it is not held and hurried by a crowd elsewhere. With "A length I set is never cut short"
+    off: as now. Kept: scenes of this in the yardstick (films and Play), and a unit test.
+  - **B. Land on its way does not wear its new owner's look** (an old fault, not made by the overhaul). With flags as
+    fills ("Fill each with its flag") the front is a thin line only: the land behind it keeps its old flag until the move
+    is over, then flips; a gradient, a texture, a pattern, stripes (hatch, cross, dots) and a picture as well:
+    `step8-before-looks.png`, made with `looks-on-the-way.e2e.ts --wear=…`. The worst jump (a picture's change beside
+    that of the pictures round it): plain colours 1.8, see-through 1.8, flags 23.5, gradient 38.2, texture 19.5, hatch 8.4,
+    pattern 5.0, inner glow 3.0. Why: `boxOf` in `map-renderer.ts` places the fill by the land held before the move, so
+    `paintMedia` has nothing to show on the land under way, and a country's effects are painted on the land it holds,
+    never on land on its way. **Wanted**: the land behind the front wears its new owner's whole look, what lay there
+    gone; the flag's (picture's, gradient's) place glides with the land as it grows or shrinks, so nothing jumps as a
+    move begins or ends; a country taken whole keeps its flag still while it is eaten. An idea to start from: the look
+    drawn once for the owner's land as it will be, cut to the land the front has reached (`bandBounds` in
+    `front-field.ts` tells its box), the box between the one before and the one after by how far the move is. To hold
+    in: a country annexed whole, a part taken, a country set free, one that held nothing before, land in several pieces,
+    two fronts into one country, the globe and the terrain view, Play and a film's file. **Marks**: the worst jump under
+    3 for every `--wear=`; plain colours drawn as now, to the pixel, and at no more cost; a kept check in the browser.
+  - Then the last look at the whole: the everyday stories again, the pictures before and after for the user, and what is
+    left in the notes brought up to date.
 - **What is left** of the overhaul, and why (none has a cheap mend, or it is not this area's):
   - 13 of the yardstick's 404 scenes break a rule, each by little (which, and why: D9023).
   - Another speed chosen while borders move: one of 360 histories by lot, where lengths set by hand make steps wait (D9022, D9024).
@@ -277,6 +323,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
     (`src/domain/land-ledger.ts`, the general interface's; found with D9024).
   - The first time a front is seen it is worked out: a picture may take 230 to 350 ms once (D9021); where a longer move lies
     beside another country taken on the same day some 90 ms more, and again when played on after a pause there (D9024).
+    Most of that is won back, the fronts the same to the bit (D9025).
   - On a date where something changes, Play begins with the map as it was before that date (by design).
   - Play on the globe was judged at moments, not for smoothness: the test browser takes 3 to 4 seconds a picture there.
   - A click on a country on the globe chooses nothing, as before (not asked for; `ownerSeen` and `globePoints` are ready for it).
