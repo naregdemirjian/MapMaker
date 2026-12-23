@@ -2,6 +2,7 @@
 // map) in groups that fold; with nothing selected, the map's own (tidy stage, D213: moved here from Panels.tsx).
 import { keyWords, useFocusRequest } from '../keys.ts';
 import { ChapterPage } from './ChapterPage.tsx';
+import { PeriodPage } from './PeriodPage.tsx';
 import { MapLinkGroup, ThingMaps } from '../components/Links.tsx';
 import { useState, useEffect, useRef } from 'react';
 import { flatOf, flatSizeText } from '../../domain/flat.ts';
@@ -301,6 +302,7 @@ export function Inspector() {
       {sel?.kind === 'stroke' && <StrokePanel id={sel.id} spaceId={sel.spaceId} />}
       {sel?.kind === 'group' && <GroupPanel id={sel.id} />}
       {sel?.kind === 'chapter' && <ChapterPage id={sel.id} />}
+      {sel?.kind === 'period' && <PeriodPage id={sel.id} />}
       {s.flatMany.length > 0 && <div className="panel"><FlatManyPanel /></div>}
       {sel?.kind === 'flat' && <div className="panel"><FlatThingProperties id={sel.id} /></div>}
     </div>

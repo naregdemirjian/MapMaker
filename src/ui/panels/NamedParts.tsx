@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { store, type Selection } from '../store.ts';
 import { mentionsOf, namedIn, namesLike, type Former, type NamedKind, type NamedThing } from '../../domain/mentions.ts';
 import { typeColor } from '../../domain/event-types.ts';
+import { period } from '../../domain/periods.ts';
 import { asRow } from '../rows.ts';
 import { openThing } from '../things.ts';
 import { openShot } from '../shot-actions.ts';
@@ -12,7 +13,7 @@ import { PropGroup } from '../shell/Group.tsx';
 import { GrowText } from './PropParts.tsx';
 
 const formerly: Former = { get key() { return store.branch; }, of: (id) => (store.engine?.namesOf(id) ?? []).map((n) => n.name) };
-const colourOf = (n: { kind: NamedKind | 'shot'; id: string }): string | undefined => { const w = store.world!; return n.kind === 'entity' ? w.get('entity', n.id)?.color : n.kind === 'chapter' ? w.get('event_group', n.id)?.color : n.kind === 'event' ? typeColor(w, w.get('event', n.id)?.type_id ?? '') ?? undefined : undefined; };
+const colourOf = (n: { kind: NamedKind | 'shot'; id: string }): string | undefined => { const w = store.world!; return n.kind === 'entity' ? w.get('entity', n.id)?.color : n.kind === 'chapter' ? w.get('event_group', n.id)?.color : n.kind === 'period' ? period(w, n.id)?.color : n.kind === 'event' ? typeColor(w, w.get('event', n.id)?.type_id ?? '') ?? undefined : undefined; };
 /** What it is, in a word ("country", "city", "event"). */
 export const kindWord = (n: { kind: NamedKind | 'shot'; id: string }): string => {
   if (n.kind !== 'entity') return n.kind === 'feature' ? 'area' : n.kind;

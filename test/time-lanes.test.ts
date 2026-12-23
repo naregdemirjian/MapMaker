@@ -118,14 +118,17 @@ test('the stretch of time shown, said and read', async () => {
 
 test('the height shared: rows for the countries where there is room, lanes by the number of events, never past the foot', async () => {
   const { shapeOf, ROW, HEAD } = await import('../src/ui/time/shape.ts'), { LANE } = await import('../src/ui/timeline-layout.ts');
-  for (const h of [100, 114, 150, 200, 298, 400, 700]) for (const bars of [0, 1, 2]) for (const lines of [0, 2]) for (const events of [0, 7, 1000]) for (const land of ['rows', 'head', 'none'] as const) for (const guide of [0, 70]) {
-    const s = shapeOf({ h, bars, lines, events, land, guide }), all = `${h} ${bars} ${lines} ${events} ${land} ${guide}`;
+  for (const h of [100, 114, 150, 200, 298, 400, 700]) for (const bars of [0, 1, 2]) for (const lines of [0, 2]) for (const events of [0, 7, 1000]) for (const land of ['rows', 'head', 'none'] as const) for (const guide of [0, 70]) for (const periods of [0, 1, 5]) {
+    const s = shapeOf({ h, periods, bars, lines, events, land, guide }), all = `${h} ${periods} ${bars} ${lines} ${events} ${land} ${guide}`;
+    // (D687) The user's periods between the years and the chapters: as many lines as asked for, where there is room.
+    assert.ok(s.periods <= periods * 18 && (h < 280 || s.periods === Math.min(periods, h > 350 ? 4 : 2) * 18 || h > 350), all);
+    assert.equal(s.chapters, 22 + s.periods + 2, all);
     assert.ok(s.lanes >= 1 && s.lanes <= 12 && s.foot - s.lane >= s.lanes * LANE, all);
     assert.ok(s.head === h || (s.head >= s.foot && s.head + HEAD <= h), all);
     assert.ok(s.rows === h || (land === 'rows' && s.rows === s.head + HEAD && h - s.rows >= ROW), all);
-    if (h >= 200 && !guide) assert.equal(s.rows < h, land === 'rows', all);
+    if (h >= 200 && !guide && s.periods <= 18) assert.equal(s.rows < h, land === 'rows', all);
   }
-  const usual = shapeOf({ h: 298, bars: 1, lines: 2, events: 20, land: 'rows', guide: 0 });
+  const usual = shapeOf({ h: 298, periods: 0, bars: 1, lines: 2, events: 20, land: 'rows', guide: 0 });
   assert.equal(usual.lanes, 4); assert.ok((298 - usual.rows) / ROW > 5, 'more than five countries');
-  assert.equal(shapeOf({ h: 298, bars: 0, lines: 0, events: 3, land: 'rows', guide: 0 }).lanes, 2);
+  assert.equal(shapeOf({ h: 298, periods: 0, bars: 0, lines: 0, events: 3, land: 'rows', guide: 0 }).lanes, 2);
 });

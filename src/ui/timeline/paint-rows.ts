@@ -234,15 +234,18 @@ export interface WholeView {
   marks: ReadonlyArray<{ y: number; colour: string }>;
   /** Land changed (years, how much of the most). */
   land: ReadonlyArray<{ y: number; share: number }>;
+  /** The user's periods, each a thin line at the top: from when to when, in which line (0 to 2). */
+  periods: ReadonlyArray<{ from: number; to: number; colour: string; line: number }>;
 }
 /** (Pixels.) The room at both ends, for the first and the last year. */
 export const ENDS = 52;
 export function paintWhole(ctx: CanvasRenderingContext2D, v: WholeView): void {
-  const { w, h } = v, x = (y: number) => ENDS + ((y - v.from) / (v.to - v.from || 1)) * (w - 2 * ENDS);
+  const { w, h } = v, x = (y: number) => ENDS + ((y - v.from) / (v.to - v.from || 1)) * (w - 2 * ENDS), lines = v.periods.reduce((n, p) => Math.max(n, p.line + 1), 0);
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = '#6b6b6b';
-  for (const l of v.land) { const t = 2 + (h - 11) * l.share ** 0.6; ctx.fillRect(x(l.y) - 1, h - 5 - t, 2, t); }
+  for (const l of v.land) { const t = 2 + (h - 11 - lines * 3) * l.share ** 0.6; ctx.fillRect(x(l.y) - 1, h - 5 - t, 2, t); }
   ctx.globalAlpha = 0.9;
   for (const m of v.marks) { ctx.fillStyle = m.colour; ctx.fillRect(Math.round(x(m.y)), h - 5, 1, 4); }
   ctx.globalAlpha = 1;
+  for (const p of v.periods) { const a = Math.max(0, x(p.from)), b = Math.min(w, x(p.to)); if (b > a - 1) { ctx.fillStyle = p.colour; ctx.fillRect(Math.round(a), 5 + p.line * 3, Math.max(2, Math.round(b - a)), 2); } }
 }

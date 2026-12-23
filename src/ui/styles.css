@@ -493,6 +493,8 @@ a { color: var(--accent-text); cursor: pointer; }
 /* (D677) Less room: words go before what they are said of. */
 .timebar:is(.mid, .slim) .tb-go > span, .timebar.slim .tb-rec-label, .timebar.slim .tb-play-more { display: none; }
 .timebar.mid .tb-row .datebar .date-field { width: 160px; }
+.timebar.mid .period-here { max-width: 112px; }
+.timebar.slim .period-here { display: none; }
 .timebar.slim .tb-row .datebar .date-field { width: 140px; }
 .timebar.slim .tb-record > select, .timebar.slim .tb-rec-chapter select { width: 110px; }
 .timebar:is(.tiny, .slim.rec) [data-testid='compare-toggle']:not(.on), .timebar.tiny :is(.tb-rec-chapter, .tb-zoom) { display: none; }
@@ -685,6 +687,9 @@ body.dock-dragging, body.dock-dragging * { cursor: grabbing !important; user-sel
 .prop-body > .panel > h3 { display: none; }
 .datebar { display: inline-flex; align-items: center; gap: 4px; }
 .datebar input { width: 210px; text-align: center; font-weight: 600; }
+.period-here { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 180px; padding: 0 4px; border-color: transparent; background: none; }
+.period-here > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.period-here > .swatch { flex: none; }
 .spacer { flex: 1; }
 /* (D503, comfort-22) The chosen row: a light blue bar at its left edge as well as its tint. */
 /* A long name wraps beside its swatch instead of falling to a line of its own (the row wraps for its buttons). */
@@ -2875,7 +2880,10 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 /* (D677) History's timeline under the map: names at the left, the time drawn beside them; the countries' rows scroll over both. */
 .ht { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; touch-action: none; user-select: none; }
 .ht-names { position: absolute; left: 0; top: 0; bottom: 0; background: var(--panel); border-right: 1px solid var(--line); font-size: 12px; }
-.ht-time { position: absolute; right: 0; top: 0; bottom: 0; }
+/* (Its ground is the box's own colour: between it and the picture of the events lie the periods' colours.) */
+.ht-time { position: absolute; right: 0; top: 0; bottom: 0; overflow: hidden; background: var(--input-bg); }
+.ht-time > canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+.ht-periods { position: absolute; left: 0; right: 0; }
 .ht-ground { position: absolute; left: 0; right: 0; bottom: 0; background: var(--input-bg); }
 .ht-name, .ht-head { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px 0 var(--edge); color: var(--muted); }
 .ht-span { display: flex; align-items: center; height: 22px; padding: 0 4px 0 16px; border-bottom: 1px solid var(--line); box-sizing: border-box; }
@@ -2924,21 +2932,23 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 .story-row.row { min-height: 24px; padding-top: 0; padding-bottom: 0; }
 .story-none { display: flex; align-items: center; font-size: 11px; }
 .story-rows .events-year { display: flex; align-items: center; height: 24px; padding: 0 8px; }
+.story-rows .story-themes button.list-title { flex: 0 1 auto; }
 .story-rows .story-themes { height: 36px; padding: 0 8px 0 12px; border-top: 1px solid var(--line); }
 .chapter-row .row-name { font-weight: 600; }
-.chapter-row.off > .row-name, .chapter-row.off > .swatch { opacity: 0.5; }
-.chapter-row .story-hidden, .event-row .story-also { flex: none; display: inline-flex; color: var(--muted); }
-.chapter-row .row-count.at-now { color: var(--now); }
-.chapter-row .row-tools { position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; padding-left: 8px; background: var(--hover-bg); border-radius: 3px; opacity: 0; }
-.chapter-row.sel .row-tools { background: var(--sel); }
-.chapter-row:hover .row-tools, .chapter-row .row-tools:focus-within { opacity: 1; }
-.chapter-row .row-tools button { min-height: 0; height: 24px; padding: 0 4px; margin: 0; border: none; background: none; color: var(--muted); }
-.chapter-row .row-tools button:hover { background: none; color: var(--text); }
+.story-row.off > .row-name, .story-row.off > .swatch { opacity: 0.5; }
+.story-row .story-hidden, .event-row .story-also { flex: none; display: inline-flex; color: var(--muted); }
+.story-row .row-count.at-now { color: var(--now); }
+.story-row .row-tools { position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; padding-left: 8px; background: var(--hover-bg); border-radius: 3px; opacity: 0; }
+.story-row.sel .row-tools { background: var(--sel); }
+.story-row:hover .row-tools, .story-row .row-tools:focus-within { opacity: 1; }
+.story-row .row-tools button { min-height: 0; height: 24px; padding: 0 4px; margin: 0; border: none; background: none; color: var(--muted); }
+.story-row .row-tools button:hover { background: none; color: var(--text); }
 .chapter-row.drop-above { box-shadow: inset 0 2px 0 var(--accent); }
 .chapter-row.drop-below { box-shadow: inset 0 -2px 0 var(--accent); }
 .chapter-row.drop-on { outline: 1px dashed var(--accent); outline-offset: -1px; }
 .chapter-row > .swatch.round { width: 10px; height: 10px; border: none; }
 .swatch.event-mark { width: 8px; height: 8px; border: none; border-radius: 0; color: var(--muted); background: currentColor; box-shadow: none; }
+.swatch.period-mark { width: 12px; height: 4px; border: none; border-radius: 0; box-shadow: none; }
 .swatch.event-mark.undrawn { background: none; box-shadow: inset 0 0 0 1px currentColor; }
 .events-now-line { position: absolute; right: 8px; height: 2px; transform: translateY(-1px); background: var(--now); pointer-events: none; }
 /* (D674) A part of the Cast or the Maps list folds by its name. */
@@ -2957,6 +2967,8 @@ html:not(.planning) .viewer-panel:has(> .sample-stage) :is(.quiet-menu, .hud-cor
 /* (properties-50) The pages are dark: tick boxes, scroll bars and opened lists drawn dark too. */
 /* (properties-27) The name at the top, typed in place; (looks-20) its colour square picks a colour; (properties-43) ☰. */
 .swatch-pick { position: relative; cursor: pointer; overflow: hidden; }
+.swatch-pick.other { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+.swatch-pick.other:hover { color: var(--text); }
 .swatch-pick input[type="color"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; padding: 0; border: none; }
 .more-settings { position: relative; flex: none; }
 .more-button { color: var(--muted); }
@@ -3494,6 +3506,14 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 .tl-blank { grid-area: blank; display: flex; align-items: flex-end; min-width: 0; padding: 0 8px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--panel); box-sizing: border-box; }
 .tl-whole-room { grid-area: whole; min-width: 0; background: var(--panel); }
 .tl-years { grid-area: years; position: relative; min-width: 0; overflow: hidden; border-bottom: 1px solid var(--line); box-sizing: border-box; }
+/* (D687) The user's periods: a line for each over the ruler, its name over it. */
+.tl-periods { grid-area: periods; position: relative; z-index: 4; min-width: 0; background: var(--panel); }
+.tl-periods-in { position: absolute; inset: 0; overflow: hidden auto; scrollbar-width: none; }
+.tl-periods-in > canvas { display: block; pointer-events: none; }
+.tl-periods-none { position: absolute; inset: 2px 12px 2px; display: flex; align-items: center; justify-content: center; margin: 0; border: 1px dashed transparent; border-radius: 3px; font-size: 12px; pointer-events: none; }
+.tl-periods-none > span { min-width: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-periods-none.first, .tl-periods:hover > .tl-periods-none { border-color: var(--line-strong); }
+.tl-periods-says { position: absolute; top: 100%; height: 20px; margin-top: 2px; border-radius: 3px; background: var(--text); color: var(--bg); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
 .tl-names-room { grid-area: names; position: relative; min-width: 0; min-height: 0; border-right: 1px solid var(--line); background: var(--panel); }
 .tl-names-shown { position: relative; overflow: hidden; }
 .tl-names-shown.cut, .tl-shown.cut { border-bottom: 1px solid var(--line-strong); box-sizing: border-box; }
@@ -3527,9 +3547,11 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 /* (Less room: first the facts and the way there, then what the wheel and the keys do too.) */
 @container tlhead (max-width: 900px) {
   .tl-head.full .tl-path-facts, .tl-path.deep > .tl-crumb:not(.here), .tl-path.deep > i { display: none; }
+  .tl-head .period-here { max-width: 112px; }
   .tl-head.full .tl-find { width: 120px; }
 }
 @container tlhead (max-width: 640px) {
+  .tl-head .period-here { display: none; }
   .tl-head.full > .seg { display: none; }
   .tl-head.full .datebar .date-field { width: 140px; }
   .tl-head.full .tl-find:placeholder-shown:not(:focus) { width: 0; margin-left: -8px; padding: 0; border: none; opacity: 0; }
@@ -3590,6 +3612,33 @@ article.told { content-visibility: auto; contain-intrinsic-size: auto 96px; }
 @container tladd (max-width: 1000px) { .tl-said-key { display: none; } }
 /* (No room beside it: over it.) */
 @container tladd (max-width: 860px) { .tl-add-box { flex: 1; } .tl-said { position: absolute; left: 12px; bottom: 100%; max-width: calc(100% - 24px); padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--panel2); box-sizing: border-box; } }
+/* (D687) A period's box, and the rows it shares with its page: what it is at the left, what is chosen at the right. */
+.period-box { position: fixed; z-index: 45; width: min(448px, calc(100vw - 16px)); padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 6px; box-sizing: border-box; background: var(--panel); box-shadow: var(--shadow); overflow: hidden auto; }
+.period-box-head { display: flex; align-items: center; gap: 12px; }
+.period-box-head > .swatch { flex: none; width: 20px; height: 20px; }
+.period-box-head > input { flex: 1; min-width: 0; height: 32px; font-size: 15px; font-weight: 600; }
+.period-box-head > input:focus { border-color: var(--accent); outline: none; }
+.period-box-says { margin: 4px 0 12px 32px; font-size: 12px; line-height: 16px; }
+.period-box-foot { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.period-box-foot > .muted { flex: 1; min-width: 0; font-size: 12px; }
+.period-fields { container: periodfields / inline-size; }
+.period-fields > hr { margin: 8px 0; border: none; border-top: 1px solid var(--line); }
+.period-field { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: start; min-height: 24px; margin: 8px 0; font-size: 12px; line-height: 24px; }
+.period-field select { width: 100%; }
+.period-field .seg { display: flex; }
+.period-dates { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; }
+.period-end { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 8px; white-space: nowrap; }
+.period-colours { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 24px; }
+.period-colours > button { width: 20px; height: 20px; min-height: 0; padding: 0; border-color: transparent; border-radius: 3px; }
+.period-colours > button:is(:hover, [aria-pressed="true"]) { outline: 2px solid var(--on-accent); outline-offset: -2px; }
+.period-colours > .swatch-pick { width: 20px; height: 20px; margin: 0; }
+.period-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.period-field label.check { margin: 0; line-height: 16px; }
+.period-chapters { max-height: 160px; margin: 8px 0 0; overflow: hidden auto; }
+.period-fields > label.check { margin: 8px 0; }
+@container periodfields (max-width: 330px) {
+  .period-field { grid-template-columns: minmax(0, 1fr); line-height: 20px; }
+}
 /* The box of a story not begun. */
 .tl-start-room { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: center; padding: 8px 16px; box-sizing: border-box; pointer-events: none; }
 .tl-start { width: min(860px, 100%); max-height: 100%; overflow: hidden auto; padding: 24px 32px; border: 1px solid var(--line); border-radius: 6px; box-sizing: border-box; background: var(--panel); pointer-events: auto; }

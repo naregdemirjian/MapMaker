@@ -11,6 +11,7 @@ import { eventFilterSet, filterKey, fitWords, fitYears } from '../chapter.ts';
 import { eventsHere } from '../events-here.ts';
 import { nameMatches } from '../name-match.ts';
 import { fitPlans } from '../plan/time-hand.ts';
+import { periodsShown, showPeriods } from '../period-acts.ts';
 import { planning } from '../plan/turn.ts';
 import { store, useLive, type MenuItem } from '../store.ts';
 import { holderOf } from '../shell/dock.ts';
@@ -71,6 +72,7 @@ function more(strip: HeadStrip, zoom: (f: number) => void, full: boolean): MenuI
     { label: 'Their chapter', checked: store.timelineBarsBy === 'group', testId: 'timeline-bars-group', run: () => store.setTimelineDisplay({ barsBy: 'group' }) },
     { label: 'Their type', checked: store.timelineBarsBy === 'type', testId: 'timeline-bars-type', run: () => store.setTimelineDisplay({ barsBy: 'type' }) },
     'divider',
+    { label: 'Show the periods', checked: periodsShown(), testId: 'timeline-periods-shown', run: () => showPeriods(!periodsShown()) },
     { label: 'Show the strip of changes', checked: strip.open, disabled: strip.short && !strip.open, why: 'Drag the timeline taller first', testId: 'timeline-strip', run: strip.toggle },
     { label: 'Name the other timelines under it', checked: store.timelineBranchRow, disabled: !branches, why: 'There is only one timeline', testId: 'timeline-branch-row', run: () => store.setTimelineDisplay({ branchRow: !store.timelineBranchRow }) },
     ...(full ? [] : playWayItems()), // (D9008, border moves: where Play has no ▾ of its own)
