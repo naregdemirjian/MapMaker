@@ -45,6 +45,8 @@ export interface TransitionSpec {
   later?: { n: number; unit: 'day' | 'month' | 'year' };
   /** (D9005) With the style 'instant': at once, and it never moves, also in a film that animates every change. */
   never?: boolean;
+  /** (D9017) It does not wait behind a longer move still on its way: it goes by itself, on its own date. (With the style 'instant': a plain change, with this word alone.) */
+  alone?: boolean;
 }
 export interface Resolution { set: Array<[number[], string | null]> }
 export interface AnnexIntent { op: 'annex'; from: string; to: string }
@@ -523,6 +525,7 @@ export class Engine {
     this.cutEnds.clear();
     this.laterBy.clear();
     this.nevers.clear();
+    this.alones.clear();
     this.conflictList = null;
     const events = new Map(w.all('event').map((e) => [e.id, e]));
     const effects = w.all('effect').sort((a, b) => a.ordinal - b.ordinal || (a.id < b.id ? -1 : 1));
@@ -601,6 +604,7 @@ export class Engine {
     if (compiled && (staged || cut || laterBy)) this.staged.add(ef.id);
     if (compiled && laterBy) this.laterBy.set(ef.id, laterBy);
     if (spec?.never && spec.style === 'instant') this.nevers.add(ef.id);
+    if (spec?.alone) this.alones.add(ef.id);
     if (compiled && cut) this.cutEnds.set(ef.id, end!);
     const res = resolutionOf(ef);
     const list: Assignment[] = [];
@@ -657,6 +661,7 @@ export class Engine {
     this.cutEnds.delete(id);
     this.laterBy.delete(id);
     this.nevers.delete(id);
+    this.alones.delete(id);
     const list = this.effectAssignments.get(id);
     if (!list) return;
     const layerId = this.effectLayer.get(id)!;
@@ -1196,6 +1201,9 @@ export class Engine {
   private nevers = new Set<string>();
   /** (D9005) Whether a change was told never to move. */
   neverMoves(effectId: string): boolean { this.ensure(); return this.nevers.has(effectId); }
+  /** (D9017) The changes told not to wait behind a longer move still on its way. */
+  private alones = new Set<string>();
+  goesAlone(effectId: string): boolean { this.ensure(); return this.alones.has(effectId); }
   /**
    * (D9005) When a change of land sets off and arrives as history stands, and when it would arrive by itself
    * (Automatic: a stage when the change that follows on from it sets off, at the latest its event's end; a plain

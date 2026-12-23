@@ -322,6 +322,41 @@ async function byHand(): Promise<void> {
     await page.evaluate(() => (window as any).__mapmaker.store.set({ dialog: null }));
   });
 
+  await h.step('A step that waits behind the longer one: told so, and the way out of it, "On its own date instead" (D9017)', async () => {
+    // West goes on into East's land behind the south, on 1 April, for ten days: the south arrives on 1 May.
+    const next = await page.evaluate(([ev]) => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench, before = new Set(s.world.all('effect').map((f: any) => f.id));
+      const ring = ([w, a, e, b]: number[]) => { const pts: Array<[number, number]> = []; for (let x = w; x < e - 1e-9; x += 0.5) pts.push([x, a]); for (let y = a; y < b - 1e-9; y += 0.5) pts.push([e, y]); for (let x = e; x > w + 1e-9; x -= 0.5) pts.push([x, b]); for (let y = b; y > a + 1e-9; y -= 0.5) pts.push([w, y]); return pts.map(([x, y]) => B.lonLatToVec(x, y)); };
+      s.execute((w: any, e: any) => B.commands.paintTerritory(w, e, { spaceId: s.spaceId, layerId: s.layerId, ring: ring([114, 56, 120, 62]), value: s.world.all('entity').find((x: any) => x.name === 'West').id, snap: 1e-7, mode: { kind: 'new', eventId: ev, at: B.gregorian.fromCivil({ year: 1940, month: 4, day: 1 }) }, transition: { style: 'border', easing: 'smooth', inTurn: true, for: { n: 10, unit: 'day' } } }));
+      s.set({ selection: null, multi: null });
+      return s.world.all('effect').find((f: any) => !before.has(f.id)).id as string;
+    }, [made.ev]);
+    await day(1940, 4, 9);
+    await page.waitForTimeout(400);
+    const [x, y] = await at(120, 59);
+    await page.mouse.move(x - 30, y); await page.mouse.move(x, y, { steps: 3 });
+    await page.mouse.click(x, y);
+    await page.getByTestId('border-move-box').waitFor();
+    await page.waitForFunction(() => /Waits behind West's change of 1 March 1940/.test(document.querySelector('[data-testid=border-move-box] [data-testid=move-notes]')?.textContent ?? ''));
+    const tick = page.getByTestId('move-alone');
+    assert.equal(await tick.isChecked(), false, 'off by itself');
+    await shot('9b-it-waits');
+    const west = () => page.evaluate((id) => (window as any).__mapmaker.store.renderer.lastMoves.find((q: any) => q.effectId === id)?.progress ?? null, next);
+    const waiting = await west();
+    await tick.click();
+    await until(next, 's && s.alone === true && s.for.n === 10');
+    await page.waitForFunction(() => /Goes on its own date/.test(document.querySelector('[data-testid=border-move-box] [data-testid=move-notes]')?.textContent ?? '') && !/Waits behind/.test(document.querySelector('[data-testid=border-move-box] [data-testid=move-notes]')?.textContent ?? ''));
+    assert.equal(await tick.isChecked(), true, 'and it can be unticked there');
+    const going = await west();
+    assert.ok(waiting !== null && going !== null && going > 0.8 && waiting < 0.5, `eight days on it has come ${going} of its way, not ${waiting}`);
+    await shot('9c-on-its-own-date');
+    await undo();
+    await until(next, 's && s.alone === undefined && s.for.n === 10');
+    await page.keyboard.press('Escape');
+    await undo();
+    await page.waitForFunction((id) => !(window as any).__mapmaker.store.world.get('effect', id), next);
+  });
+
   // ---- (D9006) Play in History, and "Play this move" for a change that arrives on its date
   // In 1950 and 1951 East takes the north back in two plain steps (nothing recorded but the change: Automatic).
   const plain = await page.evaluate(() => {

@@ -12,7 +12,7 @@ import { compare, diffMs, addMs, type Instant } from '../core-time/index.ts';
 import { lonLatToScreen, screenToLonLat, rotatePoint, type View } from '../render-engine/camera.ts';
 import { vecToLonLat, lonLatToVec } from '../geo-kernel/vec.ts';
 import { isBaseEvent, type EffectRow, type EventRow } from '../world-model/schema.ts';
-import { arrivalIn, withArrival, withKeep, withRoutine, byHand, movesSpec, spanWords, type Arrival } from '../domain/border-arrival.ts';
+import { arrivalIn, withArrival, withAlone, withKeep, withRoutine, byHand, movesSpec, spanWords, type Arrival } from '../domain/border-arrival.ts';
 import { inTurn, keepsLength } from '../domain/border-moves.ts';
 import { borderMovesOf, type BorderMoveSettings } from '../domain/border-settings.ts';
 import { givesLand } from '../domain/border-switches.ts';
@@ -198,12 +198,25 @@ export function clickBorder(v: View, p: Pt, page: { clientX: number; clientY: nu
   const id = moveAt(v, p);
   if (!id) { if (store.borderMove.box) store.set({ borderMove: { ...store.borderMove, box: null } }); return false; }
   const ll = screenToLonLat(v, p[0], p[1]);
-  openMoveBox([id], page.clientX, page.clientY, ll ? [ll[0], ll[1]] : undefined);
+  openMoveBox([id], page.clientX, page.clientY, ll ? [ll[0], ll[1]] : undefined, parcelNear(v, p, id));
   return true;
 }
-/** `at`: the place clicked on the map, so the box can still choose it (what the click did before). */
-export function openMoveBox(ids: string[], x: number, y: number, at?: [number, number]): void {
-  store.set({ borderMove: { hover: ids[0] ?? null, box: { ids, x, y, ...(at ? { at } : {}) } } });
+/** `at`: the place clicked on the map, so the box can still choose it (what the click did before). `face`: the parcel of the change's land there. */
+export function openMoveBox(ids: string[], x: number, y: number, at?: [number, number], face?: number): void {
+  store.set({ borderMove: { hover: ids[0] ?? null, box: { ids, x, y, ...(at ? { at } : {}), ...(face !== undefined ? { face } : {}) } } });
+}
+/** (D9016) The parcel of a change's land at a place on the map, or nearest to it there (a border is clicked from either side). */
+function parcelNear(v: View, p: Pt, id: string, s: AppStore = store): number | undefined {
+  const arr = s.world?.arrangements.get(s.spaceId), faces = shapeOf(s, id)?.faces;
+  if (!arr || !faces) return undefined;
+  for (let r = 0; r <= NEAR + 4; r += 2) for (let k = 0; k < (r ? 12 : 1); k++) {
+    const ll = screenToLonLat(v, p[0] + r * Math.cos((k * Math.PI) / 6), p[1] + r * Math.sin((k * Math.PI) / 6));
+    if (!ll) continue;
+    let f = -1;
+    try { f = arr.locate(lonLatToVec(ll[0], ll[1])); } catch { continue; }
+    if (faces.has(f)) return f;
+  }
+  return undefined;
 }
 export function closeMoveBox(): void {
   if (store.borderMove.box || store.borderMove.hover) store.set({ borderMove: { hover: null, box: null } });
@@ -356,6 +369,15 @@ export function setKeep(ids: string[], keep: boolean): void {
   if (items.length) store.execute((wd) => cmd.setEffectTransitions(wd, items, keep ? 'A later change may not cut it short' : 'A later change may cut it short'));
 }
 
+/** (D9017) The tick "On its own date instead": the changes do not wait behind a longer move still on its way. */
+export function setAlone(ids: string[], alone: boolean): void {
+  const w = store.world;
+  if (!w) return;
+  const items: Array<[string, TransitionSpec | null]> = [];
+  for (const id of ids) { const f = w.get('effect', id); if (f) items.push([id, withAlone(parseJSON<TransitionSpec | null>(f.transition, null), alone)]); }
+  if (items.length) store.execute((wd) => cmd.setEffectTransitions(wd, items, alone ? 'On its own date, without waiting' : 'Waits behind a longer move'));
+}
+
 /** An older change recorded as moving, switched over to the new routine by hand, or back. */
 export function setRoutine(id: string, turn: boolean): void {
   const spec = parseJSON<TransitionSpec | null>(store.world?.get('effect', id)?.transition ?? '', null);
@@ -386,14 +408,14 @@ export function playMove(id: string): boolean {
 
 // ---------------------------------------------------------------- notes in place of glitches
 
-type Seen = { effectId: string; note: string; by?: string };
+type Seen = { effectId: string; note: string; by?: string; faces?: readonly number[] };
 let seen: Seen[] = [], seenSig = '';
 const watchers = new Set<() => void>();
 /** After each picture of History's map: what its border moves said of themselves (the renderer's `lastMoveNotes`). */
 export function sawMoveNotes(all: readonly Seen[]): void {
   // (D9006: that a move keeps its run's pace, or is shown in a film's flow, is no note for the user; nor, D9008, that it is given the time to be seen.)
   const notes = all.filter((n) => n.note !== 'pace' && n.note !== 'behind' && n.note !== 'quick');
-  const sig = notes.map((n) => `${n.effectId}|${n.note}|${n.by ?? ''}`).join(';');
+  const sig = notes.map((n) => `${n.effectId}|${n.note}|${n.by ?? ''}|${n.faces ? `${n.faces.length}.${n.faces[0]}` : ''}`).join(';');
   if (sig === seenSig) return;
   seenSig = sig; seen = notes.map((n) => ({ ...n }));
   // (Told after the picture, not within it.)
@@ -415,13 +437,26 @@ export function noteWords(s: AppStore, n: Seen): string {
     case 'waits': return 'Waits at the border until the move beside it has arrived there.';
     case 'holds': return 'A part of it waits at the border until the move beside it has arrived there; the rest goes on.';
     case 'waits long': return `Waits behind ${by}, still on its way: each place goes on when that one has arrived there, so this one arrives later.`;
-    case 'held': return 'Sets off by itself: the move it leans on would arrive too late.';
+    case 'held': return 'Goes on its own date: the move beside it takes longer, so it does not wait for that one.';
     case 'over': return `${by} is drawn over it where that front has passed; this one goes on beneath to its own end, as you set it.`;
     case 'again': return `Its land is being taken by the same owner already (${by}): nothing starts again.`;
     case 'overrules': return `Wins over ${by}, recorded for the same moment.`;
     case 'once': return 'In this film it moves as it was recorded, once.';
     default: return '';
   }
+}
+
+/** Whether a later change takes some of an earlier one's land, or land beside it for one of its gainers. */
+function meets(s: AppStore, id: string, later: string): boolean {
+  const mine = shapeOf(s, id)?.faces, arr = s.world?.arrangements.get(s.spaceId), en = s.engine;
+  if (!mine || !arr || !en) return true;
+  const gains = new Set(en.landsOf(id).map((l) => l.value ?? '')), topo = arr.topology();
+  for (const l of en.landsOf(later)) for (const f of l.faces) {
+    if (mine.has(f)) return true;
+    if (!gains.has(l.value ?? '')) continue;
+    for (const c of topo.facesCycles.get(f) ?? []) for (const h of topo.cycles.get(c) ?? []) { const sg = arr.segments.get(h >> 1); if (sg && mine.has(sg.left_face === f ? sg.right_face : sg.left_face)) return true; }
+  }
+  return false;
 }
 
 /** A note that holds whatever date is shown: a length set by hand still under way when a change that follows on from it sets off. */
@@ -438,7 +473,8 @@ export function heldNotes(s: AppStore = store): HeldNote[] {
     const next = en.followerOf(s.spaceId, s.layerId, a);
     if (!next || compare(next, a.end) >= 0) continue;
     done.add(a.effectId);
-    const others = all.filter((c) => compare(c.t, next) === 0 && c.id !== a.effectId).map((c) => c.id);
+    // (Of the changes of that moment those on its land, or beside it for the same owner: what lies elsewhere has no part in it.)
+    const others = all.filter((c) => compare(c.t, next) === 0 && c.id !== a.effectId && meets(s, a.effectId, c.id)).map((c) => c.id);
     const months = Math.max(1, Math.round(diffMs(next, a.end) / 86400000 / 30.44));
     const long = months >= 24 ? spanWords(Math.round(months / 12), 'year') : diffMs(next, a.end) < 45 * 86400000 ? spanWords(Math.max(1, Math.round(diffMs(next, a.end) / 86400000)), 'day') : spanWords(months, 'month');
     const text = `Still on its way for ${long} when ${others.length ? changeName(s, others[0]) : `a change of ${fmt(next)}`} sets off (it arrives on ${fmt(a.end)}, as you set it). The later one waits at its border, or is drawn over it; nothing jumps.`;
@@ -448,13 +484,39 @@ export function heldNotes(s: AppStore = store): HeldNote[] {
   return out;
 }
 
-/** Every note on a change: those that hold on any date, then those of the picture shown. */
-export function notesOf(s: AppStore, id: string, picture: readonly Seen[]): string[] {
-  const out: string[] = [];
+/**
+ * (D9016) Whether a note of the picture holds for a change as it is asked about. A change in several parts (a country with
+ * an island) has a front for each, and each says its own: at a place clicked the part there counts; else what is true of
+ * most of the change's land. (That Corsica is taken from its coast is no word on France.)
+ */
+function speaksFor(s: AppStore, id: string, n: Seen, picture: readonly Seen[], face: number | undefined): boolean {
+  if (!n.faces) return true;
+  if (face !== undefined) return n.faces.includes(face);
+  const arr = s.world?.arrangements.get(s.spaceId), all = shapeOf(s, id)?.faces;
+  if (!arr || !all?.size) return true;
+  let its = 0, whole = 0;
+  try {
+    for (const m of picture) if (m.effectId === id && m.note === n.note) for (const f of m.faces ?? []) its += arr.faceArea(f);
+    for (const f of all) whole += arr.faceArea(f);
+  } catch { return true; }
+  return its > 0.5 * whole;
+}
+
+/** (D9017) Whether the way out of waiting is to be offered for a change: it waits behind a longer move (in the picture shown, or by the record), or it was told not to. */
+export function waitsBehind(s: AppStore, id: string, picture: readonly Seen[]): boolean {
+  if (s.engine?.goesAlone(id)) return true;
+  return picture.some((n) => n.effectId === id && n.note === 'waits long') || heldNotes(s).some((h) => h.others.includes(id) && sameGainer(s, h.effectId, id));
+}
+const sameGainer = (s: AppStore, a: string, b: string): boolean => { const g = new Set(s.engine!.landsOf(a).map((l) => l.value ?? '')); return s.engine!.landsOf(b).some((l) => l.value !== null && g.has(l.value)); };
+
+/** Every note on a change: those that hold on any date, then those of the picture shown (`face`: the parcel of its land asked about). */
+export function notesOf(s: AppStore, id: string, picture: readonly Seen[], face?: number): string[] {
+  const out: string[] = [], shown = picture.filter((n) => n.effectId === id && speaksFor(s, id, n, picture, face));
   for (const h of heldNotes(s)) {
     if (h.effectId === id) out.push(h.text);
-    else if (h.others.includes(id)) out.push(`Sets off while ${changeName(s, h.effectId)} is still on its way (until ${fmt(h.end)}, as you set it): it waits at that border, or is drawn over it.`);
+    // (Not twice: where the picture shown says it more closely, that alone.)
+    else if (h.others.includes(id) && !shown.some((n) => (n.note === 'waits long' && n.by === h.effectId) || n.note === 'held')) out.push(`Sets off while ${changeName(s, h.effectId)} is still on its way (until ${fmt(h.end)}, as you set it): ${s.engine?.goesAlone(id) ? 'it does not wait for that one, as you ticked' : 'it waits at that border, or is drawn over it'}.`);
   }
-  for (const n of picture) { if (n.effectId !== id) continue; const t = noteWords(s, n); if (t && !out.includes(t)) out.push(t); }
+  for (const n of shown) { const t = noteWords(s, n); if (t && !out.includes(t)) out.push(t); }
   return out;
 }

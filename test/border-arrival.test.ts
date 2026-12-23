@@ -3,7 +3,7 @@
 // "later by" kept as said and worked out by the engine from history as it stands; "at once, it never moves".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { arrivalIn, withArrival, withKeep, withRoutine, byHand, spanWords } from '../src/domain/border-arrival.ts';
+import { arrivalIn, withAlone, withArrival, withKeep, withRoutine, byHand, movesSpec, spanWords } from '../src/domain/border-arrival.ts';
 import { World } from '../src/world-model/world.ts';
 import { Engine, type TransitionSpec } from '../src/temporal-engine/engine.ts';
 import * as cmd from '../src/domain/commands.ts';
@@ -72,6 +72,28 @@ test('an older change keeps its way of moving, where it starts and its routine, 
   assert.deepEqual(withRoutine(plain, true), { ...plain, inTurn: true });
   assert.deepEqual(withRoutine(withRoutine(plain, true), false), plain);
   assert.deepEqual(withKeep({ ...TURN, for: { n: 1, unit: 'month' } }, false).keep, false);
+});
+
+test('"On its own date instead" (D9017): a word of its own beside the arrival, whatever that is; a plain change stays plain', () => {
+  const plain = withAlone(null, true)!;
+  assert.deepEqual(plain, { style: 'instant', alone: true });
+  assert.ok(!movesSpec(plain) && arrivalIn(plain).kind === 'auto', 'it does not move by itself, and arrives by itself');
+  assert.equal(withAlone(plain, false), null, 'and back to nothing');
+  assert.deepEqual(withArrival(plain, { kind: 'auto' }), plain);
+  const later = withArrival(plain, { kind: 'later', n: 2, unit: 'month' });
+  assert.deepEqual(later, { ...TURN, alone: true, later: { n: 2, unit: 'month' } });
+  assert.deepEqual(withArrival(later, { kind: 'auto' }), { ...TURN, alone: true });
+  assert.deepEqual(withAlone(later, false), { ...TURN, later: { n: 2, unit: 'month' } });
+  assert.deepEqual(withAlone({ style: 'instant', never: true }, false), { style: 'instant', never: true });
+  // The engine reads it, also when it is ticked and unticked; when the change arrives is as it was.
+  const h = theatre(null), id = h.take(3, 9, 0, 4, h.W, D(3)), was = h.engine.arrivalOf(id)!;
+  assert.equal(h.engine.goesAlone(id), false);
+  h.set(id, withAlone(h.spec(id), true));
+  assert.equal(h.engine.goesAlone(id), true);
+  const now = h.engine.arrivalOf(id)!;
+  assert.ok(same(now.t, was.t) && same(now.end, was.end) && !h.engine.neverMoves(id));
+  h.set(id, withAlone(h.spec(id), false));
+  assert.equal(h.engine.goesAlone(id), false);
 });
 
 test('the user\'s example: two changes on one day; one told "later by 2 months" arrives two months later, the other is untouched', () => {

@@ -844,7 +844,7 @@ export class MapRenderer {
    * (D9003) What the last picture's border moves say of how they started: 'at once' (no front could be made: shown on
    * its date), and front-moves.ts' notes ('waits', 'held', 'coast').
    */
-  lastMoveNotes: Array<{ effectId: string; note: MoveNote | 'at once' | 'once' | 'pace' | 'behind' | 'quick' | LayerNote['note']; by?: string }> = [];
+  lastMoveNotes: Array<{ effectId: string; note: MoveNote | 'at once' | 'once' | 'pace' | 'behind' | 'quick' | LayerNote['note']; by?: string; /** (D9016) The parcels it speaks of (a change in several parts has a front for each). */ faces?: readonly number[] }> = [];
   /** (D9006) How far behind the dates the last picture's borders were shown (a fast film's steady flow), in seconds. */
   lastBehind = 0;
   /**
@@ -5135,7 +5135,7 @@ export class MapRenderer {
       g.field = field;
       const note = this.moveNotes.get(field);
       // (That it waits long the layers have told, and for whom.)
-      if (note && note !== 'waits long') this.lastMoveNotes.push({ effectId: g.a.effectId, note });
+      if (note && note !== 'waits long') this.lastMoveNotes.push({ effectId: g.a.effectId, note, faces: move!.faces });
       // (Land its owner still stood on is its from the first moment: shown as the move sets off.)
       const level = g.progress > 0 ? g.progress : field.still ? 1e-6 : 0;
       if (!(level > 0)) return;
@@ -5148,7 +5148,7 @@ export class MapRenderer {
     if (g.spec.style === 'dissolve') { g.advance = false; return; }
     g.advance = false;
     g.progress = 1;
-    this.lastMoveNotes.push({ effectId: g.a.effectId, note: 'at once' });
+    this.lastMoveNotes.push({ effectId: g.a.effectId, note: 'at once', ...(move ? { faces: move.faces } : {}) });
   }
 
   /** The land a front has reached by `level` (0 to 1) on screen: its closed lines, filled by the even-odd rule; null when none. */

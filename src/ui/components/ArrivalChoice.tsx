@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { compare, stepDate, fromStore, toStore, type Instant } from '../../core-time/index.ts';
 import { byHand, type Arrival, type ArrivalUnit } from '../../domain/border-arrival.ts';
-import { moveInfo, setArrival, setKeep, setRoutine, notesOf, useSeenNotes, heldNotes, changeName, type MoveInfo } from '../border-move-ui.ts';
+import { moveInfo, setArrival, setAlone, setKeep, setRoutine, notesOf, waitsBehind, useSeenNotes, heldNotes, changeName, type MoveInfo } from '../border-move-ui.ts';
 import { DateField, fmt } from '../inputs.tsx';
 import { Icon } from './Icon.tsx';
 
@@ -155,13 +155,18 @@ export function RoutineTick({ id }: { id: string }) {
   );
 }
 
-/** The notes on a change, in place of glitches. Nothing when there are none. */
-export function MoveNotes({ id, row }: { id: string; row?: boolean }) {
+/** The notes on a change, in place of glitches (`face`: the parcel of its land clicked). Nothing when there are none. */
+export function MoveNotes({ id, row, face }: { id: string; row?: boolean; face?: number }) {
   const s = useStore();
   const picture = useSeenNotes();
-  const notes = notesOf(s, id, picture);
-  if (!notes.length) return null;
-  return <div className={row ? 'move-notes row' : 'move-notes'} data-testid="move-notes">{notes.map((n, i) => <div key={i} className="move-note">{n}</div>)}</div>;
+  const notes = notesOf(s, id, picture, face), waits = waitsBehind(s, id, picture);
+  if (!notes.length && !waits) return null;
+  return (
+    <>
+      {notes.length > 0 && <div className={row ? 'move-notes row' : 'move-notes'} data-testid="move-notes">{notes.map((n, i) => <div key={i} className="move-note">{n}</div>)}</div>}
+      {waits && <label className={row ? 'move-row tick' : 'inline'} title="On: it does not wait behind the longer move beside it; it goes by itself and arrives on its own date. Off: it waits at that border, so land falls there only when the land before it has."><input type="checkbox" checked={!!s.engine?.goesAlone(id)} onChange={(e) => setAlone([id], e.target.checked)} data-testid={row ? 'move-alone' : 'change-alone'} /> On its own date instead, without waiting</label>}
+    </>
+  );
 }
 
 /** In the list of the history's problems: the notes of border moves that hold whatever date is shown. Not problems: said, so nothing surprises. */

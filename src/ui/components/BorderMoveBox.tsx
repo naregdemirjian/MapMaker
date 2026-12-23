@@ -61,7 +61,7 @@ export function BorderMoveBox() {
       {one && <button onClick={() => { store.set({ selection: { kind: 'change', id: ids[0] }, multi: null }); closeMoveBox(); }} data-testid="move-more" title="Its panel: how it moves (a front, an expansion, a dissolve, a fade), where it starts, its border shifts">How it moves, where it starts…</button>}
       {box.at && <button onClick={() => { const at = box.at!; closeMoveBox(); store.set({ selection: { kind: 'point', lon: at[0], lat: at[1] }, multi: null }); }} data-testid="move-place" title="What a click here did before: who holds this place, in Properties">Choose the place clicked instead</button>}
       <button onClick={openMapMoves} data-testid="move-map" title="How borders move while History plays, what waits for what, and lengths you set: the switches of the whole map">For the whole map…</button>
-      {one && <MoveNotes id={ids[0]} row />}
+      {one && <MoveNotes id={ids[0]} face={box.face} row />}
     </div>
   );
 }

@@ -47,13 +47,13 @@ const whole = (n: number): number => Math.max(1, Math.round(Number.isFinite(n) ?
  */
 export function withArrival(spec: TransitionSpec | null | undefined, a: Arrival): TransitionSpec | null {
   if (a.kind === 'never') return { style: 'instant', never: true };
-  const moving = movesSpec(spec);
+  const alone = !!spec?.alone, moving = movesSpec(spec);
   if (a.kind === 'auto') {
-    if (!moving) return null;
+    if (!moving) return alone ? { style: 'instant', alone } : null;
     const { until: _u, for: _f, later: _l, next: _n, never: _v, ...rest } = spec;
     return rest;
   }
-  const base: TransitionSpec = moving ? spec : recordedNow<TransitionSpec>({ style: 'border', easing: 'smooth' });
+  const base: TransitionSpec = moving ? spec : recordedNow<TransitionSpec>({ style: 'border', easing: 'smooth', ...(alone ? { alone } : {}) });
   const { until: _u, for: _f, later: _l, next: _n, never: _v, ...rest } = base;
   if (a.kind === 'later') return { ...rest, later: { n: whole(a.n), unit: a.unit } };
   if (a.kind === 'for') return { ...rest, for: { n: whole(a.n), unit: a.unit } };
@@ -63,6 +63,14 @@ export function withArrival(spec: TransitionSpec | null | undefined, a: Arrival)
 /** A change's record with the tick "a later change may not cut it short" set or cleared (the change's own word). */
 export function withKeep(spec: TransitionSpec, keep: boolean): TransitionSpec {
   return { ...spec, keep };
+}
+
+/** (D9017) A change's record with the tick "on its own date": it does not wait behind a longer move still on its way. A plain change stays one. */
+export function withAlone(spec: TransitionSpec | null | undefined, alone: boolean): TransitionSpec | null {
+  if (alone) return { ...(spec ?? { style: 'instant' as const }), alone: true };
+  if (!spec) return null;
+  const { alone: _a, ...rest } = spec;
+  return rest.style === 'instant' && !rest.never ? null : rest;
 }
 
 /**
