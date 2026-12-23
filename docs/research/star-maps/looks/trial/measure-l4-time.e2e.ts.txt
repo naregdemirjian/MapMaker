@@ -1,0 +1,31 @@
+// (D6013) How long a frame of Deep space takes, at rest and moving, on the flat map and in 3D. The test browser draws in
+// software: the numbers say nothing about a real graphics card. Copy to e2e/_time.e2e.ts (never committed), build the app,
+// and run with nothing beside it (ONLY=flat,open,close,closer; CARD=0: the plain space that stands in for Deep space):
+//   MAPMAKER_E2E_VIEWPORT=1916x1118 ONLY=open,closer node --disable-warning=ExperimentalWarning e2e/_time.e2e.ts
+import { Harness } from './harness.ts';
+import { spaceTools, planMap, PASSES } from './star-space-tools.ts';
+const h = new Harness('l4time', Number(process.env.PORT ?? 4540));
+try {
+  await h.open(); const p = h.page, t = spaceTools(p); await planMap(p);
+  await p.getByTestId('home-view').click(); await p.waitForTimeout(600);
+  const flat: any = await t.home(), deep = { ...flat, tilt: 55, eye: 150 };
+  const one = async (name: string, cam: any, moving = false, bits = false): Promise<any> => {
+    const m = await p.evaluate(([cam, moving, all, bits]) => {
+      const m = (window as any).__mapmaker, s = m.store, el = document.querySelector('[data-testid="map-canvas"]') as HTMLCanvasElement, r = el.getBoundingClientRect(), W = Math.round(r.width), H = Math.round(r.height);
+      s.cameras.set(s.spaceId, cam); const c = new OffscreenCanvas(W, H), x = c.getContext('2d')!;
+      const layers = s.world.all('layer').filter((l: any) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).map((l: any) => l.id), t0 = performance.now();
+      s.renderer.render(x, m.viewFor(W, H), s.world, s.engine, s.spaceId, s.time, { passes: new Set(all), transparent: false, layerIds: layers, basemap: null, moving, deepSpace: { moving, bits } }); x.getImageData(0, 0, 1, 1);
+      return { all: performance.now() - t0, left: s.renderer.stars.lastUnfinished, ...m.starSpace() };
+    }, [cam, moving, PASSES, bits] as const);
+    console.log(`${name.padEnd(26)} ${String(Math.round(m.ms)).padStart(6)} ms (all ${Math.round(m.all)})  ${m.w}x${m.h}  squares ${m.squares ?? '-'} made ${m.squaresMade ?? '-'}  memory ${m.memory ?? '-'} MB  generations ${m.generations}${m.left ? '  MORE TO COME' : ''}`); return m;
+  };
+  if (process.env.CARD === '0') await p.evaluate(() => (window as any).__mapmaker.setStarSpaceCard(false));
+  for (const w of (process.env.ONLY ?? 'flat,open,close,closer').split(',')) {
+    const base = w.startsWith('flat') ? { ...flat, ...(w === 'flatcloser' ? { zoom: flat.zoom + 3.2 } : {}) } : w === 'open' ? deep : w === 'close' ? { ...deep, tilt: 62, zoom: deep.zoom + 1.8, rotation: 25 } : { ...deep, tilt: 66, zoom: deep.zoom + 3.2, rotation: -20 };
+    await one(`${w} first`, base); await one(`${w} turned a little`, { ...base, rotation: base.rotation + 3 }); await one(`${w} moving`, { ...base, rotation: base.rotation + 5 }, true); await one(`${w} moving on`, { ...base, rotation: base.rotation + 7 }, true);
+    await one(`${w} zooming`, { ...base, zoom: base.zoom + 0.1 }, true); await one(`${w} zooming on`, { ...base, zoom: base.zoom + 0.4 }, true);
+    for (let i = 0; i < 5; i++) { const m = await one(`${w} at rest there, ${i + 1}`, { ...base, zoom: base.zoom + 0.4 }, false, true); if (!m.left) break; }
+    await one(`${w} moved a little`, { ...base, zoom: base.zoom + 0.4, lon: base.lon + 0.1 / Math.pow(2, base.zoom) });
+  }
+  await h.finish();
+} catch (e) { await h.finish(e); }

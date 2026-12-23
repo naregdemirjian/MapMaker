@@ -135,28 +135,72 @@ export const roughTemp = (lat: number, height: number): number => 27 - 0.0082 * 
 
 /** How moist the land is (0 dry to 1 wet) from a year's rain and snow (mm) and its mean temperature (°C): the rain against what the warmth takes back. */
 export const moistureOf = (rainMm: number, temp: number): number => 1 - Math.exp((-0.75 * Math.max(0, rainMm)) / (200 + 42 * Math.max(-4, temp)));
+/**
+ * (D4015) How much of a simulated planet's cold ground lasting snow covers, by the year's fall (mm): none under
+ * LEAST_SNOW, the planet's own amount (planet/life/kind.ts, DRY_SNOW_MM: with less it goes back into the air, as in
+ * Antarctica's dry valleys and on a cold world with hardly any air), thin above it, all from WHOLE_SNOW up.
+ */
+export const LEAST_SNOW = 5, WHOLE_SNOW = 15;
+export const snowCover = (fallMm: number, wet = 0): number => Math.max(wet, ss(fallMm, LEAST_SNOW, WHOLE_SNOW));
+/**
+ * (D4017) How far a simulated planet's air carries water all over it (0 to 1), from its year's rain and snow (mm, a
+ * picture in longitude and latitude), by the mean over the whole planet: 0 and 7 mm on worlds without a sea or with all
+ * of it frozen shut, 45 and more on every world with open sea. On those the thinning above does not hold: what falls
+ * on ground that never thaws has lain there for ages, however little one year brings. (The Earth's own land under the
+ * planets' climate has less than WHOLE_SNOW on 62 % of the ground that never thaws, and the real one is white there.)
+ */
+export function wetAir(rain: ArrayLike<number>, width: number, height: number): number {
+  let sum = 0, area = 0;
+  for (let j = 0; j < height; j++) {
+    const c = Math.cos((((j + 0.5) / height) - 0.5) * Math.PI);
+    let row = 0;
+    for (let i = 0, k = j * width; i < width; i++, k++) row += Math.max(0, rain[k]);
+    sum += c * row; area += c * width;
+  }
+  return ss(sum / area, 10, 40);
+}
+/** How far an invented planet's land is cold enough for lasting snow, by its year's mean warmth (°C). */
+export const coldForSnow = (warmth: number): number => 1 - ss(warmth, -19, -14);
 
 /** An invented planet's bare ground where it is warm and where it is cold (its tone before it is brought into the band of lightness). */
 export const SAND: RGB = [214 / 255, 182 / 255, 128 / 255], COLD_GROUND: RGB = [150 / 255, 140 / 255, 125 / 255];
 /**
+ * (D4015) A simulated planet's bare ground, measured on the Earth's in this look (where hardly anything grows, by the
+ * place's own mean warmth): warm from WARM_AT up, cold and grey from COLD_AT down, evenly between.
+ */
+export const WARM_GROUND: RGB = [190 / 255, 157 / 255, 114 / 255], GREY_GROUND: RGB = [142 / 255, 122 / 255, 91 / 255], WARM_AT = 21, COLD_AT = -5;
+/** How warm the bare ground's tone is at a place's mean warmth (0: the cold tone, 1: the warm one). */
+export const warmTone = (t: number): number => Math.min(1, Math.max(0, (t - COLD_AT) / (WARM_AT - COLD_AT)));
+/**
+ * (D4015) How far a warm place's bare ground has the tone of a desert's edge: where a few shrubs grow (a plants'
+ * density of 0.01 to 0.08) the Earth's is darker by 8 steps of lightness and redder than in the driest, palest core.
+ */
+export const edgeTone = (plants: number, warmTone: number): number => warmTone * Math.min(1, Math.max(0, (plants - 0.01) / 0.07));
+/** The edge's tone over the core's, before the band of lightness (EDGE_GROUND) and as drawn (EDGE_DRAWN). */
+export const EDGE_GROUND: RGB = [0.79, 0.71, 0.66], EDGE_DRAWN: RGB = [0.896, 0.837, 0.815];
+/**
  * What the land is at a place of a climate: its warmth (°C, a year's mean) and its moisture (0 dry to 1 wet, as the
  * quick planets count it). One kind gives way to the next by degrees: desert to scrub to steppe or savanna to woods as
  * it gets wetter; rainforest, leaf forest, needle forest, tundra and lasting ice as it gets colder.
+ * (D4015) `simulated`: a simulated planet's, its moisture from its rain in millimetres (moistureOf): the belts between
+ * desert and forest as wide as the same climate has them on the Earth, and the Earth's bare ground.
  */
-export function landFromClimate(warmth: number, moisture: number, l: LandAt = noLand()): LandAt {
+export function landFromClimate(warmth: number, moisture: number, l: LandAt = noLand(), simulated = false): LandAt {
   const warm = ss(warmth, 14, 20), cool = 1 - ss(warmth, 1, 7);
-  l.plants = ss(moisture, 0.1, 0.62) * (0.3 + 0.7 * ss(warmth, -9, 5));
+  // (D4015: cool dry lands, the steppe, are thinner grown on the Earth than warm ones of the same moisture.)
+  l.plants = ss(moisture, 0.1, simulated ? 0.82 - 0.2 * ss(warmth, 6, 14) : 0.62) * (0.3 + 0.7 * ss(warmth, -9, 5));
   // Woods from a moisture that depends on the warmth (the tropics need more rain than the north).
-  const from = 0.2 + 0.18 * ss(warmth, 0, 10) + 0.1 * warm, woods = ss(moisture, from, from + 0.14) * ss(warmth, -7, -3);
+  const from = simulated ? 0.55 - 0.13 * ss(warmth, 0, 9) + 0.13 * ss(warmth, 12, 20) : 0.2 + 0.18 * ss(warmth, 0, 10) + 0.1 * warm, woods = ss(moisture, from, from + (simulated ? 0.16 : 0.14)) * ss(warmth, -7, -3);
   l.rain = woods * warm * ss(moisture, 0.62, 0.8);
   l.conif = woods * cool;
   l.mixed = Math.max(0, woods - l.rain - l.conif);
   const scrub = 1 - ss(moisture, 0.16, 0.3);
   l.shrub = scrub; l.sav = (1 - scrub) * warm; l.grass = (1 - scrub) * (1 - warm);
   l.woodsav = 0; l.wet = 0; l.crop = 0; l.mosaic = 0;
-  const w = ss(warmth, 0, 12);
-  l.bareR = COLD_GROUND[0] + (SAND[0] - COLD_GROUND[0]) * w; l.bareG = COLD_GROUND[1] + (SAND[1] - COLD_GROUND[1]) * w; l.bareB = COLD_GROUND[2] + (SAND[2] - COLD_GROUND[2]) * w;
-  l.snow = 1 - ss(warmth, -19, -14);
+  const cold = simulated ? GREY_GROUND : COLD_GROUND, sand = simulated ? WARM_GROUND : SAND, w = simulated ? warmTone(warmth) : ss(warmth, 0, 12);
+  l.bareR = cold[0] + (sand[0] - cold[0]) * w; l.bareG = cold[1] + (sand[1] - cold[1]) * w; l.bareB = cold[2] + (sand[2] - cold[2]) * w;
+  if (simulated) { const e = edgeTone(l.plants, w); l.bareR *= 1 + (EDGE_GROUND[0] - 1) * e; l.bareG *= 1 + (EDGE_GROUND[1] - 1) * e; l.bareB *= 1 + (EDGE_GROUND[2] - 1) * e; }
+  l.snow = coldForSnow(warmth);
   l.temp = warmth; l.above = 0; l.thin = 0; l.rock = 0;
   return l;
 }

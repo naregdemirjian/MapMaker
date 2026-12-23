@@ -7,6 +7,8 @@
 // shows what the frame shows. Territories and borders are made from the parcels' outlines here (the
 // renderer draws them through kept pictures and masks): ending at the coast through masks of the
 // land made by the renderer, borders against nobody left out along the coast as the renderer does.
+// (D7010) Looks no shape says (effects on countries, a border of one's own) come as a picture the renderer makes, the
+// plain shapes hidden in the file for whoever wants them.
 // What a frame is in the middle of (a change being animated) is shown as the map is at that moment,
 // without the animation; front lines along wars keep their teeth; the look's grade is an SVG filter.
 import { geoPath, geoBounds, geoClipRectangle, type GeoProjection } from 'd3-geo';
@@ -24,13 +26,15 @@ import { groupStyle, lookedEntity } from '../domain/group-looks.ts';
 import { shotLooksAt } from './shot-looks.ts';
 import { preloadImages, prepareVideos, imageNow, videoNow, drawImageFit } from '../render-engine/assets.ts';
 import { eventsBoxOf } from './events-box.ts';
-import { timeAt, type ShotSettings } from './sequence.ts';
+import { dateSaid, timeAt, type ShotSettings } from './sequence.ts';
 import { GRADES, drawPaper, vignetteOf } from './looks.ts';
 import { isSpaceMap, spaceSettingsOf, calendarOfSpace } from '../world-model/world-settings.ts';
 import { loadNearbyStars } from '../space/catalogue.ts';
 import { loadExoplanets } from '../space/exoplanets.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
-import { coastBorderOf, overSeaOf } from '../render-engine/border-look.ts';
+import { coastBorderOf, layerBordersOf, overSeaOf, plainBorder } from '../render-engine/border-look.ts';
+import { ownBordersOf } from '../render-engine/own-borders.ts';
+import { countryLookOf, layerLookOf, type CountryLook } from '../render-engine/country-look.ts';
 import { chooseScale, pixelsPerDegree, type Box } from '../render-engine/basemap.ts';
 import type { View } from '../render-engine/camera.ts';
 
@@ -279,12 +283,14 @@ export async function svgFrame(o: SvgFrameOptions): Promise<SvgFrame> {
       c.translate(W / 2, H / 2); c.rotate((view!.rotation * Math.PI) / 180); c.translate(-W / 2, -H / 2);
     };
     const fillLayers: string[] = [], borderLayers: string[] = [];
+    // (D7010) Whether looks are among them that shapes do not say.
+    const drawnOnly = { fills: false, borders: false }, shows = (l: CountryLook | null) => !!l && (l.elevation !== 0 || l.opacity < 1 || l.effects.some((e) => e.on));
     let n = 0;
     for (const layerId of globe ? [] : options.layerIds) {
       const row = world.get('layer', layerId);
       if (!row || row.kind !== 'partition' || row.space_id !== shot.spaceId) continue;
       n++;
-      const lst = parseJSON<{ fillOpacity?: number; borderWidth?: number; clipToLand?: boolean; fill?: TerritoryFill; fronts?: FrontTeeth; frontColor?: string; coastBorder?: unknown }>(row.style, {});
+      const lst = parseJSON<{ fillOpacity?: number; borderWidth?: number; clipToLand?: boolean; fill?: TerritoryFill; fronts?: FrontTeeth; frontColor?: string; coastBorder?: unknown; borders?: unknown; look?: unknown }>(row.style, {});
       const clip = !!masks && lst.clipToLand !== false;
       // How the layer's borders meet the coast (D221).
       const mode = coastBorderOf(lst);
@@ -301,6 +307,9 @@ export async function svgFrame(o: SvgFrameOptions): Promise<SvgFrame> {
       // (Colours and fills with their groups' looks, D237.)
       const looked = (id: string) => { const e = world.get('entity', id); return e ? lookedEntity(world, e) : undefined; };
       const colourOf = (id: string) => looked(id)?.color ?? '#888888';
+      const bl = layerBordersOf(lst.borders), ll = layerLookOf(lst.look), styleOf = (id: string) => entityStyle(looked(id) ?? { style: '{}' });
+      if ((bl && [bl.between, bl.coast, ...bl.pairs.map((q) => q.style)].some((x) => !plainBorder(x))) || ownBordersOf(byOwner.keys(), (id) => world.get('entity', id), (id) => world.get('entity_group', id), bl)) drawnOnly.borders = true;
+      if (shows(ll) || (ll && ll.blend !== 'normal') || [...byOwner.keys()].some((id) => shows(countryLookOf(styleOf(id).look)) || !!(styleOf(id).drawings as unknown[] | undefined)?.length)) drawnOnly.fills = true;
       const lines = new Map<string, { shared: Position[][]; open: Position[][] }>();
       if (arr) for (const [owner, faces] of byOwner) lines.set(owner, borderLines(arr, states, owner, faces));
       const multi = (ls: Position[][]): string => (ls.length ? path({ type: 'MultiLineString', coordinates: ls }) ?? '' : '');
@@ -489,7 +498,12 @@ export async function svgFrame(o: SvgFrameOptions): Promise<SvgFrame> {
         else borderLayers.push(layer(`borders-${n}`, `Borders: ${row.name}`, [inner, beyond].filter(Boolean).join('\n'), clip && masked?.borders ? ' mask="url(#land-borders)"' : ''));
       }
     }
-    mapLayers.push(...fillLayers, ...borderLayers);
+    // (D7010) Those with looks no shape says as the renderer draws them, their plain shapes hidden under the picture.
+    const asDrawn = (pass: PassName, id: string, label: string, shapes: string[]): string[] => {
+      const p = shapes.some((x) => x) ? picture([pass], false) : null;
+      return p ? [...shapes.map((x) => x.replace('<g id=', '<g style="display:none" id=')), layer(id, `${label} (picture; the plain shapes are hidden)`, frameImage(p, W, H))] : shapes;
+    };
+    mapLayers.push(...(drawnOnly.fills ? asDrawn('fills', 'territories-looks', 'Territories with their looks', fillLayers) : fillLayers), ...(drawnOnly.borders ? asDrawn('borders', 'borders-looks', 'Borders with their looks', borderLayers) : borderLayers));
     // Conditions (D102): drawn on the graphics card, kept a picture.
     const fields = options.passes.has('fields') && world.all('layer').some((l) => l.kind === 'field' && l.space_id === shot.spaceId) ? picture(['fields'], false) : null;
     if (fields) mapLayers.push(layer('conditions', 'Conditions (picture)', frameImage(fields, W, H)));
@@ -547,7 +561,7 @@ export async function svgFrame(o: SvgFrameOptions): Promise<SvgFrame> {
   note(texts);
   defs.push(texts.defs());
 
-  const when = calendarOfSpace(world.get('map_space', shot.spaceId)).format(t, 'day');
+  const when = calendarOfSpace(world.get('map_space', shot.spaceId)).format(dateSaid(shot, t), 'day');
   const title = `${o.shotName}: ${when}`;
   const svg = [
     '<?xml version="1.0" encoding="UTF-8"?>',

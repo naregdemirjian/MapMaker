@@ -111,7 +111,7 @@ test('programs: chosen only by path from the picker, named plainly, started with
     const script = join(dir, 'paint.sh'), marker = join(dir, 'opened.txt');
     writeFileSync(script, `#!/bin/sh\necho "$1" > "${marker}"\n`); chmodSync(script, 0o755);
     assert.equal(await openWith(script, '/some/picture.png', 'linux'), null);
-    for (let i = 0; i < 50 && !existsSync(marker); i++) await new Promise((r) => setTimeout(r, 20));
+    for (let i = 0; i < 50 && !(existsSync(marker) && readFileSync(marker, 'utf8')); i++) await new Promise((r) => setTimeout(r, 20));
     assert.equal(readFileSync(marker, 'utf8').trim(), '/some/picture.png');
     assert.match(String(await openWith(join(dir, 'none'), '/p.png', 'linux')), /could not be started/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -144,7 +144,7 @@ test('the service: links listed with their state, files read back, sent again in
     const ch = await j('POST', '/api/programs/choose', {});
     assert.equal((ch.body.programs as unknown[]).length, 1);
     assert.equal((await j('POST', `${P}/linked/${l.id}/open`, { program: ch.body.chosen })).status, 200);
-    for (let i = 0; i < 50 && !existsSync(marker); i++) await new Promise((r) => setTimeout(r, 20));
+    for (let i = 0; i < 50 && !(existsSync(marker) && readFileSync(marker, 'utf8')); i++) await new Promise((r) => setTimeout(r, 20));
     assert.equal(readFileSync(marker, 'utf8').trim(), l.path);
     // Only Map Maker's own page starts programs: a page elsewhere is refused.
     assert.equal((await j('POST', `${P}/linked/${l.id}/open`, {}, { origin: 'http://evil.example' })).status, 403);

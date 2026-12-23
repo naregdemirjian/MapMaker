@@ -37,6 +37,23 @@ export function outline(events: OutlineEvent[]): OutlineNode[] {
   return roots;
 }
 
+/**
+ * The one each event is in, as in the tree above, for those that are in one: worked out going along the time, so that a
+ * thousand events take no longer than they must.
+ */
+export function holders(events: readonly OutlineEvent[]): Map<string, string> {
+  const hi = (e: OutlineEvent) => e.end ?? e.start, len = (e: OutlineEvent) => hi(e) - e.start, out = new Map<string, string>();
+  let open: OutlineEvent[] = [];
+  for (const e of [...events].sort((a, b) => a.start - b.start || len(b) - len(a) || a.name.localeCompare(b.name))) {
+    open = open.filter((o) => hi(o) >= e.start);
+    let holder: OutlineEvent | null = null;
+    if (!e.apart) for (const o of open) if (hi(o) >= hi(e) && len(o) > len(e) && (!holder || len(o) < len(holder) || (len(o) === len(holder) && (o.start - holder.start || o.name.localeCompare(holder.name)) < 0))) holder = o;
+    if (holder) out.set(e.id, holder.id);
+    if (len(e) > 0) open.push(e);
+  }
+  return out;
+}
+
 /** How many events a node holds, at every depth. */
 export function heldCount(n: OutlineNode): number {
   return n.kids.reduce((k, c) => k + 1 + heldCount(c), 0);

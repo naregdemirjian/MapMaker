@@ -19,6 +19,7 @@ import { copyNamedLook, lookNamed, makeLook, renameLook, setLookNote } from '../
 import { PART_LOOKS } from '../src/domain/part-looks.ts';
 import { disasterThings } from '../src/domain/disaster-things.ts';
 import { firstEffect } from '../src/render-engine/country-look.ts';
+import { holdsField, keptBy } from '../src/ui/stage.ts';
 
 const snap = (w: World) => JSON.stringify(['entity', 'feature', 'entity_group', 'meta'].map((t) => [...w.rows(t as 'entity')].map((r) => JSON.stringify(r)).sort()));
 function made() {
@@ -59,6 +60,11 @@ test('anything goes into a group in one step, is found in it, and comes out agai
   assert.throws(() => moveToGroup(w, more, 'gone'), /no longer exists/);
 });
 
+test('(D7010) alone on the stage: a group keeps its strikes, a country none', () => {
+  const p = made(), { w } = p, g = newGroup(w, 'War', [{ on: 'entity', id: p.yuan }, { on: 'disaster', id: p.strike }]).result;
+  assert.equal(holdsField(w, keptBy(w, { kind: 'group', id: g })!), true);
+  assert.equal(holdsField(w, keptBy(w, { kind: 'entity', id: p.yuan })!), false);
+});
 test('a strike given a condition later keeps its group', () => {
   const p = made(), { w } = p, g = newGroup(w, 'War', [{ on: 'disaster', id: p.strike }]).result, n = disasterThings(w).get(p.strike)!.parts.length;
   cmd.updateDisaster(w, p.strike, { look: { burst: 'high' } } as never);

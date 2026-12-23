@@ -2,10 +2,10 @@
 // simulated planet's from its climate model's pictures, and land painted by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { landFromClimate, climateMapColour, moistureOf, MAP_COLOURS } from '../src/terrain/mapcolour.ts';
-import { planetMapColours, climateMapColours, MAP_BIOMES } from '../src/terrain/mapcolour-planet.ts';
+import { landFromClimate, climateMapColour, mapColour, moistureOf, snowCover, MAP_COLOURS } from '../src/terrain/mapcolour.ts';
+import { planetMapColours, climateMapColours, tableColour, MAP_BIOMES } from '../src/terrain/mapcolour-planet.ts';
 import { biomeColours, climateOf, BIOMES } from '../src/terrain/biomes.ts';
-import { paintedCover, coverNow } from '../src/terrain/cover.ts';
+import { paintedCover, coverNow, coverMade } from '../src/terrain/cover.ts';
 import { generatePlanet, type PlanetParams } from '../src/terrain/planet.ts';
 
 const lum = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -44,6 +44,10 @@ test('satellite colours, planets: a quick planet is coloured by its own climate;
   // Through the cover: a kept key of its own, and painted land in this look's colours.
   const a = coverNow(grid, 'g', 6371, climateOf(params)), b = coverNow(grid, 'g', 6371, climateOf(params), true);
   assert.notEqual(a.key, b.key);
+  // (D4018: each found again where made; what is not made is not started.)
+  assert.equal(coverMade('g', 6371, climateOf(params)), a);
+  assert.equal(coverMade('g', 6371, climateOf(params), true), b);
+  assert.equal(coverMade('another', 6371, climateOf(params), true), null);
   assert.deepEqual(b.pixels, own);
   assert.ok(near(MAP_BIOMES.rainforest, [0x20, 0x4b, 0x23], 6) && !near(MAP_BIOMES.desert, BIOMES.desert, 10));
   assert.equal(paintedCover(b, [], 6371, true), b);
@@ -58,4 +62,26 @@ test('satellite colours, planets: a simulated planet from its climate model\'s p
   assert.ok(out[4] > out[6] + 40 && lum([...out.slice(4, 7)]) > 120, 'hot and dry: sand');
   assert.ok(out[10] > out[8] - 5 && lum([...out.slice(8, 11)]) < 90, 'cold and wet: needle forest');
   assert.ok(near([...out.slice(12, 15)], MAP_COLOURS.snow.map((v) => v * 255), 3), 'ice nearly all year: white');
+});
+
+test('satellite colours, planets: (D4015) the pictures read from a table have the rule\'s own colours to one step', () => {
+  // Every climate from a frozen world to a hot one, dry to wet, past the table's ends; with plants and without.
+  const temp: number[] = [], rain: number[] = [];
+  for (let t = -70; t <= 60; t += 0.37) for (const r of [0, 3, 7, 12, 40, 110, 190, 270, 350, 480, 640, 900, 1400, 2600, 9000]) { temp.push(t); rain.push(r); }
+  const n = temp.length, c = [0, 0, 0];
+  for (const plants of [true, false]) {
+    const out = climateMapColours(new Uint8Array(4 * n), Float32Array.from(temp), Float32Array.from(rain), null, plants);
+    for (let k = 0; k < n; k++) {
+      const t = Math.fround(temp[k]), l = landFromClimate(t, moistureOf(rain[k], t), undefined, true);
+      if (!plants) { l.plants = 0; l.rain = 0; l.mixed = 0; l.conif = 0; }
+      l.snow *= snowCover(rain[k]);
+      mapColour(l, c);
+      assert.ok(near([...out.slice(4 * k, 4 * k + 3)], c.map((v) => v * 255), 1.5), `${temp[k].toFixed(2)} °C, ${rain[k]} mm, plants ${plants}: ${out.slice(4 * k, 4 * k + 3)} for ${c.map((v) => (v * 255).toFixed(1))}`);
+    }
+  }
+  // A quick planet's low ground, by its own rule.
+  for (let t = -12; t <= 40; t += 0.37) for (let m = 0; m <= 1; m += 0.0131) {
+    mapColour(landFromClimate(t, m), c);
+    assert.ok(near(tableColour('quick', t, m), c.map((v) => v * 255), 1.5), `${t.toFixed(2)} °C, moisture ${m.toFixed(3)}: ${tableColour('quick', t, m)} for ${c.map((v) => (v * 255).toFixed(1))}`);
+  }
 });

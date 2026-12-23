@@ -8,6 +8,7 @@ import { groupNode, groupTitle, groupTree, groupWithin, heldWithin } from '../do
 import { chosenThings } from './choose-things.ts';
 import { strikesChosen } from './strike-stage.ts';
 import { deletedNote, openHere } from './components/ContextMenu.tsx';
+import { groupFold } from './library-rows.ts';
 
 /** What is chosen on the map and in the lists, as what a group can hold; `with_`: this one, with the others only where it is one of them. */
 export function groupThings(with_?: GroupThing): GroupThing[] {
@@ -39,7 +40,12 @@ export async function askNewGroup(things: GroupThing[], parent = ''): Promise<st
   const name = await store.askText('New group', 'Name (e.g. Europe)', '', 'Create group');
   if (!name?.trim()) return null;
   const id = store.execute((wd) => newGroup(wd, name, things, parent)) ?? null;
-  if (id) used = [id, ...used.filter((g) => g !== id)].slice(0, SOME);
+  if (!id) return null;
+  used = [id, ...used.filter((g) => g !== id)].slice(0, SOME);
+  // (D7010) One just made stands open in the Library, and the one it is in.
+  const open = [id, parent].filter(Boolean).map(groupFold);
+  store.set({ collapsed: [...new Set([...store.collapsed, ...open])] });
+  store.result(`Group “${name.trim()}” made${things.length ? ` of ${thingsWords(store.world!, things)}` : ''}`, { label: 'Show', run: () => { if (store.world?.get('entity_group', id)) store.set({ selection: { kind: 'group', id }, multi: null, designAll: null, ...(store.pageNow() === 'looks' ? { libraryBy: 'groups' as const } : {}) }); } });
   return id;
 }
 

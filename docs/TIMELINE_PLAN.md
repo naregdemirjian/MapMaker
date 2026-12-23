@@ -412,7 +412,7 @@ Where this plan says chapters, today's groups serve until the workflow (D656) is
 - A guess: how it feels in the app; the number of steps; that the gathered groups stay readable with 1,000 events
   (to be measured in stage 2).
 
-# Part 3: the second design (21 December 2026, D659; nothing built; replaces part 2's design)
+# Part 3: the second design (21 December 2026, D659; being built since D685; replaces part 2's design)
 
 The user (21 December): "I want you to improve. Do a second attempt at redesigning the timeline page. Because there's
 gotta be a better way at how it all works and stuff and the look of it. Like just analyse how it is when there's a lot

@@ -77,7 +77,7 @@ export async function bringInFiles(files: File[], view: View | null, hooks?: Bri
     } catch (e) { refused.push(`${file.name}: ${(e as Error).message}`); }
   }
   if (refused.length) store.toast(refused.join(' '), 'refusal');
-  if (!read.length) { if (!refused.length && !hooks?.quietIfNone) store.toast('Drop GeoJSON, DXF, SVG or PSD files (with the where-file sent beside them, if they came from Send to…).', 'refusal'); return; }
+  if (!read.length) { if (!refused.length && !hooks?.quietIfNone) store.toast('Drop GeoJSON, DXF, SVG or PSD files (with the where-file sent beside them, if they were exported from here).', 'refusal'); return; }
   pending = { list: read, view: viewBox(view), ...(hooks ? { hooks } : {}) };
   store.set({ dialog: 'flat-bring' });
 }

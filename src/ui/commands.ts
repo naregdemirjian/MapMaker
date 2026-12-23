@@ -2,14 +2,20 @@
 // does. The menu bar is drawn from it, the keyboard runs it, and the list of shortcuts is read from it, so a
 // command has one home and one description.
 import { manyChosen } from './look-edit.ts';
+import { isBaseEvent } from '../world-model/schema.ts';
 import type { ViewId } from './map-views.ts';
 import { store, type AppStore, type MenuItem, type DialogName } from './store.ts';
 import { STUDIOS, PAGES, PANELS, presents, panelOn, panelFits } from './shell/studios.ts';
-import { holderOf, visiblePanels, VIEWER } from './shell/dock.ts';
+import { panelSeen } from './shell/aside.ts';
+import { holderOf, VIEWER } from './shell/dock.ts';
 import { matches, type KeyLike } from './shell/shortcuts.ts';
 import { stepChange } from './components/Timeline.tsx';
-import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked, deleteThingsAsked } from './components/ContextMenu.tsx';
+import { deleteEntitiesAsked, deleteEventsAsked, deleteChanges, deleteFeaturesAsked, deleteThingsAsked, openHere, openMenu } from './components/ContextMenu.tsx';
 import { deleteChapterNow } from './chapter-acts.ts';
+import { savedViews } from '../domain/views.ts';
+import { hasBorderMoves } from '../domain/border-switches.ts';
+import { openMapMoves } from './border-move-ui.ts';
+import { openView, saveViewAsked, showViews, viewDate, viewItems } from './saved-views.ts';
 import { basemapSourceOf, isSpaceMap, terrainSourceOf, simOf, spaceSettingsOf } from '../world-model/world-settings.ts';
 import { renameMapAsked, copyMapNow, deleteMapNow } from './link-actions.ts';
 import { add } from '../core-time/index.ts';
@@ -36,6 +42,7 @@ import { guide, guiding } from './plan/guide.ts';
 import { planBack, planNow } from './plan/plan.ts';
 import { planAlone, planning, sidesNow, turn, workWindow } from './plan/turn.ts';
 import { onlineConnected, onlineAuto, saveOnlineNow, setOnlineAuto, openOnlineWindow } from './online-now.ts';
+import { wayToOpen } from './in-out.ts';
 
 export interface Command {
   id: string;
@@ -63,7 +70,8 @@ export interface Command {
   run: (s: AppStore) => void;
 }
 
-const world = (s: AppStore) => s.mode === 'world';
+/** (On the project's home the room under it, be it Presentation, does not matter: runCommand goes on from there.) */
+const world = (s: AppStore) => !!s.world && (s.mode === 'world' || !!s.home);
 const space = (s: AppStore) => s.world?.get('map_space', s.spaceId);
 // (A flat or city map is never the Earth's ground: no Earth heights or Earth guides in its menus.)
 const earth = (s: AppStore) => { const sp = space(s); return !!sp && basemapSourceOf(sp) === 'natural-earth' && !flatNow(s); };
@@ -87,9 +95,9 @@ export function defaultCompareTime(s: AppStore) {
 const panel = (id: string, name: string): Command => ({
   id: `panel-${id}`, name, visible: (s) => panelOn(id, s.pageNow()) && panelFits(id, s.pageNow(), space(s)), checked: (s) => s.panelOpen(id),
   // (shell-116) What a click does now: a panel in front closes; one behind another tab comes forward.
-  note: (s) => { const h = holderOf(s.dockNow(), id); return !h ? undefined : h.active === id && visiblePanels(s.dockNow()).includes(id) ? 'close' : 'bring forward'; },
+  note: (s) => (!holderOf(s.dockNow(), id) ? undefined : panelSeen(id) ? 'close' : 'bring forward'),
   // (D501: one in a folded column, out of sight, opens its column.)
-  run: (s) => { const h = holderOf(s.dockNow(), id); if (h && h.active === id && visiblePanels(s.dockNow()).includes(id)) s.closePanel(id); else s.openPanel(id); },
+  run: (s) => { if (panelSeen(id)) s.closePanel(id); else s.openPanel(id); },
 });
 // (shell-72, D553) In the Window menu the panels whose names are also studios' are called panels: Timeline, Looks, Time.
 const PANEL_MENU_NAMES: Record<string, string> = { timeline: 'Timeline panel', looks: 'Looks panel', timebar: 'Time bar' };
@@ -100,7 +108,7 @@ export const VIEW_KEYS: Partial<Record<ViewId, string>> = { map: 'Ctrl+1', terra
 /** A solar system seen with its orbits (not side by side, not on the globe). */
 const solarOrbits = (s: AppStore) => { const st = s.seenSpace(space(s)); return st?.catalogue === 'solar' && st.layout !== 'side-by-side' && s.viewNow() !== 'globe'; };
 const ownHere = (s: AppStore) => spaceSettingsOf(space(s))?.own ?? null;
-const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Map'], ['flat', 'Flat'], ['light', 'Light terrain'], ['terrain', 'Terrain'], ['globe', 'Globe'], ['orbits', 'Orbits'], ['row', 'Side by side'], ['3d', '3D'], ['chart', 'Chart'], ['picture', 'Picture']];
+const VIEW_NAMES: Array<[ViewId, string]> = [['map', 'Plain map'], ['flat', 'Flat'], ['light', 'Light terrain'], ['terrain', 'Terrain'], ['globe', 'Globe'], ['orbits', 'Orbits'], ['row', 'Side by side'], ['3d', '3D'], ['chart', 'Chart'], ['picture', 'Picture']];
 
 /** The Border pen's drawing on the map viewed has something to take back (D496). */
 export const penHasPoints = (s: AppStore): boolean => !!s.draft && s.draft.spaceId === s.spaceId && s.draft.pieces.length > 0;
@@ -149,14 +157,17 @@ export const COMMANDS: Command[] = [
   { id: 'online', name: 'Save online…', nameNow: () => (onlineConnected() ? 'Online saving…' : 'Save online…'), run: () => openOnlineWindow() },
   // (dialogs-76) A version kept at once, named after the last change, without opening the window.
   { id: 'save-version', name: 'Keep a version now', shortcut: 'Ctrl+S', enabled: (s) => !!s.projectId && !!s.world, run: (s) => void s.keepVersionNow() },
+  // (D684) One window for all that comes in, one for all that goes out (in-out.ts); each way is a command of its own too, for Find.
+  { id: 'import', name: 'Import…', enabled: (s) => !!wayToOpen('import', s), run: (s) => { const w = wayToOpen('import', s); if (w) command(w.command).run(s); } },
+  { id: 'export', name: 'Export…', enabled: (s) => !!s.world && !!wayToOpen('export', s), run: (s) => { const w = wayToOpen('export', s); if (w) command(w.command).run(s); } },
   { id: 'import-borders', name: 'Import borders from files…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: dialog('import-borders') },
   // (shell-109) Named for what it does; the window names the files and what they hold.
-  { id: 'data-export', name: 'Export data for other programs…', run: dialog('data-export') },
+  { id: 'data-export', name: 'Export data for other programs…', enabled: (s) => !!s.world, run: dialog('data-export') },
   // (D360) The map as seen now, printed on a chosen paper at any size.
   // (flatcity-18) A flat or city map's layers for Photoshop, Illustrator, Inkscape, After Effects: also in File.
-  { id: 'flat-send', name: 'Send to…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-send') },
+  { id: 'flat-send', name: 'Export for drawing programs…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-send') },
   // (The flat maps' later step 2) GeoJSON, DXF, SVG and PSD files brought in as the map's things.
-  { id: 'flat-bring', name: 'Bring in drawings and data…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-bring') },
+  { id: 'flat-bring', name: 'Import drawings and data…', enabled: (s) => !!s.world && space(s)?.kind === 'plane' && !isSpaceMap(space(s)), run: dialog('flat-bring') },
   // (D640) The round trip: pictures edited in other programs and files sent and kept linked.
   { id: 'flat-linked', name: 'Linked files…', enabled: (s) => !!s.projectId && !!s.world, run: dialog('flat-linked') },
   // (D909, the Galaxy Studio's step 6a) Galaxy maps too, where they are drawn in 3D: the galaxy through the final path.
@@ -223,6 +234,8 @@ export const COMMANDS: Command[] = [
   // (dialogs-9, D552) What is shown opened at its terrain part.
   { id: 'terrain-look', name: 'Terrain look…', enabled: (s) => world(s) && !!space(s) && !!terrainSourceOf(space(s)), run: (s) => { s.showPart = 'terrain'; s.set({ dialog: 'show' }); } },
   { id: 'sea-level', name: 'Sea level over time…', enabled: (s) => world(s) && earth(s) && space(s)?.kind !== 'plane', run: dialog('sea-level') },
+  // (D9008, border moves) The switches of how the map's borders move, in History's Properties: found by name in Find too.
+  { id: 'border-moves', name: 'Border moves…', enabled: (s) => world(s) && hasBorderMoves(space(s)), why: (s) => (space(s) ? 'On globes and flat maps' : 'Open a map first'), run: () => openMapMoves() },
   { id: 'calendar', name: 'Calendar…', enabled: (s) => world(s) && !!space(s) && !isSpaceMap(space(s)), run: (s) => s.panelOrDialog('calendar', 'calendar') },
   // (D530, mapstudio-29, properties-57) The data's sources for every kind of map, the stars' database among them.
   { id: 'data-sources', name: 'Data sources and credits…', run: dialog('data-sources') },
@@ -235,6 +248,8 @@ export const COMMANDS: Command[] = [
   // (D670) The same as "Show the plan while working" in the notes' own menu.
   { id: 'guide-plan', name: 'Guides: the plan', enabled: world, checked: () => guiding(), run: () => guide() },
   { id: 'compare', name: 'Compare two dates', enabled: world, checked: (s) => s.compare.on, run: (s) => s.set({ compare: { ...s.compare, on: !s.compare.on, time: s.compare.on ? s.compare.time : defaultCompareTime(s) } }) },
+  // (D682) What is looked at kept under a name; those kept stand under it (menuItems).
+  { id: 'save-view', name: 'Save this view…', enabled: (s) => !!s.world?.get('map_space', s.spaceId), why: () => 'Open a map first', run: () => void saveViewAsked() },
   // Map
   { id: 'new-map', name: 'New map…', shortcut: 'Ctrl+Alt+M', run: (s) => s.openGallery() },
   // (shell-99) Back to the map viewed before (again: the one before that, back and forth).
@@ -289,13 +304,16 @@ export const COMMANDS: Command[] = [
   } },
   // Window
   // (present-86, D529) Alt+5 again, in Presentation: from Shots to Export and back.
-  ...STUDIOS.map((st, i): Command => ({ id: `studio-${st.id}`, name: st.name, shortcut: `Alt+${i + 1}`, checked: (s) => s.studioNow() === st.id,
+  { id: 'home', name: 'Project home', shortcut: 'Alt+0', enabled: (s) => !!s.world?.rows('map_space').length, checked: (s) => atHome(s), run: (s) => s.openHome() },
+  { id: 'read-story', name: 'Read the story so far', enabled: (s) => world(s) && s.world!.rows('event').some((e) => !isBaseEvent(e.id)), run: (s) => s.openHome('') },
+  ...STUDIOS.map((st, i): Command => ({ id: `studio-${st.id}`, name: st.name, shortcut: `Alt+${i + 1}`, checked: (s) => !atHome(s) && s.studioNow() === st.id,
     run: (s) => { if (st.id === 'present' && s.studioNow() === 'present') s.setPage(s.pageNow() === 'shots' ? 'export' : 'shots'); else s.setStudio(st.id); } })),
-  ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: p.name, indent: true, checked: (s) => s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
+  ...PAGES.filter((p) => presents(p.id)).map((p): Command => ({ id: `page-${p.id}`, name: p.name, indent: true, checked: (s) => !atHome(s) && s.pageNow() === p.id, run: (s) => s.setPage(p.id) })),
   ...PANEL_COMMANDS,
   // (timeline-93) The Timeline page's small map folded down to its tab, or open again (as its tab's ▾ and a click on it).
-  { id: 'small-map', name: 'Small map', visible: (s) => s.pageNow() === 'timeline' && s.mode === 'world', checked: (s) => { const h = holderOf(s.dockNow(), VIEWER); return !!h && !s.groupShut(h.panels[0]); },
-    run: (s) => { const h = holderOf(s.dockNow(), VIEWER); if (h) s.shutGroup(h.panels[0], !s.groupShut(h.panels[0])); } },
+  { id: 'small-map', name: 'Small map', visible: (s) => s.pageNow() === 'timeline' && s.mode === 'world', checked: (s) => !s.groupShut(holderOf(s.dockNow(), VIEWER)?.panels[0] ?? VIEWER),
+    // (D685: in the timeline's corner; a map panel left where one arranged it.)
+    run: (s) => { const first = holderOf(s.dockNow(), VIEWER)?.panels[0] ?? VIEWER; s.shutGroup(first, !s.groupShut(first)); } },
   // (D501, shell-8) Every panel and bar out of sight but the map (in Presentation, the shot's preview), and back.
   // (D666) Shift with the key that turns to Plan, on either side.
   { id: 'map-alone', name: 'Show the map alone', shortcut: 'Shift+\\', keyedElsewhere: true, checked: (s) => (planning() ? sidesNow().alone : s.bare), run: (s) => (planning() ? planAlone() : s.toggleBare()) },
@@ -335,16 +353,16 @@ export const command = (id: string): Command => { const c = BY_ID.get(id); if (!
 /** The menus: ids of commands, '-' a line between them. */
 export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s: AppStore) => boolean }> = [
   // (D551, views-75) The Earth's heights fetched ahead: a download, so in File.
-  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', 'diary', '-', 'online-now', 'online-auto', 'online', '-', 'import-borders', 'flat-bring', 'data-export', 'export-poster', 'flat-send', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
+  { id: 'file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', 'versions', 'save-version', 'diary', '-', 'online-now', 'online-auto', 'online', '-', 'import', 'export', 'flat-linked', 'show-exports', '-', 'prepare-heights'] },
   { id: 'edit', name: 'Edit', items: ['undo', 'redo', 'versions-back', '-', 'delete', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'merge', '-', 'design', '-', 'settings'] },
-  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states', 'guide-plan'] },
+  { id: 'view', name: 'View', items: [...VIEW_NAMES.map(([id]) => `view-${id}`), 'view-solar-true', 'view-solar-compressed', 'view-solar-chart', ...FLAT_TICKS.map((t) => `flat-${t.id}`), 'solar-row', '-', 'save-view', 'saved-views', '-', 'show', 'drawing-speed', 'compare', '-', 'guide-countries', 'guide-states', 'guide-plan'] },
   // (shell-76) Delete this map at the foot, set apart, in red.
-  { id: 'map', name: 'Map', items: ['new-map', 'last-map', 'rename-map', 'copy-map', 'link-map', '-', 'terrain-look', 'sea-level', 'calendar', 'show', '-', 'open-planet-studio', 'own-add-star', 'own-add-planet', 'own-add-moon', 'space-look', 'galaxy-render', '-', 'new-layer', 'flat-library', '-', 'statistics', '-', 'delete-map'] },
+  { id: 'map', name: 'Map', items: ['new-map', 'last-map', 'rename-map', 'copy-map', 'link-map', '-', 'terrain-look', 'sea-level', 'border-moves', 'calendar', 'show', '-', 'open-planet-studio', 'own-add-star', 'own-add-planet', 'own-add-moon', 'space-look', 'galaxy-render', '-', 'new-layer', 'flat-library', '-', 'statistics', '-', 'delete-map'] },
   // (shell-82) 'Events', not to be confused with the History studio. (D537) Today's countries and cities are made in History.
   { id: 'history', name: 'Events', items: ['new-event', 'stop-recording', 'event-types', 'branches', '-', 'add-countries', 'add-cities', 'label-style', '-', 'play', 'go-to-date', 'previous-change', 'next-change', '-', 'whole-history-shot', 'health'] },
   { id: 'shot', name: 'Shot', when: (s) => s.mode === 'present', items: ['shot-new', 'shot-whole', 'shot-duplicate', 'shot-delete', '-', 'shot-play', 'shot-play-all', '-', 'shot-export', 'shot-frame'] },
   // (shell-70, shell-71) Small headings; Presentation once, its Shots and Export under it.
-  { id: 'window', name: 'Window', items: ['plan', '#Studios', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`)] : [`studio-${st.id}`])), '#Panels', 'small-map', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
+  { id: 'window', name: 'Window', items: ['plan', '#Studios', 'home', ...STUDIOS.flatMap((st) => (st.id === 'present' ? [`studio-${st.id}`, ...PAGES.filter((p) => presents(p.id)).map((p) => `page-${p.id}`)] : [`studio-${st.id}`])), '#Panels', 'small-map', ...PANEL_COMMANDS.map((c) => c.id), '#Layout', 'map-alone', 'fold-left', 'fold-right', '-', 'ui-larger', 'ui-smaller', 'ui-normal', '-', 'save-workspace', 'reset-workspace', 'original-layout', 'arrangement-keep', 'arrangements'] },
   { id: 'help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'detail-test' /* (dialogs-111, D556) apart, as troubleshooting */, '-', 'about'] },
 ];
 
@@ -354,6 +372,7 @@ export const MENUS: Array<{ id: string; name: string; items: string[]; when?: (s
  */
 export const STAR_MENUS: typeof MENUS = [
   { id: 'star-file', name: 'File', items: ['new-project', 'projects', 'close-project', 'save-now', '-', 'versions', 'save-version', 'diary', '-', 'online-now', 'online-auto', 'online', '-', 'settings'] },
+  { id: 'star-view', name: 'View', items: ['home', '-', 'save-view', 'saved-views'] },
   { id: 'star-history', name: 'Events', items: ['health'] },
   { id: 'star-help', name: 'Help', items: ['getting-started', 'help-texts', 'shortcuts', '-', 'data-sources', '-', 'about'] },
 ];
@@ -368,7 +387,23 @@ const IN_PLAN = new Set(['plan', 'map-alone', 'new-project', 'projects', 'close-
 const WINDOWS = new Set(['new-project', 'projects', 'online', 'settings', 'drawing-speed', 'getting-started', 'shortcuts', 'data-sources', 'detail-test']);
 const inPlan = (id: string, s: AppStore): boolean => WINDOWS.has(id) && workWindow() ? false : IN_PLAN.has(id) || /^(studio|page)-/.test(id) || (s.mode !== 'present' && /^view-/.test(id)) || FLAT_TICKS.some((t) => `flat-${t.id}` === id);
 
-export const canRun = (c: Command, s: AppStore = store): boolean => (!planning() || inPlan(c.id, s)) && (!c.enabled || c.enabled(s));
+/** (D683) The project's home (not seen in Plan): what works there and leaves it open, and what has nothing chosen to act on there. All else goes to the room under it first. */
+const AT_HOME = new Set(['new-project', 'projects', 'save-now', 'close-project', 'versions', 'diary', 'online-now', 'online-auto', 'online', 'save-version', 'data-export', 'show-exports', 'undo', 'redo', 'versions-back', 'settings', 'drawing-speed', 'save-view',
+  'new-map', 'event-types', 'branches', 'calendar', 'new-event', 'stop-recording', 'health', 'find', 'home', 'read-story', 'plan', 'ui-larger', 'ui-smaller', 'ui-normal', 'getting-started', 'shortcuts', 'help-texts', 'data-sources', 'detail-test', 'about']);
+const NOT_AT_HOME = new Set(['delete', 'merge', 'design', 'copy-look', 'paste-look', 'story-duplicate', 'story-front', 'story-back', 'story-lock', 'shot-duplicate', 'shot-delete']);
+export const atHome = (s: AppStore = store): boolean => !!s.home && !planning();
+/** A command run from a menu or a list of commands. */
+export function runCommand(c: Command, s: AppStore = store): void {
+  if (atHome(s) && (!AT_HOME.has(c.id) || (c.id === 'new-event' && s.mode === 'present'))) {
+    s.set({ home: null });
+    // (What Presentation, the room under it, does not do is done in History.)
+    if (s.mode === 'present' && !canRun(c, s)) s.setPage('history');
+    if (!canRun(c, s)) return;
+  }
+  c.run(s);
+}
+
+export const canRun = (c: Command, s: AppStore = store): boolean => (!planning() || inPlan(c.id, s)) && !(atHome(s) && NOT_AT_HOME.has(c.id)) && (!c.enabled || c.enabled(s));
 
 /**
  * (shell-33, flatcity-46, D553) Why a menu line is greyed, said under it. Lines that cannot work on the map viewed stay
@@ -383,7 +418,8 @@ export function whyNot(id: string, s: AppStore = store): string | undefined {
     case 'add-countries': case 'add-cities': case 'prepare-heights': case 'guide-countries': return onlyEarth;
     case 'guide-states': return kind === 'planet' ? onlyEarth : 'Only on planet maps';
     case 'statistics': return 'Only on planet maps';
-    case 'import-borders': return kind === 'space' ? 'Not on space maps' : 'Open a map first';
+    case 'import': case 'import-borders': return kind === 'space' ? 'Not on space maps' : s.mode === 'present' ? 'Not in Presentation' : 'Open a map first';
+    case 'export': return 'Open a map first';
     case 'export-poster': return kind !== 'space' ? 'Open a map first' : spaceSettingsOf(sp)?.catalogue === 'galaxy' ? 'Needs the galaxy drawn in 3D' : 'On space maps, only galaxy maps';
     case 'flat-send': case 'flat-bring': case 'flat-library': return 'Only on flat and city maps';
     case 'link-map': return 'Make a second map first';
@@ -398,6 +434,12 @@ export function whyNot(id: string, s: AppStore = store): string | undefined {
     case 'ui-larger': case 'ui-smaller': case 'ui-normal': return 'Not offered here';
   }
   return undefined;
+}
+
+/** (D682) Which saved view, then what is done to it, under the star map's View menu. */
+function changeViews(): void {
+  const r = document.querySelector('[data-testid="menu-star-view"]')?.getBoundingClientRect(), at = { clientX: r?.left ?? 0, clientY: (r?.bottom ?? 0) + 2, preventDefault: () => {} };
+  setTimeout(() => openMenu(at, savedViews(store.world!).map((v) => ({ label: v.name, note: viewDate(v), run: () => openHere(() => viewItems(v.id), v.name) })), 'Saved views'), 0);
 }
 
 /** A menu's items as they stand now (those not in it now left out, and no line where nothing is either side of it). */
@@ -420,13 +462,22 @@ export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
     if (id.startsWith('#')) { const last = out[out.length - 1]; if (last && typeof last === 'object' && 'heading' in last) out.pop(); else if (last === 'divider') out.pop(); out.push({ heading: id.slice(1) }); continue; }
     // (shell-63) The page's named arrangements, each a line of its own.
     if (id === 'arrangements') { for (const a of arrangementsOf(s.pageNow())) out.push({ label: a.name, indent: true, run: () => applyArrangement(a.name), testId: `arrangement-${a.name}` }); continue; }
+    // (D682) The views saved last, each a line of its own; the rest a click on.
+    if (id === 'saved-views') {
+      const kept = s.world ? savedViews(s.world) : [];
+      for (const v of kept.slice(0, 6)) out.push({ label: v.name, note: viewDate(v), indent: true, run: () => openView(v.id), testId: `saved-view-${v.name}` });
+      // (A star map's screen has no Maps list to do it in.)
+      if (kept.length && s.onStarMap && !planning()) out.push({ label: 'Rename or delete one…', indent: true, testId: 'saved-views-change', run: changeViews });
+      else if (kept.length > 6 && !planning()) out.push({ label: `All ${kept.length} saved views…`, indent: true, run: () => showViews(), testId: 'saved-views-all' });
+      continue;
+    }
     const c = command(id);
     if (c.visible && !c.visible(s)) continue;
     // (present-71, D528) In Presentation the Map and History menus leave out what cannot be used there.
     if (s.mode === 'present' && (menu === 'map' || menu === 'history') && !canRun(c, s)) continue;
     const disabled = !canRun(c, s), work = disabled && planning() && !inPlan(id, s);
     if (work) grey = true;
-    out.push({ label: c.nameNow?.(s) ?? c.name, run: () => c.run(store), testId: `command-${c.id}`, shortcut: c.keyNow?.(s) ?? c.shortcut, disabled, checked: c.checked?.(s), why: disabled && !work ? c.why?.(s) ?? whyNot(c.id, s) : undefined, danger: c.danger, indent: c.indent, note: c.checked?.(s) ? c.note?.(s) : undefined });
+    out.push({ label: c.nameNow?.(s) ?? c.name, run: () => runCommand(c), testId: `command-${c.id}`, shortcut: c.keyNow?.(s) ?? c.shortcut, disabled, checked: c.checked?.(s), why: disabled && !work ? c.why?.(s) ?? whyNot(c.id, s) : undefined, danger: c.danger, indent: c.indent, note: c.checked?.(s) ? c.note?.(s) : undefined });
   }
   while (out.length && (out[out.length - 1] === 'divider' || 'heading' in (out[out.length - 1] as object))) out.pop();
   // (D666) Said once for all the lines that are Work's.
@@ -438,7 +489,9 @@ export function menuItems(menu: string, s: AppStore = store): MenuItem[] {
 export function commandForKey(e: KeyLike, s: AppStore = store): Command | null {
   // (Ctrl+Shift+Z is redo too.)
   if (matches(e, 'Ctrl+Shift+Z')) return canRun(command('redo'), s) ? command('redo') : null;
-  for (const c of COMMANDS) if (c.shortcut && !c.keyedElsewhere && matches(e, c.shortcut)) return canRun(c, s) ? c : null;
+  // (D683) On the project's home a key does nothing in the room under it, unseen.
+  // (D685: and one that is not of this page leaves its letter to those that are: F was the Looks page's on the Timeline.)
+  for (const c of COMMANDS) if (c.shortcut && !c.keyedElsewhere && (!c.visible || c.visible(s)) && matches(e, c.shortcut)) return canRun(c, s) && (!atHome(s) || AT_HOME.has(c.id) || /^(studio|page)-/.test(c.id)) ? c : null;
   return null;
 }
 

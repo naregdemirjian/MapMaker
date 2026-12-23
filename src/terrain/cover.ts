@@ -81,6 +81,12 @@ export function coverSoon(grid: ElevationGrid, key: string, radiusKm: number, cl
   return null;
 }
 
+/** (Map Studio, D4018) A planet's land cover if it is made already (nothing is started). */
+export function coverMade(key: string, radiusKm: number, climate: Climate, own = false): TerrainCover | null {
+  const have = kept.get(coverKey(key, radiusKm, climate, own));
+  return have && have !== 'working' ? have : null;
+}
+
 /** A planet's land cover, worked out now if need be. */
 export function coverNow(grid: ElevationGrid, key: string, radiusKm: number, climate: Climate, own = false): TerrainCover {
   const k = coverKey(key, radiusKm, climate, own), have = kept.get(k);

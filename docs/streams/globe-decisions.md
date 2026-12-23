@@ -3,6 +3,263 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1016. While History plays, borders move on the globe as on the flat map (22 December 2026)
+
+**Why.** Left open in D1012: with D9006 a change glides over the flat map while History plays; on the globe it jumped.
+
+**What** (`playMoment`, `globe-map.ts`; `globe-state.ts`; tested). Each picture of the map for the globe is drawn at the
+flat map's own moment of Play, from the Borders area's one routine (`borderPlay`, D9006), asked once a picture as it wants
+to be: the same maps move (those made from now on), the same pace, the move under way finishes after the stop, "Play this
+move" too, none in Plan. Nothing of that area's is changed: its routine is handed the globe's drawing in place of the flat
+map's, to see there what is still on its way. A picture asked for by itself (another look) is of its own moment, and what
+changed while it was drawn follows at once (before, only at the next change).
+
+**Measured** in the test browser. The same moments on both: 5, 18, 35, 55, 74, 90, 99 % of the way at the same dates. A
+map picture for the globe 40 ms with a border on its way, 33 without (software); nothing more is drawn than D1012 does but
+for the seconds after a stop. In the app: played by the player, stopped inside a move, a look chosen inside one, a colour
+changed. Pictures: `docs/research/globe/overhaul/mends/D1016-play.jpg`.
+
+**Known.** Where a picture comes later than half a second after the last (this test browser at the whole window's size), a
+move begins anew at each and is not seen: it jumps, as before. How many a second a real card gives: not measured.
+
+### D1015. A world without air is grey rock on the globe, not olive (22 December 2026)
+
+**Why.** Left open in D1009, and D1013 made it matter: an airless planet now opens in "Photo", where it was olive; under
+the lamp before it was grey. The globe's land colours are fitted to the Earth's soils and plants, which such rock is not.
+
+**What** (`landInPlace`, `airless`, `globe-paint.ts`; tested). Ground without air is as bright as the fit has it, in its
+own hue: wholly without air, by degrees up to Mars's (as `bareRockColour` has the rock's colour). A quick barren moon has no
+air on the globe (it had the Earth's: a blue rim about "no sea, grey plains, craters"). Hot worlds as they were (D1009).
+Kept planets show it too: colours are not kept (D341).
+
+**Checked** in the app, before and now: `docs/research/globe/overhaul/mends/D1015-airless.jpg`. Half a second for the largest
+picture, between frames, these worlds only.
+
+### D1014. Never another planet on a planet's globe while its own is made (22 December 2026)
+
+**Why.** Map Studio (D4010) saw the Earth on a planet's globe for a while; the control room asked for it to be looked at.
+Three causes, each seen in the app:
+- a kind of world shown for the first time waits for the card (D1007), and the picture before stayed on the page: **the
+  Earth, on the user's own planet**, for as long as the card took (a card of 6 s pretended; on Windows some seconds);
+- from one own planet to another, the first stayed until the second was made (5 s in the test browser), then its map's
+  picture lay on the second's ground (5 s more);
+- a planet left while its pictures were being laid was laid on the next one's globe all the same (8 s).
+
+**What.**
+- As a globe opens for another map, what is on it of another goes at once, and what was in the making for it is not laid
+  (`letOthersGo`, `globe-state.ts`).
+- Meanwhile a plain grey ball stands there, as large as the planet, by its own star's light and in its own air (`awaits`),
+  with the line that says what is being made; the camera is placed once, at the start, so nothing jumps.
+- Until the card has the drawing of that kind of world, a ball of a small program of its own (`BALL_FS`, prepared with the
+  shared ones, no pictures): same place, size and side of light. A solar system's planets alike. Where the processor
+  draws, also for the seconds of the first frame.
+
+**Checked** in the test browser: the Earth, a lava world, an Earth-like planet and the Earth again, in "Photo" and "Your
+map"; the second opened at the very moment the first was laid; the pretended slow card with own planets, Mars and Saturn;
+where a globe opens (D1011: over the flat map's place by day and at night, from far, at a saved view). Pictures:
+`docs/research/globe/overhaul/mends/D1014-wait.jpg`. **Not checked:** a real card, Direct3D.
+
+### D1013. An own planet that glows or has no air, with nothing drawn on it, opens as photographed (22 December 2026)
+
+**Why.** Every globe opened in "Your map": the map under a lamp. For an own planet with nothing on it that is its bare
+ground, and a lava world was bright paint that did not glow until "Photo" was chosen (left open in D1010). The control
+room proposed "Photo" for planets that glow; first done for every own planet, hot or not (joined at 1db07919).
+**Taken back the same night but for planets that may glow (`mayGlow`) or have no air** (`photoFirst`, `globe-heat.ts`): the
+control room photographed seven kinds in both looks (`docs/research/control-room/globe-opens.jpg`). With air and no glow the
+photograph is the poorer picture today: no rivers, shallows or relief lines, a third dark, an icy quick planet brown and
+green. To be widened when step 3's clouds make it at least as rich.
+
+**What** (`openingLook`, `globe-state.ts`; tested).
+- The globe of such a planet opens in "Photo" while its map is as it was made (`bareMap`): nothing drawn on it, at no date, in no
+  storyline, not in Plan's notes, and its colours as they came (or as from space). With anything on it, or made an old
+  chart, say, in "Your map", as before. A changed ground or level of the sea leaves it bare: the photograph shows them. The
+  Earth's: as before. (The control room's conditions; the first rule, joined at 1db07919, missed colours and notes.)
+- "Shown as" is kept by map, on this computer, the last 300 (one choice for all maps before). A map without a choice of
+  its own opens as last chosen on any, but for the rule above. Kept the moment it is chosen: before, a page closed within
+  a third of a second lost it.
+- "Reset the look" leaves "Shown as" alone: it is chosen over the globe, not in that panel.
+
+**Known.** Which globes were opened before was never kept: a bare planet opens in "Photo" once more; "Your map" chosen
+there stays. In "Photo" a globe whose flat map stood over the planet's night opens on the whole planet by day (D1011). Plan's
+notes are read when Plan is first opened: a planet with something in the notes alone opens in "Photo" until then. A saved
+view, a film and a shot keep no look of the globe today (read, not tried): they are made in the one chosen. The Planet
+Studio's scorched kind and its hothouse open in "Photo" too: from the settings alone they may glow; by the model they do not
+(196 and 480 °C at most). The hothouse is a white ball in both looks, its map hidden by its air; the scorched one violet in both.
+
+**Checked** in the app: eleven openings over three maps, a look chosen, the page loaded again, a country drawn; coloured as
+an atlas and undone; a planned land in Plan. **Never on a black ball**: an Earth-like, a cold airless and a giant star's
+planet, each opened where it is midnight on the flat map: by day, whole. After the narrowing: nine kinds opened, each as the
+rule says. Pictures: `D1013-opens.jpg` (as they open now), `D1013-look.jpg` (the first rule), `D1013-night.jpg` in
+`docs/research/globe/overhaul/mends/`.
+
+### D1012. The map on the globe follows the date and every change (22 December 2026)
+
+**Why.** Found by the Borders area: the globe drew the Earth's map as it opened and never again. "Play history", under
+the globe itself, moved the date and nothing on the globe; a country's new colour did not show either. Older than this
+area's work (D445); own planets alike.
+
+**What** (`globe-state.ts`, `globe-map.ts`; the rule `mapNext` in `globe-boxes.ts`, tested).
+- Every change of the store is heard: another date, or the map changed, and its pictures are drawn again, one after the
+  other while it goes on changing, each of the newest state. Close in, what is in view comes first, and while the date
+  moves it alone; the rest catches up when it stands. Nothing is drawn while the globe is turned by hand.
+- A picture's drawer is kept and keeps the ground, as a film's frames do. The kept pictures (some 100 MB and more) are let
+  go when the globe leaves the page (`letKeptGo`, one line in the shared `map-renderer.ts`).
+
+**Measured** in the test browser (software), the Mongol example: a picture of the whole world 9.4 s the first time, 30 to
+100 ms while history plays, 0.4 s for another century; close in 2 to 150 ms. The first picture as before (at most 5 of
+255 on the globe). In the app: a date set, history played, a colour changed and undone, another map view and back; an own
+planet's date. Picture: `docs/research/globe/overhaul/mends/D1012-date.jpg`.
+
+**Not done.** Borders on their way (D9006) are not drawn on the globe: a change shows at its date (done: D1016). How many
+pictures a second a real card gives: not measured.
+
+### D1011. An own planet's globe opens where its map stood, and at a saved view (22 December 2026)
+
+**Why.** Found while joining step 2. The Earth's globe opens over the place its flat map was looking at (planets-12); an
+own planet's went there and then jumped to the whole planet as its pictures were laid (since D447): the map close over
+30° N 120° W, the globe over 18° N 108° E, 16,565 km up. A saved view (D682) clicked after a fresh start was lost alike.
+
+**What** (`globe-state.ts`). A globe brought to a place as it opened stays there: a saved view's always; the flat map's
+where it was closer than the whole planet, under the lamp, or where the planet's star is up. By night its ground is
+black: the whole planet by day, as before; so too where the map showed the whole planet.
+
+**Checked** in the app before and after: the lamp, "Photo" by day and by night, a saved view after a fresh start, and a
+lava world's first opening (as it was). No picture changes.
+
+### D1010. Step 2 on Windows: the globe is ready sooner (22 December 2026)
+
+**Why.** D1007 took the one program apart so that the start waits for less; the check on Windows says whether it does.
+
+**What.**
+- The check (`e2e/globe-direct3d.e2e.ts`) has a step more: a planet whose ground glows, on its night side, drawn by
+  the kind `hot` through Direct3D. **It counts the globe's own picture**, without the buttons and the hint over it: the
+  interface's new layout leaves the globe 410 dots of height in the runner's small window (542 before), and the hint
+  lay over the little Sun whose glare is counted. Its limits are as they were.
+- **A planet that may glow has the drawing of hot ground prepared early** (`expectHeat`, by `mayGlow`): as it is laid
+  on the globe, while it is still seen as "Your map", so that "Photo" waits for less. Seen in the app: a lava world
+  asks for it 0.4 s after the globe is ready; an Earth-like planet asks for nothing.
+
+**Measured** (the workflow's `globe`, three runs before and three now; the first of these failed by that hint alone).
+| | the Earth's drawing prepared | the globe ready |
+|---|---|---|
+| Step 1 (one program for every world) | 3.7, 6.3, 6.6 s | 3.7, 6.3, 6.6 s |
+| Now | 1.3, 1.9, 2.1 s | 1.9, 2.7, 6.1 s |
+
+The start no longer waits for the program: in the run of 6.1 s it was a picture (the clouds took that machine 4 s to
+read, half a second in the others). D437 had 2.2 s, before the true light. No drawing lost, no error. Glowing ground: 39 %
+of the picture lit, 1 % with the glow off.
+
+**Not known.** How long an own planet's drawing takes to prepare on Windows (the check starts with the Earth): hot
+ground's was not ready 2.5 s after it was asked for. The check now writes down every kind's time ("prepared by the card"),
+tried here only: the three Windows runs were used. Step 3 should read it. Nothing is known of the user's own card.
+
+**The look the globe opens in**, "Your map", is lit by a lamp: a hot planet is painted hot there but gives no light of
+its own; the glow shows with "Photo". Left as it is: which look a hot planet opens in is not this step's to choose.
+
+### D1009. The ground under the glow, and the air as it is (22 December 2026)
+
+**Why.** D1008's glow lay on ground still painted as glowing rock and lit like sand: at true strength a tan ball.
+
+**What** (`globe-heat.ts`, `shaders.ts`, `globe-paint.ts`).
+- **Dark rock, and less of it the more it is melt.** Where the Studio paints rock with its glow (from 650 °C) the
+  ground reflects as its rock at 650 °C, dark; its matt reflection goes as it melts, all of it at 1,100 °C (the
+  Studio's mark for molten). Lava worlds' melt and fresh glass are measured dark: a tenth of the light at most, the
+  melt as a mirror (Essack, Seager and Pajusalu 2020, arXiv 2008.02789). **Departure**: that mirror's glint of the
+  star is not drawn; it belongs to the plan's step 9 (reflection by kind of ground). Molten ground is level.
+- **The edge of the day.** The Studio's star is a point, the globe's a lava world's 18 degrees wide: ground at the
+  day's edge (one face to its star) and about the poles (turning) is baked by the star's rim, and is dark by the
+  temperature the globe gives it. The strip of solid land that stays is real: wide on a milder world, narrow here.
+- **Grey rock without air.** The globe's land colours are fitted to the Earth's soils and made the airless rock
+  (84, 83, 82) olive. A hot world without air takes the rock's own hue over all its ground, as bright as before.
+- **The air as it is** (`specOf`, **departure**: seen on every invented planet of the second calculation, also a cold
+  one, whose air leaked away: D261): it no longer shows a sky it does not have. The Studio and the heat say none.
+
+**Measured.** Tests: the lava world's molten share is the Studio's 42 % within 2; its day's edge 700 °C, dark. Seen:
+the same planet under 170, 310, 560 and 1,110 times the Earth's light, a small dark red lake to a glowing sea.
+
+**Fault left, reported:** cold airless planets still come out olive on the globe (the same fit; the ground's
+pictures are not this step's, and kept planets would change): `airless` is (70, 67, 44) there for (84, 83, 82).
+
+**Not kept.** Matt dark rock on molten ground (the tan ball: its star's light drowned the glow). "Molten now" by the
+hour's temperature (a hard line). A glassy shore of a quarter's reflection (hides this strip, blackens milder
+worlds' land). A mush fading from 1,100 to 1,500 °C (a wide tan band).
+
+### D1008. Hot ground glows (22 December 2026)
+
+**Why.** The user: "extremely hot planets and stuff like that should glow". A lava world was bright paint lit like
+sand, its night black; the plan's idea 8.
+
+**What** (`src/globe3d/heat.ts`, `src/ui/globe-heat.ts`; a kind `hot` of the scene's programs, D1007).
+- **The temperature is the Planet Studio's**, by place, month and hour: what its air evens out (its months), and the
+  ground's own day (in balance with the light it takes in now, and the heat it stored, by the Studio's own column of
+  ground), shared by the air's rule there. **Bounded**: the Studio gives days of 15,243 °C under a star of 11,700
+  (its solver stops after six rounds; the first lit step of a day ends at 27,000 K). The globe's goes to the end:
+  8,760 °C there, never over the balance with the star or the star's face. The Studio is as it was.
+- **The light is a black body's**, on step 1's one scale: its brightness as the eye weighs it (3 % off at most, 800
+  to 12,000 K), its colour; none under 490 °C, whole from 560. It spills and glares as all the scene's light does,
+  dims and reddens through the air over it, and lights that air from below (scattered any number of times).
+- **The camera.** True brightness: the camera's gain. As the eye: glowing ground is taken as white ground under a
+  star of the same light would be, and before such worlds the eye may open as far as from the Earth's night.
+  Everything visible: all that glows is seen, the hottest ground as white ground, ground just red hot at a ninetieth
+  of it, the rest between by one power of its light (`glowPower`: 0.17 beside the giant star, 1 under thick air).
+- **The setting** "Heat glow" in the Globe look, "The ground" (the camera has a "Glow", the lens's): off, True (the
+  default), doublings to × 64; there only where ground glows. Off is the picture before this step. A kept look from
+  before opens with it off.
+
+**A frame costs**, on glowing worlds only: no new pass; a dot of ground two picture reads and four exponentials more,
+a dot of air three places of ground worked out; 12 pictures read of 16. A degree of the star's height remakes a small
+table, 30 to 46 ms, once each (a hitch when the clock runs a year on). Speed not measured.
+
+**Measured** (1,916 × 1,118, before and after). The Earth and the real planets: 58 of 60 the same dot for dot (the
+Moon's eclipse as stills; D1007's fault). An ordinary invented planet: 15 of 17 (as in D1007). Off against before:
+the same on the lava worlds and under thick air. The Studio's figures against the globe's: within 10 °C (1,928 at
+noon; turning, 1,921 by day, 233 by night). Type check; tests.
+
+**Seen.** Lava worlds and hot ground under thick air read as glowing at True. The giant star's planet, as the eye: its
+night dull red after dusk, black by midnight (× 8 reads); cooling ground beside its white-hot day tan, not red
+(thousands of times dimmer). Everything visible shows it whole: white, gold, orange, a deep red night.
+
+**Not kept.** Glow by one exponential (the plan's: a third too dim at 1,230 °C). Step 1's three-wavelength colour (too
+pale for cool bodies: a fault of the star colours, left). The eye by a fixed glow of 0.3. Everything visible against the
+day (a fiftieth of white), or in its true proportions (beside the giant star white, tan and black: no red).
+
+### D1007. The scene's programs by kind of world (22 December 2026)
+
+**Why.** The scene program read 16 pictures, the most Direct3D allows (D437): heat needs two more, clouds more.
+And on the Windows check the globe was ready after 6.6 s against 2.2 s (D1006): the one program had grown with
+every world's parts.
+
+**What** (`shaders.ts`, `renderer.ts`, `scene.ts`, `view.ts`; the Earth's and the real planets' frames as they were).
+- **One source, switched.** The scene's source has its parts under names (`MOON`, `LIGHTS`, `CLOUDS`, `RELIEF`,
+  `OVERLAY`, `RINGS`, `SUN_PHOTO`, `STAR_FACE`, `DETAIL`, `MADE_UP`); `switched()` leaves a kind only its parts,
+  before the card sees it. The kinds (`SCENE_PARTS`): `earth` (the Earth with its Moon: 14 pictures), `planet` (a
+  real planet: 8), `invented` (10), `all` (16: every part; frames made by hand and the tests).
+- **Made when first needed.** `sceneOf(frame)` names the kind (`Frame.scene`, set for invented worlds only: the
+  real worlds' frames have no new key). The renderer makes a kind's two programs (the air's and the scene's) when
+  first asked (`prepare`, `ready`) and keeps each kind's own places for its pictures. While a kind is being made
+  the picture before stays and the globe says "Preparing the picture…" (`globe-preparing`); a card that cannot
+  make one says so once (`onError`), also after the start.
+- The test counts each kind's pictures and holds each to 16 (`test/globe3d-shaders.test.ts`).
+
+**Measured.** Pictures at 1,916 × 1,118 from a frozen copy of the app before and from this one, the same moments
+(the test browser, drawing in software). The Earth (12 views; the eye and true brightness) and the real planets
+(Mars, Saturn, Neptune, Mercury, Venus, Jupiter, the far views; the eye and everything visible): **58 of 60 the
+same dot for dot.** The two others are the Moon's eclipse under the eye: taken as stills, the same dot for dot
+(see the fault below). An ordinary invented planet under the three cameras: 15 of 17 the same; one differs by 3
+dots in the panel, one was the run's first shot, taken while the sharp picture still arrived (the same view later
+in the run: the same). The source of `all` is the source before, token for token. Type check; 1,971 tests pass,
+step 1's frozen frames and fingerprints unchanged.
+
+**Reasoned, not measured.** Other graphics cards: a kind's source differs from the one before only by parts that
+never ran for that kind of world. The time to be ready on Windows: measured with the step's Windows check (its
+own entry).
+
+**Fault found** (step 1's, by its design): a picture of the screen of a dim view under the eye depends on when
+the eye's meter last read (its hold of 0.3 stops): two runs of the Moon's eclipse differ by up to 9 of 255. Stills
+and films find the eye's setting anew and are the same every time.
+
+**Not kept.** Preparing every kind at the start: the wait at the start is what was to go.
+
 ### D1006. A star's face: brilliance first, shapes second (22 December 2026)
 
 **Why.** Sheet 1 as joined: the giant star's face was a pale grey wall with a worm pattern, dimmer than the planet

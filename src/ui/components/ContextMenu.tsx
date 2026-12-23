@@ -3,7 +3,7 @@
 // delete, add to a group, go to. Every action is one undo step, however many it changes.
 import { thingMenuItems } from '../link-actions.ts';
 import { isPinned, setPinned, type Pin } from '../../domain/pins.ts';
-import { statusItem } from '../status.tsx';
+import { keyItem, statusItem } from '../status.tsx';
 import { showOnMap } from '../go-there.ts';
 import { useEffect } from 'react';
 import { useEscapeCloses, keyWords } from '../keys.ts';
@@ -42,7 +42,7 @@ export function ContextMenu() {
   // (scale-20) A long menu (one line per chapter) scrolls inside the window, so its last items (Delete) stay in reach.
   const x = Math.min(m.x, window.innerWidth - 260), top = Math.max(4, m.y);
   return (
-    <div className="context-menu" ref={(el) => { if (el && !bar) el.style.top = `${Math.max(4, Math.min(m.y, window.innerHeight - 8 - el.offsetHeight))}px`; }} style={{ left: x, top, maxHeight: bar ? window.innerHeight - top - 8 : window.innerHeight - 12, overflowY: 'auto' }} role="menu" data-testid="context-menu" onContextMenu={(e) => e.preventDefault()}>
+    <div className="context-menu" ref={(el) => { if (el && !bar) { el.style.top = `${Math.max(4, Math.min(m.y, window.innerHeight - 8 - el.offsetHeight))}px`; /* (D9008) A wide menu at the right edge, whole. */ el.style.left = `${Math.max(4, Math.min(x, window.innerWidth - 8 - el.offsetWidth))}px`; } }} style={{ left: x, top, maxHeight: bar ? window.innerHeight - top - 8 : window.innerHeight - 12, overflowY: 'auto' }} role="menu" data-testid="context-menu" onContextMenu={(e) => e.preventDefault()}>
       {m.title && <div className="menu-title">{m.title}</div>}
       {m.items.map((it, i) => it === 'divider' ? <hr key={i} />
         : 'heading' in it ? <div key={i} className="menu-heading">{it.heading}</div>
@@ -231,7 +231,7 @@ export function eventMenu(w: World, ids: string[]): MenuItem[] {
   if (evs.length === 1 && store.pageNow() === 'history') items.push({ label: 'Show on the map', testId: 'menu-event-show', run: () => showOnMap('event', evs[0].id) });
   // (D521, timeline-54) The chosen brought into view on the timeline.
   items.push({ label: evs.length === 1 ? 'Zoom to it' : 'Zoom to them', shortcut: 'F', testId: 'menu-zoom-chosen', run: () => store.zoomTimelineTo(evs.map((e) => e.id)) });
-  items.push(statusItem('event', evs.map((e) => e.id)));
+  items.push(keyItem(evs.map((e) => e.id)), statusItem('event', evs.map((e) => e.id)));
   // (D521, timeline-69) The chapters ticked where the events are in them: a click adds or takes out.
   items.push(...groupItems(w, evs.map((e) => e.id)));
   // (D521, timeline-68) A new chapter made straight from the events chosen; inside the one they are all in (D673: a

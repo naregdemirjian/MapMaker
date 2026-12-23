@@ -74,7 +74,32 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   satellite colours is shown in them (one line in the Globe area's `globe-planet.ts`); the Earth's "Your map"
   already was. Close in, the colours now come in over 0.45 s in place of a pop (a share for each nested grid in the
   Earth area's `terrain-gl.ts`). Pictures: `pictures/planets/globe-sheet-*.jpg`, `fade-strip-earth.jpg`.
-  **Next in this session**: two Earth faults, the last proofs.
+- 22 December 2026: **two Earth faults and the last proofs done (D4012 to D4014).** The ice's white ends along the
+  heights (the Karakoram); the woods' patches keep their shapes (Alaska's lowlands only a little better). Proven in
+  pictures: every other colour choice and a map kept by the old app show as before; a poster, no internet, times
+  (`pictures/finish-earth-3/`, `pictures/proofs/`). A planet's large posters close in, broken from before, mended.
+- 22 December 2026: **a planet's snow and deserts brought beside the Earth's (D4015).** Snow ends at a ragged line on
+  the heights and no longer lies as white ovals in the deserts; the poles are white where snow falls; uplands rocky,
+  basins pale, the deserts' edges redder; a wider belt between desert and forest. Pictures: `pictures/planets-2/`. Left: Australia's
+  strong reds have no cause on a planet; the engine rains too little on high ranges, so a dry planet's have less snow
+  than the Himalaya. The satellite colours are done: nothing more is planned for them.
+- 22 December 2026: **a world of bare rock keeps its own rock's colours in the satellite colours too (D4016)**: lava,
+  airless, scorched and hothouse worlds were Earth-like deserts. `pictures/planets-2/sheet-bare-rock.jpg`.
+- 22 December 2026: **a pole that never thaws is white on a world with open sea (D4017); a look just chosen no longer
+  passes through the heights' tints, and a dead or frozen world does not open in green (D4018).** The control room's
+  look at the poles. `pictures/planets-2/sheet-pole.jpg`, `sheet-opening.jpg`. For the Planets area: the app's own look
+  has the same brown pole, by the planet's own law (D261).
+- 22 December 2026: **for the main session to judge, seen while looking, nothing built** (points 1 to 3 the control
+  room's, D12003):
+  1. From afar the frozen sea ends along an almost ruler-straight line, north and south; the Earth's own picture in
+     this look shows no sea ice at all.
+  2. High dry land close in shows smooth tubes, one like a paperclip: the uplift's strokes where no rain wears them.
+     The land's shape, not the colours. A highland's foot can be a dead straight line too (planet 11, 60° S, 175° E).
+  3. A dry world's first, coarse land has edges in steps like building blocks. With its land in detail they are gone
+     (looked at on a lava world, `pictures/planets-2/sheet-lava-steps.jpg`), but that land is then two flat greys with
+     smooth outlines: no relief to see.
+  4. A lava world's glow ends in soft waves some 800 km long, in the app's own look alike (a guess: the climate's
+     coarse cells).
 
 ## What the user asked for
 
@@ -161,6 +186,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   map. Photograph a planet with `kit/planet-close.e2e.ts` (its `README.md`): making a planet with Standard land
   takes 6 minutes here, a view 30 to 140 s to rest (the relief's detail, in any look). The test browser draws by
   software: a redraw of the terrain takes seconds, so nothing about smooth motion can be judged here.
+- **Not only the map asks for a planet's pictures** (D4015): each small picture in the Maps list, the plan's and the
+  globe's drawing of the map (`terrainFor`) ask for its whole history, 21 at once. A colour rule that runs on the page
+  must take hundredths of a second a picture (a table) or go to the workers. `kit/page-held.e2e.ts` shows what holds the page.
 - **A test that fails by the clock** (22 December): `test/planet-tectonics.test.ts`, "fast enough for a preview", misses its
   mark now and then when the whole suite runs on a cloud session's four cores; it passes alone. Not mended.
 - **The standing-wishes page (`CLAUDE.md`) is at its word limit**: the wish "the satellite view is not worked on" is

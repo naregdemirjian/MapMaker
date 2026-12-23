@@ -32,7 +32,12 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
   (D678: `PageParts.tsx`, `trail.ts`; a link from a page uses `store.follow`). Status marks and names that link
   (D679: `status.ts`, `mentions.ts`). When each thing was made
   and changed, and the diary (D680: `diary.ts`). Find, with filters, saved
-  lists and loose ends (D681: `src/ui/find/`; what your kind of map has to find goes in `extras.ts`). Next: saved views, the project's home.
+  lists and loose ends (D681: `src/ui/find/`; what your kind of map has to find goes in `extras.ts`). Saved views (D682:
+  `src/domain/views.ts`, `src/ui/saved-views.ts`). The project's home, over the room left
+  (D683: `src/ui/home/`). One Export window and one Import window, each way a tab
+  (D684: `src/ui/in-out.ts`); people are People everywhere. **The workflow is in.**
+- **The timeline is being built** (`docs/TIMELINE_PLAN.md`, part 3): the page for the events is in (D685: `src/ui/timeline/`), next typing to add,
+  periods, the List.
 - The drafts before it, the plan (D660) and the sketchbook (D661), are not built: the user wanted neither.
 
 ## What the user asked for

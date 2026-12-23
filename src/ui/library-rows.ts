@@ -11,12 +11,13 @@ export interface LibraryGroup { id: string; name: string; note: string; depth: n
 /** All there is, whatever the order. `worn`: the looks a thing wears, and whether something is set on it by hand (asked only for the order by looks). */
 export interface LibrarySource { whole: Array<{ id: string; name: string; note: string }>; kinds: LibraryKind[]; groups: LibraryGroup[]; grouped: ReadonlySet<string>; worn: (t: LibraryThing) => { looks: string[]; byHand: boolean } }
 
+/** (`into`: the group whose list a row stands in, '' that of none: what is let go on it goes there. `all`: the things under a heading; `away`: those a folded group hides.) */
 export type LibraryRow =
-  | { row: 'head'; id: string; name: string; depth: number; /** The key it folds by (none: it does not). */ fold?: string; open: boolean; count?: number; drop?: string }
+  | { row: 'head'; id: string; name: string; depth: number; /** The key it folds by (none: it does not). */ fold?: string; open: boolean; count?: number; drop?: string; into?: string; all?: LibraryThing[] }
   | { row: 'whole'; id: string; name: string; note: string }
-  | { row: 'group'; id: string; name: string; depth: number; open: boolean; count: number; holds: boolean; note: string }
-  | { row: 'look'; id: string; name: string; depth: number; look: LibraryLook; fold?: string; open: boolean }
-  | { row: 'thing'; id: string; name: string; depth: number; thing: LibraryThing; /** The look it stands under. */ under?: string }
+  | { row: 'group'; id: string; name: string; depth: number; fold?: string; open: boolean; count: number; note: string; away?: LibraryThing[] }
+  | { row: 'look'; id: string; name: string; depth: number; look: LibraryLook; fold?: string; open: boolean; into?: string }
+  | { row: 'thing'; id: string; name: string; depth: number; thing: LibraryThing; /** The look it stands under. */ under?: string; into?: string }
   | { row: 'words'; id: string; name: string };
 
 export const ROW = 32;
@@ -28,6 +29,8 @@ export function wornBy(at: Array<{ on: string }>, one: string, many: string, sho
   const all = [...n('event', one, many), ...n('shot', 'shot', 'shots'), ...(at.some((x) => x.on === 'project') ? ['the whole map'] : [])];
   return (short ? all[0]?.replace('the ', '') : all.join(', ')) || 'not used';
 }
+/** (D7010) The key a group folds by in the Library: folded until it is opened, or was just made there. */
+export const groupFold = (id: string): string => `lib:grp:${id}`;
 const wordsOf = (search: string) => search.toLowerCase().split(/\s+/).filter(Boolean);
 /** Whether every word of a search is somewhere in one of these. */
 export function answers(search: string, ...texts: Array<string | undefined>): boolean {
@@ -38,24 +41,26 @@ export function answers(search: string, ...texts: Array<string | undefined>): bo
 /** The rows of the Library. `shut`: whether something that folds is folded, by its key and how it is at first. */
 export function libraryRows(src: LibrarySource, by: LibraryOrder, search: string, shut: (key: string, first: boolean) => boolean): { rows: LibraryRow[]; found: LibraryThing[] } {
   const out: LibraryRow[] = [];
-  const thing = (t: LibraryThing, depth: number) => out.push({ row: 'thing', id: t.id, name: t.name, depth, thing: t });
-  const look = (l: LibraryLook, depth: number) => out.push({ row: 'look', id: l.id, name: l.name, depth, look: l, open: false });
-  const head = (id: string, name: string, depth: number, count: number | undefined, fold: string | undefined, first = false, drop?: string): boolean => {
+  let into: string | undefined;
+  const at = () => (into === undefined ? {} : { into });
+  const thing = (t: LibraryThing, depth: number) => out.push({ row: 'thing', id: t.id, name: t.name, depth, thing: t, ...at() });
+  const look = (l: LibraryLook, depth: number) => out.push({ row: 'look', id: l.id, name: l.name, depth, look: l, open: false, ...at() });
+  const head = (id: string, name: string, depth: number, count: number | undefined, fold: string | undefined, first = false, things?: LibraryThing[], drop?: string): boolean => {
     const open = !fold || !shut(fold, first);
-    out.push({ row: 'head', id, name, depth, open, ...(fold ? { fold } : {}), ...(count === undefined ? {} : { count }), ...(drop === undefined ? {} : { drop }) });
+    out.push({ row: 'head', id, name, depth, open, ...(fold ? { fold } : {}), ...(count === undefined ? {} : { count }), ...(drop === undefined ? {} : { drop }), ...at(), ...(things ? { all: things } : {}) });
     return open;
   };
 
   if (wordsOf(search).length) {
     const whole = src.whole.filter((x) => answers(search, x.name)), groups = src.groups.filter((g) => answers(search, g.name, g.note));
     if (whole.length) { head('whole', 'The whole map', 0, undefined, undefined); for (const x of whole) out.push({ row: 'whole', ...x }); }
-    if (groups.length) { head('groups', 'Groups', 0, groups.length, undefined); for (const g of groups) out.push({ row: 'group', id: g.id, name: g.name, depth: 0, open: false, count: size(src, g), holds: false, note: g.note }); }
+    if (groups.length) { head('groups', 'Groups', 0, groups.length, undefined); for (const g of groups) out.push({ row: 'group', id: g.id, name: g.name, depth: 0, open: false, count: sizeOf(src, g), note: g.note }); }
     const looks = src.kinds.flatMap((k) => k.looks).filter((l) => answers(search, l.name, l.note)), found: LibraryThing[] = [];
     if (looks.length) { head('looks', 'Looks', 0, looks.length, undefined); for (const l of looks) look(l, 0); }
     for (const k of src.kinds) {
       const list = k.things.filter((t) => answers(search, t.name, t.note, ...(t.also ?? [])));
       if (!list.length) continue;
-      head(k.id, k.name, 0, list.length, undefined);
+      head(k.id, k.name, 0, list.length, undefined, false, list);
       for (const t of list) { thing(t, 0); found.push(t); }
     }
     if (!out.length) out.push({ row: 'words', id: 'nothing', name: 'Nothing is called that.' });
@@ -72,31 +77,33 @@ export function libraryRows(src: LibrarySource, by: LibraryOrder, search: string
       if (!deeper || head(`${key}:looks`, 'Looks', depth, looks.length, `lib:${key}:looks`, true)) for (const l of looks) look(l, depth + deeper);
       if (things.length <= MANY) { for (const t of things) thing(t, depth); return; }
       const kinds = [...new Set(things.map((t) => t.kind))].sort((a, b) => (place.get(a) ?? 99) - (place.get(b) ?? 99));
-      for (const k of kinds) { const list = things.filter((t) => t.kind === k); if (head(`${key}:${k}`, src.kinds.find((x) => x.id === k)?.name ?? k, depth, list.length, `lib:${key}:${k}`, true)) for (const t of list) thing(t, depth + 1); }
+      for (const k of kinds) { const list = things.filter((t) => t.kind === k); if (head(`${key}:${k}`, src.kinds.find((x) => x.id === k)?.name ?? k, depth, list.length, `lib:${key}:${k}`, true, list)) for (const t of list) thing(t, depth + 1); }
     };
     src.groups.forEach((g, i) => {
       if (g.depth > folded) return;
       folded = Infinity;
-      const holds = g.things.length + g.looks.length > 0 || (src.groups[i + 1]?.depth ?? 0) > g.depth, open = !shut(`grp:${g.id}`, false);
-      out.push({ row: 'group', id: g.id, name: g.name, depth: g.depth, open, count: size(src, g), holds, note: g.note });
+      const within = under(src, i), holds = g.things.length + g.looks.length > 0 || within.length > 1, fold = groupFold(g.id), open = holds && !shut(fold, true);
+      out.push({ row: 'group', id: g.id, name: g.name, depth: g.depth, open, count: sizeOf(src, g), note: g.note, ...(holds ? { fold } : {}), ...(holds && !open ? { away: within.flatMap((x) => x.things) } : {}) });
       if (!open) { folded = g.depth; return; }
+      into = g.id;
       inside(g.id, g.things, g.looks, g.depth + 1);
     });
+    into = '';
     const things = src.kinds.flatMap((k) => k.things).filter((t) => !src.grouped.has(t.id)), looks = src.kinds.flatMap((k) => k.looks).filter((l) => !l.group);
-    if (things.length + looks.length && head('loose', src.groups.length ? 'In no group' : 'Everything', 0, things.length + looks.length, 'lib:loose', false, 'group:')) inside('loose', things, looks, 1);
+    if (things.length + looks.length && head('loose', src.groups.length ? 'In no group' : 'Everything', 0, things.length + looks.length, 'lib:loose', false, things, 'group:')) inside('loose', things, looks, 1);
     return { rows: out, found: [] };
   }
   for (const k of src.kinds) {
     if (!k.looks.length && !k.things.length) continue;
     if (by === 'kinds') {
       // (With looks of one's own they stand open under it, its things folded; without, the heading itself folds the things.)
-      if (!k.looks.length) { if (head(k.id, k.name, 0, k.things.length, `lib:${k.id}`, true)) for (const t of k.things) thing(t, 1); continue; }
-      if (!head(k.id, k.name, 0, k.things.length || undefined, `lib:open:${k.id}`)) continue;
+      if (!k.looks.length) { if (head(k.id, k.name, 0, k.things.length, `lib:${k.id}`, true, k.things)) for (const t of k.things) thing(t, 1); continue; }
+      if (!head(k.id, k.name, 0, k.things.length || undefined, `lib:open:${k.id}`, false, k.things)) continue;
       for (const l of k.looks) look(l, 0);
-      if (k.things.length && head(`${k.id}-things`, k.words(k.things.length), 1, undefined, `lib:${k.id}`, true)) for (const t of k.things) thing(t, 2);
+      if (k.things.length && head(`${k.id}-things`, k.words(k.things.length), 1, undefined, `lib:${k.id}`, true, k.things)) for (const t of k.things) thing(t, 2);
       continue;
     }
-    if (!head(`by-${k.id}`, k.name, 0, k.things.length || undefined, `lib:open:${k.id}`)) continue;
+    if (!head(`by-${k.id}`, k.name, 0, k.things.length || undefined, `lib:open:${k.id}`, false, k.things)) continue;
     const wear = new Map<string, LibraryThing[]>(), hand: LibraryThing[] = [], plain: LibraryThing[] = [];
     for (const t of k.things) {
       const { looks, byHand } = src.worn(t);
@@ -108,16 +115,18 @@ export function libraryRows(src: LibrarySource, by: LibraryOrder, search: string
       out.push({ row: 'look', id: l.id, name: l.name, depth: 0, look: l, open, ...(of.length ? { fold } : {}) });
       if (open) for (const t of of) out.push({ row: 'thing', id: t.id, name: t.name, depth: 2, thing: t, under: l.id });
     }
-    if (hand.length && head(`hand-${k.id}`, 'Set by hand', 1, hand.length, `lib:hand:${k.id}`, true)) for (const t of hand) thing(t, 2);
-    if (plain.length && head(`plain-${k.id}`, 'As the whole map', 1, plain.length, `lib:plain:${k.id}`, true)) for (const t of plain) thing(t, 2);
+    if (hand.length && head(`hand-${k.id}`, 'Set by hand', 1, hand.length, `lib:hand:${k.id}`, true, hand)) for (const t of hand) thing(t, 2);
+    if (plain.length && head(`plain-${k.id}`, 'As the whole map', 1, plain.length, `lib:plain:${k.id}`, true, plain)) for (const t of plain) thing(t, 2);
   }
   return { rows: out, found: [] };
 }
-/** How many things and looks are in a group and in the groups in it. */
-function size(src: LibrarySource, g: LibraryGroup): number {
-  let n = g.things.length + g.looks.length;
-  for (let i = src.groups.indexOf(g) + 1; i < src.groups.length && src.groups[i].depth > g.depth; i++) n += src.groups[i].things.length + src.groups[i].looks.length;
-  return n;
+/** A group (by its place) and the groups in it. */
+function under(src: LibrarySource, i: number): LibraryGroup[] {
+  let end = i + 1;
+  while (end < src.groups.length && src.groups[end].depth > src.groups[i].depth) end++;
+  return src.groups.slice(i, end);
 }
+/** How many things and looks are in a group and in the groups in it. */
+const sizeOf = (src: LibrarySource, g: LibraryGroup): number => under(src, src.groups.indexOf(g)).reduce((n, x) => n + x.things.length + x.looks.length, 0);
 /** Which rows are in view, a few more on either side. */
 export const seen = (count: number, top: number, height: number): [number, number] => [Math.max(0, Math.floor(top / ROW) - 4), Math.min(count, Math.ceil((top + height) / ROW) + 4)];

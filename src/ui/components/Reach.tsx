@@ -117,7 +117,7 @@ export function reachAt(view: View, ll: [number, number]): void {
       rank.set(ent.id, cityImportance(placeMetaOf(ent.style), cmd.entityStyle(ent).importance) ?? UNRATED_CITY);
     }
     cities.sort((a, b) => rank.get(b.id)! - rank.get(a.id)! || a.name.localeCompare(b.name));
-    if (cities.length < 2) { s.toast(`${name(C)} has ${cities.length ? 'only one city' : 'no cities'} on its land on ${fmt(s.time)}: place two or more (Characters and cities).`, 'refusal'); return; }
+    if (cities.length < 2) { s.toast(`${name(C)} has ${cities.length ? 'only one city' : 'no cities'} on its land on ${fmt(s.time)}: place two or more (People and cities).`, 'refusal'); return; }
     const chosen = cities.slice(0, Math.min(12, MOST_ZONES)).map((c) => c.id);
     s.set({ dialog: 'zones', zonesDraft: withZones({ country: C, cities, chosen, keep: chosen[0], zones: null, clip: landRings(arr, of, new Set([C])) }) });
     return;

@@ -7,6 +7,7 @@ import { askSays, asks as isAsked, FIND_KINDS, KIND_WORDS, LOOSE_WORDS, narrows,
 import { asideNow, leaveAsIs, LOOSE_KINDS } from '../../domain/loose.ts';
 import { newId } from '../../world-model/world.ts';
 import { setStatus, statusStamp, type StatusKind } from '../../domain/status.ts';
+import { viewItems } from '../saved-views.ts';
 import { groupItems, openHere, openMenu, pinItem } from '../components/ContextMenu.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { useInView } from '../in-view.ts';
@@ -111,9 +112,10 @@ function Window({ f: { ask: first }, plan }: { f: Finding; plan: boolean }) {
     e.preventDefault();
   };
   const menu = (f: Found): MenuItem[] => {
-    const said = f.kind !== 'relation' && f.kind !== 'layer', row = rows.find((r) => r.is === 'found' && r.f === f), left = asked.loose && looseNow()[asked.loose].filter((l) => l.on === f.kind && l.id === f.id);
+    const said = f.kind !== 'relation' && f.kind !== 'layer' && f.kind !== 'view', row = rows.find((r) => r.is === 'found' && r.f === f), left = asked.loose && looseNow()[asked.loose].filter((l) => l.on === f.kind && l.id === f.id);
     return [
       { label: 'Go there', shortcut: 'Enter', testId: 'find-go', run: () => go(row) },
+      ...(!plan && f.kind === 'view' ? viewItems(f.id).slice(1) : []),
       ...(!plan && pageOf(f) ? [{ label: 'Only its page', shortcut: 'Alt+Enter', testId: 'find-page', run: () => go(row, true) }] : []),
       ...(plan ? [] : [
         ...(said || f.kind === 'event' ? ['divider' as const] : []),

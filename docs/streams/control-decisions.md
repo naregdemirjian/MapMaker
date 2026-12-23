@@ -13,9 +13,22 @@ meanwhile and start the next hard steps (the globe's clouds and air, deep space)
 **What.** Their reminders moved from tonight to Thursday, 08:20 to 08:32 UTC. Until then the control room stands
 in: their sub-sessions report to it too, it looks at their pictures (noted below), and nobody starts a next step.
 A rule in `docs/STREAMS.md`: always pass the effort when starting a sub-session.
+Another (23:25 UTC): push every half hour, and call `ReadNotifications` before it. Three messages of the control room to Map
+Studio's sub-session (19:37 to 21:55) were read at 23:04, when its turn ended; Star maps' worked three and a half hours without a push.
 
 **Checked.** A report that reaches a session while it cannot answer is kept, and read when it is back (Galaxy's, at
 19:24 UTC). The joined copy at `cb13cac4`: type check, build, `npm test` 2,095 of 2,095.
+At `f7bd1a5f` (20:30 UTC; all six steps of Looks and disasters' step 4 in it): type check, build, 2,112 of 2,112. One step of the
+long test, "Working with many", fails there: D675 moved the number of a country's cities into the hint of its fold and
+the test still reads the row. The app is right; with that one line read from the hint the whole step passes. Given to
+the general interface, whose list it is.
+At `9d3f6fe1` (23:05 UTC; the globe to D1014, Map Studio to D4018 in it): type check, build, 2,156 of 2,156.
+At `d0fc9367` (23:29 UTC; Star maps' L4 in it): the very code its session tested, by its own count 2,168 of 2,168; not run again.
+At `ddf2d87c` (23 December, 00:15 UTC; Borders' step 6 in it): 2,199 of 2,199 by the count of that area's main session.
+At `86e9872c` (00:37 UTC; Star maps' L4, Borders' step 6 and the globe to D1016 together): type check, build, 2,202 of 2,202.
+**The long test lags behind**: of the first 40 steps of `workflows.e2e.ts` some twenty fail with any area's work (Borders'
+finding): old names of buttons, most of them. Given whole to the general interface (00:20 UTC), step by step: the test
+changed where the app is right, the app mended where it lost something. To be green before the next join into `main`.
 
 **What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made
 since; the globe `746885f8` (mostly made before the switch, saved after it), `0968c0ca` and on; Map Studio all after
@@ -24,6 +37,39 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
 
 **Looked at in their place** (for the main sessions to look at again):
 
+- **Globe, step 2, heat** (D1007 to D1011; 22 December, 21:55 UTC; its sheets, and a lava world made in the app, the joined copy at
+  `1995fc79`). Good, nothing goes back. Its open points since then, D1012 to D1014 (23:20 UTC; the Mongol
+  example played on the globe, two planets opened): good. The map on the globe follows the date and history as it plays; an own
+  planet with nothing drawn on it opens in "Photo" (the session's rule, wider than mine; agreed to, taken back below); never another planet's
+  picture meanwhile (the Earth did show on own planets, on a slow card). Asked for next, if it stays small: borders on their way
+  (D9006) also on the globe. **Step 3, clouds and
+  air, waits for the main session**: the session read "Continue on max effort" as the user's go at 21:44, but it was typed at
+  19:25:39, with the change of model, and had waited behind the running turn. It prepares step 3, builds nothing of it.
+- **Map Studio, satellite colours of planets** (D4014, D4015; 22 December, 22:00 UTC; its sheets and full-size pictures). Good, the best
+  beside the Earth so far. Asked for and done (D4017): a pole that never thaws is white on a world with seas. D4016 (a world of
+  bare rock keeps its own colours) and D4018 (no green tints on a dead or frozen world as it opens): good. For the main session,
+  four points on the area's page (the frozen sea's straight end, smooth tubes on high dry land, a dry world's land in steps
+  and flat greys in detail, a lava world's wavy edge), and the app's own look has the same brown pole (D261, a planet's stage).
+- **Globe, D1015 and D1016** (22 December, 23:55 UTC): airless worlds grey, borders moving on the globe as on the flat map:
+  both good. **Sent back: which own planets open in "Photo"** (D1013). The control room had agreed to all bare ones (22:14)
+  without having seen them large; seen large, wrong for now. Seven worlds in both looks beside the Earth by day
+  (`docs/research/control-room/globe-opens.jpg`, `.mjs` beside it): with air and no glow, "Photo" loses rivers, shallows and
+  relief, a third is dark, the frozen world opens brown and green, the gas giant's brown bands purple. The air is right (the
+  real Earth's sea is as pale); the Earth is rich by its clouds and its ground. Asked for: "Photo" only where the ground may
+  glow or there is no air, "Your map" for the rest as before, until step 3's clouds are in; then judged again on that sheet.
+  For step 3: a quick planet's air is the Earth's, whatever its kind (the gas giant's purple).
+  **Mended** (`0581b56b`, joined 00:20 UTC; looked at again at `86e9872c`): six kinds opened, each as the rule says; a lava world
+  at full size, smooth. The script opens each kind in a browser of its own now (one planet's look had carried over to the next).
+- **For Map Studio, on Thursday, seen on the way** (old faults, nothing built): a quick barren moon and a quick gas giant have
+  blue rivers on their flat maps (`climateOf` knows both as `barren`); a quick frozen world is white by its palette but, by its
+  climate, bare land within 30 degrees of its equator ("Photo", the satellite colours).
+- **Star maps, L4, Deep space in 3D** (D6013; 22 December, 23:30 UTC; its pictures beside the design, both maps' views, the
+  flight). Very good, nothing goes back. By its own word: speed on a real card not measured; low down the foremost veils
+  softer and bluer than the design's; shots, exports and posters still draw plain space with dots (L5, for the main session).
+- **Disasters, step 5, part B** (22 December, 22:20 UTC; `claude/disasters` at `c7372d68`, not joined yet; the drought at 3,000 and
+  500 km, days 30 to year 55, and six other kinds in Realistic). Good, the best of this area so far; the drought sent back
+  after step 4 is one area with one outline. Sent back, small: a loose loop beside the outline now and then; Realistic shows
+  nothing of a drought on day 30; a volcano's smoke does not widen downwind.
 - **Disasters, step 4** (D13005; 22 December, 20:00 UTC; in the app at 1,916 by 1,118, `claude/disasters` at `4685de6a`).
   Good: nothing on the sea, a drought at its full, the coasts, the brushed hundreds. **Sent back, to step 5** (it has
   the files in hand): a drought's first year and last ones. It comes as loose patches far from its sign, and as a

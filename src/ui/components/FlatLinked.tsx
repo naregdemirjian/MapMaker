@@ -63,7 +63,7 @@ export function LinkedFilesDialog() {
       {links.length ? <table className="facts linked-files" data-testid="linked-rows"><thead><tr><th>File</th><th>How it stands</th><th /></tr></thead><tbody>
         {links.map((l) => <LinkRow key={l.id} l={l} busy={busy.has(l.id)} programs={programs} />)}
       </tbody></table>
-        : <p className="muted" data-testid="linked-none">No linked files yet. Choose a picture on a flat map and use Edit in…, or tick Keep linked in Send to….</p>}
+        : <p className="muted" data-testid="linked-none">No linked files yet. Choose a picture on a flat map and use Edit in…, or tick Keep linked in File › Export…, Drawing programs.</p>}
       <p className="muted small-text">{RELOAD}</p>
       <div className="modal-actions"><button onClick={close}>Close</button></div>
     </DialogFrame>
@@ -95,7 +95,7 @@ function LinkRow({ l, busy, programs }: { l: LinkView; busy: boolean; programs: 
           <ProgramPick value={l.program ?? ''} onChange={(id) => void openLink(l.id, id).then(() => refreshLinks())} programs={programs} kind={kindOf(l.file)} />
         </span>}
         <button className="small" onClick={() => void revealLink(l.id)} disabled={st === 'gone'}>Show in folder</button>
-        {canBring && <button className="small" disabled={busy} onClick={() => void bringBack(l.id)} title="What was added there and saved comes back here, in place; what came from the map, or was brought in before, is left out" data-testid="linked-bring">Bring in what's new</button>}
+        {canBring && <button className="small" disabled={busy} onClick={() => void bringBack(l.id)} title="What was added there and saved comes back here, in place; what came from the map, or was imported before, is left out" data-testid="linked-bring">Import what's new</button>}
         {l.kind === 'send' && (over
           ? <span className="row-inline" data-testid="linked-over">Write over what was saved there? <button className="small danger" onClick={() => { setOver(false); sendAgain(l.id, { force: true }); }} data-testid="linked-over-yes">Send again</button><button className="small" onClick={() => setOver(false)}>Keep it</button></span>
           : <button className="small" disabled={busy || !sp} onClick={() => { if (st === 'saved') setOver(true); else sendAgain(l.id); }} title="The map as it is now, into the same file" data-testid="linked-again">Send again</button>)}

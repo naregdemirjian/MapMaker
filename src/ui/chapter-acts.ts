@@ -2,8 +2,8 @@
 // said (D673).
 import { store, type MenuItem } from './store.ts';
 import * as cmd from '../domain/commands.ts';
-import { chapterNode, chapterTree, isTheme, UNSORTED } from '../domain/chapters.ts';
-import { chapterNow, enterChapter, fitChapter, leaveDeleted } from './chapter.ts';
+import { chapterNode, chapterPath, chapterTree, isTheme, UNSORTED } from '../domain/chapters.ts';
+import { chapterName, chapterNow, enterChapter, fitChapter, leaveDeleted } from './chapter.ts';
 import { statusItem } from './status.tsx';
 
 /** A new chapter, its name asked: inside the one given, else inside the one entered (undefined: that; '': on top). */
@@ -14,7 +14,8 @@ export async function newChapterAsked(parent?: string, theme = false): Promise<s
   if (!name?.trim()) return null;
   const id = store.execute((wd) => cmd.createEventGroup(wd, name.trim(), undefined, { parent: into, theme }));
   // (D674) Chosen, as any new thing: its page is in Properties, and the Story list opens the way to it.
-  if (id) store.set({ ...(store.eventFilter ? { eventFilter: [...store.eventFilter, id] } : {}), selection: { kind: 'chapter', id }, multi: null, designAll: null });
+  // (D683: made on the project's home, its card comes there.)
+  if (id) store.set({ ...(store.eventFilter ? { eventFilter: [...store.eventFilter, id] } : {}), ...(store.home ? {} : { selection: { kind: 'chapter' as const, id }, multi: null, designAll: null }) });
   return id ?? null;
 }
 
@@ -42,6 +43,21 @@ export function stepChapter(id: string, by: -1 | 1): void {
   const before = by < 0 ? beside[j] : beside[j + 1] ?? null;
   store.execute((wd) => cmd.moveChapter(wd, id, n.parent ?? '', before));
 }
+/** Where a chapter dragged would go, over another: beside it or inside it (a theme only among the themes; never inside itself). `share`: how far down the other. */
+export function placeByChapter(id: string, over: string, share: number): 'on' | 'above' | 'below' | null {
+  const w = store.world!, it = chapterNode(w, id), at = chapterNode(w, over);
+  if (!it || !at || it.theme !== at.theme || chapterPath(w, over).some((g) => g.id === id)) return null;
+  return share < 0.3 || (at.theme && share < 0.5) ? 'above' : share > 0.7 || at.theme ? 'below' : 'on';
+}
+/** It put there. `open`: the chapters inside the other stand under it, so that under it is the first of those. */
+export function putByChapter(id: string, over: string, where: 'on' | 'above' | 'below', open: boolean): void {
+  const w = store.world!, at = chapterNode(w, over)!, beside = chapterTree(w).filter((n) => n.parent === at.parent && n.theme === at.theme && n.id !== id).map((n) => n.id);
+  if (where === 'on') {
+    store.execute((wd) => cmd.moveChapter(wd, id, at.id));
+    if (!open) store.result(`“${chapterName(id)}” now inside “${at.row.name}”.`, { label: 'Undo', run: () => store.undo() });
+  } else if (where === 'below' && open && at.inside.some((x) => x !== id)) store.execute((wd) => cmd.moveChapter(wd, id, at.id, at.inside.find((x) => x !== id)));
+  else store.execute((wd) => cmd.moveChapter(wd, id, at.parent ?? '', where === 'above' ? at.id : beside[beside.indexOf(at.id) + 1] ?? null));
+}
 /** The one after a chapter, beside it (so that one taken out of it stands just under it). */
 function nextTo(id: string): string | null {
   const w = store.world!, n = chapterNode(w, id)!, beside = chapterTree(w).filter((x) => x.parent === n.parent && x.theme === n.theme).map((x) => x.id);
@@ -56,7 +72,9 @@ export function chapterMenu(id: string, more: MenuItem[] = []): MenuItem[] {
   const over = i > 0 && !n.theme ? beside[i - 1] : null;
   return [
     ...(store.chapter === id ? [{ label: 'Back to the whole story', testId: 'chapter-whole', run: () => enterChapter(null) } satisfies MenuItem] : [{ label: 'Go into it', testId: 'chapter-enter', run: () => enterChapter(id) } satisfies MenuItem]),
-    { label: 'Its years on the timeline', testId: 'chapter-fit', run: () => fitChapter(id) },
+    { label: n.theme ? 'Read it' : 'Read this chapter', testId: 'chapter-read', run: () => store.openHome(id) },
+    // (On the project's home no timeline is seen.)
+    ...(store.home ? [] : [{ label: 'Its years on the timeline', testId: 'chapter-fit', run: () => fitChapter(id) } satisfies MenuItem]),
     ...more, 'divider',
     { label: 'New event in it…', testId: 'track-new-event', run: () => { store.newEventGroup = id; store.set({ dialog: 'new-event' }); } },
     ...(n.theme ? [] : [{ label: 'New chapter inside it…', testId: 'chapter-new-inside', run: () => void newChapterAsked(id) } satisfies MenuItem]),

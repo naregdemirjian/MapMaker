@@ -61,6 +61,101 @@ Follows from D2. The test drives the real interface exactly as a person would.
 
 ## Decisions taken during development
 
+### D685. The Timeline page made anew: the story fits the page, cards where there is room (23 December 2026)
+
+**Files of other areas touched:** the Timeline page is the timeline area's (`claude/timeline-story`, idle): the main line builds its overhaul (D659) there. `src/ui/shell/` (the dock), `keys`/`commands`, `Properties.tsx`.
+
+**Why.** D659. The page opened on 200 empty years, drew every event as a bar of one height with its name cut, gave a third of its width to columns, and lost whatever had no room without saying so.
+
+**What** (stages 1 to 3 of `docs/TIMELINE_PLAN.md`, part 3; `src/ui/timeline/`).
+- **The years fit the story** on arrival, and again when events come or go, until the view is moved by hand. The wheel zooms at the pointer; zooming in is a path ("All events › China and the east › 1236 to 1244"), back a step with
+  Esc or the arrow. The strip of the whole story over the years shows where one is.
+- **An event shows as much as its room allows**: a card (name, date, two lines of its text, the map at its date), a name, a mark. Key events (★) and those that change most land keep their names longest. What has no room is counted
+  ("+8", "6 more"); a count opens into a list. Nothing is left out silently.
+- **One row for each chapter**, as tall as it needs, with a line from its first event to its last; a filled mark is drawn, a hollow one still to draw. A row with nothing in view says what is next.
+- **The columns are gone**: the chapters' names are the rows' heads (show, hide, colour, order, rename there), the small map stands over them, and the page of what is chosen comes at the right only while something is chosen: the years
+  give way at their end, so nothing moves under the hand.
+- Plan's rows, the changes of the map, snapping, stretching, "move later events too", recording, the finder: all as before, on the new page. The bar under a star map is the same page, low.
+
+**Measured** (in the app, 1,916 × 1,118): 7 events: 7 cards; 116 events: some 80 names; 600 events in ten chapters: all ten on the screen, some 105 names; 1,000 events in 30 chapters (nine rows: those inside another in its row): all on the screen. With 1,000 events:
+moving along the years 26 ms (was 66), closer 25 (66), sliding 61 pictures a second (19), the date dragged 47 (46), an event chosen 36 ms (60); **letting it go 77 ms (26)**: the wider page is laid out anew.
+**The map is no longer drawn again when only the timeline's years move** (`useLiveMap` in `store.ts`), nor when the page round it is (`memo`): it was drawn three times at each click.
+
+**Found on the way and mended:** the date stood twice over the Story line; F did nothing on the Timeline (the Looks page's key); "changed today 13:16" at the top of a page was cut to one figure; the first change made on an event's page
+folded the group it was made in; on windows under 1,640 points the names' column changed its width when an event was clicked, and everything slid.
+
+**Checked.** Type check, all ordinary tests; ten scripts through every action of the page on projects of no, 7, 116, 600 and 1,000 events and on a star map, in Work and in Plan, at 1,000 × 640, 1,277 × 745, 1,916 × 1,118, 2,129 × 1,242; the kept
+steps of the long test that touch the page, brought along. **Left:** the start box and typing to add (stage 4), periods (5), the List (6).
+
+### D684. The workflow's last rules: one Export, one Import, one name for each thing (22 December 2026)
+
+**Files of other areas touched:** `FlatSend.tsx`, `FlatBringIn.tsx`, `FlatLibrary.tsx`, `FlatLinked.tsx`, `FlatBuild.tsx` (their words; the first two stand at the side of the map), `ImportBorders.tsx`,
+`PosterDialog.tsx`, `star/StarPanels.tsx` (a tool bar shown nowhere taken out; "People"), `star/Territory.tsx` (a heading).
+
+**Why.** D656, ideas 66 to 70. The File menu had five lines for files going out and coming in ("Import borders", "Bring in drawings", "Export data", "Export a poster", "Send to"), each a window with a name of its own.
+
+**What.**
+- **File › Export… and File › Import…**: one window each, the ways to do it as tabs at its top (Poster, Data, Drawing programs, Shots; Borders, Drawings and data), only those the map viewed can use. The way used last opens. All
+  stand at the right, the map left to be seen (idea 68). Each way is still a command of its own, found by Find, and the buttons elsewhere lead to the same window.
+- **One word for it**: Import and Export; "Bring in" and "Send to" are gone. (The plan said "one Bring in window"; Import is the word every program has beside Export.)
+- **People** everywhere for what was "Characters" in the lists, tools and texts and "People" in Find, Looks, the diary and the home. A kept project says so too; its data and its files' names are as they were.
+- The view is "Plain map" in the View menu too. Two texts named the wrong menu (New map is in Map, Add today's countries in Events).
+- Already so, looked at and left: maps with the chapters told on them (62), shots by chapter (64; from a saved view: D682), a row's ☰ and its right click the same menu (67).
+- The app-wide keys have one meaning in every room; the letters of the tools are those of the tools in front of one (66). Changing them would undo what the hand has learnt: left.
+
+**Left:** where a style is used (63: the Looks area's); the lists at the left on star maps (65: "later" in the plan); a window of shifting borders that nothing opens (the borders' area).
+
+**Checked.** In the app: both windows on the example and on a town, the tabs standing still from one to another, the last way remembered; every label of the five rooms read once for two names of one thing.
+All ordinary tests. The changed lines of the long tests (menu lines that became tabs) were not run.
+
+### D683. The workflow, stage 8: the project's home, and the story so far to read (22 December 2026)
+
+**Files of other areas touched:** `star/StarPanels.tsx` (the Project tab before Stars), `e2e/star-map.e2e.ts`, `e2e/desktop.e2e.ts` (a project opened by its tile opens on its home: one click more).
+
+**Why.** D656, ideas 18, 34 and 38: a project of dozens of chapters opened on a map, with nothing that said where one was, what there is and what is left.
+
+**What.** A project opened from the projects window opens on its home (the tab "Project", Alt+0): where one left off with its picture and a Continue button; the chapters as cards (cover, years, how much is drawn,
+when it was last changed; dragged into order; a click goes in); the diary; beside them the loose ends, the saved views, what was opened last, the maps. At its top the project's settings and "Read the story so
+far": the chapters and their events as text, with a small map beside each event that changed land. One chapter is read from its menu too.
+- **It is a layer over the room, not a sixth page.** The room stays beneath as it was left, its size kept and out of sight, so Continue lays nothing out anew (26 ms on the example, 91 on the large project), the tabs
+  need no new rules, and Plan, which is of the map, simply shows it.
+- **Where one was is kept** with the project's view on this computer: the room, the shot and its frame, the globe's camera, the event being recorded into (taken up again only by Continue), the way back.
+- **Whatever opens something puts the home away** (one rule, in `store.set`). A window opened there (event types, versions, Find) stays over it.
+- **None of the map's keys work there** (`cover` in `keys.ts`): Delete on the home deletes nothing unseen beneath. A command of a menu goes to the room first, and to History where Presentation cannot do it.
+- Nothing to fill in and nothing offered: all of it is read out of the project; a part with nothing in it is not there. To-dos were dropped already (D674).
+- "A project opens on: Its home / Where I left off" in Settings. A new project opens on the choice of its first map, as before.
+
+**Tried and not kept.** The home as a page beside the five (every page's panel layout, tool and key rule would have needed a sixth case); how many chapters there are beside the heading (it counted only those on top).
+
+**A fault found and mended.** What was looked at in the half second before a project was closed was not kept.
+
+**Checked.** In the app at 1,916 × 1,118, 1,277 × 745 and 1,000 × 640: the example, the large project (1,000 events), a star map, a town, Presentation and the globe beneath, Plan; a new test of the
+way back's keeping, a step in `e2e/workflows.e2e.ts`; all ordinary tests. Not checked: a solar system, a galaxy, a simulated planet beneath; the changed lines of the star map's and the desktop's long tests.
+
+### D682. The workflow, stage 7d: saved views (22 December 2026)
+
+**Files of other areas touched:** `globe-state.ts` (its camera read, and set as it opens), `map-pictures.tsx` (a picture as Map or Terrain, whatever is on now).
+
+**Why.** D656, idea 35: "Kiev falls, 6 December 1240" is a place, a date, a room and its layers. To return to it one had to set each by hand, or remember.
+
+**What.** "Saved views" in the Maps list, under the maps: "+ View" keeps what is looked at now under a name (what is chosen, the chapter or the country in the middle is offered as one). Each is a row with
+a small picture, its date and its room. A click goes there; a double-click renames it; a right click makes a shot of it, saves it anew as one looks now, or deletes it. They are also in the View menu,
+under the View button (the last five), in Find ("Saved views" is a kind), and in a star map's own View menu.
+- Kept: the map, the date, the timeline (branch), the place and closeness, how the map is seen (Map, Terrain, the globe with its own camera, Orbits...), the room, the chapter and the years its
+  timeline showed, what was chosen, the layers shown; in Presentation the shot and its frame.
+- In a window or a room of another size the whole of what was seen is in view.
+- Going there is one step of the two arrows: ← leads back to where one was.
+- **The layers are the project's own**, so putting them as they were is one step of Undo, said in a note with Undo. A layer made since is left as it is. Everything else moves the user only.
+- In Plan the map and the date go there, no more; nothing is saved from there (Plan's notes keep places of their own).
+- What has gone since is left out: a deleted chapter, event or shot; a view whose map is deleted is not listed until the map is back.
+
+**Kept in the project** as rows of `meta` (`view:<id>`), no new file format.
+
+**Not kept in a view, knowingly:** the event being recorded into (a click on a picture must not decide what the next stroke is written to; Continue on the project's home will offer it).
+
+**Checked.** In the app: every room, the globe, a star map, a city map, a solar system, a galaxy, a shot made of one, Find, Plan, Undo, windows of 1,000 × 640 and 1,916 × 1,118. New `test/views.test.ts` and a step in
+`e2e/workflows.e2e.ts`.
+
 ### D681. The workflow, stage 7c: Find, loose ends and the two arrows (22 December 2026)
 
 **Files of other areas touched:** `link-actions.ts` (an import). `components/Search.tsx` is gone: its box is `src/ui/find/`, going to a result `src/ui/go-there.ts`, the export window

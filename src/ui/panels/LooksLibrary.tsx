@@ -7,12 +7,12 @@ import { useStore, store, type MenuItem } from '../store.ts';
 import { entityMenu, featureMenu, groupMenu, openMenu } from '../components/ContextMenu.tsx';
 import { ChangePicture } from '../components/ChangePicture.tsx';
 import { FillSwatch } from '../components/CountryFill.tsx';
-import { Fold } from '../components/Icon.tsx';
+import { Fold, Icon } from '../components/Icon.tsx';
 import { SIGNS } from './look/Head.tsx';
 import { openWhole, wholeParts } from './look/LookPanel.tsx';
 import { startEffectDrag, startLookDrag } from '../effect-drag.ts';
 import { startThingsDrag } from '../library-drag.ts';
-import { groupThings, groupingItems } from '../group-things.ts';
+import { askNewGroup, groupThings, groupingItems } from '../group-things.ts';
 import { chosenLookMenu } from '../looks-stage.ts';
 import { showOnMap } from '../go-there.ts';
 import { choiceOf } from '../choose-things.ts';
@@ -64,6 +64,9 @@ function PictureOf({ t }: { t: LibraryThing }) {
   return <LookPicture kind={t.kind as LookedKind} look={pictured(w, { on: t.on, id: t.id }, drawn?.color)} thing />;
 }
 
+/** How many of these can be chosen together: strikes only where there is nothing else. */
+const canChoose = (things: LibraryThing[] | undefined): number => things?.filter((t) => t.on !== 'disaster').length || things?.length || 0;
+
 export function LooksLibrary() {
   const s = useStore(), w = s.world, box = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState(''), [view, setView] = useState({ top: 0, height: 600 });
@@ -112,7 +115,16 @@ export function LooksLibrary() {
     store.pick(t.on, t.id, e, [...new Set(order.current.flatMap((r) => (r.row === 'thing' && r.thing.on === t.on ? [r.id] : [])))]);
   };
   const several = (n: number) => `${n} chosen`;
+  /** (D7010) What a new group made by the button is made of: what is chosen and marked (a group open is not put in it). */
+  const toGroup = (): GroupThing[] => [...new Map([...(store.selection?.kind === 'group' ? [] : groupThings()), ...marks].map((t) => [keyOf(t), t])).values()];
+  /** (D7010) Everything under a heading, or found, chosen at once: strikes only where there is nothing else. */
+  const chooseAll = (things: LibraryThing[]) => {
+    const list = things.filter((t) => t.on !== 'disaster').map((t) => ({ on: t.on as 'entity' | 'feature', id: t.id })), only = things.map((t) => t.id);
+    setMarks([]);
+    if (list.length) store.set(choiceOf(list)); else if (only.length) chooseStrikes(only[0], only);
+  };
   const menuOf = (r: LibraryRow, e: MouseEvent) => {
+    if (r.row === 'head') { const n = canChoose(r.all); if (n > 1) openMenu(e, [{ label: `Choose all ${n.toLocaleString('en')}`, testId: 'menu-choose-all', run: () => chooseAll(r.all!) }], r.name); return; }
     const wd = store.world!, t: GroupThing | null = r.row === 'thing' ? { on: r.thing.on, id: r.id } : r.row === 'look' ? { on: 'look', id: r.id } : r.row === 'group' ? { on: 'group', id: r.id } : null;
     if (!t) return;
     const all = carried(t);
@@ -141,39 +153,38 @@ export function LooksLibrary() {
     else if (r.row === 'group') { if (!store.inHand?.('group', r.id)) store.set({ selection: { kind: 'group', id: r.id }, multi: null, designAll: null }); }
     else if (r.row === 'whole') { store.set({ selection: null, multi: null }); openWhole(r.id); store.openPanel('looks'); }
   };
-  const chooseFound = () => {
-    const list = found.filter((t) => t.on !== 'disaster').map((t) => ({ on: t.on as 'entity' | 'feature', id: t.id })), only = found.map((t) => t.id);
-    setMarks([]);
-    if (list.length) store.set(choiceOf(list)); else if (only.length) chooseStrikes(only[0], only);
-  };
-  const can = found.filter((t) => t.on !== 'disaster').length || found.length;
+  const can = canChoose(found);
 
   const drawn = useMemo(() => {
     const wd = store.world;
     if (!wd) return null;
     return rows.slice(from, to).map((r, i): ReactNode => {
-      const top = (from + i) * ROW, folds = (r.row === 'head' || r.row === 'look') && !!r.fold || (r.row === 'group' && r.holds), depth = 'depth' in r ? r.depth : 0, style = { top, paddingLeft: 8 + depth * 14 }, fold = r.row === 'group' ? `grp:${r.id}` : 'fold' in r ? r.fold : undefined;
+      const top = (from + i) * ROW, depth = 'depth' in r ? r.depth : 0, style = { top, paddingLeft: 8 + depth * 14 }, fold = 'fold' in r ? r.fold : undefined, folds = !!fold;
       if (r.row === 'words') return <div key={r.id} className="library-row muted" style={{ top }}>{r.name}</div>;
       const twisty = folds ? <span className="twisty" title={(r as { open: boolean }).open ? 'Fold it away' : 'Show what is in it'} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); store.toggleCollapsed(fold!); }} data-testid={`library-fold-${r.name}`}><Fold open={(r as { open: boolean }).open} /></span> : <span className="twisty blank" aria-hidden="true" />;
       const keys = { role: 'button', tabIndex: 0, onClick: (e: MouseEvent) => press(r, e), onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(r, e); } } };
-      if (r.row === 'head') return <div key={`h-${r.id}`} {...(r.fold ? keys : {})} className={`library-row head${r.fold ? ' press' : ''}${r.depth ? ' under' : ''}`} style={style} data-drop={r.drop} aria-expanded={r.fold ? r.open : undefined} data-testid={`library-head-${r.id}`}>{twisty}<span className="row-name">{r.name}</span>{r.count !== undefined && <span className="muted">{r.count.toLocaleString('en')}</span>}</div>;
+      // (D7010) What is chosen and folded away in here: said by a tint.
+      const holds = (r.row === 'group' ? r.away : r.row === 'head' && !r.open ? r.all : undefined)?.some((t) => chosen.has(t.id)) ? ' holds' : '';
+      if (r.row === 'head') return <div key={`h-${r.id}`} {...(r.fold ? keys : {})} className={`library-row head${r.fold ? ' press' : ''}${r.depth ? ' under' : ''}${holds}`} style={style} data-drop={r.drop} data-into={r.into} aria-expanded={r.fold ? r.open : undefined} onContextMenu={(e) => menuOf(r, e)} data-testid={`library-head-${r.id}`}>{twisty}<span className="row-name">{r.name}</span>
+        {canChoose(r.all) > 1 && <button className="link choose-all" title={`Choose all ${canChoose(r.all).toLocaleString('en')} at once`} onClick={(e) => { e.stopPropagation(); chooseAll(r.all!); }} onKeyDown={(e) => e.stopPropagation()} data-testid={`library-all-${r.id}`}>Choose all</button>}
+        {r.count !== undefined && <span className="muted">{r.count.toLocaleString('en')}</span>}</div>;
       if (r.row === 'whole') return <div key={r.id} {...keys} className={`library-row press${!store.selection && store.designAll === WHOLE_OPENS[r.id] ? ' on' : ''}`} style={style} title={r.name} data-testid={`library-${r.id}`}>{twisty}<span className="part-sign">{SIGNS[r.id]}</span><span className="row-name">{r.name}</span></div>;
       const on = chosen.has(r.id) ? ' on' : '', menu = (e: MouseEvent) => menuOf(r, e);
       if (r.row === 'group') {
         const g = wd.get('entity_group', r.id);
-        return <div key={r.id} {...keys} className={`library-row press group${on}`} style={style} title={r.note || r.name} data-drop={`group:${r.id}`} data-plays="" onPointerDown={(e) => startThingsDrag(carried({ on: 'group', id: r.id }), e)} onContextMenu={menu} data-testid={`library-group-${r.name}`}>{twisty}<span className="swatch" style={{ background: g?.color }} /><span className="row-name">{r.name}</span><span className="muted">{r.count.toLocaleString('en')}</span></div>;
+        return <div key={r.id} {...keys} className={`library-row press group${on || holds}`} style={style} title={r.note || r.name} data-drop={`group:${r.id}`} data-opens={folds && !r.open ? fold : undefined} data-plays="" onPointerDown={(e) => startThingsDrag(carried({ on: 'group', id: r.id }), e)} onContextMenu={menu} data-testid={`library-group-${r.name}`}>{twisty}<span className="swatch" style={{ background: g?.color }} /><span className="row-name">{r.name}</span><span className="muted">{r.count.toLocaleString('en')}</span></div>;
       }
       if (r.row === 'look') {
         const full = wornSaid(r.look, false), onto = r.look.kind === 'change' ? 'an event' : r.look.kind === 'strike' ? 'a nuclear strike' : 'what is to wear it';
-        return <div key={r.id} {...keys} className={`library-row press${on}`} style={style} data-plays="" title={`${r.name}: ${full}.${r.look.note ? ` “${r.look.note}”` : ''} Press to change it, or drag it onto ${onto} or a group`}
+        return <div key={r.id} {...keys} className={`library-row press${on}`} style={style} data-plays="" data-drop={r.into === undefined ? undefined : `group:${r.into}`} title={`${r.name}: ${full}.${r.look.note ? ` “${r.look.note}”` : ''} Press to change it, or drag it onto ${onto} or a group`}
           onPointerDown={(e) => { const all = carried({ on: 'look', id: r.id }); if (all.length > 1) startThingsDrag(all, e); else carryLook(r.id, e); }} onContextMenu={menu} data-testid={`library-look-${r.name}`}>{twisty}<span className="part-pic" aria-hidden="true"><PictureOfLook id={r.id} /></span><span className="row-name">{r.name}</span><span className="muted">{said(r.name, r.look.note) ?? wornSaid(r.look, true)}</span></div>;
       }
       const t = r.thing, { looks, byHand } = t.on === 'disaster' ? strikeWorn(wd, t.id) : wearing(wd, { on: t.on, id: t.id }), names = looks.filter((l) => l !== r.under).map((l) => lookNamed(wd, l)?.name).filter(Boolean), space = t.on === 'feature' ? wd.get('layer', wd.get('feature', t.id)?.layer_id ?? '')?.space_id : undefined, away = !!space && space !== store.spaceId;
       return (
-        <div key={`${top}-${r.id}`} {...keys} className={`library-row press thing${on}${away ? ' away' : ''}`} style={style} data-plays="" data-drop={t.on === 'disaster' ? undefined : `${t.on}:${t.id}`} title={[r.name + (names.length ? `: ${names.join(', ')}${byHand ? ', and something set by hand' : ''}` : ''), t.note, away ? `On the map ${wd.get('map_space', space!)?.name}` : ''].filter(Boolean).join('\n')}
+        <div key={`${top}-${r.id}`} {...keys} className={`library-row press thing${on}${away ? ' away' : ''}`} style={style} data-plays="" data-drop={t.on === 'disaster' ? undefined : `${t.on}:${t.id}`} data-into={r.into} title={[r.name + (names.length ? `: ${names.join(', ')}${byHand ? ', and something set by hand' : ''}` : ''), t.note, away ? `On the map ${wd.get('map_space', space!)?.name}` : ''].filter(Boolean).join('\n')}
           onDoubleClick={() => { if (t.on !== 'disaster') showOnMap(t.on, t.id); }} onPointerDown={(e) => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey) startThingsDrag(carried({ on: t.on, id: t.id }), e); }} onContextMenu={menu} data-testid={`library-thing-${r.name}`}>
           {twisty}<span className="part-pic" aria-hidden="true"><PictureOf t={t} /></span><span className="row-name">{r.name}</span>
-          {said(r.name, t.note, ...(t.also ?? [])) ? <span className="muted">{said(r.name, t.note, ...(t.also ?? []))}</span> : names.length ? <span className="muted">{names[0]}{names.length > 1 ? ` +${names.length - 1}` : ''}</span> : byHand ? <span className="by-hand" title="Something of its looks is set by hand" /> : null}
+          {said(r.name, t.note, ...(t.also ?? [])) ? <span className="muted">{said(r.name, t.note, ...(t.also ?? []))}</span> : t.on === 'disaster' && t.also?.length ? <span className="muted">{t.also[0]}</span> : names.length ? <span className="muted">{names[0]}{names.length > 1 ? ` +${names.length - 1}` : ''}</span> : byHand ? <span className="by-hand" title="Something of its looks is set by hand" /> : null}
         </div>
       );
     });
@@ -187,8 +198,9 @@ export function LooksLibrary() {
   return (
     <div className="library" data-testid="library">
       <div className="list-filter"><input type="search" value={search} placeholder="Find anything" aria-label="Find anything" onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && search) { e.stopPropagation(); setSearch(''); } }} data-testid="library-search" />
-        {can > 1 && <button className="small" onClick={chooseFound} title="Every thing found" data-testid="library-choose-all">Choose all {can.toLocaleString('en')}</button>}</div>
-      {!search.trim() && <div className="library-by"><span className="seg" role="group" aria-label="The order of the Library">{ORDERS.filter(([id]) => id !== 'groups' || grouped).map(([id, name, tip]) => <button key={id} className={`small ${by === id ? 'on' : ''}`} aria-pressed={by === id} title={tip} onClick={() => { store.set({ libraryBy: id }); if (box.current) box.current.scrollTop = 0; }} data-testid={`library-by-${id}`}>{name}</button>)}</span></div>}
+        {can > 1 && <button className="small" onClick={() => chooseAll(found)} title="Every thing found" data-testid="library-choose-all">Choose all {can.toLocaleString('en')}</button>}</div>
+      {!search.trim() && <div className="library-by"><span className="seg" role="group" aria-label="The order of the Library">{ORDERS.filter(([id]) => id !== 'groups' || grouped).map(([id, name, tip]) => <button key={id} className={`small ${by === id ? 'on' : ''}`} aria-pressed={by === id} title={tip} onClick={() => { store.set({ libraryBy: id }); if (box.current) box.current.scrollTop = 0; }} data-testid={`library-by-${id}`}>{name}</button>)}</span>
+        <button className="small library-new" title={(() => { const n = toGroup().length; return n ? `A new group from ${n === 1 ? 'what is' : `the ${n}`} chosen` : 'A new group, to drag things into'; })()} onClick={() => void askNewGroup(toGroup()).then((id) => { if (id) { setMarks([]); store.set({ libraryBy: 'groups' }); } })} data-testid="library-new-group"><Icon name="plus" size={12} /> Group</button></div>}
       <div className="library-rows" ref={box} data-testid="library-rows"><div style={{ height: rows.length * ROW }}>{drawn}</div></div>
     </div>
   );

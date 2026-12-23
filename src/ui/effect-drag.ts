@@ -9,6 +9,7 @@ import { strikeUnder, thingsUnder } from './look-press.ts';
 import { changeSubject, stageShown } from './change-stage.ts';
 import { strikeSubject, strikesChosen } from './strike-stage.ts';
 import { putInGroup } from './group-things.ts';
+import { groupAt } from './library-drag.ts';
 import { heldWithin } from '../domain/groups.ts';
 import { lookNamed } from '../domain/looks-store.ts';
 import { kindWords } from '../domain/part-looks.ts';
@@ -43,7 +44,8 @@ export const startLookDrag = (l: { id: string; name: string; kind: string }, ev:
 
 /** (D7009) A look with a name let go on a group: put in it, or given to those in it that can wear it: two words at the pointer. Only one of the two can be: at once. */
 const lookOf = (item: EffectItem): string | null => (item.folder === 'named' ? item.named.id : item.folder === 'strikes' || item.folder === 'transitions' ? (typeof item.own === 'string' ? item.own : item.own?.id) ?? null : null);
-const groupAt = (x: number, y: number): { el: Element; id: string } | null => { const el = document.elementFromPoint(x, y)?.closest('[data-drop^="group:"]'); return el ? { el, id: el.getAttribute('data-drop')!.slice(6) } : null; };
+/** (D7010: a thing's row in an open group's list is the thing: the look is given to it. A look's row or a heading there: the group.) */
+const groupOn = (x: number, y: number) => (document.elementFromPoint(x, y)?.closest('[data-drop]')?.getAttribute('data-drop')?.match(/^(entity|feature|event):/) ? null : groupAt(x, y));
 function lookOnGroup(item: EffectItem, look: string, group: string, e: PointerEvent): void {
   const w = store.world!, name = w.get('entity_group', group)?.name, put = () => putInGroup([{ on: 'look', id: look }], group, true), here = lookNamed(w, look)?.group === group;
   const h = name ? heldWithin(w, group) : null, to: Target[] = !h ? [] : item.folder === 'strikes' ? h.strikes.map((id) => ({ kind: 'disaster', id })) : item.folder === 'named' ? [...h.entities.map((id): Target => ({ kind: 'entity', id })), ...h.features.map((id): Target => ({ kind: 'feature', id }))].filter((t) => takesEffect(item, t)) : [];
@@ -105,7 +107,7 @@ export function startEffectDrag(item: EffectItem, ev: ReactPointerEvent<HTMLElem
     // (Its tab out of sight in a narrow group: held over the group's », for a look of changes the events.)
     const under = document.elementFromPoint(e.clientX, e.clientY), tab = under?.closest('.dock-tab:not(.on)')?.getAttribute('data-testid')?.slice('dock-tab-'.length) ?? (item.folder === 'transitions' && under?.closest('.dock-menu-button.more') ? 'events' : null);
     if (tab !== over) { over = tab; window.clearTimeout(opens); if (tab) opens = window.setTimeout(() => { if (ghost && over === tab) store.openPanel(tab); }, 450); }
-    const into = lookOf(item) ? groupAt(e.clientX, e.clientY) : null;
+    const into = lookOf(item) ? groupOn(e.clientX, e.clientY) : null;
     if (into) {
       mark(into.el); ghost.textContent = `${item.name} → ${store.world?.get('entity_group', into.id)?.name ?? 'no group'}`; ghost.classList.remove('none');
       if (store.effectHover) store.set({ effectHover: null });
@@ -136,7 +138,7 @@ export function startEffectDrag(item: EffectItem, ev: ReactPointerEvent<HTMLElem
     src.addEventListener('click', stop, { capture: true, once: true });
     window.setTimeout(() => src.removeEventListener('click', stop, { capture: true }), 0);
     if (!e) return;
-    const look = lookOf(item), into = look ? groupAt(e.clientX, e.clientY) : null;
+    const look = lookOf(item), into = look ? groupOn(e.clientX, e.clientY) : null;
     if (into) { lookOnGroup(item, look!, into.id, e); return; }
     const t = dropTargetAt(e.clientX, e.clientY, item);
     if (!t) return;

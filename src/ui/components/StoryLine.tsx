@@ -152,7 +152,7 @@ interface PlaceMeet { place: string; who: string[]; date: string; t0: number }
 /** (D649) The stops of characters meeting at a place (not events). */
 const PLACE = 'place:';
 export const isPlaceStop = (id: string) => id.startsWith(PLACE);
-const PLACE_FIXED = 'Where characters meet follows where they are on the map: move them there (Characters & cities) to change it.';
+const PLACE_FIXED = 'Where people meet follows where they are on the map: move them there (People and cities) to change it.';
 
 /** A line's name and colour; (D629) for one who takes part, its name at its first event and its later names along it. */
 interface LineInfo { name: string; color: string; renames?: Array<{ t: number; name: string }> }

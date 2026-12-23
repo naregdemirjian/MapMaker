@@ -21,10 +21,10 @@ export const RELATION_KINDS: RelationKindInfo[] = [
   { id: 'alliance', mutual: true, fromA: 'allied with', fromB: 'allied with', sentence: 'is allied with', hint: 'An alliance, a treaty of friendship, a union of crowns.' },
   { id: 'part', mutual: false, fromA: 'part of', fromB: 'has as a part', sentence: 'is part of', hint: 'A province, a member state, a part of a larger whole.' },
   { id: 'vassal', mutual: false, fromA: 'vassal of', fromB: 'overlord of', sentence: 'is a vassal of', hint: 'A vassal, a client state, a protectorate, a puppet.' },
-  { id: 'member', mutual: false, fromA: 'member of', fromB: 'has as a member', sentence: 'is a member of', hint: 'A character in a faction, an army, a dynasty.' },
+  { id: 'member', mutual: false, fromA: 'member of', fromB: 'has as a member', sentence: 'is a member of', hint: 'A person in a faction, an army, a dynasty.' },
   { id: 'leads', mutual: false, fromA: 'leads', fromB: 'led by', sentence: 'leads', hint: 'A ruler, a commander, the head of a faction.' },
   { id: 'successor', mutual: false, fromA: 'successor of', fromB: 'succeeded by', sentence: 'is the successor of', hint: 'Lineage when states merge, split or are renamed.' },
-  { id: 'travels', mutual: false, fromA: 'travels with', fromB: 'accompanied by', sentence: 'travels with', hint: 'A character attached to an army, a ship, a caravan.' },
+  { id: 'travels', mutual: false, fromA: 'travels with', fromB: 'accompanied by', sentence: 'travels with', hint: 'A person attached to an army, a ship, a caravan.' },
 ];
 
 export const relationKind = (id: string): RelationKindInfo | undefined => RELATION_KINDS.find((k) => k.id === id);

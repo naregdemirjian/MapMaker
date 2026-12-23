@@ -10,8 +10,8 @@ import { Api } from '../api.ts';
 import * as cmd from '../../domain/commands.ts';
 import { sortedGroups } from './EventGroups.tsx';
 import { type Instant, fromJSONValue, toJSONValue, fromStore, compare, type Precision } from '../../core-time/index.ts';
-import { inTurn, inFlow } from '../../domain/border-moves.ts';
-import { defaultShot, joinProblem, timeAt, cameraAt, RESOLUTIONS, FRAME_RATES, shotTransitions, withStillCamera, unspun, cameraMoves, resetCamera, newTextBox, textBoxOf, EXPORT_FORMATS, isVideoFormat, type ExportFormat, type ShotSettings, type Ease, type ShotTransitions, type Overlay, type TextBox, type TextEnter, type TextExit } from '../../presentation/sequence.ts';
+import { FilmWay, FilmTurns, FilmStanding } from './FilmMoves.tsx';
+import { defaultShot, joinProblem, dateAt, cameraAt, RESOLUTIONS, FRAME_RATES, shotTransitions, withStillCamera, unspun, cameraMoves, resetCamera, newTextBox, textBoxOf, EXPORT_FORMATS, isVideoFormat, type ExportFormat, type ShotSettings, type Ease, type ShotTransitions, type Overlay, type TextBox, type TextEnter, type TextExit } from '../../presentation/sequence.ts';
 import { PASS_DEFS, runExport, runJoinedExport, exportPassesOf, estimateExportBytes, formatBytes, layerPassDefs, passDefsFor, runFramePicture } from '../../presentation/export-driver.ts';
 import { svgFrame } from '../../presentation/svg-frame.ts';
 import { planVideo } from '../../presentation/video-encoder.ts';
@@ -32,6 +32,7 @@ import { branchTree, branchName } from '../../temporal-engine/branches.ts';
 import { audioPlayer, audioPeaks, drawWaveform } from '../audio-track.ts';
 import { ShotKeys } from './ShotKeys.tsx';
 import { withTransitionLook } from '../../presentation/sequence.ts';
+import { filmNow } from '../../presentation/film-moves.ts';
 import { followsProject, projectChangeLook, shotOwnLook, withProjectLook } from '../../presentation/change-look.ts';
 import { shotLooks } from '../change-stage.ts';
 import type { ShotAudio } from '../../presentation/sequence.ts';
@@ -317,6 +318,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
             <option value="linear">Even</option><option value="smooth">Ease in and out</option>
           </select></label>
           <label>Screen time (seconds)<NumberField min={0.1} max={3600} step={0.5} value={shownSecs} onCommit={(n) => { if (n !== shownSecs) setFrames(shot.fps, n); }} testId="shot-seconds" /></label>
+          <FilmStanding shot={shot} onChange={(next) => saveShot(row.id, next)} />
         </Group>
         {/* (D500, present-12) Framing is said by the status line; the rest behind the ?. (present-54) An older moving shot: only that it moves. */}
         <Group title="Camera" help={cameraMoves(shot) ? undefined : spaceMap ? 'The view stays still for the whole shot. Drag turns, Shift-drag moves, scroll zooms; double-click a star to circle it.' : 'The view stays still for the whole shot.'}>
@@ -359,7 +361,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           <label className="check"><input type="checkbox" checked={shot.graticule} onChange={(e) => update({ graticule: e.target.checked })} /> Latitude and longitude grid</label>
           <label className="check"><input type="checkbox" checked={shot.labels} onChange={(e) => update({ labels: e.target.checked })} /> Country labels</label>
           <label className="check"><input type="checkbox" checked={shot.cities !== false} onChange={(e) => update({ cities: e.target.checked })} data-testid="shot-cities" /> Cities</label>
-          <label className="check"><input type="checkbox" checked={shot.characters !== false} onChange={(e) => update({ characters: e.target.checked })} data-testid="shot-characters" /> Characters</label>
+          <label className="check"><input type="checkbox" checked={shot.characters !== false} onChange={(e) => update({ characters: e.target.checked })} data-testid="shot-characters" /> People</label>
           {shot.characters !== false && <label className="check"><input type="checkbox" checked={!!shot.trails} onChange={(e) => update({ trails: e.target.checked })} data-testid="shot-trails" /> Their routes so far (trails)</label>}
           {shot.characters !== false && shot.trails && <>
             <label>Trails from<select value={shot.trailsFrom ?? 'all'} onChange={(e) => update({ trailsFrom: e.target.value === 'shot' ? 'shot' : undefined })} data-testid="shot-trails-from">
@@ -370,25 +372,15 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           </>}
         </Group>
         <Group title="Transitions" help="Each change keeps its own animation, drawn in this style.">
-          <label>Border changes<select value={tr.mode} onChange={(e) => setTr({ mode: e.target.value as ShotTransitions['mode'] })} data-testid="transition-mode">
-            <option value="recorded">As recorded</option>
-            <option value="all">Animate every change</option>
-            <option value="instant">No animation</option>
-          </select></label>
-          <p className="muted under-box">{tr.mode === 'recorded' ? 'Animated where you set an animation.' : tr.mode === 'all' ? 'Every change of borders is animated.' : 'Changes happen at once.'}</p>
+          {/* (D9008, border moves) Which changes move, and how they are timed: FilmMoves.tsx. */}
+          <FilmWay shot={shot} onChange={(next) => saveShot(row.id, next)} />
           {tr.mode !== 'instant' && <>
             <TransitionLookControls tr={tr} onChange={(t) => update({ transitions: shotOwnLook(t) })} own={s.shotId ? shotLooks(s.shotId) : undefined} />
             {!!s.world && !!projectChangeLook(s.world) && (followsProject(ownTr)
               ? <p className="muted under-box" data-testid="transition-follows">As the whole project's border changes.</p>
               : <button className="small link" onClick={() => { const { lookOwn: _o, ...t } = shotOwnLook(withTransitionLook(ownTr, 'clean')); update({ transitions: t }); }} data-testid="transition-follow">As the whole project's</button>)}
             <label className="check"><input type="checkbox" checked={tr.restyleRecorded} onChange={(e) => setTr({ restyleRecorded: e.target.checked })} data-testid="transition-restyle" /> Also restyle changes that have their own animation</label>
-            {/* (D9002, border moves) */}
-            <label className="check" title="A change this shot animates is done when the change that follows on from it starts, and by the shot's last frame."><input type="checkbox" checked={inTurn(tr.inTurn)} onChange={(e) => setTr({ inTurn: e.target.checked })} data-testid="transition-in-turn" /> Each change arrives before the next one sets off</label>
-            {/* (D9006) */}
-            {inTurn(tr.inTurn) && <label title="When changes come faster than the eye can follow (several within a third of a second): one steady flow, at most a second and a half behind the dates and caught up by the last frame; or every change exactly on its date.">Changes too quick to see<select value={inFlow(tr.fast) ? 'flow' : 'dates'} onChange={(e) => setTr({ fast: e.target.value as 'flow' | 'dates' })} data-testid="transition-fast">
-              <option value="flow">In one steady flow, a little behind the dates</option>
-              <option value="dates">Each exactly on its date</option>
-            </select></label>}
+            <FilmTurns shot={shot} onChange={(next) => saveShot(row.id, next)} />
             {(tr.mode === 'all' || tr.restyleRecorded) && <>
               <label>Style<select value={tr.style} onChange={(e) => setTr({ style: e.target.value as ShotTransitions['style'], look: 'custom' })} data-testid="transition-style-shot">
                 <option value="border">Advancing front</option>
@@ -433,7 +425,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
             <button className="small" onClick={() => { const o = newTextBox(shot, 'A place', [liveCamera.lon, liveCamera.lat]); update({ overlays: [...shot.overlays, o] }); s.set({ pickCallout: o.id }); }} data-testid="add-callout" title="Text with a line pointing at a place; click the preview to choose it.">+ Callout</button>
           </div>
           {s.pickCallout && <p className="muted" data-testid="callout-hint">Click the preview where it should point.</p>}
-          {shot.overlays.filter((o) => o.box).map((o) => <TextBoxEditor key={o.id} o={o} shot={shot} update={update} camera={liveCamera} heading={textHeading(fillStatistics(o.text.replace(/\{date\}/g, cal.format(timeAt(shot, s.shotFrame), o.datePrecision)), stats, timeAt(shot, s.shotFrame)))} statNames={stats.map((x) => x.name)} />)}
+          {shot.overlays.filter((o) => o.box).map((o) => <TextBoxEditor key={o.id} o={o} shot={shot} update={update} camera={liveCamera} heading={textHeading(fillStatistics(o.text.replace(/\{date\}/g, cal.format(dateAt(shot, s.shotFrame), o.datePrecision)), stats, dateAt(shot, s.shotFrame)))} statNames={stats.map((x) => x.name)} />)}
         </Group>
         <Group title="Current events box" open={box.show}>
           <label className="check"><input type="checkbox" checked={box.show} onChange={(e) => setBox({ show: e.target.checked })} data-testid="events-box-show" /> Show the box</label>
@@ -602,7 +594,7 @@ export function ShotEditor({ only }: { only?: 'export' } = {}) {
           <h4>One frame, for print or a drawing program</h4>
           <div className="buttons">
             <button onClick={saveSvg} disabled={svgBusy} data-testid="export-svg" title="For print or drawing programs: borders and names stay editable; land and sea are pictures.">{svgBusy ? 'Saving…' : `Save frame ${s.shotFrame + 1} as SVG`}</button>
-            {s.world?.get('map_space', s.spaceId)?.kind === 'plane' && <button onClick={() => s.set({ dialog: 'flat-send' })} data-testid="export-flat-send" title="Photoshop, Illustrator, Inkscape, After Effects: the flat map's layers, by the same groups and names">Send to…</button>}
+            {s.world?.get('map_space', s.spaceId)?.kind === 'plane' && <button onClick={() => s.set({ dialog: 'flat-send' })} data-testid="export-flat-send" title="Photoshop, Illustrator, Inkscape, After Effects: the flat map's layers, by the same groups and names">Export for drawing programs…</button>}
           </div>
           {svgSaved && <div className="ok-box" data-testid="svg-result">Saved <span className="path">{svgSaved}</span></div>}
           <FramePicture shot={shot} name={row.name} />
@@ -672,7 +664,7 @@ function SeveralShots() {
   const units = list.reduce((n, x) => n + exportUnits(x.shot.frames, isVideoFormat(x.shot.format) ? 1 : exportPassesOf(x.shot).length, x.shot.width, x.shot.height), 0);
   const go = async (scale: number) => {
     await s.flush();
-    const projectId = s.projectId!, world = w, chosen = list.map((x) => ({ ...x, engine: s.engineFor(x.shot.branch) }));
+    const projectId = s.projectId!, world = w, chosen = list.map((x) => { const engine = s.engineFor(x.shot.branch); return { ...x, engine, shot: filmNow(w, engine, x.shot) }; });
     const open = () => { store.jumpTo('export'); };
     severalMade = { count: chosen.length, joined: join };
     startSeveralExport({
@@ -737,7 +729,7 @@ function FramePicture({ shot, name }: { shot: ShotSettings; name: string }) {
       <button onClick={() => void save()} disabled={busy} data-testid="frame-picture-save">{busy ? 'Saving…' : `Save frame ${s.shotFrame + 1} as a picture (PNG)`}</button>
       <button onClick={() => s.set({ dialog: 'poster' })} title="The view in the frame printed on a paper of your choice (the map's own colours)" data-testid="frame-poster">A poster to print…</button>
       {/* (D528, flatcity-18) A flat or city map's layers sent to a drawing or film program, from here too. */}
-      {s.world?.get('map_space', s.spaceId)?.kind === 'plane' && <button onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names" data-testid="present-flat-send">Send to…</button>}
+      {s.world?.get('map_space', s.spaceId)?.kind === 'plane' && <button onClick={() => s.set({ dialog: 'flat-send' })} title="Photoshop, Illustrator, Inkscape, After Effects: the map's layers, by the same groups and names" data-testid="present-flat-send">Export for drawing programs…</button>}
     </div>
     {saved && <div className="ok-box" data-testid="frame-picture-result" title={saved}>Saved in this project's exports folder: <b>{saved.split(/[\\/]/).pop()}</b><br />
       <button onClick={() => void Api.showFolder(s.projectId!, 'exports', saved.replace(/[\\/][^\\/]*$/, ''))}>Show in folder</button></div>}
@@ -800,7 +792,7 @@ export function useShotOnArrival(): void {
   useEffect(() => {
     if (!present || s.shotId || !s.world) return;
     const id = shotToOpen(s.world);
-    if (id) chooseShot(id);
+    if (id) store.underHome(() => chooseShot(id));
   }, [present, s.shotId, s.world?.all('sequence').length]);
 }
 
@@ -861,7 +853,7 @@ function TextBoxEditor({ o, shot, update, camera, heading, statNames }: { o: Ove
         <label>Line colour<input type="color" value={b.outline} onChange={(e) => set({}, { outline: e.target.value })} /></label>
         <label>Line width<NumberField min={0} max={60} step={0.5} value={b.outlineWidth} onCommit={(n) => set({}, { outlineWidth: n })} /></label>
       </div>}
-      <label>Shown<select value={timing.by} onChange={(e) => set({}, { timing: e.target.value === 'history' ? { by: 'history', from: toJSONValue(timeAt(shot, s.shotFrame)) as [number, number], to: null } : { by: 'shot', from: 0, to: null } })} data-testid="text-box-timing">
+      <label>Shown<select value={timing.by} onChange={(e) => set({}, { timing: e.target.value === 'history' ? { by: 'history', from: toJSONValue(dateAt(shot, s.shotFrame)) as [number, number], to: null } : { by: 'shot', from: 0, to: null } })} data-testid="text-box-timing">
         <option value="shot">At times in the shot</option><option value="history">While history is between two dates</option>
       </select></label>
       {timing.by === 'shot' ? <div className="two">
@@ -1009,7 +1001,7 @@ export function ShotTimeline() {
   const none = !s.world?.all('sequence').length;
   // (present-88) With no shots at all, say so; else that none is chosen.
   if (!shot) return <div className="timeline shot-timeline"><ShotClips /><div className="muted pad">{none ? 'No shots yet: + Shot makes one.' : 'No shot chosen: choose one above.'}</div></div>;
-  const t = timeAt(shot, s.shotFrame);
+  const t = dateAt(shot, s.shotFrame);
   // (input-30, D497) The wheel over the shot timeline steps through the chosen shot's frames (with Shift, a second at
   // a time): scrubbing a film by wheel is quick and precise. (Not over a part of it that scrolls.)
   const wheel = (e: React.WheelEvent<HTMLDivElement>) => {

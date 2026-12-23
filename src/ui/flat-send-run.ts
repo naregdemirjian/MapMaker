@@ -34,7 +34,7 @@ export function runSend(o: SendRun): boolean {
   const spaceId = o.spaceId;
   let stopped = false, writing = false;
   const handle = startJob({
-    kind: 'send', key: sp.id, name: o.link ? `${o.quiet ? 'Keeping' : 'Sending'} “${o.link.file}”${o.quiet ? ' in sync' : ' again'}` : `Sending “${name}” to ${t.name}`, share: 0, step: 'Starting', projectId,
+    kind: 'send', key: sp.id, name: o.link ? `${o.quiet ? 'Keeping' : 'Exporting'} “${o.link.file}”${o.quiet ? ' in sync' : ' again'}` : `Exporting “${name}” for ${t.name}`, share: 0, step: 'Starting', projectId,
     stop: () => { if (!writing) stopped = true; }, open: () => { store.openMap(spaceId); store.set({ dialog: o.link ? 'flat-linked' : 'flat-send' }); }, here: () => store.dialog === (o.link ? 'flat-linked' : 'flat-send') && store.spaceId === spaceId,
     ...(o.quiet ? { quietFor: 4000 } : {}),
   });
@@ -61,7 +61,7 @@ export function runSend(o: SendRun): boolean {
       o.after?.(true);
     } catch (e) {
       o.after?.(false);
-      if (stopped) handle.stopped('Send to… stopped: nothing was written.');
+      if (stopped) handle.stopped('The export was stopped: nothing was written.');
       else if (e instanceof ApiError && e.code === 'saved-elsewhere') { handle.gone(); void import('./linked.ts').then((m) => m.refreshLinks()); }
       else handle.failed(`Could not send the map: ${(e as Error).message}`, { label: 'Try again', run: () => { store.openMap(spaceId); store.set({ dialog: o.link ? 'flat-linked' : 'flat-send' }); } });
     }

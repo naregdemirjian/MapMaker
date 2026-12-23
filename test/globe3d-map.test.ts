@@ -4,8 +4,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../src/globe3d/camera.ts';
 import { R_EARTH, dot, normalize, sub } from '../src/globe3d/astro.ts';
-import { cleanSettings, DEFAULT_SETTINGS, MAP_LOOKS, mapPictureOf, lampLit, paleNames } from '../src/globe3d/settings.ts';
-import { flatToLonLat, pictureSize, holds, inBox } from '../src/ui/globe-boxes.ts';
+import { cleanChosen, cleanSettings, DEFAULT_SETTINGS, MAP_LOOKS, mapPictureOf, lampLit, openingLook, paleNames } from '../src/globe3d/settings.ts';
+import { flatToLonLat, pictureSize, holds, inBox, mapNext } from '../src/ui/globe-boxes.ts';
+import { mapContentKey, playMoment } from '../src/ui/globe-map.ts';
+import { store } from '../src/ui/store.ts';
+import * as cmd from '../src/domain/commands.ts';
+import { World } from '../src/world-model/world.ts';
+import { Engine } from '../src/temporal-engine/engine.ts';
+import { addMs, gregorian } from '../src/core-time/index.ts';
 
 const RAD = Math.PI / 180;
 
@@ -81,6 +87,60 @@ test('what a view shows of the Earth: its box, all the way round when a pole is 
   // Further away, fewer pixels a radian; looking away from the Earth, none of it.
   assert.ok(C.footprint(C.overPlace(10, 35, 40000, 0, -90, 58), W, H)!.perRad < whole.perRad);
   assert.equal(C.footprint(C.overPlace(10, 35, 9000, 0, 90, 40), W, H), null);
+});
+
+test('how a map\'s globe is shown as it opens (D1013)', () => {
+  assert.equal(openingLook({ last: 'map', own: true, bare: true }), 'photo', 'an own planet nothing is drawn on yet: as photographed');
+  assert.equal(openingLook({ last: 'map', own: true, bare: false }), 'map', 'with countries on it: your map');
+  assert.equal(openingLook({ last: 'map', own: false, bare: true }), 'map', 'the Earth: your map');
+  assert.equal(openingLook({ last: 'atlas', own: false, bare: false }), 'atlas', 'as last chosen on another map');
+  for (const bare of [true, false]) assert.equal(openingLook({ chosen: 'glass', last: 'map', own: true, bare }), 'glass', 'what was chosen on this map comes back');
+  assert.deepEqual(cleanChosen({ a: 'photo', b: 'sepia', c: 3, d: 'map' }), { a: 'photo', d: 'map' }, 'kept choices made valid');
+  for (const odd of [null, 7, 'x', ['photo']]) assert.deepEqual(cleanChosen(odd), {});
+  const many = cleanChosen(Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`m${i}`, 'photo'])));
+  assert.equal(Object.keys(many).length, 300);
+  assert.ok(many.m499 && !many.m0, 'the newest are kept');
+});
+
+test('the map on the globe follows the project (D1012): what is drawn next', () => {
+  const at = { now: 'b', world: 'b', view: '', moves: false, close: false, held: false };
+  assert.equal(mapNext(at), 'done', 'the map as it stands is on the globe');
+  assert.equal(mapNext({ ...at, moves: true }), 'wait', 'while the date moves the next one is awaited');
+  assert.equal(mapNext({ ...at, now: 'c' }), 'world', 'another date, or the map changed: drawn again');
+  assert.equal(mapNext({ ...at, now: 'c', moves: true }), 'world', 'the date played, seen from afar: the whole world, date after date');
+  assert.equal(mapNext({ ...at, now: 'c', moves: true, close: true }), 'view', 'played, seen from near: what is in view alone');
+  assert.equal(mapNext({ ...at, now: 'c', moves: true, close: true, view: 'c' }), 'wait', '... and then the next date');
+  assert.equal(mapNext({ ...at, now: 'c', close: true, view: 'c' }), 'world', 'stopped: the whole world catches up');
+  for (const moves of [false, true]) for (const close of [false, true]) {
+    assert.equal(mapNext({ ...at, now: 'c', moves, close, held: true }), 'wait', 'nothing is drawn while the globe is turned');
+  }
+});
+
+test("(D1016) while History plays the globe's map is drawn at the flat map's own moments, and for a moment after the stop", () => {
+  const w = new World(), t0 = gregorian.fromCivil({ year: 1940 }), frame = globalThis.requestAnimationFrame, clock = performance.now;
+  let wall = 1000;
+  globalThis.requestAnimationFrame = () => 0;
+  performance.now = () => wall;
+  try {
+    store.world = w;
+    store.spaceId = cmd.seedProject(w, 'Play').result.spaceId;
+    store.engine = new Engine(w);
+    const moment = (days: number, on: boolean): string | null => {
+      store.time = addMs(t0, days * 86_400_000);
+      store.historyPlay = { ...store.historyPlay, on, yearsPerSecond: 1 };
+      return playMoment() ? /\|play-([\d.]+)$/.exec(mapContentKey())![1] : null;
+    };
+    assert.equal(moment(0, false), null, 'a date stood on: as recorded');
+    assert.deepEqual([moment(0, true), moment(73.0485, true), moment(146.097, true)], ['0.000', '0.200', '0.400'], 'played at a year a second');
+    // Stopped: the date stands, the clock runs on, each picture is another one; nothing on its way, soon the date as recorded.
+    const after = [];
+    for (let i = 0; i < 6; i++, wall += 100) after.push(moment(146.097, false));
+    assert.deepEqual(after, ['0.400', '0.500', '0.600', null, null, null]);
+    assert.doesNotMatch(mapContentKey(), /play/);
+    // Played, and a date chosen by hand: that date as recorded, at once.
+    moment(200, true);
+    assert.equal(moment(3000, false), null);
+  } finally { globalThis.requestAnimationFrame = frame; performance.now = clock; }
 });
 
 test('the flat pictures: their places, their sizes within what the card takes, and what they hold', () => {

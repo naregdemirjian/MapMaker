@@ -74,7 +74,7 @@ export function BranchesBody({ onDone }: { onDone?: () => void }) {
   const own = (id: string) => w.all('event').filter((e) => e.branch_id === id && !isBaseEvent(e.id)).length;
   return (
     <>
-        <p className="muted">A branch is an alternative timeline from a date on.<Help text="Shares all before its date, live; own events after. Countries, cities and characters are shared." /></p>
+        <p className="muted">A branch is an alternative timeline from a date on.<Help text="Shares all before its date, live; own events after. Countries, cities and people are shared." /></p>
         <div className="branch-list">
           {tree.map((b) => {
             const r = b.row;

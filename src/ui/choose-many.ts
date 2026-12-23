@@ -7,6 +7,7 @@ import { lonLatToVec } from '../geo-kernel/vec.ts';
 import { lonLatToScreen, rotatePoint, screenToLonLat, type View } from '../render-engine/camera.ts';
 import { thingKind, type ThingKind } from './look-carry.ts';
 import { onTurnedLabel } from '../render-engine/label-style.ts';
+import { chosenMarks } from './look-marks.ts';
 
 type Pt = [number, number];
 /** What the thing chosen is (null: nothing with looks). */
@@ -94,18 +95,27 @@ export function boxPress(view: View, rect: [number, number, number, number]): bo
   return true;
 }
 
-/** A ring close round a place's dot, so that the name beside it is left free. `off`: that much farther from it. */
+/** A ring close round a place's dot, (D7010) open where the name beside it begins. `off`: that much farther from it. */
 export function ringPlace(ctx: CanvasRenderingContext2D, view: View, c: object, q: Pt, light = '#ffd166', off = 0): void {
   const reach = off + ('r' in c ? (c.r as number) * view.unit + 3 : Math.max(5, ((c as { dot?: number }).dot ?? 0) * view.unit + 2));
-  for (const [color, width] of [['rgba(0, 0, 0, 0.6)', 3], [light, 1.5]] as const) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(q[0], q[1], reach, 0, Math.PI * 2); ctx.stroke(); }
+  const p = c as { x?: number; y?: number; box?: [number, number, number, number] }, b = p.box && !view.rotation ? p.box.map((v, i) => v - (i % 2 ? p.y! : p.x!)) : null;
+  const ring = new Path2D(), N = 72;
+  let on = false;
+  for (let i = 0; i <= N; i++) {
+    const w = (i / N) * Math.PI * 2, x = reach * Math.cos(w), y = reach * Math.sin(w);
+    if (b && x > b[0] - 1.5 && x < b[2] + 1.5 && y > b[1] - 1.5 && y < b[3] + 1.5) { on = false; continue; }
+    if (on) ring.lineTo(q[0] + x, q[1] + y); else ring.moveTo(q[0] + x, q[1] + y);
+    on = true;
+  }
+  for (const [color, width] of [['rgba(0, 0, 0, 0.6)', 3], [light, 1.5]] as const) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(ring); }
 }
 /** Each of several places chosen ringed on the map; (D7006) one alone on the Looks page a little farther off, so that its own look is seen (not drawn alone). */
 export function ringChosen(ctx: CanvasRenderingContext2D, view: View): void {
-  const m = store.multi, r = store.renderer, sel = store.selection;
-  if (sel?.kind !== 'entity' && store.also?.kind !== 'entity') return;
-  const many = !!store.also || (m?.kind === 'entity' && m.ids.length > 1);
+  const m = store.multi, r = store.renderer, sel = store.selection, meant = chosenMarks();
+  if (meant ? !meant.on : sel?.kind !== 'entity' && store.also?.kind !== 'entity') return;
+  const many = !!meant || !!store.also || (m?.kind === 'entity' && m.ids.length > 1);
   if (!many && (store.pageNow() !== 'looks' || store.stageAlone)) return;
-  const ids = new Set(store.chosen('entity'));
+  const ids = meant?.ids ?? new Set(store.chosen('entity'));
   ctx.save();
   for (const c of [...r.lastCharacters, ...r.lastCities]) {
     if (!ids.has(c.entity)) continue;

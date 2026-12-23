@@ -83,7 +83,7 @@ export function MapChooser() {
       {sign && <span className="map-sign" title={sign.words} data-testid="map-sign"><Icon name={sign.sign} size={14} /></span>}
       {/* (shell-98) One map: its name alone, no list of one; (shell-97) '+ New map…' at the foot of the list. (D551,
           views-101) Linked maps under their wider map, as in the Maps list. */}
-      {spaces.length === 1 ? <span className="map-only" title={`${spaces[0].name}: the project's one map; File › New map… adds another`} data-testid="map-only">{spaces[0].name}</span>
+      {spaces.length === 1 ? <span className="map-only" title={`${spaces[0].name}: the project's one map; Map › New map… adds another`} data-testid="map-only">{spaces[0].name}</span>
         : <select value={s.spaceId} onChange={(e) => { if (e.target.value !== '+new') { switchSpace(e.target.value); return; } if (planning()) turn(false); s.openGallery(); }} title={`${here?.name ?? ''}: the map you are looking at`} data-testid="map-select">
           {mapTree(w).map(({ space: sp, depth }) => <option key={sp.id} value={sp.id}>{depth ? `${'\u00a0\u00a0'.repeat(depth)}└ ${sp.name}` : sp.name}</option>)}
           <option disabled>──────────</option>

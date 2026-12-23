@@ -9,7 +9,7 @@ import { MapRenderer, DEFAULT_STYLE, EXPORT_QUALITY, STAR_PASSES, frontsMindLand
 import { FLAT_PASSES } from '../render-engine/flat-draw.ts';
 import { resolveLook, isPlainLook, mapStyleOf, basemapStyleOf, finishLook, type Look } from './looks.ts';
 import { makeView, viewBounds, partBounds, metresPerPixel, lonLatToScreen, type View } from '../render-engine/camera.ts';
-import { type ShotSettings, type OverlayRect, type KeepClear, EVENTS_BOX_ID, joinProblem, timeAt, cameraAt, overlaysAt, drawOverlays, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart, cuesAt } from './sequence.ts';
+import { type ShotSettings, type OverlayRect, type KeepClear, EVENTS_BOX_ID, joinProblem, timeAt, dateAt, cameraAt, overlaysAt, drawOverlays, filmClock, shotTransitions, screenSecondsSince, isVideoFormat, trailsStart, cuesAt, dateSaid } from './sequence.ts';
 import { planVideo, VideoFileEncoder, UploadSink, type VideoPlan } from './video-encoder.ts';
 import { motionBlurOf, blurMoments, FrameAverage } from './motion-blur.ts';
 import { PHOTO_TEXTURES, RING_TEXTURE } from '../space/planet-photos.ts';
@@ -64,6 +64,7 @@ import { loadEarthCover, loadEarthMapColour, coverNow, coverAt, paintedCover, ty
 import { detailNeed, type DetailGrid } from '../terrain/detail.ts';
 import { detailNow } from '../terrain/detail-cache.ts';
 import { simMapCovers, simCloseColoursNow, simWholeCoverNow, wearColours } from '../ui/mapcolour-sim.ts';
+import { ownRock } from '../ui/mapcolour-source.ts';
 import { closeColoursNow } from '../terrain/mapcolour-tiles.ts';
 import { refreshPrepared } from '../terrain/prepared.ts';
 import { photoNeed, METRES_PER_DEGREE, type PhotoRegion } from '../terrain/photo.ts';
@@ -87,7 +88,7 @@ export const PASS_DEFS: ExportPassDef[] = [
   { name: 'features', label: 'Areas, lines and points', blend: 'Normal', passes: ['features'], overlays: false, background: false, note: 'claims, zones, routes, front lines, battles' },
   { name: 'cities', label: 'Cities', blend: 'Normal', passes: ['cities'], overlays: false, background: false, note: 'city dots and names' },
   { name: 'labels', label: 'Labels', blend: 'Normal', passes: ['labels'], overlays: false, background: false },
-  { name: 'characters', label: 'Characters', blend: 'Normal', passes: ['characters'], overlays: false, background: false, note: 'character markers and names' },
+  { name: 'characters', label: 'People', blend: 'Normal', passes: ['characters'], overlays: false, background: false, note: 'their markers and names' },
   { name: 'overlays', label: 'Texts (the date, title, text boxes and callouts)', blend: 'Normal', passes: [], overlays: true, background: false, note: 'the date, the title, text boxes and callouts' },
 ];
 
@@ -238,8 +239,10 @@ export function drawShotOverlays(ctx: CanvasRenderingContext2D, width: number, h
   const box = eventsBoxOf(shot.eventsBox);
   if (!box.show) return rects;
   const groups = box.groups ? new Set(box.groups) : null;
-  const events = currentEvents(world, box, t, (t0) => screenSecondsSince(shot, frame, t0), (id) => eventShown(world, id, groups), engine);
-  const r = drawEventsBox(ctx, width, height, width / 1920, box, t, events, cal);
+  // (D9008) By the date the film says, as its texts: while it stands on its last date, what lasts until then is still listed.
+  const says = dateSaid(shot, t), opens = shot.standing ? { t: dateAt(shot, 0), seconds: frame / shot.fps } : null;
+  const events = currentEvents(world, box, says, (t0) => screenSecondsSince(shot, frame, t0), (id) => eventShown(world, id, groups), engine, opens);
+  const r = drawEventsBox(ctx, width, height, width / 1920, box, says, events, cal);
   if (r) rects.push({ id: EVENTS_BOX_ID, ...r });
   return rects;
 }
@@ -256,10 +259,11 @@ export function lookStyles(shot: ShotSettings): { look: Look; style: MapStyle; b
 
 /** The shot's transition settings for one frame, as the renderer takes them. */
 export function transitionOptions(shot: ShotSettings, frame: number) {
+  const clock = filmClock(shot);
   return {
-    ...shotTransitions(shot), secondsSince: (t0: Parameters<typeof screenSecondsSince>[2]) => screenSecondsSince(shot, frame, t0), secondsToEnd: Math.max(0, (shot.frames - 1 - frame) / shot.fps), clockKey: `${shot.fps}|${shot.frames}|${JSON.stringify(shot.time)}`,
+    ...shotTransitions(shot), secondsSince: clock.since(frame), secondsToEnd: Math.max(0, (shot.frames - 1 - frame) / shot.fps), clockKey: clock.key,
     // (D9006, border moves) The same clock a little earlier: a fast film's steady flow is drawn by it.
-    earlier: (seconds: number) => { const f = Math.max(0, frame - seconds * shot.fps); return { t: timeAt(shot, f), secondsSince: (t0: Parameters<typeof screenSecondsSince>[2]) => screenSecondsSince(shot, f, t0), secondsToEnd: Math.max(0, (shot.frames - 1 - f) / shot.fps) }; },
+    earlier: (seconds: number) => { const f = Math.max(0, frame - seconds * shot.fps); return { t: timeAt(shot, f), secondsSince: clock.since(f), secondsToEnd: Math.max(0, (shot.frames - 1 - f) / shot.fps) }; },
   };
 }
 
@@ -310,7 +314,8 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
   if (sim) {
     const r = await simTerrain(sim);
     // (Its biomes at each of its pictures, when the look colours the land by them: D167.)
-    const covers = shownLook && PALETTES[look.palette].cover ? await (PALETTES[look.palette].own ? simMapCovers : simCovers)(sim, r.set.ages) : null;
+    const own = shownLook && PALETTES[look.palette].own && !ownRock(sim); // (Map Studio, D4015: an airless or molten world keeps its own rock's colours)
+    const covers = shownLook && PALETTES[look.palette].cover ? await (own ? simMapCovers : simCovers)(sim, r.set.ages) : null;
     // (And, for the second calculation, the water running off its land at each of them, for its rivers: D271.)
     const runoffs = sim.engine === 2 && shown(space, 'export', 'rivers') ? await Promise.all(r.set.ages.map((_, i) => simRunoff(sim, { frame: simCoverFrame(i, r.set.ages.length) }))) : null;
     // (Its relief at about 5 km, where made: D277, the finest made, D285; with its ground's colours where the look
@@ -320,7 +325,7 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
     // (D338: and its lakes as shapes, where the map shows lakes.)
     if (relief && shown(space, 'export', 'lakes') && !relief.lakeShapes) await makeLakes(sim, relief).catch(() => null);
     // (Map Studio, D4009: with the satellite colours, today's land in detail coloured from its own heights.)
-    const mapCover = relief?.base && best && covers && look && PALETTES[look.palette].own ? await simWholeCoverNow(sim, relief.base, `sim:${r.key}:paleo:0.0000:relief:${reliefKey(sim, best.quality)}${relief.lakes ? ':lakes' : ''}`).catch(() => null) : null;
+    const mapCover = relief?.base && best && covers && own ? await simWholeCoverNow(sim, relief.base, `sim:${r.key}:paleo:0.0000:relief:${reliefKey(sim, best.quality)}${relief.lakes ? ':lakes' : ''}`).catch(() => null) : null;
     return { grid: r.set.grids[0], key: `sim:${r.key}:${paleoGridAt(r.set, 0).key}`, paleo: r.set, sim: r.key, covers, ...(runoffs ? { runoffs } : {}), ...(best ? { relief: best.relief, reliefKey: reliefKey(sim, best.quality), simDef: sim } : {}), ...(mapCover ? { mapCover } : {}) };
   }
   // (Conditions spreading over the terrain need its heights too, D103.)
@@ -423,10 +428,11 @@ export async function detailForFrame(world: World, shot: ShotSettings, frame: nu
     // (D288) Closer in than the relief's cells: the frame's own close-up (made where it is not kept, then kept).
     const level = closeLevelFor(ground.relief, mpp), region = level !== null ? viewBounds(view, 0.1) : null;
     // (Map Studio, D4005: with the satellite colours the close-ups carry no colours of their own.)
-    const coarse = PALETTES[look.palette].own ? null : coverPicture(ground.covers?.covers[0]);
+    const own = PALETTES[look.palette].own && !(ground.simDef && ownRock(ground.simDef));
+    const coarse = own ? null : coverPicture(ground.covers?.covers[0]);
     const heights = level !== null && region && ground.simDef ? await closeUpNow(ground.simDef, ground.relief, shows, region, level, coarse, shown(space, 'export', 'grain')) : reliefDetailNow(ground.relief, ground.reliefKey ?? '', shows, around, 2048, coarse, shown(space, 'export', 'grain'));
     // (Map Studio, D4009) With the satellite colours, their land coloured from their own heights and the planet's climate.
-    wearColours(heights, look.colours && PALETTES[look.palette].own && ground.simDef && shown(space, 'export', 'terrain') ? await simCloseColoursNow(ground.simDef, heights) : null);
+    wearColours(heights, look.colours && own && ground.simDef && shown(space, 'export', 'terrain') ? await simCloseColoursNow(ground.simDef, heights) : null);
     return { heights, photo: null };
   }
   if (!ground || !look || terrainSourceOf(space) !== 'earth') return null;
@@ -549,7 +555,7 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   const ls = lookStyles(shot);
   // (Names keep clear of the frame's texts, in every pass: the texts lie over all of them, D178.)
   const keepOut = labels || cities ? overlayKeepOut(world, shot, frame, t, width, height, view, engine) : undefined;
-  return { view, t, ls, options: { passes, transparent, layerIds: def.layerId ? [def.layerId] : visibleLayers(world, shot), basemap, transitions: transitionOptions(shot, frame), mediaSeconds: frame / shot.fps, mediaChannel: 'export', trails: !!shot.trails, trailsSince: trailsStart(shot), layout: { labels, cities }, show: { lakes: on('lakes'), coastline: on('coastline'), rivers: on('rivers'), minLakeKm2: minLakeKm2(space) }, terrain, style: ls?.style, basemapStyle: ls?.basemap, keepOut } };
+  return { view, t, ls, options: { passes, transparent, layerIds: def.layerId ? [def.layerId] : visibleLayers(world, shot), ...(def.layerId ? { clockLayers: visibleLayers(world, shot) } : {}), basemap, transitions: transitionOptions(shot, frame), mediaSeconds: frame / shot.fps, mediaChannel: 'export', trails: !!shot.trails, trailsSince: trailsStart(shot), layout: { labels, cities }, show: { lakes: on('lakes'), coastline: on('coastline'), rivers: on('rivers'), minLakeKm2: minLakeKm2(space) }, terrain, style: ls?.style, basemapStyle: ls?.basemap, keepOut } };
 }
 
 let measuring: CanvasRenderingContext2D | null = null;
@@ -783,7 +789,7 @@ export async function runExport(o: {
     format: plan ? plan.format : tiff ? 'tiff' : 'png',
     ...(plan ? { video: { codec: plan.config.codec, bitrate: plan.bitrate, quality: plan.quality } } : {}),
     passes: defs.map((d) => ({ name: d.name, label: d.label, blend: d.blend, note: d.note })), transparent: plan ? false : o.shot.transparent,
-    historicalRange: [timeAt(o.shot, f0), timeAt(o.shot, f1)].map((t) => calendarOfSpace(o.world.get('map_space', o.shot.spaceId)).format(t, 'minute')),
+    historicalRange: [dateAt(o.shot, f0), dateAt(o.shot, f1)].map((t) => calendarOfSpace(o.world.get('map_space', o.shot.spaceId)).format(t, 'minute')),
     // (The audio reference track, D151: the second of it heard at the first frame written.)
     ...(o.shot.audio ? { audio: { file: o.shot.audio.asset, name: o.shot.audio.name, offset: o.shot.audio.offset + f0 / o.shot.fps } } : {}),
   });
@@ -937,7 +943,7 @@ export async function runJoinedExport(o: {
     format: plan ? plan.format : tiff ? 'tiff' : 'png',
     ...(plan ? { video: { codec: plan.config.codec, bitrate: plan.bitrate, quality: plan.quality } } : {}),
     passes: [{ name: 'all', label: parts[0].all.label, blend: parts[0].all.blend, note: parts[0].all.note }], transparent: plan ? false : first.transparent,
-    historicalRange: [cal.format(timeAt(first, 0), 'minute'), calendarOfSpace(o.world.get('map_space', last.spaceId)).format(timeAt(last, last.frames - 1), 'minute')],
+    historicalRange: [cal.format(dateAt(first, 0), 'minute'), calendarOfSpace(o.world.get('map_space', last.spaceId)).format(dateAt(last, last.frames - 1), 'minute')],
   });
   o.onStarted?.(job);
   const w = plan ? plan.width : width, h = plan ? plan.height : height;
@@ -1063,7 +1069,7 @@ export async function runFramePicture(o: {
   const videoFills = await preloadShot(o.world, shot, o.frame);
   const credits = await creditsFor(o.world, shot, terrain, basemap);
   const t = timeAt(shot, o.frame);
-  const job = await Api.startStill(o.projectId, { name: o.shotName, width, height, dpi: 72, at: calendarOfSpace(space).format(t, 'minute'), credits });
+  const job = await Api.startStill(o.projectId, { name: o.shotName, width, height, dpi: 72, at: calendarOfSpace(space).format(dateSaid(shot, t), 'minute'), credits });
   const renderer = new MapRenderer();
   renderer.quality = { ...EXPORT_QUALITY };
   renderer.caching = 'always';

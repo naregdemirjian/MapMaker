@@ -81,7 +81,7 @@ export function touchedBy(diffs: readonly RowDiff[], get: Get): StepWork {
       // (Settings of the project by name.)
       case 'meta': {
         const [k, kind, of] = String(r.key).split(':');
-        if (k === 'status' && of) touch(kind as WorkKind, of, '.'); else if (LOOKS.test(k)) works.add('l');
+        if ((k === 'status' || k === 'key') && of) touch(kind as WorkKind, of, '.'); else if (k === 'view') works.add('m'); else if (LOOKS.test(k)) works.add('l');
         break;
       }
       // (What a map is drawn of: its land, its stars, its streets.)
@@ -94,7 +94,7 @@ export function touchedBy(diffs: readonly RowDiff[], get: Get): StepWork {
 const LETTER: Record<WorkKind, string> = { event: 'e', entity: 'n', chapter: 'c', feature: 'f', shot: 's', map: 'm' };
 const KIND = Object.fromEntries(Object.entries(LETTER).map(([k, l]) => [l, k])) as Record<string, WorkKind>;
 /** The rule these were worked out by: another number, and they are worked out again. */
-export const WORK_RULE = '1';
+export const WORK_RULE = '2';
 export const packWork = (s: StepWork): string => [WORK_RULE + s.works, ...s.touches.map((t) => t.how + LETTER[t.kind] + t.id)].join(';');
 export function unpackWork(text: string): StepWork {
   const [head, ...rest] = text.split(';');

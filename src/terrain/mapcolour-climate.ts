@@ -5,7 +5,7 @@
 // height: what grows there (the same kinds of land as from afar: mapcolour.ts, landFromClimate), the tree line (where
 // the growing season is too cold for trees) and the snow line (above which a year's snow no longer melts).
 // Warmth falls with height at the planet's own rate. Only its heights and its climate: no grain, no made-up pattern.
-import { groundColour, landFromClimate, noLand, openColour, woodsColour, woodsShare, COLD_GROUND, SAND } from './mapcolour.ts';
+import { groundColour, landFromClimate, moistureOf, noLand, openColour, woodsColour, woodsShare, wetAir, GREY_GROUND, WARM_GROUND, WHOLE_SNOW } from './mapcolour.ts';
 import type { ClimateCells, LandPatch } from './mapcolour-close.ts';
 
 /** A planet's climate for the satellite colours: pictures in longitude and latitude, row by row from the north-west. */
@@ -40,13 +40,29 @@ export const TREE_WARMTH = 6.5;
  * a desert of the same warmth, and where no season is cold the line lies near the year's freezing level. On the
  * Earth's glaciers the same rule gives Ohmura's line (P = 645 + 296 T + 9 T² of 70 glaciers; test). Between
  * SNOW_FLOOR (snow at any height) and SNOW_NONE (none at any).
+ * (D4015) Three things more, where the land is not a glacier's wet mountains. In a dry land's air snow also goes
+ * straight into the air, without melting: DRY_LOSS mm a day for each hectopascal of water the air could hold at the
+ * snow, by how dry the land below is (from a moisture of DRY_FROM down). High mountains catch more than the land they
+ * stand in, which is all the climate's wide cells know: at least HEIGHTS_CATCH mm a year from 3,500 m up, at most
+ * CATCH_MOST times the land's own (as between the Karakoram's valleys and its heights). And that loss, and the melting
+ * of days above freezing in a month below it, are the sun's work, weak near the poles: there only months above
+ * freezing melt, so land whose warmest month stays below it keeps its snow (the planet's own rule: life/biomes.ts; how
+ * much of the ground it covers where little falls: snowCover).
+ * The amounts are set on the lines of the Earth's dry mountains (test): inner Tibet 6,140 m (5,900 there), Quelccaya
+ * 5,550 (5,300), the Khumbu 5,820 (5,600), the Alps 2,900 (2,950).
  */
 export function snowLineOf(warmth: ArrayLike<number>, fall: ArrayLike<number>, lapse: number): number {
+  let year = 0, mean = 0;
+  for (let m = 0; m < 12; m++) { year += Math.max(0, fall[m]); mean += warmth[m] / 12; }
+  const sun = sunAt(mean), loss = sun * MONTH_DAYS * DRY_LOSS * Math.max(0, 1 - moistureOf(year, mean) / DRY_FROM);
   const balance = (h: number): number => {
+    // (D4015) High mountains catch more than the land they stand in.
+    const caught = year > 0 ? Math.max(1, Math.min(CATCH_MOST, (HEIGHTS_CATCH * ss(h, 1000, 3500)) / year)) : 0;
     let sum = 0;
     for (let m = 0; m < 12; m++) {
       const x = Math.min(DEGREE_N - 1.001, Math.max(0, (warmth[m] - (lapse * h) / 1000 - DEGREE_0) * DEGREE_PER)), i = Math.floor(x), f = x - i;
-      sum += Math.max(0, fall[m]) * (SNOWING[i] + (SNOWING[i + 1] - SNOWING[i]) * f) - MELT * MONTH_DAYS * (MELTING[i] + (MELTING[i + 1] - MELTING[i]) * f);
+      sum += caught * Math.max(0, fall[m]) * (SNOWING[i] + (SNOWING[i + 1] - SNOWING[i]) * f) - MELT * MONTH_DAYS * (sun * (MELTING[i] + (MELTING[i + 1] - MELTING[i]) * f) + (1 - sun) * Math.max(0, DEGREE_0 + x / DEGREE_PER))
+        - loss * (VAPOUR[i] + (VAPOUR[i + 1] - VAPOUR[i]) * f);
     }
     return sum;
   };
@@ -57,10 +73,25 @@ export function snowLineOf(warmth: ArrayLike<number>, fall: ArrayLike<number>, l
   return (lo + hi) / 2;
 }
 export const SNOW_FLOOR = -3000, SNOW_NONE = 12000;
-const MELT = 3.5, DAY_SPREAD = 4, SNOW_BELOW = 1, MONTH_DAYS = 30.4;
+/** (D4015) How strong the sun is on a place's snow (0 near the poles to 1), by its year's mean warmth at sea level (°C). */
+const sunAt = (mean: number): number => ss(mean, -15, 5);
+/**
+ * (D4015) How much higher (m) the snow line lies on smooth high ground than on the ranges that catch HEIGHTS_CATCH: by
+ * the land's yearly rain (mm) and its mean warmth at sea level (°C). The rule above worked out without the catch, for
+ * climates from 8 to 34 °C, is 1,900 m higher at 60 mm, 510 at 150, 155 at 230 and no higher from 300 up (within 50 m);
+ * half of that, since the Earth's smooth high ground catches some too (Tibet's domes carry ice above 6,000 m); near the
+ * poles, where little melts, nothing.
+ */
+export function smoothLift(rain: number, mean: number): number {
+  if (rain >= HEIGHTS_CATCH) return 0;
+  const x = Math.log(HEIGHTS_CATCH / Math.max(25, rain));
+  return sunAt(mean) * (220 * x + 230 * x * x);
+}
+const MELT = 3.5, DAY_SPREAD = 4, SNOW_BELOW = 1, MONTH_DAYS = 30.4, DRY_LOSS = 0.2, DRY_FROM = 0.6, HEIGHTS_CATCH = 300, CATCH_MOST = 12;
 // (By a month's mean temperature, from DEGREE_0 in steps of a tenth of a degree: the share of its fall that is snow, and
-// its days' mean warmth above freezing: the positive part of a normal spread, σ·φ(T/σ) + T·Φ(T/σ).)
-const DEGREE_0 = -45, DEGREE_PER = 10, DEGREE_N = 901, SNOWING = new Float32Array(DEGREE_N), MELTING = new Float32Array(DEGREE_N);
+// its days' mean warmth above freezing: the positive part of a normal spread, σ·φ(T/σ) + T·Φ(T/σ); and (D4015) the water
+// the air can hold at the snow, hectopascals: over ice, the snow no warmer than 0 °C.)
+const DEGREE_0 = -45, DEGREE_PER = 10, DEGREE_N = 901, SNOWING = new Float32Array(DEGREE_N), MELTING = new Float32Array(DEGREE_N), VAPOUR = new Float32Array(DEGREE_N);
 {
   // (The normal's share below x: Abramowitz and Stegun 26.2.17, to 1e-7.)
   const below = (x: number): number => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp((-x * x) / 2), q = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - q : q; };
@@ -68,6 +99,7 @@ const DEGREE_0 = -45, DEGREE_PER = 10, DEGREE_N = 901, SNOWING = new Float32Arra
     const t = DEGREE_0 + i / DEGREE_PER, x = t / DAY_SPREAD;
     SNOWING[i] = below((SNOW_BELOW - t) / DAY_SPREAD);
     MELTING[i] = DAY_SPREAD * 0.3989423 * Math.exp((-x * x) / 2) + t * below(x);
+    VAPOUR[i] = 6.11 * Math.exp((22.46 * Math.min(0, t)) / (272.62 + Math.min(0, t)));
   }
 }
 
@@ -75,7 +107,7 @@ const ss = (x: number, lo: number, hi: number): number => { const t = Math.min(1
 
 /** The numbers the rule keeps of each cell of a planet's climate (ClimateCells.data). */
 export const CLIMATE_N = 10;
-const cellsOf = new WeakMap<ClimatePicture, Float32Array>();
+const cellsOf = new WeakMap<ClimatePicture, Float32Array>(), wetOf = new WeakMap<ClimatePicture, number>();
 /**
  * A climate's picture as the rule's cells, ten numbers each: the bare ground as drawn where it is warm and where it
  * is cold (red, green, blue, 0 to 1, each), the year's mean temperature at sea level (°C), the year's rain (mm), the
@@ -87,14 +119,15 @@ export function climateCells(pic: ClimatePicture): Float32Array {
   const n = pic.width * pic.height, out = new Float32Array(CLIMATE_N * n), g: [number, number, number] = [0, 0, 0], perM = 1000 / pic.lapse;
   for (let k = 0; k < n; k++) {
     const o = CLIMATE_N * k, r = pic.rock ? pic.rock[3 * k] : 1, gr = pic.rock ? pic.rock[3 * k + 1] : 1, b = pic.rock ? pic.rock[3 * k + 2] : 1;
-    groundColour(Math.min(1, SAND[0] * r), Math.min(1, SAND[1] * gr), Math.min(1, SAND[2] * b), 0, g);
+    groundColour(Math.min(1, WARM_GROUND[0] * r), Math.min(1, WARM_GROUND[1] * gr), Math.min(1, WARM_GROUND[2] * b), 0, g);
     out[o] = g[0]; out[o + 1] = g[1]; out[o + 2] = g[2];
-    groundColour(Math.min(1, COLD_GROUND[0] * r), Math.min(1, COLD_GROUND[1] * gr), Math.min(1, COLD_GROUND[2] * b), 1, g);
+    groundColour(Math.min(1, GREY_GROUND[0] * r), Math.min(1, GREY_GROUND[1] * gr), Math.min(1, GREY_GROUND[2] * b), 1, g);
     out[o + 3] = g[0]; out[o + 4] = g[1]; out[o + 5] = g[2];
-    out[o + 6] = pic.mean[k]; out[o + 7] = Math.max(0, pic.rain[k]);
+    // (Under lasting ice the snow line lies at the ground, and all of it is white however little falls there, D4015.)
+    const lasting = ss(pic.ice[k], 0.3, 0.7);
+    out[o + 6] = pic.mean[k]; out[o + 7] = Math.max(0, pic.rain[k], WHOLE_SNOW * lasting);
     out[o + 8] = (pic.grow[k] - TREE_WARMTH) * perM;
-    // (Under lasting ice the snow line lies at the ground.)
-    out[o + 9] = pic.snow[k] + (SNOW_FLOOR - pic.snow[k]) * ss(pic.ice[k], 0.3, 0.7);
+    out[o + 9] = pic.snow[k] + (SNOW_FLOOR - pic.snow[k]) * lasting;
   }
   cellsOf.set(pic, out);
   return out;
@@ -114,7 +147,9 @@ export function climatePatch(pic: ClimatePicture, r: { west: number; south: numb
     data.set(cells.subarray(from, from + CLIMATE_N), CLIMATE_N * (y * w + x));
   }
   const none = () => new Uint8Array(0);
-  const climate: ClimateCells = { data, lapse: pic.lapse / 1000, metresPerDegree: (Math.PI * pic.radiusKm * 1000) / 180, plants: pic.plants, frozen: pic.frozen };
+  let wet = wetOf.get(pic);
+  if (wet === undefined) wetOf.set(pic, (wet = wetAir(pic.rain, W, H)));
+  const climate: ClimateCells = { data, wet, lapse: pic.lapse / 1000, metresPerDegree: (Math.PI * pic.radiusKm * 1000) / 180, plants: pic.plants, frozen: pic.frozen };
   return { west: x0 * d - 180, north: 90 - y0 * d, d, width: w, height: h, open: none(), woods: none(), share: none(), ice: none(), plants: none(), snowLine: none(), climate };
 }
 
@@ -130,7 +165,7 @@ export function landTable(): LandTable {
   if (table) return table;
   const warmth0 = -30, perDegree = 2, nw = 131, nm = 65, data = new Float32Array(TABLE_N * nw * nm), l = noLand(), open = [0, 0, 0], low = [0, 0, 0], woods = [0, 0, 0];
   for (let m = 0; m < nm; m++) for (let w = 0; w < nw; w++) {
-    landFromClimate(warmth0 + w / perDegree, m / (nm - 1), l);
+    landFromClimate(warmth0 + w / perDegree, m / (nm - 1), l, true);
     openColour(l, open, 0, low); woodsColour(l, woods);
     data.set([low[0], low[1], low[2], woods[0], woods[1], woods[2], woodsShare(l), l.plants], TABLE_N * (m * nw + w));
   }

@@ -15,6 +15,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { Api } from '../api.ts';
 import { DialogFrame } from '../shell/DialogFrame.tsx';
+import { InOutTabs } from './InOut.tsx';
+import { wayTitle } from '../in-out.ts';
 import { shownMapView } from './MapView.tsx';
 import { sizeText } from './PrepareHeights.tsx';
 import { PAPERS, PRINT_DPI, PIXEL_SIZES, clampDpi, dpiForAcross, mostDpi, LEAST_DPI, sheetMm, posterPlan, drawPosterPreview, makePoster, requestPixels, fullPixels, widthFor, clampWidth, type PosterFormat, type PosterPlan, type PosterRequest } from '../../presentation/poster.ts';
@@ -242,7 +244,8 @@ export function PosterDialog() {
   return (
     // (dialogs-20, D552) At the side, the map left clear: it can be moved and zoomed with the window open, and the
     // sheet's picture follows it.
-    <DialogFrame title="Export a poster" testId="poster-dialog" onClose={close} wide side className="poster-dialog">
+    <DialogFrame title={wayTitle('export', 'Export a poster')} label="Export a poster" testId="poster-dialog" onClose={close} wide side className="poster-dialog">
+      <InOutTabs kind="export" on="export-poster" />
       {galaxy ? <p className="muted">The galaxy as seen now: the picture alone, without the map's marks.<Help text="Another sheet shape shows more around the view; drawn in pieces that meet without a seam, so any size works." /></p>
         : <p className="muted">The map as shown now, at this date: the picture alone.<Help text="Another sheet shape shows more around the view; drawn in pieces, so any size works." /></p>}
       <div className="poster-body" style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>

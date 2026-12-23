@@ -5,12 +5,45 @@
 // calculation left: nothing of the planet is changed or kept.
 import { readerOf, readAt, read, WIDE, type GroundSource } from '../planet/detail/ground.ts';
 import { growingWarmth, snowLineOf, type ClimatePicture } from '../terrain/mapcolour-climate.ts';
+import { derive, waterState, withAirAsItIs, WATER_TRIPLE_BAR } from '../planet/model/physics.ts';
+import { SCORCHED_FROM } from '../planet/life/biomes.ts';
+import type { PlanetDefinition } from '../planet/model/definition.ts';
+import type { TerrainPalette } from '../terrain/look.ts';
+
+const rocks = new WeakMap<PlanetDefinition, boolean>();
+/**
+ * (D4015) Whether a planet is bare rock no climate has coloured: too little air for liquid water (D261), or so hot that
+ * its rock is baked dry (D259). Nothing on the Earth looks like it, so with the satellite colours too it keeps its own
+ * rock's: the dark plains of an airless world, a lava world's molten face (as a quick planet without life keeps its own).
+ */
+export function ownRock(def: PlanetDefinition): boolean {
+  const have = rocks.get(def);
+  if (have !== undefined) return have;
+  const d = withAirAsItIs(def), rock = d.atmosphere.pressureBar < WATER_TRIPLE_BAR || derive(d).surfaceK - 273.15 >= SCORCHED_FROM;
+  rocks.set(def, rock);
+  return rock;
+}
+
+const tints = new WeakMap<PlanetDefinition, TerrainPalette | null>();
+/**
+ * (D4018) The palette a simulated planet's land is tinted by while its colours are worked out (some seconds after its
+ * map is opened), where nothing on it is green: rock baked dry, a world frozen over, dead ground with seas or without.
+ * Null: the chosen look's own tints, an Earth-like world's.
+ */
+export function tintsMeanwhile(def: PlanetDefinition): TerrainPalette | null {
+  const have = tints.get(def);
+  if (have !== undefined) return have;
+  const d = withAirAsItIs(def), warmth = derive(d).surfaceK - 273.15, fate = waterState(d, d.water.oceanFraction).fate, seas = fate === 'liquid' || fate === 'frozen';
+  const p = warmth >= SCORCHED_FROM ? 'volcanic' : seas && warmth < -25 ? 'ice' : def.life.vegetation !== 'none' ? null : seas ? 'desert' : 'moon';
+  tints.set(def, p);
+  return p;
+}
 
 /** What the picture reads of a planet's ground source. */
 export type ClimateSource = Pick<GroundSource, 'meshLevel' | 'radiusKm' | 'height' | 'iceM' | 'caps' | 'temp' | 'precip' | 'lapse' | 'bare' | 'bareMean'> & { world: { thin: boolean; life: { vegetation: string } } };
 
-/** How much of the rock's own tone the bare ground takes (1: all of its difference from the mean bare ground). */
-const ROCK_TONE = 0.7;
+/** How much of the rock's own tone the bare ground takes (1: all of its difference from the mean bare ground, as measured on the Earth: D280; D4015, 0.7 before). */
+const ROCK_TONE = 1;
 
 /**
  * A planet's climate as the satellite colours' picture (`width` × `height`, longitude and latitude): read widely

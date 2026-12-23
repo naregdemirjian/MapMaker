@@ -12,10 +12,12 @@ import { flatten, anchorIndices, type Anchor } from './bezier-path.ts';
 import { ROWS_OF, type RowsOf } from '../domain/land-rows.ts';
 import { World } from '../world-model/world.ts';
 import { keptAcrossMaps, opened } from './kept-choice.ts';
-import { Trail, type Step } from './trail.ts';
+import { Trail, type Home, type Step } from './trail.ts';
+import type { LeftOff } from './home/left.ts';
 import { appendAll } from './append-all.ts';
 import { Engine, parseJSON, type ClaimSlot } from '../temporal-engine/engine.ts';
 import { defaultShot, shotTransitions, type ShotSettings, type Ease } from '../presentation/sequence.ts';
+import { movingFilm, broughtUpToDate, secondsFor, eventsOver, filmNow } from '../presentation/film-moves.ts';
 import { takeLockedSkipped, lockedSkippedIds, setLocked, updateSequence, createSequence, addDrawingShape, drawingsOfOwner, removeDrawing, type CommandResult } from '../domain/commands.ts';
 import { NEW_DRAWING, NEW_TEXT, type DrawShape, type DrawStroke, type ShapeKind, type LL as DrawLL } from '../domain/drawings.ts';
 import { shotLooksAt, restyleOf, restyleDiffs, looksAfter, tracksOf, type Restyle, type LookTrack } from '../presentation/shot-looks.ts';
@@ -31,7 +33,8 @@ import { loadPaleo, paleoGridAt, ageOf, type PaleoSet } from '../terrain/paleo.t
 import { planetKey, type PlanetParams } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
 import { simMapCover, simWholeCover } from './mapcolour-sim.ts';
-import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
+import { ownRock } from './mapcolour-source.ts';
+import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, coverMade, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
 import type { EffectItem } from '../render-engine/effects-catalogue.ts';
@@ -80,9 +83,10 @@ import type { StrokeSettings } from '../render-engine/stroke.ts';
 
 import { type Page, type Studio, type Docks, type DockKey, PAGES, presents, studioOf, defaultDock, homeDock, listHome, panelOn, panelFits, panelInfo, closableOn, loadDocks, saveDocks, loadPage, savePage, TIME_STRIP, TIME_TALL, timeHeight } from './shell/studios.ts';
 import { toggled } from './choose-things.ts';
-import { openPanel, removePanel, holderOf, foldNode, unfoldFor, activate, heightOf, withHeight, VIEWER, type DockLayout, type PanelId } from './shell/dock.ts';
+import { openPanel, removePanel, holderOf, foldNode, unfoldFor, activate, heightOf, withHeight, holderById, VIEWER, type DockLayout, type PanelId } from './shell/dock.ts';
 import { toolOnPage, SPACE_TOOLS } from './tools.ts';
-import type { TLTrack } from './timeline-layout.ts';
+import { forgetWidths } from './label-width.ts';
+import { yearsToFit } from './timeline/rows.ts';
 import type { StorySettings } from '../domain/story.ts';
 import { draftsUse, writeDraft, dropDraft, keptKind, carryKept } from './drafts.ts';
 import { startJob, jobFor, jobsOf, secondsLeft, sayJobsThrough, leaveProjectOk, dropNotesOf, type JobHandle } from './jobs.ts';
@@ -380,7 +384,7 @@ export class AppStore {
   private walking = false;
   private stepNow(): Step {
     const present = this.mode === 'present';
-    return { page: this.pageNow(), space: this.spaceId, branch: this.branch, shot: present ? this.shotId : null, selection: this.world ? opened(this.world, this.selection) : null, multi: this.multi, time: this.time, camera: present ? null : this.cameras.get(this.cameraKey()) ?? null };
+    return { ...(this.home ? { home: this.home, reading: this.reading } : {}), page: this.pageNow(), space: this.spaceId, branch: this.branch, shot: present ? this.shotId : null, selection: this.world ? opened(this.world, this.selection) : null, multi: this.multi, time: this.time, camera: present ? null : this.cameras.get(this.cameraKey()) ?? null };
   }
   private stands = (to: Step): boolean => {
     const w = this.world;
@@ -389,14 +393,15 @@ export class AppStore {
   /** (In Plan nothing is opened: its notes keep their own places.) */
   private get atPlan(): boolean { return typeof document !== 'undefined' && document.documentElement.classList.contains('planning'); }
   private seeStep(): void { if (this.world && !this.walking && !this.atPlan) this.trail.see(this.stepNow(), performance.now()); }
-  private goTo(to: Step, anew = false): void {
+  private goTo(to: Step, anew = false, there?: () => void): void {
     const { page, space, branch, shot, selection, multi, time, camera } = to;
     this.walking = true;
     try {
       if (page !== this.pageNow()) this.setPage(page);
       if (space && space !== this.spaceId) this.openMap(space);
       if (branch !== this.branch) this.setBranch(branch);
-      this.set({ selection, multi, time, ...(shot && shot !== this.shotId ? { shotId: shot, shotFrame: 0, presentCamera: null } : {}) });
+      there?.();
+      this.set({ selection, multi, time, home: to.home ?? null, reading: to.reading ?? '', ...(shot && shot !== this.shotId ? { shotId: shot, shotFrame: 0, presentCamera: null } : {}) });
       if (camera) this.setCamera(camera);
     } finally { this.walking = false; }
     if (anew) this.seeStep(); else this.trail.stand(this.stepNow());
@@ -408,7 +413,10 @@ export class AppStore {
     return !!to;
   }
   /** (D681) One of the things opened before, opened again as it was left. */
+  canRevisit(to: Step): boolean { return this.stands(to); }
   revisit(to: Step): void { if (this.world && !this.atPlan && this.stands(to)) this.goTo(to, true); }
+  /** (D682) To a place kept (a saved view), as something opened; `there`: what else is put as it was, once its map is open. */
+  visit(to: Step, there?: () => void): void { if (this.world && !this.atPlan && this.stands(to)) this.goTo(to, true, there); }
   canWalk(by: -1 | 1): boolean { return !!this.world && !this.atPlan && this.trail.can(by, this.stepNow(), this.stands); }
   /** The page whose link opened the one shown now. */
   linkedFrom(): Step | null { const from = this.world ? this.trail.from(this.stepNow()) : null; return from && this.stands(from) ? from : null; }
@@ -423,6 +431,28 @@ export class AppStore {
     const there = !sel || !w || !(sel.kind === 'entity' || sel.kind === 'event') || !!w.get(sel.kind, sel.id);
     this.setPage(to.page);
     this.set({ selection: there ? sel : null, multi: there ? to.multi : null });
+  }
+  /**
+   * (D683) The project's home (ui/home/), laid over the room worked in, which waits under it as it is: its front page, or
+   * the story to read (`reading`: a chapter of it, '' the whole). Whatever is opened from it takes its place (`set`).
+   */
+  home: Home | null = null;
+  reading = '';
+  openHome(reading?: string): void {
+    if (!this.world?.rows('map_space').length) return;
+    const p = this.historyPlay;
+    if (this.timePlaying) this.stopPlay();
+    this.set({ home: reading === undefined ? 'project' : 'read', reading: reading ?? '', bare: false, playing: false, contextMenu: null, ...(p.on ? { historyPlay: { ...p, on: false } } : {}) });
+  }
+  /** Where the project was last left (home/left.ts), until a room of it is gone into; and what is kept of it with the view. */
+  leftOff: LeftOff | null = null;
+  whereLeft: (() => LeftOff | null) | null = null;
+  /** The project opened from the projects window: in the room it was left in, or on its home (home/left.ts). */
+  opensOn: (() => void) | null = null;
+  /** The story put away: back to where it was opened from. */
+  leaveReading(): void {
+    const step = this.trail.goTo((x) => x.home !== 'read' && this.stands(x));
+    if (step) this.goTo(step); else this.openHome();
   }
   /** To another page by a jump: the way back is kept. */
   jumpTo(p: Page): void {
@@ -493,6 +523,7 @@ export class AppStore {
     // (shell-20, D553) Nor in a group folded down to its tabs.
     const h = holderOf(this.dockNow(), id);
     if (h && 'size' in h && this.groupShut(h.panels[0])) this.shutGroup(h.panels[0], false);
+    this.asideFor([id]);
   }
   /** (D677) History's timeline folded to a line of time, or opened again as high as it was. */
   foldTime(folded: boolean) {
@@ -504,7 +535,9 @@ export class AppStore {
   /** (D674) A list opened: its own panel where that is open, else the one of the five lists that holds it. */
   openList(id: PanelId) { this.openPanel(listHome(id, (p) => this.panelOpen(p))); }
   /** (D501) A side column of the page worked in folded to a thin strip, or opened again (kept with the layout). */
-  foldColumn(nodeId: string, folded: boolean) { this.setDock(foldNode(this.dockNow(), nodeId, folded)); }
+  foldColumn(nodeId: string, folded: boolean) { this.setDock(foldNode(this.dockNow(), nodeId, folded)); if (!folded) this.asideFor(holderById(this.dockNow(), nodeId)?.panels ?? []); }
+  /** (D685) The page of what is chosen, asked for on the Timeline page with nothing chosen: there until closed. */
+  private asideFor(panels: PanelId[]) { if (this.pageNow() === 'timeline' && !this.asideAsked && !this.selection && !this.multi && panels.some((p) => p === 'properties' || p === 'looks')) this.set({ asideAsked: true }); }
   /**
    * (D501) The map alone: every panel and bar but the map (or the shot's preview, or a star map) out of sight, until the
    * same key (\) or "Show the panels" brings them back. Only how the screen is shown: nothing of the layout changes.
@@ -518,7 +551,7 @@ export class AppStore {
   /** (D450) The map in front, where the gallery of new maps stood before it. */
   showMap() { if (this.panelOpen('gallery')) this.openPanel('viewer'); }
   /** A panel closed (the viewer stays: it can be moved, not closed). */
-  closePanel(id: PanelId) { if (closableOn(id, this.pageNow())) this.setDock(removePanel(this.dockNow(), id)); }
+  closePanel(id: PanelId) { if (closableOn(id, this.pageNow())) { this.asideAsked = false; this.setDock(removePanel(this.dockNow(), id)); } }
   /**
    * (shell-21, D553) One panel filling the panels' area (a double-click on its tab), until a double-click again; only how
    * the screen is shown, as `bare`: nothing of the layout changes.
@@ -627,7 +660,10 @@ export class AppStore {
   }
   /** The problems not marked "This is meant". */
   liveConflicts() { const m = this.meant(); return this.engine ? this.engine.conflicts.filter((c) => !m.has(AppStore.problemKey(c))) : []; }
-  timelineBarsBy: 'type' | 'group' = (() => { try { return localStorage.getItem('mapmaker.timeline.barsBy') === 'group' ? 'group' : 'type'; } catch { return 'type'; } })();
+  /** (D685) In the colour of their chapter, unless their type's was chosen. */
+  timelineBarsBy: 'type' | 'group' = (() => { try { return localStorage.getItem('mapmaker.timeline.barsBy') === 'type' ? 'type' : 'group'; } catch { return 'group'; } })();
+  /** (D685) On the Timeline page, the column of what is chosen asked for by hand: it stays with nothing chosen. */
+  asideAsked = false;
   timelineBranchRow = (() => { try { return localStorage.getItem('mapmaker.timeline.branchRow') !== 'off'; } catch { return true; } })();
   setTimelineDisplay(v: { barsBy?: 'type' | 'group'; branchRow?: boolean }) {
     try {
@@ -638,6 +674,8 @@ export class AppStore {
   }
   /** The Looks studio's stage (D249): the thing designed drawn alone, the other countries muted. */
   stageAlone = false;
+  /** (D7010) Of several things chosen on the Looks page, those whose marks on the map are away: the pointer is in the Looks panel (look-marks.ts). */
+  marksOff: string | null = null;
   /** (D533, looks-13) An effect shown on countries before it is given: while the pointer rests on its row, or it is dragged over one. */
   fxPreview: { item?: EffectItem; ids: string[]; over?: Restyle } | null = null;
   /** (D533, looks-9, -60) On the Looks page, a look of the whole map designed instead of a thing: all labels, all cities, the map itself. */
@@ -661,9 +699,8 @@ export class AppStore {
   textStyle: { size: number; font: string; weight: number; italic: boolean } = keptSetting('mapmaker.textStyle', { size: NEW_TEXT.size, font: NEW_TEXT.font, weight: NEW_TEXT.weight, italic: NEW_TEXT.italic });
   timelineFind = '';
   /** The timeline's tracks as last laid out (pixels from the left edge of its picture; `top`: where the first begins). Not watched. */
-  timelineLaid: { tracks: TLTrack[]; top: number; span?: [number, number] | null } | null = null;
+  timelineLaid: { readonly tracks: Array<{ id: string; y: number; height: number; folded: boolean; line: number; look: string; bars: Array<{ ids: string[]; x0: number; x1: number }> }>; top: number; span?: [number, number] | null } | null = null;
   /** The marks of the timeline's strip of every change (D376), for the tests. */
-  timelineChanges: Array<{ id: string; x: number; x1: number; lane: number; label: string }> = [];
   spaceId = '';
   layerId = '';
   time: Instant = gregorian.fromCivil({ year: 2000 });
@@ -719,7 +756,7 @@ export class AppStore {
   openShot(): { id: string; name: string; settings: ShotSettings } | null {
     if (this.mode !== 'present' || !this.shotId || !this.world) return null;
     const row = this.world.get('sequence', this.shotId);
-    const settings = row ? parseJSON<ShotSettings | null>(row.settings, null) : null;
+    const kept = row ? parseJSON<ShotSettings | null>(row.settings, null) : null, settings = kept && filmNow(this.world, this.engineFor(kept.branch), kept);
     return row && settings ? { id: row.id, name: row.name, settings } : null;
   }
 
@@ -1037,7 +1074,7 @@ export class AppStore {
   }
   /** Where the camera of the map shown is kept: its own, or its render's flat picture's. */
   /** (D518, timeline-13) The Timeline's small map has a place and zoom of its own: moving it leaves History's map alone. */
-  private cameraKey(): string {
+  cameraKey(): string {
     if (this.galaxyPicture()) return `${this.spaceId}#picture`;
     // (D5000) The solar system side by side is another picture than its orbits: a place and zoom of its own.
     const row = this.seesRow() ? 'row' : '';
@@ -1409,19 +1446,23 @@ export class AppStore {
    * hundreds of countries and events, the inspector) catch up when the movement pauses, instead of
    * being worked out again for every step of it.
    */
-  notifyLive() {
+  notifyLive(years = false) {
     this.liveVersion++;
+    if (years) this.yearsMoved++; else this.onlyYears = false;
     for (const l of this.liveListeners) l();
     clearTimeout(this.catchUp);
-    this.catchUp = setTimeout(() => { this.catchUp = undefined; this.notify(); }, 140);
+    this.catchUp = setTimeout(() => { this.catchUp = undefined; if (this.onlyYears) this.yearsMoved++; this.onlyYears = true; this.notify(); }, 140);
   }
+  /** (D685) How many of those notices were only of the timeline's years: the map shows a date, not the years round it, and is not drawn again for them (useLiveMap). */
+  yearsMoved = 0;
+  private onlyYears = true;
 
   /** Change view state (camera in a shot, shot frame, an overlay being dragged) as the view moves: see notifyLive. */
   setLive(patch: Partial<AppStore>) {
     // (A shot's frame moving on, as playing or dragging along its frames does: like the date dragged, D58.)
     if (patch.shotFrame !== undefined && patch.shotFrame !== this.shotFrame) this.timeDraggedAt = performance.now();
     Object.assign(this, patch);
-    this.notifyLive();
+    this.notifyLive('timeline' in patch && Object.keys(patch).length === 1);
   }
 
   /**
@@ -1444,7 +1485,7 @@ export class AppStore {
     if (!id) return;
     {
       try {
-        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, libraryBy: this.libraryBy, castLargest: this.castLargest, timeRows: this.timeRows, timeRowsBy: this.timeRowsBy, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: { space: this.spaceId, ...this.timeline } }));
+        localStorage.setItem(`mapmaker.view.${id}`, JSON.stringify({ spaceId: this.spaceId, time: toJSONValue(this.time), cameras: [...this.cameras.entries()], galaxyModes: [...this.galaxyModes.entries()], eventFilter: this.eventFilter, storyBy: this.storyBy, castBy: this.castBy, libraryBy: this.libraryBy, castLargest: this.castLargest, timeRows: this.timeRows, timeRowsBy: this.timeRowsBy, chapter: this.chapter, chapterPlaces: this.chapterPlaces, collapsed: this.collapsed, branch: this.branch, chosen: this.selection?.kind === 'entity' || this.selection?.kind === 'event' ? this.selection : null, timelineView: this.pageNow() === 'timeline' ? this.timelineView : this.timelineViews.timeline ?? 'tracks', views: { ...this.timelineViews, [this.pageNow()]: this.timelineView }, steps: this.storySteps, speed: this.speedChosen ? this.historyPlay.yearsPerSecond : null, follow: this.previewFollow, zoom: this.isFitted() ? null : { space: this.spaceId, ...this.timeline }, trail: this.trail.keep(), left: (this.home && this.leftOff) || this.whereLeft?.() }));
       } catch { /* storage may be unavailable */ }
     }
   }
@@ -1457,6 +1498,7 @@ export class AppStore {
     this.galaxyModes = new Map();
     this.atHome = new Set();
     this.chosenBefore = null;
+    this.leftOff = null;
     this.timelineView = 'tracks';
     this.timelineViews = {};
     this.storySteps = {};
@@ -1472,8 +1514,9 @@ export class AppStore {
     this.collapsed = [];
     this.multi = null; this.also = null;
     try {
-      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; libraryBy?: unknown; timeRows?: unknown; timeRowsBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
-      if (!v) return;
+      const v = JSON.parse(localStorage.getItem(`mapmaker.view.${id}`) ?? 'null') as { trail?: unknown; left?: unknown; spaceId?: string; time?: unknown; cameras?: [string, Camera][]; galaxyModes?: unknown; eventFilter?: unknown; storyBy?: unknown; castBy?: unknown; libraryBy?: unknown; timeRows?: unknown; timeRowsBy?: unknown; castLargest?: unknown; chapter?: unknown; chapterPlaces?: unknown; collapsed?: unknown; branch?: unknown; chosen?: { kind?: unknown; id?: unknown } | null; timelineView?: unknown; views?: unknown; steps?: unknown; speed?: unknown; follow?: unknown; zoom?: { space?: unknown; start?: unknown; end?: unknown } | null } | null;
+      // (D683: a project never worked in on this computer.)
+      if (!v) { this.leftOff = { at: 0 }; return; }
       if (typeof v.branch === 'string') this.useBranch(v.branch);
       if (v.spaceId && w.get('map_space', v.spaceId)) this.spaceId = v.spaceId;
       for (const [k, c] of v.cameras ?? []) {
@@ -1494,7 +1537,7 @@ export class AppStore {
       this.castLargest = v.castLargest === true;
       if (typeof v.chapter === 'string' && (v.chapter === '__ungrouped' || w.get('event_group', v.chapter))) this.chapter = v.chapter;
       if (v.chapterPlaces && typeof v.chapterPlaces === 'object') for (const [k, p] of Object.entries(v.chapterPlaces as Record<string, Partial<import('./chapter.ts').ChapterPlace>>))
-        if (p && (k === '' || k === '__ungrouped' || w.get('event_group', k)) && typeof p.space === 'string' && w.get('map_space', p.space) && p.time && p.camera && Number.isFinite(p.years?.start) && Number.isFinite(p.years?.end)) this.chapterPlaces[k] = p as import('./chapter.ts').ChapterPlace;
+        if (p && (k === '' || k === '__ungrouped' || w.get('event_group', k)) && typeof p.space === 'string' && w.get('map_space', p.space) && p.time && p.camera && (p.years === null || Number.isFinite(p.years?.start) && Number.isFinite(p.years?.end))) this.chapterPlaces[k] = p as import('./chapter.ts').ChapterPlace;
       if (v.time) this.time = fromJSONValue(v.time as Parameters<typeof fromJSONValue>[0]);
       if (Array.isArray(v.collapsed)) this.collapsed = v.collapsed.filter((k): k is string => typeof k === 'string');
       // (D496) The country or event that was chosen, and the Timeline as Tracks or Story line, come back too.
@@ -1507,6 +1550,8 @@ export class AppStore {
       if (v.follow === false) this.previewFollow = false;
       const z = v.zoom;
       this.keptZoom = z && typeof z.space === 'string' && typeof z.start === 'number' && typeof z.end === 'number' && Number.isFinite(z.start) && Number.isFinite(z.end) && z.end > z.start ? { space: z.space, start: z.start, end: z.end } : null;
+      this.trail.load(v.trail);
+      if (v.left && typeof v.left === 'object') this.leftOff = v.left as LeftOff;
       const c = v.chosen;
       if (c && typeof c.id === 'string' && (c.kind === 'entity' || c.kind === 'event') && w.get(c.kind, c.id)) this.chosenBefore = { kind: c.kind, id: c.id };
     } catch { /* a damaged view record is ignored */ } finally { this.timeInStory(); }
@@ -1529,7 +1574,13 @@ export class AppStore {
   showPart: 'terrain' | null = null;
   /** (dialogs-7, D552) How the last border point dragged was moved; asked again once another tool is taken. */
   vertexAnswer: 'all' | 'dated' | null = null;
+  /** (D683) What a room does by itself as it is entered (Presentation opens a shot) does not put the home over it away. */
+  underHome(f: () => void): void { const was = this.homeStays; this.homeStays = true; try { f(); } finally { this.homeStays = was; } }
+  private homeStays = false;
   set(patch: Partial<AppStore>) {
+    // (D683) Whatever is opened is seen: the project's home makes way for it.
+    if (this.home && !this.homeStays && !('home' in patch) && (patch.selection || patch.page || patch.mode || patch.spaceId || patch.shotId || patch.starMode || patch.chapter)) patch = { ...patch, home: null };
+    if (this.home && patch.home === null) this.leftOff = null;
     if (patch.tool !== undefined && patch.tool !== this.tool && this.vertexAnswer && !('vertexAnswer' in patch)) patch = { ...patch, vertexAnswer: null };
     // (D507) Another thing chosen: the region stops taking stars.
     if (this.regionAdding && 'selection' in patch && !(patch.selection?.kind === 'region' && patch.selection.id === this.regionAdding) && !('regionAdding' in patch)) patch = { ...patch, regionAdding: null };
@@ -1717,6 +1768,7 @@ export class AppStore {
     // its moment's own, blended between pictures (D167).
     if (source === 'sim') {
       const def = simOf(space), age = /:paleo:(\d+(?:\.\d+)?)/.exec(ground.key);
+      if (def && ownRock(def)) own = false; // (Map Studio, D4015: an airless or molten world keeps its own rock's colours)
       // (Map Studio, D4005) The satellite colours: from the planet's own climate, today and at every earlier moment.
       // (D4009: today's land in detail by the close-in rule from its own heights, once made; the climate's picture meanwhile.)
       if (own && def && ground.key.includes(':relief:')) { const whole = simWholeCover(def, ground.grid, ground.key, () => this.notify()); if (whole) return whole; }
@@ -1738,6 +1790,25 @@ export class AppStore {
     // Coloured by the climate models (D169), once worked out (the simple colours meanwhile).
     if (terrainLook(space)?.climate) return this.quickCoverFor(params, radiusKm, ground) ?? simple;
     return simple;
+  }
+
+  /**
+   * (Map Studio, D4018) What the flat map shows while the look just chosen is on its way: the other of the two looks
+   * from space (the app's own, the satellite colours), where that is made already, so that the map does not fall back
+   * to its heights' tints for a second or two. Nothing is started; null where there is none.
+   */
+  coverMeanwhile(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined, ground: { grid: ElevationGrid; key: string }, fine: boolean, own: boolean): TerrainCover | null {
+    const source = terrainSourceOf(space);
+    if (source === 'earth') return own ? this.earthCover : this.earthMapColour;
+    if (source === 'sim') {
+      const def = simOf(space), age = /:paleo:(\d+(?:\.\d+)?)/.exec(ground.key);
+      if (!def) return null;
+      if (own && ground.key.includes(':relief:') && this.groundOf(def)?.groundBase) return this.coverOf(space, ground, fine);
+      const set = this.simCoverSets.get(`${own ? 'sim-cover' : 'sim-mapcolour'}:${contentKey({ def, params: simParams(def) })}`);
+      return set ? coverAt(set, age ? Number(age[1]) : 0) : null;
+    }
+    const params = source === 'planet' ? planetOf(space) : null;
+    return params ? coverMade(ground.key, (space?.radius_m ?? 6371008.8) / 1000, climateOf(params), !own) : null;
   }
 
   private quickCovers = new Map<string, TerrainCover | 'making' | 'none'>();
@@ -2097,6 +2168,9 @@ export class AppStore {
     return flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), w, h) : {}) } : isSpaceMap(sp) ? spaceCamera() : defaultCamera();
   }
   setCamera(c: Camera) { this.cameras.set(this.cameraKey(), c); this.atHome.delete(this.spaceId); this.notifyLive(); }
+  /** (D7010) The view put on something elsewhere, at once: where nothing of the picture before can be carried there, it is drawn finely straight away (MapView). */
+  viewJumped = false;
+  jumpCamera(c: Camera) { this.viewJumped = Math.abs(c.zoom - this.camera.zoom) > 0.7; this.setCamera(c); }
   /** The working view's size in pixels when last drawn (a flat map's first view fits its rectangle to it). */
   mapSize: [number, number] = [1260, 810];
   /** The view that shows the whole of the current world. */
@@ -2318,7 +2392,7 @@ export class AppStore {
       if (this.viewSettings.coast === 'full') setTimeout(() => { loadBasemapDetail(b).then(() => this.notify(), () => undefined); }, 1500);
     }, (e: Error) => this.toast(e.message, 'error'));
     // The shipped typefaces arrive a moment after the first picture; the map is then drawn again with them.
-    Promise.all([ensureFonts(), uiFontReady()]).then(() => { this.fontsLoaded++; this.notify(); });
+    Promise.all([ensureFonts(), uiFontReady()]).then(() => { this.fontsLoaded++; forgetWidths(); this.notify(); });
     try {
       const info = await Api.app();
       this.appVersion = info.version;
@@ -2356,13 +2430,14 @@ export class AppStore {
     const from = this.projectId, to = name.trim();
     if (!from || !to || to === from) return false;
     if (!(await leaveProjectOk(from, 'Renaming the project'))) return false;
-    const page = this.pageNow();
+    const page = this.pageNow(), home = this.home;
     this.closeProject();
     try { await this.queue; } catch { /* a failed save has said so itself */ }
     let id = from;
     try { const r = await Api.renameProject(from, to); carryKept(from, r.id, 'moved'); id = r.id; } catch (e) { this.toast((e as Error).message, 'error'); }
     await this.openOrRecover(id);
     if (this.pageNow() !== page) this.setPage(page);
+    if (home) this.openHome();
     this.set({ projects: await Api.projects().catch(() => this.projects) });
     return id !== from;
   }
@@ -2510,7 +2585,7 @@ export class AppStore {
     const span = Math.max(1, last.day - first.day), pad = Math.max(30, Math.round(span * 0.02));
     const start = add(first, -pad), end = add(last, pad);
     const years = (end.day - start.day) / 365.2425;
-    const seconds = Math.max(10, Math.min(120, years / 8));
+    const seconds = secondsFor(years);
     // (D519, session-12) Framed on all the land that changes when it is not all in view; else as viewed.
     let cam = this.camera;
     const box = this.engine ? eventsBox(w, this.engine, chapter?.events ?? [...new Set(w.all('effect').map((f) => f.event_id))], this.spaceId) : null;
@@ -2523,14 +2598,17 @@ export class AppStore {
     settings.overlays = settings.overlays.map((o) => (o.kind === 'date' ? { ...o, datePrecision: precision } : o));
     settings.transitions = { ...shotTransitions(settings), mode: 'all' };
     if (format) settings.format = format;
+    // (D9008, border moves) A film made now moves by default, stands before its first change and rests after its last.
+    const engine = this.engine!, film = movingFilm(w, engine, settings);
     const oldRow = w.all('sequence').find((q) => { const st = q.name === name ? parseJSON<ShotSettings | null>(q.settings, null) : null; return !!st && st.spaceId === this.spaceId && st.chapter === chapter?.id; });
     const old = oldRow ? { id: oldRow.id, settings: parseJSON<ShotSettings>(oldRow.settings, settings) } : null;
+    const next = old ? broughtUpToDate(w, engine, old.settings, settings) : { ...film, madeSeconds: film.frames / film.fps };
     const id = old
-      ? (this.execute((wd) => ({ ...updateSequence(wd, old.id, { settings: { ...old.settings, time: settings.time, frames: settings.frames } }), label: `${name}: brought up to date` })), old.id)
-      : this.execute((wd) => createSequence(wd, name, settings));
+      ? (this.execute((wd) => ({ ...updateSequence(wd, old.id, { settings: next }), label: `${name}: brought up to date` })), old.id)
+      : this.execute((wd) => createSequence(wd, name, next));
     if (!id) return null;
     if (openIt) this.jumpTo('shots');
-    this.set({ shotId: id, shotFrame: Math.max(0, settings.frames - 1), presentCamera: null, playing: false });
+    this.set({ shotId: id, shotFrame: Math.max(0, next.frames - 1), presentCamera: null, playing: false });
     if (old) this.result(`The “${name}” shot now runs from the first ${chapter ? 'event' : 'change'} to the last`);
     return id;
   }
@@ -2547,8 +2625,10 @@ export class AppStore {
     let cam = this.camera;
     const box = this.engine ? eventsBox(w, this.engine, evs.map((e) => e.id), this.spaceId) : null;
     if (box && !boxInView(cam, box, this.mapSize[0], this.mapSize[1])) cam = cameraOn(cam, box, this.mapSize[0], this.mapSize[1]) ?? cam;
-    const settings = defaultShot(this.spaceId, cam, start, end);
-    if (this.branch !== MAIN_BRANCH) settings.branch = this.branch;
+    const plain = defaultShot(this.spaceId, cam, start, this.engine ? eventsOver(w, this.engine, this.spaceId, evs.map((e) => e.id), end) : end);
+    if (this.branch !== MAIN_BRANCH) plain.branch = this.branch;
+    // (D9008, border moves) It stands a moment before the first change, and gives the last its whole time.
+    const settings = this.engine ? movingFilm(w, this.engine, plain) : plain;
     const sid = this.execute((wd) => ({ ...createSequence(wd, name, settings), label: evs.length === 1 ? `A shot of "${name}"` : `A shot of ${evs.length} events` }));
     if (!sid) return;
     this.jumpTo('shots');
@@ -2561,14 +2641,14 @@ export class AppStore {
    * page has them; elsewhere, what they hold in a dialog.
    */
   panelOrDialog(id: PanelId, dialog: DialogName) {
-    if (panelOn(id, this.pageNow())) this.openPanel(id);
+    if (panelOn(id, this.pageNow()) && !this.home) this.openPanel(id);
     else this.set({ dialog });
   }
   /** Map Studio's gallery of maps in front (New map). */
   openGallery() {
     // (dialogs-139) From another page the gallery opens as a window over the work, as on the star map's screen; in Map
     // Studio, and while a project has no map yet, it is Map Studio's panel.
-    if (this.world?.all('map_space').length && this.pageNow() !== 'map' && this.mode === 'world') { this.set({ dialog: 'new-world' }); return; }
+    if (this.world?.all('map_space').length && (this.home || (this.pageNow() !== 'map' && this.mode === 'world'))) { this.set({ dialog: 'new-world' }); return; }
     this.setPage('map');
     // (D530, flatcity-85) A large window over the map, as on the star screen, closed after Create map; the old tab
     // beside the map is still opened by Window › New map (and comes to the front where a layout keeps it).
@@ -2590,6 +2670,7 @@ export class AppStore {
     // (D11002) A newer online save of it comes first (and may bring a new name).
     if (this.beforeOpen) id = await this.beforeOpen(id).catch(() => id);
     await this.openOrRecover(id);
+    if (this.projectId === id) this.opensOn?.();
   }
   /** (D11002) A project about to be opened from the Projects window (online-now.ts): the name it opens under. */
   beforeOpen: ((id: string) => Promise<string>) | null = null;
@@ -2740,8 +2821,10 @@ export class AppStore {
       if (before !== id) { this.lookingOnly = false; if (before) Api.presenceGone(before).catch(() => undefined); }
       this.alsoOpen = 0;
       this.fitTimeline();
+      { const own = this.chapterYears(); if (own) this.fitTo(own); }
       // (D524, timeline-114) The timeline's zoom kept with the project's view comes back (on the same map).
-      { const z = this.keptZoom; this.keptZoom = null; if (z && z.space === this.spaceId) this.timeline = { start: z.start, end: z.end }; }
+      // (D685: not where it was all of the story, as it was fitted until then, with a wide margin.)
+      { const z = this.keptZoom, h = this.historyYears(), pad = h ? Math.max(5, (h.end - h.start) * 0.15) : 0, was = h ? { start: h.start - pad, end: h.end + pad } : { start: 900, end: 2100 }; this.keptZoom = null; if (z && z.space === this.spaceId && !(Math.abs(z.start - was.start) < 0.01 && Math.abs(z.end - was.end) < 0.01)) this.timeline = { start: z.start, end: z.end }; }
       try { localStorage.setItem('mapmaker.lastProject', id); } catch { /* storage may be unavailable */ }
       // (D496) The window and the tab carry the open project's name.
       Api.projects().then((list) => { const n = list.find((x) => x.id === id)?.name; if (n && this.projectId === id && typeof document !== 'undefined') document.title = `${n} · Map Maker`; }, () => undefined);
@@ -2894,6 +2977,8 @@ export class AppStore {
 
   closeProject() {
     this.endGesture(true);
+    // (D683) Where it was left, for the next time: what changed in the last half second too.
+    this.saveViewNow();
     // (D502) Its long jobs end with it (asked before, where a person closed it); its notes go too.
     if (this.projectId) { for (const j of jobsOf(this.projectId)) j.stop?.(); dropNotesOf(this.projectId); }
     this.reliefNext = null;
@@ -2921,6 +3006,7 @@ export class AppStore {
     this.selection = null;
     this.lastPaintTime = null;
     this.cameFrom = null;
+    this.home = null; this.leftOff = null;
     this.trail.clear();
     this.mode = 'world';
     // (A draft stays kept with the project it was made in, D490, D496; its note and the dialogs go.)
@@ -3439,24 +3525,40 @@ export class AppStore {
   /** (D519, session-13) The timeline's years fitted again to every event and change after an edit, while they are
    *  the untouched 900 to 2100 or were last fitted so: years the user chose are left alone. */
   widenTimeline() {
-    const was = this.timeline, auto = this.autoTimeline;
     if (!this.world || isGeologicalMap(this.world.get('map_space', this.spaceId))) return;
-    if (!(was.start === 900 && was.end === 2100) && !(auto && auto.start === was.start && auto.end === was.end)) return;
-    this.fitTimeline();
+    if (!(this.timeline.start === 900 && this.timeline.end === 2100) && !this.isFitted()) return;
+    // (D685) Those of the chapter entered, where they were its own; only where they are others now.
+    const to = this.chapterYears() ?? this.fitYearsNow(), was = this.fittedTo;
+    if (!to || (was && was.start === to.start && was.end === to.end)) return;
+    // (Partly under a column: as much of them as before.)
+    const part = was && this.autoTimeline ? (this.autoTimeline.end - this.autoTimeline.start) / (was.end - was.start) : 1;
+    this.fitTo(to);
+    if (part < 0.999) this.timeline = this.autoTimeline = { start: to.start, end: to.start + (to.end - to.start) * part };
   }
+  /** The years as they were last fitted, and what they were fitted to: another end only where a column stands over the rest (D685). */
   private autoTimeline: { start: number; end: number } | null = null;
+  private fittedTo: { start: number; end: number } | null = null;
+  /** (D685) The years of the chapter entered, with their margin (chapter.ts says them). */
+  chapterYears: () => { start: number; end: number } | null = () => null;
+  /** Whether the years in view are those last fitted: nobody has moved them since. */
+  isFitted(): boolean { const a = this.autoTimeline, b = this.timeline; return !!a && a.start === b.start && a.end === b.end; }
+  private fitTo(years: { start: number; end: number }) { this.timeline = years; this.autoTimeline = years; this.fittedTo = years; }
+  showFitted(years: { start: number; end: number }) { this.fitTo(years); this.notify(); }
+  fittedYears(): { start: number; end: number } | null { return this.fittedTo; }
+  /** (D685) Other years in view that are still the fitted ones, if they were: a column that comes over them, or goes, moves nothing. */
+  yearsStill(years: { start: number; end: number }) { const was = this.isFitted(); this.timeline = years; if (was) this.autoTimeline = years; this.notifyLive(true); }
   /** (D673) The chapters a new event goes into (chapter.ts says them). */
   newEventsIn: () => string[] = () => [];
   private keptZoom: { space: string; start: number; end: number } | null = null;
-  fitTimeline() { this.fitTimelineNow(); this.autoTimeline = this.timeline; }
+  fitTimeline() { const to = this.fitYearsNow(); if (to) this.fitTo(to); }
   /** (D521, timeline-46) The years the history spans: its events' and dated changes' first and last (null: none). */
-  historyYears(): { start: number; end: number } | null {
+  historyYears(): { start: number; end: number; /** One of them has an hour of its own. */ hours: boolean } | null {
     const w = this.world;
     if (!w) return null;
-    let lo = Infinity, hi = -Infinity;
-    for (const e of w.all('event')) { if (isBaseEvent(e.id)) continue; const a = e.start_day / 365.2425 + 1970, b = e.end_day !== null ? e.end_day / 365.2425 + 1970 : a; lo = Math.min(lo, a); hi = Math.max(hi, b); }
-    for (const f of w.all('effect')) if (f.at_day !== null) { const a = f.at_day / 365.2425 + 1970; lo = Math.min(lo, a); hi = Math.max(hi, a); }
-    return Number.isFinite(lo) ? { start: lo, end: hi } : null;
+    let lo = Infinity, hi = -Infinity, hours = false;
+    for (const e of w.rows('event')) { if (isBaseEvent(e.id)) continue; hours ||= e.start_ms !== 0 || !!e.end_ms; const a = e.start_day / 365.2425 + 1970, b = e.end_day !== null ? e.end_day / 365.2425 + 1970 : a; lo = Math.min(lo, a); hi = Math.max(hi, b); }
+    for (const f of w.rows('effect')) if (f.at_day !== null) { const a = f.at_day / 365.2425 + 1970; lo = Math.min(lo, a); hi = Math.max(hi, a); }
+    return Number.isFinite(lo) ? { start: lo, end: hi, hours } : null;
   }
   /** (D521, timeline-54) The timeline's years narrowed to some events (the chosen ones: the F key, the button, the menu). */
   zoomTimelineTo(ids: string[]) {
@@ -3468,29 +3570,20 @@ export class AppStore {
     const pad = Math.max(0.5, (hi - lo) * 0.2);
     this.set({ timeline: { start: lo - pad, end: hi + pad } });
   }
-  private fitTimelineNow() {
-    if (!this.world) return;
+  private fitYearsNow(): { start: number; end: number } | null {
+    if (!this.world) return null;
     // The Earth through geological time (D134), or a simulated planet's history (D156): all of its span, with the events in it.
     const here = this.world.get('map_space', this.spaceId);
     if (isGeologicalMap(here)) {
       const sim = simOf(here), span = sim ? (simParams(sim).durationMyr ?? 500) * 1e6 : 540e6;
       const years = this.world.all('event').filter((e) => !isBaseEvent(e.id)).map((e) => e.start_day / 365.2425 + 1970);
-      this.timeline = { start: Math.min(PRESENT_YEAR - span * 1.01 - 5e6, ...years), end: Math.max(PRESENT_YEAR + 50, ...years) };
-      return;
+      return { start: Math.min(PRESENT_YEAR - span * 1.01 - 5e6, ...years), end: Math.max(PRESENT_YEAR + 50, ...years) };
     }
-    const ys = this.world.all('event').filter((e) => !isBaseEvent(e.id)).flatMap((e) => {
-      const a = (e.start_day / 365.2425) + 1970;
-      const b = e.end_day !== null ? (e.end_day / 365.2425) + 1970 : a;
-      return [a, b];
-    });
     // (D519, session-3) Changes made at a date without an event (a correction, people and cities placed) count too.
-    for (const f of this.world.all('effect')) if (f.at_day !== null) ys.push(f.at_day / 365.2425 + 1970);
-    // (starmap-3) With no changes yet a star map's timeline is centred on the map's date.
-    if (ys.length === 0) { const y = this.time.day / 365.2425 + 1970; this.timeline = this.onStarMap && Number.isFinite(y) ? { start: y - 50, end: y + 50 } : { start: 900, end: 2100 }; return; }
-    let lo = Infinity, hi = -Infinity;
-    for (const y of ys) { if (y < lo) lo = y; if (y > hi) hi = y; }
-    const pad = Math.max(5, (hi - lo) * 0.15);
-    this.timeline = { start: lo - pad, end: hi + pad };
+    const all = this.historyYears(), y = this.time.day / 365.2425 + 1970;
+    // (starmap-3) With no changes yet, years round the date viewed (D685: a few, for a story that is about to be written).
+    if (!all) { const half = this.onStarMap ? 50 : 6; return Number.isFinite(y) ? { start: y - half, end: y + half } : { start: 900, end: 2100 }; }
+    return yearsToFit(all.start, all.end, all.hours);
   }
 }
 
@@ -3520,6 +3613,12 @@ export function useStore(): AppStore {
 /** As useStore, for the few components that follow the view as it moves (the map, the timeline's cursor, the date and frame readouts). */
 export function useLive(): AppStore {
   useSyncExternalStore(store.subscribeLive, () => store.liveVersion);
+  return store;
+}
+
+/** As useLive, for a map: not for the timeline's years moving (D685). */
+export function useLiveMap(): AppStore {
+  useSyncExternalStore(store.subscribeLive, () => store.liveVersion - store.yearsMoved);
   return store;
 }
 

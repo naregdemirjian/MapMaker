@@ -1,6 +1,6 @@
 # The workflow: the second attempt (21 December 2026, D656)
 
-**Planned, nothing built.** This replaces the first attempt (D655, one window with the studios as focus tabs), which
+**Built** (D673 to D684, 22 December 2026; the Timeline room, stage 9, by `TIMELINE_PLAN.md`). This replaces the first attempt (D655, one window with the studios as focus tabs), which
 the user called "an alright first attempt" and set aside. It is kept in `research/workflow/first-attempt.md`.
 
 The user (21 December): "I feel like this will start to get more chaotic and takes longer to find stuff. Especially

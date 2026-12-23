@@ -24,6 +24,8 @@ import { UndoButtons, LastChange, SavedMark } from '../components/UndoButtons.ts
 import { FLAT_TICKS, SHADOW_HOURS, flatNow, flatTicksOn, setFlatTick, setShadowHour, startSideLine } from '../flat-views.ts';
 import { terrainSourceOf, isSpaceMap } from '../../world-model/world-settings.ts';
 import { globeScope } from '../map-views.ts';
+import { savedViews } from '../../domain/views.ts';
+import { openView, saveViewAsked, showViews, viewDate, viewSays } from '../saved-views.ts';
 import { Icon, type IconName } from '../components/Icon.tsx';
 import { PlanHint } from '../plan/PlanNotes.tsx';
 
@@ -52,8 +54,9 @@ export function StudioBar() {
   return (
     <nav className={`studio-bar${flatNow(s) ? ' has-flat' : ''}`} data-testid="studio-bar">
       <div className="studios" role="tablist" aria-label="Studios">
+        <HomeTab />
         {STUDIOS.map((st, i) => (
-          <button key={st.id} role="tab" aria-selected={st.id === studio} className={`studio-tab ${st.id === studio ? 'on' : ''}`} title={keyWords(`${st.hint} (Alt+${i + 1})`)}
+          <button key={st.id} role="tab" aria-selected={st.id === studio && !s.home} className={`studio-tab ${st.id === studio ? (s.home ? 'under' : 'on') : ''}`} title={keyWords(`${st.hint} (Alt+${i + 1})`)}
             onClick={() => s.setStudio(st.id)} data-testid={`studio-${st.id}`}>{st.name}<span className="alt-key" aria-hidden="true">Alt+{i + 1}</span></button>
         ))}
       </div>
@@ -65,11 +68,11 @@ export function StudioBar() {
       {/* (D551) What a linked map is on, one click from there: in Map Studio too, where the chooser is left out. */}
       {page === 'map' && s.world && <MapCrumb />}
       {/* (D530, mapstudio-58) One click hides countries, names, cities and characters while the ground is worked on. */}
-      {page === 'map' && s.world && !s.onStarMap && <label className={`small ground-only${s.groundOnly ? ' on' : ''}`} title="Hide countries, borders, names, cities and characters while working here (What the map shows is not changed)" data-testid="ground-only">
+      {page === 'map' && s.world && !s.onStarMap && <label className={`small ground-only${s.groundOnly ? ' on' : ''}`} title="Hide countries, borders, names, cities and people while working here (What the map shows is not changed)" data-testid="ground-only">
         <input type="checkbox" checked={s.groundOnly} onChange={(e) => s.set({ groundOnly: e.target.checked })} /> Ground only</label>}
       {/* (shell-39, D553) Where no time bar or timeline shows the date (the Looks page), a small chip says it and changes it. */}
       {/* (D622) Not where the Looks stage bar over the map already shows the date. */}
-      {s.mode === 'world' && (s.world?.all('map_space').length ?? 0) > 0 && !(page === 'looks' && !s.globeShown() && s.world?.get('map_space', s.spaceId) && !isSpaceMap(s.world.get('map_space', s.spaceId)!)) && !visiblePanels(s.dockNow()).some((p) => p === 'timebar' || p === 'timeline' || p === 'shot-timeline')
+      {s.mode === 'world' && (s.world?.all('map_space').length ?? 0) > 0 && !(page === 'looks' && !s.globeShown() && s.world?.get('map_space', s.spaceId) && !isSpaceMap(s.world.get('map_space', s.spaceId)!)) && !visiblePanels(s.dockNow()).some((p) => p === 'timebar' || p === 'timeline' || p === 'story-line' || p === 'shot-timeline')
         && <span className="date-chip" title="The date the map is shown at: type another to change it" data-testid="date-chip"><CurrentDate /></span>}
       <div className="spacer" />
       <FlatTop />
@@ -86,6 +89,14 @@ export function StudioBar() {
       <ViewButton />
     </nav>
   );
+}
+
+/** (D683) The project's own page, before the rooms it is worked on in (none before its first map; not of Plan's side). */
+export function HomeTab() {
+  const s = useStore();
+  if (!s.world?.rows('map_space').length) return null;
+  return <button role="tab" aria-selected={!!s.home} className={`studio-tab home-tab plan-hide ${s.home ? 'on' : ''}`} title={keyWords('The project: where you left off, its chapters, its diary, its saved views and its maps (Alt+0)')}
+    onClick={() => s.openHome()} data-testid="studio-home"><Icon name="home" size={14} />Project<span className="alt-key" aria-hidden="true">Alt+0</span></button>;
 }
 
 /** (shell-100) While Alt is held alone, the studio tabs show their Alt+number (the page's class `alt-held`). */
@@ -155,7 +166,7 @@ function ViewButton() {
             // (D551, views-45) The arrows move through the choices; Enter takes the one with the focus.
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
             e.preventDefault();
-            const items = [...(menu.current?.querySelectorAll<HTMLElement>('.view-choice:not(:disabled), .view-tick input') ?? [])];
+            const items = [...(menu.current?.querySelectorAll<HTMLElement>('.view-choice:not(:disabled), .view-tick input, .view-line') ?? [])];
             const i = items.indexOf(document.activeElement as HTMLElement);
             items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
           }}>
@@ -185,6 +196,12 @@ function ViewButton() {
           {presenting && s.world?.get('map_space', s.spaceId) && globeScope(s.world.get('map_space', s.spaceId)) && <div className="view-note" data-testid="view-globe-films">Films of the globe are made in the Globe view, under Pictures and films.</div>}
           {/* (D551, views-47) The footer only the first few times: the button's hover says the same. */}
           {(presenting || (flat && opened < FOOTER_TIMES)) && <div className="view-note">{flat ? 'Only how you see the map: nothing on it changes, and none of these is a step of Undo. The ticks are saved with the map; its pictures and exports show the same.' : 'Used for shots and exports. For a globe, choose Globe as the Projection in the shot\'s Camera.'}</div>}
+          {/* (D682) What was looked at and kept, whichever map it is of. */}
+          {!presenting && <div className="view-saved" data-testid="view-saved">
+            {savedViews(s.world!).slice(0, 5).map((v) => <button key={v.id} className="view-line" title={`Back to “${v.name}”: ${viewSays(v)}`} onClick={() => { setOpen(false); openView(v.id); }} data-testid={`view-saved-${v.name}`}><span className="cut">{v.name}</span><span className="muted">{viewDate(v)}</span></button>)}
+            {savedViews(s.world!).length > 5 && <button className="view-line plan-away" onClick={() => { setOpen(false); showViews(); }} data-testid="view-saved-all"><span className="cut">All {savedViews(s.world!).length} saved views…</span></button>}
+            <button className="view-line plan-away" onClick={() => { setOpen(false); void saveViewAsked(); }} title="Keep what you look at now under a name: the map, the place, the date, the room and the layers" data-testid="view-save"><span className="cut">Save this view…</span></button>
+          </div>}
           {!presenting && <div className="view-note view-keys">Keys: 1, 2, 3… for each; ` for the next.</div>}
         </div>
       )}
@@ -228,14 +245,14 @@ export function StatusBar() {
   // (D500, shell-42) With help texts off the line names the page or the tool in hand only; its hint waits behind a ?.
   const seen = useToolSeen(s.tool);
   const quiet = !useHelp().on || (!!tool && tool.id !== 'select' && !presents(page) && hasTools(page) && !globeHere && seen >= TOOL_HINT_TIMES);
-  const hint = (
+  const hint = s.home ? (s.home === 'read' ? <><b>The story so far</b> · Click an event to go to it on the map. Esc: back.</> : <><b>The project</b> · Its chapters, its diary, and what is left to do.</>) : (
         // (present-70, D529) With no shot chosen, how to choose one; the framing hint steps aside after a few visits.
         presents(page) ? (!s.shotId ? 'Choose a shot in the clips below or the Shots strip on the left, or make one with + Shot.' : framingVisits() > 5 ? <><b>Presentation</b> · {page === 'shots' ? 'Shots' : 'Export'}</> : <>Drag to frame; drag the title, date and boxes to place them.<Help text="Drag and scroll to frame the shot; drag the title, date and boxes to place." /></>)
           // (D548, timeline-97) The globe's help only where the globe is the page's map: on the Timeline its own help; on a
           // solar system its own views.
           : globeHere ? <><b>Globe view</b> · {solarGlobe ? 'A planet of this solar system as a globe in space. Drag to turn it, right-drag to look around, scroll to come closer; Space runs its clock. To see the whole system again, choose View › Orbits or Side by side.' : 'This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Plain map or Terrain (or take a tool in hand).'}</>
-          // (words-8) The Timeline's tracks: one short sentence, the best tip first; the rest on hover.
-          : page === 'timeline' && s.timelineView !== 'story' ? <><b>Timeline</b> · <span title={keyWords('Drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.')}>Double-click empty time on a track for a new event there.</span></>
+          // (words-8, D685) The Timeline's events: the best tips; the rest on hover.
+          : page === 'timeline' && s.timelineView !== 'story' ? <><b>Timeline</b> · <span title={keyWords('Drag an event to move it, its ends to retime it, onto another row to put it in that chapter; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all, Esc goes back a step.')}>Double-click an empty place for a new event there. Scroll to come closer: more names, then cards. Esc: back a step.</span></>
           : !hasTools(page) ? <><b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> · {STUDIOS.find((st) => st.id === studioOf(page))!.hint}.{page === 'timeline' && s.timelineView === 'story' ? keyWords(storyHint(s.storyTool)) : page === 'timeline' ? <span title={keyWords('Double-click empty time for a new event; drag an event to move it, its ends to retime it; drag over empty time to choose several; the right or middle button, or Shift, moves along; F zooms to the chosen, Home shows all.')}>{keyWords(' Double-click empty time for an event; drag one to move it, its ends to retime it; F zooms to it, Home shows all.')}</span> : ' Click on the map to choose; the tools to draw with are in Map Studio and History.'}</>
           // (input-20) Every drawing tool's help says how to move the map with the tool in hand (not Shift+drag, which
           // draws); on a Mac the hints write the Command sign for Ctrl (input-32).
@@ -245,7 +262,7 @@ export function StatusBar() {
           // (the Select tool's hint is all keys; the whole hint of any tool on hover there).
           : tool ? <><b>{tool.name} ({tool.key})</b> · {tool.id === 'select' ? `${keyWords(selectHint(s.world, s.spaceId, page, s.viewNow() === 'row')).replace(/\.$/, '')} · \\: plan` : keyWords(toolKeys(tool.id))}{tool.id !== 'select' && !/right or middle/i.test(tool.hint) && ' To move the map: drag with the right or middle button.'}</> : null);
   // (The framing hint stays: present-12.)
-  const named = presents(page) ? null : globeHere ? <b>Globe view</b> : !hasTools(page) ? <b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
+  const named = s.home || presents(page) ? null : globeHere ? <b>Globe view</b> : !hasTools(page) ? <b>{STUDIOS.find((st) => st.id === studioOf(page))!.name}</b> : tool ? <b>{tool.name} ({tool.key})</b> : null;
   // (start-44, D552) Before the first map: no hints about countries, and no History Health.
   const first = firstMapOnly(s);
   return (

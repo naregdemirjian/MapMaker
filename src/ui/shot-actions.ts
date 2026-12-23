@@ -4,8 +4,10 @@
 import { store, type MenuItem } from './store.ts';
 import * as cmd from '../domain/commands.ts';
 import { add, compare, fromStore, fromJSONValue, type Instant, type Precision } from '../core-time/index.ts';
-import { cameraAt, defaultShot, shotTransitions, timeAt, type Ease, type ShotSettings, type ExportFormat } from '../presentation/sequence.ts';
+import { cameraAt, dateAt, defaultShot, shotTransitions, timeAt, type Ease, type ShotSettings, type ExportFormat } from '../presentation/sequence.ts';
+import { eventsOver, filmNow, justAfter, movingFilm } from '../presentation/film-moves.ts';
 import { planVideo } from '../presentation/video-encoder.ts';
+import type { Camera } from '../render-engine/camera.ts';
 import { isBaseEvent, MAIN_BRANCH } from '../world-model/schema.ts';
 import { parseJSON } from '../temporal-engine/engine.ts';
 import { chapterNode, inChapter, chapterTree, chapterWithin, homeChapter, isTheme, UNSORTED } from '../domain/chapters.ts';
@@ -21,6 +23,8 @@ export function shotsInOrder(w: World) {
   return w.all('sequence').sort((a, b) => a.created_seq - b.created_seq);
 }
 export const settingsOf = (row: { settings: string } | null | undefined): ShotSettings | null => (row ? parseJSON<ShotSettings | null>(row.settings, null) : null);
+/** (D9008) A shot to be drawn: its settings as the history stands now (how long it stands at its ends is worked out from it). */
+export const filmOf = (row: { settings: string } | null | undefined): ShotSettings | null => { const st = settingsOf(row); return st && store.world ? filmNow(store.world, store.engineFor(st.branch), st) : st; };
 
 /** (present-32, D527) A shot stepped by its keys: a frame, with Shift a second; Home and End go to its ends. */
 export function stepShot(sh: ShotSettings, e: { key: string; shiftKey: boolean }): void {
@@ -52,7 +56,7 @@ export function chooseShot(id: string): void {
 
 /** (D674) A shot looked at from another room than Presentation: its map, the date it begins and what its camera sees there; it is the one Presentation opens with. */
 export function goToShot(id: string): void {
-  const s = store, st = settingsOf(s.world?.get('sequence', id));
+  const s = store, st = filmOf(s.world?.get('sequence', id));
   if (!st) return;
   if (st.spaceId !== s.spaceId && s.world!.get('map_space', st.spaceId)) s.openMap(st.spaceId);
   s.set({ shotId: id, shotFrame: 0, presentCamera: null });
@@ -60,12 +64,17 @@ export function goToShot(id: string): void {
   // (A map of space keeps its own view: its camera is another.)
   const sp = s.world!.get('map_space', s.spaceId);
   if (sp && sp.kind !== 'space') s.setCamera(cameraAt(st, 0));
-  s.setTime(timeAt(st, 0));
+  s.setTime(dateAt(st, 0));
 }
 /** (D674) The moment in view: in Presentation the shot's own at the frame shown, else the project's date. */
 export function momentInView(): Instant {
-  const st = store.mode === 'present' ? settingsOf(store.world?.get('sequence', store.shotId ?? '')) : null;
+  const st = store.mode === 'present' ? filmOf(store.world?.get('sequence', store.shotId ?? '')) : null;
   return st ? timeAt(st, store.shotFrame) : store.time;
+}
+/** (D9008) The date in view as it is said: while a film stands at one of its ends, its first or its last date. */
+export function dateInView(): Instant {
+  const st = store.mode === 'present' ? filmOf(store.world?.get('sequence', store.shotId ?? '')) : null;
+  return st ? dateAt(st, store.shotFrame) : store.time;
 }
 /** The first frame of a shot that shows a moment, or null where its dates do not reach it. */
 export function frameAt(st: ShotSettings, t: Instant): number | null {
@@ -77,10 +86,10 @@ export function frameAt(st: ShotSettings, t: Instant): number | null {
 }
 /** (D674) In Presentation, the shot stepped to a moment; where its dates do not reach it, that is said, with the first shot that has it. */
 export function showInShot(t: Instant, name: string): void {
-  const s = store, w = s.world!, st = settingsOf(w.get('sequence', s.shotId ?? '')), at = st && frameAt(st, t);
+  const s = store, w = s.world!, st = filmOf(w.get('sequence', s.shotId ?? '')), at = st && frameAt(st, t);
   if (at !== null) { s.set({ shotFrame: at, presentCamera: null, playing: false }); return; }
   for (const row of shotsInOrder(w)) {
-    const other = settingsOf(row), k = other && frameAt(other, t);
+    const other = filmOf(row), k = other && frameAt(other, t);
     if (k === null) continue;
     s.toast(`“${name}” is not in this shot.`, 'info', { label: `Open “${row.name}”`, run: () => { chooseShot(row.id); store.set({ shotFrame: k }); } });
     return;
@@ -119,26 +128,32 @@ export function askMp4(): void {
  * (present-62); its size, frame rate, file, date detail and grid as the shot chosen before (present-20); a new one as
  * an MP4 film where this computer can make one (session-11).
  */
-/** `from`: (words-35) an event by its id, or 'date' for the date viewed; left out, the event chosen if any. */
-export function createShot(from?: string): string | null {
+/** (D682) Where a shot begins that is made of a saved view: its map, date, camera and layers. */
+export interface ShotStart { name: string; space: string; at: Instant; branch: string; camera: Camera; layers?: string[] }
+/** `from`: (words-35) an event by its id, or 'date' for the date viewed; a saved view; left out, the event chosen if any. */
+export function createShot(from?: string | ShotStart): string | null {
   const s = store, w = s.world;
   if (!w) return null;
   const shots = shotsInOrder(w);
   const before = settingsOf(s.shotId ? w.get('sequence', s.shotId) : null) ?? settingsOf(shots[shots.length - 1]);
-  let start: Instant = s.time, end: Instant = add(s.time, 365), fromEvent: string | undefined;
-  const evId = from === 'date' ? null : from ?? (s.selection?.kind === 'event' ? s.selection.id : null);
+  const own = typeof from === 'object' ? from : null, first = own?.at ?? s.time;
+  let start: Instant = first, end: Instant = add(first, 365), fromEvent: string | undefined;
+  const evId = own || from === 'date' ? null : (from as string | undefined) ?? (s.selection?.kind === 'event' ? s.selection.id : null);
   const ev = evId ? w.get('event', evId) : null;
   if (ev && !isBaseEvent(ev.id)) {
     start = fromStore(ev.start_day, ev.start_ms);
     end = ev.end_day !== null ? fromStore(ev.end_day, ev.end_ms ?? 0) : add(start, 30);
+    if (s.engine) end = eventsOver(w, s.engine, s.spaceId, [ev.id], end);
     fromEvent = ev.id;
-  } else if (from !== 'date') {
+  } else if (!own && from !== 'date') {
     const last = settingsOf(shots[shots.length - 1]);
-    if (last) { start = fromJSONValue(last.time[last.time.length - 1].at); end = add(start, 365); }
+    // (D9008) What changed on the last shot's last date was shown there: this one goes on from just after it.
+    if (last) { start = fromJSONValue(last.time[last.time.length - 1].at); end = add(start, 365); if (last.spaceId === s.spaceId) start = justAfter(start); }
   }
-  const settings = defaultShot(s.spaceId, s.camera, start, end, before?.fps ?? 24);
+  const settings = defaultShot(own?.space ?? s.spaceId, own?.camera ?? s.camera, start, end, before?.fps ?? 24);
+  if (own?.layers) settings.layers = own.layers;
   // (A shot shows the timeline being viewed when it is made, D150.)
-  if (s.branch !== MAIN_BRANCH) settings.branch = s.branch;
+  if ((own?.branch ?? s.branch) !== MAIN_BRANCH) settings.branch = own?.branch ?? s.branch;
   if (fromEvent) settings.fromEvent = fromEvent;
   // (D676) Made in a chapter, it tells that chapter (an event's own, where that is inside it).
   const now = chapterNow(), inIt = now && now !== UNSORTED && !isTheme(w.get('event_group', now)) ? now : null;
@@ -152,8 +167,10 @@ export function createShot(from?: string): string | null {
     if (p) settings.overlays = settings.overlays.map((o) => (o.kind === 'date' ? { ...o, datePrecision: p } : o));
     if (!before.overlays.some((o) => o.kind === 'date')) settings.overlays = settings.overlays.filter((o) => o.kind !== 'date');
   } else if (mp4) settings.format = 'mp4' as ExportFormat;
-  const name = ev && !isBaseEvent(ev.id) ? ev.name : `Shot ${shots.length + 1}`;
-  const id = s.execute((wd) => cmd.createSequence(wd, name, settings));
+  const name = own ? own.name : ev && !isBaseEvent(ev.id) ? ev.name : `Shot ${shots.length + 1}`;
+  // (D9008, border moves) Its borders move by default: it stands a moment before its first change, and gives the last its whole time.
+  const film = s.engine ? movingFilm(w, s.engine, settings) : settings;
+  const id = s.execute((wd) => cmd.createSequence(wd, name, film));
   if (id) { s.set({ shotId: id, shotFrame: 0, presentCamera: null }); rememberShot(id); }
   return id ?? null;
 }
@@ -256,7 +273,7 @@ export function shotIn(w: World, st: ShotSettings | null, chapter: string): bool
   if (own) return chapterWithin(w, chapter).has(own);
   // (One taken out of its chapter by hand is in none, whatever its years.)
   const span = st && st.chapter === undefined ? spanNow(chapter) : null;
-  return !!span && compare(timeAt(st!, 0), span.to) <= 0 && compare(timeAt(st!, st!.frames - 1), span.from) >= 0;
+  return !!span && compare(dateAt(st!, 0), span.to) <= 0 && compare(dateAt(st!, st!.frames - 1), span.from) >= 0;
 }
 /** Which chapter it tells, asked in a menu where the shot's own stands. */
 function chaptersFor(id: string): MenuItem[] {

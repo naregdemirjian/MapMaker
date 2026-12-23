@@ -201,33 +201,74 @@ export interface FastMove { at: number; len: number }
 /** How far behind the dates a film's flow is, at places of the clock the borders are shown by: [place, seconds behind], in order. */
 export type Lag = Array<[number, number]>;
 
+/** Set-offs and arrivals closer together than this (seconds of the film) are one: the film's clock cannot tell them apart well. */
+const ONE_PLACE = 1e-4;
+
+/** Crowds of quick steps that share what the flow may fall behind: the stretches `i0` to `i1`, how far behind it is as they begin, and the time each of their steps is shown for at least. */
+interface Crowd { i0: number; i1: number; from: number; level: number }
+
 /**
  * (Plan 4.7) The steady flow of a fast film. Where steps come too quick for the eye, the borders are shown through
- * a clock that falls behind the film's own: evenly through each crowd of quick steps, so that each takes about half
+ * a clock that falls behind the film's own through each crowd of quick steps, so that each takes about half
  * the film's seconds for a change, never more than `BEHIND_AT_MOST` behind; when the crowd is over it catches up, and
  * it has caught up by the film's last frame (`end`, on the same clock; absent: no end to mind). Everything that moves
  * is shown through the same clock, so no move overtakes another: what holds on the dates holds in the flow.
+ * (D9008) Where there is not time enough for all, the quickest get theirs first and all of a crowd are shown for as
+ * long as one another: a step of a day among steps of a year is seen as well as they are (it had its share by its date
+ * alone: a frame, or none). Crowds that follow so close that the second begins behind share alike.
  */
-export function flowLag(fast: readonly FastMove[], seconds: number, end?: number): Lag {
-  const moves = fast.filter((m) => Number.isFinite(m.at) && m.len >= 0).sort((x, y) => x.at - y.at);
-  const out: Lag = [];
-  let lag = 0, at = -Infinity;
+export function flowLag(fast: readonly FastMove[], seconds: number, end = Infinity): Lag {
+  const moves = fast.filter((m) => Number.isFinite(m.at) && m.len >= ONE_PLACE), out: Lag = [];
+  if (!moves.length) return out;
   const want = Math.max(TOO_FAST, seconds / 2);
-  for (let i = 0; i < moves.length;) {
-    // A crowd: quick steps whose times on the dates touch.
-    const a = moves[i].at;
-    let b = a + moves[i].len, n = 1;
-    for (i++; i < moves.length && moves[i].at <= b + 1e-6; i++, n++) b = Math.max(b, moves[i].at + moves[i].len);
-    const from = Math.max(0, lag - CATCH_UP * (a - at));
-    if (lag > 0 && from === 0) out.push([at + lag / CATCH_UP, 0]);
-    let to = Math.min(BEHIND_AT_MOST, from + Math.max(0, n * want - (b - a)));
-    if (end !== undefined) to = Math.max(0, Math.min(to, CATCH_UP * (end - b)));
-    // (Never so much less behind that the clock shown would run backward.)
-    to = Math.max(to, from - 0.9 * (b - a));
-    out.push([a, from], [b, to]);
-    lag = to; at = b;
+  // The places where a quick step sets off or is over; of each stretch between two of them, how long the quickest step on it has on the dates (Infinity: none is).
+  const at: number[] = [];
+  for (const x of moves.flatMap((m) => [m.at, m.at + m.len]).sort((x, y) => x - y)) if (!at.length || x - at[at.length - 1]! >= ONE_PLACE) at.push(x);
+  const placeOf = (x: number) => { let lo = 0, hi = at.length - 1; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (at[mid]! <= x) lo = mid; else hi = mid - 1; } return lo; };
+  const has = new Array<number>(at.length - 1).fill(Infinity), free = at.map((_, i) => i);
+  const nextFree = (i: number): number => { let j = i; while (free[j] !== j) j = free[j] = free[free[j]!]!; return j; };
+  for (const m of [...moves].sort((x, y) => x.len - y.len)) {
+    const to = placeOf(m.at + m.len);
+    for (let i = nextFree(placeOf(m.at)); i < to; i = nextFree(i)) { has[i] = m.len; free[i] = i + 1; }
   }
-  if (lag > 0) out.push([at + lag / CATCH_UP, 0]);
+  /** How far behind it may be at a place: it must have caught up at the end. */
+  const room = (x: number) => Math.max(0, Math.min(BEHIND_AT_MOST, CATCH_UP * (end - x)));
+  /** Through some stretches with every step shown for so long: how far behind it is after each; null: more than it may. */
+  const through = (c: Crowd, level: number, each?: (i: number, lag: number) => void): number | null => {
+    let lag = c.from;
+    for (let i = c.i0; i < c.i1; i++) {
+      const d = at[i + 1]! - at[i]!, more = d * Math.max(0, level / has[i]! - 1), most = room(at[i + 1]!);
+      if (more > 0 && lag + more > most + 1e-9) return null;
+      lag = has[i] === Infinity ? Math.max(0, lag - CATCH_UP * d) : Math.min(lag + more, most);
+      each?.(i, lag);
+    }
+    return lag;
+  };
+  const levelled = (c: Crowd): Crowd => {
+    if (through(c, want) !== null) return { ...c, level: want };
+    let lo = 0, hi = want;
+    for (let k = 0; k < 36; k++) { const mid = (lo + hi) / 2; if (through(c, mid) !== null) lo = mid; else hi = mid; }
+    return { ...c, level: lo };
+  };
+  const crowds: Crowd[] = [];
+  for (let i = 0; i < has.length;) {
+    if (has[i] === Infinity) { i++; continue; }
+    const i0 = i;
+    while (i < has.length && has[i] !== Infinity) i++;
+    const fromLast = (c: Crowd | undefined) => (c ? Math.max(0, through(c, c.level)! - CATCH_UP * (at[i0]! - at[c.i1]!)) : 0);
+    let c = levelled({ i0, i1: i, from: fromLast(crowds[crowds.length - 1]), level: 0 });
+    // (Still behind from the crowd before, which had more: the two share.)
+    while (c.from > 0 && crowds.length && c.level < crowds[crowds.length - 1]!.level - 1e-6) { const last = crowds.pop()!; c = levelled({ i0: last.i0, i1: c.i1, from: last.from, level: 0 }); }
+    crowds.push(c);
+  }
+  let last: [number, number] | null = null;
+  const put = (x: number, lag: number) => {
+    // (Caught up on the way.)
+    if (last && last[1] > 0 && lag === 0 && x - last[0] > last[1] / CATCH_UP) out.push([last[0] + last[1] / CATCH_UP, 0]);
+    out.push((last = [x, lag]));
+  };
+  for (const c of crowds) { put(at[c.i0]!, c.from); through(c, c.level, (i, lag) => put(at[i + 1]!, lag)); }
+  if (last && last[1] > 0) out.push([last[0] + last[1] / CATCH_UP, 0]);
   return out;
 }
 
