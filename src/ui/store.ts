@@ -66,7 +66,7 @@ import { keyOf as contentKey } from '../planet/state/hash.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
 import { MAIN_BRANCH, isBaseEvent, invertDiffs, composeDiffs, type MapSpaceRow, type EventRow, type RowDiff } from '../world-model/schema.ts';
 import { DEFAULT_PERIOD, type PeriodSpec } from '../domain/history-view.ts';
-import { periodThere } from '../domain/periods.ts';
+import { periods, periodThere } from '../domain/periods.ts';
 import { setAssetBase } from '../render-engine/assets.ts';
 import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { applyPlan, type ClaimMode } from '../domain/commands.ts';
@@ -702,7 +702,7 @@ export class AppStore {
   textStyle: { size: number; font: string; weight: number; italic: boolean } = keptSetting('mapmaker.textStyle', { size: NEW_TEXT.size, font: NEW_TEXT.font, weight: NEW_TEXT.weight, italic: NEW_TEXT.italic });
   timelineFind = '';
   /** The timeline's tracks as last laid out (pixels from the left edge of its picture; `top`: where the first begins). Not watched. */
-  timelineLaid: { readonly tracks: Array<{ id: string; y: number; height: number; folded: boolean; line: number; look: string; bars: Array<{ ids: string[]; x0: number; x1: number }> }>; top: number; span?: [number, number] | null } | null = null;
+  timelineLaid: { readonly tracks: Array<{ id: string; y: number; height: number; folded: boolean; line: number; look: string; bars: Array<{ ids: string[]; x0: number; x1: number }> }>; top: number; span?: [number, number] | null; /** (D687) The periods over them, in the window. */ readonly periods?: Array<{ id: string; says: string; x0: number; x1: number; y: number; h: number }> } | null = null;
   /** The marks of the timeline's strip of every change (D376), for the tests. */
   spaceId = '';
   layerId = '';
@@ -1216,7 +1216,7 @@ export class AppStore {
    * Playing history in the world-building view: on or off, how fast (years of history a second) and whether it
    * goes round again from the start of the timeline at its end.
    */
-  historyPlay = { on: false, yearsPerSecond: 1 / 365.2425, loop: false };
+  historyPlay: { on: boolean; yearsPerSecond: number; loop: boolean; /** (D687) Only these years of it: a period. */ over?: { start: number; end: number } } = { on: false, yearsPerSecond: 1 / 365.2425, loop: false };
   /** (D518, timeline-21) Whether the play speed was chosen by hand in this project (else Play fits it to the story). */
   speedChosen = false;
   /** (D518, timeline-39) The type of the event made last: a new one starts with it. */
@@ -2616,23 +2616,24 @@ export class AppStore {
     return id;
   }
 
-  shotOfEvents(ids: string[]) {
+  /** `of` (D687): a period with these events in it, by its own name and dates. */
+  shotOfEvents(ids: string[], of?: { name: string; start: Instant; end: Instant }) {
     const w = this.world;
     const evs = (w ? ids.map((id) => w.get('event', id)).filter((e): e is EventRow => !!e) : []).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
-    if (!w || !evs.length) return;
-    const start = fromStore(evs[0].start_day, evs[0].start_ms);
-    const last = evs.reduce((m, e) => { const t = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : fromStore(e.start_day, e.start_ms); return compare(t, m) > 0 ? t : m; }, start);
+    if (!w || (!evs.length && !of)) return;
+    const start = of?.start ?? fromStore(evs[0].start_day, evs[0].start_ms);
+    const last = of?.end ?? evs.reduce((m, e) => { const t = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : fromStore(e.start_day, e.start_ms); return compare(t, m) > 0 ? t : m; }, start);
     const end = last.day > start.day ? last : add(start, 30);
-    const name = evs.length === 1 ? evs[0].name : `${evs[0].name} to ${evs[evs.length - 1].name}`;
+    const name = of?.name ?? (evs.length === 1 ? evs[0].name : `${evs[0].name} to ${evs[evs.length - 1].name}`);
     // (D518, journeys-18) Framed on the land and places the events change when they are out of view; else as viewed.
     let cam = this.camera;
     const box = this.engine ? eventsBox(w, this.engine, evs.map((e) => e.id), this.spaceId) : null;
     if (box && !boxInView(cam, box, this.mapSize[0], this.mapSize[1])) cam = cameraOn(cam, box, this.mapSize[0], this.mapSize[1]) ?? cam;
-    const plain = defaultShot(this.spaceId, cam, start, this.engine ? eventsOver(w, this.engine, this.spaceId, evs.map((e) => e.id), end) : end);
+    const plain = defaultShot(this.spaceId, cam, start, this.engine && !of ? eventsOver(w, this.engine, this.spaceId, evs.map((e) => e.id), end) : end);
     if (this.branch !== MAIN_BRANCH) plain.branch = this.branch;
     // (D9008, border moves) It stands a moment before the first change, and gives the last its whole time.
     const settings = this.engine ? movingFilm(w, this.engine, plain) : plain;
-    const sid = this.execute((wd) => ({ ...createSequence(wd, name, settings), label: evs.length === 1 ? `A shot of "${name}"` : `A shot of ${evs.length} events` }));
+    const sid = this.execute((wd) => ({ ...createSequence(wd, name, settings), label: of || evs.length === 1 ? `A shot of "${name}"` : `A shot of ${evs.length} events` }));
     if (!sid) return;
     this.jumpTo('shots');
     this.set({ shotId: sid, shotFrame: 0, presentCamera: null, playing: false });
@@ -3562,6 +3563,8 @@ export class AppStore {
     let lo = Infinity, hi = -Infinity, hours = false;
     for (const e of w.rows('event')) { if (isBaseEvent(e.id)) continue; hours ||= e.start_ms !== 0 || !!e.end_ms; const a = e.start_day / 365.2425 + 1970, b = e.end_day !== null ? e.end_day / 365.2425 + 1970 : a; lo = Math.min(lo, a); hi = Math.max(hi, b); }
     for (const f of w.rows('effect')) if (f.at_day !== null) { const a = f.at_day / 365.2425 + 1970; lo = Math.min(lo, a); hi = Math.max(hi, a); }
+    // (D687) No events yet: the periods that are marked already.
+    if (!Number.isFinite(lo)) for (const p of periods(w)) { const a = p.start.day / 365.2425 + 1970, b = p.end.day / 365.2425 + 1970; hours ||= p.start.ms !== 0 || p.end.ms !== 0; lo = Math.min(lo, a); hi = Math.max(hi, b); }
     return Number.isFinite(lo) ? { start: lo, end: hi, hours } : null;
   }
   /** (D521, timeline-54) The timeline's years narrowed to some events (the chosen ones: the F key, the button, the menu). */

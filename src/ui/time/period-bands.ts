@@ -96,7 +96,7 @@ export function paintBehind(ctx: CanvasRenderingContext2D, list: readonly Period
   for (const { p, a, b } of seen) {
     const held = !!v.held?.has(p.id);
     if (p.ends === 'none' && !held) continue;
-    ctx.globalAlpha = p.ends === 'none' ? 0.45 : 0.75; ctx.strokeStyle = p.color; ctx.lineWidth = 1; ctx.setLineDash(p.ends === 'solid' ? [] : [5, 4]);
+    ctx.globalAlpha = 0.75; ctx.strokeStyle = p.color; ctx.lineWidth = 1; ctx.setLineDash(p.ends === 'solid' ? [] : [5, 4]);
     for (const [y0, y1] of p.ends === 'none' ? [[top, top + h]] : parts(p)) for (const e of [a, b]) if (e >= -1 && e <= w + 1) { const at = Math.round(e) + 0.5; ctx.beginPath(); ctx.moveTo(at, y0); ctx.lineTo(at, y1); ctx.stroke(); }
   }
   ctx.setLineDash([]); ctx.globalAlpha = 1;

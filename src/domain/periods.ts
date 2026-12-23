@@ -131,15 +131,15 @@ export function periodChapters(w: World, p: Pick<Period, 'on'>): ReadonlySet<str
 
 /** One line of periods, none over another. `row`: whose it is, `first`: the first of that row. */
 export interface PeriodLane { row: PeriodRow; first: boolean; list: Period[] }
-/** The rows as lines: a row whose periods overlap has as many as it needs. By their dates alone, so nothing jumps when the years in view change. */
-export function periodLanes(rows: readonly PeriodRow[], list: readonly Period[]): PeriodLane[] {
+/** The rows as lines: a row whose periods overlap has as many as it needs. By their dates alone, so nothing jumps when the years in view change. `stays`: rows that keep a line while they are empty (those the user made do anyway). */
+export function periodLanes(rows: readonly PeriodRow[], list: readonly Period[], stays?: ReadonlySet<string>): PeriodLane[] {
   const out: PeriodLane[] = [];
   for (const row of rows) {
     if (row.hidden) continue;
     const lanes: Period[][] = [], mine = list.filter((p) => p.row === row.id).sort(inOrder);
     for (const p of mine) { const l = lanes.find((q) => compare(q[q.length - 1].end, p.start) <= 0); if (l) l.push(p); else lanes.push([p]); }
     // (A row the user made stands empty too, to be filled.)
-    if (!lanes.length && row.id) lanes.push([]);
+    if (!lanes.length && (row.id || stays?.has(row.id))) lanes.push([]);
     lanes.forEach((l, i) => out.push({ row, first: !i, list: l }));
   }
   return out;
