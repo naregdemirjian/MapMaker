@@ -76,7 +76,7 @@ float sooner(vec4 l) { return min(u_sooner.x * log2(max((l.x + l.y + l.w) * u_so
 /** The rays: for every pixel the smooth light on its way to the eye (and how much of it is young light: the camera sets itself by that), and what the dust leaves of what lies behind. */
 export const RAYS_FS = `${PHOTO_HEAD}
 layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through;
-uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_scale, u_high, u_shift;
+uniform vec2 u_middle, u_part; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_scale, u_high, u_shift;          // (u_middle: where the lens points; u_part: the corner of this part in the whole picture, u_high pixels high)
 uniform sampler2D u_light, u_haze;
 uniform vec3 u_dust, u_in, u_out, u_body, u_heart, u_aged, u_young, u_thin; uniform vec4 u_old, u_deep;
 uniform vec3 u_left[${SHARES}], u_less[${SHARES}];          // what is left of the old light and of the middle-aged stars', their drawn stars taken off, by how much sooner these end
@@ -90,7 +90,7 @@ void main() {
   float t = max(-b - sqrt(c), -far * u_scale), t1 = -b + sqrt(c);
   if (abs(d.z) > 1e-6) { vec2 q = (vec2(4.0, -4.0) - o.z) / d.z; t = max(t, min(q.x, q.y)); t1 = min(t1, max(q.x, q.y)); }          // only the slab in which there is light
   if (t >= t1) return;
-  ivec2 at = ivec2(gl_FragCoord.xy); uint h = (uint(at.x) * 374761393u + uint(int(u_high) - 1 - at.y) * 668265263u) & 0x7fffffffu; h = ((h ^ (h >> 13)) * 1274126177u) & 0x7fffffffu;
+  ivec2 at = ivec2(gl_FragCoord.xy + u_part); uint h = (uint(at.x) * 374761393u + uint(int(u_high) - 1 - at.y) * 668265263u) & 0x7fffffffu; h = ((h ^ (h >> 13)) * 1274126177u) & 0x7fffffffu;
   float lot = fract(float(h & 0xffffu) / 65536.0 + u_shift);
   vec3 T = vec3(1.0), L = vec3(0.0), Y = vec3(0.0), p = o + t * d; float w = plane(p.xy); Sheet a = sheet(p.xy); float e = p.z - a.z, e2 = p.z - a.z2;
   for (int n = 0; n < 240; n++) {
@@ -135,11 +135,11 @@ float noise(vec3 p, uint s) {
 `;
 /** The view as the passes that count ask it: may what stands between these two ends of a column, so far spread, be in the picture? */
 const SEEN = `
-uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_distance;
+uniform vec2 u_middle, u_half; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_distance;
 bool seen(vec3 a, vec3 b, float wide) {
   a -= u_target; b -= u_target; float da = u_distance + dot(a, u_forward), db = u_distance + dot(b, u_forward), d = min(da, db); if (d < 1.0 + wide) return true;
   vec2 p = vec2(dot(a, u_right), dot(a, u_up)) * u_focal / da, q = vec2(dot(b, u_right), dot(b, u_up)) * u_focal / db, w = vec2(wide * u_focal / d) + 2.0;
-  return all(lessThan(min(p, q) - w, u_middle)) && all(greaterThan(max(p, q) + w, -u_middle));
+  return all(lessThan(min(p, q) - w, 2.0 * u_half - u_middle)) && all(greaterThan(max(p, q) + w, -u_middle));
 }
 `;
 /** Sums two by two cells up (a cell: how many lie in the first of its four, in the first two, the first three, all), and a point's way down them again. */
@@ -174,7 +174,7 @@ vec4 lawAt(int row, float x, vec2 span) { float k = clamp((x - span.x) / (span.y
 /** Where a point of light stands in the picture, and what the dust between it and the eye leaves of each colour. */
 const BEFORE_AND_PLACE = `
 // where it stands (pixels, the first one's middle at nought) and one over the square of a unit there
-bool inPicture(vec3 p, out vec3 at) { p -= u_target; float d = u_distance + dot(p, u_forward), s = u_focal / max(d, 1e-3); at = vec3(u_middle + s * vec2(dot(p, u_right), dot(p, u_up)) - 0.5, s * s); return d > 1.0 && at.x > -1.5 && at.y > -1.5 && at.x < 2.0 * u_middle.x + 0.5 && at.y < 2.0 * u_middle.y + 0.5; }
+bool inPicture(vec3 p, out vec3 at) { p -= u_target; float d = u_distance + dot(p, u_forward), s = u_focal / max(d, 1e-3); at = vec3(u_middle + s * vec2(dot(p, u_right), dot(p, u_up)) - 0.5, s * s); return d > 1.0 && at.x > -1.5 && at.y > -1.5 && at.x < 2.0 * u_half.x + 0.5 && at.y < 2.0 * u_half.y + 0.5; }
 vec3 before(vec3 p) {
   vec3 d = normalize(u_target - u_forward * u_distance - p); float tau = 0.0; Sheet a = sheet(p.xy); float e = p.z - a.z, e2 = p.z - a.z2;
 #ifdef LIFTED
@@ -199,7 +199,7 @@ vec3 before(vec3 p) {
  * It is laid over four by four pixels as a finer picture made smaller would show it, a little soft by the lens.
  */
 const LAY = `
-uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target, u_dust; uniform float u_focal, u_distance, u_sun, u_top;
+uniform vec2 u_middle, u_half; uniform vec3 u_right, u_up, u_forward, u_target, u_dust; uniform float u_focal, u_distance, u_sun, u_top;
 flat out vec2 v_at; flat out vec4 v_light, v_x, v_y;
 void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_at = vec2(0.0); v_light = v_x = v_y = vec4(0.0); }
 ${BEFORE_AND_PLACE}float cub(float t) { t = abs(t); return t < 1.0 ? 1.0 + t * t * (1.5 * t - 2.5) : t < 2.0 ? 2.0 + t * (-4.0 + t * (2.5 - 0.5 * t)) : 0.0; }
@@ -208,7 +208,7 @@ vec4 spot(float f, float alone) { vec4 o; for (int q = 0; q < 4; q++) { float t 
 // young: how much of it counts as the young stars' light, by which the camera sets itself
 void lay(vec3 p, vec3 at, vec3 light, float young) {
   light *= u_sun * at.z * before(p); vec2 i = floor(at.xy), f = at.xy - i; v_at = i - 1.0; float alone = smoothstep(1.0, 5.0, max(light.r, max(light.g, light.b))); v_x = spot(f.x, alone); v_y = spot(f.y, alone); v_light = vec4(light, young * dot(light, vec3(1.0 / 3.0)));
-  gl_PointSize = 4.0; gl_Position = vec4((i + 1.0) / u_middle - 1.0, 0.0, 1.0);
+  gl_PointSize = 4.0; gl_Position = vec4((i + 1.0) / u_half - 1.0, 0.0, 1.0);
 }
 `;
 export const LAY_FS = `${PHOTO_HEAD}
@@ -374,7 +374,7 @@ void main() {
 }`;
 /** The glowing cells as points (`parts`: the programs' parts; `pieces`: the finer pieces' cells): where the point stands, its light, its width. */
 export const GLOW_VS = (parts: string, pieces = false): string => `${PHOTO_HEAD}${parts}${CHANCE}${FIND}${SPACE}${RISE}${pieces ? PIECES.replace('uniform sampler2DArray u_near, u_stands; ', '') : ''}
-uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target, u_dust; uniform float u_focal, u_distance, u_sun, u_top, u_soft;
+uniform vec2 u_middle, u_half; uniform vec3 u_right, u_up, u_forward, u_target, u_dust; uniform float u_focal, u_distance, u_sun, u_top, u_soft;
 uniform usampler2D u_cells; uniform sampler2D u_from; uniform vec3 u_rose, u_salmon; uniform int u_each; uniform float u_deepCell;
 flat out vec3 v_c; flat out vec4 v_light;
 ${BEFORE_AND_PLACE}
@@ -390,8 +390,11 @@ void main() {
   float q = 0.7 * g.w / (2.5066 * 0.70711 * max(g.z * u_unit, 1e-3)); vec3 light = mix(u_rose, u_salmon, q / (q + 25.0)) * (g.w * cell * cell / float(each) * u_sun * at.z) * before(p);
   // as soft as a cell is wide (softer where one point stands for a whole cell), never harder than a pixel shows
   float w = sqrt((u_each > 1 ? 0.2025 : 0.64) * cell * cell * at.z + u_soft * u_soft), e = w < 0.8 ? 2.0 : ceil(2.7 * w); vec2 i = floor(at.xy), t = at.xy - i, sum = vec2(0.0); for (int l = -2; l < 4; l++) sum += exp(-0.5 * (t - float(l)) * (t - float(l)) / (w * w)); if (w >= 0.8) sum = vec2(2.5066283 * w);
-  v_c = vec3(at.xy + 0.5, -0.5 / (w * w)); v_light = vec4(light, dot(light, vec3(1.0 / 3.0))) / (sum.x * sum.y); gl_PointSize = 2.0 * e; gl_Position = vec4((i + 1.0) / u_middle - 1.0, 0.0, 1.0);
+  v_c = vec3(at.xy + 0.5, -0.5 / (w * w)); v_light = vec4(light, dot(light, vec3(1.0 / 3.0))) / (sum.x * sum.y); gl_PointSize = 2.0 * e; gl_Position = vec4((i + 1.0) / u_half - 1.0, 0.0, 1.0);
 }`;
 export const GLOW_FS = `${PHOTO_HEAD}
 flat in vec3 v_c; flat in vec4 v_light; out vec4 o;
 void main() { vec2 d = gl_FragCoord.xy - v_c.xy; o = v_light * exp(v_c.z * dot(d, d)); }`;
+/** A picture as it is (laid over another as one more sample of the same view). */
+export const SAME_FS = `${PHOTO_HEAD}uniform sampler2D u_from; out vec4 o;
+void main() { o = texelFetch(u_from, ivec2(gl_FragCoord.xy), 0); }`;

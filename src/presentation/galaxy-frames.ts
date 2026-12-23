@@ -98,7 +98,7 @@ export class GalaxyFrames {
           this.endPass();
           this.vol = galaxyVolume();
           if (!this.vol) throw new Error('This computer cannot draw the galaxy in 3D.');
-          this.pass = await this.vol.finalBegin(n.galaxy, n.look, shot, { samples, alpha: n.alpha, signal: this.stopper.signal, pause, smallSamples: t?.smallSamples, map: t?.map });
+          this.pass = await this.vol.finalBegin(n.galaxy, n.look, shot, { samples, alpha: n.alpha, over: true, signal: this.stopper.signal, pause, smallSamples: t?.smallSamples, map: t?.map });
           this.passFor = passFor;
         } else this.pass = await this.vol!.finalAim(this.pass, shot, { alpha: n.alpha });
         for (let i = 0; i < tiles.length; i++) {

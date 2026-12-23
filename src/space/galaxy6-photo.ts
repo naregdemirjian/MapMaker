@@ -12,7 +12,15 @@ import { type Make6, RADIUS } from './galaxy6-settings.ts';
 
 export type V3 = readonly [number, number, number];
 /** The camera: its three directions, what it looks at and from how far (units of the plan), its focal length and the picture's size (pixels). */
-export interface Eye6 { right: V3; up: V3; forward: V3; target: V3; distance: number; focal: number; width: number; height: number; /** A flat chart: no sky lies behind it. */ chart?: true }
+export interface Eye6 {
+  right: V3; up: V3; forward: V3; target: V3; distance: number; focal: number; width: number; height: number; /** A flat chart: no sky lies behind it. */ chart?: true;
+  /** A part of a larger picture (`partOf`): its corner there (pixels from the lower left one), and the larger picture's size. */
+  part?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+}
+/** The part of a view's picture from x, y (pixels from its lower left corner), w by h large: the same light to the last bit wherever the picture is cut. */
+export const partOf = (e: Eye6, x: number, y: number, w: number, h: number): Eye6 => ({ ...e, width: w, height: h, part: e.part ? { ...e.part, x: e.part.x + x, y: e.part.y + y } : { x, y, w: e.width, h: e.height } });
+/** Where in its picture a view's lens points (pixels from the lower left corner). */
+export const middleOf = (e: Eye6): readonly [number, number] => (e.part ? [e.part.w / 2 - e.part.x, e.part.h / 2 - e.part.y] : [e.width / 2, e.height / 2]);
 /** What the look's dials say; 1: as the study settled it. */
 export interface Look6 { exposure: number; dust: number; gas: number; young: number; core: number; stars: number; background: number; glow: number }
 export const PLAIN_LOOK: Look6 = { exposure: 1, dust: 1, gas: 1, young: 1, core: 1, stars: 1, background: 1, glow: 1 };
@@ -94,7 +102,7 @@ export function spaceValues(h: Held6, e: Eye6, look: Look6): Values {
   if (h.lifted) v.u_lifted = h.lifted;
   return v;
 }
-export const eyeValues = (e: Eye6): Values => ({ u_middle: [e.width / 2, e.height / 2], u_right: e.right, u_up: e.up, u_forward: e.forward, u_target: e.target, u_focal: e.focal, u_distance: e.distance, u_scale: perPixel(e), u_high: e.height });
+export const eyeValues = (e: Eye6): Values => ({ u_middle: middleOf(e), u_half: [e.width / 2, e.height / 2], u_part: e.part ? [e.part.x, e.part.y] : [0, 0], u_right: e.right, u_up: e.up, u_forward: e.forward, u_target: e.target, u_focal: e.focal, u_distance: e.distance, u_scale: perPixel(e), u_high: e.part?.h ?? e.height });
 /** Which of the programs' parts a galaxy asks for (the lifted gas only where it shows: from the side). */
 export const parts = (h: Held6, lifted: boolean): string => `${h.near ? '#define CLOSE\n' : ''}${lifted && h.lifted ? '#define LIFTED\n' : ''}`;
 export const withParts = (src: string, p: string): string => src.replace(GLSL.PHOTO_HEAD, GLSL.PHOTO_HEAD + p);
@@ -372,5 +380,10 @@ export class Photo6 {
 }
 /** Whether the gas lifted above the layer shows: from the side, below 25 degrees over the disc (measured: from there up it changes the picture by half a step of 255 or less; from the side by 1.4, in wisps before the bright middle). */
 export const showsLifted = (e: Eye6): boolean => Math.abs(e.forward[2]) < Math.sin((25 * Math.PI) / 180);
+/** One sample more in a picture's mean (`share`: how much of the mean it is). */
+export function addedJob(card: Card6, from: Pic, into: Pic, share: number): PhotoJob {
+  const gl = card.gl, j = card.pass<PhotoKind>('tone', into, GLSL.WHOLE_VS, GLSL.SAME_FS, () => ({ u_from: from }), 1);
+  return { ...j, draw: (a, n) => { const p = card.program(GLSL.WHOLE_VS, GLSL.SAME_FS); card.into(into); card.use(p, { u_from: from }); gl.bindVertexArray(emptyOf(card)); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendColor(0, 0, 0, share); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, a / into.w, into.w, n / into.w); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); } };
+}
 /** A picture emptied. */
 export const emptyJob = (card: Card6, p: Pic): PhotoJob => ({ kind: 'tone', units: 1, step: 1, weight: 1, draw: () => { card.into(p); card.gl.clearColor(0, 0, 0, 0); card.gl.clear(card.gl.COLOR_BUFFER_BIT); } });

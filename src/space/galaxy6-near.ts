@@ -10,7 +10,7 @@ import { BLOCK, FULL_VS, PARCEL_FS, PIECE_VS, PROBE_FS, SPOT_FS, SPOT_VS } from 
 import { blurJobs, carryValues, laidValues, spotValues, SUB, tablePic, toldValues, type Ground6 } from './galaxy6-make.ts';
 import type { Made6, Maps6 } from './galaxy6-making.ts';
 import { HALF_FS, NEAR_FS, STANDS_FS } from './galaxy6-near-glsl.ts';
-import type { Eye6, V3 } from './galaxy6-photo.ts';
+import { middleOf, type Eye6, type V3 } from './galaxy6-photo.ts';
 import { MOST_PIECES } from './galaxy6-photo-glsl.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
 
@@ -37,7 +37,7 @@ const CLOUDS = { deep: 0.00012, about: 0.006, least: 0.0015, most: 0.012, tall: 
  * deep, the folds are lost.
  */
 const CALM = 0.35;
-/** How much finer cells sharpen the gas, level by level, against the whole galaxy's: the mean of its contrast raised to the power it is evened by; its density where it glows (measured on the Milky Way and four other galaxies: docs/research/galaxy-look/b3/README.md). */
+/** How much finer cells sharpen the gas, level by level, against the whole galaxy's: the mean of its contrast raised to the power it is evened by; its density where it glows (measured on the Milky Way, where dust and glow come out as the whole galaxy's within a fiftieth and a tenth; on two others the dust within a twelfth, once a sixth: docs/research/galaxy-look/b3/README.md). */
 export const TIGHTER = [1, 0.975, 0.94, 0.915, 0.92, 0.93], DENSER = [1, 3.2, 6, 8, 8, 8];
 /** Lights of young clusters wider than this (units) are laid in the coarser of two pictures: no spot of light is larger than a card can draw. How far a light is looked up beside its place. */
 const WIDE_LIGHT = 0.03, LEAK = 0.12;
@@ -62,18 +62,19 @@ const FINE_ENOUGH = 0.7, STEP = 2;
 
 /** The pieces of a level that a view shows, the nearest to its middle first; no further than `most` (then one too many tells that there are more). */
 export function shownPieces(e: Eye6, level: number, warp: readonly [number, number, number, number], most: number): Array<[number, number]> {
-  const side = sideAt(level), rows = Math.round((2 * EXT) / side), high = 0.5, at = (p: V3): [number, number] => { const q = p.map((v, i) => v - e.target[i]) as unknown as V3, s = e.focal / (e.distance + dot(q, e.forward)); return [s * dot(q, e.right), s * dot(q, e.up)]; };
+  // (places in the picture are told from where its lens points: a part of a larger one lies beside that)
+  const side = sideAt(level), rows = Math.round((2 * EXT) / side), high = 0.5, [mx0, my0] = middleOf(e), cx = e.width / 2 - mx0, cy = e.height / 2 - my0, at = (p: V3): [number, number] => { const q = p.map((v, i) => v - e.target[i]) as unknown as V3, s = e.focal / (e.distance + dot(q, e.forward)); return [s * dot(q, e.right), s * dot(q, e.up)]; };
   // (where the picture's corners meet the galaxy's plane, and how far that goes with the height)
   const f = e.forward, flat = Math.abs(f[2]) < 1e-3, corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => {
-    const d = f.map((v, i) => v * e.focal + 0.5 * (a * e.width * e.right[i] + b * e.height * e.up[i])), o = e.target.map((v, i) => v - f[i] * e.distance); return [-1, 1].map((z) => { const t = (z * high - o[2]) / d[2]; return [o[0] + t * d[0], o[1] + t * d[1]]; });
+    const d = f.map((v, i) => v * e.focal + (cx + 0.5 * a * e.width) * e.right[i] + (cy + 0.5 * b * e.height) * e.up[i]), o = e.target.map((v, i) => v - f[i] * e.distance); return [-1, 1].map((z) => { const t = (z * high - o[2]) / d[2]; return [o[0] + t * d[0], o[1] + t * d[1]]; });
   }).flat(), range = (i: 0 | 1): [number, number] => (flat ? [0, rows - 1] : [Math.max(Math.floor((Math.min(...corners.map((c) => c[i])) + EXT) / side), 0), Math.min(Math.floor((Math.max(...corners.map((c) => c[i])) + EXT) / side), rows - 1)]);
   const [x0, x1] = range(0), [y0, y1] = range(1), found: Array<[number, number, number]> = []; if ((x1 - x0 + 1) * (y1 - y0 + 1) > 40 * most + 400) return new Array(most + 1).fill([0, 0]);
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     const X = -EXT + x * side, Y = -EXT + y * side, near = Math.hypot(Math.max(X, -X - side, 0), Math.max(Y, -Y - side, 0)); if (near > 19.4) continue;          // (no gas out there)
     const mx = X + side / 2, my = Y + side / 2, r = Math.hypot(mx, my), k = Math.min(Math.max((r - warp[1]) / warp[2], 0), 1) ** 2 * (3 - 2 * Math.min(Math.max((r - warp[1]) / warp[2], 0), 1)), up = warp[0] * k * k * Math.sin(Math.atan2(my, mx) - warp[3]), h = 0.09 + 0.07 * Math.min(Math.max((r - 8) / 8, 0), 1);
     const box = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => at([X + (n & 1) * side, Y + ((n >> 1) & 1) * side, up + (n & 4 ? h : -h)])), across = [box[1], box[2], box[4]].map((p) => [box[0][1] - p[1], p[0] - box[0][0]]);
-    if ([[1, 0], [0, 1], ...across].some(([a, b]) => { const v = box.map((p) => p[0] * a + p[1] * b), w = 0.5 * (Math.abs(a) * e.width + Math.abs(b) * e.height) + 2 * Math.hypot(a, b); return Math.min(...v) > w || Math.max(...v) < -w; })) continue;
-    const m = at([mx, my, up]); found.push([x, y, Math.hypot(m[0], m[1])]);
+    if ([[1, 0], [0, 1], ...across].some(([a, b]) => { const v = box.map((p) => (p[0] - cx) * a + (p[1] - cy) * b), w = 0.5 * (Math.abs(a) * e.width + Math.abs(b) * e.height) + 2 * Math.hypot(a, b); return Math.min(...v) > w || Math.max(...v) < -w; })) continue;
+    const m = at([mx, my, up]); found.push([x, y, Math.hypot(m[0] - cx, m[1] - cy)]);
   }
   return found.sort((a, b) => a[2] - b[2]).map(([x, y]) => [x, y]);
 }
@@ -91,14 +92,27 @@ export class Near6 {
   private laid: { key: string; close: Close6 | null } = { key: '', close: null }; private sets = 0; private asked: { key: string; is: Wanted6 | null } = { key: '', is: null };
   /** The most pieces a view may ask for (as many as are kept, or as soon as they are to be there); how wide a cell may be (pixels), if there is room. */
   most: number; enough = FINE_ENOUGH;
+  /**
+   * A large picture is drawn in parts: all of them have pieces of this one level (0: none) and no others, whatever else
+   * there is, so that it comes out the same each time and its parts meet. Null: each view has what it asks for itself.
+   */
+  only: number | null = null;
   constructor(card: Card6, s: Make6, m: Made6, maps: () => Pick<Maps6, 'plan' | 'sheet' | 'bends'>, room: number) { this.card = card; this.s = s; this.m = m; this.maps = maps; this.room = this.most = Math.min(room, MOST_PIECES); this.spare = Array.from({ length: this.room }, (_, i) => i); }
 
   /** The pieces a view asks for: so fine that a cell is no larger than `enough` of a pixel, if there are no more of them than `most`; else as fine as that allows. Null: the whole galaxy's cells do. */
   wanted(e: Eye6): Wanted6 | null {
-    const key = [e.width, e.height, e.focal, e.distance, ...e.target, ...e.forward].join(); if (this.asked.key === key) return this.asked.is;
+    const key = [e.width, e.height, ...middleOf(e), e.focal, e.distance, ...e.target, ...e.forward, this.only].join(); if (this.asked.key === key) return this.asked.is;
     let is: Wanted6 | null = null;
-    if (!e.chart) for (let level = Math.min(Math.ceil(Math.log2(cellAt(0) / (this.enough * (e.distance / e.focal)))), MOST_LEVEL); level > 0 && !is; level--) { const list = shownPieces(e, level, this.m.warp, this.most); if (list.length && list.length <= this.most) is = { level, list }; else if (!list.length) break; }
+    if (this.only !== null) { const list = this.only ? shownPieces(e, this.only, this.m.warp, this.room) : []; if (list.length && list.length <= this.room) is = { level: this.only, list }; }
+    else if (!e.chart) for (let level = this.levelOf(e); level > 0 && !is; level--) { const list = shownPieces(e, level, this.m.warp, this.most); if (list.length && list.length <= this.most) is = { level, list }; else if (!list.length) break; }
     this.asked = { key, is }; return is;
+  }
+  /** The level whose cells are fine enough for a view (0: the whole galaxy's own). */
+  private levelOf(e: Eye6): number { return e.chart ? 0 : Math.max(Math.min(Math.ceil(Math.log2(cellAt(0) / (this.enough * (e.distance / e.focal)))), MOST_LEVEL), 0); }
+  /** Which of these ways to cut a large picture into parts serves it best (`ways`: the parts of each, the best way first), and the level of the pieces for all of them: as fine as its pixels ask for, if those of every part find room together. */
+  cut(e: Eye6, ways: ReadonlyArray<readonly Eye6[]>): { at: number; level: number } {
+    for (let level = this.levelOf(e); level > 0; level--) for (let at = 0; at < ways.length; at++) if (ways[at].every((p) => shownPieces(p, level, this.m.warp, this.room).length <= this.room)) return { at, level };
+    return { at: 0, level: 0 };
   }
   /** How far the pieces for a view are: 2 all it asks for are there, 1 coarser ones stand in for some, 0 there are places without any. */
   stage(e: Eye6): 0 | 1 | 2 {
@@ -110,13 +124,13 @@ export class Near6 {
 
   /** The work on the next piece a view asks for (it goes on where it was left); null: all of them are there. First come a few coarser ones that cover the view, then its own. */
   next(e: Eye6): { list: MakeJob[]; at: { n: number } } | null {
-    const w = this.wanted(e); this.now++; if (!w) { this.drop(); this.shut(); return null; }
+    const w = this.wanted(e); this.now++; if (!w) { this.drop(); if (this.only === null) this.shut(); return null; }
     const own = w.list.map(([x, y]) => nameOf(w.level, x, y)), names = new Set(own), lack = w.list.filter(([x, y]) => !this.pieces.has(nameOf(w.level, x, y)));
     for (const [x, y] of w.list) { const p = this.standIn(w.level, x, y); if (p) p.used = this.now; }
     let level = w.level, next: [number, number] | undefined = lack[0];
-    if (w.level > STEP) { const bare = lack.find(([x, y]) => !this.standIn(w.level, x, y)); if (bare) { level -= STEP; next = [bare[0] >> STEP, bare[1] >> STEP]; names.add(nameOf(level, ...next)); } }
+    if (this.only === null && w.level > STEP) { const bare = lack.find(([x, y]) => !this.standIn(w.level, x, y)); if (bare) { level -= STEP; next = [bare[0] >> STEP, bare[1] >> STEP]; names.add(nameOf(level, ...next)); } }
     const m = this.making; if (m && names.has(nameOf(m.piece.level, m.piece.x, m.piece.y)) && m.piece.level === level) return m;
-    this.drop(); if (!next) { this.shut(); return null; }
+    this.drop(); if (!next) { if (this.only === null) this.shut(); return null; }
     if (!this.spare.length) { const old = [...this.pieces].filter(([n]) => !names.has(n)).sort((a, b) => a[1].used - b[1].used)[0]; if (!old) return null; this.pieces.delete(old[0]); this.spare.push(old[1].layer); }
     const piece: Piece6 = { level, x: next[0], y: next[1], layer: this.spare.pop()!, used: this.now }, pics = new Set<Pic>();
     const making = { piece, pics, list: this.jobs(piece, pics), at: { n: 0 } }; this.making = making; return making;
@@ -141,7 +155,7 @@ export class Near6 {
     const level = w.level + finer, side = sideAt(level), first = [0, 1].map((i) => Math.floor(((Math.min(...w.list.map((p) => p[i])) + Math.max(...w.list.map((p) => p[i])) + 1) / 2) * 2 ** finer) - PAGES / 2), data = new Uint32Array(2 * PAGES * PAGES), on = new Set<Piece6>(), seen = new Set(w.list.map(([x, y]) => nameOf(0, x, y)));
     for (let j = 0; j < PAGES; j++) for (let i = 0; i < PAGES; i++) for (let up = 0; up < level; up++) {
       const x = first[0] + i, y = first[1] + j, p = this.pieces.get(nameOf(level - up, x >> up, y >> up)); if (!p) continue;
-      const c = 2 * (j * PAGES + i), m = (1 << up) - 1; data[c] = p.layer + 1; data[c + 1] = up | ((x & m) << 4) | ((y & m) << 10); if (seen.has(nameOf(0, x >> finer, y >> finer))) on.add(p); break;
+      const c = 2 * (j * PAGES + i), m = (1 << up) - 1, told = seen.has(nameOf(0, x >> finer, y >> finer)); if (this.only !== null && !told) break; data[c] = p.layer + 1; data[c + 1] = up | ((x & m) << 4) | ((y & m) << 10); if (told) on.add(p); break;
     }
     if (!on.size) return null;
     const s = this.store!, key = `${level}:${first}:${data.join()}:${[...on].map((p) => p.layer)}`;
