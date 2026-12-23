@@ -9,6 +9,8 @@ import type { GalaxyFace } from './galaxy-design.ts';
 import { assetUrl } from '../render-engine/assets.ts';
 import { galaxyPainter, pictureExtent, type GalaxyPictureSpec } from './galaxy-picture.ts';
 import { galaxyShapeKey } from './galaxy-look.ts';
+import { isNewMilkyWay } from './galaxy-milky-way.ts';
+import { draws6 } from './galaxy6-view-on.ts';
 
 /** Raised whenever the painter paints differently: pictures kept from before are made again. */
 export const PAINTER_VERSION = 1;
@@ -217,14 +219,21 @@ function startBake(e: Entry): Promise<GalaxyImage> {
 // the map lays it on the galactic plane, in place of the picture painted here, so that the galaxy looks there as it
 // does in 3D. While it loads, nothing; if it cannot be read, the painted picture.
 
-/** A studio galaxy's face-on picture, while it shows the galaxy's shape as it is now (null: none, or of another shape). */
-export function currentFace(g: GalaxySettings): GalaxyFace | null {
+type Face = Pick<GalaxyFace, 'file' | 'size' | 'extent'>;
+/**
+ * (D3015) The default Milky Way's comes with the software: photographed beforehand by the new look, straight down, without a
+ * sky (docs/research/galaxy-look/b4/README.md says how it is made anew). The globe's far view shows it too.
+ */
+export const MILKY_WAY_FACE: Readonly<Face> = { file: 'data/galaxies/milky-way.webp', size: 4096, extent: 64800 };
+/** A galaxy's face-on picture, while it shows the galaxy's shape as it is now (null: none, or of another shape). */
+export function currentFace(g: GalaxySettings): Readonly<Face> | null {
   const f = studioDesign(g)?.face;
-  return f && f.shape === galaxyShapeKey(g) ? f : null;
+  if (f) return f.shape === galaxyShapeKey(g) ? f : null;
+  return isNewMilkyWay(g) && draws6(g) ? MILKY_WAY_FACE : null;
 }
 interface FaceEntry { image: GalaxyImage | null; failed: boolean; ready: Promise<GalaxyImage | null> }
 const faces = new Map<string, FaceEntry>();
-function faceEntry(f: GalaxyFace, g: GalaxySettings): FaceEntry {
+function faceEntry(f: Readonly<Face>, g: GalaxySettings): FaceEntry {
   const url = assetUrl(f.file);
   let e = faces.get(url);
   if (e) return e;

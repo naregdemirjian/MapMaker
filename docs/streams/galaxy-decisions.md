@@ -12,7 +12,15 @@ what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.
 **Its star systems show quietly where they crowd.** Their white dots looked like the galaxy's own stars, and from the side they lay over the dust lane like beads. Now each is as plain as it has room (full at some 30 pixels to itself; a seventh of that at the least), so they are quiet in the whole view, gone from the lane, and plain close in.
 With a tool in hand that takes star systems (Star systems, Lanes) all are plain; one chosen or held always is.
 
-**Seen in the app** (`b4-4-in-the-app-as-it-opens.jpg`, `b4-5-in-the-app-from-the-side.jpg`). Two new tests. Behind the switch, like the rest.
+**Seen in the app** (`b4-4-in-the-app-as-it-opens.jpg`, `b4-5-in-the-app-from-the-side.jpg`).
+
+**A picture from above comes with the software** (`data/galaxies/milky-way.webp`, 4,096 px across 129,600 light-years, 1.7 MB): the same galaxy photographed by the new look straight down, without a sky or a camera's noise. A computer without 3D graphics lays it on the disc, as it does a studio galaxy's own (D901), in place of the painted one (`b4-6-without-3d-graphics.jpg`).
+**The globe's far view shows it too** (`b4-7-the-globe-far-out.jpg`: today's, then the new), with the names and symbols of the galaxy map and quiet star systems.
+Its making again, after a change to the Milky Way's look: `docs/research/galaxy-look/b4/README.md`.
+
+**An old fault of the globe mended on the way** (its area told): while the camera went straight out or in, the galaxy's picture stood still under its moving names, because the renderer was told the camera's direction and not how far off it was. One line in `globe-space.ts`, and a test.
+
+Three new tests and one more line in the globe's. All behind the switch, but for the globe's mend. **Not yet**: the switch (after step 3b).
 
 ## D3013 (23 December 2026): the look's worst known fault mended: pink clouds and young star clouds of uneven sizes, in every kind
 

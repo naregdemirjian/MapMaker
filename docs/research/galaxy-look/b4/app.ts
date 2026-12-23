@@ -16,5 +16,11 @@ const stages: Record<string, (...a: string[]) => Promise<void>> = {
     await camera(h, { lat: 1 }); await rest('3-from-the-side'); await camera(h, { lat: 12 }); await rest('4-low');
     await camera(h, { lat: 50, zoom: 3 }); await h.page.getByTestId('space-home').click(); await rest('5-whole-map-button'); console.log(JSON.stringify(await h.page.evaluate(() => (window as any).__mapmaker.store.camera)));
   },
+  /** Without 3D graphics: the picture that comes with the software, laid on the disc; then what the globe shows far out. */
+  async flat(on = 'on') {
+    await h.page.evaluate((v) => { const m = (window as any).__mapmaker; m.setLook6(v === 'on', 0); m.setGalaxyVolume(false); }, on);
+    await openGalaxy(h); await h.page.waitForTimeout(6000); await shot(h, 'flat-1-as-it-opens');
+    for (const [name, cam] of [['2-above', { lat: 89.9 }], ['3-low', { lat: 8 }], ['4-near', { lat: 60, zoom: 2.4, target: [-14000, 9000, 0] }]] as const) { await camera(h, cam as any); await h.page.waitForTimeout(1500); await shot(h, `flat-${name}`); }
+  },
 };
 try { await h.open(); h.page.setDefaultTimeout(600000); await h.page.evaluate(() => (window as any).__mapmaker.store.set({})); await stages[stage](...args); await h.finish(); } catch (e) { await h.page?.screenshot({ path: `${h.out}/FAILED.png` }).catch(() => undefined); await h.finish(e); }
