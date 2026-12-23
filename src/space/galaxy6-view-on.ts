@@ -3,6 +3,7 @@
 // stands (`galaxyLens`), so that what is drawn over a galaxy always lies on it.
 import { studioDesign, type GalaxySettings } from './galaxy.ts';
 import { galaxyShapeKey, type GalaxyRender } from './galaxy-look.ts';
+import { isNewMilkyWay } from './galaxy-milky-way.ts';
 import { WHOLE, type Fine6 } from './galaxy6-make.ts';
 import { FAR_OFF } from './galaxy6-photo.ts';
 import { milkyWayPlan, studioPlan, type Plan6 } from './galaxy6-plan.ts';
@@ -23,11 +24,11 @@ let on: On6 | null = null;
 export function setLook6(v: boolean | 'tiny', quick?: number): void { on = v ? { ...(v === 'tiny' ? TINY : { draft: DRAFT, whole: WHOLE }), ...(quick === undefined ? {} : { quick }) } : null; }
 export const look6 = (): On6 | null => on;
 
-/** Whether look 6 draws this galaxy: the Milky Way as every new map has it, and the studio's galaxies of the studio's own shape. */
+/** Whether look 6 draws this galaxy: the Milky Way with its new arms (D3012; one of a map made before keeps its arms and its look, until step 7), and the studio's galaxies of the studio's own shape. */
 export function draws6(g: GalaxySettings | null | undefined): boolean {
   if (!on || !g) return false;
   const d = studioDesign(g);
-  return d ? d.gen.shape >= 1 : g.kind === 'milkyway';
+  return d ? d.gen.shape >= 1 : isNewMilkyWay(g);
 }
 /** What a new map of the Milky Way keeps to be the one with the new arms (galaxy-milky-way.ts), once look 6 draws it (D3012). */
 export const newMilkyWay = (): { layout?: 2 } => (on ? { layout: 2 } : {});

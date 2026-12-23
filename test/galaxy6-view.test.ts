@@ -18,6 +18,8 @@ import { above, exposureAt, eyeOf, follows, measured, placeIn, shownIn } from '.
 import { DEVELOP } from '../src/space/galaxy6-photo-tone.ts';
 import { CAMERA_DISTANCE, makeSpaceView, widerSpace, type Vec3 } from '../src/space/space-view.ts';
 
+/** The Milky Way of new maps. */
+const MILKY_WAY: GalaxySettings = { ...DEFAULT_GALAXY, layout: 2 };
 const CAM = { lon: -60, lat: 28, zoom: 0, rotation: 0, projection: 'equirectangular' as const };
 afterEach(() => setLook6(false));
 
@@ -26,11 +28,11 @@ test('off, nothing is drawn by look 6 and every lens is the one of every map of 
   assert.deepEqual(makeSpaceView(CAM, 1916, 1118, 60000, false, galaxyLens(DEFAULT_GALAXY)).eye, makeSpaceView(CAM, 1916, 1118, 60000).eye);
 });
 
-test('on: the Milky Way of every new map and the studio\'s own galaxies, seen by a long lens; not a galaxy of the six settings alone', () => {
+test('on: the Milky Way of every new map and the studio\'s own galaxies, seen by a long lens; not a Milky Way of before, nor a galaxy of the six settings alone', () => {
   setLook6(true);
   const old: GalaxySettings = { ...DEFAULT_GALAXY, kind: 'invented', seed: 7 }, studio: GalaxySettings = { ...old, v: 2, design: newDesign(old, 5) };
-  assert.ok(draws6(DEFAULT_GALAXY)); assert.ok(draws6(studio)); assert.equal(draws6(old), false); assert.equal(draws6(null), false);
-  assert.equal(galaxyLens(DEFAULT_GALAXY), FAR_OFF); assert.equal(galaxyLens(old), CAMERA_DISTANCE); assert.equal(galaxyLens(undefined), CAMERA_DISTANCE); assert.deepEqual(lensNote(DEFAULT_GALAXY), { lens: FAR_OFF });
+  assert.ok(draws6(MILKY_WAY)); assert.ok(draws6(studio)); assert.equal(draws6(DEFAULT_GALAXY), false); assert.equal(draws6(old), false); assert.equal(draws6(null), false);
+  assert.equal(galaxyLens(MILKY_WAY), FAR_OFF); assert.equal(galaxyLens(old), CAMERA_DISTANCE); assert.equal(galaxyLens(undefined), CAMERA_DISTANCE); assert.deepEqual(lensNote(MILKY_WAY), { lens: FAR_OFF });
   setLook6('tiny'); assert.deepEqual(look6(), TINY); setLook6('tiny', 0); assert.equal(look6()!.quick, 0);
 });
 
@@ -44,7 +46,7 @@ test('whatever the lens, what the eye circles is as large and as far across the 
 
 test('the map\'s own view of a galaxy is the photograph\'s: a place lies where its star does', () => {
   setLook6(true);
-  const R = galaxyModel(DEFAULT_GALAXY).radiusLy, ly = R / RADIUS, v = makeSpaceView({ ...CAM, lat: 40, lon: 25, zoom: 0.7, target: [5000, -9000, 200] }, 1600, 900, R, false, galaxyLens(DEFAULT_GALAXY)), e = longLens(40, 25, 0.7, 1600, 900, [5000 / ly, -9000 / ly, 200 / ly]);
+  const R = galaxyModel(MILKY_WAY).radiusLy, ly = R / RADIUS, v = makeSpaceView({ ...CAM, lat: 40, lon: 25, zoom: 0.7, target: [5000, -9000, 200] }, 1600, 900, R, false, galaxyLens(MILKY_WAY)), e = longLens(40, 25, 0.7, 1600, 900, [5000 / ly, -9000 / ly, 200 / ly]);
   for (const p of [[-26670, 0, 0], [12000, 30000, -400], [0, 0, 5000]] as Vec3[]) {
     const q = p.map((c, i) => c / ly - e.target[i]), d = e.distance + q[0] * e.forward[0] + q[1] * e.forward[1] + q[2] * e.forward[2], s = e.focal / d, at = v.project(p)!;
     assert.ok(Math.abs(at[0] - (800 + s * (q[0] * e.right[0] + q[1] * e.right[1] + q[2] * e.right[2]))) < 1e-6); assert.ok(Math.abs(at[1] - (450 - s * (q[0] * e.up[0] + q[1] * e.up[1] + q[2] * e.up[2]))) < 1e-6);

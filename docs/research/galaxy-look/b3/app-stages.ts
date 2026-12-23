@@ -207,3 +207,21 @@ export async function points(h: Harness, on = 'on', zooms = '0,0.5,1,1.5,2,2.5,3
     console.log(`zoom ${z}: ${r.points.reduce((a: number, b: number) => a + b, 0).toFixed(2)} million (${r.points.join(' + ')}), a picture every ${r.took} ms`);
   }
 }
+/**
+ * A turn as a card that keeps up shows it: three moments far apart, each while the view turns so slowly (`step`: degrees
+ * a frame) that this computer's pictures keep up too; then it stands still.
+ */
+export async function turned(h: Harness, on = 'on', step = '0.04'): Promise<void> {
+  await on6(h, on); await openGalaxy(h); await done(h, 'done', 400);
+  let n = 0; for (const [lon, lat] of [[-20, 24], [30, 36], [80, 52]]) {
+    await camera(h, { lon, lat }); await h.page.waitForTimeout(300); await until(h, 'at rest', (s) => s.drawn?.samples >= 1, 60);
+    await move(h, Number(step), Number(step) / 6); await h.page.waitForTimeout(9000); await shot(h, `turned-${++n}`); console.log(`while it turns: ${frames(await stand(h))}`, JSON.stringify((await state(h)).drawn));
+  }
+  await done(h, 'at rest', 100); await shot(h, 'turned-4-rest');
+}
+/** Closer than the whole galaxy's cells reach (step 3b's pieces are not there yet): that nothing breaks, and how it looks. */
+export async function close(h: Harness, on = 'on', zooms = '3.5,5,6'): Promise<void> {
+  await on6(h, on); await openGalaxy(h); await done(h, 'done', 400);
+  for (const z of zooms.split(',').map(Number)) { await camera(h, { lat: 45, lon: -60, zoom: z, target: [-22000, 9000, 0] }); await h.page.waitForTimeout(2500); await shot(h, `close-${z}-at-once`); await done(h, `zoom ${z}`, 300); await shot(h, `close-${z}`); console.log(await stateLine(h)); }
+}
+const stateLine = async (h: Harness): Promise<string> => { const s = await state(h); return `held ${s.held} MB, at most ${s.most}, ${s.error ?? 'no fault'}`; };

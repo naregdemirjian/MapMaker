@@ -53,8 +53,8 @@ import { armNames, newDesign, type GalaxyDesign } from '../src/space/galaxy-desi
 import { galaxyShapeKey } from '../src/space/galaxy-look.ts';
 
 process.env.MAPMAKER_E2E_VIEWPORT ??= '1916x1118';
-// (D911: GALAXY_PORT for a second run beside another.)
-const h = new Harness('galaxy-studio', Number(process.env.GALAXY_PORT ?? 4431));
+// (D911: GALAXY_PORT for a second run beside another; its folders its own, D3011.)
+const h = new Harness(process.env.GALAXY_PORT ? `galaxy-studio-${process.env.GALAXY_PORT}` : 'galaxy-studio', Number(process.env.GALAXY_PORT ?? 4431));
 const REF = join(ROOT, 'e2e', 'reference', 'galaxy-stills');
 const WRITE = process.env.GALAXY_FINGERPRINTS === 'write', ADD = process.env.GALAXY_FINGERPRINTS === 'add';
 const ONLY = process.env.GALAXY_STUDIO_ONLY;
