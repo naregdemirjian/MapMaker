@@ -7,6 +7,7 @@ import { nameWidth } from '../label-width.ts';
 import { chooseUnit, RULER_GROUND, ticks } from '../time/axis.ts';
 import { GROUND, MUTED, paintPlate, RECORDED, WORDS } from '../time/paint.ts';
 import { uiFont } from '../ui-font.ts';
+import { TO_NAME } from './list.ts';
 import { beginsAt, CARDS, cardY, countSays, fits, laneY, xOf, type CardSize, type Row, type Rows, type Scale } from './rows.ts';
 import { ALSO, ALSO_MOST, STAR, type Chapter, type Item } from './story.ts';
 
@@ -203,7 +204,7 @@ function paintEach(ctx: CanvasRenderingContext2D, v: RowsView, rows: readonly Ro
     ctx.globalAlpha = 1;
     // ---- the names, and how many have none
     if (v.list) {
-      for (const n of r.names?.names ?? []) { const x = v.items.get(n.id), l = x && look(x); if (!x || l!.held || n.b - shift <= 0 || n.a - shift >= w) continue; ctx.globalAlpha = l!.faded ? 0.25 : 1; besideBar(ctx, x, (n.left ? n.a : n.x + 7) - shift, y, !!l!.chosen); }
+      for (const n of r.names?.names ?? []) { const x = v.items.get(n.id), l = x && look(x); if (!x || l!.held || n.b - shift <= 0 || n.a - shift >= w) continue; ctx.globalAlpha = l!.faded ? 0.25 : 1; besideBar(ctx, x, (n.left ? n.a : n.x + TO_NAME) - shift, y, !!l!.chosen); }
       ctx.globalAlpha = 1;
       continue;
     }
@@ -257,7 +258,7 @@ export function paintHeld(ctx: CanvasRenderingContext2D, v: RowsView, held: Held
       if (!to || r.look === 'away') continue;
       const l = { ...v.look(x), held: false }, x0 = at(to.ys), small = r.look === 'tight' || r.look === 'one', put = r.names?.names.find((n) => n.id === x.id);
       (v.list && r.look === 'one' ? bar : mark)(ctx, x0, at(to.ye), y, v.colour(ch, x), l, !!x.key, w);
-      if (v.list) { if (put) besideBar(ctx, x, put.left ? x0 - (put.x - put.a) : at(to.ye) + 7, y, true); continue; }
+      if (v.list) { if (put) besideBar(ctx, x, put.left ? x0 - (put.x - put.a) : at(to.ye) + TO_NAME, y, true); continue; }
       // (Its card is moved by the page.)
       if (put || !r.cards?.cards.some((c) => c.id === x.id)) name(ctx, x, put && r.look === 'one' ? Math.max(x0, at(to.ye)) : x0, put ? y0 + laneY(r, put.lane) : r.look === 'one' || r.look === 'shut' ? y : y0 + laneY(r, 0), !!put?.left, small, v.colour(ch, x), l, [], put && r.look === 'one' ? 'line' : 'mark');
       else { ctx.fillStyle = STEM; const c = r.cards!.cards.find((q) => q.id === x.id)!; ctx.fillRect(Math.round(x0), y + 5, 1, y0 + cardY(r, c.row) - y - 5); }

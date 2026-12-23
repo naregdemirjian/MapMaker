@@ -13,8 +13,10 @@ import { LOOSE, PLAIN, type Chapter, type Item } from './story.ts';
 
 /** (Pixels.) The height of an event's line, and of a chapter's heading. */
 export const LINE = 30, HEADING = 34;
-/** (Pixels.) How far a chapter inside another stands in, and a part of an event; where names begin; from a bar to its name. */
-const IN_CHAPTER = 14, IN_EVENT = 18, HEAD = 8, NAME = 26, TO_NAME = 7;
+/** (Pixels.) How far a chapter inside another stands in, and a part of an event; where names begin. */
+const IN_CHAPTER = 14, IN_EVENT = 18, HEAD = 8, NAME = 26;
+/** From an event's bar to its name on the years: clear of the ring around a chosen one. */
+export const TO_NAME = 11;
 
 /** What is folded by hand: a chapter's lines, and the parts of an event. (The keys the Table and the Outline had.) */
 export const foldOf = { chapter: (id: string): string => `chap:${id === UNSORTED ? 'none' : id}`, event: (id: string): string => `ol:${id}` };

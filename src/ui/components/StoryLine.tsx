@@ -516,7 +516,7 @@ export function StoryLine() {
     const spans = new Map<string, SectionSpan & { head: string; date: string }>();
     for (const sp of sectionSpans(settings.sections, (id) => {
       const e = world.get('event', id);
-      if (!e) return null;
+      if (!e || undated(e)) return null;
       return { t0: toApproxYear(fromStore(e.start_day, e.start_ms)), t1: e.end_day !== null ? toApproxYear(fromStore(e.end_day, e.end_ms ?? 0)) : null, name: settings.looks[id]?.name?.trim() || e.name };
     }, (d) => toApproxYear(instant(d)))) {
       // (Until the next: its last year is the one before the next begins, not the next's first.)

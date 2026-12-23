@@ -3,6 +3,7 @@
 // as "+ name" buttons, never filled in unasked.
 import { useState } from 'react';
 import { useStore } from '../store.ts';
+import { undated } from '../../world-model/schema.ts';
 import { fromStore } from '../../core-time/index.ts';
 import { takesPartOf, setTakesPart, suggestedTakesPart, fromTyped, toggled, sameOne, canTakePart, type TakesPart } from '../../domain/takes-part.ts';
 import { PropGroup } from '../shell/Group.tsx';
@@ -19,7 +20,7 @@ export function TakesPartGroup({ eventId }: { eventId: string }) {
   // A thing's name, and the one it had on the event's date where they differ ("Prussia (then Brandenburg)").
   const nameOf = (one: TakesPart) => {
     if ('name' in one) return one.name;
-    const own = w.get('entity', one.entity)!.name, then = s.engine?.nameAt(one.entity, at);
+    const own = w.get('entity', one.entity)!.name, then = undated(e) ? null : s.engine?.nameAt(one.entity, at);
     return then && then !== own ? `${own} (then ${then})` : own;
   };
   const chosen = new Set(list.flatMap((o) => ('entity' in o ? [o.entity] : [])));

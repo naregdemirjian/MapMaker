@@ -2635,7 +2635,7 @@ export class AppStore {
   /** `of` (D687): a period with these events in it, by its own name and dates. */
   shotOfEvents(ids: string[], of?: { name: string; start: Instant; end: Instant }) {
     const w = this.world;
-    const evs = (w ? ids.map((id) => w.get('event', id)).filter((e): e is EventRow => !!e) : []).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
+    const evs = (w ? ids.map((id) => w.get('event', id)).filter((e): e is EventRow => !!e && !undated(e)) : []).sort((a, b) => a.start_day - b.start_day || a.start_ms - b.start_ms);
     if (!w || (!evs.length && !of)) return;
     const start = of?.start ?? fromStore(evs[0].start_day, evs[0].start_ms);
     const last = of?.end ?? evs.reduce((m, e) => { const t = e.end_day !== null ? fromStore(e.end_day, e.end_ms ?? 0) : fromStore(e.start_day, e.start_ms); return compare(t, m) > 0 ? t : m; }, start);

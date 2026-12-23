@@ -153,7 +153,7 @@ export function Timeline() {
     for (const id of now) {
       if (before.has(id) || id === BASE_EVENT_ID) continue;
       const e = w.get('event', id);
-      if (!e) continue;
+      if (!e || undated(e)) continue;
       const a = toApproxYear(fromStore(e.start_day, e.start_ms)), b = e.end_day !== null ? toApproxYear(fromStore(e.end_day, e.end_ms ?? 0)) : a;
       lo = Math.min(lo, a); hi = Math.max(hi, b);
     }

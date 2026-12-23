@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { UNSORTED } from '../src/domain/chapters.ts';
 import type { EventRow } from '../src/world-model/schema.ts';
 import type { Item } from '../src/ui/timeline/story.ts';
-import { aboveIn, addLineId, beneath, comesAfter, foldOf, HEADING, headingOver, inward, LINE, lineAt, lineId, listOf, listRows, NEW_LINE, outward, type ListAsks, type ListChapter, type Writing } from '../src/ui/timeline/list.ts';
+import { aboveIn, addLineId, beneath, comesAfter, foldOf, HEADING, headingOver, inward, LINE, lineAt, lineId, listOf, listRows, NEW_LINE, outward, TO_NAME, type ListAsks, type ListChapter, type Writing } from '../src/ui/timeline/list.ts';
 
 const item = (id: string, ys: number, ye = ys): Item => ({ id, e: { id, name: id, created_seq: 0 } as EventRow, name: id, off: false, ys, ye, w: 40, small: 36, weight: 0, land: 0, of: [] });
 /** A war of three battles (one of them a siege with an assault in it), a peace; a second front inside the war's chapter; a fair in none. */
@@ -134,11 +134,11 @@ test('on the years: the name after the bar, or before it where it would run out 
   const l = listOf(ask()), s = { origin: 1200, k: 100, right: 1100 }, rows = listRows(l, s, 1200, 1212, () => 60), of = (id: string) => rows.rows[l.at.get(lineId(id))!];
   assert.equal(rows.rows.length, l.lines.length);
   assert.deepEqual([of('siege').look, of('siege').y, of('siege').line, rows.rows[0].look], ['one', HEADING + LINE, LINE / 2, 'shut']);
-  assert.deepEqual([of('siege').names!.names[0].x, of('siege').names!.names[0].left, of('siege').names!.names[0].b], [400, false, 467]);
+  assert.deepEqual([of('siege').names!.names[0].x, of('siege').names!.names[0].left, of('siege').names!.names[0].b], [400, false, 400 + TO_NAME + 60]);
   // (The peace is a year before the view's end, 100 pixels: its name of 60 fits; one of 110 stands before its mark.)
   assert.equal(of('peace').names!.names[0].left, false);
   const wide = listRows(l, s, 1200, 1212, () => 110).rows[l.at.get(lineId('peace'))!].names!.names[0];
-  assert.deepEqual([wide.left, wide.x, wide.a], [true, 1100, 1100 - 7 - 110]);
+  assert.deepEqual([wide.left, wide.x, wide.a], [true, 1100, 1100 - TO_NAME - 110]);
   // (Nowhere to stand: after it, as ever.)
   assert.equal(listRows(l, s, 1200, 1201, () => 200).rows[l.at.get(lineId('war'))!].names!.names[0].left, false);
 });
