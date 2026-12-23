@@ -7,6 +7,7 @@
 import sys, os, json, math, time, pickle, numpy as np
 H_ = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(H_, '..', k) for k in ('kit5', 'kit4', 'kit3')]
 import cam8, make7, make8, light8, flat8, stars8, tone8, tone9
+from cam8 import SB
 from PIL import Image
 f = np.float32
 
@@ -31,11 +32,21 @@ def ready(name):
     G = pickle.load(open(cam8.O + 'G3_%s.pkl' % name, 'rb')); G['K'] = {**G['K'], **make7.F7, **cam8.F8, **light8.L8, **G.get('own', {})}; light8.light8(G, G['K']); born = cam8.pink_law(G); return G, born
 
 
+ray = {}; march0 = flat8.march
+
+
+def march(*a):          # what the rays gather of the pink, apart from what the glowing points bring
+    m = march0(*a); ray['pink'] = m[:, :, 2].copy(); return m
+
+
+flat8.march = march
+
+
 def yard(G, cam, W, H, A, near, two, D, name, keep=None, gl=None):
     """The kit's photograph, its layers apart."""
     t = time.time(); L, i = flat8.expose(G, cam, W, H, A, near, two, 1, keep=keep, gl=gl or flat8.GL)
     for k in ('old', 'young', 'pink', 'through', 'old_p', 'body_p', 'mid_p', 'young_p', 'bound_p'): L[k].astype(f).tofile(D + '%s-%s.bin' % (name, k))
-    smooth = sum(L[k] for k in L if k not in ('through', 'sky', 'pc')).mean(2); lv = tone8.arms(smooth, (L['young'] + L['young_p'] + L['pink']).mean(2)); im = cam8.develop(L, cam, {}, G['K']['seed'])
+    thin = ray['pink'] * f(G['pink_k']); thin.tofile(D + '%s-thin.bin' % name); (L['pink'] - thin).astype(f).tofile(D + '%s-glow.bin' % name); smooth = sum(L[k] for k in L if k not in ('through', 'sky', 'pc')).mean(2); lv = tone8.arms(smooth, (L['young'] + L['young_p'] + L['pink']).mean(2)); im = cam8.develop(L, cam, {}, G['K']['seed'])
     L['sky'].astype(f).tofile(D + '%s-sky.bin' % name); Image.fromarray(im).save(D + name + '.jpg', quality=92); Image.fromarray(im).save(D + name + '.png')
     r = i['ray'][i['ray'] > 0]; d = dict(cam=cam.tolist(), W=W, H=H, pc=float(L['pc']), deep=[float(q) for q in cam8.depths({**cam8.F8, **G['K']}, L['pc'])], level=lv, held=float(tone9.develop.s), stars={k: int(v) for k, v in i['stars'].items()}, glow=[int(q) for q in i['glow']], steps=[float(np.median(r)), float(np.percentile(r, 90)), int(r.max())], readings=float(i['read'].mean()), seconds=dict(march=i['march'], points=i['points'], all=time.time() - t))
     print(name, {k: v for k, v in d.items() if k != 'cam'}, flush=True); return d
