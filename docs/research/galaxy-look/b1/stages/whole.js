@@ -1,4 +1,4 @@
-// The whole chain, from the design to the pictures: node run.mjs <folder> whole <milky-way|m51|fleecy|lens|ragged> [clear=0.75] [lifted=1] [lot=7] [pc=29.8]
+// The whole chain, from the design to the pictures: node run.mjs <folder> whole <milky-way|m51|fleecy|lens|ragged> [clear=0.75] [lifted=1] [lot=7] [pc=29.8] [gas=147 rim=336: which way the gas leans, where the old disc reaches farthest, degrees]
 // -> gas (4 numbers a cell), clouds, light (4), haze (2), lifted, list (x, y, height, mass, age), made.json: for picture.py, which photographs them with the kit's camera.
 const [name, ...more] = A, o = Object.fromEntries(more.map((v) => { const [k, x] = v.split('='); return [k, +x]; })), { gl, card } = B, r = await B.whole(name, { ...o, lifted: o.lifted !== 0 }), g = r.made, c = r.clusters;
 await B.save('gas.bin', B.read(g.gas, 4)); await B.save('clouds.bin', B.read(g.clouds, 1)); await B.save('light.bin', B.read(g.light, 4)); await B.save('haze.bin', B.read(g.haze, 2));

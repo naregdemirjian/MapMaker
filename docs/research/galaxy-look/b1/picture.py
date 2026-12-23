@@ -5,7 +5,10 @@ import sys, os, json, math, time, numpy as np
 from scipy import ndimage as ndi
 from PIL import Image
 kit = os.environ.get('KIT', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'kit5')); sys.path[:0] = [kit, kit + '/../kit4', kit + '/../kit3']
-import cam8, cheap8, make7, make8, light8, stars8
+import cam8, make7, make8, light8, stars8, types
+# (cheap8 reads hydrogen's thin glow only within 0.4 units of the plane, where the volume's camera, cam8, goes four times the glow's own depth: a small galaxy's is 0.7 deep and lost more than half. Mended here, the kit left as it is.)
+src = open(kit + '/cheap8.py').read(); line = "                    v = bil(thin, xm, ym, ext) * gm(a, b1, thinh);"; assert src.count(line) == 1; cheap8 = types.ModuleType('cheap8'); cheap8.__file__ = kit + '/cheap8.py'
+exec(compile(src.replace(line, "                if min(abs(a), abs(b1)) < 4 * thinh or a * b1 < 0: " + line.strip()), 'cheap8.py', 'exec'), cheap8.__dict__)
 D, kj, out = sys.argv[1:4]; views = sys.argv[4:] or ['above', 'first']; t0 = time.time(); f = np.float32; M = json.load(open(D + '/made.json')); J = json.load(open(kj)); ly = M['ly']
 def pic(n, c): a = np.fromfile('%s/%s.bin' % (D, n), f); m = int(round((a.size / c) ** 0.5)); return a.reshape(m, m, c)
 def to(a, n): c = (np.arange(n) + 0.5) / n * a.shape[0] - 0.5; return ndi.map_coordinates(a, np.meshgrid(c, c, indexing='ij'), order=1, mode='nearest', output=f)
