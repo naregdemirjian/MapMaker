@@ -601,8 +601,8 @@ one lot, `seed`). *Made once for a galaxy*, steps 1 to 5; *for each view*, 6 to 
 
 *A nearer view* makes 2 and 4 again for the part in sight, in finer cells: the same flows, smaller ones added after them.
 *Times* (Python on 4 cores): plan 21 s, dust 60 to 80, clusters 70, stars and pink 20: a galaxy in 168 to 218 s; whole view 50 to 90 s; close 6½ minutes
-and nearest 8½, two at once, of which the dust 4½ and 7. *Memory*: the kept galaxy 2.2 GB (dust and pink 0.4 GB each, 2,048 x 2,048 x 24; the rest points), a view
-some 3 to 6 GB.
+and nearest 8½, two at once, of which the dust 4½ and 7. *Memory*: the kept galaxy 2.2 GB (dust and pink 0.4 GB each, 2,048 x 2,048 x 24; the rest points); a view
+2.8 GB while it lays its dust (its peak was not measured).
 
 **What bought most**, by the judges: (1) stars sharp and the light as grain (46, 48): from 5 to 9 of 10 against the reference, at no cost; (2) dust
 by flow, its combing cured at the cause (33) and large flows living longer (39): from named by all to named by 1 of 10; (3) as many star
