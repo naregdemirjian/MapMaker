@@ -90,9 +90,11 @@ export interface CurrentEvent { id: string; name: string; description: string; a
  * Events happening at instant t: started, and not yet ended (events without an end stay for
  * `linger` screen seconds). An event can hold several changes on different dates (a war gaining land
  * again and again): it shows again at each of them, as if it happened anew. `secondsSince` converts
- * history to screen time for this shot.
+ * history to screen time for this shot. `opens` (D9008): the first date of a film that stands on it for a moment
+ * before it moves on, and how long the film has run: what happens on that date is listed from the film's first picture.
  */
-export function currentEvents(world: World, box: EventsBox, t: Instant, secondsSince: (t: Instant) => number, inGroups: (eventId: string) => boolean, engine?: Engine): CurrentEvent[] {
+export function currentEvents(world: World, box: EventsBox, t: Instant, secondsSince: (t: Instant) => number, inGroups: (eventId: string) => boolean, engine?: Engine, opens?: { t: Instant; seconds: number } | null): CurrentEvent[] {
+  const since0 = (at: Instant): number => (opens && compare(at, opens.t) === 0 ? opens.seconds : secondsSince(at));
   // The dates of changes recorded in an event after its start (in the shot's timeline, D150: of an event the
   // branch shares, only those before it split off).
   const later = new Map<string, Instant[]>();
@@ -115,7 +117,7 @@ export function currentEvents(world: World, box: EventsBox, t: Instant, secondsS
     let alpha: number;
     if (end && compare(t, end) <= 0) {
       // Under way: shown throughout, fading in at the start.
-      const sinceStart = secondsSince(start);
+      const sinceStart = since0(start);
       alpha = box.fade > 0 && Number.isFinite(sinceStart) ? Math.min(1, Math.max(0, sinceStart) / box.fade) : 1;
     } else if (end && compare(last, end) <= 0) {
       // Ended, with nothing after: fades out over `fade` seconds after the end.
@@ -124,7 +126,7 @@ export function currentEvents(world: World, box: EventsBox, t: Instant, secondsS
       alpha = 1 - after / box.fade;
     } else {
       // A moment of an event without an end (or a change after the end): shown for `linger` seconds.
-      const since = secondsSince(last);
+      const since = since0(last);
       if (!(since <= box.linger)) continue;
       alpha = box.fade > 0 && Number.isFinite(since) ? Math.min(1, Math.max(0, since) / box.fade) : 1;
       if (box.fade > 0) alpha = Math.min(alpha, Math.max(0, (box.linger - since) / box.fade));

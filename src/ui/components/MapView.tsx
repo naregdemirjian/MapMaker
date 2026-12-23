@@ -59,6 +59,7 @@ import { geoCentroid } from 'd3-geo';
 import { lonLatToVec, E7 } from '../../geo-kernel/vec.ts';
 import { outlineOf, eventFaces, drawOutline } from '../map-outline.ts';
 import { cameraAt, timeAt, overlaysAt, drawOverlays, withStillCamera, unspun, moveOverlay, shotTransitions, trailsStart, newTextBox, resetCamera, type ShotSettings, type OverlayRect } from '../../presentation/sequence.ts';
+import { filmNow } from '../../presentation/film-moves.ts';
 import { PreviewExtras } from './Presentation.tsx';
 import { unfoldFor } from '../shell/dock.ts';
 import { playedOnMap, stageShown, worldPlayed } from '../change-stage.ts';
@@ -197,7 +198,9 @@ export function currentShot(): ShotSettings | null {
   const w = store.world;
   if (!w || !store.shotId) return null;
   const row = w.get('sequence', store.shotId);
-  return row ? parseJSON<ShotSettings | null>(row.settings, null) : null;
+  const st = row ? parseJSON<ShotSettings | null>(row.settings, null) : null;
+  // (D9008, border moves) As the history stands now: how long the film stands at its ends is worked out from it.
+  return st && filmNow(w, store.engineFor(st.branch), st);
 }
 
 /** The frame rectangle of a shot inside the viewport (letterboxed). */

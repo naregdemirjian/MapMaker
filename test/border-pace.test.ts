@@ -3,7 +3,7 @@
 // a fast film's steady flow is. The planner is pure: a made-up record first, then small histories through the engine.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nextStep, pacedEase, easeSetOff, easeArrive, uneaseSetOff, uneaseArrive, lastStepSeconds, flowLag, lagAt, inFlow, AT_SPEED, BEHIND_AT_MOST, type MoveRecord, type LaterChange } from '../src/domain/border-moves.ts';
+import { nextStep, pacedEase, easeSetOff, easeArrive, uneaseSetOff, uneaseArrive, lastStepSeconds, flowLag, lagAt, inFlow, AT_SPEED, BEHIND_AT_MOST, type Lag, type MoveRecord, type LaterChange } from '../src/domain/border-moves.ts';
 import { World } from '../src/world-model/world.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
 import * as cmd from '../src/domain/commands.ts';
@@ -79,6 +79,24 @@ test('a fast film\'s steady flow', () => {
   // Two crowds close together: never more than the most, between them it catches up some.
   const two = flowLag([{ at: 10, len: 0.1 }, { at: 10.1, len: 0.1 }, { at: 11, len: 0.1 }, { at: 11.1, len: 0.1 }], 1.5);
   for (let x = 9; x < 20; x += 0.01) assert.ok(lagAt(two, x) <= BEHIND_AT_MOST + 1e-9);
+});
+
+test('the flow shares its time among the steps, not among their dates (D9008)', () => {
+  /** How long what goes from `a` to `b` on the dates is shown for. */
+  const shown = (lag: Lag, a: number, b: number): number => { let from = NaN, to = NaN; for (let x = a - 0.01; x < b + 4; x += 0.0005) { const u = x - lagAt(lag, x); if (Number.isNaN(from) && u >= a) from = x; if (Number.isNaN(to) && u >= b) to = x; } return to - from; };
+  // A step of a day among steps of two hundred: seen for as long as they are.
+  const uneven = [{ at: 10, len: 0.15 }, { at: 10.15, len: 0.001 }, { at: 10.151, len: 0.15 }], lag = flowLag(uneven, 1.5, 60), each = uneven.map((m) => shown(lag, m.at, m.at + m.len));
+  for (const s of each) assert.ok(Math.abs(s - (0.301 + BEHIND_AT_MOST) / 3) < 0.01, each.join(', '));
+  // A step within the time of another: both have their time, and no more is fallen behind than that needs.
+  const within = flowLag([{ at: 10, len: 0.2 }, { at: 10.05, len: 0.01 }], 1.5, 60);
+  assert.ok(shown(within, 10.05, 10.06) > 0.74 && shown(within, 10, 10.2) > 0.74);
+  assert.ok(Math.max(...within.map((k) => k[1])) < BEHIND_AT_MOST);
+  // The next crowd begins behind: the two share, neither goes without.
+  const close = flowLag([{ at: 10, len: 0.01 }, { at: 10.01, len: 0.01 }, { at: 10.1, len: 0.001 }], 1.5, 60);
+  assert.ok(shown(close, 10.1, 10.101) > 0.45 && Math.abs(shown(close, 10, 10.01) - shown(close, 10.1, 10.101)) < 0.01);
+  // Far apart, each has all it needs.
+  const far = flowLag([{ at: 10, len: 0.01 }, { at: 20, len: 0.01 }], 1.5, 60);
+  assert.ok(Math.abs(shown(far, 10, 10.01) - 0.75) < 0.01 && Math.abs(shown(far, 20, 20.01) - 0.75) < 0.01);
 });
 
 // ---- through the engine: West takes Middle's strips one after another

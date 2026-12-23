@@ -3,6 +3,109 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9009. Every part of border moves has a switch; an older map switched over as a whole (22 December 2026)
+
+**Why.** The plan's step 6 (D9000, sections 7 and 10). The user, of the timing and of a length kept to its end: "These
+should also be toggleable just incase the user doens't want it." The code's comments name all of step 6 D9008.
+
+**What.** The default is first; each is one step for Undo.
+- **A map**: "Border moves" in History's Properties, nothing chosen. Ways there: the box at a border, the strip
+  "Moving on…", the Map menu, Find.
+  - *While History plays, borders*: move by themselves · only those recorded as moving · jump (also in the menu beside
+    Play). Standing on a date, the map is as on that date whatever is chosen.
+  - *Each change arrives before the next one sets off*. Off: each takes its full time and the next waits for it at the
+    border; nothing is cut short, so the next switch has nothing to say and is not shown.
+  - *A length I set is never cut short*. Off: sped up to be done in time. A change's own tick wins.
+  - *Outline the land of the event chosen*: step 4's dashed line round the land each of its changes takes. In History
+    only, never in a film. (The lit border under the pointer is not this; it stays.)
+  Kept in the map's settings as `borderMoves` {`play`, `full`, `keepLengths`, `outline`}; absent: the default, but
+  without `play` the map was made before and plays as it did.
+- **A film** has its own word, in the same words, in its Transitions; one made on a map with "arrives" off takes that
+  along.
+- **An older map**: the group says what of it still goes the old way ("3 changes recorded as moving, 1 film and
+  History's Play"); one button switches all of it, one Undo brings all of it back exactly. Left as they are: what was
+  told by hand ("at once", a film that jumps or was told to keep the old way, a Play told how). A film alone: its tick
+  "Moves the new way"; taken off, it is the film it was.
+- **New flat and city maps** move in Play as well: `borderMoves: { play: true }` is written by `createFlatPlan`
+  (`domain/flat.ts`, area 8's; that one field). Star maps have a routine of their own (area 6) and the example
+  projects are as they were made: both left on purpose.
+
+**Checked** with the real pointer on the real control at 1,916 x 1,118, the effect read from the picture
+(`e2e/border-moves-ui.e2e.ts`, 12 new steps, 39 in all), also after saving, closing and opening again; Play on a new
+flat map and a new city map (a scratch test). The yardstick has a new way, `--full` ("arrives" off for the map and every
+film), with kept marks of its own: rules 4 to 6 are broken nowhere, rule 1 in 8 scenarios, rule 2 in 3 (3 is not asked).
+
+**Limits.** With "arrives" off: land lost again while the next step waits on it can set off one or two degrees from
+its land (lots 64 and 96, at 120 days and 4 years a second). The outline follows what was painted, also out at sea.
+
+**Pictures**: `step6-1` to `step6-5`, `step6-7`.
+
+### D9008. Films made from now on move, stand before and rest after (22 December 2026)
+
+**Why.** The plan's step 6 (D9000, section 9). The user: "The defaults should always work well. The defaults you give
+should never fail and should always appear smooth. Since it works from the start, it's easier for the user to actually
+build and customise ontop of that." After step 5 a film from the software's own buttons still showed plain changes as
+jumps (all but "+ Whole history"), gave its last change no time, and a film of one event showed it done from the
+first picture. **Only new work**: `--old` passes, its marks not made anew.
+
+**What.** Every film the software makes, star maps' apart (+ Shot, + Whole history, a shot of an event, of several, of
+a chapter, of a saved view, a region map's), moves every change by itself, **stands a second before the first, gives
+the last its whole time and rests a second on the finished map**; it is so much longer than its dates take (a half to
+three and a half seconds). A film in which nothing changes is as long as before.
+- `ShotSettings.standing` {`before`, `after`, `auto`}: seconds of film outside the dates, so From, To and Pacing mean
+  what they did. With `auto` it is worked out whenever the film is shown or exported (`filmNow`), so a change recorded
+  later gets its time as well, within the film's length. By hand: Timing, "Stands at its start / at its end", each with
+  a tick "as needed": off, it stays as it stands now, or at a number of the user's own, none included.
+- `defaultShot` stays plain: it also draws posters, small pictures and the globe's map, which show a date as it is.
+- What set off before a film begins is done in it. An event's film lasts until its last arrival. A shot made after
+  another begins just after that one's last date, so nothing is shown twice.
+- Where all changes move (such a film; Play), one recorded as moving whose own time would pass too quickly to follow
+  takes the film's 1.5 s and half its own, so the longer of two still arrives later. "Only those recorded as moving"
+  keeps the dates exactly.
+
+**Mended on the way.** In a fast film the borders run up to 1.5 s behind the dates, but whoever stood on the land kept
+the dates: cities, people, names and marks now go by the borders' clock (`shownAt`), the date, the texts and
+disasters by the film's. A step of a day among steps of a year got no picture in the flow: the quickest get their time
+first. "+ Whole history" pressed again threw away a length, a pacing and a frame rate set by hand and left the camera
+and the texts behind. Land recorded twice on one day jumped (lot 23 of D9004's list). A menu at the right edge was cut
+off. Plan's small picture of a film reads it as every other part does. While a film stands its moment is a hair before
+its first date or after its last: whatever tells a date (Find, the events table, a chapter's films, the box of current
+events, the story list's line, a saved view, a Plan note, a frame's file) says the film's own dates (`dateAt`), not the
+day before; only what draws the map asks `timeAt`.
+
+**Files of other areas touched**: `domain/flat.ts` and `region-maps.ts` (area 8's: a field each), `Timeline.tsx` (two
+lines: the choice in the menu beside Play); for a film's dates a word or two each in `find.ts`, `event-table.ts`,
+`saved-views.ts`, `Story.tsx`, `plan/plan.ts` and `plan/small.ts`. The shared browser tests: `vertical-slice` passes
+whole again (25 steps; it had stopped at a click on a chosen event's land since step 4, whose box takes that click); in
+`workflows` every step that makes a film passes, the one that looks at single frames with a film told not to stand.
+
+**Measured** (kept: `e2e/border-films.e2e.ts`; all twelve films: `step6-films-before-and-after.md`). Seconds, before
+→ now:
+
+| A new film | Stands | Last change | Rests | Changes never seen moving |
+|---|---|---|---|---|
+| The whole history, six changes | 0.5 → 1.3 | 0.1 → 1.3 | 0.0 → 1.4 | 0 → 0 of 6 |
+| One event | – → 1.2 | 0.0 → 1.0 | 6.0 → 4.7 | 1 → 0 of 1 |
+| Several events, six changes | 1.2 → 1.2 | 0.0 → 0.8 | 0.0 → 1.3 | 6 → 0 of 6 |
+
+In a fast war a general stood 15 degrees inside enemy land, now 1.5 (a step is 2); a town 1.8 s on land not taken, now
+0.3. The yardstick: rule 1: 8 (9 before), rule 2: 1, rule 3: 5, rule 4: 1, rules 5 and 6: 0, rule 7: 182; `--new` and
+`--new --no-pace` pass.
+
+**What it costs.** The Mongols example (1,313 changes), its whole history as a film, played in the test browser
+(no graphics card): 21 pictures a second before, 16 now. In a picture with a move 19 are under way at once, 9 before
+(what flashed by is now shown), 360 at most. With up to twenty at once a picture costs what it did, with more a quarter
+to 40 % more: each change shown has its front worked out once, about 3 ms. An export has every picture either way.
+**For step 7.** Working out where the borders stand: 22 ms a picture with 1,500 changes, now 4
+(`filmClock` keeps where each change falls). Making such a film: 0.1 s; with "arrives" off 1.3 s, once after each edit.
+
+**Limits.** Where all changes move, a short recorded move arrives after its date (three months, at a year in four
+seconds: after about six). Of a film whose ends are set by hand, a change that waits past the last picture is not seen
+to its end. A frame saved as a drawing and the data exports show the borders as on the date.
+
+**Pictures**: `step6-a` and `step6-b` (moving, before beside now), `step6-c` (the fast war), `step6-d` (one film on the
+plain map, in the terrain view and as a globe: the same moves at the same moments), `step6-6` (a film's switches).
+
 ### D9007. Play in History: on History's real player (22 December 2026)
 
 **Why.** D9006 as first joined (`77c26911`) moved nothing for the user: Play's clock listened to the store's other

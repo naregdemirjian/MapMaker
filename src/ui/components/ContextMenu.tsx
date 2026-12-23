@@ -42,7 +42,7 @@ export function ContextMenu() {
   // (scale-20) A long menu (one line per chapter) scrolls inside the window, so its last items (Delete) stay in reach.
   const x = Math.min(m.x, window.innerWidth - 260), top = Math.max(4, m.y);
   return (
-    <div className="context-menu" ref={(el) => { if (el && !bar) el.style.top = `${Math.max(4, Math.min(m.y, window.innerHeight - 8 - el.offsetHeight))}px`; }} style={{ left: x, top, maxHeight: bar ? window.innerHeight - top - 8 : window.innerHeight - 12, overflowY: 'auto' }} role="menu" data-testid="context-menu" onContextMenu={(e) => e.preventDefault()}>
+    <div className="context-menu" ref={(el) => { if (el && !bar) { el.style.top = `${Math.max(4, Math.min(m.y, window.innerHeight - 8 - el.offsetHeight))}px`; /* (D9008) A wide menu at the right edge, whole. */ el.style.left = `${Math.max(4, Math.min(x, window.innerWidth - 8 - el.offsetWidth))}px`; } }} style={{ left: x, top, maxHeight: bar ? window.innerHeight - top - 8 : window.innerHeight - 12, overflowY: 'auto' }} role="menu" data-testid="context-menu" onContextMenu={(e) => e.preventDefault()}>
       {m.title && <div className="menu-title">{m.title}</div>}
       {m.items.map((it, i) => it === 'divider' ? <hr key={i} />
         : 'heading' in it ? <div key={i} className="menu-heading">{it.heading}</div>

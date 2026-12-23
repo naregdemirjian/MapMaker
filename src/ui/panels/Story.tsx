@@ -19,7 +19,7 @@ import { eventVisible, hiddenByHand } from '../components/EventGroups.tsx';
 import { eventMenu, openMenu } from '../components/ContextMenu.tsx';
 import { eventsHere } from '../events-here.ts';
 import { showOnMap } from '../go-there.ts';
-import { momentInView, showInShot } from '../shot-actions.ts';
+import { dateInView, showInShot } from '../shot-actions.ts';
 import { canBeInView, useInView } from '../in-view.ts';
 import { inViewItem, OnlyInView } from './Lists.tsx';
 import { planning } from '../plan/turn.ts';
@@ -205,7 +205,7 @@ export function StoryPanel() {
   // (On the Looks page things are designed, in Presentation shown: neither makes events.)
   const make = s.mode === 'world' && page !== 'looks', timeBar = page === 'history' && s.panelOpen('timebar');
   const tree = chapterTree(w), events = eventsHere(), by = tree.length ? s.storyBy : 'date', filter = s.listFilters.events ?? '', find = filter.trim();
-  const now = chapterNow(), at = momentInView(), chosen = s.selection?.kind === 'event' || s.selection?.kind === 'chapter' ? s.selection : null, chosenKey = chosen ? `${chosen.kind}:${chosen.id}` : '';
+  const now = chapterNow(), at = dateInView(), chosen = s.selection?.kind === 'event' || s.selection?.kind === 'chapter' ? s.selection : null, chosenKey = chosen ? `${chosen.kind}:${chosen.id}` : '';
 
   // Which chapters are open: those opened by hand (kept with the project), and by itself the way to what is chosen
   // elsewhere and to the chapter gone into, until another is chosen.

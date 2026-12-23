@@ -17,7 +17,7 @@ import { opened } from './kept-choice.ts';
 import type { PictureOf } from './map-pictures.tsx';
 import type { ViewId } from './map-views.ts';
 import { planning } from './plan/turn.ts';
-import { createShot, momentInView, openShot, settingsOf } from './shot-actions.ts';
+import { createShot, dateInView, openShot, settingsOf } from './shot-actions.ts';
 import { isPage, PAGES, presents, STUDIOS, studioOf, type Page } from './shell/studios.ts';
 import { store, type MenuItem, type Selection, type StarMode } from './store.ts';
 import { nameOfThing } from './things.ts';
@@ -42,7 +42,7 @@ export function viewNow(): Now | null {
   const page = s.pageNow(), st = s.mode === 'present' ? settingsOf(w.get('sequence', s.shotId ?? '')) : null, space = st && w.get('map_space', st.spaceId) ? st.spaceId : s.spaceId, [W, H] = st ? [st.width, st.height] : s.mapSize;
   const seen = presents(page) ? undefined : s.viewNow(), globe = seen === 'globe' ? globeViewNow() : null, chosen = opened(w, s.selection), chapter = chapterNow();
   return {
-    page, space, t: momentInView(), branch: st?.branch ?? s.branch, size: [W, H], camera: st ? cameraAt(st, s.shotFrame) : globe ? underGlobe(s.camera, globe) : { ...s.camera },
+    page, space, t: dateInView(), branch: st?.branch ?? s.branch, size: [W, H], camera: st ? cameraAt(st, s.shotFrame) : globe ? underGlobe(s.camera, globe) : { ...s.camera },
     ...(s.onStarMap && s.mode === 'world' ? { star: s.starMode } : {}), ...(seen ? { seen } : {}), ...(globe ? { globe } : {}), layers: Object.fromEntries(w.rows('layer').filter((l) => l.space_id === space).map((l) => [l.id, !!l.visible])),
     ...(chapter ? { chapter } : {}), years: [s.timeline.start, s.timeline.end], ...(chosen ? { chosen } : {}), ...(st ? { shot: s.shotId!, frame: s.shotFrame } : {}),
   };

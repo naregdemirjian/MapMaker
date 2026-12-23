@@ -40,6 +40,7 @@ import { defaultEnd } from '../../domain/event-types.ts';
 import { uiFont } from '../ui-font.ts';
 import { fitName, nameWidth } from '../label-width.ts';
 import { Icon, Fold } from './Icon.tsx';
+import { playWayItems } from './BorderMovesGroup.tsx';
 
 /** (D518) Where the tracks were scrolled, by page. */
 const tracksScrolled = new Map<string, number>();
@@ -1051,6 +1052,7 @@ export function Timeline({ head, view }: { head?: React.ReactNode; view?: 'track
       'divider',
       { label: 'Show the strip of changes', checked: otherOpen, disabled: !roomy, why: 'Drag the timeline taller first', testId: 'timeline-strip', run: toggleOther },
       { label: 'Show the Branches row', checked: store.timelineBranchRow, disabled: !world.all('branch').length, why: 'No branch yet', testId: 'timeline-branch-row', run: () => store.setTimelineDisplay({ branchRow: !store.timelineBranchRow }) },
+      ...(studio ? [] : playWayItems()), // (D9008, border moves: where Play has no ▾ of its own)
     ];
   }
   /** Closer in or further out about a place along the timeline (its middle, from the buttons). */
@@ -1326,6 +1328,7 @@ export function HistoryPlayControls({ folded }: { folded?: boolean } = {}) {
       ...(i < 0 ? [] : [{ label: 'Other speeds…', testId: 'history-speed-more', run: () => { const r = (ev: MouseEvent) => openMenu(ev, HISTORY_SPEEDS.map((x) => ({ label: x.label, checked: x.yps === store.historyPlay.yearsPerSecond, testId: `history-speed-${x.yps}`, run: () => store.set({ historyPlay: { ...store.historyPlay, yearsPerSecond: x.yps }, speedChosen: true }) })), 'Speed'); r(e.nativeEvent); } }]),
       'divider',
       { label: 'Play in a loop', checked: p.loop, testId: 'history-loop', run: () => s.set({ historyPlay: { ...store.historyPlay, loop: !store.historyPlay.loop } }) },
+      ...playWayItems(), // (D9008, border moves)
     ]);
     return <>{play}<button className="small tb-play-more" onClick={open} aria-haspopup="menu" title={`Speed: ${speed?.label ?? `${p.yearsPerSecond} years a second`}${p.loop ? ' · in a loop' : ''}`} data-testid="history-play-more">{p.loop && <Icon name="again" size={12} />}<Icon name="down" size={12} /></button></>;
   }

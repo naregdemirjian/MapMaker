@@ -90,6 +90,33 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   test browser the map never follows the date at all, older maps too: not judged, not of this area's making as far
   as seen. **For step 6**: a flat map made from now on carries no marker (`domain/flat.ts` is another area's).
 
+- 22 December 2026, **step 5 and its mend checked by the parent session** on the joined result (`b03915fc`): type
+  check, build, all 2,059 tests, the interface test (27 of 27), the pace measure, the yardstick (the recorded
+  numbers; one mark wavers), `--old`, `--new`, `--new --no-pace`. By the parent in the real window: the real Play
+  button and Space move the borders (54 and 60 pictures with a border on its way; none before the mend).
+  **Found by the parent.** (1) Films the software makes give their last change no time: the whole history in 10
+  seconds 0.1 s, a film of several events none (it jumps on the last frame), a film of one event shows its change
+  as done from the first frame: for step 6. (2) The globe draws the Earth's map only when it is opened and never
+  follows the date, in the software before this area's work too (`storeWatch` in `ui/globe-state.ts` draws anew for
+  an invented planet only): the globe area's; told to the user. **Now**: step 6, in the sub-session "Border shifts
+  and transitions · step 6". **Waits for the user** (stops nothing): the default for fast films; the steady flow
+  until then. **Added to the list for step 7, first**: what a picture with a move under way costs (55 to 90 ms
+  against 19: Play at ten years a second draws half as many pictures); in a film "on the dates" the last of a run of
+  quick steps takes its full 1.5 s, a crawl after a rush.
+
+- 22 December 2026, **step 6 is built** (D9008, D9009): films made from now on move every change by themselves, stand a
+  second before the first, give the last its whole time and rest a second on the finished map. Every part has a switch:
+  a map's in the group "Border moves" (History's Properties, nothing chosen; the Map menu, Find), a film's in its
+  Transitions and Timing. An older map is switched over as a whole with one button, one Undo. New flat and city maps
+  move in Play too. In a fast film cities, people and names go with the borders. The kept measure:
+  `e2e/border-films.e2e.ts`. Pictures: `docs/research/borders/step6-*`. **Waits for the user** (stops nothing): the
+  default for fast films, as before. **Next**: step 7. **Left for step 7**, beside its list: a film of a great history
+  plays in the preview at 16 pictures a second where it had 21 (test browser), because twice as many moves are under way
+  at once (D9008, "What it costs"); with "arrives before the next" off, two steps by lot start a degree or two from
+  their land (lots 64, 96); the separate window of "Border shifts", which nothing opens since its settings stand in
+  the change's panel (D684 names it); in Play the borders still jump on the globe, which follows the date since D1012
+  (the globe's area). **Left out on purpose**: star maps (their own routine), the example projects.
+
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
@@ -130,8 +157,10 @@ In the user's words, added to as they give the tasks.
 New files of the area are yours too: name them so that it shows.
 Since the overhaul: `src/domain/border-moves.ts`, `border-arrival.ts`; `src/render-engine/front-moves.ts`,
 `front-layers.ts`; `src/ui/border-move-ui.ts`; `src/ui/components/ArrivalChoice.tsx`, `BorderMoveBox.tsx`;
-`src/ui/border-play.ts`; `test/border-moves`, `border-layers`, `border-arrival`, `border-pace`;
-`e2e/border-moves.e2e.ts`, `border-moves-ui.e2e.ts`, `border-pace.e2e.ts` (with `border-pace.score.json`).
+`src/ui/border-play.ts`; `src/domain/border-settings.ts`, `border-switches.ts`; `src/presentation/film-moves.ts`,
+`film-standing.ts`; `src/ui/components/BorderMovesGroup.tsx`, `FilmMoves.tsx`; `test/border-moves`, `border-layers`,
+`border-arrival`, `border-pace`, `border-films`, `border-switches`; `e2e/border-moves.e2e.ts`, `border-moves-ui.e2e.ts`,
+`border-pace.e2e.ts`, `border-films.e2e.ts` (their kept marks: the `.score.json` files beside them).
 
 ## Neighbours
 
@@ -206,14 +235,14 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   (`handMoves`) and a parcel's later records (`laterOn`); `faceState` is as it was. The pin of new work:
   `e2e/border-moves.e2e.ts --new` (a scenario may differ only with one of the notes named in its head).
 - **The switch "A length I set is never cut short"** (D9004): `TransitionSpec.keep` on a change, the map settings'
-  `borderMoves.keepLengths` for the project, `keepsLength` decides. Step 6: flipping the project's switch must make
-  the history compile anew (the engine reads it at compile).
+  `borderMoves.keepLengths` for the map, `keepsLength` decides. The engine reads it at compile, so flipping the map's
+  switch makes the history compile anew (D9009).
 - **Working with moves by hand is in `src/ui/border-move-ui.ts`** (D9005): `moveAt` finds the change whose border
   is under the pointer (the renderer's `lastMoves` for a front; the land's outline; with an event chosen the land),
   `setArrival`, `setKeep`, `setRoutine` write the change (pure rules: `domain/border-arrival.ts`), `notesOf` gives a
   change's notes. The engine tells a change's setting off, arrival and Automatic arrival (`arrivalOf`). MapView calls
   in with one line each; the box's state is the store's `borderMove`. The kept test: `e2e/border-moves-ui.e2e.ts`
-  (after a build, half a minute; its pictures are step 4's: copy them from `e2e/output/border-moves-ui/`).
+  (after a build, two minutes; `--part=hand` makes step 4's pictures anew in `e2e/output/border-moves-ui-hand/`).
 - **"Later by" (`later`) and "never" are read by the engine only**: a film timed "through their events" follows the
   engine's end for `later` as for any length by hand. A new kind of arrival goes into `border-arrival.ts` first.
 - **Pace is in `src/domain/border-moves.ts`** (D9006): `nextStep` (a run), `pacedEase`, `lastStepSeconds`, the
@@ -226,12 +255,37 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   measures with pacing off.
 - **History's Play** (D9006, D9007) is `src/ui/border-play.ts`: it follows `store.historyPlay` (History's own
   player in `Timeline.tsx`; not `timePlaying`, the star maps' routine, which it serves too) and gives the renderer
-  a clock as a film's options, kept in stretches of one speed each (`playClock`); only on a map whose settings hold `borderMoves.play` (written when a map is made;
-  `mapPlaysMoves`). Step 6's switch for an older map sets that field.
+  a clock as a film's options, kept in stretches of one speed each (`playClock`); only on a map whose settings hold
+  `borderMoves.play` (written when a map is made, or by the switch-over of an older one; `mapPlaysMoves`).
 - **Step 5's pictures from the real window**: `docs/research/borders/photos-step5.e2e.ts` (the harness empties its
   output folder at every run: copy before the next).
 - **Step 3's pictures**: `docs/research/borders/photos-step3.e2e.ts`.
 - **Step 2's pictures**: `docs/research/borders/photos-step2.e2e.ts`; draw without the Earth's coast (no `basemap`
   in the render call), or land painted at sea is cut away.
+- **A map's own word on its border moves** (D9009) is `borderMoves` in its settings: read with `borderMovesOf`
+  (`domain/border-settings.ts`), written with `setBorderMoves` (`border-switches.ts`). `keepLengths` and `full` change
+  what the history itself works out, so writing them makes it do so again (`movesWorkedOutAnew`, asked in
+  `world-model/world.ts`). A new switch: a field there, a line in `BorderMovesGroup.tsx`, a step in the interface test.
+- **"Arrives before the next" switched off** is `full` on a clock (`MoveClock.full`): `Layers.fullAt`
+  (`front-layers.ts`) goes through the history's moves from the first and says when each sets off and arrives, waiting
+  for the front it leans on. It must go on from picture to picture (one `Layers` kept for a clock): begun anew it takes
+  a second or more with 1,500 changes.
+- **A film is read through `filmNow`** (D9008; `presentation/film-moves.ts`; in the interface `filmOf` in
+  `shot-actions.ts`), never straight from its settings, wherever a picture of it is drawn: how long it stands is worked
+  out there. **What draws the map asks `timeAt`, what tells a date `dateAt`** (`sequence.ts`): while a film stands its
+  moment is up to a second before its first date, which nobody should read as the day before. `movingFilm` makes a film
+  move (every new maker of films calls it); `filmOver` and `filmBack` switch one made before over and back. The
+  renderer's `movesAt` tells which changes are on their way in a picture without drawing it.
+- **What stands on the land in a film** is drawn at `shownAt` (the borders' clock), not at the picture's date: a new
+  kind of thing drawn on the land must be too, or it runs ahead of the borders in a fast film.
+- **The film measure** (D9008): `node --disable-warning=ExperimentalWarning e2e/border-films.e2e.ts` after a build, half
+  a minute; `--table` on an older build for the numbers before. **Step 6's pictures**:
+  `docs/research/borders/photos-step6.e2e.ts` (its head says how; the moving ones need the frames of an older build).
+- **Checks side by side**: the yardstick takes `--part=k/7`, four parts at once on four cores (every way in ten
+  minutes); the interface test `--part=hand|map|films`. The pace measure and anything timed: alone on the computer.
+- **The shared browser tests that make films** (22 December): `vertical-slice.e2e.ts` passes whole (25 steps, 3
+  minutes). `workflows.e2e.ts` is behind the names and buttons of today: of its first 40 steps some twenty fail on the joined
+  copy with this area's work or without it ("+ Character", a list's filter; one that fails trips later ones). A step of
+  it alone: `MAPMAKER_E2E_FROM=<its name begins so>`, with `MAPMAKER_E2E_ALSO=<a|b>` for the few before it that it needs.
 - "Until the next change recorded" (D86) is written into the change before at the moment of recording
   (`chainRecorded`), inside one event, whatever land the next change is on; it is not worked out again later.

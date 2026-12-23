@@ -1,0 +1,105 @@
+{
+ "films": {
+  "+ Shot, from the date viewed": {
+   "seconds": 6.541666666666667,
+   "stands": 4.166666666666667,
+   "last": 0.9583333333333334,
+   "rests": 1.3333333333333333,
+   "changes": 1,
+   "unseen": 0
+  },
+  "+ Shot again: a year in which nothing changes": {
+   "seconds": 6,
+   "stands": null,
+   "last": 0,
+   "rests": 0,
+   "changes": 0,
+   "unseen": 0
+  },
+  "+ Shot once more, going on from it": {
+   "seconds": 6.541666666666667,
+   "stands": 4.166666666666667,
+   "last": 1,
+   "rests": 1.2916666666666667,
+   "changes": 1,
+   "unseen": 0
+  },
+  "+ Whole history": {
+   "seconds": 13.5,
+   "stands": 1.2916666666666667,
+   "last": 1.3333333333333333,
+   "rests": 1.4166666666666667,
+   "changes": 6,
+   "unseen": 0
+  },
+  "Make a shot, of one event": {
+   "seconds": 7,
+   "stands": 1.1666666666666667,
+   "last": 1.0416666666666667,
+   "rests": 4.708333333333333,
+   "changes": 1,
+   "unseen": 0
+  },
+  "Make a shot of six events": {
+   "seconds": 9.166666666666666,
+   "stands": 1.1666666666666667,
+   "last": 0.8333333333333334,
+   "rests": 1.25,
+   "changes": 6,
+   "unseen": 0
+  },
+  "+ Whole history, of a chapter": {
+   "seconds": 13.166666666666666,
+   "stands": 1.2083333333333333,
+   "last": 0.9583333333333334,
+   "rests": 1.3333333333333333,
+   "changes": 3,
+   "unseen": 0
+  },
+  "Two wars in a century: + Whole history": {
+   "seconds": 14.208333333333334,
+   "stands": 1.1666666666666667,
+   "last": 0.9583333333333334,
+   "rests": 1.25,
+   "changes": 16,
+   "unseen": 0
+  },
+  "Recorded as moving: + Whole history": {
+   "seconds": 11.666666666666666,
+   "stands": 1.2916666666666667,
+   "last": 2.5833333333333335,
+   "rests": 1.75,
+   "changes": 4,
+   "unseen": 0
+  },
+  "Recorded as moving: the event of a change four months long": {
+   "seconds": 8.041666666666666,
+   "stands": 1.75,
+   "last": 0.875,
+   "rests": 1.5,
+   "changes": 2,
+   "unseen": 0
+  },
+  "Recorded as moving: the event of the plain change that waits for it": {
+   "seconds": 7,
+   "stands": 1.5416666666666667,
+   "last": 0.5416666666666666,
+   "rests": 3.875,
+   "changes": 1,
+   "unseen": 0
+  },
+  "Recorded as moving: the event of a change two years long": {
+   "seconds": 8.041666666666666,
+   "stands": 1.75,
+   "last": 4.041666666666667,
+   "rests": 2.1666666666666665,
+   "changes": 1,
+   "unseen": 0
+  }
+ },
+ "war": {
+  "ahead": 1.4475556267673912,
+  "towns": 0.3333333333333333,
+  "apart": 0
+ }
+}

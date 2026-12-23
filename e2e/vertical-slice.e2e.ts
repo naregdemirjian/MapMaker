@@ -159,7 +159,11 @@ async function inspect(ll: LL): Promise<string> {
   await page.getByTestId('tool-select').click();
   const p = await toPage(ll);
   await page.mouse.click(p[0], p[1]);
-  return (await page.getByTestId('point-owner').textContent()) ?? '';
+  // (D9005) With an event chosen, a click into the land it changes opens the box at that border: the place is a line in it.
+  const instead = page.getByTestId('move-place'), owner = page.getByTestId('point-owner');
+  await instead.or(owner).first().waitFor();
+  if (await instead.isVisible()) await instead.click();
+  return (await owner.textContent()) ?? '';
 }
 
 async function waitOwner(ll: LL, date: string, owner: string | null): Promise<void> {
@@ -492,6 +496,7 @@ try {
     await page.waitForFunction(() => !!(window as any).__mapmaker);
     await page.evaluate(() => (window as any).__mapmaker.verify());
     await page.getByTestId('project-Vertical Slice Test').dblclick();
+    await page.getByTestId('home-continue').click(); // (D683: a project opens on its home)
     await page.getByTestId('map-canvas').waitFor();
     const after = await worldSummary();
     assert.deepEqual(after, before, 'everything came back exactly as it was');
@@ -583,6 +588,7 @@ try {
   await step('Export the same shot again after reloading: identical pixels', async () => {
     await page.reload();
     await page.getByTestId('project-Vertical Slice Test').dblclick();
+    await page.getByTestId('home-continue').click(); // (D683: a project opens on its home)
     await page.getByTestId('studio-present').click();
     await page.getByTestId('present-page-export').click();
     await page.locator('.shots-panel .row.shot-row').first().click(); // (D528: the shot is named after its event)
