@@ -3,6 +3,35 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3007 (23 December 2026): the new look, round 7: one galaxy, made once and photographed from any side, as the app opens it, close in, and of every kind; every number now by a rule of our own; nothing built
+
+**Result first** (`docs/research/galaxy-look/r7-1-milky-way.jpg`, `r7-2-kinds.jpg`, `r7-3-close.jpg`): from above, aslant as the app opens it, and from the side the new Milky Way reads to my eye as one photographed galaxy,
+far from today's app. Fresh judges chose it 4 of 4 over round 6's picture, then 4 of 4 over the round's own first ones. **But beside real photographs of its kind each is still found out**: three judges
+named all five of ours, 85 % sure (fleecy) to 95 (ragged), the Milky Way 90; no photograph miscalled. Close in it holds at 2 and 0.6 parsecs a pixel, not yet at 8.
+
+**Why**: the app opens a galaxy aslant, turns it live and goes in 64 times; round 6 was made for one picture from above, with numbers fitted to the user's reference. **What** (`docs/research/galaxy-look/kit5/`:
+`make8.py`, `stars8.py`, `light8.py`, `cam8.py`, `sky8.py`, `tone9.py`, `kinds8.py`; nothing in `src/`):
+- *Stars that stay*: every star from one catalogue by a key, so the same star comes back in every view; real stars' masses, ages, light and colours. A nearer view draws fainter ones and takes their light out of the haze.
+- *One connected net of dust*, from broad shades to hair-thin threads: 38 million parcels of gas carried by eleven sizes of flow, each wound by the disc's turning for as long as gas needs to cross it; then one thin waving
+  sheet 35 pc deep. Close in, each cloud as deep as it is dense.
+- *Pink by law*: hydrogen's own band in the camera, as Hubble has it, so much for each star born. *The bar* is the bulge seen thick, fading outward to the arms.
+- *The camera by four statements of our own* in place of the fit to the reference; true colours; a long lens (15 radii off); a sky by real counts.
+- *One maker for every kind*, from the studio's dials: two great arms, fleecy, lens-shaped, ragged; what has a true size in space keeps it.
+
+**Measured**: pink over 0.98 % of the disc (Hubble's M83 1.3, NGC 1300 0.6; the reference 2.2); the finest contrast of dust 0.58 of the broad (photographs 0.6 to 1.3; 0.40 before the net); the fine detail of two views a degree
+apart alike to 0.75 to 0.90 once the shift is undone; a galaxy in 200 to 270 s on 4 cores, a view in 80 s. **Four numbers a cell stand for the whole volume of gas, and with them 30 steps a ray do
+for 250** (the finished picture 1 of 255 levels apart; from the side up to 178 steps, 2 apart): 151 megabytes in place of 1,800. All an app must hold: `LOG.md` section 13.
+
+**What it cost to learn**: (1) a camera that sees what Hubble's sees gives the pink and the lavender; no paint does. (2) What is right from above can be wrong aslant (dust as walls) and from the side (a thin sheet folds into
+wires): judge every change in the three views. (3) The dust decides: all three judges of the kinds gave it as their first reason. (4) Four of four judges refused the first mended Milky Way and gave the reasons that mended it.
+
+**Tried and not kept**: ten numbers for the camera; a round body of old stars over the bar; the thin glow round the knots alone (salmon clouds); flows wound five times (combs) or not at all (short flecks); a crumpled sheet
+(scribbles); threads 50 pc deep (teeth).
+
+**Open, worst first** (`LOG.md` section 12, end): the pink (aslant flat smears with teeth, as each cell's glow stands like a curtain; sizes too alike); the dust not one net of lanes that can be followed, and in short wavy lines at some
+8 parsecs a pixel; no bright point in the middle of some kinds; stars too even; one sky, one cream, one pink in all of ours, by which they give one another away. **Next**: the plan for building it (the parent session's), then
+the user's go.
+
 ## D3006 (23 December 2026): the new look, round 6: dust made by flow, pink as glowing gas, starlight as grain; from above the new Milky Way is now chosen over the user's reference by 9 of 10 fresh judges; close in it is not there yet; nothing built
 
 **Result first**: among 7 photographs three fresh judges name ours as made with 91 % sureness, **the user's reference 93 %**, today's

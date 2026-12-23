@@ -1,4 +1,4 @@
-# The galaxy's new look: study and plan (22 and 23 December 2026, six rounds)
+# The galaxy's new look: study and plan (22 and 23 December 2026, seven rounds)
 
 Start with `PLAN.md`. Nothing here is in the app; nothing in the app was changed.
 
@@ -6,7 +6,8 @@ Start with `PLAN.md`. Nothing here is in the app; nothing in the app was changed
 
 | File | What |
 |---|---|
-| `r6-1-milky-way.jpg`, `r6-2-close.jpg`, `r6-3-layers.jpg` | **Round 6, the newest** (`LOG.md` section 11, D3006): the Milky Way in both layouts beside today's app and the reference, below at 55°; close beside M51 and M83 at the same scale; its layers of light apart. Whole pictures: `full/r6-*.jpg`; the blind set: `blind-6.jpg` |
+| `r7-1-milky-way.jpg`, `r7-2-kinds.jpg`, `r7-3-close.jpg` | **Round 7, the newest** (`LOG.md` sections 12 and 13, D3007): the Milky Way from above, as the app opens it and from the side, beside today's app, the reference and real galaxies; four other kinds beside photographs of theirs; close in at three nearnesses. Whole pictures: `full/r7-*.jpg`; the judges' set: `blind-7.jpg` |
+| `r6-1-milky-way.jpg`, `r6-2-close.jpg`, `r6-3-layers.jpg` | **Round 6** (`LOG.md` section 11, D3006): the Milky Way in both layouts beside today's app and the reference, below at 55°; close beside M51 and M83 at the same scale; its layers of light apart. Whole pictures: `full/r6-*.jpg`; the blind set: `blind-6.jpg` |
 | `r2-1-milky-way.jpg`, `r2-2-close.jpg`, `r2-3-edge-on.jpg`, `r2-4-kinds.jpg` | **Round 2's proof sheets** (the plan's pictures): the Milky Way whole and tilted beside today's and the reference; close beside M51 and M83; from the side; five kinds over their twins |
 | `today-why-it-fails.jpg` | Today's app (its own code) beside the reference and photographs; faults named |
 | `study-1-from-above.jpg`, `study-2-tilted-edge-kinds.jpg` | What real galaxies look like: pieces of 28 photographs, each with the fact it shows |
@@ -58,7 +59,7 @@ The same tools; scratch folder by `GLX_OUT` (galaxies and shots) and `GLX_PHOTOS
 `dyn.py` the history by forces · `found.py` the arms' ridge field · `make2.py` dust, stars, glowing gas, the kinds ·
 `glx2.py` the march · `shot2.py` one view · `pair.py`, `layer.py`, `relight.py`, `sharp.py`, `g1.py` single trials.
 
-## Rounds 4 to 6's kit (`kit5/`): the new way
+## Rounds 4 to 7's kit (`kit5/`): the new way
 
 No history is run: the design sets the composition, and the detail is made on it. Each round's `make` takes the one before
 and replaces only what changes. **Round 6** (`LOG.md` section 11, with the commands): `make7.py` the galaxy (2 to 3 minutes
@@ -70,6 +71,13 @@ the dust's lines, each beside the reference and photographs. `spot7.py` finds a 
 judges' sets and pairs · `sheets7.py` the sheets. Round 5: `make6.py`, `look6.py`, `shots6.py`,
 `sheets6.py`, `blind6.py` (section 10). Round 4: `make5.py`, `look5.py`, `shots5.py`, `sheets5.py`, `blind5.py` (section 9).
 Two leads, tried once each: `lead_walls.py`, `lead_flow.py`. `close-tries.diff`: the last two tries at the close dust, not kept.
+
+**Round 7** (`LOG.md` section 12): `kinds8.py` makes a galaxy from the studio's dials (`python3 kinds8.py milky-way <name> seed=7`; also `m51`, `fleecy`, `lens`, `ragged`, `m101`, `ngc1300`, `m81`; 200 to
+270 s on 4 cores, 6 GB of memory) · `cam8.py` photographs it (`python3 cam8.py <name> <picture>`: as the app opens it; `lat=90 lon=180 zoom=0.153` from above, `lat=2` from the side; closer:
+`zoom=2.17 tx=-0.5 ty=-8.3 half=5`; 80 s a view, 2 to 4 minutes close in) · `make8.py` the gas: the net of dust, its thin sheet, the bar's lanes · `stars8.py` the one catalogue of stars · `light8.py` the old light by
+rules · `sky8.py` the sky behind · `tone9.py` the developing by our own four statements (`tone8.py`: the one before, `own=0`) · `turn8.py` eight frames of a turn · `blind8.py`, `blind9.py` the judges' sets · `sheets8.py` the
+sheets. Needs `GLX_OUT`, `GLX_PHOTOS` and `PYTHONPATH=kit5`. To measure: `bands7.py` (the finest contrast), `measure7.py`; `three8.py`
+and `cheap8.py`: the picture from four numbers a cell in place of the volume, with ever fewer steps a ray (`LOG.md` section 13).
 
 ## Round 3's second kit (`kit4/`)
 
@@ -106,7 +114,7 @@ Shown on the sheets:
 | heic1803a | NGC 3344 | ESA/Hubble |
 | potw1542a | M94 | ESA/Hubble |
 | heic0706a | NGC 1672 | ESA/Hubble |
-| potw1535a | M63 | ESA/Hubble |
+| potw1535a | M96 (NGC 3368; called M63 in rounds 1 to 6 by mistake) | ESA/Hubble |
 | heic1104a | NGC 2841 | ESA/Hubble |
 | opo9925a | NGC 4414 | ESA/Hubble |
 | heic1302a | M106 | ESA/Hubble |
@@ -122,5 +130,16 @@ Shown on the sheets:
 | opo0221a | Hoag's Object | ESA/Hubble |
 | heic1513a | NGC 6503 | ESA/Hubble |
 | heic1110a | Centaurus A | ESA/Hubble |
+| heic0710a | M81 (round 7) | NASA, ESA and the Hubble Heritage Team |
+| potw1805a, potw1536a | NGC 7331, M63 (round 7) | ESA/Hubble & NASA |
+| eso1118a, eso0902a | NGC 6744, NGC 253 (round 7) | ESO |
+| heic1502a, heic1901a | Andromeda, M33 (round 7, close in) | NASA, ESA |
+| potw2131a | IC 1954 (round 7) | ESA/Hubble & NASA, J. Lee and the PHANGS-HST Team |
+| potw2049a | NGC 1792 (round 7) | ESA/Hubble & NASA, J. Lee; acknowledgement: L. Shatz |
+| potw2004a | NGC 7541 (round 7) | ESA/Hubble & NASA, A. Riess et al. |
+| potw1921a | NGC 4621 (round 7) | ESA/Hubble & NASA, P. Cote |
+| potw1927a | NGC 1156 (round 7) | ESA/Hubble, NASA, R. Jansen |
+| potw2046a | UGC 12588 (round 7) | ESA/Hubble & NASA, R. Tully; acknowledgement: G. Anand |
 
-Thirty more were looked at and not shown (the list of all 63 ids downloaded is in `kit/photo-ids.txt`).
+Round 7 also measured or showed only to the judges: potw1949a, potw2006a (NGC 2008), potw2015a, potw2017a, potw2018a (NGC 3583), potw2026a (NGC 2775), potw2109a (NGC 2336), potw2142a (Arp 86), potw2203a,
+potw2234a (NGC 1156), potw2245a (NGC 7038), all ESA/Hubble & NASA. Thirty more were looked at and not shown (the list of all 63 ids downloaded is in `kit/photo-ids.txt`).

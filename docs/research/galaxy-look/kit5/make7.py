@@ -87,9 +87,9 @@ def bar_lanes(K, F, DX, DY):
     """The two dust lanes on the bar's leading edges: a broad swell of gas, swept to a line by the bar's own flow."""
     bar = F['bar']; c, s = math.cos(bar['angle']), math.sin(bar['angle']); N = DX.shape[0]; DX = DX.reshape(-1); DY = DY.reshape(-1); P = np.stack([F['X'].ravel(), F['Y'].ravel()], 1); g = np.zeros(N * N, np.float32); rng = np.random.default_rng(K['seed'] + 313)
     for sg in (1, -1):
-        tt = np.linspace(0.07, 1.12, 400); y = SPIN * sg * bar['half'] * ((0.16 if sg > 0 else 0.11) * np.sin(np.pi * np.clip(tt, 0, 1)) ** 0.8 * (1 - 0.35 * tt)) + 0.10 * found.noise1(400, 60, rng); x = sg * tt * bar['half']
+        e = K.get('bar_reach', 1.12); tt = np.linspace(0.07, e, 400); y = SPIN * sg * bar['half'] * ((0.16 if sg > 0 else 0.11) * np.sin(np.pi * np.clip(tt, 0, 1)) ** 0.8 * (1 - 0.35 * tt)) + 0.10 * found.noise1(400, 60, rng); x = sg * tt * bar['half']
         q = np.stack([c * x - s * y, s * x + c * y], 1); tg = np.gradient(q, axis=0); tg /= np.hypot(tg[:, 0], tg[:, 1])[:, None]; n = np.stack([-tg[:, 1], tg[:, 0]], 1)
-        w = (1.0 if sg > 0 else K['bar_even']) * sm((tt - 0.07) / 0.15) * sm((1.12 - tt) / 0.35) * np.clip(0.9 + 0.2 * found.noise1(400, 45, rng), 0, 1.2)
+        w = (1.0 if sg > 0 else K['bar_even']) * sm((tt - 0.07) / 0.15) * sm((e - tt) / (0.35 if e == 1.12 else 0.2)) * np.clip(0.9 + 0.2 * found.noise1(400, 45, rng), 0, 1.2)
         dist, idx = Tree(q).query(P, distance_upper_bound=1.6); I = np.nonzero(np.isfinite(dist))[0]; idx = idx[I]; t = ((P[I] - q[idx]) * n[idx]).sum(1); e = np.exp(-0.5 * (dist[I] / K['bar_lane']) ** 2) * w[idx] ** 2          # gas only where the flow gathers it: no blunt horn at the heart
         g[I] += (K['bar_gas'] * e).astype(np.float32); a = -t * K['bar_pull'] * np.minimum(w[idx], 1) * np.exp(-dist[I] / K['bar_sweep'])
         DX[I] += (a * n[idx, 0]).astype(np.float32); DY[I] += (a * n[idx, 1]).astype(np.float32)
@@ -193,7 +193,7 @@ def pink7(G, sig, box, N, dust=None):
     threads round the dark lines, never as a disc; and a cluster some million years old has swept a hollow round itself."""
     K = G['K']; C = G['C']; dust = G['dust'] if dust is None else dust; cx, cy, half = box; f = EXT / half; pxk = N / (2 * half)
     y = (C['age'] < K['pk_age']) & (C['mass'] > K['pk_least']); a = C['age'][y]; m = C['mass'][y]
-    bu = burst(K, C['x'][y], C['y'][y]); rs = K['pk_reach'] * m ** 0.42 * (0.5 + a / 8.0) * bu ** 0.2; I = np.zeros((N, N), np.float32); edges = [0, 0.008, 0.012, 0.018, 0.027, 0.04, 0.06, 0.09, 9]
+    bu = burst(K, C['x'][y], C['y'][y]); rs = K['pk_reach'] * m ** 0.42 * (0.5 + a / 8.0) * bu ** 0.2; I = np.zeros((N, N), np.float32); edges = [e / K.get('unit', 1.0) for e in (0, 0.008, 0.012, 0.018, 0.027, 0.04, 0.06, 0.09, 9)]
     def lay(sel, r, amp):
         rr = max(float(np.average(r[sel])) * pxk, 0.5)
         return ndi.gaussian_filter(glx.splat2d(N, (C['x'][y][sel] - cx) * f, (C['y'][y][sel] - cy) * f, (amp[sel] * (r[sel] * pxk) ** 2 * 2 * np.pi).astype(np.float32)), rr)
@@ -218,6 +218,9 @@ def pink7(G, sig, box, N, dust=None):
             if b.any(): hal += lay(b, 2.2 * rs, np.minimum(p, 3.0))
         hal = K['pk_halo'] * (1 - np.exp(-hal))
     for l in range(dust.shape[0]): r = dust[l] * q; out[l] = I * r * r * np.exp(-r) + hal * r * np.exp(-0.3 * r)
+    if K.get('pk_ball', 0) > 0 and G['K'].get('leafy', 0):          # and the gas right round each cluster itself: a bright knot about the newborn, a ragged shell about one some million years old (I is hollow then)
+        import make8; z = make8.slices(dust.shape[0])[0]; h = 0.016 / K.get('unit', 1.0)
+        for l in range(dust.shape[0]): out[l] += np.float32(K['pk_ball'] * math.exp(-0.5 * (z[l] / h) ** 2)) * I
     return out * np.float32(K['pk_gain'] * 60.0)
 
 

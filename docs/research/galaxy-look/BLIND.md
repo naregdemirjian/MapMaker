@@ -49,7 +49,7 @@ computer-made.
 
 **Judge 1, blind.** 14 pictures of one size, 7 ours (new views, none from the proof sheets: Milky Way at 30°,
 two-armed at 50° and at 87°, barred from above, fleecy at 20°, lens-shaped at 60°, Milky Way close) and 7
-photographs (M101, M63, NGC 2841, NGC 1300, NGC 4565, NGC 7049, M83 close). Told only that some are
+photographs (M101, M96 (called M63 until round 7), NGC 2841, NGC 1300, NGC 4565, NGC 7049, M83 close). Told only that some are
 computer-made. Made by `kit2/blind2.py`.
 
 **Result: 7 of 7 of ours named, no photograph miscalled.** Sure of ours: 95, 95, 95, 95, 85, 75, 75 %. The two
@@ -418,3 +418,38 @@ things in the picture that decide it for you. If you recognise a particular well
 Under 300 words in all." *A pair*: "Look at two pictures of a galaxy with the Read tool: <folder>/A.jpg and <folder>/B.jpg. Open nothing else ...
 Which is the better picture of a galaxy: more real, finer? You must choose one. Answer first with the letter alone on a line, then how clear the choice is
 (narrow, plain, or by far), then in two to four sentences why, then the worst fault of each picture in one line each. Under 150 words."
+
+## Round 7 (23 December 2026): the first view, the kinds, and pairs from above. `blind-7.jpg`
+
+The app's first view (28 degrees above the disc) takes the place of the view from above, and little-known photographs (Hubble's pictures of the week, whole in the frame) that of the famous ones: round 6's
+judges knew every photograph by name. The questions word for word as in round 6 (the sets of twelve say "twelve pictures of galaxies"). Three fresh judges a set, each in another order; no photograph
+miscalled in any.
+
+| Set | ours | how sure that it is made |
+|---|---|---|
+| 1, 2. The first view among 7 famous photographs (`blind8.py`; before and after the first mends) | 1 | 96 %, 96 % |
+| 3. The same among 7 little-known ones | 1 | 96, 93, 90: 93 % |
+| 4. Five kinds among 7 little-known ones of the same kinds (`blind9.py`), before the net of dust | 5 | the Milky Way 85, 88, 86; two arms 90, 94, 91; lens 92, 94, 94; ragged 96, 95, 90; fleecy 94, 97, 95 |
+| 5. The same five and seven once more, with the net of dust, the new bar and pink: the round's last | 5 | fleecy 78, 90, 88 (**85**, before 95); the Milky Way 87, 92, 92 (90); lens 88, 93, 92 (91); two arms 91, 93, 94 (93); ragged 94, 95, 95 (95) |
+
+**Pairs from above**, four fresh judges each, each side first twice:
+
+| ours | against | chosen |
+|---|---|---|
+| two pictures of steps 2 and 3 | round 6's (`full/r6-b-mw-top.jpg`) | 2 of 4, then 1 of 4 ("arms of glitter without glow", "dull") |
+| `R7-08` | the same | **4 of 4**, each "clearly" |
+| `R7-18`: hydrogen's band, the net, the new bar | `R7-12`, the round's own before them | 0 of 4, all "plain": "short flecks that do not flow", "a slab laid on the disc", "confetti" |
+| `R7-20`: those mended | the same | **4 of 4** (1 "plain", 3 "narrow"), all for the bar and its bright heart |
+
+Named against `R7-20` by all four: the pink knots "too many, too bright, too alike"; by three, in favour of the older picture: crisper star grain, more unbroken threads. One more judge, shown `R7-18` alone and asked "what kind of
+galaxy is this?": "barred spiral, seen nearly face-on: SBbc".
+
+**What the last three said.** The ragged galaxy's pink first ("comb-like teeth", "squashed flat along with the disc": 3 of 3), then the dust ("short, separate, parallel dabs ... that never join into lanes"; the lens's ring "like
+combed fur"; the fleecy one's "stains"), pink knots "strung like beads", a middle without a bright point, stars "of nearly one size". The fleecy one: "the most convincing of the five, and the one I could most
+easily be wrong about". All three noticed that five pictures share one sky, one cream and one pink, and one owns that this swayed the rest: **put fewer of ours in a set.**
+
+**The questions of sets 4 and 5, word for word**: "You are a judge of pictures. Look, with the Read tool, at each of these twelve pictures of galaxies, one after another: <folder>/01.jpg to <folder>/12.jpg. Open nothing else: no
+other files or folders, no web search, no commands. Some of them may be photographs taken by telescopes, some may be made by a computer program. There may be none, one or several of either kind. Some pictures have been
+mirrored. Judge by what you see in the picture itself: its dust, stars, light, colour, edges, sky. If you recognise a galaxy, say so, but still judge the picture. Answer in this form, short: 1. A line for each picture:
+number; how likely it is computer-made in percent (0 = surely a photograph, 100 = surely computer-made); the one thing that decided you. 2. The three pictures you find least convincing as photographs, worst first, and
+for each the two or three most telling faults, with the place in the picture. 3. For the picture you trust least: what would have to change so that you would take it for a photograph?"

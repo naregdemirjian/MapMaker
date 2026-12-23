@@ -125,6 +125,32 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   bar without a nucleus; tilted, no bulge above the disc. **Next, round 7** (the parent session's order): the same quality at every angle to edge
   on; four other kinds of galaxy from the studio's own designs; our own rules for the fitted numbers; the middle; a draft in some 10 s. Before the
   building plan: can the stars' grain stay in its place while a view turns.
+- **The parent session's verdict on round 6, and the order of round 7 (23 December).** Agreed, looked at full size: from above the look
+  is found, and tilted it is near. Made again from the kit alone in another container: the same picture. What I read in the
+  app's own code settles what comes first:
+  1. *A new galaxy map opens tilted, 28° above the disc* (62° from face on), in true perspective from three radii away
+     (`src/space/space-view.ts`: `spaceCamera`, `CAMERA_DISTANCE`), and so do the gallery's small pictures. **That is the first
+     picture anyone sees**, not the view from above.
+  2. *The wheel goes in 64 times*, from 36 pc a pixel to 0.6: every user passes through the close view, where the critic says no.
+  3. *The app draws live*: stars, grain and dust need fixed places in space, drawn once for a galaxy, not for a picture.
+  **Round 7's order**: stars that stay; the first view as the app will show it (the bulge and bar as a body); a turn from 0 to 90°;
+  close in (Hubble's mosaics of Andromeda and M33: dust seen as fewer, redder stars); four other kinds; our own numbers.
+  **The burnt middle is mended by the developing alone** (`kit5/lead_tone.py`, `trials/R7-00-lead-the-bright-middle-held-back-right.jpg`):
+  the broad light of the bright middle is held back as in Hubble's press pictures, its detail left alone; the bar gets its heart
+  and its dust, the arms keep their light. By my eye only, not judged.
+- 23 December 2026, settled by the parent session for the building plan: **galaxy maps get a long lens, 15 radii off instead of 3, the field
+  narrowed to match** (everything as large on the screen, the wheel as before). From 3 radii the near half of the disc looks 1.63 times
+  as deep as the far half, "no telescope sees this": three of three judges' first or second reason to name the tilted view (round 7,
+  `trials/R7-03-the-first-view-beside-photographs.jpg`). What hangs on it: `CAMERA_DISTANCE` (`src/space/space-view.ts`) is also the star maps',
+  which keep theirs, and `galaxy-film.ts` reads it (a flight keeps a lens of its own); renders kept in a project were made with the
+  near lens, so the marks over them must keep it.
+
+- 23 December 2026: **round 7 is done (D3007): one galaxy, made once, photographed from any side, close in, and of every kind**; nothing in the app changed. Kit `docs/research/galaxy-look/kit5/`: `kinds8.py` (makes),
+  `cam8.py` (photographs), `make8.py`, `stars8.py`, `light8.py`, `tone9.py`, `sky8.py`. Pictures, in this order: `docs/research/galaxy-look/r7-1-milky-way.jpg` (from above, as the app opens it, from the side; beside today's
+  app, the reference, M81, NGC 4565), `r7-2-kinds.jpg` (four other kinds beside real ones), `r7-3-close.jpg`; whole ones in `full/r7-*`. Every number that was fitted to the user's reference is now a rule of our own.
+  *Fresh judges*: chosen 4 of 4 over round 6's picture; but among photographs of their own kinds all five of ours are still named by three of three (fleecy 85 % sure, the Milky Way 90, ragged 95).
+  **For the building plan**: `LOG.md` section 13 (what the app must hold): four numbers a cell in one flat picture stand for the whole volume of gas (151 MB for 1,800), and 30 steps a ray for 250, the same picture by eye.
+  **What is left, worst first**: `LOG.md`, end of section 12 (pink clouds aslant; a net of dust that can be followed; a bright point in the middle; unequal stars; one hand in all).
 
 ## What the user asked for
 
