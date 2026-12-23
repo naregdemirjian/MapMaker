@@ -12,6 +12,7 @@ import type { GalaxySettings } from '../space/galaxy.ts';
 import { galaxyShapeKey, type GalaxyAppearance } from '../space/galaxy-look.ts';
 import { galaxyVolume, shotOf, cardBack } from '../space/galaxy-volume.ts';
 import { makeSpaceView } from '../space/space-view.ts';
+import { galaxyLens, lensNote } from '../space/galaxy6-view-on.ts';
 import { startJob, guessSeconds, learnPace } from './jobs.ts';
 import { finalTiny } from '../presentation/galaxy-tiles.ts';
 
@@ -73,7 +74,7 @@ export async function renderGalaxy(o: { spaceId: string; galaxy: GalaxySettings;
   const f = Math.max(0.25, Math.min(o.scale, RENDER_MOST / Math.max(o.w, o.h)));
   const W = Math.max(16, Math.round(o.w * f)), H = Math.max(16, Math.round(o.h * f));
   const cam: Camera = { ...o.camera, rotation: 0 };
-  const shot = shotOf(makeSpaceView(cam, W, H, o.radius), 1);
+  const shot = shotOf(makeSpaceView(cam, W, H, o.radius, false, galaxyLens(o.galaxy)), 1);
   let controller = new AbortController();
   stopper = controller;
   job = { spaceId: o.spaceId, progress: 0, canvas: null, width: W, height: H, view: { w: o.w, h: o.h }, stage: 'preparing', started: performance.now(), paused: false };
@@ -141,7 +142,7 @@ export async function renderGalaxy(o: { spaceId: string; galaxy: GalaxySettings;
     store.execute((w) => cmd.setGalaxyRender(w, o.spaceId, {
       file: up.file, width: W, height: H,
       camera: { lon: cam.lon, lat: cam.lat, zoom: cam.zoom, rotation: 0, ...(cam.target ? { target: [cam.target[0], cam.target[1], cam.target[2]] as [number, number, number] } : {}) },
-      shape: galaxyShapeKey(o.galaxy), appearance: o.look, exposure, samples: o.samples, at: new Date().toISOString(),
+      shape: galaxyShapeKey(o.galaxy), appearance: o.look, exposure, samples: o.samples, ...lensNote(o.galaxy), at: new Date().toISOString(),
     }));
     store.setGalaxyMode(o.spaceId, 'picture', true);
     learnPace('render', units, (performance.now() - (job?.started ?? performance.now())) / 1000);

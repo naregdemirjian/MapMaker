@@ -5,6 +5,7 @@
 import type { Camera } from '../render-engine/camera.ts';
 import { makeSpaceView, type SpaceView, type Vec3 } from './space-view.ts';
 import { renderCamera, type GalaxyRender } from './galaxy-look.ts';
+import { renderLens } from './galaxy6-view-on.ts';
 
 /** The flat picture's camera at the start: the whole picture in view, level. */
 export const pictureCamera = (): Camera => ({ lon: 0, lat: 0, zoom: 0, rotation: 0, projection: 'flat', target: [0.5, 0.5, 0] });
@@ -35,7 +36,7 @@ export interface PictureView extends SpaceView { picture: { render: GalaxyRender
 
 /** The view of a galaxy map shown as its render, on a frame of w by h. */
 export function pictureView(r: GalaxyRender, cam: Camera, w: number, h: number, radius: number): PictureView {
-  const base = makeSpaceView(renderCamera(r), r.width, r.height, radius);
+  const base = makeSpaceView(renderCamera(r), r.width, r.height, radius, false, renderLens(r));
   const fit = pictureFit(r, cam, w, h);
   const project = (p: Vec3): [number, number, number] | null => {
     const q = base.project(p);

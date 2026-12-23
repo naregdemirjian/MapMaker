@@ -10,6 +10,7 @@ import { galaxyModel, type GalaxySettings } from '../space/galaxy.ts';
 import type { GalaxyAppearance } from '../space/galaxy-look.ts';
 import { galaxyVolume, cardBack, shotOf, type FinalPass, type GalaxyShot, type GalaxyVolume } from '../space/galaxy-volume.ts';
 import { makeSpaceView } from '../space/space-view.ts';
+import { galaxyLens } from '../space/galaxy6-view-on.ts';
 import { tilesIn, finalTiny } from './galaxy-tiles.ts';
 export { FINAL_TILE, tilesIn, setTinyFinals } from './galaxy-tiles.ts';
 import { writePicture, pictureStart, requestPixels, fullPixels, type PieceDrawn, type PosterRequest, type PosterResult } from './poster.ts';
@@ -45,13 +46,13 @@ export function galaxyPosterPlan(r: PosterRequest, galaxy: GalaxySettings, look:
   let camera = galaxyPosterCamera(r.camera, r.screen, [tw, th]);
   // (A space view's scale follows its shorter side: kept on the larger picture.)
   if (width !== tw || height !== th) camera = { ...camera, zoom: camera.zoom + Math.log2(Math.min(tw, th) / Math.min(width, height)) };
-  const view = makeSpaceView(camera, width, height, galaxyModel(galaxy).radiusLy, chart);
+  const view = makeSpaceView(camera, width, height, galaxyModel(galaxy).radiusLy, chart, galaxyLens(galaxy));
   return { request: r, galaxy, look, width, height, samples, camera, chart, lyPerPixel: 1 / view.scale };
 }
 
 /** A plan's shot: the whole picture as the graphics card takes it. */
 export const planShot = (plan: Pick<GalaxyPosterPlan, 'galaxy' | 'camera' | 'chart' | 'width' | 'height'>): GalaxyShot =>
-  shotOf(makeSpaceView(plan.camera, plan.width, plan.height, galaxyModel(plan.galaxy).radiusLy, plan.chart), 1);
+  shotOf(makeSpaceView(plan.camera, plan.width, plan.height, galaxyModel(plan.galaxy).radiusLy, plan.chart, galaxyLens(plan.galaxy)), 1);
 
 /** A small picture of a galaxy poster (`width` px across), drawn at once as the Galaxy Studio's quick picture, onto `canvas`. False where the card cannot. */
 export function drawGalaxyPosterPreview(canvas: HTMLCanvasElement | OffscreenCanvas, plan: GalaxyPosterPlan, width: number): boolean {
@@ -60,7 +61,7 @@ export function drawGalaxyPosterPreview(canvas: HTMLCanvasElement | OffscreenCan
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height);
   const v = galaxyVolume();
-  const c = v?.quick(plan.galaxy, plan.look, makeSpaceView(galaxyPosterCamera(plan.camera, [plan.width, plan.height], [width, height]), width, height, galaxyModel(plan.galaxy).radiusLy, plan.chart), 1);
+  const c = v?.quick(plan.galaxy, plan.look, makeSpaceView(galaxyPosterCamera(plan.camera, [plan.width, plan.height], [width, height]), width, height, galaxyModel(plan.galaxy).radiusLy, plan.chart, galaxyLens(plan.galaxy)), 1);
   if (!c) return false;
   ctx.drawImage(c, 0, 0, width, height);
   return true;

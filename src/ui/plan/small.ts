@@ -14,6 +14,7 @@ import { EXPORT_QUALITY, MapRenderer, type PassName } from '../../render-engine/
 import { isPictureCamera } from '../../space/galaxy-picture-view.ts';
 import { spaceReach, spaceScene } from '../../space/scene.ts';
 import { facingPoint, makeSpaceView } from '../../space/space-view.ts';
+import { galaxyLens } from '../../space/galaxy6-view-on.ts';
 import { isStarMap } from '../../world-model/star-map.ts';
 import type { MapSpaceRow } from '../../world-model/schema.ts';
 import { globeOpensOver } from '../globe-state.ts';
@@ -117,7 +118,7 @@ function mark(g: CanvasRenderingContext2D, m: PlanMap, pic: Picture): void {
 const LARGER = 2.7, LARGER3 = 1.7;
 /** The camera of a map of space over some places, as it was turned; no closer than a quarter of what was in view. */
 function spaceOver(places: readonly Spot[], cam: Camera, st: ReturnType<typeof store.seenSpace>, t: Instant, w: number, h: number): Camera {
-  const scene = spaceScene(st, t), v = makeSpaceView(cam, w, h, spaceReach(scene, w, h, cam.rotation), !!st?.look?.chart || !!scene.row);
+  const scene = spaceScene(st, t), v = makeSpaceView(cam, w, h, spaceReach(scene, w, h, cam.rotation), !!st?.look?.chart || !!scene.row, galaxyLens(scene.galaxy));
   const on = isPictureCamera(cam) ? [] : places.map((p) => v.project([p[0], p[1], p[2] ?? 0])).filter((q): q is [number, number, number] => !!q);
   if (!on.length) return cam;
   const xs = on.map((q) => q[0]), ys = on.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), target = facingPoint(v, (x0 + x1) / 2, (y0 + y1) / 2);

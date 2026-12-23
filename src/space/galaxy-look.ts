@@ -49,6 +49,8 @@ export interface GalaxyRender {
   shape: string;
   /** The look it was made with, the exposure its light called for, and its samples per pixel. */
   appearance: GalaxyAppearance; exposure: number; samples: number;
+  /** How far off the eye stood, in the galaxy's radii (D3011; none: 3). */
+  lens?: number;
   /** When it was made. */
   at: string;
 }
@@ -65,6 +67,7 @@ export function galaxyRenderOf(o: unknown): GalaxyRender | null {
     file: r.file, width: Math.round(r.width), height: Math.round(r.height),
     camera: { lon: c.lon, lat: c.lat, zoom: c.zoom, rotation: c.rotation, ...(t ? { target: t } : {}) },
     shape: r.shape, appearance: appearanceOf(r.appearance), exposure: fin(r.exposure) ? r.exposure : 1, samples: fin(r.samples) ? Math.round(r.samples) : 0,
+    ...(fin(r.lens) && r.lens > 0.5 && r.lens < 1000 ? { lens: r.lens } : {}),
     at: typeof r.at === 'string' ? r.at : '',
   };
 }
