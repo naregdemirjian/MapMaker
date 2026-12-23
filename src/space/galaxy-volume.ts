@@ -24,6 +24,10 @@ import { clusterData, type AroundPart } from './galaxy-around.ts';
 import { clearTouches, touchPieces } from './galaxy-touches.ts';
 import { armUniforms, cloudData, DEFAULT_APPEARANCE, innerOf, lastMeter, METER, meterLight, noiseVolume, starData, streakWinding, volumeParams, type GalaxyAppearance, type VolumeParams } from './galaxy-content.ts';
 import { guessCosts, seedCosts, SLICE_AIM, SLICE_MOST, SliceCosts, sliceRows, sliceUnits, splitTime, type SliceKind } from './galaxy-slices.ts';
+import { Card6 } from './galaxy6-card.ts';
+import { guessCosts6, type Kind6, View6 } from './galaxy6-view.ts';
+import { Costs6 } from './galaxy6-view-costs.ts';
+import { draws6, look6, plan6Key, plan6Of } from './galaxy6-view-on.ts';
 
 /** How finely a galaxy is prepared: while working, or for a render. */
 export type GalaxyDetail = 'work' | 'render';
@@ -278,12 +282,12 @@ interface SampleSpec { key: string; p: Prepared; look: GalaxyAppearance; shot: G
 /** A sample being taken a slice at a time (D900): its number, the next row of its volume, the stars added so far, when it began, what its slices were expected to cost (ms). */
 interface SampleJob extends SampleSpec { i: number; row: number; star: number; began: number; est: number }
 /** A part of a slice (D900): its kind, what it was expected to cost (ms), its units (0: none to learn from); the rows of a sample it drew. */
-interface SlicePart { kind: SliceKind; est: number; units: number; rows?: { acc: Accumulator; key: string; r0: number; r1: number } }
+interface SlicePart { kind: SliceKind; est: number; units: number; rows?: { acc: Accumulator; key: string; r0: number; r1: number }; /** (D3011) Look 6's own kind of work, learned in its own book. */ six?: Kind6 }
 /**
  * The slices sent to the card in one frame (D900): which frame, when, their expected cost, their parts, the sync object
  * after them, who had one; when the card was seen to have done them (a fine timer looks every few ms).
  */
-interface Batch { tick: number; sent: number; spent: number; parts: SlicePart[]; fence: WebGLSync | null; served: Set<string>; done: number; aim: number }
+interface Batch { tick: number; sent: number; spent: number; parts: SlicePart[]; fence: WebGLSync | null; served: Set<string>; done: number; aim: number; /** (D3011) What the page's own frame may have taken of its time. */ page?: number }
 /** A picture's small copy: its samples, its glow, and the exposure its light calls for (read back without waiting). */
 interface Small { acc: Accumulator; glow: Target; tmp: Target; key: string; exposure: number; metered: number; fence: WebGLSync | null; pbo: WebGLBuffer | null; pending: string; blurred: number; got: number }
 
@@ -482,6 +486,13 @@ export class GalaxyVolume {
   private stripRows = 128;
   /** What each kind of work costs on this card (D900), learned as its slices land. */
   readonly costs: SliceCosts;
+  /** (D3011) Look 6's galaxies: their making and their pictures, in these slices; what their kinds of work cost here. */
+  private six: View6 | null = null;
+  private costs6: Costs6<Kind6>;
+  /** After a frame of the working view: nothing new to show for so long (ms; 0: ask again at once). */
+  later = 0;
+  /** (Tests) How look 6's galaxy stands. */
+  get look6State(): (View6['state'] & { costs: Record<string, number> }) | null { const s = this.six?.state; return s ? { ...s, costs: this.costs6.book } : null; }
   /** The frame (D900): each call of the working view, the studio's picture or a render's turn is one; the slices sent in it are one batch. */
   private tick = 0;
   /** The slices sent and not known to be done (D900). */
@@ -510,6 +521,7 @@ export class GalaxyVolume {
     // (The costs this card's computer test measured, if it ran on this card: D900; else a cautious guess.)
     this.renderer = renderer;
     this.costs = new SliceCosts(seedCosts(renderer) ?? guessCosts(this.soft));
+    this.costs6 = new Costs6(guessCosts6(this.soft));
     this.gl = gl;
     this.canvas.addEventListener?.('webglcontextlost', () => { this.lost = true; });
     const make = (vs: string, fs: string, name: string): Prog => this.program(vs, fs, name);
@@ -705,7 +717,7 @@ export class GalaxyVolume {
       if (!b || !b.fence || b.done || !this.ok) return;
       const st = gl.clientWaitSync(b.fence, 0, 0);
       if (st === gl.TIMEOUT_EXPIRED) { this.watching = setTimeout(look, 2) as unknown as number; return; }
-      b.done = performance.now();
+      b.done = performance.now(); b.page = this.pageIn(b.sent);
       this.pumpOn();
     };
     this.watching = setTimeout(look, 2) as unknown as number;
@@ -720,7 +732,11 @@ export class GalaxyVolume {
   /** When the latest frame came (pumps stop a moment after the last: a view no longer drawn). */
   private frameAt = 0;
   /** A frame of the working view or the studio's picture (D900): a new batch of slices; the pumps are its to set. */
-  private frame(now: number): void { this.tick++; this.pumps.clear(); this.frameAt = now; }
+  private frame(now: number): void { this.tick++; this.pumps.clear(); this.frameGap = now - this.frameAt; this.frameAt = now; }
+  /** How far that frame came after the one before. */
+  private frameGap = 0;
+  /** How much of a slice's time may be the page's own (D3011): a frame came while it ran, or just before (0: none did). (At most a slice's most: a slice longer than that and its aim is too long whoever took it.) */
+  private pageIn(sent: number): number { return this.frameAt > sent - 60 ? Math.min(1.3 * this.frameGap, SLICE_MOST) : 0; }
   /** A piece of work at rest to go on with between frames (not a render's: it keeps its own count). */
   private pump(who: string, f: () => void): void { if (who !== 'render') this.pumps.set(who, f); }
   private pumpOn(): void {
@@ -744,7 +760,7 @@ export class GalaxyVolume {
     if (st === gl.TIMEOUT_EXPIRED) return false;
     gl.deleteSync(b.fence);
     this.batch = null;
-    if (st !== gl.WAIT_FAILED) this.learn(b.parts, (b.done || now) - b.sent);
+    if (st !== gl.WAIT_FAILED) this.learn(b.parts, (b.done || now) - b.sent, b.page ?? this.pageIn(b.sent));
     return true;
   }
   /**
@@ -752,11 +768,12 @@ export class GalaxyVolume {
    * ways (expected and found under a quarter of a slice: a sample's last rows, a tiny draw) teaches nothing, its time
    * being mostly the slice's own.
    */
-  private learn(parts: SlicePart[], ms: number): void {
+  private learn(parts: SlicePart[], ms: number, page = 0): void {
     if (!parts.length) return;
     this.sliceTimes.push(ms);
     this.sliceEnds.push(performance.now());
     if (this.sliceTimes.length > 400) { this.sliceTimes.shift(); this.sliceEnds.shift(); }
+    if (parts[0].six) { this.costs6.learn(parts.map((p) => ({ kind: p.six!, est: p.est, units: p.units })), ms, page); return; }
     const shares = splitTime(ms, parts);
     parts.forEach((part, i) => {
       if (part.est < SLICE_AIM / 4 && shares[i] < SLICE_AIM / 4) return;
@@ -1989,7 +2006,11 @@ export class GalaxyVolume {
    * one of the view's; `alpha`: its light as its opacity.
    */
   view(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, now = performance.now()): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held?: boolean } | null {
+    this.later = 0;
     if (!this.ok) return null;
+    // (D3011) A galaxy of look 6 is made and drawn by its own (galaxy6-view.ts), in these slices.
+    if (draws6(g) && !this.six?.failed(plan6Key(g))) return this.view6(g, look, view, k, alpha, now);
+    this.six?.clear();
     // (D909) While a final picture is made, the working view waits: the latest picture it made of this galaxy stays.
     if (this.finals.size) return this.heldView(g, look, shotOf(view, k), alpha);
     this.heldDrawn = '';
@@ -2026,6 +2047,19 @@ export class GalaxyVolume {
     this.display(this.mean(shown), look.glow > 0 ? sm.glow : null, look, exposure, shown.shot ?? shot, 0, 0, alpha, null, 7, GRAIN, { p, sky: !alpha });
     const done = !moving && acc.n >= max && this.smallDone(sm) && !this.closes.next && (p.look < 4 || this.metered(g, look));
     return { canvas: this.canvas, samples: acc.n, done, close: close?.texel ?? 0 };
+  }
+  /** (D3011) The working view of a galaxy of look 6: the card holds one galaxy's at a time, so today's looks' are let go of; while a final picture is made it shows its latest (D909). */
+  private view6(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, now: number): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held?: boolean } | null {
+    const held = this.finals.size > 0, wk = this.work;
+    if (!held) {
+      this.frame(now);
+      if (this.prepared || wk.accs.length) { this.freePrepared(this.prepared); this.prepared = null; this.freeCloses(); for (const a of wk.accs.splice(0)) this.freeAccumulator(a); this.freeSmall(wk.small); wk.small = null; wk.key = ''; }
+    }
+    this.six ??= new View6(new Card6(this.gl), this.canvas, { allow: () => this.allow('six'), sent: (parts) => this.sent(parts.map((p) => ({ kind: 'work', est: p.est, units: p.units, six: p.kind }))), pump: (f) => this.pump('six', f), unit: (kind) => this.costs6.unit(kind) }, this.soft);
+    const r = this.six.view(plan6Key(g), () => plan6Of(g), look6()!, look, view, k, alpha, now, held);
+    this.later = this.six.later;
+    // (finished, it counts as many samples as a finished picture of today's looks: the tests wait for those)
+    return r && { ...r, samples: r.done ? DETAIL.work.samples : r.samples, close: 0, ...(held ? { held } : {}) };
   }
   /** (D909) What the working view showed while it waited for a final picture (drawn again only when that changes). */
   private heldDrawn = '';
@@ -2134,6 +2168,7 @@ export class GalaxyVolume {
    */
   design(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, now = performance.now(), o: { draft?: 'quick' | 'low'; again?: boolean } = {}): DesignFrame | null {
     if (!this.ok) return null;
+    this.six?.rest();
     this.frame(now);
     this.heldDrawn = '';
     const gl = this.gl, wk = this.work, st = this.studio;
@@ -2671,6 +2706,7 @@ export class GalaxyVolume {
     // (A turn: the next slice is sent once the card has done the last, D900.)
     const turn = async (): Promise<void> => { check(); await pause(); this.tick++; };
     check();
+    this.six?.rest();
     const p = this.makePrepared(g, o.map ?? DETAIL.render.map, STAR_COUNT);
     if (!p) throw new Error('The graphics card could not hold the galaxy');
     const ss = this.small(shot);

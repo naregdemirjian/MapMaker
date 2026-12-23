@@ -78,7 +78,7 @@ export interface SpaceDrawOptions {
    * A galaxy map (D434): drawn as an atlas of the galaxy (as its look says): lines of longitude from the Sun (or home),
    * places by their kinds' symbols, the arms' names along them.
    */
-  atlas?: { home: Vec3; homeName: string };
+  atlas?: { home: Vec3; homeName: string; clear?: boolean };
   /** How the map looks (D130, D131, D132); absent: the natural look. */
   look?: SkyLook;
   /** Screen seconds into a shot (stars twinkle with it); absent: still. */
@@ -206,8 +206,9 @@ export class SpaceRenderer {
     else if (o.dust && o.only !== 'names') this.dust(ctx, view, o.dust);
     // (A galaxy map, D434: an atlas's lines, the rings alone as before, or none.)
     const atlas = o.atlas && look.galaxyMarks === 'atlas' ? o.atlas : null;
+    let ringWords: ReturnType<typeof atlasGrid> = [];
     if (o.grid && o.only !== 'names' && !(o.atlas && look.galaxyGrid === 'none')) {
-      if (o.atlas && look.galaxyGrid === 'atlas' && o.rings) atlasGrid(ctx, view, { home: o.atlas.home, rings: o.rings, homeName: o.atlas.homeName }, (a) => rgba(look.grid, a), (a) => rgba(mix(look.grid, '#ffffff', 0.35), a), NAME_FONTS[look.nameFont], Math.min(1, look.gridOpacity * 1.6));
+      if (o.atlas && look.galaxyGrid === 'atlas' && o.rings) ringWords = atlasGrid(ctx, view, { home: o.atlas.home, rings: o.rings, homeName: o.atlas.homeName }, (a) => rgba(look.grid, a), (a) => rgba(mix(look.grid, '#ffffff', 0.35), a), NAME_FONTS[look.nameFont], Math.min(1, look.gridOpacity * 1.6));
       else if (view.chart && look.chartGrid !== 'rings') this.chartGrid(ctx, view, cat?.radiusLy ?? 50, look, o.rings);
       else this.grid(ctx, view, cat?.radiusLy ?? 50, o.rings, o.axisLabel);
     }
@@ -218,7 +219,7 @@ export class SpaceRenderer {
         // (start-92, D916) The arms' names keep clear of the places' symbols and the home's name (on the Milky Way's
         // first view the Orion–Cygnus Arm's ran through the crowd round the Sun, and the Sun's name was left out), and
         // the stars' names keep clear of their letters as written, not of a box at their middle.
-        const avoid = cat ? this.placeBoxes(ctx, view, cat, look) : [];
+        const avoid = [...(cat ? this.placeBoxes(ctx, view, cat, look) : []), ...(atlas.clear ? ringWords : [])];
         for (const a of o.armNames) {
           const box = this.armBox(ctx, view, a.name.toUpperCase(), a.at, Math.max(9, 13.5 * view.unit), NAME_FONTS[look.nameFont]);
           if (!box || this.armBoxes.some((b) => overlaps(b, box))) continue;
@@ -698,7 +699,7 @@ export class SpaceRenderer {
   }
 
   /** How the galaxy in three dimensions stands after the last frame (null: not drawn so): samples taken, whether it rests, and the texel of its close map (D435; 0 none). */
-  lastVolume: { samples: number; done: boolean; ready: boolean; close?: number } | null = null;
+  lastVolume: { samples: number; done: boolean; ready: boolean; close?: number; /** (D3011) Nothing new to show for so long (ms). */ later?: number } | null = null;
   /**
    * A galaxy in three dimensions (D434): its light from the graphics card, added to the sky (on a transparent frame or
    * a light sky, its light as the opacity instead). False where the card cannot draw it (the caller draws its flat
@@ -722,9 +723,9 @@ export class SpaceRenderer {
       return true;
     }
     const r = vol.view(v.galaxy, v.look, view, k, alpha);
-    if (!r) { this.lastVolume = vol.ok ? { samples: 0, done: false, ready: false } : null; return false; }
+    if (!r) { this.lastVolume = vol.ok ? { samples: 0, done: false, ready: false, later: vol.later } : null; return false; }
     // (close: the texel of the close map in use, light-years, D435; 0 none.)
-    this.lastVolume = { samples: r.samples, done: r.done, ready: true, close: r.close };
+    this.lastVolume = { samples: r.samples, done: r.done, ready: true, close: r.close, later: vol.later };
     this.lay(ctx, r.canvas, view, alpha);
     return true;
   }

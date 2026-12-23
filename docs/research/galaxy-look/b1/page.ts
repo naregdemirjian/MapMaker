@@ -2,6 +2,7 @@
 // driven by run.mjs; what it makes is kept in the scratch folder beside its inputs, never in the repository.
 import { Card6, doJobs, guessMakeCosts, type MakeJob, type MakeKind, type Pic } from '../../../../src/space/galaxy6-card.ts';
 import * as MAKE from '../../../../src/space/galaxy6-make.ts';
+const { WHOLE } = MAKE;
 import * as LAWS from '../../../../src/space/galaxy6-light.ts';
 import * as FLOW from '../../../../src/space/galaxy6-flow.ts';
 import * as SETTINGS from '../../../../src/space/galaxy6-settings.ts';
@@ -73,7 +74,7 @@ async function whole(name: string, o: { pc?: number; lifted?: boolean; cells?: n
   const f = foundation6(s, courses); times.foundation = performance.now() - t0;
   let c: Clusters6 | null = null; const ground = birthGround(s, f), work = { births: (now: any, past: any) => { const t = performance.now(); c = birthsOf(s, ground, now, past); times['births (processor)'] = performance.now() - t; return c; } };
   // (parsecs a pixel in the first view: the galaxy's radius over 0.46 of the picture's height)
-  const m = new Making6(card, s, f, work, { ly, pc: o.pc ?? (1000 * s.unit * SETTINGS.RADIUS) / (0.46 * 1118), lifted: o.lifted ?? true, cells: o.cells }), cost = guessMakeCosts(true), px = new Float32Array(4), by: Record<string, { ms: number; est: number; units: number }> = {}; let slowest = 0, slices = 0; card.most = card.held;
+  const m = new Making6(card, s, f, work, { ly, pc: o.pc ?? (1000 * s.unit * SETTINGS.RADIUS) / (0.46 * 1118), lifted: o.lifted ?? true, fine: { ...WHOLE, gas: o.cells ?? WHOLE.gas } }), cost = guessMakeCosts(true), px = new Float32Array(4), by: Record<string, { ms: number; est: number; units: number }> = {}; let slowest = 0, slices = 0; card.most = card.held;
   while (!m.made) {
     const t = performance.now(), parts = m.paint(slice, (k: MakeKind) => cost[k]), at = m.at; if (!parts.length) { await new Promise((r) => setTimeout(r, 1)); times[at] = (times[at] ?? 0) + performance.now() - t; continue; }
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, px);

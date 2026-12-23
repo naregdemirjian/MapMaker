@@ -9,7 +9,7 @@
 import { FEATURE_NAME, boxesAlong, cityName, labelOf, lettersIn, ownName, personName, saidBy, type OwnName } from './own-name.ts';
 import { layerBordersOf, bordersMove, plainBorder, dashPattern, coastBorderOf, overSeaOf, pairKey, type BorderStyle, type LayerBorders } from './border-look.ts';
 import { ownBordersOf, ownBordersMove, drawnBorder, type OwnBorders } from './own-borders.ts';
-import { countryLookOf, layerLookOf, lookFor, lookAt, litBy, slabHeight, looksPlain, shadowKey, shadowOffset, compositeOf, castOf, awayFromLight, sweepAt, rgbaOf, changesInHistory, movesOnScreen, castsStrong, linesStrong, effectListOf, effectsAt, INSIDE, type CountryLook, type Effect, type ShadowEffect, type StrokeEffect } from './country-look.ts';
+import { countryLookOf, layerLookOf, lookFor, lookAt, litBy, slabHeight, looksPlain, shadowKey, shadowOffset, compositeOf, castOf, awayFromLight, sweepAt, rgbaOf, changesInHistory, movesOnScreen, castsStrong, linesStrong, effectListOf, effectsAt, INSIDE, type CountryLook, type Effect, type ExtrudeEffect, type ShadowEffect, type StrokeEffect } from './country-look.ts';
 import { patternTile, textureTile } from './textures.ts';
 import { geoPath, geoCircle, geoCentroid, geoArea, type GeoPermissibleObjects, type GeoProjection } from 'd3-geo';
 import type { World } from '../world-model/world.ts';
@@ -21,9 +21,11 @@ import { isBaseEvent, TABLES, TABLE_NAMES } from '../world-model/schema.ts';
 import { lonLatToVec, type Vec3 } from '../geo-kernel/vec.ts';
 import { betweenAt, buildFrontField, frontRings, frontLines, bandBounds, bandBoxes, type FrontField, type Rings } from './front-field.ts';
 import { frontSourceOf } from './front-source.ts';
-import { Moves, partyOf, movesFront, mayTakeLonger, sooner, type FullClock, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
+import { Moves, partyOf, movesFront, mayTakeLonger, sooner, whenFound, type FullClock, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
 import { Layers, layered, underOf, type LayerNote } from './front-layers.ts';
+import { keptLengths, shareOut, nameOf, lateIn, isBehind, wantOf, type Flow } from './front-flow.ts';
 import { MovingNames, type NamesNow } from './front-names.ts';
+import { Outlines, type Stretch, carriedOn, changesRound, inPlaceOf, paintLand, placeNow, stretchOf } from './front-looks.ts';
 import { terrainSlowness } from './front-terrain.ts';
 import { screenToLonLat, meridianOf, makeView, metresPerPixel, cornerReach, FLAT_EXTENT_DEG, DESIGN_WIDTH, type View, type Camera, type Room } from './camera.ts';
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
@@ -35,7 +37,7 @@ import { resolveLabelStyle, resolvePointStyle, labelSize, labelFont, labelText, 
 import { imageNow, videoNow, drawImageFit, assetEpoch, type MediaChannel } from './assets.ts';
 import { clusterPieces, joinBoxes, fitScales, type GeoBox, type FillPieces } from './fill-clusters.ts';
 import { Sheet, makeRing, addLine, projectPoint, isCylindrical, SHARP_UP_TO, type Ring } from './plane.ts';
-import { BlockPath, setPaintRegion, type DeviceRect } from './blocks.ts';
+import { BlockPath, paintRegionNow, setPaintRegion, type DeviceRect } from './blocks.ts';
 import { Casts, ThingPictures, reachOf } from './thing-effects.ts';
 import { Kept as Weighed } from './kept.ts';
 import { parcelGeometry, type ParcelGeometry, type CycleGeom } from './parcel-geometry.ts';
@@ -48,7 +50,7 @@ import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '..
 import { campaignArrow, smoothLine, lineLength, arrowBodyLength, marksAlong, cutLineBetween, mixColor } from './routes.ts';
 import { shotProgress, eventScreenSeconds } from '../presentation/sequence.ts';
 import { eventChangeLook, projectChangeLook, withProjectLook, fullLook, movedAs, type ChangeLook } from '../presentation/change-look.ts';
-import { inTurn, filmProgress, filmLength, pacedEase, easeSetOff, easeArrive, lastStepSeconds, flowLag, lagAt, inFlow, secondsAsPlayed, playedThrough, FLOWS_ON, TOO_FAST, type Lag, type PlayStretch } from '../domain/border-moves.ts';
+import { inTurn, filmProgress, filmLength, pacedEase, easeSetOff, easeArrive, lastStepSeconds, flowLag, lagAt, inFlow, secondsAsPlayed, playedTo, playedThrough, neverStopped, FLOWS_ON, TOO_FAST, type FastMove, type Late, type PlayStretch } from '../domain/border-moves.ts';
 import { iconById, iconOfStyle, unitOfStyle, drawIcon, type CharacterIcon, type RouteStyle } from './icons.ts';
 import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageKind, type TerrainSea, type TerrainOverride, type TerrainNest } from './terrain-gl.ts';
 import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
@@ -414,6 +416,10 @@ export interface ShotTransitionOptions {
   earlier?: (seconds: number) => { t: Instant; secondsSince: (t: Instant) => number; secondsToEnd?: number };
   /** (D9022) History's Play: its stretches, a new one from where another speed was chosen, or from where Play was stopped and went on; `before`: the clock as it was when the last of them began. */
   stretches?: readonly PlayStretch[]; before?: () => Pick<ShotTransitionOptions, 'secondsSince' | 'clockKey' | 'stretches' | 'before'>;
+  /** (D9026) Its clock as if it had never been stopped. Absent: it never was. */
+  unstopped?(): Pick<ShotTransitionOptions, 'secondsSince' | 'clockKey' | 'stretches' | 'before'>;
+  /** (D9026) Put in by `bordersAt` for one layer: the flow its picture is part of (`secondsSince` is then since the borders showed a date) and the one it would be had Play never been stopped, the picture's own date, and for how long it has stood. */
+  shown?: { flow: Flow; plan: Flow; date: Instant; stood: number };
 }
 
 type OwnLook = ChangeLook & { whole: boolean };
@@ -559,9 +565,24 @@ interface FaceGeo { geo: GeoPermissibleObjects; area: number; centroid: [number,
 
 /**
  * A path, and the space it is drawn in: on the sheet (prepared geometry, placed on the view by the
- * sheet's transform) or on the screen itself (shapes made for one frame).
+ * sheet's transform) or on the screen itself (shapes made for one frame). (D9027) `now`: painted and lined as the land of
+ * a country stands in this picture, some of it on the move; the path is still what is cut to.
  */
-interface Shape { path: Path2D | BlockPath; onSheet: boolean }
+interface Shape { path: Path2D | BlockPath; onSheet: boolean; now?: { fill(c: CanvasRenderingContext2D, grow?: number): void; line(c: CanvasRenderingContext2D, e: StrokeEffect, width: number): void } }
+/** (D9027) A layer's land on the move whose owners wear more than a colour (`who`; `edges`: also what goes by their land's edge). */
+interface UnderWay {
+  stretch: Stretch; who: Map<string, { edges: boolean }>;
+  /** How far a move is. */ level: (move: string) => number;
+  /** How far from a front their looks change with it (pixels of the view), and the parcels whose looks change with it all over. */
+  reach: number; across: number[];
+}
+/** The part of a box that some rectangles span between them. */
+const withinRects = (b: Box2, rects: readonly DeviceRect[]): Box2 => {
+  const x0 = Math.max(b[0], Math.min(...rects.map((r) => r[0]))), y0 = Math.max(b[1], Math.min(...rects.map((r) => r[1])));
+  return [x0, y0, Math.min(b[0] + b[2], Math.max(...rects.map((r) => r[0] + r[2]))) - x0, Math.min(b[1] + b[3], Math.max(...rects.map((r) => r[1] + r[3]))) - y0];
+};
+/** Pictures of an owner's land: the parcels that share one, and where it lies (degrees); `land`: the box of the land it is carried on over, while it glides. */
+interface Shared { set: FaceSet; box: GeoBox; core: GeoBox; land?: GeoBox }
 /** How much a kept path weighs: the points it holds. */
 const pathWeight = (p: BlockPath | null) => (p ? p.size + 16 : 1);
 /** A shape as one path (for clipping to it). */
@@ -963,6 +984,7 @@ export class MapRenderer {
   }
 
   private fill(c: CanvasRenderingContext2D, s: Shape, rule: CanvasFillRule = 'evenodd'): void {
+    if (s.now) { s.now.fill(c); return; }
     if (!s.onSheet) { c.fill(solid(s.path), rule); return; }
     const [k, e, f] = this.place;
     c.save();
@@ -1033,6 +1055,7 @@ export class MapRenderer {
 
   /** Stroke a shape's outline `width` screen pixels wide, on the sheet or not. */
   private strokeShape(c: CanvasRenderingContext2D, s: Shape, width: number): void {
+    if (s.now) { const m = c.getTransform(); s.now.fill(c, (width / 2) * Math.hypot(m.a, m.b)); return; }
     if (s.onSheet) { this.strokeOnSheet(c, s.path, width); return; }
     c.lineWidth = width;
     c.stroke(solid(s.path));
@@ -1258,6 +1281,7 @@ export class MapRenderer {
 
   /** A line round a country (D181): inside its edge (clipped to it), on it, or outside it (clipped away from it). */
   private strokeCountry(c: CanvasRenderingContext2D, s: Shape, e: StrokeEffect, u: number): void {
+    if (s.now) { const m = c.getTransform(); s.now.line(c, e, e.width * u * Math.hypot(m.a, m.b)); return; }
     c.save();
     c.strokeStyle = e.color;
     c.globalAlpha = e.opacity;
@@ -1867,10 +1891,11 @@ export class MapRenderer {
    * around those), (2) inside parcels that have a new owner, and (3) inside parcels that are new and
    * are not a piece of a parcel that had the same owner (a piece keeps its fill, and its new borders
    * lie along the borders added). A parcel that takes in the rest of the planet has no box: when one
-   * is among those, everything is drawn.
+   * is among those, everything is drawn. (D9027) Round a parcel that changed hands as much is drawn as the looks of
+   * those it changed between reach, and all the land of one whose gradient runs across it.
    */
-  private changesSince(name: string, view: View, arr: Arrangement, engine: Engine, layers: Array<Map<number, FaceState>>, strict: string, stable: string, m: DOMMatrix, width: number, height: number, pad: number): { from: string; rects: DeviceRect[] } | null {
-    const prev = this.patchPrev.get(name);
+  private changesSince(name: string, view: View, arr: Arrangement, engine: Engine, prepared: ReadonlyArray<{ states: Map<number, FaceState>; snap: LayerSnap; round: (owner: string) => { reach: number; across: boolean } }>, strict: string, stable: string, m: DOMMatrix, width: number, height: number, pad: number, u: number): { from: string; rects: DeviceRect[] } | null {
+    const prev = this.patchPrev.get(name), layers = prepared.map((p) => p.states);
     if (prev && prev.strict === strict) return null;
     let out: { from: string; rects: DeviceRect[] } | null = null;
     if (prev && prev.arr === arr && prev.stable === stable && prev.layers.length === layers.length && m.b === 0 && m.c === 0) {
@@ -1884,6 +1909,8 @@ export class MapRenderer {
         // Where the states were worked out from those of before, only the parcels worked out again can differ.
         const delta = engine.stateDelta(now);
         const faces: Iterable<number> = delta && delta.from === was ? delta.changed : now.keys();
+        const seen = new Map<string, { reach: number; across: boolean }>();
+        const reachOf = (owner: string | null | undefined): number => { if (!owner) return 0; let r = seen.get(owner); if (!r) seen.set(owner, (r = prepared[i].round(owner))); return r.reach * u; };
         for (const face of faces) {
           const st = now.get(face);
           if (!st) continue;
@@ -1898,8 +1925,9 @@ export class MapRenderer {
             }
             if (piece) continue;
           }
-          if (++changed > 600 || !this.joinFace(boxes, view, arr, face, m, pad, width, height)) { ok = false; break outer; }
+          if (++changed > 600 || !this.joinFace(boxes, view, arr, face, m, pad + Math.max(reachOf(b?.value), reachOf(st.value)), width, height)) { ok = false; break outer; }
         }
+        for (const [owner, r] of seen) if (r.across) for (const face of prepared[i].snap.byOwner.get(owner)?.faces ?? []) if (!this.joinFace(boxes, view, arr, face, m, pad, width, height)) { ok = false; break outer; }
       }
       if (ok) {
         let total = 0;
@@ -1974,7 +2002,7 @@ export class MapRenderer {
 
   private stamps = 0;
   /** The rectangles around the changes animating, for the view and the changes they were found for (null: too large, or not to be had). */
-  private renewRects: { key: string; rects: DeviceRect[] | null } | null = null;
+  private renewRects: { key: string; rects: DeviceRect[] | null; /** (D9027) Drawn again for every moment. */ across: number[][] } | null = null;
   /** This frame is one of many in quick succession through time (RenderOptions.hurried). */
   private hurried = false;
   /** This frame draws the room around kept pictures at rest (RenderOptions.fillAround). */
@@ -2845,7 +2873,7 @@ export class MapRenderer {
       if (!l) looks.set(a.eventId, (l = fullLook(id)));
       return l;
     };
-    const prepared: Array<{ id: string; ls: LayerStyle; states: Map<number, FaceState>; snap: LayerSnap; tg: { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> }; clip: boolean; wars: Array<[string, string]>; tl: Instant; clock: MoveClock }> = [];
+    const prepared: Array<{ id: string; ls: LayerStyle; states: Map<number, FaceState>; snap: LayerSnap; tg: { groups: Map<string, TransitionGroup>; of: Map<number, TransitionGroup> }; clip: boolean; wars: Array<[string, string]>; tl: Instant; clock: MoveClock; way: UnderWay | null; round: (owner: string) => { reach: number; across: boolean }; edge: number }> = [];
     this.lastFronts = [];
     this.lastMoveNotes = [];
     this.lastMoves = [];
@@ -2878,21 +2906,26 @@ export class MapRenderer {
         this.lastMoves.push({ layerId, effectId: g.a.effectId, progress: g.progress, line: g.line ?? g.disc ?? null, until, left: until ? 0 : (1 - (g.raw ?? g.progress)) * k * clock.lengthOf(g.a) + this.lastBehind, inTurn: g.move !== undefined });
       }
       if (tg.groups.size || compare(tl, t) !== 0) this.onTheWay.set(layerId, { spaceId, revision: arr.revision, engine: engine.revision, t, tl, view, arr, states, snap, groups: tg.groups });
-      prepared.push({ id: layerId, ls, states, snap, tg, clip, wars, tl, clock });
+      const ll = layerLookOf(ls.look);
+      // (D9027) Land on the move whose owners wear more than a colour.
+      const lookOn = (o: string) => lookFor(ownLookOf(o), ll, groupLookOfOwner(o)), slabOf = (o: string, e: ExtrudeEffect) => slabHeight(e, entities.get(o)?.name ?? '', e.stat ? statsNow() : [], t);
+      const way = this.underWay(arr, snap, tg.groups, clock, u, (o) => (!!ls.fill && ls.fill !== 'solid') || !!fillOf(o) || !!drawingsOfOwner(o), lookOn, slabOf);
+      const owners = way ? new Set([...snap.byOwner.keys(), ...way.who.keys()]) : [...snap.byOwner.keys()];
+      const round = (o: string) => changesRound(lookOn(o)?.effects ?? [], (e) => slabOf(o, e)), here = { id: layerId, ls, states, snap, tg, clip, wars, tl, clock, way, round, edge: 0 };
+      prepared.push(here);
       landKey += `|${snap.key}|${layer.style}|${clip ? 1 : 0}`;
       fillsLand += `|${snap.key}|${styleLessBorders(layer.style)}|${clip ? 1 : 0}`;
       layerSig += `|${layerId}|${layer.style}|${clip ? 1 : 0}${wars.length ? `|w:${wars.map((w) => w.join('>')).join(',')}` : ''}`;
       if (tg.groups.size) animated = true;
-      for (const owner of snap.byOwner.keys()) if (fillOf(owner)) anyMedia = true;
+      for (const owner of owners) if (fillOf(owner)) anyMedia = true;
       // (Borders whose dashes march, D183: the picture changes as time on screen passes, as a video's does.)
       if (bordersMove(layerBordersOf(ls.borders)) || ownBordersMove(snap.byOwner.keys(), entityNow, groupNow)) anyMedia = true;
       // (Looks that change as history goes or as time on screen passes, D185: drawn afresh at each moment.)
-      const ll = layerLookOf(ls.look);
-      for (const owner of snap.byOwner.keys()) {
-        const l = lookFor(ownLookOf(owner), ll, groupLookOfOwner(owner));
+      for (const owner of owners) {
+        const l = lookOn(owner);
         if (movesOnScreen(l)) anyMedia = true;
         if (changesInHistory(l)) { anyMedia = true; looksInHistory = true; }
-        if (l && !looksPlain(l)) drawnLooks[owner] = l.effects.filter((e) => e.on).map((e) => e.kind);
+        if (l && !looksPlain(l)) { drawnLooks[owner] = l.effects.filter((e) => e.on).map((e) => e.kind); here.edge = Math.max(here.edge, round(owner).reach * u); }
       }
     }
     this.lastLooks = drawnLooks;
@@ -2921,26 +2954,30 @@ export class MapRenderer {
       // (The rectangles are the same for as long as the view and the changes animating stay the
       // same: finding them again in every frame, parcel by parcel, cost 9 ms a frame on a map
       // with many changes under way, in frames that changed nothing.)
-      const animPad = 3 * frontGlow * u + (frontWidth + widestLine) * u + 6;
+      // (D9027: and for looks that go by the land's edge.)
+      const animPad = 3 * frontGlow * u + (frontWidth + widestLine) * u + 6 + Math.max(0, ...prepared.map((p) => p.way?.reach ?? 0));
       const rk = animated ? `${frameKey}|${animPad}|${prepared.map((p) => `${p.snap.key}:${[...p.tg.groups.keys()].join(',')}`).join('|')}` : '';
       if (animated && !anyMedia && m.b === 0 && m.c === 0 && keptNow?.canvas && keptNow.key && keptNow.moment === moment) renew = { rects: [], moment };
       else if (animated && !anyMedia && m.b === 0 && m.c === 0) {
         const pad = animPad;
         if (this.renewRects?.key !== rk) {
-          const boxes: number[][] = [];
+          const boxes: number[][] = [], across: number[][] = [];
           let ok = true, total = 0;
           outer: for (const p of prepared) for (const g of p.tg.groups.values()) for (const f of g.faces) {
             if (!this.joinFace(boxes, view, arr, f, m, pad, ctx.canvas.width, ctx.canvas.height)) { ok = false; break outer; }
           }
+          // (D9027) All the land of those whose look runs across it.
+          for (const p of prepared) for (const f of p.way?.across ?? []) if (ok && !this.joinFace(across, view, arr, f, m, pad, ctx.canvas.width, ctx.canvas.height)) ok = false;
+          for (const q of across) this.joinRect(boxes, q);
           for (const q of boxes) total += (q[2] - q[0]) * (q[3] - q[1]);
-          this.renewRects = { key: rk, rects: ok && total <= 0.6 * ctx.canvas.width * ctx.canvas.height ? boxes.map((q) => [q[0], q[1], q[2] - q[0], q[3] - q[1]] as DeviceRect) : null };
+          this.renewRects = { key: rk, rects: ok && total <= 0.6 * ctx.canvas.width * ctx.canvas.height ? boxes.map((q) => [q[0], q[1], q[2] - q[0], q[3] - q[1]] as DeviceRect) : null, across };
         }
         let rects = this.renewRects.rects;
         // The picture kept shows these very changes a moment ago: only the strip each front has crossed since
         // is drawn again (D140).
         const shown = this.shownFronts.get(terrName);
         if (shown && shown.rk === rk && shown.look === lookSig && keptNow?.canvas && keptNow.key && keptNow.moment === shown.moment) {
-          rects = this.frontRects(view, arr, prepared, shown.groups, m, pad, ctx.canvas.width, ctx.canvas.height) ?? rects;
+          rects = this.frontRects(view, arr, prepared, shown.groups, m, pad, ctx.canvas.width, ctx.canvas.height, this.renewRects.across) ?? rects;
         }
         if (rects) renew = { rects, moment };
       }
@@ -2971,7 +3008,7 @@ export class MapRenderer {
         }
         const stable = `${key.loose.slice(0, looseBase.length)}|${detail}|${wantsFills ? 'f' : ''}${wantsBorders ? 'b' : ''}|${style.border}|${style.borderWidth}|${opts.basemap ? `${opts.basemap.scales.length}|${lakeKey}` : planetLakes ? `|${lakeKey}` : ''}${layerSig}${reliefKey}|${colours}`;
         const W = ctx.canvas.width, H = ctx.canvas.height;
-        const own = this.changesSince(terrName, view, arr, engine, prepared.map((p) => p.states), key.strict, stable, m, W, H, widestLine * u + 3);
+        const own = this.changesSince(terrName, view, arr, engine, prepared, key.strict, stable, m, W, H, widestLine * u + 3, u);
         const before = this.animPrev.get(terrName);
         if (own && before && before.strict === own.from) {
           if (!before.rects.length && !under.length) patch = own;
@@ -2980,7 +3017,7 @@ export class MapRenderer {
             // those that began or ended between them, and any without a front, everywhere they lie.
             const shown = this.shownFronts.get(terrName);
             const moved = shown && shown.strict === own.from && shown.frame === frameKey && shown.look === lookSig && keptNow?.canvas && keptNow.moment === shown.moment
-              ? this.frontRects(view, arr, prepared, shown.groups, m, animPad, W, H) : null;
+              ? this.frontRects(view, arr, prepared, shown.groups, m, animPad, W, H, animated && this.renewRects?.key === rk ? this.renewRects.across : []) : null;
             const boxes: number[][] = [];
             for (const [x, y, rw, rh] of moved ? [...own.rects, ...moved] : [...own.rects, ...before.rects, ...under]) this.joinRect(boxes, [x, y, x + rw, y + rh], 24);
             let total = 0;
@@ -3021,7 +3058,22 @@ export class MapRenderer {
         const fillsBack = !!fillsAt && this.layFills(c, fillsAt);
         c.save();
         clipPlanet(c);
-        if (wantsFills && !fillsBack) for (const { ls, snap, tg, clip } of prepared) {
+        if (wantsFills && !fillsBack) for (const { id: layerId, ls, snap, tg, clip, way, edge } of prepared) {
+          // (D9027) What goes by the land's edge is painted a little past the part drawn again, or it would end at that part's
+          // edge (moves of old work: as before).
+          const part = this.region, wide = part && !this.regionWhole && edge > 0 && (way || !tg.groups.size) ? Math.ceil(edge * (Math.hypot(cm.a, cm.b) || 1)) + 2 : 0;
+          if (way) this.outlines.clear();
+          if (part && wide) { this.region = part.map(([x, y, w, h]) => [x - wide, y - wide, w + 2 * wide, h + 2 * wide] as DeviceRect); setPaintRegion(this.region); }
+          const nowhere: Shape = { path: new Path2D(), onSheet: false };
+          /** The pictures an owner's land shares, and where they lie: gliding while land of its is on the move. */
+          const shared = (owner: string, set: FaceSet, media: CountryFillLike): Shared[] => {
+            if (!way?.who.has(owner)) return this.fillClusters(arr, set, media);
+            const has = new Set(set.faces);
+            return way.stretch.placesOf(owner, media).flatMap((p) => {
+              const faces = p.faces.filter((f) => has.has(f)), { at, cover } = placeNow(p, way.level);
+              return faces.length ? [{ set: faces.length === set.faces.length ? set : this.faceSet(arr, faces.sort((a, b) => a - b)), box: cover, core: at, land: p.land }] : [];
+            });
+          };
           // Each layer is painted fully opaque in a scratch buffer and laid onto the map once at the
           // layer's opacity: neighbouring parcels then never show seams, and fades mix correctly.
           const lc = this.scratch(c);
@@ -3070,7 +3122,7 @@ export class MapRenderer {
                   let style: string | CanvasPattern = look(rc, colorOf(owner) ?? '#888');
                   if (media) {
                     const set = snap.byOwner.get(owner);
-                    const main = set ? this.fillClusters(arr, set, media)[0] : null;
+                    const main = set ? shared(owner, set, media)[0] ?? null : null;
                     const b = main ? this.boxesOnScreen(view, main.box)[0] : null, k = main ? this.boxesOnScreen(view, main.core)[0] ?? b : null;
                     const pattern = b && k ? this.mediaPattern(rc, media, [k[0], k[1], k[2] - k[0], k[3] - k[1]], [b[0], b[1], b[2] - b[0], b[3] - b[1]], view.unit) : null;
                     if (pattern) style = pattern;
@@ -3093,36 +3145,45 @@ export class MapRenderer {
           }
           // Every owner's parcels as one shape (those not on this sheet are skipped altogether).
           const layerLook = layerLookOf(ls.look);
-          const items: Array<{ owner: string; set: FaceSet; shape: Shape; look: CountryLook | null; drawings: Drawing[] | null }> = [];
+          // (`edge`: what goes by the land's edge goes by; `land`: the parcels it may lie in. D9027: with land on the move, the land as it stands.)
+          type Item = { owner: string; set: FaceSet; shape: Shape; edge: Shape; land: number[]; look: CountryLook | null; drawings: Drawing[] | null };
+          const items: Item[] = [];
+          const add = (owner: string, set: FaceSet, shape: Shape) => {
+            const its = way?.who.get(owner), land = its ? way!.stretch.facesOf(owner) : set.faces;
+            items.push({ owner, set, shape, land, edge: its?.edges ? this.standing(shape, `${layerId}|${owner}`, view, sheet, sp, arr, way!, owner, land, tg.groups) : shape, look: litBy(lookAt(lookFor(ownLookOf(owner), layerLook, groupLookOfOwner(owner)), t.day + t.ms / 864e5, this.mediaSeconds), mapLight), drawings: drawingsOfOwner(owner) });
+          };
           for (const [owner, set] of snap.byOwner) {
-            const shape = this.setPath(sp, sheet, arr, set);
-            if (shape) items.push({ owner, set, shape, look: litBy(lookAt(lookFor(ownLookOf(owner), layerLook, groupLookOfOwner(owner)), t.day + t.ms / 864e5, this.mediaSeconds), mapLight), drawings: drawingsOfOwner(owner) });
+            const shape = this.setPath(sp, sheet, arr, set) ?? (way?.who.has(owner) ? nowhere : null);
+            if (shape) add(owner, set, shape);
           }
+          for (const owner of way?.who.keys() ?? []) if (!snap.byOwner.has(owner)) add(owner, { faces: [], key: 'none yet' }, nowhere);
           const styled = items.some((it) => !looksPlain(it.look) || it.drawings);
-          const paintOwner = (owner: string, set: FaceSet, shape: Shape) => {
+          const paintOwner = (owner: string, set: FaceSet, shape: Shape, on: CanvasRenderingContext2D = lc) => {
+            if (!set.faces.length) return;
             const media = fillOf(owner);
             if (media) {
               // Each cluster: its own shape, and a copy of the picture in each place its box shows on screen.
-              const clusters = this.fillClusters(arr, set, media);
+              const clusters = shared(owner, set, media);
               let drawn = true;
               for (const cl of clusters) {
                 const cs = cl.set === set ? shape : this.setPath(sp, sheet, arr, cl.set);
                 if (!cs) continue;
+                if (cl.land) { for (const s of this.glidingOn(view, cl as Required<Shared>)) if (!this.paintMedia(on, media, cs, s.at, view.unit, s.rect, s.cover, s.land)) drawn = false; continue; }
                 const boxes = this.boxesOnScreen(view, cl.box), cores = this.boxesOnScreen(view, cl.core);
                 for (const b of boxes) {
                   const rect: Box2 = [b[0], b[1], b[2] - b[0], b[3] - b[1]];
                   // Placed by the core where it shows in this copy; covering the whole copy.
                   const k = cores.find((q) => q[0] < b[2] && q[2] > b[0] && q[1] < b[3] && q[3] > b[1]);
                   const at: Box2 = k ? [k[0], k[1], k[2] - k[0], k[3] - k[1]] : rect;
-                  if (!this.paintMedia(lc, media, cs, at, view.unit, boxes.length > 1 ? rect : null, rect)) drawn = false;
+                  if (!this.paintMedia(on, media, cs, at, view.unit, boxes.length > 1 ? rect : null, rect)) drawn = false;
                 }
-                if (!boxes.length && !this.paintMedia(lc, media, cs, this.screenBox(view, arr, cl.set.faces), view.unit)) drawn = false;
+                if (!boxes.length && !this.paintMedia(on, media, cs, this.screenBox(view, arr, cl.set.faces), view.unit)) drawn = false;
               }
-              if (!drawn) plain(lc, owner, shape);
+              if (!drawn) plain(on, owner, shape);
               return;
             }
             const col = colorOf(owner);
-            if (col) { lc.fillStyle = look(lc, col); this.fill(lc, shape); }
+            if (col) { on.fillStyle = look(on, col); this.fill(on, shape); }
           };
           // With looks of their own (D181): lowest elevation first; at each elevation, the shadows its countries cast
           // (on the lower land drawn before), then the countries themselves (over each other's shadows: countries of
@@ -3131,9 +3192,37 @@ export class MapRenderer {
           // What countries cast beyond their land (shadows, glows, slabs' walls), drawn again after the layer is cut to
           // the land, so that it still falls on the sea (D186).
           const spillOps: Array<(target: CanvasRenderingContext2D, scratch: CanvasRenderingContext2D) => void> = [];
+          const tmp = styled ? this.scratch(c) : lc;
+          /** A country's look on some of its land (`shape`; `edge`: where its land ends; `boxIn`: that part's box in device pixels, with room). */
+          const wear = (on: CanvasRenderingContext2D, it: Item, set: FaceSet, shape: Shape, edge: Shape, boxIn: (pad: number) => Box2) => {
+            on.globalAlpha = it.look?.opacity ?? 1;
+            paintOwner(it.owner, set, shape, on);
+            on.globalAlpha = 1;
+            on.globalCompositeOperation = 'source-over';
+            // Over its fill, inside its edge: overlays, inner shadows and glows, bevels, in the stack's order.
+            const inside = (it.look?.effects ?? []).filter((e) => e.on && INSIDE.has(e.kind));
+            if (inside.length) {
+              let main: Box2 | null = null;
+              const mainOf = (): Box2 => {
+                if (main) return main;
+                const place = way?.who.has(it.owner) ? way.stretch.mainOf(it.owner) : null;
+                const core = place ? placeNow(place, way!.level).at : this.fillClusters(arr, it.set, { kind: 'color' })[0]?.core, at = core ? this.boxesOnScreen(view, core)[0] : undefined;
+                return (main = this.deviceBox(at ? [at[0], at[1], at[2] - at[0], at[3] - at[1]] : this.screenBox(view, arr, it.land), cm, 0, lc.canvas.width, lc.canvas.height, Infinity));
+              };
+              for (const e of inside) this.insideEffect(on, tmp, edge, e, boxIn, u, mainOf);
+            }
+            // Its drawings by hand (D251), over its fill and effects, cut by its edge (where it holds the land).
+            if (it.drawings) {
+              on.save();
+              this.clip(on, shape);
+              // (Its patterns, D254: laid on its box, their tile's middle on its middle.)
+              const sb = this.screenBox(view, arr, it.set.faces.length ? it.set.faces : it.land);
+              paintDrawings(on, tmp, it.drawings, projectLL, u, { at: [sb[0] + sb[2] / 2, sb[1] + sb[3] / 2], box: [sb[0], sb[1], sb[2], sb[3]] });
+              on.restore();
+            }
+          };
           if (!styled) for (const it of items) paintOwner(it.owner, it.set, it.shape);
           else {
-            const tmp = this.scratch(c);
             for (let i = 0; i < order.length;) {
               const elevation = order[i].look?.elevation ?? 0;
               let j = i;
@@ -3146,7 +3235,7 @@ export class MapRenderer {
                 const key = shadowKey(sh);
                 let g = shadows.get(key);
                 if (!g) shadows.set(key, (g = { sh, shapes: [] }));
-                g.shapes.push(order[k].shape);
+                g.shapes.push(order[k].edge);
               }
               for (const g of shadows.values()) {
                 this.castShadow(lc, tmp, g.sh, g.shapes, u);
@@ -3157,44 +3246,29 @@ export class MapRenderer {
                 if (!e.on || e.kind !== 'extrude') continue;
                 const h = slabHeight(e, entities.get(order[k].owner)?.name ?? '', e.stat ? statsNow() : [], t);
                 if (h <= 0) continue;
-                const a = (e.angle * Math.PI) / 180, box = this.deviceBox(this.screenBox(view, arr, order[k].set.faces), cm, 0, lc.canvas.width, lc.canvas.height);
-                const slab = [order[k].shape, colorOf(order[k].owner) ?? '#888888', e.shade, Math.cos(a) * h * u, -Math.sin(a) * h * u, box] as const;
+                const a = (e.angle * Math.PI) / 180, box = this.deviceBox(this.screenBox(view, arr, order[k].land), cm, 0, lc.canvas.width, lc.canvas.height);
+                const slab = [order[k].edge, colorOf(order[k].owner) ?? '#888888', e.shade, Math.cos(a) * h * u, -Math.sin(a) * h * u, box] as const;
                 this.drawSlab(lc, tmp, ...slab);
                 if (clip) spillOps.push((target, scratch) => this.drawSlab(target, scratch, ...slab));
               }
               for (let k = i; k < j; k++) {
-                const it = order[k];
-                lc.globalAlpha = it.look?.opacity ?? 1;
-                paintOwner(it.owner, it.set, it.shape);
-                lc.globalAlpha = 1;
-                // Over its fill, inside its edge: overlays, inner shadows and glows, bevels, in the stack's order.
-                const inside = (it.look?.effects ?? []).filter((e) => e.on && INSIDE.has(e.kind));
-                if (inside.length) {
-                  const box = this.screenBox(view, arr, it.set.faces);
-                  let main: Box2 | null = null;
-                  const mainOf = (): Box2 => {
-                    if (main) return main;
-                    const core = this.fillClusters(arr, it.set, { kind: 'color' })[0]?.core, on = core ? this.boxesOnScreen(view, core)[0] : undefined;
-                    return (main = this.deviceBox(on ? [on[0], on[1], on[2] - on[0], on[3] - on[1]] : box, cm, 0, lc.canvas.width, lc.canvas.height, Infinity));
-                  };
-                  for (const e of inside) this.insideEffect(lc, tmp, it.shape, e, (pad) => this.deviceBox(box, cm, pad, lc.canvas.width, lc.canvas.height), u, mainOf);
-                }
-                // Its drawings by hand (D251), over its fill and effects, cut by its edge (where it holds the land).
-                if (it.drawings) {
-                  lc.save();
-                  this.clip(lc, it.shape);
-                  // (Its patterns, D254: laid on its box, their tile's middle on its middle.)
-                  const sb = this.screenBox(view, arr, it.set.faces);
-                  paintDrawings(lc, tmp, it.drawings, projectLL, u, { at: [sb[0] + sb[2] / 2, sb[1] + sb[3] / 2], box: [sb[0], sb[1], sb[2], sb[3]] });
-                  lc.restore();
-                }
+                const it = order[k], box = this.screenBox(view, arr, it.set.faces);
+                if (it.set.faces.length) wear(lc, it, it.set, it.shape, it.edge, (pad) => this.deviceBox(box, cm, pad, lc.canvas.width, lc.canvas.height));
               }
               i = j;
             }
           }
           // (A new owner of one colour paints its own land beside the change too: no seam between them.)
           const solidLook = !ls.fill || ls.fill === 'solid';
-          for (const [id, g] of tg.groups) this.drawTransition(lc, g, paint, solidLook && g.a.value && !fillOf(g.a.value) ? this.withOwnLand(sp, sheet, arr, snap, id, g) : null, fxOf(g));
+          for (const [id, g] of tg.groups) {
+            // (D9027) A new owner that wears more than a colour takes the land in its whole look.
+            const it = g.move !== undefined && g.changing && g.a.value && way?.who.has(g.a.value) ? items.find((x) => x.owner === g.a.value) : undefined;
+            if (!it) { this.drawTransition(lc, g, paint, solidLook && g.a.value && !fillOf(g.a.value) ? this.withOwnLand(sp, sheet, arr, snap, id, g) : null, fxOf(g)); continue; }
+            const beside = this.ownLandBeside(arr, snap, id, g), set = beside.length ? this.faceSet(arr, beside) : snap.groups.get(id)!.changing, fx = fxOf(g);
+            const all: Shape = { path: new Path2D(), onSheet: true };
+            (all.path as Path2D).rect(-1e7, -1e7, 2e7, 2e7);
+            this.takeOver(lc, g, this.setPath(sp, sheet, arr, set) ?? g.changing!, fx, (on) => wear(on, it, set, all, it.edge.now ? { ...all, now: it.edge.now } : all, (pad) => fx.box(pad + 2)));
+          }
           // Relief over the territories (D95): shadows and light laid on the layer's colours only.
           if (tLook?.overTerritories) {
             lc.save();
@@ -3231,7 +3305,8 @@ export class MapRenderer {
           c.drawImage(lc.canvas as CanvasImageSource, 0, 0);
           c.restore();
           // (D7002) What countries cast, given from D7002 on: at its own strength over the layer, round the country only.
-          if (styled) this.strongCasts(c, order, u, {
+          if (wide) { this.region = part; setPaintRegion(part); }
+          if (styled) this.strongCasts(c, way ? order.map((it) => (it.edge === it.shape ? it : { ...it, shape: it.edge, set: { faces: it.land, key: '' } })) : order, u, {
             faces: (list) => this.deviceBox(this.screenBox(view, arr, list), cm, 0, c.canvas.width, c.canvas.height),
             rim: clip && opts.basemap && !terrainLand && this.basemapPainter.pathsFor(view, sheet, opts.basemap).coast === 'mixed' ? (g, owner) => { for (const [o, p] of this.borderPaths(sp, sheet, arr, snap, snap.states).openBy) if (o === owner) { g.lineJoin = 'round'; this.strokeOnSheet(g, p, 2 * coastRim(view)); } } : null,
             trim: clip ? (g) => this.trimToLand(g, view, sheet, opts.basemap ?? null, frameKey, false, terrainLand ? terrain : null, seaLevel, cm) : null,
@@ -3241,7 +3316,7 @@ export class MapRenderer {
           if (styled && order.some((it) => it.look?.effects.some((e) => e.on && e.kind === 'stroke' && !linesStrong(e)))) {
             const ec = this.scratch(c);
             ec.lineJoin = 'round';
-            for (const it of order) for (const e of it.look?.effects ?? []) if (e.on && e.kind === 'stroke' && !linesStrong(e) && e.width > 0 && e.opacity > 0) this.strokeCountry(ec, it.shape, e, u);
+            for (const it of order) for (const e of it.look?.effects ?? []) if (e.on && e.kind === 'stroke' && !linesStrong(e) && e.width > 0 && e.opacity > 0) this.strokeCountry(ec, it.edge, e, u);
             // (Where the layer's borders are drawn as drawn, D221, so are the countries' strokes: out over the sea too.)
             if (clip && coastBorderOf(ls) !== 'drawn') this.trimToLand(ec, view, sheet, opts.basemap ?? null, frameKey, true, terrainLand ? terrain : null, seaLevel, cm);
             c.save();
@@ -3405,6 +3480,7 @@ export class MapRenderer {
       if (animated && renew && key) {
         const groups = new Map<string, { progress: number; field: FrontField | null; rects: number[][] | null }>();
         prepared.forEach((p, i) => { for (const [id, g] of p.tg.groups) groups.set(`${i}:${id}`, { progress: g.progress, field: g.advance ? g.field ?? null : null, rects: this.groupRects(view, arr, g, m, animPad, ctx.canvas.width, ctx.canvas.height) }); });
+        if (this.renewRects?.key === rk && this.renewRects.across.length) groups.set('across', { progress: 0, field: null, rects: this.renewRects.across });
         this.shownFronts.set(terrName, { rk, look: lookSig, frame: frameKey, strict: key.strict, moment: renew.moment, groups });
       } else this.shownFronts.delete(terrName);
     } else if (base) this.layered(base.name, ctx, base.key, at, base.draw, null, null, opens);
@@ -4562,7 +4638,7 @@ export class MapRenderer {
    * Only the parcels in a change being animated get states of their own; `sig` says which changes
    * those are (so that what stays the same between frames can be kept).
    */
-  private shotStates(engine: Engine, spaceId: string, layerId: string, t: Instant, states: Map<number, FaceState>, changing: number[], o: ShotTransitionOptions, eventSeconds: ReadonlyMap<string, number> = new Map(), eventLooks: ReadonlyMap<string, OwnLook> = new Map(), arr: Arrangement | null = null, probe = false): { states: Map<number, FaceState>; changing: number[]; sig: string; clock: MoveClock; behind?: number } {
+  private shotStates(engine: Engine, spaceId: string, layerId: string, t: Instant, states: Map<number, FaceState>, changing: number[], o: ShotTransitionOptions, eventSeconds: ReadonlyMap<string, number> = new Map(), eventLooks: ReadonlyMap<string, OwnLook> = new Map(), arr: Arrangement | null = null, probe = false): { states: Map<number, FaceState>; changing: number[]; sig: string; clock: MoveClock; behind?: number; flow?: Flow } {
     // Events with a time of their own on screen (D92) animate in any shot that animates at all.
     const own = (a: Assignment | null | undefined) => (a ? eventSeconds.get(a.eventId) : undefined);
     if (o.mode === 'recorded' && !o.restyleRecorded && !eventSeconds.size) return { states, changing, sig: '', clock: RECORDED_CLOCK, behind: 0 };
@@ -4598,8 +4674,15 @@ export class MapRenderer {
     // (D9022) Seconds from a change to a later moment on the film's clock; in a playing whose speed was changed, by the speed at which the change set off: it keeps its length and its easing, and what is on its way does not jump.
     // (`stretches`: Play's; `segs`: when there is more than one; `plan`: without the pauses. What waits behind a longer
     // move is planned as if Play had never been stopped, as it was when it went on during the pause: else its front would turn back.)
-    const played = turn && o.stretches || null, segs = played && played.length > 1 ? played : null, plan = segs?.some((g) => g.stood) ? segs.map(({ t, rate }) => ({ t, rate })) : played;
-    const secs = (a: Instant, b: Instant): number => { const sa = o.secondsSince(a); return segs && Number.isFinite(sa) ? secondsAsPlayed(segs, a, b) : sa - o.secondsSince(b); };
+    const played = turn && o.stretches || null, segs = played && played.length > 1 ? played : null, plan = segs?.some((g) => g.stood) ? neverStopped(segs) : played;
+    // (D9026) The flow this picture is part of (front-flow.ts): where the borders are behind the dates, `secs` are the screen's, `dates` those by the dates.
+    const flow = pacing && !full ? o.shown?.flow : undefined, behindIt = !!flow && isBehind(flow), keeps = new Map<string, number>(), told = probe ? keeps : flow?.kept;
+    const lateBy = (flow: Flow, by: readonly PlayStretch[] | null): Late | undefined => (isBehind(flow) ? (i, d) => { let f = flow; for (let k = (by?.length ?? 1) - 1; k > i && f.before; k--) f = f.before; return lateIn(f, d); } : undefined);
+    const late = flow && lateBy(flow, played), latePlan = plan === played ? late : flow && lateBy(o.shown!.plan, plan);
+    const secs = (a: Instant, b: Instant): number => { const sa = o.secondsSince(a); return segs && Number.isFinite(sa) ? secondsAsPlayed(segs, a, b, late) : sa - o.secondsSince(b); };
+    const dates = (a: Instant, b: Instant): number => (!behindIt ? secs(a, b) : segs && Number.isFinite(o.secondsSince(a)) ? secondsAsPlayed(segs, a, b) : o.secondsSince(a) + lateIn(flow!, a) - o.secondsSince(b) - lateIn(flow!, b));
+    /** (D9026) Whether a change's length, told by hand, is kept: nothing that follows on cuts it short, and no run gives it its pace. */
+    const kept = (a: Assignment): boolean => !!told?.size && told.has(nameOf(a));
     const key0 = `film|${o.mode}|${o.timing}|${o.seconds}|${o.restyleRecorded ? 1 : 0}|${turn ? 1 : 0}|${o.style}|${o.easing}|${[...eventSeconds].join(',')}|${[...eventLooks.keys()].join(',')}|${o.clockKey ?? ''}${pacing ? `|pace:${o.fast ?? ''}:${o.only ?? ''}${full ? ':full' : ''}` : ''}`;
     // (D9008) A change recorded as moving whose own time is too short to be seen at the film's pace (a month, at eight
     // years a second) is given the film's time for a change: half of its own on top, so that of two that set off together
@@ -4612,10 +4695,10 @@ export class MapRenderer {
       const k = `${a.effectId}|${a.value ?? ''}`;
       let q = quicks.get(k);
       if (q === undefined) {
-        const s = Math.max(1e-3, o.seconds), takes = secs(a.t, a.end);
-        q = Number.isFinite(o.secondsSince(a.t)) && takes < 2 * s ? s + takes / 2 : null;
+        const s = Math.max(1e-3, o.seconds), takes = dates(a.t, a.end), its = told?.get(nameOf(a));
+        q = !Number.isFinite(o.secondsSince(a.t)) ? null : its !== undefined ? (its > secs(a.t, a.end) + 1e-9 ? its : null) : takes < 2 * s ? s + takes / 2 : null;
         // (One that would be seen for a moment all the same goes on as a step of the run, or of the flow.)
-        if (q !== null && !full && takes >= TOO_FAST) { const next = engine.followerOf(spaceId, layerId, a); if (next && secs(a.t, next) < takes - 1e-3) q = null; }
+        if (q !== null && its === undefined && !full && takes >= TOO_FAST) { const next = engine.followerOf(spaceId, layerId, a); if (next && dates(a.t, next) < takes - 1e-3) q = null; }
         quicks.set(k, q);
       }
       return q;
@@ -4627,7 +4710,7 @@ export class MapRenderer {
       if (v === undefined) { v = 0; if (arr) for (const f of engine.landOf(spaceId, layerId, a)) v += arr.faceArea(f); landOf.set(k, v); }
       return v;
     };
-    /** Whether a step arrives just as the next step of its advance sets off, in this film. */
+    /** Whether a step arrives just as the next step of its advance sets off, in this film; or, (D9026) its told length kept, finds that step waiting for it: it goes straight on into it too, and neither brakes at the border nor comes to it askew. (How soon the next one comes is asked of the dates: the flow, catching up after a rush, shows a lone step after it sooner.) */
     const flows = (p: Assignment, n: Assignment): boolean => {
       const hp = how(p), hn = how(n);
       if (!hp || !hn) return false;
@@ -4635,11 +4718,13 @@ export class MapRenderer {
       // (Each its full time by the film's seconds: the next one waits, none runs on into it. By history's own dates one may, as on the map.)
       if (!pacing || full) return false;
       const gap = secs(p.t, n.t);
-      return Number.isFinite(gap) && gap > 0 && gap <= FLOWS_ON * hp.seconds;
+      return Number.isFinite(gap) && gap > 0 && (kept(p) ? gap < hp.seconds + 0.02 && !engine.goesAlone(n.effectId) : dates(p.t, n.t) <= FLOWS_ON * hp.seconds);
     };
+    /** When the change that follows on from a change sets off, by which it has arrived. Null: none does, or (D9026) its length is kept (and it does not arrive just then all the same). */
+    const nextOf = (a: Assignment): Instant | null => { const next = engine.followerOf(spaceId, layerId, a); return next && kept(a) && !(Math.abs(secs(a.t, next) - (quick(a) ?? 0)) < 0.02) ? null : next; };
     /** The film's seconds for a change, as a step of a run: until the next step when that comes soon; the last at the pace of the one before. */
     const secondsOf = (a: Assignment, seconds: number): number => {
-      if (!pacing || full) return seconds;
+      if (!pacing || full || kept(a)) return seconds;
       const k = `${a.effectId}|${a.value ?? ''}|${seconds}`;
       let v = paced.get(k);
       if (v === undefined) {
@@ -4649,10 +4734,10 @@ export class MapRenderer {
           if (next && how(next)?.spec.style === 'border' && flows(a, next)) v = Math.max(seconds, secs(a.t, next.t));
           else {
             const prev = engine.stepBefore(spaceId, layerId, a), hp = prev && how(prev);
-            if (prev && hp && hp.spec.style === 'border' && flows(prev, a)) {
+            if (prev && hp && hp.spec.style === 'border' && !kept(prev) && flows(prev, a)) {
               const took = secs(prev.t, a.t);
-              // (After steps too quick to see, on their dates: no crawl after the rush. In the steady flow they took longer than their dates say.)
-              if (Number.isFinite(took) && (took >= TOO_FAST || (took > 0 && !inFlow(o.fast)))) v = lastStepSeconds(seconds, land(a), land(prev) / took);
+              // (After steps too quick to see: no crawl after the rush. D9026: in the steady flow too, by the time they have on the screen.)
+              if (Number.isFinite(took) && (took >= TOO_FAST || (took > 0 && (behindIt || !inFlow(o.fast))))) v = lastStepSeconds(seconds, land(a), land(prev) / took);
             }
           }
         }
@@ -4662,48 +4747,73 @@ export class MapRenderer {
     };
     // A fast film's steady flow: the borders are shown through a clock this far behind the film's own (asked for
     // before the picture, `probe`; the picture is then drawn by that clock: see `render`).
+    // (D9026) And which lengths told by hand are kept in it.
     if (probe) {
-      let behind = 0, lag: Lag = [], anchor: Instant | null = null;
-      if (!(pacing && !full && inFlow(o.fast) && o.mode !== 'instant')) return { states, changing, sig: '', clock: RECORDED_CLOCK, behind: 0 };
+      if (!pacing || full || o.mode === 'instant') return { states, changing, sig: '', clock: RECORDED_CLOCK, behind: 0 };
       const key = `${engine.revision}|${layerId}|${key0}`;
-      let kept = this.flowLags.get(key);
-      if (!kept) {
-        const fast: Array<{ at: number; len: number }> = [];
-        let first: Instant | null = null, origin = 0;
-        for (const a of engine.changesOf(layerId)) {
-          const sa = o.secondsSince(a.t);
-          if (!Number.isFinite(sa)) continue;
-          const h = how(a);
-          if (!h || h.end) continue;
-          if (!first) { first = a.t; origin = sa; }
-          const next = engine.followerOf(spaceId, layerId, a), sn = next ? o.secondsSince(next) : NaN;
-          if (!Number.isFinite(sn)) continue;
-          const len = Math.min(secondsOf(a, h.seconds), sa - sn);
-          if (len < TOO_FAST) fast.push({ at: origin - sa, len: Math.max(0, len) });
-        }
-        // (D9022) After a change of speed or a pause the flow goes on from as far behind as it was.
-        const g = segs?.[segs.length - 1], was = first && g && o.before ? this.shotStates(engine, spaceId, layerId, START_OF_TIME, NO_STATES, [], { ...o, ...o.before() }, eventSeconds, eventLooks, arr, true).behind ?? 0 : 0;
-        const from = g && { at: origin - (o.secondsSince(g.t) - (g.stood ?? 0)) - was, lag: was };
-        kept = { anchor: first, lag: first && (fast.length || was) ? flowLag(fast, Math.max(1e-3, o.seconds), o.secondsToEnd === undefined ? undefined : origin + o.secondsToEnd, from) : [] };
-        if (this.flowLags.size >= 8) this.flowLags.delete(this.flowLags.keys().next().value!);
-        this.flowLags.set(key, kept);
+      let got = this.flows.get(key);
+      if (!got) {
+        const since = o.secondsSince, s = Math.max(1e-3, o.seconds);
+        const rows = o.mode !== 'all' || o.timing !== 'seconds' || o.restyleRecorded ? [] : keptLengths({
+          told: engine.handMoves(layerId).filter((a) => Number.isFinite(since(a.t)) && !own(a) && (!o.only || a.effectId === o.only)), seconds: s, secs,
+          before: (a) => engine.stepBefore(spaceId, layerId, a), after: (a) => engine.stepAfter(spaceId, layerId, a),
+        });
+        const flowNow = (): Flow => {
+          keeps.clear(); quicks.clear(); paced.clear();
+          for (const row of rows) for (const x of row) keeps.set(x.name, x.seconds);
+          const fast: FastMove[] = [];
+          let first: Instant | null = null, origin = 0;
+          if (inFlow(o.fast) && o.earlier) for (const a of engine.changesOf(layerId)) {
+            const sa = since(a.t);
+            if (!Number.isFinite(sa)) continue;
+            const h = how(a);
+            if (!h || h.end) continue;
+            if (!first) { first = a.t; origin = sa; }
+            const next = engine.followerOf(spaceId, layerId, a), sn = next ? since(next) : NaN;
+            if (!Number.isFinite(sn)) continue;
+            // (One told by hand: what follows on sets off when it has come as far as by the dates.)
+            if (kept(a)) { const want = wantOf(h.seconds, secs(a.t, a.end), sa - sn); if (want > sa - sn + 1e-3) fast.push({ at: origin - sa, len: sa - sn, want }); continue; }
+            const len = Math.min(secondsOf(a, h.seconds), sa - sn);
+            if (len < TOO_FAST) fast.push({ at: origin - sa, len: Math.max(0, len) });
+          }
+          // (D9022) After a change of speed or a pause the flow goes on from as far behind as it was.
+          const g = segs?.[segs.length - 1], was = first && g && o.before ? this.shotStates(engine, spaceId, layerId, START_OF_TIME, NO_STATES, [], { ...o, ...o.before() }, eventSeconds, eventLooks, arr, true) : null, behind = was?.behind ?? 0;
+          const from = g && { at: origin - (since(g.t) - (g.stood ?? 0)) - behind, lag: behind };
+          return {
+            anchor: first, place: (d) => origin - since(d), kept: keeps,
+            lag: first && (fast.length || behind) ? flowLag(fast, s, o.secondsToEnd === undefined ? undefined : origin + o.secondsToEnd, from) : [],
+            ...(was?.flow ? { before: was.flow, from: from!.at } : {}),
+          };
+        };
+        got = flowNow();
+        for (let k = 0; k < 6 && shareOut(rows, s, (d) => lateIn(got!, d)); k++) got = flowNow();
+        if (this.flows.size >= 8) this.flows.delete(this.flows.keys().next().value!);
+        this.flows.set(key, got);
       }
-      ({ anchor, lag } = kept);
-      if (anchor && lag.length) behind = lagAt(lag, o.secondsSince(anchor));
-      return { states, changing, sig: '', clock: RECORDED_CLOCK, behind };
+      return { states, changing, sig: '', clock: RECORDED_CLOCK, behind: got.anchor && got.lag.length ? lagAt(got.lag, o.secondsSince(got.anchor)) : 0, flow: got };
     }
     /** (D9022) How far a change has come in Play at a date, the clock run on so long while it stands; and the seconds of it. */
-    const inPlay = (by: readonly PlayStretch[], a: Assignment, seconds: number, at: Instant | null, extra: number, quickly?: boolean) =>
-      playedThrough(by, full ? seconds : secondsOf(a, seconds), a.t, full ? null : engine.followerOf(spaceId, layerId, a), at, extra, quickly ? a.end : undefined);
+    const inPlay = (by: readonly PlayStretch[], a: Assignment, seconds: number, at: Instant | null, extra: number, quickly?: boolean, end?: Instant) =>
+      playedThrough(by, full || end ? seconds : secondsOf(a, seconds), a.t, full || end ? null : nextOf(a), at, extra, { late: by === plan ? latePlan : late, end, told: end ?? (quickly ? a.end : undefined), ...(behindIt && at === t && by === played ? o.shown : {}) });
+    /**
+     * (D9026) How far a change that goes by history's own dates has come at a date (null: in this picture). In a flow it
+     * goes evenly between the moments at which the borders show the two dates; its clock standing, no further than the date has it.
+     */
+    const dated = (a: Assignment, end: Instant, at: Instant | null): number => {
+      const sa = o.secondsSince(a.t), se = o.secondsSince(end);
+      if (!(at ? latePlan : late) || !Number.isFinite(sa) || !Number.isFinite(se)) return diffMs(a.t, at ?? t) / Math.max(1, diffMs(a.t, end));
+      if (played) return inPlay(at ? plan! : played, a, 1, at ?? t, at ? 0 : o.secondsSince(t), false, end).progress;
+      return (sa - (at ? o.secondsSince(at) : 0)) / Math.max(1e-6, sa - se);
+    };
     const planned = (a: Assignment, seconds: number, quickly?: boolean): number => {
       if (played && (quickly || (segs && !full)) && !overBefore(a)) return inPlay(played, a, seconds, t, o.secondsSince(t), quickly).progress;
       if (full) { const s = o.secondsSince(a.t); return s >= -1e-3 ? Math.max(0, s) / Math.max(1e-3, seconds) : -1; }
-      const next = engine.followerOf(spaceId, layerId, a);
+      const next = nextOf(a);
       return filmProgress(secondsOf(a, seconds), { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
     };
     /** How long a change takes on the film's clock, from setting off until it has arrived. */
     const lasts = (a: Assignment, seconds: number): number => {
-      const next = engine.followerOf(spaceId, layerId, a);
+      const next = nextOf(a);
       if (segs && !overBefore(a)) return inPlay(plan!, a, seconds, null, 0).seconds;
       return filmLength(secondsOf(a, seconds), { since: o.secondsSince(a.t), sinceNext: next ? o.secondsSince(next) : null, toEnd: o.secondsToEnd });
     };
@@ -4717,7 +4827,7 @@ export class MapRenderer {
         // Through its event: a stage until the next step of its advance; a length set by hand as it is.
         let end = a.end;
         if (!a.transition?.byHand && !full) { const next = engine.followerOf(spaceId, layerId, a); if (next && compare(next, a.t) > 0 && compare(next, end) < 0) end = next; }
-        return diffMs(a.t, t) / Math.max(1, diffMs(a.t, end));
+        return dated(a, end, null);
       }
       return planned(a, Math.max(1e-3, o.seconds));
     };
@@ -4747,7 +4857,10 @@ export class MapRenderer {
         else { put(f, { ...st, transition: { ...st.transition!, progress: p, spec: mark(st.transition!.spec) } }); now.push(f); active.add(a!.effectId); }
         continue;
       }
-      if (!o.restyleRecorded && !quick(a!)) { now.push(f); active.add(a!.effectId); continue; }
+      if (!o.restyleRecorded && !quick(a!)) {
+        if (behindIt) put(f, { ...st, transition: { ...st.transition!, progress: Math.max(0, Math.min(1 - 1e-9, dated(a!, a!.end, null))) } });
+        now.push(f); active.add(a!.effectId); continue;
+      }
       const p = progressOf(a!);
       if (!o.restyleRecorded && p >= 0 && p < 1) { put(f, { ...st, transition: { ...st.transition!, progress: p, spec: mark(st.transition!.spec) } }); now.push(f); active.add(a!.effectId); continue; }
       if (p >= 1 || !(p >= 0)) put(f, { value: st.value, assignment: a });
@@ -4844,13 +4957,13 @@ export class MapRenderer {
         const h = how(a);
         if (!h) return 1;
         if (compare(at, a.t) < 0) return -1;
-        if (h.end) return Math.max(compare(at, h.end) < 0 ? 0 : 1, diffMs(a.t, at) / Math.max(1, diffMs(a.t, h.end)));
+        if (h.end) return Math.max(compare(at, h.end) < 0 ? 0 : 1, dated(a, h.end, at));
         const s0 = o.secondsSince(at), sa = o.secondsSince(a.t);
         // (Outside the film nothing is under way.)
         if (!Number.isFinite(s0) || !Number.isFinite(sa)) return 1;
         if (plan && (h.quick || segs)) return inPlay(plan, a, h.seconds, at, 0, h.quick).progress;
         if (!turn || full) return (sa - s0) / h.seconds;
-        const next = engine.followerOf(spaceId, layerId, a), sn = next ? o.secondsSince(next) : null;
+        const next = nextOf(a), sn = next ? o.secondsSince(next) : null;
         return filmProgress(secondsOf(a, h.seconds), { since: sa - s0, sinceNext: sn === null ? null : Number.isFinite(sn) ? sn - s0 : sn, toEnd: o.secondsToEnd === undefined ? undefined : o.secondsToEnd + s0 });
       },
       lengthKey: (a) => {
@@ -4867,9 +4980,11 @@ export class MapRenderer {
         if (!turn || full) return h.seconds;
         return lasts(a, h.seconds);
       },
-      whenAt: (a, raw) => { const h = how(a); return h?.end ? addMs(a.t, Math.round(raw * diffMs(a.t, h.end))) : undefined as unknown as Instant | null; },
+      whenAt: (a, raw) => { const h = how(a); return !h?.end ? undefined as unknown as Instant | null : latePlan && raw !== 1 ? whenFound(clock, a, raw) : addMs(a.t, Math.round(raw * diffMs(a.t, h.end))); },
+      // (D9026) Where a length told by hand is kept, what waits for it is told by the seconds: they go on where the date stands.
+      ...(told?.size ? { at: (a: Assignment) => { const h = how(a), sa = o.secondsSince(a.t); return !h || (h.end && !latePlan) || !Number.isFinite(sa) || (h.end && !Number.isFinite(o.secondsSince(h.end))) ? null : { from: plan ? playedTo(plan, a.t) + (latePlan ? latePlan(plan.length - 1, a.t) : 0) : -sa, len: Math.max(1e-6, clock.lengthOf(a)) }; } } : {}),
       // (D9008) The clock runs on while the date stands: a film that holds, Play finishing its last moves.
-      ...(full || segs || o.secondsSince(t) > (o.stretches ? 1e-3 : 0.02) ? { now: (a: Assignment) => { const h = how(a); return !h ? 1 : h.end ? diffMs(a.t, t) / Math.max(1, diffMs(a.t, h.end)) : planned(a, h.seconds, h.quick); } } : {}),
+      ...(full || segs || o.secondsSince(t) > (o.stretches ? 1e-3 : 0.02) ? { now: (a: Assignment) => { const h = how(a); return !h ? 1 : h.end ? dated(a, h.end, null) : planned(a, h.seconds, h.quick); } } : {}),
       ...(full ? { full: this.fullClock(engine, layerId, key0, o, how) } : {}),
     };
     if (pacing) for (const id of active) { const a = engine.assignmentsOf(id)[0]; if (a && [...paced].some(([k, v]) => k.startsWith(`${id}|`) && v !== Number(k.slice(k.lastIndexOf('|') + 1)))) this.lastMoveNotes.push({ effectId: id, note: 'pace' }); }
@@ -4913,8 +5028,8 @@ export class MapRenderer {
     for (const id of layerIds) { const l = world.get('layer', id); if (l?.space_id === spaceId && l.kind === 'partition') behind = Math.max(behind, this.flowBehindAt(world, engine, spaceId, id, opts)); }
     return behind > 1e-3 ? opts.earlier(behind).t : t;
   }
-  /** (D9006) How far behind the dates each film's flow is: by the history's state, the layer and the film's clock. */
-  private flowLags = new Map<string, { anchor: Instant | null; lag: Lag }>();
+  /** (D9006) Each film's flow (front-flow.ts): by the history's state, the layer and the film's clock. */
+  private flows = new Map<string, Flow>();
   /** (D9006) A run of steps keeps a steady pace, and a fast film flows. Off: as step 4 drew (for pictures and tests). */
   pacing = true;
 
@@ -4927,12 +5042,14 @@ export class MapRenderer {
     const { eventLooks, project, own, lookOf } = by;
     // (D9006) A fast film's steady flow: this layer's borders are drawn as the film's clock showed them a little
     // earlier, all of them alike, so what holds on the dates holds in the flow.
+    // (D9026) How far each has come is told in seconds of the screen, since its date was shown.
     let tl = t, trl = tr;
-    if (tr && tr.earlier && this.pacing) {
-      const behind = this.shotStates(engine, spaceId, layerId, t, NO_STATES, [], tr, eventSecondsOf(world), eventLooks, arr, true).behind ?? 0;
+    if (tr && this.pacing) {
+      const probed = (o: ShotTransitionOptions) => this.shotStates(engine, spaceId, layerId, t, NO_STATES, [], o, eventSecondsOf(world), eventLooks, arr, true);
+      const { flow, behind = 0 } = probed(tr);
+      if (flow) trl = { ...tr, shown: { flow, plan: (tr.unstopped && probed({ ...tr, ...tr.unstopped() }).flow) || flow, date: t, stood: tr.secondsSince(t) }, ...(isBehind(flow) ? { secondsSince: (d: Instant) => tr.secondsSince(d) - lateIn(flow, d) } : {}) };
       if (behind > 1e-3) {
-        const e = tr.earlier(behind);
-        tl = e.t; trl = { ...tr, secondsSince: e.secondsSince, secondsToEnd: e.secondsToEnd };
+        tl = tr.earlier!(behind).t;
         if (behind > this.lastBehind) this.lastBehind = behind;
         this.lastMoveNotes.push({ effectId: '', note: 'behind' });
       }
@@ -5438,26 +5555,9 @@ export class MapRenderer {
    * nobody is let go of softly instead.
    */
   private softEdge(lc: CanvasRenderingContext2D, g: TransitionGroup, paint: (c: CanvasRenderingContext2D, v: string | null, shape: Shape) => void, area: Shape, fx: FrontFx): void {
-    const f = g.field!, p = g.progress, span = g.look.soft * 0.25, K = 6;
-    const sigma = Math.min(48, Math.max(0.6, (span / K) * this.levelPixels(f, fx) * 0.6));
-    // (Only round the land the soft edge covers.)
-    const deg = bandBounds(f, p, p + span);
-    if (!deg) return;
-    const box = fx.part(deg, (3 * sigma) / fx.k + 2);
-    const [bx, by, bw, bh] = box;
-    if (bw <= 0 || bh <= 0) return;
-    let any = false;
-    const mask = this.softMask(lc, box, sigma, (m) => {
-      m.globalCompositeOperation = 'lighter';
-      m.fillStyle = '#000';
-      m.globalAlpha = 1 / (K + 1);
-      for (let i = 1; i <= K; i++) {
-        const path = this.reachedPath(fx.view, f, Math.min(1, p + (span * i) / K), false);
-        if (path) { m.fill(path, 'evenodd'); any = true; }
-      }
-    });
-    if (!any) return;
-    const { c: mc, w, h, s } = mask;
+    const mask = this.softAhead(lc, g, fx);
+    if (!mask) return;
+    const { c: mc, w, h, s, box } = mask, [bx, by] = box;
     if (g.a.value) {
       const o = this.boxBuffer(lc, box);
       o.save();
@@ -5481,6 +5581,116 @@ export class MapRenderer {
       lc.drawImage(mc.canvas as CanvasImageSource, 0, 0, w, h, bx, by, w * s, h * s);
       lc.restore();
     }
+  }
+
+  /** How much of the new owner's look there is softly ahead of a front: a mask over `box` (device pixels), `s` of them to one of its own; null: none. */
+  private softAhead(lc: CanvasRenderingContext2D, g: TransitionGroup, fx: FrontFx): { c: CanvasRenderingContext2D; w: number; h: number; s: number; box: Box2 } | null {
+    // (D9027) New work: no wider than the front has come, or all of it were there at once when the move sets off.
+    const f = g.field!, p = g.progress, span = Math.min(g.look.soft * 0.25, g.move === undefined ? 1 : p), K = 6;
+    const sigma = Math.min(48, Math.max(0.6, (span / K) * this.levelPixels(f, fx) * 0.6));
+    // (Only round the land the soft edge covers.)
+    const deg = bandBounds(f, p, p + span);
+    if (!deg) return null;
+    const box = fx.part(deg, (3 * sigma) / fx.k + 2);
+    if (box[2] <= 0 || box[3] <= 0) return null;
+    let any = false;
+    const mask = this.softMask(lc, box, sigma, (m) => {
+      m.globalCompositeOperation = 'lighter';
+      m.fillStyle = '#000';
+      m.globalAlpha = 1 / (K + 1);
+      for (let i = 1; i <= K; i++) {
+        const path = this.reachedPath(fx.view, f, Math.min(1, p + (span * i) / K), false);
+        if (path) { m.fill(path, 'evenodd'); any = true; }
+      }
+    });
+    return any ? { ...mask, box } : null;
+  }
+
+  /**
+   * (D9027) Land taken by an owner that wears more than a colour (`wear` paints its whole look, the first coat laid on
+   * 'lighter'): on the land the front has reached, softly ahead of it, or fading in, in place of what was there.
+   */
+  private takeOver(lc: CanvasRenderingContext2D, g: TransitionGroup, area: Shape, fx: FrontFx, wear: (c: CanvasRenderingContext2D) => void): void {
+    const soft = g.advance && !!g.field && g.look.soft > 0.01 && g.progress < 1;
+    if ((g.advance && !g.disc && !soft) || (!g.advance && g.progress <= 0)) return;
+    lc.save();
+    this.clipBox(lc, fx.box(2));
+    this.clip(lc, area);
+    if (g.advance && g.disc) { lc.save(); lc.clip(g.disc, g.discRule); inPlaceOf(lc, wear); lc.restore(); }
+    const mask = soft ? this.softAhead(lc, g, fx) : null, box = mask ? mask.box : fx.box(2);
+    if ((mask || !g.advance) && box[2] > 0 && box[3] > 0) {
+      // Painted apart, whole, then laid on as far as it has come.
+      const o = this.outlines.canvas(lc, [0, 0, lc.canvas.width, lc.canvas.height]), part = Math.min(1, Math.max(0, g.progress));
+      o.save();
+      this.clipBox(o, box);
+      this.clip(o, area);
+      o.globalCompositeOperation = 'lighter';
+      wear(o);
+      o.restore();
+      const lay = (c: CanvasRenderingContext2D, how: GlobalCompositeOperation) => { c.globalCompositeOperation = how; if (mask) c.drawImage(mask.c.canvas as CanvasImageSource, 0, 0, mask.w, mask.h, box[0], box[1], mask.w * mask.s, mask.h * mask.s); else { c.globalAlpha = part; c.fillStyle = '#000'; c.fillRect(...box); c.globalAlpha = 1; } };
+      o.setTransform(1, 0, 0, 1, 0, 0);
+      lay(o, 'destination-in');
+      lc.save();
+      lc.setTransform(1, 0, 0, 1, 0, 0);
+      lay(lc, 'destination-out');
+      lc.globalCompositeOperation = 'lighter';
+      lc.drawImage(o.canvas as CanvasImageSource, box[0], box[1], box[2], box[3], box[0], box[1], box[2], box[3]);
+      lc.restore();
+      this.outlines.done(o);
+    }
+    lc.restore();
+  }
+
+  private outlines = new Outlines();
+  private stretches = new WeakMap<LayerSnap, Stretch>();
+
+  /** (D9027) A layer's land on the move, where someone who gains or loses some wears more than a colour (`more`, or an effect); else null: it is drawn as ever. */
+  private underWay(arr: Arrangement, snap: LayerSnap, groups: Map<string, TransitionGroup>, clock: MoveClock, u: number, more: (owner: string) => boolean, lookOn: (owner: string) => CountryLook | null, slab: (owner: string, e: ExtrudeEffect) => number): UnderWay | null {
+    const moves = [...groups].filter(([, g]) => g.move !== undefined && g.changingFaces.length);
+    if (!moves.length) return null;
+    let stretch = this.stretches.get(snap);
+    if (!stretch) this.stretches.set(snap, (stretch = stretchOf(moves.map(([id, g]) => ({ id, faces: g.changingFaces, step: `${g.a.t.day}|${g.a.t.ms}|${clock.lengthOf(g.a)}|${g.field?.stretch ?? 1}|${g.spec.easing}` })), snap.states, (f) => snap.groupOf.get(f)?.id, snap.byOwner,
+      { clusters: (faces, rule) => this.fillClusters(arr, this.faceSet(arr, faces), { kind: 'color', ...rule }).map((c) => ({ faces: c.set.faces, box: c.box, core: c.core })), area: (f) => arr.faceArea(f) })));
+    const who: UnderWay['who'] = new Map(), across: number[] = [];
+    let reach = 0;
+    for (const owner of stretch.owners) {
+      const l = lookOn(owner);
+      if (looksPlain(l) && !more(owner)) continue;
+      const its = changesRound(l?.effects ?? [], (e) => slab(owner, e));
+      who.set(owner, { edges: its.edges });
+      reach = Math.max(reach, its.reach * u);
+      if (its.across) across.push(...stretch.facesOf(owner));
+    }
+    return who.size ? { stretch, who, level: (m) => groups.get(m)?.progress ?? 0, reach, across } : null;
+  }
+
+  /** (D9027) A country's shape, painted and lined as its land stands in this picture. */
+  private standing(shape: Shape, name: string, view: View, sheet: Sheet, sp: SheetParcels, arr: Arrangement, way: UnderWay, owner: string, land: number[], groups: Map<string, TransitionGroup>): Shape {
+    const region = this.region, on = (faces: number[]) => this.setPath(sp, sheet, arr, this.faceSet(arr, faces));
+    const outline = (c: CanvasRenderingContext2D) => {
+      // (With room for what is seen round it; no more of it than is drawn again.)
+      const whole = this.deviceBox(this.screenBox(view, arr, land), c.getTransform(), way.reach + 2, c.canvas.width, c.canvas.height), at: Box2 = region?.length ? withinRects(whole, region) : whole;
+      if (at[2] <= 0 || at[3] <= 0) return null;
+      const paint = (q: CanvasRenderingContext2D, x0: number, y0: number, faces: number[]) => {
+        const was = paintRegionNow(), s = on(faces);
+        setPaintRegion(region ? region.map(([x, y, w, h]) => [x - x0, y - y0, w, h] as DeviceRect) : null);
+        try { if (s) this.fill(q, s); } finally { setPaintRegion(was); }
+      };
+      return this.outlines.get(name, c, at, (k) => paintLand(k, way.stretch.landOf(owner), (id) => groups.get(id), {
+        fill: (q, faces) => paint(q, at[0], at[1], faces),
+        apart: (q, faces) => {
+          const its = this.deviceBox(this.screenBox(view, arr, faces), q.getTransform(), 2, at[2], at[3]);
+          if (its[2] <= 0 || its[3] <= 0) return null;
+          const o = this.outlines.canvas(q, its);
+          o.fillStyle = '#000';
+          paint(o, at[0] + its[0], at[1] + its[1], faces);
+          return { c: o, at: its };
+        },
+        like: (o) => this.outlines.canvas(o.c, [0, 0, o.at[2], o.at[3]]),
+        done: (q) => this.outlines.done(q),
+      }));
+    };
+    return { ...shape, now: { fill: (c, grow = 0) => { const o = outline(c); if (o) this.outlines.fill(c, o, grow); }, line: (c, e, w) => { const o = outline(c); if (o) this.outlines.line(c, o, e, w); } } };
   }
 
   /**
@@ -5812,6 +6022,11 @@ export class MapRenderer {
    * along the old border between them as the front crosses it. Null when the owner holds none beside the change.
    */
   private withOwnLand(sp: SheetParcels, sheet: Sheet, arr: Arrangement, snap: LayerSnap, id: string, g: TransitionGroup): Shape | null {
+    const faces = this.ownLandBeside(arr, snap, id, g);
+    return faces.length ? this.setPath(sp, sheet, arr, this.faceSet(arr, faces)) : null;
+  }
+  /** Those parcels: the change's and the new owner's own beside them; none when it holds none there. */
+  private ownLandBeside(arr: Arrangement, snap: LayerSnap, id: string, g: TransitionGroup): number[] {
     const key = `${snap.key}|${id}`;
     let faces = this.ownLandCache.get(key);
     if (!faces) {
@@ -5830,7 +6045,7 @@ export class MapRenderer {
       if (this.ownLandCache.size > 256) this.ownLandCache.clear();
       this.ownLandCache.set(key, faces);
     }
-    return faces.length ? this.setPath(sp, sheet, arr, this.faceSet(arr, faces)) : null;
+    return faces;
   }
 
   private borderCache = new Map<string, { lonlat: Float64Array; line: boolean } | null>();
@@ -6002,7 +6217,7 @@ export class MapRenderer {
    * east and west, the copies a turn either way; on one drawn inside the planet's outline, the parts
    * either side of the outline's edge.
    */
-  private boxesOnScreen(view: View, box: readonly [number, number, number, number]): Box2[] {
+  private boxesOnScreen(view: View, box: readonly [number, number, number, number], unseen = false): Box2[] {
     const kind = view.camera.projection, flat = kind === 'flat', ref = flat ? 0 : meridianOf(view.camera);
     const s = view.projection.scale(), [tx, ty] = view.projection.translate();
     const [w, so, e, n] = box;
@@ -6018,7 +6233,7 @@ export class MapRenderer {
         const x = tx + s * px, y = ty + s * py;
         if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y;
       }
-      if (x1 >= 0 && y1 >= 0 && x0 <= view.width && y0 <= view.height) out.push([x0, y0, x1, y1]);
+      if (unseen || (x1 >= 0 && y1 >= 0 && x0 <= view.width && y0 <= view.height)) out.push([x0, y0, x1, y1]);
     };
     if (flat) one(a, b);
     else if (isCylindrical(kind)) for (const k of [-1, 0, 1]) one(a + 360 * k, b + 360 * k);
@@ -6139,8 +6354,13 @@ export class MapRenderer {
   }
   private clusterCache = new Map<string, { arr: Arrangement; clusters: Array<{ set: FaceSet; box: GeoBox; core: GeoBox }> }>();
 
-  /** A picture or video frame as a pattern laid where paintMedia puts it (for the coastal band, D83); null if not loaded. */
+  /**
+   * A picture or video frame as a pattern laid where paintMedia puts it (for the coastal band, D83); null if not loaded.
+   * (D9027) The band is stroked in the sheet's space, so the pattern is placed there: placed as on the screen, a flag's gold
+   * lay along a black coast.
+   */
   private mediaPattern(c: CanvasRenderingContext2D, fill: CountryFillLike, box: Box2, cover: Box2 | null, unit: number): CanvasPattern | null {
+    const [k0, e0, f0] = this.place, placed = (m: DOMMatrix) => new DOMMatrix([1 / k0, 0, 0, 1 / k0, -e0 / k0, -f0 / k0]).multiply(m);
     const src = fill.kind === 'video' ? videoNow(fill.asset, this.mediaSeconds, fill, this.mediaChannel) : imageNow(fill.asset);
     if (!src) return null;
     const iw = (src as HTMLVideoElement).videoWidth || src.width, ih = (src as HTMLVideoElement).videoHeight || src.height;
@@ -6148,7 +6368,7 @@ export class MapRenderer {
     if (!pattern) return null;
     if (fill.fit === 'tile') {
       const size = (fill.tileSize ?? 120) * unit;
-      pattern.setTransform(new DOMMatrix().translate(box[0], box[1]).scale(size / iw));
+      pattern.setTransform(placed(new DOMMatrix().translate(box[0], box[1]).scale(size / iw)));
       return pattern;
     }
     const fit = !fill.fit || (fill.fit === 'cover' && fill.asset?.startsWith('data/flags/')) ? 'fill' : fill.fit;
@@ -6160,12 +6380,12 @@ export class MapRenderer {
       if (k > 1) { w *= k; h *= k; x = cx - w / 2; y = cy - h / 2; [sx, sy] = fitScales(iw, ih, w, h, fit); }
     }
     const dw = iw * sx, dh = ih * sy;
-    pattern.setTransform(new DOMMatrix([sx, 0, 0, sy, x + (w - dw) / 2, y + (h - dh) / 2]));
+    pattern.setTransform(placed(new DOMMatrix([sx, 0, 0, sy, x + (w - dw) / 2, y + (h - dh) / 2])));
     return pattern;
   }
 
   /** Fill a shape with a picture or video frame; false if it cannot be drawn yet. */
-  private paintMedia(c: CanvasRenderingContext2D, fill: CountryFillLike, shape: Shape, box: Box2, unit: number, rect: Box2 | null = null, cover: Box2 | null = null): boolean {
+  private paintMedia(c: CanvasRenderingContext2D, fill: CountryFillLike, shape: Shape, box: Box2, unit: number, rect: Box2 | null = null, cover: Box2 | null = null, land: Box2 | null = null): boolean {
     const src = fill.kind === 'video' ? videoNow(fill.asset, this.mediaSeconds, fill, this.mediaChannel) : imageNow(fill.asset);
     if (!src) return false;
     c.save();
@@ -6183,11 +6403,25 @@ export class MapRenderer {
         c.fillRect(-1e5, -1e5, 2e5, 2e5);
       }
     } else {
-      const m = mediaBox(src, fill, box, cover);
-      drawImageFit(c, src, m.box[0], m.box[1], m.box[2], m.box[3], m.fit);
+      const m = mediaBox(src, fill, box, cover), draw = () => drawImageFit(c, src, m.box[0], m.box[1], m.box[2], m.box[3], m.fit);
+      // (D9027) While it glides: carried on over land it does not lie over yet, or no more.
+      if (!land || m.fit === 'contain') draw();
+      else {
+        const [x, y, w, h] = m.box, iw = (src as HTMLVideoElement).videoWidth || src.width, ih = (src as HTMLVideoElement).videoHeight || src.height, [sx, sy] = m.fit === 'stretch' ? [w / iw, h / ih] : fitScales(iw, ih, w, h, m.fit);
+        carriedOn(c, src, [x + (w - iw * sx) / 2, y + (h - ih * sy) / 2, iw * sx, ih * sy], land, draw);
+      }
     }
     c.restore();
     return true;
+  }
+
+  /** Where a gliding picture lies on the screen, for each copy of its land in view: `at` and `cover` as for one at rest (see mediaPlacements), and that land's box. */
+  private glidingOn(view: View, cl: Required<Shared>): Array<{ at: Box2; cover: Box2; rect: Box2 | null; land: Box2 }> {
+    const lands = this.boxesOnScreen(view, cl.land), covers = this.boxesOnScreen(view, cl.box, true), cores = this.boxesOnScreen(view, cl.core, true), box = (b: Box2): Box2 => [b[0], b[1], b[2] - b[0], b[3] - b[1]];
+    return lands.flatMap((l) => {
+      const near = (list: Box2[]) => list.reduce<Box2 | null>((a, b) => (!a || Math.abs(b[0] + b[2] - l[0] - l[2]) < Math.abs(a[0] + a[2] - l[0] - l[2]) ? b : a), null), cover = near(covers), at = near(cores);
+      return cover && at ? [{ at: box(at), cover: box(cover), rect: lands.length > 1 ? box(l) : null, land: box(l) }] : [];
+    });
   }
 
   /**
@@ -6813,8 +7047,9 @@ export class MapRenderer {
    * way now or then (a fade, a change that began or ended between the two), all of it. Null when a change has no
    * rectangles to give, or together they are most of the picture.
    */
-  private frontRects(view: View, arr: Arrangement, prepared: Array<{ tg: { groups: Map<string, TransitionGroup> } }>, before: Map<string, { progress: number; field: FrontField | null; rects: number[][] | null }>, m: DOMMatrix, pad: number, width: number, height: number): DeviceRect[] | null {
+  private frontRects(view: View, arr: Arrangement, prepared: Array<{ tg: { groups: Map<string, TransitionGroup> } }>, before: Map<string, { progress: number; field: FrontField | null; rects: number[][] | null }>, m: DOMMatrix, pad: number, width: number, height: number, always: number[][] = []): DeviceRect[] | null {
     const boxes: number[][] = [];
+    for (const q of always) this.joinRect(boxes, q, 24);
     const k = Math.hypot(m.a, m.b) || 1, perDegree = (Math.PI / 180) * view.projection.scale();
     const now = new Set<string>();
     for (let i = 0; i < prepared.length; i++) for (const [id, g] of prepared[i].tg.groups) {

@@ -398,6 +398,16 @@ test('a film that shows quick steps on their dates: the last one goes on at thei
   assert.ok(last('dates') > 0.25 * seconds && last('dates') < 0.6 * seconds, `on their dates it takes ${last('dates')} s of ${seconds}`);
 });
 
+test('in a fast film\'s steady flow: the last of the quick steps goes on at their pace, and a lone change long after them takes its own time (D9026)', () => {
+  // (While the borders catch up with the dates after the rush, the lone one seems to come sooner than it does: it is no step of the run for that.)
+  const { w, engine, spaceId, evs } = strips([...Array.from({ length: 12 }, (_, i) => 1500 + 60 * i), 5160]), film = movingFilm(w, engine, plain(spaceId, 0, 7300, 10));
+  const r = new MapRenderer(), layers = visibleLayers(w, film), seconds = film.transitions!.seconds, on2 = new Map<string, number>();
+  for (let f = 0; f < film.frames; f++) for (const m of r.movesAt(w, engine, spaceId, layers, timeAt(film, f), transitionOptions(film, f))) on2.set(m.effectId, (on2.get(m.effectId) ?? 0) + 1 / film.fps);
+  const took = evs.map((ev) => on2.get(w.all('effect').find((x) => x.event_id === ev && x.kind === 'assign')!.id) ?? 0);
+  assert.ok(took[11] > 0.25 * seconds && took[11] < 0.6 * seconds, `the last of the rush takes ${took[11].toFixed(2)} s of ${seconds} (those before it ${took[10].toFixed(2)})`);
+  assert.ok(Math.abs(took[12] - seconds) < 0.1 * seconds, `the lone one ${took[12].toFixed(2)} s of ${seconds}`);
+});
+
 test('where each change falls on a film\'s clock is looked for once, and is what it was', () => {
   const { w, engine, spaceId, layerId } = strips([5, 40, 400, 900]);
   const plainFilm = plain(spaceId, 0, 1000, 8), film = movingFilm(w, engine, plainFilm), ts = [...engine.changesOf(layerId).map((a) => a.t), on(-50), on(0), on(1000), on(5000), START];

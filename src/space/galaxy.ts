@@ -19,6 +19,7 @@ import { studioShape, type StudioModel } from './galaxy-shape.ts';
 import { pinHeld, placeSystem, rideCatalogue, realmsOf, type HeldStar, type Placed } from './galaxy-ride.ts';
 import { seeded } from './legacy/frozen.ts';
 import { warpZ } from './galaxy-side.ts';
+import { isNewMilkyWay, MILKY_WAY_2, milkyWayNames, milkyWaySystems } from './galaxy-milky-way.ts';
 
 // (Today's galaxies, D489: made by the frozen code in legacy/, used from here as before.)
 export { SUN_FROM_CENTRE_LY, SYSTEM_ID_BASE, placeAt, armPoint, armLabels, type GalaxyArm, type GalaxyModel, type GalaxyDust } from './legacy/galaxy-v1.ts';
@@ -46,6 +47,8 @@ export interface GalaxySettings {
   /** Where the star systems lie (and, for a galaxy of one's own, its shape). */
   seed: number;
   systems: number;
+  /** The Milky Way: 2 as drawn since D3012 (two great arms from the bar, galaxy-milky-way.ts); none: as every map before, to the bit. */
+  layout?: 2;
   /** A galaxy of one's own: how many arms, how tightly wound (degrees), its size (light-years) and whether it has a bar. */
   arms: number; pitch: number; radiusLy: number; bar: boolean;
   /** Its picture painted at full detail and kept, instead of the draft made while working (D193; before D434). */
@@ -81,6 +84,7 @@ export function galaxyModel(g: GalaxySettings): GalaxyModel {
     const named: StudioModel = { ...m, arms: m.arms.map((a, k) => ({ ...a, name: names[k] })) };
     return { ...named, home: placeSystem(named, d, 0).p };
   }
+  if (isNewMilkyWay(g)) return MILKY_WAY_2;
   const m = todaysModel(g);
   if (!d) return m;
   const names = designArmNames(d, m.arms.map((a) => a.name));
@@ -91,7 +95,7 @@ export function galaxyModel(g: GalaxySettings): GalaxyModel {
 export function galaxyCatalogue(g: GalaxySettings): StarCatalogue {
   const d = studioDesign(g);
   if (d && d.gen.systems >= 1) return rideCatalogue(galaxyModel(g) as StudioModel, d);
-  return todaysCatalogue(g);
+  return isNewMilkyWay(g) ? milkyWaySystems(g) : todaysCatalogue(g);
 }
 
 /**
@@ -144,7 +148,7 @@ export function galaxyCached(g: GalaxySettings): { cat: StarCatalogue; dust: Gal
   let c = made.get(key);
   if (!c) {
     const model = galaxyModel(g);
-    c = { cat: galaxyCatalogue(g), dust: galaxyDust(model, 18000, noiseSeedOf(g)), arms: armLabels(model), model };
+    c = { cat: galaxyCatalogue(g), dust: galaxyDust(model, 18000, noiseSeedOf(g)), arms: isNewMilkyWay(g) ? milkyWayNames() : armLabels(model), model };
     made.set(key, c);
     if (made.size > 6) made.delete(made.keys().next().value!);
   }

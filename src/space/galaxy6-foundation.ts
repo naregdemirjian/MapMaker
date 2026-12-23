@@ -9,7 +9,7 @@ import { pn, uni } from './galaxy6-lots.ts';
 import { wander, type Course6 } from './galaxy6-courses.ts';
 import { EXT, RADIUS, type Make6 } from './galaxy6-settings.ts';
 
-/** Cells a side of the foundation; of the slow field that bends the flows. */
+/** Cells a side of the foundation (a draft's has fewer); of the slow field that bends the flows. */
 export const GROUND = 1024, BENDS = 512;
 export interface Foundation6 {
   /** Four numbers a cell each. plan: gas (Suns a square parsec), how strongly it is stirred, how far the arms draw it (x, y, units). */
@@ -25,11 +25,13 @@ export interface Foundation6 {
 }
 
 const smooth = (x: number): number => { const t = x < 0 ? 0 : x > 1 ? 1 : x; return t * t * (3 - 2 * t); };
-const D = (2 * EXT) / GROUND, BLOCK = 16;
+const BLOCK = 16;
+/** Cells a side of a square of numbers. */
+const sideOf = (a: ArrayLike<number>): number => Math.round(Math.sqrt(a.length));
 /** Places of the cells (as they are, or pushed about), and for each block of cells the middle and half the breadth of its places. */
 interface Places { x: Float32Array; y: Float32Array; box: Float32Array }
 function placesOf(x: Float32Array, y: Float32Array): Places {
-  const N = GROUND, B = N / BLOCK, box = new Float32Array(B * B * 3);
+  const N = sideOf(x), B = N / BLOCK, box = new Float32Array(B * B * 3);
   for (let b = 0; b < B * B; b++) {
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const j0 = Math.floor(b / B) * BLOCK, i0 = (b % B) * BLOCK;
     for (let j = j0; j < j0 + BLOCK; j++) for (let i = i0; i < i0 + BLOCK; i++) { const c = j * N + i, u = x[c], v = y[c]; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v; }
@@ -39,7 +41,7 @@ function placesOf(x: Float32Array, y: Float32Array): Places {
 }
 /** For every cell nearer than `reach` to a line: the point of the line before the nearest place on it, how far on from that (0 to 1), and how far off the cell lies. */
 function nearLine(px: ArrayLike<number>, py: ArrayLike<number>, n: number, reach: number, p: Places, each: (cell: number, i: number, t: number, d: number) => void): void {
-  const N = GROUND, B = N / BLOCK, few = new Int32Array(n);
+  const N = sideOf(p.x), B = N / BLOCK, few = new Int32Array(n);
   let step = 0; for (let i = 1; i < n; i++) step = Math.max(step, Math.hypot(px[i] - px[i - 1], py[i] - py[i - 1]));
   for (let b = 0; b < B * B; b++) {
     const cx = p.box[b * 3], cy = p.box[b * 3 + 1], h = p.box[b * 3 + 2]; let least = 1e9, m = 0;
@@ -69,15 +71,17 @@ function sideways(x: ArrayLike<number>, y: ArrayLike<number>, n: number): [Float
 }
 /** The mean round each ring, smoothed (`w`: how many rings), as a function of the radius; `per` rings a unit. */
 function rings(a: Float32Array, per: number, w: number): (r: number) => number {
-  const N = GROUND, m = Math.ceil(30 * per), s = new Float64Array(m), c = new Float64Array(m), o = new Float64Array(m), r = Math.ceil(4 * w);
+  const N = sideOf(a), D = (2 * EXT) / N, m = Math.ceil(30 * per), s = new Float64Array(m), c = new Float64Array(m), o = new Float64Array(m), r = Math.ceil(4 * w);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const b = Math.floor(Math.hypot((i + 0.5) * D - EXT, (j + 0.5) * D - EXT) * per); s[b] += a[j * N + i]; c[b]++; }
-  for (let b = 0; b < m; b++) s[b] /= c[b] || 1;
+  // (of few cells some rings hold none: as the ring within)
+  for (let b = 0; b < m; b++) s[b] = c[b] || b / per > EXT ? s[b] / (c[b] || 1) : s[b - 1] ?? 0;
   for (let b = 0; b < m; b++) { let t = 0, q = 0; for (let k = -r; k <= r; k++) { const f = Math.exp(-0.5 * (k / w) ** 2); t += f * s[Math.min(Math.max(b + k, 0), m - 1)]; q += f; } o[b] = t / q; }
   return (x) => { const u = Math.min(Math.max(x * per - 0.5, 0), m - 1.001), b = Math.floor(u); return o[b] + (o[b + 1] - o[b]) * (u - b); };
 }
 
-export function foundation6(s: Make6, courses: readonly Course6[]): Foundation6 {
-  const N = GROUND, n2 = N * N, g = s.gas, lot = s.lot * 1000, hR = s.scale, rm = 0.82 * RADIUS, half = s.bar.half, cb = Math.cos(s.bar.angle), sb = Math.sin(s.bar.angle), f32 = (): Float32Array => new Float32Array(n2);
+/** `N`: cells a side (a draft's fewer: the same fields, their finest waves left out). */
+export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): Foundation6 {
+  const D = (2 * EXT) / N, n2 = N * N, g = s.gas, lot = s.lot * 1000, hR = s.scale, rm = 0.82 * RADIUS, half = s.bar.half, cb = Math.cos(s.bar.angle), sb = Math.sin(s.bar.angle), f32 = (): Float32Array => new Float32Array(n2);
   const plan = new Float32Array(n2 * 4), sheet = new Float32Array(n2 * 4), more = new Float32Array(n2 * 4), lights = new Float32Array(n2 * 4), X = f32(), Y = f32(), R = f32();
   for (let j = 0, c = 0; j < N; j++) for (let i = 0; i < N; i++, c++) { X[c] = (i + 0.5) * D - EXT; Y[c] = (j + 0.5) * D - EXT; R[c] = Math.hypot(X[c], Y[c]) + 1e-4; }
 
@@ -155,7 +159,7 @@ export function foundation6(s: Make6, courses: readonly Course6[]): Foundation6 
 
 /** Broad long shades between the arms and in to the bar, by lot: where gas lies thicker along the turning, with no star birth to show for it. (A factor; every ring keeps its gas, only shared out anew.) */
 function shades(s: Make6, p: Places): Float32Array {
-  const out = new Float32Array(GROUND * GROUND).fill(1), lot = s.lot * 1000 + 720; if (!(s.gas.swirl > 0)) return out;
+  const out = new Float32Array(p.x.length).fill(1), lot = s.lot * 1000 + 720; if (!(s.gas.swirl > 0)) return out;
   for (let k = 0; k < s.gas.swirls; k++) {
     const U = (m: number, a: number, b: number): number => a + (b - a) * uni(k, m, 0, lot), m = 80, L = U(2, 5, 14), ds = L / m, pit = ((8 - 1.8 * [4, 5, 6, 7].reduce((t, i) => t + Math.log(uni(k, i, 0, lot)), 0)) * Math.PI) / 180, w1 = wander(m, 0.2 * m, k, 1, lot), w2 = wander(m, 0.15 * m, k, 2, lot), x = new Float64Array(m), y = new Float64Array(m), w = new Float64Array(m), wide = new Float64Array(m), strong = U(3, 0.5, 1.2), broad = U(8, 0.14, 0.34);
     for (let i = 0, r = U(0, 1.3, 6.5), th = U(1, 0, 2 * Math.PI); i < m; i++) {
@@ -188,7 +192,7 @@ function barLanes(s: Make6, p: Places, sig: Float32Array, DX: Float32Array, DY: 
 
 /** Faint dust spiralling into the heart: several thin ragged courses by lot, not a wave of one length. */
 function heart(s: Make6, X: Float32Array, Y: Float32Array, R: Float32Array, sig: Float32Array): void {
-  const g = s.gas, lot = s.lot * 1000 + 740, e = every(3.2, 0.15, 3), [wx, wy] = twoFields(GROUND, s.lot * 1000 + 21, e, e), t = Math.tan((g.heartPitch * Math.PI) / 180);
+  const g = s.gas, lot = s.lot * 1000 + 740, e = every(3.2, 0.15, 3), [wx, wy] = twoFields(sideOf(X), s.lot * 1000 + 21, e, e), t = Math.tan((g.heartPitch * Math.PI) / 180);
   const ways = Array.from({ length: 7 }, (_, k) => { const u = (m: number): number => uni(k, m, 0, lot), p = t * (0.7 + 0.8 * u(1)); return { ph: 2 * Math.PI * u(0), p, wide: 0.05 + 0.07 * u(2), from: 0.25 + 0.5 * u(3), to: 2.5 + 3 * u(4), much: 0.5 + u(5), sin: Math.sin(Math.atan(p)) }; });
   for (let c = 0; c < sig.length; c++) {
     if (R[c] > 8) continue;

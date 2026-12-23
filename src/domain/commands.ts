@@ -372,7 +372,7 @@ export function createSpaceMap(world: World, name: string, catalogue: 'nearby' |
  * A galaxy map's settings (D116): the Milky Way or one's own, how many star systems, its arms, size and bar; a studio
  * galaxy's design with them (D901: its own record, `v` 2; the six fields are set on it).
  */
-export interface GalaxyChoice { kind: 'milkyway' | 'invented'; seed: number; systems: number; arms: number; pitch: number; radiusLy: number; bar: boolean; v?: 2; design?: GalaxyDesign }
+export interface GalaxyChoice { kind: 'milkyway' | 'invented'; layout?: 2; seed: number; systems: number; arms: number; pitch: number; radiusLy: number; bar: boolean; v?: 2; design?: GalaxyDesign }
 function checkGalaxy(g: GalaxyChoice | undefined): void {
   // (The tracks from the settings list, D901; the words as they were.)
   const o = (k: string) => galaxyOption(k)!, n = (v: number) => v.toLocaleString('en-GB');

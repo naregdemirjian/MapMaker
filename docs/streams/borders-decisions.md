@@ -3,6 +3,94 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9027. Land on its way wears its new owner's whole look (23 December 2026)
+
+**Why.** Step 8, part B, an old fault. With flags as fills the front was a thin line only: the land behind it kept its old
+flag until the move was over, then all flipped at once; gradients, textures, patterns, stripes, shadows and glows the same.
+A picture was placed by the land held before the move, and a country's effects were painted on the land it held.
+
+**What.** New work only, and only where someone who gains or loses land wears more than a plain colour: plain colours never
+come there.
+- **The land a front has reached wears the whole look of its new owner at once**, and what lay there is gone, beneath
+  see-through fills too; no seam to the owner's own land.
+- **Flags, pictures and gradients glide** from where they lie before the move to where they lie after it, by how far each
+  move is: they grow and shrink with the land, and nothing jumps when moves begin, end or overlap. A country taken whole
+  keeps its flag still; one that held nothing has its flag in its place from the first.
+- **Shadows, glows, lines, raised edges and slabs go by the land as it stands** in each picture.
+- **A soft front no longer begins with its whole soft edge there at once** (found on the way; with plain colours too): it
+  grows in as the front sets off.
+- **Two old faults found on the way, mended in all work.** A date stepped to: a country with a gradient that had gained land
+  showed a box of another shade round it, and glows ended there (only the land gained was drawn anew; now as much as the
+  looks reach). Along the coast: the narrow strip between a country's shape and the finer coastline took its flag's colours
+  from the wrong place, gold specks along Germany's black coast.
+
+**Measured** (`looks-on-the-way.e2e.ts`: Germany takes Poland, Denmark, then the west; the worst jump, a picture's change
+beside that of the pictures round it; the mark: under 3):
+
+| | flags | gradient | texture | stripes | pattern | inner glow | plain |
+|---|---|---|---|---|---|---|---|
+| before | 23.5 | 38.2 | 19.5 | 8.4 | 5.0 | 3.0 | 1.8 |
+| now | 1.5 | 1.8 | 1.9 | 1.9 | 1.8 | 1.6 | 1.7 |
+
+What a picture costs at 1,916 by 1,118 (the middle one of 61, ms; as a film is made / in Play): plain 285/47, now 281/46; flags
+361/181, now 363/184; on many islands 482/244, now 472/253; gradient 279/52, now 286/74; shadow 502/111, now 510/140;
+inner glow 326/88, now 402/170; raised edges 397/127, now 513/250 (the test computer has no graphics card; it is the blur
+along the edge, on twice as much land as before).
+
+**Tried and not kept.** Land taken off again within its own shape: a cut on these canvases is not softened, so the faint
+points of its edge stayed, a thin line round land long lost. The parts of one change followed each by itself: France's flag
+slid half way to Corsica while France was taken; moves in step now count as one. A gliding flag carried on past its edge,
+mirrored, edge to edge: a dark line across Poland's white; each copy now keeps to its own points.
+
+**Left.** With plain colours the same faint line, a point wide, stays round land let go to nobody until the move is over (an
+old one; plain colours are drawn as before, to the pixel). An old-style shadow of a country set higher than its taker is
+missing on the land just taken. Pictures as SVG show no moves, as before.
+
+**Held by** `e2e/border-looks.e2e.ts` (nine small worlds in 21 looks: no jump, nobody's land in another's look, pictures kept
+from one to the next, and a date stepped to, the same as drawn from nothing) and `test/front-looks`; `--old`, `--new`, `--new --no-pace`, `--full`
+and the yardstick are as before. **Shared file.** `map-renderer.ts` (`paintOwner`, `takeOver`, `standing`, `underWay`,
+`changesSince`, `mediaPattern`); the rest is in the new `src/render-engine/front-looks.ts`. **Pictures**: `step8-before-looks.png`, `step8-after-looks.png`.
+
+### D9026. A length told by hand is kept in every film and at every speed of Play (23 December 2026)
+
+**Why.** Step 8, part A, the user's "hard part": told "Later by", a country was shown for less time than with nothing told
+when the same taker also took land beside it shortly before or after. A film gave each step of a run only the time until
+the next one; and the one clock of a fast film, held still by a crowd elsewhere, hurried every move after it.
+
+**What.** New work only; films and Play alike, by the seconds of the screen (`front-flow.ts`).
+- **A told length lasts what was told, at the film's pace, and half a change's time more**, never less than a change with
+  nothing told. The step after it no longer cuts it, nor does the run it stands in pace it.
+- **Every move goes evenly from when its own date is shown**: what happens elsewhere no longer holds or hurries it.
+- **Where the next step already waits at its far border, the front goes straight on**, without braking.
+- **Told lengths that follow each other closely share**: where the last would come later than a change's time, each is
+  shown for the same part of its length, never less than by the dates.
+- An old fault of fast films (D9006): a crowd in the last pictures took the steady flow from every crowd before it.
+- After a rush of quick steps the last one goes on at their pace on the screen (in the war of `border-films`: 0.46 s; the old
+  clock hurried it, 0.71 s), and a town founded there stands 0.21 s on land not yet taken (0.33).
+
+**Measured** (`told-longer.e2e.ts`: eight changes of one day, told nothing to four years later; alone, with a step a year
+before, a month after, both; films to 1946, 1960 and 2010: 96 changes):
+
+| | before | now |
+|---|---|---|
+| Shown for less than with nothing told | 50 | 0 |
+| Under way for less than one told less that set off with it | 39 | 0 |
+| The film to 1960, a step a month after: told nothing, 1 month, 1, 2, 4 years later (s) | 1.54, 0.79, 1.00, 1.25, 1.96 | 1.54, 1.58, 1.79, 2.04, 2.50 |
+
+All eight set off in one picture. **Play** at 1, 2 and 5 years a second, 96 more: none under by the clock; by the pictures
+(0.1 s each here) 3 were 0.1 s under.
+
+**Tried and not kept.** The first told lengths of a crowded row whole and the rest dropped (they rushed past in a tenth of
+a second); a gentle stop at every border of a row (stop and go, and a front that leans a little more at each).
+
+**Left.** An event's own time on the screen (D92) can still be cut by the step after it. Films "as recorded" are as they
+were. By the dates, a row of told lengths still brakes at each border.
+
+**Held by** ten new scenes of the yardstick, for films and Play (414 now; none of the 404 marks differs), and `border-told`.
+`--old`, `--new`, `--new --no-pace` and `--full` pass. A scene with patches drawn by lot is measured six times more before it
+counts as broken: one failed 1 time in 6 with any software. **Shared files.** `map-renderer.ts` (`shotStates`, `moveField`),
+`border-moves.ts`, `border-play.ts`. **Pictures**: `step8-before-told.png`, `step8-after-told.png`.
+
 ### D9025. A border that opens bit by bit is worked out three times as fast (23 December 2026)
 
 Made after the last check of step 7b; checked by the parent session and joined with the notes for step 8.

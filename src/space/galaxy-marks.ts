@@ -34,13 +34,14 @@ function polyline(ctx: CanvasRenderingContext2D, view: SpaceView, pts: Vec3[]): 
 
 /**
  * The atlas's lines: thin rings round the middle, their distances written small along the near side; and lines of
- * galactic longitude from the Sun every 30°, dashed, their degrees written beyond the outer ring.
+ * galactic longitude from the Sun every 30°, dashed, their degrees written beyond the outer ring. Returns the boxes of
+ * the distances written (look 6's arms' names keep clear of them, D3011).
  */
-export function atlasGrid(ctx: CanvasRenderingContext2D, view: SpaceView, f: AtlasFrame, colour: (a: number) => string, labelColour: (a: number) => string, font: string, strength: number): void {
-  const u = view.unit, face = planeFacing(view);
+export function atlasGrid(ctx: CanvasRenderingContext2D, view: SpaceView, f: AtlasFrame, colour: (a: number) => string, labelColour: (a: number) => string, font: string, strength: number): Box[] {
+  const u = view.unit, face = planeFacing(view), words: Box[] = [];
   // (Edge on, the plane's lines would be one line through the galaxy: they fade away.)
   const a = strength * face;
-  if (a <= 0.003 || !f.rings.length) return;
+  if (a <= 0.003 || !f.rings.length) return words;
   ctx.save();
   const outer = Math.max(...f.rings.map((x) => x.r));
   // Rings round the middle.
@@ -89,9 +90,11 @@ export function atlasGrid(ctx: CanvasRenderingContext2D, view: SpaceView, f: Atl
     ctx.strokeText(label, q[0], q[1] - size * 0.75);
     ctx.fillStyle = labelColour(Math.min(1, a * 2.4));
     ctx.fillText(label, q[0], q[1] - size * 0.75);
+    const w = ctx.measureText(label).width / 2; words.push([q[0] - w, q[1] - size * 1.35, q[0] + w, q[1] - size * 0.15]);
   }
   spaced(ctx, 0);
   ctx.restore();
+  return words;
 }
 
 /** The direction on the plane (from the middle) that comes nearest the viewer: where the rings' distances are written. */

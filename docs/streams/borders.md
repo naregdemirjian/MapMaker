@@ -175,6 +175,16 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   dates it is right), and flags, gradients, textures, patterns and stripes do not move with the border
   (`step8-before-looks.png`; an old fault). **Now**: step 8, those two, in the sub-session "Border shifts and transitions
   · step 8": its list is in the notes. **Waits for the user** (stops nothing): the default for fast films, as before.
+- 23 December 2026, **step 8, part A, is built and joined** (D9026): a length told by hand is kept in every film and at every
+  speed of Play, whatever its taker takes before or after. Of 96 changes in twelve films 50 were shown for less time than
+  with nothing told; now none (`step8-before-told.png`, `step8-after-told.png`). Old work is drawn as before. New work
+  with no length told changes only in crowded fast films and in Play, where a move no longer stops and hurries.
+  **Nothing new waits for the user.**
+- 23 December 2026, **step 8, part B, is built and joined** (D9027): land on its way wears its new owner's whole look (flag,
+  picture, gradient, texture, pattern, stripes, shadows, glows, raised edges) from the moment the front has passed, and
+  flags and gradients glide as the land grows or shrinks. The worst jump: flags 23.5, now 1.5; gradients 38.2, now 1.8; no
+  look over 3. Plain colours are drawn as before, to the pixel (`step8-before-looks.png`, `step8-after-looks.png`). **Now**:
+  part C, the last look at the whole.
 
 ## What the user asked for
 
@@ -221,7 +231,8 @@ Since the overhaul: `src/domain/border-moves.ts`, `border-arrival.ts`; `src/rend
 `border-arrival`, `border-pace`, `border-films`, `border-switches`; `e2e/border-moves.e2e.ts`, `border-moves-ui.e2e.ts`,
 `border-pace.e2e.ts`, `border-films.e2e.ts` (their kept marks: the `.score.json` files beside them).
 Since step 7a: `src/render-engine/front-names.ts`, `src/ui/border-words.ts`; `test/border-line`, `border-names`,
-`border-words`. Since step 7b: `test/border-speed`, `block-near`; `e2e/border-views.e2e.ts`, `border-all.mjs`.
+`border-words`. Since step 7b: `test/border-speed`, `block-near`; `e2e/border-views.e2e.ts`, `border-all.mjs`. Since step 8:
+`src/render-engine/front-flow.ts`, `front-looks.ts`; `test/border-told`, `front-looks`; `e2e/border-looks.e2e.ts`.
 
 ## Neighbours
 
@@ -280,42 +291,15 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **Step 7's list is done**: 7a, the look (D9010 to D9013), and 7b, speed, clicks and the last check (D9014 to D9024).
 - **Step 8's list** (found by the parent session with new trials after 7b; both are faults of the defaults, so both are
   to be mended for new work, with nothing to switch on; old work stays as it is, `--old`):
-  - **A. A length told by hand is lost in films and in Play when the same country takes land beside it shortly before or
-    after** (the user's "hard part"; on the dates stood on it is right). Measured with `told-longer.e2e.ts`: eight
-    changes of one day told to arrive a month to four years later. By themselves they are right, in the film and in
-    Play. Told after a step a year before (`--before`): in the film to 1960 (a year is 0.6 s; four years 2.4 s) four
-    years later is shown 0.58 s, shorter than with nothing told (1.00 s); in Play at a year a second two years later
-    0.39 s (alone 0.97 s). With a step a month after (`--follow`): the film: one year 0.17 s, two years 0.25 s, four
-    years 0.67 s, a month 0.67 s; Play: one year 0.26 s, four years 1.86 s. Why (`--trace=Portugal,Algeria,Libya`, read
-    in `shotStates`): `secondsOf` paces a change told by hand like any step of the run (`lastStepSeconds` after a step
-    before it; the next step after it), and `quick` gives up where what follows on sets off inside it. In a crowd the
-    one clock of the steady flow then holds it still while the crowd has its time and hurries it after (Portugal, with
-    nothing beside it: still for 0.75 s, then done in 0.33 s, alone 0.71 s). **Wanted**: a change told longer is never on
-    the screen for less time than with nothing told, nor for less than one told less that set off with it, whatever comes
-    before, inside or after it, in every film and at every speed of Play; what set off on one day is seen to set off
-    together, but for land that waits by the rules there are; what follows on waits or goes its way by the rules there
-    are (D9004, D9010, D9015), and no rule of the yardstick that holds now breaks. Where it comes with it: an automatic
-    change with nothing beside it is not held and hurried by a crowd elsewhere. With "A length I set is never cut short"
-    off: as now. Kept: scenes of this in the yardstick (films and Play), and a unit test.
-  - **B. Land on its way does not wear its new owner's look** (an old fault, not made by the overhaul). With flags as
-    fills ("Fill each with its flag") the front is a thin line only: the land behind it keeps its old flag until the move
-    is over, then flips; a gradient, a texture, a pattern, stripes (hatch, cross, dots) and a picture as well:
-    `step8-before-looks.png`, made with `looks-on-the-way.e2e.ts --wear=…`. The worst jump (a picture's change beside
-    that of the pictures round it): plain colours 1.8, see-through 1.8, flags 23.5, gradient 38.2, texture 19.5, hatch 8.4,
-    pattern 5.0, inner glow 3.0. Why: `boxOf` in `map-renderer.ts` places the fill by the land held before the move, so
-    `paintMedia` has nothing to show on the land under way, and a country's effects are painted on the land it holds,
-    never on land on its way. **Wanted**: the land behind the front wears its new owner's whole look, what lay there
-    gone; the flag's (picture's, gradient's) place glides with the land as it grows or shrinks, so nothing jumps as a
-    move begins or ends; a country taken whole keeps its flag still while it is eaten. An idea to start from: the look
-    drawn once for the owner's land as it will be, cut to the land the front has reached (`bandBounds` in
-    `front-field.ts` tells its box), the box between the one before and the one after by how far the move is. To hold
-    in: a country annexed whole, a part taken, a country set free, one that held nothing before, land in several pieces,
-    two fronts into one country, the globe and the terrain view, Play and a film's file. **Marks**: the worst jump under
-    3 for every `--wear=`; plain colours drawn as now, to the pixel, and at no more cost; a kept check in the browser.
+  - **A. A length told by hand was lost in films and in Play**: done (D9026).
+  - **B. Land on its way did not wear its new owner's look** (an old fault, not made by the overhaul): done (D9027).
   - Then the last look at the whole: the everyday stories again, the pictures before and after for the user, and what is
     left in the notes brought up to date.
 - **What is left** of the overhaul, and why (none has a cheap mend, or it is not this area's):
-  - 13 of the yardstick's 404 scenes break a rule, each by little (which, and why: D9023).
+  - 13 of the yardstick's 414 scenes break a rule, each by little (which, and why: D9023).
+  - Plain land let go to nobody keeps a faint line, a point wide, along its outer edge until the move is over (old, and in new
+    work too: plain colours are drawn as before; D9027).
+  - An event's own time on the screen (D92) can be cut short by the step after it, as a length told by hand was before D9026.
   - Another speed chosen while borders move: one of 360 histories by lot, where lengths set by hand make steps wait (D9022, D9024).
   - Land of the same country that waits behind a longer move waits in Play and in films; on the date stood on it is taken,
     as recorded (D9010, D9024). So a picture saved of a map paused there shows it taken, the paused map waiting.
@@ -362,6 +346,16 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   fast film's `flowLag`/`lagAt`. The renderer's `pacedStates` evens stages in History; `shotStates` a film's and
   Play's. The flag `pacing` (off) draws as step 4 did. A film's or Play's options may carry `earlier(seconds)`: the
   flow draws a layer's borders as of that earlier moment; `flowBehindAt` tells how far behind.
+- **What is worked out once for a whole film or playing** (D9026) is in `src/render-engine/front-flow.ts`: how far behind the
+  dates the borders are (`lateIn`), which told lengths are kept and how long each is on the screen (`keptLengths`,
+  `toldSeconds`, `shareOut`). A move's progress is told in seconds of the screen from when its own date is shown. Measured with
+  `docs/research/borders/told-longer.e2e.ts` (its head says how; films side by side, Play alone).
+- **What land on its way wears** (D9027) is in `src/render-engine/front-looks.ts`: where pictures lie while land is on the move
+  (`placesOf`, `placeNow`: every moment lies between the places at rest, by how far each move is), and the land as it stands
+  in a picture (`landOf`, `paintLand`, `Outlines`) for all that follows a country's edge. The renderer lays it on
+  (`takeOver`, `standing`, `underWay`) only for new work, and only where a gainer or loser wears more than a plain colour. The kept
+  test: `node --disable-warning=ExperimentalWarning e2e/border-looks.e2e.ts` after a build (`--part=k/7` side by side;
+  `--only=`, `--scene=`, `--sheet` to look at one); on real countries `docs/research/borders/looks-on-the-way.e2e.ts`.
 - **The pace measure** (D9006): `node --disable-warning=ExperimentalWarning e2e/border-pace.e2e.ts` after a build,
   2 minutes; it fails when a mark gets worse than `border-pace.score.json` (`--keep` keeps anew); `--pictures`
   makes the moving pictures and stills (needs ffmpeg) in `e2e/output/border-pace/`. The yardstick's `--no-pace`
@@ -439,9 +433,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **The three views** (D9019): `e2e/border-views.e2e.ts --part=flat|globe`. **The last check**:
   `docs/research/borders/last-check.e2e.ts --story=annexed|war|back|longer|split` (a minute each) and
   `photos-last.e2e.ts` (step 0's scenes made the old way and now, one sheet): both good for a look after any later change.
-- **The shared browser tests that make films** (22 December): `vertical-slice.e2e.ts` passes whole (25 steps, 3
-  minutes). `workflows.e2e.ts` is behind the names and buttons of today: of its first 40 steps some twenty fail on the joined
-  copy with this area's work or without it ("+ Character", a list's filter; one that fails trips later ones). A step of
-  it alone: `MAPMAKER_E2E_FROM=<its name begins so>`, with `MAPMAKER_E2E_ALSO=<a|b>` for the few before it that it needs.
+- **The shared browser tests that make films**: `vertical-slice.e2e.ts` (25 steps, 3 minutes) and `workflows.e2e.ts` (154
+  steps) pass whole on the joined copy (23 December, D693). A step of the second alone: `MAPMAKER_E2E_FROM=<its name begins so>`, with `MAPMAKER_E2E_ALSO=<a|b>` for the few before it that it needs.
 - "Until the next change recorded" (D86) is written into the change before at the moment of recording
   (`chainRecorded`), inside one event, whatever land the next change is on; it is not worked out again later.

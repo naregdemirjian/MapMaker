@@ -4,7 +4,7 @@
 // cluster more is born there, and all the others stay what and where they were. From the study's kit (make7.birth7,
 // clusters7; make6.clusters6), whose lots came from one long sequence.
 import { between, near, quantile, several, soften, twoFields } from './galaxy6-fields.ts';
-import { GROUND, type Foundation6 } from './galaxy6-foundation.ts';
+import type { Foundation6 } from './galaxy6-foundation.ts';
 import { gauss, hsh, poisson, uni } from './galaxy6-lots.ts';
 import { RC, SPIN, V0 } from './galaxy6-flow.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
@@ -25,11 +25,17 @@ export interface Clusters6 {
 }
 /** What the births need of the foundation, n cells a side: where stars may be born, how unevenly (two slow fields, spread 1, for each group's own mix), how the arms' pattern wanders, the height of the cold gas. */
 export interface BirthGround { n: number; may: Float32Array; uneven: (group: number) => Float32Array; wander: (group: number) => Float32Array; height: Float32Array }
-/** The births' ground from a foundation. Its slow fields are made when a group asks for them (two groups' at once), no more than those kept. */
-export function birthGround(s: Make6, f: Foundation6): BirthGround {
-  const lot = s.lot * 1000, pick = (a: Float32Array, c: number): Float32Array => Float32Array.from({ length: GROUND * GROUND }, (_, i) => a[i * 4 + c]), wave = several([0.8, 0.35], [0.6, 1.2]), slow = near(1);
+/** What of a foundation the births ask for: where stars may be born, and the height of the cold gas. */
+export function groundFor(f: Pick<Foundation6, 'more' | 'sheet'>): Pick<BirthGround, 'n' | 'may' | 'height'> {
+  const n = Math.round(Math.sqrt(f.more.length / 4)), may = new Float32Array(n * n), height = new Float32Array(n * n);
+  for (let c = 0; c < may.length; c++) { may[c] = f.more[c * 4 + 2]; height[c] = f.sheet[c * 4]; }
+  return { n, may, height };
+}
+/** The births' ground, from a foundation or what they ask of one. Its slow fields are made when a group asks for them (two groups' at once), no more than those kept. */
+export function birthGround(s: Make6, f: Pick<Foundation6, 'more' | 'sheet'> | Pick<BirthGround, 'n' | 'may' | 'height'>): BirthGround {
+  const lot = s.lot * 1000, g = 'may' in f ? f : groundFor(f), wave = several([0.8, 0.35], [0.6, 1.2]), slow = near(1);
   const kept = (make: (pair: number) => [Float32Array, Float32Array]) => { let have = -1, two: [Float32Array, Float32Array]; return (group: number): Float32Array => { if (have !== group >> 1) { have = group >> 1; two = make(have); } return two[group & 1]; }; };
-  return { n: GROUND, may: pick(f.more, 2), height: pick(f.sheet, 0), uneven: kept((p) => twoFields(GROUND, lot + 2003 + 10 * p, wave, wave)), wander: kept((p) => twoFields(GROUND, lot + 2005 + 10 * p, slow, slow)) };
+  return { ...g, uneven: kept((p) => twoFields(g.n, lot + 2003 + 10 * p, wave, wave)), wander: kept((p) => twoFields(g.n, lot + 2005 + 10 * p, slow, slow)) };
 }
 /** A picture of gas (solar masses a square parsec), n cells a side. */
 export interface GasMap { n: number; a: Float32Array }
@@ -40,12 +46,12 @@ export interface GasMap { n: number; a: Float32Array }
  * others by far.
  */
 export function expected(s: Make6, g: BirthGround, gas: GasMap, group: number): Float32Array {
-  const b = s.births, n = gas.n, k = n / g.n, out = new Float32Array(n * n), few = g.n / 4, w = new Float32Array(few * few), un = g.uneven(group);
-  const at = (i: number): number => Math.min(Math.floor((i + 0.5) / k), g.n - 1);
   // (what would be born, broadly: on cells of 160 pc)
+  const b = s.births, n = gas.n, k = n / g.n, out = new Float32Array(n * n), few = Math.min(256, g.n), w = new Float32Array(few * few), many_ = (n / few) ** 2, un = g.uneven(group);
+  const at = Int32Array.from({ length: n }, (_, i) => Math.min(Math.floor((i + 0.5) / k), g.n - 1)), on = at.map((v) => Math.floor((v * few) / g.n));
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const q = at(j) * g.n + at(i), v = gas.a[j * n + i]; if (!(v > 0) || !(g.may[q] > 0)) continue;
-    const p = v ** b.power * g.may[q]; out[j * n + i] = p; w[(at(j) >> 2) * few + (at(i) >> 2)] += p / (16 * k * k);
+    const q = at[j] * g.n + at[i], v = gas.a[j * n + i]; if (!(v > 0) || !(g.may[q] > 0)) continue;
+    const p = v ** b.power * g.may[q]; out[j * n + i] = p; w[on[j] * few + on[i]] += p / many_;
   }
   const broad = soften(w, few, (0.45 * few) / (2 * EXT)), mid: number[] = [];
   for (let j = 0; j < few; j++) for (let i = 0; i < few; i++) { const r = Math.hypot(i + 0.5 - few / 2, j + 0.5 - few / 2) * ((2 * EXT) / few); if (r > 5 && r < 12) mid.push(broad[j * few + i]); }
@@ -54,38 +60,51 @@ export function expected(s: Make6, g: BirthGround, gas: GasMap, group: number): 
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const c = j * n + i; if (!out[c]) continue;
     const x = ((i + 0.5) / n) * 2 * EXT - EXT, y = ((j + 0.5) / n) * 2 * EXT - EXT;
-    sum += out[c] *= between(hold, few, x, y) * Math.exp(b.uneven * un[at(j) * g.n + at(i)]);
+    sum += out[c] *= between(hold, few, x, y) * Math.exp(b.uneven * un[at[j] * g.n + at[i]]);
   }
   const many = (b.clusters * (AGES[group + 1] - AGES[group])) / AGES[AGES.length - 1] / (sum || 1);
   for (let c = 0; c < out.length; c++) out[c] *= many;
   return out;
 }
 
-/** The clusters of a galaxy, from the gas as it is (`now`) and the gas of each older group's age (`past`, at PAST_AGES). */
-export function birthsOf(s: Make6, g: BirthGround, now: GasMap, past: readonly GasMap[]): Clusters6 {
-  const b = s.births, lot = s.lot * 1000 + 2000, cap = Math.ceil(b.clusters * 1.06 + 6 * Math.sqrt(b.clusters) + 2000);
-  const x = new Float32Array(cap), y = new Float32Array(cap), z = new Float32Array(cap), mass = new Float32Array(cap), age = new Float32Array(cap), key = new Uint32Array(cap);
-  let n = 0;
-  // Each group in the gas of its own time, then carried since by the turning, and the arms' pattern moved on.
-  const groups = [now, ...past].map((gas, group) => {
-    const e = expected(s, g, gas, group), wander = g.wander(group), a0 = AGES[group], a1 = AGES[group + 1], cell = (2 * EXT) / gas.n, from = n;
-    for (let c = 0; c < e.length; c++) {
-      if (e[c] < 1e-7) continue;
-      const i = c % gas.n, j = (c - i) / gas.n, many = poisson(e[c], uni(i, j, group, lot));
+/** The clusters of one group: how many, places, heights, masses, ages, keys. */
+export type Group6 = Pick<Clusters6, 'n' | 'x' | 'y' | 'z' | 'mass' | 'age' | 'key'>;
+const room = (n: number): Group6 => ({ n: 0, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), mass: new Float32Array(n), age: new Float32Array(n), key: new Uint32Array(n) });
+const EACH = ['x', 'y', 'z', 'mass', 'age', 'key'] as const;
+/** The cells a side by which a group's lots go: those of the finished galaxy's gas. A gas of fewer cells (a draft's) shares each of its cells out among these, so that its clusters are, but for a few, the finished galaxy's own. */
+export const LOT_CELLS = (group: number): number => (group ? 1024 : 1536);
+
+/** The clusters of one group, born in the gas of its own time (`gas`), then carried since by the turning, and the arms' pattern moved on. */
+export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number): Group6 {
+  const b = s.births, lot = s.lot * 1000 + 2000, e = expected(s, g, gas, group), wander = g.wander(group), a0 = AGES[group], a1 = AGES[group + 1], split = Math.max(Math.round(LOT_CELLS(group) / gas.n), 1), side = gas.n * split, cell = (2 * EXT) / side;
+  const expect = (b.clusters * (a1 - a0)) / AGES[AGES.length - 1], cap = Math.ceil(expect * 1.06 + 8 * Math.sqrt(expect) + 2000), o = room(cap); let n = 0;
+  for (let c = 0; c < e.length; c++) {
+    if (e[c] < 1e-7) continue;
+    const i0 = (c % gas.n) * split, j0 = Math.floor(c / gas.n) * split, each = e[c] / (split * split);
+    for (let v = 0; v < split; v++) for (let w = 0; w < split; w++) {
+      const i = i0 + w, j = j0 + v, many = poisson(each, uni(i, j, group, lot));
       for (let q = 0; q < many && n < cap; q++, n++) {
         const k = hsh(i, j, group * 512 + q, lot + 1), u = (m: number): number => uni(k | 0, m, 0, lot + 2), G = (m: number): number => gauss(k | 0, m, 0, lot + 3);
         const x0 = (i + u(0)) * cell - EXT, y0 = (j + u(1)) * cell - EXT, a = Math.max(a0 + (a1 - a0) * u(2), 0.05), r = Math.hypot(x0, y0);
         const turn = V0 / Math.sqrt(r * r + RC * RC), own = Math.min(b.own * a, b.own / (1.414 * turn)), out = own * G(0), r2 = r + out;
         const th = Math.atan2(y0, x0) + ((SPIN * b.cross) / (0.2 * Math.max(r, 2)) + b.pattern * between(wander, g.n, x0, y0) + 0.001 * G(1)) * a + (own * G(2) + ((SPIN * out * V0) / Math.max(r, 1)) * Math.min(a, b.shear)) / Math.max(r, 1e-6);
-        x[n] = r2 * Math.cos(th); y[n] = r2 * Math.sin(th); age[n] = a; key[n] = k;
-        mass[n] = 1 / (1 - u(3) * (1 - 1 / 300));
-        z[n] = between(g.height, g.n, x[n], y[n]) * Math.exp(-a / 60) + (0.012 + 0.0003 * a) * G(3);
+        o.x[n] = r2 * Math.cos(th); o.y[n] = r2 * Math.sin(th); o.age[n] = a; o.key[n] = k;
+        o.mass[n] = 1 / (1 - u(3) * (1 - 1 / 300));
+        o.z[n] = between(g.height, g.n, o.x[n], o.y[n]) * Math.exp(-a / 60) + (0.012 + 0.0003 * a) * G(3);
       }
     }
-    return [from, n] as const;
-  });
-  return together(s, { n, young: 0, x, y, z, mass, age, key }, groups[3][0], groups[3][1], cap);
+  }
+  o.n = n; for (const k of EACH) (o as unknown as Record<string, Float32Array | Uint32Array>)[k] = o[k].slice(0, n);
+  return o;
 }
+/** All the groups' clusters as one list: the young in their complexes, and what the making asks of them all. */
+export function gathered(s: Make6, groups: readonly Group6[]): Clusters6 {
+  const at = groups.reduce<number[]>((a, g) => [...a, a[a.length - 1] + g.n], [0]), all = { ...room(at[at.length - 1]), young: 0 }, b = s.births; all.n = at[at.length - 1];
+  groups.forEach((g, i) => { for (const k of EACH) all[k].set(g[k], at[i]); });
+  return together(s, all, at[3], at[4], Math.ceil(b.clusters * 1.06 + 6 * Math.sqrt(b.clusters) + 2000));
+}
+/** The clusters of a galaxy, from the gas as it is (`now`) and the gas of each older group's age (`past`, at PAST_AGES). */
+export const birthsOf = (s: Make6, g: BirthGround, now: GasMap, past: readonly GasMap[]): Clusters6 => gathered(s, [now, ...past].map((gas, group) => groupBorn(s, g, gas, group)));
 
 /**
  * Young clusters come in complexes: most of those under 15 million years stand round a few heavy ones, within some

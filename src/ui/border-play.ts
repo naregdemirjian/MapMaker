@@ -20,7 +20,7 @@ import { store, type AppStore } from './store.ts';
 import { compare, diffMs, addMs, instant, toApproxYear, type Instant } from '../core-time/index.ts';
 import { DEFAULT_TRANSITIONS } from '../presentation/sequence.ts';
 import { borderMovesOf, playWay } from '../domain/border-settings.ts';
-import { playedTo, playedAt, type PlayStretch } from '../domain/border-moves.ts';
+import { playedTo, playedAt, neverStopped, type PlayStretch } from '../domain/border-moves.ts';
 import type { MapRenderer, ShotTransitionOptions } from '../render-engine/map-renderer.ts';
 import type { World } from '../world-model/world.ts';
 
@@ -58,6 +58,7 @@ export function playClock(spaceId: string, at: Instant, segs: readonly PlayStret
     },
     stretches: segs,
     before: segs.length > 1 ? () => { const { secondsSince, clockKey, stretches, before } = playClock(spaceId, last.t, segs.slice(0, -1), last.stood ?? 0, o); return { secondsSince, clockKey, stretches, before }; } : undefined,
+    unstopped: segs.some((g) => g.stood) ? () => { const { secondsSince, clockKey, stretches, before } = playClock(spaceId, at, neverStopped(segs), 0, o); return { secondsSince, clockKey, stretches, before }; } : undefined,
     clockKey: `play|${spaceId}|${segs.map((g) => `${g.t.day}.${g.t.ms}.${g.rate}${g.stood ? `.${g.stood}` : ''}`).join('|')}|${o.only ?? ''}`,
   };
 }
@@ -133,7 +134,8 @@ export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; s
   const its = s.renderer.lastMoves;
   let left = 0, all = 0;
   for (const m of its) if (run.only || !m.until) { left = Math.max(left, m.left); all += 1 + m.left; }
-  if (!all) run.idle++;
+  // (D9026: nor is it over while the borders, a little behind the dates in a fast flow, have not come to this one.)
+  if (!all) run.idle = s.renderer.lastBehind > st.on ? 0 : run.idle + 1;
   else if (its !== run.seen) run.idle = run.only || all !== run.left ? 0 : run.idle + 1;
   run.seen = its; run.left = all;
   if (run.spaceId !== s.spaceId || compare(s.time, st.t) !== 0) { run = null; return null; }
@@ -183,8 +185,9 @@ export function playGoes(to: Instant): void {
 function playsAt(r: Run, rate: number): void {
   const g = r.segs[r.segs.length - 1]!, st = r.stopped, t = st?.t ?? r.last, stood = st?.on ?? 0;
   if (!st && g.rate === rate) return;
-  if (compare(g.t, t) !== 0 || (st && r.segs.length === 1)) r.segs.push({ t, rate, stood });
-  else { g.rate = rate; g.stood = (g.stood ?? 0) + stood; }
+  // (A new list each time: what was planned for the stretches before keeps theirs, D9026.)
+  if (compare(g.t, t) !== 0 || (st && r.segs.length === 1)) r.segs = [...r.segs, { t, rate, stood }];
+  else r.segs = [...r.segs.slice(0, -1), { ...g, rate, stood: (g.stood ?? 0) + stood }];
   r.stopped = null; r.idle = 0; delete r.rests;
 }
 /** When the last border still on its way by the dates arrives, if that is after `last` (both in years): one that waits behind a longer move. Null: none. */

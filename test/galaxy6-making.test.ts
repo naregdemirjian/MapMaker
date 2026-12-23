@@ -18,14 +18,14 @@ const start = (name: string): GalaxyDesign => { const s = startById(name)!, v = 
 const near = (a: number, b: number, off: number, what: string): void => assert.ok(Math.abs(a - b) <= off * Math.max(Math.abs(b), 1e-9), `${what}: ${a} against ${b}`);
 
 test('the numbers of the five galaxies of the study are those of its kit', () => {
-  // (docs/research/galaxy-look/kit5/kinds8.py, as its accepted pictures were made)
+  // (docs/research/galaxy-look/kit5/kinds8.py, as its accepted pictures were made; but the richest group of clusters forty times as rich, D3013)
   const of = (s: Make6): number[] => [s.unit, s.births.clusters, s.births.uneven, s.births.most, s.births.from, s.gas.atSun, s.gas.swirl, s.gas.floor, s.arms.bits, s.arms.spurs, s.dust.kappa, s.glow.reach, s.glow.ref, s.glow.gain, s.flow.strain, s.light.mid, s.light.ballN, s.light.bulge * 0.12, s.sheet.warm, s.sheet.tall, s.lifted.share];
   const kit: Record<string, number[]> = {
-    'milky-way': [0.83334, 972230, 1.2, 100, 3.5, 8, 6, 0.75, 46, 16, 0.15, 0.0072, 19.654, 0.058962, 5, 1, 2, 0.12, 0.054, 2, 0.09],
-    m51: [0.63334, 761440, 1.2, 88.498, 2.5713, 8.7652, 6, 0.75, 46, 16, 0.15, 0.0094737, 16.052, 0.048155, 5, 1.2004, 1.7429, 0.095095, 0.071052, 2.6, 0.09],
-    fleecy: [0.46667, 152450, 0.573, 39.598, 2.124, 6.498, 13.6, 0.845, 264, 0, 0.15, 0.012857, 14.42, 0.043259, 5, 0.65975, 1.4, 0.060515, 0.081, 2.6, 0.09],
-    lens: [0.5, 18983, 1.2, 13.973, 2, 0.25, 0, 0.3, 0, 0, 0.15, 0.012, 49.547, 0.14864, 6, 0.17401, 3.5, 0.38902, 0.03, 2.6, 0.02],
-    ragged: [0.16667, 97552, 1.9, 31.676, -4, 10.542, 0, 0.75, 44, 0, 0.051192, 0.036, 9.4761, 0.028428, 0.3, 1.6, 1, 0.018154, 0.081, 2.6, 0.14],
+    'milky-way': [0.83334, 972230, 1.2, 4000, 3.5, 8, 6, 0.75, 46, 16, 0.15, 0.0072, 19.654, 0.058962, 5, 1, 2, 0.12, 0.054, 2, 0.09],
+    m51: [0.63334, 761440, 1.2, 3539.9, 2.5713, 8.7652, 6, 0.75, 46, 16, 0.15, 0.0094737, 16.052, 0.048155, 5, 1.2004, 1.7429, 0.095095, 0.071052, 2.6, 0.09],
+    fleecy: [0.46667, 152450, 0.573, 1583.9, 2.124, 6.498, 13.6, 0.845, 264, 0, 0.15, 0.012857, 14.42, 0.043259, 5, 0.65975, 1.4, 0.060515, 0.081, 2.6, 0.09],
+    lens: [0.5, 18983, 1.2, 558.9, 2, 0.25, 0, 0.3, 0, 0, 0.15, 0.012, 49.547, 0.14864, 6, 0.17401, 3.5, 0.38902, 0.03, 2.6, 0.02],
+    ragged: [0.16667, 97552, 1.9, 1267, -4, 10.542, 0, 0.75, 44, 0, 0.051192, 0.036, 9.4761, 0.028428, 0.3, 1.6, 1, 0.018154, 0.081, 2.6, 0.14],
   };
   for (const [name, k] of Object.entries(kit)) of(name === 'milky-way' ? milkyWayPlan().s : studioPlan(start(name)).s).forEach((v, i) => near(v, k[i], 0.004, `${name}, number ${i}`));
 });
@@ -55,11 +55,11 @@ test('a finer picture adds smaller flows and leaves the large ones what they are
   assert.ok(flowsOf(warmLaw(l, 0.2), 40 / 1536, 7, 0, 0, 0.12).L.every((x) => x >= 0.12));
 });
 
-test('the default Milky Way\'s foundation is whole, and as much as the study\'s', () => {
+test('the default Milky Way\'s foundation is whole, and as much as when its lot was chosen', () => {
   const { s, courses } = milkyWayPlan(), f = foundation6(s, courses), m = (a: Float32Array, c: number): number => { let t = 0; for (let i = c; i < a.length; i += 4) t += a[i]; return t / (GROUND * GROUND); };
   for (const a of [f.plan, f.sheet, f.more, f.lights, f.bends]) assert.ok(a.every(Number.isFinite));
-  // (gas in Suns a square parsec over the whole map, the arms' pull, where stars may be born: the kit's 2.303 and 0.1965)
-  near(m(f.plan, 0), 2.303, 0.04, 'gas'); near(m(f.more, 2), 0.1965, 0.03, 'where stars may be born');
+  // (gas in Suns a square parsec over the whole map, and where stars may be born. The kit's own draw had 2.303 and 0.1965, the same lot of ours 2.326 and 0.191; the lot chosen since, D3012, has a sixth less gas)
+  near(m(f.plan, 0), 1.939, 0.02, 'gas'); near(m(f.more, 2), 0.189, 0.02, 'where stars may be born');
   for (let i = 0; i < f.plan.length; i += 4) assert.ok(f.plan[i] >= 0 && f.sheet[i + 1] > 0 && f.sheet[i + 3] > 0);
 });
 

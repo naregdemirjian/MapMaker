@@ -49,6 +49,8 @@ export interface MoveClock {
   now?(a: Assignment): number;
   /** (D9008) Every change takes its full time, also past the setting off of what follows on from it (the switch "each arrives before the next sets off", off). */
   full?: FullClock;
+  /** (D9026) Where a change sets off on the clock (seconds from a fixed point of it) and how long it takes by itself, in a film where a length told by hand is kept past the setting off of what follows on; null: it goes by history's own dates. */
+  at?(a: Assignment): { from: number; len: number } | null;
 }
 /** (D9008) A film, or History's Play, in which every change takes its full time. */
 export interface FullClock {
@@ -271,7 +273,10 @@ function unease(kind: string | undefined, y: number): number {
 /** The instant at which a change has come so far, by its clock's own answer or by trying (null: never in this picture). */
 export function whenAt(clock: MoveClock, a: Assignment, raw: number): Instant | null {
   const own = clock.whenAt?.(a, raw);
-  if (own !== undefined) return own;
+  return own !== undefined ? own : whenFound(clock, a, raw);
+}
+/** The same, by trying. */
+export function whenFound(clock: MoveClock, a: Assignment, raw: number): Instant | null {
   if (!(raw > 0)) return a.t;
   let span = 1;
   while (span < 4e6 && clock.progressAt(a, add(a.t, span)) < raw) span *= 2;
@@ -621,7 +626,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
           for (let k = 0; k <= 12; k++) {
             const lv = k / 12;
             if (lv <= l.level0) { raws.push(0); continue; }
-            const theirs = clock.full?.at(l.a), mine = clock.full?.at(a);
+            const theirs = (clock.full ?? clock).at?.(l.a), mine = (clock.full ?? clock).at?.(a);
             if (theirs && mine) { raws.push(Math.max(0, (theirs.from + unease(l.spec.easing, lv) * l.k * theirs.len - mine.from) / mine.len)); continue; }
             const when = whenAt(clock, l.a, unease(l.spec.easing, lv) * l.k);
             raws.push(when ? Math.max(0, clock.progressAt(a, when)) : Infinity);
@@ -732,7 +737,7 @@ export function movesFront(env: MoveEnv, party: Move[], spec: CompiledTransition
           let tb = tables.get(l);
           if (!tb) {
             tb = [];
-            const theirs = clock.full?.at(l.a), mine = clock.full?.at(a);
+            const theirs = (clock.full ?? clock).at?.(l.a), mine = (clock.full ?? clock).at?.(a);
             for (let i = 0; i <= 24; i++) {
               const raw = (i / 24) * l.k;
               if (theirs && mine) { tb.push(Math.max(0, (theirs.from + raw * theirs.len - mine.from) / mine.len)); continue; }
