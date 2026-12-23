@@ -560,25 +560,76 @@ set: `python3 make7.py g21` (3 minutes; `N=1024` a draft), `python3 cam7.py g21 
 N=2048 tx=3.25 ty=5.75`, nearest `h=3 half=2.6`. Layout (a): `make7.py a2 layout="'a'"`. A thing is tried on one
 piece: `piece7.py g21 out.jpg "key=value ..." "..."`, close in `near7.py`.
 
-**What changed in the making**
+**The recipe as it stands** (settings' names in brackets; "suns" are solar masses, Myr a million years; all chance comes from the galaxy's
+one lot, `seed`). *Made once for a galaxy*, steps 1 to 5; *for each view*, 6 to 8.
 
-- *Dust by flow* (`flow7.py`). The gas is some hundred million parcels, first smooth, with only the arms' swell. The
-  arms' own flow carries them toward the lane, then random flows of every size from 1.6 kpc down, the largest first; where
-  flows meet, lines pile up. **A flow's life grows with the square of its size** (8 million years at 100 pc, two billion at
-  1.6 kpc, but turned by no more than a set strain), so the disc's turning draws the large ones out into long lanes and
-  leaves the small ones be. Threads stand only where the gas is clearly denser than its ring's mean; the rest is smoke, moved
-  by the large flows only. The arms' flow is applied once more after the small ones: long lanes with the net running
-  through. Askable at any place and fineness.
-- *Stars and pink born on its lines*: clusters where the dust is dense, half of the youngest in complexes round a few
-  heavy ones; stars of an age in the gas of that age, as in round 5.
-- *Pink as glowing gas in three dimensions* (`pink7`, marched with the dust): light times density squared, dark where the
-  gas is too thick to be lit through: rims, threads and ragged knots; a small bright heart, a faint skirt, warped edges.
-- *Starlight*: a grain of single stars, points whose number falls as one over their brightness, as many as photographs
-  have; young stars of 10 to 300 million years as star clouds; the camera's nearness decides how faint a star is still
-  parted from the glow, so a near view shows as many again.
-- *The middle*: the bar's old light laid anew as a soft spindle with no edge, a round warm glow, a small bright heart; the net
-  of dust runs on beside the bar, whose own path is swept clear.
-- *Light by rings* set by measuring the reference's rings beside ours.
+1. **The plan** (`composition7`; maps of 1,024 cells a side over 40 kpc). Arm courses from the design: (b) two like great arms at 11.2° from the
+   bar's tips, two lesser between, a spur; by lot 16 spurs (leaving an arm at 32 to 48°, bending over to 9 to 16°) and 14 short pieces. Each
+   course's strength wanders along its way. *Gas*: exponential, scale 8 kpc (2.5 times the stars' 3.3), 8 suns a square parsec at the Sun, thinning
+   out from 11.5 to 18.5 kpc; 0.85 between the arms, plus 5 times the arm's strength in them: a steep rise where the gas comes in, a
+   slow fall behind; uneven by a quarter; 40 long shades by lot within 7 kpc, every ring keeping its gas (`swirls`); the bar's path swept clear.
+2. **The dust, by flow** (`flow7.py`). A hundred million parcels are laid smooth by the plan, in an uneven layer (spread 65 pc) cut in 24 slices, and
+   carried by one size of flow after another, **the largest first**: 1,600 pc, each next 1.45 times smaller, down to 2.5 cells
+   (10 sizes to 56 pc for the whole; 12 to 27 pc at 8 pc a pixel; 15 to 9 pc at 2.7).
+   - A flow is the slope of a random field, so gas gathers in its valleys. Squeeze 0.42 x (size / 100 pc)^0.2, at most 0.65 (1: all of
+     it on a line); a swirl of 0.8 of that, left and right by turns; stronger by the arms, weaker to the rim, wandering.
+   - **A flow lives 8 Myr x (size / 100 pc)²**, and the disc's turning draws it out for that long: strain 5 at most, none within 1 kpc.
+   - Gas has pressure: at every size the parcels scatter by 3 % of it.
+   - Where the flows are looked up is bent by a slow field (60 pc over 1.7 kpc), **asked where the parcel is, not where it came from**.
+   - *The arms' own flow* to the lane's line (95 % of the way in front, 70 % behind, reaching some 300 pc) comes after the sizes over 250 pc,
+     and once more, unevenly, after those over 100 pc; the smallest then net the lanes.
+   - *The smoke*: a second hundred million, moved only by the flows over 120 pc (squeeze 0.58, half the swirl, long-lived), in 20 pc cells
+     blurred by 25 pc. It is 45 % of the gas where the gas is clearly denser than its ring's mean (0.7 to 2.1 times), **90 % elsewhere**,
+     70 % within 4 kpc (there moved by the flows over 1 kpc only): threads stand only where the gas is dense.
+   - Dimming: 0.2 for a sun a square parsec at 8 kpc, 8 % less a kpc outward; red 0.60, blue 1.38 of green's.
+3. **Clusters** (`clusters7`, `birth7`): 1.4 million over 300 Myr, in ten groups by age; **each group is born in the gas of its own time**: the
+   same flows, but those that live shorter than that age drawn afresh. Chance of birth: gas^1.15 in the arms, uneven, holding itself in where much is
+   born; number as 1 / mass² from 1 to 300 suns' worth; 65 % of those under 15 Myr in ragged complexes of some 70 pc. Then carried by the turning.
+4. **Pink** (`pink7`), in three dimensions: a cluster under 8 Myr lights the gas within 9 pc x mass^0.42 x (0.5 + age / 8); glow = light x d² x
+   e^-d, d the gas's density over 60 suns a square parsec a kpc of depth: rims and threads, dark where too thick; hollow with age, ragged by lot.
+5. **Smooth light and own points**: old stars an exponential disc with a weak wave on the arms (`old_arm` 0.45), the middle a soft spindle, a round
+   glow and a heart (`middle7`); stars of 0.3 to 1 billion years a mottled haze, scale 5.6 kpc; 18.5 million faint points (light by age as
+   age^-0.88 after 6 Myr), of the older of them 70 % run together into star clouds of 24 to 88 pc (`stream7`), held back where they pile up (`hold`).
+6. **The star grain** (`grain7`): 97,500 points in the whole view, their number as 1 / light from 1.2 to 60; 87 % where young clusters lie, 13 % over
+   the old haze; gathered by lot and toward the arms (both 0.7). Nearer, they reach down to fainter stars by nearness^2.7, so as many stand out again.
+7. **The exposure** (`cam7.py`): every pixel's ray marched through the layer (steps of some 11 pc of height, never over 90 pc), gathering old light, pink and young haze apart,
+   dimmed colour by colour; every point through the dust before it. **Faint stars stay sharp** (none blurred over neighbours). **The light itself is
+   grain**: times exp(0.045 x √(1.6 / light) x noise of half a pixel), 16 % at most.
+8. **The camera**: old 0.45, young 2.4, pink 1.6; blur 0.5 pixel; glare 7 % over 3 pixels and 3 % over 14; exposure 3.2, an asinh curve (knee 0.6,
+   white 9), the brightest toward white; a faint sky with some 300 far galaxies and 150 stars by lot (`sky7.py`).
+
+*A nearer view* makes 2 and 4 again for the part in sight, in finer cells: the same flows, smaller ones added after them.
+*Times* (Python on 4 cores): plan 21 s, dust 60 to 80, clusters 70, stars and pink 20: a galaxy in 168 to 218 s; whole view 50 to 90 s; close 6½ minutes
+and nearest 8½, two at once, of which the dust 4½ and 7. *Memory*: the kept galaxy 2.2 GB (dust and pink 0.4 GB each, 2,048 x 2,048 x 24; the rest points), a view
+some 3 to 6 GB.
+
+**What bought most**, by the judges: (1) stars sharp and the light as grain (46, 48): from 5 to 9 of 10 against the reference, at no cost; (2) dust
+by flow, its combing cured at the cause (33) and large flows living longer (39): from named by all to named by 1 of 10; (3) as many star
+points as photographs have (10, 11): the first of ours that beat today's app 5 of 5; (4) pink from the gas itself, in many small knots (10, 29). **Bought
+nothing or did harm**: brighter gathered points alone, dust feathers between the arms, a brighter or slimmer bar (43 to 45).
+
+**The middle, what was tried**: darker bays and a brighter heart (12: a slab), a spindle, a glow and a heart mixed apart (12, 22), longer or dimmer bars (26:
+beams, an egg), the gas and the starlight beside it given back (27, 28), smoky shades (41), a slim bar with a nucleus (45: "a soft beam"). *My
+best guess at the cause*: all of the bar's light lies above what the camera can part (253/241/238 at the very middle), so neither its shape nor its
+grain can show there. Next: less exposure for the brightest part only (a longer shoulder), streaks of light along the bar, then the heart.
+
+**Numbers fitted to the reference picture**, and what could stand in their place. None is a pixel of it; each was set beside it, by measure or by eye.
+
+| Number | Fitted to | A rule of our own |
+|---|---|---|
+| twelve ring brightnesses (`lit_r`, `lit_m`) | its light by rings | **no factors, and no cut at the rim.** Measured: with them the old light is, from 3 to 17 kpc, one exponential disc of 4.35 kpc (1.3 times the design's) within -12 to +35 %, the haze one of 5.7 kpc within -17 to +21 %, which is its own rule: they mostly undo our own cut-offs. Not yet tried in a picture |
+| the middle: `mid_bar`, `mid_a`, `mid_b`, `mid_glow`, `mid_glow_r`, `mid_bay`, `heart`, `heart_r`, `heart_wide` | mixed by eye beside it | the design's bar (length, width) as an exponential spindle, its bulge by share and size |
+| pink's hue (`HIIA`, `HIIB` in `cam7.py`) | its pink tones, dim to bright | the lines glowing gas gives off (hydrogen's red and blue-green in their fixed ratio, nitrogen, oxygen), through the dust |
+| pink's strength (`pk_gain`) | its share of pink, 1.08 % | the light hydrogen gives for the stars being born, from the design's star birth |
+| shares of old and young light: `star_lum`, `gen_lum`, `old_gain`, `mid_disc`, `outer`; the camera's 0.45, 2.4, 1.6 | its colours by rings | star birth over time as the design says, each age with its own light and colour |
+| star colours (`young_col`, `gen_col`, `OLDCOL`, `BULGE`) | by eye, beside it and photographs | colours of stars by age and temperature |
+| exposure and curve (`ex`, `knee`, `white`, `hl`, `wb`, `hold_light`, `toe`) | its tones, its share of burnt white (0.10 %, ours 0.05) | the camera sets itself: the arms' middle light at a fixed grey, at most 0.1 % burnt. Needed for other galaxies in any case |
+| layout (a)'s bright and faint arms (`CAST_A`) | its two bold arms | the design's own weights |
+
+*Fitted to several photographs together* (M51, M83, M101, NGC 1300: ways of nature, no likeness of one): how many points stand out and how steeply they
+thin out, how gathered they are, the grain's strength, how dark the lines are (22 % of the light; the reference 18, M51 23), how long a line
+stays like itself. *To one photograph alone*: I looked through the code and this log and found none. The dust's three colours are near the usual law
+of dust at the telescope's three filters (from memory; to be looked up).
 
 **Trials, in order**
 
