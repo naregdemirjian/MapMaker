@@ -56,6 +56,17 @@ const BASE: LookValues = {
   'chart.ticks': true, 'chart.numbers': true, 'chart.zebra': true, 'chart.title': true, 'chart.scale': true, 'chart.double': true,
   'chart.rose': 'rose', 'chart.rosePos': 'tl', 'chart.roseSize': 1, 'chart.rhumbs': 0.5, 'chart.rhumbCount': '16',
 
+  // (D6015) The Command table's own settings: used only by a look that chooses those drawings (but for the general
+  // switches, which are off in every look before it: the line of data under a name, boxed tags, capitals on routes,
+  // places and regions).
+  'screen.colour': '#3fe0c5', 'screen.lit': 0.5, 'screen.lines': 0.3, 'screen.lineGap': 3, 'screen.glow': 0.5,
+  'bearings.strong': '10', 'bearings.tick': '5', 'bearings.long': '10', 'bearings.figures': '30', 'bearings.side': 'out', 'bearings.size': 1, 'bearings.tickLength': 1, 'bearings.upper': false,
+  'blips.held': 'diamond', 'blips.free': 'square', 'blips.lift': 0.3, 'blips.brackets': 'ranked',
+  'names.data': 'none', 'names.dataClass': true, 'names.dataMag': true, 'names.dataHeight': true, 'names.dataSize': 0.68, 'names.dataOpacity': 0.78,
+  'hatch.angle': '45', 'hatch.line': 0.9, 'hatch.otherGap': 6, 'territory.nameTag': false, 'territory.tagPanel': 0.85,
+  'lanes.upper': false, 'places.upper': false, 'regions.nameUpper': false,
+  'display.corner': 26, 'display.border': 0, 'display.header': true, 'display.facts': true, 'display.scale': true, 'display.ticks': 0.9,
+
   'background.colour': '#0e1830', 'background.edge': '#03050b',
   'background.nebula': 0.45, 'background.nebulaColour': '#27408f', 'background.nebulaColour2': '#6a2c7a', 'background.nebulaSize': 45, 'background.nebulaSeed': 7,
   'background.dust': 0.5, 'background.dustColour': '#c8d4ff', 'background.corners': 0.5, 'background.cornerColour': '#000000', 'background.grain': 0, 'background.scan': 0,
@@ -227,6 +238,35 @@ export const THEMES: Theme[] = [
   }, 'ink', { capital: { 'star.symbol': 'dot', 'name.scale': 0.9 }, major: { 'star.symbol': 'dot', 'name.scale': 1.05 } }, 'template', {
     trade: { 'lanes.colour': '#4a3520', 'lanes.dash': 'solid' }, jump: { 'lanes.colour': '#4a3520' }, patrol: { 'lanes.colour': '#8a2c1c' },
     frontier: { 'lanes.colour': '#4a3520' }, journey: { 'lanes.colour': '#8a2c1c' },
+  }),
+
+  // (D6015) The Command table: a tactical display (render-engine/star-command.ts). One lit colour for the screen and
+  // its marks; each power's colour only in its hatching, its border, its blips and its tag; amber for the routes.
+  theme('command-table', 'Command table', 'A tactical display: a dark lit screen, distance rings with bearings, hatched zones with bright borders, stars as blips, tags in even-width capitals with each star’s own data. For briefings and war rooms', {
+    ...FLAT,
+    'space.kind': 'screen', 'stars.kind': 'blips', 'territory.kind': 'hatch', 'routes.kind': 'display', 'frame.kind': 'display', 'regions.style': 'display',
+    'background.colour': '#07232a', 'background.edge': '#020b0e', 'background.corners': 0.4, 'background.cornerColour': '#000000',
+    'screen.colour': '#3fe0c5', 'screen.lit': 0.5, 'screen.lines': 0.3, 'screen.lineGap': 3, 'screen.glow': 0.5,
+    'grid.kind': 'bearings', 'grid.colour': '#4fd8c4', 'grid.opacity': 0.3, 'grid.width': 0.75, 'grid.textColour': '#86e8da', 'grid.font': 'mono', 'grid.spokes': true, 'grid.compass': false, 'bearings.upper': true,
+    'stars.colour': '#8fe9dc', 'stars.markColour': '#c8fff5', 'stars.size': 1, 'stars.faint': 0.7, 'signs.line': 1.1,
+    'names.font': 'mono', 'names.upper': true, 'names.spacing': 0.06, 'names.weight': '400', 'names.size': 0.76, 'names.colour': '#cdf6ef', 'names.halo': '#03151a', 'names.haloWidth': 0.7,
+    'names.data': 'ranked',
+    'territory.fill': 0.07, 'territory.glow': 0, 'territory.pattern': 'hatch', 'territory.patternStrength': 0.34, 'territory.patternSize': 7,
+    'territory.band': 0.3, 'territory.bandWidth': 5, 'territory.bandSoft': 0.6,
+    'territory.lineWidth': 1.3, 'territory.lineTone': 0.35, 'territory.core': 0.6,
+    'territory.nameFont': 'mono', 'territory.nameWeight': '600', 'territory.nameSpacing': 0.12, 'territory.nameTone': 0.5, 'territory.nameOpacity': 1, 'territory.nameHalo': 0, 'territory.nameTag': true,
+    'territory.hatch': 0.8, 'territory.neutral': '#6f9a98', 'territory.sphere': 0.7,
+    'lanes.colour': '#ffd166', 'lanes.width': 1.1, 'lanes.dash': 'dashed', 'lanes.labelSize': 0.8, 'lanes.upper': true,
+    'range.colour': '#ff7a66', 'range.fill': 0.03, 'places.upper': true, 'places.labelSize': 0.85, 'places.battle': '#ff6b5a',
+    'text.italic': false, 'text.upper': true,
+    'regions.fill': 0.08, 'regions.clouds': 0, 'regions.ragged': false, 'regions.edge': 'dashed', 'regions.nameSize': 0.8, 'regions.nameSpacing': 0.18, 'regions.nameItalic': false, 'regions.nameUpper': true,
+    'regions.nebula': '#8ea2ff', 'regions.hazard': '#ffb347', 'regions.rift': '#5f8f9a', 'regions.zone': '#5fd1b0',
+    'legend.key': true, 'legend.keyPos': 'br', 'legend.scale': true, 'legend.scalePos': 'bl', 'legend.titlePos': 'tl', 'legend.size': 0.8, 'legend.titleSize': 0.62, 'legend.titleFont': 'mono',
+    'legend.panel': '#031317', 'legend.panelOpacity': 0.8, 'legend.panelLine': 0.5, 'legend.margin': 12,
+    'frame.colour': '#4fd8c4', 'frame.margin': 14, 'frame.line': 1,
+    'depth.stalkColour': '#4fd8c4', 'depth.stalkOpacity': 0.55, 'depth.stalkWidth': 1, 'depth.floor': 0.3, 'motion.frontColour': 'one', 'motion.frontOne': '#ffffff',
+  }, 'signal', { capital: { 'star.symbol': 'dot', 'name.scale': 1.1 }, major: { 'star.symbol': 'dot', 'name.scale': 1 } }, 'template', {
+    trade: { 'lanes.label': 'distance' },
   }),
 
   theme('deep-field', 'Deep Field', 'Dark space, real star colours, glowing borders. The most cinematic', {}, 'dusk'),

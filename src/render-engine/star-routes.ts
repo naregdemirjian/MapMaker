@@ -19,6 +19,8 @@ import { rgba, rgbOf, mix, luminance } from '../star-look/colour.ts';
 import { gregorian, type Instant } from '../core-time/index.ts';
 import { frameOf, frameRoom, starsOf, territoryOf } from './star-templates.ts';
 import { drawInkRegion, inkRegionSample } from './star-antique.ts';
+import { drawDisplayRegion, displayRegionSample } from './star-command.ts';
+import { screenGlow } from '../star-look/display-marks.ts';
 
 type P = [number, number];
 
@@ -254,14 +256,18 @@ export interface RouteDrawing {
 export function drawRoutes(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawing): DrawnRoute[] {
   // (D6004) A look chooses how routes are drawn (`routes.kind`): another drawing is one more case here.
   switch (d.look.kind('routes')) {
+    // (D6015) Display lines: the classic lines, each with the soft narrow glow of a lit screen under it.
+    case 'display': return drawRouteLines(ctx, view, d, screenGlow((k) => d.look.get(k)));
     case 'lines': default: return drawRouteLines(ctx, view, d);
   }
 }
 
 /** The routes of the classic looks (`routes.kind`: lines), as drawRoutes describes them. */
-function drawRouteLines(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawing): DrawnRoute[] {
+function drawRouteLines(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawing, bloom = 0): DrawnRoute[] {
   const out: DrawnRoute[] = [];
   const u = view.unit;
+  // (D6015) Off in every look before the Command table: what is written on routes in capitals.
+  const upper = d.look.on('lanes.upper');
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -328,6 +334,11 @@ function drawRouteLines(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawi
         ctx.strokeStyle = rgba(colour, 0.14 * rl.glow); ctx.lineWidth = width * 6; for (const s of sets) strokePts(ctx, s);
         ctx.strokeStyle = rgba(colour, 0.22 * rl.glow); ctx.lineWidth = width * 3; for (const s of sets) strokePts(ctx, s);
       }
+      if (bloom > 0 && !jumpy) {
+        ctx.setLineDash([]);
+        ctx.strokeStyle = rgba(colour, 0.1 * bloom); ctx.lineWidth = width + 8 * u; for (const s of sets) strokePts(ctx, s);
+        ctx.strokeStyle = rgba(colour, 0.17 * bloom); ctx.lineWidth = width + 3.5 * u; for (const s of sets) strokePts(ctx, s);
+      }
       ctx.strokeStyle = colour;
       ctx.lineWidth = jumpy ? width * 0.8 : width;
       ctx.setLineDash(dashes(jumpy && rl.dash === 'solid' ? 'dotted' : rl.dash, width));
@@ -387,7 +398,7 @@ function drawRouteLines(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawi
         ctx.fillStyle = colour; ctx.fillText(text, x, y);
       };
       if (rl.label === 'name') {
-        const text = route.name.trim() || (route.travel?.who.trim() ?? '');
+        const named = route.name.trim() || (route.travel?.who.trim() ?? ''), text = upper ? named.toUpperCase() : named;
         const leg = legs.reduce((a, b) => (b.screen > a.screen ? b : a));
         if (text && leg.screen > ctx.measureText(text).width * 0.6) {
           const mid = Math.floor(leg.pts.length / 2), a = leg.pts[Math.max(0, mid - 1)], b = leg.pts[Math.min(leg.pts.length - 1, mid + 1)];
@@ -409,6 +420,7 @@ function drawRouteLines(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawi
           else if (years !== null) { const total = legs.reduce((a, l) => a + l.distance, 0); text = yearsText(total > 0 ? (years * leg.distance) / total : years); }
         }
         if (!text) continue;
+        if (upper) text = text.toUpperCase();
         // Beside the stretch's highest point, clear of the line whichever way it runs.
         const tw = ctx.measureText(text).width;
         const off = size * 0.8 + (Math.abs(leg.nx) * tw) / 2;
@@ -431,7 +443,7 @@ function drawRouteLines(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawi
       ctx.shadowBlur = 8 * u;
       marker(ctx, rl.traveller, pos.x, pos.y, r, pos.angle);
       ctx.restore();
-      const who = route.travel?.who.trim() ?? '';
+      const who = upper ? (route.travel?.who.trim() ?? '').toUpperCase() : route.travel?.who.trim() ?? '';
       if (rl.travellerName && who) {
         const size = 14 * u * Math.max(0.8, rl.labelSize);
         ctx.font = `600 ${size.toFixed(1)}px ${fontCss(d.look.get('lanes.font'))}`;
@@ -545,6 +557,9 @@ export function drawRanges(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
     const pl = d.look.place(p.id, p.kind), r = p.radius * pxPerLy * (view.deep ? deepPoint(view, at.x, at.y, at.height)![2] : 1);
     ctx.save();
     if (d.look.num('range.fill') > 0) { ctx.fillStyle = rgba(pl.colour, d.look.num('range.fill')); ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, Math.PI * 2); ctx.fill(); }
+    // (D6015) On a lit screen the ring carries the screen's soft glow.
+    const bloom = screenGlow((k) => d.look.get(k));
+    if (bloom > 0) { ctx.strokeStyle = rgba(pl.colour, 0.13 * bloom); ctx.lineWidth = (1.4 * pl.scale + 5) * u; ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, Math.PI * 2); ctx.stroke(); }
     ctx.strokeStyle = pl.colour;
     ctx.lineWidth = 1.4 * u * pl.scale;
     ctx.setLineDash(dashes(d.look.str('range.dash'), 1.4 * u));
@@ -560,7 +575,7 @@ export function drawRanges(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
       }
     }
     // Its reach, written on the ring.
-    const label = `${p.name.trim() ? `${p.name.trim()} · ` : ''}${Number(p.radius.toFixed(1))} ly`;
+    const reach = `${p.name.trim() ? `${p.name.trim()} · ` : ''}${Number(p.radius.toFixed(1))} ly`, label = d.look.on('places.upper') ? reach.toUpperCase() : reach;
     const size = 12 * u * d.look.num('places.labelSize');
     ctx.font = `600 ${size.toFixed(1)}px ${fontCss(d.look.get('places.font'))}`;
     ctx.textAlign = 'center';
@@ -606,7 +621,8 @@ export function drawPlaces(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
     const named = pl.name === 'always' || (pl.name !== 'never' && look.on('places.labels'));
     if (named && p.name.trim()) {
       const year = p.kind === 'battle' && look.on('places.dates') && p.opens ? ` (${gregorian.format(p.opens, 'year')})` : '';
-      names.push({ text: `${p.name.trim()}${year}`, x, y, r, colour: p.kind === 'battle' ? pl.colour : look.str('places.labelColour') });
+      const written = `${p.name.trim()}${year}`;
+      names.push({ text: look.on('places.upper') ? written.toUpperCase() : written, x, y, r, colour: p.kind === 'battle' ? pl.colour : look.str('places.labelColour') });
     }
   }
   if (names.length) {
@@ -739,7 +755,8 @@ export class RegionPainter {
       const namesOnly = d.part === 'dustNames';
       if (namesOnly && !dust) continue;
       // (D6011) `regions.style`: engraved (soft in every classic look): a region in ink, stippled or hatched (star-antique.ts).
-      const inked = !dust && look.str('regions.style') === 'engraved';
+      // (D6015) `regions.style`: display: a region as a display outlines it (star-command.ts).
+      const style = look.str('regions.style'), inked = !dust && (style === 'engraved' || style === 'display');
       const body = dust || inked ? null : this.body(view, region, ring, rl.colour, rl.fill, rl.clouds, edge, key, cloudy);
       if (body) {
         ctx.save();
@@ -751,7 +768,7 @@ export class RegionPainter {
       const path = new Path2D();
       ring.forEach((p, i) => (i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1])));
       path.closePath();
-      if (inked && !namesOnly) drawInkRegion(ctx, view, { kind: region.kind, ring, path, colour: rl.colour, fill: rl.fill, edge, seed: seedOf(region.id) }, look);
+      if (inked && !namesOnly) (style === 'display' ? drawDisplayRegion : drawInkRegion)(ctx, view, { kind: region.kind, ring, path, colour: rl.colour, fill: rl.fill, edge, seed: seedOf(region.id) }, look);
       if (region.kind === 'hazard' && !namesOnly && !inked) {
         // Warning stripes across a hazard.
         ctx.save();
@@ -780,7 +797,7 @@ export class RegionPainter {
       if (rl.name !== 'never' && region.name.trim() && !(dust && d.part === 'shapes')) {
         const [cx, cy] = outlineCentre(ring);
         const size = 18 * u * look.num('regions.nameSize');
-        const text = region.name.trim();
+        const text = look.on('regions.nameUpper') ? region.name.trim().toUpperCase() : region.name.trim();
         const dark = luminance(String(look.str('background.colour'))) < 0.5;
         // (D6005: over real dust a name is written nearly white, so that it reads on a glowing cloud.)
         const colour = region.kind === 'rift' ? look.str('names.colour') : mix(rl.colour, dark ? '#ffffff' : '#000000', dust ? 0.82 : 0.35);
@@ -812,6 +829,8 @@ export interface Furniture {
   coreward?: [number, number] | null;
   /** (D6009) The map's radius in light-years (the Atlas frame's index squares follow it), and which standings its shown stars have (for the key of the signs). */
   radiusLy?: number; ranks?: { capital: boolean; major: boolean; other: boolean };
+  /** (D6015) How many stars the map shows at the moment, and whether the map has dates (an event with a date of its own): for a frame that writes the map's own facts. Absent: not known, and not written. */
+  starCount?: number; dated?: boolean;
 }
 
 export interface Piece { w: number; h: number; draw(x: number, y: number): void }
@@ -841,6 +860,8 @@ export interface FurnitureStyle {
   compass?(e: FurnitureEnv, angle: number, word: string): { piece: Piece; corner: string; first: boolean } | undefined;
   /** The font of the key's headings (the classic one is the panels' typeface in bold capitals). */
   heading?(e: FurnitureEnv): string;
+  /** (D6015) The key is written in capitals throughout: its headings and its rows. */
+  upper?: boolean;
 }
 
 /** Where the map's compass points on the picture (radians): towards the galactic centre, turned with the camera and leaning as the map is laid back. */
@@ -941,7 +962,7 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
     // (D6009) Where stars are drawn as map signs the key lists the signs.
     const keyRows = starsOf(look)?.keyRows;
     if (keyRows && look.on('legend.signs') && f.ranks) {
-      const signs = keyRows(look, f.ranks, u * scale);
+      const signs = keyRows(look, f.ranks, u * scale, f.powers.length > 0);
       if (signs.length) { rows.push('Stars'); for (const r of signs) rows.push({ label: r.label, sample: (x, y, w, h) => r.sample(ctx, x, y, w, h) }); }
     }
     if (look.on('legend.routes')) {
@@ -985,10 +1006,12 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
       }
       for (const [k, name] of regionKinds) {
         const colour = look.str(`regions.${k}`);
-        rows.push({ label: name, sample: (x, y, w, h) => { if (look.str('regions.style') === 'engraved') { inkRegionSample(ctx, k, x, y, w, h, colour, u); return; } ctx.fillStyle = rgba(colour, k === 'rift' ? 0.75 : 0.5); ctx.fillRect(x, y + h * 0.15, w, h * 0.7); if (k === 'hazard') { ctx.strokeStyle = colour; ctx.lineWidth = 1.2 * u; ctx.setLineDash([4 * u, 3 * u]); ctx.strokeRect(x, y + h * 0.15, w, h * 0.7); ctx.setLineDash([]); } } });
+        rows.push({ label: name, sample: (x, y, w, h) => { if (look.str('regions.style') === 'engraved') { inkRegionSample(ctx, k, x, y, w, h, colour, u); return; } if (look.str('regions.style') === 'display') { displayRegionSample(ctx, k, x, y, w, h, colour, u); return; } ctx.fillStyle = rgba(colour, k === 'rift' ? 0.75 : 0.5); ctx.fillRect(x, y + h * 0.15, w, h * 0.7); if (k === 'hazard') { ctx.strokeStyle = colour; ctx.lineWidth = 1.2 * u; ctx.setLineDash([4 * u, 3 * u]); ctx.strokeRect(x, y + h * 0.15, w, h * 0.7); ctx.setLineDash([]); } } });
       }
     }
     if (rows.length) {
+      // (D6015) A frame may write the whole key in capitals.
+      if (alt?.upper) rows.forEach((r, i) => { rows[i] = typeof r === 'string' ? r.toUpperCase() : { ...r, label: r.label.toUpperCase() }; });
       ctx.font = `600 ${size.toFixed(1)}px ${font}`;
       const textW = Math.max(...rows.map((r) => ctx.measureText(typeof r === 'string' ? r.toUpperCase() : r.label).width));
       const w = pad * 2 + sampleW + 10 * u + textW, h = pad * 2 + rows.length * rowH;

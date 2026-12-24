@@ -15,7 +15,7 @@
 //     are listed in the key, `keyRows`; `radius` where names must stand clear of a sign of its own size.
 //   - a way to draw territory: an entry in TERRITORIES (and the option of `territory.kind`): what it lays into
 //     the picture of strengths inside a border, the ink of its line, and its sample in the key.
-// The drawings themselves live in a file of their template (star-atlas.ts, star-antique.ts).
+// The drawings themselves live in a file of their template (star-atlas.ts, star-antique.ts, star-command.ts).
 import type { View } from './camera.ts';
 import { applyFloor } from './camera.ts';
 import type { Written } from './star-depth.ts';
@@ -30,6 +30,8 @@ import { place, type StarMarks, type StarPart } from './stars.ts';
 import type { Furniture, FurnitureEnv, FurnitureStyle } from './star-routes.ts';
 import { drawPaperTooth, drawAtlasIndexGrid, drawAtlasFrame, drawStarSigns, flatBand, flatSwatch, signRows, MAP_SIGNS, type SignSet } from './star-atlas.ts';
 import { drawParchment, chartUnder, drawChartFrame, chartMap, CHART_FURNITURE, ENGRAVED_SIGNS, engravedRows, washBand, washInk, washSecondLine, washSwatch } from './star-antique.ts';
+import { drawScreen, drawDisplayFrame, DISPLAY_FURNITURE, drawBlips, blipReach, blipRows, hatchFill, hatchInside, hatchStripes, hatchSwatch } from './star-command.ts';
+import { screenGlow } from '../star-look/display-marks.ts';
 
 // ---------------------------------------------------------------- grounds (`space.kind`)
 
@@ -49,6 +51,8 @@ const GROUNDS: Record<string, (a: GroundArgs) => void> = {
   paper: (a) => { a.classic(); if (a.parts.nebula) drawPaperTooth(a.ctx, a.view, a.look, a.frame); },
   // (D6011) Parchment: patches, a darker edge, stains and folds (star-antique.ts).
   parchment: drawParchment,
+  // (D6015) A display screen: lit towards the middle, with fine level lines (star-command.ts).
+  screen: drawScreen,
 };
 
 /** The ground of a look, for the parts asked. A ground this table does not know is the classic background. */
@@ -116,6 +120,8 @@ const frames = (): Record<string, FrameDrawing> => (FRAMES ??= {
     draw: (ctx, view, f) => drawChartFrame(ctx, view, f.look, chartMap(f), (clip) => coverGround(ctx, view, f.look, clip)),
     furniture: CHART_FURNITURE,
   },
+  // (D6015) The display's frame: corner marks round the sheet, a header with the map's own facts, panels with lit corners.
+  display: { draw: (ctx, view, f) => drawDisplayFrame(ctx, view, f.look), furniture: DISPLAY_FURNITURE },
 });
 
 /** The frame a look has chosen; null where it has none. */
@@ -182,8 +188,8 @@ export interface StarDrawing {
   draw(a: StarsArgs): void;
   /** The half-size of a star's sign (design pixels): a name stands clear of it. */
   radius?(look: Look, sl: StarLook, s: Pick<Star, 'absMag' | 'rank'>, zoom: number): number;
-  /** The rows of the key that list its signs, for the standings the map shows. */
-  keyRows?(look: Look, ranks: { capital: boolean; major: boolean; other: boolean }, u: number): KeyRow[];
+  /** The rows of the key that list its signs, for the standings the map shows; `held`: whether any power holds ground at the moment. */
+  keyRows?(look: Look, ranks: { capital: boolean; major: boolean; other: boolean }, u: number, held?: boolean): KeyRow[];
 }
 
 /** Stars as signs in ink, by a set of signs: the classic stalks, then the signs; no glow. */
@@ -205,6 +211,18 @@ const starDrawings = (): Record<string, StarDrawing> => (STARS ??= {
   signs: inSigns(MAP_SIGNS, signRows),
   // (D6011) Engraved signs: ink stars with four, six and eight points by standing (star-antique.ts).
   engraved: inSigns(ENGRAVED_SIGNS, engravedRows),
+  // (D6015) Blips: a held star a solid sign in its holder's colour, an unclaimed one hollow; capitals and major stars in corner brackets (star-command.ts).
+  blips: {
+    draw: (a) => {
+      if (a.part === 'all' || a.part === 'stalks') a.classic('stalks');
+      if (a.part === 'stalks') return;
+      const placed = place(a.view, a.stars, a.scene, a.look);
+      if (a.part === 'all' || a.part === 'glow') drawBlips(a.ctx, a.view, placed, a.scene, a.cfg, a.look, a.marks, 'glow');
+      if (a.part === 'all' || a.part === 'body') drawBlips(a.ctx, a.view, placed, a.scene, a.cfg, a.look, a.marks, 'body');
+    },
+    radius: blipReach,
+    keyRows: blipRows,
+  },
 });
 
 /** The stars' drawing a look has chosen; null for the classic one. */
@@ -233,6 +251,17 @@ export interface TerritoryDrawing {
   /** A second line inside the border, drawn into a buffer of its own. */
   second?(buf: CanvasRenderingContext2D, path: Path2D, pl: PowerLook, u: number, look: Look): void;
   hasSecond?(look: Look): boolean;
+  /**
+   * (D6015) A power's own pattern drawn in this drawing's hand, laid into the picture of strengths; false to leave
+   * the classic pattern.
+   */
+  pattern?(mask: CanvasRenderingContext2D, path: Path2D, pl: PowerLook, u: number, look: Look, origin: { tx: number; ty: number }): boolean;
+  /** (D6015) The lines over occupied (`wide` false) or disputed ground, in the other power's colour, in place of the classic stripes. */
+  stripes?(ctx: CanvasRenderingContext2D, colour: string, u: number, wide: boolean, origin: { tx: number; ty: number }, look: Look): CanvasPattern | null;
+  /** (D6015) A hair of bright light along the very edge of each border, and a soft light just inside it (as `territory.kind`: light has them): its strength. */
+  core?(look: Look): number;
+  /** (D6015) How strongly every border carries a soft, narrow glow on both its sides. */
+  bloom?(look: Look): number;
   /** A power's sample in the key. */
   swatch(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, colour: string, look: Look, u: number): void;
 }
@@ -245,6 +274,14 @@ const TERRITORIES: Record<string, TerritoryDrawing> = {
   wash: {
     inside: washBand, hasInside: (pl, look) => pl.band > 0 || look.num('wash.uneven') > 0,
     ink: washInk, second: washSecondLine, hasSecond: (look) => look.num('wash.second') > 0, swatch: washSwatch,
+  },
+  // (D6015) Hatched zones: fine hatching in each power's colour, a short lit band and a bright thin border (star-command.ts).
+  hatch: {
+    inside: (mask, path, pl, u) => hatchInside(mask, path, pl, u), hasInside: (pl) => pl.band > 0,
+    pattern: (mask, path, pl, u, look, origin) => hatchFill(mask, path, pl, u, look, origin),
+    stripes: (ctx, colour, u, wide, origin, look) => hatchStripes(ctx, colour, u, wide, origin, look),
+    core: (look) => look.num('territory.core'), bloom: (look) => screenGlow((k) => look.get(k)),
+    swatch: (ctx, x, y, w, h, colour, look, u) => hatchSwatch(ctx, x, y, w, h, colour, look, u),
   },
 };
 
