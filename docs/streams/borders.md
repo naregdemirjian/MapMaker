@@ -193,8 +193,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 24 December 2026, **an event's own seconds are shown whole, and a border told longer is never there sooner** (D9030; three
   faults found by the parent session's check of step 8). Three events of 4 s take 12 s on the screen, one after the other (all were
   over in 2.5); land that changes hands again waits until the event has arrived there; the film stands, and Play is on, until the
-  last has come. New work only; lengths told in dates as before. Picture: `step8-rows.png` (before above, now below). **Waits for
-  the user** (stops nothing): the default for fast films, as before. **Next**: nothing is planned.
+  last has come. New work only; lengths told in dates as before. Picture: `step8-rows.png` (before above, now below).
+- 24 December 2026, **history's order is kept, and no step creeps or flashes by** (D9031; found by the parent session, the last of step
+  8). A step goes slower to meet the next one of its front only while its country takes no other land: Poland (1939) has fallen before
+  France is half taken (a strip of it still stood). The last step of a run is no slower than the one before it, or than a change
+  usually is; in fast films none is shown for less than 0.3 s that has as much by its dates. New work only. Picture:
+  `step8-order.png`. On the way: two copies started from the command line no longer show one another's projects (D9032).
+  **Waits for the user** (stops nothing): the default for fast films, as before. **Next**: nothing is planned.
 
 ## What the user asked for
 
@@ -358,6 +363,12 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   fast film's `flowLag`/`lagAt`. The renderer's `pacedStates` evens stages in History; `shotStates` a film's and
   Play's. The flag `pacing` (off) draws as step 4 did. A film's or Play's options may carry `earlier(seconds)`: the
   flow draws a layer's borders as of that earlier moment; `flowBehindAt` tells how far behind.
+- **When a step goes on until the next one** (D9031) is asked in one place, `meets` in `shotStates`: always where that comes
+  within 1.4 times the film's time for a change (`FLOWS_BESIDE`; a shorter stop would stutter); later (to 2.5 times,
+  `FLOWS_ON`) only while its owner takes no other land in between (`takesElsewhere` in `front-flow.ts`; of the same event
+  too), or in a run that already goes on evenly (to 1.55 times, `FLOWS_STILL`: months differ by a tenth). `lastOf` holds the
+  last step to the pace of the one before. What a told change would take with nothing told (`untold`) asks the same two.
+  Tests: `test/border-fronts`.
 - **What is worked out once for a whole film or playing** (D9026) is in `src/render-engine/front-flow.ts`: how far behind the
   dates the borders are (`lateIn`), which told lengths are kept and how long each is on the screen (`keptLengths`,
   `toldSeconds`, `shareOut`); an event's own time on the screen is kept the same way (D9028: `Flow.own`, asked by `lengthKept` in

@@ -3,7 +3,7 @@
 // a fast film's steady flow is. The planner is pure: a made-up record first, then small histories through the engine.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nextStep, pacedEase, easeSetOff, easeArrive, uneaseSetOff, uneaseArrive, lastStepSeconds, flowLag, lagAt, inFlow, AT_SPEED, BEHIND_AT_MOST, type Lag, type MoveRecord, type LaterChange } from '../src/domain/border-moves.ts';
+import { nextStep, pacedEase, easeSetOff, easeArrive, uneaseSetOff, uneaseArrive, lastStepSeconds, flowLag, lagAt, lagOf, inFlow, AT_SPEED, BEHIND_AT_MOST, TOO_FAST, type Lag, type MoveRecord, type LaterChange } from '../src/domain/border-moves.ts';
 import { World } from '../src/world-model/world.ts';
 import { Engine } from '../src/temporal-engine/engine.ts';
 import * as cmd from '../src/domain/commands.ts';
@@ -105,6 +105,27 @@ test('the flow shares its time among the steps, not among their dates (D9008)', 
   assert.ok(ends.every(([x, l]) => l <= 0.5 * Math.max(0, 12.5 - x) + 1e-6), 'and it has caught up by the last picture');
   const far = flowLag([{ at: 10, len: 0.01 }, { at: 20, len: 0.01 }], 1.5, 60);
   assert.ok(Math.abs(shown(far, 10, 10.01) - 0.75) < 0.01 && Math.abs(shown(far, 20, 20.01) - 0.75) < 0.01);
+});
+
+test('as the flow catches up with the dates, no step is shown for less than the eye needs (D9031)', () => {
+  const shown = (lag: Lag, a: number, b: number): number => { let from = NaN, to = NaN; for (let x = a - 0.01; x < b + 4; x += 0.0005) { const u = x - lagAt(lag, x); if (Number.isNaN(from) && u >= a) from = x; if (Number.isNaN(to) && u >= b) to = x; } return to - from; };
+  // Three quick steps, then one after another with four tenths of a second each.
+  const rush = [10, 10.005, 10.01].map((at) => ({ at, len: 0.005 })), after = Array.from({ length: 12 }, (_, k) => ({ at: 10.015 + 0.4 * k, len: 0.4, seen: true }));
+  const cut = flowLag(rush, 1.5, 60), lag = flowLag([...rush, ...after], 1.5, 60), end = 10.015 + 4.8;
+  assert.ok(shown(cut, 10.015, 10.415) < 0.21, 'half of it, where the flow does not know of them');
+  for (const m of after) assert.ok(shown(lag, m.at, m.at + m.len) > TOO_FAST - 0.005, `each is seen: ${shown(lag, m.at, m.at + m.len).toFixed(3)}`);
+  for (const m of rush) assert.ok(Math.abs(shown(lag, m.at, m.at + m.len) - shown(cut, m.at, m.at + m.len)) < 0.01, 'the quick ones have what they had');
+  // It catches up all the while, only more slowly; and after them as before.
+  assert.ok(Math.abs(lagOf(lag, end) - (BEHIND_AT_MOST - 0.25 * 4.8)) < 0.01, `${lagOf(lag, end)}`);
+  assert.equal(lagOf(lag, end + 1), 0);
+  let last = -Infinity;
+  for (let x = 9; x < 20; x += 0.01) { const u = x - lagAt(lag, x); assert.ok(u >= last - 1e-9, 'the clock shown never runs backward'); last = u; }
+  // By a film's last picture it has caught up, whatever the steps need.
+  assert.ok(lagAt(flowLag([...rush, ...after], 1.5, 12), 12) < 1e-9);
+  // Without a quick step nothing falls behind; after a change of speed the same holds from there on.
+  assert.deepEqual(flowLag(after, 1.5, 60), []);
+  const on = flowLag(after, 1.5, undefined, { at: 10.2, lag: 0.9 });
+  assert.ok(shown(on, 10.415, 10.815) > TOO_FAST - 0.005 && shown(on, 10.815, 11.215) > TOO_FAST - 0.005 && lagAt(on, 30) === 0);
 });
 
 // ---- through the engine: West takes Middle's strips one after another

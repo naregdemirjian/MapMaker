@@ -23,7 +23,7 @@ import { betweenAt, buildFrontField, frontRings, frontLines, bandBounds, bandBox
 import { frontSourceOf } from './front-source.ts';
 import { Moves, partyOf, movesFront, mayTakeLonger, sooner, whenFound, type FullClock, type Move, type MoveClock, type MoveEnv, type MoveNote } from './front-moves.ts';
 import { Layers, layered, underOf, drawnAt, seenIn, type LayerNote } from './front-layers.ts';
-import { keptLengths, shareOut, inOrder, waitsOn, nameOf, lateIn, isBehind, wantOf, type Flow, type Told, type Least, type Wait, type Waiting } from './front-flow.ts';
+import { keptLengths, shareOut, inOrder, waitsOn, nameOf, lateIn, isBehind, wantOf, takesElsewhere, type Flow, type Told, type Least, type Wait, type Waiting } from './front-flow.ts';
 import { MovingNames, type NamesNow } from './front-names.ts';
 import { Outlines, type Stretch, carriedOn, changesRound, inPlaceOf, paintLand, placeNow, stretchOf } from './front-looks.ts';
 import { terrainSlowness } from './front-terrain.ts';
@@ -50,7 +50,7 @@ import { calendarOfSpace, cityFilterOfSpace, mapLightOf, statisticsOf } from '..
 import { campaignArrow, smoothLine, lineLength, arrowBodyLength, marksAlong, cutLineBetween, mixColor } from './routes.ts';
 import { shotProgress, eventScreenSeconds } from '../presentation/sequence.ts';
 import { eventChangeLook, projectChangeLook, withProjectLook, fullLook, movedAs, type ChangeLook } from '../presentation/change-look.ts';
-import { inTurn, filmProgress, filmLength, pacedEase, easeSetOff, easeArrive, lastStepSeconds, flowLag, lagAt, inFlow, secondsAsPlayed, playedTo, playedThrough, shownIn, sinceShown, neverStopped, FLOWS_ON, TOO_FAST, type FastMove, type Late, type PlayStretch, type Seen } from '../domain/border-moves.ts';
+import { inTurn, filmProgress, filmLength, pacedEase, easeSetOff, easeArrive, lastStepSeconds, flowLag, lagAt, inFlow, secondsAsPlayed, playedTo, playedThrough, shownIn, sinceShown, neverStopped, FLOWS_ON, FLOWS_BESIDE, FLOWS_STILL, TOO_FAST, type FastMove, type Late, type PlayStretch, type Seen } from '../domain/border-moves.ts';
 import { iconById, iconOfStyle, unitOfStyle, drawIcon, type CharacterIcon, type RouteStyle } from './icons.ts';
 import { TerrainPictures, terrainDrawable, type TerrainFrame, type TerrainImageKind, type TerrainSea, type TerrainOverride, type TerrainNest } from './terrain-gl.ts';
 import { heightAt, noSeaAt, type ElevationGrid } from '../terrain/grid.ts';
@@ -4761,6 +4761,22 @@ export class MapRenderer {
       if (v === undefined) { v = 0; if (arr) for (const f of engine.landOf(spaceId, layerId, a)) v += arr.faceArea(f); landOf.set(k, v); }
       return v;
     };
+    /** (D9031) Whether a change may go slower than by itself as long as `during` holds: its owner takes no other land meanwhile. (The border shifts generated for a change are one advance, whatever goes on elsewhere.) */
+    const unhurried = (a: Assignment, during: (c: Assignment) => boolean): boolean => engine.oneOfShifts(a.effectId) || !takesElsewhere(engine.changesOf(layerId), a, during, (c) => engine.landOf(spaceId, layerId, c).length > 0);
+    /** Whether a step that takes so many seconds by itself goes on until the next step of its advance sets off: where that comes before it would have arrived, or soon after. */
+    const meets = (p: Assignment, n: Assignment, seconds: number): boolean => {
+      const d = dates(p.t, n.t);
+      if (!(d > FLOWS_BESIDE * seconds)) return Number.isFinite(d);
+      if (d > FLOWS_ON * seconds) return false;
+      const prev = d <= FLOWS_STILL * seconds && engine.stepBefore(spaceId, layerId, p);
+      return unhurried(p, (c) => compare(c.t, n.t) < 0) || (!!prev && dates(prev.t, p.t) >= 0.75 * d && flows(prev, p));
+    };
+    /** How long the last step of a run takes, the step before it having taken so long on the screen: at that one's pace. (One that stops only for what its owner takes elsewhere, the next step of its advance coming soon: no longer than by itself, so that it is seen to stop.) */
+    const lastOf = (a: Assignment, prev: Assignment, seconds: number, took: number): number => {
+      const v = lastStepSeconds(seconds, land(a), land(prev) / took, dates(prev.t, a.t)), next = engine.stepAfter(spaceId, layerId, a);
+      const stops = !!next && dates(a.t, next.t) <= FLOWS_ON * seconds && !meets(a, next, seconds), most = (stops ? 1 : FLOWS_BESIDE) * seconds;
+      return v <= most || (!stops && unhurried(a, (c) => dates(a.t, c.t) < v)) ? v : most;
+    };
     /** Whether a step arrives just as the next step of its advance sets off, in this film; or, (D9026) its told length kept, finds that step waiting for it: it goes straight on into it too, and neither brakes at the border nor comes to it askew. (How soon the next one comes is asked of the dates: the flow, catching up after a rush, shows a lone step after it sooner.) */
     const flows = (p: Assignment, n: Assignment): boolean => {
       const hp = how(p), hn = how(n);
@@ -4772,7 +4788,7 @@ export class MapRenderer {
       // (Each its full time by the film's seconds: the next one waits, none runs on into it. By history's own dates one may, as on the map.)
       if (!pacing || full) return false;
       const gap = secs(p.t, n.t) - (w?.wait ?? 0);
-      return Number.isFinite(gap) && (gap > 0 || !!w) && (kept(p) ? gap < hp.seconds + 0.02 && !engine.goesAlone(n.effectId) : dates(p.t, n.t) <= FLOWS_ON * hp.seconds);
+      return Number.isFinite(gap) && (gap > 0 || !!w) && (kept(p) ? gap < hp.seconds + 0.02 && !engine.goesAlone(n.effectId) : meets(p, n, hp.seconds));
     };
     /** When the change that follows on from a change sets off, by which it has arrived. Null: none does, or (D9026) its length is kept (and it does not arrive just then all the same). */
     const nextOf = (a: Assignment): Instant | null => { if (waitOf(a)) return null; const next = engine.followerOf(spaceId, layerId, a); return next && kept(a) && !(Math.abs(secs(a.t, next) - (ownTime(a) ?? quick(a) ?? 0)) < 0.02) ? null : next; };
@@ -4791,7 +4807,7 @@ export class MapRenderer {
             if (prev && hp && hp.spec.style === 'border' && !kept(prev) && flows(prev, a)) {
               const took = secs(prev.t, a.t);
               // (After steps too quick to see: no crawl after the rush. D9026: in the steady flow too, by the time they have on the screen.)
-              if (Number.isFinite(took) && (took >= TOO_FAST || (took > 0 && (behindIt || !inFlow(o.fast))))) v = lastStepSeconds(seconds, land(a), land(prev) / took);
+              if (Number.isFinite(took) && (took >= TOO_FAST || (took > 0 && (behindIt || !inFlow(o.fast))))) v = lastOf(a, prev, seconds, took);
             }
           }
         }
@@ -4821,10 +4837,10 @@ export class MapRenderer {
           // (One told by hand after others: what it takes with none of its row told, at the pace of its row.)
           const bare = !!prev && !!a.transition?.byHand && kept(prev) && !own(prev) && !waitOf(prev);
           let v = seconds;
-          if (next && how(next)?.spec.style === 'border' && dates(a.t, next.t) > 0 && dates(a.t, next.t) <= FLOWS_ON * seconds) v = Math.max(seconds, shown(a.t, next.t));
+          if (next && how(next)?.spec.style === 'border' && dates(a.t, next.t) > 0 && meets(a, next, seconds)) v = Math.max(seconds, shown(a.t, next.t));
           else if (prev && hp?.spec.style === 'border' && (bare || !kept(prev)) && flows(prev, a)) {
             const took = shown(prev.t, a.t);
-            if (Number.isFinite(took) && (took >= TOO_FAST || (took > 0 && (bare || (!!got && isBehind(got)) || !inFlow(o.fast))))) v = lastStepSeconds(seconds, land(a), land(prev) / took);
+            if (Number.isFinite(took) && (took >= TOO_FAST || (took > 0 && (bare || (!!got && isBehind(got)) || !inFlow(o.fast))))) v = lastOf(a, prev, seconds, took);
           }
           return then ? Math.min(v, shown(a.t, then)) : v;
         };
@@ -4912,6 +4928,8 @@ export class MapRenderer {
             if (kept(a)) { const want = wantOf(h.seconds, secs(a.t, a.end), sa - sn); if (want > sa - sn + 1e-3) fast.push({ at: origin - sa, len: sa - sn, want }); continue; }
             const len = Math.min(secondsOf(a, h.seconds), sa - sn);
             if (len < TOO_FAST) fast.push({ at: origin - sa, len: Math.max(0, len) });
+            // (D9031: one with little more than the eye needs is not cut short as the flow catches up with the dates: it was shown for half its time, a flash.)
+            else if (len < 2 * TOO_FAST) fast.push({ at: origin - sa, len, seen: true });
           }
           const g = segs?.[segs.length - 1], from1 = first && g ? was : null, behind = from1?.behind ?? 0;
           const from = g && { at: origin - (since(g.t) - (g.stood ?? 0)) - behind, lag: behind };

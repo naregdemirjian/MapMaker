@@ -3,6 +3,56 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9032. The local service names its own address alone (24 December 2026)
+
+**Why.** Found while checking D9031, not of this area: with two copies of the software from the command line, the second asked for an
+address the first had, went to the next one, and named both, the first one's first (and opened the browser there). So one saw the
+other's projects, and lost the service when the other was closed. (Two browser checks run side by side had ended together so.)
+
+**What.** An address found taken is no longer named or opened (`src/server/main.ts`, shared, three lines). The Mac and Windows app has
+a start of its own without this fault. **Held by** `server-port` (new; it fails on the software before).
+
+### D9031. A step goes slower to meet the next one only while its country does nothing else (24 December 2026)
+
+**Why.** Seen by the parent session in the war of 1939 to 1945 as a film made now: Poland (September 1939) was on its way for three
+seconds, until the next step in the east (June 1941), so a strip of it still stood when France had fallen: history's order turned
+round. And the last step of a run crept where the one before it was small or cut short (Georgia after little Armenia).
+
+**What** (new work only, films and Play):
+
+1. A step goes on until the next step of its advance sets off, as before, where that comes within 1.4 times a change's time (2.1 s).
+   Where it comes later (to 2.5 times, as before), only while its country takes no other land in between, in the same event or another;
+   else it takes a change's time and rests. The shifts generated for a change stay one advance.
+2. The last step of a run takes no longer than the one before it did by the dates, or than a change does, whichever is more; 2.1 s at
+   most where its country takes other land meanwhile.
+3. Found on the way: as a fast film catches up with the dates after a rush, a step with little more time than the eye needs was shown
+   for half of it, a flash. It catches up more slowly there now: no step that has 0.3 s by its dates is shown for less.
+
+| Made now, nothing told: seconds on its way | before | now |
+|---|---|---|
+| The war: Poland (the west is half taken at 3.0 s; `step8-order.png`) | 1.1 to 4.1 | 1.1 to 2.6 |
+| The same war recorded as one event | the same fault | as in several |
+| Napoleon: Italy; Spain. The Ottomans: Greece; Egypt | 3.9; 2.2; 2.3; 2.9 | 1.5 each |
+| The Soviet Union: Georgia; the Baltic states. Alexander: Egypt | 2.1; 0.5; 2.3 | 1.5 each |
+| 240 histories by lot (11,973 changes): a slow step overtaken by a later one of its country | 103 | 52 |
+| the same: shown for less than a quarter of a second | 47 | 0 |
+
+The films are as long as before; nothing else sets off more than a fifth of a second away from where it did. The 52 left: the 2.1 s
+allowed (2.3 in an even run), passed by a quick step that has to be there soon; and a rush, when the whole map goes slower (D9006).
+
+**Looked at**: the everyday stories with the real buttons (of their films only Rome's changed: "Asia" 3.0 s, now 1.8); two fronts in
+turn, three seconds apart: each step is over before the next but one sets off, where two half-done fronts crept side by side.
+
+**Tried and not kept**: every step longer than a change's own time cut to it: two fronts in turn, two seconds apart, stopped for half a
+second at every step (hence the 1.4; an even run goes on to 1.55, as months differ by a tenth). A step with little time given all of
+it as the film catches up: the next lone change came half a second late.
+
+**Left**: Napoleon's Poland is there in half a second: the last of a quick run, at the run's pace (D9006).
+
+**Checked**: the kept checks are under way.
+
+**Held by** `border-fronts` (new, 5 tests), `border-pace`. **Shared file**: `map-renderer.ts` (`shotStates`).
+
 ### D9030. An event's own seconds are shown whole, and a border told longer is never there sooner (24 December 2026)
 
 **Why.** Three faults the parent session found in its check of step 8, all of times told by the user: events with seconds of their
