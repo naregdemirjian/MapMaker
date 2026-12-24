@@ -145,6 +145,14 @@ Kept true by the area's sessions at the end of every step: what is done, what is
     planet's foundation; D4024 has the plan: the palette stage's version and the ground's colours). A planet of the
     first calculation given no water is one flat white sheet in the app, in both looks. A quick moon's plain map view
     is one green sheet.
+- 24 December 2026: **the small faults' round (D4021 to D4024) judged by the main session in its pictures: accepted.**
+  Mended and good: a dry world's old sea floors, a world baked on one side, no rivers on quick worlds without water.
+  Left with a reason that holds: a planet's snow (its high ground is smooth, and the Earth's own ice on smooth ground is
+  a flat sheet too) and the frozen sea's straight edge (the planet has nothing to bend it). Not sent a level higher: the
+  cause is the land and the climate, not the colours. **The satellite colours are done.** Open, for the user to ask for:
+  ice that flows into the valleys (D4021's idea, a step of its own). Passed to the control room: the own look's brown
+  pole (a step in the planet's stages, D4024), a first-calculation planet without water, a quick moon's plain map one
+  green sheet, a dry world's grey foretaste (the Earth area's palettes).
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
