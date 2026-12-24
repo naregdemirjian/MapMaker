@@ -77,6 +77,13 @@ export interface SkyPlace {
    * lean holds (kpc).
    */
   lean: { toward: V3; slope: number; reach: number } | null;
+  /**
+   * The clouds near the eye, each a thing of its own (as Taurus, Ophiuchus or the Coalsack near the Sun): how many
+   * stand over a square kiloparsec of the disc, how far out they are told apart one by one (kpc), how high above and
+   * below the dust's layer they stand (kpc), a usual cloud's half length (kpc), how many of them stand in the ring
+   * (a share), and its densest gas (optical depth a kiloparsec).
+   */
+  clouds: { count: number; reach: number; height: number; size: number; inRing: number; dust: number } | null;
   /** The faintest star that stands alone as a point (magnitude). */
   limit: number;
 }
@@ -134,9 +141,10 @@ export function sunsPlace(): SkyPlace {
     belt: {
       middle: [at[0] + 0.1 * off[0], at[1] + 0.1 * off[1], at[2] - 0.01],
       faces: [-Math.sin(tilt) * Math.cos(top), -Math.sin(tilt) * Math.sin(top), Math.cos(tilt)],
-      radius: 0.3, width: 0.13, depth: 0.06, dust: 8, rough: 1.9, stars: 8,
+      radius: 0.3, width: 0.13, depth: 0.06, dust: 1.2, rough: 1.9, stars: 8,
     },
-    lean: { toward: galactic(20, 0), slope: Math.tan(7 * RAD), reach: 0.8 },
+    lean: { toward: galactic(20, 0), slope: Math.tan(3.5 * RAD), reach: 0.7 },
+    clouds: { count: 46, reach: 1.3, height: 0.045, size: 0.014, inRing: 0.3, dust: 34 },
     limit: 10.0,
   };
 }
@@ -209,6 +217,8 @@ export interface SkyStars {
   dir: Float32Array; mag: Float32Array; rgb: Float32Array;
 }
 
+/** A cloud near the eye: its middle, its own three directions, its half sizes along them (kpc), its densest gas, how long its streamers are drawn, how they bend. */
+interface Cloud { x: number; y: number; z: number; l: V3; m: V3; n: V3; long: number; across: number; thick: number; dens: number; stretch: number; seed: number; bend: number }
 interface Pink { x: number; y: number; z: number; r: number; light: number; kind: number; seed: number }
 
 // ---------------------------------------------------------------- the sky
@@ -224,8 +234,11 @@ export class Sky {
   private faintYoung: Float64Array; private faintOld: Float64Array;
   /** The light of a cubic parsec near the Sun (stars of magnitude 0 at 10 pc): the young stars', the old ones'. */
   readonly lightYoung: number; readonly lightOld: number;
-  private colYoung: V3; private colOld: V3; private colBulge: V3; private colThick: V3;
+  private colYoung: V3; private colOld: V3; private colInner: V3; private colBulge: V3; private colThick: V3;
   private pinks: Pink[] = [];
+  /** The near clouds, and which of them reach into each cell of space about the eye. */
+  private clouds: Cloud[] = []; private cloudFrom = new Int32Array(1); private cloudList = new Int32Array(0);
+  private cloudLow: V3 = [0, 0, 0]; private cloudN: [number, number, number] = [0, 0, 0];
   private dustVar: Float64Array; private dustMean = new Float64Array(WALL_BLURS); private beltMean = new Float64Array(WALL_BLURS);
   private youngAtSun: number; private beltVar = 1;
 
@@ -245,7 +258,7 @@ export class Sky {
     }
     for (let i = 0; i < n; i++) { this.faintYoung[i] /= ly; this.faintOld[i] /= lo; }
     this.lightYoung = ly; this.lightOld = lo;
-    this.colYoung = skyColour(15000); this.colOld = skyColour(5600); this.colBulge = skyColour(3900); this.colThick = skyColour(5300);
+    this.colYoung = skyColour(15000); this.colOld = skyColour(5700); this.colInner = skyColour(4500); this.colBulge = skyColour(3900); this.colThick = skyColour(5300);
     // (The waves' share of the spread, size by size: so that the dust's mean stays the same however many sizes are told apart.)
     this.dustVar = new Float64Array(16);
     let v = 0;
@@ -265,6 +278,7 @@ export class Sky {
     this.youngAtSun = 1;
     this.youngAtSun = this.youngBase(-8.2, 0, 0, 8.2) || 1;
     this.makePinks();
+    this.makeClouds();
   }
 
   // -------------------------------------------------------------- the galaxy's parts
@@ -367,14 +381,126 @@ export class Sky {
    * `sizes`: how many sizes of cloud, each half the one before, can be told apart from where the eye is.
    */
   dustAt(x: number, y: number, z: number, R: number, sizes: number): number {
+    return this.layerDust(x, y, z, R, sizes) + this.cloudDust(x, y, z, sizes);
+  }
+
+  /** How high the dust's layer's middle stands at a place of the disc (kpc). */
+  private layerAt(x: number, y: number): number {
+    const d = this.g.dust, ww = this.wWarp, ln = this.p.lean;
+    let up = 0;
+    if (d.waves > 0) up -= d.waves * (ww(x * 0.42 + 3.1, y * 0.42 + 9.7, 0.37) + 0.5 * ww(x * 1.07 + 7.9, y * 1.07 + 1.3, 2.71));
+    if (ln) { const qx = x - this.p.at[0], qy = y - this.p.at[1]; up += ln.slope * (qx * ln.toward[0] + qy * ln.toward[1]) * Math.exp((-0.5 * (qx * qx + qy * qy)) / (ln.reach * ln.reach)); }
+    return up;
+  }
+
+  // -------------------------------------------------------------- the near clouds
+  /** The clouds near the eye, placed by lot in the dust's layer and in the place's ring. */
+  private makeClouds(): void {
+    const c = this.p.clouds;
+    if (!c || c.count <= 0) return;
+    const lot = lotOf(this.g.seed + 131), bell = bellOf(lot), at = this.p.at, want = Math.round(c.count * Math.PI * c.reach * c.reach);
+    const b = this.p.belt;
+    let u: V3 = [1, 0, 0], v: V3 = [0, 1, 0];
+    if (b) {
+      const f = b.faces, ux: V3 = Math.abs(f[2]) < 0.9 ? [f[1], -f[0], 0] : [1, 0, 0], ul = Math.hypot(ux[0], ux[1], ux[2]);
+      u = [ux[0] / ul, ux[1] / ul, ux[2] / ul]; v = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
+    }
+    for (let i = 0; i < want; i++) {
+      let x: number, y: number, z: number;
+      if (b && lot() < c.inRing) {
+        const a = TAU * lot(), r = b.radius + b.width * bell(), hgt = b.depth * 0.8 * bell(), f = b.faces;
+        x = b.middle[0] + r * (Math.cos(a) * u[0] + Math.sin(a) * v[0]) + hgt * f[0]; y = b.middle[1] + r * (Math.cos(a) * u[1] + Math.sin(a) * v[1]) + hgt * f[1]; z = b.middle[2] + r * (Math.cos(a) * u[2] + Math.sin(a) * v[2]) + hgt * f[2];
+      } else {
+        const r = c.reach * Math.sqrt(lot()), phi = TAU * lot();
+        x = at[0] + r * Math.cos(phi); y = at[1] + r * Math.sin(phi); z = this.layerAt(x, y) + c.height * bell();
+      }
+      // Its size (few large, many small), its shape (long: drawn out), its own direction (mostly along the disc), how
+      // dense, how far its gas is drawn into streamers.
+      const long = c.size * Math.exp(0.55 * bell()), across = long * (0.25 + 0.3 * lot()), thick = across * (0.55 + 0.45 * lot());
+      const az = TAU * lot(), tilt = 0.45 * bell(), roll = TAU * lot(), ct = Math.cos(tilt), st = Math.sin(tilt);
+      const l: V3 = [Math.cos(az) * ct, Math.sin(az) * ct, st], m0: V3 = [-Math.sin(az), Math.cos(az), 0], n0: V3 = [l[1] * m0[2] - l[2] * m0[1], l[2] * m0[0] - l[0] * m0[2], l[0] * m0[1] - l[1] * m0[0]];
+      const cr = Math.cos(roll), sr = Math.sin(roll);
+      const m: V3 = [cr * m0[0] + sr * n0[0], cr * m0[1] + sr * n0[1], cr * m0[2] + sr * n0[2]], n: V3 = [cr * n0[0] - sr * m0[0], cr * n0[1] - sr * m0[1], cr * n0[2] - sr * m0[2]];
+      const dens = c.dust * Math.exp(0.5 * bell()), stretch = 5 + 6 * lot(), seed = lot() * 400, bend = 0.5 + 0.7 * lot();
+      const ex = x - at[0], ey = y - at[1], ez = z - at[2];
+      if (Math.sqrt(ex * ex + ey * ey + ez * ez) < this.p.bubble + 2.5 * long) continue;                    // (none about the eye itself)
+      this.clouds.push({ x, y, z, l, m, n, long, across, thick, dens, stretch, seed, bend });
+    }
+    // Which clouds reach into which cell of space.
+    const G = CLOUD_CELL, pad = 0.3, lo: V3 = [at[0] - c.reach - pad, at[1] - c.reach - pad, at[2] - 0.6];
+    const nx = Math.ceil((2 * (c.reach + pad)) / G), ny = nx, nz = Math.ceil(1.2 / G), cells: number[][] = [];
+    for (let i = 0; i < nx * ny * nz; i++) cells.push([]);
+    this.clouds.forEach((k, id) => {
+      // (Its box: three half sizes along each of its own axes, laid along the galaxy's.)
+      const hx = 3 * (Math.abs(k.l[0]) * k.long + Math.abs(k.m[0]) * k.across + Math.abs(k.n[0]) * k.thick), hy = 3 * (Math.abs(k.l[1]) * k.long + Math.abs(k.m[1]) * k.across + Math.abs(k.n[1]) * k.thick), hz = 3 * (Math.abs(k.l[2]) * k.long + Math.abs(k.m[2]) * k.across + Math.abs(k.n[2]) * k.thick);
+      const x0 = Math.max(0, Math.floor((k.x - hx - lo[0]) / G)), x1 = Math.min(nx - 1, Math.floor((k.x + hx - lo[0]) / G)), y0 = Math.max(0, Math.floor((k.y - hy - lo[1]) / G)), y1 = Math.min(ny - 1, Math.floor((k.y + hy - lo[1]) / G)), z0 = Math.max(0, Math.floor((k.z - hz - lo[2]) / G)), z1 = Math.min(nz - 1, Math.floor((k.z + hz - lo[2]) / G));
+      for (let iz = z0; iz <= z1; iz++) for (let iy = y0; iy <= y1; iy++) for (let ix = x0; ix <= x1; ix++) cells[ix + nx * (iy + ny * iz)].push(id);
+    });
+    this.cloudFrom = new Int32Array(cells.length + 1);
+    let total = 0;
+    cells.forEach((list, i) => { this.cloudFrom[i] = total; total += list.length; });
+    this.cloudFrom[cells.length] = total;
+    this.cloudList = new Int32Array(total);
+    cells.forEach((list, i) => this.cloudList.set(list, this.cloudFrom[i]));
+    this.cloudLow = lo; this.cloudN = [nx, ny, nz];
+  }
+
+  /**
+   * The near clouds' dust at a place. A cloud is densest in its middle and thins outward; its gas is gathered where
+   * the waves run high, and the waves are long along the cloud's own direction: streamers, a dense head, frayed ends.
+   */
+  private cloudDust(x: number, y: number, z: number, sizes: number): number {
+    const N = this.cloudN;
+    if (N[0] === 0) return 0;
+    const G = CLOUD_CELL, lo = this.cloudLow, ix = Math.floor((x - lo[0]) / G), iy = Math.floor((y - lo[1]) / G), iz = Math.floor((z - lo[2]) / G);
+    if (ix < 0 || iy < 0 || iz < 0 || ix >= N[0] || iy >= N[1] || iz >= N[2]) return 0;
+    const cell = ix + N[0] * (iy + N[1] * iz), from = this.cloudFrom[cell], to = this.cloudFrom[cell + 1];
+    if (from === to) return 0;
+    const w = this.wDust, ww = this.wWarp, dot = (this.g.dust.largest * Math.pow(2, 1 - Math.max(sizes, 0))) / 2.2;
+    let rho = 0;
+    for (let i = from; i < to; i++) {
+      const k = this.clouds[this.cloudList[i]], dx = x - k.x, dy = y - k.y, dz = z - k.z;
+      const ul = dx * k.l[0] + dy * k.l[1] + dz * k.l[2], um = dx * k.m[0] + dy * k.m[1] + dz * k.m[2], un = dx * k.n[0] + dy * k.n[1] + dz * k.n[2];
+      const a = ul / k.long, b = um / k.across, c = un / k.thick, r2 = a * a + b * b + c * c;
+      if (r2 >= 9) continue;
+      const E = Math.exp(-0.5 * r2), fade = (1 - r2 / 9) * (1 - r2 / 9);
+      // (The waves' largest size: a third of the cloud's width; along the cloud, `stretch` times as long. The
+      // streamers bend together, gently.)
+      const g = CLOUD_GRAIN * k.across, f = 1 / g;
+      let qx = (ul * f) / k.stretch + k.seed, qy = um * f + 1.7 * k.seed, qz = un * f + 0.3 * k.seed;
+      qy += k.bend * ww(qx * 0.8 + 3.3, k.seed, 7.1); qz += k.bend * ww(qx * 0.8 + 9.1, 4.4, k.seed);
+      const nb = clamp(Math.log2(g / (2.2 * dot)) + 1, 0, CLOUD_SIZES);
+      let amp = 1, sum = 0, got = 0, low = 0, lowGot = 0;
+      for (let j = 0; j < nb; j++) {
+        const wj = Math.min(1, nb - j), wv = w(qx, qy, qz);
+        sum += amp * wj * wv; got += amp * amp * wj * wj;
+        if (j < CLOUD_SHEETS) { low += amp * wj * wv; lowGot += amp * amp * wj * wj; }
+        const rx = LAC * (M00 * qx + M01 * qy + M02 * qz) + 2.9, ry = LAC * (M10 * qx + M11 * qy + M12 * qz) + 6.1, rz = LAC * (M20 * qx + M21 * qy + M22 * qz) + 4.7;
+        qx = rx; qy = ry; qz = rz; amp *= CLOUD_GAIN;
+      }
+      // A thin veil lies through the whole cloud, uneven. In it the gas is pressed into sheets, where its larger
+      // waves pass through nothing: seen from the side a sheet is a dark vein, long along the cloud, branching where
+      // sheets meet, frayed by the smaller waves; seen flat it is a veil. (A sheet thinner than a dot is counted as
+      // wide as the dot, and as much fainter; so is one whose waves cannot be told apart from here.)
+      const s1 = sum / Math.sqrt(CLOUD_VAR), share = got / CLOUD_VAR;
+      const veil = CLOUD_VEIL * E * Math.exp(CLOUD_VEIL_ROUGH * s1 - 0.5 * CLOUD_VEIL_ROUGH * CLOUD_VEIL_ROUGH * share);
+      const wide = Math.sqrt(CLOUD_RIDGE * CLOUD_RIDGE + Math.max(1 - lowGot / CLOUD_LOW_VAR, 0) + (6 * dot * dot) / (g * g)), lowN = low / Math.sqrt(CLOUD_LOW_VAR);
+      const sheet = CLOUD_SHEET * Math.pow(E, 0.7) * (CLOUD_RIDGE / wide) * Math.exp((-0.5 * lowN * lowN) / (wide * wide)) * Math.exp(CLOUD_FRAY * s1 - 0.5 * CLOUD_FRAY * CLOUD_FRAY * share);
+      rho += k.dens * fade * (veil + sheet);
+    }
+    if (rho <= 0) return 0;
+    // (The hollow about the eye.)
+    const ex = x - this.p.at[0], ey = y - this.p.at[1], ez = z - this.p.at[2], bub = this.p.bubble;
+    return bub > 0 ? rho * (1 - Math.exp(-(ex * ex + ey * ey + ez * ez) / (bub * bub))) : rho;
+  }
+
+  /** The dust of the disc's layer and of the place's ring (see `dustAt`). */
+  private layerDust(x: number, y: number, z: number, R: number, sizes: number): number {
     const d = this.g.dust;
     // (The layer is thinner toward the middle, where the disc's pull is stronger, and flares outward.)
     const h = d.height * (R < 8.2 ? 0.55 + 0.45 * (R / 8.2) : 1 + 0.06 * (R - 8.2));
     // (The layer's middle wanders up and down from place to place; and about the eye it leans.)
-    const ww = this.wWarp, ln = this.p.lean;
-    let zl = z;
-    if (d.waves > 0) zl += d.waves * (ww(x * 0.42 + 3.1, y * 0.42 + 9.7, 0.37) + 0.5 * ww(x * 1.07 + 7.9, y * 1.07 + 1.3, 2.71));
-    if (ln) { const qx = x - this.p.at[0], qy = y - this.p.at[1]; zl -= ln.slope * (qx * ln.toward[0] + qy * ln.toward[1]) * Math.exp((-0.5 * (qx * qx + qy * qy)) / (ln.reach * ln.reach)); }
+    const ww = this.wWarp, zl = z - this.layerAt(x, y);
     let base = 0, thin = 0;
     if (Math.abs(zl) < 7 * h && R < this.g.disc.end + 4) {
       this.arms(x, y, R);
@@ -568,7 +694,7 @@ export class Sky {
   glowToward(dx: number, dy: number, dz: number, texel: number, out: Float32Array, at: number): void {
     const o = this.p.at, g = this.g, st = this.stepsFor(texel), { sMid, dS, sizesDust, sizesYoung, dm } = st;
     const evS = this.evS, evL = this.evL;
-    const kd = DUST_COLOUR, cy = this.colYoung, co = this.colOld, cb = this.colBulge, ct = this.colThick;
+    const kd = DUST_COLOUR, cy = this.colYoung, cs = this.colOld, ci = this.colInner, cb = this.colBulge, ct = this.colThick;
     const limit = this.p.limit, UNIT = 1e5;                                            // (a cubic parsec's light along a kpc, a steradian)
     const zTop = 3.6, rEnd = g.disc.end + 4;
     // The pink clouds on this line, nearest first.
@@ -601,11 +727,13 @@ export class Sky {
         const cut = limit - dm[i] - 1.086 * tm, ti = clamp((cut + 9) * 4, 0, 95.999), t0 = Math.floor(ti), tf = ti - t0;
         const fo = this.faintOld[t0] + (this.faintOld[t0 + 1] - this.faintOld[t0]) * tf, fy = this.faintYoung[t0] + (this.faintYoung[t0 + 1] - this.faintYoung[t0]) * tf;
         const thick = old > 0 ? clamp((Math.abs(pz) - 0.5) / 1.2, 0, 1) : 0;
+        // (The disc's old stars are yellower toward the middle, where more of them are old and rich in metals.)
+        const inner = clamp((8.2 - R) / 5.5, 0, 1), co0 = cs[0] + (ci[0] - cs[0]) * inner, co1 = cs[1] + (ci[1] - cs[1]) * inner, co2 = cs[2] + (ci[2] - cs[2]) * inner;
         const lo = old * fo * this.lightOld * dS[i] * UNIT, lb = bulge * fo * this.lightOld * dS[i] * UNIT, ly = young * fy * this.lightYoung * dS[i] * UNIT;
         const t0r = Math.exp(-kd[0] * tm), t0g = Math.exp(-kd[1] * tm), t0b = Math.exp(-kd[2] * tm);
-        r += (lo * (co[0] + (ct[0] - co[0]) * thick) + lb * cb[0] + ly * cy[0]) * t0r;
-        gg += (lo * (co[1] + (ct[1] - co[1]) * thick) + lb * cb[1] + ly * cy[1]) * t0g;
-        b += (lo * (co[2] + (ct[2] - co[2]) * thick) + lb * cb[2] + ly * cy[2]) * t0b;
+        r += (lo * (co0 + (ct[0] - co0) * thick) + lb * cb[0] + ly * cy[0]) * t0r;
+        gg += (lo * (co1 + (ct[1] - co1) * thick) + lb * cb[1] + ly * cy[1]) * t0g;
+        b += (lo * (co2 + (ct[2] - co2) * thick) + lb * cb[2] + ly * cy[2]) * t0b;
       }
       tau += dtau;
       if (tau > 60) break;
@@ -830,16 +958,16 @@ export class Sky {
  * edge): for a sum spread as a bell of width `w` about
  * `mean` (what a place's unseen small waves add to what is seen of it).
  */
-function above(mean: number, level: number, w: number): number {
+function above(mean: number, level: number, w: number, step = DUST_STEP): number {
   const d = mean - level;
-  if (w < 1e-6) return d > 0 ? d * d + DUST_STEP : 0;
+  if (w < 1e-6) return d > 0 ? d * d + step : 0;
   const z = d / w;
   if (z < -6) return 0;
-  if (z > 6) return d * d + w * w + DUST_STEP;
+  if (z > 6) return d * d + w * w + step;
   // (The bell's area below z, by Abramowitz and Stegun's 7.1.26, and its height.)
   const t = 1 / (1 + 0.3275911 * Math.abs(z) * Math.SQRT1_2), erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-0.5 * z * z);
   const area = 0.5 * (1 + (z >= 0 ? erf : -erf)), height = Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
-  return (d * d + w * w + DUST_STEP) * area + d * w * height;
+  return (d * d + w * w + step) * area + d * w * height;
 }
 
 /** The glow's steps outward, and the cells of sky the pink clouds are sorted into. */
@@ -847,8 +975,15 @@ const GLOW_STEPS = 168, GLOW_RATIO = 1.055, PINK_LON = 180, PINK_LAT = 90;
 /** The dust's clouds: how many sizes, each size's strength against the one before, the most a place holds against the mean, the threads' strength. */
 const DUST_SIZES = 11, DUST_GAIN = 0.72, DUST_MOST = 60, DUST_THREADS = 0;
 /** ...how flat they lie, the great clouds' size against the largest and their strength, the eddies' reach, the thin dust between the clouds. */
-const DUST_FLAT = 1.3, DUST_GREAT = 0.4, DUST_GREAT_ROUGH = 0.6, DUST_EDDY = 0.11, DUST_THIN = 0.6, DUST_EDGE = 0.04, DUST_STEP = 0.35, DUST_LOW = 0.65, DUST_HIGH = 2.4, DUST_THIN_ROUGH = 1.7, DISC_FLARE = 0.16, DUST_OUT = 0.62;
-/** A bubble's wall: half its thickness (kpc), and the steps of blur its mean is worked out for. */
+const DUST_FLAT = 1.3, DUST_GREAT = 0.4, DUST_GREAT_ROUGH = 0.6, DUST_EDDY = 0.11, DUST_THIN = 0.6, DUST_EDGE = 0.04, DUST_STEP = 0.35, DUST_LOW = 0.65, DUST_HIGH = 2.0, DUST_THIN_ROUGH = 2.0, DISC_FLARE = 0.16, DUST_OUT = 0.62;
+/**
+ * The near clouds: the cells they are sorted into (kpc), their waves' largest size against a cloud's width and how
+ * many sizes, each size's strength against the one before; the veil's share of a cloud's dust and its roughness;
+ * how many of the largest sizes shape the sheets (the veins), a sheet's width, its share and how much it frays.
+ */
+const CLOUD_CELL = 0.1, CLOUD_GRAIN = 0.7, CLOUD_SIZES = 8, CLOUD_GAIN = 0.62, CLOUD_VEIL = 0.85, CLOUD_VEIL_ROUGH = 1.3, CLOUD_SHEETS = 2, CLOUD_RIDGE = 0.32, CLOUD_SHEET = 2.6, CLOUD_FRAY = 1.4;
+const CLOUD_LOW_VAR = (1 - Math.pow(CLOUD_GAIN, 2 * CLOUD_SHEETS)) / (1 - CLOUD_GAIN * CLOUD_GAIN);
+const CLOUD_VAR = (1 - Math.pow(CLOUD_GAIN, 2 * CLOUD_SIZES)) / (1 - CLOUD_GAIN * CLOUD_GAIN);
 /** The near ring's own clouds: the largest (kpc), how many sizes, each size's strength against the one before. */
 const BELT_LARGEST = 0.11, BELT_SIZES = 9, BELT_GAIN = 0.9;
 const DUST_WALL = 0.022, WALL_BLUR = 1.6, WALL_BLURS = 12, WALL_BEND = 0.2, WALL_BEND_SIZE = 1.2;

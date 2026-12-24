@@ -453,7 +453,7 @@ export function GlobeLookPanel() {
         {own && <Colour label="Sky" value={s.skyColour} def={d.skyColour} onChange={(v) => set({ skyColour: v })} testId="globe-sky-colour" hint="Colour of the sky and rim; sunsets get the opposite (red sky, blue sunsets)" />}
       </Section>}
       <Section title="The sky">
-        <Range label="Stars" value={s.stars} def={d.stars} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ stars: v })} testId="globe-stars" hint="The stars and the Milky Way (NASA's star map, from ESA's Gaia)" />
+        <Range label="Stars" value={s.stars} def={d.stars} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ stars: v })} testId="globe-stars" hint="The stars and the Milky Way (made in this app)" />
         {earth && <Check label="The Moon" value={s.moon} onChange={(v) => set({ moon: v })} testId="globe-moon" hint="The Moon where it really is for the date, lit by the Sun" />}
       </Section>
       <Section title="The camera">
@@ -740,12 +740,12 @@ export function GlobeSpeedPanel() {
       <Section title="Credits">
         {/* (planets-116) An invented planet's credits name only what it shows: the stars, its own heights, rings. */}
         {own ? <div className="muted globe-credits" data-testid="globe-credits">
-          The stars: NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC (for use that is not sold).
+          The stars and the Milky Way: made in this app (no photograph and no star list).
           The planet: made in this app from its own history.{s.rings ? ' The rings\' bands: Solar System Scope (CC BY 4.0), from NASA\'s pictures of Saturn.' : ''}
         </div> : <div className="muted globe-credits" data-testid="globe-credits">
           The Earth by day: NASA Earth Observatory, Blue Marble: Next Generation. The lights at night: NASA Earth Observatory, Black Marble 2016.
           The clouds: Solar System Scope (CC BY 4.0). The Moon: NASA's Scientific Visualization Studio, from the Lunar Reconnaissance Orbiter.
-          The stars: NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC (for use that is not sold).
+          The Milky Way and the faint stars: made in this app. The bright stars' places: Wikidata (public domain, CC0).
           The heights: the app's own (Help, Data sources).
           The other planets and Saturn's rings: Solar System Scope (CC BY 4.0), from NASA's pictures.
         </div>}

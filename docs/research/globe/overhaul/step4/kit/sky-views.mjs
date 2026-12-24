@@ -64,8 +64,9 @@ try {
   }
   if (want('open')) { await page.getByTestId('globe-go-to').click(); await wait(page, 200); await page.getByTestId('globe-preset-photo').click(); await wait(page, 2600); await ready(); await shot('open'); }
   if (want('orbit')) {
-    // Low orbit over the night side (the Pacific at this hour), looking along the ground toward the band's middle.
-    await page.evaluate(async () => { const A = await import(new URL('globe3d.js', document.baseURI).href); window.__globe.goTo(A.overPlace(-170, -15, 420, 100, -9), true); });
+    // Low orbit over the night side (the Pacific at this hour), looking along the ground to where the band rises
+    // from the dark Earth, the Large Magellanic Cloud at the left.
+    await page.evaluate(async () => { const A = await import(new URL('globe3d.js', document.baseURI).href); window.__globe.goTo(A.overPlace(-170, -15, 420, 205, -4, 74), true); });
     await ready(); await shot('orbit');
   }
   const N = [0, 0, 1], GN = galactic(0, 90);

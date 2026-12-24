@@ -1,7 +1,7 @@
 # Step 4's pictures: the sky behind the globe as it is today (left) and the app's own (right), with captions.
-#   python3 sheets.py <shots of today's sky> <shots of the new sky> <out folder> [<whole-sky pictures' folder>]
-# The shots: kit/sky-views.mjs run in the app as it is and in a copy with the new sky's files put in (kit/README.md);
-# the whole-sky pictures: kit/whole.py. Sheets 2,000 dots wide, single pictures 1,000.
+#   python3 sheets.py <shots of the sky before> <shots of the new sky> <out folder> [<whole-sky pictures' folder>]
+# The shots: kit/sky-views.mjs and kit/own-views.mjs run in the app with the new sky and in a copy with the sky before
+# (kit/README.md); the whole-sky pictures and the charts: kit/whole.py. Sheets 2,000 dots wide, single pictures 1,000.
 import os, sys
 from PIL import Image, ImageDraw, ImageFont
 B, N, OUT = (p.rstrip('/') + '/' for p in sys.argv[1:4])
@@ -19,6 +19,8 @@ def pic(key):
         k, name = key.split(':', 1)
         cache[key] = Image.open((WHOLE + name) if k == 'w' else ({'b': B, 'n': N}[k] + 'sky-' + name + '.png')).convert('RGB')
     return cache[key]
+# (The pictures also kept alone, 1,000 dots wide.)
+SINGLES = {'n:' + v + '-eye' for v in ('middle', 'middle-wide', 'open', 'orbit', 'lens', 'dim', 'clouds', 'cross')} | {'b:' + v + '-eye' for v in ('middle', 'middle-wide', 'open', 'orbit')}
 def single(key):
     k, name = key.split(':', 1)
     if key in kept or k == 'w': return
@@ -52,21 +54,22 @@ def sheet(name, title, heads, rows, quality=86):
         y += max(p.height for p in ims) + 12
         for line in cap: d.text((pad, y), line, font=f3, fill=(205, 205, 205)); y += 30
         y += 22
-        for k in [k for row in [cells] for k in []]: pass
     for keys, *_ in rows:
-        for k in keys: single(k)
+        for k in keys:
+            if k in SINGLES: single(k)
     im.save(OUT + name + '.jpg', quality=quality, optimize=True)
     print(name, im.size, os.path.getsize(OUT + name + '.jpg') // 1024, 'KB')
 
-TODAY, NEW = "Today's sky (NASA's star map, made from ESA's Gaia data)", "The app's own sky"
+TODAY, NEW = "The sky before (NASA's star map, made from ESA's Gaia data)", "The app's own sky"
 sheet('1-the-middle', "The Milky Way's middle, as the globe shows it (the eye's camera, in the dark)", [TODAY, NEW], [
     (['b:middle-eye', 'n:middle-eye'], ["The globe's usual lens, looking at the galaxy's middle from behind the Earth."]),
     (['b:middle-wide-eye', 'n:middle-wide-eye'], ['A wide lens: the band from side to side.']),
 ])
 if WHOLE:
-    sheet('2-the-whole-sky', 'The whole sky unrolled (the band along the middle, the galaxy\'s middle in the middle)', [], [
+    sheet('2-the-whole-sky', "The whole sky unrolled (the band along the middle, the galaxy's middle in the middle)", [], [
         (['w:whole-today.jpg'], [TODAY + '.']),
-        (['w:whole-new.jpg'], [NEW + ': a galaxy like ours seen from the Sun\'s place, worked out by the app; the real bright stars over it.']),
+        (['w:whole-new.jpg'], [NEW + ": a galaxy like ours seen from the Sun's place, worked out by the app; the real bright stars over it.",
+                               'No seam at the sides (they meet behind the viewer) and no pinch at the poles (top and bottom).']),
     ])
 sheet('3-around-the-sky', 'Around the sky', [TODAY, NEW], [
     (['b:dim-eye', 'n:dim-eye'], ['A dim stretch of the band, far from the middle.']),
@@ -74,15 +77,28 @@ sheet('3-around-the-sky', 'Around the sky', [TODAY, NEW], [
     (['b:clouds-eye', 'n:clouds-eye'], ['The two Magellanic Clouds, where the real ones stand (drawn by the app, from no photograph).']),
 ])
 sheet('4-behind-the-globe', 'Behind the globe', [TODAY, NEW], [
-    (['b:open-eye', 'n:open-eye'], ['The Earth as the globe opens: beside the sunlit Earth the eye sees the bright stars only, as now.']),
-    (['b:orbit-eye', 'n:orbit-eye'], ['From low orbit over the night side.']),
+    (['b:open-eye', 'n:open-eye'], ['The Earth as the globe opens: beside the sunlit Earth the eye sees the bright stars only, as before.']),
+    (['b:orbit-eye', 'n:orbit-eye'], ['From low orbit over the night side: the band rising from the dark Earth, the Large Magellanic Cloud at the left.']),
 ])
 sheet('5-a-long-lens', 'Through a long lens (the picture must not turn to blocks or blur)', [TODAY, NEW], [
     (['b:lens-eye', 'n:lens-eye'], ['A lens five times longer than the usual one, at the edge of the dark lane.']),
-    (['b:lens-far-eye', 'n:lens-far-eye'], ['Fifteen times longer: the longest the globe has.']),
+    (['b:lens-far-eye', 'n:lens-far-eye'], ['Fifteen times longer.']),
 ])
-sheet('6-constellations', "The real Earth's sky: the real bright stars at their true places", [TODAY, NEW, 'A chart of the same stars'], [
-    (['b:orion-eye', 'n:orion-eye', 'w:chart-orion.png'], ['Orion.']),
-    (['b:bear-eye', 'n:bear-eye', 'w:chart-bear.png'], ['The Great Bear (the Plough).']),
-    (['b:cross-eye', 'n:cross-eye', 'w:chart-cross.png'], ['The Southern Cross and the Pointers.']),
-]) if WHOLE else None
+if WHOLE:
+    sheet('6-constellations', "The real Earth's sky: the real bright stars at their true places", ['The sky before', NEW, 'A chart drawn from the list (Wikidata)'], [
+        (['b:orion-eye', 'n:orion-eye', 'w:chart-orion.png'], ['Orion.']),
+        (['b:bear-eye', 'n:bear-eye', 'w:chart-bear.png'], ['The Great Bear (the Plough).']),
+        (['b:cross-eye', 'n:cross-eye', 'w:chart-cross.png'], ['The Southern Cross and the Pointers, on the band.']),
+    ])
+sheet('7-the-cameras', "The camera's other two ways (the eye's is on the sheets before)", [TODAY, NEW], [
+    (['b:open-true', 'n:open-true'], ['True brightness, set for the sunlit Earth: no stars beside it, as before.']),
+    (['b:middle-true', 'n:middle-true'], ['True brightness, looking at the sky alone.']),
+    (['b:middle-visible', 'n:middle-visible'], ['Everything visible.']),
+    (['b:orbit-visible', 'n:orbit-visible'], ['Everything visible, from low orbit.']),
+])
+if os.path.exists(N + 'sky-own-middle-eye.png'):
+    sheet('8-an-invented-planet', 'Behind an invented planet: the same band, bright stars of its own', [TODAY, NEW], [
+        (['b:own-whole-eye', 'n:own-whole-eye'], ['The planet as its globe opens.']),
+        (['b:own-middle-eye', 'n:own-middle-eye'], ["Its sky alone: the band's middle."]),
+        (['b:own-orion-eye', 'n:own-orion-eye'], ["Where the Earth's sky has Orion: before, Orion stood in every invented sky; now it has stars of its own."]),
+    ])

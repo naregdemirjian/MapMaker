@@ -2,8 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateSync, deflateSync } from 'node:zlib';
-import { Sky, ourGalaxy, sunsPlace, galactic, packStars, starMapLight, skyColour, glowByte, GLOW_UNIT, type V3 } from '../src/globe3d/sky-maker.ts';
-import { decodeStarPoints, starLight } from '../src/globe3d/assets.ts';
+import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { Sky, ourGalaxy, sunsPlace, galactic, packStars, starMapLight, skyColour, glowByte, GLOW_UNIT, BRIGHT_FROM, type V3 } from '../src/globe3d/sky-maker.ts';
+import { decodeStarPoints, joinStarPoints, starLight } from '../src/globe3d/assets.ts';
 import { TRUE_STAR } from '../src/globe3d/light.ts';
 
 const lum = (o: Float32Array | V3, at = 0): number => 0.2126 * o[at] + 0.7152 * o[at + 1] + 0.0722 * o[at + 2];
@@ -112,4 +114,63 @@ test("the glow's bytes hold the globe's scale", () => {
   assert.equal(glowByte(1), 255);
   assert.equal(glowByte(2 ** -16), 0);
   assert.equal(glowByte(2 ** -8), 128);
+});
+
+// ---------------------------------------------------------------- the sky as it ships
+const GLOBE = 'data/globe/';
+const read = async (name: string) => decodeStarPoints(new Uint8Array(readFileSync(GLOBE + name)), (z) => new Uint8Array(inflateSync(z)));
+/** A star's magnitude from its bytes (the maker's own rule, turned back; green is the yardstick). */
+const magOf = (b: number, w: number, h: number, y: number): number => {
+  const light = starLight(b) * ((2 * Math.PI) / w) * (Math.PI / h) * Math.cos((0.5 - y / h) * Math.PI);
+  let lo = -3, hi = 14;
+  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (starMapLight(m) > light) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+};
+
+test('the app ships its own sky: the faint stars, two kinds of bright stars, and nothing of the sky before', async () => {
+  assert.ok(!existsSync(GLOBE + 'stars-glow-2k.webp') && !existsSync(GLOBE + 'stars-points.bin'), "NASA's and ESA's sky is gone");
+  assert.ok(existsSync(GLOBE + 'sky-glow.webp'));
+  const faint = await read('sky-stars.bin'), real = await read('sky-stars-earth.bin'), own = await read('sky-stars-own.bin');
+  for (const s of [faint, real, own]) assert.deepEqual([s.w, s.h], [4096, 2048]);
+  assert.ok(faint.x.length > 250000 && faint.x.length < 500000, `${faint.x.length} faint stars`);
+  assert.ok(real.x.length > 7000 && real.x.length < 10000, `${real.x.length} real bright stars`);
+  assert.ok(own.x.length > 7000 && own.x.length < 11500, `${own.x.length} invented bright stars`);
+  // (The faint stars are all fainter than the bright ones' limit, the bright ones all brighter: none is drawn twice.)
+  let brightest = 99;
+  for (let i = 0; i < faint.x.length; i += 97) brightest = Math.min(brightest, magOf(faint.light[3 * i + 1], faint.w, faint.h, faint.y[i]));
+  assert.ok(brightest > BRIGHT_FROM - 0.7, `the faint stars' brightest tried: magnitude ${brightest.toFixed(2)}`);
+  // One run for the globe: the faint ones, then the real bright ones, then the invented.
+  const all = joinStarPoints([faint, real, own]);
+  assert.equal(all.x.length, faint.x.length + real.x.length + own.x.length);
+  assert.equal(all.x[faint.x.length], real.x[0]);
+  assert.equal(all.light[3 * (faint.x.length + real.x.length) + 1], own.light[1]);
+});
+
+test("the real Earth's sky has Orion's belt where it stands, an invented world's has not", async () => {
+  const real = await read('sky-stars-earth.bin'), own = await read('sky-stars-own.bin');
+  // (Alnitak, Alnilam, Mintaka: right ascension and declination of 2000, degrees; all brighter than magnitude 2.5.)
+  const belt = [[85.19, -1.94], [84.05, -1.20], [83.00, -0.30]];
+  const near = (s: typeof real, ra: number, dec: number): number => {
+    let n = 0;
+    for (let i = 0; i < s.x.length; i++) {
+      const a = (0.5 - s.x[i] / s.w) * 360, d = (0.5 - s.y[i] / s.h) * 180, da = ((a - ra + 540) % 360) - 180;
+      if (Math.hypot(da * Math.cos((dec * Math.PI) / 180), d - dec) < 0.1 && magOf(s.light[3 * i + 1], s.w, s.h, s.y[i]) < 2.8) n++;
+    }
+    return n;
+  };
+  for (const [ra, dec] of belt) assert.equal(near(real, ra, dec), 1, `a bright star at ${ra}, ${dec}`);
+  assert.equal(belt.reduce((a, [ra, dec]) => a + near(own, ra, dec), 0), 0, "no star of Orion's belt in an invented sky");
+});
+
+test("the data list names the app's own sky, its files as they are, and no longer NASA's and ESA's", () => {
+  const list = JSON.parse(readFileSync('data/datasets.json', 'utf8')) as Array<{ id: string; licence: string; credit: string; sources: Array<{ file: string; sha256: string }> }>;
+  assert.ok(!list.some((d) => d.id === 'svs-deep-star-maps-2020'));
+  assert.ok(!list.some((d) => /Gaia/.test(d.credit)), "no credit to ESA's Gaia remains");
+  const sky = list.find((d) => d.id === 'globe-sky')!;
+  assert.match(sky.licence, /public domain/);
+  for (const s of sky.sources) {
+    const file = s.file === 'sky-bright-stars.json' ? 'scripts/' + s.file : GLOBE + s.file;
+    assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'), s.sha256, s.file);
+  }
+  assert.equal(sky.sources.length, 5);
 });
