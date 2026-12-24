@@ -129,7 +129,8 @@ try {
     await p.evaluate(() => { const pics = (window as any).__pics; pics.stack = pics.__stack; });
     const d = await differ('one', 'stack');
     console.log(`    layers stacked against the full picture: largest difference ${d.most.toFixed(2)} of 255, mean ${d.mean.toFixed(4)}`);
-    assert.ok(d.most <= 3 && d.mean < 0.2, `the layers stack to the full picture (largest ${d.most}, mean ${d.mean})`);
+    // (Eight-bit layers laid over each other round to 3 of 255 in this window, to 4 in a window of 1,916 by 1,118: D6016.)
+    assert.ok(d.most <= 4 && d.mean < 0.2, `the layers stack to the full picture (largest ${d.most}, mean ${d.mean})`);
     for (const pass of ['background', 'nebula', 'starGlow', 'stars']) assert.ok(lights[pass] > 0.05, `${pass} holds light (${lights[pass]})`);
   });
 

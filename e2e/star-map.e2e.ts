@@ -132,6 +132,15 @@ try {
   // (D6001) A new star map opens in 3D; the steps that read places off the screen choose the flat map.
   const opensDeep = () => until('s.camera.projection === "starPlane" && s.camera.eye > 0 && s.camera.tilt === 55');
   const seeFlat = async () => { await page.getByTestId('view-map').click(); await until('!s.camera.tilt && !s.camera.eye'); };
+  /**
+   * (D6016) A new star map starts in Deep space. This test is about the map itself and was written in the classic
+   * look, so each map it makes is put in "Deep Field", which stores nothing: as a map made before D6016.
+   */
+  const startsDeep = async () => {
+    assert.deepEqual(await look(), { theme: 'deep-space' }, 'a new star map starts in Deep space');
+    await read('(s.execute((w) => window.__mapmaker.bench.commands.applyTheme(w, s.spaceId, "deep-field")), null)');
+    assert.equal(await look(), null, 'in Deep Field a map stores no look');
+  };
 
   await h.step('An invented star field: choices, preview, re-roll, create', async () => {
     await page.getByTestId('project-new').click();
@@ -157,6 +166,9 @@ try {
     await page.getByTestId('create-world').click();
     await page.getByTestId('tool-rail').waitFor();
     await opensDeep();
+    await page.waitForTimeout(1500);
+    await h.screenshot('opens-in-deep-space');
+    await startsDeep();
     await h.screenshot('opens-in-3d');
     await seeFlat();
     assert.equal(await text('star-count'), '60 stars');
@@ -638,6 +650,7 @@ try {
     await page.getByTestId('create-world').click();
     await until('s.scene.stars.length > 900 && s.world.get("map_space", s.spaceId).name === "Local space"');
     await opensDeep();
+    await startsDeep();
     await seeFlat();
     const list = await stars();
     assert.equal(await text('star-count'), `${list.length.toLocaleString()} stars`);
@@ -1933,6 +1946,7 @@ try {
     await page.getByTestId('create-world').click();
     await until('s.world.get("map_space", s.spaceId).name === "Stars around Vega" && s.scene.stars.length === 271');
     await opensDeep();
+    await startsDeep();
     const vega = await star('Vega'), sun = await star('Sun');
     assert.deepEqual([vega.x, vega.y, vega.height, vega.distance], [0, 0, 0, 0], 'Vega is at the middle');
     assert.ok(Math.abs(sun.distance - 25.04) < 0.01, 'the Sun is 25 light-years from Vega');

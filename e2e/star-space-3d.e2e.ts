@@ -130,6 +130,8 @@ try {
   if (part('rest')) {
     await h.step('at rest: turning needs no new ground, a view come back to is the same, and one finished bit by bit is the same as one made at once', async () => {
       const close = { ...deep, tilt: 66, zoom: deep.zoom + 2.6 };
+      // (D6016: a square of ground left by the steps before may do for this view; rested far off first, none does.)
+      await draw('far', { ...deep, zoom: deep.zoom - 0.5 });
       const a = await draw('once', close); assert.ok(a.squares >= 2 && a.squaresMade === a.squares && !a.left, JSON.stringify(a));
       const turned = await draw('turned', { ...close, rotation: 4 }); assert.equal(turned.squaresMade, 0, 'a turn makes no ground');
       // (Rested far off, then come back while the view moves: all the ground in hand is a moving view's, as after a long zoom.)
