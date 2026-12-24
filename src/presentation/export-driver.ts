@@ -35,14 +35,14 @@ import { shown, minLakeKm2, terrainLook, seaLevelPoints, planetOf, sculptOf, ter
 import { simTerrain, simCovers, simRunoff, simCoverFrame, quickPlanetCover } from '../ui/planet-engine.ts';
 import type { RiverRain } from '../terrain/rivers.ts';
 import { makeSpaceView, type SpaceView } from '../space/space-view.ts';
-import { galaxyLens } from '../space/galaxy6-view-on.ts';
+import { draws6, galaxyLens } from '../space/galaxy6-view-on.ts';
 import type { SkyLook } from '../space/sky-look.ts';
 import { SpaceRenderer } from '../space/space-renderer.ts';
 import { loadNearbyStars } from '../space/catalogue.ts';
 import { loadExoplanets } from '../space/exoplanets.ts';
 import { spaceScene, spaceReach } from '../space/scene.ts';
 import { galaxyImageNow, galaxyImageReady } from '../space/galaxy-pictures.ts';
-import { galaxyVolume } from '../space/galaxy-volume.ts';
+import { galaxyVolume, shotOf, shotsAbout } from '../space/galaxy-volume.ts';
 import { appearanceOf, currentRender } from '../space/galaxy-look.ts';
 import { isPictureCamera, pictureView } from '../space/galaxy-picture-view.ts';
 import { galaxyAlpha } from '../space/space-renderer.ts';
@@ -628,8 +628,10 @@ export function galaxyNeedAt(world: World, shot: ShotSettings, frame: number, de
 /** (D910) A frame's galaxy drawn through the one final path before the frame is drawn, where the shot asks for it. */
 async function galaxyFrameReady(frames: GalaxyFrames | null, world0: World, shot: ShotSettings, frame: number, def: ExportPassDef, width: number, height: number): Promise<void> {
   if (!frames) return;
-  const need = galaxyNeedAt(shotLooksAt(world0, shot, frame), shot, frame, def, width, height);
-  if (need) await frames.ready(need);
+  const needAt = (at: number): GalaxyNeed | null => galaxyNeedAt(shotLooksAt(world0, shot, at), shot, at, def, width, height), need = needAt(frame);
+  // (D3014: where the camera moves, look 6 is told of the frames before and after this one)
+  const own = need && draws6(need.galaxy) ? JSON.stringify(cameraAt(shot, frame)) : '', other = (at: number) => { const n = JSON.stringify(cameraAt(shot, at)) === own ? null : needAt(at); return n && shotOf(n.view, 1); };
+  if (need) await frames.ready(need, own ? shotsAbout(other, frame, shot.frames, shot.fps) : undefined);
 }
 
 /**
@@ -639,7 +641,15 @@ async function galaxyFrameReady(frames: GalaxyFrames | null, world0: World, shot
 export function galaxyFramesOfShot(world: World, shot: ShotSettings, isCancelled?: () => boolean): GalaxyFrames | null {
   const space = world.get('map_space', shot.spaceId);
   if (!isSpaceMap(space) || spaceSettingsOf(space)?.catalogue !== 'galaxy' || !galaxyVolume()) return null;
-  return galaxyFramesFor(shot, { isCancelled });
+  return galaxyFramesFor(shot, { isCancelled }, spaceSettingsOf(space)?.galaxy);
+}
+
+/** (D3014) The galaxy of a small picture (`drawSpaceFrame` with `small`), made before that is drawn where it takes a moment (look 6); its render's picture loaded, where that is looked at. */
+export async function galaxySmallReady(world: World, shot: ShotSettings, frame: number, width: number, height: number): Promise<void> {
+  const settings = shot.spaceSeen ?? spaceSettingsOf(world.get('map_space', shot.spaceId)), scene = spaceScene(settings, timeAt(shot, frame)), galaxy = scene.galaxy, camera = cameraAt(shot, frame), look = settings?.look, render = currentRender(galaxy);
+  if (render && isPictureCamera(camera)) return preloadImages([render.file]);
+  if (!galaxy || !draws6(galaxy)) return;
+  await galaxyVolume()?.thumbSoon(galaxy, appearanceOf(galaxy.appearance), makeSpaceView(camera, width, height, spaceReach(scene, width, height, camera.rotation), !!look?.chart || !!scene.row, galaxyLens(galaxy)), { over: true, alpha: galaxyAlpha(look, shot.transparent) });
 }
 
 /** One space renderer for exports (it keeps nothing between frames but where it drew). */
@@ -670,7 +680,7 @@ export function drawSpaceFrame(ctx: CanvasRenderingContext2D, world: World, engi
   // (bare, D910: an SVG frame's marks over its picture of the galaxy: no sky and no galaxy.)
   const photo = flat && !bare ? imageNow(flat.file) : null;
   const need = galaxy && !flat && !bare && frames ? galaxyNeedOf(galaxy, look, view, transparent) : null;
-  const final = need ? frames!.pictureOf(need) : small && galaxy && !flat && !bare ? galaxyVolume()?.thumb(galaxy, appearanceOf(galaxy.appearance), view) ?? null : null;
+  const final = need ? frames!.pictureOf(need) : small && galaxy && !flat && !bare ? galaxyVolume()?.thumb(galaxy, appearanceOf(galaxy.appearance), view, { over: true, alpha: galaxyAlpha(look, transparent) }) ?? null : null;
   const volume = galaxy && !flat && !bare && galaxyVolume() ? (final ? { galaxy, look: appearanceOf(galaxy.appearance), picture: final } : { galaxy, look: appearanceOf(galaxy.appearance), still: GALAXY_STILL_SAMPLES }) : undefined;
   const realms = !all && def.passes.includes('fills'), lanes = !all && def.passes.includes('features');
   ctx.clearRect(0, 0, width, height);

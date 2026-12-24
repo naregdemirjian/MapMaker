@@ -34,6 +34,8 @@ export interface RenderJob {
   /** The working view it was taken from (its size, px): the picture so far is shown over it. */
   view: { w: number; h: number };
   stage: 'preparing' | 'rendering' | 'saving';
+  /** (D3014) How far getting ready is (of 1), where it takes a while. */
+  ready?: number;
   started: number;
   /** (D911) Held by its Stop: the tiles made are kept, and Resume carries on. */
   paused: boolean;
@@ -114,6 +116,7 @@ export async function renderGalaxy(o: { spaceId: string; galaxy: GalaxySettings;
         const t = finalTiny();
         r = await v.render(o.galaxy, o.look, shot, {
           samples: t?.samples ?? o.samples, smallSamples: t?.smallSamples, map: t?.map, tile: o.tile, signal: controller.signal, done: made, into,
+          onReady: (share) => { if (!job || made.size) return; job.ready = share; handle.update({ step: `Getting the galaxy ready: ${Math.round(100 * share)} %` }); tell(); },
           onTile: (x, y, _img, progress) => {
             made.add(`${x},${y}`);
             if (!job) return;

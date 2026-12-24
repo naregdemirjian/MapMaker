@@ -5,7 +5,7 @@
 // stays as long as the note's map, the project and the look of the map stay as they are.
 import { instant, type Instant } from '../../core-time/index.ts';
 import { noteOf, type PlanMap, type PlanNote, type Spot } from '../../domain/plan.ts';
-import { basemapFor, drawSpaceFrame, frameSetup, passDefsFor, preloadShot, renderFrame, shotFrame, shotPasses, terrainFor, type ExportPassDef } from '../../presentation/export-driver.ts';
+import { basemapFor, drawSpaceFrame, frameSetup, galaxySmallReady, passDefsFor, preloadShot, renderFrame, shotFrame, shotPasses, terrainFor, type ExportPassDef } from '../../presentation/export-driver.ts';
 import { defaultShot, type ShotSettings } from '../../presentation/sequence.ts';
 import { shotLooksAt } from '../../presentation/shot-looks.ts';
 import { cameraOver, lonLatToScreen, makeView, widerView, type Camera, type View } from '../../render-engine/camera.ts';
@@ -132,6 +132,7 @@ async function drawSeen(w: Wanted, set: ShotSettings | null, space: MapSpaceRow,
   const shot: ShotSettings = set ?? { ...defaultShot(m.space, seen ? spaceOver(plannedAt(m), cam, seen, t, sw, sh) : cam, t, t, 24, 0), overlays: [], branch: m.branch || store.branch, labels: false, graticule: false, ...(seen ? { spaceSeen: seen } : {}) };
   const frame = set && m.shot ? Math.min(m.shot.frame, set.frames - 1) : 0, basemap = await basemapFor(world0, shot.spaceId), ground = await terrainFor(world0, shot.spaceId, shot);
   await preloadShot(world0, shot, frame);
+  if (three) { const dpr = Math.min(2, window.devicePixelRatio || 1); await galaxySmallReady(shotLooksAt(world0, shot, frame), shot, frame, Math.round(sw * dpr), Math.round(sh * dpr)); }
   if (store.world !== world0 || wanted.get(w.el) !== w || !planning()) return true;
   const [g, k] = sheet(w.el, sw, sh), engine = store.engineFor(shot.branch ?? store.branch), def = { ...passDefsFor(world0, shot).find((d) => d.name === 'all')!, overlays: !!set };
   const r = (renderer ??= new MapRenderer());

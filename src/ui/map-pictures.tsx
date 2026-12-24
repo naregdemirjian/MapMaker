@@ -6,7 +6,8 @@
 // the hands have rested longer, and is then drawn anew. (A note's picture of its map is Plan's own: plan/small.ts.)
 import { useEffect, useRef } from 'react';
 import type { Instant } from '../core-time/index.ts';
-import { basemapFor, drawSpaceFrame, frameSetup, passDefsFor, preloadShot, shotFrame, shotPasses, terrainFor, type ExportPassDef } from '../presentation/export-driver.ts';
+import { basemapFor, drawSpaceFrame, frameSetup, galaxySmallReady, passDefsFor, preloadShot, shotFrame, shotPasses, terrainFor, type ExportPassDef } from '../presentation/export-driver.ts';
+import { look6 } from '../space/galaxy6-view-on.ts';
 import { posterCamera } from '../presentation/poster.ts';
 import { defaultShot, type ShotSettings } from '../presentation/sequence.ts';
 import { shotLooksAt, shotWorld } from '../presentation/shot-looks.ts';
@@ -45,7 +46,7 @@ let renderer: MapRenderer | null = null, timer = 0, busy = false, touched = -Inf
 const DRAWN = 2;
 /** What a picture hangs on beside what it is of: the project as it was last changed, and how the map is seen. */
 function stampOf(of: PictureOf): string {
-  const head = `${DRAWN}:${store.journal.head}`;
+  const head = `${DRAWN}:${store.journal.head}${look6() ? ':6' : ''}`;
   if ('shot' in of) return `${head}`;
   const c = of.camera, r = (n: number | undefined) => (n === undefined ? '' : Math.round(n * 1000));
   return [head, of.fit ? 'fit' : '', of.plain ? `plain ${of.plain.who ?? ''} ${of.plain.changed ?? ''}` : '', of.space, of.branch, of.t.day, of.t.ms, of.seen ?? store.flatView(of.space, false), c.projection, r(c.lon), r(c.lat), r(c.zoom), r(c.rotation), r(c.tilt), c.target?.map(r).join(':') ?? ''].join('|');
@@ -153,6 +154,7 @@ async function draw(w: Want): Promise<HTMLCanvasElement | 'more' | null> {
   r.quality = { tolerance: 0.5, margin: 0 }; r.caching = 'off'; r.flatPainter.sketch = true;
   // (Drawn as the map itself or the shot is seen, but no names, marks or texts: they are too small to read.)
   const diagram = 'shot' in of ? undefined : of.plain, looked = set ? shotLooksAt(world, shot, frame) : diagram?.who ? othersGrey(world, diagram.who) : world, all = passDefsFor(world, shot).find((d) => d.name === 'all')!, def: ExportPassDef = { ...all, passes: all.passes.filter((x) => !WORDS.has(x)), overlays: false };
+  if (three) { await galaxySmallReady(looked, shot, frame, W, H); if (store.world !== world) return null; }
   if (three) { drawSpaceFrame(g, looked, engine, shot, frame, def, W, H, true, null, false, LARGER3); return pic; }
   g.setTransform(k, 0, 0, k, 0, 0);
   if (star) {

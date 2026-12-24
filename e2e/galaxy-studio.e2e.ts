@@ -58,6 +58,8 @@ const h = new Harness(process.env.GALAXY_PORT ? `galaxy-studio-${process.env.GAL
 const REF = join(ROOT, 'e2e', 'reference', 'galaxy-stills');
 const WRITE = process.env.GALAXY_FINGERPRINTS === 'write', ADD = process.env.GALAXY_FINGERPRINTS === 'add';
 const ONLY = process.env.GALAXY_STUDIO_ONLY;
+// (D3014) With look 6 on (GALAXY_LOOK6): a draft is a finished picture with one ray, and one no larger than a map is drawn in one go, so what is to be stopped half way is larger.
+const LOOK6 = !!process.env.GALAXY_LOOK6;
 // (D911) Several steps at once: GALAXY_STUDIO_ONLY=face,ride.
 const ONLY_LIST = ONLY?.split(',');
 const only = (k: string): boolean => !ONLY_LIST || ONLY_LIST.includes(k);
@@ -750,7 +752,7 @@ async function main(): Promise<void> {
   if (only('final')) await h.step('one final path (D909): the pieces match the whole close in; a poster and a zoomable picture written and read back; the poster window on a galaxy map; the studio and a big picture sharing the card', async () => {
     page.setDefaultTimeout(900000);
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
-    const MW = GALAXIES[0][1];
+    const MW = LOOK6 ? { ...GALAXIES[0][1], layout: 2 } : GALAXIES[0][1];
     // The pieces match the whole: the Milky Way close in (its close maps in use), drawn as one tile and in tiles of 128.
     // (GALAXY_FINAL_FROM=files starts at the files, =sharing at the studio beside a big picture.)
     const from = process.env.GALAXY_FINAL_FROM ?? '';
@@ -806,7 +808,7 @@ async function main(): Promise<void> {
     await page.getByTestId('poster-by-pixels').check();
     await page.getByTestId('poster-width').fill('1000');
     await page.getByTestId('poster-format').selectOption('png');
-    await page.waitForFunction(() => { const c = document.querySelector('[data-testid=poster-preview]') as HTMLCanvasElement; if (c.style.opacity !== '1') return false; const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 90) n++; return n > 200; }, null, { timeout: 60000 });
+    await page.waitForFunction(() => { const c = document.querySelector('[data-testid=poster-preview]') as HTMLCanvasElement; if (c.style.opacity !== '1') return false; const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 90) n++; return n > 200; }, null, { timeout: LOOK6 ? 300000 : 60000 });
     await page.getByTestId('poster-details').locator('summary').click();
     assert.match(await page.getByTestId('poster-ground').textContent() ?? '', /^A pixel spans about [\d,.]+ light-years at the middle\.$/);
     await h.screenshot('final-poster-dialog');
@@ -881,18 +883,21 @@ async function main(): Promise<void> {
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     await page.waitForFunction(() => ((window as any).__mapmaker.galaxyVolume()?.drawn?.samples ?? 0) >= 2, undefined, { polling: 500 });
     await page.evaluate(([g, c]) => (window as any).__mapmaker.galaxyFinalStart(g, c, 256, 160, 2), [MW, camS] as const);
+    // (look 6's map is finished by now and asks for no more frames; in use the render's or the poster's job tells it)
+    if (LOOK6) await page.evaluate(() => (window as any).__mapmaker.store.notify());
     await page.getByTestId('galaxy-held').waitFor({ timeout: 10000 });
     assert.equal(await page.getByTestId('galaxy-held').textContent(), 'A render is being made · the 3D view waits');
     assert.ok(((await page.evaluate(() => (window as any).__mapmaker.galaxyVolume()?.drawn?.samples)) ?? 0) >= 2, 'the map keeps its picture meanwhile');
     await h.screenshot('final-map-waits');
     await page.evaluate(() => (window as any).__mapmaker.galaxyFinalDone());
+    if (LOOK6) await page.evaluate(() => (window as any).__mapmaker.store.notify());
     await page.getByTestId('galaxy-held').waitFor({ state: 'detached' });
   });
 
   if (only('shots')) await h.step('shots through the one final path (D910): a frame in pieces as drawn whole; the galaxy drawn once for every frame and layer, the layers lining up with the whole; the files and an SVG frame opened again; "Draft (as today)" as before', async () => {
     page.setDefaultTimeout(900000);
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
-    const MW = GALAXIES[0][1];
+    const MW = LOOK6 ? { ...GALAXIES[0][1], layout: 2 } : GALAXIES[0][1];
     // A frame in pieces against the same frame drawn whole: the frames' grid of 256 px, a shot's view tilted.
     const camF = { lon: -60, lat: 30, zoom: 0.4, rotation: 0, projection: 'equirectangular' };
     // (GALAXY_SHOTS_FROM=export starts at the export, =draft at the draft.)
@@ -1029,7 +1034,8 @@ async function main(): Promise<void> {
     await setShot({ frames: 2 });
     n0 = await drawn();
     const dirD = await exportNow('export-preview');
-    assert.equal((await drawn()) - n0, 0, 'a draft draws nothing through the final path');
+    assert.equal((await drawn()) - n0, LOOK6 ? 1 : 0, 'a draft draws nothing through the final path');
+    if (!LOOK6) {
     const draft = frameOf(dirD, 'all', 0);
     const cam = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.all('sequence')[0].settings).camera[0].camera; });
     const still = await h.hook<number[]>('galaxyStill', MW, cam, draft.width, draft.height, 32);
@@ -1045,6 +1051,7 @@ async function main(): Promise<void> {
     }
     console.log(`  (a draft frame against today's still of 32 samples laid on the sky: on average ${(dsum / dn).toFixed(3)} levels, ${(100 * dfar / dn).toFixed(3)} % of pixels more than 2 apart: the places' symbols)`);
     assert.ok(dfar / dn < 0.005 && dsum / dn < 0.5, 'a draft frame is today\'s');
+    }
     await page.getByTestId('export-galaxy').selectOption('good');
     await page.evaluate(() => (window as any).__mapmaker.setTinyFinals(null));
     await h.screenshot('shots-export-done');
@@ -1068,7 +1075,8 @@ async function main(): Promise<void> {
     await page.evaluate(() => (window as any).__mapmaker.setTinyFinals({ samples: 2, smallSamples: 2, map: 1024 }));
     const camera = await page.evaluate(() => (window as any).__mapmaker.store.camera);
     // A render of 768 x 448 in tiles of 128 (24 tiles), held after its first tiles by the status bar's Stop.
-    assert.equal(await h.hook('galaxyRenderBegin', 768, 448, 128), true);
+    const [rw, rh] = LOOK6 ? [2400, 1400] : [768, 448];
+    assert.equal(await h.hook('galaxyRenderBegin', rw, rh, 128), true);
     await page.waitForFunction(() => ((window as any).__mapmaker.galaxyRenderJob()?.progress ?? 0) > 0.15, undefined, { polling: 100 });
     await page.getByTestId('jobs-stop').click();
     await page.waitForFunction(() => (window as any).__mapmaker.galaxyRenderJob()?.paused === true && !(window as any).__mapmaker.galaxyRenderJob()?.finalBusy, undefined, { polling: 100 });
@@ -1096,7 +1104,7 @@ async function main(): Promise<void> {
     await page.getByTestId('galaxy-studio').waitFor({ state: 'detached' });
     await page.waitForFunction(() => !(window as any).__mapmaker.galaxyRenderJob(), undefined, { polling: 500 });
     // (Against the same made at once in the same tiles: what holding changes; the tiles against one whole are 6a's measure.)
-    const cmp = await h.hook<{ mean: number; most: number; off: number }>('galaxyRenderAgainstWhole', camera, 768, 448, 48, 128);
+    const cmp = await h.hook<{ mean: number; most: number; off: number }>('galaxyRenderAgainstWhole', camera, rw, rh, 48, 128);
     console.log(`  (the render held and resumed against the same made at once: on average ${cmp.mean.toFixed(4)} levels, at most ${cmp.most}, ${cmp.off} values apart)`);
     assert.ok(cmp.most <= 1 && cmp.mean <= 0.01, `held and resumed, the same picture (at most ${cmp.most} apart)`);
     // A poster made at once, then the same held and resumed, with "Also give the map this photograph".
@@ -1105,7 +1113,7 @@ async function main(): Promise<void> {
     await page.getByTestId('menu-file').click(); await page.getByTestId('command-export').click(); await page.getByTestId('export-export-poster').click();
     await page.getByTestId('poster-dialog').waitFor();
     await page.getByTestId('poster-by-pixels').check();
-    await page.getByTestId('poster-width').fill('1100');
+    await page.getByTestId('poster-width').fill(LOOK6 ? '2400' : '1100');
     await page.getByTestId('poster-format').selectOption('png');
     if (await page.getByTestId('poster-photo').isChecked()) await page.getByTestId('poster-photo').uncheck();
     await page.waitForFunction(() => (document.querySelector('[data-testid=poster-preview]') as HTMLCanvasElement)?.style.opacity === '1', undefined, { polling: 200 });
@@ -1156,7 +1164,7 @@ async function main(): Promise<void> {
   if (only('starts')) await h.step('starting points, Surprise me, variations, Before, My galaxies and this project\'s galaxies; star birth set by the kind (D913)', async () => {
     page.setDefaultTimeout(300000);
     const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
-    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300 });
+    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300, ...(LOOK6 ? { timeout: 1500000 } : {}) });
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); localStorage.removeItem('mapmaker.myGalaxies'); });
     await page.getByTestId('project-new').click();
     await page.getByTestId('project-name').fill('Starts');
@@ -1355,7 +1363,7 @@ async function main(): Promise<void> {
   if (only('smooth')) await h.step('round and lens-shaped galaxies (D914): the smooth starts and the Sombrero; the kind before the spirals; Roundness and the middle\'s light', async () => {
     page.setDefaultTimeout(300000);
     const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
-    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300 });
+    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300, ...(LOOK6 ? { timeout: 1500000 } : {}) });
     // (The pointer moved off the starts, so that no preview shows in the pictures.)
     const away = async () => { await page.mouse.move(700, 1110); if (await page.getByTestId('gs-shown').count()) await page.getByTestId('gs-shown').waitFor({ state: 'detached' }); };
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
@@ -1499,7 +1507,7 @@ async function main(): Promise<void> {
   if (only('lively')) await h.step('ragged galaxies and starbursts (D918): the lively starts beside their twins; the kind past Sd; Where stars are born and Lopsided; kept with the map', async () => {
     page.setDefaultTimeout(300000);
     const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
-    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300 });
+    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300, ...(LOOK6 ? { timeout: 1500000 } : {}) });
     const away = async () => { await page.mouse.move(700, 1110); if (await page.getByTestId('gs-shown').count()) await page.getByTestId('gs-shown').waitFor({ state: 'detached' }); };
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
     await page.getByTestId('project-new').click();
@@ -1572,7 +1580,7 @@ async function main(): Promise<void> {
   if (only('side')) await h.step('the side view (D919): the starts seen from the side beside their twins; From the side\'s five dials; the Sombrero 6° above its plane; kept with the map, its star systems riding the bent edges', async () => {
     page.setDefaultTimeout(300000);
     const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
-    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300 });
+    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300, ...(LOOK6 ? { timeout: 1500000 } : {}) });
     const away = async () => { await page.mouse.move(700, 1110); if (await page.getByTestId('gs-shown').count()) await page.getByTestId('gs-shown').waitFor({ state: 'detached' }); };
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
     await page.getByTestId('project-new').click();
@@ -1642,7 +1650,7 @@ async function main(): Promise<void> {
   if (only('around')) await h.step('round the galaxy (D920): the faint starts beside their twins; How faint, the faint glow round it, its size, the star clusters; the Little galaxies card; kept with the map', async () => {
     page.setDefaultTimeout(300000);
     const text = async (id: string) => (await page.getByTestId(id).textContent()) ?? '';
-    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300 });
+    const thumbsReady = (sel: string, n: number) => page.waitForFunction(([q, k]) => document.querySelectorAll(`${q} canvas[data-ready="1"]`).length >= (k as number), [sel, n] as const, { polling: 300, ...(LOOK6 ? { timeout: 1500000 } : {}) });
     const away = async () => { await page.mouse.move(700, 1110); if (await page.getByTestId('gs-shown').count()) await page.getByTestId('gs-shown').waitFor({ state: 'detached' }); };
     await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); });
     await page.getByTestId('project-new').click();

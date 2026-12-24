@@ -95,6 +95,7 @@ export async function makeFilmOf(a: GalaxyFilmAsk): Promise<void> {
     const out = await makeGalaxyFilm({
       galaxy: a.galaxy, look: a.look, camera: a.camera, radius: a.radius, move: a.move, frames: p.frames, samples: a.samples, plan: vp,
       onProgress: (d) => { set({ done: d }); if (!held) handle.update({ share: d / p.frames, step: `Frame ${Math.min(p.frames, Math.floor(d) + 1).toLocaleString('en-GB')} of ${p.frames.toLocaleString('en-GB')}` }); },
+      onReady: (share) => { if (!held) handle.update({ step: `Getting the galaxy ready: ${Math.round(100 * share)} %` }); },
       isCancelled: () => thrown, isHeld: () => held, whenGoOn: () => new Promise<void>((r) => { goOn = r; }),
       onFrame: watch ? (i, c) => watched(i, c) : undefined,
     });

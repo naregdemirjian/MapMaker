@@ -11,7 +11,8 @@
 import type { GalaxySettings } from '../space/galaxy.ts';
 import type { GalaxyAppearance } from '../space/galaxy-look.ts';
 import { galaxyShapeKey } from '../space/galaxy-look.ts';
-import { galaxyVolume, cardBack, shotOf, shotKey, type FinalPass, type GalaxyVolume } from '../space/galaxy-volume.ts';
+import { galaxyVolume, cardBack, shotOf, shotKey, type FinalPass, type GalaxyVolume, type ShotsAbout } from '../space/galaxy-volume.ts';
+import { draws6 } from '../space/galaxy6-view-on.ts';
 import type { SpaceView } from '../space/space-view.ts';
 import { tilesIn, finalTiny } from './galaxy-tiles.ts';
 import { cameraMoves, type ShotSettings } from './sequence.ts';
@@ -62,7 +63,7 @@ export class GalaxyFrames {
   /** The galaxy and look the pass was begun with: another needs another pass (maps painted again). */
   private passFor = '';
   /** The pictures drawn last (a frame's see-through and sky forms at most), by their keys. */
-  private kept = new Map<string, OffscreenCanvas>();
+  private kept = new Map<string, { canvas: OffscreenCanvas; about: string }>();
   /** Pictures drawn through the final path so far (for the tests and the decision's measures). */
   drawn = 0;
   /** The last picture's exposure. */
@@ -74,12 +75,12 @@ export class GalaxyFrames {
   constructor(samples: number, o: { isCancelled?: () => boolean; onTile?: (pixels: number) => void } = {}) { this.samples = samples; this.o = o; }
 
   /** The picture drawn for a need, if `ready` has drawn it. */
-  pictureOf(n: GalaxyNeed): OffscreenCanvas | null { return this.kept.get(needKey(n)) ?? null; }
+  pictureOf(n: GalaxyNeed): OffscreenCanvas | null { return this.kept.get(needKey(n))?.canvas ?? null; }
 
-  /** A need's picture drawn through the final path, unless drawn already. Rejects when the export is stopped. */
-  async ready(n: GalaxyNeed): Promise<OffscreenCanvas> {
-    const key = needKey(n), had = this.kept.get(key);
-    if (had) return had;
+  /** A need's picture drawn through the final path, unless drawn already. Rejects when the export is stopped. (D3014) `about`: the frames before and after it, where the camera moves: a galaxy of look 6 passes softly from one fineness to the next. */
+  async ready(n: GalaxyNeed, about?: ShotsAbout): Promise<OffscreenCanvas> {
+    const own = needKey(n), others = about ? about.frames.map((f) => `${f.off}:${shotKey(f.shot)}`).join() : '', had = this.kept.get(own), key = own + others;
+    if (had?.about === others) return had.canvas;
     const shot = shotOf(n.view, 1), t = finalTiny();
     const samples = t?.samples ?? this.samples;
     const pause = (): Promise<void> => { if (this.o.isCancelled?.()) this.stopper.abort(); return new Promise<void>((r) => setTimeout(r, 0)); };
@@ -98,9 +99,9 @@ export class GalaxyFrames {
           this.endPass();
           this.vol = galaxyVolume();
           if (!this.vol) throw new Error('This computer cannot draw the galaxy in 3D.');
-          this.pass = await this.vol.finalBegin(n.galaxy, n.look, shot, { samples, alpha: n.alpha, signal: this.stopper.signal, pause, smallSamples: t?.smallSamples, map: t?.map });
+          this.pass = await this.vol.finalBegin(n.galaxy, n.look, shot, { samples, alpha: n.alpha, over: true, signal: this.stopper.signal, pause, smallSamples: t?.smallSamples, map: t?.map, about });
           this.passFor = passFor;
-        } else this.pass = await this.vol!.finalAim(this.pass, shot, { alpha: n.alpha });
+        } else this.pass = await this.vol!.finalAim(this.pass, shot, { alpha: n.alpha, about });
         for (let i = 0; i < tiles.length; i++) {
           if (done.has(i)) continue;
           const [x, y, w, h] = tiles[i];
@@ -120,7 +121,7 @@ export class GalaxyFrames {
     this.drawn++; picturesDrawn++;
     // (A frame needs its see-through form and its form on the sky at most: older pictures go.)
     if (this.kept.size >= 2) this.kept.delete(this.kept.keys().next().value!);
-    this.kept.set(key, out);
+    this.kept.delete(own); this.kept.set(own, { canvas: out, about: others });
     return out;
   }
 
@@ -133,8 +134,8 @@ export class GalaxyFrames {
   end(): void { this.endPass(); this.kept.clear(); }
 }
 
-/** A shot's galaxy frames, or null for "Draft (as today)" (each frame's quick picture, as before step 6b). */
-export function galaxyFramesFor(shot: { galaxyDrawing?: unknown; camera?: ShotSettings['camera'] }, o: { isCancelled?: () => boolean; onTile?: (pixels: number) => void } = {}): GalaxyFrames | null {
+/** A shot's galaxy frames, or null for "Draft (as today)" (each frame's quick picture, as before step 6b); of a galaxy of look 6 (D3014) every frame is a finished picture, a draft with one ray a pixel. */
+export function galaxyFramesFor(shot: { galaxyDrawing?: unknown; camera?: ShotSettings['camera'] }, o: { isCancelled?: () => boolean; onTile?: (pixels: number) => void } = {}, galaxy?: GalaxySettings): GalaxyFrames | null {
   const d = GALAXY_DRAWINGS.find((x) => x.id === galaxyDrawingOf(shot))!;
-  return d.samples ? new GalaxyFrames(d.samples, o) : null;
+  return d.samples || draws6(galaxy) ? new GalaxyFrames(d.samples || 1, o) : null;
 }

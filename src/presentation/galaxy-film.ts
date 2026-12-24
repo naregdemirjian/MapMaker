@@ -8,10 +8,10 @@
 import type { Camera } from '../render-engine/camera.ts';
 import type { GalaxySettings } from '../space/galaxy.ts';
 import type { GalaxyAppearance } from '../space/galaxy-look.ts';
-import { galaxyVolume, cardBack, shotOf, shotKey, type FinalPass, type GalaxyVolume } from '../space/galaxy-volume.ts';
+import { galaxyVolume, cardBack, shotOf, shotKey, shotsAbout, type FinalPass, type GalaxyVolume } from '../space/galaxy-volume.ts';
 import { grainSeedOf } from '../space/galaxy-camera.ts';
 import { makeSpaceView, CAMERA_DISTANCE } from '../space/space-view.ts';
-import { galaxyLens } from '../space/galaxy6-view-on.ts';
+import { draws6, galaxyLens } from '../space/galaxy6-view-on.ts';
 import { tilesIn, finalTiny } from './galaxy-tiles.ts';
 import { VideoFileEncoder, type VideoPlan } from './video-encoder.ts';
 import { MemoryFile } from '../export/memory-file.ts';
@@ -86,7 +86,7 @@ export const FILM_TILE = 256;
  */
 export async function makeGalaxyFilm(o: {
   galaxy: GalaxySettings; look: GalaxyAppearance; camera: Camera; radius: number; move: FilmMove; frames: number; samples: number; plan: VideoPlan;
-  onProgress?: (framesDone: number) => void; isCancelled?: () => boolean; isHeld?: () => boolean; whenGoOn?: () => Promise<void>;
+  onProgress?: (framesDone: number) => void; /** (D3014) How far getting the galaxy ready is (of 1), before the first frame. */ onReady?: (share: number) => void; isCancelled?: () => boolean; isHeld?: () => boolean; whenGoOn?: () => Promise<void>;
   /** (For the tests) Each frame as drawn, before it is encoded. */
   onFrame?: (i: number, frame: OffscreenCanvas) => void | Promise<void>;
 }): Promise<{ blob: Blob; exposure: number; seconds: number; frames: number }> {
@@ -108,15 +108,15 @@ export async function makeGalaxyFilm(o: {
   const end = (): void => { if (vol && pass) vol.finalEnd(pass); pass = null; };
   try {
     for (let i = 0; i < o.frames; i++) {
-      const shot = shotAt(i), done = new Set<number>();
+      const shot = shotAt(i), done = new Set<number>(), about = draws6(o.galaxy) ? shotsAbout(shotAt, i, o.frames, o.plan.fps, o.move === 'round') : undefined;
       for (let lost = 0; done.size < tiles.length;) {
         try {
           if (o.isCancelled?.()) throw new Error('Stopped: no film was saved.');
           if (!pass) {
             vol = galaxyVolume();
             if (!vol) throw new Error('This computer cannot draw the galaxy in 3D.');
-            pass = await vol.finalBegin(o.galaxy, o.look, shot, { samples, signal: stopper.signal, pause, smallSamples: tiny?.smallSamples, map: tiny?.map, exposure, grainSeed });
-          } else pass = await vol!.finalAim(pass, shot, { exposure });
+            pass = await vol.finalBegin(o.galaxy, o.look, shot, { samples, signal: stopper.signal, pause, smallSamples: tiny?.smallSamples, map: tiny?.map, exposure, grainSeed, about, onReady: (share) => { if (!i && !done.size) o.onReady?.(share); } });
+          } else pass = await vol!.finalAim(pass, shot, { exposure, about });
           exposure ??= pass.exposure;
           for (let k = 0; k < tiles.length; k++) {
             if (done.has(k)) continue;

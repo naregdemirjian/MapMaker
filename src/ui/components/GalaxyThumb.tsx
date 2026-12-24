@@ -27,22 +27,23 @@ const keyOf = (g: GalaxySettings, view: ThumbView, w: number, h: number, radius?
 function pump(): void {
   if (running) return;
   running = true;
-  const next = () => {
+  const next = async () => {
     const job = queue.shift();
     if (!job) { running = false; return; }
     let c = made.get(job.key) ?? null;
     if (!c) {
       const vol = galaxyVolume();
       try {
-        c = vol ? vol.thumb(job.g, appearanceOf(job.g.appearance), makeSpaceView(job.radius ? { ...cameraOf(job.view), zoom: 0.1 } : cameraOf(job.view), job.w, job.h, job.radius ?? galaxyModel(job.g).radiusLy, false, galaxyLens(job.g))) : null;
+        // (D3014: one of look 6 is made first, beside the map's view, in the time that leaves.)
+        c = vol ? await vol.thumbSoon(job.g, appearanceOf(job.g.appearance), makeSpaceView(job.radius ? { ...cameraOf(job.view), zoom: 0.1 } : cameraOf(job.view), job.w, job.h, job.radius ?? galaxyModel(job.g).radiusLy, false, galaxyLens(job.g))) : null;
       } catch { c = null; }
       if (c) { made.set(job.key, c); if (made.size > 120) made.delete(made.keys().next().value!); }
     }
     job.done(c);
     // (One a frame, with a breath between: the studio's own picture and its dials come first.)
-    setTimeout(() => requestAnimationFrame(next), 30);
+    setTimeout(() => requestAnimationFrame(() => void next()), 30);
   };
-  requestAnimationFrame(next);
+  requestAnimationFrame(() => void next());
 }
 
 /** Asks for a picture; `cancel` drops the ask if it is still waiting. */

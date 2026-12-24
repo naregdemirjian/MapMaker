@@ -4,7 +4,7 @@
 // by its dust. How many and how bright: by the real sky's counts for a galaxy 60 million parsecs off.
 import type { Card6, Pic } from './galaxy6-card.ts';
 import { gauss, uni } from './galaxy6-lots.ts';
-import type { Eye6, PhotoJob } from './galaxy6-photo.ts';
+import { middleOf, type Eye6, type PhotoJob } from './galaxy6-photo.ts';
 
 /** Far galaxies and stars in front over the whole sphere, for an eye fifteen radii off (it sees a twenty-fifth of the sky it would from three): some 1,100 (most of them mere specks) and 60 in a first view. */
 export const FAR_GALAXIES = 400_000, FRONT_STARS = 21_000;
@@ -28,20 +28,21 @@ const seed = (lot: number, star: boolean): number => 1000 * lot + (star ? 811 : 
 /** How far from its middle a law falls under NOTHING. */
 const reach = (r: number): number => Math.min(REACH, Math.ceil(r + 1.5));
 
-/** What of the sky is in the picture: SKY_NUMBERS each. */
-export function skyInView(D: Float32Array, lot: number, e: Eye6, galaxies = FAR_GALAXIES): number[] {
-  const out: number[] = [], { right: R, up: U, forward: F, width: W, height: H } = e, f = e.focal, wide = W / 2 + REACH, high = H / 2 + REACH;
-  for (let n = 0, m = D.length / 3; n < m; n++) {
+/** What of the sky is in the picture: SKY_NUMBERS each. `big`: how large what counts in pixels is drawn in it. */
+export function skyInView(D: Float32Array, lot: number, e: Eye6, galaxies = FAR_GALAXIES, big = 1): number[] {
+  const out: number[] = [], { right: R, up: U, forward: F, width: W, height: H } = e, f = e.focal, [mx, my] = middleOf(e), far = REACH * Math.max(big, 1), m = D.length / 3, share = e.sky ?? 1;
+  for (let n = 0; n < m; n++) {
+    if (n === Math.ceil(share * galaxies)) n = Math.max(n, galaxies); if (n >= galaxies + share * (m - galaxies)) break;
     const x = D[3 * n], y = D[3 * n + 1], z = D[3 * n + 2], d = x * F[0] + y * F[1] + z * F[2];
     if (d < 0.2) continue;
     const a = (f * (x * R[0] + y * R[1] + z * R[2])) / d, b = (f * (x * U[0] + y * U[1] + z * U[2])) / d;
-    if (Math.abs(a) > wide || Math.abs(b) > high) continue;
-    if (n < galaxies) farGalaxy(out, n, lot, W / 2 + a, H / 2 + b); else frontStar(out, n - galaxies, lot, W / 2 + a, H / 2 + b);
+    const px = mx + a, py = my + b; if (px < -far || py < -far || px > W + far || py > H + far) continue;
+    if (n < galaxies) farGalaxy(out, n, lot, px, py, big); else frontStar(out, n - galaxies, lot, px, py);
   }
   return out;
 }
 /** One far galaxy: three in ten round, half of them discs, the others unruly knots; redder the farther, the larger ones nearer. */
-function farGalaxy(out: number[], i: number, lot: number, x: number, y: number): void {
+function farGalaxy(out: number[], i: number, lot: number, x: number, y: number, big: number): void {
   const s = seed(lot, false), u = (k: number): number => uni(i, 1, k, s), g = (k: number): number => gauss(i, 2, 2 * k, s);
   const a = 0.4 * (1 - u(0) * (1 - (8 / 0.4) ** -1.9)) ** (-1 / 1.9), kind = u(1), far = u(4) ** (a < 1.5 ? 0.6 : 1.8), bright = 1.4 * Math.exp(0.55 * g(0)) * (a > 1.2 ? 1 : 1.6), slant = Math.PI * u(2);
   if (kind < 0.3) out.push(x, y, reach(a * (Math.log((1.5 * bright) / NOTHING) / 1.7) ** (1 / 0.65)), SKY.round, a, 0.6 + 0.4 * u(3), slant, 0, bright, far, 0, 0);
@@ -50,7 +51,7 @@ function farGalaxy(out: number[], i: number, lot: number, x: number, y: number):
     out.push(x, y, reach((a * Math.log((1.4 * bright) / NOTHING)) / 1.3), arms ? SKY.arms : SKY.disc, a, q, slant, 2 * Math.PI * u(6), bright, far, u(5) < 0.5 ? 1 : -1, 0);
   } else for (let m = 0, n = 2 + Math.floor(4 * u(7)); m < n; m++) {
     const w = a * (0.25 + 0.4 * u(8 + (m % 5))), l = 0.5 * bright * u(12 - (m % 5));
-    out.push(x + 0.8 * a * g(1 + 2 * m), y + 0.8 * a * g(2 + 2 * m), reach(w * Math.sqrt(2 * Math.log(Math.max(l / NOTHING, 2))) + 1), SKY.knot, w, 1, 0, 0, 0.55 * l, 0.78 * l, l, 0);
+    out.push(x + 0.8 * a * big * g(1 + 2 * m), y + 0.8 * a * big * g(2 + 2 * m), reach(w * Math.sqrt(2 * Math.log(Math.max(l / NOTHING, 2))) + 1), SKY.knot, w, 1, 0, 0, 0.55 * l, 0.78 * l, l, 0);
   }
 }
 /** One star before the galaxy: many faint ones to a bright one; golden, red or blue. */
@@ -111,7 +112,7 @@ export class Sky6 {
       kind: 'sky', units: 1, step: 1, weight: 1, ready: () => this.card.ahead(SKY_VS, SKY_FS),
       draw: () => {
         if (e.chart) return;
-        const p = this.card.program(SKY_VS, SKY_FS), a = new Float32Array(skyInView((this.D ??= skyDirections(this.lot)), this.lot, e));
+        const p = this.card.program(SKY_VS, SKY_FS), a = new Float32Array(skyInView((this.D ??= skyDirections(this.lot)), this.lot, e, FAR_GALAXIES, big));
         this.many = a.length / SKY_NUMBERS;
         this.card.into(into); this.card.use(p, { u_size: [e.width, e.height], u_big: big, u_through: through, u_gain: gain });
         gl.bindVertexArray(this.hand); gl.bindBuffer(gl.ARRAY_BUFFER, this.box); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STREAM_DRAW);

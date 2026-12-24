@@ -59,6 +59,7 @@ import { DEFAULT_SKY } from '../space/sky-look.ts';
 import type { TerrainLook } from '../terrain/look.ts';
 import { pictureCamera } from '../space/galaxy-picture-view.ts';
 import { spaceCamera } from '../space/space-view.ts';
+import { galaxyOpens } from '../space/galaxy6-view-on.ts';
 import { simTerrain, simParams, simCover, simCoverFrame, simRunoff, quickPlanetCover, setFoundationProject, defaultWorkers } from './planet-engine.ts';
 import { reliefFor, reliefKey, reliefLoaded, loadRelief, makeRelief, makeGround, makeLakes, bestLoaded, QUALITIES, GROUND_VERSION, reliefParts, reliefSeconds, finerFromKept, type ReliefQuality } from './planet-relief.ts';
 import type { PlanetLakes } from '../planet/detail/lakes.ts';
@@ -2143,7 +2144,7 @@ export class AppStore {
         // (D537, history-22) A round map with no view kept opens on the land its countries hold at the date viewed (the
         // Mongols fill the view, not a corner of it); the whole world when none is held. Kept once the history is read.
         const land = !picture && !flat ? this.landCamera() : null;
-        c = picture ? pictureCamera() : flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), this.mapSize[0], this.mapSize[1]) : {}) } : isSpaceMap(here) ? spaceCamera() /* (D622) a space map seen from above at an angle, on the Timeline's small map too */ : land ?? defaultCamera();
+        c = picture ? pictureCamera() : flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), this.mapSize[0], this.mapSize[1]) : {}) } : isSpaceMap(here) ? this.spaceHome() /* (D622) a space map seen from above at an angle, on the Timeline's small map too */ : land ?? defaultCamera();
         if (land !== undefined) this.cameras.set(key, c);
         if (land) this.opening.set(key, { c, w: this.mapSize[0], h: this.mapSize[1] });
       }
@@ -2177,7 +2178,12 @@ export class AppStore {
     if (picture) return pictureCamera();
     if (star) return fitStarCamera(star.radiusLy, w, h);
     const f = flat ? flatOf(sp) : null;
-    return flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), w, h) : {}) } : isSpaceMap(sp) ? spaceCamera() : defaultCamera();
+    return flat ? { ...flatCamera(), ...(f ? flatFit(f, radiusOf(sp), w, h) : {}) } : isSpaceMap(sp) ? this.spaceHome(id) : defaultCamera();
+  }
+  /** The view a map of space opens with, all of it in sight; (D3015) a galaxy of the new look a little nearer, as the map's panel (or a shot's frame) allows. */
+  spaceHome(id = this.spaceId, [w, h] = this.mapSize): Camera {
+    const st = this.seenSpace(this.world?.get('map_space', id));
+    return spaceCamera(st?.look?.chart ? 0 : galaxyOpens(st?.galaxy, w, h));
   }
   setCamera(c: Camera) { this.cameras.set(this.cameraKey(), c); this.atHome.delete(this.spaceId); this.notifyLive(); }
   /** (D7010) The view put on something elsewhere, at once: where nothing of the picture before can be carried there, it is drawn finely straight away (MapView). */

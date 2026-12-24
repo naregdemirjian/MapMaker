@@ -2,7 +2,8 @@
 // under its mark; where a picture taken from one side lies in another view (so that the last picture follows the map until
 // the next is there); how much of the galaxy a view shows; and the one exposure of a galaxy, by the height it is seen from.
 import { ownFrame, type SpaceView } from './space-view.ts';
-import { type Eye6, type V3 } from './galaxy6-photo.ts';
+import type { GalaxyShot } from './galaxy-volume.ts';
+import { FAR_OFF, middleOf, type Eye6, type V3 } from './galaxy6-photo.ts';
 import { armsLight, curveOf, DEVELOP, heldShare } from './galaxy6-photo-tone.ts';
 import { EXT, RADIUS } from './galaxy6-settings.ts';
 
@@ -20,11 +21,21 @@ export function eyeOf(view: SpaceView, k: number, ly: number): { eye: Eye6; at: 
   const cx = (o.x + o.w / 2) * k, cy = (o.y + o.h / 2) * k, width = Math.round(2 * Math.max(cx, w - cx)), height = Math.round(2 * Math.max(cy, h - cy));
   return { eye: { right, up, forward: view.forward, target, distance, focal, width, height, ...(chart ? { chart } : {}) }, at: [width / 2 - cx, height / 2 - (h - cy)], w, h };
 }
+/** The camera of a picture other than the map's view (a render, a poster, a film's frame), as `eyeOf` has it of the view it was taken from. */
+export function eyeOfShot(s: GalaxyShot, ly: number): Eye6 {
+  const [c, n] = s.rot, chart = !!s.ortho[0], turned = (a: V3, b: V3, k: number): V3 => a.map((v, i) => v * c + k * b[i] * n) as unknown as V3;
+  // (what it looks at: as far off as the view said; else where its line of sight passes the galaxy's middle. An eye nearer
+  // than the map's (a film's, flying through) looks at the galaxy's plane there, which tells how fine that is to be drawn;
+  // its wider lens sees more of the sky than the map's: as many of its stars are left out)
+  const said = s.far ?? Math.max(-dot(s.eye, s.fwd), 1), lens = said / (FAR_OFF * RADIUS * ly), near = !chart && lens < 0.9, down = s.fwd[2] ? -s.eye[2] / s.fwd[2] : -1, off = near && down > 0 ? Math.min(down, said) : said, target = (chart ? [s.ortho[1] / ly, s.ortho[2] / ly, 0] : s.eye.map((v, i) => (v + off * s.fwd[i]) / ly)) as unknown as V3;
+  const distance = chart ? CHART_FAR * RADIUS : off / ly, focal = chart ? s.ortho[3] * ly * distance : s.focal, [x, y] = s.centre, w = 2 * x, h = 2 * (s.height - y);
+  return { right: turned(s.right, s.up, 1), up: turned(s.up, s.right, -1), forward: s.fwd, target, distance, focal, width: s.width, height: s.height, ...(chart ? { chart } : {}), ...(near ? { sky: lens * lens } : {}), ...(w === s.width && h === s.height ? {} : { part: { x: 0, y: 0, w, h } }) };
+}
 /** The same view in more or fewer pixels. */
-export const eyeAt = (e: Eye6, f: number): Eye6 => ({ ...e, width: Math.max(1, Math.ceil(e.width * f)), height: Math.max(1, Math.ceil(e.height * f)), focal: e.focal * f });
+export const eyeAt = (e: Eye6, f: number): Eye6 => ({ ...e, width: Math.max(1, Math.ceil(e.width * f)), height: Math.max(1, Math.ceil(e.height * f)), focal: e.focal * f, ...(e.part ? { part: { x: e.part.x * f, y: e.part.y * f, w: e.part.w * f, h: e.part.h * f } } : {}) });
 /** The same view, its middle moved by parts of a pixel. */
 export function eyeMoved(e: Eye6, x: number, y: number): Eye6 { const p = e.distance / e.focal; return { ...e, target: e.target.map((v, i) => v + p * (x * e.right[i] + y * e.up[i])) as unknown as V3 }; }
-export const eyeKey = (e: Eye6): string => [e.width, e.height, e.focal, e.distance, ...e.right, ...e.up, ...e.target].join(',');
+export const eyeKey = (e: Eye6): string => [e.width, e.height, ...middleOf(e), e.focal, e.distance, ...e.right, ...e.up, ...e.target].join(',');
 
 /** Nine numbers, column by column, as the card takes them. */
 export type M3 = readonly number[];

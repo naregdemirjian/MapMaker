@@ -63,17 +63,19 @@ export async function turn(h: Harness, on = 'tiny', quick = '0', step = '1.2', r
 }
 /** From now on what the page's pictures take on the card is counted (all of them: today's looks keep no count of their own). */
 export const countMemory = (h: Harness): Promise<void> => h.page.evaluate(() => {
-  const P = WebGL2RenderingContext.prototype as Any, w = window as Any, bytes = new WeakMap<object, number>(); w.__mem = { now: 0, most: 0 };
+  const P = WebGL2RenderingContext.prototype as Any, w = window as Any, bytes = new WeakMap<object, number>(), what = new Map<object, string>(); w.__mem = { now: 0, most: 0, list: [] as string[] }; let told = 0;
   const per: Record<number, number> = { [P.RGBA32F]: 16, [P.RG32F]: 8, [P.R32F]: 4, [P.RGBA16F]: 8, [P.RG16F]: 4, [P.R16F]: 2, [P.R11F_G11F_B10F]: 4, [P.RGBA8]: 4, [P.RG8]: 2, [P.R8]: 1, [P.RGBA32UI]: 16, [P.RGBA16UI]: 8, [P.RG32UI]: 8, [P.R32UI]: 4 }; let odd = 0;
-  const add = (gl: Any, on: number, n: number): void => { const t = gl.getParameter(on === P.TEXTURE_2D ? P.TEXTURE_BINDING_2D : on === P.TEXTURE_3D ? P.TEXTURE_BINDING_3D : P.TEXTURE_BINDING_2D_ARRAY); if (!t) return; w.__mem.now += n - (bytes.get(t) ?? 0); bytes.set(t, n); w.__mem.most = Math.max(w.__mem.most, w.__mem.now); };
+  const add = (gl: Any, on: number, n: number, size: string): void => { const t = gl.getParameter(on === P.TEXTURE_2D ? P.TEXTURE_BINDING_2D : on === P.TEXTURE_3D ? P.TEXTURE_BINDING_3D : P.TEXTURE_BINDING_2D_ARRAY); if (!t) return; w.__mem.now += n - (bytes.get(t) ?? 0); bytes.set(t, n); what.set(t, `${(n / 1e6).toFixed(1)} MB ${size}`); w.__mem.most = Math.max(w.__mem.most, w.__mem.now); if (w.__mem.now > told + 5e6) { told = w.__mem.now; w.__mem.list = [...what.values()]; } };
   const of = (f: number): number => { if (!per[f] && !odd++) console.log('a format not known', f); return per[f] ?? 4; };
   const s2 = P.texStorage2D, s3 = P.texStorage3D, i2 = P.texImage2D, del = P.deleteTexture, lose = P.createTexture;
-  P.texStorage2D = function (...a: Any[]) { s2.apply(this, a); add(this, a[0], a[3] * a[4] * of(a[2]) * (a[1] > 1 ? 4 / 3 : 1)); };
-  P.texStorage3D = function (...a: Any[]) { s3.apply(this, a); add(this, a[0], a[3] * a[4] * a[5] * of(a[2]) * (a[1] > 1 ? 4 / 3 : 1)); };
-  P.texImage2D = function (...a: Any[]) { i2.apply(this, a); if (a.length >= 9 && a[1] === 0) add(this, a[0], a[3] * a[4] * of(a[2])); };
-  P.deleteTexture = function (t: Any) { w.__mem.now -= (t && bytes.get(t)) ?? 0; if (t) bytes.delete(t); del.call(this, t); }; void lose;
+  P.texStorage2D = function (...a: Any[]) { s2.apply(this, a); add(this, a[0], a[3] * a[4] * of(a[2]) * (a[1] > 1 ? 4 / 3 : 1), `${a[3]} x ${a[4]}`); };
+  P.texStorage3D = function (...a: Any[]) { s3.apply(this, a); add(this, a[0], a[3] * a[4] * a[5] * of(a[2]) * (a[1] > 1 ? 4 / 3 : 1), `${a[3]} x ${a[4]} x ${a[5]}`); };
+  P.texImage2D = function (...a: Any[]) { i2.apply(this, a); if (a.length >= 9 && a[1] === 0) add(this, a[0], a[3] * a[4] * of(a[2]), `${a[3]} x ${a[4]}`); };
+  P.deleteTexture = function (t: Any) { w.__mem.now -= (t && bytes.get(t)) ?? 0; if (t) { bytes.delete(t); what.delete(t); } del.call(this, t); }; void lose;
 });
 export const memory = (h: Harness): Promise<string> => h.page.evaluate(() => { const m = (window as Any).__mem; return `${Math.round(m.now / 1e6)} MB on the card, ${Math.round(m.most / 1e6)} at most`; });
+/** What there was on the card when it held the most. */
+export const peak = async (h: Harness): Promise<string> => { const l = await h.page.evaluate(() => (window as Any).__mem.list as string[]), n = new Map<string, number>(); for (const s of l) n.set(s, (n.get(s) ?? 0) + 1); return [...n].sort((a, b) => parseFloat(b[0]) * b[1] - parseFloat(a[0]) * a[1]).slice(0, 24).map(([s, k]) => (k > 1 ? `${k} times ${s}` : s)).join('; '); };
 /** All the pictures of the step: the first view (draft, then finished), from above, from the side, a turn, a zoom in. `on`: 'on' (the whole galaxy), 'tiny', 'off' (today's look). */
 export async function all(h: Harness, on = 'on', quick = '0', only = 'above,side,turn,zoom', which = 'milkyway'): Promise<void> {
   const has = (k: string): boolean => only.split(',').includes(k), rest = async (name: string): Promise<void> => { await h.page.waitForTimeout(300); await until(h, name, (s) => !!s.drawn?.done, 240); await shot(h, name); };
@@ -225,3 +227,56 @@ export async function close(h: Harness, on = 'on', zooms = '3.5,5,6'): Promise<v
   for (const z of zooms.split(',').map(Number)) { await camera(h, { lat: 45, lon: -60, zoom: z, target: [-22000, 9000, 0] }); await h.page.waitForTimeout(2500); await shot(h, `close-${z}-at-once`); await done(h, `zoom ${z}`, 300); await shot(h, `close-${z}`); console.log(await stateLine(h)); }
 }
 const stateLine = async (h: Harness): Promise<string> => { const s = await state(h); return `held ${s.held} MB, at most ${s.most}, ${s.error ?? 'no fault'}`; };
+
+// ---- Every other picture (D3014) ----
+const hook = <T>(h: Harness, name: string, ...a: unknown[]): Promise<T> => h.page.evaluate(([n, b]) => (window as any).__mapmaker[n as string](...(b as unknown[])), [name, a] as const);
+/** Tells what goes on, second by second, until `test` holds: what the render's job says, or what `say` gives. */
+async function telling<T>(h: Harness, say: () => Promise<T>, test: (v: T) => boolean, seconds: number): Promise<T> {
+  const t0 = Date.now(); let was = '', v: T; do { v = await say(); const l = JSON.stringify(v); if (l !== was) console.log(((Date.now() - t0) / 1000).toFixed(1), l.slice(0, 260)); was = l; if (test(v)) return v; await h.page.waitForTimeout(500); } while (Date.now() - t0 < seconds * 1000);
+  console.log('NOT within', seconds, 's'); return v;
+}
+/** A render of the map shown, held once its first tiles are there and taken up again, against the same made at once. */
+export async function render(h: Harness, on = 'tiny', size = '2400x1400', tile = '256', zoom = '0'): Promise<void> {
+  const [w, high] = size.split('x').map(Number), job = (): Promise<Any> => hook(h, 'galaxyRenderJob');
+  await on6(h, on); await countMemory(h); await openGalaxy(h); await done(h, 'done', 500); if (zoom !== '0') { await camera(h, { zoom: Number(zoom), target: [-22000, 9000, 0] }); await done(h, 'closer', 500); }
+  await shot(h, 'render-map'); const cam = await h.page.evaluate(() => (window as any).__mapmaker.store.camera), t0 = Date.now();
+  await hook(h, 'galaxyRenderBegin', w, high, Number(tile)); const s = await telling(h, job, (j: Any) => !j || j.progress > 0.2, 1500);
+  if (s && s.stage !== 'saving') { await h.page.getByTestId('jobs-stop').click(); await telling(h, job, (j: Any) => !j || (j.paused && !j.finalBusy), 60); await shot(h, 'render-held'); await h.page.getByTestId('jobs-resume').click(); }
+  await telling(h, job, (j: Any) => !j, 1500); console.log(`made in ${((Date.now() - t0) / 1000).toFixed(0)} s`, await memory(h)); await h.page.waitForTimeout(1500); await shot(h, 'render-shown');
+  console.log('against the same made at once:', JSON.stringify(await hook(h, 'galaxyRenderAgainstWhole', cam, w, high, 48, Number(tile))));
+}
+/**
+ * A zoom towards one place, as a card that keeps up shows it: near each of some nearnesses a stretch so slow that this
+ * computer's moving pictures keep up too (photographed while it goes on), the moment it stands still, and at rest.
+ */
+export async function zooming(h: Harness, on = 'on', zooms = '1.5,2.5,3.5', speed = '0.0006'): Promise<void> {
+  const at = { lat: 28, lon: -60, target: [-9459, -23157, 0] }; await on6(h, on); await countMemory(h); await openGalaxy(h); await done(h, 'done', 600);
+  for (const z of zooms.split(',').map(Number)) {
+    await camera(h, { ...at, zoom: z - 0.05 }); await h.page.waitForTimeout(300); await done(h, `zoom ${z - 0.05} at rest`, 900);
+    await move(h, 0, 0, Number(speed)); await h.page.waitForTimeout(9000); await shot(h, `zooming-${z}-1-moving`); const f = await stand(h), zoom = await h.page.evaluate(() => (window as any).__mapmaker.store.camera.zoom);
+    await shot(h, `zooming-${z}-2-stops`); console.log(`zoom ${z}: stopped at ${zoom.toFixed(3)}, while it moved ${frames(f)}`, JSON.stringify((await state(h)).drawn)); await h.page.waitForTimeout(300); await done(h, 'at rest', 900); await shot(h, `zooming-${z}-3-rest`); console.log(await memory(h));
+  }
+  console.log('at the most:', await peak(h));
+}
+
+/** A map opens: what is there when, first from the whole galaxy's own cells, then from the pieces for whole views; how it turns with them; and passing over to the finer ones. */
+export async function opening(h: Harness, on = 'on', zooms = '1.1,1.5', step = '0.25'): Promise<void> {
+  await on6(h, on, '0'); await countMemory(h); await openGalaxy(h); const said = async (name: string, test: (s: Any) => boolean): Promise<void> => { await until(h, name, test, 1500); await h.page.waitForTimeout(700); await shot(h, `opening-${name.replaceAll(' ', '-')}`); console.log(await memory(h)); };
+  await said('1 first picture', (s) => s.drawn?.ready !== false && s.drawn != null); await said('2 all its rays', (s) => s.done >= 2 && s.drawn?.samples >= 4); await said('3 done', (s) => !!s.drawn?.done);
+  for (const lat of [50, 12, 90]) { await camera(h, { lat }); await h.page.waitForTimeout(300); await done(h, `${lat} degrees`, 300); await shot(h, `opening-at-${lat}`); }
+  await camera(h, { lat: 28 }); await h.page.waitForTimeout(300); await done(h, 'back', 300); await move(h, Number(step)); await h.page.waitForTimeout(6000); await shot(h, 'opening-4-turning'); console.log(`while it turns: ${frames(await stand(h))}`); await done(h, 'at rest', 300);
+  for (const z of zooms.split(',').map(Number)) { await camera(h, { zoom: z }); await h.page.waitForTimeout(300); await shot(h, `opening-zoom-${z}-1-at-once`); await done(h, `zoom ${z}`, 900); await shot(h, `opening-zoom-${z}-2-rest`); console.log(await memory(h)); }
+  await camera(h, { zoom: 0.45 }); await h.page.waitForTimeout(400); await shot(h, 'opening-5-out-again'); await done(h, 'out again', 300); console.log(await memory(h), await stateLine(h), 'at the most:', await peak(h));
+}
+
+/** The small pictures of a galaxy map: the project's first page, a saved view's, the poster window's, the studio's gallery (`starts`: how long to wait for that, seconds). */
+export async function small(h: Harness, on = 'tiny', starts = '100'): Promise<void> {
+  const { page } = h, drawn = (sel: string): Promise<number> => page.evaluate((q) => [...document.querySelectorAll(q)].filter((c) => { const k = c as HTMLCanvasElement; if (!(k instanceof HTMLCanvasElement) || !k.width) return false; const d = k.getContext('2d')?.getImageData(0, 0, k.width, k.height).data; let lit = 0; if (d) for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i] + d[i + 1] + d[i + 2] > 120) lit++; return lit > 40; }).length, sel);
+  const wait = async (what: string, sel: string, n: number, seconds: number): Promise<void> => { const t = Date.now(); let k = 0; while ((k = await drawn(sel)) < n && Date.now() - t < seconds * 1000) await page.waitForTimeout(500); console.log(`${what}: ${k} pictures in ${((Date.now() - t) / 1000).toFixed(1)} s`, await stateLine(h)); };
+  await on6(h, on); await openGalaxy(h); await done(h, 'done', 400);
+  await page.getByTestId('studio-home').click(); await page.getByTestId('home-left').waitFor(); await wait('the first page', '[data-testid=home-left] canvas, .home-cover canvas', 1, 90); await shot(h, 'small-1-home');
+  await page.getByTestId('home-continue').click(); await page.getByTestId('map-canvas').waitFor(); await page.waitForTimeout(1500);
+  await page.getByTestId('menu-file').click(); await page.getByTestId('command-export').click(); await page.getByTestId('export-export-poster').click(); await page.getByTestId('poster-dialog').waitFor(); await wait('the poster window', '[data-testid=poster-preview]', 1, 120); await shot(h, 'small-2-poster');
+  await page.getByTestId('poster-close').click().catch(() => page.keyboard.press('Escape')); await page.waitForTimeout(500);
+  if (+starts) { await page.keyboard.press('Escape'); await page.evaluate(() => { const s = (window as any).__mapmaker.store; if (s.world) s.closeProject(); }); await page.getByTestId('project-new').click(); await page.getByTestId('project-name').fill('Starts'); await page.getByTestId('project-create').click(); await page.getByTestId('map-gallery').waitFor(); await page.getByTestId('new-map-galaxies').check(); await page.getByTestId('new-map-galaxy').focus(); await page.keyboard.press('Space'); await page.getByTestId('new-map-galaxy-studio').click(); await page.getByTestId('galaxy-studio').waitFor(); await wait('the studio', '.gs-start canvas', 3, +starts); await shot(h, 'small-3-studio'); }
+}

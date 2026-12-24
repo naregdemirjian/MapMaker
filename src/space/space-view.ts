@@ -62,8 +62,8 @@ export function discPoint(v: SpaceView, x: number, y: number, reach: number): Ve
 /** How far the camera stands from what it circles, in radii of the space shown. */
 export const CAMERA_DISTANCE = 3;
 
-/** A camera for a new star map: from above the galactic plane, at an angle, the whole sphere in view. */
-export const spaceCamera = (): Camera => ({ lon: -60, lat: 28, zoom: 0, rotation: 0, projection: 'equirectangular' });
+/** A camera for a new star map: from above the galactic plane, at an angle, the whole sphere in view (`zoom`: a galaxy opens a little nearer, `galaxyOpens`). */
+export const spaceCamera = (zoom = 0): Camera => ({ lon: -60, lat: 28, zoom, rotation: 0, projection: 'equirectangular' });
 
 /**
  * A view of a space map. `chart` (D131): seen as a flat chart, straight down from above the galactic plane
@@ -109,11 +109,11 @@ export function makeSpaceView(cam: Camera, width: number, height: number, radius
 
 /**
  * Home (D215): the whole map in view from where a new map starts, level (no turn), round its middle; a chart keeps the
- * side it is seen from (its longitude and latitude are not used) but is turned straight again.
+ * side it is seen from (its longitude and latitude are not used) but is turned straight again. `zoom`: as near as that map opens.
  */
-export function homeCamera(cam: Camera, chart: boolean): Camera {
+export function homeCamera(cam: Camera, chart: boolean, zoom = 0): Camera {
   const start = spaceCamera();
-  return { ...cam, lon: chart ? cam.lon : start.lon, lat: chart ? cam.lat : start.lat, zoom: 0, rotation: 0, target: undefined };
+  return { ...cam, lon: chart ? cam.lon : start.lon, lat: chart ? cam.lat : start.lat, zoom, rotation: 0, target: undefined };
 }
 
 /** The camera brought to a star (D215): turning round it, close enough to see its neighbours (never further out than it was). */

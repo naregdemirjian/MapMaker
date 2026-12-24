@@ -17,6 +17,10 @@ export const TINY: { draft: Fine6; whole: Fine6 } = {
   whole: { ground: 256, gas: 1536, warm: 384, past: 256, lights: 384, lifted: 128, deep: 12, clusters: 0.02 },
 };
 
+/** The galaxy small pictures are taken of (galaxy6-small.ts). */
+const SMALL: Fine6 = { ground: 512, gas: 1024, warm: 512, past: 512, lights: 1024, lifted: 256, deep: 16 };
+export const small6 = (): Fine6 => (on?.whole.clusters ? on.draft : SMALL);
+
 /** How finely its galaxies are made; `quick`: tests ask for a way of making a moving view's pictures whatever this computer can (0: as on a fast card). */
 export interface On6 { draft: Fine6; whole: Fine6; quick?: number }
 /** (Tests) Whether look 6 draws the galaxies it can, and how finely; null: off, every picture as it is without it. */
@@ -38,6 +42,12 @@ export const plan6Key = (g: GalaxySettings): string => galaxyShapeKey(g);
 
 /** How far off the eye stands from a galaxy, in its radii (`makeSpaceView`): far for look 6, as in every photograph of a galaxy; else as in every map of space. */
 export const galaxyLens = (g: GalaxySettings | null | undefined): number => (draws6(g) ? FAR_OFF : CAMERA_DISTANCE);
+/**
+ * How near a galaxy of the new look opens, and stands when the whole map is asked for (a camera's zoom, D3015): its light
+ * ends well inside its outer ring, so as near as the map's shape allows with that ring in view; any other galaxy as every
+ * map of space (0).
+ */
+export const galaxyOpens = (g: GalaxySettings | null | undefined, width: number, height: number): number => (draws6(g) && height > 0 ? Math.log2(Math.max(1, Math.min(1.366, (0.9 * width) / height))) : 0);
 /** What a render to be kept notes of its lens (nothing where it is that of every map of space); the lens a kept one was made with. */
 export const lensNote = (g: GalaxySettings): { lens?: number } => (draws6(g) ? { lens: FAR_OFF } : {});
 export const renderLens = (r: Pick<GalaxyRender, 'lens'>): number => r.lens ?? CAMERA_DISTANCE;
