@@ -723,6 +723,8 @@ uniform int u_masked;
 uniform vec2 u_whole;
 uniform vec2 u_size;
 uniform vec2 u_offset;
+// (D13010) Where this drawing lies in a larger picture (a poster's piece), and the height its lines are counted from.
+uniform vec3 u_shift;
 uniform int u_dash;
 out vec4 outColor;
 // (D13005: the second number says where a source of the new ways lies at all; the first, of every source, how strong.)
@@ -747,6 +749,8 @@ void main() {
     return;
   }
   float v = max(here.r, here.g);
+  // (D13010) This pixel in the whole picture, counted as the screen counts (drawn whole: gl_FragCoord itself).
+  vec2 spot = vec2(gl_FragCoord.x + u_offset.x + u_shift.x, gl_FragCoord.y + u_shift.z - u_size.y - u_offset.y - u_shift.y);
   float l = at(p - ivec2(2, 0)), r = at(p + ivec2(2, 0)), d = at(p - ivec2(0, 2)), t = at(p + ivec2(0, 2));
   float most = max(max(l, r), max(d, t)), least = min(min(l, r), min(d, t));
   if (max(v, most) < u_level * 0.5) { outColor = vec4(0.0); return; }
@@ -776,11 +780,11 @@ void main() {
   if (u_dash == 1 && line > 0.0) {
     // (Dashes along the line, counted across the screen the way the line mostly runs.)
     vec2 tg = vec2(-grad.y, grad.x);
-    float along = abs(tg.x) > abs(tg.y) ? gl_FragCoord.x : gl_FragCoord.y;
+    float along = abs(tg.x) > abs(tg.y) ? spot.x : spot.y;
     float on = step(mod(along, 9.0 * u_unit), 5.5 * u_unit);
     line *= on; edge *= on;
   }
-  float hatch = 1.0 - smoothstep(0.5, 1.1, abs(mod(gl_FragCoord.x + gl_FragCoord.y, 9.0 * u_unit) - 4.5 * u_unit) / u_unit);
+  float hatch = 1.0 - smoothstep(0.5, 1.1, abs(mod(spot.x + spot.y, 9.0 * u_unit) - 4.5 * u_unit) / u_unit);
   // (D13005) Fainter where it is weak, fuller where it is strong: an area that deepens is seen to.
   float deep = smoothstep(0.0, 0.55, here.r);
   float tint = inside * (0.04 + 0.09 * deep + (0.06 + 0.08 * deep) * hatch);
@@ -845,7 +849,7 @@ class FieldGL {
     for (const n of ['u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_R', 'u_scale', 'u_mask', 'u_masked', 'u_whole']) { this.ua[n] = gl.getUniformLocation(this.acc, n); this.ua2[n] = gl.getUniformLocation(this.acc2, n); }
     for (const n of ['u_acc', 'u_full', 'u_opacity', 'u_stopC', 'u_stopT', 'u_stops']) this.uc[n] = gl.getUniformLocation(this.colour, n);
     this.outline = program(COLOUR_VERTEX, OUTLINE);
-    for (const n of ['u_acc', 'u_full', 'u_level', 'u_unit', 'u_opacity', 'u_colour', 'u_mask', 'u_masked', 'u_whole', 'u_size', 'u_offset', 'u_dash']) this.uo[n] = gl.getUniformLocation(this.outline, n);
+    for (const n of ['u_acc', 'u_full', 'u_level', 'u_unit', 'u_opacity', 'u_colour', 'u_mask', 'u_masked', 'u_whole', 'u_size', 'u_offset', 'u_shift', 'u_dash']) this.uo[n] = gl.getUniformLocation(this.outline, n);
     this.acc3 = program(VERTEX_WAYS, ACCUMULATE_WAYS);
     for (const n of ['u_size', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_R', 'u_scale', 'u_mask', 'u_masked', 'u_whole', 'u_view', 'u_res', 'u_line']) this.ua3[n] = gl.getUniformLocation(this.acc3, n);
     this.lift = program(COLOUR_VERTEX, LIFT);
@@ -965,7 +969,7 @@ class FieldGL {
   }
   private mask: { tex: WebGLTexture; key: string } | null = null;
 
-  draw(type: FieldType, opacity: number, allSources: FieldInstance[], f: TerrainFrame, offset: [number, number], w: number, h: number, radiusKm: number, allRasters: FieldRaster[] = [], fullAt: number | null = null, mask: FieldMask | null = null, whole: [number, number] = [w, h], unit = 1): void {
+  draw(type: FieldType, opacity: number, allSources: FieldInstance[], f: TerrainFrame, offset: [number, number], w: number, h: number, radiusKm: number, allRasters: FieldRaster[] = [], fullAt: number | null = null, mask: FieldMask | null = null, whole: [number, number] = [w, h], unit = 1, shift: [number, number] | null = null): void {
     const gl = this.gl, def = { ...FIELD_TYPES[type], full: fullAt ?? FIELD_TYPES[type].full };
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     this.target(w, h);
@@ -1016,6 +1020,9 @@ class FieldGL {
       gl.uniform2f(this.uo.u_whole, whole[0], whole[1]);
       gl.uniform2f(this.uo.u_size, w, h);
       gl.uniform2f(this.uo.u_offset, offset[0], offset[1]);
+      // (D13010: hatching and dashes are counted from the whole picture's corner, so a poster's pieces and a large
+      // picture's parts meet; one drawn whole is as before, to the pixel.)
+      gl.uniform3f(this.uo.u_shift, shift?.[0] ?? 0, shift?.[1] ?? 0, shift ? 0 : whole[1]);
       // (D13006: a colour with a mark behind it: a fire's burning front.)
       gl.uniform1i(this.uo.u_dash, colour.endsWith('!!') ? 3 : colour.endsWith('!') ? 2 : OUTLINE_DASHED ? 1 : 0);
       gl.uniform1i(this.uo.u_mask, 2);
@@ -1330,32 +1337,32 @@ export class FieldPictures {
   private kept = new Map<string, { key: string; image: ImageBitmap | OffscreenCanvas }>();
 
   /** The picture of a field layer for a frame (all of it), or null without WebGL2. `key`: what the picture shows. */
-  image(layerId: string, key: string, type: FieldType, opacity: number, sources: FieldInstance[], f: TerrainFrame, radiusKm: number, rasters: FieldRaster[] = [], fullAt: number | null = null, mask: FieldMask | null = null, unit = 1, again = false): ImageBitmap | OffscreenCanvas | null {
+  image(layerId: string, key: string, type: FieldType, opacity: number, sources: FieldInstance[], f: TerrainFrame, radiusKm: number, rasters: FieldRaster[] = [], fullAt: number | null = null, mask: FieldMask | null = null, unit = 1, again = false, shift: [number, number] | null = null): ImageBitmap | OffscreenCanvas | null {
     const W = Math.max(1, Math.round(f.width)), H = Math.max(1, Math.round(f.height));
     const k = this.kept.get(layerId);
     // (D13004: which are outlines, and in what colour, is part of what the picture shows.)
     let lined = '';
     for (let i = 0; i < sources.length; i++) if (sources[i].outline) lined += `${i}${sources[i].outline}`;
     for (let i = 0; i < rasters.length; i++) if (rasters[i].outline) lined += `r${i}${rasters[i].outline}`;
-    const full = `${key}|${W}x${H}|${mask?.key ?? ''}${lined ? `|${lined}|${unit}` : ''}`;
+    const full = `${key}|${W}x${H}|${mask?.key ?? ''}${lined ? `|${lined}|${unit}${shift ? `|${shift}` : ''}` : ''}`;
     if (k && k.key === full) return k.image;
     const gl = fieldGL();
     if (!gl) return null;
     let image: ImageBitmap | OffscreenCanvas | null = null;
     if (W <= gl.max && H <= gl.max) {
-      gl.draw(type, opacity, sources, f, [0, 0], W, H, radiusKm, rasters, fullAt, mask, [W, H], unit);
+      gl.draw(type, opacity, sources, f, [0, 0], W, H, radiusKm, rasters, fullAt, mask, [W, H], unit, shift);
       if (!gl.lost) image = gl.canvas.transferToImageBitmap();
     } else {
       const out = new OffscreenCanvas(W, H), ctx = out.getContext('2d')!;
       for (let y = 0; y < H; y += gl.max) for (let x = 0; x < W; x += gl.max) {
         const tw = Math.min(gl.max, W - x), th = Math.min(gl.max, H - y);
-        gl.draw(type, opacity, sources, f, [x, y], tw, th, radiusKm, rasters, fullAt, mask, [W, H], unit);
+        gl.draw(type, opacity, sources, f, [x, y], tw, th, radiusKm, rasters, fullAt, mask, [W, H], unit, shift);
         ctx.drawImage(gl.canvas, x, y);
       }
       if (!gl.lost) image = out;
     }
     // (D13007: the graphics card let everything go in the middle, a driver's reset: once more; a blank picture is never kept.)
-    if (!image) return again ? null : this.image(layerId, key, type, opacity, sources, f, radiusKm, rasters, fullAt, mask, unit, true);
+    if (!image) return again ? null : this.image(layerId, key, type, opacity, sources, f, radiusKm, rasters, fullAt, mask, unit, true, shift);
     if (k && 'close' in k.image) k.image.close();
     this.kept.set(layerId, { key: full, image });
     return image;

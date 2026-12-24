@@ -290,6 +290,8 @@ export function DisasterToolOptions() {
         </label> : <PlaceLooks />}
       </>}
       {!flat && d.id !== 'nuclear' && <PlaceLooks kind={d.id} />}
+      {/* (D13010) An attack brushed takes the same look: its row is here too (it was offered for one strike alone). */}
+      {!flat && d.many && d.id === 'nuclear' && <PlaceLooks />}
       {!flat && d.id === 'nuclear' && (
         <label className="check inline" title="A faint streak of fallout on the land downwind, fading over weeks. Off unless chosen.">
           <input type="checkbox" checked={!!looksUi.place.extras.fallout} onChange={(e) => setPlaceLook({ extras: e.target.checked ? { ...looksUi.place.extras, fallout: true } : (({ fallout: _f, ...rest }) => rest)(looksUi.place.extras) })} data-testid="disaster-place-fallout" /> Fallout

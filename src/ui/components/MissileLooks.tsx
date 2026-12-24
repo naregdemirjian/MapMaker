@@ -4,7 +4,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store.ts';
 import { MISSILE_LOOKS, HEAD_RANGE, TRAIL_RANGE, missileOf, missilesOn, type MissileChange, type MissileLook, type MissileStyle } from '../../domain/missile-looks.ts';
-import { setMissileLooks } from '../../domain/missile-look-commands.ts';
+import { launchMissiles, missileFlies, setMissileLooks } from '../../domain/missile-look-commands.ts';
+import { defaultLook, strikeLook } from '../../domain/disasters.ts';
+import { looksUi } from '../disaster-looks-ui.ts';
 import { featureColor } from '../../render-engine/feature-style.ts';
 import { drawMissilePicture } from '../../render-engine/missile-draw.ts';
 import { OwnLooksRow } from './OwnLooksRow.tsx';
@@ -36,6 +38,8 @@ function Slide({ label, title, value, range, words, onKeep, testId }: { label: s
 }
 
 let scopeNow: 'one' | 'all' | 'chosen' = 'one';
+/** (D13010) How the missiles drawn are launched next: so long in flight, and what they end in. */
+const launchNow: { minutes: number; ends: 'nothing' | 'nuclear'; kt: number } = { minutes: 30, ends: 'nothing', kt: 300 };
 
 export function MissileLooks({ id }: { id: string }) {
   const s = useStore();
@@ -58,6 +62,15 @@ export function MissileLooks({ id }: { id: string }) {
   const count = (n: number) => `${n.toLocaleString('en')} ${n === 1 ? 'missile' : 'missiles'}`;
   const what = scope === 'one' ? 'this missile' : scope === 'all' ? `all ${count(all.length)} on this map` : `the ${count(chosen.length)} chosen`;
   const look = m.look, st = m.style;
+  // (D13010) A line drawn as a missile has no flight, and a missile is seen only while it flies: launched here, from the
+  // date viewed, along the shortest way from its first point to its last; with a strike where it lands if chosen.
+  const grounded = targets.filter((x) => !missileFlies(w, x.id));
+  const launch = () => {
+    const p = looksUi.place, strike = launchNow.ends === 'nuclear';
+    const made = s.execute((wd) => launchMissiles(wd, grounded.map((x) => x.id), { t: s.time, minutes: launchNow.minutes, ...(strike ? { yieldKt: launchNow.kt, strikeLook: strikeLook({ ...defaultLook('nuclear'), ground: 'nature', ways: 4 }, p.appearance, p.extras, p.style, p.wears) } : {}) })) as string[] | undefined;
+    if (made?.length) s.set({ selection: { kind: 'feature', id: made[0] }, multi: made.length > 1 ? { kind: 'feature', ids: made } : null });
+  };
+  const setLaunch = (v: Partial<typeof launchNow>) => { Object.assign(launchNow, v); redraw((n) => n + 1); };
   return (
     <div className="disaster-looks" data-testid="missile-looks">
       <div className="dlook-line">
@@ -90,6 +103,21 @@ export function MissileLooks({ id }: { id: string }) {
         <div className="dlook-kept">
           <span className="muted">{kept.length === all.length ? (all.length === 1 ? 'This missile has the earlier look.' : `This map's ${count(all.length)} have the earlier look.`) : `${count(kept.length)} on this map ${kept.length === 1 ? 'has' : 'have'} the earlier look.`}</span>
           <button className="small" onClick={() => s.execute((wd) => setMissileLooks(wd, kept.map((x) => x.id), { missile: 'symbol' }, true))} title="Gives every missile on this map that still has the earlier look the Symbol: a plain path and a head. One undo takes it back." data-testid="missile-look-all-new">Give {kept.length === 1 ? 'it' : 'them'} the new look</button>
+        </div>
+      )}
+      {grounded.length > 0 && (
+        <div className="dlook-kept" data-testid="missile-grounded">
+          <span className="muted">{grounded.length === 1 && targets.length === 1 ? 'This missile has no flight yet' : `${count(grounded.length)} of these ${grounded.length === 1 ? 'has' : 'have'} no flight yet`}: a missile is seen while it flies.</span>
+          <span className="dlook-line" style={{ flexWrap: 'wrap' }}>
+            <label className="inline" title="How long the flight takes, from the date viewed">Flies <input type="number" min={1} max={100000} step={5} value={launchNow.minutes} onChange={(e) => { const v = Number(e.target.value); if (v > 0) setLaunch({ minutes: v }); }} style={{ width: '5em' }} data-testid="missile-launch-minutes" /> min</label>
+            <label className="inline" title="What is placed where it lands, as it lands: a strike as any other, with the look new strikes get">ends in
+              <select value={launchNow.ends} onChange={(e) => setLaunch({ ends: e.target.value as typeof launchNow.ends })} data-testid="missile-launch-ends">
+                <option value="nothing">nothing</option><option value="nuclear">a nuclear strike</option>
+              </select>
+            </label>
+            {launchNow.ends === 'nuclear' && <label className="inline" title="Its yield"><input type="number" min={0.01} max={100000} step={50} value={launchNow.kt} onChange={(e) => { const v = Number(e.target.value); if (v > 0) setLaunch({ kt: v }); }} style={{ width: '5.5em' }} data-testid="missile-launch-kt" /> kt</label>}
+            <button className="small" onClick={launch} title={`Launches ${grounded.length === 1 ? 'it' : `these ${grounded.length}`} from the date viewed: each flies the shortest way from its line's first point to its last${launchNow.ends === 'nuclear' ? ', and ends in a strike there' : ''}. One undo takes it back.`} data-testid="missile-launch-now">Launch from the date viewed</button>
+          </span>
         </div>
       )}
       {look && <>
