@@ -580,6 +580,47 @@ async function byHand(): Promise<void> {
     await speed(1);
   });
 
+  await h.step('The last event told to take three seconds of its own on the screen (D9030): the button says "Pause" until it has arrived; pressed before, Play stops there and the history does not begin again', async () => {
+    const event = await page.evaluate((id) => (window as any).__mapmaker.store.world.get('effect', id).event_id as string, plain[1]);
+    const told = () => page.evaluate((id) => /"screen"/.test((window as any).__mapmaker.store.world.get('event', id).presentation ?? ''), event);
+    await page.evaluate((id) => { const m = (window as any).__mapmaker; m.store.execute((w: any) => m.bench.commands.setEventScreenSeconds(w, id, 3)); }, event);
+    assert.ok(await told());
+    await stand(1951, 3, 1);
+    await playButton.click();
+    await page.waitForFunction((id) => (window as any).__mapmaker.store.renderer.lastMoves.some((x: any) => x.effectId === id && x.progress > 0.3), plain[1]);
+    const end = await dayNow();
+    assert.ok(await playing(), 'the date stands on the last event, and Play is still on');
+    assert.match(await playButton.innerText(), /Pause/);
+    const going = watch(4000);
+    await playButton.click();
+    const seen = await going, ps = steady(seen, plain[1], 'stopped at the end');
+    assert.ok(!(await playing()) && seen.every((f) => Math.abs(f.day - end) < 1e-6), 'stopped: nothing begins again');
+    assert.ok(ps.length >= 5 && ps[ps.length - 1] > 0.85 && !seen[seen.length - 1].moves.length, `what is under way goes on until it has arrived (${ps.length} pictures, to ${ps[ps.length - 1]?.toFixed(2)})`);
+    // Left alone, Play is over by itself when it has arrived.
+    await stand(1951, 3, 1);
+    await playButton.click();
+    await page.waitForFunction(() => !(window as any).__mapmaker.store.historyPlay.on, null, { timeout: 30_000 });
+    assert.deepEqual(await underWay(), [], 'over when it has arrived, not before');
+    assert.ok(Math.abs(await dayNow() - end) < 1e-6);
+    // The one before told three seconds as well, a year before it: the last waits for it, and its panel says so after Play too, with the way out.
+    await page.evaluate((id) => { const m = (window as any).__mapmaker, w = m.store.world, before = w.get('effect', id).event_id; m.store.execute((x: any) => m.bench.commands.setEventScreenSeconds(x, before, 3)); }, plain[0]);
+    const note = () => page.evaluate((id) => { const s = (window as any).__mapmaker.store; s.set({ selection: { kind: 'change', id } }); return new Promise<string>((done) => setTimeout(() => done(document.querySelector('.move-notes')?.textContent ?? ''), 250)); }, plain[1]);
+    await stand(1950, 3, 1);
+    assert.equal(await note(), '', 'not played yet: nothing is said');
+    await playButton.click();
+    const both = await watch(8500), one = mid(both, plain[0]), two = mid(both, plain[1]);
+    assert.ok(!(await playing()) && !(await underWay()).length, 'Play is over');
+    assert.ok(one > 10 && two > 10 && !both.some((f) => f.moves.some((x) => x.id === plain[0] && x.p > 0 && x.p < 0.98) && f.moves.some((x) => x.id === plain[1] && x.p > 0.02)), `one after the other (${one} and ${two} pictures)`);
+    assert.match(await note(), /^Sets off when .* has arrived: an event with a time of its own on the screen is shown whole/);
+    assert.equal(await page.getByTestId('change-alone').count(), 1, 'and the way out is offered');
+    await page.keyboard.press('Escape');
+    await undo();
+    await undo();
+    await page.waitForFunction((ids) => ids.every((id) => { const w = (window as any).__mapmaker.store.world; return !/"screen"/.test(w.get('event', w.get('effect', id).event_id).presentation ?? ''); }), plain);
+    assert.equal(await note(), '', 'the seconds taken back: nothing is said any more');
+    await page.keyboard.press('Escape');
+  });
+
   await h.step('The speed that fits the story (none chosen by hand): Play runs, nothing goes back, it ends at rest', async () => {
     await stand(1950, 3, 1);
     await page.evaluate(() => { (window as any).__mapmaker.store.set({ speedChosen: false }); });

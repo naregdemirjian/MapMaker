@@ -190,6 +190,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   New work only. Pictures: `step8-flags.gif` (before beside now, moving), `step8-stories.png`. After the parent's check:
   glows, raised edges and slabs on the move cost about what they did before part B, or less (D9029). **Waits for the user** (stops
   nothing): the default for fast films, as before. **Next**: nothing is planned; what is left, and why, is in the notes.
+- 24 December 2026, **an event's own seconds are shown whole, and a border told longer is never there sooner** (D9030; three
+  faults found by the parent session's check of step 8). Three events of 4 s take 12 s on the screen, one after the other (all were
+  over in 2.5); land that changes hands again waits until the event has arrived there; the film stands, and Play is on, until the
+  last has come. New work only; lengths told in dates as before. Picture: `step8-rows.png` (before above, now below). **Waits for
+  the user** (stops nothing): the default for fast films, as before. **Next**: nothing is planned.
 
 ## What the user asked for
 
@@ -237,7 +242,7 @@ Since the overhaul: `src/domain/border-moves.ts`, `border-arrival.ts`; `src/rend
 `border-pace.e2e.ts`, `border-films.e2e.ts` (their kept marks: the `.score.json` files beside them).
 Since step 7a: `src/render-engine/front-names.ts`, `src/ui/border-words.ts`; `test/border-line`, `border-names`,
 `border-words`. Since step 7b: `test/border-speed`, `block-near`; `e2e/border-views.e2e.ts`, `border-all.mjs`. Since step 8:
-`src/render-engine/front-flow.ts`, `front-looks.ts`; `test/border-told`, `front-looks`; `e2e/border-looks.e2e.ts`.
+`src/render-engine/front-flow.ts`, `front-looks.ts`; `test/border-told`, `border-waits`, `front-looks`; `e2e/border-looks.e2e.ts`.
 
 ## Neighbours
 
@@ -300,13 +305,14 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   - **B. Land on its way did not wear its new owner's look** (an old fault, not made by the overhaul): done (D9027).
   - **C. The last look at the whole**: done (D9028).
 - **What is left** of the overhaul, and why (none has a cheap mend, or it is not this area's):
-  - 13 of the yardstick's 418 scenes break a rule, each by little (which, and why: D9023).
+  - 13 of the yardstick's 421 scenes break a rule, each by little (which, and why: D9023).
   - Plain land let go to nobody keeps a faint line, a point wide, along its outer edge until the move is over (old, and in new
     work too: plain colours are drawn as before; D9027).
   - A map full of flags plays slower than a plain one on a computer without a graphics card: its dates pass more slowly, nothing
     is skipped (D9028). 3D slabs are the dearest look there: some 250 ms a picture while borders move (D9029).
   - Where two moves of unlike length meet, the border between their lands shows as a straight step until the longer one has passed.
-  - Another speed chosen while borders move: one of 360 histories by lot, where lengths set by hand make steps wait (D9022, D9024).
+  - A film made too short by hand for its events' own seconds presses them together evenly, and so does a row of more than eight
+    minutes of them (`LOOKED_AT_MOST`); a film ends on its last date though a length told in dates goes on beyond it (D9030).
   - Land of the same country that waits behind a longer move waits in Play and in films; on the date stood on it is taken,
     as recorded (D9010, D9024). So a picture saved of a map paused there shows it taken, the paused map waiting.
   - The countries list counts land taken at once as leaving evenly until the event's longest border has arrived
@@ -357,6 +363,12 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `toldSeconds`, `shareOut`); an event's own time on the screen is kept the same way (D9028: `Flow.own`, asked by `lengthKept` in
   `front-moves.ts`). A move's progress is told in seconds of the screen from when its own date is shown. Measured with
   `docs/research/borders/told-longer.e2e.ts` (its head says how; films side by side, Play alone).
+- **What waits for an event's own time** (D9030) is worked out there too: `waitsOn` (who waits, for whom, how long; `Flow.waits`),
+  after the lengths and with the flow in which none waits (`usually` in `shotStates`: asked of a flow that holds the waiting ones, a
+  quick step lost its time). A clock says when such a change sets off (`MoveClock.setsOff`, `waitLeft`). The wait is no part of a step's
+  least length (`Least.step`): it comes on top by itself. Where Play's speed is changed, each front goes on from where the last
+  picture had it (`Seen`, `drawnAt` in `front-layers.ts`), not from what the new plan says. The player stays on until the last
+  has arrived (`playAtEnd`). Tests: `test/border-waits`, `border-speed`.
 - **What land on its way wears** (D9027) is in `src/render-engine/front-looks.ts`: where pictures lie while land is on the move
   (`placesOf`, `placeNow`: every moment lies between the places at rest, by how far each move is), and the land as it stands
   in a picture (`landOf`, `paintLand`, `Outlines`) for all that follows a country's edge. The renderer lays it on
@@ -416,7 +428,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   (25 minutes; `--only=yard,ui`, `--at=4`), and the timed one last and alone; logs in `e2e/output/border-all/`. By hand:
   the yardstick `--part=k/7`, its first part (the named scenarios) again in shares `--share=j/3`; the interface test
   `--part=hand|map|films`. `MAPMAKER_E2E_PORT_ADD=200` moves every port, so a snapshot can be tested beside the
-  working folder.
+  working folder. (The yardstick measures a broken kept mark again by itself, at another place and date: a fault that hangs on
+  the place is then not counted. Nothing heavy beside the interface test: one step reads a moment of Play.)
 - **Where Play ends** (D9014): `historyYears` (`store.ts`) by `bordersOver` (`presentation/film-moves.ts`); the player asks
   `arrivesAfter` and `playAtEnd` (`border-play.ts`) at its last date.
 - **What waits for a longer move, and what does not** (D9015, D9017): `byLands`, `ownerBefore`, `oneLand` in

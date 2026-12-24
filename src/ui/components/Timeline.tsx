@@ -66,9 +66,9 @@ export function useHistoryPlayer(): void {
       if (y >= last && !over) last = arrivesAfter(last) ?? last;
       if (y >= last) {
         const at = dayOf(fromApproxYear(last)), waits = playAtEnd(at, p.loop);
-        if (!p.loop) { store.set({ historyPlay: { ...p, on: false } }); store.setTime(at); return; }
-        // (A loop turns when the last borders have arrived.)
+        // (A loop turns when the last borders have arrived; D9030: and events with a time of their own on the screen have it before Play is over.)
         if (waits) { y = last; mine = at; store.setTime(at, true); raf = requestAnimationFrame(tick); return; }
+        if (!p.loop) { store.set({ historyPlay: { ...p, on: false } }); store.setTime(at); return; }
         playBegins(fromApproxYear((y = first())));
       }
       if (y > end || y < start) { const len = end - start; store.set({ timeline: { start: y - len * 0.1, end: y + len * 0.9 } }); }

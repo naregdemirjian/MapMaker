@@ -11,11 +11,12 @@ import { MapRenderer } from '../src/render-engine/map-renderer.ts';
 import { easeOf, type MoveClock } from '../src/render-engine/front-moves.ts';
 import { levelAt } from '../src/render-engine/front-field.ts';
 import { underOf } from '../src/render-engine/front-layers.ts';
+import { nameOf } from '../src/render-engine/front-flow.ts';
 import { lonLatToVec } from '../src/geo-kernel/vec.ts';
 import { easeSetOff, easeArrive, playedThrough, playedTo, playedAt, flowLag, lagAt, type PlayStretch } from '../src/domain/border-moves.ts';
 import { setBorderMoves } from '../src/domain/border-switches.ts';
 import { store } from '../src/ui/store.ts';
-import { borderPlay, borderPlayRuns, playBegins, playGoes } from '../src/ui/border-play.ts';
+import { borderPlay, borderPlayRuns, playAtEnd, playBegins, playClock, playGoes } from '../src/ui/border-play.ts';
 import { ring } from './helpers.ts';
 
 const DAY = 86_400_000, YEAR = 365.2425;
@@ -64,8 +65,31 @@ test('a fast flow goes on from as far behind as it was', () => {
 const ease = (k: string | undefined, p: number): number => { const x = Math.min(1, Math.max(0, p)); return k === 'smooth' ? x * x * (3 - 2 * x) : k === 'in' ? x * x : k === 'out' ? 1 - (1 - x) ** 2 : k === 'setOff' ? easeSetOff(x) : k === 'arrive' ? easeArrive(x) : x; };
 const RATES = [1 / 52, 1 / 12, 0.25, 1, 2, 5, 10];
 
+/** How far each change is in the picture of now: as seen (`p`, eased), and by its own count (1: its own time is over; one that waits behind a longer move goes on to `k`). */
+type Far = { p: number; count: number; k: number };
+/** The pictures of the store's map as Play goes, one at each call; the renderer keeps what was on its way in it, as when it draws. */
+function pictures(w: World, engine: Engine, spaceId: string, layerId: string, renderer: MapRenderer): () => Map<string, Far> {
+  const changes = engine.changesOf(layerId) as Assignment[];
+  return () => {
+    const p = borderPlay(store), out = new Map<string, Far>();
+    const got = (renderer as unknown as { bordersAt: (...a: unknown[]) => { tl: Instant; states: Map<number, { assignment: Assignment; transition?: { spec: { easing?: string }; progress: number } }>; changing: number[]; clock: MoveClock } }).bordersAt(w, engine, spaceId, layerId, store.time, w.arrangements.get(spaceId)!, p?.transitions, { eventLooks: new Map(), project: null, own: true, lookOf: () => ({}) });
+    for (const a of changes) out.set(a.effectId, compare(a.t, got.tl) > 0 ? { p: 0, count: 0, k: 1 } : { p: 1, count: Infinity, k: 1 });
+    const moves = new Map<string, unknown>();
+    for (const f of got.changing) {
+      const st = got.states.get(f), a = st?.assignment, tr = st?.transition;
+      if (!a || !tr) continue;
+      const count = got.clock.now ? got.clock.now(a) : got.clock.progressAt(a, got.tl);
+      out.set(a.effectId, { p: ease(tr.spec.easing, tr.progress), count, k: tr.progress > 0 ? count / tr.progress : 1 });
+      const until = got.clock.whenAt?.(a, 1) ?? null, k = tr.progress > 0 ? count / tr.progress : 1;
+      moves.set(a.effectId, { layerId, effectId: a.effectId, progress: tr.progress, line: null, until, left: until ? 0 : (1 - tr.progress) * k * got.clock.lengthOf(a) + (got.clock.waitLeft?.(a)?.left ?? 0), inTurn: true, ...(got.clock.own?.has(nameOf(a)) ? { own: true } : {}) });
+    }
+    renderer.lastMoves = [...moves.values()] as typeof renderer.lastMoves;
+    return out;
+  };
+}
+
 /** Plays a history by lot at speeds chosen by lot, with pauses; tells what jumped at a change of speed or a pause, what went back, and what had not arrived when its next step set off. */
-function play(lot: number, how: { lengths?: boolean; full?: boolean }): { turns: number; jumps: string[]; backs: string[]; late: string[] } {
+function play(lot: number, how: { lengths?: boolean; full?: boolean; /** (D9030) Some events with seconds of their own on the screen. */ own?: boolean }): { turns: number; jumps: string[]; backs: string[]; late: string[] } {
   let seed = lot * 7919, now = 1000;
   const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const w = new World(), spaceId = cmd.seedProject(w, 'Speed').result.spaceId, layerId = w.all('layer')[0].id, engine = new Engine(w), START = instant(-Infinity, 0);
@@ -81,6 +105,7 @@ function play(lot: number, how: { lengths?: boolean; full?: boolean }): { turns:
     for (let k = 0, n = 3 + Math.floor(r() * 9); k < n; k++) {
       const ev = cmd.createEvent(w, { name: `step ${k}`, start: { day: base.day + Math.round(d), ms: 0 }, end: null }).result;
       paint(2 + 2 * k, 4 + 2 * k, y, y + 5, value, { kind: 'new', eventId: ev }, how.lengths && r() < 0.25 ? { style: 'border', easing: 'smooth', inTurn: true, for: { n: Math.max(5, Math.round(r() * scale)), unit: 'day' } } : null);
+      if (how.own && r() < 0.3) cmd.setEventScreenSeconds(w, ev, [0.5, 1, 2, 4][Math.floor(r() * 4)]);
       d += (0.2 + r()) * scale * (r() < 0.15 ? 5 : 1);
     }
     end = Math.max(end, d + 200);
@@ -95,24 +120,7 @@ function play(lot: number, how: { lengths?: boolean; full?: boolean }): { turns:
     const date = (): Instant => { const t = plus(day); return rate >= 1 / 12 ? instant(Math.round(t.day + t.ms / DAY)) : t; };
     Object.assign(s, { world: w, engine, spaceId, renderer, mode: 'world' });
     set(true); store.time = date(); playBegins(store.time);
-    /** How far each change is in the picture of now: as seen (`p`, eased), and by its own count (1: its own time is over; one that waits behind a longer move goes on to `k`). */
-    type Far = { p: number; count: number; k: number };
-    const look = (): Map<string, Far> => {
-      const p = borderPlay(store), out = new Map<string, Far>();
-      const got = (renderer as unknown as { bordersAt: (...a: unknown[]) => { tl: Instant; states: Map<number, { assignment: Assignment; transition?: { spec: { easing?: string }; progress: number } }>; changing: number[]; clock: MoveClock } }).bordersAt(w, engine, spaceId, layerId, store.time, w.arrangements.get(spaceId)!, p?.transitions, { eventLooks: new Map(), project: null, own: true, lookOf: () => ({}) });
-      for (const a of changes) out.set(a.effectId, compare(a.t, got.tl) > 0 ? { p: 0, count: 0, k: 1 } : { p: 1, count: Infinity, k: 1 });
-      const moves = new Map<string, unknown>();
-      for (const f of got.changing) {
-        const st = got.states.get(f), a = st?.assignment, tr = st?.transition;
-        if (!a || !tr) continue;
-        const count = got.clock.now ? got.clock.now(a) : got.clock.progressAt(a, got.tl);
-        out.set(a.effectId, { p: ease(tr.spec.easing, tr.progress), count, k: tr.progress > 0 ? count / tr.progress : 1 });
-        const until = got.clock.whenAt?.(a, 1) ?? null, k = tr.progress > 0 ? count / tr.progress : 1;
-        moves.set(a.effectId, { layerId, effectId: a.effectId, progress: tr.progress, line: null, until, left: until ? 0 : (1 - tr.progress) * k * got.clock.lengthOf(a), inTurn: true });
-      }
-      renderer.lastMoves = [...moves.values()] as typeof renderer.lastMoves;
-      return out;
-    };
+    const look = pictures(w, engine, spaceId, layerId, renderer);
     const out = { turns: 0, jumps: [] as string[], backs: [] as string[], late: [] as string[] };
     let last = look();
     const next = new Map(changes.map((a) => [a.effectId, engine.stepAfter(spaceId, layerId, a)?.effectId]));
@@ -122,10 +130,9 @@ function play(lot: number, how: { lengths?: boolean; full?: boolean }): { turns:
       if (turn) out.turns++;
       for (const [id, a] of cur) {
         const b = last.get(id)!, says = `lot ${lot}, ${turn ?? (going ? 'playing' : 'standing')} at ${rate.toFixed(3)}: ${b.p.toFixed(3)} (${b.count.toFixed(3)} of ${b.k.toFixed(3)}) to ${a.p.toFixed(3)} (${a.count.toFixed(3)} of ${a.k.toFixed(3)})`;
-        // (One that waits behind a longer move waits for another time at another speed: its front goes on by its own count.)
-        const waits = turn === 'another speed' && Math.max(a.k, b.k) > 1 + 1e-6;
-        if (a.count < b.count - 1e-6 || (!waits && a.p < b.p - 1e-6)) out.backs.push(says);
-        if (turn && (waits ? Number.isFinite(a.count) && a.count - b.count > 2e-3 : Math.abs(a.p - b.p) > 2e-3)) out.jumps.push(says);
+        // (D9030: one that waits behind a longer move too, though it waits for another time at another speed.)
+        if (a.count < b.count - 1e-6 || a.p < b.p - 1e-6) out.backs.push(says);
+        if (turn && Math.abs(a.p - b.p) > 2e-3) out.jumps.push(says);
         const n = next.get(id);
         if (n && a.p < 1 - 1e-6 && cur.get(n)!.p > 1e-3) out.late.push(says);
       }
@@ -164,10 +171,94 @@ test('the same with changes that have lengths of their own', () => {
   assert.deepEqual(got.jumps, []); assert.deepEqual(got.backs, []);
 });
 
+test('the same with events that have seconds of their own, and what waits for them', () => {
+  const got = all(LOTS, { lengths: true, own: true });
+  assert.ok(got.turns > 100);
+  assert.deepEqual(got.jumps, []); assert.deepEqual(got.backs, []);
+});
+
 test('the same where every change takes its full time', () => {
   const got = all(LOTS, { lengths: true, full: true });
   assert.ok(got.turns > 100);
   assert.deepEqual(got.jumps, []); assert.deepEqual(got.backs, []);
+});
+
+/** (D9030) West takes three strips two months apart, each in an event with so many seconds of its own (`span`: and a length of its own in days), Play at a year a second. Stopped by hand after so many seconds, or at the end of the history: how long each is seen on its way, and in what order. */
+function finishes(o: { own: number; span?: number; stop: number | 'end' | 'loop' }): { took: number[]; order: boolean; rests: number[]; back: boolean; /** The player went off before the last had arrived. */ early: boolean; after: number } {
+  const w = new World(), spaceId = cmd.seedProject(w, 'Row').result.spaceId, layerId = w.all('layer')[0].id, engine = new Engine(w), START = instant(-Infinity, 0), s = store as unknown as Record<string, unknown>;
+  const [W, M] = ['West', 'Middle'].map((name) => cmd.createEntity(w, { type_id: 'polity', name }).result);
+  const paint = (x0: number, x1: number, value: string, mode: cmd.EditMode, transition: TransitionSpec | null = null) => cmd.paintTerritory(w, engine, { spaceId, layerId, ring: ring([[x0, 0], [x1, 0], [x1, 5], [x0, 5]]), value, snap: 1e-7, mode, transition });
+  paint(0, 2, W, { kind: 'correct', t: START }); paint(2, 12, M, { kind: 'correct', t: START });
+  const ids = [0, 1, 2].map((k) => {
+    const ev = cmd.createEvent(w, { name: `step ${k}`, start: plus(100 + 60 * k), end: null }).result;
+    paint(2 + 3 * k, 5 + 3 * k, W, { kind: 'new', eventId: ev }, o.span ? { style: 'border', easing: 'smooth', inTurn: true, for: { n: o.span, unit: 'day' } } : null);
+    cmd.setEventScreenSeconds(w, ev, o.own);
+    return w.all('effect').at(-1)!.id;
+  });
+  setBorderMoves(w, spaceId, { play: true }, 'The map');
+  const renderer = new MapRenderer(), was = { now: performance.now, raf: (globalThis as Record<string, unknown>).requestAnimationFrame };
+  let now = 1000, back = false, day = 0, stopped = false, n = 0;
+  performance.now = () => now;
+  (globalThis as Record<string, unknown>).requestAnimationFrame = () => 1;
+  try {
+    Object.assign(s, { world: w, engine, spaceId, renderer, mode: 'world', time: plus(0), historyPlay: { on: true, yearsPerSecond: 1, loop: o.stop === 'loop' } });
+    playBegins(store.time);
+    const look = pictures(w, engine, spaceId, layerId, renderer), seen = ids.map(() => [-1, -1]), last = ids.map(() => 0);
+    const picture = (): Map<string, Far> => { const cur = look(); ids.forEach((id, k) => { const { p } = cur.get(id)!; if (p < last[k] - 1e-6) back = true; last[k] = p; if (p > 1e-6 && p < 1 - 1e-9) { if (seen[k][0] < 0) seen[k][0] = n; seen[k][1] = n; } }); n++; return cur; };
+    picture();
+    const END = 230;
+    while (!stopped) {
+      now += 1000 / 24; day = Math.min(END, day + YEAR / 24);
+      const t = plus(Math.round(day));
+      playGoes(t); store.time = t;
+      picture();
+      stopped = o.stop === 'end' || o.stop === 'loop' ? day === END : n / 24 >= o.stop;
+    }
+    // (As the player does: at the last date it stays on until the last event has had its turn, D9030.)
+    let on = o.stop === 'end' || o.stop === 'loop', early = false, cur: Map<string, Far>, went = 1;
+    const off = (): void => { on = false; s.historyPlay = { on: false, yearsPerSecond: 1, loop: false }; };
+    if (!on) off();
+    cur = picture();
+    for (; went < 240 * 24; went++) {
+      now += 1000 / 24;
+      if (on && !playAtEnd(store.time, o.stop === 'loop')) { early = ids.some((id) => cur.get(id)!.p < 1); if (o.stop === 'loop') break; off(); }
+      cur = picture();
+      if (!on && !borderPlayRuns()) break;
+    }
+    return { took: seen.map(([a, b]) => (a < 0 ? 0 : (b - a + 1) / 24)), order: seen.every(([a], k) => !k || seen[k - 1][0] < 0 || a < 0 || a > seen[k - 1][1]), rests: ids.map((id) => cur.get(id)!.p), back, early, after: went / 24 };
+  } finally { performance.now = was.now; (globalThis as Record<string, unknown>).requestAnimationFrame = was.raf; s.historyPlay = { on: false, yearsPerSecond: 1, loop: false }; }
+}
+
+test('stopped by hand, at the end of the history or before a loop turns: events with seconds of their own still have them whole, one after the other', () => {
+  for (const [what, o] of Object.entries({ 'stopped in the first': { own: 4, stop: 0.7 }, 'at the end': { own: 4, stop: 'end' }, 'a loop': { own: 4, stop: 'loop' }, 'more than a minute of them': { own: 25, stop: 'end' }, 'a length in dates besides': { own: 2, span: 300, stop: 0.7 } } as const)) {
+    const got = finishes(o), all = `${what}: ${got.took.map((x) => x.toFixed(2)).join(', ')} s`;
+    got.took.forEach((x, k) => assert.ok(o.stop === 0.7 && k > 1 ? x === 0 || Math.abs(x - o.own) < 0.15 : Math.abs(x - o.own) < 0.15, all));
+    assert.ok(got.order && !got.back, `${all}: one after the other, and nothing goes back`);
+    assert.ok(!got.early, `${what}: Play is not over before the last has arrived`);
+    got.took.forEach((x, k) => assert.equal(got.rests[k], x ? 1 : 0, `${what}: the map stays as Play left it`));
+  }
+});
+
+test('as a quick run of steps begins, another change of the days after it is not there for one picture before it has set off (D9030)', () => {
+  // (The run is shown a little behind its dates: in the first thousandth of a second of that the picture took the date itself, and what was told by the clock not to have set off yet was shown as done.)
+  for (const gap of [1, 2, 4]) {
+    const w = new World(), spaceId = cmd.seedProject(w, 'Begins').result.spaceId, layerId = w.all('layer')[0].id, engine = new Engine(w), START = instant(-Infinity, 0);
+    const [W, M, E, N] = ['West', 'Middle', 'East', 'North'].map((name) => cmd.createEntity(w, { type_id: 'polity', name }).result);
+    const paint = (x0: number, x1: number, y: number, value: string, mode: cmd.EditMode) => cmd.paintTerritory(w, engine, { spaceId, layerId, ring: ring([[x0, y], [x1, y], [x1, y + 5], [x0, y + 5]]), value, snap: 1e-7, mode, transition: null });
+    for (const [a, b, y] of [[W, M, 0], [E, N, 10]] as const) { paint(0, 2, y, a, { kind: 'correct', t: START }); paint(2, 30, y, b, { kind: 'correct', t: START }); }
+    const on = (day: number, x: number, y: number, value: string) => paint(x, x + 2, y, value, { kind: 'new', eventId: cmd.createEvent(w, { name: `day ${day}`, start: plus(day), end: null }).result });
+    for (let k = 0; k < 8; k++) on(100 + 70 * k, 2 + 2 * k, 0, W);
+    on(100 + gap, 2, 10, E);
+    const changes = engine.changesOf(layerId) as Assignment[], arr = w.arrangements.get(spaceId)!, by = { eventLooks: new Map(), project: null, own: true, lookOf: () => ({}) };
+    for (const rate of [0.5, 1, 2, 5]) {
+      const r = new MapRenderer() as unknown as { bordersAt: (...a: unknown[]) => { tl: Instant; states: Map<number, { assignment: Assignment; transition?: { progress: number } }>; changing: number[] } }, last = new Map<string, number>();
+      for (let day = 96; day < 140; day++) {
+        const { tl, states, changing } = r.bordersAt(w, engine, spaceId, layerId, plus(day), arr, playClock(spaceId, plus(day), [{ t: plus(0), rate }]), by), far = new Map(changes.map((a) => [a.effectId, compare(a.t, tl) > 0 ? 0 : 1]));
+        for (const f of changing) { const st = states.get(f); if (st?.transition) far.set(st.assignment.effectId, st.transition.progress); }
+        for (const a of changes) { const p = far.get(a.effectId)!; assert.ok(p >= (last.get(a.effectId) ?? 0) - 1e-9 && (compare(a.t, plus(day)) !== 0 || p < 0.01), `${gap} days after, ${rate} years a second, day ${day}: ${last.get(a.effectId)} to ${p}`); last.set(a.effectId, p); }
+      }
+    }
+  }
 });
 
 // ---- (D9024) paused, the map stays as it is

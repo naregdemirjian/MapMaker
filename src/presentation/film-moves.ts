@@ -46,13 +46,15 @@ function spread(shot: ShotSettings, dates: number, s: Standing): ShotSettings {
   return { ...(frames === shot.frames ? shot : rescaleShot(shot, shot.fps, frames)), standing: s };
 }
 
-/** How long a move is looked for after a film's last change (seconds of film): as long as any could take; longer where every change takes its full time and the next waits. */
+/** How long a move is looked for after a film's last change (seconds of film): as long as any could take; longer where every change takes its full time and the next waits. (Where one is on its way to the very end of that, it is looked for longer: `LOOKED_AT_MOST`.) */
 function lookedFor(world: World, tr: ShotTransitions): number {
   let own = 0;
   for (const e of world.all('event')) if (e.presentation?.includes('"screen"')) own = Math.max(own, eventScreenSeconds(e.presentation) ?? 0);
   // (D9028: what follows on from an event's own time waits for it, and arrives after it.)
   return Math.min(120, Math.max(8, 2 * tr.seconds + 4, own && own + 2 * tr.seconds + 2) * (tr.full ? 2 : 1));
 }
+/** (D9030) Events with a time of their own on the screen wait for one another, in a row as long as the user makes it. */
+const LOOKED_AT_MOST = 480;
 /** Two looks are this far apart (seconds): every move of a film lasts longer. */
 const LOOKS_APART = 0.25;
 let quiet: MapRenderer | null = null;
@@ -64,21 +66,28 @@ function filmChanges(world: World, engine: Engine, shot: ShotSettings, dates: nu
   const bare: ShotSettings = { ...shot, standing: undefined }, takes = Math.max(1e-6, (shot.frames - 1) / shot.fps);
   const at = (t: Instant) => { const s = -screenSecondsSince(bare, 0, t); return Number.isFinite(s) ? Math.max(0, Math.min(1, s / takes)) : 0; };
   const first = at(c.first), last = at(c.last);
+  const r = (quiet ??= new MapRenderer());
   // A trial film whose dates take so long, with time enough after them for any move to arrive.
-  const probe = spread(shot, dates, { before: STAND_BEFORE, after: lookedFor(world, shotTransitions(shot)), uncut: true }), st = standingFrames(probe.standing!, probe.fps, probe.frames);
-  if (!st) return { first, last, settles: 0 };
-  const r = (quiet ??= new MapRenderer()), layers = visibleLayers(world, probe), n = probe.frames - 1;
-  const onTheWay = (f: number) => r.movesAt(world, engine, shot.spaceId, layers, timeAt(probe, f), transitionOptions(probe, f));
-  // What is still on its way at the very end and goes by history's own dates does not arrive in this film at all.
-  const atEnd = onTheWay(n), never = new Set(atEnd.filter((m) => m.until).map((m) => m.effectId));
-  const lastFrame = st.before + last * (n - st.before - st.after), step = Math.max(1, Math.round(LOOKS_APART * shot.fps));
-  if (atEnd.length > never.size) return { first, last, settles: (n - lastFrame) / shot.fps };
-  const busy = (f: number) => onTheWay(f).some((m) => !never.has(m.effectId));
-  let hi = n, lo = n - step;
-  while (lo > lastFrame && !busy(lo)) { hi = lo; lo -= step; }
-  if (lo <= lastFrame) lo = Math.floor(lastFrame);
-  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (busy(mid)) lo = mid; else hi = mid; }
-  return { first, last, settles: Math.max(0, (hi - lastFrame) / shot.fps) };
+  for (let after = lookedFor(world, shotTransitions(shot)), least = 0; ; after *= 2) {
+    const probe = spread(shot, dates, { before: STAND_BEFORE, after, uncut: true }), st = standingFrames(probe.standing!, probe.fps, probe.frames);
+    if (!st) return { first, last, settles: 0 };
+    const layers = visibleLayers(world, probe), n = probe.frames - 1;
+    const onTheWay = (f: number) => r.movesAt(world, engine, shot.spaceId, layers, timeAt(probe, f), transitionOptions(probe, f));
+    // What is still on its way at the very end and goes by history's own dates does not arrive in this film at all.
+    const atEnd = onTheWay(n), never = new Set(atEnd.filter((m) => m.until).map((m) => m.effectId));
+    const lastFrame = st.before + last * (n - st.before - st.after), step = Math.max(1, Math.round(Math.max(LOOKS_APART, after / LOOKED_AT_MOST) * shot.fps));
+    const busy = (f: number) => onTheWay(f).some((m) => !never.has(m.effectId));
+    let hi = n, lo = n - step;
+    // (Pressed together to be there by the very end, or not there even then.)
+    const stuck = atEnd.length > never.size;
+    if ((stuck || busy(lo)) && after < LOOKED_AT_MOST) { least ||= (n - lastFrame) / shot.fps; continue; }
+    // (What is not there after all that time is let be; the others are waited for.)
+    if (stuck) for (const m of atEnd) never.add(m.effectId);
+    while (lo > lastFrame && !busy(lo)) { hi = lo; lo -= step; }
+    if (lo <= lastFrame) lo = Math.floor(lastFrame);
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (busy(mid)) lo = mid; else hi = mid; }
+    return { first, last, settles: Math.max(stuck ? least : 0, (hi - lastFrame) / shot.fps) };
+  }
 }
 
 /**

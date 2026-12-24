@@ -31,6 +31,8 @@ export const PLAY_SECONDS = DEFAULT_TRANSITIONS.seconds;
 const RUN_ON = 6;
 /** (D9008, D9014) The same where every change takes its full time and the next one waits for it, and at the end of the history. */
 const RUN_ON_FULL = 60;
+/** (D9030) The same while an event's own time on the screen goes on, or something waits for one: each is shown whole, as long as a film looks for the last of them. */
+const RUN_ON_OWN = 480;
 /** (D9014) How long a loop shows the finished map before it begins again. */
 const LOOP_RESTS = 1;
 
@@ -79,8 +81,8 @@ interface Run {
 }
 let run: Run | null = null;
 let frame = 0;
-/** (D9014) The end of the history, where Play has stopped by itself or a loop is about to turn; `seen`: since when everything has arrived there. */
-let end: { t: Instant; seen: number } | null = null;
+/** (D9014) The end of the history, where Play has stopped by itself or a loop is about to turn; `from`: since when it is there; `seen`: since when everything has arrived there. */
+let end: { t: Instant; from: number; seen: number } | null = null;
 const atEnd = (s: AppStore): boolean => !!end && compare(end.t, s.time) === 0;
 /** What drew the last picture (the globe's map has a renderer of its own). */
 let drawnBy: MapRenderer | null = null;
@@ -133,6 +135,8 @@ export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; s
   // (D9024: nor does one move that was told a length too short to be seen, once it is as far as the date has it.)
   const its = s.renderer.lastMoves;
   let left = 0, all = 0;
+  if (!run.only && its.some((m) => m.own)) st.most = RUN_ON_OWN;
+  else if (st.most === RUN_ON_OWN) st.most = since + (said.full || atEnd(s) ? RUN_ON_FULL : RUN_ON);
   for (const m of its) if (run.only || !m.until) { left = Math.max(left, m.left); all += 1 + m.left; }
   // (D9026: nor is it over while the borders, a little behind the dates in a fast flow, have not come to this one.)
   if (!all) run.idle = s.renderer.lastBehind > st.on ? 0 : run.idle + 1;
@@ -141,7 +145,8 @@ export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; s
   if (run.spaceId !== s.spaceId || compare(s.time, st.t) !== 0) { run = null; return null; }
   const history = `${s.engine?.revision}|${JSON.stringify(said)}`;
   if (!run.rests && (since > st.most || (run.idle > 3 && since > 0.25))) {
-    if (run.only || !its.length) { run = null; return null; }
+    // (D9030: Play's picture stays too where by the date alone a border would still be on its way that has arrived by its event's own time on the screen: it went back.)
+    if (run.only || (!its.length && !onItsWay(s))) { run = null; return null; }
     run.rests = history;
   }
   if (run.rests) {
@@ -158,6 +163,8 @@ export function borderPlay(s: AppStore): { transitions: ShotTransitionOptions; s
   st.at = wall;
   return { transitions: playClock(run.spaceId, s.time, run.segs, st.on, full), seconds: playedTo(run.segs, s.time, true) + st.on };
 }
+/** Whether the date viewed, as recorded, has a border on its way. */
+const onItsWay = (s: AppStore): boolean => !!s.engine && !!s.world?.all('layer').some((l) => l.space_id === s.spaceId && l.kind === 'partition' && s.engine!.changesOf(l.id).some((a) => a.transition && compare(a.t, s.time) <= 0 && compare(s.time, a.end) < 0));
 const stoppedAt = (t: Instant, most: number): NonNullable<Run['stopped']> => { const wall = performance.now(); return { wall, t, at: wall, on: 0, most }; };
 
 // ---- (D9014) where History's player begins and ends
@@ -185,9 +192,10 @@ export function playGoes(to: Instant): void {
 function playsAt(r: Run, rate: number): void {
   const g = r.segs[r.segs.length - 1]!, st = r.stopped, t = st?.t ?? r.last, stood = st?.on ?? 0;
   if (!st && g.rate === rate) return;
-  // (A new list each time: what was planned for the stretches before keeps theirs, D9026.)
-  if (compare(g.t, t) !== 0 || (st && r.segs.length === 1)) r.segs = [...r.segs, { t, rate, stood }];
-  else r.segs = [...r.segs.slice(0, -1), { ...g, rate, stood: (g.stood ?? 0) + stood }];
+  // (A new list each time: what was planned for the stretches before keeps theirs, D9026. `seen`, D9030: what is on its way goes on from where the last picture had it.)
+  const seen = (drawnBy ?? store.renderer).seen();
+  if (compare(g.t, t) !== 0 || (st && r.segs.length === 1)) r.segs = [...r.segs, { t, rate, stood, seen }];
+  else r.segs = [...r.segs.slice(0, -1), { ...g, rate, stood: (g.stood ?? 0) + stood, seen }];
   r.stopped = null; r.idle = 0; delete r.rests;
 }
 /** When the last border still on its way by the dates arrives, if that is after `last` (both in years): one that waits behind a longer move. Null: none. */
@@ -200,18 +208,23 @@ export function arrivesAfter(last: number): number | null {
 /** The first midnight by which a moment has come. */
 export const wholeDay = (t: Instant): Instant => (t.ms > 0 ? instant(t.day + 1) : t);
 /**
- * The player has come to the end of the history, `t`: what moves by the seconds there finishes at its own pace. For a
- * loop, whether it has still to wait: until everything has arrived, and a moment longer for the finished map to be seen.
+ * The player has come to the end of the history, `t`: what moves by the seconds there finishes at its own pace. Whether the
+ * player has still to wait: a loop until everything has arrived, and a moment longer for the finished map to be seen; (D9030)
+ * where events have a time of their own on the screen, any playing until the last of them has had its turn (switched off at
+ * the last date, Play pressed again to stop it began the history anew).
  */
 export function playAtEnd(t: Instant, loop: boolean): boolean {
   const w = store.world;
   if (!w || !mapPlaysMoves(w, store.spaceId)) return false;
   if (run && !run.only && compare(t, run.last) > 0) run.last = t;
-  if (!end || compare(end.t, t) !== 0) { end = { t, seen: 0 }; return loop; }
+  const waits = loop || w.all('event').some((e) => !!e.presentation?.includes('"screen"')), now = performance.now();
+  if (!end || compare(end.t, t) !== 0) { end = { t, from: now, seen: 0 }; return waits; }
+  if (!waits) return false;
+  // (Not for a map that is not drawn: nothing finishes there.)
+  if (run && !run.rests && (loop || run.stopped || now - end.from < 2000)) { end.seen = 0; return true; }
   if (!loop) return false;
-  if (run && !run.rests) { end.seen = 0; return true; }
-  end.seen ||= performance.now();
-  if (performance.now() - end.seen < LOOP_RESTS * 1000) return true;
+  end.seen ||= now;
+  if (now - end.seen < LOOP_RESTS * 1000) return true;
   end = null;
   return false;
 }

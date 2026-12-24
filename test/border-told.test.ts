@@ -66,16 +66,18 @@ const lasts = ([a, b]: [number, number]): number => (b - a + 1) / FPS;
 const CASES: Array<Pick<How, 'before' | 'follow'>> = [{}, { before: true }, { follow: true }, { before: true, follow: true }];
 const says = (c: Pick<How, 'before' | 'follow'>): string => [c.before && 'a step before', c.follow && 'one after'].filter(Boolean).join(' and ') || 'nothing beside';
 
-/** What is wanted of the eight in some pictures: `takes`: the seconds of the screen a year is. */
-function judge(what: string, g: Made, pictures: () => Iterable<{ t: Instant; tr: ShotTransitionOptions }>, year: number): void {
+/** What is wanted of the eight in some pictures: `year`: the seconds of the screen a year is; `plain`: how long each takes with nothing told. */
+function judge(what: string, g: Made, pictures: () => Iterable<{ t: Instant; tr: ShotTransitionOptions }>, year: number, plain: number[]): void {
   const got = seen(g, pictures(), g.told), s = got.map(lasts);
   assert.ok(got.every(([a]) => a >= 0), `${what}: each is seen on its way`);
   // The one that moves by itself, with nothing beside it: a second and a half, whatever goes on elsewhere.
   assert.ok(Math.abs(s[0] - 1.5) < 0.1, `${what}: the automatic one takes ${s[0].toFixed(2)} s`);
   TOLD.forEach((l, k) => {
     if (!l) return;
-    const years = l[0] / (l[1] === 'month' ? 12 : 1), want = Math.max(years * year, 1.5 + (years * year) / 2);
-    assert.ok(s[k] > 0.95 * want - 1 / FPS && s[k] < 1.05 * want + 2 / FPS, `${what}: told ${l.join(' ')} takes ${s[k].toFixed(2)} s, wanted ${want.toFixed(2)}`);
+    // (D9030: half of what was told on top of what it takes with nothing told, where that is more than a change's time: the last step of a run.)
+    const years = l[0] / (l[1] === 'month' ? 12 : 1), want = Math.max(years * year, Math.max(1.5, plain[k]) + (years * year) / 2);
+    // (A little more where the borders are behind the dates: with nothing told it would then last longer too, until the next step is shown.)
+    assert.ok(s[k] > 0.95 * want - 1 / FPS && s[k] < 1.05 * want + 0.2, `${what}: told ${l.join(' ')} takes ${s[k].toFixed(2)} s, wanted ${want.toFixed(2)}`);
     assert.ok(s[k] >= s[k - 1] - 1.5 / FPS, `${what}: told ${l.join(' ')} takes ${s[k].toFixed(2)} s, one told less ${s[k - 1].toFixed(2)}`);
   });
   // What sets off on one day sets off together.
@@ -84,14 +86,14 @@ function judge(what: string, g: Made, pictures: () => Iterable<{ t: Instant; tr:
 
 for (const end of [1946, 1960, 2010]) test(`films of the years to ${end}: a length told by hand is kept, whatever comes before or after it`, () => {
   for (const c of CASES) {
-    const first = c.before ? 1939 : 1940, g = make({ ...c, end }), year = secondsFor(end - first) / (end - first);
-    judge(`to ${end}, ${says(c)}`, g, () => film(g, first, end), year);
-    if (end === 1960) judge(`to ${end}, ${says(c)}, each exactly on its date`, g, () => film(g, first, end, { fast: 'dates' }), year);
+    const first = c.before ? 1939 : 1940, g = make({ ...c, end }), p = make({ ...c, end, told: false }), year = secondsFor(end - first) / (end - first), plain = (more = {}) => seen(p, film(p, first, end, more), p.told).map(lasts);
+    judge(`to ${end}, ${says(c)}`, g, () => film(g, first, end), year, plain());
+    if (end === 1960) judge(`to ${end}, ${says(c)}, each exactly on its date`, g, () => film(g, first, end, { fast: 'dates' }), year, plain({ fast: 'dates' }));
   }
 });
 
 for (const rate of [1, 5, 25]) test(`Play at ${rate} years a second: a length told by hand is kept, whatever comes before or after it`, () => {
-  for (const c of CASES) { const g = make({ ...c, end: 2010 }), first = c.before ? 1938 : 1939; judge(`${rate} years a second, ${says(c)}`, g, () => play(g, first, rate, 9), 1 / rate); }
+  for (const c of CASES) { const g = make({ ...c, end: 2010 }), p = make({ ...c, end: 2010, told: false }), first = c.before ? 1938 : 1939; judge(`${rate} years a second, ${says(c)}`, g, () => play(g, first, rate, 9), 1 / rate, seen(p, play(p, first, rate, 9), p.told).map(lasts)); }
 });
 
 test('what follows on waits for a length told by hand, and arrives after it; with "never cut short" off the length gives way as before', () => {

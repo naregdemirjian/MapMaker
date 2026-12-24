@@ -73,10 +73,10 @@ export type Held = (lon: number, lat: number) => boolean | number;
  * (D9004) A move whose neighbour front comes late waits all the same, and may take longer than its own time: `first`
  * is when it can go on, in its own time (1: its own end). It then travels for the rest of its time when that is a
  * quarter or more; else for a quarter of it, and more the later the front comes, up to all of it. The answer: how many
- * times its own time it takes.
+ * times its own time it takes. (D9030) `whole`: its time is to be seen whole (its event's own on the screen), however long it waits.
  */
-export function stretchFor(first: number): number {
-  return first <= LATEST_WAIT ? 1 : first + Math.min(1, 0.25 + (first - LATEST_WAIT));
+export function stretchFor(first: number, whole?: boolean): number {
+  return whole ? first + 1 : first <= LATEST_WAIT ? 1 : first + Math.min(1, 0.25 + (first - LATEST_WAIT));
 }
 /** A move waits within its own time only when the front it waits for arrives within this share of it. */
 export const LATEST_WAIT = 0.75;
