@@ -121,7 +121,7 @@ export const DEFAULT_SETTINGS: GlobeSettings = {
 /** (D447) Your planet's look, kept and chosen again by name: these settings and no others. */
 export const PLANET_LOOK_KEYS = ['seaColour', 'seaStrength', 'landColour', 'landStrength', 'skyColour', 'rings', 'ringInner', 'ringOuter', 'ringOpacity', 'ringColour',
   'air', 'airThickness', 'haze', 'relief', 'sunOnSea', 'stars', 'exposure', 'glow', 'grain',
-  'camera', 'trueStops', 'trueSky', 'glare', 'starFace', 'heatGlow'] as const satisfies ReadonlyArray<keyof GlobeSettings>;
+  'camera', 'trueStops', 'trueSky', 'glare', 'starFace', 'heatGlow', 'clouds', 'cloudAmount', 'cloudShadows'] as const satisfies ReadonlyArray<keyof GlobeSettings>;
 export type PlanetLook = Pick<GlobeSettings, (typeof PLANET_LOOK_KEYS)[number]>;
 export interface KeptLook { name: string; look: PlanetLook }
 export const planetLookOf = (s: GlobeSettings): PlanetLook => Object.fromEntries(PLANET_LOOK_KEYS.map((k) => [k, s[k]])) as PlanetLook;
@@ -136,6 +136,8 @@ export function cleanLooks(raw: unknown): KeptLook[] {
     if (!CAMERAS.some((c) => c.id === r.look?.camera)) look.camera = 'visible';
     // (D1008) ...and one kept before hot ground glowed: without it, the ground as its map paints it.
     if (typeof r.look?.heatGlow !== 'number') look.heatGlow = 0;
+    // (D1060) ...and one kept before invented planets had clouds: without them, its ground clear as it was.
+    if (typeof r.look?.clouds !== 'boolean') look.clouds = false;
     out.push({ name, look });
   }
   return out;

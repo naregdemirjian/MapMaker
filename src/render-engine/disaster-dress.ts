@@ -423,6 +423,11 @@ export class Dresser {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, under);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     // The part of the map as it is, onto the canvas.
+    // (D13010: cleared first. A browser empties a canvas that has been shown before the first thing drawn on it after,
+    // and does not count the copy below as drawing: where the sums were kept from the picture before, the copy came
+    // first, was emptied by the first tile drawn, and the map between the tiles was left a hole. Seen on the globe.)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.underFbo);
     gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.under, 0);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);

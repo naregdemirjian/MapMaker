@@ -4,11 +4,13 @@
 import { startServer, launch, newPage, newProjectWithMap, wait, VIEWPORT } from '../../../../../scripts/ui-shots/lib.mjs';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { ownClouds } from './clouds/own.mjs';
 const [OUT, PORT, CAMERA] = process.argv.slice(2);
 mkdirSync(OUT, { recursive: true });
 const tag = CAMERA ? `-${CAMERA}` : '';
 const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s]`, ...a);
 const srv = await startServer(Number(PORT), `globe-earth${tag}`), browser = await launch(), page = await newPage(browser, VIEWPORT);
+await ownClouds(page);
 const shot = async (n) => { await wait(page, 500); await page.screenshot({ path: join(OUT, `earth-${n}${tag}.png`) }); log('shot', n); };
 const ready = async () => {
   await page.waitForFunction(() => document.querySelector('[data-testid=globe-panel]')?.dataset.ready === 'yes', null, { timeout: 600000, polling: 500 });

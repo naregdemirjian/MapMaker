@@ -16,6 +16,9 @@ import { keptAnswer, lastAnswer, rememberAnswer, stopKeeping } from '../answers.
 import { nameMatches } from '../name-match.ts';
 import { showOnMap } from '../go-there.ts';
 import { DesignButton } from '../panels/Looks.tsx';
+import { MissileLooks } from './MissileLooks.tsx';
+import { ConditionPanel } from './Conditions.tsx';
+import { USUAL_MISSILE } from '../../domain/missile-looks.ts';
 import { StatusButton, StatusMark } from '../status.tsx';
 import { statusOf } from '../../domain/status.ts';
 import { useStore, store, type PendingEdit } from '../store.ts';
@@ -63,7 +66,7 @@ function recordedMode(): cmd.EditMode | null {
 export type LineKind = 'plain' | 'arrow' | 'front' | 'missile';
 let lineKindNow: LineKind = 'plain';
 export const lineKindStyle = (k: LineKind = lineKindNow): FeatureStyle | undefined =>
-  k === 'arrow' ? { look: 'arrow' } as FeatureStyle : k === 'front' ? { teeth: 'left' } as FeatureStyle : k === 'missile' ? { look: 'missile' } as FeatureStyle : undefined;
+  k === 'arrow' ? { look: 'arrow' } as FeatureStyle : k === 'front' ? { teeth: 'left' } as FeatureStyle : k === 'missile' ? { look: 'missile', missile: USUAL_MISSILE } as FeatureStyle : undefined;
 /** (D537, history-37) The kind of layer made last from this tool: the New layer box opens on it (else on Lines). */
 let lastFeatureKind: FeatureKind = 'line';
 
@@ -316,9 +319,11 @@ export function FeatureLookSection({ id, part }: { id: string; part?: string }) 
       {part && ['line', 'fill', 'symbol'].includes(part) && !holds(s, part) && <NotHeld words="The rest" />}
       {kind === 'line' && has('line') && !mixed && (
         <Row label="Drawn as" title="Campaign arrow: broad, grows as the line draws itself. Missile: seen only while its line draws itself." set={['style', 'look']}>
-          {pick(st.look ?? 'line', (x) => { const v = x as FeatureStyle['look']; look(v === 'arrow' && (st.width ?? 3) < 8 ? { look: v, width: 18 } : v === 'line' && (st.width ?? 3) > 20 ? { look: v, width: 3 } : { look: v }); }, 'feature-look', [['line', 'A line'], ['arrow', 'A campaign arrow'], ['missile', 'A missile (seen only in flight)']])}
+          {pick(st.look ?? 'line', (x) => { const v = x as FeatureStyle['look']; look(v === 'missile' ? { look: v, missile: USUAL_MISSILE } as FeatureStyle : v === 'arrow' && (st.width ?? 3) < 8 ? { look: v, width: 18 } : v === 'line' && (st.width ?? 3) > 20 ? { look: v, width: 3 } : { look: v }); }, 'feature-look', [['line', 'A line'], ['arrow', 'A campaign arrow'], ['missile', 'A missile (seen only in flight)']])}
         </Row>
       )}
+      {/* (D13009) A missile's ready-made looks, as a disaster's. */}
+      {kind === 'line' && has('line') && !mixed && st.look === 'missile' && <MissileLooks id={id} />}
       {kind !== 'point' && has('line') && <>
         <Row label={arrowLook ? 'Arrow width' : 'Width'} set={['style', 'width']}><Keyed path={['style', 'width']} value={st.width ?? 2} label={arrowLook ? 'Arrow width' : 'Line width'} testId="feature-width"><Num min={0} max={arrowLook ? 200 : 20} step={arrowLook ? 1 : 0.5} value={st.width ?? 2} def={arrowLook ? 18 : 2} onCommit={(n) => look({ width: n })} testId="feature-width" /></Keyed></Row>
         {!arrowLook && <Row label="Dashes" set={['style', 'dash']}>{pick(st.dash ?? 'solid', (v) => look({ dash: v as FeatureStyle['dash'] }), 'feature-dash', [['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted']])}</Row>}
@@ -351,6 +356,8 @@ export function FeaturePanel({ id }: { id: string }) {
   useEffect(() => { setName(f?.name ?? ''); setNotes(f?.notes ?? ''); }, [id, f?.name, f?.notes]);
   if (!f) return null;
   const layer = w.get('layer', f.layer_id);
+  // (D13009) A condition placed with the Conditions tool has a panel of its own.
+  if (layer?.kind === 'field') return <ConditionPanel id={id} />;
   if (!layer || !isFeatureKind(layer.kind)) return null;
   const kind = layer.kind;
   const ownerColor = f.entity_id ? w.get('entity', f.entity_id)?.color ?? null : null;
@@ -364,6 +371,8 @@ export function FeaturePanel({ id }: { id: string }) {
     <div className="panel" data-testid="feature-panel">
       <h3><span className="swatch big" style={{ background: color }} /> <span className="name-in-place">{f.name}</span></h3>
       <div className="page-kind"><span className="muted">{KIND_NAME[kind].one[0].toUpperCase() + KIND_NAME[kind].one.slice(1)} on “{layer.name}” · {now ? `shown on ${fmt(s.time)}` : `not there on ${fmt(s.time)}`}</span><StatusButton kind="feature" id={id} /><DesignButton /></div>
+      {/* (D13009) A missile's ready-made looks, as a disaster's. */}
+      {kind === 'line' && <MissileLooks id={id} />}
       {/* (D550, properties-81) In groups that fold, as every other panel. */}
       <PropGroup id="feature:it" title={KIND_NAME[kind].one[0].toUpperCase() + KIND_NAME[kind].one.slice(1)}>
       <label>Name<input value={name} onChange={(ev) => setName(ev.target.value)} onBlur={() => settled(name) && name.trim() && name !== f.name && s.execute((wd) => cmd.updateFeature(wd, id, { name }))} onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur(); else if (ev.key === 'Escape') { setName(f.name); } }} data-testid="feature-panel-name" data-keep="" /></label>

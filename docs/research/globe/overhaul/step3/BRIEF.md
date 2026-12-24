@@ -1,7 +1,16 @@
 # Step 3, clouds and air: the brief
 
-Prepared on 23 December 2026 by step 2's session. **Nothing of it is in the app.** For the main session (from Thursday
+Prepared on 23 December 2026 by step 2's session, when nothing of it was in the app. For the main session (from Thursday
 24 December): start from here. The plan's own lines: `../PLAN.md`, ideas 9 to 14 and "For the sub-sessions" 3.
+
+**Since, 24 December: the first of section 7's three parts is built and in the app** (D1060 to D1064): own planets have
+their own weather as clouds in "Photo", with their shadows, the Look panel's switch and amount; fine shapes close in, the
+real Earth's too; planets with weather open as photographed. Its pictures are sheets `1-far.jpg` to `8-card-reset.jpg`
+here (section 2). **Reached**: from afar the made-up weather passes beside the Earth's and NASA's at a glance; the kinds of
+worlds each differ as they should. **Not reached**: close in (low orbit, 2,500 km, 410 km) it is picked out at once
+(`5-near.jpg`, D1061); quick Ice and Volcanic planets and gas giants still open as their map (D1062). **Left for the next
+two parts**: clouds in time (drift, seasons), light from below, the air by its makeup, a hothouse's deck, a gas giant's
+air, the day's edge.
 
 ## 0. First: the light itself (to be judged before step 3)
 
@@ -89,6 +98,14 @@ made and everything like that", "appearance is #1 priority", and never under 60 
 | `weather-trial.jpg` | the trial's made-up weather over the real Earth, beside the app's Earth and NASA's |
 | `cover-maps.jpg` | how much cloud where: measured, by the rule, and as the app's climate assumes today |
 | `trial-ozone.jpg` | five own planets before, and with ozone by their oxygen (in the app since, D1018) |
+| `1-far.jpg` | **as built**: the made-up weather over the real Earth's ground, the app's Earth, NASA's photograph (EPIC), from afar |
+| `2-kinds.jpg` | as built: own planets by kind, each with its own weather |
+| `3-seven.jpg` | as built: the control room's seven in "Your map", in "Photo", and as each opens |
+| `4-earth-near.jpg` | as built: the real Earth close in, before and now, beside NASA's satellite pictures of the same places at the same scale |
+| `5-near.jpg` | as built: the made-up weather close in, the app's Earth, NASA's: where it falls short |
+| `6-own-close.jpg` | as built: an own planet from low orbit, from 2,500 km, at the day's edge; the Look panel's clouds |
+| `7-day-edge.jpg` | as built: the made-up weather and the Earth's at the day's edge (the same light) |
+| `8-card-reset.jpg` | a fault mended on the way: the map on the globe after the graphics card let go (D1063) |
 
 **What the trial says**: with clouds from its own climate an own planet in "Photo" is clearly richer than in both of
 today's looks, through the Earth's cloud drawing as it is. So the yardstick can be reached by the clouds alone; the rest
@@ -202,7 +219,8 @@ weather map); `globe-planet.ts` `heatOf` and `globe-heat.ts` `heatFrom` (how the
 
 1. **Cover and shapes** (the largest gain): the rule, the weather map, the shapes made on the card or in a worker,
    clouds on own planets through today's drawing. Then `photoFirst` widened. Pass: the yardstick, by the eye, on the seven
-   planets of the control room; no second frame slower than the Earth's.
+   planets of the control room; no second frame slower than the Earth's. **Built, 24 December (D1060 to D1064)**: see
+   this page's head for what was reached and what was not.
 2. **Motion, layers, light**: drift, seasons, a high veil, bright and dark sides, light from below, close-up detail.
 3. **Air**: section 5's table; the day's edge.
 

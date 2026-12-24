@@ -374,23 +374,35 @@
     ]
   },
   {
-    "id": "svs-deep-star-maps-2020",
-    "name": "Deep Star Maps 2020, NASA Scientific Visualization Studio (from Gaia DR2, Hipparcos-2 and Tycho-2)",
-    "version": "starmap_2020_4k.exr (SVS 4851), linear light, 4,096 × 2,048",
-    "source": "https://svs.gsfc.nasa.gov/4851",
-    "licence": "NASA's picture is free to use with credit; the Gaia data it is made from are ESA's, under CC BY-NC 3.0 IGO: use that is not sold, with credit (for an app that is sold, ESA's permission is needed, or another star map)",
-    "credit": "NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC.",
-    "usedFor": "The stars and the Milky Way behind the Globe (D401)",
-    "retrieved": "2026-12-10",
-    "converted": "Split in two (docs/research/globe/pack.py): the sky's glow without its stars, 2,048 × 1,024 WebP (stars-glow-2k.webp); and the 333,292 stars that stand above it, each made one point where its light is centred, its light summed from the texels it was drawn over (stars-points.bin). The app draws the glow as a picture and each star as a point of light.",
+    "id": "globe-sky",
+    "name": "The sky behind the Globe: the app's own (made by the app, from no photograph and no star map), with the real bright stars' places from Wikidata",
+    "version": "The app's sky maker (src/globe3d/sky-maker.ts, D1040): a galaxy like ours seen from the Sun's place. The real bright stars: Wikidata's query service, everything in a constellation brighter than magnitude 7 (9,915 stars; those brighter than 6.5 are used)",
+    "source": "https://www.wikidata.org (the real bright stars; the rest is the app's own work)",
+    "licence": "The sky's glow, its faint stars and an invented world's bright stars are the app's own work: no licence is needed. The real bright stars' places, brightness and kind are Wikidata's structured data, in the public domain under Creative Commons Zero (CC0 1.0). Its page Wikidata:Licensing (https://www.wikidata.org/wiki/Wikidata:Licensing, read 24 December 2026) says: \"All structured data (i.e. the main, Property, Lexeme, and EntitySchema namespaces) is released into the public domain under Creative Commons Zero.\" No credit is required; one is given.",
+    "credit": "The bright stars' places: Wikidata (public domain, CC0).",
+    "usedFor": "The stars and the Milky Way behind the Globe (D401, D1040). Every world gets the app's own glow and faint stars; the real solar system's worlds get the real bright stars at their true places over it, an invented world bright stars of its own (no Orion).",
+    "retrieved": "2026-12-24",
+    "converted": "The sky is worked out by the app (scripts/build-globe-sky.ts): the light of a galaxy's disc, bulge, bar and arms behind its dust, and its stars one by one to magnitude 10, as the globe draws them (D444): the glow as a picture of 4,096 × 2,048 (sky-glow.webp, kept without loss), the faint stars as points (sky-stars.bin), the bright stars by lot (sky-stars-own.bin). The real bright stars (scripts/fetch-sky-stars.mjs writes scripts/sky-bright-stars.json: right ascension, declination, V magnitude, temperature from the spectral class or the B−V colour) as points of the same form (sky-stars-earth.bin). Before D1040 the sky was NASA's Deep Star Maps 2020, made from ESA's Gaia data (not for use that is sold): its two files are gone from the app.",
     "sources": [
       {
-        "file": "stars-glow-2k.webp",
-        "sha256": "76b81b8392032825e5675f7a6897d4c2fb9e14f8c1e7cac559682df848912004"
+        "file": "sky-bright-stars.json",
+        "sha256": "b1cbbc494f349a5deb1cde4d2e3eade5d231e94e5f9412929ce7227a3e7b906c"
       },
       {
-        "file": "stars-points.bin",
-        "sha256": "b847cb38f80df430f3adf4fdbd2bf60f9e1622b88fa0ea3ead988f6c18e97a98"
+        "file": "sky-glow.webp",
+        "sha256": "4cfe4134186bba702d08ca0f48f035d068ffec93cbd0757c5eaf4e9feb0f3fa7"
+      },
+      {
+        "file": "sky-stars.bin",
+        "sha256": "80a70407077b823a4d89fced47633ed92bf8b1d40d11ce193b40c1a00a29804c"
+      },
+      {
+        "file": "sky-stars-earth.bin",
+        "sha256": "d5a35b9ccfeffb881277abe0c5dd49837410eaf25eba7d5a7c5866739b533923"
+      },
+      {
+        "file": "sky-stars-own.bin",
+        "sha256": "4924b0e314645fbc6aa6713a5fa2a852bac7c92f114f59ba13c3ca15df6cac3a"
       }
     ]
   },

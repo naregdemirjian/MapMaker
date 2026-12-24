@@ -272,4 +272,5 @@ Most visible first: after step 1 the user's own example works; after step 2 the 
 | 3 | 22 December 2026 | D13003 (how a strike plays), D13004 |
 | 4 | 22 December 2026 | D13005 |
 | 5 | 23 December 2026 (part A, faults mended first: 22 December) | D13006, D13007 |
-| 6 | – | |
+| 6, first half | 24 December 2026 (what was sent back after step 5 first) | D13008, D13009 |
+| 6, second half (the globe, films and exports, the test through everything) | 24 December 2026 | D13010 |

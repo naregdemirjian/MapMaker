@@ -91,6 +91,34 @@ as seen from above (`i-`), the panel (`j-`).
 | `step-5/kept-project.mjs make 4318 <name>`, then `see 4317 <name>` | a project with every kind in every way it could be kept, saved by the build before, opened and photographed in each build (`ONLY=<part of a name>` for some of the pictures); `same.py` compares. The truest test: the scripts below place anew with each build's own command, and an impact placed anew has a dry crater since D13007 |
 | `step-1/kept.mjs`, `step-3/same.mjs`, `step-3/same-kinds.mjs` with `same.py` | run on the build before step 5 and after: kept ones to the pixel (`lib.mjs` opens a window whose map is 1,916 × 1,118) |
 
+## Step 6, first half (D13008, D13009): `step-6/`
+
+What was sent back after step 5 (`a-*.jpg`: before above, after below) and missiles, placed conditions, looks of one's
+own and a strike taken out (`b-*.jpg`). Part A's pictures are made with `step-5/strip.mjs` and `step-5/many.mjs`.
+
+| Script | Makes |
+|---|---|
+| `step-6/missiles.mjs 4317 '<json>'` | one missile, a salvo of dozens or hundreds in a look (or as before the looks), through its flight, with strikes at its end or none, far and near, terrain or map view, with frame times |
+| `step-6/conditions.mjs 4317 '<json>'` | conditions placed by themselves, as colours or outlines, named or not, a few and many |
+| `step-6/panels.mjs 4317` | the new panels pressed as a user presses them (a condition, a missile, a disaster's "My looks", Alt+click on one of an attack); each line says ok or FAIL |
+
+## Step 6, second half (D13010): `step-6/`
+
+The globe, films and exports, and the test through everything (`c-*.jpg`; `c-1-before-after.jpg` is the same scenes as
+`today-*.jpg`, before and now).
+
+| Script | Makes |
+|---|---|
+| `step-6/globe.mjs 4317 [looks] [close]` | every kind, a salvo and two conditions in each look on the flat map and on the globe at the same moments (playing, day 12, day 200); the globe entered once, every change made while it is open |
+| `step-6/films.mjs 4317 [look] [twice] [strip] [large]` | a film's frames of the scene made three times and compared to the pixel; a strip; a frame at 1,920 and 7,680 across |
+| `step-6/exports.mjs 4317 [look]` | a still export made twice (its files' checksums), and a shot in the Presentation |
+| `step-6/through.mjs 4317` | by hand through the interface: one of every kind, every condition, missiles drawn; each look changed by its row; all of a kind; says ok or FAIL |
+| `step-6/launch.mjs 4317` | a salvo by hand: missiles drawn, launched from their row with strikes, one undo |
+| `step-6/war.mjs 4317 [a,b,c]` | by hand with the brush: an attack of 1,000 (a), of 5,000 (b), a mixed war (c) through its hours and months, in each look and view, with frame times and a film's frames made twice |
+| `step-6/before-after.mjs 4317`, `before-after.py <folder> out.jpg` | the scenes of `today-*.jpg` with the look before, the Symbol and from above; the sheet |
+
+`scene.mjs` holds the scene the first three share. The poster's joins: `step-5/seams.mjs` with every kind.
+
 `lib.mjs`: `globe(lon, lat, altKm, days, wait)` is the globe's camera; `run(fn, arg)` runs `fn(m, s, arg)` in the app (`m`:
 `window.__mapmaker` with `bench.commands`; `s`: the store). An undo goes by the server: wait for `!s.stepping` before the
 next command.

@@ -41,7 +41,8 @@ import { UNSORTED, chapterNode, chapterSettings, chapterTree, chapterWithin, cha
 import { DEFAULT_SOURCES, fieldLayerStyleOf, fieldSourceOf, isFieldType, FIELD_TYPES, type FieldSource, type FieldType } from './fields.ts';
 import { planDisaster, isDisasterId, lookChecked, oldLook, defaultLook, DISASTERS, type DisasterId, type DisasterLook, type LookChange } from './disasters.ts';
 import { disasterThings, disasterTagOf, lookJobs, looksLabel, type DisasterTag, type DisasterThing } from './disaster-things.ts';
-import { MOST_SCATTERED, SIZE_STEPS, sizeAtStep, type Scatter } from './scatter.ts';
+import { MOST_SCATTERED, MOST_OUT, SIZE_STEPS, sizeAtStep, type Scatter } from './scatter.ts';
+import { setStrikes, strikeSeed } from './disaster-sets.ts';
 import { cleanIcon, type CharacterIcon, type RouteStyle } from '../render-engine/icons.ts';
 import type { TerritoryFill, FrontTeeth } from '../render-engine/map-renderer.ts';
 export type { CharacterIcon } from '../render-engine/icons.ts';
@@ -4571,6 +4572,42 @@ export function addDisaster(world: World, o: { spaceId: string; disaster: Disast
   });
 }
 
+/**
+ * (D13009) One of many brushed at once made a thing of its own: it is taken out of the set's recipe (the rest stay one
+ * thing, each as it was) and placed as a single disaster at its place, of its size, at its moment, in the set's look
+ * and by its own lot, so that nothing on the map changes by it. It can then be given a look, moved or deleted by
+ * itself. `member`: its row among the set's strikes (`setStrikes`). One step: one undo puts it back. Its id.
+ */
+export function takeFromSet(world: World, id: string, member: number): CommandResult<string> {
+  const th = thingOf(world, id), set = th.set, space = world.get('map_space', th.spaceId);
+  if (!set || !th.t || !space) throw new Error('That is not many brushed at once.');
+  if (!th.look?.appearance || !th.parts.every((p) => disasterTagOf(world.get('feature', p.featureId)?.style))) throw new Error('Give them a look first: one with the earlier look cannot be taken out.');
+  const s = setStrikes(set), j = Math.round(member);
+  if (!(j >= 0 && j < s.n)) throw new Error('That one is not among them.');
+  if (s.n < 2) throw new Error('It is the last of them: change or move it as it is.');
+  if ((set.scatter.out?.length ?? 0) >= MOST_OUT) throw new Error(`No more than ${MOST_OUT.toLocaleString('en')} can be taken out of one stroke.`);
+  const was = s.was ? s.was[j] : j, size = Number(s.kt[j].toPrecision(4)), look = th.look, lon = s.lon[j], lat = s.lat[j];
+  const ms = th.t.ms + Math.round(s.delay[j] * 86_400_000), days = Math.floor(ms / 86_400_000), t: Instant = { day: th.t.day + days, ms: ms - days * 86_400_000 };
+  const plan = planDisaster(th.kind, size, th.windDeg, look);
+  // (Its lot as it had it in the set: a strike's by its number; another kind's shape by its own source's.)
+  const seed = th.kind === 'nuclear' ? strikeSeed(set.scatter.seed, was) : (th.parts[0].source.seed + 7919 * (was + 1)) % 1e9;
+  const one = newId('dis'), ev = th.eventId ? world.get('event', th.eventId) : undefined;
+  return run(world, `One taken out of "${th.name}"`, (tx) => {
+    for (const p of th.parts) {
+      const f = tx.world.get('feature', p.featureId), sc = p.source.scatter;
+      if (!f || !sc) continue;
+      const own = parseJSON<Record<string, unknown>>(f.style, {}) ?? {};
+      tx.patch('feature', f.id, { style: JSON.stringify({ ...own, source: fieldSourceOf({ ...p.source, scatter: { ...sc, out: [...(sc.out ?? []), was] } }, p.type) }) });
+    }
+    // (The set's own event is the set's: the one taken out gets its own, so that each can be deleted without the other.)
+    const shared = ev && !th.ownEvent;
+    const eventId = shared ? ev.id : insertEventIn(tx, { name: plan.name, start: t, end: null });
+    const at = shared && compare(t, fromStore(ev.start_day, ev.start_ms)) > 0 ? t : null;
+    disasterIn(tx, space.id, plan, lon, lat, eventId, at, t, seed, { id: one, kind: th.kind, size, windDeg: th.windDeg, look, ...(shared ? {} : { own: true as const }) });
+    return one;
+  });
+}
+
 /** The disaster with an id, or an error saying it is gone. */
 function thingOf(world: World, id: string): DisasterThing {
   const th = disasterThings(world).get(id);
@@ -4952,7 +4989,7 @@ export interface MissileFlight { from: [number, number]; to: [number, number]; l
  * or with `strike` 'conventional', in ground ruined and burning around the place.
  * One undoable step; returns the event.
  */
-export function missileSalvo(world: World, o: { spaceId: string; name: string; launch: Instant; arrive: Instant; flights: MissileFlight[]; entity?: string; color?: string; yieldKt?: number; strike?: 'nuclear' | 'conventional'; windDeg?: number; layerId?: string; description?: string; seed?: number }): CommandResult<string> {
+export function missileSalvo(world: World, o: { spaceId: string; name: string; launch: Instant; arrive: Instant; flights: MissileFlight[]; entity?: string; color?: string; yieldKt?: number; strike?: 'nuclear' | 'conventional'; windDeg?: number; layerId?: string; description?: string; seed?: number; /** (D13009) Their look (absent: as before the looks), and the look of the nuclear strikes they end in (absent: loose conditions, as before). */ look?: 'symbol' | 'realistic'; strikeLook?: DisasterLook }): CommandResult<string> {
   const space = world.get('map_space', o.spaceId);
   if (!space || space.kind !== 'sphere') throw new Error('Missiles fly on round maps.');
   if (!o.flights.length) throw new Error('A salvo needs at least one missile.');
@@ -4964,21 +5001,23 @@ export function missileSalvo(world: World, o: { spaceId: string; name: string; l
     let layer = given ?? tx.world.all('layer').filter((l) => l.space_id === space.id && l.kind === 'line' && featureLook('line', l.style, undefined).look === 'missile').sort((a, b) => a.sort_order - b.sort_order)[0];
     if (!layer) layer = tx.insert('layer', { id: newId('layer'), space_id: space.id, kind: 'line', name: 'Missiles', sort_order: tx.world.all('layer').filter((l) => l.space_id === space.id).length, visible: 1, style: JSON.stringify({ look: 'missile', color: '#ffb347', width: 2.5, showName: false }), export_pass: 'missiles' });
     const eventId = insertEventIn(tx, { name: o.name, type_id: 'war', start: o.launch, end: o.arrive, description: o.description ?? '' });
+    // (D13009) With a look for its strikes each is a strike as any other: one thing, pressed and changed as one.
+    const strikeLook = o.strike !== 'conventional' ? lookOf(o.strikeLook, 'nuclear') : undefined;
     // A conventional warhead: the ground ruined and burning around where it lands, no fallout.
     const plan: ReturnType<typeof planDisaster> | null = o.strike === 'conventional'
       ? { name: 'Missile strike', crater: null, sources: [
         { type: 'damage', name: 'Destruction', source: { shape: 'circle', radiusKm: 6, intensity: 70, rise: 0, hold: 365, decay: 730, grow: 0, noise: 0.4 } },
         { type: 'fire', name: 'Fire', source: { shape: 'circle', radiusKm: 9, intensity: 0.9, rise: 0.01, hold: 0.3, decay: 0.5, grow: 0.05, noise: 0.5 } },
       ] }
-      : (o.yieldKt ?? 0) > 0 ? planDisaster('nuclear', o.yieldKt!, o.windDeg ?? 90) : null;
+      : (o.yieldKt ?? 0) > 0 ? planDisaster('nuclear', o.yieldKt!, o.windDeg ?? 90, strikeLook) : null;
     o.flights.forEach((m, i) => {
       const reach = Math.max(0.02, Math.min(1, m.shotDown ?? 1));
       const id = newId('feat');
-      tx.insert('feature', { id, layer_id: layer!.id, name: m.name ?? `${o.name} ${i + 1}`, entity_id: o.entity ?? '', style: o.color ? JSON.stringify({ color: o.color }) : '{}', notes: '', created_seq: tx.world.nextSeq('feature'), group_id: '' });
+      tx.insert('feature', { id, layer_id: layer!.id, name: m.name ?? `${o.name} ${i + 1}`, entity_id: o.entity ?? '', style: JSON.stringify({ ...(o.color ? { color: o.color } : {}), ...(o.look === 'symbol' || o.look === 'realistic' ? { missile: o.look, ...(strikeLook && plan && reach >= 1 ? { ring: false } : {}) } : {}) }), notes: '', created_seq: tx.world.nextSeq('feature'), group_id: '' });
       const launch = m.launch && compare(m.launch, o.launch) > 0 && compare(m.launch, o.arrive) < 0 ? m.launch : null;
       const arrive = m.arrive && compare(m.arrive, launch ?? o.launch) > 0 && compare(m.arrive, o.arrive) < 0 ? m.arrive : null;
       writeShape(tx, id, { kind: 'new', eventId, at: launch }, { parts: shapeParts('line', [greatCircle(m.from, m.to, reach)]), anim: 'draw', animUntil: arrive });
-      if (plan && reach >= 1) disasterIn(tx, space.id, plan, ((m.to[0] + 540) % 360) - 180, m.to[1], eventId, arrive ?? o.arrive, arrive ?? o.arrive, (o.seed ?? 1) + i);
+      if (plan && reach >= 1) disasterIn(tx, space.id, plan, ((m.to[0] + 540) % 360) - 180, m.to[1], eventId, arrive ?? o.arrive, arrive ?? o.arrive, (o.seed ?? 1) + i, strikeLook ? { id: newId('dis'), kind: 'nuclear', size: o.yieldKt!, windDeg: o.windDeg ?? 90, look: strikeLook } : undefined);
     });
     return eventId;
   });

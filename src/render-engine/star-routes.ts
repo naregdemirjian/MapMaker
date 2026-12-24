@@ -22,6 +22,7 @@ import { drawInkRegion, inkRegionSample } from './star-antique.ts';
 import { drawDisplayRegion, displayRegionSample } from './star-command.ts';
 import { screenGlow, displayInk } from '../star-look/display-marks.ts';
 import { legLengthText } from '../star-look/star-data.ts';
+import { drawDiagramRoutes, routeRows } from './star-diagram.ts';
 
 type P = [number, number];
 
@@ -37,7 +38,7 @@ function screenOf(view: View, x: number, y: number, height = 0): P | null {
   return standPoint(view, lon, lat, height);
 }
 
-function dashes(kind: string, w: number): number[] {
+export function dashes(kind: string, w: number): number[] {
   if (kind === 'dashed') return [5 * w, 3.5 * w];
   if (kind === 'dotted') return [0.01, 2.6 * w];
   if (kind === 'dashdot') return [7 * w, 3 * w, 0.01, 3 * w];
@@ -72,7 +73,7 @@ const smooth = (a: number, b: number, v: number): number => { const t = Math.max
 // ---------------------------------------------------------------- routes
 
 /** One stretch of a route as drawn: points on screen, its real length, and where its label goes. */
-interface Leg {
+export interface Leg {
   pts: P[];
   /** Screen length of each step, and the whole. */
   steps: number[]; screen: number;
@@ -80,6 +81,8 @@ interface Leg {
   /** The label's anchor and the direction it stands off the line. */
   ax: number; ay: number; nx: number; ny: number;
   jump: boolean;
+  /** (D6018) Which of the route's stops it runs from and to (their places among the route's stops). */
+  from: number; to: number;
 }
 
 /** A route as it was last drawn, for picking it with the mouse (points on screen). */
@@ -113,12 +116,13 @@ export function smoothThrough(pts: P[], n = 14, closed = false): P[] {
 }
 
 /** The stretches of a route on screen. Stretches to a star that is not shown are left out. */
-function legsOf(route: Route, points: StopPoint[], view: View, rl: RouteLook, shown: Set<string>): Leg[] {
+export function legsOf(route: Route, points: StopPoint[], view: View, rl: RouteLook, shown: Set<string>, lift = 1): Leg[] {
   // Arcs show depth on a map seen from above. On a tilted map the stops stand at their real heights
   // and the line between them is the real one, so the arcs flatten out as the map is laid back.
   const pxPerLy = (1 / lightYearsPerPixel(view)) * (1 - leanOf(view));
   const seen = (p: StopPoint) => !p.star || shown.has(p.star.id);
-  const scr = points.map((p) => screenOf(view, p.x, p.y, p.height));
+  // (D6018: `lift` is 1 but where a diagram lies on the map's plane in 3D: there a stop stands at so much of its star's height.)
+  const scr = points.map((p) => screenOf(view, p.x, p.y, lift === 1 ? p.height : p.height * lift));
   const dist = legDistances(points);
   const legs: Leg[] = [];
   if (route.path === 'free') {
@@ -135,7 +139,7 @@ function legsOf(route: Route, points: StopPoint[], view: View, rl: RouteLook, sh
       if (ny > 0) { nx = -nx; ny = -ny; }
       let d = 0;
       for (let i = keep[k]; i < keep[k + 1]; i++) d += dist[i];
-      legs.push({ pts, steps, screen, distance: d, ax: mid[0], ay: mid[1], nx, ny, jump: false });
+      legs.push({ pts, steps, screen, distance: d, ax: mid[0], ay: mid[1], nx, ny, jump: false, from: keep[k], to: keep[k + 1] });
     }
     return legs;
   }
@@ -155,13 +159,13 @@ function legsOf(route: Route, points: StopPoint[], view: View, rl: RouteLook, sh
       pts.push([s * s * p[0] + 2 * s * t * cx + t * t * q[0], s * s * p[1] + 2 * s * t * cy + t * t * q[1]]);
     }
     const { steps, screen } = stepLengths(pts);
-    legs.push({ pts, steps, screen, distance: dist[i], ax: (p[0] + 2 * cx + q[0]) / 4, ay: (p[1] + 2 * cy + q[1]) / 4, nx: sh.nx, ny: sh.ny, jump });
+    legs.push({ pts, steps, screen, distance: dist[i], ax: (p[0] + 2 * cx + q[0]) / 4, ay: (p[1] + 2 * cy + q[1]) / 4, nx: sh.nx, ny: sh.ny, jump, from: i, to: i + 1 });
   }
   return legs;
 }
 
 /** The part of a leg from its start to fraction f of its screen length. */
-function legUpTo(leg: Leg, f: number): P[] {
+export function legUpTo(leg: Pick<Leg, 'pts' | 'steps' | 'screen'>, f: number): P[] {
   if (f >= 1) return leg.pts;
   if (f <= 0) return [leg.pts[0]];
   const want = leg.screen * f, out: P[] = [leg.pts[0]];
@@ -180,7 +184,7 @@ function legUpTo(leg: Leg, f: number): P[] {
 }
 
 /** Where along the legs fraction f of the real journey is (legs share the journey by their real lengths), with the heading there. */
-function alongLegs(legs: Leg[], f: number): { leg: number; g: number; x: number; y: number; angle: number } | null {
+export function alongLegs(legs: Leg[], f: number): { leg: number; g: number; x: number; y: number; angle: number } | null {
   if (!legs.length) return null;
   const total = legs.reduce((a, l) => a + Math.max(1e-9, l.distance), 0);
   let want = Math.max(0, Math.min(1, f)) * total;
@@ -199,7 +203,7 @@ function alongLegs(legs: Leg[], f: number): { leg: number; g: number; x: number;
   return null;
 }
 
-function strokePts(ctx: CanvasRenderingContext2D, pts: P[]): void {
+export function strokePts(ctx: CanvasRenderingContext2D, pts: P[]): void {
   if (pts.length < 2) return;
   ctx.beginPath();
   ctx.moveTo(pts[0][0], pts[0][1]);
@@ -207,7 +211,7 @@ function strokePts(ctx: CanvasRenderingContext2D, pts: P[]): void {
   ctx.stroke();
 }
 
-function arrowHead(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, size: number): void {
+export function arrowHead(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, size: number): void {
   ctx.beginPath();
   ctx.moveTo(x + Math.cos(angle) * size, y + Math.sin(angle) * size);
   ctx.lineTo(x + Math.cos(angle + 2.5) * size, y + Math.sin(angle + 2.5) * size);
@@ -218,7 +222,7 @@ function arrowHead(ctx: CanvasRenderingContext2D, x: number, y: number, angle: n
 }
 
 /** Arrowheads every `gap` pixels along some points. */
-function chevrons(ctx: CanvasRenderingContext2D, pts: P[], gap: number, size: number): void {
+export function chevrons(ctx: CanvasRenderingContext2D, pts: P[], gap: number, size: number): void {
   let next = gap / 2, done = 0;
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -231,7 +235,7 @@ function chevrons(ctx: CanvasRenderingContext2D, pts: P[], gap: number, size: nu
   }
 }
 
-function marker(ctx: CanvasRenderingContext2D, kind: string, x: number, y: number, r: number, angle: number): void {
+export function marker(ctx: CanvasRenderingContext2D, kind: string, x: number, y: number, r: number, angle: number): void {
   ctx.beginPath();
   if (kind === 'ship') { arrowHead(ctx, x, y, angle, r * 1.5); return; }
   if (kind === 'diamond') { ctx.moveTo(x, y - r * 1.3); ctx.lineTo(x + r * 1.3, y); ctx.lineTo(x, y + r * 1.3); ctx.lineTo(x - r * 1.3, y); ctx.closePath(); ctx.fill(); return; }
@@ -259,6 +263,8 @@ export function drawRoutes(ctx: CanvasRenderingContext2D, view: View, d: RouteDr
   switch (d.look.kind('routes')) {
     // (D6015) Display lines: the classic lines, each with the soft narrow glow of a lit screen under it.
     case 'display': return drawRouteLines(ctx, view, d, screenGlow((k) => d.look.get(k)));
+    // (D6018) The Route diagram: thick lines side by side, stops as discs, lengths in pills (star-diagram.ts).
+    case 'diagram': return drawDiagramRoutes(ctx, view, d);
     case 'lines': default: return drawRouteLines(ctx, view, d);
   }
 }
@@ -835,6 +841,8 @@ export interface Furniture {
   starCount?: number; dated?: boolean;
   /** (D6015) The date is already written large on the picture (a shot that shows its date): a frame that writes the date among the map's facts leaves it out. */
   dateShown?: boolean;
+  /** (D6018) The map's stars by their ids: the key's list of routes works out each route's length by them. Absent: no lengths are written. */
+  byId?: Map<string, Star>;
 }
 
 export interface Piece { w: number; h: number; draw(x: number, y: number): void }
@@ -955,7 +963,7 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
 
   // ---- Legend: built from what the map shows at the moment
   if (look.on('legend.key')) {
-    type Row = { label: string; sample(x: number, y: number, w: number, h: number): void };
+    type Row = { label: string; /** (D6018) Written at the row's right end, lighter (a route's length). */ value?: string; sample(x: number, y: number, w: number, h: number): void };
     const rows: Array<Row | string> = [];
     const size = LEGEND_TEXT * u * scale, rowH = size * 1.7, sampleW = 34 * u * scale;
     if (look.on('legend.powers') && f.powers.length) {
@@ -973,7 +981,7 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
       const used = new Set(f.routes.filter((r) => r.visible && openAt(r, f.t)).map((r) => r.type));
       const kinds = f.types.filter((t) => used.has(t.id));
       if (kinds.length) {
-        rows.push('Routes');
+        rows.push(look.on('legend.routeList') ? 'Kinds of route' : 'Routes');
         for (const k of kinds) {
           const rl = look.route('', k.id);
           const jumpy = f.routes.some((r) => r.type === k.id && r.path === 'jump');
@@ -994,6 +1002,11 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
           });
         }
       }
+    }
+    // (D6018) Off in every look before the Route diagram: the routes themselves, each with its line, name, length and time.
+    if (look.on('legend.routeList')) {
+      const list = routeRows(f, u * scale);
+      if (list.length) { rows.push('Routes'); for (const r of list) rows.push({ label: r.label, value: r.value, sample: (x, y, w, h) => r.sample(ctx, x, y, w, h) }); }
     }
     if (look.on('legend.places')) {
       const kinds = PLACE_KINDS.filter(([k]) => k !== 'text' && f.places.some((p) => p.kind === k && p.visible && openAt(p, f.t)));
@@ -1018,7 +1031,9 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
       if (alt?.upper) rows.forEach((r, i) => { rows[i] = typeof r === 'string' ? r.toUpperCase() : { ...r, label: r.label.toUpperCase() }; });
       ctx.font = `600 ${size.toFixed(1)}px ${font}`;
       const textW = Math.max(...rows.map((r) => ctx.measureText(typeof r === 'string' ? r.toUpperCase() : r.label).width));
-      const w = pad * 2 + sampleW + 10 * u + textW, h = pad * 2 + rows.length * rowH;
+      // (D6018) A second column for the rows that have a value (0 wide where none has).
+      const valueW = Math.max(0, ...rows.map((r) => (typeof r !== 'string' && r.value ? ctx.measureText(r.value).width + 16 * u * scale : 0)));
+      const w = pad * 2 + sampleW + 10 * u + textW + valueW, h = pad * 2 + rows.length * rowH;
       corners[look.str('legend.keyPos')]?.push({
         w, h, draw: (x, y) => {
           box(x, y, w, h);
@@ -1036,6 +1051,7 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
             ctx.font = `600 ${size.toFixed(1)}px ${font}`;
             ctx.fillStyle = ink;
             ctx.fillText(r.label, x + pad + sampleW + 10 * u, ry + rowH / 2);
+            if (r.value) { ctx.font = `400 ${size.toFixed(1)}px ${font}`; ctx.textAlign = 'right'; ctx.fillStyle = rgba(ink, 0.72); ctx.fillText(r.value, x + w - pad, ry + rowH / 2); ctx.textAlign = 'left'; }
           });
         },
       });
