@@ -3,6 +3,34 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1110. Many bodies round a world: the numbers (24 December 2026)
+
+**Why.** Step 5 draws moons, further suns, sister worlds, their shadows and their light on one another. All of it
+needs one answer first: where does each body stand in the globe's sky, how bright, and what falls on what. This is
+that answer, numbers only; nothing in the app draws it yet (5b, 5c).
+
+**What** (`src/globe3d/bodies.ts`, no drawing; `src/ui/globe-bodies.ts` reads the project and changes nothing).
+- **The star stays where it is.** A world without a link: its star to the last digit. A linked world: its whole
+  system is turned as one piece, each moment, so that its star (of a pair, the middle of their light) stands where the
+  globe has it and its orbit lies in the globe's plane. Day, night and season stay as its map and climate have them;
+  every distance and every angle between bodies is the system's own, so an eclipse there is an eclipse here.
+- **Two and three stars** share the light the planet's description says, by their own light and distance. A pair with
+  no distance given gets one its planet's orbit can bear (Holman and Wiegert 1999), by the planet's lot, Kepler's period.
+- **Worth drawing**: a ball where wider than 1.2 dots (8 at most), a point as bright as it is to magnitude 6.5 (24).
+- **Shadows** of any body on any other, as soft as the star is wide. **Light from neighbours** by size, distance, phase
+  and reflectance (rock by the Moon's measured phases, air and cloud as a matt globe); rings' light on the night.
+- **The finder**: when two bodies next stand in line, forward or back.
+- Never: a body inside another, one whose planet is gone, one the user did not make.
+
+**Measured.** The finder against the globe's own eclipses (NASA's canon): 40 of 40 of the same kind within two minutes.
+The full Moon gives 1/408,000 of the Sun's light, the full Earth on the Moon 41 to 49 times that. Hubble's three
+shadows on Jupiter of 24 January 2015 fall when they fell. 16 tests.
+
+**Found on the way** (not this area's, not changed): `src/space/solar.ts` counts Jupiter's moons from the year 2000 by
+numbers that belong to 10 August 1976. Its map shows Io 88 degrees off, Europa 37, Ganymede 99, Callisto 5; here they
+stand rightly. **Limits**: a moon made in the Planet Studio has a day of its own, so its planet does not stand still in
+its sky; a stretched orbit makes its whole system sway a little against the stars.
+
 ### D1081. Clouds with height: what the weather's picture says and how the scene draws it, behind a switch (24 December 2026)
 
 **Why.** Step 3d, points 1 to 3: close in, an invented planet's clouds were flecks of one size without body, a
