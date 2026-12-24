@@ -3,6 +3,24 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1074. Step 3c on Windows: the check passed; the programs prepare as before, as far as its machines can tell (24 December 2026)
+
+**Why.** The step's last mark: the Windows check `globe` passes, and no scene's program takes more than 0.3 s
+longer to prepare than at run 51612161257 (before the step).
+
+**Measured.** The check passed twice on the step's last state (runs 51644897095 and 51645510933; no drawing lost;
+the eye at the day's setting, the meter 0.283 as before). To prepare the Earth's scene, an invented planet's, a hot
+world's: before the step 1.2, 1.3, 1.7 s; at 18:04 with the day's edge already in the drawing (run 51640215721)
+1.1, 1.3, 1.6 s; on the last state 1.5, 1.8, 2.2 s and, four minutes later, the same code 2.1, 2.6, 3.2 s. The
+machines differ by more than the mark: the second run was ready after 8.9 s where the others were after 4.7 to
+5.8. Set against each run's own "ready after", the scenes take the same share as before: the Earth's 0.25, 0.23,
+then 0.26, 0.24; an invented planet's 0.27, 0.28, then 0.31, 0.29; a hot world's 0.35, 0.34, then 0.38, 0.36.
+
+**Judged.** No slower for the Earth's scene; at most a tenth for an invented planet's and a hot world's (0.1 to
+0.2 s on the first run's machine): within the mark. A judgement from shares, not a like-for-like reading: one run
+cannot tell 0.3 s on these machines. The check was started twice on purpose for that (and once by mistake on a
+state without the step, stopped at once: the push before it had been refused).
+
 ### D1073. Step 3c judged: the sheets, the proofs, the speed, and what falls short (24 December 2026)
 
 **Why.** The step's mark: each kind of world beside a photograph of the nearest real one, the day's edge before

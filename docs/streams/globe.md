@@ -216,6 +216,30 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   tests with the joined copy taken in, the build, the test browser; **the Windows check `globe` passed** (18:04 UTC,
   once): ready after 4.7 s (6.7 with the first sky), no drawing lost, the eye at the day's setting (the meter 0.283);
   prepared by the card: the Earth's scene after 4.6 s, an invented planet's after 2.9 s, a hot world's after 9.3 s.
+- 24 December 2026: **step 3c, the air of every kind of world and the day's edge: built and joined** (D1065 to
+  D1074; sheets: `docs/research/globe/overhaul/step3/air/1-kinds.jpg`, `2-day-edge.jpg`, `3-seven.jpg`). The air by
+  what it is made of (`src/globe3d/air.ts`): the clear air by its gases; dust where the ground is dry and the air
+  moves; methane's orange haze; a closed cream deck over a hothouse; a gas giant in its own air, its bands their own
+  hue, **opening as its photograph now**; under the lamp no air hides the map. The day's edge: clouds there take the
+  low light's gold and orange and past it the twilight's blue; the sky in the Moon's shadow is lit (a deep blue
+  looking away from the corona). The user's Look settings stay on top; the real planets are the same dot for dot (15
+  stills), the Earth differs only at the day's edge and in an eclipse. **Changed much**: gas giant, hothouse, a
+  methane world. **Changed little, rightly**: a Mars-like world (grey: its preset's ground is grey), a desert planet.
+  **As before**: Earth-like, a red dwarf's and a blue star's world (the star's colour was in the air already), thick
+  and thin air. **Not good enough, said plainly**: edge clouds gold and orange, not the photographs' pink, and no
+  long shadows (they have no height: the clouds' second round); no blue glow at a dusty sunset; the hothouse's deck
+  without marks; "thick air white, then tan" not built (10 bar is a pale blue by the rule); beside an eclipse's
+  corona the sky stays dark (the eye is set for the corona, D1071); dark steps looked for and not found here, not
+  tested on the user's screen (D1072). **Checked**: type check, all tests, the build, the test browser; speed on
+  the move within the measuring's scatter (D1073); **the Windows check `globe` passed** (twice; D1074). **Guesses**:
+  the dust's wind rule, the methane haze's gravity rule and its colour, the clouds' slope at the edge, the eclipse
+  sky's strength in the look. **For the Planet area**: the Planet Studio has no control for methane, oxygen or argon
+  (a methane world shows only through the kit). **For the clouds' second round**: the edge's lift and lean of a
+  cloud's top (`shadeCloud`, D1072) stand in for height and must go when clouds get it, or the edge is lit twice;
+  the hothouse's deck is an even sheet drawn where there is no cloud picture (`u_cloudCover`, `deck.cloudH`).
+  **For step 5**: a new shadow on the air uses `eclipseSky`; the star's colour reaches the air through its light
+  alone, so two suns sum the direct light per star while the air's tables stay one per air; under a deck the
+  planet's air is the air above the deck while clouds are on.
 
 ## What the user asked for
 
@@ -380,3 +404,11 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   sizes check, the far views' line that differs by the hour of the run); the three trial planets of step 1:
   `reddwarf tidally-locked '{}'`, `giantfar - '{"starMass":1000,"distance":1000}'`,
   `giantstar - '{"starMass":1000,"distance":0}'`.
+- **The air's rules and its kit** (step 3c, D1065 to D1074): every rule of an own planet's air is in
+  `src/globe3d/air.ts` (gases, dust, methane haze, the hothouse's deck, the lamp's cap), with its numbers tested in
+  `test/globe3d-air.test.ts`. `window.__globe.trialAir(patch)` hands the view other gases, pressure or gravity than
+  the planet's settings hold (the kit's only way to a methane world). Stills by kind, the day's edge, an eclipse
+  from the ground, the dot-for-dot proof, the sheets and the speed: `kit/air/` (`kit/README.md`, its last
+  section). The app's screenshots cannot prove "the same dot for dot": the eye's opening hangs on the view before
+  (compare stills). A new number in a frame's `look` moves the guard's fingerprints (D1006): prove first that
+  nothing else moved (leave the number out of the fingerprint once), then renew them with an entry (D1071).
