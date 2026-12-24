@@ -82,6 +82,44 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   Either session takes the branch in before each push (`git merge -m "[skip ci] …"`). **Then step 3.** Decided for it (its
   brief's section 8): own planets open in "Photo" once they have clouds; clouds may hide the user's ground in "Photo" (the
   switch is there; "Your map" stays clear).
+- 24 December 2026: **the light built: the globe's colours as strong as photographs'** (D1020 to D1026; pictures:
+  `docs/research/globe/overhaul/light/`, sheets 1 to 10: today, now, a photograph). The three plain faults mended one by one
+  (the ground lit itself; NASA's brightening of the ground's picture; ozone and the air's thickness), then the film after
+  NASA's own curve, a third of the glow, the night written stronger, an eye that opens in half light, one exposure for all
+  planets, a high haze for the day's edge, "Your map" on a film of its own. The Earth at NASA's minute, of 255: clear sea
+  36 55 102 (84 109 149 before; NASA 35 50 69), the Sahara 168 143 127 (209 193 177; 149 130 108), cloud 195 196 200
+  (205 200 197; 193 196 194), the disc's middle 109 (154; 110). "Your map" off its own colours by 4 of 255 on a new
+  Earth map (52), by 8 on an invented planet's (53). A frame
+  costs 1 to 3 % more (software drawing; no new pass). **Not good enough, said plainly**: the sea is bluer than NASA's;
+  clouds from low orbit are as white as NASA's whole-Earth pictures, not as the Station's photographs; a dry world's land is
+  still pale (its own colours are; the lemon sand in the satellite colours is the Planet area's); at the day's edge the Sun
+  is a round glare, not the photograph's flattened disc; a red dwarf's planet under "True brightness" is dimmer than before
+  (rightly); a lava world's dull red at noon a little dimmer.
+  **What step 3 must know**: its pictures go through this last step. Clouds send back 0.9 of the light and are judged under
+  `FILM` (white cloud squarely lit is about 195 of 255, as in NASA's pictures); the eye aims at white ground squarely lit
+  (`DARK_BELOW`) and opens half way while something sunlit is in view; a picture made to be looked at is read by `shownOf`
+  (the Earth's by `groundOf`); anything faint that gives its own light (lightning, a glow at night) is written `NIGHT_SHOWN`
+  times stronger; the rim's colours come from the high haze (`HAZE_HIGH`, `HAZE_LAYER`), so step 3's air starts from them;
+  the Earth's program reads 14 pictures as before (no new picture). **Next: step 3** (and step 4's sky joins after this).
+  **The Windows check `globe` passed twice** (24 December, the second after the last mend; also the first Direct3D run for
+  D1012 to D1018): the globe ready after 6.4 and 6.9 s (1.9 to 6.1 s at step 2), no drawing lost. Prepared by the card: the
+  Earth's scene after 1.9 and 1.7 s, an invented planet's after 2.4 and 2.6 s, a hot world's air after 2.7 s and its scene
+  after 10.2 and 10.3 s (hot ground was on the screen 10.6 and 10.3 s after it was asked for). The plain ball of D1014: its
+  program is among the first the card has ready (before any world's scene), and nothing failed while the invented and the hot
+  kind were prepared; the check takes no picture in those seconds, so that the ball is what stands there is not seen, only
+  that it can be drawn. Its marks on the new picture: the sunlit Earth 37.9 % lit and 23.2 % blue, the Sun's glare 580 bright
+  dots against 9 without, the eye opens over the night side, a giant star's face 53 % burnt out, glowing ground 38 % lit.
+- 24 December 2026, 10:40 UTC, the main session: **the light looked at, all ten sheets: good, it stays** (shown to the
+  user: `light/2-earth.jpg`, `10-your-map.jpg`, `3-day-edge.jpg`, `4-low-orbit.jpg`). Short of the mark, known: the sea bluer
+  than NASA's (the user is told and may say); the day's edge's bands narrower than the photograph's (step 3c); a dry own
+  world pale (its map's own colours); **the real Earth's clouds are blocks and blur straight down from 410 km** (given to
+  step 3a); **a hot world takes 10 s on Windows before its scene shows** (given to step 3a: find the cause).
+  **Step 3 in three sessions**: 3a the clouds' look in stills (`max`, at work, entries from D1060); 3b the clouds in time
+  (drift, seasons, light from below, cost, the panel; `high`); 3c the air and the day's edge (`xhigh`). **Beside 3a: step 4,
+  our own sky** (`xhigh`, at work, entries from D1040; it puts its sky in place and joins when ready). Two sessions on one
+  branch: each takes the branch in before a push, and **every pushed state is sound** (the checks pass, nothing new shows
+  until a session is finished: 3a's clouds stay behind a switch that is off), since either session's join carries the
+  other's commits.
 
 ## What the user asked for
 

@@ -56,7 +56,7 @@ import type { PlanetDefinition } from '../planet/model/definition.ts';
 import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import { stampsAt } from '../terrain/sculpt.ts';
 import { sculpted } from '../terrain/sculpt-cache.ts';
-import { riversNow } from '../terrain/river-cache.ts';
+import { riversNow, runsRivers } from '../terrain/river-cache.ts';
 import { planetKey } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
 import { seaLevelAt } from '../terrain/sea-level.ts';
@@ -380,7 +380,8 @@ export function shotFrame(world: World, shot: ShotSettings, frame: number, passe
   return {
     t: timeAt(shot, frame),
     camera: cameraAt(shot, frame),
-    opts: { passes, transparent, layerIds: visibleLayers(world, shot), basemap: null, lookTheme: shotTheme(world, shot), lookOver: shot.lookSet ?? null, shot: cuesAt(shot, frame) },
+    // (D6016) A star map in Deep space is drawn so in every picture of a shot, worked out finely (star-space-out.ts).
+    opts: { passes, transparent, layerIds: visibleLayers(world, shot), basemap: null, lookTheme: shotTheme(world, shot), lookOver: shot.lookSet ?? null, shot: cuesAt(shot, frame), deepSpace: { moving: false, out: true } },
   };
 }
 
@@ -556,7 +557,7 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   const strokes = stampsAt(sculptOf(space), t);
   const fieldsHere = world.all('layer').some((l) => l.kind === 'field' && l.space_id === shot.spaceId);
   const carved = ground && (terrainShown || seaPoints.length || planetOf(space) || paleo || strokes.length || fieldsHere || frontsMindLand(world, shotTransitions(shot))) ? sculpted(ground.grid, ground.key, strokes, (space?.radius_m ?? 6371008.8) / 1000) : null;
-  const rivers = carved && (planetOf(space) || simKey) && on('rivers') ? riversNow(carved.grid, carved.key, rain) : null;
+  const rivers = carved && (planetOf(space) || simKey) && on('rivers') && runsRivers(planetOf(space)) ? riversNow(carved.grid, carved.key, rain) : null;
   // The land's colours in the satellite look (D100): Earth's land cover, or the planet's biomes.
   const planet = planetOf(space);
   const bare = carved && terrainShown && PALETTES[look.palette].cover
@@ -824,6 +825,7 @@ export async function runExport(o: {
   const renderer = new MapRenderer();
   renderer.quality = { ...EXPORT_QUALITY };
   renderer.caching = 'always';
+  renderer.stars.oneLook = true;   // (D6016) a star map's frames and layers: all in Deep space, or none
   // (D910) A galaxy's frames through the one final path, each picture drawn once for every pass.
   const galaxy = galaxyFramesOfShot(o.world, o.shot, o.isCancelled);
   try {
@@ -985,6 +987,7 @@ export async function runJoinedExport(o: {
       const renderer = new MapRenderer();
       renderer.quality = { ...EXPORT_QUALITY };
       renderer.caching = 'always';
+      renderer.stars.oneLook = true;   // (D6016)
       // (D910) A galaxy shot's frames through the one final path, as its own export would draw them.
       const galaxy = galaxyFramesOfShot(o.world, p.shot, o.isCancelled);
       try {
@@ -1047,6 +1050,7 @@ export async function runStill(o: {
   const canvas = new OffscreenCanvas(width, Math.min(height, rowsPer + 2 * margin));
   const ctx = canvas.getContext('2d', { willReadFrequently: true }) as unknown as CanvasRenderingContext2D;
   const renderer = new MapRenderer();
+  renderer.stars.oneLook = true;   // (D6016) every strip in Deep space, or none
   const all = STAR_PASS_DEFS.find((d) => d.name === 'all')!;
   const def: ExportPassDef = { ...all, overlays: o.text !== false };
   const total = Math.ceil(height / rowsPer);

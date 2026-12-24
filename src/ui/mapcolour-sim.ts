@@ -16,7 +16,7 @@ import { wetAir } from '../terrain/mapcolour.ts';
 import { climatePatch, type ClimatePicture } from '../terrain/mapcolour-climate.ts';
 import { gridColours } from '../terrain/mapcolour-close.ts';
 import { coloursInWorkers } from '../terrain/mapcolour-tiles.ts';
-import { climatePictureMaker } from './mapcolour-source.ts';
+import { climatePictureMaker, withoutSeas } from './mapcolour-source.ts';
 import { groundSourceOf } from '../planet/detail/source.ts';
 import type { FrozenSea } from '../planet/detail/ground.ts';
 import { foundationKey } from '../planet/foundation.ts';
@@ -31,7 +31,10 @@ export async function simMapCover(def: PlanetDefinition, opts: { frame?: number;
   // (How long ice and snow lie is known for today alone; an earlier moment's ice follows from its cold.)
   const ice = frame < 0 ? await picture('ice').catch(() => null) : null;
   // (D4009: on a planet where nothing grows, bare ground alone.)
-  return { ...base, pixels: climateMapColours(base.pixels, temp, rain, ice, def.life.vegetation !== 'none', wetAir(rain, base.width, base.height)) };
+  // (D4022) Today's, with the planet's own rock where its own look knows the ground by it: a dry world's old sea floors, ground scorched dry.
+  // (Asked for only where there can be any: no seas, or a year's mean of 40 °C somewhere, a warmest month of 90 being far off below that.)
+  const own = frame < 0 && (withoutSeas(def) || temp.some((t) => t >= 40)) ? await simClimateNow(def) : null;
+  return { ...base, pixels: climateMapColours(base.pixels, temp, rain, ice, def.life.vegetation !== 'none', wetAir(rain, base.width, base.height), own && (own.tone || own.baked) ? { width: base.width, picture: own } : null) };
 }
 
 /** The same at every picture of its history, youngest first (for exports); `key` names them. (D693: of those in `only`, where given.) */

@@ -242,6 +242,11 @@ export const TRUE_STAR = { k: 3.864e-7, at: 4.33e-5, power: 0.592 };
  */
 export interface Film { k: number; toe: number; n: number; sat: number }
 export const FILM: Film = { k: 1.8, toe: 0.008, n: 2.4, sat: 1.1 };
+/** (D1026) The film of the looks lit by a lamp (the map as drawn, the atlas): the map's colours squarely lit come out as drawn. */
+export const LAMP_FILM: Film = { k: 1.05, toe: 0, n: 12, sat: 1 };
+/** (D1026) The glass globe's film: the day's, without the dark foot (its faint ball and grid are the picture), and
+ *  GLASS_SHOWN times the light, for what the curve before lifted. */
+export const GLASS_FILM: Film = { ...FILM, toe: 0 }, GLASS_SHOWN = 2.1;
 /** The power of the film's middle (NASA's). A picture made to be looked at is read back by it: shown, it is itself again. */
 export const FILM_POWER = 0.7;
 /** The exposure the film's `k` is counted at (the Earth's by day). */

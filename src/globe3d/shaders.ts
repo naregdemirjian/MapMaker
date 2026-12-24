@@ -17,7 +17,7 @@
 
 import type { Slot } from './renderer.ts';
 import { DAY_ROWS, GLOW_FROM, GLOW_HUE, GLOW_TERMS, SUN_FACE } from './heat.ts';
-import { FILM_POWER, GLOW_READ, HAZE_LAYER, SUN_TEFF } from './light.ts';
+import { FILM_POWER, GLOW_READ, HAZE_LAYER, NIGHT_SHOWN, SUN_TEFF } from './light.ts';
 
 export const TRANS_LUT_W = 256, TRANS_LUT_H = 64, MS_LUT = 32;
 
@@ -600,7 +600,8 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     }
 #endif
     wRaw = water;
-    if (u_kind == 0) albedo = groundOf(albedo); else albedo = shownOf(albedo);
+    // (D1026: under the lamp, u_fill, the Earth's picture too is a picture to be looked at, shown as it is.)
+    if (u_kind == 0 && u_fill <= 0.0) albedo = groundOf(albedo); else albedo = shownOf(albedo);
     albedo = saturate3(albedo * u_albedoGain, u_saturation);
     albedo = colourOver(albedo, water > 0.5 ? u_oceanTint : u_landTint);
   } else {
@@ -643,8 +644,10 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
       // (Its fills are drawn see-through over the land on the map: here they stand alone, so made solid. The colours
       // are albedos lit by the lamp: a deep sea as dark as the map's own.)
       float depth = clamp((0.55 - hNorm) / 0.25, 0.0, 1.0);
-      vec3 sea = mix(vec3(0.05, 0.15, 0.24), vec3(0.004, 0.018, 0.05), pow(depth, 0.55));
-      vec3 bare = vec3(0.2, 0.18, 0.13);
+      // (D1026: the colours they had in the picture before, read back as the map's are, so that the lamp's film shows
+      // them again: the curve before lifted dark colours, this one does not.)
+      vec3 sea = pow(mix(vec3(0.48, 0.63, 0.80), vec3(0.21, 0.34, 0.50), pow(depth, 0.55)), vec3(${(1 / FILM_POWER).toFixed(5)}));
+      vec3 bare = pow(vec3(0.74, 0.70, 0.62), vec3(${(1 / FILM_POWER).toFixed(5)}));
       albedo = mix(water > 0.5 ? sea : bare, ovC, min(ovA * 2.5, 1.0) * min(u_ovOpacity, 1.0));
       water = 0.0;
     } else if (u_ovMode == 2) {             // the photograph washed with the map's colours
@@ -737,6 +740,10 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   // large star's half-light, a ring's shadow, and by its slope: ground that faces its star takes in more and is
   // hotter), with what its air evens out and what it stored by day.
   g_glow = glowOf(groundHeat(b, l, heat.r, vis * max(muN + (muT - muS), 0.0))) * u_heatGain;
+  // (D1023) Faint glow, as the night's faint lights: written stronger by what the film's dark end takes (a hundredth
+  // of white ground's light and less; none of it from a fifth on), so that dull red ground shows as it did.
+  float glowL = dot(g_glow, vec3(0.2126, 0.7152, 0.0722));
+  if (glowL > 0.0) g_glow *= pow(${NIGHT_SHOWN.toFixed(3)}, 1.0 - smoothstep(-5.8, -2.8, log(glowL)));
   col += g_glow;
 #endif
   return col;
@@ -884,9 +891,9 @@ vec3 background(vec3 rd) {
       // (D446) As the eye sees it at totality: bright at the rim, its streamers out to two or three of the Sun's radii;
       // and the pink prominences, small flames just over the rim.
       float k = pow(ang, -3.2) * mix(1.0, max(str, 0.1), smoothstep(1.0, 1.8, ang));
-      col += u_sunL * 4e-6 * u_coronaGain * k * vec3(1.0, 0.96, 0.9);
+      col += u_sunL * ${(4e-6 * NIGHT_SHOWN).toExponential(3)} * u_coronaGain * k * vec3(1.0, 0.96, 0.9);
       float prom = smoothstep(1.09, 1.0, ang) * pow(max(gnoise(vec3(cos(phi) * 14.0, sin(phi) * 14.0, 3.0)) * 1.6 - 0.35, 0.0), 2.0);
-      col += u_sunL * 3e-4 * u_coronaGain * prom * vec3(1.0, 0.32, 0.45);
+      col += u_sunL * ${(3e-4 * NIGHT_SHOWN).toExponential(3)} * u_coronaGain * prom * vec3(1.0, 0.32, 0.45);
     }
   }
 #endif

@@ -159,7 +159,7 @@ export function WhenSwitch() {
       <button className={s.claimWhen === 'setup' ? 'on' : ''} onClick={() => s.set({ claimWhen: 'setup' })} data-testid="when-setup"
         title="Set up, without an event: what you do now is how things stand, from the beginning or from whenever the present state began (kept with the starting map). Nothing is added to the timeline. Use it to set the map up, and to put right a mistake.">Set up</button>
       <button className={s.claimWhen === 'change' ? 'on change' : ''} onClick={() => s.set({ claimWhen: 'change' })} data-testid="when-change"
-        title={`Change on ${fmt(s.time)}: what you do now happens on that date; before it the map stays as it was. The changes of one date are kept together on the timeline as "Border changes" of that date.`}>Change on this date</button>
+        title={`Change on ${fmt(s.time)}: what you do now happens on that date; before it the map stays as it was. The changes of one date are kept together on the timeline as "Border changes" of that date.`}>Change<span className="less-word"> on this date</span></button>
     </span>
   );
 }

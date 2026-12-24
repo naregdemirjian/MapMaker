@@ -7,7 +7,7 @@ import type { Vec3 } from './astro.ts';
 import { GlobeRenderer, QUICK, SHARP, STILL, sceneOf, type Frame, type Quality, type Slot, type Vec4 } from './renderer.ts';
 import type { SceneKind } from './shaders.ts';
 import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moonAge, type Camera, type FrameOptions, type LightOptions } from './scene.ts';
-import { darkTarget, darkMost, darkMore, easeEye, EYE_HOLDS, NIGHT_SHOWN } from './light.ts';
+import { darkTarget, darkMost, darkMore, easeEye, EYE_HOLDS, NIGHT_SHOWN, LAMP_FILM, GLASS_FILM, GLASS_SHOWN } from './light.ts';
 import { DAY_ROWS, DAY_STEPS, declinationAt, glows, noonK, placePicture, storedHeat, type HeatSpec } from './heat.ts';
 import { loadEarth, loadWorld, type Progress } from './assets.ts';
 import { EARTH, worldOf, subSolarOn, toWorld, inventedWorld, type World, type InventedSpec } from './worlds.ts';
@@ -638,9 +638,12 @@ export class GlobeView {
         W, H, cam, date, sunAt: lampAt(cam), moon: false, textures, ovDetail, world: w, sunHidden: far.hidden,
         air: glass || !s.air ? null : airOf(0.5),
         look: glass
-          ? { ovMode, ovOpacity: 2.4 * k, fill: 0, relief: 0, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * NIGHT_SHOWN * s.stars * far.gain, starPoints: far.points }
+          ? { ovMode, ovOpacity: 2.4 * k, fill: 0, relief: 0, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * s.stars * far.gain, starPoints: far.points }
           : { ovMode, ovOpacity: k, fill: 0.32, relief: (look === 'atlas' ? 5 : 2.5) * s.relief, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * NIGHT_SHOWN * s.stars * far.gain, starPoints: far.points, ring },
-        exposure: (glass ? 7 : 4.4) * ev, bloom: (glass ? 0.06 : 0.03) * s.glow, grain: 0.004 * s.grain,
+        exposure: (glass ? 7 * GLASS_SHOWN : 4.4) * ev, bloom: (glass ? 0.06 / GLASS_SHOWN : 0.03) * s.glow, grain: 0.004 * s.grain,
+        // (D1026) Under the lamp the map's own colours are to come out as drawn: a film without the soft top and the
+        // dark foot, squarely lit paper just white. Glass glows: all of the glow, and no dark foot either.
+        ...(glass ? { glowKept: 1, film: GLASS_FILM } : { film: LAMP_FILM }),
       });
     }
     return makeFrame({
