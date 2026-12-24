@@ -28,7 +28,7 @@ kept; one strike of a brushed attack could not be told from the rest.
 - **A strike taken out** (`takeFromSet`, `Scatter.out`): Alt+click on one of a brushed attack: a strike of its own at
   its place, size and moment, in the set's look and by its own lot; the rest stay one thing, each as it was. One undo.
 
-**Checked** (on snapshots of the commits). Type check, build, all TESTS_N tests (5 new: `disaster-step6b`); the
+**Checked** (on snapshots of the commits). Type check, build, all 2,480 tests (5 new: `disaster-step6b`); the
 interface's style test caught two corners and two unnamed colours of ours, mended. Kept ones the same to the pixel
 against the joined state before: 13 + 20 + 19 + 24 pictures and 4 of kept missiles. The long test's 13 disaster,
 condition and route steps by name ("Conditions: a radiation layer" passes its colours and still needs another step's

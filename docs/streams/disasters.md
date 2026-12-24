@@ -249,7 +249,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   strike's sheet of pictures must stay as it was (no new picture for strikes), or `same.mjs` differs by a rounding.
   Proofs to add to the list above: `step-3/same-kinds.mjs` before and after, `step-3/kinds.mjs`, `step-3/hand.mjs`.
 - **Style names** of ours in `styles.css` start with `disaster-` or `dlook-`: `.look-row` and its like are the Looks
-  page's.
+  page's. The interface's style test (`test/ui-style.test.ts`, since 24 December) holds every sheet to its rules:
+  corners of 3 or 6, colours by their names, the ruler of room, five text sizes.
 - **Faults known after step 2**: (a strike could not be taken out of an attack: mended in D13009;) an attack's strikes are air bursts
   and get no names; Rings close in with the screen covered take 74 ms a frame at 1,000 in software drawing (mark
   60); with smoke and fallout chosen a thousand take 100 to 137 ms at country size and nearer; a picture wider than
@@ -311,8 +312,10 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   a set passes them over (`addSources`, `setStrikes`: `was` gives a row's number in the layout, its lot goes by that).
   `takeFromSet` writes it and places the single one. Only from a set with a ready-made look.
 - **Faults known after D13009**: a condition just placed shows only its name until the date moves on (it begins from
-  nothing); a missile's burst and ring are not drawn on the globe's own looks (the globe is the second half); 400
-  missiles take 125 ms a frame (Realistic) and 70 to 160 (Symbol) in software drawing, 80 to 110 as before.
+  nothing); how missiles look on the globe was not looked at (the second half); 400 missiles take 110 to 150 ms a
+  frame (Realistic) and 65 to 160 (Symbol) in software drawing, 80 to 130 as before; in the app a salvo with strikes is
+  made by the command alone; the long test has no step for missiles, placed conditions' panels or own looks yet
+  (`step-6/panels.mjs` presses them; the test through everything is the second half's).
 - **What the long test's disaster steps prove**: what is drawn the old way, on disasters kept from before
   (`keptDisaster`); what is placed and edited, on new ones. "Conditions: a radiation layer" needs a shot made by an
   earlier step, so it fails when run alone.
