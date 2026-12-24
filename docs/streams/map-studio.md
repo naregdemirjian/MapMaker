@@ -116,6 +116,43 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 24 December 2026 (the control room, on the user's word): **effort by the work** (`docs/STREAMS.md`, "Effort"): the small
   faults left go together into one fresh session, `high`.
 
+- 24 December 2026: **D4012 to D4020 judged by the main session, once, in the pictures that are there** (made while it
+  was out). **Good enough, stays**: the Karakoram's ice edge (D4012); the woods' shapes (D4013); the proofs (D4014: every
+  other colour choice and a kept planet as before); a planet's deserts and belts (D4015); bare-rock worlds (D4016); the
+  white pole (D4017); the look kept while a new one comes (D4018); dry worlds (D4019); the land's line (D4020).
+  **Not good enough, goes back** (one fresh session, `high`, with the small faults below):
+  - a planet's snow is a flat white sheet with hard edges, its ground hardly seen under it; a white blob is left on smooth
+    high ground (`planets-2/sheet-beside-the-earth.jpg` rows 2 and 5, `full-3-range.jpg`);
+  - from afar a planet's frozen sea ends along a ruler-straight line (`planets-2/full-1-world.jpg`);
+  - with them: points 5, 6 and 9 above; rows of black dots on a dry world's land in detail
+    (`planets-2/sheet-dry-worlds.jpg`, top right); a planet baked on one side only; the brown pole in the app's own look
+    (D261); blue rivers on a quick barren moon's and a quick gas giant's flat maps; a quick frozen world bare near its
+    equator.
+  **Left out, no known cheap mend** (said to the user): Alaska's lowlands at 50 km (needs some 6 MB more data); the land's
+  own shapes (points 2, 3, 4, 7: tubes, steps, a dry world's flat land in detail, the lava's wavy edge); a planet's whole
+  picture swapping in unfaded (a second cover picture, D437); the globe's 10 km colours; quick planets finer than 20 km.
+- 24 December 2026: **the small faults, one round (D4021 to D4024).** Pictures:
+  `docs/research/map-studio/satellite-colours/pictures/small-faults/`.
+  - **Mended**: a dry world's old sea floors are dark again and ground baked on one side is its own scorched rock
+    (D4022: `dry-world-sea-floors.jpg`, `baked-on-one-side.jpg`); a quick barren moon, gas giant and volcanic world
+    have no rivers of their own (D4023: `quick-worlds-no-rivers.jpg`).
+  - **Not mended, with the reason** (D4021, D4024): a planet's snow (its snow ground is smooth, and on smooth ground
+    the Earth's own ice is a flat sheet too: `snow-beside-the-earth.jpg`; the measured rule changed nothing seen; what
+    is missing is ice that cuts and flows); the frozen sea's straight line (the planet has nothing to bend it:
+    `frozen-sea-three-ways.jpg`); the dots (small volcanoes in the land); a quick frozen world (its own slider says ice
+    from 30 degrees: `quick-ice-world.jpg`); the grey opening of a dry world (a palette in the Earth area's file).
+  - **For the control room**: the app's own look's brown pole is not a colour alone (the biomes stage is part of a kept
+    planet's foundation; D4024 has the plan: the palette stage's version and the ground's colours). A planet of the
+    first calculation given no water is one flat white sheet in the app, in both looks. A quick moon's plain map view
+    is one green sheet.
+- 24 December 2026: **the small faults' round (D4021 to D4024) judged by the main session in its pictures: accepted.**
+  Mended and good: a dry world's old sea floors, a world baked on one side, no rivers on quick worlds without water.
+  Left with a reason that holds: a planet's snow (its high ground is smooth, and the Earth's own ice on smooth ground is
+  a flat sheet too) and the frozen sea's straight edge (the planet has nothing to bend it). Not sent a level higher: the
+  cause is the land and the climate, not the colours. **The satellite colours are done.** Open, for the user to ask for:
+  ice that flows into the valleys (D4021's idea, a step of its own). Passed to the control room: the own look's brown
+  pole (a step in the planet's stages, D4024), a first-calculation planet without water, a quick moon's plain map one
+  green sheet, a dry world's grey foretaste (the Earth area's palettes).
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.

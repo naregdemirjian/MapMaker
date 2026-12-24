@@ -52,7 +52,7 @@ export function hatchPeriod(gap: number, unit: number): number {
 }
 
 /** The half-size of each blip, in design pixels, before the look's own sizes. */
-export const BLIP = { faint: 1.9, middle: 2.5, bright: 3.1, major: 3.7, capital: 4.5 };
+export const BLIP = { faint: 2.1, middle: 2.7, bright: 3.3, major: 4, capital: 4.8 };
 
 /**
  * The half-size of a star's blip: by its standing and, for an ordinary star, by its true brightness in three steps

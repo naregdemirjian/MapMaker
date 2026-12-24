@@ -6,7 +6,7 @@
 import { readerOf, readAt, read, WIDE, type GroundSource } from '../planet/detail/ground.ts';
 import { growingWarmth, snowLineOf, type ClimatePicture } from '../terrain/mapcolour-climate.ts';
 import { asItIsNow, derive, waterState, withAirAsItIs, WATER_TRIPLE_BAR } from '../planet/model/physics.ts';
-import { SCORCHED_FROM } from '../planet/life/biomes.ts';
+import { SCORCHED_FROM, rockColour } from '../planet/life/biomes.ts';
 import type { PlanetDefinition } from '../planet/model/definition.ts';
 import type { TerrainPalette } from '../terrain/look.ts';
 
@@ -24,6 +24,12 @@ const BAKED_FROM = SCORCHED_FROM - 30;
 function nowOf(def: PlanetDefinition): { d: PlanetDefinition; warmth: number; baked: boolean } {
   const d = asItIsNow(withAirAsItIs(def)), warmth = derive(d).surfaceK - 273.15;
   return { d, warmth, baked: warmth >= (d.water.oceanFraction > 0 ? SCORCHED_FROM : BAKED_FROM) };
+}
+
+/** (D4022) Whether a planet has no seas now: its water lost, or never there. */
+export function withoutSeas(def: PlanetDefinition): boolean {
+  const { d } = nowOf(def), fate = waterState(d, d.water.oceanFraction).fate;
+  return fate !== 'liquid' && fate !== 'frozen';
 }
 
 const rocks = new WeakMap<PlanetDefinition, boolean>();
@@ -57,7 +63,20 @@ export function tintsMeanwhile(def: PlanetDefinition): TerrainPalette | null {
 }
 
 /** What the picture reads of a planet's ground source. */
-export type ClimateSource = Pick<GroundSource, 'meshLevel' | 'radiusKm' | 'height' | 'iceM' | 'caps' | 'temp' | 'precip' | 'lapse' | 'bare' | 'bareMean'> & { world: { thin: boolean; life: { vegetation: string } } };
+export type ClimateSource = Pick<GroundSource, 'meshLevel' | 'radiusKm' | 'height' | 'iceM' | 'caps' | 'temp' | 'precip' | 'lapse' | 'bare' | 'bareMean'> & Partial<Pick<GroundSource, 'noSea' | 'crust'>> & { world: { thin: boolean; life: { vegetation: string } } };
+
+/**
+ * (D4022) Bare rock's lightness by its crust, as the planet's own look draws it (planet/life/kind.ts, D259; test): the
+ * dark basalt of an ocean's floor, an island arc's, the paler rock of continents (by CRUST's numbers; none as continents).
+ */
+export const CRUST_TONE: readonly number[] = [1.08, 0.76, 1.08, 0.9];
+/**
+ * (D4022) Ground counts as scorched dry from SCORCHED_FROM in its warmest month (the planet's own kinds of land,
+ * D259); here over this many degrees either way of it, as every border between kinds of land is soft in these colours
+ * (by eye: no measure of it).
+ */
+const SCORCH_SOFT = 10;
+const ss = (x: number, lo: number, hi: number): number => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
 
 /** How much of the rock's own tone the bare ground takes (1: all of its difference from the mean bare ground, as measured on the Earth: D280; D4015, 0.7 before). */
 const ROCK_TONE = 1;
@@ -77,6 +96,9 @@ export function climatePictureMaker(src: ClimateSource, frozen: ClimatePicture['
   const n = src.height.length, lapse = src.lapse, f = { mean: new Float32Array(n), grow: new Float32Array(n), snow: new Float32Array(n), rain: new Float32Array(n), ice: new Float32Array(n) };
   const warmth = new Float64Array(12), fall = new Float64Array(12);
   const rockOf = src.bare && src.bareMean ? new Float32Array(3 * n) : null;
+  // (D4022) The planet's own rock: its crust's tone on a world without seas; where a month is hot enough, its scorched rock.
+  const toneOf = src.noSea && src.crust ? Float32Array.from(src.crust, (c) => CRUST_TONE[c] ?? CRUST_TONE[0]) : null, bakedOf = new Float32Array(4 * n);
+  let anyBaked = false;
   for (let c = 0; c < n; c++) {
     // (Brought to sea level: warmer by the planet's lapse rate for the height of the foundation's ground.)
     const up = (lapse * Math.max(0, src.height[c])) / 1000;
@@ -90,10 +112,17 @@ export function climatePictureMaker(src: ClimateSource, frozen: ClimatePicture['
     f.mean[c] = mean + up; f.grow[c] = growingWarmth(mean, hot) + up; f.snow[c] = snowLineOf(warmth, fall, lapse); f.rain[c] = year;
     f.ice[c] = src.iceM[c] > 50 || src.caps?.[c] ? 1 : 0;
     if (rockOf) for (let q = 0; q < 3; q++) rockOf[3 * c + q] = (src.bare![3 * c + q] / src.bareMean![q]) ** ROCK_TONE;
+    const scorched = ss(hot, SCORCHED_FROM - SCORCH_SOFT, SCORCHED_FROM + SCORCH_SOFT);
+    if (scorched > 0) {
+      // (As kindOf colours it: the rock's colour by its heat, toned by its crust until its own glow shows.)
+      const rgb = rockColour(Math.max(hot, SCORCHED_FROM)), tone = src.crust ? (CRUST_TONE[src.crust[c]] ?? CRUST_TONE[0]) : 1, glow = Math.max(0, Math.min(1, (hot - 650) / 450)), by = tone + (1 - tone) * glow;
+      for (let q = 0; q < 3; q++) bakedOf[4 * c + q] = scorched * Math.min(1, (rgb[q] * by) / 255);
+      bakedOf[4 * c + 3] = scorched; anyBaked = true;
+    }
   }
   const size = width * height, out: ClimatePicture = {
     width, height, mean: new Float32Array(size), grow: new Float32Array(size), snow: new Float32Array(size), rain: new Float32Array(size), ice: new Float32Array(size),
-    ...(rockOf ? { rock: new Float32Array(3 * size) } : {}), lapse, radiusKm: src.radiusKm, plants: src.world.life.vegetation !== 'none' && !src.world.thin, frozen,
+    ...(rockOf ? { rock: new Float32Array(3 * size) } : {}), ...(toneOf ? { tone: new Float32Array(size) } : {}), ...(anyBaked ? { baked: new Float32Array(4 * size) } : {}), lapse, radiusKm: src.radiusKm, plants: src.world.life.vegetation !== 'none' && !src.world.thin, frozen,
   };
   const reader = readerOf(src.meshLevel, WIDE), p = [0, 0, 0];
   const rows = (j0: number, j1: number): void => {
@@ -106,6 +135,8 @@ export function climatePictureMaker(src: ClimateSource, frozen: ClimatePicture['
         readAt(reader, p);
         out.mean[k] = read(reader, f.mean); out.grow[k] = read(reader, f.grow); out.snow[k] = read(reader, f.snow); out.rain[k] = read(reader, f.rain); out.ice[k] = read(reader, f.ice);
         if (rockOf) for (let q = 0; q < 3; q++) { let v = 0; for (let e = 0; e < reader.count; e++) v += reader.w[e] * rockOf[3 * reader.idx[e] + q]; out.rock![3 * k + q] = v; }
+        if (toneOf) out.tone![k] = read(reader, toneOf);
+        if (anyBaked) for (let q = 0; q < 4; q++) { let v = 0; for (let e = 0; e < reader.count; e++) v += reader.w[e] * bakedOf[4 * reader.idx[e] + q]; out.baked![4 * k + q] = v; }
       }
     }
   };

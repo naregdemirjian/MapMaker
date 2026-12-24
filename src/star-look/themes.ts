@@ -65,7 +65,7 @@ const BASE: LookValues = {
   'names.data': 'none', 'names.dataClass': true, 'names.dataMag': true, 'names.dataHeight': true, 'names.dataSize': 0.68, 'names.dataOpacity': 0.78,
   'hatch.angle': '45', 'hatch.line': 0.9, 'hatch.otherGap': 6, 'territory.nameTag': false, 'territory.tagPanel': 0.85,
   'lanes.upper': false, 'places.upper': false, 'regions.nameUpper': false,
-  'display.corner': 26, 'display.border': 0, 'display.header': true, 'display.facts': true, 'display.scale': true, 'display.ticks': 0.9,
+  'display.corner': 26, 'display.border': 0, 'display.header': true, 'display.facts': true, 'display.date': true, 'display.scale': true, 'display.ticks': 0.9,
 
   'background.colour': '#0e1830', 'background.edge': '#03050b',
   'background.nebula': 0.45, 'background.nebulaColour': '#27408f', 'background.nebulaColour2': '#6a2c7a', 'background.nebulaSize': 45, 'background.nebulaSeed': 7,

@@ -1,9 +1,12 @@
 // Satellite colours on a simulated planet close in (Map Studio, D4009): its climate as the rule's picture.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { climatePictureOf, climatePictureMaker, ownRock, tintsMeanwhile, type ClimateSource } from '../src/ui/mapcolour-source.ts';
+import { climatePictureOf, climatePictureMaker, ownRock, tintsMeanwhile, CRUST_TONE, type ClimateSource } from '../src/ui/mapcolour-source.ts';
+import { kindOf } from '../src/planet/life/kind.ts';
+import { rockColour } from '../src/planet/life/biomes.ts';
+import { CRUST } from '../src/planet/tectonics/plates.ts';
 import { definitionFromPreset, newDefinition, PRESETS, type PlanetDefinition, type PresetId } from '../src/planet/model/definition.ts';
-import { climateCells, growingWarmth, snowLineOf, SNOW_FLOOR } from '../src/terrain/mapcolour-climate.ts';
+import { climateCells, growingWarmth, ownRockAt, snowLineOf, SNOW_FLOOR } from '../src/terrain/mapcolour-climate.ts';
 import { meshAt } from '../src/planet/mesh/icosphere.ts';
 
 /** A small planet's foundation: warm at its equator and cold at its poles, a season of 8 °C, 900 mm a year; its northern half 2 km high. */
@@ -91,4 +94,48 @@ test('(D4019) a planet whose seas have boiled away is judged as it is now: a dry
   const kinds = Object.keys(PRESETS) as PresetId[], given = Object.fromEntries(kinds.map((id) => [id, newDefinition(id, 11)]));
   assert.deepEqual(kinds.filter((id) => ownRock(given[id])).sort(), ['airless', 'hothouse', 'lava', 'scorched']);
   assert.deepEqual(Object.fromEntries(kinds.map((id) => [id, tintsMeanwhile(given[id])]).filter(([, p]) => p)), { inactive: 'moon', airless: 'moon', frozen: 'ice', hothouse: 'volcanic', scorched: 'volcanic', lava: 'volcanic' });
+});
+
+test('(D4022) a planet\'s own rock in its climate\'s picture: none where seas stand and no month is hot; a dry world\'s old sea floors dark, as its own look has them', () => {
+  const n = meshAt(4).n, mesh = meshAt(4);
+  // Seas, nowhere hot: neither, whatever its crust, so its colours stay as they were.
+  const crust = Uint8Array.from({ length: n }, (_, c) => (mesh.xyz[3 * c] > 0 ? CRUST.oceanic : CRUST.continental));
+  const wet = climatePictureOf(source({ crust, noSea: false }), null, 64, 32);
+  assert.ok(!wet.tone && !wet.baked);
+  assert.deepEqual(climateCells(wet), climateCells(climatePictureOf(source(), null, 64, 32)));
+  // No seas: the floors' basalt under 1, the continents over it, laid on the ground after the band of lightness.
+  const dry = climatePictureOf(source({ crust, noSea: true }), null, 64, 32), plain = climatePictureOf(source({ noSea: true }), null, 64, 32);
+  const floor = at(dry, 0, 0), land = at(dry, 179, 0);
+  assert.ok(dry.tone && !dry.baked && !plain.tone);
+  assert.ok(Math.abs(dry.tone[floor] - 0.76) < 0.01 && Math.abs(dry.tone[land] - 1.08) < 0.01, `${dry.tone[floor]}, ${dry.tone[land]}`);
+  const a = climateCells(dry), b = climateCells(plain);
+  for (let q = 0; q < 6; q++) {
+    assert.ok(Math.abs(a[10 * floor + q] - 0.76 * b[10 * floor + q]) < 1e-6);
+    assert.ok(Math.abs(a[10 * land + q] - Math.min(1, 1.08 * b[10 * land + q])) < 1e-6);
+  }
+  for (let q = 6; q < 10; q++) assert.equal(a[10 * floor + q], b[10 * floor + q]);
+  // The tones are the planet's own look's (life/kind.ts): bare rock on each crust beside the same rock on a continent's.
+  const world = { second: true, dry: true, thin: false, life: { vegetation: 'none' as const }, bareRock: [118, 106, 96], rules: [] };
+  const rock = (c: number) => kindOf({ temp: Array(12).fill(20), precip: Array(12).fill(0), pet: 1000, height: 100, water: 0, ice: 0 }, world, { frozenYear: 0, caps: false, dayHigh: -Infinity, crust: c }).rgb;
+  for (const c of [CRUST.oceanic, CRUST.arc, CRUST.continental]) assert.ok(Math.abs(rock(c)[0] / 118 - CRUST_TONE[c]) < 0.006, `crust ${c}: ${rock(c)[0] / 118} beside ${CRUST_TONE[c]}`);
+  // From afar the same, read smoothly between the picture's cells.
+  const own = [0, 0, 0, 0, 0];
+  assert.ok(ownRockAt(dry, 0.5 + 0.02, 0.5, own) && Math.abs(own[0] - 0.76) < 0.01 && own[4] === 0);
+  assert.ok(!ownRockAt(wet, 0.5, 0.5, own));
+});
+
+test('(D4022) ground scorched dry takes its own rock\'s colour, softly from ten degrees under boiling to ten over, on any world', () => {
+  const n = meshAt(4).n, mesh = meshAt(4), base = source(), temp = Float32Array.from(base.temp);
+  // One face of the planet hot: its warmest month 60 °C at its edge, 240 at its middle.
+  for (let c = 0; c < n; c++) { const x = mesh.xyz[3 * c]; if (x > 0) for (let m = 0; m < 12; m++) temp[m * n + c] = 60 + 180 * x - (m === 3 ? 0 : 5); }
+  const crust = new Uint8Array(n).fill(CRUST.continental), pic = climatePictureOf(source({ temp, crust, noSea: false }), null, 64, 32);
+  assert.ok(pic.baked && !pic.tone);
+  const mid = at(pic, 0, 0), far = at(pic, 179, 0), cells = climateCells(pic), rgb = rockColour(240);
+  assert.ok(pic.baked[4 * mid + 3] > 0.99 && pic.baked[4 * far + 3] === 0);
+  for (let q = 0; q < 3; q++) for (const o of [0, 3]) assert.ok(Math.abs(cells[10 * mid + o + q] - (rgb[q] * 1.08) / 255) < 0.02, `${cells[10 * mid + o + q]} beside ${(rgb[q] * 1.08) / 255}`);
+  assert.deepEqual([...cells.subarray(10 * far, 10 * far + 6)], [...climateCells(climatePictureOf(source(), null, 64, 32)).subarray(10 * far, 10 * far + 6)]);
+  // Between: a share of each, growing with the heat.
+  let last = -1, between = 0;
+  for (let lon = 85; lon >= 40; lon -= 3) { const w: number = pic.baked[4 * at(pic, lon, 0) + 3]; assert.ok(w >= last - 1e-6, `${lon}°: ${w} after ${last}`); if (w > 0.05 && w < 0.95) between++; last = w; }
+  assert.ok(between >= 1 && last > 0.99);
 });
