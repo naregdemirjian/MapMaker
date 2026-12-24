@@ -1,12 +1,14 @@
 // Makes the sky behind the globe (D1040): the app's own sky, from the app's own model of a galaxy seen from within
 // (src/globe3d/sky-maker.ts), in the form the globe draws (D444): the smooth light as a picture, the stars as points.
 // Nothing is read from any photograph or star map; the real bright stars for the real Earth's sky come from the list
-// scripts/sky-bright-stars.json made by scripts/fetch-sky-stars.mjs (Wikidata, public domain).
+// scripts/sky-bright-stars.json made by scripts/fetch-sky-stars.mjs, and the places of the real sky's catalogued dark
+// and glowing clouds from scripts/sky-near-clouds.json made by scripts/fetch-sky-clouds.mjs (both Wikidata, public
+// domain; D1045).
 //   node --disable-warning=ExperimentalWarning scripts/build-globe-sky.ts <out folder> [--size 4096] [--raw] [--no-webp] [--only stars|glow] [--quality 1]
 // Writes sky-glow.webp (the glow, `size` by half of it), sky-stars.bin (the faint stars, every world's),
 // sky-stars-own.bin (the bright stars by lot, for invented worlds) and, with the list at hand, sky-stars-earth.bin (the
 // real bright stars, for the real solar system's worlds). `--raw` also keeps the light as numbers (glow.f32, stars.f32)
-// for the step's kit to draw pictures from. Fourteen minutes on four processors at 4,096 (the stars half a minute,
+// for the step's kit to draw pictures from. Ten minutes on four processors at 4,096 (the stars half a minute,
 // the glow the rest). The glow's picture is kept without loss (`--quality 1`): a lossy one shows coloured blocks
 // through a long lens.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -15,11 +17,15 @@ import { deflateSync } from 'node:zlib';
 import { cpus } from 'node:os';
 import { join } from 'node:path';
 import { Sky, ourGalaxy, sunsPlace, glowByte, packStars, skyColour, GLOW_UNIT, BRIGHT_FROM, starMapLight } from '../src/globe3d/sky-maker.ts';
+import { knownSky, type SkyCloudList } from '../src/globe3d/sky-known.ts';
+
+/** The Sun's place with the real sky's catalogued clouds about it. */
+const ourPlace = () => sunsPlace(knownSky(JSON.parse(readFileSync(new URL('./sky-near-clouds.json', import.meta.url), 'utf8')) as SkyCloudList));
 
 type Job = { kind: 'glow'; W: number; H: number; y0: number; y1: number } | { kind: 'stars'; part: number; parts: number };
 
 if (!isMainThread) {
-  const sky = new Sky(ourGalaxy(), sunsPlace());
+  const sky = new Sky(ourGalaxy(), ourPlace());
   parentPort!.on('message', (job: Job) => {
     if (job.kind === 'glow') {
       const px = sky.glowRows(job.W, job.H, job.y0, job.y1);
@@ -36,7 +42,7 @@ if (!isMainThread) {
   const W = Number(value('--size', '4096')), H = W / 2, raw = flag('--raw');
   mkdirSync(out, { recursive: true });
   const t0 = Date.now(), log = (...a: unknown[]) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s]`, ...a);
-  const place = sunsPlace();
+  const place = ourPlace();
 
   // ---- the work, shared out over the processors
   const jobs: Job[] = [];

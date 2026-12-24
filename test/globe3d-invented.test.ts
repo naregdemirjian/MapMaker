@@ -61,14 +61,15 @@ test('(D1013) a map still as it was made: nothing drawn at any date, in any stor
   assert.ok(!bare(), 'on the map, in another storyline');
 });
 
-test('(D1013, D1062) opened as photographed with nothing drawn on it: a planet with weather of its own, one whose ground may glow, one without air; of the quick ones not an Ice, a Volcanic or a gas giant', () => {
+test('(D1013, D1062, D1067, D1068) opened as photographed with nothing drawn on it: a planet with weather of its own, one whose ground may glow, one without air, not one under a closed cloud deck; of the quick ones not an Ice or a Volcanic', () => {
   const made = (Object.keys(PRESETS) as PresetId[]).filter((k) => photoFirst(simSpace(newDefinition(k, 5))));
   // (The scorched planet: too hot for clouds of water, not hot enough to glow, and it has air: its map, as before.)
-  assert.deepEqual(made.sort(), (Object.keys(PRESETS) as PresetId[]).filter((k) => k !== 'scorched').sort(), 'of the Planet Studio\'s kinds');
+  // (D1067: and the hothouse, whose photograph is its closed deck: none of its map.)
+  assert.deepEqual(made.sort(), (Object.keys(PRESETS) as PresetId[]).filter((k) => k !== 'scorched' && k !== 'hothouse').sort(), 'of the Planet Studio\'s kinds');
   const quick = Object.keys(PLANET_PRESETS).filter((preset) => photoFirst({ ...planetSpace, settings: JSON.stringify({ planet: { preset, seed: 4 } }) }));
-  // (Three quick kinds' photograph is not their map's equal yet: their land by the climate models, a gas giant's air.)
-  assert.deepEqual(quick, Object.keys(PLANET_PRESETS).filter((k) => !['ice', 'volcanic', 'gas'].includes(k)), 'of the quick planets');
-  assert.deepEqual(quick, ['earthlike', 'desert', 'ocean', 'moon']);
+  // (Two quick kinds' photograph is not their map's equal yet: their land by the climate models. D1068: a gas giant's is, in its own air.)
+  assert.deepEqual(quick, Object.keys(PLANET_PRESETS).filter((k) => !['ice', 'volcanic'].includes(k)), 'of the quick planets');
+  assert.deepEqual(quick, ['earthlike', 'desert', 'ocean', 'moon', 'gas']);
   // (A planet whose clouds are set to none, whose ground does not glow and which has air: its map, as before. So a map that is no planet.)
   const clear = newDefinition('earthlike', 5); clear.atmosphere.clouds = 0;
   assert.equal(photoFirst(simSpace(clear)), false, 'a planet without clouds of its own');

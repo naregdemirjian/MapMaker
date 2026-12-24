@@ -82,6 +82,15 @@ export const DARK_BELOW = 1 / Math.PI, DARK_STOPS = { look: 8, trueSky: 18 };
  */
 export const DARK_LIT = { share: 0.5, stops: 6 };
 /**
+ * (D1071) The sky's own light in the Moon's shadow at a total eclipse, as a share of the light the air scatters about
+ * more than once by day. `true`: by measure (the sky overhead at totality is a ten-thousandth to a thousandth of the
+ * day's; in the app's own pictures two thousandths of that light give 3 ten-thousandths of the day's sky overhead).
+ * `look`: eight times that. The eye of the look opens 8 stops at most where a real eye opens some 11 for such a sky,
+ * and the look's stars and city lights are written for it; the sky of an eclipse written by measure stayed black
+ * and full of stars before them.
+ */
+export const ECLIPSE_SKY = { true: 0.002, look: 0.016 };
+/**
  * (D1008) Glowing ground at what the eye takes it toward (`glowSeen`) is told to the meter as this: the eye then opens
  * before it by a stop and a third, and before dimmer glow as it did before D1023.
  */
@@ -329,6 +338,13 @@ export function starFace(teffK: number, seed: number, radiusSun = 1, massSun = 1
 // ---------------------------------------------------------------- the air between the camera and the star
 /** (D1024) The high haze's layer above the weather: this share of the haze at the ground, at its thickest (shaders.ts hazeHigh). */
 export const HAZE_LAYER = 0.03;
+/**
+ * (D1024) The haze of the high air: this share of the haze at the ground is mixed through all the air above it (ten
+ * kilometres up, two ten-thousandths a kilometre: what satellites measure of fine dust and ice there, within a few
+ * times). Too thin to see from above by day. It throws light forward: toward a camera that looks at the rim with the
+ * star low behind it, the orange band under the blue of the day's edge.
+ */
+export const HAZE_HIGH = 0.9;
 export interface AirColumn { on: boolean; Rg: number; Rt: number; rayleigh: Vec3; rayleighH: number; mieScat: Vec3; mieAbs: Vec3; mieH: number; mieHigh?: number; ozone: Vec3; ozoneC: number; ozoneW: number }
 /**
  * How much of a star's light comes through a world's air to a camera at `eye` (km from the world's middle) looking

@@ -1,0 +1,6 @@
+[
+  {"name": "eclipse-long", "time": "2026-06-21T12:00:00Z", "eclipse": 3},
+  {"name": "eclipse-wide", "time": "2026-06-21T12:00:00Z", "eclipse": 62, "aim": [-14, 62]},
+  {"name": "eclipse-up", "time": "2026-06-21T12:00:00Z", "eclipse": 62, "aim": [64, 62]},
+  {"name": "eclipse-day-before", "time": "2026-06-21T12:00:00Z", "eclipse": 62, "aim": [64, 62], "shift": -1440}
+]

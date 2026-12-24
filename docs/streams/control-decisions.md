@@ -287,5 +287,7 @@ The round (D4021 to D4024) looked at here in its pictures: accepted. Left for Ma
 - A quick moon's plain map is one green sheet; a planet of the first calculation given no water is one white sheet.
 - A quick Ice and a quick Volcanic planet's land is dark rock in the satellite colours, where their map has ice and red ground
   (found by the globe, `docs/research/globe/overhaul/step3/3-seven.jpg`): they open as "Your map" there until it is mended (`PHOTO_LATER`).
+- The Planet Studio has no control for methane, oxygen or argon (reported by the globe, D1065 to D1074), so a world with
+  Titan's orange haze, which the globe can draw, cannot be made by the user.
 - A dry world opens in grey, then turns to sand: needs a palette in the Earth area's `look.ts`; that area has not begun.
 A planet's snow (smooth land under it) and the frozen sea's straight edge (the temperature model) stay with the open things of `CLAUDE.md`.
