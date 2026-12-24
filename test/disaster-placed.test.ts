@@ -41,3 +41,13 @@ test('what the date already shows of a placed condition gives way to its life on
   assert.notEqual(got.find((a) => a.id === id)!.age, 3);
   draw.asWorkingMap(now + 1e6, () => draw.conditionsShown(world, 's', 'layer', 'flood', t0, Infinity, false, []));
 });
+
+test('the date moved while a placed condition plays: the date holds at once', () => {
+  const now = 3e7, id = 'c-moved', later = instant(11004);
+  draw.playCondition({ id, layerId: 'layer', name: 'Placed', type: 'radiation', source: DEFAULT_SOURCES.radiation }, 0, 0, t0, now);
+  assert.equal(shown('radiation', now + 3000).length, 1);
+  const given = [{ id, name: 'Placed', lon: 0, lat: 0, source: DEFAULT_SOURCES.radiation, age: 4, strength: 0.5 }];
+  assert.deepEqual(draw.asWorkingMap(now + 3500, () => draw.conditionsShown(world, 's', 'layer', 'radiation', later, Infinity, false, given)), given);
+  assert.equal(draw.looksPlaying(now + 3600), false);
+  assert.deepEqual(shown('radiation', now + 4000), []);
+});

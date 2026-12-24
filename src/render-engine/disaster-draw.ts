@@ -147,7 +147,7 @@ export function conditionsShown(world: World, spaceId: string, layerId: string, 
 }
 // ---- (D13010) A condition placed by itself lives its first days on the screen when it is placed, as a slow disaster
 // does, and then the date holds again: at its very moment it has not begun, and only its name was seen.
-const goingConditions = new Map<string, { layerId: string; name: string; type: FieldType; source: FieldSource; lon: number; lat: number; onset: Instant; full: number }>();
+const goingConditions = new Map<string, { layerId: string; name: string; type: FieldType; source: FieldSource; lon: number; lat: number; onset: Instant; full: number; /** The date viewed while it plays: moved, the date holds at once. */ viewed?: Instant }>();
 /** Sets a placed condition's first days going on the working map: `lon`, `lat` where it lies, `onset` when it begins. */
 export function playCondition(c: Pick<ConditionThing, 'id' | 'layerId' | 'name' | 'type' | 'source'>, lon: number, lat: number, onset: Instant, at = nowMs()): void {
   const s = c.source;
@@ -159,7 +159,8 @@ function placedShown(layerId: string, type: FieldType, t: Instant, most: number,
   let out = active;
   for (const [id, c] of goingConditions) {
     const sec = liveSeconds(id, at);
-    if (!Number.isFinite(sec)) { goingConditions.delete(id); continue; }
+    c.viewed ??= t;
+    if (!Number.isFinite(sec) || daysBetween(c.viewed, t) !== 0) { goingConditions.delete(id); going.delete(id); continue; }
     const age = daysBetween(c.onset, t);
     if (c.layerId !== layerId || c.type !== type || age < 0) continue;
     out = out.filter((a) => a.id !== id && !a.id.startsWith(`${id}#`));

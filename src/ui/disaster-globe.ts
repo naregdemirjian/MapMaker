@@ -4,7 +4,7 @@
 // just placed, given a look, passed by the date, or played with "Play"; a flood living its days after it is placed), a
 // look tried by pointing at its picture, seconds held for a photograph. The picture is then drawn as the working map
 // draws it at that very moment, so the globe shows what the flat map would.
-import { asWorkingMap, looksOutside, looksPlaying } from '../render-engine/disaster-draw.ts';
+import { asWorkingMap, lastLooks, looksOutside, looksPlaying } from '../render-engine/disaster-draw.ts';
 
 /** A moment of the screen's clock at which something of ours is under way (ms, as `performance.now()`). */
 export interface LooksMoment { at: number }
@@ -23,11 +23,16 @@ export function looksKey(m: LooksMoment | null): string {
   return `${o ? `|tried-${o}` : ''}${m ? `|looks-${m.at}` : ''}`;
 }
 
+/** For the app's tests: how many pictures of the map were drawn for the globe, and what ours drew in the last. */
+export const globeLooks = { pictures: 0, last: { ...lastLooks } };
 /**
  * Draws a picture of the map for the globe with ours as the working map has them at the moment taken. `film`: the
  * picture is drawn by the clock of History's Play (borders are on their way): ours go by that clock too, as on the flat
  * map then.
  */
 export function drawnWithLooks<T>(m: LooksMoment | null, film: boolean, draw: () => T): T {
-  return film ? draw() : asWorkingMap(m?.at ?? now(), draw);
+  const out = film ? draw() : asWorkingMap(m?.at ?? now(), draw);
+  globeLooks.pictures++; globeLooks.last = { ...lastLooks };
+  return out;
 }
+if (typeof window !== 'undefined') (window as unknown as { __disasterGlobe: unknown }).__disasterGlobe = globeLooks;

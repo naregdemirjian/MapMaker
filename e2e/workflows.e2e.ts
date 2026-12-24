@@ -3436,11 +3436,14 @@ try {
     await page.getByTestId('show-dialog').getByRole('button', { name: 'Close' }).last().click();
     await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastFields.length === 0);
     await h.goto('shots');
+    // (Run alone there is no shot yet to present it in: one is made, and taken back with the rest.)
+    const shotMade = !(await page.evaluate(() => (window as any).__mapmaker.store.world.all('shot').length));
+    if (shotMade) { await page.getByTestId('new-shot').click(); await h.saved(); }
     await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastFields.length > 0);
     await page.getByTestId('studio-history').click();
     // Undone, step by step: the switch, the plume, the circle and the layer.
     assert.equal(await fields().then((f) => f.length), 0);
-    for (let i = 0; i < 4; i++) await page.getByTestId('undo').click();
+    for (let i = 0; i < (shotMade ? 5 : 4); i++) await page.getByTestId('undo').click();
     await h.saved();
     assert.equal(await steps(), before, 'each change was one step');
     assert.equal(await page.evaluate(() => (window as any).__mapmaker.store.world.all('layer').some((l: any) => l.kind === 'field')), false);
@@ -3988,6 +3991,101 @@ try {
     for (let i = 0; i < 14 && (await head()) !== before; i++) { await page.getByTestId('undo').click(); await h.saved(); }
     assert.equal(await head(), before);
     assert.equal((await mine()).length, 0);
+  });
+
+  await h.step('Disasters, the rest of their looks (D13009, D13010): missiles by their row, one, the kept one by its button, all at once; a condition placed with the tool lives its first days, its panel, its name, a look of one\'s own saved and given; a strike taken out of an attack; a look changed while the globe is open, drawn there', async () => {
+    await page.getByTestId('studio-history').click();
+    await h.chooseMap('Earth');
+    await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: 21.5, lat: 45, zoom: 5, rotation: 0, projection: 'equirectangular' }));
+    await h.setDate('1450');
+    /** Run in the app with its store (s), commands (C) and the area's hooks (U, L). */
+    const run = <T>(body: string) => page.evaluate(`(() => { const m = window.__mapmaker, s = m.store, C = m.bench.commands, U = window.__disasterUi, L = window.__disasterLooks; const at = (d) => { const ms = s.time.ms + Math.round(d * 86400000), k = Math.floor(ms / 86400000); return { day: s.time.day + k, ms: ms - k * 86400000 }; }; ${body} })()`) as Promise<T>;
+    const head = () => run<number>('return s.journal.head');
+    const before = await head();
+    const count = () => run<number>('return U.conditionsOn(s.world, s.spaceId).length + U.missilesOn(s.world, s.spaceId).length + L.things(s.world).length');
+    const had = await count(), old = new Set(await run<string[]>('return L.things(s.world).map((t) => t.id)'));
+    const settle = async () => { await page.waitForFunction(() => !(window as any).__mapmaker.store.stepping); await h.saved(); };
+    // ---- Missiles: two with a ready-made look, one kept from before the looks; seen mid-flight.
+    await run(`s.execute((w) => C.missileSalvo(w, { spaceId: s.spaceId, name: 'Salvo', launch: at(0), arrive: at(0.02), flights: [{ from: [15, 43], to: [27, 47] }, { from: [16, 42], to: [28, 44] }], look: 'symbol' }));
+      s.execute((w) => C.missileSalvo(w, { spaceId: s.spaceId, name: 'Kept', launch: at(0), arrive: at(0.02), flights: [{ from: [17, 48], to: [25, 41] }] }));
+      s.setTime(at(0.012));`);
+    const missiles = () => run<Array<string | null>>('return U.missilesOn(s.world, s.spaceId).map((x) => x.look)');
+    assert.deepEqual(await missiles(), ['symbol', 'symbol', null]);
+    await run('s.set({ selection: { kind: "feature", id: U.missilesOn(s.world, s.spaceId)[0].id }, multi: null })');
+    await page.getByTestId('missile-looks').waitFor();
+    await page.getByTestId('missile-look-realistic').click(); await settle();
+    assert.deepEqual(await missiles(), ['realistic', 'symbol', null], 'this one alone');
+    await page.getByTestId('missile-look-all-new').click(); await settle();
+    assert.deepEqual(await missiles(), ['realistic', 'symbol', 'symbol'], 'the kept one by its button');
+    await page.getByTestId('missile-scope-all').click();
+    await page.getByTestId('missile-look-realistic').click(); await settle();
+    assert.deepEqual(await missiles(), ['realistic', 'realistic', 'realistic'], 'all of the map at once');
+    await h.screenshot('looks-missiles');
+    await page.getByTestId('undo').click(); await settle();
+    assert.deepEqual(await missiles(), ['realistic', 'symbol', 'symbol'], 'one undo');
+    // ---- A condition placed with the Conditions tool: it lives its first days on the screen, not its name alone.
+    await run(`const id = s.execute((w) => C.createFieldLayer(w, s.spaceId, '', 'radiation')); s.set({ fieldLayerId: id, fieldSource: {}, tool: 'field', selection: null, multi: null });`);
+    await page.getByTestId('field-shown-as').waitFor();
+    const c1 = await h.toPage([18.5, 45]), c2 = await h.toPage([24.5, 45]);
+    await page.mouse.click(c1[0], c1[1]); await settle();
+    await page.waitForFunction(() => (window as any).__disasterLooks.looksPlaying(), null, { timeout: 5000 });
+    await page.mouse.click(c2[0], c2[1]); await settle();
+    const conditions = () => run<Array<{ outline: boolean; label: boolean }>>('return U.conditionsOn(s.world, s.spaceId).map((c) => ({ outline: !!c.source.outline, label: !!c.source.label }))');
+    assert.equal((await conditions()).length, 2);
+    // Pressed on the map: its panel; its other look in one press, one undo; its outline and its name.
+    await page.getByTestId('tool-select').click();
+    await page.mouse.click(c1[0], c1[1]);
+    await page.getByTestId('condition-panel').waitFor();
+    const other = (await page.getByTestId('condition-look-outline').getAttribute('aria-pressed')) === 'true' ? 'colours' : 'outline';
+    await page.getByTestId(`condition-look-${other}`).click(); await settle();
+    assert.equal((await conditions())[0].outline, other === 'outline');
+    await page.getByTestId('undo').click(); await settle();
+    assert.equal((await conditions())[0].outline, other !== 'outline', 'one undo');
+    await page.getByTestId('condition-look-outline').click(); await settle();
+    await page.getByTestId('condition-name-shown').check(); await settle();
+    assert.deepEqual((await conditions())[0], { outline: true, label: true });
+    // A look of one's own saved from it, and given to the other with one press.
+    await page.getByTestId('condition-look-colours').click(); await settle();
+    await page.getByTestId('own-look-save').click();
+    await page.locator('.modal input').last().fill('Fallout in colours'); await page.getByTestId('ask-ok').click(); await settle();
+    assert.equal(await page.getByTestId('own-look').count(), 1);
+    await page.getByTestId('condition-look-outline').click(); await settle();
+    await page.mouse.click(c2[0], c2[1]);
+    await page.waitForFunction(() => (window as any).__mapmaker.store.selection?.id === (window as any).__disasterUi.conditionsOn((window as any).__mapmaker.store.world, (window as any).__mapmaker.store.spaceId)[1].id);
+    assert.equal((await conditions())[1].outline, true);
+    await page.getByTestId('own-look').first().click(); await settle();
+    assert.deepEqual(await conditions(), [{ outline: true, label: true }, { outline: false, label: true }], 'the look of one\'s own given to the other');
+    await h.screenshot('looks-conditions-own');
+    // ---- One strike taken out of a brushed attack with Alt+click: one of its own, chosen; the rest stay together.
+    const set = await run<{ id: string; lon: number; lat: number }>(`s.execute((w) => C.addDisasterScatter(w, { spaceId: s.spaceId, disaster: 'nuclear', least: 100, most: 3000, windDeg: 60, path: [[5, 50], [12, 52]], widthKm: 250, count: 30, spreadDays: 0, t: at(1), seed: 5, look: { wind: 'changing', ground: 'all', burst: 'air', rings: false, zones: false, air: false, appearance: 'symbol' } }));
+      const th = L.things(s.world).find((t) => t.set), st = L.strikes(th); s.set({ selection: null, multi: null }); s.setTime(at(3));
+      s.setCamera({ lon: st.lon[4], lat: st.lat[4], zoom: 6, rotation: 0, projection: 'equirectangular' });
+      return { id: th.id, lon: st.lon[4], lat: st.lat[4] };`);
+    await settle();
+    const strikes = async () => (await run<Array<{ id: string; n: number; look: string | null }>>('return L.things(s.world).filter((t) => t.kind === "nuclear").map((t) => ({ id: t.id, n: t.set?.count ?? 1, look: t.look?.appearance ?? null }))')).filter((t) => !old.has(t.id));
+    assert.deepEqual((await strikes()).map((t) => t.n), [30]);
+    const sp = await h.toPage([set.lon, set.lat]);
+    await page.keyboard.down('Alt'); await page.mouse.click(sp[0], sp[1]); await page.keyboard.up('Alt'); await settle();
+    assert.deepEqual((await strikes()).map((t) => t.n).sort((a, b) => a - b), [1, 29]);
+    const taken = (await strikes()).find((t) => t.n === 1)!;
+    assert.deepEqual(await run('return [s.selection?.kind, s.selection?.id]'), ['disaster', taken.id], 'the one taken out is chosen');
+    // ---- The globe opened; the attack's look changed there: the globe's picture of the map is drawn again with it.
+    await run('s.set({ selection: null, multi: null }); s.chooseView("globe");');
+    const globe = () => page.evaluate(() => { const g = (window as any).__disasterGlobe; return { pictures: g.pictures as number, symbols: g.last.symbols as number, realistic: g.last.realistic as number }; });
+    await page.waitForFunction(() => (window as any).__disasterGlobe.pictures > 0 && (window as any).__disasterGlobe.last.symbols >= 2, null, { timeout: 180000 });
+    const g0 = await globe();
+    assert.equal(g0.realistic, 0);
+    await run(`s.execute((w) => C.setDisasterLooks(w, ${JSON.stringify((await strikes()).map((t) => t.id))}, { appearance: 'realistic' }))`);
+    await page.waitForFunction((n) => (window as any).__disasterGlobe.pictures > n && (window as any).__disasterGlobe.last.realistic >= 2, g0.pictures, { timeout: 180000 });
+    assert.ok((await globe()).symbols <= g0.symbols - 2, 'their signs are gone from the globe');
+    await h.screenshot('looks-on-the-globe');
+    await run('s.leaveGlobe()');
+    // All taken back.
+    await page.getByTestId('studio-history').click();
+    for (let i = 0; i < 30 && (await head()) !== before; i++) { await page.getByTestId('undo').click(); await settle(); }
+    assert.equal(await head(), before);
+    assert.equal(await count(), had);
+    await page.getByTestId('tool-select').click();
   });
 
   await h.step('Famous disasters (D367): Hiroshima chosen and placed where and when it happened, the date and the map taken there; undone', async () => {
