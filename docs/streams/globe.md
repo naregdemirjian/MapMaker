@@ -120,6 +120,19 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   branch: each takes the branch in before a push, and **every pushed state is sound** (the checks pass, nothing new shows
   until a session is finished: 3a's clouds stay behind a switch that is off), since either session's join carries the
   other's commits.
+- 24 December 2026: **step 4, the app's own sky, built and in place; not joined yet** (D1040 to D1043; pictures:
+  `docs/research/globe/overhaul/step4/`, sheets 1 to 8, before and now). The sky behind every globe is made by the app: a
+  galaxy like ours seen from the Sun's place (`src/globe3d/sky-maker.ts`, files written by `scripts/build-globe-sky.ts` in
+  14 minutes). The real solar system's worlds get the real bright stars at their true places (Wikidata, public domain);
+  an invented world gets bright stars of its own (no Orion). **NASA's and ESA's sky is gone**: its two files, its entry in
+  the data list, its credits. **Not good enough, said plainly**: the band's middle is simpler than the photograph (smooth
+  south of the dark lane, gold where the photograph has pinks), the Magellanic Clouds are plainer, the near dust clouds
+  in the dim stretches are a little alike. Better: sharp through a long lens (the sky before blurred), many more faint
+  stars. Costs: files 4.1 MB against 2.0, the glow's picture four times the dots on the card. **Not joined**: the Windows
+  check `globe` failed on one mark, the eye at the day's setting beside the sunlit Earth, which goes by the hour the
+  check runs at and fails the same with the sky before (D1043): the main session's to settle. **For the user**: far out,
+  the globe's nearby stars are from the HYG database (share alike): the one thing of the Globe's that would hinder
+  selling (the list: D1043). **For step 7**: the maker takes a galaxy and a place; it is not fast (14 minutes).
 
 ## What the user asked for
 
