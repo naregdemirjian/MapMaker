@@ -22,7 +22,6 @@ import { signStep } from '../star-look/atlas-index.ts';
 import { screenGlow, mapFacts, hatchAngles, hatchPeriod, blipRadius, bracketOf, tagBox } from '../star-look/display-marks.ts';
 import { gregorian } from '../core-time/index.ts';
 import { inSlab, starColour, drawSymbol, type Placed, type StarMarks } from './stars.ts';
-import { flatBand } from './star-atlas.ts';
 import type { InkRegion } from './star-antique.ts';
 import type { GroundArgs, KeyRow } from './star-templates.ts';
 import { scaleBarReach, type Furniture, type FurnitureEnv, type FurnitureStyle, type Piece } from './star-routes.ts';
@@ -108,7 +107,12 @@ export function hatchFill(mask: CanvasRenderingContext2D, path: Path2D, pl: Powe
 
 /** The short lit band along the inside of a border (the band of the flat tints, which the look keeps short and soft). */
 export function hatchInside(mask: CanvasRenderingContext2D, path: Path2D, pl: PowerLook, u: number): void {
-  flatBand(mask, path, pl, u);
+  if (!(pl.band > 0)) return;
+  // (As the band of the flat tints, in three strokes for its six: on a display the band is short, and it is the
+  // costliest part of a frame.)
+  const w = pl.bandWidth * u, soft = Math.max(0, Math.min(1, pl.bandSoft)), N = soft > 0.02 ? 3 : 1;
+  mask.strokeStyle = `rgba(0,0,0,${(pl.band / N).toFixed(4)})`;
+  for (let i = 0; i < N; i++) { mask.lineWidth = 2 * w * (N === 1 ? 1 : 1 - soft + (2 * soft * i) / (N - 1)); mask.stroke(path); }
 }
 
 /**
@@ -511,7 +515,7 @@ function displayBox(e: FurnitureEnv, x: number, y: number, w: number, h: number)
 
 /** The facts of the map that the header writes: only what the furniture holds; the date only where the map has dates and no date stamp already shows it. */
 export function headerFacts(f: Furniture, look: Look): string[] {
-  const dated = !!f.dated && Number.isFinite(f.t.day) && !look.on('legend.date');
+  const dated = !!f.dated && Number.isFinite(f.t.day) && look.on('display.date') && !look.on('legend.date');
   return mapFacts({ radiusLy: f.radiusLy, powers: f.powers.length, stars: f.starCount, date: dated ? gregorian.format(f.t, look.on('legend.dateYear') ? 'year' : 'day') : '' });
 }
 

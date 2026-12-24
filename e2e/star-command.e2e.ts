@@ -18,7 +18,7 @@ const NEW_KEYS = [
   'names.data', 'names.dataClass', 'names.dataMag', 'names.dataHeight', 'names.dataSize', 'names.dataOpacity',
   'hatch.angle', 'hatch.line', 'hatch.otherGap', 'territory.nameTag', 'territory.tagPanel',
   'lanes.upper', 'places.upper', 'regions.nameUpper',
-  'display.corner', 'display.border', 'display.header', 'display.facts', 'display.scale', 'display.ticks',
+  'display.corner', 'display.border', 'display.header', 'display.facts', 'display.date', 'display.scale', 'display.ticks',
 ];
 const TABLE = THEME_BY_ID.get('command-table')!.values;
 try {

@@ -22,7 +22,7 @@ const NEW_KEYS = [
   'names.data', 'names.dataClass', 'names.dataMag', 'names.dataHeight', 'names.dataSize', 'names.dataOpacity',
   'hatch.angle', 'hatch.line', 'hatch.otherGap', 'territory.nameTag', 'territory.tagPanel',
   'lanes.upper', 'places.upper', 'regions.nameUpper',
-  'display.corner', 'display.border', 'display.header', 'display.facts', 'display.scale', 'display.ticks',
+  'display.corner', 'display.border', 'display.header', 'display.facts', 'display.date', 'display.scale', 'display.ticks',
 ];
 const OWN = ['screen', 'blips', 'hatch', 'display'];
 const lookOf = (theme: string, values: Record<string, LookValue> = {}) => resolveLook(withValues(withTheme(EMPTY_LOOK, theme), { level: 'map' }, values));
@@ -199,6 +199,7 @@ test('the header writes the map\'s own facts and nothing else', () => {
   // The date is written only where the map has dates, and not twice where the date stamp already shows it.
   assert.equal(headerFacts(f({ radiusLy: 50, dated: true }), look).length, 2);
   assert.equal(headerFacts(f({ radiusLy: 50, dated: true }), lookOf('command-table', { 'legend.date': true })).length, 1);
+  assert.equal(headerFacts(f({ radiusLy: 50, dated: true }), lookOf('command-table', { 'display.date': false })).length, 1);
   assert.equal(headerFacts(f({ radiusLy: 50, dated: false }), look).length, 1);
 });
 
