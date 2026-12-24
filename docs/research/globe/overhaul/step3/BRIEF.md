@@ -13,8 +13,8 @@ halo). **A trial: nothing of it is in the app** (D1019).
 
 **Verdict**: it is right. The film curve, the last step that turns light into a picture, is the largest cause, not the only one.
 The proposal is plainly better by day, on the planets, on a lava world and in "Your map"; at night the same. **To be better before
-it goes in** (the control room, D12003): the day's edge, a dry world's sand, the clouds from low orbit; all three below. Whether
-the user wants it, the control room has asked them.
+it goes in** (the control room, D12003): the day's edge, a dry world's sand, the clouds from low orbit; all three below. **The user
+wants it** (24 December, shown the Earth today beside this trial's: "Stronger colours").
 
 The same minute in NASA's picture and in the app (22 October 2015; red, green, blue of 255):
 

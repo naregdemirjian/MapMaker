@@ -172,6 +172,7 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   three plain faults beside the curve; the first (the ground counts its own light as the sky's) read in the code here: so it
   is. To be better before it goes in: the day's edge (the photographs have orange under the blue, the trial hardly any, and
   the Sun a larger white blob than today), a dry world's lemon sand. Shown to the user, whose choice it is; nothing built before.
+  **The user's answer** (24 December, 07:47 UTC, to today's Earth beside the trial's): **"Stronger colours"**. It goes in first, before step 3.
 - **For Map Studio, on Thursday, seen on the way** (old faults, nothing built): a quick barren moon and a quick gas giant have
   blue rivers on their flat maps (`climateOf` knows both as `barren`); a quick frozen world is white by its palette but, by its
   climate, bare land within 30 degrees of its equator ("Photo", the satellite colours).
