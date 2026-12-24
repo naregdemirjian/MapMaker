@@ -298,8 +298,8 @@ function eruption(L: RealLayers, o: RealOne): void {
     if (closeTo > 0) { const a = h() * TAU; L.spot(SPOT.slopes, o.x, o.y, turned(sh, Math.cos(a), Math.sin(a), 1.25 * slopes, 1.25 * slopes), o.seed, 0.94 * gA * closeTo, WHITE); }
   }
   // The glow at the vent, over the ground and under the cloud; it shows through the column's thin parts too (`heat`).
-  // (At sea none stays: the water closes over it.)
-  const sea = !!o.land && !o.land(o.x, o.y), glow = part('glow'), vent = Math.max(e.vent * kk, 1.5 * small), lit = glow * l.glow * o.stays * (t < 20 ? smooth((t - 0.1) / 1) * (sea ? 1 - smooth((t - 6) / 8) : 1) : sea ? 0 : 1);
+  // (At sea it stays, fainter, for as long as it erupts: a vent that throws a plume stands above the water. D13008.)
+  const sea = !!o.land && !o.land(o.x, o.y), glow = part('glow'), vent = Math.max(e.vent * kk, 1.5 * small), lit = glow * l.glow * o.stays * (t < 20 ? smooth((t - 0.1) / 1) * (sea ? 1 - 0.45 * smooth((t - 6) / 8) : 1) : sea ? 0.55 : 1);
   // (Once its burst and its plume are over it draws back into the crater: no lamp on the mountain.)
   const calm = smooth((t - 12) / 8) * (1 - smooth(l.plume / 0.4));
   if (lit > 0) {
@@ -436,32 +436,34 @@ function landRound(o: RealOne, sh: readonly number[], r: number): boolean {
 // ---- A nuclear accident: a blast and its steam; the core burning on for ten days under a thin plume; the ruined site,
 // and from some weeks after the forest downwind dead and rust-brown for years.
 
+// (D13008: far out each part keeps a least size on the screen, as a strike's do, about twice what it had: true to size it
+// was a speck from a country's size outwards.)
 function accident(L: RealLayers, o: RealOne): void {
   const u = o.unit, small = o.style?.trueSize ? 0 : o.share * o.thin * u, z = accidentKm(o.size), kk = o.k * (o.style?.larger ?? 1);
   const part = (p: RealPart) => partOf(o.style, p), t = playTime(o.sec, o.pace, o.style?.playSeconds), m = accidentMoment(t), l = accidentLeft(o.age), h = drawn(o.seed);
   const burst = z.burst * kk, near = smooth((burst / u - 6) / 10), sh = between(o, near);
   const w = o.wind ?? TAU * h(), de = Math.sin(w), ds = -Math.cos(w), blown = o.wind !== null;
   const forest = part('forest');
-  if (forest > 0 && l.forest > 0) { const half = Math.max(0.62 * z.forest * kk, 6.5 * small) * partSize(forest), mid = 0.86 * half; L.spot(SPOT.forest, o.x + sh[0] * mid * de + sh[2] * mid * ds, o.y + sh[1] * mid * de + sh[3] * mid * ds, turned(sh, de, ds, half, 0.5 * half), o.seed, 0.96 * l.forest * o.stays * Math.min(1, forest), rgb(colourOf(o, 'groundColour'))); }
+  if (forest > 0 && l.forest > 0) { const half = Math.max(0.62 * z.forest * kk, 11 * small) * partSize(forest), mid = 0.86 * half; L.spot(SPOT.forest, o.x + sh[0] * mid * de + sh[2] * mid * ds, o.y + sh[1] * mid * de + sh[3] * mid * ds, turned(sh, de, ds, half, 0.5 * half), o.seed, 0.96 * l.forest * o.stays * Math.min(1, forest), rgb(colourOf(o, 'groundColour'))); }
   const ground = part('ground'), site = 1.7 * z.site * kk * partSize(ground);
   if (ground > 0) {
-    const a = h() * TAU, r = Math.max(site, 4.4 * small), v = 0.95 * m.ground * l.site * o.stays * Math.min(1, ground), whole = smooth((r / u - 5.5) / 5);
+    const a = h() * TAU, r = Math.max(site, 6.5 * small), v = 0.95 * m.ground * l.site * o.stays * Math.min(1, ground), whole = smooth((r / u - 8.5) / 6);
     if (whole < 1) L.spot(SPOT.dot, o.x, o.y, turned(sh, Math.cos(a), Math.sin(a), r, r), o.seed, v * (1 - whole), INK);
     if (whole > 0) L.spot(SPOT.site, o.x, o.y, turned(sh, Math.cos(a), Math.sin(a), r, r), o.seed, v * whole, INK);
   }
   const glow = part('glow'), on = glow * m.glow * l.glow * o.stays;
   // (Its core on fire: from far a lamp that marks the place; from near embers in the ruin, their light on the ground about them.)
   if (on > 0) {
-    const r = Math.max(0.55 * z.site * kk, 3.4 * small), close = smooth((r / u - 8) / 7), halo = smooth((r / u - 3.6) / 8);
+    const r = Math.max(0.55 * z.site * kk, 5 * small), close = smooth((r / u - 8) / 7), halo = smooth((r / u - 3.6) / 8);
     L.light(o.x, o.y, even(sh, lerp(2.6, 1.3, halo) * r), [1, 0.36, 0.1], lerp(0.5, 0.22, halo) * on, LIGHT.soft, true);
     if (close < 1) L.light(o.x, o.y, even(sh, r * (1 - 0.4 * close)), [1, 0.48, 0.16], on * (1 - close) ** 2, LIGHT.core, true);
     if (close > 0) L.spot(SPOT.fire, o.x, o.y, even(sh, 0.62 * r), o.seed, Math.min(1, on) * close * close, [1, 0.46, 0.12], Math.min(1, on) * close, 1);
   }
   const flash = part('flash');
-  if (m.flash > 0 && flash > 0) L.light(o.x, o.y, even(sh, Math.max(1.9 * burst, 15 * small) * partSize(flash)), [1, 0.93, 0.78], 1.15 * m.flash * flash * o.stays, LIGHT.soft);
+  if (m.flash > 0 && flash > 0) L.light(o.x, o.y, even(sh, Math.max(1.9 * burst, 24 * small) * partSize(flash)), [1, 0.93, 0.78], 1.15 * m.flash * flash * o.stays, LIGHT.soft);
   const cloud = part('cloud');
   if (cloud <= 0) return;
-  const R = Math.max(burst, 5.5 * small) * partSize(cloud), colour = colourOf(o, 'cloudColour');
+  const R = Math.max(burst, 10 * small) * partSize(cloud), colour = colourOf(o, 'cloudColour');
   // Steam and smoke rising for as long as the core burns: a thin plume.
   const stands = l.glow * m.glow * o.stays * Math.min(1, cloud);
   if (stands > 0 && m.trail > 0) {
@@ -492,6 +494,6 @@ function fromFar(L: RealLayers, o: RealOne): void {
     const runs = o.runs ?? 1, fires = partOf(o.style, 'fires');
     if (partOf(o.style, 'ground') > 0) dot(6 * small, INK, 0.8 * l);
     if (fires > 0 && runs > 0) { const c = rgb(colourOf(o, 'fireColour')); L.light(o.x, o.y, even(o.round, 15 * small), c, 0.5 * runs * on * o.stays * fires, LIGHT.soft, true); L.light(o.x, o.y, even(o.round, 6.5 * small), c, runs * on * o.stays * fires, LIGHT.core, true); }
-  } else if (o.kind === 'flood') { if (partOf(o.style, 'water') > 0) dot(6 * small, mix(rgb(colourOf(o, 'groundColour')), [0.16, 0.32, 0.46], 0.4), 0.95 * (o.runs ?? 1)); }
+  } else if (o.kind === 'flood') { if (partOf(o.style, 'water') > 0) dot(6 * small, mix(rgb(colourOf(o, 'groundColour')), [0.5, 0.425, 0.315], 0.4), 0.95 * (o.runs ?? 1)); }
   else if (partOf(o.style, 'dry') > 0) dot(7 * small, rgb(colourOf(o, 'groundColour')), 0.9 * l);
 }

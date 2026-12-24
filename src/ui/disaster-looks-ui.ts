@@ -2,10 +2,15 @@
 // chosen together (Ctrl+click), what a change in the panel goes to (this one, all on the map, the chosen), and the
 // screen's clock on the working map: a strike's seconds are set going when it is placed, given the Realistic look, when
 // the date passes its moment going forward, or when "Play" is pressed. Kept here, not in the store: it is this area's.
+import { setMissileLooks } from '../domain/missile-look-commands.ts';
+import { missilesOn } from '../domain/missile-looks.ts';
+import { setConditionLooks } from '../domain/condition-look-commands.ts';
+import { conditionAt, conditionOf, conditionsOn } from '../domain/condition-looks.ts';
 import { store } from './store.ts';
 import { compare, type Instant } from '../core-time/index.ts';
 import { membersAtSea, playLooks, playSetLooks, looksPlaying, previewLooks } from '../render-engine/disaster-draw.ts';
-import { setStrikes } from '../domain/disaster-sets.ts';
+import { setStrikes, strikeAt } from '../domain/disaster-sets.ts';
+import * as cmd from '../domain/commands.ts';
 import { disasterThings, disasterAt, strikesOn, type DisasterThing } from '../domain/disaster-things.ts';
 import { daysBetween } from '../domain/fields.ts';
 import type { DisasterId, LookChange } from '../domain/disasters.ts';
@@ -79,6 +84,38 @@ export function ctrlClickStrike(at: [number, number] | null, nearRad: number): b
   return true;
 }
 /**
+ * (D13009) Alt+click on one of many brushed at once: it is taken out of them and is a thing of its own from then on
+ * (chosen at once: given its own look, moved or deleted by itself); the rest stay one thing. False where the disaster
+ * pressed is not such a set, or none of its strikes that have struck lies near.
+ */
+export function takeOneOut(id: string, at: [number, number] | null, nearKm: number): boolean {
+  const w = store.world, th = w ? disasterThings(w).get(id) : null;
+  if (!w || !th?.set || !th.t || !at) return false;
+  const s = setStrikes(th.set), age = daysBetween(th.t, store.time);
+  // (The nearest of those that have struck, within reach of a press: a sign is pressed from farther than a small mark.)
+  const hit = strikeAt(s, at[0], at[1], () => Math.max(3 * nearKm, 40), (j) => s.delay[j] <= age);
+  if (!hit) return false;
+  const one = store.execute((wd) => cmd.takeFromSet(wd, id, hit.j));
+  if (!one) return true;
+  clearChosen();
+  store.set({ selection: { kind: 'disaster', id: one }, multi: null });
+  store.toast(`Taken out of ${th.kind === 'nuclear' ? 'the attack' : 'the stroke'}: it is one of its own now. Undo puts it back.`);
+  return true;
+}
+/**
+ * (D13009) A press on the map at a place: the condition placed by itself that is seen there is chosen (with Ctrl: added
+ * to those chosen together, or taken out; only where a condition is chosen already). False where none is.
+ */
+export function pressCondition(at: [number, number] | null, nearRad: number, e: { ctrlKey?: boolean; metaKey?: boolean }): boolean {
+  const w = store.world, en = store.engine, sp = w?.get('map_space', store.spaceId), ctrl = !!(e.ctrlKey || e.metaKey);
+  if (!w || !en || !at || !sp || sp.kind !== 'sphere') return false;
+  if (ctrl && !(store.selection?.kind === 'feature' && conditionOf(w, store.selection.id))) return false;
+  const R = (sp.radius_m ?? 6371008.8) / 1000, id = conditionAt(w, en, store.spaceId, store.time, at[0], at[1], nearRad * R, R, compare);
+  if (!id) return false;
+  store.pick('feature', id, ctrl ? { ctrlKey: true } : {}, []);
+  return true;
+}
+/**
  * (D13002) The mark of a brushed set that is chosen: a thin ring round each of its strikes that has struck by the date
  * viewed and lies in the picture; where they stand close, one line round them all (D13006), so that the mark never
  * covers what was brushed. (D13007: none round one that is not drawn, as it would lie in the sea.)
@@ -124,9 +161,10 @@ export function playStrikes(ids: Iterable<string>): void {
   for (const id of ids) {
     const th = all?.get(id);
     if (!th?.set || !th.t) { singles.push(id); continue; }
-    // (D13002) A set plays over as it fell, its hours in a few seconds: each strike at its own moment, those yet to strike by the date viewed left out.
+    // (D13002) A set plays over as it fell, its hours in a few seconds: each strike at its own moment. (D13008: those yet to
+    // strike by the date viewed play too, and are gone again after: pressed on a set's first day it showed next to nothing.)
     const s = setStrikes(th.set), age = daysBetween(th.t, store.time), over = s.span > 0 ? Math.min(7, 2.5 + s.n / 150) : 0;
-    playSetLooks(id, s.n, (j) => (s.delay[j] <= age ? (s.span > 0 ? (s.delay[j] / s.span) * over : 0) : NaN), undefined, playLength(th.look?.style));
+    playSetLooks(id, s.n, (j) => (age >= 0 ? (s.span > 0 ? (s.delay[j] / s.span) * over : 0) : NaN), undefined, playLength(th.look?.style));
   }
   // (D13003: a look made longer plays longer.)
   playLooks(singles, undefined, (id) => playLength(all?.get(id)?.look?.style));
@@ -185,3 +223,7 @@ function watch(): void {
   if (ids.length || sets) playStrikes(ids);
 }
 if (typeof window !== 'undefined') { store.subscribeLive(watch); store.subscribe(watch); }
+
+// (For the scripts that photograph step 6 and the tests in the test browser: the commands of the missiles', the placed
+// conditions' and one's own looks.)
+if (typeof window !== 'undefined') (window as unknown as { __disasterUi: unknown }).__disasterUi = { setMissileLooks, missilesOn, setConditionLooks, conditionsOn, conditionOf, takeOneOut, pressCondition, conditionAt };

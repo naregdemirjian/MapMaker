@@ -3,6 +3,83 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D13000. The rules: `docs/STREAMS.md`.
 
+## D13009: Missiles' looks, a placed condition's panel and looks, looks of one's own, a strike taken out of an attack (24 December 2026)
+
+**Why.** The plan's step 6, first half: the same row of pictures everywhere. A missile had one drawing and no settings;
+a condition from the Conditions tool could not be pressed, had no panel and no name; a look made by hand could not be
+kept; one strike of a brushed attack could not be told from the rest.
+- **Missiles** (`missile-looks.ts`, `missile-draw.ts`, `MissileLooks.tsx`): Symbol, the usual for a new one (its plain
+  path so far, fainter towards its launch, an arrowhead, a ring where it lands) and Realistic (from above: a flash and
+  puff at launch, a soft line of smoke that hangs where it was laid, a short flame, a white-hot head that flickers on
+  the screen's clock). The row of pictures with "This one / All / Chosen"; head, trail, path, ring, launch; one undo.
+  Each its own by lot of its id. Many in flight together are drawn lighter and shorter, so hundreds read as many. One
+  kept from before is drawn as before, with an "As before" picture and the one button. A salvo (the command) can name
+  its missiles' look and its strikes' look: each strike is then a strike as any other and takes over where its missile
+  ends, without a burst of the missile's own.
+- **A placed condition** (`condition-looks.ts`, `Conditions.tsx`): pressed on the map it has a panel (name, strength,
+  size, over land or sea, delete) and its looks: Outline or Colours, the outline's colour, "Name on the map", for this
+  one, all of its type, or those chosen (Ctrl+click). **The usual for a new one is the outline with its name** (the
+  plan's table, and by eye: eighty in their colours close up to one bright mat; outlines with names stay apart and say
+  what each is). The tool's "Shown as" says so and still offers the colours.
+- **"My looks"** (`own-looks.ts`, `OwnLooksRow.tsx`), under the ready-made looks of every disaster, missile and
+  condition: "Save this look…" keeps it under a name; a press gives it to this one, all or those chosen; a cross
+  deletes it; one undo each. Kept in the Looks area's store as it is: a strike's are their `STRIKE_LOOK`, the rest
+  kinds of ours beside it. None of their files changed; what their Library needs to list ours: our page, "Neighbours".
+- **A strike taken out** (`takeFromSet`, `Scatter.out`): Alt+click on one of a brushed attack: a strike of its own at
+  its place, size and moment, in the set's look and by its own lot; the rest stay one thing, each as it was. One undo.
+
+**Checked** (on snapshots of the commits). Type check, build, all 2,480 tests (5 new: `disaster-step6b`); the
+interface's style test caught two corners and two unnamed colours of ours, mended. Kept ones the same to the pixel
+against the joined state before: 13 + 20 + 19 + 24 pictures and 4 of kept missiles. The long test's 13 disaster,
+condition and route steps by name ("Conditions: a radiation layer" passes its colours and still needs another step's
+shot when run alone). `step-6/panels.mjs`: 21 presses as a user makes them, all right. By eye at 1,916 × 1,118, terrain
+and map view (`step-6/b-*.jpg`). A frame with 400 missiles in software drawing, from far: Realistic 110 to 150 ms,
+Symbol 65 to 160, as before 80 to 130 (one run of the Realistic gave 240 to 340: this machine wavers).
+**Not kept.** A Symbol path of one strength (forty were a red mat); smoke as ten pieces (a ruler with joints) and as
+see-through strokes of a gradient (190 ms for 400).
+**Guesses, faults left.** How light "many" is drawn is a rule by eye. A condition just placed has no strength at that
+moment: only its name shows until the date moves on. Missiles' and conditions' own looks are recipes (given, not worn).
+In the app a salvo with strikes is made by the command alone (the examples'); by hand a missile is a line set to
+"A missile". The Looks page's Library does not list our kinds' looks until their line is in.
+
+## D13008: A drought dries the land by the land, flood water is muddy, an accident is seen from far (24 December 2026)
+
+**Why.** Sent back after step 5's pictures (D13007). A drought seen from above was a flat sand-yellow tint with a soft
+round edge growing from its middle: the balloon the user named, back again. 300 floods far out read as 300 new lakes, and
+close in their edge showed the blocks of the coarse heights. An accident true to size was a speck from country size
+outwards. And the small faults of step 5's report.
+- **A drought seen from above is the map's own ground losing its green, place by place** (the `dry` dress in
+  `disaster-dress.ts`; `dries`, `dryShare` in `fields.ts`). It has one share of dryness for its whole reach, rising as it
+  comes and falling as it leaves; each place turns when that share passes the place's own mark, read from the map
+  beneath and the heights: low plains and south slopes first, river valleys, lake shores and high ground last, with a
+  ragged lot of each drought's own. So it comes in patches that join and leaves the same thoughtful way; there is no
+  wash and no round edge, and not all the land inside is taken. Straw and olive in a mosaic, pale land paler, a thin
+  dust veil at its height alone. Kept to the land. Its stages ("an area") follow the share.
+- **Flood water is muddy brown-grey with a pale sheen and brown shallows at its margin**; no pull to lake blue far out
+  (usual colour `#62625c`): far out a flood is a grey-brown patch with a brown rim. Close in its shore is bent in the
+  large by its own lot and frayed twice as far by the finer ground (dressed floods only: `RASTER_WAYS`, `flooded()`).
+- **An accident has a floor on what is seen from far**, as the strike has ("Seen from far out"): dead forest, site,
+  glow, flash and cloud about 1.7 times the least sizes of before, no brighter. "True size" switches it off as ever.
+- **Small faults**: a set spread over days, played before most have begun, plays all of them (those yet to come are
+  shown while the play lasts and are gone again after); a volcano at sea glows through its column while it erupts; a
+  flood's dot far out is brown.
+- **For whom**: every disaster with the Realistic look, those placed on 23 and 24 December too (how a look is drawn is
+  not kept). Symbol, conditions as colours and everything kept from before: as they were.
+
+**Checked** (on a snapshot of the commit). Type check, build, all 2,450 tests (4 new). Kept ones the same to the pixel
+before and after: 13 + 20 + 19 pictures (`step-1/kept.mjs`, `step-3/same.mjs`, `same-kinds.mjs`) and 24 of a project
+saved by the build before (`step-5/kept-project.mjs`). By eye at 1,916 × 1,118, before beside after, terrain and map
+view (`overhaul/step-6/a-*.jpg`): a drought alone at 3,000 and 500 km through its life, sixty at 9,000 and 3,000 km;
+floods near and far, 300 together; an accident from 3,000 km; a volcano at sea. A frame in software drawing (a graphics
+card is far quicker: a guess): sixty droughts far out 170 to 190 ms (90 to 110 before; a new day's sums 310 to 330,
+before 150 to 200), at 3,000 km 320 (180); 300 floods 690 (590); 300 accidents 80 playing, 40 at rest.
+**Not kept.** A flood's sheen in small blotches (a brown cloud over the water); its shore mended in the spreading itself
+(it would move Symbol floods and kept ones); three rounds of the drought's marks by eye before these.
+**Guesses, faults left.** Which land dries first is a rough rule by eye, no water balance. A flood's straight sides
+still show in places close in: the spreading runs on heights 10 km apart. The dry dress costs about twice the old one
+in software drawing. From very near an eruption's shaded side still shows a few flat plates: the cause is in how the
+cloud is lit, not plain; left as it is.
+
 ## D13007: The Realistic look of every other kind, seen from above (23 December 2026)
 
 **Why.** Step 5 of the plan (D13000, design 8): only a strike had a look seen from above; an earthquake, eruption,

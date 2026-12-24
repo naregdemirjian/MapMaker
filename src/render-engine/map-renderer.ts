@@ -60,6 +60,8 @@ import type { PhotoRegion } from '../terrain/photo.ts';
 import { FieldPictures, edgePhases, waysKey, type DressGroup, type FieldInstance, type FieldRaster, type FieldMask } from './fields-gl.ts';
 import { dressSums } from './disaster-dress.ts';
 import { spreadRaster, levelRaster, floodLevel, standsAt, SLOPED_CELLS, type SpreadRaster, type SpreadKind, type SpreadGround } from '../domain/spread.ts';
+import { missileStyleOf } from '../domain/missile-looks.ts';
+import { drawMissileLook, missileStyles, missilesFlying } from './missile-draw.ts';
 import { comeTo, inTongues, spreadWays } from '../domain/spread-ways.ts';
 import { waterRound } from './spread-land.ts';
 import { flatFieldGround, type FlatFieldGround } from '../domain/flat-disasters.ts';
@@ -332,6 +334,8 @@ export interface RenderOptions {
   borderStill?: boolean;
   /** Draw a star map with this theme instead of its own (a shot with a theme of its own, a picture in the theme gallery). */
   lookTheme?: Theme | null;
+  /** (D6015) A shot writes its date large at this frame: a star map's frame that writes the date among the map's facts leaves it out. */
+  dateShown?: boolean;
   /** A look being tried on a star map (a slider being dragged, not yet saved), drawn instead of the stored one. */
   lookPreview?: MapLook | null;
   /** Settings of the look changed for one shot, laid over the map's own. */
@@ -3534,7 +3538,7 @@ export class MapRenderer {
       if (opts.passes.has('fields')) this.drawStrikeRings(ctx, view, sheet, world, spaceId, t, m0);
       else this.lastFields = [];
       // Disasters with a ready-made look (D13001): drawn by their own file, over the conditions.
-      if (opts.passes.has('fields')) drawDisasterLooks(ctx, { world, spaceId, t, view, sheet, secondsSince: opts.transitions?.secondsSince, mediaSeconds: opts.mediaSeconds, land: (whole) => this.fieldLand(ctx, view, sheet, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey }, whole), layers: opts.layerIds, alone: opts.passes.size === 1 && opts.layerIds.length === 1, onSphere: !!opts.textsApart });
+      if (opts.passes.has('fields')) drawDisasterLooks(ctx, { world, engine, spaceId, t, view, sheet, secondsSince: opts.transitions?.secondsSince, mediaSeconds: opts.mediaSeconds, land: (whole) => this.fieldLand(ctx, view, sheet, opts.terrain ?? null, { basemap: opts.basemap ?? null, terrainLand, seaLevel, frameKey }, whole), layers: opts.layerIds, alone: opts.passes.size === 1 && opts.layerIds.length === 1, onSphere: !!opts.textsApart });
     };
     if (!flatHere) fieldsNow();
     // One label per country: a country on several layers (its land, and its military control, say) is
@@ -3756,7 +3760,7 @@ export class MapRenderer {
     if (groups.size || this.fieldPictures.dressing) {
       const order = [...groups.values()].filter((g) => g.sources.length + g.rasters.length > 0).sort((a, b) => DRESSES.indexOf(a.dress) - DRESSES.indexOf(b.dress));
       for (const g of order) g.key = keyOf(g.sources, g.rasters);
-      this.fieldPictures.dressed(ctx, order, frame, radiusKm, order.some((g) => g.grounded) && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null, view.unit);
+      this.fieldPictures.dressed(ctx, order, frame, radiusKm, order.some((g) => g.grounded) && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null, view.unit, false, terrain && order.some((g) => g.dress === 'dry') ? terrain : null);
     }
     for (const { layerId, style, active, dressed, drawn } of layers) {
       const inst: FieldInstance[] = [], spreads: FieldRaster[] = [];
@@ -4090,6 +4094,8 @@ export class MapRenderer {
         const row = world.get('feature', fa.feature);
         if (!row) continue;
         const st = featureStyle(kind, layer.style, row.style);
+        // (D13009) A missile's own look: its settings are ours, beside the line's.
+        if (st.look === 'missile') missileStyles.set(st, { ...missileStyleOf(layer.style, row.style), many: missilesFlying(engine, world, layerId, t) });
         const color = featureColor(kind, layer.style, row.style, entities.get(row.entity_id)?.color);
         const width = Math.max(0.5, (st.width ?? 2) * u);
         const dash = st.dash === 'dashed' ? [4 * width, 2.5 * width] : st.dash === 'dotted' ? [0.01, 2 * width] : [];
@@ -4143,7 +4149,9 @@ export class MapRenderer {
     const screen = sh.lines.map(toScreen);
     if (!screen.length && !sh.path) { ctx.restore(); return out; }
     if (kind === 'line' && st.look === 'missile') {
-      if (!namesOnly) for (const l of screen) this.drawMissile(ctx, l, cut!, color, width);
+      // (D13009: one with a look named is drawn in it; one kept from before as before.)
+      const ms = missileStyles.get(st) ?? {};
+      if (!namesOnly) for (const l of screen) { if (ms.missile) drawMissileLook(ctx, l, cut!, color, width, u, ms, row?.id ?? '', this.mediaSeconds); else this.drawMissile(ctx, l, cut!, color, width); }
       ctx.restore();
       out.push({ path: null, lines: screen, x: 0, y: 0, r: 0, width });
       return out;
@@ -4248,6 +4256,7 @@ export class MapRenderer {
       const row = world.get('feature', fa.feature);
       if (!row) continue;
       const st = featureStyle(kind, layer.style, row.style), color = featureColor(kind, layer.style, row.style, entities.get(row.entity_id)?.color);
+      if (st.look === 'missile') missileStyles.set(st, missileStyleOf(layer.style, row.style));
       const stored = st.effects ? effectListOf(st.effects) : [], effects = stored.length ? this.fxNow(stored) : [];
       const l = { elevation: 0, opacity: 1, effects: stored };
       if (effects.length) any = true;

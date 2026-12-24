@@ -16,6 +16,11 @@ export interface Scatter {
   strength: [number, number];
   /** Over how many days after the start they happen (0: all at once). */
   spreadDays: number;
+  /**
+   * (D13009) Those taken out of it, each by its number in the layout (ascending): one of a brushed set made a thing of
+   * its own. The layout is as ever; these are passed over, so every other keeps its place, size, moment and lot.
+   */
+  out?: number[];
 }
 
 /** The most disasters one stroke scatters. */
@@ -33,7 +38,19 @@ export function scatterOf(raw: unknown): Scatter | null {
   if (!path.length) return null;
   const n = (v: unknown, d: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
   const pair = (v: unknown): [number, number] => (Array.isArray(v) && v.length === 2 ? [n(v[0], 1, 1e-4, 1e4), n(v[1], 1, 1e-4, 1e4)] : [1, 1]);
-  return { path, widthKm: n(r.widthKm, 100, 0, 20000), count: Math.round(n(r.count, 1, 1, MOST_SCATTERED)), seed: Math.round(n(r.seed, 1, 0, 1e9)), reach: pair(r.reach), strength: pair(r.strength), spreadDays: n(r.spreadDays, 0, 0, 1e7) };
+  const count = Math.round(n(r.count, 1, 1, MOST_SCATTERED));
+  const out = Array.isArray(r.out) ? [...new Set((r.out as unknown[]).filter((v): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < count))].sort((a, b) => a - b).slice(0, MOST_OUT) : [];
+  return { path, widthKm: n(r.widthKm, 100, 0, 20000), count, seed: Math.round(n(r.seed, 1, 0, 1e9)), reach: pair(r.reach), strength: pair(r.strength), spreadDays: n(r.spreadDays, 0, 0, 1e7), ...(out.length ? { out } : {}) };
+}
+
+/** The most that can be taken out of one scatter, each as a thing of its own. */
+export const MOST_OUT = 2000;
+const outs = new WeakMap<Scatter, ReadonlySet<number> | null>();
+/** Those taken out of a scatter, by their numbers (null: none). */
+export function scatterOut(s: Scatter): ReadonlySet<number> | null {
+  let o = outs.get(s);
+  if (o === undefined) outs.set(s, (o = s.out?.length ? new Set(s.out) : null));
+  return o;
 }
 
 /** A small, fast generator of numbers from 0 to 1, the same from the same seed. */

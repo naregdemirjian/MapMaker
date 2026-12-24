@@ -10,7 +10,7 @@
 // The arithmetic here is the reference the field shader follows (render-engine/fields-gl.ts), and
 // what tests check.
 import type { Instant } from '../core-time/index.ts';
-import { scatterOf, scatterItems, sizeFactors, SIZE_STEPS, type Scatter } from './scatter.ts';
+import { scatterOut, scatterOf, scatterItems, sizeFactors, SIZE_STEPS, type Scatter } from './scatter.ts';
 
 /** The kinds of field, each with its own colours. */
 export type FieldType = 'radiation' | 'fire' | 'smoke' | 'flood' | 'damage' | 'drought' | 'heat' | 'custom'
@@ -107,6 +107,8 @@ export interface FieldSource {
    * colours: the area of a disaster with the Symbol look, or a condition shown as an outline.
    */
   outline?: string;
+  /** (D13009) Its name written on the map where it lies (a condition placed with the Conditions tool). */
+  label?: true;
   /**
    * (D13006) How it is dressed. `front`: with an `outline`, only what is strong now, as a soft band in that colour and no
    * line (a wildfire's burning front in the Symbol look). (D13007) The others, the Realistic look's: in place of its
@@ -200,6 +202,7 @@ export function fieldSourceOf(raw: unknown, type: FieldType = 'custom'): FieldSo
     ...(typeof r.bend === 'number' && r.bend > 0 ? { bend: Math.min(1, r.bend) } : {}),
     ...(r.hidden === true ? { hidden: true as const } : {}),
     ...(typeof r.outline === 'string' && /^#[0-9a-f]{6}$/i.test(r.outline) ? { outline: r.outline.toLowerCase() } : {}),
+    ...(r.label === true ? { label: true as const } : {}),
     ...(r.dress === 'front' || DRESSES.includes(r.dress as FieldDress) ? { dress: r.dress as FieldSource['dress'] } : {}),
     ...(typeof r.tint === 'string' && /^#[0-9a-f]{6}$/i.test(r.tint) ? { tint: r.tint.toLowerCase() } : {}),
     ...(Array.isArray(r.much) && r.much.length > 0 && r.much.length <= 4 && r.much.every((v) => typeof v === 'number' && v >= 0 && v <= 4) ? { much: r.much.slice() as number[] } : {}),
@@ -360,7 +363,7 @@ export function placeAt(s: FieldSource, x: number, y: number): { f: number; a: n
   const r = s.radiusKm, { turn, stretch, warp, scale } = shapeOf(s), n = shapeSeed(s);
   const ct = Math.cos(turn), st = Math.sin(turn);
   const qx = ((x * ct + y * st) / r) / stretch, qy = ((-x * st + y * ct) / r) * stretch;
-  const p = s.patches ?? 0, one = p > 0 && p < 0.5;
+  const p = s.patches ?? 0, dry = dries(s), one = dry || (p > 0 && p < 0.5);
   let u2: number;
   if (one) {
     const d = Math.hypot(qx, qy) || 1e-9, k = (1.15 * scale * (0.25 + 0.75 * Math.sqrt(d))) / d;
@@ -370,6 +373,8 @@ export function placeAt(s: FieldSource, x: number, y: number): { f: number; a: n
     u2 = ux * ux + uy * uy;
   }
   if (u2 >= 1) return { f: 0, a: 1, g: 0 };
+  // (D13008: dried land seen from above: how hard the drought bears on a place, nearly as hard far out as at its middle; when a place dries is the land's to say.)
+  if (dry) return { f: (1 - u2 ** DRY_FLAT) * Math.max(0, 1 + 0.3 * s.noise * shapeNoise(qx * 2.7 * scale, qy * 2.7 * scale, seedHash(n, 6))), a: 0, g: 1 };
   const v = (1 - u2) ** 2 * Math.max(0, 1 + 0.3 * s.noise * shapeNoise(qx * 2.7 * scale, qy * 2.7 * scale, seedHash(n, 6)));
   const f = s.arms ? armsAt(n, qx * scale, qy * scale, Math.sqrt(u2)) : s.spots ? Math.min(1, 4 * v) * spotsAt(s.spots, qx * scale, qy * scale, seedHash(n, 8)) : v;
   const n1 = p > 0 ? c01(0.5 + 1.25 * shapeNoise(qx * PATCH_SCALE * scale + 17.3, qy * PATCH_SCALE * scale + 4.1, seedHash(n, 11))) : 0;
@@ -408,6 +413,8 @@ export function waysDrawn(s: FieldSource, age: number): { radius: number; value:
   if (s.ways !== 4 || s.form !== 2 || s.shape === 'ring' || s.shape === 'spread') return null;
   // (D13007: each place by itself: its age, the days it runs and those a place takes to come on; and how long one lasts.)
   if (s.lives) return { radius: s.radiusKm, value: s.intensity, ways: [age, s.grow, s.rise, s.dress === 'lava' || s.dress === 'crust' ? -2 : -1], life: [s.hold, s.decay] };
+  // (D13008: dried land: how hard it bears on all its places at this age, and -4.)
+  if (dries(s)) return { radius: s.radiusKm, value: s.intensity, ways: [dryShare(s, age), 0, 0, -4] };
   const w = waysAt(s, age), plume = s.shape === 'plume' && s.windKmPerDay > 0;
   return { radius: s.radiusKm, value: s.intensity * (plume && age < s.rise ? strengthAt(s, age) : 1), ways: [w.t, w.grow, w.gone, plume ? 0 : s.arms ? -3 : s.patches ?? 0] };
 }
@@ -417,6 +424,22 @@ export const comeShare = (w: { t: number; grow: number }, a: number, by = 1) => 
 const sooner = (a: number) => 1 + 0.8 * (1 - Math.min(1, a / 0.12));
 /** (D13007) How far the heart of a dressed drought has come on (0 to 1): the first of it that is to be seen. */
 export const heartShare = (s: Pick<FieldSource, 'rise' | 'grow' | 'hold' | 'decay'>, age: number): number => comeShare(waysAt(s, age), 0, sooner(0));
+/**
+ * (D13008) A drought dressed as dried land (the Realistic look) does not travel over its area: it bears on all of it at
+ * once, ever harder over the days it comes on, and each place dries when that passes what the place withstands, which
+ * the drawing reads from the land itself (`render-engine/disaster-dress.ts`: low plains and sunny slopes first, valleys,
+ * river banks and high ground last). It leaves the same way backwards. Its value at a place is how hard it bears there.
+ */
+export const dries = (s: Pick<FieldSource, 'ways' | 'form' | 'shape' | 'dress'>): boolean => s.ways === 4 && s.form === 2 && s.shape === 'circle' && s.dress === 'dry';
+/** (D13008) How hard such a drought bears at an age (0 to 1): rising over the days it comes on, quickly at first; falling as it leaves. */
+export function dryShare(s: Pick<FieldSource, 'rise' | 'grow' | 'hold' | 'decay'>, age: number): number {
+  if (!(age >= 0)) return 0;
+  return c01(age / Math.max(1e-6, s.grow + s.rise)) ** 0.7 * (1 - waysAt(s, age).gone);
+}
+/** (D13008) How hard it must bear before the first land pales (about: plains at its middle), and before most of it has. */
+export const DRY_FIRST = 0.1, DRY_MOST = 0.37;
+/** (D13008) How flat its bearing lies over its area: it falls off as the distance from its middle to twice this power. */
+export const DRY_FLAT = 1.1;
 /** Whether a place has come at all (0 to 1, soon 1): what an outline of where it lies goes by. */
 export const seenShare = (w: { t: number; grow: number }, a: number) => smooth01(8 * (w.t - w.grow * a));
 /** How much of a place is left as the whole leaves (1 to 0), its staying power `g`: gone place by place, and a little paler all over. */
@@ -555,6 +578,7 @@ export function sourceValue(s: FieldSource, d: number, bearing: number, age: num
       return s.intensity * (age < s.rise ? k : 1) * plumeAt(s, a, c, s.radiusKm, L) * stayShare(w.gone, plumeStay(s, a, c, s.radiusKm, L));
     }
     if (s.lives) { const p = livesAt(s, x, y); return s.intensity * p.f * placeLife(s, age - s.grow * p.a, p.g); }
+    if (dries(s)) return s.intensity * placeAt(s, x, y).f * dryShare(s, age);
     const [qx, qy] = s.shape === 'line' ? offLine(s, x, y) : [x, y], p = placeAt(s, qx, qy);
     return s.intensity * p.f * comeShare(w, p.a, dressOf(s) && s.patches ? sooner(p.a) : 1) * stayShare(w.gone, p.g, heals(s.dress) ? HEAL_BAND : LEAVE_BAND);
   }
@@ -739,11 +763,15 @@ function addSources(out: ActiveSource[], id: string, name: string, lon: number, 
     const sizes = p.sizes ?? (p.sizes = scatterSizes(p.source)), items = scatterItems(p.source.scatter);
     // (More than `most` of them, as drawing allows: every so many of them, each standing for as many; they were laid out
     // at random, so those taken are spread as evenly as the rest.)
-    const every = Math.max(1, Math.ceil(items.length / Math.max(1, most)));
+    const every = Math.max(1, Math.ceil(items.length / Math.max(1, most))), gone = scatterOut(p.source.scatter);
     for (let j = 0; j < items.length; j += every) {
+      // (D13009: one taken out of the set is a thing of its own.)
+      if (gone?.has(j)) continue;
       const it = items[j], since = age - it.delay;
-      if (since < 0) continue;
+      // (D13008: one yet to begin is asked for too where a life is shown on the screen; it says whether it is seen.)
+      if (since < 0 && !shown) continue;
       const own = shown ? shown(since) : since;
+      if (!(own >= 0)) continue;
       let src = sizes[it.size];
       // (D13007: `aliveAt`, a circle's liveliest place; the same as before for every other.)
       const strength = aliveAt(src, own);

@@ -263,7 +263,7 @@ uniform sampler2D u_night;
 uniform sampler2D u_clouds;
 // (D1060) 1: the clouds' picture is an invented planet's weather (weather-gl.ts: how thick, and of what kind); 0: the Earth's photograph.
 uniform float u_cloudMade;
-// (D1061) 1: close in, the clouds have fine shapes (an invented planet's weather always; the Earth's photograph when asked).
+// (D1061, D1062) Close in, the clouds have fine shapes (an invented planet's weather always; the Earth's photograph when asked): 1 whole, a half in a quick picture (their largest lumps alone), 0 none.
 uniform float u_cloudFine;
 #endif
 #ifdef RELIEF
@@ -383,6 +383,12 @@ float moonEclipse(vec3 x) {
   return 1.0;
 #endif
 }
+// (D1071) The sky's own light in the Moon's shadow, where ecl of the sunlight is left: the air there is still lit
+// by light scattered in from the air outside the shadow, about two thousandths of what it scatters about by day (the
+// sky overhead at totality is measured at a ten-thousandth to a thousandth of the day's; a sixth of the day's sky is
+// light scattered more than once). So the sky of a total eclipse is a deep twilight blue, not black, and brighter
+// toward the horizon, where the eye's line leaves the shadow.
+float eclipseSky(float ecl) { return ecl + (1.0 - ecl) * 0.002; }
 #ifdef MOON
 // Sunlight left at a moon-centred point y with the planet in the way (a lunar eclipse); red light bent through the
 // planet's air reaches into the shadow.
@@ -533,7 +539,8 @@ vec2 cloudKindAt(vec3 b) {
 float cloudAt(vec3 b) {
 #ifdef CLOUDS
   if (u_kind == 0 || u_kind == 5) {
-    if (u_hasClouds < 0.5) return 0.0;
+    // (D1067: or an even layer, a hot planet's deck, where there is no picture of clouds.)
+    if (u_hasClouds < 0.5) return u_cloudCover * u_cloudGain;
     float c = sphereTex(u_clouds, lonlatUV(b)).r;
     if (u_cloudMade > 0.5) return c * u_cloudGain;
     return clamp((c - 0.06) * 1.15, 0.0, 1.0) * u_cloudGain;
@@ -555,7 +562,7 @@ float cloudAt(vec3 b) {
 // the fine shapes show at a place whose screen dot is foot km wide (0: not at all, the picture alone).
 float cloudTexel() { return 6.2832 * u_Rg / float(textureSize(u_clouds, 0).x); }
 float cloudCell() { return 1.3 * cloudTexel(); }
-float cloudNear(float foot) { return u_cloudFine * (1.0 - smoothstep(0.12, 0.3, foot / cloudCell())); }
+float cloudNear(float foot) { return min(1.0, 2.0 * u_cloudFine) * (1.0 - smoothstep(0.12, 0.3, foot / cloudCell())); }
 // Points strewn through the planet's body, one to a cell of a lattice, each with a lot of its own: the least, over
 // the eight cells about a place, of a point's lot plus 2.6 times its distance squared (in cells). Under a level
 // there is cloud: a ball about each point, the larger the smaller its lot; how far under, how thick (a dome).
@@ -586,14 +593,18 @@ float cloudFine(vec3 b, float c, float kind, float foot) {
   vec3 q = b * (u_Rg / s);
   float l1 = (1.16 - cloudCells(q)) / 0.45, z = l1, n = 1.0;
   s /= 2.4; q = q.yzx * 2.4 + 7.31;
-  float w2 = 1.0 - smoothstep(0.12, 0.3, foot / s);
+  // (In a quick picture, u_cloudFine a half: the largest lumps alone.)
+  float w2 = u_cloudFine > 0.75 ? 1.0 - smoothstep(0.12, 0.3, foot / s) : 0.0;
   if (w2 > 0.0) {
     z += 0.62 * w2 * (1.16 - cloudCells(q)) / 0.45; n += 0.38 * w2 * w2;
     float w3 = 1.0 - smoothstep(0.12, 0.3, 2.4 * foot / s);
     if (w3 > 0.0) { z += 0.4 * w3 * (1.16 - cloudCells(q.yzx * 2.4 + 7.31)) / 0.45; n += 0.16 * w3 * w3; }
   }
   z /= sqrt(n);
-  float fS = c * (1.0 + (u_cloudMade > 0.5 ? 0.2 : 0.3) * z);
+  // (The Earth's photograph, which is a blur close in: thick cloud keeps a lumpy top without deep cracks between its
+  // lumps; thin cloud breaks into single lumps with clear sky between.)
+  float thin = 1.0 - smoothstep(0.08, 0.4, c);
+  float fS = u_cloudMade > 0.5 ? c * (1.0 + 0.2 * z) : c * (1.0 + mix(0.28, 0.9, thin) * max(z, mix(-0.5, -3.0, thin)));
   float fD = c * (1.0 + 0.12 * z) * (1.0 - 0.6 * smoothstep(0.6, 1.3, -l1));
   float top = clamp(0.4 + 0.9 * c, 0.0, 1.0), over = z - cloudLevel(clamp(c / top, 0.01, 0.97));
   float fH = top * smoothstep(-0.5, 0.5, over) * (0.85 + 0.3 * clamp(over, 0.0, 1.0));
@@ -750,7 +761,8 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   // (D1001) A star large in the sky lights from the part of it that is up (the Sun: muT is muS, as before).
   float muT = sunMu(r + 0.01, muS);
   vec3 sunT = u_atmo > 0.5 ? transmittance(r, muT) : vec3(1.0);
-  float vis = aboveHorizon(r + 0.01, muS) * moonEclipse(x);
+  float ecl = moonEclipse(x);
+  float vis = aboveHorizon(r + 0.01, muS) * ecl;
 #ifdef RINGS
   // Ring shadow on the planet.
   if (u_ring.w > 0.5) {
@@ -770,7 +782,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     // (D1061) Close in, the shadows of the clouds as they are drawn there. (The picture is read outside the
     // branch and the fine shapes, which read no picture, inside it: so the card keeps it a branch, and a place seen
     // from afar pays nothing for them.)
-    bool fine = (u_kind == 0 || u_kind == 5) && u_hasClouds > 0.5 && cloudNear(foot) > 0.0;
+    bool fine = (u_kind == 0 || u_kind == 5) && u_hasClouds > 0.5 && u_cloudFine > 0.75 && cloudNear(foot) > 0.0;
     vec2 ck = vec2(0.0);
     if (fine) ck = cloudKindAt(bs);
     if (fine && ck.x > 0.0) cs = cloudFine(bs, ck.x, ck.y, foot);
@@ -783,7 +795,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   // scattered many times, read at the ground, holds the ground's own light too, and the ground lit itself with it:
   // some 18 times too strongly in red, 4 in blue.)
   float day = smoothstep(-0.25, 0.35, muS);
-  vec3 skyE = u_atmo > 0.5 ? skyOnGround(muS) * moonEclipse(x) : vec3(0.0);
+  vec3 skyE = u_atmo > 0.5 ? skyOnGround(muS) * eclipseSky(ecl) : vec3(0.0);
   vec3 sky = albedo / PI * u_sunE * skyE;
   vec3 fill = albedo / PI * u_sunE * u_fill * (0.35 + 0.65 * max(dot(nrm, -rd), 0.0));
   vec3 col = diffuse + sky + fill;
@@ -848,15 +860,31 @@ float ringDensity(float r) {
 vec3 shadeCloud(vec3 xc, vec3 rd, vec3 l, float c, float tilt) {
   vec3 n = normalize(xc);
   float r = length(xc), mu = dot(n, l);
-  vec3 sunT = u_atmo > 0.5 ? transmittance(r, sunMu(r, mu)) : vec3(1.0);
-  float vis = aboveHorizon(r, mu) * moonEclipse(xc);
+  // (D1072) At the day's edge a cloud is lit where its top stands: a thick cloud's high (to 1.8 times the clouds'
+  // height), a thin one's low (from 0.4 times). The high top is in light that has come the long way through thinner
+  // air (paler, pink where the low one's is deep orange) and keeps it after the low cloud's star has set: lit tops
+  // over a deck in the sky's blue, as from orbit. Only where the star stands low (under some 14 degrees): by day a
+  // cloud's light is as it was, to the last bit.
+  float edge = 1.0 - smoothstep(0.08, 0.25, mu);
+  float rt = r + edge * u_cloudH * (1.4 * c - 0.6);
+  // (D1072) ...and a cloud layer is rough. Seen with the light (the star behind the eye) it shows the sides its
+  // bumps turn to the star: lit squarely, where its level top is only grazed (the pink clouds of the day's edge
+  // from orbit); seen against the light, their shaded sides. The side seen leans toward the eye by the bumps'
+  // slope (a half, squared: 0.3) times the tangent of how flatly the eye looks, to 45 degrees at most.
+  vec3 eh = -rd - dot(-rd, n) * n;
+  float lean = min(1.0, 0.3 * length(eh) / max(dot(-rd, n), 0.05));
+  tilt += edge * ((mu + lean * dot(eh, l) / max(length(eh), 1e-4)) / sqrt(1.0 + lean * lean) - mu);
+  vec3 sunT = u_atmo > 0.5 ? transmittance(rt, sunMu(rt, mu)) : vec3(1.0);
+  float ecl = moonEclipse(xc);
+  float vis = aboveHorizon(rt, mu) * ecl;
   float wrap = clamp((mu + tilt + 0.12) / 1.12, 0.0, 1.0);
   float fwd = pow(max(dot(rd, l), 0.0), 8.0) * 0.6;
   vec3 E = u_sunE * sunT * vis;
   // (An invented planet's weather: its thin cloud greyer, its thickest as white as the Earth's.)
   float body = u_cloudMade > 0.5 ? 0.66 + 0.34 * c : 0.75 + 0.25 * c;
   vec3 col = E * 0.9 / PI * (wrap * body + fwd);
-  col += (u_atmo > 0.5 ? u_sunE * multiScat(r, mu) * PI * 0.5 * vis : vec3(0.0));
+  // (D1071) The sky's light on the cloud: also once its star has set for it (the twilight's blue on clouds past the day's edge), and in the Moon's shadow.
+  col += (u_atmo > 0.5 ? u_sunE * multiScat(r, mu) * PI * 0.5 * eclipseSky(ecl) : vec3(0.0));
   col += vec3(0.85) / PI * u_sunE * u_fill * 0.6;
   return col;
 }
@@ -1068,7 +1096,8 @@ void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
     float muS = dot(x, l) / r;
     vec3 sunT = transmittance(r, sunMu(r, muS)) * aboveHorizon(r, muS);
     vec3 ms = multiScat(r, muS);
-    vec3 inSc = ((sR * pR + sM * pM) * sunT + (sR + sM) * ms) * moonEclipse(x);
+    float ecl = moonEclipse(x);
+    vec3 inSc = (sR * pR + sM * pM) * sunT * ecl + (sR + sM) * ms * eclipseSky(ecl);
     vec3 st = exp(-ext * dt);
     S += T * (inSc - inSc * st) / max(ext, vec3(1e-9));
     if (glow) { float q = (r - u_Rg - 95.0) / 4.5; E += T * u_airglow * exp(-q * q) * dt; }
@@ -1149,7 +1178,7 @@ vec3 lightOf(Hit h, vec3 rd) {
 #ifdef CLOUDS
   // Clouds over the ground (and over space, at the limb). (D1060: none where a world with pictures has no clouds'
   // picture: an invented planet without weather, a look without clouds.)
-  if (u_atmo > 0.5 && u_cloudGain > 0.0 && (u_hasClouds > 0.5 || !(u_kind == 0 || u_kind == 5))) {
+  if (u_atmo > 0.5 && u_cloudGain > 0.0 && (u_hasClouds > 0.5 || u_cloudCover > 0.0 || !(u_kind == 0 || u_kind == 5))) {
     vec3 cpC2; vec2 tc = sphere(u_pC, rd, u_Rg + u_cloudH, cpC2);
     if (tc.x > 0.0 && tc.x < h.tO) {
       vec3 xc = cpC2 - sqrt(max(0.0, (u_Rg + u_cloudH) * (u_Rg + u_cloudH) - dot(cpC2, cpC2))) * rd;

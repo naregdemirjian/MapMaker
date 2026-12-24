@@ -19,7 +19,7 @@ import type { Look, PowerLook, StarLook } from '../star-look/look.ts';
 import { fontCss } from '../star-look/fields.ts';
 import { rgba, mix, toned } from '../star-look/colour.ts';
 import { signStep } from '../star-look/atlas-index.ts';
-import { screenGlow, mapFacts, hatchAngles, hatchPeriod, blipRadius, bracketOf, tagBox } from '../star-look/display-marks.ts';
+import { screenGlow, mapFacts, hatchAngles, hatchPeriod, blipRadius, bracketOf, tagBox, displayInk } from '../star-look/display-marks.ts';
 import { gregorian } from '../core-time/index.ts';
 import { inSlab, starColour, drawSymbol, type Placed, type StarMarks } from './stars.ts';
 import type { InkRegion } from './star-antique.ts';
@@ -28,6 +28,8 @@ import { scaleBarReach, type Furniture, type FurnitureEnv, type FurnitureStyle, 
 import type { CurvedName } from './star-borders.ts';
 
 const glowOf = (look: Look): number => screenGlow((k) => look.get(k));
+/** One of the display's own colours, turned with the whole display (`screen.hue`). */
+const inkOf = (look: Look, key: string): string => displayInk((k) => look.get(k), look.str(key));
 const crisp = (v: number, w: number): number => (Math.round(w) % 2 ? Math.floor(v) + 0.5 : Math.round(v));
 
 // ---------------------------------------------------------------- the ground: a lit screen
@@ -43,7 +45,7 @@ const crisp = (v: number, w: number): number => (Math.round(w) % 2 ? Math.floor(
 export function drawScreen(a: GroundArgs): void {
   a.classic();
   if (!a.parts.base) return;
-  const { ctx, view, look } = a, u = view.unit, own = view.own, colour = look.str('screen.colour');
+  const { ctx, view, look } = a, u = view.unit, own = view.own, colour = inkOf(look, 'screen.colour');
   ctx.save();
   ctx.setTransform(a.frame);
   const lit = look.num('screen.lit');
@@ -205,7 +207,7 @@ function brackets(ctx: CanvasRenderingContext2D, x: number, y: number, reach: nu
 export function drawBlips(ctx: CanvasRenderingContext2D, view: View, placed: Placed[], scene: StarScene, cfg: SlabCfg, look: Look, marks: StarMarks | null, part: 'glow' | 'body'): void {
   const u = view.unit, zoom = view.camera.zoom, glow = glowOf(look);
   if (part === 'glow' && !(glow > 0)) return;
-  const mark = look.str('stars.markColour'), line = Math.max(0.6, look.num('signs.line') * u), faint = look.num('stars.faint'), lift = look.num('blips.lift');
+  const mark = inkOf(look, 'stars.markColour'), line = Math.max(0.6, look.num('signs.line') * u), faint = look.num('stars.faint'), lift = look.num('blips.lift');
   const heldSign = look.str('blips.held') || 'diamond', freeSign = look.str('blips.free') || 'square';
   const outside = (s: Star): boolean => cfg.slab === 'faint' && !inSlab(cfg, s.height);
   const dimmed = (s: Star): boolean => s.visibility === 1 || !!(marks?.known && !marks.known.has(s.id)) || outside(s);
@@ -213,7 +215,7 @@ export function drawBlips(ctx: CanvasRenderingContext2D, view: View, placed: Pla
   ctx.setLineDash([]);
   for (const { s, x, y, sl, tone, k } of placed) {
     const by = marks?.rings.get(s.id), held = !!by;
-    const colour = sl.colour || (by ? mix(by.color, '#ffffff', lift) : starColour(look, sl, s));
+    const colour = sl.colour || (by ? mix(by.color, '#ffffff', lift) : displayInk((k) => look.get(k), starColour(look, sl, s)));
     const r = blipSize(look, sl, s, zoom) * u * tone.scale * Math.sqrt(k);
     if (s.visibility === 2) {
       if (part === 'glow') continue;
@@ -276,7 +278,7 @@ export function drawBlips(ctx: CanvasRenderingContext2D, view: View, placed: Pla
 
 /** The rows of the key that list the blips, for the standings the map shows; `held`: whether any power holds ground. */
 export function blipRows(look: Look, ranks: { capital: boolean; major: boolean; other: boolean }, u: number, held = true): KeyRow[] {
-  const colour = look.str('stars.colour'), mark = look.str('stars.markColour'), line = Math.max(0.6, look.num('signs.line') * u);
+  const colour = inkOf(look, 'stars.colour'), mark = inkOf(look, 'stars.markColour'), line = Math.max(0.6, look.num('signs.line') * u);
   const heldSign = look.str('blips.held') || 'diamond', freeSign = look.str('blips.free') || 'square';
   const row = (label: string, rank: number, solid: boolean): KeyRow => ({
     label, sample: (ctx, x, y, w, h) => {
@@ -470,7 +472,7 @@ export function drawDisplayFrame(ctx: CanvasRenderingContext2D, view: View, look
   const u = view.unit, W = view.width, H = view.height;
   const m = Math.max(0, look.num('frame.margin')) * u, corner = Math.min(look.num('display.corner') * u, (Math.min(W, H) - 2 * m) / 3), border = look.num('display.border');
   if (W < 2 * m + 16 || H < 2 * m + 16 || (!(corner > 0) && !(border > 0))) return;
-  const ink = look.str('frame.colour'), w = Math.max(0.6, look.num('frame.line') * u), glow = glowOf(look);
+  const ink = inkOf(look, 'frame.colour'), w = Math.max(0.6, look.num('frame.line') * u), glow = glowOf(look);
   const a = crisp(m, w), c = crisp(W - m, w), d = crisp(H - m, w);
   ctx.save();
   ctx.setLineDash([]);
@@ -494,7 +496,7 @@ export function drawDisplayFrame(ctx: CanvasRenderingContext2D, view: View, look
 
 /** A panel of the display: the look's dark panel, a fine line round it, its four corners picked out. */
 function displayBox(e: FurnitureEnv, x: number, y: number, w: number, h: number): boolean {
-  const { ctx, look, u } = e, ink = look.str('frame.colour');
+  const { ctx, look, u } = e, ink = inkOf(look, 'frame.colour');
   const a = Math.round(x) + 0.5, b = Math.round(y) + 0.5, c = Math.round(x + w) + 0.5, d = Math.round(y + h) + 0.5;
   const alpha = look.num('legend.panelOpacity'), line = look.num('legend.panelLine'), lit = look.num('display.ticks');
   ctx.save();
@@ -513,9 +515,9 @@ function displayBox(e: FurnitureEnv, x: number, y: number, w: number, h: number)
   return true;
 }
 
-/** The facts of the map that the header writes: only what the furniture holds; the date only where the map has dates and no date stamp already shows it. */
+/** The facts of the map that the header writes: only what the furniture holds; the date only where the map has dates and nothing already shows it (the date stamp, or a shot's own date: `Furniture.dateShown`). */
 export function headerFacts(f: Furniture, look: Look): string[] {
-  const dated = !!f.dated && Number.isFinite(f.t.day) && look.on('display.date') && !look.on('legend.date');
+  const dated = !!f.dated && !f.dateShown && Number.isFinite(f.t.day) && look.on('display.date') && !look.on('legend.date');
   return mapFacts({ radiusLy: f.radiusLy, powers: f.powers.length, stars: f.starCount, date: dated ? gregorian.format(f.t, look.on('legend.dateYear') ? 'year' : 'day') : '' });
 }
 
@@ -543,7 +545,7 @@ function displayTitle(e: FurnitureEnv): Piece | null | undefined {
   return {
     w, h, draw: (x, y) => {
       e.box(x, y, w, h);
-      const ink = look.str('frame.colour'), colour = look.str('legend.titleColour'), left = x + bar + padX;
+      const ink = inkOf(look, 'frame.colour'), colour = inkOf(look, 'legend.titleColour'), left = x + bar + padX;
       ctx.fillStyle = ink; ctx.fillRect(Math.round(x), Math.round(y), bar, Math.round(h));
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
       let at = y + padY;

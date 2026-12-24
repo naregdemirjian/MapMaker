@@ -509,3 +509,82 @@ allows the tag's new attribute, and run again it passes); `e2e/star-map.e2e.ts` 
 `looks/bar-narrow.jpg`.
 **Not checked.** With "History Health" showing in the bar; a project with a very long name; a map list of many maps
 with long names (the list is cut at 96 points from the second step on).
+
+## D6015: The template "Command table" (24 December)
+
+**Why.** A tactical display for giving orders: the third template that is another drawing. **What.** (L8, two rounds;
+notes `looks/L8-notes.md`, pictures `looks/L8-*.jpg`.) Template `command-table`, after the Antique chart; `command`
+and `holo-table` untouched; 40 new settings.
+- **Display** (`space.kind: screen`): the sketch's blue-black ground, barely lit towards the middle, fine level lines:
+  the sheet's, still as the map slides. **Glow** (`screen.glow`, 0 = crisp): wide faint strokes under bright ones, no
+  blur filter. **One setting recolours the display** (`screen.hue`, degrees): its light and lines, rings, frame,
+  panels, header, date, names and unclaimed blips turn; powers, routes and warnings never.
+- **Rings with bearings are the grid's** (`grid.kind: bearings`): every tenth light-year stronger and labelled; a rim
+  with ticks every 5°, figures every 30°, 000 where the map's compass points; in 3D all in the map's plane.
+- **Hatched zones** (`territory.kind: hatch`): each power's own Pattern settings as fine hatching, a short lit band, a
+  bright thin line; ground held of another, or disputed, hatched across in the other's colour. Spacing in points of
+  the sheet; moving borders are the classic routines'.
+- **Blips** (`stars.kind: blips`): held a solid diamond in the holder's colour, unclaimed a hollow square; capitals
+  and major stars in corner brackets; a star's own colour, size and symbol still count.
+- **Tags**: names in spaced capitals of the fixed-width face, a held star's name tinted by its holder
+  (`names.holderTint`, any look; 0.7 here); under capitals and major stars (`names.data`) the star's own class,
+  brightness and height. A power's name is a boxed tag (`territory.nameTag`).
+- Routes (`routes.kind: display`) with each leg's length (**in every look a leg that rounds to 0.0 now gets none**);
+  range rings dashed; regions (`regions.style: display`), **an unknown kind drawn as a nebula**.
+- **Frame** (`frame.kind: display`): corner marks; a header with title and the map's own facts (radius, powers holding
+  ground, stars shown, the date unless a shot writes it large: `dateShown`); lit-cornered panels; a ticked scale.
+**Measured** (the builder's). Empty ground, sketch | built: outside the rings 3, 11, 14 | 3, 10, 14; inside 3, 11, 14
+| 4, 13, 16. The 13 other looks flat and 6 in 3D at 1,916 by 1,118 before and after (38 pictures): largest difference
+0 (run before the last three shared lines and before L5 came in). Layers against the full picture: flat largest 4 of
+255 (mean 0.05), 3D 30 (0.07). One flat frame, software drawing: Atlas 41 ms, Command Display 22, Command table 56.
+`npm test` 2,473 of 2,473; `e2e/star-command` 9 of 9, `star-map` 20, `star-atlas` 8, `star-antique` 8.
+**Looked at by the parent** (the builder's pictures beside `sketch-command.jpg`): the template promised, in every
+part, flat, in 3D, in a shot and a poster. Round 2 asked for and got: the ground as the sketch (it was three times as
+bright, and green), names tinted by holder, one date in a shot, no "0.0 ly", one colour setting. Accepted.
+**Shared files touched** (one line each, by the parent's leave): `star-map-renderer.ts` (`starCount`, `dated`,
+`dateShown` in the furniture; `holders` to `drawStarNames`), `map-renderer.ts` (`dateShown` on `RenderOptions`),
+`export-driver.ts` (`shotFrame` sets it from the date overlay's frames).
+**Tried and not kept.** The screen's light as a layer of its own; the blips' glow in the glow layer; a green, well-lit
+ground. **Falls short.** The hue setting does not turn the ground nor regions. Closer in a power's tag can lie partly
+outside the picture. The hatching does not grow with the zoom. An export's glow layer stays empty. A flat frame costs
+a third more than the Atlas's. On screen the view's zoom buttons lie over the key's end while the pointer is over the
+map (for L3b).
+
+## D6016: Deep space in every picture that leaves the screen; new star maps start in it (24 December)
+
+**Why.** Shots, exports, posters and small pictures of a Deep space map showed plain space with dots (D6010, D6013).
+**What.** (L5; notes `looks/L5-notes.md`, pictures `looks/L5-*.jpg`.) Every picture that leaves the screen is drawn in
+Deep space: a shot's frame and film, each layer of an export, a still of any size, the small pictures of maps, shots,
+Plan's notes and the projects' list. They share one Deep space of their own, apart from the screen's. Up to 4.2
+million points in one go, by the screen's own programs at their finest whatever "Quality" says (but "Off"): the
+screen's fine picture, point for point. Larger in tiles of at most 2,048 by 1,024: one coarse pass over the whole
+picture gives what must be one for the whole poster (the lens, the stars' light on the dust and their shadows, the
+broad relief, a nebula's soft glow); each tile makes its own fine dust on one common net of points and its own fine
+stars, so a poster twice as wide is the same picture twice as fine. An export's layers share one Deep space; in a film
+every frame is fine and the grain stands. The card lost: one more try with a new card; never two looks in one picture
+or film (the export or still stops and says so). Last of all **new star maps start in Deep space** (`NEW_MAP_THEME`);
+kept maps are as they were. New file `render-engine/star-space-out.ts`.
+**Measured** (the builder's; test browser, software drawing, grain off; the plan's map and the real stars, flat and in
+3D). A shot's frame against the screen's fine picture: 0 in all four. Layers stacked against the full picture: mean
+0.009 to 0.060 of 255 (largest 4). A poster 4 times as wide made small against the screen, space alone: mean 0.37 to
+0.49. Across its seams 0.21 to 0.67, beside 0.31 to 1.06 between rows inside the tiles; 3 of 20 seams a little over
+the rows sampled near them. The 13 other looks (screen, shot, stack, poster: 52 pictures) before and after: largest 0.
+Type check, build; `npm test` 2,469 of 2,469; `e2e/star-space-out` 9 of 9, `star-map` 20 of 20, the seven other star
+browser tests pass. **Times, software drawing only (no real card was measured)**, the stand-in before and Deep space
+now: a frame of 1,920 by 1,080 flat 0.09 and 6.2 s, in 3D 0.6 and 10 to 17 s; a poster 8,000 by 4,500 3.3 and 5.9 s,
+now 94 and 71 s.
+**Looked at by the parent** (24 December, the builder's pictures): screen, shot, stacked layers and poster are one
+picture, flat and in 3D; where four tiles meet nothing shows, and the flat poster's dust is finer than the screen's; a
+new map opens in Deep space. Accepted, nothing goes back.
+**Falls short.** Speed on a real card is unknown (to be asked of the user: a film, a large still). In 3D a poster's
+dust is as fine as the screen's, not finer; in a flat poster the stars' light, their shadows and the broad relief are
+the coarse pass's. **Falls back** to plain space with dots, in every layer alike: Quality "Off"; no graphics card or
+no float buffers; a tile larger than the card's largest picture; a lost card that does not come back.
+**Faults found.** Mended: the stars' lights were kept from the picture before when only the shown stars changed. Older
+than L5 and in every look: a still drawn in strips differs a little from the picture drawn whole in the map's own
+lines. Looked at by the parent (the classic look, 1,916 by 1,604, strips of 500 rows): flat 2 points over 24 of 255;
+in 3D one in 3,000, thin traces along border lines, none at the strips' edges; enlarged four times not to be seen.
+Left. Two browser tests made sound (`star-space-3d` rests far off first; `star-space`'s stack mark 4).
+**Shared files touched.** `export-driver.ts` (in `shotFrame` the option `deepSpace: { moving: false, out: true }`;
+`renderer.stars.oneLook = true` in an export, a joined export and a still), `map-renderer.ts` (type and comment of
+`deepSpace`), `ui/main.tsx` (the test hook `starSpaceOut()`).

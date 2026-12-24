@@ -16,7 +16,7 @@ import type { WeatherSpec } from '../globe3d/weather.ts';
 import { climateOf } from '../terrain/biomes.ts';
 import { meshAt } from '../planet/mesh/icosphere.ts';
 import { sampleGrid } from '../planet/mesh/transfer.ts';
-import { bareGround, isInventedMap, forGlobe, specOf } from './globe-paint.ts';
+import { bareGround, dryGround, isInventedMap, forGlobe, specOf } from './globe-paint.ts';
 import { heatFrom, mayGlow } from './globe-heat.ts';
 import { generatedWeather, hasWeather, ownClouds, weatherFrom } from './globe-weather.ts';
 import { planetPipeline, simParams, QUICK_LEVEL } from './planet-engine.ts';
@@ -115,7 +115,8 @@ async function coverPixels(c: TerrainCover): Promise<Uint8ClampedArray<ArrayBuff
 }
 
 async function makePictures(space: MapSpaceRow, grid: ElevationGrid, cover: TerrainCover, seaM: number, key: string): Promise<InventedPictures> {
-  const pixels = await coverPixels(cover), c = { width: cover.width, height: cover.height, pixels, ice: cover.ice }, spec = specOf(space), bare = bareGround(simOf(space), spec.pressureBar);
+  // (D1068) A gas giant's bands are its own colours, not ground under the Earth's plants and soils.
+  const pixels = await coverPixels(cover), c = { width: cover.width, height: cover.height, pixels, ice: cover.ice }, spec = specOf(space), bare = spec.giant ? -1 : bareGround(simOf(space), spec.pressureBar);
   // (A few rows at a time, the app drawing between: a quarter of a million pixels, some 10 ms, each.)
   const rows = Math.max(1, Math.floor(262144 / cover.width));
   let made = forGlobe(grid, c, seaM, undefined, 0, rows, bare);
@@ -124,6 +125,10 @@ async function makePictures(space: MapSpaceRow, grid: ElevationGrid, cover: Terr
     made = forGlobe(grid, c, seaM, made, y, y + rows, bare);
   }
   const { water, km } = made;
+  // (D1066) Its bare dry ground, for its air's dust: read from the picture just made.
+  if (!spec.giant) spec.ground = dryGround(pixels, water, cover.width, cover.height);
+  // (D1068) And a gas giant's map has no heights that could cast shade: its cloud tops lie level.
+  else km.fill(0);
   return {
     key, spec,
     colour: new ImageData(pixels, cover.width, cover.height), water: new ImageData(water, cover.width, cover.height),

@@ -26,14 +26,22 @@ export const WEATHER_W = 256, WEATHER_H = 128;
 export const WEATHER_AIR_BAR = 0.001, WEATHER_CLOUDS = 0.004, WEATHER_MOST_K = 380;
 
 /**
- * (D1060) Whether invented planets' own clouds are made: not yet (the step is being built; its kit switches them on
- * with `localStorage['mapmaker.globe.ownClouds'] = '1'`, and '0' switches them off for a comparison).
+ * (D1060, D1062) Whether invented planets' own clouds are made, and the fine shapes close in drawn (the Earth's too):
+ * yes. (`localStorage['mapmaker.globe.ownClouds'] = '0'` switches them off for a comparison, as the kit does; '1' on.)
  */
-export const OWN_CLOUDS_DEFAULT = false;
+export const OWN_CLOUDS_DEFAULT = true;
 export function ownClouds(): boolean {
   let v: string | null = null;
   try { v = globalThis.localStorage?.getItem('mapmaker.globe.ownClouds') ?? null; } catch { /* (no store: as built) */ }
   return v === '1' ? true : v === '0' ? false : OWN_CLOUDS_DEFAULT;
+}
+
+/** (For the kit, whose test browser draws slowly: a cloud picture this wide, `localStorage['mapmaker.globe.cloudWidth']`; else as the card can.) */
+export function cloudWidthAsked(): number | null {
+  let v: string | null = null;
+  try { v = globalThis.localStorage?.getItem('mapmaker.globe.cloudWidth') ?? null; } catch { /* (no store: as the card can) */ }
+  const n = Number(v);
+  return n === 2048 || n === 4096 || n === 8192 ? n : null;
 }
 
 /** Whether a planet, as it is now, has weather the globe makes clouds from. */
@@ -71,7 +79,7 @@ export function weatherFrom(def: PlanetDefinition, level: number, temperature: D
     sea: by((c) => (heights[c] < 0 ? 1 : 0)), heightKm: by((c) => Math.max(0, heights[c]) / 1000), currents: by((c) => (currents ? currents[c] : 0)),
     radiusKm: now.body.radiusKm, omega: Math.abs(x.omega), retrograde: now.body.tiltDeg > 90, locked: x.tidallyLocked,
     hadleyDeg: x.hadleyEdgeDeg, cells: x.cellsPerHemisphere, gravity: x.gravityEarth, scaleHeightKm: x.air.scaleHeightKm,
-    clouds: setting, cloudAlbedo: now.atmosphere.cloudAlbedo, seed: now.seed,
+    clouds: setting, cloudAlbedo: now.atmosphere.cloudAlbedo, pressureBar: now.atmosphere.pressureBar, seed: now.seed,
   };
 }
 

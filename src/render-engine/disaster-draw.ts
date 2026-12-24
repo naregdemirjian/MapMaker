@@ -26,7 +26,9 @@ import { drawReal, realHalf } from './disaster-real.ts';
 import { drawRealPicture } from './disaster-pictures.ts';
 import { RealLayers, realGL } from './disaster-real-gl.ts';
 import { fullAfter, isSlow, lifeAge, realReachKm, slowNow, LIFE_SECONDS } from '../domain/disaster-real.ts';
-import { DEFAULT_SOURCES, aliveAt, daysBetween, fieldLayerStyleOf, fieldSourceOf, sourcesShown, type ActiveSource, type FieldSource, type FieldType } from '../domain/fields.ts';
+import { DEFAULT_SOURCES, aliveAt, daysBetween, fieldLayerStyleOf, fieldSourceOf, lifespan, onsetOf, sourcesShown, type ActiveSource, type FieldSource, type FieldType } from '../domain/fields.ts';
+import { conditionsOn, type ConditionThing } from '../domain/condition-looks.ts';
+import { scatterItems } from '../domain/scatter.ts';
 import { nuclearRings, dangerZones, strikeLookAfter, natureOf, type DisasterId, type DisasterLook, type LookChange } from '../domain/disasters.ts';
 import { arrivalSeconds, firesAt, lotNumber, partOf, partSize, playLength, signArrival, signSize, staysAt, strikeLot, strikeMoment, yieldText, colourOfKind, signOfKind, sizeAsYield, sizeText, signWords, KIND_LOOKS, PLAY_SECONDS, RINGS, RING_SECONDS, RING_WIDTH, SIGN_COLOUR, STRIKE_SECONDS, type Appearance, type LookStyle, type StrikeLot, type StrikeMoment, type StrikeSign } from '../domain/disaster-looks.ts';
 import { imageNow } from './assets.ts';
@@ -95,13 +97,15 @@ function slowSeconds(th: DisasterThing, at: number): number {
 }
 /**
  * How old a slow thing is shown on the working map: as old as it is, or as far as its life has played. One whose look
- * from above is being tried is shown at its full extent, where it is not there yet or is gone.
+ * from above is being tried is shown at its full extent, where it is not there yet or is gone. (D13008: one of a set
+ * yet to begin by the date viewed, `age` below 0, lives its life with the others while they play, and is gone again.)
  */
 function shownAge(th: DisasterThing, age: number, at: number, film: boolean): number {
   if (film || held !== null || !isSlow(th.kind)) return age;
   const main = slowOf(th);
   if (!main) return age;
   if (preview?.ids.has(th.id)) {
+    if (age < 0) return age;
     const full = fullAfter(main.source);
     return lookNow(th)?.appearance !== 'realistic' || (age >= full && aliveAt(main.source, age) > 0.3) ? age : full;
   }
@@ -507,6 +511,8 @@ export interface LooksFrame {
   land: (whole?: boolean) => { canvas: CanvasImageSource; key: string } | null;
   /** The layers shown (absent: all): a look is drawn while any layer its disaster lies on is; `alone`: one layer is exported by itself. */
   layers?: readonly string[]; alone?: boolean;
+  /** (D13009) The project's shapes over time: where a placed condition lies at the moment drawn (absent: no names of such are written). */
+  engine?: { featuresAt(layerId: string, t: Instant): Array<{ feature: string; parts: number[][]; since: Instant }>; featureHistory(featureId: string): Array<{ t: Instant; parts: number[][] | null }> };
   /** The picture is laid on a globe: what is drawn round on the screen elsewhere (a sign, a point of light) is round on the ground here, so that it is round on the globe. */
   onSphere?: boolean;
 }
@@ -619,6 +625,46 @@ export function withLayers(th: DisasterThing, f: Pick<LooksFrame, 'world' | 'lay
   }
   return any && (top === null || f.layers.includes(top));
 }
+const named = new WeakMap<World, { revision: number; of: Map<string, ConditionThing[]> }>();
+/** The conditions placed by themselves whose name is written on the map (worked out once for each state of the project). */
+function namedConditions(world: World, spaceId: string): ConditionThing[] {
+  let k = named.get(world);
+  if (!k || k.revision !== world.revision) named.set(world, (k = { revision: world.revision, of: new Map() }));
+  let list = k.of.get(spaceId);
+  if (!list) k.of.set(spaceId, (list = conditionsOn(world, spaceId).filter((c) => c.source.label && !c.source.hidden)));
+  return list;
+}
+/** (D13009) A placed condition's name, written where it lies while it is there. */
+function drawConditionNames(ctx: CanvasRenderingContext2D, f: LooksFrame): void {
+  const { world, spaceId, t, view, sheet, engine } = f, list = engine ? namedConditions(world, spaceId) : [];
+  if (!list.length || !engine) return;
+  const [pk, pe, pf] = sheet.placement(view), m = ctx.getTransform().multiply(new DOMMatrix([pk, 0, 0, pk, pe, pf]));
+  const maxLat = sheet.kind === 'mercator' ? 85.05 : 90, u = view.unit, W = ctx.canvas.width, H = ctx.canvas.height;
+  const at = new Map<string, Array<{ feature: string; parts: number[][]; since: Instant }>>();
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const c of list) {
+    if (f.layers && !f.layers.includes(c.layerId)) continue;
+    let here = at.get(c.layerId);
+    if (!here) at.set(c.layerId, (here = engine.featuresAt(c.layerId, t)));
+    const fa = here.find((x) => x.feature === c.id);
+    if (!fa?.parts.length) continue;
+    const age = daysBetween(onsetOf(engine.featureHistory(c.id), t, compare) ?? fa.since, t), items = c.source.scatter ? scatterItems(c.source.scatter) : null;
+    if (!(age >= 0) || age > lifespan(c.source) + (c.source.scatter?.spreadDays ?? 0)) continue;
+    // (Many brushed at once: named at their middle.)
+    let lon = fa.parts[0][0], lat = fa.parts[0][1];
+    if (items?.length) { lon = 0; lat = 0; for (const it of items) { lon += ((it.lon - items[0].lon + 540) % 360) - 180; lat += it.lat; } lon = items[0].lon + lon / items.length; lat /= items.length; }
+    for (const copy of sheet.copies([lon - 1, lat - 1, lon + 1, lat + 1])) {
+      const [px, py] = projectPoint(sheet.kind, lon + 360 * copy - sheet.lonRef, Math.max(-maxLat, Math.min(maxLat, lat)));
+      if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+      const sx = (px - sheet.ox) * sheet.S, sy = (py - sheet.oy) * sheet.S, x = m.a * sx + m.c * sy + m.e, y = m.b * sx + m.d * sy + m.f;
+      if (x < -200 || y < -40 || x > W + 200 || y > H + 40) continue;
+      words(ctx, c.name, x, y, 12 * u);
+      lastLooks.names++;
+    }
+  }
+  ctx.restore();
+}
+
 export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame): void {
   Object.assign(lastLooks, { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, strikes: 0, seen: 0, stamps: 0, ms: 0, card: 0, atSea: 0 });
   const began = nowMs();
@@ -640,6 +686,8 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     groups.push({ th, look, other: th.kind !== 'nuclear', s, lots: lotsOf(s), age0: daysBetween(t0, t), sec, wind: look.wind === 'none' ? null : th.windDeg * (Math.PI / 180), ground: look.burst === 'ground', tried, len: playLength(look.style), settled: look.style?.parts ? strikeMoment(Infinity, PACE_1, look.style) : SETTLED, ...(th.kind !== 'nuclear' && look.appearance === 'realistic' ? { real: true, slow: slowOf(th), onLand: signsOnLand(th, look) } : { real: false, slow: null }) });
     lastLooks.strikes += s.n;
   }
+  // (D13009) The names of conditions placed by themselves, where one is asked for.
+  drawConditionNames(ctx, f);
   if (!groups.length) return;
   const Rkm = (space.radius_m ?? 6371008.8) / 1000, u = view.unit, rad = Math.PI / 180;
   const [pk, pe, pf] = sheet.placement(view);
@@ -673,8 +721,9 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     const reachDeg = Math.min(60, Math.max(long + 400, realKm) / perDeg + 60 * u / (k0 * perDeg));
     const copies = sheet.copies([s.box[0] - reachDeg * 2, Math.max(-90, s.box[1] - reachDeg), s.box[2] + reachDeg * 2, Math.min(90, s.box[3] + reachDeg)]);
     for (const copy of copies) for (let j = 0; j < s.n; j++) {
-      const age = G.age0 - s.delay[j];
-      if (age < 0) continue;
+      let age = G.age0 - s.delay[j];
+      // (D13008: one of a set yet to come by the date viewed is drawn while a playing over on the working map shows it.)
+      if (age < 0) { if (!G.th.set || G.tried || held !== null || f.secondsSince || !(liveSecondsOf(G.th.id, j, at) < Infinity)) continue; age = 0; }
       const lon = s.lon[j] + 360 * copy, lat = s.lat[j];
       if (!toScreen(lon, lat)) continue;
       const x = PX, y = PY, c = Math.cbrt(s.kt[j]);

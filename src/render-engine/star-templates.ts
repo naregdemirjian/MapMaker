@@ -31,7 +31,8 @@ import type { Furniture, FurnitureEnv, FurnitureStyle } from './star-routes.ts';
 import { drawPaperTooth, drawAtlasIndexGrid, drawAtlasFrame, drawStarSigns, flatBand, flatSwatch, signRows, MAP_SIGNS, type SignSet } from './star-atlas.ts';
 import { drawParchment, chartUnder, drawChartFrame, chartMap, CHART_FURNITURE, ENGRAVED_SIGNS, engravedRows, washBand, washInk, washSecondLine, washSwatch } from './star-antique.ts';
 import { drawScreen, drawDisplayFrame, DISPLAY_FURNITURE, drawBlips, blipReach, blipRows, hatchFill, hatchInside, hatchStripes, hatchSwatch } from './star-command.ts';
-import { screenGlow } from '../star-look/display-marks.ts';
+import { screenGlow, displayInk } from '../star-look/display-marks.ts';
+import { drawStopStars, stopReach, DIAGRAM_FURNITURE } from './star-diagram.ts';
 
 // ---------------------------------------------------------------- grounds (`space.kind`)
 
@@ -122,6 +123,8 @@ const frames = (): Record<string, FrameDrawing> => (FRAMES ??= {
   },
   // (D6015) The display's frame: corner marks round the sheet, a header with the map's own facts, panels with lit corners.
   display: { draw: (ctx, view, f) => drawDisplayFrame(ctx, view, f.look), furniture: DISPLAY_FURNITURE },
+  // (D6018) The diagram's frame: nothing round the sheet; clean panels with round corners, the scale as a thin bar (star-diagram.ts).
+  diagram: { draw: () => {}, furniture: DIAGRAM_FURNITURE },
 });
 
 /** The frame a look has chosen; null where it has none. */
@@ -147,7 +150,7 @@ export function dateHand(look: Look): DateHand | null {
   const family = fontCss(look.get('legend.titleFont'));
   return {
     font: (size) => `700 ${size.toFixed(1)}px ${family}`,
-    colour: look.str('legend.titleColour'),
+    colour: displayInk((k) => look.get(k), look.str('legend.titleColour')),
     panel: (ctx, x, y, w, h, u) => {
       const c = ctx as CanvasRenderingContext2D, ink = look.str('legend.colour');
       c.save();
@@ -226,6 +229,8 @@ const starDrawings = (): Record<string, StarDrawing> => (STARS ??= {
     radius: blipReach,
     keyRows: blipRows,
   },
+  // (D6018) Stops: a star on a route is its stop's disc, every other star a small faint dot (star-diagram.ts).
+  stops: { draw: drawStopStars, radius: stopReach },
 });
 
 /** The stars' drawing a look has chosen; null for the classic one. */

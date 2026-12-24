@@ -120,19 +120,72 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   branch: each takes the branch in before a push, and **every pushed state is sound** (the checks pass, nothing new shows
   until a session is finished: 3a's clouds stay behind a switch that is off), since either session's join carries the
   other's commits.
-- 24 December 2026: **step 4, the app's own sky, built and in place; not joined yet** (D1040 to D1043; pictures:
+- 24 December 2026: **step 4, the app's own sky, built and joined** (D1040 to D1044; pictures:
   `docs/research/globe/overhaul/step4/`, sheets 1 to 8, before and now). The sky behind every globe is made by the app: a
   galaxy like ours seen from the Sun's place (`src/globe3d/sky-maker.ts`, files written by `scripts/build-globe-sky.ts` in
   14 minutes). The real solar system's worlds get the real bright stars at their true places (Wikidata, public domain);
   an invented world gets bright stars of its own (no Orion). **NASA's and ESA's sky is gone**: its two files, its entry in
-  the data list, its credits. **Not good enough, said plainly**: the band's middle is simpler than the photograph (smooth
-  south of the dark lane, gold where the photograph has pinks), the Magellanic Clouds are plainer, the near dust clouds
-  in the dim stretches are a little alike. Better: sharp through a long lens (the sky before blurred), many more faint
-  stars. Costs: files 4.1 MB against 2.0, the glow's picture four times the dots on the card. **Not joined**: the Windows
-  check `globe` failed on one mark, the eye at the day's setting beside the sunlit Earth, which goes by the hour the
-  check runs at and fails the same with the sky before (D1043): the main session's to settle. **For the user**: far out,
-  the globe's nearby stars are from the HYG database (share alike): the one thing of the Globe's that would hinder
-  selling (the list: D1043). **For step 7**: the maker takes a galaxy and a place; it is not fast (14 minutes).
+  the data list, its credits. Costs: files 4.1 MB against 2.0, the glow's picture four times the dots on the card.
+  **The main session's judgement: the sky is in and stays; its look goes to a second round.** Better than before: sharp
+  through a long lens, more faint stars, an invented world's own bright stars, nothing that needs a licence. Short of
+  the mark "better than the sky before": the band. South of the great lane the glow is airbrushed smooth; one lane
+  where the real band is a net of them; gold alone; away from the middle a thin even band with separate flecks, some
+  streaked alike; the Clouds a grey bar. **A fresh session, "Step 4b: the sky richer", takes that part alone**
+  (`sky-maker.ts`, `sky-noise.ts`, `scripts/build-globe-sky.ts` and the sky's data files are its from here on).
+  **The Windows check `globe`**: failed once on the mark of the eye at the day's setting, which went by the hour the
+  check ran at and failed the same with the sky before; the check's clock now stands at one moment (D1044), and it
+  **passed** (13:03 UTC, on the sky with step 3a's switched-off work and the joined copy taken in): ready after 6.7 s
+  (5.7 s at the failed run; 6.4 and 6.9 at the light's), no drawing lost, the eye at the day's setting (the meter 0.283).
+  Prepared by the card: the Earth's scene after 6.7 s (5.3 at the failed run; 1.7 and 1.9 at the light's), an invented
+  planet's after 3.9 s, a hot world's after 11.9 s: the Earth's is slower to be prepared, the larger sky's picture or
+  step 3a's longer programs, not told apart; the globe is ready no later. **For the user**: far out, the globe's nearby stars are from the HYG database (share alike):
+  the one thing of the Globe's that would hinder selling (the list: D1043). **For step 7**: the maker takes a galaxy and
+  a place; it is not fast (14 minutes).
+- 24 December 2026: **step 3a, own planets' clouds: built, switched on and joined** (D1060 to D1064; pictures:
+  `docs/research/globe/overhaul/step3/`, sheets `1-far.jpg` to `8-card-reset.jpg`). An own planet with air has its own
+  weather as clouds in "Photo": how much and where by its own climate and cloud setting; the shapes from its circulation
+  (storm belts with spiral fronts, towers along the rain's line, heaps over open sea, decks over cool seas), fine shapes
+  by lot; made on the card when its globe opens (a picture up to 8,192 dots wide, in strips between frames), kept there;
+  with shadows on the ground, and the Look panel's "Clouds", "Amount" and "Clouds' shadows" as the Earth has them. A look
+  kept before keeps its clear ground. Close in, fine shapes are drawn as the picture is made, **the real Earth's too**;
+  from afar the Earth and the real planets are **dot for dot as they were** (27 of 30 views; the Earth's two close views
+  differ as meant; the galaxy far out by the galaxy area's own change). **A planet with weather and nothing drawn on it
+  opens as photographed**; a quick Ice or Volcanic planet and a gas giant stay with "Your map" (`PHOTO_LATER`: their
+  photograph's land is the climate models' dark rock, a gas giant's air the Earth's blue), as do a planet whose clouds
+  are set to none and a map that is no planet. Pictures a program reads: the Earth's 14, an invented planet's 11, a hot
+  one's 13, a real planet's 8, everything at once 16. **Reached**: from afar the made-up weather passes beside the app's
+  Earth and NASA's at a glance (`1-far.jpg`); each kind of world differs as it should (`2-kinds.jpg`); the control
+  room's seven (`3-seven.jpg`). **Not reached**: close in (low orbit, 2,500 km, 410 km) it is picked out at once beside
+  NASA's pictures of the same places (`5-near.jpg`: flecks of one size, no body, curdled tropics, a storm's band like
+  fur): it would take clouds with height (D1061). The real Earth close in is better than its blur, modestly
+  (`4-earth-near.jpg`). **Speed** (software, ratios only): the Earth's quick pictures 1.02 to 1.09 times what they took,
+  a sharp one straight down 1.15; an own planet's picture with its clouds 0.86 to 1.17 times the Earth's with its own. **Mended on the way**
+  (D1063): after the graphics card let go of the globe, "Your map" came back without the map on it. **Faults found, not
+  this area's**: a quick Ice planet's and a Volcanic one's land is dark rock in the satellite colours (the climate
+  models', D169), so their photograph loses the planet's kind. **The Windows check `globe`** passed twice, the second time
+  with everything on (15:15 UTC): ready after 4.9 s (5.6 to 6.9 s in the five runs before), no drawing lost, the eye at
+  the day's setting; an invented planet's scene prepared after 2.9 s; the clouds add 0.2 to 0.3 s to a scene's program;
+  an invented planet's weather went through Direct3D for the first time (its picture, 2,048 dots wide, whole 6.5 s after
+  it was given, on a machine without a card; its clouds in the picture). The Earth's "5 to 7 s" of the sky's runs was the
+  page's timer waiting, not a program; the hot world's "10 s" is the check's own way of counting (D1064): nothing to
+  mend in either. One run of the three is left unused. **Next: 3b (clouds in time, light from below) and 3c (the
+  air, the day's edge)**: Notes, "Own planets' clouds".
+- 24 December 2026, 15:55 UTC: **the main session's judgement of step 3a: the clouds are in and stay; their look close
+  in goes to a second round.** Looked at: sheets 1 to 6. **Good**: from afar an own planet reads as a world with weather
+  (storms' commas, clear deserts, the shield under a locked world's star), and every kind differs as it should. **Short
+  of the mark, strictly**: (1) from afar, on a second look, one even speckle over the whole planet where NASA's has
+  smooth sheets beside broken fields; (2) close in, as the session says: flecks of one size, no body, curdled tropics, a
+  storm's band like fur; (3) **two faults it did not name** (`6-own-close.jpg`): from low orbit a field of cloud ends in
+  straight edges like a block, and straight down from 2,500 km the clouds' borders show steps; (4) the real Earth
+  straight down from 410 km is an even stipple that reads as printed (`4-earth-near.jpg`, first row): looking ahead
+  from low orbit it is better than before, straight down it is not clearly so. **The order from here** (one session at
+  a time on the drawing: all of it is `shaders.ts`; "Step 4b: the sky richer" works beside it on the sky's files):
+  **3c, the air and the day's edge** (`xhigh`; entries D1065 to D1079) first, since the user's own words name the
+  atmospheres and the planets that are not the Earth, and a gas giant still opens as "Your map" for want of air of its
+  own; then **the clouds' second round, with height** (the plan's idea 10; `max`, a fresh session; entries D1080 to
+  D1094; the four points above are its list); then **3b, clouds in time** (`high`; entries from D1095), which builds on
+  the clouds' last form. **Passed on to the control room**: a quick Ice and a quick Volcanic planet's photograph has
+  dark rock where the map has ice and red ground (the climate models' colours, not the globe's).
 
 ## What the user asked for
 
@@ -180,6 +233,14 @@ New files of the area are yours too: name them so that it shows.
 - **Disasters** (24 December 2026, asked and answered): for its last step (its looks and its strikes' play on the
   globe) it may change `src/ui/globe-map.ts`, `globe-state.ts` and `globe-boxes.ts`, beside Borders' lines (D1012,
   D1016 are the seam); everything else of the globe it leaves alone, and it sends a line when it is joined.
+  **Joined, 24 December 17:02 UTC** (62e853f7 on the joined copy, D13010): small lines in `globe-map.ts` (`playMoment`
+  also takes `looksMoment()`, `mapContentKey` adds `looksKey(looks)`, `drawFlatMap` draws inside `drawnWithLooks`) and
+  `globe-state.ts` (`followMap` also asks `looksUnderWay()`); `globe-boxes.ts` untouched; its own file is
+  `src/ui/disaster-globe.ts`. **Its wishes of the globe, for step 8 (use); nothing started**: (1) from afar disasters'
+  signs and names are part of the map's picture, so half size and dim: draw them over the globe as the map's names are;
+  (2) "Your map" is darker than the flat map's ground, so dried land is faint and smoke bright; (3) the photograph, the
+  atlas and the night look draw no conditions, so disasters show in "Your map" alone; (4) while 1,000 strikes play each
+  new picture of the map holds the page 2.6 to 3.3 s in software drawing (not measured on a real card).
 
 ## Read first
 
@@ -256,6 +317,22 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   the kind `hot`, inside `#ifdef HEAT`, in the scene's and the air's programs. The clouds' part `CLOUDS` is the Earth's
   today: give it to `invented` and `hot` in `SCENE_PARTS` (13 of 16 pictures for `hot`), bind the planet's cloud picture as
   `u_clouds`, and tell the meter of light from below as `glowShare` does of the ground's.
+- **Own planets' clouds (step 3a, D1060 to D1064)**. The numbers: `src/globe3d/weather.ts` (cover by month, the
+  circulation, storms by lot, the air traced back through their winds; `prepareWeather`, `weatherSteps`). The card's
+  part: `weather-gl.ts` (`WeatherMaker`, three goes; the picture has two numbers a place: how thick, and the kind: 0 a
+  sheet, a half heaps, 1 a deck). The app's side: `src/ui/globe-weather.ts` (`weatherFrom` on the Planet Studio's
+  products, `generatedWeather` for a quick planet; read, not changed). **The picture is made for the month nearest the
+  date shown** (`cloudsMonth`), one picture on the card at a time: for drift and seasons, 3b must hold two and blend
+  them, and give the storms a path (`stormsOf` gives each a place by lot, none over time). The view: `setWeather(spec,
+  key)`, `expectWeather()`, `cloudsShown()`, `weatherTold()`; `settled()` waits for the picture. In the scene:
+  `u_cloudFine` is 1 in a sharp picture, a half in a quick one (the largest lumps alone, no fine shadows), 0 off;
+  `Frame.cloudsMade` (a made cloud's body, thin to bright), `Frame.cloudsFine`. **Light from below** is not there: a
+  made cloud takes its star's light alone (`glowUnder` is in the `hot` kind, the note below). `view.trialWeather(spec)`
+  draws a made-up weather over the Earth's ground (the kit's alone); `view.cloudsWidth` (2,048, 4,096, 8,192; the kit's
+  `CLOUD_WIDTH`); `localStorage['mapmaker.globe.ownClouds'] = '0'` switches clouds and fine shapes off for a
+  comparison. **Which planets open as photographed**: `photoFirst`, `PHOTO_LATER` (`src/ui/globe-heat.ts`): take a kind
+  off the list when its photograph is its map's equal. A gas giant and a barren moon have no weather here. NASA's
+  satellite pictures of any place at the scale of a view: `kit/clouds/nasa-view.py` (`kit/README.md`, its end).
 - **The eye's meter** is the fourth number of the scene's picture, carried down the bloom's copies and read back
   from the smallest (`meterBegin`, `meterPoll`; at once with `meterNow` for stills and films). `view.settled()`
   says when the picture on the screen is the eye's settled one: the kit's scripts wait for it. The map's own looks
@@ -263,8 +340,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   (`darkMost`): a new far view with lit things in the dark must say whether it may.
 - **Trying the Windows check here**: `node node_modules/electron/install.js` once, then
   `GLOBE_ANGLE=swiftshader GLOBE_READY_LIMIT=600 xvfb-run -a node e2e/globe-direct3d.e2e.ts` runs its steps in the
-  desktop app drawing in software (two minutes; it says nothing of Direct3D itself, and there the globe loses its
-  drawing once at the first sharp frame, which Windows does not; if the app's start times out, run it again).
+  desktop app drawing in software (three minutes; it says nothing of Direct3D itself, and there the globe loses its
+  drawing once at the first sharp frame, which Windows does not: since D1063 the map is on the globe again after it;
+  if the app's start times out, run it again).
 - **Hot planets for a picture** (step 2): `kit/heat-views.mjs`, its planets in `kit/README.md`. Of the Studio's presets
   only Lava has ground that glows; Hothouse and Scorched do not (450 °C).
 - **The kit's scripts for a step's pictures**: `kit/earth-views.mjs`, `kit/solar-views.mjs`, `kit/planet-views.mjs`

@@ -55,6 +55,7 @@ the area's page, by the parent session.
   is for reading and never changes. Built in L1 (D6004): `NEW_MAP_THEME` (`themes.ts`) is the theme of new maps, and
   `createStarMap` writes `newMapLook()` into the new map (nothing while the two are the same). It stays `deep-field`
   until L5 has made every way of drawing a map work in Deep space; **L5 switches it by changing that one constant**.
+  Done (D6016): `NEW_MAP_THEME` is `deep-space` and `newMapLook()` writes `{ theme: 'deep-space' }`.
 - **Today's ten themes draw exactly as now.** Every chooser has today's drawing as its value in `BASE`. Their values
   are pinned (`test/star-look-classic.json`, checked by `test/star-look-drawings.test.ts`): a step may add settings to
   a classic theme and may never change a pinned one. A step that touches a shared drawing routine proves it in
@@ -178,8 +179,9 @@ test hooks so that the user's computer can be measured.
 Light on the dust, Lens and film. Beyond the trial: star light is balanced to the map's own stars (`light.even`,
 `light.level`, `light.most`), because a map of bright real stars washed the dust out; a star's light ends at 40
 light-years, not 25; rifts are thicker and thick dust gives back less light. The far sky slides 0.3 as fast as the
-map (the classic dust's own number). Where Deep space is not asked for (`opts.deepSpace` missing: shots,
-exports, posters, small pictures) the stand-in `deepStandIn` draws plain space and dots: L5 replaces it (3D: since L4).
+map (the classic dust's own number). Since L5 (D6016) every picture asks for Deep space (shots, exports, posters
+and small pictures with `out: true`); the stand-in `deepStandIn` (plain space and dots) is drawn only where the
+area's page says: Quality "Off", no graphics card or float buffers, a tile beyond the card's size, a card lost twice.
 (The dust far in: "Far in" below.)
 
 **Round 2 (D6006).** Added to the pipeline: clumps within clumps (equal layers, drawn along the flow; the relief
@@ -325,7 +327,8 @@ number; the waves are one picture of 1,024 points a side for the whole ground. F
 without `bits`: such a picture is finished in one go (with `bits` it may not be: `StarMapRenderer.lastUnfinished`); in
 a poster drawn in tiles, which ground is fine and which generations of clouds show go by the frame's size (`seenOf`),
 as do the darker corners, "Glow from one side" and the film's own exposure: give every tile the whole picture's, or
-the clouds change at the seams.
+the clouds change at the seams. (L5 did otherwise, D6016: one coarse pass over the whole picture is made first, and
+the tiles read its lens, light and broad dust; in 3D they put the whole pass's ground together again for their part.)
 
 ## 5. Shots, exports, posters, small pictures (L5)
 
@@ -335,6 +338,12 @@ seams: check a seam in numbers), the small pictures of the projects' list and of
 panel's previews. Where the graphics card cannot be used (a worker, a size beyond the card's limit), draw in tiles or
 fall back to `space.kind: plain`, and say which on the area's page. **Last of all** new maps start in Deep space (the
 second constant of the rules above), with `e2e/star-map.e2e.ts` brought up to it.
+
+**Built (D6016; notes in `L5-notes.md`).** `render-engine/star-space-out.ts`: a picture of up to 4.2 million points in
+one go, a larger one in tiles of at most 2,048 by 1,024 after one coarse pass over the whole. Shots, films, an
+export's layers, stills and every small picture (the projects' list too) go through `shotFrame`, which asks with
+`deepSpace: { moving: false, out: true }`. No star map's picture is drawn in a worker today. A size beyond one go is
+drawn in tiles; the fall back is as the area's page says.
 
 ## 6. The other templates (L6 to L10)
 
@@ -358,7 +367,9 @@ larger map, flat and in 3D, and as a poster.
   zones hatched in the power's colour with a lit edge (`territory.kind: hatch`); stars as blips, capitals and major
   stars in corner brackets (`stars.kind: blips`); tags in capitals of a fixed-width face with a line of the star's own
   data (class, brightness, height); routes bright and thin; reach rings dashed and labelled; a header strip with the
-  map's name, scale and where the view stands (`frame.kind: display`). A slight glow of a lit screen.
+  map's name, scale and where the view stands (`frame.kind: display`). A slight glow of a lit screen. (As built,
+  D6015: the rings and bearings are a kind of grid, `grid.kind: bearings`; the header holds the title and the map's
+  own facts, not where the view stands; the scale is a panel of its own.)
 - **Route diagram** (travel). Routes as thick lines, each in a strong colour of its own, with round joins
   (`routes.kind: diagram`); stops as white discs with a dark ring, shared stops joined; distances along the legs;
   stars off every route small, faint and unnamed (a setting); powers as the faintest tints or off; the key lists the
@@ -392,6 +403,15 @@ asks `src/render-engine/star-templates.ts` now (`GROUNDS`, `FRAMES`, `STARS`, `T
 parchment; stars dots | lights | signs | engraved; territory glow | light | flat | wash; frame none | atlas | chart.
 Routes still have one drawing. Shipped looks: 3 templates and the 10 classic ones. A shot's date is written by a table
 frame in the look's own hand (`dateHand`; D6014): a later frame gets it with no further edit.
+
+*Command table* (D6015, notes in `L8-notes.md`): the id is `command-table`; `command` and `holo-table` are unchanged.
+The choosers now offer: space plain | deep | paper | parchment | screen; stars dots | lights | signs | engraved |
+blips; territory glow | light | flat | wash | hatch; routes lines | display; frame none | atlas | chart | display;
+grid rings | squares | hexagons | bearings; regions soft | engraved | display. The screen's light and lines are drawn
+in the `background` layer, the blips' glow in the `stars` layer. `screen.hue` turns the whole display's colours
+(through `displayInk`); `screen.colour` is the screen's light and lines alone. Parts of their own for any look: rings
+with bearings (`grid.kind: bearings`), a star's data line (`names.data*`), `names.holderTint`, `territory.nameTag`. A
+frame's furniture may carry `starCount`, `dated`, `dateShown`. Shipped looks: 4 templates and the 10 classic ones.
 
 ## 7. What the trial does not cover
 

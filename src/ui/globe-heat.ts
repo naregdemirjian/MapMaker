@@ -14,9 +14,11 @@ import { rasterize } from '../planet/mesh/transfer.ts';
 import { AIRLESS_ROCK, BIOME, BIOME_IDS, bareRockColour, rockColour } from '../planet/life/biomes.ts';
 import { CRUST } from '../planet/tectonics/plates.ts';
 import { GLOW_FROM, noonK, takenAt, type HeatSpec } from '../globe3d/heat.ts';
+import { deckOver } from '../globe3d/air.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
-import { simOf } from '../world-model/world-settings.ts';
+import { planetOf, simOf } from '../world-model/world-settings.ts';
 import { airless, asItIsNow, bareGround, globeLand, specOf } from './globe-paint.ts';
+import { hasWeather } from './globe-weather.ts';
 
 /** The size of the heat's pictures by place: the planet's cells are some 2 degrees wide, these 1.4. */
 export const HEAT_W = 256, HEAT_H = 128;
@@ -54,14 +56,26 @@ export function mayGlow(def: PlanetDefinition): boolean {
 }
 
 /**
- * (D1013) Whether an own planet with nothing drawn on it opens as photographed: where its ground may glow, or it has no
- * air. Any other is richer today as its own map under a lamp (its rivers, its shallows, its relief, and no clouds in the
- * photograph yet): to be widened when it is as rich there.
+ * (D1013; widened in D1062) Whether an own planet with nothing drawn on it opens as photographed: where the photograph
+ * has what its map has not. At first only where its ground may glow or it has no air; with its own weather (step 3:
+ * its clouds and their shadows) a planet with air is the richer picture as photographed too: every planet of the
+ * Planet Studio's that has weather, and a quick planet but for three kinds whose photograph is not their map's equal
+ * yet (`PHOTO_LATER`). A planet without any of the three (its clouds set to none, say) and a map that is no planet
+ * open as their map, as before. "Your map" is one choice away, its ground clear of clouds.
  */
 export function photoFirst(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind' | 'name'>): boolean {
-  const def = simOf(space);
-  return (!!def && mayGlow(def)) || airless(specOf(space).pressureBar) > 0.9;
+  const def = simOf(space), noAir = airless(specOf(space).pressureBar) > 0.9;
+  // (D1067) But not under a closed cloud deck: the photograph shows none of its map.
+  if (def) return !((deckOver(specOf(space))?.cover ?? 0) > 0.9) && (mayGlow(def) || noAir || hasWeather(def));
+  const quick = planetOf(space);
+  return noAir || (!!quick && !PHOTO_LATER.includes(quick.preset));
 }
+/**
+ * (D1062) Quick planets that still open as their map: an Ice planet and a Volcanic one, whose land by the climate
+ * models (the photograph's ground, D169) is dark rock where their map has ice or red ground, so that the planet's
+ * kind is lost in the photograph. (D1068: a gas giant no longer: its photograph has its own bands under its own air.)
+ */
+export const PHOTO_LATER: ReadonlyArray<string> = ['ice', 'volcanic'];
 
 /** A stage's product, as the planet's pipeline gives it. */
 type Data = Record<string, unknown>;

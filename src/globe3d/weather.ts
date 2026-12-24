@@ -39,6 +39,8 @@ export interface WeatherSpec {
   gravity: number; scaleHeightKm: number;
   /** Its own cloud setting: how much of its sky clouds cover on average (0 to 1), and how bright they are (the Earth's 0.45). */
   clouds: number; cloudAlbedo: number;
+  /** Its air's pressure at the ground (bar; the Earth's 1 where none is given): thin air holds thin cloud. */
+  pressureBar?: number;
   /** The lot its storms and fine shapes are drawn by. */
   seed: number;
 }
@@ -46,6 +48,13 @@ export interface WeatherSpec {
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const DEG = Math.PI / 180;
+
+/**
+ * How thick a planet's thickest cloud can be, against the Earth's: thin air holds little water or ice above a place,
+ * so its clouds are veils one sees the ground through (Mars's, at 6 thousandths of the Earth's air). By the square
+ * root of the pressure; from half a bar up, as the Earth's.
+ */
+export function thinAir(pressureBar: number): number { return clamp(Math.sqrt(Math.max(pressureBar, 0) / 0.5), 0.12, 1); }
 
 /** A small lot: the same numbers for the same seed, always (as light.ts's). */
 export function lot(seed: number): () => number {
@@ -68,6 +77,13 @@ export function lot(seed: number): () => number {
  * air colder than -15 °C. Then stretched about its mean (`stretch`: the rule is flatter than the measured cover).
  */
 export const COVER = { base: 34, rain: 36, sea: 13, coolSea: 23, upwelling: 2, wetSea: -19, cold: -2, stretch: 1.35 };
+/**
+ * A world with one face to its star (points of cover; not from the Earth: no such world is measured). Its air rises
+ * about the point under the star all the time and sinks everywhere else: a thick shield of cloud there, some 40
+ * degrees out (`up`), clearer skies from the day's edge over the night side (`down`, wholly from 110 degrees). As
+ * such worlds' climate models have it (the cloud under the star is what keeps them from overheating).
+ */
+export const ONE_FACE = { up: 38, out: 40, down: 26, from: 55, to: 110 };
 /** The Earth's own edge of the tropical cells as the Planet Studio reckons it (degrees): the rule's latitudes are the Earth's, moved by a planet's own. */
 export const EARTH_HADLEY = 35.1;
 /** The water the air can hold above a place at a temperature (mm; as the Planet Studio's rain model). */
@@ -100,6 +116,11 @@ export function coverByMonth(s: WeatherSpec): { cover: Float32Array[]; asked: nu
         const k = j * s.W + i, t = T[k], sea = s.sea[k], f = turnover(P[k] * perMonth, t);
         const cool = clamp((26 - t) / 20, 0, 1), cold = clamp((-15 - t) / 20, 0, 1), up = clamp(-s.currents[k] / 4, 0, 1);
         c[k] = COVER.base + COVER.rain * f + COVER.sea * sea + COVER.coolSea * sea * cool + COVER.upwelling * sea * up * sink + COVER.wetSea * sea * f + COVER.cold * cold;
+        if (s.locked) {
+          // (The star stands over 0 degrees north, 0 degrees east: the angle from there.)
+          const far = Math.acos(clamp(Math.cos(latOfRow(j, s.H) * DEG) * Math.cos((-180 + ((i + 0.5) * 360) / s.W) * DEG), -1, 1)) / DEG;
+          c[k] += ONE_FACE.up * Math.exp(-((far / ONE_FACE.out) ** 2)) - ONE_FACE.down * smooth(ONE_FACE.from, ONE_FACE.to, far);
+        }
         sum += c[k] * w[j]; weight += w[j];
       }
     }
@@ -415,13 +436,16 @@ export function* weatherSteps(w: Weather, at: number, hours = 0): Generator<void
       const t = T[p], f = wet[p], warm = smooth(14, 24, t), towers = smooth(0.3, 0.75, f) * warm;
       const cool = clamp((16 - t) / 10, 0, 1) * clamp((t + 2) / 6, 0, 1), up = clamp(-current[p] / 3, 0, 1) * Math.exp(-(((al - sinkAt) / 11) ** 2));
       const deck = sea[p] * Math.max(up, 0.6 * cool) * (1 - towers);
-      const near = Math.exp(-(((lat - line[i]) / 4) ** 2)) * smooth(0.25, 0.6, lineHow[i]) * warm;
+      // (A world with one face to its star: its air rises about the point under the star, all the time. There its
+      // thick cloud stands, as the storm belts' on a turning world, and its towers in the middle of it.)
+      const under = c.locked ? Math.exp(-((here / 38) ** 2)) : 0;
+      const near = c.locked ? Math.exp(-((here / 16) ** 2)) * warm : Math.exp(-(((lat - line[i]) / 4) ** 2)) * smooth(0.25, 0.6, lineHow[i]) * warm;
       A0[4 * p] = rise; A0[4 * p + 1] = front; A0[4 * p + 2] = cover[p]; A0[4 * p + 3] = sea[p];
-      B0[4 * p] = Math.max(belt, 0.55 * polar); B0[4 * p + 1] = towers; B0[4 * p + 2] = deck; B0[4 * p + 3] = near;
+      B0[4 * p] = c.locked ? under : Math.max(belt, 0.55 * polar); B0[4 * p + 1] = towers; B0[4 * p + 2] = deck; B0[4 * p + 3] = near;
       C0[4 * p] = height[p]; C0[4 * p + 1] = f; C0[4 * p + 2] = t / 50; C0[4 * p + 3] = Math.max(polar, clamp((-8 - t) / 12, 0, 1));
     }
   }
   let sum = 0, weight = 0;
   for (let j = 0; j < H; j++) { const cw = Math.cos(latOfRow(j, H) * DEG); for (let i = 0; i < W; i++) { sum += cover[j * W + i] * cw; weight += cw; } }
-  return { W, H, paths, steps, stepHours, a: A0, b: B0, c: C0, radiusKm: R, seed: s.seed, size: c.size, bright: clamp(s.cloudAlbedo / 0.45, 0.5, 1.6), cover: sum / weight };
+  return { W, H, paths, steps, stepHours, a: A0, b: B0, c: C0, radiusKm: R, seed: s.seed, size: c.size, bright: clamp(s.cloudAlbedo / 0.45, 0.5, 1.6) * thinAir(s.pressureBar ?? 1), cover: sum / weight };
 }

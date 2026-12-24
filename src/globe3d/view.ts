@@ -13,6 +13,7 @@ import { prepareWeather, weatherSteps, type Weather, type WeatherFields, type We
 import { WeatherMaker, cloudPictureWidth, type CloudJob } from './weather-gl.ts';
 import { loadEarth, loadWorld, type Progress } from './assets.ts';
 import { EARTH, worldOf, subSolarOn, toWorld, inventedWorld, type World, type InventedSpec } from './worlds.ts';
+import { mapAir } from './air.ts';
 import * as C from './camera.ts';
 import { startPath, pathView, movesAlone, lookOn, outDone, amongStars, type PathKind, type PathStart } from './paths.ts';
 import { ownSky, farWeights, SKY_ONLY_KM, REACH_KM, type FarCamera, type Reach } from './far.ts';
@@ -309,7 +310,18 @@ export class GlobeView {
     r.heightNormals('nrm:invented', p.heights.width, p.heights.height, p.heights.km, p.spec.R, water);
     r.drop('water:invented');
     this.invented = inventedWorld(p.spec);
+    this.inventedSpec = p.spec;
     this.inventedKey = p.key;
+    this.touch();
+  }
+  private inventedSpec: InventedSpec | null = null;
+  /**
+   * (D1065, for the kit's sheets alone: nothing in the app calls it) The invented planet shown with some of its facts
+   * changed (its gases, say, which the Planet Studio has no control for); null: as it is.
+   */
+  trialAir(patch: Partial<InventedSpec> | null): void {
+    if (!this.inventedSpec) return;
+    this.invented = inventedWorld({ ...this.inventedSpec, ...(patch ?? {}) });
     this.touch();
   }
   /** (D447) What the invented planet's pictures on the card show ('' none). */
@@ -739,16 +751,20 @@ export class GlobeView {
     if (!earth && w.id !== 'invented') return this.planetFrame(W, H, view, date, w, eyeStops);
     // (D447) The Earth, or the project's invented planet drawn as the Earth is: its own size, axes, Sun and air.
     const far = this.far(this.cameraFor(view, date, w)), cam = far.cam;
-    const wa = earth ? {} : w.air;
+    const look = s.mapLook;
+    // (D1067) A hot planet's closed cloud deck, drawn with its clouds: then the air above the deck alone is over it.
+    const deck = !earth && !lampLit(look) && s.clouds && s.cloudAmount > 0 ? w.deck ?? null : null;
+    const wa = earth ? {} : deck ? deck.air : w.air;
     // (D447) The invented planet's look: the colour its air scatters, its sea's and land's colours, its rings.
+    // (D1065: over its own air, whatever that is made of: the user's settings come last.)
     const sky = !earth && s.skyColour !== EARTH_SKY ? hexLinear(s.skyColour) : null, top = sky ? Math.max(...sky, 1e-6) : 1;
-    const airOf = (f: number) => (!wa ? null : makeAir(w.R, { ...wa, k: (wa.k ?? 1) * f * s.airThickness, dust: (wa.dust ?? 1) * f * s.haze, sky: sky ? [sky[0] / top, sky[1] / top, sky[2] / top] : undefined }));
+    const airOf = (f: number, a = wa) => (!a ? null : makeAir(w.R, { ...a, k: (a.k ?? 1) * f * s.airThickness, dust: (a.dust ?? 1) * f * s.haze, sky: sky ? [sky[0] / top, sky[1] / top, sky[2] / top] : undefined }));
     const atmosphere = !s.air ? null : earth && s.airThickness === 1 && s.haze === 1 ? EARTH_AIR : airOf(1);
     const tints = earth ? {} : { oceanTint: [...hexLinear(s.seaColour), s.seaStrength] as Vec4, landTint: [...hexLinear(s.landColour), s.landStrength] as Vec4 };
     const ring = w.ring ? { inner: w.ring.inner, outer: w.ring.outer, opacity: w.ring.opacity, color: w.ring.color, tint: !earth } : null;
     // (D1008) Hot ground's glow: its pictures made for the moment first, then named with the others.
     const heat = earth ? null : this.heatFor(date, w);
-    const look = s.mapLook, k = s.mapStrength, textures = this.textures();
+    const k = s.mapStrength, textures = this.textures();
     const ovMode = textures.u_overlay || textures.u_ovDetail ? OV_MODE[look] : 0;
     const ovDetail = textures.u_ovDetail && this.maps.detail.box ? { box: this.maps.detail.box } : null;
     const ev = Math.pow(2, s.exposure);
@@ -756,9 +772,10 @@ export class GlobeView {
     if (lampLit(look)) {
       const glass = look === 'glass';
       return makeFrame({
-        // (Half the air: a thin halo, and the map's colours clear through it.)
+        // (Half the air: a thin halo, and the map's colours clear through it. D1070: and never more than half the
+        // Earth's, however thick the planet's own: no air may hide the user's map.)
         W, H, cam, date, sunAt: lampAt(cam), moon: false, textures, ovDetail, world: w, sunHidden: far.hidden,
-        air: glass || !s.air ? null : airOf(0.5),
+        air: glass || !s.air ? null : airOf(0.5, earth ? wa : w.air && mapAir(w.air)),
         look: glass
           ? { ovMode, ovOpacity: 2.4 * k, fill: 0, relief: 0, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * s.stars * far.gain, starPoints: far.points }
           : { ovMode, ovOpacity: k, fill: 0.32, relief: (look === 'atlas' ? 5 : 2.5) * s.relief, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * NIGHT_SHOWN * s.stars * far.gain, starPoints: far.points, ring },
@@ -776,6 +793,8 @@ export class GlobeView {
         ovMode, ovOpacity: (look === 'night' ? 1.8 : 0.55) * k, ring, ...tints,
         // (D1060) An invented planet's clouds stand as high as its air is deep (the Earth's: 8 km).
         ...(!earth && this.weather ? { cloudH: Math.max(2, Math.min(24, 0.94 * this.weather.spec.scaleHeightKm)) } : {}),
+        // (D1067) Its deck: an even layer, as closed as it is.
+        ...(deck ? { cloudCover: deck.cover, cloudH: deck.cloudH } : {}),
       },
       exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
       light: this.lightFor(w, date, far.gain, eyeStops), starGrain: s.starFace, heat, cloudsMade: !earth || this.weatherTrial, cloudsFine: this.cloudsFine,

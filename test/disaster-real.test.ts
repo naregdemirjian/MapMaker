@@ -9,7 +9,7 @@ import {
   accidentKm, accidentLeft, accidentMoment, eruptionKm, eruptionLeft, eruptionMoment, fullAfter, impactKm, impactLeft, impactMoment, isSlow, lifeAge, plumeDays,
   playTime, quakeKm, quakeLeft, quakeMoment, realReachKm, slowNow, EXTRA_CONDITIONS, IMPACT_HITS, LIFE_SECONDS, SLOW, SUDDEN,
 } from '../src/domain/disaster-real.ts';
-import { aliveAt, armsAt, fieldSourceOf, livesAt, placeLife, sourcesShown, sourceValue, tonguesAt, DEFAULT_SOURCES, type FieldSource, type FieldType } from '../src/domain/fields.ts';
+import { aliveAt, armsAt, dryShare, fieldSourceOf, livesAt, placeLife, sourcesShown, sourceValue, tonguesAt, DEFAULT_SOURCES, type FieldSource, type FieldType } from '../src/domain/fields.ts';
 import { compare, gregorian } from '../src/core-time/index.ts';
 
 /** The kinds that have the look (a strike's own is tested in disaster-looks). */
@@ -164,7 +164,8 @@ test('a slow one placed or played shows its life: from its first moment to its f
     if (id === 'drought') for (let age = 0; age <= full; age += 1) {
       const heart = Math.max(...[0, 1, 2, 3].map((q) => sourceValue(s, 0.02 * s.radiusKm, q * 1.6, age))) / sourceValue(s, 0.02 * s.radiusKm, 0, full), far = reach(age).reach;
       assert.ok(far < 0.01 * size || heart > 0.2, `after ${age} days: ${far} km, its heart at ${heart}`);
-      if (age >= 60) assert.ok(far > 0.2 * size, `after ${age} days it is an area`);
+      // (D13008: an area once well over half of its drying has come.)
+      if (dryShare(s, age) > 0.6) assert.ok(far > 0.2 * size, `after ${age} days it is an area`);
     }
   }
 });

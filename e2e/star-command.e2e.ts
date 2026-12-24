@@ -12,10 +12,10 @@ import { THEME_BY_ID } from '../src/star-look/themes.ts';
 const h = new Harness('star-command', 4495);
 const PASSES = ['background', 'nebula', 'graticule', 'regions', 'land', 'fills', 'borderGlow', 'borders', 'routes', 'stalks', 'starGlow', 'stars', 'places', 'starNames', 'labels', 'legend', 'callouts'];
 const NEW_KEYS = [
-  'screen.colour', 'screen.lit', 'screen.lines', 'screen.lineGap', 'screen.glow',
+  'screen.colour', 'screen.lit', 'screen.lines', 'screen.lineGap', 'screen.glow', 'screen.hue',
   'bearings.strong', 'bearings.tick', 'bearings.long', 'bearings.figures', 'bearings.side', 'bearings.size', 'bearings.tickLength', 'bearings.upper',
   'blips.held', 'blips.free', 'blips.lift', 'blips.brackets',
-  'names.data', 'names.dataClass', 'names.dataMag', 'names.dataHeight', 'names.dataSize', 'names.dataOpacity',
+  'names.holderTint', 'names.data', 'names.dataClass', 'names.dataMag', 'names.dataHeight', 'names.dataSize', 'names.dataOpacity',
   'hatch.angle', 'hatch.line', 'hatch.otherGap', 'territory.nameTag', 'territory.tagPanel',
   'lanes.upper', 'places.upper', 'regions.nameUpper',
   'display.corner', 'display.border', 'display.header', 'display.facts', 'display.date', 'display.scale', 'display.ticks',
@@ -30,19 +30,19 @@ try {
   const theme = (id: string) => p.evaluate((id) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.applyTheme(w, s.spaceId, id)); }, id);
   const settle = async () => { await p.mouse.move(5, 5); await p.waitForTimeout(700); };
   /** The map drawn through the app's renderer: all of it, or some layers alone; at the map's size times `scale`; at a day `days` from now. Kept in the page under `name`. */
-  const draw = (name: string, passes: string[] | null, opts: { transparent?: boolean; scale?: number; days?: number } = {}) => p.evaluate(([name, passes, transparent, scale, days, all]) => {
+  const draw = (name: string, passes: string[] | null, opts: { transparent?: boolean; scale?: number; days?: number; dateShown?: boolean } = {}) => p.evaluate(([name, passes, transparent, scale, days, all, dateShown]) => {
     const m = (window as any).__mapmaker, s = m.store, el = document.querySelector('[data-testid="map-canvas"]') as HTMLCanvasElement;
     const W = Math.round(el.getBoundingClientRect().width * (scale as number)), H = Math.round(el.getBoundingClientRect().height * (scale as number));
     const canvas = new OffscreenCanvas(W, H), ctx = canvas.getContext('2d')!;
     const layers = s.world.all('layer').filter((l: any) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).map((l: any) => l.id);
     const time = { ...s.time, day: s.time.day + (days as number) };
-    s.renderer.render(ctx, m.viewFor(W, H), s.world, s.engine, s.spaceId, time, { passes: new Set((passes ?? all) as string[]), transparent, layerIds: layers, basemap: null });
+    s.renderer.render(ctx, m.viewFor(W, H), s.world, s.engine, s.spaceId, time, { passes: new Set((passes ?? all) as string[]), transparent, layerIds: layers, basemap: null, dateShown });
     ((window as any).__pics ??= {})[name as string] = canvas;
     const d = ctx.getImageData(0, 0, W, H).data;
     let sum = 0, light = 0, ink = 0;
     for (let i = 0; i < d.length; i += 4) { sum = (sum * 31 + d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7 + d[i + 3]) % 1000000007; light += Math.max(d[i], d[i + 1], d[i + 2]) * d[i + 3] / 255; ink += d[i + 3]; }
     return { sum, light: light / (d.length / 4), ink: ink / (d.length / 4), W, H };
-  }, [name, passes, !!opts.transparent, opts.scale ?? 1, opts.days ?? 0, PASSES] as const);
+  }, [name, passes, !!opts.transparent, opts.scale ?? 1, opts.days ?? 0, PASSES, !!opts.dateShown] as const);
   /** Two kept pictures compared, the second moved by (dx, dy) points, `edge` points from the sides left out: the largest and the mean difference. */
   const differ = (a: string, b: string, dx = 0, dy = 0, edge = 0) => p.evaluate(([a, b, dx, dy, edge]) => {
     const A = (window as any).__pics[a] as OffscreenCanvas, B = (window as any).__pics[b] as OffscreenCanvas, W = A.width, H = A.height;
@@ -112,8 +112,13 @@ try {
     });
     await p.getByTestId('view-map').click();
     await settle();
-    // A new map still starts in the classic look.
-    assert.equal(await p.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).look ?? null; }), null);
+    // (D6016) A new map starts in Deep space. This test compares with the classic look, so the map is put in
+    // "Deep Field", which stores nothing: as a map made before D6016.
+    const stored = () => p.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).look ?? null; });
+    assert.deepEqual(await stored(), { theme: 'deep-space' }, 'a new star map starts in Deep space');
+    await p.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.applyTheme(w, s.spaceId, 'deep-field')); });
+    await settle();
+    assert.equal(await stored(), null, 'in Deep Field a map stores no look');
     const classic = await draw('classic', null);
     classicSum = classic.sum;
     await p.getByTestId('mode-style').click();
@@ -151,6 +156,9 @@ try {
   });
 
   await h.step('The same map draws the same picture, and its layers stack to the full picture', async () => {
+    // One date in a shot: told that the date is written large (a shot's date at that frame), the header leaves its own out.
+    const withDate = await draw('headerDate', ['legend'], { transparent: true }), without = await draw('headerNoDate', ['legend'], { transparent: true, dateShown: true });
+    assert.ok(without.ink < withDate.ink && without.ink > withDate.ink * 0.8, `the header without its date draws a little less (${withDate.ink.toFixed(3)} to ${without.ink.toFixed(3)})`);
     const one = await draw('one', null), two = await draw('two', null);
     assert.equal(one.sum, two.sum, 'drawn twice: the same, point for point');
     const { d, ink } = await stack('flat');

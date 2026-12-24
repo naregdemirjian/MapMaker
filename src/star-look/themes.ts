@@ -59,13 +59,22 @@ const BASE: LookValues = {
   // (D6015) The Command table's own settings: used only by a look that chooses those drawings (but for the general
   // switches, which are off in every look before it: the line of data under a name, boxed tags, capitals on routes,
   // places and regions).
-  'screen.colour': '#3fe0c5', 'screen.lit': 0.5, 'screen.lines': 0.3, 'screen.lineGap': 3, 'screen.glow': 0.5,
+  'screen.colour': '#3fe0c5', 'screen.lit': 0.5, 'screen.lines': 0.3, 'screen.lineGap': 3, 'screen.glow': 0.5, 'screen.hue': 0, 'names.holderTint': 0,
   'bearings.strong': '10', 'bearings.tick': '5', 'bearings.long': '10', 'bearings.figures': '30', 'bearings.side': 'out', 'bearings.size': 1, 'bearings.tickLength': 1, 'bearings.upper': false,
   'blips.held': 'diamond', 'blips.free': 'square', 'blips.lift': 0.3, 'blips.brackets': 'ranked',
   'names.data': 'none', 'names.dataClass': true, 'names.dataMag': true, 'names.dataHeight': true, 'names.dataSize': 0.68, 'names.dataOpacity': 0.78,
   'hatch.angle': '45', 'hatch.line': 0.9, 'hatch.otherGap': 6, 'territory.nameTag': false, 'territory.tagPanel': 0.85,
   'lanes.upper': false, 'places.upper': false, 'regions.nameUpper': false,
   'display.corner': 26, 'display.border': 0, 'display.header': true, 'display.facts': true, 'display.date': true, 'display.scale': true, 'display.ticks': 0.9,
+
+  // (D6018) The Route diagram's own settings: used only by a look that chooses those drawings (but for the general
+  // switches, which are off in every look before it: names by the routes, the key's list of routes).
+  'diagram.colours': 'each', 'diagram.c1': '#e23a3a', 'diagram.c2': '#1f78c8', 'diagram.c3': '#1c9c55', 'diagram.c4': '#f2a516',
+  'diagram.c5': '#8546c2', 'diagram.c6': '#12a3b4', 'diagram.c7': '#d9449c', 'diagram.c8': '#7d5b3c',
+  'diagram.gap': 1.5, 'diagram.part': 40, 'diagram.casing': 1.5, 'diagram.jump': 'dots', 'diagram.ahead': 0.3, 'diagram.pillRoom': 18,
+  'diagram.stop': 6.6, 'diagram.ring': 2.1, 'diagram.meet': 1.3, 'diagram.end': 1.4, 'diagram.open': 0.7, 'diagram.fill': '#ffffff', 'diagram.ink': '#1b1f27', 'diagram.capital': true,
+  'stops.off': 0.5, 'stops.offSize': 1, 'names.routes': 'rule', 'names.meetWeight': false, 'names.offLines': false,
+  'legend.routeList': false, 'legend.routeTime': true, 'legend.routeMost': 12, 'diagram.panelRound': 10, 'diagram.scaleBar': true,
 
   'background.colour': '#0e1830', 'background.edge': '#03050b',
   'background.nebula': 0.45, 'background.nebulaColour': '#27408f', 'background.nebulaColour2': '#6a2c7a', 'background.nebulaSize': 45, 'background.nebulaSeed': 7,
@@ -165,6 +174,26 @@ function theme(id: string, name: string, note: string, diff: LookValues, palette
   return { id, name, note, values, kinds: { major: { ...BASE_KINDS.major, ...kinds.major }, capital: { ...BASE_KINDS.capital, ...kinds.capital } }, routeKinds: Object.fromEntries(Object.entries(routeKindsFor(values)).map(([k, v]) => [k, { ...v, ...routes[k] }])), palette, builtin: true, family };
 }
 
+/** (D6018) What the two Route diagrams share: the drawings and their measures (colours apart). */
+const DIAGRAM: LookValues = {
+  'space.kind': 'plain', 'stars.kind': 'stops', 'territory.kind': 'flat', 'routes.kind': 'diagram', 'frame.kind': 'diagram', 'regions.style': 'soft',
+  // No rings and no grid by default: a diagram shows the network.
+  'grid.opacity': 0, 'grid.labels': false, 'grid.compass': false, 'grid.font': 'inter',
+  'stars.size': 1, 'stops.off': 0.5, 'signs.rings': 0,
+  'names.font': 'inter', 'names.weight': '600', 'names.size': 1, 'names.haloWidth': 0.75, 'names.routes': 'only', 'names.meetWeight': true, 'names.offLines': true,
+  // The powers as the faintest flat tints, their names faint in spaced capitals under the stars' names.
+  'territory.fill': 0.11, 'territory.glow': 0, 'territory.band': 0.06, 'territory.bandWidth': 4, 'territory.bandSoft': 0.6, 'territory.line': 'none', 'territory.lineWidth': 1.2, 'territory.lineTone': -0.1,
+  'territory.nameFont': 'inter', 'territory.nameWeight': '700', 'territory.nameSpacing': 0.5, 'territory.nameSize': 0.85, 'territory.nameHalo': 0, 'territory.nameUnder': true, 'territory.nameCurve': false,
+  'lanes.width': 7.5, 'lanes.dash': 'solid', 'lanes.glow': 0, 'lanes.stops': true, 'lanes.arcs': false, 'lanes.label': 'distance', 'lanes.labelSize': 1,
+  'regions.fill': 0.1, 'regions.clouds': 0.2, 'regions.edge': 'soft', 'regions.nameSize': 0.8, 'regions.nameItalic': false, 'regions.nameSpacing': 0.3,
+  'text.italic': false,
+  'legend.key': true, 'legend.keyPos': 'tl', 'legend.routes': false, 'legend.routeList': true, 'legend.powers': true, 'legend.places': true,
+  'legend.scale': true, 'legend.scalePos': 'bl', 'legend.titlePos': 'tl', 'legend.titleUpper': false, 'legend.titleFont': 'inter', 'legend.titleSize': 0.8, 'legend.size': 0.9, 'legend.margin': 20,
+  'depth.stalkOpacity': 0.45, 'depth.stalkWidth': 1, 'motion.frontColour': 'one',
+};
+/** (D6018) Every kind of route as an even solid line with stops and lengths: in a diagram routes are told apart by colour. */
+const DIAGRAM_ROUTES: Record<string, LookValues> = Object.fromEntries(['trade', 'jump', 'patrol', 'frontier', 'journey'].map((k) => [k, { 'lanes.width': 7.5, 'lanes.dash': 'solid', 'lanes.label': 'distance', 'lanes.glow': 0, 'lanes.arrows': k === 'journey' ? 'end' : 'none', ...(k === 'journey' ? { 'lanes.trail': 'ahead' } : {}) }]));
+
 /**
  * The theme of a map that stores none. **Never change it**: a map kept in Deep Field stores no theme at all
  * (`storedLook`), so this is what "none" means for every kept map, for ever.
@@ -172,9 +201,9 @@ function theme(id: string, name: string, note: string, diff: LookValues, palette
 export const DEFAULT_THEME = 'deep-field';
 /**
  * (D6004) The theme a new star map starts in. `createStarMap` writes it into the new map whenever it is not
- * DEFAULT_THEME, so changing it changes new maps only.
+ * DEFAULT_THEME, so changing it changes new maps only. (D6016) Deep space, since every picture of a map draws it.
  */
-export const NEW_MAP_THEME: string = 'deep-field';
+export const NEW_MAP_THEME: string = 'deep-space';
 
 export const THEMES: Theme[] = [
   // (D6005) The realistic view: space drawn by light (render-engine/star-space.ts). Its `background.*` values are what
@@ -245,12 +274,12 @@ export const THEMES: Theme[] = [
   theme('command-table', 'Command table', 'A tactical display: a dark lit screen, distance rings with bearings, hatched zones with bright borders, stars as blips, tags in even-width capitals with each star’s own data. For briefings and war rooms', {
     ...FLAT,
     'space.kind': 'screen', 'stars.kind': 'blips', 'territory.kind': 'hatch', 'routes.kind': 'display', 'frame.kind': 'display', 'regions.style': 'display',
-    'background.colour': '#06191e', 'background.edge': '#01090b', 'background.corners': 0, 'background.cornerColour': '#000000',
-    'screen.colour': '#3fe0c5', 'screen.lit': 0.4, 'screen.lines': 0.3, 'screen.lineGap': 3, 'screen.glow': 0.5,
+    'background.colour': '#030b0e', 'background.edge': '#03080c', 'background.corners': 0, 'background.cornerColour': '#000000',
+    'screen.colour': '#3fe0c5', 'screen.lit': 0.08, 'screen.lines': 0.2, 'screen.lineGap': 3, 'screen.glow': 0.5,
     'grid.kind': 'bearings', 'grid.colour': '#4fd8c4', 'grid.opacity': 0.3, 'grid.width': 0.75, 'grid.textColour': '#86e8da', 'grid.font': 'mono', 'grid.spokes': true, 'grid.compass': false, 'bearings.upper': true, 'bearings.side': 'in', 'bearings.tickLength': 1.3,
     'stars.colour': '#8fe9dc', 'stars.markColour': '#c8fff5', 'stars.size': 1.25, 'stars.faint': 0.7, 'signs.line': 1.1,
     'names.font': 'mono', 'names.upper': true, 'names.spacing': 0.06, 'names.weight': '400', 'names.size': 0.76, 'names.colour': '#cdf6ef', 'names.halo': '#03151a', 'names.haloWidth': 0.7,
-    'names.data': 'ranked',
+    'names.data': 'ranked', 'names.holderTint': 0.7,
     'territory.fill': 0.07, 'territory.glow': 0, 'territory.pattern': 'hatch', 'territory.patternStrength': 0.42, 'territory.patternSize': 7,
     'territory.band': 0.3, 'territory.bandWidth': 5, 'territory.bandSoft': 0.6,
     'territory.lineWidth': 1.3, 'territory.lineTone': 0.35, 'territory.core': 0.6,
@@ -268,6 +297,38 @@ export const THEMES: Theme[] = [
   }, 'signal', { capital: { 'star.symbol': 'dot', 'name.scale': 1.1 }, major: { 'star.symbol': 'dot', 'name.scale': 1 } }, 'template', {
     trade: { 'lanes.label': 'distance' },
   }),
+
+  // (D6018) The Route diagram: the routes as the picture's subject (render-engine/star-diagram.ts). A pale flat sheet;
+  // each route a thick line in a strong colour of its own; stops as discs; the powers only as the faintest tints.
+  theme('route-diagram', 'Route diagram', 'A transit diagram of the routes: each a thick line in a colour of its own, side by side where they share a stretch, stops as discs, the length of every stretch on its line, a key that lists the routes. For travel, trade and supply', {
+    ...FLAT, ...DIAGRAM,
+    'background.colour': '#f6f5f1', 'background.edge': '#f6f5f1',
+    'grid.colour': '#3c465a', 'grid.textColour': '#5a6475',
+    'stars.colour': '#5d6675', 'stars.markColour': '#1b1f27',
+    'names.colour': '#161a21', 'names.halo': '#f6f5f1',
+    'territory.nameTone': -0.1, 'territory.nameOpacity': 0.34, 'territory.neutral': '#8a909c',
+    'lanes.colour': '#3a4658', 'lanes.travellerColour': '#1b1f27',
+    'diagram.fill': '#ffffff', 'diagram.ink': '#1b1f27',
+    'regions.nebula': '#7a68c8', 'regions.hazard': '#c2571a', 'regions.rift': '#5a5a5a', 'regions.zone': '#2f8f73',
+    'legend.panel': '#ffffff', 'legend.panelOpacity': 1, 'legend.panelLine': 0.16,
+    'depth.stalkColour': '#3c465a', 'motion.frontOne': '#b23a2a',
+  }, 'atlas', { capital: { 'star.symbol': 'dot', 'name.scale': 1 }, major: { 'star.symbol': 'dot', 'name.scale': 1 } }, 'template', DIAGRAM_ROUTES),
+
+  // (D6018) The same diagram on a dark sheet: discs and pills dark with a pale ring, the same strong colours.
+  theme('route-diagram-dark', 'Route diagram (dark)', 'The Route diagram on a dark sheet: the same lines and stops, pale lettering. For screens and night scenes', {
+    ...FLAT, ...DIAGRAM,
+    'background.colour': '#10141c', 'background.edge': '#10141c',
+    'grid.colour': '#8fa0bd', 'grid.textColour': '#8fa0bd',
+    'stars.colour': '#93a0b5', 'stars.markColour': '#e9eef7',
+    'names.colour': '#eef2f8', 'names.halo': '#10141c',
+    'territory.nameTone': 0.2, 'territory.nameOpacity': 0.4, 'territory.neutral': '#7d8798',
+    'lanes.colour': '#b6c2d6', 'lanes.travellerColour': '#eef2f8',
+    'diagram.c1': '#f0504c', 'diagram.c2': '#3d97ea', 'diagram.c3': '#2fba6c', 'diagram.c4': '#f6b32e', 'diagram.c5': '#a26be0', 'diagram.c6': '#27bccd', 'diagram.c7': '#ea5fb2', 'diagram.c8': '#b08a62',
+    'diagram.fill': '#10141c', 'diagram.ink': '#eef2f8',
+    'regions.nebula': '#8f7df0', 'regions.hazard': '#ff8a3d', 'regions.rift': '#6c7382', 'regions.zone': '#5fd1b0',
+    'legend.panel': '#171c26', 'legend.panelOpacity': 1, 'legend.panelLine': 0.22,
+    'depth.stalkColour': '#8fa0bd', 'motion.frontOne': '#ffffff',
+  }, 'dusk', { capital: { 'star.symbol': 'dot', 'name.scale': 1 }, major: { 'star.symbol': 'dot', 'name.scale': 1 } }, 'template', DIAGRAM_ROUTES),
 
   theme('deep-field', 'Deep Field', 'Dark space, real star colours, glowing borders. The most cinematic', {}, 'dusk'),
 

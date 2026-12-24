@@ -121,6 +121,7 @@ export const FIELDS: LookField[] = [
   { key: 'screen.lines', cat: 'background', group: 'Display screen', label: 'Display lines', hint: 'The fine level lines of a display. They belong to the screen: they stay still when the map is slid or zoomed. At 0 there are none', type: 'num', ...pc, when: ['space.kind', ['screen']] },
   { key: 'screen.lineGap', cat: 'background', group: 'Display screen', label: 'Distance between the lines', hint: 'How far apart the display lines stand', type: 'num', min: 2, max: 12, step: 0.5, more: true, when: ['screen.lines', []] },
   { key: 'screen.glow', cat: 'background', group: 'Display screen', label: 'Glow of bright lines', hint: 'Borders, routes, rings and signs carry a soft, narrow glow, as on a lit screen. At 0 every line is crisp', type: 'num', ...pc, when: ['space.kind', ['screen']] },
+  { key: 'screen.hue', cat: 'background', group: 'Display screen', label: 'Colour of the whole display', hint: 'Turns the colour of everything the display draws in its own colour (its light and lines, rings and bearings, frame and panels, stars’ names and unclaimed stars) round the colour wheel, in degrees: one slider for a blue, an amber or a green display. 0 leaves every colour as set. Powers, routes and warnings keep their colours', type: 'num', min: 0, max: 355, step: 5, when: ['space.kind', ['screen']] },
   { key: 'background.colour', cat: 'background', group: 'Colours', label: 'Middle', hint: 'The colour of space at the middle of the picture', type: 'color' },
   { key: 'background.edge', cat: 'background', group: 'Colours', label: 'Edges', hint: 'The colour towards the edges. The same as the middle gives a flat background', type: 'color' },
   { key: 'background.nebula', cat: 'background', group: 'Nebula clouds', label: 'Clouds', hint: 'Soft clouds of colour behind the stars. They belong to the map: they move with it when the camera moves', type: 'num', ...pc },
@@ -165,7 +166,7 @@ export const FIELDS: LookField[] = [
   { key: 'grid.sectorOpacity', cat: 'grid', group: 'Sectors', label: 'Strength of sector names', hint: 'How strongly sector names show', type: 'num', ...pc, more: true, when: ['grid.sectors', []] },
 
   // ---- Stars
-  { key: 'stars.kind', cat: 'stars', group: 'Drawing', label: 'Drawn as', hint: 'How the stars are drawn', type: 'pick', options: [['dots', 'Dots'], ['lights', 'Lights'], ['signs', 'Map signs'], ['engraved', 'Engraved signs'], ['blips', 'Blips']] },
+  { key: 'stars.kind', cat: 'stars', group: 'Drawing', label: 'Drawn as', hint: 'How the stars are drawn', type: 'pick', options: [['dots', 'Dots'], ['lights', 'Lights'], ['signs', 'Map signs'], ['engraved', 'Engraved signs'], ['blips', 'Blips'], ['stops', 'Stops of the routes']] },
   ...SPACE_STAR_FIELDS,
   // (D6009) Map signs: flat ink signs in a few sizes. Size, Bright against faint, Faint stars and the colour settings below all apply to them.
   { key: 'signs.capital', cat: 'stars', group: 'Map signs', label: 'Sign of a capital', hint: 'The sign that marks a capital', type: 'pick', options: [['square', 'Boxed square'], ['star', 'Star in a ring'], ['ring', 'Dot in two rings']], when: ['stars.kind', ['signs']] },
@@ -201,10 +202,16 @@ export const FIELDS: LookField[] = [
   { key: 'star.glow', cat: 'stars', group: 'Symbols', label: 'Its glow', hint: 'More or less glow than other stars', type: 'num', min: 0, max: 3, step: 0.05, per: 'star', more: true },
   { key: 'star.spikes', cat: 'stars', group: 'Symbols', label: 'Its light spikes', hint: 'Light spikes on this star whatever the rule says, or never', type: 'pick', options: [['auto', 'By the rule'], ['on', 'Always'], ['off', 'Never']], per: 'star', more: true },
 
+  // (D6018) Stars as the stops of the routes (render-engine/star-diagram.ts). A star on a route is its stop's disc
+  // (sizes and colours under Routes › Stops); these are for the stars on no route.
+  { key: 'stops.off', cat: 'stars', group: 'Stops of the routes', label: 'Stars on no route', hint: 'How strongly a star shows that no route stops at. At 0 only the stops of the routes are drawn', type: 'num', ...pc, when: ['stars.kind', ['stops']] },
+  { key: 'stops.offSize', cat: 'stars', group: 'Stops of the routes', label: 'Their size', hint: 'How large the dot of a star on no route is', type: 'num', min: 0.3, max: 3, step: 0.05, when: ['stars.kind', ['stops']] },
+
   // ---- Star names
   { key: 'names.font', cat: 'names', group: 'Lettering', label: 'Typeface', hint: 'The typeface of star names', type: 'font' },
   { key: 'names.size', cat: 'names', group: 'Lettering', label: 'Size', hint: 'How large star names are written', type: 'num', min: 0.5, max: 2.5, step: 0.05 },
   { key: 'names.colour', cat: 'names', group: 'Lettering', label: 'Colour', hint: 'The colour of star names', type: 'color' },
+  { key: 'names.holderTint', cat: 'names', group: 'Lettering', label: 'Held stars’ names in their holder’s colour', hint: 'How much of its holder’s colour the name of a held star takes. At 0 every name has the names’ colour. A name with a colour of its own keeps it', type: 'num', ...pc },
   { key: 'names.weight', cat: 'names', group: 'Lettering', label: 'Weight', hint: 'How heavy the letters are', type: 'pick', options: WEIGHTS, more: true },
   { key: 'names.italic', cat: 'names', group: 'Lettering', label: 'Slanted', hint: 'Star names in italics', type: 'bool', more: true },
   { key: 'names.upper', cat: 'names', group: 'Lettering', label: 'In capitals', hint: 'Star names in capital letters', type: 'bool', more: true },
@@ -222,6 +229,10 @@ export const FIELDS: LookField[] = [
   { key: 'names.halo', cat: 'names', group: 'Outline', label: 'Outline colour', hint: 'The outline that keeps a name readable over whatever is behind it', type: 'color' },
   { key: 'names.haloWidth', cat: 'names', group: 'Outline', label: 'Outline', hint: 'How heavy the outline is. At 0 there is none', type: 'num', ...pc },
   { key: 'names.which', cat: 'names', group: 'Which names show', label: 'Named', hint: 'Which stars are named. Names never overlap: where they would, the more important star keeps its name', type: 'pick', options: [['all', 'Every star there is room for'], ['named', 'Stars with real names'], ['ranked', 'Major stars and capitals only']] },
+  // (D6018) Names by the routes: the classic rule, off and off in every look before the Route diagram.
+  { key: 'names.routes', cat: 'names', group: 'Which names show', label: 'By the routes', hint: 'Which stars are named, by the routes shown at the moment: by the rule above alone; the stops of the routes first, then by the rule; or the stops of the routes and no other star. A name set to show always is written whatever this says', type: 'pick', options: [['rule', 'By the rule alone'], ['first', 'Stops first'], ['only', 'Stops only']] },
+  { key: 'names.meetWeight', cat: 'names', group: 'Which names show', label: 'Heavier where routes meet', hint: 'The name of a star where two or more routes stop is written bold', type: 'bool', when: ['names.routes', ['first', 'only']] },
+  { key: 'names.offLines', cat: 'names', group: 'Which names show', label: 'Names keep off the routes', hint: 'A name is put on the side of its star where it covers least of the routes’ lines, their stops and the figures on them', type: 'bool' },
   { key: 'names.room', cat: 'names', group: 'Which names show', label: 'Room round each name', hint: 'More room gives fewer, calmer names', type: 'num', min: 0, max: 3, step: 0.1, more: true },
   { key: 'name.show', cat: 'names', group: 'This name', label: 'Its name', hint: 'Named whenever there is room, always (even over other names), or never', type: 'pick', options: [['auto', 'When there is room'], ['always', 'Always'], ['never', 'Never']], per: 'star' },
   { key: 'name.scale', cat: 'names', group: 'This name', label: 'Name size', hint: 'Its name larger or smaller than other names', type: 'num', min: 0.5, max: 3, step: 0.05, per: 'star' },
@@ -285,9 +296,9 @@ export const FIELDS: LookField[] = [
   { key: 'territory.sphere', cat: 'territory', group: 'Statuses', label: 'Spheres of influence', hint: 'How strongly the outline of a sphere of influence shows', type: 'num', ...pc, more: true },
 
   // ---- Routes (the keys keep the word "lanes", as written by earlier versions)
-  { key: 'routes.kind', cat: 'routes', group: 'Drawing', label: 'Drawn as', hint: 'How routes are drawn', type: 'pick', options: [['lines', 'Lines'], ['display', 'Display lines']] },
+  { key: 'routes.kind', cat: 'routes', group: 'Drawing', label: 'Drawn as', hint: 'How routes are drawn', type: 'pick', options: [['lines', 'Lines'], ['display', 'Display lines'], ['diagram', 'Route diagram']] },
   { key: 'lanes.colour', cat: 'routes', group: 'Line', label: 'Colour', hint: 'The colour of the line and of what is written on it', type: 'color', per: 'route' },
-  { key: 'lanes.width', cat: 'routes', group: 'Line', label: 'Width', hint: 'How heavy the line is', type: 'num', min: 0.4, max: 8, step: 0.1, per: 'route' },
+  { key: 'lanes.width', cat: 'routes', group: 'Line', label: 'Width', hint: 'How heavy the line is', type: 'num', min: 0.4, max: 14, step: 0.1, per: 'route' },
   { key: 'lanes.dash', cat: 'routes', group: 'Line', label: 'Line', hint: 'Solid, dashed or dotted', type: 'pick', options: ROUTE_DASHES, per: 'route' },
   { key: 'lanes.glow', cat: 'routes', group: 'Line', label: 'Glow', hint: 'A soft light along the line', type: 'num', ...pc, per: 'route' },
   { key: 'lanes.opacity', cat: 'routes', group: 'Line', label: 'Strength', hint: 'How strongly the line shows', type: 'num', ...pc, more: true, per: 'route' },
@@ -303,6 +314,31 @@ export const FIELDS: LookField[] = [
   { key: 'lanes.travellerSize', cat: 'routes', group: 'Traveller', label: 'Traveller size', hint: 'How large the traveller is drawn', type: 'num', min: 0.4, max: 4, step: 0.05, per: 'route', more: true },
   { key: 'lanes.trail', cat: 'routes', group: 'Traveller', label: 'Line drawn', hint: 'The whole route at once, or only as far as the traveller has gone, so the line draws itself on as the shot plays', type: 'pick', options: [['whole', 'The whole route'], ['travelled', 'As far as the traveller has gone'], ['ahead', 'Travelled part strong, the rest faint']], per: 'route' },
   { key: 'lanes.travellerName', cat: 'routes', group: 'Traveller', label: 'Traveller named', hint: 'The traveller’s name written beside it', type: 'bool', per: 'route', more: true },
+
+  // (D6018) The Route diagram's routes (render-engine/star-diagram.ts): shown where routes are drawn as a diagram.
+  { key: 'diagram.colours', cat: 'routes', group: 'Diagram', label: 'Colours of the routes', hint: 'Each route in a colour of its own, from the list below, by the order the routes were made (so a route keeps its colour when others are added or hidden); or every route in the colour of its kind. A colour you give one route yourself always wins. The glow of a line means nothing in a diagram', type: 'pick', options: [['each', 'Each route its own'], ['kind', 'By kind of route']], when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.c1', cat: 'routes', group: 'Diagram', label: 'First colour', hint: 'The colour of the first route (and of every eighth route after it), where each route has a colour of its own', type: 'color', when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.c2', cat: 'routes', group: 'Diagram', label: 'Second colour', hint: 'The colour of the second route (and of every eighth route after it)', type: 'color', when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.c3', cat: 'routes', group: 'Diagram', label: 'Third colour', hint: 'The colour of the third route (and of every eighth route after it)', type: 'color', when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.c4', cat: 'routes', group: 'Diagram', label: 'Fourth colour', hint: 'The colour of the fourth route (and of every eighth route after it)', type: 'color', when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.c5', cat: 'routes', group: 'Diagram', label: 'Fifth colour', hint: 'The colour of the fifth route (and of every eighth route after it)', type: 'color', more: true, when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.c6', cat: 'routes', group: 'Diagram', label: 'Sixth colour', hint: 'The colour of the sixth route (and of every eighth route after it)', type: 'color', more: true, when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.c7', cat: 'routes', group: 'Diagram', label: 'Seventh colour', hint: 'The colour of the seventh route (and of every eighth route after it)', type: 'color', more: true, when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.c8', cat: 'routes', group: 'Diagram', label: 'Eighth colour', hint: 'The colour of the eighth route (and of every eighth route after it)', type: 'color', more: true, when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.gap', cat: 'routes', group: 'Diagram', label: 'Room between lines side by side', hint: 'Routes that share a stretch run side by side, each whole, the bundle centred on the true path: how much room lies between two of them', type: 'num', min: 0, max: 8, step: 0.1, when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.part', cat: 'routes', group: 'Diagram', label: 'Lines part over', hint: 'How long a line takes to swing from its place beside its neighbours back onto its own path. Short: a quick swerve at the stop; long: a gentle one', type: 'num', min: 4, max: 120, step: 1, more: true, when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.casing', cat: 'routes', group: 'Diagram', label: 'Edge round each line', hint: 'A narrow edge in the background’s colour round every line, so that it reads on a tint or a region. At 0 there is none', type: 'num', min: 0, max: 5, step: 0.1, more: true, when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.jump', cat: 'routes', group: 'Diagram', label: 'A jump is drawn as', hint: 'A route that leaps from stop to stop is told from a road by its line', type: 'pick', options: [['dots', 'Round dots'], ['dashes', 'Short dashes']], when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.pillRoom', cat: 'routes', group: 'Diagram', label: 'Room the lengths leave for names', hint: 'A length is left out where it would stand this near to a stop, where the stop\'s name is likely to stand. More: fewer lengths in a crowd', type: 'num', min: 0, max: 80, step: 1, more: true, when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.ahead', cat: 'routes', group: 'Diagram', label: 'Strength of the way ahead', hint: 'Where a route shows the way still ahead of its traveller faintly (Line drawn, under Traveller): how strongly', type: 'num', ...pc, more: true, when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.stop', cat: 'routes', group: 'Stops', label: 'Size of a stop', hint: 'How large the disc of a stop is. A disc is never narrower than the line through it', type: 'num', min: 2, max: 16, step: 0.1, when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.ring', cat: 'routes', group: 'Stops', label: 'Ring of a stop', hint: 'How heavy the ring round a stop is', type: 'num', min: 0.4, max: 5, step: 0.1, when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.meet', cat: 'routes', group: 'Stops', label: 'Larger where routes meet', hint: 'How much larger the disc is where two or more routes stop. Where they run side by side the disc is a capsule across them', type: 'num', min: 1, max: 2.5, step: 0.05, when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.end', cat: 'routes', group: 'Stops', label: 'Stronger at a route’s ends', hint: 'How much heavier the ring is at the first and last stop of a route. At 1 an end looks like any stop', type: 'num', min: 1, max: 2.5, step: 0.05, when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.open', cat: 'routes', group: 'Stops', label: 'Stops in open space', hint: 'How large a stop is that stands at no star, against a stop at a star', type: 'num', min: 0.3, max: 1.2, step: 0.05, more: true, when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.fill', cat: 'routes', group: 'Stops', label: 'Colour of discs and pills', hint: 'The colour inside a stop’s disc and behind the lengths on the lines. White on a pale sheet; on a dark sheet, a dark colour with a pale ring reads best', type: 'color', when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.ink', cat: 'routes', group: 'Stops', label: 'Colour of rings and figures', hint: 'The colour of a stop’s ring and of the figures in the pills', type: 'color', when: ['routes.kind', ['diagram']] },
+  { key: 'diagram.capital', cat: 'routes', group: 'Stops', label: 'Dot in a capital’s stop', hint: 'The stop of a capital has a dot at its centre (where the stars are drawn as stops)', type: 'bool', more: true, when: ['routes.kind', ['diagram']] },
 
   // ---- Places and regions
   { key: 'places.size', cat: 'places', group: 'Places', label: 'Size', hint: 'How large the symbols of places are drawn', type: 'num', min: 0.4, max: 3, step: 0.05 },
@@ -350,7 +386,7 @@ export const FIELDS: LookField[] = [
   { key: 'region.name', cat: 'places', group: 'This region', label: 'Its name', hint: 'Whether its name is written', type: 'pick', options: [['auto', 'Shown'], ['never', 'Not shown']], per: 'region', itemOnly: true },
 
   // ---- Legend and titles
-  { key: 'frame.kind', cat: 'legend', group: 'Frame', label: 'Frame', hint: 'A frame round the whole picture', type: 'pick', options: [['none', 'None'], ['atlas', 'Atlas frame'], ['chart', 'Chart frame'], ['display', 'Display frame']] },
+  { key: 'frame.kind', cat: 'legend', group: 'Frame', label: 'Frame', hint: 'A frame round the whole picture', type: 'pick', options: [['none', 'None'], ['atlas', 'Atlas frame'], ['chart', 'Chart frame'], ['display', 'Display frame'], ['diagram', 'Clean panels']] },
   // (D6009) The Atlas frame: two fine lines round the picture, with the letters and numbers of the map's index squares between them.
   { key: 'frame.colour', cat: 'legend', group: 'Frame', label: 'Colour', hint: 'The colour of the frame’s lines, letters and numbers', type: 'color', when: ['frame.kind', ['atlas', 'chart', 'display']] },
   { key: 'frame.margin', cat: 'legend', group: 'Frame', label: 'Paper round the frame', hint: 'How far the frame stands in from the edge of the picture', type: 'num', min: 0, max: 80, step: 1, when: ['frame.kind', ['atlas', 'chart', 'display']] },
@@ -381,6 +417,10 @@ export const FIELDS: LookField[] = [
   { key: 'display.date', cat: 'legend', group: 'Frame', label: 'The date among the facts', hint: 'Where the map has dates, the header’s line of facts ends with the date shown. Turn it off where a shot already shows its date. A map with the date stamp on never writes it twice', type: 'bool', when: ['frame.kind', ['display']] },
   { key: 'display.scale', cat: 'legend', group: 'Frame', label: 'Scale as a ticked bar', hint: 'The scale bar as a thin line with ticks. Off: the plain scale bar', type: 'bool', when: ['frame.kind', ['display']] },
   { key: 'display.ticks', cat: 'legend', group: 'Frame', label: 'Lit corners on the panels', hint: 'How strongly the four corners of each panel are picked out. At 0 a panel has only its fine line', type: 'num', ...pc, more: true, when: ['frame.kind', ['display']] },
+
+  // (D6018) The diagram's frame (render-engine/star-diagram.ts): no line round the sheet; the panels in its own hand.
+  { key: 'diagram.panelRound', cat: 'legend', group: 'Frame', label: 'Round corners of the panels', hint: 'How round the corners of the title, the key and the other panels are. At 0 they are square', type: 'num', min: 0, max: 24, step: 1, when: ['frame.kind', ['diagram']] },
+  { key: 'diagram.scaleBar', cat: 'legend', group: 'Frame', label: 'Scale as a thin bar', hint: 'The scale bar as one thin bar with its length beside it. Off: the plain scale bar', type: 'bool', when: ['frame.kind', ['diagram']] },
   { key: 'legend.title', cat: 'legend', group: 'Title block', label: 'Title block', hint: 'The map’s title and the line under it (written in the box above), in a corner of the frame', type: 'bool' },
   { key: 'legend.titlePos', cat: 'legend', group: 'Title block', label: 'Sits', hint: 'Which corner the title block sits in', type: 'pick', options: CORNERS, when: ['legend.title', []] },
   { key: 'legend.titleFont', cat: 'legend', group: 'Title block', label: 'Typeface', hint: 'The typeface of the title', type: 'font', when: ['legend.title', []] },
@@ -391,6 +431,10 @@ export const FIELDS: LookField[] = [
   { key: 'legend.keyPos', cat: 'legend', group: 'Legend', label: 'Sits', hint: 'Which corner the legend sits in', type: 'pick', options: CORNERS, when: ['legend.key', []] },
   { key: 'legend.powers', cat: 'legend', group: 'Legend', label: 'Powers', hint: 'The powers that hold ground at the moment shown', type: 'bool', when: ['legend.key', []] },
   { key: 'legend.routes', cat: 'legend', group: 'Legend', label: 'Kinds of route', hint: 'Each kind of route on the map, drawn as it looks', type: 'bool', when: ['legend.key', []] },
+  // (D6018) Off in every look before the Route diagram.
+  { key: 'legend.routeList', cat: 'legend', group: 'Legend', label: 'The routes themselves', hint: 'Each route the map shows at the moment: a piece of its line, its name (the name of its kind where it has none) and its whole length in light-years', type: 'bool', when: ['legend.key', []] },
+  { key: 'legend.routeTime', cat: 'legend', group: 'Legend', label: 'With the time each takes', hint: 'After a route’s length, how long it takes: where the route has a speed, or a traveller with dates', type: 'bool', when: ['legend.routeList', []] },
+  { key: 'legend.routeMost', cat: 'legend', group: 'Legend', label: 'Routes listed at most', hint: 'A map with more routes lists the first of them and says how many more there are', type: 'num', min: 1, max: 40, step: 1, more: true, when: ['legend.routeList', []] },
   { key: 'legend.signs', cat: 'legend', group: 'Legend', label: 'Signs of the stars', hint: 'Where stars are drawn as map signs, engraved signs or blips: the sign of a capital, of a major star and of the other stars', type: 'bool', when: ['legend.key', []] },
   { key: 'legend.places', cat: 'legend', group: 'Legend', label: 'Places and regions', hint: 'Each kind of place and region on the map', type: 'bool', when: ['legend.key', []] },
   { key: 'legend.scale', cat: 'legend', group: 'Scale and direction', label: 'Scale bar', hint: 'A bar of a round number of light-years, kept true at every zoom', type: 'bool' },

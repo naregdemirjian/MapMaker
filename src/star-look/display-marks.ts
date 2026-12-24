@@ -2,6 +2,7 @@
 // screen, the hatching's directions, a blip's size, the boxed tag of a power's name. No drawing here
 // (render-engine/star-command.ts draws), so that the tests can check every word and number.
 import type { LookReader } from './frame-room.ts';
+import { rgbOf, hexOf, isHex, type RGB } from './colour.ts';
 
 const num = (v: unknown, or = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : or);
 
@@ -80,4 +81,36 @@ export function tagBox(widths: number[], size: number, spacing: number): TagBox 
   const gap = Math.max(0, spacing) * size, text = widths.reduce((a, b) => a + b, 0) * size + gap * Math.max(0, widths.length - 1);
   const padX = size * 0.5, bar = Math.max(2, size * 0.3);
   return { w: bar + padX * 2 + text, h: size * 1.62, padX, bar, gap, text };
+}
+
+/** A colour with its hue turned by `degrees` round the colour wheel; as light and as strong as it was. Greys stay grey. */
+export function hueTurn(colour: string, degrees: number): string {
+  const turn = ((degrees % 360) + 360) % 360;
+  if (!turn || !isHex(colour)) return colour;
+  const [r, g, b] = rgbOf(colour).map((v) => v / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  if (d < 1e-9) return colour;
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (((h * 60 + turn) % 360) + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return hexOf([r1, g1, b1].map((v) => Math.round((v + m) * 255)) as RGB);
+}
+
+const turned = new Map<string, string>();
+
+/**
+ * One of the display's own colours as it is drawn (`screen.hue`): its hue turned by as many degrees as the look
+ * says, so that one setting gives a blue, an amber or a green display while each part's own colour stays what the
+ * user set. Only a look whose ground is a display has it; 0: every colour as set. The colours of powers and the
+ * warning colours (hazards, range rings, routes) never go through here.
+ */
+export function displayInk(get: LookReader, colour: string): string {
+  if (get('space.kind') !== 'screen') return colour;
+  const hue = num(get('screen.hue'));
+  if (!hue) return colour;
+  const key = `${colour}|${hue}`;
+  let out = turned.get(key);
+  if (out === undefined) { out = hueTurn(colour, hue); if (turned.size > 400) turned.clear(); turned.set(key, out); }
+  return out;
 }

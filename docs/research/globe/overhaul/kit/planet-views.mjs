@@ -2,6 +2,7 @@
 // orbit, looking down, its sunrise, its night side; and the Look panel with the camera's settings. Where its star is
 // large in its sky (D1006), two more: the planet before its star's face, and the star's edge beside the whole planet.
 // node planet-views.mjs <out> <port> <name> <preset or -> '<json of slider positions 0..1000>' [cameras]
+// (sliders: starMass, distance, eccentricity, radius, tilt, day, pressure, co2, clouds, water, heat; MORE=1 for the wider ranges.)
 // (cameras: a list of eye, true, visible; left out, all three. With CAMERAS=none, the look as it opens: for a build
 // before the cameras.)
 import { startServer, launch, newPage, wait, VIEWPORT } from '../../../../../scripts/ui-shots/lib.mjs';
@@ -32,10 +33,12 @@ try {
   await page.getByTestId('studio-step-interior').click();
   await page.getByTestId('studio-seed').fill('7');
   if (PRESET && PRESET !== '-') { await page.getByTestId('studio-start-from').click(); await page.getByTestId(`studio-preset-${PRESET}`).click(); }
-  const STEP = { starMass: 'star', distance: 'star', eccentricity: 'star', radius: 'body', tilt: 'body', day: 'body', pressure: 'air', co2: 'air', clouds: 'air', water: 'air', heat: 'interior' };
+  const STEP = { starMass: 'star', distance: 'star', eccentricity: 'star', radius: 'planet', tilt: 'planet', day: 'planet', pressure: 'air', co2: 'air', clouds: 'air', water: 'air', heat: 'interior' };
   for (const [id, pos] of Object.entries(JSON.parse(SLIDERS || '{}'))) {
     const tab = page.getByTestId(`studio-step-${STEP[id] ?? 'star'}`);
     if (await tab.count()) await tab.click();
+    // (MORE=1: the wider ranges, as a tilt past 90 degrees: a planet turning the other way.)
+    if (process.env.MORE) { const m = page.getByTestId('studio-more'); if (await m.count()) await m.check(); }
     await page.getByTestId(`studio-control-${id}`).fill(String(pos));
     await wait(page, 200);
   }
@@ -105,11 +108,14 @@ try {
         large,
         two: large ? { 'before-star': before, 'star-edge': { pos: mul(at(out), -R / Math.sin(8 * deg)), fwd: at(out - 7), up: n, fov: 58 } } : {},
         face: large ? before : { pos: mul(s, R + 2600), fwd: s, up: n, fov: Math.min(15, Math.max(1.5, (6 * half) / deg)) },
+        // (D1061) The lit face whole, from over the point under the star: where a one-faced world's cloud stands.
+        lit: { pos: mul(s, R * 3.6), fwd: mul(s, -1), up: n, fov: 40 },
         // (The fixed setting at which the star's face is at half the picture's 1.)
         faceStops: Math.max(-24, Math.round(2 * (g.settings.trueStops - Math.log2(Math.max(...f.sun.L, 1e-30) / 0.5))) / 2),
       };
     });
     const place = async (view, n) => { await page.evaluate((to) => window.__globe.goTo(to, true), view); await ready(); await shot(`${n}-${tag}`); };
+    await place(more.lit, 'lit-face');
     for (const [n, view] of Object.entries(more.two)) {
       await place(view, n);
       // (With SIZES=1: the same view as a still at four sizes, to see that the picture is the same whatever its size

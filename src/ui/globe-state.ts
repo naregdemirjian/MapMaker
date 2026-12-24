@@ -16,7 +16,7 @@ import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
 import { saveToExports } from './save-export.ts';
 import { inventedNow, openMayGlow, openSpec } from './globe-planet.ts';
-import { ownClouds } from './globe-weather.ts';
+import { cloudWidthAsked, ownClouds } from './globe-weather.ts';
 import { bareMap } from './globe-paint.ts';
 import { photoFirst } from './globe-heat.ts';
 import { borderPlayRuns } from './border-play.ts';
@@ -334,6 +334,10 @@ async function start(): Promise<void> {
         const v = view;
         view = null;
         v?.dispose();
+        // (D1063) The map's pictures went with the card's drawing: the globe made again is given them anew. (Before, it
+        // came back in "Your map" with the photograph's ground and no map on it, until the map changed.)
+        letDrawersGo();
+        flat.base = flat.detail = flat.turned = null;
         set({ ready: false, stats: null });
         const now = Date.now();
         losses = [...losses.filter((t) => now - t < 60000), now];
@@ -342,7 +346,7 @@ async function start(): Promise<void> {
       },
     });
     // (D1061) Close in, the Earth's clouds have fine shapes where invented planets have their weather (one switch).
-    view.cloudsFine = ownClouds();
+    view.cloudsFine = ownClouds(); view.cloudsWidth = cloudWidthAsked();
     view.setOwnFrame(ownFrame);
     view.hand = hand;
     view.points = points;

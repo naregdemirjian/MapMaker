@@ -4,7 +4,7 @@
 // taken away as one: "an attack of 1,000". Here: the set as part of a thing; its strikes laid out as plain rows of
 // numbers (place, yield, moment, and the number each draws its lot from), the same whenever asked; which of them lies
 // under a place; and the screen's seconds of each in a film, worked out for the whole set from a few askings.
-import { scatterItems, sizeAtStep, type Scatter } from './scatter.ts';
+import { scatterItems, scatterOut, sizeAtStep, type Scatter } from './scatter.ts';
 import { seedNumber } from './fields.ts';
 
 /** What makes a thing a set: its recipe (that of its first condition: where and when each strike falls) and its yields from the least to the most. */
@@ -24,7 +24,7 @@ export const setWords = (count: number) => `An attack of ${count.toLocaleString(
  * strikes) and the number its lot is drawn from. A single strike is one row; a set, one for each of its strikes, laid
  * out by its recipe. `box`: west, south, east, north of them all; `span`: the last one's delay.
  */
-export interface Strikes { n: number; lon: Float64Array; lat: Float64Array; kt: Float32Array; delay: Float64Array; seed: Int32Array; box: [number, number, number, number]; span: number }
+export interface Strikes { n: number; lon: Float64Array; lat: Float64Array; kt: Float32Array; delay: Float64Array; seed: Int32Array; box: [number, number, number, number]; span: number; /** (D13009) Where some were taken out of a set: each one's number in the set's layout (absent: its row's own). */ was?: Int32Array }
 
 /** The number a set's strike `j` draws its lot from: its own, from the set's seed. */
 export const strikeSeed = (setSeed: number, j: number) => ((Math.imul(setSeed | 0, 9973) + Math.imul(j + 1, 104729)) >>> 0) % 16777216;
@@ -32,16 +32,21 @@ export const strikeSeed = (setSeed: number, j: number) => ((Math.imul(setSeed | 
 const keptSets = new Map<string, Strikes>();
 /** A set's strikes (kept while the recipe stays; the same from the same recipe on every computer). */
 export function setStrikes(set: DisasterSet): Strikes {
-  const sc = set.scatter, key = `${sc.seed}|${sc.count}|${sc.widthKm}|${sc.spreadDays}|${set.least}|${set.most}|${sc.path.length}|${sc.path.map((p) => `${p[0]},${p[1]}`).join(';')}`;
+  const sc = set.scatter, key = `${sc.seed}|${sc.count}|${sc.widthKm}|${sc.spreadDays}|${set.least}|${set.most}|${sc.path.length}|${sc.path.map((p) => `${p[0]},${p[1]}`).join(';')}${sc.out?.length ? `|out ${sc.out.join(',')}` : ''}`;
   const kept = keptSets.get(key);
   if (kept) return kept;
-  const items = scatterItems(sc), n = items.length;
-  const s: Strikes = { n, lon: new Float64Array(n), lat: new Float64Array(n), kt: new Float32Array(n), delay: new Float64Array(n), seed: new Int32Array(n), box: [Infinity, Infinity, -Infinity, -Infinity], span: 0 };
-  for (let j = 0; j < n; j++) {
-    const it = items[j];
-    s.lon[j] = it.lon; s.lat[j] = it.lat; s.kt[j] = sizeAtStep(set.least, set.most, it.size); s.delay[j] = it.delay; s.seed[j] = strikeSeed(sc.seed, j);
-    if (it.lon < s.box[0]) s.box[0] = it.lon; if (it.lon > s.box[2]) s.box[2] = it.lon; if (it.lat < s.box[1]) s.box[1] = it.lat; if (it.lat > s.box[3]) s.box[3] = it.lat;
+  // (D13009: those taken out are passed over; each of the rest keeps the lot of its number in the layout.)
+  const items = scatterItems(sc), gone = scatterOut(sc), n = items.length - (gone?.size ?? 0);
+  const s: Strikes = { n, lon: new Float64Array(n), lat: new Float64Array(n), kt: new Float32Array(n), delay: new Float64Array(n), seed: new Int32Array(n), box: [Infinity, Infinity, -Infinity, -Infinity], span: 0, ...(gone ? { was: new Int32Array(n) } : {}) };
+  for (let k = 0, j = 0; k < items.length; k++) {
+    const it = items[k];
+    // (The span is the whole layout's: the rest play over the same seconds as before.)
     if (it.delay > s.span) s.span = it.delay;
+    if (gone?.has(k)) continue;
+    s.lon[j] = it.lon; s.lat[j] = it.lat; s.kt[j] = sizeAtStep(set.least, set.most, it.size); s.delay[j] = it.delay; s.seed[j] = strikeSeed(sc.seed, k);
+    if (s.was) s.was[j] = k;
+    if (it.lon < s.box[0]) s.box[0] = it.lon; if (it.lon > s.box[2]) s.box[2] = it.lon; if (it.lat < s.box[1]) s.box[1] = it.lat; if (it.lat > s.box[3]) s.box[3] = it.lat;
+    j++;
   }
   if (keptSets.size > 400) keptSets.delete(keptSets.keys().next().value!);
   keptSets.set(key, s);
