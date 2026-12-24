@@ -209,6 +209,18 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   alone. **For later briefs**: "the same dot for dot" is proven with stills (`kit/air/same.py`), not through the eye's
   camera, whose opening goes by the view before. **Started: "Step 3d: clouds with height"** (`max`; entries D1080 to
   D1094), beside the sky's third round; then 3b.
+- 24 December 2026, 21:30 UTC: **from here every new session runs on the second model, at `max`** (the user's words below).
+  The two at work on the most able one (4c, the sky; 3d, clouds with height) finish the try in hand, keep only what is
+  better, check and join; **no further round on either**: what falls short stands here as open, for after 31 December.
+  **The steps to come, in smaller pieces, each with one mark** (one session at a time on the drawing; beside it one that
+  shares no files):
+  1. **5a, many bodies: the numbers, and trial pictures** (started; entries D1110 to D1119). New files only: where a world's
+     stars, moons, planet and sister worlds stand on a date, their light, their shadows on each other; the drawing tried in
+     a scratch copy, with its cost. Nothing new in the app.
+  2. **3b, clouds in time** (after 3d has joined; entries D1095 to D1109): drift, seasons, storms on a path, light from below.
+  3. **5b, two and three suns in the app** (after 3b; entries D1120 to D1134).
+  4. **5c, moons, sister worlds, rings: lit balls, shadows, neighbours' light, the finder of eclipses** (entries D1135 to D1149).
+  5. Then step 6 (the user's own solar system on the globe), 7, 8, 9, 10 as the plan has them, in pieces of the same size.
 - 24 December 2026: **step 4's second round, "the sky richer": built, in place and joined** (D1045 to D1048; pictures:
   `docs/research/globe/overhaul/step4/round2/`, sheets 1 to 12: the sky before, D1042's and now side by side; sheet 12
   beside a photograph of the real night sky, ESO/S. Brunier, to judge by only). The dust is no longer one layer: a thin
@@ -283,6 +295,9 @@ In the user's words, added to as they give the tasks.
   biggest tasks, but yeah." (`docs/STREAMS.md`, "Effort")
 - 24 December 2026, asked whether the globe's colours should be stronger, as in the trial of D1019 beside today's globe:
   "Stronger colours".
+- 24 December 2026, evening, to the control room: "I only have 30% usage remaining for [the most able model] on my ultra plan.
+  So hurry up and finish up if you can", and on the steps still to come: "Surely [the second model] would be fine for globe."
+  To this area's main session: "When you can, start using [the second model] instead of [the most able]."
 
 ## What is yours
 
