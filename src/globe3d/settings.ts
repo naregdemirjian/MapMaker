@@ -98,7 +98,9 @@ export const lampLit = (look: MapLook): boolean => look === 'map' || look === 'a
 export const paleNames = (look: MapLook): boolean => look === 'tint' || look === 'night' || look === 'glass';
 
 /** (D447) The colour of the Earth's clear air (its scattering, the bluest 1): any other sky is scattered as its colour says. */
-export const EARTH_SKY = '#74abff';
+export const EARTH_SKY = '#7facff';
+/** (D1022) ...as it was written before the air's numbers were mended: a look kept with it has the Earth's sky, now as then. */
+const EARTH_SKY_WAS = '#74abff';
 export const DEFAULT_SETTINGS: GlobeSettings = {
   time: 0, speed: 0,
   clouds: true, cloudAmount: 1, cloudShadows: true,
@@ -169,6 +171,7 @@ export function cleanSettings(raw: unknown, now: number): GlobeSettings {
   if (GLOBE_WORLDS.some((w) => w.id === r.world) || r.world === 'invented') out.world = r.world as GlobeWorld;
   const colour = (k: 'seaColour' | 'landColour' | 'skyColour' | 'ringColour') => { const v = r[k]; if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) out[k] = v.toLowerCase(); };
   for (const k of ['seaColour', 'landColour', 'skyColour', 'ringColour'] as const) colour(k);
+  if (out.skyColour === EARTH_SKY_WAS) out.skyColour = EARTH_SKY;
   num('seaStrength', 0, 1); num('landStrength', 0, 1); bool('rings');
   num('ringInner', 1.05, 3.5); num('ringOuter', 1.1, 4); num('ringOpacity', 0, 1);
   if (out.ringOuter < out.ringInner + 0.05) out.ringOuter = Math.min(4, out.ringInner + 0.05);

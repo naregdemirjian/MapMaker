@@ -2,6 +2,7 @@
 // renderer nothing here is stored and nothing is random: clouds, dust and grain come from fixed
 // arithmetic on the look's own numbers, so the same map, view and look give the same picture on every
 // machine, in the preview and in every frame of an export.
+import { drawBearingRings } from './star-bearings.ts';
 import type { View } from './camera.ts';
 import { lightYearsPerPixel, applyFloor, floorToScreen, floorReach, cornerReach, deepPoint } from './camera.ts';
 import { leanOf } from './stars.ts';
@@ -340,6 +341,8 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
   const cx = view.cx, cy = view.cy, half = floorReach(view);
   const d = Math.hypot(o[0] - cx, o[1] - cy);
   const kind = look.str('grid.kind'), wide = look.num('grid.width'), labels = look.on('grid.labels');
+  // (D6015) Rings with bearings: a drawing of its own (star-bearings.ts).
+  if (kind === 'bearings') { drawBearingRings(ctx, view, radiusLy, look, towards, avoid, written); return; }
   const edge = radiusLy * pxPerLy;
   // A fixed spacing that would crowd the picture at this zoom is thinned to every 2nd, 5th, 10th… line.
   const gap = step * ([1, 2, 5, 10, 20, 50, 100, 200].find((m) => step * m * pxPerLy >= 9 * u) ?? 500);

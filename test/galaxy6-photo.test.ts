@@ -2,12 +2,13 @@
 // (What the graphics card draws by them is set against the study's kit in docs/research/galaxy-look/b2.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { starOf } from '../src/space/galaxy6-light.ts';
+import { redGiant, starOf } from '../src/space/galaxy6-light.ts';
 import type { Made6 } from '../src/space/galaxy6-making.ts';
 import { deepIn, type Eye6, type Held6, heldOf, leftOf, longLens, perPixel, showsLifted, type V3 } from '../src/space/galaxy6-photo.ts';
 import { FAR_GALAXIES, FRONT_STARS, SKY, SKY_NUMBERS, skyDirections, skyInView } from '../src/space/galaxy6-photo-sky.ts';
 import { drawnShare, faintestOld, LAWS_WIDE, lawTables, LN_AGE_SPAN, OLD_STARS, youngShare, LAWS_HIGH, strayedShare } from '../src/space/galaxy6-photo-stars.ts';
 import { armsLight, curveOf, DEVELOP, heldShare } from '../src/space/galaxy6-photo-tone.ts';
+import { MOST_FRONT, PLAIN_PRINT, printOf } from '../src/space/galaxy6-print.ts';
 import { milkyWayPlan, studioPlan } from '../src/space/galaxy6-plan.ts';
 import { newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { applyStart, startById } from '../src/space/galaxy-starts.ts';
@@ -55,7 +56,9 @@ test('the young that strayed bring their light out of the middle-aged stars\' (D
   const d = { old: -2.55, aged: -2.55, young: -2, before: 30 }, none = leftOf(d), some = leftOf({ ...d, strays: 1 }), all = strayedShare(5); assert.deepEqual(some.old, none.old); assert.deepEqual(leftOf({ ...d, strays: 0 }), none);
   strayedShare(-2.55).forEach((v, i) => { near(none.aged[i] - some.aged[i], v, 1e-9, 'what they bring is taken off'); assert.ok(v > 0 && v <= all[i] && all[i] < 0.7); }); assert.ok(all[2] > all[1], 'most of them are blue'); assert.deepEqual(strayedShare(-9), [0, 0, 0]);
   // few very bright ones, twice as many half a magnitude down; red ones among them
-  const t = lawTables(-2), row = (b: number): Float32Array => t.subarray((6 * LAWS_WIDE + b) * 4, (6 * LAWS_WIDE + b) * 4 + 4); for (let b = 4; b < 9; b++) assert.ok(row(b)[0] > 1.3 * row(b - 1)[0]); assert.ok(row(7)[1] > 0.3 && row(7)[1] < 0.7); assert.equal(row(14)[0], 0);
+  const t = lawTables(-2), row = (b: number): Float32Array => t.subarray((6 * LAWS_WIDE + b) * 4, (6 * LAWS_WIDE + b) * 4 + 4); for (let b = 4; b < 9; b++) assert.ok(row(b)[0] > 1.3 * row(b - 1)[0]); assert.ok(row(7)[1] > 0.6 && row(7)[1] < 0.9); assert.equal(row(14)[0], 0);
+  // (D3018) red giants as bright as those of real young clusters: they stand out among the blue stars, one in ten of a V magnitude's or more
+  assert.ok(Math.abs(redGiant(9) + 3.7) < 0.15 && Math.abs(redGiant(15) + 5.2) < 0.15 && redGiant(60) === redGiant(22) && redGiant(22) > -6.6);
 });
 
 test('the table of a cluster\'s stars holds the lightest and the heaviest that can be seen', () => {
@@ -72,8 +75,8 @@ test('the table of a cluster\'s stars holds the lightest and the heaviest that c
 
 test('a made galaxy\'s plain numbers are those of the study\'s camera', () => {
   const made = { ly: 1, unit: 0 } as unknown as Made6, of = (name: string): Held6['facts'] => { const { s, ly } = name === 'milky-way' ? milkyWayPlan() : studioPlan(start(name)); return heldOf({ ...made, ly, unit: s.unit }, s).facts; };
-  for (const [name, heart, thin] of [['milky-way', 111603.77, 0.144], ['m51', 88441.26, 0.18947], ['lens', 361805.16, 0.24], ['fleecy', 56280.8, 0.25714], ['ragged', 0, 0.72]] as const) {
-    const f = of(name); near(f.heart[0], heart, 0.002, `${name}, its heart`); near(f.thinDeep, thin, 0.001, `${name}, its thin glow`); assert.deepEqual([f.heart[1], f.oldDeep, f.length, f.thrown, ...f.young], [0.055, 0.3, 3.3, 0.5, 19.5, 8, 2.2], name);
+  for (const [name, heart, wide, thin] of [['milky-way', 60, 0.096, 0.144], ['m51', 47.55, 0.12632, 0.18947], ['lens', 194.5, 0.16, 0.24], ['fleecy', 30.26, 0.17143, 0.25714], ['ragged', 2, 0.072, 0.72]] as const) {
+    const f = of(name); near(f.heart[0], heart, 0.002, `${name}, its heart`); near(f.heart[1], wide, 0.001, `${name}, how wide it is`); near(f.thinDeep, thin, 0.001, `${name}, its thin glow`); assert.deepEqual([f.oldDeep, f.length, f.thrown, ...f.young], [0.3, 3.3, 0.5, 19.5, 8, 2.2], name);
   }
 });
 
@@ -97,7 +100,7 @@ test('the sky is fixed: a turn slides it, a nearer view spreads it, another lot 
 
 test('the camera sets itself: the arms at middle grey, light and shade there as they are to be, the bright middle held', () => {
   const { knee, stretch, dark } = curveOf(), show = (x: number): number => Math.asinh(x / knee) / stretch;
-  near(show(1), 0.46, 1e-9, 'the arms\' light'); near(show(dark), DEVELOP.sky, 1e-9, 'the sky');
+  near(show(1), 0.46, 1e-9, 'the arms\' light'); near(show(dark), PLAIN_PRINT.sky, 1e-9, 'the sky');
   near((Math.log(show(1.001)) - Math.log(show(0.999))) / (Math.log(1.001) - Math.log(0.999)), 1.35 / 2.2, 1e-4, 'light and shade');
   // blocks of a galaxy: a bright old middle, young arms; twice the light is twice the level, and the arms make it, not the middle
   const blocks = (k: number, middle: number): Float32Array => Float32Array.from({ length: 4 * 40 * 40 }, (_, i) => { const x = ((i >> 2) % 40) - 19.5, y = Math.floor((i >> 2) / 40) - 19.5, r = Math.hypot(x, y), arm = Math.exp(-(((r - 10) / 2) ** 2)); return k * ((i & 3) === 3 ? 0.6 * arm : middle * Math.exp(-r) + 0.2 * Math.exp(-r / 8) + arm); });
@@ -108,4 +111,17 @@ test('the camera sets itself: the arms at middle grey, light and shade there as 
   const most = broad[9900], held = Math.exp(most - (1 - s) * DEVELOP.soft * Math.log(1 + Math.exp((most - Math.log(DEVELOP.from)) / DEVELOP.soft))); near(show(held), DEVELOP.top, 0.02, 'the brightest hundredth');
   assert.equal(heldShare(new Float32Array(100).fill(Math.log(1.2))), 1); assert.equal(heldShare(new Float32Array(100).fill(-9)), 1);
   const four = new Float32Array(40000); broad.forEach((v, i) => { four[4 * i + 2] = v; }); assert.equal(heldShare(four, 2, 4), s);
+});
+
+test('each galaxy is taken and printed by a hand of its own, the default Milky Way as the study settled it', () => {
+  assert.equal(milkyWayPlan().s.print, PLAIN_PRINT); assert.deepEqual(printOf(7), printOf(7));
+  const all = Array.from({ length: 400 }, (_, lot) => printOf(lot)), over = (of: (p: (typeof all)[number]) => number): [number, number] => [Math.min(...all.map(of)), Math.max(...all.map(of))];
+  const within = (name: string, [a, b]: [number, number], least: number, most: number): void => assert.ok(a >= least - 1e-9 && b <= most + 1e-9 && b - a > 0.7 * (most - least), `${name}: ${a} to ${b}`);
+  within('stars before it', over((p) => p.front), 0.43, MOST_FRONT); within('far galaxies', over((p) => p.far), 0.53, 1); within('pink', over((p) => p.pink), 0.5, 1.42); within('colours', over((p) => p.vivid), 0.7, 1.12); within('red', over((p) => p.balance[0]), 0.89, 1.21);
+  within('grey', over((p) => p.grey), 0.42, 0.5); within('contrast', over((p) => p.contrast), 1.22, 1.55); within('sky', over((p) => 255 * p.sky), 4, 14);
+  // (any of them gives a curve on which the arms show at its grey and the sky at its own)
+  for (const p of all.slice(0, 20)) { const { knee, stretch, dark } = curveOf(p), show = (x: number): number => Math.asinh(x / knee) / stretch; near(show(1), p.grey, 1e-6, 'the arms'); near(show(dark), p.sky, 1e-6, 'the sky'); }
+  // more stars before a galaxy, fewer far galaxies behind it: the rest of the sky stays as it was
+  const lot = 5, D = skyDirections(lot, 4000, 3 * FRONT_STARS), e = longLens(40, 0, 0, 1000, 700), count = (front: number, far: number): number[] => { const a = skyInView(D, lot, e, 4000, 1, { front, far }), n = [0, 0]; for (let i = 0; i < a.length; i += SKY_NUMBERS) n[a[i + 3] === SKY.star ? 1 : 0]++; return n; };
+  const one = count(1, 1), many = count(3, 1), few = count(1, 0.3); assert.ok(many[1] > 2 * one[1] && many[0] === one[0]); assert.ok(few[0] < 0.6 * one[0] && few[1] === one[1]);
 });

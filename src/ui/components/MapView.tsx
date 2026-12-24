@@ -78,7 +78,7 @@ import type { LabelInfo } from '../../render-engine/map-renderer.ts';
 import { strokeAtScreen, strokeDistance, movedPath, scaledStroke, strokeCentre, resizeHandle } from '../../terrain/stroke-edit.ts';
 import { simplifyStroke, type RiverShape } from '../../terrain/river-course.ts';
 import { paintedCover } from '../../terrain/cover.ts';
-import { riversSoon } from '../../terrain/river-cache.ts';
+import { riversSoon, runsRivers } from '../../terrain/river-cache.ts';
 import { detailNeed, type DetailGrid } from '../../terrain/detail.ts';
 import { detailStack, detailLoading } from '../../terrain/detail-cache.ts';
 import { closeColours } from '../../terrain/mapcolour-tiles.ts';
@@ -675,7 +675,7 @@ function TheMap() {
     // the moment shown; none are drawn until that is worked out.)
     const simDef = simOf(space), follows = !!simDef && simDef.engine === 2;
     const rain = follows && carved && on('rivers') ? s.simRunoffAt(simDef!, Number(/:paleo:(\d+(?:\.\d+)?)/.exec(ground!.key)?.[1] ?? 0)) : null;
-    const rivers = carved && (planetOf(space) || simulated) && on('rivers') ? (follows ? (rain ? riversSoon(carved.grid, carved.key, () => store.notify(), rain) : null) : riversSoon(carved.grid, carved.key, () => store.notify())) : null;
+    const rivers = carved && (planetOf(space) || simulated) && on('rivers') && runsRivers(planetOf(space)) ? (follows ? (rain ? riversSoon(carved.grid, carved.key, () => store.notify(), rain) : null) : riversSoon(carved.grid, carved.key, () => store.notify())) : null;
     riversDrawn.current = carved && on('rivers') ? carved.rivers : [];
     // The land's colours in the satellite look (D100): Earth's land cover, or a planet's biomes.
     // (With the biomes painted over it, D169.)

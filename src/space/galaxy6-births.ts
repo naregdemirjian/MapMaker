@@ -33,7 +33,7 @@ export function groundFor(f: Pick<Foundation6, 'more' | 'sheet'>): Pick<BirthGro
 }
 /** The births' ground, from a foundation or what they ask of one. Its slow fields are made when a group asks for them (two groups' at once), no more than those kept. */
 export function birthGround(s: Make6, f: Pick<Foundation6, 'more' | 'sheet'> | Pick<BirthGround, 'n' | 'may' | 'height'>): BirthGround {
-  const lot = s.lot * 1000, g = 'may' in f ? f : groundFor(f), wave = several([0.8, 0.35], [0.6, 1.2]), slow = near(1);
+  const lot = s.lot * 1000, g = 'may' in f ? f : groundFor(f), wave = several([0.45, 0.3], [0.6, 1], [0.66, 3]), slow = near(1);
   const kept = (make: (pair: number) => [Float32Array, Float32Array]) => { let have = -1, two: [Float32Array, Float32Array]; return (group: number): Float32Array => { if (have !== group >> 1) { have = group >> 1; two = make(have); } return two[group & 1]; }; };
   return { ...g, uneven: kept((p) => twoFields(g.n, lot + 2003 + 10 * p, wave, wave)), wander: kept((p) => twoFields(g.n, lot + 2005 + 10 * p, slow, slow)) };
 }
@@ -43,7 +43,8 @@ export interface GasMap { n: number; a: Float32Array }
 /**
  * How many clusters of a group are to be expected in each cell of its gas's map: star birth goes a little faster than the
  * gas is dense, and holds itself in: where much is born the gas is blown away, so no stretch of an arm outshines the
- * others by far.
+ * others by far. And where it goes on is left to chance on three sizes, a complex, a group of them, a stretch of an arm
+ * (D3018): some shine, others are quiet; the older the stars, the more they have mixed since.
  */
 export function expected(s: Make6, g: BirthGround, gas: GasMap, group: number): Float32Array {
   // (what would be born, broadly: on cells of 160 pc)
@@ -55,12 +56,12 @@ export function expected(s: Make6, g: BirthGround, gas: GasMap, group: number): 
   }
   const broad = soften(w, few, (0.45 * few) / (2 * EXT)), mid: number[] = [];
   for (let j = 0; j < few; j++) for (let i = 0; i < few; i++) { const r = Math.hypot(i + 0.5 - few / 2, j + 0.5 - few / 2) * ((2 * EXT) / few); if (r > 5 && r < 12) mid.push(broad[j * few + i]); }
-  const top = b.hold * quantile(mid, 0.8), hold = broad.map((v) => 1 / Math.sqrt(1 + (v / top) ** 2));
+  const apart = b.uneven * Math.max(1 - (AGES[group] + AGES[group + 1]) / 500, 0.6), top = b.hold * quantile(mid, 0.8), hold = broad.map((v) => 1 / Math.sqrt(1 + (v / top) ** 2));
   let sum = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const c = j * n + i; if (!out[c]) continue;
     const x = ((i + 0.5) / n) * 2 * EXT - EXT, y = ((j + 0.5) / n) * 2 * EXT - EXT;
-    sum += out[c] *= between(hold, few, x, y) * Math.exp(b.uneven * un[at[j] * g.n + at[i]]);
+    sum += out[c] *= between(hold, few, x, y) * Math.exp(apart * un[at[j] * g.n + at[i]]);
   }
   const many = (b.clusters * (AGES[group + 1] - AGES[group])) / AGES[AGES.length - 1] / (sum || 1);
   for (let c = 0; c < out.length; c++) out[c] *= many;

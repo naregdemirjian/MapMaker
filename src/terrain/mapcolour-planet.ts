@@ -4,6 +4,7 @@
 // model's temperature and rain. No photograph, no grain.
 import type { ElevationGrid } from './grid.ts';
 import { airMoisture, biomeColours, equatorRain, rainBelt, warmthAt, EARTH_CLIMATE, type Biome, type Climate } from './biomes.ts';
+import { ownRockAt, type ClimatePicture } from './mapcolour-climate.ts';
 import { climateMapColour, coldForSnow, landFromClimate, mapColour, moistureOf, noLand, snowCover, MAP_COLOURS } from './mapcolour.ts';
 
 const ss = (x: number, lo: number, hi: number): number => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
@@ -46,11 +47,13 @@ function tableOf(rule: FarRule): Float32Array {
   return data;
 }
 /** A place's colour from its table, its lasting snow (0 to 1) laid over it: 0 to 255, into `out` from `o`. */
-function fromTable(land: Float32Array, warmth: number, moisture: number, snow: number, out: Uint8Array, o: number): void {
+function fromTable(land: Float32Array, warmth: number, moisture: number, snow: number, out: Uint8Array, o: number, own: ArrayLike<number> | null = null): void {
   const x = Math.min(TABLE_W - 1.001, Math.max(0, (warmth - TABLE_FROM) * 4)), y = Math.min(TABLE_M - 1.001, moisture * (TABLE_M - 1));
   const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = 3 * (j * TABLE_W + i), b = a + 3 * TABLE_W, white = MAP_COLOURS.snow;
   for (let q = 0; q < 3; q++) {
-    const c = (land[a + q] * (1 - u) + land[a + 3 + q] * u) * (1 - v) + (land[b + q] * (1 - u) + land[b + 3 + q] * u) * v;
+    let c = (land[a + q] * (1 - u) + land[a + 3 + q] * u) * (1 - v) + (land[b + q] * (1 - u) + land[b + 3 + q] * u) * v;
+    // (D4022) The planet's own rock under the snow: its crust's tone, its scorched rock (ownRockAt).
+    if (own) c = Math.min(1, c * own[0]) * (1 - own[4]) + own[1 + q];
     out[o + q] = Math.round((c + (white[q] - c) * snow) * 255);
   }
 }
@@ -100,14 +103,18 @@ export function planetMapColours(grid: ElevationGrid, radiusKm: number, climate:
  * model's pictures of the year's mean temperature (°C), rain and snow (mm a year) and, where there is one, the share
  * of the year that ice and snow lie (0 to 1), all laid like `pixels` (RGBA). `wet`: how far its air carries water (wetAir).
  */
-export function climateMapColours(pixels: Uint8Array, temp: Float32Array, rain: Float32Array, ice: Float32Array | null, plants = true, wet = 0): Uint8Array {
+export function climateMapColours(pixels: Uint8Array, temp: Float32Array, rain: Float32Array, ice: Float32Array | null, plants = true, wet = 0, rock: { width: number; picture: ClimatePicture } | null = null): Uint8Array {
   const out = pixels.slice(), n = temp.length, land = tableOf(plants ? 'simulated' : 'bare');
+  // (D4022) `rock`: the planet's own rock by its climate's picture (its crust's tone on a world without seas, its
+  // ground scorched dry), `pixels` being `width` across; none: as before.
+  const W = rock?.width ?? 0, H = W ? n / W : 0, own = rock && (rock.picture.tone || rock.picture.baked) ? new Float32Array(5) : null;
   for (let k = 0; k < n; k++) {
     const t = temp[k];
     // (D4015: a cold land where next to nothing falls is bare, as in the planet's own kinds of land.)
     let snow = coldForSnow(t) * snowCover(rain[k], wet);
     if (ice) snow = Math.max(snow, ss(ice[k], 0.8, 0.97));
-    fromTable(land, t, moistureOf(rain[k], t), snow, out, 4 * k);
+    if (own) ownRockAt(rock!.picture, ((k % W) + 0.5) / W, (Math.floor(k / W) + 0.5) / H, own);
+    fromTable(land, t, moistureOf(rain[k], t), snow, out, 4 * k, own);
   }
   return out;
 }

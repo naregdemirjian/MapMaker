@@ -13,7 +13,7 @@ import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { FIRST_HIGH, Frame6, type Galaxy6, type Jobs6, type Kind6, Light6, MOST_PIXELS, once, type Parts6, type Ready6, SAMPLES } from './galaxy6-ready.ts';
 import { exposureAt, eyeAt, eyeKey } from './galaxy6-view-eye.ts';
 import { TAKEN_FS } from './galaxy6-view-glsl.ts';
-import { SKY_SHOWN } from './galaxy6-view.ts';
+import { skyShown } from './galaxy6-view.ts';
 
 /** What the engine gives (galaxy-volume.ts): the card's time and what each kind of work costs, as the map's view has them; between two slices the page has its turn, and the picture may be stopped there. */
 export interface FinalHost6 { allow(): number; sent(parts: Parts6): void; unit(kind: Kind6): number; turn(): Promise<void>; check(): void; /** Told how far the galaxy and its first picture are (of 1), until the first tile can be asked for. */ ready?(share: number): void }
@@ -128,7 +128,7 @@ export class Final6 {
     if (near) near.only = by > 1 ? null : d.level; r.only = by > 1 ? null : d.step;
     if (this.lightOf !== light) { this.lightOf = ''; const half = r.near?.lacks(e) ? 0.8 : 0; await this.ready(e, (s) => tell?.(half * s)); const h = r.heldFor(e, perPixel(e), r.h); await this.run(r.light(f, h, e, this.lit, { lifted: showsLifted(e) && !!h.lifted, to: by > 1 ? 1 : this.rays, of: this.rays }), { n: 0 }, (s) => tell?.(half + (1 - half) * s)); }
     const m = exposureAt(r.meter, this.eye);
-    await this.run([once(() => { f.tone.level = m.level; f.tone.share = m.share; }), ...f.tone.develop({ smooth: f.smooth, points: f.points, sky: f.heaven }, this.dials, r.h.facts.lot).filter((j) => j.units > 1)]);
+    await this.run([once(() => { f.tone.level = m.level; f.tone.share = m.share; }), ...f.tone.develop({ smooth: f.smooth, points: f.points, sky: f.heaven }, this.dials, r.h.facts).filter((j) => j.units > 1)]);
     this.lightOf = light;
   }
   /** The ways to cut a large picture into parts: as large as the pieces they need find room for (no finer than `most`). */
@@ -177,14 +177,14 @@ export class Final6 {
       const h = r.heldFor(e, perPixel(e), r.h), mid = middleOf(e), base = middleOf(eyeAt(eye, 1 / by)), size = Math.min(eye.width, eye.height) / FIRST_HIGH;
       await this.run([
         ...r.light(p.light, h, e, this.lit, { lifted: showsLifted(eye) && !!h.lifted, to: this.rays, of: this.rays, big: Math.max(size, 1) }),
-        ...p.tone.develop({ smooth: p.light.smooth, points: p.light.points, sky: p.light.heaven }, w.tone as Wide6, this.dials, r.h.facts.lot, { part: [e.part!.x, e.part!.y], to: [1 / by, base[0] - mid[0] / by, base[1] - mid[1] / by], colour: DEVELOP.colour }),
+        ...p.tone.develop({ smooth: p.light.smooth, points: p.light.points, sky: p.light.heaven }, w.tone as Wide6, this.dials, r.h.facts, { part: [e.part!.x, e.part!.y], to: [1 / by, base[0] - mid[0] / by, base[1] - mid[1] / by], colour: DEVELOP.colour }),
       ]);
       from = p.tone.picture;
     } else from = w.tone.picture;
     // laid over another sky its own is taken off; see-through its light is its opacity
     if (this.ask.over || this.ask.alpha) {
       const gl = card.gl; if (this.taken && (this.taken.w !== from.w || this.taken.h !== from.h)) { card.free(this.taken); this.taken = null; }
-      const to = (this.taken ??= card.pic(from.w, from.h, gl.RGBA8, false)), light = from; await this.run([card.pass('tone', to, WHOLE_VS, TAKEN_FS, () => ({ u_from: light, u_dark: SKY_SHOWN, u_clear: this.ask.alpha }), 2) as PhotoJob]); from = to;
+      const to = (this.taken ??= card.pic(from.w, from.h, gl.RGBA8, false)), light = from; await this.run([card.pass('tone', to, WHOLE_VS, TAKEN_FS, () => ({ u_from: light, u_dark: skyShown(r.h.facts.print), u_clear: this.ask.alpha }), 2) as PhotoJob]); from = to;
     }
     let out: Uint8Array | null = null; await this.run(this.back(from, edge, g.w, g.h, (a) => { out = a; })); this.host.check(); return out!;
   }

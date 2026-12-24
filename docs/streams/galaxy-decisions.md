@@ -3,6 +3,45 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3018 (24 December 2026): look 6, the galaxy as a whole and its kinds (step 5, part C)
+
+**Why.** What judges and the parent session had named: hardly an orange star among the blue ones; star clouds as an even rim; no bright point in the middle of two-armed and ragged galaxies; from the side a lane of dust as smooth as a ribbon; a golden oval where the bar should be; and five galaxies like five prints of one photographer.
+
+**Red giants.** The study's law had them up to a magnitude and a half too faint, and the last step of the developing, which softens colour as a camera's cells do, made the few that stood out pale. Now a giant of 9 Suns has a V magnitude of -3.7, one of 15 -5.2, of 22 and more -6.3 (the Perseus double cluster), and what stands out keeps its own colour; the glow between stays soft.
+
+**Groups.** Where star birth goes on is left to chance on three sizes: a complex, a group of them, a stretch of an arm. The older the stars, the more they have mixed since. As many stars in all, the same arms.
+
+**A middle.** Stars stand ever closer towards a galaxy's middle, up to one small cluster: its light is laid in four steps, each a third as wide as the one before; and what is brighter than four fifths of white is held back harder. So it rises to one bright point, where a burnt patch was. A ragged galaxy has a small one, off its middle.
+
+**Dust out of the disc** (`galaxy6-lifted.ts`). Young stars' winds and explosions push gas up out of the layer; in NGC 891 and NGC 4013, seen edge-on, a net of fine threads stands out of the lane, dense at its edge. It is pushed up in walls, and where two walls cross runs a thread: threads lie where two slow numbers are both near nothing, thick ones and fine ones about them, knotted, in every direction. They thin
+out by 130 parsecs; higher up only plumes here and there have them. What each ray meets is added up once for a view at rest, in 16 shares of its way; a moving view takes a smooth veil that holds as much. It shows whole up to 10 degrees above the disc and is gone at 25.
+
+**The bar's dust** (`b5-11-the-bar-and-the-ring.jpg`). An even brown wash lay over the golden middle, with one lane that stopped dead. A real bar has swept its surroundings, the gas has fallen into two lanes and to the ring. So the space beside it is nearly empty; on each side runs a torn dark lane, looser towards its end, where it turns over into the arm that trails from there, with threads falling in from
+behind. (A hundredth less gas in all.) *The lens-shaped galaxy's ring*, an even band with grooves like a record's, is torn into arcs of unequal breadth.
+
+**The bar's light** (the parent session's measurement; `b5-12-the-bars-light.jpg`). As pictures show it, how bright it is beside the bar against on it, at shares of the bar's half length:
+
+| | 0.3 | 0.45 | 0.6 | 0.75 | 0.9 |
+|---|---|---|---|---|---|
+| NGC 1073, 1300, 1365 | .71 to .90 | .52 to .63 | .37 to .44 | .28 to .44 | .28 to .42 |
+| the user's picture | .78 | .67 | .60 | .56 | .49 |
+| ours before (with the dust swept) | .83 (.88) | .70 (.80) | .66 (.74) | .70 (.71) | .77 (.71) |
+| **now** | .78 | .63 | .52 | .46 | .48 |
+
+*The cause*: the disc's old stars were thinned out beside the bar, those of middle age not at all, and the bar faded from its middle on. A bar is made of the disc's own stars: now one in 25 of both is left beside it, and the bar is even along its length, ends clearly and falls off softly to its sides; as much light in all. One law for every barred galaxy: the studio's barred one gains most.
+
+**From the side** a bright hair line and rows of white dots and dark beads looked drawn. *One cause*: near in, the threads' thin dust is less than nothing between threads (so that a gap is a gap from above); a ray almost along the disc stays in it so long that it undid the dust before it. Rays that slant less than ten degrees now take nothing there.
+
+**A hand for each** (`galaxy6-print.ts`). By its lot a galaxy is taken and printed by a hand of its own: our own stars before it and far galaxies behind it, how dark the sky was left and of what colour, how warm, how colourful, how hard printed, how strong its pink; ranges as measured on 22 real photographs. **The default Milky Way keeps the plain hand it had**, its arms, lot, star systems and names.
+
+**Measured.** Of the stars that stand out at 8.7 parsecs a pixel, blue / white / orange: 45 / 44 / 11 % before, 63 / 16 / 22 % now; M83 57 / 25 / 18, M51 41 / 26 / 34. In the app without a graphics card, the same hour, before the mends since the judges' round and after: a frame while turning 106 and 113 ms at latitude 28, 90 and 85 at latitude 12; at rest from low down 473 and 487 MB on the card, and at most 790 and 817 while the app also makes the map's small picture, which has a galaxy of its own.
+
+**Seen and judged**: `b5-5` to `b5-12`, the app itself in `b5-10-in-the-app.jpg`. Nine fresh judges (round 8 in `BLIND.md`) still find ours out: fleecy 77 % sure (85 in round 7), ragged 86 (95), two arms 92 (93), the Milky Way as it opens 96 (90), lens 97 (91). The bar, the lens's ring and the view from the side were mended after it, not judged again.
+
+**Tried and not kept.** Lifted dust on curtains across the view: upright strokes again; sampled finely along each ray: 15 times slower; as clouds: loose flakes; its threads drawn out upwards: grass. A bar as hard at its sides as at its ends: a plank. A trace of dust left beside the bar: the hair line stayed. The lens's ring nearer to its middle: leather. Colours not softened: coloured noise close in.
+
+**Seen, not mended.** Left of the two-armed kind's middle a patch of short parallel dashes (for step 6). Turned fast at latitude 12 without a graphics card the last picture is dragged along, smeared, for some seconds (for step 8). At latitude 12 the young clusters of the far inner arm lie in one thin row. **Not checked**: a real graphics card; zoom 5.4 and nearer; posters and films beyond their tests.
+
 ## D3017 (24 December 2026): look 6 close in: stars of every brightness, pink clouds with an inside, the broad dust made of wisps (step 5, part B)
 
 **Why.** From zoom 3 on the many old stars read as a camera's coloured noise and pink clouds as smudges. And the parent session found a fault part A had brought: seen from low down, smooth brown bars, as if sprayed, beside the pink clouds.

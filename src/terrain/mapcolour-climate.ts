@@ -21,6 +21,13 @@ export interface ClimatePicture {
   ice: Float32Array;
   /** The bare ground's tone by the rock at the surface: red, green and blue as shares of the mean bare ground's (1: the mean); none: plain sand and stone. */
   rock?: Float32Array;
+  /**
+   * (D4022) The planet's own rock, where its own look knows the ground by it (planet/life/kind.ts, D259). `tone`: on
+   * a world without seas the bare ground's lightness by its crust (the dark basalt of its old sea floors under 1, its
+   * old continents over it), laid on after the band of lightness. `baked`: ground scorched dry, four numbers each: its
+   * rock's colour (red, green, blue, 0 to 1, times its share) and its share of the ground (0 to 1). None: neither.
+   */
+  tone?: Float32Array; baked?: Float32Array;
   /** How fast it gets colder with height (K a km), the planet's radius (km), and whether anything grows on it. */
   lapse: number; radiusKm: number; plants: boolean;
   /** Where its sea lies frozen (0 to 255, the ice's edge at 128), a picture of its own size; none: no sea freezes. */
@@ -105,6 +112,31 @@ const DEGREE_0 = -45, DEGREE_PER = 10, DEGREE_N = 901, SNOWING = new Float32Arra
 
 const ss = (x: number, lo: number, hi: number): number => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
 
+/**
+ * (D4022) The planet's own rock laid on `count` bare-ground colours (red, green, blue, 0 to 1, from `o` in `out`) at
+ * the picture's place `k`: toned by its crust, and its scorched rock's colour by that rock's share.
+ */
+function ownRock(pic: ClimatePicture, k: number, out: Float32Array | number[], o: number, count: number): void {
+  const t = pic.tone ? pic.tone[k] : 1, b = pic.baked, w = b ? b[4 * k + 3] : 0;
+  if (t === 1 && !(w > 0)) return;
+  for (let q = 0; q < 3 * count; q++) out[o + q] = Math.min(1, out[o + q] * t) * (1 - w) + (w > 0 ? b![4 * k + (q % 3)] : 0);
+}
+/**
+ * (D4022) The same from afar: what to lay on the bare ground of the far picture's place (`u`, `v`: 0 to 1 across and
+ * down the planet), read smoothly between the picture's cells: into `at` its tone, then its scorched rock's colour
+ * times its share, and that share. Whether there is anything to lay.
+ */
+export function ownRockAt(pic: ClimatePicture, u: number, v: number, at: Float32Array | number[]): boolean {
+  if (!pic.tone && !pic.baked) return false;
+  const W = pic.width, H = pic.height, x = u * W - 0.5, y = Math.min(H - 1, Math.max(0, v * H - 0.5));
+  const i0 = Math.floor(x), j0 = Math.min(H - 1, Math.floor(y)), j1 = Math.min(H - 1, j0 + 1), fx = x - i0, fy = y - j0;
+  const a = j0 * W + ((i0 % W) + W) % W, b = j0 * W + (((i0 + 1) % W) + W) % W, c = j1 * W + ((i0 % W) + W) % W, d = j1 * W + (((i0 + 1) % W) + W) % W;
+  const wa = (1 - fx) * (1 - fy), wb = fx * (1 - fy), wc = (1 - fx) * fy, wd = fx * fy;
+  at[0] = pic.tone ? pic.tone[a] * wa + pic.tone[b] * wb + pic.tone[c] * wc + pic.tone[d] * wd : 1;
+  for (let q = 0; q < 4; q++) at[1 + q] = pic.baked ? pic.baked[4 * a + q] * wa + pic.baked[4 * b + q] * wb + pic.baked[4 * c + q] * wc + pic.baked[4 * d + q] * wd : 0;
+  return true;
+}
+
 /** The numbers the rule keeps of each cell of a planet's climate (ClimateCells.data). */
 export const CLIMATE_N = 10;
 const cellsOf = new WeakMap<ClimatePicture, Float32Array>(), wetOf = new WeakMap<ClimatePicture, number>();
@@ -123,6 +155,8 @@ export function climateCells(pic: ClimatePicture): Float32Array {
     out[o] = g[0]; out[o + 1] = g[1]; out[o + 2] = g[2];
     groundColour(Math.min(1, GREY_GROUND[0] * r), Math.min(1, GREY_GROUND[1] * gr), Math.min(1, GREY_GROUND[2] * b), 1, g);
     out[o + 3] = g[0]; out[o + 4] = g[1]; out[o + 5] = g[2];
+    // (D4022) The planet's own rock: its crust's tone on a world without seas, and its own colour where it is scorched dry.
+    if (pic.tone || pic.baked) ownRock(pic, k, out, o, 2);
     // (Under lasting ice the snow line lies at the ground, and all of it is white however little falls there, D4015.)
     const lasting = ss(pic.ice[k], 0.3, 0.7);
     out[o + 6] = pic.mean[k]; out[o + 7] = Math.max(0, pic.rain[k], WHOLE_SNOW * lasting);

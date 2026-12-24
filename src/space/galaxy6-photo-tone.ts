@@ -3,28 +3,35 @@
 //   2 there light and shade stand 1.35 times as strongly as in truth: between television's 1.2 and slide film's 1.5
 //   3 the sky's own faint glow shows at 9 of 255, a little blue
 //   4 broad light brighter than half as much again as the arms' is held back just so far that the middle's brightest
-//     hundredth comes out at four fifths of white: only its nucleus and the stars go beyond
+//     hundredth comes out at four fifths of white; what is brighter still is held back harder, so that a middle keeps its
+//     shape (D3018): only its nucleus and the stars go white
 //   5 the colours are true; each of the three goes through the one curve by itself, as in film: milder in the light, pale
 //     near white, and dust is brown, not orange
-//   6 last, the colour (never the light) is softened a little, as in every camera whose cells see one colour each
+//   6 last, the colour (never the light) is softened a little, as in every camera whose cells see one colour each; but what
+//     stands out of the glow, a star, keeps its own (D3018): else every orange giant came out pale
 // 1 and 2 give the curve's two numbers: y = asinh(I / k) / a, the stretch astronomers use (Lupton and others 2004), I in
 // units of the arms' light. The wide things (the lens's glow, the holding back) are worked out in smaller pictures.
 import type { Card6, Pic, Value } from './galaxy6-card.ts';
 import { CHANCE, PHOTO_HEAD, WHOLE_VS } from './galaxy6-photo-glsl.ts';
-import type { Look6, PhotoJob } from './galaxy6-photo.ts';
+import type { Facts6, Look6, PhotoJob } from './galaxy6-photo.ts';
+import { PLAIN_PRINT, type Print6 } from './galaxy6-print.ts';
 
 export const DEVELOP = {
-  grey: 0.46, contrast: 1.35, sky: 9 / 255, skyColour: [0.72, 0.86, 1.42] as const,
   /** Where the holding back begins (the arms' light 1), how softly, how wide its broad light is (pixels), what counts as an edge. */
   from: 1.5, soft: 0.35, wide: 61, edge: 0.25, top: 0.8, burnt: 0.01, least: 0.15,
+  /** How fast broad light brighter still may rise (the middle of a galaxy is up to a hundred times as bright as its arms): so that it keeps its shape up to the small cluster in its very middle. */
+  last: 0.18,
   /** The lens's glow: how much of the light goes 3 pixels wide and 14 pixels wide. */
   glow: [0.07, 0.03] as const, noise: 0.006,
   /** How wide the colour is softened (pixels). (1: the grain of colour in the study's pictures as they were judged, as JPEGs; 2 washed out the small pink clouds.) */
   colour: 1,
+  /** By how much a star is lighter than what lies about it (of 1) where it begins to keep its own colour, and where it has all of it. */
+  own: [0.04, 0.14] as const,
 };
 
-/** The curve's numbers: its knee k and its stretch a, and the light that shows as the sky's grey. */
-export function curveOf(grey = DEVELOP.grey, contrast = DEVELOP.contrast, sky = DEVELOP.sky): { knee: number; stretch: number; dark: number } {
+/** The curve's numbers for a print: its knee k and its stretch a, and the light that shows as the sky's grey. */
+export interface Curve6 { knee: number; stretch: number; dark: number }
+export function curveOf({ grey, contrast, sky }: Pick<Print6, 'grey' | 'contrast' | 'sky'> = PLAIN_PRINT): Curve6 {
   let a = 0.05, b = 60;
   for (let i = 0; i < 60; i++) { const u = (a + b) / 2; if (u / Math.sqrt(1 + u * u) / Math.asinh(u) > contrast / 2.2) a = u; else b = u; }
   const u = (a + b) / 2, stretch = Math.asinh(u) / grey;
@@ -49,8 +56,8 @@ export function armsLight(blocks: Float32Array): number {
 }
 
 /** How fast the broad light may still rise above the holding back's beginning, for its brightest hundredth to come out right. `broad`: its logarithm all over the picture (every `step`-th number of the list from `first` on). */
-export function heldShare(broad: Float32Array, first = 0, step = 1): number {
-  const { knee, stretch } = curveOf(), low = Math.log(0.5), on: number[] = [];
+export function heldShare(broad: Float32Array, first = 0, step = 1, { knee, stretch }: Curve6 = curveOf()): number {
+  const low = Math.log(0.5), on: number[] = [];
   for (let k = first; k < broad.length; k += step) if (broad[k] > low) on.push(broad[k]);
   if (!on.length) return 1;
   const s = Float32Array.from(on).sort(), at = (s.length - 1) * (1 - DEVELOP.burnt), i = Math.floor(at), most = s[i] + (at - i) * (s[Math.min(i + 1, s.length - 1)] - s[i]);
@@ -58,9 +65,12 @@ export function heldShare(broad: Float32Array, first = 0, step = 1): number {
   return most > top ? Math.min(Math.max((top - from) / Math.max(most - from, 1e-3), DEVELOP.least), 1) : 1;
 }
 
+/** The broad light (its logarithm) that comes out at `top` when it is so held back. */
+const highest = (share: number, { knee, stretch }: Curve6): number => { const from = Math.log(DEVELOP.from); return from + (Math.log(knee * Math.sinh(DEVELOP.top * stretch)) - from) / share; };
+
 /** The light of a pixel, the camera set: what came in, spread a little by the lens, over the sky's own faint glow. */
 const LIGHT = `
-uniform sampler2D u_smooth, u_points, u_sky, u_near, u_far; uniform float u_back, u_gain; uniform vec2 u_glow; uniform vec3 u_dark;
+uniform sampler2D u_smooth, u_points, u_sky, u_near, u_far; uniform float u_back; uniform vec2 u_glow; uniform vec3 u_gain, u_dark;
 vec3 lens(vec2 p) { return u_glow.x * textureLod(u_near, p / (2.0 * vec2(textureSize(u_near, 0))), 0.0).rgb + u_glow.y * textureLod(u_far, p / (8.0 * vec2(textureSize(u_far, 0))), 0.0).rgb; }
 vec3 light(ivec2 c, vec3 spread) { vec3 x = max(texelFetch(u_smooth, c, 0).rgb + texelFetch(u_points, c, 0).rgb, 0.0) + u_back * texelFetch(u_sky, c, 0).rgb; return ((1.0 - u_glow.x - u_glow.y) * x + spread) * u_gain + u_dark; }
 `;
@@ -97,23 +107,25 @@ void main() {
 }`;
 /** The picture. */
 const TONE_FS = `${PHOTO_HEAD}${CHANCE}${LIGHT}${SOFTLY}
-uniform sampler2D u_held; uniform float u_share, u_from, u_softly, u_knee, u_stretch, u_noise; uniform vec2 u_part; uniform vec3 u_to; uniform uint u_lot; ${OUT}
+uniform sampler2D u_held; uniform float u_share, u_from, u_high, u_last, u_softly, u_knee, u_stretch, u_noise; uniform vec2 u_part; uniform vec3 u_to; uniform uint u_lot; ${OUT}
 void main() {
   // (u_part: the corner of this part in the whole picture; u_to: from here to the picture the wide things were worked out in)
   ivec2 c = ivec2(gl_FragCoord.xy); vec2 p = gl_FragCoord.xy * u_to.x + u_to.yz; vec3 x = light(c, lens(p)); vec2 h = textureLod(u_held, p / (4.0 * vec2(textureSize(u_held, 0))), 0.0).xy;
   // (no pixel is held back for more light than twice its own: one that only lies beside a star stood out black)
   float broad = min(h.x * softly(0.5 * p) + h.y, log(dot(x, vec3(1.0 / 3.0)) + 1e-9) + 0.7);
-  x *= exp(-(1.0 - u_share) * u_softly * log(1.0 + exp((broad - u_from) / u_softly)));
+  x *= exp(-u_softly * ((1.0 - u_share) * log(1.0 + exp((broad - u_from) / u_softly)) + max(u_share - u_last, 0.0) * log(1.0 + exp((broad - u_high) / u_softly))));
   vec3 y = asinh(x / u_knee) / u_stretch; y = mix(y, 0.8 + 0.2 * tanh((y - 0.8) / 0.2), vec3(greaterThan(y, vec3(0.8))));
   c += ivec2(u_part); uint s = hsh(c.x, c.y, 5, u_lot); vec3 n = vec3(round_(s), round_(s), round_(s)); o = vec4(clamp(y + u_noise * (n * sqrt(0.6 + y) + 0.5 * round_(s)), 0.0, 1.0), 1.0);
 }`;
-/** Its colour alone, at half the size: how much bluer and how much redder than its light. */
+/** Its colour alone, at half the size: how much bluer and how much redder than its light; and the light. */
 const COLOUR_FS = `${PHOTO_HEAD}uniform sampler2D u_from; ${OUT}
-void main() { vec3 c = textureLod(u_from, 2.0 * gl_FragCoord.xy / vec2(textureSize(u_from, 0)), 0.0).rgb; float y = dot(c, vec3(0.299, 0.587, 0.114)); o = vec4((c.b - y) / 1.772, (c.r - y) / 1.402, 0.0, 0.0); }`;
+void main() { vec3 c = textureLod(u_from, 2.0 * gl_FragCoord.xy / vec2(textureSize(u_from, 0)), 0.0).rgb; float y = dot(c, vec3(0.299, 0.587, 0.114)); o = vec4((c.b - y) / 1.772, (c.r - y) / 1.402, y, 0.0); }`;
 /** The picture's light with its softened colour. */
-const SOFTENED_FS = `${PHOTO_HEAD}uniform sampler2D u_from, u_colour; uniform float u_wide; ${OUT}
+const SOFTENED_FS = `${PHOTO_HEAD}uniform sampler2D u_from, u_colour; uniform float u_wide, u_vivid; uniform vec2 u_own; ${OUT}
 void main() {
-  float y = dot(texelFetch(u_from, ivec2(gl_FragCoord.xy), 0).rgb, vec3(0.299, 0.587, 0.114)); vec2 p = 0.5 * gl_FragCoord.xy, s = 1.0 / vec2(textureSize(u_colour, 0)), c = 0.25 * (textureLod(u_colour, (p + u_wide) * s, 0.0).xy + textureLod(u_colour, (p - u_wide) * s, 0.0).xy + textureLod(u_colour, (p + vec2(u_wide, -u_wide)) * s, 0.0).xy + textureLod(u_colour, (p + vec2(-u_wide, u_wide)) * s, 0.0).xy);
+  vec3 x = texelFetch(u_from, ivec2(gl_FragCoord.xy), 0).rgb; float y = dot(x, vec3(0.299, 0.587, 0.114)); vec2 p = 0.5 * gl_FragCoord.xy, s = 1.0 / vec2(textureSize(u_colour, 0));
+  vec3 m = 0.25 * (textureLod(u_colour, (p + u_wide) * s, 0.0).xyz + textureLod(u_colour, (p - u_wide) * s, 0.0).xyz + textureLod(u_colour, (p + vec2(u_wide, -u_wide)) * s, 0.0).xyz + textureLod(u_colour, (p + vec2(-u_wide, u_wide)) * s, 0.0).xyz);
+  vec2 c = u_vivid * mix(m.xy, vec2(x.b - y, x.r - y) / vec2(1.772, 1.402), smoothstep(u_own.x, u_own.y, y - m.z));
   o = vec4(clamp(vec3(y + 1.402 * c.y, y - 0.344136 * c.x - 0.714136 * c.y, y + 1.772 * c.x), 0.0, 1.0), 1.0);
 }`;
 
@@ -126,22 +138,23 @@ type Values = Record<string, Value>;
 /** The wide things of a picture, worked out from all of it: the lens's glow, the light's logarithm, how the broad light follows it; and what the camera set itself to. */
 export interface Wide6 { near: Pic; far: Pic; logs: Pic; held: Pic; level: number; share: number }
 /** The light as the camera takes it. */
-const lightValues = (x: Exposed6, w: Wide6, look: Look6): Values => { const D = DEVELOP, mean = (D.skyColour[0] + D.skyColour[1] + D.skyColour[2]) / 3; return { u_smooth: x.smooth, u_points: x.points, u_sky: x.sky, u_near: w.near, u_far: w.far, u_back: look.background, u_gain: look.exposure / w.level, u_glow: D.glow.map((g) => g * look.glow), u_dark: D.skyColour.map((c) => (c * curveOf().dark) / mean) }; };
+type Printed6 = Pick<Facts6, 'lot' | 'print'>;
+const lightValues = (x: Exposed6, w: Wide6, look: Look6, { print }: Printed6): Values => { const [r, g, b] = print.skyColour, dark = (3 * curveOf(print).dark) / (r + g + b); return { u_smooth: x.smooth, u_points: x.points, u_sky: x.sky, u_near: w.near, u_far: w.far, u_back: look.background, u_gain: print.balance.map((c) => (c * look.exposure) / w.level), u_glow: DEVELOP.glow.map((v) => v * look.glow), u_dark: [r * dark, g * dark, b * dark] }; };
 /** How a picture is finished: how wide its colour is softened (pixels; under 1: not at all), how much of the camera's noise it has; a part of a larger one: its corner there, and where its pixels lie in the picture of the wide things (so many of that one's to one of its own, and its corner there). */
 export interface Finish6 { colour?: number; grain?: number; part?: readonly [number, number]; to?: readonly [number, number, number] }
 /** The last of the developing, which each part of a large picture has for itself: the curve and the noise, then the colour softened. */
-function finishJobs(card: Card6, x: Exposed6, wide: () => Wide6, into: { picture: Pic; plain: Pic; colour: Pic }, look: Look6, lot: number, o: Finish6): PhotoJob[] {
-  const D = DEVELOP, film = curveOf(), soft = o.colour ?? D.colour, pass = (to: Pic, fs: string, values: () => Values, weight: number): PhotoJob => card.pass('tone', to, WHOLE_VS, fs, values, weight);
+function finishJobs(card: Card6, x: Exposed6, wide: () => Wide6, into: { picture: Pic; plain: Pic; colour: Pic }, look: Look6, of: Printed6, o: Finish6): PhotoJob[] {
+  const D = DEVELOP, film = curveOf(of.print), soft = o.colour ?? D.colour, pass = (to: Pic, fs: string, values: () => Values, weight: number): PhotoJob => card.pass('tone', to, WHOLE_VS, fs, values, weight);
   return [
-    pass(soft >= 1 ? into.plain : into.picture, TONE_FS, () => { const w = wide(); return { ...lightValues(x, w, look), u_logs: w.logs, u_held: w.held, u_share: w.share, u_from: Math.log(D.from), u_softly: D.soft, u_knee: film.knee, u_stretch: film.stretch, u_noise: D.noise * (o.grain ?? 1), u_part: o.part ?? [0, 0], u_to: o.to ?? [1, 0, 0], u_lot: 1000 * lot + 820 }; }, 14),
-    ...(soft >= 1 ? [pass(into.colour, COLOUR_FS, () => ({ u_from: into.plain }), 2), pass(into.picture, SOFTENED_FS, () => ({ u_from: into.plain, u_colour: into.colour, u_wide: Math.sqrt(Math.max((soft * soft - 0.25) / 4 - 1 / 6, 0)) }), 4)] : []),
+    pass(soft >= 1 ? into.plain : into.picture, TONE_FS, () => { const w = wide(); return { ...lightValues(x, w, look, of), u_logs: w.logs, u_held: w.held, u_share: w.share, u_from: Math.log(D.from), u_high: highest(w.share, film), u_last: D.last, u_softly: D.soft, u_knee: film.knee, u_stretch: film.stretch, u_noise: D.noise * (o.grain ?? 1), u_part: o.part ?? [0, 0], u_to: o.to ?? [1, 0, 0], u_lot: 1000 * of.lot + 820 }; }, 14),
+    ...(soft >= 1 ? [pass(into.colour, COLOUR_FS, () => ({ u_from: into.plain }), 2), pass(into.picture, SOFTENED_FS, () => ({ u_from: into.plain, u_colour: into.colour, u_wide: Math.sqrt(Math.max((soft * soft - 0.25) / 4 - 1 / 6, 0)), u_vivid: of.print.vivid, u_own: D.own }), 4)] : []),
   ];
 }
 /** A part of a large picture developed: by the wide things of the whole. */
 export class Part6 {
   readonly picture: Pic; readonly plain: Pic; readonly colour: Pic; private card: Card6;
-  constructor(card: Card6, w: number, h: number) { const gl = card.gl; this.card = card; this.picture = card.pic(w, h, gl.RGBA8, false); this.plain = card.pic(w, h, gl.RGBA8, true); this.colour = card.pic(Math.ceil(w / 2), Math.ceil(h / 2), gl.RG16F, true); }
-  develop(x: Exposed6, wide: Wide6, look: Look6, lot: number, o: Finish6): PhotoJob[] { return finishJobs(this.card, x, () => wide, this, look, lot, o); }
+  constructor(card: Card6, w: number, h: number) { const gl = card.gl; this.card = card; this.picture = card.pic(w, h, gl.RGBA8, false); this.plain = card.pic(w, h, gl.RGBA8, true); this.colour = card.pic(Math.ceil(w / 2), Math.ceil(h / 2), gl.RGBA16F, true); }
+  develop(x: Exposed6, wide: Wide6, look: Look6, of: Printed6, o: Finish6): PhotoJob[] { return finishJobs(this.card, x, () => wide, this, look, of, o); }
   free(): void { this.card.free(this.picture, this.plain, this.colour); }
 }
 /** One picture's developing: its small pictures, and what the camera set itself to. */
@@ -156,7 +169,7 @@ export class Tone6 {
     this.card = card; this.picture = of(1, gl.RGBA8, false); this.plain = of(1, gl.RGBA8, true);
     this.blocks = card.pic(Math.max(Math.floor(w / 16), 1), Math.max(Math.floor(h / 16), 1), gl.RGBA32F, false);
     this.near = of(2, gl.RGBA16F, true); this.near2 = of(2, gl.RGBA16F, false); this.far = of(8, gl.RGBA16F, true); this.far2 = of(8, gl.RGBA16F, false);
-    this.logs = of(2, gl.R16F, true); this.thin = of(4, gl.RGBA32F, false); this.square = of(4, gl.RGBA32F, false); this.held = of(4, gl.RGBA16F, true); this.colour = of(2, gl.RG16F, true);
+    this.logs = of(2, gl.R16F, true); this.thin = of(4, gl.RGBA32F, false); this.square = of(4, gl.RGBA32F, false); this.held = of(4, gl.RGBA16F, true); this.colour = of(2, gl.RGBA16F, true);
   }
   private pass(into: Pic, fs: string, values: () => Record<string, Value>, weight: number): PhotoJob { return this.card.pass('tone', into, WHOLE_VS, fs, values, weight); }
   /** Brings a small picture's numbers back without holding the card up. */
@@ -167,7 +180,7 @@ export class Tone6 {
     return [this.pass(this.blocks, BLOCKS_FS, () => ({ u_smooth: x.smooth, u_points: x.points }), 100), ...this.back(this.blocks, (a) => { this.level = armsLight(a); })];
   }
   /** Develops. */
-  develop(x: Exposed6, look: Look6, lot: number, o: Finish6 = {}): PhotoJob[] {
+  develop(x: Exposed6, look: Look6, of: Printed6, o: Finish6 = {}): PhotoJob[] {
     const D = DEVELOP;
     const bell = (from: Pic, into: Pic, way: readonly [number, number], width: number): PhotoJob => this.pass(into, BELL_FS, () => ({ u_from: from, u_way: way, u_wide: width }), 6);
     const square = (from: Pic, into: Pic, way: readonly [number, number], what: number): PhotoJob => this.pass(into, SQUARE_FS, () => ({ u_from: from, u_thin: this.thin, u_way: way, u_what: what, u_edge: D.edge }), 14);
@@ -176,10 +189,10 @@ export class Tone6 {
       this.pass(this.near, HALF_FS, () => ({ u_smooth: x.smooth, u_points: x.points, u_sky: x.sky, u_back: look.background }), 3), this.pass(this.far, QUARTER_FS, () => ({ u_from: this.near }), 3),
       bell(this.near, this.near2, [1, 0], 1.42), bell(this.near2, this.near, [0, 1], 1.42), bell(this.far, this.far2, [1, 0], 1.68), bell(this.far2, this.far, [0, 1], 1.68),
       // the broad light, edges kept
-      this.pass(this.logs, LOGS_FS, () => lightValues(x, this, look), 8), this.pass(this.thin, THIN_FS, () => ({ u_logs: this.logs }), 3),
+      this.pass(this.logs, LOGS_FS, () => lightValues(x, this, look, of), 8), this.pass(this.thin, THIN_FS, () => ({ u_logs: this.logs }), 3),
       square(this.thin, this.square, [1, 0], 1), square(this.square, this.held, [0, 1], 2), square(this.held, this.square, [1, 0], 1), square(this.square, this.held, [0, 1], 3),
-      ...this.back(this.held, (a) => { this.share = heldShare(a, 2, 4); }),
-      ...finishJobs(this.card, x, () => this, { picture: this.picture, plain: this.plain, colour: this.colour }, look, lot, o),
+      ...this.back(this.held, (a) => { this.share = heldShare(a, 2, 4, curveOf(of.print)); }),
+      ...finishJobs(this.card, x, () => this, { picture: this.picture, plain: this.plain, colour: this.colour }, look, of, o),
     ];
   }
   free(): void { this.card.free(this.picture, this.plain, this.blocks, this.near, this.near2, this.far, this.far2, this.logs, this.thin, this.square, this.held, this.colour); }

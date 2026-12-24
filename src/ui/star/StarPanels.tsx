@@ -1,5 +1,6 @@
 import { keyWords } from '../keys.ts';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useRoom } from '../shell/room.ts';
 import { settled } from '../keep-typed.ts';
 import { useStore, store, type StarMode } from '../store.ts';
 import type { World } from '../../world-model/world.ts';
@@ -75,9 +76,19 @@ export function TopBar() {
   const spaces = w.all('map_space').sort((a, b) => a.sort_order - b.sort_order);
   const star = s.onStarMap;
   const changes = s.engine!.changeInstants();
+  // (D6017) In a window too narrow for the bar, what has no room goes step by step (`star.css`, `.topbar.star-top[data-less]`).
+  const bar = useRef<HTMLElement>(null), [wide, setWide] = useState(0);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setWide(Math.round(el.getBoundingClientRect().width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useRoom(bar, wide, 11);
   const hasChange = (dir: 1 | -1) => (dir > 0 ? changes.some((x) => compare(x, s.time) > 0) : changes.some((x) => compare(x, s.time) < 0));
   return (
-    <header className="topbar one-row">
+    <header className="topbar one-row star-top" ref={bar}>
       {/* (D609, words-153) Arranged as the main screen's bar: the menus at the left (Versions, History Health, Projects,
           Settings and help in them, as there), the project's name at the right; no "Map Maker" word. */}
       <MenuBar menus={STAR_MENUS} />
@@ -101,7 +112,7 @@ export function TopBar() {
       <select value={s.spaceId} onChange={(e) => s.switchSpace(e.target.value)} title="Switch map (other kinds open in the studios)" data-testid="world-select">
         {spaces.map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
       </select>
-      {star && <button className="plan-hide" title="Add another map to this project, of any kind (New map)" onClick={() => s.set({ dialog: 'new-world' })} data-testid="new-world">+ Map</button>}
+      {star && <button className="plan-hide" title="Add another map to this project, of any kind (New map)" onClick={() => s.set({ dialog: 'new-world' })} data-testid="new-world">+<span className="less-word"> Map</span></button>}
       </span>
       {/* (starmap-59) In Shots the date stays, greyed (a shot keeps its own dates), so nothing shifts. */}
       {(s.mode === 'world' || star) && (
@@ -117,7 +128,7 @@ export function TopBar() {
       {star && <button className="icon-only" title={keyWords('Search: any star, group, power, tool or command (Ctrl+F or Ctrl+K)')} aria-label="Search" onClick={() => s.set({ palette: true })} data-testid="open-palette"><Icon name="search" /></button>}
       <UndoButtons icons />
       {/* (starmap-18) History Health comes into the bar by itself, with its count, when something needs fixing. */}
-      {conflicts.length > 0 && <button className="warn plan-away" onClick={() => s.set({ dialog: 'health' })} data-testid="health-bar">History Health ({conflicts.length})</button>}
+      {conflicts.length > 0 && <button className="warn plan-away" onClick={() => s.set({ dialog: 'health' })} data-testid="health-bar"><span className="less-word">History Health </span>({conflicts.length})</button>}
       {/* (D11002) Saving online: the small cloud beside the project's name, as in the other screens' top bar. */}
       <OnlineCloud />
       <button className="project-name" title={`${s.projectId}: the projects (Ctrl+O)`} onClick={() => s.showProjects()} data-testid="topbar-project"><span className="cut">{s.projectId}</span></button>

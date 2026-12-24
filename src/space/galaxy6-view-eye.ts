@@ -5,6 +5,7 @@ import { ownFrame, type SpaceView } from './space-view.ts';
 import type { GalaxyShot } from './galaxy-volume.ts';
 import { FAR_OFF, middleOf, type Eye6, type V3 } from './galaxy6-photo.ts';
 import { armsLight, curveOf, DEVELOP, heldShare } from './galaxy6-photo-tone.ts';
+import { PLAIN_PRINT, type Print6 } from './galaxy6-print.ts';
 import { EXT, RADIUS } from './galaxy6-settings.ts';
 
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -98,15 +99,15 @@ export function exposureAt(m: Meter6, e: Eye6): { level: number; share: number }
  * green, blue, the young stars' light), one cell of it for 4 by 4 pixels of a map 1,118 pixels high. The same rules as the
  * developing's own (Tone6), on the processor.
  */
-export function measured(a: Float32Array, w: number, h: number): { level: number; share: number } {
+export function measured(a: Float32Array, w: number, h: number, print: Print6 = PLAIN_PRINT): { level: number; share: number } {
   const bw = Math.floor(w / 4), bh = Math.floor(h / 4), blocks = new Float32Array(bw * bh * 4);
   for (let j = 0; j < bh * 4; j++) for (let i = 0; i < bw * 4; i++) { const o = 4 * ((j >> 2) * bw + (i >> 2)), c = 4 * (j * w + i); for (let q = 0; q < 4; q++) blocks[o + q] += a[c + q] / 16; }
-  const level = armsLight(blocks), dark = curveOf().dark, logs = new Float32Array(w * h), two = new Float32Array(w * h);
+  const level = armsLight(blocks), film = curveOf(print), { dark } = film, logs = new Float32Array(w * h), two = new Float32Array(w * h);
   for (let c = 0; c < logs.length; c++) { const v = Math.log(Math.max((a[4 * c] + a[4 * c + 1] + a[4 * c + 2]) / 3, 0) / level + dark + 1e-9); logs[c] = v; two[c] = v * v; }
   // (the mean that keeps edges: He and others 2010)
   const m = square(logs, w, h), v = square(two, w, h), A = new Float32Array(w * h), B = new Float32Array(w * h);
   for (let c = 0; c < A.length; c++) { const q = Math.max(v[c] - m[c] * m[c], 0); A[c] = q / (q + DEVELOP.edge); B[c] = m[c] * (1 - A[c]); }
-  const a2 = square(A, w, h), b2 = square(B, w, h); return { level, share: heldShare(a2.map((x, c) => x * logs[c] + b2[c])) };
+  const a2 = square(A, w, h), b2 = square(B, w, h); return { level, share: heldShare(a2.map((x, c) => x * logs[c] + b2[c]), 0, 1, film) };
 }
 /** Means over a square of 30.5 cells, both ways. */
 function square(a: Float32Array, w: number, h: number): Float32Array {

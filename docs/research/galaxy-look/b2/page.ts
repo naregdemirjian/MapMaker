@@ -3,6 +3,7 @@
 import { Card6, doJobs, type MakeJob, type MakeKind, type Pic } from '../../../../src/space/galaxy6-card.ts';
 import * as PHOTO from '../../../../src/space/galaxy6-photo.ts';
 import * as SKY6 from '../../../../src/space/galaxy6-photo-sky.ts';
+import * as PRINT6 from '../../../../src/space/galaxy6-print.ts';
 import * as TONE6 from '../../../../src/space/galaxy6-photo-tone.ts';
 import * as STARS from '../../../../src/space/galaxy6-photo-stars.ts';
 import { birthGround, birthsOf, type Clusters6 } from '../../../../src/space/galaxy6-births.ts';
@@ -90,4 +91,4 @@ async function made(name: string, slice = 200): Promise<{ held: PHOTO.Held6; ms:
   }
   return { held: PHOTO.heldOf(m.made, s), ms: Math.round(performance.now() - t0), slices, most: card.most / 1e6 };
 }
-Object.assign(window as any, { B: { made, gl, card, bin, json, run, read, readBytes, save, square, galaxy, eye, PHOTO, STARS, SKY6, TONE6, cost } });
+Object.assign(window as any, { B: { made, gl, card, bin, json, run, read, readBytes, save, square, galaxy, eye, PHOTO, STARS, SKY6, TONE6, PRINT6, cost } });
