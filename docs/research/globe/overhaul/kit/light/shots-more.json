@@ -1,0 +1,11 @@
+[
+ {"name":"edge-narrow","time":"2026-06-21T12:00:00Z","preset":"sun","aim":[7.2,14],"shift":-3,"W":1200,"H":800},
+ {"name":"edge-photo","time":"2026-06-21T12:00:00Z","preset":"sun","aim":[7.7,6],"shift":-3,"W":1200,"H":800},
+ {"name":"edge-narrow-up","time":"2026-06-21T12:00:00Z","preset":"sun","aim":[7.2,14],"W":1200,"H":800},
+ {"name":"edge-narrow-under","time":"2026-06-21T12:00:00Z","preset":"sun","aim":[7.2,14],"shift":-8,"W":1200,"H":800},
+ {"name":"low-clouds","time":"2026-06-21T12:00:00Z","over":[-28,8,410,60,-32,62],"W":1200,"H":800},
+ {"name":"low-down","time":"2026-06-21T12:00:00Z","over":[-28,8,410,0,-90,62],"W":1200,"H":800},
+ {"name":"sahara","time":"2026-06-21T12:00:00Z","over":[10,24,2500,0,-90,50],"W":1200,"H":800},
+ {"name":"day-visible","time":"2026-06-21T12:00:00Z","preset":"photo","camera":"visible","W":1200,"H":900},
+ {"name":"day-true","time":"2026-06-21T12:00:00Z","preset":"photo","camera":"true","W":1200,"H":900}
+]

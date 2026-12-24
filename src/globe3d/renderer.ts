@@ -12,6 +12,7 @@ import {
   STARS_VS, STARS_FS, METER_FS, BALL_FS, airShader, compositeShader, scenePictures, type SceneOptions, type SceneKind,
 } from './shaders.ts';
 import { starLight } from './assets.ts';
+import { FILM_EXPOSURE, besideStar, type Film } from './light.ts';
 
 export type Vec3 = [number, number, number];
 export type Vec4 = [number, number, number, number];
@@ -21,6 +22,8 @@ export type Mat3 = number[];
 export interface Atmosphere {
   on: boolean; Rg: number; Rt: number;
   rayleigh: Vec3; rayleighH: number; mieScat: Vec3; mieAbs: Vec3; mieH: number; mieG: number;
+  /** (D1024) The share of the haze that is mixed through all the air (the rest lies in the lowest kilometres, `mieH`). */
+  mieHigh: number;
   ozone: Vec3; ozoneC: number; ozoneW: number; groundAlbedo: number; sunAng: number;
 }
 
@@ -30,8 +33,6 @@ export interface Look {
   fill: number; cloudCover: number; seed: number; sea: number; ice: number; moist: number; bands: number; glow: number;
   lightTint: Vec3; oceanTint: Vec4; landTint: Vec4; airglow: Vec3; palette: Vec3[];
   ring: { inner: number; outer: number; opacity: number; color: Vec3; tint?: boolean } | null;
-  /** AgX's look: power and saturation (1, 1 plain). */
-  power: number; sat: number;
   /** (D448) How much of the stars as points shows (1 all): far out they give way to the nearby stars drawn where they are. */
   starPoints: number;
 }
@@ -85,7 +86,9 @@ export interface Frame {
    * across, and the first of `veil` dots or fewer counts `wide` times the one before (0: those are not drawn).
    */
   spill: { below: number; fall: number; veil: number; wide: number } | null;
-  curve: 'agx' | 'punchy'; sunScreen: Vec3; spikes: number;
+  /** (D1023) The last step: the film the light is shown through, and how much of the glow is kept (light.ts FILM, GLOW_KEPT). */
+  film: Film; glowKept: number;
+  sunScreen: Vec3; spikes: number;
   detail: { box: [number, number, number, number]; night: boolean } | null;
   /** (D445) The box of the map's sharper picture of what is in view (degrees: west, south, east, north). */
   ovDetail?: { box: [number, number, number, number] } | null;
@@ -101,6 +104,11 @@ export interface Frame {
   starsTrue: { k: number; invAt: number; power: number; floor: number } | null;
   /** (D1001) The eye's camera: the frame's brightest lit thing is measured (`meterBegin`, `meterNow`). */
   meter: boolean;
+  /**
+   * (D1024) A small star's face in the picture (its middle, from the left and from below, and the stretch about it
+   * that is its own: all in widths of the picture): the meter reads it apart from what is lit beside it (light.ts besideStar).
+   */
+  meterStar: { x: number; y: number; r: number } | null;
   /** (D1001) The camera the frame was made for, the gain it laid on the light, and the eye's or the fixed setting's stops. */
   light: { camera: 'eye' | 'true' | 'visible'; gain: number; stops: number };
   /**
@@ -170,7 +178,9 @@ export class GlobeRenderer {
    */
   private meterT: Target | null = null;
   private meterDrawn = false;
-  private meterRead: { buf: WebGLBuffer; sync: WebGLSync; n: number; tag: number } | null = null;
+  private meterRead: { buf: WebGLBuffer; sync: WebGLSync; n: number; tag: number; of: GlobeRenderer['meterOf'] } | null = null;
+  /** (D1024) What the meter's picture was drawn of: its size, the star's face in it, and how far the eye was open. */
+  private meterOf: { w: number; h: number; star: Frame['meterStar']; stops: number } = { w: 1, h: 1, star: null, stops: 0 };
   /** The stars as points (starField), and the picture of the scene's size they are drawn into each frame. */
   private stars: { vao: WebGLVertexArrayObject; buffers: WebGLBuffer[]; count: number; texelSr: number } | null = null;
   private starLayer: Target | null = null;
@@ -569,18 +579,19 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform1f(u('u_Rg'), a.Rg); gl.uniform1f(u('u_Rt'), a.Rt);
     gl.uniform3fv(u('u_rayleigh'), a.rayleigh); gl.uniform1f(u('u_rayleighH'), a.rayleighH);
     gl.uniform3fv(u('u_mieScat'), a.mieScat); gl.uniform3fv(u('u_mieAbs'), a.mieAbs);
-    gl.uniform1f(u('u_mieH'), a.mieH); gl.uniform1f(u('u_mieG'), a.mieG);
+    gl.uniform1f(u('u_mieH'), a.mieH); gl.uniform1f(u('u_mieG'), a.mieG); gl.uniform1f(u('u_mieHigh'), a.mieHigh);
     gl.uniform3fv(u('u_ozone'), a.ozone); gl.uniform1f(u('u_ozoneC'), a.ozoneC); gl.uniform1f(u('u_ozoneW'), a.ozoneW);
     gl.uniform1f(u('u_sunAng'), a.sunAng);
   }
 
   /** The air's two tables (made again only when the air changes, P2). */
   private prepareAtmosphere(a: Atmosphere) {
-    const key = JSON.stringify([a.Rg, a.Rt, a.rayleigh, a.rayleighH, a.mieScat, a.mieAbs, a.mieH, a.mieG, a.ozone, a.ozoneC, a.ozoneW, a.groundAlbedo, Math.round(a.sunAng * 1e5)]);
+    const key = JSON.stringify([a.Rg, a.Rt, a.rayleigh, a.rayleighH, a.mieScat, a.mieAbs, a.mieH, a.mieG, a.mieHigh, a.ozone, a.ozoneC, a.ozoneW, a.groundAlbedo, Math.round(a.sunAng * 1e5)]);
     if (key === this.lutKey && this.trans && this.msT) return;
     const gl = this.gl;
     this.trans ??= this.target(TRANS_LUT_W, TRANS_LUT_H);
-    this.msT ??= this.target(MS_LUT, MS_LUT);
+    // (D1020: one row more, the sky's light on level ground.)
+    this.msT ??= this.target(MS_LUT, MS_LUT + 1);
     gl.bindVertexArray(this.vao);
     let P = this.progs.trans;
     gl.useProgram(P.p); this.setAtmosphere(P, a);
@@ -590,7 +601,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.useProgram(P.p); this.setAtmosphere(P, a);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.trans.tex); gl.uniform1i(P.u('u_transLUT'), 0);
     gl.uniform1f(P.u('u_groundAlbedo'), a.groundAlbedo);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msT.fb); gl.viewport(0, 0, MS_LUT, MS_LUT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msT.fb); gl.viewport(0, 0, MS_LUT, MS_LUT + 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.lutKey = key;
@@ -765,6 +776,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, last.tex); gl.uniform1i(M.u('u_src'), 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.meterDrawn = true;
+      this.meterOf = { w: last.w, h: last.h, star: f.meterStar, stops: f.light.stops };
     }
     const U = this.progs.up;
     // (D1006) A large star's spill: the chain carried on from its last copy down to two dots across (some dozens of
@@ -805,11 +817,10 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.hdr!.tex); gl.uniform1i(F.u('u_hdr'), 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.blooms[0]?.tex ?? this.blank); gl.uniform1i(F.u('u_bloom'), 1);
     gl.uniform2f(F.u('u_outRes'), W, H); gl.uniform1f(F.u('u_ss'), ss);
-    gl.uniform1f(F.u('u_exposure'), f.exposure); gl.uniform1f(F.u('u_bloomK'), f.bloom);
+    gl.uniform1f(F.u('u_exposure'), f.exposure); gl.uniform1f(F.u('u_bloomK'), f.bloom * f.glowKept);
     gl.uniform1f(F.u('u_vignette'), f.vignette); gl.uniform1f(F.u('u_grain'), f.grain);
-    gl.uniform1i(F.u('u_curve'), f.curve === 'punchy' ? 1 : 0);
+    gl.uniform4f(F.u('u_film'), (f.film.k * Math.PI) / FILM_EXPOSURE, f.film.toe, f.film.n, f.film.sat);
     gl.uniform3fv(F.u('u_sunScreen'), f.sunScreen); gl.uniform1f(F.u('u_spikes'), f.spikes);
-    gl.uniform1f(F.u('u_lookPower'), f.look.power); gl.uniform1f(F.u('u_lookSat'), f.look.sat);
     // (D1001) The star's glare (the picture's pixels: a still's four samples a pixel share one).
     const g = f.glare;
     gl.uniform3fv(F.u('u_glareE'), g?.E ?? [0, 0, 0]);
@@ -843,10 +854,18 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
   }
 
   // ---------------------------------------------------------------- the eye's meter (D1001)
-  private meterPeak(px: Uint8Array, n: number): number {
-    let top = 0;
-    for (let i = 0; i < n; i++) top = Math.max(top, px[4 * i] + px[4 * i + 1] / 255);
-    return Math.pow(2, (top / 255) * 64 - 40);
+  private meterPeak(px: Uint8Array, n: number, of: GlobeRenderer['meterOf']): number {
+    const light = (v: number) => Math.pow(2, (v / 255) * 64 - 40), s = of.star;
+    let top = 0, near = 0;
+    for (let i = 0; i < n; i++) {
+      const v = px[4 * i] + px[4 * i + 1] / 255;
+      // (D1024) A star's face and the stretch about it (a dot of this small picture more: each is the brightest of its patch).
+      if (s && n === of.w * of.h && Math.hypot((i % of.w) + 0.5 - s.x * of.w, Math.floor(i / of.w) + 0.5 - s.y * of.h) < s.r * of.w + 1.2) near = Math.max(near, v);
+      else top = Math.max(top, v);
+    }
+    if (!s) return light(top);
+    const open = Math.pow(2, of.stops);
+    return besideStar(light(top) / open, light(near) / open) * open;
   }
   /**
    * The brightest lit thing in the frame just drawn (the picture's numbers; a frame made with `meter`), read at once:
@@ -859,7 +878,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
     gl.readPixels(0, 0, t.w, t.h, gl.RGBA, gl.UNSIGNED_BYTE, px);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return this.meterPeak(px, t.w * t.h);
+    return this.meterPeak(px, t.w * t.h, this.meterOf);
   }
   /**
    * The same without waiting: asks the card for the meter of the frame just drawn (`tag`: what the caller wants back
@@ -878,7 +897,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (!sync) { gl.deleteBuffer(buf); return false; }
     gl.flush();
-    this.meterRead = { buf, sync, n, tag };
+    this.meterRead = { buf, sync, n, tag, of: this.meterOf };
     return true;
   }
   /** Whether a reading is on its way back. */
@@ -896,7 +915,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, m.buf);
       gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-      out = { peak: this.meterPeak(px, m.n), tag: m.tag };
+      out = { peak: this.meterPeak(px, m.n, m.of), tag: m.tag };
     }
     gl.deleteBuffer(m.buf);
     return out;
