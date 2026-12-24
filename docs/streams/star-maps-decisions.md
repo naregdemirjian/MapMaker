@@ -434,3 +434,78 @@ The fine picture 0.3 s after a value was asked for (on a slow card it cut in bet
 colour. A nebula at its strongest with its glow at most burns out to white. The star light's reach is not fitted to
 a large map, only the cloud size. "Its light on the dust" set for all stars at once shows only with "Hold the bright
 back" below 1. Speed on a real card is unknown. Not in it: dust placed by hand (L3b).
+
+## D6013: Deep space in 3D: the flat map's own dust standing in space (22 December; judged 24 December)
+
+**Why.** A star map opens in 3D (D6001), and there a Deep space map showed plain space with dots. Designed in D6010.
+**What** (sub-session L4; its notes: `looks/L4-notes.md`; pictures `looks/L4-*.jpg`: `design` beside the design's,
+`plan` and `real` seven views of both maps beside the stand-in, `glide`, `turn`, `zoom`, `fly` in motion, `app`;
+remade with `trial/capture-l4.e2e.ts.txt`).
+- **The flat map's own dust, standing in space**: a thin layer in waves of some five light-years, a little higher
+  where it is thick, ending beyond the map. What the flat map shows at a place is worked out by its own programs for
+  one to three squares of ground (fine in the middle of the picture, coarser round it), and every line of sight is
+  followed through the layer over them. So both views show the same clouds in the same light.
+- **Stars** are lights at their true heights; one behind dust is dimmer and redder, never out. The far sky lies all
+  round. Lines, names and marks lie over the dust. **Flown through, the dust is mist**: right before the camera it
+  thins out, so nothing is cut off with an edge.
+- **Coarse while the view moves or a value is tried, fine at rest**; ground not yet made comes a square to a frame.
+- **Nine settings** (page Dust, group "In 3D"): "Rise and fall" and "Thick clouds stand higher" at once, seven behind
+  "More settings", the table under the map among them (0: none). Quality: Coarse one slice, Medium five, Fine as set
+  (seven); Off, no graphics card or no float buffers: the stand-in. The theme chooser's pictures stand in 3D too.
+- **Shots, exports and posters still draw the stand-in** until L5. New files: `star-look/space-3d-math.ts`,
+  `render-engine/star-space-3d.ts`, `star-space-3d-shaders.ts`, `test/star-space-3d.test.ts`,
+  `e2e/star-space-3d.e2e.ts`. Shared file touched: `map-renderer.ts`, the type and comment of `deepSpace` only.
+**Measured (the builder's numbers; test browser, software drawing; not run again by the parent).** Straight above, 3D
+against flat: mean difference 0.88 of 255, close in 1.13; no jump at either end of the glide. A slow turn changes a
+frame by 2.6 as the map opens, 2.4 low down, 4.3 close in (without dust 2.2, 2.5, 3.1). The worst jump of one frame
+over its neighbours in 40: turn 0.04, tilt 0.10, glide 0.10, zoom 0.43 (once 2.6: ground made anew late), flying 1.5.
+A frame at 1,274 × 970: 2.9 s at rest and 0.7 s moving as the map opens, closer 3.9 and 0.9 s, after a zoom two frames
+of 11 to 12 s; the stand-in 0.1 to 0.2 s, the flat map 1.1 and 0.4 s. **No real graphics card was measured.** Graphics
+memory 145 MB at rest, 223 close in. The other looks before and after, 54 pictures: largest difference 0. Type check
+and build clean; `npm test` 2,168 of 2,168; `star-space-3d` (new) 14 of 14, `star-map` 20 of 20.
+**Looked at by the parent** (24 December; all eight sheets beside the design): very good, nothing goes back. As the
+map opens and in flight it is the picture promised; the glide from the flat map keeps every cloud in its place.
+**Tried and not kept.** The design's slices met one by one (stripes where a line of sight grazes a fold); denser dust
+where the layer is seen along a fold (dark outlines; kept as a setting, at 0); the layer's full thickness close in (a
+blur); no limit to how much dust dims a star (Sirius was gone behind the dark rift).
+**Falls short.** Speed on a real card is unknown (to be asked of the user; if 3D turns badly: Looks › Background ›
+"Quality"). Low down the foremost veils are softer and bluer than the design's, and the ground reads as streaks
+towards the horizon. The dust is one thin layer: from the side a band, and the nebulae lie flat in it.
+
+## D6014: A shot's date in the look's own hand (22 December; judged 24 December)
+
+**Why.** Found by the parent in the Antique chart's shot and poster (D6011): the date stood on the app's grey plate in
+white plain letters, on a chart that is otherwise all of one hand.
+**What** (L7's second round; `looks/L7-notes.md`). Where the look's frame is one of the templates' table (Atlas,
+chart, any later one), "Show the date" is written in the look's title typeface and ink on the look's own panel
+(`dateHand` in `render-engine/star-templates.ts`), with the shot's own detail, place and size, clear of the frame's
+panels as before; the grey plate is not drawn there. A date the user gave a style of its own keeps that style. Every
+other look keeps the plate. Shared file: `src/presentation/sequence.ts` only (`KeepClear.hand`, the type `DateHand`, a
+small branch in `drawOverlays`).
+**Measured (the builder's numbers).** Two classic looks in a shot (Deep Field, Old Chart), the build from before L7
+against this one: difference 0. Type check and build pass; `npm test` 2,096 of 2,096; `star-antique` 8 of 8.
+**Looked at by the parent** (24 December): `looks/L7-shot.jpg` (Antique chart and Atlas, before | after) and
+`L7-poster.jpg` (a real exported still): right in both. **Not checked**: a film (its frames go through the same
+drawing as the still); the date in 3D.
+
+## D6017: The star map screen's top bar gives way step by step in a narrow window (24 December)
+
+**Why.** Passed on by the control room (D12004): under 1,200 wide the bar ran over itself. Measured by the parent on
+the plan's map: "+ Map" lay over the date's step button from 1,280 down, the map's list under the date at 1,120, and
+at 1,024 the bar's end was cut off; in the Territory tab, whose switch takes 188 points more, sooner still. The
+desktop app's smallest window is 1,000 wide.
+**What.** The app's own way for a crowded bar (`useRoom`, D687). Nothing in the bar shrinks under its neighbour any
+more; what has no room goes in eleven steps, the least needed first: the date's box narrower, the map's name cut,
+words left out ("+ Map" to "+", "Change on this date" to "Change", "History Health (3)" to "(3)"), the map's sign, the
+project's name (it is in the menus), the steps by change, tighter tabs, the house without its word, the "+" (New map…
+is in the menus). The project's name still gives way first, but never to nothing. Files: `src/ui/star/StarPanels.tsx`,
+`Territory.tsx` (one word), `star.css`. No shared file is touched.
+**Measured** (the parent's scratch test: every control of the bar against every other and against the window's edge,
+in the Stars and the Territory tab, at 1,916, 1,520, 1,440, 1,320, 1,280, 1,199, 1,120, 1,060, 1,024 and 1,000 wide).
+Before, in the Stars tab: controls over one another at every width from 1,280 down. After: none, in both tabs, at all
+ten widths; at 1,916 (the user's) nothing is left out and the bar is as it was. Type check and build clean; `npm test`
+2,446 of 2,446 (the full run had one failure, `test/star-bar.test.ts`, which reads the bar's source: its pattern now
+allows the tag's new attribute, and run again it passes); `e2e/star-map.e2e.ts` 20 of 20. Picture:
+`looks/bar-narrow.jpg`.
+**Not checked.** With "History Health" showing in the bar; a project with a very long name; a map list of many maps
+with long names (the list is cut at 96 points from the second step on).
