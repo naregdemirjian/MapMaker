@@ -122,6 +122,20 @@ test('Play at another speed under way, stopped for a while, and both: the same',
   judge('stopped for 2 s', play(made, 1, 28, { at: 2.2, stop: 2 }), false); judge('5, stopped, then 1', play(made, 5, 28, { at: 0.5, stop: 1.5, rate: 1 }), false);
 });
 
+test('what has waited then takes its usual time: what it takes where the event has no seconds of its own', () => {
+  const names = ['set free after four months', 'a part of it taken on by a third', 'to and fro', 'set free, and it goes on from there'], lanes = names.map((n) => LANES[n]);
+  const told = make(lanes), plain = make(lanes.map((lane) => lane.map((s) => ({ ...s, own: undefined }))));
+  const ways: Array<[string, (g: Made) => Iterable<Picture>]> = [...[1946, 1960, 2010].map((end): [string, (g: Made) => Iterable<Picture>] => [`to ${end}`, (g) => film(g, 1939, end)]), ...[1, 5].map((rate): [string, (g: Made) => Iterable<Picture>] => [`${rate} a second`, (g) => play(g, rate, 16)])];
+  for (const [says, way] of ways) {
+    const a = run(told, way(told)), b = run(plain, way(plain)), took = (r: typeof a, id: string): number => { const x = r.one(id); return x.to - x.from; };
+    lanes.forEach((lane, k) => lane.forEach((s, i) => {
+      if (s.after == null || s.own) return;
+      const now = took(a, told.steps[k][i]), usual = took(b, plain.steps[k][i]);
+      assert.ok(now > 0.95 * usual - 1.5 / FPS && now < Math.max(0.75, usual) + 1.5 / FPS, `${says}, ${names[k]}, ${s.on}: ${now.toFixed(2)} s, by itself ${usual.toFixed(2)}`);
+    }));
+  }
+});
+
 test('what waits says so, and for whom; a length told in dates, and a map where told lengths may be cut short, stay as they were', () => {
   const g = make([LANES['a row of two'], LANES['set free after four months']]), got = run(g, film(g, 1939, 1960));
   assert.deepEqual([...got.notes].sort(), g.steps.map(([a, b]) => `${b} ${a}`).sort());
@@ -132,6 +146,31 @@ test('what waits says so, and for whom; a length told in dates, and a map where 
   const off = make([LANES['a row of two'], LANES['set free after four months']], { keepLengths: false }), b = run(off, play(off, 1, 16));
   assert.equal(b.notes.size, 0);
   assert.ok(b.one(off.steps[0][0]).to - b.one(off.steps[0][0]).from < 1, 'cut short by the next one');
+});
+
+test('a long row of steps, each told longer than until the next: they share the time, and the last is there soon after its date', () => {
+  const first = D('1940').day, day = (n: number): string => { const c = gregorian.toCivil({ day: first + n, ms: 0 }); return `${c.year}-${c.month}-${c.day}`; };
+  for (const [n, gap, later, most] of [[5, 60, 120, 3.6], [10, 40, 120, 4.7], [15, 20, 60, 2.6]]) {
+    const row: Step[] = Array.from({ length: n }, (_, k) => ({ on: day(gap * k), to: 'T', land: [3 + (20 / n) * k, 3 + (20 / n) * (k + 1)], later })), g = make([row]);
+    for (const [says, pictures] of [['a film to 1946', film(g, 1939, 1946)], ['a film to 1960', film(g, 1939, 1960)], ['Play at 1', play(g, 1, 14)], ['Play at 5', play(g, 5, 12)]] as const) {
+      const { at, one } = run(g, pictures), its = g.steps[0].map(one), after = its.at(-1)!.to - at.find((p) => compare(p.t, D(row[n - 1].on)) >= 0)!.x, took = its.map((x) => x.to - x.from);
+      assert.ok(after < most, `${n} steps, ${says}: the last is there ${after.toFixed(2)} s after its date`);
+      assert.ok(Math.max(...took.slice(0, 5)) < 1.15 * Math.min(...took.slice(0, 5)) + 1.5 / FPS && Math.min(...took) > 0.4, `${n} steps, ${says}: ${took.map((x) => x.toFixed(2)).join(' ')}`);
+    }
+  }
+});
+
+test('an event of four seconds in the middle of such a row: the steps before it go as evenly as without it, those after it are seen too, the last is no slower', () => {
+  const first = D('1940').day, day = (n: number): string => { const c = gregorian.toCivil({ day: first + n, ms: 0 }); return `${c.year}-${c.month}-${c.day}`; };
+  const g = make([Array.from({ length: 10 }, (_, k): Step => ({ on: day(40 * k), to: 'T', land: [3 + 2 * k, 5 + 2 * k], ...(k === 5 ? { own: 4 } : { later: 120 }) }))]);
+  for (const [says, pictures] of [['a film to 1960', film(g, 1939, 1960)], ['Play at 1', play(g, 1, 14)], ['Play at 5', play(g, 5, 14)]] as const) {
+    const { one } = run(g, pictures), took = g.steps[0].map(one).map((x) => x.to - x.from), what = `${says}: ${took.map((x) => x.toFixed(2)).join(' ')}`, before = took.slice(0, 5);
+    assert.ok(Math.min(...before) > 0.9 && Math.max(...before) < 1.15 * Math.min(...before) + 1.5 / FPS, what);
+    assert.ok(Math.abs(took[5] - 4) < 1.5 / FPS, what);
+  }
+  // (Those after it set off on their dates and wait at the border: their front passes one after the other once the event is over.)
+  const { one } = run(g, play(g, 1, 14)), there = g.steps[0].map(one).map((x) => x.to), each = [6, 7, 8, 9].map((k) => there[k] - there[k - 1]);
+  assert.ok(Math.min(...each) > 0.28 && Math.max(...each) < 1.5 * Math.min(...each) + 1 / FPS, each.map((x) => x.toFixed(2)).join(' '));
 });
 
 test('a film stands until the last of a long row has arrived; one far too long is shown pressed together, evenly', () => {

@@ -9,7 +9,7 @@
 //    (D9028) So is the time on the screen told for an event (D92), against the steps of other events.
 import type { Assignment } from '../temporal-engine/engine.ts';
 import { type Instant, compare } from '../core-time/index.ts';
-import { type Lag, lagOf, FLOWS_ON } from '../domain/border-moves.ts';
+import { type Lag, lagOf, FLOWS_ON, TOO_FAST } from '../domain/border-moves.ts';
 import { stretchFor } from './front-field.ts';
 
 /** What is worked out for a film's or a playing's borders on one layer. */
@@ -57,8 +57,12 @@ export interface ToldLengths {
   /** (D9030) For a change told longer than it takes by itself. Null: told shorter (it takes what was told). */
   least?(a: Assignment): Least | null;
 }
-/** (D9030) The seconds a change told longer would take with nothing told (`alone`; `step`: were it to wait for no other), the most that any other takes so that sets off with it for the same taker (`beside`; those changes are named by `with`), and by how many it was told longer. */
-export interface Least { alone: number; step: number; beside: number; longer: number; with: string }
+/**
+ * (D9030) The seconds a change told longer would take with nothing told (`step`: without what it waits for another, which comes on top by itself),
+ * the most that any other takes, all its waiting too, that sets off with it for the same taker (`beside`; those changes are named by `with`), and by
+ * how many it was told longer.
+ */
+export interface Least { step: number; beside: number; longer: number; with: string }
 
 /** How long a length told by hand is on the screen: long enough to be seen, and the longer the longer it was told. */
 export const toldSeconds = (seconds: number, takes: number): number => Math.max(takes, seconds + takes / 2);
@@ -96,7 +100,7 @@ function rowsOf(q: ToldLengths, lows: ReadonlyMap<Assignment, Least | null>, apa
   const run = new Set<string>(), rows = new Map<string, Told[]>();
   for (const a of q.told) {
     const own = q.own?.(a), dates = q.secs(a.t, a.end), takes = own === undefined ? dates : Math.max(1e-3, Number.isFinite(dates) ? Math.min(dates, own) : 0);
-    const low = lows.get(a) ?? null, least = low ? Math.max(low.alone, low.beside) : 0;
+    const low = lows.get(a) ?? null, least = low ? Math.max(low.step, low.beside) : 0;
     const seconds = own ?? Math.max(toldSeconds(q.seconds, takes), low ? least + low.longer / 2 : 0);
     if (!Number.isFinite(seconds) || !(takes > 0)) continue;
     const name = nameOf(a), next = q.after(a), prev = q.before(a), inTime = !next || compare(a.end, next.t) <= 0, asRun = !apart.has(name);
@@ -122,24 +126,29 @@ function rowsOf(q: ToldLengths, lows: ReadonlyMap<Assignment, Least | null>, apa
  * Where many follow each other so quickly that an advance would come far behind the dates, each waiting for the one before,
  * all of its row are shown for the same share of their lengths, none for less than by the dates, nor (D9030) than its
  * `least`. `late`: how far behind the borders are as they show a date. Whether any was shortened: the flow is then another.
- * (D9030) An event's own time on the screen is never shared: what follows on waits for the whole of it.
+ * (D9030) An event's own time on the screen is never shared. What comes before it in the row shares by itself; what comes after
+ * it waits for the whole of it, and shares from then on (none so much that it cannot be seen).
  */
 export function shareOut(rows: readonly Told[][], seconds: number, late: (t: Instant) => number): boolean {
   let any = false;
   for (const row of rows) {
-    if (row.length < 2 || row.every((x) => x.own)) continue;
-    const sets = row.map((x) => x.at + late(x.t)), lengths = (share: number) => row.map((x) => (x.own ? x.seconds : Math.max(x.takes, x.least, share * x.seconds)));
-    /** How much later than by itself each arrives. */
-    const lates = (share: number): number[] => {
-      let there = -Infinity;
-      return lengths(share).map((len, i) => { there = sets[i] + stretchFor(Math.max(0, there - sets[i]) / len, row[i].own) * len; return there - sets[i] - len; });
-    };
-    // (Later than that only where even the shortest of them would be.)
-    const most = lates(0).map((x) => Math.max(LATE_AT_MOST * seconds, x) + 0.02), over = (share: number): boolean => lates(share).some((x, i) => x > most[i]);
-    if (!over(1)) continue;
-    let share = 0, hi = 1;
-    for (let k = 0; k < 20; k++) { const mid = (share + hi) / 2; if (over(mid)) hi = mid; else share = mid; }
-    lengths(share).forEach((len, i) => { if (row[i].seconds - len > 0.01) any = true; row[i].seconds = len; });
+    /** When the one before is there, and the last event's own time before it is over. */
+    let there = -Infinity, over = -Infinity;
+    for (let i = 0, j = 0; i < row.length; i = j) {
+      if (row[i].own) { there = over = Math.max(row[i].at + late(row[i].t), there) + row[i].seconds; j = i + 1; continue; }
+      for (j = i; j < row.length && !row[j].own; j++);
+      const part = row.slice(i, j), sets = part.map((x) => x.at + late(x.t)), from = there, own = over;
+      const lengths = (share: number) => part.map((x, k) => Math.max(x.takes, x.least, share * x.seconds, own > sets[k] ? TOO_FAST : 0));
+      /** How much later than by itself each arrives (by itself: once the event's own time is over). */
+      const lates = (share: number): number[] => { there = from; return lengths(share).map((len, k) => { there = sets[k] + stretchFor(Math.max(0, there - sets[k]) / len) * len; return there - Math.max(sets[k], own) - len; }); };
+      // (Later than that only where even the shortest of them would be.)
+      const most = lates(0).map((x) => Math.max(LATE_AT_MOST * seconds, x) + 0.02), tooLate = (share: number): boolean => lates(share).some((x, k) => x > most[k]);
+      if (!tooLate(1)) continue;
+      let share = 0, hi = 1;
+      for (let k = 0; k < 20; k++) { const mid = (share + hi) / 2; if (tooLate(mid)) hi = mid; else share = mid; }
+      lates(share);
+      lengths(share).forEach((len, k) => { if (part[k].seconds - len > 0.01) any = true; part[k].seconds = len; });
+    }
   }
   return any;
 }

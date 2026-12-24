@@ -4818,11 +4818,13 @@ export class MapRenderer {
         const shown = (a: Instant, b: Instant): number => secs(a, b) + (got ? lateIn(got, b) - lateIn(got, a) : 0);
         const untold = (a: Assignment, seconds: number): number => {
           const next = engine.stepAfter(spaceId, layerId, a), prev = engine.stepBefore(spaceId, layerId, a), hp = prev && how(prev), then = engine.followerOf(spaceId, layerId, a);
+          // (One told by hand after others: what it takes with none of its row told, at the pace of its row.)
+          const bare = !!prev && !!a.transition?.byHand && kept(prev) && !own(prev) && !waitOf(prev);
           let v = seconds;
           if (next && how(next)?.spec.style === 'border' && dates(a.t, next.t) > 0 && dates(a.t, next.t) <= FLOWS_ON * seconds) v = Math.max(seconds, shown(a.t, next.t));
-          else if (prev && hp?.spec.style === 'border' && !kept(prev) && flows(prev, a)) {
+          else if (prev && hp?.spec.style === 'border' && (bare || !kept(prev)) && flows(prev, a)) {
             const took = shown(prev.t, a.t);
-            if (Number.isFinite(took) && (took >= TOO_FAST || (took > 0 && ((!!got && isBehind(got)) || !inFlow(o.fast))))) v = lastStepSeconds(seconds, land(a), land(prev) / took);
+            if (Number.isFinite(took) && (took >= TOO_FAST || (took > 0 && (bare || (!!got && isBehind(got)) || !inFlow(o.fast))))) v = lastStepSeconds(seconds, land(a), land(prev) / took);
           }
           return then ? Math.min(v, shown(a.t, then)) : v;
         };
@@ -4864,7 +4866,7 @@ export class MapRenderer {
         };
         const least = (a: Assignment): Least | null => {
           const its = alone(a), beside = engine.recordedWith(layerId, a).map((b) => (b === a ? 0 : alone(b)?.takes ?? 0));
-          return its && { alone: its.takes, step: its.step, beside: Math.max(0, ...beside), longer: secs(engine.untoldEnd(spaceId, layerId, a), a.end), with: `${a.t.day}.${a.t.ms}|${a.value ?? ''}` };
+          return its && { step: its.step, beside: Math.max(0, ...beside), longer: secs(engine.untoldEnd(spaceId, layerId, a), a.end), with: `${a.t.day}.${a.t.ms}|${a.value ?? ''}` };
         };
         const apart = new Set<string>();
         const kepts = (): Told[][] => (there.clear(), !asked.length ? [] : keptLengths({
@@ -4926,6 +4928,9 @@ export class MapRenderer {
         };
         /** (D9030) What waits for an event's own time to be over, by the flow and the lengths found so far. (Nothing before the first length that is kept.) */
         const movers = timed.length ? engine.changesOf(layerId).filter((a) => orderCmp(a, asked[0]!) >= 0 && inIt(a) && !engine.neverMoves(a.effectId)) : [];
+        // (What one takes by itself is asked of the flow with none waiting: those that wait are not in it, and quick steps have their time from it.)
+        got = settled();
+        const free = got, usually = (seconds: () => number): number => { const now = got; got = free; const v = seconds(); got = now; return v; };
         const waitsNow = (): void => {
           // (Each in its usual time, as if none waited.)
           waits = undefined; short = new Map(); lay();
@@ -4939,7 +4944,7 @@ export class MapRenderer {
               let v = takes.get(name);
               if (!v) {
                 const h = how(a)!, sec = own(a), row = inRow.get(name), next = engine.stepAfter(spaceId, layerId, a), follows = engine.followerOf(spaceId, layerId, a), before = then(a.t), w = before?.waits?.get(name);
-                const usual = row ?? (sec ? (next?.eventId === a.eventId ? Math.max(TOO_FAST, Math.min(sec, shown(a.t, next.t))) : sec) : h.end ? shown(a.t, h.end) : Math.max(TOO_FAST, h.spec.style === 'border' ? untold(a, h.seconds) : follows ? Math.min(h.seconds, shown(a.t, follows)) : h.seconds));
+                const usual = row ?? usually(() => (sec ? (next?.eventId === a.eventId ? Math.max(TOO_FAST, Math.min(sec, shown(a.t, next.t))) : sec) : h.end ? shown(a.t, h.end) : Math.max(TOO_FAST, h.spec.style === 'border' ? untold(a, h.seconds) : follows ? Math.min(h.seconds, shown(a.t, follows)) : h.seconds)));
                 takes.set(name, (v = { seconds: before?.kept.get(name) ?? usual, as: sec ? 'own' : row !== undefined || h.end ? 'dates' : 'plain', kept: row !== undefined, ...(before ? { set: { wait: w?.wait ?? 0, by: w?.by ?? '' } } : {}) }));
               }
               return v;
@@ -4951,7 +4956,6 @@ export class MapRenderer {
           waits = its.waits; short = its.lengths;
           lay();
         };
-        got = settled();
         // (What those beside them take hangs on the flow and on the lengths kept before them, and who waits for whom on both: told again by all as they are now.)
         for (let k = 0; k < 5 && (hands.length || timed.length); k++) {
           const were = new Map(keeps), had = waits;
