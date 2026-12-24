@@ -143,6 +143,8 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
   if (g.barGas > 0) { const [much, dx, dy] = barLanes(s, still); for (let c = 0; c < n2; c++) { sig[c] += much[c]; DX[c] += dx[c]; DY[c] += dy[c]; } }
   if (g.heart > 0) { const [much] = heart(s, N); for (let c = 0; c < n2; c++) sig[c] += much[c]; }
 
+  const rim = g.shells > 0 ? shells(s, pushed, sig) : null;
+
   // How strongly it is stirred: more by the arms and in the inner disc, less toward the rim, wandering. The gas's sheets, and how deep they are.
   const [stir, deeper] = keptFields(N, lot + 64, near(2), near(1.5)), [a, b] = keptFields(N, lot + 81, several([0.88, 1.5], [0.45, 0.6], [0.15, 0.25]), several([0.88, 1.2], [0.45, 0.5], [0.15, 0.22])), [mottle, patch] = keptFields(N, lot + 301, several([0.7, 1.6], [0.6, 0.5], [0.4, 0.15]), several([0.75, 0.9], [0.66, 0.35]));
   const cells = N / (2 * EXT), smoothGas = soften(sig, N, 0.16 * cells), ringGas = rings(smoothGas, R, 4, 2), l = s.light, t = s.births, own = s.sheet, deep = f32(); let depth = 0;
@@ -164,12 +166,32 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
     // cold and dense enough to stand in threads: the arms, the spurs, the inner disc; between the arms most is diffuse
     more[o + 1] = Math.max(smooth((smoothGas[c] / Math.max(ringGas(r), 1e-6) - s.warm.coldAt[0]) / s.warm.coldAt[1]), 1 - smooth((r - g.inner[0]) / g.inner[1]));
     // stars are born in the arms, few between them, none in a ring round the bar, whose edge is a ragged ramp
-    more[o + 2] = smooth((t.out - Rr[c]) / t.fade) * smooth((Ri[c] - t.from + 0.5 * t.fromW) / t.fromW) ** 2 * (0.15 + Sg[c] / (0.3 + Sg[c])) * Math.exp(t.rag * inner[c] * smooth((7 - r) / 4));
+    more[o + 2] = smooth((t.out - Rr[c]) / t.fade) * smooth((Ri[c] - t.from + 0.5 * t.fromW) / t.fromW) ** 2 * (0.15 + Sg[c] / (0.3 + Sg[c])) * Math.exp(t.rag * inner[c] * smooth((7 - r) / 4)) * (rim ? 1 + 3 * rim[c] : 1);
     more[o + 3] = Math.exp(s.lifted.patch * patch[c] - 0.5 * s.lifted.patch ** 2);
     lights[o] = wave[c] / Math.max(ringWave(r), 1e-6); lights[o + 1] = (0.8 * (X[c] * ca + Y[c] * sa)) / r + uneven[c]; lights[o + 2] = mot[c];
   }
   if (t.born[2] < 1) elsewhere(s, plan, more, Rr);
   return { plan, sheet, more, lights, bends: bendsOf(s) };
+}
+/**
+ * The great shells of a galaxy that hardly turns (D3020): the young of some ten million years ago have blown the gas about
+ * them away, hundreds of parsecs wide; it is piled up in the rims, more on one side, and there the next stars are born.
+ * Nothing shears them apart, so they are what gives such a galaxy its shape. `sig` is changed; back comes where the rims are.
+ */
+const SHELLS = 11;
+function shells(s: Make6, p: Places, sig: Float32Array): Float32Array {
+  const N = sideOf(sig), D = (2 * EXT) / N, rim = new Float32Array(N * N), [torn, thick] = keptFields(N, s.lot * 1000 + 404, several([0.8, 3], [0.5, 1.3], [0.2, 0.6]), near(2)), u = (i: number, k: number): number => uni(i, 0, k, s.lot * 1000 + 95);
+  for (let i = 0; i < SHELLS; i++) {
+    // (few great ones, more small ones; spread over the disc, not in its very middle)
+    const a = 1.1 * (1 - 0.84 * u(i, 0)) ** -0.62, r = 1.5 + 9.5 * Math.sqrt((i + u(i, 1)) / SHELLS), way = 2.39996 * i + 6.2832 * u(0, 2) + 0.9 * u(i, 3), x = s.gas.at[0] + r * Math.cos(way), y = s.gas.at[1] + r * Math.sin(way);
+    const flat = 0.7 + 0.3 * u(i, 4), lie = 3.1416 * u(i, 5), c0 = Math.cos(lie), s0 = Math.sin(lie), side = 6.2832 * u(i, 6), much = s.gas.shells * (0.6 + 0.4 * u(i, 7)), far = 1.9 * a, [i0, i1, j0, j1] = [x - far, x + far, y - far, y + far].map((v) => Math.min(Math.max(Math.round((v + EXT) / D), 0), N));
+    for (let j = j0; j < j1; j++) for (let k = i0; k < i1; k++) {
+      const c = j * N + k, dx = p.x[c] - x, dy = p.y[c] - y, v = dx * c0 + dy * s0, w = (dy * c0 - dx * s0) / flat, q = (Math.sqrt(v * v + w * w) / a) * (1 + 0.17 * torn[c]); if (q > 1.6) continue;
+      const wide = 0.12 * (1 + 0.4 * thick[c]) + 0.03, up = Math.exp(-0.5 * ((q - 1) / wide) ** 2) * smooth(0.55 + 0.6 * Math.cos(Math.atan2(dy, dx) - side) + 0.5 * thick[c]), hollow = 1 - smooth((q - 0.62) / 0.4);
+      sig[c] *= (1 - 0.88 * much * hollow) * (1 + 3.5 * much * up); rim[c] = Math.max(rim[c] * (1 - much * hollow), much * up);
+    }
+  }
+  return rim;
 }
 /**
  * Stars born elsewhere than on the arms (the studio's dial, D918; here D3020): crowded in the middle, or scattered over

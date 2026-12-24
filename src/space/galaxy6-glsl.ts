@@ -270,7 +270,7 @@ float ageOf(int n) { return uintBitsToFloat(more(n).x); }
  * u_corner, u_px: where the picture begins, how many of its cells a unit is; u_between: only lights so wide (units).
  */
 export const SPOT_VS = `${HEAD}${NOISE}${LIST}
-uniform int u_what; uniform uint u_seed; uniform vec2 u_corner, u_between; uniform float u_N, u_px, u_size, u_age, u_least, u_hollow, u_core, u_burst, u_burstL, u_norm, u_steep; flat out vec2 v_c; flat out vec4 v_s; flat out float v_k;
+uniform int u_what; uniform uint u_seed; uniform vec2 u_corner, u_between, u_fades; uniform float u_N, u_px, u_size, u_age, u_least, u_hollow, u_core, u_burst, u_burstL, u_norm, u_steep; flat out vec2 v_c; flat out vec4 v_s; flat out float v_k;
 void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_c = vec2(0.0); v_s = vec4(1.0); v_k = 0.0; }
 void main() {
   vec4 c = cluster(gl_VertexID); float a = ageOf(gl_VertexID), px = u_px, r, k; if (a >= u_age || c.w <= u_least) { gone(); return; }
@@ -279,6 +279,8 @@ void main() {
     // (births come in bursts, stretch by stretch of an arm)
     float bu = exp(u_burst * (0.85 * pn(vec3(c.xy / u_burstL + vec2(3.3, 6.1), 0.5), u_seed + 960u) + 0.55 * pn(vec3(c.xy / (0.4 * u_burstL) + vec2(3.3, 6.1), 0.5), u_seed + 961u)) - 0.5 * u_burst * u_burst);
     r = u_size * pow(c.w, 0.42) * (0.5 + a / 8.0) * pow(bu, 0.2) * px; k = pow(1.0 - a / u_age, 0.6) * pow(c.w / 60.0, u_steep) * bu * u_norm;
+    // (far out, where a cluster's stars fade from the map, its cloud goes with them)
+    k *= min(3.0 * smoothstep(0.0, 1.0, (u_fades.x - length(c.xy)) / u_fades.y), 1.0);
     if (r < u_between.x * px || r >= u_between.y * px) { gone(); return; }
     // three spots in one: each no narrower than half a cell, its light kept
     vec3 w = max(vec3(1.0, 0.55, 0.33) * r, 0.5), q = vec3(1.0, 0.55, 0.33) * r / w; v_s = vec4(q.x * q.x, -clamp(a / 4.0, 0.0, 1.0) * u_hollow * q.y * q.y, u_core * q.z * q.z, 0.0);
@@ -370,9 +372,10 @@ uniform float u_zgrad, u_dustOut, u_dustFade, u_kappa;
 float smooth01(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 float richAt(sampler2D more, vec2 k) { float R = length(k * 40.0 - 20.0); return clamp(pow(10.0, -u_zgrad * (R - 8.0)), 0.25, 2.2) * smooth01((u_dustOut - textureLod(more, k, 0.0).x) / u_dustFade); }
 // (from the light of the drawn stars' surroundings and the gas: what the dust throws about; from the glow round about and the dust: hydrogen's thin glow; neither yet brought to its amount)
-uniform float u_half, u_full, u_half2;
+uniform float u_half, u_full, u_half2, u_over;
 float thrown(vec4 s, float d) { return 0.5 * (s.y + s.z) * d / (d + u_half + 1e-9); }
-float thin(float g, float d) { return g / (g + u_full + 1e-12) * d / (d + u_half2 + 1e-9); }
+// (it stands high over the layer: in a small galaxy it closes over the holes, \`u_over\`)
+float thin(float g, float d) { return g / (g + u_full + 1e-12) * mix(d / (d + u_half2 + 1e-9), 0.5, u_over); }
 `;
 /**
  * What must be measured over a whole galaxy before its haze can be laid, each cell the mean of a block of u_n by u_n

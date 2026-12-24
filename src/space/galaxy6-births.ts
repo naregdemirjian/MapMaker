@@ -131,13 +131,14 @@ function together(s: Make6, c: Clusters6, from: number, to: number, cap: number)
   // a complex is as rich as its neighbourhood allows
   const near = soften(h, Q, 1.5), at = all.map((i) => near[cellOf(c.y[i]) * Q + cellOf(c.x[i])]), usual = quantile(at, 0.75) || 1, U = (k: number, m: number): number => uni(k | 0, m, 0, lot), G = (k: number, m: number): number => gauss(k | 0, m, 0, lot + 1);
   const weight = all.map((i, q) => (1 - U(c.key[i], 0) * (1 - b.most ** -0.9)) ** (-1 / 0.9) * Math.min(at[q] / usual, 1.5) ** b.rich), sum = weight.reduce((a, v) => a + v, 0) || 1, share = (b.complexes * all.length) / sum;
-  const add: number[][] = [], gone = new Uint8Array(to);
+  // (a complex is some tens of parsecs deep, as its layer is: all at one height they lay in a row like beads, seen from low down, D3020)
+  const deep = 0.05 / s.unit, add: number[][] = [], gone = new Uint8Array(to);
   all.forEach((i, q) => {
     const k = c.key[i], many = poisson(weight[q] * share, U(k, 1)), th = Math.PI * G(k, 0), long = b.size * Math.exp(0.5 * G(k, 1)) * (Math.max(many, 1) / USUAL) ** b.grow, bend = G(k, 2);
     for (let m = 0; m < many; m++) {
       const me = hsh(k | 0, m, 7, lot + 2), sub = Math.min(Math.ceil(Math.log(U(me, 0)) / Math.log(1 - 0.28)), 9), hs = hsh(k | 0, sub, 8, lot + 3), t0 = G(hs, 0), t1 = G(hs, 1), wide = b.sub * Math.exp(0.4 * G(hs, 2));
       const u = long * t0 + wide * G(me, 1), v = 0.38 * long * t1 + 0.25 * long * (t0 * t0 - 1) * bend + wide * G(me, 2);
-      add.push([c.x[i] + u * Math.cos(th) - v * Math.sin(th), c.y[i] + u * Math.sin(th) + v * Math.cos(th), c.z[i], 1 / (1 - U(me, 3) * (1 - 1 / 300)), Math.max(TOGETHER * U(me, 4), 0.05), me]);
+      add.push([c.x[i] + u * Math.cos(th) - v * Math.sin(th), c.y[i] + u * Math.sin(th) + v * Math.cos(th), c.z[i] + Math.min(0.35 * long, deep) * G(hs, 3) + 0.7 * Math.min(wide, deep) * G(me, 3), 1 / (1 - U(me, 3) * (1 - 1 / 300)), Math.max(TOGETHER * U(me, 4), 0.05), me]);
     }
     if (U(k, 2) < b.complexes) gone[i] = 1;
   });

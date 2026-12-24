@@ -163,7 +163,7 @@ export function spotJobs(card: Card6, s: Make6, l: List6, holes: Pic, light: Pic
 export const spotValues = (s: Make6, l: Pick<List6, 'list' | 'keys' | 'wide'>, what: 'holes' | 'light', norm: number): Record<string, Value> => ({
   u_list: l.list, u_keys: l.keys, u_wide: l.wide, u_seed: s.lot, u_between: [0, 1e9],
   ...(what === 'holes' ? { u_what: 0, u_size: s.dust.holeR, u_age: s.dust.holeAge, u_least: 0 }
-    : { u_what: 1, u_size: s.glow.reach, u_age: s.glow.age, u_least: s.glow.least, u_steep: s.glow.steep, u_hollow: s.glow.hollow, u_core: s.glow.core, u_burst: s.births.burst, u_burstL: s.births.burstL, u_norm: norm }),
+    : { u_what: 1, u_fades: s.births.lightOut, u_size: s.glow.reach, u_age: s.glow.age, u_least: s.glow.least, u_steep: s.glow.steep, u_hollow: s.glow.hollow, u_core: s.glow.core, u_burst: s.births.burst, u_burstL: s.births.burstL, u_norm: norm }),
 });
 /** Clusters as plain lists: places (units), masses, ages (million years); each one's key. */
 export interface Listed6 { n: number; x: ArrayLike<number>; y: ArrayLike<number>; z: ArrayLike<number>; mass: ArrayLike<number>; age: ArrayLike<number>; key: ArrayLike<number> }
@@ -241,7 +241,7 @@ export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, b
   const raw = card.pic(n, n, gl.RGBA16F, false), tmp = card.pic(n, n, gl.RGBA16F, false), soft = card.pic(n, n, gl.RGBA16F, false), small = card.pic(WEIGH, WEIGH, gl.RGBA32F, false);
   const [near, far] = s.thrown.far.map((v) => Math.hypot(v, 0.025) / d), first = Math.min(far, 12), step = 3;
   const rich = { u_zgrad: s.dust.grade, u_dustOut: s.dust.out, u_dustFade: s.dust.fade, u_kappa: s.dust.kappa, u_clear: s.dust.clear, u_ly: ly, u_more: more, u_gas: gas, u_soft: soft };
-  const v = { u_half: 1, u_full: 1, u_half2: 1, u_thrown: 0, u_thin: 0 };
+  const v = { u_over: Math.min(Math.max(0.8 * (1 - 1.7 * s.unit), 0), 0.6), u_half: 1, u_full: 1, u_half2: 1, u_thrown: 0, u_thin: 0 };
   let glow: Pic | null = null, drawn = 0, weighed: Weighed = { glow: 0, dust: new Float32Array(0) };
   const mean = (a: Float32Array, c: number): number => { let t = 0; for (let i = c; i < a.length; i += 4) t += a[i]; return t / (a.length / 4); };
   const pick = (a: Float32Array, c: number): Float32Array => Float32Array.from({ length: a.length / 4 }, (_, i) => a[i * 4 + c]);

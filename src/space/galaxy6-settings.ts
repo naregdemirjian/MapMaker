@@ -51,7 +51,7 @@ export interface Make6 {
     wander: number; armFrom: number; armRise: number; strongFrom: number; strongRise: number; vary: number; patch: number; gap: number;
     laneOff: number; laneIn: number; laneShare: number; laneFall: number; lop: number; lopAt: number; rimRag: number; lumps: number; cloud: number; reach: number;
     floor: number; bay: number; gain: number; atSun: number; swirl: number; swirls: number; swirlPitch: readonly [number, number]; swirlWide: readonly [number, number];
-    ring: number; ringR: number; ringW: number; heart: number; heartPitch: number; heartR: number;
+    ring: number; ringR: number; ringW: number; /** Great shells blown into the gas by the young: how strongly. */ shells: number; heart: number; heartPitch: number; heartR: number;
     barGas: number; barWide: number; barPull: number; barSweep: number; barClear: number; barClearW: number; barLane: number; barLaneW: number; barBow: number; barReach: number; barTurn: number; bayThreads: number; bayGas: number; bayWide: number;
     laneC: readonly [number, number]; laneW: readonly [number, number]; stir: number; stirArm: number; stirWander: number;
     /** Where the gas's disc has its middle; from where on the inner disc's gas is no longer all cold, over what distance. */
@@ -134,7 +134,7 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
     arms: { n: old || ragged ? 0 : d.arms, from, to: 19, pitch: 0.8 * w, sway: 0.045, fleece: f, spurs: old || ragged ? 0 : Math.round(16 * clamp((0.85 - f) / 0.35, 0, 1)), pieces: Math.trunc(14 + 20 * f), bits: Math.trunc(46 + 230 * f), bitR: [Math.min(5, from), 17], bitLength: [1, 4.5 - 1.2 * f], bitPitch: [0.5 * w, 0.19 * w], bitWide: 1, pieceOpen: d.shape ? w / 14 : 1 },
     gas: {
       wander: 0.16, armFrom: 3.7, armRise: 1, strongFrom: 3.4, strongRise: 1, vary: 0.6, patch: 0.9, gap: 0.3, laneOff: 0.35, laneIn: 0.15, laneShare: 0.35, laneFall: 1.1, lop: 0.12, lopAt: d.leans?.[0] ?? 2 * Math.PI * uni(0, 0, 0, d.lot * 1000 + 90), rimRag: 0.1, lumps: 0.25, cloud: 0.25, reach: 2.5,
-      floor: 0.75 + 0.1 * f, bay: 0.88, gain: 5 * (1 + 0.4 * f), atSun: 8 * b ** 0.3, swirl: 6 + 8 * f, swirls: 40, swirlPitch: [8, 1.8], swirlWide: [0.14, 0.34], ring: 0, ringR: 0.38, ringW: 0.1, heart: 0.3, heartPitch: 14, heartR: 2.6,
+      floor: 0.75 + 0.1 * f, bay: 0.88, gain: 5 * (1 + 0.4 * f), atSun: 8 * b ** 0.3, swirl: 6 + 8 * f, swirls: 40, swirlPitch: [8, 1.8], swirlWide: [0.14, 0.34], ring: 0, ringR: 0.38, ringW: 0.1, shells: 0, heart: 0.3, heartPitch: 14, heartR: 2.6,
       barGas: 30, barWide: 0.13, barPull: 0.6, barSweep: 0.35, barClear: 0.95, barClearW: 0.3, barLane: 0.2, barLaneW: 0.26, barBow: 0.13, barReach: 1.5, barTurn: 24, bayThreads: 34, bayGas: 14 * Math.min(b ** 0.3, 1), bayWide: 0.036,
       laneC: [0.92, 0.65], laneW: [0.32, 0.3], stir: 0.6, stirArm: 0.6, stirWander: 0.35, at: [0, 0], inner: [3.5, 2.5], rim: [18.5, 7], edge: [1.3 * 0.82 * RADIUS, 0.45 * 0.82 * RADIUS],
     },
@@ -142,7 +142,7 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
       out: 20, fade: 8, from: 3.5, fromW: 2.5, rag: 0.5, clusters: Math.trunc(Math.min(1.4e6 * u * u * b, 2.6e6)), power: 1.15, uneven: 2 * (1 - 0.55 * f), hold: 1.5, pattern: 0.0035, own: 0.007 / u, cross: 0.014, shear: 20,
       complexes: 0.8 * (1 - 0.45 * f), most: Math.max(4800 * Math.min(1, Math.sqrt(u * u * b)), 480), rich: 1, grow: 1 / 3, size: 0.07 / u, sub: 0.013 / u, lightOut: [19.5, 8], light: 2.2, burst: 0.4, burstL: 1.3, strays: b / mid, born: [0, 0, 1], core: 1, axis: [0, 1], far: 7,
     },
-    flow: { max: 1.6, ratio: 1.45, cells: 2.5, amp: 0.42, slope: 0, most: 0.9, wand: 1.3, swirl: 0.8, width: 0.02, z: 1, zL: 0.5, life: 10, lifePow: 1, strain: 5, wind: churned ? 2.5 : 3, windFrom: churned ? 3.2 : 1, windIn: churned ? 0.2 : 0, inner: churned ? 0.25 : 0.6, innerL: 0.1, innerR: [4, 4], laneAt: 0.25, lane2: 1.3, lane2At: 0.15, clump: 0.1, clumpL: 0.13 },
+    flow: { max: 1.6, ratio: 1.45, cells: 2.5, amp: 0.42, slope: 0, most: 0.9, wand: 1.3, swirl: 0.8, width: 0.02, z: 1, zL: 0.5, life: 10, lifePow: 1, strain: 5, wind: churned ? 2.5 : 3, windFrom: churned ? 3.2 : 1, windIn: churned ? 0.2 : 0, unlike: churned ? 0 : 0.8, inner: churned ? 0.25 : 0.6, innerL: 0.1, innerR: [4, 4], laneAt: 0.25, lane2: 1.3, lane2At: 0.15, clump: 0.1, clumpL: 0.13 },
     bend: 0.06, warm: { share: 0.15, inner: churned ? 0.15 : 0.4, outer: 0.2, zL: 0.2, least: 0.12, cell: 0.02, blur: 0.025, soft: 0.03, coldAt: [0.7, 1.4] },
     // (a small galaxy's gas is deeper for its size, not steeper)
     sheet: { heave: 0.03 * Math.min(q, 1.2), cold: 0.018 * Math.min(q, 1.2), warm: 0.045 * Math.min(q, 1.8), flare: 0.8, vary: 0.3, warp: 0.35, wave: [0.5, 0.12, 0.04], cloud: 1.3, soft: 0.7, wing: [0.3, 0.02], tall: 2 * Math.min(q / 1.2, 1.3), power: 0.6, over: 0.3 },
@@ -172,8 +172,10 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
   }
   if (ragged) {       // no arms, little turning to draw things out, the bar off its middle, births in clumps anywhere, little dust (few metals)
     Object.assign(s.arms, { bits: 44, bitR: [0.5, 13], bitLength: [1.5, 7], bitPitch: [5, 9], bitWide: 2.2, pieces: 0 });
-    Object.assign(s.gas, { swirl: 0, lop: 0.35, rimRag: 0.45, bay: 0, barClear: 0, barGas: 0.6, bayThreads: 0 }); Object.assign(s.births, { from: -4, uneven: 2.1, out: 17 });
+    Object.assign(s.gas, { shells: 1, swirl: 0, lop: 0.35, rimRag: 0.13, bay: 0, barClear: 0, barGas: 0.6, bayThreads: 0 }); Object.assign(s.births, { from: -4, uneven: 2.1, out: 17 });
     s.flow.strain = 0.3; s.flow.innerR = [1, 1]; s.dust.kappa = 0.15 * u ** 0.6; s.lifted.share = 0.9;
+    // (its dust: few metals, wide soft wisps)
+    Object.assign(s.sheet, { cloud: 1.8, wing: [0.7, 0.11], power: 0.42 });
     Object.assign(s.light, { rag: 1, sun: 8, bar: bar ? 45 : 0, barW: 0.22, barSoft: [0.65, 1.8, 1.5], turn: 0, dip: 0.3, dipQ: [1, 0, 1], off: [1.6, -0.9], heart: 2e6 / s.light.bulge, heartR: 0.012 / u });
   }
   return s;

@@ -94,3 +94,10 @@ test('stars born in the middle, everywhere or on the arms: each has the share it
 test('the Milky Way takes nothing from the studio\'s shapes', () => {
   const s = milkyWayPlan().s; assert.deepEqual([s.bar.half, s.gas.at, s.light.at, s.light.oval, s.light.cut, s.births.born, s.scale], [4.5, [0, 0], [0, 0], 1, 7.9, [0, 0, 1], 3.3]);
 });
+
+test('the ragged kind has shells: gas piled up in rims about hollows, and it is no other galaxy\'s way', () => {
+  const p = studioPlan(turned({ kind: 10 })), on = foundation6(p.s, p.courses, N), off = foundation6({ ...p.s, gas: { ...p.s.gas, shells: 0 } }, p.courses, N); let more = 0, less = 0, all = 0;
+  for (let c = 0; c < N * N; c++) { const a = off.plan[c * 4], b = on.plan[c * 4]; if (a < 0.2) continue; all++; if (b > 1.3 * a) more++; if (b < 0.7 * a) less++; }
+  assert.ok(more / all > 0.02 && more / all < 0.4, `rims ${more / all}`); assert.ok(less / all > 0.02 && less / all < 0.4, `hollows ${less / all}`);
+  for (const kind of [1, 4, 7]) assert.equal(studioPlan(turned({ kind })).s.gas.shells, 0); assert.equal(milkyWayPlan().s.gas.shells, 0);
+});

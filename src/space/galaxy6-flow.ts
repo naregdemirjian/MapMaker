@@ -24,6 +24,8 @@ export interface FlowLaw {
   z: number; zL: number;
   /** A size's life: at size 0.1, and its power; the most it is wound; over what distance outward, from where on, the turning comes to wind, and how much of that it does further in (inside a bar the gas goes round with it: hardly any winding). */
   life: number; lifePow: number; strain: number; wind: number; windFrom: number; windIn: number;
+  /** How unlike the sizes are wound (0: all by the one law; else some of them by so much less): lines of every size at one slant stand side by side like the teeth of a comb (D3020). */
+  unlike: number;
   /** Weaker middle sizes in the old inner disc: how much, from what size, where (radius, width). */
   inner: number; innerL: number; innerR: readonly [number, number];
   /** The arms' pull comes after the sizes down to this one; once more (how strongly) after those down to that. */
@@ -61,10 +63,10 @@ export function flowsOf(l: FlowLaw, cell: number, lot: number, age = 0, group = 
     const life = l.life * (x / 0.1) ** l.lifePow, own = life < age ? group + 1 : 0;
     rot.push(turningOf(o, own, lot * 1000 + 605));
     off.push([0, 1, 2].map((k) => uni(o, own, k, lot * 1000 + 606) * 1000) as [number, number, number]);
-    const amp = Math.min(l.amp * (x / 0.1) ** l.slope, l.most) / LAP, weak = l.inner * smooth((x - l.innerL) / 0.1) * (1 - smooth((x - 0.6) / 0.7));
+    const less = 1 - l.unlike * (((o + 1) * 0.6180339887) % 1), amp = Math.min(l.amp * (x / 0.1) ** l.slope, l.most) / LAP, weak = l.inner * smooth((x - l.innerL) / 0.1) * (1 - smooth((x - 0.6) / 0.7));
     let wound = 0;
     for (let i = 0; i < TABLE_N; i++) {
-      const r = (i + 0.5) * TABLE_STEP, strain = -SPIN * Math.min((life * V0 * r * r) / (r * r + RC * RC) ** 1.5, l.strain) * (l.windIn + (1 - l.windIn) * smooth((r - l.windFrom) / l.wind)), at = (o * TABLE_N + i) * 4;
+      const r = (i + 0.5) * TABLE_STEP, strain = -SPIN * less * Math.min((life * V0 * r * r) / (r * r + RC * RC) ** 1.5, l.strain) * (l.windIn + (1 - l.windIn) * smooth((r - l.windFrom) / l.wind)), at = (o * TABLE_N + i) * 4;
       wound += (strain / r) * TABLE_STEP;
       table[at] = wound; table[at + 1] = strain; table[at + 2] = amp * (1 - weak * (1 - smooth((r - l.innerR[0]) / l.innerR[1])));
     }
