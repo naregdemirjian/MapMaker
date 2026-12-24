@@ -372,6 +372,131 @@ known**. **Tests**: `test/globe3d-weather.test.ts` (eleven), the shader test's c
 billows alone (small dots: the great clusters went). Heaps at half the Earth's thickness with thin poles (measured:
 mean 0.105 against 0.214; from afar a planet looked dusted, not clouded).
 
+### D1048. The richer sky in place, judged by its pictures; what still falls short (24 December 2026)
+
+**Why.** The second round's mark: at the globe's usual lens and a wide one, the middle and the dim stretches as rich as
+the sky before, the same views side by side; and nothing the first sky did well lost.
+
+**What.** `data/globe/` holds the sky the maker makes now (D1045 to D1047): 3.6 MB together (4.1 before; the glow
+1.90, the faint stars 1.56, the bright stars' two runs 0.05 and 0.04, the real ones' unchanged); the data list's
+entry `globe-sky` names the new list of facts and all six sums. The whole build: **609 s on four processors** (the
+stars 34 s). **Pictures**: `docs/research/globe/overhaul/step4/round2/`, sheets 1 to 12: the first round's eight in
+three columns (the sky before, D1042's, now), round the band (9), wide and close (10), each Magellanic Cloud (11),
+beside a photograph of the real night sky (12; ESO/S. Brunier, Creative Commons Attribution 4.0, credited on the
+sheet, to judge by only: its terms in the kit's `README.md`).
+**Kept from the first round, measured again**: 400,007 stars to magnitude 10 (9,271 to 6.5; the real sky has some
+9,100); the real constellations (24 named stars within 0.007° of the list's places) and an invented world's own; no
+seam, no pinch (sheet 2); sharp through the long lenses (sheet 5); the glow's mean over the sky 0.01415 (the sky before
+0.01374, D1042's 0.01391); the same picture size on the card and 2.8 % fewer star points, so no more memory; a
+frame's time in the test browser (software drawing; D1042's sky and the new one twice each in turn) the same within
+its noise (the whole Earth 0.42 to 0.58 s quick, 0.57 to 0.77 s sharp, either way); nothing that needs a licence.
+**Better than D1042, by my eye and by the numbers**: the middle (sheet 1: a ragged lane, clouds rising above it where
+the real ones stand, rose and orange where the bulge shows through dust); the wide view (the band broken all the way
+along); low orbit (sheet 4: no longer a grey column); the Magellanic Clouds (sheet 11); the band's light in boxes of
+20° by 3° to 7° round the whole sky lies between 0.75 and 1.33 times the sky before's in 77 boxes of 90 (D1042's in
+56). The farthest off: Carina's plane 0.52; north of the rift at l 20° to 40° 2.1 (the real rift is darker higher up).
+**Still short of the sky before, said plainly.** (1) **Toward Carina** (sheet 9, last row; sheet 4's orbit) ours has
+about half the real light just south of the plane: the catalogue's clouds there stand far off in the real sky, behind
+much of the light, and by our rule (no distances in the list) they stand near. (2) **No bright star clouds**: in the
+dim stretches (Cygnus, Vela) ours has the right light on the whole but evenly, where the real band has bright clouds
+of stars between its dark ones; so it looks dimmer than it measures. (3) **Billows, not threads**: the real dark
+clouds are fine threads and wisps (sheet 10, last row); ours are soft-edged masses at the same places. (4) Between
+its clouds the glow is smooth where the real one is mottled (no grain is laid over it: the rule). (5) The real
+middle is whiter with pink; ours is warmer. Whether it is "the better sky" is the user's to say: beside the
+photograph (sheet 12) it is plainly the simpler one; beside the first round's it is the richer one in every view.
+**For step 7** (a place in the user's own galaxy): the maker's form is as it was (`new Sky(galaxy, place)`,
+`glowToward`, `stars`); a place's known clouds are optional (`sunsPlace(knownSky(list))`). **A place with clouds by
+lot only has a much clearer view than the Sun's**: its middle is two to four times brighter north of the lane (the
+Sun stands among near cloud complexes that the lot does not give so crowded); the scale would want setting there.
+**Checked**: the type check; all 2,523 tests (the sky's thirteen; three new: a cloud's dust through dots of any size,
+the list and what the maker is told, the great dark clouds where the real ones stand; the one on reddening now looks
+beside the lane's darkest, where the bulge shows through); the build; the three copies of the app in the test browser
+at 1,916 × 1,118, every view on the sheets.
+
+### D1047. The light behind the dust: a compact bulge, the real sky's pink clouds, the Magellanic Clouds as ragged bodies (24 December 2026)
+
+**Why.** Gold alone, a grey column from orbit, the Clouds a grey bar (the main session's list); and with dust as
+clouds the levels of D1040 no longer held.
+
+**What.** The bulge is more compact and brighter in its middle (half-lengths 1.0, 0.62 and 0.46 kpc, its middle 46
+times the disc's light at the Sun; 1.6, 0.62, 0.52 and 15 before): the light falls off above and below the lane as
+the sky before's does. Old stars crowd along the arms (0.8 more in an arm's middle) and the young ones follow the gas
+layer, uneven by lot: the band's light swells and falls round the sky. Pink clouds: 1,700 by lot through the disc,
+and **the real sky's 504 catalogued ones at their places**, as bright as their listed magnitude seen through our own
+dust, or faint by lot where none is listed. The Magellanic Clouds: a ragged body with a bar, blue patches where young
+stars crowd and pink knots, full of stars; the small one a wedge. Colours: the old stars' light reddened by the dust
+it passes (rose and orange through the bulge's clouds, brown at the clouds' edges), bluer where young stars crowd.
+**Measured** against the sky before in boxes (never by place: the same numbers for the whole sky): the middle's
+boxes, 12° by 2.5° to 7°, before/now (× 1,000): 207/217 and 199/194 just south of the lane at l 0° to 12°, 136/93 and
+166/129 at l 0° to −12° (too dark there: a cloud by lot), 116/155 and 89/109 at l 12° to 24° (too bright). The band's colour by
+longitude follows the sky before's closely. The whole sky's mean: 0.01415 (0.01374 before; the scale `GLOW_UNIT` left
+as D1040 set it).
+**Tried and not kept**: more young stars' light (2.2 to 3.2 times in the arms: the glow is set at the Sun, so nothing
+moves; left at 3.2); a longer bar (it lit l 12 to 24 half again too bright).
+
+### D1046. The real sky's dark clouds about the Sun: places from Wikidata; width, darkness and distance by rule (24 December 2026)
+
+**Why.** "Facts may be used, pictures never": the great near dust clouds of the real sky should stand where they
+do (the rift, Ophiuchus, the Coalsack, Taurus), from a source whose terms allow a sold app.
+
+**What.** `scripts/fetch-sky-clouds.mjs` asks Wikidata's query service for every catalogued dark cloud and cloud of
+glowing gas with its place: `scripts/sky-near-clouds.json`, 7,128 dark clouds (2,791 dense clumps of Dobashi and
+others' atlas of 2005, each with the cloud it belongs to; 1,457 atlas clouds with no clump named; 2,880 of the older
+lists made by eye) and 504 glowing ones. **The terms** (https://www.wikidata.org/wiki/Wikidata:Licensing, read 24
+December 2026): "All structured data (i.e. the main, Property, Lexeme, and EntitySchema namespaces) is released into
+the public domain under Creative Commons Zero." A reading, not a lawyer's word. **The list has no sizes and no
+darkness, and distances for few**: `src/globe3d/sky-known.ts` sets them by rule (`knownSky`), and the maker takes the
+result as the place's known clouds (`sunsPlace(known)`); nearer than 2 kpc no cloud is then placed by lot.
+**The rule, and how it was found.** The sky before's dimming (its light against ours with no dust) was laid against
+the catalogue in boxes of 6° round the whole band: optical depth = 0.18 + 1.00 × clumps + 0.48 × atlas clouds with
+no clump + 0.16 × older lists' clouds, a square degree (correlation 0.80); and the depth for one clump a square degree
+is about the same at every latitude from 2° to 18°. So **the catalogue's clumps carry the dust themselves**: each
+brings the same dust (1.6 optical depth × square degrees) as one soft blot twice as wide as the way to its third
+neighbour (1.8° to 2.6°), crowded clumps running together into one dark cloud whose fine shapes are the maker's, by
+lot; an atlas cloud with no clump a quarter of that; an older list's cloud 0.15, never deeper than 0.5. Between them
+the thin dust near the Sun is as thick as the listed clouds stand close (0.6 optical depth where one clump stands a
+square degree, evened over 3°, within 1.5 kpc). A cloud of six clumps or more (96 of them) is drawn out along the
+line its clumps stand in. Distance: 60 pc from the plane, so 0.06 kpc / |sin b|, between 0.12 and 2.5 kpc.
+Ours, fitted the same way: 0.19 + 0.67 × clumps + 0.44 + 0.43 (correlation 0.83).
+**Tests**: the Aquila rift's side of the band is darker than the other, Ophiuchus darker than its mirror place, the
+Coalsack darker than the band beside it; the same sky every time.
+**Tried and not kept** (each looked at in the middle at full size beside the sky before): a hard edge at a depth
+(cut-out shapes); veins and threads laid along a cloud's way (read as drawn); a width for each cloud by its count of
+clumps; small dense hearts in every clump and strands between a cloud's clumps (fields of round specks); hearts
+only for near clouds; the older lists' clouds as small dark blots (specks) or left out (poorer); atlas clouds as wide
+sheets (grey veils); veils 3.5 times the neighbour's way, to 5° (hazier, the rift no darker); a first map of thin
+dust by direction, fitted with all latitudes lumped (the wrong shape: it took Carina's light); more thin dust where
+clumps crowd (1.0 for 0.6: the rift a little darker, the middle's south too dark).
+**Not mended**: toward Carina the catalogue's clouds stand far off (2 to 3 kpc, behind much of the light); with no
+distances in the list they are drawn near, and the band there keeps half its real light (D1048).
+
+### D1045. The dust is a thin layer and clouds, each cloud a thing of its own before the light behind it (24 December 2026)
+
+**Why.** The first sky's dust was one layer, uneven by lot: one lane, the glow airbrushed beside it, and near clouds
+as separate flecks. The real band is cut by clouds of every size hanging together in complexes.
+
+**What.** `src/globe3d/sky-clouds.ts` (`Clouds`): a cloud is a handful of soft blots at one distance; its optical
+depth is uneven as gas stirred at every size is, in nine sizes of wave (the longest three times a blot's radius, each
+size 0.7 as strong as the one before), read on a ball about the eye, so that a cloud holds the same dust through
+small dots and through large ones (tested: within a fifth from 96 dots across to 12); where it is thicker than an
+optical depth of 1 it turns dense and dark (an edge). The maker (`sky-maker.ts`) marches the glow outward as before
+and meets each cloud as an event on the ray, in order of distance, with the pink clouds; a star is dimmed by the
+clouds before it alike (`dustTo`). **Clouds by lot** stand through the whole disc where the gas is (2.4 a square kpc
+at the Sun's distance from the middle, more in the arms' lanes, some 45 pc half long, drawn out 2.2 times by the
+disc's turning); between them **a thin layer** (optical depth 0.1 a kiloparsec in its middle, gathered into the arms,
+thinning outward far more slowly than the clouds, uneven in eleven sizes).
+**Found and mended by looking, then measuring.** (1) The near dark clouds first drew as fields of round specks: the
+two largest sizes of wave had been calmed and the small ones strengthened where a cloud is thick. With the large
+shapes leading (`calm` 1, `knots` 0) a cloud is a billowing mass with a marbled inside. (2) The lane was a straight
+even bar: the thin dust rose toward the middle as the clouds do. Thinning it slowly (`thinLength` 20 kpc) and placing
+more clouds by lot made the lane ragged. (3) How broken the middle is, size by size (the spread of the light's
+logarithm between two blurs, at 0.25°, 0.5°, 1°, 2°, 4° and 8°, within 36° of the middle and 4° of the plane): the
+sky before 0.111, 0.156, 0.223, 0.275, 0.252, 0.197; ours 0.117, 0.170, 0.224, 0.252, 0.210, 0.196. Above the lane
+(4° to 12°) ours is the more broken (0.17 to 0.30 against 0.12 to 0.17 at 0.5° to 2°): its clouds there are heavier.
+**Tried and not kept**: a wavier layer and larger clouds by lot (heavier, no richer); a finer longest wave (hazier);
+**grain laid into the glow dot by dot, as the count of faint stars would give it: not built** (the rule: nothing laid
+over the picture; and it would break the picture's size without loss and boil through a long lens).
+
 ### D1044. The Windows check's clock stands at one moment (24 December 2026)
 
 **Why.** The check `globe` failed once on the sky's branch on a mark the sky does not touch (D1043): "the sunlit Earth
