@@ -5,36 +5,42 @@ what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.
 
 ## D3018 (24 December 2026): look 6, the galaxy as a whole and its kinds (step 5, part C)
 
-**Why.** What judges and the parent session had named: hardly an orange star among the blue ones; star clouds as an even rim; no bright point in the middle of two-armed and ragged galaxies; from the side a lane of dust as smooth as a ribbon; and five galaxies like five prints of one photographer.
+**Why.** What judges and the parent session had named: hardly an orange star among the blue ones; star clouds as an even rim; no bright point in the middle of two-armed and ragged galaxies; from the side a lane of dust as smooth as a ribbon; a golden oval where the bar should be; and five galaxies like five prints of one photographer.
 
-**Red giants.** *Two causes*: the study's law had them up to a magnitude and a half too faint, so none stood out among the blue stars; and the last step of the developing, which softens the colour (never the light) as a camera's cells do, made the few that did stand out pale. Now a giant of 9 Suns has a V magnitude of -3.7, one of 15 -5.2, of 22 and more -6.3, as in young clusters
-(the Perseus double cluster); and what stands out of its surroundings keeps its own colour, while the glow between stays soft and calm.
+**Red giants.** The study's law had them up to a magnitude and a half too faint, and the last step of the developing, which softens colour as a camera's cells do, made the few that stood out pale. Now a giant of 9 Suns has a V magnitude of -3.7, one of 15 -5.2, of 22 and more -6.3 (the Perseus double cluster), and what stands out keeps its own colour; the glow between stays soft.
 
-**Groups.** Where star birth goes on is left to chance on three sizes: a complex, a group of them, a stretch of an arm. Some shine, others are quiet; the older the stars, the more they have mixed since. Same number of stars in all, same arms.
+**Groups.** Where star birth goes on is left to chance on three sizes: a complex, a group of them, a stretch of an arm. The older the stars, the more they have mixed since. As many stars in all, the same arms.
 
-**A middle.** Stars stand ever closer towards a galaxy's middle, up to one small cluster: its light is laid in four steps, each a third as wide as the one before. And what is brighter than four fifths of white is held back harder when the picture is developed. So the middle rises to one bright point, where a burnt patch was. A ragged galaxy has a small one, off its middle.
+**A middle.** Stars stand ever closer towards a galaxy's middle, up to one small cluster: its light is laid in four steps, each a third as wide as the one before; and what is brighter than four fifths of white is held back harder. So it rises to one bright point, where a burnt patch was. A ragged galaxy has a small one, off its middle.
 
-**Dust out of the disc** (`galaxy6-lifted.ts`). Young stars' winds and explosions push gas up out of the layer; in real galaxies seen edge-on (NGC 891, NGC 4013) clouds and threads of it stand out of the lane. Now a body of clouds, from 30 to 300 parsecs, uneven as gas in turmoil is, thins out upwards by some 160 parsecs (a lens-shaped galaxy has little of it).
-What each ray meets of it is added up once for a view at rest, in 16 shares of the ray's way; a moving view takes a smooth veil that holds as much. It shows whole up to 10 degrees above the disc and is gone at 25.
+**Dust out of the disc** (`galaxy6-lifted.ts`). Young stars' winds and explosions push gas up out of the layer; in NGC 891 and NGC 4013, seen edge-on, a net of fine threads stands out of the lane, dense at its edge. It is pushed up in walls, and where two walls cross runs a thread: threads lie where two slow numbers are both near nothing, thick ones and fine ones about them, knotted, in every direction. They thin
+out by 130 parsecs; higher up only plumes here and there have them. What each ray meets is added up once for a view at rest, in 16 shares of its way; a moving view takes a smooth veil that holds as much. It shows whole up to 10 degrees above the disc and is gone at 25.
 
-**The bar** (after the judges' round; `b5-11-the-bar-and-the-ring.jpg`). An even brown wash lay over the golden middle, with one lane in it that stopped dead. A real bar has swept its surroundings: the gas has fallen into two narrow lanes and to the ring. So the space beside it is nearly empty now, a dark lane runs on each side, and at its end it turns over into the arm that
-trails from there. (The galaxy's gas is a fortieth less.) *The lens-shaped galaxy's ring* was an even band with grooves like a record's: now torn into arcs of unequal breadth, less tightly wound.
+**The bar's dust** (`b5-11-the-bar-and-the-ring.jpg`). An even brown wash lay over the golden middle, with one lane that stopped dead. A real bar has swept its surroundings, the gas has fallen into two lanes and to the ring. So the space beside it is nearly empty; on each side runs a torn dark lane, looser towards its end, where it turns over into the arm that trails from there, with threads falling in from
+behind. (A hundredth less gas in all.) *The lens-shaped galaxy's ring*, an even band with grooves like a record's, is torn into arcs of unequal breadth.
 
-**A hand for each** (`galaxy6-print.ts`). By its lot a galaxy is taken and printed by a hand of its own: how many of our own stars stand before it and far galaxies behind it, how dark the sky was left and of what colour, how warm the picture is, how colourful, how hard printed, how strong its pink. The ranges are those measured on 22 real photographs (sky 2 to 17
-of 255, from teal to brown; the arms' red against their green 0.89 to 1.23). **The default Milky Way keeps the plain hand it had.** Its arms, lot, star systems and names are as before.
+**The bar's light** (the parent session's measurement; `b5-12-the-bars-light.jpg`). As pictures show it, how bright it is beside the bar against on it, at shares of the bar's half length:
 
-**What was seen**, at full size, always the same places before and now: `b5-5-from-above.jpg`, `b5-6-from-the-side-and-low.jpg`, `b5-7-stars-close-in.jpg`, `b5-8-kinds.jpg`, `b5-9-one-galaxy-by-four-hands.jpg`, `b5-11-the-bar-and-the-ring.jpg`, and the app itself, `b5-10-in-the-app.jpg` (latitude 35, zoom 2.2; it also shows that the brown bars D3017 mended are gone).
+| | 0.3 | 0.45 | 0.6 | 0.75 | 0.9 |
+|---|---|---|---|---|---|
+| NGC 1073, 1300, 1365 | .71 to .90 | .52 to .63 | .37 to .44 | .28 to .44 | .28 to .42 |
+| the user's picture | .78 | .67 | .60 | .56 | .49 |
+| ours before (with the dust swept) | .83 (.88) | .70 (.80) | .66 (.74) | .70 (.71) | .77 (.71) |
+| **now** | .78 | .63 | .52 | .46 | .48 |
 
-**Measured.** Of the stars that stand out at 8.7 parsecs a pixel, blue / white / orange: 45 / 44 / 11 % before, 63 / 16 / 22 % now; M83 57 / 25 / 18, M51 41 / 26 / 34. In the app without a graphics card: a frame while turning 99 ms at latitude 28 (one in ten over 125; 97 before part C), 63 ms at latitude 12 (81 before); at most 612 MB on the card.
+*The cause*: the disc's old stars were thinned out beside the bar, those of middle age not at all, and the bar faded from its middle on. A bar is made of the disc's own stars: now one in 25 of both is left beside it, and the bar is even along its length, ends clearly and falls off softly to its sides; as much light in all. One law for every barred galaxy: the studio's barred one gains most.
 
-**Judges** (round 8 in `BLIND.md`: nine fresh ones, two of ours among eight little-known photographs). They still find ours out: the fleecy galaxy 77 % sure (85 in round 7), ragged 86 (95), two arms 92 (93), the Milky Way as it opens 96 (90), lens 97 (91). What they named first at the Milky Way and the lens-shaped one was mended after it (*The bar*, above) and not judged again.
+**From the side** a bright hair line and rows of white dots and dark beads looked drawn. *One cause*: near in, the threads' thin dust is less than nothing between threads (so that a gap is a gap from above); a ray almost along the disc stays in it so long that it undid the dust before it. Rays that slant less than ten degrees now take nothing there.
 
-**Tried and not kept.** Lifted dust drawn on curtains across the view: upright strokes again between 6 and 18 degrees, and 53 ms a frame; sampled finely along each ray: 15 times slower. Its threads all upright: like grass; wide soft plumes: smoke. Its densest knots thinned (a few lone dark specks over the far rim at latitude 12): hardly a difference. The softening of colours left out
-altogether: the calm glow close in was coloured noise again.
+**A hand for each** (`galaxy6-print.ts`). By its lot a galaxy is taken and printed by a hand of its own: our own stars before it and far galaxies behind it, how dark the sky was left and of what colour, how warm, how colourful, how hard printed, how strong its pink; ranges as measured on 22 real photographs. **The default Milky Way keeps the plain hand it had**, its arms, lot, star systems and names.
 
-**Seen, not mended.** In the thin gas left of the two-armed kind's middle a patch of short parallel dashes; from the side a row of small dashes, dark at the near edge, white at the right. Turned fast at latitude 12 without a graphics card the last picture is dragged along, smeared, for some seconds (as before this part).
+**Measured.** Of the stars that stand out at 8.7 parsecs a pixel, blue / white / orange: 45 / 44 / 11 % before, 63 / 16 / 22 % now; M83 57 / 25 / 18, M51 41 / 26 / 34. In the app without a graphics card, the same hour, before the mends since the judges' round and after: a frame while turning 106 and 113 ms at latitude 28, 90 and 85 at latitude 12; at rest from low down 473 and 487 MB on the card, and at most 790 and 817 while the app also makes the map's small picture, which has a galaxy of its own.
 
-**Not checked.** A real graphics card. Zoom 5.4 and nearer. Posters and films beyond their tests: they are drawn by the same code.
+**Seen and judged**: `b5-5` to `b5-12`, the app itself in `b5-10-in-the-app.jpg`. Nine fresh judges (round 8 in `BLIND.md`) still find ours out: fleecy 77 % sure (85 in round 7), ragged 86 (95), two arms 92 (93), the Milky Way as it opens 96 (90), lens 97 (91). The bar, the lens's ring and the view from the side were mended after it, not judged again.
+
+**Tried and not kept.** Lifted dust on curtains across the view: upright strokes again; sampled finely along each ray: 15 times slower; as clouds: loose flakes; its threads drawn out upwards: grass. A bar as hard at its sides as at its ends: a plank. A trace of dust left beside the bar: the hair line stayed. The lens's ring nearer to its middle: leather. Colours not softened: coloured noise close in.
+
+**Seen, not mended.** Left of the two-armed kind's middle a patch of short parallel dashes (for step 6). Turned fast at latitude 12 without a graphics card the last picture is dragged along, smeared, for some seconds (for step 8). At latitude 12 the young clusters of the far inner arm lie in one thin row. **Not checked**: a real graphics card; zoom 5.4 and nearer; posters and films beyond their tests.
 
 ## D3017 (24 December 2026): look 6 close in: stars of every brightness, pink clouds with an inside, the broad dust made of wisps (step 5, part B)
 
