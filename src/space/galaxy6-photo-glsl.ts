@@ -191,7 +191,11 @@ void main() {
   vec2 al = along(d.z);
 #endif
   for (int n = 0; n < MOST; n++) {
-    vec3 k = vec3(p.xy, p.z / 0.75); float ds = min(stride(a, e, e2, d.z), 0.25 * length(k) + 0.03); if (n == 0) ds *= 0.3 + 0.7 * lot;
+    vec3 k = vec3(p.xy, p.z / 0.75); float ds = min(stride(a, e, e2, d.z), 0.25 * length(k) + 0.03);
+#if defined(OWN) && defined(LIFTED)
+    if (u_shown.y < 0.5 && t < over.y && t + ds > over.x) ds = min(ds, 0.5);          // (the veil is met in even steps: in long ones each ray meets other clouds of it than its neighbour, and it is all grain)
+#endif
+    if (n == 0) ds *= 0.3 + 0.7 * lot;
     vec3 q = p + ds * d, m = 0.5 * (p + q); Sheet g = sheet(q.xy, q.z); float wq = plane(q.xy), f = q.z - g.z, f2 = q.z - g.z2, A = p.z - w, B = q.z - wq, r = length(m.xy);
     // the light of this step: the old disc, the bar and the bulge, the heart
     vec4 l = off(m.xy) ? vec4(0.0) : textureLod(u_light, onMap(m.xy), 0.0), hz = off(m.xy) ? vec4(0.0) : textureLod(u_haze, onMap(m.xy), 0.0);

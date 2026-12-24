@@ -111,6 +111,16 @@ const stages: Record<string, (...a: string[]) => Promise<void>> = {
       console.log(`${x}\n  ${got.join('\n  ')}`); await page().getByTestId('gs-undo').click(); await page().waitForTimeout(600); await until('back', (s) => s === 'Sharp', 200);
     }
   },
+  /** (D3021) A start with star clusters and a glow (`dials`, as in `dials`), rendered in small tiles and in one: what the seams change, in levels of 255. */
+  async tiles(on = 'tiny', id = 'sombrero', dials = 'clusters=0.4 halo=0.5 warp=0.3', lat = '6', size = '1000x640') {
+    await studio(on); await page().getByTestId('gs-step-start').click(); await page().getByTestId(`gs-start-${id}`).click(); await page().mouse.move(700, 1110); await page().getByTestId('gs-step-shape').click();
+    if (!(await page().getByTestId('gs-dial-halo').isVisible())) await page().getByTestId('gs-more-button').click();
+    for (const x of dials.split(' ').filter(Boolean)) { const [k, at] = x.split('='), c = page().getByTestId(`gs-control-${k}`), [lo, hi] = [Number(await c.getAttribute('min')), Number(await c.getAttribute('max'))], step = Number(await c.getAttribute('step')) || 1; await c.fill(String(Number((lo + Math.round((Number(at) * (hi - lo)) / step) * step).toFixed(4)))); }
+    await page().getByTestId('gs-finish').click(); await page().getByTestId('galaxy-studio').waitFor({ state: 'detached' }); const [w, high] = size.split('x').map(Number), m = (f: string, ...a: unknown[]) => page().evaluate(([f, a]) => (window as any).__mapmaker[f as string](...(a as unknown[])), [f, a] as const);
+    const cam = await page().evaluate((lat) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, lat, lon: 205 }); return s.camera; }, Number(lat));
+    await m('galaxyRenderBegin', w, high, 256); const t = Date.now(); await page().waitForTimeout(1000); while (Date.now() - t < 900000 && await page().evaluate(() => !!(window as any).__mapmaker.galaxyRenderJob())) await page().waitForTimeout(500); console.log(`in tiles: ${since(t)} s`);
+    console.log('tiles of 256 against one of 1,024:', JSON.stringify(await m('galaxyRenderAgainstWhole', cam, w, high, 48, 1024)));
+  },
   /** (D3021) A starting point as a map has it: from these sides ("90,180 25,205 0,300,1.5": height, side, zoom), finished; `moving`: also as it turns. */
   async start(on = 'tiny', id = 'smooth', views = '90,180 25,205 0,205', dials = '', moving = '') {
     await studio(on); await page().getByTestId('gs-step-start').click(); await page().getByTestId(`gs-start-${id}`).click(); await page().mouse.move(700, 1110); await page().waitForTimeout(500);
@@ -120,7 +130,7 @@ const stages: Record<string, (...a: string[]) => Promise<void>> = {
     for (const v of views.split(' ')) {
       const [lat, lon, zoom] = v.split(',').map(Number), t = Date.now(); if (moving) for (let i = 1; i <= 6; i++) { await page().evaluate((c) => (window as any).__mapmaker.store.setCamera(c), { ...cam, lat: Math.min(lat, 89.9), lon: lon - 3 + 0.5 * i, ...(zoom === undefined ? {} : { zoom }) }); await page().waitForTimeout(150); if (i === 6) await page().screenshot({ path: join(h.out, `${id}-${v}-moving.png`) }); }
       await page().evaluate((c) => (window as any).__mapmaker.store.setCamera(c), { ...cam, lat: Math.min(lat, 89.9), lon, ...(zoom === undefined ? {} : { zoom }) }); await page().waitForTimeout(600);
-      for (let was = ''; Date.now() - t < 280000 && !(await drawn())?.done; await page().waitForTimeout(200)) { const l = await page().evaluate(() => { const s = (window as any).__mapmaker.look6State(), d = (window as any).__mapmaker.galaxyVolume()?.drawn; return s && `${s.done.toFixed(1)} ${s.job.replace(/ \d+\/.*/, '')} ${d?.samples} ${s.error ?? ''}`; }); if (l !== was) { console.log(`  ${since(t)} s: ${l}`); was = l ?? ''; } } await page().waitForTimeout(500); console.log(`${id} ${v}: ${since(t)} s ${JSON.stringify(await drawn())}`); await page().screenshot({ path: join(h.out, `${id}-${v}.png`) });
+      for (let was = ''; Date.now() - t < 900000 && !(await drawn())?.done; await page().waitForTimeout(200)) { const l = await page().evaluate(() => { const s = (window as any).__mapmaker.look6State(), d = (window as any).__mapmaker.galaxyVolume()?.drawn; return s && `${s.done.toFixed(1)} ${s.job.replace(/ \d+\/.*/, '')} ${d?.samples} ${s.error ?? ''}`; }); if (l !== was) { console.log(`  ${since(t)} s: ${l}`); was = l ?? ''; } } await page().waitForTimeout(500); console.log(`${id} ${v}: ${since(t)} s ${JSON.stringify(await drawn())}`); await page().screenshot({ path: join(h.out, `${id}-${v}.png`) });
     }
   },
   /** The ways round the galaxy: sharp; the dial changed and back again; Before held; pressed Use: the map's galaxy is the studio's, or goes on from what there is (`early`). */

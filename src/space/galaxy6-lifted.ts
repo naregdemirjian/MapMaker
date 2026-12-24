@@ -125,9 +125,15 @@ export function metJobs(card: Card6, l: Lifted6, e: Eye6, eye: Record<string, Va
 /** What the rays and the stars' light ask for it: the lifted gas on a ray (o + t d) at t, a place so high over the plane; `k`: where in the picture the ray ends (0 to 1). */
 export const LIFTED_AT = `
 uniform sampler3D u_lifted; uniform sampler2D u_over; uniform vec3 u_shown;          // (how much of it shows; whether as the rays meet it; how high the veil stands)
+#ifdef OWN
+// (a studio galaxy's may hold much more, and stand higher: its veil fades out before it ends, or its end shows as a line close in)
+#define TO_NOTHING(z) (1.0 - smoothstep(0.45, 0.95, abs(z) / ${LIFTED.reach.toFixed(2)}))
+#else
+#define TO_NOTHING(z) 1.0
+#endif
 float lifted(vec2 k, float t, vec2 w, vec3 p, float z) {
   if (t < w.x || t > w.y) return 0.0;
-  return u_shown.x * (u_shown.y > 0.5 ? textureLod(u_lifted, vec3(k, (t - w.x) / (w.y - w.x)), 0.0).x : textureLod(u_over, p.xy / ${(2 * EXT).toFixed(1)} + 0.5, 0.0).x * exp(-abs(z) / u_shown.z) / (2.0 * u_shown.z));
+  return u_shown.x * (u_shown.y > 0.5 ? textureLod(u_lifted, vec3(k, (t - w.x) / (w.y - w.x)), 0.0).x : textureLod(u_over, p.xy / ${(2 * EXT).toFixed(1)} + 0.5, 0.0).x * exp(-abs(z) / u_shown.z) / (2.0 * u_shown.z) * TO_NOTHING(z));
 }
 `;
 export const liftedValues = (l: Lifted6, veil: Veil6, shown: number, tall = 1): Record<string, Value> => ({ u_lifted: veil === 'still' && l.met ? l.met : l.body, u_over: l.over, u_shown: [shown, veil === 'still' ? 1 : 0, l.high * tall] });

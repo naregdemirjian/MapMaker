@@ -208,7 +208,11 @@ export class View6 {
     if (!g.now) return null;
     if (!is || is.key !== w.key || (g.now.faint && is.of !== g.now)) return this.quickJob(g.now, w);
     if (held) return is.tone !== w.tone ? this.toneJob(is, w) : null;
-    if (!moving && g.next) { g.finish(); return this.restJob(g.now, w, FINISH_MS); }
+    if (!moving && g.next) {
+      // (from the side the gas above the layer is made first (D3021): or the dust standing there would go, and come again with the next picture)
+      g.finish(); const r = g.now; if (showsLifted(w.eye) && !r.h.lifted) { const l = r.lift(); return this.jobOf('lift', w, l.list, l.at); }
+      return this.restJob(r, w, FINISH_MS);
+    }
     if (is.tone !== w.tone) return this.toneJob(is, w);
     if (moving) return null;
     // (without a graphics card the picture at rest takes its time: the far sky is there again before it)
@@ -217,7 +221,7 @@ export class View6 {
     const r = g.now, side = showsLifted(w.eye);
     if (side && !r.h.lifted) { const l = r.lift(); return this.jobOf('lift', w, l.list, l.at); }
     if (!side && r.h.lifted && Math.abs(w.eye.forward[2]) > 0.6) r.settle();
-    if (!is.samples || is.of !== r || (side && !is.lifted)) return this.restJob(r, w, FADE_MS);
+    if (!is.samples || is.of !== r || (side && !is.lifted)) return this.restJob(r, w, is.of !== r ? FINISH_MS : FADE_MS);
     // close in: a picture as soon as coarser pieces cover it, then with all of them; a whole view has all its rays first (its own cells are as fine), then the pieces for whole views
     const far = r.far(w.eye), all = is.samples >= SAMPLES.length; if (far > is.far && far >= 2) return this.restJob(r, w, FINISH_MS, all);
     if (far < ALL && (all || !r.whole(w.eye))) { const n = r.nearer(w.eye); if (n) return this.jobOf('near', w, n.list, n.at); is.far = ALL; }
