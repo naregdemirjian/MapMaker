@@ -19,11 +19,17 @@ const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math
  * without their clouds: about an eighth): for the light the air gets from below, in the air's tables.
  */
 export const GROUND_SHARE = 0.12;
+/**
+ * The Earth's air. (D1022) What its clear air scatters and what its ozone takes, a kilometre, for the picture's three
+ * colours as a screen shows them (about 610, 550 and 465 nm), not for single wavelengths farther apart: the air a tenth
+ * thinner in blue than it was drawn, and ozone taking four times the red (it takes most at 600 nm: 300 Dobson units,
+ * 2.5 thousandths a kilometre over its 15) and next to no blue. It was the violet rim and the purple edge of the day.
+ */
 export const EARTH_AIR: Atmosphere = {
   on: true, Rg: A.R_EARTH, Rt: A.R_EARTH + 100,
-  rayleigh: [5.802e-3, 13.558e-3, 33.1e-3], rayleighH: 8,
+  rayleigh: [6.36e-3, 12.3e-3, 29.77e-3], rayleighH: 8,
   mieScat: [3.996e-3, 3.996e-3, 3.996e-3], mieAbs: [0.444e-3, 0.444e-3, 0.444e-3], mieH: 1.2, mieG: 0.8,
-  ozone: [0.65e-3, 1.881e-3, 0.085e-3], ozoneC: 25, ozoneW: 15, groundAlbedo: GROUND_SHARE, sunAng: 0.00465,
+  ozone: [2.464e-3, 1.79e-3, 0], ozoneC: 25, ozoneW: 15, groundAlbedo: GROUND_SHARE, sunAng: 0.00465,
 };
 
 export interface AirSettings {
