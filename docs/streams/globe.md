@@ -186,6 +186,16 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   D1094; the four points above are its list); then **3b, clouds in time** (`high`; entries from D1095), which builds on
   the clouds' last form. **Passed on to the control room**: a quick Ice and a quick Volcanic planet's photograph has
   dark rock where the map has ice and red ground (the climate models' colours, not the globe's).
+- 24 December 2026, 18:45 UTC: **the main session's judgement of step 4b (the sky's second round, D1045 to D1048):
+  richer, and it stays; not yet "better than the sky before"; a third round takes its list.** Looked at: round 2's
+  sheets 1, 4, 10 and 12. At a wide lens the band now stands beside the sky before: broken by dark clouds all the way
+  along, rose at the middle, the Magellanic Clouds ragged bodies. Closer it is still the simpler of the two, by the
+  session's own list and by my eye alike: billows where the real dark clouds are threads; smooth light between its
+  clouds; a warmer, browner middle; half the light toward Carina; no bright clouds of stars; the Coalsack faint. The
+  user asked for a sky "that you think looks better": by that it is not finished. **"Step 4c: the sky, third round"**
+  (`max`, a fresh session; entries D1049 to D1059; the sky's files alone, beside 3c) takes those six points, each with a
+  number to reach. If it still falls short, its pictures go to the user to choose. **For step 8**: `Globe.tsx`'s credit
+  names Wikidata for the bright stars only; the dust clouds' places are Wikidata's too (no credit owed).
 - 24 December 2026: **step 4's second round, "the sky richer": built, in place and joined** (D1045 to D1048; pictures:
   `docs/research/globe/overhaul/step4/round2/`, sheets 1 to 12: the sky before, D1042's and now side by side; sheet 12
   beside a photograph of the real night sky, ESO/S. Brunier, to judge by only). The dust is no longer one layer: a thin
