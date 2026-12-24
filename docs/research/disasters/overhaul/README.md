@@ -102,6 +102,23 @@ own and a strike taken out (`b-*.jpg`). Part A's pictures are made with `step-5/
 | `step-6/conditions.mjs 4317 '<json>'` | conditions placed by themselves, as colours or outlines, named or not, a few and many |
 | `step-6/panels.mjs 4317` | the new panels pressed as a user presses them (a condition, a missile, a disaster's "My looks", Alt+click on one of an attack); each line says ok or FAIL |
 
+## Step 6, second half (D13010): `step-6/`
+
+The globe, films and exports, and the test through everything (`c-*.jpg`; `c-1-before-after.jpg` is the same scenes as
+`today-*.jpg`, before and now).
+
+| Script | Makes |
+|---|---|
+| `step-6/globe.mjs 4317 [looks] [close]` | every kind, a salvo and two conditions in each look on the flat map and on the globe at the same moments (playing, day 12, day 200); the globe entered once, every change made while it is open |
+| `step-6/films.mjs 4317 [look] [twice] [strip] [large]` | a film's frames of the scene made three times and compared to the pixel; a strip; a frame at 1,920 and 7,680 across |
+| `step-6/exports.mjs 4317 [look]` | a still export made twice (its files' checksums), and a shot in the Presentation |
+| `step-6/through.mjs 4317` | by hand through the interface: one of every kind, every condition, missiles drawn; each look changed by its row; all of a kind; says ok or FAIL |
+| `step-6/launch.mjs 4317` | a salvo by hand: missiles drawn, launched from their row with strikes, one undo |
+| `step-6/war.mjs 4317 [a,b,c]` | by hand with the brush: an attack of 1,000 (a), of 5,000 (b), a mixed war (c) through its hours and months, in each look and view, with frame times and a film's frames made twice |
+| `step-6/before-after.mjs 4317`, `before-after.py <folder> out.jpg` | the scenes of `today-*.jpg` with the look before, the Symbol and from above; the sheet |
+
+`scene.mjs` holds the scene the first three share. The poster's joins: `step-5/seams.mjs` with every kind.
+
 `lib.mjs`: `globe(lon, lat, altKm, days, wait)` is the globe's camera; `run(fn, arg)` runs `fn(m, s, arg)` in the app (`m`:
 `window.__mapmaker` with `bench.commands`; `s`: the store). An undo goes by the server: wait for `!s.stepping` before the
 next command.
