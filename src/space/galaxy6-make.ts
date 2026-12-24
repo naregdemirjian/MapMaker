@@ -54,18 +54,18 @@ export function blurJobs(card: Card6, src: Pic, tmp: Pic, dst: Pic, widths: read
 export const tablePic = (card: Card6, f: Flows): Pic => card.pic(TABLE_N, f.L.length, card.gl.RGBA32F, false, f.table);
 
 /** What the parcels' way asks (the programs' CARRY), in cells `d` units wide. */
-interface Carry6 { zc?: number; dz?: number; leaves?: number; leaf?: number; soft?: number; clump?: number }
+interface Carry6 { zc?: number; dz?: number; leaves?: number; leaf?: number; soft?: number; clump?: number; /** Parcels a cell along one side, where not SUB. */ sub?: number }
 export function carryValues(law: FlowLaw, f: Flows, lot: number, pics: { plan: Pic; bends: Pic; table: Pic }, d: number, o: Carry6 = {}): Record<string, Value> {
-  const zc = o.zc ?? 0, R = f.rot.flatMap((m) => [0, 3, 6, 1, 4, 7, 2, 5, 8].map((k) => m[k]));          // (the card's go by columns)
+  const zc = o.zc ?? 0, sub = o.sub ?? SUB, R = f.rot.flatMap((m) => [0, 3, 6, 1, 4, 7, 2, 5, 8].map((k) => m[k]));          // (the card's go by columns)
   return {
     u_plan: pics.plan, u_bends: pics.bends, u_tab: pics.table, u_no: f.L.length, u_laneO: f.lane, u_lane2O: f.lane2, u_nt: TABLE_N, u_l: o.leaf ?? 0,
-    u_x0: -EXT, u_y0: -EXT, u_q: d / SUB, u_share: Math.exp(-0.5 * zc * zc) / (SUB * SUB * (o.leaves ?? 1)), u_d: d, u_dr: TABLE_STEP, u_wand: law.wand, u_swirl: law.swirl, u_wid: law.width,
+    u_x0: -EXT, u_y0: -EXT, u_q: d / sub, u_share: Math.exp(-0.5 * zc * zc) / (sub * sub * (o.leaves ?? 1)), u_d: d, u_dr: TABLE_STEP, u_wand: law.wand, u_swirl: law.swirl, u_wid: law.width,
     u_clump: o.clump ?? law.clump, u_clL: law.clumpL, u_lane2: law.lane2, u_zc: zc, u_dz: o.dz ?? 0, u_soft: o.soft ?? 0, u_seed: lot, u_L: f.L, u_zsc: f.zsc, u_R: R, u_off: f.off.flat(),
   };
 }
 /** Gas carried: its parcels (SUB by SUB a cell) laid, carried by the flows and added up in one of the picture's four numbers. */
 export function carryJob(card: Card6, target: Pic, law: FlowLaw, f: Flows, lot: number, pics: { plan: Pic; bends: Pic; table: Pic }, o: Carry6 & { number?: number } = {}): MakeJob {
-  const n = target.w, side = n * SUB, at = o.number ?? 0;
+  const n = target.w, side = n * (o.sub ?? SUB), at = o.number ?? 0;
   return card.points('parcels', target, GLSL.PARCEL_VS, GLSL.PARCEL_FS, side * side, () => ({ ...carryValues(law, f, lot, pics, (2 * EXT) / n, o), u_ns: side, u_N: n, u_land: [-EXT, -EXT], u_mask: [0, 1, 2, 3].map((k) => (k === at ? 1 : 0)) }), { on: at > 0, weight: f.L.length + 1.5 });
 }
 
