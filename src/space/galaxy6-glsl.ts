@@ -238,6 +238,11 @@ void main() {
   o = vec4(C * g * left(G, deep), (mid + m + warped(x, R)) * u_ly, deep * u_ly, u_only.x > 0.0 ? G : C);
 }`;
 
+/** A picture in the cells of a coarser one, all four numbers. */
+export const COARSE_FS = `${HEAD}
+uniform sampler2D u_src; uniform vec2 u_size; out vec4 o;
+void main() { o = textureLod(u_src, gl_FragCoord.xy / u_size, 0.0); }`;
+
 /** The clusters' list: their places (x, y, height, mass) and, in a second picture, their ages (million years) and keys. */
 const LIST = `
 uniform highp sampler2D u_list; uniform highp usampler2D u_keys; uniform int u_wide;

@@ -11,14 +11,15 @@ import { flowsOf, type Flows } from './galaxy6-flow.ts';
 import { BLOCK, FULL_VS, PARCEL_FS, PIECE_VS, PROBE_FS, SPOT_FS, SPOT_VS } from './galaxy6-glsl.ts';
 import { blurJobs, carryValues, laidValues, spotValues, SUB, tablePic, toldValues, type Ground6 } from './galaxy6-make.ts';
 import type { Made6, Maps6 } from './galaxy6-making.ts';
-import { HALF_FS, NEAR_FS, STANDS_FS, UNEVEN_FS } from './galaxy6-near-glsl.ts';
+import { HALF_FS, NEAR_FS, STANDS_FS } from './galaxy6-near-glsl.ts';
 import { middleOf, type Eye6, type V3 } from './galaxy6-photo.ts';
-import { MOST_PIECES } from './galaxy6-photo-glsl.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
 
 /** Cells a side of a piece; the cells beyond its edge it holds as well, for reading between cells; how far beyond those its gas is worked out, for the blurs. */
 export const PIECE = 1024, EDGE = 2;
 const MARGIN = 64, SIDE = PIECE + 2 * EDGE, WORK = SIDE + 2 * MARGIN;
+/** The most finer pieces a view is taken with. */
+const MOST_PIECES = 32;
 /** The finest cells: the whole galaxy's (13 parsecs) halved so often: 0.41 parsec. */
 export const MOST_LEVEL = 5;
 /** Units a cell of a level's, and a side of its pieces. */
@@ -40,9 +41,8 @@ export const roughly = (cell: number): number => Math.min(Math.max((cell - CLOUD
 /**
  * How calm the sheet of threads lies close in: its height is the whole galaxy's, blurred by so much (units), without the small
  * waves. A sheet a few parsecs deep that heaves within a few hundred folds over itself where it is seen aslant: thin dark
- * strokes that lie level and repeat one small arch, and from above there is nothing. In the whole galaxy's cells, twice as
- * deep, the folds are lost. What the calming takes is in the sheet's depth instead, by `roughly`: all of it in whole views, less
- * of it in finer cells. A thinner layer of dust hides less of the stars, and the dark lanes along the arms were paler.
+ * strokes that lie level and repeat one small arch, and from above there is nothing. The dark lanes along the arms are as dark
+ * as they are by the broad part of the dust, that lies as deep as the layer (galaxy6-make.ts, `broadly`).
  */
 const CALM = 0.35;
 /** How much finer cells sharpen the gas, level by level, against the whole galaxy's: the mean of its contrast raised to the power it is evened by; its density where it glows (measured on the Milky Way, where dust and glow come out as the whole galaxy's within a fiftieth and a tenth; on two others the dust within a twelfth, once a sixth: docs/research/galaxy-look/b3/README.md). */
@@ -52,12 +52,12 @@ const WIDE_LIGHT = 0.03, LEAK = 0.12;
 
 /** A piece in the store: its level, its place in that level's rows, which of the pictures holds it, when it was last asked for. */
 export interface Piece6 { level: number; x: number; y: number; layer: number; used: number }
-/** The pieces as a photograph takes them (galaxy6-photo.ts). `fine`: the cold sheet's dust and the glow, a picture for each; `stands`: how high it stands and how deep it is; `wide`: the diffuse gas; `pages`: which piece is in charge where, from `corner` on, a page `side` units; the pieces in charge; the finest cells of them; another name for another set. `under`: the whole view's pieces, where none of these is in charge. */
+/** The pieces as a photograph takes them (galaxy6-photo.ts). `fine`: how much more (or less) dust and glow there is than the broad part, a picture for each; `stands`: how high it stands and how deep it is; `wide`: that broad part, which lies deeper (Made6's `close.deep`); `pages`: which piece is in charge where, from `corner` on, a page `side` units; the pieces in charge; the finest cells of them; another name for another set. `under`: the whole view's pieces, where none of these is in charge. */
 export interface Close6 { fine: Pic; /** The same in cells twice as wide. */ half: Pic; stands: Pic; wide: Pic; pages: Pic; under: { half: Pic; stands: Pic } | null; corner: readonly [number, number]; side: number; pieces: readonly Piece6[]; cell: number; of: string }
 
 
 /** The programs of the pieces, to be begun before they are asked for. */
-export const nearPrograms = (): Array<readonly [string, string]> => [[PIECE_VS, PARCEL_FS], ...[PROBE_FS, NEAR_FS, STANDS_FS, HALF_FS, UNEVEN_FS].map((fs) => [FULL_VS, fs] as const)];
+export const nearPrograms = (): Array<readonly [string, string]> => [[PIECE_VS, PARCEL_FS], ...[PROBE_FS, NEAR_FS, STANDS_FS, HALF_FS].map((fs) => [FULL_VS, fs] as const)];
 /** What a piece of the finest level costs (ms), by what a unit of each kind of work does: nearly all of it is the parcels'. */
 export const pieceWork = (unit: (k: 'parcels' | 'cells' | 'gas') => number): number => 1.35e8 * unit('parcels') + 9e6 * unit('cells') + 1.1e6 * unit('gas');
 
@@ -98,7 +98,7 @@ export class Near6 {
   /** The pieces of whole views (WIDE_PIECES), and those there are; null: none yet. Whether whole views have them at all. */
   private wide: { half: Pic; quarter: Pic; stands: Pic; pages: Pic; pieces: Piece6[] } | null = null; private wides: boolean;
   /** What pieces are made of, while there are some to be made: the foundation, one level's flows, the pictures worked in. */
-  private ground: (Ground6 & { calm: Pic; uneven: Pic; calmed: boolean }) | null = null; private flows: { level: number; f: Flows; table: Pic } | null = null; private shop: { cold: Pic; one: Pic; two: Pic; fine: Pic | null } | null = null;
+  private ground: (Ground6 & { calm: Pic; calmed: boolean }) | null = null; private flows: { level: number; f: Flows; table: Pic } | null = null; private shop: { cold: Pic; one: Pic; two: Pic; fine: Pic | null } | null = null;
   private pieces = new Map<string, Piece6>(); private spare: number[]; private now = 0; private young: Map<number, number[]> | null = null;
   /** The piece being made, and what is still to do. */
   private making: { piece: Piece6; wide: boolean; list: MakeJob[]; at: { n: number }; pics: Set<Pic> } | null = null;
@@ -167,7 +167,7 @@ export class Near6 {
   /** Lets go of a piece half made and of what they are made with: something else is made first, and needs the room. */
   pause(): void { this.drop(); this.shut(); }
   /** Lets go of what pieces are made with. */
-  private shut(): void { const g = this.ground, w = this.shop; this.card.free(g?.plan, g?.sheet, g?.bends, g?.calm, g?.uneven, this.flows?.table, w?.cold, w?.one, w?.two, w?.fine); this.ground = this.flows = this.shop = null; }
+  private shut(): void { const g = this.ground, w = this.shop; this.card.free(g?.plan, g?.sheet, g?.bends, g?.calm, this.flows?.table, w?.cold, w?.one, w?.two, w?.fine); this.ground = this.flows = this.shop = null; }
   /** Lets go of all of it. */
   free(): void { this.rest(); const w = this.wide; this.card.free(w?.half, w?.quarter, w?.stands, w?.pages); this.wide = null; }
   /** Lets go of the finer ones (the card has no room for them, `refused`: for good): the whole view's stay. */
@@ -180,7 +180,7 @@ export class Near6 {
    */
   close(e: Eye6, apart: number): Close6 | null {
     const all = this.widely ? this.wide : null, w = this.pieces.size ? this.wanted(e) : null, d1 = cellAt(1);
-    const whole: Close6 | null = all && { fine: 4 * d1 <= 0.95 * apart ? all.quarter : all.half, half: all.quarter, stands: all.stands, wide: this.m.close!.wide, pages: all.pages, under: null, corner: [-EXT, -EXT], side: sideAt(1), pieces: all.pieces, cell: d1, of: 'wide' };
+    const whole: Close6 | null = all && { fine: 4 * d1 <= 0.95 * apart ? all.quarter : all.half, half: all.quarter, stands: all.stands, wide: this.m.close!.deep, pages: all.pages, under: null, corner: [-EXT, -EXT], side: sideAt(1), pieces: all.pieces, cell: d1, of: 'wide' };
     if (!w) return whole;
     // (the table's pages are as fine as the finest piece it tells of)
     const reach = (i: 0 | 1): number => Math.max(...w.list.map((p) => p[i])) - Math.min(...w.list.map((p) => p[i])) + 1, wide = Math.max(reach(0), reach(1)); let finer = 0;
@@ -192,7 +192,7 @@ export class Near6 {
     }
     if (!on.size) return whole;
     const s = this.store!, key = `${level}:${first}:${data.join()}:${[...on].map((p) => p.layer)}`;
-    if (key !== this.laid.key || !this.laid.close) { this.card.fill(s.pages, data); this.laid = { key, close: { fine: s.fine, half: s.half, stands: s.stands, wide: this.m.close!.wide, pages: s.pages, under: null, corner: [-EXT + first[0] * side, -EXT + first[1] * side], side, pieces: [...on], cell: cellAt(Math.max(...[...on].map((p) => p.level))), of: String(++this.sets) } }; }
+    if (key !== this.laid.key || !this.laid.close) { this.card.fill(s.pages, data); this.laid = { key, close: { fine: s.fine, half: s.half, stands: s.stands, wide: this.m.close!.deep, pages: s.pages, under: null, corner: [-EXT + first[0] * side, -EXT + first[1] * side], side, pieces: [...on], cell: cellAt(Math.max(...[...on].map((p) => p.level))), of: String(++this.sets) } }; }
     // (the parts of a large picture have the pieces of their own level and no others)
     const d = this.laid.close!.cell; return { ...this.laid.close!, under: this.only === null ? all : null, fine: 4 * d <= 0.95 * apart ? s.quarter : 2 * d <= 0.95 * apart ? s.half : s.fine };
   }
@@ -216,7 +216,7 @@ export class Near6 {
       this.wide = { half: rooms(SIDE / 2, n), quarter: rooms(SIDE / 4, n), stands: rooms(SIDE / 4, n), pages: card.pic(PAGES, PAGES, gl.RG32UI, false, data), pieces: [] }; card.check();
     }
     if (!wide && !this.store) { const n = this.room; this.store = { fine: rooms(SIDE, n), half: rooms(SIDE / 2, n), quarter: rooms(SIDE / 4, n), stands: rooms(SIDE / 4, n), pages: card.pic(PAGES, PAGES, gl.RG32UI, false) }; card.check(); }
-    if (!this.ground) { const f = this.maps(), b = Math.round(Math.sqrt(f.bends.length / 2)); const sheet = four(f.sheet); this.ground = { plan: four(f.plan), sheet, more: m.more, bends: card.pic(b, b, gl.RG16F, true, f.bends), calm: card.pic(sheet.w, sheet.h, gl.R16F, true), uneven: card.pic(sheet.w, sheet.h, gl.R16F, true), calmed: false }; }
+    if (!this.ground) { const f = this.maps(), b = Math.round(Math.sqrt(f.bends.length / 2)); const sheet = four(f.sheet); this.ground = { plan: four(f.plan), sheet, more: m.more, bends: card.pic(b, b, gl.RG16F, true, f.bends), calm: card.pic(sheet.w, sheet.h, gl.R16F, true), calmed: false }; }
     if (this.flows?.level !== p.level) { card.free(this.flows?.table); const f = flowsOf(s.flow, d, s.lot); this.flows = { level: p.level, f, table: tablePic(card, f) }; }
     this.shop ??= { cold: card.pic(WORK, WORK, gl.R16F, false), one: card.pic(WORK, WORK, gl.RGBA16F, false), two: card.pic(WORK, WORK, gl.RGBA16F, true), fine: null };
     if (wide) this.shop.fine ??= rooms(SIDE, 1);
@@ -232,7 +232,7 @@ export class Near6 {
     const at1 = { u_corner: wideAt, u_px: 1 / wideCell, u_N: wn }, near = m.close!, cloud = { u_blurs: shop.two, u_in: [MARGIN, MARGIN], u_corner: corner, u_d: d, u_first: 0.5 * low, u_many: Math.max(widths.filter((v) => v > 0).length, 2), u_low: low, u_most: c.most, u_deepBy: c.deep, u_about: c.about, u_tall: tall };
     const laid = { ...laidValues(s, { sheet: ground.calm, more: ground.more }), ...toldValues(s, m.ly), ...cloud };          // (only the height is in it: no waves)
     const smaller = (from: Pic, to: Pic, at = p.layer): MakeJob => card.pass('cells', to, FULL_VS, HALF_FS, () => ({ u_from: from, u_layer: at }), 2, p.layer);
-    const calm = (): MakeJob[] => { const { w, h } = ground.sheet, tmp = keep(card.pic(w, h, gl.R16F, false)), off = keep(card.pic(w, h, gl.R16F, false)), by = [(CALM * w) / (2 * EXT), 0, 0, 0]; return [...blurJobs(card, ground.sheet, tmp, ground.calm, by, [0, 0, 0, 0]), card.pass('cells', off, FULL_VS, UNEVEN_FS, () => ({ ...laidValues(s, ground), u_calm: ground.calm }), 3), ...blurJobs(card, off, tmp, ground.uneven, by, [0, 0, 0, 0]), card.once(() => { ground.calmed = true; })]; };
+    const calm = (): MakeJob[] => { const { w, h } = ground.sheet, tmp = keep(card.pic(w, h, gl.R16F, false)); return [...blurJobs(card, ground.sheet, tmp, ground.calm, [(CALM * w) / (2 * EXT), 0, 0, 0], [0, 0, 0, 0]), card.once(() => { ground.calmed = true; })]; };
     return [
       ...(ground.calmed ? [] : calm()),
       card.pass('parcels', probe, FULL_VS, PROBE_FS, () => ({ ...carry, u_first: first }), 9 * (f.L.length + 1.5)),
@@ -246,10 +246,10 @@ export class Near6 {
       card.points('spots', spots, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'light', norm), ...at1, u_between: [WIDE_LIGHT, 1e9], u_mask: [0, 1, 0, 0] }), { on: true }),
       card.points('spots', lights, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'light', norm), u_corner: lightAt, u_px: 1 / lightCell, u_N: ln, u_between: [0, WIDE_LIGHT], u_mask: [1, 0, 0, 1] })),
       card.pass('gas', store.fine, FULL_VS, NEAR_FS, () => ({
-        ...laid, u_wings: near.wings, u_mean: near.mean, u_pmean: near.power, u_wide: near.wide, u_broad: near.broad, u_spots: spots, u_lights: lights, u_spotsAt: [...wideAt, 1 / (wn * wideCell)], u_lightsAt: [...lightAt, 1 / (ln * lightCell)],
+        ...laid, u_wings: near.wings, u_mean: near.mean, u_pmean: near.power, u_wide: near.wide, u_deep: near.deep, u_broad: near.broad, u_spots: spots, u_lights: lights, u_spotsAt: [...wideAt, 1 / (wn * wideCell)], u_lightsAt: [...lightAt, 1 / (ln * lightCell)],
         u_wing: s.sheet.wing[0], u_softly: soft, u_meanBy: near.meanBy, u_pow: s.sheet.power, u_tighter: TIGHTER[p.level], u_denser: DENSER[p.level],
       }), 1, wide ? 0 : p.layer),
-      card.pass('gas', store.stands, FULL_VS, STANDS_FS, () => ({ ...laid, u_uneven: ground.uneven, u_spread: roughly(wide ? 2 * d : d) }), 1, p.layer), smaller(store.fine, store.half, wide ? 0 : p.layer), smaller(store.half, store.quarter),
+      card.pass('gas', store.stands, FULL_VS, STANDS_FS, () => laid, 1, p.layer), smaller(store.fine, store.half, wide ? 0 : p.layer), smaller(store.half, store.quarter),
       card.once(() => { card.free(...pics); if (wide) this.wide!.pieces.push(p); else this.pieces.set(nameOf(p.level, p.x, p.y), p); this.making = null; if (last) this.shut(); }),
     ];
   }

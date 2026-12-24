@@ -7,7 +7,7 @@ scratch folder, never into a commit.
 `node run.mjs <folder> <stage> ...` runs a stage in the test browser and `python3 cmp.py <rays|stars|glow|layers|tone> <folder> <view>`
 sets it against the kit's own layer. `whole <view>` and `pictures.py` take whole photographs; `made <name> [lat,lon,zoom ...]` makes a galaxy
 with step 1's code and photographs it (the first of both: `../b2-5-made-and-photographed.jpg`); `dials`, `lift`, `bright`, `counts` try the look dials, the lifted
-gas, the bright middle, the numbers of stars. `sheets.py` makes the sheets `../b2-*.jpg`.
+gas, the bright middle, the numbers of stars (the pink clouds' own stage, `glow`, went with their points: D3016). `sheets.py` makes the sheets `../b2-*.jpg`.
 
 | Stage, fed with the kit's own galaxy (the Milky Way) | Against the kit's own layer | Time in the test browser |
 |---|---|---|

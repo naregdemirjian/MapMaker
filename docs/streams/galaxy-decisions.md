@@ -3,6 +3,25 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3016 (24 December 2026): look 6 from aslant: small clouds lie thin, broad ones deep; the upright strokes are gone (step 5, part A)
+
+**Why.** The look's worst known fault: aslant and close in (latitude 35, zoom 2.2) small dark clouds, and pink ones, were drawn out upwards into short parallel strokes, like dripping paint.
+
+**The cause** (measured on the default Milky Way): every place's dust was one bell in height, some 34 parsecs deep (28 to 50) whatever stood there, so a cloud 15 parsecs wide was a column four times as tall. The pink clouds were points at four crumpled heights, steep at every size, and stood up in the same way.
+
+**What.** *The dust is two sheets now.* The broad part: the galaxy's whole gas blurred as wide as its sheet is deep (37 parsecs), as deep as the sheet was. The rest, what the finer pieces have more **or less** than that, lies in a sheet only as deep as a thread is wide (1.25 to 10 parsecs). Their sum is the same dust at every place, so nothing changes from above; from aslant a thread is a wisp, a hole a hole, and a broad lane
+keeps its depth and its darkness. *The pink clouds lie in the same two sheets*, gathered by the rays with the dust, a knot at least 6 parsecs deep (flatter ones were level dashes from low down). The hundred to two hundred thousand points they were drawn by are gone, with their counting, sorting and memory. *The rays made cheaper* to pay for it: the finer pieces hold only what differs from
+the broad part, they are not asked where a ray is far from the sheet, and a ray's steps are longer.
+
+**What was seen**, at full size in the app and on the bench, latitudes 12, 20, 35, 45, 60 and 90, zooms 0 to 4.3: `b5-1-no-more-strokes.jpg` (the app, latitude 35, zoom 2.2, before left, now right), `b5-2-low-and-near.jpg` (zoom 3.5). The strokes are gone at every one; dark clouds have a front and a back.
+
+**Measured.** Light in the darkest tenth of a view (the lanes), now against before: from above 1.01, aslant 1.00 in one place and 0.94 in another: as dark, or a little darker. A whole picture from above: 1.000. Longer steps: 0.2 to 0.5 % of the light in half of the pixels, 2 to 5 % in the worst hundredth of one shot (a picture at rest is the mean of four).
+In the app, the same machine and hour, before and now: a frame while turning 91 ms and 91 (one in ten over 122 and 137); at most 632 MB on the card and 592 while a map opens, 924 and 567 at latitude 35, zoom 2.2.
+
+**Tried and not kept.** The pink as points on three smooth veils instead of four crumpled ones: good from above, level red dashes at 35 degrees and lower. Pink knots 10 parsecs deep: smudges again.
+
+**Not checked.** A real graphics card. Galaxies other than the Milky Way were not photographed for this part (they are in part C).
+
 ## D3015 (24 December 2026): the default Milky Way whole and switched on, step 4b
 
 (D3014 is step 3b's.) **From now on every new map of the Milky Way has the new look** and the redrawn arms (the user's "Layout b"). The studio's galaxies and every map made before keep today's look (`AS_SHIPPED`, `galaxy6-view-on.ts`; steps 6 and 7).

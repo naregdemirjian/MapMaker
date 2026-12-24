@@ -6,13 +6,13 @@ import { type Born6, type Fine6, hazeJobs, liftedMap, liftJobs } from './galaxy6
 import { faintestYoung } from './galaxy6-light.ts';
 import { Making6 } from './galaxy6-making.ts';
 import { Near6, nearPrograms, pieceWork } from './galaxy6-near.ts';
-import { addedJob, deepIn, emptyJob, type Eye6, Glow6, guessPhotoCosts, type Held6, heldOf, leftOf, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, Stars6 } from './galaxy6-photo.ts';
+import { addedJob, deepIn, emptyJob, type Eye6, guessPhotoCosts, type Held6, heldOf, leftOf, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, Stars6 } from './galaxy6-photo.ts';
 import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
 import { Tone6 } from './galaxy6-photo-tone.ts';
 import type { Plan6 } from './galaxy6-plan.ts';
 import { RADIUS } from './galaxy6-settings.ts';
-import { above, eyeKey, eyeMoved, measured, METERED, type Meter6 } from './galaxy6-view-eye.ts';
+import { eyeKey, eyeMoved, measured, METERED, type Meter6 } from './galaxy6-view-eye.ts';
 import { COARSER_FS } from './galaxy6-view-glsl.ts';
 import { askGround, birthsWork, type Kept6 } from './galaxy6-view-work.ts';
 
@@ -47,8 +47,8 @@ export const begun = <J extends Pick<MakeJob, 'ready'>>(jobs: J[]): J[] => { for
 /** What the processor has made of a galaxy, kept for a card that is lost and comes back (and for its close pieces): the finished one's; the draft's until then. */
 let saved: { key: string; ground?: Kept6; births?: Born6; draftBirths?: Born6; draftGround?: Kept6 } | null = null;
 
-/** Stars and pink clouds counted for a view (`at`: a moving view's, and all that lie in it), so faint (`deep`). */
-export interface Sets6 { stars: Stars6; glow: Glow6; at: Eye6 | null; deep: string }
+/** Stars counted for a view (`at`: a moving view's, and all that lie in it), so faint (`deep`). */
+export interface Sets6 { stars: Stars6; at: Eye6 | null; deep: string }
 
 /** A galaxy on the card, got ready for its pictures. */
 export class Ready6 {
@@ -71,23 +71,21 @@ export class Ready6 {
     this.sky = new Sky6(card, h.facts.lot); this.near = m.made!.close && fine.pieces ? new Near6(card, s, m.made!, () => ground, fine.pieces, !!fine.wides) : null;
     if (this.near) { this.near.most = Math.min(Math.max(Math.floor(PIECES_MS / pieceWork(unit)), PIECES_LEAST), this.near.room); if (!soft) for (const [vs, fs] of [...nearPrograms(), ...photoPrograms(true)]) card.ahead(vs, fs); }
   }
-  private set(h: Held6): Sets6 { return { stars: new Stars6(this.card, this.h), glow: new Glow6(this.card, h), at: null, deep: '' }; }
-  /** (The pink clouds of a moving view from the coarser gas: a quarter as many points.) */
-  get moving(): Sets6 { return (this.few ??= this.set(this.coarse[0] ?? this.h)); }
-  get resting(): Sets6 { return (this.all ??= this.set(this.h)); }
+  private set(): Sets6 { return { stars: new Stars6(this.card, this.h), at: null, deep: '' }; }
+  get moving(): Sets6 { return (this.few ??= this.set()); }
+  get resting(): Sets6 { return (this.all ??= this.set()); }
   /** Lets go of what is soon made again: the card is wanted for something else. */
-  rest(): void { for (const s of [this.few, this.all]) { s?.stars.free(); s?.glow.free(); } this.few = this.all = null; this.settle(); this.near?.rest(); if (!this.misting) { this.card.free(this.mist?.pic); this.mist = null; } }
+  rest(): void { for (const s of [this.few, this.all]) s?.stars.free(); this.few = this.all = null; this.settle(); this.near?.rest(); if (!this.misting) { this.card.free(this.mist?.pic); this.mist = null; } }
   /** What is to be done before its first picture: the coarser gas; the exposure from every height, each from a small picture with all the light smooth. */
   jobs(): PhotoJob[] {
-    const { card, h } = this, gl = card.gl, w = 479, high = 280, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false), rays = this.coarse[1] ?? this.coarse[0] ?? h, glow = this.coarse[0] ?? h, few = this.moving.glow;
+    const { card, h } = this, gl = card.gl, w = 479, high = 280, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false), rays = this.coarse[1] ?? this.coarse[0] ?? h;
     const smooth = { ...leftOf({ old: 9, aged: 9, young: h.faintest }, 0, h.facts.thrown) };
     return begun([
       ...this.coarse.map((c, i) => card.pass<PhotoKind>('count', c.gas, WHOLE_VS, COARSER_FS, () => ({ u_from: i ? this.coarse[i - 1].gas : h.gas }), 5)),
-      ...few.count(glow, above()),
       ...METERED.flatMap((lat, i) => {
         const e = longLens(lat, -60, 0, w, high);
         return [
-          raysJob(card, rays, e, PLAIN_LOOK, smooth, { light, through }, { lifted: false }), ...few.draw(glow, e, PLAIN_LOOK, light, { lifted: false, shares: 16 }),
+          raysJob(card, rays, e, PLAIN_LOOK, smooth, { light, through }, { lifted: false }),
           ...card.back(light, (a) => { const m = measured(a, w, high); this.meter.level[i] = m.level; this.meter.share[i] = m.share; }).map((j): PhotoJob => ({ ...j, kind: 'count' })),
         ];
       }),
@@ -131,16 +129,15 @@ export class Ready6 {
     return on;
   }
   /**
-   * The work of a view's light at rest, or of a part of a larger picture's: its stars and pink clouds counted unless they
-   * are; every pixel its rays (`from` to `to` of so many), every star, the sky (`big`: how large what counts in pixels
-   * is drawn there).
+   * The work of a view's light at rest, or of a part of a larger picture's: its stars counted unless they are; every
+   * pixel its rays (`from` to `to` of so many), every star, the sky (`big`: how large what counts in pixels is drawn there).
    */
   light(f: Light6, h: Held6, e: Eye6, look: Look6, o: { lifted: boolean; from?: number; to?: number; of?: number; big?: number }): PhotoJob[] {
-    const { card } = this, d = deepIn(h, e), set = this.resting, seen = [eyeKey(e), h.near?.of, d.young].join(), { lifted, from = 0, to = 1, of = SAMPLES.length } = o, left = leftOf(d, look.stars, h.facts.thrown);
+    const { card } = this, d = deepIn(h, e), set = this.resting, seen = [eyeKey(e), d.young].join(), { lifted, from = 0, to = 1, of = SAMPLES.length } = o, left = leftOf(d, look.stars, h.facts.thrown);
     const first = from ? [] : [
-      ...(set.deep === seen ? [] : [once(() => { set.deep = ''; }), ...set.glow.count(h, e), ...set.stars.count(h, e, d), once(() => { set.deep = seen; })]),
+      ...(set.deep === seen ? [] : [once(() => { set.deep = ''; }), ...set.stars.count(h, e, d), once(() => { set.deep = seen; })]),
       raysJob(card, h, e, look, left, { light: f.smooth, through: f.through }, { lifted }), emptyJob(card, f.points), emptyJob(card, f.heaven),
-      ...set.glow.draw(h, e, look, f.points, { lifted }), ...set.stars.draw(h, e, look, d, f.points, { lifted }), this.sky.draw(e, f.through, 1, f.heaven, o.big),
+      ...set.stars.draw(h, e, look, d, f.points, { lifted }), this.sky.draw(e, f.through, 1, f.heaven, o.big),
     ];
     return [...first, ...samplesOf(of).slice(Math.max(from, 1), to).flatMap(([x, y], i) => { const n = Math.max(from, 1) + i; return [raysJob(card, h, eyeMoved(e, x, y), look, left, { light: f.one, through: f.through }, { shift: n / of, lifted }), addedJob(card, f.one, f.smooth, 1 / (n + 1))]; })];
   }

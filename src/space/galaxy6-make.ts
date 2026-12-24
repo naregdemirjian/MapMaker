@@ -127,6 +127,14 @@ export function gasJob(card: Card6, s: Make6, g: Ground6, a: Gas6, p: { broad: P
   return card.pass('gas', out, GLSL.FULL_VS, GLSL.GAS_FS, () => ({ ...stackValues(s, g, a, n), ...toldValues(s, ly), u_holes: p.holes, u_broad: p.broad, u_light: p.light, u_zs: h.z, u_ws: h.w, u_deep: threads(s, d).deep, u_size: [out.w, out.h], u_only: diffuse ? [0, 1, 1, 1] : [1, 1, 1, 1] }));
 }
 
+/** How wide the broad part of the dust is told from its threads: as wide as its sheet is deep (units; 37 parsecs in the Milky Way). */
+export const broadly = (s: Make6): number => 2.1 * s.sheet.cold;
+/** The broad part of the dust and of the glow as a sheet of their own, for close in (D3016): the gas picture blurred so wide. */
+export function broadJobs(card: Card6, s: Make6, gas: Pic, out: Pic): MakeJob[] {
+  const n = out.w, small = card.pic(n, n, card.gl.RGBA16F, false), tmp = card.pic(n, n, card.gl.RGBA16F, false), w = (broadly(s) * n) / (2 * EXT);
+  return [card.pass('cells', small, GLSL.FULL_VS, GLSL.COARSE_FS, () => ({ u_src: gas, u_size: [n, n] })), ...blurJobs(card, small, tmp, out, [w, w, w, w]), card.once(() => card.free(small, tmp))];
+}
+
 /** What a slice of the making costs without the engine's own measures. */
 export const paintJobs = (jobs: MakeJob[], at: { n: number }, ms: number, unit: (k: MakeKind) => number): MakePart[] => doJobs(jobs, at, ms, unit);
 
@@ -286,7 +294,7 @@ export function cloudWidths(s: Make6, glow: Float32Array, n: number): Float32Arr
 /** The programs of the making, to be begun before they are asked for. */
 export const makePrograms = (): Array<readonly [string, string]> => [
   [GLSL.PARCEL_VS, GLSL.PARCEL_FS], [GLSL.SPOT_VS, GLSL.SPOT_FS], [GLSL.STREW_VS, GLSL.STREW_FS],
-  ...[GLSL.BLUR_FS, GLSL.BLOCK_FS, GLSL.COLUMN_FS, GLSL.PACK_FS, GLSL.LIGHT_FS, GLSL.GAS_FS, GLSL.GLEAN_FS, GLSL.HAZE_FS, GLSL.MEAN_FS, GLSL.LIFT_FS].map((fs) => [GLSL.FULL_VS, fs] as const),
+  ...[GLSL.BLUR_FS, GLSL.BLOCK_FS, GLSL.COLUMN_FS, GLSL.PACK_FS, GLSL.LIGHT_FS, GLSL.GAS_FS, GLSL.GLEAN_FS, GLSL.HAZE_FS, GLSL.MEAN_FS, GLSL.LIFT_FS, GLSL.COARSE_FS].map((fs) => [GLSL.FULL_VS, fs] as const),
 ];
 
 /** How high the lifted gas reaches to each side (units). */
