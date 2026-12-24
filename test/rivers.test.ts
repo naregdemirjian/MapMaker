@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { riversOf, type RiverRain } from '../src/terrain/rivers.ts';
-import { riversNow } from '../src/terrain/river-cache.ts';
+import { riversNow, runsRivers } from '../src/terrain/river-cache.ts';
 import { withBends, bendAt } from '../src/terrain/river-bends.ts';
 import { decodeRivers, type BasemapFile } from '../src/render-engine/basemap.ts';
 import type { ElevationGrid } from '../src/terrain/grid.ts';
@@ -72,6 +72,14 @@ test('the same heights always give the same rivers; a world of sea or of land al
   for (const line of a.lines.coordinates) for (let q = 1; q < line.length; q++) assert.ok(Math.abs(line[q][0] - line[q - 1][0]) < 1);
   assert.deepEqual(riversOf(world(() => -100)).lines.coordinates, []);
   assert.deepEqual(riversOf(world(() => 100)).lines.coordinates, []);
+});
+
+test('(D4023) a quick world without water has no rivers of its own: a barren moon, a gas giant, a volcanic world; the others have', () => {
+  const of = (preset: string) => runsRivers(planetParamsOf({ seed: 7, preset }));
+  assert.deepEqual(['moon', 'gas', 'volcanic'].map(of), [false, false, false]);
+  assert.deepEqual(['earthlike', 'desert', 'ocean', 'ice'].map(of), [true, true, true, true]);
+  // (Not a quick planet: the Earth, a simulated planet, a blank one.)
+  assert.ok(runsRivers(null) && runsRivers(undefined));
 });
 
 test('(D337) a map\'s rivers are lines laid evenly through their cells: the same rivers in the same cells, no corners, joined where they join', () => {

@@ -7,6 +7,15 @@ import type { ElevationGrid } from './grid.ts';
 import { riversOf, type RiverLines, type RiverRain } from './rivers.ts';
 import type { RiverShape } from './river-course.ts';
 import { withBends } from './river-bends.ts';
+import { climateOf } from './biomes.ts';
+import type { PlanetParams } from './planet.ts';
+
+/**
+ * (Map Studio, D4023) Whether a quick planet has rivers of its own: not a world without water or life (a barren moon, a
+ * volcanic world, a gas giant: biomes.ts, climateOf), whose map showed blue rivers down its craters and across its
+ * bands. Rivers the user draws on its map stay. (Not a quick planet: true.)
+ */
+export const runsRivers = (planet: PlanetParams | null | undefined): boolean => !planet || !climateOf(planet).barren;
 
 /** (D344) A map's rivers: laid evenly through their cells (D337), with small bends (`withBends`). */
 const mapRivers = (grid: ElevationGrid, rain: RiverRain | null): RiverLines => withBends(riversOf(grid, undefined, rain, true), rain?.radiusKm);
