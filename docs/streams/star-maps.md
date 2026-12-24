@@ -35,6 +35,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - Open, small: how smoothly 3D turns on the user's own computer (not measured; to be asked).
 - Open, small (the control room, D12004): in windows under 1,200 wide the star map screen's top bar runs over itself (the map's list, "+ Map" and
   the date); at 1,280 and 1,440 it no longer does.
+- 24 December 2026 (the control room, on the user's word): **effort by the work** (`docs/STREAMS.md`, "Effort"). For what is
+  left: L3b, L5, L8, L9 and L10 `high` each; a template still short of its sketch after a second try goes, that part alone,
+  to a fresh session at `xhigh`.
 
 ## What the user asked for
 

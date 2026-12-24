@@ -59,7 +59,7 @@ great rivers half; the measures in D338.
 plain view (D305); a number can like a wrong look (D312): **the user's eye outranks it**; what is seen in the app
 is the judge: looking there found three plain faults in an hour (D337, D338, D341), long studies none.
 
-**The user's choices**: the smoother coasts of D313; **results must be worth their usage (4 December: see "Usage")**; **5 December: the gulf
+**The user's choices**: the smoother coasts of D313; **5 December: the gulf
 rule left out; rivers on the map get small bends drawn by lot** (made-up shapes against D194, knowingly; drawn
 only, so kept planets show them too).
 
@@ -142,7 +142,8 @@ Results must be worth what they cost.
 - **Short records**: ten lines for a thing not kept, under forty for a thing kept.
 - **One run before, one after.** Fix the planet, the places and the sizes before photographing or measuring.
 - **This file stays under 2,300 words.** The history is in `docs/DECISIONS.md`.
-- **One session carries on through the steps** (the user, 10 December).
+- **One session carries on through the steps** (the user, 10 December); **effort by the work** (24 December;
+  `docs/STREAMS.md`, "Effort").
 - A change to looks alone (colours, lines on the map) needs the Earth test and one planet in the app, not 16
   planets through the chain. The bench is rebuilt only when something must be measured.
 - Not worth doing: hours for a difference a user would hardly see.

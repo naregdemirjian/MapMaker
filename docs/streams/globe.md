@@ -15,7 +15,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   Decided as the plan recommends (its section 6): our own sky everywhere, the real bright stars only from a list
   checked free; fine shapes by lot; glow true, with a setting to make it stronger; the Windows check after steps 1
   and 5 (the parent starts it). Each step is a sub-session at the highest effort (the user: usage does not matter
-  here); the parent starts the next when the last has joined, and sends the user its pictures.
+  here; **since 24 December by the work**, below); the parent starts the next when the last has joined, and sends the user its pictures.
 - 22 December 2026: **step 1 (light) built and joined** (D1001 to D1005): an invented planet shows its own star
   (size, colour, a face by rule), every world is lit by what its star gives, the camera three ways (As the eye, the
   default; True brightness; Everything visible, which is the picture as before), glare from true brightness. The
@@ -67,6 +67,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   oxygen: no violet rim round a Mars-like world (D1018).
 - 23 December 2026: **why the globe is paler than photographs** (the control room's finding): checked, and a proposal drawn
   outside the app, to be judged before step 3 (D1019; the sheet: `docs/research/globe/overhaul/step3/light.jpg`). Nothing of it is built.
+- 24 December 2026 (the control room, on the user's word): **effort by the work, no longer the highest for every step**
+  (`docs/STREAMS.md`, "Effort"). For what is left: step 3's first session, the clouds' look, `max`; its air and the
+  day's edge `xhigh`; the first session of step 5 and of step 6 `xhigh`; everything else `high` (the light of D1019,
+  steps 4, 7, 8, 9 and 10, the later sessions of 5 and 6).
 
 ## What the user asked for
 

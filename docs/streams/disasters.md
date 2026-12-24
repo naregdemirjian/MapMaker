@@ -51,6 +51,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   map's own ground. Parts, strengths, colours, length and size are settings; smoke, fallout, zone, name and
   aftershocks only when chosen. Many of a kind are each their own. Kept ones are drawn as before. Pictures:
   `docs/research/disasters/overhaul/step-5/`. **Next: step 6** of the plan. Nothing waits for the user.
+- 24 December 2026 (the control room, on the user's word): **effort by the work** (`docs/STREAMS.md`, "Effort"): step 6
+  `high`, as steps 1 to 4 were.
 
 ## What the user asked for
 

@@ -3,6 +3,39 @@
 Entries about the streams themselves: how the areas are kept apart, joins into `main`, areas added or closed.
 Newest first. The rules: `docs/STREAMS.md`.
 
+### D12005. Effort by the work, not the highest for everything (24 December 2026)
+
+**Why.** The user, 24 December, 07:28 UTC, in answer to my question whether Globe, Star maps, Disasters and Map Studio start again when
+the most able model's allowance is back (08:00 UTC): "also can you make sure all the sessions that are waiting for [it] actually
+efficiently use [its] effort well since I don't want to be wasting too much usage on things that don't need much. But also don't worry
+about being too sleezy, I don't want any quality to reduce at all, but at the same time I don't think just spamming [it at] max effort on
+everything is actually going to make it any better. Some obviously might need max for the biggest tasks, but yeah." Taken as a yes to
+the start, and told so, half an hour before it.
+
+**Measured** (each session's own record; its tokens at list price, in dollars, as a yardstick only: the user pays by allowance):
+
+| Step | Effort | Yardstick |
+|---|---|---|
+| Disasters 1, 2, 3 | `high` | 32, 32, 33 |
+| Disasters 4 | `high` | 45 |
+| Disasters 5, a larger step | `max` | 164 |
+| Globe 1, light | `max` | 117 |
+| Globe 2, heat, and what followed | `max` | 178 |
+| Star maps L2, L3, L6 | none given: low | 29, 18, 22; a second or third round for L2 and L6 |
+
+Different steps, so no fair race. But the four at `high` came out as good to the eye as the one at `max` for about a quarter of its
+usage, and what ran low came back for more rounds. The makers' own guidance for this model says the same: start at `high`, where most of
+the gain has arrived; above it the gains are uneven; the highest is for the rare task where usage does not matter.
+
+**The rule**: `docs/STREAMS.md`, "Effort"; what is left of each area has its effort on the area's page: one session at `max` (the
+clouds' look on the globe), a few at `xhigh`, the rest at `high`. My guess, not a promise: less than half of what `max` for
+everything would use.
+
+**Only the user can set** the effort of a session that exists: the main sessions of Globe and Star maps stand at `max`, Map Studio's at
+`high`, Disasters' has none (low). Asked for `high` in the first two and the last.
+
+**Not touched**: tests and checks; the second model's sub-sessions, at `max` as the user set them (22 December).
+
 ### D12004. Everything finished joined into `main`; a Mac test build (24 December 2026)
 
 **Why.** The user, 24 December: "ok update my app today, don't use fable since i don't have any usage left though. This is just a
@@ -27,7 +60,7 @@ through the Mac's graphics; its pictures looked at; the installer 199 MB. (A fir
 hour and was stopped.)
 **Not checked**: the user's own Mac, above all the new galaxies' speed and Play with borders on the globe; saving online on real computers.
 
-**Fable.** Not used, by the user's word. Its four main sessions sleep on (Star maps, Map Studio, Globe, Disasters); their own reminders of
+**The most able model** was not used, by the user's word. Its four main sessions sleep on (Star maps, Map Studio, Globe, Disasters); their own reminders of
 24 December (08:20 to 08:32 UTC) are paused and mine wakes nobody: they start again when the user says so. What they were to
 judge before an update they judge for the next one.
 
