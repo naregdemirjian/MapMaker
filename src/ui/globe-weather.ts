@@ -36,6 +36,14 @@ export function ownClouds(): boolean {
   return v === '1' ? true : v === '0' ? false : OWN_CLOUDS_DEFAULT;
 }
 
+/** (For the kit, whose test browser draws slowly: a cloud picture this wide, `localStorage['mapmaker.globe.cloudWidth']`; else as the card can.) */
+export function cloudWidthAsked(): number | null {
+  let v: string | null = null;
+  try { v = globalThis.localStorage?.getItem('mapmaker.globe.cloudWidth') ?? null; } catch { /* (no store: as the card can) */ }
+  const n = Number(v);
+  return n === 2048 || n === 4096 || n === 8192 ? n : null;
+}
+
 /** Whether a planet, as it is now, has weather the globe makes clouds from. */
 export function hasWeather(def: PlanetDefinition): boolean {
   const now = asItIsNow(def), x = derive(now);

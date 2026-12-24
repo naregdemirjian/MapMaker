@@ -147,9 +147,9 @@ void main() {
   float puffy = billows(p, uv, 62.0, 3, 4.0, 240.0);                      // heaps' own lumps
   // ---- each kind of weather's own measure: sheets (storms), heaps (the trade seas, cold air over sea, warm land), towers, decks
   float coldAir = clamp(-rise, 0.0, 1.0) * sea, T = C.b * 50.0;
-  float storm = 1.6 * rise + 1.2 * front * clamp(rise + 0.4, 0.0, 1.0) + 0.3 * wide + 0.1 * fine + 0.25 * streaks;
+  float storm = 1.6 * rise + 1.2 * front * clamp(rise + 0.4, 0.0, 1.0) + 0.3 * wide + 0.1 * fine + 0.25 * streaks + 0.25 * (puffy - 0.2);
   // (Heaps in wide fields with wide clear seas between; towers in great clusters, lumpy at their edges.)
-  float heaps = 0.9 * patches + 0.55 * wide + 0.5 * groups + 0.25 * blobs + 0.15 * streaks;
+  float heaps = 0.9 * patches + 0.55 * wide + 0.5 * groups + 0.25 * blobs + 0.15 * streaks + 0.45 * (puffy - 0.2);
   float line = 1.0 * clump + 0.3 * wide + 0.5 * patches + 0.7 * max(cores, trail);
   float deck = 0.8 * wide + 0.3 * fine + 0.15 * closed;
   vec4 kinds = vec4(storm, heaps, line, deck);

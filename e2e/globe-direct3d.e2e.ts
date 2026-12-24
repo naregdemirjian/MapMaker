@@ -257,6 +257,35 @@ try {
     if (cold.lit > 0.4 * hot.lit) fail('with the glow off the night side is still lit');
     const drawings = await page.evaluate(() => (window as any).__drawings as Record<string, { asked: number; done: number | null }>);
     log('prepared by the card:', Object.entries(drawings).map(([name, one]) => `${name} ${one.done === null ? '(it cannot say)' : `after ${(one.done - one.asked).toFixed(1)} s`}`).join(', '));
+    // (D1061) What each part of a drawing costs the card to prepare: the programs as they are and with a part left
+    // out, each prepared alone while nothing else is asked of the card, and timed to the end. (Each with a number of
+    // its own written into it, so that none is taken from a store of programs prepared before.)
+    const parts = await page.evaluate(() => {
+      const g = (window as any).__globe, gl = g.renderer.gl as WebGL2RenderingContext, scenes = g.renderer.scenes as Map<string, { air: { vs: WebGLShader; fs: WebGLShader }; comp: { vs: WebGLShader; fs: WebGLShader } }>;
+      let k = 0;
+      const time = (P: { vs: WebGLShader; fs: WebGLShader } | undefined, out: string, change: (src: string) => string = (x) => x): string => {
+        if (!P) return 'not there';
+        const fs = change(gl.getShaderSource(P.fs)!), end = fs.lastIndexOf('}'), marked = `${fs.slice(0, end)}  ${out}.r += ${++k}.0e-37 * u_Rg;\n}${fs.slice(end + 1)}`;
+        const sh = (type: number, src: string) => { const x = gl.createShader(type)!; gl.shaderSource(x, src); gl.compileShader(x); return x; };
+        const t0 = performance.now(), v = sh(gl.VERTEX_SHADER, gl.getShaderSource(P.vs)!), f = sh(gl.FRAGMENT_SHADER, marked), p = gl.createProgram()!;
+        gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+        const fine = gl.getProgramParameter(p, gl.LINK_STATUS) as boolean, took = (performance.now() - t0) / 1000;
+        const said = fine ? '' : ` (not prepared: ${(gl.getShaderInfoLog(f) || gl.getProgramInfoLog(p) || '').slice(0, 160)})`;
+        gl.deleteProgram(p); gl.deleteShader(v); gl.deleteShader(f);
+        return `${took.toFixed(1)} s${said}`;
+      };
+      const swap = (name: string, body: string) => (src: string) => src.replace(new RegExp(`\\n(\\w+) ${name}\\(([^)]*)\\) \\{`), (_m, type: string, args: string) => `\n${type} ${name}(${args}) { ${body} }\n${type} ${name}Whole(${args}) {`);
+      const noFine = swap('cloudFine', 'return c;'), noGlowUnder = swap('glowUnder', 'return vec3(0.0);'), noGlowOf = swap('glowOf', 'return vec3(T * 1e-9);'), noHeatOf = swap('groundHeat', 'return evened + taken;');
+      const noLoop = (src: string) => src.replace('    if (hot) {', '    if (false) {');
+      const E = scenes.get('earth'), I = scenes.get('invented'), H = scenes.get('hot');
+      return [
+        `the Earth's scene ${time(E?.comp, 'o')}, without its clouds' fine shapes ${time(E?.comp, 'o', noFine)}`,
+        `an invented planet's scene ${time(I?.comp, 'o')}, without its clouds' fine shapes ${time(I?.comp, 'o', noFine)}`,
+        `a hot world's scene ${time(H?.comp, 'o')}, without the glow in its air's steps ${time(H?.comp, 'o', noLoop)}, without the glow under its air ${time(H?.comp, 'o', noGlowUnder)}, without the glow's colour ${time(H?.comp, 'o', noGlowOf)}, without the ground's heat ${time(H?.comp, 'o', noHeatOf)}, without any of these ${time(H?.comp, 'o', (x) => noHeatOf(noGlowOf(noGlowUnder(noLoop(x)))))}`,
+        `a hot world's air ${time(H?.air, 'oS')}, without the glow in its steps ${time(H?.air, 'oS', noLoop)}, without the glow under it ${time(H?.air, 'oS', noGlowUnder)}; the Earth's air ${time(E?.air, 'oS')}`,
+      ];
+    });
+    for (const line of parts) log('to prepare,', line);
     const glErr = await page.evaluate(() => (window as any).__globe.renderer.gl.getError());
     if (glErr) fail(`the card reports an error: ${glErr}`);
   }
