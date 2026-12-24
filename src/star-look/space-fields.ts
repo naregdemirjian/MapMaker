@@ -66,7 +66,7 @@ export const SPACE_FIELDS: LookField[] = [
   { key: 'dust.relief', cat: 'dust', group: 'Its own light', label: 'Relief', hint: 'How strongly the clouds’ edges catch that light on one side. At 0 the clouds look flat', ...n(0, 1.5, 0.02), ...deep },
   { key: 'dust.thin', cat: 'dust', group: 'Its own light', label: 'Tint of thin dust', hint: 'The colour thin dust leans to', type: 'color', more: true, ...deep },
   { key: 'dust.thick', cat: 'dust', group: 'Its own light', label: 'Tint of thick dust', hint: 'The colour thick dust leans to', type: 'color', more: true, ...deep },
-  { key: 'nebula.glow', cat: 'dust', group: 'Nebulae and rifts', label: 'Glow of nebulae', hint: 'How brightly the nebulae you drew glow by themselves. One nebula can be set by itself: click it in Style', ...n(0, 4, 0.05), ...deep },
+  { key: 'nebula.glow', cat: 'dust', group: 'Nebulae and rifts', label: 'Glow of nebulae', hint: 'How brightly the nebulae you drew glow by themselves. One nebula can be set by itself: click it in Looks', ...n(0, 4, 0.05), ...deep },
   { key: 'nebula.lit', cat: 'dust', group: 'Nebulae and rifts', label: 'Lit by stars', hint: 'How much brighter a nebula glows near a star', ...n(0, 3, 0.05), ...deep },
   { key: 'nebula.ragged', cat: 'dust', group: 'Nebulae and rifts', label: 'Raggedness', hint: 'How far a nebula or rift strays from the outline you drew. At 0 it keeps to the outline, softly', ...n(0, 2, 0.05), ...deep },
   { key: 'nebula.warm', cat: 'dust', group: 'Nebulae and rifts', label: 'Colour of the hearts', hint: 'The bright hearts of a nebula lean to this colour', type: 'color', more: true, ...deep },

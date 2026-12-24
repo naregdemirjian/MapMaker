@@ -202,8 +202,8 @@ function brackets(ctx: CanvasRenderingContext2D, x: number, y: number, reach: nu
  * sign as the classic looks draw it, in place of the brackets; its glow is how strongly it shares the screen's
  * glow; light spikes mean nothing on a display and are passed over. A dimmed star is a small pale hollow sign, a
  * hidden one (the editing view) a broken ring. A second claimant is a broken outline round the sign in its colour;
- * the groups that mark their stars are fine rings. `part`: 'glow' the soft light alone, 'body' the signs (both go
- * into the stars' own layer of an export, the light under the signs).
+ * the groups that mark their stars are fine rings. `part`: 'glow' the soft light alone (an export's layer of glow), 'body' the signs
+ * (its layer of stars), the light under the signs.
  */
 export function drawBlips(ctx: CanvasRenderingContext2D, view: View, placed: Placed[], scene: StarScene, cfg: SlabCfg, look: Look, marks: StarMarks | null, part: 'glow' | 'body'): void {
   const u = view.unit, zoom = view.camera.zoom, glow = glowOf(look);

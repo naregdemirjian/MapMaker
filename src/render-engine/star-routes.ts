@@ -251,6 +251,19 @@ export interface RouteDrawing {
   halo: string;
   /** A shot drawing routes on: how much of each is drawn so far (see star-shot.ts). */
   reveal?: Map<string, number> | null;
+  /** (D6020) The stars whose names the look writes at this zoom (`likelyNamed`), where labels keep clear of names. */
+  named?: Map<string, boolean>;
+  /** (D6020) Filled with the room of each length written along a stretch, for the labels that give way to them. */
+  wrote?: LabelBox[];
+}
+
+/** (D6020) The room a label takes on the picture: left, top, right, bottom. */
+export type LabelBox = [number, number, number, number];
+/** (D6020) How many of the labels placed before this box lies on (with a little room between them). */
+export function labelsUnder(box: LabelBox, taken: ReadonlyArray<LabelBox> | undefined, room = 0): number {
+  let n = 0;
+  if (taken) for (const t of taken) if (box[0] < t[2] + room && box[2] > t[0] - room && box[1] < t[3] + room && box[3] > t[1] - room) n++;
+  return n;
 }
 
 /**
@@ -292,11 +305,12 @@ function drawRouteLines(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawi
     nameRoom = [];
     const u = view.unit, numbered = 1 / lightYearsPerPixel(view) / u >= 24, k = d.look.num('names.size') || 1, data = d.look.str('names.data'), dk = k * (d.look.num('names.dataSize') || 0.7);
     for (const st of d.byId.values()) {
-      if (st.visibility !== 0 || !d.shown.has(st.id) || !(st.rank > 0 || !st.numbered || numbered)) continue;
+      // (D6020) Only the names the look will write at this zoom, each with its line of data or without.
+      if (st.visibility !== 0 || !d.shown.has(st.id) || !(d.named ? d.named.has(st.id) : st.rank > 0 || !st.numbered || numbered)) continue;
       const q = screenOf(view, st.x, st.y, st.height);
       if (!q) continue;
       const size = (st.rank === 2 ? 22 : st.rank === 1 ? 20 : st.numbered ? 13 : 16) * u * k, w = 14 * u + [...st.name].length * size * 0.62;
-      const lined = data !== 'none' && (st.rank > 0 || data === 'named' || data === 'all' || data === 'bright');
+      const lined = d.named ? !!d.named.get(st.id) : data !== 'none' && (st.rank > 0 || data === 'named' || data === 'all' || data === 'bright');
       nameRoom.push([q[0] + 2 * u, q[1] - size * 0.7, q[0] + Math.max(w, lined ? 14 * u + 22 * 16 * u * dk * 0.6 : 0), q[1] + size * 0.7 + (lined ? 16 * u * dk * 1.5 : 0)]);
     }
     return nameRoom;
@@ -464,6 +478,7 @@ function drawRouteLines(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawi
         const spot = spots.find(([x, y]) => clear(box(x, y)) && offNames(box(x, y)));
         if (!spot) continue;
         taken.push(box(spot[0], spot[1]));
+        if (clearNames) d.wrote?.push(box(spot[0], spot[1]));
         write(text, spot[0], spot[1]);
       }
     }
@@ -577,6 +592,10 @@ function curvedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: n
 
 export interface PlaceDrawing {
   places: Place[]; byId: Map<string, Star>; stars: Star[]; shown: Set<string>; t: Instant; look: Look;
+  /** (D6020) The stars whose names the look writes at this zoom (`likelyNamed`), where labels keep clear of names. */
+  named?: Map<string, boolean>;
+  /** (D6020) The labels placed before the range rings' (lengths along routes): theirs give way to them. And theirs, filled as they are placed. */
+  taken?: LabelBox[]; wrote?: LabelBox[];
 }
 
 /**
@@ -601,7 +620,7 @@ export function drawRanges(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
   // (D6019) Off in every classic look: a ring's label is moved round its ring to where no star's name is likely to stand.
   const numbered = pxPerLy / u >= 24;
   const named: Array<[number, number]> | null = d.look.on('places.clearNames')
-    ? d.stars.filter((s) => d.shown.has(s.id) && s.visibility === 0 && (s.rank > 0 || !s.numbered || numbered)).map((s) => screenOf(view, s.x, s.y, s.height)).filter((q): q is [number, number] => !!q) : null;
+    ? d.stars.filter((s) => d.shown.has(s.id) && s.visibility === 0 && (d.named ? d.named.has(s.id) : s.rank > 0 || !s.numbered || numbered)).map((s) => screenOf(view, s.x, s.y, s.height)).filter((q): q is [number, number] => !!q) : null;
   for (const p of d.places) {
     if (p.kind !== 'range' || !p.visible || !openAt(p, d.t)) continue;
     const at = placePoint(p, d.byId);
@@ -645,10 +664,12 @@ export function drawRanges(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
       for (const deg of [-90, 90, -45, -135, 45, 135, 0, 180, -67.5, -112.5, 67.5, 112.5, -22.5, -157.5, 22.5, 157.5]) {
         const a = (deg * Math.PI) / 180, x = c[0] + Math.cos(a) * (out + (Math.abs(Math.cos(a)) * tw) / 2), y = c[1] + Math.sin(a) * out + (Math.sin(a) > 0.01 ? size : Math.abs(Math.sin(a)) < 0.01 ? size / 2 : 0);
         if (x - tw / 2 < 0 || x + tw / 2 > view.width || y - size < 0 || y > view.height) continue;
-        const n = namesUnder([x - tw / 2, y - size, x + tw / 2, y], named, u);
+        // (D6020) ...and on no label placed before it: a length written along a route counts as two names.
+        const n = namesUnder([x - tw / 2, y - size, x + tw / 2, y], named, u) + 2 * labelsUnder([x - tw / 2, y - size, x + tw / 2, y], d.taken, 2 * u);
         if (n < best) { best = n; lx = x; ly = y; }
         if (n === 0) break;
       }
+      d.wrote?.push([lx - tw / 2, ly - size, lx + tw / 2, ly]);
     }
     ctx.strokeText(label, lx, ly);
     ctx.fillStyle = pl.colour;
@@ -729,7 +750,7 @@ export function drawPlaces(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
 /** A region as it was last drawn, for picking it with the mouse (its outline on screen). */
 export interface DrawnRegion { id: string; ring: P[] }
 
-export interface RegionDrawing { regions: Region[]; byId: Map<string, Star>; t: Instant; look: Look; /** (D6005) Deep space draws nebulae and rifts itself, as dust: only their names are written here. */ asDust?: boolean; /** (D6006) With `asDust`: 'shapes' leaves the names of the dust regions out, 'dustNames' writes those alone (over the stars' light). */ part?: 'shapes' | 'dustNames'; /** (D6000) Where the names go instead of the picture, to stand upright in 3D. */ written?: Written[] | null }
+export interface RegionDrawing { regions: Region[]; byId: Map<string, Star>; t: Instant; look: Look; /** (D6020) As in `PlaceDrawing`: the names the look writes, the labels placed before the regions' names, and theirs as they are placed. `measure`: only the names' places are worked out, nothing is drawn. */ named?: Map<string, boolean>; taken?: LabelBox[]; wrote?: LabelBox[]; measure?: boolean; /** (D6005) Deep space draws nebulae and rifts itself, as dust: only their names are written here. */ asDust?: boolean; /** (D6006) With `asDust`: 'shapes' leaves the names of the dust regions out, 'dustNames' writes those alone (over the stars' light). */ part?: 'shapes' | 'dustNames'; /** (D6000) Where the names go instead of the picture, to stand upright in 3D. */ written?: Written[] | null }
 
 /** Distance from a point to the nearest edge of a ring, positive inside. */
 function signedDistance(x: number, y: number, ring: P[]): number {
@@ -842,7 +863,8 @@ export class RegionPainter {
       // (D6011) `regions.style`: engraved (soft in every classic look): a region in ink, stippled or hatched (star-antique.ts).
       // (D6015) `regions.style`: display: a region as a display outlines it (star-command.ts).
       const style = look.str('regions.style'), inked = !dust && (style === 'engraved' || style === 'display');
-      const body = dust || inked ? null : this.body(view, region, ring, rl.colour, rl.fill, rl.clouds, edge, key, cloudy);
+      const measure = !!d.measure;
+      const body = dust || inked || measure ? null : this.body(view, region, ring, rl.colour, rl.fill, rl.clouds, edge, key, cloudy);
       if (body) {
         ctx.save();
         ctx.imageSmoothingEnabled = true;
@@ -853,10 +875,10 @@ export class RegionPainter {
       const path = new Path2D();
       ring.forEach((p, i) => (i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1])));
       path.closePath();
-      if (inked && !namesOnly) (style === 'display' ? drawDisplayRegion : drawInkRegion)(ctx, view, { kind: region.kind, ring, path, colour: rl.colour, fill: rl.fill, edge, seed: seedOf(region.id) }, look);
+      if (inked && !namesOnly && !measure) (style === 'display' ? drawDisplayRegion : drawInkRegion)(ctx, view, { kind: region.kind, ring, path, colour: rl.colour, fill: rl.fill, edge, seed: seedOf(region.id) }, look);
       // (D6020) Where regions end cleanly at their outlines, as on a printed plate (the Atlas), a dust cloud is the plate's sign for sand: its tint, dotted.
-      if (region.kind === 'dust' && !cloudy && !dust && !inked && !namesOnly) drawDustDots(ctx, view, path, ring, rl.colour, rl.fill, seedOf(region.id));
-      if (region.kind === 'hazard' && !namesOnly && !inked) {
+      if (region.kind === 'dust' && !cloudy && !dust && !inked && !namesOnly && !measure) drawDustDots(ctx, view, path, ring, rl.colour, rl.fill, seedOf(region.id));
+      if (region.kind === 'hazard' && !namesOnly && !inked && !measure) {
         // Warning stripes across a hazard.
         ctx.save();
         ctx.clip(path);
@@ -870,7 +892,7 @@ export class RegionPainter {
         ctx.stroke();
         ctx.restore();
       }
-      if (!dust && !inked && (edge === 'dashed' || edge === 'solid' || region.kind === 'hazard' || region.kind === 'zone')) {
+      if (!dust && !inked && !measure && (edge === 'dashed' || edge === 'solid' || region.kind === 'hazard' || region.kind === 'zone')) {
         const line = edge === 'none' ? null : edge === 'soft' ? (region.kind === 'hazard' ? 'dashed' : 'solid') : edge;
         if (line) {
           ctx.save();
@@ -894,18 +916,21 @@ export class RegionPainter {
           ctx.font = `${look.on('regions.nameItalic') ? 'italic ' : ''}600 ${size.toFixed(1)}px ${fontCss(look.get('regions.nameFont'))}`;
           const tw = ctx.measureText(text).width + Math.max(0, [...text].length - 1) * look.num('regions.nameSpacing') * size;
           ctx.restore();
-          const named = (starsOnFloor ??= [...d.byId.values()].filter((q) => q.visibility === 0 && (q.rank > 0 || !q.numbered || numberedNamed)).map((q) => floorOf(view, q.x, q.y)).filter((q): q is P => !!q));
+          const named = (starsOnFloor ??= [...d.byId.values()].filter((q) => q.visibility === 0 && (d.named ? d.named.has(q.id) : q.rank > 0 || !q.numbered || numberedNamed)).map((q) => floorOf(view, q.x, q.y)).filter((q): q is P => !!q));
           let best = Infinity;
           const x0 = cx, y0 = cy;
           for (const [fx, fy] of [[0, 0], [0, -1.5], [0, 1.5], [0, -3], [0, 3], [-0.35, 0], [0.35, 0], [-0.35, -1.5], [0.35, -1.5], [-0.35, 1.5], [0.35, 1.5], [0, -4.5], [0, 4.5]]) {
             const x = x0 + fx * tw, y = y0 + fy * size;
             // (Inside the region, its middle and both its ends.)
             if ((fx || fy) && !(signedDistance(x, y, ring) > size * 0.4 && signedDistance(x - tw * 0.4, y, ring) > 0 && signedDistance(x + tw * 0.4, y, ring) > 0)) continue;
-            const n = namesUnder([x - tw / 2, y - size * 0.6, x + tw / 2, y + size * 0.6], named, u);
+            // (D6020) ...nor a label placed before it: a route's length or a range ring's label counts as two names.
+            const n = namesUnder([x - tw / 2, y - size * 0.6, x + tw / 2, y + size * 0.6], named, u) + 2 * labelsUnder([x - tw / 2, y - size * 0.6, x + tw / 2, y + size * 0.6], d.taken, 2 * u);
             if (n < best) { best = n; cx = x; cy = y; }
             if (n === 0) break;
           }
+          d.wrote?.push([cx - tw / 2, cy - size * 0.6, cx + tw / 2, cy + size * 0.6]);
         }
+        if (measure) continue;
         const dark = luminance(String(look.str('background.colour'))) < 0.5;
         // (D6005: over real dust a name is written nearly white, so that it reads on a glowing cloud.)
         const colour = region.kind === 'rift' ? look.str('names.colour') : mix(rl.colour, dark ? '#ffffff' : '#000000', dust ? 0.82 : 0.35);
