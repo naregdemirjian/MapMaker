@@ -7,7 +7,7 @@ import type { Instant } from '../core-time/index.ts';
 import { starColour, starSize, type StarCatalogue, type Star } from './catalogue.ts';
 import { seeded } from '../presentation/looks.ts';
 import type { GalaxyDust } from './galaxy.ts';
-import type { GalaxyImage } from './galaxy-pictures.ts';
+import { sightPassed, type GalaxyImage } from './galaxy-pictures.ts';
 import { galaxyGL } from './galaxy-gl.ts';
 import type { GalaxySettings } from './galaxy.ts';
 import type { GalaxyAppearance } from './galaxy-look.ts';
@@ -70,7 +70,7 @@ export interface SpaceDrawOptions {
    * samples (an export's draft frame), or (D910) its `picture` already drawn through the one final path for this view
    * (as `galaxyAlpha` asks: light as opacity or on the sky), laid as it is.
    */
-  volume?: { galaxy: GalaxySettings; look: GalaxyAppearance; still?: number; picture?: CanvasImageSource };
+  volume?: { galaxy: GalaxySettings; look: GalaxyAppearance; still?: number; picture?: CanvasImageSource; /** (D3015) What is seen in its place while it is being made: its picture from above, laid on its disc. */ first?: () => GalaxyImage | null };
   /** A galaxy map's render (D434), under everything else: the view is then its picture view. */
   photo?: CanvasImageSource | null;
   armNames?: Array<{ name: string; at: Vec3; path?: Vec3[] }>;
@@ -96,6 +96,12 @@ export interface SpaceDrawOptions {
 export interface DrawnStar { id: number; x: number; y: number; r: number; disc?: number }
 /** How much larger than its dot a photographed body is drawn, where sizes are drawn to read well. */
 const PHOTO_MORE = 1.25;
+/** How long a galaxy just made takes to come in the place of its picture from above (ms). */
+const SIGHT_MS = 700;
+/** From how far above its disc (the sine) that picture is as good a sight of it as the draft of the galaxy is. */
+const SIGHT_UP = 0.4;
+/** What a view shows, as a key. */
+const seenFrom = (v: SpaceView): string => { const c = v.camera; return [c.lon, c.lat, c.zoom, c.rotation, c.target?.join(' ') ?? '', v.scale, v.chart ? 1 : 0, v.own?.x ?? 0, v.own?.y ?? 0].join('|'); };
 
 export const SPACE_BACKGROUND = '#04070d';
 /** A front between realms at war (D132). */
@@ -701,7 +707,7 @@ export class SpaceRenderer {
   }
 
   /** How the galaxy in three dimensions stands after the last frame (null: not drawn so): samples taken, whether it rests, and the texel of its close map (D435; 0 none). */
-  lastVolume: { samples: number; done: boolean; ready: boolean; close?: number; /** (D3011) Nothing new to show for so long (ms). */ later?: number } | null = null;
+  lastVolume: { samples: number; done: boolean; ready: boolean; close?: number; /** (D3011) Nothing new to show for so long (ms). */ later?: number; /** (D3015) How far it has come in the place of its picture from above (none: wholly). */ coming?: number } | null = null;
   /**
    * A galaxy in three dimensions (D434): its light from the graphics card, added to the sky (on a transparent frame or
    * a light sky, its light as the opacity instead). False where the card cannot draw it (the caller draws its flat
@@ -725,11 +731,43 @@ export class SpaceRenderer {
       return true;
     }
     const r = vol.view(v.galaxy, v.look, view, k, alpha);
-    if (!r) { this.lastVolume = vol.ok ? { samples: 0, done: false, ready: false, later: vol.later } : null; return false; }
+    if (!r) {
+      this.lastVolume = vol.ok ? { samples: 0, done: false, ready: false, later: vol.later } : null;
+      const pic = this.lastVolume && v.first?.(); this.sight = pic ? { pic, since: 0, from: seenFrom(view) } : null;
+      if (pic) this.firstSight(ctx, view, pic, look, transparent, 1);
+      return false;
+    }
+    // (D3015: there at last, it comes softly in the place of the picture seen meanwhile, which is then let go of. That one is sharp and the draft is not: seen well from above it stays till the
+    // galaxy has all its detail, or the view is moved.)
+    let s = 1; if (this.sight && v.first?.() !== this.sight.pic) this.sight = null;
+    const sight = this.sight;
+    if (sight) {
+      const now = performance.now();
+      if (!sight.since && r.draft && seenFrom(view) === sight.from && (view.chart || Math.abs(view.forward[2]) > SIGHT_UP)) { this.lastVolume = { samples: 0, done: false, ready: true, later: vol.later, coming: 0 }; this.firstSight(ctx, view, sight.pic, look, transparent, 1); return true; }
+      sight.since ||= now; const t = Math.min(1, (now - sight.since) / SIGHT_MS); s = t * t * (3 - 2 * t);
+      if (s === 1) { this.sight = null; this.between = null; this.pictureLayer = null; galaxyGL()?.forget(); sightPassed(); }
+    }
     // (close: the texel of the close map in use, light-years, D435; 0 none.)
-    this.lastVolume = { samples: r.samples, done: r.done, ready: true, close: r.close, later: vol.later };
-    this.lay(ctx, r.canvas, view, alpha);
+    this.lastVolume = { samples: r.samples, done: r.done && s === 1, ready: true, close: r.close, later: s < 1 ? undefined : vol.later, ...(s < 1 ? { coming: s } : {}) };
+    this.lay(ctx, sight && s < 1 ? this.passing(ctx, view, sight.pic, r.canvas, look, transparent, s) : r.canvas, view, alpha);
     return true;
+  }
+  /** (D3015) The picture from above passing into the galaxy itself: their light added up by their shares, so that it stays as bright all the while. */
+  private passing(ctx: CanvasRenderingContext2D, view: SpaceView, pic: GalaxyImage, galaxy: CanvasImageSource, look: SkyLook, transparent: boolean, s: number): OffscreenCanvas {
+    const m = ctx.getTransform(), k = Math.max(0.25, Math.hypot(m.a, m.b)), W = Math.max(1, Math.ceil(view.width * k)), H = Math.max(1, Math.ceil(view.height * k));
+    if (!this.between || this.between.width !== W || this.between.height !== H) this.between = new OffscreenCanvas(W, H);
+    const g = this.between.getContext('2d')! as unknown as CanvasRenderingContext2D; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(k, 0, 0, k, 0, 0);
+    this.firstSight(g, view, pic, look, transparent, 1 - s);
+    g.save(); g.globalAlpha = s; g.globalCompositeOperation = 'lighter'; g.drawImage(galaxy, 0, 0, view.width, view.height); g.restore();
+    return this.between;
+  }
+  private between: OffscreenCanvas | null = null;
+  /** (D3015) A galaxy's picture from above in its place while it is being made: since when (ms) the one in three dimensions has been coming in; the view it was last seen in. */
+  private sight: { pic: GalaxyImage; since: number; from: string } | null = null;
+  /** The same laid on the disc, so strong; from near the disc's edge a flat picture says nothing, and is not shown. */
+  private firstSight(ctx: CanvasRenderingContext2D, view: SpaceView, pic: GalaxyImage, look: SkyLook, transparent: boolean, strength: number): void {
+    const up = view.chart ? 1 : Math.max(0, Math.min(1, (Math.abs(view.forward[2]) - 0.08) / 0.17)), a = strength * up * up * (3 - 2 * up); if (a <= 0) return;
+    ctx.save(); ctx.globalAlpha *= a; this.galaxyPicture(ctx, view, pic, look, transparent); ctx.restore();
   }
   private lay(ctx: CanvasRenderingContext2D, c: CanvasImageSource, view: SpaceView, alpha: boolean): void {
     ctx.save();
@@ -787,7 +825,7 @@ export class SpaceRenderer {
     if (!this.pictureLayer || this.pictureLayer.width !== W || this.pictureLayer.height !== H) { this.pictureLayer = new OffscreenCanvas(W, H); this.pictureKey = ''; }
     const [br, bg, bb] = hexRgb(look.background);
     const alpha = transparent || 0.299 * br + 0.587 * bg + 0.114 * bb > 128;
-    const c = view.camera, key = `${pic.version}|${c.lon}|${c.lat}|${c.zoom}|${c.rotation}|${c.target?.join(',') ?? ''}|${view.scale}|${view.chart ? 1 : 0}|${alpha ? 1 : 0}|${view.own?.x ?? 0},${view.own?.y ?? 0}`;
+    const key = `${pic.version}|${seenFrom(view)}|${alpha ? 1 : 0}`;
     if (key !== this.pictureKey) { this.paintPicture(view, pic, W, H, k, alpha); this.pictureKey = key; }
     ctx.save();
     if (!alpha) ctx.globalCompositeOperation = 'screen';

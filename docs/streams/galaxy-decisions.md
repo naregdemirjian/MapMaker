@@ -3,24 +3,26 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
-## D3015 (23 December 2026): the Milky Way whole in the app, step 4b (under way): how near it opens, star systems that do not cloud it
+## D3015 (24 December 2026): the default Milky Way whole and switched on, step 4b
 
-(D3014 is step 3b's.)
+(D3014 is step 3b's.) **From now on every new map of the Milky Way has the new look** and the redrawn arms (the user's "Layout b"). The studio's galaxies and every map made before keep today's look (`AS_SHIPPED`, `galaxy6-view-on.ts`; steps 6 and 7).
+
+**The galaxy is there at once.** Making it takes a while (a minute or more without a graphics card; on a real card not known), and an empty sky till then would look broken. So its own picture from above lies on the disc from the first moment. That one is sharp and the draft in three dimensions is not: seen from more than some 24 degrees above the disc it stays till the galaxy has all its
+detail or the view is moved, then passes softly into it, as bright all the while (the light of the two added up by their shares; laid over one another they were 12 % darker half way). Then its memory is given back.
+
+**A picture from above comes with the software** (`data/galaxies/milky-way.webp`, 4,096 px across 129,600 light-years, 1.9 MB, and made small, 0.4 MB): the app's own large picture from straight above, without a sky. A computer without 3D graphics lays it on the disc, as it does a studio galaxy's own (D901), in place of the painted one (`b4-6-without-3d-graphics.jpg`). *A fault of mine on the way*: the first one, taken
+with the study's camera, was a mirror image; no picture sent showed it but the globe's far view and the one without 3D graphics. Its making again, after a change of the look: `docs/research/galaxy-look/b4/README.md`.
 
 **It opens nearer.** The new look's light ends well inside the outer ring, so a galaxy opened small in its map. A galaxy of the new look opens (and stands at the Whole map button, and at a shot's Reset camera) as near as the shape of its map allows with the outer ring in view, a third nearer at most (zoom 0.45). Flat charts, today's looks and every other map of space open as before.
 
-**Its star systems show quietly where they crowd.** Their white dots looked like the galaxy's own stars, and from the side they lay over the dust lane like beads. Now each is as plain as it has room (full at some 30 pixels to itself; a seventh of that at the least), so they are quiet in the whole view, gone from the lane, and plain close in.
-With a tool in hand that takes star systems (Star systems, Lanes) all are plain; one chosen or held always is.
+**Its star systems show quietly where they crowd.** Their white dots looked like the galaxy's own stars, and from the side they lay over the dust lane like beads. Now each is as plain as it has room (full at some 30 pixels to itself; a seventh of that at the least), so they are quiet in the whole view, gone from the lane, and plain close in. With a tool in hand that takes star systems (Star systems, Lanes) all are plain; one chosen or held always is.
 
-**Seen in the app** (`b4-4-in-the-app-as-it-opens.jpg`, `b4-5-in-the-app-from-the-side.jpg`).
+**The globe's far view shows it too** (`b4-7-the-globe-far-out.jpg`: today's, then the new), with the names and symbols of the galaxy map and quiet star systems. **An old fault of the globe mended on the way** (its area told): while the camera went straight out or in, the galaxy's picture stood still under its moving names, because the renderer was told the camera's direction and not how far off it was. One line in `globe-space.ts`, and a test.
 
-**A picture from above comes with the software** (`data/galaxies/milky-way.webp`, 4,096 px across 129,600 light-years, 1.7 MB): the same galaxy photographed by the new look straight down, without a sky or a camera's noise. A computer without 3D graphics lays it on the disc, as it does a studio galaxy's own (D901), in place of the painted one (`b4-6-without-3d-graphics.jpg`).
-**The globe's far view shows it too** (`b4-7-the-globe-far-out.jpg`: today's, then the new), with the names and symbols of the galaxy map and quiet star systems.
-Its making again, after a change to the Milky Way's look: `docs/research/galaxy-look/b4/README.md`.
+**Checked.** All 2,418 tests, types, build; the long browser test's step of the Milky Way (new map, photo-like picture, flat map, own look, without 3D graphics, a country's star systems, a frame, undone) with a small galaxy of the new look, and after it an own galaxy as shipped; the app as the user has it, nothing set by a test: as it opens, from above, from the side, low, over an arm, close in (`b4-8-as-the-user-has-it.jpg`,
+`b4-9-from-four-sides.jpg`). Here, without a graphics card and with other work beside it: the picture from above after 0.4 s, all detail at rest after some 6 minutes, a new view at rest in 40 to 120 s. **Not known**: a real card's times; Windows (Direct3D).
 
-**An old fault of the globe mended on the way** (its area told): while the camera went straight out or in, the galaxy's picture stood still under its moving names, because the renderer was told the camera's direction and not how far off it was. One line in `globe-space.ts`, and a test.
-
-Three new tests and one more line in the globe's. All behind the switch, but for the globe's mend. **Not yet**: the switch (after step 3b).
+**For step 5, seen now at full size, worst first.** Aslant and close in (latitude 35, zoom 2.2) small dark clouds of dust, and pink ones, are drawn out into short upright strokes: the sheet is as deep under a small cloud as under a large one. At zoom 3 and more, pink clouds are soft smudges and the old stars read as a camera's noise.
 
 ## D3014 (23 December 2026): look 6, step 3b: close in, and every other picture by the new galaxies; still behind the switch
 

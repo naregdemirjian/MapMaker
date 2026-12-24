@@ -91,8 +91,9 @@ const W = 240, H = 150;
 async function main(): Promise<void> {
   await h.open();
   const { page } = h;
-  // (D3011: GALAXY_LOOK6=tiny (or on): the same steps with look 6 switched on, its galaxies small ones.)
-  if (process.env.GALAXY_LOOK6) await page.evaluate((v) => (window as any).__mapmaker.setLook6(v === 'tiny' ? 'tiny' : true), process.env.GALAXY_LOOK6);
+  // (D3011: GALAXY_LOOK6=tiny (or on): the same steps with look 6 switched on, its galaxies small ones. D3015: without it every galaxy has the look of the
+  // studio's and of the kept ones, also the Milky Way of new maps, which has look 6 in the software: that one is in workflows.e2e.ts.)
+  await page.evaluate((v) => (window as any).__mapmaker.setLook6(v === 'tiny' ? 'tiny' : !!v), process.env.GALAXY_LOOK6 ?? '');
 
   // (D916, step 9c: today's galaxies and the studio's made at steps 4b and 5a drawn as look 5 on their own shapes, decision 1:
   // their 15 pictures renewed with that decision entry; look 4's 3 as at step 9a.)

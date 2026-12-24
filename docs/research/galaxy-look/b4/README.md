@@ -6,6 +6,17 @@ Galaxies made and photographed by the app's own code in the test browser, to com
 - Other numbers of the making: `'{"set":{"glow.steep":0.16}}'`; another kind of the study's: `'{"of":"m51"}'` (also `fleecy`, `lens`, `ragged`; give one lot, it is not used).
 - The pictures come as raw bytes (`.bin`, bottom row first, 1,916 by 1,118, three bytes a dot).
 
-**The picture from above that comes with the software** (`data/galaxies/milky-way.webp`): make it again whenever the default Milky Way or the look changes: `node run.mjs <folder> flat 4096` (2.5 minutes), then `python3 flat.py <folder>/flat-4096.bin <repository>/data/galaxies/milky-way.webp`.
+**The picture from above that comes with the software** (`data/galaxies/milky-way.webp`, and made small `milky-way-small.webp`): make both again whenever the default Milky Way or the look changes. After a build: `B3_PORT=4565 node --disable-warning=ExperimentalWarning app.ts above 4096 <file>.png` (the app's own large picture, straight from above, without a sky; 8 minutes here), then `python3 flat.py <file>.png <repository>/data/galaxies`. (The first one, made from the study's camera, was a mirror image: compare a new one with the map as it opens, `app.ts opens`.)
 
-**The app itself** (after a build): `B3_PORT=4561 node --disable-warning=ExperimentalWarning app.ts first` (as a map opens, the Star systems tool, from the side, the Whole map button), `app.ts flat` (without 3D graphics); `node globe-far.mjs <folder> <port> on` (or `off`: today's): the globe let out to the whole galaxy.
+**The app itself** (after a build; what it prints and photographs is in `e2e/output/b4-<port>`): `B3_PORT=4561 node --disable-warning=ExperimentalWarning app.ts <stage>`
+
+| Stage | What it does |
+|---|---|
+| `user [1 2 3 ...]` | the app as the user has it, nothing set by the test: a new Milky Way as it opens, from above, from the side, low, over an arm, close in |
+| `first [shipped\|on\|tiny\|off]` | as a map opens, the Star systems tool, from the side, the Whole map button |
+| `opens [shipped] [0.4,30,60,200]` | what is seen so many seconds after a map opens: the picture from above, then the galaxy |
+| `passing [tiny] [40] [moved]` | the one passing into the other, forty times slower; `moved`: begun by a turn of the map while the galaxy is still a draft |
+| `flat` | without 3D graphics |
+| `above [4096] [file]` | the picture for `flat.py` |
+
+`node globe-far.mjs <folder> <port> on` (or `off`: today's): the globe let out to the whole galaxy.

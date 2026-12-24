@@ -1,5 +1,5 @@
 // Look 6 in the app's maps (D3011): the switch, the lens every view of a galaxy takes from one place, a kept render's lens.
-import test, { afterEach } from 'node:test';
+import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_GALAXY, galaxyModel, type GalaxySettings } from '../src/space/galaxy.ts';
 import { newDesign } from '../src/space/galaxy-design.ts';
@@ -9,7 +9,7 @@ import { birthGround, birthsOf, type GasMap } from '../src/space/galaxy6-births.
 import { foundation6 } from '../src/space/galaxy6-foundation.ts';
 import { WHOLE, packed, type Born6 } from '../src/space/galaxy6-make.ts';
 import { milkyWayPlan } from '../src/space/galaxy6-plan.ts';
-import { DRAFT, draws6, galaxyLens, lensNote, look6, setLook6, TINY } from '../src/space/galaxy6-view-on.ts';
+import { DRAFT, draws6, galaxyLens, lensNote, look6, newMilkyWay, setLook6, TINY } from '../src/space/galaxy6-view-on.ts';
 import { askGround, birthsWork, halves } from '../src/space/galaxy6-view-work.ts';
 import { type Eye6, FAR_OFF, longLens } from '../src/space/galaxy6-photo.ts';
 import { RADIUS } from '../src/space/galaxy6-settings.ts';
@@ -21,9 +21,19 @@ import { CAMERA_DISTANCE, makeSpaceView, widerSpace, type Vec3 } from '../src/sp
 /** The Milky Way of new maps. */
 const MILKY_WAY: GalaxySettings = { ...DEFAULT_GALAXY, layout: 2 };
 const CAM = { lon: -60, lat: 28, zoom: 0, rotation: 0, projection: 'equirectangular' as const };
-afterEach(() => setLook6(false));
+/** What the software has before any test touches it. */
+const AT_FIRST = look6();
+beforeEach(() => setLook6(false));
+
+test('as the software has it (D3015): new maps of the Milky Way have the new look; the studio\'s galaxies and every map made before keep theirs', () => {
+  const invented: GalaxySettings = { ...DEFAULT_GALAXY, kind: 'invented', seed: 7 }, studio: GalaxySettings = { ...invented, v: 2, design: newDesign(invented, 5) };
+  setLook6('shipped'); assert.deepEqual(look6(), AT_FIRST); assert.equal(look6()!.whole, WHOLE); assert.equal(look6()!.draft, DRAFT);
+  assert.deepEqual(newMilkyWay(), { layout: 2 }); assert.ok(draws6({ ...DEFAULT_GALAXY, ...newMilkyWay() }));
+  for (const g of [DEFAULT_GALAXY, invented, studio, null, undefined]) { assert.equal(draws6(g), false); assert.equal(galaxyLens(g), CAMERA_DISTANCE); }
+});
 
 test('off, nothing is drawn by look 6 and every lens is the one of every map of space', () => {
+  assert.deepEqual(newMilkyWay(), {});
   assert.equal(look6(), null); assert.equal(draws6(DEFAULT_GALAXY), false); assert.equal(galaxyLens(DEFAULT_GALAXY), CAMERA_DISTANCE); assert.deepEqual(lensNote(DEFAULT_GALAXY), {});
   assert.deepEqual(makeSpaceView(CAM, 1916, 1118, 60000, false, galaxyLens(DEFAULT_GALAXY)).eye, makeSpaceView(CAM, 1916, 1118, 60000).eye);
 });
@@ -33,7 +43,7 @@ test('on: the Milky Way of every new map and the studio\'s own galaxies, seen by
   const old: GalaxySettings = { ...DEFAULT_GALAXY, kind: 'invented', seed: 7 }, studio: GalaxySettings = { ...old, v: 2, design: newDesign(old, 5) };
   assert.ok(draws6(MILKY_WAY)); assert.ok(draws6(studio)); assert.equal(draws6(DEFAULT_GALAXY), false); assert.equal(draws6(old), false); assert.equal(draws6(null), false);
   assert.equal(galaxyLens(MILKY_WAY), FAR_OFF); assert.equal(galaxyLens(old), CAMERA_DISTANCE); assert.equal(galaxyLens(undefined), CAMERA_DISTANCE); assert.deepEqual(lensNote(MILKY_WAY), { lens: FAR_OFF });
-  setLook6('tiny'); assert.deepEqual(look6(), TINY); setLook6('tiny', 0); assert.equal(look6()!.quick, 0);
+  setLook6('tiny'); assert.deepEqual(look6(), { ...TINY, of: 'all' }); setLook6('tiny', 0); assert.equal(look6()!.quick, 0);
 });
 
 test('whatever the lens, what the eye circles is as large and as far across the picture', () => {

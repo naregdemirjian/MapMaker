@@ -6,11 +6,11 @@ import { makeRegionMap } from './region-maps.ts';
 import { createRoot } from 'react-dom/client';
 import { moveableWindows } from './window-drag.ts';
 import { setGalaxyGL } from '../space/galaxy-gl.ts';
-import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow } from '../space/galaxy-pictures.ts';
+import { forgetBakedGalaxies, galaxyBakeState, galaxyImageNow, MILKY_WAY_FACE } from '../space/galaxy-pictures.ts';
 import { galaxyVolume, setGalaxyVolume, setDesignDraft, loseCardForTest, shotOf, faceShot } from '../space/galaxy-volume.ts';
 import { runGalaxyCardTest } from '../space/galaxy-card-test.ts';
-import { galaxyLens, setLook6 } from '../space/galaxy6-view-on.ts';
-import { galaxyModel, galaxyCached, type GalaxySettings } from '../space/galaxy.ts';
+import { galaxyLens, newMilkyWay, setLook6 } from '../space/galaxy6-view-on.ts';
+import { DEFAULT_GALAXY, galaxyModel, galaxyCached, type GalaxySettings } from '../space/galaxy.ts';
 import { DEFAULT_APPEARANCE, appearanceOf } from '../space/galaxy-look.ts';
 import { makeSpaceView, spaceCamera } from '../space/space-view.ts';
 import type { Camera } from '../render-engine/camera.ts';
@@ -102,7 +102,7 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
   // (The galaxy in three dimensions, D434: for the tests, drawing without it; how it stands; the render being made.)
   setGalaxyVolume,
   /** (D3011) Look 6 of the galaxies on or off, for the tests ('tiny': small galaxies, made in seconds); the map drawn again. */
-  setLook6(v: boolean | 'tiny', quick?: number) { setLook6(v, quick); store.set({}); },
+  setLook6(v: boolean | 'tiny' | 'shipped', quick?: number) { setLook6(v, quick); store.set({}); },
   look6State() { return galaxyVolume()?.look6State ?? null; },
   /** (D502) The long jobs under way and the notes they left, for the tests. */
   jobs() { const j = jobsNow(); return { running: j.running.map((x) => ({ kind: x.kind, key: x.key, name: x.name, share: x.share, step: x.step ?? null })), notes: j.notes.map((n) => ({ kind: n.kind, text: n.text, how: n.how })), question: j.question?.text ?? null }; },
@@ -308,6 +308,11 @@ let finalRun: Promise<{ seconds: number; rgba: string }> | null = null;
     const sharp = await v.render(g, look, faceShot(size, f.extent), { samples, map: 2048, tile: 256, background: false, smallSamples: 8 });
     const rgb = (c: OffscreenCanvas) => { const px = c.getContext('2d')!.getImageData(0, 0, size, size).data, out: number[] = new Array(size * size * 3); for (let i = 0; i < size * size; i++) { out[i * 3] = px[i * 4]; out[i * 3 + 1] = px[i * 4 + 1]; out[i * 3 + 2] = px[i * 4 + 2]; } return out; };
     return { face: rgb(f.canvas), sharp: rgb(sharp.canvas), extent: f.extent, ms };
+  },
+  /** (D3015) The default Milky Way from straight above, its light as its opacity, `size` px: of it the picture that comes with the software is made (docs/research/galaxy-look/b4/README.md). A PNG, as a data address. */
+  async milkyWayFromAbove(size: number) {
+    const r = await galaxyVolume()!.render({ ...DEFAULT_GALAXY, ...newMilkyWay() }, DEFAULT_APPEARANCE, faceShot(size, MILKY_WAY_FACE.extent), { samples: 48, alpha: true }), b = await r.canvas.convertToBlob({ type: 'image/png' });
+    return new Promise<string>((done) => { const f = new FileReader(); f.onload = () => done(f.result as string); f.readAsDataURL(b); });
   },
   /** (D901) The galaxy map shown: its record (v, design) as kept, and the arms' names its scene draws. */
   galaxyRecord() {
