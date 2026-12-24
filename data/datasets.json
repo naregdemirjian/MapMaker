@@ -375,26 +375,30 @@
   },
   {
     "id": "globe-sky",
-    "name": "The sky behind the Globe: the app's own (made by the app, from no photograph and no star map), with the real bright stars' places from Wikidata",
-    "version": "The app's sky maker (src/globe3d/sky-maker.ts, D1040): a galaxy like ours seen from the Sun's place. The real bright stars: Wikidata's query service, everything in a constellation brighter than magnitude 7 (9,915 stars; those brighter than 6.5 are used)",
-    "source": "https://www.wikidata.org (the real bright stars; the rest is the app's own work)",
-    "licence": "The sky's glow, its faint stars and an invented world's bright stars are the app's own work: no licence is needed. The real bright stars' places, brightness and kind are Wikidata's structured data, in the public domain under Creative Commons Zero (CC0 1.0). Its page Wikidata:Licensing (https://www.wikidata.org/wiki/Wikidata:Licensing, read 24 December 2026) says: \"All structured data (i.e. the main, Property, Lexeme, and EntitySchema namespaces) is released into the public domain under Creative Commons Zero.\" No credit is required; one is given.",
-    "credit": "The bright stars' places: Wikidata (public domain, CC0).",
-    "usedFor": "The stars and the Milky Way behind the Globe (D401, D1040). Every world gets the app's own glow and faint stars; the real solar system's worlds get the real bright stars at their true places over it, an invented world bright stars of its own (no Orion).",
+    "name": "The sky behind the Globe: the app's own (made by the app, from no photograph and no star map), with the real bright stars' places and the real sky's dark and glowing clouds' places from Wikidata",
+    "version": "The app's sky maker (src/globe3d/sky-maker.ts with sky-clouds.ts and sky-known.ts; D1040, D1045): a galaxy like ours seen from the Sun's place. The real bright stars: Wikidata's query service, everything in a constellation brighter than magnitude 7 (9,915 stars; those brighter than 6.5 are used). The real sky's clouds: Wikidata's query service, the catalogued dark clouds (7,128: where each stands and which list names it) and clouds of glowing gas (504: where each stands, and its magnitude and distance where Wikidata has one)",
+    "source": "https://www.wikidata.org (the real bright stars and the real clouds' places; the rest is the app's own work)",
+    "licence": "The sky's glow, its faint stars and an invented world's bright stars are the app's own work: no licence is needed. The real bright stars' places, brightness and kind, and the places of the real sky's catalogued dark clouds and glowing clouds (facts only: no picture, no map of the sky's light or dust), are Wikidata's structured data, in the public domain under Creative Commons Zero (CC0 1.0). Its page Wikidata:Licensing (https://www.wikidata.org/wiki/Wikidata:Licensing, read 24 December 2026) says: \"All structured data (i.e. the main, Property, Lexeme, and EntitySchema namespaces) is released into the public domain under Creative Commons Zero.\" No credit is required; one is given.",
+    "credit": "The bright stars' places and the real clouds' places: Wikidata (public domain, CC0).",
+    "usedFor": "The stars and the Milky Way behind the Globe (D401, D1040, D1045). Every world gets the app's own glow and faint stars; the real solar system's worlds get the real bright stars at their true places over it, an invented world bright stars of its own (no Orion). Over the real sky the app's dark clouds and pink clouds stand where the catalogued ones do; their shapes, sizes and darkness are the app's own, by rule and by lot.",
     "retrieved": "2026-12-24",
-    "converted": "The sky is worked out by the app (scripts/build-globe-sky.ts): the light of a galaxy's disc, bulge, bar and arms behind its dust, and its stars one by one to magnitude 10, as the globe draws them (D444): the glow as a picture of 4,096 × 2,048 (sky-glow.webp, kept without loss), the faint stars as points (sky-stars.bin), the bright stars by lot (sky-stars-own.bin). The real bright stars (scripts/fetch-sky-stars.mjs writes scripts/sky-bright-stars.json: right ascension, declination, V magnitude, temperature from the spectral class or the B−V colour) as points of the same form (sky-stars-earth.bin). Before D1040 the sky was NASA's Deep Star Maps 2020, made from ESA's Gaia data (not for use that is sold): its two files are gone from the app.",
+    "converted": "The sky is worked out by the app (scripts/build-globe-sky.ts): the light of a galaxy's disc, bulge, bar and arms behind its dust (a thin layer, and clouds each before the light behind it), and its stars one by one to magnitude 10, as the globe draws them (D444): the glow as a picture of 4,096 × 2,048 (sky-glow.webp, kept without loss), the faint stars as points (sky-stars.bin), the bright stars by lot (sky-stars-own.bin). The real bright stars (scripts/fetch-sky-stars.mjs writes scripts/sky-bright-stars.json: right ascension, declination, V magnitude, temperature from the spectral class or the B−V colour) as points of the same form (sky-stars-earth.bin). The real sky's clouds (scripts/fetch-sky-clouds.mjs writes scripts/sky-near-clouds.json: longitude and latitude in the galaxy's own co-ordinates and the kind of list; for the glowing ones a magnitude and a distance where known) tell the maker where the clouds about the Sun stand; how wide, how dense and how far off each is drawn follows by rule (src/globe3d/sky-known.ts). Before D1040 the sky was NASA's Deep Star Maps 2020, made from ESA's Gaia data (not for use that is sold): its two files are gone from the app.",
     "sources": [
       {
         "file": "sky-bright-stars.json",
         "sha256": "b1cbbc494f349a5deb1cde4d2e3eade5d231e94e5f9412929ce7227a3e7b906c"
       },
       {
+        "file": "sky-near-clouds.json",
+        "sha256": "f0123c94caf22e2a6243568836c63edfb6063dd9d6fa7eb4499980050ec36362"
+      },
+      {
         "file": "sky-glow.webp",
-        "sha256": "4cfe4134186bba702d08ca0f48f035d068ffec93cbd0757c5eaf4e9feb0f3fa7"
+        "sha256": "3c4798f82b1e83609b8155f3e04d7bfd11bb82ab32d935b325f2dffd2943af59"
       },
       {
         "file": "sky-stars.bin",
-        "sha256": "80a70407077b823a4d89fced47633ed92bf8b1d40d11ce193b40c1a00a29804c"
+        "sha256": "3fc6ab6c286c9cdd9d8fb4385e4983e3e8883d8044f12b1194e460e9cc1c4722"
       },
       {
         "file": "sky-stars-earth.bin",
@@ -402,7 +406,7 @@
       },
       {
         "file": "sky-stars-own.bin",
-        "sha256": "4924b0e314645fbc6aa6713a5fa2a852bac7c92f114f59ba13c3ca15df6cac3a"
+        "sha256": "e94420ae8a8ce28f903fa2650f2b9aca550edb35fc60bf4fcf37279ae83cbab6"
       }
     ]
   },

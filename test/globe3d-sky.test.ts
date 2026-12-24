@@ -246,6 +246,6 @@ test("the data list names the app's own sky, its files as they are, and no longe
     const file = s.file.endsWith('.json') ? 'scripts/' + s.file : GLOBE + s.file;
     assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'), s.sha256, s.file);
   }
-  // (The glow, three files of stars, and the list of facts they were made from: the real bright stars.)
-  assert.deepEqual(sky.sources.map((s) => s.file).sort(), ['sky-bright-stars.json', 'sky-glow.webp', 'sky-stars-earth.bin', 'sky-stars-own.bin', 'sky-stars.bin']);
+  // (The glow, three files of stars, and the two lists of facts: the real bright stars, the real sky's clouds.)
+  assert.deepEqual(sky.sources.map((s) => s.file).sort(), ['sky-bright-stars.json', 'sky-glow.webp', 'sky-near-clouds.json', 'sky-stars-earth.bin', 'sky-stars-own.bin', 'sky-stars.bin']);
 });
