@@ -88,7 +88,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   NASA's own curve, a third of the glow, the night written stronger, an eye that opens in half light, one exposure for all
   planets, a high haze for the day's edge, "Your map" on a film of its own. The Earth at NASA's minute, of 255: clear sea
   36 55 102 (84 109 149 before; NASA 35 50 69), the Sahara 168 143 127 (209 193 177; 149 130 108), cloud 195 196 200
-  (205 200 197; 193 196 194), the disc's middle 109 (154; 110). "Your map" off its own colours by 8 of 255 (53). A frame
+  (205 200 197; 193 196 194), the disc's middle 109 (154; 110). "Your map" off its own colours by 4 of 255 on a new
+  Earth map (52), by 8 on an invented planet's (53). A frame
   costs 1 to 3 % more (software drawing; no new pass). **Not good enough, said plainly**: the sea is bluer than NASA's;
   clouds from low orbit are as white as NASA's whole-Earth pictures, not as the Station's photographs; a dry world's land is
   still pale (its own colours are; the lemon sand in the satellite colours is the Planet area's); at the day's edge the Sun

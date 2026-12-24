@@ -14,8 +14,13 @@ foot, paper squarely lit just white). (3) Atlas' own sea and bare land are writt
 before, read back the same way. (4) The glass globe keeps all of its glow, takes the day's film without the dark foot
 (`GLASS_FILM`) and 2.1 times the light (`GLASS_SHOWN`), its glow and stars held where they were.
 
-**Measured** (`kit/light/map-colours.py`, an invented planet's map; sheet `light/10-your-map.jpg`): off the map's own
-colours by 53 of 255 before, 20 through the day's film, **8 now** (sea 18 32 61, land 41 62 75 against 11 26 51 and 50 68 73).
+(5) Under the lamp the Earth's own picture is shown as it is, as an invented planet's is (it is read as plain light only
+under the Sun): without this the ground where no map lies was near black, seen when the Windows check was tried here.
+
+**Measured** (sheet `light/10-your-map.jpg`). A new map of the Earth, what the globe shows when it first opens
+(`kit/light/earth-map.mjs`, `earth-map.py`): off the plain flat map's colours by 52 of 255 before, **4 now** (sea 26 53 80, land
+51 64 65 against 22 52 75 and 56 68 58). An invented planet's map (`map-colours.py`): 53 before, 20 through the day's film,
+**8 now** (sea 18 32 61, land 41 62 75 against 11 26 51 and 50 68 73).
 A map with borders (the example "The End of Empires"): "Your map" stronger; "Atlas" sea 64 96 137 (72 107 148 before; the
 first run through the new film gave 17 31 54, near black); the glass ball 17 37 54 (13 45 67; first 6 20 32); tinted
 photograph and night borders follow the day's picture.
