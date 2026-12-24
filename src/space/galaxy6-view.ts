@@ -1,6 +1,6 @@
 // Look 6 in the app's maps (D3011; docs/research/galaxy-look/PLAN.md, section 4): a galaxy made while the map goes on, a
 // draft first and the finished one in its place later, and its pictures: a quick one while the view moves, all of it at
-// rest. All the card's work goes in the engine's short slices (galaxy-volume.ts, D900), which hands out the time and
+// rest. In the Galaxy Studio (D3020) a soft picture comes before the draft, and follows the dials. All the card's work goes in the engine's short slices (galaxy-volume.ts, D900), which hands out the time and
 // learns what each kind of work costs; the processor's part is the workers' (galaxy6-view-work.ts).
 //
 // What is on the canvas is always a picture that is finished: the last one, laid where the view of now has it
@@ -29,6 +29,11 @@ export interface Host6 {
 
 /** How long a view counts as moving after its last change; how long one picture takes to pass into the next: into and out of the quick picture, to the finished galaxy (ms). */
 const MOVING_MS = 140, FADE_MS = 220, FINISH_MS = 500;
+/**
+ * The studio (D3020): how long one soft picture takes to pass into the next (ms), or until the one after it comes, on a dial turned on and on; how long after a dial's last
+ * change the draft is begun, and the finished galaxy; while another picture has the card the soft one takes a share of it.
+ */
+const PASS_MS = 300, DRAFT_AFTER = 300, WHOLE_AFTER = 2500, HELD_SHARE = 0.1;
 /** The time the making may take of a frame while the view moves (ms). */
 const MAKE_MOVING = 8;
 /**
@@ -42,6 +47,8 @@ const LATER_MS = 120;
 const AWAY_MS = 60e3;
 /** How a moving picture is made: its size, how many of its pixels share a ray (along one side), how many fewer stars (in steps of the zoom: 1 is a quarter of them). */
 interface Quick6 { scale: number; by: number; fewer: number }
+/** The soft picture at rest: it holds nothing finer. */
+const SOFTLY: Quick6 = { scale: 1, by: 3, fewer: 0 };
 /** The finest that keeps up is taken as a movement begins. */
 const QUICK: readonly Quick6[] = [{ scale: 1, by: 2, fewer: 0 }, { scale: 1, by: 3, fewer: 0.5 }, { scale: 0.75, by: 2, fewer: 1 }, { scale: 0.5, by: 2, fewer: 1.5 }];
 /**
@@ -55,16 +62,21 @@ const QUICK_STARS = [[0.5, 1.5, 2.5], [0.4e6, 1.1e6, 3e6]] as const;
 /** The stars of a moving view are counted for one so many times as wide and high: they serve until it has moved beyond that. */
 const ROOM = 1.25;
 
+/** What a frame gets: the canvas; the samples of what it shows (0: a moving view's, or a soft picture); all done; not yet the finished galaxy; whether the canvas holds a new picture. */
+export interface Seen6 { canvas: OffscreenCanvas; samples: number; done: boolean; draft: boolean; fresh: boolean }
+
 /** A finished picture: of which view, seen how, how many samples it has (0: a moving view's), of which galaxy, developed how. */
-interface Shown6 { pic: Pic; key: string; eye: Eye6; samples: number; of: Ready6; tone: string; /** How strong its far sky is; whether the gas above the layer was there; how much of what is drawn close in (`Ready6.far`). */ sky: number; lifted: boolean; far: number }
+interface Shown6 { pic: Pic; at: number; key: string; eye: Eye6; samples: number; of: Ready6; tone: string; /** How strong its far sky is; whether the gas above the layer was there; how much of what is drawn close in (`Ready6.far`). */ sky: number; lifted: boolean; far: number }
 interface Job6 { what: 'quick' | 'rest' | 'finer' | 'tone' | 'lift' | 'near'; key: string; tone: string; list: Jobs6; at: { n: number }; begun: boolean }
-/** What the map's frame asks for. */
-interface Wish6 { key: string; tone: string; eye: Eye6; look: Look6; dials: Look6 }
+/** What the map's frame asks for (`key`: the galaxy, the camera and what its light depends on; `seen`: without the galaxy). */
+interface Wish6 { key: string; seen: string; tone: string; eye: Eye6; look: Look6; dials: Look6 }
 
 export class View6 {
   readonly card: Card6;
   private host: Host6; private canvas: OffscreenCanvas; private soft: boolean;
   private galaxy: Galaxy6 | null = null; private frames: Frame6[] = [];
+  /** The studio's: the galaxy of the dials as they are now, while the soft picture of a moment before is finished; the last one that was more than a soft picture, kept until the next is made: Before, a start under the pointer and back again cost nothing. When its dials last changed, and to what. */
+  private coming: Galaxy6 | null = null; private parked: Galaxy6 | null = null; private turned = 0; private asked = -1e9; private dials = ''; private heldNext = 0; private laid = ''; private count = 0;
   /** The picture shown and the one before it, while that passes into it. */
   private is: Shown6 | null = null; private was: Shown6 | null = null; private spare: Pic | null = null; private since = 0; private lasts = 0;
   private job: Job6 | null = null; private wish: Wish6 | null = null; private changed = 0; private quick: Quick6 = QUICK[QUICK.length - 1];
@@ -77,37 +89,85 @@ export class View6 {
   }
 
   /** How things stand, for the tests: how far the making is, its times (ms), what the pictures take on the card now and took at most (MB), how the last moving picture was made. */
-  get state(): { done: number; times: Record<string, number>; held: number; most: number; quick: Quick6; job: string; error: string | null } | null {
-    const g = this.galaxy; return g && { done: g.done, times: { ...g.times }, held: Math.round(this.card.held / 1e6), most: Math.round(this.card.most / 1e6), quick: this.quick, job: this.job ? `${this.job.what} ${this.job.list.length} ${this.job.list[0]?.kind} ${this.job.at.n}/${this.job.list[0]?.units}` : '', error: g.error ? String(g.error) : null };
+  get state(): { done: number; times: Record<string, number>; held: number; most: number; quick: Quick6; job: string; error: string | null; answered: boolean; pictures: number } | null {
+    const g = this.galaxy; return g && { done: g.done, times: { ...g.times }, held: Math.round(this.card.held / 1e6), most: Math.round(this.card.most / 1e6), quick: this.quick, job: this.job ? `${this.job.what} ${this.job.list.length} ${this.job.list[0]?.kind} ${this.job.at.n}/${this.job.list[0]?.units}` : '', error: g.error ? String(g.error) : null, answered: this.answered, pictures: this.count };
   }
   /** After a frame: nothing new to show for so long (ms; 0: ask again at once). */
   get later(): number { return performance.now() - this.changed < MOVING_MS || this.was || this.job?.what === 'tone' ? 0 : LATER_MS; }
   /** Its galaxy for a picture other than the map's view, if it is this one (`make`: it has none yet); null: that picture has one of its own made. */
-  lend(key: string, make: () => Galaxy6): Galaxy6 | null { const g = (this.galaxy ??= make()); return g.key === key && !g.error ? g : null; }
-  /** Whether the map's view moves, or moved a moment ago: small pictures wait then. */
-  get moves(): boolean { return performance.now() - this.changed < 3 * MOVING_MS; }
+  lend(key: string, make: () => Galaxy6): Galaxy6 | null { if (this.parked?.key === key && this.galaxy?.key !== key) this.turnTo(this.parked); const g = (this.galaxy ??= make()); if (g.key !== key || g.error) return null; g.aim('whole'); return g; }
+  /** Whether the map's view moves, or moved a moment ago, or a dial of the studio's was turned that no picture shows yet: small pictures wait then. */
+  get moves(): boolean { const now = performance.now(); return now - this.changed < 3 * MOVING_MS || (now - this.asked < 1000 && (now - this.turned < 3 * MOVING_MS || !this.answered)); }
+  /** Whether what is shown is of the galaxy as its dials are now. */
+  private get answered(): boolean { const g = this.galaxy; return !!g && !this.coming && !!this.is && this.is.of === g.now && !!g.now; }
   /** Something went wrong with this galaxy: it is drawn as before look 6. */
   failed(key: string): boolean { return this.galaxy?.key === key && !!this.galaxy.error; }
 
+  /** Whether this galaxy is made and seen with all it has. */
+  has(key: string): boolean { return this.galaxy?.key === key && this.settled(performance.now()); }
+
+  /** Another galaxy takes the place of the one in hand, which is parked if there is more of it than a soft picture. The picture shown stays until the next. */
+  private turnTo(next: Galaxy6, park = true): void {
+    const was = this.galaxy; if (was === next) return;
+    this.job = null; if (this.coming !== next) this.coming?.release(); this.coming = null;
+    if (this.parked === next) this.parked = null;
+    if (was) { if (park && was.now && !was.now.faint && !was.error) { this.parked?.release(); this.parked = was; } else was.release(); }
+    this.galaxy = next;
+  }
+  /**
+   * The studio's galaxy for these dials. The soft picture in hand is finished and shown before the next is begun, or a dial
+   * dragged on would never be answered; of all the dials' places meanwhile only the last one is made.
+   */
+  private follow(key: string, plan: () => Plan6, fine: On6, now: number, held: boolean): Galaxy6 {
+    this.asked = now; if (this.dials !== key) { this.dials = key; this.turned = now; }
+    const g = this.galaxy, make = (): Galaxy6 => new Galaxy6(this.card, key, plan(), fine, this.soft, true, 'soft');
+    if (g?.key === key) { this.coming?.release(); this.coming = null; }
+    else if (this.parked?.key === key) this.turnTo(this.parked);
+    else {
+      const busy = !!g && !g.error && !g.lent && this.is?.of !== g.now && (!g.now || g.now.faint);
+      if (this.coming?.key !== key && (!busy || !this.coming)) { this.coming?.release(); this.coming = make(); }
+      if (!busy) this.turnTo(this.coming!);
+    }
+    const on = this.galaxy!, rest = now - this.turned, shown = this.is?.of === on.now && !!on.now;
+    if (on.key === key && !held) {
+      // (a dial of the middle's light: the finished galaxy is still there, and takes the new light on)
+      if (rest > DRAFT_AFTER && shown && on.now!.faint && this.parked?.becomes(on.ground)) { const p = this.parked; p.relight(key, plan()); this.turnTo(p); return p; }
+      if (rest > DRAFT_AFTER && shown) on.aim('draft');
+      if (rest > WHOLE_AFTER && shown && !on.now!.faint) { on.aim('whole'); this.parked?.release(); this.parked = null; }
+    }
+    return on;
+  }
   /**
    * The galaxy as the map shows it now, on the engine's canvas; null while there is nothing yet. `held`: another picture
-   * has the card (D909): nothing is made, the last picture stays.
+   * has the card (D909): nothing is made, the last picture stays. `studio`: the Galaxy Studio asks (D3020): a dial changed is
+   * answered by a soft picture, and the galaxy is made on as the dials rest; `again`: the canvas is wanted even if nothing on it is new.
    */
-  view(key: string, plan: () => Plan6, fine: On6, look: Look6, view: SpaceView, k: number, alpha: boolean, now: number, held = false): { canvas: OffscreenCanvas; samples: number; done: boolean; draft: boolean } | null {
+  view(key: string, plan: () => Plan6, fine: On6, look: Look6, view: SpaceView, k: number, alpha: boolean, now: number, held = false, studio = false, again = true): Seen6 | null {
     clearTimeout(this.away); this.away = setTimeout(() => { if (!this.card.gl.isContextLost()) this.rest(); }, AWAY_MS);
     let g = this.galaxy;
-    if (!g || g.key !== key) { if (held) return null; this.drop(); g = this.galaxy = new Galaxy6(this.card, key, plan(), fine, this.soft); }
+    if (studio) g = this.follow(key, plan, fine, now, held);
+    else {
+      if (!g || g.key !== key) {
+        if (held) return null;
+        // (the studio's galaxy, or the map's own after the studio, if it is still there; and the studio's stays for a while: it may be opened again)
+        const from = this.parked?.key === key ? this.parked : this.coming?.key === key ? this.coming : new Galaxy6(this.card, key, plan(), fine, this.soft);
+        this.turnTo(from, now - this.asked < AWAY_MS); g = from; if (this.is) this.dropPictures();
+      }
+      this.coming?.release(); this.coming = null; g.aim('whole');
+      if (this.parked && (g.done > 1 && !g.whole || now - this.asked > AWAY_MS)) { this.parked.release(); this.parked = null; }
+    }
     if (g.error) { if (this.is) this.dropPictures(); return null; }
     const full = eyeOf(view, k, g.plan.ly), cap = Math.min(1, Math.sqrt(MOST_PIXELS / (full.eye.width * full.eye.height))), eye = eyeAt(full.eye, cap), dials: Look6 = { ...look, background: alpha ? 0 : look.background };
     // (what its light depends on; and what the developing alone does)
-    const lit = [look.dust, look.gas, look.young, look.core, look.stars].join(','), wish: Wish6 = { key: `${eyeKey(eye)}|${lit}`, tone: [dials.exposure, dials.background, dials.glow].join(','), eye, look: { ...look, exposure: 1, background: 1, glow: 1 }, dials };
+    const lit = [look.dust, look.gas, look.young, look.core, look.stars].join(','), seen = `${eyeKey(eye)}|${lit}`, wish: Wish6 = { key: `${g.key}|${seen}`, seen, tone: [dials.exposure, dials.background, dials.glow].join(','), eye, look: { ...look, exposure: 1, background: 1, glow: 1 }, dials };
     const was = this.wish?.eye, dt = Math.max(now - this.looked, 1); this.looked = now;
     if (was) { const by = Math.hypot(...eye.forward.map((v, i) => v - was.forward[i])) * eye.focal; this.slides += (Math.min((by * 1000) / 60 / dt, 1000) - this.slides) * (1 - Math.exp(-dt / 60)); }
-    if (wish.key !== this.wish?.key) { if (now - this.changed > MOVING_MS) this.quick = fine.quick === undefined ? this.pace(eye) : QUICK[fine.quick]; this.changed = now; }
+    if (wish.seen !== this.wish?.seen) { if (now - this.changed > MOVING_MS) this.quick = fine.quick === undefined ? this.pace(eye) : QUICK[fine.quick]; this.changed = now; }
     this.wish = wish;
     try {
       if (!held) { this.work(now); if (now - this.changed >= MOVING_MS && !this.settled(performance.now())) this.host.pump(() => { if (this.wish === wish) this.work(performance.now()); }); }
-      return this.show(performance.now(), eye, full.at.map((v) => v * cap) as [number, number], Math.max(1, Math.round(full.w * cap)), Math.max(1, Math.round(full.h * cap)), alpha);
+      else if (studio && now >= this.heldNext) this.heldNext = now + this.work(now, true) / HELD_SHARE;
+      return this.show(performance.now(), eye, full.at.map((v) => v * cap) as [number, number], Math.max(1, Math.round(full.w * cap)), Math.max(1, Math.round(full.h * cap)), alpha, again);
     } catch (e) { g.error = e ?? new Error('look 6'); console.error('A galaxy of look 6 could not be drawn:', e); return null; }
     finally { this.leave(); }
   }
@@ -120,15 +180,15 @@ export class View6 {
   private settled(now: number): boolean { const g = this.galaxy, w = this.wish; return !!g && g.whole && !g.next && !!w && !this.job && this.is?.key === w.key && this.is.samples >= SAMPLES.length && this.is.far >= ALL && this.is.tone === w.tone && this.is.of === g.now && now - this.since >= this.lasts; }
 
   /** A slice of the work: the view's pictures first, the making with what time is left. */
-  private work(now: number): void {
+  private work(now: number, held = false): number {
     const g = this.galaxy, unit = this.host.unit;
-    if (!g || this.card.gl.isContextLost()) return;
+    if (!g || this.card.gl.isContextLost()) return 0;
     const has = this.host.allow(), moving = now - this.changed < MOVING_MS, ms = moving && !this.soft ? Math.min(has, MOVING_SLICE) : has;
-    if (!(ms > 0)) return;
+    if (!(ms > 0)) return 0;
     const parts: Parts6 = []; let left = ms;
     for (let n = 0; n < 6 && left > 0.1 * ms; n++) {
       if (this.job && this.job.key !== this.wish!.key && (this.job.what !== 'quick' || !this.job.begun)) this.job = null;
-      const j = (this.job ??= this.next(moving)); if (!j) break;
+      const j = (this.job ??= this.next(moving, held)); if (!j) break;
       const did = doJobs<Kind6>(j.list, j.at, left, unit); j.begun ||= did.some((p) => p.units > 1);
       for (const p of did) left -= p.est; parts.push(...did);
       if (j.list.length) break;
@@ -136,17 +196,20 @@ export class View6 {
     }
     if (g.done < 2 && (left > 0.15 * ms || !parts.length)) parts.push(...g.work(moving ? Math.min(left, MAKE_MOVING) : left, unit));
     if (parts.length) this.host.sent(parts);
+    return parts.reduce((a, p) => a + p.est, 0);
   }
   /** What the view wants next. */
-  private next(moving: boolean): Job6 | null {
+  private next(moving: boolean, held = false): Job6 | null {
     const g = this.galaxy!, w = this.wish!, is = this.is;
     if (!g.now) return null;
-    if (!is || is.key !== w.key) return this.quickJob(g.now, w);
+    if (!is || is.key !== w.key || (g.now.faint && is.of !== g.now)) return this.quickJob(g.now, w);
+    if (held) return is.tone !== w.tone ? this.toneJob(is, w) : null;
     if (!moving && g.next) { g.finish(); return this.restJob(g.now, w, FINISH_MS); }
     if (is.tone !== w.tone) return this.toneJob(is, w);
     if (moving) return null;
     // (without a graphics card the picture at rest takes its time: the far sky is there again before it)
     if (!is.samples && is.sky < 0.7 && this.soft) return this.quickJob(g.now, w, 1);
+    if (g.now.faint) return is.eye.width < w.eye.width ? this.quickJob(g.now, w, 1, SOFTLY) : null;
     const r = g.now, side = showsLifted(w.eye);
     if (side && !r.h.lifted) { const l = r.lift(); return this.jobOf('lift', w, l.list, l.at); }
     if (!side && r.h.lifted && Math.abs(w.eye.forward[2]) > 0.6) r.settle();
@@ -180,8 +243,9 @@ export class View6 {
   private put(next: Shown6, ms: number): void {
     const now = performance.now(), fading = !!this.was && now - this.since < this.lasts;
     if (!this.is) { this.is = next; this.since = now; this.lasts = 0; return; }
-    // (a moving view's pictures come one after the other: the one at rest goes on passing into them)
-    if (!next.samples && (!this.is.samples || !ms)) { this.letGo(this.is); this.is = next; if (!fading) { this.lasts = 0; this.letWas(); } return; }
+    // (a moving view's pictures come one after the other: the one at rest goes on passing into them; those of a dial's places pass into each other)
+    if (next.of !== this.is.of) ms ||= now - this.since < 3 * PASS_MS ? now - this.since : PASS_MS;
+    if (!next.samples && (!this.is.samples || !ms) && next.of === this.is.of) { this.letGo(this.is); this.is = next; if (!fading) { this.lasts = 0; this.letWas(); } return; }
     this.letWas(); this.was = this.is; this.is = next; this.since = now; this.lasts = ms;
   }
   /** A picture done with: kept for the next one to be laid in, if none is. */
@@ -200,15 +264,15 @@ export class View6 {
     return { old: Math.min(d.old, FROM_AFAR, -3.75 + 0.7 * z), aged: Math.min(d.aged, FROM_AFAR, -3.75 + 0.7 * z), young: Math.min(d.young, -4 + 1.5 * z), strays: d.strays };
   }
   /** A moving view's picture: fewer rays through coarser gas, the brightest stars, everything else in the haze. */
-  private quickJob(r: Ready6, w: Wish6, full?: number): Job6 {
-    const card = this.card, q = this.quick, sky = full ?? 1 / (1 + this.slides / BLURS), lifted = showsLifted(w.eye) && !!r.h.lifted, veil = lifted ? 'moving' : null, e = eyeAt(w.eye, q.scale), f = this.frame(e.width, e.height), few = f.few(q.by), small: Eye6 = { ...e, width: few.light.w, height: few.light.h, focal: e.focal / q.by }, d = this.fewDeep(r, w.eye), h = r.heldFor(w.eye, q.by * perPixel(e));
-    const deep = [d.old, d.aged, d.young].join(','), counts: PhotoJob[] = [], set = r.moving;
-    if (set.deep !== deep || !set.at || !shownIn(e, set.at)) { const wide: Eye6 = { ...e, width: ROOM * e.width, height: ROOM * e.height }; counts.push(once(() => { set.deep = ''; }), ...set.stars.count(r.h, wide, d), once(() => { set.at = wide; set.deep = deep; })); }
+  private quickJob(r: Ready6, w: Wish6, full?: number, q = this.quick): Job6 {
+    const card = this.card, sky = full ?? 1 / (1 + this.slides / BLURS), lifted = showsLifted(w.eye) && !!r.h.lifted, veil = lifted ? 'moving' : null, e = eyeAt(w.eye, q.scale), f = this.frame(e.width, e.height), few = f.few(q.by), small: Eye6 = { ...e, width: few.light.w, height: few.light.h, focal: e.focal / q.by }, d = this.fewDeep(r, w.eye), h = r.heldFor(w.eye, q.by * perPixel(e));
+    const deep = [d.old, d.aged, d.young].join(','), counts: PhotoJob[] = r.metering(w.eye), set = r.moving;
+    if (!r.faint && (set.deep !== deep || !set.at || !shownIn(e, set.at))) { const wide: Eye6 = { ...e, width: ROOM * e.width, height: ROOM * e.height }; counts.push(once(() => { set.deep = ''; }), ...set.stars.count(r.h, wide, d), once(() => { set.at = wide; set.deep = deep; })); }
     const grown = (from: Pic, into: Pic): PhotoJob => card.pass<PhotoKind>('tone', into, WHOLE_VS, GROWN_FS, () => ({ u_from: from, u_size: [f.w, f.h], u_by: q.by }), 1.5);
     return this.jobOf('quick', w, [
-      ...counts, once(() => { f.holds = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, w.look.stars), few, { lifted: veil }), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), emptyJob(card, f.heaven),
-      ...set.stars.draw(h, e, w.look, d, f.points, { lifted: veil }), r.sky.draw(e, f.through, sky, f.heaven, q.scale), once(() => { f.holds = w.key; }),
-      ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 }, this.is?.samples || full ? FADE_MS : 0)),
+      ...counts, once(() => { f.holds = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, r.faint ? 0 : w.look.stars), few, { lifted: veil }), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), emptyJob(card, f.heaven),
+      ...(r.faint ? [] : set.stars.draw(h, e, w.look, d, f.points, { lifted: veil })), r.sky.draw(e, f.through, sky, f.heaven, q.scale), once(() => { f.holds = w.key; }),
+      ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, at: ++this.count, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 }, this.is?.samples || full ? FADE_MS : 0)),
     ]);
   }
   /** A view at rest: every pixel its ray (or `all` of them), every star. */
@@ -216,19 +280,19 @@ export class View6 {
     const e = w.eye, f = this.frame(e.width, e.height), far = r.far(e), h = r.heldFor(e, perPixel(e), r.h), lifted = showsLifted(e) && !!h.lifted;
     return this.jobOf('rest', w, [
       once(() => { f.holds = ''; }), ...r.light(f, h, e, w.look, { lifted, to: all ? SAMPLES.length : 1 }), once(() => { f.holds = w.key; }),
-      ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: all ? SAMPLES.length : 1, of: r, tone: w.tone, sky: 1, lifted, far }, fade)),
+      ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, at: ++this.count, key: w.key, eye: e, samples: all ? SAMPLES.length : 1, of: r, tone: w.tone, sky: 1, lifted, far }, fade)),
     ]);
   }
   /** The view at rest once more: more rays round each pixel's middle, for smooth edges. */
   private finerJob(r: Ready6, w: Wish6): Job6 {
     const e = w.eye, f = this.frame(e.width, e.height), h = r.heldFor(e, perPixel(e), r.h), lifted = showsLifted(e) && !!h.lifted, far = this.is!.far;
     if (f.holds !== w.key) return this.restJob(r, w, FADE_MS);
-    return this.jobOf('finer', w, [...r.light(f, h, e, w.look, { lifted, from: 1, to: SAMPLES.length }), ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: SAMPLES.length, of: r, tone: w.tone, sky: 1, lifted, far }, FADE_MS))]);
+    return this.jobOf('finer', w, [...r.light(f, h, e, w.look, { lifted, from: 1, to: SAMPLES.length }), ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, at: ++this.count, key: w.key, eye: e, samples: SAMPLES.length, of: r, tone: w.tone, sky: 1, lifted, far }, FADE_MS))]);
   }
   /** Another brightness, glow or sky: the light in hand developed anew. */
   private toneJob(is: Shown6, w: Wish6): Job6 {
     const f = this.frames.find((x) => x.holds === w.key && x.w === is.eye.width && x.h === is.eye.height);
-    return f ? this.jobOf('tone', w, this.developed(f, is.of, is.eye, w.dials, (pic) => { this.letWas(); this.lasts = 0; this.letGo(this.is!); this.is = { ...is, pic, tone: w.tone }; })) : this.quickJob(this.galaxy!.now!, w);
+    return f ? this.jobOf('tone', w, this.developed(f, is.of, is.eye, w.dials, (pic) => { this.letWas(); this.lasts = 0; this.letGo(this.is!); this.is = { ...is, pic, at: ++this.count, tone: w.tone }; })) : this.quickJob(this.galaxy!.now!, w);
   }
   private jobOf(what: Job6['what'], w: Wish6, list: Jobs6, at = { n: 0 }): Job6 { return { what, key: w.key, tone: w.tone, list: begun(list), at, begun: false }; }
 
@@ -236,18 +300,20 @@ export class View6 {
   private none: WebGLVertexArrayObject | null = null;
   private get empty(): WebGLVertexArrayObject { return (this.none ??= this.card.gl.createVertexArray()!); }
   /** Lays the pictures in hand on the canvas as the view of now has them. */
-  private show(now: number, e: Eye6, at: readonly [number, number], w: number, h: number, alpha: boolean): { canvas: OffscreenCanvas; samples: number; done: boolean; draft: boolean } | null {
+  private show(now: number, e: Eye6, at: readonly [number, number], w: number, h: number, alpha: boolean, again: boolean): Seen6 | null {
     const is = this.is, c = this.canvas, card = this.card, gl = card.gl;
     if (!is) return null;
     const t = this.was ? Math.min((now - this.since) / this.lasts, 1) : 1; if (t >= 1) { this.letWas(); this.lasts = 0; }
+    // (`draft`: what is shown is not yet the galaxy with all its detail)
+    const g = this.galaxy!, seen = { canvas: c, samples: is.key === this.wish!.key ? is.samples : 0, done: now - this.changed >= MOVING_MS && this.settled(now), draft: !g.whole || !!g.next || is.of !== g.now };
+    const laid = [is.at, is.tone, this.was ? t : 1, this.wish!.key, alpha, w, h].join('|'); if (laid === this.laid && !again) return { ...seen, fresh: false }; this.laid = laid;
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const whole = (p: Shown6): number[] => (p.key === this.wish!.key ? null : follows(e, p.eye)) ?? [1 / e.width, 0, 0, 0, 1 / e.height, 0, 0, 0, 1], was = this.was ?? is, s = t * t * (3 - 2 * t);
     const p = card.program(WHOLE_VS, SHOW_FS);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.colorMask(true, true, true, true);
     card.use(p, { u_was: was.pic, u_is: is.pic, u_wasAt: whole(was), u_isAt: whole(is), u_mix: this.was ? s : 1, u_clear: alpha, u_dark: skyShown(is.of.h.facts.print), u_at: at });
     gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    // (`draft`: what is shown is not yet the galaxy with all its detail)
-    const g = this.galaxy!; return { canvas: c, samples: is.key === this.wish!.key ? is.samples : 0, done: now - this.changed >= MOVING_MS && this.settled(now), draft: !g.whole || !!g.next || is.of !== g.now };
+    return { ...seen, fresh: true };
   }
   /** Leaves the card as the engine's other work expects it. */
   private leave(): void {
@@ -256,16 +322,16 @@ export class View6 {
   }
 
   /** Lets go of the galaxy and its last pictures. */
-  private drop(): void { this.dropPictures(); this.galaxy?.free(); this.galaxy = null; }
+  private drop(): void { this.dropPictures(); for (const g of [this.galaxy, this.coming, this.parked]) g?.release(); this.galaxy = this.coming = this.parked = null; this.dials = this.laid = ''; }
   private dropPictures(): void { this.job = null; this.card.free(this.is?.pic, this.was?.pic, this.spare); this.is = this.was = this.spare = null; this.lasts = 0; for (const f of this.frames) f.holds = ''; }
   /** Lets go of all but the made galaxy and the picture shown: the studio, or a final picture, wants the card, or the map is no longer looked at. */
   rest(): void {
     if (!this.frames.length && !this.galaxy?.busy) return;
     this.job = null; this.letWas(); this.lasts = 0; this.card.free(this.spare); this.spare = null; for (const f of this.frames.splice(0)) f.free();
-    this.galaxy?.rest(); this.leave();
+    this.galaxy?.rest(); this.parked?.rest(); this.leave();
   }
   /** Lets go of all it holds on the card (another look's galaxy is drawn now). */
-  clear(): void { clearTimeout(this.away); if (!this.galaxy && !this.frames.length) return; this.drop(); for (const f of this.frames.splice(0)) f.free(); }
+  clear(): void { clearTimeout(this.away); if (!this.galaxy && !this.parked && !this.frames.length) return; this.drop(); for (const f of this.frames.splice(0)) f.free(); }
 }
 /** The dark sky as the developing shows it (of 1). */
 export const skyShown = (print: Print6): number[] => { const c = curveOf(print), m = print.skyColour.reduce((a, v) => a + v, 0) / 3; return print.skyColour.map((v) => Math.asinh((v * c.dark) / m / c.knee) / c.stretch); };

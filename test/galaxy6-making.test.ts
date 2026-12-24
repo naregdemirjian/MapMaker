@@ -12,12 +12,13 @@ import { clusterLight, faintestYoung } from '../src/space/galaxy6-light.ts';
 import { pn } from '../src/space/galaxy6-lots.ts';
 import { cloudWidths } from '../src/space/galaxy6-make.ts';
 import { dials6, milkyWayPlan, studioPlan } from '../src/space/galaxy6-plan.ts';
-import { EXT, type Make6 } from '../src/space/galaxy6-settings.ts';
+import { EXT, type Make6, settings6 } from '../src/space/galaxy6-settings.ts';
 
 const start = (name: string): GalaxyDesign => { const s = startById(name)!, v = s.values; return applyStart(newDesign({ radiusLy: v.size!, bar: !!v.bar, arms: v.arms!, pitch: 14, seed: v.seed!, systems: 0 } as Parameters<typeof newDesign>[0], 1), s); };
 const near = (a: number, b: number, off: number, what: string): void => assert.ok(Math.abs(a - b) <= off * Math.max(Math.abs(b), 1e-9), `${what}: ${a} against ${b}`);
 
 test('the numbers of the five galaxies of the study are those of its kit', () => {
+  // (the laws of the kinds alone: a studio galaxy's own shape is laid over them, D3020, galaxy6-dials.test.ts)
   // (docs/research/galaxy-look/kit5/kinds8.py, as its accepted pictures were made; but the richest group of clusters forty times as rich, D3013; the births left to chance more unequally, more gas lifted, and the lens-shaped one's ring torn into arcs, D3018)
   const of = (s: Make6): number[] => [s.unit, s.births.clusters, s.births.uneven, s.births.most, s.births.from, s.gas.atSun, s.gas.swirl, s.gas.floor, s.arms.bits, s.arms.spurs, s.dust.kappa, s.glow.reach, s.glow.ref, s.glow.gain, s.flow.strain, s.light.mid, s.light.ballN, s.light.bulge * 0.12, s.sheet.warm, s.sheet.tall, s.lifted.share];
   const kit: Record<string, number[]> = {
@@ -27,7 +28,7 @@ test('the numbers of the five galaxies of the study are those of its kit', () =>
     lens: [0.5, 18983, 2, 558.9, 2, 0.25, 4, 0.12, 0, 0, 0.15, 0.012, 49.547, 0.14864, 2.5, 0.17401, 3.5, 0.38902, 0.03, 2.6, 0.13],
     ragged: [0.16667, 97552, 2.1, 1267, -4, 10.542, 0, 0.75, 44, 0, 0.051192, 0.036, 9.4761, 0.028428, 0.3, 1.6, 1, 0.018154, 0.081, 2.6, 0.9],
   };
-  for (const [name, k] of Object.entries(kit)) of(name === 'milky-way' ? milkyWayPlan().s : studioPlan(start(name)).s).forEach((v, i) => near(v, k[i], 0.004, `${name}, number ${i}`));
+  for (const [name, k] of Object.entries(kit)) of(name === 'milky-way' ? milkyWayPlan().s : settings6({ ...dials6(start(name)), shape: undefined })).forEach((v, i) => near(v, k[i], 0.004, `${name}, number ${i}`));
 });
 
 test('the star birth dial counts against what the kind works out', () => {

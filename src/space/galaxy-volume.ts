@@ -31,7 +31,7 @@ import { View6 } from './galaxy6-view.ts';
 import { Costs6 } from './galaxy6-view-costs.ts';
 import { eyeOfShot } from './galaxy6-view-eye.ts';
 import { Small6 } from './galaxy6-small.ts';
-import { draws6, look6, plan6Key, plan6Of, small6 } from './galaxy6-view-on.ts';
+import { draws6, finesOf, look6, plan6Key, plan6Of, small6 } from './galaxy6-view-on.ts';
 
 /** How finely a galaxy is prepared: while working, or for a render. */
 export type GalaxyDetail = 'work' | 'render';
@@ -2074,7 +2074,7 @@ export class GalaxyVolume {
     // (of a galaxy the map does not show only the finished one is made)
     // (the map's view may have begun a picture while this one waited: what that draws into is let go of when this one ends)
     this.six?.rest();
-    const six = this.view6Of(), key = plan6Key(g), plan = plan6Of(g), { whole } = look6()!, lent = six.lend(key, () => new Galaxy6(six.card, key, plan, look6()!, this.soft));
+    const six = this.view6Of(), key = plan6Key(g), plan = plan6Of(g), { whole } = look6()!, lent = six.lend(key, () => new Galaxy6(six.card, key, plan, finesOf(g), this.soft));
     const f = new Final6(six.card, { allow: () => this.allow('final'), sent: this.sent6, unit: this.unit6, turn, check, ready }, lent ?? new Galaxy6(six.card, key, plan, { draft: whole, whole }, this.soft), !lent, look, ask);
     this.finals.add(f);
     try { return await f.begin(eyeOfShot(shot, plan.ly), this.about6(about, plan.ly)); } catch (e) { this.finalEnd(f); throw e; }
@@ -2104,19 +2104,22 @@ export class GalaxyVolume {
       return c;
     } catch (e) { if (this.ok) console.warn('A small picture of a galaxy could not be made:', e); return null; }
   }
+  /** (D3020) Whether the map's view has all of this galaxy of look 6 (or cannot make it): what else is made of it no longer keeps it waiting. */
+  finished6(g: GalaxySettings): boolean { const key = plan6Key(g); return !this.ok || !!this.six?.failed(key) || !!this.six?.has(key); }
   /** (D3014) A galaxy's face from above, as `face` gives it at once: that of a galaxy of look 6 is made first. */
   async faceSoon(g: GalaxySettings, look: GalaxyAppearance, size = FACE_SIZE): Promise<{ canvas: OffscreenCanvas; extent: number } | null> {
     if (!this.ok || !draws6(g)) return this.face(g, look, size);
     const extent = pictureExtent(drawnModel(g)), canvas = await this.small6(g, { ...look, background: 0 }, faceShot(size, extent), { over: true }); return canvas && { canvas, extent };
   }
   /** (D3011) The working view of a galaxy of look 6: the card holds one galaxy's at a time, so today's looks' are let go of; while a final picture is made it shows its latest (D909). */
+  /** (What today's looks hold on the card.) */
+  private before6(): void {
+    const wk = this.work;
+    if (this.prepared || wk.accs.length) { this.freePrepared(this.prepared); this.prepared = null; this.freeCloses(); for (const a of wk.accs.splice(0)) this.freeAccumulator(a); this.freeSmall(wk.small); wk.small = null; wk.key = ''; }
+  }
   private view6(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, now: number): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held?: boolean; draft?: boolean } | null {
-    const held = this.finals.size > 0, wk = this.work;
-    if (!held) {
-      this.frame(now);
-      if (this.prepared || wk.accs.length) { this.freePrepared(this.prepared); this.prepared = null; this.freeCloses(); for (const a of wk.accs.splice(0)) this.freeAccumulator(a); this.freeSmall(wk.small); wk.small = null; wk.key = ''; }
-    }
-    const r = this.view6Of().view(plan6Key(g), () => plan6Of(g), look6()!, look, view, k, alpha, now, held);
+    const held = this.finals.size > 0; if (!held) { this.frame(now); this.before6(); }
+    const r = this.view6Of().view(plan6Key(g), () => plan6Of(g), finesOf(g), look, view, k, alpha, now, held);
     this.later = this.six!.later;
     // (finished, it counts as many samples as a finished picture of today's looks: the tests wait for those)
     return r && { ...r, samples: r.done ? DETAIL.work.samples : r.samples, close: 0, ...(held ? { held } : {}) };
@@ -2228,6 +2231,12 @@ export class GalaxyVolume {
    */
   design(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, now = performance.now(), o: { draft?: 'quick' | 'low'; again?: boolean } = {}): DesignFrame | null {
     if (!this.ok) return null;
+    if (draws6(g) && !this.six?.failed(plan6Key(g))) {
+      // (D3020) look 6: a soft picture of the very galaxy that is made as the dials rest
+      const held = this.finals.size > 0; if (!held) { this.frame(now); this.before6(); }
+      const r = this.view6Of().view(plan6Key(g), () => plan6Of(g), finesOf(g), look, view, k, false, now, held, true, !!o.again);
+      return r && { canvas: r.canvas, samples: r.done ? DETAIL.work.samples : r.samples, done: r.done, draft: 'quick', shown: r.samples ? 1 : 0, full: !r.draft, fresh: r.fresh, ...(held ? { held } : {}) };
+    }
     this.six?.rest();
     this.frame(now);
     this.heldDrawn = '';

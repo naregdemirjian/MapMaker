@@ -21,6 +21,8 @@ export const DEVELOP = {
   from: 1.5, soft: 0.35, wide: 61, edge: 0.25, top: 0.8, burnt: 0.01, least: 0.15,
   /** How fast broad light brighter still may rise (the middle of a galaxy is up to a hundred times as bright as its arms): so that it keeps its shape up to the small cluster in its very middle. */
   last: 0.18,
+  /** A small cloud of stars brighter than the top is held back by its own mean light some pixels wide (as a photograph is worked over, D3020): so much of what is over it is left, so softly; the stars in it stand out of it. */
+  knots: 0.3, knotSoft: 0.25,
   /** The lens's glow: how much of the light goes 3 pixels wide and 14 pixels wide. */
   glow: [0.07, 0.03] as const, noise: 0.006,
   /** How wide the colour is softened (pixels). (1: the grain of colour in the study's pictures as they were judged, as JPEGs; 2 washed out the small pink clouds.) */
@@ -38,20 +40,24 @@ export function curveOf({ grey, contrast, sky }: Pick<Print6, 'grey' | 'contrast
   return { knee: 1 / u, stretch, dark: Math.sinh(sky * stretch) / u };
 }
 
+/** How much a burst in the middle counts at the most for the camera's setting, against all the rest. */
+const BURST = 0.3;
 /**
  * The arms' own broad light, by which the camera sets itself: the mean of the light's logarithm where the young stars'
  * light is (a galaxy with hardly any: where its light is, no part above the level half its light lies above). `blocks`:
- * the means of 16 by 16 pixels, four numbers each: the light's three colours and the young stars' light.
+ * the means of 16 by 16 pixels, four numbers each: the light's three colours and the young stars' light. `burst`: which
+ * of them show a burst of stars in the middle, by which no camera is set (D3020): they count for less than the disc does.
  */
-export function armsLight(blocks: Float32Array): number {
+export function armsLight(blocks: Float32Array, burst?: (k: number) => boolean): number {
   const n = blocks.length >> 2, I = new Float64Array(n);
   let all = 0;
   for (let k = 0; k < n; k++) { I[k] = Math.max((blocks[4 * k] + blocks[4 * k + 1] + blocks[4 * k + 2]) / 3, 0) + 1e-6; all += I[k]; }
   const s = Float64Array.from(I).sort();
   let half = s[n - 1], sum = 0;
   for (let k = n - 1; k >= 0; k--) { sum += s[k]; if (sum >= 0.5 * all) { half = s[k]; break; } }
-  let a = 0, b = 0;
-  for (let k = 0; k < n; k++) { const y = Math.max(blocks[4 * k + 3], 0) + (0.05 * I[k]) / (1 + I[k] / half); a += y * Math.log(I[k]); b += y; }
+  let a = 0, b = 0, inA = 0, inB = 0;
+  for (let k = 0; k < n; k++) { const y = Math.max(blocks[4 * k + 3], 0) + (0.05 * I[k]) / (1 + I[k] / half); if (burst?.(k)) { inA += y * Math.log(I[k]); inB += y; } else { a += y * Math.log(I[k]); b += y; } }
+  if (inB > 0) { const f = Math.min((BURST * b) / inB, 1); a += f * inA; b += f * inB; }
   return Math.exp(a / b);
 }
 
@@ -83,9 +89,9 @@ const OUT = 'out vec4 o;\n';
 /** The means of 16 by 16 pixels of the light (without the sky), and of the young stars' share of it. */
 const BLOCKS_FS = `${PHOTO_HEAD}uniform sampler2D u_smooth, u_points; ${OUT}
 void main() { vec2 s = 1.0 / vec2(textureSize(u_smooth, 0)), c = 16.0 * floor(gl_FragCoord.xy); o = vec4(0.0); for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) { vec2 p = (c + 2.0 * vec2(i, j) + 1.0) * s; o += textureLod(u_smooth, p, 0.0) + textureLod(u_points, p, 0.0); } o /= 64.0; }`;
-/** All the light at half the size. */
+/** All the light at half the size; the young stars' part of it. */
 const HALF_FS = `${PHOTO_HEAD}uniform sampler2D u_smooth, u_points, u_sky; uniform float u_back; ${OUT}
-void main() { vec2 p = 2.0 * gl_FragCoord.xy / vec2(textureSize(u_smooth, 0)); o = vec4(max(textureLod(u_smooth, p, 0.0).rgb + textureLod(u_points, p, 0.0).rgb, 0.0) + u_back * textureLod(u_sky, p, 0.0).rgb, 1.0); }`;
+void main() { vec2 p = 2.0 * gl_FragCoord.xy / vec2(textureSize(u_smooth, 0)); vec4 a = textureLod(u_smooth, p, 0.0) + textureLod(u_points, p, 0.0); o = max(a, 0.0) + vec4(u_back * textureLod(u_sky, p, 0.0).rgb, 0.0); }`;
 /** A picture at a quarter of its size. */
 const QUARTER_FS = `${PHOTO_HEAD}uniform sampler2D u_from; ${OUT}
 void main() { vec2 s = 1.0 / vec2(textureSize(u_from, 0)), c = 4.0 * floor(gl_FragCoord.xy); o = 0.25 * (textureLod(u_from, (c + 1.0) * s, 0.0) + textureLod(u_from, (c + vec2(3.0, 1.0)) * s, 0.0) + textureLod(u_from, (c + vec2(1.0, 3.0)) * s, 0.0) + textureLod(u_from, (c + 3.0) * s, 0.0)); }`;
@@ -107,13 +113,17 @@ void main() {
 }`;
 /** The picture. */
 const TONE_FS = `${PHOTO_HEAD}${CHANCE}${LIGHT}${SOFTLY}
-uniform sampler2D u_held; uniform float u_share, u_from, u_high, u_last, u_softly, u_knee, u_stretch, u_noise; uniform vec2 u_part; uniform vec3 u_to; uniform uint u_lot; ${OUT}
+uniform sampler2D u_held; uniform float u_knot, u_knots, u_knotSoft, u_share, u_from, u_high, u_last, u_softly, u_knee, u_stretch, u_noise; uniform vec2 u_part; uniform vec3 u_to; uniform uint u_lot; ${OUT}
 void main() {
   // (u_part: the corner of this part in the whole picture; u_to: from here to the picture the wide things were worked out in)
   ivec2 c = ivec2(gl_FragCoord.xy); vec2 p = gl_FragCoord.xy * u_to.x + u_to.yz; vec3 x = light(c, lens(p)); vec2 h = textureLod(u_held, p / (4.0 * vec2(textureSize(u_held, 0))), 0.0).xy;
   // (no pixel is held back for more light than twice its own: one that only lies beside a star stood out black)
   float broad = min(h.x * softly(0.5 * p) + h.y, log(dot(x, vec3(1.0 / 3.0)) + 1e-9) + 0.7);
-  x *= exp(-u_softly * ((1.0 - u_share) * log(1.0 + exp((broad - u_from) / u_softly)) + max(u_share - u_last, 0.0) * log(1.0 + exp((broad - u_high) / u_softly))));
+  float held = u_softly * ((1.0 - u_share) * log(1.0 + exp((broad - u_from) / u_softly)) + max(u_share - u_last, 0.0) * log(1.0 + exp((broad - u_high) / u_softly)));
+  // (clouds of the young alone: neither the galaxy's middle nor a star before it)
+  vec4 about = textureLod(u_near, p / (2.0 * vec2(textureSize(u_near, 0))), 0.0); float young = smoothstep(0.25, 0.65, 3.0 * about.a / max(dot(about.rgb, vec3(1.0)), 1e-12));
+  float knot = min(log(dot(about.rgb * u_gain + u_dark, vec3(1.0 / 3.0)) + 1e-9), log(dot(x, vec3(1.0 / 3.0)) + 1e-9) + 0.5) - held;
+  x *= exp(-held - (1.0 - u_knots) * young * u_knotSoft * log(1.0 + exp((knot - u_knot) / u_knotSoft)));
   vec3 y = asinh(x / u_knee) / u_stretch; y = mix(y, 0.8 + 0.2 * tanh((y - 0.8) / 0.2), vec3(greaterThan(y, vec3(0.8))));
   c += ivec2(u_part); uint s = hsh(c.x, c.y, 5, u_lot); vec3 n = vec3(round_(s), round_(s), round_(s)); o = vec4(clamp(y + u_noise * (n * sqrt(0.6 + y) + 0.5 * round_(s)), 0.0, 1.0), 1.0);
 }`;
@@ -146,7 +156,7 @@ export interface Finish6 { colour?: number; grain?: number; part?: readonly [num
 function finishJobs(card: Card6, x: Exposed6, wide: () => Wide6, into: { picture: Pic; plain: Pic; colour: Pic }, look: Look6, of: Printed6, o: Finish6): PhotoJob[] {
   const D = DEVELOP, film = curveOf(of.print), soft = o.colour ?? D.colour, pass = (to: Pic, fs: string, values: () => Values, weight: number): PhotoJob => card.pass('tone', to, WHOLE_VS, fs, values, weight);
   return [
-    pass(soft >= 1 ? into.plain : into.picture, TONE_FS, () => { const w = wide(); return { ...lightValues(x, w, look, of), u_logs: w.logs, u_held: w.held, u_share: w.share, u_from: Math.log(D.from), u_high: highest(w.share, film), u_last: D.last, u_softly: D.soft, u_knee: film.knee, u_stretch: film.stretch, u_noise: D.noise * (o.grain ?? 1), u_part: o.part ?? [0, 0], u_to: o.to ?? [1, 0, 0], u_lot: 1000 * of.lot + 820 }; }, 14),
+    pass(soft >= 1 ? into.plain : into.picture, TONE_FS, () => { const w = wide(); return { ...lightValues(x, w, look, of), u_logs: w.logs, u_held: w.held, u_share: w.share, u_from: Math.log(D.from), u_high: highest(w.share, film), u_last: D.last, u_knot: Math.log(film.knee * Math.sinh(D.top * film.stretch)), u_knots: D.knots, u_knotSoft: D.knotSoft, u_softly: D.soft, u_knee: film.knee, u_stretch: film.stretch, u_noise: D.noise * (o.grain ?? 1), u_part: o.part ?? [0, 0], u_to: o.to ?? [1, 0, 0], u_lot: 1000 * of.lot + 820 }; }, 14),
     ...(soft >= 1 ? [pass(into.colour, COLOUR_FS, () => ({ u_from: into.plain }), 2), pass(into.picture, SOFTENED_FS, () => ({ u_from: into.plain, u_colour: into.colour, u_wide: Math.sqrt(Math.max((soft * soft - 0.25) / 4 - 1 / 6, 0)), u_vivid: of.print.vivid, u_own: D.own }), 4)] : []),
   ];
 }
