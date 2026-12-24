@@ -36,6 +36,17 @@ export function ownClouds(): boolean {
   return v === '1' ? true : v === '0' ? false : OWN_CLOUDS_DEFAULT;
 }
 
+/**
+ * (D1081) Clouds with height close in: not yet (the look is being built; `localStorage['mapmaker.globe.cloudHeight']
+ * = '1'` switches it on for the kit, '0' off).
+ */
+export const CLOUD_HEIGHT_DEFAULT = false;
+export function cloudHeight(): boolean {
+  let v: string | null = null;
+  try { v = globalThis.localStorage?.getItem('mapmaker.globe.cloudHeight') ?? null; } catch { /* (no store: as built) */ }
+  return v === '1' ? true : v === '0' ? false : CLOUD_HEIGHT_DEFAULT;
+}
+
 /** (For the kit, whose test browser draws slowly: a cloud picture this wide, `localStorage['mapmaker.globe.cloudWidth']`; else as the card can.) */
 export function cloudWidthAsked(): number | null {
   let v: string | null = null;

@@ -24,12 +24,13 @@ try {
   await page.getByTestId('view-button').click(); await wait(page, 300); await page.getByTestId('view-globe').click(); await ready();
   await page.getByTestId('globe-look-quick').selectOption('photo'); await ready();
   if (SPEC) {
-    const told = await page.evaluate(({ spec, width }) => {
+    const told = await page.evaluate(({ spec, width, deep }) => {
       const f = (a) => Float32Array.from(a);
       if (width) window.__globe.cloudsWidth = width;
+      if (deep) window.__globe.cloudsDeep = deep === '1';
       window.__globe.trialWeather({ ...spec, temp: spec.temp.map(f), rain: spec.rain.map(f), sea: f(spec.sea), heightKm: f(spec.heightKm), currents: f(spec.currents) });
       return window.__globe.cloudsShown();
-    }, { spec: JSON.parse(readFileSync(SPEC, 'utf8')), width: Number(process.env.CLOUD_WIDTH) || 0 });
+    }, { spec: JSON.parse(readFileSync(SPEC, 'utf8')), width: Number(process.env.CLOUD_WIDTH) || 0, deep: process.env.CLOUD_HEIGHT ?? '' });
     log('the made-up weather told:', told);
   }
   for (const s of JSON.parse(readFileSync(SHOTS, 'utf8'))) {

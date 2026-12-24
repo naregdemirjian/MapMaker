@@ -154,10 +154,12 @@ test("a planet's bare dry ground read from its picture: land neither green nor w
 test("(D1071, D1072) the day's edge in the scene's program: a cloud lit where its top stands and by the side it shows the eye, only where the star stands low; the sky's light left in the Moon's shadow", async () => {
   const { compositeShader, airShader } = await import('../src/globe3d/shaders.ts');
   const src = compositeShader('earth'), invented = compositeShader('invented');
-  assert.match(invented, /float edge = 1\.0 - smoothstep\(0\.08, 0\.25, mu\);/);
+  // (D1081: the rule stands in for height from afar alone; a cloud with true height, close in, is lit at its own top: `high` 1.)
+  assert.match(invented, /float edge = \(1\.0 - smoothstep\(0\.08, 0\.25, mu\)\) \* \(1\.0 - high\);/);
+  assert.match(invented, /shadeCloud\(xt, rd, l, low\.z, tilt, 1\.0, lit\)/); assert.match(invented, /shadeCloud\(xc, rd, l, c, tilt, 0\.0, 1\.0\)/);
   assert.match(airShader('earth'), /\(sR \+ sM\) \* ms \* eclipseSky\(ecl\)/);
   // (By day nothing of a cloud's light changes: the edge's weight is 0 from a star 14.5 degrees up, and every new term is times it.)
-  assert.match(src, /float edge = 1\.0 - smoothstep\(0\.08, 0\.25, mu\);/);
+  assert.match(src, /float edge = \(1\.0 - smoothstep\(0\.08, 0\.25, mu\)\) \* \(1\.0 - high\);/);
   assert.match(src, /float rt = r \+ edge \* u_cloudH \* \(1\.4 \* c - 0\.6\);/);
   assert.match(src, /tilt \+= edge \* \(/);
   const edge = (mu: number) => { const t = Math.min(1, Math.max(0, (mu - 0.08) / 0.17)); return 1 - t * t * (3 - 2 * t); };
