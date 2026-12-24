@@ -144,6 +144,10 @@ export function SpacePanel() {
             {g.group === 'Dust' && (
               <div className="buttons">
                 <button onClick={() => { endTry(); s.execute((w) => cmd.setLook(w, s.spaceId, { level: 'map' }, { 'dust.seed': nextArrangement(get('dust.seed')) }, 'Arrange the dust otherwise')); }} title="The same dust, as much and as large, lying elsewhere. Undo brings the last arrangement back" data-testid="space-arrange">Another arrangement</button>
+                {/* (D6020) One click to a sky with only the clouds drawn by hand, and one back. */}
+                {Number(get('dust.amount')) > 0
+                  ? <button onClick={() => { endTry(); s.execute((w) => cmd.setLook(w, s.spaceId, { level: 'map' }, { 'dust.amount': 0 }, 'Leave only the clouds drawn by hand')); }} title="Takes the look’s own dust away. The far sky and the stars stay, and only the clouds you drew yourself are left: dust clouds, nebulae and rifts (the Region tool, E). Undo brings the dust back" data-testid="space-own-clouds">Only my own clouds</button>
+                  : <button onClick={() => { endTry(); s.execute((w) => cmd.setLook(w, s.spaceId, { level: 'map' }, { 'dust.amount': Number(theme.values['dust.amount']) > 0 ? Number(theme.values['dust.amount']) : 1.2 }, 'Bring the look’s own dust back')); }} title="The look’s own dust lies over the map again, with the clouds you drew" data-testid="space-own-clouds">The look’s dust too</button>}
               </div>
             )}
           </div>
@@ -152,7 +156,7 @@ export function SpacePanel() {
       <div className="look-group" data-testid="space-pages">
         <h4>Every setting</h4>
         <p className="muted small">{PAGES.map(([id, name], i) => <span key={id}>{i > 0 && ' · '}<button className="link" onClick={() => s.set({ styleCat: id, selection: null, styleMore: true })} data-testid={`space-page-${id}`}>{name}</button></span>)}</p>
-        <p className="muted small">A nebula or a rift is set by itself by clicking it on the map; a star likewise.</p>
+        <p className="muted small">A dust cloud, a nebula or a rift is set by itself by clicking it on the map; a star likewise.</p>
       </div>
     </div>
   );

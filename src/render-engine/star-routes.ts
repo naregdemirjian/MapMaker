@@ -19,6 +19,7 @@ import { rgba, rgbOf, mix, luminance } from '../star-look/colour.ts';
 import { gregorian, type Instant } from '../core-time/index.ts';
 import { frameOf, frameRoom, starsOf, territoryOf } from './star-templates.ts';
 import { drawInkRegion, inkRegionSample } from './star-antique.ts';
+import { drawDustDots, dustDotsSample } from './star-atlas.ts';
 import { drawDisplayRegion, displayRegionSample } from './star-command.ts';
 import { screenGlow, displayInk } from '../star-look/display-marks.ts';
 import { legLengthText } from '../star-look/star-data.ts';
@@ -743,6 +744,19 @@ function signedDistance(x: number, y: number, ring: P[]): number {
   return inside ? best : -best;
 }
 
+/** (D6020) The place of a ring furthest from its edge, looked for on a grid over its box (the place given, where none is inside). */
+function deepestInside(ring: P[], x: number, y: number): P {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [px, py] of ring) { x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py); }
+  let best = 0, at: P = [x, y];
+  const N = 14;
+  for (let j = 1; j < N; j++) for (let i = 1; i < N; i++) {
+    const px = x0 + ((x1 - x0) * i) / N, py = y0 + ((y1 - y0) * j) / N, d = signedDistance(px, py, ring);
+    if (d > best) { best = d; at = [px, py]; }
+  }
+  return at;
+}
+
 export class RegionPainter {
   private kept = new Map<string, { canvas: OffscreenCanvas; x: number; y: number; w: number; h: number }>();
 
@@ -752,7 +766,7 @@ export class RegionPainter {
     if (hit) return hit;
     const u = view.unit, pxPerLy = 1 / lightYearsPerPixel(view);
     const soft = edge === 'soft' ? 26 * u : 1.2 * u;
-    const ragged = !cloudy ? 0 : region.kind === 'rift' ? 1.6 : region.kind === 'nebula' ? 1.2 : 0;
+    const ragged = !cloudy ? 0 : region.kind === 'rift' ? 1.6 : region.kind === 'nebula' || region.kind === 'dust' ? 1.2 : 0;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const [x, y] of ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     const pad = soft + ragged * pxPerLy + 4;
@@ -783,6 +797,8 @@ export class RegionPainter {
         const v = smooth(0.3, 0.75, c);
         let dens: number;
         if (region.kind === 'nebula') dens = Math.min(1, fill * 1.4 * ((1 - cloud) + cloud * 2.4 * v));
+        // (D6020) A dust cloud: a nebula's soft clouds, a little thinner and with no bright patches (its colour is the duller one).
+        else if (region.kind === 'dust') dens = Math.min(1, fill * 1.25 * ((1 - cloud) + cloud * 2.2 * v));
         else if (region.kind === 'rift') dens = cloudy ? Math.min(0.92, fill * 3.6 * ((1 - cloud * 0.4) + cloud * 0.4 * v)) : Math.min(0.92, fill * 1.8);
         else dens = fill * ((1 - cloud * 0.5) + cloud * 0.5 * 2 * v);
         const m = region.kind === 'nebula' ? smooth(0.35, 0.8, clouds(lx / size * 0.7 + 13, ly / size * 0.7 - 7, seed + 9)) : 0;
@@ -820,7 +836,7 @@ export class RegionPainter {
       // (D6009) `regions.ragged`, on in every classic look: off, a nebula or a rift ends cleanly at its outline.
       const cloudy = look.get('regions.ragged') !== false;
       const key = `${view.key}|${region.id}|${JSON.stringify(outline)}|${rl.colour}|${rl.fill}|${rl.clouds}|${edge}|${region.kind}${cloudy ? '' : '|clean'}`;
-      const dust = !!d.asDust && (region.kind === 'nebula' || region.kind === 'rift');
+      const dust = !!d.asDust && (region.kind === 'nebula' || region.kind === 'rift' || region.kind === 'dust');
       const namesOnly = d.part === 'dustNames';
       if (namesOnly && !dust) continue;
       // (D6011) `regions.style`: engraved (soft in every classic look): a region in ink, stippled or hatched (star-antique.ts).
@@ -838,6 +854,8 @@ export class RegionPainter {
       ring.forEach((p, i) => (i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1])));
       path.closePath();
       if (inked && !namesOnly) (style === 'display' ? drawDisplayRegion : drawInkRegion)(ctx, view, { kind: region.kind, ring, path, colour: rl.colour, fill: rl.fill, edge, seed: seedOf(region.id) }, look);
+      // (D6020) Where regions end cleanly at their outlines, as on a printed plate (the Atlas), a dust cloud is the plate's sign for sand: its tint, dotted.
+      if (region.kind === 'dust' && !cloudy && !dust && !inked && !namesOnly) drawDustDots(ctx, view, path, ring, rl.colour, rl.fill, seedOf(region.id));
       if (region.kind === 'hazard' && !namesOnly && !inked) {
         // Warning stripes across a hazard.
         ctx.save();
@@ -866,9 +884,12 @@ export class RegionPainter {
       if (rl.name !== 'never' && region.name.trim() && !(dust && d.part === 'shapes')) {
         let [cx, cy] = outlineCentre(ring);
         const size = 18 * u * look.num('regions.nameSize');
+        // (D6020) A dust cloud is often long and bent: where its middle lies outside it, its name stands at the place deepest inside it.
+        if (region.kind === 'dust' && signedDistance(cx, cy, ring) < size * 0.6) [cx, cy] = deepestInside(ring, cx, cy);
         const text = look.on('regions.nameUpper') ? region.name.trim().toUpperCase() : region.name.trim();
         // (D6019) Off in every classic look: the name is moved inside its region to where no star's name is likely to stand.
-        if (clearNames && !d.written) {
+        // (D6020) A dust cloud's name does so in every look: such a cloud is often drawn round a star, whose name stands at its middle.
+        if ((clearNames || region.kind === 'dust') && !d.written) {
           ctx.save();
           ctx.font = `${look.on('regions.nameItalic') ? 'italic ' : ''}600 ${size.toFixed(1)}px ${fontCss(look.get('regions.nameFont'))}`;
           const tw = ctx.measureText(text).width + Math.max(0, [...text].length - 1) * look.num('regions.nameSpacing') * size;
@@ -1109,8 +1130,8 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
         });
       }
       for (const [k, name] of regionKinds) {
-        const colour = look.str(`regions.${k}`);
-        rows.push({ label: name, sample: (x, y, w, h) => { if (look.str('regions.style') === 'engraved') { inkRegionSample(ctx, k, x, y, w, h, colour, u); return; } if (look.str('regions.style') === 'display') { displayRegionSample(ctx, k, x, y, w, h, colour, u); return; } ctx.fillStyle = rgba(colour, k === 'rift' ? 0.75 : 0.5); ctx.fillRect(x, y + h * 0.15, w, h * 0.7); if (k === 'hazard') { ctx.strokeStyle = colour; ctx.lineWidth = 1.2 * u; ctx.setLineDash([4 * u, 3 * u]); ctx.strokeRect(x, y + h * 0.15, w, h * 0.7); ctx.setLineDash([]); } } });
+        const colour = look.str(`regions.${k}`) || look.str('regions.zone');
+        rows.push({ label: name, sample: (x, y, w, h) => { if (look.str('regions.style') === 'engraved') { inkRegionSample(ctx, k, x, y, w, h, colour, u); return; } if (look.str('regions.style') === 'display') { displayRegionSample(ctx, k, x, y, w, h, colour, u); return; } ctx.fillStyle = rgba(colour, k === 'rift' ? 0.75 : k === 'dust' && look.get('regions.ragged') === false ? 0.22 : 0.5); ctx.fillRect(x, y + h * 0.15, w, h * 0.7); if (k === 'dust' && look.get('regions.ragged') === false) dustDotsSample(ctx, x, y + h * 0.15, w, h * 0.7, colour, u); if (k === 'hazard') { ctx.strokeStyle = colour; ctx.lineWidth = 1.2 * u; ctx.setLineDash([4 * u, 3 * u]); ctx.strokeRect(x, y + h * 0.15, w, h * 0.7); ctx.setLineDash([]); } } });
       }
     }
     // (D6019) A frame may head the key with blocks of its own (none in every look before the Survey chart).

@@ -13,6 +13,7 @@
 // names' (stars.ts, star-look/star-data.ts): both are parts of their own, for any look.
 // Nothing is random and nothing reads a clock; nothing is written on the map that the map does not hold.
 import type { View } from './camera.ts';
+import { lightYearsPerPixel } from './camera.ts';
 import type { Star, StarScene } from '../world-model/stars.ts';
 import type { StarMapSettings } from '../world-model/star-map.ts';
 import type { Look, PowerLook, StarLook } from '../star-look/look.ts';
@@ -298,13 +299,14 @@ export function blipRows(look: Look, ranks: { capital: boolean; major: boolean; 
 
 // ---------------------------------------------------------------- regions, as a display outlines them
 
-const DISPLAY_KINDS = ['nebula', 'rift', 'hazard', 'zone'];
+const DISPLAY_KINDS = ['nebula', 'dust', 'rift', 'hazard', 'zone'];
 /** (A kind this drawing does not know, such as one added later, is drawn as a nebula: never nothing, never an error.) */
 const displayKind = (kind: string): string => (DISPLAY_KINDS.includes(kind) ? kind : 'nebula');
 
 /**
  * One region as a display outlines it (`regions.style`: display), on the flat picture of the map: a nebula or a
- * rift a dotted outline with a faint fill (a rift's fill darker than the ground), a hazard warning hatching inside
+ * rift a dotted outline with a faint fill (a rift's fill darker than the ground), (D6020) a dust cloud a screen of
+ * small dots inside a fainter outline of dots set further apart, a hazard warning hatching inside
  * a broken line, any other region a plain thin outline. `regions.edge`: none leaves the outline out.
  */
 export function drawDisplayRegion(ctx: CanvasRenderingContext2D, view: View, r: InkRegion, look: Look): void {
@@ -343,6 +345,33 @@ export function drawDisplayRegion(ctx: CanvasRenderingContext2D, view: View, r: 
     ctx.fillStyle = rgba(r.colour, Math.min(1, r.fill * 0.6));
     ctx.fill(r.path);
     if (outline) { bloom(1.1 * u); ctx.strokeStyle = rgba(r.colour, 0.85); ctx.lineWidth = Math.max(0.7, 1.1 * u); ctx.stroke(r.path); }
+  } else if (kind === 'dust') {
+    // (D6020) A dust cloud: a screen of small dots, set on the map's own light-years so that they stay put as it is slid.
+    ctx.fillStyle = rgba(r.colour, Math.min(1, r.fill * 0.45));
+    ctx.fill(r.path);
+    ctx.save();
+    ctx.clip(r.path);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of r.ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const far = Math.max(view.width, view.height);
+    x0 = Math.max(x0, view.cx - far); x1 = Math.min(x1, view.cx + far); y0 = Math.max(y0, view.cy - far); y1 = Math.min(y1, view.cy + far);
+    const k = 1 / lightYearsPerPixel(view), [tx, ty] = view.projection.translate();
+    // (A grid of light-years, its cell the power of two nearest to nine design points over the density.)
+    const s = Math.pow(2, Math.round(Math.log2((9 * u) / (k * Math.sqrt(density))))) * k, rr = Math.max(0.55, 0.8 * u);
+    ctx.fillStyle = rgba(r.colour, Math.min(1, 0.34 + r.fill * 1.4));
+    ctx.beginPath();
+    if (((x1 - x0) / s) * ((y1 - y0) / s) < 40000) for (let j = Math.floor((y0 - ty) / s); j <= Math.ceil((y1 - ty) / s); j++) for (let i = Math.floor((x0 - tx) / s); i <= Math.ceil((x1 - tx) / s); i++) {
+      // (Every other row half a step along: a screen, not a grid of squares.)
+      const x = tx + (i + (j & 1 ? 0.5 : 0)) * s, y = ty + j * s;
+      ctx.moveTo(x + rr, y); ctx.arc(x, y, rr, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.restore();
+    if (outline) {
+      ctx.strokeStyle = rgba(r.colour, 0.7); ctx.lineWidth = Math.max(0.9, 1.3 * u); ctx.lineCap = 'round';
+      ctx.setLineDash([0.01, (8.5 * u) / Math.sqrt(density)]);
+      ctx.stroke(r.path);
+    }
   } else {
     // A nebula, a rift (and whatever kind comes later): a faint fill, a dotted outline.
     if (kind === 'rift') { ctx.fillStyle = rgba('#000000', Math.min(0.7, r.fill * 3.2)); ctx.fill(r.path); ctx.fillStyle = rgba(r.colour, Math.min(1, r.fill * 0.35)); ctx.fill(r.path); }
@@ -375,6 +404,15 @@ export function displayRegionSample(ctx: CanvasRenderingContext2D, kind: string,
   } else if (k === 'zone') {
     ctx.fillStyle = rgba(colour, 0.1); ctx.fillRect(a, b, bw, bh);
     ctx.strokeStyle = rgba(colour, 0.9); ctx.lineWidth = Math.max(0.7, 1.1 * u);
+    ctx.strokeRect(a, b, bw, bh);
+  } else if (k === 'dust') {
+    ctx.fillStyle = rgba(colour, 0.07); ctx.fillRect(a, b, bw, bh);
+    ctx.fillStyle = rgba(colour, 0.6);
+    ctx.beginPath();
+    const s = 4.4 * u, rr = Math.max(0.5, 0.7 * u);
+    for (let j = 0, py = b + s * 0.7; py < b + bh - s * 0.3; py += s, j++) for (let px = a + s * (j & 1 ? 1.1 : 0.6); px < a + bw - s * 0.3; px += s) { ctx.moveTo(px + rr, py); ctx.arc(px, py, rr, 0, Math.PI * 2); }
+    ctx.fill();
+    ctx.strokeStyle = rgba(colour, 0.7); ctx.lineWidth = Math.max(0.9, 1.3 * u); ctx.lineCap = 'round'; ctx.setLineDash([0.01, 6 * u]);
     ctx.strokeRect(a, b, bw, bh);
   } else {
     ctx.fillStyle = k === 'rift' ? 'rgba(0,0,0,0.5)' : rgba(colour, 0.14); ctx.fillRect(a, b, bw, bh);

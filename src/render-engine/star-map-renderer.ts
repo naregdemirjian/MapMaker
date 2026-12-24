@@ -266,9 +266,9 @@ export class StarMapRenderer {
         const lit: SpaceStar[] = shownStars(scene, starCfg).filter((q) => q.visibility !== 2).map((q) => ({ x: q.x, y: q.y, height: q.height, absMag: q.absMag, cls: q.cls, shown: 1, own: starLookOf(lookNow, scene, q) }));
         const dusty: SpaceRegion[] = [];
         if (dustOn) for (const r of things?.regions ?? []) {
-          if (!r.visible || !openAt(r, t) || (r.kind !== 'nebula' && r.kind !== 'rift')) continue;
+          if (!r.visible || !openAt(r, t) || (r.kind !== 'nebula' && r.kind !== 'rift' && r.kind !== 'dust')) continue;
           const outline = regionOutline(r, scene.byId);
-          if (outline.length >= 3) dusty.push({ id: r.id, kind: r.kind, ring: r.points ? smoothThrough(outline, 8, true) : outline, colour: look.region(r.id, r.kind).colour });
+          if (outline.length >= 3) dusty.push({ id: r.id, kind: r.kind, ring: r.points ? smoothThrough(outline, 8, true) : outline, colour: look.region(r.id, r.kind).colour, tint: r.kind === 'dust' ? look.regionOwnColour(r.id) : undefined });
         }
         const sf = view.deep ? spaceFrame3D(view, frame, starCfg.radiusLy) : spaceFrame(view, frame);
         if (opts.deepSpace.out) {

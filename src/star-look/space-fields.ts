@@ -46,7 +46,7 @@ export const SPACE_STAR_FIELDS: LookField[] = [
 /** The new categories: dust, light, lens. */
 export const SPACE_FIELDS: LookField[] = [
   // ---- Dust
-  { key: 'dust.amount', cat: 'dust', group: 'Clouds', label: 'How much', hint: 'How much dust lies over the map. At 0 only the nebulae and rifts you drew are left', ...n(0, 3, 0.05), ...deep },
+  { key: 'dust.amount', cat: 'dust', group: 'Clouds', label: 'How much', hint: 'How much dust lies over the map. At 0 only the clouds you drew yourself are left: dust clouds, nebulae and rifts (the Region tool, E)', ...n(0, 3, 0.05), ...deep },
   { key: 'dust.size', cat: 'dust', group: 'Clouds', label: 'Size of the clouds', hint: 'How large the clouds are, in light-years. Set once to suit the map’s size when the look is chosen; yours from then on', ...n(2, 400, 1), unit: 'ly', ...deep },
   { key: 'dust.seed', cat: 'dust', group: 'Clouds', label: 'Arrangement', hint: 'A different number gives different clouds of the same kind', ...n(1, 999, 1), ...deep },
   { key: 'dust.dx', cat: 'dust', group: 'Clouds', label: 'Moved sideways', hint: 'The same clouds, slid across the map (in cloud sizes)', ...n(-50, 50, 0.1), more: true, ...deep },
@@ -133,6 +133,7 @@ export const SPACE_FIELDS: LookField[] = [
   // ---- (D6012) One region's own cloud (a nebula, a rift; and whatever kind of dust comes later: `REGION_CLOUD`)
   { key: 'region.strength', cat: 'places', group: 'Its cloud in Deep space', label: 'Strength', hint: 'How much cloud there is here: at 0 the region is empty space, above 1 it is thicker and brighter than by the map’s settings', ...n(0, 3, 0.05), per: 'region', itemOnly: true, ...deep },
   { key: 'region.ragged', cat: 'places', group: 'Its cloud in Deep space', label: 'Raggedness', hint: 'How far its cloud strays from the outline you drew. At 0 it keeps to the outline, softly', ...n(0, 2, 0.05), per: 'region', itemOnly: true, inherit: 'nebula.ragged', ...deep },
+  { key: 'region.soft', cat: 'places', group: 'Its cloud in Deep space', label: 'Softness', hint: 'How softly the dust thins out towards its edge. At 0 the cloud ends within a short way (still ragged, never a line); at 2 it thins out all the way from its heart', ...n(0, 2, 0.05), per: 'region', itemOnly: true, ...deep },
   { key: 'region.glow', cat: 'places', group: 'Its cloud in Deep space', label: 'How much it glows', hint: 'Its own glow, against the glow of nebulae set for the whole map. At 0 it does not glow', ...n(0, 4, 0.05), per: 'region', itemOnly: true, ...deep },
   { key: 'region.hides', cat: 'places', group: 'Its cloud in Deep space', label: 'How much it hides', hint: 'How thick its dust is: the dark lanes of a nebula, the whole body of a rift. At 0 it hides nothing behind it', ...n(0, 4, 0.05), per: 'region', itemOnly: true, ...deep },
   { key: 'region.seed', cat: 'places', group: 'Its cloud in Deep space', label: 'Arrangement', hint: 'A different number gives a different cloud inside the same outline', ...n(0, 99, 1), per: 'region', itemOnly: true, ...deep },
@@ -159,7 +160,7 @@ export const SPACE_VALUES: LookValues = {
 };
 
 /** (D6012) What a region's own settings of Deep space hold until the region sets them (its raggedness follows the map's: `inherit`). They are no part of a theme. */
-export const SPACE_ITEM_DEFAULTS: LookValues = { 'region.strength': 1, 'region.ragged': 1, 'region.glow': 1, 'region.hides': 1, 'region.seed': 0 };
+export const SPACE_ITEM_DEFAULTS: LookValues = { 'region.strength': 1, 'region.ragged': 1, 'region.glow': 1, 'region.hides': 1, 'region.seed': 0, 'region.soft': 1 };
 
 /**
  * (D6012) The short list: what the look's first page shows, a few sliders a group, so that a user who touches
@@ -181,9 +182,11 @@ export const SPACE_SHORT: Array<{ group: string; keys: Array<[string, string?]> 
 export const REGION_CLOUD: Record<string, string[]> = {
   nebula: ['region.strength', 'region.ragged', 'region.glow', 'region.hides', 'region.seed'],
   rift: ['region.strength', 'region.ragged', 'region.hides', 'region.seed'],
+  // (D6020) Dust placed by hand: how much, how soft, how ragged, which lot. (Its colour, as every region's, is `region.colour`: it tints the dust.)
+  dust: ['region.strength', 'region.soft', 'region.ragged', 'region.seed'],
 };
 /** Whether one of a region's own settings is offered for a region of this kind. Settings that are not Deep space's are always offered. */
-export const regionFieldFor = (key: string, kind: string): boolean => !key.startsWith('region.') || !['region.strength', 'region.ragged', 'region.glow', 'region.hides', 'region.seed'].includes(key) || !!REGION_CLOUD[kind]?.includes(key);
+export const regionFieldFor = (key: string, kind: string): boolean => !key.startsWith('region.') || !['region.strength', 'region.ragged', 'region.glow', 'region.hides', 'region.seed', 'region.soft'].includes(key) || !!REGION_CLOUD[kind]?.includes(key);
 
 /**
  * (D6012) The cloud size that suits a map: the plan's map, 50 light-years in radius, has clouds of 24. Set once when

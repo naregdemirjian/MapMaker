@@ -20,7 +20,7 @@ import { Icon, type IconName } from '../components/Icon.tsx';
 
 /** A small sign for each kind of place and region, for lists and headings. */
 export const PLACE_ICONS: Record<PlaceKind, IconName> = { station: 'square', battle: 'burst', fleet: 'triangle', anomaly: 'at', marker: 'key', text: 'text', range: 'ring' };
-export const REGION_ICONS: Record<RegionKind, IconName> = { nebula: 'cloud', hazard: 'warning', rift: 'half', zone: 'frame' };
+export const REGION_ICONS: Record<RegionKind, IconName> = { nebula: 'cloud', dust: 'cloud', hazard: 'warning', rift: 'half', zone: 'frame' };
 
 export function useThings() {
   const s = useStore();

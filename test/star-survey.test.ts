@@ -269,10 +269,15 @@ test('the line of data in plain figures, for the brightest; the map\'s own facts
 
 test('a region of a kind the chart does not know yet is given a colour all the same: never nothing', () => {
   for (const id of BOTH) {
-    const look = lookOf(id), known = look.region('r1', 'zone'), other = look.region('r2', 'dust');
+    const look = lookOf(id), known = look.region('r1', 'zone'), other = look.region('r2', 'storm' as never);
     assert.match(other.colour, /^#[0-9a-f]{6}$/);
     assert.equal(other.colour, known.colour, 'the chart\'s one grey');
     assert.equal(other.fill, known.fill);
+    // (D6020) A dust cloud is a kind the chart knows now: a grey of its own, paler than the others' and as plain.
+    const dust = look.region('r3', 'dust');
+    assert.match(dust.colour, /^#[0-9a-f]{6}$/);
+    assert.notEqual(dust.colour, known.colour);
+    assert.equal(dust.fill, known.fill);
   }
 });
 
