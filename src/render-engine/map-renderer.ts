@@ -2596,7 +2596,8 @@ export class MapRenderer {
     this.lastApproximate = view.projection.scale() / sheet.S > SHARP_UP_TO + 1e-9;
     this.lastParts = {};
     this.scratchReset();
-    this.hurried = !!opts.hurried;
+    // (D9033) Played, a name's place is asked for once a change, not once a moment passed through: found as finely as at rest, so that no name leaps when Play stops.
+    this.hurried = !!opts.hurried && !inTurn(opts.transitions?.inTurn);
     this.roomToFill = false;
     const scaleNow = view.projection.scale();
     this.zooming = this.moving && this.lastScale > 0 && Math.abs(scaleNow / this.lastScale - 1) > 1e-9;
@@ -7851,6 +7852,7 @@ export class MapRenderer {
     return {
       snap, states, moves: groups, record: `${engine.revision}|${arr.spaceId}|${arr.revision}|${layerId}`, map: `${arr.spaceId}|${arr.revision}`, hurried: this.hurried, kind: `${mask ? 'land' : 'all'}|${proj}`,
       lengthOf: (m) => clock.lengthOf(m.a) * (held?.heldOf(m.move ?? '') ?? 1),
+      ...(clock.setsOff ? { setsOff: (a: Assignment) => clock.setsOff!(a) } : {}),
       before: (f, a) => engine.latest(spaceId, layerId, f, tl, a),
       parcelAt: (lon, lat, near) => { try { const p = lonLatToVec(lon, lat); return near ? arr.locateBeside(p, lonLatToVec(near.lon, near.lat), near.parcel) : this.parcelAt(arr, p); } catch { return -1; } },
       areaOf: (f) => arr.faceArea(f), ringsOf: (f) => arr.faceRingsLonLat(f),

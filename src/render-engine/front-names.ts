@@ -3,7 +3,7 @@
 // At rest a name stands where its country has the most room for it (label-place.ts). During a move it glided in a straight
 // line from its place before to its place after, whatever the land between showed: over the sea, over land already taken,
 // ahead of its own front; and it jumped where a further move set off or the first arrived. Here:
-//  - The glide goes through the places at rest after each change still being shown, in the record's order, each change
+//  - The glide goes through the places at rest after each change still being shown, in the order they set off, each change
 //    counted by how much of its land has fallen and never more than the one before it. So nothing jumps where a move sets
 //    off or arrives, however many overlap: a change that sets off counts nothing yet, one that has arrived counts whole.
 //  - A name keeps to that glide for as long as it stands there on land shown as its country's, with room for it. Where it
@@ -18,11 +18,12 @@
 // and the next; a picture reads between them. No grid is made where no moving land lies near a name's glide (most names).
 import type { GeoProjection } from 'd3-geo';
 import type { Vec3 } from '../geo-kernel/vec.ts';
-import { compare } from '../core-time/index.ts';
+import { compare, type Instant } from '../core-time/index.ts';
 import type { Assignment, CompiledTransition, FaceState } from '../temporal-engine/engine.ts';
 import { betweenAt, fallenBy, levelAt, type FrontField, type Rings } from './front-field.ts';
 import { underOf } from './front-layers.ts';
 import { easeOf } from './front-moves.ts';
+import { nameOf } from './front-flow.ts';
 import { blockHeightEm, textWidthEm } from './label-place.ts';
 
 const RAD = Math.PI / 180;
@@ -245,11 +246,11 @@ export interface GlidePlace { pos: Vec3; font: number; aspect: number; high: num
 export interface Among { first: number; last: number; on: readonly number[]; done: readonly number[] }
 
 export interface NameSource {
-  /** Before the first change, and after each, in the record's order. Null: it has no place then (its country holds nothing). */
+  /** Before the first change, and after each, in the order they set off. Null: it has no place then (its country holds nothing). */
   rests: ReadonlyArray<RestPlace | null>;
   /** Each change's land, piece by piece: it falls to any of these moves (none named: it has fallen), and how much of it each has taken at a level (null: as much as the level says). */
   changes: ReadonlyArray<ReadonlyArray<{ area: number; by: ReadonlyArray<{ move: number; fallen: Float64Array | null }> }>>;
-  /** The moves under way: how many of the changes were recorded before each, when it sets off and arrives (on one clock), and how many times its own time it takes (one that waits). */
+  /** The moves under way: how many of the changes set off before each, when it sets off and arrives (on one clock), and how many times its own time it takes (one that waits). */
   moves: ReadonlyArray<{ change: number; from: number; to: number; stretch: number; ease(raw: number): number }>;
   /** Which connected part of all the land concerned each place at rest stands in. */
   parts(s: Among): readonly number[];
@@ -295,7 +296,7 @@ export class NamePlan {
       // (Counted as by the plan of that time itself: the changes from the earliest one under way on, none that has not set off.)
       const { moves, rests } = this.o, its = on.map((i) => moves[i]), waits = moves.filter((_, i) => !on.includes(i) && !done.includes(i));
       const from = Math.max(...its.map((m) => m.from)), to = Math.max(from + 1e-6, Math.min(...its.map((m) => m.to)));
-      const among: Among = { on, done, first: Math.min(...its.map((m) => m.change)), last: Math.min(rests.length - 1, ...waits.map((m) => m.change)) };
+      const last = Math.min(rests.length - 1, ...waits.map((m) => m.change)), among: Among = { on, done, first: Math.min(last, ...its.map((m) => m.change)), last };
       const n = Math.max(1, Math.round(MOMENTS * Math.min(Math.max(...its.map((m) => m.stretch)), (to - from) / Math.min(...its.map((m) => (m.to - m.from) / m.stretch)))));
       this.spans.set(key, (s = { ...among, from, to, n, moments: new Array<Moment | null | undefined>(n + 1), parts: this.o.parts(among), grounds: new Map() }));
     }
@@ -449,6 +450,8 @@ export interface NamesNow<P extends PieceLike> extends Parcels {
   moves: ReadonlyMap<string, MoveNow>;
   /** How long a move takes by the picture's clock (any unit, the same for all). */
   lengthOf(m: MoveNow): number;
+  /** (D9033) When a change that waits for an event's own time is shown to set off (null, absent: on its own date). */
+  setsOff?(a: Assignment): Instant | null;
   /** The change of a parcel recorded before one of them. */
   before(parcel: number, a: Assignment): Assignment | null;
   areaOf(parcel: number): number;
@@ -471,6 +474,11 @@ export interface NamesNow<P extends PieceLike> extends Parcels {
 /** How a country's name is written: `rest` places it in a piece of its land as if nothing moved, `asks` tells how large a name so much land asks for (both in the plane at scale 1), `key` names what both depend on. */
 export interface NameLook<P> { key: string; letterSpacing: number; rest(piece: P): Rest<P> | null; asks(total: number): number }
 
+/** When a change is shown to set off, and when it is recorded: names go through a country's changes in this order. */
+interface When { shown: Instant; t: Instant }
+const byWhen = (x: When, y: When): number => compare(x.shown, y.shown) || compare(x.t, y.t);
+const whenOf = (now: NamesNow<PieceLike>, a: Assignment): When => { const t = now.setsOff?.(a); return { shown: t && compare(t, a.t) > 0 ? t : a.t, t: a.t }; };
+
 interface Under { moves: Array<{ group: string; a: Assignment; to: string | null }>; base: string | null }
 interface Chain { all: Assignment[]; base: string | null }
 interface Country<P> {
@@ -479,7 +487,7 @@ interface Country<P> {
   pieces: Array<P | null>;
   holds(rest: number, parcel: number): boolean;
   changes: Array<Array<{ area: number; by: number[]; parcels: number[] }>>;
-  /** How many of its changes were recorded before each of its moves (a move of others' may be none of them). */
+  /** How many of its changes set off before each of its moves (a move of others' may be none of them). */
   changeOf: number[];
   /** Every parcel it holds at one of these rests. */
   all(first: number, last: number): number[];
@@ -540,17 +548,17 @@ export class MovingNames {
     return [own, other];
   }
 
-  /** What was recorded for each parcel since the first of the changes on their way. */
+  /** What has set off on each parcel since the first of the changes on their way. */
   private chains(now: NamesNow<PieceLike>, s: Stretch): Map<number, Chain> {
     if (!s.chains) {
       s.chains = new Map();
-      let first: Assignment | null = null;
-      for (const m of now.moves.values()) if (m.move !== undefined && (!first || compare(m.a.t, first.t) < 0)) first = m.a;
+      let first: Instant | null = null;
+      for (const m of now.moves.values()) if (m.move !== undefined) { const { shown } = whenOf(now, m.a); if (!first || compare(shown, first) < 0) first = shown; }
       if (first) for (const [f, st] of now.states) {
         let a = st.assignment;
-        if (!a || compare(a.t, first.t) < 0) continue;
+        if (!a || compare(whenOf(now, a).shown, first) < 0) continue;
         const all: Assignment[] = [];
-        for (; a && compare(a.t, first.t) >= 0; a = now.before(f, a)) all.push(a);
+        for (; a && compare(whenOf(now, a).shown, first) >= 0; a = now.before(f, a)) all.push(a);
         s.chains.set(f, { all: all.reverse(), base: a ? a.value : null });
       }
     }
@@ -575,40 +583,44 @@ export class MovingNames {
     const key = `${id}|${now.kind}`, hit = s.countries.get(key) as Country<P> | undefined;
     if (hit) return hit;
     const groups = [...s.by.get(id)!].sort(), index = new Map(groups.map((g, i) => [g, i]));
-    let first = now.moves.get(groups[0])!.a;
-    for (const g of groups) { const a = now.moves.get(g)!.a; if (compare(a.t, first.t) < 0) first = a; }
-    // Its changes since then, those of one moment together, each with the land it wins or loses by them.
-    const moments = new Map<string, { a: Assignment; land: Map<string, { area: number; by: number[]; parcels: number[] }> }>();
-    const turns = new Map<number, { was: boolean; to: Array<{ a: Assignment; mine: boolean }> }>();
+    const off = groups.map((g) => whenOf(now, now.moves.get(g)!.a)), first = off.reduce((x, y) => (byWhen(y, x) < 0 ? y : x));
+    // Its changes since then, those of one moment together, each with the land it wins or loses by them. (D9033: in the order they are shown to set off. One that waits for an event's own time comes after what goes on meanwhile, also after others of its own moment.)
+    const moments = new Map<string, When & { land: Map<string, { area: number; by: number[]; parcels: number[] }> }>(), late = new Set<string>();
+    const turns = new Map<number, { was: boolean; to: Array<When & { mine: boolean }> }>();
     for (const [f, c] of this.chains(now, s)) {
       const size = now.areaOf(f);
       if (!(size > 0) || size > 2 * Math.PI) continue;
       let k = 0, mine = c.base === id;
-      for (; k < c.all.length && compare(c.all[k].t, first.t) < 0; k++) mine = c.all[k].value === id;
-      const its: { was: boolean; to: Array<{ a: Assignment; mine: boolean }> } = { was: mine, to: [] }, under = s.parcels.get(f);
+      const on = c.all.map((a) => whenOf(now, a));
+      for (let i = 1; i < on.length; i++) if (compare(on[i].shown, on[i - 1].shown) < 0) on[i].shown = on[i - 1].shown;
+      for (; k < c.all.length && byWhen(on[k], first) < 0; k++) mine = c.all[k].value === id;
+      const its: { was: boolean; to: Array<When & { mine: boolean }> } = { was: mine, to: [] }, under = s.parcels.get(f);
       for (; k < c.all.length; k++) {
         const a = c.all[k];
         // (Of several of one moment the last.)
         if ((a.value === id) === mine || (k + 1 < c.all.length && compare(c.all[k + 1].t, a.t) === 0)) continue;
-        its.to.push({ a, mine: (mine = !mine) });
+        its.to.push({ ...on[k], mine: (mine = !mine) });
         // (Fallen to it, or to any recorded after it there.)
         const by: number[] = [];
         let done = false;
         for (let q = k; q < c.all.length && !done; q++) { const m = under?.moves.find((x) => x.a.effectId === c.all[q].effectId && x.a.value === c.all[q].value), i = m && index.get(m.group); if (i === undefined) done = true; else by.push(i); }
-        const day = `${a.t.day}:${a.t.ms}`, what = done ? '' : by.join(',');
+        const waits = compare(on[k].shown, a.t) > 0, day = `${a.t.day}:${a.t.ms}${waits ? `>${on[k].shown.day}:${on[k].shown.ms}` : ''}`, what = done ? '' : by.join(',');
+        if (waits) late.add(nameOf(a));
         let e = moments.get(day);
-        if (!e) moments.set(day, (e = { a, land: new Map() }));
+        if (!e) moments.set(day, (e = { ...on[k], land: new Map() }));
         const l = e.land.get(what);
         if (l) { l.area += size; l.parcels.push(f); } else e.land.set(what, { area: size, by: done ? [] : by, parcels: [f] });
       }
       if (its.to.length) turns.set(f, its);
     }
-    const steps = [...moments.values()].sort((x, y) => compare(x.a.t, y.a.t)), still = (now.snap.after.get(id)?.faces ?? []).filter((f) => !turns.has(f));
+    const steps = [...moments.values()].sort(byWhen), still = (now.snap.after.get(id)?.faces ?? []).filter((f) => !turns.has(f));
     let own: Set<number> | null = null;
-    const turned = (i: number, t: { was: boolean; to: Array<{ a: Assignment; mine: boolean }> }): boolean => { let mine = t.was; for (const x of t.to) { if (i === 0 || compare(x.a.t, steps[i - 1].a.t) > 0) break; mine = x.mine; } return mine; };
+    const turned = (i: number, t: { was: boolean; to: Array<When & { mine: boolean }> }): boolean => { let mine = t.was; for (const x of t.to) { if (i === 0 || byWhen(x, steps[i - 1]) > 0) break; mine = x.mine; } return mine; };
+    // (With one that waits, the land after a moment is not told by its date alone.)
+    const waited = late.size ? `|${[...late].join(',')}|${steps.map((e) => `${e.t.day}:${e.t.ms}>${e.shown.day}:${e.shown.ms}`).join(',')}` : '';
     const sorted = (l: Iterable<number>) => [...l].sort((x, y) => x - y);
     const pieces = Array.from({ length: steps.length + 1 }, (_, i): P | null => {
-      const t = steps[Math.max(0, i - 1)]?.a.t, name = `${now.record}|${key}|${t ? `${i ? 'after' : 'before'}|${t.day}:${t.ms}` : `|${still.length}`}`;
+      const t = steps[Math.max(0, i - 1)]?.t, name = `${now.record}|${key}|${t ? `${i ? 'after' : 'before'}|${t.day}:${t.ms}${waited && `|${i}${waited}`}` : `|${still.length}`}`;
       let p = t ? (this.pieces.get(name) as P | null | undefined) : undefined;
       if (p === undefined) {
         const has = sorted([...still, ...[...turns].filter(([, x]) => turned(i, x)).map(([f]) => f)]);
@@ -620,7 +632,7 @@ export class MovingNames {
     });
     const c: Country<P> = {
       groups, pieces, changes: steps.map((e) => [...e.land.values()]), stacks: new Map(), rests: null,
-      changeOf: groups.map((g) => { const a = now.moves.get(g)!.a; return steps.filter((e) => compare(e.a.t, a.t) < 0).length; }),
+      changeOf: off.map((x) => steps.filter((e) => byWhen(e, x) < 0).length),
       holds: (i, f) => { const t = turns.get(f); return t ? turned(i, t) : (own ??= new Set(still)).has(f); },
       all: (first, last) => sorted([...still, ...[...turns].filter(([, x]) => { for (let i = first; i <= last; i++) if (turned(i, x)) return true; return false; }).map(([f]) => f)]),
     };

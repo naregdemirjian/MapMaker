@@ -200,6 +200,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   usually is; in fast films none is shown for less than 0.3 s that has as much by its dates. New work only. Picture:
   `step8-order.png`. On the way: two copies started from the command line no longer show one another's projects (D9032).
   **Waits for the user** (stops nothing): the default for fast films, as before. **Next**: nothing is planned.
+- 24 December 2026, **names of countries go with borders that wait, and stand still when Play stops** (D9033; found and mended by the
+  parent session). A film or playing with events that have seconds of their own could fail at a picture (22 of 120 histories by lot,
+  now none), and a name could leap across the map. New work only; with nothing told every name stands where it stood.
 
 ## What the user asked for
 
@@ -427,7 +430,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `docs/research/borders/long-move.e2e.ts --case=bands|two|real` (`--moving=<dir>`: frames for a moving picture).
 - **Names on the move** (D9011) are placed by `front-names.ts`, asked by the renderer's `layerLabels` only where land moves
   near a name; at rest `label-place.ts` places them as ever. They go by the land fallen, not by the clock, so a new clock
-  must tell a move's length too (`MoveClock.lengthOf`), or names fall behind longer moves.
+  must tell a move's length too (`MoveClock.lengthOf`), or names fall behind longer moves; and when a change that waits is
+  shown to set off (`setsOff`, D9033): names go through a country's changes in that order, not in the recorded one.
 - **A change of land is `assign` or `annex`**: ask `givesLand` (`border-switches.ts`), never for `assign` alone. Four places
   did, and countries annexed whole were left out of all of them (D9013).
 - **Step 7a's pictures**: `docs/research/borders/photos-step7.e2e.ts` (its head says how).

@@ -6,19 +6,21 @@ import assert from 'node:assert/strict';
 import { cellsFor, Ground, Lattice, type Stack } from '../src/render-engine/front-names.ts';
 import { planeOf } from '../src/render-engine/label-place.ts';
 import { levelAt } from '../src/render-engine/front-field.ts';
-import { easeOf } from '../src/render-engine/front-moves.ts';
-import { underOf } from '../src/render-engine/front-layers.ts';
 import { makeView } from '../src/render-engine/camera.ts';
 import { MapRenderer } from '../src/render-engine/map-renderer.ts';
 import { World } from '../src/world-model/world.ts';
 import { Engine, type TransitionSpec } from '../src/temporal-engine/engine.ts';
 import * as cmd from '../src/domain/commands.ts';
 import { gregorian, add, instant, type Instant } from '../src/core-time/index.ts';
+import { setBorderMoves } from '../src/domain/border-switches.ts';
+import { defaultShot, timeAt } from '../src/presentation/sequence.ts';
+import { transitionOptions } from '../src/presentation/export-driver.ts';
+import { movingFilm, secondsFor } from '../src/presentation/film-moves.ts';
+import { playClock } from '../src/ui/border-play.ts';
+import { playedAt, type PlayStretch } from '../src/domain/border-moves.ts';
 import { lonLatToVec } from '../src/geo-kernel/vec.ts';
 import { ring, rng } from './helpers.ts';
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
-(globalThis as any).Path2D ??= class { addPath() {} moveTo() {} lineTo() {} closePath() {} rect() {} arc() {} };
+import { namesSeen, type Seen } from './names-seen.ts';
 
 const STILL: Stack = { moves: [], base: true };
 
@@ -69,9 +71,9 @@ test('the parcels under a grid: the same as asking for each place by itself', ()
 // ---- small histories
 
 type Box = [number, number, number, number];
-interface Step { at: number; to: string; land: Box; days: number; style?: TransitionSpec['style']; old?: boolean }
+/** `days`: told to take so long; `own`: its event's own seconds on the screen; neither: nothing told. */
+interface Step { at: number; to: string; land: Box; days?: number; own?: number; style?: TransitionSpec['style']; old?: boolean }
 const base = gregorian.fromCivil({ year: 1900, month: 1, day: 1 }), START = instant(-Infinity, 0), on = (d: number): Instant => { const day = Math.floor(d); return { ...add(base, day), ms: Math.round((d - day) * 86_400_000) }; };
-interface Seen { x: number; y: number; size: number; clear: number; lon: number; lat: number; on: string | null; lines: string }
 
 /** Countries with land each, and changes; `at` tells the names of a day as the renderer places them, `now` a fresh renderer's. */
 function history(start: Record<string, Box[]>, steps: Step[]) {
@@ -81,34 +83,25 @@ function history(start: Record<string, Box[]>, steps: Step[]) {
   for (const [name, boxes] of Object.entries(start)) cmd.paintTerritory(w, engine, { spaceId, layerId, rings: boxes.map(box), value: ids[name], snap: 1e-7, mode: { kind: 'correct', t: START }, transition: null });
   for (const s of steps) {
     const ev = cmd.createEvent(w, { name: `day ${s.at}`, start: on(s.at), end: null }).result;
-    cmd.paintTerritory(w, engine, { spaceId, layerId, ring: box(s.land), value: ids[s.to], snap: 1e-7, mode: { kind: 'new', eventId: ev, at: on(s.at) }, transition: { style: s.style ?? 'border', easing: 'smooth', ...(s.old ? {} : { inTurn: true }), for: { n: s.days, unit: 'day' } } as TransitionSpec });
+    cmd.paintTerritory(w, engine, { spaceId, layerId, ring: box(s.land), value: ids[s.to], snap: 1e-7, mode: { kind: 'new', eventId: ev, at: on(s.at) }, transition: !s.days ? null : { style: s.style ?? 'border', easing: 'smooth', ...(s.old ? {} : { inTurn: true }), for: { n: s.days, unit: 'day' } } as TransitionSpec });
+    if (s.own) cmd.setEventScreenSeconds(w, ev, s.own);
   }
-  const arr = w.arrangements.get(spaceId)!, entities = new Map(w.all('entity').map((e) => [e.id, e])), nameOf = new Map(Object.entries(ids).map(([n, id]) => [id, n])), lookOf = () => ({ roughness: 0, terrain: 0 }) as any;
-  const view = makeView({ lon: 7, lat: 3, zoom: Math.log2(360 / 18), rotation: 0, projection: 'equirectangular' }, 1916, 1118);
-  const see = (R: any, day: number): { names: Map<string, Seen>; shown(lon: number, lat: number): string | null } => {
-    const { tl, states, changing, sig, clock } = R.bordersAt(w, engine, spaceId, layerId, on(day), arr, undefined, { eventLooks: new Map(), project: null, own: false, lookOf }), env = R.moveEnv(arr, engine, spaceId, layerId, clock, lookOf);
-    const snap = R.snapFor(`${engine.revision}|${engine.stretchOf(on(day))}|${sig}`, arr, states, changing, engine, spaceId, layerId), groups = new Map<string, any>();
-    for (const cg of snap.groups.values()) {
-      let st = states.get(cg.lead === undefined || cg.lead < 0 ? cg.region.faces[0] : cg.lead);
-      if (cg.lead !== undefined && cg.lead < 0) { const u = underOf(st)!.find((x) => x.move === cg.id)!; st = { value: u.a.value, assignment: u.a, transition: { from: u.from, progress: u.progress, spec: u.spec } }; }
-      const { spec, progress: raw } = st.transition, m = env.moves.byMoveId(cg.id), progress = spec.style === 'fade' ? raw : easeOf(spec.easing, raw);
-      groups.set(cg.id, { a: st.assignment, ...(m ? { move: cg.id } : {}), spec, progress, raw, advance: spec.style !== 'fade', field: m && spec.style !== 'fade' && progress > 0 ? R.moveField(arr, env, m, st.assignment, spec, lookOf(), 108, 0) : null });
-    }
-    const labels = R.layerLabels(view, arr, snap, states, entities, null, null, { groups, engine, spaceId, layerId, tl, clock });
-    const shown = (lon: number, lat: number): string | null => {
-      const f = arr.locate(lonLatToVec(lon, lat)), st = states.get(f);
-      if (!st?.transition) return st?.value ?? null;
-      const list = [{ move: snap.groupOf.get(f)?.id, value: st.value, progress: st.transition.progress, from: st.transition.from }, ...(underOf(st) ?? []).map((u) => ({ move: u.move, value: u.a.value, progress: u.progress, from: u.from }))];
-      for (const l of list) { const g = groups.get(l.move); if (g && (g.field ? levelAt(g.field, lon, lat) <= g.progress : g.progress >= 0.5)) return l.value; }
-      return list[list.length - 1].from;
-    };
-    return { shown: (lon, lat) => nameOf.get(shown(lon, lat)!) ?? null, names: new Map(labels.map((l: any) => { const [lon, lat] = view.projection.invert!([l.x, l.y])!, kept = !l.stays || l.stays([l.x - 2 * l.size, l.y - l.size / 2, l.x + 2 * l.size, l.y + l.size / 2]); return [nameOf.get(l.entityId)!, { x: l.x, y: l.y, size: l.size, clear: kept ? l.style.opacity : 0, lon, lat, on: nameOf.get(shown(lon, lat)!) ?? null, lines: l.lines.join('/') }]; })) };
-  };
+  setBorderMoves(w, spaceId, { play: true }, 'The map');
+  const seen = namesSeen(w, engine, spaceId, layerId, makeView({ lon: 7, lat: 3, zoom: Math.log2(360 / 18), rotation: 0, projection: 'equirectangular' }, 1916, 1118));
   const kept = new MapRenderer();
   return {
-    at: (day: number) => see(kept, day).names, fresh: (day: number) => see(new MapRenderer(), day).names,
+    at: (day: number) => seen(kept, on(day)).names, fresh: (day: number) => seen(new MapRenderer(), on(day)).names,
+    /** The names in every picture of its film over so many years, or of Play at so many years a second. */
+    film: function* (from: number, years: number): Generator<Map<string, Seen>> {
+      const shot = movingFilm(w, engine, defaultShot(spaceId, { lon: 0, lat: 0, zoom: 3, rotation: 0, projection: 'equirectangular' }, on(from), on(from + 365 * years), 24, secondsFor(years))), R = new MapRenderer();
+      for (let f = 0; f < shot.frames; f++) yield seen(R, timeAt(shot, f), transitionOptions(shot, f)).names;
+    },
+    play: function* (from: number, rate: number, seconds: number): Generator<Map<string, Seen>> {
+      const segs: PlayStretch[] = [{ t: on(from), rate }], R = new MapRenderer();
+      for (let x = 0; x < seconds; x += 1 / 24) { const t = playedAt(segs, x); yield seen(R, t, playClock(spaceId, t, segs)).names; }
+    },
     /** How much of a box shows as a country's land. */
-    share: (day: number, name: string, [x0, y0, x1, y1]: Box): number => { const { shown } = see(kept, day); let n = 0; for (let i = 0; i < 40; i++) for (let j = 0; j < 30; j++) if (shown(x0 + ((x1 - x0) * (i + 0.5)) / 40, y0 + ((y1 - y0) * (j + 0.5)) / 30) === name) n++; return n / 1200; },
+    share: (day: number, name: string, [x0, y0, x1, y1]: Box): number => { const { shown } = seen(kept, on(day)); let n = 0; for (let i = 0; i < 40; i++) for (let j = 0; j < 30; j++) if (shown(x0 + ((x1 - x0) * (i + 0.5)) / 40, y0 + ((y1 - y0) * (j + 0.5)) / 30) === name) n++; return n / 1200; },
   };
 }
 const days = (from: number, to: number, step: number) => Array.from({ length: Math.floor((to - from) / step + 1e-6) + 1 }, (_, i) => from + i * step);
@@ -180,6 +173,26 @@ test('nothing jumps where a further move sets off, nor where one arrives, howeve
   steady(history(start, [{ at: 0, to: 'West', land: [2, 0, 10, 6], days: 120 }, { at: 45, to: 'Middle', land: [8, 0, 10, 6], days: 40 }]), days(-4, 140, 2), 'a counter-attack');
   // A fade and patches come to all of their land alike.
   steady(history(start, [{ at: 0, to: 'West', land: [2, 3, 6, 6], days: 60, style: 'fade' }, { at: 20, to: 'East', land: [6, 0, 10, 6], days: 60, style: 'dissolve' }]), days(-4, 90, 2), 'a fade and patches');
+});
+
+test('events with seconds of their own (D9030): a name goes with its land as it is shown, also where a later event waits', () => {
+  const start = { West: [[0, 0, 2, 6]] as Box[], Middle: [[2, 0, 9, 6]] as Box[], East: [[9, 0, 14, 6]] as Box[] };
+  const stories: Record<string, Step[]> = {
+    'two in a row, then one told nothing': [{ at: 0, to: 'West', land: [2, 0, 4, 6], own: 4 }, { at: 60, to: 'West', land: [4, 0, 6, 6], own: 4 }, { at: 120, to: 'West', land: [6, 0, 8, 6] }],
+    // The second waits for the first; what the third takes has gone by then.
+    'land lost elsewhere while the next one waits': [{ at: 0, to: 'East', land: [7, 0, 9, 6], own: 4 }, { at: 60, to: 'East', land: [5, 0, 7, 6], own: 4 }, { at: 90, to: 'South', land: [9, 0, 14, 6] }],
+    'taken, set free, taken once more': [{ at: 0, to: 'East', land: [5, 0, 9, 6], own: 3 }, { at: 60, to: 'Middle', land: [5, 0, 9, 6] }, { at: 100, to: 'South', land: [11, 0, 14, 6] }, { at: 140, to: 'East', land: [7, 0, 9, 6], own: 2 }],
+  };
+  for (const [what, steps] of Object.entries(stories)) for (const [way, pictures] of [['a film', history(start, steps).film(-200, 6)], ['a long film', history(start, steps).film(-200, 40)], ['Play', history(start, steps).play(-200, 1, 18)]] as const) {
+    const far = new Map<string, number[]>();
+    let was = new Map<string, Seen>(), n = 0;
+    for (const now of pictures) {
+      for (const [name, l] of now) if (l.clear > 0.35) assert.equal(l.on, name, `${what}, ${way}, ${(n / 24).toFixed(2)} s: ${name} stands on the land of ${l.on ?? 'nobody'}`);
+      for (const name of new Set([...was.keys(), ...now.keys()])) { const a = was.get(name), b = now.get(name); (far.get(name) ?? far.set(name, []).get(name)!)[n] = n && a && b ? Math.hypot(a.x - b.x, a.y - b.y) * Math.min(a.clear, b.clear) : 0; }
+      was = now; n++;
+    }
+    for (const [name, l] of far) l.forEach((d, k) => { const a = Math.max(l[k - 1] ?? 0, l[k - 2] ?? 0), b = Math.max(l[k + 1] ?? 0, l[k + 2] ?? 0); assert.ok(d < 40 || d < 2 * Math.max(a, b), `${what}, ${way}, ${(k / 24).toFixed(2)} s: ${name} jumps ${d.toFixed(0)} points (${a.toFixed(0)} before, ${b.toFixed(0)} after)`); });
+  }
 });
 
 test('the same picture played, scrubbed back and by itself', () => {

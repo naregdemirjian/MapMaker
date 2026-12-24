@@ -3,6 +3,38 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9033. Names go with the borders as they are shown, also where events wait; no name leaps when Play stops (24 December 2026)
+
+**Why.** Found by the parent session in its check of D9030.
+
+1. A picture of a film or of Play failed where one change waited at its border before an earlier one had set off (two events with
+   seconds of their own, then one told nothing).
+2. Names went through a country's changes in the order recorded, while events that wait are shown in another: a name stood on land
+   already lost, and leapt when the waiting event set off.
+3. Old: in Play a name's place was looked for a twelfth as finely (D65, made for dragging along the timeline). In six real histories
+   one name in eight stood more than 20 points off, and leapt when Play stopped.
+
+**What.** `front-names.ts` takes a country's changes in the order they are shown to set off (`setsOff`, from the clock). One that waits
+comes after what goes on meanwhile, also after others of its own date. In new work, Play and the preview of a film look for a name's
+place as finely as at rest.
+
+| | before | now |
+|---|---|---|
+| 60 histories by lot, films and Play, events with seconds of their own: failed | 22 of 120 | 0 |
+| the same, lengths told in dates: failed | 1 of 120 | 0 |
+| the same, events with seconds of their own: names that leapt over 200 points | 4 | 0 |
+| A name when Play stops (a step of the interface test) | leapt 206 points | stands |
+
+With nothing told every name stands where it stood. Names cost 0.9 ms a picture in Play (0.7).
+
+**Left**: where two places are as good a name may slide quickly (156 points a picture at most); right under a slow front a name's middle
+is a few points over the line for some pictures.
+
+**Checked**: every kept check of the area, on D9031 and this together; by lot 480 films and playings, none fails.
+
+**Held by** `border-names` (three stories, each failed before for a reason of its own), `border-waits` (three histories by lot) and a
+step of `border-moves-ui`. **Shared file**: `map-renderer.ts` (`namesNow`, one line of `render`).
+
 ### D9032. The local service names its own address alone (24 December 2026)
 
 **Why.** Found while checking D9031, not of this area: with two copies of the software from the command line, the second asked for an

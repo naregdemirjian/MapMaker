@@ -711,6 +711,34 @@ async function byHand(): Promise<void> {
     await page.getByTestId('change-routine-note').waitFor();
     assert.equal(await page.getByTestId('change-routine').isChecked(), false);
   });
+
+  await h.step('A name stands still when Play stops (D9033): found as finely while it plays as at rest', async () => {
+    // (Land where a coarse search for the name's place and a fine one end 250 points apart; then Play goes on for a year.)
+    const bent = await page.evaluate((box) => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench;
+      const found = (name: string, year: number, box: Array<[number, number]>): string => {
+        const id = s.execute((w: any) => B.commands.createEntity(w, { type_id: 'polity', name, color: '#77aa55' })), ev = s.execute((w: any) => B.commands.createEvent(w, { name: `${name} is founded`, start: B.gregorian.fromCivil({ year, month: 6, day: 1 }), end: null }));
+        const ring = box.flatMap(([x, y], i) => { const [u, v] = box[(i + 1) % box.length], n = Math.round(2 * Math.hypot(u - x, v - y)); return Array.from({ length: n }, (_, k) => B.lonLatToVec(x + ((u - x) * k) / n, y + ((v - y) * k) / n)); });
+        s.execute((w: any, e: any) => B.commands.paintTerritory(w, e, { spaceId: s.spaceId, layerId: s.layerId, ring, value: id, snap: 1e-7, mode: { kind: 'new', eventId: ev }, transition: null }));
+        return id;
+      };
+      const id = found('Bent', 1960, box);
+      found('Late', 1964, [[116, 57], [119, 57], [119, 60], [116, 60]]);
+      s.set({ selection: null, multi: null });
+      return id;
+    }, [[94, 58], [112, 65], [101, 67], [100, 63], [89, 61]] as Array<[number, number]>);
+    await stand(1960, 3, 1);
+    await playButton.click();
+    const seen = await page.evaluate((id) => new Promise<Array<{ day: number; at: number[] | null }>>((done) => {
+      const s = (window as any).__mapmaker.store, out: Array<{ day: number; at: number[] | null }> = [];
+      let still = 0;
+      const tick = () => { still = s.historyPlay.on || s.renderer.lastMoves.length ? 0 : still || performance.now(); const l = s.renderer.lastLabels.find((x: any) => x.entityId === id); out.push({ day: s.time.day, at: l ? [l.x, l.y, l.size] : null }); if (still && performance.now() - still > 700) done(out); else requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }), bent);
+    const from = await page.evaluate(() => (window as any).__mapmaker.bench.gregorian.fromCivil({ year: 1962, month: 9, day: 1 }).day), there = seen.filter((f) => f.day >= from), now = seen.at(-1)!.at!;
+    assert.ok(there.length > 20 && now, `${there.length} pictures`);
+    for (const { at } of there) assert.ok(at && Math.hypot(at[0] - now[0], at[1] - now[1]) < 2 && Math.abs(at[2] / now[2] - 1) < 0.01, `it stood at ${at?.map((v) => v.toFixed(1))}, at rest at ${now.map((v) => v.toFixed(1))}`);
+  });
 }
 
 // ---- the second part (D9008): the switches
