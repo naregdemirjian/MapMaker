@@ -78,8 +78,9 @@ export function drawMissileLook(ctx: Ctx, l: Float32Array, f: number, colour: st
   if (st.missile === 'symbol') {
     // Its path so far, plain; a dark hair under it, so that it reads on any ground.
     if (st.path !== false) {
-      // (Fainter towards where it came from: the way it flies reads, and many do not close up.)
-      const [sx, sy] = along(l, 0), fade = (rgb: string, a: number) => { const g = ctx.createLinearGradient(sx, sy, hx, hy); g.addColorStop(0, `rgba(${rgb},${0.3 * a})`); g.addColorStop(1, `rgba(${rgb},${a})`); return g; };
+      // (Fainter towards where it came from, and the more so the more fly together: the way it flies reads, and
+      // hundreds do not close up to a mat where their paths run together.)
+      const [sx, sy] = along(l, 0), fade = (rgb: string, a: number) => { const g = ctx.createLinearGradient(sx, sy, hx, hy); g.addColorStop(0, `rgba(${rgb},${0.3 * light * light * a})`); if (light < 1) g.addColorStop(0.6, `rgba(${rgb},${(0.08 + 0.34 * light) * a})`); g.addColorStop(1, `rgba(${rgb},${a})`); return g; };
       const c = colour.startsWith('#') && colour.length === 7 ? `${parseInt(colour.slice(1, 3), 16)},${parseInt(colour.slice(3, 5), 16)},${parseInt(colour.slice(5, 7), 16)}` : null, thin = 0.55 + 0.45 * light;
       ctx.globalAlpha = 1;
       if (light >= 1) { ctx.strokeStyle = fade('0,0,0', 0.34); ctx.lineWidth = 0.85 * w + 1.6 * u; stroke(ctx, l, 0, head); }
