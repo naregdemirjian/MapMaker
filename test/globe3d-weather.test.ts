@@ -181,3 +181,76 @@ test('by kind of world: a slow turner and a world with one face to its star have
   }
   assert.ok(weatherFields(prepareWeather(spec({ cloudAlbedo: 0.7 })), 0).bright > weatherFields(prepareWeather(spec()), 0).bright);
 });
+
+// ---- The app's side (src/ui/globe-weather.ts): which planets have weather, and what it is made from.
+import { hasWeather, weatherFrom, generatedWeather, ownClouds, cloudWidthAsked, OWN_CLOUDS_DEFAULT, WEATHER_W, WEATHER_H } from '../src/ui/globe-weather.ts';
+import { newDefinition, PRESETS, type PresetId } from '../src/planet/model/definition.ts';
+import { meshAt } from '../src/planet/mesh/icosphere.ts';
+import { cleanLooks, cleanSettings, planetLookOf, DEFAULT_SETTINGS, PLANET_LOOK_KEYS } from '../src/globe3d/settings.ts';
+import { PLANET_PRESETS, type PlanetParams } from '../src/terrain/planet.ts';
+
+/** A planet's model results made up by cell: sea in the west, land in the east rising to 3 km; warm, wetter at the equator. */
+function products(level: number) {
+  const mesh = meshAt(level), n = mesh.n, heights = new Float32Array(n), monthly = new Float32Array(12 * n), precipMonthly = new Float32Array(12 * n), currents = new Float32Array(n);
+  for (let c = 0; c < n; c++) {
+    const x = mesh.xyz[3 * c], y = mesh.xyz[3 * c + 1], z = mesh.xyz[3 * c + 2], lon = Math.atan2(y, x), lat = Math.asin(Math.max(-1, Math.min(1, z)));
+    heights[c] = lon < 0 ? -3000 : 3000 * Math.cos(lat);
+    for (let m = 0; m < 12; m++) { monthly[m * n + c] = 27 - 45 * Math.sin(lat) ** 2; precipMonthly[m * n + c] = 20 + 180 * Math.exp(-((lat / 0.15) ** 2)); }
+  }
+  return { temperature: { heights }, climate: { monthly, precipMonthly, currents } };
+}
+
+test('which planets have weather the globe makes clouds from: those with air, clouds asked for, and ground not too hot for water clouds', () => {
+  const without = (Object.keys(PRESETS) as PresetId[]).filter((k) => !hasWeather(newDefinition(k, 5))).sort();
+  // (A hothouse's deck, and a scorched world's steam, are another thing: not made here.)
+  assert.deepEqual(without, ['airless', 'hothouse', 'lava', 'scorched'], 'of the Planet Studio\'s kinds, all but these');
+  for (const k of ['earthlike', 'ocean', 'desert', 'frozen', 'tidally-locked', 'inactive'] as PresetId[]) assert.ok(hasWeather(newDefinition(k, 5)), k);
+  const none = newDefinition('earthlike', 5); none.atmosphere.clouds = 0;
+  assert.ok(!hasWeather(none), 'no clouds asked for: none made');
+  const thin = newDefinition('earthlike', 5); thin.atmosphere.pressureBar = 0.0002;
+  assert.ok(!hasWeather(thin), 'hardly any air: none');
+});
+
+test("a planet's weather from its model's results: its months by place, its sea and heights, its turning, its cloud setting", () => {
+  const def = newDefinition('earthlike', 5), level = 3, p = products(level);
+  const w = weatherFrom(def, level, p.temperature, p.climate)!;
+  assert.ok(w, 'an Earth-like planet has weather');
+  assert.equal(w.W, WEATHER_W); assert.equal(w.H, WEATHER_H);
+  assert.equal(w.temp.length, 12); assert.equal(w.rain.length, 12); assert.equal(w.lambda.length, 12);
+  assert.equal(w.temp[0].length, WEATHER_W * WEATHER_H);
+  const at = (a: Float32Array, lon: number, lat: number) => a[Math.floor(((90 - lat) / 180) * WEATHER_H) * WEATHER_W + Math.floor(((lon + 180) / 360) * WEATHER_W)];
+  assert.ok(at(w.sea, -90, 0) > 0.9 && at(w.sea, 90, 0) < 0.1, 'sea where its heights lie under the sea');
+  assert.ok(Math.abs(at(w.heightKm, 90, 0) - 3) < 0.3 && at(w.heightKm, -90, 0) === 0, 'heights in km, none under the sea');
+  assert.ok(at(w.temp[3], 90, 0) > at(w.temp[3], 90, 70) + 20, 'its months\' temperatures by place');
+  assert.ok(at(w.rain[3], -90, 0) > 4 * at(w.rain[3], -90, 40), 'and its rain');
+  assert.equal(w.radiusKm, def.body.radiusKm); assert.equal(w.clouds, def.atmosphere.clouds); assert.equal(w.seed, def.seed);
+  assert.ok(w.omega > 6e-5 && w.omega < 8e-5 && !w.retrograde && !w.locked, 'its turning: the Earth\'s day');
+  assert.ok(w.monthDays > 29 && w.monthDays < 32, 'a twelfth of its year');
+  const back = newDefinition('earthlike', 5); back.body.tiltDeg = 170;
+  assert.ok(weatherFrom(back, level, p.temperature, p.climate)!.retrograde, 'tilted over: turning the other way');
+  assert.equal(weatherFrom(def, level, p.temperature, p.climate, 0.2)!.clouds, 0.2, 'another cloud setting where one is meant');
+  assert.equal(weatherFrom(def, level, p.temperature, { monthly: p.climate.monthly }), null, 'no rain known: none');
+  assert.equal(weatherFrom(def, level, p.temperature, p.climate, 0), null, 'no clouds meant: none');
+  assert.equal(weatherFrom(newDefinition('airless', 5), level, p.temperature, p.climate), null, 'no air: none');
+});
+
+test('a generated planet\'s weather by its kind: none for a barren moon or a gas giant; fewer clouds on a hot desert', () => {
+  const of = (preset: string, radiusKm = 6371, sea = 0.6, warmth = 0) => generatedWeather({ ...PLANET_PRESETS.earthlike.params, preset, seed: 9 } as PlanetParams, radiusKm, sea, warmth);
+  assert.equal(of('moon'), null); assert.equal(of('gas'), null);
+  assert.equal(of('earthlike')!.clouds, 0.5); assert.equal(of('desert')!.clouds, 0.2); assert.equal(of('ice')!.clouds, 0.4);
+  const small = of('earthlike', 2000, 0.3)!;
+  assert.equal(small.def.body.radiusKm, 2000); assert.equal(small.def.water.oceanFraction, 0.3); assert.equal(small.def.seed, 9);
+  assert.ok(of('earthlike', 6371, 0.6, 3)!.def.atmosphere.co2 > 1.9 * of('earthlike')!.def.atmosphere.co2, 'warmer by more of the gas that warms');
+  assert.ok(hasWeather(small.def));
+});
+
+test('the switch and the kept looks: clouds as the app is built; a look kept before planets had clouds stays without them', () => {
+  assert.equal(ownClouds(), OWN_CLOUDS_DEFAULT, 'nothing kept on this computer: as built');
+  assert.equal(cloudWidthAsked(), null, 'the picture as wide as the card can');
+  for (const k of ['clouds', 'cloudAmount', 'cloudShadows']) assert.ok((PLANET_LOOK_KEYS as readonly string[]).includes(k), `a kept look holds ${k}`);
+  const { clouds: _c, cloudAmount: _a, cloudShadows: _s, ...before } = planetLookOf(DEFAULT_SETTINGS);
+  const looks = cleanLooks([{ name: 'Old', look: before }, { name: 'New', look: { ...before, clouds: true, cloudAmount: 0.6, cloudShadows: false } }]);
+  assert.equal(looks[0].look.clouds, false, 'kept before: its ground clear, as it was');
+  assert.deepEqual([looks[1].look.clouds, looks[1].look.cloudAmount, looks[1].look.cloudShadows], [true, 0.6, false], 'kept since: as chosen');
+  assert.equal(cleanSettings({}, 0).clouds, true, 'a globe not yet opened: clouds on');
+});

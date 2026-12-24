@@ -16,7 +16,7 @@ import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
 import { saveToExports } from './save-export.ts';
 import { inventedNow, openMayGlow, openSpec } from './globe-planet.ts';
-import { ownClouds } from './globe-weather.ts';
+import { cloudWidthAsked, ownClouds } from './globe-weather.ts';
 import { bareMap } from './globe-paint.ts';
 import { photoFirst } from './globe-heat.ts';
 import { borderPlayRuns } from './border-play.ts';
@@ -342,7 +342,7 @@ async function start(): Promise<void> {
       },
     });
     // (D1061) Close in, the Earth's clouds have fine shapes where invented planets have their weather (one switch).
-    view.cloudsFine = ownClouds();
+    view.cloudsFine = ownClouds(); view.cloudsWidth = cloudWidthAsked();
     view.setOwnFrame(ownFrame);
     view.hand = hand;
     view.points = points;
