@@ -6,7 +6,7 @@
 //   trial? (a patch of the planet's facts for the kit's hook, as the gases the Studio has no control for),
 //   preset? | over? [lon, lat, km, heading, pitch, lens] | sun? [degrees from the place under the star, distance in
 //   radii, lens, lift] (the whole planet from there: 0 its lit face, 90 half lit, 160 a crescent, 176 the ring of air
-//   against the star) | low? [degrees from the place under the star, km up, lens, pitch] (low orbit, looking towards the star),
+//   against the star) | low? [degrees from the place under the star, km up, lens, pitch, turn] (low orbit, looking towards the star, or turned from it: 180 looks away),
 //   aim? [degrees up, lens], shift? (the clock on by so many minutes), W?, H? }
 // Stills by the globe's own `picture` (the finest quality, no panels), so two copies of the app can be laid dot on dot.
 import { join, resolve } from 'node:path'; import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -73,7 +73,7 @@ try {
         const sw = norm(f.sun.p), sv = norm(add(add(mul(rv, dot(sw, cw.right)), mul(uv, dot(sw, cw.up))), mul(fv, dot(sw, cw.fwd))));
         const e = norm(cross([0, 0, 1], sv)), n = cross(sv, e), at = (a) => add(mul(sv, Math.cos(a * deg)), mul(e, Math.sin(a * deg)));
         if (s.sun) { const [a, d, fov, lift = 0] = s.sun, p = at(a), l = lift * deg; v.goTo({ pos: mul(p, R * d), fwd: norm(add(mul(p, -Math.cos(l)), mul(n, Math.sin(l)))), up: norm(add(mul(n, Math.cos(l)), mul(p, Math.sin(l)))), fov }, true); }
-        else { const [a, h, fov, pitch = 0] = s.low, p = at(a), t = add(mul(sv, Math.sin(a * deg)), mul(e, -Math.cos(a * deg))), q = pitch * deg; v.goTo({ pos: mul(p, R + h), fwd: norm(add(mul(t, Math.cos(q)), mul(p, Math.sin(q)))), up: norm(add(mul(p, Math.cos(q)), mul(t, -Math.sin(q)))), fov }, true); }
+        else { const [a, h, fov, pitch = 0, turn = 0] = s.low, p = at(a), t0 = add(mul(sv, Math.sin(a * deg)), mul(e, -Math.cos(a * deg))), side = [p[1] * t0[2] - p[2] * t0[1], p[2] * t0[0] - p[0] * t0[2], p[0] * t0[1] - p[1] * t0[0]], t = add(mul(t0, Math.cos(turn * deg)), mul(side, Math.sin(turn * deg))), q = pitch * deg; v.goTo({ pos: mul(p, R + h), fwd: norm(add(mul(t, Math.cos(q)), mul(p, Math.sin(q)))), up: norm(add(mul(p, Math.cos(q)), mul(t, -Math.sin(q)))), fov }, true); }
       }
       if (s.aim) { const w = v.view, a = s.aim[0] * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); v.goTo({ pos: w.pos, fwd: w.fwd.map((x, i) => x * c + w.up[i] * n), up: w.up.map((x, i) => x * c - w.fwd[i] * n), fov: s.aim[1] }, true); }
       if (s.shift) v.set({ time: v.settings.time + s.shift * 60000 });

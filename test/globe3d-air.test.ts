@@ -150,3 +150,23 @@ test("a planet's bare dry ground read from its picture: land neither green nor w
   assert.ok(g.colour[0] > g.colour[1] && g.colour[1] > g.colour[2] && Math.abs(g.colour[0] - ((180 / 255 + 0.055) / 1.055) ** 2.4) < 1e-6);
   assert.equal(dryGround(new Uint8ClampedArray(W * H * 4).fill(255), new Uint8ClampedArray(W * H * 4).fill(255), W, H).dry, 0);
 });
+
+test("(D1071, D1072) the day's edge in the scene's program: a cloud lit where its top stands and by the side it shows the eye, only where the star stands low; the sky's light left in the Moon's shadow", async () => {
+  const { compositeShader, airShader } = await import('../src/globe3d/shaders.ts');
+  const src = compositeShader('earth'), invented = compositeShader('invented');
+  assert.match(invented, /float edge = 1\.0 - smoothstep\(0\.08, 0\.25, mu\);/);
+  assert.match(airShader('earth'), /\(sR \+ sM\) \* ms \* eclipseSky\(ecl\)/);
+  // (By day nothing of a cloud's light changes: the edge's weight is 0 from a star 14.5 degrees up, and every new term is times it.)
+  assert.match(src, /float edge = 1\.0 - smoothstep\(0\.08, 0\.25, mu\);/);
+  assert.match(src, /float rt = r \+ edge \* u_cloudH \* \(1\.4 \* c - 0\.6\);/);
+  assert.match(src, /tilt \+= edge \* \(/);
+  const edge = (mu: number) => { const t = Math.min(1, Math.max(0, (mu - 0.08) / 0.17)); return 1 - t * t * (3 - 2 * t); };
+  assert.equal(edge(0.25), 0); assert.equal(edge(0.9), 0); assert.equal(edge(0.05), 1); assert.equal(edge(-0.1), 1);
+  // (The side a rough layer shows: looked at flatly with the light at the day's edge, lit as by a star 28 degrees up; against the light, shaded; straight down, as before.)
+  const seen = (mu: number, flat: number, withLight: number) => { const lean = Math.min(1, 0.3 * flat); return (mu + lean * withLight * Math.sqrt(1 - mu * mu)) / Math.sqrt(1 + lean * lean); };
+  assert.ok(seen(0, 2, 1) > 0.45 && seen(0, 2, 1) < 0.55 && seen(0, 2, -1) < 0 && seen(0.05, 0, 1) === 0.05);
+  // (The Moon's shadow: no sunlight, two thousandths of the sky's own light; outside it and by day exactly as it was.)
+  assert.match(src, /float eclipseSky\(float ecl\) \{ return ecl \+ \(1\.0 - ecl\) \* 0\.002; \}/);
+  const sky = (ecl: number) => ecl + (1 - ecl) * 0.002;
+  assert.equal(sky(1), 1); assert.equal(sky(0), 0.002);
+});

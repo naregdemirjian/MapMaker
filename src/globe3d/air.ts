@@ -54,8 +54,10 @@ interface Haze { beta: number; ext: Vec3; omega: Vec3; g: number; H: number }
 /** The haze's column over the ground for each unit at the ground, beyond its own depth: the high haze (shaders.ts hazeHigh), in the air's scale heights. */
 const HIGH_COLUMN = HAZE_HIGH * (0.5 + 1.1 * HAZE_LAYER);
 /**
- * (D1066) Dust in the air of a planet with bare dry ground: an optical depth of 0.3 where all its face is such ground
- * (Mars: 0.15 in the clear half of its year, 0.4 in the dusty half, https://link.springer.com/10.1007/s11214-024-01092-z),
+ * (D1066) Dust in the air of a planet with bare dry ground: an optical depth of 0.15 where all its face is such ground
+ * (Mars: 0.15 in the clear half of its year, 0.4 in the dusty half, https://link.springer.com/10.1007/s11214-024-01092-z;
+ * the clear season's, by the eye: at 0.3 the ground's marks washed out as they do not on photographs of Mars, and
+ * the app's own Mars, set beside photographs, has less still),
  * as much less as less of its face is (the Earth, a tenth of it desert: 0.03, as its dust is measured, and in the
  * Earth's own haze here already: so only what is beyond a tenth counts); none under air
  * too thin to lift it (a guess: from half a millibar, all of it from three). As deep as the air where nothing washes
@@ -63,7 +65,7 @@ const HIGH_COLUMN = HAZE_HIGH * (0.5 + 1.1 * HAZE_LAYER);
  * on, by a rule fitted on Mars (ground 0.33, 0.18, 0.07 in red, green, blue: dust that scatters 0.97, 0.91, 0.77 of
  * what it meets).
  */
-export const DUST_DEPTH = 0.3;
+export const DUST_DEPTH = 0.15;
 const EARTH_DRY = 0.1;
 export function dustOf(pressureBar: number, H: number, ground?: { dry: number; colour: Vec3 }): Haze | null {
   // (Beyond the Earth's share of such ground, a tenth: the Earth's own haze, which every air here has, holds its dust already.)

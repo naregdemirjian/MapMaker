@@ -3,6 +3,43 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1072. Clouds at the day's edge: lit where their tops stand, and by the side they show the eye (24 December 2026)
+
+**Why.** Step 3c, the day's edge (idea 13). Photographs from orbit show the clouds of the day's edge gold, orange and
+pink over a deck already in blue shade. Here they faded to grey and a dull brown: every cloud was lit as a level
+sheet at one height, so at the edge it got a tenth of the light, and the sky's blue outweighed it.
+
+**What** (`shadeCloud`, shaders.ts), both only where the star stands low (all of it under 5 degrees, none from 14.5:
+by day a cloud's light is as it was, to the last bit, a test holds the weight):
+1. **Its top's height.** A thick cloud's top stands high (to 1.8 times the clouds' height), a thin one's low (from
+   0.4). The light and the star's setting are reckoned there: the high top's light has come through thinner air
+   (paler, later), the low one's is deep orange and ends sooner.
+2. **The side it shows.** A cloud layer is rough. Looked at flatly with the light (the star behind the eye), the eye
+   sees the sides its bumps turn to the star, lit squarely; against the light, their shaded sides; straight down, as
+   before. The side seen leans toward the eye by the bumps' slope squared (0.3: a slope of a half, a guess for a
+   mixed sky) times the tangent of how flatly the eye looks, 45 degrees at most.
+With D1071's sky light past a cloud's own sunset: lit tops, then clouds in the twilight's blue, then night.
+
+**Seen** (sheet 2, the Earth and an own planet, before and now beside photographs): with the light, the clouds of the
+edge go cream, gold, orange, then blue-grey, where they were grey and brown; from afar a warm band along the edge;
+against the light they are a little darker (their shaded sides). **Not as the photographs yet**: the pink is an
+orange (the pink of photographs is red light on clouds with the blue sky's light strong on them, and a camera's
+longer exposure; the eye here opens half-way, D1023, left as it is), and no cloud throws a long shadow on another
+(clouds have no height in the picture: the clouds' second round).
+
+**The air's own bands** (orange, white, light blue under deep blue): measured, not changed. Through a long lens they
+are as wide and coloured as the photographs' (sheet 2); in a wide view they are a thin line because the air is thin:
+100 km at 2,300 km is 2.5 degrees, 50 dots of 1,200 at a 62-degree lens. The ring of air against the star is there
+from far enough (from 13 of the Earth's radii on; nearer, the air at the limb lies in the planet's shadow): 3 to 4
+dots wide at 1,200, blue outside, white, red inside, brightest where the star stands behind it.
+
+**Dark gradients' steps: looked for, not found.** Stills and the live view, the night's rim, the ground past the
+day's edge, the corona, the sky by night, the eye at the look's and at the true sky's setting, enlarged 3 to 25 times
+brighter: every dot wanders by one from its neighbour (the last picture's grain, FINAL_FS, is there in both paths),
+no flat patch in the canvas (16-dot blocks counted), no band seen. Nothing was changed. **Not tested**: the user's
+own card and screen. If steps show there, the mend to try is a grain of two throws instead of one in the last
+picture (it changes every dot of every picture by one, so it was not done blind).
+
 ### D1071. The sky of a total eclipse is a deep blue, not black; clouds past the day's edge get the twilight's light (24 December 2026)
 
 **Why.** Step 3c, the day's edge (the plan's idea 13). In the Moon's shadow the air was drawn with no light at all:
@@ -74,7 +111,8 @@ nothing in clear gas makes tan, so none is painted. Tan and cream come from dust
 
 **What.** The app reads the planet's bare dry ground from its own picture (`dryGround`: the share of its face that
 is land neither green nor white, and its mean colour; a guess where plants are brown). `dustOf` (air.ts): an optical
-depth of 0.3 where all the face is such ground (Mars: 0.15 to 0.4), less as less is; only what is beyond the Earth's
+depth of 0.15 where all the face is such ground (Mars: 0.15 in its clear season to 0.4; **tried and not kept**: 0.3,
+which washed the ground's marks out as photographs of Mars do not), less as less is; only what is beyond the Earth's
 tenth counts (the Earth's own haze, which every air here has, holds its dust already); none under air too thin to
 lift it (a guess: from half a millibar, all of it from three). As deep as the air on a dry world, low where rain
 washes it out. Its colour is the ground's: fine dust scatters far more than the ground it lies on reflects, by a

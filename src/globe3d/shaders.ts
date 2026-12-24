@@ -860,9 +860,23 @@ float ringDensity(float r) {
 vec3 shadeCloud(vec3 xc, vec3 rd, vec3 l, float c, float tilt) {
   vec3 n = normalize(xc);
   float r = length(xc), mu = dot(n, l);
-  vec3 sunT = u_atmo > 0.5 ? transmittance(r, sunMu(r, mu)) : vec3(1.0);
+  // (D1072) At the day's edge a cloud is lit where its top stands: a thick cloud's high (to 1.8 times the clouds'
+  // height), a thin one's low (from 0.4 times). The high top is in light that has come the long way through thinner
+  // air (paler, pink where the low one's is deep orange) and keeps it after the low cloud's star has set: lit tops
+  // over a deck in the sky's blue, as from orbit. Only where the star stands low (under some 14 degrees): by day a
+  // cloud's light is as it was, to the last bit.
+  float edge = 1.0 - smoothstep(0.08, 0.25, mu);
+  float rt = r + edge * u_cloudH * (1.4 * c - 0.6);
+  // (D1072) ...and a cloud layer is rough. Seen with the light (the star behind the eye) it shows the sides its
+  // bumps turn to the star: lit squarely, where its level top is only grazed (the pink clouds of the day's edge
+  // from orbit); seen against the light, their shaded sides. The side seen leans toward the eye by the bumps'
+  // slope (a half, squared: 0.3) times the tangent of how flatly the eye looks, to 45 degrees at most.
+  vec3 eh = -rd - dot(-rd, n) * n;
+  float lean = min(1.0, 0.3 * length(eh) / max(dot(-rd, n), 0.05));
+  tilt += edge * ((mu + lean * dot(eh, l) / max(length(eh), 1e-4)) / sqrt(1.0 + lean * lean) - mu);
+  vec3 sunT = u_atmo > 0.5 ? transmittance(rt, sunMu(rt, mu)) : vec3(1.0);
   float ecl = moonEclipse(xc);
-  float vis = aboveHorizon(r, mu) * ecl;
+  float vis = aboveHorizon(rt, mu) * ecl;
   float wrap = clamp((mu + tilt + 0.12) / 1.12, 0.0, 1.0);
   float fwd = pow(max(dot(rd, l), 0.0), 8.0) * 0.6;
   vec3 E = u_sunE * sunT * vis;
