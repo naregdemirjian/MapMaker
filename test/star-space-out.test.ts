@@ -73,14 +73,14 @@ test('the dust maps of the tiles lie on one net of points, a point of dust to a 
   for (const turn of [0, 180, 27]) {
     const f = flat(5096, 3880, 41.7, turn), t = tilesOf(f.w, f.h), room = tileRoom(f.unit);
     const p = 41.7, sizes = new Set<string>();
-    let x0: number | null = null, y0: number | null = null;
+    let x0 = NaN, y0 = NaN;
     for (let i = 0; i < t.nx * t.ny; i++) {
       const at = tileAt(t, i), d = tileDust(f, at.x, at.y, at.w, at.h, room);
       assert.ok(Math.abs(d.ppl - p) < 1e-9 && Math.abs(d.w - d.cols / p) < 1e-9 && Math.abs(d.h - d.rows / p) < 1e-9);
       sizes.add(`${d.cols}x${d.rows}`);
       // One net: every dust map starts a whole number of points from every other.
-      x0 ??= d.x; y0 ??= d.y;
-      const ox = (d.x - x0) * p, oy = (d.y - y0) * p;
+      if (Number.isNaN(x0)) { x0 = d.x; y0 = d.y; }
+      const ox: number = (d.x - x0) * p, oy: number = (d.y - y0) * p;
       assert.ok(Math.abs(ox - Math.round(ox)) < 1e-6 && Math.abs(oy - Math.round(oy)) < 1e-6, `turned ${turn}: tile ${i} lies on the net (${ox}, ${oy})`);
       // Room: every corner of the tile lies at least `room` points inside its dust map.
       const m = f.map, det = m[0] * m[3] - m[1] * m[2];
