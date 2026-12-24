@@ -182,6 +182,8 @@ export interface FrameOptions {
   heat?: { noonK: number; thin: number; starK: number; turns: boolean; rock: Vec3; bare: number; mostK: number; leastK: number; strength: number } | null;
   /** (D1060) The clouds' picture given is an invented planet's weather. */
   cloudsMade?: boolean;
+  /** (D1061) Close in, the Earth's own cloud picture gets fine shapes. */
+  cloudsFine?: boolean;
 }
 
 /** (The last star's face: the same star is drawn frame after frame.) */
@@ -433,7 +435,8 @@ export function makeFrame(o: FrameOptions): Frame {
     // (D1008) ...and one whose ground glows now, the kind with its heat.
     ...(w.id === 'invented' ? (heat ? { scene: 'hot' as const, heat } : { scene: 'invented' as const }) : {}),
     // (D1060) ...and its own weather for clouds, where it has one.
-    ...(w.id === 'invented' && o.cloudsMade && textures.u_clouds ? { cloudsMade: true as const } : {}),
+    ...((w.id === 'invented' || w.id === 'earth') && o.cloudsMade && textures.u_clouds ? { cloudsMade: true as const } : {}),
+    ...(w.id === 'earth' && o.cloudsFine && textures.u_clouds ? { cloudsFine: true as const } : {}),
   };
 }
 

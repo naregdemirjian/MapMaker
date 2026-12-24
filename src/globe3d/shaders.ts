@@ -263,6 +263,8 @@ uniform sampler2D u_night;
 uniform sampler2D u_clouds;
 // (D1060) 1: the clouds' picture is an invented planet's weather (weather-gl.ts: how thick, and of what kind); 0: the Earth's photograph.
 uniform float u_cloudMade;
+// (D1061) 1: close in, the clouds have fine shapes (an invented planet's weather always; the Earth's photograph when asked).
+uniform float u_cloudFine;
 #endif
 #ifdef RELIEF
 uniform sampler2D u_nrm;
@@ -516,6 +518,18 @@ float madeUpClouds(vec3 b) {
 }
 #endif
 
+#ifdef CLOUDS
+// The clouds' picture at a place: how thick the cloud is (the look's amount in it) and of what kind (x, y). An
+// invented planet's weather says both (D1060). The Earth's photograph does not say the kind: thin cloud there is
+// mostly heaps, thick cloud sheets.
+vec2 cloudKindAt(vec3 b) {
+  if (u_hasClouds < 0.5) return vec2(0.0);
+  vec4 t = sphereTex(u_clouds, lonlatUV(b));
+  if (u_cloudMade > 0.5) return vec2(t.r * u_cloudGain, t.g);
+  // (The Earth's own photograph: a sheet everywhere, so close in thick and thin in soft lumps and no more.)
+  return vec2(clamp((t.r - 0.06) * 1.15, 0.0, 1.0) * u_cloudGain, 0.0);
+}
+#endif
 float cloudAt(vec3 b) {
 #ifdef CLOUDS
   if (u_kind == 0 || u_kind == 5) {
@@ -534,52 +548,56 @@ float cloudAt(vec3 b) {
 }
 
 #ifdef CLOUDS
-// ---- (D1061) Clouds close in: what is finer than their picture's dots, by lot (lumps of ever smaller size, each
-// shown once it is some dots wide on the screen); from afar nothing of it, and the picture as it is.
-// A dot of the clouds' picture on the ground (km), and how far the fine shapes show at a place whose screen dot is
-// foot km wide (0: not at all, the picture alone).
+// ---- (D1061) Clouds close in: what is finer than their picture's dots, by lot. Three sizes of single clouds, each a
+// third of the size before, each shown once its clouds are some dots wide on the screen; until then it lies as an
+// even veil of the same thickness, so that from afar the picture is as it is.
+// A dot of the clouds' picture on the ground (km), the largest fine clouds' cell (a little over a dot), and how far
+// the fine shapes show at a place whose screen dot is foot km wide (0: not at all, the picture alone).
 float cloudTexel() { return 6.2832 * u_Rg / float(textureSize(u_clouds, 0).x); }
-float cloudNear(float foot) { float lam = 2.0 * cloudTexel(); return 1.0 - smoothstep(0.25 * lam, 0.5 * lam, foot); }
-float cloudLot(ivec3 p) { return float(hash(uint(p.x) * 73856093u ^ uint(p.y) * 19349663u ^ uint(p.z) * 83492791u) >> 8) / 8388607.5 - 1.0; }
-float cloudNoise(vec3 p) {
-  ivec3 i = ivec3(floor(p)); vec3 f = fract(p); vec3 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(cloudLot(i), cloudLot(i + ivec3(1,0,0)), u.x), mix(cloudLot(i + ivec3(0,1,0)), cloudLot(i + ivec3(1,1,0)), u.x), u.y),
-             mix(mix(cloudLot(i + ivec3(0,0,1)), cloudLot(i + ivec3(1,0,1)), u.x), mix(cloudLot(i + ivec3(0,1,1)), cloudLot(i + ivec3(1,1,1)), u.x), u.y), u.z);
-}
-// The cloud at a place with its fine shapes: c: how thick its picture says (the look's amount in it); kind: 0 a
-// sheet, a half heaps, 1 a deck. Sheets are lumpy and fray at their edges; heaps stand as single clouds, as many as
-// make up the picture's thickness seen from afar; decks crack into cells.
-float cloudFine(vec3 b, float c, float kind, float foot) {
-  float near = cloudNear(foot);
-  if (near <= 0.0 || c <= 0.0) return c;
-  float lam = 2.0 * cloudTexel(), a = 1.0, sum = 0.0, norm = 0.0, first = 0.0;
-  vec3 q = b * u_Rg;
-  for (int k = 0; k < 5; k++) {
-    float w = 1.0 - smoothstep(0.25 * lam, 0.5 * lam, foot);
-    if (w <= 0.0) break;
-    float n = cloudNoise(q / lam + 19.7 * float(k + 1));
-    if (k == 0) first = n;
-    sum += a * w * n; norm += a * a * w * w;
-    lam *= 0.4; a *= 0.62; q = q.yzx;
+float cloudCell() { return 1.3 * cloudTexel(); }
+float cloudNear(float foot) { return u_cloudFine * (1.0 - smoothstep(0.12, 0.3, foot / cloudCell())); }
+// Points strewn through the planet's body, one to a cell of a lattice, each with a lot of its own: the least, over
+// the eight cells about a place, of a point's lot plus 2.6 times its distance squared (in cells). Under a level
+// there is cloud: a ball about each point, the larger the smaller its lot; how far under, how thick (a dome).
+float cloudCells(vec3 p) {
+  vec3 g = floor(p - 0.5), f = p - g;
+  ivec3 c0 = ivec3(g);
+  float m = 9.0;
+  for (int k = 0; k < 8; k++) {
+    ivec3 o = ivec3(k & 1, (k >> 1) & 1, k >> 2), c = c0 + o;
+    uint h = hash(uint(c.x) * 73856093u ^ uint(c.y) * 19349663u ^ uint(c.z) * 83492791u);
+    vec3 d = vec3(o) + 0.2 + 0.6 * vec3(float(h & 255u), float((h >> 8) & 255u), float((h >> 16) & 255u)) / 255.0 - f;
+    m = min(m, float(h >> 24) / 255.0 + 2.6 * dot(d, d));
   }
-  float d = sum / (0.31 * sqrt(norm));                               // lumps of every size shown: about -2 to 2
-  float sheet = clamp(c + 0.5 * d * pow(c, 0.6) * (1.0 - c), 0.0, 1.0);
-  // Heaps: single clouds over the share of the ground that keeps the picture's thickness.
-  float top = clamp(0.35 + 1.1 * c, 0.0, 1.0), share = clamp(c / top, 0.02, 0.98), mark = -log(share / (1.0 - share)) / 1.7;
-  float heaps = top * smoothstep(mark - 0.12, mark + 0.75, d + 0.3);
-  // Decks: cells, cracked where the largest lumps' sign turns.
-  float deck = c * (1.0 - 0.7 * (1.0 - smoothstep(0.0, 0.14, abs(first)))) * 1.08 * (1.0 + 0.12 * d);
-  float fine = kind < 0.5 ? mix(sheet, heaps, kind * 2.0) : mix(heaps, deck, kind * 2.0 - 1.0);
-  return mix(c, clamp(fine, 0.0, 1.0), near);
+  return m;
 }
-// How thick the cloud is and of what kind (x, y), from its picture alone. (The Earth's photograph does not say the
-// kind: thin cloud there is mostly heaps, thick cloud sheets.)
-vec2 cloudKindAt(vec3 b) {
-  if (u_hasClouds < 0.5) return vec2(0.0);
-  vec4 t = sphereTex(u_clouds, lonlatUV(b));
-  if (u_cloudMade > 0.5) return vec2(t.r * u_cloudGain, t.g);
-  float c = clamp((t.r - 0.06) * 1.15, 0.0, 1.0);
-  return vec2(c * u_cloudGain, 0.5 * (1.0 - smoothstep(0.3, 0.65, c)));
+// The level over which a share x of the fine shapes' sum lies (the sum set to a mean of 0 and a spread of 1: nearly
+// the bell curve's).
+float cloudLevel(float x) { return -0.62 * log(x / (1.0 - x)); }
+// The cloud at a place with its fine shapes. c: how thick its picture says (the look's amount in it); kind: 0 a
+// sheet, a half heaps, 1 a deck. Three sizes of cells summed, each 2.4 times smaller than the one before (lumps with
+// smaller lumps on them), each showing once it is some dots wide on the screen; the largest a little over a dot of
+// the picture. A sheet is thick and thin in soft lumps; a deck a pavement of soft cells with thin dark cracks; heaps
+// stand as single clouds, soft at their edges, as much of the sky as the picture says. The mean stays the picture's.
+float cloudFine(vec3 b, float c, float kind, float foot) {
+  float s = cloudCell(), w1 = 1.0 - smoothstep(0.12, 0.3, foot / s);
+  if (w1 <= 0.0) return c;
+  float wS = clamp(1.0 - 2.0 * kind, 0.0, 1.0), wD = clamp(2.0 * kind - 1.0, 0.0, 1.0), wH = 1.0 - wS - wD;
+  vec3 q = b * (u_Rg / s);
+  float l1 = (1.16 - cloudCells(q)) / 0.45, z = l1, n = 1.0;
+  s /= 2.4; q = q.yzx * 2.4 + 7.31;
+  float w2 = 1.0 - smoothstep(0.12, 0.3, foot / s);
+  if (w2 > 0.0) {
+    z += 0.62 * w2 * (1.16 - cloudCells(q)) / 0.45; n += 0.38 * w2 * w2;
+    float w3 = 1.0 - smoothstep(0.12, 0.3, 2.4 * foot / s);
+    if (w3 > 0.0) { z += 0.4 * w3 * (1.16 - cloudCells(q.yzx * 2.4 + 7.31)) / 0.45; n += 0.16 * w3 * w3; }
+  }
+  z /= sqrt(n);
+  float fS = c * (1.0 + (u_cloudMade > 0.5 ? 0.2 : 0.3) * z);
+  float fD = c * (1.0 + 0.12 * z) * (1.0 - 0.6 * smoothstep(0.6, 1.3, -l1));
+  float top = clamp(0.4 + 0.9 * c, 0.0, 1.0), over = z - cloudLevel(clamp(c / top, 0.01, 0.97));
+  float fH = top * smoothstep(-0.5, 0.5, over) * (0.85 + 0.3 * clamp(over, 0.0, 1.0));
+  return clamp(mix(c, wS * fS + wH * fH + wD * fD, w1), 0.0, 1.0);
 }
 #endif
 
@@ -747,11 +765,16 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   if (u_cloudShadow > 0.0 && muS > -0.2) {
     vec3 xs = x + l * (u_cloudH / max(muS, 0.08));
     float foot = length(u_pC + x) * 2.0 * u_tanHalf / u_res.y;
-    if ((u_kind == 0 || u_kind == 5) && cloudNear(foot) > 0.0) {
-      // (D1061) Close in, the shadows of the clouds as they are drawn there.
-      vec3 bs = u_pFrame * normalize(xs); vec2 ck = cloudKindAt(bs);
-      shadow = 1.0 - u_cloudShadow * cloudFine(bs, ck.x, ck.y, foot);
-    } else shadow = 1.0 - u_cloudShadow * cloudAt(u_pFrame * normalize(xs));
+    vec3 bs = u_pFrame * normalize(xs);
+    float cs = cloudAt(bs);
+    // (D1061) Close in, the shadows of the clouds as they are drawn there. (The picture is read outside the
+    // branch and the fine shapes, which read no picture, inside it: so the card keeps it a branch, and a place seen
+    // from afar pays nothing for them.)
+    bool fine = (u_kind == 0 || u_kind == 5) && u_hasClouds > 0.5 && cloudNear(foot) > 0.0;
+    vec2 ck = vec2(0.0);
+    if (fine) ck = cloudKindAt(bs);
+    if (fine && ck.x > 0.0) cs = cloudFine(bs, ck.x, ck.y, foot);
+    shadow = 1.0 - u_cloudShadow * cs;
   }
 #endif
   vec3 E = u_sunE * sunT * vis * shadow;
@@ -831,7 +854,7 @@ vec3 shadeCloud(vec3 xc, vec3 rd, vec3 l, float c, float tilt) {
   float fwd = pow(max(dot(rd, l), 0.0), 8.0) * 0.6;
   vec3 E = u_sunE * sunT * vis;
   // (An invented planet's weather: its thin cloud greyer, its thickest as white as the Earth's.)
-  float body = u_cloudMade > 0.5 ? 0.6 + 0.4 * c * c : 0.75 + 0.25 * c;
+  float body = u_cloudMade > 0.5 ? 0.66 + 0.34 * c : 0.75 + 0.25 * c;
   vec3 col = E * 0.9 / PI * (wrap * body + fwd);
   col += (u_atmo > 0.5 ? u_sunE * multiScat(r, mu) * PI * 0.5 * vis : vec3(0.0));
   col += vec3(0.85) / PI * u_sunE * u_fill * 0.6;
@@ -1135,13 +1158,19 @@ vec3 lightOf(Hit h, vec3 rd) {
       // (D1060, D1061) An invented planet's weather, and any cloud close in: read where the eye's line meets the
       // clouds' height (they stand over the ground), with their fine shapes, and lit by their own slopes (the
       // thicker the cloud the higher its top: toward the star its lit side, away from it its shaded side).
-      if (u_cloudMade > 0.5 || cloudNear(foot) > 0.0) {
-        vec3 bc = u_pFrame * normalize(xc); vec2 ck = cloudKindAt(bc);
-        c = cloudFine(bc, ck.x, ck.y, foot);
-        vec3 nc = normalize(xc), px = dFdx(xc), py = dFdy(xc), ax = cross(py, nc), ay = cross(nc, px);
-        float det = dot(px, ax);
+      // (The fine shapes read no picture and are alone in their branch, as for the shadow.)
+      bool own = (u_kind == 0 || u_kind == 5) && u_hasClouds > 0.5 && (u_cloudMade > 0.5 || cloudNear(foot) > 0.0);
+      vec3 bc = u_pFrame * normalize(xc);
+      vec2 ck = vec2(0.0);
+      if (own) ck = cloudKindAt(bc);
+      float cf = ck.x;
+      if (own && cf > 0.0 && cloudNear(foot) > 0.0) cf = cloudFine(bc, cf, ck.y, foot);
+      vec3 nc = normalize(xc), px = dFdx(xc), py = dFdy(xc), ax = cross(py, nc), ay = cross(nc, px);
+      float gx = dFdx(cf), gy = dFdy(cf), det = dot(px, ax);
+      if (own) {
+        c = cf;
         if (abs(det) > 1e-9) {
-          vec3 slope = (dFdx(c) * ax + dFdy(c) * ay) / det * mix(mix(3.0, 7.0, min(1.0, ck.y * 2.0)), 1.2, max(0.0, ck.y * 2.0 - 1.0));
+          vec3 slope = (gx * ax + gy * ay) / det * mix(mix(3.0, 7.0, min(1.0, ck.y * 2.0)), 1.2, max(0.0, ck.y * 2.0 - 1.0));
           slope *= min(1.0, 1.5 / max(length(slope), 1e-6)) * (u_cloudMade > 0.5 ? 1.0 : cloudNear(foot));
           tilt = dot(normalize(nc - slope), l) - dot(nc, l);
         }

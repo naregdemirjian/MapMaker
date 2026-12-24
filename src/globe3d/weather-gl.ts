@@ -88,6 +88,22 @@ float lumps(vec3 p, vec2 uv, float largest, int count, float hours, float power,
   return n / sqrt(max(s, 1e-6));
 }
 
+// Billows by lot: round lumps with smaller lumps on them, about the points strewn through the block of noise; sizes
+// from the largest (km), each 2.2 times smaller; the air carried so many hours. About -0.3 between lumps to 1 at
+// their middles.
+float billows(vec3 p, vec2 uv, float largest, int count, float hours, float k0) {
+  float n = 0.0, s = 0.0, a = 1.0, L = largest;
+  mat3 turn = mat3(1.0);
+  vec3 at = ago(p, uv, hours * u_grow);
+  for (int k = 0; k < 6; k++) {
+    if (k >= count || L < 2.2 * u_texelKm) break;
+    turn = TURN * turn;
+    n += a * (1.0 - 2.4 * noise4(turn * (at * (u_radius / L)) + 5.7 * (k0 + float(k)) + u_seed).g);
+    s += a; a *= 0.55; L /= 2.2;
+  }
+  return n / max(s, 1e-6);
+}
+
 // How thick, by how far a place stands above the least that is cloud there (0: the thickest; 1: the thin edge): the
 // curve of the Earth's own cloud picture.
 float thick(float t) {
@@ -110,7 +126,7 @@ void main() {
   // ---- what the shapes are made of
   float wide = lumps(p, uv, 2600.0 * g, 8, 30.0, 0.36, 0.0, 0, false);
   float fine = lumps(p, uv, 330.0 * g, 5, 7.0, 0.22, 20.0, 0, false);
-  float streaks = lumps(p, uv, 420.0 * g, 5, 15.0, 0.16, 100.0, 0, true);
+  float streaks = lumps(p, uv, 420.0 * g, 6, 15.0, 0.16, 100.0, 0, true);
   float patches = lumps(p, uv, 3600.0 * g, 4, 20.0, 0.55, 120.0, 0, false);
   float clump = lumps(p, uv, 1300.0, 7, 16.0, 0.3, 80.0, 0, false);
   float groups = lumps(p, uv, 700.0, 4, 10.0, 0.5, 140.0, 0, false);
@@ -124,23 +140,29 @@ void main() {
   float blobs = (1.0 - 2.4 * c2.g) + 0.6 * (1.0 - 2.4 * c1.g);          // heaps: about the cells' middles
   float rings = 1.0 - 6.0 * c1.b + 0.4 * (1.0 - 2.4 * c2.g);            // open cells: cloud on the cells' walls
   float closed = min(1.0, 5.0 * c1.b);                                    // closed cells: cloud within, cracks between
-  float cores = 1.0 - 2.2 * c0.g;                                         // towers' groups
+  // Towers: groups of thunder clouds, lumpy; and what the wind has carried off them since, their anvils: the same
+  // groups where the air here was some hours ago, the fainter the longer ago.
+  float cores = billows(p, uv, 230.0, 4, 3.0, 220.0);
+  float trail = max(max(0.92 * billows(p, uv, 230.0, 2, 5.5, 220.0), 0.84 * billows(p, uv, 230.0, 2, 8.0, 220.0)), 0.76 * billows(p, uv, 230.0, 2, 11.0, 220.0));
+  float puffy = billows(p, uv, 62.0, 3, 4.0, 240.0);                      // heaps' own lumps
   // ---- each kind of weather's own measure: sheets (storms), heaps (the trade seas, cold air over sea, warm land), towers, decks
   float coldAir = clamp(-rise, 0.0, 1.0) * sea, T = C.b * 50.0;
-  float storm = 1.4 * rise + 0.8 * front * clamp(rise + 0.3, 0.0, 1.0) + (0.4 + 0.3 * front) * wide + 0.1 * fine + 0.6 * (0.55 + 0.75 * front) * streaks;
-  float heaps = 0.75 * groups + 0.45 * patches + 0.25 * wide + 0.5 * blobs + 0.25 * streaks;
-  float line = 0.8 * clump + 0.3 * wide + 0.5 * patches + 0.5 * cores;
-  float deck = 0.7 * wide + 0.3 * fine + 0.35 * closed;
+  float storm = 1.6 * rise + 1.2 * front * clamp(rise + 0.4, 0.0, 1.0) + 0.3 * wide + 0.1 * fine + 0.25 * streaks;
+  // (Heaps in wide fields with wide clear seas between; towers in great clusters, lumpy at their edges.)
+  float heaps = 0.9 * patches + 0.55 * wide + 0.5 * groups + 0.25 * blobs + 0.15 * streaks;
+  float line = 1.0 * clump + 0.3 * wide + 0.5 * patches + 0.7 * max(cores, trail);
+  float deck = 0.8 * wide + 0.3 * fine + 0.15 * closed;
   vec4 kinds = vec4(storm, heaps, line, deck);
   if (u_pass == 0) { o = kinds; return; }
   // ---- laid together: each where it belongs, the strongest showing
   vec4 z = (kinds - u_mean) / u_dev;
   // Towers: over the sea along the rain's line, and scattered where the sea is warmest; over land wherever it is warm and rains.
   float byBelt = sqrt(belt), rainSea = max(near, 0.65 * smoothstep(27.0, 29.5, T) * towers) * sea, rainLand = towers * (1.0 - sea);
-  z.x += -2.2 * (1.0 - byBelt) + 0.35 * cold;
-  z.y += -0.8 * max(rainSea, rainLand) - 2.0 * deckHere - 0.6 * cold - 1.2 * smoothstep(2.0, 4.5, height);
+  // (Where it freezes, flat grey sheets and decks; hardly heaps.)
+  z.x += -2.2 * (1.0 - byBelt) * (1.0 - 0.7 * cold) + 0.35 * cold;
+  z.y += -0.8 * max(rainSea, rainLand) - 2.0 * deckHere - 1.6 * cold - 1.2 * smoothstep(2.0, 4.5, height);
   z.z = 1.5 * z.z + 2.4 * rainSea + 1.6 * rainLand - 2.4;
-  z.w += 3.2 * deckHere - 1.6;
+  z.w += 3.2 * deckHere - 1.6 + 1.0 * cold * sea;
   const float K = 3.0;
   float m = max(max(z.x, z.y), max(z.z, z.w));
   vec4 e = exp(K * (z - m));
@@ -150,34 +172,47 @@ void main() {
   // ---- the picture: cloud where the place's rank is over 1 - cover
   float above = textureLod(u_rank, vec2(((clamp(index, ${LO.toFixed(1)}, ${HI.toFixed(1)}) - ${LO.toFixed(1)}) / ${(HI - LO).toFixed(1)} * ${BINS.toFixed(1)} + 0.5) / ${BINS.toFixed(1)}, uv.y), 0.0).r;
   float t = clamp(above / max(cover, 1e-3), 0.0, 1.0), base = thick(t);
-  // Heaps stand in patterns: dots, arcs (the walls of cells), round groups; in cold air over sea, open cells.
-  float dots = clamp(1.7 - 3.6 * c2.g, 0.0, 1.0), arcs = 1.0 - smoothstep(0.02, 0.16, c1.b), flowers = smoothstep(0.55, 0.25, c0.g);
+  // Heaps stand in fields: mostly a fine mottle (clouds too small for a dot of the picture, more here, fewer there);
+  // in places round groups with clear air about each; in cold air over sea, open cells: cloud on the cells' walls.
+  float mottle = (0.55 + 0.65 * smoothstep(-0.25, 0.75, puffy)) * (1.0 + 0.35 * clamp(groups, -1.0, 1.0));
+  float flowers = 0.08 + 1.5 * smoothstep(0.55, 0.25, c0.g) * (0.55 + 0.45 * smoothstep(-0.2, 0.5, puffy));
+  float open = 0.12 + 1.35 * (1.0 - smoothstep(0.03, 0.2, c1.b)) * (0.6 + 0.4 * smoothstep(-0.2, 0.5, puffy));
   float pick = 0.5 + 0.5 * clamp(groups * 0.8, -1.0, 1.0);
-  float pattern = mix(mix(max(dots, 0.8 * arcs), max(flowers, 0.6 * dots), smoothstep(0.55, 0.9, pick)), max(arcs, 0.7 * dots), coldAir);
+  float pattern = mix(mix(mottle, flowers, smoothstep(0.6, 0.9, pick)), open, coldAir);
   // (Not everywhere alike: in places many, in places few.)
-  pattern *= mix(0.25, 1.0, smoothstep(-0.3, 0.7, fine)) * mix(0.5, 1.0, smoothstep(-0.6, 0.4, clump));
-  // How thick, by kind: sheets as the Earth's; heaps thin seen from afar (thicker over warm wet land); towers bright
-  // to their edge; decks flat, cracked between their cells.
-  float cS = pow(base, 0.65) * (1.0 + 0.16 * streaks * step(0.001, base));
-  float cH = (0.5 + 0.3 * rainLand) * pow(base, 0.85) * (0.12 + 1.9 * pattern);
-  float cT = pow(base, 0.55);
-  float cD = 0.62 * pow(base, 0.4) * (0.7 + 0.3 * closed);
+  pattern *= mix(0.6, 1.4, smoothstep(-0.5, 0.7, fine)) * mix(0.75, 1.3, smoothstep(-0.6, 0.4, clump));
+  // How thick, by kind, each about the Earth's own share of thick and thin: sheets thick over most of their width and
+  // fibrous (drawn out along the air's way, thick and thin in strands); heaps by their fields (thicker over warm wet
+  // land); towers bright to their edge; decks flat, cracked between their cells.
+  float cS = pow(base, 0.6) * clamp(1.0 + 0.26 * streaks + 0.16 * fine + 0.2 * front + 0.3 * (puffy - 0.25), 0.2, 1.6);
+  float cH = (1.0 + 0.4 * rainLand) * pow(base, 0.85) * pattern;
+  // (A tower is bright to its edge and lumpy; its anvil a thin veil.)
+  float anvil = 1.0 - smoothstep(-0.15, 0.1, cores - trail);
+  float cT = pow(base, 0.4) * clamp(0.78 + 0.5 * cores, 0.45, 1.3) * mix(1.0, 0.5, anvil);
+  float cD = 0.8 * pow(base, 0.35) * (0.86 + 0.14 * closed) * (0.85 + 0.15 * clamp(fine, -1.0, 1.0));
   float c = clamp(dot(w, vec4(cS, cH, cT, cD)), 0.0, 1.0) * min(u_bright, 1.0);
   // (The kind: 0 a sheet, a half heaps, 1 a deck; a tower's thin rim is a sheet, its anvil.)
-  float kind = clamp(0.5 * w.y + 0.5 * w.z * (1.0 - smoothstep(0.3, 0.65, t)) + w.w, 0.0, 1.0);
+  float kind = clamp(0.5 * w.y + 0.5 * w.z * (1.0 - anvil) + w.w, 0.0, 1.0);
   o = vec4(c, kind, 0.0, 1.0);
 }`;
 
 interface Program { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null }
 
-/** How large a cloud picture a card can hold and draw into: 4,096 across where it can, else 2,048. */
+/**
+ * How large a cloud picture a card makes: 8,192 across (as the Earth's own, a dot 5 km) where the card holds
+ * pictures of twice that (the able cards of these years), else 4,096 where it can, else 2,048.
+ */
 export function cloudPictureWidth(gl: WebGL2RenderingContext): number {
   const most = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, (gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array)[0]);
-  return most >= 4096 ? 4096 : 2048;
+  return most >= 16384 ? 8192 : most >= 4096 ? 4096 : 2048;
 }
 
-/** A cloud picture in the making: `step` draws its next strip and says whether it is finished; `texture` is the picture (its smaller levels made at the end); the share of the sky asked for and drawn. */
-export interface CloudJob { texture: WebGLTexture; width: number; height: number; step: () => boolean; done: boolean; asked: number; drawn: number }
+/**
+ * A cloud picture in the making: `step` draws its next strip (of so many rows; a sixteenth of the picture if not
+ * said) and says whether it is finished; `texture` is the picture (its smaller levels made at the end); the share of
+ * the sky asked for and drawn.
+ */
+export interface CloudJob { texture: WebGLTexture; width: number; height: number; step: (rows?: number) => boolean; done: boolean; asked: number; drawn: number }
 
 /** Makes cloud pictures from weather on a card. Its programs and its noise are made when first needed, and kept. */
 export class WeatherMaker {
@@ -262,7 +297,7 @@ export class WeatherMaker {
   }
 
   /** One go of the weather's program into a picture w by h (rows y0 to y1 of it). */
-  private draw(f: WeatherFields, pass: number, w: number, h: number, width: number, stats: { mean: number[]; dev: number[] }, y0 = 0, y1 = h): void {
+  private draw(f: WeatherFields, pass: number, w: number, h: number, width: number, stats: { mean: number[]; dev: number[] }, y0 = 0, y1 = h, x0 = 0, x1 = w): void {
     const gl = this.gl, P = this.progs!.weather, F = this.fields!;
     gl.useProgram(P.p); gl.bindVertexArray(this.vao);
     const bind = (unit: number, target: number, t: WebGLTexture, name: string) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t); gl.uniform1i(P.u(name), unit); };
@@ -277,7 +312,7 @@ export class WeatherMaker {
     // (Whatever the globe's own drawing left switched on stays out of this, and is as it was after.)
     const blend = gl.isEnabled(gl.BLEND), cut = gl.isEnabled(gl.SCISSOR_TEST), box = gl.getParameter(gl.SCISSOR_BOX) as Int32Array;
     gl.viewport(0, 0, w, h);
-    gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y0, w, y1 - y0);
+    gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.scissor(box[0], box[1], box[2], box[3]);
     if (!cut) gl.disable(gl.SCISSOR_TEST);
@@ -299,9 +334,10 @@ export class WeatherMaker {
   /**
    * Begins a cloud picture of a weather, `width` dots across (half as many down). What comes before the picture
    * itself is done at once (two small goes, read back); the picture is then drawn strip by strip, one each call of
-   * the job's `step` (the caller spreads them over frames), `strips` in all.
+   * the job's `step` (the caller spreads them over frames), `strips` in all. (`only`: a part of the picture alone,
+   * its dots from the west and the north: for the kit, which tries a recipe on one region of a large picture.)
    */
-  begin(f: WeatherFields, width: number, strips = 16): CloudJob {
+  begin(f: WeatherFields, width: number, strips = 16, only?: [x0: number, y0: number, x1: number, y1: number]): CloudJob {
     const gl = this.gl;
     this.ready(true); this.stock(); this.give(f);
     const height = width >> 1, one = { mean: [0, 0, 0, 0], dev: [1, 1, 1, 1] };
@@ -352,16 +388,19 @@ export class WeatherMaker {
     gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(width)) + 1, gl.RG8, width, height);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    let strip = 0;
+    let row = 0;
     const job: CloudJob = {
       texture, width, height, done: false, asked: asked / weight, drawn: drawn / weight,
-      step: () => {
+      step: (rows = Math.ceil(height / strips)) => {
         if (job.done) return true;
         const fb = gl.createFramebuffer()!;
         gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-        this.draw(f, 2, width, height, width, stats, Math.round((strip * height) / strips), Math.round(((strip + 1) * height) / strips));
+        const r0 = row, r1 = Math.min(height, row + Math.max(1, Math.round(rows)));
+        if (only) this.draw(f, 2, width, height, width, stats, Math.max(r0, only[1]), Math.min(r1, only[3]), only[0], only[2]);
+        else this.draw(f, 2, width, height, width, stats, r0, r1);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
-        if (++strip < strips) return false;
+        row = r1;
+        if (row < height) return false;
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         gl.generateMipmap(gl.TEXTURE_2D);
