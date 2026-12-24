@@ -68,22 +68,22 @@ export function wavesOf(seed: number): Waves {
 }
 
 /**
- * Cells one unit across with their middles strewn by lot: how far a place stands from the wall between its own cell
- * and the nearest other (0 on a wall, about half a unit in a cell's middle). Space swept into bubbles has its gas in
- * such walls.
+ * Bubbles by lot, about one to a unit of space, each 0.3 to 0.62 units in radius (so that neighbours meet and cross):
+ * how far a place stands from the nearest bubble's skin. Space swept by young stars' winds and bursts has its gas
+ * gathered in such skins: curved sheets, seen as arcs and lanes where the eye looks along them.
  */
 export function wallsOf(seed: number): Waves {
   const s = seed | 0;
   return (x: number, y: number, z: number): number => {
     const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
-    let f1 = 1e9, f2 = 1e9;
+    let best = 1e9;
     for (let k = -1; k <= 1; k++) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
       let h = (Math.imul(xi + i, 374761393) + Math.imul(yi + j, 668265263) + Math.imul(zi + k, 1274126177) + s) | 0;
       h = Math.imul(h ^ (h >>> 13), 1274126177); h = Math.imul(h ^ (h >>> 15), 2246822519); h ^= h >>> 16;
-      const dx = xi + i + (h & 1023) / 1024 - x, dy = yi + j + ((h >>> 10) & 1023) / 1024 - y, dz = zi + k + ((h >>> 20) & 1023) / 1024 - z;
-      const d = dx * dx + dy * dy + dz * dz;
-      if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+      const dx = xi + i + (h & 255) / 256 - x, dy = yi + j + ((h >>> 8) & 255) / 256 - y, dz = zi + k + ((h >>> 16) & 255) / 256 - z;
+      const d = Math.abs(Math.sqrt(dx * dx + dy * dy + dz * dz) - (0.3 + 0.32 * ((h >>> 24) & 255) / 255));
+      if (d < best) best = d;
     }
-    return 0.5 * (Math.sqrt(f2) - Math.sqrt(f1));
+    return best;
   };
 }

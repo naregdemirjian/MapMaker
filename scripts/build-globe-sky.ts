@@ -1,8 +1,8 @@
 // Makes the sky behind the globe (D1040): the app's own sky, from the app's own model of a galaxy seen from within
 // (src/globe3d/sky-maker.ts), in the form the globe draws (D444): the smooth light as a picture, the stars as points.
 // Nothing is read from any photograph or star map; the real bright stars for the real Earth's sky come from the list
-// in data/globe/ made by scripts/fetch-sky-stars.mjs (Wikidata, public domain).
-//   node --disable-warning=ExperimentalWarning scripts/build-globe-sky.ts <out folder> [--size 4096] [--raw] [--no-webp]
+// scripts/sky-bright-stars.json made by scripts/fetch-sky-stars.mjs (Wikidata, public domain).
+//   node --disable-warning=ExperimentalWarning scripts/build-globe-sky.ts <out folder> [--size 4096] [--raw] [--no-webp] [--only stars|glow]
 // Writes sky-glow.webp (the glow, `size` by half of it), sky-stars.bin (the faint stars, every world's),
 // sky-stars-own.bin (the bright stars by lot, for invented worlds) and, with the list at hand, sky-stars-earth.bin (the
 // real bright stars, for the real solar system's worlds). `--raw` also keeps the light as numbers (glow.f32, stars.f32)
@@ -39,8 +39,9 @@ if (!isMainThread) {
   // ---- the work, shared out over the processors
   const jobs: Job[] = [];
   const PARTS = 32, BAND = 8;
-  for (let p = 0; p < PARTS; p++) jobs.push({ kind: 'stars', part: p, parts: PARTS });
-  for (let y = 0; y < H; y += BAND) jobs.push({ kind: 'glow', W, H, y0: y, y1: Math.min(H, y + BAND) });
+  const only = value('--only', '');
+  if (only !== 'glow') for (let p = 0; p < PARTS; p++) jobs.push({ kind: 'stars', part: p, parts: PARTS });
+  if (only !== 'stars') for (let y = 0; y < H; y += BAND) jobs.push({ kind: 'glow', W, H, y0: y, y1: Math.min(H, y + BAND) });
   const glow = new Float32Array(W * H * 3);
   const parts: Array<{ dir: Float32Array; mag: Float32Array; rgb: Float32Array }> = [];
   let left = jobs.length, rowsDone = 0;
@@ -70,13 +71,13 @@ if (!isMainThread) {
   const n = parts.reduce((s, p) => s + p.mag.length, 0);
   const dir = new Float32Array(n * 3), mag = new Float32Array(n), rgb = new Float32Array(n * 3);
   { let at = 0; for (const p of parts) { dir.set(p.dir, at * 3); mag.set(p.mag, at); rgb.set(p.rgb, at * 3); at += p.mag.length; } }
-  log(n, 'stars to magnitude', place.limit, '; to 6.5:', mag.filter((m) => m < 6.5).length, '; to 3:', mag.filter((m) => m < 3).length);
-  if (raw) {
+  log(n, 'stars to magnitude', place.limit, '; brighter than', [0, 1, 2, 3, 4, 5, 6, 6.5, 7, 8, 9, 10].map((v) => `${v}: ${mag.filter((m) => m < v).length}`).join(', '));
+  if (raw && only !== 'glow') {
     const all = new Float32Array(n * 7);
     for (let i = 0; i < n; i++) all.set([dir[3 * i], dir[3 * i + 1], dir[3 * i + 2], mag[i], rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]], i * 7);
     writeFileSync(join(out, 'stars.f32'), Buffer.from(all.buffer));
-    writeFileSync(join(out, 'glow.f32'), Buffer.from(glow.buffer));
   }
+  if (raw && only !== 'stars') writeFileSync(join(out, 'glow.f32'), Buffer.from(glow.buffer));
   const write = (name: string, pick: (i: number) => boolean, from: { dir: Float32Array; mag: Float32Array; rgb: Float32Array }) => {
     const idx: number[] = [];
     for (let i = 0; i < from.mag.length; i++) if (pick(i)) idx.push(i);
@@ -93,7 +94,7 @@ if (!isMainThread) {
   const model = { dir, mag, rgb };
   write('sky-stars.bin', (i) => mag[i] >= BRIGHT_FROM, model);
   write('sky-stars-own.bin', (i) => mag[i] < BRIGHT_FROM, model);
-  const list = 'data/globe/sky-bright-stars.json';
+  const list = 'scripts/sky-bright-stars.json';
   if (existsSync(list)) {
     // The real bright stars: where each stands (degrees, the equator and equinox of 2000), its magnitude and its temperature.
     const real = JSON.parse(readFileSync(list, 'utf8')) as { stars: Array<[number, number, number, number]> };
@@ -122,7 +123,7 @@ if (!isMainThread) {
     }
   }
   if (raw) writeFileSync(join(out, 'glow.rgba'), Buffer.from(px.buffer));
-  if (!flag('--no-webp')) {
+  if (!flag('--no-webp') && only !== 'stars') {
     // (The test browser writes the WebP, as scripts/fetch-earth-photo.mjs does.)
     const { chromium } = await import('playwright');
     const browser = await chromium.launch(), page = await browser.newPage();
