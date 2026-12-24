@@ -170,7 +170,9 @@ try {
     const plain = await shotPic('plain', 'all', 1);
     assert.ok(!plain.deep && !plain.error, 'without the card the frame is drawn by what stands in');
     const stack = await shotPic('plainStack', 'stack', 1), d = await differ('plain', 'plainStack');
-    assert.ok(!stack.deep && d.mean < 0.5, `and its layers stack as ever (mean ${d.mean})`);
+    // (The older drawing's own measure: its many faint layers round to a mean of half a step, with "Deep field" too.)
+    console.log(`    what stands in, layers stacked against the full picture: largest difference ${d.most} of 255, mean ${d.mean.toFixed(4)}`);
+    assert.ok(!stack.deep && d.mean < 1 && d.most <= 8, `and its layers stack as the older looks' do (mean ${d.mean}, largest ${d.most})`);
     const light = await t.measure('plain');
     assert.ok(light.mean > 3, `it is a picture, not a black one (mean lightness ${light.mean.toFixed(1)})`);
     await p.evaluate(() => (window as any).__mapmaker.setStarSpaceCard(true));
@@ -258,11 +260,15 @@ try {
     const seen = new Set<number>();
     for (let y = 40; y < still.height; y += 13) for (let x = 40; x < still.width; x += 13) { const i = (y * still.width + x) * 4; seen.add((still.data[i] >> 2) * 4096 + (still.data[i + 1] >> 2) * 64 + (still.data[i + 2] >> 2)); }
     assert.ok(seen.size > 400, `the still shows dust and light, not one colour of space (${seen.size} colours)`);
-    // No seam where the strips and the tiles meet (the tiles are 1,240 by 877).
+    // No step where the tiles meet (they are 1,240 by 877): the two rows on the sides of the seam differ no more than
+    // the rows right beside them do (the map's names and lines cross here, so rows far off are no measure).
     const rowDiff = (y: number) => { let d = 0; for (let x = 0; x < still.width * 4; x++) d += Math.abs(still.data[y * still.width * 4 + x] - still.data[(y - 1) * still.width * 4 + x]); return d / (still.width * 4); };
-    const join1 = rowDiff(877), usual = Math.max(...[820, 840, 860, 890, 910, 930].map(rowDiff));
-    console.log(`    the still: ${join1.toFixed(2)} across the tiles' seam, up to ${usual.toFixed(2)} between rows elsewhere`);
-    assert.ok(join1 <= usual * 1.5 + 0.5, `no seam in the still (${join1} at the seam, up to ${usual} elsewhere)`);
+    const colDiff = (x: number) => { let d = 0; for (let y = 0; y < still.height; y++) for (let c = 0; c < 4; c++) d += Math.abs(still.data[(y * still.width + x) * 4 + c] - still.data[(y * still.width + x - 1) * 4 + c]); return d / (still.height * 4); };
+    for (const [what, at, f] of [['row', 877, rowDiff], ['column', 1240, colDiff]] as const) {
+      const seam = f(at), beside = Math.max(f(at - 2), f(at - 1), f(at + 1), f(at + 2));
+      console.log(`    the still: ${seam.toFixed(2)} of 255 across the tiles' seam at ${what} ${at}, up to ${beside.toFixed(2)} between the rows right beside it`);
+      assert.ok(seam <= beside * 1.25 + 0.3, `no seam in the still at ${what} ${at} (${seam} across it, up to ${beside} beside it)`);
+    }
     await p.getByTestId('mode-stars').click();
   });
 
