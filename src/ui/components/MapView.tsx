@@ -48,7 +48,8 @@ import { isFeatureKind } from '../../render-engine/feature-style.ts';
 import { finishFeatureDrawing } from './Features.tsx';
 import { placementMode } from './Characters.tsx';
 import { placedSources, disasterLook, disasterSize } from './Fields.tsx';
-import { chosenStrikes, chosenMark, setMark, ctrlClickStrike, toggleChosen } from '../disaster-looks-ui.ts';
+import { chosenStrikes, chosenMark, setMark, ctrlClickStrike, toggleChosen, pressCondition, takeOneOut } from '../disaster-looks-ui.ts';
+import { newConditionSource } from '../../domain/condition-looks.ts';
 import { disasterThings, disasterAt, disasterOfFeature, type DisasterThing } from '../../domain/disaster-things.ts';
 import { regionIndex } from './Regions.tsx';
 import { drawStateGuides } from '../guides.ts';
@@ -1790,7 +1791,7 @@ function TheMap() {
       if (!ll) return;
       const layer = s.world.get('layer', s.fieldLayerId);
       if (!layer || layer.kind !== 'field' || layer.space_id !== s.spaceId) { store.toast('Choose or make a conditions layer first (+ Layer, Conditions).', 'refusal'); return; }
-      store.execute((wd) => cmd.addFieldSource(wd, { layerId: layer.id, name: '', at: ll, mode: placementMode(), source: { ...s.fieldSource, form: 2, seed: 1 + Math.floor(Math.random() * 999_983) } }));
+      store.execute((wd) => cmd.addFieldSource(wd, { layerId: layer.id, name: '', at: ll, mode: placementMode(), source: { ...newConditionSource(s.fieldSource, layer.style), form: 2, seed: 1 + Math.floor(Math.random() * 999_983) } }));
       // (D362: each of the shapes of D362, a shape of its own.)
       return;
     }
@@ -2320,6 +2321,8 @@ function TheMap() {
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 2) { if (store.pageNow() !== 'history' && !countryAt(d.startX, d.startY)) store.set({ selection: null }); return; }
     // (D13001) Ctrl-click on a nuclear strike: added to those chosen together, or taken out of them.
     if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0 && s.tool === 'select' && (e.ctrlKey || e.metaKey) && ctrlClickStrike(screenToLonLat(view, d.startX, d.startY), 10 * radiansPerPixel(view))) return;
+    // (D13009) On a condition placed by itself, where one is chosen already.
+    if (d.kind === 'pan' && d.moved < 4 && !presentation && e.button === 0 && s.tool === 'select' && (e.ctrlKey || e.metaKey) && pressCondition(screenToLonLat(view, d.startX, d.startY), 10 * radiansPerPixel(view), e)) return;
     // (D7005) A city, a person, an area, a line or a point likewise, where one is chosen already.
     if (d.kind === 'pan' && d.moved < 4 && !presentation && !lookOnly && e.button === 0 && s.tool === 'select' && (e.ctrlKey || e.metaKey) && ctrlPress(view, [d.startX, d.startY])) return;
     // Ctrl-click (D189): the country there added to those chosen, or taken out of them.
@@ -2368,7 +2371,11 @@ function TheMap() {
       if (s.tool === 'select' && store.pageNow() !== 'looks') {
         const at = screenToLonLat(view, d.startX, d.startY), sp = store.world!.get('map_space', store.spaceId), R = (sp?.kind === 'plane' ? radiusOf(sp) : sp?.radius_m ?? 6371008.8) / 1000;
         const hit = at ? disasterAt(store.world!, store.spaceId, store.time, at[0], at[1], 10 * radiansPerPixel(view) * R, R, compare) : null;
+        // (D13009) Alt+click on one of many brushed at once: taken out of them, a thing of its own.
+        if (hit && e.altKey && takeOneOut(hit, at, 10 * radiansPerPixel(view) * R)) return;
         if (hit) { store.set({ selection: { kind: 'disaster', id: hit }, multi: null }); return; }
+        // (D13009) A condition placed by itself, seen under the pointer.
+        if (pressCondition(at, 10 * radiansPerPixel(view), {})) return;
       }
       // (D565, mapstudio-56) A stroke of the sculpting brush on Map Studio's map (a mountain range, an island): near its
       // line, or inside an outline. (A disaster's crater moves with its disaster, and is left to it.)

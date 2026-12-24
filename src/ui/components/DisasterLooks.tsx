@@ -16,6 +16,8 @@ import { isSlow, LIFE_SECONDS } from '../../domain/disaster-real.ts';
 import { Api } from '../api.ts';
 import { assetUrl } from '../../render-engine/assets.ts';
 import { drawLookPicture, drawSignPicture } from '../../render-engine/disaster-draw.ts';
+import { OwnLooksRow } from './OwnLooksRow.tsx';
+import { disasterWearer, giveOwnLook, lookKindOfDisaster, lookToSave, usualNameFor, wornBy } from '../../domain/own-looks.ts';
 import { looksUi, setLookScope, clearChosen, chosenStrikes, strikesInScope, playStrikes, tryLook, setPlaceLook, setPlaceOther } from '../disaster-looks-ui.ts';
 
 /** A small picture of a look, drawn by the look's own drawing. */
@@ -74,6 +76,7 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
   const tryOn = (change: LookChange | null) => tryLook(change ? named.map((x) => x.id) : null, change ?? undefined);
   // (D13002) Many strikes brushed at once are one thing here: "this attack"; the numbers count strikes, not things.
   const set = th.set, total = strikeCount(all);
+  const ownKind = lookKindOfDisaster(kind);
   // (The three fit side by side: "All 1,000", without the kind's word, where there is no room for it.)
   const oneWords = set ? (strike ? 'This attack' : 'This stroke') : 'This one', chosenWords = `Chosen${chosen.length ? ` ${chosen.length}` : ''}`;
   const allWords = oneWords.length + chosenWords.length + count(total).length <= 25 ? count(total) : total.toLocaleString('en');
@@ -113,6 +116,10 @@ export function DisasterLooks({ th }: { th: DisasterThing }) {
           )}
         </div>
       </div>
+      {/* (D13009) Looks of one's own of this kind: saved from here, given again by a press. */}
+      {ownKind && <OwnLooksRow kind={ownKind} value={lookToSave(th)} wearer={disasterWearer(kind, th.id)} worn={wornBy(w, th)} usualName={usualNameFor(kind, look ?? 'symbol')} what={what}
+        onGive={(l) => { tryLook(null); if (s.did((wd) => giveOwnLook(wd, l.id, ids.map((x) => disasterWearer(kind, x)))) && (l.value.appearance === 'realistic' || l.value.appearance === 'symbol')) playStrikes(ids); }}
+        picture={(l) => <LookPicture look={l.value.appearance} kt={eq} style={l.value.style} kind={kind} width={56} />} />}
       {kept.length > 0 && (
         <div className="dlook-kept">
           <span className="muted">{kept.length === all.length ? (total === 1 ? `This ${one} has the earlier look.` : `This map's ${count(total)} have the earlier look.`) : `${count(strikeCount(kept))} on this map ${strikeCount(kept) === 1 ? 'has' : 'have'} the earlier look.`}</span>

@@ -3393,6 +3393,8 @@ try {
     await page.getByTestId('new-layer-name').fill('Fallout');
     await page.getByTestId('create-layer').click();
     await page.getByTestId('field-options').waitFor();
+    // (D13009: a new condition's usual look is its outline and name; these steps prove its colours.)
+    await page.getByTestId('field-shown-as').selectOption('colours');
     await page.getByTestId('field-shape').selectOption('circle');
     await page.getByTestId('field-radiusKm').fill('400');
     await page.getByTestId('field-intensity').fill('800');
@@ -3466,6 +3468,8 @@ try {
     await page.getByTestId('new-layer-field-type').selectOption('fire');
     await page.getByTestId('create-layer').click();
     await page.getByTestId('field-options').waitFor();
+    // (D13009: a new condition's usual look is its outline and name; these steps prove its colours.)
+    await page.getByTestId('field-shown-as').selectOption('colours');
     assert.equal(await page.getByTestId('field-shape').inputValue(), 'spread', 'a fire spreads over the terrain to begin with');
     await page.getByTestId('field-radiusKm').fill('200');
     await page.getByTestId('field-timing').click();
