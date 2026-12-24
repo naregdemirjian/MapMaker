@@ -15,6 +15,8 @@ export const FRAME_ROOMS: Record<string, (get: LookReader) => number> = {
   chart: (get) => Math.max(0, num(get('frame.margin'))) + Math.max(0, num(get('frame.band'))),
   // (D6015) The display's frame: only the room its corner marks stand in from the edge.
   display: (get) => Math.max(0, num(get('frame.margin'))),
+  // (D6018) The diagram's frame draws nothing round the sheet: it only gives the panels its own hand.
+  diagram: () => 0,
 };
 
 /** The room the look's frame takes (design pixels); 0 where it has none. */

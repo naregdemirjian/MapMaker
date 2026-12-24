@@ -510,6 +510,46 @@ allows the tag's new attribute, and run again it passes); `e2e/star-map.e2e.ts` 
 **Not checked.** With "History Health" showing in the bar; a project with a very long name; a map list of many maps
 with long names (the list is cut at 96 points from the second step on).
 
+## D6015: The template "Command table" (24 December)
+
+**Why.** A tactical display for giving orders: the third template that is another drawing. **What.** (L8, two rounds;
+notes `looks/L8-notes.md`, pictures `looks/L8-*.jpg`.) Template `command-table`, after the Antique chart; `command`
+and `holo-table` untouched; 40 new settings.
+- **Display** (`space.kind: screen`): the sketch's blue-black ground, barely lit towards the middle, fine level lines:
+  the sheet's, still as the map slides. **Glow** (`screen.glow`, 0 = crisp): wide faint strokes under bright ones, no
+  blur filter. **One setting recolours the display** (`screen.hue`, degrees): its light and lines, rings, frame,
+  panels, header, date, names and unclaimed blips turn; powers, routes and warnings never.
+- **Rings with bearings are the grid's** (`grid.kind: bearings`): every tenth light-year stronger and labelled; a rim
+  with ticks every 5°, figures every 30°, 000 where the map's compass points; in 3D all in the map's plane.
+- **Hatched zones** (`territory.kind: hatch`): each power's own Pattern settings as fine hatching, a short lit band, a
+  bright thin line; ground held of another, or disputed, hatched across in the other's colour. Spacing in points of
+  the sheet; moving borders are the classic routines'.
+- **Blips** (`stars.kind: blips`): held a solid diamond in the holder's colour, unclaimed a hollow square; capitals
+  and major stars in corner brackets; a star's own colour, size and symbol still count.
+- **Tags**: names in spaced capitals of the fixed-width face, a held star's name tinted by its holder
+  (`names.holderTint`, any look; 0.7 here); under capitals and major stars (`names.data`) the star's own class,
+  brightness and height. A power's name is a boxed tag (`territory.nameTag`).
+- Routes (`routes.kind: display`) with each leg's length (**in every look a leg that rounds to 0.0 now gets none**);
+  range rings dashed; regions (`regions.style: display`), **an unknown kind drawn as a nebula**.
+- **Frame** (`frame.kind: display`): corner marks; a header with title and the map's own facts (radius, powers holding
+  ground, stars shown, the date unless a shot writes it large: `dateShown`); lit-cornered panels; a ticked scale.
+**Measured** (the builder's). Empty ground, sketch | built: outside the rings 3, 11, 14 | 3, 10, 14; inside 3, 11, 14
+| 4, 13, 16. The 13 other looks flat and 6 in 3D at 1,916 by 1,118 before and after (38 pictures): largest difference
+0 (run before the last three shared lines and before L5 came in). Layers against the full picture: flat largest 4 of
+255 (mean 0.05), 3D 30 (0.07). One flat frame, software drawing: Atlas 41 ms, Command Display 22, Command table 56.
+`npm test` 2,473 of 2,473; `e2e/star-command` 9 of 9, `star-map` 20, `star-atlas` 8, `star-antique` 8.
+**Looked at by the parent** (the builder's pictures beside `sketch-command.jpg`): the template promised, in every
+part, flat, in 3D, in a shot and a poster. Round 2 asked for and got: the ground as the sketch (it was three times as
+bright, and green), names tinted by holder, one date in a shot, no "0.0 ly", one colour setting. Accepted.
+**Shared files touched** (one line each, by the parent's leave): `star-map-renderer.ts` (`starCount`, `dated`,
+`dateShown` in the furniture; `holders` to `drawStarNames`), `map-renderer.ts` (`dateShown` on `RenderOptions`),
+`export-driver.ts` (`shotFrame` sets it from the date overlay's frames).
+**Tried and not kept.** The screen's light as a layer of its own; the blips' glow in the glow layer; a green, well-lit
+ground. **Falls short.** The hue setting does not turn the ground nor regions. Closer in a power's tag can lie partly
+outside the picture. The hatching does not grow with the zoom. An export's glow layer stays empty. A flat frame costs
+a third more than the Atlas's. On screen the view's zoom buttons lie over the key's end while the pointer is over the
+map (for L3b).
+
 ## D6016: Deep space in every picture that leaves the screen; new star maps start in it (24 December)
 
 **Why.** Shots, exports, posters and small pictures of a Deep space map showed plain space with dots (D6010, D6013).
