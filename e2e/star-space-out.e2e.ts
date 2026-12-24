@@ -2,7 +2,7 @@
 // picture; an export's layers stack to the full picture, in one go and in tiles; the tiles of a large picture agree
 // at their seams, and the picture made smaller is the screen's; the card lost on the way is survived in a shot and
 // in a poster; where the card cannot be used every layer is drawn by what stands in for it, and a picture never
-// ends in two looks; the same in 3D; a still made in the app is Deep space.
+// ends in two looks; the same in 3D; a still made in the app is Deep space; a new star map opens in Deep space.
 //   node --disable-warning=ExperimentalWarning e2e/star-space-out.e2e.ts
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -67,11 +67,17 @@ try {
     for (let i = 0; i < da.length; i += 4) for (let c = 0; c < 3; c++) { const e = Math.abs(da[i + c] * da[i + 3] - db[i + c] * db[i + 3]) / 255; most = Math.max(most, e); sum += e; n++; if (e > 3) over3++; }
     return { most, mean: sum / n, over3: over3 / n };
   }, [a, b] as const);
-  /** A kept picture made `k` times smaller (each point the mean of a square), kept under `to`. */
+  /** A kept picture made `k` times smaller (each point the mean of a square of k by k), kept under `to`. */
   const smaller = (name: string, to: string, k: number) => p.evaluate(([name, to, k]) => {
-    let from = (window as any).__pics[name as string] as OffscreenCanvas;
-    for (let q = k as number; q > 1; q /= 2) { const n = new OffscreenCanvas(from.width / 2, from.height / 2), g = n.getContext('2d')!; g.imageSmoothingEnabled = true; g.drawImage(from, 0, 0, n.width, n.height); from = n; }
-    (window as any).__pics[to as string] = from;
+    const from = (window as any).__pics[name as string] as OffscreenCanvas, K = k as number, W = Math.floor(from.width / K), H = Math.floor(from.height / K);
+    const a = from.getContext('2d')!.getImageData(0, 0, W * K, H * K).data, out = new OffscreenCanvas(W, H), g = out.getContext('2d')!, img = g.createImageData(W, H), b = img.data;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let c = 0; c < 4; c++) {
+      let sum = 0;
+      for (let v = 0; v < K; v++) for (let u = 0; u < K; u++) sum += a[((y * K + v) * W * K + x * K + u) * 4 + c];
+      b[(y * W + x) * 4 + c] = Math.round(sum / (K * K));
+    }
+    g.putImageData(img, 0, 0);
+    (window as any).__pics[to as string] = out;
   }, [name, to, k] as const);
   /**
    * Across the seams of a kept picture made in tiles `tw` by `th`: for each seam the mean difference between the two
@@ -86,6 +92,8 @@ try {
     for (let x = tw as number; x < W - 60; x += tw as number) out.push({ at: `column ${x}`, seam: col(x), inside: Math.max(...near.map((o) => col(x + o))) });
     return out;
   }, [name, tw, th] as const);
+  /** How many times the screen's size a picture must be to be made in tiles (2 in a large window, 3 in the usual one). */
+  let K = 2;
   const tiling = (W: number, H: number) => ({ tw: Math.ceil(W / Math.ceil(W / 2048)), th: Math.ceil(H / Math.ceil(H / 1024)) });
   const set = (values: Record<string, unknown>) => p.evaluate((values) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setLook(w, s.spaceId, { level: 'map' }, values)); }, values);
   const rest = async (ms = 2500) => { await p.mouse.move(5, 5); await p.waitForTimeout(ms); };
@@ -101,6 +109,7 @@ try {
     // (The marks are taken without the film's grain.)
     await set({ 'lens.grain': 0 });
     await rest();
+    K = await p.evaluate(() => { const r = (document.querySelector('[data-testid="map-canvas"]') as HTMLCanvasElement).getBoundingClientRect(); return Math.round(r.width) * Math.round(r.height) * 4 > 4.2e6 ? 2 : 3; });
     assert.ok(await screenPic('screen'), 'the screen draws Deep space');
     const before = await screenMeter();
     const shot = await shotPic('shot', 'all', 1);
@@ -127,9 +136,9 @@ try {
     const d1 = await differ('shot', 'stack1');
     console.log(`    layers stacked against the full picture, in one go: largest difference ${d1.most} of 255, mean ${d1.mean.toFixed(4)}`);
     assert.ok(d1.mean < 0.5 && d1.over3 < 0.001, `in one go the layers stack to the full picture (mean ${d1.mean}, largest ${d1.most})`);
-    const all = await shotPic('all2', 'all', 2);
-    assert.ok(all.deep && !all.error && !(await outMeter()).oneGo, 'twice the size is made in tiles');
-    const st = await shotPic('stack2', 'stack', 2);
+    const all = await shotPic('all2', 'all', K);
+    assert.ok(all.deep && !all.error && !(await outMeter()).oneGo, `${K} times the screen's size is made in tiles`);
+    const st = await shotPic('stack2', 'stack', K);
     assert.ok(st.deep && !st.error);
     const d2 = await differ('all2', 'stack2');
     console.log(`    layers stacked against the full picture, in tiles: largest difference ${d2.most} of 255, mean ${d2.mean.toFixed(4)}`);
@@ -138,16 +147,16 @@ try {
 
   await h.step('A large picture in tiles: no seam between them, the same drawn in strips, and made smaller it is the screen\'s picture', async () => {
     await screenPic('screenSpace', SPACE);
-    const sp = await shotPic('space2', SPACE, 2);
+    const sp = await shotPic('space2', SPACE, K);
     assert.ok(sp.deep && !sp.error);
     const { tw, th } = tiling(sp.W, sp.H);
-    noSeam(await seams('space2', tw, th), 'space alone, twice the screen\'s size');
-    await smaller('space2', 'space2small', 2);
+    noSeam(await seams('space2', tw, th), `space alone, ${K} times the screen's size`);
+    await smaller('space2', 'space2small', K);
     const d = await differ('screenSpace', 'space2small');
-    console.log(`    twice the size made smaller against the screen (space alone): largest difference ${d.most} of 255, mean ${d.mean.toFixed(4)}`);
-    assert.ok(d.mean < 1, `a picture twice as wide is the same picture twice as fine (mean ${d.mean})`);
+    console.log(`    ${K} times the size made smaller against the screen (space alone): largest difference ${d.most} of 255, mean ${d.mean.toFixed(4)}`);
+    assert.ok(d.mean < 1, `a picture ${K} times as wide is the same picture, finer (mean ${d.mean})`);
     // As a still is drawn: in strips, each asking only for the tiles it shows.
-    const strips = await shotPic('strips2', 'all', 2, { rows: 500 });
+    const strips = await shotPic('strips2', 'all', K, { rows: 500 });
     assert.ok(strips.deep && !strips.error);
     const ds = await differ('all2', 'strips2');
     console.log(`    drawn in strips against drawn whole: mean ${ds.mean.toFixed(4)}, ${(ds.over3 * 100).toFixed(3)} % of colours more than 3 apart`);
@@ -156,7 +165,7 @@ try {
   });
 
   await h.step('The card lost on the way: a poster and a shot go on in Deep space, and come out the same', async () => {
-    const lost = await shotPic('lost2', 'all', 2, { rows: 500, lose: 2 });
+    const lost = await shotPic('lost2', 'all', K, { rows: 500, lose: 2 });
     assert.ok(lost.deep && !lost.error, `the poster is finished in Deep space (${lost.error})`);
     const d = await differ('strips2', 'lost2');
     assert.ok(d.most === 0, `and is the poster made without a mishap (largest difference ${d.most})`);
@@ -177,14 +186,14 @@ try {
     assert.ok(light.mean > 3, `it is a picture, not a black one (mean lightness ${light.mean.toFixed(1)})`);
     await p.evaluate(() => (window as any).__mapmaker.setStarSpaceCard(true));
     // The card gives up for good after the first strip of a still: the still stops with a plain message.
-    const cut = await shotPic('cut', 'all', 2, { rows: 500, off: 1 });
+    const cut = await shotPic('cut', 'all', K, { rows: 500, off: 1 });
     assert.match(cut.error, /stopped drawing Deep space/, 'a still whose card gives up part of the way stops, and says so');
     await p.evaluate(() => (window as any).__mapmaker.setStarSpaceCard(true));
     const back = await shotPic('back', 'all', 1), db = await differ('shot', 'back');
     assert.ok(back.deep && db.most === 0, 'with the card back the frame is Deep space again');
     // "Off" in the look is plain space on purpose, in a shot too.
     await set({ 'space.quality': 'off' });
-    const off = await shotPic('off', 'all', 2, { rows: 500 });
+    const off = await shotPic('off', 'all', K, { rows: 500 });
     assert.ok(!off.deep && !off.error, 'a look that turns Deep space off is drawn plain, with no complaint');
     await set({ 'space.quality': 'fine' });
   });
@@ -221,19 +230,19 @@ try {
     const d = await differ('screen3', 'shot3');
     console.log(`    3D: a shot's frame against the screen's fine picture: largest difference ${d.most} of 255, mean ${d.mean.toFixed(4)}`);
     assert.ok(d.mean < 1, `in 3D a shot's frame is the screen's fine picture (mean ${d.mean})`);
-    await shotPic('all3', 'all', 2);
-    const st = await shotPic('stack3', 'stack', 2), d2 = await differ('all3', 'stack3');
+    await shotPic('all3', 'all', K);
+    const st = await shotPic('stack3', 'stack', K), d2 = await differ('all3', 'stack3');
     console.log(`    3D: layers stacked against the full picture, in tiles: largest difference ${d2.most} of 255, mean ${d2.mean.toFixed(4)}`);
     assert.ok(st.deep && d2.mean < 0.5 && d2.over3 < 0.001, `in 3D the layers stack to the full picture (mean ${d2.mean})`);
     await screenPic('screenSpace3', SPACE);
-    const sp = await shotPic('space3', SPACE, 2, { rows: 500, lose: 2 });
+    const sp = await shotPic('space3', SPACE, K, { rows: 500, lose: 2 });
     assert.ok(sp.deep && !sp.error, 'a poster in 3D survives the card lost');
     const { tw, th } = tiling(sp.W, sp.H);
-    noSeam(await seams('space3', tw, th), '3D, space alone, twice the screen\'s size');
-    await smaller('space3', 'space3small', 2);
+    noSeam(await seams('space3', tw, th), `3D, space alone, ${K} times the screen's size`);
+    await smaller('space3', 'space3small', K);
     const ds = await differ('screenSpace3', 'space3small');
-    console.log(`    3D: twice the size made smaller against the screen (space alone): largest difference ${ds.most} of 255, mean ${ds.mean.toFixed(4)}`);
-    assert.ok(ds.mean < 1, `in 3D a picture twice as wide is the same picture (mean ${ds.mean})`);
+    console.log(`    3D: ${K} times the size made smaller against the screen (space alone): largest difference ${ds.most} of 255, mean ${ds.mean.toFixed(4)}`);
+    assert.ok(ds.mean < 1, `in 3D a picture ${K} times as wide is the same picture (mean ${ds.mean})`);
     await t.save('shot3', `${h.out}/shot-3d.png`); await t.save('all3', `${h.out}/poster-3d.png`);
     await p.getByTestId('view-map').click(); await p.waitForTimeout(1500);
   });
@@ -271,6 +280,21 @@ try {
       assert.ok(seam <= beside * 1.25 + 0.3, `no seam in the still at ${what} ${at} (${seam} across it, up to ${beside} beside it)`);
     }
     await p.getByTestId('mode-stars').click();
+  });
+
+  await h.step('A new star map opens in Deep space, and a shot of it is Deep space at once', async () => {
+    await p.evaluate(() => (window as any).__mapmaker.store.openGallery());
+    await p.getByTestId('new-map-starmap').check(); await p.getByTestId('new-map-starworld').check();
+    await p.getByTestId('new-world-name').fill('A new map');
+    await p.getByTestId('create-world').first().click();
+    await p.waitForFunction(() => { const s = (window as any).__mapmaker.store; return s.world.get('map_space', s.spaceId)?.name === 'A new map'; });
+    await rest(5000);
+    const look = await p.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).look ?? null; });
+    assert.deepEqual(look, { theme: 'deep-space' }, 'the new map\'s look is Deep space');
+    assert.ok((await screenMeter()).drawn, 'and the screen draws it so, as it opens (in 3D)');
+    await h.screenshot('new-map');
+    const shot = await shotPic('newShot', 'all', 1);
+    assert.ok(shot.deep && !shot.error, 'a shot\'s frame of it is Deep space');
   });
 
   assert.deepEqual(errors.filter((e) => !/GL Driver Message|WebGL: CONTEXT_LOST|loseContext/.test(e)), [], 'nothing went wrong in the page');

@@ -43,8 +43,8 @@ screen's, not finer; in a flat poster the stars' light on the dust, their shadow
 
 **Shared files touched**: `export-driver.ts`: in `shotFrame` the option `deepSpace: { moving: false, out: true }`, and
 `renderer.stars.oneLook = true` in an export, a joined export and a still (three lines). `map-renderer.ts`: the type
-and comment of `deepSpace` (`out`). `ui/main.tsx`: the test hook `starSpaceOut()`. For the last change:
-`star-look/themes.ts` (`NEW_MAP_THEME`) and its pins in `test/star-atlas.test.ts`, `test/star-space.test.ts`, `e2e/star-map.e2e.ts`.
+and comment of `deepSpace` (`out`). `ui/main.tsx`: the test hook `starSpaceOut()`. For the last change: `themes.ts`
+(`NEW_MAP_THEME`) and its pins in `test/star-atlas`, `star-space`, `star-look` (its set-up) and `e2e/star-map.e2e.ts`.
 
 ## For the area's page
 
@@ -64,8 +64,9 @@ and comment of `deepSpace` (`out`). `ui/main.tsx`: the test hook `starSpaceOut()
     (a star hidden or moved stayed as it was until the view or the look changed).
   - **Not mended, not this step's files**: a still drawn in strips is not quite the picture drawn whole in the map's
     own lines: grid, fills, border glow, borders, routes (flat: 76 to 8,926 values of a 2,548 by 1,940 layer differ by
-    more than 3 of 255; in 3D up to 117,659, stalks too). The same in the look "Deep field", so older than L5. Not
-    looked into; `trial/` has no script for it, the measure is in the message to the parent.
+    more than 3 of 255; in 3D up to 117,659, stalks too). Older than L5: the look "Deep field" has it as well, and
+    there in the classic dust and the stars' glow too (3,913 and 946 values). Not looked into further; measured with a
+    scratch script (each layer drawn whole and in strips of 500 rows, compared), numbers in the message to the parent.
   - `e2e/star-space.e2e.ts` asked the stack to round to 3 of 255; in a window of 1,916 by 1,118 it rounds to 4. Now 4.
 - **To be asked of the user**, once they have a build: how long a film and a large still of a Deep space map take on
   their own computer.
