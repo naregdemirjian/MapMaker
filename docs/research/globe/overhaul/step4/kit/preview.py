@@ -8,8 +8,10 @@ from scipy import ndimage as ndi
 src, out = sys.argv[1], sys.argv[2]; views = sys.argv[3:]
 GLOW_UNIT = float(os.environ.get('GLOW_UNIT', '1e-4')); STAR_GAIN = 0.12; EXPO = float(os.environ.get('EXPO', '5.5'))
 def star_light(m):
-    d = m - 6.5
-    return 4.77e-7 * 10 ** (-0.4 * np.where(d < 0, 0.63, 1.0) * d)
+    # (sky-maker.ts starMapLight)
+    at = lambda q: 4.33e-5 * 10 ** (-0.2513 * (q + 0.135))
+    mid = at(5.5) * (4.6e-7 / at(5.5)) ** (m - 5.5)
+    return np.where(m <= 5.5, at(m), np.where(m <= 6.5, mid, 4.6e-7 * 10 ** (-0.456 * (m - 6.5))))
 # galactic <-> equatorial
 def dirv(ra, dec): return np.array([np.cos(dec)*np.cos(ra), np.cos(dec)*np.sin(ra), np.sin(dec)])
 X = dirv(np.radians(266.40499), np.radians(-28.93617)); Z0 = dirv(np.radians(192.85948), np.radians(27.12825))
