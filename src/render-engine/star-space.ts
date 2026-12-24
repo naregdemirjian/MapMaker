@@ -49,7 +49,15 @@ export interface SpaceFrame {
   deep?: SpaceDeep;
 }
 
-export interface SpaceLayers { sky: OffscreenCanvas; dust: OffscreenCanvas; /** Present once the stars have been handed over. */ glow: OffscreenCanvas | null; cores: OffscreenCanvas | null; /** How the layers are laid on the canvas (a picture kept from another view is slid and scaled). */ lay: [number, number, number, number, number, number]; w: number; h: number; /** A finer picture would follow once the view rests. */ approximate: boolean; /** (D6013) Some of the ground of a 3D view at rest is still coarse: the next frame makes more of it. */ unfinished?: boolean }
+export interface SpaceLayers { sky: OffscreenCanvas; dust: OffscreenCanvas; /** Present once the stars have been handed over. */ glow: OffscreenCanvas | null; cores: OffscreenCanvas | null; /** How the layers are laid on the canvas (a picture kept from another view is slid and scaled). */ lay: [number, number, number, number, number, number]; w: number; h: number; /** A finer picture would follow once the view rests. */ approximate: boolean; /** (D6013) Some of the ground of a 3D view at rest is still coarse: the next frame makes more of it. */ unfinished?: boolean;
+  /** (D6016) A picture too large for one go (star-space-out.ts): its layers in tiles, each at its place in the picture's own points. The four canvases above are then empty. */
+  pieces?: SpacePiece[] }
+/** (D6016) One tile of a large picture's layers. */
+export interface SpacePiece { x: number; y: number; w: number; h: number; sky: OffscreenCanvas | null; dust: OffscreenCanvas | null; glow: OffscreenCanvas | null; cores: OffscreenCanvas | null }
+/** (D6016) A dust map in hand: its place on the map (light-years), its points to a light-year, and what it was made from. */
+export type DustMap = NonNullable<StarSpace['dust']>;
+/** (D6016) A tile's place in the whole picture, for the lens: its corner (points, from the top left), the whole's size, and the names the whole's glow is kept under. */
+export interface LensPart { x: number; y: number; W: number; H: number; pre: string; /** The tile's own light, kept under another name than `all`. */ all?: string }
 
 /** What the last frame cost, for the test hooks and for "automatic". */
 export interface SpaceMeter { /** (D6012) The frame was drawn coarsely because a setting was being tried by hand. */ tried: boolean; ms: number; quality: string; step: string; moving: boolean; carried: boolean; w: number; h: number; dustMade: boolean; lightMade: boolean; frames: number; card: boolean; /** How many generations of clouds the dust map last made holds (the map's own is the first). */ generations: number;  /** The usual star light on the dust of the map last lit (see `usualLight`). */
@@ -184,6 +192,13 @@ export class Card {
     for (const name of names) { const t = this.targets.get(name); if (t) { this.gl.deleteFramebuffer(t.fbo); for (const x of t.tex) this.gl.deleteTexture(x); this.targets.delete(name); } }
   }
 
+  /** (D6016) A picture kept under another name (what was kept under that name is given back first). */
+  rename(from: string, to: string): void {
+    const t = this.targets.get(from);
+    if (!t || from === to) return;
+    this.free(to); this.targets.delete(from); this.targets.set(to, t);
+  }
+
   into(t: Target | null, w = 0, h = 0): void {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null);
@@ -195,7 +210,7 @@ export class Card {
   full(): void { const gl = this.gl; gl.bindVertexArray(this.quad); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 }
 
-interface Kept { key: string; layers: SpaceLayers; map: SpaceFrame['map']; /** The picture's points to a point of its layers. */ scale: [number, number] }
+interface Kept { key: string; layers: SpaceLayers; map: SpaceFrame['map']; /** The picture's points to a point of its layers. */ scale: [number, number]; /** (D6016) What its stars' layers were made from (see `lights`). */ lit?: number }
 
 export class StarSpace {
   private card: Card | null = null;
@@ -204,17 +219,19 @@ export class StarSpace {
   /** (Also set by star-space-3d.ts while it makes a square of ground.) */
   dust: { x: number; y: number; w: number; h: number; ppl: number; cols: number; rows: number; key: string; lightKey: string; /** (D6007) The generations kept apart because the zoom may change their weight while this dust map is stretched: each one's size (light-years) and the weight it was counted in with. */ gens: Array<{ size: number; made: number }> } | null = null;
   private kept: Kept | null = null;
-  /** (D6013) The ground's pictures of a map seen in 3D. */
-  private ground = new Ground3D();
+  /** (D6013) The ground's pictures of a map seen in 3D. (Also used by star-space-out.ts.) */
+  readonly ground = new Ground3D();
   private canvases: OffscreenCanvas[] = [];
   private auto: AutoStep = 'medium';
   /** The frame under way: what `lights` and `finish` need from `begin`. */
-  private now: { frame: SpaceFrame; look: Look; q: number; W: number; H: number; key: string; layers: SpaceLayers; t0: number; moving: boolean; setting: string; step: string; dustOn: boolean; /** (D6012) Coarse because a setting is being tried by hand, not because the view moves. */ tried: boolean } | null = null;
+  private now: { frame: SpaceFrame; look: Look; q: number; W: number; H: number; key: string; layers: SpaceLayers; t0: number; moving: boolean; setting: string; step: string; dustOn: boolean; /** (D6012) Coarse because a setting is being tried by hand, not because the view moves. */ tried: boolean; /** (D6016) A picture that leaves the screen. */ out: boolean; /** (D6016) What the stars' layers in hand were made from. */ lit?: number } | null = null;
   lastApproximate = false;
 
   constructor() { live.add(this); }
 
-  forget(): void { this.card = null; this.dust = null; this.kept = null; this.now = null; this.ground.forget(); }
+  /** (D6016) Called when the card is forgotten: what else was kept on it is gone too. */
+  onForget: (() => void) | null = null;
+  forget(): void { this.card = null; this.dust = null; this.kept = null; this.now = null; this.ground.forget(); this.onForget?.(); }
   lose(): boolean {
     const gl = this.card?.gl;
     if (!gl || gl.isContextLost()) return false;
@@ -222,7 +239,8 @@ export class StarSpace {
     return true;
   }
 
-  private theCard(): Card | null {
+  /** (Also used by star-space-out.ts.) */
+  theCard(): Card | null {
     if (!allowed) return null;
     if (this.card?.gl.isContextLost()) this.forget();
     if (!this.card && this.failed < 3) {
@@ -232,6 +250,12 @@ export class StarSpace {
     return this.card;
   }
 
+  /** (D6016) For star-space-out.ts: the size the frame under way is worked out at; and the frame and what is kept let go (the card's pictures are about to be used for something else). */
+  get inHand(): { W: number; H: number; q: number } | null { return this.now ? { W: this.now.W, H: this.now.H, q: this.now.q } : null; }
+  drop(): void { this.now = null; this.kept = null; }
+  /** (D6016) For star-space-out.ts: something went wrong on the card: it is let go, and after a few times no new one is tried. */
+  fail(): void { this.failed++; this.forget(); }
+
   /** Whether Deep space can be drawn here at all. */
   get ready(): boolean { return !!this.theCard(); }
 
@@ -240,16 +264,22 @@ export class StarSpace {
    * caller then draws plain space). `stars`: every star that shines, wherever it is; `dustOn` false: no space, only
    * the stars' light is wanted (a look with plain space and stars as lights).
    */
-  begin(frame: SpaceFrame, look: Look, stars: SpaceStar[], regions: SpaceRegion[], opts: { moving?: boolean; dustOn?: boolean; /** (D6013) At rest in 3D: one square of ground to a frame (see `SpaceLayers.unfinished`). */ bits?: boolean } = {}): SpaceLayers | null {
+  begin(frame: SpaceFrame, look: Look, stars: SpaceStar[], regions: SpaceRegion[], opts: { moving?: boolean; dustOn?: boolean; /** (D6013) At rest in 3D: one square of ground to a frame (see `SpaceLayers.unfinished`). */ bits?: boolean;
+    /**
+     * (D6016) A picture that leaves the screen (star-space-out.ts): always the finest step, whatever the look's quality
+     * says (but Off) and whatever is being tried by hand; its dust made for exactly this view, so that the picture
+     * depends on nothing drawn before it; and it teaches "automatic" nothing. `bare`: the layers are not wanted, only
+     * the pictures of light on the card (the whole of a picture made in tiles).
+     */
+    out?: boolean; bare?: boolean } = {}): SpaceLayers | null {
     this.now = null;
-    const setting = look.str('space.quality') || 'auto', dustOn = opts.dustOn !== false;
+    const setting = look.str('space.quality') || 'auto', dustOn = opts.dustOn !== false, out = !!opts.out;
     if (setting === 'off') return null;
     const card = this.theCard();
     if (!card) return null;
     // (D6012) A setting tried by hand is drawn as a moving view is: coarsely now, finely when the hand rests.
-    const tried = adjusting && !opts.moving, moving = !!opts.moving || tried, step: string = setting === 'auto' ? (tried && this.auto === 'carry' ? 'coarse' : this.auto) : setting;
-    const starKey = digest(stars.flatMap((s) => (s.own ? [s.x, s.y, s.height, s.absMag, seedOf(s.cls), seedOf(s.own.colour), s.own.dustLight] : [s.x, s.y, s.height, s.absMag, seedOf(s.cls)])));
-    const regionKey = digest(regions.flatMap((r) => { const c = look.cloud(r.id); return [seedOf(r.id + r.kind + r.colour), c.strength, c.ragged, c.glow, c.hides, c.seed, ...r.ring.flat()]; }));
+    const tried = adjusting && !opts.moving && !out, moving = (!!opts.moving && !out) || tried, step: string = out ? 'fine' : setting === 'auto' ? (tried && this.auto === 'carry' ? 'coarse' : this.auto) : setting;
+    const { starKey, regionKey } = keysOf(look, stars, regions);
     spaceMeter.moving = moving; spaceMeter.step = step; spaceMeter.quality = setting; spaceMeter.carried = false; spaceMeter.dustMade = false; spaceMeter.lightMade = false; spaceMeter.squares = 0; spaceMeter.squaresMade = 0;
     // The lowest step of "automatic": while the view moves the last picture is slid along, and nothing is worked out.
     if (moving && step === 'carry' && this.kept && this.kept.layers.glow && !frame.deep) {
@@ -273,8 +303,8 @@ export class StarSpace {
     const key = `${W}x${H}|${frame.map.map((v) => v.toFixed(5))}|${frame.unit}|${frame.middle}|${frame.half}|${frame.skyAt}|${frame.skyTurn}|${look.key}|${starKey}|${regionKey}|${dustOn}${frame.deep ? `|3d${[...frame.deep.target, ...frame.deep.right, ...frame.deep.up, frame.deep.near, frame.deep.scale, frame.deep.cx, frame.deep.cy, frame.deep.radius].map((v) => v.toFixed(6))}` : ''}`;
     this.lastApproximate = moving && (q < scale || step === 'carry');
     spaceMeter.tried = tried;
-    if (this.kept?.key === key) {
-      this.now = { frame, look, q, W, H, key, layers: this.kept.layers, t0: -1, moving, setting, step, dustOn, tried };
+    if (this.kept?.key === key && !opts.bare) {
+      this.now = { frame, look, q, W, H, key, layers: this.kept.layers, t0: -1, moving, setting, step, dustOn, tried, out, lit: this.kept.lit };
       return this.kept.layers;
     }
     const t0 = performance.now();
@@ -285,10 +315,10 @@ export class StarSpace {
       gl.disable(gl.BLEND);
       // (D6013) In 3D the dust is the flat map's own, kept over the ground, and every line of sight is followed through it.
       if (frame.deep) {
-        if (dustOn) unfinished = this.ground.prepare(this, card, frame, look, stars, regions, W, H, moving, tried, !!opts.bits, starKey, regionKey);
+        if (dustOn) unfinished = this.ground.prepare(this, card, frame, look, stars, regions, W, H, moving, tried, !!opts.bits && !out, starKey, regionKey, out);
         this.ground.compose(card, frame, look, W, H, dustOn, moving, step === 'carry' ? 'coarse' : step);
       } else {
-        if (dustOn) this.maps(card, frame, look, stars, regions, W, H, moving, starKey, regionKey);
+        if (dustOn) this.maps(card, frame, look, stars, regions, W, H, moving, starKey, regionKey, out);
         this.compose(card, frame, look, W, H, dustOn);
       }
       this.bloom(card, 'b', card.target('all', W, H, 2).tex[0], W, H, frame.unit * (W / frame.w), look);
@@ -304,11 +334,11 @@ export class StarSpace {
             from = t.tex[0];
           }
         } }
-      const layers: SpaceLayers = { sky: this.canvas(0, W, H), dust: this.canvas(1, W, H), glow: null, cores: null, lay: [frame.w / W, 0, 0, frame.h / H, 0, 0], w: W, h: H, approximate: this.lastApproximate, unfinished };
-      if (dustOn) { this.lens(card, frame, look, W, H, 0, false, dustOn); this.take(card, layers.sky, W, H); this.lens(card, frame, look, W, H, 1, false, dustOn); this.take(card, layers.dust, W, H); }
+      const layers: SpaceLayers = { sky: this.canvas(0, opts.bare ? 1 : W, opts.bare ? 1 : H), dust: this.canvas(1, opts.bare ? 1 : W, opts.bare ? 1 : H), glow: null, cores: null, lay: [frame.w / W, 0, 0, frame.h / H, 0, 0], w: W, h: H, approximate: this.lastApproximate, unfinished };
+      if (dustOn && !opts.bare) { this.lens(card, frame, look, W, H, 0, false, dustOn); this.take(card, layers.sky, W, H); this.lens(card, frame, look, W, H, 1, false, dustOn); this.take(card, layers.dust, W, H); }
       if (gl.isContextLost()) { this.forget(); return null; }
       this.kept = null;
-      this.now = { frame, look, q, W, H, key, layers, t0, moving, setting, step, dustOn, tried };
+      this.now = { frame, look, q, W, H, key, layers, t0, moving, setting, step, dustOn, tried, out };
       return layers;
     } catch (e) {
       console.warn('Deep space is drawn as plain space', e);
@@ -324,54 +354,19 @@ export class StarSpace {
   lights(stars: SpaceStar[]): SpaceLayers | null {
     const n = this.now, card = this.card;
     if (!n || !card) return null;
-    if (n.layers.glow) return n.layers;
+    // (D6016) The stars' layers in hand do while the same stars shine as strongly (a star may be dimmed or hidden while nothing else changes).
+    const lit = digest(stars.flatMap((s) => [s.x, s.y, s.height, s.absMag, s.shown]));
+    if (n.layers.glow && n.lit === lit) return n.layers;
     try {
       const { frame, look, W, H } = n, gl = card.gl, unit = frame.unit * (W / frame.w);
-      const zoom = Math.sqrt(Math.abs(frame.map[0] * frame.map[3] - frame.map[1] * frame.map[2])) / frame.unit / 8.84;
-      const cam = frame.deep ?? null;
-      const data = new Float32Array(stars.length * STAR), d = this.dust, m = frame.map, k = W / frame.w;
-      const gain = look.num('lights.brightness'), contrast = look.num('lights.contrast'), floor = look.num('lights.floor'), byZoom = look.num('lights.zoom');
-      // The faint first, so that where the picture's numbers run out it is the bright that count.
-      const order = stars.map((s, i) => i).sort((a, b) => stars[b].absMag - stars[a].absMag);
-      let count = 0;
-      for (const i of order) {
-        const s = stars[i];
-        // (D6013) In 3D a star stands where it is in space, and shines the brighter the nearer it is.
-        const at = cam ? deepPx(cam, s.x, s.y, s.height) : null;
-        if (cam && !at) continue;
-        const x = at ? at[0] * k : (m[0] * s.x + m[2] * s.y + m[4]) * k, y = at ? at[1] * k : (m[1] * s.x + m[3] * s.y + m[5]) * k;
-        const nearer = at ? Math.pow(Math.max(0.12, Math.min(4, at[2])), 1.5) : 1;
-        // (D6012) Its own size widens its image, its own glow its halo; its light spikes: -1 never, 0 by the rule, 1 always.
-        const size = Math.max(0.05, s.own?.scale ?? 1), halo = Math.max(0, s.own?.glow ?? 1), rays = s.own?.spikes === 'on' ? 1 : s.own?.spikes === 'off' ? -1 : 0;
-        const flux = starFlux(s.absMag, gain, contrast, floor, zoom, byZoom) * nearer, reach = starReach(flux) * unit * size;
-        if (x < -reach || y < -reach || x > W + reach || y > H + reach || !(s.shown > 0)) continue;
-        const c = lightColour(look, s), o = count++ * STAR;
-        data.set([x, y, flux, Math.max(0, Math.min(1, 0.5 - s.height / 16)), c[0], c[1], c[2], s.shown, cam ? s.x : d ? (s.x - d.x) / d.w : 0, cam ? s.y : d ? (s.y - d.y) / d.h : 0, size, halo, rays, cam ? s.height : 0], o);
-      }
-      const t = card.target('stars', W, H, 2);
-      card.into(t);
-      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-      if (count) {
-        const u = card.use(cam ? card.program('star3', VS_STAR3D, SH.FS_STAR) : card.program('star', SH.VS_STAR, SH.FS_STAR)), turn = (look.num('lights.raysTurn') * Math.PI) / 180;
-        gl.bindVertexArray(card.stars);
-        gl.bindBuffer(gl.ARRAY_BUFFER, card.starData);
-        gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, count * STAR), gl.DYNAMIC_DRAW);
-        if (cam) { if (n.dustOn) this.ground.stars(card, u, frame, look, 0, k); }
-        else { card.bind(0, card.target('dust', d?.cols ?? 4, d?.rows ?? 4).tex[0]); gl.uniform1i(u('uDust'), 0); }
-        gl.uniform2f(u('uSize'), W, H); gl.uniform1f(u('uUnit'), unit); gl.uniform1f(u('uDustOn'), n.dustOn && (cam || d) ? 1 : 0);
-        gl.uniform3f(u('uKappa'), ...kappaOf(look));
-        gl.uniform1f(u('uCore'), Math.max(look.num('lights.core'), 0.62 / unit)); gl.uniform1f(u('uHalo'), look.num('lights.halo')); gl.uniform1f(u('uHaloSize'), look.num('lights.haloSize'));
-        gl.uniform1f(u('uRays'), look.num('lights.rays')); gl.uniform1f(u('uRaysFrom'), look.num('lights.raysFrom')); gl.uniform2f(u('uTurn'), Math.cos(turn), Math.sin(turn));
-        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
-        gl.disable(gl.BLEND);
-        gl.bindVertexArray(null);
-      }
+      const t = this.starsInto(card, frame, look, W, H, stars, n.dustOn);
       this.bloom(card, 's', t.tex[0], W, H, unit, look);
       n.layers.glow = this.canvas(2, W, H); n.layers.cores = this.canvas(3, W, H);
       this.lens(card, frame, look, W, H, 2, true, n.dustOn); this.take(card, n.layers.glow, W, H);
       this.lens(card, frame, look, W, H, 3, true, n.dustOn); this.take(card, n.layers.cores, W, H);
       if (gl.isContextLost()) { this.forget(); return null; }
+      n.lit = lit;
+      if (this.kept?.layers === n.layers) this.kept.lit = lit;
       return n.layers;
     } catch (e) {
       console.warn('Deep space: the stars’ light is left out', e);
@@ -380,12 +375,62 @@ export class StarSpace {
     }
   }
 
+  /**
+   * The map's own stars as lights, drawn into the picture `stars` (all of each, and its core alone) for a frame W by H.
+   * `dim`: the dust map that dims a star behind dust on the flat map (the one in hand, unless another is named: a
+   * tile of a large picture goes by the whole's). (Also used by star-space-out.ts.)
+   */
+  starsInto(card: Card, frame: SpaceFrame, look: Look, W: number, H: number, stars: SpaceStar[], dustOn: boolean, dim: { d: DustMap | null; name: string } = { d: this.dust, name: 'dust' }): Target {
+    const gl = card.gl, unit = frame.unit * (W / frame.w);
+    const zoom = Math.sqrt(Math.abs(frame.map[0] * frame.map[3] - frame.map[1] * frame.map[2])) / frame.unit / 8.84;
+    const cam = frame.deep ?? null;
+    const data = new Float32Array(stars.length * STAR), d = dim.d, m = frame.map, k = W / frame.w;
+    const gain = look.num('lights.brightness'), contrast = look.num('lights.contrast'), floor = look.num('lights.floor'), byZoom = look.num('lights.zoom');
+    // The faint first, so that where the picture's numbers run out it is the bright that count.
+    const order = stars.map((s, i) => i).sort((a, b) => stars[b].absMag - stars[a].absMag);
+    let count = 0;
+    for (const i of order) {
+      const s = stars[i];
+      // (D6013) In 3D a star stands where it is in space, and shines the brighter the nearer it is.
+      const at = cam ? deepPx(cam, s.x, s.y, s.height) : null;
+      if (cam && !at) continue;
+      const x = at ? at[0] * k : (m[0] * s.x + m[2] * s.y + m[4]) * k, y = at ? at[1] * k : (m[1] * s.x + m[3] * s.y + m[5]) * k;
+      const nearer = at ? Math.pow(Math.max(0.12, Math.min(4, at[2])), 1.5) : 1;
+      // (D6012) Its own size widens its image, its own glow its halo; its light spikes: -1 never, 0 by the rule, 1 always.
+      const size = Math.max(0.05, s.own?.scale ?? 1), halo = Math.max(0, s.own?.glow ?? 1), rays = s.own?.spikes === 'on' ? 1 : s.own?.spikes === 'off' ? -1 : 0;
+      const flux = starFlux(s.absMag, gain, contrast, floor, zoom, byZoom) * nearer, reach = starReach(flux) * unit * size;
+      if (x < -reach || y < -reach || x > W + reach || y > H + reach || !(s.shown > 0)) continue;
+      const c = lightColour(look, s), o = count++ * STAR;
+      data.set([x, y, flux, Math.max(0, Math.min(1, 0.5 - s.height / 16)), c[0], c[1], c[2], s.shown, cam ? s.x : d ? (s.x - d.x) / d.w : 0, cam ? s.y : d ? (s.y - d.y) / d.h : 0, size, halo, rays, cam ? s.height : 0], o);
+    }
+    const t = card.target('stars', W, H, 2);
+    card.into(t);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    if (count) {
+      const u = card.use(cam ? card.program('star3', VS_STAR3D, SH.FS_STAR) : card.program('star', SH.VS_STAR, SH.FS_STAR)), turn = (look.num('lights.raysTurn') * Math.PI) / 180;
+      gl.bindVertexArray(card.stars);
+      gl.bindBuffer(gl.ARRAY_BUFFER, card.starData);
+      gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, count * STAR), gl.DYNAMIC_DRAW);
+      if (cam) { if (dustOn) this.ground.stars(card, u, frame, look, 0, k); }
+      else { card.bind(0, card.target(dim.name, d?.cols ?? 4, d?.rows ?? 4).tex[0]); gl.uniform1i(u('uDust'), 0); }
+      gl.uniform2f(u('uSize'), W, H); gl.uniform1f(u('uUnit'), unit); gl.uniform1f(u('uDustOn'), dustOn && (cam || d) ? 1 : 0);
+      gl.uniform3f(u('uKappa'), ...kappaOf(look));
+      gl.uniform1f(u('uCore'), Math.max(look.num('lights.core'), 0.62 / unit)); gl.uniform1f(u('uHalo'), look.num('lights.halo')); gl.uniform1f(u('uHaloSize'), look.num('lights.haloSize'));
+      gl.uniform1f(u('uRays'), look.num('lights.rays')); gl.uniform1f(u('uRaysFrom'), look.num('lights.raysFrom')); gl.uniform2f(u('uTurn'), Math.cos(turn), Math.sin(turn));
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+      gl.disable(gl.BLEND);
+      gl.bindVertexArray(null);
+    }
+    return t;
+  }
+
   /** The frame is done: how long it took is noted, and "automatic" may choose another step for the next. */
   finish(): void {
     const n = this.now, card = this.card;
     this.now = null;
     if (!n || !card) return;
-    if (n.t0 < 0) return;   // the kept picture was used again: the time shown stays that of the frame last worked out
+    if (n.t0 < 0) { if (this.kept?.layers === n.layers) this.kept.lit = n.lit; return; }   // the kept picture was used again: the time shown stays that of the frame last worked out
     const gl = card.gl;
     // (Reading one point waits for the card to be done.)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -393,9 +438,9 @@ export class StarSpace {
     const ms = performance.now() - n.t0;
     Object.assign(spaceMeter, { ms, w: n.W, h: n.H, frames: spaceMeter.frames + 1, memory: Math.round([...card.targets.values()].reduce((s, t) => s + t.w * t.h * 8 * t.tex.length, 0) / 1e6) });
     // (A picture not finished is never taken for the finished one.)
-    this.kept = { key: n.layers.unfinished ? '' : n.key, layers: n.layers, map: n.frame.map, scale: [n.frame.w / n.W, n.frame.h / n.H] };
+    this.kept = { key: n.layers.unfinished ? '' : n.key, layers: n.layers, map: n.frame.map, scale: [n.frame.w / n.W, n.frame.h / n.H], lit: n.lit };
     // (A frame drawn while a setting is tried remakes what the setting touches: it says nothing of how fast the view can move.)
-    if (n.setting === 'auto' && !n.tried) {
+    if (n.setting === 'auto' && !n.tried && !n.out) {
       // (D6013) Nor does a moving frame in 3D that also made ground: the next ones use it. It counts only when it was slow enough to be felt.
       if (n.moving && n.frame.deep && spaceMeter.squaresMade && ms < 160) return;
       const made = spaceMeter.dustMade || spaceMeter.squaresMade > 0, next = autoStep(this.auto, n.moving ? { moving: ms } : made ? {} : { rest: ms });
@@ -404,21 +449,22 @@ export class StarSpace {
     }
   }
 
-  private canvas(i: number, w: number, h: number): OffscreenCanvas {
+  canvas(i: number, w: number, h: number): OffscreenCanvas {
     // (Fresh canvases for each picture kept: the one before may still be shown, slid along.)
     const c = new OffscreenCanvas(w, h);
     this.canvases[i] = c;
     return c;
   }
 
-  private take(card: Card, into: OffscreenCanvas, w: number, h: number): void {
+  /** (Also used by star-space-out.ts.) */
+  take(card: Card, into: OffscreenCanvas, w: number, h: number): void {
     const g = into.getContext('2d')!;
     g.clearRect(0, 0, w, h);
     g.drawImage(card.canvas, 0, 0);
   }
 
   /** The dust map and the light map for this view, made where those in hand will not do. */
-  private maps(card: Card, frame: SpaceFrame, look: Look, stars: SpaceStar[], regions: SpaceRegion[], W: number, H: number, moving: boolean, starKey: number, regionKey: number): void {
+  private maps(card: Card, frame: SpaceFrame, look: Look, stars: SpaceStar[], regions: SpaceRegion[], W: number, H: number, moving: boolean, starKey: number, regionKey: number, /** (D6016) Made for exactly this view, whatever is in hand. */ exact = false): void {
     const gl = card.gl, m = frame.map, k = W / frame.w;
     const det = m[0] * m[3] - m[1] * m[2], ppl = Math.sqrt(Math.abs(det)) * k;
     // The part of the map in view (the picture's four corners, in light-years).
@@ -431,7 +477,7 @@ export class StarSpace {
     const dustKey = dustKeyOf(look, starKey, regionKey), lightKey = lightKeyOf(look, starKey);
     let d = this.dust;
     const holds = !!d && d.key === dustKey && d.x <= x0 && d.y <= y0 && d.x + d.w >= x1 && d.y + d.h >= y1;
-    const fits = holds && (moving ? d!.ppl > ppl * 0.45 && d!.ppl < ppl * 2.4 : Math.abs(d!.ppl / ppl - 1) < 0.002);
+    const fits = !exact && holds && (moving ? d!.ppl > ppl * 0.45 && d!.ppl < ppl * 2.4 : Math.abs(d!.ppl / ppl - 1) < 0.002);
     if (!fits) {
       // A little more than the view, so that a small slide finds its dust made. The room is a whole number of points:
       // on a map that is not turned, each point of the picture then falls on a point of the dust map, and nothing is blurred.
@@ -452,7 +498,7 @@ export class StarSpace {
     gl.disable(gl.BLEND);
   }
 
-  makeDust(card: Card, look: Look, regions: SpaceRegion[], stars: SpaceStar[], d: NonNullable<StarSpace['dust']>, unit: number, /** Design points to a light-year in this view. */ perLy: number): void {
+  makeDust(card: Card, look: Look, regions: SpaceRegion[], stars: SpaceStar[], d: NonNullable<StarSpace['dust']>, unit: number, /** Design points to a light-year in this view. */ perLy: number, /** (D6016) The broad blur is not wanted (a tile of a large picture takes it from the whole's dust map): only as wide as the narrow one needs. */ narrow = false): void {
     const gl = card.gl, raw = card.target('dustRaw', d.cols, d.rows, 2, true);
     const S = Math.max(1, look.num('dust.size')), seed = Math.round(look.num('dust.seed')), fine = look.num('dust.fine');
     /** How many layers a noise of `f` waves to a cloud size gets, so that its finest waves are a little over two points wide. */
@@ -598,7 +644,7 @@ export class StarSpace {
     card.bind(0, raw.tex[1]); gl.generateMipmap(gl.TEXTURE_2D);
     const tmp = card.target('dustTmp', d.cols, d.rows), out = card.target('dust', d.cols, d.rows);
     const u = card.use(card.program('dustBlur', SH.VS_FULL, SH.FS_DUST_BLUR));
-    gl.uniform1f(u('uS1'), Math.max(0.5, 1.3 * unit)); gl.uniform1f(u('uS2'), Math.max(1, Math.min(14, 5 * unit)));
+    gl.uniform1f(u('uS1'), Math.max(0.5, 1.3 * unit)); gl.uniform1f(u('uS2'), narrow ? Math.max(1, 1.6 * Math.max(0.5, 1.3 * unit)) : Math.max(1, Math.min(14, 5 * unit)));
     gl.uniform1i(u('uSrc'), 0);
     card.into(tmp); card.bind(0, raw.tex[0]); gl.uniform2f(u('uDir'), 1, 0); gl.uniform1i(u('uFirst'), 1); card.full();
     card.into(out); card.bind(0, tmp.tex[0]); gl.uniform2f(u('uDir'), 0, 1); gl.uniform1i(u('uFirst'), 0); card.full();
@@ -642,11 +688,11 @@ export class StarSpace {
    * What the putting together needs of a dust map and of the look, handed to its program: the flat map's (FS_COMPOSE)
    * and, in 3D, the one that makes the ground's pictures (FS_GROUND). `grad`: dust-map points to a design point.
    */
-  composeDust(card: Card, u: (name: string) => WebGLUniformLocation | null, look: Look, d: NonNullable<StarSpace['dust']>, grad: number): void {
+  composeDust(card: Card, u: (name: string) => WebGLUniformLocation | null, look: Look, d: NonNullable<StarSpace['dust']>, grad: number, /** (D6016) A tile of a large picture: the whole's dust map, whose light (kept as `wlight`) lights the tile's dust. */ wide: DustMap | null = null): void {
     const gl = card.gl;
     gl.uniform4f(u('uRect'), d.x, d.y, d.w, d.h);
     gl.uniform1f(u('uGrad'), grad);
-    const raw = card.target('dustRaw', d.cols, d.rows, 2, true), light = card.target('light', Math.max(4, Math.ceil(d.cols / 2)), Math.max(4, Math.ceil(d.rows / 2)), 2);
+    const raw = card.target('dustRaw', d.cols, d.rows, 2, true), lw = wide ?? d, light = card.target(wide ? 'wlight' : 'light', Math.max(4, Math.ceil(lw.cols / 2)), Math.max(4, Math.ceil(lw.rows / 2)), 2);
     card.bind(0, card.target('dust', d.cols, d.rows).tex[0]); card.bind(1, raw.tex[1]); card.bind(2, light.tex[0]); card.bind(3, light.tex[1]);
     gl.uniform1i(u('uDust'), 0); gl.uniform1i(u('uEmis'), 1); gl.uniform1i(u('uLight'), 2); gl.uniform1i(u('uWay'), 3);
     gl.uniform3f(u('uKappa'), ...kappaOf(look));
@@ -658,23 +704,33 @@ export class StarSpace {
     gl.uniform1f(u('uDepth'), look.num('light.depth')); gl.uniform1f(u('uAlbedo'), look.num('light.albedo')); gl.uniform1f(u('uMost'), Math.max(0.05, look.num('light.most'))); gl.uniform1f(u('uRedden'), look.num('light.redden')); gl.uniform1f(u('uRiftDark'), look.num('rift.dark')); gl.uniform1f(u('uRelief'), look.num('light.relief')); gl.uniform1f(u('uKeyRelief'), look.num('dust.relief'));
     gl.uniform1f(u('uMeanDust'), 0.3 * Math.max(0.2, look.num('dust.amount')));
     gl.uniform1f(u('uNebGlow'), 0.082 * look.num('nebula.glow')); gl.uniform1f(u('uNebLit'), look.num('nebula.lit'));
-    gl.uniform1f(u('uLod1'), Math.max(0, Math.log2(0.45 * d.ppl * 1.4))); gl.uniform1f(u('uLod2'), Math.max(0, Math.log2(1.8 * d.ppl * 1.4)));
+    gl.uniform1f(u('uLod1'), Math.max(0, Math.log2(0.45 * lw.ppl * 1.4))); gl.uniform1f(u('uLod2'), Math.max(0, Math.log2(1.8 * lw.ppl * 1.4)));
     // The way the galaxy's light travels over the map (light-years, y up): away from the side it comes from.
     const side = (look.num('dust.side') * Math.PI) / 180;
     gl.uniform2f(u('uKey'), -Math.cos(side), -Math.sin(side));
     gl.uniform1f(u('uGDust'), look.num('mix.dust')); gl.uniform1f(u('uGLight'), look.num('mix.light')); gl.uniform1f(u('uGNeb'), look.num('mix.nebulae'));
   }
 
-  private compose(card: Card, frame: SpaceFrame, look: Look, W: number, H: number, dustOn: boolean): void {
+  /**
+   * (Also used by star-space-out.ts.) `wide`: a tile of a large picture, put together from its own fine dust map and,
+   * for all that is broad (the star light and its shadows, the dust blurred broadly, the nebulae's soft glow), from
+   * the whole picture's dust map, so that neighbouring tiles agree.
+   */
+  compose(card: Card, frame: SpaceFrame, look: Look, W: number, H: number, dustOn: boolean, wide: DustMap | null = null): void {
     const gl = card.gl, t = card.target('all', W, H, 2), d = this.dust, k = W / frame.w, unit = frame.unit * k;
     card.into(t);
     if (!dustOn || !d) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); return; }
-    const u = card.use(card.program('compose', SH.VS_FULL, SH.FS_COMPOSE));
+    const u = card.use(wide ? card.program('composeWide', SH.VS_FULL, SH.FS_COMPOSE_WIDE) : card.program('compose', SH.VS_FULL, SH.FS_COMPOSE));
     const m = frame.map, det = m[0] * m[3] - m[1] * m[2], i = [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det];
     // A point of the picture (as worked out, W by H) to light-years.
     gl.uniform3f(u('uMx'), i[0] / k, i[2] / k, -(i[0] * m[4] + i[2] * m[5])); gl.uniform3f(u('uMy'), i[1] / k, i[3] / k, -(i[1] * m[4] + i[3] * m[5]));
     gl.uniform1f(u('uH'), H);
-    this.composeDust(card, u, look, d, (d.ppl / Math.sqrt(Math.abs(det))) * frame.unit);
+    this.composeDust(card, u, look, d, (d.ppl / Math.sqrt(Math.abs(det))) * frame.unit, wide);
+    if (wide) {
+      card.bind(5, card.target('wdust', wide.cols, wide.rows).tex[0]); gl.uniform1i(u('uDustW'), 5);
+      card.bind(6, card.target('wdustRaw', wide.cols, wide.rows, 2, true).tex[1]); gl.uniform1i(u('uEmisW'), 6);
+      gl.uniform4f(u('uRectW'), wide.x, wide.y, wide.w, wide.h); gl.uniform1f(u('uGradW'), (wide.ppl / Math.sqrt(Math.abs(det))) * frame.unit);
+    }
     const raw = card.target('dustRaw', d.cols, d.rows, 2, true);
     // (D6007) The generations at the weights of the zoom as it is now: other than the dust map's own only while it is stretched.
     { const again = Math.max(0, Math.min(1, look.num('dust.again'))), lo = Math.max(1, look.num('dust.againFrom')), hi = Math.max(lo * 1.05, look.num('dust.againTo'));
@@ -704,7 +760,8 @@ export class StarSpace {
   }
 
   /** The lens's glow of a picture of light: four blurs, each at the size that suits its width. Kept as `<name>0` to `<name>3`. */
-  private bloom(card: Card, name: string, src: WebGLTexture, W: number, H: number, unit: number, look: Look): void {
+  /** (Also used by star-space-out.ts.) */
+  bloom(card: Card, name: string, src: WebGLTexture, W: number, H: number, unit: number, look: Look): void {
     const gl = card.gl, wide = look.num('lens.bloomSize') * unit;
     const half = card.program('half', SH.VS_FULL, SH.FS_HALF), blur = card.program('blur', SH.VS_FULL, SH.FS_BLUR);
     let from = src, level = 0, w = W, h = H;
@@ -727,19 +784,26 @@ export class StarSpace {
     });
   }
 
-  private lens(card: Card, frame: SpaceFrame, look: Look, W: number, H: number, which: number, withStars: boolean, dustOn: boolean): void {
-    const gl = card.gl, k = W / frame.w;
+  /**
+   * (Also used by star-space-out.ts.) `part`: a tile of a large picture: the lens's glow and the mean light are the
+   * whole picture's, and the film's grain is counted from the whole picture's corner.
+   */
+  lens(card: Card, frame: SpaceFrame, look: Look, W: number, H: number, which: number, withStars: boolean, dustOn: boolean, part: LensPart | null = null): void {
+    const gl = card.gl, k = W / frame.w, pre = part?.pre ?? '';
     card.into(null, W, H);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    const u = card.use(card.program('lens', SH.VS_FULL, SH.FS_LENS)), all = card.target('all', W, H, 2), none = all.tex[0];
+    const u = card.use(card.program('lens', SH.VS_FULL, SH.FS_LENS)), own = part?.all ? card.targets.get(part.all) : null, all = own ?? card.target('all', W, H, 2), none = all.tex[0];
     const stars = withStars ? card.target('stars', W, H, 2) : null;
     const tex = (n: string): WebGLTexture => card.targets.get(n)?.tex[0] ?? none;
-    const units: Array<[string, WebGLTexture]> = [['uAll', all.tex[0]], ['uSky', all.tex[1]], ['uB0', tex('b0')], ['uB1', tex('b1')], ['uB2', tex('b2')], ['uB3', tex('b3')],
-      ['uStars', stars ? stars.tex[0] : none], ['uCores', stars ? stars.tex[1] : none], ['uS0', stars ? tex('s0') : none], ['uS1', stars ? tex('s1') : none], ['uS2', stars ? tex('s2') : none], ['uS3', stars ? tex('s3') : none]];
-    units.push(['uMean', tex('mean')]);
+    const units: Array<[string, WebGLTexture]> = [['uAll', all.tex[0]], ['uSky', all.tex[1] ?? none], ['uB0', tex(`${pre}b0`)], ['uB1', tex(`${pre}b1`)], ['uB2', tex(`${pre}b2`)], ['uB3', tex(`${pre}b3`)],
+      ['uStars', stars ? stars.tex[0] : none], ['uCores', stars ? stars.tex[1] : none], ['uS0', stars ? tex(`${pre}s0`) : none], ['uS1', stars ? tex(`${pre}s1`) : none], ['uS2', stars ? tex(`${pre}s2`) : none], ['uS3', stars ? tex(`${pre}s3`) : none]];
+    units.push(['uMean', tex(`${pre}mean`)]);
     units.forEach(([n, t], i) => { card.bind(i, t); gl.uniform1i(u(n), i); });
-    gl.uniform1f(u('uAuto'), dustOn && card.targets.has('mean') ? look.num('lens.auto') : 0); gl.uniform1f(u('uAutoLevel'), Math.max(1e-4, look.num('lens.autoLevel')));
+    gl.uniform1f(u('uAuto'), dustOn && card.targets.has(`${pre}mean`) ? look.num('lens.auto') : 0); gl.uniform1f(u('uAutoLevel'), Math.max(1e-4, look.num('lens.autoLevel')));
     gl.uniform1i(u('uWhich'), which); gl.uniform2f(u('uSize'), W, H); gl.uniform4f(u('uBloomW'), 0.10, 0.07, 0.05, 0.035);
+    // (D6016) Where this picture lies in the whole one (counted from the bottom left, as the card counts), and the whole's size; the grain's own corner (from the top left).
+    gl.uniform2f(u('uPartAt'), part ? part.x : 0, part ? part.H - part.y - H : 0); gl.uniform2f(u('uWhole'), part ? part.W : W, part ? part.H : H);
+    gl.uniform2f(u('uGrainAt'), part ? part.x : 0, part ? part.y : 0);
     gl.uniform1f(u('uBloom'), look.num('lens.bloom')); gl.uniform1f(u('uExposure'), look.num('lens.exposure')); gl.uniform1f(u('uSaturation'), look.num('lens.saturation'));
     gl.uniform1f(u('uCorners'), dustOn ? look.num('lens.corners') : 0); gl.uniform1f(u('uGrain'), dustOn ? 0.006 * look.num('lens.grain') : 0);
     gl.uniform1f(u('uGStars'), look.num('mix.stars'));
@@ -751,6 +815,13 @@ export class StarSpace {
 }
 
 const scaled = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
+/** What the stars and the regions of a frame are known by: while these stay, what was made from them does. */
+export function keysOf(look: Look, stars: SpaceStar[], regions: SpaceRegion[]): { starKey: number; regionKey: number } {
+  return {
+    starKey: digest(stars.flatMap((s) => (s.own ? [s.x, s.y, s.height, s.absMag, seedOf(s.cls), seedOf(s.own.colour), s.own.dustLight] : [s.x, s.y, s.height, s.absMag, seedOf(s.cls)]))),
+    regionKey: digest(regions.flatMap((r) => { const c = look.cloud(r.id); return [seedOf(r.id + r.kind + r.colour), c.strength, c.ragged, c.glow, c.hides, c.seed, ...r.ring.flat()]; })),
+  };
+}
 /** How strongly dust dims red, green and blue light: more for blue (it reddens what lies behind). */
 export function kappaOf(look: Look): RGB {
   const r = look.num('dust.redden'), o = look.num('dust.opacity'), mean = (0.60 + 0.82 + 1.15) / 3;

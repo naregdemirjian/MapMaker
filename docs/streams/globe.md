@@ -75,6 +75,32 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 24 December 2026: **the user wants the light of D1019**: shown the Earth today beside the trial's, they answered "Stronger
   colours". **Next: the light** (`high`), with the three things to be better first (the brief's section 0: the day's edge, a dry
   world's sand, clouds from low orbit), pictures before and after to the user; **then step 3**, whose pictures go through it.
+- 24 December 2026, 08:16 UTC, the main session back: **D1007 to D1019 looked at in their pictures: good, nothing goes back**
+  (their open points stay as listed above). **Two sessions at work**: "The light: stronger colours" (`high`; entries D1020 to
+  D1039) and, beside it, "Step 4: our own sky" (`xhigh`; entries from D1040). The sky shares no files with the light: a
+  script and data of its own; the app's present sky stays in place until the light is joined, and the sky joins after it.
+  Either session takes the branch in before each push (`git merge -m "[skip ci] …"`). **Then step 3.** Decided for it (its
+  brief's section 8): own planets open in "Photo" once they have clouds; clouds may hide the user's ground in "Photo" (the
+  switch is there; "Your map" stays clear).
+- 24 December 2026: **the light built: the globe's colours as strong as photographs'** (D1020 to D1026; pictures:
+  `docs/research/globe/overhaul/light/`, sheets 1 to 10: today, now, a photograph). The three plain faults mended one by one
+  (the ground lit itself; NASA's brightening of the ground's picture; ozone and the air's thickness), then the film after
+  NASA's own curve, a third of the glow, the night written stronger, an eye that opens in half light, one exposure for all
+  planets, a high haze for the day's edge, "Your map" on a film of its own. The Earth at NASA's minute, of 255: clear sea
+  36 55 102 (84 109 149 before; NASA 35 50 69), the Sahara 168 143 127 (209 193 177; 149 130 108), cloud 195 196 200
+  (205 200 197; 193 196 194), the disc's middle 109 (154; 110). "Your map" off its own colours by 4 of 255 on a new
+  Earth map (52), by 8 on an invented planet's (53). A frame
+  costs 1 to 3 % more (software drawing; no new pass). **Not good enough, said plainly**: the sea is bluer than NASA's;
+  clouds from low orbit are as white as NASA's whole-Earth pictures, not as the Station's photographs; a dry world's land is
+  still pale (its own colours are; the lemon sand in the satellite colours is the Planet area's); at the day's edge the Sun
+  is a round glare, not the photograph's flattened disc; a red dwarf's planet under "True brightness" is dimmer than before
+  (rightly); a lava world's dull red at noon a little dimmer.
+  **What step 3 must know**: its pictures go through this last step. Clouds send back 0.9 of the light and are judged under
+  `FILM` (white cloud squarely lit is about 195 of 255, as in NASA's pictures); the eye aims at white ground squarely lit
+  (`DARK_BELOW`) and opens half way while something sunlit is in view; a picture made to be looked at is read by `shownOf`
+  (the Earth's by `groundOf`); anything faint that gives its own light (lightning, a glow at night) is written `NIGHT_SHOWN`
+  times stronger; the rim's colours come from the high haze (`HAZE_HIGH`, `HAZE_LAYER`), so step 3's air starts from them;
+  the Earth's program reads 14 pictures as before (no new picture). **Next: step 3** (and step 4's sky joins after this).
 
 ## What the user asked for
 
@@ -119,6 +145,9 @@ New files of the area are yours too: name them so that it shows.
   shows them is yours.
 - **The solar system**: out past the Moon (`globe-space.ts`, `globe3d/far.ts`, `worlds.ts`) the bodies are its.
 - The View button and what a view keeps (`src/ui/map-views.ts`) are shared.
+- **Disasters** (24 December 2026, asked and answered): for its last step (its looks and its strikes' play on the
+  globe) it may change `src/ui/globe-map.ts`, `globe-state.ts` and `globe-boxes.ts`, beside Borders' lines (D1012,
+  D1016 are the seam); everything else of the globe it leaves alone, and it sends a line when it is joined.
 
 ## Read first
 

@@ -1,6 +1,6 @@
 // Own planets in "Photo", and in "Your map" too: node own-shots.mjs <root> <out> <port> <name=preset|sliders>[;...]
 // (MAPLOOK=1: the flat map and "Your map" as well; LAMP=1, in the trial: "Your map" through its new film; TOD: the clock's
-// minute of the day, 1200 has the Earth-like planet's face mostly lit; NEAR=1: straight down from low orbit.)
+// minute of the day, 1200 has the Earth-like planet's face mostly lit; GO=photo: first to the lit side, by the globe's own Go to; NEAR=1: straight down from low orbit.)
 import { join, resolve } from 'node:path'; import { mkdirSync } from 'node:fs';
 const [ROOT, OUT, PORT, KINDS] = process.argv.slice(2); mkdirSync(OUT, { recursive: true });
 const { startServer, launch, newPage, wait } = await import(join(resolve(ROOT), 'scripts/ui-shots/lib.mjs'));
@@ -26,6 +26,7 @@ for (const k of KINDS.split(';')) { const [name, what] = k.split('='), [preset, 
   };
   await ready(); await page.getByTestId('globe-look-quick').selectOption('photo'); await ready();
   await page.getByTestId('globe-clock-open').click(); await page.getByTestId('globe-time-of-day').fill(process.env.TOD ?? '720'); await wait(page, 300); await page.getByTestId('globe-clock-close').click(); await ready();
+  if (process.env.GO) { await page.getByTestId('globe-go-to').click(); await wait(page, 200); await page.getByTestId(`globe-preset-${process.env.GO}`).click(); await ready(); }
   await page.getByTestId('globe-panel').screenshot({ path: join(OUT, `${name}-photo.png`) }); console.log(name, 'photo');
   if (process.env.MAPLOOK) { await page.getByTestId('globe-look-quick').selectOption('map'); await ready(); await page.getByTestId('globe-panel').screenshot({ path: join(OUT, `${name}-map.png`) }); console.log(name, 'map'); if (process.env.LAMP) { await page.evaluate(() => { globalThis.__try = { lamp: 1 }; window.__globe.invalidate(); window.__globe.set({ grain: 0.99 }); }); await wait(page, 1500); await ready(); await page.getByTestId('globe-panel').screenshot({ path: join(OUT, `${name}-map2.png`) }); console.log(name, 'map2'); } }
   if (process.env.NEAR) { await page.getByTestId('globe-go-to').click(); await wait(page, 200); await page.getByTestId('globe-preset-down').click(); await ready(); await page.getByTestId('globe-panel').screenshot({ path: join(OUT, `${name}-down.png`) }); console.log(name, 'down'); }

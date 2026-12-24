@@ -5,6 +5,16 @@ Prepared on 23 December 2026 by step 2's session. **Nothing of it is in the app.
 
 ## 0. First: the light itself (to be judged before step 3)
 
+**Built, 24 December (D1020 to D1026); pictures in `../light/`, numbers in D1023.** What follows is the proposal as it was
+judged; where the building left it: (1) the day's edge is made by a high thin haze and an eye that reads beside the Sun's face
+(D1024), not by the trial's settings; (2) a dry world's lemon sand was the globe's paint taking bright sand for snow (D1025);
+(3) clouds send back 0.9 of the light and the eye aims at white ground squarely lit, not at a fifth of it; (4) the looks lit by a
+lamp have a film of their own, and "Your map" is off its own colours by 8 of 255 (the trial: 20); (5) the hot worlds' dull red
+glow and the Sun's corona are written stronger with the night's lights. Not reached: the sea's blue (102 against NASA's 69),
+clouds from low orbit as white as the Station's photographs. **Step 3's pictures go through this**: clouds are judged at
+0.9 of the light under `FILM`; a picture made to be looked at is read by `shownOf`; anything faint and self-lit is written
+`NIGHT_SHOWN` times stronger; the rim's colours come from `HAZE_HIGH` and `HAZE_LAYER`, so step 3's air starts from them.
+
 The control room found that the whole globe, the real Earth too, is paler than photographs (its D12003). This is the check of
 that and a proposal, in the two rounds allowed (the second corrected on the way: the eye, the planets' exposure, hot worlds'
 halo). **A trial: nothing of it is in the app** (D1019).

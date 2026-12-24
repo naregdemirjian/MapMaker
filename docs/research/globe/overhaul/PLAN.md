@@ -250,6 +250,8 @@ For the sub-sessions:
 - `today/`: the globe today. `aim/`: the trials. `sheets/`: both side by side, with captions.
 - `step1/`: step 1 as built: `sheets/` (before left, now right; sheets 1 to 3 with the state as first joined
   between them, D1006), `today/` and `now/` (single pictures).
+- `light/`: the light of D1019 as built (D1020 to D1026), between step 2 and step 3: sheets 1 to 10 (today, now, a photograph).
+  Its departures from the proposal: `step3/BRIEF.md`, section 0, first paragraph.
 - `step2/`: step 2 as built: `sheets/` (before, now at True, now at × 8), `today/` and `now/` (single pictures).
 - `kit/planet.mjs`: makes a planet in the Planet Studio and photographs its globe (`node kit/planet.mjs <out> <port>
   <name> <preset or -> '<sliders>'`); `kit/own.mjs`: a solar system of one's own; `kit/planet-aim.mjs` with

@@ -148,7 +148,7 @@ character may not: banks with billows, threads and dark knots, lit edges, shadow
 octaves in the map's own coordinates), never a blur. **The far sky** follows today's rule for far things (`StarBackdrop`):
 it slides a third as fast as the map and does not grow with the zoom.
 
-**Until L4**, a Deep space map in 3D draws today's 3D with its plain sky, and the area's page says so.
+**Since L4 (D6013)** a Deep space map in 3D draws its dust standing in space (part 4).
 
 **Layers.** Let F0 be space through the lens without the map's stars, F1 with them. `as_layer(F0, F1)` in `space.py`
 gives the ordinary layer that, laid over F0, is F1 exactly (alpha = the largest, over the three colours, of
@@ -178,8 +178,8 @@ test hooks so that the user's computer can be measured.
 Light on the dust, Lens and film. Beyond the trial: star light is balanced to the map's own stars (`light.even`,
 `light.level`, `light.most`), because a map of bright real stars washed the dust out; a star's light ends at 40
 light-years, not 25; rifts are thicker and thick dust gives back less light. The far sky slides 0.3 as fast as the
-map (the classic dust's own number). Where Deep space is not asked for (`opts.deepSpace` missing: 3D, shots,
-exports, posters, small pictures) the stand-in `deepStandIn` draws plain space and dots: L4 and L5 replace it.
+map (the classic dust's own number). Where Deep space is not asked for (`opts.deepSpace` missing: shots,
+exports, posters, small pictures) the stand-in `deepStandIn` draws plain space and dots: L5 replaces it (3D: since L4).
 (The dust far in: "Far in" below.)
 
 **Round 2 (D6006).** Added to the pipeline: clumps within clumps (equal layers, drawn along the flow; the relief
@@ -311,6 +311,22 @@ The generations of clouds (part 2, "Far in") come in by the points to a light-ye
 the zoom as on the flat map (`dustGens`, `genShift`), or zooming jumps. The camera turns freely: nothing may swim or
 shimmer while it moves (take the slices' places from the ground, never from the screen).
 
+**Built (D6013; notes in `L4-notes.md`).** Where the build differs from the design above: a line of sight is followed
+in steps, long away from the layer and short in it (4 widths of the layer over the number of slices), not to each
+slice exactly, so that a line that only grazes a fold is met as smoothly as one that passes through (`followRay`,
+tested). On the picture the layer is never thicker than 2.5 points of the design nor thinner than 0.8 of a point. Dust
+nearer the camera than 0.06 to 0.22 of the way to the place circled thins out (`NEAR_FADE`). The dust ends from 1.2 to
+1.6 of the radius when tilted 30 degrees or more; seen from nearly straight above four times further out (`endScale`),
+or the glide from the flat map, whose dust has no end, would jump. Stars: up to 4 degrees of tilt by the flat map's
+rule, from 25 by the dust on the camera's line, mixed between (`starBlend`); dust counts at most 2.6 against a star
+(`STAR_DUST_MOST`). The ground: one to three squares of at most 2,304 points a side, not nested pictures of a fixed
+number; the waves are one picture of 1,024 points a side for the whole ground. Files: `star-look/space-3d-math.ts`,
+`render-engine/star-space-3d.ts`, `star-space-3d-shaders.ts`. **For L5**: ask for `deepSpace: { moving: false }`
+without `bits`: such a picture is finished in one go (with `bits` it may not be: `StarMapRenderer.lastUnfinished`); in
+a poster drawn in tiles, which ground is fine and which generations of clouds show go by the frame's size (`seenOf`),
+as do the darker corners, "Glow from one side" and the film's own exposure: give every tile the whole picture's, or
+the clouds change at the seams.
+
 ## 5. Shots, exports, posters, small pictures (L5)
 
 Each way a map is drawn outside the live view: shots and their films (with cues and changing borders), the export with
@@ -374,7 +390,8 @@ asks `src/render-engine/star-templates.ts` now (`GROUNDS`, `FRAMES`, `STARS`, `T
 `src/star-look/frame-room.ts`). A new template adds entries there and nothing in `star-map-renderer.ts` or
 `StarMapView.tsx`; how, step by step: the area's page, row L7. The choosers now offer: space plain | deep | paper |
 parchment; stars dots | lights | signs | engraved; territory glow | light | flat | wash; frame none | atlas | chart.
-Routes still have one drawing. Shipped looks: 3 templates and the 10 classic ones.
+Routes still have one drawing. Shipped looks: 3 templates and the 10 classic ones. A shot's date is written by a table
+frame in the look's own hand (`dateHand`; D6014): a later frame gets it with no further edit.
 
 ## 7. What the trial does not cover
 
