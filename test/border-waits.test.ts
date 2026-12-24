@@ -14,7 +14,9 @@ import { defaultShot, timeAt } from '../src/presentation/sequence.ts';
 import { transitionOptions } from '../src/presentation/export-driver.ts';
 import { movingFilm, secondsFor } from '../src/presentation/film-moves.ts';
 import { playClock } from '../src/ui/border-play.ts';
+import { makeView } from '../src/render-engine/camera.ts';
 import { ring } from './helpers.ts';
+import { namesSeen, type Seen } from './names-seen.ts';
 
 const FPS = 24, START = instant(-Infinity, 0);
 const D = (s: string): Instant => { const [year, month = 1, day = 1] = s.split('-').map(Number); return gregorian.fromCivil({ year, month, day }); };
@@ -278,4 +280,25 @@ test('by lot: a border told to take longer takes longer, and is there no sooner 
     }
   }
   assert.ok(asked > 20, `${asked} of them`);
+});
+
+test('by lot: names go with the borders as they are shown, also where events wait (D9033): no picture fails, each name stands on its country\'s land, none leaps', () => {
+  const view = makeView({ lon: 0, lat: 0, zoom: Math.log2(360 / 36), rotation: 0, projection: 'equirectangular' }, 1916, 1118);
+  let asked = 0;
+  for (const lot of [20, 30, 42]) for (const [way, of] of [['film', filmOf], ['Play', playOf]] as const) {
+    const events = byLot(lot, { told: 0.2, own: 0.4, free: 0.2 }), g = board(events), see = namesSeen(g.w, g.engine, g.spaceId, g.layerId, view), r = new MapRenderer();
+    let was = new Map<string, Seen>();
+    for (const { t, tr, x } of of(g, events)) {
+      const { names, shown } = see(r, t, tr), says = `lot ${lot}, ${way}, ${x.toFixed(2)} s`;
+      for (const [name, l] of names) {
+        const a = was.get(name), far = a ? Math.hypot(a.x - l.x, a.y - l.y) * Math.min(a.clear, l.clear) : 0;
+        asked++;
+        assert.ok(far < 200, `${says}: ${name} leaps ${far.toFixed(0)} points`);
+        // (Right under a slow front its middle may be a little over the line: a quarter of a degree, a twentieth of a block.)
+        if (l.clear > 0.35 && l.on !== name) assert.ok([[-0.25, 0], [0.25, 0], [0, -0.25], [0, 0.25]].some(([u, v]) => shown(l.lon + u, l.lat + v) === name), `${says}: ${name} stands on the land of ${l.on ?? 'nobody'}`);
+      }
+      was = names;
+    }
+  }
+  assert.ok(asked > 15_000, `${asked} names`);
 });

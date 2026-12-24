@@ -193,8 +193,23 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 24 December 2026, **an event's own seconds are shown whole, and a border told longer is never there sooner** (D9030; three
   faults found by the parent session's check of step 8). Three events of 4 s take 12 s on the screen, one after the other (all were
   over in 2.5); land that changes hands again waits until the event has arrived there; the film stands, and Play is on, until the
-  last has come. New work only; lengths told in dates as before. Picture: `step8-rows.png` (before above, now below). **Waits for
-  the user** (stops nothing): the default for fast films, as before. **Next**: nothing is planned.
+  last has come. New work only; lengths told in dates as before. Picture: `step8-rows.png` (before above, now below).
+- 24 December 2026, **history's order is kept, and no step creeps or flashes by** (D9031; found by the parent session, the last of step
+  8). A step goes slower to meet the next one of its front only while its country takes no other land: Poland (1939) has fallen before
+  France is half taken (a strip of it still stood). The last step of a run is no slower than the one before it, or than a change
+  usually is; in fast films none is shown for less than 0.3 s that has as much by its dates. New work only. Picture:
+  `step8-order.png`. On the way: two copies started from the command line no longer show one another's projects (D9032).
+  **Waits for the user** (stops nothing): the default for fast films, as before. **Next**: nothing is planned.
+- 24 December 2026, **names of countries go with borders that wait, and stand still when Play stops** (D9033; found and mended by the
+  parent session). A film or playing with events that have seconds of their own could fail at a picture (22 of 120 histories by lot,
+  now none), and a name could leap across the map. New work only; with nothing told every name stands where it stood.
+- 24 December 2026, **the overhaul is checked as a whole by the parent session** on the joined result (`42fc03b5`): type check,
+  build, all 2,443 tests, every kept check of the area (the yardstick: 13 of 421 scenes break a rule, each by little; old work is
+  drawn as before), six well-known histories as films, histories by lot (an event's own seconds never cut, no picture fails, no
+  name leaps), and the user's own words walked through with the real pointer (a click on the border, "Later by 2 months", Play,
+  the terrain view, the globe). Picture: `docs/research/borders/overhaul-before-and-now.png`. **Not judged**: how smoothly Play
+  runs on the globe, a computer with a graphics card, the Windows and Mac apps. **Waits for the user** (stops nothing): the
+  default for fast films, as before. **Next**: nothing is planned.
 
 ## What the user asked for
 
@@ -358,6 +373,12 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   fast film's `flowLag`/`lagAt`. The renderer's `pacedStates` evens stages in History; `shotStates` a film's and
   Play's. The flag `pacing` (off) draws as step 4 did. A film's or Play's options may carry `earlier(seconds)`: the
   flow draws a layer's borders as of that earlier moment; `flowBehindAt` tells how far behind.
+- **When a step goes on until the next one** (D9031) is asked in one place, `meets` in `shotStates`: always where that comes
+  within 1.4 times the film's time for a change (`FLOWS_BESIDE`; a shorter stop would stutter); later (to 2.5 times,
+  `FLOWS_ON`) only while its owner takes no other land in between (`takesElsewhere` in `front-flow.ts`; of the same event
+  too), or in a run that already goes on evenly (to 1.55 times, `FLOWS_STILL`: months differ by a tenth). `lastOf` holds the
+  last step to the pace of the one before. What a told change would take with nothing told (`untold`) asks the same two.
+  Tests: `test/border-fronts`.
 - **What is worked out once for a whole film or playing** (D9026) is in `src/render-engine/front-flow.ts`: how far behind the
   dates the borders are (`lateIn`), which told lengths are kept and how long each is on the screen (`keptLengths`,
   `toldSeconds`, `shareOut`); an event's own time on the screen is kept the same way (D9028: `Flow.own`, asked by `lengthKept` in
@@ -416,7 +437,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   `docs/research/borders/long-move.e2e.ts --case=bands|two|real` (`--moving=<dir>`: frames for a moving picture).
 - **Names on the move** (D9011) are placed by `front-names.ts`, asked by the renderer's `layerLabels` only where land moves
   near a name; at rest `label-place.ts` places them as ever. They go by the land fallen, not by the clock, so a new clock
-  must tell a move's length too (`MoveClock.lengthOf`), or names fall behind longer moves.
+  must tell a move's length too (`MoveClock.lengthOf`), or names fall behind longer moves; and when a change that waits is
+  shown to set off (`setsOff`, D9033): names go through a country's changes in that order, not in the recorded one.
 - **A change of land is `assign` or `annex`**: ask `givesLand` (`border-switches.ts`), never for `assign` alone. Four places
   did, and countries annexed whole were left out of all of them (D9013).
 - **Step 7a's pictures**: `docs/research/borders/photos-step7.e2e.ts` (its head says how).
@@ -424,6 +446,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   minute; the four side by side): a border clicked, "Later by", Play with the real button, the film; two sheets, and when
   each country is shown taken beside when it was recorded. `users-words.e2e.ts`: the box, dates, Play, the same border in
   the terrain view and on the globe. `runs-by-hand.e2e.ts`: how evenly a run of hand-drawn steps flows.
+- **Well-known histories and histories by lot** (step 8's last check; they found D9030, D9031 and D9033, which the yardstick did
+  not): after any change to the timing or to the names run `docs/research/borders/by-lot.mts` (no build; `--names` for the names;
+  a minute or two) and look at `known-histories.e2e.ts --story=napoleon|ottomans|soviet|alexander|africa|mongols` (after a build).
 - **Checks side by side** (D9015): `node e2e/border-all.mjs` runs every kept check of the area in parts, three at a time
   (25 minutes; `--only=yard,ui`, `--at=4`), and the timed one last and alone; logs in `e2e/output/border-all/`. By hand:
   the yardstick `--part=k/7`, its first part (the named scenarios) again in shares `--share=j/3`; the interface test

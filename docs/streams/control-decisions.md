@@ -53,6 +53,11 @@ D9027; Galaxy's steps 3a and 4a behind its switch): build and type check fine, *
 whole (its main session judges), Galaxy's step 3b. The user has been asked twice whether the globe gets the stronger colours, and once whether
 their app is to be updated on Thursday (the join into `main` and a Mac build): no answer yet, so neither is done.
 
+**24 December, 04:20 UTC**: Borders is finished by its main session's word and its page (D9000 to D9033, joined at `6bcdb075`; all 2,443 tests by
+its count). Galaxy: steps 1 to 4 of eight done, step 5 under way; **new Milky Way maps have the new look in the joined copy since 00:44 UTC**
+(D3015), and nobody has yet seen it on a real graphics card. Before a join into `main`: ask Galaxy's main session whether it is fit to go
+out as it is, or whether the switch goes back for that build; and test the joined copy whole.
+
 **What came after the switch** (19:16 UTC; for the main sessions to judge): Star maps `110509a9` and what L4 made
 since; the globe `746885f8` (mostly made before the switch, saved after it), `0968c0ca` and on; Map Studio all after
 `bd6fd7f8`; disasters `c6a133f3` and on. Nothing was taken back: a step back to the last save would also lose the

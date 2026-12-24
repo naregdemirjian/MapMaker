@@ -25,17 +25,20 @@ function openBrowser(url: string) {
 }
 
 function listen(p: number, attempts = 10) {
-  server.once('error', (e: NodeJS.ErrnoException) => {
-    if (e.code === 'EADDRINUSE' && attempts > 0) listen(p + 1, attempts - 1);
-    else { console.error(`Map Maker could not start: ${e.message}`); process.exit(1); }
-  });
-  server.listen(p, '127.0.0.1', () => {
+  const running = () => {
     const url = `http://127.0.0.1:${p}/`;
     console.log(`Map Maker ${version} is running at ${url}`);
     console.log(`Projects folder: ${projectsDir}`);
     console.log('Keep this window open while you work. Close it to quit Map Maker.');
     if (args.includes('--open')) openBrowser(url);
+  };
+  server.once('error', (e: NodeJS.ErrnoException) => {
+    // (D9031) Taken: this address is another's. (It was named and opened too, before the service's own.)
+    server.off('listening', running);
+    if (e.code === 'EADDRINUSE' && attempts > 0) listen(p + 1, attempts - 1);
+    else { console.error(`Map Maker could not start: ${e.message}`); process.exit(1); }
   });
+  server.listen(p, '127.0.0.1', running);
 }
 
 let leaving = false;

@@ -32,6 +32,22 @@ export interface Flow {
 /** A change's gainer: what one record of it moves for. */
 export const nameOf = (a: Assignment): string => `${a.effectId}|${a.value ?? ''}`;
 
+/** The changes of a layer by their owners, in time order: once for each list of them (a history changed has a new one). */
+const byOwner = new WeakMap<readonly Assignment[], Map<string, Assignment[]>>();
+/** (D9031) Whether the owner of a change takes other land after it, as long as `during` holds (`takes`: a change gives its owner any at all). */
+export function takesElsewhere(changes: readonly Assignment[], a: Assignment, during: (c: Assignment) => boolean, takes: (c: Assignment) => boolean): boolean {
+  let lists = byOwner.get(changes);
+  if (!lists) {
+    byOwner.set(changes, (lists = new Map()));
+    for (const c of changes) { const its = lists.get(c.value ?? ''); if (its) its.push(c); else lists.set(c.value ?? '', [c]); }
+  }
+  const its = lists.get(a.value ?? '') ?? [];
+  let i = 0;
+  for (let hi = its.length; i < hi; ) { const mid = (i + hi) >> 1; if (compare(its[mid]!.t, a.t) > 0) hi = mid; else i = mid + 1; }
+  for (; i < its.length && during(its[i]!); i++) if (takes(its[i]!)) return true;
+  return false;
+}
+
 /** Whether the borders are anywhere behind the dates. */
 export const isBehind = (f: Flow): boolean => f.lag.length > 0 || (!!f.before && isBehind(f.before));
 

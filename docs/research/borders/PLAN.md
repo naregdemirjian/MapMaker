@@ -89,7 +89,10 @@ the same owner land that touches A's: the next step of the same advance. A chang
      until the next step of its advance, the last until the event ends (today all last until the event ends:
      picture 1);
    - never later than the film's last frame.
-3. **A run of steps keeps a steady pace**: no stop at every step, and the last step keeps the run's pace.
+3. **A run of steps keeps a steady pace**: no stop at every step, and the last step keeps the run's pace. (Since D9031:
+   where the next step comes later than soon, a step goes slower to meet it only while its owner takes no other land in
+   between; else history's order is turned round: Poland still stood when France had fallen. And the last step is no
+   slower than the one before it, or than a change usually is.)
 4. **Land an owner is already taking is not taken again.** A later change that gives it to the same owner (a piece
    drawn overlapping, picture 5) restarts nothing there.
 5. **A length that is part of the history is kept exactly**: one set by hand, and a stage of a lasting event. Later
