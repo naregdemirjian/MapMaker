@@ -50,6 +50,9 @@ failed), says so in its log, and fails if the clock did not stay there. Every ma
 allowance is added; nothing in the app is changed. Tried here in software (`GLOBE_ANGLE=swiftshader`): as it was, the
 check fails on that mark at 12:56 UTC (the eye open 0.36 stop); with the clock set it passes (the eye at 0, the meter
 0.281).
+**On Windows, once more** (13:03 UTC, the clock set): passed; the eye at the day's setting, the meter 0.283, ready
+after 6.7 s, no drawing lost. The Earth's scene was prepared by the card after 6.7 s (5.3 at the failed run; 1.7 and
+1.9 at the light's two): slower, through the larger sky's picture or step 3a's longer programs, not told apart.
 **Worth knowing for the eye's rule**: at most hours the opening view's brightest patch lies near that line of 0.21, so
 in the app the eye often opens a third of a stop on the sunlit Earth, as D1023 means it to.
 
