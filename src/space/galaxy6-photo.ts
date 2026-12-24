@@ -2,12 +2,14 @@
 // engine hands to the graphics card a slice at a time (galaxy6-card.ts). The camera is given as numbers; nothing here keeps
 // a list of stars. The programs: galaxy6-photo-glsl.ts. The kit it is ported from: docs/research/galaxy-look/kit5/flat8.py.
 import type { Card6, MakeJob, Pic, Value } from './galaxy6-card.ts';
+import { LIFTED, type Lifted6, liftedValues, metJobs, type Veil6 } from './galaxy6-lifted.ts';
 import type { Made6 } from './galaxy6-making.ts';
 import type { Close6 } from './galaxy6-near.ts';
 import * as GLSL from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
 import { AGED_STARS, BIN, drawnShare, faintestOld, FROM_AFAR, LAWS_HIGH, LAWS_WIDE, lawTables, nearness, OLD_STARS, strayedShare, youngShare } from './galaxy6-photo-stars.ts';
 import { Tone6 } from './galaxy6-photo-tone.ts';
+import type { Print6 } from './galaxy6-print.ts';
 import { type Make6, RADIUS } from './galaxy6-settings.ts';
 
 export type V3 = readonly [number, number, number];
@@ -30,7 +32,7 @@ export const PLAIN_LOOK: Look6 = { exposure: 1, dust: 1, gas: 1, young: 1, core:
 export interface Facts6 {
   /** Light-years a unit of the plan; kiloparsecs a unit by which sizes and brightness go; the lot. */
   ly: number; unit: number; lot: number;
-  /** How deep the old disc is, and its length; the heart's light (Suns a square parsec, a unit deep) and its length; the disc's warp; how deep thin hydrogen lies. */
+  /** How deep the old disc is, and its length; the heart's light (Suns a square parsec, a unit deep) and how wide the widest of its four bells is; the disc's warp; how deep thin hydrogen lies. */
   oldDeep: number; length: number; heart: readonly [number, number]; warp: readonly [number, number, number, number]; thinDeep: number; knotDeep: number;
   /** Suns a square parsec for one of the glow's column. */
   glow: number;
@@ -38,10 +40,12 @@ export interface Facts6 {
   young: V3; thrown: number;
   /** The young stars that strayed from their groups: from where on, over what distance they begin; how many for one of the middle-aged stars' light (the Milky Way: 1). */
   strays: V3;
+  /** How its photographs are taken and printed. */
+  print: Print6;
 }
 /** What a made galaxy holds on the card (the plan's section 2; lengths in light-years, light in Suns a square parsec). `near`: the finer pieces in view, in two sheets (galaxy6-near.ts). */
 export interface Held6 {
-  gas: Pic; light: Pic; haze: Pic; clouds: Pic; lifted: Pic | null; near: Close6 | null;
+  gas: Pic; light: Pic; haze: Pic; clouds: Pic; lifted: Lifted6 | null; near: Close6 | null;
   /** The young clusters: where and how heavy (`list`), how old, and their keys (`keys`); `wide` to a row, `n` in all. */
   young: { list: Pic; keys: Pic; wide: number; n: number };
   /** The young stars brighter than this (V magnitude) are not in the haze: they are to be drawn. */
@@ -52,13 +56,12 @@ export interface Held6 {
 const THIN_DEEP = 0.12, KNOT_DEEP = 0.006;
 /** A made galaxy (galaxy6-making.ts) as the camera takes it, with the plain numbers of its plan. */
 export function heldOf(m: Made6, s: Make6): Held6 {
-  const r = s.light.heartR;
   return {
-    gas: m.gas, light: m.light, haze: m.haze, clouds: m.clouds, lifted: m.lifted, near: null, young: m.list, faintest: m.faintest,
+    gas: m.gas, light: m.light, haze: m.haze, clouds: m.clouds, lifted: null, near: null, young: m.list, faintest: m.faintest,
     facts: {
-      ly: m.ly, unit: m.unit, lot: s.lot, oldDeep: s.light.depth, length: s.scale, warp: m.warp, thinDeep: THIN_DEEP / m.unit, knotDeep: KNOT_DEEP / m.unit, glow: m.glow, thrown: s.thrown.share, young: [...s.births.lightOut, s.births.light], strays: [s.births.from, s.births.fromW, s.births.strays],
-      // (so many Suns, in an egg-shaped cloud thinning out by its length)
-      heart: [((s.light.heart / 1e6) * s.light.bulge) / (6 * Math.PI * r ** 3), r],
+      ly: m.ly, unit: m.unit, lot: s.lot, oldDeep: s.light.depth, length: s.scale, warp: m.warp, thinDeep: THIN_DEEP / m.unit, knotDeep: KNOT_DEEP / m.unit, glow: m.glow, thrown: s.thrown.share, young: [...s.births.lightOut, s.births.light], strays: [s.births.from, s.births.fromW, s.births.strays], print: s.print,
+      // (so many Suns, and how wide the widest of the bells is that they lie in)
+      heart: [(s.light.heart / 1e6) * s.light.bulge, s.light.heartR],
     },
   };
 }
@@ -99,15 +102,15 @@ export function longLens(lat: number, lon: number, zoom: number, width: number, 
 /** The finer pieces as the programs take them. */
 const nearValues = (n: Close6): Values => ({ u_near: n.fine, u_stands: n.stands, u_under: (n.under ?? n).half, u_underStands: (n.under ?? n).stands, u_below: !!n.under, u_wide: n.wide, u_wisps: n.wisps, u_wispsAt: n.wispsAt, u_pages: n.pages, u_page: [...n.corner, 1 / n.side] });
 /** The programs' names for the way through the gas, which rays and stars share. */
-export function spaceValues(h: Held6, e: Eye6, look: Look6): Values {
+export function spaceValues(h: Held6, e: Eye6, look: Look6, lifted?: Veil6 | null): Values {
   const f = h.facts, v: Values = { u_gas: h.gas, u_warp: f.warp, u_unit: 1 / f.ly, u_least: perPixel(e), u_dust: times(REDDENS, look.dust) };
   if (h.near) Object.assign(v, nearValues(h.near));
-  if (h.lifted) v.u_lifted = h.lifted;
+  if (h.lifted && lifted) Object.assign(v, liftedValues(h.lifted, lifted, shownLifted(e)));
   return v;
 }
 export const eyeValues = (e: Eye6): Values => ({ u_middle: middleOf(e), u_half: [e.width / 2, e.height / 2], u_part: e.part ? [e.part.x, e.part.y] : [0, 0], u_right: e.right, u_up: e.up, u_forward: e.forward, u_target: e.target, u_focal: e.focal, u_distance: e.distance, u_scale: perPixel(e), u_high: e.part?.h ?? e.height });
 /** Which of the programs' parts a galaxy asks for (the lifted gas only where it shows: from the side). */
-export const parts = (h: Held6, lifted: boolean): string => `${h.near ? '#define CLOSE\n' : ''}${lifted && h.lifted ? '#define LIFTED\n' : ''}`;
+export const parts = (h: Held6, lifted?: Veil6 | null): string => `${h.near ? '#define CLOSE\n' : ''}${lifted && h.lifted ? '#define LIFTED\n' : ''}`;
 export const withParts = (src: string, p: string): string => src.replace(GLSL.PHOTO_HEAD, GLSL.PHOTO_HEAD + p);
 
 /** A drawing without data. */
@@ -128,13 +131,13 @@ function intoBoth(card: Card6, a: Pic, b: Pic): void {
 }
 
 /** The rays (galaxy6-photo-glsl.ts, RAYS_FS) into two pictures of the view's size. `shift`: another start of every ray, for the mean of several pictures. */
-export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, out: { light: Pic; through: Pic }, o: { shift?: number; lifted?: boolean } = {}): PhotoJob {
-  const gl = card.gl, f = h.facts, fs = withParts(GLSL.RAYS_FS, parts(h, o.lifted ?? true)), one = 1 / FULL_LIGHT, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
+export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, out: { light: Pic; through: Pic }, o: { shift?: number; lifted?: Veil6 | null } = {}): PhotoJob {
+  const gl = card.gl, f = h.facts, fs = withParts(GLSL.RAYS_FS, parts(h, o.lifted)), one = 1 / FULL_LIGHT, pink = one * look.gas * f.print.pink, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
   const values: Values = {
-    ...spaceValues(h, e, look), ...eyeValues(e), u_light: h.light, u_haze: h.haze, u_shift: o.shift ?? 0,
+    ...spaceValues(h, e, look, o.lifted), ...eyeValues(e), u_light: h.light, u_haze: h.haze, u_shift: o.shift ?? 0, u_picture: [e.width, e.height],
     u_left: row(left.sooner?.old ?? [left.old]), u_less: row(left.sooner?.aged ?? [left.aged]), u_sooner: left.sooner?.law ?? [0, 1, 0],
     u_in: times(MIXED.inner, one), u_out: times(MIXED.outer, one), u_body: times(MIXED.bulge, one * look.core), u_heart: times(MIXED.bulge, f.heart[0] * one * look.core),
-    u_aged: times(MIXED.aged, one), u_young: times(MIXED.young, one * look.young * (left.young ?? 1)), u_thin: times(ROSE, one * look.gas), u_rose: times(ROSE, one * look.gas * f.glow), u_salmon: times(SALMON, one * look.gas * f.glow),
+    u_aged: times(MIXED.aged, one), u_young: times(MIXED.young, one * look.young * (left.young ?? 1)), u_thin: times(ROSE, pink), u_rose: times(ROSE, pink * f.glow), u_salmon: times(SALMON, pink * f.glow),
     u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035, f.thinDeep, f.knotDeep],
   };
   return {
@@ -280,10 +283,10 @@ export class Stars6 {
     ];
   }
   /** Draws them (or every `shares`-th, beginning with number `share`) into a picture, added to what is there. */
-  draw(h: Held6, e: Eye6, look: Look6, d: Deep6, into: Pic, o: { lifted?: boolean; share?: number; shares?: number; only?: readonly number[] } = {}): PhotoJob[] {
-    const card = this.card, p = parts(h, o.lifted ?? true), f = h.facts, share = o.share ?? 0, shares = o.shares ?? 1, of = (s: Sums6): number => Math.max(Math.ceil((s.total - share) / shares), 0);
+  draw(h: Held6, e: Eye6, look: Look6, d: Deep6, into: Pic, o: { lifted?: Veil6 | null; share?: number; shares?: number; only?: readonly number[] } = {}): PhotoJob[] {
+    const card = this.card, p = parts(h, o.lifted), f = h.facts, share = o.share ?? 0, shares = o.shares ?? 1, of = (s: Sums6): number => Math.max(Math.ceil((s.total - share) / shares), 0);
     const v: Values = {
-      ...spaceValues(h, e, look), ...eyeValues(e), ...this.laws6(h, d, o.only ?? [1, 1, 1, 1, 1]), u_top: h.lifted && (o.lifted ?? true) ? 1 : 0.4, u_round: nearness(1000 * f.unit * perPixel(e)), u_sun: look.stars / (FULL_LIGHT * (1000 * f.unit) ** 2), u_cells: this.cells,
+      ...spaceValues(h, e, look, o.lifted), ...eyeValues(e), ...this.laws6(h, d, o.only ?? [1, 1, 1, 1, 1]), u_top: h.lifted && o.lifted ? LIFTED.reach : 0.4, u_round: nearness(1000 * f.unit * perPixel(e)), u_sun: look.stars / (FULL_LIGHT * (1000 * f.unit) ** 2), u_cells: this.cells,
       u_in: MIXED.inner, u_out: MIXED.outer, u_body: times(MIXED.bulge, look.core), u_aged: MIXED.aged, u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035, f.thinDeep, 1], u_glare: [look.young, look.young, look.young],
     };
     return [
@@ -311,15 +314,16 @@ export class Photo6 {
   constructor(card: Card6, h: Held6, width: number, height: number) {
     const f = card.gl.RGBA16F;
     this.card = card; this.h = h;
-    this.stars = new Stars6(card, h); this.sky = new Sky6(card, h.facts.lot); this.tone = new Tone6(card, width, height);
+    this.stars = new Stars6(card, h); this.sky = new Sky6(card, h.facts); this.tone = new Tone6(card, width, height);
     this.smooth = card.pic(width, height, f, true); this.points = card.pic(width, height, f, true); this.heaven = card.pic(width, height, f, true); this.through = card.pic(width, height, f, false);
   }
   /** The finished picture. */
   get picture(): Pic { return this.tone.picture; }
   /** All the work of one still. `lifted`: with the gas above the layer (it shows only from the side). */
   still(e: Eye6, look: Look6 = PLAIN_LOOK, o: { deep?: Deep6; lifted?: boolean; colour?: number; grain?: number } = {}): PhotoJob[] {
-    const { card, h } = this, d = o.deep ?? deepIn(h, e), lifted = o.lifted ?? showsLifted(e);
+    const { card, h } = this, d = o.deep ?? deepIn(h, e), lifted = h.lifted && (o.lifted ?? showsLifted(e)) ? 'still' : null, met = lifted ? metJobs(card, h.lifted!, e, eyeValues(e), h.facts.warp) : [];
     return [
+      ...met,
       raysJob(card, h, e, look, leftOf(d, look.stars, h.facts.thrown), { light: this.smooth, through: this.through }, { lifted }), emptyJob(card, this.points), emptyJob(card, this.heaven),
       ...this.stars.count(h, e, d), ...this.stars.draw(h, e, look, d, this.points, { lifted }),
       this.sky.draw(e, this.through, 1, this.heaven), ...this.develop(look, o),
@@ -328,12 +332,14 @@ export class Photo6 {
   /** The developing alone: all there is to do anew for another brightness, glow or sky. */
   develop(look: Look6, o: { colour?: number; grain?: number } = {}): PhotoJob[] {
     const x = { smooth: this.smooth, points: this.points, sky: this.heaven };
-    return [...this.tone.measure(x), ...this.tone.develop(x, look, this.h.facts.lot, o)];
+    return [...this.tone.measure(x), ...this.tone.develop(x, look, this.h.facts, o)];
   }
   free(): void { this.stars.free(); this.sky.free(); this.tone.free(); this.card.free(this.smooth, this.points, this.heaven, this.through); }
 }
-/** Whether the gas lifted above the layer shows: from the side, below 25 degrees over the disc (measured: from there up it changes the picture by half a step of 255 or less; from the side by 1.4, in wisps before the bright middle). */
-export const showsLifted = (e: Eye6): boolean => Math.abs(e.forward[2]) < Math.sin((25 * Math.PI) / 180);
+const SIDE = [Math.sin((10 * Math.PI) / 180), Math.sin((25 * Math.PI) / 180)] as const;
+/** How much of the gas lifted above the layer shows: all of it from the side, up to 10 degrees over the disc, from 25 on none (from there up it lies over its own place, and the layer has it all): it comes in as the eye goes down. */
+export const shownLifted = (e: Eye6): number => { const x = Math.min(Math.max((SIDE[1] - Math.abs(e.forward[2])) / (SIDE[1] - SIDE[0]), 0), 1); return x * x * (3 - 2 * x); };
+export const showsLifted = (e: Eye6): boolean => shownLifted(e) > 0;
 /** One sample more in a picture's mean (`share`: how much of the mean it is). */
 export function addedJob(card: Card6, from: Pic, into: Pic, share: number): PhotoJob {
   const gl = card.gl, j = card.pass<PhotoKind>('tone', into, GLSL.WHOLE_VS, GLSL.SAME_FS, () => ({ u_from: from }), 1);
