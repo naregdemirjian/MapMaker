@@ -66,8 +66,10 @@ picture, under the snow (today's; an earlier moment of its history is as before)
 climate's picture only where there can be any: no seas, or a year's mean of 40 degrees somewhere.
 
 **Held the same.** A world with seas and no month that hot has neither: its numbers are the same to the last one
-(test). In the app, before and now, point for point: planet 11's nine places and the Earth's ten, a quick ice world's
-six; the own look of every world pictured.
+(test). In the app, before and now, point for point: planet 11's nine places and the Earth's ten (the Earth from afar
+on a second run: the first was caught while still loading, 0.2 % of its points off by 10 of 255 at most), a quick ice
+world's six; the own look of every world pictured. The other colour choices were not photographed: no line of theirs
+changed.
 
 **Seen** in the app (`dry-world-sea-floors.jpg`, `baked-on-one-side.jpg`): the dry world at 0.8 of the Earth's
 distance, far and near, with its land in detail; two worlds lit on one side at 0.1 and 0.085, from afar.
