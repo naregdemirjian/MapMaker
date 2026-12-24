@@ -3,7 +3,8 @@
 //   2 there light and shade stand 1.35 times as strongly as in truth: between television's 1.2 and slide film's 1.5
 //   3 the sky's own faint glow shows at 9 of 255, a little blue
 //   4 broad light brighter than half as much again as the arms' is held back just so far that the middle's brightest
-//     hundredth comes out at four fifths of white: only its nucleus and the stars go beyond
+//     hundredth comes out at four fifths of white; what is brighter still is held back harder, so that a middle keeps its
+//     shape (D3018): only its nucleus and the stars go white
 //   5 the colours are true; each of the three goes through the one curve by itself, as in film: milder in the light, pale
 //     near white, and dust is brown, not orange
 //   6 last, the colour (never the light) is softened a little, as in every camera whose cells see one colour each
@@ -17,6 +18,8 @@ export const DEVELOP = {
   grey: 0.46, contrast: 1.35, sky: 9 / 255, skyColour: [0.72, 0.86, 1.42] as const,
   /** Where the holding back begins (the arms' light 1), how softly, how wide its broad light is (pixels), what counts as an edge. */
   from: 1.5, soft: 0.35, wide: 61, edge: 0.25, top: 0.8, burnt: 0.01, least: 0.15,
+  /** How fast broad light brighter still may rise (the middle of a galaxy is up to a hundred times as bright as its arms): so that it keeps its shape up to the small cluster in its very middle. */
+  last: 0.18,
   /** The lens's glow: how much of the light goes 3 pixels wide and 14 pixels wide. */
   glow: [0.07, 0.03] as const, noise: 0.006,
   /** How wide the colour is softened (pixels). (1: the grain of colour in the study's pictures as they were judged, as JPEGs; 2 washed out the small pink clouds.) */
@@ -58,6 +61,9 @@ export function heldShare(broad: Float32Array, first = 0, step = 1): number {
   return most > top ? Math.min(Math.max((top - from) / Math.max(most - from, 1e-3), DEVELOP.least), 1) : 1;
 }
 
+/** The broad light (its logarithm) that comes out at `top` when it is so held back. */
+const highest = (share: number): number => { const { knee, stretch } = curveOf(), from = Math.log(DEVELOP.from); return from + (Math.log(knee * Math.sinh(DEVELOP.top * stretch)) - from) / share; };
+
 /** The light of a pixel, the camera set: what came in, spread a little by the lens, over the sky's own faint glow. */
 const LIGHT = `
 uniform sampler2D u_smooth, u_points, u_sky, u_near, u_far; uniform float u_back, u_gain; uniform vec2 u_glow; uniform vec3 u_dark;
@@ -97,13 +103,13 @@ void main() {
 }`;
 /** The picture. */
 const TONE_FS = `${PHOTO_HEAD}${CHANCE}${LIGHT}${SOFTLY}
-uniform sampler2D u_held; uniform float u_share, u_from, u_softly, u_knee, u_stretch, u_noise; uniform vec2 u_part; uniform vec3 u_to; uniform uint u_lot; ${OUT}
+uniform sampler2D u_held; uniform float u_share, u_from, u_high, u_last, u_softly, u_knee, u_stretch, u_noise; uniform vec2 u_part; uniform vec3 u_to; uniform uint u_lot; ${OUT}
 void main() {
   // (u_part: the corner of this part in the whole picture; u_to: from here to the picture the wide things were worked out in)
   ivec2 c = ivec2(gl_FragCoord.xy); vec2 p = gl_FragCoord.xy * u_to.x + u_to.yz; vec3 x = light(c, lens(p)); vec2 h = textureLod(u_held, p / (4.0 * vec2(textureSize(u_held, 0))), 0.0).xy;
   // (no pixel is held back for more light than twice its own: one that only lies beside a star stood out black)
   float broad = min(h.x * softly(0.5 * p) + h.y, log(dot(x, vec3(1.0 / 3.0)) + 1e-9) + 0.7);
-  x *= exp(-(1.0 - u_share) * u_softly * log(1.0 + exp((broad - u_from) / u_softly)));
+  x *= exp(-u_softly * ((1.0 - u_share) * log(1.0 + exp((broad - u_from) / u_softly)) + max(u_share - u_last, 0.0) * log(1.0 + exp((broad - u_high) / u_softly))));
   vec3 y = asinh(x / u_knee) / u_stretch; y = mix(y, 0.8 + 0.2 * tanh((y - 0.8) / 0.2), vec3(greaterThan(y, vec3(0.8))));
   c += ivec2(u_part); uint s = hsh(c.x, c.y, 5, u_lot); vec3 n = vec3(round_(s), round_(s), round_(s)); o = vec4(clamp(y + u_noise * (n * sqrt(0.6 + y) + 0.5 * round_(s)), 0.0, 1.0), 1.0);
 }`;
@@ -133,7 +139,7 @@ export interface Finish6 { colour?: number; grain?: number; part?: readonly [num
 function finishJobs(card: Card6, x: Exposed6, wide: () => Wide6, into: { picture: Pic; plain: Pic; colour: Pic }, look: Look6, lot: number, o: Finish6): PhotoJob[] {
   const D = DEVELOP, film = curveOf(), soft = o.colour ?? D.colour, pass = (to: Pic, fs: string, values: () => Values, weight: number): PhotoJob => card.pass('tone', to, WHOLE_VS, fs, values, weight);
   return [
-    pass(soft >= 1 ? into.plain : into.picture, TONE_FS, () => { const w = wide(); return { ...lightValues(x, w, look), u_logs: w.logs, u_held: w.held, u_share: w.share, u_from: Math.log(D.from), u_softly: D.soft, u_knee: film.knee, u_stretch: film.stretch, u_noise: D.noise * (o.grain ?? 1), u_part: o.part ?? [0, 0], u_to: o.to ?? [1, 0, 0], u_lot: 1000 * lot + 820 }; }, 14),
+    pass(soft >= 1 ? into.plain : into.picture, TONE_FS, () => { const w = wide(); return { ...lightValues(x, w, look), u_logs: w.logs, u_held: w.held, u_share: w.share, u_from: Math.log(D.from), u_high: highest(w.share), u_last: D.last, u_softly: D.soft, u_knee: film.knee, u_stretch: film.stretch, u_noise: D.noise * (o.grain ?? 1), u_part: o.part ?? [0, 0], u_to: o.to ?? [1, 0, 0], u_lot: 1000 * lot + 820 }; }, 14),
     ...(soft >= 1 ? [pass(into.colour, COLOUR_FS, () => ({ u_from: into.plain }), 2), pass(into.picture, SOFTENED_FS, () => ({ u_from: into.plain, u_colour: into.colour, u_wide: Math.sqrt(Math.max((soft * soft - 0.25) / 4 - 1 / 6, 0)) }), 4)] : []),
   ];
 }

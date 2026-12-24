@@ -72,8 +72,8 @@ test('the table of a cluster\'s stars holds the lightest and the heaviest that c
 
 test('a made galaxy\'s plain numbers are those of the study\'s camera', () => {
   const made = { ly: 1, unit: 0 } as unknown as Made6, of = (name: string): Held6['facts'] => { const { s, ly } = name === 'milky-way' ? milkyWayPlan() : studioPlan(start(name)); return heldOf({ ...made, ly, unit: s.unit }, s).facts; };
-  for (const [name, heart, thin] of [['milky-way', 111603.77, 0.144], ['m51', 88441.26, 0.18947], ['lens', 361805.16, 0.24], ['fleecy', 56280.8, 0.25714], ['ragged', 0, 0.72]] as const) {
-    const f = of(name); near(f.heart[0], heart, 0.002, `${name}, its heart`); near(f.thinDeep, thin, 0.001, `${name}, its thin glow`); assert.deepEqual([f.heart[1], f.oldDeep, f.length, f.thrown, ...f.young], [0.055, 0.3, 3.3, 0.5, 19.5, 8, 2.2], name);
+  for (const [name, heart, wide, thin] of [['milky-way', 60, 0.096, 0.144], ['m51', 47.55, 0.12632, 0.18947], ['lens', 194.5, 0.16, 0.24], ['fleecy', 30.26, 0.17143, 0.25714], ['ragged', 2, 0.072, 0.72]] as const) {
+    const f = of(name); near(f.heart[0], heart, 0.002, `${name}, its heart`); near(f.heart[1], wide, 0.001, `${name}, how wide it is`); near(f.thinDeep, thin, 0.001, `${name}, its thin glow`); assert.deepEqual([f.oldDeep, f.length, f.thrown, ...f.young], [0.3, 3.3, 0.5, 19.5, 8, 2.2], name);
   }
 });
 

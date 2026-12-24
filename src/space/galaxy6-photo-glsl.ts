@@ -109,6 +109,11 @@ uniform vec3 u_rose, u_salmon;
 ${SPACE}${SOONER}
 // the mean of the stars' law of height between two heights
 vec3 layer(vec3 a, vec3 b, vec3 h) { vec3 d = b - a, c = 1.0 / cosh(clamp(0.5 * (a + b) / h, -20.0, 20.0)); return mix(0.5 * (tanh(clamp(b / h, -9.0, 9.0)) - tanh(clamp(a / h, -9.0, 9.0))) / mix(d, vec3(1.0), equal(d, vec3(0.0))), 0.5 * c * c / h, lessThan(abs(d), 0.02 * h)); }
+// the heart's light from p to q (its mean): towards the middle stars stand ever closer, by one over the square of the way, up to one small cluster: four bells, each a third as wide as the one before it and as much less light; none narrower than a pixel
+float cusp(vec3 p, vec3 q) {
+  p.z /= 0.75; q.z /= 0.75; vec3 v = q - p; float l = max(length(v), 1e-6), n = -dot(p, v) / l, far = dot(p, p) - n * n; if (far > 16.0 * u_old.w * u_old.w) return 0.0;
+  vec4 s = u_old.w * vec4(1.0, 0.3333, 0.1111, 0.037), w = s * s + 0.2 * u_least * u_least; return dot(vec4(0.675, 0.225, 0.075, 0.025) * exp(-0.5 * far / w) / (4.712389 * w), bell(vec4(-n), vec4(l - n), sqrt(w)));
+}
 void main() {
   o_light = vec4(0.0); o_through = vec4(1.0);
   vec2 px = gl_FragCoord.xy - u_middle; vec3 v = px.x * u_right + px.y * u_up, d = u_forward * u_focal + v, o = u_target + v * u_scale; float far = length(d); d /= far;
@@ -126,7 +131,7 @@ void main() {
     vec4 l = off(m.xy) ? vec4(0.0) : textureLod(u_light, onMap(m.xy), 0.0), hz = off(m.xy) ? vec4(0.0) : textureLod(u_haze, onMap(m.xy), 0.0);
     float few = sooner(l) * ${(SHARES - 1).toFixed(1)} / max(u_sooner.z, 1e-3); int i = min(int(few), ${SHARES - 2}); few -= float(i);
     vec3 y = layer(vec3(A, A, p.z), vec3(B, B, q.z), vec3(u_old.x, 0.9, max(l.z * u_unit, 0.02)));
-    vec3 j = (l.x * (0.78 * y.x + 0.22 * y.y) * mix(u_in, u_out, clamp((r - u_old.y) / u_old.z, 0.0, 1.0)) + l.y * y.z * u_body) * mix(u_left[i], u_left[i + 1], few) + u_heart * exp(-min(length(vec3(m.xy, m.z / 0.75)) / u_old.w, 60.0));
+    vec3 j = (l.x * (0.78 * y.x + 0.22 * y.y) * mix(u_in, u_out, clamp((r - u_old.y) / u_old.z, 0.0, 1.0)) + l.y * y.z * u_body) * mix(u_left[i], u_left[i + 1], few) + u_heart * cusp(p, q);
     // the bells: the dust, the stars of middle age, the young too faint to part, thin hydrogen
     float s = 0.5 * (a.s + g.s); vec4 u = bell(vec4(e, A, A, A), vec4(f, B, B, B), vec4(s, u_deep.xyz)); float rho = 0.5 * (a.c + g.c) * u.x, G = 0.5 * (a.g + g.g), pink = G * u.x;
 #ifdef CLOSE

@@ -95,7 +95,7 @@ export function settings6(d: Design6): Make6 {
       laneC: [0.92, 0.65], laneW: [0.32, 0.3], stir: 0.6, stirArm: 0.6, stirWander: 0.35,
     },
     births: {
-      out: 20, fade: 8, from: 3.5, fromW: 2.5, rag: 0.5, clusters: Math.trunc(Math.min(1.4e6 * u * u * b, 2.6e6)), power: 1.15, uneven: 1.2 * (1 - 0.55 * f), hold: 1.5, pattern: 0.0035, own: 0.007 / u, cross: 0.014, shear: 20,
+      out: 20, fade: 8, from: 3.5, fromW: 2.5, rag: 0.5, clusters: Math.trunc(Math.min(1.4e6 * u * u * b, 2.6e6)), power: 1.15, uneven: 2 * (1 - 0.55 * f), hold: 1.5, pattern: 0.0035, own: 0.007 / u, cross: 0.014, shear: 20,
       complexes: 0.8 * (1 - 0.45 * f), most: Math.max(4800 * Math.min(1, Math.sqrt(u * u * b)), 480), rich: 1, grow: 1 / 3, size: 0.07 / u, sub: 0.013 / u, lightOut: [19.5, 8], light: 2.2, burst: 0.4, burstL: 1.3, strays: b / mid,
     },
     flow: { max: 1.6, ratio: 1.45, cells: 2.5, amp: 0.42, slope: 0, most: 0.9, wand: 1.3, swirl: 0.8, width: 0.02, z: 1, zL: 0.5, life: 10, lifePow: 1, strain: 5, wind: 3, inner: 0.6, innerL: 0.1, innerR: [4, 4], laneAt: 0.25, lane2: 1.3, lane2At: 0.15, clump: 0.1, clumpL: 0.13 },
@@ -107,7 +107,7 @@ export function settings6(d: Design6): Make6 {
     light: {
       sun: 14, length: 1.05, breakAt: 0.9, out: 0.45, arm: 0.7 * (1 - 0.8 * f), rag: 0.5, ragAt: d.leans?.[1] ?? 2 * Math.PI * uni(0, 0, 1, d.lot * 1000 + 90), armOut: [19, 8], dip: 0.85, dipR: 0.9, depth: 0.3, bar: 190, barW: 0.24, barSoft: [0.62, 1.5], barH: 0.18,
       box: 150, boxA: 0.28, boxB: 0.18, boxH: 0.8, boxWaist: 0.3, boxAt: 0.24, boxBar: 1.8, wing: 60, wingR: 1.8, wingH: 1, wingBar: 0.25, ball: 3e9, ballR: 0.55, ballQ: 0.85, ballBar: 0.2,
-      ballN: along(t, [[-5, 4], [-2, 3.5], [0, 3], [2, 2.5], [3.25, 2], [5, 1.4], [7, 1], [10, 1]]), bulge: m, bulgeR: 0.25, heart: 3.5e8, heartR: 0.055, off: [0, 0],
+      ballN: along(t, [[-5, 4], [-2, 3.5], [0, 3], [2, 2.5], [3.25, 2], [5, 1.4], [7, 1], [10, 1]]), bulge: m, bulgeR: 0.25, heart: 6e7, heartR: 0.08 / u, off: [0, 0],
       mid, mottle: 1.1 + 0.5 * f, mottleIn: 0.2, mottleOwn: 0.45, mottleSoft: 0.07, midArm: 0.8, midLength: 1.7,
     },
     thrown: { share: 0.5, far: [0.03 / u, 0.11 / u], ref: 1 },
@@ -128,9 +128,9 @@ export function settings6(d: Design6): Make6 {
   }
   if (ragged) {       // no arms, little turning to draw things out, the bar off its middle, births in clumps anywhere, little dust (few metals)
     Object.assign(s.arms, { bits: 44, bitR: [0.5, 13], bitLength: [1.5, 7], bitPitch: [5, 9], bitWide: 2.2, pieces: 0 });
-    Object.assign(s.gas, { swirl: 0, lop: 0.35, rimRag: 0.45, bay: 0, barClear: 0, barGas: 0.6 }); Object.assign(s.births, { from: -4, uneven: 1.9, out: 17 });
+    Object.assign(s.gas, { swirl: 0, lop: 0.35, rimRag: 0.45, bay: 0, barClear: 0, barGas: 0.6 }); Object.assign(s.births, { from: -4, uneven: 2.1, out: 17 });
     s.flow.strain = 0.3; s.flow.innerR = [1, 1]; s.dust.kappa = 0.15 * u ** 0.6; s.lifted.share = 0.14;
-    Object.assign(s.light, { rag: 1, sun: 8, bar: bar ? 45 : 0, barW: 0.36, dip: 0.3, off: [1.6, -0.9], heart: 0 });
+    Object.assign(s.light, { rag: 1, sun: 8, bar: bar ? 45 : 0, barW: 0.36, dip: 0.3, off: [1.6, -0.9], heart: 2e6 / s.light.bulge, heartR: 0.012 / u });
   }
   return s;
 }

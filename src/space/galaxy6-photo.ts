@@ -30,7 +30,7 @@ export const PLAIN_LOOK: Look6 = { exposure: 1, dust: 1, gas: 1, young: 1, core:
 export interface Facts6 {
   /** Light-years a unit of the plan; kiloparsecs a unit by which sizes and brightness go; the lot. */
   ly: number; unit: number; lot: number;
-  /** How deep the old disc is, and its length; the heart's light (Suns a square parsec, a unit deep) and its length; the disc's warp; how deep thin hydrogen lies. */
+  /** How deep the old disc is, and its length; the heart's light (Suns a square parsec, a unit deep) and how wide the widest of its four bells is; the disc's warp; how deep thin hydrogen lies. */
   oldDeep: number; length: number; heart: readonly [number, number]; warp: readonly [number, number, number, number]; thinDeep: number; knotDeep: number;
   /** Suns a square parsec for one of the glow's column. */
   glow: number;
@@ -52,13 +52,12 @@ export interface Held6 {
 const THIN_DEEP = 0.12, KNOT_DEEP = 0.006;
 /** A made galaxy (galaxy6-making.ts) as the camera takes it, with the plain numbers of its plan. */
 export function heldOf(m: Made6, s: Make6): Held6 {
-  const r = s.light.heartR;
   return {
     gas: m.gas, light: m.light, haze: m.haze, clouds: m.clouds, lifted: m.lifted, near: null, young: m.list, faintest: m.faintest,
     facts: {
       ly: m.ly, unit: m.unit, lot: s.lot, oldDeep: s.light.depth, length: s.scale, warp: m.warp, thinDeep: THIN_DEEP / m.unit, knotDeep: KNOT_DEEP / m.unit, glow: m.glow, thrown: s.thrown.share, young: [...s.births.lightOut, s.births.light], strays: [s.births.from, s.births.fromW, s.births.strays],
-      // (so many Suns, in an egg-shaped cloud thinning out by its length)
-      heart: [((s.light.heart / 1e6) * s.light.bulge) / (6 * Math.PI * r ** 3), r],
+      // (so many Suns, and how wide the widest of the bells is that they lie in)
+      heart: [(s.light.heart / 1e6) * s.light.bulge, s.light.heartR],
     },
   };
 }
