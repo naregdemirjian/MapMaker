@@ -262,7 +262,7 @@ moves the picture while it is dragged (the coarse frame), and only the caches th
 the Deep space look saved as a theme of one's own and loaded again is the same picture.
 
 Added before the build (the parent, 22 December):
-- **Dust placed by hand** (a step of its own, "L3b", after L3: it needs the map's drawing routines, which the
+- **Dust placed by hand** (**built**, D6020: a region of the kind "Dust cloud"; in the other looks a region in a duller colour, `regions.dust`, each template in its own hand; notes `L3b-notes.md`) (a step of its own, "L3b", after L3: it needs the map's drawing routines, which the
   templates' track holds while L3 is built): a new kind of region, "dust cloud", lit like the look's own dust (a rift
   is dark dust that takes no light, a nebula glows). With the look's dust at nothing the map shows only the clouds the
   user drew. In the other looks it is drawn as today's regions are.
@@ -437,6 +437,14 @@ the furniture may carry `shown`. Parts of their own for any look: `names.thin`, 
 `names.data: bright`, `names.dataForm`, `names.dataFont`, `territory.shown`, `bearings.form`, `places.clearNames` (on
 in the Command table too). The height marks and the companions' ties stand in the `stalks` layer. Shipped looks: 8
 templates and the 10 classic ones; `trial/before-after.e2e.ts.txt` photographs 18 looks, 72 pictures.
+
+*Dust placed by hand* (D6020, notes in `L3b-notes.md`): the kinds of region are five; a dust cloud is lit dust placed
+by hand, a rift stays dark dust that takes no light. In Deep space `FS_CLOUD` in `star-space-shaders.ts` draws each
+cloud's mask into the raw dust (a tinted one into `dustTint`; maps without a coloured cloud run the programs as they
+were); helpers in `space-math.ts`. Parts of their own for any look: `regions.dust`, `region.soft`. `places.clearNames`
+now also gives the labels their order (flat, unturned map; `labelRoom()` in the renderer, `likelyNamed` in
+`stars.ts`). Layers: the Command table's blips put their glow in `starGlow`; `needsBorders` covers it. The zoom
+buttons keep clear of panels and frames (`clearOfPanels` in `StarMapView.tsx`). Hints say "Looks", not "Style".
 
 ## 7. What the trial does not cover
 
