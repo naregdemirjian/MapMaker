@@ -37,9 +37,10 @@ function glowOf(m: StudioModel): Body6 | null {
 /** The thick disc's share of look 6's old light for the dial's (its usual 0.14 is 0.22 here). */
 const thickOf = (v: number): number => (v <= SIDE_DEFAULTS.thick ? (0.22 * v) / SIDE_DEFAULTS.thick : 0.22 + 0.68 * ((v - SIDE_DEFAULTS.thick) / (1 - SIDE_DEFAULTS.thick)) ** 0.65);
 function sideOf6(m: StudioModel, s: Make6): Side6 {
-  const d = m.side; if (!d) return PLAIN_SIDE;
+  // (below the spirals the old disc is a thick one for a larger part, as the app has it: galaxy-content.ts, `early`)
+  const t = m.smooth && m.smooth.t < 1 ? Math.min(Math.max((m.smooth.t + 2) / 3, 0), 1) : 1, more = 0.2 * (1 - t * t * (3 - 2 * t)), d = m.side ?? (more > 0 ? SIDE_DEFAULTS : null); if (!d) return PLAIN_SIDE;
   return {
-    boxy: Math.min(Math.max(d.boxy, 0), 1), bar: s.bar.on ? s.bar.half : 0, way: [Math.cos(s.bar.angle), Math.sin(s.bar.angle)], thick: thickOf(Math.min(Math.max(d.thick, 0), 1)), flare: Math.max(1, d.flare),
+    boxy: Math.min(Math.max(d.boxy, 0), 1), bar: s.bar.on ? s.bar.half : 0, way: [Math.cos(s.bar.angle), Math.sin(s.bar.angle)], thick: thickOf(Math.min(Math.max(d.thick, 0) + more, 1)), flare: Math.max(1, d.flare),
     bend: [warpHeight(d.warp, RADIUS), WARP_FROM * RADIUS, ...WARP_WAY], lifted: Math.max(d.lifted, 0) / SIDE_DEFAULTS.lifted, tall: 1 + 0.9 * Math.min(Math.max(d.lifted - SIDE_DEFAULTS.lifted, 0) / (1 - SIDE_DEFAULTS.lifted), 1),
   };
 }
@@ -47,6 +48,6 @@ function sideOf6(m: StudioModel, s: Make6): Side6 {
 export function ownOf(m: StudioModel, s: Make6): Own6 | undefined {
   const own: Own6 = { ...PLAIN_OWN, body: s.body ?? null, glow: glowOf(m), side: sideOf6(m, s) }, a = m.around, clusters = Math.round(a?.clusters ?? 0);
   if (clusters > 0 || m.little?.length) own.around = { clusters, reach: a?.haloSize ?? 1, lot: m.ride.noise + 11, little: m.little ?? [] };
-  if (a && a.faint !== AROUND_DEFAULTS.faint) { const g = faintGains(a.faint, m.smooth ? m.smooth.disc : 1); own.dim = [g.disc ** 0.6, g.middle]; }
+  if (a && a.faint !== AROUND_DEFAULTS.faint) { const g = faintGains(a.faint, m.smooth ? m.smooth.disc : 1); own.dim = [g.disc ** 0.6, g.middle ** 1.15]; }          // (by eye beside Malin 1 and the Fornax dwarf: a photograph's dark end swallows a disc sooner than the app's look before did)
   return own.body || own.glow || own.dim[0] !== 1 || own.dim[1] !== 1 || own.side !== PLAIN_SIDE || own.around ? own : undefined;
 }
