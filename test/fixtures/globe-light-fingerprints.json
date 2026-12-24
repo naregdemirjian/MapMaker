@@ -1,378 +1,378 @@
 {
  "the Earth whole": {
-  "eye": "f5996b4529301dd2c1f87ca9",
-  "true": "6964953c0d54fdd338f1ee4a"
+  "eye": "e68f0a432e378a0f8d543063",
+  "true": "af2afddb6d2e8996c20a7a6f"
  },
  "low orbit toward the Sun": {
-  "eye": "78cf0e5f5e8e487b2e01d5de",
-  "true": "18404e18aee6a9f092105574"
+  "eye": "dfef5bd11dfd5a1cd4717ae0",
+  "true": "448d4221079b212a864acff2"
  },
  "the night side": {
-  "eye": "0d2470f19cd88bc259bf90d5",
-  "true": "7b5691398d322193122aaa6e"
+  "eye": "1931479d2f19faaef0c83382",
+  "true": "99838c132f91cb2842ee7df6"
  },
  "an eclipse of the Sun, the Sun in a lens of 3 degrees": {
-  "eye": "f10444ecc2db9b61a12e9855",
-  "true": "e340e08dc86344efb2172942"
+  "eye": "90fc50b5afa3b7571cef0aa4",
+  "true": "a98820dbbdef385a188b3d7e"
  },
  "an eclipse of the Sun, the Sun in a lens of 0.9 degrees": {
-  "eye": "ad117bc88e9c56f1eaae6117",
-  "true": "de0588be1e8829acc7c789ac"
+  "eye": "6b15a206df44b73b65def0c8",
+  "true": "c9f74e30ab1867c4c08e064f"
  },
  "an eclipse of the Sun, the Sun in a lens of 58 degrees": {
-  "eye": "396b7e4eca2a0b4ded48be64",
-  "true": "82229284a56932c05e99171a"
+  "eye": "6e4d5834ed0338a1ecc9355a",
+  "true": "3f2d3f9d94b296b7789fc367"
  },
  "an hour before it, the Sun in a lens of 3 degrees": {
-  "eye": "494ba3773762da79ef68b7e0",
-  "true": "7a16599fe109c3fa42173815"
+  "eye": "dfccc735336f98b4300cc31f",
+  "true": "777ad0b7f1aa7d3745545828"
  },
  "an hour before it, the Sun in a lens of 0.9 degrees": {
-  "eye": "511bd71add5fdad3b645b1ea",
-  "true": "2b1ff1c52bb0ba94e2056cc2"
+  "eye": "9f6de5249731aef4764e731e",
+  "true": "acdcb13b9b7c93a29e6fbb4d"
  },
  "an hour before it, the Sun in a lens of 58 degrees": {
-  "eye": "3e45073543d19cf542994045",
-  "true": "cc5da4397daf38944a459809"
+  "eye": "0ad714a91fcc26dafb437614",
+  "true": "3b0b7735527a4c1b3f772af8"
  },
  "an eclipse of the Moon, the Sun in a lens of 3 degrees": {
-  "eye": "a6479f84e92c2bebcfbf6b3e",
-  "true": "ed08e8eb2cbae31f3dff9a15"
+  "eye": "c1618da4263dffba5d4dd99d",
+  "true": "7a0b5572200ea10b98b309cb"
  },
  "an eclipse of the Moon, the Sun in a lens of 0.9 degrees": {
-  "eye": "81f877bc535a9c2b066b0b64",
-  "true": "24d117b1f579d694d4798e0c"
+  "eye": "db4f31b7366c0f053846a43c",
+  "true": "5787ce5cb15448334861a5b1"
  },
  "an eclipse of the Moon, the Sun in a lens of 58 degrees": {
-  "eye": "2f89e0b885f136b7807e0b34",
-  "true": "bdc916ea786262c56a6ec017"
+  "eye": "907318e8ed255273789a2e48",
+  "true": "af856fa04067c19c1a509b4a"
  },
  "in the Moon's shadow, 0 minutes, 3 degrees": {
-  "eye": "b9bcc635c3b4499f9957c4f4",
-  "true": "1887889c47b8b00c9593cf69"
+  "eye": "5b3f9d31ebecd45d37742ed5",
+  "true": "d17c5b0ab8199791c52d2618"
  },
  "in the Moon's shadow, 0 minutes, 58 degrees": {
-  "eye": "a02f2e7b91b29f531a0cb67d",
-  "true": "b7fe7a4bd08436047334e3af"
+  "eye": "770686f354e5e1c8c1c1a7be",
+  "true": "a284a8532a8d27eec7125a54"
  },
  "in the Moon's shadow, -4 minutes, 3 degrees": {
-  "eye": "a5794557d60fe8d9ed41a741",
-  "true": "2dd7bdfdaadddf09cb13431f"
+  "eye": "cd701489a1e421f1107b059f",
+  "true": "c2b27ae2cdff1ea3a9a08926"
  },
  "in the Moon's shadow, -4 minutes, 58 degrees": {
-  "eye": "fdad1c3fb6a65f9f0e9988e9",
-  "true": "f0209eae44bbaf6f5112cd51"
+  "eye": "46d1b8625c896e6df44fd109",
+  "true": "907a8b7bf77f67e09259aff7"
  },
  "in the Moon's shadow, -30 minutes, 3 degrees": {
-  "eye": "46b4b2218d05dd294c4864bd",
-  "true": "9a9f56a8f4c71efc7a110eb3"
+  "eye": "6bd5d0fe2bec4e14a99c61f8",
+  "true": "bcc0a6fcfcb2fc0a85164731"
  },
  "in the Moon's shadow, -30 minutes, 58 degrees": {
-  "eye": "b53b6b551c02f8353dbc189f",
-  "true": "4c9c2710b8249ed15e53a13b"
+  "eye": "8dc8a92233b44d69aa7e7283",
+  "true": "133787b81a3bb870441a9d20"
  },
  "the map lit by a lamp": {
-  "eye": "05281c19880151f08ed2d168",
-  "true": "4cfa0e0db08ade6501f9c87b"
+  "eye": "6df12530a9a567bd6b87e355",
+  "true": "d0ed645fe87518a951194799"
  },
  "far out, the Sun hidden": {
-  "eye": "e792af89f5b586db0c646057",
-  "true": "a6489b751c58036dcdec6018"
+  "eye": "beb4858a4a88ebd37cf83201",
+  "true": "23dde2a9bc8a16af175194d1"
  },
  "mercury whole": {
-  "eye": "f5ef39a6513d3744c7afa08c",
-  "true": "ce04765f1e5b8eb3fa48d1ae"
+  "eye": "f9e1e44fd184060b5598ed57",
+  "true": "27770096401b875731189df3"
  },
  "mercury, low toward the Sun": {
-  "eye": "315eac9b4c134aa37982e070",
-  "true": "2d9fd76c136ad5edf77ecf67"
+  "eye": "25eae38bde456dbb24cb847e",
+  "true": "334d7dc1505f63aeeffdddab"
  },
  "mercury, its Sun in a lens of 0.5 degrees": {
-  "eye": "0a99c9421955a2c337aef020",
-  "true": "8649fe1016a84a63fffcf2f0"
+  "eye": "6489b0d238fa750bbe3db20a",
+  "true": "758ee57e5b774ce6e867e9b8"
  },
  "mercury, its Sun in a lens of 2 degrees": {
-  "eye": "56803662af25b314287326be",
-  "true": "f063e8f4a614bb135dd21557"
+  "eye": "b9fc66bb8094821a1a5689c1",
+  "true": "98e3b36e4c6db2810a4fe354"
  },
  "mercury, its Sun in a lens of 8 degrees": {
-  "eye": "7c2ff490b5afc970e860d6a7",
-  "true": "1e898a9b038fb9685608663e"
+  "eye": "615de12fcec9283d4f5bc9a7",
+  "true": "0229fa39a6596a608ad41781"
  },
  "mercury, its Sun in a lens of 25 degrees": {
-  "eye": "bc0139fabae0fbbfe9217ec7",
-  "true": "52caed2c022e6b20d8cc4102"
+  "eye": "72a721095a493892dfc6d957",
+  "true": "460ba897d52346086514b502"
  },
  "venus whole": {
-  "eye": "7af700aacfba9911fe36cad0",
-  "true": "c7d4f38a6bbd48f5f9ce0bdd"
+  "eye": "2527c4142b14f70db759c8a6",
+  "true": "4a7516dcb65b8d0c96a2f273"
  },
  "venus, low toward the Sun": {
-  "eye": "10da0a8c0ddf7647f6a80e5c",
-  "true": "b78515053254093bf5de64a0"
+  "eye": "5207c0d5da34dbfe8505f7cb",
+  "true": "654a5c160bc3d6d168fdc290"
  },
  "venus, its Sun in a lens of 0.5 degrees": {
-  "eye": "95990374b90b27d5f5dd0427",
-  "true": "54dcabbc2e0d787f78f22ac6"
+  "eye": "5b9390ee0260ed034b32e307",
+  "true": "18bc346f7905a944c6448a63"
  },
  "venus, its Sun in a lens of 2 degrees": {
-  "eye": "5de5f7d9db4105d08e1585f3",
-  "true": "bab782a390053ec015d5aaef"
+  "eye": "212195a0a254ad8f3269c280",
+  "true": "db2719992861b75bc6620575"
  },
  "venus, its Sun in a lens of 8 degrees": {
-  "eye": "5ff7065468d84dc05b82a731",
-  "true": "a3bded61cb07961306953b2a"
+  "eye": "8ac7e3ef0f470a31bd5b53b5",
+  "true": "9f6be4b2e8243d7100864f97"
  },
  "venus, its Sun in a lens of 25 degrees": {
-  "eye": "d9852179a1c403644c6c7e90",
-  "true": "a111a7d06d407d131b72ff95"
+  "eye": "cd00941c10c6ddcb168ed6f5",
+  "true": "aa7d186312ffc9e030c556ec"
  },
  "mars whole": {
-  "eye": "15068f8b3b0adcf780cc2736",
-  "true": "ba05e617367b059db22b1b51"
+  "eye": "aa1939fbe74caaab43cb96cd",
+  "true": "011a0c75e4f7a0fe0f57bd61"
  },
  "mars, low toward the Sun": {
-  "eye": "becb79460aa5aa76f68fff21",
-  "true": "9e529e3fba35e113eaea3636"
+  "eye": "c5f49cf6ee55963b98617750",
+  "true": "3be387ae9d95e5e7eed2e2ef"
  },
  "mars, its Sun in a lens of 0.5 degrees": {
-  "eye": "6778f0926aa4435e12133f4c",
-  "true": "29c14f268b57cd27f56044b0"
+  "eye": "57a345068bd4cc2e7d279133",
+  "true": "35f49fb40fe158203416c466"
  },
  "mars, its Sun in a lens of 2 degrees": {
-  "eye": "e6863156d791b2a31496c620",
-  "true": "cafbb6f4e1f4c262325d5861"
+  "eye": "b78b0e688dd9db70c5d763e9",
+  "true": "1fa3af4f6ffb2d538c1098bf"
  },
  "mars, its Sun in a lens of 8 degrees": {
-  "eye": "e792a249d677724591e1332e",
-  "true": "0dfd0ba2b3d5312619995861"
+  "eye": "e176590e931a80d671b071c6",
+  "true": "ca420251b5243ee974676ae0"
  },
  "mars, its Sun in a lens of 25 degrees": {
-  "eye": "072326d582a916c9352a47fa",
-  "true": "0f3251564ef31f9d22b85c65"
+  "eye": "47b4b4f9db6a3b9dcc1d0487",
+  "true": "a1f27349ecfe46fc067ae2e8"
  },
  "jupiter whole": {
-  "eye": "4e68dd925d3ea7cb3a5b9324",
-  "true": "d90b9bf68bc4de6123b1d68d"
+  "eye": "737921a4fc5f48cd74a908d0",
+  "true": "0cc37c874f2fcd88b8a2fb59"
  },
  "jupiter, low toward the Sun": {
-  "eye": "50d74cb227b8abf1d437117c",
-  "true": "82c03fc9dcc9e581ff5708d3"
+  "eye": "583ed131b6ec6e8b81767d42",
+  "true": "12344995dc2e8e24f3b33492"
  },
  "jupiter, its Sun in a lens of 0.5 degrees": {
-  "eye": "e48d90d6c3b2cfd7045ec04f",
-  "true": "e2688192f83fc630445e7b20"
+  "eye": "8dac434eef273b86bb630849",
+  "true": "5f08635dd12b7524ed7afa65"
  },
  "jupiter, its Sun in a lens of 2 degrees": {
-  "eye": "535322eef5a5f2084177eb9b",
-  "true": "679ba13b03f3560cb5b4709a"
+  "eye": "00d821e05ff0f652f62e9bc9",
+  "true": "bb7a2e45ebeaefd5fcd8a39c"
  },
  "jupiter, its Sun in a lens of 8 degrees": {
-  "eye": "a6e2f296145e7cdd3ba88db2",
-  "true": "28a60f5491755d03cc34c92a"
+  "eye": "d67c7240f8eb74facdaa28c5",
+  "true": "9702fa3f3b683aa130b7a6f6"
  },
  "jupiter, its Sun in a lens of 25 degrees": {
-  "eye": "f8bb9fbf9efee63ccea4b8b6",
-  "true": "782b4030d29347bcf7b123fe"
+  "eye": "bd910ac2a7774906a49c1d58",
+  "true": "9c6e84e1cd2f91307801b5d7"
  },
  "saturn whole": {
-  "eye": "f336a3d543caa5ddc538f714",
-  "true": "dfdd3b8f41feab38144dbf9e"
+  "eye": "eda308b55ae8302acec1eafd",
+  "true": "2a6acf1b41057c1f83c64caa"
  },
  "saturn, low toward the Sun": {
-  "eye": "63cbb201d90f4897c898dc56",
-  "true": "4b72564f46c21ded7216cefb"
+  "eye": "1dcd078e19c144753e8e4585",
+  "true": "f8664962d8076f64933bc4f1"
  },
  "saturn, its Sun in a lens of 0.5 degrees": {
-  "eye": "f005f35db16a4ac46336f7f5",
-  "true": "3f3d8dd6dac4b5c61f5df324"
+  "eye": "e5ac834c640ed0c02648882d",
+  "true": "aff7787cc8640252e5164273"
  },
  "saturn, its Sun in a lens of 2 degrees": {
-  "eye": "0d33313340874bb596043940",
-  "true": "f731607323e061145b1351fa"
+  "eye": "598353e8af60b3d0d6669e18",
+  "true": "19c5946e92e71cc93f55236a"
  },
  "saturn, its Sun in a lens of 8 degrees": {
-  "eye": "fa7c6bcaf0fd7e1f6db96945",
-  "true": "89e67611798a9d147dab9f5f"
+  "eye": "fc0546e8ff33a04055de2bec",
+  "true": "fa6d91d438bb53e426916793"
  },
  "saturn, its Sun in a lens of 25 degrees": {
-  "eye": "08d2e0711d3a95fc77cd6661",
-  "true": "5913bc8d5446e3982c2e2d02"
+  "eye": "8c61b685310cef4276160a11",
+  "true": "9a1ee8ebe12a73d93bf21f6f"
  },
  "uranus whole": {
-  "eye": "b4a34d7ea74687c8e2536fb4",
-  "true": "4d247daf3a89cbbe75760583"
+  "eye": "6a715245aa47dcf17d7a80f3",
+  "true": "52f86e46fc290dc0cf4d20e5"
  },
  "uranus, low toward the Sun": {
-  "eye": "220d780e34a0b4179b264dc4",
-  "true": "21cede16c8bf213950cd6e5b"
+  "eye": "42d127e48835b2ccb993425a",
+  "true": "837e06e1fe12bb45310211c5"
  },
  "uranus, its Sun in a lens of 0.5 degrees": {
-  "eye": "09f2401871bb63ca7134f25b",
-  "true": "84fee1df92e2ac6e0fe53149"
+  "eye": "2f4532551a0c68ba8a3ac631",
+  "true": "84763daae88eab64176596ea"
  },
  "uranus, its Sun in a lens of 2 degrees": {
-  "eye": "a9faedf66985855fd6b1a798",
-  "true": "33a1af89d3165a9549998272"
+  "eye": "3ec24eb080c0e5382da277b8",
+  "true": "9a532905e2771b8d390d6ba3"
  },
  "uranus, its Sun in a lens of 8 degrees": {
-  "eye": "4194bdae62315c24895dcfaf",
-  "true": "b69d66f230c02efc5d9192d7"
+  "eye": "db83ffbdd2b3dc2ab0fd2f18",
+  "true": "884b0b075ae4e74e83ba5996"
  },
  "uranus, its Sun in a lens of 25 degrees": {
-  "eye": "582aa6c1af33179cbc773f29",
-  "true": "6a01bb62c15b4e58dc8db514"
+  "eye": "ef8be910259954077ff82ab8",
+  "true": "67b7e3b1db608a459cf4f1a9"
  },
  "neptune whole": {
-  "eye": "642fe378351064bf7102ae3e",
-  "true": "3cc069e37ffee4d0a52daf3c"
+  "eye": "6c58dc7e36b2af922a8628f8",
+  "true": "bdcfe3b415322b5eba574e89"
  },
  "neptune, low toward the Sun": {
-  "eye": "7884d7669149adae1697407a",
-  "true": "abad7e0aa77cebdef973501c"
+  "eye": "b0291e54d225fac080b59f1f",
+  "true": "cefcd4ae178f8e44d2314c58"
  },
  "neptune, its Sun in a lens of 0.5 degrees": {
-  "eye": "f8d980f1dd5277eb5d61e38c",
-  "true": "a044b30d0c46ce09b587a04a"
+  "eye": "0a572f3cbf4648fec64ff455",
+  "true": "34755c7b08b9826ba51e813b"
  },
  "neptune, its Sun in a lens of 2 degrees": {
-  "eye": "2e89c5416015efa716ea95fb",
-  "true": "da470319ae85006597d4c836"
+  "eye": "e13fb78633a50e8ca7365cde",
+  "true": "45b0fbb390bcc1e4535d52cd"
  },
  "neptune, its Sun in a lens of 8 degrees": {
-  "eye": "69e0c0dabf4b20bbc155f95d",
-  "true": "2c0f11173d0c4fa2799d6948"
+  "eye": "71fa0e317b53b8bd9392051c",
+  "true": "d748a7e582ddb05e5fd6daaf"
  },
  "neptune, its Sun in a lens of 25 degrees": {
-  "eye": "3699cd26c313eecff70f2f4a",
-  "true": "981744065ed3f7821b537135"
+  "eye": "5ba698d53556938ff5e39be6",
+  "true": "6a331558501ff6ce00fb68ca"
  },
  "the Sun 1 degrees up in a lens of 0.6 degrees": {
-  "eye": "26769761e451f974f6e64915",
-  "true": "b44b33acfc33ff159100dc24"
+  "eye": "2ee05d7b5edb50d661d47938",
+  "true": "d0b403f8f29173f2164ffaaf"
  },
  "the Sun 25 degrees up in a lens of 0.6 degrees": {
-  "eye": "58369ce73b573f84f36d53d2",
-  "true": "b0d871c60187c4800a596b68"
+  "eye": "73eafe0b20ba9a8377ffa1cc",
+  "true": "19c983087441bb54e0bca43d"
  },
  "the Sun 80 degrees up in a lens of 0.6 degrees": {
-  "eye": "fbc913a2e1b0ca3309afe0bf",
-  "true": "fee862842b73a2ee933fab65"
+  "eye": "fa6c5ce598796ab30d69d43c",
+  "true": "7fc7152a80b851c732139252"
  },
  "the Sun 1 degrees up in a lens of 1 degrees": {
-  "eye": "5b7dd2246b79331a10f4be03",
-  "true": "f24573654a984b2fb8bb1802"
+  "eye": "b16974923e80e386e5e2b51a",
+  "true": "9682ad85ba0c38fe510f7650"
  },
  "the Sun 25 degrees up in a lens of 1 degrees": {
-  "eye": "1aa9dc88673df3d249338cf6",
-  "true": "1ca367c0b24791549f49a42e"
+  "eye": "9ffe96fd00a73bc323e619fc",
+  "true": "f8ac5d3457c61e8c504bd7e2"
  },
  "the Sun 80 degrees up in a lens of 1 degrees": {
-  "eye": "7b15199dc7a0f2c4b458d6ae",
-  "true": "85cf51cecb03586adc6d45cc"
+  "eye": "6b976d710ce31e0db78b8b03",
+  "true": "7c9a70dfdab949919043c3f9"
  },
  "the Sun 1 degrees up in a lens of 2 degrees": {
-  "eye": "fb7355caff0363fe8a51d25a",
-  "true": "60442e053efa85a619d65248"
+  "eye": "cd689a79db5e5679c5d10914",
+  "true": "070bfa2f253576c1f8112a46"
  },
  "the Sun 25 degrees up in a lens of 2 degrees": {
-  "eye": "4a3feb3a6bbaf11dc18fb0b6",
-  "true": "5a0bb135c3d832943e0cf910"
+  "eye": "53e6e459eb943a7ae5fed785",
+  "true": "676d4054fae3535adc50bda0"
  },
  "the Sun 80 degrees up in a lens of 2 degrees": {
-  "eye": "a9305e977b0921635111a073",
-  "true": "21af9979d19141c65bce251b"
+  "eye": "0997b2e01837372ac94b7b1a",
+  "true": "43cbffdbf54b6a6486f056f8"
  },
  "the Sun 1 degrees up in a lens of 5 degrees": {
-  "eye": "0ebf98f48774b24efe05ead0",
-  "true": "becf7e88c3de8ccda9944b9c"
+  "eye": "ba71a73274fe044e87aee796",
+  "true": "6f928214f7f977fa7fbc47ef"
  },
  "the Sun 25 degrees up in a lens of 5 degrees": {
-  "eye": "3142eb4b4a4f3d1e611f3729",
-  "true": "02168118cf14ef1bc959b757"
+  "eye": "616bd19b6b1a39c03aeed3a2",
+  "true": "e6dc1a26a7717e506c7646b9"
  },
  "the Sun 80 degrees up in a lens of 5 degrees": {
-  "eye": "d84d7dff7ffb17c3814dbfe6",
-  "true": "b590d3f838c07621ab5a0077"
+  "eye": "a6450349fc4fcd6b82d5d6a8",
+  "true": "d6a6d25808b74426575dca99"
  },
  "the Sun 1 degrees up in a lens of 12 degrees": {
-  "eye": "3de21bee437a896e071dd169",
-  "true": "a9689ddd9fe960ae8e67fdea"
+  "eye": "a7b011ca02d74bed55ecf0fa",
+  "true": "3d9518b2d0b048afdec01dc2"
  },
  "the Sun 25 degrees up in a lens of 12 degrees": {
-  "eye": "7aee8b0d0bc55051feeee7d2",
-  "true": "53d1f9b95e17a902414975fd"
+  "eye": "bdbebf6f3d82abd1fb860e2e",
+  "true": "dafc16b7319f724905bd0412"
  },
  "the Sun 80 degrees up in a lens of 12 degrees": {
-  "eye": "b169fb88e515eaf50160149e",
-  "true": "48f46edcd9e6e98abaa89060"
+  "eye": "33c953254e806099632eb818",
+  "true": "967922cd301dbb5dae94d259"
  },
  "the Sun 1 degrees up in a lens of 20 degrees": {
-  "eye": "adc9b150ac33cf108d76190a",
-  "true": "ba8b290f7ec76c15e75a5106"
+  "eye": "2ecdf6cd0888d8c3fbf1a025",
+  "true": "880fd1694b8f36c14df8dcdb"
  },
  "the Sun 25 degrees up in a lens of 20 degrees": {
-  "eye": "a3966cb5e0dd1f6cd40b731a",
-  "true": "a886130f545b3772f480370f"
+  "eye": "a192bc69987d3ddb4a7c62fd",
+  "true": "fd75a5eb6eb1cfc8a05655e9"
  },
  "the Sun 80 degrees up in a lens of 20 degrees": {
-  "eye": "359cd01566f1b5846ebb1776",
-  "true": "d3525135823afb696f3eb274"
+  "eye": "ebf9ecb3d0b19d6a11d7729f",
+  "true": "b2218f446bb6cd5e8ce05439"
  },
  "the Sun 1 degrees up in a lens of 30 degrees": {
-  "eye": "e1e005cfbf1718efdef62739",
-  "true": "443391231ba631cfd3731ae6"
+  "eye": "4c6aff7b39d2d89110a9e36d",
+  "true": "f0fd0a636366932883ad733c"
  },
  "the Sun 25 degrees up in a lens of 30 degrees": {
-  "eye": "0ea84e4eb2a130fa2e01e6a6",
-  "true": "bbec0b8b802f8e140ea44f0a"
+  "eye": "4688a7a22fe84b40692915ac",
+  "true": "492fffa48764ee8431ac9a86"
  },
  "the Sun 80 degrees up in a lens of 30 degrees": {
-  "eye": "f6734d7effc4bc1a641af333",
-  "true": "b277aee1e5c0f80d82fe08de"
+  "eye": "fd8596d3ee9e18d3b6988183",
+  "true": "0a080d60812223943488b422"
  },
  "the Sun 1 degrees up in a lens of 45 degrees": {
-  "eye": "521d481dbda8d1ae00ddad77",
-  "true": "85f2121cd6d6d887f4ed86b3"
+  "eye": "58ff7077b20a8463c4ff729f",
+  "true": "74313cc406688db436b9a550"
  },
  "the Sun 25 degrees up in a lens of 45 degrees": {
-  "eye": "b71f18b168902b845ce1611f",
-  "true": "393e87f92936a614c806f170"
+  "eye": "23a03bcf3b16711a58aea343",
+  "true": "97aa7755e7d113c5bda893b1"
  },
  "the Sun 80 degrees up in a lens of 45 degrees": {
-  "eye": "3353296e9ec7df0baf3eac83",
-  "true": "b14d96b4535930bb02b71b67"
+  "eye": "b707d21baf64ec8d71f30e4c",
+  "true": "2f6c02772e4b8798144c1fbf"
  },
  "the Sun 1 degrees up in a lens of 100 degrees": {
-  "eye": "ff978b4e5084e8a10a2ccd3e",
-  "true": "1691f34fb7ef530081fbe094"
+  "eye": "3ae8ae3444056727c139ade5",
+  "true": "970e0ef5945c8878b4aa702f"
  },
  "the Sun 25 degrees up in a lens of 100 degrees": {
-  "eye": "991fc082047ebb74711d2094",
-  "true": "ab884e3f59d9d350adef0477"
+  "eye": "fb96ac0837b542cd14473ac3",
+  "true": "f1424c057d7857348be1c20b"
  },
  "the Sun 80 degrees up in a lens of 100 degrees": {
-  "eye": "d175324187530c1cd772f906",
-  "true": "8263e62c97513f3b32e04c04"
+  "eye": "65cb94f3ae97ecea77ca95a0",
+  "true": "f7c61b659b0d0174d1488d7f"
  },
  "in the Moon's shadow, -1 minutes, 0.8 degrees": {
-  "eye": "7d9a84ad1c202d5bfac8d140",
-  "true": "69020ad97164cf93a3e9307f"
+  "eye": "b27202775f77e600ff821d25",
+  "true": "85b95920777655d143aa8330"
  },
  "in the Moon's shadow, -1 minutes, 12 degrees": {
-  "eye": "ccb30770e9dec59604adf2bb",
-  "true": "8b3bfa9e19f1d3f86891c497"
+  "eye": "5dbf76367ee0fffcf8781752",
+  "true": "6df433207a7a402a08b20996"
  },
  "in the Moon's shadow, 3 minutes, 0.8 degrees": {
-  "eye": "80870b45e75091f62aa3f7ef",
-  "true": "f5502058055d24f58605889a"
+  "eye": "e045894760fa59a602a0aaff",
+  "true": "0d442dd114afeaaf8879cb53"
  },
  "in the Moon's shadow, 3 minutes, 12 degrees": {
-  "eye": "06ce9042e701d4f6847b84b0",
-  "true": "c19b1afdadb2d8c0d0f81a3d"
+  "eye": "e60afeadccdb3a7a876b688a",
+  "true": "80b8df4d70bbf81d95d2c86a"
  },
  "far out": {
-  "eye": "dee9f203298d48adae9bd212",
-  "true": "5199692682232b0b3714cabb"
+  "eye": "0bf58aa3a574f8b9a119a84f",
+  "true": "28e28e4d72c3d6aef1ad17a3"
  }
 }

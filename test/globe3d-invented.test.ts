@@ -235,6 +235,8 @@ test("your planet's look: colours and rings kept valid, the Earth's sky by defau
   assert.equal(s.seaStrength, 1);
   assert.equal(s.landColour, d.landColour, 'a colour not written as #rrggbb is not kept');
   assert.equal(s.skyColour, '#ff0000');
+  // (D1022) A look kept with the Earth's sky as it was written before the air's numbers were mended has the Earth's sky still.
+  assert.equal(cleanSettings({ skyColour: '#74abff' }, 0).skyColour, EARTH_SKY);
   assert.equal(s.rings, true);
   assert.equal(s.ringInner, 2.5);
   assert.ok(Math.abs(s.ringOuter - 2.55) < 1e-9, 'the outer edge beyond the inner');

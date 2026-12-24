@@ -75,6 +75,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 24 December 2026: **the user wants the light of D1019**: shown the Earth today beside the trial's, they answered "Stronger
   colours". **Next: the light** (`high`), with the three things to be better first (the brief's section 0: the day's edge, a dry
   world's sand, clouds from low orbit), pictures before and after to the user; **then step 3**, whose pictures go through it.
+- 24 December 2026, 08:16 UTC, the main session back: **D1007 to D1019 looked at in their pictures: good, nothing goes back**
+  (their open points stay as listed above). **Two sessions at work**: "The light: stronger colours" (`high`; entries D1020 to
+  D1039) and, beside it, "Step 4: our own sky" (`xhigh`; entries from D1040). The sky shares no files with the light: a
+  script and data of its own; the app's present sky stays in place until the light is joined, and the sky joins after it.
+  Either session takes the branch in before each push (`git merge -m "[skip ci] …"`). **Then step 3.** Decided for it (its
+  brief's section 8): own planets open in "Photo" once they have clouds; clouds may hide the user's ground in "Photo" (the
+  switch is there; "Your map" stays clear).
 
 ## What the user asked for
 
@@ -119,6 +126,9 @@ New files of the area are yours too: name them so that it shows.
   shows them is yours.
 - **The solar system**: out past the Moon (`globe-space.ts`, `globe3d/far.ts`, `worlds.ts`) the bodies are its.
 - The View button and what a view keeps (`src/ui/map-views.ts`) are shared.
+- **Disasters** (24 December 2026, asked and answered): for its last step (its looks and its strikes' play on the
+  globe) it may change `src/ui/globe-map.ts`, `globe-state.ts` and `globe-boxes.ts`, beside Borders' lines (D1012,
+  D1016 are the seam); everything else of the globe it leaves alone, and it sends a line when it is joined.
 
 ## Read first
 

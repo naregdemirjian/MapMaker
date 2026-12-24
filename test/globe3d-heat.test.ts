@@ -13,7 +13,7 @@ import { compositeShader, airShader } from '../src/globe3d/shaders.ts';
 import { cleanLooks, cleanSettings, planetLookOf, DEFAULT_SETTINGS, HEAT_GLOWS, PLANET_LOOK_KEYS, heatGlowName } from '../src/globe3d/settings.ts';
 import { makeFrame, lookAt } from '../src/globe3d/scene.ts';
 import { inventedWorld } from '../src/globe3d/worlds.ts';
-import { adaptedColour, eyeGain, DARK_BELOW, DARK_STOPS, darkTarget, darkMost, darkMore, glowSeen } from '../src/globe3d/light.ts';
+import { adaptedColour, eyeGain, DARK_BELOW, DARK_LIT, DARK_STOPS, GLOW_READ, darkTarget, darkMost, darkMore, glowSeen } from '../src/globe3d/light.ts';
 import { dayCycle } from '../src/planet/climate/diurnal.ts';
 import { orbitAt } from '../src/planet/climate/insolation.ts';
 import { newDefinition, type PlanetDefinition, type PresetId } from '../src/planet/model/definition.ts';
@@ -130,8 +130,8 @@ test('the scene\'s program reckons the glow with the same numbers (D1008)', () =
   const takes = 'albedo = mix(albedo, u_heatRock.rgb * heat.b, smoothstep(0.0, 0.1, heat.g)) * (1.0 - smoothstep(0.1, 1.0, heat.g));';
   assert.ok(src.includes(takes) && src.indexOf(takes) < src.indexOf('vec2 wGrad = vec2(dFdx(wRaw), dFdy(wRaw));'));
   // The eye's meter is told less of glowing ground's light, by the glow's share of a dot's: the eye opens to the
-  // glow as to a day (the frame's `seen`: light.ts glowSeen), not as to the dark (DARK_BELOW).
-  assert.ok(src.includes(`lit *= ${DARK_BELOW.toFixed(4)} / mix(${DARK_BELOW.toFixed(4)}, max(u_heatSeen, ${DARK_BELOW.toFixed(4)}), glowShare);`));
+  // glow as to a day (the frame's `seen`: light.ts glowSeen), not as to the dark (GLOW_READ: D1023).
+  assert.ok(src.includes(`lit *= ${GLOW_READ.toFixed(4)} / mix(${GLOW_READ.toFixed(4)}, max(u_heatSeen, ${GLOW_READ.toFixed(4)}), glowShare);`));
   for (const other of ['earth', 'planet', 'invented', 'all'] as const) assert.ok(!compositeShader(other).includes('glowShare'));
   for (const s of [src, air]) assert.ok(s.includes('vec3 lit = (sR + sM) * under * (2.0 + 3.0 * above) / (4.0 + 3.0 * depthAll);'));
   // Molten ground is level: it takes the light, and glows, without the land's slopes.
@@ -296,11 +296,15 @@ test('the glow goes through the camera as the star\'s light does; the setting ma
   // star that gives the same light: dull red ground dim, white-hot ground dazzling, whatever the star.
   assert.ok(Math.abs(e.seen - (eyeGain(1111) * 1111) / Math.PI) < 1e-12 && Math.abs(glowSeen(1) - 1 / Math.PI) < 1e-12);
   for (const S of [1, 1111, 315452]) for (const T of [1000, 1350, 2200, 5000]) {
-    const L = glowLight(T), told = (L * eyeGain(S) * DARK_BELOW) / glowSeen(S), stops = darkTarget(told, 0, 99);
+    const L = glowLight(T), told = (L * eyeGain(S) * GLOW_READ) / glowSeen(S), stops = darkTarget(told, 0, 99);
     const shown = L * eyeGain(S) * 2 ** stops, asDay = L * eyeGain(Math.PI * L);
-    if (stops > 0) assert.ok(Math.abs(shown / asDay - 1) < 1e-9, `${S} ${T}: ${shown} ${asDay}`);
+    // (D1023) The eye's new way in half light: before ground that glows as bright as its star's day it opens by a
+    // stop and a third; before dim glow (a tenth of that and less) as it did, to a hundredth.
+    if (stops > DARK_LIT.share * DARK_LIT.stops) assert.ok(Math.abs(shown / asDay - 1) < 0.01, `${S} ${T}: ${shown} ${asDay}`);
+    else if (stops > 0) assert.ok(shown >= asDay * (1 - 1e-9) && shown <= 2.53 * asDay, `${S} ${T}: ${shown} ${asDay}`);
     else assert.ok(shown >= asDay * (1 - 1e-9), 'brighter than its star\'s day: the eye stays at the day\'s setting');
   }
+  assert.ok(Math.abs(DARK_LIT.share * DARK_LIT.stops - 0.9 * (DARK_LIT.stops - Math.log2(DARK_BELOW / GLOW_READ))) < 0.01, 'the two ways meet');
   assert.ok(glowLight(1000) * eyeGain(Math.PI * glowLight(1000)) < 0.13 && glowLight(5000) * eyeGain(Math.PI * glowLight(5000)) > 0.8);
   // ...and it may open further before a glowing world, by as much as its day's setting lies under the Earth's: from
   // the night of a planet beside a giant star as far as from the Earth's night.
