@@ -36,6 +36,23 @@ next session's.
 card's part in the test browser (software): 3 s and 20 s; a real card's is not known. Cover asked 64.5 %, drawn 64.0.
 **Tests**: `test/globe3d-weather.test.ts` (seven), the shader test's counts.
 
+### D1044. The Windows check's clock stands at one moment (24 December 2026)
+
+**Why.** The check `globe` failed once on the sky's branch on a mark the sky does not touch (D1043): "the sunlit Earth
+should be seen by the eye at the day's setting". Its globe stood at the hour of the run, and the brightest thing in the
+opening view, which the eye goes by since D1023, wanders with the hour: read here in the test browser hour by hour
+through 24 December, between 0.195 and 0.258 of the picture's numbers, where white ground squarely lit is 0.318 and
+the eye keeps the day's setting down to 0.21.
+
+**What.** `e2e/globe-direct3d.e2e.ts` sets the globe's clock, once the globe is ready, to 24 December 2026, 10:30 UTC,
+the minute of the light's two passing runs (on Windows the meter read 0.268 and 0.267 then; 0.199 at 12:31, where it
+failed), says so in its log, and fails if the clock did not stay there. Every mark is as strict as it was; no
+allowance is added; nothing in the app is changed. Tried here in software (`GLOBE_ANGLE=swiftshader`): as it was, the
+check fails on that mark at 12:56 UTC (the eye open 0.36 stop); with the clock set it passes (the eye at 0, the meter
+0.281).
+**Worth knowing for the eye's rule**: at most hours the opening view's brightest patch lies near that line of 0.21, so
+in the app the eye often opens a third of a stop on the sunlit Earth, as D1023 means it to.
+
 ### D1043. The sky judged by its pictures; what else of the Globe's would hinder selling (24 December 2026)
 
 **Why.** The mark was the user's eye at their map's size: better than the sky before, beside it at the same views.
