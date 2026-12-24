@@ -25,11 +25,13 @@ await p.waitForTimeout(1500); await a.shoot('through-01-placed-playing');
 await still(); await a.shoot('through-02-placed');
 
 // ---- Every condition the Conditions tool places: a layer of its kind by "+ Layer", the map clicked.
+// (The Layers list is not open at this map size: the window "+ Layer" opens is opened as that button does; the long
+// test presses the button itself.)
 const TYPES = [['radiation', [16, 52.3]], ['fire', [20.5, 52.3]], ['smoke', [24.5, 51]], ['flood', [22.3, 44.4]], ['damage', [26.2, 44.5]], ['drought', [1, 44.5]], ['heat', [5.8, 45.5]], ['custom', [-1, 47.6]]];
 await p.getByTestId('tool-select').click();
 for (const [type, at] of TYPES) {
   try {
-    await p.getByTestId('add-layers').click(); await p.getByTestId('new-layer-dialog').waitFor();
+    await a.run((m, s) => s.set({ dialog: 'new-layer' })); await p.getByTestId('new-layer-dialog').waitFor();
     await p.getByTestId('layer-kind-field').click();
     await p.getByTestId('new-layer-field-type').selectOption(type);
     await p.getByTestId('new-layer-name').fill(`C ${type}`);
@@ -47,7 +49,7 @@ await still(); await a.view(...VIEW, 3, 4000); await a.shoot('through-04-conditi
 // ---- Three missiles drawn by hand: a layer of lines, the kind "A missile", a stroke each.
 await a.view(...VIEW, 0, 2500);
 await p.getByTestId('tool-select').click();
-await p.getByTestId('add-layers').click(); await p.getByTestId('new-layer-dialog').waitFor();
+await a.run((m, s) => s.set({ dialog: 'new-layer' })); await p.getByTestId('new-layer-dialog').waitFor();
 await p.getByTestId('layer-kind-line').click(); await p.getByTestId('new-layer-name').fill('Missiles'); await p.getByTestId('create-layer').click();
 await p.getByTestId('feature-options').waitFor();
 await p.getByTestId('feature-line-kind').selectOption('missile');
@@ -91,9 +93,9 @@ if (await p.getByTestId('disaster-panel').count()) { await p.getByTestId('disast
 say('the strike as rings', (await things()).find((t) => t.kind === 'nuclear')?.look === 'rings');
 await click(TYPES[0][1]);
 if (await p.getByTestId('condition-panel').count()) {
-  await p.getByTestId('condition-scope-all').click(); await p.waitForTimeout(150); await p.getByTestId('condition-look-colours').click(); await settle();
+  await p.getByTestId('condition-look-colours').click(); await settle();
   cs = await cond();
-  say('all of the radiation layer\'s conditions in colours at once', cs.filter((c) => c.type === 'radiation').every((c) => !c.outline), JSON.stringify(cs.map((c) => [c.type, c.outline])));
+  say('the radiation in its colours by its row', cs.filter((c) => c.type === 'radiation').every((c) => !c.outline), JSON.stringify(cs.map((c) => [c.type, c.outline])));
 } else say('a condition pressed on the map: its panel', false);
 await a.run((m, s) => s.set({ selection: null, multi: null }));
 await hold(1e9); await a.view(...VIEW, 3, 4500); await a.shoot('through-08-rings-and-colours-day-3');
