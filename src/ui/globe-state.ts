@@ -16,6 +16,7 @@ import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
 import { saveToExports } from './save-export.ts';
 import { inventedNow, openMayGlow, openSpec } from './globe-planet.ts';
+import { ownClouds } from './globe-weather.ts';
 import { bareMap } from './globe-paint.ts';
 import { photoFirst } from './globe-heat.ts';
 import { borderPlayRuns } from './border-play.ts';
@@ -49,7 +50,8 @@ export interface GlobeUi {
   eclipse: (Eclipse & { from: 'space' | 'ground' }) | null;
   eclipseNone: string | null;
   /** (D447) The project's invented planet: its name, whether it has air, why it cannot be shown, or what it waits for. */
-  invented: { name: string; air: boolean; problem: string | null; waiting: string | null; hot?: boolean };
+  /** (hot: its ground glows, D1008; clouds: it has weather the globe draws clouds from, D1060.) */
+  invented: { name: string; air: boolean; problem: string | null; waiting: string | null; hot?: boolean; clouds?: boolean };
   /** (D447) Looks of the invented planet kept by name (on this computer, for any planet). */
   looks: KeptLook[];
   /** (D448) The camera's path ('still': where it is put). Never kept: each visit starts still. */
@@ -197,7 +199,7 @@ function letOthersGo(v: GlobeView, own: boolean): void {
     if (own && !v.inventedShown().startsWith(here)) {
       ++inventedJob;
       v.setInvented(null);
-      setInvented({ name: '', hot: false });
+      setInvented({ name: '', hot: false, clouds: false });
       const spec = openSpec();
       if (spec) v.awaits(spec);
       broughtTo = null;
@@ -339,6 +341,8 @@ async function start(): Promise<void> {
         if (host) void start();
       },
     });
+    // (D1061) Close in, the Earth's clouds have fine shapes where invented planets have their weather (one switch).
+    view.cloudsFine = ownClouds();
     view.setOwnFrame(ownFrame);
     view.hand = hand;
     view.points = points;
@@ -517,7 +521,7 @@ async function refreshInvented(): Promise<boolean> {
   heatComing = soon !== 'late' ? null : heat.then((h) => { if (job === inventedJob && view === v && v.inventedShown() === now.key) { v.setHeat(h); setInvented({ hot: !!h }); } });
   // (D1060) Its weather for its clouds, when it comes (its model's results are there already, as a rule).
   v.expectWeather();
-  weatherComing = now.weather().then((w) => { if (job === inventedJob && view === v && v.inventedShown() === now.key) v.setWeather(w?.spec ?? null, w?.key); }).catch((e) => { console.error(e); if (view === v) v.setWeather(null); });
+  weatherComing = now.weather().then((w) => { if (job === inventedJob && view === v && v.inventedShown() === now.key) { v.setWeather(w?.spec ?? null, w?.key); setInvented({ clouds: !!w }); } }).catch((e) => { console.error(e); if (view === v) v.setWeather(null); });
   setInvented({ name: now.name, air: p.spec.pressureBar > 0.0005, hot: soon !== 'late' && !!soon, problem: null, waiting: null });
   return true;
 }
