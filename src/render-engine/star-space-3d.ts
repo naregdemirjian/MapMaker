@@ -58,7 +58,7 @@ export class Ground3D {
    * rest makes one square to a frame, the finest first, and is drawn with the coarser ones the moving view left until
    * their turn comes; whether any is left so is given back.
    */
-  prepare(host: StarSpace, card: Card, frame: SpaceFrame, look: Look, stars: SpaceStar[], regions: SpaceRegion[], W: number, H: number, moving: boolean, tried: boolean, bits: boolean, starKey: number, regionKey: number): boolean {
+  prepare(host: StarSpace, card: Card, frame: SpaceFrame, look: Look, stars: SpaceStar[], regions: SpaceRegion[], W: number, H: number, moving: boolean, tried: boolean, bits: boolean, starKey: number, regionKey: number, /** (D6016) A picture that leaves the screen: every square made for exactly this view, so that the picture depends on nothing drawn before it. */ exact = false): boolean {
     const gl = card.gl, cam = frame.deep!, k = W / frame.w;
     const tilt = tiltOf3(cam), grow = endScale(tilt), end = Math.max(1, look.num('deep3d.endTo')) * cam.radius * 1.02, S = sizeOf(look), L = 50 * S, seed = Math.round(look.num('dust.seed'));
     const sideOn = look.num('dust.sideMore') > 0;
@@ -96,14 +96,15 @@ export class Ground3D {
     // (While the view moves, more ground than is seen: the next frames will want it.)
     const wanted = levelsWanted({ x: seen.x, y: seen.y, ppl: 0.85 * cam.scale * seen.near * k, n, cover, reach: seen.reach * (moving ? 1.35 : 1) });
     // (The generations of clouds are weighed for a zoom: a picture made for quite another zoom will not do.)
-    const zoomDoes = (kl: KeptLevel, moves: boolean): boolean => { const r = perLy / kl.perLy; return moves ? r > 0.42 && r < 2.2 : r > 0.62 && r < 1.6; };
+    const zoomDoes = (kl: KeptLevel, moves: boolean): boolean => { const r = perLy / kl.perLy; return exact ? Math.abs(r - 1) < 1e-9 : moves ? r > 0.42 && r < 2.2 : r > 0.62 && r < 1.6; };
+    const same = (a: GroundLevel, b: GroundLevel): boolean => a.whole === b.whole && a.n === b.n && Math.abs(a.x - b.x) < 1e-9 * a.size && Math.abs(a.y - b.y) < 1e-9 * a.size && Math.abs(a.size / b.size - 1) < 1e-9;
     const last = wanted.length - 1, slotOf = (i: number): typeof SLOTS[number] => (i === last && (last > 0 || wanted[i].whole) ? 'outer' : i === 0 ? 'fine' : 'mid');
     this.now = [];
     let made = 0, left = false;
     wanted.forEach((want, i) => {
       const slot = slotOf(i);
       let kl = this.kept[slot];
-      if (!(kl && kl.key === key && zoomDoes(kl, moving) && levelDoes(kl.level, want, moving) && (i < last || levelHolds(kl.level, seen.x, seen.y, seen.reach)))) {
+      if (!(kl && kl.key === key && zoomDoes(kl, moving) && (exact ? same(kl.level, want) : levelDoes(kl.level, want, moving)) && (i < last || levelHolds(kl.level, seen.x, seen.y, seen.reach)))) {
         // (One square to a frame: the one between is left out until its turn comes, and the outer one in hand holds its place.)
         const wait = bits && !moving && made > 0;
         if (wait && i < last) { left = true; return; }

@@ -259,6 +259,10 @@ uniform float uGSky, uGDust, uGLight, uGNeb;
 uniform mat2 uSkyM; uniform uvec2 uSkyI[3]; uniform vec2 uSkyF[3]; uniform uint uSkySeed;
 uniform float uSkyShare, uSkyGain, uSkySigma, uDustOn;
 uniform vec2 uSide, uMiddle, uHalf; uniform float uSideSky, uSideDust;   // (D6012) the side the galaxy's light comes from, on the picture
+#ifdef WIDE
+// (D6016) A tile of a large picture: the whole picture's dust map (its dust blurred broadly), the nebulae's glow on it, where it lies, and its points to a design point.
+uniform sampler2D uDustW, uEmisW; uniform vec4 uRectW; uniform float uGradW;
+#endif
 layout(location = 0) out vec4 oAll; layout(location = 1) out vec4 oSky;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 // While the zoom moves the dust map in hand is stretched: its generations are brought to the weights of the zoom
@@ -304,11 +308,20 @@ void main(){
   vec2 px = 1.0 / vec2(textureSize(uDust, 0));
   float shift = genShift(uv);
   vec4 dd = texture(uDust, uv) * shift;
+#ifdef WIDE
+  vec2 uvW = (P - uRectW.xy) / uRectW.zw, pxW = 1.0 / vec2(textureSize(uDustW, 0));
+  dd.b = texture(uDustW, uvW).b;
+#endif
   float D = dd.r, Db = dd.b, rift = clamp(dd.a / max(D, 1e-4), 0.0, 1.0) * uRiftDark;
   vec3 l = texture(uDust, uv - vec2(px.x, 0.0)).rgb, r = texture(uDust, uv + vec2(px.x, 0.0)).rgb, b = texture(uDust, uv - vec2(0.0, px.y)).rgb, t = texture(uDust, uv + vec2(0.0, px.y)).rgb;
   if (uGenOn > 0.5) { l *= genShift(uv - vec2(px.x, 0.0)); r *= genShift(uv + vec2(px.x, 0.0)); b *= genShift(uv - vec2(0.0, px.y)); t *= genShift(uv + vec2(0.0, px.y)); }
   vec2 gs = vec2(r.g - l.g, t.g - b.g) * 0.5 * uGrad, gb = vec2(r.b - l.b, t.b - b.b) * 0.5 * uGrad;
+#ifdef WIDE
+  gb = vec2(texture(uDustW, uvW + vec2(pxW.x, 0.0)).b - texture(uDustW, uvW - vec2(pxW.x, 0.0)).b, texture(uDustW, uvW + vec2(0.0, pxW.y)).b - texture(uDustW, uvW - vec2(0.0, pxW.y)).b) * 0.5 * uGradW;
+  vec3 I = texture(uLight, uvW).rgb; vec2 way = texture(uWay, uvW).xy;
+#else
   vec3 I = texture(uLight, uv).rgb; vec2 way = texture(uWay, uv).xy;
+#endif
   float shade = clamp(1.0 + uRelief * (0.30 * facing(gs, way) + 0.70 * facing(gb, way)), 0.25, 2.1);
   float kshade = clamp(1.0 + uKeyRelief * (0.22 * facing(gs, uKey) + 0.78 * facing(gb, uKey)), 0.18, 2.2);
   vec3 trans = exp(-D * uKappa);
@@ -324,12 +337,22 @@ void main(){
   float lit = (1.0 - exp(-D)) * exp(-0.50 * D), veil = (1.0 - exp(-0.8 * Db)) * exp(-0.35 * Db);
   vec3 ambient = uAmbient * tone * (0.72 * lit * kshade + 0.26 * veil) * (1.0 - 0.85 * rift) * max(0.0, 1.0 + uSideDust * toSide);
   vec4 e0 = texture(uEmis, uv);
+#ifdef WIDE
+  vec3 e1 = textureLod(uEmisW, uvW, uLod1).rgb, e2 = textureLod(uEmisW, uvW, uLod2).rgb;
+#else
   vec3 e1 = textureLod(uEmis, uv, uLod1).rgb, e2 = textureLod(uEmis, uv, uLod2).rgb;
+#endif
   float glow = (uNebGlow + uNebLit * dot(I, LUMA)) * (0.7 + 0.3 * kshade);
   vec3 emis = ((0.58 * e0.rgb + 0.42 * e1) * glow + e2 * 0.30 * uNebGlow) * shift * exp(-1.2 * dd.a * uRiftDark);
   oAll = vec4(sky * trans + ambient * uGDust * uTintDust + scatter * uGLight * uTintLight + emis * uGNeb, 1.0);
 }
 `;
+
+/**
+ * (D6016) The same for one tile of a picture too large for one go (star-space-out.ts): the fine dust is the tile's
+ * own; what is broad is read from the whole picture's dust map, so that neighbouring tiles agree.
+ */
+export const FS_COMPOSE_WIDE = FS_COMPOSE.replace('#version 300 es', '#version 300 es\n#define WIDE 1');
 
 /** One of the map's stars as a light: a square as wide as its image reaches. */
 export const VS_STAR = HEAD + `
@@ -407,6 +430,8 @@ float expose;
 uniform int uWhich; uniform vec2 uSize; uniform vec4 uBloomW;
 uniform float uBloom, uExposure, uSaturation, uCorners, uGrain, uStarsOn, uGStars;
 uniform vec3 uMoodDark, uMoodLight; uniform vec2 uMiddle, uHalf;
+// (D6016) A tile of a large picture: where it lies in the whole (from the bottom left), the whole's size (its glow and mean light are the whole's), and the grain's corner (from the top left).
+uniform vec2 uPartAt, uWhole, uGrainAt;
 layout(location = 0) out vec4 o;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 vec3 toScreen(vec3 c){ c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
@@ -428,18 +453,18 @@ vec4 layer(vec3 before, vec3 after){
   return vec4(c * a, a);
 }
 void main(){
-  vec2 uv = gl_FragCoord.xy / uSize, at = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y);
+  vec2 uv = gl_FragCoord.xy / uSize, at = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y), uvB = (gl_FragCoord.xy + uPartAt) / uWhole;
   float mean = dot(texture(uMean, vec2(0.5)).rgb, LUMA);
   expose = uExposure * (uAuto > 0.0 && mean > uAutoLevel ? pow(uAutoLevel / mean, uAuto) : 1.0);
   vec3 sky = lens(texture(uSky, uv).rgb, at);
   if (uWhich == 0) { o = vec4(sky, 1.0); return; }
-  uvec2 cell = uvec2(at);
+  uvec2 cell = uvec2(at + uGrainAt);
   uint h = hash2(cell, 11u), h2 = pcg(h), h3 = pcg(h2), h4 = pcg(h3);
   float grain = (unit(h) + unit(h2) + unit(h3) + unit(h4) - 2.0) * 1.7320508 * uGrain;
-  vec3 B0 = texture(uAll, uv).rgb + uBloom * (uBloomW.x * texture(uB0, uv).rgb + uBloomW.y * texture(uB1, uv).rgb + uBloomW.z * texture(uB2, uv).rgb + uBloomW.w * texture(uB3, uv).rgb);
+  vec3 B0 = texture(uAll, uv).rgb + uBloom * (uBloomW.x * texture(uB0, uvB).rgb + uBloomW.y * texture(uB1, uvB).rgb + uBloomW.z * texture(uB2, uvB).rgb + uBloomW.w * texture(uB3, uvB).rgb);
   vec3 F0 = clamp(lens(B0, at) + grain, 0.0, 1.0);
   if (uWhich == 1) { o = layer(sky, F0); return; }
-  vec3 S = (texture(uStars, uv).rgb + uBloom * (uBloomW.x * texture(uS0, uv).rgb + uBloomW.y * texture(uS1, uv).rgb + uBloomW.z * texture(uS2, uv).rgb + uBloomW.w * texture(uS3, uv).rgb)) * uGStars;
+  vec3 S = (texture(uStars, uv).rgb + uBloom * (uBloomW.x * texture(uS0, uvB).rgb + uBloomW.y * texture(uS1, uvB).rgb + uBloomW.z * texture(uS2, uvB).rgb + uBloomW.w * texture(uS3, uvB).rgb)) * uGStars;
   vec3 cores = texture(uCores, uv).rgb * uGStars;
   vec3 Fh = clamp(lens(B0 + max(S - cores, 0.0), at) + grain, 0.0, 1.0);
   if (uWhich == 2) { o = layer(F0, Fh); return; }

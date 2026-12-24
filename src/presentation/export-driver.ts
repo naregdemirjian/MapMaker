@@ -380,7 +380,8 @@ export function shotFrame(world: World, shot: ShotSettings, frame: number, passe
   return {
     t: timeAt(shot, frame),
     camera: cameraAt(shot, frame),
-    opts: { passes, transparent, layerIds: visibleLayers(world, shot), basemap: null, lookTheme: shotTheme(world, shot), lookOver: shot.lookSet ?? null, shot: cuesAt(shot, frame) },
+    // (D6016) A star map in Deep space is drawn so in every picture of a shot, worked out finely (star-space-out.ts).
+    opts: { passes, transparent, layerIds: visibleLayers(world, shot), basemap: null, lookTheme: shotTheme(world, shot), lookOver: shot.lookSet ?? null, shot: cuesAt(shot, frame), deepSpace: { moving: false, out: true } },
   };
 }
 
