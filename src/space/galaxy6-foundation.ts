@@ -177,9 +177,11 @@ function barLanes(s: Make6, p: Places, sig: Float32Array, DX: Float32Array, DY: 
   const g = s.gas, m = 100, half = s.bar.half, c0 = Math.cos(s.bar.angle), s0 = Math.sin(s.bar.angle), lot = s.lot * 1000 + 730, k = half / 4.5;
   for (const side of [1, -1]) {
     const x = new Float64Array(m), y = new Float64Array(m), w = new Float64Array(m), bow = wander(m, 0.15 * m, side, 0, lot), un = wander(m, 0.1125 * m, side, 1, lot);
-    for (let i = 0; i < m; i++) {
-      const t = 0.07 + ((g.barReach - 0.07) * i) / (m - 1), a = side * t * half, b = SPIN * side * half * (side > 0 ? 0.16 : 0.11) * Math.sin(Math.PI * Math.min(t, 1)) ** 0.8 * (1 - 0.35 * t) + 0.1 * k * bow[i];
-      x[i] = c0 * a - s0 * b; y[i] = s0 * a + c0 * b; w[i] = smooth((t - 0.07) / 0.15) * smooth((g.barReach - t) / 0.2) * Math.min(Math.max(0.95 + 0.2 * un[i], 0.65), 1.2);          // (neither side without its lane)
+    for (let i = 0, turned = 0; i < m; i++) {
+      const dt = (g.barReach - 0.07) / (m - 1), t = 0.07 + dt * i, a = side * t * half, b = SPIN * side * half * (side > 0 ? 0.16 : 0.11) * Math.sin(Math.PI * Math.min(t, 1)) ** 0.8 * (1 - 0.35 * t) + 0.1 * k * bow[i];
+      // (at the bar's end a lane turns over into the arm that trails from there, and thins out in it)
+      turned -= (SPIN * smooth((t - 0.92) / 0.3) * dt) / (t * Math.tan((g.barTurn * Math.PI) / 180)); const ct = Math.cos(turned), st = Math.sin(turned), u = ct * a - st * b, v = st * a + ct * b;
+      x[i] = c0 * u - s0 * v; y[i] = s0 * u + c0 * v; w[i] = smooth((t - 0.07) / 0.15) * smooth((g.barReach - t) / 0.45) * Math.min(Math.max(0.95 + 0.2 * un[i], 0.65), 1.2);          // (neither side without its lane)
     }
     const [nx, ny] = sideways(x, y, m);
     nearLine(x, y, m, 1.6, p, (c, i, t, d) => {
