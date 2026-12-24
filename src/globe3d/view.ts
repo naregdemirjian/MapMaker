@@ -7,7 +7,7 @@ import type { Vec3 } from './astro.ts';
 import { GlobeRenderer, QUICK, SHARP, STILL, sceneOf, type Frame, type Quality, type Slot, type Vec4 } from './renderer.ts';
 import type { SceneKind } from './shaders.ts';
 import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moonAge, type Camera, type FrameOptions, type LightOptions } from './scene.ts';
-import { darkTarget, darkMost, darkMore, easeEye, EYE_HOLDS } from './light.ts';
+import { darkTarget, darkMost, darkMore, easeEye, EYE_HOLDS, NIGHT_SHOWN } from './light.ts';
 import { DAY_ROWS, DAY_STEPS, declinationAt, glows, noonK, placePicture, storedHeat, type HeatSpec } from './heat.ts';
 import { loadEarth, loadWorld, type Progress } from './assets.ts';
 import { EARTH, worldOf, subSolarOn, toWorld, inventedWorld, type World, type InventedSpec } from './worlds.ts';
@@ -638,16 +638,16 @@ export class GlobeView {
         W, H, cam, date, sunAt: lampAt(cam), moon: false, textures, ovDetail, world: w, sunHidden: far.hidden,
         air: glass || !s.air ? null : airOf(0.5),
         look: glass
-          ? { ovMode, ovOpacity: 2.4 * k, fill: 0, relief: 0, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * s.stars * far.gain, starPoints: far.points }
-          : { ovMode, ovOpacity: k, fill: 0.32, relief: (look === 'atlas' ? 5 : 2.5) * s.relief, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * s.stars * far.gain, starPoints: far.points, power: 1.05, sat: 1.05, ring },
+          ? { ovMode, ovOpacity: 2.4 * k, fill: 0, relief: 0, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * NIGHT_SHOWN * s.stars * far.gain, starPoints: far.points }
+          : { ovMode, ovOpacity: k, fill: 0.32, relief: (look === 'atlas' ? 5 : 2.5) * s.relief, glint: 0, cloudGain: 0, cloudShadow: 0, lights: 0, starGain: 0.04 * NIGHT_SHOWN * s.stars * far.gain, starPoints: far.points, ring },
         exposure: (glass ? 7 : 4.4) * ev, bloom: (glass ? 0.06 : 0.03) * s.glow, grain: 0.004 * s.grain,
       });
     }
     return makeFrame({
       W, H, cam, date, air: atmosphere, moon: earth && s.moon && !far.hidden, textures, ovDetail, world: w, sunHidden: far.hidden,
       look: {
-        lights: 0.28 * s.lights * (look === 'night' ? 0.6 : 1), relief: 2.5 * s.relief, glint: s.sunOnSea ? 1 : 0, cloudGain: s.clouds ? s.cloudAmount : 0,
-        cloudShadow: s.clouds && s.cloudShadows ? 0.5 : 0, starGain: 0.12 * s.stars * far.gain, starPoints: far.points, airglow: s.airglow ? AIRGLOW : [0, 0, 0],
+        lights: 0.28 * NIGHT_SHOWN * s.lights * (look === 'night' ? 0.6 : 1), relief: 2.5 * s.relief, glint: s.sunOnSea ? 1 : 0, cloudGain: s.clouds ? s.cloudAmount : 0,
+        cloudShadow: s.clouds && s.cloudShadows ? 0.5 : 0, starGain: 0.12 * NIGHT_SHOWN * s.stars * far.gain, starPoints: far.points, airglow: s.airglow ? AIRGLOW : [0, 0, 0],
         ovMode, ovOpacity: (look === 'night' ? 1.8 : 0.55) * k, ring, ...tints,
       },
       exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
@@ -667,7 +667,7 @@ export class GlobeView {
     return makeFrame({
       W, H, cam, date, world: w, air: atmosphere, moon: false, textures: this.textures(), sunHidden: far.hidden,
       look: {
-        lights: 0, relief: 0, glint: 0, cloudGain: 0, cloudShadow: 0, starGain: 0.12 * s.stars * far.gain, starPoints: far.points, airglow: [0, 0, 0], ovMode: 0,
+        lights: 0, relief: 0, glint: 0, cloudGain: 0, cloudShadow: 0, starGain: 0.12 * NIGHT_SHOWN * s.stars * far.gain, starPoints: far.points, airglow: [0, 0, 0], ovMode: 0,
         saturation: w.saturation, ring,
       },
       exposure: w.exposure * Math.pow(2, s.exposure), bloom: 0.03 * s.glow, grain: 0.004 * s.grain,

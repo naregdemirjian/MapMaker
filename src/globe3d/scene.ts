@@ -5,7 +5,8 @@ import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
 import type { Atmosphere, Frame, Look, Mat3, Slot } from './renderer.ts';
 import { EARTH, type World } from './worlds.ts';
-import { starColour, adaptedColour, eyeGain, glowSeen, starFace, starThrough, FACE_SHOWN, FACE_TRUE, FACE_CONTRAST, FACE_WHITE, FACE_EDGE, SPILL, BIG_STAR_SHARE, SQUINT_LENS, SQUINT_FROM, GLARE_UNTIL, HALO, TRUE_GLOW, TRUE_LIGHTS, TRUE_STAR, type StarFace } from './light.ts';
+import { FILM, GLOW_KEPT, NIGHT_SHOWN, type Film } from './light.ts';
+import { starColour, adaptedColour, eyeGain, glowSeen, starFace, starThrough, FACE_SHOWN, FACE_TRUE, FACE_CONTRAST, FACE_WHITE, FACE_EDGE, SPILL, DARK_LIT, BIG_STAR_SHARE, SQUINT_LENS, SQUINT_FROM, GLARE_UNTIL, HALO, TRUE_GLOW, TRUE_LIGHTS, TRUE_STAR, type StarFace } from './light.ts';
 import type { CameraKind } from './settings.ts';
 import { glowLight, glowPower } from './heat.ts';
 
@@ -20,6 +21,13 @@ const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math
  */
 export const GROUND_SHARE = 0.12;
 /**
+ * (D1024) The haze of the high air: this share of the haze at the ground is mixed through all the air above it (ten
+ * kilometres up, two ten-thousandths a kilometre: what satellites measure of fine dust and ice there, within a few
+ * times). Too thin to see from above by day. It throws light forward: toward a camera that looks at the rim with the
+ * star low behind it, the orange band under the blue of the day's edge.
+ */
+export const HAZE_HIGH = 0.9;
+/**
  * The Earth's air. (D1022) What its clear air scatters and what its ozone takes, a kilometre, for the picture's three
  * colours as a screen shows them (about 610, 550 and 465 nm), not for single wavelengths farther apart: the air a tenth
  * thinner in blue than it was drawn, and ozone taking four times the red (it takes most at 600 nm: 300 Dobson units,
@@ -28,7 +36,7 @@ export const GROUND_SHARE = 0.12;
 export const EARTH_AIR: Atmosphere = {
   on: true, Rg: A.R_EARTH, Rt: A.R_EARTH + 100,
   rayleigh: [6.36e-3, 12.3e-3, 29.77e-3], rayleighH: 8,
-  mieScat: [3.996e-3, 3.996e-3, 3.996e-3], mieAbs: [0.444e-3, 0.444e-3, 0.444e-3], mieH: 1.2, mieG: 0.8,
+  mieScat: [3.996e-3, 3.996e-3, 3.996e-3], mieAbs: [0.444e-3, 0.444e-3, 0.444e-3], mieH: 1.2, mieG: 0.8, mieHigh: HAZE_HIGH,
   ozone: [2.464e-3, 1.79e-3, 0], ozoneC: 25, ozoneW: 15, groundAlbedo: GROUND_SHARE, sunAng: 0.00465,
 };
 
@@ -43,20 +51,20 @@ export function air(R: number, { k = 1, dust = 1, H = 8, top = 100, haze = [1, 1
   return {
     on: true, Rg: R, Rt: R + top,
     rayleigh: sky ? m(sky, (v) => Math.max(1e-3, v) * EARTH_AIR.rayleigh[2] * k) : m(EARTH_AIR.rayleigh, (v) => v * k), rayleighH: H,
-    mieScat: m(haze, (v) => v * 3.996e-3 * dust), mieAbs: m(hazeAbs, (v) => v * 0.444e-3 * dust), mieH: (1.2 * H) / 8, mieG: g,
+    mieScat: m(haze, (v) => v * 3.996e-3 * dust), mieAbs: m(hazeAbs, (v) => v * 0.444e-3 * dust), mieH: (1.2 * H) / 8, mieG: g, mieHigh: HAZE_HIGH,
     ozone: m(EARTH_AIR.ozone, (v) => v * ozone), ozoneC: (25 * H) / 8, ozoneW: (15 * H) / 8, groundAlbedo: GROUND_SHARE, sunAng: 0.00465,
   };
 }
 
 /** The upper air's green glow, about 95 km up: seen edge-on at the Earth's rim at night. */
-export const AIRGLOW: Vec3 = [1.6e-6, 6.5e-6, 2.0e-6];
+export const AIRGLOW: Vec3 = [1.6e-6 * NIGHT_SHOWN, 6.5e-6 * NIGHT_SHOWN, 2.0e-6 * NIGHT_SHOWN];
 
 /** The photographic look of the concept's pictures (D443): faint city lights, cloud shadows, a little contrast. */
 export const DEFAULT_LOOK: Look = {
   relief: 2.5, glintRough: 0.25, glint: 1, lights: 0.14, cloudGain: 1, cloudH: 8, cloudShadow: 0.5, albedoGain: 1, saturation: 1.05,
   ovMode: 0, ovOpacity: 0.5, starGain: 0.12, coronaGain: 0, fill: 0, cloudCover: 0, seed: 1, sea: 0, ice: 0.25, moist: 0, bands: 14,
   glow: 0, lightTint: [1.0, 0.72, 0.42], oceanTint: [1, 1, 1, 0], landTint: [1, 1, 1, 0], airglow: [0, 0, 0], palette: [], ring: null,
-  power: 1.12, sat: 1.12, starPoints: 1,
+  starPoints: 1,
 };
 
 // ---------------------------------------------------------------- frames of reference
@@ -151,6 +159,8 @@ export interface FrameOptions {
   moon?: boolean;
   textures: Partial<Record<Slot | 'moon' | 'moonNrm', WebGLTexture>>;
   exposure?: number; bloom?: number; bloomClamp?: number; vignette?: number; grain?: number; spikes?: number;
+  /** (D1023) The film the light is shown through (light.ts FILM when left out), and how much of the glow is kept (by rule when left out). */
+  film?: Film; glowKept?: number;
   /** A light of the Sun's strength from this direction (world axes) in place of the Sun of the date: a lamp (D445). */
   sunAt?: Vec3;
   /** (D445) The box of the map's sharper picture of what is in view (degrees), when `textures.u_ovDetail` is given. */
@@ -345,9 +355,9 @@ export function makeFrame(o: FrameOptions): Frame {
     // (the look's own dim with the eye closed for a star's face, as D446's filter dimmed them; and (D1006) its stars
     // go out as an invented star fills the picture: no eye sees stars beside a face of light).
     const floorStars = look.starGain * squint * (star ? 1 - filled : 1), floorLights = look.lights * squint;
-    const tg = TRUE_GLOW * gain * light.stars, starGain = light.trueSky ? tg : Math.max(floorStars, tg);
-    if (starGain > 0) starsTrue = { k: (TRUE_STAR.k * gain * light.stars) / starGain, invAt: 1 / TRUE_STAR.at, power: TRUE_STAR.power, floor: light.trueSky ? 0 : floorStars / starGain };
-    const tl = TRUE_LIGHTS * gain * light.lights;
+    const tg = TRUE_GLOW * NIGHT_SHOWN * gain * light.stars, starGain = light.trueSky ? tg : Math.max(floorStars, tg);
+    if (starGain > 0) starsTrue = { k: (TRUE_STAR.k * NIGHT_SHOWN * gain * light.stars) / starGain, invAt: 1 / TRUE_STAR.at, power: TRUE_STAR.power, floor: light.trueSky ? 0 : floorStars / starGain };
+    const tl = TRUE_LIGHTS * NIGHT_SHOWN * gain * light.lights;
     look.starGain = starGain;
     look.lights = light.trueSky ? tl : Math.max(floorLights, tl);
     // The star's glare, in proportion to its light as shown where the camera is (less through the world's air, and as
@@ -356,7 +366,9 @@ export function makeFrame(o: FrameOptions): Frame {
     if (light.glare > 0 && lit && sp && across > 0) {
       const rad = (2 * Math.tan((cam.fov * RAD) / 2)) / W, large = smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], across);
       const outside = Math.max(0, -sp[0], sp[0] - W, -sp[1], sp[1] - H), inside = 1 - smooth(0, 0.1 * W, outside);
-      const k = S * (sunDist / camDist) ** 2 * gain * moonLets * (1 - large) * inside * light.glare;
+      // (D1024) Not larger for an eye that has opened a little to what is lit beside the star (the day's edge).
+      const opened = light.camera === 'eye' ? Math.min(Math.pow(2, light.stops), Math.pow(2, DARK_LIT.share * DARK_LIT.stops)) : 1;
+      const k = (S * (sunDist / camDist) ** 2 * gain * moonLets * (1 - large) * inside * light.glare) / opened;
       if (k > 1e-9) {
         const T = starThrough(atmosphere, sub(cam.eye, P), sub(Sun, cam.eye), rs);
         if (T[0] + T[1] + T[2] > 1e-9) glare = { at: [sp[0], H - sp[1]], E: [shown[0] * T[0] * k, shown[1] * T[1] * k, shown[2] * T[2] * k], rad, disc2: (0.8 * rs) ** 2 };
@@ -406,8 +418,12 @@ export function makeFrame(o: FrameOptions): Frame {
     celestial: [1, 0, 0, 0, 1, 0, 0, 0, 1],
     textures,
     exposure: (o.exposure ?? 5.5) * filter, bloom: o.bloom ?? 0.03, bloomClamp: o.bloomClamp ?? 3000, spill, vignette: o.vignette ?? 0.22, grain: o.grain ?? 0.004,
-    curve: 'agx', sunScreen, spikes: o.spikes ?? 0, detail: null, ovDetail: textures.u_ovDetail ? o.ovDetail ?? null : null,
+    // (D1023) The last step: the film; and of the glow a third, all of it for a world of light (hot ground's glow, a large star's spill).
+    film: o.film ?? FILM, glowKept: o.glowKept ?? GLOW_KEPT + (1 - GLOW_KEPT) * Math.max(here, heat ? 1 : 0),
+    sunScreen, spikes: o.spikes ?? 0, detail: null, ovDetail: textures.u_ovDetail ? o.ovDetail ?? null : null,
     glare, starsTrue, meter: !!light && light.camera === 'eye' && !o.sunHidden,
+    // (D1024) A small star's face in the picture, for the meter: three times its width about its middle.
+    meterStar: sp && rs > 0 && !o.sunHidden && across < GLARE_UNTIL[1] ? { x: sp[0] / W, y: 1 - sp[1] / H, r: (3 * rs) / (2 * Math.tan((cam.fov * RAD) / 2)) } : null,
     light: { camera: light?.camera ?? 'visible', gain, stops: light?.stops ?? 0 },
     // (D1007) A project's invented planet has the scene's program of its own kind (the Earth's and the real planets'
     // frames say nothing of it, and are as they were).

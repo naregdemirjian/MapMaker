@@ -9,7 +9,7 @@
 //     the air laid over it from the half-size picture, taken only from neighbours whose rays cross the air alike
 //     (their lowest height and their length through it), and marched again for the pixel itself where none is
 //     alike (the planet's rim, the horizon);
-//   - glow (dual-filter bloom), exposure, the film curve (AgX), vignette and grain.
+//   - glow (dual-filter bloom), exposure, the film curve (D1023: after NASA's own), vignette and grain.
 //
 // Nothing is a mesh: every pixel's ray is met with spheres, so a world's edge is exact at any distance and the cost
 // follows the pixels, not the detail. Units are kilometres; every position given to the card is relative to the
@@ -17,7 +17,7 @@
 
 import type { Slot } from './renderer.ts';
 import { DAY_ROWS, GLOW_FROM, GLOW_HUE, GLOW_TERMS, SUN_FACE } from './heat.ts';
-import { DARK_BELOW, SUN_TEFF } from './light.ts';
+import { FILM_POWER, GLOW_READ, HAZE_LAYER, SUN_TEFF } from './light.ts';
 
 export const TRANS_LUT_W = 256, TRANS_LUT_H = 64, MS_LUT = 32;
 
@@ -34,9 +34,15 @@ uniform float u_Rg, u_Rt;
 uniform vec3 u_rayleigh; uniform float u_rayleighH;
 uniform vec3 u_mieScat; uniform vec3 u_mieAbs; uniform float u_mieH, u_mieG;
 uniform vec3 u_ozone; uniform float u_ozoneC, u_ozoneW;
+// (D1024) The haze: most of it in the lowest kilometres (u_mieH), and a share of it (u_mieHigh) higher: the fine dust
+// and ice of the high air, thinning out twice as fast as the air does, and a thin layer of droplets above the weather
+// (the Earth's at 10 to 26 km; by the air's own height on other worlds). It throws light forward: seen toward a low
+// star through the planet's rim it is the orange band and the white one under the blue.
+float hazeHigh(float h, float dR) { return dR * dR + ${HAZE_LAYER.toFixed(3)} * max(0.0, 1.0 - abs(h / u_rayleighH - 2.2) / 1.1); }
+uniform float u_mieHigh;
 void medium(float h, out vec3 sR, out vec3 sM, out vec3 ext) {
   h = max(h, 0.0);
-  float dR = exp(-h / u_rayleighH), dM = exp(-h / u_mieH);
+  float dR = exp(-h / u_rayleighH), dM = exp(-h / u_mieH) + u_mieHigh * hazeHigh(h, dR);
   float dO = max(0.0, 1.0 - abs(h - u_ozoneC) / u_ozoneW);
   sR = u_rayleigh * dR;
   sM = u_mieScat * dM;
@@ -435,6 +441,11 @@ vec3 groundOf(vec3 a) {
          + clamp(s - 210.0, 0.0, 30.0) * (70.0 / 30.0) + max(s - 240.0, 0.0) * (65.0 / 15.0);
   return min(r * (1.1 / 255.0), vec3(0.94));
 }
+// (D1023) A picture made to be looked at (a planet's, sRGB bytes made linear by the card): read back by the film's
+// power, so that shown through the film it is itself again, lit.
+vec3 shownOf(vec3 a) {
+  return pow(mix(a * 12.92, 1.055 * pow(max(a, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, a)), vec3(${(1 / FILM_POWER).toFixed(5)}));
+}
 vec3 colourOver(vec3 c, vec4 t) {
   if (t.a <= 0.0) return c;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722)), lt = max(1e-4, dot(t.rgb, vec3(0.2126, 0.7152, 0.0722)));
@@ -589,7 +600,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     }
 #endif
     wRaw = water;
-    if (u_kind == 0) albedo = groundOf(albedo);
+    if (u_kind == 0) albedo = groundOf(albedo); else albedo = shownOf(albedo);
     albedo = saturate3(albedo * u_albedoGain, u_saturation);
     albedo = colourOver(albedo, water > 0.5 ? u_oceanTint : u_landTint);
   } else {
@@ -625,7 +636,8 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
       ovS = mix(ovS, det, inside);
     }
     float ovA = ovS.a;
-    vec3 ovC = pow(ovS.rgb / max(ovA, 1e-4), vec3(2.2));
+    // (D1023: read back by the film's power: the map's own colours come out of the film again.)
+    vec3 ovC = pow(ovS.rgb / max(ovA, 1e-4), vec3(${(1 / FILM_POWER).toFixed(5)}));
     float coast = 1.0 - smoothstep(0.6, 1.6, abs(wRaw - 0.5) / max(length(wGrad), 1e-4));
     if (u_ovMode == 1) {                    // atlas: the map's colours on the land, the sea by its depth
       // (Its fills are drawn see-through over the land on the map: here they stand alone, so made solid. The colours
@@ -751,7 +763,7 @@ vec3 shadeCloud(vec3 xc, vec3 rd, vec3 l, float c) {
   float wrap = clamp((mu + 0.12) / 1.12, 0.0, 1.0);
   float fwd = pow(max(dot(rd, l), 0.0), 8.0) * 0.6;
   vec3 E = u_sunE * sunT * vis;
-  vec3 col = E * 0.82 / PI * (wrap * (0.75 + 0.25 * c) + fwd);
+  vec3 col = E * 0.9 / PI * (wrap * (0.75 + 0.25 * c) + fwd);
   col += (u_atmo > 0.5 ? u_sunE * multiScat(r, mu) * PI * 0.5 * vis : vec3(0.0));
   col += vec3(0.85) / PI * u_sunE * u_fill * 0.6;
   return col;
@@ -944,7 +956,7 @@ void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
   vec3 gA = glowUnder(h.cpA + (t0 - b) * rd, l), gC = glowUnder(h.cpA + (tc - b) * rd, l);
   vec3 gB = t1 - tc <= 1e-3 ? gC : glowUnder(h.cpA + (t1 - b) * rd, l);
   bool hot = dot(gA + gC + gB, vec3(1.0)) > 0.0;
-  vec3 depthAll = u_rayleigh * u_rayleighH + (u_mieScat + u_mieAbs) * u_mieH;
+  vec3 depthAll = u_rayleigh * u_rayleighH + (u_mieScat + u_mieAbs) * (u_mieH + u_mieHigh * 0.5 * u_rayleighH);
 #endif
   for (int i = 0; i < 128; i++) {
     if (i >= N) break;
@@ -974,7 +986,8 @@ void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
       // nothing lost on the way): the floor's glow times (2 + 3 d) / (4 + 3 D), d the air's depth above the point,
       // D all of it. Half the glow in thin air; under thick air the lower air is filled with it.
       vec3 under = t < tc ? mix(gA, gC, clamp((t - t0) / max(tc - t0, 1e-3), 0.0, 1.0)) : mix(gC, gB, clamp((t - tc) / max(t1 - tc, 1e-3), 0.0, 1.0));
-      vec3 above = sR * u_rayleighH + (sM + u_mieAbs * exp(-max(r - u_Rg, 0.0) / u_mieH)) * u_mieH;
+      float hazeAbove = exp(-max(r - u_Rg, 0.0) / u_mieH) * u_mieH + u_mieHigh * exp(-2.0 * max(r - u_Rg, 0.0) / u_rayleighH) * 0.5 * u_rayleighH;
+      vec3 above = sR * u_rayleighH + (u_mieScat + u_mieAbs) * hazeAbove;
       vec3 lit = (sR + sM) * under * (2.0 + 3.0 * above) / (4.0 + 3.0 * depthAll);
       E += T * (lit - lit * st) / max(ext, vec3(1e-9));
     }
@@ -1203,7 +1216,7 @@ void main() {
   // meter is told less of a dot's light by the glow's share of it (the glow through the air, and about half of what
   // the air took of it, scattered on).
   float glowShare = clamp(dot(g_glow * (T + 0.5 * (1.0 - T)), vec3(0.2126, 0.7152, 0.0722)) / max(lit, 1e-30), 0.0, 1.0);
-  lit *= ${DARK_BELOW.toFixed(4)} / mix(${DARK_BELOW.toFixed(4)}, max(u_heatSeen, ${DARK_BELOW.toFixed(4)}), glowShare);
+  lit *= ${GLOW_READ.toFixed(4)} / mix(${GLOW_READ.toFixed(4)}, max(u_heatSeen, ${GLOW_READ.toFixed(4)}), glowShare);
 #endif
   o = vec4(col, min(lit * 1024.0, 60000.0));
 }`, SCENE_PARTS[kind]);
@@ -1339,38 +1352,34 @@ precision highp float;
 uniform sampler2D u_hdr; uniform sampler2D u_bloom;
 uniform vec2 u_outRes; uniform float u_ss;
 uniform float u_exposure, u_bloomK, u_vignette, u_grain;
-uniform int u_curve;
+// (D1023) The film: how much light is white, where the dark falls to black, how softly the brightest is held, how strong the colours.
+uniform vec4 u_film;
 uniform vec3 u_sunScreen; uniform float u_spikes;
-uniform float u_lookPower, u_lookSat;   // AgX's 'look' (Punchy: 1.35, 1.4)
 // (D1001) The star's glare: where it is (pixels), its light as shown (0: none), a pixel's angle (radians) and the
 // square of its disc's radius (radians).
 uniform vec2 u_glareAt; uniform vec3 u_glareE; uniform vec2 u_glareK;
 out vec4 o;
-// AgX (T. Sobotka's display transform, in the widely used polynomial form).
-vec3 agx(vec3 c) {
+// (D1023) The film (light.ts FILM): the light as the picture's colours. After NASA's own way with its pictures of the
+// whole Earth: the 0.7th power of the light, white ground squarely lit times u_film.x at 1; the brightest held softly
+// (u_film.z), the dark falling to black (u_film.y), the colours a little apart first (the mixing of T. Sobotka's AgX,
+// kept from the curve before: a light too strong for one colour turns pale, not harsh) and as strong as asked after.
+vec3 film(vec3 c) {
   const mat3 inset = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
                           0.0784335999999992, 0.878468636469772, 0.0784336,
                           0.0792237451477643, 0.0791661274605434, 0.879142973793104);
   const mat3 outset = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438,
                            -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
                            -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
-  c = inset * max(c, vec3(1e-10));
-  c = clamp((log2(c) + 12.47393) / 16.5, 0.0, 1.0);
-  vec3 x2 = c * c, x4 = x2 * x2;
-  c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
-  float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = pow(max(c, vec3(0.0)), vec3(u_lookPower));
-  c = luma + u_lookSat * (c - luma);
-  c = outset * c;
-  return clamp(pow(max(c, vec3(0.0)), vec3(2.2)), 0.0, 1.0);   // to linear, for the sRGB encoding below
-}
-vec3 punchy(vec3 x) {   // a contrasty filmic curve (Narkowicz's fit of the ACES curve)
-  x *= 0.6;
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+  c = max(inset * c, vec3(1e-10));
+  vec3 u = pow(c * u_film.x, vec3(${FILM_POWER.toFixed(2)}));
+  u *= c / (c + u_film.y) / pow(1.0 + pow(u, vec3(u_film.z)), vec3(1.0 / u_film.z));
+  float luma = dot(u, vec3(0.2126, 0.7152, 0.0722));
+  u = clamp(outset * (luma + u_film.w * (u - luma)), 0.0, 1.0);
+  return mix(u / 12.92, pow((u + 0.055) / 1.055, vec3(2.4)), step(0.04045, u));   // to linear, for the sRGB encoding below
 }
 vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-vec3 graded(vec3 c) { c *= u_exposure; return u_curve == 1 ? punchy(c) : agx(c); }
+vec3 graded(vec3 c) { return film(c * u_exposure); }
 // (D1001) What a lens, or the eye, makes of a light far brighter than the picture holds, in proportion to the star's
 // light as shown: a burnt-out core round its disc that falls off fast, a soft veil far around it, and six thin streaks.
 vec3 glare(vec2 p) {

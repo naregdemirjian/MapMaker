@@ -21,7 +21,8 @@ const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math
 void add; void dot; void cross;
 
 // ---------------------------------------------------------------- the frame as it was made before (D448's, kept as it was)
-type Before = Omit<Frame, 'glare' | 'starsTrue' | 'meter' | 'light' | 'spill' | 'sun'> & { sun: Omit<Frame['sun'], 'cap' | 'contrast' | 'halo' | 'edge' | 'drown' | 'face'> };
+// (D1023) The last step, the film and the glow kept, is new for every camera by the user's choice: no part of the frame as before.
+type Before = Omit<Frame, 'glare' | 'starsTrue' | 'meter' | 'light' | 'spill' | 'sun' | 'film' | 'glowKept' | 'meterStar'> & { sun: Omit<Frame['sun'], 'cap' | 'contrast' | 'halo' | 'edge' | 'drown' | 'face'> };
 function frameBefore(o: FrameOptions): Before {
   const { W, H, cam } = o;
   const m = A.moment(o.date);
@@ -84,7 +85,7 @@ function frameBefore(o: FrameOptions): Before {
     celestial: [1, 0, 0, 0, 1, 0, 0, 0, 1],
     textures,
     exposure: (o.exposure ?? 5.5) * filter, bloom: o.bloom ?? 0.03, bloomClamp: o.bloomClamp ?? 3000, vignette: o.vignette ?? 0.22, grain: o.grain ?? 0.004,
-    curve: 'agx', sunScreen, spikes: o.spikes ?? 0, detail: null, ovDetail: textures.u_ovDetail ? o.ovDetail ?? null : null,
+    sunScreen, spikes: o.spikes ?? 0, detail: null, ovDetail: textures.u_ovDetail ? o.ovDetail ?? null : null,
   };
 }
 
@@ -114,8 +115,8 @@ function camInShadow(date: Date, fov: number) {
 const WH = { W: 1916, H: 1118 };
 /** What was in a frame before, of a frame now. */
 function old(f: Frame): Before {
-  const { glare, starsTrue, meter, light, spill, sun, ...rest } = f;
-  void glare; void starsTrue; void meter; void light; void spill;
+  const { glare, starsTrue, meter, light, spill, sun, film, glowKept, meterStar, ...rest } = f;
+  void glare; void starsTrue; void meter; void light; void spill; void film; void glowKept; void meterStar;
   const { cap, contrast, halo, edge, drown, face, ...s } = sun;
   void cap; void contrast; void halo; void edge; void drown; void face;
   return { ...rest, sun: s };
@@ -452,10 +453,19 @@ test("the eye in the dark: it opens until the brightest lit thing shows, no furt
   assert.equal(L.darkTarget(L.DARK_BELOW, 0, 8), 0);
   assert.equal(L.darkTarget(0, 0, 8), 8, 'nothing lit: as far as it may');
   assert.equal(L.darkTarget(0, 0, 18), 18);
+  // (D1023) With something sunlit still in view, half of the way; in the dark beyond, nine tenths of the rest.
   const t = L.darkTarget(L.DARK_BELOW / 16, 0, 18);
-  assert.ok(Math.abs(t - 3.6) < 1e-9, `most of the way (0.9 of 4 stops): ${t}`);
+  assert.ok(Math.abs(t - 2) < 1e-9, `half of the way (of 4 stops): ${t}`);
+  const far = L.darkTarget(L.DARK_BELOW / 2 ** 10, 0, 18);
+  assert.ok(Math.abs(far - (0.5 * 6 + 0.9 * 4)) < 1e-9, `${far}`);
+  assert.ok(L.darkTarget(0.999 * L.DARK_BELOW, 0, 18) < 0.01, 'no leap where it begins');
   // A reading taken with the eye already open says the same of the same scene.
-  assert.ok(Math.abs(L.darkTarget((L.DARK_BELOW / 16) * 2 ** 3, 3, 18) - t) < 1e-9);
+  assert.ok(Math.abs(L.darkTarget((L.DARK_BELOW / 16) * 2 ** 2, 2, 18) - t) < 1e-9);
+  // (D1024) A star's face in the picture: beside something lit the eye goes by that; with nothing lit beside it, by the star.
+  assert.equal(L.besideStar(0.05, 9), 0.05);
+  assert.ok(Math.abs(L.besideStar(0.001, 9) - 9) < 1e-9 && L.besideStar(0.3, 0.1) === 0.3);
+  const mid = L.besideStar(0.01, 9);
+  assert.ok(mid > 0.01 && mid < 9 && Math.abs(mid - Math.sqrt(0.09)) < 1e-9, `between, evenly: ${mid}`);
   // Easing: quicker to close than to open; there within some seconds; the same in sixty small steps as in one of a second.
   const up1 = L.easeEye(0, 8, 1), down1 = L.easeEye(8, 0, 1);
   assert.ok(up1 > 3 && up1 < 8 && 8 - down1 > up1, `${up1} ${down1}`);
@@ -501,7 +511,7 @@ test("the star's glare: in proportion to its light where the camera is, dimmed b
 test("the light a column of air lets through: none of it lost above the air, red left of the low Sun's", () => {
   const up: Vec3 = [0, 0, 1], eyeAt: Vec3 = [0, 0, A.R_EARTH + 0.002];
   const zen = L.throughAir(EARTH_AIR, eyeAt, up), hor = L.throughAir(EARTH_AIR, eyeAt, normalize([1, 0, 0.02]));
-  assert.ok(zen[0] > 0.9 && zen[2] > 0.7 && zen[2] < zen[0], `overhead: ${zen}`);
+  assert.ok(zen[0] > 0.88 && zen[2] > 0.7 && zen[2] < zen[0], `overhead: ${zen}`);
   assert.ok(hor[0] < 0.6 && hor[2] < 0.1 * hor[0] + 0.05 && hor[0] > hor[1] && hor[1] > hor[2], `at the horizon: ${hor}`);
   assert.deepEqual(L.throughAir(EARTH_AIR, [0, 0, A.R_EARTH + 500], up), [1, 1, 1]);
   assert.deepEqual(L.throughAir({ ...EARTH_AIR, on: false }, eyeAt, up), [1, 1, 1]);

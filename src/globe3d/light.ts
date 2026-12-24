@@ -73,7 +73,19 @@ export function adaptedColour(c: Vec3, k = 0.5): Vec3 {
  * true brightness (the stars come out as they do for an eye in the dark). With anything sunlit in view it stays at
  * the day's setting: the Earth by day is drawn as it always was.
  */
-export const DARK_BELOW = 0.05, DARK_STOPS = { look: 8, trueSky: 18 };
+export const DARK_BELOW = 1 / Math.PI, DARK_STOPS = { look: 8, trueSky: 18 };
+/**
+ * (D1023) ...and how it opens. DARK_BELOW is white ground squarely lit by the world's star: with nothing that bright
+ * in view, but something sunlit still (down to a sixtieth of it: the first `stops`), the eye opens half of the way:
+ * the day's edge, a world dimly lit, clouds under a low Sun are seen brighter and stay what they are. Beyond that, in
+ * the dark, nine tenths of the way, and from there on as far as it did before (when it opened under 0.05 only).
+ */
+export const DARK_LIT = { share: 0.5, stops: 6 };
+/**
+ * (D1008) Glowing ground at what the eye takes it toward (`glowSeen`) is told to the meter as this: the eye then opens
+ * before it by a stop and a third, and before dimmer glow as it did before D1023.
+ */
+export const GLOW_READ = 0.05;
 /**
  * The most the eye may open in the dark (stops): by the sky asked for, and not at all where the solar system's map
  * shows (`solar`, 0 to 1: how far that map has come in, beyond the Moon). Its lines and names are to be read there,
@@ -100,7 +112,21 @@ export const glowSeen = (S: number): number => (eyeGain(S) * clamp(S, 1e-12, 1e1
 export function darkTarget(peak: number, used: number, most: number): number {
   const p0 = Math.max(peak, 0) / Math.pow(2, used);
   if (!(p0 < DARK_BELOW)) return 0;
-  return clamp(EYE_ADAPTS.dim * Math.log2(DARK_BELOW / Math.max(p0, 1e-12)), 0, most);
+  const d = Math.log2(DARK_BELOW / Math.max(p0, 1e-12)), lit = DARK_LIT.stops;
+  return clamp(d < lit ? DARK_LIT.share * d : DARK_LIT.share * lit + EYE_ADAPTS.dim * (d - lit), 0, most);
+}
+/**
+ * (D1024) A star's face in the picture beside something its light falls on (the day's edge with the star at the rim):
+ * the eye sets itself by what is lit beside the star, and lets the star's face burn out, as a photograph of a sunset
+ * does. `around`: the brightest lit thing away from the star's face; `near`: at and close about it (both at the day's
+ * setting). Down to the first of these numbers beside the star it counts alone; under the second the star's face
+ * counts as before (in space, over the night side: the eye stays shut before a star).
+ */
+export const BESIDE_STAR = [0.02, 0.005];
+export function besideStar(around: number, near: number): number {
+  if (!(near > around)) return around;
+  const w = clamp(Math.log2(BESIDE_STAR[0] / Math.max(around, 1e-12)) / Math.log2(BESIDE_STAR[0] / BESIDE_STAR[1]), 0, 1);
+  return Math.pow(near, w) * Math.pow(Math.max(around, 1e-12), 1 - w);
 }
 /** How fast the eye follows (seconds to cover about two thirds of the way): quickly to more light, slowly into the dark. */
 export const EYE_SECONDS = { down: 0.3, up: 1.1 };
@@ -204,6 +230,35 @@ export const TRUE_GLOW = 4e-8, TRUE_LIGHTS = 1.5e-5;
  */
 export const TRUE_STAR = { k: 3.864e-7, at: 4.33e-5, power: 0.592 };
 
+// ---------------------------------------------------------------- the last step: light into a picture
+/**
+ * (D1023) The film: how light becomes the picture's colours. After NASA's own way with its pictures of the whole Earth
+ * (DSCOVR EPIC: a byte is the 0.7th power of 1.1 times what the ground sends back times the Sun's height), which shows
+ * differences between bright things one and a half times their size (the curve before, AgX, at half), with two soft
+ * ends: `k`, how much light is white (white ground squarely lit by the Earth's Sun, times k, is the curve's 1; what is
+ * brighter is held softly: `n`, the smaller the softer; clouds keep their shapes, a star still burns out); `toe`, where
+ * the dark falls to black (the picture's numbers after the exposure: space is black, not grey); `sat`, how strong the
+ * colours are (1: as the light has them).
+ */
+export interface Film { k: number; toe: number; n: number; sat: number }
+export const FILM: Film = { k: 1.8, toe: 0.008, n: 2.4, sat: 1.1 };
+/** The power of the film's middle (NASA's). A picture made to be looked at is read back by it: shown, it is itself again. */
+export const FILM_POWER = 0.7;
+/** The exposure the film's `k` is counted at (the Earth's by day). */
+export const FILM_EXPOSURE = 5.5;
+/**
+ * (D1023) The glow over the picture (what a lens or an eye spreads of all light): a third of what it was. It lay over
+ * everything, a fifth of the picture's light, and took the colours' strength. A world of light keeps all of it: one
+ * whose ground glows, and one before a large star (by how far the star's light spills).
+ */
+export const GLOW_KEPT = 0.35;
+/**
+ * (D1023) The night's faint lights (city lights, the sky's stars and glow, the upper air's glow) are written this many
+ * times stronger than before, in their looks' numbers and in true light alike: what the film's dark end takes of them
+ * against the curve before. They are to be as bright to look at as they were, never dimmer.
+ */
+export const NIGHT_SHOWN = 2.2;
+
 // ---------------------------------------------------------------- the star's face
 /** How a star's face is drawn (D1001, D1006): by rule from its temperature, size and mass; the fine shapes of what a cause has placed by lot from its seed. */
 export interface StarFace {
@@ -267,7 +322,9 @@ export function starFace(teffK: number, seed: number, radiusSun = 1, massSun = 1
 }
 
 // ---------------------------------------------------------------- the air between the camera and the star
-export interface AirColumn { on: boolean; Rg: number; Rt: number; rayleigh: Vec3; rayleighH: number; mieScat: Vec3; mieAbs: Vec3; mieH: number; ozone: Vec3; ozoneC: number; ozoneW: number }
+/** (D1024) The high haze's layer above the weather: this share of the haze at the ground, at its thickest (shaders.ts hazeHigh). */
+export const HAZE_LAYER = 0.03;
+export interface AirColumn { on: boolean; Rg: number; Rt: number; rayleigh: Vec3; rayleighH: number; mieScat: Vec3; mieAbs: Vec3; mieH: number; mieHigh?: number; ozone: Vec3; ozoneC: number; ozoneW: number }
 /**
  * How much of a star's light comes through a world's air to a camera at `eye` (km from the world's middle) looking
  * along `dir` (as the shader's own air: its three layers). For the glare, which is drawn over the picture and so does
@@ -282,7 +339,7 @@ export function throughAir(a: AirColumn, eye: Vec3, dir: Vec3, ozone = true): Ve
   const N = 48, dt = (t1 - t0) / N, od: Vec3 = [0, 0, 0];
   for (let i = 0; i < N; i++) {
     const t = t0 + (i + 0.5) * dt, p = A.add(eye, A.scale(dir, t)), h = Math.max(0, A.len(p) - a.Rg);
-    const dR = Math.exp(-h / a.rayleighH), dM = Math.exp(-h / a.mieH), dO = Math.max(0, 1 - Math.abs(h - a.ozoneC) / a.ozoneW);
+    const dR = Math.exp(-h / a.rayleighH), dM = Math.exp(-h / a.mieH) + (a.mieHigh ?? 0) * (dR * dR + HAZE_LAYER * Math.max(0, 1 - Math.abs(h / a.rayleighH - 2.2) / 1.1)), dO = Math.max(0, 1 - Math.abs(h - a.ozoneC) / a.ozoneW);
     for (let k = 0; k < 3; k++) od[k] += (a.rayleigh[k] * dR + (a.mieScat[k] + a.mieAbs[k]) * dM + (ozone ? a.ozone[k] * dO : 0)) * dt;
   }
   return [Math.exp(-od[0]), Math.exp(-od[1]), Math.exp(-od[2])];
