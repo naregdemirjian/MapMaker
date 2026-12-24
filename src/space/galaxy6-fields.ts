@@ -5,24 +5,24 @@
 import { hsh } from './galaxy6-lots.ts';
 import { EXT } from './galaxy6-settings.ts';
 
-/** How strong waves are by how many of them fit the map's width (`at`; the field's spread is what these make it); how many at the most are of any account. */
-export interface Waves { at: (k: number) => number; most: number }
+/** How strong waves are by how many of them fit the map's width (`at`; the field's spread is what these make it); how many at the most are of any account; what they were asked for by (`name`: the same name, the same waves). */
+export interface Waves { at: (k: number) => number; most: number; name: string }
 /** Brings waves to a spread of 1 (each number of waves k is met 2πk times over). */
 const toOne = (w: Waves): Waves => {
   let s = 0;
   for (let k = 1; k <= w.most; k++) s += 2 * Math.PI * k * w.at(k) ** 2;
   const f = 1 / Math.sqrt(s || 1);
-  return { most: w.most, at: (k) => f * w.at(k) };
+  return { most: w.most, at: (k) => f * w.at(k), name: w.name };
 };
 /** Structure near one size (units), spread 1. */
-export const near = (size: number, width = 0.45): Waves => { const k0 = (2 * EXT) / size; return toOne({ at: (k) => Math.exp(-0.5 * (Math.log(k / k0) / width) ** 2), most: k0 * Math.exp(width * 2.6) }); };
+export const near = (size: number, width = 0.45): Waves => { const k0 = (2 * EXT) / size; return toOne({ at: (k) => Math.exp(-0.5 * (Math.log(k / k0) / width) ** 2), most: k0 * Math.exp(width * 2.6), name: `near ${size} ${width}` }); };
 /** Structure of every size between two (units), the larger the stronger (the power of a wave falls by this power of its number), spread 1. */
 export const every = (power: number, least: number, most: number): Waves =>
-  toOne({ at: (k) => k ** (-power / 2) * (1 - Math.exp(-(((k * most) / (2 * EXT)) ** 2))) * Math.exp(-(((k * least) / (2 * EXT)) ** 2)), most: (2 * EXT * 1.8) / least });
+  toOne({ at: (k) => k ** (-power / 2) * (1 - Math.exp(-(((k * most) / (2 * EXT)) ** 2))) * Math.exp(-(((k * least) / (2 * EXT)) ** 2)), most: (2 * EXT * 1.8) / least, name: `every ${power} ${least} ${most}` });
 /** Several added up, each with its share (a size, how much of it): one field of that spread, instead of so many. */
 export function several(...parts: ReadonlyArray<readonly [number, number]>): Waves {
   const w = parts.map(([, size]) => near(size));
-  return { most: Math.max(...w.map((v) => v.most)), at: (k) => Math.sqrt(parts.reduce((s, [share], i) => s + (k <= w[i].most ? (share * w[i].at(k)) ** 2 : 0), 0)) };
+  return { most: Math.max(...w.map((v) => v.most)), name: parts.join(' '), at: (k) => Math.sqrt(parts.reduce((s, [share], i) => s + (k <= w[i].most ? (share * w[i].at(k)) ** 2 : 0), 0)) };
 }
 
 /** The transform of a line of n numbers (n a power of two), many times over. */
@@ -98,6 +98,24 @@ export function twoFields(size: number, lot: number, one: Waves, two: Waves): [F
   turnOver(re, n); turnOver(im, n);
   return n < size ? [finer(re, n, size), finer(im, n, size)] : [re, im];
 }
+
+/**
+ * What was worked out before and hangs on nothing that has changed since: a dial of the studio moved a step leaves most of
+ * a galaxy's foundation as it was (its fields of chance hang on the lot alone). Kept by a name that holds all it hangs
+ * on, the last used longest, so much of it in all (bytes); nothing of the finest maps, which are made once.
+ */
+const KEPT_MOST = 96e6, KEPT_SIDE = 512;
+const kept = new Map<string, readonly Float32Array[]>(); let keptBytes = 0;
+export function keep<T extends readonly Float32Array[]>(side: number, name: string, make: () => T): T {
+  if (side > KEPT_SIDE) return make();
+  const had = kept.get(name) as T | undefined, all = (a: readonly Float32Array[]): number => a.reduce((t, v) => t + v.byteLength, 0), one = had ?? make();
+  if (had) kept.delete(name); else keptBytes += all(one);
+  kept.set(name, one);
+  for (const [k, v] of kept) { if (keptBytes <= KEPT_MOST || k === name) break; kept.delete(k); keptBytes -= all(v); }
+  return one;
+}
+/** Two random fields of a lot, kept: not to be written into. */
+export const keptFields = (size: number, lot: number, one: Waves, two: Waves): readonly [Float32Array, Float32Array] => keep(size, `fields ${size} ${lot} ${one.name}|${two.name}`, () => twoFields(size, lot, one, two));
 
 /** A map blurred by a bell `w` cells wide (three running means each way; a narrow one as it is). */
 export function soften(a: Float32Array, n: number, w: number): Float32Array {

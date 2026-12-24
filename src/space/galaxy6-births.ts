@@ -3,7 +3,7 @@
 // map, the age's group and the how-manieth there. So a dial changed a little moves few clusters: where the gas thickens a
 // cluster more is born there, and all the others stay what and where they were. From the study's kit (make7.birth7,
 // clusters7; make6.clusters6), whose lots came from one long sequence.
-import { between, near, quantile, several, soften, twoFields } from './galaxy6-fields.ts';
+import { between, keptFields, near, quantile, several, soften } from './galaxy6-fields.ts';
 import type { Foundation6 } from './galaxy6-foundation.ts';
 import { gauss, hsh, poisson, uni } from './galaxy6-lots.ts';
 import { RC, SPIN, V0 } from './galaxy6-flow.ts';
@@ -34,8 +34,8 @@ export function groundFor(f: Pick<Foundation6, 'more' | 'sheet'>): Pick<BirthGro
 /** The births' ground, from a foundation or what they ask of one. Its slow fields are made when a group asks for them (two groups' at once), no more than those kept. */
 export function birthGround(s: Make6, f: Pick<Foundation6, 'more' | 'sheet'> | Pick<BirthGround, 'n' | 'may' | 'height'>): BirthGround {
   const lot = s.lot * 1000, g = 'may' in f ? f : groundFor(f), wave = several([0.45, 0.3], [0.6, 1], [0.66, 3]), slow = near(1);
-  const kept = (make: (pair: number) => [Float32Array, Float32Array]) => { let have = -1, two: [Float32Array, Float32Array]; return (group: number): Float32Array => { if (have !== group >> 1) { have = group >> 1; two = make(have); } return two[group & 1]; }; };
-  return { ...g, uneven: kept((p) => twoFields(g.n, lot + 2003 + 10 * p, wave, wave)), wander: kept((p) => twoFields(g.n, lot + 2005 + 10 * p, slow, slow)) };
+  const kept = (make: (pair: number) => readonly [Float32Array, Float32Array]) => { let have = -1, two: readonly [Float32Array, Float32Array]; return (group: number): Float32Array => { if (have !== group >> 1) { have = group >> 1; two = make(have); } return two[group & 1]; }; };
+  return { ...g, uneven: kept((p) => keptFields(g.n, lot + 2003 + 10 * p, wave, wave)), wander: kept((p) => keptFields(g.n, lot + 2005 + 10 * p, slow, slow)) };
 }
 /** A picture of gas (solar masses a square parsec), n cells a side. */
 export interface GasMap { n: number; a: Float32Array }
@@ -81,9 +81,10 @@ export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number):
   const expect = (b.clusters * (a1 - a0)) / AGES[AGES.length - 1], cap = Math.ceil(expect * 1.06 + 8 * Math.sqrt(expect) + 2000), o = room(cap); let n = 0;
   for (let c = 0; c < e.length; c++) {
     if (e[c] < 1e-7) continue;
-    const i0 = (c % gas.n) * split, j0 = Math.floor(c / gas.n) * split, each = e[c] / (split * split);
+    const i0 = (c % gas.n) * split, j0 = Math.floor(c / gas.n) * split, each = e[c] / (split * split), none = each > 60 ? 0 : Math.exp(-each);
     for (let v = 0; v < split; v++) for (let w = 0; w < split; w++) {
-      const i = i0 + w, j = j0 + v, many = poisson(each, uni(i, j, group, lot));
+      const i = i0 + w, j = j0 + v, chance = uni(i, j, group, lot); if (chance <= none) continue;
+      const many = poisson(each, chance);
       for (let q = 0; q < many && n < cap; q++, n++) {
         const k = hsh(i, j, group * 512 + q, lot + 1), u = (m: number): number => uni(k | 0, m, 0, lot + 2), G = (m: number): number => gauss(k | 0, m, 0, lot + 3);
         const x0 = (i + u(0)) * cell - EXT, y0 = (j + u(1)) * cell - EXT, a = Math.max(a0 + (a1 - a0) * u(2), 0.05), r = Math.hypot(x0, y0);
