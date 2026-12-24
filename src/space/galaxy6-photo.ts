@@ -175,9 +175,9 @@ export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6
   };
 }
 
-/** The programs of a galaxy's photographs (`near`: with finer pieces close in), to be begun before they are asked for: a card takes up to a second over one. */
-export const photoPrograms = (near = false): Array<readonly [string, string]> => ['', '#define LIFTED\n'].map((p) => (near ? '#define CLOSE\n' : '') + p).flatMap((p) => [[GLSL.WHOLE_VS, withParts(GLSL.RAYS_FS, p)], [GLSL.FIELD_VS(p), GLSL.LAY_FS], [GLSL.YOUNG_VS(p), GLSL.LAY_FS]] as const)
-  .concat((near ? [] : [GLSL.COUNT_FIELD_FS, GLSL.COUNT_YOUNG_FS, GLSL.SUMS_FS]).map((fs) => [GLSL.WHOLE_VS, fs] as const));
+/** The programs of a galaxy's photographs (`near`: with finer pieces close in; `own`: one that has something of its own beside a plain spiral, D3021), to be begun before they are asked for: a card takes up to a second over one. */
+export const photoPrograms = (near = false, own = false): Array<readonly [string, string]> => ['', '#define LIFTED\n'].map((p) => (own ? '#define OWN\n' : '') + (near ? '#define CLOSE\n' : '') + p).flatMap((p) => [[GLSL.WHOLE_VS, withParts(GLSL.RAYS_FS, p)], [GLSL.FIELD_VS(p), GLSL.LAY_FS], [GLSL.YOUNG_VS(p), GLSL.LAY_FS]] as const)
+  .concat((near ? [] : [...[GLSL.COUNT_FIELD_FS, GLSL.COUNT_YOUNG_FS].map((fs) => (own ? withParts(fs, '#define OWN\n') : fs)), GLSL.SUMS_FS]).map((fs) => [GLSL.WHOLE_VS, fs] as const));
 /** Something small, done at once. */
 const once = (draw: () => void, ready?: () => boolean): PhotoJob => ({ kind: 'count', units: 1, step: 1, weight: 1, draw, ready });
 /** Numbers brought back from the card without holding it up: one job asks for a piece of a picture, the next waits until it has come. */

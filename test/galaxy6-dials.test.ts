@@ -63,9 +63,9 @@ test('the bar lies as the shape says, as long as it says; the disc off the middl
 
 test('a dial of the middle\'s light changes no gas and no births', () => {
   const a = studioPlan(BASE), fa = foundation6(a.s, a.courses, 64);
-  for (const o of [{ middle: 0.2 }, { middle: 3 }, { round: 8 }, { round: 0 }, { sersic: 6 }] as Array<Record<string, number>>) {
-    const b = studioPlan(turned(o)), fb = foundation6(b.s, b.courses, 64); assert.notDeepEqual(b.s.light, a.s.light, 'its light is another');
-    assert.equal(groundKey(b), groundKey(a)); assert.deepEqual({ ...b.s, light: 0 }, { ...a.s, light: 0 }); for (const k of ['plan', 'sheet', 'more', 'lights'] as const) assert.deepEqual(fb[k], fa[k], k);
+  for (const o of [{ middle: 0.2 }, { middle: 3 }, { round: 8 }, { round: 0 }, { sersic: 6 }, { faint: 25 }, { halo: 5 }, { haloSize: 6 }, { clusters: 400 }, { boxy: 1 }, { thick: 0.7 }, { flare: 3 }, { warp: 9 }, { lifted: 1 }] as Array<Record<string, number>>) {
+    const b = studioPlan(turned(o)), fb = foundation6(b.s, b.courses, 64); assert.notDeepEqual([b.s.light, b.s.own], [a.s.light, a.s.own], 'its light is another');
+    assert.equal(groundKey(b), groundKey(a)); const rest = (s: typeof a.s): unknown => ({ ...s, light: 0, own: 0, body: 0 }); assert.deepEqual(rest(b.s), rest(a.s)); for (const k of ['plan', 'sheet', 'more', 'lights'] as const) assert.deepEqual(fb[k], fa[k], k);
   }
 });
 
@@ -100,4 +100,19 @@ test('the ragged kind has shells: gas piled up in rims about hollows, and it is 
   for (let c = 0; c < N * N; c++) { const a = off.plan[c * 4], b = on.plan[c * 4]; if (a < 0.2) continue; all++; if (b > 1.3 * a) more++; if (b < 0.7 * a) less++; }
   assert.ok(more / all > 0.02 && more / all < 0.4, `rims ${more / all}`); assert.ok(less / all > 0.02 && less / all < 0.4, `hollows ${less / all}`);
   for (const kind of [1, 4, 7]) assert.equal(studioPlan(turned({ kind })).s.gas.shells, 0); assert.equal(milkyWayPlan().s.gas.shells, 0);
+});
+
+test('a plain spiral has nothing of its own beside; round and lens-shaped ones have a body, and the disc goes with the dial of the kind (D3021)', () => {
+  assert.equal(studioPlan(BASE).s.own, undefined);
+  const of = (kind: number) => studioPlan(turned({ kind })).s, round = of(-5), lens = of(-2), light = (s: typeof round): number => s.own?.body?.light ?? 0;
+  assert.ok(light(round) > light(lens) && light(lens) > 0, 'the rounder, the more light in the body'); assert.ok(round.light.sun < 0.01 * lens.light.sun, 'no disc'); assert.ok(round.light.box < 1e-9 && round.light.wing < 1e-9);
+  // no jump along the dial: a small step of it changes the body's light by little
+  let was = light(round); for (let k = -4.9; k <= 1.001; k += 0.1) { const now = light(of(k)); assert.ok(Math.abs(now - was) < 0.09 * light(round), `at ${k.toFixed(1)}: ${was} to ${now}`); was = now; }
+  assert.ok(was < 0.02 * light(round), 'none at the first spirals');
+});
+test('the glow, the bent edges and the faintness grow from nothing at their usual values (D3021)', () => {
+  const own = (o: Record<string, number>) => studioPlan(turned(o)).s.own;
+  assert.ok(own({ halo: 1.05 })!.glow!.light < 0.2 * own({ halo: 2 })!.glow!.light); assert.ok(own({ halo: 2 })!.glow!.light < own({ halo: 5 })!.glow!.light);
+  assert.ok(own({ faint: 25 })!.dim[0] < 0.2 && own({ faint: 25 })!.dim[1] === 1, 'a spiral keeps its bright middle'); assert.ok(own({ faint: 25, kind: -5 })!.dim[1] < 0.05, 'a round one is dimmed whole');
+  assert.equal(own({ warp: 0.1 })!.side.thick, 0.22); assert.ok(own({ warp: 8 })!.side.bend[0] > 2);
 });

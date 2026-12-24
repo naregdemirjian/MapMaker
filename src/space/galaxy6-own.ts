@@ -38,10 +38,12 @@ function glowOf(m: StudioModel): Body6 | null {
 const thickOf = (v: number): number => (v <= SIDE_DEFAULTS.thick ? (0.22 * v) / SIDE_DEFAULTS.thick : 0.22 + 0.68 * ((v - SIDE_DEFAULTS.thick) / (1 - SIDE_DEFAULTS.thick)) ** 0.65);
 function sideOf6(m: StudioModel, s: Make6): Side6 {
   // (below the spirals the old disc is a thick one for a larger part, as the app has it: galaxy-content.ts, `early`)
-  const t = m.smooth && m.smooth.t < 1 ? Math.min(Math.max((m.smooth.t + 2) / 3, 0), 1) : 1, more = 0.2 * (1 - t * t * (3 - 2 * t)), d = m.side ?? (more > 0 ? SIDE_DEFAULTS : null); if (!d) return PLAIN_SIDE;
+  const t = m.smooth && m.smooth.t < 1 ? Math.min(Math.max((m.smooth.t + 2) / 3, 0), 1) : 1, more = 0.2 * (1 - t * t * (3 - 2 * t)), body = s.body?.light ?? 0, heavy = body / (body + 2 * Math.PI * s.light.sun * s.scale ** 2), d = m.side ?? (body > 0 || more > 0 ? SIDE_DEFAULTS : null); if (!d) return PLAIN_SIDE;
   return {
     boxy: Math.min(Math.max(d.boxy, 0), 1), bar: s.bar.on ? s.bar.half : 0, way: [Math.cos(s.bar.angle), Math.sin(s.bar.angle)], thick: thickOf(Math.min(Math.max(d.thick, 0) + more, 1)), flare: Math.max(1, d.flare),
-    bend: [warpHeight(d.warp, RADIUS), WARP_FROM * RADIUS, ...WARP_WAY], lifted: Math.max(d.lifted, 0) / SIDE_DEFAULTS.lifted, tall: 1 + 0.9 * Math.min(Math.max(d.lifted - SIDE_DEFAULTS.lifted, 0) / (1 - SIDE_DEFAULTS.lifted), 1),
+    bend: [warpHeight(d.warp, RADIUS), WARP_FROM * RADIUS, ...WARP_WAY], 
+    // (a heavy middle holds its gas down, and few stars are born there to throw it up: the Sombrero's lane is crisp)
+    lifted: (1 - 0.8 * heavy * heavy) * Math.max(d.lifted, 0) / SIDE_DEFAULTS.lifted, tall: 1 + 0.9 * Math.min(Math.max(d.lifted - SIDE_DEFAULTS.lifted, 0) / (1 - SIDE_DEFAULTS.lifted), 1),
   };
 }
 /** What of it a studio galaxy has (none: undefined). */
