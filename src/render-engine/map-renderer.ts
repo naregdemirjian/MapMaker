@@ -5253,8 +5253,9 @@ export class MapRenderer {
       const probed = (o: ShotTransitionOptions) => this.shotStates(engine, spaceId, layerId, t, NO_STATES, [], o, eventSecondsOf(world), eventLooks, arr, true);
       const { flow, behind = 0 } = probed(tr);
       if (flow) trl = { ...tr, shown: { flow, plan: (tr.unstopped && probed({ ...tr, ...tr.unstopped() }).flow) || flow, date: t, stood: tr.secondsSince(t) }, ...(isBehind(flow) ? { secondsSince: (d: Instant) => tr.secondsSince(d) - lateIn(flow, d) } : {}) };
+      // (However little: how far each has come is told by that clock, and what has not set off by it is not to be on record here, D9030.)
+      if (behind > 1e-6) tl = tr.earlier!(behind).t;
       if (behind > 1e-3) {
-        tl = tr.earlier!(behind).t;
         if (behind > this.lastBehind) this.lastBehind = behind;
         this.lastMoveNotes.push({ effectId: '', note: 'behind' });
       }

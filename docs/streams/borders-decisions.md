@@ -3,6 +3,52 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D9000. The rules: `docs/STREAMS.md`.
 
+### D9030. An event's own seconds are shown whole, and a border told longer is never there sooner (24 December 2026)
+
+**Why.** Three faults the parent session found in its check of step 8, all of times told by the user: events with seconds of their
+own in a row were shortened (D9026's sharing); the same land changing hands again cut such an event off; and a border told to take
+longer could be shown for less time than with nothing told, or be there before others that set off with it.
+
+**What** (new work only, in films and in Play; lengths told in dates, and the map with "A length I set is never cut short" off, as before):
+
+1. An event's own seconds are neither shared nor cut. Two things wait until it has arrived, whole, and then take their own seconds or
+   their usual time: a later change of the land it is still taking (a third country's, the loser's, a country set free), and the next
+   event with seconds of its own of the same taker beside it. What hangs on those waits in turn, nothing elsewhere. Any other next step
+   waits at its border (D9010). What is told "on its own date" does not wait.
+2. The film stands, and Play is on, until the last has arrived. The change's panel says for whom it waits, after Play too, with the way out.
+3. A length told longer is never pressed below what its step takes with nothing told, nor below what those take that set off with it.
+4. A row with an event's own seconds in it shares its time in two parts, before that event and from its arrival on.
+
+| | before | now |
+|---|---|---|
+| Three events of 4 s, two months apart, in a film of 21 years (`step8-rows.png`) | all over in 2.5 s | 12 s, one after the other |
+| An event of 5 s, its land set free 4 months later; 2.75 years later | 1.7 s; 3.7 s | 5 s, then the freeing |
+| The same taken by a third country; taken back by the loser | 1.7 s; 0.9 s | 5 s |
+| 60 histories by lot, films and Play: an event's own seconds shown for less | 106 of 882 | 0 |
+| Told longer, shown for less than with nothing told | 31 of 357 | 1 |
+| Told longer, there before one that set off with it | 108 of 768 | 8 |
+
+The nine left: a film that ends before the told length does (one); a later change of the same land goes over it, told in dates, so as
+before (seven); one told nothing waits in part behind another's front (one).
+
+**Found on the way and mended**: another speed chosen, or a pause, made what waits jump, and could hurry told seconds or turn a border
+back; on the globe it went on from the wrong place; while events were still on their way after the last date, Play's button began the
+history anew; as a quick run of steps began, another change of those days could be there for one picture before it set off (old).
+
+**Tried and not kept**: the wait counted into a step's least length (it came on top once more: ten told steps ended ten seconds later).
+
+**Left**: a film made too short by hand for its events' own seconds presses them together evenly; so does a row of more than eight
+minutes of them. With "Arrives before the next" switched off, land that changes hands again does not wait, as before. With 720 changes,
+20 of them such events, a film is found in 1.1 s (0.8), a picture's borders in 10 ms (7); with none as before.
+
+**Checked** on the joined result: every kept check of the area, all 2,433 tests; the yardstick (421 scenes, 13 break a rule, the same as
+before; one older scene's film is two seconds longer: it ended before its last step had come). 1,020 histories by lot with 17,600 changes
+of speed and pauses, what is left: one jump, where Play was paused twice on one date with no picture between, which nobody can do by
+hand; four smaller than two pictures' way; three pauses on a change's very date, from which it sets off again (by design).
+
+**Held by** `border-waits` (new, 13 tests), `border-speed`, three new scenes, a step of the interface test. **Shared files**:
+`map-renderer.ts` (`shotStates`), `film-moves.ts`, `Timeline.tsx`, `Properties.tsx` (a tooltip), `engine.ts` (`untoldEnd`).
+
 ### D9029. Glows, raised edges and slabs on the move cost about what they did before D9027, or less (23 December 2026)
 
 **Why.** Since D9027 inner glows and raised edges cost about twice as much in Play while borders move. Found on the way, and

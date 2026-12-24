@@ -16,7 +16,7 @@ import { lonLatToVec } from '../src/geo-kernel/vec.ts';
 import { easeSetOff, easeArrive, playedThrough, playedTo, playedAt, flowLag, lagAt, type PlayStretch } from '../src/domain/border-moves.ts';
 import { setBorderMoves } from '../src/domain/border-switches.ts';
 import { store } from '../src/ui/store.ts';
-import { borderPlay, borderPlayRuns, playAtEnd, playBegins, playGoes } from '../src/ui/border-play.ts';
+import { borderPlay, borderPlayRuns, playAtEnd, playBegins, playClock, playGoes } from '../src/ui/border-play.ts';
 import { ring } from './helpers.ts';
 
 const DAY = 86_400_000, YEAR = 365.2425;
@@ -236,6 +236,28 @@ test('stopped by hand, at the end of the history or before a loop turns: events 
     assert.ok(got.order && !got.back, `${all}: one after the other, and nothing goes back`);
     assert.ok(!got.early, `${what}: Play is not over before the last has arrived`);
     got.took.forEach((x, k) => assert.equal(got.rests[k], x ? 1 : 0, `${what}: the map stays as Play left it`));
+  }
+});
+
+test('as a quick run of steps begins, another change of the days after it is not there for one picture before it has set off (D9030)', () => {
+  // (The run is shown a little behind its dates: in the first thousandth of a second of that the picture took the date itself, and what was told by the clock not to have set off yet was shown as done.)
+  for (const gap of [1, 2, 4]) {
+    const w = new World(), spaceId = cmd.seedProject(w, 'Begins').result.spaceId, layerId = w.all('layer')[0].id, engine = new Engine(w), START = instant(-Infinity, 0);
+    const [W, M, E, N] = ['West', 'Middle', 'East', 'North'].map((name) => cmd.createEntity(w, { type_id: 'polity', name }).result);
+    const paint = (x0: number, x1: number, y: number, value: string, mode: cmd.EditMode) => cmd.paintTerritory(w, engine, { spaceId, layerId, ring: ring([[x0, y], [x1, y], [x1, y + 5], [x0, y + 5]]), value, snap: 1e-7, mode, transition: null });
+    for (const [a, b, y] of [[W, M, 0], [E, N, 10]] as const) { paint(0, 2, y, a, { kind: 'correct', t: START }); paint(2, 30, y, b, { kind: 'correct', t: START }); }
+    const on = (day: number, x: number, y: number, value: string) => paint(x, x + 2, y, value, { kind: 'new', eventId: cmd.createEvent(w, { name: `day ${day}`, start: plus(day), end: null }).result });
+    for (let k = 0; k < 8; k++) on(100 + 70 * k, 2 + 2 * k, 0, W);
+    on(100 + gap, 2, 10, E);
+    const changes = engine.changesOf(layerId) as Assignment[], arr = w.arrangements.get(spaceId)!, by = { eventLooks: new Map(), project: null, own: true, lookOf: () => ({}) };
+    for (const rate of [0.5, 1, 2, 5]) {
+      const r = new MapRenderer() as unknown as { bordersAt: (...a: unknown[]) => { tl: Instant; states: Map<number, { assignment: Assignment; transition?: { progress: number } }>; changing: number[] } }, last = new Map<string, number>();
+      for (let day = 96; day < 140; day++) {
+        const { tl, states, changing } = r.bordersAt(w, engine, spaceId, layerId, plus(day), arr, playClock(spaceId, plus(day), [{ t: plus(0), rate }]), by), far = new Map(changes.map((a) => [a.effectId, compare(a.t, tl) > 0 ? 0 : 1]));
+        for (const f of changing) { const st = states.get(f); if (st?.transition) far.set(st.assignment.effectId, st.transition.progress); }
+        for (const a of changes) { const p = far.get(a.effectId)!; assert.ok(p >= (last.get(a.effectId) ?? 0) - 1e-9 && (compare(a.t, plus(day)) !== 0 || p < 0.01), `${gap} days after, ${rate} years a second, day ${day}: ${last.get(a.effectId)} to ${p}`); last.set(a.effectId, p); }
+      }
+    }
   }
 });
 
