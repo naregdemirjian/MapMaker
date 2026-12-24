@@ -5,7 +5,7 @@
 // place, light and colour. So a star is the same whatever the view: a nearer one only asks for fainter ones.
 // The laws are those of real stars (the study's kit, stars8.py), none fitted to a picture.
 import type { V3 } from './galaxy6-photo.ts';
-import { AGES_LIT, along, clusterLight, starOf } from './galaxy6-light.ts';
+import { AGES_LIT, along, clusterLight, redGiant, starOf } from './galaxy6-light.ts';
 
 /** A light of many stars: how many stars brighter than an I magnitude it has for one Sun of it, from its brightest on; their colours (V−I, B−V) by magnitude, how much these differ; the light's own colours. */
 interface Law6 { from: number; bins: number; count(m: number): number; vi: readonly [readonly number[], readonly number[]]; bv: readonly [readonly number[], readonly number[]]; differ: number; vi0: number; bv0: number }
@@ -101,7 +101,7 @@ export function lawTables(faintest: number): Float32Array {
     let least = swells; for (let k = W - 1; k > 0; k--) if (lnM[k - 1] < swells && seen(k) >= 0) least = seen(k - 1) >= 0 ? lnM[k - 1] : lnM[k - 1] + ((lnM[k] - lnM[k - 1]) * seen(k - 1)) / (seen(k - 1) - seen(k));
     least = Math.min(least, swells) - 0.002;
     // (a swollen star's brightness goes by lot: only where the brightest of them would still be seen)
-    const m = Math.exp(swells), most = Math.min(-1 - (3.6 * Math.log(Math.min(m, 22) / 3.3)) / Math.log(6) - 0.9, along(swells, lnM, bright) - 1.2 - (1.1 * Math.min(m, 20)) / 12 - 1);
+    const m = Math.exp(swells), most = Math.min(redGiant(m) - 0.9, along(swells, lnM, bright) - 1.2 - (1.1 * Math.min(m, 20)) / 12 - 1);
     if (least >= swells - 0.0021 && most > faintest) least = gone;
     put(4, i, least, gone, along(age, AGES_LIT, undrawn));
     const l = Math.log10(Math.max(age, 1)), bv = along(l, [0, 0.7, 1, 1.5, 2, 2.5], [-0.22, -0.18, 0, -0.02, 0.1, 0.22]), vi = along(l, [0, 0.7, 1, 1.5, 2, 2.5], [-0.2, -0.12, 0.3, 0.2, 0.25, 0.42]);

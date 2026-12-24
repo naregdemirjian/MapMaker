@@ -95,13 +95,15 @@ function slowSeconds(th: DisasterThing, at: number): number {
 }
 /**
  * How old a slow thing is shown on the working map: as old as it is, or as far as its life has played. One whose look
- * from above is being tried is shown at its full extent, where it is not there yet or is gone.
+ * from above is being tried is shown at its full extent, where it is not there yet or is gone. (D13008: one of a set
+ * yet to begin by the date viewed, `age` below 0, lives its life with the others while they play, and is gone again.)
  */
 function shownAge(th: DisasterThing, age: number, at: number, film: boolean): number {
   if (film || held !== null || !isSlow(th.kind)) return age;
   const main = slowOf(th);
   if (!main) return age;
   if (preview?.ids.has(th.id)) {
+    if (age < 0) return age;
     const full = fullAfter(main.source);
     return lookNow(th)?.appearance !== 'realistic' || (age >= full && aliveAt(main.source, age) > 0.3) ? age : full;
   }
@@ -673,8 +675,9 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     const reachDeg = Math.min(60, Math.max(long + 400, realKm) / perDeg + 60 * u / (k0 * perDeg));
     const copies = sheet.copies([s.box[0] - reachDeg * 2, Math.max(-90, s.box[1] - reachDeg), s.box[2] + reachDeg * 2, Math.min(90, s.box[3] + reachDeg)]);
     for (const copy of copies) for (let j = 0; j < s.n; j++) {
-      const age = G.age0 - s.delay[j];
-      if (age < 0) continue;
+      let age = G.age0 - s.delay[j];
+      // (D13008: one of a set yet to come by the date viewed is drawn while a playing over on the working map shows it.)
+      if (age < 0) { if (!G.th.set || G.tried || held !== null || f.secondsSince || !(liveSecondsOf(G.th.id, j, at) < Infinity)) continue; age = 0; }
       const lon = s.lon[j] + 360 * copy, lat = s.lat[j];
       if (!toScreen(lon, lat)) continue;
       const x = PX, y = PY, c = Math.cbrt(s.kt[j]);

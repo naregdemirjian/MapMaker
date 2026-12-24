@@ -35,8 +35,8 @@ test('the template Atlas chooses its own drawings; the classic Atlas keeps its i
   assert.equal(classic.family, 'classic');
   assert.ok(groups[1].themes.includes(classic));
   assert.equal(new Set(THEMES.map((x) => x.name)).size, THEMES.length, 'no two shipped looks share a name');
-  // New maps still start as they did.
-  assert.equal(NEW_MAP_THEME, 'deep-field');
+  // (D6016) New maps start in Deep space; this look is one the user chooses.
+  assert.equal(NEW_MAP_THEME, 'deep-space');
   // A light paper, dark ink: the look's own rules for light grounds apply to it.
   assert.equal(t.values['background.colour'], t.values['names.halo']);
   assert.equal(t.values['territory.glow'], 0);

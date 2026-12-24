@@ -97,8 +97,13 @@ try {
     });
     await p.getByTestId('view-map').click();
     await settle();
-    // A new map still starts in the classic look.
-    assert.equal(await p.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).look ?? null; }), null);
+    // (D6016) A new map starts in Deep space. This test compares with the classic look, so the map is put in
+    // "Deep Field", which stores nothing: as a map made before D6016.
+    const stored = () => p.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).look ?? null; });
+    assert.deepEqual(await stored(), { theme: 'deep-space' }, 'a new star map starts in Deep space');
+    await p.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.applyTheme(w, s.spaceId, 'deep-field')); });
+    await settle();
+    assert.equal(await stored(), null, 'in Deep Field a map stores no look');
     const classic = await draw('classic', null);
     classicSum = classic.sum;
     assert.ok(classic.light < 100, 'the classic start is a dark map');

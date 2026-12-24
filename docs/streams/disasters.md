@@ -53,6 +53,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   `docs/research/disasters/overhaul/step-5/`. **Next: step 6** of the plan. Nothing waits for the user.
 - 24 December 2026 (the control room, on the user's word): **effort by the work** (`docs/STREAMS.md`, "Effort"): step 6
   `high`, as steps 1 to 4 were.
+- 24 December 2026: **what was sent back after step 5 is mended and joined** (D13008, step 6's part A): a drought seen
+  from above is the map's own land losing its green place by place (low plains and south slopes first, valleys and high
+  ground last), no wash and no round edge; flood water is muddy brown-grey with a sheen and brown margins, not a lake;
+  an accident is seen from far; a set spread over days plays whole; a volcano at sea glows. For every disaster with the
+  Realistic look; Symbol, conditions and kept ones as they were, to the pixel. Pictures:
+  `docs/research/disasters/overhaul/step-6/a-*.jpg`. **Next: step 6's part B** (missiles, the Conditions tool's things,
+  "My looks", a strike taken out of an attack).
 
 ## What the user asked for
 
@@ -260,6 +267,17 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   begun; a volcano in the sea has a plume and no glow; plays do not run on the globe, which keeps the picture it was
   entered with; 1,000 of a kind miss the plan's 60 ms in software drawing (104 to 291 while they play); under a Symbol an
   impact at sea is a hollow of the sea floor; seen from very near (25 km wide) an eruption's shaded side shows a few plates.
+- **A drought seen from above (D13008)** is not a field that spreads: one share of dryness for the whole drought
+  (`dryShare`), and each place its own mark worked out in the `dry` dress from the map beneath and the heights (the
+  renderer hands the heights to `dressed` when a dry dress is drawn: one line of ours in `map-renderer.ts`). Code `-4` in
+  a source's `ways` says so to the shaders. A dressed flood's shore is bent and frayed in the drawing alone
+  (`u_line > 0` in `RASTER_WAYS`): `spreadWays` is as it was, so Symbol floods and kept ones did not move.
+- **After the interface changes of 23 and 24 December** our panels and the tool stand as they were (every kind placed by
+  the tool's row, its panel, "More", a part off, one undo: `step-5/panel.mjs`); nothing of ours had to change.
+- **Faults known after D13008**: a flood's straight sides still show in places close in (the spreading runs on heights
+  10 km apart); the dry dress costs about twice the old one in software drawing (sixty droughts far out 170 to 190 ms a
+  frame); the plates on an eruption's shaded side from very near are left (how the cloud is lit; no plain cause).
+  (Mended: a set spread over days that showed nothing when played early; a volcano at sea without a glow.)
 - **What the long test's disaster steps prove**: what is drawn the old way, on disasters kept from before
   (`keptDisaster`); what is placed and edited, on new ones. "Conditions: a radiation layer" needs a shot made by an
   earlier step, so it fails when run alone.

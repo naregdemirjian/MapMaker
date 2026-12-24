@@ -24,7 +24,6 @@ export interface Made6 {
   /** Suns a square parsec: young light not drawn as stars, with what the dust throws about, for stars drawn down to `faintest` (magnitudes); hydrogen's thin glow. */
   haze: Pic; faintest: number;
   /** Dust above the layer, a unit of the plan; only if asked for (the galaxy seen from the side). */
-  lifted: Pic | null;
   /** The clusters (units of the plan, SUNS Suns, million years), the young first. */
   list: M.List6;
   /** Suns a square parsec that a glow's column of 1 shines as (hydrogen's law); Suns born a year. */
@@ -56,13 +55,13 @@ export class Making6 {
   private pics = new Set<Pic>();
   private part = 0; private before = 0; private units = 0;
 
-  /** `ly`: light-years a unit; `pc`: parsecs a pixel of the picture it is first seen in; `lifted`: with the gas above the layer; `fine`: how finely (the finished galaxy's cells); `close`: with what finer pieces are laid by. */
-  constructor(card: Card6, s: Make6, f: Maps6, work: Work6, o: { ly: number; pc: number; lifted: boolean; fine?: M.Fine6; close?: boolean }) {
+  /** `ly`: light-years a unit; `pc`: parsecs a pixel of the picture it is first seen in; `fine`: how finely (the finished galaxy's cells); `close`: with what finer pieces are laid by. */
+  constructor(card: Card6, s: Make6, f: Maps6, work: Work6, o: { ly: number; pc: number; fine?: M.Fine6; close?: boolean }) {
     this.card = card;
-    const gl = card.gl, { gas: N, warm: few, past: old, lights: wide, lifted: up, deep } = o.fine ?? M.WHOLE, cell = (2 * EXT) / N, faintest = faintestYoung(o.pc), sideOf = (a: ArrayLike<number>, each: number): number => Math.round(Math.sqrt(a.length / each));
+    const gl = card.gl, { gas: N, warm: few, past: old, lights: wide } = o.fine ?? M.WHOLE, cell = (2 * EXT) / N, faintest = faintestYoung(o.pc), sideOf = (a: ArrayLike<number>, each: number): number => Math.round(Math.sqrt(a.length / each));
     const keep = (p: Pic): Pic => { this.pics.add(p); return p; }, let_ = (...p: Array<Pic | undefined>): void => { for (const q of p) if (q) { card.free(q); this.pics.delete(q); } };
     const four = (a: Float32Array | Uint16Array): Pic => { const n = sideOf(a, 4); return keep(card.pic(n, n, gl.RGBA16F, true, a)); };
-    let plan: Pic, sheet: Pic, more: Pic, lights: Pic, bends: Pic, cold: Pic, warm: Pic, gas: Pic, a: M.Gas6, column: Pic, broad: Pic, holes: Pic, light: Pic, smooth: Pic, haze: Pic, list: M.List6, clouds: Pic, lifted: Pic | null = null, wings: Pic, diffuse: Pic, deeply: Pic;
+    let plan: Pic, sheet: Pic, more: Pic, lights: Pic, bends: Pic, cold: Pic, warm: Pic, gas: Pic, a: M.Gas6, column: Pic, broad: Pic, holes: Pic, light: Pic, smooth: Pic, haze: Pic, list: M.List6, clouds: Pic, wings: Pic, diffuse: Pic, deeply: Pic;
     let now: GasMap, born: M.Born6, wait: MakeJob[], glow = 0, dust: Float32Array;
     const past: GasMap[] = [], ground = (): M.Ground6 => ({ plan, sheet, more, bends });
     this.stages = [
@@ -123,12 +122,8 @@ export class Making6 {
         const small = card.pic(CLOUDS, CLOUDS, gl.R16F, false);
         return [M.meanJob(card, gas, 3, small), ...M.broughtBack(card, small, (v) => { card.free(small); clouds = keep(card.pic(CLOUDS, CLOUDS, gl.R16F, true, M.cloudWidths(s, v, CLOUDS).map((x) => x * o.ly))); })];
       }],
-      ...(o.lifted ? [['lifted gas', 0.05, () => {
-        lifted = keep(card.pic(up, up, gl.R16F, true, null, deep));
-        return M.liftJobs(card, s, more, M.liftedMap(s, dust, born.recent), lifted);
-      }] as [string, number, () => MakeJob[]]] : []),
       ['made', 0, () => {
-        this.made = { ly: o.ly, half: EXT * o.ly, unit: s.unit, gas, clouds, light: smooth, haze, faintest, lifted, list, glow, born: born.born, warp: M.discWarp(s), more, dust, births: born, close: o.close ? { wings, wide: diffuse, deep: deeply, broad, mean: a.mean, power: a.power, meanBy: M.meanBy(s, N) } : null };
+        this.made = { ly: o.ly, half: EXT * o.ly, unit: s.unit, gas, clouds, light: smooth, haze, faintest, list, glow, born: born.born, warp: M.discWarp(s), more, dust, births: born, close: o.close ? { wings, wide: diffuse, deep: deeply, broad, mean: a.mean, power: a.power, meanBy: M.meanBy(s, N) } : null };
         return [];
       }],
     ];

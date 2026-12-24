@@ -59,7 +59,7 @@ const BASE: LookValues = {
   // (D6015) The Command table's own settings: used only by a look that chooses those drawings (but for the general
   // switches, which are off in every look before it: the line of data under a name, boxed tags, capitals on routes,
   // places and regions).
-  'screen.colour': '#3fe0c5', 'screen.lit': 0.5, 'screen.lines': 0.3, 'screen.lineGap': 3, 'screen.glow': 0.5,
+  'screen.colour': '#3fe0c5', 'screen.lit': 0.5, 'screen.lines': 0.3, 'screen.lineGap': 3, 'screen.glow': 0.5, 'screen.hue': 0, 'names.holderTint': 0,
   'bearings.strong': '10', 'bearings.tick': '5', 'bearings.long': '10', 'bearings.figures': '30', 'bearings.side': 'out', 'bearings.size': 1, 'bearings.tickLength': 1, 'bearings.upper': false,
   'blips.held': 'diamond', 'blips.free': 'square', 'blips.lift': 0.3, 'blips.brackets': 'ranked',
   'names.data': 'none', 'names.dataClass': true, 'names.dataMag': true, 'names.dataHeight': true, 'names.dataSize': 0.68, 'names.dataOpacity': 0.78,
@@ -172,9 +172,9 @@ function theme(id: string, name: string, note: string, diff: LookValues, palette
 export const DEFAULT_THEME = 'deep-field';
 /**
  * (D6004) The theme a new star map starts in. `createStarMap` writes it into the new map whenever it is not
- * DEFAULT_THEME, so changing it changes new maps only.
+ * DEFAULT_THEME, so changing it changes new maps only. (D6016) Deep space, since every picture of a map draws it.
  */
-export const NEW_MAP_THEME: string = 'deep-field';
+export const NEW_MAP_THEME: string = 'deep-space';
 
 export const THEMES: Theme[] = [
   // (D6005) The realistic view: space drawn by light (render-engine/star-space.ts). Its `background.*` values are what
@@ -245,12 +245,12 @@ export const THEMES: Theme[] = [
   theme('command-table', 'Command table', 'A tactical display: a dark lit screen, distance rings with bearings, hatched zones with bright borders, stars as blips, tags in even-width capitals with each star’s own data. For briefings and war rooms', {
     ...FLAT,
     'space.kind': 'screen', 'stars.kind': 'blips', 'territory.kind': 'hatch', 'routes.kind': 'display', 'frame.kind': 'display', 'regions.style': 'display',
-    'background.colour': '#06191e', 'background.edge': '#01090b', 'background.corners': 0, 'background.cornerColour': '#000000',
-    'screen.colour': '#3fe0c5', 'screen.lit': 0.4, 'screen.lines': 0.3, 'screen.lineGap': 3, 'screen.glow': 0.5,
+    'background.colour': '#030b0e', 'background.edge': '#03080c', 'background.corners': 0, 'background.cornerColour': '#000000',
+    'screen.colour': '#3fe0c5', 'screen.lit': 0.08, 'screen.lines': 0.2, 'screen.lineGap': 3, 'screen.glow': 0.5,
     'grid.kind': 'bearings', 'grid.colour': '#4fd8c4', 'grid.opacity': 0.3, 'grid.width': 0.75, 'grid.textColour': '#86e8da', 'grid.font': 'mono', 'grid.spokes': true, 'grid.compass': false, 'bearings.upper': true, 'bearings.side': 'in', 'bearings.tickLength': 1.3,
     'stars.colour': '#8fe9dc', 'stars.markColour': '#c8fff5', 'stars.size': 1.25, 'stars.faint': 0.7, 'signs.line': 1.1,
     'names.font': 'mono', 'names.upper': true, 'names.spacing': 0.06, 'names.weight': '400', 'names.size': 0.76, 'names.colour': '#cdf6ef', 'names.halo': '#03151a', 'names.haloWidth': 0.7,
-    'names.data': 'ranked',
+    'names.data': 'ranked', 'names.holderTint': 0.7,
     'territory.fill': 0.07, 'territory.glow': 0, 'territory.pattern': 'hatch', 'territory.patternStrength': 0.42, 'territory.patternSize': 7,
     'territory.band': 0.3, 'territory.bandWidth': 5, 'territory.bandSoft': 0.6,
     'territory.lineWidth': 1.3, 'territory.lineTone': 0.35, 'territory.core': 0.6,

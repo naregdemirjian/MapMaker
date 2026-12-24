@@ -2,6 +2,8 @@
 // height above or below the map's plane. Nothing here is invented: every word comes from the star's own row, and a
 // part the star does not have is left out. A part of its own, not tied to one template: any look can choose it.
 
+import { mix } from './colour.ts';
+
 export interface StarFacts { cls: string; spectrum: string; absMag: number; height: number; rank: number; numbered: boolean }
 
 export type DataFor = 'none' | 'capitals' | 'ranked' | 'named' | 'all';
@@ -47,4 +49,23 @@ export function starDataLine(s: Pick<StarFacts, 'cls' | 'spectrum' | 'absMag' | 
   if (parts.brightness) out.push(brightnessText(s.absMag));
   if (parts.height) out.push(heightLine(s.height));
   return out.filter(Boolean).join(' · ');
+}
+
+/**
+ * (`names.holderTint`) The colour of a held star's name: the names' own colour with a share of its holder's colour
+ * mixed in. 0, or a star nobody holds: the names' colour as it is.
+ */
+export function holderTinted(colour: string, holder: string | undefined | null, share: number): string {
+  const t = Math.max(0, Math.min(1, share));
+  return holder && t > 0 ? mix(colour, holder, t) : colour;
+}
+
+/**
+ * The length written beside one leg of a route ("5.7 ly"): none for a leg whose length rounds to 0.0 (two stars
+ * of one system), in every look.
+ */
+export function legLengthText(distance: number): string {
+  if (!Number.isFinite(distance)) return '';
+  const text = distance.toFixed(1);
+  return text === '0.0' || text === '-0.0' ? '' : `${text} ly`;
 }
