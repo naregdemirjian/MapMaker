@@ -27,7 +27,7 @@ the area's page, by the parent session.
 | L6 | Atlas (part 6) | the template, as good as its sketch promises, in pictures |
 | L7 | Antique chart | the same |
 | L8 | Command table | the same |
-| L9 | Route diagram | the same |
+| L9 | Route diagram | the same (**built**, D6018) |
 | L10 | Survey chart | the same (its sketch: `sketch-survey.jpg`) |
 
 **What every step's session does**
@@ -373,7 +373,10 @@ larger map, flat and in 3D, and as a poster.
 - **Route diagram** (travel). Routes as thick lines, each in a strong colour of its own, with round joins
   (`routes.kind: diagram`); stops as white discs with a dark ring, shared stops joined; distances along the legs;
   stars off every route small, faint and unnamed (a setting); powers as the faintest tints or off; the key lists the
-  routes with their lengths. True places are kept: it stays a map.
+  routes with their lengths. True places are kept: it stays a map. (As built, D6018: two gallery entries, pale and
+  dark; the colours come by the routes' order of making, eight settings, or by kind (`diagram.colours`); the stars
+  off every route are unnamed by `names.routes`; in 3D the diagram lies on the map's plane, `diagram.depth`, the
+  true paths between the stars being its other value.)
 - **Survey chart** (the stars themselves). Its sketch: `sketch-survey.jpg` (made after the plan, by the parent
   session; `trial/sketches.py`). A white ground (a dark-blue variety too);
   rings of distance and bearings, labelled; each star a disc sized by its true brightness and coloured by its class;
@@ -412,6 +415,16 @@ in the `background` layer, the blips' glow in the `stars` layer. `screen.hue` tu
 (through `displayInk`); `screen.colour` is the screen's light and lines alone. Parts of their own for any look: rings
 with bearings (`grid.kind: bearings`), a star's data line (`names.data*`), `names.holderTint`, `territory.nameTag`. A
 frame's furniture may carry `starCount`, `dated`, `dateShown`. Shipped looks: 4 templates and the 10 classic ones.
+
+*Route diagram* (D6018, notes in `L9-notes.md`): the ids are `route-diagram` and `route-diagram-dark` (one entry in
+`THEMES` each). The choosers now offer: routes lines | display | diagram; stars dots | lights | signs | engraved |
+blips | stops; frame none | atlas | chart | display | diagram. Parts of their own for any look: the key's list of
+routes (`legend.routeList`; the classic "Routes" part is then headed "Kinds of route"), `names.routes`,
+`names.offLines`, `names.meetWeight`. The renderer hands the stars and the names the routes (`marks.travel`) and the
+key the stars (`byId`). The drawings are in `star-diagram.ts`, the pure plan (colours by order, bundles, offsets,
+stops, pills) in `star-look/route-diagram.ts`; the plan is kept from frame to frame. Shipped looks: 6 templates and
+the 10 classic ones. **The comparison of the looks before and after a step (`trial/before-after.e2e.ts.txt`) reads the
+looks from `THEMES`: every shipped look, flat and in 3D, 64 pictures in 4 minutes.**
 
 ## 7. What the trial does not cover
 

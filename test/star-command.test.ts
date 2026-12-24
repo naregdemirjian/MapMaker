@@ -73,7 +73,8 @@ test('the templates\' table gives the Command table its drawings, and no other l
     for (const drawing of [frameOf(l), starsOf(l), territoryOf(l)]) for (const mine of [frameOf(table), starsOf(table), territoryOf(table)]) assert.notEqual(drawing, mine, t.id);
     assert.equal(screenGlow((k) => l.get(k)), 0, `${t.id} has no screen's glow`);
     assert.equal(t.values['territory.nameTag'], false, t.id);
-    assert.equal(t.values['names.data'], 'none', t.id);
+    // (D6019) The Survey chart writes a line of data too, in its own hand.
+    if (t.values['stars.kind'] !== 'survey') assert.equal(t.values['names.data'], 'none', t.id);
     assert.equal(t.values['names.holderTint'], 0, t.id);
     assert.equal(t.values['screen.hue'], 0, t.id);
     assert.notEqual(t.values['regions.style'], 'display', t.id);
