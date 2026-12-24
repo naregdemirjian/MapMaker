@@ -24,14 +24,18 @@ const CLOUDS = MAKER.replace(/sky-maker\.ts$/, 'sky-clouds.ts');
 if (process.env.RULES && existsSync(new URL(CLOUDS))) Object.assign((await import(CLOUDS)).CLOUD_RULES, JSON.parse(process.env.RULES));
 if (process.env.KNOWN && K) Object.assign(K.KNOWN_RULES, JSON.parse(process.env.KNOWN));
 // (For telling the dust's parts apart: LOT=0 leaves the clouds by lot out, THIN=<times> thins or thickens the dust between the clouds.)
-// (DUST='{"thin":0.08}' and BULGE='{"light":26}' change the galaxy's own numbers.)
+// (DUST='{"thin":0.08}' and BULGE='{"light":26}' change the galaxy's own numbers; REDDENS='[0.84,1,1.32]' the dust's
+// reddening; SET='{"colBulge":[1.3,0.95,0.7]}' numbers of the sky's own, as its kinds of stars' colours.)
 const skyOf = () => {
   const g = M.ourGalaxy();
   if (process.env.LOT === '0') g.dust.clouds = 0;
   if (process.env.DUST) Object.assign(g.dust, JSON.parse(process.env.DUST));
   if (process.env.BULGE) Object.assign(g.bulge, JSON.parse(process.env.BULGE));
   if (process.env.THIN) g.dust.thin *= Number(process.env.THIN);
-  return new M.Sky(g, K ? M.sunsPlace(K.knownSky(facts)) : M.sunsPlace());
+  if (process.env.REDDENS) (JSON.parse(process.env.REDDENS) as number[]).forEach((v, i) => { M.DUST_COLOUR[i] = v; });
+  const sky = new M.Sky(g, K ? M.sunsPlace(K.knownSky(facts)) : M.sunsPlace());
+  if (process.env.SET) Object.assign(sky, JSON.parse(process.env.SET));
+  return sky;
 };
 
 interface Job { kind: 'glow' | 'stars'; l0: number; l1: number; b0: number; b1: number; W: number; H: number; y0: number; y1: number; texel: number; part: number; parts: number }

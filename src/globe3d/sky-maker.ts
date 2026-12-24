@@ -168,6 +168,11 @@ const LF_ALL = [4.5e-9, 3.2e-8, 1.4e-7, 6.5e-7, 2.6e-6, 1e-5, 4.2e-5, 1.5e-4, 2e
 const LF_YOUNG = [1, 1, 1, 1, 0.95, 0.9, 0.72, 0.5, 0.45, 0.3, 0.08, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 /** A hot star's temperature (K) by its own light, on the main sequence (M = -7 to 13). */
 const MS_TEFF = [38000, 35000, 31000, 26500, 22000, 17500, 13500, 10300, 8900, 7700, 6750, 6150, 5700, 5200, 4650, 4250, 3950, 3750, 3550, 3350, 3200];
+/**
+ * An old star's temperature (K) by its own light (M = -7 to 13): the red giants where bright, the giants of the clump
+ * at M 1, yellow-white stars leaving the main sequence at M 4, then the dwarfs, redder the fainter (round numbers).
+ */
+const OLD_TEFF = [3600, 3700, 3800, 3900, 3900, 4000, 4100, 4400, 4700, 5000, 5600, 6100, 5800, 5300, 4800, 4300, 3950, 3750, 3550, 3350, 3200];
 const tableAt = (t: readonly number[], M: number): number => {
   const u = clamp(M - LF_FROM, 0, t.length - 1.0001), i = Math.floor(u), f = u - i;
   return t[i] + (t[i + 1] - t[i]) * f;
@@ -214,8 +219,18 @@ function mixed(cool: number, hot: number, share: number): V3 {
   return [share * a[0] + (1 - share) * b[0], share * a[1] + (1 - share) * b[1], share * a[2] + (1 - share) * b[2]];
 }
 
-/** How much more of red, yellow-green and blue light the dust takes, against yellow-green: it reddens what shines through it. */
-export const DUST_COLOUR: V3 = [0.74, 1.0, 1.24];
+/**
+ * How much more of red, yellow-green and blue light the dust takes, against yellow-green: it reddens what shines
+ * through it. (The textbooks' law of the galaxy's dust, read through this picture's three colours, gives 0.84, 1,
+ * 1.32; the red a little less, by the middle's colour region by region: D1051.)
+ */
+export const DUST_COLOUR: V3 = [0.8, 1.0, 1.32];
+/**
+ * The bulge's old stars together: red giants give most of their red light, yellow-white dwarfs most of their blue, so
+ * that their light is no single glowing body's: less green, whiter and a little rose (set by the middle's colour
+ * region by region: D1051).
+ */
+const BULGE_COLOUR: V3 = [1.283, 0.927, 0.958];
 /** The glow of hot gas (hydrogen's red with a little of its blue-green): pink. */
 const PINK: V3 = [1.0, 0.31, 0.42];
 /** The light's weights of the eye. */
@@ -246,6 +261,13 @@ export class Sky {
   private armGas = 0; private armStar = 0; private armMain = 0;
   /** How much of each kind's light comes from stars fainter than a magnitude of their own (M = -9 … 15, quarters). */
   private faintYoung: Float64Array; private faintOld: Float64Array;
+  /**
+   * The colour of that faint share against the whole kind's (red, green, blue for each magnitude; D1051). The stars
+   * that stand alone as points are a kind's brightest: of the young, the hot blue ones; of the old, the red giants.
+   * What is left for the glow is whiter than the whole where the eye stands near (only the faint yellow dwarfs of
+   * either kind are left), and the whole kind's colour only from far off.
+   */
+  private tintYoung: Float64Array; private tintOld: Float64Array;
   /** The light of a cubic parsec near the Sun (stars of magnitude 0 at 10 pc): the young stars', the old ones'. */
   readonly lightYoung: number; readonly lightOld: number;
   private thinHere = 1; private hazeUsual = 1;
@@ -262,17 +284,29 @@ export class Sky {
     // The light a kind gives, and the share of it from its faint stars.
     const n = (15 + 9) * 4 + 1;
     this.faintYoung = new Float64Array(n); this.faintOld = new Float64Array(n);
+    this.tintYoung = new Float64Array(n * 3); this.tintOld = new Float64Array(n * 3);
     let ly = 0, lo = 0;
+    const cy = [0, 0, 0], co = [0, 0, 0];
     for (let i = n - 1; i >= 0; i--) {
       const M = -9 + i / 4 + 0.125;
-      if (M >= LF_FROM - 0.5 && M <= 13.5) { const f = lfAll(M) * Math.pow(10, -0.4 * M) * 0.25, y = lfYoungShare(M); ly += f * y; lo += f * (1 - y); }
+      if (M >= LF_FROM - 0.5 && M <= 13.5) {
+        const f = lfAll(M) * Math.pow(10, -0.4 * M) * 0.25, y = lfYoungShare(M), hot = skyColour(tableAt(MS_TEFF, M)), old = skyColour(tableAt(OLD_TEFF, M));
+        ly += f * y; lo += f * (1 - y);
+        for (let c = 0; c < 3; c++) { cy[c] += f * y * hot[c]; co[c] += f * (1 - y) * old[c]; }
+      }
       this.faintYoung[i] = ly; this.faintOld[i] = lo;
+      for (let c = 0; c < 3; c++) { this.tintYoung[3 * i + c] = ly > 0 ? cy[c] / ly : 0; this.tintOld[3 * i + c] = lo > 0 ? co[c] / lo : 0; }
+    }
+    for (let i = n - 1; i >= 0; i--) for (let c = 0; c < 3; c++) {
+      // (Against the whole kind's colour; where no star is fainter, as the faintest.)
+      const iy = this.faintYoung[i] > 0 ? i : this.faintYoung.findLastIndex((v) => v > 0), io = this.faintOld[i] > 0 ? i : this.faintOld.findLastIndex((v) => v > 0);
+      this.tintYoung[3 * i + c] = this.tintYoung[3 * iy + c] / (cy[c] / ly); this.tintOld[3 * i + c] = this.tintOld[3 * io + c] / (co[c] / lo);
     }
     for (let i = 0; i < n; i++) { this.faintYoung[i] /= ly; this.faintOld[i] /= lo; }
     this.lightYoung = ly; this.lightOld = lo;
     // (Old stars are of many kinds: red giants give most of their red light, yellow-white dwarfs most of their blue.
     // Together their light is no single glowing body's: less green than a body as red would give, a little rose.)
-    this.colYoung = skyColour(15000); this.colOld = mixed(4300, 6500, 0.3); this.colInner = mixed(3600, 12000, 0.72); this.colBulge = mixed(3300, 15000, 0.72); this.colThick = mixed(4300, 6200, 0.38);
+    this.colYoung = skyColour(15000); this.colOld = mixed(4300, 6500, 0.3); this.colInner = mixed(3600, 12000, 0.72); this.colBulge = BULGE_COLOUR; this.colThick = mixed(4300, 6200, 0.38);
     this.youngAtSun = 1;
     this.youngAtSun = this.youngBase(-8.2, 0, 0, 8.2) || 1;
     // (The thin gas at the eye's own place, and the optical depth straight up through half its layer there.)
@@ -293,7 +327,7 @@ export class Sky {
     // (How far from the arm's middle line, kpc; ahead of it in angle is its inner side, where the gas piles up.)
     const d = ((t - k) * TAU * R * this.sinP) / n;
     const w = a.weights[((k % n) + n) % n] * smooth(a.from * 0.85, a.from * 1.2, R) * (1 - smooth(a.to, a.to + 3, R));
-    const ws = a.width, wg = a.width * 0.75, dg = d - 0.1;
+    const ws = a.width, wg = a.width * 0.75, dg = d - ARM_LANE;
     let star = w * Math.exp((-0.5 * d * d) / (ws * ws)), gas = w * Math.exp((-0.5 * dg * dg) / (wg * wg));
     this.armMain = star;
     for (const s of a.spurs) {
@@ -391,14 +425,11 @@ export class Sky {
   /**
    * The thin dust between the clouds at a place: how much yellow-green light it takes in a kiloparsec (optical
    * depth). A layer higher than the clouds', thicker along the arms' inner lanes, with a hole about the bar and a
-   * knot in the very middle; uneven at every size, as gas stirred at every size is, each size as strongly as the
-   * next (`sizes`: how many of them can be told apart from where the eye is), the largest drawn out by the disc's
-   * turning. `step`: the length of the line of sight this place stands for (kpc): of a size smaller than that many
-   * lie behind one another along it and even one another out, so it counts for less. About an eye whose sky is known
-   * (`here`: 1 near it, 0 far off) the gas is not the galaxy's own run and arms but `times` the gas at the eye's
-   * own place (`hazeToward`).
+   * knot in the very middle. It is uneven: `uneven` times its usual amount here (`sheetsToward`). About an eye whose
+   * sky is known (`here`: 1 near it, 0 far off) the gas is not the galaxy's own run and arms but `times` the gas at
+   * the eye's own place (`hazeToward`).
    */
-  dustAt(x: number, y: number, z: number, R: number, sizes: number, step: number, here = 0, times = 1): number {
+  dustAt(x: number, y: number, z: number, R: number, uneven: number, here = 0, times = 1): number {
     const d = this.g.dust;
     if (R >= this.g.disc.end + 4) return 0;
     // (The layer is thinner toward the middle, where the disc's pull is stronger, and flares outward.)
@@ -416,19 +447,40 @@ export class Sky {
     // (The hollow about the eye.)
     const ex = x - this.p.at[0], ey = y - this.p.at[1], ez = z - this.p.at[2], bub = this.p.bubble;
     if (bub > 0) rho *= 1 - Math.exp(-(ex * ex + ey * ey + ez * ez) / (bub * bub));
-    if (sizes <= 0) return rho;
-    // Uneven: thicker where the waves run high. The disc's turning has drawn the waves out along the arms' winding.
-    const wind = -DUST_WOUND * Math.log(Math.max(R, 1.2) / 8.2), cw = Math.cos(wind), sw = Math.sin(wind), f = 1 / THIN_LARGEST;
-    let px = (x * cw - y * sw) * f, py = (x * sw + y * cw) * f, pz = z * f * 1.3;
-    const w = this.wDust, n = Math.min(sizes, THIN_SIZES);
-    let a = 1, size = THIN_LARGEST, sum = 0, got = 0;
-    for (let k = 0; k < n; k++) {
-      const wk = Math.min(1, n - k) * a * (size < step ? Math.sqrt(size / step) : 1);
-      sum += wk * w(px, py, pz); got += wk * wk;
-      const qx = LAC * (M00 * px + M01 * py + M02 * pz) + 5.3, qy = LAC * (M10 * px + M11 * py + M12 * pz) + 1.7, qz = LAC * (M20 * px + M21 * py + M22 * pz) + 8.9;
-      px = qx; py = qy; pz = qz; a *= THIN_GAIN; size /= LAC;
+    return rho * uneven;
+  }
+
+  /**
+   * The thin dust's unevenness toward a direction (D1050). Thin gas does not stand as an even haze: it stands in
+   * small thin clouds and sheets, a few along any line of sight, so the dust summed along a line differs from one
+   * direction to the next at every size. Waves in space cannot give that: along a long line their ups and downs
+   * even out. So the way outward is taken stretch by stretch (each `SHEET_RATIO` times as far as the one before), and
+   * each stretch holds its own share by lot, uneven over the sky at every size that can be told apart from here (the
+   * longest wave `THIN_LARGEST` kpc at the stretch's distance; flatter along the disc than across it): written to
+   * `sheet`, how many times the usual each stretch holds.
+   */
+  private sheet = new Float64Array(SHEETS);
+  private sheetsToward(dx: number, dy: number, dz: number, texel: number): void {
+    const w = this.wDust, out = this.sheet;
+    for (let k = 0; k < SHEETS; k++) {
+      const far = SHEET_FROM * Math.pow(SHEET_RATIO, k + 0.5), f = far / THIN_LARGEST;
+      // (A size of wave is drawn while its half covers two dots or more: nothing as fine as a dot.)
+      const n = clamp(Math.log2(THIN_LARGEST / (4 * far * texel)) + 1, 0, THIN_SIZES);
+      if (n <= 0) { out[k] = 1; continue; }
+      let px = dx * f + 13.1 * k + 3.7, py = dy * f + 7.9 * k + 1.1, pz = dz * f * THIN_FLAT + 4.3 * k + 9.2, a = 1, sum = 0, got = 0;
+      for (let j = 0; j < n; j++) {
+        const wk = Math.min(1, n - j) * a;
+        sum += wk * w(px, py, pz); got += wk * wk;
+        const qx = LAC * (M00 * px + M01 * py + M02 * pz) + 5.3, qy = LAC * (M10 * px + M11 * py + M12 * pz) + 1.7, qz = LAC * (M20 * px + M21 * py + M22 * pz) + 8.9;
+        px = qx; py = qy; pz = qz; a *= THIN_GAIN;
+      }
+      out[k] = Math.exp(THIN_ROUGH * sum - 0.5 * THIN_ROUGH * THIN_ROUGH * got);
     }
-    return rho * Math.exp(THIN_ROUGH * sum - 0.5 * THIN_ROUGH * THIN_ROUGH * got);
+  }
+  /** Which stretch a distance lies in (and how far toward the next: the unevenness passes smoothly from one to the next). */
+  private unevenAt(s: number): number {
+    const f = clamp(Math.log(s / SHEET_FROM) / Math.log(SHEET_RATIO) - 0.5, 0, SHEETS - 1), k = Math.min(Math.floor(f), SHEETS - 2), u = f - k;
+    return this.sheet[k] * (1 - u) + this.sheet[k + 1] * u;
   }
 
   /**
@@ -497,7 +549,7 @@ export class Sky {
         // Its own three ways: along the disc's turning (the arms' winding), give or take; across; and upward.
         const az = phi + Math.PI / 2 - g.arms.pitch + turn, ct = Math.cos(tilt), st = Math.sin(tilt);
         const lx = Math.cos(az) * ct, ly = Math.sin(az) * ct, lz = st, mx = -Math.sin(az), my = Math.cos(az), nx = -st * Math.cos(az), ny = -st * Math.sin(az), nz = ct;
-        const id = cl.cloud(0, [x, y, z], [lx, ly, lz], drawn);
+        const id = cl.cloud(0, [x, y, z], [lx, ly, lz], drawn, L);
         cl.blot(id, x, y, z, 1.1 * L, CLOUD_VEIL);
         const parts = 3 + Math.floor(4 * own() * clamp(L / d.size, 0.5, 2));
         for (let a = 0; a < parts; a++) {
@@ -518,7 +570,7 @@ export class Sky {
       const k = known.dark, w = known.ways, ids: number[] = [];
       for (let i = 0; i < w.length; i += 5) {
         const a = galactic(w[i], w[i + 1]), b = galactic(w[i + 2], w[i + 3]);
-        ids.push(cl.cloud(KNOWN_REF, null, [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w[i + 4]));
+        ids.push(cl.cloud(KNOWN_REF, null, [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w[i + 4], KNOWN_SIZE * RAD * KNOWN_REF));
       }
       for (let i = 0; i < k.length; i += 6) {
         const dir = galactic(k[i], k[i + 1]), dist = k[i + 4];
@@ -642,20 +694,19 @@ export class Sky {
   }
 
   /** The steps outward along a line of sight, for dots of one size on the sky: each step a little longer than the one before. */
-  private steps: { texel: number; sMid: Float64Array; dS: Float64Array; sizesDust: Float64Array; sizesYoung: Float64Array; dm: Float64Array } | null = null;
+  private steps: { texel: number; sMid: Float64Array; dS: Float64Array; sizesYoung: Float64Array; dm: Float64Array } | null = null;
   private stepsFor(texel: number) {
     if (this.steps && this.steps.texel === texel) return this.steps;
-    const sMid = new Float64Array(GLOW_STEPS), dS = new Float64Array(GLOW_STEPS), sizesDust = new Float64Array(GLOW_STEPS), sizesYoung = new Float64Array(GLOW_STEPS), dm = new Float64Array(GLOW_STEPS);
+    const sMid = new Float64Array(GLOW_STEPS), dS = new Float64Array(GLOW_STEPS), sizesYoung = new Float64Array(GLOW_STEPS), dm = new Float64Array(GLOW_STEPS);
     for (let i = 0; i < GLOW_STEPS; i++) {
       const a = 0.004 * Math.pow(GLOW_RATIO, i), b = a * GLOW_RATIO;
       sMid[i] = 0.5 * (a + b); dS[i] = b - a;
       // (A size of cloud can be told apart while its waves' halves cover a dot or more.)
       const dot = sMid[i] * texel;
-      sizesDust[i] = clamp(Math.log2(THIN_LARGEST / (2.2 * dot)) + 1, 0, THIN_SIZES);
       sizesYoung[i] = clamp(Math.log2(0.6 / (2.2 * dot)) + 1, 0, 5);
       dm[i] = 5 * Math.log10(sMid[i] * 100);                                          // (the distance's magnitudes: 10 pc is 0)
     }
-    return (this.steps = { texel, sMid, dS, sizesDust, sizesYoung, dm });
+    return (this.steps = { texel, sMid, dS, sizesYoung, dm });
   }
 
   private evS = new Float64Array(64); private evL = new Float64Array(64);
@@ -666,7 +717,7 @@ export class Sky {
    * points are counted.
    */
   glowToward(dx: number, dy: number, dz: number, texel: number, out: Float32Array, at: number): void {
-    const o = this.p.at, g = this.g, st = this.stepsFor(texel), { sMid, dS, sizesDust, sizesYoung, dm } = st;
+    const o = this.p.at, g = this.g, st = this.stepsFor(texel), { sMid, dS, sizesYoung, dm } = st;
     const evS = this.evS, evL = this.evL;
     const kd = DUST_COLOUR, cy = this.colYoung, cs = this.colOld, ci = this.colInner, cb = this.colBulge, ct = this.colThick;
     const limit = this.p.limit, UNIT = 1e5;                                            // (a cubic parsec's light along a kpc, a steradian)
@@ -687,13 +738,14 @@ export class Sky {
     const cl = this.cl, ncl = cl.toward(dx, dy, dz, texel), cAt = cl.at, cTau = cl.tau;
     // (Near the eye the thin dust is as thick as the place's known clouds stand toward there.)
     const haze = this.hazeToward(dx, dy, dz), hazeTo = this.p.known?.haze.reach ?? 0;
+    this.sheetsToward(dx, dy, dz, texel);
     let ev = 0, ce = 0, tau = 0, r = 0, gg = 0, b = 0;
     for (let i = 0; i < GLOW_STEPS; i++) {
       const s = sMid[i], px = o[0] + dx * s, py = o[1] + dy * s, pz = o[2] + dz * s;
       if (pz > zTop || pz < -zTop) break;
       const R = Math.sqrt(px * px + py * py);
       if (R > rEnd && px * dx + py * dy > 0) break;
-      const rho = this.dustAt(px, py, pz, R, sizesDust[i], dS[i], s < hazeTo ? 1 : s < 1.5 * hazeTo ? 3 - (2 * s) / hazeTo : 0, haze);
+      const rho = this.dustAt(px, py, pz, R, this.unevenAt(s), s < hazeTo ? 1 : s < 1.5 * hazeTo ? 3 - (2 * s) / hazeTo : 0, haze);
       const dtau = rho * dS[i], end = s + 0.5 * dS[i];
       // (Pink clouds passed on this step shine through the dust so far, and through the clouds before them.)
       while (ev < nev && evS[ev] < end) {
@@ -717,9 +769,13 @@ export class Sky {
         const inner = clamp((8.2 - R) / 5.5, 0, 1), co0 = cs[0] + (ci[0] - cs[0]) * inner, co1 = cs[1] + (ci[1] - cs[1]) * inner, co2 = cs[2] + (ci[2] - cs[2]) * inner;
         const lo = old * fo * this.lightOld * dS[i] * UNIT, lb = bulge * fo * this.lightOld * dS[i] * UNIT, ly = young * fy * this.lightYoung * dS[i] * UNIT;
         const t0r = Math.exp(-kd[0] * tm), t0g = Math.exp(-kd[1] * tm), t0b = Math.exp(-kd[2] * tm);
-        r += (lo * (co0 + (ct[0] - co0) * thick) + lb * cb[0] + ly * cy[0]) * t0r;
-        gg += (lo * (co1 + (ct[1] - co1) * thick) + lb * cb[1] + ly * cy[1]) * t0g;
-        b += (lo * (co2 + (ct[2] - co2) * thick) + lb * cb[2] + ly * cy[2]) * t0b;
+        // (The faint share's own colour: whiter than the whole kind's where the bright ones stand alone as points.)
+        const ty = this.tintYoung, to = this.tintOld, q = 3 * t0;
+        const yr = ty[q] + (ty[q + 3] - ty[q]) * tf, yg = ty[q + 1] + (ty[q + 4] - ty[q + 1]) * tf, yb = ty[q + 2] + (ty[q + 5] - ty[q + 2]) * tf;
+        const or = to[q] + (to[q + 3] - to[q]) * tf, og = to[q + 1] + (to[q + 4] - to[q + 1]) * tf, ob = to[q + 2] + (to[q + 5] - to[q + 2]) * tf;
+        r += ((lo * (co0 + (ct[0] - co0) * thick) + lb * cb[0]) * or + ly * cy[0] * yr) * t0r;
+        gg += ((lo * (co1 + (ct[1] - co1) * thick) + lb * cb[1]) * og + ly * cy[1] * yg) * t0g;
+        b += ((lo * (co2 + (ct[2] - co2) * thick) + lb * cb[2]) * ob + ly * cy[2] * yb) * t0b;
       }
       tau += dtau;
       if (tau > 60) break;
@@ -833,10 +889,10 @@ export class Sky {
     const o = this.p.at, haze = this.hazeToward(dx, dy, dz), hazeTo = this.p.known?.haze.reach ?? 0;
     let tau = 0, a = 0.004;
     if (dist <= a) return 0;
+    this.sheetsToward(dx, dy, dz, texel);
     for (;;) {
       const b = Math.min(a * 1.09, dist), s = 0.5 * (a + b), px = o[0] + dx * s, py = o[1] + dy * s, pz = o[2] + dz * s;
-      const sizes = clamp(Math.log2(THIN_LARGEST / (2.2 * s * texel)) + 1, 0, THIN_SIZES);
-      tau += this.dustAt(px, py, pz, Math.sqrt(px * px + py * py), sizes, b - a, s < hazeTo ? 1 : s < 1.5 * hazeTo ? 3 - (2 * s) / hazeTo : 0, haze) * (b - a);
+      tau += this.dustAt(px, py, pz, Math.sqrt(px * px + py * py), this.unevenAt(s), s < hazeTo ? 1 : s < 1.5 * hazeTo ? 3 - (2 * s) / hazeTo : 0, haze) * (b - a);
       if (b >= dist) break;
       a = b;
     }
@@ -958,19 +1014,26 @@ const GLOW_STEPS = 168, GLOW_RATIO = 1.055, PINK_LON = 180, PINK_LAT = 90;
  * of 8.2 kpc the gas that gathers into dust thins faster; the old stars' disc flares outward; the knot of gas in the
  * very middle (optical depth a kiloparsec); how far the disc's turning winds the thin dust's waves.
  */
-const DUST_LOW = 0.65, DUST_HIGH = 1.1, DUST_OUT = 0.62, DISC_FLARE = 0.16, DUST_KNOT = 27, DUST_WOUND = 1.0;
+const DUST_LOW = 0.65, DUST_HIGH = 1.1, DUST_OUT = 0.62, DISC_FLARE = 0.16, DUST_KNOT = 27;
 /**
- * The thin dust's waves: the largest (kpc), how many sizes, each size's strength against the one before, how uneven;
- * how many times more than the clouds it gathers into the arms' lanes; how fast it thins outward of 8.2 kpc (kpc).
+ * The thin dust's unevenness on the sky (`sheetsToward`): its longest wave (kpc), how many sizes, each size's strength
+ * against the one before, how uneven each size is (the spread of the logarithm), how much flatter along the disc its
+ * shapes are; how many times more than the clouds it gathers into the arms' lanes; how fast it thins outward of
+ * 8.2 kpc (kpc).
  */
-const THIN_LARGEST = 1.0, THIN_SIZES = 11, THIN_GAIN = 1.0, THIN_ROUGH = 0.5, THIN_ARMS = 2, THIN_OUT = 4.3;
+const THIN_LARGEST = 0.16, THIN_SIZES = 9, THIN_GAIN = 1.0, THIN_ROUGH = 0.45, THIN_FLAT = 1.6, THIN_ARMS = 2, THIN_OUT = 4.3;
+/** The stretches of the way outward that each hold their own share of thin dust: how many, the first one's start (kpc), each one's length against the one before. */
+const SHEETS = 13, SHEET_FROM = 0.04, SHEET_RATIO = 1.6;
 /** Near an eye whose sky is known: the least and the most thin dust toward a direction, against the gas at the eye's own place. */
 const HAZE_LEAST = 0.6, HAZE_MOST = 8;
+/** How far toward an arm's inner side its lane of gas lies from its stars' middle line (kpc). */
+const ARM_LANE = 0.1;
 /**
  * The clouds by lot: the most gas a place holds between the arms against 8.2 kpc's (for the lot), a cloud's wide
- * thin blot's weight; and the radius of the ball about the eye on which the known clouds' waves are read (kpc).
+ * thin blot's weight; and the radius of the ball about the eye on which the known clouds' waves are read (kpc), with
+ * the size on the sky by which their waves and streams are measured (degrees).
  */
-const CLOUD_TOP = 3.6, CLOUD_VEIL = 0.42, KNOWN_REF = 0.25;
+const CLOUD_TOP = 3.6, CLOUD_VEIL = 0.42, KNOWN_REF = 0.25, KNOWN_SIZE = 2;
 /**
  * A pink cloud's whole light (stars of magnitude 0, from a kiloparsec) for a cluster's light of 1 and a radius of
  * 1 pc, before the galaxy's `pink.light`: its glow summed through its ball (a third of the ball glows, on average).

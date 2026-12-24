@@ -1,8 +1,16 @@
 // The dust's clouds for the sky's maker (D1045): each cloud a thing of its own, seen as a screen before the light
 // behind it. Dust spread evenly along a long line of sight averages away: the eye would see a smooth glow. What breaks
 // the real band into lanes, bays and islands is gas gathered into clouds, each thin against its distance. So a cloud
-// here is a group of soft blots (where its gas stands, and how much: by lot, or by what is known of a real cloud), and
-// within the blots the gas is gathered where waves of every size, drawn by lot, run high: an edge, holes, cores.
+// here is a group of soft blots (where its gas stands, and how much: by lot, or by what is known of a real cloud).
+//
+// The gas within the blots (D1049). A stirred gas does not stand in billows: its streams run together, and where they
+// meet the gas is pressed into sheets and threads, with cores where threads cross, and what is left between is a thin
+// veil. So a cloud's gas is first uneven at every size (waves by lot, as before), then each bit of it is carried
+// along by streams drawn by lot (the slope of waves of several sizes: toward where they run high), and where it ends
+// is where it is seen: threads where the streams meet, a veil where they part. The gas is carried, not made: a cloud
+// holds the dust its blots say, whatever its shapes. A cloud is worked out once, as a picture of its own on the sky
+// about its middle, as fine as the sky's dots; a cloud the eye stands within, or one that spans too much of the sky
+// for one picture, is drawn the plain way (waves alone).
 import { wavesOf, type Waves } from './sky-noise.ts';
 
 const clamp = (x: number, a: number, b: number): number => (x < a ? a : x > b ? b : x);
@@ -41,8 +49,42 @@ export interface CloudRules {
    * more optical depth, over a rise `edgeSoft` wide (in the gas's logarithm).
    */
   edgeAt: number; edgeJump: number; edgeSoft: number;
+  /**
+   * The gathering (D1049). The finest dot a cloud is worked out at (radians on the sky) and how many steps a dot its
+   * gas is followed at; the share of its gas that stays a veil where it stood, and the veil's own unevenness (the
+   * spread of its logarithm; its longest wave against the cloud's size; how many sizes; each size's strength against
+   * the one before).
+   */
+  dot: number; steps: number;
+  veil: number; veilRough: number; veilGrain: number; veilSizes: number; veilGain: number;
+  /**
+   * The gas before it is carried: the spread of its logarithm, its longest wave against the cloud's size, sizes, each
+   * size's strength against the one before. The streams: how hard they press at their longest wave (1: the gas just
+   * meets where they run together), that wave against the cloud's size, how many sizes, each size's pressing against
+   * the one before, and how many times longer than wide the streams' shapes are at the least (a cloud's own drawing
+   * out, if more). How far the gas's picture is softened (dots).
+   */
+  massRough: number; massGrain: number; massSizes: number; massGain: number;
+  gather: number; gatherGrain: number; gatherSizes: number; gatherFall: number; gatherLong: number;
+  soft: number;
 }
-export const CLOUD_RULES: CloudRules = { grain: 3, sizes: 9, gain: 0.7, depth: 1.0, denser: 1, rough: 0.8, warp: 0, drawn: 1, drawnSizes: 3, knots: 0, knotAt: 1.2, calm: 1, edgeAt: 1.0, edgeJump: 1.0, edgeSoft: 0.4 };
+export const CLOUD_RULES: CloudRules = {
+  grain: 3, sizes: 9, gain: 0.7, depth: 1.3, denser: 1, rough: 0.8, warp: 0, drawn: 1, drawnSizes: 3, knots: 0, knotAt: 1.2, calm: 1, edgeAt: 1.0, edgeJump: 1.0, edgeSoft: 0.4,
+  dot: Math.PI / 2048, steps: 2,
+  veil: 0.75, veilRough: 0.3, veilGrain: 3, veilSizes: 8, veilGain: 0.85,
+  massRough: 0.5, massGrain: 1.0, massSizes: 4, massGain: 0.7,
+  gather: 0.6, gatherGrain: 1.0, gatherSizes: 5, gatherFall: 0.7, gatherLong: 1.3,
+  soft: 0.7,
+};
+/** How much unit waves curve (two ways summed: the spread of it), measured. */
+const CURVING = 17.7;
+/** A cloud's picture: the most dots it may hold, the widest it may reach across and up (radians), and the coarsest it is made (dots doubled so many times). */
+const PICTURE_MOST = 24e6, PICTURE_ACROSS = 2.6, PICTURE_UP = 1.3, PICTURE_LEVELS = 6;
+
+/** A cloud's own frame on the sky: its middle, the way along it and across, and how far its gas reaches. */
+interface Frame { cx: number; cy: number; cz: number; ax: number; ay: number; az: number; bx: number; by: number; bz: number; lon0: number; lon1: number; lat0: number; lat1: number; pictures: (Picture | null | undefined)[] }
+/** A cloud as it is seen: its optical depth, dot by dot, in its frame. */
+interface Picture { step: number; w: number; h: number; tau: Float32Array }
 
 /** The longest wave of all (kpc), and how far out a blot reaches against its radius. */
 const TOP = 0.4, REACH = 2.6;
@@ -62,6 +104,8 @@ export class Clouds {
   private gRef: number[] = []; private gShift: number[] = [];
   /** The way each cloud's gas is drawn out (a direction), and how many times longer than wide its shapes are. */
   private gAx: number[] = []; private gAy: number[] = []; private gAz: number[] = []; private gLong: number[] = [];
+  /** Each cloud's own size (kpc; 0: its widest blot's radius), its blots, and its frame on the sky (null: drawn the plain way). */
+  private gSize: number[] = []; private gBlots: Int32Array[] = []; private gFrame: (Frame | null | undefined)[] = [];
   private gStamp = new Int32Array(0); private gSlot = new Int32Array(0);
   private stamp = 0;
   private cellFrom = new Int32Array(1); private cellList = new Int32Array(0);
@@ -85,10 +129,12 @@ export class Clouds {
   /**
    * A new cloud. Its waves are read on a ball about the eye, so that a cloud is seen as it would be from the side
    * whatever its blots' distances: of radius `ref` (kpc), or through its middle if a place is given. Winds and the
-   * disc's turning draw a cloud's gas out into streamers: along `way`, `long` times longer than wide.
+   * disc's turning draw a cloud's gas out into streamers: along `way`, `long` times longer than wide. `size`: the
+   * cloud's own size (kpc), by which its waves and streams are measured; its widest blot's radius if none is given.
    */
-  cloud(ref: number, middle?: readonly number[] | null, way?: readonly number[], long = 1): number {
+  cloud(ref: number, middle?: readonly number[] | null, way?: readonly number[], long = 1, size = 0): number {
     const id = this.gRef.length;
+    this.gSize.push(size);
     if (middle) ref = Math.max(Math.hypot(middle[0] - this.eye[0], middle[1] - this.eye[1], middle[2] - this.eye[2]), 0.01);
     this.gRef.push(ref); this.gShift.push((id * 0.61803398875) % 1);
     const n = way ? Math.hypot(way[0], way[1], way[2]) : 0;
@@ -108,6 +154,12 @@ export class Clouds {
     const n = this.bx.length, o = this.eye;
     this.X = Float64Array.from(this.bx); this.Y = Float64Array.from(this.by); this.Z = Float64Array.from(this.bz); this.R = Float64Array.from(this.br); this.W = Float64Array.from(this.bw); this.G = Int32Array.from(this.bg);
     this.gStamp = new Int32Array(this.gRef.length); this.gSlot = new Int32Array(this.gRef.length);
+    // (Each cloud's blots, and its frame to be found when it is first seen.)
+    const each1 = new Int32Array(this.gRef.length);
+    for (let i = 0; i < n; i++) each1[this.G[i]]++;
+    this.gBlots = Array.from(each1, (c) => new Int32Array(c)); each1.fill(0);
+    for (let i = 0; i < n; i++) { const g = this.G[i]; this.gBlots[g][each1[g]++] = i; }
+    this.gFrame = new Array(this.gRef.length).fill(undefined);
     const counts = new Int32Array(CELL_LON * CELL_LAT + 1);
     // (Twice over: first how many each cell holds, then which.)
     const each = (put: (cell: number, i: number) => void): void => {
@@ -168,7 +220,9 @@ export class Clouds {
       const px = dx * ref, py = dy * ref, pz = dz * ref, dot = texel * ref;
       const long = 1 + (this.gLong[g] - 1) * this.rules.drawn;
       let col: number;
-      if (long > 1.001) {
+      const seen = this.rules.gather > 0 || this.rules.veil < 1 ? this.seen(g, dx, dy, dz, texel) : -1;
+      if (seen >= 0) col = seen;
+      else if (long > 1.001) {
         // (Drawn out: the waves are read closer together across the cloud's way, farther apart along it.)
         const ux = this.gAx[g], uy = this.gAy[g], uz = this.gAz[g], across = Math.sqrt(long), along = (px * ux + py * uy + pz * uz) * (1 - 1 / long);
         col = this.column(S, (r * ref) / t, px + sh, py + 1.7 * sh, pz + 0.3 * sh, dot, across * (px - along * ux) + sh, across * (py - along * uy) + 1.7 * sh, across * (pz - along * uz) + 0.3 * sh, across);
@@ -180,6 +234,185 @@ export class Clouds {
       this.at[p] = t; this.tau[p] = col; this.deep[p] = r;
     }
     return m;
+  }
+
+  /** A cloud's optical depth toward a direction from its picture (for dots `texel` wide), or -1 if it has none. */
+  private seen(g: number, dx: number, dy: number, dz: number, texel: number): number {
+    let f = this.gFrame[g];
+    if (f === undefined) f = this.gFrame[g] = this.frameOf(g);
+    if (!f) return -1;
+    const c = this.rules, level = clamp(Math.round(Math.log2(texel / c.dot)), 0, PICTURE_LEVELS);
+    let p = f.pictures[level];
+    if (p === undefined) p = f.pictures[level] = this.pictureOf(g, f, c.dot * Math.pow(2, level));
+    if (!p) return -1;
+    const x0 = dx * f.cx + dy * f.cy + dz * f.cz, x1 = dx * f.ax + dy * f.ay + dz * f.az, x2 = dx * f.bx + dy * f.by + dz * f.bz;
+    const x = (Math.atan2(x1, x0) - f.lon0) / p.step - 0.5, y = (Math.asin(clamp(x2, -1, 1)) - f.lat0) / p.step - 0.5;
+    const i = Math.floor(x), j = Math.floor(y);
+    if (i < 0 || j < 0 || i >= p.w - 1 || j >= p.h - 1) return 0;
+    const u = x - i, v = y - j, a = j * p.w + i, t = p.tau;
+    return (t[a] * (1 - u) + t[a + 1] * u) * (1 - v) + (t[a + p.w] * (1 - u) + t[a + p.w + 1] * u) * v;
+  }
+
+  /** A cloud's frame: about the middle of its dust as the eye sees it, its long way along its own drawing out. */
+  private frameOf(g: number): Frame | null {
+    const o = this.eye, list = this.gBlots[g], X = this.X, Y = this.Y, Z = this.Z, R = this.R, W = this.W;
+    let mx = 0, my = 0, mz = 0, wide = 0;
+    for (let q = 0; q < list.length; q++) {
+      const b = list[q], ex = X[b] - o[0], ey = Y[b] - o[1], ez = Z[b] - o[2], d = Math.hypot(ex, ey, ez);
+      if (d <= REACH * R[b] * 1.05) return null;                                       // (the eye stands within it)
+      const m = (W[b] * R[b] * R[b]) / (d * d * d);
+      mx += m * ex; my += m * ey; mz += m * ez; wide = Math.max(wide, R[b]);
+    }
+    const mn = Math.hypot(mx, my, mz);
+    if (!(mn > 0)) return null;
+    const cx = mx / mn, cy = my / mn, cz = mz / mn;
+    // Along: the cloud's own way, or any way across the line of sight.
+    let ax = this.gAx[g], ay = this.gAy[g], az = this.gAz[g];
+    if (this.gLong[g] <= 1) { if (Math.abs(cz) < 0.9) { ax = 0; ay = 0; az = 1; } else { ax = 1; ay = 0; az = 0; } }
+    let along = ax * cx + ay * cy + az * cz;
+    ax -= along * cx; ay -= along * cy; az -= along * cz;
+    let an = Math.hypot(ax, ay, az);
+    if (an < 0.05) { if (Math.abs(cz) < 0.9) { ax = 0; ay = 0; az = 1; } else { ax = 1; ay = 0; az = 0; } along = ax * cx + ay * cy + az * cz; ax -= along * cx; ay -= along * cy; az -= along * cz; an = Math.hypot(ax, ay, az); }
+    ax /= an; ay /= an; az /= an;
+    const bx = cy * az - cz * ay, by = cz * ax - cx * az, bz = cx * ay - cy * ax;
+    // How far its gas reaches: its blots, and a margin for what the streams carry.
+    if (!(this.gSize[g] > 0)) this.gSize[g] = wide;
+    const pad = (0.6 * this.rules.gatherGrain * this.gSize[g]) / this.gRef[g] + 3 * this.rules.dot;
+    let lon0 = 9, lon1 = -9, lat0 = 9, lat1 = -9;
+    for (let q = 0; q < list.length; q++) {
+      const b = list[q], ex = X[b] - o[0], ey = Y[b] - o[1], ez = Z[b] - o[2], d = Math.hypot(ex, ey, ez);
+      const x0 = (ex * cx + ey * cy + ez * cz) / d, x1 = (ex * ax + ey * ay + ez * az) / d, x2 = (ex * bx + ey * by + ez * bz) / d;
+      const lat = Math.asin(clamp(x2, -1, 1)), lon = Math.atan2(x1, x0), a = Math.asin(Math.min(1, (REACH * R[b]) / d)) + pad;
+      if (Math.abs(lat) + a > PICTURE_UP) return null;
+      const half = a / Math.cos(Math.abs(lat) + a);
+      lon0 = Math.min(lon0, lon - half); lon1 = Math.max(lon1, lon + half); lat0 = Math.min(lat0, lat - a); lat1 = Math.max(lat1, lat + a);
+    }
+    if (lon1 - lon0 > PICTURE_ACROSS || lon0 < -Math.PI / 2 || lon1 > Math.PI / 2) return null;
+    return { cx, cy, cz, ax, ay, az, bx, by, bz, lon0, lon1, lat0, lat1, pictures: [] };
+  }
+
+  /**
+   * A cloud's picture for dots `step` wide: its gas, uneven by lot, carried by the streams to where it is seen.
+   * (Followed `steps` times a dot each way; each bit's dust is shared among the four dots about where it ends.)
+   */
+  private pictureOf(g: number, f: Frame, step: number): Picture | null {
+    const c = this.rules, ss = Math.max(1, Math.round(c.steps)), d = step / ss;
+    const w = Math.ceil((f.lon1 - f.lon0) / step) + 1, h = Math.ceil((f.lat1 - f.lat0) / step) + 1;
+    if (w * h > PICTURE_MOST) return null;
+    const wq = w * ss, hq = h * ss, o = this.eye, list = this.gBlots[g], X = this.X, Y = this.Y, Z = this.Z, R = this.R, W = this.W;
+    const ref = this.gRef[g], size = this.gSize[g], sh = this.gShift[g] * 97;
+    // (The steps' places: one more all round for the streams' slopes.)
+    const cosLon = new Float64Array(wq + 2), sinLon = new Float64Array(wq + 2), cosLat = new Float64Array(hq + 2), sinLat = new Float64Array(hq + 2);
+    for (let i = -1; i <= wq; i++) { const a = f.lon0 + (i + 0.5) * d; cosLon[i + 1] = Math.cos(a); sinLon[i + 1] = Math.sin(a); }
+    for (let j = -1; j <= hq; j++) { const a = f.lat0 + (j + 0.5) * d; cosLat[j + 1] = Math.cos(a); sinLat[j + 1] = Math.sin(a); }
+    // The blots' sum.
+    const S = new Float32Array(wq * hq), lim = REACH * REACH;
+    for (let q = 0; q < list.length; q++) {
+      const b = list[q], ex = X[b] - o[0], ey = Y[b] - o[1], ez = Z[b] - o[2], dist = Math.hypot(ex, ey, ez), r = R[b], wgt = W[b];
+      const b0 = (ex * f.cx + ey * f.cy + ez * f.cz) / dist, b1 = (ex * f.ax + ey * f.ay + ez * f.az) / dist, b2 = (ex * f.bx + ey * f.by + ez * f.bz) / dist;
+      const lat = Math.asin(clamp(b2, -1, 1)), lon = Math.atan2(b1, b0), a = Math.asin(Math.min(1, (REACH * r) / dist)), k2 = (dist * dist) / (r * r);
+      const j0 = Math.max(0, Math.floor((lat - a - f.lat0) / d)), j1 = Math.min(hq - 1, Math.ceil((lat + a - f.lat0) / d));
+      for (let j = j0; j <= j1; j++) {
+        const cl = cosLat[j + 1], sl = sinLat[j + 1], half = a / Math.max(cl, 0.05) + d;
+        const i0 = Math.max(0, Math.floor((lon - half - f.lon0) / d)), i1 = Math.min(wq - 1, Math.ceil((lon + half - f.lon0) / d));
+        for (let i = i0; i <= i1; i++) {
+          const dotp = cl * (cosLon[i + 1] * b0 + sinLon[i + 1] * b1) + sl * b2;
+          if (dotp <= 0) continue;
+          const q2 = k2 * (1 - dotp * dotp);
+          if (q2 >= lim) continue;
+          const u = 1 - q2 / lim;
+          S[j * wq + i] += wgt * Math.exp(-0.5 * q2) * u * u;
+        }
+      }
+    }
+    // The gas before it is carried (uneven by lot), and the streams' wave (their slope is the stream).
+    const wv = this.waves, bend = this.bend, unit = ref / size, long = Math.max(c.gatherLong, this.gLong[g]), sl2 = Math.sqrt(long);
+    const dotSize = (step * ref) / size;                                               // (a dot, in the cloud's sizes)
+    // (A size of wave counts while its half covers a dot or more.)
+    const mAmp: number[] = [], mAll = (() => { let a = 0; for (let k = 0; k < c.massSizes; k++) a += Math.pow(c.massGain, 2 * k); return a; })();
+    for (let k = 0; k < c.massSizes; k++) mAmp.push(Math.pow(c.massGain, k) * clamp(Math.log2(c.massGrain / Math.pow(LAC, k) / (2.2 * dotSize)) + 1, 0, 1));
+    const gAmp: number[] = [], gWave: number[] = [];
+    for (let k = 0; k < c.gatherSizes; k++) {
+      const wave = c.gatherGrain / Math.pow(LAC, k), fade = clamp(Math.log2(wave / sl2 / (3 * dotSize)) + 1, 0, 1);
+      // (So strong that the gas's meeting is `gather` at this size: by how much unit waves curve.)
+      gAmp.push((c.gather * Math.pow(c.gatherFall, k) * fade * (wave / unit) * (wave / unit)) / (CURVING * Math.sqrt(0.5 * (long * long + 1 / (long * long)))));
+      gWave.push(wave);
+    }
+    const kk = c.massRough / Math.sqrt(mAll);
+    const M = new Float32Array(wq * hq), phi = new Float32Array((wq + 2) * (hq + 2));
+    const anyStream = c.gather > 0 && gAmp.some((a) => a > 0);
+    for (let j = -1; j <= hq; j++) {
+      const cl = cosLat[j + 1], sl = sinLat[j + 1], v = sl * unit;
+      for (let i = -1; i <= wq; i++) {
+        const u = cl * sinLon[i + 1] * unit, z = cl * cosLon[i + 1] * unit;
+        if (anyStream) {
+          let p = 0;
+          for (let k = 0; k < gAmp.length; k++) if (gAmp[k] > 0) { const wl = gWave[k]; p += gAmp[k] * bend(u / (wl * sl2) + sh + 7.7 * k, (v * sl2) / wl + 1.7 * sh + 3.1 * k, z / wl + 0.3 * sh + 1.3 * k); }
+          phi[(j + 1) * (wq + 2) + i + 1] = p;
+        }
+        if (i < 0 || j < 0 || i >= wq || j >= hq) continue;
+        const s0 = S[j * wq + i];
+        if (s0 <= 0) continue;
+        let qx = u / c.massGrain + sh, qy = v / c.massGrain + 1.7 * sh, qz = z / c.massGrain + 0.3 * sh, sum = 0, got = 0;
+        for (let k = 0; k < mAmp.length; k++) {
+          const a = mAmp[k];
+          if (a > 0) { sum += a * wv(qx, qy, qz); got += a * a; }
+          const rx = LAC * (M00 * qx + M01 * qy + M02 * qz) + 5.3, ry = LAC * (M10 * qx + M11 * qy + M12 * qz) + 1.7, rz = LAC * (M20 * qx + M21 * qy + M22 * qz) + 8.9;
+          qx = rx; qy = ry; qz = rz;
+        }
+        M[j * wq + i] = s0 * Math.exp(kk * sum - 0.5 * kk * kk * got);
+      }
+    }
+    // Each bit of gas carried to where it is seen.
+    const acc = new Float32Array(w * h), carried = 1 - c.veil;
+    if (carried > 0) for (let j = 0; j < hq; j++) {
+      const cl = Math.max(cosLat[j + 1], 0.05), row = (j + 1) * (wq + 2);
+      for (let i = 0; i < wq; i++) {
+        const m = M[j * wq + i];
+        if (m <= 0) continue;
+        let x = (i + 0.5) / ss - 0.5, y = (j + 0.5) / ss - 0.5;
+        if (anyStream) {
+          const a = row + i + 1, gl = (phi[a + 1] - phi[a - 1]) / (2 * d), gb = (phi[a + wq + 2] - phi[a - wq - 2]) / (2 * d);
+          x += gl / (cl * cl) / step; y += gb / step;
+        }
+        const xi = Math.floor(x), yi = Math.floor(y);
+        if (xi < 0 || yi < 0 || xi >= w - 1 || yi >= h - 1) continue;
+        const fx = x - xi, fy = y - yi, mm = m * cl, at = yi * w + xi;
+        acc[at] += mm * (1 - fx) * (1 - fy); acc[at + 1] += mm * fx * (1 - fy); acc[at + w] += mm * (1 - fx) * fy; acc[at + w + 1] += mm * fx * fy;
+      }
+    }
+    // Softened a little, so that no thread is a dot wide and sharp.
+    if (c.soft > 0 && carried > 0) {
+      const e = Math.exp(-0.5 / (c.soft * c.soft)), k0 = 1 / (1 + 2 * e), k1 = e / (1 + 2 * e), tmp = new Float32Array(w * h);
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = j * w + i; tmp[a] = k0 * acc[a] + k1 * ((i > 0 ? acc[a - 1] : 0) + (i < w - 1 ? acc[a + 1] : 0)); }
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = j * w + i; acc[a] = k0 * tmp[a] + k1 * ((j > 0 ? tmp[a - w] : 0) + (j < h - 1 ? tmp[a + w] : 0)); }
+    }
+    // The picture: the veil where it stood (uneven by its own lot), and the carried gas.
+    const tau = new Float32Array(w * h), vAll = (() => { let a = 0; for (let k = 0; k < c.veilSizes; k++) a += Math.pow(c.veilGain, 2 * k); return a; })(), vk = c.veilRough / Math.sqrt(vAll);
+    const vAmp: number[] = [];
+    for (let k = 0; k < c.veilSizes; k++) vAmp.push(Math.pow(c.veilGain, k) * clamp(Math.log2(c.veilGrain / Math.pow(LAC, k) / (2.2 * dotSize)) + 1, 0, 1));
+    for (let j = 0; j < h; j++) {
+      const lat = f.lat0 + (j + 0.5) * step, cl = Math.max(Math.cos(lat), 0.05), sl = Math.sin(lat);
+      for (let i = 0; i < w; i++) {
+        let s0 = 0;
+        for (let b = 0; b < ss; b++) for (let a = 0; a < ss; a++) s0 += S[(j * ss + b) * wq + i * ss + a];
+        s0 /= ss * ss;
+        let t = (carried * acc[j * w + i]) / (ss * ss * cl);
+        if (c.veil > 0 && s0 > 0) {
+          const lon = f.lon0 + (i + 0.5) * step, u = cl * Math.sin(lon) * unit, v = sl * unit, z = cl * Math.cos(lon) * unit;
+          let qx = u / c.veilGrain + sh + 41.7, qy = v / c.veilGrain + 1.7 * sh + 41.7, qz = z / c.veilGrain + 0.3 * sh + 41.7, sum = 0, got = 0;
+          for (let k = 0; k < vAmp.length; k++) {
+            const a = vAmp[k];
+            if (a > 0) { sum += a * wv(qx, qy, qz); got += a * a; }
+            const rx = LAC * (M00 * qx + M01 * qy + M02 * qz) + 5.3, ry = LAC * (M10 * qx + M11 * qy + M12 * qz) + 1.7, rz = LAC * (M20 * qx + M21 * qy + M22 * qz) + 8.9;
+            qx = rx; qy = ry; qz = rz;
+          }
+          t += c.veil * s0 * Math.exp(vk * sum - 0.5 * vk * vk * got);
+        }
+        tau[j * w + i] = c.depth * t;
+      }
+    }
+    return { step, w, h, tau };
   }
 
   /**
