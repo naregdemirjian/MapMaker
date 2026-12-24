@@ -4,6 +4,7 @@
 import { THEME_FIELDS, STAR_FIELDS, ROUTE_FIELDS, cleanValue, type LookValues } from './fields.ts';
 import { luminance } from './colour.ts';
 import { SPACE_VALUES } from './space-fields.ts';
+import { CLASS_INK } from './survey-marks.ts';
 
 export type StarKind = 'major' | 'capital';
 export const STAR_KINDS: StarKind[] = ['major', 'capital'];
@@ -75,6 +76,17 @@ const BASE: LookValues = {
   'diagram.stop': 6.6, 'diagram.ring': 2.1, 'diagram.meet': 1.3, 'diagram.end': 1.4, 'diagram.open': 0.7, 'diagram.fill': '#ffffff', 'diagram.ink': '#1b1f27', 'diagram.capital': true,
   'stops.off': 0.5, 'stops.offSize': 1, 'names.routes': 'rule', 'names.meetWeight': false, 'names.offLines': false,
   'legend.routeList': false, 'legend.routeTime': true, 'legend.routeMost': 12, 'diagram.panelRound': 10, 'diagram.scaleBar': true,
+
+  // (D6019) The Survey chart's own settings: used only by a look that chooses those drawings (but for the general
+  // switches, which are off, on or as before in every look before it: names thinned by brightness, names off the
+  // stars, bold names, the form of the line of data, powers drawn, labels clear of names, bearings in three digits).
+  'survey.large': 9.3, 'survey.small': 1.7, 'survey.bend': 1.25, 'survey.bright': 0.5, 'survey.dim': 15.5, 'survey.rim': 0.55, 'survey.rimWidth': 1, 'survey.ink': '#1c222e', 'survey.ties': 0.6,
+  'survey.O': CLASS_INK.O, 'survey.B': CLASS_INK.B, 'survey.A': CLASS_INK.A, 'survey.F': CLASS_INK.F, 'survey.G': CLASS_INK.G, 'survey.K': CLASS_INK.K, 'survey.M': CLASS_INK.M,
+  'survey.L': CLASS_INK.L, 'survey.T': CLASS_INK.T, 'survey.W': CLASS_INK.W, 'survey.other': CLASS_INK['?'],
+  'survey.heights': true, 'survey.heightScale': 1.6, 'survey.heightMost': 26, 'survey.heightLeast': 0.5, 'survey.foot': 5, 'survey.marksFor': 6, 'survey.stalksFor': 2,
+  'names.thin': false, 'names.thinMost': 36, 'names.thinNear': 0.25, 'names.offStars': false, 'names.brightBold': false, 'names.brightShare': 0.35,
+  'names.dataForm': 'words', 'names.dataThin': 0.5, 'names.dataFont': 'names', 'territory.shown': true, 'places.clearNames': false, 'bearings.form': 'three',
+  'survey.facts': true, 'survey.date': true, 'survey.scaleBar': true, 'survey.keyClass': true, 'survey.keyBright': true, 'survey.keyHeight': true,
 
   'background.colour': '#0e1830', 'background.edge': '#03050b',
   'background.nebula': 0.45, 'background.nebulaColour': '#27408f', 'background.nebulaColour2': '#6a2c7a', 'background.nebulaSize': 45, 'background.nebulaSeed': 7,
@@ -194,6 +206,30 @@ const DIAGRAM: LookValues = {
 /** (D6018) Every kind of route as an even solid line with stops and lengths: in a diagram routes are told apart by colour. */
 const DIAGRAM_ROUTES: Record<string, LookValues> = Object.fromEntries(['trade', 'jump', 'patrol', 'frontier', 'journey'].map((k) => [k, { 'lanes.width': 7.5, 'lanes.dash': 'solid', 'lanes.label': 'distance', 'lanes.glow': 0, 'lanes.arrows': k === 'journey' ? 'end' : 'none', ...(k === 'journey' ? { 'lanes.trail': 'ahead' } : {}) }]));
 
+/** (D6019) What the two Survey charts share: the drawings and their measures (colours apart). */
+const SURVEY: LookValues = {
+  'space.kind': 'paper', 'stars.kind': 'survey', 'territory.kind': 'flat', 'routes.kind': 'lines', 'frame.kind': 'survey', 'regions.style': 'soft',
+  'paper.tooth': 0.2, 'paper.toothSize': 1,
+  // Rings with bearings in the chart's own hand: thin, every tenth labelled, figures in degrees outside the rim.
+  'grid.kind': 'bearings', 'grid.opacity': 0.3, 'grid.width': 0.7, 'grid.dash': 'solid', 'grid.spokes': true, 'grid.edge': true, 'grid.labels': true, 'grid.font': 'mono', 'grid.compass': false,
+  'bearings.strong': '10', 'bearings.tick': '5', 'bearings.long': '10', 'bearings.figures': '30', 'bearings.side': 'out', 'bearings.size': 0.95, 'bearings.tickLength': 0.8, 'bearings.upper': false, 'bearings.form': 'degrees',
+  'stars.colours': 'type', 'stars.size': 1, 'stars.contrast': 1, 'signs.rings': 1,
+  'names.font': 'inter', 'names.weight': '400', 'names.size': 0.86, 'names.italic': false, 'names.upper': false, 'names.spacing': 0, 'names.haloWidth': 0.85, 'names.room': 1.2,
+  'names.which': 'all', 'names.thin': true, 'names.offStars': true, 'names.brightBold': true,
+  'names.data': 'bright', 'names.dataForm': 'figures', 'names.dataFont': 'mono', 'names.dataSize': 0.78, 'names.dataOpacity': 0.78,
+  // The powers are not the chart's subject: hidden until switched on, then plain thin outlines with a small name.
+  'territory.shown': false, 'territory.fill': 0, 'territory.glow': 0, 'territory.band': 0, 'territory.line': 'solid', 'territory.lineWidth': 1.1, 'territory.outer': 0,
+  'territory.nameFont': 'inter', 'territory.nameWeight': '600', 'territory.nameSpacing': 0.14, 'territory.nameSize': 0.45, 'territory.nameCurve': false, 'territory.nameHalo': 0.8, 'territory.nameUnder': true, 'territory.nameOpacity': 0.9,
+  'lanes.width': 1, 'lanes.dash': 'solid', 'lanes.glow': 0, 'lanes.arcs': false, 'lanes.label': 'none', 'lanes.labelSize': 0.85,
+  'range.fill': 0, 'places.labelSize': 0.9, 'places.clearNames': true, 'text.italic': false,
+  'regions.fill': 0.05, 'regions.clouds': 0, 'regions.ragged': false, 'regions.edge': 'dashed', 'regions.nameSize': 0.72, 'regions.nameItalic': false, 'regions.nameSpacing': 0.25,
+  'legend.key': true, 'legend.keyPos': 'tr', 'legend.signs': true, 'legend.scale': true, 'legend.scalePos': 'bl', 'legend.titlePos': 'tl', 'legend.titleUpper': true, 'legend.titleFont': 'inter', 'legend.titleSize': 0.62,
+  'legend.size': 0.9, 'legend.margin': 18, 'legend.panelOpacity': 1, 'legend.panelLine': 0.85,
+  'depth.stalks': 'one', 'depth.stalkOpacity': 0.75, 'depth.stalkWidth': 1, 'depth.feet': true, 'depth.restStalks': 0, 'depth.floor': 0.3, 'motion.frontColour': 'one',
+};
+/** (D6019) Every kind of route thin and in the chart's grey, told apart by its line alone. */
+const surveyRoutes = (grey: string): Record<string, LookValues> => Object.fromEntries(['trade', 'jump', 'patrol', 'frontier', 'journey'].map((k) => [k, { 'lanes.colour': grey, 'lanes.width': 1, 'lanes.glow': 0 }]));
+
 /**
  * The theme of a map that stores none. **Never change it**: a map kept in Deep Field stores no theme at all
  * (`storedLook`), so this is what "none" means for every kept map, for ever.
@@ -286,7 +322,7 @@ export const THEMES: Theme[] = [
     'territory.nameFont': 'mono', 'territory.nameWeight': '600', 'territory.nameSpacing': 0.12, 'territory.nameTone': 0.5, 'territory.nameOpacity': 1, 'territory.nameHalo': 0, 'territory.nameTag': true,
     'territory.hatch': 0.8, 'territory.neutral': '#6f9a98', 'territory.sphere': 0.7,
     'lanes.colour': '#ffd166', 'lanes.width': 1.1, 'lanes.dash': 'dashed', 'lanes.labelSize': 0.8, 'lanes.upper': true,
-    'range.colour': '#ff7a66', 'range.fill': 0.03, 'places.upper': true, 'places.labelSize': 0.85, 'places.battle': '#ff6b5a',
+    'range.colour': '#ff7a66', 'range.fill': 0.03, 'places.upper': true, 'places.labelSize': 0.85, 'places.battle': '#ff6b5a', 'places.clearNames': true,
     'text.italic': false, 'text.upper': true,
     'regions.fill': 0.08, 'regions.clouds': 0, 'regions.ragged': false, 'regions.edge': 'dashed', 'regions.nameSize': 0.8, 'regions.nameSpacing': 0.18, 'regions.nameItalic': false, 'regions.nameUpper': true,
     'regions.nebula': '#8ea2ff', 'regions.hazard': '#ffb347', 'regions.rift': '#5f8f9a', 'regions.zone': '#5fd1b0',
@@ -329,6 +365,35 @@ export const THEMES: Theme[] = [
     'legend.panel': '#171c26', 'legend.panelOpacity': 1, 'legend.panelLine': 0.22,
     'depth.stalkColour': '#8fa0bd', 'motion.frontOne': '#ffffff',
   }, 'dusk', { capital: { 'star.symbol': 'dot', 'name.scale': 1 }, major: { 'star.symbol': 'dot', 'name.scale': 1 } }, 'template', DIAGRAM_ROUTES),
+
+  // (D6019) The Survey chart: an astronomer's chart (render-engine/star-survey.ts). The stars' true properties as the
+  // picture: each a measured disc, sized by its true brightness and coloured by its class, with a mark for its height.
+  theme('survey-chart', 'Survey chart', 'An astronomer’s chart: every star a measured disc, sized by its true brightness and coloured by its class, with a small mark for its height, its data under its name, distance rings with bearings, a key that explains every mark. For the stars themselves', {
+    ...FLAT, ...SURVEY,
+    'background.colour': '#fcfcfa', 'background.edge': '#fcfcfa',
+    'grid.colour': '#6f7c94', 'grid.textColour': '#566176',
+    'stars.colour': '#5d6675', 'stars.markColour': '#1c222e', 'survey.ink': '#1c222e',
+    'names.colour': '#1c222e', 'names.halo': '#fcfcfa',
+    'territory.lineTone': -0.15, 'territory.nameTone': -0.3, 'territory.neutral': '#8a909c',
+    'lanes.colour': '#78808e', 'lanes.travellerColour': '#1c222e', 'range.colour': '#78808e',
+    'regions.nebula': '#78808e', 'regions.hazard': '#78808e', 'regions.rift': '#78808e', 'regions.zone': '#78808e',
+    'legend.panel': '#ffffff', 'depth.stalkColour': '#5d6675', 'motion.frontOne': '#b23a2a',
+  }, 'atlas', { capital: { 'star.symbol': 'dot', 'name.scale': 1 }, major: { 'star.symbol': 'dot', 'name.scale': 1 } }, 'template', surveyRoutes('#78808e')),
+
+  // (D6019) The same chart on a dark blue sheet: the classes' colours lighter, pale lettering.
+  theme('survey-chart-dark', 'Survey chart (dark)', 'The Survey chart on a dark blue sheet: the same discs and marks, the classes’ colours lighter, pale lettering. For screens and night scenes', {
+    ...FLAT, ...SURVEY,
+    'background.colour': '#0f1b33', 'background.edge': '#0f1b33',
+    'grid.colour': '#8ea3c8', 'grid.textColour': '#9fb1d2',
+    'stars.colour': '#a9b6cc', 'stars.markColour': '#eef2f8', 'survey.ink': '#050a15', 'survey.rim': 0.6,
+    'survey.O': '#7f9cf5', 'survey.B': '#9bb4f7', 'survey.A': '#c6d5fb', 'survey.F': '#f4ecc0', 'survey.G': '#f7d060', 'survey.K': '#f29a50', 'survey.M': '#ea6548',
+    'survey.L': '#b06a44', 'survey.T': '#b0607a', 'survey.W': '#cfd8e8', 'survey.other': '#aab0b8',
+    'names.colour': '#eef2f8', 'names.halo': '#0f1b33',
+    'territory.lineTone': 0.25, 'territory.nameTone': 0.3, 'territory.neutral': '#7d8798',
+    'lanes.colour': '#93a0b5', 'lanes.travellerColour': '#eef2f8', 'range.colour': '#93a0b5',
+    'regions.nebula': '#93a0b5', 'regions.hazard': '#93a0b5', 'regions.rift': '#93a0b5', 'regions.zone': '#93a0b5',
+    'legend.panel': '#14213b', 'depth.stalkColour': '#9fb1d2', 'motion.frontOne': '#ffffff',
+  }, 'dusk', { capital: { 'star.symbol': 'dot', 'name.scale': 1 }, major: { 'star.symbol': 'dot', 'name.scale': 1 } }, 'template', surveyRoutes('#93a0b5')),
 
   theme('deep-field', 'Deep Field', 'Dark space, real star colours, glowing borders. The most cinematic', {}, 'dusk'),
 

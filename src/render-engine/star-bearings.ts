@@ -21,9 +21,10 @@ function dashOf(kind: string, u: number): number[] {
 /**
  * The rings and the rim, drawn on the flat picture of the map (the canvas set with applyFloor; on a sheet of a map
  * seen in 3D what is written goes to `written`, to stand upright there). `towards`: where bearing 000 points on the
- * map ([right, up]; null: the top). `avoid`: stars a ring's label keeps clear of (points of the flat picture).
+ * map ([right, up]; null: the top). `avoid`: stars a ring's label keeps clear of (points of the flat picture; a third
+ * number says whether the star has a name of its own: 1, or only a catalogue number: 0, which is written closer in).
  */
-export function drawBearingRings(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, towards: [number, number] | null, avoid: Array<[number, number]> = [], written: Written[] | null = null): void {
+export function drawBearingRings(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, towards: [number, number] | null, avoid: Array<[number, number, number?]> = [], written: Written[] | null = null): void {
   const u = view.unit, pxPerLy = 1 / lightYearsPerPixel(view);
   const o = view.projection([0, 0]);
   if (!o || !(radiusLy > 0)) return;
@@ -104,16 +105,23 @@ export function drawBearingRings(ctx: CanvasRenderingContext2D, view: View, radi
   if (labels) {
     const font = `${size.toFixed(1)}px ${family}`;
     ctx.font = font;
+    // (D6019) A figure gives way to a star's name and its line of data: it is moved along its ring to where neither is
+    // likely to stand (a name stands to the right of its star as a rule, the data under it), and left out where every
+    // place on the ring lies right by a named star.
+    const numbered = pxPerLy / u >= 24, named = avoid.filter((q) => q[2] === undefined || q[2] > 0 || numbered);
     for (const g of strong) {
       const r = g.ly * pxPerLy, t = ringText(g.ly, upper), tw = ctx.measureText(t).width;
-      const free = (x: number, y: number): boolean => !avoid.some(([sx, sy]) => sx > x - 70 * u && sx < x + tw + 6 * u && sy > y - size - 8 * u && sy < y + 8 * u);
-      let at: [number, number] | null = null;
-      // (Just beside a spoke, so that the label never sits on one.)
-      for (const deg of [4, 94, 184, 274, 49, 139, 229, 319]) {
+      const onStar = (x: number, y: number): boolean => avoid.some(([sx, sy]) => sx > x - 6 * u && sx < x + tw + 6 * u && sy > y - size - 6 * u && sy < y + 6 * u);
+      const close = (x: number, y: number): boolean => named.some(([sx, sy]) => sx > x - 70 * u && sx < x + tw + 6 * u && sy > y - size - 8 * u && sy < y + 8 * u);
+      const near = (x: number, y: number): number => { let n = 0; for (const [sx, sy] of named) if (sx > x - 170 * u && sx < x + tw + 14 * u && sy > y - size - 30 * u && sy < y + 14 * u) n++; return n; };
+      let at: [number, number] | null = null, best = Infinity;
+      // (Just beside a spoke, so that the label never sits on one; then between the spokes.)
+      for (const deg of [4, 94, 184, 274, 49, 139, 229, 319, 26, 71, 116, 161, 206, 251, 296, 341]) {
         const a = a0 + (deg * Math.PI) / 180, x = o[0] + r * Math.cos(a) + 4 * u, y = o[1] + r * Math.sin(a) - 2 * u;
-        if (!inSight(x, y, 0)) continue;
-        if (!at) at = [x, y];
-        if (free(x, y)) { at = [x, y]; break; }
+        if (!inSight(x, y, 0) || close(x, y)) continue;
+        const n = near(x, y) + (onStar(x, y) ? 0.5 : 0);
+        if (n < best) { best = n; at = [x, y]; }
+        if (n === 0) break;
       }
       if (at) write(t, at[0], at[1], font, 'left', 'bottom');
     }
@@ -138,6 +146,7 @@ export function drawBearingRings(ctx: CanvasRenderingContext2D, view: View, radi
     // The figures always stand outside the rim, clear of the map: beyond the ticks where the ticks point outwards.
     const figureAt = edge + (out > 0 ? (12 * tl + 5) * u : 6 * u) + size * 0.85;
     const placed: Array<[string, number, number]> = [];
+    const degrees = look.str('bearings.form') === 'degrees';
     for (const t of ticks) {
       if (crowded && !t.long) continue;
       const a = a0 + (t.deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
@@ -145,7 +154,8 @@ export function drawBearingRings(ctx: CanvasRenderingContext2D, view: View, radi
       if (!inSight(x, y, 40 * u + size * 2)) continue;
       const len = (t.figure ? 12 : t.long ? 8.5 : 4.5) * tl * u * out;
       ctx.moveTo(x, y); ctx.lineTo(o[0] + c * (edge + len), o[1] + s * (edge + len));
-      if (t.figure) placed.push([bearingText(t.deg), o[0] + c * figureAt, o[1] + s * figureAt]);
+      // (D6019) `bearings.form`: in degrees (30°); in three digits (030) in every look before the Survey chart.
+      if (t.figure) placed.push([degrees ? `${t.deg}°` : bearingText(t.deg), o[0] + c * figureAt, o[1] + s * figureAt]);
     }
     ctx.stroke();
     for (const [t, x, y] of placed) write(t, x, y, font, 'center', 'middle');

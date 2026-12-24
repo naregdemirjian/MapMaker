@@ -552,9 +552,25 @@ export interface PlaceDrawing {
   places: Place[]; byId: Map<string, Star>; stars: Star[]; shown: Set<string>; t: Instant; look: Look;
 }
 
+/**
+ * (D6019, `places.clearNames`) How many stars' names a label in this box would likely lie on: a name stands to the
+ * right of its star as a rule, a line of data under it, so the room right of and a little under each named star is
+ * kept. `stars`: where named stars stand, in the same coordinates as the box. (The names are placed after the
+ * labels, so this is the room they are likely to take, not the room they took.)
+ */
+export function namesUnder(box: [number, number, number, number], stars: Array<[number, number]>, u: number): number {
+  let n = 0;
+  for (const [sx, sy] of stars) if (sx > box[0] - 170 * u && sx < box[2] + 14 * u && sy > box[1] - 30 * u && sy < box[3] + 14 * u) n++;
+  return n;
+}
+
 /** Range rings, under everything else a place draws (so stars in reach stay visible). */
 export function drawRanges(ctx: CanvasRenderingContext2D, view: View, d: PlaceDrawing): void {
   const u = view.unit, pxPerLy = 1 / lightYearsPerPixel(view);
+  // (D6019) Off in every classic look: a ring's label is moved round its ring to where no star's name is likely to stand.
+  const numbered = pxPerLy / u >= 24;
+  const named: Array<[number, number]> | null = d.look.on('places.clearNames')
+    ? d.stars.filter((s) => d.shown.has(s.id) && s.visibility === 0 && (s.rank > 0 || !s.numbered || numbered)).map((s) => screenOf(view, s.x, s.y, s.height)).filter((q): q is [number, number] => !!q) : null;
   for (const p of d.places) {
     if (p.kind !== 'range' || !p.visible || !openAt(p, d.t)) continue;
     const at = placePoint(p, d.byId);
@@ -590,9 +606,22 @@ export function drawRanges(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
     ctx.textBaseline = 'bottom';
     ctx.lineWidth = size * 0.24;
     ctx.strokeStyle = d.look.str('places.outline');
-    ctx.strokeText(label, c[0], c[1] - r - 3 * u);
+    let lx = c[0], ly = c[1] - r - 3 * u;
+    if (named) {
+      // Above the ring first, then round it: the place where it lies on the fewest names.
+      const tw = ctx.measureText(label).width, out = r + 3 * u;
+      let best = Infinity;
+      for (const deg of [-90, 90, -45, -135, 45, 135, 0, 180]) {
+        const a = (deg * Math.PI) / 180, x = c[0] + Math.cos(a) * (out + (Math.abs(Math.cos(a)) * tw) / 2), y = c[1] + Math.sin(a) * out + (Math.sin(a) > 0.01 ? size : Math.abs(Math.sin(a)) < 0.01 ? size / 2 : 0);
+        if (x - tw / 2 < 0 || x + tw / 2 > view.width || y - size < 0 || y > view.height) continue;
+        const n = namesUnder([x - tw / 2, y - size, x + tw / 2, y], named, u);
+        if (n < best) { best = n; lx = x; ly = y; }
+        if (n === 0) break;
+      }
+    }
+    ctx.strokeText(label, lx, ly);
     ctx.fillStyle = pl.colour;
-    ctx.fillText(label, c[0], c[1] - r - 3 * u);
+    ctx.fillText(label, lx, ly);
     ctx.restore();
   }
 }
@@ -746,6 +775,8 @@ export class RegionPainter {
     const out: DrawnRegion[] = [];
     const u = view.unit, look = d.look;
     const edge = look.str('regions.edge');
+    const clearNames = look.on('places.clearNames'), numberedNamed = 1 / lightYearsPerPixel(view) / u >= 24;
+    let starsOnFloor: P[] | null = null;
     for (const region of d.regions) {
       if (!region.visible || !openAt(region, d.t)) continue;
       const outline = regionOutline(region, d.byId);
@@ -803,9 +834,27 @@ export class RegionPainter {
         }
       }
       if (rl.name !== 'never' && region.name.trim() && !(dust && d.part === 'shapes')) {
-        const [cx, cy] = outlineCentre(ring);
+        let [cx, cy] = outlineCentre(ring);
         const size = 18 * u * look.num('regions.nameSize');
         const text = look.on('regions.nameUpper') ? region.name.trim().toUpperCase() : region.name.trim();
+        // (D6019) Off in every classic look: the name is moved inside its region to where no star's name is likely to stand.
+        if (clearNames && !d.written) {
+          ctx.save();
+          ctx.font = `${look.on('regions.nameItalic') ? 'italic ' : ''}600 ${size.toFixed(1)}px ${fontCss(look.get('regions.nameFont'))}`;
+          const tw = ctx.measureText(text).width + Math.max(0, [...text].length - 1) * look.num('regions.nameSpacing') * size;
+          ctx.restore();
+          const named = (starsOnFloor ??= [...d.byId.values()].filter((q) => q.visibility === 0 && (q.rank > 0 || !q.numbered || numberedNamed)).map((q) => floorOf(view, q.x, q.y)).filter((q): q is P => !!q));
+          let best = Infinity;
+          const x0 = cx, y0 = cy;
+          for (const [fx, fy] of [[0, 0], [0, -1.5], [0, 1.5], [0, -3], [0, 3], [-0.35, 0], [0.35, 0], [-0.35, -1.5], [0.35, -1.5], [-0.35, 1.5], [0.35, 1.5], [0, -4.5], [0, 4.5]]) {
+            const x = x0 + fx * tw, y = y0 + fy * size;
+            // (Inside the region, its middle and both its ends.)
+            if ((fx || fy) && !(signedDistance(x, y, ring) > size * 0.4 && signedDistance(x - tw * 0.4, y, ring) > 0 && signedDistance(x + tw * 0.4, y, ring) > 0)) continue;
+            const n = namesUnder([x - tw / 2, y - size * 0.6, x + tw / 2, y + size * 0.6], named, u);
+            if (n < best) { best = n; cx = x; cy = y; }
+            if (n === 0) break;
+          }
+        }
         const dark = luminance(String(look.str('background.colour'))) < 0.5;
         // (D6005: over real dust a name is written nearly white, so that it reads on a glowing cloud.)
         const colour = region.kind === 'rift' ? look.str('names.colour') : mix(rl.colour, dark ? '#ffffff' : '#000000', dust ? 0.82 : 0.35);
@@ -843,7 +892,12 @@ export interface Furniture {
   dateShown?: boolean;
   /** (D6018) The map's stars by their ids: the key's list of routes works out each route's length by them. Absent: no lengths are written. */
   byId?: Map<string, Star>;
+  /** (D6019) The stars the map shows at the moment: a key that explains the stars' marks lists what is on the map. Absent: not known. */
+  shown?: Star[];
 }
+
+/** (D6019) A block of a frame's own in the key, under its heading: `w` wide and `h` high inside the key's panel; `note`: a few lighter words after the heading. */
+export interface KeyBlock { heading: string; note?: string; w: number; h: number; draw(x: number, y: number): void }
 
 export interface Piece { w: number; h: number; draw(x: number, y: number): void }
 
@@ -874,6 +928,8 @@ export interface FurnitureStyle {
   heading?(e: FurnitureEnv): string;
   /** (D6015) The key is written in capitals throughout: its headings and its rows. */
   upper?: boolean;
+  /** (D6019) Blocks of the frame's own at the head of the key, each under its heading (the classes of the stars, their sizes). */
+  blocks?(e: FurnitureEnv): KeyBlock[];
 }
 
 /** Where the map's compass points on the picture (radians): towards the galactic centre, turned with the camera and leaning as the map is laid back. */
@@ -966,7 +1022,8 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
     type Row = { label: string; /** (D6018) Written at the row's right end, lighter (a route's length). */ value?: string; sample(x: number, y: number, w: number, h: number): void };
     const rows: Array<Row | string> = [];
     const size = LEGEND_TEXT * u * scale, rowH = size * 1.7, sampleW = 34 * u * scale;
-    if (look.on('legend.powers') && f.powers.length) {
+    // (D6019: not where the look does not draw the powers at all, `territory.shown`.)
+    if (look.on('legend.powers') && f.powers.length && look.get('territory.shown') !== false) {
       rows.push('Powers');
       const own = territoryOf(look);
       for (const p of f.powers) rows.push({ label: p.name, sample: (x, y, w, h) => { if (own) { own.swatch(ctx, x, y, w, h, p.colour, look, u); return; } ctx.fillStyle = rgba(p.colour, 0.55); ctx.fillRect(x, y + h * 0.2, w, h * 0.6); ctx.strokeStyle = p.colour; ctx.lineWidth = 2 * u; ctx.strokeRect(x, y + h * 0.2, w, h * 0.6); } });
@@ -1026,20 +1083,34 @@ export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furn
         rows.push({ label: name, sample: (x, y, w, h) => { if (look.str('regions.style') === 'engraved') { inkRegionSample(ctx, k, x, y, w, h, colour, u); return; } if (look.str('regions.style') === 'display') { displayRegionSample(ctx, k, x, y, w, h, colour, u); return; } ctx.fillStyle = rgba(colour, k === 'rift' ? 0.75 : 0.5); ctx.fillRect(x, y + h * 0.15, w, h * 0.7); if (k === 'hazard') { ctx.strokeStyle = colour; ctx.lineWidth = 1.2 * u; ctx.setLineDash([4 * u, 3 * u]); ctx.strokeRect(x, y + h * 0.15, w, h * 0.7); ctx.setLineDash([]); } } });
       }
     }
-    if (rows.length) {
+    // (D6019) A frame may head the key with blocks of its own (none in every look before the Survey chart).
+    const blocks = alt?.blocks?.(env) ?? [];
+    if (rows.length || blocks.length) {
       // (D6015) A frame may write the whole key in capitals.
       if (alt?.upper) rows.forEach((r, i) => { rows[i] = typeof r === 'string' ? r.toUpperCase() : { ...r, label: r.label.toUpperCase() }; });
       ctx.font = `600 ${size.toFixed(1)}px ${font}`;
-      const textW = Math.max(...rows.map((r) => ctx.measureText(typeof r === 'string' ? r.toUpperCase() : r.label).width));
+      const textW = Math.max(0, ...rows.map((r) => ctx.measureText(typeof r === 'string' ? r.toUpperCase() : r.label).width));
       // (D6018) A second column for the rows that have a value (0 wide where none has).
       const valueW = Math.max(0, ...rows.map((r) => (typeof r !== 'string' && r.value ? ctx.measureText(r.value).width + 16 * u * scale : 0)));
-      const w = pad * 2 + sampleW + 10 * u + textW + valueW, h = pad * 2 + rows.length * rowH;
+      const blockGap = 6 * u * scale, blocksH = blocks.reduce((a, b) => a + rowH + b.h + blockGap, 0);
+      const w = Math.max(rows.length ? pad * 2 + sampleW + 10 * u + textW + valueW : 0, ...blocks.map((b) => b.w + pad * 2)), h = pad * 2 + blocksH + rows.length * rowH;
       corners[look.str('legend.keyPos')]?.push({
         w, h, draw: (x, y) => {
           box(x, y, w, h);
+          let top = y + pad;
+          for (const b of blocks) {
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.font = alt?.heading?.(env) ?? `700 ${(size * 0.82).toFixed(1)}px ${font}`;
+            ctx.fillStyle = rgba(ink, 0.7);
+            const head = alt?.heading ? b.heading : b.heading.toUpperCase();
+            ctx.fillText(head, x + pad, top + rowH / 2);
+            if (b.note) { const hw = ctx.measureText(head).width; ctx.font = `400 ${(size * 0.82).toFixed(1)}px ${font}`; ctx.fillStyle = rgba(ink, 0.55); ctx.fillText(b.note, x + pad + hw + 8 * u * scale, top + rowH / 2); }
+            ctx.save(); b.draw(x + pad, top + rowH); ctx.restore();
+            top += rowH + b.h + blockGap;
+          }
           ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           rows.forEach((r, i) => {
-            const ry = y + pad + i * rowH;
+            const ry = top + i * rowH;
             if (typeof r === 'string') {
               ctx.font = alt?.heading?.(env) ?? `700 ${(size * 0.82).toFixed(1)}px ${font}`;
               if (alt?.heading) { ctx.fillStyle = rgba(ink, 0.8); ctx.fillText(r, x + pad, ry + rowH / 2); return; }

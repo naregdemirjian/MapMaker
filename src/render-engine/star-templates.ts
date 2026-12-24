@@ -26,13 +26,14 @@ import { fontCss } from '../star-look/fields.ts';
 import { rgba } from '../star-look/colour.ts';
 import { frameRoomOf, hasFrame } from '../star-look/frame-room.ts';
 import { StarBackdrop } from './star-backdrop.ts';
-import { place, type StarMarks, type StarPart } from './stars.ts';
+import { place, type StarMarks, type StarPart, type Placed, type Box } from './stars.ts';
 import type { Furniture, FurnitureEnv, FurnitureStyle } from './star-routes.ts';
 import { drawPaperTooth, drawAtlasIndexGrid, drawAtlasFrame, drawStarSigns, flatBand, flatSwatch, signRows, MAP_SIGNS, type SignSet } from './star-atlas.ts';
 import { drawParchment, chartUnder, drawChartFrame, chartMap, CHART_FURNITURE, ENGRAVED_SIGNS, engravedRows, washBand, washInk, washSecondLine, washSwatch } from './star-antique.ts';
 import { drawScreen, drawDisplayFrame, DISPLAY_FURNITURE, drawBlips, blipReach, blipRows, hatchFill, hatchInside, hatchStripes, hatchSwatch } from './star-command.ts';
 import { screenGlow, displayInk } from '../star-look/display-marks.ts';
 import { drawStopStars, stopReach, DIAGRAM_FURNITURE } from './star-diagram.ts';
+import { drawSurveyStars, surveyRadius, surveySolid, SURVEY_FURNITURE } from './star-survey.ts';
 
 // ---------------------------------------------------------------- grounds (`space.kind`)
 
@@ -125,6 +126,8 @@ const frames = (): Record<string, FrameDrawing> => (FRAMES ??= {
   display: { draw: (ctx, view, f) => drawDisplayFrame(ctx, view, f.look), furniture: DISPLAY_FURNITURE },
   // (D6018) The diagram's frame: nothing round the sheet; clean panels with round corners, the scale as a thin bar (star-diagram.ts).
   diagram: { draw: () => {}, furniture: DIAGRAM_FURNITURE },
+  // (D6019) The survey's frame: nothing round the sheet; plain panels with a thin line, the title with the map's own facts, a thin ticked scale, the key's own blocks (star-survey.ts).
+  survey: { draw: () => {}, furniture: SURVEY_FURNITURE },
 });
 
 /** The frame a look has chosen; null where it has none. */
@@ -187,8 +190,13 @@ export interface StarsArgs {
 
 export interface KeyRow { label: string; sample(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void }
 
+/** (D6019) What a drawing is asked with for the room its stars take: every star the map shows, placed on the picture. */
+export interface SolidArgs { view: View; stars: Star[]; scene: StarScene; cfg: StarCfg; look: Look; placed: Placed[] }
+
 export interface StarDrawing {
   draw(a: StarsArgs): void;
+  /** (D6019) What a name keeps off where the look asks (`names.offStars`): each sign's box (with its star's id: a name may stand beside its own star) and whatever else the drawing puts by a star. Absent: the stars' signs by `radius`. */
+  solid?(a: SolidArgs): Array<{ box: Box; star?: string }>;
   /** The half-size of a star's sign (design pixels): a name stands clear of it. */
   radius?(look: Look, sl: StarLook, s: Pick<Star, 'absMag' | 'rank'>, zoom: number): number;
   /** The rows of the key that list its signs, for the standings the map shows; `held`: whether any power holds ground at the moment. */
@@ -231,6 +239,8 @@ const starDrawings = (): Record<string, StarDrawing> => (STARS ??= {
   },
   // (D6018) Stops: a star on a route is its stop's disc, every other star a small faint dot (star-diagram.ts).
   stops: { draw: drawStopStars, radius: stopReach },
+  // (D6019) Measured discs: size by true brightness, colour by class, a mark for the height, companions tied (star-survey.ts).
+  survey: { draw: drawSurveyStars, radius: surveyRadius, solid: surveySolid },
 });
 
 /** The stars' drawing a look has chosen; null for the classic one. */

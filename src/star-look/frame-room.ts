@@ -17,6 +17,8 @@ export const FRAME_ROOMS: Record<string, (get: LookReader) => number> = {
   display: (get) => Math.max(0, num(get('frame.margin'))),
   // (D6018) The diagram's frame draws nothing round the sheet: it only gives the panels its own hand.
   diagram: () => 0,
+  // (D6019) The survey's frame draws nothing round the sheet either: plain panels in its own hand.
+  survey: () => 0,
 };
 
 /** The room the look's frame takes (design pixels); 0 where it has none. */
