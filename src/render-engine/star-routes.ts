@@ -116,12 +116,13 @@ export function smoothThrough(pts: P[], n = 14, closed = false): P[] {
 }
 
 /** The stretches of a route on screen. Stretches to a star that is not shown are left out. */
-export function legsOf(route: Route, points: StopPoint[], view: View, rl: RouteLook, shown: Set<string>): Leg[] {
+export function legsOf(route: Route, points: StopPoint[], view: View, rl: RouteLook, shown: Set<string>, lift = 1): Leg[] {
   // Arcs show depth on a map seen from above. On a tilted map the stops stand at their real heights
   // and the line between them is the real one, so the arcs flatten out as the map is laid back.
   const pxPerLy = (1 / lightYearsPerPixel(view)) * (1 - leanOf(view));
   const seen = (p: StopPoint) => !p.star || shown.has(p.star.id);
-  const scr = points.map((p) => screenOf(view, p.x, p.y, p.height));
+  // (D6018: `lift` is 1 but where a diagram lies on the map's plane in 3D: there a stop stands at so much of its star's height.)
+  const scr = points.map((p) => screenOf(view, p.x, p.y, lift === 1 ? p.height : p.height * lift));
   const dist = legDistances(points);
   const legs: Leg[] = [];
   if (route.path === 'free') {

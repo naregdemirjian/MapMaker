@@ -9,7 +9,7 @@
 // the stars' names, which keep off the lines (`nameGuide`).
 import type { View } from './camera.ts';
 import type { Star } from '../world-model/stars.ts';
-import { openAt, stopPoints, travelYears, yearsText, travelFraction, routeLength, routeTypeName, type Route } from '../world-model/routes.ts';
+import { openAt, stopPoints, travelYears, yearsText, travelFraction, routeLength, routeTypeName, type Route, type StopPoint } from '../world-model/routes.ts';
 import type { Look, RouteLook } from '../star-look/look.ts';
 import type { Instant } from '../core-time/index.ts';
 import { cueShare } from './star-shot.ts';
@@ -60,7 +60,13 @@ export interface Stop {
 
 interface Pill { x: number; y: number; w: number; h: number; text: string; size: number; font: string; fill: string; ring: string; ink: string; alpha: number; /** Its leg shows (see `Stop.shown`). */ show: boolean }
 
-export interface Plan { lines: Line[]; stops: Stop[]; byStar: Map<string, Stop>; pills: Pill[]; colours: Map<string, string>; z: StopSizes; u: number }
+export interface Plan {
+  lines: Line[]; stops: Stop[]; byStar: Map<string, Stop>; pills: Pill[]; colours: Map<string, string>; z: StopSizes; u: number;
+  /** On a map seen in 3D the stops do not stand at their stars' full heights (`stopLift`): a stop and its star are two places. */
+  lifted: boolean;
+  /** What the names keep off, worked out when first asked for (`nameGuide`). */
+  guide: OffGrid | null;
+}
 
 const reader = (look: Look) => (key: string): unknown => look.get(key);
 
@@ -92,29 +98,90 @@ function pointAt(pts: P[], f: number): { x: number; y: number; angle: number } {
   return { x: pts[0][0], y: pts[0][1], angle: 0 };
 }
 
+/** How often each part of the plan was worked out since the program started (tests and timing read it). */
+export const planWork = { network: 0, layout: 0 };
+
+/** One open route as the network holds it: what does not depend on the view. */
+interface NetRoute { route: Route; order: number; rl: RouteLook; points: StopPoint[]; keys: string[] }
+
+/**
+ * The part of the plan that the view does not change: the routes open at the moment with their looks and stops, each
+ * route's colour, the sizes of the stops. Kept for as long as the look, the map's routes and stars and the date stand.
+ */
+interface Network { look: Look; routes: Route[]; byId: Map<string, Star>; t: string; side: boolean; open: NetRoute[]; colours: Map<string, string>; z: StopSizes }
+let keptNetwork: Network | null = null;
+
+function networkOf(look: Look, byId: Map<string, Star>, travel: Travel): Network {
+  const t = `${travel.t.day}|${travel.t.ms}`, k = keptNetwork;
+  if (k && k.look === look && k.routes === travel.routes && k.byId === byId && k.t === t) return k;
+  planWork.network++;
+  const side = look.kind('routes') === 'diagram', open: NetRoute[] = [];
+  travel.routes.forEach((route, order) => {
+    if (!route.visible || !openAt(route, travel.t)) return;
+    const points = stopPoints(route, byId);
+    if (points.length < 2) return;
+    open.push({ route, order, rl: look.route(route.id, route.type), points, keys: points.map(stopKey) });
+  });
+  const colours = side ? routeColoursOf(look, travel.routes) : new Map(travel.routes.map((r) => [r.id, look.route(r.id, r.type).colour]));
+  return (keptNetwork = { look, routes: travel.routes, byId, t, side, open, colours, z: stopSizes(reader(look)) });
+}
+
+/**
+ * How much of a star's height a stop keeps on a map seen in 3D (`diagram.depth`). 1: the lines run between the stars
+ * themselves. 0: the whole diagram lies on the map's plane, every stop at its star's foot (the place the flat map
+ * shows), and the star stands over or under it on its stalk. On the plane the lines would shrink to one stroke as
+ * the map is seen from the side, so there they rise to the stars again, smoothly. A map seen from above has no
+ * heights on screen: nothing changes there, whatever the setting.
+ */
+export function stopLift(look: Look, view: Pick<View, 'tilt' | 'deep'>): number {
+  if (look.kind('routes') !== 'diagram' || look.str('diagram.depth') === 'stars') return 1;
+  if (!view.deep && !view.tilt) return 1;
+  const flat = Math.abs(view.deep ? view.deep.toward[2] : Math.cos((view.tilt * Math.PI) / 180));
+  const w = Math.max(0, Math.min(1, (flat - 0.1) / 0.16));
+  return 1 - w * w * (3 - 2 * w);
+}
+
+/** The plans kept: the last two (the screen and a picture drawn beside it take turns without undoing each other). */
+let keptPlans: Array<{ network: Network; key: string; plan: Plan }> = [];
+
 /**
  * The whole network as the diagram draws it on this view: every open route's line (side by side where legs are
  * shared, parting smoothly), every stop with its disc, every pill. `side`: false where the routes themselves are
  * drawn as plain lines (a look that only draws its stars as stops): then nothing is moved off the true paths.
+ * Worked out once and kept: the three drawings of one frame read the same plan, and so does the next frame while
+ * the view, the stars shown and a shot's cues stand (the network under it stands longer: `networkOf`).
  */
 export function planOf(ctx: CanvasRenderingContext2D, view: View, look: Look, byId: Map<string, Star>, shown: Set<string>, travel: Travel): Plan {
-  const u = view.unit, side = look.kind('routes') === 'diagram';
-  const colours = side ? routeColoursOf(look, travel.routes) : new Map(travel.routes.map((r) => [r.id, look.route(r.id, r.type).colour]));
-  const z = stopSizes(reader(look));
+  const network = networkOf(look, byId, travel);
+  // What of the view, the stars shown and a shot's cues the plan depends on, as one word.
+  let key = view.key;
+  for (const r of network.open) { key += '|'; for (const p of r.points) key += !p.star || shown.has(p.star.id) ? '1' : '0'; }
+  if (travel.reveal) for (const [id, share] of travel.reveal) key += `|${id}:${share}`;
+  // A pill is as wide as its words measure, and surfaces measure differently (the screen's a little wider than an
+  // export's; any of them before the typefaces are in): the plan is kept for the surface's own measure.
+  if (network.side) { ctx.save(); ctx.font = `600 20px ${fontCss(look.get('lanes.font'))}`; key += `|w${ctx.measureText('0123456789. ly').width}`; ctx.restore(); }
+  const kept = keptPlans.find((k) => k.network === network && k.key === key);
+  if (kept) return kept.plan;
+  planWork.layout++;
+  const plan = layoutOf(ctx, view, look, shown, travel, network);
+  keptPlans = [{ network, key, plan }, ...keptPlans.filter((k) => k.network === network).slice(0, 1)];
+  return plan;
+}
+
+function layoutOf(ctx: CanvasRenderingContext2D, view: View, look: Look, shown: Set<string>, travel: Travel, network: Network): Plan {
+  const u = view.unit, side = network.side, colours = network.colours, z = network.z, byId = network.byId;
   const gap = Math.max(0, look.num('diagram.gap')) * u, part = Math.max(0, look.num('diagram.part')) * u;
+  const lift = stopLift(look, view);
   interface Pre { route: Route; rl: RouteLook; keys: string[]; legs: Leg[]; refs: Array<LegRef | null>; share: number | null; width: number; last: number }
   const pre: Pre[] = [];
   const refs: LegRef[] = [];
-  travel.routes.forEach((route, order) => {
-    if (!route.visible || !openAt(route, travel.t)) return;
-    const rl = look.route(route.id, route.type), points = stopPoints(route, byId);
-    if (points.length < 2) return;
-    const legs = legsOf(route, points, view, rl, shown);
-    if (!legs.length) return;
+  for (const { route, order, rl, points, keys } of network.open) {
+    const legs = legsOf(route, points, view, rl, shown, lift);
+    if (!legs.length) continue;
     // A shot can draw a route on: nothing of it shows before its cue, but it has its place in the network from the
     // first frame, so that no line, stop, pill or name moves when it comes.
     const share = cueShare(travel.reveal, route.id);
-    const width = Math.max(0.5, rl.width) * u, keys = points.map(stopKey);
+    const width = Math.max(0.5, rl.width) * u;
     // A free path is one curve of its own: it shares no leg. Legs that travel differently (a jump's leap, an arc) do not share either.
     const own = legs.map((leg): LegRef | null => {
       if (!side || route.path === 'free') return null;
@@ -123,7 +190,7 @@ export function planOf(ctx: CanvasRenderingContext2D, view: View, look: Look, by
     });
     for (const r of own) if (r) refs.push(r);
     pre.push({ route, rl, keys, legs, refs: own, share, width, last: points.length - 1 });
-  });
+  }
   const bundles = bundlesOf(refs, gap);
   const stops = new Map<string, Stop>();
   const lines: Line[] = [];
@@ -210,7 +277,7 @@ export function planOf(ctx: CanvasRenderingContext2D, view: View, look: Look, by
     s.reach = s.r + Math.max(...s.points.map((p) => Math.hypot(p[0] - s.x, p[1] - s.y)));
     if (s.star) byStar.set(s.star.id, s);
   }
-  return { lines, stops: [...stops.values()], byStar, pills: side ? pillsOf(ctx, view, look, lines, stops) : [], colours, z, u };
+  return { lines, stops: [...stops.values()], byStar, pills: side ? pillsOf(ctx, view, look, lines, stops) : [], colours, z, u, lifted: lift < 1, guide: null };
 }
 
 /** The pills of the plan: each leg's length (or time) on its line, a route's name on its longest leg. A pill that has no room is left out; none lies on another or on a stop. */
@@ -428,14 +495,30 @@ export function stopReach(look: Look, sl: { scale: number }, s: { rank: number }
  * here; its brightness does not change its size (a diagram shows the network, not the sky).
  */
 export function drawStopStars(a: StarsArgs): void {
-  if (a.part === 'all' || a.part === 'stalks') a.classic('stalks');
-  if (a.part === 'stalks' || a.part === 'glow') return;
+  if (a.part === 'glow') return;
   const { ctx, view, look, scene, cfg, marks } = a, u = view.unit;
   const placed = place(view, a.stars, scene, look);
   const travel = marks?.travel ?? null;
   const shown = new Set(a.stars.filter((s) => s.visibility !== 2).map((s) => s.id));
   const plan = travel ? planOf(ctx, view, look, scene.byId, shown, travel) : null;
   const fill = look.str('diagram.fill'), ink = look.str('diagram.ink'), mark = look.str('stars.markColour');
+  if (a.part === 'all' || a.part === 'stalks') {
+    a.classic('stalks');
+    // Where the diagram lies on the map's plane: the stalk of a stop's star once more, plainly, from the stop to the
+    // star over or under it (broken where the star is under the map), so that the eye finds each stop's star.
+    if (plan?.lifted && look.on('diagram.stalks')) {
+      ctx.save();
+      ctx.strokeStyle = rgba(ink, 0.42); ctx.lineWidth = Math.max(0.8, 1.1 * u);
+      for (const p of placed) {
+        const stop = plan.byStar.get(p.s.id);
+        if (!stop?.marked || !stop.shown || p.s.visibility === 2 || Math.hypot(p.x - stop.x, p.y - stop.y) <= 2 * u) continue;
+        ctx.setLineDash(p.s.height < 0 ? [3 * u, 3 * u] : []);
+        ctx.beginPath(); ctx.moveTo(stop.x, stop.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+  if (a.part === 'stalks') return;
   const off = Math.max(0, Math.min(1, look.num('stops.off')));
   const rings = look.num('signs.rings'), held = Math.max(0.5, rings * u);
   const dimmed = (s: Star): boolean => s.visibility === 1 || !!(marks?.known && !marks.known.has(s.id)) || (cfg.slab === 'faint' && !inSlab(cfg, s.height));
@@ -480,8 +563,17 @@ export function drawStopStars(a: StarsArgs): void {
     ctx.globalAlpha = 1;
   }
   // The stops over every dot, the larger last.
-  for (const { p, s } of stopsToDraw.sort((q, r) => q.s.routes.size - r.s.routes.size || (q.p.s.id < r.p.s.id ? -1 : 1))) {
-    const own = Math.max(0.4, Math.min(3, p.sl.scale));
+  for (const { p: star, s } of stopsToDraw.sort((q, r) => q.s.routes.size - r.s.routes.size || (q.p.s.id < r.p.s.id ? -1 : 1))) {
+    const own = Math.max(0.4, Math.min(3, star.sl.scale));
+    // Where the diagram lies on the map's plane the star itself stands over or under its stop, on its stalk: a small
+    // quiet dot; its symbol and the rings of who holds it go round the stop.
+    const apart = plan!.lifted && Math.hypot(star.x - s.x, star.y - s.y) > 2 * u;
+    if (apart) {
+      ctx.globalAlpha = (dimmed(star.s) ? 0.45 : 1) * 0.85 * star.tone.alpha;
+      ctx.fillStyle = star.sl.colour || ink;
+      ctx.beginPath(); ctx.arc(star.x, star.y, stopReach(look, star.sl, star.s) * u * star.tone.scale * Math.sqrt(star.k) * 1.15, 0, Math.PI * 2); ctx.fill();
+    }
+    const p = plan!.lifted ? { ...star, x: s.x, y: s.y } : star;
     ctx.globalAlpha = dimmed(p.s) ? 0.45 : 1;
     drawDisc(ctx, s, fill, p.sl.colour || ink, own);
     if (p.s.rank === 2 && look.on('diagram.capital')) { ctx.fillStyle = p.sl.colour || ink; ctx.beginPath(); ctx.arc(s.cx, s.cy, Math.max(1.2 * u, (s.r * own - s.ring) * 0.46), 0, Math.PI * 2); ctx.fill(); }
@@ -497,6 +589,49 @@ export function drawStopStars(a: StarsArgs): void {
 
 // ---------------------------------------------------------------- the stars' names by the routes
 
+/** What the names keep off (lines, pills, stops), sorted into the squares of a grid so that a name asks only its neighbourhood. */
+interface OffGrid { cell: number; cells: Map<number, Array<{ box: Box; weight: number; star?: string; n: number }>>; count: number }
+
+function offGridOf(plan: Plan): OffGrid {
+  if (plan.guide) return plan.guide;
+  const u = plan.u, cell = 72 * u, cells: OffGrid['cells'] = new Map();
+  let n = 0;
+  const add = (box: Box, weight: number, star?: string): void => {
+    const item = { box, weight, star, n: n++ };
+    for (let i = Math.floor(box[0] / cell); i <= Math.floor(box[2] / cell); i++) for (let j = Math.floor(box[1] / cell); j <= Math.floor(box[3] / cell); j++) {
+      const key = i * 65536 + j, list = cells.get(key);
+      if (list) list.push(item); else cells.set(key, [item]);
+    }
+  };
+  const step = 7 * u;
+  for (const line of plan.lines) {
+    const half = line.width / 2 + 1.5 * u;
+    // (The whole of every line, also the part a shot has not drawn yet: a name stands still while a line grows.)
+    for (const { pts: set } of line.legs) for (let i = 1; i < set.length; i++) {
+      const a = set[i - 1], b = set[i], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+      for (let q = 0; q <= k; q++) { const x = a[0] + ((b[0] - a[0]) * q) / k, y = a[1] + ((b[1] - a[1]) * q) / k; add([x - half, y - half, x + half, y + half], 1); }
+    }
+  }
+  for (const p of plan.pills) add([p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2], 60);
+  for (const s of plan.stops) if (s.marked) add([s.cx - s.reach, s.cy - s.reach, s.cx + s.reach, s.cy + s.reach], 90, s.star?.id);
+  return (plan.guide = { cell, cells, count: n });
+}
+
+/** How much of what the grid holds a box would cover (each thing once), leaving out the stop of star `id` itself. */
+function offCost(grid: OffGrid, box: Box, id: string): number {
+  let cost = 0;
+  const seen = new Set<number>();
+  for (let i = Math.floor(box[0] / grid.cell); i <= Math.floor(box[2] / grid.cell); i++) for (let j = Math.floor(box[1] / grid.cell); j <= Math.floor(box[3] / grid.cell); j++) {
+    const list = grid.cells.get(i * 65536 + j);
+    if (!list) continue;
+    for (const o of list) {
+      if (o.star === id || seen.has(o.n)) continue;
+      if (box[0] < o.box[2] && box[2] > o.box[0] && box[1] < o.box[3] && box[3] > o.box[1]) { cost += o.weight; seen.add(o.n); }
+    }
+  }
+  return cost;
+}
+
 /** What the routes tell the stars' names (see `drawStarNames`). */
 export interface NameGuide {
   /** How many routes stop at the star (0: it is on none). */
@@ -505,6 +640,8 @@ export interface NameGuide {
   body(id: string, own: number): number | null;
   /** How much of the lines, pills and other stops the name of star `id` would cover in this box. */
   cost(box: Box, id: string): number;
+  /** Where the star's stop stands, where that is not where the star itself does (a map in 3D with the diagram on its plane): its name stays with the stop. Null: at the star. */
+  at(id: string): [number, number] | null;
 }
 
 /**
@@ -519,24 +656,12 @@ export function nameGuide(ctx: CanvasRenderingContext2D, view: View, stars: Star
   ctx.save();
   const plan = planOf(ctx, view, look, byId, new Set(stars.map((s) => s.id)), travel);
   ctx.restore();
-  const u = view.unit, off: Array<{ box: Box; weight: number; star?: string }> = [];
-  if (offLines) {
-    const step = 7 * u;
-    for (const line of plan.lines) {
-      const half = line.width / 2 + 1.5 * u;
-      // (The whole of every line, also the part a shot has not drawn yet: a name stands still while a line grows.)
-      for (const { pts: set } of line.legs) for (let i = 1; i < set.length; i++) {
-        const a = set[i - 1], b = set[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
-        for (let k = 0; k <= n; k++) { const x = a[0] + ((b[0] - a[0]) * k) / n, y = a[1] + ((b[1] - a[1]) * k) / n; off.push({ box: [x - half, y - half, x + half, y + half], weight: 1 }); }
-      }
-    }
-    for (const p of plan.pills) off.push({ box: [p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2], weight: 60 });
-    for (const s of plan.stops) if (s.marked) off.push({ box: [s.cx - s.reach, s.cy - s.reach, s.cx + s.reach, s.cy + s.reach], weight: 90, star: s.star?.id });
-  }
+  const grid = offLines ? offGridOf(plan) : null;
   return {
     on: (id) => plan.byStar.get(id)?.routes.size ?? 0,
     body: (id, own) => { const s = plan.byStar.get(id); return s?.marked && (discs || look.kind('routes') === 'diagram') ? s.reach * Math.max(0.4, Math.min(3, discs ? own : 1)) : null; },
-    cost: (box, id) => { let c = 0; for (const o of off) if (o.star !== id && box[0] < o.box[2] && box[2] > o.box[0] && box[1] < o.box[3] && box[3] > o.box[1]) c += o.weight; return c; },
+    cost: (box, id) => (grid ? offCost(grid, box, id) : 0),
+    at: (id) => { const s = plan.lifted ? plan.byStar.get(id) : undefined; return s?.marked ? [s.x, s.y] : null; },
   };
 }
 

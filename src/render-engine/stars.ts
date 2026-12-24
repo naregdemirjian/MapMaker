@@ -461,7 +461,9 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.lineJoin = 'round';
-  for (const p of list) {
+  for (const star of list) {
+    // (D6018) Where a diagram lies on the plane of a map seen in 3D, a stop's name stays with the stop, not with the star over it.
+    const stopAt = guide?.at(star.s.id), p = stopAt ? { ...star, x: stopAt[0], y: stopAt[1] } : star;
     const must = forced(p);
     if (!must && (p.x < 0 || p.y < 0 || p.x > view.width || p.y > view.height)) continue;
     // A close companion shares its brighter neighbour's name until the map is zoomed in enough to part them.
