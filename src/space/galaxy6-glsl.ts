@@ -300,16 +300,20 @@ void main() {
  * left them. u_plan: the arms' wave, how unevenly far the rim reaches, the mottling.
  */
 export const LIGHT_FS = `${HEAD}
-uniform sampler2D u_plan; uniform float u_d, u_ly, u_scale, u_on, u_sun, u_h, u_rb, u_ho, u_rag, u_dip, u_dipR, u_bar, u_barW, u_barH, u_box, u_boxH, u_boxWaist, u_boxAt, u_wing, u_wingR, u_wingH, u_ball, u_ballR, u_ballQ, u_ballN, u_ballB, u_mid, u_mottle, u_mottleIn; uniform vec2 u_soft, u_boxR, u_off; uniform vec3 u_barAt; out vec4 o;
+uniform sampler2D u_plan; uniform float u_d, u_ly, u_scale, u_on, u_sun, u_h, u_rb, u_ho, u_rag, u_dip, u_dipR, u_bar, u_barW, u_barH, u_taper, u_turn, u_box, u_boxH, u_boxWaist, u_boxAt, u_wing, u_wingR, u_wingH, u_ball, u_ballR, u_ballQ, u_ballN, u_ballB, u_mid, u_mottle, u_mottleIn; uniform vec2 u_boxR, u_off; uniform vec3 u_dipQ, u_barAt, u_soft; out vec4 o;
 float smooth01(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 void main() {
   vec2 x = gl_FragCoord.xy * u_d - 20.0; float R = length(x) + 1e-3; vec4 pl = textureLod(u_plan, (x + 20.0) / 40.0, 0.0);
   float Rr = R * (1.0 - 0.12 * u_rag * pl.y * smooth01((R - 7.0) / 6.0)), rim = smooth01((19.6 - R) / 2.5), past = max(Rr - u_rb, 0.0);
   float disc = u_sun * exp(-(min(Rr, u_rb) - 8.18) / u_h - past / u_ho) * rim * pl.x;
   float mot = exp(-(Rr - 8.18) / (1.15 * u_h) - past * (1.0 / (1.4 * u_ho) - 1.0 / (1.15 * u_h))) * rim * u_mid * 5.0 * max(1.0 + mix(u_mottleIn, u_mottle, smooth01((R - 1.1 * u_scale) / (0.8 * u_scale))) * (clamp(pl.z, 0.2, 3.0) - 1.0), 0.1);
-  vec2 y = x - u_off; float B = u_barAt.x; R = length(y) + 1e-3; disc *= 1.0 - u_dip * u_on * exp(-pow(R / (u_dipR * B), 4.0));
-  vec2 b = abs(vec2(dot(y, u_barAt.yz), dot(y, vec2(-u_barAt.z, u_barAt.y))));
-  float s = pow(pow(b.x / B, 2.6) + pow(b.y / (u_barW * B), 2.6), 1.0 / 2.6), bar = u_bar * u_on * exp(-pow(s / u_soft.x, u_soft.y)), in7 = smooth01((7.9 - R) / 2.0);
+  vec2 y = x - u_off; float B = u_barAt.x; R = length(y) + 1e-3;
+  // the bar: brightest at the heart, narrower and fainter outward, its ends turning over into the arms that trail from them
+  float turn = u_turn * u_on * smooth01((R / B - 0.5) / 0.75), ct = cos(turn), st = sin(turn); vec2 yb = vec2(ct * y.x - st * y.y, st * y.x + ct * y.y);
+  vec2 b = abs(vec2(dot(yb, u_barAt.yz), dot(yb, vec2(-u_barAt.z, u_barAt.y))));
+  float s, wide = u_barW * B * (1.0 - u_taper * min(pow(b.x / B, 2.0), 1.0)), bar = u_bar * u_on * exp(-pow(b.x / (u_soft.x * B), u_soft.y) - pow(b.y / wide, u_soft.z)), in7 = smooth01((7.9 - R) / 2.0);
+  // (a bar is made of the disc's own stars, old and of middle age: beside it few are left, in an oval drawn out along it, unevenly)
+  float gone = u_dip * u_on * exp(-pow(length(vec2(b.x, b.y / u_dipQ.x)) * (1.0 + u_dipQ.y * pl.y) / (u_dipR * B), 4.0)); disc *= 1.0 - gone; mot *= 1.0 - u_dipQ.z * gone;
   s = length(b / u_boxR); float box = u_box * exp(-s), bh = (b.x - u_boxAt * B) / (0.13 * B), hb = u_boxH * (1.0 + u_boxWaist * u_on * (exp(-bh * bh) - 0.5)) * (1.0 - 0.4 * smooth01((s - 3.0) / 3.0));
   float wing = u_wing * exp(-R / u_wingR) * in7, ball = u_ball * exp(-u_ballB * pow(max(R / u_ballR, 0.012), 1.0 / u_ballN)) * in7, hq = u_ballQ * length(vec2(0.7 * R, 0.04)), mid = bar + box + wing + ball;
   o = vec4(disc, mid, max((bar * u_barH + box * hb + wing * u_wingH + ball * hq) / max(mid, 1e-6), 0.1) * u_ly, mot);
@@ -399,21 +403,3 @@ export const MEAN_FS = `${HEAD}
 uniform sampler2D u_src; uniform int u_n, u_of; out vec4 o;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy) * u_n; float s = 0.0; for (int j = 0; j < u_n; j++) for (int i = 0; i < u_n; i++) s += texelFetch(u_src, p + ivec2(i, j), 0)[u_of]; o = vec4(s / float(u_n * u_n), 0.0, 0.0, 1.0); }`;
 
-/**
- * The gas lifted above the layer (the kit's `make8.lift`), one height of it: threads along the curves where two slow
- * fields are both nought, drawn out upward, bent and ragged, and a thin smoke of the same gas about them. u_map: how much
- * is lifted over each place; u_more's fourth number: how unevenly.
- */
-export const LIFT_FS = `${HEAD}${NOISE}
-uniform sampler2D u_map, u_more; uniform float u_z, u_high, u_size, u_thin, u_up, u_smoke; uniform vec2 u_cells; uniform uint u_seed; out vec4 o;
-void main() {
-  vec2 k = gl_FragCoord.xy / u_cells; vec3 p = vec3(k * 40.0 - 20.0, u_z); o = vec4(0.0, 0.0, 0.0, 1.0);
-  float c = textureLod(u_map, k, 0.0).x * textureLod(u_more, k, 0.0).w * exp(-abs(u_z) / u_high) / (2.0 * u_high); if (c < 1e-4) return;
-  vec4 b = pnd(p / 0.35 + vec3(3.3, 9.1, 4.7), u_seed + 1u); vec3 q = p + 0.035 * b.yzw; float f = 0.0;
-  for (int n = 0; n < 2; n++) {
-    float w = float(n), L = u_size / (1.0 + 1.1 * w); vec3 e = q / vec3(L, L, u_up * L);
-    float u = pn(e + vec3(7.7 * w, 3.1, 5.3), u_seed + 11u + 2u * uint(n)), v = pn(e + vec3(1.9, 8.4 * w, 2.6), u_seed + 12u + 2u * uint(n)); f += (1.0 - 0.4 * w) * exp(-(u * u + v * v) / (2.0 * u_thin * u_thin));
-  }
-  // (a thread's share of space goes with its width squared: the gas in them stays what it is)
-  o.x = c * (u_smoke + (1.0 - u_smoke) * f / (6.0 * u_thin * u_thin) * exp(0.7 * b.x - 0.25));
-}`;

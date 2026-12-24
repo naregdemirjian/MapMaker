@@ -17,8 +17,8 @@ import type { FieldDress } from '../domain/fields.ts';
 
 /** The usual colour of each dress (what `FieldSource.tint` changes); how far round a place it is drawn, screen points (a glow, a wet rim); over how many it reads the values round a place blurred at most (`far`), and how many aside from it (`push`). */
 export const DRESS: Record<FieldDress, { tint: string; margin: number; far?: number; push?: number }> = {
-  dry: { tint: '#d6b476', margin: 0 }, ash: { tint: '#8f8b86', margin: 0 }, burnt: { tint: '#1c1613', margin: 0, far: 22 }, mud: { tint: '#8d7557', margin: 20, far: 34, push: 31 },
-  water: { tint: '#4a6a78', margin: 20, far: 34, push: 31 }, crust: { tint: '#2b2624', margin: 0 }, lava: { tint: '#ff6a1e', margin: 24, far: 16 }, fire: { tint: '#ff8a1c', margin: 32, far: 20 },
+  dry: { tint: '#d6b476', margin: 0 }, ash: { tint: '#8f8b86', margin: 0 }, burnt: { tint: '#1c1613', margin: 0, far: 22 }, mud: { tint: '#8d7557', margin: 20, far: 34, push: 52 },
+  water: { tint: '#62625c', margin: 20, far: 34, push: 52 }, crust: { tint: '#2b2624', margin: 0 }, lava: { tint: '#ff6a1e', margin: 24, far: 16 }, fire: { tint: '#ff8a1c', margin: 32, far: 20 },
 };
 /**
  * How the values are summed for a dress that reads them blurred: `beyond` pixels outside the part drawn, in squares of
@@ -43,11 +43,15 @@ uniform vec2 u_size; uniform vec2 u_offset; uniform mat3 u_inv; uniform float u_
 uniform float u_round; uniform float u_full; uniform float u_opacity; uniform float u_unit; uniform vec3 u_tint; uniform float u_usual; uniform vec2 u_much;
 // (The values' picture: how large, how many pixels of this one each of its is, and how far this one's corner lies in it.)
 uniform vec2 u_sums; uniform float u_res; uniform vec2 u_pad;
+// (D13008: the planet's heights, metres, once round it and from pole to pole; 0: none are known.)
+uniform highp sampler2D u_hts; uniform float u_hasHts;
 out vec4 outColor;
 const float PI = 3.141592653589793;
 ${INVERT_PLANE}
 // The pixel; its place (once round the planet: 1; as wide as it is high everywhere); how much of that a pixel is; how many km.
-ivec2 P, S = ivec2(0); vec2 Q; float PX; float KM; float N1 = 0.5, AFAR = 0.0;
+ivec2 P, S = ivec2(0); vec2 Q; float PX; float KM; float N1 = 0.5, AFAR = 0.0, PHI = 0.0;
+// The height of the ground so far east and north of the place (radians).
+float hts(vec2 d) { return textureLod(u_hts, vec2(Q.x + d.x / (2.0 * PI) + 0.5, 0.5 - (PHI + d.y) / PI), 0.0).r; }
 float sm(float a, float b, float x) { x = clamp((x - a) / (b - a), 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 // The values there (read so many points aside, S, where a dress frays its edge), and blurred over so many points of the screen.
 vec2 far(float px) { return textureLod(u_far, (vec2(P + S) + 0.5 + u_pad) / (u_sums * u_res), log2(max(1.0, px * u_unit / u_res))).rg * u_full; }
@@ -104,7 +108,10 @@ float flooded(vec2 of) {
   float wide = dot(far(34.0), of), thin = dot(far(5.0), of);
   float n1 = near(420.0, vec2(0.51, 0.27)), n2 = near(130.0, vec2(0.17, 0.71)), n3 = near(44.0, vec2(0.83, 0.09)), n = 0.45 * n1 + 0.33 * n2 + 0.22 * n3 - 0.5;
   N1 = n1;
-  S = ivec2(u_unit * 62.0 * sm(0.2, 0.6, wide / max(thin, 0.05)) * vec2(0.62 * n2 + 0.38 * n3 - 0.5, 0.45 * n1 - 0.35 * n2 + 0.40 * n3 - 0.25));
+  // (D13008: also in wide bends, a hundred points and more long: the straight sides and corners the coarse heights give its
+  // shore over even ground do not show.)
+  float n0 = near(420.0, vec2(0.13, 0.59));
+  S = ivec2(u_unit * 104.0 * sm(0.2, 0.6, wide / max(thin, 0.05)) * vec2(0.50 * n0 + 0.30 * n2 + 0.20 * n3 - 0.5, 0.52 * n1 - 0.26 * n2 + 0.22 * n3 - 0.24));
   // (Seen from far its shore, finer than the screen's points, is read blurred over two of them, or it is a line of specks.)
   float d = dot(mix(val(ivec2(0)), far(2.4), AFAR), of);
   return max(0.0, d + 5.0 * n * (1.0 - 0.6 * AFAR) * sm(0.0, 1.2, d) * (1.0 - 0.8 * sm(1.0, 5.0, d)) - 11.0 * max(0.0, steep() - 0.035) * (1.0 - 0.6 * sm(3.0, 12.0, d)));
@@ -122,7 +129,7 @@ bool placeAt(vec2 dev, out vec2 q, out float phi) {
 void main() {
   P = ivec2(gl_FragCoord.xy);
   vec2 dev = vec2(gl_FragCoord.x, u_size.y - gl_FragCoord.y) + u_offset, wide; float phi, unused;
-  bool on = placeAt(dev, Q, phi);
+  bool on = placeAt(dev, Q, phi); PHI = phi;
   // (How much of the planet a pixel is, from places sixty-four pixels apart: zoomed in close, those of two pixels side by
   // side are the same but for their last figure, and what is told by them jumps from pixel to pixel.)
   placeAt(dev + 63.0 * vec2(P & 1) * vec2(1.0, -1.0), wide, unused);
@@ -142,25 +149,56 @@ void main() {
 }`;
 
 const BODY: Record<FieldDress, string> = {
-  // Dried land: its green goes to straw, unevenly, softly towards the edge; its hills, its rivers and its lakes stay.
+  // Dried land (D13008): the map's own ground losing its green, place by place, by what the land is. The value is how hard
+  // the drought bears there; a place dries when that passes what it withstands: low plains and slopes turned to the sun
+  // first, then hills, last the valley floors, the banks of rivers and lakes and the high ground; and by lot besides, in
+  // patches of all sizes anchored to the ground. So it comes in patches that join and leaves the same way backwards, its
+  // edge is the land's and no circle, and no two droughts are alike. What has dried longest is barest. Hills, rivers and
+  // lakes stay; ground that had no green to lose (desert, rock, snow) hardly changes.
   dry: `
 void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
-  float v = pow(min(1.0, val(ivec2(0)).r / 0.8), 0.55);
-  if (v <= 0.02) return;
-  float n1 = ground(1300.0, vec2(0.13, 0.57)), n2 = ground(260.0, vec2(0.71, 0.29)), n3 = near(420.0, vec2(0.41, 0.83)), f = fine(5.0, vec2(0.23, 0.11));
-  float edge = 4.0 * v * (1.0 - v), d = v + 0.42 * (0.45 * n1 + 0.3 * n2 + 0.25 * n3 - 0.5) * edge;
-  a = 0.84 * sm(0.11, 0.66, d);
-  float L = lum(base);
-  vec3 straw = u_tint * (0.24 + 0.80 * L) / max(0.05, lum(u_tint));
+  float D = val(ivec2(0)).r / 0.8;
+  if (D <= 0.04) return;
+  float high = 0.3, hollow = 0.0, shade = 0.5;
+  if (u_hasHts > 0.5) {
+    // (Its slopes read over thirty points of the screen, at least over the heights' own squares.)
+    float e = max(24.0, 30.0 * u_unit * KM) * PI / u_round; vec2 ex = vec2(e / max(0.2, cos(PHI)), 0.0), ey = vec2(0.0, e);
+    float h0 = hts(vec2(0.0)), hn = hts(ey), hs = hts(-ey), he = hts(ex), hw = hts(-ex), about = 0.25 * (hn + hs + he + hw);
+    high = sm(150.0, 2200.0, h0); hollow = sm(10.0, 180.0, about - h0);
+    // (The ground falling towards the equator faces the sun.)
+    shade = clamp(0.5 - (PHI >= 0.0 ? hn - hs : hs - hn) / (0.03 * e * u_round / PI * 1000.0), 0.0, 1.0);
+  }
+  // How near water is: rivers and lakes keep their banks green. (Sixteen places round it, each a little: no steps.)
+  float L = lum(base), w0 = wet(ivec2(0)), bank = 0.0, lit = 0.0, least = 1.0;
+  for (int i = 0; i < 16; i++) {
+    float t = 0.7854 * float(i) + (i >= 8 ? 0.3927 : 0.0), r = (i >= 8 ? 6.0 : 2.6) * u_unit; vec3 c = seen(ivec2(r * vec2(cos(t), sin(t)) + 0.5)); float w = wetOf(c);
+    bank += (i >= 8 ? 0.045 : 0.085) * w; lit += lum(c) / 16.0; if (i >= 8) least = min(least, w);
+  }
+  bank = min(1.0, bank + 0.6 * w0);
+  // (A slope the map shows dark is turned away from its light in the north-west: to the sun.)
+  float turned = clamp(5.0 * (L - lit), -0.3, 0.3) * (1.0 - min(1.0, 3.0 * bank));
+  float n1 = ground(1500.0, vec2(0.13, 0.57)), n2 = ground(420.0, vec2(0.71, 0.29)), n3 = near(300.0, vec2(0.41, 0.83)), n4 = near(110.0, vec2(0.37, 0.91)), n5 = near(40.0, vec2(0.67, 0.31)), f = fine(6.0, vec2(0.23, 0.11));
+  float wide = sm(0.3, 0.7, 0.55 * n1 + 0.45 * n2), lot = sm(0.33, 0.67, 0.27 * n3 + 0.25 * n4 + 0.25 * n5 + 0.23 * f);
+  float T = 0.22 * high + 0.11 * hollow + 0.09 * shade + 0.16 * wide + 0.42 * lot + 0.5 * bank + 0.5 * turned;
+  float over = D - 0.06 - 0.62 * T;
+  if (over <= 0.0) return;
+  float green = sm(-0.01, 0.07, base.g - max(base.r, base.b));
+  float pale = sm(0.0, 0.04, over), dried = sm(0.03, 0.8, over + 0.10 * (f - 0.5)), bare = sm(0.5, 0.95, over + 0.25 * (n4 - 0.5) + 0.12 * (f - 0.5));
+  // What is there, dried: its green gone to yellow and brown, half its own colours still, half straw as light as it was.
+  vec3 straw = u_tint * (0.20 + 0.86 * L) / max(0.05, lum(u_tint));
+  straw = mix(straw, vec3(base.r * 1.30 + 0.03, base.g * 1.10, base.b * 0.88), 0.5);
   // (Pale highland is bleached by it, not gilded.)
   straw = mix(straw, vec3(lum(straw)), 0.45 * sm(0.35, 0.8, L));
-  // (Some of it browner, brush and bare earth; some bleached: softly, or it is spotted like a hide.)
-  float lot = 0.4 * n1 + 0.3 * n2 + 0.3 * f;
-  straw *= mix(vec3(0.95, 0.91, 0.84), vec3(1.05, 1.06, 1.08), sm(0.25, 0.75, lot));
-  col = straw;
-  a *= u_much.x * (1.0 - 0.85 * river()) * (1.0 - 0.3 * BARE);
+  // (Dry grass and stubble on the plains, pale; dry brush and woods on hills and shaded slopes, browner and darker.)
+  straw *= mix(vec3(1.04, 1.03, 1.0), vec3(0.90, 0.84, 0.76), sm(0.15, 0.85, 0.55 * high + 0.35 * shade + 0.35 * (n2 - 0.5) + 0.3 * (n4 - 0.5)));
+  // Green going yellow; then straw; then, where it has been dry longest, bare earth, browner here and bleached there.
+  col = mix(mix(base, straw, 0.5) * vec3(1.03, 1.02, 0.90), straw, dried);
+  col = mix(col, straw * mix(vec3(0.92, 0.85, 0.76), vec3(1.07, 1.05, 1.02), sm(0.3, 0.7, 0.4 * n2 + 0.3 * n3 + 0.3 * n5)), 0.7 * bare);
+  a = pale * (0.34 + 0.58 * dried) * mix(0.35, 1.0, green) * (1.0 - sm(0.72, 0.9, L) * (1.0 - green));
+  // (A river itself stays: water with none six points off on some side.)
+  a *= u_much.x * (1.0 - 0.85 * clamp(w0 - least, 0.0, 1.0)) * (1.0 - 0.3 * BARE);
   // Dust, a thin warm veil in drifts where it is driest.
-  float veil = 0.16 * u_much.y * sm(0.5, 1.0, v) * sm(0.45, 0.85, 0.7 * ground(1700.0, vec2(0.9, 0.35)) + 0.3 * n3);
+  float veil = 0.09 * u_much.y * sm(0.5, 0.9, over) * sm(0.45, 0.85, 0.7 * (1.0 - n1) + 0.3 * n3);
   col = mix(col, vec3(0.86, 0.75, 0.55), veil); a = a + veil * (1.0 - a);
 }`,
   // Ash lying on the land: grey over everything, thick by the volcano, in thinning wisps downwind; the hills show through.
@@ -218,7 +256,7 @@ void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
   col = mix(col, vec3(0.41, 0.41, 0.25) * (0.6 + 0.85 * lum(base)), 0.75 * sm(0.2, 0.9, 1.0 - left));
   a *= u_much.x * (1.0 - 0.8 * river());
 }`,
-  // Floodwater: brown with mud where it is shallow, its own colour where it is deep, streaked by its flow; the ground
+  // Floodwater: brown with mud where it is shallow, its own brown-grey where it is deep, streaked by its flow; the ground
   // stands out of its shallows here and there, and is dark with wet at its edge.
   water: `
 void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
@@ -232,11 +270,15 @@ void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
   float l = max(0.0, -log2(620.0 * u_unit * PX)), k = floor(l), wide = 8.0 + log2(PX) + k;
   vec2 bend = 0.16 * vec2(n1 - 0.5, n2 - 0.5);
   float s0 = grain(Q * exp2(k) + bend + 0.19, wide + 1.5), s1 = grain(Q * exp2(k + 1.0) + bend + 0.61, wide + 2.5), run = mix(s0, s1, l - k), silty = 1.0 - sm(0.0, 0.10, abs(run - 0.5));
-  // (Seen from far it is a small thing among many: more the blue that says water on this map, less of its mud. Not where a colour was chosen.)
-  float deep = sm(0.2, mix(2.8, 1.2, AFAR), d + 1.4 * (n1 - 0.5)), blue = AFAR * u_usual;
-  vec3 silt = vec3(0.475, 0.405, 0.300), own = mix(u_tint, vec3(0.20, 0.405, 0.545), 0.75 * blue), body = mix(silt, mix(silt * 0.85, own, mix(0.8, 0.95, blue)), deep);
-  body = mix(body, silt * 1.08, (0.16 + 0.22 * silty) * deep * sm(0.3, 0.7, n2) * (1.0 - 0.7 * blue));
-  body *= 0.95 + 0.16 * (n2 - 0.5) + 0.05 * (f - 0.5);
+  float deep = sm(0.2, mix(2.8, 1.2, AFAR), d + 0.7 * (n1 - 0.5));
+  vec3 silt = vec3(0.50, 0.425, 0.315), body = mix(silt, mix(silt * 0.85, u_tint, 0.8), deep);
+  body = mix(body, silt * 1.06, (0.10 + 0.30 * silty) * deep * sm(0.3, 0.7, n2));
+  // (D13008: the sky on its still water, pale and grey, in a few broad smooth reaches, more so from far: what tells it at
+  // a glance from the land about it and from the lakes' and rivers' blue, which it never takes.)
+  float sheen = sm(0.35, 0.75, n1) * sm(0.1, 0.7, deep);
+  body = mix(body, vec3(0.64, 0.66, 0.65), (0.16 + 0.08 * AFAR) * sheen);
+  body = mix(body, body * 1.14 + 0.03, 0.6 * AFAR);
+  body *= 0.97 + 0.07 * (n2 - 0.5) + 0.04 * (f - 0.5);
   float dry_ = sm(0.6, 0.78, 0.55 * f + 0.45 * n2) * (1.0 - sm(0.2, 1.2, d));
   a = 0.94 * sm(0.0, 0.28, d) * (1.0 - 0.7 * dry_);
   col = body;
@@ -293,9 +335,12 @@ void dress(vec3 base, inout vec3 col, inout float a, inout vec3 light) {
 /** Dressed conditions of one kind, colour, strength and see-through on a picture: the summed values are `sum` (a texture), and where they lie `tiles` (left, top, width, height each). */
 export interface DressPass { dress: FieldDress; tint: string | null; much: readonly number[]; opacity: number; sum: WebGLTexture; full: number; tiles: Float32Array; n: number; box: [number, number, number, number]; /** The sum's own size, how many pixels each of its is, and how far the part drawn lies in it from its left and its lower edge. */ sums: [number, number]; res: number; pad: [number, number] }
 
+/** (D13008) The planet's heights for what reads them (dried land): a grid once round it and from pole to pole, and what names it. */
+export interface DressHeights { grid: { width: number; height: number; step: number; data: Int16Array }; key: string }
+
 const rgb = (c: string): [number, number, number] => [parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255];
 type Prog = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
-const UNIFORMS = ['u_size', 'u_acc', 'u_far', 'u_under', 'u_noise', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_round', 'u_full', 'u_opacity', 'u_unit', 'u_tint', 'u_usual', 'u_much', 'u_sums', 'u_res', 'u_pad'];
+const UNIFORMS = ['u_size', 'u_acc', 'u_far', 'u_under', 'u_noise', 'u_offset', 'u_inv', 'u_S', 'u_origin', 'u_lonRef', 'u_proj', 'u_round', 'u_full', 'u_opacity', 'u_unit', 'u_tint', 'u_usual', 'u_much', 'u_sums', 'u_res', 'u_pad', 'u_hts', 'u_hasHts'];
 
 /** The dresses on a graphics context (the conditions' own, `fields-gl.ts`): each program made when first needed. */
 export class Dresser {
@@ -303,6 +348,25 @@ export class Dresser {
   private made = new Map<FieldDress, Prog>();
   private vao: WebGLVertexArrayObject; private quad: WebGLBuffer; private inst: WebGLBuffer;
   private noise: WebGLTexture; private under: WebGLTexture; private underFbo: WebGLFramebuffer; private blur: WebGLSampler;
+  private hts: { tex: WebGLTexture; key: string } | null = null;
+
+  /** (D13008) The planet's heights as a picture the dried land reads (metres; at most 4,096 across), made when they change. Whether there are any. */
+  private heights(h: DressHeights | null): boolean {
+    if (!h) return false;
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE5);
+    if (this.hts?.key === h.key) { gl.bindTexture(gl.TEXTURE_2D, this.hts.tex); return true; }
+    const { width: W, height: H, data, step } = h.grid, k = Math.max(1, Math.ceil(W / 4096)), w = Math.floor(W / k), hh = Math.floor(H / k), out = new Float32Array(w * hh);
+    if (k === 1) for (let i = 0; i < out.length; i++) out[i] = data[i] * step;
+    else for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) { let v = 0; for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) v += data[(y * k + j) * W + x * k + i]; out[y * w + x] = (v * step) / (k * k); }
+    const tex = this.hts?.tex ?? gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, w, hh, 0, gl.RED, gl.FLOAT, out);
+    for (const [n, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, n, v);
+    this.hts = { tex, key: h.key };
+    return true;
+  }
 
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl;
@@ -349,8 +413,8 @@ export class Dresser {
    * The dresses laid one after another into what the map shows beneath (`under`, a picture `w` × `h`, the part of the
    * frame at `offset`), on the context's own canvas: that part of the map as it then is, whole.
    */
-  draw(passes: DressPass[], under: TexImageSource, f: TerrainFrame, offset: [number, number], w: number, h: number, radiusKm: number, unit: number): void {
-    const gl = this.gl;
+  draw(passes: DressPass[], under: TexImageSource, f: TerrainFrame, offset: [number, number], w: number, h: number, radiusKm: number, unit: number, heights: DressHeights | null = null): void {
+    const gl = this.gl, known = passes.some((s) => s.n && s.dress === 'dry') && this.heights(heights);
     gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.under);
@@ -377,6 +441,7 @@ export class Dresser {
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, DRESS[s.dress].far ? s.sum : null); gl.bindSampler(4, this.blur);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.sum);
       gl.uniform1i(u.u_acc, 0); gl.uniform1i(u.u_far, 4); gl.uniform1i(u.u_under, 1); gl.uniform1i(u.u_noise, 3);
+      if (s.dress === 'dry') { gl.uniform1i(u.u_hts, known ? 5 : 3); gl.uniform1f(u.u_hasHts, known ? 1 : 0); }
       gl.uniform2f(u.u_size, w, h); gl.uniform2f(u.u_offset, offset[0], offset[1]);
       gl.uniform2f(u.u_sums, ...s.sums); gl.uniform1f(u.u_res, s.res); gl.uniform2f(u.u_pad, ...s.pad);
       gl.uniformMatrix3fv(u.u_inv, false, inv);
@@ -393,6 +458,7 @@ export class Dresser {
     });
     gl.bindVertexArray(null);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindSampler(4, null);
+    if (known) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null); }
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
     gl.activeTexture(gl.TEXTURE0);
   }

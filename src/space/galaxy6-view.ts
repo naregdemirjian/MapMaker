@@ -6,12 +6,14 @@
 // What is on the canvas is always a picture that is finished: the last one, laid where the view of now has it
 // (galaxy6-view-eye.ts, `follows`), passing softly into the next.
 import { type Card6, doJobs, type Pic } from './galaxy6-card.ts';
+import { liftPrograms } from './galaxy6-lifted.ts';
 import { makePrograms } from './galaxy6-make.ts';
 import { along } from './galaxy6-light.ts';
 import { deepIn, type Deep6, emptyJob, type Eye6, type Held6, leftOf, type Left6, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, raysJob, showsLifted } from './galaxy6-photo.ts';
 import { SAME_FS, WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { FROM_AFAR, youngShare } from './galaxy6-photo-stars.ts';
-import { curveOf, DEVELOP, tonePrograms } from './galaxy6-photo-tone.ts';
+import { curveOf, tonePrograms } from './galaxy6-photo-tone.ts';
+import type { Print6 } from './galaxy6-print.ts';
 import type { Plan6 } from './galaxy6-plan.ts';
 import { ALL, begun, Frame6, Galaxy6, type Jobs6, type Kind6, MOST_PIXELS, nearer, once, type Parts6, type Ready6, SAMPLES } from './galaxy6-ready.ts';
 import { exposureAt, eyeAt, eyeKey, eyeOf, follows, shownIn } from './galaxy6-view-eye.ts';
@@ -71,7 +73,7 @@ export class View6 {
   constructor(card: Card6, canvas: OffscreenCanvas, host: Host6, soft: boolean) {
     this.card = card; this.canvas = canvas; this.host = host; this.soft = soft;
     // (every program begun at once, while the processor lays the foundation)
-    if (!soft) for (const [vs, fs] of [...makePrograms(), ...photoPrograms(), ...tonePrograms(), ...[COARSER_FS, GROWN_FS, SAME_FS, SHOW_FS].map((f) => [WHOLE_VS, f] as const)]) card.ahead(vs, fs);
+    if (!soft) for (const [vs, fs] of [...makePrograms(), ...liftPrograms(), ...photoPrograms(), ...tonePrograms(), ...[COARSER_FS, GROWN_FS, SAME_FS, SHOW_FS].map((f) => [WHOLE_VS, f] as const)]) card.ahead(vs, fs);
   }
 
   /** How things stand, for the tests: how far the making is, its times (ms), what the pictures take on the card now and took at most (MB), how the last moving picture was made. */
@@ -167,7 +169,7 @@ export class View6 {
     return [
       once(() => { const m = exposureAt(r.meter, e); f.tone.level = m.level; f.tone.share = m.share; }),
       // (the exposure is the galaxy's own: nothing is brought back to measure it by)
-      ...f.tone.develop(x, dials, r.h.facts.lot).filter((j) => j.units > 1),
+      ...f.tone.develop(x, dials, r.h.facts).filter((j) => j.units > 1),
       once(() => {
         const p = this.spare && this.spare.w === f.w && this.spare.h === f.h ? this.spare : (this.card.free(this.spare), this.card.pic(f.w, f.h, gl.RGBA8, true)); this.spare = null;
         this.card.into(f.tone.picture); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, f.w, f.h); then(p);
@@ -199,13 +201,13 @@ export class View6 {
   }
   /** A moving view's picture: fewer rays through coarser gas, the brightest stars, everything else in the haze. */
   private quickJob(r: Ready6, w: Wish6, full?: number): Job6 {
-    const card = this.card, q = this.quick, sky = full ?? 1 / (1 + this.slides / BLURS), lifted = showsLifted(w.eye) && !!r.h.lifted, e = eyeAt(w.eye, q.scale), f = this.frame(e.width, e.height), few = f.few(q.by), small: Eye6 = { ...e, width: few.light.w, height: few.light.h, focal: e.focal / q.by }, d = this.fewDeep(r, w.eye), h = r.heldFor(w.eye, q.by * perPixel(e));
+    const card = this.card, q = this.quick, sky = full ?? 1 / (1 + this.slides / BLURS), lifted = showsLifted(w.eye) && !!r.h.lifted, veil = lifted ? 'moving' : null, e = eyeAt(w.eye, q.scale), f = this.frame(e.width, e.height), few = f.few(q.by), small: Eye6 = { ...e, width: few.light.w, height: few.light.h, focal: e.focal / q.by }, d = this.fewDeep(r, w.eye), h = r.heldFor(w.eye, q.by * perPixel(e));
     const deep = [d.old, d.aged, d.young].join(','), counts: PhotoJob[] = [], set = r.moving;
     if (set.deep !== deep || !set.at || !shownIn(e, set.at)) { const wide: Eye6 = { ...e, width: ROOM * e.width, height: ROOM * e.height }; counts.push(once(() => { set.deep = ''; }), ...set.stars.count(r.h, wide, d), once(() => { set.at = wide; set.deep = deep; })); }
     const grown = (from: Pic, into: Pic): PhotoJob => card.pass<PhotoKind>('tone', into, WHOLE_VS, GROWN_FS, () => ({ u_from: from, u_size: [f.w, f.h], u_by: q.by }), 1.5);
     return this.jobOf('quick', w, [
-      ...counts, once(() => { f.holds = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, w.look.stars), few, { lifted }), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), emptyJob(card, f.heaven),
-      ...set.stars.draw(h, e, w.look, d, f.points, { lifted }), r.sky.draw(e, f.through, sky, f.heaven, q.scale), once(() => { f.holds = w.key; }),
+      ...counts, once(() => { f.holds = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, w.look.stars), few, { lifted: veil }), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), emptyJob(card, f.heaven),
+      ...set.stars.draw(h, e, w.look, d, f.points, { lifted: veil }), r.sky.draw(e, f.through, sky, f.heaven, q.scale), once(() => { f.holds = w.key; }),
       ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 }, this.is?.samples || full ? FADE_MS : 0)),
     ]);
   }
@@ -242,7 +244,7 @@ export class View6 {
     const whole = (p: Shown6): number[] => (p.key === this.wish!.key ? null : follows(e, p.eye)) ?? [1 / e.width, 0, 0, 0, 1 / e.height, 0, 0, 0, 1], was = this.was ?? is, s = t * t * (3 - 2 * t);
     const p = card.program(WHOLE_VS, SHOW_FS);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.colorMask(true, true, true, true);
-    card.use(p, { u_was: was.pic, u_is: is.pic, u_wasAt: whole(was), u_isAt: whole(is), u_mix: this.was ? s : 1, u_clear: alpha, u_dark: SKY_SHOWN, u_at: at });
+    card.use(p, { u_was: was.pic, u_is: is.pic, u_wasAt: whole(was), u_isAt: whole(is), u_mix: this.was ? s : 1, u_clear: alpha, u_dark: skyShown(is.of.h.facts.print), u_at: at });
     gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
     // (`draft`: what is shown is not yet the galaxy with all its detail)
     const g = this.galaxy!; return { canvas: c, samples: is.key === this.wish!.key ? is.samples : 0, done: now - this.changed >= MOVING_MS && this.settled(now), draft: !g.whole || !!g.next || is.of !== g.now };
@@ -266,4 +268,4 @@ export class View6 {
   clear(): void { clearTimeout(this.away); if (!this.galaxy && !this.frames.length) return; this.drop(); for (const f of this.frames.splice(0)) f.free(); }
 }
 /** The dark sky as the developing shows it (of 1). */
-export const SKY_SHOWN: readonly number[] = (() => { const c = curveOf(), m = DEVELOP.skyColour.reduce((a, v) => a + v, 0) / 3; return DEVELOP.skyColour.map((v) => Math.asinh((v * c.dark) / m / c.knee) / c.stretch); })();
+export const skyShown = (print: Print6): number[] => { const c = curveOf(print), m = print.skyColour.reduce((a, v) => a + v, 0) / 3; return print.skyColour.map((v) => Math.asinh((v * c.dark) / m / c.knee) / c.stretch); };

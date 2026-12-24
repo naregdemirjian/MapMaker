@@ -4,7 +4,8 @@
 // by its dust. How many and how bright: by the real sky's counts for a galaxy 60 million parsecs off.
 import type { Card6, Pic } from './galaxy6-card.ts';
 import { gauss, uni } from './galaxy6-lots.ts';
-import { middleOf, type Eye6, type PhotoJob } from './galaxy6-photo.ts';
+import { middleOf, type Eye6, type Facts6, type PhotoJob } from './galaxy6-photo.ts';
+import { PLAIN_PRINT, type Print6 } from './galaxy6-print.ts';
 
 /** Far galaxies and stars in front over the whole sphere, for an eye fifteen radii off (it sees a twenty-fifth of the sky it would from three): some 1,100 (most of them mere specks) and 60 in a first view. */
 export const FAR_GALAXIES = 400_000, FRONT_STARS = 21_000;
@@ -28,11 +29,11 @@ const seed = (lot: number, star: boolean): number => 1000 * lot + (star ? 811 : 
 /** How far from its middle a law falls under NOTHING. */
 const reach = (r: number): number => Math.min(REACH, Math.ceil(r + 1.5));
 
-/** What of the sky is in the picture: SKY_NUMBERS each. `big`: how large what counts in pixels is drawn in it. */
-export function skyInView(D: Float32Array, lot: number, e: Eye6, galaxies = FAR_GALAXIES, big = 1): number[] {
-  const out: number[] = [], { right: R, up: U, forward: F, width: W, height: H } = e, f = e.focal, [mx, my] = middleOf(e), far = REACH * Math.max(big, 1), m = D.length / 3, share = e.sky ?? 1;
+/** What of the sky is in the picture: SKY_NUMBERS each. `big`: how large what counts in pixels is drawn in it; `print`: how much of it a galaxy's photographs show. */
+export function skyInView(D: Float32Array, lot: number, e: Eye6, galaxies = FAR_GALAXIES, big = 1, print: Pick<Print6, 'front' | 'far'> = PLAIN_PRINT): number[] {
+  const out: number[] = [], { right: R, up: U, forward: F, width: W, height: H } = e, f = e.focal, [mx, my] = middleOf(e), far = REACH * Math.max(big, 1), share = e.sky ?? 1, few = share * print.far * galaxies, m = Math.min(D.length / 3, galaxies + share * print.front * FRONT_STARS);
   for (let n = 0; n < m; n++) {
-    if (n === Math.ceil(share * galaxies)) n = Math.max(n, galaxies); if (n >= galaxies + share * (m - galaxies)) break;
+    if (n === Math.ceil(few)) n = Math.max(n, galaxies); if (n >= m) break;
     const x = D[3 * n], y = D[3 * n + 1], z = D[3 * n + 2], d = x * F[0] + y * F[1] + z * F[2];
     if (d < 0.2) continue;
     const a = (f * (x * R[0] + y * R[1] + z * R[2])) / d, b = (f * (x * U[0] + y * U[1] + z * U[2])) / d;
@@ -95,12 +96,12 @@ void main() {
 
 /** The sky of one galaxy: its directions once, and what of it is in a view, drawn into a picture (added to what is there). */
 export class Sky6 {
-  private card: Card6; private lot: number; private D: Float32Array | null = null; private box: WebGLBuffer; private hand: WebGLVertexArrayObject;
+  private card: Card6; private of: Pick<Facts6, 'lot' | 'print'>; private D: Float32Array | null = null; private box: WebGLBuffer; private hand: WebGLVertexArrayObject;
   /** How many things were in the last picture. */
   many = 0;
-  constructor(card: Card6, lot: number) {
+  constructor(card: Card6, of: Pick<Facts6, 'lot' | 'print'>) {
     const gl = card.gl;
-    this.card = card; this.lot = lot; this.box = gl.createBuffer()!; this.hand = gl.createVertexArray()!;
+    this.card = card; this.of = of; this.box = gl.createBuffer()!; this.hand = gl.createVertexArray()!;
     gl.bindVertexArray(this.hand); gl.bindBuffer(gl.ARRAY_BUFFER, this.box);
     for (let k = 0; k < 3; k++) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 4 * SKY_NUMBERS, 16 * k); gl.vertexAttribDivisor(k, 1); }
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
@@ -112,7 +113,7 @@ export class Sky6 {
       kind: 'sky', units: 1, step: 1, weight: 1, ready: () => this.card.ahead(SKY_VS, SKY_FS),
       draw: () => {
         if (e.chart) return;
-        const p = this.card.program(SKY_VS, SKY_FS), a = new Float32Array(skyInView((this.D ??= skyDirections(this.lot)), this.lot, e, FAR_GALAXIES, big));
+        const p = this.card.program(SKY_VS, SKY_FS), { lot, print } = this.of, a = new Float32Array(skyInView((this.D ??= skyDirections(lot, FAR_GALAXIES, Math.ceil(FRONT_STARS * Math.max(print.front, 1)))), lot, e, FAR_GALAXIES, big, print));
         this.many = a.length / SKY_NUMBERS;
         this.card.into(into); this.card.use(p, { u_size: [e.width, e.height], u_big: big, u_through: through, u_gain: gain });
         gl.bindVertexArray(this.hand); gl.bindBuffer(gl.ARRAY_BUFFER, this.box); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STREAM_DRAW);

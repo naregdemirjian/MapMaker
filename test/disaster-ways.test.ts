@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planDisaster, DISASTERS, defaultLook, lookBefore, lookChecked, strikeLook, natureOf, groundBefore } from '../src/domain/disasters.ts';
-import { fieldSourceOf, sourceValue, sourceReach, placeAt, waysAt, waysDrawn, comeShare, stayShare, stayEdge, blobAt, type FieldSource } from '../src/domain/fields.ts';
+import { dries, dryShare, fieldSourceOf, sourceValue, sourceReach, placeAt, waysAt, waysDrawn, comeShare, stayShare, stayEdge, blobAt, type FieldSource } from '../src/domain/fields.ts';
 
 const drought = () => fieldSourceOf(planDisaster('drought', 1500, 0, defaultLook('drought')).sources[0].source, 'drought');
 const at = (s: FieldSource, x: number, y: number, age: number) => sourceValue(s, Math.hypot(x, y), Math.atan2(x, y), age);
@@ -126,10 +126,10 @@ test('a new drought is one area from first to last (D13007): it grows from its m
     // Nearly nothing after three months; about its middle after half a year; full after two years.
     assert.ok(at(s, 0, 0, 90) < 0.5 * at(s, 0, 0, 800), `${seed}: hardly begun after three months`);
     assert.ok(at(s, 0, 0, 200) > 0.7 * at(s, 0, 0, 800), `${seed}: its middle dry after half a year`);
-    // (Seen from above, a first pale tint about its middle within the month; farther out as slow as ever.)
-    const seen = { ...s, dress: 'dry' as const }, tint = at(seen, 0, 0, 30) / at(s, 0, 0, 800);
-    assert.ok(tint > 0.12 && tint < 0.4, `${seed}: a first tint after a month (${tint.toFixed(2)})`);
-    for (const [x, y] of places(s.radiusKm, 8)) if (Math.hypot(x, y) > 0.6 * s.radiusKm) assert.ok(Math.abs(at(seen, x, y, 300) - at(s, x, y, 300)) < 1e-9);
+    // (D13008: seen from above it comes everywhere within it by one share, the land deciding where first: a first tenth
+    // within the month and a half.)
+    const seen = { ...s, dress: 'dry' as const }, share = at(seen, 0, 0, 45) / at(seen, 0, 0, s.grow + s.rise);
+    assert.ok(dries(seen) && !dries(s) && Math.abs(share - dryShare(seen, 45)) < 1e-9 && share > 0.1 && share < 0.4, `${seed}: a first share after six weeks (${share.toFixed(2)})`);
     for (const back of [1, 2, 3]) { const { lies } = pieces(s.rise + s.hold + back * s.decay), all = lies.reduce((a, b) => a + b, 0); assert.ok(lies.length <= 1, `${seed}: still one area as it leaves (${lies.join(' ')})`); assert.ok(all <= was); was = all; }
   }
 });

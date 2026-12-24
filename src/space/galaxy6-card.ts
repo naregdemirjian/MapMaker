@@ -104,11 +104,11 @@ export class Card6 {
   }
 
   /** A picture of w by h cells; `data`: its numbers at once, whole or of half the length (`halves`; else it is to be drawn into). `smooth`: read between cells. `deep`: so many one on another (`apart`: each for itself). */
-  pic(w: number, h: number, format: number, smooth: boolean, data: Float32Array | Uint32Array | Uint16Array | null = null, deep = 0, apart = false): Pic {
+  pic(w: number, h: number, format: number, smooth: boolean, data: Float32Array | Uint32Array | Uint16Array | null = null, deep = 0, apart = false, levels = 1): Pic {
     const gl = this.gl, tex = gl.createTexture()!, bytes = w * h * Math.max(deep, 1) * bytesOf(gl, format), on = apart ? gl.TEXTURE_2D_ARRAY : deep ? gl.TEXTURE_3D : gl.TEXTURE_2D, f = smooth ? gl.LINEAR : gl.NEAREST;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(on, tex);
-    if (deep) gl.texStorage3D(on, 1, format, w, h, deep); else gl.texStorage2D(on, 1, format, w, h);
+    if (deep) gl.texStorage3D(on, levels, format, w, h, deep); else gl.texStorage2D(on, 1, format, w, h);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(on, k, v);
     this.held += bytes; this.most = Math.max(this.most, this.held);
     const p: Pic = { tex, fb: null, w, h, bytes, deep, ...(apart ? { apart } : {}) };
@@ -121,6 +121,12 @@ export class Card6 {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage3D(on, 0, 0, 0, 0, n, n, high, gl.RED, gl.UNSIGNED_BYTE, data);
     gl.texParameteri(on, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(on, gl.TEXTURE_WRAP_T, gl.REPEAT); return p;
   }
+  /** A body like that, to be drawn slice by slice and then `meaned`: with its means over blocks of 2, 4, 8 .. cells. */
+  bodyDrawn(n: number, high: number, levels: number): Pic {
+    const gl = this.gl, on = gl.TEXTURE_3D, p = this.pic(n, n, gl.R16F, true, null, high, false, levels);
+    gl.texParameteri(on, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(on, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.texParameteri(on, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return p;
+  }
+  meaned(p: Pic): void { const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, p.tex); gl.generateMipmap(gl.TEXTURE_3D); }
   /** Lays numbers in the first rows of a picture. */
   fill(p: Pic, data: Float32Array | Uint32Array | Uint16Array, rows = p.h): void {
     const gl = this.gl, n = data.length / (p.w * rows), whole = data instanceof Uint32Array;

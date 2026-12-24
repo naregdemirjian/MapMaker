@@ -62,6 +62,22 @@ try {
     await page.getByTestId('globe-open-look').click(); await wait(page, 400);
     await ready();
   }
+  // (The view `meter`, asked for by name only: what the Windows check reads, the eye's setting beside the sunlit
+  // Earth and the meter's reading. The check's globe stands at the hour of its run: METER_AT, `<day> <minutes of
+  // the day, UTC>;...`, gives the moments to read at.)
+  if (only && only.includes('meter')) {
+    for (const at of (process.env.METER_AT ?? '2026-06-21 720').split(';')) {
+      const [d, m] = at.trim().split(' ');
+      await day(d, Number(m));
+      await page.evaluate(() => { const g = window.__globe; g.set({ mapLook: 'photo', camera: 'eye' }); g.goToPreset('photo', true); });
+      await ready();
+      log('meter', at, JSON.stringify(await page.evaluate(() => ({ time: new Date(window.__globe.settings.time).toISOString(), eyeStops: window.__globe.light().eyeStops, meter: window.__globe.renderer.meterNow() }))));
+    }
+  }
+  // (The view `speed`, asked for by name only: the globe's own speed test, milliseconds a frame at the globe's size.)
+  if (only && only.includes('speed')) {
+    for (let k = 0; k < 3; k++) log('speed', JSON.stringify(await page.evaluate(async () => (await window.__globe.speedTest([[1250, 681]], 8)).map((r) => [r.view, +r.quickMs.toFixed(1), +r.sharpMs.toFixed(1)]))));
+  }
   if (want('open')) { await page.getByTestId('globe-go-to').click(); await wait(page, 200); await page.getByTestId('globe-preset-photo').click(); await wait(page, 2600); await ready(); await shot('open'); }
   if (want('orbit')) {
     // Low orbit over the night side (the Pacific at this hour), looking along the ground to where the band rises

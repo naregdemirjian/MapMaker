@@ -25,8 +25,8 @@ test('the template "Deep space": first in the gallery, whole, and new maps still
   const groups = galleryGroups(THEMES);
   assert.deepEqual([groups[0].title, groups[0].themes[0].id, groups[1].title, groups[1].themes.length], ['Templates', 'deep-space', 'Classic looks', 10]);
   assert.equal(DEFAULT_THEME, 'deep-field');
-  assert.equal(NEW_MAP_THEME, 'deep-field', 'new maps change only in L5');
-  assert.equal(newMapLook(), undefined);
+  assert.equal(NEW_MAP_THEME, 'deep-space', 'new maps start in Deep space since L5 (D6016)');
+  assert.deepEqual(newMapLook(), { theme: 'deep-space' });
   // No classic look draws Deep space, so none of them changes.
   for (const t of groups[1].themes) assert.deepEqual([t.values['space.kind'], t.values['stars.kind'], t.values['territory.kind']].map((v) => v === 'deep' || v === 'lights' || v === 'light'), [false, false, false], t.id);
 });

@@ -135,6 +135,19 @@ try {
   };
   const light = () => page.evaluate(() => (window as any).__globe.light() as { S: number; camera: string; eyeStops: number; settled: boolean });
   const fail = (why: string) => { ok = false; log(why); };
+  /**
+   * (D1044) The globe's clock stands at one moment for every mark below. Where the Sun stands, which face of the Earth
+   * is in view and what clouds lie on it go by the clock, and with them the brightest thing in the picture, which the
+   * eye's camera goes by (D1023): left at the hour of the run, the eye rested at the day's setting in the morning and
+   * had opened a third of a stop by half past twelve, with nothing changed in the app (D1043). The moment is the minute
+   * of the light's two passing runs: the sunlit Earth in view as bright as it was then.
+   */
+  const MOMENT = Date.UTC(2026, 11, 24, 10, 30);
+  const clock = () => page.evaluate(() => (window as any).__globe.settings.time as number);
+  if (ok) {
+    await page.evaluate((t) => (window as any).__globe.set({ time: t }), MOMENT);
+    log('the globe\'s clock is set to', new Date(await clock()).toISOString());
+  }
   if (ok) {
     // The Earth is in the picture: once the sharp frame is drawn, a good share of the globe's box is lit, and part of it blue.
     await sharp();
@@ -150,6 +163,7 @@ try {
     await go('photo', { mapLook: 'photo', camera: 'eye' }); await sharp();
     const l0 = await light(), m0 = await page.evaluate(() => (window as any).__globe.renderer.meterNow() as number | null);
     log('the camera:', JSON.stringify(l0), '· the meter reads', m0);
+    if ((await clock()) !== MOMENT) fail('the globe\'s clock did not stay at the check\'s moment');
     if (l0.camera !== 'eye' || l0.eyeStops !== 0) fail('the sunlit Earth should be seen by the eye at the day\'s setting');
     if (!(m0 !== null && m0 > 0.02 && m0 < 5)) fail('the meter does not read the sunlit Earth');
     // Sunrise from low orbit, the Sun in the picture: its glare burns out more of the picture than the Sun without it.

@@ -20,9 +20,9 @@ export const SUB = 2;
  * its lights, of the gas lifted above it (and how many slices of that). `lights` a multiple of WEIGH; `gas` one of `warm`
  * and of 768; `warm`, `past` even. `clusters`: only this share of the clusters (tests).
  */
-export interface Fine6 { ground: number; gas: number; warm: number; past: number; lights: number; lifted: number; deep: number; clusters?: number; /** How many finer pieces are kept close in (galaxy6-near.ts; none: 0). */ pieces?: number; /** Whole views are drawn from pieces too (some 50 MB more); without it from the whole galaxy's own cells. */ wides?: boolean }
+export interface Fine6 { ground: number; gas: number; warm: number; past: number; lights: number; clusters?: number; /** How many finer pieces are kept close in (galaxy6-near.ts; none: 0). */ pieces?: number; /** Whole views are drawn from pieces too (some 50 MB more); without it from the whole galaxy's own cells. */ wides?: boolean }
 /** The finished galaxy. */
-export const WHOLE: Fine6 = { ground: 1024, gas: FINE, warm: WARM_CELLS, past: PAST, lights: LIGHT, lifted: 1024, deep: 48, pieces: 32, wides: true };
+export const WHOLE: Fine6 = { ground: 1024, gas: FINE, warm: WARM_CELLS, past: PAST, lights: LIGHT, pieces: 32, wides: true };
 
 /** The heights gas is added up at, and how thick each is: thin in the sheet's middle, wider and wider outward (units; the kit's `slices`). */
 export function heights(n = GLSL.HEIGHTS): { z: number[]; w: number[] } {
@@ -203,12 +203,12 @@ export function listPics(card: Card6, c: Born6): List6 {
 const PC = (s: Make6): number => 1000 * s.unit;
 /** The smooth lights: `plan` holds the arms' weak wave in the old stars, how unevenly far the rim reaches, the mottling of the stars of middle age (galaxy6-foundation.ts). */
 export function lightJob(card: Card6, s: Make6, plan: Pic, out: Pic, ly: number): MakeJob {
-  const l = s.light, on = s.bar.on ? 1 : 0, B = s.gas.barReach * s.bar.half, h = l.length * s.scale, with_ = (k: number): number => 1 + (k - 1) * on;
+  const l = s.light, on = s.bar.on ? 1 : 0, B = l.barLong * s.bar.half, h = l.length * s.scale, with_ = (k: number): number => 1 + (k - 1) * on;
   // the round body: rising steeply to a bright point (Sersic's law), so much light in all, half of it within `half`
   const n = l.ballN, b = 2 * n - 1 / 3 + 0.009876 / n, half = 2.03 * l.ballR, ball = ((l.ball / 1e6) * l.bulge * b ** (2 * n)) / (2 * Math.PI * n * half ** 2 * gamma(2 * n));
   return card.pass('gas', out, GLSL.FULL_VS, GLSL.LIGHT_FS, () => ({
     u_plan: plan, u_d: (2 * EXT) / out.w, u_ly: ly, u_scale: s.scale, u_on: on, u_sun: l.sun, u_h: h, u_rb: l.breakAt * 0.82 * RADIUS, u_ho: l.out * h, u_rag: l.rag, u_dip: l.dip, u_dipR: l.dipR,
-    u_bar: l.bar, u_barW: l.barW, u_barH: l.barH, u_box: l.box * l.bulge * with_(l.boxBar), u_boxH: l.boxH, u_boxWaist: l.boxWaist, u_boxAt: l.boxAt, u_boxR: on ? [l.boxA * B, l.boxB * B] : [1.6 * l.bulgeR, 1.6 * l.bulgeR],
+    u_dipQ: l.dipQ, u_bar: l.bar, u_barW: l.barW, u_barH: l.barH, u_taper: l.taper, u_turn: l.turn, u_box: l.box * l.bulge * with_(l.boxBar), u_boxH: l.boxH, u_boxWaist: l.boxWaist, u_boxAt: l.boxAt, u_boxR: on ? [l.boxA * B, l.boxB * B] : [1.6 * l.bulgeR, 1.6 * l.bulgeR],
     u_wing: l.wing * l.bulge * with_(l.wingBar), u_wingR: l.wingR, u_wingH: l.wingH, u_ball: ball * with_(l.ballBar), u_ballR: half, u_ballQ: l.ballQ, u_ballN: n, u_ballB: b,
     u_mid: l.mid, u_mottle: l.mottle, u_mottleIn: l.mottleIn, u_soft: l.barSoft, u_off: l.off, u_barAt: [B, Math.cos(s.bar.angle), Math.sin(s.bar.angle)],
   }), 0.2);
@@ -302,25 +302,5 @@ export function cloudWidths(s: Make6, glow: Float32Array, n: number): Float32Arr
 /** The programs of the making, to be begun before they are asked for. */
 export const makePrograms = (): Array<readonly [string, string]> => [
   [GLSL.PARCEL_VS, GLSL.PARCEL_FS], [GLSL.SPOT_VS, GLSL.SPOT_FS], [GLSL.STREW_VS, GLSL.STREW_FS],
-  ...[GLSL.BLUR_FS, GLSL.BLOCK_FS, GLSL.COLUMN_FS, GLSL.PACK_FS, GLSL.LIGHT_FS, GLSL.GAS_FS, GLSL.GLEAN_FS, GLSL.HAZE_FS, GLSL.MEAN_FS, GLSL.LIFT_FS, GLSL.COARSE_FS].map((fs) => [GLSL.FULL_VS, fs] as const),
+  ...[GLSL.BLUR_FS, GLSL.BLOCK_FS, GLSL.COLUMN_FS, GLSL.PACK_FS, GLSL.LIGHT_FS, GLSL.GAS_FS, GLSL.GLEAN_FS, GLSL.HAZE_FS, GLSL.MEAN_FS, GLSL.COARSE_FS].map((fs) => [GLSL.FULL_VS, fs] as const),
 ];
-
-/** How high the lifted gas reaches to each side (units). */
-export const LIFTED_HIGH = 0.96;
-/** How much gas is lifted over each place (WEIGH cells a side): a share of the dust's column, more where stars were born of late (`recent`: their masses; the kit's `make8.wisps`). */
-export function liftedMap(s: Make6, dust: Float32Array, recent: Float32Array): Float32Array {
-  const n = WEIGH, k = n / (2 * EXT), col = soften(dust, n, 0.3 * k), ring: number[] = [], born = soften(recent, n, 0.22 * k);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = Math.hypot(i + 0.5 - n / 2, j + 0.5 - n / 2) / k; if (r > 4 && r < 9) ring.push(born[j * n + i]); }
-  const usual = quantile(ring, 0.8) || 1;
-  return col.map((v, i) => s.lifted.share * v * (0.25 + (1.5 * born[i]) / (usual + born[i])));
-}
-/** The lifted gas: a body of slices one on another, from the map of how much there is. */
-export function liftJobs(card: Card6, s: Make6, more: Pic, map: Float32Array, out: Pic): MakeJob[] {
-  const l = s.lifted, m = card.pic(WEIGH, WEIGH, card.gl.R16F, true, map);
-  return [
-    ...Array.from({ length: out.deep }, (_, i) => card.pass('gas', out, GLSL.FULL_VS, GLSL.LIFT_FS, () => ({
-      u_map: m, u_more: more, u_z: ((i + 0.5) / out.deep) * 2 * LIFTED_HIGH - LIFTED_HIGH, u_high: l.high, u_size: l.size, u_thin: l.thin, u_up: l.up, u_smoke: l.smoke, u_cells: [out.w, out.h], u_seed: s.lot * 1000 + 700,
-    }), 0.35, i)),
-    card.once(() => card.free(m)),
-  ];
-}

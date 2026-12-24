@@ -542,7 +542,7 @@ export class StarMapRenderer {
       if (opts.passes.has('places') && placing) { drawRanges(ctx, view, placing); this.lastPlaces = drawPlaces(ctx, view, placing); }
       if ((opts.passes.has('starNames') || measureNames) && starCfg.names) {
         const writes = opts.passes.has('starNames'), arriving = fx?.starNames ?? null;
-        nameBoxes = drawStarNames(ctx, view, stars, scene, starCfg, look, marks.known, under ? [] : taken, { ...(under ? { lesser: taken } : {}), measure: !writes, alphaOf: arriving ? (id) => cueShare(arriving, id) : undefined });
+        nameBoxes = drawStarNames(ctx, view, stars, scene, starCfg, look, marks.known, under ? [] : taken, { ...(under ? { lesser: taken } : {}), measure: !writes, alphaOf: arriving ? (id) => cueShare(arriving, id) : undefined, holders: marks.rings });
         if (writes) this.lastStarNames = nameBoxes;
       }
       ctx.restore();
@@ -641,7 +641,7 @@ export class StarMapRenderer {
         radiusLy: starCfg.radiusLy, ranks: starsKeyed(look) && scene ? standings(shownStars(scene, starCfg)) : undefined,
         // (D6015) Two of the map's own facts for a frame that writes them: how many stars are shown now, and whether the map has dated events.
         starCount: scene ? shownStars(scene, starCfg).filter((q) => q.visibility !== 2).length : undefined,
-        dated: world.all('event').some((e) => !isBaseEvent(e.id) && !undated(e)),
+        dated: world.all('event').some((e) => !isBaseEvent(e.id) && !undated(e)), dateShown: !!opts.dateShown,
       };
       drawFrame(ctx, view, furniture);
       drawFurniture(ctx, view, furniture);

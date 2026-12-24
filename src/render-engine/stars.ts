@@ -1,6 +1,7 @@
 // How the stars of a star map are drawn. The stars themselves are the project's own rows (see
 // world-model/stars.ts); like the Earth basemap, drawing them never changes the parcel map or history.
-import { dataShown, starDataLine } from '../star-look/star-data.ts';
+import { dataShown, starDataLine, holderTinted } from '../star-look/star-data.ts';
+import { displayInk } from '../star-look/display-marks.ts';
 import type { View } from './camera.ts';
 import { lightYearsPerPixel, standPoint, cornerReach, nearerBy } from './camera.ts';
 import { laneArc, type StarMapSettings } from '../world-model/star-map.ts';
@@ -410,6 +411,8 @@ export interface NameOptions {
   alphaOf?: (id: string) => number | null;
   /** (D6009) Room that only the lesser names keep clear of (a power's name, when it is written under the stars' names): the names of capitals, of major stars and those the user placed stand across it. */
   lesser?: Box[];
+  /** (D6015) Who holds each star (the renderer's marks): a held star's name takes a share of its holder's colour (`names.holderTint`). */
+  holders?: StarMarks['rings'];
 }
 
 export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'heights' | 'depthFor'> & Partial<SlabSettings>, look: Look, known: Set<string> | null = null, taken: Box[] = [], opts: NameOptions = {}): NamePlace[] {
@@ -435,7 +438,10 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
   const out: NamePlace[] = [];
   const font = fontCss(look.get('names.font')), base = look.num('names.size'), weight = Number(look.str('names.weight')) || 600;
   const italic = look.on('names.italic') ? 'italic ' : '', upper = look.on('names.upper'), spacing = look.num('names.spacing');
-  const halo = look.str('names.halo'), haloWidth = look.num('names.haloWidth'), colourAll = look.str('names.colour');
+  // (D6015) On a display the names' colour turns with the display's (`screen.hue`); 0 everywhere else.
+  const halo = look.str('names.halo'), haloWidth = look.num('names.haloWidth'), colourAll = displayInk((k) => look.get(k), look.str('names.colour'));
+  const holderTint = opts.holders ? look.num('names.holderTint') : 0;
+  const nameInk = (p: Placed): string => p.sl.nameColour || (holderTint > 0 ? holderTinted(colourAll, opts.holders!.get(p.s.id)?.color, holderTint) : colourAll);
   const pad = Math.max(0, 2 + 7 * (look.num('names.room') - 1)) * u;
   const spaced = 'letterSpacing' in ctx;
   // (D6009) Off in every classic look: capitals' names in capital letters, major stars' names at least semi-bold; and a name stands clear of a map sign by the sign's own size.
@@ -493,7 +499,7 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
         ctx.strokeStyle = halo;
         ctx.strokeText(text, x, y);
       }
-      ctx.fillStyle = p.sl.nameColour || colourAll;
+      ctx.fillStyle = nameInk(p);
       ctx.globalAlpha = (o === 2 ? 0.75 : 1) * shown;
       ctx.fillText(text, x, y);
       if (data) {
@@ -503,7 +509,7 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
         ctx.globalAlpha = shown;
         if (haloWidth > 0) { ctx.lineWidth = Math.max(1.5, dsize * 0.37 * haloWidth); ctx.strokeStyle = halo; ctx.strokeText(data, x, dy); }
         ctx.globalAlpha = dataAlpha * shown;
-        ctx.fillStyle = p.sl.nameColour || colourAll;
+        ctx.fillStyle = nameInk(p);
         ctx.fillText(data, x, dy);
       }
       ctx.globalAlpha = 1;

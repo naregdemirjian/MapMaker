@@ -332,6 +332,8 @@ export interface RenderOptions {
   borderStill?: boolean;
   /** Draw a star map with this theme instead of its own (a shot with a theme of its own, a picture in the theme gallery). */
   lookTheme?: Theme | null;
+  /** (D6015) A shot writes its date large at this frame: a star map's frame that writes the date among the map's facts leaves it out. */
+  dateShown?: boolean;
   /** A look being tried on a star map (a slider being dragged, not yet saved), drawn instead of the stored one. */
   lookPreview?: MapLook | null;
   /** Settings of the look changed for one shot, laid over the map's own. */
@@ -3756,7 +3758,7 @@ export class MapRenderer {
     if (groups.size || this.fieldPictures.dressing) {
       const order = [...groups.values()].filter((g) => g.sources.length + g.rasters.length > 0).sort((a, b) => DRESSES.indexOf(a.dress) - DRESSES.indexOf(b.dress));
       for (const g of order) g.key = keyOf(g.sources, g.rasters);
-      this.fieldPictures.dressed(ctx, order, frame, radiusKm, order.some((g) => g.grounded) && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null, view.unit);
+      this.fieldPictures.dressed(ctx, order, frame, radiusKm, order.some((g) => g.grounded) && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null, view.unit, false, terrain && order.some((g) => g.dress === 'dry') ? terrain : null);
     }
     for (const { layerId, style, active, dressed, drawn } of layers) {
       const inst: FieldInstance[] = [], spreads: FieldRaster[] = [];
