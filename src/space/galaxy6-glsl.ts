@@ -300,16 +300,18 @@ void main() {
  * left them. u_plan: the arms' wave, how unevenly far the rim reaches, the mottling.
  */
 export const LIGHT_FS = `${HEAD}
-uniform sampler2D u_plan; uniform float u_d, u_ly, u_scale, u_on, u_sun, u_h, u_rb, u_ho, u_rag, u_dip, u_dipR, u_bar, u_barW, u_barH, u_box, u_boxH, u_boxWaist, u_boxAt, u_wing, u_wingR, u_wingH, u_ball, u_ballR, u_ballQ, u_ballN, u_ballB, u_mid, u_mottle, u_mottleIn; uniform vec2 u_soft, u_boxR, u_off; uniform vec3 u_barAt; out vec4 o;
+uniform sampler2D u_plan; uniform float u_d, u_ly, u_scale, u_on, u_sun, u_h, u_rb, u_ho, u_rag, u_dip, u_dipR, u_bar, u_barW, u_barH, u_box, u_boxH, u_boxWaist, u_boxAt, u_wing, u_wingR, u_wingH, u_ball, u_ballR, u_ballQ, u_ballN, u_ballB, u_mid, u_mottle, u_mottleIn; uniform vec2 u_boxR, u_off; uniform vec3 u_barAt, u_soft; out vec4 o;
 float smooth01(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 void main() {
   vec2 x = gl_FragCoord.xy * u_d - 20.0; float R = length(x) + 1e-3; vec4 pl = textureLod(u_plan, (x + 20.0) / 40.0, 0.0);
   float Rr = R * (1.0 - 0.12 * u_rag * pl.y * smooth01((R - 7.0) / 6.0)), rim = smooth01((19.6 - R) / 2.5), past = max(Rr - u_rb, 0.0);
   float disc = u_sun * exp(-(min(Rr, u_rb) - 8.18) / u_h - past / u_ho) * rim * pl.x;
   float mot = exp(-(Rr - 8.18) / (1.15 * u_h) - past * (1.0 / (1.4 * u_ho) - 1.0 / (1.15 * u_h))) * rim * u_mid * 5.0 * max(1.0 + mix(u_mottleIn, u_mottle, smooth01((R - 1.1 * u_scale) / (0.8 * u_scale))) * (clamp(pl.z, 0.2, 3.0) - 1.0), 0.1);
-  vec2 y = x - u_off; float B = u_barAt.x; R = length(y) + 1e-3; disc *= 1.0 - u_dip * u_on * exp(-pow(R / (u_dipR * B), 4.0));
+  vec2 y = x - u_off; float B = u_barAt.x; R = length(y) + 1e-3;
+  // (a bar is made of the disc's own stars, old and of middle age: beside it few are left)
+  float left = 1.0 - u_dip * u_on * exp(-pow(R / (u_dipR * B), 4.0)); disc *= left; mot *= left;
   vec2 b = abs(vec2(dot(y, u_barAt.yz), dot(y, vec2(-u_barAt.z, u_barAt.y))));
-  float s = pow(pow(b.x / B, 2.6) + pow(b.y / (u_barW * B), 2.6), 1.0 / 2.6), bar = u_bar * u_on * exp(-pow(s / u_soft.x, u_soft.y)), in7 = smooth01((7.9 - R) / 2.0);
+  float s, bar = u_bar * u_on * exp(-pow(b.x / (u_soft.x * B), u_soft.y) - pow(b.y / (u_barW * B), u_soft.z)), in7 = smooth01((7.9 - R) / 2.0);
   s = length(b / u_boxR); float box = u_box * exp(-s), bh = (b.x - u_boxAt * B) / (0.13 * B), hb = u_boxH * (1.0 + u_boxWaist * u_on * (exp(-bh * bh) - 0.5)) * (1.0 - 0.4 * smooth01((s - 3.0) / 3.0));
   float wing = u_wing * exp(-R / u_wingR) * in7, ball = u_ball * exp(-u_ballB * pow(max(R / u_ballR, 0.012), 1.0 / u_ballN)) * in7, hq = u_ballQ * length(vec2(0.7 * R, 0.04)), mid = bar + box + wing + ball;
   o = vec4(disc, mid, max((bar * u_barH + box * hb + wing * u_wingH + ball * hq) / max(mid, 1e-6), 0.1) * u_ly, mot);

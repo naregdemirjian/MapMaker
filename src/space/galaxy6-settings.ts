@@ -52,17 +52,17 @@ export interface Make6 {
   dust: { kappa: number; grade: number; out: number; fade: number; core: number; coreR: number; hole: number; holeAge: number; holeR: number; clear: number };
   /** The glow about the newborn (`steep`: how strongly a cluster lights its gas, a power of its mass: the study's pictures had 1; 0.16 is hydrogen's law; half way chosen by eye, D3013). */
   glow: { age: number; least: number; steep: number; reach: number; hollow: number; core: number; cap: number; ball: number; ballH: number; rag: number; ragL: number; warp: number; ref: number; gain: number };
-  /** The smooth lights (Suns a square parsec). */
+  /** The smooth lights (Suns a square parsec). (`barSoft`: how far the bar reaches along, how clear its end is, how softly it falls across.) */
   light: {
-    sun: number; length: number; breakAt: number; out: number; arm: number; rag: number; ragAt: number; armOut: readonly [number, number]; dip: number; dipR: number; depth: number;
-    bar: number; barW: number; barSoft: readonly [number, number]; barH: number; box: number; boxA: number; boxB: number; boxH: number; boxWaist: number; boxAt: number; boxBar: number;
+    sun: number; length: number; breakAt: number; out: number; arm: number; rag: number; ragAt: number; armOut: readonly [number, number]; dip: number; dipR: number; depth: number; barLong: number;
+    bar: number; barW: number; barSoft: readonly [number, number, number]; barH: number; box: number; boxA: number; boxB: number; boxH: number; boxWaist: number; boxAt: number; boxBar: number;
     wing: number; wingR: number; wingH: number; wingBar: number; ball: number; ballR: number; ballQ: number; ballN: number; ballBar: number; bulge: number; bulgeR: number; heart: number; heartR: number; off: readonly [number, number];
     mid: number; mottle: number; mottleIn: number; mottleOwn: number; mottleSoft: number; midArm: number; midLength: number;
   };
   /** Light thrown about by the dust near the young; how much of it, how far; the gas that throws half of what it could. */
   thrown: { share: number; far: readonly [number, number]; ref: number };
-  /** Gas lifted above the layer (galaxy6-lifted.ts): as a share of the layer's dust, how high (units: it thins out by that), how unevenly from place to place, how clumpy. */
-  lifted: { share: number; high: number; patch: number; rough: number };
+  /** Gas lifted above the layer (galaxy6-lifted.ts): as a share of the layer's dust, how high (units: it thins out by that), how unevenly from place to place. */
+  lifted: { share: number; high: number; patch: number };
   /** How its photographs are taken and printed. */
   print: Print6;
 }
@@ -93,7 +93,7 @@ export function settings6(d: Design6): Make6 {
     arms: { n: old || ragged ? 0 : d.arms, from, to: 19, pitch: 0.8 * w, sway: 0.045, fleece: f, spurs: f > 0.5 || old || ragged ? 0 : 16, pieces: Math.trunc(14 + 20 * f), bits: Math.trunc(46 + 230 * f), bitR: [Math.min(5, from), 17], bitLength: [1, 4.5 - 1.2 * f], bitPitch: [0.5 * w, 0.19 * w], bitWide: 1 },
     gas: {
       wander: 0.16, armFrom: 3.7, armRise: 1, strongFrom: 3.4, strongRise: 1, vary: 0.6, patch: 0.9, gap: 0.3, laneOff: 0.35, laneIn: 0.15, laneShare: 0.35, laneFall: 1.1, lop: 0.12, lopAt: d.leans?.[0] ?? 2 * Math.PI * uni(0, 0, 0, d.lot * 1000 + 90), rimRag: 0.1, lumps: 0.25, cloud: 0.25, reach: 2.5,
-      floor: 0.75 + 0.1 * f, bay: 0.94, gain: 5 * (1 + 0.4 * f), atSun: 8 * b ** 0.3, swirl: 6 + 8 * f, swirls: 40, swirlPitch: [8, 1.8], swirlWide: [0.14, 0.34], ring: 0, ringR: 0.38, ringW: 0.1, heart: 0.3, heartPitch: 14, heartR: 2.6,
+      floor: 0.75 + 0.1 * f, bay: 0.88, gain: 5 * (1 + 0.4 * f), atSun: 8 * b ** 0.3, swirl: 6 + 8 * f, swirls: 40, swirlPitch: [8, 1.8], swirlWide: [0.14, 0.34], ring: 0, ringR: 0.38, ringW: 0.1, heart: 0.3, heartPitch: 14, heartR: 2.6,
       barGas: 30, barWide: 0.13, barPull: 0.6, barSweep: 0.35, barClear: 0.95, barClearW: 0.3, barLane: 0.2, barLaneW: 0.26, barBow: 0.13, barReach: 1.5, barTurn: 24,
       laneC: [0.92, 0.65], laneW: [0.32, 0.3], stir: 0.6, stirArm: 0.6, stirWander: 0.35,
     },
@@ -108,13 +108,13 @@ export function settings6(d: Design6): Make6 {
     dust: { kappa: 0.15, grade: 0.035, out: 19, fade: 5, core: 0.9, coreR: 0.35, hole: 0.15, holeAge: 30, holeR: 0.012 / u, clear: 0.75 },
     glow: { age: 8, least: 0.4, steep: 0.45, reach: 0.006 / u, hollow: 0.8, core: 1, cap: 3, ball: 0.3, ballH: 0.016 / u, rag: 0.6, ragL: 0.14 / u, warp: 0.05 / u, ref: 60 * glowOf(t), gain: 0.18 * glowOf(t) },
     light: {
-      sun: 14, length: 1.05, breakAt: 0.9, out: 0.45, arm: 0.7 * (1 - 0.8 * f), rag: 0.5, ragAt: d.leans?.[1] ?? 2 * Math.PI * uni(0, 0, 1, d.lot * 1000 + 90), armOut: [19, 8], dip: 0.85, dipR: 0.9, depth: 0.3, bar: 190, barW: 0.24, barSoft: [0.62, 1.5], barH: 0.18,
+      sun: 14, length: 1.05, breakAt: 0.9, out: 0.45, arm: 0.7 * (1 - 0.8 * f), rag: 0.5, ragAt: d.leans?.[1] ?? 2 * Math.PI * uni(0, 0, 1, d.lot * 1000 + 90), armOut: [19, 8], dip: 0.96, dipR: 1, depth: 0.3, barLong: 1.25, bar: 400, barW: 0.132, barSoft: [0.82, 4, 2], barH: 0.18,
       box: 150, boxA: 0.28, boxB: 0.18, boxH: 0.8, boxWaist: 0.3, boxAt: 0.24, boxBar: 1.8, wing: 60, wingR: 1.8, wingH: 1, wingBar: 0.25, ball: 3e9, ballR: 0.55, ballQ: 0.85, ballBar: 0.2,
       ballN: along(t, [[-5, 4], [-2, 3.5], [0, 3], [2, 2.5], [3.25, 2], [5, 1.4], [7, 1], [10, 1]]), bulge: m, bulgeR: 0.25, heart: 6e7, heartR: 0.08 / u, off: [0, 0],
       mid, mottle: 1.1 + 0.5 * f, mottleIn: 0.2, mottleOwn: 0.45, mottleSoft: 0.07, midArm: 0.8, midLength: 1.7,
     },
     thrown: { share: 0.5, far: [0.03 / u, 0.11 / u], ref: 1 },
-    lifted: { share: 0.6, high: 0.19 * Math.min(q / 1.2, 1.5), patch: 1, rough: 2.5 }, print: printOf(d.lot),
+    lifted: { share: 0.65, high: 0.16 * Math.min(q / 1.2, 1.5), patch: 1 }, print: printOf(d.lot),
   };
   // without a bar the arms and their births begin just outside the middle
   if (!bar) {
@@ -133,7 +133,7 @@ export function settings6(d: Design6): Make6 {
     Object.assign(s.arms, { bits: 44, bitR: [0.5, 13], bitLength: [1.5, 7], bitPitch: [5, 9], bitWide: 2.2, pieces: 0 });
     Object.assign(s.gas, { swirl: 0, lop: 0.35, rimRag: 0.45, bay: 0, barClear: 0, barGas: 0.6 }); Object.assign(s.births, { from: -4, uneven: 2.1, out: 17 });
     s.flow.strain = 0.3; s.flow.innerR = [1, 1]; s.dust.kappa = 0.15 * u ** 0.6; s.lifted.share = 0.9;
-    Object.assign(s.light, { rag: 1, sun: 8, bar: bar ? 45 : 0, barW: 0.36, dip: 0.3, off: [1.6, -0.9], heart: 2e6 / s.light.bulge, heartR: 0.012 / u });
+    Object.assign(s.light, { rag: 1, sun: 8, bar: bar ? 45 : 0, barW: 0.22, barSoft: [0.65, 1.8, 1.5], dip: 0.3, off: [1.6, -0.9], heart: 2e6 / s.light.bulge, heartR: 0.012 / u });
   }
   return s;
 }

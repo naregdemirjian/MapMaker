@@ -11,7 +11,7 @@ import type { Eye6 } from './galaxy6-photo.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
 
 /** Its body: so many cells of so many units a side, which begins again beside itself, and so many upwards; how high it reaches to each side (units); with its means over blocks of 2, 4, 8 .. cells, for rays that are further apart. */
-export const LIFTED = { n: 256, high: 96, side: 5.12, reach: 1.15, levels: 5 } as const;
+export const LIFTED = { n: 320, high: 112, side: 5.12, reach: 0.95, levels: 5 } as const;
 /** What a view's rays meet: in so many shares of their way, for so many of them at most (a larger picture's are looked up between them). `out`: how far from the galaxy's middle it is asked for; `up`: how high (the reach, and the plane's warp). */
 const MET = { shares: 16, most: 1.05e6, out: 18, up: LIFTED.reach + 0.25 } as const;
 /** The body, the map of how much is lifted over each place, what the rays of a view at rest meet (`key`: of which), and how high it stands. */
@@ -20,12 +20,13 @@ export interface Lifted6 { body: Pic; over: Pic; met: Pic | null; key: string; h
 export type Veil6 = 'still' | 'moving';
 
 /**
- * The body's slices, one height each: numbers whose mean over the height is one. It is what flows left of the gas, stirred
- * on four sizes (330 to 33 parsecs in the Milky Way) and bent by two eddies, so that few dense clouds and threads hold most
- * of it, the fewer the higher; and here it stands high, there hardly.
+ * The body's slices, one height each: numbers whose mean at a height is what so high a layer holds. Gas is pushed up in
+ * walls about the places where many stars died, and where two walls cross runs a thread: so threads lie where two slow
+ * numbers are both near nothing, thick ones and fine ones about them, bent by two eddies.
+ * At the lane's edge they stand close, a net rooted in the lane; higher up only plumes here and there still have them.
  */
 export const LIFT_FS = `${HEAD}${NOISE}
-uniform float u_z, u_cell, u_side, u_reach, u_high, u_rough; uniform uint u_seed; out vec4 o;
+uniform float u_z, u_cell, u_side, u_reach, u_high; uniform uint u_seed; out vec4 o;
 // the noise that begins again after so many cells across
 float wave(vec3 p, float many, uint s) {
   p *= many / u_side; vec3 f0 = floor(p), f = p - f0; ivec3 c = ivec3(f0); int m = int(many); vec3 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); float r = 0.0;
@@ -34,10 +35,13 @@ float wave(vec3 p, float many, uint s) {
 }
 vec3 eddy(vec3 p, float many, uint s) { return vec3(wave(p, many, s), wave(p, many, s + 1u), wave(p, many, s + 2u)); }
 void main() {
-  vec3 p = vec3(gl_FragCoord.xy * u_cell, u_z); float h = u_high * exp(0.5 * wave(vec3(p.xy, 0.0), 5.0, u_seed) - 0.12), z = abs(p.z);
-  p += 0.07 * eddy(p, 9.0, u_seed + 1u); p += 0.03 * eddy(p, 23.0, u_seed + 4u);
-  float n = (0.8 * wave(p, 13.0, u_seed + 7u) + 0.9 * wave(p, 29.0, u_seed + 8u) + wave(p, 61.0, u_seed + 9u) + 0.8 * wave(p, 127.0, u_seed + 10u)) / 1.758, k = u_rough * mix(0.6, 1.0, smoothstep(0.05, 0.4, z));
-  o = vec4(exp(-z / h) / (2.0 * h) * (1.0 - smoothstep(0.7, 1.0, z / u_reach)) * min(exp(k * n - 0.5 * k * k), 90.0), 0.0, 0.0, 1.0);
+  vec3 p = vec3(gl_FragCoord.xy * u_cell, u_z); float z = abs(p.z), a = 1.5 - 0.62 * z / u_high, plume = smoothstep(-0.5, 0.5, wave(vec3(p.xy, 0.4 * p.z), 7.0, u_seed) + a) * min(1.0 + exp(-1.7 * a), 4.0);
+  p += 0.09 * eddy(p, 9.0, u_seed + 1u); p += 0.033 * eddy(p, 23.0, u_seed + 4u);
+  // (the second number of each pair is another half a cell on: this noise is nothing at the corners of its cells)
+  float b = u_side / 34.0, c = u_side / 86.0; vec2 one = vec2(wave(p, 17.0, u_seed + 7u), wave(p + b, 17.0, u_seed + 8u)), two = vec2(wave(p, 43.0, u_seed + 9u), wave(p + c, 43.0, u_seed + 10u)); float A = dot(one, one), B = dot(two, two);
+  float threads = 0.4 * exp(-5.56 * A) / 0.0826 + 0.6 * exp(-4.59 * B) / 0.0982 * exp(-0.617 * A) / 0.4475;
+  float n = (wave(p, 61.0, u_seed + 11u) + 0.8 * wave(p, 127.0, u_seed + 12u)) / 1.28; threads *= exp(1.1 * n - 0.6);          // (and knots along them)
+  o = vec4(exp(-z / u_high) / (2.0 * u_high) * (1.0 - smoothstep(0.75, 1.0, z / u_reach)) * plume * threads, 0.0, 0.0, 1.0);
 }`;
 
 /** How much gas is lifted over each place (WEIGH cells a side): a share of the dust's column, more where stars were born of late (`recent`: their masses; the kit's `make8.wisps`). */
@@ -59,7 +63,7 @@ export function liftJobs(card: Card6, s: Make6, more: Pic, map: Float32Array, in
   return [
     card.pass('gas', into.over, FULL_VS, OVER_FS, () => ({ u_map: m, u_more: more })), card.once(() => card.free(m)),
     ...Array.from({ length: L.high }, (_, i) => card.pass('gas', into.body, FULL_VS, LIFT_FS, () => ({
-      u_z: ((2 * i + 1) / L.high - 1) * L.reach, u_cell: L.side / L.n, u_side: L.side, u_reach: L.reach, u_high: l.high, u_rough: l.rough, u_seed: s.lot * 1000 + 700,
+      u_z: ((2 * i + 1) / L.high - 1) * L.reach, u_cell: L.side / L.n, u_side: L.side, u_reach: L.reach, u_high: l.high, u_seed: s.lot * 1000 + 700,
     }), 3, i)),
     card.once(() => card.meaned(into.body)),
   ];

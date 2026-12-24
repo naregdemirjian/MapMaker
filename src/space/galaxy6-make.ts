@@ -203,7 +203,7 @@ export function listPics(card: Card6, c: Born6): List6 {
 const PC = (s: Make6): number => 1000 * s.unit;
 /** The smooth lights: `plan` holds the arms' weak wave in the old stars, how unevenly far the rim reaches, the mottling of the stars of middle age (galaxy6-foundation.ts). */
 export function lightJob(card: Card6, s: Make6, plan: Pic, out: Pic, ly: number): MakeJob {
-  const l = s.light, on = s.bar.on ? 1 : 0, B = s.gas.barReach * s.bar.half, h = l.length * s.scale, with_ = (k: number): number => 1 + (k - 1) * on;
+  const l = s.light, on = s.bar.on ? 1 : 0, B = l.barLong * s.bar.half, h = l.length * s.scale, with_ = (k: number): number => 1 + (k - 1) * on;
   // the round body: rising steeply to a bright point (Sersic's law), so much light in all, half of it within `half`
   const n = l.ballN, b = 2 * n - 1 / 3 + 0.009876 / n, half = 2.03 * l.ballR, ball = ((l.ball / 1e6) * l.bulge * b ** (2 * n)) / (2 * Math.PI * n * half ** 2 * gamma(2 * n));
   return card.pass('gas', out, GLSL.FULL_VS, GLSL.LIGHT_FS, () => ({
