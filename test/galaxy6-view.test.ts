@@ -14,7 +14,7 @@ import { askGround, birthsWork, halves } from '../src/space/galaxy6-view-work.ts
 import { type Eye6, FAR_OFF, longLens } from '../src/space/galaxy6-photo.ts';
 import { RADIUS } from '../src/space/galaxy6-settings.ts';
 import { Costs6 } from '../src/space/galaxy6-view-costs.ts';
-import { above, exposureAt, eyeOf, follows, measured, placeIn, shownIn } from '../src/space/galaxy6-view-eye.ts';
+import { exposureAt, eyeOf, follows, measured, placeIn, shownIn } from '../src/space/galaxy6-view-eye.ts';
 import { DEVELOP } from '../src/space/galaxy6-photo-tone.ts';
 import { CAMERA_DISTANCE, makeSpaceView, widerSpace, type Vec3 } from '../src/space/space-view.ts';
 
@@ -126,8 +126,8 @@ test('the stars counted for a view serve every later one that shows no more of t
       for (let x = -19; x <= 19; x += 0.5) for (let y = -19; y <= 19; y += 0.5) for (const z of [-0.5, 0, 0.5]) { const a = placeIn(o, [x, y, z]), b = placeIn(wide(e), [x, y, z]); if (a[0] > 0 && a[1] > 0 && a[0] < 1258 && a[1] < 830) assert.ok(b[0] >= 0 && b[1] >= 0 && b[0] <= 1.25 * 1258 && b[1] <= 1.25 * 830); }
     }
   }
-  // (the camera that sees it all)
-  for (const e of [longLens(28, 0, 0, 1916, 1118), longLens(0, 0, 5, 1916, 1118)]) assert.ok(shownIn(e, above()));
+  // (from far above all of it is seen)
+  for (const e of [longLens(28, 0, 0, 1916, 1118), longLens(0, 0, 5, 1916, 1118)]) assert.ok(shownIn(e, longLens(90, 0, -2, 2000, 2000)));
 });
 
 test('the exposure of a small picture is the developing\'s own, and goes smoothly between the heights it is measured at', () => {

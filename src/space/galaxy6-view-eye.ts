@@ -83,8 +83,6 @@ function shownPart(e: Eye6, high = 1): V3[] {
 }
 /** Whether all that a view shows of the galaxy lies in the picture of another one as well. */
 export const shownIn = (now: Eye6, then: Eye6): boolean => shownPart(now).every((p) => { const [x, y] = placeIn(then, p); return x >= 0 && y >= 0 && x <= then.width && y <= then.height; });
-/** The camera that sees the whole galaxy, straight from above and from very far: for the counting of all that stands in it. */
-export const above = (): Eye6 => { const distance = CHART_FAR * RADIUS, side = 2000; return { right: [1, 0, 0], up: [0, 1, 0], forward: [0, 0, -1], target: [0, 0, 0], distance, focal: (side / (3 * EXT)) * distance, width: side, height: side }; };
 
 /** The heights over the disc (degrees) at which a galaxy's exposure is measured, and what is found there: the arms' broad light, and how far the bright middle is held back (galaxy6-photo-tone.ts). */
 export const METERED = [0, 5, 12, 28, 50, 90] as const;

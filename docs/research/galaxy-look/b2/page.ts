@@ -70,7 +70,7 @@ async function galaxy(view: string): Promise<{ held: PHOTO.Held6; M: any; V: any
     gas: await square('gas.bin', 3072, gl.RGBA16F, long), light: await square('light.bin', 1536, gl.RGBA16F, [1, 1, ly, 1]), haze: await square(`haze-${V.haze}.bin`, 1536, gl.RGBA16F), clouds: await square('clouds.bin', 768, gl.R16F, [ly, ly, ly, ly]), lifted,
     near: V.box ? { gas: await square(`${view}-gas.bin`, 2048, gl.RGBA16F, long), wide: await square(`${view}-warm.bin`, 512, gl.RGBA16F, long), box: V.box } : null,
     young: await clusters(M), faintest: M.faintest?.[V.haze] ?? V.deep[2],
-    facts: { young: [...M.young_out, M.w_young] as any, thrown: M.scat, ly, unit: M.unit, lot: M.seed, oldDeep: M.hz_old, length: M.hR, heart: M.heart, warp: M.warp, thinDeep: M.thin_h, glow: M.glow_suns },
+    facts: { young: [...M.young_out, M.w_young] as any, thrown: M.scat, ly, unit: M.unit, lot: M.seed, oldDeep: M.hz_old, length: M.hR, heart: M.heart, warp: M.warp, thinDeep: M.thin_h, knotDeep: 0.006 / M.unit, glow: M.glow_suns },
   };
   const [old, , aged] = M.left[V.haze]; return { held, M, V, left: { old, aged } };          // (the bulge's: the old disc's)
 }
