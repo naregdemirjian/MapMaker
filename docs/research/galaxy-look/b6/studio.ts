@@ -33,7 +33,9 @@ const stages: Record<string, (...a: string[]) => Promise<void>> = {
     let was = await sum(); const took: string[] = [];
     for (let i = 1; i <= Number(steps); i++) { const t = Date.now(); x += box.width * 0.05; await page().mouse.move(x, y); let now = was; while (now === was && Date.now() - t < 8000) { await page().waitForTimeout(20); now = await sum(); } took.push(since(t)); was = now; await shot(`${i}-moving`); }
     await page().mouse.up(); console.log(`steps answered in ${took.join(', ')} s`);
-    await watch(Number(seconds), (s) => s === 'Sharp'); await shot('z-end'); console.log(await status(), JSON.stringify(await page().evaluate(() => (window as any).__mapmaker.look6State())));
+    const at = async (name: string, test: string): Promise<void> => { const t = Date.now(); while (Date.now() - t < 1000 * Number(seconds) && !(await page().evaluate((f) => { const s = (window as any).__mapmaker.look6State(); return !!s && new Function('s', `return ${f}`)(s); }, test))) await page().waitForTimeout(50); await page().waitForTimeout(700); console.log(`${name}: ${since()} s`); await shot(name); };
+    await at('w-soft', 's.answered && s.done < 0.9'); await until('draft', (s) => /Sharpening/.test(s), Number(seconds)); await page().waitForTimeout(700); await shot('x-draft');
+    await watch(Number(seconds), (s) => s === 'Sharp'); await page().waitForTimeout(700); await shot('z-end'); console.log(await status(), JSON.stringify(await page().evaluate(() => (window as any).__mapmaker.look6State())));
   },
   /** (To find what a step waits for: with a line for tracing in the engine's `sent6`.) */
   async steps(on = 'tiny', dial = 'winding') {

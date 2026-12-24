@@ -39,6 +39,8 @@ export function milkyWayPlan(design: Design6 = MILKY_WAY_6): Plan6 {
   return { s, courses: [...five.slice(0, 4), { ...spur, gas: spur.gas.map((v) => v * f), old: spur.old.map((v) => v * f) }, ...short], ly: MILKY_WAY_LY / RADIUS };
 }
 
+/** How drawn out the middle is, breadth to length, by the dial Roundness: as it says to 0.45; turned further it nears a third, as real middles do (a fifth is a stripe, D3020). */
+const ovalOf = (round: number): number => { const v = 1 - round / 10; return v > 0.45 ? v : 0.45 - 0.12 * (1 - Math.exp((v - 0.45) / 0.12)); };
 /**
  * What the making reads of a studio design: its numbers by its dials (the star birth dial counts against what the kind
  * works out for it, whose own law here goes on below the dial's end), and from its shape where everything lies (D3020).
@@ -49,7 +51,7 @@ export function dials6(d: GalaxyDesign, m: StudioModel = studioShape(d)): Design
     kind: v.kind, bar: !!m.bar, arms: m.arms.length, size: v.size, lot: m.ride.noise, print: d.seeds.look, fleece: v.fleece, birth: (birthOf(v.kind) * v.birth) / workedOut('birth', v.kind),
     shape: {
       half: (m.bar?.half ?? 0) * f, angle: Math.PI - ((m.bar?.angle ?? m.ride.base) * Math.PI) / 180, from: Math.max(start * f, 0.4), winding: v.winding,
-      middle: v.middle, oval: Math.max(0.1, 1 - v.round / 10), sersic: v.sersic, peaked: v.sersic / workedOut('sersic', v.kind),
+      middle: v.middle, oval: ovalOf(v.round), sersic: v.sersic, peaked: v.sersic / workedOut('sersic', v.kind),
       born: share ? [share.middle, share.scattered, share.arms] : [0, 0, 1], burst: burstRadius(d.dials.size) * f,
       old: n ? [n.old[0] * f, n.old[1] * f] : [0, 0], young: n ? [n.young[0] * f, n.young[1] * f] : [0, 0], axis: r ? [r.axisAngle, r.axis] : [0, 1],
     },
