@@ -29,7 +29,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 function setup() {
   const world = new World();
   cmd.seedProject(world, 'Looks');
-  const spaceId = cmd.createStarMap(world, 'Local space', { stars: [
+  // (D6016: new maps start in Deep space; these tests are about a map in the classic look, which stores nothing.)
+  const spaceId = cmd.createStarMap(world, 'Local space', { theme: DEFAULT_THEME, stars: [
     { name: 'Sun', x: 0, y: 0, z: 0, rank: 2 }, { name: 'Vega', x: 10, y: 5, z: 1, rank: 1 }, { name: 'Ross', x: -6, y: 3, z: 0 }, { name: 'Tau', x: 4, y: -8, z: 0 },
   ] }).result;
   const star = (name: string) => world.all('star').find((s) => s.name === name)!.id;

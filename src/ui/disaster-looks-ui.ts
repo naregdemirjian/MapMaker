@@ -124,9 +124,10 @@ export function playStrikes(ids: Iterable<string>): void {
   for (const id of ids) {
     const th = all?.get(id);
     if (!th?.set || !th.t) { singles.push(id); continue; }
-    // (D13002) A set plays over as it fell, its hours in a few seconds: each strike at its own moment, those yet to strike by the date viewed left out.
+    // (D13002) A set plays over as it fell, its hours in a few seconds: each strike at its own moment. (D13008: those yet to
+    // strike by the date viewed play too, and are gone again after: pressed on a set's first day it showed next to nothing.)
     const s = setStrikes(th.set), age = daysBetween(th.t, store.time), over = s.span > 0 ? Math.min(7, 2.5 + s.n / 150) : 0;
-    playSetLooks(id, s.n, (j) => (s.delay[j] <= age ? (s.span > 0 ? (s.delay[j] / s.span) * over : 0) : NaN), undefined, playLength(th.look?.style));
+    playSetLooks(id, s.n, (j) => (age >= 0 ? (s.span > 0 ? (s.delay[j] / s.span) * over : 0) : NaN), undefined, playLength(th.look?.style));
   }
   // (D13003: a look made longer plays longer.)
   playLooks(singles, undefined, (id) => playLength(all?.get(id)?.look?.style));

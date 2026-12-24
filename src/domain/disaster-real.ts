@@ -9,7 +9,7 @@
 // (`render-engine/disaster-real.ts` for what plays, `render-engine/disaster-dress.ts` for what spreads over the ground);
 // the tests check it.
 import type { DisasterId, DisasterLook, DisasterPlan } from './disasters.ts';
-import { DEFAULT_SOURCES, heartShare, type FieldDress, type FieldSource } from './fields.ts';
+import { DEFAULT_SOURCES, dryShare, DRY_FIRST, DRY_FLAT, DRY_MOST, type FieldDress, type FieldSource } from './fields.ts';
 
 /** The kinds that play in seconds, and those that follow the days. */
 export const SUDDEN: readonly DisasterId[] = ['earthquake', 'volcano', 'meteor', 'accident'];
@@ -48,7 +48,7 @@ export type RealColourKey = 'fireColour' | 'cloudColour' | 'groundColour';
 export const COLOURS_OF: Record<Exclude<DisasterId, 'nuclear' | 'bombardment'>, Array<{ key: RealColourKey; name: string; usual: string }>> = {
   earthquake: [{ key: 'cloudColour', name: 'Dust', usual: '#cdbb9a' }, { key: 'groundColour', name: 'Broken ground', usual: '#c9b28c' }],
   volcano: [{ key: 'fireColour', name: 'Lava', usual: '#ff6a1e' }, { key: 'cloudColour', name: 'Ash cloud', usual: '#a4988b' }, { key: 'groundColour', name: 'Ash on the land', usual: '#8f8b86' }],
-  flood: [{ key: 'groundColour', name: 'Water', usual: '#4a6a78' }],
+  flood: [{ key: 'groundColour', name: 'Water', usual: '#62625c' }],
   wildfire: [{ key: 'fireColour', name: 'Fire', usual: '#ff8a1c' }, { key: 'groundColour', name: 'Burnt land', usual: '#1c1613' }],
   meteor: [{ key: 'fireColour', name: 'Fireball', usual: '#ff8219' }, { key: 'cloudColour', name: 'Dust', usual: '#b29d7d' }, { key: 'groundColour', name: 'Thrown ground', usual: '#9b876b' }],
   drought: [{ key: 'groundColour', name: 'Dried land', usual: '#d6b476' }],
@@ -203,7 +203,9 @@ export function slowNow(kind: DisasterId, s: Pick<FieldSource, 'radiusKm' | 'gro
   if (kind === 'wildfire') { const g = Math.max(0.05, s.grow); return { reach: 0.5 * s.radiusKm * clamp(age / g), runs: 1 - smooth((age - g) / (0.15 * g + 1.5)), left: left(age, g + 240, 365) }; }
   if (kind === 'flood') { const v = lives(s.rise); return { reach: 0.6 * s.radiusKm * smooth(age / Math.max(1e-6, s.rise)) * Math.sqrt(v), runs: v, left: v }; }
   // (Land pales long after a drought has come to it: only what is to be seen counts, or from far there is nothing at all in its first weeks.)
-  return { reach: s.radiusKm * Math.sqrt(clamp(age / Math.max(1e-6, s.grow))) * smooth((heartShare(s, age) - 0.2) / 0.25), runs: lives(s.grow), left: lives(s.grow) };
+  // (D13008: it reaches as far as it bears hard enough to pale most land: none in its first weeks, nearly all its area at its height.)
+  const c = dryShare(s, age);
+  return { reach: s.radiusKm * Math.max(0, 1 - DRY_MOST / Math.max(c, 1e-6)) ** (0.5 / DRY_FLAT) * smooth((c - DRY_FIRST) / 0.08), runs: lives(s.grow), left: lives(s.grow) };
 }
 
 // ---- The conditions of a disaster with a look named (`planDisaster` of `disasters.ts`).
