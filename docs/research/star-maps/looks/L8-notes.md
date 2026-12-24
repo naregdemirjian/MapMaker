@@ -30,7 +30,7 @@ difference 0**. Layers against the full picture: flat largest 4 of 255 (mean 0.0
 with 17 layers: largest 9, mean 0.28, none over 12. A border in motion: six days, four pictures or more. Each
 setting changes the picture. **One frame** (median of 15, 1,274 × 970, software drawing), Atlas | Command Display |
 Command table | glow 0: flat whole 41 | 22 | 56 | 52 ms; closer 60 | 28 | 80 | 76; 3D 131 | 115 | 125 | 127.
-`npm test` 2,456 pass, 0 fail; `test/star-command` 10; `e2e/star-command` 9 of 9, `star-map` 20, `-atlas` 8, `-antique` 8.
+`npm test` 2,467 pass, 0 fail (joined); `test/star-command` 10; `e2e/star-command` 9 of 9, `star-map` 20, `-atlas` 8, `-antique` 8.
 **Shared files changed:** none. The renderer (the parent's, f8dd2166) gained `starCount` and `dated` for the header.
 **Tried and not kept.** The screen's light as a layer of its own, and the classic dark corners (a faint wash loses
 colour to rounding: mean 0.6). The blips' glow in the glow layer. Figures inside the rim. Six strokes for the band.
