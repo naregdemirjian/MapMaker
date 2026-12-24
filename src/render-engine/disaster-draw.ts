@@ -143,8 +143,31 @@ export function conditionsShown(world: World, spaceId: string, layerId: string, 
     out = out.filter((a) => { const h = a.id.indexOf('#'); return !mine.has(h < 0 ? a.id : a.id.slice(0, h)); });
     for (const p of parts) if (p.layerId === layerId && p.type === type && !p.source.hidden) out.push(...sourcesShown(p.featureId, p.name, type, p.source, th.at[0], th.at[1], age, most, (a) => shownAge(th, a, at, false)));
   }
+  return goingConditions.size ? placedShown(layerId, type, t, most, at, out) : out;
+}
+// ---- (D13010) A condition placed by itself lives its first days on the screen when it is placed, as a slow disaster
+// does, and then the date holds again: at its very moment it has not begun, and only its name was seen.
+const goingConditions = new Map<string, { layerId: string; name: string; type: FieldType; source: FieldSource; lon: number; lat: number; onset: Instant; full: number }>();
+/** Sets a placed condition's first days going on the working map: `lon`, `lat` where it lies, `onset` when it begins. */
+export function playCondition(c: Pick<ConditionThing, 'id' | 'layerId' | 'name' | 'type' | 'source'>, lon: number, lat: number, onset: Instant, at = nowMs()): void {
+  const s = c.source;
+  // (What travels with the wind has no full extent: as far as it has come when it is at its strongest.)
+  goingConditions.set(c.id, { layerId: c.layerId, name: c.name, type: c.type, source: s, lon, lat, onset, full: s.shape === 'plume' ? Math.max(0.05, s.rise + s.hold) : fullAfter(s) });
+  going.set(c.id, { t0: at, len: LIFE_SECONDS });
+}
+function placedShown(layerId: string, type: FieldType, t: Instant, most: number, at: number, active: ActiveSource[]): ActiveSource[] {
+  let out = active;
+  for (const [id, c] of goingConditions) {
+    const sec = liveSeconds(id, at);
+    if (!Number.isFinite(sec)) { goingConditions.delete(id); continue; }
+    const age = daysBetween(c.onset, t);
+    if (c.layerId !== layerId || c.type !== type || age < 0) continue;
+    out = out.filter((a) => a.id !== id && !a.id.startsWith(`${id}#`));
+    out.push(...sourcesShown(id, c.name, type, c.source, c.lon, c.lat, age, most, (a) => lifeAge(sec, LIFE_SECONDS, c.full, a)));
+  }
   return out;
 }
+
 /** A thing's conditions as a look being tried would have them (worked out once for each trying). */
 let triedNow: { th: DisasterThing; change: LookChange; parts: DisasterPart[] } | null = null;
 function triedParts(world: World, th: DisasterThing, change: LookChange): DisasterPart[] {

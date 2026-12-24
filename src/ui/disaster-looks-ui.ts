@@ -8,11 +8,11 @@ import { setConditionLooks } from '../domain/condition-look-commands.ts';
 import { conditionAt, conditionOf, conditionsOn } from '../domain/condition-looks.ts';
 import { store } from './store.ts';
 import { compare, type Instant } from '../core-time/index.ts';
-import { membersAtSea, playLooks, playSetLooks, looksPlaying, previewLooks } from '../render-engine/disaster-draw.ts';
+import { membersAtSea, playCondition, playLooks, playSetLooks, looksPlaying, previewLooks } from '../render-engine/disaster-draw.ts';
 import { setStrikes, strikeAt } from '../domain/disaster-sets.ts';
 import * as cmd from '../domain/commands.ts';
 import { disasterThings, disasterAt, strikesOn, type DisasterThing } from '../domain/disaster-things.ts';
-import { daysBetween } from '../domain/fields.ts';
+import { daysBetween, onsetOf } from '../domain/fields.ts';
 import type { DisasterId, LookChange } from '../domain/disasters.ts';
 import type { World } from '../world-model/world.ts';
 import { isSlow } from '../domain/disaster-real.ts';
@@ -198,7 +198,19 @@ function watch(): void {
       ids.add(th.id);
       if (known && known.world === w && !known.ids.has(th.id) && th.spaceId === store.spaceId && th.t && compare(th.t, t) <= 0 && daysBetween(th.t, t) <= 2) fresh.push(th.id);
     }
+    // (D13010) A condition placed by itself likewise: it lives its first days on the screen (a few at once; many are a bulk change).
+    const placed = conditionsOn(w, store.spaceId).filter((c) => { ids.add(c.id); return !!known && known.world === w && !known.ids.has(c.id); });
     known = { world: w, revision: w.revision, ids };
+    if (placed.length && placed.length <= 24 && !store.shotId && store.engine) {
+      let any = false;
+      for (const c of placed) {
+        const fa = store.engine.featuresAt(c.layerId, t).find((x) => x.feature === c.id);
+        if (!fa?.parts.length) continue;
+        const onset = onsetOf(store.engine.featureHistory(c.id), t, compare) ?? fa.since;
+        if (daysBetween(onset, t) <= 2) { playCondition(c, fa.parts[0][0], fa.parts[0][1], onset); any = true; }
+      }
+      if (any) playStrikes([]);
+    }
     if (fresh.length && !store.shotId) playStrikes(fresh);
   }
   const was = last;
