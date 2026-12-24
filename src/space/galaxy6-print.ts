@@ -30,7 +30,7 @@ export function printOf(lot: number): Print6 {
   // (how high over our own disc it stands: the sine of the angle; none is seen through the disc itself)
   const high = u(0, 0.2, 1), dust = 0.03 * (1 / high - 1), warm = dust + u(1, -0.11, 0.09), t = u(2, 0, 2), sky = SKIES[Math.floor(t)].map((v, i) => v + (t % 1) * (SKIES[Math.floor(t) + 1][i] - v)) as unknown as V3;
   return {
-    front: Math.min((0.5 / high) ** 1.2, MOST_FRONT), far: 2 ** u(3, -1.6, 0), balance: [1 + warm, 1 + u(9, -0.03, 0.03), 1 / (1 + warm)], vivid: u(8, 0.7, 1.12), pink: 2 ** u(4, -1, 0.5),
+    front: Math.min((0.5 / high) ** 1.2, MOST_FRONT), far: 2 ** u(3, -0.9, 0), balance: [1 + warm, 1 + u(9, -0.03, 0.03), 1 / (1 + warm)], vivid: u(8, 0.7, 1.12), pink: 2 ** u(4, -1, 0.5),
     grey: u(5, 0.42, 0.5), contrast: u(6, 1.22, 1.55), sky: 2 ** u(7, 2, 3.8) / 255, skyColour: sky,
   };
 }

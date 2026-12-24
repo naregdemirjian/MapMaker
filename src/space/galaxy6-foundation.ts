@@ -120,7 +120,7 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
     const r = R[c];
     let v = sig[c] * k0; if (g.ring > 0) v += g.ring * Math.exp(-0.5 * ((Math.hypot(xb(c), yb(c) / 0.8) - g.ringR) / g.ringW) ** 2);
     v *= Math.exp((Math.min(Rw[c], 22) - 8) * k1) * smooth((18.5 - Math.max(Rr[c], Rw[c])) / 7) * smooth((19 - r) / 3) * Math.exp(g.cloud * cloud[c] - 0.5 * g.cloud ** 2) * (shade[c] / ringShade(r));
-    // the bar has swept its own path: the net of dust lies beside it, not over it
+    // the bar has swept its own path clean
     if (g.barClear > 0) v *= 1 - g.barClear * Math.exp(-((xb(c) / (0.95 * half)) ** 4) - (yb(c) / (g.barClearW * half)) ** 2);
     sig[c] = v;
   }
@@ -172,14 +172,14 @@ function shades(s: Make6, p: Places): Float32Array {
   return out;
 }
 
-/** The two dust lanes on the bar's leading edges: a broad swell of gas, swept to a line by the bar's own flow. */
+/** The two dust lanes on the bar's leading edges: a broad swell of gas, swept to a line by the bar's own flow. What lies about the bar it has swept in there, and to the ring: the bays beside it are nearly empty (`bay`, D3018). */
 function barLanes(s: Make6, p: Places, sig: Float32Array, DX: Float32Array, DY: Float32Array): void {
   const g = s.gas, m = 100, half = s.bar.half, c0 = Math.cos(s.bar.angle), s0 = Math.sin(s.bar.angle), lot = s.lot * 1000 + 730, k = half / 4.5;
   for (const side of [1, -1]) {
     const x = new Float64Array(m), y = new Float64Array(m), w = new Float64Array(m), bow = wander(m, 0.15 * m, side, 0, lot), un = wander(m, 0.1125 * m, side, 1, lot);
     for (let i = 0; i < m; i++) {
       const t = 0.07 + ((g.barReach - 0.07) * i) / (m - 1), a = side * t * half, b = SPIN * side * half * (side > 0 ? 0.16 : 0.11) * Math.sin(Math.PI * Math.min(t, 1)) ** 0.8 * (1 - 0.35 * t) + 0.1 * k * bow[i];
-      x[i] = c0 * a - s0 * b; y[i] = s0 * a + c0 * b; w[i] = smooth((t - 0.07) / 0.15) * smooth((g.barReach - t) / 0.2) * Math.min(Math.max(0.9 + 0.2 * un[i], 0), 1.2);
+      x[i] = c0 * a - s0 * b; y[i] = s0 * a + c0 * b; w[i] = smooth((t - 0.07) / 0.15) * smooth((g.barReach - t) / 0.2) * Math.min(Math.max(0.95 + 0.2 * un[i], 0.65), 1.2);          // (neither side without its lane)
     }
     const [nx, ny] = sideways(x, y, m);
     nearLine(x, y, m, 1.6, p, (c, i, t, d) => {

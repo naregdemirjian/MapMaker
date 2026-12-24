@@ -58,8 +58,8 @@ test('a finer picture adds smaller flows and leaves the large ones what they are
 test('the default Milky Way\'s foundation is whole, and as much as when its lot was chosen', () => {
   const { s, courses } = milkyWayPlan(), f = foundation6(s, courses), m = (a: Float32Array, c: number): number => { let t = 0; for (let i = c; i < a.length; i += 4) t += a[i]; return t / (GROUND * GROUND); };
   for (const a of [f.plan, f.sheet, f.more, f.lights, f.bends]) assert.ok(a.every(Number.isFinite));
-  // (gas in Suns a square parsec over the whole map, and where stars may be born. The kit's own draw had 2.303 and 0.1965, the same lot of ours 2.326 and 0.191; the lot chosen since, D3012, has a sixth less gas)
-  near(m(f.plan, 0), 1.939, 0.02, 'gas'); near(m(f.more, 2), 0.189, 0.02, 'where stars may be born');
+  // (gas in Suns a square parsec over the whole map, and where stars may be born. The kit's own draw had 2.303 and 0.1965, the same lot of ours 2.326 and 0.191; the lot chosen since, D3012, has a sixth less gas; the bays beside the bar swept clean, D3018, a fortieth less again)
+  near(m(f.plan, 0), 1.893, 0.02, 'gas'); near(m(f.more, 2), 0.189, 0.02, 'where stars may be born');
   for (let i = 0; i < f.plan.length; i += 4) assert.ok(f.plan[i] >= 0 && f.sheet[i + 1] > 0 && f.sheet[i + 3] > 0);
 });
 

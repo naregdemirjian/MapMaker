@@ -117,7 +117,7 @@ test('each galaxy is taken and printed by a hand of its own, the default Milky W
   assert.equal(milkyWayPlan().s.print, PLAIN_PRINT); assert.deepEqual(printOf(7), printOf(7));
   const all = Array.from({ length: 400 }, (_, lot) => printOf(lot)), over = (of: (p: (typeof all)[number]) => number): [number, number] => [Math.min(...all.map(of)), Math.max(...all.map(of))];
   const within = (name: string, [a, b]: [number, number], least: number, most: number): void => assert.ok(a >= least - 1e-9 && b <= most + 1e-9 && b - a > 0.7 * (most - least), `${name}: ${a} to ${b}`);
-  within('stars before it', over((p) => p.front), 0.43, MOST_FRONT); within('far galaxies', over((p) => p.far), 0.32, 1); within('pink', over((p) => p.pink), 0.5, 1.42); within('colours', over((p) => p.vivid), 0.7, 1.12); within('red', over((p) => p.balance[0]), 0.89, 1.21);
+  within('stars before it', over((p) => p.front), 0.43, MOST_FRONT); within('far galaxies', over((p) => p.far), 0.53, 1); within('pink', over((p) => p.pink), 0.5, 1.42); within('colours', over((p) => p.vivid), 0.7, 1.12); within('red', over((p) => p.balance[0]), 0.89, 1.21);
   within('grey', over((p) => p.grey), 0.42, 0.5); within('contrast', over((p) => p.contrast), 1.22, 1.55); within('sky', over((p) => 255 * p.sky), 4, 14);
   // (any of them gives a curve on which the arms show at its grey and the sky at its own)
   for (const p of all.slice(0, 20)) { const { knee, stretch, dark } = curveOf(p), show = (x: number): number => Math.asinh(x / knee) / stretch; near(show(1), p.grey, 1e-6, 'the arms'); near(show(dark), p.sky, 1e-6, 'the sky'); }
