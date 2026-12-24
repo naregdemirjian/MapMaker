@@ -170,6 +170,22 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   page's timer waiting, not a program; the hot world's "10 s" is the check's own way of counting (D1064): nothing to
   mend in either. One run of the three is left unused. **Next: 3b (clouds in time, light from below) and 3c (the
   air, the day's edge)**: Notes, "Own planets' clouds".
+- 24 December 2026, 15:55 UTC: **the main session's judgement of step 3a: the clouds are in and stay; their look close
+  in goes to a second round.** Looked at: sheets 1 to 6. **Good**: from afar an own planet reads as a world with weather
+  (storms' commas, clear deserts, the shield under a locked world's star), and every kind differs as it should. **Short
+  of the mark, strictly**: (1) from afar, on a second look, one even speckle over the whole planet where NASA's has
+  smooth sheets beside broken fields; (2) close in, as the session says: flecks of one size, no body, curdled tropics, a
+  storm's band like fur; (3) **two faults it did not name** (`6-own-close.jpg`): from low orbit a field of cloud ends in
+  straight edges like a block, and straight down from 2,500 km the clouds' borders show steps; (4) the real Earth
+  straight down from 410 km is an even stipple that reads as printed (`4-earth-near.jpg`, first row): looking ahead
+  from low orbit it is better than before, straight down it is not clearly so. **The order from here** (one session at
+  a time on the drawing: all of it is `shaders.ts`; "Step 4b: the sky richer" works beside it on the sky's files):
+  **3c, the air and the day's edge** (`xhigh`; entries D1065 to D1079) first, since the user's own words name the
+  atmospheres and the planets that are not the Earth, and a gas giant still opens as "Your map" for want of air of its
+  own; then **the clouds' second round, with height** (the plan's idea 10; `max`, a fresh session; entries D1080 to
+  D1094; the four points above are its list); then **3b, clouds in time** (`high`; entries from D1095), which builds on
+  the clouds' last form. **Passed on to the control room**: a quick Ice and a quick Volcanic planet's photograph has
+  dark rock where the map has ice and red ground (the climate models' colours, not the globe's).
 
 ## What the user asked for
 
