@@ -351,7 +351,8 @@ Sun stands among near cloud complexes that the lot does not give so crowded); th
 **Checked**: the type check; all 2,523 tests (the sky's thirteen; three new: a cloud's dust through dots of any size,
 the list and what the maker is told, the great dark clouds where the real ones stand; the one on reddening now looks
 beside the lane's darkest, where the bulge shows through); the build; the three copies of the app in the test browser
-at 1,916 × 1,118, every view on the sheets.
+at 1,916 × 1,118, every view on the sheets. **The Windows check `globe`**, once (18:04 UTC): passed; ready after 4.7 s
+(6.7 with the first sky), no drawing lost, the Earth's scene prepared by the card after 4.6 s (6.7).
 
 ### D1047. The light behind the dust: a compact bulge, the real sky's pink clouds, the Magellanic Clouds as ragged bodies (24 December 2026)
 
@@ -399,7 +400,7 @@ square degree, evened over 3°, within 1.5 kpc). A cloud of six clumps or more (
 line its clumps stand in. Distance: 60 pc from the plane, so 0.06 kpc / |sin b|, between 0.12 and 2.5 kpc.
 Ours, fitted the same way: 0.19 + 0.67 × clumps + 0.44 + 0.43 (correlation 0.83).
 **Tests**: the Aquila rift's side of the band is darker than the other, Ophiuchus darker than its mirror place, the
-Coalsack darker than the band beside it; the same sky every time.
+Coalsack darker than the band beside it (0.75 of it; the real one 0.62: fainter than the real); the same every time.
 **Tried and not kept** (each looked at in the middle at full size beside the sky before): a hard edge at a depth
 (cut-out shapes); veins and threads laid along a cloud's way (read as drawn); a width for each cloud by its count of
 clumps; small dense hearts in every clump and strands between a cloud's clumps (fields of round specks); hearts
