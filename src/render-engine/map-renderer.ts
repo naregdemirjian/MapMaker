@@ -3770,7 +3770,9 @@ export class MapRenderer {
       if (!inst.length && !spreads.length) continue;
       const key = `${keyOf(inst, spreads)}|${style.type}|${style.opacity}|${style.full}`;
       const mask = grounded && flatGround ? this.flatLand(ctx, view, sheet, flatGround) : grounded && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null;
-      const image = this.fieldPictures.image(layerId, key, style.type, style.opacity, inst, frame, radiusKm, spreads, style.full, mask, view.unit);
+      // (D13010) A poster's piece is drawn moved: its hatching is counted from the poster's corner.
+      const moved = ctx.getTransform(), shift: [number, number] | null = moved.e || moved.f ? [-moved.e, -moved.f] : null;
+      const image = this.fieldPictures.image(layerId, key, style.type, style.opacity, inst, frame, radiusKm, spreads, style.full, mask, view.unit, false, shift);
       if (!image) continue;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
