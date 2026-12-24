@@ -52,8 +52,8 @@ const WIDE_LIGHT = 0.03, LEAK = 0.12;
 
 /** A piece in the store: its level, its place in that level's rows, which of the pictures holds it, when it was last asked for. */
 export interface Piece6 { level: number; x: number; y: number; layer: number; used: number }
-/** The pieces as a photograph takes them (galaxy6-photo.ts). `fine`: the cold sheet's dust and the glow, a picture for each; `stands`: how high it stands and how deep it is; `wide`: the broad part of all the dust, that lies deeper (Made6's `close.deep`), `shine`: the glow's; `pages`: which piece is in charge where, from `corner` on, a page `side` units; the pieces in charge; the finest cells of them; another name for another set. `under`: the whole view's pieces, where none of these is in charge. */
-export interface Close6 { fine: Pic; /** The same in cells twice as wide. */ half: Pic; stands: Pic; wide: Pic; shine: Pic; pages: Pic; under: { half: Pic; stands: Pic } | null; corner: readonly [number, number]; side: number; pieces: readonly Piece6[]; cell: number; of: string }
+/** The pieces as a photograph takes them (galaxy6-photo.ts). `fine`: how much more (or less) dust and glow there is than the broad part, a picture for each; `stands`: how high it stands and how deep it is; `wide`: that broad part, which lies deeper (Made6's `close.deep`); `pages`: which piece is in charge where, from `corner` on, a page `side` units; the pieces in charge; the finest cells of them; another name for another set. `under`: the whole view's pieces, where none of these is in charge. */
+export interface Close6 { fine: Pic; /** The same in cells twice as wide. */ half: Pic; stands: Pic; wide: Pic; pages: Pic; under: { half: Pic; stands: Pic } | null; corner: readonly [number, number]; side: number; pieces: readonly Piece6[]; cell: number; of: string }
 
 
 /** The programs of the pieces, to be begun before they are asked for. */
@@ -180,7 +180,7 @@ export class Near6 {
    */
   close(e: Eye6, apart: number): Close6 | null {
     const all = this.widely ? this.wide : null, w = this.pieces.size ? this.wanted(e) : null, d1 = cellAt(1);
-    const whole: Close6 | null = all && { fine: 4 * d1 <= 0.95 * apart ? all.quarter : all.half, half: all.quarter, stands: all.stands, wide: this.m.close!.deep, shine: this.m.close!.shine, pages: all.pages, under: null, corner: [-EXT, -EXT], side: sideAt(1), pieces: all.pieces, cell: d1, of: 'wide' };
+    const whole: Close6 | null = all && { fine: 4 * d1 <= 0.95 * apart ? all.quarter : all.half, half: all.quarter, stands: all.stands, wide: this.m.close!.deep, pages: all.pages, under: null, corner: [-EXT, -EXT], side: sideAt(1), pieces: all.pieces, cell: d1, of: 'wide' };
     if (!w) return whole;
     // (the table's pages are as fine as the finest piece it tells of)
     const reach = (i: 0 | 1): number => Math.max(...w.list.map((p) => p[i])) - Math.min(...w.list.map((p) => p[i])) + 1, wide = Math.max(reach(0), reach(1)); let finer = 0;
@@ -192,7 +192,7 @@ export class Near6 {
     }
     if (!on.size) return whole;
     const s = this.store!, key = `${level}:${first}:${data.join()}:${[...on].map((p) => p.layer)}`;
-    if (key !== this.laid.key || !this.laid.close) { this.card.fill(s.pages, data); this.laid = { key, close: { fine: s.fine, half: s.half, stands: s.stands, wide: this.m.close!.deep, shine: this.m.close!.shine, pages: s.pages, under: null, corner: [-EXT + first[0] * side, -EXT + first[1] * side], side, pieces: [...on], cell: cellAt(Math.max(...[...on].map((p) => p.level))), of: String(++this.sets) } }; }
+    if (key !== this.laid.key || !this.laid.close) { this.card.fill(s.pages, data); this.laid = { key, close: { fine: s.fine, half: s.half, stands: s.stands, wide: this.m.close!.deep, pages: s.pages, under: null, corner: [-EXT + first[0] * side, -EXT + first[1] * side], side, pieces: [...on], cell: cellAt(Math.max(...[...on].map((p) => p.level))), of: String(++this.sets) } }; }
     // (the parts of a large picture have the pieces of their own level and no others)
     const d = this.laid.close!.cell; return { ...this.laid.close!, under: this.only === null ? all : null, fine: 4 * d <= 0.95 * apart ? s.quarter : 2 * d <= 0.95 * apart ? s.half : s.fine };
   }
@@ -246,7 +246,7 @@ export class Near6 {
       card.points('spots', spots, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'light', norm), ...at1, u_between: [WIDE_LIGHT, 1e9], u_mask: [0, 1, 0, 0] }), { on: true }),
       card.points('spots', lights, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'light', norm), u_corner: lightAt, u_px: 1 / lightCell, u_N: ln, u_between: [0, WIDE_LIGHT], u_mask: [1, 0, 0, 1] })),
       card.pass('gas', store.fine, FULL_VS, NEAR_FS, () => ({
-        ...laid, u_wings: near.wings, u_mean: near.mean, u_pmean: near.power, u_wide: near.wide, u_broad: near.broad, u_spots: spots, u_lights: lights, u_spotsAt: [...wideAt, 1 / (wn * wideCell)], u_lightsAt: [...lightAt, 1 / (ln * lightCell)],
+        ...laid, u_wings: near.wings, u_mean: near.mean, u_pmean: near.power, u_wide: near.wide, u_deep: near.deep, u_broad: near.broad, u_spots: spots, u_lights: lights, u_spotsAt: [...wideAt, 1 / (wn * wideCell)], u_lightsAt: [...lightAt, 1 / (ln * lightCell)],
         u_wing: s.sheet.wing[0], u_softly: soft, u_meanBy: near.meanBy, u_pow: s.sheet.power, u_tighter: TIGHTER[p.level], u_denser: DENSER[p.level],
       }), 1, wide ? 0 : p.layer),
       card.pass('gas', store.stands, FULL_VS, STANDS_FS, () => laid, 1, p.layer), smaller(store.fine, store.half, wide ? 0 : p.layer), smaller(store.half, store.quarter),

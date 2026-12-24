@@ -242,17 +242,6 @@ void main() {
 export const COARSE_FS = `${HEAD}
 uniform sampler2D u_src; uniform vec2 u_size; out vec4 o;
 void main() { o = textureLod(u_src, gl_FragCoord.xy / u_size, 0.0); }`;
-/**
- * The broad part of the dust, for close in (D3016): the gas picture (u_soft) blurred as wide as its sheet is deep: its
- * column, height and depth; and how much more that column is than the diffuse gas's (u_diffuse).
- */
-export const BROAD_FS = `${HEAD}
-uniform sampler2D u_soft, u_diffuse; out vec4 o;
-void main() { vec4 b = texelFetch(u_soft, ivec2(gl_FragCoord.xy), 0); o = vec4(b.xyz, b.x - texelFetch(u_diffuse, ivec2(gl_FragCoord.xy), 0).x); }`;
-/** One number of a picture alone. */
-export const LONE_FS = `${HEAD}
-uniform sampler2D u_src; uniform int u_of; out vec4 o;
-void main() { o = vec4(texelFetch(u_src, ivec2(gl_FragCoord.xy), 0)[u_of], 0.0, 0.0, 1.0); }`;
 
 /** The clusters' list: their places (x, y, height, mass) and, in a second picture, their ages (million years) and keys. */
 const LIST = `

@@ -28,7 +28,7 @@ export const SPACE = `
 const float EXT = 20.0;
 uniform sampler2D u_gas; uniform vec4 u_warp; uniform float u_unit, u_least;
 #ifdef CLOSE
-uniform sampler2DArray u_near, u_stands, u_under, u_underStands; uniform sampler2D u_wide, u_shine; uniform bool u_below;
+uniform sampler2DArray u_near, u_stands, u_under, u_underStands; uniform sampler2D u_wide; uniform bool u_below;
 ${CHARGE}
 // where no finer piece is in charge the whole view's is (u_below), if there is one: six rows of six without the corners
 uint below(vec2 p, out vec2 at) {
@@ -55,14 +55,11 @@ bool off(vec2 p) { return max(abs(p.x), abs(p.y)) > EXT - 0.02; }
 Sheet sheet(vec2 p, float h) {
   if (off(p)) return Sheet(0.0, 0.0, 0.04, 0.0, 0.0, 0.04 AND(0.0, 0.0));
 #ifdef CLOSE
-  vec4 b = textureLod(u_wide, onMap(p), 0.0); b.yz *= u_unit; if (abs(h - b.y) > 2.5 * b.z + 0.03) return Sheet(0.0, b.y, b.z, b.x, b.y, b.z AND(0.0, 0.0));
+  vec4 b = textureLod(u_wide, onMap(p), 0.0); b.yz *= u_unit; if (abs(h - b.y) > 2.5 * b.z + 0.03) return Sheet(0.0, b.y, b.z, b.x, b.y, b.z AND(0.0, b.w));
   vec2 q; uint n = charge(p, q); bool own = n > 0u; if (!own) n = below(p, q);
   if (n > 0u) {
     vec3 k = vec3((q * 1024.0 + 2.0) / 1028.0, float(n - 1u)); vec2 c = own ? textureLod(u_near, k, 0.0).xy : textureLod(u_under, k, 0.0).xy, z = (own ? textureLod(u_stands, k, 0.0).xy : textureLod(u_underStands, k, 0.0).xy) * u_unit;
-#ifdef GLOWS
-    float g = textureLod(u_shine, onMap(p), 0.0).x;
-#endif
-    return Sheet(c.x - b.w, z.x, z.y, b.x, b.y, b.z AND(c.y - g, g));
+    return Sheet(c.x, z.x, z.y, b.x, b.y, b.z AND(c.y, b.w));
   }
 #endif
   vec4 a = textureLod(u_gas, onMap(p), 0.0); return Sheet(a.x, a.y * u_unit, a.z * u_unit, 0.0, a.y * u_unit, a.z * u_unit AND(a.w, 0.0));
@@ -70,9 +67,9 @@ Sheet sheet(vec2 p, float h) {
 // how high the plane itself stands here: its slow warp
 float plane(vec2 p) { float r = length(p), k = clamp((r - u_warp.y) / u_warp.z, 0.0, 1.0); k *= k * (3.0 - 2.0 * k); return u_warp.x * k * k * (p.y * cos(u_warp.w) - p.x * sin(u_warp.w)) / max(r, 1e-3); }
 float stride(Sheet a, float e, float e2, float dz) {
-  float n = 0.42 * abs(e) + 0.25 * max(a.s, u_least);
+  float n = 0.5 * abs(e) + 0.25 * max(a.s, u_least);
 #ifdef CLOSE
-  n = min(n, 0.42 * abs(e2) + 0.25 * max(a.s2, u_least));
+  n = min(n, 0.5 * abs(e2) + 0.25 * max(a.s2, u_least));
 #endif
   return min(min(n / (abs(dz) + 0.05), 2.0), 0.1 + 6.0 * max(abs(e) - 0.25, 0.0));
 }
@@ -131,7 +128,7 @@ void main() {
     float s = 0.5 * (a.s + g.s); vec4 u = bell(vec4(e, A, A, A), vec4(f, B, B, B), vec4(s, u_deep.xyz)); float rho = 0.5 * (a.c + g.c) * u.x, G = 0.5 * (a.g + g.g), pink = G * u.x;
 #ifdef CLOSE
     // (a knot of glowing gas is as deep as it is wide, wider than a thread of dust)
-    float u2 = bell(e2, f2, 0.5 * (a.s2 + g.s2)), G2 = 0.5 * (a.g2 + g.g2); rho += 0.5 * (a.c2 + g.c2) * u2; pink = G * bell(e, f, max(s, u_deep.w)) + G2 * u2; G += G2;
+    float u2 = bell(e2, f2, 0.5 * (a.s2 + g.s2)), G2 = 0.5 * (a.g2 + g.g2); rho += 0.5 * (a.c2 + g.c2) * u2; if (G != 0.0 || G2 != 0.0) { pink = G * bell(e, f, max(s, u_deep.w)) + G2 * u2; G += G2; }
 #endif
 #ifdef LIFTED
     rho += lifted(m.xy, 0.5 * (A + B));

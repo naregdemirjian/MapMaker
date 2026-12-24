@@ -14,10 +14,11 @@ float deepOf(vec4 b) { return clamp(u_deepBy * blurred(b, u_about), u_low, max(u
  * the glow's column. A cloud is as soft at its edge as it is deep, with thin wide wings; the gas's contrast is evened out
  * against the whole galaxy's smooth pictures, its broad amount kept. The diffuse gas (u_wide, the whole galaxy's own sheet
  * of it) counts where the gas is measured: for the holes, and for the light, that shines through what is not too dense.
+ * Written is only what differs from the broad part of it all (u_deep, D3016), which the photograph has beside it.
  * u_tighter, u_denser: how much finer cells sharpen the gas, so that no nearness is darker or brighter than another.
  */
 export const NEAR_FS = `${HEAD}${NOISE}${LAID}${TOLD}${CLOUD}
-uniform sampler2D u_wings, u_mean, u_pmean, u_wide, u_broad, u_spots, u_lights; uniform vec3 u_spotsAt, u_lightsAt; uniform float u_wing, u_softly, u_meanBy, u_pow, u_tighter, u_denser; out vec4 o;
+uniform sampler2D u_wings, u_mean, u_pmean, u_wide, u_deep, u_broad, u_spots, u_lights; uniform vec3 u_spotsAt, u_lightsAt; uniform float u_wing, u_softly, u_meanBy, u_pow, u_tighter, u_denser; out vec4 o;
 void main() {
   vec2 x = u_corner + gl_FragCoord.xy * u_d, k = x / 40.0 + 0.5, km = k * u_meanBy; float R = length(x);
   vec4 b = texelFetch(u_blurs, ivec2(gl_FragCoord.xy) + u_in, 0), mo = textureLod(u_more, k, 0.0), w = textureLod(u_wide, k, 0.0);
@@ -32,7 +33,8 @@ void main() {
     for (int l = 0; l < 24; l++) { float h = (float(l) - 11.5) * q, z = A * sinh(h), e = z / t, f = (z - z2) / s2, r = r1 * (c / t * exp(-0.5 * e * e) + w.w / s2 * exp(-0.5 * f * f)); G += A * cosh(h) * q * r * r * exp(-r); }
     G = light * u_gain * (u_denser * G + 2.5066283 * u_ball * u_ballH);
   }
-  o = vec4(c * hole * rich * u_kappa * left(G, t), G, 0.0, 1.0);
+  // (what is broader than a thread lies in a sheet of its own, the whole galaxy's: here is what there is more or less than that)
+  vec4 deep = textureLod(u_deep, k, 0.0); o = vec4(c * hole * rich * u_kappa * left(G, t) + w.x - deep.x, G - deep.w, 0.0, 1.0);
 }`;
 /**
  * How high a piece's threads stand and how deep they are (both times u_ly), in cells four times as wide: a thread is as
