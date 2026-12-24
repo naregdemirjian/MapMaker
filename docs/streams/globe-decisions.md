@@ -3,6 +3,106 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1071. The sky of a total eclipse is a deep blue, not black; clouds past the day's edge get the twilight's light (24 December 2026)
+
+**Why.** Step 3c, the day's edge (the plan's idea 13). In the Moon's shadow the air was drawn with no light at all:
+the sky at totality black, where it is a deep twilight blue, brighter toward the horizon. And a cloud for which the
+star had set got no light from the sky either: black the moment the day ended for it.
+
+**What.** `eclipseSky` (shaders.ts): in the shadow the light scattered more than once is left at two thousandths (the
+sky overhead at totality is measured at a ten-thousandth to a thousandth of the day's; about a sixth of the day's
+sky is such light), for the air, the ground under it and the clouds. The horizon's glow comes by itself: the eye's
+line leaves the shadow there. The sky's light on a cloud no longer stops at its own sunset (the table of that light
+fades through the twilight by itself). Where no eclipse is and the star is up, nothing changes, to the last bit
+(the factor is exactly 1).
+
+### D1070. Under the lamp no air hides the user's map (24 December 2026)
+
+**Why.** "Your map" of a hothouse was a pale blue ball: half of 92 bar of air is still a wall. The lamp's looks
+exist to show the user's map.
+
+**What.** `mapAir` (air.ts): for the looks lit by a lamp the planet's air is first cut to the Earth's at most (its
+clear air and its haze each), then halved as before. A thinner air stays as it is; the user's own Thickness and Haze
+still multiply it. **Seen**: the hothouse's map through a thin blue rim (sheet 1).
+
+### D1069. Methane's orange haze (24 December 2026)
+
+**Why.** Idea 12: a world with much methane and no oxygen is orange (Titan; the early Earth of the models).
+
+**What.** `methaneHaze` (air.ts): from a tenth as much methane as carbon dioxide, thick from a fifth (Arney and
+others); none with oxygen (a thousandth of the air ends it) or with next to no methane (under a ten-thousandth of a
+bar). Its depth: Titan's measured 4.5 in green, as one over the wavelength (Tomasko 2008), times the square root of
+Titan's gravity over the planet's (a guess: it settles sooner under more; the early Earth of the models comes to a
+third of Titan's). It lies twice as deep as the air (it is made high up). Its grains scatter 0.96, 0.87, 0.6 of the
+light they meet in red, green and blue: within what is measured on Titan (0.95 to 0.97, 0.86 to 0.93, 0.6 to 0.85),
+and of that range the choice that gives Titan's own orange here. **Tried and not kept**: 0.965, 0.9, 0.72 at one and
+a half times the air's depth: a pale peach ball, khaki on the early Earth.
+**A fault for the Planet area**: the Planet Studio has no control for methane, oxygen or argon, so no user can make
+such a world there yet; the globe draws it when a planet's settings hold it (the kit's `trialAir` shows it).
+
+### D1068. A gas giant in its own air, its bands in their own hue; it opens as photographed (24 December 2026)
+
+**Why.** A quick gas giant was washed-out mauve under the Earth's blue air, and so still opened as its map.
+
+**What.** The app tells the globe that the planet is a gas giant (`specOf`: `giant`). Its air is the app's own
+Jupiter's, as deep against its size (`inventedAir`: the same column, scale height and top by the radius). Its map is
+its cloud tops: kept as drawn (not darkened and turned as land under the Earth's photograph is: that made brown
+bands mauve), level (no shade from heights), no sea, no dust, no deck. Off `PHOTO_LATER`: its photograph is its
+map's equal (sheet 1 and the seven). Quick Ice and Volcanic stay on it (their ground is Map Studio's).
+
+### D1067. A hothouse has a closed cream cloud deck (24 December 2026)
+
+**Why.** A hothouse was a white ball: 92 bar of clear air. Venus is a closed deck, cream. The clouds' first round
+left it: the app makes no weather where no rain falls.
+
+**What.** `deckOver` (air.ts): where the ground is too hot for rain (the app's own line, 380 K), the planet's
+settings give it cloud and its air is carbon dioxide's (from a half; under other air nothing here could make cloud
+where no rain falls), a layer stands where the air has cooled to 300 K on its way up, closed if enough air is left
+there (by the air's own lapse: Venus at a bar or so; a hot rock under one bar at thousandths of a bar: none). Drawn
+as an even layer as closed as the settings say (the shader's `u_cloudCover`, which only made-up worlds read before),
+with only the air above its top over it (a tenth of a bar, cold, shallow), and in that air what takes Venus's blue
+(looked straight down on, 0.99, 0.96, 0.85 of red, green, blue come back; Venus's face is some 0.9, 0.85, 0.7).
+With "Clouds" off the whole thick air is back (white). **A planet under a closed deck opens as its map**
+(`photoFirst`): its photograph shows none of it. **Tried and not kept**: more of the blue-taker (0.78 back): lemon.
+A deck under any air: the scorched preset, 386 K under one bar of nitrogen, got a half veil; step 3a's look of it stays.
+**Not built**: the brief's "thick air white, then tan": thick clear gas scatters to white (the globe reckons that);
+nothing in clear gas makes tan, so none is painted. Tan and cream come from dust and from the deck.
+
+### D1066. Dust in the air of dry ground (24 December 2026)
+
+**Why.** A dry windy world with Mars's air was clear where Mars is dusty.
+
+**What.** The app reads the planet's bare dry ground from its own picture (`dryGround`: the share of its face that
+is land neither green nor white, and its mean colour; a guess where plants are brown). `dustOf` (air.ts): an optical
+depth of 0.3 where all the face is such ground (Mars: 0.15 to 0.4), less as less is; only what is beyond the Earth's
+tenth counts (the Earth's own haze, which every air here has, holds its dust already); none under air too thin to
+lift it (a guess: from half a millibar, all of it from three). As deep as the air on a dry world, low where rain
+washes it out. Its colour is the ground's: fine dust scatters far more than the ground it lies on reflects, by a
+rule fitted on Mars's three colours (ground 0.33, 0.18, 0.07; dust 0.97, 0.91, 0.77). So grey rock gives grey dust:
+the app's Mars-like planet is grey-brown, not red, and so is its haze. One haze goes to the renderer (the Earth's
+own, the dust and methane's together, by their weight); `hazeH` is new in the air's settings.
+
+### D1065. The clear air by what it is made of (24 December 2026)
+
+**Why.** Step 3c (the plan's idea 12): every air was the Earth's blue, thicker or thinner by pressure and gravity alone.
+
+**The brief's factors, checked** against the measurements it links (He and others 2021, table 2, at 532 nm, in
+1e-27 cm²: carbon dioxide 13.3, oxygen 4.55, methane 11.3; nitrogen 5.30 by their table 1; argon 4.45 from Sneep
+and Ubachs 2005, from memory). Against the Earth's air, molecule for molecule: **nitrogen 1.03, oxygen 0.89, carbon
+dioxide 2.59, methane 2.20, argon 0.87** (the brief: 1.0, 0.9, 2.6, 2.2, 0.9: right to three hundredths). And all
+the same blue: from 660 to 404 nm each grows 7.5 to 7.7 times. (The linked page of the measured CO2 refuses to be
+read from here: not checked there.)
+
+**What.** `airThickness` (new `src/globe3d/air.ts`): pressure over gravity and a mole's mass, times what the gases
+scatter; the Earth exactly 1, Mars 0.027, Venus 170. `specOf` tells the globe the planet's gases; a quick planet's are
+the Earth's. The Earth, the real planets and an Earth-like planet come out as before (tests). The cap of 40 stays
+(all is white long before). **The star's colour** was in the air's light already (`u_sunE`, D1001): what clear air
+scatters of it, blue against red, is 4.7 for the Sun, 1.8 under a red dwarf, 8 under a hot star (2.9 and 6.1 as the
+eye takes it); nothing was to build, a test holds it. **The user's settings** (The air: on, Thickness, Haze, Sky's
+colour) multiply or replace the new air as they did the old; kept looks hold only those settings, so nothing of a
+kept look is lost or needs cleaning (`cleanLooks` untouched): a kept planet's photograph follows its air's causes,
+as its colours follow the app's (D341).
+
 ### D1064. What a drawing costs the card on Windows: the clouds add 0.3 s; the hot world's 10 s is the check's own (24 December 2026)
 
 **Why.** The step's marks: say what the clouds add to the time to be ready on Windows (an invented planet's under 4 s),

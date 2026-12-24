@@ -14,6 +14,7 @@ import { rasterize } from '../planet/mesh/transfer.ts';
 import { AIRLESS_ROCK, BIOME, BIOME_IDS, bareRockColour, rockColour } from '../planet/life/biomes.ts';
 import { CRUST } from '../planet/tectonics/plates.ts';
 import { GLOW_FROM, noonK, takenAt, type HeatSpec } from '../globe3d/heat.ts';
+import { deckOver } from '../globe3d/air.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import { planetOf, simOf } from '../world-model/world-settings.ts';
 import { airless, asItIsNow, bareGround, globeLand, specOf } from './globe-paint.ts';
@@ -64,17 +65,17 @@ export function mayGlow(def: PlanetDefinition): boolean {
  */
 export function photoFirst(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind' | 'name'>): boolean {
   const def = simOf(space), noAir = airless(specOf(space).pressureBar) > 0.9;
-  if (def) return mayGlow(def) || noAir || hasWeather(def);
+  // (D1067) But not under a closed cloud deck: the photograph shows none of its map.
+  if (def) return !((deckOver(specOf(space))?.cover ?? 0) > 0.9) && (mayGlow(def) || noAir || hasWeather(def));
   const quick = planetOf(space);
   return noAir || (!!quick && !PHOTO_LATER.includes(quick.preset));
 }
 /**
  * (D1062) Quick planets that still open as their map: an Ice planet and a Volcanic one, whose land by the climate
  * models (the photograph's ground, D169) is dark rock where their map has ice or red ground, so that the planet's
- * kind is lost in the photograph; and a gas giant, which has no weather made here (its bands are its clouds) and
- * whose air is the Earth's blue in the photograph until it has its own.
+ * kind is lost in the photograph. (D1068: a gas giant no longer: its photograph has its own bands under its own air.)
  */
-export const PHOTO_LATER: ReadonlyArray<string> = ['ice', 'volcanic', 'gas'];
+export const PHOTO_LATER: ReadonlyArray<string> = ['ice', 'volcanic'];
 
 /** A stage's product, as the planet's pipeline gives it. */
 type Data = Record<string, unknown>;

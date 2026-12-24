@@ -48,14 +48,17 @@ export function specOf(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'
   // (D1001) Its star: a generated planet's as the Sun; a simulated one's main star (a second star's light is counted in
   // what the planet gets, but one star is drawn), its face's fine shapes by the planet's own seed.
   // (D1015: but a barren moon has no air.)
-  if (!def) return { name: space.name, R, tiltDeg: 23.44, dayHours: 23.934, yearDays: 365.25, au: 1, locked: false, pressureBar: planetOf(space)?.preset === 'moon' ? 0 : 1.013, gravityEarth: 1, scaleHeightKm: 8.5, star: { lightSun: 1, teffK: 5772, S: 1, seed: 1 } };
+  // (D1068) A gas giant has no ground under its air: its map is its cloud tops.
+  if (!def) return { name: space.name, R, tiltDeg: 23.44, dayHours: 23.934, yearDays: 365.25, au: 1, locked: false, pressureBar: planetOf(space)?.preset === 'moon' ? 0 : 1.013, gravityEarth: 1, scaleHeightKm: 8.5, star: { lightSun: 1, teffK: 5772, S: 1, seed: 1 }, ...(planetOf(space)?.preset === 'gas' ? { giant: true } : {}) };
   const d = derive(def), main = d.stars[0];
   // (D1008) Its air as it is (D261: none where the planet cannot hold it, for the planets whose model reckons so, the
   // second calculation's): the Planet Studio says of such a planet that its air has leaked away, its ground's heat
   // is reckoned without air, and the globe drew a sky over it.
   // (D1017) And as deep as it is by the heat of the planet as it is now, its seas gone where they have boiled away.
-  const now = asItIsNow(def), air = now === def ? d.air : derive(now).air;
+  const now = asItIsNow(def), x = now === def ? d : derive(now), air = x.air, a = now.atmosphere;
   return {
+    // (D1065, D1067) What its air is made of, and for its cloud deck its ground's warmth, how its air cools upward and the cloud its settings give it.
+    gases: { co2: a.co2, ch4: a.ch4, o2: a.o2, ar: a.ar }, surfaceK: x.surfaceK, lapseKkm: air.lapse, clouds: a.clouds,
     name: def.name || space.name, R, tiltDeg: def.body.tiltDeg, dayHours: def.body.dayHours, yearDays: d.yearDays, au: def.orbit.semiMajorAu,
     locked: d.tidallyLocked, pressureBar: now.atmosphere.pressureBar, gravityEarth: d.gravityEarth, scaleHeightKm: air.scaleHeightKm, o2Bar: now.atmosphere.pressureBar * now.atmosphere.o2,
     star: { lightSun: main.luminositySun, teffK: main.teffK, S: d.insolationEarth, seed: def.seed, massSun: main.massSun },
@@ -131,6 +134,27 @@ export const airless = (pressureBar: number): number => 1 - Math.max(0, Math.min
  */
 export const bareGround = (def: PlanetDefinition | null, pressureBar: number): number =>
   def?.engine === 2 && ownRock(asItIsNow(def)) ? 1 : 1 - Math.max(0, Math.min(1, Math.log(Math.max(1e-9, pressureBar) / 0.006) / Math.log(0.1 / 0.006)));
+/**
+ * (D1066) A planet's bare dry ground, read from its own picture as the globe has it (`px`, with where water stands):
+ * the share of its face that is land neither green with plants nor white with snow or ice, and that ground's mean
+ * colour (linear light). Its air's dust is of it (the globe's `dustOf`). By the picture's colours alone: a guess
+ * where plants are brown or ground is green.
+ */
+export function dryGround(px: Uint8ClampedArray, water: Uint8ClampedArray, W: number, H: number): { dry: number; colour: [number, number, number] } {
+  const step = Math.max(1, Math.floor(W / 512));
+  let all = 0, dry = 0; const sum = [0, 0, 0];
+  for (let y = Math.floor(step / 2); y < H; y += step) {
+    const w = Math.cos(((y + 0.5) / H - 0.5) * Math.PI);
+    for (let x = Math.floor(step / 2); x < W; x += step) {
+      const o = 4 * (y * W + x); all += w;
+      if (water[o] > 127) continue;
+      const r = LIN[px[o]], g = LIN[px[o + 1]], b = LIN[px[o + 2]], top = Math.max(r, g, b);
+      if (g > 1.03 * r || (lum(r, g, b) > 0.45 && top - Math.min(r, g, b) < 0.2 * top)) continue;
+      dry += w; sum[0] += w * r; sum[1] += w * g; sum[2] += w * b;
+    }
+  }
+  return { dry: all > 0 ? dry / all : 0, colour: dry > 0 ? [sum[0] / dry, sum[1] / dry, sum[2] / dry] : [0.2, 0.2, 0.2] };
+}
 /** A land colour (sRGB bytes) as the globe's photograph would have it (`bare`: as above). */
 export function globeLand(r: number, g: number, b: number, bare = 0): [number, number, number] {
   const px = Uint8ClampedArray.of(r, g, b, 255);
@@ -147,7 +171,7 @@ export function globeSea(m: number): [number, number, number] {
  * The colours made the globe's (above), with the sea painted in by its depth, frozen sea white; where water stands;
  * and the heights (km above the sea): pure, for the tests. Rows `y0` to `y1` of the colours only, when given (the
  * heights and the water's picture are made whole; the app does the rows a few at a time, between frames). `bare`: how far
- * its ground is bare rock (`bareGround`).
+ * its ground is bare rock (`bareGround`); under 0: no ground at all, a gas giant, its colours kept as they are drawn.
  */
 export function forGlobe(grid: ElevationGrid, cover: { width: number; height: number; pixels: Uint8ClampedArray<ArrayBuffer>; ice?: boolean }, seaM: number,
   made?: { water: Uint8ClampedArray<ArrayBuffer>; km: Float32Array }, y0 = 0, y1 = cover.height, bare = 0): { water: Uint8ClampedArray<ArrayBuffer>; km: Float32Array } {
@@ -165,7 +189,8 @@ export function forGlobe(grid: ElevationGrid, cover: { width: number; height: nu
     for (let x = 0; x < W; x++) {
       const i = y * W + x, o = 4 * i, h = km[gy + gx[x]] * 1000;
       water[o + 3] = 255;
-      if (dry || h >= 0) { landInPlace(px, o, bare); px[o + 3] = 255; continue; }
+      // (D1068: `bare` under 0, a gas giant: its map is its cloud tops, kept as drawn, and it has no sea.)
+      if (dry || h >= 0 || bare < 0) { if (bare >= 0) landInPlace(px, o, bare); px[o + 3] = 255; continue; }
       const t = 3 * Math.min(1100, Math.round(-h / 10));
       // (Frozen where the cover's alpha says so, D271: white, and no water's shine.)
       const a = cover.ice ? px[o + 3] / 255 : 0;

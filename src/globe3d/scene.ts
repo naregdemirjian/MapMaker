@@ -5,7 +5,7 @@ import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
 import type { Atmosphere, Frame, Look, Mat3, Slot } from './renderer.ts';
 import { EARTH, type World } from './worlds.ts';
-import { FILM, GLOW_KEPT, NIGHT_SHOWN, type Film } from './light.ts';
+import { FILM, GLOW_KEPT, HAZE_HIGH, NIGHT_SHOWN, type Film } from './light.ts';
 import { starColour, adaptedColour, eyeGain, glowSeen, starFace, starThrough, FACE_SHOWN, FACE_TRUE, FACE_CONTRAST, FACE_WHITE, FACE_EDGE, SPILL, DARK_LIT, BIG_STAR_SHARE, SQUINT_LENS, SQUINT_FROM, GLARE_UNTIL, HALO, TRUE_GLOW, TRUE_LIGHTS, TRUE_STAR, type StarFace } from './light.ts';
 import type { CameraKind } from './settings.ts';
 import { glowLight, glowPower } from './heat.ts';
@@ -20,13 +20,7 @@ const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math
  * without their clouds: about an eighth): for the light the air gets from below, in the air's tables.
  */
 export const GROUND_SHARE = 0.12;
-/**
- * (D1024) The haze of the high air: this share of the haze at the ground is mixed through all the air above it (ten
- * kilometres up, two ten-thousandths a kilometre: what satellites measure of fine dust and ice there, within a few
- * times). Too thin to see from above by day. It throws light forward: toward a camera that looks at the rim with the
- * star low behind it, the orange band under the blue of the day's edge.
- */
-export const HAZE_HIGH = 0.9;
+export { HAZE_HIGH };
 /**
  * The Earth's air. (D1022) What its clear air scatters and what its ozone takes, a kilometre, for the picture's three
  * colours as a screen shows them (about 610, 550 and 465 nm), not for single wavelengths farther apart: the air a tenth
@@ -42,16 +36,18 @@ export const EARTH_AIR: Atmosphere = {
 
 export interface AirSettings {
   k?: number; dust?: number; H?: number; top?: number; haze?: Vec3; hazeAbs?: Vec3; g?: number; ozone?: number;
+  /** (D1065) How deep its haze lies (km: the height over which it thins to 1/e); left out, the Earth's low haze, 0.15 of the air's own. */
+  hazeH?: number;
   /** (D447) The colour its clear air scatters, linear, the strongest 1 (the Earth's own when not given). */
   sky?: Vec3;
 }
 /** An atmosphere like the Earth's on a world of radius R: `k` times the air, `dust` times the haze, tinted haze. */
-export function air(R: number, { k = 1, dust = 1, H = 8, top = 100, haze = [1, 1, 1], hazeAbs = [1, 1, 1], g = 0.8, ozone = 1, sky }: AirSettings = {}): Atmosphere {
+export function air(R: number, { k = 1, dust = 1, H = 8, top = 100, haze = [1, 1, 1], hazeAbs = [1, 1, 1], g = 0.8, ozone = 1, sky, hazeH }: AirSettings = {}): Atmosphere {
   const m = (v: Vec3, f: (x: number, i: number) => number): Vec3 => [f(v[0], 0), f(v[1], 1), f(v[2], 2)];
   return {
     on: true, Rg: R, Rt: R + top,
     rayleigh: sky ? m(sky, (v) => Math.max(1e-3, v) * EARTH_AIR.rayleigh[2] * k) : m(EARTH_AIR.rayleigh, (v) => v * k), rayleighH: H,
-    mieScat: m(haze, (v) => v * 3.996e-3 * dust), mieAbs: m(hazeAbs, (v) => v * 0.444e-3 * dust), mieH: (1.2 * H) / 8, mieG: g, mieHigh: HAZE_HIGH,
+    mieScat: m(haze, (v) => v * 3.996e-3 * dust), mieAbs: m(hazeAbs, (v) => v * 0.444e-3 * dust), mieH: hazeH ?? (1.2 * H) / 8, mieG: g, mieHigh: HAZE_HIGH,
     ozone: m(EARTH_AIR.ozone, (v) => v * ozone), ozoneC: (25 * H) / 8, ozoneW: (15 * H) / 8, groundAlbedo: GROUND_SHARE, sunAng: 0.00465,
   };
 }
