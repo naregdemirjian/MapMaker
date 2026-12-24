@@ -127,7 +127,11 @@ summary:hover { color: var(--text); }
 .menubar-menu { border: none; background: none; }
 .menubar-menu.open, .menubar-menu:hover:not(:disabled) { background: var(--hover-bg); }
 .studio-bar { flex: none; height: 36px; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--bg); border-bottom: 1px solid var(--line); min-width: 0; }
-.topbar.one-row .studio-bar { flex: 1; height: 100%; border-bottom: none; padding: 0; }
+/* (D12004) In one row with the menus the studios, the map and its timeline keep their room: after Find the project's name
+   gives way (cut with '…', whole on hover), else a long name laid the buttons over one another. */
+.topbar.one-row .studio-bar { flex: 1 1 auto; height: 100%; border-bottom: none; padding: 0; }
+.topbar.one-row > .project-name { flex-shrink: 100000; min-width: 100px; }
+@media (max-width: 1200px) { .topbar.one-row > .project-name { min-width: 0; } }
 .studios { display: flex; align-self: stretch; }
 .studios .studio-tab { min-height: 0; border: none; border-radius: 0; background: none; color: var(--muted); padding: 0 12px; font-weight: 600; white-space: nowrap; }
 .studios .studio-tab:hover:not(:disabled) { color: var(--text); }
@@ -136,8 +140,8 @@ summary:hover { color: var(--text); }
 .topbar.one-row .studios::before, .map-chooser::before, .view-box::before, .topbar.one-row > .project-name::before { content: ''; align-self: center; flex: none; width: 1px; height: 16px; margin: 0 12px; background: var(--line); }
 .map-chooser { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .map-chooser .map-sign { color: var(--muted); cursor: default; line-height: 0; }
-.map-chooser .map-only { padding: 0 4px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
-.map-chooser select { max-width: 320px; }
+.map-chooser .map-only { padding: 0 4px; white-space: nowrap; min-width: 48px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.map-chooser select { min-width: 64px; max-width: 320px; }
 /* (journeys-25, D497) The way back after a jump to another page. */
 .studio-bar button.back-jump { white-space: nowrap; border-color: var(--accent); }
 /* (D439) The View button, at the right end of the studios bar, and its few choices. */
@@ -145,6 +149,7 @@ summary:hover { color: var(--text); }
 .studio-bar button.view-button { display: inline-flex; align-items: center; gap: 8px; min-width: 168px; white-space: nowrap; }
 .studio-bar button.view-button .view-caret { margin-left: auto; }
 .project-name { flex: 0 1 auto; display: inline-flex; align-items: center; max-width: 40vw; min-width: 0; padding: 2px 8px; border: none; background: none; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.project-name > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .project-name:hover:not(:disabled) { background: none; color: var(--text); }
 .online-cloud { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px; border: none; background: none; color: var(--muted); font-size: 12px; }
 .online-cloud:hover:not(:disabled) { background: none; color: var(--text); }
@@ -1018,9 +1023,6 @@ label.file-button input[type=file] { display: none !important; }
 .search.stepping { display: flex; align-items: center; flex: 0 100000 360px; min-width: 270px; }
 @media (max-width: 1120px) { .search.stepping { min-width: 200px; } .studio-bar:has(.search.stepping) .layout-button { display: none; } }
 .search.stepping > input { flex: 1; min-width: 0; }
-/* (In one row with the menus, the project's name gives it that room.) */
-.topbar.one-row:has(.search.stepping) .studio-bar { flex: 1 1 auto; }
-.topbar.one-row:has(.search.stepping) > .project-name { flex-shrink: 100000; min-width: 100px; }
 .search-at { flex: none; margin: 0 4px 0 8px; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .way-back { flex: none; display: inline-flex; align-items: center; margin: 0 4px 0 8px; }
 .way-back .back-jump { margin: 0; }
@@ -1363,8 +1365,10 @@ p.small { font-size: 11px; }
 /* A map's calendar (CalendarDialog.tsx, D149) */
 .calendar-editor h4 { margin: 12px 0 4px; }
 /* Branches (D150) */
-.branch-switch { display: inline-flex; gap: 4px; align-items: center; }
-.branch-switch select { max-width: 150px; }
+.branch-switch { display: inline-flex; gap: 4px; align-items: center; min-width: 0; }
+.branch-switch select { min-width: 64px; max-width: 150px; }
+@media (max-width: 1120px) { .branch-switch .branches-word, .map-chooser:has(.branch-switch select) .map-sign { display: none; } .studio-bar:has(.branch-switch select) button.view-button { min-width: 0; } }
+@media (max-width: 1060px) { .branch-switch > button { display: none; } }
 .topbar button, .topbar select { white-space: nowrap; }
 .branch-list { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 12px; max-height: 40vh; overflow: auto; }
 .branch-row { padding: 4px 8px; border-radius: 3px; }

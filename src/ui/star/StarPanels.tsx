@@ -120,7 +120,7 @@ export function TopBar() {
       {conflicts.length > 0 && <button className="warn plan-away" onClick={() => s.set({ dialog: 'health' })} data-testid="health-bar">History Health ({conflicts.length})</button>}
       {/* (D11002) Saving online: the small cloud beside the project's name, as in the other screens' top bar. */}
       <OnlineCloud />
-      <button className="project-name" title={`${s.projectId}: the projects (Ctrl+O)`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
+      <button className="project-name" title={`${s.projectId}: the projects (Ctrl+O)`} onClick={() => s.showProjects()} data-testid="topbar-project"><span className="cut">{s.projectId}</span></button>
       <SideSwitch />
     </header>
   );

@@ -43,7 +43,7 @@ This page is the user's standing leave for an area's session to push to its own 
    commits only; a merge needs the whole history, 10 seconds).
 2. **Take in the joined copy before each step**:
    `git fetch --depth=100000 origin claude/new-features && git merge -m "[skip ci] <area>: the joined copy taken in" FETCH_HEAD`
-3. Do the step, by `CLAUDE.md`'s routine. Every commit's title carries `[skip ci]`: a push without it starts
+3. Do the step, by `CLAUDE.md`'s routine. Every commit's title carries `[skip ci]`, a merge's too (`git merge -m "[skip ci] …"`; `git pull` writes one without): a push without it starts
    Windows and Mac builds of an hour or two on any `claude/` branch.
    **Push to your own branch every half hour or so, finished or not** (not into the joined copy): when the allowance
    runs out everything stops at once, and only what is pushed is sure to be there afterwards. Before each such push

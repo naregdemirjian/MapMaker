@@ -122,7 +122,7 @@ export function TopBar() {
       {/* (shell-84, history-113; start-43, D555) The project open, its whole name (on hover where cut): a click opens the projects. */}
       {/* (D11002) Saving online: a small cloud beside the project's name (nothing while it is off). */}
       <OnlineCloud />
-      <button className="project-name" title={`${s.projectId}: the projects (Ctrl+O)`} onClick={() => s.showProjects()} data-testid="topbar-project">{s.projectId}</button>
+      <button className="project-name" title={`${s.projectId}: the projects (Ctrl+O)`} onClick={() => s.showProjects()} data-testid="topbar-project"><span className="cut">{s.projectId}</span></button>
       {/* (D673) Then the chapter of the story the user is in. */}
       <ChapterCrumb />
       <SideSwitch />

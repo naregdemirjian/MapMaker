@@ -3,6 +3,37 @@
 Entries about the streams themselves: how the areas are kept apart, joins into `main`, areas added or closed.
 Newest first. The rules: `docs/STREAMS.md`.
 
+### D12004. Everything finished joined into `main`; a Mac test build (24 December 2026)
+
+**Why.** The user, 24 December: "ok update my app today, don't use fable since i don't have any usage left though. This is just a
+test build so don't worry if anything goes wrong."
+
+**What.** `main` went forward from `6714f7f9` (D660) to the joined copy as it stood, `e45f4da9`, 957 commits: D661 to D693 and all the
+areas' finished steps, the galaxies' new look for new Milky Way maps with them (D3017). Then the mend below. Nothing half built is in it.
+
+**Mended on the way** (seen in the pictures below; `src/ui/styles.css`, one word each in `Bars.tsx`, `StarPanels.tsx`, `Branches.tsx`): in the one
+row at the top of a wide window (from 1,880, the user's 1,916) the project's long name kept all its width, and with several maps or
+with branches the map's chooser and "Branches" lay over Find and Undo: 13 of 48 cases measured, now none of 81 (three
+projects; the whole story, a chapter, Plan; 1,000 to 2,560 wide). The name gives way first (…; whole on hover), as it already did
+while Find steps. Under 1,060 "Branches" is left to the Events menu. Left for Star maps: that screen's bar still runs over itself
+under 1,200 wide, as before (1,280 and 1,440 are mended).
+
+**Checked.** At `e45f4da9`: build, type check, all 2,446 tests. **Projects made by the app before (the six examples and an empty one, some
+896,000 rows) opened in the new**: not a row lost or changed; the file's format goes from 16 to 18, a backup is made first and is
+whole; the app before then says that a newer one is needed. Every map of theirs photographed in both apps on the same date: the
+same but for the panels round it, and the Solar System side by side, laid out anew (D5000).
+**Not checked**: a real Mac with its graphics card, above all the new galaxies' speed and Play with borders on the globe; saving online
+on real computers.
+
+**Fable.** Not used, by the user's word. Its four main sessions sleep on (Star maps, Map Studio, Globe, Disasters); their own reminders of
+24 December (08:20 to 08:32 UTC) are paused and mine wakes nobody: they start again when the user says so. What they were to
+judge before an update they judge for the next one.
+
+**Found besides.** Some areas' merges without `[skip ci]` ran the long Windows tests on GitHub (ten since 22 December, all red or
+stopped). Red by four tests, not by the app: `flat-linked` starts a `.sh` (two), `ui-style`'s list of files is written with `/`,
+`view-fields` deletes a folder whose database is open. To be mended before a full Windows run is wanted (the installer alone is not
+touched by it). `docs/STREAMS.md` now says it of merges too.
+
 ### D12003. Four main sessions out until Thursday (22 December 2026)
 
 **Why.** The allowance the main sessions ran on was used up at 18:51 UTC, until Thursday 24 December 08:00 UTC. The

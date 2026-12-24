@@ -5,7 +5,7 @@ change it when the user changes a wish.
 
 ## Where things stand
 
-- **`main` holds everything to D660** (22 December; Mac build). **`claude/new-features`** is the joined copy;
+- **`main` holds everything to D693** (24 December; Mac build, D12004). **`claude/new-features`** is the joined copy;
   join into `main` only when the user asks.
 - **Many areas at once (22 December)**: each area has its own branch, sessions and records. **Read
   `docs/STREAMS.md` first**: your branch's name tells your area. Its rules come before this file's older lines.

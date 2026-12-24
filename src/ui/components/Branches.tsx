@@ -33,7 +33,7 @@ export function BranchSwitcher() {
           Branches… or the Timeline page's Branches. Never on Map Studio, the page of the ground, (D535, looks-84) nor
           on the Looks page, which designs looks, not history. */}
       {tree.length > 1 && s.pageNow() !== 'map' && s.pageNow() !== 'looks' && <button className="small plan-hide" onClick={() => s.panelOrDialog('branches', 'branches')} data-testid="open-branches" aria-label="Branches"
-        title="Branches: alternative timelines that split off at a date"><Icon name="branch" size={14} /> Branches</button>}
+        title="Branches: alternative timelines that split off at a date"><Icon name="branch" size={14} /><span className="branches-word"> Branches</span></button>}
     </span>
   );
 }
