@@ -203,6 +203,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 24 December 2026, **names of countries go with borders that wait, and stand still when Play stops** (D9033; found and mended by the
   parent session). A film or playing with events that have seconds of their own could fail at a picture (22 of 120 histories by lot,
   now none), and a name could leap across the map. New work only; with nothing told every name stands where it stood.
+- 24 December 2026, **the overhaul is checked as a whole by the parent session** on the joined result (`42fc03b5`): type check,
+  build, all 2,443 tests, every kept check of the area (the yardstick: 13 of 421 scenes break a rule, each by little; old work is
+  drawn as before), six well-known histories as films, histories by lot (an event's own seconds never cut, no picture fails, no
+  name leaps), and the user's own words walked through with the real pointer (a click on the border, "Later by 2 months", Play,
+  the terrain view, the globe). Picture: `docs/research/borders/overhaul-before-and-now.png`. **Not judged**: how smoothly Play
+  runs on the globe, a computer with a graphics card, the Windows and Mac apps. **Waits for the user** (stops nothing): the
+  default for fast films, as before. **Next**: nothing is planned.
 
 ## What the user asked for
 
@@ -439,6 +446,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   minute; the four side by side): a border clicked, "Later by", Play with the real button, the film; two sheets, and when
   each country is shown taken beside when it was recorded. `users-words.e2e.ts`: the box, dates, Play, the same border in
   the terrain view and on the globe. `runs-by-hand.e2e.ts`: how evenly a run of hand-drawn steps flows.
+- **Well-known histories and histories by lot** (step 8's last check; they found D9030, D9031 and D9033, which the yardstick did
+  not): after any change to the timing or to the names run `docs/research/borders/by-lot.mts` (no build; `--names` for the names;
+  a minute or two) and look at `known-histories.e2e.ts --story=napoleon|ottomans|soviet|alexander|africa|mongols` (after a build).
 - **Checks side by side** (D9015): `node e2e/border-all.mjs` runs every kept check of the area in parts, three at a time
   (25 minutes; `--only=yard,ui`, `--at=4`), and the timed one last and alone; logs in `e2e/output/border-all/`. By hand:
   the yardstick `--part=k/7`, its first part (the named scenarios) again in shares `--share=j/3`; the interface test
