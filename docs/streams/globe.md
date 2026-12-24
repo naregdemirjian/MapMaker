@@ -209,7 +209,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   alone. **For later briefs**: "the same dot for dot" is proven with stills (`kit/air/same.py`), not through the eye's
   camera, whose opening goes by the view before. **Started: "Step 3d: clouds with height"** (`max`; entries D1080 to
   D1094), beside the sky's third round; then 3b.
-- 24 December 2026, 21:30 UTC: **from here every new session runs on the second model, at `max`** (the user's words below).
+- 24 December 2026, 21:15 UTC: **from here every new session runs on the second model, at `max`** (the user's words below).
   The two at work on the most able one (4c, the sky; 3d, clouds with height) finish the try in hand, keep only what is
   better, check and join; **no further round on either**: what falls short stands here as open, for after 31 December.
   **The steps to come, in smaller pieces, each with one mark** (one session at a time on the drawing; beside it one that
@@ -289,6 +289,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   programs on the same branch, not with the sky (D1052). **So the sky is on `claude/globe`, with the joined copy taken
   in, and not yet in the joined copy**: this session did not push it there, since that push would carry step 3d's
   slower programs in before their own Windows check. The main session's to decide.
+  **The main session's judgement, 22:20 UTC** (sheets 1, 3 and 5): the best of the three rounds, and it stays. At a wide
+  lens and in the app at the usual one it now holds beside the sky before; what gives it away close by is the even dark
+  bar, the many like flecks and the missing bright clouds of stars. **No further round now**; the open points above are
+  the list for a later one, if the user asks. **The join waits for step 3d**, whose session has been told what the
+  Windows check read: the sky goes into the joined copy with its join.
 
 ## What the user asked for
 
