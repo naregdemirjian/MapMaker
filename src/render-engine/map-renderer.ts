@@ -3756,7 +3756,7 @@ export class MapRenderer {
     if (groups.size || this.fieldPictures.dressing) {
       const order = [...groups.values()].filter((g) => g.sources.length + g.rasters.length > 0).sort((a, b) => DRESSES.indexOf(a.dress) - DRESSES.indexOf(b.dress));
       for (const g of order) g.key = keyOf(g.sources, g.rasters);
-      this.fieldPictures.dressed(ctx, order, frame, radiusKm, order.some((g) => g.grounded) && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null, view.unit);
+      this.fieldPictures.dressed(ctx, order, frame, radiusKm, order.some((g) => g.grounded) && land ? this.fieldLand(ctx, view, sheet, terrain, land) : null, view.unit, false, terrain && order.some((g) => g.dress === 'dry') ? terrain : null);
     }
     for (const { layerId, style, active, dressed, drawn } of layers) {
       const inst: FieldInstance[] = [], spreads: FieldRaster[] = [];
