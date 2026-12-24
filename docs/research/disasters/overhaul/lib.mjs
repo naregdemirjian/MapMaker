@@ -34,7 +34,9 @@ export async function open(port) {
     globe: async (lon, lat, altKm, days = 0, wait = 9000) => {
       await p.evaluate(({ lon, lat, altKm, days }) => {
         const s = window.__mapmaker.store;
-        s.setTime({ day: s.t0.day + Math.floor(days), ms: s.t0.ms });
+        // (Parts of a day too, as `view` has them: a missile's half hour.)
+        const ms = s.t0.ms + Math.round((days % 1) * 86400000), d = Math.floor(days);
+        s.setTime({ day: s.t0.day + d + Math.floor(ms / 86400000), ms: ((ms % 86400000) + 86400000) % 86400000 });
         if (s.viewNow() !== 'globe') s.chooseView('globe');
         const go = () => {
           const g = window.__globe; if (!g) return setTimeout(go, 500);

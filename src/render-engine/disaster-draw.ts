@@ -675,7 +675,47 @@ function drawConditionNames(ctx: CanvasRenderingContext2D, f: LooksFrame): void 
   ctx.restore();
 }
 
+/**
+ * (D13010) The graphics card draws the looks on a picture of at most 4,096 points a side (a larger one was drawn
+ * smaller and stretched: softer, in an 8K film's frame, a large still, the globe's close picture). A larger frame is
+ * drawn in pieces of at most that size, as a poster's pieces are (what lies over a join is the same from both sides).
+ */
+const MOST_SIDE = 4096;
+let pieceCanvas: OffscreenCanvas | null = null;
 export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame): void {
+  const W = ctx.canvas.width, H = ctx.canvas.height, own = ctx.getTransform();
+  // (Not a piece of a poster, which is small already, nor a turned or sheared frame; nor where a picture cannot be made apart.)
+  if ((W <= MOST_SIDE && H <= MOST_SIDE) || own.b || own.c || Math.abs(own.e) > 0.5 || Math.abs(own.f) > 0.5 || own.a * f.view.width > W + 1 || own.d * f.view.height > H + 1 || typeof OffscreenCanvas === 'undefined') { drawLooksWhole(ctx, f); return; }
+  const nx = Math.ceil(W / MOST_SIDE), ny = Math.ceil(H / MOST_SIDE), tw = Math.ceil(W / nx), th = Math.ceil(H / ny);
+  const sum = { ...lastLooks, ms: 0, card: 0 };
+  let whole: ReturnType<LooksFrame['land']> | undefined, cut: { canvas: OffscreenCanvas; key: string } | null = null;
+  const landWhole = () => (whole === undefined ? (whole = f.land(false)) : whole);
+  for (let iy = 0; iy < ny; iy++) for (let ix = 0; ix < nx; ix++) {
+    const x0 = ix * tw, y0 = iy * th, w = Math.min(tw, W - x0), h = Math.min(th, H - y0);
+    const c = (pieceCanvas ??= new OffscreenCanvas(w, h));
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext('2d') as unknown as CanvasRenderingContext2D;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+    g.setTransform(own.a, 0, 0, own.d, own.e - x0, own.f - y0);
+    drawLooksWhole(g, {
+      ...f,
+      // (The land under this piece, cut from the whole frame's; for where each of a set stands, the whole frame's itself.)
+      land: (all) => {
+        const L = landWhole();
+        if (!L || all) return L;
+        const src = L.canvas as OffscreenCanvas, kx = src.width / W, ky = src.height / H, key = `${L.key}|piece${x0},${y0},${w},${h}`;
+        if (cut?.key === key) return cut;
+        const cw = Math.max(1, Math.round(w * kx)), ch = Math.max(1, Math.round(h * ky)), lc = new OffscreenCanvas(cw, ch);
+        (lc.getContext('2d') as OffscreenCanvasRenderingContext2D).drawImage(src, x0 * kx, y0 * ky, w * kx, h * ky, 0, 0, cw, ch);
+        return (cut = { canvas: lc, key });
+      },
+    });
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c, x0, y0); ctx.restore();
+    for (const k of Object.keys(sum) as Array<keyof typeof lastLooks>) { if (k === 'ms' || k === 'card') sum[k] += lastLooks[k]; else if (k === 'sphere') sum.sphere = lastLooks.sphere; else if (ix + iy === 0 || (lastLooks[k] as number) > (sum[k] as number)) (sum[k] as number) = lastLooks[k] as number; }
+  }
+  Object.assign(lastLooks, sum);
+}
+function drawLooksWhole(ctx: CanvasRenderingContext2D, f: LooksFrame): void {
   Object.assign(lastLooks, { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, strikes: 0, seen: 0, stamps: 0, ms: 0, card: 0, atSea: 0 });
   const began = wallMs();
   // (D13010: a picture told to be the working map's is not a film's, whatever clock it brings.)
