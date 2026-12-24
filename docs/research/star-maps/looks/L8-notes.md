@@ -26,7 +26,7 @@
   leg that rounds to 0.0 now gets none**). Range rings dashed, with name and reach. Regions (`regions.style:
   display`): nebula and rift dotted, hazard warning hatching, zone outlined; **an unknown kind is a nebula**.
 - **Frame** (`frame.kind: display`): corner marks; a header with title, subtitle and the map's own facts (radius,
-  powers holding ground now, stars shown, the date where the map has dates); lit-cornered panels; a ticked scale.
+  powers holding ground now, stars shown, the date unless a shot writes it large); lit-cornered panels; a scale.
 **Measured.** Empty ground, sketch | new: outside the rings 3, 11, 14 | 3, 10, 14; inside 3, 11, 14 | 4, 13, 16.
 13 other looks flat and 6 in 3D at 1,916 × 1,118 before and after, both rounds (38 pictures): **largest difference
 0**, 0 labels differ: no other template writes lengths, and the plan's map drew no 0.0 label before (the rule: a unit
@@ -34,13 +34,13 @@ test). Layers against the full picture: flat largest 4 of 255 (mean 0.05), 3D 30
 (0.28). A border in motion: six days, four pictures or more. Each setting changes the picture. One frame (median
 of 15), Atlas | Command Display | Command table: flat 41 | 22 | 56 ms; closer 60 | 28 | 80; 3D 131 | 115 | 125.
 `npm test` 2,469 pass, 0 fail (joined); `test/star-command` 11; `e2e/star-command` 9 of 9, `star-map` 20, `-atlas` 8, `-antique` 8.
-**Shared files changed:** none. Renderer: `starCount`, `dated` (the parent); by its leave one line, `holders: marks.rings`.
+**Shared files touched** (by the parent's leave, one line each): see "Shared files touched" below; records: none.
 **Tried and not kept.** The screen's light as a layer of its own, the classic dark corners (rounding: mean 0.6);
 the blips' glow in the glow layer; figures inside the rim; six strokes for the band; a green, well-lit ground.
 **Falls short.** The hue setting does not turn the ground itself (near black) nor regions' colours. Closer in, a
 power's tag can lie partly outside the picture. The hatching does not grow with the zoom. An export's glow layer
 stays empty (alone it is not told who holds a star: `needsBorders`, renderer). A flat frame costs a third more than
-the Atlas's. Until a shot sets `Furniture.dateShown`, its header repeats the date.
+the Atlas's. While a shot's date fades in or out the header's date is already gone (the overlay's frames decide).
 
 ## For the area's page
 
@@ -65,7 +65,14 @@ the Atlas's. Until a shot sets `Furniture.dateShown`, its header repeats the dat
   `places.upper`, `regions.nameUpper`, `regions.style: display`, `routes.kind: display`, `names.holderTint`.
 - **One date in a shot:** `headerFacts` (`src/render-engine/star-command.ts`) reads `f.dateShown` of the
   `Furniture` it is handed (the optional field is declared in `star-routes.ts`); true: the header's date is left out,
-  the other facts stay. Nothing sets it yet: the shot's side (renderer, `src/presentation/`) is the parent's.
+  the other facts stay. A shot sets it for each frame its date overlay is on (below); `L8-shot.jpg` shows it.
+- **Shared files touched** (each by the parent's leave, each one line and no more):
+  - `src/render-engine/star-map-renderer.ts`: `holders: marks.rings` in the options of the `drawStarNames(...)`
+    call (who holds each star, for `names.holderTint`); `dateShown: !!opts.dateShown` in the furniture, beside `dated`.
+  - `src/render-engine/map-renderer.ts`: `dateShown?: boolean` on `RenderOptions`, with its comment.
+  - `src/presentation/export-driver.ts`: in `shotFrame`, `dateShown: shot.overlays.some((o) => o.kind === 'date' &&
+    frame >= o.inFrame && frame <= o.outFrame)` (the preview and every export use that one function).
+  - The renderer's `starCount` and `dated` are the parent's own (f8dd2166).
 - **The app's buttons over the key:** the display frame hands out what the view would need: the renderer's
   `lastPanels` / `keepClear` holds every panel of this frame too (checked in `e2e/star-command.e2e.ts`).
 - A display's own colours go through `displayInk` (`star-look/display-marks.ts`); a later part that should turn

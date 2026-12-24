@@ -641,7 +641,7 @@ export class StarMapRenderer {
         radiusLy: starCfg.radiusLy, ranks: starsKeyed(look) && scene ? standings(shownStars(scene, starCfg)) : undefined,
         // (D6015) Two of the map's own facts for a frame that writes them: how many stars are shown now, and whether the map has dated events.
         starCount: scene ? shownStars(scene, starCfg).filter((q) => q.visibility !== 2).length : undefined,
-        dated: world.all('event').some((e) => !isBaseEvent(e.id) && !undated(e)),
+        dated: world.all('event').some((e) => !isBaseEvent(e.id) && !undated(e)), dateShown: !!opts.dateShown,
       };
       drawFrame(ctx, view, furniture);
       drawFurniture(ctx, view, furniture);
