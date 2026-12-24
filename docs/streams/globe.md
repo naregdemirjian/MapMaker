@@ -202,7 +202,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   every view; beside the photograph it is plainly the simpler. **For step 7**: a place with clouds by lot only sees
   its galaxy's middle two to four times brighter than the Sun does (D1048). **For the Globe's credits** (`Globe.tsx`,
   not this session's file): the line on Wikidata names the bright stars' places only; the clouds' places are
-  Wikidata's too (no credit is owed, CC0: a reading, not a lawyer's word). **Checked**: the type check, all 2,536
+  Wikidata's too (no credit is owed, CC0: a reading, not a lawyer's word). **Checked**: the type check, all 2,574
   tests with the joined copy taken in, the build, the test browser; **the Windows check `globe` passed** (18:04 UTC,
   once): ready after 4.7 s (6.7 with the first sky), no drawing lost, the eye at the day's setting (the meter 0.283);
   prepared by the card: the Earth's scene after 4.6 s, an invented planet's after 2.9 s, a hot world's after 9.3 s.
