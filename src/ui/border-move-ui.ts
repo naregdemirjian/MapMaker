@@ -429,12 +429,19 @@ export function playMove(id: string): boolean {
 
 type Seen = { effectId: string; note: string; by?: string; faces?: readonly number[] };
 let seen: Seen[] = [], seenSig = '';
+/** (D9030) What waited for an event's own time when History last played: said, with the way out of it, for as long as the history is the same, also when it has long set off. */
+let waited: { of: string; playing: boolean; notes: Map<string, Seen> } = { of: '', playing: false, notes: new Map() };
+const historyNow = (s: AppStore): string => `${s.engine?.revision}|${s.spaceId}|${s.layerId}`;
+const waitedFor = (s: AppStore, id: string): Seen | undefined => (waited.of === historyNow(s) ? waited.notes.get(id) : undefined);
 const watchers = new Set<() => void>();
 /** After each picture of History's map: what its border moves said of themselves (the renderer's `lastMoveNotes`). */
 export function sawMoveNotes(all: readonly Seen[]): void {
   if (placeWatchers.size) setTimeout(() => { for (const f of placeWatchers) f(); }, 0);
   // (D9006: that a move keeps its run's pace, or is shown in a film's flow, is no note for the user; nor, D9008, that it is given the time to be seen.)
-  const notes = all.filter((n) => n.note !== 'pace' && n.note !== 'behind' && n.note !== 'quick');
+  const notes = all.filter((n) => n.note !== 'pace' && n.note !== 'behind' && n.note !== 'quick'), of = historyNow(store), playing = store.historyPlay.on;
+  if (waited.of !== of || (playing && !waited.playing)) waited = { of, playing, notes: new Map() };
+  waited.playing = playing;
+  for (const n of notes) if (n.note === 'until over') waited.notes.set(n.effectId, { ...n });
   const sig = notes.map((n) => `${n.effectId}|${n.note}|${n.by ?? ''}|${n.faces ? `${n.faces.length}.${n.faces[0]}` : ''}`).join(';');
   if (sig === seenSig) return;
   seenSig = sig; seen = notes.map((n) => ({ ...n }));
@@ -530,7 +537,7 @@ function speaksFor(s: AppStore, id: string, n: Seen, picture: readonly Seen[], f
 
 /** (D9017) Whether the way out of waiting is to be offered for a change: it waits behind a longer move (in the picture shown, or by the record), or it was told not to. */
 export function waitsBehind(s: AppStore, id: string, picture: readonly Seen[]): boolean {
-  if (s.engine?.goesAlone(id)) return true;
+  if (s.engine?.goesAlone(id) || waitedFor(s, id)) return true;
   return picture.some((n) => n.effectId === id && (n.note === 'waits long' || n.note === 'until over')) || heldNotes(s).some((h) => h.others.includes(id) && sameGainer(s, h.effectId, id));
 }
 const sameGainer = (s: AppStore, a: string, b: string): boolean => { const g = new Set(s.engine!.landsOf(a).map((l) => l.value ?? '')); return s.engine!.landsOf(b).some((l) => l.value !== null && g.has(l.value)); };
@@ -543,6 +550,7 @@ export function notesOf(s: AppStore, id: string, picture: readonly Seen[], face?
     // (Not twice: where the picture shown says it more closely, that alone.)
     else if (h.others.includes(id) && !shown.some((n) => (n.note === 'waits long' && n.by === h.effectId) || n.note === 'held')) out.push(`Sets off while ${changeName(s, h.effectId)} is still on its way (until ${fmt(h.end)}, as you set it): ${s.engine?.goesAlone(id) ? 'it does not wait for that one, as you ticked' : 'it waits at that border, or is drawn over it'}.`);
   }
-  for (const n of shown) { const t = noteWords(s, n); if (t && !out.includes(t)) out.push(t); }
+  const before = waitedFor(s, id);
+  for (const n of before ? [...shown, before] : shown) { const t = noteWords(s, n); if (t && !out.includes(t)) out.push(t); }
   return out;
 }

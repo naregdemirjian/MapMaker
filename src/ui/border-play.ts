@@ -81,8 +81,8 @@ interface Run {
 }
 let run: Run | null = null;
 let frame = 0;
-/** (D9014) The end of the history, where Play has stopped by itself or a loop is about to turn; `seen`: since when everything has arrived there. */
-let end: { t: Instant; seen: number } | null = null;
+/** (D9014) The end of the history, where Play has stopped by itself or a loop is about to turn; `from`: since when it is there; `seen`: since when everything has arrived there. */
+let end: { t: Instant; from: number; seen: number } | null = null;
 const atEnd = (s: AppStore): boolean => !!end && compare(end.t, s.time) === 0;
 /** What drew the last picture (the globe's map has a renderer of its own). */
 let drawnBy: MapRenderer | null = null;
@@ -208,18 +208,23 @@ export function arrivesAfter(last: number): number | null {
 /** The first midnight by which a moment has come. */
 export const wholeDay = (t: Instant): Instant => (t.ms > 0 ? instant(t.day + 1) : t);
 /**
- * The player has come to the end of the history, `t`: what moves by the seconds there finishes at its own pace. For a
- * loop, whether it has still to wait: until everything has arrived, and a moment longer for the finished map to be seen.
+ * The player has come to the end of the history, `t`: what moves by the seconds there finishes at its own pace. Whether the
+ * player has still to wait: a loop until everything has arrived, and a moment longer for the finished map to be seen; (D9030)
+ * where events have a time of their own on the screen, any playing until the last of them has had its turn (switched off at
+ * the last date, Play pressed again to stop it began the history anew).
  */
 export function playAtEnd(t: Instant, loop: boolean): boolean {
   const w = store.world;
   if (!w || !mapPlaysMoves(w, store.spaceId)) return false;
   if (run && !run.only && compare(t, run.last) > 0) run.last = t;
-  if (!end || compare(end.t, t) !== 0) { end = { t, seen: 0 }; return loop; }
+  const waits = loop || w.all('event').some((e) => !!e.presentation?.includes('"screen"')), now = performance.now();
+  if (!end || compare(end.t, t) !== 0) { end = { t, from: now, seen: 0 }; return waits; }
+  if (!waits) return false;
+  // (Not for a map that is not drawn: nothing finishes there.)
+  if (run && !run.rests && (loop || run.stopped || now - end.from < 2000)) { end.seen = 0; return true; }
   if (!loop) return false;
-  if (run && !run.rests) { end.seen = 0; return true; }
-  end.seen ||= performance.now();
-  if (performance.now() - end.seen < LOOP_RESTS * 1000) return true;
+  end.seen ||= now;
+  if (now - end.seen < LOOP_RESTS * 1000) return true;
   end = null;
   return false;
 }

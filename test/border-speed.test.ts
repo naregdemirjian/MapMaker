@@ -184,7 +184,7 @@ test('the same where every change takes its full time', () => {
 });
 
 /** (D9030) West takes three strips two months apart, each in an event with so many seconds of its own (`span`: and a length of its own in days), Play at a year a second. Stopped by hand after so many seconds, or at the end of the history: how long each is seen on its way, and in what order. */
-function finishes(o: { own: number; span?: number; stop: number | 'end' | 'loop' }): { took: number[]; order: boolean; rests: number[]; back: boolean; after: number } {
+function finishes(o: { own: number; span?: number; stop: number | 'end' | 'loop' }): { took: number[]; order: boolean; rests: number[]; back: boolean; /** The player went off before the last had arrived. */ early: boolean; after: number } {
   const w = new World(), spaceId = cmd.seedProject(w, 'Row').result.spaceId, layerId = w.all('layer')[0].id, engine = new Engine(w), START = instant(-Infinity, 0), s = store as unknown as Record<string, unknown>;
   const [W, M] = ['West', 'Middle'].map((name) => cmd.createEntity(w, { type_id: 'polity', name }).result);
   const paint = (x0: number, x1: number, value: string, mode: cmd.EditMode, transition: TransitionSpec | null = null) => cmd.paintTerritory(w, engine, { spaceId, layerId, ring: ring([[x0, 0], [x1, 0], [x1, 5], [x0, 5]]), value, snap: 1e-7, mode, transition });
@@ -214,10 +214,18 @@ function finishes(o: { own: number; span?: number; stop: number | 'end' | 'loop'
       picture();
       stopped = o.stop === 'end' || o.stop === 'loop' ? day === END : n / 24 >= o.stop;
     }
-    if (o.stop !== 'loop') { if (o.stop === 'end') playAtEnd(store.time, false); s.historyPlay = { on: false, yearsPerSecond: 1, loop: false }; }
-    let cur = picture(), went = 1;
-    for (; went < 240 * 24; went++) { now += 1000 / 24; if (o.stop === 'loop' && !playAtEnd(store.time, true)) break; cur = picture(); if (o.stop !== 'loop' && !borderPlayRuns()) break; }
-    return { took: seen.map(([a, b]) => (a < 0 ? 0 : (b - a + 1) / 24)), order: seen.every(([a], k) => !k || seen[k - 1][0] < 0 || a < 0 || a > seen[k - 1][1]), rests: ids.map((id) => cur.get(id)!.p), back, after: went / 24 };
+    // (As the player does: at the last date it stays on until the last event has had its turn, D9030.)
+    let on = o.stop === 'end' || o.stop === 'loop', early = false, cur: Map<string, Far>, went = 1;
+    const off = (): void => { on = false; s.historyPlay = { on: false, yearsPerSecond: 1, loop: false }; };
+    if (!on) off();
+    cur = picture();
+    for (; went < 240 * 24; went++) {
+      now += 1000 / 24;
+      if (on && !playAtEnd(store.time, o.stop === 'loop')) { early = ids.some((id) => cur.get(id)!.p < 1); if (o.stop === 'loop') break; off(); }
+      cur = picture();
+      if (!on && !borderPlayRuns()) break;
+    }
+    return { took: seen.map(([a, b]) => (a < 0 ? 0 : (b - a + 1) / 24)), order: seen.every(([a], k) => !k || seen[k - 1][0] < 0 || a < 0 || a > seen[k - 1][1]), rests: ids.map((id) => cur.get(id)!.p), back, early, after: went / 24 };
   } finally { performance.now = was.now; (globalThis as Record<string, unknown>).requestAnimationFrame = was.raf; s.historyPlay = { on: false, yearsPerSecond: 1, loop: false }; }
 }
 
@@ -226,6 +234,7 @@ test('stopped by hand, at the end of the history or before a loop turns: events 
     const got = finishes(o), all = `${what}: ${got.took.map((x) => x.toFixed(2)).join(', ')} s`;
     got.took.forEach((x, k) => assert.ok(o.stop === 0.7 && k > 1 ? x === 0 || Math.abs(x - o.own) < 0.15 : Math.abs(x - o.own) < 0.15, all));
     assert.ok(got.order && !got.back, `${all}: one after the other, and nothing goes back`);
+    assert.ok(!got.early, `${what}: Play is not over before the last has arrived`);
     got.took.forEach((x, k) => assert.equal(got.rests[k], x ? 1 : 0, `${what}: the map stays as Play left it`));
   }
 });
