@@ -2020,7 +2020,7 @@ export class GalaxyVolume {
    * being made); `done` once it has enough. Moving, it is drawn at half the pixels, for speed. `k`: device pixels to
    * one of the view's; `alpha`: its light as its opacity.
    */
-  view(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, now = performance.now()): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held?: boolean } | null {
+  view(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, now = performance.now()): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held?: boolean; draft?: boolean } | null {
     this.later = 0;
     if (!this.ok) return null;
     // (D3011) A galaxy of look 6 is made and drawn by its own (galaxy6-view.ts), in these slices.
@@ -2110,7 +2110,7 @@ export class GalaxyVolume {
     const extent = pictureExtent(drawnModel(g)), canvas = await this.small6(g, { ...look, background: 0 }, faceShot(size, extent), { over: true }); return canvas && { canvas, extent };
   }
   /** (D3011) The working view of a galaxy of look 6: the card holds one galaxy's at a time, so today's looks' are let go of; while a final picture is made it shows its latest (D909). */
-  private view6(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, now: number): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held?: boolean } | null {
+  private view6(g: GalaxySettings, look: GalaxyAppearance, view: SpaceView, k: number, alpha: boolean, now: number): { canvas: OffscreenCanvas; samples: number; done: boolean; close: number; held?: boolean; draft?: boolean } | null {
     const held = this.finals.size > 0, wk = this.work;
     if (!held) {
       this.frame(now);

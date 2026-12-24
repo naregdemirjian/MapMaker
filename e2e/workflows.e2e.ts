@@ -5391,6 +5391,8 @@ try {
     // for half a minute or more at a time, and every click and wait waits on it: in this step they wait up to five
     // minutes, D436.)
     page.setDefaultTimeout(300000);
+    // (D3015: the Milky Way of new maps has the new look: here a small one, made by the same code in half a minute.)
+    await page.evaluate(() => (window as any).__mapmaker.setLook6('tiny'));
     await page.getByTestId('studio-history').click();
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-galaxies').check();
@@ -5447,7 +5449,7 @@ try {
     await page.getByTestId('galaxy-rendering').waitFor({ timeout: 180000 });
     await page.waitForFunction(() => !(window as any).__mapmaker.galaxyRenderJob() && (window as any).__mapmaker.galaxyVolume()?.picture, undefined, { timeout: 1800000, polling: 1000 });
     const kept = await page.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).space.galaxy.render; });
-    assert.ok(kept.file && kept.width > 100 && kept.samples === 48 && kept.shape === 'milkyway', `kept with the map (${JSON.stringify(kept)})`);
+    assert.ok(kept.file && kept.width > 100 && kept.samples === 48 && kept.shape === 'milkyway|2' && kept.lens === 15, `kept with the map (${JSON.stringify(kept)})`);
     await page.waitForTimeout(300);
     const rendered = await colours();
     for (const part of ['middle', 'bulge'] as const) for (let c = 0; c < 3; c++) assert.ok(Math.abs(rendered[part][c] - working[part][c]) < 60, `rendered, the same galaxy at ${part} (${JSON.stringify(rendered)} against ${JSON.stringify(working)})`);
@@ -5471,10 +5473,10 @@ try {
     // (Each undo goes to the project in turn: the lines are as at first once the second is done.)
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return (JSON.parse(s.world.get('map_space', s.spaceId).settings).space.look?.galaxyGrid ?? 'atlas') === 'atlas'; }, undefined, slow);
     await page.getByTestId('galaxy-look-close').click();
-    // Without the graphics card's galaxy in three dimensions: its flat picture (D193), painted in workers.
+    // Without the graphics card's galaxy in three dimensions: its picture from above, which comes with the software (D3015).
     await (await h.quiet('galaxy-to-3d')).click();
     await page.evaluate(() => { const m = (window as any).__mapmaker; m.setGalaxyVolume(false); m.store.setCamera({ ...m.store.camera, zoom: m.store.camera.zoom + 0.0001 }); });
-    await page.waitForFunction(() => (window as any).__mapmaker.galaxyPicture()?.size === 1024, undefined, slow);
+    await page.waitForFunction(() => (window as any).__mapmaker.galaxyPicture()?.size === 4096, undefined, slow);
     await page.waitForTimeout(250);
     const flat = await colours();
     assert.ok(flat.middle[0] > 200 && flat.bulge[0] > flat.bulge[2] * 1.15 && flat.sky[0] + flat.sky[1] + flat.sky[2] < 60, `drawn flat: a bright middle, yellow round it, dark sky (${JSON.stringify(flat)})`);
@@ -5530,7 +5532,8 @@ try {
     });
     assert.ok(frame.all > 3000 && frame.realms > 50, `the galaxy and its realm in the frame (${frame.all}, ${frame.realms})`);
     await rested();
-    // A galaxy of one's own: two arms.
+    // A galaxy of one's own: two arms (the look as the software has it).
+    await page.evaluate(() => (window as any).__mapmaker.setLook6('shipped'));
     await page.getByRole('button', { name: '+ Map' }).click();
     await page.getByTestId('new-map-galaxies').check();
     await page.getByTestId('new-map-galaxy').check();

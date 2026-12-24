@@ -91,7 +91,7 @@ export class View6 {
    * The galaxy as the map shows it now, on the engine's canvas; null while there is nothing yet. `held`: another picture
    * has the card (D909): nothing is made, the last picture stays.
    */
-  view(key: string, plan: () => Plan6, fine: On6, look: Look6, view: SpaceView, k: number, alpha: boolean, now: number, held = false): { canvas: OffscreenCanvas; samples: number; done: boolean } | null {
+  view(key: string, plan: () => Plan6, fine: On6, look: Look6, view: SpaceView, k: number, alpha: boolean, now: number, held = false): { canvas: OffscreenCanvas; samples: number; done: boolean; draft: boolean } | null {
     clearTimeout(this.away); this.away = setTimeout(() => { if (!this.card.gl.isContextLost()) this.rest(); }, AWAY_MS);
     let g = this.galaxy;
     if (!g || g.key !== key) { if (held) return null; this.drop(); g = this.galaxy = new Galaxy6(this.card, key, plan(), fine, this.soft); }
@@ -234,7 +234,7 @@ export class View6 {
   private none: WebGLVertexArrayObject | null = null;
   private get empty(): WebGLVertexArrayObject { return (this.none ??= this.card.gl.createVertexArray()!); }
   /** Lays the pictures in hand on the canvas as the view of now has them. */
-  private show(now: number, e: Eye6, at: readonly [number, number], w: number, h: number, alpha: boolean): { canvas: OffscreenCanvas; samples: number; done: boolean } | null {
+  private show(now: number, e: Eye6, at: readonly [number, number], w: number, h: number, alpha: boolean): { canvas: OffscreenCanvas; samples: number; done: boolean; draft: boolean } | null {
     const is = this.is, c = this.canvas, card = this.card, gl = card.gl;
     if (!is) return null;
     const t = this.was ? Math.min((now - this.since) / this.lasts, 1) : 1; if (t >= 1) { this.letWas(); this.lasts = 0; }
@@ -244,7 +244,8 @@ export class View6 {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.colorMask(true, true, true, true);
     card.use(p, { u_was: was.pic, u_is: is.pic, u_wasAt: whole(was), u_isAt: whole(is), u_mix: this.was ? s : 1, u_clear: alpha, u_dark: SKY_SHOWN, u_at: at });
     gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    return { canvas: c, samples: is.key === this.wish!.key ? is.samples : 0, done: now - this.changed >= MOVING_MS && this.settled(now) };
+    // (`draft`: what is shown is not yet the galaxy with all its detail)
+    const g = this.galaxy!; return { canvas: c, samples: is.key === this.wish!.key ? is.samples : 0, done: now - this.changed >= MOVING_MS && this.settled(now), draft: !g.whole || !!g.next || is.of !== g.now };
   }
   /** Leaves the card as the engine's other work expects it. */
   private leave(): void {

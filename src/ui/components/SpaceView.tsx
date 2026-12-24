@@ -12,7 +12,7 @@ import { makeSpaceView, orbitCamera, panSpaceCamera, dollySpaceCamera, turnChart
 import { SpaceRenderer, type DrawnStar } from '../../space/space-renderer.ts';
 import { spaceScene, spaceReach } from '../../space/scene.ts';
 import { rowPivot, turnRow } from '../../space/solar-row.ts';
-import { galaxyImageNow, onGalaxyPictures } from '../../space/galaxy-pictures.ts';
+import { firstSight, galaxyImageNow, onGalaxyPictures } from '../../space/galaxy-pictures.ts';
 import { galaxyVolume, whenCardBack } from '../../space/galaxy-volume.ts';
 import { appearanceOf, currentRender } from '../../space/galaxy-look.ts';
 import { galaxyLens, renderLens } from '../../space/galaxy6-view-on.ts';
@@ -214,7 +214,7 @@ export function SpaceView() {
       rings: scene.rings, axisLabel: scene.axisLabel, orbits: scene.orbits, realmReach: scene.realmReach, armNames: scene.armNames, planets: scene.planets, atlas: scene.atlas && !shot && (s.tool === 'systems' || s.tool === 'lanes') ? { ...scene.atlas, pick: true } : scene.atlas,
       // (The galaxy: its render, the picture being rendered, in three dimensions, or where the card cannot, flat.)
       photo: rendering ? job!.canvas : picture ? imageNow(picture.file) : undefined,
-      volume: galaxy && volumeOk && !rendering ? { galaxy, look: appearanceOf(galaxy.appearance) } : undefined,
+      volume: galaxy && volumeOk && !rendering ? { galaxy, look: appearanceOf(galaxy.appearance), first: () => firstSight(galaxy) } : undefined,
       picture: scene.galaxy && !picture && !rendering && !volumeOk ? galaxyImageNow(scene.galaxy) : undefined,
       dust: picture || rendering || volumeOk ? undefined : scene.dust,
       look, wars, seconds: shot ? s.shotFrame / shot.fps : undefined,

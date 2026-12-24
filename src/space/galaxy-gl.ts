@@ -83,6 +83,12 @@ class GalaxyGL {
     this.maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
   }
 
+  /** (D3015) The picture's place on the card given back (sent again when it is next asked for). */
+  forget(): void {
+    if (this.holding < 0 || this.lost || this.gl.isContextLost()) return;
+    this.holding = -1; this.gl.bindTexture(this.gl.TEXTURE_2D, this.tex);
+    this.gl.texImage2D(this.gl.TEXTURE_2D, 0, this.gl.RGBA, 1, 1, 0, this.gl.RGBA, this.gl.UNSIGNED_BYTE, null); this.gl.generateMipmap(this.gl.TEXTURE_2D); this.canvas.width = 1; this.canvas.height = 1;
+  }
   /**
    * The picture seen in a view, on this module's canvas (W by H device pixels, `k` of them to one of the
    * view's), until the next call; clear where the plane is not. `alpha`: its light as its opacity. Null if

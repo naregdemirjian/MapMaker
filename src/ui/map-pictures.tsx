@@ -7,7 +7,7 @@
 import { useEffect, useRef } from 'react';
 import type { Instant } from '../core-time/index.ts';
 import { basemapFor, drawSpaceFrame, frameSetup, galaxySmallReady, passDefsFor, preloadShot, shotFrame, shotPasses, terrainFor, type ExportPassDef } from '../presentation/export-driver.ts';
-import { look6 } from '../space/galaxy6-view-on.ts';
+import { draws6 } from '../space/galaxy6-view-on.ts';
 import { posterCamera } from '../presentation/poster.ts';
 import { defaultShot, type ShotSettings } from '../presentation/sequence.ts';
 import { shotLooksAt, shotWorld } from '../presentation/shot-looks.ts';
@@ -21,7 +21,7 @@ import { finishLook } from '../presentation/looks.ts';
 import { MapRenderer, type PassName } from '../render-engine/map-renderer.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import { isStarMap } from '../world-model/star-map.ts';
-import { isPaleoEarth, planetOf, simOf, spaceSettingsOf } from '../world-model/world-settings.ts';
+import { isPaleoEarth, isSpaceMap, planetOf, simOf, spaceSettingsOf } from '../world-model/world-settings.ts';
 import { loadNearbyStars } from '../space/catalogue.ts';
 import { DEFAULT_SKY } from '../space/sky-look.ts';
 import { settingsOf } from './shot-actions.ts';
@@ -46,8 +46,10 @@ let renderer: MapRenderer | null = null, timer = 0, busy = false, touched = -Inf
 const DRAWN = 2;
 /** What a picture hangs on beside what it is of: the project as it was last changed, and how the map is seen. */
 function stampOf(of: PictureOf): string {
-  const head = `${DRAWN}:${store.journal.head}${look6() ? ':6' : ''}`;
-  if ('shot' in of) return `${head}`;
+  const base = `${DRAWN}:${store.journal.head}`;
+  if ('shot' in of) return base;
+  // (D3015: a galaxy's by the look that draws it.)
+  const map = store.world?.get('map_space', of.space), head = isSpaceMap(map) && draws6(spaceSettingsOf(map)?.galaxy) ? `${base}:6` : base;
   const c = of.camera, r = (n: number | undefined) => (n === undefined ? '' : Math.round(n * 1000));
   return [head, of.fit ? 'fit' : '', of.plain ? `plain ${of.plain.who ?? ''} ${of.plain.changed ?? ''}` : '', of.space, of.branch, of.t.day, of.t.ms, of.seen ?? store.flatView(of.space, false), c.projection, r(c.lon), r(c.lat), r(c.zoom), r(c.rotation), r(c.tilt), c.target?.map(r).join(':') ?? ''].join('|');
 }
