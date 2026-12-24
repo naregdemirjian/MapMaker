@@ -345,7 +345,7 @@ vec3 star(float lm, float age, float u, float g) {
   if (q > 1.1) return vec3(99.0, 0.0, 0.0);
   if (m > 25.0 && u > 0.35) return vec3(-4.6 + 0.5 * g, -0.1, -0.1);
   if (m > 25.0 || u < (m > 8.0 ? 0.55 : 0.35)) return vec3(max(k.y - 1.2 - 1.1 * min(m, 20.0) / 12.0 + 0.5 * g, -9.3), 0.05 + 0.12 * g, 0.03 + 0.1 * g);
-  return vec3(-1.0 - 3.6 * log(min(m, 22.0) / 3.3) / 1.7917595 + 0.45 * g, 2.0 + 0.3 * g, 1.7 + 0.12 * g);
+  return vec3(-1.0 - 2.9 * log(min(m, 22.0) / 3.5) + 0.45 * g, 2.0 + 0.3 * g, 1.7 + 0.12 * g);
 }
 void main() {
   uvec3 f = find(mine()); Group g; if (!group(ivec2(f.xy), g)) { gone(); return; }

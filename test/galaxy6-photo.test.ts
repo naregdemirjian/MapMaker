@@ -2,7 +2,7 @@
 // (What the graphics card draws by them is set against the study's kit in docs/research/galaxy-look/b2.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { starOf } from '../src/space/galaxy6-light.ts';
+import { redGiant, starOf } from '../src/space/galaxy6-light.ts';
 import type { Made6 } from '../src/space/galaxy6-making.ts';
 import { deepIn, type Eye6, type Held6, heldOf, leftOf, longLens, perPixel, showsLifted, type V3 } from '../src/space/galaxy6-photo.ts';
 import { FAR_GALAXIES, FRONT_STARS, SKY, SKY_NUMBERS, skyDirections, skyInView } from '../src/space/galaxy6-photo-sky.ts';
@@ -56,7 +56,9 @@ test('the young that strayed bring their light out of the middle-aged stars\' (D
   const d = { old: -2.55, aged: -2.55, young: -2, before: 30 }, none = leftOf(d), some = leftOf({ ...d, strays: 1 }), all = strayedShare(5); assert.deepEqual(some.old, none.old); assert.deepEqual(leftOf({ ...d, strays: 0 }), none);
   strayedShare(-2.55).forEach((v, i) => { near(none.aged[i] - some.aged[i], v, 1e-9, 'what they bring is taken off'); assert.ok(v > 0 && v <= all[i] && all[i] < 0.7); }); assert.ok(all[2] > all[1], 'most of them are blue'); assert.deepEqual(strayedShare(-9), [0, 0, 0]);
   // few very bright ones, twice as many half a magnitude down; red ones among them
-  const t = lawTables(-2), row = (b: number): Float32Array => t.subarray((6 * LAWS_WIDE + b) * 4, (6 * LAWS_WIDE + b) * 4 + 4); for (let b = 4; b < 9; b++) assert.ok(row(b)[0] > 1.3 * row(b - 1)[0]); assert.ok(row(7)[1] > 0.3 && row(7)[1] < 0.7); assert.equal(row(14)[0], 0);
+  const t = lawTables(-2), row = (b: number): Float32Array => t.subarray((6 * LAWS_WIDE + b) * 4, (6 * LAWS_WIDE + b) * 4 + 4); for (let b = 4; b < 9; b++) assert.ok(row(b)[0] > 1.3 * row(b - 1)[0]); assert.ok(row(7)[1] > 0.6 && row(7)[1] < 0.9); assert.equal(row(14)[0], 0);
+  // (D3018) red giants as bright as those of real young clusters: they stand out among the blue stars, one in ten of a V magnitude's or more
+  assert.ok(Math.abs(redGiant(9) + 3.7) < 0.15 && Math.abs(redGiant(15) + 5.2) < 0.15 && redGiant(60) === redGiant(22) && redGiant(22) > -6.6);
 });
 
 test('the table of a cluster\'s stars holds the lightest and the heaviest that can be seen', () => {
@@ -115,8 +117,8 @@ test('each galaxy is taken and printed by a hand of its own, the default Milky W
   assert.equal(milkyWayPlan().s.print, PLAIN_PRINT); assert.deepEqual(printOf(7), printOf(7));
   const all = Array.from({ length: 400 }, (_, lot) => printOf(lot)), over = (of: (p: (typeof all)[number]) => number): [number, number] => [Math.min(...all.map(of)), Math.max(...all.map(of))];
   const within = (name: string, [a, b]: [number, number], least: number, most: number): void => assert.ok(a >= least - 1e-9 && b <= most + 1e-9 && b - a > 0.7 * (most - least), `${name}: ${a} to ${b}`);
-  within('stars before it', over((p) => p.front), 0.43, MOST_FRONT); within('far galaxies', over((p) => p.far), 0.32, 1); within('pink', over((p) => p.pink), 0.53, 1.42); within('colours', over((p) => p.vivid), 0.72, 1.1); within('red', over((p) => p.balance[0]), 0.92, 1.2);
-  within('grey', over((p) => p.grey), 0.42, 0.5); within('contrast', over((p) => p.contrast), 1.22, 1.55); within('sky', over((p) => 255 * p.sky), 4, 13);
+  within('stars before it', over((p) => p.front), 0.43, MOST_FRONT); within('far galaxies', over((p) => p.far), 0.32, 1); within('pink', over((p) => p.pink), 0.5, 1.42); within('colours', over((p) => p.vivid), 0.7, 1.12); within('red', over((p) => p.balance[0]), 0.89, 1.21);
+  within('grey', over((p) => p.grey), 0.42, 0.5); within('contrast', over((p) => p.contrast), 1.22, 1.55); within('sky', over((p) => 255 * p.sky), 4, 14);
   // (any of them gives a curve on which the arms show at its grey and the sky at its own)
   for (const p of all.slice(0, 20)) { const { knee, stretch, dark } = curveOf(p), show = (x: number): number => Math.asinh(x / knee) / stretch; near(show(1), p.grey, 1e-6, 'the arms'); near(show(dark), p.sky, 1e-6, 'the sky'); }
   // more stars before a galaxy, fewer far galaxies behind it: the rest of the sky stays as it was

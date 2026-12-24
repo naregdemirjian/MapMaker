@@ -15,6 +15,8 @@ export function along(x: number, xs: ArrayLike<number>, ys: ArrayLike<number>): 
   return ys[xs.length - 1];
 }
 
+/** How bright a red giant of so many Suns is (V magnitude): -1 for 3.5 Suns, -3.7 for 9, -5.2 for 15, -6.3 for 22 and more, as those of the Perseus double cluster and of other young clusters are (D3018; the study's were up to a magnitude and a half too faint, and none stood out among the blue ones). */
+export const redGiant = (m: number): number => -1 - 2.9 * Math.log(Math.min(m, 22) / 3.5);
 /** A star of `m` Suns in a cluster of this age: its magnitude and its two colours (V, V-I, B-V), or null once it has died. `u` in (0, 1) and `g` (a bell's number) are its own lot. */
 export function starOf(m: number, age: number, u: number, g: number): [number, number, number] | null {
   const lm = Math.log(m), life = Math.exp(along(lm, LN_MASS, LN_LIFE)), v = along(lm, LN_MASS, BRIGHT);
@@ -22,7 +24,7 @@ export function starOf(m: number, age: number, u: number, g: number): [number, n
   if (age > 1.1 * life) return null;
   if (m > 25 && u > 0.35) return [-4.6 + 0.5 * g, -0.1, -0.1];                                                     // the heaviest lose their coats: small, hot, faint to the eye
   if (m > 25 || u < (m > 8 ? 0.55 : 0.35)) return [Math.max(v - 1.2 - (1.1 * Math.min(m, 20)) / 12 + 0.5 * g, -9.3), 0.05 + 0.12 * g, 0.03 + 0.1 * g];     // swollen, still white or blue-white
-  return [-1 - (3.6 * Math.log(Math.min(m, 22) / 3.3)) / Math.log(6) + 0.45 * g, 2 + 0.3 * g, 1.7 + 0.12 * g];      // a red giant or supergiant
+  return [redGiant(m) + 0.45 * g, 2 + 0.3 * g, 1.7 + 0.12 * g];      // a red giant or supergiant
 }
 
 /** Ages at which a cluster's light is worked out. */
