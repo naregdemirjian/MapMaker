@@ -600,7 +600,8 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     }
 #endif
     wRaw = water;
-    if (u_kind == 0) albedo = groundOf(albedo); else albedo = shownOf(albedo);
+    // (D1026: under the lamp, u_fill, the Earth's picture too is a picture to be looked at, shown as it is.)
+    if (u_kind == 0 && u_fill <= 0.0) albedo = groundOf(albedo); else albedo = shownOf(albedo);
     albedo = saturate3(albedo * u_albedoGain, u_saturation);
     albedo = colourOver(albedo, water > 0.5 ? u_oceanTint : u_landTint);
   } else {

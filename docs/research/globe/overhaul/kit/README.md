@@ -116,6 +116,7 @@ fitted the app of 23 December only). Then, each with a port of its own:
     GO=photo node kit/light/own-shots.mjs <copy> <out> 5141 'dry=desert;earth4=earthlike'      (own planets, their lit side)
     MAPLOOK=1 TOD=1200 node kit/light/own-shots.mjs <copy> <out> 5142 'earth4=earthlike'       (the flat map, "Your map", "Photo")
     LON=-83 python3 kit/light/map-colours.py <flat.png> <map.png>    (LON: the longitude the globe's picture says it is over)
+    node kit/light/earth-map.mjs <copy> <out> 5301; python3 kit/light/earth-map.py <out>/flat-map.png <out>/map.png     (a new Earth map, flat and on the globe)
     node kit/light/light-time.mjs 5201 <copy before> <copy now>      (speed, alone on the computer; five minutes)
     python3 kit/light/light-sheet.py kit/light/sheets/2.json         (a sheet from its list; `<scratch>` in the lists is the folder of the stills)
 
