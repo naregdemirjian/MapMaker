@@ -34,8 +34,8 @@
 **Measured.** 14 other looks flat and 7 in 3D at 1,916 × 1,118, before and after (42 pictures): **largest
 difference 0**. Layers against the full picture: flat largest 4 of 255 (mean 0.014), 3D 3 (0.005); a shot's 17
 layers: 3 (0.001), dark 2, 3D 3. Each of the 33 settings changes the picture. One frame (median of 15), Plain White
-| Atlas | Route diagram: flat 26 | 40 | 53 ms; closer 32 | 77 | 53; 3D 118 | 125 | 134. `npm test` 2,483 pass, 0
-fail; `test/star-diagram` 10; `e2e/star-diagram` 8 of 8, `star-map` 20, `-atlas` 8, `-antique` 8, `-command` 9.
+| Atlas | Route diagram: flat 26 | 40 | 53 ms; closer 32 | 77 | 53; 3D 118 | 125 | 134. `npm test` 2,511 pass, 0
+fail (joined); `test/star-diagram` 10; `e2e/star-diagram` 8 of 8, `star-map` 20, `-atlas` 8, `-antique` 8, `-command` 9.
 **Tried and not kept.** Stops' shapes by the lines that have reached them (names jumped in a film); room of 26
 for names (half the pills lost; 12 let a name on a pill; 18 kept); lines 5 wide (thin); curved power names.
 **Falls short.** A traveller's tag can cover a name, the traveller a pill (both move on). In a crowd a stop can
