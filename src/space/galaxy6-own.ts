@@ -25,13 +25,13 @@ export const PLAIN_OWN: Own6 = { body: null, glow: null, dim: [1, 1], side: PLAI
 /** How far the bent edges reach up or down where the last stars stand. */
 export const bendMost = (s: Side6): number => 1.35 * Math.abs(s.bend[0]);
 
-/** The glow round it (galaxy-around.ts, `haloNumbers`): its light by the two dials, its core and reach the app's; so much light for one of the app's (the disc's own there is about 1 at its heart). */
+/** The glow round it (galaxy-around.ts, `haloNumbers`): its light by the two dials, its core and reach the app's; so much light for one of the app's (the disc's own there is about 1 at its heart); past the widest real ones (some 6 radii) it grows no brighter by its size, or it would be a fog over all the picture. */
 const GLOW = 360;
 /** (The glow every galaxy always had is not told from its disc; it is laid for itself as its dials go past that.) */
 function glowOf(m: StudioModel): Body6 | null {
   const a = m.around; if (!a || !wideHalo(a) || a.halo <= 0) return null;
   const more = 1 - Math.exp(-(Math.max(a.halo - AROUND_DEFAULTS.halo, 0) / 0.25 + Math.max(Math.log(a.haloSize / AROUND_DEFAULTS.haloSize), 0) / 0.12)), reach = Math.max(1, a.haloSize) * RADIUS;
-  const light = GLOW * oldHaloLight(RADIUS) * a.halo * (Math.max(1, a.haloSize) / AROUND_DEFAULTS.haloSize) ** 2 * more; if (light < 1e-3) return null;
+  const light = GLOW * oldHaloLight(RADIUS) * a.halo * (Math.max(1, a.haloSize) / AROUND_DEFAULTS.haloSize) ** 2 * more * (1 + (a.haloSize / 6) ** 4) ** -0.25; if (light < 1e-3) return null;
   return { light, axes: [1, 1, HALO_FLAT], way: 0, size: HALO_CORE * reach, beta: 0, nu: null, core: 0, ends: [0.5 / HALO_CORE, 1.5 / HALO_CORE] };
 }
 /** The thick disc's share of look 6's old light for the dial's (its usual 0.14 is 0.22 here). */
