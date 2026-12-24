@@ -176,19 +176,29 @@ function shades(s: Make6, p: Places): Float32Array {
 function barLanes(s: Make6, p: Places, sig: Float32Array, DX: Float32Array, DY: Float32Array): void {
   const g = s.gas, m = 100, half = s.bar.half, c0 = Math.cos(s.bar.angle), s0 = Math.sin(s.bar.angle), lot = s.lot * 1000 + 730, k = half / 4.5;
   for (const side of [1, -1]) {
-    const x = new Float64Array(m), y = new Float64Array(m), w = new Float64Array(m), bow = wander(m, 0.15 * m, side, 0, lot), un = wander(m, 0.1125 * m, side, 1, lot);
+    const x = new Float64Array(m), y = new Float64Array(m), w = new Float64Array(m), h = new Float64Array(m), much = new Float64Array(m), loose = new Float64Array(m), bow = wander(m, 0.15 * m, side, 0, lot), un = wander(m, 0.1125 * m, side, 1, lot), fine = wander(m, 0.03 * m, side, 2, lot), knots = wander(m, 0.055 * m, side, 3, lot), broad = wander(m, 0.05 * m, side, 4, lot);
     for (let i = 0, turned = 0; i < m; i++) {
-      const dt = (g.barReach - 0.07) / (m - 1), t = 0.07 + dt * i, a = side * t * half, b = SPIN * side * half * (side > 0 ? 0.16 : 0.11) * Math.sin(Math.PI * Math.min(t, 1)) ** 0.8 * (1 - 0.35 * t) + 0.1 * k * bow[i];
+      const dt = (g.barReach - 0.07) / (m - 1), t = 0.07 + dt * i, a = side * t * half, b = SPIN * side * half * (side > 0 ? 0.16 : 0.11) * Math.sin(Math.PI * Math.min(t, 1)) ** 0.8 * (1 - 0.35 * t) + k * (0.1 * bow[i] + 0.035 * fine[i]);
       // (at the bar's end a lane turns over into the arm that trails from there, and thins out in it)
       turned -= (SPIN * smooth((t - 0.92) / 0.3) * dt) / (t * Math.tan((g.barTurn * Math.PI) / 180)); const ct = Math.cos(turned), st = Math.sin(turned), u = ct * a - st * b, v = st * a + ct * b;
       x[i] = c0 * u - s0 * v; y[i] = s0 * u + c0 * v; w[i] = smooth((t - 0.07) / 0.15) * smooth((g.barReach - t) / 0.45) * Math.min(Math.max(0.95 + 0.2 * un[i], 0.65), 1.2);          // (neither side without its lane)
+      // broad and loose where the gas comes in, narrow further in; in knots, and torn between them
+      loose[i] = smooth((t - 0.6) / 0.6); h[i] = g.barWide * Math.exp(0.35 * broad[i]) * (1 + 1.4 * loose[i]); much[i] = Math.exp(0.4 * knots[i] - 0.08) / (1 + 0.8 * loose[i]);
     }
     const [nx, ny] = sideways(x, y, m);
     nearLine(x, y, m, 1.6, p, (c, i, t, d) => {
       const q = w[i] + (w[i + 1] - w[i]) * t, ax = nx[i] + (nx[i + 1] - nx[i]) * t, ay = ny[i] + (ny[i + 1] - ny[i]) * t, off = (p.x[c] - x[i] - (x[i + 1] - x[i]) * t) * ax + (p.y[c] - y[i] - (y[i + 1] - y[i]) * t) * ay;
-      sig[c] += g.barGas * Math.exp(-0.5 * (d / g.barWide) ** 2) * q * q;          // gas only where the flow gathers it: no blunt horn at the heart
-      const a = -off * g.barPull * Math.min(q, 1) * Math.exp(-d / g.barSweep); DX[c] += a * ax; DY[c] += a * ay;
+      const on = (v: Float64Array): number => v[i] + (v[i + 1] - v[i]) * t;
+      sig[c] += g.barGas * on(much) * Math.exp(-0.5 * (d / on(h)) ** 2) * q * q;          // gas only where the flow gathers it: no blunt horn at the heart
+      const a = -off * g.barPull * (1 - 0.8 * on(loose)) * Math.min(q, 1) * Math.exp(-d / g.barSweep); DX[c] += a * ax; DY[c] += a * ay;
     });
+    // threads of gas on their way into the lane, from its trailing side: carried inward first where they have reached it, so they lean outward
+    for (let f = 0; f < 13; f++) {
+      const U = (j: number): number => uni(f, j, side + 3, lot + 1), i0 = Math.floor(m * (0.14 + (0.68 * (f + U(0))) / 13)), n = 24, long = k * (0.5 + 1.4 * U(1) ** 2), lean = 0.6 + 0.6 * U(2), X = new Float64Array(n), Y = new Float64Array(n), strong = g.barGas * w[i0] * (0.12 + 0.4 * U(3) ** 1.5), wide = k * (0.045 + 0.05 * U(4)), way = wander(n, 0.16 * n, f, side + 3, lot + 2);
+      const tx = x[i0 + 3] - x[i0 - 3], ty = y[i0 + 3] - y[i0 - 3], tl = Math.hypot(tx, ty);
+      for (let j = 0, px = x[i0], py = y[i0]; j < n; j++) { X[j] = px; Y[j] = py; const a = lean * (1.25 - (0.7 * j) / n) + 0.4 * way[j], c = Math.cos(a) / tl, e = (SPIN * Math.sin(a)) / tl; px += ((tx * c + ty * e) * long) / n; py += ((ty * c - tx * e) * long) / n; }
+      nearLine(X, Y, n, 0.6, p, (c, i, t, d) => { const u = (i + t) / (n - 1); sig[c] += strong * Math.min(Math.max(1 + 0.5 * way[i], 0.2), 1.8) * (1 - u) ** 0.8 * Math.exp(-0.5 * (d / (wide * (1 + 1.2 * u))) ** 2); });
+    }
   }
 }
 
