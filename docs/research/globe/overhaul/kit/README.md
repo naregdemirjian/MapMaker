@@ -153,3 +153,32 @@ planets' clouds and the fine shapes close in off for a page (a "before" without 
 NASA's mosaics are Worldview's snapshots (`wvs.earthdata.nasa.gov/api/v1/snapshot`, the layers
 `MODIS_Aqua_CorrectedReflectance_TrueColor` and `VIIRS_SNPP_CorrectedReflectance_TrueColor`, a box of latitudes and longitudes, a
 day); the whole Earth's are EPIC's. Fetched into a scratch folder, never into the repository; the sheets' captions name them.
+
+**Step 3c, the air of every kind of world and the day's edge** (D1065 to D1073; sheets in `../step3/air/`). As above: from the
+repository's root, the app built, a port a run. `air/air-views.mjs <copy of the app> <out> <port> <world> <shots.json>` takes stills
+(`<name>.png`, and `<name>.json` with the air's numbers) of the Earth (`earth`), the solar system's map (`solar`), a quick planet
+(`quick:gas`) or a Planet Studio planet (`sim:hothouse`, `sim:-|{"pressure":833}` for sliders); a shot's view is given against the
+star (`sun`: degrees from the place under it, distance in radii, lens; `low`: the same from low orbit, with km up, pitch and a turn
+from the star), so the same list serves every planet. `trial` in a shot hands the page's `__globe.trialAir` other gases, pressure or
+gravity than the planet's settings hold (a methane world: the Planet Studio has no control for methane yet). `ONLY=lit,half`
+takes only those shots; `SEED`, `OWN_CLOUDS`, `CLOUD_WIDTH` as for the clouds' scripts.
+
+    node kit/air/air-views.mjs . <out>/hothouse 4921 sim:hothouse kit/air/shots-kinds.json          (a kind of world: lit, half, crescent, the ring of air, low orbit by day and at the edge, "Your map")
+    node kit/air/air-views.mjs . <out>/titan 4914 sim:inactive kit/air/shots-kinds-titan.json       (Titan's air on a planet; shots-kinds-early-earth.json: the early Earth's)
+    node kit/air/air-views.mjs . <out>/blue 4924 'sim:-|{"starMass":946,"distance":966}' kit/air/shots-kinds.json     (a hot blue star's world; sim:tidally-locked: a red dwarf's)
+    node kit/air/air-views.mjs . <out>/earth 4884 earth kit/air/shots-day-edge.json                 (the Earth's day's edge: with, against and across the light, from afar, the ring)
+    node kit/air/air-views.mjs . <out>/own 4917 sim:- kit/air/shots-own-edge.json                   (an own planet's)
+
+    node kit/air/air-views.mjs . <out>/eclipse 4942 earth kit/air/shots-eclipse.json                (a total eclipse from the ground: toward the corona, wide, straight up, and the same sky a day before)
+    node kit/air/air-views.mjs . <out>/solar 4942 solar kit/air/shots-solar-same.json               (the real planets and the Earth: lit, half, low orbit at the edge)
+
+Before and now: the same in a copy of the app before (`git archive <commit> | tar -x` into a scratch folder, `node_modules`
+linked, `data/` copied, built; the script copied in, since it finds the app by its first argument). **Dot for dot**: `python3 -I
+kit/air/same.py <stills before> <stills now> [<folder for the differences>]` says of each still "the same, dot for dot" or how many
+dots differ, by how much and where. Compare stills (`shots-solar-same.json`: the eye starts from the day's setting for each), not
+the screenshots of `solar-views.mjs` and `earth-views.mjs`: there the eye's opening hangs on the view before and on the moment
+(Jupiter and Venus came out a tenth brighter or dimmer from one run to the next with nothing changed).
+
+The sheets: `kit/air/tiles.py <step3 folder> <out>` cuts the credited photographs out of step 3's photo sheets onto tiles;
+`kit/clouds/beside.py` lays the rows. Speed: `node kit/air/air-time.mjs <port> <copy before> <copy now>` (the app's speed test on
+the Earth and a quick own planet in both copies, turn about, four rounds; alone on the computer, ten minutes; ratios only).

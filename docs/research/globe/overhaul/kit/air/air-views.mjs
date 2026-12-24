@@ -52,7 +52,7 @@ try {
     if (process.env.ONLY && !process.env.ONLY.split(',').some((x) => s.name.startsWith(x))) continue;
     if (s.world && s.world !== world) { world = s.world; await page.getByTestId('globe-world-quick').selectOption(world); await wait(page, 3000); await ready(); }
     const want = s.look ?? 'photo';
-    if (want !== look) { look = want; if (want !== 'opens') { await page.getByTestId('globe-look-quick').selectOption(want); await ready(); } }
+    if (want !== look) { look = want; if (want !== 'opens' && await page.getByTestId('globe-look-quick').count()) { await page.getByTestId('globe-look-quick').selectOption(want); await ready(); } }
     if (s.tod !== undefined && s.tod !== tod) { tod = s.tod; await page.getByTestId('globe-clock-open').click(); await page.getByTestId('globe-time-of-day').fill(String(s.tod)); await wait(page, 300); await page.getByTestId('globe-clock-close').click(); await ready(); }
     const r = await page.evaluate(async (s) => {
       const A = await import(new URL('globe3d.js', document.baseURI).href), v = window.__globe;
@@ -75,6 +75,8 @@ try {
         if (s.sun) { const [a, d, fov, lift = 0] = s.sun, p = at(a), l = lift * deg; v.goTo({ pos: mul(p, R * d), fwd: norm(add(mul(p, -Math.cos(l)), mul(n, Math.sin(l)))), up: norm(add(mul(n, Math.cos(l)), mul(p, Math.sin(l)))), fov }, true); }
         else { const [a, h, fov, pitch = 0, turn = 0] = s.low, p = at(a), t0 = add(mul(sv, Math.sin(a * deg)), mul(e, -Math.cos(a * deg))), side = [p[1] * t0[2] - p[2] * t0[1], p[2] * t0[0] - p[0] * t0[2], p[0] * t0[1] - p[1] * t0[0]], t = add(mul(t0, Math.cos(turn * deg)), mul(side, Math.sin(turn * deg))), q = pitch * deg; v.goTo({ pos: mul(p, R + h), fwd: norm(add(mul(t, Math.cos(q)), mul(p, Math.sin(q)))), up: norm(add(mul(p, Math.cos(q)), mul(t, -Math.sin(q)))), fov }, true); }
       }
+      // (A total eclipse of the Sun from the ground, the next after the shot's time: the lens asked, in degrees.)
+      if (s.eclipse) { const e = A.findEclipse('solar', v.settings.time, 1); v.set({ time: e.time, speed: 0 }); v.goTo({ ...A.eclipseView({ kind: 'solar', time: e.time, lon: e.lon, lat: e.lat }, 'ground'), fov: s.eclipse }, true); }
       if (s.aim) { const w = v.view, a = s.aim[0] * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); v.goTo({ pos: w.pos, fwd: w.fwd.map((x, i) => x * c + w.up[i] * n), up: w.up.map((x, i) => x * c - w.fwd[i] * n), fov: s.aim[1] }, true); }
       if (s.shift) v.set({ time: v.settings.time + s.shift * 60000 });
       await new Promise((r) => setTimeout(r, 1500));

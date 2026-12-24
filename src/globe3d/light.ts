@@ -82,6 +82,15 @@ export const DARK_BELOW = 1 / Math.PI, DARK_STOPS = { look: 8, trueSky: 18 };
  */
 export const DARK_LIT = { share: 0.5, stops: 6 };
 /**
+ * (D1071) The sky's own light in the Moon's shadow at a total eclipse, as a share of the light the air scatters about
+ * more than once by day. `true`: by measure (the sky overhead at totality is a ten-thousandth to a thousandth of the
+ * day's; in the app's own pictures two thousandths of that light give 3 ten-thousandths of the day's sky overhead).
+ * `look`: eight times that. The eye of the look opens 8 stops at most where a real eye opens some 11 for such a sky,
+ * and the look's stars and city lights are written for it; the sky of an eclipse written by measure stayed black
+ * and full of stars before them.
+ */
+export const ECLIPSE_SKY = { true: 0.002, look: 0.016 };
+/**
  * (D1008) Glowing ground at what the eye takes it toward (`glowSeen`) is told to the meter as this: the eye then opens
  * before it by a stop and a third, and before dimmer glow as it did before D1023.
  */

@@ -30,7 +30,7 @@ export interface Atmosphere {
 export interface Look {
   relief: number; glintRough: number; glint: number; lights: number; cloudGain: number; cloudH: number; cloudShadow: number;
   albedoGain: number; saturation: number; ovMode: number; ovOpacity: number; starGain: number; coronaGain: number;
-  fill: number; cloudCover: number; seed: number; sea: number; ice: number; moist: number; bands: number; glow: number;
+  fill: number; cloudCover: number; eclSky: number; seed: number; sea: number; ice: number; moist: number; bands: number; glow: number;
   lightTint: Vec3; oceanTint: Vec4; landTint: Vec4; airglow: Vec3; palette: Vec3[];
   ring: { inner: number; outer: number; opacity: number; color: Vec3; tint?: boolean } | null;
   /** (D448) How much of the stars as points shows (1 all): far out they give way to the nearby stars drawn where they are. */
@@ -684,7 +684,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
       ['u_cloudH', L.cloudH], ['u_cloudShadow', L.cloudShadow], ['u_albedoGain', L.albedoGain], ['u_saturation', L.saturation],
       ['u_ovOpacity', L.ovOpacity], ['u_starGain', L.starGain], ['u_coronaGain', L.coronaGain], ['u_fill', L.fill],
       ['u_cloudCover', L.cloudCover], ['u_seed', L.seed], ['u_sea', L.sea], ['u_ice', L.ice], ['u_moist', L.moist],
-      ['u_bands', L.bands], ['u_glow', L.glow],
+      ['u_bands', L.bands], ['u_glow', L.glow], ['u_eclSky', L.eclSky],
     ];
     for (const [k, v] of ones) gl.uniform1f(u(k), v);
     gl.uniform3fv(u('u_lightTint'), L.lightTint); gl.uniform4fv(u('u_oceanTint'), L.oceanTint); gl.uniform4fv(u('u_landTint'), L.landTint);

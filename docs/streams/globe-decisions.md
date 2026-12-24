@@ -3,6 +3,51 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1073. Step 3c judged: the sheets, the proofs, the speed, and what falls short (24 December 2026)
+
+**Why.** The step's mark: each kind of world beside a photograph of the nearest real one, the day's edge before
+and now, the control room's seven again; the real planets dot for dot; no picture on the move a tenth slower.
+
+**The sheets** (`docs/research/globe/overhaul/step3/air/`; made with `kit/air/`: `air-views.mjs` and its shot
+lists, `tiles.py`, `sheet-kinds.sh`, `sheet-day-edge.sh`): `1-kinds.jpg`, `2-day-edge.jpg`, `3-seven.jpg`.
+
+**Judged at full size, kind by kind.** Changed much: the gas giant (its own bands under a thin haze, equal to its
+map; it opens as its photograph now), the hothouse (a closed cream deck, a little yellower than Venus's photograph,
+no marks on it), a methane world (Titan's mustard-orange ball and bright ring against its star; an early Earth
+khaki). Changed little, rightly: a Mars-like world (the blue rim gone, a pale haze at the limb and a band of dust
+at the day's edge; grey, because this preset's ground is grey where Mars is rust), a desert planet (a little more
+haze over dry land). As before: Earth-like, a red dwarf's world (tan and warm) and a hot blue star's (a deeper
+blue): the star's colour was in the air already (D1065); thick air (10 bar: a pale sky-blue ball) and thin (0.1
+bar: next to none). No two share one blue but the Earth-like and the desert planet, which have the Earth's air.
+
+**Proved.** The real planets: 15 stills (Mars, Venus, Jupiter, Saturn, Neptune: lit, half lit, low orbit at the
+day's edge) the same, dot for dot, before and now (`kit/air/same.py`, `shots-solar-same.json`). The Earth differs
+only at the day's edge: a crescent at the rim of the lit Earth (5 % of the dots), the edge of the half Earth
+(13 %), low orbit at the edge (35 %); and in the Moon's shadow. The app's own screenshots (`earth-views.mjs`,
+`solar-views.mjs`) cannot prove it: the eye's opening there hangs on the view before and on the moment (Jupiter a
+tenth dimmer, the Earth on the solar map a fifth brighter from one run to the next); their differences were looked
+at one by one and lie at the day's edge. Type check, the globe's tests (115), `npm test`, the build.
+
+**Speed** (`kit/air/air-time.mjs`: the app's speed test in the copy before and now, turn about; software, ratios
+only; two runs). On the move, the mean of both runs: the Earth 1.07, 0.97, 0.99 (whole, station's height, looking
+down); an own planet 1.00, 0.96, 0.95. Single readings scatter from 0.84 to 1.14, and the sharp picture of one
+view read 0.81 in one run and 1.16 in the next: the measuring's own scatter here, larger than any change. The
+change itself is a few sums a cloud's dot and one number more a frame; the air's tables are remade as before, only
+when a planet's air changes.
+
+**Tried and not kept.** Dust at 0.3 (D1066). The rough layer's light on a hothouse's deck (a bright orange rim,
+D1072). The eclipse's sky by measure alone in the look (black, D1071).
+
+**Not good enough, said plainly.** Clouds at the day's edge are gold and orange, not the photographs' pink, and
+throw no long shadows on one another (they have no height yet: the clouds' second round). A dusty world's sunset
+has no blue glow about its star. The hothouse's deck has no marks (Venus has faint ones). "Thick air white, then
+tan" is not built: 10 bar of the Earth's gases is a pale blue by the rule. The sky beside an eclipse's corona is
+dark (D1071). Dark steps: looked for, not found here, not tested on the user's own screen (D1072).
+
+**Faults for others.** The Planet Studio has no control for methane, oxygen or argon: a methane world can be seen
+only through the kit (`trialAir`). Quick Ice and Volcanic planets' photographs are still the Earth's blue
+(`PHOTO_LATER`). The brief's link to the measured cross-sections (A&A) refused the reading (403).
+
 ### D1072. Clouds at the day's edge: lit where their tops stand, and by the side they show the eye (24 December 2026)
 
 **Why.** Step 3c, the day's edge (idea 13). Photographs from orbit show the clouds of the day's edge gold, orange and
@@ -17,7 +62,8 @@ by day a cloud's light is as it was, to the last bit, a test holds the weight):
 2. **The side it shows.** A cloud layer is rough. Looked at flatly with the light (the star behind the eye), the eye
    sees the sides its bumps turn to the star, lit squarely; against the light, their shaded sides; straight down, as
    before. The side seen leans toward the eye by the bumps' slope squared (0.3: a slope of a half, a guess for a
-   mixed sky) times the tangent of how flatly the eye looks, 45 degrees at most.
+   mixed sky) times the tangent of how flatly the eye looks, 45 degrees at most. Not for a hothouse's even deck
+   (D1067): a haze has no bumps, and with them its far edge got a bright orange rim that Venus does not have.
 With D1071's sky light past a cloud's own sunset: lit tops, then clouds in the twilight's blue, then night.
 
 **Seen** (sheet 2, the Earth and an own planet, before and now beside photographs): with the light, the clouds of the
@@ -40,18 +86,32 @@ no flat patch in the canvas (16-dot blocks counted), no band seen. Nothing was c
 own card and screen. If steps show there, the mend to try is a grain of two throws instead of one in the last
 picture (it changes every dot of every picture by one, so it was not done blind).
 
-### D1071. The sky of a total eclipse is a deep blue, not black; clouds past the day's edge get the twilight's light (24 December 2026)
+### D1071. The sky of a total eclipse is lit: a deep blue away from the corona; clouds past the day's edge get the twilight's light (24 December 2026)
 
-**Why.** Step 3c, the day's edge (the plan's idea 13). In the Moon's shadow the air was drawn with no light at all:
-the sky at totality black, where it is a deep twilight blue, brighter toward the horizon. And a cloud for which the
-star had set got no light from the sky either: black the moment the day ended for it.
+**Why.** Step 3c, the day's edge (the plan's idea 13; "seen, not mended" since D444). In the Moon's shadow the air
+was drawn with no light at all: the sky at totality black and full of stars, where it is a deep twilight blue. And a
+cloud for which the star had set got no light from the sky either: black the moment the day ended for it.
 
-**What.** `eclipseSky` (shaders.ts): in the shadow the light scattered more than once is left at two thousandths (the
-sky overhead at totality is measured at a ten-thousandth to a thousandth of the day's; about a sixth of the day's
-sky is such light), for the air, the ground under it and the clouds. The horizon's glow comes by itself: the eye's
-line leaves the shadow there. The sky's light on a cloud no longer stops at its own sunset (the table of that light
-fades through the twilight by itself). Where no eclipse is and the star is up, nothing changes, to the last bit
-(the factor is exactly 1).
+**What.** `eclipseSky` (shaders.ts) with `ECLIPSE_SKY` (light.ts): in the shadow a share of the light scattered more
+than once is left, for the air, the ground under it and the clouds. In true light two thousandths: by measure (the
+sky overhead at totality is a ten-thousandth to a thousandth of the day's; the app's own pictures gave 3
+ten-thousandths: the same place and lens at totality and a day before). In the look eight times that: its eye opens
+8 stops at most where a real eye opens some 11 for such a sky, and by measure alone the sky stayed black (dots of 4,
+5, 14 of 255 with the eye fully open). The horizon's glow comes by itself: the eye's line leaves the shadow there.
+The sky's light on a cloud no longer stops at its own sunset (the table of that light fades through the twilight by
+itself). Where no eclipse is and the star is up, nothing changes, to the last bit (the factor is exactly 1).
+
+**Seen** (`step3/air/2-day-edge.jpg`, last row): looking up from the ground at totality the sky is a deep blue (15,
+27, 69) with the look's stars in it; before, black. **Not mended, and why:** with the corona in the picture (the
+app's own "From the ground", a lens of 3 degrees) the sky beside it is as dark as before. The eye's meter stays at
+the corona's setting, as it stays shut before any bright face in the dark (D1024), and one setting cannot show a
+corona and a sky a thousand times fainter; a photograph of the corona has a black sky too. Opening the eye there
+would burn the corona out: a choice for the light's own step, not made here. The stars at totality are still the
+look's many, not the few an eye sees.
+
+**The guard's fingerprints renewed** (`test/fixtures/globe-light-fingerprints.json`, D1006): every frame carries
+the new number (`look.eclSky`). Proven first that nothing else moved: with that number left out of the fingerprint,
+all 188 matched the kept ones.
 
 ### D1070. Under the lamp no air hides the user's map (24 December 2026)
 

@@ -5,7 +5,7 @@ import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
 import type { Atmosphere, Frame, Look, Mat3, Slot } from './renderer.ts';
 import { EARTH, type World } from './worlds.ts';
-import { FILM, GLOW_KEPT, HAZE_HIGH, NIGHT_SHOWN, type Film } from './light.ts';
+import { ECLIPSE_SKY, FILM, GLOW_KEPT, HAZE_HIGH, NIGHT_SHOWN, type Film } from './light.ts';
 import { starColour, adaptedColour, eyeGain, glowSeen, starFace, starThrough, FACE_SHOWN, FACE_TRUE, FACE_CONTRAST, FACE_WHITE, FACE_EDGE, SPILL, DARK_LIT, BIG_STAR_SHARE, SQUINT_LENS, SQUINT_FROM, GLARE_UNTIL, HALO, TRUE_GLOW, TRUE_LIGHTS, TRUE_STAR, type StarFace } from './light.ts';
 import type { CameraKind } from './settings.ts';
 import { glowLight, glowPower } from './heat.ts';
@@ -58,7 +58,7 @@ export const AIRGLOW: Vec3 = [1.6e-6 * NIGHT_SHOWN, 6.5e-6 * NIGHT_SHOWN, 2.0e-6
 /** The photographic look of the concept's pictures (D443): faint city lights, cloud shadows, a little contrast. */
 export const DEFAULT_LOOK: Look = {
   relief: 2.5, glintRough: 0.25, glint: 1, lights: 0.14, cloudGain: 1, cloudH: 8, cloudShadow: 0.5, albedoGain: 1, saturation: 1.05,
-  ovMode: 0, ovOpacity: 0.5, starGain: 0.12, coronaGain: 0, fill: 0, cloudCover: 0, seed: 1, sea: 0, ice: 0.25, moist: 0, bands: 14,
+  ovMode: 0, ovOpacity: 0.5, starGain: 0.12, coronaGain: 0, fill: 0, cloudCover: 0, eclSky: ECLIPSE_SKY.look, seed: 1, sea: 0, ice: 0.25, moist: 0, bands: 14,
   glow: 0, lightTint: [1.0, 0.72, 0.42], oceanTint: [1, 1, 1, 0], landTint: [1, 1, 1, 0], airglow: [0, 0, 0], palette: [], ring: null,
   starPoints: 1,
 };
@@ -359,6 +359,7 @@ export function makeFrame(o: FrameOptions): Frame {
     if (starGain > 0) starsTrue = { k: (TRUE_STAR.k * NIGHT_SHOWN * gain * light.stars) / starGain, invAt: 1 / TRUE_STAR.at, power: TRUE_STAR.power, floor: light.trueSky ? 0 : floorStars / starGain };
     const tl = TRUE_LIGHTS * NIGHT_SHOWN * gain * light.lights;
     look.starGain = starGain;
+    look.eclSky = light.trueSky ? ECLIPSE_SKY.true : ECLIPSE_SKY.look;
     look.lights = light.trueSky ? tl : Math.max(floorLights, tl);
     // The star's glare, in proportion to its light as shown where the camera is (less through the world's air, and as
     // much of its disc is hidden); a star large in the picture has none: its own light spreads as the picture's glow.
