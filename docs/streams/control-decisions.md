@@ -23,12 +23,14 @@ the start, and told so, half an hour before it.
 | Globe 2, heat, and what followed | `max` | 178 |
 | Star maps L2, L3, L6 | none given: low | 29, 18, 22; a second or third round for L2 and L6 |
 
-Different steps, so no fair race. But the four at `high` came out as good to the eye as the one at `max` for about a quarter of its
-usage, and what ran low came back for more rounds. The makers' own guidance for this model says the same: start at `high`, where most of
-the gain has arrived; above it the gains are uneven; the highest is for the rare task where usage does not matter.
+Different steps, so no fair race. The four at `high` came out good for about a quarter of the usage of the one at `max`, but each left small
+faults that the next step mended (a drought's look among them, D12003), and the one at `max` is the best of the area, after a round
+sent back too. What ran low came back for more rounds. The makers' own guidance for this model: start at `high`, where most of the gain has
+arrived; above it the gains are uneven; the highest is for the rare task where usage does not matter. So `high` is the usual, **and the
+judging must be strict**: what falls short goes one level higher, that part alone.
 
 **The rule**: `docs/STREAMS.md`, "Effort"; what is left of each area has its effort on the area's page: one session at `max` (the
-clouds' look on the globe), a few at `xhigh`, the rest at `high`. My guess, not a promise: less than half of what `max` for
+clouds' look on the globe), a few at `xhigh` (all the globe's), the rest at `high`. My guess, not a promise: less than half of what `max` for
 everything would use.
 
 **Only the user can set** the effort of a session that exists: the main sessions of Globe and Star maps stand at `max`, Map Studio's at

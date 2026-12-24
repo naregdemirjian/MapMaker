@@ -69,8 +69,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   outside the app, to be judged before step 3 (D1019; the sheet: `docs/research/globe/overhaul/step3/light.jpg`). Nothing of it is built.
 - 24 December 2026 (the control room, on the user's word): **effort by the work, no longer the highest for every step**
   (`docs/STREAMS.md`, "Effort"). For what is left: step 3's first session, the clouds' look, `max`; its air and the
-  day's edge `xhigh`; the first session of step 5 and of step 6 `xhigh`; everything else `high` (the light of D1019,
-  steps 4, 7, 8, 9 and 10, the later sessions of 5 and 6).
+  day's edge `xhigh`; step 4, our own sky, `xhigh` (it stands behind every picture of the globe; the Galaxy area's new
+  Milky Way, D3017, may lend its way of making one); the first session of step 5 and of step 6 `xhigh`; everything else
+  `high` (the light of D1019, steps 7, 8, 9 and 10, the later sessions of 5 and 6). While the user's answer on the light is
+  open, step 4 comes before step 3: step 3's pictures go through the same film curve and would have to be tuned twice.
 
 ## What the user asked for
 
