@@ -9,17 +9,17 @@ import { THEMES, THEME_BY_ID, themeProblem } from '../src/star-look/themes.ts';
 import { resolveLook, withTheme, withValues, galleryGroups, themeList, EMPTY_LOOK } from '../src/star-look/look.ts';
 import { frameRoomOf, hasFrame } from '../src/star-look/frame-room.ts';
 import { bearingText, bearingOnMap, bearingOf, bearingTicks, ringPlan, ringText } from '../src/star-look/bearings.ts';
-import { dataShown, classText, brightnessText, heightLine, starDataLine } from '../src/star-look/star-data.ts';
-import { screenGlow, mapFacts, hatchAngles, hatchPeriod, blipRadius, bracketOf, tagBox, BLIP } from '../src/star-look/display-marks.ts';
+import { dataShown, classText, brightnessText, heightLine, starDataLine, holderTinted } from '../src/star-look/star-data.ts';
+import { screenGlow, mapFacts, hatchAngles, hatchPeriod, blipRadius, bracketOf, tagBox, BLIP, hueTurn, displayInk } from '../src/star-look/display-marks.ts';
 import { frameOf, frameRoom, framed, starsOf, starsKeyed, territoryOf, dateHand } from '../src/render-engine/star-templates.ts';
 import { headerFacts, blipRows, blipReach, blipSize } from '../src/render-engine/star-command.ts';
 import type { Furniture } from '../src/render-engine/star-routes.ts';
 
 const NEW_KEYS = [
-  'screen.colour', 'screen.lit', 'screen.lines', 'screen.lineGap', 'screen.glow',
+  'screen.colour', 'screen.lit', 'screen.lines', 'screen.lineGap', 'screen.glow', 'screen.hue',
   'bearings.strong', 'bearings.tick', 'bearings.long', 'bearings.figures', 'bearings.side', 'bearings.size', 'bearings.tickLength', 'bearings.upper',
   'blips.held', 'blips.free', 'blips.lift', 'blips.brackets',
-  'names.data', 'names.dataClass', 'names.dataMag', 'names.dataHeight', 'names.dataSize', 'names.dataOpacity',
+  'names.holderTint', 'names.data', 'names.dataClass', 'names.dataMag', 'names.dataHeight', 'names.dataSize', 'names.dataOpacity',
   'hatch.angle', 'hatch.line', 'hatch.otherGap', 'territory.nameTag', 'territory.tagPanel',
   'lanes.upper', 'places.upper', 'regions.nameUpper',
   'display.corner', 'display.border', 'display.header', 'display.facts', 'display.date', 'display.scale', 'display.ticks',
@@ -74,6 +74,8 @@ test('the templates\' table gives the Command table its drawings, and no other l
     assert.equal(screenGlow((k) => l.get(k)), 0, `${t.id} has no screen's glow`);
     assert.equal(t.values['territory.nameTag'], false, t.id);
     assert.equal(t.values['names.data'], 'none', t.id);
+    assert.equal(t.values['names.holderTint'], 0, t.id);
+    assert.equal(t.values['screen.hue'], 0, t.id);
     assert.notEqual(t.values['regions.style'], 'display', t.id);
     for (const key of ['lanes.upper', 'places.upper', 'regions.nameUpper', 'bearings.upper']) assert.equal(t.values[key], false, `${t.id} ${key}`);
   }
@@ -201,6 +203,8 @@ test('the header writes the map\'s own facts and nothing else', () => {
   assert.equal(headerFacts(f({ radiusLy: 50, dated: true }), lookOf('command-table', { 'legend.date': true })).length, 1);
   assert.equal(headerFacts(f({ radiusLy: 50, dated: true }), lookOf('command-table', { 'display.date': false })).length, 1);
   assert.equal(headerFacts(f({ radiusLy: 50, dated: false }), look).length, 1);
+  // A shot that writes its date large says so: the header leaves its date out, and nothing else.
+  assert.deepEqual(headerFacts(f({ radiusLy: 50, dated: true, dateShown: true, starCount: 7 }), look), ['RADIUS 50 LY', '7 STARS']);
 });
 
 test('hatching, blips and tags are plain arithmetic', () => {
@@ -241,4 +245,31 @@ test('a shot\'s date is written in the display\'s own hand: its typeface, its in
   assert.ok(!log.includes('roundRect'));
   assert.equal(dateHand(lookOf('command-table', { 'frame.kind': 'none' })), null);
   assert.equal(dateHand(lookOf('command')), null, 'Command Display keeps the shot\'s own plate');
+});
+
+test('one setting recolours the whole display, and a held star\'s name takes a share of its holder\'s colour', () => {
+  // A hue turned right round, or not at all, is the colour itself; greys stay grey; lightness is kept.
+  assert.equal(hueTurn('#3fe0c5', 0), '#3fe0c5');
+  assert.equal(hueTurn('#3fe0c5', 360), '#3fe0c5');
+  assert.equal(hueTurn('#808080', 120), '#808080');
+  assert.equal(hueTurn('#ff0000', 120), '#00ff00');
+  assert.equal(hueTurn('#ff0000', 240), '#0000ff');
+  assert.equal(hueTurn('#ff0000', -120), '#0000ff');
+  assert.equal(hueTurn('rgba(1,2,3,0.5)', 90), 'rgba(1,2,3,0.5)', 'what is not a plain colour is left alone');
+  const light = (c: string) => { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return Math.max(...v) + Math.min(...v); };
+  for (const d of [35, 90, 200, 310]) assert.ok(Math.abs(light(hueTurn('#3fe0c5', d)) - light('#3fe0c5')) <= 2, `as light at ${d}`);
+  // Only a display turns, and only by its own setting.
+  const table = lookOf('command-table'), amber = lookOf('command-table', { 'screen.hue': 230 });
+  assert.equal(displayInk((k) => table.get(k), '#3fe0c5'), '#3fe0c5');
+  assert.notEqual(displayInk((k) => amber.get(k), '#3fe0c5'), '#3fe0c5');
+  assert.equal(displayInk((k) => lookOf('command', { 'screen.hue': 230 }).get(k), '#3fe0c5'), '#3fe0c5', 'a look without a screen never turns');
+  assert.equal(FIELD.get('screen.hue')!.when![0], 'space.kind');
+  // The holder's tint: none at 0 or for a star nobody holds; the holder's colour itself at 1.
+  assert.equal(holderTinted('#cdf6ef', '#d2603f', 0), '#cdf6ef');
+  assert.equal(holderTinted('#cdf6ef', undefined, 0.55), '#cdf6ef');
+  assert.equal(holderTinted('#cdf6ef', '#d2603f', 1), '#d2603f');
+  const half = holderTinted('#000000', '#ffffff', 0.5);
+  assert.ok(half === '#808080' || half === '#7f7f7f');
+  assert.equal(FIELD.get('names.holderTint')!.when, undefined, 'any look may use it');
+  assert.ok((THEME_BY_ID.get('command-table')!.values['names.holderTint'] as number) > 0);
 });
