@@ -383,29 +383,30 @@ export class WeatherMaker {
       }
     }
     // 3. The picture.
-    const texture = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(width)) + 1, gl.RG8, width, height);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    // (D1080: a picture of layers, as the scene reads the clouds; one layer here.)
+    const texture = gl.createTexture()!, LAYERS = gl.TEXTURE_2D_ARRAY;
+    gl.bindTexture(LAYERS, texture);
+    gl.texStorage3D(LAYERS, Math.floor(Math.log2(width)) + 1, gl.RG8, width, height, 1);
+    gl.texParameteri(LAYERS, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(LAYERS, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(LAYERS, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(LAYERS, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     let row = 0;
     const job: CloudJob = {
       texture, width, height, done: false, asked: asked / weight, drawn: drawn / weight,
       step: (rows = Math.ceil(height / strips)) => {
         if (job.done) return true;
         const fb = gl.createFramebuffer()!;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texture, 0, 0);
         const r0 = row, r1 = Math.min(height, row + Math.max(1, Math.round(rows)));
         if (only) this.draw(f, 2, width, height, width, stats, Math.max(r0, only[1]), Math.min(r1, only[3]), only[0], only[2]);
         else this.draw(f, 2, width, height, width, stats, r0, r1);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
         row = r1;
         if (row < height) return false;
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.bindTexture(LAYERS, texture);
+        gl.texParameteri(LAYERS, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.generateMipmap(LAYERS);
         const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
-        if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+        if (aniso) gl.texParameterf(LAYERS, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
         job.done = true;
         return true;
       },

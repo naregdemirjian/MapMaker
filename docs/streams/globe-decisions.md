@@ -3,6 +3,33 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1080. Clouds with height, the groundwork: what today's clouds cost, and their picture as a picture of layers (24 December 2026)
+
+**Why.** Step 3d (the clouds' second round: their look close in, with height) needs more said of a place than
+"how thick, what kind": two layers, how high, and which way the wind draws the rows. And the brief asks: measure
+the cost before choosing how.
+
+**Measured** (the test browser draws in software; 1,208 by 927 dots; ratios only). Today's clouds cost a moving
+picture 200 to 330 ms of 760 to 950 (a third to a half more), a sharp one 80 to 400 ms (`kit/clouds/cloud-time.mjs`).
+The same test twice on the same code differs by up to a seventh on one pair, so later marks are read from the
+middle of four rounds, twice. One operation at every dot of a picture, in ms (a scratch program, the numbers kept
+here): the clouds' picture read as today (`textureGrad`, eight-fold filtering) 88, drawn out as at a low angle 290
+to 540; read at a level named (`textureLod`) 13, between two levels 23; one fetch 5; the strewn points of the fine
+shapes (eight cells) 16, with the second nearest too 17; a place's longitude and latitude 13.
+
+**So.** Today's cost is its two filtered reads, not its fine shapes: a plain read costs a sixth, a noise call the
+same. Height by a short march through the picture (eight plain reads), shadows by a few reads toward the star and
+five sizes of fine shapes fit within half again a sharp picture's time; the moving picture can keep to its time by
+plain reads where it now takes filtered ones. No new picture is needed, so `all` stays at its 16.
+
+**Done.** The clouds' picture is a picture of layers on the card (`sampler2DArray`): the Earth's photograph one
+layer, an invented planet's weather one for now (two to come: low cloud and high, the tops' height, the wind's
+rows). The scene reads layer 0 as before. One name stays one picture among a program's 16, and the next step (clouds
+in time) can blend two moments as further layers of the same picture.
+
+**Proved.** 14 stills (the Earth's own clouds and the made-up weather over it, 8,192 wide; from afar, 2,500 km,
+410 km, low orbit) are the same dot for dot as before (`kit/air/same.py`). Type check, the globe's 118 tests, build.
+
 ### D1074. Step 3c on Windows: the check passed; the programs prepare as before, as far as its machines can tell (24 December 2026)
 
 **Why.** The step's last mark: the Windows check `globe` passes, and no scene's program takes more than 0.3 s

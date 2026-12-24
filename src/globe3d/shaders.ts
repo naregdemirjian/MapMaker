@@ -260,7 +260,9 @@ uniform sampler2D u_day, u_stars;
 uniform sampler2D u_night;
 #endif
 #ifdef CLOUDS
-uniform sampler2D u_clouds;
+// (D1080) The clouds' picture is a picture of layers: the Earth's photograph one; an invented planet's weather two
+// (weather-gl.ts says what is in them).
+uniform highp sampler2DArray u_clouds;
 // (D1060) 1: the clouds' picture is an invented planet's weather (weather-gl.ts: how thick, and of what kind); 0: the Earth's photograph.
 uniform float u_cloudMade;
 // (D1061, D1062) Close in, the clouds have fine shapes (an invented planet's weather always; the Earth's photograph when asked): 1 whole, a half in a quick picture (their largest lumps alone), 0 none.
@@ -423,6 +425,16 @@ vec4 sphereTex(sampler2D t, vec2 uv) {
   return second ? textureGrad(t, uv2, dx2, dy2) : textureGrad(t, uv, dx1, dy1);
 }
 
+#ifdef CLOUDS
+// (D1080) The same of a layer of the clouds' picture.
+vec4 sphereLayer(highp sampler2DArray t, vec2 uv, float layer) {
+  vec2 uv2 = vec2(fract(uv.x + 0.5) - 0.5, uv.y);
+  vec2 dx1 = dFdx(uv), dy1 = dFdy(uv), dx2 = dFdx(uv2), dy2 = dFdy(uv2);
+  bool second = abs(dx2.x) + abs(dy2.x) < abs(dx1.x) + abs(dy1.x);
+  return second ? textureGrad(t, vec3(uv2, layer), dx2, dy2) : textureGrad(t, vec3(uv, layer), dx1, dy1);
+}
+#endif
+
 // A picture of a box of longitudes and latitudes (radians: west, south, east, north; west may be below -pi), and how far
 // inside it a point is (0 outside, 1 well within: its sides fade). All the way round, without a seam where it wraps.
 vec4 boxTex(sampler2D t, vec3 b, vec4 box, out float inside) {
@@ -530,7 +542,7 @@ float madeUpClouds(vec3 b) {
 // mostly heaps, thick cloud sheets.
 vec2 cloudKindAt(vec3 b) {
   if (u_hasClouds < 0.5) return vec2(0.0);
-  vec4 t = sphereTex(u_clouds, lonlatUV(b));
+  vec4 t = sphereLayer(u_clouds, lonlatUV(b), 0.0);
   if (u_cloudMade > 0.5) return vec2(t.r * u_cloudGain, t.g);
   // (The Earth's own photograph: a sheet everywhere, so close in thick and thin in soft lumps and no more.)
   return vec2(clamp((t.r - 0.06) * 1.15, 0.0, 1.0) * u_cloudGain, 0.0);
@@ -541,7 +553,7 @@ float cloudAt(vec3 b) {
   if (u_kind == 0 || u_kind == 5) {
     // (D1067: or an even layer, a hot planet's deck, where there is no picture of clouds.)
     if (u_hasClouds < 0.5) return u_cloudCover * u_cloudGain;
-    float c = sphereTex(u_clouds, lonlatUV(b)).r;
+    float c = sphereLayer(u_clouds, lonlatUV(b), 0.0).r;
     if (u_cloudMade > 0.5) return c * u_cloudGain;
     return clamp((c - 0.06) * 1.15, 0.0, 1.0) * u_cloudGain;
   }
