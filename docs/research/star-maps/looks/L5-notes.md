@@ -4,7 +4,7 @@
 
 **Why.** Shots, exports, posters and small pictures of a Deep space map showed plain space with dots (D6013; D6010).
 
-**What.** (Pictures `looks/L5-*.jpg`: `plan-flat`, `plan-3d`, `real-flat`, `real-3d`; `poster-detail-plan`, `-real`; `film`; `small`.)
+**What.** (Pictures `looks/L5-*.jpg`: `plan-flat`, `plan-3d`, `real-flat`, `real-3d`; `poster-detail-plan`, `-real`; `film`; `small`; `new-map`.)
 - **Every picture that leaves the screen is drawn in Deep space**: a shot's frame and film, each layer of an export,
   a still of any size, the small pictures of maps, shots, Plan's notes and the projects' list. They share one Deep
   space of their own, apart from the screen's: the screen's picture, quality steps and meter stay as they are.
@@ -54,8 +54,10 @@ and comment of `deepSpace` (`out`). `ui/main.tsx`: the test hook `starSpaceOut()
   look's Quality is "Off", where there is no graphics card or it has no float buffers, where a tile is larger than
   the card's largest picture, and where a lost card does not come back at the first new try. The theme chooser's and
   the panel's pictures were Deep space already (L3, L4).
-- **Checks**: type check, build, `npm test` (numbers in the message to the parent); `e2e/star-space-out.e2e.ts` (new,
-  8 steps, 5 minutes); `test/star-space-out.test.ts` (new, 7 tests); the other star tests as listed in the message.
+- **Checks**, on the joined code: type check, build, `npm test` (numbers in the message to the parent);
+  `e2e/star-space-out.e2e.ts` (new, 9 steps, 6 minutes, at any window size); `test/star-space-out.test.ts` (new, 7
+  tests); `star-map` 20 of 20, `star-space` 5 of 5, `star-space-settings` 8 of 8, `star-space-real` 1 of 1,
+  `star-space-3d` 14 of 14, `star-atlas` 8 of 8, `star-antique` 8 of 8, `star-command` 9 of 9.
 - **New files**: `render-engine/star-space-out.ts` (the pictures that leave the screen: one go or tiles), its two tests.
 - **How it is asked for**: `deepSpace: { moving: false, out: true }` (every caller of `shotFrame` has it). `oneLook`
   on `StarMapRenderer` makes many drawings of one picture agree or fail. `__mapmaker.starSpaceOut()` tells of the last one.
@@ -68,6 +70,8 @@ and comment of `deepSpace` (`out`). `ui/main.tsx`: the test hook `starSpaceOut()
     there in the classic dust and the stars' glow too (3,913 and 946 values). Not looked into further; measured with a
     scratch script (each layer drawn whole and in strips of 500 rows, compared), numbers in the message to the parent.
   - `e2e/star-space.e2e.ts` asked the stack to round to 3 of 255; in a window of 1,916 by 1,118 it rounds to 4. Now 4.
+  - `e2e/star-space-3d.e2e.ts` failed when run whole (its step "at rest" found a square of ground left by the steps
+    before; alone it passed), on the code before L5 too. The step now rests far off first: 14 of 14.
 - **To be asked of the user**, once they have a build: how long a film and a large still of a Deep space map take on
   their own computer.
 
