@@ -9,7 +9,7 @@ import { keptFields, several, soften } from './galaxy6-fields.ts';
 import { flowsOf, SPIN } from './galaxy6-flow.ts';
 import type { Foundation6 } from './galaxy6-foundation.ts';
 import { FULL_VS, HEAD, LAID, NOISE, TOLD } from './galaxy6-glsl.ts';
-import { AGES_LIT, along, clusterLight, faintestYoung, LINE, LINE_SEEN, LINE_THIN, SUNS, THIN_FAR } from './galaxy6-light.ts';
+import { AGES_LIT, along, clusterLight, faintestYoung, LINE, LINE_SEEN, SUNS, THIN_FAR, THIN_FULL } from './galaxy6-light.ts';
 import * as M from './galaxy6-make.ts';
 import { Staged6, type Maps6 } from './galaxy6-making.ts';
 import { youngShare } from './galaxy6-photo-stars.ts';
@@ -26,6 +26,8 @@ export const SOFT: Fine6Soft = { ground: 256, gas: 384, lights: 256 };
 const THREADED = 0.4;
 /** The middle of the thrown and the thin light's laws (galaxy6-make.ts, `hazeJobs`), as shares of what they are on the mean over the map: measured on finished galaxies. */
 const FULL = 1.2, HALF = 2.2;
+/** The thin glow's measure where nearly all stars are born in the middle, against its light's mean (hazeJobs in galaxy6-make.ts measures it). */
+const crowded = (s: Make6): number => (M.CROWDED * THIN_FULL * s.births.born[0] ** 2 * (2 * EXT) ** 2) / (4 * Math.PI * (0.8 * s.births.core ** 2 + (0.5 / s.unit) ** 2));
 /** Gas that glows half as strongly as it could (solar masses a square parsec). */
 const DENSE = 10;
 /** The mean mass of a cluster (their law: as many light ones as heavy ones for each doubling, from 1 to 300). */
@@ -155,14 +157,14 @@ export class Soft6 extends Staged6 {
       ['soft light', 0.6, () => {
         const few = L / 2, uneven = f.uneven.map((v) => this.four(v)), expect = one(card.layers(L, 3, last + 1)), free = card.pic(few, few, gl.R16F, false), tmp = card.pic(few, few, gl.R16F, false), broad = one(card.pic(few, few, gl.R16F, true)), thin = one(card.layers(L, 1, last + 1));
         young = one(card.layers(L, 1, last + 1)); gas = one(card.pic(N, N, gl.RGBA16F, true)); haze = one(card.pic(L, L, gl.RGBA16F, true)); light = one(card.pic(L, L, gl.RGBA16F, true));
-        const births = { u_col: column, u_more: more, u_power: s.births.power, u_top: f.top }, apart = (g: number): number => s.births.uneven * Math.max(1 - (AGES[Math.min(g, 9)] + AGES[Math.min(g + 1, 10)]) / 500, 0.6), sum = (LINE * LINE_SEEN * given.born) / pc2;
+        const births = { u_col: column, u_more: more, u_power: s.births.power, u_top: f.top }, apart = (g: number): number => s.births.uneven * Math.max(1 - (AGES[Math.min(g, 9)] + AGES[Math.min(g + 1, 10)]) / 500, 0.6), sum = (LINE * LINE_SEEN * given.born) / pc2, loose = M.looseIn(s);
         return [
           pass(free, FREE_FS, () => ({ ...births, u_size: [few, few] })), ...M.blurJobs(card, free, tmp, broad, [0.45 / cellOf(few), 0, 0, 0]),
           ...[0, 1, 2].map((l) => pass(expect, EXPECT_FS, () => ({ ...births, u_freed: freed(s), u_uneven: uneven[l], u_broad: broad, u_apart: [0, 1, 2, 3].map((c) => apart(l * 4 + c)) }), 2, l)), card.once(() => { card.meaned(expect); card.free(free, tmp); }),
           pass(young, YOUNG_FS, () => ({ u_expect: expect, u_col: column, u_dense: DENSE, u_times: given.n, u_time: given.time, u_give: given.give, u_cross: (SPIN * s.births.cross) / 0.2, u_last: last, u_counts: [...s.births.lightOut, s.births.light], u_size: [L, L] }), 24), card.once(() => card.meaned(young)),
-          pass(gas, DUST_FS, () => ({ ...M.laidValues(s, { sheet, more }), ...M.toldValues(s, o.ly), u_col: column, u_young: young, u_leaf: M.LEAVES, u_leaves: LEAVES, u_deep: M.threads(s, cellOf(M.FINE)).deep, u_threaded: THREADED, u_glow: (1 - LINE_THIN) * sum, u_last: last }), 4),
-          pass(thin, THIN_FS, () => ({ u_gas: gas, u_young: young, u_far: THIN_FAR.map((v) => Math.log2((1.5 * v) / s.unit / cellOf(L))), u_last: last, u_full: FULL, u_half: HALF * 0.1 }), 3), card.once(() => card.meaned(thin)),
-          pass(haze, HAZE_FS, () => ({ u_src: thin, u_last: last, u_thin: LINE_THIN * sum, u_kept: 1 - (1 - s.thrown.share) * youngShare(faintest) }), 2),
+          pass(gas, DUST_FS, () => ({ ...M.laidValues(s, { sheet, more }), ...M.toldValues(s, o.ly), u_col: column, u_young: young, u_leaf: M.LEAVES, u_leaves: LEAVES, u_deep: M.threads(s, cellOf(M.FINE)).deep, u_threaded: THREADED, u_glow: (1 - loose) * sum, u_last: last }), 4),
+          pass(thin, THIN_FS, () => ({ u_gas: gas, u_young: young, u_far: THIN_FAR.map((v) => Math.log2((1.5 * v) / s.unit / cellOf(L))), u_last: last, u_full: Math.max(FULL, crowded(s)), u_half: HALF * 0.1 }), 3), card.once(() => card.meaned(thin)),
+          pass(haze, HAZE_FS, () => ({ u_src: thin, u_last: last, u_thin: loose * sum, u_kept: 1 - (1 - s.thrown.share) * youngShare(faintest) }), 2),
           M.lightJob(card, s, lights, light, o.ly),
         ];
       }],

@@ -180,7 +180,7 @@ function elsewhere(s: Make6, plan: Float32Array, more: Float32Array, Rr: Float32
   const heap = new Float32Array(N * N), wide = new Float32Array(N * N);
   for (let c = 0; c < N * N; c++) {
     // (a burst feeds on gas that has gathered there)
-    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-(q ** 2)); plan[c * 4] += 70 * b.born[0] * Math.exp(-((q / 1.4) ** 2)) * Math.exp(0.6 * torn[c]);
+    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-1.9 * q); plan[c * 4] += 50 * b.born[0] * Math.exp(-((q / 1.4) ** 2)) * Math.exp(0.6 * torn[c]);
     const x = X[c] - gx, y = Y[c] - gy, u = x * c0 + y * s0, v = (y * c0 - x * s0) / b.axis[1];
     heap[c] = in_; wide[c] = Math.exp(-Math.sqrt(u * u + v * v) / b.far + 1.1 * clump[c]) * smooth((b.out - Rr[c]) / b.fade);
     const gas = plan[c * 4] ** b.power; all[0] += gas * heap[c]; all[1] += gas * wide[c]; all[2] += gas * more[c * 4 + 2];
