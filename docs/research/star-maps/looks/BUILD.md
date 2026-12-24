@@ -28,7 +28,7 @@ the area's page, by the parent session.
 | L7 | Antique chart | the same |
 | L8 | Command table | the same |
 | L9 | Route diagram | the same (**built**, D6018) |
-| L10 | Survey chart | the same (its sketch: `sketch-survey.jpg`) |
+| L10 | Survey chart | the same (its sketch: `sketch-survey.jpg`) (**built**, D6019) |
 
 **What every step's session does**
 
@@ -381,7 +381,9 @@ larger map, flat and in 3D, and as a poster.
   session; `trial/sketches.py`). A white ground (a dark-blue variety too);
   rings of distance and bearings, labelled; each star a disc sized by its true brightness and coloured by its class;
   under each name a line of data; heights as signed numbers with a small mark up or down; a key of classes, sizes and
-  marks; powers hidden unless switched on.
+  marks; powers hidden unless switched on. (As built, D6019: two gallery entries, white and dark blue; heights are
+  marks on the flat map and true stalks in 3D, the signed number stands in the data line; names are thinned by zoom,
+  `names.thin`, so not every star has a name or a data line from afar; the rings are L8's with figures in degrees.)
 
 **Built so far.** *Atlas* (D6009, notes in `L6-notes.md`): the id is `atlas-plate`, and the classic `atlas` is shown as
 "Atlas (classic)". The choosers now offer: space plain | deep | paper; stars dots | lights | signs; territory glow |
@@ -425,6 +427,16 @@ key the stars (`byId`). The drawings are in `star-diagram.ts`, the pure plan (co
 stops, pills) in `star-look/route-diagram.ts`; the plan is kept from frame to frame. Shipped looks: 6 templates and
 the 10 classic ones. **The comparison of the looks before and after a step (`trial/before-after.e2e.ts.txt`) reads the
 looks from `THEMES`: every shipped look, flat and in 3D, 64 pictures in 4 minutes.**
+
+*Survey chart* (D6019, notes in `L10-notes.md`): the ids are `survey-chart` and `survey-chart-dark` (one entry in
+`THEMES` each, values `SURVEY`). The choosers now offer: stars … | stops | survey; frame … | diagram | survey. The
+drawings are in `star-survey.ts`, the arithmetic (the curve from brightness to size, the classes' colours, the height
+mark, the thinning) in `star-look/survey-marks.ts`. In the templates' table a star drawing may give `solid` (the boxes
+of what it puts by its stars: names keep off them) and a frame's furniture `blocks` (blocks at the head of the key);
+the furniture may carry `shown`. Parts of their own for any look: `names.thin`, `names.offStars`, `names.brightBold`,
+`names.data: bright`, `names.dataForm`, `names.dataFont`, `territory.shown`, `bearings.form`, `places.clearNames` (on
+in the Command table too). The height marks and the companions' ties stand in the `stalks` layer. Shipped looks: 8
+templates and the 10 classic ones; `trial/before-after.e2e.ts.txt` photographs 18 looks, 72 pictures.
 
 ## 7. What the trial does not cover
 

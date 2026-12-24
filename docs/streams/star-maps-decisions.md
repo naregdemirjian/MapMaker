@@ -628,3 +628,43 @@ parent's mistake: the gaps are `steadyLayout`'s). **Falls short.** While the vie
 Atlas does. In 3D a click finds a star where it stands, not at its stop (for L3b); on the real stars few lengths have
 room. A traveller's tag can cover a name; in a crowd a stop can lose its name until closer in. No portal rings. More
 than eight routes without own colours repeat the list.
+
+## D6019: The template "Survey chart" (24 December)
+
+**Why.** For the stars themselves: where each stands, how bright it truly is, of what class, how high: the
+astronomer's sheet, with nobody's borders on it. **What.** (L10; notes `looks/L10-notes.md`, pictures
+`looks/L10-*.jpg`.) Templates `survey-chart` (white) and `survey-chart-dark` (dark blue), after the Route diagram; 45
+new settings.
+- **Stars** (`stars.kind: survey`): a disc sized by true brightness on a curve with two ends and a bend
+  (`survey.large`, `.small`, `.bright`, `.dim`, `.bend`), coloured by class (eleven settings: the true colours
+  deepened for white paper, lighter on the dark sheet), a thin darker rim. A star's own colour and size still count.
+- **Heights** on the flat map: a mark up (above the plane) or down, with a foot, as long as the height; none in the
+  plane. In 3D the true stalks take over; the stars singled out carry one (`survey.stalksFor`), the rest none.
+- **Names** upright, bold for the brightest; under the name the star's data in plain figures ("G2V · 4.8 · 0 ly").
+  **Thinned by zoom alone** (`names.thin`): from afar the brightest and the nearest to the middle (48 with the whole
+  map in view), four times as many each time the map is twice as large. A name never covers another star's disc or
+  mark (`names.offStars`). Companions of one system are tied by a short thin line.
+- **Rings** are L8's (`grid.kind: bearings`) in thin grey, figures in degrees. **Powers hidden** (`territory.shown:
+  false`); switched on: thin outlines in the power's colour, a small name. Routes and regions thin and grey.
+- **Frame** (`frame.kind: survey`): a title panel with the map's own facts (stars shown, radius; the date where the
+  map has one and no shot writes it large); a key in blocks: the classes on the map, sizes with their magnitudes, the
+  height marks; a thin ticked scale bar.
+- **Words on each other** (`places.clearNames`; on in this chart and the Command table, off in every classic look): a
+  ring's figure, a range ring's label, a region's name and a route's length move away from a star's name and data
+  line, or are left out. On the Command table: "10 LY" off Khasia's data line, "CUSTOMS ZONE" off "SHIO", "PATROL
+  REACH" off "KHAFOXAR", "16.4 LY" off the data line (`L8-shot.jpg`, `L8-whole.jpg` remade).
+**Measured** (the builder's). The 16 looks before, flat and in 3D, 64 pictures: largest difference 0 in 62; the
+Command table's two flat pictures differ (646 points: the moved labels). A shot's 17 layers stacked against the full
+picture: 3 of 255 flat, 3 dark, 4 in 3D. One frame on the real stars: 32 ms flat (Plain White 27), 68 ms in 3D (70).
+`npm test` 2,534 of 2,534; `e2e/star-survey` 8 of 8, `star-map` 20, `star-command` 9; `star-atlas`, `star-antique`,
+`star-diagram` pass.
+**Looked at by the parent** (the builder's pictures beside `sketch-survey.jpg`): the plate promised, white and dark,
+on the plan's map and on the real stars (978 discs; the Sun, Sirius, Arcturus, Vega read at once), flat, in 3D, in a
+shot, with the powers switched on. Accepted without a second round.
+**Shared files touched**: `star-map-renderer.ts`, two lines (`shown` in the furniture; a star's point in the call of
+`drawStarGrid` tells whether it has a name of its own). `test/star-command.test.ts` one line.
+**Tried and not kept.** Thinning by a fixed magnitude per zoom (cannot suit a map of 120 stars and one of 978); the
+key bottom left and the scale bottom right (under the app's buttons); routes' lengths written by default. **Falls
+short.** In 3D on the real stars it is crowded, though the great names read. The labels of rings, routes, ranges and
+regions keep clear of the names, not of each other (Command table: "10 LY" by "25.0 LY"); in 3D they do not give way.
+The projects list's small picture was not looked at (the parent's final check).
