@@ -19,6 +19,7 @@ import { inventedNow, openMayGlow, openSpec } from './globe-planet.ts';
 import { bareMap } from './globe-paint.ts';
 import { photoFirst } from './globe-heat.ts';
 import { borderPlayRuns } from './border-play.ts';
+import { looksUnderWay } from './disaster-globe.ts';
 import { planNow } from './plan/plan.ts';
 import { planVideo, VideoFileEncoder } from '../presentation/video-encoder.ts';
 import { videoSize, type VideoFormat, type VideoQuality } from '../export/video-codecs.ts';
@@ -657,7 +658,7 @@ const DATE_RESTS = 300;
 function followMap(): void {
   const date = `${store.time.day}|${store.time.ms}`;
   if (date !== dateSeen) { dateSeen = date; dateMovedAt = performance.now(); }
-  if (!following && host && view && state.ready && mapPictureOf(drawn().mapLook) && mapOnWorld() && flat.base && (borderPlayRuns() || !flat.base.key.startsWith(mapContentKey()))) void follow();
+  if (!following && host && view && state.ready && mapPictureOf(drawn().mapLook) && mapOnWorld() && flat.base && (borderPlayRuns() || looksUnderWay() || !flat.base.key.startsWith(mapContentKey()))) void follow();
 }
 async function follow(): Promise<void> {
   following = true;
