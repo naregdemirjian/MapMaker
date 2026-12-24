@@ -825,6 +825,7 @@ export async function runExport(o: {
   const renderer = new MapRenderer();
   renderer.quality = { ...EXPORT_QUALITY };
   renderer.caching = 'always';
+  renderer.stars.oneLook = true;   // (D6016) a star map's frames and layers: all in Deep space, or none
   // (D910) A galaxy's frames through the one final path, each picture drawn once for every pass.
   const galaxy = galaxyFramesOfShot(o.world, o.shot, o.isCancelled);
   try {
@@ -986,6 +987,7 @@ export async function runJoinedExport(o: {
       const renderer = new MapRenderer();
       renderer.quality = { ...EXPORT_QUALITY };
       renderer.caching = 'always';
+      renderer.stars.oneLook = true;   // (D6016)
       // (D910) A galaxy shot's frames through the one final path, as its own export would draw them.
       const galaxy = galaxyFramesOfShot(o.world, p.shot, o.isCancelled);
       try {
@@ -1048,6 +1050,7 @@ export async function runStill(o: {
   const canvas = new OffscreenCanvas(width, Math.min(height, rowsPer + 2 * margin));
   const ctx = canvas.getContext('2d', { willReadFrequently: true }) as unknown as CanvasRenderingContext2D;
   const renderer = new MapRenderer();
+  renderer.stars.oneLook = true;   // (D6016) every strip in Deep space, or none
   const all = STAR_PASS_DEFS.find((d) => d.name === 'all')!;
   const def: ExportPassDef = { ...all, overlays: o.text !== false };
   const total = Math.ceil(height / rowsPer);

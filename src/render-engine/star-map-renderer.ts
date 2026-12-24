@@ -155,6 +155,13 @@ export class StarMapRenderer {
   private deepSpace: StarSpace | null = null;
   /** (D6016) The Deep space of the picture under way: this renderer's own, or the one all pictures that leave the screen share (star-space-out.ts). */
   private spaceHost: Pick<StarSpace, 'lights' | 'finish'> | null = null;
+  /**
+   * (D6016) Set by whoever makes one picture or one film out of many drawings (an export's frames and layers, a still
+   * drawn in strips): every one of them is then drawn in Deep space, or none is. Where the graphics card gives up part
+   * of the way and does not come back, the drawing fails with a plain message rather than leave a picture in two looks.
+   */
+  oneLook = false;
+  private outLook: boolean | null = null;
   /** (D6005) Whether the last star map was drawn in Deep space (not by what stands in for it). */
   lastDeepSpace = false;
   /** (D6013) Deep space in 3D was drawn at rest with some of its ground still coarse (see `deepSpace.bits`): another frame finishes it. */
@@ -273,6 +280,10 @@ export class StarMapRenderer {
           const host = outSpace();
           deepLayers = host.begin(sf, look, lit, dusty, { dustOn, needed, window: cv ? [x0, y0, Math.min(sf.w, cv.width - frame.e) - x0, Math.min(sf.h, cv.height - frame.f) - y0] : null });
           this.spaceHost = host;
+          if (this.oneLook && look.str('space.quality') !== 'off') {
+            if (this.outLook === null) this.outLook = !!deepLayers;
+            else if (this.outLook !== !!deepLayers) throw new Error(TWO_LOOKS);
+          }
         } else {
           deepLayers = (this.deepSpace ??= new StarSpace()).begin(sf, look, lit, dusty, { moving: !!opts.deepSpace.moving, dustOn, bits: !!opts.deepSpace.bits });
           this.spaceHost = this.deepSpace;
@@ -519,7 +530,7 @@ export class StarMapRenderer {
       const lights = deepLayers && look.kind('stars') === 'lights' && (opts.passes.has('starGlow') || opts.passes.has('stars'))
         ? this.spaceHost!.lights(drawn.map((q) => ({ x: q.x, y: q.y, height: q.height, absMag: q.absMag, cls: q.cls, shown: starShines(q, starCfg, marks), own: starLookOf(look, scene, q) }))) : null;
       // (D6016) The stars' light could not be drawn after all (the card was lost twice over): the picture is not Deep space's, and whoever makes it is told.
-      if (deepLayers && !lights && look.kind('stars') === 'lights' && (opts.passes.has('starGlow') || opts.passes.has('stars'))) this.lastDeepSpace = false;
+      if (deepLayers && !lights && look.kind('stars') === 'lights' && (opts.passes.has('starGlow') || opts.passes.has('stars'))) { this.lastDeepSpace = false; if (this.oneLook && opts.deepSpace?.out) throw new Error(TWO_LOOKS); }
       if (opts.passes.has('starGlow')) {
         if (lights?.glow) laySpace(ctx, view, frame, lights, 'glow');
         drawStars(ctx, view, drawn, scene, starCfg, look, marks, 'glow');
@@ -1160,6 +1171,9 @@ function insideGeo(geo: GeoPermissibleObjects, p: [number, number]): boolean {
   return inside;
 }
 
+
+/** (D6016) What an export or a still says when the graphics card stopped drawing Deep space part of the way through it. */
+const TWO_LOOKS = 'The graphics card stopped drawing Deep space part of the way, so this was not finished. Nothing is wrong with the map: make it again.';
 
 /** (D6005) The part of the 1,920-wide design the plan's pictures of Deep space were worked out at (a map 1,274 points wide). */
 const SPACE_DESIGN = 1274 / 1920;
