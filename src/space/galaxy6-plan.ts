@@ -4,12 +4,14 @@
 import { courseAt, strandsOf } from './galaxy-arms.ts';
 import { armsPart, type GalaxyDesign } from './galaxy-design.ts';
 import { workedOut } from './galaxy-links.ts';
+import { smoothParams } from './galaxy-smooth.ts';
 import { burstRadius, raggedNumbers, raggedShares } from './galaxy-ragged.ts';
 import { unpush } from './galaxy-ride.ts';
 import { studioShape, type StudioModel } from './galaxy-shape.ts';
 import { startValues } from './galaxy-starts.ts';
 import { armsOf, courses6, type Course6 } from './galaxy6-courses.ts';
 import { milkyWayArms } from './galaxy6-milky-way.ts';
+import { ownOf } from './galaxy6-own.ts';
 import { PLAIN_PRINT } from './galaxy6-print.ts';
 import { type Design6, type Make6, MILKY_WAY_6, RADIUS, birthOf, settings6 } from './galaxy6-settings.ts';
 
@@ -23,7 +25,7 @@ export function groundKey({ s, courses, ly }: Plan6): string {
   const light = Object.fromEntries(Object.entries(s.light).filter(([k]) => !(LIGHTS_ALONE as readonly string[]).includes(k))); let h = 0x811c9dc5;
   const bits = new Uint32Array(new Float64Array(courses.flatMap((c) => [c.x, c.y, c.old, c.gas, c.lane].flatMap((a) => Array.from({ length: Math.min(8, a.length) }, (_, i) => a[Math.floor(((i + 0.5) * a.length) / 8)]))).concat(courses.map((c) => c.wide))).buffer);
   for (const v of bits) h = Math.imul(h ^ v, 0x01000193) >>> 0;
-  return `${courses.length}|${h}|${ly}|${JSON.stringify({ ...s, light, print: 0 })}`;
+  return `${courses.length}|${h}|${ly}|${JSON.stringify({ ...s, light, print: 0, own: 0 })}`;
 }
 
 /** The default Milky Way's radius (light-years). */
@@ -47,6 +49,7 @@ const ovalOf = (round: number): number => { const v = 1 - round / 10; return v >
  */
 export function dials6(d: GalaxyDesign, m: StudioModel = studioShape(d)): Design6 {
   const v = startValues(d), f = RADIUS / m.radiusLy, r = m.ragged, n = r && raggedNumbers(r, d.dials.size, m.disc), share = r && raggedShares(r), start = d.dials.size * (armsPart(d)?.values?.start ?? workedOut('start', v.kind));
+  const q = m.smooth && smoothParams(m.smooth, m.bulge, m.radiusLy, 1);
   return {
     kind: v.kind, bar: !!m.bar, arms: m.arms.length, size: v.size, lot: m.ride.noise, print: d.seeds.look, fleece: v.fleece, birth: (birthOf(v.kind) * v.birth) / workedOut('birth', v.kind),
     shape: {
@@ -54,10 +57,11 @@ export function dials6(d: GalaxyDesign, m: StudioModel = studioShape(d)): Design
       middle: v.middle, oval: ovalOf(v.round), sersic: v.sersic, peaked: v.sersic / workedOut('sersic', v.kind),
       born: share ? [share.middle, share.scattered, share.arms] : [0, 0, 1], burst: burstRadius(d.dials.size) * f,
       old: n ? [n.old[0] * f, n.old[1] * f] : [0, 0], young: n ? [n.young[0] * f, n.young[1] * f] : [0, 0], axis: r ? [r.axisAngle, r.axis] : [0, 1],
+      ...(q ? { body: { axes: q.axes, size: q.rh * f, beta: q.mid2[0], nu: q.nu, core: q.mid2[1] / q.rh } } : {}),
     },
   };
 }
 export function studioPlan(d: GalaxyDesign): Plan6 {
-  const m = studioShape(d), s = settings6(dials6(d, m));
+  const m = studioShape(d), s = settings6(dials6(d, m)); s.own = ownOf(m, s);
   return { s, courses: courses6(s, armsOf(m, strandsOf(m), courseAt, (x, y) => { const q = unpush(m, [x, y, 0]); return [q[0], q[1]]; })), ly: m.radiusLy / RADIUS };
 }

@@ -4,8 +4,11 @@
 // (RADIUS units to its radius, 20 to the map's edge); what has a size of its own in space (clusters, glowing clouds,
 // sheets of gas) is as much larger against a small galaxy as the galaxy is smaller: `unit` says how many true
 // kiloparsecs a unit is. Ages are in million years, gas in Suns a square parsec.
+import { kindFades } from './galaxy-smooth.ts';
+import type { Body6 } from './galaxy6-body.ts';
 import type { FlowLaw } from './galaxy6-flow.ts';
 import { uni } from './galaxy6-lots.ts';
+import { type Own6, PLAIN_OWN } from './galaxy6-own.ts';
 import { type Print6, printOf } from './galaxy6-print.ts';
 
 /** Half the map's width, and a galaxy's radius, in units of the plan. */
@@ -26,6 +29,8 @@ export interface Shape6 {
   born: readonly [number, number, number]; burst: number;
   /** How far the old disc, and the gas with the young, lie off the middle; the scattered young's long way, how wide they lie for it. */
   old: readonly [number, number]; young: readonly [number, number]; axis: readonly [number, number];
+  /** (D3021) The middle as a body in three dimensions, by the app's own numbers (galaxy-smooth.ts): there below the spirals, and where Roundness or Middle's light is set by hand. */
+  body?: Pick<Body6, 'axes' | 'size' | 'beta' | 'nu' | 'core'>;
 }
 /** What of a design the making reads. */
 export interface Design6 {
@@ -90,6 +95,8 @@ export interface Make6 {
   lifted: { share: number; high: number; patch: number };
   /** How its photographs are taken and printed. */
   print: Print6;
+  /** (D3021) What a studio galaxy has beside a plain spiral's: its middle a body in three dimensions, a glow round it, how faint it is, how it stands from the side. All of it light, laid when a photograph is taken. */
+  own?: Own6;
 }
 
 const clamp = (x: number, a: number, b: number): number => Math.min(Math.max(x, a), b);
@@ -124,8 +131,11 @@ function mixed<T>(a: T, b: T, f: number): T {
 export function settings6(d: Design6): Make6 {
   const lens = 1 - smooth((d.kind + 1) / 2), ragged = smooth((d.kind - 7) / 3), spiral = kindOf6(d, lens >= 1 ? 'lens' : ragged >= 1 ? 'ragged' : 'spiral');
   const s = lens > 0 && lens < 1 ? mixed(spiral, kindOf6(d, 'lens'), lens) : ragged > 0 && ragged < 1 ? mixed(spiral, kindOf6(d, 'ragged'), ragged) : spiral;
-  if (d.shape) shapedBy(s, d.shape); return s;
+  if (d.shape) shapedBy(s, d.shape, d.kind); return s;
 }
+/** (D3021) How much of a middle's light is that of a body in three dimensions: all of it below the spirals (it comes in between Sa and S0), and where its light is made to fall off otherwise than a spiral's. */
+export const bodied = (kind: number, peaked: number): number => 1 - smooth((kind + 1) / 2) * (1 - turnedBy(peaked));
+const turnedBy = (peaked: number): number => smooth(Math.abs(Math.log(peaked)) / Math.log(3));
 function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
   const t = d.kind, u = (d.size * KPC_A_LY) / RADIUS, f = d.fleece ?? 0, bar = d.bar, ragged = laws === 'ragged', old = laws === 'lens', churned = bar && !old && !ragged;          // (`churned`: a bar stirs the gas about it, and that goes round with it, hardly wound: threads as torn there as in the arms, D3019)
   const m = middleOf(t) / middleOf(3.25), b = d.birth ?? birthOf(t), mid = clamp(b ** 0.6, 0.1, 1.6), w = d.shape?.winding ?? Math.max(4, 1 + 4 * t), q = Math.min(1 / u, 2.2), from = d.shape ? (bar ? 1.11 * d.shape.half : d.shape.from) : bar ? 5 : 0.4 + 2.76 * Math.sqrt(m);
@@ -186,7 +196,7 @@ const OVAL = 1 - 3.0435 / 10;
 /** How much wider the disc of a studio galaxy is, for its map, than the Milky Way's: its size is half its width as it is seen. */
 const WIDER = 1.22;
 /** Everything laid where the shape says. */
-function shapedBy(s: Make6, h: Shape6): void {
+function shapedBy(s: Make6, h: Shape6, kind: number): void {
   const g = s.gas, b = s.births, l = s.light;
   if (s.bar.on) {
     // (what lies about a bar goes by its length: the numbers were found with one of 4.5 units)
@@ -196,11 +206,21 @@ function shapedBy(s: Make6, h: Shape6): void {
     Object.assign(b, { from: b.from * k, fromW: b.fromW * k }); s.flow.innerR = by(s.flow.innerR); s.flow.windFrom *= k; s.flow.wind *= Math.max(k, 0.6);
   } else s.bar.angle = h.angle;
   // the middle: the more light, the larger and the brighter; drawn out along the bar's line; the more peaked, the more of its light in the round body, whose law is Sérsic's
-  const wide = h.middle ** 0.3, turned = smooth(Math.abs(Math.log(h.peaked)) / Math.log(3)), on = s.bar.on, B = l.barLong * s.bar.half, part = (v: number): number => (on ? v : 1);
+  const wide = h.middle ** 0.3, turned = turnedBy(h.peaked), on = s.bar.on, B = l.barLong * s.bar.half, part = (v: number): number => (on ? v : 1);
   const boxed = (on ? l.boxA * l.boxB * B * B : (1.6 * l.bulgeR) ** 2) * l.box * part(l.boxBar), winged = l.wing * part(l.wingBar) * l.wingR ** 2, round = (l.ball / 1e6) * part(l.ballBar), more = 1 + (turned * 2 * Math.PI * (boxed + winged)) / round;
   Object.assign(l, { bulge: h.middle ** 0.4, boxA: l.boxA * wide, boxB: l.boxB * wide, bulgeR: l.bulgeR * wide, wingR: l.wingR * wide, ballR: l.ballR * wide * (1 + 0.5 * turned), ball: l.ball * more * wide ** 2, box: l.box * (1 - turned), wing: l.wing * (1 - turned), ballN: clamp(l.ballN * (1 - turned) + h.sersic * turned, 0.4, 10), dip: l.dip * (0.55 + 0.45 * Math.min(h.middle ** 0.4, 1)), oval: h.oval, boxOval: on ? h.oval / OVAL : h.oval, cut: 7.9 * Math.max(wide, 1) * (1 + 0.5 * turned), off: [0, 0], at: h.old });
   // the disc reaches as far as the shape says a galaxy of this size does (the Milky Way's own is a little smaller than its map)
   s.scale *= WIDER; Object.assign(g, { rim: [19.6, 5], edge: [20.5, 5.5], floor: g.floor * 0.75, gain: g.gain * 1.4 }); Object.assign(b, { fade: 6, lightOut: [19.8, 5] }); Object.assign(l, { breakAt: l.breakAt * 1.12, armOut: [19.8, 5] }); Object.assign(s.dust, { out: 19.8, fade: 4 });
   // where stars are born, and which way the disc lies
   Object.assign(b, { born: h.born, core: h.burst, axis: h.axis, far: 7.5 }); g.at = h.young;
+  // (D3021) the body: as much light as the middle has otherwise, which is so much less; below the lens-shaped the disc goes, and with it gas, dust and births
+  if (h.body) {
+    const f = bodied(kind, h.peaked), all = l.bulge * (2 * Math.PI * ((on ? l.boxA * l.boxB * B * B : (1.6 * l.bulgeR) ** 2) * l.box * part(l.boxBar) + l.wing * part(l.wingBar) * l.wingR ** 2) + (l.ball / 1e6) * part(l.ballBar)), far = RADIUS / h.body.size;
+    if (f > 0) { s.own = { ...PLAIN_OWN, body: { ...h.body, light: f * all, way: h.angle, ends: [1.3 * far, 3.2 * far] } }; for (const k of ['box', 'wing', 'ball'] as const) l[k] *= 1 - f; l.heart *= smooth((kind + 1) / 2); }
+  }
+  const { disc, dust } = kindFades(kind), S0 = kindFades(-2);
+  if (kind < -2) {
+    const least = 1e-3, out = Math.min(Math.max(disc / S0.disc, least), 1), gas = Math.min(Math.max(dust / S0.dust, least), 1);          // (the making measures itself by what little there is)
+    for (const k of ['sun', 'mid', 'bar', 'dip'] as const) l[k] *= out; s.dust.kappa *= gas; b.clusters = Math.max(Math.trunc(b.clusters * out * out), 200); b.strays *= out; b.light *= out; s.glow.gain *= out;
+  }
 }

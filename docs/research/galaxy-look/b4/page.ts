@@ -52,7 +52,7 @@ async function softOf({ s, courses, ly }: Plan6) {
 async function meterOf(held: any, w = 479, h = 280) {
   const { gl, card, PHOTO } = B, light = card.pic(w, h, gl.RGBA16F, false), through = card.pic(w, h, gl.RGBA8, false), out = { level: [] as number[], share: [] as number[] }, a = new Float32Array(w * h * 4);
   for (const lat of METERED) {
-    await B.run([PHOTO.raysJob(card, held, PHOTO.longLens(lat, -60, 0, w, h), PHOTO.PLAIN_LOOK, PHOTO.leftOf({ old: 9, aged: 9, young: held.faintest }, 0, held.facts.thrown), { light, through })]);
+    await B.run([PHOTO.raysJob(card, PHOTO.atUsual(held), PHOTO.longLens(lat, -60, 0, w, h), PHOTO.PLAIN_LOOK, PHOTO.leftOf({ old: 9, aged: 9, young: held.faintest }, 0, held.facts.thrown), { light, through })]);
     card.into(light); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, a); const m = measured(a, w, h, held.facts.print, 1, burstIn(held.facts.burst, lat, h)); out.level.push(m.level); out.share.push(m.share);
   }
   card.free(light, through); return out;

@@ -7,7 +7,7 @@ import { type Born6, type Fine6, hazeJobs, lightJob } from './galaxy6-make.ts';
 import { faintestYoung } from './galaxy6-light.ts';
 import { Making6, type Staged6 } from './galaxy6-making.ts';
 import { Near6, nearPrograms, pieceWork } from './galaxy6-near.ts';
-import { addedJob, deepIn, emptyJob, type Eye6, eyeValues, guessPhotoCosts, type Held6, heldOf, leftOf, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, Stars6 } from './galaxy6-photo.ts';
+import { addedJob, atUsual, deepIn, emptyJob, type Eye6, eyeValues, guessPhotoCosts, type Held6, heldOf, leftOf, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, Stars6 } from './galaxy6-photo.ts';
 import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
 import { Tone6 } from './galaxy6-photo-tone.ts';
@@ -93,7 +93,7 @@ export class Ready6 {
   /** The exposure from some of the heights, each from a small picture with all the light smooth. */
   private meterAt(which: readonly number[]): PhotoJob[] {
     if (!which.length) return [];
-    const { card, h } = this, gl = card.gl, by = this.faint ? 4 : 1, w = Math.round(479 / by), high = 280 / by, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false), rays = this.coarse[1] ?? this.coarse[0] ?? h;
+    const { card, h } = this, gl = card.gl, by = this.faint ? 4 : 1, w = Math.round(479 / by), high = 280 / by, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false), rays = atUsual(this.coarse[1] ?? this.coarse[0] ?? h);
     const smooth = { ...leftOf({ old: 9, aged: 9, young: h.faintest }, 0, h.facts.thrown) };
     return [
       ...which.flatMap((i) => {
