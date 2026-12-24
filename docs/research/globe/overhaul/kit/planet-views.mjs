@@ -7,11 +7,13 @@
 import { startServer, launch, newPage, wait, VIEWPORT } from '../../../../../scripts/ui-shots/lib.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ownClouds } from './clouds/own.mjs';
 const [OUT, PORT, NAME, PRESET, SLIDERS, CAMS] = process.argv.slice(2);
 const cameras = (CAMS ?? 'visible,eye,true').split(',').filter(Boolean);
 mkdirSync(OUT, { recursive: true });
 const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s]`, ...a);
 const srv = await startServer(Number(PORT), `globe-${NAME}`), browser = await launch(), page = await newPage(browser, VIEWPORT);
+await ownClouds(page);
 page.on('pageerror', (e) => log('pageerror', String(e).slice(0, 400)));
 const shot = async (n) => { await wait(page, 500); await page.screenshot({ path: join(OUT, `${NAME}-${n}.png`) }); log('shot', n, JSON.stringify(await page.evaluate(() => window.__globe?.light?.() ?? null))); };
 const text = async (id) => (await page.getByTestId(id).first().textContent().catch(() => '')) ?? '';

@@ -32,10 +32,10 @@ test('no program of the globe reads more than 16 pictures, the most Direct3D all
     assert.ok(v <= 16 && n + v <= 32, `${name}: ${v} in its vertex shader, ${n + v} in all`);
   }
   // (Each scene's own count, so that a picture added is seen here first: the Earth's with its Moon, city lights and
-  // clouds; a real planet's; an invented planet's, with room for what later steps bring; one whose ground glows,
-  // with its heat's two pictures (D1008); and everything at once.)
+  // clouds; a real planet's; an invented planet's, with its own clouds' one picture (D1060) and room for what later
+  // steps bring; one whose ground glows, with its heat's two pictures (D1008); and everything at once.)
   const counts = Object.fromEntries(KINDS.map((k) => [k, new Set(pictures(compositeShader(k))).size]));
-  assert.deepEqual(counts, { earth: 14, planet: 8, invented: 10, hot: 12, all: 16 });
+  assert.deepEqual(counts, { earth: 14, planet: 8, invented: 11, hot: 13, all: 16 });
 });
 
 test('each kind of world\'s programs declare the pictures the renderer binds for them, and no others (D1007)', () => {
@@ -52,10 +52,12 @@ test('each kind of world\'s programs declare the pictures the renderer binds for
       for (const m of src.matchAll(/\b(u_(?:day|night|clouds|nrm|overlay|ovDetail|moonCol|moonNrm|stars|sunTex|ringTex|detail|heat|heatDay))\b(?!\w)/g)) assert.ok(declared.has(m[1]), `${k} reads ${m[1]} without declaring it`);
     }
   }
-  // What each kind leaves out: an invented planet's has no Moon, no city lights, no clouds' picture, no photograph of the Sun.
+  // What each kind leaves out: an invented planet's has no Moon, no city lights, no photograph of the Sun.
   const invented = compositeShader('invented');
-  for (const gone of ['u_moonCol', 'u_night', 'u_clouds', 'u_sunTex', 'shadeMoon', 'shadeCloud']) assert.ok(!invented.includes(gone), `an invented planet's program holds no ${gone}`);
+  for (const gone of ['u_moonCol', 'u_night', 'u_sunTex', 'shadeMoon']) assert.ok(!invented.includes(gone), `an invented planet's program holds no ${gone}`);
   assert.ok(invented.includes('shadeStar') && invented.includes('ringAt'));
+  // (D1060) ...and holds its own clouds: one picture, the weather made for it, with the fine shapes close in.
+  for (const kept of ['u_clouds', 'u_cloudMade', 'shadeCloud', 'cloudFine']) assert.ok(invented.includes(kept) && airShader('invented').includes('u_clouds'), `an invented planet's program holds ${kept}`);
   // (D1008) Heat is the hot kind's alone: no other program holds a line of it, the one with everything neither.
   const hot = compositeShader('hot'), hotAir = airShader('hot');
   for (const k of KINDS) if (k !== 'hot') for (const gone of ['u_heat', 'glowOf', 'groundHeat', 'glowUnder']) assert.ok(!compositeShader(k).includes(gone) && !airShader(k).includes(gone), `the ${k} programs hold no ${gone}`);

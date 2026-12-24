@@ -477,6 +477,8 @@ let storeTimer = 0;
 let inventedJob = 0;
 /** (D1008) The planet's heat on its way to the globe, where it took longer than its pictures (none: null). */
 let heatComing: Promise<void> | null = null;
+/** (D1060) The planet's weather on its way to the globe (none: null). */
+let weatherComing: Promise<void> | null = null;
 function setInvented(patch: Partial<GlobeUi['invented']>): void {
   const next = { ...state.invented, ...patch };
   if (Object.keys(next).some((k) => next[k as keyof typeof next] !== state.invented[k as keyof typeof next])) set({ invented: next });
@@ -513,6 +515,9 @@ async function refreshInvented(): Promise<boolean> {
   v.setHeat(soon === 'late' ? 'waiting' : soon);
   // (A still or a film asked for meanwhile waits for it: the same picture every time.)
   heatComing = soon !== 'late' ? null : heat.then((h) => { if (job === inventedJob && view === v && v.inventedShown() === now.key) { v.setHeat(h); setInvented({ hot: !!h }); } });
+  // (D1060) Its weather for its clouds, when it comes (its model's results are there already, as a rule).
+  v.expectWeather();
+  weatherComing = now.weather().then((w) => { if (job === inventedJob && view === v && v.inventedShown() === now.key) v.setWeather(w?.spec ?? null, w?.key); }).catch((e) => { console.error(e); if (view === v) v.setWeather(null); });
   setInvented({ name: now.name, air: p.spec.pressureBar > 0.0005, hot: soon !== 'late' && !!soon, problem: null, waiting: null });
   return true;
 }
@@ -840,6 +845,7 @@ export async function saveGlobePicture(W: number, H: number): Promise<void> {
   set({ saving: true });
   try {
     await heatComing;
+    await weatherComing;
     // (Out among the stars: the galaxy's picture in full detail, as for a film.)
     if (tooFar(view.farCamera())) await spaceReady();
     if (!view) return;
@@ -881,6 +887,7 @@ export async function makeFilm(o: FilmOptions): Promise<void> {
   const total = Math.max(1, Math.round(o.seconds * o.fps));
   const time0 = o.path === 'shadow' ? state.settings.time - (o.seconds * o.speed * 1000) / 2 : state.settings.time;
   await heatComing;
+  await weatherComing;
   if (!view) return;
   const v = view, start = v.beginFilm(o.path, time0);
   if (!start) return;
