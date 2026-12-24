@@ -267,11 +267,21 @@ test('the line of data in plain figures, for the brightest; the map\'s own facts
   assert.equal(surveyFacts({}), '');
 });
 
+test('a region of a kind the chart does not know yet is given a colour all the same: never nothing', () => {
+  for (const id of BOTH) {
+    const look = lookOf(id), known = look.region('r1', 'zone'), other = look.region('r2', 'dust');
+    assert.match(other.colour, /^#[0-9a-f]{6}$/);
+    assert.equal(other.colour, known.colour, 'the chart\'s one grey');
+    assert.equal(other.fill, known.fill);
+  }
+});
+
 test('a label counts the names it would lie on: right of each named star, and a little under it', () => {
   const stars: Array<[number, number]> = [[100, 100]];
   assert.equal(namesUnder([110, 92, 160, 108], stars, 1), 1, 'on the name');
   assert.equal(namesUnder([110, 112, 160, 124], stars, 1), 1, 'on the line of data');
   assert.equal(namesUnder([110, 140, 160, 152], stars, 1), 0, 'well under it');
   assert.equal(namesUnder([300, 92, 360, 108], stars, 1), 0, 'far to the right');
-  assert.equal(namesUnder([20, 92, 80, 108], stars, 1), 0, 'to the left');
+  assert.equal(namesUnder([20, 92, 80, 108], stars, 1), 0.5, 'close on the left, where a name is written that finds no room on the right');
+  assert.equal(namesUnder([-100, 92, -40, 108], stars, 1), 0, 'far to the left');
 });

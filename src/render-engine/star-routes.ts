@@ -282,6 +282,25 @@ function drawRouteLines(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawi
   // out, rather than piled on one before it or on a star's name (to the right of each stop).
   const taken: Array<[number, number, number, number]> = [];
   const clear = (b: [number, number, number, number]) => !taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
+  // (D6019, `places.clearNames`; off in every classic look) What is written along a stretch keeps off the stars' names
+  // and their lines of data: it is moved along its stretch, or left out. The room each name is likely to take (the
+  // names are placed later): right of its star, as long as the name; under it a line of data where the look writes one.
+  let nameRoom: Array<[number, number, number, number]> | null = null;
+  const roomOfNames = (): Array<[number, number, number, number]> => {
+    if (nameRoom) return nameRoom;
+    nameRoom = [];
+    const u = view.unit, numbered = 1 / lightYearsPerPixel(view) / u >= 24, k = d.look.num('names.size') || 1, data = d.look.str('names.data'), dk = k * (d.look.num('names.dataSize') || 0.7);
+    for (const st of d.byId.values()) {
+      if (st.visibility !== 0 || !d.shown.has(st.id) || !(st.rank > 0 || !st.numbered || numbered)) continue;
+      const q = screenOf(view, st.x, st.y, st.height);
+      if (!q) continue;
+      const size = (st.rank === 2 ? 22 : st.rank === 1 ? 20 : st.numbered ? 13 : 16) * u * k, w = 14 * u + [...st.name].length * size * 0.62;
+      const lined = data !== 'none' && (st.rank > 0 || data === 'named' || data === 'all' || data === 'bright');
+      nameRoom.push([q[0] + 2 * u, q[1] - size * 0.7, q[0] + Math.max(w, lined ? 14 * u + 22 * 16 * u * dk * 0.6 : 0), q[1] + size * 0.7 + (lined ? 16 * u * dk * 1.5 : 0)]);
+    }
+    return nameRoom;
+  };
+  const clearNames = d.look.on('places.clearNames');
   for (const route of d.routes) {
     if (!route.visible || !openAt(route, d.t)) continue;
     const rl = d.look.route(route.id, route.type);
@@ -434,7 +453,14 @@ function drawRouteLines(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawi
         const off = size * 0.8 + (Math.abs(leg.nx) * tw) / 2;
         const box = (x: number, y: number): [number, number, number, number] => [x - tw / 2 - 2, y - size * 0.6, x + tw / 2 + 2, y + size * 0.6];
         for (const l of legs) for (const e of [l.pts[0], l.pts[l.pts.length - 1]]) taken.push([e[0] - 3 * u, e[1] - size * 0.6, e[0] + 70 * u * rl.labelSize, e[1] + size * 0.6]);
-        const spot = [1, -1].map((side) => [leg.ax + leg.nx * off * side, leg.ay + leg.ny * off * side]).find(([x, y]) => clear(box(x, y)));
+        const spots = [1, -1].map((side) => [leg.ax + leg.nx * off * side, leg.ay + leg.ny * off * side]);
+        if (clearNames) for (const share of [0.34, 0.66, 0.22, 0.78]) {
+          const n = leg.pts.length, a = leg.pts[0], b = leg.pts[n - 1];
+          const at = n >= 6 ? leg.pts[Math.round(share * (n - 1))] : [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
+          for (const side of [1, -1]) spots.push([at[0] + leg.nx * off * side, at[1] + leg.ny * off * side]);
+        }
+        const offNames = (b: [number, number, number, number]): boolean => !clearNames || !roomOfNames().some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
+        const spot = spots.find(([x, y]) => clear(box(x, y)) && offNames(box(x, y)));
         if (!spot) continue;
         taken.push(box(spot[0], spot[1]));
         write(text, spot[0], spot[1]);
@@ -555,12 +581,16 @@ export interface PlaceDrawing {
 /**
  * (D6019, `places.clearNames`) How many stars' names a label in this box would likely lie on: a name stands to the
  * right of its star as a rule, a line of data under it, so the room right of and a little under each named star is
- * kept. `stars`: where named stars stand, in the same coordinates as the box. (The names are placed after the
- * labels, so this is the room they are likely to take, not the room they took.)
+ * kept; a name that finds no room there is written to the left of its star, so a star close by on the right of the
+ * box counts half. `stars`: where named stars stand, in the same coordinates as the box. (The names are placed after
+ * the labels, so this is the room they are likely to take, not the room they took.)
  */
 export function namesUnder(box: [number, number, number, number], stars: Array<[number, number]>, u: number): number {
   let n = 0;
-  for (const [sx, sy] of stars) if (sx > box[0] - 170 * u && sx < box[2] + 14 * u && sy > box[1] - 30 * u && sy < box[3] + 14 * u) n++;
+  for (const [sx, sy] of stars) {
+    if (sx > box[0] - 170 * u && sx < box[2] + 14 * u && sy > box[1] - 30 * u && sy < box[3] + 14 * u) n++;
+    else if (sx >= box[2] + 14 * u && sx < box[2] + 90 * u && sy > box[1] - 14 * u && sy < box[3] + 14 * u) n += 0.5;
+  }
   return n;
 }
 
@@ -611,7 +641,7 @@ export function drawRanges(ctx: CanvasRenderingContext2D, view: View, d: PlaceDr
       // Above the ring first, then round it: the place where it lies on the fewest names.
       const tw = ctx.measureText(label).width, out = r + 3 * u;
       let best = Infinity;
-      for (const deg of [-90, 90, -45, -135, 45, 135, 0, 180]) {
+      for (const deg of [-90, 90, -45, -135, 45, 135, 0, 180, -67.5, -112.5, 67.5, 112.5, -22.5, -157.5, 22.5, 157.5]) {
         const a = (deg * Math.PI) / 180, x = c[0] + Math.cos(a) * (out + (Math.abs(Math.cos(a)) * tw) / 2), y = c[1] + Math.sin(a) * out + (Math.sin(a) > 0.01 ? size : Math.abs(Math.sin(a)) < 0.01 ? size / 2 : 0);
         if (x - tw / 2 < 0 || x + tw / 2 > view.width || y - size < 0 || y > view.height) continue;
         const n = namesUnder([x - tw / 2, y - size, x + tw / 2, y], named, u);

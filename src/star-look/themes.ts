@@ -215,7 +215,7 @@ const SURVEY: LookValues = {
   'bearings.strong': '10', 'bearings.tick': '5', 'bearings.long': '10', 'bearings.figures': '30', 'bearings.side': 'out', 'bearings.size': 0.95, 'bearings.tickLength': 0.8, 'bearings.upper': false, 'bearings.form': 'degrees',
   'stars.colours': 'type', 'stars.size': 1, 'stars.contrast': 1, 'signs.rings': 1,
   'names.font': 'inter', 'names.weight': '400', 'names.size': 0.86, 'names.italic': false, 'names.upper': false, 'names.spacing': 0, 'names.haloWidth': 0.85, 'names.room': 1.2,
-  'names.which': 'all', 'names.thin': true, 'names.offStars': true, 'names.brightBold': true,
+  'names.which': 'all', 'names.thin': true, 'names.thinMost': 48, 'names.offStars': true, 'names.brightBold': true,
   'names.data': 'bright', 'names.dataForm': 'figures', 'names.dataFont': 'mono', 'names.dataSize': 0.78, 'names.dataOpacity': 0.78,
   // The powers are not the chart's subject: hidden until switched on, then plain thin outlines with a small name.
   'territory.shown': false, 'territory.fill': 0, 'territory.glow': 0, 'territory.band': 0, 'territory.line': 'solid', 'territory.lineWidth': 1.1, 'territory.outer': 0,

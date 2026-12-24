@@ -113,7 +113,15 @@ export function drawBearingRings(ctx: CanvasRenderingContext2D, view: View, radi
       const r = g.ly * pxPerLy, t = ringText(g.ly, upper), tw = ctx.measureText(t).width;
       const onStar = (x: number, y: number): boolean => avoid.some(([sx, sy]) => sx > x - 6 * u && sx < x + tw + 6 * u && sy > y - size - 6 * u && sy < y + 6 * u);
       const close = (x: number, y: number): boolean => named.some(([sx, sy]) => sx > x - 70 * u && sx < x + tw + 6 * u && sy > y - size - 8 * u && sy < y + 8 * u);
-      const near = (x: number, y: number): number => { let n = 0; for (const [sx, sy] of named) if (sx > x - 170 * u && sx < x + tw + 14 * u && sy > y - size - 30 * u && sy < y + 14 * u) n++; return n; };
+      // (A name that finds no room on the right of its star is written on its left: a star close by on the right counts half.)
+      const near = (x: number, y: number): number => {
+        let n = 0;
+        for (const [sx, sy] of named) {
+          if (sx > x - 170 * u && sx < x + tw + 14 * u && sy > y - size - 30 * u && sy < y + 14 * u) n++;
+          else if (sx >= x + tw + 14 * u && sx < x + tw + 90 * u && sy > y - size - 14 * u && sy < y + 14 * u) n += 0.5;
+        }
+        return n;
+      };
       let at: [number, number] | null = null, best = Infinity;
       // (Just beside a spoke, so that the label never sits on one; then between the spokes.)
       for (const deg of [4, 94, 184, 274, 49, 139, 229, 319, 26, 71, 116, 161, 206, 251, 296, 341]) {
