@@ -14,11 +14,16 @@ const { add, sub, scale, dot, cross, len, normalize } = A;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------------------------------------------------------------- the air
+/**
+ * (D1020) What a planet's ground sends back of the light that falls on it, on the whole (the Earth's seas and lands
+ * without their clouds: about an eighth): for the light the air gets from below, in the air's tables.
+ */
+export const GROUND_SHARE = 0.12;
 export const EARTH_AIR: Atmosphere = {
   on: true, Rg: A.R_EARTH, Rt: A.R_EARTH + 100,
   rayleigh: [5.802e-3, 13.558e-3, 33.1e-3], rayleighH: 8,
   mieScat: [3.996e-3, 3.996e-3, 3.996e-3], mieAbs: [0.444e-3, 0.444e-3, 0.444e-3], mieH: 1.2, mieG: 0.8,
-  ozone: [0.65e-3, 1.881e-3, 0.085e-3], ozoneC: 25, ozoneW: 15, groundAlbedo: 0.3, sunAng: 0.00465,
+  ozone: [0.65e-3, 1.881e-3, 0.085e-3], ozoneC: 25, ozoneW: 15, groundAlbedo: GROUND_SHARE, sunAng: 0.00465,
 };
 
 export interface AirSettings {
@@ -33,7 +38,7 @@ export function air(R: number, { k = 1, dust = 1, H = 8, top = 100, haze = [1, 1
     on: true, Rg: R, Rt: R + top,
     rayleigh: sky ? m(sky, (v) => Math.max(1e-3, v) * EARTH_AIR.rayleigh[2] * k) : m(EARTH_AIR.rayleigh, (v) => v * k), rayleighH: H,
     mieScat: m(haze, (v) => v * 3.996e-3 * dust), mieAbs: m(hazeAbs, (v) => v * 0.444e-3 * dust), mieH: (1.2 * H) / 8, mieG: g,
-    ozone: m(EARTH_AIR.ozone, (v) => v * ozone), ozoneC: (25 * H) / 8, ozoneW: (15 * H) / 8, groundAlbedo: 0.3, sunAng: 0.00465,
+    ozone: m(EARTH_AIR.ozone, (v) => v * ozone), ozoneC: (25 * H) / 8, ozoneW: (15 * H) / 8, groundAlbedo: GROUND_SHARE, sunAng: 0.00465,
   };
 }
 

@@ -94,8 +94,13 @@ vec3 transmittance(float r, float mu) {
 }
 vec3 multiScat(float r, float mu) {
   vec2 uv = vec2(mu * 0.5 + 0.5, clamp((r - u_Rg) / (u_Rt - u_Rg), 0.0, 1.0));
-  uv = (uv * ${MS_LUT - 1}.0 + 0.5) / ${MS_LUT}.0;
+  uv = (uv * ${MS_LUT - 1}.0 + 0.5) / vec2(${MS_LUT}.0, ${MS_LUT + 1}.0);
   return texture(u_msLUT, uv).rgb;
+}
+// (D1020) The light the sky alone throws on level ground (the star's light before the air: 1), by the star's height:
+// a row of its own on top of the same table.
+vec3 skyOnGround(float mu) {
+  return texture(u_msLUT, vec2(((mu * 0.5 + 0.5) * ${MS_LUT - 1}.0 + 0.5) / ${MS_LUT}.0, ${MS_LUT}.5 / ${MS_LUT + 1}.0)).rgb;
 }
 // How much of the Sun's disc stands above the planet's horizon at radius r, Sun direction cosine mu (soft over the disc).
 uniform float u_sunAng;
@@ -132,9 +137,13 @@ void main() {
   const int SQ = 8;
   const int STEPS = 20;
   vec3 lum = vec3(0.0), fms = vec3(0.0);
+  // (D1020) The table's last row: the sky's light on level ground. From just over the ground, upward looks only,
+  // weighted as level ground takes them in.
+  bool level = gl_FragCoord.y > ${MS_LUT}.0;
+  if (level) { r = u_Rg + 0.002 * (u_Rt - u_Rg); pos = vec3(0.0, 0.0, r); }
   for (int i = 0; i < SQ; i++) for (int j = 0; j < SQ; j++) {
     float th = 2.0 * PI * (float(i) + 0.5) / float(SQ);
-    float ph = acos(1.0 - 2.0 * (float(j) + 0.5) / float(SQ));
+    float ph = level ? acos(sqrt((float(j) + 0.5) / float(SQ))) : acos(1.0 - 2.0 * (float(j) + 0.5) / float(SQ));
     vec3 dir = vec3(cos(th) * sin(ph), sin(th) * sin(ph), cos(ph));
     float dmu = dir.z;
     float tG = toGround(r, dmu);
@@ -162,6 +171,16 @@ void main() {
     }
     lum += L / float(SQ * SQ);
     fms += F / float(SQ * SQ);
+  }
+  if (level) {
+    // (fms is here the share of an upward look that the air fills with scattered light; half of that goes back down.
+    // E: the sky's light, scattered any number of times. Then what the ground sends up and the air sends back down
+    // again, for ground as bright as the planet's is on the whole: the one share of the ground's light that belongs
+    // to the sky's.)
+    vec3 b = 0.5 * fms, E = PI * lum / (1.0 - b);
+    vec3 down = transmittance(u_Rg, sunMu(u_Rg + 0.01, mu)) * aboveHorizon(u_Rg + 0.01, mu) * max(mu, 0.0) + E;
+    o = vec4(E + down * u_groundAlbedo * b / (1.0 - u_groundAlbedo * b), 1.0);
+    return;
   }
   o = vec4(lum / (1.0 - fms), 1.0);
 }`;
@@ -653,9 +672,12 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
 #endif
   vec3 E = u_sunE * sunT * vis * shadow;
   vec3 diffuse = albedo / PI * E * max(muN + (muT - muS), 0.0);
-  // Sky light (a share of the scattered light) and a fill for stylised looks.
+  // The sky's light on the ground, and a fill for stylised looks. (D1020: the sky's alone. The table of the light
+  // scattered many times, read at the ground, holds the ground's own light too, and the ground lit itself with it:
+  // some 18 times too strongly in red, 4 in blue.)
   float day = smoothstep(-0.25, 0.35, muS);
-  vec3 sky = u_atmo > 0.5 ? albedo * u_sunE * multiScat(r, muS) * 4.0 * PI * 0.25 * vis : vec3(0.0);
+  vec3 skyE = u_atmo > 0.5 ? skyOnGround(muS) * moonEclipse(x) : vec3(0.0);
+  vec3 sky = albedo / PI * u_sunE * skyE;
   vec3 fill = albedo / PI * u_sunE * u_fill * (0.35 + 0.65 * max(dot(nrm, -rd), 0.0));
   vec3 col = diffuse + sky + fill;
 #ifdef RELIEF
@@ -667,7 +689,8 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     float a = u_glintRough;
     float k = a * 0.5, G = NdotL / (NdotL * (1.0 - k) + k) * NdotV / (NdotV * (1.0 - k) + k);
     col += u_glint * u_sunE * sunT * vis * shadow * F * ggx(NdotH, a) * G / (4.0 * NdotV) ;
-    col += (0.02 + 0.98 * pow(1.0 - NdotV, 5.0)) * vec3(0.05, 0.09, 0.16) * u_sunE * day * vis;
+    // (The sky mirrored in the water: its own light, as bright as it is at that height of the star.)
+    col += (0.02 + 0.98 * pow(1.0 - NdotV, 5.0)) * 2.0 / PI * skyE * u_sunE;
   }
 #endif
 #ifdef LIGHTS

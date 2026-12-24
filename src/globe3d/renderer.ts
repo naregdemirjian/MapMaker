@@ -580,7 +580,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     if (key === this.lutKey && this.trans && this.msT) return;
     const gl = this.gl;
     this.trans ??= this.target(TRANS_LUT_W, TRANS_LUT_H);
-    this.msT ??= this.target(MS_LUT, MS_LUT);
+    // (D1020: one row more, the sky's light on level ground.)
+    this.msT ??= this.target(MS_LUT, MS_LUT + 1);
     gl.bindVertexArray(this.vao);
     let P = this.progs.trans;
     gl.useProgram(P.p); this.setAtmosphere(P, a);
@@ -590,7 +591,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.useProgram(P.p); this.setAtmosphere(P, a);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.trans.tex); gl.uniform1i(P.u('u_transLUT'), 0);
     gl.uniform1f(P.u('u_groundAlbedo'), a.groundAlbedo);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msT.fb); gl.viewport(0, 0, MS_LUT, MS_LUT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msT.fb); gl.viewport(0, 0, MS_LUT, MS_LUT + 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.lutKey = key;
