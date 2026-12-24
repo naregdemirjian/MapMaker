@@ -3993,7 +3993,7 @@ try {
     assert.equal((await mine()).length, 0);
   });
 
-  await h.step('Disasters, the rest of their looks (D13009, D13010): missiles by their row, one, the kept one by its button, all at once; a condition placed with the tool lives its first days, its panel, its name, a look of one\'s own saved and given; a strike taken out of an attack; a look changed while the globe is open, drawn there', async () => {
+  await h.step('Disasters, the rest of their looks (D13009, D13010): missiles by their row, one, the kept one by its button, all at once, one drawn by hand launched to end in a strike; a condition placed with the tool lives its first days, its panel, its name, a look of one\'s own saved and given; a strike taken out of an attack; a look changed while the globe is open, drawn there', async () => {
     await page.getByTestId('studio-history').click();
     await h.chooseMap('Earth');
     await page.evaluate(() => (window as any).__mapmaker.store.setCamera({ lon: 21.5, lat: 45, zoom: 5, rotation: 0, projection: 'equirectangular' }));
@@ -4023,6 +4023,29 @@ try {
     await h.screenshot('looks-missiles');
     await page.getByTestId('undo').click(); await settle();
     assert.deepEqual(await missiles(), ['realistic', 'symbol', 'symbol'], 'one undo');
+    // ---- A missile drawn by hand (a line set to "A missile") has no flight and is never seen: its row says so and
+    // launches it from the date viewed, to end in a strike; one undo brings the drawn line back (D13010).
+    const drawnId = await run<string>(`const layer = s.execute((w) => C.createLayer(w, s.spaceId, 'By hand', 'line'));
+      return s.execute((w) => C.createFeature(w, { layerId: layer, name: 'Drawn', parts: [[[14, 46], [20, 47], [26, 46]]], mode: { kind: 'change', t: at(0) }, style: { look: 'missile', missile: 'symbol' } }));`);
+    await settle();
+    assert.equal((await missiles()).length, 4);
+    const strikesNow = () => run<number>('return L.things(s.world).filter((t) => t.kind === "nuclear").length');
+    const struck = await strikesNow();
+    await run(`s.set({ selection: { kind: "feature", id: ${JSON.stringify(drawnId)} }, multi: null })`);
+    await page.getByTestId('missile-scope-one').click().catch(() => undefined);
+    await page.getByTestId('missile-grounded').waitFor();
+    await page.getByTestId('missile-launch-ends').selectOption('nuclear');
+    await page.getByTestId('missile-launch-now').click(); await settle();
+    assert.equal(await run<boolean>(`return !!s.world.get('feature', ${JSON.stringify(drawnId)})`), false, 'the drawn line gave way to its flight');
+    assert.equal((await missiles()).length, 4, 'a missile for a missile');
+    assert.equal(await strikesNow(), struck + 1, 'a strike where it lands');
+    assert.equal(await page.getByTestId('missile-grounded').count(), 0, 'it flies now');
+    await page.getByTestId('undo').click(); await settle();
+    assert.equal(await run<boolean>(`return !!s.world.get('feature', ${JSON.stringify(drawnId)})`), true, 'one undo: the drawn line back');
+    assert.equal(await strikesNow(), struck);
+    await page.getByTestId('undo').click(); await settle();
+    await page.getByTestId('undo').click(); await settle();
+    assert.equal((await missiles()).length, 3);
     // ---- A condition placed with the Conditions tool: it lives its first days on the screen, not its name alone.
     await run(`const id = s.execute((w) => C.createFieldLayer(w, s.spaceId, '', 'radiation')); s.set({ fieldLayerId: id, fieldSource: {}, tool: 'field', selection: null, multi: null });`);
     await page.getByTestId('field-shown-as').waitFor();
