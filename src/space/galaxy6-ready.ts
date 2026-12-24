@@ -69,7 +69,7 @@ export class Ready6 {
     const gl = card.gl, h = heldOf(m.made!, s);
     this.card = card; this.making = m; this.h = h; this.fine = fine; this.s = s;
     for (let n = h.gas.w / 2; n >= 256 && this.coarse.length < 3; n /= 2) this.coarse.push({ ...h, gas: card.pic(n, n, gl.RGBA16F, true) });
-    this.sky = new Sky6(card, h.facts.lot); this.near = m.made!.close && fine.pieces ? new Near6(card, s, m.made!, () => ground, fine.pieces, !!fine.wides) : null;
+    this.sky = new Sky6(card, h.facts); this.near = m.made!.close && fine.pieces ? new Near6(card, s, m.made!, () => ground, fine.pieces, !!fine.wides) : null;
     if (this.near) { this.near.most = Math.min(Math.max(Math.floor(PIECES_MS / pieceWork(unit)), PIECES_LEAST), this.near.room); if (!soft) for (const [vs, fs] of [...nearPrograms(), ...photoPrograms(true)]) card.ahead(vs, fs); }
   }
   private set(): Sets6 { return { stars: new Stars6(this.card, this.h), at: null, deep: '' }; }
@@ -87,7 +87,7 @@ export class Ready6 {
         const e = longLens(lat, -60, 0, w, high);
         return [
           raysJob(card, rays, e, PLAIN_LOOK, smooth, { light, through }),
-          ...card.back(light, (a) => { const m = measured(a, w, high); this.meter.level[i] = m.level; this.meter.share[i] = m.share; }).map((j): PhotoJob => ({ ...j, kind: 'count' })),
+          ...card.back(light, (a) => { const m = measured(a, w, high, h.facts.print); this.meter.level[i] = m.level; this.meter.share[i] = m.share; }).map((j): PhotoJob => ({ ...j, kind: 'count' })),
         ];
       }),
       once(() => card.free(light, through)),

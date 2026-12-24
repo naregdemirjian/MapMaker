@@ -12,7 +12,8 @@ import { along } from './galaxy6-light.ts';
 import { deepIn, type Deep6, emptyJob, type Eye6, type Held6, leftOf, type Left6, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, raysJob, showsLifted } from './galaxy6-photo.ts';
 import { SAME_FS, WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { FROM_AFAR, youngShare } from './galaxy6-photo-stars.ts';
-import { curveOf, DEVELOP, tonePrograms } from './galaxy6-photo-tone.ts';
+import { curveOf, tonePrograms } from './galaxy6-photo-tone.ts';
+import type { Print6 } from './galaxy6-print.ts';
 import type { Plan6 } from './galaxy6-plan.ts';
 import { ALL, begun, Frame6, Galaxy6, type Jobs6, type Kind6, MOST_PIXELS, nearer, once, type Parts6, type Ready6, SAMPLES } from './galaxy6-ready.ts';
 import { exposureAt, eyeAt, eyeKey, eyeOf, follows, shownIn } from './galaxy6-view-eye.ts';
@@ -168,7 +169,7 @@ export class View6 {
     return [
       once(() => { const m = exposureAt(r.meter, e); f.tone.level = m.level; f.tone.share = m.share; }),
       // (the exposure is the galaxy's own: nothing is brought back to measure it by)
-      ...f.tone.develop(x, dials, r.h.facts.lot).filter((j) => j.units > 1),
+      ...f.tone.develop(x, dials, r.h.facts).filter((j) => j.units > 1),
       once(() => {
         const p = this.spare && this.spare.w === f.w && this.spare.h === f.h ? this.spare : (this.card.free(this.spare), this.card.pic(f.w, f.h, gl.RGBA8, true)); this.spare = null;
         this.card.into(f.tone.picture); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, f.w, f.h); then(p);
@@ -243,7 +244,7 @@ export class View6 {
     const whole = (p: Shown6): number[] => (p.key === this.wish!.key ? null : follows(e, p.eye)) ?? [1 / e.width, 0, 0, 0, 1 / e.height, 0, 0, 0, 1], was = this.was ?? is, s = t * t * (3 - 2 * t);
     const p = card.program(WHOLE_VS, SHOW_FS);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.colorMask(true, true, true, true);
-    card.use(p, { u_was: was.pic, u_is: is.pic, u_wasAt: whole(was), u_isAt: whole(is), u_mix: this.was ? s : 1, u_clear: alpha, u_dark: SKY_SHOWN, u_at: at });
+    card.use(p, { u_was: was.pic, u_is: is.pic, u_wasAt: whole(was), u_isAt: whole(is), u_mix: this.was ? s : 1, u_clear: alpha, u_dark: skyShown(is.of.h.facts.print), u_at: at });
     gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
     // (`draft`: what is shown is not yet the galaxy with all its detail)
     const g = this.galaxy!; return { canvas: c, samples: is.key === this.wish!.key ? is.samples : 0, done: now - this.changed >= MOVING_MS && this.settled(now), draft: !g.whole || !!g.next || is.of !== g.now };
@@ -267,4 +268,4 @@ export class View6 {
   clear(): void { clearTimeout(this.away); if (!this.galaxy && !this.frames.length) return; this.drop(); for (const f of this.frames.splice(0)) f.free(); }
 }
 /** The dark sky as the developing shows it (of 1). */
-export const SKY_SHOWN: readonly number[] = (() => { const c = curveOf(), m = DEVELOP.skyColour.reduce((a, v) => a + v, 0) / 3; return DEVELOP.skyColour.map((v) => Math.asinh((v * c.dark) / m / c.knee) / c.stretch); })();
+export const skyShown = (print: Print6): number[] => { const c = curveOf(print), m = print.skyColour.reduce((a, v) => a + v, 0) / 3; return print.skyColour.map((v) => Math.asinh((v * c.dark) / m / c.knee) / c.stretch); };

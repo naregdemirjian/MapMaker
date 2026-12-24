@@ -9,6 +9,7 @@ import * as GLSL from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
 import { AGED_STARS, BIN, drawnShare, faintestOld, FROM_AFAR, LAWS_HIGH, LAWS_WIDE, lawTables, nearness, OLD_STARS, strayedShare, youngShare } from './galaxy6-photo-stars.ts';
 import { Tone6 } from './galaxy6-photo-tone.ts';
+import type { Print6 } from './galaxy6-print.ts';
 import { type Make6, RADIUS } from './galaxy6-settings.ts';
 
 export type V3 = readonly [number, number, number];
@@ -39,6 +40,8 @@ export interface Facts6 {
   young: V3; thrown: number;
   /** The young stars that strayed from their groups: from where on, over what distance they begin; how many for one of the middle-aged stars' light (the Milky Way: 1). */
   strays: V3;
+  /** How its photographs are taken and printed. */
+  print: Print6;
 }
 /** What a made galaxy holds on the card (the plan's section 2; lengths in light-years, light in Suns a square parsec). `near`: the finer pieces in view, in two sheets (galaxy6-near.ts). */
 export interface Held6 {
@@ -56,7 +59,7 @@ export function heldOf(m: Made6, s: Make6): Held6 {
   return {
     gas: m.gas, light: m.light, haze: m.haze, clouds: m.clouds, lifted: null, near: null, young: m.list, faintest: m.faintest,
     facts: {
-      ly: m.ly, unit: m.unit, lot: s.lot, oldDeep: s.light.depth, length: s.scale, warp: m.warp, thinDeep: THIN_DEEP / m.unit, knotDeep: KNOT_DEEP / m.unit, glow: m.glow, thrown: s.thrown.share, young: [...s.births.lightOut, s.births.light], strays: [s.births.from, s.births.fromW, s.births.strays],
+      ly: m.ly, unit: m.unit, lot: s.lot, oldDeep: s.light.depth, length: s.scale, warp: m.warp, thinDeep: THIN_DEEP / m.unit, knotDeep: KNOT_DEEP / m.unit, glow: m.glow, thrown: s.thrown.share, young: [...s.births.lightOut, s.births.light], strays: [s.births.from, s.births.fromW, s.births.strays], print: s.print,
       // (so many Suns, and how wide the widest of the bells is that they lie in)
       heart: [(s.light.heart / 1e6) * s.light.bulge, s.light.heartR],
     },
@@ -129,12 +132,12 @@ function intoBoth(card: Card6, a: Pic, b: Pic): void {
 
 /** The rays (galaxy6-photo-glsl.ts, RAYS_FS) into two pictures of the view's size. `shift`: another start of every ray, for the mean of several pictures. */
 export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, out: { light: Pic; through: Pic }, o: { shift?: number; lifted?: Veil6 | null } = {}): PhotoJob {
-  const gl = card.gl, f = h.facts, fs = withParts(GLSL.RAYS_FS, parts(h, o.lifted)), one = 1 / FULL_LIGHT, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
+  const gl = card.gl, f = h.facts, fs = withParts(GLSL.RAYS_FS, parts(h, o.lifted)), one = 1 / FULL_LIGHT, pink = one * look.gas * f.print.pink, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
   const values: Values = {
     ...spaceValues(h, e, look, o.lifted), ...eyeValues(e), u_light: h.light, u_haze: h.haze, u_shift: o.shift ?? 0, u_picture: [e.width, e.height],
     u_left: row(left.sooner?.old ?? [left.old]), u_less: row(left.sooner?.aged ?? [left.aged]), u_sooner: left.sooner?.law ?? [0, 1, 0],
     u_in: times(MIXED.inner, one), u_out: times(MIXED.outer, one), u_body: times(MIXED.bulge, one * look.core), u_heart: times(MIXED.bulge, f.heart[0] * one * look.core),
-    u_aged: times(MIXED.aged, one), u_young: times(MIXED.young, one * look.young * (left.young ?? 1)), u_thin: times(ROSE, one * look.gas), u_rose: times(ROSE, one * look.gas * f.glow), u_salmon: times(SALMON, one * look.gas * f.glow),
+    u_aged: times(MIXED.aged, one), u_young: times(MIXED.young, one * look.young * (left.young ?? 1)), u_thin: times(ROSE, pink), u_rose: times(ROSE, pink * f.glow), u_salmon: times(SALMON, pink * f.glow),
     u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035, f.thinDeep, f.knotDeep],
   };
   return {
@@ -311,7 +314,7 @@ export class Photo6 {
   constructor(card: Card6, h: Held6, width: number, height: number) {
     const f = card.gl.RGBA16F;
     this.card = card; this.h = h;
-    this.stars = new Stars6(card, h); this.sky = new Sky6(card, h.facts.lot); this.tone = new Tone6(card, width, height);
+    this.stars = new Stars6(card, h); this.sky = new Sky6(card, h.facts); this.tone = new Tone6(card, width, height);
     this.smooth = card.pic(width, height, f, true); this.points = card.pic(width, height, f, true); this.heaven = card.pic(width, height, f, true); this.through = card.pic(width, height, f, false);
   }
   /** The finished picture. */
@@ -329,7 +332,7 @@ export class Photo6 {
   /** The developing alone: all there is to do anew for another brightness, glow or sky. */
   develop(look: Look6, o: { colour?: number; grain?: number } = {}): PhotoJob[] {
     const x = { smooth: this.smooth, points: this.points, sky: this.heaven };
-    return [...this.tone.measure(x), ...this.tone.develop(x, look, this.h.facts.lot, o)];
+    return [...this.tone.measure(x), ...this.tone.develop(x, look, this.h.facts, o)];
   }
   free(): void { this.stars.free(); this.sky.free(); this.tone.free(); this.card.free(this.smooth, this.points, this.heaven, this.through); }
 }

@@ -8,6 +8,7 @@ import { deepIn, type Eye6, type Held6, heldOf, leftOf, longLens, perPixel, show
 import { FAR_GALAXIES, FRONT_STARS, SKY, SKY_NUMBERS, skyDirections, skyInView } from '../src/space/galaxy6-photo-sky.ts';
 import { drawnShare, faintestOld, LAWS_WIDE, lawTables, LN_AGE_SPAN, OLD_STARS, youngShare, LAWS_HIGH, strayedShare } from '../src/space/galaxy6-photo-stars.ts';
 import { armsLight, curveOf, DEVELOP, heldShare } from '../src/space/galaxy6-photo-tone.ts';
+import { MOST_FRONT, PLAIN_PRINT, printOf } from '../src/space/galaxy6-print.ts';
 import { milkyWayPlan, studioPlan } from '../src/space/galaxy6-plan.ts';
 import { newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { applyStart, startById } from '../src/space/galaxy-starts.ts';
@@ -97,7 +98,7 @@ test('the sky is fixed: a turn slides it, a nearer view spreads it, another lot 
 
 test('the camera sets itself: the arms at middle grey, light and shade there as they are to be, the bright middle held', () => {
   const { knee, stretch, dark } = curveOf(), show = (x: number): number => Math.asinh(x / knee) / stretch;
-  near(show(1), 0.46, 1e-9, 'the arms\' light'); near(show(dark), DEVELOP.sky, 1e-9, 'the sky');
+  near(show(1), 0.46, 1e-9, 'the arms\' light'); near(show(dark), PLAIN_PRINT.sky, 1e-9, 'the sky');
   near((Math.log(show(1.001)) - Math.log(show(0.999))) / (Math.log(1.001) - Math.log(0.999)), 1.35 / 2.2, 1e-4, 'light and shade');
   // blocks of a galaxy: a bright old middle, young arms; twice the light is twice the level, and the arms make it, not the middle
   const blocks = (k: number, middle: number): Float32Array => Float32Array.from({ length: 4 * 40 * 40 }, (_, i) => { const x = ((i >> 2) % 40) - 19.5, y = Math.floor((i >> 2) / 40) - 19.5, r = Math.hypot(x, y), arm = Math.exp(-(((r - 10) / 2) ** 2)); return k * ((i & 3) === 3 ? 0.6 * arm : middle * Math.exp(-r) + 0.2 * Math.exp(-r / 8) + arm); });
@@ -108,4 +109,17 @@ test('the camera sets itself: the arms at middle grey, light and shade there as 
   const most = broad[9900], held = Math.exp(most - (1 - s) * DEVELOP.soft * Math.log(1 + Math.exp((most - Math.log(DEVELOP.from)) / DEVELOP.soft))); near(show(held), DEVELOP.top, 0.02, 'the brightest hundredth');
   assert.equal(heldShare(new Float32Array(100).fill(Math.log(1.2))), 1); assert.equal(heldShare(new Float32Array(100).fill(-9)), 1);
   const four = new Float32Array(40000); broad.forEach((v, i) => { four[4 * i + 2] = v; }); assert.equal(heldShare(four, 2, 4), s);
+});
+
+test('each galaxy is taken and printed by a hand of its own, the default Milky Way as the study settled it', () => {
+  assert.equal(milkyWayPlan().s.print, PLAIN_PRINT); assert.deepEqual(printOf(7), printOf(7));
+  const all = Array.from({ length: 400 }, (_, lot) => printOf(lot)), over = (of: (p: (typeof all)[number]) => number): [number, number] => [Math.min(...all.map(of)), Math.max(...all.map(of))];
+  const within = (name: string, [a, b]: [number, number], least: number, most: number): void => assert.ok(a >= least - 1e-9 && b <= most + 1e-9 && b - a > 0.7 * (most - least), `${name}: ${a} to ${b}`);
+  within('stars before it', over((p) => p.front), 0.43, MOST_FRONT); within('far galaxies', over((p) => p.far), 0.32, 1); within('pink', over((p) => p.pink), 0.53, 1.42); within('colours', over((p) => p.vivid), 0.72, 1.1); within('red', over((p) => p.balance[0]), 0.92, 1.2);
+  within('grey', over((p) => p.grey), 0.42, 0.5); within('contrast', over((p) => p.contrast), 1.22, 1.55); within('sky', over((p) => 255 * p.sky), 4, 13);
+  // (any of them gives a curve on which the arms show at its grey and the sky at its own)
+  for (const p of all.slice(0, 20)) { const { knee, stretch, dark } = curveOf(p), show = (x: number): number => Math.asinh(x / knee) / stretch; near(show(1), p.grey, 1e-6, 'the arms'); near(show(dark), p.sky, 1e-6, 'the sky'); }
+  // more stars before a galaxy, fewer far galaxies behind it: the rest of the sky stays as it was
+  const lot = 5, D = skyDirections(lot, 4000, 3 * FRONT_STARS), e = longLens(40, 0, 0, 1000, 700), count = (front: number, far: number): number[] => { const a = skyInView(D, lot, e, 4000, 1, { front, far }), n = [0, 0]; for (let i = 0; i < a.length; i += SKY_NUMBERS) n[a[i + 3] === SKY.star ? 1 : 0]++; return n; };
+  const one = count(1, 1), many = count(3, 1), few = count(1, 0.3); assert.ok(many[1] > 2 * one[1] && many[0] === one[0]); assert.ok(few[0] < 0.6 * one[0] && few[1] === one[1]);
 });

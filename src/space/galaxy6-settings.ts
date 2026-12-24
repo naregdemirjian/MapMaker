@@ -6,6 +6,7 @@
 // kiloparsecs a unit is. Ages are in million years, gas in Suns a square parsec.
 import type { FlowLaw } from './galaxy6-flow.ts';
 import { uni } from './galaxy6-lots.ts';
+import { type Print6, printOf } from './galaxy6-print.ts';
 
 /** Half the map's width, and a galaxy's radius, in units of the plan. */
 export const EXT = 20, RADIUS = 18.396;
@@ -62,6 +63,8 @@ export interface Make6 {
   thrown: { share: number; far: readonly [number, number]; ref: number };
   /** Gas lifted above the layer (galaxy6-lifted.ts): as a share of the layer's dust, how high (units: it thins out by that), how unevenly from place to place, how clumpy. */
   lifted: { share: number; high: number; patch: number; rough: number };
+  /** How its photographs are taken and printed. */
+  print: Print6;
 }
 
 const clamp = (x: number, a: number, b: number): number => Math.min(Math.max(x, a), b);
@@ -111,7 +114,7 @@ export function settings6(d: Design6): Make6 {
       mid, mottle: 1.1 + 0.5 * f, mottleIn: 0.2, mottleOwn: 0.45, mottleSoft: 0.07, midArm: 0.8, midLength: 1.7,
     },
     thrown: { share: 0.5, far: [0.03 / u, 0.11 / u], ref: 1 },
-    lifted: { share: 0.6, high: 0.19 * Math.min(q / 1.2, 1.5), patch: 1, rough: 2.5 },
+    lifted: { share: 0.6, high: 0.19 * Math.min(q / 1.2, 1.5), patch: 1, rough: 2.5 }, print: printOf(d.lot),
   };
   // without a bar the arms and their births begin just outside the middle
   if (!bar) {
