@@ -33,12 +33,6 @@ export function lengthText(days: number): string {
   return `${Math.round(days / 365.25)} years`;
 }
 
-/** (D13004) The colour of a condition's outline: its type's colour at middling strength. */
-function outlineColour(type: FieldType): string {
-  const ramp = FIELD_TYPES[type].ramp, stop = ramp[Math.floor(ramp.length / 2)];
-  return `#${[stop[1], stop[2], stop[3]].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
-}
-
 export function FieldToolOptions() {
   const s = useStore();
   const w = s.world!;
@@ -115,9 +109,10 @@ export function FieldToolOptions() {
           </label>
         )}
         {/* (D13004) A new condition as a quiet outline of where it lies, in place of its colours. */}
-        <label className="inline" title="Its colours: strong where it is strong. An outline: a thin line round where it lies, with a faint tint.">Shown as
-          <select value={src.outline ? 'outline' : 'colours'} onChange={(e) => set({ outline: e.target.value === 'outline' ? outlineColour(type) : undefined })} data-testid="field-shown-as">
-            <option value="colours">its colours</option><option value="outline">an outline</option>
+        {/* (D13009) The usual for a new one: the outline, with its name ('' = its colours; see newConditionSource). */}
+        <label className="inline" title="An outline: a thin line round where it lies, with a faint tint and its name (the usual). Its colours: strong where it is strong. Either can be changed afterwards: press the condition on the map.">Shown as
+          <select value={s.fieldSource.outline === '' ? 'colours' : 'outline'} onChange={(e) => set({ outline: e.target.value === 'outline' ? undefined : '' })} data-testid="field-shown-as">
+            <option value="outline">an outline and its name</option><option value="colours">its colours</option>
           </select>
         </label>
         {src.shape === 'plume' && (

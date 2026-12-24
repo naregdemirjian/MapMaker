@@ -91,6 +91,17 @@ as seen from above (`i-`), the panel (`j-`).
 | `step-5/kept-project.mjs make 4318 <name>`, then `see 4317 <name>` | a project with every kind in every way it could be kept, saved by the build before, opened and photographed in each build (`ONLY=<part of a name>` for some of the pictures); `same.py` compares. The truest test: the scripts below place anew with each build's own command, and an impact placed anew has a dry crater since D13007 |
 | `step-1/kept.mjs`, `step-3/same.mjs`, `step-3/same-kinds.mjs` with `same.py` | run on the build before step 5 and after: kept ones to the pixel (`lib.mjs` opens a window whose map is 1,916 × 1,118) |
 
+## Step 6, first half (D13008, D13009): `step-6/`
+
+What was sent back after step 5 (`a-*.jpg`: before above, after below) and missiles, placed conditions, looks of one's
+own and a strike taken out (`b-*.jpg`). Part A's pictures are made with `step-5/strip.mjs` and `step-5/many.mjs`.
+
+| Script | Makes |
+|---|---|
+| `step-6/missiles.mjs 4317 '<json>'` | one missile, a salvo of dozens or hundreds in a look (or as before the looks), through its flight, with strikes at its end or none, far and near, terrain or map view, with frame times |
+| `step-6/conditions.mjs 4317 '<json>'` | conditions placed by themselves, as colours or outlines, named or not, a few and many |
+| `step-6/panels.mjs 4317` | the new panels pressed as a user presses them (a condition, a missile, a disaster's "My looks", Alt+click on one of an attack); each line says ok or FAIL |
+
 `lib.mjs`: `globe(lon, lat, altKm, days, wait)` is the globe's camera; `run(fn, arg)` runs `fn(m, s, arg)` in the app (`m`:
 `window.__mapmaker` with `bench.commands`; `s`: the store). An undo goes by the server: wait for `!s.stepping` before the
 next command.

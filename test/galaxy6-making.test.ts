@@ -55,11 +55,21 @@ test('a finer picture adds smaller flows and leaves the large ones what they are
   assert.ok(flowsOf(warmLaw(l, 0.2), 40 / 1536, 7, 0, 0, 0.12).L.every((x) => x >= 0.12));
 });
 
+test('beside the bar the dust lies in threads, with clean ground between them (D3019)', () => {
+  const { s, courses } = milkyWayPlan(), bay = (g: Float32Array): number[] => {          // (the gas beside the bar, between a third and four fifths of its half length from the middle, more than half a right angle off it)
+    const out: number[] = [], c = Math.cos(s.bar.angle), e = Math.sin(s.bar.angle);
+    for (let i = 0; i < GROUND * GROUND; i++) { const x = (((i % GROUND) + 0.5) / GROUND) * 40 - 20, y = ((Math.floor(i / GROUND) + 0.5) / GROUND) * 40 - 20, r = Math.hypot(x, y) / s.bar.half; if (r > 0.33 && r < 0.8 && Math.abs(c * x + e * y) < Math.abs(c * y - e * x)) out.push(g[i * 4]); }
+    return out.sort((a, b) => a - b);
+  };
+  const now = bay(foundation6(s, courses).plan), none = bay(foundation6({ ...s, gas: { ...s.gas, bayThreads: 0 } }, courses).plan), at = (a: number[], q: number): number => a[Math.floor(q * (a.length - 1))];
+  assert.ok(at(now, 0.95) > 3 * at(none, 0.95) && at(now, 0.95) > 4 * at(now, 0.3), `threads: ${at(now, 0.95)} against ${at(none, 0.95)} without, ${at(now, 0.3)} between them`);
+  assert.ok(at(now, 0.25) < 1.8 && at(now, 0.95) > 5 * at(now, 0.5), `the ground: ${at(now, 0.25)}, the middle ${at(now, 0.5)}`);
+});
 test('the default Milky Way\'s foundation is whole, and as much as when its lot was chosen', () => {
   const { s, courses } = milkyWayPlan(), f = foundation6(s, courses), m = (a: Float32Array, c: number): number => { let t = 0; for (let i = c; i < a.length; i += 4) t += a[i]; return t / (GROUND * GROUND); };
   for (const a of [f.plan, f.sheet, f.more, f.lights, f.bends]) assert.ok(a.every(Number.isFinite));
-  // (gas in Suns a square parsec over the whole map, and where stars may be born. The kit's own draw had 2.303 and 0.1965, the same lot of ours 2.326 and 0.191; the lot chosen since, D3012, has a sixth less gas; the bays beside the bar swept clean, D3018, a hundredth less again)
-  near(m(f.plan, 0), 1.926, 0.02, 'gas'); near(m(f.more, 2), 0.189, 0.02, 'where stars may be born');
+  // (gas in Suns a square parsec over the whole map, and where stars may be born. The kit's own draw had 2.303 and 0.1965, the same lot of ours 2.326 and 0.191; the lot chosen since, D3012, has a sixth less gas; the bays beside the bar swept clean, D3018, a hundredth less again; threads of dust on their way through them, D3019, a twentieth more)
+  near(m(f.plan, 0), 2.032, 0.02, 'gas'); near(m(f.more, 2), 0.189, 0.02, 'where stars may be born');
   for (let i = 0; i < f.plan.length; i += 4) assert.ok(f.plan[i] >= 0 && f.sheet[i + 1] > 0 && f.sheet[i + 3] > 0);
 });
 

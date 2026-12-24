@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { redGiant, starOf } from '../src/space/galaxy6-light.ts';
 import type { Made6 } from '../src/space/galaxy6-making.ts';
-import { deepIn, type Eye6, type Held6, heldOf, leftOf, longLens, perPixel, showsLifted, type V3 } from '../src/space/galaxy6-photo.ts';
+import { deepIn, type Eye6, type Held6, heldOf, leftOf, longLens, oldLight, perPixel, showsLifted, type V3 } from '../src/space/galaxy6-photo.ts';
 import { FAR_GALAXIES, FRONT_STARS, SKY, SKY_NUMBERS, skyDirections, skyInView } from '../src/space/galaxy6-photo-sky.ts';
 import { drawnShare, faintestOld, LAWS_WIDE, lawTables, LN_AGE_SPAN, OLD_STARS, youngShare, LAWS_HIGH, strayedShare } from '../src/space/galaxy6-photo-stars.ts';
 import { armsLight, curveOf, DEVELOP, heldShare } from '../src/space/galaxy6-photo-tone.ts';
@@ -12,7 +12,7 @@ import { MOST_FRONT, PLAIN_PRINT, printOf } from '../src/space/galaxy6-print.ts'
 import { milkyWayPlan, studioPlan } from '../src/space/galaxy6-plan.ts';
 import { newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { applyStart, startById } from '../src/space/galaxy-starts.ts';
-import { RADIUS } from '../src/space/galaxy6-settings.ts';
+import { MILKY_WAY_6, RADIUS, settings6 } from '../src/space/galaxy6-settings.ts';
 
 const near = (a: number, b: number, off: number, what: string): void => assert.ok(Math.abs(a - b) <= off * Math.max(Math.abs(b), 1e-9), `${what}: ${a} against ${b}`);
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -124,4 +124,12 @@ test('each galaxy is taken and printed by a hand of its own, the default Milky W
   // more stars before a galaxy, fewer far galaxies behind it: the rest of the sky stays as it was
   const lot = 5, D = skyDirections(lot, 4000, 3 * FRONT_STARS), e = longLens(40, 0, 0, 1000, 700), count = (front: number, far: number): number[] => { const a = skyInView(D, lot, e, 4000, 1, { front, far }), n = [0, 0]; for (let i = 0; i < a.length; i += SKY_NUMBERS) n[a[i + 3] === SKY.star ? 1 : 0]++; return n; };
   const one = count(1, 1), many = count(3, 1), few = count(1, 0.3); assert.ok(many[1] > 2 * one[1] && many[0] === one[0]); assert.ok(few[0] < 0.6 * one[0] && few[1] === one[1]);
+});
+
+test('the old stars are golden in round and lens-shaped galaxies, cream in spirals (D3019)', () => {
+  const younger = (kind: number): number => settings6({ ...MILKY_WAY_6, kind, bar: false }).light.younger, colour = (kind: number): V3 => oldLight(younger(kind)).bulge;
+  assert.equal(younger(-5), 0); assert.equal(younger(-2), 0); assert.equal(younger(3.25), 1); assert.equal(younger(10), 1); assert.ok(younger(1) > 0.4 && younger(1) < 0.7);
+  for (const k of [-5, 3.25]) { const [r, g, b] = colour(k); assert.ok(r > g && g > b); }
+  // (blue against green: B - V 0.98 and 0.84)
+  assert.ok(Math.abs(colour(-5)[2] - 0.673) < 0.002 && Math.abs(colour(3.25)[2] - 0.766) < 0.002, `${colour(-5)[2]} ${colour(3.25)[2]}`);
 });

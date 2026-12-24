@@ -10,7 +10,7 @@
 // The arithmetic here is the reference the field shader follows (render-engine/fields-gl.ts), and
 // what tests check.
 import type { Instant } from '../core-time/index.ts';
-import { scatterOf, scatterItems, sizeFactors, SIZE_STEPS, type Scatter } from './scatter.ts';
+import { scatterOut, scatterOf, scatterItems, sizeFactors, SIZE_STEPS, type Scatter } from './scatter.ts';
 
 /** The kinds of field, each with its own colours. */
 export type FieldType = 'radiation' | 'fire' | 'smoke' | 'flood' | 'damage' | 'drought' | 'heat' | 'custom'
@@ -107,6 +107,8 @@ export interface FieldSource {
    * colours: the area of a disaster with the Symbol look, or a condition shown as an outline.
    */
   outline?: string;
+  /** (D13009) Its name written on the map where it lies (a condition placed with the Conditions tool). */
+  label?: true;
   /**
    * (D13006) How it is dressed. `front`: with an `outline`, only what is strong now, as a soft band in that colour and no
    * line (a wildfire's burning front in the Symbol look). (D13007) The others, the Realistic look's: in place of its
@@ -200,6 +202,7 @@ export function fieldSourceOf(raw: unknown, type: FieldType = 'custom'): FieldSo
     ...(typeof r.bend === 'number' && r.bend > 0 ? { bend: Math.min(1, r.bend) } : {}),
     ...(r.hidden === true ? { hidden: true as const } : {}),
     ...(typeof r.outline === 'string' && /^#[0-9a-f]{6}$/i.test(r.outline) ? { outline: r.outline.toLowerCase() } : {}),
+    ...(r.label === true ? { label: true as const } : {}),
     ...(r.dress === 'front' || DRESSES.includes(r.dress as FieldDress) ? { dress: r.dress as FieldSource['dress'] } : {}),
     ...(typeof r.tint === 'string' && /^#[0-9a-f]{6}$/i.test(r.tint) ? { tint: r.tint.toLowerCase() } : {}),
     ...(Array.isArray(r.much) && r.much.length > 0 && r.much.length <= 4 && r.much.every((v) => typeof v === 'number' && v >= 0 && v <= 4) ? { much: r.much.slice() as number[] } : {}),
@@ -760,8 +763,10 @@ function addSources(out: ActiveSource[], id: string, name: string, lon: number, 
     const sizes = p.sizes ?? (p.sizes = scatterSizes(p.source)), items = scatterItems(p.source.scatter);
     // (More than `most` of them, as drawing allows: every so many of them, each standing for as many; they were laid out
     // at random, so those taken are spread as evenly as the rest.)
-    const every = Math.max(1, Math.ceil(items.length / Math.max(1, most)));
+    const every = Math.max(1, Math.ceil(items.length / Math.max(1, most))), gone = scatterOut(p.source.scatter);
     for (let j = 0; j < items.length; j += every) {
+      // (D13009: one taken out of the set is a thing of its own.)
+      if (gone?.has(j)) continue;
       const it = items[j], since = age - it.delay;
       // (D13008: one yet to begin is asked for too where a life is shown on the screen; it says whether it is seen.)
       if (since < 0 && !shown) continue;

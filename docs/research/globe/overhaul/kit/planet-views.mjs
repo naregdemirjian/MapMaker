@@ -2,16 +2,19 @@
 // orbit, looking down, its sunrise, its night side; and the Look panel with the camera's settings. Where its star is
 // large in its sky (D1006), two more: the planet before its star's face, and the star's edge beside the whole planet.
 // node planet-views.mjs <out> <port> <name> <preset or -> '<json of slider positions 0..1000>' [cameras]
+// (sliders: starMass, distance, eccentricity, radius, tilt, day, pressure, co2, clouds, water, heat; MORE=1 for the wider ranges.)
 // (cameras: a list of eye, true, visible; left out, all three. With CAMERAS=none, the look as it opens: for a build
 // before the cameras.)
 import { startServer, launch, newPage, wait, VIEWPORT } from '../../../../../scripts/ui-shots/lib.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ownClouds } from './clouds/own.mjs';
 const [OUT, PORT, NAME, PRESET, SLIDERS, CAMS] = process.argv.slice(2);
 const cameras = (CAMS ?? 'visible,eye,true').split(',').filter(Boolean);
 mkdirSync(OUT, { recursive: true });
 const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s]`, ...a);
 const srv = await startServer(Number(PORT), `globe-${NAME}`), browser = await launch(), page = await newPage(browser, VIEWPORT);
+await ownClouds(page);
 page.on('pageerror', (e) => log('pageerror', String(e).slice(0, 400)));
 const shot = async (n) => { await wait(page, 500); await page.screenshot({ path: join(OUT, `${NAME}-${n}.png`) }); log('shot', n, JSON.stringify(await page.evaluate(() => window.__globe?.light?.() ?? null))); };
 const text = async (id) => (await page.getByTestId(id).first().textContent().catch(() => '')) ?? '';
@@ -30,10 +33,12 @@ try {
   await page.getByTestId('studio-step-interior').click();
   await page.getByTestId('studio-seed').fill('7');
   if (PRESET && PRESET !== '-') { await page.getByTestId('studio-start-from').click(); await page.getByTestId(`studio-preset-${PRESET}`).click(); }
-  const STEP = { starMass: 'star', distance: 'star', eccentricity: 'star', radius: 'body', tilt: 'body', day: 'body', pressure: 'air', co2: 'air', clouds: 'air', water: 'air', heat: 'interior' };
+  const STEP = { starMass: 'star', distance: 'star', eccentricity: 'star', radius: 'planet', tilt: 'planet', day: 'planet', pressure: 'air', co2: 'air', clouds: 'air', water: 'air', heat: 'interior' };
   for (const [id, pos] of Object.entries(JSON.parse(SLIDERS || '{}'))) {
     const tab = page.getByTestId(`studio-step-${STEP[id] ?? 'star'}`);
     if (await tab.count()) await tab.click();
+    // (MORE=1: the wider ranges, as a tilt past 90 degrees: a planet turning the other way.)
+    if (process.env.MORE) { const m = page.getByTestId('studio-more'); if (await m.count()) await m.check(); }
     await page.getByTestId(`studio-control-${id}`).fill(String(pos));
     await wait(page, 200);
   }

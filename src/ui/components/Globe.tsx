@@ -438,6 +438,13 @@ export function GlobeLookPanel() {
         {/* (D1008) Hot ground's own light: where the planet has ground hot enough, and its own star lights it. (Not "Glow": that is the lens's, under the camera.) */}
         {invented.hot && !lamp && <Range label="Heat glow" value={heatStep(s.heatGlow)} def={heatStep(d.heatGlow)} min={0} max={HEAT_GLOWS.length - 1} step={1} format={(v) => heatGlowName(HEAT_GLOWS[v] ?? 0)} onChange={(v) => set({ heatGlow: HEAT_GLOWS[v] ?? 0 })} testId="globe-heat" hint="Hot ground gives light of its own: dull red from about 550 °C in the dark, then orange, yellow, white. True: as bright as it truly is beside its star’s light. Higher: its light that many times stronger. Off: none, and the ground as its map paints it" />}
       </Section>}
+      {/* (D1060) The planet's own weather, where it has any (air and clouds asked for in the Planet Studio): as the Earth's clouds above. */}
+      {own && invented.clouds && !lamp && <Section title="Clouds" check={{ value: s.clouds, onChange: (v) => set({ clouds: v }), testId: 'globe-clouds', hint: "The planet's own weather, from its climate: storms where its storms run, clear skies over its deserts" }}>
+        {s.clouds && <>
+          <Range label="Amount" value={s.cloudAmount} def={d.cloudAmount} min={0} max={1.5} step={0.05} format={pct} onChange={(v) => set({ cloudAmount: v })} testId="globe-cloud-amount" hint="How thick the clouds show: thinner or thicker than made" />
+          <Check label="Clouds' shadows" value={s.cloudShadows} onChange={(v) => set({ cloudShadows: v })} testId="globe-cloud-shadows" hint="The clouds' shadows on the ground, moving with the star" />
+        </>}
+      </Section>}
       {own && <Section title="Rings" check={{ value: s.rings, onChange: (v) => set({ rings: v }), testId: 'globe-rings', hint: "Saturn-like rings round the equator, casting shadows" }}>
         {s.rings && <>
           <Range label="Inner edge" value={s.ringInner} def={d.ringInner} min={1.05} max={3.5} step={0.05} format={times} onChange={(v) => set({ ringInner: v, ringOuter: Math.max(s.ringOuter, Math.min(4, v + 0.05)) })} testId="globe-ring-inner" hint="Where the rings begin, in the planet's radii from its centre" />
@@ -453,7 +460,7 @@ export function GlobeLookPanel() {
         {own && <Colour label="Sky" value={s.skyColour} def={d.skyColour} onChange={(v) => set({ skyColour: v })} testId="globe-sky-colour" hint="Colour of the sky and rim; sunsets get the opposite (red sky, blue sunsets)" />}
       </Section>}
       <Section title="The sky">
-        <Range label="Stars" value={s.stars} def={d.stars} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ stars: v })} testId="globe-stars" hint="The stars and the Milky Way (NASA's star map, from ESA's Gaia)" />
+        <Range label="Stars" value={s.stars} def={d.stars} min={0} max={3} step={0.05} format={times} onChange={(v) => set({ stars: v })} testId="globe-stars" hint="The stars and the Milky Way (made in this app)" />
         {earth && <Check label="The Moon" value={s.moon} onChange={(v) => set({ moon: v })} testId="globe-moon" hint="The Moon where it really is for the date, lit by the Sun" />}
       </Section>
       <Section title="The camera">
@@ -740,12 +747,12 @@ export function GlobeSpeedPanel() {
       <Section title="Credits">
         {/* (planets-116) An invented planet's credits name only what it shows: the stars, its own heights, rings. */}
         {own ? <div className="muted globe-credits" data-testid="globe-credits">
-          The stars: NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC (for use that is not sold).
+          The stars and the Milky Way: made in this app (no photograph and no star list).
           The planet: made in this app from its own history.{s.rings ? ' The rings\' bands: Solar System Scope (CC BY 4.0), from NASA\'s pictures of Saturn.' : ''}
         </div> : <div className="muted globe-credits" data-testid="globe-credits">
           The Earth by day: NASA Earth Observatory, Blue Marble: Next Generation. The lights at night: NASA Earth Observatory, Black Marble 2016.
           The clouds: Solar System Scope (CC BY 4.0). The Moon: NASA's Scientific Visualization Studio, from the Lunar Reconnaissance Orbiter.
-          The stars: NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC (for use that is not sold).
+          The Milky Way and the faint stars: made in this app. The bright stars' places: Wikidata (public domain, CC0).
           The heights: the app's own (Help, Data sources).
           The other planets and Saturn's rings: Solar System Scope (CC BY 4.0), from NASA's pictures.
         </div>}

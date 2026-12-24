@@ -109,6 +109,38 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   kind were prepared; the check takes no picture in those seconds, so that the ball is what stands there is not seen, only
   that it can be drawn. Its marks on the new picture: the sunlit Earth 37.9 % lit and 23.2 % blue, the Sun's glare 580 bright
   dots against 9 without, the eye opens over the night side, a giant star's face 53 % burnt out, glowing ground 38 % lit.
+- 24 December 2026, 10:40 UTC, the main session: **the light looked at, all ten sheets: good, it stays** (shown to the
+  user: `light/2-earth.jpg`, `10-your-map.jpg`, `3-day-edge.jpg`, `4-low-orbit.jpg`). Short of the mark, known: the sea bluer
+  than NASA's (the user is told and may say); the day's edge's bands narrower than the photograph's (step 3c); a dry own
+  world pale (its map's own colours); **the real Earth's clouds are blocks and blur straight down from 410 km** (given to
+  step 3a); **a hot world takes 10 s on Windows before its scene shows** (given to step 3a: find the cause).
+  **Step 3 in three sessions**: 3a the clouds' look in stills (`max`, at work, entries from D1060); 3b the clouds in time
+  (drift, seasons, light from below, cost, the panel; `high`); 3c the air and the day's edge (`xhigh`). **Beside 3a: step 4,
+  our own sky** (`xhigh`, at work, entries from D1040; it puts its sky in place and joins when ready). Two sessions on one
+  branch: each takes the branch in before a push, and **every pushed state is sound** (the checks pass, nothing new shows
+  until a session is finished: 3a's clouds stay behind a switch that is off), since either session's join carries the
+  other's commits.
+- 24 December 2026: **step 4, the app's own sky, built and joined** (D1040 to D1044; pictures:
+  `docs/research/globe/overhaul/step4/`, sheets 1 to 8, before and now). The sky behind every globe is made by the app: a
+  galaxy like ours seen from the Sun's place (`src/globe3d/sky-maker.ts`, files written by `scripts/build-globe-sky.ts` in
+  14 minutes). The real solar system's worlds get the real bright stars at their true places (Wikidata, public domain);
+  an invented world gets bright stars of its own (no Orion). **NASA's and ESA's sky is gone**: its two files, its entry in
+  the data list, its credits. Costs: files 4.1 MB against 2.0, the glow's picture four times the dots on the card.
+  **The main session's judgement: the sky is in and stays; its look goes to a second round.** Better than before: sharp
+  through a long lens, more faint stars, an invented world's own bright stars, nothing that needs a licence. Short of
+  the mark "better than the sky before": the band. South of the great lane the glow is airbrushed smooth; one lane
+  where the real band is a net of them; gold alone; away from the middle a thin even band with separate flecks, some
+  streaked alike; the Clouds a grey bar. **A fresh session, "Step 4b: the sky richer", takes that part alone**
+  (`sky-maker.ts`, `sky-noise.ts`, `scripts/build-globe-sky.ts` and the sky's data files are its from here on).
+  **The Windows check `globe`**: failed once on the mark of the eye at the day's setting, which went by the hour the
+  check ran at and failed the same with the sky before; the check's clock now stands at one moment (D1044), and it
+  **passed** (13:03 UTC, on the sky with step 3a's switched-off work and the joined copy taken in): ready after 6.7 s
+  (5.7 s at the failed run; 6.4 and 6.9 at the light's), no drawing lost, the eye at the day's setting (the meter 0.283).
+  Prepared by the card: the Earth's scene after 6.7 s (5.3 at the failed run; 1.7 and 1.9 at the light's), an invented
+  planet's after 3.9 s, a hot world's after 11.9 s: the Earth's is slower to be prepared, the larger sky's picture or
+  step 3a's longer programs, not told apart; the globe is ready no later. **For the user**: far out, the globe's nearby stars are from the HYG database (share alike):
+  the one thing of the Globe's that would hinder selling (the list: D1043). **For step 7**: the maker takes a galaxy and
+  a place; it is not fast (14 minutes).
 
 ## What the user asked for
 

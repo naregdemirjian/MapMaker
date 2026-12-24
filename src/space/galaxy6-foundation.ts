@@ -172,7 +172,7 @@ function shades(s: Make6, p: Places): Float32Array {
   return out;
 }
 
-/** The two dust lanes on the bar's leading edges: a broad swell of gas, swept to a line by the bar's own flow. What lies about the bar it has swept in there, and to the ring: the bays beside it are nearly empty (`bay`, D3018). */
+/** The two dust lanes on the bar's leading edges: a broad swell of gas, swept to a line by the bar's own flow. What lies about the bar it has swept in there, and to the ring: the bays beside it hold little (`bay`, D3018), and that in torn threads on their way in (D3019). */
 function barLanes(s: Make6, p: Places, sig: Float32Array, DX: Float32Array, DY: Float32Array): void {
   const g = s.gas, m = 100, half = s.bar.half, c0 = Math.cos(s.bar.angle), s0 = Math.sin(s.bar.angle), lot = s.lot * 1000 + 730, k = half / 4.5;
   for (const side of [1, -1]) {
@@ -198,6 +198,19 @@ function barLanes(s: Make6, p: Places, sig: Float32Array, DX: Float32Array, DY: 
       const tx = x[i0 + 3] - x[i0 - 3], ty = y[i0 + 3] - y[i0 - 3], tl = Math.hypot(tx, ty);
       for (let j = 0, px = x[i0], py = y[i0]; j < n; j++) { X[j] = px; Y[j] = py; const a = lean * (1.25 - (0.7 * j) / n) + 0.4 * way[j], c = Math.cos(a) / tl, e = (SPIN * Math.sin(a)) / tl; px += ((tx * c + ty * e) * long) / n; py += ((ty * c - tx * e) * long) / n; }
       nearLine(X, Y, n, 0.6, p, (c, i, t, d) => { const u = (i + t) / (n - 1); sig[c] += strong * Math.min(Math.max(1 + 0.5 * way[i], 0.2), 1.8) * (1 - u) ** 0.8 * Math.exp(-0.5 * (d / (wide * (1 + 1.2 * u))) ** 2); });
+    }
+    // threads in the bay behind this half of the bar: gas on its way round the bar, from the ring by the bar's other end, ever closer, into the lane
+    for (let f = 0; f < g.bayThreads; f++) {
+      const U = (j: number): number => uni(f, j, side + 7, lot + 5), n = 48, th0 = -0.12 + 0.75 * U(0) ** 1.3, long = 0.6 + 2 * U(1), a1 = 0.3 + 0.62 * U(2), pitch = Math.tan(((5 + 19 * U(3)) * Math.PI) / 180), X = new Float64Array(n), Y = new Float64Array(n), T = new Float64Array(n);
+      const way = wander(n, 0.16 * n, f, side + 7, lot + 6), fine = wander(n, 0.05 * n, f, side + 9, lot + 6), knots = wander(n, 0.09 * n, f, side + 11, lot + 6), strong = g.bayGas * (0.2 + 1.3 * U(4) ** 2.2), wide = k * g.bayWide * (0.6 + 1.6 * U(5) ** 2);
+      for (let j = 0; j < n; j++) {
+        const th = th0 + (long * j) / (n - 1), a = T[j] = a1 * Math.exp(pitch * (th - th0)) + 0.035 * way[j] + 0.01 * fine[j], u = side * a * Math.cos(th), v = -SPIN * side * a * (0.72 + 0.16 * Math.min(a, 1.2)) * Math.sin(th);
+        X[j] = half * (c0 * u - s0 * v); Y[j] = half * (s0 * u + c0 * v);
+      }
+      nearLine(X, Y, n, 0.6, p, (c, i, t, d) => {
+        const u = (i + t) / (n - 1), much = Math.min(Math.max(0.75 + 0.7 * knots[i], 0), 2) * smooth(u / 0.25) * smooth((1 - u) / 0.4) * smooth((1.08 - T[i]) / 0.2); if (!(much > 0)) return;
+        sig[c] += strong * much * Math.exp(-0.5 * (d / (wide * (1 + 0.35 * fine[i] * fine[i]))) ** 2);
+      });
     }
   }
 }
