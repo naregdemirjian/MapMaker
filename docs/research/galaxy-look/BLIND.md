@@ -453,3 +453,27 @@ other files or folders, no web search, no commands. Some of them may be photogra
 mirrored. Judge by what you see in the picture itself: its dust, stars, light, colour, edges, sky. If you recognise a galaxy, say so, but still judge the picture. Answer in this form, short: 1. A line for each picture:
 number; how likely it is computer-made in percent (0 = surely a photograph, 100 = surely computer-made); the one thing that decided you. 2. The three pictures you find least convincing as photographs, worst first, and
 for each the two or three most telling faults, with the place in the picture. 3. For the picture you trust least: what would have to change so that you would take it for a photograph?"
+
+## Round 8 (24 December 2026): the galaxy as a whole and its kinds, step 5's end (D3018)
+
+Nine fresh judges, three a set, each in another order. Sets of ten: two of ours, each with a sky and a hand of its own, among eight little-known photographs (`b5/judges.py`). The question of round 7, word for word, with "ten". No photograph
+miscalled; the highest had 12 %.
+
+| ours | judges | mean | round 7 |
+|---|---|---|---|
+| the Milky Way as the map opens (28 degrees) | 96, 96, 96 | 96 | 90 |
+| the Milky Way close in (35 degrees, zoom 2.2) | 93, 93, 95 | 94 | - |
+| lens | 97, 97, 97 | 97 | 91 |
+| two arms | 95, 92, 90 | 92 | 93 |
+| ragged | 92, 89, 78 | 86 | 95 |
+| fleecy | 82, 65, 85 | **77** | 85 |
+
+Fewer of ours in a set, and only little-known photographs beside them: a harder test than round 7's. Every one of ours was still found out.
+
+**What they named.** *The Milky Way as it opens, 3 of 3, first of all*: its golden middle, "a broad, flat golden oval with brushed streaks"; then dust "like wine-red crumbs" lying on the light, as strong on the far side as on the near one; white patches that
+do not break up into stars; hardly a galaxy in the sky behind. *Close in, 3 of 3*: "a soft brown wash brushed evenly over everything" in the middle, one lane that stops dead, without a partner on the other half; stars as pale pinpricks of one size. *Lens*: a ring "like embossed leather", grooves "like a record".
+*Two arms*: dust as strings of equal crumbs, short parallel strokes beside the middle, clusters like cotton balls. *Ragged*: equal round puffs, no shells; a few hard dark squiggles alone. *Fleecy*: its inner spiral praised ("reminds me of Hubble's NGC 3982"); further out loose spots like confetti, the rim fading evenly like a
+vignette. *In all*: the middle exactly in the middle of the picture. *What they praise in the photographs*: dust dark and sharp on the near side and faint on the far one, many unlike galaxies behind, stars of very unequal brightness, coloured spikes.
+
+**Mended since, not judged again** (one round was allowed): the brown wash, the lane without a partner that stopped dead, the lens's grooves (`b5-11-the-bar-and-the-ring.jpg`), and at least half of all far galaxies in every sky. Measured since: the light of our middle falls off as in nine real photographs, and our dust
+takes away red, green and blue as theirs does; so neither "flat" nor "wine-red" was a wrong number.
