@@ -71,6 +71,18 @@ try {
     const T = ((window as any).__drawings = {} as Record<string, { asked: number; done: number | null }>);
     const look = () => {
       const now = performance.now() / 1000;
+      // (D1061) And when the view itself first asks for a kind of world and first finds it prepared: the timer here
+      // looks only between the page's own work, and a first picture drawn by the processor holds it up for seconds.
+      const R = (window as any).__globe?.renderer;
+      if (R && !R.__timed) {
+        R.__timed = true;
+        const ready = R.ready.bind(R), seen = ((window as any).__found = {} as Record<string, { asked: number; ready: number | null }>);
+        R.ready = (kind?: string, wait?: boolean) => {
+          const ok = ready(kind, wait) as boolean, t = performance.now() / 1000, one = (seen[String(R.asked)] ??= { asked: t, ready: null });
+          if (ok && one.ready === null) one.ready = t;
+          return ok;
+        };
+      }
       for (const P of ((window as any).__globe?.renderer?.programs?.() ?? []) as Array<{ name: string; done: boolean | null }>) {
         if (!P.name.includes('(')) continue;
         const one = (T[P.name] ??= { asked: now, done: null });
@@ -256,6 +268,8 @@ try {
     log(`the same with the glow off: ${((100 * cold.lit) / cold.n).toFixed(1)}% lit`);
     if (cold.lit > 0.4 * hot.lit) fail('with the glow off the night side is still lit');
     const drawings = await page.evaluate(() => (window as any).__drawings as Record<string, { asked: number; done: number | null }>);
+    const found = await page.evaluate(() => (window as any).__found as Record<string, { asked: number; ready: number | null }>);
+    log('found prepared by the view, from its first asking:', Object.entries(found ?? {}).map(([kind, one]) => `${kind} ${one.ready === null ? 'not yet' : `after ${(one.ready - one.asked).toFixed(1)} s`}`).join(', '));
     log('prepared by the card:', Object.entries(drawings).map(([name, one]) => `${name} ${one.done === null ? '(it cannot say)' : `after ${(one.done - one.asked).toFixed(1)} s`}`).join(', '));
     // (D1061) What each part of a drawing costs the card to prepare: the programs as they are and with a part left
     // out, each prepared alone while nothing else is asked of the card, and timed to the end. (Each with a number of

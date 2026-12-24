@@ -79,7 +79,7 @@ export function weatherFrom(def: PlanetDefinition, level: number, temperature: D
     sea: by((c) => (heights[c] < 0 ? 1 : 0)), heightKm: by((c) => Math.max(0, heights[c]) / 1000), currents: by((c) => (currents ? currents[c] : 0)),
     radiusKm: now.body.radiusKm, omega: Math.abs(x.omega), retrograde: now.body.tiltDeg > 90, locked: x.tidallyLocked,
     hadleyDeg: x.hadleyEdgeDeg, cells: x.cellsPerHemisphere, gravity: x.gravityEarth, scaleHeightKm: x.air.scaleHeightKm,
-    clouds: setting, cloudAlbedo: now.atmosphere.cloudAlbedo, seed: now.seed,
+    clouds: setting, cloudAlbedo: now.atmosphere.cloudAlbedo, pressureBar: now.atmosphere.pressureBar, seed: now.seed,
   };
 }
 
