@@ -141,7 +141,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   step 3a's longer programs, not told apart; the globe is ready no later. **For the user**: far out, the globe's nearby stars are from the HYG database (share alike):
   the one thing of the Globe's that would hinder selling (the list: D1043). **For step 7**: the maker takes a galaxy and
   a place; it is not fast (14 minutes).
-- 24 December 2026: **step 3a, own planets' clouds: built and switched on** (D1060 to D1064; pictures:
+- 24 December 2026: **step 3a, own planets' clouds: built, switched on and joined** (D1060 to D1064; pictures:
   `docs/research/globe/overhaul/step3/`, sheets `1-far.jpg` to `8-card-reset.jpg`). An own planet with air has its own
   weather as clouds in "Photo": how much and where by its own climate and cloud setting; the shapes from its circulation
   (storm belts with spiral fronts, towers along the rain's line, heaps over open sea, decks over cool seas), fine shapes
