@@ -33,6 +33,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   | L9 | Route diagram | to do |
   | L10 | Survey chart | to do |
 - Open, small: how smoothly 3D turns on the user's own computer (not measured; to be asked).
+- Open, small (the control room, D12004): in windows under 1,200 wide the star map screen's top bar runs over itself (the map's list, "+ Map" and
+  the date); at 1,280 and 1,440 it no longer does.
 
 ## What the user asked for
 

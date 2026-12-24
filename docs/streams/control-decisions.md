@@ -22,8 +22,10 @@ under 1,200 wide, as before (1,280 and 1,440 are mended).
 896,000 rows) opened in the new**: not a row lost or changed; the file's format goes from 16 to 18, a backup is made first and is
 whole; the app before then says that a newer one is needed. Every map of theirs photographed in both apps on the same date: the
 same but for the panels round it, and the Solar System side by side, laid out anew (D5000).
-**Not checked**: a real Mac with its graphics card, above all the new galaxies' speed and Play with borders on the globe; saving online
-on real computers.
+**The Mac build**: run 51534793787, of `3591af10` (the mend in it; all 2,446 tests pass there too), green: the desktop app's own test and the globe
+through the Mac's graphics; its pictures looked at; the installer 199 MB. (A first run of `e45f4da9` stood in GitHub's queue for a quarter of an
+hour and was stopped.)
+**Not checked**: the user's own Mac, above all the new galaxies' speed and Play with borders on the globe; saving online on real computers.
 
 **Fable.** Not used, by the user's word. Its four main sessions sleep on (Star maps, Map Studio, Globe, Disasters); their own reminders of
 24 December (08:20 to 08:32 UTC) are paused and mine wakes nobody: they start again when the user says so. What they were to
