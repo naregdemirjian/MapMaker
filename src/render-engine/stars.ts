@@ -486,9 +486,12 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
     let tries: Array<[number, number]> = p.sl.nameSide !== 'auto' && sides[p.sl.nameSide] ? [sides[p.sl.nameSide]] : [sides.right, sides.left, sides.above, sides.below];
     // (D6018) Where names keep off the routes: the four corners are tried too, and the sides that cover least of the lines, pills and stops come first.
     if (guide && tries.length > 1 && look.on('names.offLines')) {
-      const d = gap * 0.74, cost = ([tx, ty]: [number, number]): number => guide.cost([tx - pad, ty - h / 2, tx + w + pad, ty + h / 2 + dh]);
+      const d = gap * 0.74, cost = ([tx, ty]: [number, number]): number => guide.cost([tx - pad, ty - h / 2, tx + w + pad, ty + h / 2 + dh], p.s.id);
       tries = [...tries, [p.x + d, p.y - d - h * 0.3 - dh], [p.x + d, p.y + d + h * 0.3], [p.x - d - w, p.y - d - h * 0.3 - dh], [p.x - d - w, p.y + d + h * 0.3]] as Array<[number, number]>;
-      const costs = new Map(tries.map((t) => [t, cost(t)]));
+      // Further out as well, at a small price: taken only where every place close by would cover a line, a pill or a stop.
+      const far: Array<[number, number]> = [[p.x + gap * 2.4, p.y - dh / 2], [p.x - gap * 2.4 - w, p.y - dh / 2], [p.x - w / 2, p.y - gap * 2 - h / 2 - dh], [p.x - w / 2, p.y + gap * 2 + h / 2], [p.x + gap * 1.6, p.y - gap * 1.4 - h * 0.3 - dh], [p.x + gap * 1.6, p.y + gap * 1.4 + h * 0.3], [p.x - gap * 1.6 - w, p.y - gap * 1.4 - h * 0.3 - dh], [p.x - gap * 1.6 - w, p.y + gap * 1.4 + h * 0.3]];
+      tries = [...tries, ...far];
+      const costs = new Map(tries.map((t) => [t, cost(t) + (far.includes(t) ? 8 : 0)]));
       tries = [...tries].sort((a, b) => costs.get(a)! - costs.get(b)!);
     }
     // (D6009) With room that lesser names keep clear of: a greater name first looks for a side clear of it too (the four
@@ -496,7 +499,8 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
     const covers = (tx: number, ty: number): number => { const x = tx + p.sl.dx * u, y = ty + p.sl.dy * u; return (opts.lesser ?? []).filter((b) => !(x + w + pad < b[0] || x - pad > b[2] || y + h / 2 + dh < b[1] || y - h / 2 > b[3])).length; };
     const corners: Array<[number, number]> = [[p.x + gap * 0.8, p.y - gap * 0.5 - h / 2], [p.x + gap * 0.8, p.y + gap * 0.5 + h / 2], [p.x - gap * 0.8 - w, p.y - gap * 0.5 - h / 2], [p.x - gap * 0.8 - w, p.y + gap * 0.5 + h / 2],
       [p.x - w / 2, p.y - gap - h * 1.5], [p.x - w / 2, p.y + gap + h * 1.5], [p.x + gap * 0.6, p.y - gap - h * 1.3], [p.x + gap * 0.6, p.y + gap + h * 1.3]];
-    const rounds: Array<[number, number, boolean]> = opts.lesser?.length && !must
+    // (D6018: the name of a stop stands across a power's name as a capital's does: in a diagram the stops lead.)
+    const rounds: Array<[number, number, boolean]> = opts.lesser?.length && !must && !(met > 0)
       ? [...tries.map(([a, b]): [number, number, boolean] => [a, b, false]), ...(o <= -2 ? [...(p.sl.nameSide === 'auto' ? corners.map(([a, b]): [number, number, boolean] => [a, b, false]) : []), ...[...tries].sort((a, b) => covers(a[0], a[1]) - covers(b[0], b[1])).map(([a, b]): [number, number, boolean] => [a, b, true])] : [])]
       : tries.map(([a, b]): [number, number, boolean] => [a, b, true]);
     for (const [tx, ty, may] of rounds) {

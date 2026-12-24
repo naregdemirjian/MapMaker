@@ -50,13 +50,15 @@ export interface Stop {
   points: P[]; routes: Set<string>; end: boolean;
   /** Some route through it marks its stops. */
   marked: boolean;
+  /** A line has reached it (a shot can draw a route on; a traveller's way can show only as far as it has come). */
+  shown: boolean;
   /** The heaviest line through it. */
   width: number; kind: StopKind;
   /** Its disc: the middle, the capsule's two ends where lines pass side by side, its half-size and ring; `reach`: how far it reaches from (x, y). */
   cx: number; cy: number; ends: [P, P] | null; r: number; ring: number; reach: number;
 }
 
-interface Pill { x: number; y: number; w: number; h: number; text: string; size: number; font: string; fill: string; ring: string; ink: string; alpha: number }
+interface Pill { x: number; y: number; w: number; h: number; text: string; size: number; font: string; fill: string; ring: string; ink: string; alpha: number; /** Its leg shows (see `Stop.shown`). */ show: boolean }
 
 export interface Plan { lines: Line[]; stops: Stop[]; byStar: Map<string, Stop>; pills: Pill[]; colours: Map<string, string>; z: StopSizes; u: number }
 
@@ -109,9 +111,9 @@ export function planOf(ctx: CanvasRenderingContext2D, view: View, look: Look, by
     if (points.length < 2) return;
     const legs = legsOf(route, points, view, rl, shown);
     if (!legs.length) return;
-    // A shot can draw a route on: nothing before its cue.
+    // A shot can draw a route on: nothing of it shows before its cue, but it has its place in the network from the
+    // first frame, so that no line, stop, pill or name moves when it comes.
     const share = cueShare(travel.reveal, route.id);
-    if (share !== null && share <= 0) return;
     const width = Math.max(0.5, rl.width) * u, keys = points.map(stopKey);
     // A free path is one curve of its own: it shares no leg. Legs that travel differently (a jump's leap, an arc) do not share either.
     const own = legs.map((leg): LegRef | null => {
@@ -181,18 +183,20 @@ export function planOf(ctx: CanvasRenderingContext2D, view: View, look: Look, by
       }
     }
     lines.push({ route, rl, colour: colours.get(route.id) ?? rl.colour, width, legs: dlegs, strong, faint, done, drawingOn, whole, seen, pos: at ? { x: at.x, y: at.y, angle: at.angle } : null });
-    // Its stops: where its line passes each (a shot drawing the route on shows a stop once the line has reached it).
-    const note = (key: string, at: P, through: P, star: Star | null, end: boolean): void => {
+    // Its stops: where its line passes each. A stop has its shape and place from the whole network; it shows once a line has reached it.
+    const note = (key: string, at: P, through: P, star: Star | null, end: boolean, reached: boolean): void => {
       let s = stops.get(key);
-      if (!s) stops.set(key, (s = { key, x: at[0], y: at[1], star, points: [], routes: new Set(), end: false, marked: false, width: 0, kind: 'stop', cx: at[0], cy: at[1], ends: null, r: 0, ring: 0, reach: 0 }));
-      s.points.push(through); s.routes.add(route.id); s.end ||= end; s.marked ||= rl.stops; s.width = Math.max(s.width, width);
+      if (!s) stops.set(key, (s = { key, x: at[0], y: at[1], star, points: [], routes: new Set(), end: false, marked: false, shown: false, width: 0, kind: 'stop', cx: at[0], cy: at[1], ends: null, r: 0, ring: 0, reach: 0 }));
+      s.points.push(through); s.routes.add(route.id); s.end ||= end; s.marked ||= rl.stops; s.shown ||= reached; s.width = Math.max(s.width, width);
     };
     const starAt = (k: string): Star | null => (k.startsWith('s:') ? byId.get(k.slice(2)) ?? null : null);
+    const cued = !drawingOn || share! > 0;
     dlegs.forEach((leg, i) => {
-      if ((drawingOn && i > done) || i >= seen) return;
       const n = leg.pts.length - 1, m = leg.path.length - 1;
-      note(leg.a, leg.path[0], leg.pts[0], starAt(leg.a), leg.from === 0);
-      if ((!drawingOn || i < done) && (i + 1 < seen || whole || rl.trail === 'ahead' || (at !== null && at.g >= 1))) note(leg.b, leg.path[m], leg.pts[n], starAt(leg.b), leg.to === last);
+      const from = cued && !(drawingOn && i > done) && i < seen;
+      const to = from && (!drawingOn || i < done) && (i + 1 < seen || whole || rl.trail === 'ahead' || (at !== null && at.g >= 1));
+      note(leg.a, leg.path[0], leg.pts[0], starAt(leg.a), leg.from === 0, from);
+      note(leg.b, leg.path[m], leg.pts[n], starAt(leg.b), leg.to === last, to);
     });
   }
   const byStar = new Map<string, Stop>();
@@ -213,50 +217,55 @@ export function planOf(ctx: CanvasRenderingContext2D, view: View, look: Look, by
 function pillsOf(ctx: CanvasRenderingContext2D, view: View, look: Look, lines: Line[], stops: Map<string, Stop>): Pill[] {
   const u = view.unit, out: Pill[] = [];
   const fill = look.str('diagram.fill'), ink = look.str('diagram.ink'), upper = look.on('lanes.upper'), family = fontCss(look.get('lanes.font'));
-  const taken: Box[] = [...stops.values()].filter((s) => s.marked).map((s) => [s.cx - s.reach, s.cy - s.reach, s.cx + s.reach, s.cy + s.reach]);
-  const written = new Set<string>();
+  // What a pill keeps off: the stops, with the room beside each where its name is likely to stand (wide, not tall), and the pills before it.
+  const room = Math.max(0, look.num('diagram.pillRoom')) * u;
+  const taken: Box[] = [...stops.values()].filter((s) => s.marked).map((s) => [s.cx - s.reach - room, s.cy - s.reach - room * 0.3, s.cx + s.reach + room, s.cy + s.reach + room * 0.3]);
+  const written = new Map<string, Pill | null>();
   ctx.save();
   for (const line of lines) {
     const { rl, route, legs } = line;
     if (rl.label === 'none') continue;
     const size = 12 * rl.labelSize * u, font = `600 ${size.toFixed(1)}px ${family}`;
     ctx.font = font;
-    const put = (leg: DLeg, pts: P[], text: string, colours: { fill: string; ring: string; ink: string }): void => {
+    const put = (leg: DLeg, pts: P[], text: string, colours: { fill: string; ring: string; ink: string }, show: boolean): Pill | null => {
       const box = pillBox(ctx.measureText(text).width, size);
       const mid = pointAt(pts, 0.5), along = Math.abs(Math.cos(mid.angle)) * box.w + Math.abs(Math.sin(mid.angle)) * box.h;
       const ra = stops.get(leg.a), rb = stops.get(leg.b);
-      if (!pillFits(leg.screen, along, ra?.marked ? ra.r : 0, rb?.marked ? rb.r : 0, 3 * u)) return;
+      if (!pillFits(leg.screen, along, ra?.marked ? ra.r : 0, rb?.marked ? rb.r : 0, 3 * u)) return null;
       const spots = [0.5, 0.41, 0.59, 0.33, 0.67].map((f) => pointAt(pts, f));
       const pick = firstFree(spots.map((s): Box => [s.x - box.w / 2 - 2 * u, s.y - box.h / 2 - 2 * u, s.x + box.w / 2 + 2 * u, s.y + box.h / 2 + 2 * u]), taken);
-      if (pick < 0) return;
+      if (pick < 0) return null;
       const s = spots[pick];
       taken.push([s.x - box.w / 2, s.y - box.h / 2, s.x + box.w / 2, s.y + box.h / 2]);
-      out.push({ x: s.x, y: s.y, w: box.w, h: box.h, text, size, font, ...colours, alpha: rl.opacity });
+      const pill: Pill = { x: s.x, y: s.y, w: box.w, h: box.h, text, size, font, ...colours, alpha: rl.opacity, show };
+      out.push(pill);
+      return pill;
     };
-    const shownLegs = legs.slice(0, line.drawingOn ? line.done : line.seen);
+    // Every pill has its place from the whole network; it shows once its leg does.
+    const upTo = line.drawingOn ? line.done : line.seen;
     if (rl.label === 'name') {
       // The route's name, once, as a badge in its colour on its longest leg.
       const named = route.name.trim() || (route.travel?.who.trim() ?? ''), text = upper ? named.toUpperCase() : named;
-      if (!text || !shownLegs.length) continue;
-      const leg = shownLegs.reduce((a, b) => (b.screen > a.screen ? b : a));
-      put(leg, leg.pts, text, { fill: line.colour, ring: line.colour, ink: luminance(line.colour) > 0.45 ? '#14171d' : '#ffffff' });
+      if (!text || !legs.length) continue;
+      const longest = legs.reduce((a, b, i) => (b.screen > legs[a].screen ? i : a), 0), leg = legs[longest];
+      put(leg, leg.pts, text, { fill: line.colour, ring: line.colour, ink: luminance(line.colour) > 0.45 ? '#14171d' : '#ffffff' }, longest < upTo);
       continue;
     }
     const total = legs.reduce((a, l) => a + l.distance, 0), years = rl.label === 'time' ? travelYears(route, total) : null;
-    for (const leg of shownLegs) {
+    legs.forEach((leg, i) => {
       let text = '';
       if (rl.label === 'distance') text = legLengthText(leg.distance);
       else if (years === 0) text = 'jump';
       else if (years !== null) text = yearsText(total > 0 ? (years * leg.distance) / total : years);
-      if (!text) continue;
+      if (!text) return;
       if (upper) text = text.toUpperCase();
-      // A leg several routes share has one length: written once, in the middle of the bundle.
+      // A leg several routes share has one length: written once, in the middle of the bundle; it shows with the first of them.
       if (rl.label === 'distance' && leg.bundle) {
-        if (written.has(leg.bundle)) continue;
-        written.add(leg.bundle);
-        put(leg, leg.path, text, { fill, ring: ink, ink });
-      } else put(leg, leg.pts, text, { fill, ring: line.colour, ink });
-    }
+        const before = written.get(leg.bundle);
+        if (before !== undefined) { if (before && i < upTo) before.show = true; return; }
+        written.set(leg.bundle, put(leg, leg.path, text, { fill, ring: ink, ink }, i < upTo));
+      } else put(leg, leg.pts, text, { fill, ring: line.colour, ink }, i < upTo);
+    });
   }
   ctx.restore();
   return out;
@@ -310,6 +319,7 @@ function lineDash(look: Look, line: Line): { dash: number[]; width: number } {
 /** The travellers on their way: the chosen sign on a small disc with a ring in the route's colour, the name beside it in a pill. */
 function drawTravellers(ctx: CanvasRenderingContext2D, plan: Plan, look: Look): void {
   const u = plan.u, fill = look.str('diagram.fill'), ink = look.str('diagram.ink'), upper = look.on('lanes.upper');
+  const off: Box[] = [...plan.pills.filter((q) => q.show).map((q): Box => [q.x - q.w / 2, q.y - q.h / 2, q.x + q.w / 2, q.y + q.h / 2]), ...plan.stops.filter((s) => s.marked && s.shown).map((s): Box => [s.cx - s.reach, s.cy - s.reach, s.cx + s.reach, s.cy + s.reach])];
   ctx.save();
   for (const line of plan.lines) {
     const { rl, route, pos } = line;
@@ -327,7 +337,11 @@ function drawTravellers(ctx: CanvasRenderingContext2D, plan: Plan, look: Look): 
       const size = 12 * u * Math.max(0.8, rl.labelSize), font = `600 ${size.toFixed(1)}px ${fontCss(look.get('lanes.font'))}`, text = upper ? who.toUpperCase() : who;
       ctx.font = font;
       const box = pillBox(ctx.measureText(text).width, size);
-      drawPill(ctx, { x: pos.x + r * 1.9 + 5 * u + box.w / 2, y: pos.y - r * 1.9 - box.h * 0.2, w: box.w, h: box.h, text, size, font, fill, ring: line.colour, ink, alpha: 1 }, u);
+      // Beside the traveller, at the first of its four corners that covers no pill and no stop.
+      const dx = r * 1.9 + 5 * u + box.w / 2, dy = r * 1.9 + box.h * 0.2;
+      const spots: P[] = [[pos.x + dx, pos.y - dy], [pos.x + dx, pos.y + dy], [pos.x - dx, pos.y - dy], [pos.x - dx, pos.y + dy]];
+      const at = spots[Math.max(0, firstFree(spots.map((s): Box => [s[0] - box.w / 2, s[1] - box.h / 2, s[0] + box.w / 2, s[1] + box.h / 2]), off))];
+      drawPill(ctx, { x: at[0], y: at[1], w: box.w, h: box.h, text, size, font, fill, ring: line.colour, ink, alpha: 1, show: true }, u);
     }
   }
   ctx.restore();
@@ -383,7 +397,7 @@ export function drawDiagramRoutes(ctx: CanvasRenderingContext2D, view: View, d: 
   // a stop in open space, and every stop of a look that draws its stars another way, here.
   const withStars = look.kind('stars') === 'stops';
   for (const s of plan.stops) {
-    if (!s.marked || (s.star && withStars)) continue;
+    if (!s.marked || !s.shown || (s.star && withStars)) continue;
     ctx.globalAlpha = 1;
     drawDisc(ctx, s, fill, ink);
   }
@@ -394,10 +408,10 @@ export function drawDiagramRoutes(ctx: CanvasRenderingContext2D, view: View, d: 
     if (tip) { ctx.globalAlpha = line.rl.opacity; ctx.fillStyle = fill; ctx.strokeStyle = line.colour; ctx.lineWidth = Math.max(1, 1.6 * u); ctx.beginPath(); ctx.arc(tip[0], tip[1], Math.max(2.4 * u, line.width * 0.62), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
   }
   ctx.globalAlpha = 1;
-  for (const p of plan.pills) drawPill(ctx, p, u);
+  for (const p of plan.pills) if (p.show) drawPill(ctx, p, u);
   drawTravellers(ctx, plan, look);
   ctx.restore();
-  return plan.lines.map((line) => ({ id: line.route.id, pts: line.legs.flatMap((l) => l.pts) }));
+  return plan.lines.filter((line) => line.strong.length || line.faint.length).map((line) => ({ id: line.route.id, pts: line.legs.flatMap((l) => l.pts) }));
 }
 
 // ---------------------------------------------------------------- the stars as stops (`stars.kind`: stops)
@@ -453,7 +467,7 @@ export function drawStopStars(a: StarsArgs): void {
       continue;
     }
     const stop = plan?.byStar.get(s.id);
-    if (stop?.marked) { stopsToDraw.push({ p, s: stop }); continue; }
+    if (stop?.marked && stop.shown) { stopsToDraw.push({ p, s: stop }); continue; }
     // Off every route (or on one that marks no stops): a small dot, as faint as the look says; a capital or a major star a little larger.
     const onLine = !!stop, r = stopReach(look, sl, s) * u * tone.scale * Math.sqrt(k);
     ctx.globalAlpha = (onLine ? 1 : off) * (dimmed(s) ? 0.45 : 1) * tone.alpha;
@@ -489,8 +503,8 @@ export interface NameGuide {
   on(id: string): number;
   /** How far the star's stop reaches from it (pixels): the name stands clear of it. Null: the star has no disc. */
   body(id: string, own: number): number | null;
-  /** How much of the lines, pills and other stops a name in this box would cover. */
-  cost(box: Box): number;
+  /** How much of the lines, pills and other stops the name of star `id` would cover in this box. */
+  cost(box: Box, id: string): number;
 }
 
 /**
@@ -505,23 +519,24 @@ export function nameGuide(ctx: CanvasRenderingContext2D, view: View, stars: Star
   ctx.save();
   const plan = planOf(ctx, view, look, byId, new Set(stars.map((s) => s.id)), travel);
   ctx.restore();
-  const u = view.unit, off: Array<{ box: Box; weight: number }> = [];
+  const u = view.unit, off: Array<{ box: Box; weight: number; star?: string }> = [];
   if (offLines) {
     const step = 7 * u;
     for (const line of plan.lines) {
       const half = line.width / 2 + 1.5 * u;
-      for (const set of [...line.strong, ...line.faint]) for (let i = 1; i < set.length; i++) {
+      // (The whole of every line, also the part a shot has not drawn yet: a name stands still while a line grows.)
+      for (const { pts: set } of line.legs) for (let i = 1; i < set.length; i++) {
         const a = set[i - 1], b = set[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
         for (let k = 0; k <= n; k++) { const x = a[0] + ((b[0] - a[0]) * k) / n, y = a[1] + ((b[1] - a[1]) * k) / n; off.push({ box: [x - half, y - half, x + half, y + half], weight: 1 }); }
       }
     }
     for (const p of plan.pills) off.push({ box: [p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2], weight: 60 });
-    for (const s of plan.stops) if (s.marked) off.push({ box: [s.cx - s.reach, s.cy - s.reach, s.cx + s.reach, s.cy + s.reach], weight: 90 });
+    for (const s of plan.stops) if (s.marked) off.push({ box: [s.cx - s.reach, s.cy - s.reach, s.cx + s.reach, s.cy + s.reach], weight: 90, star: s.star?.id });
   }
   return {
     on: (id) => plan.byStar.get(id)?.routes.size ?? 0,
     body: (id, own) => { const s = plan.byStar.get(id); return s?.marked && (discs || look.kind('routes') === 'diagram') ? s.reach * Math.max(0.4, Math.min(3, discs ? own : 1)) : null; },
-    cost: (box) => { let c = 0; for (const o of off) if (box[0] < o.box[2] && box[2] > o.box[0] && box[1] < o.box[3] && box[3] > o.box[1]) c += o.weight; return c; },
+    cost: (box, id) => { let c = 0; for (const o of off) if (o.star !== id && box[0] < o.box[2] && box[2] > o.box[0] && box[1] < o.box[3] && box[3] > o.box[1]) c += o.weight; return c; },
   };
 }
 

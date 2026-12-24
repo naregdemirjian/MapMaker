@@ -71,7 +71,7 @@ const BASE: LookValues = {
   // switches, which are off in every look before it: names by the routes, the key's list of routes).
   'diagram.colours': 'each', 'diagram.c1': '#e23a3a', 'diagram.c2': '#1f78c8', 'diagram.c3': '#1c9c55', 'diagram.c4': '#f2a516',
   'diagram.c5': '#8546c2', 'diagram.c6': '#12a3b4', 'diagram.c7': '#d9449c', 'diagram.c8': '#7d5b3c',
-  'diagram.gap': 1.5, 'diagram.part': 40, 'diagram.casing': 1.5, 'diagram.jump': 'dots', 'diagram.ahead': 0.3,
+  'diagram.gap': 1.5, 'diagram.part': 40, 'diagram.casing': 1.5, 'diagram.jump': 'dots', 'diagram.ahead': 0.3, 'diagram.pillRoom': 26,
   'diagram.stop': 6.6, 'diagram.ring': 2.1, 'diagram.meet': 1.3, 'diagram.end': 1.4, 'diagram.open': 0.7, 'diagram.fill': '#ffffff', 'diagram.ink': '#1b1f27', 'diagram.capital': true,
   'stops.off': 0.5, 'stops.offSize': 1, 'names.routes': 'rule', 'names.meetWeight': false, 'names.offLines': false,
   'legend.routeList': false, 'legend.routeTime': true, 'legend.routeMost': 12, 'diagram.panelRound': 10, 'diagram.scaleBar': true,

@@ -20,7 +20,7 @@ import { frameOf, frameRoom, framed, starsOf, starsKeyed, territoryOf, dateHand 
 
 const NEW_KEYS = [
   'diagram.colours', 'diagram.c1', 'diagram.c2', 'diagram.c3', 'diagram.c4', 'diagram.c5', 'diagram.c6', 'diagram.c7', 'diagram.c8',
-  'diagram.gap', 'diagram.part', 'diagram.casing', 'diagram.jump', 'diagram.ahead',
+  'diagram.gap', 'diagram.part', 'diagram.casing', 'diagram.jump', 'diagram.ahead', 'diagram.pillRoom',
   'diagram.stop', 'diagram.ring', 'diagram.meet', 'diagram.end', 'diagram.open', 'diagram.fill', 'diagram.ink', 'diagram.capital',
   'stops.off', 'stops.offSize', 'names.routes', 'names.meetWeight', 'names.offLines',
   'legend.routeList', 'legend.routeTime', 'legend.routeMost', 'diagram.panelRound', 'diagram.scaleBar',
