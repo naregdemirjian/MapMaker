@@ -64,13 +64,13 @@ function shapeOf(o: Trial): number[][][] {
   if (m.bar) { const a = Math.PI - (m.bar.angle * Math.PI) / 180, h = m.bar.half * f; lines.push([[-h * Math.cos(a), -h * Math.sin(a), 2], [h * Math.cos(a), h * Math.sin(a), 2]]); }
   return lines;
 }
-/** The same studio galaxy in the look before this one (5), as the studio draws it: a picture's bytes. */
+/** The same studio galaxy in the look before this one (5), as the studio draws it: a picture's bytes (`best`: its photograph at rest, at its sharpest; else as soon as it is whole). */
 let old: GalaxyVolume | null = null;
-async function oldOf(o: Trial, lat: number, lon: number, zoom: number, W: number, H: number): Promise<Uint8Array> {
+async function oldOf(o: Trial, lat: number, lon: number, zoom: number, W: number, H: number, best = false): Promise<Uint8Array> {
   const d = trialDesign(o), g = { ...summaryOf(d), kind: 'invented', v: 2, design: d } as any, v = makeSpaceView({ ...spaceCamera(zoom), lat, lon }, W, H, d.dials.size * 1.2, false, galaxyLens(g)); old ??= new GalaxyVolume();
   for (let n = 0; ; n++) {
-    const r = old.design(g, appearanceOf(undefined), v, 1, performance.now(), { draft: 'quick', again: !n }); if (n % 300 === 299) console.log(JSON.stringify({ ...r, canvas: 0 }));
-    if (r && (r.done || (r.full && r.samples >= 3)) && (r.shown ?? 1) >= 1) { const c = new OffscreenCanvas(W, H), x = c.getContext('2d')!; x.drawImage(r.canvas as any, 0, 0, W, H); const a = x.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H * 3); for (let i = 0; i < W * H; i++) for (let k = 0; k < 3; k++) out[i * 3 + k] = a[i * 4 + k]; return out; }
+    const r = old.design(g, appearanceOf(undefined), v, 1, performance.now(), best ? {} : { draft: 'quick', again: !n }); if (n % 300 === 299) console.log(JSON.stringify({ ...r, canvas: 0 }));
+    if (r && (r.done || (!best && r.full && r.samples >= 3)) && (r.shown ?? 1) >= 1) { const c = new OffscreenCanvas(W, H), x = c.getContext('2d')!; x.drawImage(r.canvas as any, 0, 0, W, H); const a = x.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H * 3); for (let i = 0; i < W * H; i++) for (let k = 0; k < 3; k++) out[i * 3 + k] = a[i * 4 + k]; return out; }
     await new Promise((q) => setTimeout(q, 5));
   }
 }
