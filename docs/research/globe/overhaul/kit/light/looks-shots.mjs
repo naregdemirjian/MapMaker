@@ -1,6 +1,6 @@
 // Every look of the globe on a map with borders (an example project): node looks-shots.mjs <root> <out> <port> [example]
 import { join, resolve } from 'node:path'; import { mkdirSync } from 'node:fs';
-const [ROOT, OUT, PORT, EX = 'empires'] = process.argv.slice(2); mkdirSync(OUT, { recursive: true });
+const [ROOT, OUT, PORT, EX = 'end-of-empires'] = process.argv.slice(2); mkdirSync(OUT, { recursive: true });
 const { startServer, launch, newPage, wait, openExample } = await import(join(resolve(ROOT), 'scripts/ui-shots/lib.mjs'));
 const srv = await startServer(Number(PORT), `looks-${PORT}`), browser = await launch(), page = await newPage(browser);
 try {
