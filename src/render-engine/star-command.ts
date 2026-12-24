@@ -37,11 +37,13 @@ const crisp = (v: number, w: number): number => (Math.round(w) % 2 ? Math.floor(
  * The ground (`space.kind`: screen): the classic background (its colours from the middle to the edges, its
  * darkened corners) and, over it, the screen's own light towards the middle and its fine level lines. Both belong
  * to the sheet: they are drawn in the frame itself and stay still when the map is slid, turned or zoomed. The lines
- * are whole pixels apart on the picture, at any zoom of the map, so they never beat against it.
+ * are whole pixels apart on the picture, at any zoom of the map, so they never beat against it. Light and lines are
+ * the ground itself (the background's layer in an export): so faint a wash, kept as a layer of its own, would lose
+ * its colour to rounding.
  */
 export function drawScreen(a: GroundArgs): void {
   a.classic();
-  if (!a.parts.nebula) return;
+  if (!a.parts.base) return;
   const { ctx, view, look } = a, u = view.unit, own = view.own, colour = look.str('screen.colour');
   ctx.save();
   ctx.setTransform(a.frame);
@@ -115,7 +117,7 @@ export function hatchInside(mask: CanvasRenderingContext2D, path: Path2D, pl: Po
  * and heavier than occupied ground.
  */
 export function hatchStripes(ctx: CanvasRenderingContext2D, colour: string, u: number, wide: boolean, m: { tx: number; ty: number }, look: Look): CanvasPattern | null {
-  const period = hatchPeriod(look.num('hatch.otherGap') * (wide ? 1.7 : 1), u), weight = Math.max(0.6, look.num('hatch.line') * (wide ? 2 : 1.3) * u);
+  const period = hatchPeriod(look.num('hatch.otherGap') * (wide ? 1.7 : 1), u), weight = Math.max(0.6, look.num('hatch.line') * (wide ? 2.2 : 1.6) * u);
   return linesPattern(ctx, period, weight, colour, hatchAngles(Number(look.str('hatch.angle'))).other, m);
 }
 
@@ -193,8 +195,8 @@ function brackets(ctx: CanvasRenderingContext2D, x: number, y: number, reach: nu
  * sign as the classic looks draw it, in place of the brackets; its glow is how strongly it shares the screen's
  * glow; light spikes mean nothing on a display and are passed over. A dimmed star is a small pale hollow sign, a
  * hidden one (the editing view) a broken ring. A second claimant is a broken outline round the sign in its colour;
- * the groups that mark their stars are fine rings. `part`: 'glow' the soft light alone (a layer of an export of its
- * own), 'body' the signs.
+ * the groups that mark their stars are fine rings. `part`: 'glow' the soft light alone, 'body' the signs (both go
+ * into the stars' own layer of an export, the light under the signs).
  */
 export function drawBlips(ctx: CanvasRenderingContext2D, view: View, placed: Placed[], scene: StarScene, cfg: SlabCfg, look: Look, marks: StarMarks | null, part: 'glow' | 'body'): void {
   const u = view.unit, zoom = view.camera.zoom, glow = glowOf(look);

@@ -57,8 +57,8 @@ export function drawBearingRings(ctx: CanvasRenderingContext2D, view: View, radi
   ctx.lineCap = 'butt';
   // ---- The finer rings, all in one stroke.
   ctx.setLineDash(dashOf(look.str('grid.dash'), u));
-  ctx.strokeStyle = rgba(colour, strength * 0.7);
-  ctx.lineWidth = Math.max(0.5, 0.8 * wide * u);
+  ctx.strokeStyle = rgba(colour, strength * 0.5);
+  ctx.lineWidth = Math.max(0.5, 0.75 * wide * u);
   ctx.beginPath();
   for (const g of plan.rings) if (!g.strong && crosses(g.ly * pxPerLy)) ring(g.ly * pxPerLy);
   ctx.stroke();
@@ -71,8 +71,8 @@ export function drawBearingRings(ctx: CanvasRenderingContext2D, view: View, radi
     ctx.beginPath(); for (const g of strong) ring(g.ly * pxPerLy); ctx.stroke();
     ctx.setLineDash(dashOf(look.str('grid.dash'), u));
   }
-  ctx.strokeStyle = rgba(colour, Math.min(1, strength * 1.35));
-  ctx.lineWidth = Math.max(0.6, 1.3 * wide * u);
+  ctx.strokeStyle = rgba(colour, Math.min(1, strength * 1.7));
+  ctx.lineWidth = Math.max(0.6, 1.4 * wide * u);
   ctx.beginPath(); for (const g of strong) ring(g.ly * pxPerLy); ctx.stroke();
   ctx.setLineDash([]);
 
@@ -134,7 +134,8 @@ export function drawBearingRings(ctx: CanvasRenderingContext2D, view: View, radi
     ctx.lineWidth = Math.max(0.6, 1 * wide * u);
     ctx.beginPath();
     const font = `600 ${size.toFixed(1)}px ${family}`;
-    const figureAt = edge + out * ((12 * tl + 5) * u + size * 0.85);
+    // The figures always stand outside the rim, clear of the map: beyond the ticks where the ticks point outwards.
+    const figureAt = edge + (out > 0 ? (12 * tl + 5) * u : 6 * u) + size * 0.85;
     const placed: Array<[string, number, number]> = [];
     for (const t of ticks) {
       if (crowded && !t.long) continue;
