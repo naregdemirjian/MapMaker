@@ -78,16 +78,16 @@ uniform vec4 u_warp;
 float level(vec2 p) { float r = length(p), k = clamp((r - u_warp.y) / u_warp.z, 0.0, 1.0); k *= k * (3.0 - 2.0 * k); return u_warp.x * k * k * (p.y * cos(u_warp.w) - p.x * sin(u_warp.w)) / max(r, 1e-3); }
 #ifdef OWN
 // (D3021) a studio galaxy's bent edges and its flare (galaxy-side.ts: warpZ, flareAt): all that lies in the disc rides them
-uniform vec4 u_bend; uniform vec3 u_flare; uniform vec2 u_lifts;          // (u_lifts: how high the lifted gas may stand in all; how much taller it is)
+uniform vec4 u_bend; uniform vec3 u_flare; uniform vec2 u_lifts;          // (u_lifts: how high the lifted gas may stand in all; how much more slowly it thins with height, over how high it stands: the threads are the same, not drawn out)
 float flareAt(vec2 p) { float t = clamp((length(p) - u_flare.y) / u_flare.z, 0.0, 1.0); return 1.0 + u_flare.x * t * t * (3.0 - 2.0 * t); }
 float bent(vec2 p) { float r = length(p), d = max(min(r, 2.5 * u_bend.y) - u_bend.y, 0.0) / u_bend.y; return u_bend.x * d * d * dot(p, u_bend.zw) / max(r, 1e-3); }
 float plane(vec2 p) { return level(p) + bent(p); }
 #define UP_TO u_lifts.x
-#define TALL u_lifts.y
+#define SLOWER(z) exp(min(abs(z) * u_lifts.y, 2.0))
 #else
 #define plane level
 #define UP_TO ${MET.up.toFixed(2)}
-#define TALL 1.0
+#define SLOWER(z) 1.0
 #endif
 vec2 within(vec3 o, vec3 d) {
   float a = max(dot(d.xy, d.xy), 1e-6), b = -dot(o.xy, d.xy) / a, c = b * b - (dot(o.xy, o.xy) - ${(MET.out ** 2).toFixed(1)}) / a; if (c <= 0.0) return vec2(0.0, -1.0);
@@ -98,26 +98,26 @@ vec2 within(vec3 o, vec3 d) {
 export const MET_FS = `${HEAD}precision highp sampler3D;
 uniform sampler3D u_body; uniform sampler2D u_over; uniform vec2 u_middle; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_scale, u_which; uniform vec4 u_size; out vec4 o;
 ${WITHIN}
-float at(vec3 p, float lod) { return textureLod(u_body, vec3(p.xy / ${LIFTED.side}, (p.z - plane(p.xy)) / (TALL * ${(2 * LIFTED.reach).toFixed(2)}) + 0.5), lod).x / TALL; }
+float at(vec3 p, float lod) { return textureLod(u_body, vec3(p.xy / ${LIFTED.side}, (p.z - plane(p.xy)) / ${(2 * LIFTED.reach).toFixed(2)} + 0.5), lod).x; }
 void main() {
   o = vec4(0.0, 0.0, 0.0, 1.0); vec2 px = gl_FragCoord.xy / u_size.xy * u_size.zw - u_middle; vec3 v = px.x * u_right + px.y * u_up, d = normalize(u_forward * u_focal + v), s = u_target + v * u_scale; vec2 w = within(s, d); if (w.y <= w.x) return;
   float l = (w.y - w.x) / ${MET.shares}.0, fine = max(1.2 * u_scale, 0.03), n = clamp(ceil(l / (4.0 * fine)), 1.0, 20.0), dt = l / n, sum = 0.0, lod = max(log2(0.25 * dt / ${(LIFTED.side / LIFTED.n).toFixed(4)}) - 0.4, 0.0);
   for (float i = 0.5; i < n; i += 1.0) {
-    vec3 p = s + (w.x + l * u_which + dt * i) * d; float c = textureLod(u_over, p.xy / ${(2 * EXT).toFixed(1)} + 0.5, 0.0).x; if (c < 1e-4 || abs(p.z - plane(p.xy)) > TALL * ${LIFTED.reach.toFixed(2)}) continue;
-    float m = at(p, lod + 2.0); if (m * c * dt > 0.004) m = 0.25 * (at(p - 0.375 * dt * d, lod) + at(p - 0.125 * dt * d, lod) + at(p + 0.125 * dt * d, lod) + at(p + 0.375 * dt * d, lod)); sum += c * m;
+    vec3 p = s + (w.x + l * u_which + dt * i) * d; float c = textureLod(u_over, p.xy / ${(2 * EXT).toFixed(1)} + 0.5, 0.0).x; if (c < 1e-4 || abs(p.z - plane(p.xy)) > ${LIFTED.reach.toFixed(2)}) continue;
+    float m = at(p, lod + 2.0); if (m * c * dt > 0.004) m = 0.25 * (at(p - 0.375 * dt * d, lod) + at(p - 0.125 * dt * d, lod) + at(p + 0.125 * dt * d, lod) + at(p + 0.375 * dt * d, lod)); sum += c * m * SLOWER(p.z - plane(p.xy));
   }
   o.x = sum / n;
 }`;
 /** How a studio galaxy stands from the side, as the programs take it; how high its lifted gas may stand. */
-export const upTo = (s: Side6): number => LIFTED.reach * s.tall + 0.25 + bendMost(s);
-export const sideValues = (s: Side6): Record<string, Value> => ({ u_bend: s.bend, u_flare: [s.flare - 1, FLARE_FROM * RADIUS, (1.05 - FLARE_FROM) * RADIUS], u_lifts: [upTo(s), s.tall] });
+export const upTo = (s: Side6): number => LIFTED.reach + 0.25 + bendMost(s);
+export const sideValues = (s: Side6, high = 1): Record<string, Value> => ({ u_bend: s.bend, u_flare: [s.flare - 1, FLARE_FROM * RADIUS, (1.05 - FLARE_FROM) * RADIUS], u_lifts: [upTo(s), (1 - 1 / s.tall) / high] });
 /** What the rays of a view at rest meet, made ready (nothing for a view whose it is already: `key`). */
 export function metJobs(card: Card6, l: Lifted6, e: Eye6, eye: Record<string, Value>, warp: readonly number[], key = '', side: Side6 | null = null): MakeJob<'rays'>[] {
   if (key && side) key += `|${JSON.stringify(side)}`;
   if (key && l.key === key) return [];
   const by = Math.min(1, Math.sqrt(MET.most / (e.width * e.height))), w = Math.ceil(by * e.width), h = Math.ceil(by * e.height), said = (k: string): MakeJob<'rays'> => ({ kind: 'rays', units: 1, step: 1, weight: 1, draw: () => { l.key = k; } });
   if (!l.met || l.met.w !== w || l.met.h !== h) { card.free(l.met); l.met = card.pic(w, h, card.gl.R16F, true, null, MET.shares); }
-  const met = l.met, fs = side ? MET_FS.replace(HEAD, `${HEAD}#define OWN\n`) : MET_FS, v: Record<string, Value> = { ...(side ? sideValues(side) : {}), ...eye, u_warp: warp, u_body: l.body, u_over: l.over, u_size: [w, h, e.width, e.height] };
+  const met = l.met, fs = side ? MET_FS.replace(HEAD, `${HEAD}#define OWN\n`) : MET_FS, v: Record<string, Value> = { ...(side ? sideValues(side, l.high) : {}), ...eye, u_warp: warp, u_body: l.body, u_over: l.over, u_size: [w, h, e.width, e.height] };
   return [said(''), ...Array.from({ length: MET.shares }, (_, i) => card.pass<'rays'>('rays', met, FULL_VS, fs, () => ({ ...v, u_which: i }), 0.4, i)), said(key)];
 }
 /** What the rays and the stars' light ask for it: the lifted gas on a ray (o + t d) at t, a place so high over the plane; `k`: where in the picture the ray ends (0 to 1). */

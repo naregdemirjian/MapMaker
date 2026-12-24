@@ -70,6 +70,7 @@ Sheet made(vec2 p, float h) {
 #ifdef OWN
 float g_steep = 0.0;          // (how steeply the bent edges rise at most where the sheet was last asked: a ray along the disc meets it none the less)
 Sheet sheet(vec2 p, float h) {
+  if (u_bend.x == 0.0 && u_flare.x == 0.0) return made(p, h);
   float f = flareAt(p), b = bent(p), l = level(p), d = max(length(p) - u_bend.y, 0.0) / u_bend.y; g_steep = 2.5 * abs(u_bend.x) * d / u_bend.y; Sheet a = made(p, l + (h - b - l) / f);
   a.z = l + (a.z - l) * f + b; a.z2 = l + (a.z2 - l) * f + b; a.s *= f; a.s2 *= f; return a;
 }
