@@ -2,12 +2,14 @@
 
 ## Decision entry (D6015)
 
-**D6015 (24 December). The template "Command table".**
-**Why.** A tactical display, for a map that is used to give orders: the third template that is another drawing.
-**What.** Template `command-table`, after the Antique chart; `command` and `holo-table` untouched. 38 new settings.
-- **Display** (`space.kind: screen`): the classic ground, lit towards the middle in `screen.colour`, with fine level
-  lines whole pixels apart. Both are the sheet's: still as the map slides. **Glow** (`screen.glow`, 0 = crisp): one
-  or two wide faint strokes under each bright stroke, a soft disc under held and ranked blips; no blur filter.
+**D6015 (24 December). The template "Command table"** (round 2, the same day, folded in).
+**Why.** A tactical display for giving orders. **What.** Template `command-table`, after the Antique chart;
+`command` and `holo-table` untouched; 40 new settings.
+- **Display** (`space.kind: screen`): the classic ground (the sketch's blue-black), barely lit towards the middle in
+  `screen.colour`, fine level lines whole pixels apart: the sheet's, still as the map slides. **Glow** (`screen.glow`,
+  0 = crisp): wide faint strokes under bright strokes, a soft disc under held and ranked blips; no blur filter.
+  **One setting recolours the display** (`screen.hue`, degrees): its light and lines, rings and bearings, frame,
+  panels' ink, header, date, stars' names, unclaimed blips and brackets turn; powers, routes, warnings never.
 - **Rings with bearings are the grid's** (`grid.kind: bearings`; the map's grid switch shows them). Every tenth
   light-year stronger and labelled; a rim with ticks every 5°, longer every 10°, three-digit figures every 30°. 000
   points where the map's compass points; figures stay level, turn with the map; in 3D all lie in the map's plane.
@@ -17,35 +19,34 @@
 - **Blips** (`stars.kind: blips`): held = solid diamond in the holder's colour; unclaimed = hollow square in the
   stars' colour; capitals and major stars in corner brackets. A star's own colour is its sign's, whoever holds it;
   its size scales the sign; a chosen symbol replaces the brackets; spikes are passed over. Stalks are the classic.
-- **Tags**: names in spaced capitals of the fixed-width face; under capitals and major stars (`names.data` says
-  which) the star's own class, brightness and height. A power's name is a boxed tag in its colour
-  (`territory.nameTag`), level, at the territory's anchor or beside it where that covers fewer named stars.
-- Routes (`routes.kind: display`): the classic lines with the glow, each leg's length in ly. Range rings dashed,
-  with name and reach. Regions (`regions.style: display`): nebula and rift dotted with a faint fill, hazard
-  warning hatching, zone a plain outline; **an unknown kind is drawn as a nebula**.
+- **Tags**: names in spaced capitals of the fixed-width face, **a held star's name tinted by its holder**
+  (`names.holderTint`, any look; 0.7 here); under capitals and major stars (`names.data`) the star's own class,
+  brightness, height. A power's name is a boxed tag (`territory.nameTag`), level, clear of named stars where it can.
+- Routes (`routes.kind: display`): the classic lines with the glow, each leg's length in ly (**in every look a
+  leg that rounds to 0.0 now gets none**). Range rings dashed, with name and reach. Regions (`regions.style:
+  display`): nebula and rift dotted, hazard warning hatching, zone outlined; **an unknown kind is a nebula**.
 - **Frame** (`frame.kind: display`): corner marks; a header with title, subtitle and the map's own facts (radius,
   powers holding ground now, stars shown, the date where the map has dates); lit-cornered panels; a ticked scale.
-**Measured.** 13 other looks flat and 6 in 3D, in the app at 1,916 × 1,118, before and after (38 pictures): **largest
-difference 0**. Layers against the full picture: flat largest 4 of 255 (mean 0.05), 3D 28 (0.06); a shot exported
-with 17 layers: largest 9, mean 0.28, none over 12. A border in motion: six days, four pictures or more. Each
-setting changes the picture. **One frame** (median of 15, 1,274 × 970, software drawing), Atlas | Command Display |
-Command table | glow 0: flat whole 41 | 22 | 56 | 52 ms; closer 60 | 28 | 80 | 76; 3D 131 | 115 | 125 | 127.
-`npm test` 2,467 pass, 0 fail (joined); `test/star-command` 10; `e2e/star-command` 9 of 9, `star-map` 20, `-atlas` 8, `-antique` 8.
-**Shared files changed:** none. The renderer (the parent's, f8dd2166) gained `starCount` and `dated` for the header.
-**Tried and not kept.** The screen's light as a layer of its own, and the classic dark corners (a faint wash loses
-colour to rounding: mean 0.6). The blips' glow in the glow layer. Figures inside the rim. Six strokes for the band.
-**Falls short.** `screen.colour` tints the screen's light and lines only: grid, frame, names and panels keep their
-own colours, so another colour of display takes several settings. The ground is lighter and greener than the
-sketch's; names are not tinted by power. Closer in, a power's tag can lie partly outside the picture. A shot that
-shows its date has the date in the header too (`display.date` turns it off). The hatching does not grow with the
-zoom. The glow layer of an export stays empty. A flat frame costs a third more than the Atlas's.
-**Faults found, not this step's.** A leg between two stars of one system is labelled "0.0 ly" (every look). Drawn
-alone, the `starGlow` layer is not told who holds a star (`needsBorders`, renderer): so the blips' glow moved.
+**Measured.** Empty ground, sketch | new: outside the rings 3, 11, 14 | 3, 10, 14; inside 3, 11, 14 | 4, 13, 16.
+13 other looks flat and 6 in 3D at 1,916 × 1,118 before and after, both rounds (38 pictures): **largest difference
+0**, 0 labels differ: no other template writes lengths, and the plan's map drew no 0.0 label before (the rule: a unit
+test). Layers against the full picture: flat largest 4 of 255 (mean 0.05), 3D 30 (0.07); a shot's 17 layers: 9
+(0.28). A border in motion: six days, four pictures or more. Each setting changes the picture. One frame (median
+of 15), Atlas | Command Display | Command table: flat 41 | 22 | 56 ms; closer 60 | 28 | 80; 3D 131 | 115 | 125.
+`npm test` 2,468 pass, 0 fail; `test/star-command` 11; `e2e/star-command` 9 of 9, `star-map` 20, `-atlas` 8, `-antique` 8.
+**Shared files changed:** none. Renderer: `starCount`, `dated` (the parent); by its leave one line, `holders: marks.rings`.
+**Tried and not kept.** The screen's light as a layer of its own, the classic dark corners (rounding: mean 0.6);
+the blips' glow in the glow layer; figures inside the rim; six strokes for the band; a green, well-lit ground.
+**Falls short.** The hue setting does not turn the ground itself (near black) nor regions' colours. Closer in, a
+power's tag can lie partly outside the picture. The hatching does not grow with the zoom. An export's glow layer
+stays empty (alone it is not told who holds a star: `needsBorders`, renderer). A flat frame costs a third more than
+the Atlas's. Until a shot sets `Furniture.dateShown`, its header repeats the date.
 
 ## For the area's page
 
-- Pictures: `L8-whole` (classic Command Display | sketch | new), `-whole-large`, `-closer` (classic | new; there is
-  no closer sketch), `-3d`, `-real-stars`, `-real-closer`, `-real-3d`, `-shot`, `-poster` (`.jpg`).
+- Pictures (all remade in round 2): `L8-whole` (classic Command Display | sketch | new), `-whole-large`, `-closer`
+  (classic | new; there is no closer sketch), `-3d`, `-real-stars`, `-real-closer`, `-real-3d`, `-shot`, `-poster`,
+  `-colours` (the one hue setting at 40, 230 and 300) (`.jpg`).
 - **L8 is built**: template "Command table" (`command-table`); Command Display and Holo Table unchanged.
 - New files: `src/render-engine/star-command.ts` (the drawings), `src/render-engine/star-bearings.ts` (rings with
   bearings), `src/star-look/bearings.ts`, `star-data.ts`, `display-marks.ts` (pure), `test/star-command.test.ts`,
@@ -61,7 +62,14 @@ alone, the `starGlow` layer is not told who holds a star (`needsBorders`, render
   star drawing's `keyRows` gets a fourth argument (does any power hold ground); a frame's furniture `upper` (the key
   in capitals); `Furniture.starCount` and `.dated`.
 - General switches any template may use: `territory.nameTag` (with `territory.tagPanel`), `lanes.upper`,
-  `places.upper`, `regions.nameUpper`, `regions.style: display`, `routes.kind: display`.
+  `places.upper`, `regions.nameUpper`, `regions.style: display`, `routes.kind: display`, `names.holderTint`.
+- **One date in a shot:** `headerFacts` (`src/render-engine/star-command.ts`) reads `f.dateShown` of the
+  `Furniture` it is handed (the optional field is declared in `star-routes.ts`); true: the header's date is left out,
+  the other facts stay. Nothing sets it yet: the shot's side (renderer, `src/presentation/`) is the parent's.
+- **The app's buttons over the key:** the display frame hands out what the view would need: the renderer's
+  `lastPanels` / `keepClear` holds every panel of this frame too (checked in `e2e/star-command.e2e.ts`).
+- A display's own colours go through `displayInk` (`star-look/display-marks.ts`); a later part that should turn
+  with `screen.hue` passes its colour through it.
 - A new kind of region gets its display drawing in `drawDisplayRegion` and its key sample in
   `displayRegionSample` (`star-command.ts`, `DISPLAY_KINDS`); an unknown kind is drawn as a nebula.
 - Routes now have a second drawing, so the Routes page shows its chooser.
@@ -76,5 +84,7 @@ alone, the `starGlow` layer is not told who holds a star (`needsBorders`, render
   blips; territory glow | light | flat | wash | hatch; routes lines | display; frame none | atlas | chart | display;
   grid rings | squares | hexagons | bearings; regions soft | engraved | display.
 - The screen's light and lines are drawn in the `background` layer, the blips' glow in the `stars` layer.
-- There is no single accent colour for the whole display: `screen.colour` is the screen's light and lines.
+- One setting recolours the whole display: `screen.hue` (a hue turn in degrees); `screen.colour` is the screen's
+  light and lines alone.
+- `names.holderTint` (a held star's name in its holder's colour) is a setting of the names, for any look.
 - The number of shipped looks is 14 (4 templates, 10 classic).

@@ -9,7 +9,7 @@ import { THEMES, THEME_BY_ID, themeProblem } from '../src/star-look/themes.ts';
 import { resolveLook, withTheme, withValues, galleryGroups, themeList, EMPTY_LOOK } from '../src/star-look/look.ts';
 import { frameRoomOf, hasFrame } from '../src/star-look/frame-room.ts';
 import { bearingText, bearingOnMap, bearingOf, bearingTicks, ringPlan, ringText } from '../src/star-look/bearings.ts';
-import { dataShown, classText, brightnessText, heightLine, starDataLine, holderTinted } from '../src/star-look/star-data.ts';
+import { dataShown, classText, brightnessText, heightLine, starDataLine, holderTinted, legLengthText } from '../src/star-look/star-data.ts';
 import { screenGlow, mapFacts, hatchAngles, hatchPeriod, blipRadius, bracketOf, tagBox, BLIP, hueTurn, displayInk } from '../src/star-look/display-marks.ts';
 import { frameOf, frameRoom, framed, starsOf, starsKeyed, territoryOf, dateHand } from '../src/render-engine/star-templates.ts';
 import { headerFacts, blipRows, blipReach, blipSize } from '../src/render-engine/star-command.ts';
@@ -264,6 +264,12 @@ test('one setting recolours the whole display, and a held star\'s name takes a s
   assert.notEqual(displayInk((k) => amber.get(k), '#3fe0c5'), '#3fe0c5');
   assert.equal(displayInk((k) => lookOf('command', { 'screen.hue': 230 }).get(k), '#3fe0c5'), '#3fe0c5', 'a look without a screen never turns');
   assert.equal(FIELD.get('screen.hue')!.when![0], 'space.kind');
+  // A leg's length: none where it rounds to 0.0 (two stars of one system), in every look.
+  assert.equal(legLengthText(5.74), '5.7 ly');
+  assert.equal(legLengthText(0.05), '0.1 ly');
+  assert.equal(legLengthText(0.04), '');
+  assert.equal(legLengthText(0), '');
+  assert.equal(legLengthText(NaN), '');
   // The holder's tint: none at 0 or for a star nobody holds; the holder's colour itself at 1.
   assert.equal(holderTinted('#cdf6ef', '#d2603f', 0), '#cdf6ef');
   assert.equal(holderTinted('#cdf6ef', undefined, 0.55), '#cdf6ef');
