@@ -109,6 +109,17 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   kind were prepared; the check takes no picture in those seconds, so that the ball is what stands there is not seen, only
   that it can be drawn. Its marks on the new picture: the sunlit Earth 37.9 % lit and 23.2 % blue, the Sun's glare 580 bright
   dots against 9 without, the eye opens over the night side, a giant star's face 53 % burnt out, glowing ground 38 % lit.
+- 24 December 2026, 10:40 UTC, the main session: **the light looked at, all ten sheets: good, it stays** (shown to the
+  user: `light/2-earth.jpg`, `10-your-map.jpg`, `3-day-edge.jpg`, `4-low-orbit.jpg`). Short of the mark, known: the sea bluer
+  than NASA's (the user is told and may say); the day's edge's bands narrower than the photograph's (step 3c); a dry own
+  world pale (its map's own colours); **the real Earth's clouds are blocks and blur straight down from 410 km** (given to
+  step 3a); **a hot world takes 10 s on Windows before its scene shows** (given to step 3a: find the cause).
+  **Step 3 in three sessions**: 3a the clouds' look in stills (`max`, at work, entries from D1060); 3b the clouds in time
+  (drift, seasons, light from below, cost, the panel; `high`); 3c the air and the day's edge (`xhigh`). **Beside 3a: step 4,
+  our own sky** (`xhigh`, at work, entries from D1040; it puts its sky in place and joins when ready). Two sessions on one
+  branch: each takes the branch in before a push, and **every pushed state is sound** (the checks pass, nothing new shows
+  until a session is finished: 3a's clouds stay behind a switch that is off), since either session's join carries the
+  other's commits.
 
 ## What the user asked for
 
