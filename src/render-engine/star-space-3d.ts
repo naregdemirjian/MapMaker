@@ -116,7 +116,7 @@ export class Ground3D {
     });
     spaceMeter.squares = this.now.length; spaceMeter.squaresMade = made;
     // (At rest the ground is done: what it was made from is large, and only a value being tried would use it again.)
-    if (!moving && !left) { host.dust = null; card.free('dustRaw', 'dustTmp', 'dust', 'dustGens', 'light'); }
+    if (!moving && !left) { host.dust = null; card.free('dustRaw', 'dustTmp', 'dust', 'dustGens', 'dustTint', 'light'); }
     spaceMeter.generations = 1 + Math.max(0, ...this.now.map(({ k: kl }) => kl.gens.filter((g) => generationWeight(g.size * perLy, Math.max(1, look.num('dust.againFrom')), look.num('dust.againTo')) > 0).length));
     return left;
   }
@@ -137,7 +137,7 @@ export class Ground3D {
     gl.disable(gl.BLEND);
     const g = card.target(`g3${slot}`, n, n, 2, 'all');
     card.into(g);
-    const u = card.use(card.program('ground3', SH.VS_FULL, S3.FS_GROUND));
+    const u = card.use(d.tint ? card.program('ground3Tint', SH.VS_FULL, SH.tinted(S3.FS_GROUND)) : card.program('ground3', SH.VS_FULL, S3.FS_GROUND));
     host.composeDust(card, u, look, d, level.ppl / perLy);
     // "Stronger towards that side" is measured across the picture: the picture this camera has from straight above.
     const m = flatOf(cam), side = (look.num('dust.side') * Math.PI) / 180;

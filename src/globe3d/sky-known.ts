@@ -42,7 +42,8 @@ export interface SkyKnown {
  * (between `veilLeast` and `veilMost` degrees): crowded clumps run together into one dark cloud of their own shape,
  * and its fine shapes are the maker's, by lot. An atlas cloud with no clump named brings less (`thin`, against a
  * clump), as one small soft blot (`thinWide`, `thinLeast`, `thinMost`); a cloud of the older lists (found by eye on
- * photographs: the small dark clouds that show against the band) less still (`old`; `oldWide`, `oldLeast`,
+ * photographs: the small dark clouds that show against the band) hardly any (`old`: measured against the sky before, a
+ * cloud of those lists dims the band no more than its place among the atlas's clouds does, D1052; `oldWide`, `oldLeast`,
  * `oldMost`), never deeper through its middle than `oldDeep`. Between the clouds the thin dust near the place is as
  * thick as the listed clouds stand close (`haze`: its optical depth where one clump stands a square degree; an atlas
  * cloud with no clump counts `crowdThin` of a clump, an older list's `crowdOld`; evened over `crowdWide` degrees; it
@@ -62,11 +63,11 @@ export interface SkyKnown {
  */
 export const KNOWN_RULES = {
   dust: 1.6, veilWide: 2.5, veilLeast: 2.2, veilMost: 3.2, thin: 0.25, thinWide: 0.7, thinLeast: 0.5, thinMost: 1.2,
-  old: 0.15, oldWide: 1.5, oldLeast: 0.6, oldMost: 1.6, oldDeep: 0.5,
-  haze: 0.6, crowdWide: 3, crowdThin: 0.6, crowdOld: 0.1, hazeReach: 1.5,
+  old: 0.03, oldWide: 1.5, oldLeast: 0.6, oldMost: 1.6, oldDeep: 0.5,
+  haze: 0.6, crowdWide: 3, crowdThin: 0.6, crowdOld: 0, hazeReach: 1.5,
   high: 0.06, nearest: 0.12, farthest: 2.5,
   great: 6, near: 5, longLeast: 1.6, longMost: 3,
-  dense: 0.15, denseThin: 0.15, denseOld: 0.5, link: 0.9, strand: 0.25, core: 0, coreWide: 0.8, coreLeast: 0.5, coreMost: 1.0,
+  dense: 0.15, denseThin: 0.15, denseOld: 1, link: 0.9, strand: 0.25, core: 0, coreWide: 0.8, coreLeast: 0.5, coreMost: 1.0,
   cell: 15,
 };
 

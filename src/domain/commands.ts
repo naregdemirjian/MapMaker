@@ -1333,7 +1333,7 @@ function regionShape(world: World, spaceId: string, cfg: StarMapSettings, p: { p
   throw new Error('A region is drawn by hand or wrapped round stars.');
 }
 
-const REGION_WORDS: Record<RegionKind, string> = { nebula: 'nebula', hazard: 'hazard', rift: 'rift', zone: 'zone' };
+const REGION_WORDS: Record<RegionKind, string> = { nebula: 'nebula', dust: 'dust cloud', hazard: 'hazard', rift: 'rift', zone: 'zone' };
 function regionWords(r: StarRegionRow): string {
   const kind = REGION_WORDS[(REGION_KIND_IDS.has(r.kind as RegionKind) ? r.kind : 'zone') as RegionKind];
   return r.name.trim() ? `the ${kind} "${r.name.trim()}"` : `a ${kind}`;

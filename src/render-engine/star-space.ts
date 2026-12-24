@@ -11,7 +11,7 @@
 // Sliding the map costs only the putting together, the stars and the lens.
 // Design and trial: docs/research/star-maps/looks/ (PLAN.md, BUILD.md, trial/space.py, trial/flat.py).
 import type { Look, StarLook } from '../star-look/look.ts';
-import { hexLinear, castOf, generationWeight, dustLight, starFlux, starReach, luminosity, hollowSize, usualLight, lightHeldBack, seedOf, digest, latticeAt, regionMask, pcg, STAR_LIGHT, QUALITY_SCALE, autoStep, type AutoStep, type SpaceQuality, type RGB } from '../star-look/space-math.ts';
+import { cloudSizeOf, cloudEdge, cloudTint, CLOUD_AMOUNT, hexLinear, castOf, generationWeight, dustLight, starFlux, starReach, luminosity, hollowSize, usualLight, lightHeldBack, seedOf, digest, latticeAt, regionMask, pcg, STAR_LIGHT, QUALITY_SCALE, autoStep, type AutoStep, type SpaceQuality, type RGB } from '../star-look/space-math.ts';
 import * as SH from './star-space-shaders.ts';
 import { VS_STAR3D } from './star-space-3d-shaders.ts';
 import { Ground3D, type SpaceDeep } from './star-space-3d.ts';
@@ -27,8 +27,8 @@ export interface SpaceStar {
    */
   own?: Pick<StarLook, 'colour' | 'scale' | 'glow' | 'spikes' | 'dustLight'>;
 }
-/** A nebula or rift the user drew: its outline in light-years. */
-export interface SpaceRegion { id: string; kind: 'nebula' | 'rift'; ring: Array<[number, number]>; colour: string }
+/** A nebula, a rift or (D6020) a dust cloud the user drew: its outline in light-years. `tint`: a dust cloud's own colour, where it has one (plain dust otherwise). */
+export interface SpaceRegion { id: string; kind: 'nebula' | 'rift' | 'dust'; ring: Array<[number, number]>; colour: string; tint?: string }
 
 /** Where the picture is and how the map lies in it. */
 export interface SpaceFrame {
@@ -217,7 +217,7 @@ export class StarSpace {
   private failed = 0;
   /** The dust map in hand: its place on the map (light-years), its points to a light-year, and what it was made from. */
   /** (Also set by star-space-3d.ts while it makes a square of ground.) */
-  dust: { x: number; y: number; w: number; h: number; ppl: number; cols: number; rows: number; key: string; lightKey: string; /** (D6007) The generations kept apart because the zoom may change their weight while this dust map is stretched: each one's size (light-years) and the weight it was counted in with. */ gens: Array<{ size: number; made: number }> } | null = null;
+  dust: { x: number; y: number; w: number; h: number; ppl: number; cols: number; rows: number; key: string; lightKey: string; /** (D6020) A dust cloud on it has a colour of its own: the picture `dustTint` goes with it. */ tint?: boolean; /** (D6007) The generations kept apart because the zoom may change their weight while this dust map is stretched: each one's size (light-years) and the weight it was counted in with. */ gens: Array<{ size: number; made: number }> } | null = null;
   private kept: Kept | null = null;
   /** (D6013) The ground's pictures of a map seen in 3D. (Also used by star-space-out.ts.) */
   readonly ground = new Ground3D();
@@ -531,16 +531,19 @@ export class StarSpace {
     clouds(S, 0, 0);
     // The nebulae and rifts the user drew, each added over its own box.
     const seen = new Set<string>();
+    /** (D6020) The dust clouds with a colour of their own, to be drawn once more into the picture of the dust's colour. */
+    const tints: Array<() => void> = [];
+    d.tint = false;
     if (regions.length) {
-      const u = card.use(card.program('region', SH.VS_REGION, SH.FS_REGION));
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
       gl.bindVertexArray(card.quad);
       const warm = hexLinear(look.str('nebula.warm')), cool = hexLinear(look.str('nebula.cool'));
       for (const r of regions) {
+        const u = card.use(r.kind === 'dust' ? card.program('cloud', SH.VS_REGION, SH.FS_CLOUD) : card.program('region', SH.VS_REGION, SH.FS_REGION));
         seen.add(r.id);
-        const mk = String(digest(r.ring.flat()));
+        const slim = r.kind === 'dust', mk = `${digest(r.ring.flat())}${slim ? 's' : ''}`;
         let mask = card.masks.get(r.id);
-        const shape = mask?.key === mk ? null : regionMask(r.ring);
+        const shape = mask?.key === mk ? null : regionMask(r.ring, 96, slim);
         if (!mask || mask.key !== mk) {
           if (!shape) continue;
           if (mask) gl.deleteTexture(mask.tex);
@@ -555,7 +558,34 @@ export class StarSpace {
         const { box, size } = mask;
         // (D6012) The region's own cloud: how much of it, how ragged, how much it glows and hides, and its lot.
         const own = look.cloud(r.id);
-        const R = Math.max(3, size * 0.42), rs = (seedOf(r.id) + Math.imul(own.seed, 7919)) >>> 0;
+        const rs = (seedOf(r.id) + Math.imul(own.seed, 7919)) >>> 0;
+        if (r.kind === 'dust') {
+          // (D6020) Dust placed by hand: the look's own kind of dust, its clouds as large as the look's or as suits a small outline.
+          const C = cloudSizeOf(size, S);
+          const L: Array<[number, number, number, number]> = [[0.5, 11.3, 4.1, 3], [0.5, -7.1, 23.7, 3], [C / (0.467 * size), 40.1, -13.3, 5], [1.25, 0.7, -3.1, 13], [1.6, 3.3, -1.7, 3], [1.6, 17.9, 6.2, 3], [2.3, 5.1, 2.2, 13], [6.1, -4.4, 9.9, 11]];
+          const I = new Uint32Array(16), F = new Float32Array(16), O = new Float32Array(8), seeds = new Uint32Array(8);
+          L.forEach(([f, ox, oy, most], i) => {
+            const at = latticeAt((box[0] / C) * f + ox, (box[1] / C) * f + oy);
+            I.set(at.cell, i * 2); F.set(at.part, i * 2); O[i] = layers(C, f, most, i < 3 || i === 4 || i === 5 ? Math.min(most, 2) : 1); seeds[i] = pcg(rs + 31 + i);
+          });
+          const edge = cloudEdge(own.soft);
+          const draw = (tintOut: boolean): void => {
+            gl.uniform2uiv(u('uI'), I); gl.uniform2fv(u('uF'), F); gl.uniform1fv(u('uOct'), O); gl.uniform1uiv(u('uSeed'), seeds);
+            gl.uniform2f(u('uStep'), 1 / (d.ppl * C), 1 / (d.ppl * C));
+            gl.uniform2f(u('uStart'), (box[0] - d.x) * d.ppl, (box[1] - d.y) * d.ppl);
+            gl.uniform4f(u('uBox'), (box[0] - d.x) / d.w, (box[1] - d.y) / d.h, box[2] / d.w, box[3] / d.h);
+            gl.uniform1f(u('uShape'), L[2][0]); gl.uniform1f(u('uRagged'), own.ragged); gl.uniform2f(u('uEdge'), edge[0], edge[1]);
+            gl.uniform1f(u('uAmount'), CLOUD_AMOUNT * own.strength); gl.uniform1f(u('uWarp'), look.num('dust.billows')); gl.uniform1f(u('uThreads'), threads); gl.uniform1f(u('uKnots'), knots);
+            gl.uniform1f(u('uTintOut'), tintOut ? 1 : 0); gl.uniform3f(u('uTint'), ...cloudTint(r.tint ?? ''));
+            // (The dust so far is read only by the second pass, which does not draw into it.)
+            card.bind(0, mask!.tex); gl.uniform1i(u('uMask'), 0); card.bind(1, tintOut ? raw.tex[0] : mask!.tex); gl.uniform1i(u('uAll'), 1);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          };
+          draw(false);
+          if (r.tint && own.strength > 0) tints.push(() => { card.use(card.program('cloud', SH.VS_REGION, SH.FS_CLOUD)); draw(true); });
+          continue;
+        }
+        const R = Math.max(3, size * 0.42);
         const L: Array<[number, number, number, number]> = [[0.6, 3, 8, 3], [0.6, -6, 1, 3], [0.9, 40.1, -13.3, 5], [2.1, 7.7, 1.9, 13], [3.1, 1.7, 4.9, 12], [1.5, -5, 2, 11], [1, 9, 0, 4]];
         const I = new Uint32Array(14), F = new Float32Array(14), O = new Float32Array(7), seeds = new Uint32Array(7);
         L.forEach(([f, ox, oy, most], i) => {
@@ -571,6 +601,16 @@ export class StarSpace {
         gl.uniform3f(u('uColour'), ...hexLinear(r.colour)); gl.uniform3f(u('uWarm'), ...warm); gl.uniform3f(u('uCool'), ...cool);
         card.bind(0, mask.tex); gl.uniform1i(u('uMask'), 0);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      // (D6020) The colour of the dust, where a cloud has one of its own: each such cloud's colour by its share of all the dust there
+      // (the look's and every region's: the generations that follow multiply all alike, so the shares hold).
+      if (tints.length) {
+        const tint = card.target('dustTint', d.cols, d.rows);
+        card.into(tint); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.bindVertexArray(card.quad);
+        for (const t of tints) t();
+        d.tint = true;
+        card.into(raw);
       }
       gl.disable(gl.BLEND);
     }
@@ -695,6 +735,8 @@ export class StarSpace {
     const raw = card.target('dustRaw', d.cols, d.rows, 2, true), lw = wide ?? d, light = card.target(wide ? 'wlight' : 'light', Math.max(4, Math.ceil(lw.cols / 2)), Math.max(4, Math.ceil(lw.rows / 2)), 2);
     card.bind(0, card.target('dust', d.cols, d.rows).tex[0]); card.bind(1, raw.tex[1]); card.bind(2, light.tex[0]); card.bind(3, light.tex[1]);
     gl.uniform1i(u('uDust'), 0); gl.uniform1i(u('uEmis'), 1); gl.uniform1i(u('uLight'), 2); gl.uniform1i(u('uWay'), 3);
+    // (D6020) Only the programs made for a dust map with a coloured cloud on it know this picture (`tinted`).
+    if (d.tint) { card.bind(7, card.target('dustTint', d.cols, d.rows).tex[0]); gl.uniform1i(u('uTintMap'), 7); }
     gl.uniform3f(u('uKappa'), ...kappaOf(look));
     const blue = look.num('light.blue'), mixTo = (a: RGB, b: RGB, f: number): RGB => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
     gl.uniform3f(u('uBlue'), ...mixTo([1, 1, 1], [0.80, 1.0, 1.36], blue));
@@ -720,7 +762,8 @@ export class StarSpace {
     const gl = card.gl, t = card.target('all', W, H, 2), d = this.dust, k = W / frame.w, unit = frame.unit * k;
     card.into(t);
     if (!dustOn || !d) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); return; }
-    const u = card.use(wide ? card.program('composeWide', SH.VS_FULL, SH.FS_COMPOSE_WIDE) : card.program('compose', SH.VS_FULL, SH.FS_COMPOSE));
+    const fs = wide ? SH.FS_COMPOSE_WIDE : SH.FS_COMPOSE, name = wide ? 'composeWide' : 'compose';
+    const u = card.use(d.tint ? card.program(`${name}Tint`, SH.VS_FULL, SH.tinted(fs)) : card.program(name, SH.VS_FULL, fs));
     const m = frame.map, det = m[0] * m[3] - m[1] * m[2], i = [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det];
     // A point of the picture (as worked out, W by H) to light-years.
     gl.uniform3f(u('uMx'), i[0] / k, i[2] / k, -(i[0] * m[4] + i[2] * m[5])); gl.uniform3f(u('uMy'), i[1] / k, i[3] / k, -(i[1] * m[4] + i[3] * m[5]));
@@ -819,7 +862,7 @@ const scaled = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 export function keysOf(look: Look, stars: SpaceStar[], regions: SpaceRegion[]): { starKey: number; regionKey: number } {
   return {
     starKey: digest(stars.flatMap((s) => (s.own ? [s.x, s.y, s.height, s.absMag, seedOf(s.cls), seedOf(s.own.colour), s.own.dustLight] : [s.x, s.y, s.height, s.absMag, seedOf(s.cls)]))),
-    regionKey: digest(regions.flatMap((r) => { const c = look.cloud(r.id); return [seedOf(r.id + r.kind + r.colour), c.strength, c.ragged, c.glow, c.hides, c.seed, ...r.ring.flat()]; })),
+    regionKey: digest(regions.flatMap((r) => { const c = look.cloud(r.id); return [seedOf(r.id + r.kind + r.colour + (r.tint ?? '')), c.strength, c.ragged, c.glow, c.hides, c.seed, c.soft, ...r.ring.flat()]; })),
   };
 }
 /** How strongly dust dims red, green and blue light: more for blue (it reddens what lies behind). */

@@ -376,7 +376,7 @@
   {
     "id": "globe-sky",
     "name": "The sky behind the Globe: the app's own (made by the app, from no photograph and no star map), with the real bright stars' places and the real sky's dark and glowing clouds' places from Wikidata",
-    "version": "The app's sky maker (src/globe3d/sky-maker.ts with sky-clouds.ts and sky-known.ts; D1040, D1045): a galaxy like ours seen from the Sun's place. The real bright stars: Wikidata's query service, everything in a constellation brighter than magnitude 7 (9,915 stars; those brighter than 6.5 are used). The real sky's clouds: Wikidata's query service, the catalogued dark clouds (7,128: where each stands and which list names it) and clouds of glowing gas (504: where each stands, and its magnitude and distance where Wikidata has one)",
+    "version": "The app's sky maker (src/globe3d/sky-maker.ts with sky-clouds.ts and sky-known.ts; D1040, D1045, D1049 to D1052): a galaxy like ours seen from the Sun's place. The real bright stars: Wikidata's query service, everything in a constellation brighter than magnitude 7 (9,915 stars; those brighter than 6.5 are used). The real sky's clouds: Wikidata's query service, the catalogued dark clouds (7,128: where each stands and which list names it) and clouds of glowing gas (504: where each stands, and its magnitude and distance where Wikidata has one)",
     "source": "https://www.wikidata.org (the real bright stars and the real clouds' places; the rest is the app's own work)",
     "licence": "The sky's glow, its faint stars and an invented world's bright stars are the app's own work: no licence is needed. The real bright stars' places, brightness and kind, and the places of the real sky's catalogued dark clouds and glowing clouds (facts only: no picture, no map of the sky's light or dust), are Wikidata's structured data, in the public domain under Creative Commons Zero (CC0 1.0). Its page Wikidata:Licensing (https://www.wikidata.org/wiki/Wikidata:Licensing, read 24 December 2026) says: \"All structured data (i.e. the main, Property, Lexeme, and EntitySchema namespaces) is released into the public domain under Creative Commons Zero.\" No credit is required; one is given.",
     "credit": "The bright stars' places and the real clouds' places: Wikidata (public domain, CC0).",
@@ -394,11 +394,11 @@
       },
       {
         "file": "sky-glow.webp",
-        "sha256": "3c4798f82b1e83609b8155f3e04d7bfd11bb82ab32d935b325f2dffd2943af59"
+        "sha256": "4ecbda35ef65bfb81db2f9cd0c7709057109cf424a97d99264ee3eb3676de0f2"
       },
       {
         "file": "sky-stars.bin",
-        "sha256": "3fc6ab6c286c9cdd9d8fb4385e4983e3e8883d8044f12b1194e460e9cc1c4722"
+        "sha256": "e2bf135eb739c4bcfbef327e1178301e5191b6a815fe5f132538b8ece0ec3869"
       },
       {
         "file": "sky-stars-earth.bin",
@@ -406,7 +406,7 @@
       },
       {
         "file": "sky-stars-own.bin",
-        "sha256": "e94420ae8a8ce28f903fa2650f2b9aca550edb35fc60bf4fcf37279ae83cbab6"
+        "sha256": "9f05caefcde0400a1bd60515c1211c9fbdc03b27d64eef73b52cb79750b7c2b7"
       }
     ]
   },

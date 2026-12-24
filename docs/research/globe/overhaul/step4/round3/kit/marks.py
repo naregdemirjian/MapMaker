@@ -72,7 +72,7 @@ def uneven(a, ppd=6.0):
     out = {}
     for name, m in (('band', np.ones_like(l, bool)), ('middle', np.abs(l) < 40), ('rest', np.abs(l) >= 40)):
         mm = clear & m[None, :]
-        out[name] = [float((wrap(g, 0.5 * sz * ppd) - wrap(g, sz * ppd))[mm].std()) for sz in SIZES] + [float(mm.sum() / (np.abs(b)[:, None] <= 10).sum() / max(m.mean(), 1e-9))]
+        out[name] = [float((wrap(g, 0.5 * sz * ppd) - wrap(g, sz * ppd))[mm].std()) for sz in SIZES] + [float(mm.sum() / max(((np.abs(b)[:, None] <= 10) & m[None, :]).sum(), 1))]
     return out
 
 REGIONS = (('the bulge south, l -8..8, b -8..-2', 8, -8, -2, -8), ('the bulge north, l -8..8, b 2..8', 8, -8, 8, 2), ('the lane, l -8..8, b -2..2', 8, -8, 2, -2),

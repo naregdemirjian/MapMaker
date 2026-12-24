@@ -121,6 +121,8 @@ export interface Frame {
   cloudsMade?: true;
   /** (D1061) Close in, the Earth's cloud photograph gets fine shapes too (an invented planet's weather always has them). */
   cloudsFine?: true;
+  /** (D1081) Clouds with height close in (an invented planet's weather picture then has its two layers). */
+  cloudsDeep?: true;
   /**
    * (D1008) Hot ground's own light (with `scene: 'hot'` and the pictures `u_heat` and `u_heatDay`; heat.ts): the
    * ground in balance under its star overhead (K), the share its own day has in its temperature, its star's face
@@ -660,6 +662,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     // lumps alone and no fine shadows (one reckoning of the strewn points a place where the sharp picture has six:
     // the globe's pace comes first).
     gl.uniform1f(u('u_cloudFine'), f.cloudsMade || f.cloudsFine ? (q.air > 0 ? 0.5 : 1) : 0);
+    gl.uniform1f(u('u_cloudDeep'), f.cloudsDeep && (f.cloudsMade || f.cloudsFine) ? 1 : 0);
     gl.uniform1f(u('u_hasOverlay'), has('u_overlay')); gl.uniform1f(u('u_hasMoonTex'), has('u_moonCol'));
     gl.uniform1f(u('u_hasStars'), has('u_stars')); gl.uniform1f(u('u_hasRingTex'), has('u_ringTex'));
     gl.uniform3fv(u('u_airglow'), f.look.airglow);

@@ -166,7 +166,8 @@ try {
     // (Every layer is laid on exactly but for the rounding of its translucent points: a level or two.)
     assert.ok(d.most <= 6 && d.mean < 0.2, `the layers stack to the full picture (largest ${d.most}, mean ${d.mean})`);
     for (const pass of ['background', 'graticule', 'regions', 'fills', 'borderGlow', 'borders', 'routes', 'stars', 'places', 'starNames', 'labels', 'legend']) assert.ok(ink[pass] > 0.01, `${pass} holds ink (${ink[pass]})`);
-    assert.equal(ink.starGlow, 0, 'the blips\' soft light is drawn with them, in their own layer');
+    // (D6020) The blips' soft light is the layer of glow: it knows who holds a star, as the layer of stars does.
+    assert.ok(ink.starGlow > 0.001, `the blips' soft light is in the layer of glow (${ink.starGlow})`);
     // With the screen's glow off, every stroke is crisp: nothing soft is left under the borders or the stars.
     await set({ 'screen.glow': 0 });
     assert.equal((await draw('noGlowBorders', ['borderGlow'], { transparent: true })).ink, 0, 'no glow along the borders');

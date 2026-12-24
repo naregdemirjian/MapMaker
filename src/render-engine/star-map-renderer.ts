@@ -14,14 +14,14 @@ import { sheetFor, sheetDoes, sheetView, laySheet, drawWritten, type Sheet, type
 import type { Arrangement } from '../geo-kernel/arrangement.ts';
 import { E7 } from '../geo-kernel/vec.ts';
 import type { LandMask } from './basemap.ts';
-import { drawStars, drawStarNames, shownStars, starShines, starLookOf, type StarMarks, type NamePlace, type Box } from './stars.ts';
+import { drawStars, drawStarNames, likelyNamed, shownStars, starShines, starLookOf, type StarMarks, type NamePlace, type Box } from './stars.ts';
 import { StarSpace, type SpaceLayers, type SpaceFrame, type SpaceStar, type SpaceRegion } from './star-space.ts';
 import { outSpace } from './star-space-out.ts';
 import { flatOf } from './star-space-3d.ts';
 import { deepStandIn } from '../star-look/space-fields.ts';
 import { regionOutline, openAt } from '../world-model/routes.ts';
 import { LY_PER_UNIT } from '../world-model/star-map.ts';
-import { drawRoutes, drawPlaces, drawRanges, drawFurniture, drawFrame, RegionPainter, standingPoint, smoothThrough, type DrawnRoute, type DrawnPlace, type DrawnRegion } from './star-routes.ts';
+import { drawRoutes, drawPlaces, drawRanges, drawFurniture, drawFrame, RegionPainter, standingPoint, smoothThrough, type DrawnRoute, type DrawnPlace, type DrawnRegion, type LabelBox } from './star-routes.ts';
 import { drawCallouts } from './star-callouts.ts';
 import { cueShare, type ShotEffects, type FocusEffect } from './star-shot.ts';
 import { routeScene, routeTypesOf } from '../world-model/routes.ts';
@@ -168,7 +168,11 @@ export class StarMapRenderer {
   lastUnfinished = false;
   /** (D6009) Of the last picture with its key: the frame's room and the panels inside it; null when the look has no frame. */
   lastPanels: { inset: number; panels: Array<[number, number, number, number]>; hand?: DateHand | null } | null = null;
+  /** (D6020) Every panel of the last picture's furniture (title, key, scale, compass, date), in any look: what the screen's own buttons keep clear of. */
+  lastFurniture: Array<[number, number, number, number]> = [];
   private probe: { renderer: StarMapRenderer; ctx: CanvasRenderingContext2D } | null = null;
+  /** (D6020) A canvas of one point on which labels are placed without being drawn (see `labelRoom` in `render`). */
+  private measuring: CanvasRenderingContext2D | null = null;
   /**
    * (D6009) What a shot's date keeps clear of in this view: found by laying out the key alone, apart from the picture
    * (so it is the same whichever layers a picture holds). Null when the look has no frame, or nothing can be measured.
@@ -190,6 +194,8 @@ export class StarMapRenderer {
   lastRegions: DrawnRegion[] = [];
   /** Where each star's name was last written (for picking a name up to move it by hand). */
   lastStarNames: NamePlace[] = [];
+  /** (D6020) Where the last picture drew a star's stop away from the star itself (the Route diagram on the map's plane in 3D), with its reach in pixels: a click there finds the star. */
+  lastStops: Map<string, [number, number, number]> = new Map();
   /** (D672) Where each power's name was last written. */
   lastPowerNames: PowerName[] = [];
   /** The look the last star map was drawn with. */
@@ -266,9 +272,9 @@ export class StarMapRenderer {
         const lit: SpaceStar[] = shownStars(scene, starCfg).filter((q) => q.visibility !== 2).map((q) => ({ x: q.x, y: q.y, height: q.height, absMag: q.absMag, cls: q.cls, shown: 1, own: starLookOf(lookNow, scene, q) }));
         const dusty: SpaceRegion[] = [];
         if (dustOn) for (const r of things?.regions ?? []) {
-          if (!r.visible || !openAt(r, t) || (r.kind !== 'nebula' && r.kind !== 'rift')) continue;
+          if (!r.visible || !openAt(r, t) || (r.kind !== 'nebula' && r.kind !== 'rift' && r.kind !== 'dust')) continue;
           const outline = regionOutline(r, scene.byId);
-          if (outline.length >= 3) dusty.push({ id: r.id, kind: r.kind, ring: r.points ? smoothThrough(outline, 8, true) : outline, colour: look.region(r.id, r.kind).colour });
+          if (outline.length >= 3) dusty.push({ id: r.id, kind: r.kind, ring: r.points ? smoothThrough(outline, 8, true) : outline, colour: look.region(r.id, r.kind).colour, tint: r.kind === 'dust' ? look.regionOwnColour(r.id) : undefined });
         }
         const sf = view.deep ? spaceFrame3D(view, frame, starCfg.radiusLy) : spaceFrame(view, frame);
         if (opts.deepSpace.out) {
@@ -295,6 +301,27 @@ export class StarMapRenderer {
       this.lastLook = look;
     }
     const spaceParts = deepLayers && look?.kind('space') === 'deep' ? deepLayers : null;
+    // (D6020, `places.clearNames`; off in every classic look) The labels that keep clear of the stars' names reckon the
+    // names the look will really write at this zoom; and they have an order among themselves: a length along a route,
+    // then a range ring's label, then a region's name, last a ring's figure, each giving way to those before it. Their
+    // places are worked out once a picture, apart from the drawing, so that a layer drawn alone places them as the
+    // full picture does. (On the flat map seen straight; where it is turned or in 3D each reckons the names alone, as before.)
+    const likely = starCfg && look && scene && look.on('places.clearNames') ? likelyNamed(view, shownStars(scene, starCfg), look) : undefined;
+    let room: { routes: LabelBox[]; ranges: LabelBox[]; all: LabelBox[] } | null | undefined;
+    const labelRoom = (): typeof room => {
+      if (room !== undefined) return room;
+      room = null;
+      if (!likely || !starCfg || !look || !scene || !things || view.deep || this.onSheet || view.rotation || view.tilt || typeof OffscreenCanvas === 'undefined') return room;
+      if (!things.routes.length && !things.places.length && !things.regions.length) return room;
+      const probe = (this.measuring ??= new OffscreenCanvas(1, 1).getContext('2d') as unknown as CanvasRenderingContext2D);
+      const shown = new Set(shownStars(scene, starCfg).map((s) => s.id)), routes: LabelBox[] = [], ranges: LabelBox[] = [], regions: LabelBox[] = [];
+      probe.save();
+      if (things.routes.length) drawRoutes(probe, view, { routes: things.routes, byId: scene.byId, shown, t, look, types: routeTypesOf(starCfg.routeTypes), halo: look.str('names.halo'), reveal: fx?.routes, named: likely, wrote: routes });
+      if (things.places.length) drawRanges(probe, view, { places: things.places, byId: scene.byId, stars: scene.stars, shown, t, look, named: likely, taken: routes, wrote: ranges });
+      if (things.regions.length) this.regionPainter.draw(probe, view, { regions: things.regions, byId: scene.byId, t, look, named: likely, taken: [...routes, ...ranges], wrote: regions, measure: true });
+      probe.restore();
+      return (room = { routes, ranges, all: [...routes, ...ranges, ...regions] });
+    };
     if (starCfg && look && this.onSheet) {
       if (opts.passes.has('background') && !opts.transparent) drawTable(ctx, view, starCfg.radiusLy, look, this.onSheet.table);
       if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal, corewardOnMap(starCfg.frame), [], this.onSheet.written);
@@ -319,7 +346,7 @@ export class StarMapRenderer {
       }
       applyFloor(ctx, view);
       if (opts.passes.has('background') && !opts.transparent && view.tilt) drawTable(ctx, view, starCfg.radiusLy, look);
-      if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal, corewardOnMap(starCfg.frame), shownStars(scene!, starCfg).filter((s) => s.visibility === 0).slice(0, 1500).map((s): [number, number, number] | null => { const q = view.projection([s.lon, s.lat]); return q && Number.isFinite(q[0]) ? [q[0], q[1], s.rank > 0 || !s.numbered ? 1 : 0] : null; }).filter((p): p is [number, number, number] => !!p));
+      if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal, corewardOnMap(starCfg.frame), shownStars(scene!, starCfg).filter((s) => s.visibility === 0).slice(0, 1500).map((s): [number, number, number] | null => { const q = view.projection([s.lon, s.lat]); return q && Number.isFinite(q[0]) ? [q[0], q[1], likely ? (likely.has(s.id) ? 1 : -1) : s.rank > 0 || !s.numbered ? 1 : 0] : null; }).filter((p): p is [number, number, number] => !!p), null, labelRoom()?.all ?? null);
       if (opts.passes.has('graticule')) frameOf(look)?.under?.({ ctx, view, look, radiusLy: starCfg.radiusLy, frame, where: 'flat', written: null, coreward: corewardOnMap(starCfg.frame) });
     } else {
       applyFloor(ctx, view);
@@ -330,7 +357,8 @@ export class StarMapRenderer {
     const shownIds = starCfg && scene ? new Set(shownStars(scene, starCfg).map((s) => s.id)) : new Set<string>();
     this.lastRoutes = []; this.lastPlaces = []; if (!view.deep) this.lastRegions = [];
     if (starCfg && look && scene && things && opts.passes.has('regions') && things.regions.length) {
-      this.lastRegions = this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look, written: this.onSheet?.written, asDust: !!spaceParts || !!this.onSheet?.dust, part: spaceParts ? 'shapes' : undefined });
+      const before = labelRoom();
+      this.lastRegions = this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look, written: this.onSheet?.written, asDust: !!spaceParts || !!this.onSheet?.dust, part: spaceParts ? 'shapes' : undefined, named: likely, taken: before ? [...before.routes, ...before.ranges] : undefined });
     }
 
     const entities = new Map(world.all('entity').map((e) => [e.id, e]));
@@ -351,7 +379,8 @@ export class StarMapRenderer {
     type LayerStyle = { fillOpacity?: number; borderWidth?: number; clipToLand?: boolean };
     const prepared: Array<{ ls: LayerStyle; states: Map<number, FaceState>; tg: ReturnType<StarMapRenderer['transitionGroups']>; clip: boolean; bs: BorderScene | null; bf: BorderFrame | null; look: Look | null }> = [];
     // The stars pass needs to know who holds what even when it is drawn on its own (as exported). (D6009) So does the key, which lists the powers.
-    const needsBorders = !!starCfg && (drawsLayers || opts.passes.has('stars') || opts.passes.has('starNames') || opts.passes.has('legend') || !!opts.borderAids || !!focus);
+    // (D6020) And the stars' glow: a held star's light is its holder's, and a star outside known space has none.
+    const needsBorders = !!starCfg && (drawsLayers || opts.passes.has('stars') || opts.passes.has('starGlow') || opts.passes.has('starNames') || opts.passes.has('legend') || !!opts.borderAids || !!focus);
     for (const layerId of drawsLayers || needsBorders ? opts.layerIds : []) {
       const layer = world.get('layer', layerId);
       if (!layer || layer.space_id !== spaceId || layer.kind !== 'partition') continue;
@@ -495,7 +524,8 @@ export class StarMapRenderer {
       const lift = luminance(look.str('background.colour')) > 0.35 ? -1 : 1;
       // Who holds each star (a ring in the holder's colour, a second broken ring for an occupier or
       // rival), and which stars lie in known space (the rest are dimmed and unnamed).
-      const marks: StarMarks = { rings: new Map(), known: null };
+      const marks: StarMarks = { rings: new Map(), known: null, stops: new Map() };
+      if (opts.passes.has('stars')) this.lastStops = marks.stops!;
       // (D6018) The routes at the moment, for stars drawn by them and names that follow them.
       if (things?.routes.length) marks.travel = { routes: things.routes, t, reveal: fx?.routes };
       for (const { bs } of prepared) {
@@ -518,11 +548,11 @@ export class StarMapRenderer {
         for (const l of n.flat) taken.push(onScreen(this.labelBox(ctx, l, style).box));
       }
       const types = routeTypesOf(starCfg.routeTypes);
-      const placing = things ? { places: things.places, byId: scene.byId, stars: scene.stars, shown: shownIds, t, look } : null;
+      const placing = things ? { places: things.places, byId: scene.byId, stars: scene.stars, shown: shownIds, t, look, named: likely, taken: labelRoom()?.routes } : null;
       // Everything here stands upright, straight on the frame, each thing at its own place on screen.
       ctx.save();
       ctx.setTransform(frame);
-      if (opts.passes.has('routes') && things?.routes.length) this.lastRoutes = drawRoutes(ctx, view, { routes: things.routes, byId: scene.byId, shown: shownIds, t, look, types, halo: look.str('names.halo'), reveal: fx?.routes });
+      if (opts.passes.has('routes') && things?.routes.length) this.lastRoutes = drawRoutes(ctx, view, { routes: things.routes, byId: scene.byId, shown: shownIds, t, look, types, halo: look.str('names.halo'), reveal: fx?.routes, named: likely });
       const drawn = opts.showHiddenStars ? shownStars(scene, starCfg, true) : stars;
       if (opts.passes.has('stalks')) {
         if (view.tilt && (starCfg.slab !== 'off' || starCfg.slice)) drawLayerEdges(ctx, view, starCfg, look);
@@ -554,7 +584,7 @@ export class StarMapRenderer {
 
     const curved: CurvedName[] = [];
     // (D6006) Over real dust a nebula's or a rift's name is written here, above the stars' light.
-    if (spaceParts && starCfg && look && scene && things && opts.passes.has('labels') && things.regions.length && !view.deep) this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look, asDust: true, part: 'dustNames' });
+    if (spaceParts && starCfg && look && scene && things && opts.passes.has('labels') && things.regions.length && !view.deep) { const before = labelRoom(); this.regionPainter.draw(ctx, view, { regions: things.regions, byId: scene.byId, t, look, asDust: true, part: 'dustNames', named: likely, taken: before ? [...before.routes, ...before.ranges] : undefined }); }
     if (opts.passes.has('labels')) for (const { states, clip, bf, look: ll } of prepared) {
       labels.push(...standing(view, this.layerLabels(view, arr, states, entities, null)));
       const ns = named(bf);
@@ -648,6 +678,7 @@ export class StarMapRenderer {
       drawFrame(ctx, view, furniture);
       drawFurniture(ctx, view, furniture);
       this.lastPanels = framed(look) ? { inset: frameRoom(look) * view.unit, panels: furniture.panels, hand: dateHand(look) } : null;
+      this.lastFurniture = furniture.panels;
     }
     // Callouts, over everything on the map, pointing at what moves with the camera.
     if (fx?.callouts.length && look && scene && opts.passes.has('callouts')) drawCallouts(ctx, view, fx.callouts, scene.byId, things?.places ?? [], look);
