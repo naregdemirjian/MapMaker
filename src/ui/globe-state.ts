@@ -334,6 +334,10 @@ async function start(): Promise<void> {
         const v = view;
         view = null;
         v?.dispose();
+        // (D1063) The map's pictures went with the card's drawing: the globe made again is given them anew. (Before, it
+        // came back in "Your map" with the photograph's ground and no map on it, until the map changed.)
+        letDrawersGo();
+        flat.base = flat.detail = flat.turned = null;
         set({ ready: false, stats: null });
         const now = Date.now();
         losses = [...losses.filter((t) => now - t < 60000), now];

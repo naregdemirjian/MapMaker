@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { airless, asItIsNow, bareGround, bareMap, isInventedMap, specOf, rampAt, forGlobe, globeLand, globeSea } from '../src/ui/globe-paint.ts';
 import { photoFirst } from '../src/ui/globe-heat.ts';
 import { inventedWorld, inventedAir, ozoneOver, subSolarOn } from '../src/globe3d/worlds.ts';
-import { cleanSettings, cleanLooks, planetLookOf, presetsFor, hexLinear, EARTH_SKY, DEFAULT_SETTINGS, PLANET_LOOK_KEYS } from '../src/globe3d/settings.ts';
+import { cleanSettings, cleanLooks, openingLook, planetLookOf, presetsFor, hexLinear, EARTH_SKY, DEFAULT_SETTINGS, PLANET_LOOK_KEYS } from '../src/globe3d/settings.ts';
 import { air, EARTH_AIR } from '../src/globe3d/scene.ts';
 import { newDefinition, canonicalDefinition, definitionFromPreset, PRESETS, type PlanetDefinition, type PresetId } from '../src/planet/model/definition.ts';
 import { derive } from '../src/planet/model/physics.ts';
@@ -61,12 +61,23 @@ test('(D1013) a map still as it was made: nothing drawn at any date, in any stor
   assert.ok(!bare(), 'on the map, in another storyline');
 });
 
-test('(D1013) opened as photographed with nothing drawn on it: a planet whose ground may glow, or without air; no other', () => {
+test('(D1013, D1062) opened as photographed with nothing drawn on it: a planet with weather of its own, one whose ground may glow, one without air; of the quick ones not an Ice, a Volcanic or a gas giant', () => {
   const made = (Object.keys(PRESETS) as PresetId[]).filter((k) => photoFirst(simSpace(newDefinition(k, 5))));
-  // (By its settings alone: the hothouse may glow, and does not.)
-  assert.deepEqual(made.sort(), ['airless', 'hothouse', 'lava'], 'of the Planet Studio\'s kinds');
+  // (The scorched planet: too hot for clouds of water, not hot enough to glow, and it has air: its map, as before.)
+  assert.deepEqual(made.sort(), (Object.keys(PRESETS) as PresetId[]).filter((k) => k !== 'scorched').sort(), 'of the Planet Studio\'s kinds');
   const quick = Object.keys(PLANET_PRESETS).filter((preset) => photoFirst({ ...planetSpace, settings: JSON.stringify({ planet: { preset, seed: 4 } }) }));
-  assert.deepEqual(quick, ['moon'], 'of the quick planets');
+  // (Three quick kinds' photograph is not their map's equal yet: their land by the climate models, a gas giant's air.)
+  assert.deepEqual(quick, Object.keys(PLANET_PRESETS).filter((k) => !['ice', 'volcanic', 'gas'].includes(k)), 'of the quick planets');
+  assert.deepEqual(quick, ['earthlike', 'desert', 'ocean', 'moon']);
+  // (A planet whose clouds are set to none, whose ground does not glow and which has air: its map, as before. So a map that is no planet.)
+  const clear = newDefinition('earthlike', 5); clear.atmosphere.clouds = 0;
+  assert.equal(photoFirst(simSpace(clear)), false, 'a planet without clouds of its own');
+  assert.equal(photoFirst({ ...planetSpace, settings: '{}' }), false, 'a map that is no planet');
+  // (And only while nothing is drawn on it, and no look was chosen for it: openingLook.)
+  assert.equal(openingLook({ last: 'map', own: true, bare: true }), 'photo');
+  assert.equal(openingLook({ last: 'map', own: true, bare: false }), 'map');
+  assert.equal(openingLook({ chosen: 'map', last: 'photo', own: true, bare: true }), 'map');
+  assert.equal(openingLook({ last: 'map', own: false, bare: true }), 'map');
 });
 
 test("an invented planet's size, day, year, tilt and air: a simulated one's from its settings, a generated one's the Earth's", () => {
