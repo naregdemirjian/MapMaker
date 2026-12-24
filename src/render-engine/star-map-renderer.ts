@@ -16,6 +16,7 @@ import { E7 } from '../geo-kernel/vec.ts';
 import type { LandMask } from './basemap.ts';
 import { drawStars, drawStarNames, shownStars, starShines, starLookOf, type StarMarks, type NamePlace, type Box } from './stars.ts';
 import { StarSpace, type SpaceLayers, type SpaceFrame, type SpaceStar, type SpaceRegion } from './star-space.ts';
+import { outSpace } from './star-space-out.ts';
 import { flatOf } from './star-space-3d.ts';
 import { deepStandIn } from '../star-look/space-fields.ts';
 import { regionOutline, openAt } from '../world-model/routes.ts';
@@ -152,6 +153,15 @@ export class StarMapRenderer {
   private regionPainter = new RegionPainter();
   /** (D6005) Deep space: made on first use, by the one renderer that draws the live map. */
   private deepSpace: StarSpace | null = null;
+  /** (D6016) The Deep space of the picture under way: this renderer's own, or the one all pictures that leave the screen share (star-space-out.ts). */
+  private spaceHost: Pick<StarSpace, 'lights' | 'finish'> | null = null;
+  /**
+   * (D6016) Set by whoever makes one picture or one film out of many drawings (an export's frames and layers, a still
+   * drawn in strips): every one of them is then drawn in Deep space, or none is. Where the graphics card gives up part
+   * of the way and does not come back, the drawing fails with a plain message rather than leave a picture in two looks.
+   */
+  oneLook = false;
+  private outLook: boolean | null = null;
   /** (D6005) Whether the last star map was drawn in Deep space (not by what stands in for it). */
   lastDeepSpace = false;
   /** (D6013) Deep space in 3D was drawn at rest with some of its ground still coarse (see `deepSpace.bits`): another frame finishes it. */
@@ -260,7 +270,24 @@ export class StarMapRenderer {
           const outline = regionOutline(r, scene.byId);
           if (outline.length >= 3) dusty.push({ id: r.id, kind: r.kind, ring: r.points ? smoothThrough(outline, 8, true) : outline, colour: look.region(r.id, r.kind).colour });
         }
-        deepLayers = (this.deepSpace ??= new StarSpace()).begin(view.deep ? spaceFrame3D(view, frame, starCfg.radiusLy) : spaceFrame(view, frame), look, lit, dusty, { moving: !!opts.deepSpace.moving, dustOn, bits: !!opts.deepSpace.bits });
+        const sf = view.deep ? spaceFrame3D(view, frame, starCfg.radiusLy) : spaceFrame(view, frame);
+        if (opts.deepSpace.out) {
+          // (D6016) A picture that leaves the screen: worked out finely by the Deep space all such pictures share, in tiles where it
+          // is large. A picture of some layers that holds none of Deep space's only asks whether it would be drawn, so that
+          // every layer of an export is drawn in the same look.
+          const needed = (opts.passes.has('background') && !opts.transparent) || opts.passes.has('nebula') || (look.kind('stars') === 'lights' && (opts.passes.has('starGlow') || opts.passes.has('stars')));
+          const cv = ctx.canvas as { width: number; height: number } | undefined, x0 = Math.max(0, Math.floor(-frame.e)), y0 = Math.max(0, Math.floor(-frame.f));
+          const host = outSpace();
+          deepLayers = host.begin(sf, look, lit, dusty, { dustOn, needed, window: cv ? [x0, y0, Math.min(sf.w, cv.width - frame.e) - x0, Math.min(sf.h, cv.height - frame.f) - y0] : null });
+          this.spaceHost = host;
+          if (this.oneLook && look.str('space.quality') !== 'off') {
+            if (this.outLook === null) this.outLook = !!deepLayers;
+            else if (this.outLook !== !!deepLayers) throw new Error(TWO_LOOKS);
+          }
+        } else {
+          deepLayers = (this.deepSpace ??= new StarSpace()).begin(sf, look, lit, dusty, { moving: !!opts.deepSpace.moving, dustOn, bits: !!opts.deepSpace.bits });
+          this.spaceHost = this.deepSpace;
+        }
         this.lastApproximate = !!deepLayers?.approximate; this.lastUnfinished = !!deepLayers?.unfinished;
       }
       if (!deepLayers) look = resolveLook(stored, { theme: opts.lookTheme, library, over: { ...opts.lookOver, ...deepStandIn(look.values) } });
@@ -501,13 +528,15 @@ export class StarMapRenderer {
       }
       // (D6005) Stars as lights: their halos and their cores are two layers of Deep space, laid under the classic marks.
       const lights = deepLayers && look.kind('stars') === 'lights' && (opts.passes.has('starGlow') || opts.passes.has('stars'))
-        ? this.deepSpace!.lights(drawn.map((q) => ({ x: q.x, y: q.y, height: q.height, absMag: q.absMag, cls: q.cls, shown: starShines(q, starCfg, marks), own: starLookOf(look, scene, q) }))) : null;
+        ? this.spaceHost!.lights(drawn.map((q) => ({ x: q.x, y: q.y, height: q.height, absMag: q.absMag, cls: q.cls, shown: starShines(q, starCfg, marks), own: starLookOf(look, scene, q) }))) : null;
+      // (D6016) The stars' light could not be drawn after all (the card was lost twice over): the picture is not Deep space's, and whoever makes it is told.
+      if (deepLayers && !lights && look.kind('stars') === 'lights' && (opts.passes.has('starGlow') || opts.passes.has('stars'))) { this.lastDeepSpace = false; if (this.oneLook && opts.deepSpace?.out) throw new Error(TWO_LOOKS); }
       if (opts.passes.has('starGlow')) {
-        if (lights?.glow) laySpace(ctx, view, frame, lights, lights.glow);
+        if (lights?.glow) laySpace(ctx, view, frame, lights, 'glow');
         drawStars(ctx, view, drawn, scene, starCfg, look, marks, 'glow');
       }
       if (opts.passes.has('stars')) {
-        if (lights?.cores) laySpace(ctx, view, frame, lights, lights.cores);
+        if (lights?.cores) laySpace(ctx, view, frame, lights, 'cores');
         drawStars(ctx, view, drawn, scene, starCfg, look, marks, 'body');
       }
       if (opts.passes.has('places') && placing) { drawRanges(ctx, view, placing); this.lastPlaces = drawPlaces(ctx, view, placing); }
@@ -620,7 +649,7 @@ export class StarMapRenderer {
     }
     // Callouts, over everything on the map, pointing at what moves with the camera.
     if (fx?.callouts.length && look && scene && opts.passes.has('callouts')) drawCallouts(ctx, view, fx.callouts, scene.byId, things?.places ?? [], look);
-    if (deepLayers) this.deepSpace!.finish();
+    if (deepLayers) this.spaceHost!.finish();
   }
 
   /** (D6000) The sheets of a map seen in 3D, drawn where they are not kept, and laid in space. Returns where its regions are on the picture. */
@@ -636,9 +665,9 @@ export class StarMapRenderer {
         if (parts.base) {
           // (Under a picture slid along from another view, where it does not reach.)
           if (space.approximate) { ctx.save(); ctx.setTransform(frame); ctx.fillStyle = look.str('background.edge'); ctx.fillRect(0, 0, view.width, view.height); ctx.restore(); }
-          laySpace(ctx, view, frame, space, space.sky);
+          laySpace(ctx, view, frame, space, 'sky');
         }
-        if (parts.nebula) laySpace(ctx, view, frame, space, space.dust);
+        if (parts.nebula) laySpace(ctx, view, frame, space, 'dust');
         break;
       // (D6011) Every other ground is in the templates' table (star-templates.ts); one it does not know is the classic background.
       default: drawGround(look.kind('space'), { ctx, view, look, frame, parts, classic: () => this.backdrop.draw(ctx, view, look, frame, parts) });
@@ -1143,6 +1172,9 @@ function insideGeo(geo: GeoPermissibleObjects, p: [number, number]): boolean {
 }
 
 
+/** (D6016) What an export or a still says when the graphics card stopped drawing Deep space part of the way through it. */
+const TWO_LOOKS = 'The graphics card stopped drawing Deep space part of the way, so this was not finished. Nothing is wrong with the map: make it again.';
+
 /** (D6005) The part of the 1,920-wide design the plan's pictures of Deep space were worked out at (a map 1,274 points wide). */
 const SPACE_DESIGN = 1274 / 1920;
 
@@ -1175,11 +1207,15 @@ function spaceFrame3D(view: View, frame: DOMMatrix, radius: number): SpaceFrame 
 }
 
 /** (D6005) One layer of Deep space laid on the picture, over what is there, in the frame as it was handed over. */
-function laySpace(ctx: CanvasRenderingContext2D, view: View, frame: DOMMatrix, layers: SpaceLayers, layer: OffscreenCanvas): void {
+function laySpace(ctx: CanvasRenderingContext2D, view: View, frame: DOMMatrix, layers: SpaceLayers, which: 'sky' | 'dust' | 'glow' | 'cores'): void {
   const fs = Math.hypot(frame.a, frame.b) || 1;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, frame.e, frame.f);
   ctx.beginPath(); ctx.rect(0, 0, view.width * fs, view.height * fs); ctx.clip();
+  // (D6016) A large picture's layers come in tiles, each a point to a point at its own place.
+  if (layers.pieces) { for (const p of layers.pieces) { const tile = p[which]; if (tile) ctx.drawImage(tile as CanvasImageSource, p.x, p.y); } ctx.restore(); return; }
+  const layer = layers[which];
+  if (!layer) { ctx.restore(); return; }
   ctx.transform(...layers.lay);
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(layer as CanvasImageSource, 0, 0);

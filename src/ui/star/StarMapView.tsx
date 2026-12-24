@@ -157,6 +157,8 @@ export function MapView() {
   useEffect(() => () => planFrame(null, canvasRef), []);
   // (D6000) In 3D, what lies on the map may be shown from the last sheets drawn while the view moves; a calm frame follows.
   const drawnFor = useRef<Camera | null>(null), calm = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** (D6016) What the shot's picture was last drawn for (its camera's values: a shot's camera is a new one at every drawing). */
+  const shotDrawn = useRef('');
   useEffect(() => () => { clearTimeout(calm.current); endGlide(); }, []);
 
   useEffect(() => {
@@ -178,12 +180,16 @@ export function MapView() {
     drawnFor.current = camera;
     clearTimeout(calm.current);
     let opts: RenderOptions | undefined;
-    let dateRoom: KeepClear | null = null;
+    let dateRoom: KeepClear | null = null, shotMoved = false;
     try {
       if (shot) {
         // A shot is drawn exactly as it is exported: its layers, look and cues for this frame, on its own timeline.
         const plan = shotFrame(s.world, shot, s.shotFrame, shotPasses(shot, ALL_PASSES, shot.transparent), shot.transparent);
-        s.renderer.render(ctx, view, s.world, s.engineFor(shot.branch), s.spaceId, time, moving ? { ...plan.opts, moving } : plan.opts);
+        // (D6016) Deep space on the shot's picture is the live map's own: coarse while the shot plays or its camera is moved, the fine one once it rests.
+        const camKey = JSON.stringify([camera, frame.w, frame.h]);
+        shotMoved = s.playing || (!!shotDrawn.current && shotDrawn.current !== camKey);
+        shotDrawn.current = camKey;
+        s.renderer.render(ctx, view, s.world, s.engineFor(shot.branch), s.spaceId, time, { ...plan.opts, ...(moving ? { moving } : {}), deepSpace: { moving: shotMoved } });
         // (D6009) The date keeps clear of a look's frame and of its panels, as in the exported picture.
         if (shot.overlays.some((o) => o.kind === 'date')) dateRoom = s.renderer.stars.keepClear(view, s.world, s.engineFor(shot.branch), s.spaceId, time, plan.opts);
       } else {
@@ -209,7 +215,7 @@ export function MapView() {
     planFrame(planDraws ? { pic: planPic, ...(shot ? { moves: 'still' } : { view, opts, moves: in3D(camera) ? 'turns' : undefined }) } : null, canvasRef);
     // (D6013) At rest Deep space in 3D is finished over a few frames: the next one follows at once, unless the hand moves on.
     const unfinished = !moved && !shot && s.renderer.stars.lastUnfinished;
-    if (unfinished || ((moving || (moved && !shot)) && s.renderer.stars.lastApproximate)) calm.current = setTimeout(() => { drawnFor.current = null; force((n) => n + 1); }, unfinished ? 20 : 160);
+    if (unfinished || ((moving || shotMoved || (moved && !shot)) && s.renderer.stars.lastApproximate)) calm.current = setTimeout(() => { drawnFor.current = null; force((n) => n + 1); }, unfinished ? 20 : 160);
     if (shot) {
       drawOverlays(ctx, frame.w, frame.h, overlaysAt(shot, s.shotFrame, time, undefined, undefined, s.pageNow() === 'shots' && !s.playing), frame.w / 1920, DEFAULT_STYLE.font, undefined, dateRoom);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
