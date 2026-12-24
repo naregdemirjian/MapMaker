@@ -3,6 +3,55 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1022. The light, fault 3: ozone's colour and the air's thickness by the measured numbers (24 December 2026)
+
+**Why.** D1019: ozone took a quarter of the red it should, and the air was drawn for single wavelengths farther apart than
+a screen's three colours. It was the violet rim round the Earth and the purple band at the day's edge.
+
+**What** (`EARTH_AIR` in `scene.ts`; `settings.ts`). Clear air a kilometre: 6.36, 12.3, 29.77 thousandths for the screen's red,
+green and blue (5.80, 13.56, 33.1 before); ozone 2.46, 1.79, 0 (0.65, 1.88, 0.085). The setting "the sky's colour" names the
+Earth's own sky by its colour: that colour is now `#7facff`, and a look kept with the old one (`#74abff`) is read as the new, so
+a kept look still means "the Earth's sky" (tested).
+
+**Measured**, this mend alone on the old film (sheet `docs/research/globe/overhaul/light/1-three-faults.jpg`): clear sea 83 106 146
+(today 84 109 149, NASA 35 50 69), the Sahara 206 193 176, cloud 203 200 197. Little in numbers; to the eye the rim is blue,
+not violet. **A loss, mended in D1024**: the red band under the purple at the day's edge went with it.
+
+**The picture as before**: the frozen frames of the Earth changed (its air's numbers); renewed with this entry. Speed: none.
+
+### D1021. The light, fault 2: NASA's brightening of the ground's picture undone (24 December 2026)
+
+**Why.** D1019: the Earth's ground is NASA's Blue Marble, which NASA brightened to be looked at (a fixed curve: 30 becomes 110,
+60 becomes 160, 120 becomes 210, 190 becomes 240). The globe read it as plain reflected light, so the ground was paler and
+flatter than it is.
+
+**What** (`groundOf` in `shaders.ts`, the Earth's ground only). The curve is run backwards, and the result read as NASA's own
+measure of reflected light (times 1.1, as in its pictures of the whole Earth); never brighter than fresh snow (0.94).
+
+**Measured**, alone on the old film (same sheet): clear sea 87 111 153, the Sahara 201 184 171 (209 193 177), cloud 202 200 200.
+Bright land is darker; the darkest things a little brighter (the curve had lifted the middle most).
+
+**The picture as before**: the shader's text only; the frames' numbers hold. Speed: a few sums for each dot of ground.
+**Not done**: the real planets' pictures (Mars, Jupiter) are other makers' and stay as read; "Your map" and own planets: D1023.
+
+### D1020. The light, fault 1: the ground under air no longer lights itself (24 December 2026)
+
+**Why.** D1019: the table that holds the sky's scattered light held the ground's own light too, for ground a third white all
+over, and the ground was lit from it. A dark sea was lit as if bright land lay all round it: the sea was grey-blue, the land milky.
+
+**What** (`shaders.ts`: the table's 33rd row, `skyOnGround`; `scene.ts`: `GROUND_SHARE`). The table gets one row more: the
+sky's light that falls on level ground, summed over the sky from just above the ground, with the light the ground sends up
+and the air sends down again. The ground is lit by that row. The ground all round counts at 0.12 (the Earth's without clouds;
+0.3 before). Water mirrors the same sky.
+
+**Measured**, alone on the old film (same sheet): clear sea 75 100 143 (84 109 149), the Sahara 193 175 162 (209 193 177), cloud
+196 194 197 (205 200 197), the middle of the disc 145 (154). NASA: 35 50 69, 149 130 108, 193 196 194, 110.
+
+**The picture as before**: the frozen frames changed (the table's size and the share); renewed with this entry.
+**Speed**: the table is 32 × 33 dots, made when the air changes, not each frame; one reading more for each dot of ground.
+**For the kit**: `kit/light/readout.mjs` (the light before the last step as numbers, in place of `readout.diff`), `table.py`
+(the table of the brief), `shots-more.json`.
+
 ### D1019. Why the globe is paler than photographs: a study and a proposal, nothing built (23 December 2026)
 
 **Why.** The control room held the app's Earth beside NASA's: clear sea 89 108 141 against 34 48 65 (D12003), and asked for a
