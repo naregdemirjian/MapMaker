@@ -171,8 +171,8 @@ try {
     // At amount nothing only its name is left: space itself is the sky without it.
     await t.set({ 'region.strength': 0 }, { level: 'region', id: cloud });
     await t.draw('gone');
-    await t.draw('goneSpace', ['background', 'nebula']);
     assert.ok((await about('base', 'gone', cloud))!.inside > 2000);
+    await t.draw('goneSpace', ['background', 'nebula']);
     await update(cloud, { visible: false });
     await t.draw('hiddenSpace', ['background', 'nebula']);
     assert.equal((await t.changed('goneSpace', 'hiddenSpace', 0)).points, 0, 'at amount nothing it is the sky without it');

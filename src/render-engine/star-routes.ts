@@ -921,8 +921,9 @@ export class RegionPainter {
           const x0 = cx, y0 = cy;
           for (const [fx, fy] of [[0, 0], [0, -1.5], [0, 1.5], [0, -3], [0, 3], [-0.35, 0], [0.35, 0], [-0.35, -1.5], [0.35, -1.5], [-0.35, 1.5], [0.35, 1.5], [0, -4.5], [0, 4.5]]) {
             const x = x0 + fx * tw, y = y0 + fy * size;
-            // (Inside the region, its middle and both its ends.)
-            if ((fx || fy) && !(signedDistance(x, y, ring) > size * 0.4 && signedDistance(x - tw * 0.4, y, ring) > 0 && signedDistance(x + tw * 0.4, y, ring) > 0)) continue;
+            // (Inside the region, its middle and both its ends. A dust cloud has no edge to keep inside: its name's middle alone, so that a
+            // name as long as its cloud can still step off the star at the cloud's heart.)
+            if ((fx || fy) && !(region.kind === 'dust' ? signedDistance(x, y, ring) > size * 0.4 : signedDistance(x, y, ring) > size * 0.4 && signedDistance(x - tw * 0.4, y, ring) > 0 && signedDistance(x + tw * 0.4, y, ring) > 0)) continue;
             // (D6020) ...nor a label placed before it: a route's length or a range ring's label counts as two names.
             const n = namesUnder([x - tw / 2, y - size * 0.6, x + tw / 2, y + size * 0.6], named, u) + 2 * labelsUnder([x - tw / 2, y - size * 0.6, x + tw / 2, y + size * 0.6], d.taken, 2 * u);
             if (n < best) { best = n; cx = x; cy = y; }
