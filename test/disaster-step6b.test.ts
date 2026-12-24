@@ -15,7 +15,7 @@ import { missileLot, missileOf, missilesOn, missileStyleChecked } from '../src/d
 import { setMissileLooks } from '../src/domain/missile-look-commands.ts';
 import { conditionAt, conditionLookOf, conditionOf, conditionsOn, newConditionSource, outlineColourOf } from '../src/domain/condition-looks.ts';
 import { setConditionLooks } from '../src/domain/condition-look-commands.ts';
-import { CONDITION_LOOK, MISSILE_LOOK, deleteOwnLook, disasterLookKind, disasterWearer, giveOwnLook, lookKindOfDisaster, lookToSave, ownLooksOf, saveOwnLook, wornBy } from '../src/domain/own-looks.ts';
+import { CONDITION_LOOK, MISSILE_LOOK, deleteOwnLook, disasterLookKind, disasterWearer, giveOwnLook, lookKindOfDisaster, lookToSave, ownLookKinds, ownLooksOf, saveOwnLook, wornBy } from '../src/domain/own-looks.ts';
 import { STRIKE_LOOK } from '../src/domain/strike-look-commands.ts';
 
 const T = (h: number, m = 0) => gregorian.fromCivil({ year: 2156, month: 5, day: 1, hour: h, minute: m });
@@ -167,6 +167,10 @@ test('looks of one\'s own: saved from a disaster with a name, worn by it, given 
   giveOwnLook(world, cl.result, [{ on: 'feature', id: c2 }]);
   assert.deepEqual(conditionLookOf(conditionOf(world, c2)!.source, 'radiation'), { shown: 'outline', colour: '#00aaff', name: true });
   assert.deepEqual(ownLooksOf(world, CONDITION_LOOK).map((l) => l.name), ['Blue line']);
+  // Our kinds for a list: every disaster's but the strike's, missiles', conditions'; each with a plain name.
+  const kinds = ownLookKinds();
+  assert.deepEqual(kinds.map((k) => k.kind.id), ['disaster-earthquake', 'disaster-volcano', 'disaster-flood', 'disaster-wildfire', 'disaster-meteor', 'disaster-drought', 'disaster-accident', 'missile', 'condition']);
+  assert.ok(kinds.every((k) => k.name.length > 3));
 });
 
 test('one strike taken out of a brushed attack: a thing of its own at its place, size and moment; the rest one thing, each as it was; one undo', () => {

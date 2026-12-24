@@ -112,22 +112,28 @@ export function drawMissileLook(ctx: Ctx, l: Float32Array, f: number, colour: st
   // Its smoke: one soft line that hangs where it was laid, thin and bright by the head, wider, fainter and a little
   // bent by the air the farther behind (bent by the place along the path, so it stands still while the head goes on).
   if (trail > 2 * u) {
-    const from = head - trail, n = Math.max(6, Math.min(72, Math.round(trail / (7 * u)))), pts = new Float32Array(2 * (n + 1)), seed = 97 * la + 31 * lb;
+    const from = head - trail, n = Math.max(6, Math.min(light < 1 ? 20 : 56, Math.round(trail / ((light < 1 ? 22 : 8) * u)))), pts = new Float32Array(2 * (n + 1)), seed = 97 * la + 31 * lb;
     const wave = (d: number) => { const x = d / (34 * u) + seed, i = Math.floor(x), t = x - i, e = t * t * (3 - 2 * t), h = (k: number) => { const v = Math.sin(k * 127.1 + seed * 311.7) * 43758.5453; return v - Math.floor(v) - 0.5; }; return h(i) * (1 - e) + h(i + 1) * e; };
     for (let k = 0; k <= n; k++) {
       const d = from + (trail * k) / n, [x, y, ax, ay] = along(l, d), back = 1 - k / n, off = 2.6 * w * back * back * wave(d);
       pts[2 * k] = x - ay * off; pts[2 * k + 1] = y + ax * off;
     }
+    // (Its lightness goes into the colours: a see-through stroke of a gradient is slow to draw.)
+    const thin = Math.max(0.42, light);
     const [tx, ty] = [pts[0], pts[1]], line = (stops: Array<[number, number]>, wide: number) => {
       const g = ctx.createLinearGradient(tx, ty, hx, hy);
-      for (const [at, a] of stops) g.addColorStop(at, `rgba(${grey},${grey - 3},${grey - 9},${a})`);
+      for (const [at, a] of stops) g.addColorStop(at, `rgba(${grey},${grey - 3},${grey - 9},${a * thin})`);
       ctx.strokeStyle = g; ctx.lineWidth = wide; ctx.beginPath(); addLine(ctx, pts); ctx.stroke();
     };
-    ctx.lineCap = 'butt'; ctx.globalAlpha = Math.max(0.42, light);
-    if (light >= 1) line([[0, 0], [0.35, 0.1], [0.8, 0.16], [1, 0]], 3.4 * w);
-    line([[0, 0], [0.3, 0.12], [0.85, 0.34], [1, 0.2]], 1.9 * w);
-    line([[0, 0], [0.45, 0.1], [1, 0.62]], 0.8 * w);
-    ctx.lineCap = 'round';
+    ctx.lineCap = 'butt'; ctx.lineJoin = 'bevel'; ctx.globalAlpha = 1;
+    // (Hundreds together: one line each, as wide as the two inner ones read from far.)
+    if (light < 1) line([[0, 0], [0.35, 0.16], [0.85, 0.5], [1, 0.62]], 1.25 * w);
+    else {
+      line([[0, 0], [0.35, 0.1], [0.8, 0.16], [1, 0]], 3.4 * w);
+      line([[0, 0], [0.3, 0.12], [0.85, 0.34], [1, 0.2]], 1.9 * w);
+      line([[0, 0], [0.45, 0.1], [1, 0.62]], 0.8 * w);
+    }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   }
   // Its flame, short behind the head, and the head white-hot in a glow of its colour.
   const flame = Math.min(trail, Math.max(9 * u, 0.09 * trail) * big), flick = seconds ? 1 + 0.14 * Math.sin(2 * Math.PI * (seconds * (6 + 3 * lc) + lb)) : 1;

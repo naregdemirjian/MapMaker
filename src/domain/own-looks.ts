@@ -131,6 +131,18 @@ export const CONDITION_LOOK = lookKind<ConditionLook>({
   nameOf: (w, at) => `"${conditionOf(w, at.id)?.name ?? ''}"`,
 });
 
+/**
+ * Our kinds of looks with a name for a list (the Looks page's Library, should it list them: see our page, "Neighbours"):
+ * every disaster's but the strike's, which is the Looks area's own, then missiles' and conditions'.
+ */
+const MANY: Record<string, string> = { earthquake: 'Earthquakes', volcano: 'Volcanic eruptions', flood: 'Floods', wildfire: 'Wildfires', meteor: 'Meteor impacts', drought: 'Droughts', accident: 'Nuclear accidents' };
+export function ownLookKinds(): Array<{ kind: LookKind<unknown>; name: string }> {
+  const out: Array<{ kind: LookKind<unknown>; name: string }> = [];
+  for (const d of DISASTERS) if (d.id !== 'nuclear' && d.id !== 'bombardment') out.push({ kind: disasterLookKind(d.id as OtherKind) as unknown as LookKind<unknown>, name: MANY[d.id] ?? d.name });
+  out.push({ kind: MISSILE_LOOK as unknown as LookKind<unknown>, name: 'Missiles' }, { kind: CONDITION_LOOK as unknown as LookKind<unknown>, name: 'Conditions' });
+  return out;
+}
+
 /** A look saved from a thing, which wears it at once where its kind keeps marks. Its id. */
 export function saveOwnLook<V>(world: World, kind: LookKind<V>, name: string, value: V, wearer?: Wearer): CommandResult<string> { return makeLook(world, kind, name, value, wearer); }
 /** A look of one's own given to things. */
