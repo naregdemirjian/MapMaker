@@ -162,7 +162,13 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   a sharp one straight down 1.15; an own planet's picture with its clouds 0.86 to 1.17 times the Earth's with its own. **Mended on the way**
   (D1063): after the graphics card let go of the globe, "Your map" came back without the map on it. **Faults found, not
   this area's**: a quick Ice planet's and a Volcanic one's land is dark rock in the satellite colours (the climate
-  models', D169), so their photograph loses the planet's kind. **Next: 3b (clouds in time, light from below) and 3c (the
+  models', D169), so their photograph loses the planet's kind. **The Windows check `globe`** passed twice, the second time
+  with everything on (15:15 UTC): ready after 4.9 s (5.6 to 6.9 s in the five runs before), no drawing lost, the eye at
+  the day's setting; an invented planet's scene prepared after 2.9 s; the clouds add 0.2 to 0.3 s to a scene's program;
+  an invented planet's weather went through Direct3D for the first time (its picture, 2,048 dots wide, whole 6.5 s after
+  it was given, on a machine without a card; its clouds in the picture). The Earth's "5 to 7 s" of the sky's runs was the
+  page's timer waiting, not a program; the hot world's "10 s" is the check's own way of counting (D1064): nothing to
+  mend in either. One run of the three is left unused. **Next: 3b (clouds in time, light from below) and 3c (the
   air, the day's edge)**: Notes, "Own planets' clouds".
 
 ## What the user asked for

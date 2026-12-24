@@ -3,7 +3,7 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
-### D1064. What a drawing costs the card on Windows: the clouds add 0.3 s; the hot world's 10 s is not its program (24 December 2026)
+### D1064. What a drawing costs the card on Windows: the clouds add 0.3 s; the hot world's 10 s is the check's own (24 December 2026)
 
 **Why.** The step's marks: say what the clouds add to the time to be ready on Windows (an invented planet's under 4 s),
 find the cause of a hot world's 10 s; and the main session's question: the Earth's scene was "prepared by the card"
@@ -13,24 +13,31 @@ after 5.3 and 6.7 s in the sky's two runs, where the light's had 1.7 and 1.9 s: 
 as it is and with single parts left out ("to prepare, …"; a constant written into the text, so that no stored program
 is reused); (2) notes when the view itself first asks for a kind's programs and first finds them prepared ("found
 prepared by the view"); (3) makes an invented planet's weather and shows its clouds: the weather's own programs go
-through Direct3D only here ("reckoned", "its programs prepared", "its picture whole"; the mark: its clouds are in the
-picture, as much of the sky as asked).
+through Direct3D only here (the marks: its clouds are in the picture, as much of the sky as asked).
 
-**Measured** (run 51591223039; the test machine has no card: Direct3D in software). Each program alone: the Earth's
-scene 1.5 s (1.2 s without the clouds' fine shapes), an invented planet's 1.8 s (1.5 s without), a hot world's 2.3 s
-(1.8 s without all of its heat; no single part of it over 0.3 s), a hot world's air 0.2 s, the Earth's air 0.1 s.
-So **the clouds add 0.3 s to a scene's program**. Ready after 5.6 s (the light's two runs: 6.4 and 6.9 s; the sky's:
-5.7 and 6.7 s): no later than before. Prepared by the card, as the page's timer reads it: the Earth's scene after
-1.8 s, an invented planet's after 3.2 s (under 4), a hot world's after 10.4 s.
+**Measured**, two runs (51591223039 before the switch, 51612161257 with everything on; both passed; the test machine
+has no card: Direct3D in software). Ready after 5.6 and **4.9 s** (the light's runs 6.4 and 6.9, the sky's 5.7 and
+6.7): no later than before. Each program alone: the Earth's scene 1.5 and 1.2 s (without the clouds' fine shapes 1.2
+and 1.0), an invented planet's 1.8 and 1.3 s (1.5 and 1.1), a hot world's 2.3 and 1.7 s (without all of its heat 1.8
+and 1.4), a hot world's air 0.2 s, the Earth's air 0.1 s. So **the clouds add 0.2 to 0.3 s to a scene's program**.
+By the page's timer: the Earth's scene prepared after 1.8 and 2.1 s, **an invented planet's after 3.2 and 2.9 s**
+(under 4), a hot world's after 10.4 and 8.8 s. **An invented planet's weather** (second run; a picture 2,048 dots
+wide): reckoned after 3.4 s, its programs prepared after 4.8 s (so under a second and a half for them: nothing in
+them is unrolled into minutes), its picture whole after 6.5 s; 64.6 % of the sky asked, 64.3 % drawn. The planet
+itself shows as soon as before; its clouds come those seconds later.
 
 **The Earth's 5.3 and 6.7 s** in the sky's runs: the second of them had the same program, to the letter, that read
-1.8 s here. The reading is the moment the page's timer gets its answer, and while the globe opens the page is busy
-reading the pictures: in the two slow runs it comes with "ready after" (5.3 of 5.7 s, 6.7 of 6.7 s). So it is not the
-program, the clouds' or anyone's: most likely the timer waits while the pictures are read (a guess as to which; the
-sky's larger picture is among them). The globe is ready no later.
+1.8 s in the run after. The reading is the moment the page's timer gets its answer, and while the globe opens the
+page is busy reading the pictures: in the two slow runs it comes with "ready after" (5.3 of 5.7 s, 6.7 of 6.7 s). So
+it is not the program, the clouds' or anyone's: most likely the timer waits while the pictures are read (a guess as
+to which; the sky's larger picture is among them). The globe is ready no later.
 
-**The hot world's 10 s** is not its program (2.3 s alone, nothing in it unrolled, its heat half a second spread over
-four parts). What the rest is, the second run's new lines say (below, once it has run).
+**The hot world's 10 s** is the check's way of counting, not the app's. Its program takes 1.7 to 2.3 s alone. The
+check gives it to the card early (D1010, as the app does for a planet that may glow) and then draws another planet,
+in software, seconds a picture: the card's answer waits behind those pictures, and the timer counts from the early
+asking. The view found the hot kind prepared the moment it first asked (0.0 s). "Drawn 9.4 s after it was asked for"
+is the flight to the night side, the eye settling in the dark and the check's pauses: in this container, where
+programs are prepared at once, the same step took 10.7 s. Nothing to mend in the app. On a real card: not measured.
 
 ### D1063. After the graphics card lets go of the globe, the map is on it again (24 December 2026)
 
