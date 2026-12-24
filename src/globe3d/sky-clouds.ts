@@ -73,7 +73,7 @@ export const CLOUD_RULES: CloudRules = {
   dot: Math.PI / 2048, steps: 2,
   veil: 0.75, veilRough: 0.3, veilGrain: 3, veilSizes: 8, veilGain: 0.85,
   massRough: 0.5, massGrain: 1.0, massSizes: 4, massGain: 0.7,
-  gather: 0.8, gatherGrain: 2.0, gatherSizes: 5, gatherFall: 0.7, gatherLong: 1.3,
+  gather: 0.6, gatherGrain: 1.0, gatherSizes: 5, gatherFall: 0.7, gatherLong: 1.3,
   soft: 0.7,
 };
 /** How much unit waves curve (two ways summed: the spread of it), measured. */
