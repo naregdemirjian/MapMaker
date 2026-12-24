@@ -22,8 +22,8 @@ export interface FlowLaw {
   wand: number; swirl: number; width: number;
   /** How the pattern changes with height, and the least size for it. */
   z: number; zL: number;
-  /** A size's life: at size 0.1, and its power; the most it is wound; from where outward the turning winds at all. */
-  life: number; lifePow: number; strain: number; wind: number;
+  /** A size's life: at size 0.1, and its power; the most it is wound; over what distance outward, from where on, the turning comes to wind, and how much of that it does further in (inside a bar the gas goes round with it: hardly any winding). */
+  life: number; lifePow: number; strain: number; wind: number; windFrom: number; windIn: number;
   /** Weaker middle sizes in the old inner disc: how much, from what size, where (radius, width). */
   inner: number; innerL: number; innerR: readonly [number, number];
   /** The arms' pull comes after the sizes down to this one; once more (how strongly) after those down to that. */
@@ -33,7 +33,7 @@ export interface FlowLaw {
 }
 
 /** The diffuse half of the gas: only the larger flows move it, further, and each strand is as wide as its flow (the kit's `WARM`). */
-export const warmLaw = (l: FlowLaw, zL: number): FlowLaw => ({ ...l, amp: 0.58, slope: 0, most: 0.65, width: 0.06, swirl: 0.4, laneAt: 0.4, wind: 2.4, strain: 3.5, inner: 0.8, innerL: -1, zL });
+export const warmLaw = (l: FlowLaw, zL: number): FlowLaw => ({ ...l, amp: 0.58, slope: 0, most: 0.65, width: 0.06, swirl: 0.4, laneAt: 0.4, wind: 2.4, strain: 3.5, inner: Math.min(0.8, l.inner + 0.2), innerL: -1, zL });
 
 /** Radii at which a size's winding and strength are kept: every TABLE_STEP units. */
 export const TABLE_N = 1600, TABLE_STEP = 0.02;
@@ -64,7 +64,7 @@ export function flowsOf(l: FlowLaw, cell: number, lot: number, age = 0, group = 
     const amp = Math.min(l.amp * (x / 0.1) ** l.slope, l.most) / LAP, weak = l.inner * smooth((x - l.innerL) / 0.1) * (1 - smooth((x - 0.6) / 0.7));
     let wound = 0;
     for (let i = 0; i < TABLE_N; i++) {
-      const r = (i + 0.5) * TABLE_STEP, strain = -SPIN * Math.min((life * V0 * r * r) / (r * r + RC * RC) ** 1.5, l.strain) * smooth((r - 1) / l.wind), at = (o * TABLE_N + i) * 4;
+      const r = (i + 0.5) * TABLE_STEP, strain = -SPIN * Math.min((life * V0 * r * r) / (r * r + RC * RC) ** 1.5, l.strain) * (l.windIn + (1 - l.windIn) * smooth((r - l.windFrom) / l.wind)), at = (o * TABLE_N + i) * 4;
       wound += (strain / r) * TABLE_STEP;
       table[at] = wound; table[at + 1] = strain; table[at + 2] = amp * (1 - weak * (1 - smooth((r - l.innerR[0]) / l.innerR[1])));
     }

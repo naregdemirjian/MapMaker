@@ -3,6 +3,23 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3019 (24 December 2026): the bar of look 6, once more: no plank, torn dust beside it, cream in place of olive
+
+**Why.** The bar's light of D3018 met the numbers measured on photographs, and yet from above it looked like a smooth plank laid across a plate: as bright from end to end, straight sides, a hard end, bare olive ground beside it. (The parent session, looking at its last pictures at full size. The numbers had asked for just that: D312's lesson again.)
+
+**What.** *The bar* is narrower at its ends than in its middle, brightest at the heart, and its ends lean over into the arms that trail from there; the oval beside it, where few stars are left, lies along the bar, is a little uneven, and keeps a fifth of the stars of middle age. *Dust in the bays*: on each side 34 courses of
+gas on their way round the bar, from the ring by its other end ever closer into the lane, of every strength, broken, no two alike. *Torn, not brushed*: they first came out as smooth parallel streaks. Cause: within a radius of 4 the flows were damped to two fifths, two fifths of the gas lay as a smooth veil, and the galaxy's turning wound what
+was left into hatching. That holds for a quiet old middle; a bar churns the gas about it, and the gas goes round with the bar, hardly wound. So in barred spirals the flows are nearly whole there, the veil is as thin as in the arms, and a fifth of the winding is left. *The old stars' colour* goes by the kind: golden (B - V 0.98) in
+round and lens-shaped galaxies as before, cream (0.84) from the Milky Way's kind on: a spiral's middle holds younger stars too.
+
+**Measured.** Beside the bar against on it, at 0.3, 0.45, 0.6 of its half length: .78 .57 .49 (the user's picture .78 .67 .60; three photographs .71 to .90, .52 to .63, .37 to .44); further out the bar has left its axis, as real ones do. The bays' colour (hue, strength): 29, 40 % before; 24, 36 % now; NGC 1073 28, 30 %; the user's picture
+16, 20 %. Gas beside the bar: the median 2.9 Suns a square parsec, one place in twenty over 21 (before 1.2 and 3.2): threads with clean ground between. A twentieth more gas in the whole galaxy. Making a galaxy takes no longer (its foundation 4.3 s here, with the threads or without).
+
+**Seen**: `b5-13-the-bar-again.jpg` and the app itself, from above, aslant, low, from the side; the studio's barred, two-armed and lens-shaped galaxies. The pictures from above that come with the software are made again.
+
+**Tried and not kept.** The ends turned the other way (against the arms: plainly wrong); turned by half a radian from the bar's middle on (an S); a broader, softer bar (a haze); less light taken away beside it (the flat glow of before); the old stars paler still (pink as skin); a bar reaching 1.1 times its length (a smooth tongue over the blue ring);
+no winding at all inside the bar (cracked marble); half of it (hatching).
+
 ## D3018 (24 December 2026): look 6, the galaxy as a whole and its kinds (step 5, part C)
 
 **Why.** What judges and the parent session had named: hardly an orange star among the blue ones; star clouds as an even rim; no bright point in the middle of two-armed and ragged galaxies; from the side a lane of dust as smooth as a ribbon; a golden oval where the bar should be; and five galaxies like five prints of one photographer.
