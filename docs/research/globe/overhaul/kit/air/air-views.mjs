@@ -6,7 +6,8 @@
 //   trial? (a patch of the planet's facts for the kit's hook, as the gases the Studio has no control for),
 //   preset? | over? [lon, lat, km, heading, pitch, lens] | sun? [degrees from the place under the star, distance in
 //   radii, lens, lift] (the whole planet from there: 0 its lit face, 90 half lit, 160 a crescent, 176 the ring of air
-//   against the star) | low? [degrees from the place under the star, km up, lens, pitch, turn] (low orbit, looking towards the star, or turned from it: 180 looks away),
+//   against the star) | low? [degrees from the place under the star, km up, lens, pitch, turn, north] (low orbit, looking towards the star, or turned
+//   from it: 180 looks away; pitch -90 straight down; north: so many degrees toward the pole from there),
 //   aim? [degrees up, lens], shift? (the clock on by so many minutes), W?, H? }
 // Stills by the globe's own `picture` (the finest quality, no panels), so two copies of the app can be laid dot on dot.
 import { join, resolve } from 'node:path'; import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,7 +17,7 @@ const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000
 const srv = await startServer(Number(PORT), `air-${PORT}`), browser = await launch(), page = await newPage(browser);
 page.on('console', (m) => { if (/GL error|ERROR/.test(m.text())) console.log(m.text().slice(0, 300)); });
 page.on('pageerror', (e) => console.log('page error', String(e).slice(0, 300)));
-for (const [k, v] of [['mapmaker.globe.ownClouds', process.env.OWN_CLOUDS], ['mapmaker.globe.cloudWidth', process.env.CLOUD_WIDTH ?? '4096']]) if (v !== undefined && v !== '') await page.addInitScript(([k, v]) => { try { localStorage.setItem(k, v); } catch { /* (no store) */ } }, [k, v]);
+for (const [k, v] of [['mapmaker.globe.ownClouds', process.env.OWN_CLOUDS], ['mapmaker.globe.cloudWidth', process.env.CLOUD_WIDTH ?? '4096'], ['mapmaker.globe.cloudHeight', process.env.CLOUD_HEIGHT]]) if (v !== undefined && v !== '') await page.addInitScript(([k, v]) => { try { localStorage.setItem(k, v); } catch { /* (no store) */ } }, [k, v]);
 const ready = async () => {
   await page.waitForFunction(() => document.querySelector('[data-testid=globe-panel]')?.dataset.ready === 'yes' && !document.querySelector('[data-testid=globe-invented-wait]'), null, { timeout: 600000, polling: 400 }); await wait(page, 1500);
   await page.waitForFunction(() => document.querySelector('[data-testid=globe-panel]')?.dataset.kind === 'sharp' && (window.__globe?.settled?.() ?? true), null, { timeout: 600000, polling: 400 }); await wait(page, 500);
@@ -73,7 +74,7 @@ try {
         const sw = norm(f.sun.p), sv = norm(add(add(mul(rv, dot(sw, cw.right)), mul(uv, dot(sw, cw.up))), mul(fv, dot(sw, cw.fwd))));
         const e = norm(cross([0, 0, 1], sv)), n = cross(sv, e), at = (a) => add(mul(sv, Math.cos(a * deg)), mul(e, Math.sin(a * deg)));
         if (s.sun) { const [a, d, fov, lift = 0] = s.sun, p = at(a), l = lift * deg; v.goTo({ pos: mul(p, R * d), fwd: norm(add(mul(p, -Math.cos(l)), mul(n, Math.sin(l)))), up: norm(add(mul(n, Math.cos(l)), mul(p, Math.sin(l)))), fov }, true); }
-        else { const [a, h, fov, pitch = 0, turn = 0] = s.low, p = at(a), t0 = add(mul(sv, Math.sin(a * deg)), mul(e, -Math.cos(a * deg))), side = [p[1] * t0[2] - p[2] * t0[1], p[2] * t0[0] - p[0] * t0[2], p[0] * t0[1] - p[1] * t0[0]], t = add(mul(t0, Math.cos(turn * deg)), mul(side, Math.sin(turn * deg))), q = pitch * deg; v.goTo({ pos: mul(p, R + h), fwd: norm(add(mul(t, Math.cos(q)), mul(p, Math.sin(q)))), up: norm(add(mul(p, Math.cos(q)), mul(t, -Math.sin(q)))), fov }, true); }
+        else { const [a, h, fov, pitch = 0, turn = 0, north = 0] = s.low, p0 = at(a), p = norm(add(mul(p0, Math.cos(north * deg)), mul(n, Math.sin(north * deg)))), t1 = add(mul(sv, Math.sin(a * deg)), mul(e, -Math.cos(a * deg))), t0 = norm(add(t1, mul(p, -dot(t1, p)))), side = [p[1] * t0[2] - p[2] * t0[1], p[2] * t0[0] - p[0] * t0[2], p[0] * t0[1] - p[1] * t0[0]], t = add(mul(t0, Math.cos(turn * deg)), mul(side, Math.sin(turn * deg))), q = pitch * deg; v.goTo({ pos: mul(p, R + h), fwd: norm(add(mul(t, Math.cos(q)), mul(p, Math.sin(q)))), up: norm(add(mul(p, Math.cos(q)), mul(t, -Math.sin(q)))), fov }, true); }
       }
       // (A total eclipse of the Sun from the ground, the next after the shot's time: the lens asked, in degrees.)
       if (s.eclipse) { const e = A.findEclipse('solar', v.settings.time, 1); v.set({ time: e.time, speed: 0 }); v.goTo({ ...A.eclipseView({ kind: 'solar', time: e.time, lon: e.lon, lat: e.lat }, 'ground'), fov: s.eclipse }, true); }

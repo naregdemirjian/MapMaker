@@ -3,6 +3,44 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1081. Clouds with height: what the weather's picture says and how the scene draws it, behind a switch (24 December 2026)
+
+**Why.** Step 3d, points 1 to 3: close in, an invented planet's clouds were flecks of one size without body, a
+field of cloud ended like a block and borders showed steps.
+
+**What** (behind the switch `mapmaker.globe.cloudHeight`, off here; with it off every picture is as before).
+- **The weather's picture, for clouds with height**: 4,096 across (2,048 on lesser cards), two layers of four
+  numbers. The first: how much low cloud, its form (heaps to deck), how thick the high sheet (storms' shields,
+  towers' anvils), how high the low cloud's top. The second: where the place lies across the winds' lines (in
+  65,536 parts), the wind's speed, how open the cells (cold air over a warmer sea). The winds' lines are the stream
+  function of the mean wind and every storm's whirl (`flowField`): rows drawn along them bend round storms and break
+  nowhere. The first layer is evened when made (five by five dots), the climate's numbers before that (single wet
+  squares of its grid showed as square veils): no edge is as sharp as a dot, so nothing shows steps close in.
+- **The scene** reads the picture in one place (`cloudSaid`; clouds in time blend two moments there) and draws,
+  where a dot of the screen is under 0.45 to 0.9 of the clouds' height (the Earth: 3.6 to 7.2 km): **low cloud** by
+  five sizes of lumps (13 km to 0.4 km), cloud where their sum stands over a level; a size too small for the
+  screen's dots counts as chance, so a far field is a veil of its share and clouds come out one size after another
+  (nothing flickers). Heaps in soft groups of 25 km with clear sea between, in rows along the wind; open cells
+  (walls as wide as their middles); a deck closed, with seams. **The high sheet** at 1.4 of the height: a veil with
+  soft lumps and strands along the wind, hiding what is under it where thick; a front's forward side is high cloud
+  alone.
+- **Height**: the eye's line meets the high sheet, then goes down to the low cloud's top (eight steps where it runs
+  sideways), so a tower stands before what lies behind it. **Light**: every lump by its own slope; the high sheet
+  and taller cloud toward the star shade lower cloud and the ground. D1072's lift and lean of a cloud's top, which
+  stood in for height, now acts from afar alone.
+- **The Earth**: its photograph stays the only source. Its cloud is thicker and thinner in soft lumps, the larger
+  the stronger; a sheet where the country round is cloudy, sharply ending heaps where clouds stand alone.
+
+**Checked.** With the switch off: the Earth's seven views and the made weather's three, the same dot for dot as
+before this step. The globe's tests (119, two new: the winds' lines, the evened numbers). Pictures beside NASA's,
+ten rounds.
+
+**Tried and not kept.** Discs of one size (flat); one size of lumps stretched to the whole share (static); strands
+by a wave (whorls like fingerprints); the wind as two numbers of 8 bits (rows lost in a storm's wind); the form by
+the amounts (thin heaps came out half deck); edges by how fast the measure changes (thinned every lumpy sheet);
+heaps gathered by the two largest sizes of lumps (packed grains from 2,500 km); open cells' walls as wide as the
+field's share (a web of hairlines); a lump shaded by the top of its own cloud (blue specks in bright cloud).
+
 ### D1080. Clouds with height, the groundwork: what today's clouds cost, and their picture as a picture of layers (24 December 2026)
 
 **Why.** Step 3d (the clouds' second round: their look close in, with height) needs more said of a place than
