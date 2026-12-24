@@ -487,3 +487,25 @@ against this one: difference 0. Type check and build pass; `npm test` 2,096 of 2
 **Looked at by the parent** (24 December): `looks/L7-shot.jpg` (Antique chart and Atlas, before | after) and
 `L7-poster.jpg` (a real exported still): right in both. **Not checked**: a film (its frames go through the same
 drawing as the still); the date in 3D.
+
+## D6017: The star map screen's top bar gives way step by step in a narrow window (24 December)
+
+**Why.** Passed on by the control room (D12004): under 1,200 wide the bar ran over itself. Measured by the parent on
+the plan's map: "+ Map" lay over the date's step button from 1,280 down, the map's list under the date at 1,120, and
+at 1,024 the bar's end was cut off; in the Territory tab, whose switch takes 188 points more, sooner still. The
+desktop app's smallest window is 1,000 wide.
+**What.** The app's own way for a crowded bar (`useRoom`, D687). Nothing in the bar shrinks under its neighbour any
+more; what has no room goes in eleven steps, the least needed first: the date's box narrower, the map's name cut,
+words left out ("+ Map" to "+", "Change on this date" to "Change", "History Health (3)" to "(3)"), the map's sign, the
+project's name (it is in the menus), the steps by change, tighter tabs, the house without its word, the "+" (New map…
+is in the menus). The project's name still gives way first, but never to nothing. Files: `src/ui/star/StarPanels.tsx`,
+`Territory.tsx` (one word), `star.css`. No shared file is touched.
+**Measured** (the parent's scratch test: every control of the bar against every other and against the window's edge,
+in the Stars and the Territory tab, at 1,916, 1,520, 1,440, 1,320, 1,280, 1,199, 1,120, 1,060, 1,024 and 1,000 wide).
+Before, in the Stars tab: controls over one another at every width from 1,280 down. After: none, in both tabs, at all
+ten widths; at 1,916 (the user's) nothing is left out and the bar is as it was. Type check and build clean; `npm test`
+2,446 of 2,446 (the full run had one failure, `test/star-bar.test.ts`, which reads the bar's source: its pattern now
+allows the tag's new attribute, and run again it passes); `e2e/star-map.e2e.ts` 20 of 20. Picture:
+`looks/bar-narrow.jpg`.
+**Not checked.** With "History Health" showing in the bar; a project with a very long name; a map list of many maps
+with long names (the list is cut at 96 points from the second step on).
