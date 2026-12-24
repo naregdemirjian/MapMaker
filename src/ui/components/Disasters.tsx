@@ -73,6 +73,8 @@ export function DisasterPanel({ id }: { id: string }) {
       {set
         ? <p className="muted" data-testid="disaster-where">{sizeSpan(th.kind, set.least, set.most)}{th.t ? ` · from ${fmt(th.t)}` : ''}{over > 0 ? ` · over ${spanText(over)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>
         : <p className="muted" data-testid="disaster-where">{where}{th.t ? ` · ${fmt(th.t)}` : ''}{s.spaceId !== th.spaceId ? ' · on another map' : ''}</p>}
+      {/* (D13009) One of them can be made a thing of its own. */}
+      {set && named && set.count > 1 && <p className="muted small-note" data-testid="disaster-take-out">Alt+click one of them on the map to take it out: it is then one of its own (its own look, moved or deleted by itself), and the rest stay together.</p>}
       {!th.look && !looks && <p className="muted">Drawn the older way: choose a wind or the ground below to give it a shape of its own.</p>}
       {looks && <DisasterLooks th={th} />}
       <PropGroup id="disaster:what" title={set ? 'Its moment' : 'Size, place and moment'}>

@@ -216,7 +216,7 @@ export function disasterThings(world: World): Map<string, DisasterThing> {
       const first = th.kind === 'nuclear' ? th.parts.find((p) => p.part === 0) : setTags.has(th.id) ? th.parts.find((p) => p.source.outline && !p.source.dress) ?? th.parts.find((p) => p.part === 0) : undefined, sc = first?.source.scatter;
       if (!first || !sc) continue;
       const [least, most] = setTags.has(th.id) ? [setTags.get(th.id)!.least, setTags.get(th.id)!.most] : setYields(first.source.radiusKm, sc.reach);
-      th.set = { scatter: sc, count: sc.count, least, most };
+      th.set = { scatter: sc, count: sc.count - (sc.out?.length ?? 0), least, most };
       const f = world.get('feature', first.featureId), colon = f ? f.name.indexOf(': ') : -1;
       if (f && colon > 0) th.name = f.name.slice(0, colon);
     }
