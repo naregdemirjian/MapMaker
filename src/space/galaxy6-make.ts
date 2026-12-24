@@ -129,10 +129,18 @@ export function gasJob(card: Card6, s: Make6, g: Ground6, a: Gas6, p: { broad: P
 
 /** How wide the broad part of the dust is told from its threads: as wide as its sheet is deep (units; 37 parsecs in the Milky Way). */
 export const broadly = (s: Make6): number => 2.1 * s.sheet.cold;
-/** The broad part of the dust and of the glow as a sheet of their own, for close in (D3016): the gas picture blurred so wide. */
-export function broadJobs(card: Card6, s: Make6, gas: Pic, out: Pic): MakeJob[] {
-  const n = out.w, small = card.pic(n, n, card.gl.RGBA16F, false), tmp = card.pic(n, n, card.gl.RGBA16F, false), w = (broadly(s) * n) / (2 * EXT);
-  return [card.pass('cells', small, GLSL.FULL_VS, GLSL.COARSE_FS, () => ({ u_src: gas, u_size: [n, n] })), ...blurJobs(card, small, tmp, out, [w, w, w, w]), card.once(() => card.free(small, tmp))];
+/**
+ * How calm the sheets lie close in: their height is the whole galaxy's, blurred by so much (units), without the small waves. A
+ * sheet that heaves within a few hundred parsecs folds over itself where it is seen aslant: the thin one in thin dark strokes
+ * that lie level and repeat one small arch, the broad one in smooth bars, as if sprayed; and from above there is nothing. The
+ * broad part's waves are in its depth instead, and it is made of wisps (galaxy6-wisps.ts).
+ */
+export const CALM = 0.35;
+/** The broad part of the dust and of the glow as a sheet of their own, for close in (D3016): the gas picture blurred so wide, its height calm. */
+export function broadJobs(card: Card6, s: Make6, gas: Pic, out: Pic, ly: number): MakeJob[] {
+  const n = out.w, pic = (): Pic => card.pic(n, n, card.gl.RGBA16F, false), small = pic(), tmp = pic(), last = pic(), w = (broadly(s) * n) / (2 * EXT), c = (CALM * n) / (2 * EXT);
+  const calmer = (from: Pic, to: Pic, back: boolean): MakeJob => card.pass('cells', to, GLSL.FULL_VS, GLSL.CALMER_FS, () => ({ u_src: from, u_size: [n, n], u_disc: discWarp(s), u_ly: ly, u_back: back }));
+  return [calmer(gas, small, false), ...blurJobs(card, small, tmp, last, [w, c, c, w]), calmer(last, out, true), card.once(() => card.free(small, tmp, last))];
 }
 
 /** What a slice of the making costs without the engine's own measures. */

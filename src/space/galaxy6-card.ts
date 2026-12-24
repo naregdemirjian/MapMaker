@@ -29,7 +29,7 @@ export interface Program { p: WebGLProgram; u: Map<string, Uniform> }
 
 /** Bytes a cell of the formats used here. */
 const bytesOf = (gl: WebGL2RenderingContext, f: number): number =>
-  new Map<number, number>([[gl.R16F, 2], [gl.RG16F, 4], [gl.RGBA16F, 8], [gl.R32F, 4], [gl.RGBA32F, 16], [gl.RG32UI, 8], [gl.RGBA16UI, 8], [gl.RGBA32UI, 16]]).get(f) ?? 4;
+  new Map<number, number>([[gl.R8, 1], [gl.R16F, 2], [gl.RG16F, 4], [gl.RGBA16F, 8], [gl.R32F, 4], [gl.RGBA32F, 16], [gl.RG32UI, 8], [gl.RGBA16UI, 8], [gl.RGBA32UI, 16]]).get(f) ?? 4;
 
 export class Card6 {
   readonly gl: WebGL2RenderingContext;
@@ -114,6 +114,12 @@ export class Card6 {
     const p: Pic = { tex, fb: null, w, h, bytes, deep, ...(apart ? { apart } : {}) };
     if (data) this.fill(p, data);
     return p;
+  }
+  /** A body of bytes, n by n by `high` of them, read between them (0 to 1), that begins again beside itself in its first two directions. */
+  body(n: number, high: number, data: Uint8Array): Pic {
+    const gl = this.gl, on = gl.TEXTURE_3D, p = this.pic(n, n, gl.R8, true, null, high);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage3D(on, 0, 0, 0, 0, n, n, high, gl.RED, gl.UNSIGNED_BYTE, data);
+    gl.texParameteri(on, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(on, gl.TEXTURE_WRAP_T, gl.REPEAT); return p;
   }
   /** Lays numbers in the first rows of a picture. */
   fill(p: Pic, data: Float32Array | Uint32Array | Uint16Array, rows = p.h): void {

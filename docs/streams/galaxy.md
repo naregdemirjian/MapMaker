@@ -19,8 +19,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - Step 3b (D3014, `b3-11-*.jpg` to `b3-18-*.jpg`): close in, finer pieces of gas from some 18 parsecs a pixel on, in two sheets; whole views from such pieces too (51 MB; turned back by one setting), so the small arches and teeth of dust are gone everywhere;
   and renders, posters, zoomable pictures, films, shots, see-through stills, exports and small pictures drawn by the new galaxies.
 - Step 5, part A (D3016, `b5-1-no-more-strokes.jpg`, `b5-2-low-and-near.jpg`): from aslant and close in no more upright strokes: small clouds of dust and pink lie thin, broad lanes deep, as dark as before.
-- **Next**: step 5, parts B (pink clouds and old stars from zoom 3 on) and C (the galaxy as a whole and its kinds), then steps 6 to 8. After any change of the Milky Way's look its two pictures from above are made again (`docs/research/galaxy-look/b4/README.md`).
-- **Known faults of the look, for step 5, worst first**: at zoom 3 and more pink clouds as soft smudges, old stars like a camera's noise; no bright point in the middle of two-armed and ragged galaxies; one hand in all (sky, warmth, pink); few orange and red stars among the blue; few wisps from the side.
+- Step 5, part B (D3017, `b5-3-close-in.jpg`, `b5-4-wisps-of-dust.jpg`): close in the disc breaks up into stars of every brightness, pink clouds have lit rims and shadows; from low down and aslant the broad dust is made of wisps (the smooth bars part A had brought are gone).
+- **Next**: step 5, part C (the galaxy as a whole and its kinds), then steps 6 to 8. After any change of the Milky Way's look its two pictures from above are made again (`docs/research/galaxy-look/b4/README.md`).
+- **Known faults of the look, for step 5, worst first**: no bright point in the middle of two-armed and ragged galaxies; one hand in all (sky, warmth, pink); few orange and red stars among the blue; few wisps from the side.
 - **Not known**: how fast a real graphics card makes and draws them; how long Windows (Direct3D) takes to prepare the star programs. Both need the user's leave for a machine at GitHub, once, in step 8. (A small picture has a galaxy made for it, 10 to 30 s here: the studio's gallery stays dark so long, step 6.)
 - **Waits for the user**: nothing.
 

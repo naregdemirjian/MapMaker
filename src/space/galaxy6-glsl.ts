@@ -243,6 +243,18 @@ export const COARSE_FS = `${HEAD}
 uniform sampler2D u_src; uniform vec2 u_size; out vec4 o;
 void main() { o = textureLod(u_src, gl_FragCoord.xy / u_size, 0.0); }`;
 
+/**
+ * A sheet made calm (D3017): the sheet's depth as the mean of its heights' squares, so that both can be blurred, and back:
+ * the waves its height had are in its depth then. The disc's slow warp stands aside meanwhile. Lengths times u_ly.
+ */
+export const CALMER_FS = `${HEAD}
+uniform sampler2D u_src; uniform vec2 u_size; uniform vec4 u_disc; uniform float u_ly; uniform bool u_back; out vec4 o;
+void main() {
+  vec2 k = gl_FragCoord.xy / u_size, x = k * 40.0 - 20.0; vec4 a = textureLod(u_src, k, 0.0); float R = length(x), wa = smoothstep(0.0, 1.0, (R - u_disc.y) / u_disc.z), slow = u_disc.x * wa * wa * (x.y * cos(u_disc.w) - x.x * sin(u_disc.w)) / max(R, 1e-3);
+  if (u_back) { o = vec4(a.x, (a.y + slow) * u_ly, sqrt(max(a.z - a.y * a.y, 1e-5)) * u_ly, a.w); return; }
+  vec2 z = a.yz / u_ly - vec2(slow, 0.0); o = vec4(a.x, z.x, dot(z, z), a.w);
+}`;
+
 /** The clusters' list: their places (x, y, height, mass) and, in a second picture, their ages (million years) and keys. */
 const LIST = `
 uniform highp sampler2D u_list; uniform highp usampler2D u_keys; uniform int u_wide;

@@ -3,6 +3,29 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3017 (24 December 2026): look 6 close in: stars of every brightness, pink clouds with an inside, the broad dust made of wisps (step 5, part B)
+
+**Why.** From zoom 3 on the many old stars read as a camera's coloured noise and pink clouds as smudges. And the parent session found a fault part A had brought: seen from low down, smooth brown bars, as if sprayed, beside the pink clouds.
+
+**Stars.** *What was missing*: in a real photograph some half of all supergiants stand in no group (their group fell apart; Humphreys), and they are what breaks the smooth disc up into stars of very unequal brightness. *Strayed stars*: those born 2 to 300 million years ago that have left their groups (a share 1 - exp(-age / 12 million years)), blue ones and red
+giants, stand among the stars of middle age, in loose crowds where groups fell apart; their light is taken off the smooth glow of that age (22 to 46 % of it). *A star's image* is crisp in the whole view and, from 12 parsecs a pixel to 4, passes into a lens's round one, and the drawing of faint ones ends 1.2 magnitudes sooner there: that they stood pixel by pixel, all
+as bright, was the noise.
+
+**Pink clouds.** *Lit from their clusters*: the light is used up by the gas on its way, so a cloud has a bright side and a shadow behind each knot; the gas swept out of a hole stands about it as a rim; two fifths of the gas glow as an even veil in which the rest stands. The same light in all as the whole galaxy's own cells (within a fiftieth, levels 1 to 4).
+
+**The bars, and wisps.** *The cause*: the broad dust was one smooth sheet that heaved in small waves; from low down a wave's crest hides behind itself and draws one level bar. *Now the sheet lies calm*, as the threads' does; what its waves were is in its depth. That alone took the bars away and left the lane from the side a plain stripe. So each column's dust
+is *shared out over the heights* by a body of numbers (`galaxy6-wisps.ts`): clouds of 50 to 400 parsecs, drawn out by eddies of two sizes; its mean is one in every column, so that from above nothing changes. The glow is shared out by the same. From aslant and low this is the larger gain of the two: the golden middle has real dust before it, where dabs of a soft brush were.
+
+**What was seen**, at full size beside M83, M51, NGC 1300 and NGC 1672 at the same scale: `b5-3-close-in.jpg`, `b5-4-wisps-of-dust.jpg` (before left, now right; latitudes 12 to 50, zooms 1.2 to 3.5), from above and from the side; and the app itself, latitude 35, zoom 2.2.
+
+**Measured.** Stars standing out by more than 0.3 / 0.6 / 1 / 2 times their ground, on 100 by 100 pixels: whole view 130, 62, 33, 11 before, 196, 93, 49, 18 now (M51 205, 84, 39, 13); between the arms at zoom 3.3 107, 20, 6, 1 before, 341, 74, 22, 3 now (M83 413, 158, 63, 13). From above the wisps change the mean light by a thousandth; aslant the darkest tenth
+is as dark as before. In the app, the same hour: a frame while turning 84 to 98 ms (91 before), at most 556 to 601 MB on the card (592 before).
+
+**Tried and not kept.** Clouds of the thin gas's own stirring between the arms: a fur of short dark dashes in the golden middle; outside the bar alone, hardly a difference once the stars were right. Newborn clusters strewn off the arms: nothing to be seen. The thin gas at full contrast: hair-thin scratches, "dried mud". Pink from lit rims alone: worms at zoom 2; from the
+veil alone: marshmallows at zoom 4.3. Wisps at 1.8 times: curls, like fur.
+
+**Not checked.** A real graphics card. Zoom 5.4 and nearer.
+
 ## D3016 (24 December 2026): look 6 from aslant: small clouds lie thin, broad ones deep; the upright strokes are gone (step 5, part A)
 
 **Why.** The look's worst known fault: aslant and close in (latitude 35, zoom 2.2) small dark clouds, and pink ones, were drawn out upwards into short parallel strokes, like dripping paint.

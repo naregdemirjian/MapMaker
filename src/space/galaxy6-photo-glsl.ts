@@ -1,6 +1,7 @@
 // Look 6 of the galaxies (D3010; docs/research/galaxy-look/PLAN.md, section 3): the graphics card's programs that photograph
 // a made galaxy (galaxy6-photo.ts hands them out). Lengths are in units of the plan (20 to each side of the middle).
 import { CLUMPS } from './galaxy6-glsl.ts';
+import { WISPS } from './galaxy6-wisps.ts';
 
 export const PHOTO_HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D; precision highp usampler2D; precision highp sampler2DArray;
@@ -20,7 +21,8 @@ uint charge(vec2 p, out vec2 at) {
  * The gas as a ray meets it: a sheet with a column, a middle and a depth of its own at every place; and from the side the
  * gas lifted above it. Drawn from the finer pieces it is two (D3016): the broad part, as deep as the layer (c2, z2, s2), and
  * what the threads have more or less than that (c, under nothing between them), only as deep as a thread is wide; so that
- * aslant a small cloud is a cloud and no upright stroke, and from above all is as it was. The glow (g, g2) lies in the same
+ * aslant a small cloud is a cloud and no upright stroke, and from above all is as it was. The broad part is made of wisps: each
+ * column's dust is shared out over the heights by them (D3017). The glow (g, g2) lies in the same
  * two. A step is as long as the ray is far from the sheet, and what it gathers is worked out exactly, so that some thirty
  * steps do for two hundred and fifty.
  */
@@ -28,7 +30,7 @@ export const SPACE = `
 const float EXT = 20.0;
 uniform sampler2D u_gas; uniform vec4 u_warp; uniform float u_unit, u_least;
 #ifdef CLOSE
-uniform sampler2DArray u_near, u_stands, u_under, u_underStands; uniform sampler2D u_wide; uniform bool u_below;
+uniform sampler2DArray u_near, u_stands, u_under, u_underStands; uniform sampler2D u_wide; uniform sampler3D u_wisps; uniform vec4 u_wispsAt; uniform bool u_below;
 ${CHARGE}
 // where no finer piece is in charge the whole view's is (u_below), if there is one: six rows of six without the corners
 uint below(vec2 p, out vec2 at) {
@@ -56,6 +58,7 @@ Sheet sheet(vec2 p, float h) {
   if (off(p)) return Sheet(0.0, 0.0, 0.04, 0.0, 0.0, 0.04 AND(0.0, 0.0));
 #ifdef CLOSE
   vec4 b = textureLod(u_wide, onMap(p), 0.0); b.yz *= u_unit; if (abs(h - b.y) > 2.5 * b.z + 0.03) return Sheet(0.0, b.y, b.z, b.x, b.y, b.z AND(0.0, b.w));
+  b.xw *= ${WISPS.most.toFixed(1)} * textureLod(u_wisps, vec3(u_wispsAt.x * p.x - u_wispsAt.y * p.y + u_wispsAt.z, u_wispsAt.y * p.x + u_wispsAt.x * p.y + u_wispsAt.w, (h - b.y) / (${(2 * WISPS.top).toFixed(1)} * b.z) + 0.5), 0.0).x;
   vec2 q; uint n = charge(p, q); bool own = n > 0u; if (!own) n = below(p, q);
   if (n > 0u) {
     vec3 k = vec3((q * 1024.0 + 2.0) / 1028.0, float(n - 1u)); vec2 c = own ? textureLod(u_near, k, 0.0).xy : textureLod(u_under, k, 0.0).xy, z = (own ? textureLod(u_stands, k, 0.0).xy : textureLod(u_underStands, k, 0.0).xy) * u_unit;
