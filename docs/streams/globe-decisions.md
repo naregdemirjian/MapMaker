@@ -3,6 +3,39 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1060. An invented planet's own weather, made into a cloud picture on the card (24 December 2026; being built, switched off)
+
+**Why.** Step 3 of the overhaul, its first part: clouds on the user's own planets, as good to look at as the Earth's
+(`step3/BRIEF.md`). The trial's recipe was the start; what it fell short in is named in the brief.
+
+**What.** Three files of the globe's own, and one of the app's.
+(1) `src/globe3d/weather.ts`, numbers only: **how much cloud and where** (the rule of BRIEF.md section 3 on the planet's
+own months: rain against what its air holds, cool seas, sinking air; then as much of it as the planet's own cloud
+setting asks, by one power on the clear share); **its circulation** (storm belts between its cells; a storm's size by
+the Rossby radius: its turning, gravity and air; as many storms as go round a belt; none on a slow turner or a world
+with one face to its star, whose air is drawn to the point under the star); **its storms by lot** (the same for the
+same planet), their winds, and the air traced back through them in sixteen steps: that draws the fronts' spirals.
+(2) `src/globe3d/weather-gl.ts`: the card makes the picture from that (three goes: each kind's measure, the share of
+places above each value by latitude, the picture), 4,096 wide where the card can, **two numbers a place: how thick
+(R), and of what kind (G: 0 a sheet, a half heaps, 1 a deck)**. Sheets in the storm belts, drawn out along the
+traced air; towers along the rain's line and over warm wet land; heaps over the open sea, in dots, arcs and rings;
+decks over cool seas under sinking air. In strips, one between two of the app's pictures, so the globe does not halt.
+(3) The scene (`shaders.ts`): the invented planets' programs read the clouds' picture (**11 and 13 pictures of 16**;
+the Earth's 14, a real planet's 8, everything 16, as before); a frame says `cloudsMade` (the Earth's and the real
+planets' frames are key for key as they were).
+(4) `src/ui/globe-weather.ts`: the app hands the globe the planet's climate from the Planet Studio's own products
+(`temperature`, `climate`: read, not changed); a generated planet's from the same models on its own heights (D169).
+No weather without air (under 0.001 bar), with a cloud setting of nought, on ground hotter than 380 K, on a barren
+moon or a gas giant.
+
+**Switched off** while it is built: `OWN_CLOUDS_DEFAULT` in `globe-weather.ts` (the kit: `OWN_CLOUDS=1`). The picture
+is made for the month of the date shown; a still and a film wait for it. Drift and seasons between months are the
+next session's.
+
+**Measured so far.** Reckoning in the app's own thread: 70 ms to prepare, 650 ms in 36 slices of 40 ms at most. The
+card's part in the test browser (software): 3 s and 20 s; a real card's is not known. Cover asked 64.5 %, drawn 64.0.
+**Tests**: `test/globe3d-weather.test.ts` (seven), the shader test's counts.
+
 ### D1026. "Your map" nearer the map's own colours; the lamp's looks on a film of their own (24 December 2026)
 
 **Why.** The brief's third part: "Your map" on the globe was far paler than the map itself (off by 53 of 255: a sea of

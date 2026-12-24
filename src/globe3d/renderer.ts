@@ -117,6 +117,8 @@ export interface Frame {
    * glows, with `heat`.
    */
   scene?: 'invented' | 'hot';
+  /** (D1060) The clouds' picture is an invented planet's weather (how thick, of what kind), not the Earth's photograph. */
+  cloudsMade?: true;
   /**
    * (D1008) Hot ground's own light (with `scene: 'hot'` and the pictures `u_heat` and `u_heatDay`; heat.ts): the
    * ground in balance under its star overhead (K), the share its own day has in its temperature, its star's face
@@ -314,7 +316,8 @@ export class GlobeRenderer {
     if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   }
 
-  private keep(name: string, t: WebGLTexture) {
+  /** A picture made elsewhere on this card, kept under a name (what was there under it is let go). */
+  keep(name: string, t: WebGLTexture) {
     if (this.tex[name] && this.tex[name] !== t) this.gl.deleteTexture(this.tex[name]);
     this.tex[name] = t;
   }
@@ -621,6 +624,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const has = (n: Slot) => (f.textures[n] ? 1 : 0);
     gl.uniform1f(u('u_hasDay'), has('u_day')); gl.uniform1f(u('u_hasNight'), has('u_night'));
     gl.uniform1f(u('u_hasClouds'), has('u_clouds')); gl.uniform1f(u('u_hasNrm'), has('u_nrm'));
+    gl.uniform1f(u('u_cloudMade'), f.cloudsMade ? 1 : 0);
     gl.uniform1f(u('u_hasOverlay'), has('u_overlay')); gl.uniform1f(u('u_hasMoonTex'), has('u_moonCol'));
     gl.uniform1f(u('u_hasStars'), has('u_stars')); gl.uniform1f(u('u_hasRingTex'), has('u_ringTex'));
     gl.uniform3fv(u('u_airglow'), f.look.airglow);

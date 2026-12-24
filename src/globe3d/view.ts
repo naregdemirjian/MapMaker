@@ -8,7 +8,9 @@ import { GlobeRenderer, QUICK, SHARP, STILL, sceneOf, type Frame, type Quality, 
 import type { SceneKind } from './shaders.ts';
 import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moonAge, type Camera, type FrameOptions, type LightOptions } from './scene.ts';
 import { darkTarget, darkMost, darkMore, easeEye, EYE_HOLDS, NIGHT_SHOWN, LAMP_FILM, GLASS_FILM, GLASS_SHOWN } from './light.ts';
-import { DAY_ROWS, DAY_STEPS, declinationAt, glows, noonK, placePicture, storedHeat, type HeatSpec } from './heat.ts';
+import { DAY_ROWS, DAY_STEPS, declinationAt, glows, monthsAt, noonK, placePicture, storedHeat, type HeatSpec } from './heat.ts';
+import { prepareWeather, weatherSteps, type Weather, type WeatherFields, type WeatherSpec } from './weather.ts';
+import { WeatherMaker, cloudPictureWidth, type CloudJob } from './weather-gl.ts';
 import { loadEarth, loadWorld, type Progress } from './assets.ts';
 import { EARTH, worldOf, subSolarOn, toWorld, inventedWorld, type World, type InventedSpec } from './worlds.ts';
 import * as C from './camera.ts';
@@ -160,6 +162,16 @@ export class GlobeView {
    */
   private heat: HeatSpec | 'waiting' | null = null;
   private heatOn = { place: NaN, day: NaN, tables: new Map<number, Float32Array>(), picture: null as Float32Array | null };
+  /**
+   * (D1060) The invented planet's weather, as the app told it (null: none: no air, or no clouds); the month its
+   * cloud picture on the card is of (-1: none there), and the picture being made (its month; the reckoning still to
+   * do, step by step; then the weather for the card; then the card's own drawing, strip by strip).
+   */
+  private weather: Weather | null = null;
+  private cloudsOf = -1;
+  private cloudsMaking: { month: number; steps: Generator<void, WeatherFields, void> | null; fields: WeatherFields | null; job: CloudJob | null } | null = null;
+  private weatherMaker: WeatherMaker | null = null;
+  private weatherFailed = false;
   /** (D448) The camera's path, where it began and the seconds of the screen it has run. */
   private path: { start: PathStart; seconds: number } | null = null;
   /** (D448) A film is being made: nothing else is drawn meanwhile. */
@@ -280,6 +292,7 @@ export class GlobeView {
     const r = this.renderer;
     if (!p) {
       this.setHeat(null);
+      this.setWeather(null);
       if (!this.inventedKey) return;
       r.drop('world:invented'); r.drop('nrm:invented');
       this.invented = null; this.inventedKey = '';
@@ -310,6 +323,97 @@ export class GlobeView {
     if (!next || next === 'waiting') { this.renderer.drop('heat:place'); this.renderer.drop('heat:day'); }
     this.touch();
   }
+  /**
+   * (D1060) The invented planet's weather, for its clouds (weather.ts): its climate by place and month and its own
+   * numbers, from the planet's own model (the app's); null where it has none (no air, or no clouds asked). Its cloud
+   * picture is made for the month shown, in small steps between the globe's own pictures, and kept on the card.
+   */
+  setWeather(spec: WeatherSpec | null, key = ''): void {
+    this.weatherAwaited = false;
+    if (!spec && !this.weather) return;
+    // (The same planet's weather told again: its picture stays.)
+    if (spec && key && key === this.weatherKey) return;
+    this.cloudsStop();
+    this.renderer.drop('clouds:invented');
+    this.cloudsOf = -1;
+    this.weather = spec ? prepareWeather(spec) : null;
+    this.weatherKey = spec ? key : '';
+    this.touch();
+  }
+  private weatherKey = '';
+  /** (D1060) The app is working out the planet's weather: the picture is not settled until it has said (settled). */
+  expectWeather(): void { this.weatherAwaited = true; }
+  private weatherAwaited = false;
+  /** (D1060) Whether the invented planet's clouds are drawn now: 'none' (it has no weather), 'off' (the setting, or a look lit by a lamp), 'making' (their picture is being made), 'on'. */
+  cloudsShown(): 'none' | 'off' | 'making' | 'on' {
+    if (this.world().id !== 'invented' || !this.weather) return 'none';
+    const month = this.cloudsMonth(new Date(this.settings.time));
+    return month < 0 ? 'off' : this.cloudsOf === month && !this.cloudsMaking ? 'on' : this.weatherFailed ? 'off' : 'making';
+  }
+  /** (D1060) What the globe was told of the planet's weather, and what its picture came to (for the kit's logs and the tests). */
+  weatherTold(): { shown: string; month: number; asked: number; drawn: number; belts: number[]; storms: number; size: number; hours: number } | null {
+    const w = this.weather;
+    if (!w) return null;
+    return { shown: this.cloudsShown(), month: this.cloudsOf, asked: w.asked, drawn: this.cloudsDrawn, belts: w.circulation.belts, storms: w.storms.length, size: w.circulation.size, hours: w.circulation.hours };
+  }
+  private cloudsDrawn = 0;
+  /** (D1060) The month whose weather the clouds of a moment are (-1: no clouds are drawn: none, switched off, or a look lit by a lamp). */
+  private cloudsMonth(date: Date): number {
+    const w = this.world(), look = this.settings.mapLook;
+    if (w.id !== 'invented' || !this.weather || !this.invented || !this.settings.clouds || !(look === 'photo' || look === 'tint' || look === 'night')) return -1;
+    const sun = w.sun(A.moment(date).jdTT), m = monthsAt(this.weather.spec.lambda, Math.atan2(sun[1], sun[0]));
+    return m.t < 0.5 ? m.a : m.b;
+  }
+  private cloudsStop(): void {
+    const m = this.cloudsMaking;
+    if (m?.job && !m.job.done) this.renderer.gl.deleteTexture(m.job.texture);
+    this.cloudsMaking = null;
+  }
+  /**
+   * (D1060) The clouds' picture, a step further (called before each of the globe's pictures): the weather's
+   * reckoning for some milliseconds, then the card's programs (prepared on its own threads where it can), then a
+   * strip of the picture. True while more is to do.
+   */
+  private cloudsWork(time = this.settings.time, wait = false): boolean {
+    if (this.weatherFailed || !this.weather) return false;
+    const month = this.cloudsMonth(new Date(time));
+    if (month < 0) { this.cloudsStop(); return false; }
+    if (this.cloudsMaking && this.cloudsMaking.month !== month) this.cloudsStop();
+    if (!this.cloudsMaking) {
+      if (this.cloudsOf === month) return false;
+      this.cloudsMaking = { month, steps: weatherSteps(this.weather, this.weather.spec.lambda[month], 0), fields: null, job: null };
+    }
+    const m = this.cloudsMaking, r = this.renderer;
+    try {
+      if (m.steps) {
+        const t0 = performance.now();
+        do { const s = m.steps.next(); if (s.done) { m.fields = s.value; m.steps = null; break; } } while (performance.now() - t0 < 6);
+        return true;
+      }
+      const maker = (this.weatherMaker ??= new WeatherMaker(r.gl));
+      if (!m.job) {
+        if (!maker.ready(wait)) return true;
+        m.job = maker.begin(m.fields!, cloudPictureWidth(r.gl));
+        m.fields = null;
+        return true;
+      }
+      if (!m.job.step()) return true;
+      r.drop('clouds:invented');
+      r.keep('clouds:invented', m.job.texture);
+      this.cloudsOf = month; this.cloudsDrawn = m.job.drawn; this.cloudsMaking = null;
+      maker.rest();
+      this.touch();
+    } catch (e) {
+      // (A card that cannot: the planet without clouds, said once.)
+      this.weatherFailed = true; this.cloudsMaking = null;
+      console.error(e);
+    }
+    return false;
+  }
+
+  /** (D1060) The clouds of a moment, made to the end now: before a still or a film's frame of it (the same picture every time). */
+  private cloudsFor(time: number): void { for (let i = 0; i < 5000 && this.cloudsWork(time, true); i++); }
+
   /**
    * (D1010) The planet to come may glow: the card gets the drawing of hot ground to prepare now, while the planet's
    * pictures are being made or its map is shown under the lamp, so that the glow is there when it is wanted.
@@ -572,6 +676,8 @@ export class GlobeView {
     if (own && t['heat:place']) { out.u_heat = t['heat:place']; if (t['heat:day']) out.u_heatDay = t['heat:day']; }
     // (The looks lit by a lamp have no clouds and no night: their pictures are not read.)
     if (!own && this.settings.clouds && photo) out.u_clouds = t.clouds;
+    // (D1060) The invented planet's own weather, once its picture is made.
+    if (own && this.invented && this.weather && this.settings.clouds && photo && t['clouds:invented']) out.u_clouds = t['clouds:invented'];
     if (!own && t.night && photo) out.u_night = t.night;
     if (!own && t.moon) { out.u_moonCol = t.moon; out.u_moonNrm = t.moonNrm; }
     const need = mapPictureOf(look);
@@ -652,9 +758,11 @@ export class GlobeView {
         lights: 0.28 * NIGHT_SHOWN * s.lights * (look === 'night' ? 0.6 : 1), relief: 2.5 * s.relief, glint: s.sunOnSea ? 1 : 0, cloudGain: s.clouds ? s.cloudAmount : 0,
         cloudShadow: s.clouds && s.cloudShadows ? 0.5 : 0, starGain: 0.12 * NIGHT_SHOWN * s.stars * far.gain, starPoints: far.points, airglow: s.airglow ? AIRGLOW : [0, 0, 0],
         ovMode, ovOpacity: (look === 'night' ? 1.8 : 0.55) * k, ring, ...tints,
+        // (D1060) An invented planet's clouds stand as high as its air is deep (the Earth's: 8 km).
+        ...(!earth && this.weather ? { cloudH: Math.max(2, Math.min(24, 0.94 * this.weather.spec.scaleHeightKm)) } : {}),
       },
       exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
-      light: this.lightFor(w, date, far.gain, eyeStops), starGrain: s.starFace, heat,
+      light: this.lightFor(w, date, far.gain, eyeStops), starGrain: s.starFace, heat, cloudsMade: !earth,
     });
   }
 
@@ -702,6 +810,8 @@ export class GlobeView {
   /** Whether the picture on the screen is the eye's settled one (always, under the other cameras): for tests and pictures. */
   settled(): boolean {
     const e = this.eye;
+    // (D1060) ...and an invented planet's clouds are made, where it has or may yet get any.
+    if (this.world().id === 'invented' && (this.weatherAwaited || this.cloudsShown() === 'making')) return false;
     if (this.settings.camera !== 'eye') return true;
     return !this.renderer.meterPending && e.read === this.drawn && e.stops === e.target && e.shown === e.stops;
   }
@@ -735,6 +845,8 @@ export class GlobeView {
     if (this.disposed || this.filming) return;
     const dt = this.lastFrameAt ? Math.min(0.1, (now - this.lastFrameAt) / 1000) : 1 / 60;
     let changed = false;
+    // (D1060) An invented planet's clouds in the making: a step further, and on with it next time.
+    if (this.loaded && this.cloudsWork()) this.invalidate();
     // The time runs on.
     if (this.settings.speed) {
       const t0 = this.settings.time;
@@ -1016,6 +1128,7 @@ export class GlobeView {
 
   /** A still at full quality (four samples a pixel, more steps through the air), as a PNG; `over` draws on it (the names). */
   async picture(W: number, H: number, over?: (ctx: CanvasRenderingContext2D, at: C.Projector, W: number, H: number, far: FarCamera) => void): Promise<Blob> {
+    this.cloudsFor(this.settings.time);
     // (D1001) The eye's camera: settled first, the same every time.
     const f = this.frame(W, H, this.view, this.settings.time, this.eyeAtRest(this.view, this.settings.time, W, H));
     const off = document.createElement('canvas');
@@ -1058,6 +1171,7 @@ export class GlobeView {
     const time = f.time0 + (i / f.fps) * f.speed * 1000;
     const view = pathView(f.start, time, i / f.fps, this.world(), f.decade);
     const r = this.renderer, q: Quality = f.W * f.H > 4.2e6 ? { ...STILL, scale: 1 } : STILL;
+    this.cloudsFor(time);
     // (D1001) The eye's camera on the film's own clock: settled at its first frame (or after a gap), then eased a
     // frame's time each frame toward what the meter said of the frame before: the same film every time.
     let eye = this.filmEye;
@@ -1085,6 +1199,7 @@ export class GlobeView {
     window.clearInterval(this.statsTimer);
     window.clearTimeout(this.viewTimer);
     this.resizeObs.disconnect();
+    this.weatherMaker?.dispose();
     this.renderer.dispose();
     this.canvas.remove();
   }

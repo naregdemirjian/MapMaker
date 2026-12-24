@@ -4,7 +4,7 @@
 // frozen sea white; and its size, day, year, tilt and air from its settings. In the app's own bundle: the globe's is
 // handed the pictures and the numbers, and knows nothing of planets.
 import { store } from './store.ts';
-import { simOf, seaLevelPoints, terrainLook } from '../world-model/world-settings.ts';
+import { simOf, planetOf, seaLevelPoints, terrainLook } from '../world-model/world-settings.ts';
 import { PALETTES } from '../terrain/look.ts';
 import { seaLevelAt } from '../terrain/sea-level.ts';
 import type { ElevationGrid } from '../terrain/grid.ts';
@@ -12,9 +12,14 @@ import type { TerrainCover } from '../terrain/cover.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import type { InventedSpec } from '../globe3d/worlds.ts';
 import type { HeatSpec } from '../globe3d/heat.ts';
+import type { WeatherSpec } from '../globe3d/weather.ts';
+import { climateOf } from '../terrain/biomes.ts';
+import { meshAt } from '../planet/mesh/icosphere.ts';
+import { sampleGrid } from '../planet/mesh/transfer.ts';
 import { bareGround, isInventedMap, forGlobe, specOf } from './globe-paint.ts';
 import { heatFrom, mayGlow } from './globe-heat.ts';
-import { planetPipeline, simParams } from './planet-engine.ts';
+import { generatedWeather, hasWeather, ownClouds, weatherFrom } from './globe-weather.ts';
+import { planetPipeline, simParams, QUICK_LEVEL } from './planet-engine.ts';
 
 export { isInventedMap };
 
@@ -32,7 +37,7 @@ export interface InventedPictures {
 
 /** Whether the map open can be shown as a planet now: its pictures' key and their maker, or why not, or what it waits for. */
 export type InventedNow =
-  | { ready: true; key: string; name: string; make: () => Promise<InventedPictures>; heat: () => Promise<HeatSpec | null> }
+  | { ready: true; key: string; name: string; make: () => Promise<InventedPictures>; heat: () => Promise<HeatSpec | null>; weather: () => Promise<{ spec: WeatherSpec; key: string } | null> }
   | { ready: false; problem: string | null; waiting: string | null };
 
 /** (D1010) Whether the map open is of a planet whose ground could glow, from its settings alone (known at once). */
@@ -57,7 +62,7 @@ export function inventedNow(): InventedNow {
   if (!cover) return { ready: false, problem: null, waiting: 'Its colours are being made…' };
   const sea = seaLevelAt(seaLevelPoints(space), store.time);
   const key = `${store.projectId}|${store.spaceId}|${ground.key}|${cover.key}|${sea}|${space.radius_m}|${space.name}`;
-  return { ready: true, key, name: simOf(space)?.name || space.name, make: () => makePictures(space, ground.grid, cover, sea, key), heat: () => heatOf(space) };
+  return { ready: true, key, name: simOf(space)?.name || space.name, make: () => makePictures(space, ground.grid, cover, sea, key), heat: () => heatOf(space), weather: () => weatherOf(space, ground.grid, `${store.projectId}|${store.spaceId}|${ground.key}`) };
 }
 
 /**
@@ -71,6 +76,35 @@ async function heatOf(space: MapSpaceRow): Promise<HeatSpec | null> {
   const p = planetPipeline(), params = simParams(def);
   const [sea, climate, biomes] = await Promise.all([params.sea ? p.product('sea', def, params) : null, p.product('climate', def, params), p.product('biomes', def, params)]);
   return heatFrom(def, params.level, sea?.data ?? null, climate.data, biomes.data);
+}
+
+/**
+ * (D1060) The planet's weather for the globe's clouds (globe-weather.ts): from its own model's products, which its
+ * map's colours were made from (so they are there already); a generated planet's from the same models on its own
+ * heights, as its colours are (D169). Null for a planet without weather (no air, no clouds asked, too hot, a gas
+ * giant), and while invented planets' clouds are switched off.
+ */
+async function weatherOf(space: MapSpaceRow, grid: ElevationGrid, key: string): Promise<{ spec: WeatherSpec; key: string } | null> {
+  if (!ownClouds()) return null;
+  const def = simOf(space), p = planetPipeline();
+  if (def) {
+    if (!hasWeather(def)) return null;
+    const params = simParams(def);
+    const [temperature, climate] = await Promise.all([p.product('temperature', def, params), p.product('climate', def, params)]);
+    const spec = weatherFrom(def, params.level, temperature.data, climate.data);
+    return spec && { spec, key };
+  }
+  const planet = planetOf(space);
+  if (!planet) return null;
+  const mesh = meshAt(QUICK_LEVEL), h = sampleGrid(mesh, grid.data, grid.width, grid.height, grid.step), heights = new Int16Array(mesh.n);
+  let sea = 0;
+  for (let c = 0; c < mesh.n; c++) { heights[c] = Math.max(-32_000, Math.min(32_000, Math.round(h[c]))); if (heights[c] < 0) sea += mesh.area[c]; }
+  const g = generatedWeather(planet, (space.radius_m ?? 6371008.8) / 1000, sea / (4 * Math.PI), climateOf(planet).warmth);
+  if (!g) return null;
+  const params = { level: QUICK_LEVEL, heights };
+  const [temperature, climate] = await Promise.all([p.product('temperature', g.def, params), p.product('climate', g.def, params)]);
+  const spec = weatherFrom(g.def, QUICK_LEVEL, temperature.data, climate.data, g.clouds);
+  return spec && { spec, key };
 }
 
 async function coverPixels(c: TerrainCover): Promise<Uint8ClampedArray<ArrayBuffer>> {
