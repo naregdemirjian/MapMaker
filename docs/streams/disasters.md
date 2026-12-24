@@ -58,8 +58,14 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   ground last), no wash and no round edge; flood water is muddy brown-grey with a sheen and brown margins, not a lake;
   an accident is seen from far; a set spread over days plays whole; a volcano at sea glows. For every disaster with the
   Realistic look; Symbol, conditions and kept ones as they were, to the pixel. Pictures:
-  `docs/research/disasters/overhaul/step-6/a-*.jpg`. **Next: step 6's part B** (missiles, the Conditions tool's things,
-  "My looks", a strike taken out of an attack).
+  `docs/research/disasters/overhaul/step-6/a-*.jpg`.
+- 24 December 2026: **the first half of step 6 is built and joined** (D13009): a missile has its looks (Symbol, the
+  usual; Realistic) with the same row of pictures; a condition placed with the Conditions tool can be pressed on the
+  map and has a panel, its two looks (Outline with its name, the usual for a new one; Colours) and its name on the
+  map; every disaster, missile and condition has "My looks" (a look saved under a name and given again); one strike of
+  a brushed attack is taken out with Alt+click and is then a strike of its own. Kept ones as before, to the pixel.
+  Pictures: `docs/research/disasters/overhaul/step-6/b-*.jpg`. **Next: the second half of step 6** (the globe's other
+  looks, films and exports, the test through everything): another session's. Nothing waits for the user.
 
 ## What the user asked for
 
@@ -105,7 +111,9 @@ fallout and radiation, fire, smoke, floods, lava, earthquakes, waves, missiles, 
 `test/disaster-looks`. Since D13002 also `src/domain/disaster-sets.ts`, `disaster-many.ts`,
 `src/render-engine/disaster-stamps.ts`, `test/disaster-sets`. Since D13007 also `src/domain/disaster-real.ts`,
 `src/render-engine/disaster-real.ts`, `disaster-real-gl.ts`, `disaster-dress.ts`, `disaster-pictures.ts`,
-`test/disaster-real`.
+`test/disaster-real`. Since D13009 also `src/domain/missile-looks.ts`, `missile-look-commands.ts`, `condition-looks.ts`,
+`condition-look-commands.ts`, `own-looks.ts`, `src/render-engine/missile-draw.ts`, `src/ui/components/MissileLooks.tsx`,
+`Conditions.tsx`, `OwnLooksRow.tsx`, `test/disaster-step6`, `disaster-step6b`.
 
 New files of the area are yours too: name them so that it shows.
 
@@ -154,6 +162,16 @@ New files of the area are yours too: name them so that it shows.
   strike's; a slow kind (`isSlow` in `disaster-real.ts`) shows its days in half of `playSeconds`. `appearanceChecked(o,
   kind)` keeps a kind to its own: always hand it the kind. The tool's choice for them is `looksUi.placeOther` ('symbol',
   'realistic', 'conditions').
+  **Looks of one's own for our kinds (D13009; asked of the Looks area, 24 December; none of their files is changed by
+  us)**: our rows keep them in their store as it is. A strike's are their `STRIKE_LOOK`. For the rest we register kinds
+  of our own from `src/domain/own-looks.ts`: `disasterLookKind(kind)` (ids `disaster-earthquake`, `disaster-volcano`,
+  `disaster-flood`, `disaster-wildfire`, `disaster-meteor`, `disaster-drought`, `disaster-accident`; worn through
+  `look.wears`, written by `setDisasterLooks`), `MISSILE_LOOK` (id `missile`) and `CONDITION_LOOK` (id `condition`;
+  these two are recipes: given, never worn, so `marked` is empty). Everything works in our rows without a line of
+  theirs. **What their Library would need to list them** (`src/ui/library-source.ts`, beside the line that pushes
+  `strike`): `for (const { kind, name } of ownLookKinds()) kinds.push({ id: kind.id, name, words: String, looks: looks(kind as
+  unknown as LookKind<never>), things: [] });` (`ownLookKinds` from `src/domain/own-looks.ts`). Until then
+  their Library shows a strike's own looks alone, and ours are found in our rows.
 - **Flat maps and city maps** have disasters of their own (`src/domain/flat-disasters.ts`): theirs.
 - **Border shifts and transitions**: a front moving through land is theirs (`front-*.ts`); a condition spreading is yours.
 - A disaster is an event with changes: the events' pages are the timeline area's. The frame that draws everything
@@ -231,13 +249,14 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   strike's sheet of pictures must stay as it was (no new picture for strikes), or `same.mjs` differs by a rounding.
   Proofs to add to the list above: `step-3/same-kinds.mjs` before and after, `step-3/kinds.mjs`, `step-3/hand.mjs`.
 - **Style names** of ours in `styles.css` start with `disaster-` or `dlook-`: `.look-row` and its like are the Looks
-  page's.
-- **Faults known after step 2**: a strike cannot be taken out of an attack; an attack's strikes are air bursts
+  page's. The interface's style test (`test/ui-style.test.ts`, since 24 December) holds every sheet to its rules:
+  corners of 3 or 6, colours by their names, the ruler of room, five text sizes.
+- **Faults known after step 2**: (a strike could not be taken out of an attack: mended in D13009;) an attack's strikes are air bursts
   and get no names; Rings close in with the screen covered take 74 ms a frame at 1,000 in software drawing (mark
   60); with smoke and fallout chosen a thousand take 100 to 137 ms at country size and nearer; a picture wider than
   4,096 points is drawn softer; the globe keeps its picture after a look is changed while it is open.
-- **Faults known after step 3**, still there: the outline is coarse close in on the globe; a placed condition cannot
-  be changed after placing (no panel) and has no name label; 1,000 strikes with smoke and fallout still take 98 to
+- **Faults known after step 3**, still there: the outline is coarse close in on the globe; (a placed condition had no panel
+  and no name label: mended in D13009;) 1,000 strikes with smoke and fallout still take 98 to
   158 ms in software drawing (re-measured, no plain mend). (Mended in step 4: signs of land kinds on the sea, the
   flood's round limit, brushed floods as one area, no outline in a drought's first weeks.)
 - **Faults known after step 4**, still there after D13006: a new moment of 300 brushed droughts takes 1.0 s to sum in
@@ -278,6 +297,25 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   10 km apart); the dry dress costs about twice the old one in software drawing (sixty droughts far out 170 to 190 ms a
   frame); the plates on an eruption's shaded side from very near are left (how the cloud is lit; no plain cause).
   (Mended: a set spread over days that showed nothing when played early; a volcano at sea without a glow.)
+- **A missile's look (D13009)** is in its line's own style beside the line's: `missile` ('symbol', 'realistic'; none =
+  kept, drawn as before by the renderer's own `drawMissile`), `trail`, `head`, `path`, `ring`, `launch`. The shared
+  merge of a line's style keeps the line's own names alone, so the renderer hands ours over by `missileStyles`
+  (two lines of ours in `map-renderer.ts`, with `many`: how many of the layer fly at that moment). Its drawing:
+  `missile-draw.ts`. In software drawing a see-through stroke of a gradient is slow: lightness goes into the colours.
+- **A placed condition (D13009)**: a loose source on a conditions layer (no disaster's tag). Its look is in the source:
+  `outline` (a colour; none = its colours) and `label` (its name on the map, drawn by `drawConditionNames` in
+  `disaster-draw.ts`). The tool's choice lives in `store.fieldSource.outline`: unset = the usual (outline and name),
+  `''` = colours (`newConditionSource`). Pressed by `conditionAt` (`pressCondition`; MapView, after a disaster's).
+- **Looks of one's own (D13009)**: `own-looks.ts` over the Looks area's store; the row is `OwnLooksRow.tsx`. A new kind
+  of thing: a `lookKind` there and the row in its panel.
+- **A strike taken out (D13009)**: `Scatter.out` lists the numbers taken out of a brushed set's layout; every reader of
+  a set passes them over (`addSources`, `setStrikes`: `was` gives a row's number in the layout, its lot goes by that).
+  `takeFromSet` writes it and places the single one. Only from a set with a ready-made look.
+- **Faults known after D13009**: a condition just placed shows only its name until the date moves on (it begins from
+  nothing); how missiles look on the globe was not looked at (the second half); 400 missiles take 110 to 150 ms a
+  frame (Realistic) and 65 to 160 (Symbol) in software drawing, 80 to 130 as before; in the app a salvo with strikes is
+  made by the command alone; the long test has no step for missiles, placed conditions' panels or own looks yet
+  (`step-6/panels.mjs` presses them; the test through everything is the second half's).
 - **What the long test's disaster steps prove**: what is drawn the old way, on disasters kept from before
   (`keptDisaster`); what is placed and edited, on new ones. "Conditions: a radiation layer" needs a shot made by an
   earlier step, so it fails when run alone.
