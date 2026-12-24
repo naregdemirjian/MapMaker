@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { landFromClimate, climateMapColour, mapColour, moistureOf, snowCover, MAP_COLOURS } from '../src/terrain/mapcolour.ts';
 import { planetMapColours, climateMapColours, tableColour, MAP_BIOMES } from '../src/terrain/mapcolour-planet.ts';
+import type { ClimatePicture } from '../src/terrain/mapcolour-climate.ts';
 import { biomeColours, climateOf, BIOMES } from '../src/terrain/biomes.ts';
 import { paintedCover, coverNow, coverMade } from '../src/terrain/cover.ts';
 import { generatePlanet, type PlanetParams } from '../src/terrain/planet.ts';
@@ -62,6 +63,20 @@ test('satellite colours, planets: a simulated planet from its climate model\'s p
   assert.ok(out[4] > out[6] + 40 && lum([...out.slice(4, 7)]) > 120, 'hot and dry: sand');
   assert.ok(out[10] > out[8] - 5 && lum([...out.slice(8, 11)]) < 90, 'cold and wet: needle forest');
   assert.ok(near([...out.slice(12, 15)], MAP_COLOURS.snow.map((v) => v * 255), 3), 'ice nearly all year: white');
+});
+
+test('satellite colours, planets: (D4022) from afar the planet\'s own rock under its snow: a dry world\'s old sea floors, ground scorched dry', () => {
+  const pixels = new Uint8Array(4 * 4).fill(255), temp = Float32Array.of(25, 25, 25, 25), rain = Float32Array.of(0, 0, 0, 0), ice = Float32Array.of(0, 0, 0, 0.99);
+  const plain = climateMapColours(pixels, temp, rain, ice, false);
+  const picture = { width: 4, height: 1, tone: Float32Array.of(0.76, 1.08, 1, 0.76), baked: Float32Array.of(0, 0, 0, 0, 0, 0, 0, 0, 0.3, 0.2, 0.1, 1, 0, 0, 0, 0) } as unknown as ClimatePicture;
+  const out = climateMapColours(pixels, temp, rain, ice, false, 0, { width: 4, picture });
+  for (let q = 0; q < 3; q++) {
+    assert.ok(Math.abs(out[q] - 0.76 * plain[q]) <= 1, 'an old sea floor: darker by its basalt');
+    assert.ok(Math.abs(out[4 + q] - Math.min(255, 1.08 * plain[4 + q])) <= 1, 'an old continent: a little paler');
+    assert.ok(Math.abs(out[8 + q] - [0.3, 0.2, 0.1][q] * 255) <= 1, 'scorched dry: its rock\'s own colour');
+    assert.ok(Math.abs(out[12 + q] - plain[12 + q]) <= 2, 'under lasting ice: white as before');
+  }
+  assert.deepEqual(climateMapColours(pixels, temp, rain, ice, false, 0, { width: 4, picture: { width: 4, height: 1 } as unknown as ClimatePicture }), plain);
 });
 
 test('satellite colours, planets: (D4015) the pictures read from a table have the rule\'s own colours to one step', () => {

@@ -13,6 +13,8 @@ export const FRAME_ROOMS: Record<string, (get: LookReader) => number> = {
   atlas: (get) => frameInset('atlas', num(get('frame.margin')), num(get('frame.band'))),
   // The chart's frame: the parchment round it and its ticked band.
   chart: (get) => Math.max(0, num(get('frame.margin'))) + Math.max(0, num(get('frame.band'))),
+  // (D6015) The display's frame: only the room its corner marks stand in from the edge.
+  display: (get) => Math.max(0, num(get('frame.margin'))),
 };
 
 /** The room the look's frame takes (design pixels); 0 where it has none. */

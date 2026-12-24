@@ -12,7 +12,9 @@ import { basemapSourceOf, terrainSourceOf, planetOf, sculptOf, seaLevelPoints } 
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import { stampsAt } from '../terrain/sculpt.ts';
 import { sculpted } from '../terrain/sculpt-cache.ts';
-import { riversSoon, withDrawnRivers } from '../terrain/river-cache.ts';
+import { riversSoon, runsRivers, withDrawnRivers } from '../terrain/river-cache.ts';
+
+const NO_RIVERS = { lines: { type: 'MultiLineString' as const, coordinates: [] }, ranks: [] };
 import { heightAt } from '../terrain/grid.ts';
 import { seaLevelAt } from '../terrain/sea-level.ts';
 import { E7 } from '../geo-kernel/vec.ts';
@@ -143,14 +145,15 @@ export function smartInputFor(view: View, stroke: Pt[], closed: boolean, side: 0
   const w = s.weights, strategic = side !== 0;
   const near = boxOfScreen(view, stroke, 2 * s.radius + 8) ?? [-180, -90, 180, 90];
   const missing: string[] = [];
-  const planet = !!planetOf(space);
+  // (D4023: a world without water has no rivers of its own to follow, only those drawn on its map.)
+  const planet = !!planetOf(space), own = runsRivers(planetOf(space));
   const wantHeights = offered.heights && (w.ridges > 0 || (!strategic && w.valleys > 0) || (strategic && (w.rough > 0 || w.passes > 0)));
   const ground = wantHeights || (offered.rivers && planet && w.rivers > 0) ? store.terrainOf(space, store.time) : null;
   const strokes = stampsAt(sculptOf(space), store.time);
   const carved = ground ? sculpted(ground.grid, ground.key, strokes, (space?.radius_m ?? 6371008.8) / 1000) : null;
   if ((wantHeights || (planet && w.rivers > 0)) && !carved) missing.push('heights');
   // (With the rivers drawn on the map, D220, as the map has them.)
-  const planetRivers = offered.rivers && planet && w.rivers > 0 && carved ? withDrawnRivers(riversSoon(carved.grid, carved.key, () => store.notify()), carved.rivers) : null;
+  const planetRivers = offered.rivers && planet && w.rivers > 0 && carved ? withDrawnRivers(own ? riversSoon(carved.grid, carved.key, () => store.notify()) : NO_RIVERS, carved.rivers) : null;
   if (offered.rivers && planet && w.rivers > 0 && carved && !planetRivers) missing.push("planet's rivers");
   const earth = (offered.coasts || offered.today) && store.basemap ? chooseScale(store.basemap, view) : null;
   const features: SmartFeature[] = [

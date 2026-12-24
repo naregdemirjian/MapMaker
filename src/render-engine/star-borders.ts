@@ -11,6 +11,7 @@ import { rgba, toned, luminance } from '../star-look/colour.ts';
 import { fontCss } from '../star-look/fields.ts';
 import { nameLine, nameSpan, pointAlong, depthAt, type NameLine } from '../star-look/name-path.ts';
 import { territoryOf, type TerritoryDrawing } from './star-templates.ts';
+import { powerTag, drawTag, type NameTag } from './star-command.ts';
 
 export interface BorderLabel {
   text: string; x: number; y: number; size: number; color?: string; italic?: boolean; light?: boolean; spacing?: number; major?: boolean;
@@ -31,6 +32,8 @@ export interface CurvedName {
   glyphs: Array<{ ch: string; x: number; y: number; angle: number }>;
   /** The space each letter covers (star names keep clear of it). */
   boxes: Box[];
+  /** (D6015) The name is a boxed tag (`territory.nameTag`): its box, drawn under its letters. */
+  tag?: NameTag;
 }
 
 /** The colour of a power or zone by its id (also powers that hold no territory themselves, such as an occupier from elsewhere). */
@@ -315,7 +318,8 @@ export class StarBorderPainter {
       if (!patterned && !(own ? own.hasInside(pl, look) : pl.glow > 0)) continue;
       mask.save();
       mask.clip(path, 'evenodd');
-      if (patterned) {
+      // (D6015) A drawing of the table may draw a power's pattern in its own hand.
+      if (patterned && !own?.pattern?.(mask, path, pl, u, look, c.m)) {
         const pattern = this.fillPattern(mask, pl.pattern, pl.patternSize, pl.patternStrength, u, c.m);
         if (pattern) { mask.fillStyle = pattern; mask.fill(path, 'evenodd'); }
       }
@@ -331,18 +335,18 @@ export class StarBorderPainter {
     const overlay = (list: Paths['occupied'], wide: boolean): void => {
       for (const o of list) {
         const other = colorOf(o.by) ?? neutral;
-        const hatch = this.stripes(base, other, u, wide, c.m);
+        const hatch = own?.stripes ? own.stripes(base, other, u, wide, c.m, look) : this.stripes(base, other, u, wide, c.m);
         if (!hatch) continue;
-        const own = c.territory.get(o.power.id)!;
+        const held = c.territory.get(o.power.id)!;
         base.save();
-        base.clip(own, 'evenodd');
+        base.clip(held, 'evenodd');
         base.globalAlpha = Math.min(1, hatchStrength * 1.15);
         base.fillStyle = hatch;
         base.fill(o.path, 'evenodd');
         base.restore();
         // Striped ground is coloured more strongly, so both colours can be told apart.
         mask.save();
-        mask.clip(own, 'evenodd');
+        mask.clip(held, 'evenodd');
         mask.fillStyle = `rgba(0,0,0,${(0.38 * hatchStrength).toFixed(3)})`;
         mask.fill(o.path, 'evenodd');
         mask.restore();
@@ -391,7 +395,8 @@ export class StarBorderPainter {
       // (D6011) Colour washes: the classic lines in the chart's ink, with a second fine line inside them where the look asks.
       case 'flat':
       case 'glow': this.linesGlow(ctx, view, scene, look, colorOf, spare, part); break;
-      default: this.linesGlow(ctx, view, scene, look, colorOf, spare, part, -1, territoryOf(look));
+      // (D6015) Hatched zones: the classic lines, thin and bright, with the bright hair and the screen's soft glow where the table's drawing asks for them.
+      default: { const own = territoryOf(look); this.linesGlow(ctx, view, scene, look, colorOf, spare, part, own?.core ? own.core(look) : -1, own); }
     }
   }
 
@@ -417,6 +422,17 @@ export class StarBorderPainter {
       ctx.strokeStyle = rgba(toned(pl.colour, pl.lineTone * 0.5), 1 - Math.pow(1 - Math.min(0.98, pl.outer), 1 / N));
       for (let i = 1; i <= N; i++) { ctx.lineWidth = 2 * pl.outerWidth * u * Math.pow(i / N, 1.6); ctx.stroke(path); }
       ctx.restore();
+    }
+    // (D6015) The soft, narrow glow of a lit screen: on both sides of every border, in the border's own tone.
+    const bloom = own?.bloom ? own.bloom(look) : 0;
+    if (part !== 'lines' && bloom > 0) for (const p of scene.powers) {
+      const path = c.territory.get(p.id);
+      if (!path) continue;
+      const pl = look.power(p.id, p.color);
+      if (pl.line === 'none') continue;
+      const tone = toned(pl.colour, pl.lineTone);
+      ctx.strokeStyle = rgba(tone, 0.1 * bloom); ctx.lineWidth = (2 * pl.lineWidth + 9) * u; ctx.stroke(path);
+      ctx.strokeStyle = rgba(tone, 0.16 * bloom); ctx.lineWidth = (2 * pl.lineWidth + 4) * u; ctx.stroke(path);
     }
     if (part === 'glow') { ctx.restore(); return; }
     if (c.known) {
@@ -869,11 +885,20 @@ export class StarBorderPainter {
     const turn = deep ? 0 : (view.rotation * Math.PI) / 180;
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     const stars = deep ? [] : avoid.map(at);
+    const tags = look.on('territory.nameTag');
     for (const p of scene.powers) {
       const called = p.name || (p.id === naming ? 'New power' : '');
       if (p.hidden || !p.territory.anchor || !called) continue;
       const pl = look.power(p.id, p.color);
-      if (pl.name !== 'never') {
+      if (pl.name !== 'never' && tags) {
+        // (D6015) A boxed tag: level, at one readable size, at the territory's anchor or a little beside it, clear of named stars.
+        const kn = deep ? Math.max(0.7, Math.min(1.6, near(p.territory.anchor))) : 1;
+        curved.push(powerTag(ctx, {
+          id: p.id, text: upper ? called.toUpperCase() : called, at: at(p.territory.anchor), size: 13.5 * u * pl.nameSize * kn, family: font, weight, spacing: Math.min(spacing, 0.4),
+          colour: toned(pl.colour, tone), opacity, panel: halo, panelAlpha: look.num('territory.tagPanel'), turn, u, stars,
+          inside: deep ? undefined : (x, y) => depthAt(p.territory, scene.result.h, (x - m.tx) / m.k, -(y - m.ty) / m.k) > 0,
+        }));
+      } else if (pl.name !== 'never') {
         const text = upper ? called.toUpperCase() : called, colour = toned(pl.colour, tone);
         const flatLine = this.line(scene, p, curve), line = deep ? flatLine && lineInSight(flatLine, view, m.k) : flatLine;
         // (A line on the picture is measured in its pixels, y upwards; one on the map in light-years.)
@@ -978,6 +1003,7 @@ export class StarBorderPainter {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
+    if (name.tag) drawTag(ctx, name.tag, name.opacity);
     ctx.globalAlpha = name.opacity;
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
     for (const pass of name.haloWidth > 0 ? [0, 1] : [1]) for (const g of name.glyphs) {

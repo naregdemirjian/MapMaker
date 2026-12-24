@@ -93,11 +93,15 @@ try {
   for (const preset of (process.env.PRESETS ?? '').split(',').filter(Boolean)) await h.step(`A simulated planet: ${preset}`, async () => {
     await page.evaluate((preset) => {
       const m = (window as any).__mapmaker, s = m.store;
-      const [kind, au] = preset.split('@'), d = m.bench.planet.newDefinition(kind, 11);
+      // (D4024: first-dry:earthlike, a planet of the first calculation given no water; looked at after a fixed wait.)
+      const [kind0, au] = preset.split('@'), first = kind0.startsWith('first-dry:'), kind = kind0.replace('first-dry:', '');
+      let d = m.bench.planet.newDefinition(kind, 11);
+      if (first) { d = m.bench.planet.definitionFromPreset(kind, 11); d = { ...d, water: { ...d.water, oceanFraction: 0 } }; }
       const id = s.execute((w: any) => m.bench.commands.createSimPlanet(w, preset, au ? { ...d, orbit: { ...d.orbit, semiMajorAu: Number(au) } } : d));
       s.set({ spaceId: id, layerId: s.world.all('layer').find((l: any) => l.space_id === id)?.id ?? '', selection: null });
     }, preset);
-    await page.getByTestId('relief-make').waitFor({ timeout: 3_600_000 });
+    if (preset.startsWith('first-dry:')) await page.waitForTimeout(150_000);
+    else await page.getByTestId('relief-make').waitFor({ timeout: 3_600_000 });
     await shoot(preset, [['world', 10, 15, 0]]);
   });
   await h.finish();

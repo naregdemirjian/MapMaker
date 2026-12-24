@@ -1,0 +1,209 @@
+diff --git a/src/terrain/mapcolour-close.ts b/src/terrain/mapcolour-close.ts
+index 4ed89cdb..af1d108f 100644
+--- a/src/terrain/mapcolour-close.ts
++++ b/src/terrain/mapcolour-close.ts
+@@ -8,6 +8,7 @@ import type { DetailGrid } from './detail.ts';
+ import { edgeTone, landColour, moistureOf, snowCover, warmTone, EDGE_DRAWN } from './mapcolour.ts';
+ import { landTable, smoothLift, CLIMATE_N, TABLE_N } from './mapcolour-climate.ts';
+ import { EXAGGERATION, RICH_RELIEF } from './look.ts';
++import { hiddenRow, hiddenShares, hiddenSpread, HIDDEN_N, HIDDEN_PER_DEGREE, SHARES_HID, SHARES_NH, SHARES_NT, SHARES_TAN } from './mapcolour-hidden.ts';
+ 
+ /** The rule's parts over a region, on cells of `d` degrees from its north-west corner (bytes, row by row). */
+ export interface LandPatch {
+@@ -98,16 +99,29 @@ const FLAT_TONE = [1.06, 1.05, 1.04], STEEP_TONE = [0.88, 0.902, 0.928], FLATTES
+ /** Slopes read on cells `m` times as large are gentler by `m` to this power (so one measure of a slope serves at every zoom). */
+ const SLOPE_SCALE = 0.35;
+ /** (D4015) A simulated planet's heights seen broadly: their means over blocks of `b` cells (its snow's hollows are read from them). */
+-export interface BroadHeights { b: number; w: number; h: number; mean: Float32Array }
+-function broadOf(g: DetailGrid, b = 4): BroadHeights {
+-  const w = Math.ceil(g.width / b), h = Math.ceil(g.height / b), mean = new Float32Array(w * h);
++export interface BroadHeights {
++  b: number; w: number; h: number; mean: Float32Array;
++  /** (D4021) How rugged the land is close around: the cells' mean slope (degrees) over the same blocks, and the cells' size (m) it was read on. */
++  slope: Float32Array; cell: number;
++}
++function broadOf(g: DetailGrid, mPerDeg: number, b = 4): BroadHeights {
++  const w = Math.ceil(g.width / b), h = Math.ceil(g.height / b), mean = new Float32Array(w * h), slope = new Float32Array(w * h), num = new Uint8Array(w * h), dy = g.dLat * mPerDeg;
++  // (Every second cell each way: four to a block.)
++  for (let y = 1; y < g.height - 1; y += 2) {
++    const dx = g.dLon * mPerDeg * Math.max(0.05, Math.cos((g.north - (y + 0.5) * g.dLat) / DEG)), row = Math.floor(y / b) * w;
++    for (let x = 1; x < g.width - 1; x += 2) {
++      const i = y * g.width + x, sx = (g.data[i + 1] - g.data[i - 1]) / (2 * dx), sy = (g.data[i - g.width] - g.data[i + g.width]) / (2 * dy), k = row + Math.floor(x / b);
++      slope[k] += Math.atan(Math.sqrt(sx * sx + sy * sy)) * DEG; num[k]++;
++    }
++  }
++  for (let k = 0; k < slope.length; k++) if (num[k]) slope[k] /= num[k];
+   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+     const x1 = Math.min(g.width, (i + 1) * b), y1 = Math.min(g.height, (j + 1) * b);
+     let t = 0;
+     for (let y = j * b; y < y1; y++) for (let x = i * b, k = y * g.width + x; x < x1; x++, k++) t += g.data[k];
+     mean[j * w + i] = t / ((x1 - i * b) * (y1 - j * b));
+   }
+-  return { b, w, h, mean };
++  return { b, w, h, mean, slope, cell: dy };
+ }
+ /** How rugged the land is around: the mean slope (degrees) over blocks of `B` cells of a grid, smoothed once; and, for a planet's own rule (`broad`), its heights seen broadly. */
+ export interface Ruggedness { B: number; bw: number; bh: number; mean: Float32Array; broad?: BroadHeights }
+@@ -129,7 +143,7 @@ export function ruggednessOf(g: DetailGrid, mPerDeg = M_PER_DEG, broad = false):
+     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const xx = x + i, yy = y + j; if (xx >= 0 && yy >= 0 && xx < bw && yy < bh) { t += sum[yy * bw + xx]; n++; } }
+     mean[y * bw + x] = t / n;
+   }
+-  return { B, bw, bh, mean, ...(broad ? { broad: broadOf(g) } : {}) };
++  return { B, bw, bh, mean, ...(broad ? { broad: broadOf(g, mPerDeg) } : {}) };
+ }
+ 
+ /**
+@@ -148,10 +162,13 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness =
+   // (D4015) A planet's snow in the hollows, two blocks each way: the heights seen broadly along this row, and north and south of it.
+   const br = cl && rug.broad ? rug.broad : null, reach = br ? 2 * br.b : 0, bN = new Float32Array(br ? br.w : 0), bO = new Float32Array(br ? br.w : 0), bS = new Float32Array(br ? br.w : 0);
+   const far = Math.max(1, reach * dy), farK = (EXAGGERATION * Math.max(1 / 6, Math.sqrt((2 * far) / 20000))) / far;
+-  const broadRow = (v: number, into: Float32Array): void => {
++  const broadRow = (v: number, into: Float32Array, of: Float32Array = br!.mean): void => {
+     const t = Math.min(br!.h - 1, Math.max(0, v / br!.b - 0.5)), a = Math.floor(t), b = Math.min(br!.h - 1, a + 1), f = t - a;
+-    for (let i = 0; i < br!.w; i++) into[i] = br!.mean[a * br!.w + i] * (1 - f) + br!.mean[b * br!.w + i] * f;
++    for (let i = 0; i < br!.w; i++) into[i] = of[a * br!.w + i] * (1 - f) + of[b * br!.w + i] * f;
+   };
++  // (D4021) What a planet's cells hide (mapcolour-hidden.ts): the hidden slope by the ruggedness close around, for cells
++  // of this size; the shares that shed their snow and are rock wall; the fine heights' spread for each unit of hidden slope.
++  const hid = br ? hiddenRow(br.cell) : null, shares = br ? hiddenShares() : null, spread = br ? hiddenSpread(br.cell) : 0, nearRow = new Float32Array(br ? br.w : 0);
+   const broadAt = (l: Float32Array, u: number): number => { const t = Math.min(l.length - 1, Math.max(0, u / br!.b - 0.5)), a = Math.floor(t); return l[a] + (l[Math.min(l.length - 1, a + 1)] - l[a]) * (t - a); };
+   // (Where its sea lies frozen, for the colours' alpha: each column's place in that picture.)
+   const fz = cl ? cl.frozen : null, fzA = new Int32Array(fz ? W : 0), fzB = new Int32Array(fz ? W : 0), fzF = new Float32Array(fz ? W : 0);
+@@ -210,6 +227,7 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness =
+       let fzRa = 0, fzRb = 0, fzT = 0;
+       if (fz) { const fv = Math.min(fz.height - 1, Math.max(0, ((90 - lat) / 180) * fz.height - 0.5)), j = Math.min(Math.max(0, fz.height - 2), Math.floor(fv)); fzRa = j * fz.width; fzRb = Math.min(fz.height - 1, j + 1) * fz.width; fzT = fv - j; }
+       let broadRead = false;
++      if (br) broadRow(row0 + y + 0.5, nearRow, br.slope);
+       for (let x = 0; x < W; x++) {
+         const h = d[r0 + x], o = 4 * (y * W + x), p = 10 * pxAt[x], q = p + (pw > 1 ? 10 : 0), f = pxF[x], e = 1 - f;
+         let share: number, plants: number, ice = 0, sl = 0, tlc = tl0, rain = 0, moist = 0, atSea = 0;
+@@ -271,20 +289,31 @@ export function gridColourer(g: DetailGrid, patch: LandPatch, rug: Ruggedness =
+           // (D4015) A planet's snow ends at a line on the ground, as sharp as its cells: within the height a cell climbs.
+           // In a dry land it lies thin near that line; walls shed it; and where next to nothing falls there is none. Meadow and rock by height only where plants grow
+           // below them: a desert's mountains are its own ground, greyer the colder it is, up to the snow.
+-          const wet = ss(plants, 0.1, 0.4), dry = 1 - ss(moist, 0.15, 0.5), edge = Math.min(160 + 0.06 * dy, Math.max(12, 0.9 * tan * dy)), steep = ss(wall, 33, 46) * r;
++          const wet = ss(plants, 0.1, 0.4), dry = 1 - ss(moist, 0.15, 0.5);
++          // (D4021) What the cell hides, by the Earth's measure: the share of its ground that sheds its snow, the share
++          // that is rock wall, and how far its fine heights are spread: the snow ends within that spread (1.9 of it each
++          // way: a normal spread's share above a line). Where nothing is hidden: the Earth's rule on the cell's own slope.
++          let shed: number, steep: number, edge = Math.min(160 + 0.06 * dy, Math.max(12, 0.9 * tan * dy));
++          if (hid) {
++            const ru = Math.min(HIDDEN_N - 1.001, broadAt(nearRow, x + 0.5) * HIDDEN_PER_DEGREE), ri = Math.floor(ru), hidden = hid[ri] + (hid[ri + 1] - hid[ri]) * (ru - ri);
++            const tu = Math.min(SHARES_NT - 1.001, tan * SHARES_TAN), ti = Math.floor(tu), tf = tu - ti, hu = Math.min(SHARES_NH - 1.001, hidden * SHARES_HID), hi = Math.floor(hu), hf = hu - hi, a = 2 * (hi * SHARES_NT + ti), b = a + 2 * SHARES_NT;
++            shed = (shares![a] * (1 - tf) + shares![a + 2] * tf) * (1 - hf) + (shares![b] * (1 - tf) + shares![b + 2] * tf) * hf;
++            steep = (shares![a + 1] * (1 - tf) + shares![a + 3] * tf) * (1 - hf) + (shares![b + 1] * (1 - tf) + shares![b + 3] * tf) * hf;
++            edge = Math.max(edge, 1.9 * spread * hidden);
++          } else { shed = 0.9 * ss(wall, 30, 44); steep = ss(wall, 33, 46) * r; }
+           // Snow drifts into the hollows and is blown from the ridges, much in a dry land, little in a wet one (whose crests
+           // keep their snow): the line lies lower in the one, higher on the other, by how far the place lies under (over)
+           // the mean of what surrounds it.
+           const drift = 100 + 400 * dry;
+           let hollow = 0, snow = 0;
+-          if (h > sl - 820 - 0.06 * dy) {
++          if (h > sl - 660 - edge) {
+             if (br) {
+               if (!broadRead) { const v = row0 + y + 0.5; broadRow(v - reach, bN); broadRow(v, bO); broadRow(v + reach, bS); broadRead = true; }
+               hollow = (broadAt(bN, x + 0.5) + broadAt(bS, x + 0.5) + broadAt(bO, x + 0.5 - reach) + broadAt(bO, x + 0.5 + reach)) / 4 - h;
+             }
+             // (And smooth high ground catches no snow of its own as ranges do: in a dry land its line is that much higher.)
+             const at = sl + (1 - rangeRow[x]) * smoothLift(rain, atSea) + 160 * sun - Math.min(drift, Math.max(-drift, (1 + 5 * dry) * hollow));
+-            snow = ss(h, at - edge, at + edge) * snowCover(rain, cl.wet) * (1 - 0.3 * dry * (1 - ss(h, at, at + 800))) * (1 - 0.9 * ss(wall, 30, 44));
++            snow = ss(h, at - edge, at + edge) * snowCover(rain, cl.wet) * (1 - 0.3 * dry * (1 - ss(h, at, at + 800))) * (1 - shed);
+           }
+           landColour(open, 0, woods, 0, woodsA, plants, up, thin * wet, Math.max(ss(h, (tl + sl) / 2, sl - 50) * wet, steep), snow, out, o, 255);
+           // The Earth's snow has its shapes from the richer relief's soft shadow in the hollows (D359), which a planet's
+diff --git a/src/terrain/mapcolour-hidden.ts b/src/terrain/mapcolour-hidden.ts
+new file mode 100644
+index 00000000..a6ce558c
+--- /dev/null
++++ b/src/terrain/mapcolour-hidden.ts
+@@ -0,0 +1,89 @@
++// Satellite colours on an invented planet (Map Studio, D4021): what a coarse cell of high mountains hides. The Earth's
++// rule for snow (mapcolour-close.ts) acts on cells of about a hundred metres: walls steeper than 30 to 44 degrees shed
++// their snow and show their rock, and the snow ends within some 300 m of height. A planet's land in detail has cells of
++// 5 km: its slopes are the means of such cells, far gentler than the ground's own, and none is ever a wall. What such a
++// cell hides was measured on the Earth itself (docs/research/map-studio/satellite-colours/kit/snow_hidden.py): its
++// public heights of 120 m over twelve high regions, rugged and smooth, thinned to cells of 300 m to 10 km. By the
++// cell's size and by how rugged the land is around it (the mean slope of the coarse cells, the one thing a planet's
++// cells know of it), the fine slopes are spread about the cell's own by so much each way: the hidden slope. A normal
++// spread of that size gives back the measured share of ground that sheds its snow within a tenth of it from 1.25 km up
++// (5 km cells, rugged by 4.5 degrees: 21 % measured, 20 % so). And the fine heights are spread about the cell's plane
++// by SPREAD of hidden slope times cell. No pattern and nothing drawn by lot: a cell's colour is the mean of what the
++// Earth has in cells like it. Smooth high ground hides next to nothing (Tibet's domes: under 1 %), and stays white.
++
++/** The cells' sizes measured (m) and the ruggedness around (degrees: the mean slope of the coarse cells in blocks of four). */
++const HIDDEN_CELL = [300, 600, 1250, 2500, 5000, 10000], HIDDEN_R = [0, 1, 2, 3, 4, 5, 6, 8, 10, 13, 16, 20, 25];
++/** The hidden slope (rise over run, each way) for each size of cell, by the ruggedness around. */
++const HIDDEN = [
++  [0.0, 0.006, 0.011, 0.018, 0.026, 0.033, 0.04, 0.054, 0.067, 0.086, 0.104, 0.128, 0.162],
++  [0.0, 0.015, 0.041, 0.067, 0.09, 0.11, 0.127, 0.156, 0.187, 0.233, 0.277, 0.335, 0.396],
++  [0.0, 0.029, 0.083, 0.12, 0.151, 0.176, 0.207, 0.273, 0.327, 0.401, 0.467, 0.52, 0.535],
++  [0.0, 0.071, 0.13, 0.193, 0.252, 0.299, 0.343, 0.432, 0.499, 0.53, 0.53, 0.53, 0.53],
++  [0.0, 0.106, 0.22, 0.319, 0.394, 0.471, 0.498, 0.498, 0.498, 0.498, 0.498, 0.498, 0.498],
++  [0.0, 0.191, 0.384, 0.466, 0.466, 0.466, 0.466, 0.466, 0.466, 0.466, 0.466, 0.466, 0.466],
++];
++/** The fine heights' spread about a cell's plane, as a share of hidden slope times cell, for each size of cell. */
++const SPREAD = [0.41, 0.39, 0.29, 0.21, 0.15, 0.1];
++/** The cells the Earth's rule itself was measured on (m): cells this fine hide nothing. */
++const FINE_CELL = 120;
++
++/** The table's row for a size of cell: between the sizes measured by the size's logarithm; nothing at FINE_CELL; beyond 10 km as there. */
++function between(cell: number): { a: number; b: number; f: number; scale: number } {
++  const last = HIDDEN_CELL.length - 1;
++  if (cell <= HIDDEN_CELL[0]) return { a: 0, b: 0, f: 0, scale: Math.max(0, Math.log(cell / FINE_CELL) / Math.log(HIDDEN_CELL[0] / FINE_CELL)) };
++  if (cell >= HIDDEN_CELL[last]) return { a: last, b: last, f: 0, scale: 1 };
++  let a = 0;
++  while (HIDDEN_CELL[a + 1] < cell) a++;
++  return { a, b: a + 1, f: Math.log(cell / HIDDEN_CELL[a]) / Math.log(HIDDEN_CELL[a + 1] / HIDDEN_CELL[a]), scale: 1 };
++}
++/** How many steps of ruggedness a degree in `hiddenRow`, and its length. */
++export const HIDDEN_PER_DEGREE = 2, HIDDEN_N = 25 * HIDDEN_PER_DEGREE + 1;
++/** The hidden slope of cells of `cell` metres by the ruggedness around: HIDDEN_N numbers, HIDDEN_PER_DEGREE to a degree from 0. */
++export function hiddenRow(cell: number): Float32Array {
++  const { a, b, f, scale } = between(cell), out = new Float32Array(HIDDEN_N);
++  for (let i = 0, k = 0; i < HIDDEN_N; i++) {
++    const r = i / HIDDEN_PER_DEGREE;
++    while (k < HIDDEN_R.length - 2 && HIDDEN_R[k + 1] < r) k++;
++    const t = Math.min(1, (r - HIDDEN_R[k]) / (HIDDEN_R[k + 1] - HIDDEN_R[k]));
++    out[i] = scale * ((HIDDEN[a][k] + (HIDDEN[a][k + 1] - HIDDEN[a][k]) * t) * (1 - f) + (HIDDEN[b][k] + (HIDDEN[b][k + 1] - HIDDEN[b][k]) * t) * f);
++  }
++  return out;
++}
++/** The fine heights' spread (m) about the plane of a cell of `cell` metres, for each unit of hidden slope. */
++export function hiddenSpread(cell: number): number {
++  const { a, b, f } = between(cell);
++  return (SPREAD[a] * (1 - f) + SPREAD[b] * f) * cell;
++}
++
++const ss = (x: number, lo: number, hi: number): number => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
++/**
++ * By a cell's own slope (rise over run, SHARES_TAN steps to 1) and its hidden slope (SHARES_HID steps to 1): the share of
++ * its ground that sheds its snow and the share that is rock wall, by the Earth's rule on fine cells (0.9 of a slope from
++ * 30 to 44 degrees; from 33 to 46), the fine slopes spread normally about the cell's own. Two numbers each, read between
++ * the entries. With nothing hidden: the Earth's rule itself.
++ */
++export const SHARES_TAN = 20, SHARES_HID = 40, SHARES_NT = 31, SHARES_NH = 25;
++let shares: Float32Array | null = null;
++export function hiddenShares(): Float32Array {
++  if (shares) return shares;
++  const out = new Float32Array(2 * SHARES_NT * SHARES_NH), DEG = 180 / Math.PI, N = 12, STEP = 0.25;
++  let all = 0;
++  const w = new Float64Array(2 * N + 1);
++  for (let i = -N; i <= N; i++) all += w[i + N] = Math.exp((-i * i * STEP * STEP) / 2);
++  for (let h = 0; h < SHARES_NH; h++) for (let t = 0; t < SHARES_NT; t++) {
++    const own = t / SHARES_TAN, hid = h / SHARES_HID;
++    let shed = 0, wall = 0;
++    for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
++      const slope = Math.atan(Math.hypot(own + hid * i * STEP, hid * j * STEP)) * DEG, wt = w[i + N] * w[j + N];
++      shed += wt * 0.9 * ss(slope, 30, 44); wall += wt * ss(slope, 33, 46);
++    }
++    out[2 * (h * SHARES_NT + t)] = shed / (all * all); out[2 * (h * SHARES_NT + t) + 1] = wall / (all * all);
++  }
++  return (shares = out);
++}
++/** The same for one cell (tests): [the share that sheds its snow, the share that is rock wall]. */
++export function sharesAt(tan: number, hidden: number): [number, number] {
++  const d = hiddenShares(), tu = Math.min(SHARES_NT - 1.001, Math.max(0, tan * SHARES_TAN)), ti = Math.floor(tu), tf = tu - ti, hu = Math.min(SHARES_NH - 1.001, Math.max(0, hidden * SHARES_HID)), hi = Math.floor(hu), hf = hu - hi;
++  const a = 2 * (hi * SHARES_NT + ti), b = a + 2 * SHARES_NT;
++  return [(d[a] * (1 - tf) + d[a + 2] * tf) * (1 - hf) + (d[b] * (1 - tf) + d[b + 2] * tf) * hf, (d[a + 1] * (1 - tf) + d[a + 3] * tf) * (1 - hf) + (d[b + 1] * (1 - tf) + d[b + 3] * tf) * hf];
++}
