@@ -1,0 +1,103 @@
+// The studio's dials with look 6 (D3020): what the picture shows lies where the shape says it does (its star systems ride
+// that), at every value of every dial; a dial changes what it is for; every galaxy's numbers are sound.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { birthGround } from '../src/space/galaxy6-births.ts';
+import { foundation6 } from '../src/space/galaxy6-foundation.ts';
+import { groundKey, milkyWayPlan, studioPlan, type Plan6 } from '../src/space/galaxy6-plan.ts';
+import { EXT, RADIUS } from '../src/space/galaxy6-settings.ts';
+import { designSet, newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
+import { followKind } from '../src/space/galaxy-links.ts';
+import { courseAt, strandsOf } from '../src/space/galaxy-arms.ts';
+import { unpush } from '../src/space/galaxy-ride.ts';
+import { studioShape } from '../src/space/galaxy-shape.ts';
+
+const N = 128, BASE = newDesign({ radiusLy: 50000, bar: true, arms: 4, pitch: 14, seed: 7, systems: 0 } as Parameters<typeof newDesign>[0], 1);
+const turned = (o: Record<string, number>): GalaxyDesign => Object.entries(o).reduce((d, [k, v]) => (k === 'kind' ? followKind(d, v, (a, key, x) => designSet(a, key, x, false)) : designSet(d, k, v)), BASE);
+/** The gas of a galaxy and how freely stars are born in it (N cells a side; before chance has its say), each against its own mean at that distance from the middle. */
+function maps(p: Plan6): { gas: Float32Array; births: Float32Array; f: ReturnType<typeof foundation6> } {
+  const f = foundation6(p.s, p.courses, N), a = Float32Array.from({ length: N * N }, (_, c) => f.plan[4 * c]), may = birthGround(p.s, f).may, births = a.map((v, c) => Math.max(v, 0) ** p.s.births.power * may[c]);
+  return { gas: a, births, f };
+}
+const [gx, gy, rings] = [(c: number) => ((c % N) + 0.5) * ((2 * EXT) / N) - EXT, (c: number) => (Math.floor(c / N) + 0.5) * ((2 * EXT) / N) - EXT, 26];
+function against(a: Float32Array): Float32Array {
+  const s = new Float64Array(rings + 4), n = new Float64Array(rings + 4), at = (c: number): number => Math.min(Math.floor(Math.hypot(gx(c), gy(c))), rings);
+  a.forEach((v, c) => { s[at(c)] += v; n[at(c)]++; });
+  return a.map((v, c) => { const r = at(c), m = (s[r] + (s[r - 1] ?? 0) + s[r + 1]) / (n[r] + (n[r - 1] ?? 0) + n[r + 1]); return m > 0 ? v / m : 1; });
+}
+/** The most of a map within so many units of a place. */
+function by(a: Float32Array, x: number, y: number, far: number): number {
+  const k = N / (2 * EXT), i0 = Math.floor((x + EXT - far) * k), i1 = Math.floor((x + EXT + far) * k), j0 = Math.floor((y + EXT - far) * k), j1 = Math.floor((y + EXT + far) * k); let m = 0;
+  for (let j = Math.max(j0, 0); j <= Math.min(j1, N - 1); j++) for (let i = Math.max(i0, 0); i <= Math.min(i1, N - 1); i++) m = Math.max(m, a[j * N + i]);
+  return m;
+}
+/** The shape's own lines (units of the plan) that a galaxy of look 6 should show, where they are at their full strength. */
+function lines(d: GalaxyDesign, least = 0.5): Array<{ arm: boolean; at: Array<[number, number]> }> {
+  const m = studioShape(d), f = RADIUS / m.radiusLy;
+  return strandsOf(m).filter((s) => s.weight >= least).map((s) => ({ arm: s.k < m.arms.length, at: Array.from({ length: 60 }, (_, i): [number, number] => { const q = unpush(m, [...courseAt(s, s.to + ((s.from - s.to) * (i + 0.5)) / 60), 0]); return [q[0] * f, q[1] * f]; }).slice(9, 47) }));
+}
+const mean = (a: readonly number[]): number => a.reduce((s, v) => s + v, 0) / Math.max(a.length, 1);
+
+const VALUES: Array<Record<string, number>> = [
+  {}, { bar: 0 }, { size: 4000 }, { size: 200000 }, { arms: 1 }, { arms: 2 }, { arms: 6 }, { winding: 8 }, { winding: 28 }, { start: 0.05, bar: 0 }, { start: 0.45, bar: 0 }, { reach: 0.5 }, { reach: 1.4 }, { seed: 31 },
+  { branch: 1 }, { angular: 1, corners: 4 }, { angular: 1, corners: 9 }, { middle: 0.1 }, { middle: 4 }, { birth: 0.2 }, { birth: 3 }, { lop: 0.3 }, { kind: 1 }, { kind: 5 }, { kind: 7 },
+];
+for (const o of VALUES) test(`the gas and the births lie on the shape's own arms: ${JSON.stringify(o)}`, () => {
+  const d = turned(o), p = studioPlan(d), { gas, births } = maps(p), g = against(gas), b = against(births), out = 0.9 * RADIUS, all = lines(d).flatMap((l) => l.at).filter(([x, y]) => { const r = Math.hypot(x, y); return r > Math.max(p.s.arms.from + 1.5, 3) && r < out; });
+  assert.ok(all.length > 20, `${all.length} places`);
+  // (each line's places against the same line turned a little on: where no arm lies)
+  const on = (a: Float32Array, turn: number): number => { const c = Math.cos(turn), s = Math.sin(turn); return mean(all.map(([x, y]) => by(a, c * x - s * y, s * x + c * y, 0.4))); }, off = Math.PI / Math.max(p.s.arms.n, 1);
+  const here = [on(g, 0), on(b, 0)], there = [on(g, off), on(b, off)];
+  // (six arms and arms wound tight have little room between them)
+  const crowd = o.arms === 6 || o.winding === 8 || o.kind === 1 || o.branch ? 1.08 : 1.25;
+  assert.ok(here[0] > crowd * there[0], `gas ${here[0].toFixed(2)} on the arms, ${there[0].toFixed(2)} between them`); assert.ok(here[1] > crowd * there[1], `births ${here[1].toFixed(2)}, ${there[1].toFixed(2)}`);
+});
+
+test('the bar lies as the shape says, as long as it says; the disc off the middle as far', () => {
+  for (const o of [{}, { winding: 8 }, { winding: 28 }, { size: 9000 }, { seed: 4 }, { lop: 0.5 }] as Array<Record<string, number>>) {
+    const d = turned(o), m = studioShape(d), p = studioPlan(d), f = RADIUS / m.radiusLy;
+    assert.ok(Math.abs(p.s.bar.half - m.bar!.half * f) < 1e-9); assert.ok(Math.abs(Math.cos(p.s.bar.angle + (m.bar!.angle * Math.PI) / 180) + 1) < 1e-9, 'its angle, counted the other way round');
+    assert.equal(p.s.light.at[0] !== 0, !!o.lop); assert.equal(p.ly, m.radiusLy / RADIUS);
+  }
+});
+
+test('a dial of the middle\'s light changes no gas and no births', () => {
+  const a = studioPlan(BASE), fa = foundation6(a.s, a.courses, 64);
+  for (const o of [{ middle: 0.2 }, { middle: 3 }, { round: 8 }, { round: 0 }, { sersic: 6 }] as Array<Record<string, number>>) {
+    const b = studioPlan(turned(o)), fb = foundation6(b.s, b.courses, 64); assert.notDeepEqual(b.s.light, a.s.light, 'its light is another');
+    assert.equal(groundKey(b), groundKey(a)); assert.deepEqual({ ...b.s, light: 0 }, { ...a.s, light: 0 }); for (const k of ['plan', 'sheet', 'more', 'lights'] as const) assert.deepEqual(fb[k], fa[k], k);
+  }
+});
+
+test('any other dial of the disc does', () => {
+  const a = groundKey(studioPlan(BASE)); assert.equal(groundKey(studioPlan(turned({}))), a);
+  for (const o of [{ winding: 14.5 }, { arms: 3 }, { bar: 0 }, { size: 60000 }, { seed: 8 }, { fleece: 0.3 }, { birth: 1.2 }, { where: 0.9 }, { lop: 0.1 }, { kind: 4 }, { reach: 0.8 }] as Array<Record<string, number>>) assert.notEqual(groundKey(studioPlan(turned(o))), a, JSON.stringify(o));
+  // (with a bar the arms begin at its ends)
+  assert.notEqual(groundKey(studioPlan(turned({ bar: 0, start: 0.2 }))), groundKey(studioPlan(turned({ bar: 0, start: 0.3 }))));
+});
+
+test('every galaxy\'s numbers are sound, at the ends of every dial', () => {
+  const sound = (v: unknown, at: string): void => { if (typeof v === 'number') assert.ok(Number.isFinite(v), `${at}: ${v}`); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!ArrayBuffer.isView(x)) sound(x, `${at}.${k}`); };
+  const ends: Array<Record<string, number>> = [{ kind: -5 }, { kind: -2 }, { kind: -0.5 }, { kind: 0 }, { kind: 8 }, { kind: 9 }, { kind: 10 }, { where: 0 }, { where: 0.2 }, { where: 1 }, { lop: 0.9 }, { size: 1000 }, { size: 500000 }, { arms: 8 }, { winding: 4 }, { winding: 40 }, { fleece: 1 }, { fleece: 0.5 }, { sersic: 0.3 }, { sersic: 12 }, { round: 9 }, { middle: 0.05 }, { middle: 5 }, { birth: 0.1 }, { birth: 4 }, { start: 0.6, bar: 0 }, { start: 0.03, bar: 0 }, { reach: 0.4 }, { kind: 10, lop: 0.9, where: 0 }];
+  for (const o of ends) {
+    const p = studioPlan(turned(o)); sound(p.s, JSON.stringify(o)); const { f, births } = maps(p); let all = 0, bad = 0;
+    for (const k of ['plan', 'sheet', 'more', 'lights'] as const) for (const v of f[k]) if (!Number.isFinite(v)) bad++; for (const v of births) all += v;
+    assert.equal(bad, 0, JSON.stringify(o)); assert.ok(all > 0 && Number.isFinite(all), `stars are born: ${JSON.stringify(o)}`);
+  }
+});
+
+test('stars born in the middle, everywhere or on the arms: each has the share its shape gives it', () => {
+  const at = (where: number): [number, number] => { const p = studioPlan(turned({ where })), { births } = maps(p); let in_ = 0, all = 0; births.forEach((v, c) => { all += v; if (Math.hypot(gx(c), gy(c)) < 2.2 * p.s.births.core) in_ += v; }); return [in_ / all, p.s.births.born[0]]; };
+  for (const w of [0, 0.25, 0.5, 1]) { const [is, should] = at(w); assert.ok(is > should - 0.12 && is < should + 0.16, `${w}: ${is.toFixed(2)} for ${should}`); }
+});
+
+test('the Milky Way takes nothing from the studio\'s shapes', () => {
+  const s = milkyWayPlan().s; assert.deepEqual([s.bar.half, s.gas.at, s.light.at, s.light.oval, s.light.cut, s.births.born, s.scale], [4.5, [0, 0], [0, 0], 1, 7.9, [0, 0, 1], 3.3]);
+});
+
+test('the ragged kind has shells: gas piled up in rims about hollows, and it is no other galaxy\'s way', () => {
+  const p = studioPlan(turned({ kind: 10 })), on = foundation6(p.s, p.courses, N), off = foundation6({ ...p.s, gas: { ...p.s.gas, shells: 0 } }, p.courses, N); let more = 0, less = 0, all = 0;
+  for (let c = 0; c < N * N; c++) { const a = off.plan[c * 4], b = on.plan[c * 4]; if (a < 0.2) continue; all++; if (b > 1.3 * a) more++; if (b < 0.7 * a) less++; }
+  assert.ok(more / all > 0.02 && more / all < 0.4, `rims ${more / all}`); assert.ok(less / all > 0.02 && less / all < 0.4, `hollows ${less / all}`);
+  for (const kind of [1, 4, 7]) assert.equal(studioPlan(turned({ kind })).s.gas.shells, 0); assert.equal(milkyWayPlan().s.gas.shells, 0);
+});

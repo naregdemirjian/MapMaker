@@ -319,7 +319,7 @@ export class StarMapRenderer {
       }
       applyFloor(ctx, view);
       if (opts.passes.has('background') && !opts.transparent && view.tilt) drawTable(ctx, view, starCfg.radiusLy, look);
-      if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal, corewardOnMap(starCfg.frame), shownStars(scene!, starCfg).filter((s) => s.visibility === 0).slice(0, 1500).map((s) => view.projection([s.lon, s.lat])).filter((p): p is [number, number] => !!p && Number.isFinite(p[0])));
+      if (opts.passes.has('graticule') && starCfg.grid) drawStarGrid(ctx, view, starCfg.radiusLy, look, scene!.hasReal, corewardOnMap(starCfg.frame), shownStars(scene!, starCfg).filter((s) => s.visibility === 0).slice(0, 1500).map((s): [number, number, number] | null => { const q = view.projection([s.lon, s.lat]); return q && Number.isFinite(q[0]) ? [q[0], q[1], s.rank > 0 || !s.numbered ? 1 : 0] : null; }).filter((p): p is [number, number, number] => !!p));
       if (opts.passes.has('graticule')) frameOf(look)?.under?.({ ctx, view, look, radiusLy: starCfg.radiusLy, frame, where: 'flat', written: null, coreward: corewardOnMap(starCfg.frame) });
     } else {
       applyFloor(ctx, view);
@@ -640,7 +640,7 @@ export class StarMapRenderer {
         title: starCfg.title, subtitle: starCfg.subtitle, powers, routes: things.routes, places: things.places, regions: things.regions,
         types: routeTypesOf(starCfg.routeTypes), t, look, real: !!scene?.hasReal, coreward: corewardOnMap(starCfg.frame),
         panels: [] as Array<[number, number, number, number]>,
-        radiusLy: starCfg.radiusLy, ranks: starsKeyed(look) && scene ? standings(shownStars(scene, starCfg)) : undefined,
+        radiusLy: starCfg.radiusLy, ranks: starsKeyed(look) && scene ? standings(shownStars(scene, starCfg)) : undefined, shown: scene ? shownStars(scene, starCfg) : undefined,
         // (D6015) Two of the map's own facts for a frame that writes them: how many stars are shown now, and whether the map has dated events.
         starCount: scene ? shownStars(scene, starCfg).filter((q) => q.visibility !== 2).length : undefined,
         dated: world.all('event').some((e) => !isBaseEvent(e.id) && !undated(e)), dateShown: !!opts.dateShown, byId: scene?.byId,

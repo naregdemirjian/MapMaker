@@ -7,6 +7,7 @@ import { isNewMilkyWay } from './galaxy-milky-way.ts';
 import { WHOLE, type Fine6 } from './galaxy6-make.ts';
 import { FAR_OFF } from './galaxy6-photo.ts';
 import { milkyWayPlan, studioPlan, type Plan6 } from './galaxy6-plan.ts';
+import { SOFT, type Fine6Soft } from './galaxy6-soft.ts';
 import { CAMERA_DISTANCE } from './space-view.ts';
 
 /** The draft seen before the finished galaxy. */
@@ -25,15 +26,18 @@ export const small6 = (): Fine6 => (on?.whole.clusters ? on.draft : SMALL);
  * How finely its galaxies are made, and which it draws: the Milky Way of new maps alone, or the studio's galaxies too; `quick`:
  * tests ask for a way of making a moving view's pictures whatever this computer can (0: as on a fast card).
  */
-export interface On6 { draft: Fine6; whole: Fine6; of: 'milky way' | 'all'; quick?: number }
+export interface On6 { soft?: Fine6Soft; draft: Fine6; whole: Fine6; of: 'milky way' | 'all'; quick?: number }
 /** As the software has it (D3015): the Milky Way of new maps; the studio's galaxies follow with the plan's step 6, the maps made before with step 7. */
 const AS_SHIPPED: On6 = { draft: DRAFT, whole: WHOLE, of: 'milky way' };
 let on: On6 | null = AS_SHIPPED;
 /** (Tests) 'shipped': as the software has it; true: every galaxy it can draw; 'tiny': the same, small ones; false: off, every picture as it is without it. */
 export function setLook6(v: boolean | 'tiny' | 'shipped', quick?: number): void {
-  on = v ? { ...(v === 'shipped' ? AS_SHIPPED : v === 'tiny' ? { ...TINY, of: 'all' } : { draft: DRAFT, whole: WHOLE, of: 'all' }), ...(quick === undefined ? {} : { quick }) } : null;
+  on = v ? { ...(v === 'shipped' ? AS_SHIPPED : { soft: SOFT, ...(v === 'tiny' ? TINY : { draft: DRAFT, whole: WHOLE }), of: 'all' }), ...(quick === undefined ? {} : { quick }) } : null;
 }
 export const look6 = (): On6 | null => on;
+
+/** How finely this galaxy is made: the studio's have a soft picture before the draft (D3020). */
+export const finesOf = (g: GalaxySettings): On6 => { const { soft, ...rest } = on!; return studioDesign(g) && soft ? { soft, ...rest } : rest; };
 
 /** Whether look 6 draws this galaxy: the Milky Way with its new arms (D3012; one of a map made before keeps its arms and its look, until step 7), and, where it draws all, the studio's galaxies of the studio's own shape. */
 export function draws6(g: GalaxySettings | null | undefined): boolean {

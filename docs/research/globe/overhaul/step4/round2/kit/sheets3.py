@@ -101,7 +101,7 @@ if WHOLE:
     sheet('6-constellations', "The real Earth's sky: the real bright stars at their true places", ['The sky before', 'First round (D1042)', 'Now', 'A chart drawn from the list (Wikidata)'], [
         (three('orion-eye') + ['w:chart-orion.png'], ['Orion.']),
         (three('bear-eye') + ['w:chart-bear.png'], ['The Great Bear (the Plough).']),
-        (three('cross-eye') + ['w:chart-cross.png'], ['The Southern Cross and the Pointers, on the band; the Coalsack, the dark cloud beside the Cross, stands where the real one does.']),
+        (three('cross-eye') + ['w:chart-cross.png'], ['The Southern Cross and the Pointers, on the band. The Coalsack, the dark cloud beside the Cross, is there but fainter than the real one', '(a quarter darker than the band beside it; the real one two fifths), and the band about it has two thirds of the real light.']),
     ])
 sheet('7-the-cameras', "The camera's other two ways (the eye's is on the other sheets)", HEADS, [
     (three('open-true'), ['True brightness, set for the sunlit Earth: no stars beside it, as before.']),

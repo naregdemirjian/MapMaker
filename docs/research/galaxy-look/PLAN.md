@@ -94,13 +94,13 @@ Before a dial counts as served: a picture at two values, and none of the others 
 | Dial | What it changes in the new making | Proved in the study |
 |---|---|---|
 | Kind of galaxy | shares of gas, births, middle, arms' strength (`kinds8.settings`) | five kinds; not round, not starburst |
-| The middle, Roundness, Middle's light | the bulge's body and its light | in part |
+| The middle, Roundness, Middle's light | the bulge's body and its light | yes, spirals (6a) |
 | Bar | old light of the bar; its two lanes; gas swept from its path; arms leave from its tips | yes |
 | Size | true size: a small galaxy has fewer stars and larger clouds against it (`unit`) | yes |
-| Arms, Winding, Where they start, How far they reach, Pattern number | the courses **as the app has them now** (star systems ride them) | the courses yes, these dials no |
-| Tidy or fleecy, Branching | courses broken and scattered, stronger flows; side courses | fleecy yes |
-| Arm shape, Corners per turn | courses with corners; the flows round them a little | no |
-| Star birth, Where stars are born, Lopsided | how many clusters and where; the fields moved aside | birth yes, starburst no |
+| Arms, Winding, Where they start, How far they reach, Pattern number | the courses **as the app has them now** (star systems ride them) | yes (6a) |
+| Tidy or fleecy, Branching | courses broken and scattered, stronger flows; side courses | yes (6a) |
+| Arm shape, Corners per turn | courses with corners; the flows round them a little | yes (6a) |
+| Star birth, Where stars are born, Lopsided | how many clusters and where; the fields moved aside | yes (6a) |
 | Rings (eight dials) | a closed course with its own gas, births, width, clumps, oval, dust | one ring |
 | Brushes: Star birth, Stars, Dust, Clear dust, Old light | strokes added to the foundation **before** the flows, so they get natural threads; each stays where it was painted | no |
 | Tint | a colour over the light, as now | as now |
@@ -129,7 +129,7 @@ Every step ends with pictures at the map's true size (1,916 × 1,118) beside the
 | 3b, **done (D3014)** | **Close in, and every other picture**: finer pieces to 0.6 pc a pixel with two sheets of gas; small and final pictures (gallery, renders, posters, films, exports) | a zoom from the whole galaxy to the nearest; a poster | no jump on zooming; a poster is the map's picture, sharper |
 | 4, **done (D3012, D3015)** | **The default Milky Way whole** (4a: mark, arms, names, star systems, lot; 4b the rest): layout (b) with its mark, star systems along the new arms, names, the note, the gallery, renders, posters, films, exports, the globe's picture | new map from the gallery to a poster | a map made before opens as before; joined; **pictures from the app go to the user** |
 | 5 | **The look tuned in the app** (section 7; the pink done early, D3013) | before and after, beside photographs | judges, as in round 7: fewer than three of three name it, or two tries bring no more |
-| 6 | **The studio's galaxies**: 6a the working picture (soft, draft, finished), kinds, arms, middle, bar, birth; 6b rings, brushes, side, around it, little galaxies, faint; the 19 starts; the switch for new ones | every dial at two values; the starts beside their real twins | no dial lost; a kept design opens the same in shape |
+| 6, **6a done (D3020)** | **The studio's galaxies**: 6a the working picture (soft, draft, finished), kinds, arms, middle, bar, birth; 6b rings, brushes, side, around it, little galaxies, faint; the 19 starts; the switch for new ones | every dial at two values; the starts beside their real twins | no dial lost; a kept design opens the same in shape |
 | 7 | **Kept galaxies** take the look (studio ones and those from before; today's Milky Way arms too) | before and after of each sort, **to the user first** | shapes and star systems the same to the light-year |
 | 8 | **Speed**: real cards (Windows through Direct3D, Mac; by GitHub's machines, with the user's leave), memory, weak cards | times before and after | the map moves as smoothly as now |
 

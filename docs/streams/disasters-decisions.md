@@ -3,6 +3,46 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D13000. The rules: `docs/STREAMS.md`.
 
+## D13010: On the globe, in films and exports, and by hand through everything (24 December 2026)
+
+**Why.** The plan's step 6, second half, the overhaul's last: every look right on the globe, in a film, a still and a
+poster as on the map, and all of it used as the user would, by hand, with thousands at once.
+- **The globe** (by the Globe area's leave; their files touched: `src/ui/globe-map.ts`, `src/ui/globe-state.ts`, small
+  lines beside Borders'; `globe-boxes.ts` not). Ours: `src/ui/disaster-globe.ts`. The globe is told when a look runs
+  on the screen's clock (`looksUnderWay`); the moment is taken in `playMoment` and is part of the picture's key
+  (`looksKey`: also a look tried by pointing and seconds held, which were outside the store); each picture is drawn as
+  the working map has it then (`drawnWithLooks`, `asWorkingMap`). Seen: every kind in both looks, missiles in flight,
+  attacks of 600 and 1,000 playing, as on the flat map (`c-2`, `c-3`, `c-11`, `c-14`).
+- **Two faults found there, the flat map's too**: holes to the photographed Earth between dressed disasters when a
+  picture was drawn again (Chrome empties a shown canvas before its first draw, and a copy is no draw: cleared first
+  now, `disaster-dress.ts`); looks soft on any picture over 4,096 points a side (the stamps' canvas is capped there and
+  was stretched: such a frame is drawn in pieces now, `drawDisasterLooks`; an 8K frame is sharp at its own pixels).
+- **Films and exports**: frames of two shots (hours by the film's seconds, sixty days by the dates) made three times
+  in different orders are the same to the pixel, in Symbol, Realistic and Rings; the war's film likewise; a still
+  export twice is the same file; a shot in the Presentation shows the map's picture (`c-17`). **A poster's joins**:
+  Realistic, every kind, 0.08 % of the pixels over 12 of 255 apart. In Symbol an area's hatching was counted from each
+  piece's own corner and stepped at every join (1.06 %): counted from the whole picture's corner now (`fields-gl.ts`;
+  two lines in the shared `map-renderer.ts` hand it the piece's place): 0.004 %, one drawn whole as before (`c-19`).
+- **By hand** (`through.mjs`, `war.mjs`, `launch.mjs`): one of every kind, every condition, missiles, each look by its
+  row, all of a kind, 1,000 and 5,000 with the brush, a mixed war through its hours and a year. Found and mended:
+  **a condition just placed** showed its name alone: it lives its first days in ten seconds, as a slow disaster does
+  (`playCondition`), and gives way when the date is moved. **A missile drawn by hand was never seen** (a line has no
+  flight) and a salvo with strikes needed the command: its row says so and launches this one, all or those chosen
+  from the date viewed, ending in nothing or in a strike with the look new strikes get (`launchMissiles`; one undo).
+  **The tool's look row** was offered for one strike alone: for a brushed attack too (`Fields.tsx`).
+- **The long test**: in a new step missiles' looks, one drawn by hand launched, a placed condition (play, panel, name,
+  an own look saved and given), a strike taken out, a look changed with the globe open (`__disasterGlobe` counts its
+  pictures); "Conditions: a radiation layer" makes its own shot when run alone. The area's 13 steps pass.
+- **Measured** (software drawing): the map's whole frame with 1,000 by the brush 40 to 320 ms, with 5,000 55 to
+  730, ours within it 35 to 85; the mixed war 130 to 670 (dressed floods and fires), ours 30 to 46. The globe at rest
+  17 ms a frame with or without 1,000 strikes; while they play each new picture of the map holds it 2.6 to 3.3 s.
+  **Checked**: type check, build, all 2,491 tests (11 new); 53 kept pictures the same to the pixel as before.
+- **Left** (no plain cause, or not ours): on the globe signs and names are the picture's, small from far, and its
+  ground is darker (asked of the Globe area, our page); a flood's straight sides; the dried land's cost; an eruption's
+  shaded side from very near; a play ending at a thing's first moment leaves its name alone; 400 Symbol missiles tint
+  where they bunch as they land (see-through strokes add up, `c-18`); "+ Layer" is out of reach at the user's map
+  size until the Layers list is opened (not ours). The globe's speed on a real card is not measured: a guess.
+
 ## D13009: Missiles' looks, a placed condition's panel and looks, looks of one's own, a strike taken out of an attack (24 December 2026)
 
 **Why.** The plan's step 6, first half: the same row of pictures everywhere. A missile had one drawing and no settings;

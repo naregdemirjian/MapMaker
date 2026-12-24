@@ -1,6 +1,7 @@
 // How the stars of a star map are drawn. The stars themselves are the project's own rows (see
 // world-model/stars.ts); like the Earth basemap, drawing them never changes the parcel map or history.
 import { dataShown, starDataLine, holderTinted } from '../star-look/star-data.ts';
+import { thinningOf } from '../star-look/survey-marks.ts';
 import { displayInk } from '../star-look/display-marks.ts';
 import type { View } from './camera.ts';
 import { lightYearsPerPixel, standPoint, cornerReach, nearerBy } from './camera.ts';
@@ -397,6 +398,33 @@ export function heightText(height: number): string {
 }
 
 export type Box = [number, number, number, number];
+
+/**
+ * (D6019, `names.offStars`) What the names keep off, sorted into the squares of a grid: the sign of every star the map
+ * shows and whatever its drawing puts by a star (`StarDrawing.solid`). Answers how much of it a box covers (0: none),
+ * leaving out the sign of star `id` itself.
+ */
+function solidGrid(view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'depthFor'> & Partial<SlabSettings> & Partial<Pick<StarMapSettings, 'stalks'>>, look: Look): (box: Box, id: string) => number {
+  const u = view.unit, own = starsOf(look), placed = place(view, stars, scene, look);
+  const list = own?.solid ? own.solid({ view, stars, scene, cfg: { ...cfg, stalks: cfg.stalks ?? false }, look, placed })
+    : placed.map((p) => { const r = (own?.radius ? own.radius(look, p.sl, p.s, view.camera.zoom) * u * p.tone.scale * Math.sqrt(p.k) : p.r) * 0.9; return { box: [p.x - r, p.y - r, p.x + r, p.y + r] as Box, star: p.s.id }; });
+  const cell = 64 * u, cells = new Map<number, Array<{ box: Box; star?: string }>>();
+  for (const item of list) for (let i = Math.floor(item.box[0] / cell); i <= Math.floor(item.box[2] / cell); i++) for (let j = Math.floor(item.box[1] / cell); j <= Math.floor(item.box[3] / cell); j++) {
+    const key = i * 65536 + j, at = cells.get(key);
+    if (at) at.push(item); else cells.set(key, [item]);
+  }
+  // How much of it a box covers: the area of each sign and mark under it (each counted once), in pixels of the picture.
+  return (box, id) => {
+    let cost = 0;
+    const seen = new Set<unknown>();
+    for (let i = Math.floor(box[0] / cell); i <= Math.floor(box[2] / cell); i++) for (let j = Math.floor(box[1] / cell); j <= Math.floor(box[3] / cell); j++) {
+      const at = cells.get(i * 65536 + j);
+      if (at) for (const o of at) if (o.star !== id && !seen.has(o) && box[0] < o.box[2] && box[2] > o.box[0] && box[1] < o.box[3] && box[3] > o.box[1]) { seen.add(o); cost += Math.max(1, (o.box[2] - o.box[0]) * (o.box[3] - o.box[1])); }
+    }
+    return cost;
+  };
+}
+
 /** Where a star's name was written (for picking a name up and moving it by hand). */
 export interface NamePlace { id: string; box: Box; /** (D6009) Written across room that lesser names keep clear of (`NameOptions.lesser`). */ over?: boolean; /** The name as written (for what lies under it to give way to its letters alone). */ ink?: { text: string; font: string; x: number; y: number; spacing: number; line: number } }
 
@@ -420,7 +448,7 @@ export interface NameOptions {
   travel?: Travel;
 }
 
-export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'heights' | 'depthFor'> & Partial<SlabSettings>, look: Look, known: Set<string> | null = null, taken: Box[] = [], opts: NameOptions = {}): NamePlace[] {
+export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'heights' | 'depthFor'> & Partial<SlabSettings> & Partial<Pick<StarMapSettings, 'stalks'>>, look: Look, known: Set<string> | null = null, taken: Box[] = [], opts: NameOptions = {}): NamePlace[] {
   const u = view.unit;
   const pxPerLy = 1 / lightYearsPerPixel(view) / u;
   const showNumbered = pxPerLy >= 24;
@@ -430,6 +458,11 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
   const forced = (p: Placed): boolean => p.sl.nameShow === 'always' || p.sl.dx !== 0 || p.sl.dy !== 0;
   // (D6018) Null in every look before the Route diagram: what the routes tell the names (star-diagram.ts).
   const guide = nameGuide(ctx, view, stars, scene.byId, look, opts.travel), byRoutes = guide ? look.str('names.routes') : 'rule', meetWeight = !!guide && look.on('names.meetWeight');
+  // (D6019) Off in every look before the Survey chart: from afar only the brightest and the nearest stars are named
+  // (`names.thin`), the brightest of them in bold (`names.brightBold`) and with the line of data (`names.data`: bright).
+  const thinNames = look.on('names.thin'), brightBold = look.on('names.brightBold'), dataBright = look.str('names.data') === 'bright';
+  const thin = thinNames || brightBold || dataBright ? thinningOf(stars, pxPerLy, look.num('names.thinMost') || 36, look.num('names.thinNear')) : null;
+  const boldFrom = thin && brightBold ? thin.magnitude(look.num('names.brightShare')) : -Infinity, dataFrom = thin && dataBright ? thin.magnitude(look.num('names.dataThin')) : Infinity;
   const wanted = (p: Placed): boolean => {
     if (p.sl.nameShow === 'never') return false;
     if (forced(p)) return true;
@@ -437,6 +470,7 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
     if (byRoutes === 'first' && guide!.on(p.s.id) > 0) return true;
     const o = order(p.s);
     if (o === 2 && !showNumbered) return false;
+    if (thinNames && o > 0 && !thin!.has(p.s)) return false;
     return which === 'all' || (which === 'named' ? o < 2 : o < 0);
   };
   const list = place(view, stars.filter((s) => s.visibility === 0 && (!known || known.has(s.id)) && !(cfg.slab === 'faint' && !inSlab(cfg, s.height))), scene, look).filter(wanted)
@@ -456,12 +490,17 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
   // (D6009) Off in every classic look: capitals' names in capital letters, major stars' names at least semi-bold; and a name stands clear of a map sign by the sign's own size.
   const capitalUpper = look.on('names.capitalUpper'), majorWeight = look.on('names.majorWeight'), signs = starsOf(look)?.radius ?? null, capitalUpright = look.on('names.capitalUpright');
   // (D6015) None in every look before the Command table: a small line of the star's own data under its name (star-look/star-data.ts).
-  const dataFor = look.str('names.data'), dataParts = { cls: look.on('names.dataClass'), brightness: look.on('names.dataMag'), height: look.on('names.dataHeight') }, dataShare = look.num('names.dataSize'), dataAlpha = look.num('names.dataOpacity');
+  const dataFor = look.str('names.data'), dataParts = { cls: look.on('names.dataClass'), brightness: look.on('names.dataMag'), height: look.on('names.dataHeight'), figures: look.str('names.dataForm') === 'figures' }, dataShare = look.num('names.dataSize'), dataAlpha = look.num('names.dataOpacity');
+  const dataFamily = look.str('names.dataFont') === 'mono' ? fontCss('mono') : font, dataFloor = look.str('names.dataForm') === 'figures' ? 10.5 * u * base : 0;
+  // (D6019) Off in every look before the Survey chart: a name keeps off every other star's sign and whatever its drawing puts by a star (`names.offStars`).
+  const solid = look.on('names.offStars') ? solidGrid(view, stars, scene, cfg, look) : null;
   ctx.save();
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.lineJoin = 'round';
-  for (const p of list) {
+  for (const star of list) {
+    // (D6018) Where a diagram lies on the plane of a map seen in 3D, a stop's name stays with the stop, not with the star over it.
+    const stopAt = guide?.at(star.s.id), p = stopAt ? { ...star, x: stopAt[0], y: stopAt[1] } : star;
     const must = forced(p);
     if (!must && (p.x < 0 || p.y < 0 || p.x > view.width || p.y > view.height)) continue;
     // A close companion shares its brighter neighbour's name until the map is zoomed in enough to part them.
@@ -469,21 +508,33 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
     const o = order(p.s), met = guide && byRoutes !== 'rule' ? guide.on(p.s.id) : 0;
     // (D6018) A stop is named by its place in the network, not by the star's brightness: a capital largest, then where routes meet.
     const size = (met > 0 ? (o === -3 ? 19 : met > 1 ? 17 : 15.5) : o === 2 ? 13 : o === -3 ? 22 : o === -2 || p.s.absMag < 3 ? 20 : 16) * u * base * p.sl.nameScale;
-    ctx.font = `${capitalUpright && p.s.rank === 2 ? '' : italic}${met > 0 ? (o === -3 || (meetWeight && met > 1) ? Math.max(weight, 700) : weight) : o === 2 ? 400 : o === -3 ? Math.max(weight, 700) : majorWeight && o === -2 ? Math.max(weight, 600) : weight} ${size.toFixed(1)}px ${font}`;
+    ctx.font = `${capitalUpright && p.s.rank === 2 ? '' : italic}${met > 0 ? (o === -3 || (meetWeight && met > 1) ? Math.max(weight, 700) : weight) : o === 2 ? 400 : o === -3 || p.s.absMag <= boldFrom || (brightBold && o === -2) ? Math.max(weight, 700) : majorWeight && o === -2 ? Math.max(weight, 600) : weight} ${size.toFixed(1)}px ${font}`;
     const gapEm = spaced ? spacing * size : 0;
     if (spaced) ctx.letterSpacing = `${gapEm.toFixed(2)}px`;
     const name = upper || (capitalUpper && p.s.rank === 2) ? p.s.name.toUpperCase() : p.s.name;
-    const data = dataFor !== 'none' && dataFor !== '' && dataShown(dataFor, p.s) ? starDataLine(p.s, dataParts) : '';
+    const data = dataFor !== 'none' && dataFor !== '' && dataShown(dataFor, p.s, dataFrom) ? starDataLine(p.s, dataParts) : '';
     // (Where the line of data gives the height, the name does not give it again.)
     const text = cfg.heights && showsDepth(cfg, scene, p.s) && !(data && dataParts.height) ? `${name}  ${heightText(p.s.height)}` : name;
     const body = guide?.body(p.s.id, p.sl.scale) ?? (signs && p.sl.symbol === 'dot' ? signs(look, p.sl, p.s, view.camera.zoom) * u * p.tone.scale * Math.sqrt(p.k) : p.r);
     const nameW = ctx.measureText(text).width - gapEm, gap = body + (p.sl.symbol !== 'dot' ? 8 : signs ? 5 : 4) * u, h = size * 1.15;
     // The line of data stands under the name, left edge to left edge: the two are placed as one block, `dh` taller and as wide as the wider.
-    const dsize = data ? size * dataShare : 0, dh = data ? dsize * 1.25 : 0, dfont = data ? `400 ${dsize.toFixed(1)}px ${font}` : '', nfont = ctx.font;
+    const dsize = data ? Math.max(size * dataShare, dataFloor) : 0, dh = data ? dsize * 1.25 : 0, dfont = data ? `400 ${dsize.toFixed(1)}px ${dataFamily}` : '', nfont = ctx.font;
     let w = nameW;
     if (data) { ctx.font = dfont; if (spaced) ctx.letterSpacing = `${(spacing * dsize).toFixed(2)}px`; w = Math.max(nameW, ctx.measureText(data).width - (spaced ? spacing * dsize : 0)); ctx.font = nfont; if (spaced) ctx.letterSpacing = `${gapEm.toFixed(2)}px`; }
     const sides: Record<string, [number, number]> = { right: [p.x + gap, p.y - dh / 2], left: [p.x - gap - w, p.y - dh / 2], above: [p.x - w / 2, p.y - gap - h / 2 - dh], below: [p.x - w / 2, p.y + gap + h / 2] };
     let tries: Array<[number, number]> = p.sl.nameSide !== 'auto' && sides[p.sl.nameSide] ? [sides[p.sl.nameSide]] : [sides.right, sides.left, sides.above, sides.below];
+    // (D6019) Where names keep off the stars: the four corners are tried too, and places a little further out; a place
+    // that covers another star's sign or a height mark is not taken. Only the names that must read from afar (a capital,
+    // a major star, the brightest and the nearest) are written in a crowd all the same, where they cover least.
+    if (solid && tries.length > 1) {
+      const d = gap * 0.74, e = gap + 9 * u;
+      tries = [...tries, [p.x + d, p.y - d - h * 0.3 - dh], [p.x + d, p.y + d + h * 0.3], [p.x - d - w, p.y - d - h * 0.3 - dh], [p.x - d - w, p.y + d + h * 0.3],
+        [p.x + e, p.y - dh / 2], [p.x - e - w, p.y - dh / 2], [p.x - w / 2, p.y - e - h / 2 - dh], [p.x - w / 2, p.y + e + h / 2],
+        [p.x + e * 0.8, p.y - e * 0.8 - h * 0.3 - dh], [p.x + e * 0.8, p.y + e * 0.8 + h * 0.3], [p.x - e * 0.8 - w, p.y - e * 0.8 - h * 0.3 - dh], [p.x - e * 0.8 - w, p.y + e * 0.8 + h * 0.3]];
+      const costs = new Map(tries.map((t) => [t, solid([t[0], t[1] - h / 2, t[0] + w, t[1] + h / 2 + dh], p.s.id)]));
+      const sure = o < 0 || (!!thin && thin.has(p.s, look.num('names.brightShare')));
+      tries = [...tries.filter((t) => costs.get(t) === 0), ...(sure ? tries.filter((t) => costs.get(t)! > 0).sort((a, b) => costs.get(a)! - costs.get(b)!) : [])];
+    }
     // (D6018) Where names keep off the routes: the four corners are tried too, and the sides that cover least of the lines, pills and stops come first.
     if (guide && tries.length > 1 && look.on('names.offLines')) {
       const d = gap * 0.74, cost = ([tx, ty]: [number, number]): number => guide.cost([tx - pad, ty - h / 2, tx + w + pad, ty + h / 2 + dh], p.s.id);

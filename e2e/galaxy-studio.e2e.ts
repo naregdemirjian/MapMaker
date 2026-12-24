@@ -468,7 +468,7 @@ async function main(): Promise<void> {
     const y = dial.y + dial.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    const times: number[] = [];
+    const times: number[] = [], answered: number[] = [];
     let changed = 0, last = await pixels();
     for (let i = 0; i < 12; i++) {
       const t = Date.now();
@@ -476,6 +476,8 @@ async function main(): Promise<void> {
       await page.mouse.move(x, y);
       await frames();
       times.push(Date.now() - t);
+      // (D3020: look 6's soft picture is of this very step, or the step is not answered)
+      if (LOOK6) { await page.waitForFunction(() => (window as any).__mapmaker.look6State()?.answered, undefined, { polling: 'raf' }); answered.push(Date.now() - t); await frames(); }
       const now = await pixels();
       if (now !== last) changed++;
       last = now;
@@ -487,6 +489,7 @@ async function main(): Promise<void> {
     await page.mouse.up();
     const sorted = [...times].sort((a, b) => a - b), median = sorted[Math.floor(sorted.length / 2)];
     console.log(`  (each step answered in ${times.join(', ')} ms; the middle one ${median} ms, without a graphics card)`);
+    if (LOOK6) { const a = [...answered].sort((p, q) => p - q); console.log(`  (look 6: answered by its soft picture in ${answered.join(', ')} ms)`); assert.ok(a[6] < 1000, `a soft picture of the step within 1 s (the middle one ${a[6]} ms)`); }
     assert.ok(changed >= 10, `a new picture for each step (${changed} of 12)`);
     assert.ok(median < 1000, `the picture follows the dial (the middle step ${median} ms)`);
     // (D900) The first step was taken while the 3D was being drawn at rest: it waits for one slice at most, not a whole

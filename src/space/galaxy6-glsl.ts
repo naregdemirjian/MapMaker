@@ -167,12 +167,13 @@ float middle(vec2 x, vec4 sh) { return sh.x + 0.85 * sh.y * (u_wave[0] * pn(vec3
 `;
 /** The holes young clusters blow; how rich in dust the gas is; the newborn stars' light on it; the disc's warp. */
 export const TOLD = `${LEFT}
-uniform float u_hole, u_core, u_coreR, u_zgrad, u_dustOut, u_dustFade, u_kappa, u_ref, u_gain, u_ball, u_ballH, u_cap, u_rag, u_ragL, u_lwarp, u_ly; uniform vec4 u_disc;
+uniform vec2 u_fed; uniform float u_hole, u_core, u_coreR, u_zgrad, u_dustOut, u_dustFade, u_kappa, u_ref, u_gain, u_ball, u_ballH, u_cap, u_rag, u_ragL, u_lwarp, u_ly; uniform vec4 u_disc;
 // (dense gas gives way last, so that the holes' edges follow the threads: \`rel\`, the column against the broad one)
-float hollowed(float holes, float rel, float R) { return exp(-u_hole * holes / pow(max(rel, 0.15), 0.7)) * (1.0 - u_core * exp(-R * R / (u_coreR * u_coreR))); }
+// (a burst in the middle is fed as fast as it blows: dust lies across it, \`u_fed\`)
+float hollowed(float holes, float rel, float R) { return exp(-u_hole * (1.0 - u_fed.x * exp(-R * R / u_fed.y)) * holes / pow(max(rel, 0.15), 0.7)) * (1.0 - u_core * exp(-R * R / (u_coreR * u_coreR))); }
 float richness(float R, float rim) { return clamp(pow(10.0, -u_zgrad * (R - 8.0)), 0.25, 2.2) * smooth01((u_dustOut - rim) / u_dustFade); }
-// the light leaks out unevenly, so that no knot is round: how far off it is looked up (units), and how strong it comes
-vec2 leaks(vec2 x) { return u_lwarp * vec2(0.8 * pn(vec3(x / 0.16 + vec2(3.3, 6.1), 0.5), u_lot + 931u) + 0.5 * pn(vec3(x / 0.07 + vec2(3.3, 6.1), 0.5), u_lot + 933u), 0.8 * pn(vec3(x / 0.16 + vec2(3.3, 6.1), 0.5), u_lot + 930u) + 0.5 * pn(vec3(x / 0.07 + vec2(3.3, 6.1), 0.5), u_lot + 932u)); }
+// the light leaks out unevenly, so that no knot is round: how far off it is looked up (units; the waves as much wider in a smaller galaxy as the way is: else its light falls into dots, D3020), and how strong it comes
+vec2 leaks(vec2 x) { x *= 0.06 / u_lwarp; return u_lwarp * vec2(0.8 * pn(vec3(x / 0.16 + vec2(3.3, 6.1), 0.5), u_lot + 931u) + 0.5 * pn(vec3(x / 0.07 + vec2(3.3, 6.1), 0.5), u_lot + 933u), 0.8 * pn(vec3(x / 0.16 + vec2(3.3, 6.1), 0.5), u_lot + 930u) + 0.5 * pn(vec3(x / 0.07 + vec2(3.3, 6.1), 0.5), u_lot + 932u)); }
 float lit(float light, vec2 x) {
   float rg = u_rag * (0.7 * (1.2 - 2.4 * abs(pn(vec3(x / u_ragL + vec2(3.3, 6.1), 0.5), u_lot + 934u))) + 0.6 * pn(vec3(x / (0.5 * u_ragL) + vec2(3.3, 6.1), 0.5), u_lot + 935u));
   return u_cap * (1.0 - exp(-max(light * exp(rg - 0.5 * u_rag * u_rag), 0.0) / u_cap));
@@ -269,7 +270,7 @@ float ageOf(int n) { return uintBitsToFloat(more(n).x); }
  * u_corner, u_px: where the picture begins, how many of its cells a unit is; u_between: only lights so wide (units).
  */
 export const SPOT_VS = `${HEAD}${NOISE}${LIST}
-uniform int u_what; uniform uint u_seed; uniform vec2 u_corner, u_between; uniform float u_N, u_px, u_size, u_age, u_least, u_hollow, u_core, u_burst, u_burstL, u_norm, u_steep; flat out vec2 v_c; flat out vec4 v_s; flat out float v_k;
+uniform int u_what; uniform uint u_seed; uniform vec2 u_corner, u_between, u_fades; uniform float u_N, u_px, u_size, u_age, u_least, u_hollow, u_core, u_burst, u_burstL, u_norm, u_steep; flat out vec2 v_c; flat out vec4 v_s; flat out float v_k;
 void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_c = vec2(0.0); v_s = vec4(1.0); v_k = 0.0; }
 void main() {
   vec4 c = cluster(gl_VertexID); float a = ageOf(gl_VertexID), px = u_px, r, k; if (a >= u_age || c.w <= u_least) { gone(); return; }
@@ -278,6 +279,8 @@ void main() {
     // (births come in bursts, stretch by stretch of an arm)
     float bu = exp(u_burst * (0.85 * pn(vec3(c.xy / u_burstL + vec2(3.3, 6.1), 0.5), u_seed + 960u) + 0.55 * pn(vec3(c.xy / (0.4 * u_burstL) + vec2(3.3, 6.1), 0.5), u_seed + 961u)) - 0.5 * u_burst * u_burst);
     r = u_size * pow(c.w, 0.42) * (0.5 + a / 8.0) * pow(bu, 0.2) * px; k = pow(1.0 - a / u_age, 0.6) * pow(c.w / 60.0, u_steep) * bu * u_norm;
+    // (far out, where a cluster's stars fade from the map, its cloud goes with them)
+    k *= min(3.0 * smoothstep(0.0, 1.0, (u_fades.x - length(c.xy)) / u_fades.y), 1.0);
     if (r < u_between.x * px || r >= u_between.y * px) { gone(); return; }
     // three spots in one: each no narrower than half a cell, its light kept
     vec3 w = max(vec3(1.0, 0.55, 0.33) * r, 0.5), q = vec3(1.0, 0.55, 0.33) * r / w; v_s = vec4(q.x * q.x, -clamp(a / 4.0, 0.0, 1.0) * u_hollow * q.y * q.y, u_core * q.z * q.z, 0.0);
@@ -300,21 +303,23 @@ void main() {
  * left them. u_plan: the arms' wave, how unevenly far the rim reaches, the mottling.
  */
 export const LIGHT_FS = `${HEAD}
-uniform sampler2D u_plan; uniform float u_d, u_ly, u_scale, u_on, u_sun, u_h, u_rb, u_ho, u_rag, u_dip, u_dipR, u_bar, u_barW, u_barH, u_taper, u_turn, u_box, u_boxH, u_boxWaist, u_boxAt, u_wing, u_wingR, u_wingH, u_ball, u_ballR, u_ballQ, u_ballN, u_ballB, u_mid, u_mottle, u_mottleIn; uniform vec2 u_boxR, u_off; uniform vec3 u_dipQ, u_barAt, u_soft; out vec4 o;
+uniform sampler2D u_plan; uniform float u_d, u_ly, u_scale, u_on, u_sun, u_h, u_rb, u_ho, u_rag, u_dip, u_dipR, u_bar, u_barW, u_barH, u_taper, u_turn, u_box, u_boxH, u_boxWaist, u_boxAt, u_wing, u_wingR, u_wingH, u_ball, u_ballR, u_ballQ, u_ballN, u_ballB, u_mid, u_mottle, u_mottleIn; uniform vec2 u_boxR, u_off, u_at; uniform vec3 u_dipQ, u_barAt, u_soft; uniform vec2 u_oval; uniform float u_cut; out vec4 o;
 float smooth01(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 void main() {
-  vec2 x = gl_FragCoord.xy * u_d - 20.0; float R = length(x) + 1e-3; vec4 pl = textureLod(u_plan, (x + 20.0) / 40.0, 0.0);
-  float Rr = R * (1.0 - 0.12 * u_rag * pl.y * smooth01((R - 7.0) / 6.0)), rim = smooth01((19.6 - R) / 2.5), past = max(Rr - u_rb, 0.0);
+  // (u_at: a lopsided disc's own middle; u_oval: the middle drawn out along the bar's line)
+  vec2 x = gl_FragCoord.xy * u_d - 20.0; float R = length(x - u_at) + 1e-3; vec4 pl = textureLod(u_plan, (x + 20.0) / 40.0, 0.0);
+  float Rr = R * (1.0 - 0.12 * u_rag * pl.y * smooth01((R - 7.0) / 6.0)), rim = smooth01((19.6 - max(R, length(x))) / (2.5 + 1.5 * length(u_at))), past = max(Rr - u_rb, 0.0);
   float disc = u_sun * exp(-(min(Rr, u_rb) - 8.18) / u_h - past / u_ho) * rim * pl.x;
   float mot = exp(-(Rr - 8.18) / (1.15 * u_h) - past * (1.0 / (1.4 * u_ho) - 1.0 / (1.15 * u_h))) * rim * u_mid * 5.0 * max(1.0 + mix(u_mottleIn, u_mottle, smooth01((R - 1.1 * u_scale) / (0.8 * u_scale))) * (clamp(pl.z, 0.2, 3.0) - 1.0), 0.1);
   vec2 y = x - u_off; float B = u_barAt.x; R = length(y) + 1e-3;
   // the bar: brightest at the heart, narrower and fainter outward, its ends turning over into the arms that trail from them
   float turn = u_turn * u_on * smooth01((R / B - 0.5) / 0.75), ct = cos(turn), st = sin(turn); vec2 yb = vec2(ct * y.x - st * y.y, st * y.x + ct * y.y);
   vec2 b = abs(vec2(dot(yb, u_barAt.yz), dot(yb, vec2(-u_barAt.z, u_barAt.y))));
-  float s, wide = u_barW * B * (1.0 - u_taper * min(pow(b.x / B, 2.0), 1.0)), bar = u_bar * u_on * exp(-pow(b.x / (u_soft.x * B), u_soft.y) - pow(b.y / wide, u_soft.z)), in7 = smooth01((7.9 - R) / 2.0);
+  float s, wide = u_barW * B * (1.0 - u_taper * min(pow(b.x / B, 2.0), 1.0)), bar = u_bar * u_on * exp(-pow(b.x / (u_soft.x * B), u_soft.y) - pow(b.y / wide, u_soft.z)), in7 = smooth01((u_cut - R) / 2.0);
   // (a bar is made of the disc's own stars, old and of middle age: beside it few are left, in an oval drawn out along it, unevenly)
   float gone = u_dip * u_on * exp(-pow(length(vec2(b.x, b.y / u_dipQ.x)) * (1.0 + u_dipQ.y * pl.y) / (u_dipR * B), 4.0)); disc *= 1.0 - gone; mot *= 1.0 - u_dipQ.z * gone;
-  s = length(b / u_boxR); float box = u_box * exp(-s), bh = (b.x - u_boxAt * B) / (0.13 * B), hb = u_boxH * (1.0 + u_boxWaist * u_on * (exp(-bh * bh) - 0.5)) * (1.0 - 0.4 * smooth01((s - 3.0) / 3.0));
+  if (u_oval.x < 1.0) R = length(vec2(dot(y, u_barAt.yz), dot(y, vec2(-u_barAt.z, u_barAt.y))) * vec2(sqrt(u_oval.x), 1.0 / sqrt(u_oval.x))) + 1e-3;
+  s = length((u_oval.y == 1.0 ? b : b * vec2(sqrt(u_oval.y), 1.0 / sqrt(u_oval.y))) / u_boxR); float box = u_box * exp(-s), bh = (b.x - u_boxAt * B) / (0.13 * B), hb = u_boxH * (1.0 + u_boxWaist * u_on * (exp(-bh * bh) - 0.5)) * (1.0 - 0.4 * smooth01((s - 3.0) / 3.0));
   float wing = u_wing * exp(-R / u_wingR) * in7, ball = u_ball * exp(-u_ballB * pow(max(R / u_ballR, 0.012), 1.0 / u_ballN)) * in7, hq = u_ballQ * length(vec2(0.7 * R, 0.04)), mid = bar + box + wing + ball;
   o = vec4(disc, mid, max((bar * u_barH + box * hb + wing * u_wingH + ball * hq) / max(mid, 1e-6), 0.1) * u_ly, mot);
 }`;
@@ -367,9 +372,10 @@ uniform float u_zgrad, u_dustOut, u_dustFade, u_kappa;
 float smooth01(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 float richAt(sampler2D more, vec2 k) { float R = length(k * 40.0 - 20.0); return clamp(pow(10.0, -u_zgrad * (R - 8.0)), 0.25, 2.2) * smooth01((u_dustOut - textureLod(more, k, 0.0).x) / u_dustFade); }
 // (from the light of the drawn stars' surroundings and the gas: what the dust throws about; from the glow round about and the dust: hydrogen's thin glow; neither yet brought to its amount)
-uniform float u_half, u_full, u_half2;
+uniform float u_half, u_full, u_half2, u_over;
 float thrown(vec4 s, float d) { return 0.5 * (s.y + s.z) * d / (d + u_half + 1e-9); }
-float thin(float g, float d) { return g / (g + u_full + 1e-12) * d / (d + u_half2 + 1e-9); }
+// (it stands high over the layer: in a small galaxy it closes over the holes, \`u_over\`)
+float thin(float g, float d) { return g / (g + u_full + 1e-12) * mix(d / (d + u_half2 + 1e-9), 0.5, u_over); }
 `;
 /**
  * What must be measured over a whole galaxy before its haze can be laid, each cell the mean of a block of u_n by u_n

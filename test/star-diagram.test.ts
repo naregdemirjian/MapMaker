@@ -17,10 +17,17 @@ import {
   stopKindOf, stopSizes, stopDisc, farthestPair, pillFits, pillBox, firstFree, coverCost, routeFacts, listed, type LegRef,
 } from '../src/star-look/route-diagram.ts';
 import { frameOf, frameRoom, framed, starsOf, starsKeyed, territoryOf, dateHand } from '../src/render-engine/star-templates.ts';
+import { planOf, planWork, nameGuide, stopLift, type Travel } from '../src/render-engine/star-diagram.ts';
+import { makeView, defaultStarCamera, standPoint } from '../src/render-engine/camera.ts';
+import { starScene } from '../src/world-model/stars.ts';
+import { routeScene } from '../src/world-model/routes.ts';
+import { World } from '../src/world-model/world.ts';
+import { gregorian } from '../src/core-time/index.ts';
+import * as cmd from '../src/domain/commands.ts';
 
 const NEW_KEYS = [
   'diagram.colours', 'diagram.c1', 'diagram.c2', 'diagram.c3', 'diagram.c4', 'diagram.c5', 'diagram.c6', 'diagram.c7', 'diagram.c8',
-  'diagram.gap', 'diagram.part', 'diagram.casing', 'diagram.jump', 'diagram.ahead', 'diagram.pillRoom',
+  'diagram.gap', 'diagram.part', 'diagram.casing', 'diagram.jump', 'diagram.ahead', 'diagram.pillRoom', 'diagram.depth', 'diagram.stalks',
   'diagram.stop', 'diagram.ring', 'diagram.meet', 'diagram.end', 'diagram.open', 'diagram.fill', 'diagram.ink', 'diagram.capital',
   'stops.off', 'stops.offSize', 'names.routes', 'names.meetWeight', 'names.offLines',
   'legend.routeList', 'legend.routeTime', 'legend.routeMost', 'diagram.panelRound', 'diagram.scaleBar',
@@ -300,4 +307,97 @@ test('the key\'s line of a route: its length, and its time where it has one', ()
   // The key's switch is a setting of its own, usable in any look.
   assert.equal(fieldInUse(FIELD.get('legend.routeList')!, (k) => (k === 'legend.key' ? true : undefined)), true);
   assert.equal(lookOf('atlas-plate', { 'legend.routeList': true }).on('legend.routeList'), true);
+});
+
+// ---- (round 2) The plan itself, worked out in Node on a small map: kept from call to call, and the two ways of a map seen in 3D.
+function network() {
+  const world = new World();
+  cmd.seedProject(world, 'Lines');
+  const spaceId = cmd.createStarMap(world, 'Net').result;
+  const ids = cmd.addStars(world, spaceId, [
+    { x: 0, y: 0, z: 0, name: 'Floor' }, { x: 8, y: 0, z: 9, name: 'High' }, { x: 16, y: 4, z: -7, name: 'Under' }, { x: 8, y: 10, z: 3, name: 'Side' }, { x: -9, y: 6, z: 12, name: 'Far' },
+  ]).result;
+  const stop = (i: number) => ({ star: ids[i] });
+  cmd.addRoute(world, spaceId, { type: 'lane', path: 'hops', name: 'One', stops: [0, 1, 2].map(stop) });
+  cmd.addRoute(world, spaceId, { type: 'trade', path: 'hops', name: 'Two', stops: [4, 0, 1, 3].map(stop) });
+  const scene = starScene(world, spaceId), travel: Travel = { routes: routeScene(world, spaceId).routes, t: gregorian.fromCivil({ year: 3000 }) };
+  return { world, spaceId, ids, scene, travel, shown: new Set(ids) };
+}
+/** A drawing surface that only measures (the plan needs the width of a pill's words, nothing else). */
+const paper = (): CanvasRenderingContext2D => ({ font: '', save() {}, restore() {}, measureText: (t: string) => ({ width: t.length * 6 }) }) as unknown as CanvasRenderingContext2D;
+
+test('the plan is kept: once for the three drawings of a frame and the frames after it; the view alone lays it out anew, the date the network', () => {
+  const { scene, travel, shown } = network(), look = lookOf('route-diagram'), ctx = paper();
+  const home = defaultStarCamera(), flat = makeView(home, 1920, 1080);
+  const before = { ...planWork };
+  const one = planOf(ctx, flat, look, scene.byId, shown, travel);
+  assert.deepEqual([planWork.network - before.network, planWork.layout - before.layout], [1, 1]);
+  assert.equal(one.lines.length, 2);
+  // The stars' drawing and the names' ask with sets of their own making, and a later frame with a view made anew.
+  assert.equal(planOf(ctx, flat, look, scene.byId, new Set(shown), travel), one);
+  assert.equal(nameGuide(ctx, makeView(home, 1920, 1080), [...scene.byId.values()], scene.byId, look, { ...travel })!.on(scene.stars.find((s) => s.name === 'High')!.id), 2);
+  assert.deepEqual([planWork.network - before.network, planWork.layout - before.layout], [1, 1], 'worked out once');
+  // The view moves: the layout anew, the network kept.
+  const moved = planOf(ctx, makeView({ ...home, zoom: home.zoom + 1 }, 1920, 1080), look, scene.byId, shown, travel);
+  assert.notEqual(moved, one);
+  assert.deepEqual([planWork.network - before.network, planWork.layout - before.layout], [1, 2]);
+  // A shot's cue is part of the layout's word; a star no longer shown too.
+  planOf(ctx, flat, look, scene.byId, shown, { ...travel, reveal: new Map([[travel.routes[0].id, 0.5]]) });
+  planOf(ctx, flat, look, scene.byId, new Set([...shown].slice(1)), travel);
+  assert.deepEqual([planWork.network - before.network, planWork.layout - before.layout], [1, 4]);
+  // A surface that measures words wider (the screen beside an export) has a plan of its own, and the two take turns without undoing each other.
+  const wide = { ...paper(), measureText: (t: string) => ({ width: t.length * 6.4 }) } as unknown as CanvasRenderingContext2D;
+  const other = planOf(wide, flat, look, scene.byId, shown, travel);
+  assert.notEqual(other, one);
+  assert.ok(other.pills[0].w > one.pills[0].w, 'its pills are as wide as its own words');
+  assert.equal(planOf(ctx, flat, look, scene.byId, shown, travel).pills[0].w, one.pills[0].w);
+  assert.equal(planOf(wide, flat, look, scene.byId, shown, travel), other);
+  assert.deepEqual([planWork.network - before.network, planWork.layout - before.layout], [1, 6]);
+  // Another date, another look: the network anew.
+  planOf(ctx, flat, look, scene.byId, shown, { ...travel, t: gregorian.fromCivil({ year: 3001 }) });
+  planOf(ctx, flat, lookOf('route-diagram', { 'diagram.gap': 3 }), scene.byId, shown, travel);
+  assert.deepEqual([planWork.network - before.network, planWork.layout - before.layout], [3, 8]);
+  // And back: the same plan as the first, point for point.
+  const again = planOf(ctx, flat, look, scene.byId, shown, travel);
+  assert.deepEqual(again.stops.map((s) => [s.key, s.cx, s.cy, s.r]), one.stops.map((s) => [s.key, s.cx, s.cy, s.r]));
+  assert.deepEqual(again.lines.map((l) => l.legs.map((g) => g.pts)), one.lines.map((l) => l.legs.map((g) => g.pts)));
+});
+
+test('a map seen in 3D: on the map\'s plane every stop stands at its star\'s foot; between the stars at the star; from above the two are one', () => {
+  const { scene, travel, shown } = network(), ctx = paper();
+  const plane = lookOf('route-diagram'), stars = lookOf('route-diagram', { 'diagram.depth': 'stars' });
+  assert.equal(plane.str('diagram.depth'), 'plane', 'the template\'s own way');
+  const home = defaultStarCamera(), flat = makeView(home, 1920, 1080), deep = makeView({ ...home, tilt: 58, eye: 90 }, 1920, 1080), tilted = makeView({ ...home, tilt: 40 }, 1920, 1080);
+  assert.ok(deep.deep && !tilted.deep && !flat.deep);
+  const at = (view: typeof flat, look: typeof plane) => new Map(planOf(ctx, view, look, scene.byId, shown, travel).stops.map((s) => [s.star!.name, [s.x, s.y]]));
+  // From above nothing changes, whatever the setting.
+  assert.equal(stopLift(plane, flat), 1);
+  assert.deepEqual([...at(flat, plane)], [...at(flat, stars)]);
+  assert.equal(planOf(ctx, flat, plane, scene.byId, shown, travel).lifted, false);
+  for (const view of [deep, tilted]) {
+    assert.equal(stopLift(plane, view), 0);
+    assert.equal(stopLift(stars, view), 1);
+    const onPlane = at(view, plane), between = at(view, stars);
+    for (const s of scene.stars) {
+      const foot = standPoint(view, s.lon, s.lat, 0)!, own = standPoint(view, s.lon, s.lat, s.height)!;
+      near(onPlane.get(s.name)![0], foot[0], 1e-6); near(onPlane.get(s.name)![1], foot[1], 1e-6);
+      near(between.get(s.name)![0], own[0], 1e-6); near(between.get(s.name)![1], own[1], 1e-6);
+      if (s.height !== 0) assert.ok(Math.hypot(foot[0] - own[0], foot[1] - own[1]) > 5, `${s.name} stands off its foot`);
+    }
+    // A stop's name stays with its stop; a leg's length is the true one either way.
+    const guide = nameGuide(ctx, view, scene.stars, scene.byId, plane, travel)!, high = scene.stars.find((s) => s.name === 'High')!;
+    assert.deepEqual(guide.at(high.id), onPlane.get('High'));
+    assert.equal(nameGuide(ctx, view, scene.stars, scene.byId, stars, travel)!.at(high.id), null);
+    const lengths = (look: typeof plane) => planOf(ctx, view, look, scene.byId, shown, travel).lines.map((l) => l.legs.map((g) => g.distance));
+    assert.deepEqual(lengths(plane), lengths(stars));
+    near(lengths(plane)[0][0], Math.hypot(8, 0, 9), 1e-9);
+  }
+  // Seen from the side the plane is a stroke: there the lines rise to the stars again, smoothly.
+  const steps = [60, 78, 81, 84, 87, 90].map((tilt) => stopLift(plane, makeView({ ...home, tilt, eye: 90 }, 1920, 1080)));
+  assert.equal(steps[0], 0);
+  assert.equal(steps[5], 1);
+  for (let i = 1; i < steps.length; i++) assert.ok(steps[i] >= steps[i - 1], `the lift never falls back (${steps})`);
+  assert.ok(steps[2] > 0 && steps[2] < 1, `it rises in between (${steps})`);
+  // A look that only draws its stars as stops keeps the classic lines, between the stars.
+  assert.equal(stopLift(lookOf('route-diagram', { 'routes.kind': 'lines' }), deep), 1);
 });

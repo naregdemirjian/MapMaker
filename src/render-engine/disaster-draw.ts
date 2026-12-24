@@ -39,7 +39,16 @@ type Picture = OffscreenCanvas | HTMLCanvasElement;
 // ---- The screen's clock on the working map. A film brings its own (`secondsSince`); here a strike's seconds run from
 // when it is set going: placed, given the look, the date passing its moment, or "Play" pressed.
 const going = new Map<string, { t0: number; len: number }>();
-const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+const wallMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+// (D13010) A picture can be told to be the working map's at a moment of its own, though it brings a film's clock: the
+// globe's picture of the map is set up as a film's frame, and shows what is set going here as the flat map does.
+let liveAt: number | null = null;
+const nowMs = () => liveAt ?? wallMs();
+/** Draws as the working map at the moment `at` (ms of the screen's clock): what is set going plays, whatever clock the frame brings. */
+export function asWorkingMap<T>(at: number, draw: () => T): T { const was = liveAt; liveAt = at; try { return draw(); } finally { liveAt = was; } }
+/** (D13010) Counts what changes outside the project and is seen all the same: a look being tried, seconds held. */
+let outside = 0;
+export const looksOutside = (): number => outside;
 /** Sets strikes' seconds going from now (the working map); `seconds`: how long each one's look plays (a look made longer plays longer). */
 export function playLooks(ids: Iterable<string>, at = nowMs(), seconds: (id: string) => number = () => STRIKE_SECONDS): void { for (const id of ids) going.set(id, { t0: at, len: Math.max(STRIKE_SECONDS, seconds(id)) }); }
 let held: number | { perDay: number } | null = null;
@@ -47,7 +56,7 @@ let held: number | { perDay: number } | null = null;
  * (For photographs and tests: every strike's seconds held at one value, or at so many seconds for each day since it
  * struck, so that a war's strikes are each at their own moment by the date alone; null lets them run again.)
  */
-export function holdLooksAt(sec: number | { perDay: number } | null): void { held = sec; }
+export function holdLooksAt(sec: number | { perDay: number } | null): void { held = sec; outside++; }
 /** Seconds on the screen since a strike was set going (infinite: not going, only what stays is shown). */
 export function liveSeconds(id: string, at = nowMs()): number {
   if (typeof held === 'number') return held;
@@ -121,6 +130,7 @@ function shownAge(th: DisasterThing, age: number, at: number, film: boolean): nu
  * disaster just placed or played lives its life on the screen, and one whose look is being tried shows that look.
  */
 export function conditionsShown(world: World, spaceId: string, layerId: string, type: FieldType, t: Instant, most: number, film: boolean, active: ActiveSource[]): ActiveSource[] {
+  if (liveAt !== null) film = false;
   if (film || held !== null || (!preview && !going.size && !goingSets.size)) return active;
   const things = disasterThings(world), at = nowMs();
   let out = active;
@@ -133,8 +143,32 @@ export function conditionsShown(world: World, spaceId: string, layerId: string, 
     out = out.filter((a) => { const h = a.id.indexOf('#'); return !mine.has(h < 0 ? a.id : a.id.slice(0, h)); });
     for (const p of parts) if (p.layerId === layerId && p.type === type && !p.source.hidden) out.push(...sourcesShown(p.featureId, p.name, type, p.source, th.at[0], th.at[1], age, most, (a) => shownAge(th, a, at, false)));
   }
+  return goingConditions.size ? placedShown(layerId, type, t, most, at, out) : out;
+}
+// ---- (D13010) A condition placed by itself lives its first days on the screen when it is placed, as a slow disaster
+// does, and then the date holds again: at its very moment it has not begun, and only its name was seen.
+const goingConditions = new Map<string, { layerId: string; name: string; type: FieldType; source: FieldSource; lon: number; lat: number; onset: Instant; full: number; /** The date viewed while it plays: moved, the date holds at once. */ viewed?: Instant }>();
+/** Sets a placed condition's first days going on the working map: `lon`, `lat` where it lies, `onset` when it begins. */
+export function playCondition(c: Pick<ConditionThing, 'id' | 'layerId' | 'name' | 'type' | 'source'>, lon: number, lat: number, onset: Instant, at = nowMs()): void {
+  const s = c.source;
+  // (What travels with the wind has no full extent: as far as it has come when it is at its strongest.)
+  goingConditions.set(c.id, { layerId: c.layerId, name: c.name, type: c.type, source: s, lon, lat, onset, full: s.shape === 'plume' ? Math.max(0.05, s.rise + s.hold) : fullAfter(s) });
+  going.set(c.id, { t0: at, len: LIFE_SECONDS });
+}
+function placedShown(layerId: string, type: FieldType, t: Instant, most: number, at: number, active: ActiveSource[]): ActiveSource[] {
+  let out = active;
+  for (const [id, c] of goingConditions) {
+    const sec = liveSeconds(id, at);
+    c.viewed ??= t;
+    if (!Number.isFinite(sec) || daysBetween(c.viewed, t) !== 0) { goingConditions.delete(id); going.delete(id); continue; }
+    const age = daysBetween(c.onset, t);
+    if (c.layerId !== layerId || c.type !== type || age < 0) continue;
+    out = out.filter((a) => a.id !== id && !a.id.startsWith(`${id}#`));
+    out.push(...sourcesShown(id, c.name, type, c.source, c.lon, c.lat, age, most, (a) => lifeAge(sec, LIFE_SECONDS, c.full, a)));
+  }
   return out;
 }
+
 /** A thing's conditions as a look being tried would have them (worked out once for each trying). */
 let triedNow: { th: DisasterThing; change: LookChange; parts: DisasterPart[] } | null = null;
 function triedParts(world: World, th: DisasterThing, change: LookChange): DisasterPart[] {
@@ -155,7 +189,7 @@ function triedParts(world: World, th: DisasterThing, change: LookChange): Disast
 
 // ---- A look tried before it is kept (pointing at a picture in the row): these strikes drawn as if changed so.
 let preview: { ids: Set<string>; change: LookChange } | null = null;
-export function previewLooks(p: { ids: Iterable<string>; change: LookChange } | null): void { preview = p ? { ids: new Set(p.ids), change: p.change } : null; }
+export function previewLooks(p: { ids: Iterable<string>; change: LookChange } | null): void { preview = p ? { ids: new Set(p.ids), change: p.change } : null; outside++; }
 export const looksPreviewed = () => preview !== null;
 /** The look a strike is drawn with: its own, or the one being tried (only for strikes that have a look already). */
 function lookNow(th: DisasterThing): DisasterLook | null {
@@ -665,9 +699,51 @@ function drawConditionNames(ctx: CanvasRenderingContext2D, f: LooksFrame): void 
   ctx.restore();
 }
 
+/**
+ * (D13010) The graphics card draws the looks on a picture of at most 4,096 points a side (a larger one was drawn
+ * smaller and stretched: softer, in an 8K film's frame, a large still, the globe's close picture). A larger frame is
+ * drawn in pieces of at most that size, as a poster's pieces are (what lies over a join is the same from both sides).
+ */
+const MOST_SIDE = 4096;
+let pieceCanvas: OffscreenCanvas | null = null;
 export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame): void {
+  const W = ctx.canvas.width, H = ctx.canvas.height, own = ctx.getTransform();
+  // (Not a piece of a poster, which is small already, nor a turned or sheared frame; nor where a picture cannot be made apart.)
+  if ((W <= MOST_SIDE && H <= MOST_SIDE) || own.b || own.c || Math.abs(own.e) > 0.5 || Math.abs(own.f) > 0.5 || own.a * f.view.width > W + 1 || own.d * f.view.height > H + 1 || typeof OffscreenCanvas === 'undefined') { drawLooksWhole(ctx, f); return; }
+  const nx = Math.ceil(W / MOST_SIDE), ny = Math.ceil(H / MOST_SIDE), tw = Math.ceil(W / nx), th = Math.ceil(H / ny);
+  const sum = { ...lastLooks, ms: 0, card: 0 };
+  let whole: ReturnType<LooksFrame['land']> | undefined, cut: { canvas: OffscreenCanvas; key: string } | null = null;
+  const landWhole = () => (whole === undefined ? (whole = f.land(false)) : whole);
+  for (let iy = 0; iy < ny; iy++) for (let ix = 0; ix < nx; ix++) {
+    const x0 = ix * tw, y0 = iy * th, w = Math.min(tw, W - x0), h = Math.min(th, H - y0);
+    const c = (pieceCanvas ??= new OffscreenCanvas(w, h));
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = c.getContext('2d') as unknown as CanvasRenderingContext2D;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+    g.setTransform(own.a, 0, 0, own.d, own.e - x0, own.f - y0);
+    drawLooksWhole(g, {
+      ...f,
+      // (The land under this piece, cut from the whole frame's; for where each of a set stands, the whole frame's itself.)
+      land: (all) => {
+        const L = landWhole();
+        if (!L || all) return L;
+        const src = L.canvas as OffscreenCanvas, kx = src.width / W, ky = src.height / H, key = `${L.key}|piece${x0},${y0},${w},${h}`;
+        if (cut?.key === key) return cut;
+        const cw = Math.max(1, Math.round(w * kx)), ch = Math.max(1, Math.round(h * ky)), lc = new OffscreenCanvas(cw, ch);
+        (lc.getContext('2d') as OffscreenCanvasRenderingContext2D).drawImage(src, x0 * kx, y0 * ky, w * kx, h * ky, 0, 0, cw, ch);
+        return (cut = { canvas: lc, key });
+      },
+    });
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c, x0, y0); ctx.restore();
+    for (const k of Object.keys(sum) as Array<keyof typeof lastLooks>) { if (k === 'ms' || k === 'card') sum[k] += lastLooks[k]; else if (k === 'sphere') sum.sphere = lastLooks.sphere; else if (ix + iy === 0 || (lastLooks[k] as number) > (sum[k] as number)) (sum[k] as number) = lastLooks[k] as number; }
+  }
+  Object.assign(lastLooks, sum);
+}
+function drawLooksWhole(ctx: CanvasRenderingContext2D, f: LooksFrame): void {
   Object.assign(lastLooks, { symbols: 0, points: 0, realistic: 0, rings: 0, zones: 0, names: 0, playing: 0, strikes: 0, seen: 0, stamps: 0, ms: 0, card: 0, atSea: 0 });
-  const began = nowMs();
+  const began = wallMs();
+  // (D13010: a picture told to be the working map's is not a film's, whatever clock it brings.)
+  const filmClock = liveAt === null ? f.secondsSince : undefined;
   const { world, spaceId, t, view, sheet } = f;
   const space = world.get('map_space', spaceId);
   if (!space || space.kind !== 'sphere' || sheet.kind === 'flat') return;
@@ -681,7 +757,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     let sec: Group['sec'];
     if (tried) { const v = preview!.change.appearance === 'realistic' ? 6.5 * ((look.style?.playSeconds ?? PLAY_SECONDS) / PLAY_SECONDS) : Infinity; sec = () => v; }
     else if (held !== null) { const h = held; sec = typeof h === 'number' ? () => h : (_j, age) => age * h.perDay; }
-    else if (f.secondsSince) { const since = f.secondsSince, of = setSeconds(s.span, (d) => since(d > 0 ? after(t0, d) : t0)); sec = (j) => of(s.delay[j]); }
+    else if (filmClock) { const since = filmClock, of = setSeconds(s.span, (d) => since(d > 0 ? after(t0, d) : t0)); sec = (j) => of(s.delay[j]); }
     else { const id = th.id; sec = th.set ? (j) => liveSecondsOf(id, j, at) : () => liveSeconds(id, at); }
     groups.push({ th, look, other: th.kind !== 'nuclear', s, lots: lotsOf(s), age0: daysBetween(t0, t), sec, wind: look.wind === 'none' ? null : th.windDeg * (Math.PI / 180), ground: look.burst === 'ground', tried, len: playLength(look.style), settled: look.style?.parts ? strikeMoment(Infinity, PACE_1, look.style) : SETTLED, ...(th.kind !== 'nuclear' && look.appearance === 'realistic' ? { real: true, slow: slowOf(th), onLand: signsOnLand(th, look) } : { real: false, slow: null }) });
     lastLooks.strikes += s.n;
@@ -723,7 +799,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     for (const copy of copies) for (let j = 0; j < s.n; j++) {
       let age = G.age0 - s.delay[j];
       // (D13008: one of a set yet to come by the date viewed is drawn while a playing over on the working map shows it.)
-      if (age < 0) { if (!G.th.set || G.tried || held !== null || f.secondsSince || !(liveSecondsOf(G.th.id, j, at) < Infinity)) continue; age = 0; }
+      if (age < 0) { if (!G.th.set || G.tried || held !== null || filmClock || !(liveSecondsOf(G.th.id, j, at) < Infinity)) continue; age = 0; }
       const lon = s.lon[j] + 360 * copy, lat = s.lat[j];
       if (!toScreen(lon, lat)) continue;
       const x = PX, y = PY, c = Math.cbrt(s.kt[j]);
@@ -748,7 +824,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     }
   }
   lastLooks.seen = nv; lastLooks.sphere = wrapped;
-  if (!nv) { lastLooks.ms = nowMs() - began; return; }
+  if (!nv) { lastLooks.ms = wallMs() - began; return; }
   // How crowded each place is: a point of light is smaller and fainter the more crowd round it.
   const crowd = new Crowd(PW, PH, CROWD_CELL * u);
   for (let i = 0; i < nv; i++) crowd.add(vx[i] - ox, vy[i] - oy);
@@ -792,7 +868,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     if (G.real) {
       // (D13007) Another kind as it is seen from above; one of a set that would lie in the sea is not there, as with its sign.
       if (G.onLand && !ashore(G.th.id, j, x, y)) continue;
-      const size = sizeOf(G.th, j), slow = G.slow ? slowNow(G.th.kind, G.slow.source, shownAge(G.th, age, at, !!f.secondsSince)) : null, seed = s.seed[j];
+      const size = sizeOf(G.th, j), slow = G.slow ? slowNow(G.th.kind, G.slow.source, shownAge(G.th, age, at, !!filmClock)) : null, seed = s.seed[j];
       // (A set's quakes each break their own way, about the way chosen.)
       const wind = G.th.kind === 'earthquake' ? G.th.windDeg * rad + (G.th.set ? 1.1 * (lots.stretch[j] - 0.5) : 0) : G.wind;
       if (playing && !slow) lastLooks.playing++;
@@ -1006,10 +1082,10 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     if (!rgl) break;
     let land: ReturnType<LooksFrame['land']> = null;
     if (RL.grounded) { ctx.save(); ctx.setTransform(frameAt); land = f.land(); ctx.restore(); }
-    const t1 = nowMs(), scale = rgl.draw(RL, { width: W, height: H, unit: u, part, land: land ? { canvas: land.canvas as TexImageSource, key: land.key } : null });
+    const t1 = wallMs(), scale = rgl.draw(RL, { width: W, height: H, unit: u, part, land: land ? { canvas: land.canvas as TexImageSource, key: land.key } : null });
     if (rgl.lost) continue;
     if (scale === 1) ctx.drawImage(rgl.canvas, 0, 0); else ctx.drawImage(rgl.canvas, 0, 0, W, H);
-    lastLooks.card = nowMs() - t1;
+    lastLooks.card = wallMs() - t1;
     break;
   }
   for (let turn = 0; turn < 2 && !L.empty && pictureSheet.now; turn++) {
@@ -1024,11 +1100,11 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
     L.ringFill = lerp(0.3, 0.15, ringCount ? ringNear / ringCount : 1);
     L.pallWind = smokeWinds ? smokeWind / smokeWinds : 1.05;
     L.pallDrift = ((t.day % 4096) + t.ms / DAY) * (160 / Rkm);
-    const t1 = nowMs();
+    const t1 = wallMs();
     const scale = gl.draw(L, pictureSheet.now, { width: W, height: H, unit: u, land: land ? { canvas: land.canvas as TexImageSource, key: land.key } : null, plane: [inv.a / S, inv.b / S, inv.c / S, inv.d / S, inv.e / S + sheet.ox, inv.f / S + sheet.oy] });
     if (gl.lost) continue;
     if (scale === 1) ctx.drawImage(gl.canvas, 0, 0); else ctx.drawImage(gl.canvas, 0, 0, W, H);
-    lastLooks.card += nowMs() - t1;
+    lastLooks.card += wallMs() - t1;
     break;
   }
   // A danger zone, when chosen: a dashed line round the area kept out of, a small sign on it, while it stands.
@@ -1061,7 +1137,7 @@ export function drawDisasterLooks(ctx: CanvasRenderingContext2D, f: LooksFrame):
   }
   for (const n of labels) { words(ctx, n.text, n.x, n.y, n.px, { alpha: n.alpha, colour: n.colour, shape: n.shape }); lastLooks.names++; }
   ctx.restore();
-  lastLooks.ms = nowMs() - began;
+  lastLooks.ms = wallMs() - began;
 }
 
 const ROUND: readonly number[] = [1, 0, 0, 1];

@@ -88,34 +88,42 @@ export const shownIn = (now: Eye6, then: Eye6): boolean => shownPart(now).every(
 /** The heights over the disc (degrees) at which a galaxy's exposure is measured, and what is found there: the arms' broad light, and how far the bright middle is held back (galaxy6-photo-tone.ts). */
 export const METERED = [0, 5, 12, 28, 50, 90] as const;
 export interface Meter6 { level: number[]; share: number[] }
+const latOf = (e: Eye6): number => (Math.asin(Math.min(Math.abs(e.forward[2]), 1)) * 180) / Math.PI;
+/** The two of these heights a view lies between. */
+export const heightsAbout = (e: Eye6): readonly [number, number] => { const lat = latOf(e); let i = 0; while (i < METERED.length - 2 && lat > METERED[i + 1]) i++; return [i, i + 1]; };
 /** The exposure from any side: between two measured heights in proportion. */
 export function exposureAt(m: Meter6, e: Eye6): { level: number; share: number } {
-  const lat = (Math.asin(Math.min(Math.abs(e.forward[2]), 1)) * 180) / Math.PI; let i = 0; while (i < METERED.length - 2 && lat > METERED[i + 1]) i++;
+  const lat = latOf(e), [i] = heightsAbout(e);
   const t = Math.min(Math.max((lat - METERED[i]) / (METERED[i + 1] - METERED[i]), 0), 1), s = t * t * (3 - 2 * t);
   return { level: Math.exp(Math.log(m.level[i]) * (1 - s) + Math.log(m.level[i + 1]) * s), share: m.share[i] * (1 - s) + m.share[i + 1] * s };
 }
+/** How far a burst of stars in the middle (`far` units) shows in the small picture `high` pixels high, seen from so high (degrees). */
+export const burstIn = (far: number | undefined, lat: number, high: number): readonly [number, number] | undefined => { if (!far) return undefined; const r = (far * 0.46 * high) / RADIUS; return [r, r * Math.max(Math.sin((lat * Math.PI) / 180), 0.25)]; };
 /**
  * What the camera sets itself to for a small picture of the whole galaxy (all its light smooth; four numbers a cell: red,
  * green, blue, the young stars' light), one cell of it for 4 by 4 pixels of a map 1,118 pixels high. The same rules as the
- * developing's own (Tone6), on the processor.
+ * developing's own (Tone6), on the processor. `by`: the picture is so many times smaller still (4 at the most). `burst`: how
+ * far, across and up from the middle (pixels), a burst of stars in the middle shows.
  */
-export function measured(a: Float32Array, w: number, h: number, print: Print6 = PLAIN_PRINT): { level: number; share: number } {
-  const bw = Math.floor(w / 4), bh = Math.floor(h / 4), blocks = new Float32Array(bw * bh * 4);
-  for (let j = 0; j < bh * 4; j++) for (let i = 0; i < bw * 4; i++) { const o = 4 * ((j >> 2) * bw + (i >> 2)), c = 4 * (j * w + i); for (let q = 0; q < 4; q++) blocks[o + q] += a[c + q] / 16; }
-  const level = armsLight(blocks), film = curveOf(print), { dark } = film, logs = new Float32Array(w * h), two = new Float32Array(w * h);
+export function measured(a: Float32Array, w: number, h: number, print: Print6 = PLAIN_PRINT, by = 1, burst?: readonly [number, number]): { level: number; share: number } {
+  const n = 4 / by, bw = Math.floor(w / n), bh = Math.floor(h / n), blocks = new Float32Array(bw * bh * 4);
+  for (let j = 0; j < bh * n; j++) for (let i = 0; i < bw * n; i++) { const o = 4 * (Math.floor(j / n) * bw + Math.floor(i / n)), c = 4 * (j * w + i); for (let q = 0; q < 4; q++) blocks[o + q] += a[c + q] / (n * n); }
+  const inBurst = burst && ((k: number): boolean => (((k % bw) + 0.5 - bw / 2) * n / burst[0]) ** 2 + ((Math.floor(k / bw) + 0.5 - bh / 2) * n / burst[1]) ** 2 < 1);
+  const level = armsLight(blocks, inBurst), film = curveOf(print), { dark } = film, logs = new Float32Array(w * h), two = new Float32Array(w * h);
   for (let c = 0; c < logs.length; c++) { const v = Math.log(Math.max((a[4 * c] + a[4 * c + 1] + a[4 * c + 2]) / 3, 0) / level + dark + 1e-9); logs[c] = v; two[c] = v * v; }
   // (the mean that keeps edges: He and others 2010)
-  const m = square(logs, w, h), v = square(two, w, h), A = new Float32Array(w * h), B = new Float32Array(w * h);
+  const m = square(logs, w, h, by), v = square(two, w, h, by), A = new Float32Array(w * h), B = new Float32Array(w * h);
   for (let c = 0; c < A.length; c++) { const q = Math.max(v[c] - m[c] * m[c], 0); A[c] = q / (q + DEVELOP.edge); B[c] = m[c] * (1 - A[c]); }
-  const a2 = square(A, w, h), b2 = square(B, w, h); return { level, share: heldShare(a2.map((x, c) => x * logs[c] + b2[c]), 0, 1, film) };
+  const a2 = square(A, w, h, by), b2 = square(B, w, h, by); return { level, share: heldShare(a2.map((x, c) => x * logs[c] + b2[c]), 0, 1, film) };
 }
-/** Means over a square of 30.5 cells, both ways. */
-function square(a: Float32Array, w: number, h: number): Float32Array {
+/** Means over a square of 30.5 cells (of a picture `by` times smaller so many fewer), both ways. */
+function square(a: Float32Array, w: number, h: number, by: number): Float32Array {
+  const wide = 30.5 / by, reach = Math.ceil((wide - 1) / 2), edge = (wide - (2 * reach - 1)) / 2;
   const one = (src: Float32Array, n: number, step: number, lines: number, next: number): Float32Array => {
     const out = new Float32Array(src.length);
     for (let l = 0; l < lines; l++) {
-      const at = (i: number): number => src[l * next + Math.min(Math.max(i, 0), n - 1) * step]; let s = 0; for (let k = -14; k < 15; k++) s += at(k);
-      for (let i = 0; i < n; i++) { out[l * next + i * step] = (s + 0.75 * (at(i - 15) + at(i + 15))) / 30.5; s += at(i + 15) - at(i - 14); }
+      const at = (i: number): number => src[l * next + Math.min(Math.max(i, 0), n - 1) * step]; let s = 0; for (let k = 1 - reach; k < reach; k++) s += at(k);
+      for (let i = 0; i < n; i++) { out[l * next + i * step] = (s + edge * (at(i - reach) + at(i + reach))) / wide; s += at(i + reach) - at(i - reach + 1); }
     }
     return out;
   };

@@ -330,7 +330,7 @@ export function columnName(i: number): string {
  * direction of the galactic centre is marked beyond the edge: `towards` is that direction on the map
  * ([right, up]; the top unless the map has been turned).
  */
-export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, galactic = false, towards: [number, number] | null = [0, 1], avoid: Array<[number, number]> = [], written: Written[] | null = null): void {
+export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, galactic = false, towards: [number, number] | null = [0, 1], avoid: Array<[number, number, number?]> = [], written: Written[] | null = null): void {
   const u = view.unit;
   const pxPerLy = 1 / lightYearsPerPixel(view);
   const o = view.projection([0, 0]);

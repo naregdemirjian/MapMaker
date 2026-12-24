@@ -44,29 +44,56 @@ export type Maps6 = Record<'plan' | 'sheet' | 'more' | 'lights' | 'bends', Float
  */
 export interface Work6 { births: (now: GasMap, past: readonly GasMap[]) => Promise<Clusters6 | M.Born6> | Clusters6 | M.Born6; early?: (group: number, gas: GasMap) => void; /** The births of this very galaxy, made before (a card lost and regained). */ known?: M.Born6 }
 
-export class Making6 {
+/** A stage of a making: its name, its part of the whole (as measured), its jobs, worked out when it is reached: so pictures are taken only when needed. */
+type Stage6 = [string, number, () => MakeJob[]];
+/** A galaxy made stage by stage, a slice at a time. */
+export abstract class Staged6 {
   /** The galaxy, once all is done. */
   made: Made6 | null = null;
   /** Where the work is now (a name for the tests' times), and what is done of it (0 to 1). */
   at = '';
-  private card: Card6; private jobs: MakeJob[] = []; private place = { n: 0 };
-  /** The stages: a name, its part of the whole (as measured), its jobs, worked out when it is reached: so pictures are taken only when needed. */
-  private stages: Array<[string, number, () => MakeJob[]]>;
+  protected card: Card6; protected stages: Stage6[] = [];
+  private jobs: MakeJob[] = []; private place = { n: 0 };
   private pics = new Set<Pic>();
   private part = 0; private before = 0; private units = 0;
+  constructor(card: Card6) { this.card = card; }
+  /** A picture that is let go of with the galaxy, or before (`letGo`). */
+  protected keep(p: Pic): Pic { this.pics.add(p); return p; }
+  protected letGo(...p: Array<Pic | undefined>): void { for (const q of p) if (q) { this.card.free(q); this.pics.delete(q); } }
+  /** One of the foundation's maps, four numbers a cell. */
+  protected four(a: Float32Array | Uint16Array): Pic { const n = Math.round(Math.sqrt(a.length / 4)); return this.keep(this.card.pic(n, n, this.card.gl.RGBA16F, true, a)); }
 
+  /** Does as much as fits `ms`: what it did (the engine fences it and learns the costs). Nothing while it waits for the card or the processor, and once `made` is there. */
+  paint(ms: number, unit: (k: MakeKind) => number): MakePart[] {
+    const parts: MakePart[] = [];
+    for (let left = ms; left > 0.1 * ms || !parts.length;) {
+      if (!this.jobs.length) {
+        const next = this.stages.shift(); if (!next) break;
+        this.before += this.part; [this.at, this.part] = next; this.jobs = next[2](); this.units = this.jobs.length; continue;
+      }
+      const did = doJobs(this.jobs, this.place, left, unit); if (!did.length) break;
+      for (const p of did) left -= p.est; parts.push(...did);
+      if (this.jobs.length) break;
+    }
+    return parts;
+  }
+  /** How much of the work is done (0 to 1). */
+  get done(): number { const j = this.jobs[0]; return Math.min(this.made ? 1 : this.before + this.part * (this.units ? 1 - (this.jobs.length - (j ? this.place.n / j.units : 0)) / this.units : 0), 1); }
+  /** Lets go of every picture (the made galaxy's too). */
+  dispose(): void { this.card.free(...this.pics); this.pics.clear(); this.jobs = []; this.stages = []; }
+}
+
+export class Making6 extends Staged6 {
   /** `ly`: light-years a unit; `pc`: parsecs a pixel of the picture it is first seen in; `fine`: how finely (the finished galaxy's cells); `close`: with what finer pieces are laid by. */
   constructor(card: Card6, s: Make6, f: Maps6, work: Work6, o: { ly: number; pc: number; fine?: M.Fine6; close?: boolean }) {
-    this.card = card;
-    const gl = card.gl, { gas: N, warm: few, past: old, lights: wide } = o.fine ?? M.WHOLE, cell = (2 * EXT) / N, faintest = faintestYoung(o.pc), sideOf = (a: ArrayLike<number>, each: number): number => Math.round(Math.sqrt(a.length / each));
-    const keep = (p: Pic): Pic => { this.pics.add(p); return p; }, let_ = (...p: Array<Pic | undefined>): void => { for (const q of p) if (q) { card.free(q); this.pics.delete(q); } };
-    const four = (a: Float32Array | Uint16Array): Pic => { const n = sideOf(a, 4); return keep(card.pic(n, n, gl.RGBA16F, true, a)); };
+    super(card);
+    const gl = card.gl, { gas: N, warm: few, past: old, lights: wide } = o.fine ?? M.WHOLE, cell = (2 * EXT) / N, faintest = faintestYoung(o.pc), keep = (p: Pic): Pic => this.keep(p), let_ = (...p: Array<Pic | undefined>): void => this.letGo(...p), four = (a: Float32Array | Uint16Array): Pic => this.four(a);
     let plan: Pic, sheet: Pic, more: Pic, lights: Pic, bends: Pic, cold: Pic, warm: Pic, gas: Pic, a: M.Gas6, column: Pic, broad: Pic, holes: Pic, light: Pic, smooth: Pic, haze: Pic, list: M.List6, clouds: Pic, wings: Pic, diffuse: Pic, deeply: Pic;
     let now: GasMap, born: M.Born6, wait: MakeJob[], glow = 0, dust: Float32Array;
     const past: GasMap[] = [], ground = (): M.Ground6 => ({ plan, sheet, more, bends });
     this.stages = [
       ['fine gas', 0.33, () => {
-        plan = four(f.plan); sheet = four(f.sheet); more = four(f.more); lights = four(f.lights); const b = sideOf(f.bends, 2); bends = keep(card.pic(b, b, gl.RG16F, true, f.bends));
+        plan = four(f.plan); sheet = four(f.sheet); more = four(f.more); lights = four(f.lights); const b = Math.round(Math.sqrt(f.bends.length / 2)); bends = keep(card.pic(b, b, gl.RG16F, true, f.bends));
         cold = keep(card.pic(N, N, gl.R16F, false));
         const flows = flowsOf(s.flow, cell, s.lot), table = M.tablePic(card, flows);
         return [M.carryJob(card, cold, s.flow, flows, s.lot, { plan, bends, table }), card.once(() => card.free(table))];
@@ -128,23 +155,4 @@ export class Making6 {
       }],
     ];
   }
-
-  /** Does as much as fits `ms`: what it did (the engine fences it and learns the costs). Nothing while it waits for the card or the processor, and once `made` is there. */
-  paint(ms: number, unit: (k: MakeKind) => number): MakePart[] {
-    const parts: MakePart[] = [];
-    for (let left = ms; left > 0.1 * ms || !parts.length;) {
-      if (!this.jobs.length) {
-        const next = this.stages.shift(); if (!next) break;
-        this.before += this.part; [this.at, this.part] = next; this.jobs = next[2](); this.units = this.jobs.length; continue;
-      }
-      const did = doJobs(this.jobs, this.place, left, unit); if (!did.length) break;
-      for (const p of did) left -= p.est; parts.push(...did);
-      if (this.jobs.length) break;
-    }
-    return parts;
-  }
-  /** How much of the work is done (0 to 1). */
-  get done(): number { const j = this.jobs[0]; return Math.min(this.made ? 1 : this.before + this.part * (this.units ? 1 - (this.jobs.length - (j ? this.place.n / j.units : 0)) / this.units : 0), 1); }
-  /** Lets go of every picture (the made galaxy's too). */
-  dispose(): void { this.card.free(...this.pics); this.pics.clear(); this.jobs = []; this.stages = []; }
 }

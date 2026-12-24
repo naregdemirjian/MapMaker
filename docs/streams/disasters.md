@@ -66,6 +66,16 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   a brushed attack is taken out with Alt+click and is then a strike of its own. Kept ones as before, to the pixel.
   Pictures: `docs/research/disasters/overhaul/step-6/b-*.jpg`. **Next: the second half of step 6** (the globe's other
   looks, films and exports, the test through everything): another session's. Nothing waits for the user.
+- 24 December 2026: **the second half of step 6 is built and joined: the overhaul's six steps are done** (D13010).
+  Every look of every kind plays and follows the days on the globe as on the map; a film's frame, a still and a
+  poster's piece are the same whenever made, sharp at 8K; all of it was used by hand through the interface with
+  1,000, 5,000 and a mixed war. Mended on the way: holes in the map between dressed disasters, looks soft on large
+  pictures, a condition just placed showing its name alone, missiles drawn by hand never seen (they are launched
+  from their row now, with strikes if chosen: a salvo by hand), the brush without its look row. Pictures:
+  `docs/research/disasters/overhaul/step-6/c-*.jpg` (`c-1-before-after.jpg`: the scenes of before, now). **Left
+  open, plainly** (Notes, "Faults known after D13010"): a flood's straight sides in places; the dried land's cost; an
+  eruption's shaded side from very near; on the globe signs are small from far and the ground darker (the Globe
+  area's); the Looks page's seam and Library lines are the Looks area's to put in. Nothing waits for the user.
 
 ## What the user asked for
 
@@ -113,7 +123,8 @@ fallout and radiation, fire, smoke, floods, lava, earthquakes, waves, missiles, 
 `src/render-engine/disaster-real.ts`, `disaster-real-gl.ts`, `disaster-dress.ts`, `disaster-pictures.ts`,
 `test/disaster-real`. Since D13009 also `src/domain/missile-looks.ts`, `missile-look-commands.ts`, `condition-looks.ts`,
 `condition-look-commands.ts`, `own-looks.ts`, `src/render-engine/missile-draw.ts`, `src/ui/components/MissileLooks.tsx`,
-`Conditions.tsx`, `OwnLooksRow.tsx`, `test/disaster-step6`, `disaster-step6b`.
+`Conditions.tsx`, `OwnLooksRow.tsx`, `test/disaster-step6`, `disaster-step6b`. Since D13010 also `src/ui/disaster-globe.ts`,
+`test/disaster-globe`, `disaster-placed`, `missile-launch`.
 
 New files of the area are yours too: name them so that it shows.
 
@@ -172,6 +183,19 @@ New files of the area are yours too: name them so that it shows.
   `strike`): `for (const { kind, name } of ownLookKinds()) kinds.push({ id: kind.id, name, words: String, looks: looks(kind as
   unknown as LookKind<never>), things: [] });` (`ownLookKinds` from `src/domain/own-looks.ts`). Until then
   their Library shows a strike's own looks alone, and ours are found in our rows.
+- **The globe** (D13010; by the Globe area's leave of 24 December, its rules in D13010's brief): it lays the flat
+  map's picture over the planet, so ours are drawn there by our own drawing. Our one routine is
+  `src/ui/disaster-globe.ts`; **the lines of ours in their files** (small, beside Borders', nothing reshaped):
+  `src/ui/globe-map.ts` (`playMoment` takes `looksMoment()`; `mapContentKey` adds `looksKey(looks)`; `drawFlatMap`
+  draws inside `drawnWithLooks`) and `src/ui/globe-state.ts` (`followMap` also asks `looksUnderWay()`). Nothing else
+  of theirs is ours to touch (`src/globe3d/`, `globe-paint.ts`, `globe-planet.ts`, `globe-heat.ts`, `globe-space.ts`,
+  `globe-gl.ts`, `globe-boxes.ts`, their tests). **Wanted of the Globe area, not reached into** (said to them and to
+  the parent): (1) from far the map's signs and names are part of the picture and so half the flat map's size and
+  dim: signs and names of disasters drawn over the globe as the map's names are (`globe-names`); (2) the ground of
+  "Your map" is darker than the flat map's, so dried land is faint and smoke, ash and clouds bright beside it (the
+  user's "stronger colours"); (3) the globe's other looks (photograph, atlas, night) draw no conditions (`PICTURE_PASSES`
+  has no `fields`), so disasters show in "Your map" alone; (4) smoke and clouds with height, a glow on the night
+  side: the globe's own drawing, if wanted.
 - **Flat maps and city maps** have disasters of their own (`src/domain/flat-disasters.ts`): theirs.
 - **Border shifts and transitions**: a front moving through land is theirs (`front-*.ts`); a condition spreading is yours.
 - A disaster is an event with changes: the events' pages are the timeline area's. The frame that draws everything
@@ -311,7 +335,25 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **A strike taken out (D13009)**: `Scatter.out` lists the numbers taken out of a brushed set's layout; every reader of
   a set passes them over (`addSources`, `setStrikes`: `was` gives a row's number in the layout, its lot goes by that).
   `takeFromSet` writes it and places the single one. Only from a set with a ready-made look.
-- **Faults known after D13009**: a condition just placed shows only its name until the date moves on (it begins from
+- **On the globe (D13010)**: a picture of the map for the globe is a one-frame film (`frameSetup`), so it brings a
+  film's clock: `asWorkingMap(at, draw)` in `disaster-draw.ts` sets the working map's clock for the drawing
+  (`nowMs`, `filmClock`); `looksOutside()` counts what changes a picture outside the store (a look tried, seconds
+  held). The globe's Map look follows the map's **export** settings (relief only with `setExportTerrain`).
+- **A picture over 4,096 points a side** is drawn by `drawDisasterLooks` in pieces (`MOST_SIDE`; the stamps' canvas
+  is capped there), as a poster's part is; `drawLooksWhole` is the frame's drawing. **A dress is drawn after a clear**
+  of its canvas (`Dresser.draw`): Chrome empties a shown canvas before its first draw and a blit is no draw.
+- **A placed condition's play** (`playCondition`, `placedShown`; set going by the watcher in `disaster-looks-ui.ts`
+  for conditions new to the world, 24 at most at once, not in a shot): ten seconds, then the date; the date moved
+  ends it at once. **A missile drawn by hand has no flight** (`missileFlies`): `launchMissiles` replaces the drawn
+  lines by a salvo's (`missileSalvo`), each with the drawn one's style, owner and name.
+- **Hatching and dashes of an outlined area** (`OUTLINE` shader in `fields-gl.ts`) are counted from the whole
+  picture's corner (`u_shift`: a poster's piece hands its place by the context's move; a part of a large picture by
+  its offset), so pieces meet; drawn whole, the count is `gl_FragCoord` as before.
+- **Faults known after D13010**: a flood's sides are straight in places; the dried-land dress costs twice the frame
+  (60 droughts 170 to 190 ms in software); an eruption's shaded side shows flat plates from very near; a placed
+  condition and a slow disaster end their play at the date, where at their first moment only the name is left;
+  flood mud reads pinkish from far in a war; 400 Symbol missile paths: see D13010.
+- **Faults known after D13009 (those mended since are in D13010)**: a condition just placed shows only its name until the date moves on (it begins from
   nothing); how missiles look on the globe was not looked at (the second half); 400 missiles take 110 to 150 ms a
   frame (Realistic) and 65 to 160 (Symbol) in software drawing, 80 to 130 as before; in the app a salvo with strikes is
   made by the command alone; the long test has no step for missiles, placed conditions' panels or own looks yet

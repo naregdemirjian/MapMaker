@@ -39,6 +39,7 @@ import { galaxyDifferences, designLabel, designSteps, leastWhy, applyLine, syste
 import { dropDraft, targetOf } from '../drafts.ts';
 import { GalaxyFilmSheet } from './GalaxyFilm.tsx';
 import { FILM_JOB_KEY } from '../galaxy-film-job.ts';
+import { keepGalaxyWorkers } from '../galaxy-workers.ts';
 import { readStudioDraft, writeStudioDraft, galaxyCore, galaxyHeld, heldMeanRadius, finishGalaxy, newStudioGalaxy, type StudioDraft } from '../studio-drafts.ts';
 import { Icon, Fold } from './Icon.tsx';
 
@@ -783,6 +784,8 @@ function Picture({ g, camera, onCamera, radius, label, brush }: { g: GalaxySetti
     setSize({ w: el.clientWidth, h: el.clientHeight });
     return () => ro.disconnect();
   }, []);
+  // (D3020: its workers stay while it is open, for a dial's next step)
+  useEffect(keepGalaxyWorkers, []);
   // A frame at a time: the quick picture at once, then the 3D a sample more each frame while the view rests, until it is
   // as sharp as the map's.
   useEffect(() => {

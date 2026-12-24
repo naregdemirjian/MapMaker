@@ -9,6 +9,8 @@ import { runTask } from './tasks.ts';
 export interface RunOptions {
   signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
+  /** Cancelled while it runs, it is left to finish and what it brings is dropped: for short tasks, whose worker is worth more warm than stopped. */
+  gently?: boolean;
 }
 
 /** Whatever runs tasks: a pool of workers or this thread. */
@@ -41,7 +43,7 @@ interface Job {
   slot?: Slot;
   onAbort?: () => void;
 }
-interface Slot { worker: WorkerLike; job: Job | null }
+interface Slot { worker: WorkerLike; job: Job | null; /** When it last finished a task (its caches are warm). */ last?: number }
 
 export class WorkerPool implements Executor {
   readonly size: number;
@@ -49,6 +51,7 @@ export class WorkerPool implements Executor {
   private slots: Slot[] = [];
   private queue: Job[] = [];
   private nextId = 1;
+  private ended = 0;
   private disposed = false;
 
   constructor(factory: () => WorkerLike, size: number) {
@@ -75,7 +78,7 @@ export class WorkerPool implements Executor {
   private start(slot: Slot) {
     const worker = this.factory();
     slot.worker = worker;
-    slot.job = null;
+    slot.job = null; slot.last = 0;
     worker.onmessage = (e) => { if (slot.worker === worker) this.reply(slot, e.data); };
     worker.onerror = (e) => {
       if (slot.worker !== worker) return;
@@ -96,7 +99,7 @@ export class WorkerPool implements Executor {
 
   private pump() {
     while (this.queue.length) {
-      let slot = this.slots.find((s) => !s.job);
+      let slot = this.slots.filter((s) => !s.job).sort((a, b) => (b.last ?? 0) - (a.last ?? 0))[0] as Slot | undefined;
       if (!slot && this.slots.length < this.size) {
         slot = { worker: null as unknown as WorkerLike, job: null };
         this.start(slot);
@@ -114,7 +117,7 @@ export class WorkerPool implements Executor {
     const job = slot.job;
     if (!job || msg.id !== job.id) return;
     if (msg.type === 'progress') { job.opts.onProgress?.(msg.done, msg.total); return; }
-    slot.job = null;
+    slot.job = null; slot.last = ++this.ended;
     if (msg.type === 'done') this.finish(job, () => job.resolve(msg.result));
     else this.finish(job, () => job.reject(new Error(msg.message)));
     this.pump();
@@ -129,7 +132,7 @@ export class WorkerPool implements Executor {
   private cancel(job: Job) {
     const q = this.queue.indexOf(job);
     if (q >= 0) this.queue.splice(q, 1);
-    else if (job.slot && job.slot.job === job) this.replace(job.slot);
+    else if (job.slot && job.slot.job === job) { if (!job.opts.gently) this.replace(job.slot); }
     else return;
     this.finish(job, () => job.reject(new CancelledError()));
     this.pump();

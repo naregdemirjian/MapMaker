@@ -488,28 +488,6 @@ against this one: difference 0. Type check and build pass; `npm test` 2,096 of 2
 `L7-poster.jpg` (a real exported still): right in both. **Not checked**: a film (its frames go through the same
 drawing as the still); the date in 3D.
 
-## D6017: The star map screen's top bar gives way step by step in a narrow window (24 December)
-
-**Why.** Passed on by the control room (D12004): under 1,200 wide the bar ran over itself. Measured by the parent on
-the plan's map: "+ Map" lay over the date's step button from 1,280 down, the map's list under the date at 1,120, and
-at 1,024 the bar's end was cut off; in the Territory tab, whose switch takes 188 points more, sooner still. The
-desktop app's smallest window is 1,000 wide.
-**What.** The app's own way for a crowded bar (`useRoom`, D687). Nothing in the bar shrinks under its neighbour any
-more; what has no room goes in eleven steps, the least needed first: the date's box narrower, the map's name cut,
-words left out ("+ Map" to "+", "Change on this date" to "Change", "History Health (3)" to "(3)"), the map's sign, the
-project's name (it is in the menus), the steps by change, tighter tabs, the house without its word, the "+" (New map…
-is in the menus). The project's name still gives way first, but never to nothing. Files: `src/ui/star/StarPanels.tsx`,
-`Territory.tsx` (one word), `star.css`. No shared file is touched.
-**Measured** (the parent's scratch test: every control of the bar against every other and against the window's edge,
-in the Stars and the Territory tab, at 1,916, 1,520, 1,440, 1,320, 1,280, 1,199, 1,120, 1,060, 1,024 and 1,000 wide).
-Before, in the Stars tab: controls over one another at every width from 1,280 down. After: none, in both tabs, at all
-ten widths; at 1,916 (the user's) nothing is left out and the bar is as it was. Type check and build clean; `npm test`
-2,446 of 2,446 (the full run had one failure, `test/star-bar.test.ts`, which reads the bar's source: its pattern now
-allows the tag's new attribute, and run again it passes); `e2e/star-map.e2e.ts` 20 of 20. Picture:
-`looks/bar-narrow.jpg`.
-**Not checked.** With "History Health" showing in the bar; a project with a very long name; a map list of many maps
-with long names (the list is cut at 96 points from the second step on).
-
 ## D6015: The template "Command table" (24 December)
 
 **Why.** A tactical display for giving orders: the third template that is another drawing. **What.** (L8, two rounds;
@@ -588,3 +566,65 @@ Left. Two browser tests made sound (`star-space-3d` rests far off first; `star-s
 **Shared files touched.** `export-driver.ts` (in `shotFrame` the option `deepSpace: { moving: false, out: true }`;
 `renderer.stars.oneLook = true` in an export, a joined export and a still), `map-renderer.ts` (type and comment of
 `deepSpace`), `ui/main.tsx` (the test hook `starSpaceOut()`).
+
+## D6017: The star map screen's top bar gives way step by step in a narrow window (24 December)
+
+**Why.** Passed on by the control room (D12004): under 1,200 wide the bar ran over itself. Measured by the parent on
+the plan's map: "+ Map" lay over the date's step button from 1,280 down, the map's list under the date at 1,120, and
+at 1,024 the bar's end was cut off; in the Territory tab, whose switch takes 188 points more, sooner still. The
+desktop app's smallest window is 1,000 wide.
+**What.** The app's own way for a crowded bar (`useRoom`, D687). Nothing in the bar shrinks under its neighbour any
+more; what has no room goes in eleven steps, the least needed first: the date's box narrower, the map's name cut,
+words left out ("+ Map" to "+", "Change on this date" to "Change", "History Health (3)" to "(3)"), the map's sign, the
+project's name (it is in the menus), the steps by change, tighter tabs, the house without its word, the "+" (New map…
+is in the menus). The project's name still gives way first, but never to nothing. Files: `src/ui/star/StarPanels.tsx`,
+`Territory.tsx` (one word), `star.css`. No shared file is touched.
+**Measured** (the parent's scratch test: every control of the bar against every other and against the window's edge,
+in the Stars and the Territory tab, at 1,916, 1,520, 1,440, 1,320, 1,280, 1,199, 1,120, 1,060, 1,024 and 1,000 wide).
+Before, in the Stars tab: controls over one another at every width from 1,280 down. After: none, in both tabs, at all
+ten widths; at 1,916 (the user's) nothing is left out and the bar is as it was. Type check and build clean; `npm test`
+2,446 of 2,446 (the full run had one failure, `test/star-bar.test.ts`, which reads the bar's source: its pattern now
+allows the tag's new attribute, and run again it passes); `e2e/star-map.e2e.ts` 20 of 20. Picture:
+`looks/bar-narrow.jpg`.
+**Not checked.** With "History Health" showing in the bar; a project with a very long name; a map list of many maps
+with long names (the list is cut at 96 points from the second step on).
+
+## D6018: The template "Route diagram" (24 December)
+
+**Why.** For travel, trade and supply: the routes are the picture's subject. **What.** (L9, two rounds; notes
+`looks/L9-notes.md`, pictures `looks/L9-*.jpg`.) Templates `route-diagram` (pale) and `route-diagram-dark`, after the
+Command table; every other look untouched; 35 new settings.
+- **Lines** (`routes.kind: diagram`): thick, round. Each route in its own colour where the user gave one, else from a
+  list of eight (`diagram.c1`…`c8`) **by the order the routes were made**: a route keeps its colour (or by kind:
+  `diagram.colours`). **Shared legs run side by side**, the bundle centred on the true path.
+- **Stops**: a disc; one capsule across a bundle; larger where routes meet. **Lengths**: each leg's true length in a
+  pill on the line; left out where the leg is too short or near a stop (`diagram.pillRoom`). `hops`, `free`, `jump`
+  stay true (a jump is round dots); a traveller is a ringed marker, the way ahead faint. `lanes.glow` does nothing
+  here.
+- **Stars** (`stars.kind: stops`): a star on a route is its stop's disc (ring = its own colour); one on no route a
+  small faint dot. **Names** (`names.routes`, `.meetWeight`, `.offLines`): stops named, heavier where routes meet,
+  where they cover least of the lines, never on a pill or another stop.
+- Powers: flat tints. **Frame** (`frame.kind: diagram`): rounded panels, a thin scale bar. **The key lists the
+  routes** with lengths and times (`legend.routeList`, any look). Steady in films: a route drawn on moves nothing
+  else.
+- **In 3D** (`diagram.depth`: plane | stars) **the template's value is the map's plane**: stops at their stars' feet,
+  the flat map's diagram tilted; each star a small dot at its true height on a stalk from its stop (`diagram.stalks`).
+  Between the stars (the first round, the plan's word) the real stars' lines stood as a sheaf of steep strokes
+  (`L9-3d-both.jpg`).
+- **The network's plan is kept** from frame to frame while look, routes, stars and date stand; its layout while the
+  view stands. Screen and export each keep their own (the screen measures words some 7 % wider: a pill can differ).
+**Measured** (the builder's). All 16 looks flat and in 3D before and after (64 pictures): the 14 others and the
+diagram's flat map 0. Layers against the full picture: flat largest 4 of 255, 3D 3. A whole frame, Plain White | Atlas
+| diagram, first round → second: the plan's map standing 16–20 | 37–45 | 36–46 → 18–19 | 39–43 | 34–35 ms; moving
+49–54 → 48–51; the real stars with 54 routes 84–101 → 34–43. `npm test` 2,513 of 2,513; `e2e/star-diagram` 9 of 9,
+`star-map` 20.
+**Looked at by the parent**: the builder's pictures beside `sketch-routes.jpg` (flat: the diagram promised, pale and
+dark, on both maps; 3D sent back once; accepted), and the first round in the app, chosen by its card: no error.
+**Shared files touched**: `star-map-renderer.ts`, three lines (`marks.travel`, `travel` to the names, `byId` to the
+key). `trial/before-after.e2e.ts.txt` now reads the looks from `THEMES`.
+**Tried and not kept.** Stops' shapes by the lines that have reached them (names jumped in a film); more room for
+names (half the pills lost); curved power names; one kept plan for every surface; a shot's date in word spaces (the
+parent's mistake: the gaps are `steadyLayout`'s). **Falls short.** While the view moves the diagram costs what the
+Atlas does. In 3D a click finds a star where it stands, not at its stop (for L3b); on the real stars few lengths have
+room. A traveller's tag can cover a name; in a crowd a stop can lose its name until closer in. No portal rings. More
+than eight routes without own colours repeat the list.
