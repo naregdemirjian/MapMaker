@@ -3,6 +3,144 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1072. Clouds at the day's edge: lit where their tops stand, and by the side they show the eye (24 December 2026)
+
+**Why.** Step 3c, the day's edge (idea 13). Photographs from orbit show the clouds of the day's edge gold, orange and
+pink over a deck already in blue shade. Here they faded to grey and a dull brown: every cloud was lit as a level
+sheet at one height, so at the edge it got a tenth of the light, and the sky's blue outweighed it.
+
+**What** (`shadeCloud`, shaders.ts), both only where the star stands low (all of it under 5 degrees, none from 14.5:
+by day a cloud's light is as it was, to the last bit, a test holds the weight):
+1. **Its top's height.** A thick cloud's top stands high (to 1.8 times the clouds' height), a thin one's low (from
+   0.4). The light and the star's setting are reckoned there: the high top's light has come through thinner air
+   (paler, later), the low one's is deep orange and ends sooner.
+2. **The side it shows.** A cloud layer is rough. Looked at flatly with the light (the star behind the eye), the eye
+   sees the sides its bumps turn to the star, lit squarely; against the light, their shaded sides; straight down, as
+   before. The side seen leans toward the eye by the bumps' slope squared (0.3: a slope of a half, a guess for a
+   mixed sky) times the tangent of how flatly the eye looks, 45 degrees at most.
+With D1071's sky light past a cloud's own sunset: lit tops, then clouds in the twilight's blue, then night.
+
+**Seen** (sheet 2, the Earth and an own planet, before and now beside photographs): with the light, the clouds of the
+edge go cream, gold, orange, then blue-grey, where they were grey and brown; from afar a warm band along the edge;
+against the light they are a little darker (their shaded sides). **Not as the photographs yet**: the pink is an
+orange (the pink of photographs is red light on clouds with the blue sky's light strong on them, and a camera's
+longer exposure; the eye here opens half-way, D1023, left as it is), and no cloud throws a long shadow on another
+(clouds have no height in the picture: the clouds' second round).
+
+**The air's own bands** (orange, white, light blue under deep blue): measured, not changed. Through a long lens they
+are as wide and coloured as the photographs' (sheet 2); in a wide view they are a thin line because the air is thin:
+100 km at 2,300 km is 2.5 degrees, 50 dots of 1,200 at a 62-degree lens. The ring of air against the star is there
+from far enough (from 13 of the Earth's radii on; nearer, the air at the limb lies in the planet's shadow): 3 to 4
+dots wide at 1,200, blue outside, white, red inside, brightest where the star stands behind it.
+
+**Dark gradients' steps: looked for, not found.** Stills and the live view, the night's rim, the ground past the
+day's edge, the corona, the sky by night, the eye at the look's and at the true sky's setting, enlarged 3 to 25 times
+brighter: every dot wanders by one from its neighbour (the last picture's grain, FINAL_FS, is there in both paths),
+no flat patch in the canvas (16-dot blocks counted), no band seen. Nothing was changed. **Not tested**: the user's
+own card and screen. If steps show there, the mend to try is a grain of two throws instead of one in the last
+picture (it changes every dot of every picture by one, so it was not done blind).
+
+### D1071. The sky of a total eclipse is a deep blue, not black; clouds past the day's edge get the twilight's light (24 December 2026)
+
+**Why.** Step 3c, the day's edge (the plan's idea 13). In the Moon's shadow the air was drawn with no light at all:
+the sky at totality black, where it is a deep twilight blue, brighter toward the horizon. And a cloud for which the
+star had set got no light from the sky either: black the moment the day ended for it.
+
+**What.** `eclipseSky` (shaders.ts): in the shadow the light scattered more than once is left at two thousandths (the
+sky overhead at totality is measured at a ten-thousandth to a thousandth of the day's; about a sixth of the day's
+sky is such light), for the air, the ground under it and the clouds. The horizon's glow comes by itself: the eye's
+line leaves the shadow there. The sky's light on a cloud no longer stops at its own sunset (the table of that light
+fades through the twilight by itself). Where no eclipse is and the star is up, nothing changes, to the last bit
+(the factor is exactly 1).
+
+### D1070. Under the lamp no air hides the user's map (24 December 2026)
+
+**Why.** "Your map" of a hothouse was a pale blue ball: half of 92 bar of air is still a wall. The lamp's looks
+exist to show the user's map.
+
+**What.** `mapAir` (air.ts): for the looks lit by a lamp the planet's air is first cut to the Earth's at most (its
+clear air and its haze each), then halved as before. A thinner air stays as it is; the user's own Thickness and Haze
+still multiply it. **Seen**: the hothouse's map through a thin blue rim (sheet 1).
+
+### D1069. Methane's orange haze (24 December 2026)
+
+**Why.** Idea 12: a world with much methane and no oxygen is orange (Titan; the early Earth of the models).
+
+**What.** `methaneHaze` (air.ts): from a tenth as much methane as carbon dioxide, thick from a fifth (Arney and
+others); none with oxygen (a thousandth of the air ends it) or with next to no methane (under a ten-thousandth of a
+bar). Its depth: Titan's measured 4.5 in green, as one over the wavelength (Tomasko 2008), times the square root of
+Titan's gravity over the planet's (a guess: it settles sooner under more; the early Earth of the models comes to a
+third of Titan's). It lies twice as deep as the air (it is made high up). Its grains scatter 0.96, 0.87, 0.6 of the
+light they meet in red, green and blue: within what is measured on Titan (0.95 to 0.97, 0.86 to 0.93, 0.6 to 0.85),
+and of that range the choice that gives Titan's own orange here. **Tried and not kept**: 0.965, 0.9, 0.72 at one and
+a half times the air's depth: a pale peach ball, khaki on the early Earth.
+**A fault for the Planet area**: the Planet Studio has no control for methane, oxygen or argon, so no user can make
+such a world there yet; the globe draws it when a planet's settings hold it (the kit's `trialAir` shows it).
+
+### D1068. A gas giant in its own air, its bands in their own hue; it opens as photographed (24 December 2026)
+
+**Why.** A quick gas giant was washed-out mauve under the Earth's blue air, and so still opened as its map.
+
+**What.** The app tells the globe that the planet is a gas giant (`specOf`: `giant`). Its air is the app's own
+Jupiter's, as deep against its size (`inventedAir`: the same column, scale height and top by the radius). Its map is
+its cloud tops: kept as drawn (not darkened and turned as land under the Earth's photograph is: that made brown
+bands mauve), level (no shade from heights), no sea, no dust, no deck. Off `PHOTO_LATER`: its photograph is its
+map's equal (sheet 1 and the seven). Quick Ice and Volcanic stay on it (their ground is Map Studio's).
+
+### D1067. A hothouse has a closed cream cloud deck (24 December 2026)
+
+**Why.** A hothouse was a white ball: 92 bar of clear air. Venus is a closed deck, cream. The clouds' first round
+left it: the app makes no weather where no rain falls.
+
+**What.** `deckOver` (air.ts): where the ground is too hot for rain (the app's own line, 380 K), the planet's
+settings give it cloud and its air is carbon dioxide's (from a half; under other air nothing here could make cloud
+where no rain falls), a layer stands where the air has cooled to 300 K on its way up, closed if enough air is left
+there (by the air's own lapse: Venus at a bar or so; a hot rock under one bar at thousandths of a bar: none). Drawn
+as an even layer as closed as the settings say (the shader's `u_cloudCover`, which only made-up worlds read before),
+with only the air above its top over it (a tenth of a bar, cold, shallow), and in that air what takes Venus's blue
+(looked straight down on, 0.99, 0.96, 0.85 of red, green, blue come back; Venus's face is some 0.9, 0.85, 0.7).
+With "Clouds" off the whole thick air is back (white). **A planet under a closed deck opens as its map**
+(`photoFirst`): its photograph shows none of it. **Tried and not kept**: more of the blue-taker (0.78 back): lemon.
+A deck under any air: the scorched preset, 386 K under one bar of nitrogen, got a half veil; step 3a's look of it stays.
+**Not built**: the brief's "thick air white, then tan": thick clear gas scatters to white (the globe reckons that);
+nothing in clear gas makes tan, so none is painted. Tan and cream come from dust and from the deck.
+
+### D1066. Dust in the air of dry ground (24 December 2026)
+
+**Why.** A dry windy world with Mars's air was clear where Mars is dusty.
+
+**What.** The app reads the planet's bare dry ground from its own picture (`dryGround`: the share of its face that
+is land neither green nor white, and its mean colour; a guess where plants are brown). `dustOf` (air.ts): an optical
+depth of 0.15 where all the face is such ground (Mars: 0.15 in its clear season to 0.4; **tried and not kept**: 0.3,
+which washed the ground's marks out as photographs of Mars do not), less as less is; only what is beyond the Earth's
+tenth counts (the Earth's own haze, which every air here has, holds its dust already); none under air too thin to
+lift it (a guess: from half a millibar, all of it from three). As deep as the air on a dry world, low where rain
+washes it out. Its colour is the ground's: fine dust scatters far more than the ground it lies on reflects, by a
+rule fitted on Mars's three colours (ground 0.33, 0.18, 0.07; dust 0.97, 0.91, 0.77). So grey rock gives grey dust:
+the app's Mars-like planet is grey-brown, not red, and so is its haze. One haze goes to the renderer (the Earth's
+own, the dust and methane's together, by their weight); `hazeH` is new in the air's settings.
+
+### D1065. The clear air by what it is made of (24 December 2026)
+
+**Why.** Step 3c (the plan's idea 12): every air was the Earth's blue, thicker or thinner by pressure and gravity alone.
+
+**The brief's factors, checked** against the measurements it links (He and others 2021, table 2, at 532 nm, in
+1e-27 cm²: carbon dioxide 13.3, oxygen 4.55, methane 11.3; nitrogen 5.30 by their table 1; argon 4.45 from Sneep
+and Ubachs 2005, from memory). Against the Earth's air, molecule for molecule: **nitrogen 1.03, oxygen 0.89, carbon
+dioxide 2.59, methane 2.20, argon 0.87** (the brief: 1.0, 0.9, 2.6, 2.2, 0.9: right to three hundredths). And all
+the same blue: from 660 to 404 nm each grows 7.5 to 7.7 times. (The linked page of the measured CO2 refuses to be
+read from here: not checked there.)
+
+**What.** `airThickness` (new `src/globe3d/air.ts`): pressure over gravity and a mole's mass, times what the gases
+scatter; the Earth exactly 1, Mars 0.027, Venus 170. `specOf` tells the globe the planet's gases; a quick planet's are
+the Earth's. The Earth, the real planets and an Earth-like planet come out as before (tests). The cap of 40 stays
+(all is white long before). **The star's colour** was in the air's light already (`u_sunE`, D1001): what clear air
+scatters of it, blue against red, is 4.7 for the Sun, 1.8 under a red dwarf, 8 under a hot star (2.9 and 6.1 as the
+eye takes it); nothing was to build, a test holds it. **The user's settings** (The air: on, Thickness, Haze, Sky's
+colour) multiply or replace the new air as they did the old; kept looks hold only those settings, so nothing of a
+kept look is lost or needs cleaning (`cleanLooks` untouched): a kept planet's photograph follows its air's causes,
+as its colours follow the app's (D341).
+
 ### D1064. What a drawing costs the card on Windows: the clouds add 0.3 s; the hot world's 10 s is the check's own (24 December 2026)
 
 **Why.** The step's marks: say what the clouds add to the time to be ready on Windows (an invented planet's under 4 s),
@@ -173,6 +311,132 @@ known**. **Tests**: `test/globe3d-weather.test.ts` (eleven), the shader test's c
 **Tried and not kept.** Worms of smoothed noise for the fronts (even brush strokes, the trial's fault). Towers as
 billows alone (small dots: the great clusters went). Heaps at half the Earth's thickness with thin poles (measured:
 mean 0.105 against 0.214; from afar a planet looked dusted, not clouded).
+
+### D1048. The richer sky in place, judged by its pictures; what still falls short (24 December 2026)
+
+**Why.** The second round's mark: at the globe's usual lens and a wide one, the middle and the dim stretches as rich as
+the sky before, the same views side by side; and nothing the first sky did well lost.
+
+**What.** `data/globe/` holds the sky the maker makes now (D1045 to D1047): 3.6 MB together (4.1 before; the glow
+1.90, the faint stars 1.56, the bright stars' two runs 0.05 and 0.04, the real ones' unchanged); the data list's
+entry `globe-sky` names the new list of facts and all six sums. The whole build: **609 s on four processors** (the
+stars 34 s). **Pictures**: `docs/research/globe/overhaul/step4/round2/`, sheets 1 to 12: the first round's eight in
+three columns (the sky before, D1042's, now), round the band (9), wide and close (10), each Magellanic Cloud (11),
+beside a photograph of the real night sky (12; ESO/S. Brunier, Creative Commons Attribution 4.0, credited on the
+sheet, to judge by only: its terms in the kit's `README.md`).
+**Kept from the first round, measured again**: 400,007 stars to magnitude 10 (9,271 to 6.5; the real sky has some
+9,100); the real constellations (24 named stars within 0.007° of the list's places) and an invented world's own; no
+seam, no pinch (sheet 2); sharp through the long lenses (sheet 5); the glow's mean over the sky 0.01415 (the sky before
+0.01374, D1042's 0.01391); the same picture size on the card and 2.8 % fewer star points, so no more memory; a
+frame's time in the test browser (software drawing; D1042's sky and the new one twice each in turn) the same within
+its noise (the whole Earth 0.42 to 0.58 s quick, 0.57 to 0.77 s sharp, either way); nothing that needs a licence.
+**Better than D1042, by my eye and by the numbers**: the middle (sheet 1: a ragged lane, clouds rising above it where
+the real ones stand, rose and orange where the bulge shows through dust); the wide view (the band broken all the way
+along); low orbit (sheet 4: no longer a grey column); the Magellanic Clouds (sheet 11); the band's light in boxes of
+20° by 3° to 7° round the whole sky lies between 0.75 and 1.33 times the sky before's in 77 boxes of 90 (D1042's in
+56). The farthest off: Carina's plane 0.52; north of the rift at l 20° to 40° 2.1 (the real rift is darker higher up).
+**Still short of the sky before, said plainly.** (1) **Toward Carina** (sheet 9, last row; sheet 4's orbit) ours has
+about half the real light just south of the plane: the catalogue's clouds there stand far off in the real sky, behind
+much of the light, and by our rule (no distances in the list) they stand near. (2) **No bright star clouds**: in the
+dim stretches (Cygnus, Vela) ours has the right light on the whole but evenly, where the real band has bright clouds
+of stars between its dark ones; so it looks dimmer than it measures. (3) **Billows, not threads**: the real dark
+clouds are fine threads and wisps (sheet 10, last row); ours are soft-edged masses at the same places. (4) Between
+its clouds the glow is smooth where the real one is mottled (no grain is laid over it: the rule). (5) The real
+middle is whiter with pink; ours is warmer. Whether it is "the better sky" is the user's to say: beside the
+photograph (sheet 12) it is plainly the simpler one; beside the first round's it is the richer one in every view.
+**For step 7** (a place in the user's own galaxy): the maker's form is as it was (`new Sky(galaxy, place)`,
+`glowToward`, `stars`); a place's known clouds are optional (`sunsPlace(knownSky(list))`). **A place with clouds by
+lot only has a much clearer view than the Sun's**: its middle is two to four times brighter north of the lane (the
+Sun stands among near cloud complexes that the lot does not give so crowded); the scale would want setting there.
+**Checked**: the type check; all 2,523 tests (the sky's thirteen; three new: a cloud's dust through dots of any size,
+the list and what the maker is told, the great dark clouds where the real ones stand; the one on reddening now looks
+beside the lane's darkest, where the bulge shows through); the build; the three copies of the app in the test browser
+at 1,916 × 1,118, every view on the sheets. **The Windows check `globe`**, once (18:04 UTC): passed; ready after 4.7 s
+(6.7 with the first sky), no drawing lost, the Earth's scene prepared by the card after 4.6 s (6.7).
+
+### D1047. The light behind the dust: a compact bulge, the real sky's pink clouds, the Magellanic Clouds as ragged bodies (24 December 2026)
+
+**Why.** Gold alone, a grey column from orbit, the Clouds a grey bar (the main session's list); and with dust as
+clouds the levels of D1040 no longer held.
+
+**What.** The bulge is more compact and brighter in its middle (half-lengths 1.0, 0.62 and 0.46 kpc, its middle 46
+times the disc's light at the Sun; 1.6, 0.62, 0.52 and 15 before): the light falls off above and below the lane as
+the sky before's does. Old stars crowd along the arms (0.8 more in an arm's middle) and the young ones follow the gas
+layer, uneven by lot: the band's light swells and falls round the sky. Pink clouds: 1,700 by lot through the disc,
+and **the real sky's 504 catalogued ones at their places**, as bright as their listed magnitude seen through our own
+dust, or faint by lot where none is listed. The Magellanic Clouds: a ragged body with a bar, blue patches where young
+stars crowd and pink knots, full of stars; the small one a wedge. Colours: the old stars' light reddened by the dust
+it passes (rose and orange through the bulge's clouds, brown at the clouds' edges), bluer where young stars crowd.
+**Measured** against the sky before in boxes (never by place: the same numbers for the whole sky): the middle's
+boxes, 12° by 2.5° to 7°, before/now (× 1,000): 207/217 and 199/194 just south of the lane at l 0° to 12°, 136/93 and
+166/129 at l 0° to −12° (too dark there: a cloud by lot), 116/155 and 89/109 at l 12° to 24° (too bright). The band's colour by
+longitude follows the sky before's closely. The whole sky's mean: 0.01415 (0.01374 before; the scale `GLOW_UNIT` left
+as D1040 set it).
+**Tried and not kept**: more young stars' light (2.2 to 3.2 times in the arms: the glow is set at the Sun, so nothing
+moves; left at 3.2); a longer bar (it lit l 12 to 24 half again too bright).
+
+### D1046. The real sky's dark clouds about the Sun: places from Wikidata; width, darkness and distance by rule (24 December 2026)
+
+**Why.** "Facts may be used, pictures never": the great near dust clouds of the real sky should stand where they
+do (the rift, Ophiuchus, the Coalsack, Taurus), from a source whose terms allow a sold app.
+
+**What.** `scripts/fetch-sky-clouds.mjs` asks Wikidata's query service for every catalogued dark cloud and cloud of
+glowing gas with its place: `scripts/sky-near-clouds.json`, 7,128 dark clouds (2,791 dense clumps of Dobashi and
+others' atlas of 2005, each with the cloud it belongs to; 1,457 atlas clouds with no clump named; 2,880 of the older
+lists made by eye) and 504 glowing ones. **The terms** (https://www.wikidata.org/wiki/Wikidata:Licensing, read 24
+December 2026): "All structured data (i.e. the main, Property, Lexeme, and EntitySchema namespaces) is released into
+the public domain under Creative Commons Zero." A reading, not a lawyer's word. **The list has no sizes and no
+darkness, and distances for few**: `src/globe3d/sky-known.ts` sets them by rule (`knownSky`), and the maker takes the
+result as the place's known clouds (`sunsPlace(known)`); nearer than 2 kpc no cloud is then placed by lot.
+**The rule, and how it was found.** The sky before's dimming (its light against ours with no dust) was laid against
+the catalogue in boxes of 6° round the whole band: optical depth = 0.18 + 1.00 × clumps + 0.48 × atlas clouds with
+no clump + 0.16 × older lists' clouds, a square degree (correlation 0.80); and the depth for one clump a square degree
+is about the same at every latitude from 2° to 18°. So **the catalogue's clumps carry the dust themselves**: each
+brings the same dust (1.6 optical depth × square degrees) as one soft blot twice as wide as the way to its third
+neighbour (1.8° to 2.6°), crowded clumps running together into one dark cloud whose fine shapes are the maker's, by
+lot; an atlas cloud with no clump a quarter of that; an older list's cloud 0.15, never deeper than 0.5. Between them
+the thin dust near the Sun is as thick as the listed clouds stand close (0.6 optical depth where one clump stands a
+square degree, evened over 3°, within 1.5 kpc). A cloud of six clumps or more (96 of them) is drawn out along the
+line its clumps stand in. Distance: 60 pc from the plane, so 0.06 kpc / |sin b|, between 0.12 and 2.5 kpc.
+Ours, fitted the same way: 0.19 + 0.67 × clumps + 0.44 + 0.43 (correlation 0.83).
+**Tests**: the Aquila rift's side of the band is darker than the other, Ophiuchus darker than its mirror place, the
+Coalsack darker than the band beside it (0.75 of it; the real one 0.62: fainter than the real); the same every time.
+**Tried and not kept** (each looked at in the middle at full size beside the sky before): a hard edge at a depth
+(cut-out shapes); veins and threads laid along a cloud's way (read as drawn); a width for each cloud by its count of
+clumps; small dense hearts in every clump and strands between a cloud's clumps (fields of round specks); hearts
+only for near clouds; the older lists' clouds as small dark blots (specks) or left out (poorer); atlas clouds as wide
+sheets (grey veils); veils 3.5 times the neighbour's way, to 5° (hazier, the rift no darker); a first map of thin
+dust by direction, fitted with all latitudes lumped (the wrong shape: it took Carina's light); more thin dust where
+clumps crowd (1.0 for 0.6: the rift a little darker, the middle's south too dark).
+**Not mended**: toward Carina the catalogue's clouds stand far off (2 to 3 kpc, behind much of the light); with no
+distances in the list they are drawn near, and the band there keeps half its real light (D1048).
+
+### D1045. The dust is a thin layer and clouds, each cloud a thing of its own before the light behind it (24 December 2026)
+
+**Why.** The first sky's dust was one layer, uneven by lot: one lane, the glow airbrushed beside it, and near clouds
+as separate flecks. The real band is cut by clouds of every size hanging together in complexes.
+
+**What.** `src/globe3d/sky-clouds.ts` (`Clouds`): a cloud is a handful of soft blots at one distance; its optical
+depth is uneven as gas stirred at every size is, in nine sizes of wave (the longest three times a blot's radius, each
+size 0.7 as strong as the one before), read on a ball about the eye, so that a cloud holds the same dust through
+small dots and through large ones (tested: within a fifth from 96 dots across to 12); where it is thicker than an
+optical depth of 1 it turns dense and dark (an edge). The maker (`sky-maker.ts`) marches the glow outward as before
+and meets each cloud as an event on the ray, in order of distance, with the pink clouds; a star is dimmed by the
+clouds before it alike (`dustTo`). **Clouds by lot** stand through the whole disc where the gas is (2.4 a square kpc
+at the Sun's distance from the middle, more in the arms' lanes, some 45 pc half long, drawn out 2.2 times by the
+disc's turning); between them **a thin layer** (optical depth 0.1 a kiloparsec in its middle, gathered into the arms,
+thinning outward far more slowly than the clouds, uneven in eleven sizes).
+**Found and mended by looking, then measuring.** (1) The near dark clouds first drew as fields of round specks: the
+two largest sizes of wave had been calmed and the small ones strengthened where a cloud is thick. With the large
+shapes leading (`calm` 1, `knots` 0) a cloud is a billowing mass with a marbled inside. (2) The lane was a straight
+even bar: the thin dust rose toward the middle as the clouds do. Thinning it slowly (`thinLength` 20 kpc) and placing
+more clouds by lot made the lane ragged. (3) How broken the middle is, size by size (the spread of the light's
+logarithm between two blurs, at 0.25°, 0.5°, 1°, 2°, 4° and 8°, within 36° of the middle and 4° of the plane): the
+sky before 0.111, 0.156, 0.223, 0.275, 0.252, 0.197; ours 0.117, 0.170, 0.224, 0.252, 0.210, 0.196. Above the lane
+(4° to 12°) ours is the more broken (0.17 to 0.30 against 0.12 to 0.17 at 0.5° to 2°): its clouds there are heavier.
+**Tried and not kept**: a wavier layer and larger clouds by lot (heavier, no richer); a finer longest wave (hazier);
+**grain laid into the glow dot by dot, as the count of faint stars would give it: not built** (the rule: nothing laid
+over the picture; and it would break the picture's size without loss and boil through a long lens).
 
 ### D1044. The Windows check's clock stands at one moment (24 December 2026)
 

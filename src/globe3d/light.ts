@@ -329,6 +329,13 @@ export function starFace(teffK: number, seed: number, radiusSun = 1, massSun = 1
 // ---------------------------------------------------------------- the air between the camera and the star
 /** (D1024) The high haze's layer above the weather: this share of the haze at the ground, at its thickest (shaders.ts hazeHigh). */
 export const HAZE_LAYER = 0.03;
+/**
+ * (D1024) The haze of the high air: this share of the haze at the ground is mixed through all the air above it (ten
+ * kilometres up, two ten-thousandths a kilometre: what satellites measure of fine dust and ice there, within a few
+ * times). Too thin to see from above by day. It throws light forward: toward a camera that looks at the rim with the
+ * star low behind it, the orange band under the blue of the day's edge.
+ */
+export const HAZE_HIGH = 0.9;
 export interface AirColumn { on: boolean; Rg: number; Rt: number; rayleigh: Vec3; rayleighH: number; mieScat: Vec3; mieAbs: Vec3; mieH: number; mieHigh?: number; ozone: Vec3; ozoneC: number; ozoneW: number }
 /**
  * How much of a star's light comes through a world's air to a camera at `eye` (km from the world's middle) looking

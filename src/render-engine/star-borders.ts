@@ -268,6 +268,7 @@ export class StarBorderPainter {
    * fades towards the middle. Neighbours meet without a seam, each at its own strength.
    */
   drawFills(lc: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare): void {
+    if (look.get('territory.shown') === false) return; // (D6019) a look that does not draw the powers at all
     // (D6004) A look chooses how territory is drawn (`territory.kind`): another drawing is one more case here and in drawLines.
     switch (look.kind('territory')) {
       // (D6005) Lines of light: the same fills, which its look keeps to hardly anything.
@@ -388,6 +389,7 @@ export class StarBorderPainter {
    * spheres of influence, neutral zones, the outline round each alliance and the edge of known space.
    */
   drawLines(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, colorOf: ColorOf, spare: Spare, part: LinePart = 'all'): void {
+    if (look.get('territory.shown') === false) return; // (D6019) a look that does not draw the powers at all
     switch (look.kind('territory')) {
       // (D6005) Lines of light: each border a thin line with a soft light inside it and a bright hair along its very edge.
       case 'light': this.linesGlow(ctx, view, scene, look, colorOf, spare, part, look.num('territory.core')); break;
@@ -604,6 +606,7 @@ export class StarBorderPainter {
 
   /** The fills while a change is under way (see drawFills for the buffer they go into). */
   drawFillsMoving(lc: CanvasRenderingContext2D, view: View, motion: Motion, look: Look, colorOf: ColorOf, spare: Spare): void {
+    if (look.get('territory.shown') === false) return; // (D6019) a look that does not draw the powers at all
     if (motion.between) return this.drawFills(lc, view, motion.between, look, colorOf, spare);
     this.drawFills(lc, view, motion.from, look, colorOf, spare);
     if (motion.style === 'fade') {
@@ -637,6 +640,7 @@ export class StarBorderPainter {
 
   /** The lines while a change is under way. */
   drawLinesMoving(ctx: CanvasRenderingContext2D, view: View, motion: Motion, look: Look, colorOf: ColorOf, spare: Spare, part: LinePart = 'all'): void {
+    if (look.get('territory.shown') === false) return; // (D6019) a look that does not draw the powers at all
     if (motion.between) return this.drawLines(ctx, view, motion.between, look, colorOf, spare, part);
     const which = part;
     const one = spare(1);
@@ -866,6 +870,7 @@ export class StarBorderPainter {
    * `naming`: a power whose name is being written, and may have none yet.
    */
   names(ctx: CanvasRenderingContext2D, view: View, scene: BorderScene, look: Look, avoid: Array<[number, number]> = [], naming: string | null = null): { curved: CurvedName[]; flat: BorderLabel[] } {
+    if (look.get('territory.shown') === false && !naming) return { curved: [], flat: [] }; // (D6019)
     const m = mappingOf(view), u = view.unit, curved: CurvedName[] = [], flat: BorderLabel[] = [];
     if (!scene.settings.names) return { curved, flat };
     // (D6000) In 3D a name keeps to the line its territory has on the picture, its letters upright and as large as what is there looks.

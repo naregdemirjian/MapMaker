@@ -3,14 +3,19 @@
 // part the star does not have is left out. A part of its own, not tied to one template: any look can choose it.
 
 import { mix } from './colour.ts';
+import { magnitudeFigure, signedHeight } from './survey-marks.ts';
 
 export interface StarFacts { cls: string; spectrum: string; absMag: number; height: number; rank: number; numbered: boolean }
 
-export type DataFor = 'none' | 'capitals' | 'ranked' | 'named' | 'all';
+export type DataFor = 'none' | 'capitals' | 'ranked' | 'named' | 'all' | 'bright';
 
-/** Whether a star gets the line, by the look's choice of which stars. */
-export function dataShown(which: string, s: Pick<StarFacts, 'rank' | 'numbered'>): boolean {
+/**
+ * Whether a star gets the line, by the look's choice of which stars. (D6019) `bright`: capitals, major stars and
+ * every star at least as bright as `limit` (an absolute magnitude: lower is brighter).
+ */
+export function dataShown(which: string, s: Pick<StarFacts, 'rank' | 'numbered'> & Partial<Pick<StarFacts, 'absMag'>>, limit = Infinity): boolean {
   switch (which) {
+    case 'bright': return s.rank >= 1 || (s.absMag ?? Infinity) <= limit;
     case 'capitals': return s.rank === 2;
     case 'ranked': return s.rank >= 1;
     case 'named': return s.rank >= 1 || !s.numbered;
@@ -40,14 +45,14 @@ export function heightLine(height: number): string {
   return v === 0 ? '0 LY' : `${v > 0 ? '↑' : '↓'}${Math.abs(v).toFixed(1)} LY`;
 }
 
-export interface DataParts { cls: boolean; brightness: boolean; height: boolean }
+export interface DataParts { cls: boolean; brightness: boolean; height: boolean; /** (D6019, `names.dataForm`) As bare figures: "G2V · 4.8 · +12.3 ly". */ figures?: boolean }
 
 /** The line itself: the parts asked for that the star has, a middle dot between them; '' when there is none. */
 export function starDataLine(s: Pick<StarFacts, 'cls' | 'spectrum' | 'absMag' | 'height'>, parts: DataParts): string {
   const out: string[] = [];
   if (parts.cls) out.push(classText(s));
-  if (parts.brightness) out.push(brightnessText(s.absMag));
-  if (parts.height) out.push(heightLine(s.height));
+  if (parts.brightness) out.push(parts.figures ? magnitudeFigure(s.absMag) : brightnessText(s.absMag));
+  if (parts.height) out.push(parts.figures ? signedHeight(s.height) : heightLine(s.height));
   return out.filter(Boolean).join(' · ');
 }
 

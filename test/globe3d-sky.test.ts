@@ -1,10 +1,12 @@
-// The globe's own sky (D1040): a galaxy seen from within, in the form the globe draws.
+// The globe's own sky (D1040, D1045): a galaxy seen from within, in the form the globe draws.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateSync, deflateSync } from 'node:zlib';
 import { existsSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Sky, ourGalaxy, sunsPlace, galactic, packStars, starMapLight, skyColour, glowByte, GLOW_UNIT, BRIGHT_FROM, type V3 } from '../src/globe3d/sky-maker.ts';
+import { knownSky, type SkyCloudList } from '../src/globe3d/sky-known.ts';
+import { Clouds } from '../src/globe3d/sky-clouds.ts';
 import { decodeStarPoints, joinStarPoints, starLight } from '../src/globe3d/assets.ts';
 import { TRUE_STAR } from '../src/globe3d/light.ts';
 
@@ -40,10 +42,14 @@ test('the band is bright, its middle brightest, the poles dark, and nothing is w
 });
 
 test('the dust reddens what it dims', () => {
-  // The plane toward the middle, where dust lies thick, is redder than the bulge seen above it.
+  // Toward the middle, beside the lane, the bulge shows through the dust: redder than the bulge seen above it. (In
+  // the lane's own middle the dust hides the bulge altogether: what shows there is the nearer light, less reddened.)
   let through = 0, above = 0, n = 0;
-  for (let l = -6; l <= 6; l += 1) { const a = glow(l, 0), b = glow(l, 9); through += a[0] / Math.max(a[2], 1e-9); above += b[0] / Math.max(b[2], 1e-9); n++; }
-  assert.ok(through / n > 1.25 * (above / n), `red against blue: ${(through / n).toFixed(2)} through the dust, ${(above / n).toFixed(2)} above it`);
+  for (let l = -6; l <= 6; l += 1) for (const side of [1, -1]) {
+    const a = glow(l, 3 * side), b = glow(l, 14 * side);
+    through += a[0] / Math.max(a[2], 1e-9); above += b[0] / Math.max(b[2], 1e-9); n++;
+  }
+  assert.ok(through / n > 1.5 * (above / n), `red against blue: ${(through / n).toFixed(2)} through the dust, ${(above / n).toFixed(2)} above it`);
 });
 
 test('the stars: counted by brightness as the real sky, crowding toward the band', () => {
@@ -66,6 +72,74 @@ test('the stars: counted by brightness as the real sky, crowding toward the band
   // (A square degree of the band against one near the poles: |b| < 10 is 17.4 % of the sky, |b| > 60 13.4 %.)
   const ratio = band / 0.174 / (cap / 0.134);
   assert.ok(ratio > 1.6 && ratio < 6, `the band holds ${ratio.toFixed(1)} times the stars of the poles' sky`);
+});
+
+// ---------------------------------------------------------------- the dust's clouds, and the real sky's
+test('a cloud of dust holds the same dust through small dots and through large ones, and is uneven', () => {
+  // One cloud a kiloparsec off, some 40 pc across: its dust over its face, through fine dots and through coarse ones.
+  const cl = new Clouds(5, [0, 0, 0]), id = cl.cloud(1, [1, 0, 0]);
+  cl.blot(id, 1, 0, 0, 0.02, 1);
+  const over = (n: number): { mean: number; most: number } => {
+    let sum = 0, most = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const u = ((i + 0.5) / n - 0.5) * 0.12, v = ((j + 0.5) / n - 0.5) * 0.12, l = Math.hypot(1, u, v);
+      const k = cl.toward(1 / l, u / l, v / l, 0.12 / n);
+      let tau = 0;
+      for (let e = 0; e < k; e++) tau += cl.tau[e];
+      assert.ok(Number.isFinite(tau) && tau >= 0, 'an optical depth');
+      sum += tau; most = Math.max(most, tau);
+    }
+    return { mean: sum / (n * n), most };
+  };
+  const fine = over(96), coarse = over(12);
+  assert.ok(fine.mean > 0.02, `the cloud holds dust (${fine.mean.toFixed(3)})`);
+  assert.ok(Math.abs(coarse.mean / fine.mean - 1) < 0.2, `the same dust: ${coarse.mean.toFixed(3)} through coarse dots, ${fine.mean.toFixed(3)} through fine ones`);
+  assert.ok(fine.most > 6 * fine.mean, `uneven: its thickest place ${(fine.most / fine.mean).toFixed(1)} times its mean`);
+  // And away from it there is none.
+  assert.equal(cl.toward(0, 1, 0, 0.001), 0);
+});
+
+const cloudList = JSON.parse(readFileSync('scripts/sky-near-clouds.json', 'utf8')) as SkyCloudList;
+
+test("the real sky's catalogued clouds: places and kinds, and what the maker is told of them", () => {
+  assert.ok(cloudList.dark.length > 6000 && cloudList.pink.length > 400, `${cloudList.dark.length} dark clouds, ${cloudList.pink.length} glowing ones`);
+  for (const c of cloudList.dark) assert.ok(Math.abs(c[0]) <= 360 && Math.abs(c[1]) <= 90 && (c[2] === 0 || c[2] === 1 || c[2] === 2), `a dark cloud's place and kind: ${c}`);
+  for (const c of cloudList.pink) assert.ok(Math.abs(c[0]) <= 360 && Math.abs(c[1]) <= 90 && c[3] >= 0, `a glowing cloud's place: ${c}`);
+  const k = knownSky(cloudList);
+  assert.equal(k.dark.length % 6, 0); assert.equal(k.ways.length % 5, 0); assert.equal(k.pink.length % 4, 0);
+  assert.ok(k.dark.length / 6 > 4000, `${k.dark.length / 6} blots`);
+  for (let i = 0; i < k.dark.length; i += 6) {
+    assert.ok(k.dark[i + 2] > 0.1 && k.dark[i + 2] < 8 && k.dark[i + 3] > 0 && k.dark[i + 4] >= 0.08 && k.dark[i + 4] <= k.reach * 1.6, `a blot's width, depth and distance: ${k.dark.slice(i, i + 6)}`);
+    assert.ok(k.dark[i + 5] >= 0 && k.dark[i + 5] < k.ways.length / 5, 'a blot belongs to a cloud');
+  }
+  // The same again from the same list.
+  assert.deepEqual(Array.from(knownSky(cloudList).dark.slice(0, 600)), Array.from(k.dark.slice(0, 600)));
+});
+
+test('over the real Earth the great dark clouds stand where the real ones do', () => {
+  const ours = new Sky(ourGalaxy(), sunsPlace(knownSky(cloudList)));
+  const mean = (s: Sky, l0: number, l1: number, b0: number, b1: number): number => {
+    const out = new Float32Array(3);
+    let sum = 0, n = 0;
+    for (let l = l0; l <= l1; l += 1) for (let b = b0; b <= b1; b += 1) { const d = galactic(l, b); s.glowToward(d[0], d[1], d[2], Math.PI / 512, out, 0); assert.ok(out.every((v) => Number.isFinite(v) && v >= 0)); sum += lum(out); n++; }
+    return sum / n;
+  };
+  // The Great Rift's near part (Aquila's clouds) lies north of the plane: far darker than the same stretch south of it.
+  const riftNorth = mean(ours, 24, 34, 2, 6), riftSouth = mean(ours, 24, 34, -6, -2);
+  assert.ok(riftNorth < 0.75 * riftSouth, `the Aquila Rift ${riftNorth.toFixed(1)}, the band south of it ${riftSouth.toFixed(1)}`);
+  // Ophiuchus' clouds, high north of the middle, against the same height south of it.
+  const oph = mean(ours, -10, 0, 13, 19), mirror = mean(ours, -10, 0, -19, -13);
+  assert.ok(oph < 0.8 * mirror, `Ophiuchus ${oph.toFixed(1)}, as far south ${mirror.toFixed(1)}`);
+  // The Coalsack, beside the Southern Cross, against the band on both sides of it.
+  const sack = mean(ours, -59, -55, -2, 1), beside = 0.5 * (mean(ours, -66, -62, -2, 1) + mean(ours, -52, -48, -2, 1));
+  assert.ok(sack < 0.8 * beside, `the Coalsack ${sack.toFixed(1)}, the band beside it ${beside.toFixed(1)}`);
+  // And it is the same sky every time.
+  const again = new Sky(ourGalaxy(), sunsPlace(knownSky(cloudList)));
+  for (const [l, b] of [[0, 3], [28, 4], [-57, -1], [172, -15]]) {
+    const d = galactic(l, b), a = new Float32Array(3), c = new Float32Array(3);
+    ours.glowToward(d[0], d[1], d[2], Math.PI / 512, a, 0); again.glowToward(d[0], d[1], d[2], Math.PI / 512, c, 0);
+    assert.deepEqual(Array.from(a), Array.from(c), `the glow toward ${l}, ${b}`);
+  }
 });
 
 test("the stars' file is read back by the globe as it was written", async () => {
@@ -169,8 +243,9 @@ test("the data list names the app's own sky, its files as they are, and no longe
   const sky = list.find((d) => d.id === 'globe-sky')!;
   assert.match(sky.licence, /public domain/);
   for (const s of sky.sources) {
-    const file = s.file === 'sky-bright-stars.json' ? 'scripts/' + s.file : GLOBE + s.file;
+    const file = s.file.endsWith('.json') ? 'scripts/' + s.file : GLOBE + s.file;
     assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'), s.sha256, s.file);
   }
-  assert.equal(sky.sources.length, 5);
+  // (The glow, three files of stars, and the two lists of facts: the real bright stars, the real sky's clouds.)
+  assert.deepEqual(sky.sources.map((s) => s.file).sort(), ['sky-bright-stars.json', 'sky-glow.webp', 'sky-near-clouds.json', 'sky-stars-earth.bin', 'sky-stars-own.bin', 'sky-stars.bin']);
 });

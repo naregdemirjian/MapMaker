@@ -1,0 +1,200 @@
+// The Survey chart's recipe (D6019): the trial map (the plan's map: three powers, a lane, a nebula) with a range
+// ring, a hazard and a capital, and the real stars round the Sun, photographed in a look.
+// A reference, not one of the repository's tests. To run it again: copy it to e2e/_survey.e2e.ts (scratch tests are
+// never committed), `npm run build`, and run
+//   MAPMAKER_E2E_VIEWPORT=1916x1118 THEMES=print,survey-chart,survey-chart-dark MORE=1 REAL=1 STACK=1 OUT=<a folder> node --disable-warning=ExperimentalWarning e2e/_survey.e2e.ts
+// THEMES: the looks to photograph the trial map in (whole, and closer). MORE: the powers switched on, a shot with its
+// date, a poster three times the size, 3D. REAL: the real stars (50 light-years) whole, closer, closer still, in 3D,
+// dark. STACK: a shot's 17 layers, each drawn alone and laid one on the other, against its full picture (in numbers).
+// TIME: one frame at the screen's size (median of 15). OVER: look values (JSON) set after a Survey chart look.
+// The pictures L10-*.jpg were laid out from these.
+import { Harness } from './harness.ts';
+const h = new Harness('survey-scratch', 4511);
+const OUT = process.env.OUT ?? 'e2e/output/survey-scratch';
+const THEMES = (process.env.THEMES ?? 'survey-chart').split(',');
+const ALL = ['background', 'nebula', 'graticule', 'regions', 'land', 'fills', 'borderGlow', 'borders', 'routes', 'stalks', 'starGlow', 'stars', 'places', 'starNames', 'labels', 'legend', 'callouts'];
+try {
+  await h.open();
+  const p = h.page;
+  p.on('console', (m) => { if (m.type() === 'error') console.log('console:', m.text().slice(0, 600)); });
+  p.on('pageerror', (e) => console.log('pageerror:', String(e).slice(0, 400)));
+  await p.evaluate(() => { (window as any).__r = Math.random; Math.random = () => 0.4242; });
+  await p.getByTestId('project-new').click(); await p.getByTestId('project-name').fill('T'); await p.getByTestId('project-create').click(); await p.getByTestId('new-map-starmap').check(); await p.getByTestId('new-map-starworld').check();
+  await (await p.getByTestId('new-map-create').count() ? p.getByTestId('new-map-create') : p.getByTestId('create-world')).first().click();
+  await p.evaluate(() => { Math.random = (window as any).__r; });
+  await p.getByTestId('map-canvas').waitFor(); await p.waitForTimeout(700);
+  await p.evaluate((l8) => { (window as any).__L8 = l8; }, !!process.env.L8);
+  await p.evaluate(() => {
+    const m = (window as any).__mapmaker, s = m.store, c = m.bench.commands, sp = s.spaceId;
+    const stars = s.scene.stars.filter((x: any) => x.visibility === 0);
+    const spots: Array<[string, number, number, number, string]> = [['Karaz League', -24, 14, 19, '#3f8fd2'], ['Vostra', 20, 16, 17, '#d2603f'], ['Free Suns of Emer', 4, -24, 17, '#4fb286']];
+    s.setStarMode('territory');
+    for (const [name, x, y, r, color] of spots) {
+      const id = s.execute((w: any) => c.createEntity(w, { type_id: 'polity', name, color }));
+      const ids = stars.filter((q: any) => Math.hypot(q.x - x, q.y - y) < r).map((q: any) => q.id);
+      s.execute((w: any, e: any) => c.claimStars(w, e, { spaceId: sp, layerId: s.layerId, starIds: ids, value: id, slot: 'owner', mode: { kind: 'correct', t: s.time } }));
+    }
+    const named = stars.filter((q: any) => !q.numbered).sort((a: any, b: any) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+    s.execute((w: any) => c.addRoute(w, sp, { stops: named.slice(0, 5).map((q: any) => ({ star: q.id })), type: 'lane' }));
+    s.execute((w: any) => c.addRegion(w, sp, { kind: 'nebula', name: 'Veil of Ash', points: [[-10, 34], [10, 40], [24, 34], [12, 28], [-6, 27]] }));
+    const by = (name: string) => stars.find((q: any) => q.name === name);
+    if ((window as any).__L8) {
+      // ---- The Command table's map (L8; as e2e/star-command.e2e.ts makes it), for its pictures remade after D6019's mend.
+      const powers = s.world.all('entity').filter((e: any) => ['Karaz League', 'Vostra', 'Free Suns of Emer'].includes(e.name));
+      const pw = (n: string) => powers.find((e: any) => e.name === n).id;
+      for (const [name, x, y, r] of spots) {
+        const mine = stars.filter((q: any) => Math.hypot(q.x - x, q.y - y) < r).filter((q: any) => !q.numbered).sort((a: any, b: any) => a.absMag - b.absMag);
+        if (mine[0]) s.execute((w: any) => c.updateStars(w, [mine[0].id], { rank: 2 }));
+        if (mine[1]) s.execute((w: any) => c.updateStars(w, [mine[1].id], { rank: 1 }));
+      }
+      const held = stars.filter((q: any) => Math.hypot(q.x - 20, q.y - 16) < 17 && q.x < 10).map((q: any) => q.id);
+      s.execute((w: any, e: any) => c.claimStars(w, e, { spaceId: sp, layerId: s.layerId, starIds: held, value: pw('Karaz League'), slot: 'occupier', mode: { kind: 'correct', t: s.time } }));
+      s.execute((w: any) => c.addRoute(w, sp, { stops: named.slice(5, 8).map((q: any) => ({ star: q.id })), type: 'trade' }));
+      s.execute((w: any) => c.addRegion(w, sp, { kind: 'rift', name: 'The Gap', points: [[-40, -20], [-30, -14], [-22, -24], [-34, -30]] }));
+      s.execute((w: any) => c.addRegion(w, sp, { kind: 'hazard', name: 'Mined approach', points: [[28, -12], [40, -8], [42, -20], [30, -24]] }));
+      s.execute((w: any) => c.addRegion(w, sp, { kind: 'zone', name: 'Customs zone', points: [[-8, -4], [4, -2], [6, -10], [-6, -12]] }));
+      s.execute((w: any) => c.addPlace(w, sp, { kind: 'range', starId: named[1].id, name: 'Patrol reach', radius: 12 }));
+      s.execute((w: any) => c.addPlace(w, sp, { kind: 'station', x: -6, y: 18, name: 'Halden Yard' }));
+      s.execute((w: any) => c.setStarMapOptions(w, sp, { title: 'Khasia Reach', subtitle: 'Overview' }));
+    } else {
+    // ---- The Survey chart's recipe: a hazard, a range ring round a star, a capital and a major star, a title.
+    s.execute((w: any) => c.addRegion(w, sp, { kind: 'hazard', name: 'Customs zone', points: [[-2, -8], [10, -6], [12, -16], [0, -18]] }));
+    try { s.execute((w: any) => c.addPlace(w, sp, { kind: 'range', starId: by('Khafoxar').id, name: 'Patrol reach', radius: 9 })); } catch (e) { console.error('range ring not made: ' + e); }
+    s.execute((w: any) => c.updateStars(w, [by('Khasia').id], { rank: 2 }));
+    s.execute((w: any) => c.updateStars(w, [by('Chindor').id], { rank: 1 }));
+    s.execute((w: any) => c.setStarMapOptions(w, sp, { title: 'The stars about Khasia', subtitle: '' }));
+    }
+    s.setStarMode('stars'); s.set({ selection: null });
+  });
+  await p.waitForTimeout(600);
+  const toasts = async () => { for (let i = 0; i < 6; i++) await p.locator('.toast .x').first().click({ timeout: 400 }).catch(() => undefined); };
+  await toasts();
+  const fs = await import('node:fs');
+  fs.mkdirSync(OUT, { recursive: true });
+  const box = async () => (await p.getByTestId('map-canvas').boundingBox())!;
+  const shot = async (name: string) => { await p.mouse.move(5, 5); await p.waitForTimeout(1400); const b = await box(); await p.screenshot({ path: `${OUT}/${name}.png`, clip: { x: b.x, y: b.y, width: b.width, height: b.height } }); console.log('shot', name, Math.round(b.width), Math.round(b.height)); };
+  const set = (values: Record<string, unknown>) => p.evaluate((v) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setLook(w, s.spaceId, { level: 'map' }, v)); }, values);
+  const theme = async (id: string) => { await p.evaluate((id) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.applyTheme(w, s.spaceId, id)); }, id); if (process.env.OVER && id.startsWith('survey-chart')) await set(JSON.parse(process.env.OVER)); };
+  /** A picture through the shots' own routine (as a film's frame or a poster), `k` times 1920 x 1080, written to a file. */
+  const frame = async (name: string, k: number, o: { overlays: boolean; days?: number; f?: number }) => {
+    const data = await p.evaluate(async ([k, overlays, days, f, ALL]) => {
+      const m = (window as any).__mapmaker, s = m.store, B = m.bench, W = 1920 * (k as number), H = 1080 * (k as number);
+      const end = { ...s.time, day: s.time.day + (days as number) };
+      const shot = B.defaultShot(s.spaceId, { ...s.camera }, s.time, end, 24, 6);
+      const renderer = new B.MapRenderer(); renderer.stars.oneLook = true;
+      const c = new OffscreenCanvas(W, H), ctx = c.getContext('2d')!;
+      B.renderFrame(ctx, renderer, s.world, s.engine, shot, f, { name: 'all', passes: ALL, overlays, background: true }, W, H);
+      const blob = await c.convertToBlob({ type: 'image/png' }), buf = new Uint8Array(await blob.arrayBuffer());
+      let bin = ''; for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+      return btoa(bin);
+    }, [k, o.overlays, o.days ?? 0, o.f ?? 0, ALL] as const);
+    fs.writeFileSync(`${OUT}/${name}.png`, Buffer.from(data, 'base64')); console.log('frame', name);
+  };
+  const closer = (by: number, x = 0, y = 0) => p.evaluate(([by, x, y]) => { const m = (window as any).__mapmaker, s = m.store; s.setCamera({ ...s.camera, lon: x, lat: y, zoom: s.camera.zoom + by }); }, [by, x, y]);
+  await p.getByTestId('view-map').click(); await p.waitForTimeout(1300);
+  for (const t of THEMES) {
+    await theme(t); await toasts();
+    await p.getByTestId('home-view').click(); await p.waitForTimeout(400);
+    await shot(`${t}-whole`);
+    await closer(1.1);
+    await shot(`${t}-close`);
+  }
+  if (process.env.L8) {
+    // The Command table's own pictures: its shot with the date, and the screen's picture whole.
+    await theme('command-table'); await toasts();
+    await p.getByTestId('home-view').click(); await p.waitForTimeout(400);
+    await frame('l8-shot', 1, { overlays: true, days: 400, f: 48 });
+    await frame('l8-shot0', 1, { overlays: true, days: 400, f: 0 });
+  }
+  if (process.env.STACK) {
+    for (const [id, deep] of [['survey-chart', false], ['survey-chart-dark', false], ['survey-chart', true]] as const) {
+      await theme(id);
+      await p.getByTestId(deep ? 'view-3d' : 'view-map').click(); await p.waitForTimeout(1300);
+      const d = await p.evaluate((ALL) => {
+        const m = (window as any).__mapmaker, s = m.store, B = m.bench, W = 1920, H = 1080;
+        const shot = B.defaultShot(s.spaceId, { ...s.camera }, s.time, s.time, 24, 0);
+        const renderer = new B.MapRenderer(); renderer.stars.oneLook = true;
+        const pic = (def: unknown) => { const c = new OffscreenCanvas(W, H), ctx = c.getContext('2d')!; B.renderFrame(ctx, renderer, s.world, s.engine, shot, 0, def, W, H); return c; };
+        const full = pic({ name: 'all', passes: ALL, overlays: false, background: true });
+        const stack = new OffscreenCanvas(W, H), sctx = stack.getContext('2d')!;
+        for (const q of ALL as string[]) sctx.drawImage(pic({ name: q, passes: [q], overlays: false, background: q === 'background' }), 0, 0);
+        const a = full.getContext('2d')!.getImageData(0, 0, W, H).data, b = sctx.getImageData(0, 0, W, H).data;
+        let most = 0, sum = 0;
+        for (let i = 0; i < a.length; i += 4) for (let c = 0; c < 3; c++) { const e = Math.abs(a[i + c] - b[i + c]); most = Math.max(most, e); sum += e; }
+        return { most, mean: sum / (a.length * 0.75) };
+      }, ALL);
+      console.log(`a shot's 17 layers stacked, ${id}${deep ? ' in 3D' : ''}: largest difference ${d.most} of 255, mean ${d.mean.toFixed(4)}`);
+    }
+    await p.getByTestId('view-map').click(); await p.waitForTimeout(900);
+  }
+  const time = () => p.evaluate((ALL) => {
+    const m = (window as any).__mapmaker, s = m.store, el = document.querySelector('[data-testid="map-canvas"]') as HTMLCanvasElement;
+    const W = Math.round(el.getBoundingClientRect().width), H = Math.round(el.getBoundingClientRect().height), c = new OffscreenCanvas(W, H), ctx = c.getContext('2d')!;
+    const layers = s.world.all('layer').filter((l: any) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).map((l: any) => l.id);
+    const ms: number[] = [];
+    for (let i = 0; i < 16; i++) { const t0 = performance.now(); s.renderer.render(ctx, m.viewFor(W, H), s.world, s.engine, s.spaceId, s.time, { passes: new Set(ALL as string[]), transparent: false, layerIds: layers, basemap: null }); ctx.getImageData(0, 0, 1, 1); if (i) ms.push(performance.now() - t0); }
+    return ms.sort((a, b) => a - b)[7];
+  }, ALL);
+  const times = async (what: string) => {
+    for (const id of ['print', 'atlas-plate', 'survey-chart']) {
+      await theme(id);
+      await p.getByTestId('home-view').click(); await p.waitForTimeout(500);
+      const flat = await time();
+      await closer(1.1); await p.waitForTimeout(500);
+      const close = await time();
+      await p.getByTestId('home-view').click(); await p.getByTestId('view-3d').click(); await p.waitForTimeout(1300);
+      const deep = await time();
+      await p.getByTestId('view-map').click(); await p.waitForTimeout(900);
+      console.log(`one frame, ${what}, ${id}: flat ${flat.toFixed(0)} ms, closer ${close.toFixed(0)} ms, 3D ${deep.toFixed(0)} ms`);
+    }
+  };
+  if (process.env.TIME) await times('the plan\'s map');
+  if (process.env.MORE) {
+    await theme('survey-chart'); await toasts();
+    await p.getByTestId('home-view').click(); await p.waitForTimeout(400);
+    // The powers switched on: plain thin outlines with small names.
+    await set({ 'territory.shown': true });
+    await shot('powers');
+    await set({ 'territory.shown': false });
+    // A shot with its date, a third of the way through 400 days; a poster three times the size.
+    await frame('shot', 1, { overlays: true, days: 400, f: 48 });
+    await frame('poster', 3, { overlays: false });
+    await theme('survey-chart-dark');
+    await frame('shot-dark', 1, { overlays: true, days: 400, f: 48 });
+    await theme('survey-chart');
+    await p.getByTestId('view-3d').click(); await p.waitForTimeout(1600);
+    await shot('3d');
+    await frame('shot-3d', 1, { overlays: true, days: 400, f: 48 });
+    await theme('survey-chart-dark'); await shot('3d-dark'); await theme('survey-chart');
+    await p.getByTestId('view-map').click(); await p.waitForTimeout(900);
+  }
+  if (process.env.REAL) {
+    await p.getByTestId('mode-stars').click().catch(() => undefined);
+    await p.evaluate(() => { let n = 54321; crypto.getRandomValues = ((a: Uint8Array) => { for (let i = 0; i < a.length; i++) { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; a[i] = n >>> 24; } return a; }) as any; });
+    await p.getByTestId('new-world').click();
+    await p.getByTestId('new-map-starmap').check(); await p.getByTestId('new-map-starworld').check();
+    await p.getByTestId('star-source-real').click(); await p.waitForTimeout(500);
+    await p.getByTestId('create-world').first().click();
+    await p.getByTestId('map-canvas').waitFor(); await p.waitForTimeout(1500);
+    await p.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.setStarMapOptions(w, s.spaceId, { title: 'The stars round the Sun', subtitle: '' })); s.set({ selection: null }); });
+    console.log('real stars:', await p.evaluate(() => { const s = (window as any).__mapmaker.store; return `${s.scene.stars.length} stars, ${s.scene.stars.filter((q: any) => !q.numbered).length} with names`; }));
+    // A new star map opens in 3D: the first thing its user sees.
+    await theme('survey-chart'); await toasts();
+    await shot('real-3d');
+    await theme('survey-chart-dark'); await shot('real-3d-dark'); await theme('survey-chart');
+    await p.getByTestId('view-map').click(); await p.waitForTimeout(1300);
+    await p.getByTestId('home-view').click(); await p.waitForTimeout(400);
+    await shot('real-whole');
+    await closer(1.2);
+    await shot('real-close');
+    await closer(1.2);
+    await shot('real-closer');
+    await p.getByTestId('home-view').click(); await p.waitForTimeout(400);
+    await theme('survey-chart-dark');
+    await shot('real-dark');
+    await theme('print');
+    await shot('real-print');
+    if (process.env.TIME) await times('the real stars');
+  }
+  await h.finish();
+} catch (e) { await h.screenshot('FAILED'); await h.finish(e); }

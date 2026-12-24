@@ -170,6 +170,42 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   page's timer waiting, not a program; the hot world's "10 s" is the check's own way of counting (D1064): nothing to
   mend in either. One run of the three is left unused. **Next: 3b (clouds in time, light from below) and 3c (the
   air, the day's edge)**: Notes, "Own planets' clouds".
+- 24 December 2026, 15:55 UTC: **the main session's judgement of step 3a: the clouds are in and stay; their look close
+  in goes to a second round.** Looked at: sheets 1 to 6. **Good**: from afar an own planet reads as a world with weather
+  (storms' commas, clear deserts, the shield under a locked world's star), and every kind differs as it should. **Short
+  of the mark, strictly**: (1) from afar, on a second look, one even speckle over the whole planet where NASA's has
+  smooth sheets beside broken fields; (2) close in, as the session says: flecks of one size, no body, curdled tropics, a
+  storm's band like fur; (3) **two faults it did not name** (`6-own-close.jpg`): from low orbit a field of cloud ends in
+  straight edges like a block, and straight down from 2,500 km the clouds' borders show steps; (4) the real Earth
+  straight down from 410 km is an even stipple that reads as printed (`4-earth-near.jpg`, first row): looking ahead
+  from low orbit it is better than before, straight down it is not clearly so. **The order from here** (one session at
+  a time on the drawing: all of it is `shaders.ts`; "Step 4b: the sky richer" works beside it on the sky's files):
+  **3c, the air and the day's edge** (`xhigh`; entries D1065 to D1079) first, since the user's own words name the
+  atmospheres and the planets that are not the Earth, and a gas giant still opens as "Your map" for want of air of its
+  own; then **the clouds' second round, with height** (the plan's idea 10; `max`, a fresh session; entries D1080 to
+  D1094; the four points above are its list); then **3b, clouds in time** (`high`; entries from D1095), which builds on
+  the clouds' last form. **Passed on to the control room**: a quick Ice and a quick Volcanic planet's photograph has
+  dark rock where the map has ice and red ground (the climate models' colours, not the globe's).
+- 24 December 2026: **step 4's second round, "the sky richer": built, in place and joined** (D1045 to D1048; pictures:
+  `docs/research/globe/overhaul/step4/round2/`, sheets 1 to 12: the sky before, D1042's and now side by side; sheet 12
+  beside a photograph of the real night sky, ESO/S. Brunier, to judge by only). The dust is no longer one layer: a thin
+  layer and clouds of every size, and **over the real Earth the real sky's catalogued dark clouds and pink clouds
+  stand at their true places** (7,128 and 504 places from Wikidata, public domain; how wide, dark and far each is
+  drawn is the app's own rule, the list has none of it). Seen: the middle a compact rose and gold bulge behind a
+  ragged lane, clouds rising above it where Ophiuchus's stand; the band broken all the way round; from low orbit no
+  grey column; the Magellanic Clouds ragged bodies with blue patches and pink knots. Kept: sharp through a long lens,
+  400,000 stars, the real constellations, no seam, the same scale of light, nothing that needs a licence; the files
+  3.6 MB (4.1 before); a frame's time the same; the build 10 minutes (14 before). **Short of the sky before, said
+  plainly**: toward Carina about half the real light (the list has no distances, and those clouds stand far off);
+  no bright star clouds in the dim stretches, so they look dimmer than they measure; billows where the real clouds
+  are threads; smooth between its clouds; warmer than the real middle. Beside the first round's it is the richer in
+  every view; beside the photograph it is plainly the simpler. **For step 7**: a place with clouds by lot only sees
+  its galaxy's middle two to four times brighter than the Sun does (D1048). **For the Globe's credits** (`Globe.tsx`,
+  not this session's file): the line on Wikidata names the bright stars' places only; the clouds' places are
+  Wikidata's too (no credit is owed, CC0: a reading, not a lawyer's word). **Checked**: the type check, all 2,574
+  tests with the joined copy taken in, the build, the test browser; **the Windows check `globe` passed** (18:04 UTC,
+  once): ready after 4.7 s (6.7 with the first sky), no drawing lost, the eye at the day's setting (the meter 0.283);
+  prepared by the card: the Earth's scene after 4.6 s, an invented planet's after 2.9 s, a hot world's after 9.3 s.
 
 ## What the user asked for
 
@@ -217,6 +253,14 @@ New files of the area are yours too: name them so that it shows.
 - **Disasters** (24 December 2026, asked and answered): for its last step (its looks and its strikes' play on the
   globe) it may change `src/ui/globe-map.ts`, `globe-state.ts` and `globe-boxes.ts`, beside Borders' lines (D1012,
   D1016 are the seam); everything else of the globe it leaves alone, and it sends a line when it is joined.
+  **Joined, 24 December 17:02 UTC** (62e853f7 on the joined copy, D13010): small lines in `globe-map.ts` (`playMoment`
+  also takes `looksMoment()`, `mapContentKey` adds `looksKey(looks)`, `drawFlatMap` draws inside `drawnWithLooks`) and
+  `globe-state.ts` (`followMap` also asks `looksUnderWay()`); `globe-boxes.ts` untouched; its own file is
+  `src/ui/disaster-globe.ts`. **Its wishes of the globe, for step 8 (use); nothing started**: (1) from afar disasters'
+  signs and names are part of the map's picture, so half size and dim: draw them over the globe as the map's names are;
+  (2) "Your map" is darker than the flat map's ground, so dried land is faint and smoke bright; (3) the photograph, the
+  atlas and the night look draw no conditions, so disasters show in "Your map" alone; (4) while 1,000 strikes play each
+  new picture of the map holds the page 2.6 to 3.3 s in software drawing (not measured on a real card).
 
 ## Read first
 
