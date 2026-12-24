@@ -6,9 +6,9 @@
 // by the field's ramp, see-through where there is little or nothing. The result is laid over the map
 // like the terrain's pictures (TerrainFrame: the sheet's plane and where it lies on the picture).
 import { INVERT_PLANE, PROJ, type TerrainFrame } from './terrain-gl.ts';
-import { FIELD_TYPES, HEAL_BAND, heals, PATH_STEPS, PATCH_SCALE, type FieldDress, type FieldType } from '../domain/fields.ts';
+import { DRY_FLAT, FIELD_TYPES, HEAL_BAND, heals, PATH_STEPS, PATCH_SCALE, type FieldDress, type FieldType } from '../domain/fields.ts';
 import type { SpreadRaster } from '../domain/spread.ts';
-import { DRESS, Dresser, dressSums, type DressPass } from './disaster-dress.ts';
+import { DRESS, Dresser, dressSums, type DressHeights, type DressPass } from './disaster-dress.ts';
 
 /** One source as drawn: its rectangle on the picture and what the shader needs of it (see FieldGL). */
 export interface FieldInstance {
@@ -427,6 +427,15 @@ void main() {
   if (u_flood == 1) {
     // (Its shore a little ragged below the cells, by lot.)
     float rag = 0.04 * u_level * shapeNoise(pc * 0.7, seedHash(n, 21u));
+    // (D13008: dressed, its shore also bends in the large, by lot, on squares turned off the grid's: over even ground the
+    // grid's eight ways show else as straight sides and corners. Where the land rises it stays the land's.)
+    if (u_line > 0.0) {
+      // (And close in, where a cell is many points of the screen, less ragged by the cells: its dress frays it finer.)
+      rag *= clamp(5.0 * length(vec2(dFdx(pc.x), dFdy(pc.x))), 0.15, 1.0);
+      float turn = 0.3 + 0.9 * seedNumber(n, 28u);
+      vec2 q = vec2(pc.x * cos(turn) + pc.y * sin(turn), pc.y * cos(turn) - pc.x * sin(turn));
+      rag += u_level * (0.10 * shapeNoise(q * 0.035 + 5.1, seedHash(n, 26u)) + 0.045 * shapeNoise(q * 0.12 + 1.7, seedHash(n, 29u)));
+    }
     val = v.x <= u_level + rag ? max(0.0, u_level + rag - v.y) : 0.0;
     ext = val;
     float past = u_life.w - u_life.x - u_life.y;
@@ -589,7 +598,8 @@ void main() {
     vec2 qq = vec2((q.x * ct + q.y * st) / r / stretch, (-q.x * st + q.y * ct) / r * stretch);
     float pt = max(0.0, v_g.w), u2;
     // (D13007: one area from first to last: its shape goes by the direction from its middle, as uneven, and as finely, as it is far out.)
-    bool one = pt > 0.0 && pt < 0.5;
+    // (D13008: dried land, the same one area: how hard the drought bears on each place of it, domain/fields.ts dries.)
+    bool dry = v_g.w < -3.5, one = dry || (pt > 0.0 && pt < 0.5);
     if (one) {
       float d = max(length(qq), 1e-9), h = d / (1.0 + warp * clamp(1.6 * shapeNoise(qq * (1.15 * scale * (0.25 + 0.75 * sqrt(d)) / d) + vec2(5.3, 8.1), seedHash(n, 4u)), -1.0, 1.0));
       u2 = h * h;
@@ -616,6 +626,11 @@ void main() {
         return;
       }
       f = (1.0 - u2) * (1.0 - u2) * max(0.0, 1.0 + 0.3 * noise * shapeNoise(qq * 2.7 * scale, seedHash(n, 6u)));
+      if (dry) {
+        f = (1.0 - pow(u2, ${DRY_FLAT.toFixed(2)})) * max(0.0, 1.0 + 0.3 * noise * shapeNoise(qq * 2.7 * scale, seedHash(n, 6u)));
+        outV = vec4(v_c.w * f * v_g.x * ground * u_scale, v_c.w * f * ground * u_scale, 0.0, 1.0);
+        return;
+      }
       if (v_p.z > 0.0) { float e = clamp((shapeNoise(6.0 * qq * scale + vec2(1.7, 0.3), seedHash(n, 8u)) - 0.05) / 0.2, 0.0, 1.0); f = min(1.0, 4.0 * f) * (1.0 - v_p.z + v_p.z * e * e * (3.0 - 2.0 * e)); }
       if (v_g.w < -2.5) {
         // (D13007) One that stands for a flood that ran over the ground: arms along winding valleys (domain/fields.ts armsAt).
@@ -1021,7 +1036,7 @@ class FieldGL {
    * The conditions of `groups` laid into the part of the map at `offset` (`w` × `h`, what it shows now in `under`), from
    * the ground up, on the context's canvas. Their sums are kept in `kept` and used again while they stay the same.
    */
-  dress(groups: DressGroup[], under: TexImageSource, f: TerrainFrame, offset: [number, number], w: number, h: number, radiusKm: number, mask: FieldMask | null, whole: [number, number], unit: number, kept: DressSums): void {
+  dress(groups: DressGroup[], under: TexImageSource, f: TerrainFrame, offset: [number, number], w: number, h: number, radiusKm: number, mask: FieldMask | null, whole: [number, number], unit: number, kept: DressSums, heights: DressHeights | null = null): void {
     const gl = this.gl;
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     if (kept.gl !== this) { kept.sums.clear(); kept.gl = this; }
@@ -1058,7 +1073,7 @@ class FieldGL {
       passes.push({ dress: g.dress, tint: g.tint, much: g.much, opacity: g.opacity, sum: k.tex, full: this.floats ? 1 : g.full, sums: [sw, sh], res, pad: [offset[0] - x0, y1 - offset[1] - h], ...tiles });
     }
     this.dresser ??= new Dresser(gl);
-    this.dresser.draw(passes, under, f, offset, w, h, radiusKm, unit);
+    this.dresser.draw(passes, under, f, offset, w, h, radiusKm, unit, heights);
   }
   /** Lets sums go that are used no more. */
   forget(kept: DressSums, still: (name: string) => boolean): void { for (const [n, k] of kept.sums) if (!still(n)) { if (kept.gl === this) this.gl.deleteTexture(k.tex); kept.sums.delete(n); } }
@@ -1357,7 +1372,7 @@ export class FieldPictures {
    * The conditions of `groups` laid into the map as it stands on `ctx`'s canvas, one dress over the other as given
    * (from the ground up): each reads what is there and changes it. What the picture shows elsewhere is not touched.
    */
-  dressed(ctx: CanvasRenderingContext2D, groups: DressGroup[], f: TerrainFrame, radiusKm: number, mask: FieldMask | null, unit = 1, again = false): void {
+  dressed(ctx: CanvasRenderingContext2D, groups: DressGroup[], f: TerrainFrame, radiusKm: number, mask: FieldMask | null, unit = 1, again = false, heights: DressHeights | null = null): void {
     this.lastDress = { groups: groups.length, ms: 0 };
     if (!groups.length) { if (this.sums.sums.size && shared) shared.forget(this.sums, () => false); return; }
     const gl = fieldGL();
@@ -1381,9 +1396,9 @@ export class FieldPictures {
       if (!b) { const canvas = new OffscreenCanvas(w, h); b = this.beneath = { canvas, ctx: canvas.getContext('2d')! }; }
       if (b.canvas.width !== w || b.canvas.height !== h) { b.canvas.width = w; b.canvas.height = h; } else b.ctx.clearRect(0, 0, w, h);
       b.ctx.drawImage(ctx.canvas, ox, oy, w, h, 0, 0, w, h);
-      gl.dress(groups, b.canvas, f, [ox, oy], w, h, radiusKm, mask, [W, H], unit, this.sums);
+      gl.dress(groups, b.canvas, f, [ox, oy], w, h, radiusKm, mask, [W, H], unit, this.sums, heights);
       // (The graphics card let everything go in the middle: nothing is laid yet, so once more, or the map stays as it is.)
-      if (gl.lost) { for (const d of done) d.image.close(); return again ? undefined : this.dressed(ctx, groups, f, radiusKm, mask, unit, true); }
+      if (gl.lost) { for (const d of done) d.image.close(); return again ? undefined : this.dressed(ctx, groups, f, radiusKm, mask, unit, true, heights); }
       for (const g of groups) names.add(`${g.word}@${ox},${oy}`);
       if (whole) { this.lay(ctx, gl.canvas, [0, 0, w, h], [ox, oy]); break; }
       done.push({ image: gl.canvas.transferToImageBitmap(), from: [px0 - ox, py0 - oy, px1 - px0, py1 - py0], at: [px0, py0] });
