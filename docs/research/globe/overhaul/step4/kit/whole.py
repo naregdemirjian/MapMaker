@@ -1,7 +1,7 @@
 """The whole sky unrolled, and charts of three constellations (step 4's sheets).
-   python3 whole.py <out folder> <today's data/globe folder> <the new sky's folder> [<the real bright stars' list>]
-The new sky's folder holds sky-glow.webp and a stars file as the globe reads it (stars-points-earth.bin, from
-kit/whole-points.ts). Both skies are drawn alike: the glow through the globe's film (applook.py), each star a small
+   python3 whole.py <out folder> <the data/globe folder before> <the new sky's folder> [<the real bright stars' list>]
+The folder before holds stars-glow-2k.webp and stars-points.bin; the new sky's (data/globe now, or a build's folder)
+sky-glow.webp, sky-stars.bin and sky-stars-earth.bin. Both skies are drawn alike: the glow through the globe's film (applook.py), each star a small
 round spot holding its light. The sky is unrolled by the galaxy's own longitude (0 in the middle, rising leftward) and
 latitude. The charts: the list's stars to magnitude 5.3 as dots, in the frames of kit/sky-views.mjs's shots."""
 import sys, os, json, zlib, struct, numpy as np
@@ -14,7 +14,11 @@ LIST = sys.argv[4] if len(sys.argv) > 4 else os.path.join(os.path.dirname(os.pat
 os.makedirs(OUT, exist_ok=True)
 def glow_of(path):
     g = np.asarray(Image.open(path).convert('RGB')).astype(np.float32); return 2.0 ** (16 * g / 255 - 16)
-def stars_of(path):
+def stars_of(*paths):
+    """Several files' stars together."""
+    parts = [stars_in(p) for p in paths]
+    return np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts])
+def stars_in(path):
     """The stars' directions (the sky's own axes) and light (the star map's units times a steradian)."""
     f = open(path, 'rb').read(); assert f[:4] == b'STP2'
     n, w, h = struct.unpack('<iii', f[4:16]); raw = zlib.decompress(f[16:])
@@ -38,7 +42,7 @@ def unrolled(glow, stars, W=2000):
     img = img + np.stack([ndi.gaussian_filter(acc[..., c], 0.7, mode='wrap') for c in range(3)], -1)
     return Image.fromarray((A.film(img) * 255 + 0.5).astype(np.uint8))
 unrolled(glow_of(TODAY + 'stars-glow-2k.webp'), stars_of(TODAY + 'stars-points.bin')).save(OUT + 'whole-today.jpg', quality=90)
-unrolled(glow_of(NEW + 'sky-glow.webp'), stars_of(NEW + 'stars-points-earth.bin')).save(OUT + 'whole-new.jpg', quality=90)
+unrolled(glow_of(NEW + 'sky-glow.webp'), stars_of(NEW + 'sky-stars.bin', NEW + 'sky-stars-earth.bin')).save(OUT + 'whole-new.jpg', quality=90)
 # ---- the charts
 L = json.load(open(LIST)); S = np.array(L['stars'] if isinstance(L, dict) else L, float)
 ra, dec, mag = np.radians(S[:, 0]), np.radians(S[:, 1]), S[:, 2]

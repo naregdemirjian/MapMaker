@@ -186,7 +186,7 @@ export class GlobeRenderer {
   /** (D1024) What the meter's picture was drawn of: its size, the star's face in it, and how far the eye was open. */
   private meterOf: { w: number; h: number; star: Frame['meterStar']; stops: number } = { w: 1, h: 1, star: null, stops: 0 };
   /** The stars as points (starField), and the picture of the scene's size they are drawn into each frame. */
-  private stars: { vao: WebGLVertexArrayObject; buffers: WebGLBuffer[]; count: number; texelSr: number } | null = null;
+  private stars: { vao: WebGLVertexArrayObject; buffers: WebGLBuffer[]; count: number; texelSr: number; parts: { common: number; real: number; invented: number } | null } | null = null;
   private starLayer: Target | null = null;
   private maxPoint = 64;
   private linked = false;
@@ -421,8 +421,10 @@ export class GlobeRenderer {
    * The sky behind everything (D444): its glow (the Milky Way and the stars too faint to stand out) as a picture, its
    * light made linear on the card; and the stars, each a point of light kept on the card, drawn every frame where it
    * is (so that a star stays a sharp point however close the camera looks, and moves smoothly).
+   * (D1040) `parts`: the stars come in three runs, one after the other: those every world sees (the faint ones), the
+   * real bright stars (the real solar system's worlds see them), invented bright stars (an invented world's sky).
    */
-  starField(name: string, glow: ImageBitmap, stars: { w: number; h: number; x: Float32Array; y: Float32Array; light: Uint8Array }): void {
+  starField(name: string, glow: ImageBitmap, stars: { w: number; h: number; x: Float32Array; y: Float32Array; light: Uint8Array }, parts: { common: number; real: number; invented: number } | null = null): void {
     const gl = this.gl;
     const w = glow.width, h = glow.height;
     const out = this.texture2D(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, null, false);
@@ -466,7 +468,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.bindBuffer(gl.ARRAY_BUFFER, bLight); gl.bufferData(gl.ARRAY_BUFFER, light, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(this.vao);
-    this.stars = { vao, buffers: [bDir, bLight], count: n, texelSr: ((2 * Math.PI) / stars.w) * (Math.PI / stars.h) };
+    this.stars = { vao, buffers: [bDir, bLight], count: n, texelSr: ((2 * Math.PI) / stars.w) * (Math.PI / stars.h), parts };
   }
 
   private dropStars() {
@@ -504,7 +506,12 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     // (Their light added up, as much of it as shows.)
     gl.enable(gl.BLEND); gl.blendColor(pts, pts, pts, pts); gl.blendFunc(gl.CONSTANT_COLOR, gl.ONE);
     gl.bindVertexArray(st.vao);
-    gl.drawArrays(gl.POINTS, 0, st.count);
+    if (st.parts) {
+      // (D1040) The faint stars, then the bright ones of this kind of world.
+      const own = f.scene !== undefined, from = st.parts.common + (own ? st.parts.real : 0), n = own ? st.parts.invented : st.parts.real;
+      gl.drawArrays(gl.POINTS, 0, st.parts.common);
+      if (n > 0) gl.drawArrays(gl.POINTS, from, n);
+    } else gl.drawArrays(gl.POINTS, 0, st.count);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(this.vao);
     return true;

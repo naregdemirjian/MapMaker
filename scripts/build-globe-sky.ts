@@ -2,11 +2,13 @@
 // (src/globe3d/sky-maker.ts), in the form the globe draws (D444): the smooth light as a picture, the stars as points.
 // Nothing is read from any photograph or star map; the real bright stars for the real Earth's sky come from the list
 // scripts/sky-bright-stars.json made by scripts/fetch-sky-stars.mjs (Wikidata, public domain).
-//   node --disable-warning=ExperimentalWarning scripts/build-globe-sky.ts <out folder> [--size 4096] [--raw] [--no-webp] [--only stars|glow]
+//   node --disable-warning=ExperimentalWarning scripts/build-globe-sky.ts <out folder> [--size 4096] [--raw] [--no-webp] [--only stars|glow] [--quality 1]
 // Writes sky-glow.webp (the glow, `size` by half of it), sky-stars.bin (the faint stars, every world's),
 // sky-stars-own.bin (the bright stars by lot, for invented worlds) and, with the list at hand, sky-stars-earth.bin (the
 // real bright stars, for the real solar system's worlds). `--raw` also keeps the light as numbers (glow.f32, stars.f32)
-// for the step's kit to draw pictures from. About six minutes on four processors at 4,096.
+// for the step's kit to draw pictures from. Fourteen minutes on four processors at 4,096 (the stars half a minute,
+// the glow the rest). The glow's picture is kept without loss (`--quality 1`): a lossy one shows coloured blocks
+// through a long lens.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -130,7 +132,7 @@ if (!isMainThread) {
       let s = '';
       for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
       return btoa(s);
-    }, { data: Buffer.from(px.buffer).toString('base64'), W, H, quality: Number(value('--quality', '0.9')) });
+    }, { data: Buffer.from(px.buffer).toString('base64'), W, H, quality: Number(value('--quality', '1')) });
     await browser.close();
     const file = Buffer.from(b64, 'base64');
     writeFileSync(join(out, 'sky-glow.webp'), file);
