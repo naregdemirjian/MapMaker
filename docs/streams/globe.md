@@ -15,7 +15,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   Decided as the plan recommends (its section 6): our own sky everywhere, the real bright stars only from a list
   checked free; fine shapes by lot; glow true, with a setting to make it stronger; the Windows check after steps 1
   and 5 (the parent starts it). Each step is a sub-session at the highest effort (the user: usage does not matter
-  here); the parent starts the next when the last has joined, and sends the user its pictures.
+  here; **since 24 December by the work**, below); the parent starts the next when the last has joined, and sends the user its pictures.
 - 22 December 2026: **step 1 (light) built and joined** (D1001 to D1005): an invented planet shows its own star
   (size, colour, a face by rule), every world is lit by what its star gives, the camera three ways (As the eye, the
   default; True brightness; Everything visible, which is the picture as before), glare from true brightness. The
@@ -67,6 +67,14 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   oxygen: no violet rim round a Mars-like world (D1018).
 - 23 December 2026: **why the globe is paler than photographs** (the control room's finding): checked, and a proposal drawn
   outside the app, to be judged before step 3 (D1019; the sheet: `docs/research/globe/overhaul/step3/light.jpg`). Nothing of it is built.
+- 24 December 2026 (the control room, on the user's word): **effort by the work, no longer the highest for every step**
+  (`docs/STREAMS.md`, "Effort"). For what is left: step 3's first session, the clouds' look, `max`; its air and the
+  day's edge `xhigh`; step 4, our own sky, `xhigh` (it stands behind every picture of the globe; the Galaxy area's new
+  Milky Way, D3017, may lend its way of making one); the first session of step 5 and of step 6 `xhigh`; everything else
+  `high` (the light of D1019, steps 7, 8, 9 and 10, the later sessions of 5 and 6).
+- 24 December 2026: **the user wants the light of D1019**: shown the Earth today beside the trial's, they answered "Stronger
+  colours". **Next: the light** (`high`), with the three things to be better first (the brief's section 0: the day's edge, a dry
+  world's sand, clouds from low orbit), pictures before and after to the user; **then step 3**, whose pictures go through it.
 
 ## What the user asked for
 
@@ -91,6 +99,12 @@ In the user's words, added to as they give the tasks.
 - 22 December 2026, after the plan: "start with step 1 and do all the other steps automatically. And shift the
   model and effort to what you think is best. But I do not care much about usage since I have a lot, so do not do
   too cheap models, it's good to use effort on max and using fable and whatever if you need to"
+- 24 December 2026, for every session on the most able model: "I don't want to be wasting too much usage on things that don't need
+  much. But also don't worry about being too sleezy, I don't want any quality to reduce at all, but at the same time I don't think
+  just spamming [...] max effort on everything is actually going to make it any better. Some obviously might need max for the
+  biggest tasks, but yeah." (`docs/STREAMS.md`, "Effort")
+- 24 December 2026, asked whether the globe's colours should be stronger, as in the trial of D1019 beside today's globe:
+  "Stronger colours".
 
 ## What is yours
 

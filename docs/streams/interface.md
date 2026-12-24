@@ -43,6 +43,8 @@ keeps `CLAUDE.md`'s old routine: entries in `docs/DECISIONS.md`, `docs/DEVELOPME
   grouped, narrowed and changed many at once (D690: an `Ask` of Find's may hold several types, `typesAsked()`).
   The Story line's chart stands in Presentation › Charts, with a second kind, a timeline (D691: `src/ui/charts/`). History's
   timeline is drawn by the page's own parts (D692). The date viewed is `--now`, white, on everything that shows time.
+- 24 December 2026: **the top bar in one row** (from 1,880 wide): the project's name gives way, after Find, to the map's chooser, the branches and
+  the buttons, which lay over one another with several maps or branches (mended by the control room, D12004).
 - The drafts before it, the plan (D660) and the sketchbook (D661), are not built: the user wanted neither.
 
 ## What the user asked for

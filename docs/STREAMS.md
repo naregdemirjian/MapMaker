@@ -43,7 +43,7 @@ This page is the user's standing leave for an area's session to push to its own 
    commits only; a merge needs the whole history, 10 seconds).
 2. **Take in the joined copy before each step**:
    `git fetch --depth=100000 origin claude/new-features && git merge -m "[skip ci] <area>: the joined copy taken in" FETCH_HEAD`
-3. Do the step, by `CLAUDE.md`'s routine. Every commit's title carries `[skip ci]`: a push without it starts
+3. Do the step, by `CLAUDE.md`'s routine. Every commit's title carries `[skip ci]`, a merge's too (`git merge -m "[skip ci] …"`; `git pull` writes one without): a push without it starts
    Windows and Mac builds of an hour or two on any `claude/` branch.
    **Push to your own branch every half hour or so, finished or not** (not into the joined copy): when the allowance
    runs out everything stops at once, and only what is pushed is sure to be there afterwards. Before each such push
@@ -108,8 +108,30 @@ A large task goes to a sub-session, made by the area's parent session with `crea
 repository, `source_revision` and `outcome_branch` the area's branch, the title "<Area> · <step>", and a prompt
 that names the step and tells it to read `CLAUDE.md`, this page and the area's page first. **One session of an
 area works at a time**; two at once only on parts that share no files. A session ends by joining (step 4) and by
-writing where things stand on the area's page. **Always pass the effort**: `max`, the user's
-wish for every sub-session (22 December); one started without it ran at low effort, by its own word.
+writing where things stand on the area's page. **Always pass the effort** ("Effort", below).
+
+## Effort
+
+The user, 24 December: no usage wasted "on things that don't need much", and no quality lost either; "max" only
+"for the biggest tasks". So a sub-session on the most able model gets its effort by its work (D12005):
+
+| Effort | For |
+|---|---|
+| `high` | the usual: a step with a plan and a brief, its looks judged by eye |
+| `xhigh` | the few hard ones: a new core of the drawing, or many parts that must fit together at full speed |
+| `max` | only the biggest, where a look is made that much else will stand on; named on the area's page beforehand |
+| `medium` | small, well-described work: a mend whose cause is known, tests, moves, records |
+
+- **Pass it every time** in `create_session`: one started without it ran at low effort, by its own word.
+- **The mark never sinks to save usage.** What falls short after a second try goes, that part alone, to a fresh session
+  one level higher.
+- **The main session plans, briefs and judges**; long building goes to a sub-session. A step gets a fresh session and
+  a brief that holds all it needs: the aim, the files, the pictures, what was tried, the mark to pass.
+- **A sub-session reports once, at its end**, or when truly stuck: a session woken after an hour's rest pays for its
+  whole conversation again.
+- **No helpers inside a session to look over its own work**: the main session is the second pair of eyes.
+- Tests and checks stay as they are.
+- Sub-sessions on the second model stay at `max`, as the user set them (22 December).
 
 ## The control room
 

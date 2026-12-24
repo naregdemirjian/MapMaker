@@ -3,6 +3,74 @@
 Entries about the streams themselves: how the areas are kept apart, joins into `main`, areas added or closed.
 Newest first. The rules: `docs/STREAMS.md`.
 
+### D12005. Effort by the work, not the highest for everything (24 December 2026)
+
+**Why.** The user, 24 December, 07:28 UTC, in answer to my question whether Globe, Star maps, Disasters and Map Studio start again when
+the most able model's allowance is back (08:00 UTC): "also can you make sure all the sessions that are waiting for [it] actually
+efficiently use [its] effort well since I don't want to be wasting too much usage on things that don't need much. But also don't worry
+about being too sleezy, I don't want any quality to reduce at all, but at the same time I don't think just spamming [it at] max effort on
+everything is actually going to make it any better. Some obviously might need max for the biggest tasks, but yeah." Taken as a yes to
+the start, and told so, half an hour before it.
+
+**Measured** (each session's own record; its tokens at list price, in dollars, as a yardstick only: the user pays by allowance):
+
+| Step | Effort | Yardstick |
+|---|---|---|
+| Disasters 1, 2, 3 | `high` | 32, 32, 33 |
+| Disasters 4 | `high` | 45 |
+| Disasters 5, a larger step | `max` | 164 |
+| Globe 1, light | `max` | 117 |
+| Globe 2, heat, and what followed | `max` | 178 |
+| Star maps L2, L3, L6 | none given: low | 29, 18, 22; a second or third round for L2 and L6 |
+
+Different steps, so no fair race. The four at `high` came out good for about a quarter of the usage of the one at `max`, but each left small
+faults that the next step mended (a drought's look among them, D12003), and the one at `max` is the best of the area, after a round
+sent back too. What ran low came back for more rounds. The makers' own guidance for this model: start at `high`, where most of the gain has
+arrived; above it the gains are uneven; the highest is for the rare task where usage does not matter. So `high` is the usual, **and the
+judging must be strict**: what falls short goes one level higher, that part alone.
+
+**The rule**: `docs/STREAMS.md`, "Effort"; what is left of each area has its effort on the area's page: one session at `max` (the
+clouds' look on the globe), a few at `xhigh` (all the globe's), the rest at `high`. My guess, not a promise: less than half of what `max` for
+everything would use.
+
+**Only the user can set** the effort of a session that exists: the main sessions of Globe and Star maps stand at `max`, Map Studio's at
+`high`, Disasters' has none (low). Asked for `high` in the first two and the last.
+
+**Not touched**: tests and checks; the second model's sub-sessions, at `max` as the user set them (22 December).
+
+### D12004. Everything finished joined into `main`; a Mac test build (24 December 2026)
+
+**Why.** The user, 24 December: "ok update my app today, don't use fable since i don't have any usage left though. This is just a
+test build so don't worry if anything goes wrong."
+
+**What.** `main` went forward from `6714f7f9` (D660) to the joined copy as it stood, `e45f4da9`, 957 commits: D661 to D693 and all the
+areas' finished steps, the galaxies' new look for new Milky Way maps with them (D3017). Then the mend below. Nothing half built is in it.
+
+**Mended on the way** (seen in the pictures below; `src/ui/styles.css`, one word each in `Bars.tsx`, `StarPanels.tsx`, `Branches.tsx`): in the one
+row at the top of a wide window (from 1,880, the user's 1,916) the project's long name kept all its width, and with several maps or
+with branches the map's chooser and "Branches" lay over Find and Undo: 13 of 48 cases measured, now none of 81 (three
+projects; the whole story, a chapter, Plan; 1,000 to 2,560 wide). The name gives way first (…; whole on hover), as it already did
+while Find steps. Under 1,060 "Branches" is left to the Events menu. Left for Star maps: that screen's bar still runs over itself
+under 1,200 wide, as before (1,280 and 1,440 are mended).
+
+**Checked.** At `e45f4da9`: build, type check, all 2,446 tests. **Projects made by the app before (the six examples and an empty one, some
+896,000 rows) opened in the new**: not a row lost or changed; the file's format goes from 16 to 18, a backup is made first and is
+whole; the app before then says that a newer one is needed. Every map of theirs photographed in both apps on the same date: the
+same but for the panels round it, and the Solar System side by side, laid out anew (D5000).
+**The Mac build**: run 51534793787, of `3591af10` (the mend in it; all 2,446 tests pass there too), green: the desktop app's own test and the globe
+through the Mac's graphics; its pictures looked at; the installer 199 MB. (A first run of `e45f4da9` stood in GitHub's queue for a quarter of an
+hour and was stopped.)
+**Not checked**: the user's own Mac, above all the new galaxies' speed and Play with borders on the globe; saving online on real computers.
+
+**The most able model** was not used, by the user's word. Its four main sessions sleep on (Star maps, Map Studio, Globe, Disasters); their own reminders of
+24 December (08:20 to 08:32 UTC) are paused and mine wakes nobody: they start again when the user says so. What they were to
+judge before an update they judge for the next one.
+
+**Found besides.** Some areas' merges without `[skip ci]` ran the long Windows tests on GitHub (ten since 22 December, all red or
+stopped). Red by four tests, not by the app: `flat-linked` starts a `.sh` (two), `ui-style`'s list of files is written with `/`,
+`view-fields` deletes a folder whose database is open. To be mended before a full Windows run is wanted (the installer alone is not
+touched by it). `docs/STREAMS.md` now says it of merges too.
+
 ### D12003. Four main sessions out until Thursday (22 December 2026)
 
 **Why.** The allowance the main sessions ran on was used up at 18:51 UTC, until Thursday 24 December 08:00 UTC. The
@@ -104,6 +172,7 @@ globe's own work since 16:42 UTC. A single piece can be taken back by itself if 
   three plain faults beside the curve; the first (the ground counts its own light as the sky's) read in the code here: so it
   is. To be better before it goes in: the day's edge (the photographs have orange under the blue, the trial hardly any, and
   the Sun a larger white blob than today), a dry world's lemon sand. Shown to the user, whose choice it is; nothing built before.
+  **The user's answer** (24 December, 07:47 UTC, to today's Earth beside the trial's): **"Stronger colours"**. It goes in first, before step 3.
 - **For Map Studio, on Thursday, seen on the way** (old faults, nothing built): a quick barren moon and a quick gas giant have
   blue rivers on their flat maps (`climateOf` knows both as `barren`); a quick frozen world is white by its palette but, by its
   climate, bare land within 30 degrees of its equator ("Photo", the satellite colours).

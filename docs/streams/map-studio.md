@@ -113,6 +113,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 23 December 2026: **the line of a planet's land in detail counts on through its colours and goes when they are there
   (D4020)**; since D502 it had stayed at 85 % for good, in `main` (D660) too. Every way it can go is tried in the app by
   `docs/research/map-studio/land-in-detail/lands.e2e.ts`.
+- 24 December 2026 (the control room, on the user's word): **effort by the work** (`docs/STREAMS.md`, "Effort"): the small
+  faults left go together into one fresh session, `high`.
 
 ## What the user asked for
 
