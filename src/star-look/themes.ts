@@ -172,9 +172,9 @@ function theme(id: string, name: string, note: string, diff: LookValues, palette
 export const DEFAULT_THEME = 'deep-field';
 /**
  * (D6004) The theme a new star map starts in. `createStarMap` writes it into the new map whenever it is not
- * DEFAULT_THEME, so changing it changes new maps only.
+ * DEFAULT_THEME, so changing it changes new maps only. (D6016) Deep space, since every picture of a map draws it.
  */
-export const NEW_MAP_THEME: string = 'deep-field';
+export const NEW_MAP_THEME: string = 'deep-space';
 
 export const THEMES: Theme[] = [
   // (D6005) The realistic view: space drawn by light (render-engine/star-space.ts). Its `background.*` values are what
