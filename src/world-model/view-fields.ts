@@ -10,8 +10,11 @@
 // (`carryView`), and a change of them alone is written without being a step. (The views kept on this computer, a
 // planet map's Map or Terrain and a map of space's Orbits or Chart, need none of this: ui/map-views.ts.)
 
-/** The parts of a map's settings that say only how it is seen: [group, name]. */
-export const VIEW_FIELDS: ReadonlyArray<readonly [string, string]> = [['flat', 'close'], ['flat', 'heights'], ['flat', 'hour'], ['flat', 'tilt'], ['flat', 'view']];
+/**
+ * The parts of a map's settings that say only how it is seen: [group, name]. (D3020) A galaxy's view from above too, made
+ * once the map is open: a picture of what the map has, told to be of its shape or not used, and no change of the map.
+ */
+export const VIEW_FIELDS: ReadonlyArray<readonly [string, string]> = [['flat', 'close'], ['flat', 'heights'], ['flat', 'hour'], ['flat', 'tilt'], ['flat', 'view'], ['space', 'face']];
 
 type Obj = Record<string, unknown>;
 const parse = (settings: string): Obj | null => {

@@ -1,7 +1,7 @@
 // Settings stored with each world (map_space.settings, JSON).
-import { appearanceOf, galaxyRenderOf, type GalaxyAppearance, type GalaxyRender } from '../space/galaxy-look.ts';
+import { appearanceOf, galaxyRenderOf, galaxyShapeKey, type GalaxyAppearance, type GalaxyRender } from '../space/galaxy-look.ts';
 import { summaryClamped } from '../space/galaxy-options.ts';
-import { designOf, designKnown, summaryOf, type GalaxyDesign } from '../space/galaxy-design.ts';
+import { designOf, designKnown, faceOf, summaryOf, type GalaxyDesign } from '../space/galaxy-design.ts';
 import type { MapSpaceRow } from './schema.ts';
 import { terrainLookOf, type TerrainLook } from '../terrain/look.ts';
 import { cleanSeaLevel, type SeaLevelPoint } from '../terrain/sea-level.ts';
@@ -260,6 +260,9 @@ export function spaceSettingsOf(space: MapSpaceRow | null | undefined): SpaceSet
       ...(g.baked === true ? { baked: true } : {}), ...(g.appearance ? { appearance: appearanceOf(g.appearance) } : {}), ...(render ? { render } : {}),
       ...(design ? { v: 2 as const, design } : {}),
     };
+    // (D3020: its view from above made after the map was opened, kept beside it: view-fields.ts.)
+    const late = design && designKnown(design) ? faceOf((o as { face?: unknown }).face) : null;
+    if (design && late && late.shape === galaxyShapeKey(gal)) gal.design = { ...design, face: late };
     return { catalogue: 'galaxy', radiusLy: gal.kind === 'milkyway' ? 60000 : Math.round(gal.radiusLy * 1.2), galaxy: gal, look };
   }
   return { catalogue: 'nearby', radiusLy: typeof o.radiusLy === 'number' && o.radiusLy > 0 ? o.radiusLy : 50, look };

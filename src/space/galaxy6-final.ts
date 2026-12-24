@@ -240,6 +240,6 @@ export class Final6 {
     const { galaxy: g, card } = this; g.lent = false; this.made.clear(); this.small = null;
     if (!card.gl.isContextLost()) { this.letPart(); this.whole?.free(); card.free(this.taken); }
     this.whole = null; this.taken = null;
-    if (this.own) g.free(); else if (g.now) { const n = g.now.near; g.now.rest(); g.now.only = null; if (n) { n.only = null; n.most = this.most ?? n.most; } }
+    if (this.own || g.orphan) g.free(); else if (g.now) { const n = g.now.near; g.now.rest(); g.now.only = null; if (n) { n.only = null; n.most = this.most ?? n.most; } }
   }
 }

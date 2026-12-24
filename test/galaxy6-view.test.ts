@@ -9,7 +9,8 @@ import { birthGround, birthsOf, type GasMap } from '../src/space/galaxy6-births.
 import { foundation6 } from '../src/space/galaxy6-foundation.ts';
 import { WHOLE, packed, type Born6 } from '../src/space/galaxy6-make.ts';
 import { milkyWayPlan } from '../src/space/galaxy6-plan.ts';
-import { DRAFT, draws6, galaxyLens, lensNote, look6, newMilkyWay, setLook6, TINY } from '../src/space/galaxy6-view-on.ts';
+import { SOFT } from '../src/space/galaxy6-soft.ts';
+import { DRAFT, draws6, finesOf, galaxyLens, lensNote, look6, newMilkyWay, setLook6, TINY } from '../src/space/galaxy6-view-on.ts';
 import { askGround, birthsWork, halves } from '../src/space/galaxy6-view-work.ts';
 import { type Eye6, FAR_OFF, longLens } from '../src/space/galaxy6-photo.ts';
 import { RADIUS } from '../src/space/galaxy6-settings.ts';
@@ -43,7 +44,9 @@ test('on: the Milky Way of every new map and the studio\'s own galaxies, seen by
   const old: GalaxySettings = { ...DEFAULT_GALAXY, kind: 'invented', seed: 7 }, studio: GalaxySettings = { ...old, v: 2, design: newDesign(old, 5) };
   assert.ok(draws6(MILKY_WAY)); assert.ok(draws6(studio)); assert.equal(draws6(DEFAULT_GALAXY), false); assert.equal(draws6(old), false); assert.equal(draws6(null), false);
   assert.equal(galaxyLens(MILKY_WAY), FAR_OFF); assert.equal(galaxyLens(old), CAMERA_DISTANCE); assert.equal(galaxyLens(undefined), CAMERA_DISTANCE); assert.deepEqual(lensNote(MILKY_WAY), { lens: FAR_OFF });
-  setLook6('tiny'); assert.deepEqual(look6(), { ...TINY, of: 'all' }); setLook6('tiny', 0); assert.equal(look6()!.quick, 0);
+  setLook6('tiny'); assert.deepEqual(look6(), { soft: SOFT, ...TINY, of: 'all' });
+  // (D3020: a soft picture first for the studio's galaxies, not for the Milky Way, which has its picture from above meanwhile)
+  assert.equal(finesOf(studio).soft, SOFT); assert.equal(finesOf(MILKY_WAY).soft, undefined); setLook6('tiny', 0); assert.equal(look6()!.quick, 0);
 });
 
 test('whatever the lens, what the eye circles is as large and as far across the picture', () => {

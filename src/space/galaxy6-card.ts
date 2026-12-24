@@ -126,7 +126,12 @@ export class Card6 {
     const gl = this.gl, on = gl.TEXTURE_3D, p = this.pic(n, n, gl.R16F, true, null, high, false, levels);
     gl.texParameteri(on, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(on, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.texParameteri(on, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return p;
   }
-  meaned(p: Pic): void { const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_3D, p.tex); gl.generateMipmap(gl.TEXTURE_3D); }
+  /** Maps of n by n cells (a power of two), so many beside one another, to be drawn and then `meaned`: with their means over blocks of 2, 4, 8 .. cells. */
+  layers(n: number, many: number, levels: number): Pic {
+    const gl = this.gl, p = this.pic(n, n, gl.RGBA16F, true, null, many, true, levels);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return p;
+  }
+  meaned(p: Pic): void { const gl = this.gl, on = p.apart ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_3D; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(on, p.tex); gl.generateMipmap(on); }
   /** Lays numbers in the first rows of a picture. */
   fill(p: Pic, data: Float32Array | Uint32Array | Uint16Array, rows = p.h): void {
     const gl = this.gl, n = data.length / (p.w * rows), whole = data instanceof Uint32Array;

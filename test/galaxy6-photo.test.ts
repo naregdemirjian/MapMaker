@@ -9,7 +9,7 @@ import { FAR_GALAXIES, FRONT_STARS, SKY, SKY_NUMBERS, skyDirections, skyInView }
 import { drawnShare, faintestOld, LAWS_WIDE, lawTables, LN_AGE_SPAN, OLD_STARS, youngShare, LAWS_HIGH, strayedShare } from '../src/space/galaxy6-photo-stars.ts';
 import { armsLight, curveOf, DEVELOP, heldShare } from '../src/space/galaxy6-photo-tone.ts';
 import { MOST_FRONT, PLAIN_PRINT, printOf } from '../src/space/galaxy6-print.ts';
-import { milkyWayPlan, studioPlan } from '../src/space/galaxy6-plan.ts';
+import { dials6, milkyWayPlan } from '../src/space/galaxy6-plan.ts';
 import { newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { applyStart, startById } from '../src/space/galaxy-starts.ts';
 import { MILKY_WAY_6, RADIUS, settings6 } from '../src/space/galaxy6-settings.ts';
@@ -74,7 +74,7 @@ test('the table of a cluster\'s stars holds the lightest and the heaviest that c
 });
 
 test('a made galaxy\'s plain numbers are those of the study\'s camera', () => {
-  const made = { ly: 1, unit: 0 } as unknown as Made6, of = (name: string): Held6['facts'] => { const { s, ly } = name === 'milky-way' ? milkyWayPlan() : studioPlan(start(name)); return heldOf({ ...made, ly, unit: s.unit }, s).facts; };
+  const made = { ly: 1, unit: 0 } as unknown as Made6, of = (name: string): Held6['facts'] => { const { s, ly } = name === 'milky-way' ? milkyWayPlan() : { ly: 1, s: settings6({ ...dials6(start(name)), shape: undefined }) }; return heldOf({ ...made, ly, unit: s.unit }, s).facts; };
   for (const [name, heart, wide, thin] of [['milky-way', 60, 0.096, 0.144], ['m51', 47.55, 0.12632, 0.18947], ['lens', 194.5, 0.16, 0.24], ['fleecy', 30.26, 0.17143, 0.25714], ['ragged', 2, 0.072, 0.72]] as const) {
     const f = of(name); near(f.heart[0], heart, 0.002, `${name}, its heart`); near(f.heart[1], wide, 0.001, `${name}, how wide it is`); near(f.thinDeep, thin, 0.001, `${name}, its thin glow`); assert.deepEqual([f.oldDeep, f.length, f.thrown, ...f.young], [0.3, 3.3, 0.5, 19.5, 8, 2.2], name);
   }
