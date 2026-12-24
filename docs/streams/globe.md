@@ -265,6 +265,30 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   **For step 5**: a new shadow on the air uses `eclipseSky`; the star's colour reaches the air through its light
   alone, so two suns sum the direct light per star while the air's tables stay one per air; under a deck the
   planet's air is the air above the deck while clouds are on.
+- 24 December 2026: **step 4's third round, "the sky, third round": better than the second and in place on
+  `claude/globe` (not yet in the joined copy: the last lines say why); three of its marks not reached, and no
+  further round** (D1049 to D1052; pictures:
+  `docs/research/globe/overhaul/step4/round3/`, sheets 1 to 5: the sky before, the second round and now side by side;
+  sheet 4 beside the photograph, sheet 5 in the app itself). Wrapped up on the user's wish of the evening (usage): the try in hand finished, what
+  is better kept. **Better, by the numbers and by the eye**: dark clouds are flecks, threads and veils, no longer ink
+  blots (each cloud's gas run together, D1049); the light between them is mottled by thin dust in sheets, no grain
+  laid over (D1050); the middle is whiter and a little rose (the glow's own colour, D1051: red over green within 5 %
+  of the sky before's in every region, 14 % before); the band's light within 0.75 to 1.33 of the sky before's in
+  **81 boxes of 90** (77; the mark 85); **Carina 0.69** (0.52; the mark 0.8); **north of the rift 1.53** (2.11; the
+  mark 1.33); the Coalsack 0.68 (the sky before 0.66); the light's unevenness between the clouds 0.81 to 1.07 of the
+  sky before's at three sizes (the mark 0.7 to 1.4; 0.65 at the least before). Kept: sharp through a long lens,
+  400,000 stars, the real constellations, no seam, no pinch, the glow's mean 0.01409, files 4.2 MB (3.6 before; the
+  limit 5), the build nine and a half minutes. **Open, said plainly** (beside the sky before and the photograph ours
+  is still the made one): the far dark lane is an even bar, not ragged masses; the flecks are many and alike, and the
+  darkest masses stand where the lists are crowded; **no bright clouds of stars** (not built; where they stand our
+  boxes are the dim ones: two causes to try are in D1052); Carina and the rift's north (the list has no distances:
+  thirteen tries, none kept); the dusty lane away from the middle is bluer than the real one. **No new source**
+  (Wikidata's places as before). **Checked**: the type check, all 2,590 tests with the joined copy taken in, the
+  build, the new sky in the app (sheet 5); **the Windows check `globe` passed** (21:56 UTC, once), **but on it the
+  scenes' programs took 6.1 to 7.1 s to prepare (1.5 to 2.2 s before; ready after 11.8 s)**: that came with step 3d's
+  programs on the same branch, not with the sky (D1052). **So the sky is on `claude/globe`, with the joined copy taken
+  in, and not yet in the joined copy**: this session did not push it there, since that push would carry step 3d's
+  slower programs in before their own Windows check. The main session's to decide.
 
 ## What the user asked for
 

@@ -455,6 +455,152 @@ known**. **Tests**: `test/globe3d-weather.test.ts` (eleven), the shader test's c
 billows alone (small dots: the great clusters went). Heaps at half the Earth's thickness with thin poles (measured:
 mean 0.105 against 0.214; from afar a planet looked dusted, not clouded).
 
+### D1052. The sky's third round in place: what is better, what still falls short (24 December 2026)
+
+**Why.** The third round's six points (threads for billows, mottled light, bright clouds of stars, a whiter middle,
+Carina and the rift's north, the Coalsack), each with a number to reach. In the evening the user asked all running
+work to be finished (usage): the try in hand was finished, what is better than the second round is kept, and what
+still falls short stands here as open.
+
+**What.** `data/globe/` holds the sky the maker makes now (D1049 to D1051 and one rule more, below): 4.16 MB together
+(the glow 2.50, the faint stars 1.56, the bright stars' two runs 0.05 and 0.04; the real ones' file is the same byte
+for byte); three new sums in the data list's `globe-sky`. The whole build: **562 s on four processors** (609 before).
+**The old lists' clouds bring hardly any dust of their own** (`KNOWN_RULES`: `old` 0.15 → 0.03, `crowdOld` 0.1 → 0,
+`denseOld` 0.5 → 1). Measured, not reasoned: the band in cells of 10° by 3°, the dimming still needed there (the
+model without known clouds over the sky before) fitted to the three kinds of listed cloud: a clump a square degree
+needs 0.93, an atlas cloud without clump 0.45, **a cloud of the old lists −0.10: nothing** (explained 0.61). They are
+the small dark things seen by eye; the wide dimming belongs to the atlas's clouds standing at the same places.
+
+**Measured** (the whole sky, `round3/kit/marks.py`, whose head says how each is taken; ours over the sky before):
+
+| Mark | To reach | Second round | Now |
+|---|---|---|---|
+| The band's light in 90 boxes within 0.75 to 1.33 | 85 | 77 | **81** |
+| Carina's plane (l −60° to −80°, b −1.5° to −5°) | 0.8 or more | 0.52 | **0.69** |
+| North of the rift (l 20° to 40°, b 1.5° to 5°) | 1.33 or less | 2.11 | **1.53** |
+| The Coalsack over the band beside it (the sky before: 0.66) | 0.55 to 0.70 | 0.67 | 0.68 |
+| The middle's colour in six regions: red over green | close | ×1.02 to 1.14 | **×0.97 to 1.05** |
+| The same: blue over green | close | ×0.87 to 1.10 | **×0.96 to 1.07** |
+| Unevenness between the clouds at 1/3°, 2/3°, 4/3°: the band | 0.7 to 1.4 | 0.77, 0.91, 0.93 | 0.94, 0.89, 0.83 |
+| The same away from the middle | 0.7 to 1.4 | 0.65, 0.80, 0.84 | **0.89, 0.88, 0.81** |
+| The glow's mean over the sky (the sky before 0.01374) | 0.0137 to 0.0143 | 0.01415 | 0.01409 |
+
+The nine boxes still off: the far side at l 140° to 160° (1.92 in the lane, 1.50 south of it: too bright); Cygnus's
+north (0.71, 0.66); just north of the lane at l 20° to 40° (1.53), 0° to 20° (1.36) and −20° to −40° (1.34); Carina
+(0.67 in the lane, 0.69 south of it). The Coalsack was within its mark by this measure already; nothing was done for it.
+**Kept, measured again**: 400,417 stars to magnitude 10 (9,239 to 6.5); no seam (the light's step across it 0.003
+in its logarithm; between any two neighbouring columns 0.010) and no pinch (round the rows nearest each pole the
+light varies by 0.007); sharp through a lens of 12° (finer than the second round, no blocks); the picture on the
+card the same size and 442 more star points of 400,000; the maker's form as it was (`new Sky(galaxy, place)`,
+`glowToward`, `stars`). **Not measured again**: a frame's time (nothing of the drawing changed).
+
+**Pictures**: `docs/research/globe/overhaul/step4/round3/`, five sheets (`kit/sheets.py`): the middle at the usual and
+a wide lens (1), above the middle and south of the lane through a lens twice as long (2), the rift and Carina (3), each
+as three skies side by side (the sky before, the second round, now), and the sky now beside a photograph (4; ESO/S.
+Brunier, to judge by only, as D1048). They are drawn by the kit as the app's eye camera shows the sky in the dark
+(the globe's own film and star spots), not photographed in three copies of the app as the second round's were;
+sheet 5 is the sky now photographed in the app itself (the middle, low orbit over the night side): the same sky.
+
+**By my eye, strictly.** Better than the second round: the dark clouds are flecks, threads and veils and no longer
+ink blots; the light between them is mottled; the middle is whiter and a little rose, no longer brown; the rift has
+its dark mass north of the lane. **Still plainly the made sky beside the sky before and the photograph**: (1) the
+far dark lane is an even bar where the real one is ragged masses; (2) the small flecks are many and alike ("pepper"),
+and the darkest masses stand where the lists are crowded, not where the real clouds are darkest (the list has no
+darkness); (3) **no bright clouds of stars**: not built. Found on the way: where they stand our boxes are the dim
+ones (Cygnus's north 0.66 to 0.71, Scutum south of the lane 0.78, Carina 0.67 to 0.69, Vela's south 0.76). Two causes
+to try later: the Local Arm seen along its length is too weak and short in the model (Cygnus, Vela), and the dust by
+lot knows nothing of the real windows (Scutum, Sagittarius, Norma: their places are in Wikidata); (4) Carina and the
+rift's north, below.
+
+**Tried and not kept** (Carina and the rift's north; each one whole band at 4 dots a degree, the 90 boxes counted;
+the kept rule gives 83 there). No dust between the listed clouds: 73. That and heavier clumps: 78. All listed clouds
+within 0.8 kpc: 72 (the rift's north 1.17, but the lane 0.5 to 0.6). Within 1.2 kpc: 76. Clouds taken to stand lower, so nearer: 78.
+The great clouds nearer the wider they spread on the sky: 77 and 79. Narrower veils with it: 78, 76. More dust
+between, lighter clumps: 78, 75. The dust between nearer: 79. The arms' lanes of gas 0.3 kpc inward of their stars:
+76 against 82. **The cause stands: the list has no distances.** Wikidata gives one for 8 dark nebulae and some
+1,600 mostly far radio clouds, and of the glowing clouds' 135 several are plainly wrong; nothing in the catalogue
+(spread in latitude, a cloud's spread, its count of clumps) and nothing in the model (the gas along the line) tells
+Aquila's near clouds from Carina's far ones.
+
+**Checked**: the type check; all 2,590 tests, with the branch and the joined copy taken in; the build; the new sky in the app itself, in the test
+browser at the user's window (sheet 5: the middle and low orbit over the night side; Carina looked at too).
+**The Windows check `globe`**, once (run 51674010718, 21:56 UTC, on the sky together with step 3d's work of the
+same branch): **passed**, no drawing lost, the meter 0.283 as before. **But the scenes' programs took far longer to
+prepare there**: the Earth's 6.1 s, an invented planet's 6.5 s, a hot world's 7.1 s (1.5, 1.8, 2.2 s at the last
+check, D1074); ready after 11.8 s (4.7 to 8.9 before). Between the two checks the scene's programs were changed by
+step 3d's two commits alone (clouds with height, behind their switch); the sky's picture has the size it had and
+is read with the other pictures in 1.5 s. Not the sky's, not mended here, told to the main session. **For that
+reason the sky is not pushed into the joined copy by this session**: it would carry step 3d's slower programs in
+before their own Windows check. `claude/globe` holds the sky with the joined copy taken in and every check passed;
+the join is the main session's to make (or step 3d's, with its own).
+
+### D1051. The glow's own colour: what is left when the bright stars stand alone; the dust's reddening; a whiter bulge (24 December 2026)
+
+**Why.** The middle was warmer and browner than the real one (red over green 2 to 14 % high by region, blue over
+green up to 13 % low), and along the dusty plane the glow had a lilac tint.
+
+**What** (`sky-maker.ts`). (1) **The glow takes the colour of the stars truly left in it.** The stars to magnitude 10
+are drawn as points, and they are each kind's brightest: of the young stars the hot blue ones, of the old the red
+giants. What is left for the glow near the eye is the faint yellow and orange dwarfs of either kind; only far off is
+it the whole kind's colour. Two tables beside the shares of light (`tintYoung`, `tintOld`: the colour of the stars
+fainter than a magnitude, against the whole kind's), from the same count of stars by brightness and each
+brightness's temperature (`OLD_TEFF` new: giants, the clump, the turn-off, dwarfs; round numbers). (2) **The dust
+reddens by the textbooks' law** (Cardelli, Clayton and Mathis 1989, read through the picture's three colours: 0.84,
+1, 1.32; the red set to 0.80 by the fit below): `DUST_COLOUR` was 0.74, 1, 1.24. (3) **The bulge's light is no
+single glowing body's**: red giants give most of its red, yellow-white dwarfs most of its blue, so it has less green:
+`BULGE_COLOUR` 1.283, 0.927, 0.958 (before: 1.27, 0.94, 0.80), set by the same fit.
+
+**Measured** (six regions about the middle, ours over the sky before; a coarse run for each try, then the whole sky):
+the mean miss in red over green 9.5 % → 2.3 %, in blue over green 6.8 % → 3.7 %; by region in D1052's table. The
+fit is of three numbers for the whole sky, none for a place. **Not cured: the tint along the dusty lane away from
+the middle.** Blue over green in the lane (b ±1.5°), box by box round the sky, is 1.12 times the sky before's on the
+mean (1.16 before), up to 1.38 at l 20° to 60° and on the far side; red over green there is now a little low (0.95).
+
+**Tried and not kept**: the tints alone (red 8 % off); the law's own red 0.84 with the old bulge (the lane 9 % too
+little red, the bulge 15 % too little blue); a bluer inner disc as well (no better: 2.7 and 4.0 against 2.2 and 4.2).
+
+### D1050. The thin dust is uneven on the sky: sheets stretch by stretch (24 December 2026)
+
+**Why.** Between the clouds the glow was smooth where the real one is mottled all over; grain laid over a picture
+is not allowed (D194). The cause the maker lacked: thin gas is no even haze, it stands in sheets and shreds of every
+size.
+
+**What** (`sky-maker.ts`: `sheetsToward`, `unevenAt`). The way outward is taken in 13 stretches, each 1.6 times the
+one before, from 0.04 kpc. Each stretch holds its share of the thin dust by lot, uneven over the sky at every size
+from 0.16 kpc (at the stretch's own distance) down to two dots of the picture, **as uneven at small sizes as at
+large ones** (`THIN_GAIN` 1, `THIN_ROUGH` 0.45). Near sheets give wide soft shapes, far ones fine ones; the dust's
+sum is as before.
+
+**Measured**: the light's unevenness between the clouds, D1052's table: away from the middle 0.65 → 0.89 of the sky
+before's at 1/3°. Above the middle (a part at full size, `round3/kit/pcmp.py`) the middle half of the light's
+unevenness is 0.82, 0.87, 0.86 of the sky before's at 1/3°, 2/3°, 4/3° (the second round: 0.61, 0.77, 0.97).
+**One difference stays, by design**: far from the band the sky before's glow holds its own faint stars as grain (0.07
+to 0.10 at 1/3°); ours has none there: its stars to magnitude 10 are points and the rest is smooth light.
+
+**Tried and not kept**: small sizes weaker than large (`THIN_GAIN` 0.83: the bulk too smooth at 1/3°, 0.6 of the
+sky before's); waves as fine as one dot (a speckle that reads as grain).
+
+### D1049. Clouds whose gas has run together: threads, sheets and small dense cores in thin veils (24 December 2026)
+
+**Why.** The second round's clouds were billows: soft round masses. Real dark clouds are bundles of threads, sheets
+seen from the side, small dense cores in wide thin veils: a stirred gas does not stay in billows, its streams run
+together.
+
+**What** (`sky-clouds.ts`, `sky-known.ts`). **Each cloud is worked out as a picture of its own**, in its own frame,
+before the maker looks through it. Its gas starts as the blots' sum, massed unevenly by lot; three quarters stay
+where they stood as a mottled veil (`veil` 0.75); the rest is carried along the slope of waves drawn by lot (`gather`
+0.6, the longest wave the cloud's own size, five sizes), each bit whole, so no dust is made or lost: where streams
+meet stands a sheet or a thread, where threads meet a core. **Over the real sky**: the lists name a dark
+thread piece by piece, so the dense share of each listed place's dust (`dense`) is laid along the shortest tree
+that joins the listed places nearer than `link` 0.9° (`strand` wide): the real threads appear where their pieces are
+listed (Rho Ophiuchi's streamer, sheet 2).
+
+**Measured**: with D1050, the table of D1052 and the sheets.
+
+**Tried and not kept**: stronger, longer gathering (`gather` 0.8, waves twice the cloud's size: hair-thin straight
+lines all over); joining places only within 0.6° (no gain); fewer, larger far clouds (`size` 0.07, `clouds` 1.4:
+the lane more of a bar).
+
 ### D1048. The richer sky in place, judged by its pictures; what still falls short (24 December 2026)
 
 **Why.** The second round's mark: at the globe's usual lens and a wide one, the middle and the dim stretches as rich as
