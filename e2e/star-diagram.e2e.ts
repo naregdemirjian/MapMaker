@@ -303,6 +303,51 @@ try {
     assert.equal((await draw('flatAgain', null)).sum, flat);
   });
 
+  await h.step('In 3D the lines run on the map\'s plane, each stop at its star\'s foot, or between the stars; the flat map is the same either way', async () => {
+    const flat = (await draw('flatPlane', null)).sum;
+    await set({ 'diagram.depth': 'stars' });
+    assert.equal((await draw('flatStars', null)).sum, flat, 'seen from above the two ways are one picture');
+    await set({ 'diagram.depth': undefined });
+    await p.getByTestId('view-3d').click();
+    await p.waitForTimeout(1200);
+    // A stop whose star stands high over the map.
+    const high = 'Khiathglur';
+    assert.ok(Math.abs(await p.evaluate((n) => (window as any).__mapmaker.store.scene.stars.find((x: any) => x.name === n).height, high)) > 5, 'the star stands off the plane');
+    const own = await at(high);
+    /** How many points round a place a kept picture has drawn on. */
+    const inkAt = (name: string, q: [number, number], r = 4, least = 200) => p.evaluate(([name, x, y, r, least]) => {
+      const A = (window as any).__pics[name as string] as OffscreenCanvas, d = A.getContext('2d')!.getImageData(Math.round(x as number) - (r as number), Math.round(y as number) - (r as number), 2 * (r as number) + 1, 2 * (r as number) + 1).data;
+      let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > (least as number)) n++;
+      return n;
+    }, [name, q[0], q[1], r, least] as const);
+    const plane = await draw('deepPlane', ['routes'], { transparent: true }), stalksPlane = await draw('stalksPlane', ['stalks'], { transparent: true });
+    const namesPlane = await draw('namesPlane', ['starNames'], { transparent: true });
+    assert.equal(await inkAt('deepPlane', own), 0, 'on the plane no line climbs to the star');
+    assert.ok(await inkAt('stalksPlane', own, 6, 40) > 0, 'the star\'s stalk ends at the star');
+    await set({ 'diagram.depth': 'stars' });
+    const stars = await draw('deepStars', ['routes'], { transparent: true }), stalksStars = await draw('stalksStars', ['stalks'], { transparent: true });
+    assert.notEqual(stars.sum, plane.sum);
+    assert.ok(await inkAt('deepStars', own) > 20, 'between the stars the line runs through the star itself');
+    assert.ok(stalksPlane.ink > stalksStars.ink, 'on the plane each stop\'s star stands on a plain stalk of its own');
+    assert.notEqual((await draw('namesStars', ['starNames'], { transparent: true })).sum, namesPlane.sum, 'a stop\'s name stays with its stop');
+    // The plain stalks are a setting of their own.
+    await set({ 'diagram.depth': undefined, 'diagram.stalks': false });
+    assert.ok((await draw('stalksOff', ['stalks'], { transparent: true })).ink < stalksPlane.ink);
+    await set({ 'diagram.stalks': undefined });
+    assert.equal((await draw('deepPlane2', ['routes'], { transparent: true })).sum, plane.sum);
+    // Seen from the side the plane is one stroke: there the lines stand between the stars again.
+    const cam = await p.evaluate(() => { const s = (window as any).__mapmaker.store, cam = { ...s.camera }; s.setCamera({ ...cam, tilt: 90 }); return cam; });
+    await p.waitForTimeout(500);
+    const side = (await draw('sidePlane', ['routes'], { transparent: true })).sum;
+    await set({ 'diagram.depth': 'stars' });
+    assert.equal((await draw('sideStars', ['routes'], { transparent: true })).sum, side, 'from the side the two ways are one picture');
+    await set({ 'diagram.depth': undefined });
+    await p.evaluate((cam) => { (window as any).__mapmaker.store.setCamera(cam); }, cam);
+    await p.getByTestId('view-map').click();
+    await p.waitForTimeout(900);
+    assert.equal((await draw('flatAfter', null)).sum, flat);
+  });
+
   await h.step('A larger sheet draws the same diagram; the small picture of the gallery is a pale sheet; a shot\'s date keeps clear of the panels', async () => {
     const one = await draw('sheet1', null), two = await draw('sheet2', null, { scale: 2 });
     assert.deepEqual([two.W, two.H], [one.W * 2, one.H * 2].map(Math.round));

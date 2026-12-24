@@ -10,7 +10,12 @@
 // from the Sun to its nearest named neighbours, one line running along another for three legs, a jump, a traveller.
 // STACK: a shot's 17 layers, each drawn alone and laid one on the other, against its full picture (in numbers).
 // TIME: one frame at the screen's size (median of 15) in Plain White, the Atlas and the Route diagram.
-// ROOM: another "Room the lengths leave for names" to try. The pictures L9-*.jpg were laid out from these.
+// PASSES=1 (or a list of looks): where a frame's time goes, each of five layers alone and the whole frame, on a view
+// that stands and on one that moves (median of 15); with REAL also on the real stars with 8 routes and with MANY (40)
+// more. DUEL=1: Plain White, the Atlas and the Route diagram turn and turn about, 25 rounds (the fairest whole-frame
+// times: the machine's mood falls on all alike). OVER: look values (JSON) set after a Route diagram look.
+// ROOM: another "Room the lengths leave for names" to try. In 3D the map is photographed both ways (`diagram.depth`).
+// The pictures L9-*.jpg were laid out from these.
 import { Harness } from './harness.ts';
 const h = new Harness('diagram-scratch', 4497);
 const OUT = process.env.OUT ?? 'e2e/output/diagram-scratch';
@@ -62,7 +67,7 @@ try {
   const fs = await import('node:fs');
   const box = async () => (await p.getByTestId('map-canvas').boundingBox())!;
   const shot = async (name: string) => { await p.mouse.move(5, 5); await p.waitForTimeout(1400); const b = await box(); await p.screenshot({ path: `${OUT}/${name}.png`, clip: { x: b.x, y: b.y, width: b.width, height: b.height } }); console.log('shot', name, Math.round(b.width), Math.round(b.height)); };
-  const theme = (id: string) => p.evaluate(([id, room]) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.applyTheme(w, s.spaceId, id)); if (room && String(id).startsWith('route-diagram')) s.execute((w: any) => m.bench.commands.setLook(w, s.spaceId, { level: 'map' }, { 'diagram.pillRoom': Number(room) })); }, [id, process.env.ROOM ?? ''] as const);
+  const theme = (id: string) => p.evaluate(([id, room]) => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.applyTheme(w, s.spaceId, id)); if (room && String(id).startsWith('route-diagram')) s.execute((w: any) => m.bench.commands.setLook(w, s.spaceId, { level: 'map' }, JSON.parse(room))); }, [id, process.env.OVER ?? (process.env.ROOM ? JSON.stringify({ 'diagram.pillRoom': Number(process.env.ROOM) }) : '')] as const);
   /** A picture through the shots' own routine (as a film's frame or a poster), `k` times 1920 x 1080, written to a file. */
   const frame = async (name: string, k: number, o: { overlays: boolean; days?: number; f?: number }) => {
     const data = await p.evaluate(async ([k, overlays, days, f, ALL]) => {
@@ -78,6 +83,7 @@ try {
     }, [k, o.overlays, o.days ?? 0, o.f ?? 0, ['background', 'nebula', 'graticule', 'regions', 'land', 'fills', 'borderGlow', 'borders', 'routes', 'stalks', 'starGlow', 'stars', 'places', 'starNames', 'labels', 'legend', 'callouts']] as const);
     fs.writeFileSync(`${OUT}/${name}.png`, Buffer.from(data, 'base64')); console.log('frame', name);
   };
+  const depth = (v: string) => p.evaluate((v) => { const m = (window as any).__mapmaker, s = m.store; try { s.execute((w: any) => m.bench.commands.setLook(w, s.spaceId, { level: 'map' }, { 'diagram.depth': v })); } catch { /* a build before the setting */ } }, v);
   await p.getByTestId('view-map').click(); await p.waitForTimeout(1300);
   for (const t of THEMES) {
     await theme(t); await toasts();
@@ -130,6 +136,56 @@ try {
       console.log(`one frame, ${id}: flat ${flat.toFixed(0)} ms, closer ${close.toFixed(0)} ms, 3D ${deep.toFixed(0)} ms`);
     }
   }
+  // Where a frame's time goes (ms, the median of 15): each of the diagram's layers alone and the whole frame, on a
+  // view that stands still (frame after frame of a film, or the map as it lies) and on one that moves a little with
+  // every frame (the user drags the map: nothing that depends on the view can be kept).
+  const each = () => p.evaluate((ALL) => {
+    const m = (window as any).__mapmaker, s = m.store, el = document.querySelector('[data-testid="map-canvas"]') as HTMLCanvasElement;
+    const W = Math.round(el.getBoundingClientRect().width), H = Math.round(el.getBoundingClientRect().height), c = new OffscreenCanvas(W, H), ctx = c.getContext('2d')!;
+    const layers = s.world.all('layer').filter((l: any) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).map((l: any) => l.id);
+    const cam = { ...s.camera }, out: Record<string, number> = {};
+    for (const moving of [false, true]) for (const q of ['fills', 'routes', 'stars', 'starNames', 'labels', 'all']) {
+      const ms: number[] = [];
+      for (let i = 0; i < 16; i++) {
+        if (moving) s.setCamera({ ...cam, lon: cam.lon + 0.002 * (i + 1) });
+        const t0 = performance.now();
+        s.renderer.render(ctx, m.viewFor(W, H), s.world, s.engine, s.spaceId, s.time, { passes: new Set(q === 'all' ? ALL as string[] : [q]), transparent: q !== 'all', layerIds: layers, basemap: null });
+        ctx.getImageData(0, 0, 1, 1);
+        if (i) ms.push(performance.now() - t0);
+      }
+      out[`${q}${moving ? ' moving' : ''}`] = Math.round(ms.sort((a, b) => a - b)[7] * 10) / 10;
+    }
+    s.setCamera(cam);
+    return out;
+  }, ['background', 'nebula', 'graticule', 'regions', 'land', 'fills', 'borderGlow', 'borders', 'routes', 'stalks', 'starGlow', 'stars', 'places', 'starNames', 'labels', 'legend', 'callouts']);
+  const times = async (what: string) => {
+    for (const id of (process.env.PASSES === '1' ? 'print,atlas-plate,route-diagram' : process.env.PASSES!).split(',')) {
+      await theme(id); await p.getByTestId('home-view').click(); await p.waitForTimeout(500);
+      console.log(`times, ${what}, ${id}: ${JSON.stringify(await each())}`);
+    }
+  };
+  // The looks against each other, turn and turn about (so that the machine's mood falls on all alike): 25 rounds,
+  // in each every look draws the whole frame three times on a view that stands (the third is timed) and three times
+  // on a view that moves (the third is timed). The medians, in ms.
+  const duel = (what: string) => p.evaluate(([ALL, what]) => {
+    const m = (window as any).__mapmaker, s = m.store, el = document.querySelector('[data-testid="map-canvas"]') as HTMLCanvasElement;
+    const W = Math.round(el.getBoundingClientRect().width), H = Math.round(el.getBoundingClientRect().height), c = new OffscreenCanvas(W, H), ctx = c.getContext('2d')!;
+    const layers = s.world.all('layer').filter((l: any) => l.space_id === s.spaceId && l.kind === 'partition' && l.visible).map((l: any) => l.id);
+    const cam = { ...s.camera }, ids = ['print', 'atlas-plate', 'route-diagram'], still: Record<string, number[]> = {}, moving: Record<string, number[]> = {};
+    const draw = () => { const t0 = performance.now(); s.renderer.render(ctx, m.viewFor(W, H), s.world, s.engine, s.spaceId, s.time, { passes: new Set(ALL as readonly string[]), transparent: false, layerIds: layers, basemap: null }); ctx.getImageData(0, 0, 1, 1); return performance.now() - t0; };
+    let k = 0;
+    for (let round = 0; round < 25; round++) for (const id of ids) {
+      s.execute((w: any) => m.bench.commands.applyTheme(w, s.spaceId, id));
+      s.setCamera(cam); draw(); draw(); (still[id] ??= []).push(draw());
+      let t = 0; for (let i = 0; i < 3; i++) { s.setCamera({ ...cam, lon: cam.lon + 0.002 * (++k % 50 + 1) }); t = draw(); }
+      (moving[id] ??= []).push(t);
+    }
+    s.setCamera(cam);
+    const mid = (a: number[]) => Math.round(a.sort((x, y) => x - y)[12] * 10) / 10;
+    return `duel, ${what}: ` + ids.map((id) => `${id} still ${mid(still[id])} moving ${mid(moving[id])}`).join(' | ');
+  }, [['background', 'nebula', 'graticule', 'regions', 'land', 'fills', 'borderGlow', 'borders', 'routes', 'stalks', 'starGlow', 'stars', 'places', 'starNames', 'labels', 'legend', 'callouts'], what] as const);
+  if (process.env.DUEL) { await p.getByTestId('home-view').click(); await p.waitForTimeout(500); console.log(await duel('the plan\'s map')); }
+  if (process.env.PASSES) await times('the plan\'s map');
   if (process.env.MORE) {
     await theme('route-diagram'); await toasts();
     await p.getByTestId('home-view').click(); await p.waitForTimeout(400);
@@ -142,6 +198,8 @@ try {
     await p.getByTestId('view-3d').click(); await p.waitForTimeout(1600);
     await shot('3d');
     await frame('shot-3d', 1, { overlays: true, days: 400, f: 48 });
+    // The other way in 3D: the lines between the stars themselves.
+    await depth('stars'); await shot('3d-stars'); await depth('plane');
     await p.getByTestId('view-map').click(); await p.waitForTimeout(900);
     // On the Atlas's plate.
     await theme('atlas-plate');
@@ -203,12 +261,35 @@ try {
     await p.getByTestId('home-view').click(); await p.waitForTimeout(400);
     await p.getByTestId('view-3d').click(); await p.waitForTimeout(1600);
     await shot('real-3d');
+    await depth('stars'); await shot('real-3d-stars'); await depth('plane');
     await p.getByTestId('view-map').click(); await p.waitForTimeout(900);
     await theme('route-diagram-dark');
     await p.getByTestId('home-view').click(); await p.waitForTimeout(400);
     await shot('real-dark');
     await theme('print');
     await shot('real-print');
+    if (process.env.DUEL) { await p.getByTestId('home-view').click(); await p.waitForTimeout(500); console.log(await duel('the real stars, 8 routes')); }
+    if (process.env.PASSES) {
+      await times('the real stars, 8 routes');
+      // Many routes: so many more lines of six stops, each from a named star of its own to its nearest neighbours.
+      const many = Number(process.env.MANY ?? 40);
+      const n = await p.evaluate((many) => {
+        const m = (window as any).__mapmaker, s = m.store, c = m.bench.commands, sp = s.spaceId;
+        const stars = s.scene.stars.filter((x: any) => x.visibility === 0 && !x.numbered).sort((a: any, b: any) => (a.id < b.id ? -1 : 1));
+        const d = (a: any, b: any) => Math.hypot(a.x - b.x, a.y - b.y);
+        const kinds = ['lane', 'trade', 'frontier', 'patrol'];
+        for (let i = 0; i < many; i++) {
+          const out = [stars[(i * 7) % stars.length]];
+          while (out.length < 6) { const at = out[out.length - 1], next = stars.filter((q: any) => !out.includes(q) && d(q, at) > 1.5).sort((a: any, b: any) => d(a, at) - d(b, at))[0]; if (!next) break; out.push(next); }
+          s.execute((w: any) => c.addRoute(w, sp, { name: `Line ${i + 1}`, type: kinds[i % 4], stops: out.map((q: any) => ({ star: q.id })) }));
+        }
+        return s.world.all('star_route').length;
+      }, many);
+      await times(`the real stars, ${n} routes`);
+      if (process.env.DUEL) { await p.getByTestId('home-view').click(); await p.waitForTimeout(500); console.log(await duel(`the real stars, ${n} routes`)); }
+      await theme('route-diagram'); await p.getByTestId('home-view').click(); await p.waitForTimeout(500);
+      await shot('real-many');
+    }
   }
   await h.finish();
 } catch (e) { await h.screenshot('FAILED'); await h.finish(e); }

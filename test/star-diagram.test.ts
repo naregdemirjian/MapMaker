@@ -345,10 +345,18 @@ test('the plan is kept: once for the three drawings of a frame and the frames af
   planOf(ctx, flat, look, scene.byId, shown, { ...travel, reveal: new Map([[travel.routes[0].id, 0.5]]) });
   planOf(ctx, flat, look, scene.byId, new Set([...shown].slice(1)), travel);
   assert.deepEqual([planWork.network - before.network, planWork.layout - before.layout], [1, 4]);
+  // A surface that measures words wider (the screen beside an export) has a plan of its own, and the two take turns without undoing each other.
+  const wide = { ...paper(), measureText: (t: string) => ({ width: t.length * 6.4 }) } as unknown as CanvasRenderingContext2D;
+  const other = planOf(wide, flat, look, scene.byId, shown, travel);
+  assert.notEqual(other, one);
+  assert.ok(other.pills[0].w > one.pills[0].w, 'its pills are as wide as its own words');
+  assert.equal(planOf(ctx, flat, look, scene.byId, shown, travel).pills[0].w, one.pills[0].w);
+  assert.equal(planOf(wide, flat, look, scene.byId, shown, travel), other);
+  assert.deepEqual([planWork.network - before.network, planWork.layout - before.layout], [1, 6]);
   // Another date, another look: the network anew.
   planOf(ctx, flat, look, scene.byId, shown, { ...travel, t: gregorian.fromCivil({ year: 3001 }) });
   planOf(ctx, flat, lookOf('route-diagram', { 'diagram.gap': 3 }), scene.byId, shown, travel);
-  assert.deepEqual([planWork.network - before.network, planWork.layout - before.layout], [3, 6]);
+  assert.deepEqual([planWork.network - before.network, planWork.layout - before.layout], [3, 8]);
   // And back: the same plan as the first, point for point.
   const again = planOf(ctx, flat, look, scene.byId, shown, travel);
   assert.deepEqual(again.stops.map((s) => [s.key, s.cx, s.cy, s.r]), one.stops.map((s) => [s.key, s.cx, s.cy, s.r]));

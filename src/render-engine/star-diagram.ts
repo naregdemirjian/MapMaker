@@ -141,7 +141,8 @@ export function stopLift(look: Look, view: Pick<View, 'tilt' | 'deep'>): number 
   return 1 - w * w * (3 - 2 * w);
 }
 
-let keptPlan: { network: Network; key: string; plan: Plan } | null = null;
+/** The plans kept: the last two (the screen and a picture drawn beside it take turns without undoing each other). */
+let keptPlans: Array<{ network: Network; key: string; plan: Plan }> = [];
 
 /**
  * The whole network as the diagram draws it on this view: every open route's line (side by side where legs are
@@ -156,10 +157,14 @@ export function planOf(ctx: CanvasRenderingContext2D, view: View, look: Look, by
   let key = view.key;
   for (const r of network.open) { key += '|'; for (const p of r.points) key += !p.star || shown.has(p.star.id) ? '1' : '0'; }
   if (travel.reveal) for (const [id, share] of travel.reveal) key += `|${id}:${share}`;
-  if (keptPlan && keptPlan.network === network && keptPlan.key === key) return keptPlan.plan;
+  // A pill is as wide as its words measure, and surfaces measure differently (the screen's a little wider than an
+  // export's; any of them before the typefaces are in): the plan is kept for the surface's own measure.
+  if (network.side) { ctx.save(); ctx.font = `600 20px ${fontCss(look.get('lanes.font'))}`; key += `|w${ctx.measureText('0123456789. ly').width}`; ctx.restore(); }
+  const kept = keptPlans.find((k) => k.network === network && k.key === key);
+  if (kept) return kept.plan;
   planWork.layout++;
   const plan = layoutOf(ctx, view, look, shown, travel, network);
-  keptPlan = { network, key, plan };
+  keptPlans = [{ network, key, plan }, ...keptPlans.filter((k) => k.network === network).slice(0, 1)];
   return plan;
 }
 
