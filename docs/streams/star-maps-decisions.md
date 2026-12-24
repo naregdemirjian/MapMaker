@@ -540,10 +540,11 @@ new map opens in Deep space. Accepted, nothing goes back.
 dust is as fine as the screen's, not finer; in a flat poster the stars' light, their shadows and the broad relief are
 the coarse pass's. **Falls back** to plain space with dots, in every layer alike: Quality "Off"; no graphics card or
 no float buffers; a tile larger than the card's largest picture; a lost card that does not come back.
-**Faults found.** Mended: the stars' lights were kept from the picture before when only the shown stars changed. Open,
-older than L5 and in every look: a still drawn in strips differs a little from the picture drawn whole in the map's
-own lines (grid, fills, borders, routes; in 3D stalks too): how visible is not yet looked at. Two browser tests made
-sound (`star-space-3d` rests far off first; `star-space`'s stack mark 4).
+**Faults found.** Mended: the stars' lights were kept from the picture before when only the shown stars changed. Older
+than L5 and in every look: a still drawn in strips differs a little from the picture drawn whole in the map's own
+lines. Looked at by the parent (the classic look, 1,916 by 1,604, strips of 500 rows): flat 2 points over 24 of 255;
+in 3D one in 3,000, thin traces along border lines, none at the strips' edges; enlarged four times not to be seen.
+Left. Two browser tests made sound (`star-space-3d` rests far off first; `star-space`'s stack mark 4).
 **Shared files touched.** `export-driver.ts` (in `shotFrame` the option `deepSpace: { moving: false, out: true }`;
 `renderer.stars.oneLook = true` in an export, a joined export and a still), `map-renderer.ts` (type and comment of
 `deepSpace`), `ui/main.tsx` (the test hook `starSpaceOut()`).
