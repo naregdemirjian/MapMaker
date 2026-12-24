@@ -96,11 +96,15 @@ if (scenes.includes('c')) {
     for (let k = 1; k <= 10; k++) await p.mouse.move(q0[0] + ((q1[0] - q0[0]) * k) / 10, q0[1] + ((q1[1] - q0[1]) * k) / 10, { steps: 2 });
     await p.mouse.up(); await p.getByTestId('feature-prompt').waitFor(); await p.getByTestId('feature-name').fill(`Missile ${i + 1}`); await p.keyboard.press('Enter'); await settle(600);
   }
-  if (await p.getByTestId('missile-looks').count()) { await p.getByTestId('missile-scope-all').click(); await p.getByTestId('missile-look-realistic').click(); await settle(); }
+  // All six Realistic by their row, and launched by it: half an hour's flight, a strike where each lands.
+  if (await p.getByTestId('missile-looks').count()) {
+    await p.getByTestId('missile-scope-all').click(); await p.getByTestId('missile-look-realistic').click(); await settle();
+    await p.getByTestId('missile-launch-ends').selectOption('nuclear'); await p.getByTestId('missile-launch-kt').fill('500'); await p.getByTestId('missile-launch-now').click(); await settle(900);
+  }
   await p.getByTestId('tool-select').click(); await a.run((m, s) => s.set({ selection: null, multi: null }));
   console.log('the war', JSON.stringify((await things()).filter((t) => true).map((t) => [t.kind, t.n, t.look])), 'missiles', JSON.stringify(await a.run((m, s) => window.__disasterUi.missilesOn(s.world, s.spaceId).map((x) => x.look))));
   await p.waitForFunction(() => !window.__disasterLooks.looksPlaying(), null, { timeout: 120000 });
-  const HOURS = [['first-minutes', 0.004, 3], ['hour-3', 0.125, 3], ['day-1', 1, 1e9], ['day-5', 5, 1e9], ['month-1', 30, 1e9], ['month-4', 120, 1e9], ['year-1', 400, 1e9]];
+  const HOURS = [['first-minutes', 0.012, 3], ['hour-3', 0.125, 3], ['day-1', 1, 1e9], ['day-5', 5, 1e9], ['month-1', 30, 1e9], ['month-4', 120, 1e9], ['year-1', 400, 1e9]];
   await shots('c-realistic', day, HOURS, ['europe']);
   await shots('c-realistic', day, [HOURS[1], HOURS[3], HOURS[5]], ['close']);
   await shots('c-realistic', day, [HOURS[1], HOURS[4]], ['europe'], false);
