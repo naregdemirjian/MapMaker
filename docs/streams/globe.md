@@ -233,6 +233,14 @@ New files of the area are yours too: name them so that it shows.
 - **Disasters** (24 December 2026, asked and answered): for its last step (its looks and its strikes' play on the
   globe) it may change `src/ui/globe-map.ts`, `globe-state.ts` and `globe-boxes.ts`, beside Borders' lines (D1012,
   D1016 are the seam); everything else of the globe it leaves alone, and it sends a line when it is joined.
+  **Joined, 24 December 17:02 UTC** (62e853f7 on the joined copy, D13010): small lines in `globe-map.ts` (`playMoment`
+  also takes `looksMoment()`, `mapContentKey` adds `looksKey(looks)`, `drawFlatMap` draws inside `drawnWithLooks`) and
+  `globe-state.ts` (`followMap` also asks `looksUnderWay()`); `globe-boxes.ts` untouched; its own file is
+  `src/ui/disaster-globe.ts`. **Its wishes of the globe, for step 8 (use); nothing started**: (1) from afar disasters'
+  signs and names are part of the map's picture, so half size and dim: draw them over the globe as the map's names are;
+  (2) "Your map" is darker than the flat map's ground, so dried land is faint and smoke bright; (3) the photograph, the
+  atlas and the night look draw no conditions, so disasters show in "Your map" alone; (4) while 1,000 strikes play each
+  new picture of the map holds the page 2.6 to 3.3 s in software drawing (not measured on a real card).
 
 ## Read first
 
