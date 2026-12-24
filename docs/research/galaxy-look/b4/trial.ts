@@ -15,7 +15,7 @@ export interface Trial { lot?: number; of?: string; set?: Record<string, number>
 export function trialDesign(o: Trial): GalaxyDesign {
   let d = !o.of || o.of === 'studio' ? newDesign({ radiusLy: 50000, bar: true, arms: 4, pitch: 14, seed: 7, systems: 0 } as Parameters<typeof newDesign>[0], 1) : made(o.of);
   if (o.start) d = applyStart(d, startById(o.start)!);
-  if (o.little) { d = addLittle(d); for (const [k, v] of Object.entries(o.little)) d = setLittle(d, k, v); }
+  if (o.little) { d = addLittle(d); for (const [k, v] of Object.entries(o.little)) d = setLittle(d, k.startsWith('little') ? k : `little${k[0].toUpperCase()}${k.slice(1)}`, v); }
   for (const [k, v] of Object.entries(o.dials ?? {})) d = k === 'kind' ? followKind(d, v, (dd, key, x) => designSet(dd, key, x, false)) : designSet(d, k, v);
   return d;
 }

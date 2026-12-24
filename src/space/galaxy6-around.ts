@@ -38,9 +38,9 @@ function little(g: LittleModel, ly: number, unit: number, put: (x: number, y: nu
   const pz = 2 * u(0, 0) - 1, pa = 2 * Math.PI * u(0, 1), ph = Math.sqrt(1 - pz * pz), pole: V3 = [ph * Math.cos(pa), ph * Math.sin(pa), pz], e1: V3 = [-Math.sin(pa), Math.cos(pa), 0], e2: V3 = [-pz * Math.cos(pa), -pz * Math.sin(pa), ph];
   const place = (x: number, y: number, z: number): V3 => [0, 1, 2].map((k) => at[k] + x * e1[k] + y * e2[k] + z * pole[k]) as unknown as V3, rich = Math.min((s * unit) ** 2, 4);
   if (!g.ragged) {
-    const flat = 0.55 + 0.4 * u(0, 2), giants = Math.round(60 + 260 * Math.min(rich, 1.6)); put(...at, 0.62 * s, 2.8 * light, COLOURS.old, [pole, flat]);
+    const flat = 0.55 + 0.4 * u(0, 2), giants = Math.round(60 + 260 * Math.min(rich, 1.6)); put(...at, 0.9 * s, 3.3 * light, COLOURS.old, [pole, flat]);
     // (its red giants, by the same fall of the light)
-    for (let i = 1; i <= giants; i++) { const r = 0.62 * s * -Math.log(u(i, 3) * u(i, 4) * u(i, 5)) * 0.9, z = 2 * u(i, 6) - 1, a = 2 * Math.PI * u(i, 7), h = Math.sqrt(1 - z * z); put(...place(r * h * Math.cos(a), r * h * Math.sin(a), r * z * flat), 0, 700 * u(i, 8) ** -0.55, COLOURS.giant); }
+    for (let i = 1; i <= giants; i++) { const r = 0.9 * s * -Math.log(u(i, 3) * u(i, 4) * u(i, 5)) * 0.9, z = 2 * u(i, 6) - 1, a = 2 * Math.PI * u(i, 7), h = Math.sqrt(1 - z * z); put(...place(r * h * Math.cos(a), r * h * Math.sin(a), r * z * flat), 0, 700 * u(i, 8) ** -0.55, COLOURS.giant); }
     return;
   }
   // its old disc, uneven: a wide faint one, and a stumpy bar off its middle

@@ -52,6 +52,8 @@ let saved: { /** What its foundation and births hang on (groundKey). */ key: str
 /** Stars counted for a view (`at`: a moving view's, and all that lie in it), so faint (`deep`). */
 export interface Sets6 { stars: Stars6; at: Eye6 | null; deep: string }
 
+/** The soft picture's even gas hides less than the finished one's threads, the more so from the side: its exposure is measured with so many times the dust (METERED's heights), and comes out as the finished one's (D3021: within some hundredths; edge on a tenth). */
+const SOFT_DUST = [3.5, 2, 1.5, 1.4, 1.3, 1.2] as const;
 /** A galaxy on the card, got ready for its pictures. */
 export class Ready6 {
   readonly h: Held6; readonly fine: Fine6 | null = null;
@@ -93,17 +95,19 @@ export class Ready6 {
   /** The exposure from some of the heights, each from a small picture with all the light smooth. */
   private meterAt(which: readonly number[]): PhotoJob[] {
     if (!which.length) return [];
-    const { card, h } = this, gl = card.gl, by = this.faint ? 4 : 1, w = Math.round(479 / by), high = 280 / by, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false), rays = atUsual(this.coarse[1] ?? this.coarse[0] ?? h);
+    const { card, h } = this, gl = card.gl, rays = atUsual(this.coarse[1] ?? this.coarse[0] ?? h);
     const smooth = { ...leftOf({ old: 9, aged: 9, young: h.faintest }, 0, h.facts.thrown) };
     return [
       ...which.flatMap((i) => {
         this.met.add(i);
+        // (the soft picture's from a smaller one; but not edge on: the disc would be a pixel thick there and taken for twice as bright, and the picture come out dark)
+        const by = this.faint && METERED[i] ? 4 : 1, w = Math.round(479 / by), high = 280 / by, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false);
         return [
-          raysJob(card, rays, longLens(METERED[i], -60, 0, w, high), PLAIN_LOOK, smooth, { light, through }),
+          raysJob(card, rays, longLens(METERED[i], -60, 0, w, high), this.faint ? { ...PLAIN_LOOK, dust: SOFT_DUST[i] } : PLAIN_LOOK, smooth, { light, through }),
           ...card.back(light, (a) => { const m = measured(a, w, high, h.facts.print, by, burstIn(h.facts.burst, METERED[i], high)); this.meter.level[i] = m.level; this.meter.share[i] = m.share; }).map((j): PhotoJob => ({ ...j, kind: 'count' })),
+          once(() => card.free(light, through)),
         ];
       }),
-      once(() => card.free(light, through)),
     ];
   }
   /** The same gas and stars with other smooth lights (`s`; `lights`: its foundation's): a dial of the middle's light turned (D3020). */

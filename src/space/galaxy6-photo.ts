@@ -147,6 +147,8 @@ function intoBoth(card: Card6, a: Pic, b: Pic): void {
 const ownValues = (card: Card6, own: Own6 | null): Values => (own ? { ...bodyValues('ball', own.body, card), ...bodyValues('halo', own.glow, card), u_boxy: [own.side.boxy, own.side.bar, ...own.side.way], u_seenTo: [own.side.flare, bendMost(own.side)] } : {});
 const dimOf = (f: Facts6): readonly [number, number] => f.own?.dim ?? [1, 1];
 /** A round body's old light: warm in its middle, cream far out; the glow round it. */
+/** How far from the plane such a galaxy is still looked for light (units): a thick disc and a puffed-up middle fade out before it, or they would end in a straight edge. */
+const SLAB = 10;
 const BALL = { inner: shown(1.0, 1.24), outer: shown(0.86, 1.1), halo: shown(0.75, 1.1) };
 
 /** The thick disc's light beside the thin one's: its stars are older, the redder the more of them. */
@@ -161,7 +163,7 @@ export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6
     ...spaceValues(h, e, look, o.lifted), ...eyeValues(e), u_light: h.light, u_haze: h.haze, u_shift: o.shift ?? 0, u_picture: [e.width, e.height],
     u_left: row(left.sooner?.old ?? [left.old]), u_less: row(left.sooner?.aged ?? [left.aged]), u_sooner: left.sooner?.law ?? [0, 1, 0],
     u_in: times(old.inner, one * dim), u_out: times(MIXED.outer, one * dim), u_body: times(old.bulge, one * look.core * dimIn), u_heart: times(old.bulge, f.heart[0] * one * look.core * dimIn),
-    ...ownValues(card, f.own), ...(f.own ? { u_ballIn: times(BALL.inner, PALER(dimIn), one * look.core * dimIn), u_ballOut: times(BALL.outer, PALER(dimIn), one * look.core * dimIn), u_haloLit: times(BALL.halo, one * look.core * dimIn), u_thick: f.own.side.thick, u_thickLit: REDDER(f.own.side.thick), u_slab: 4 + bendMost(f.own.side) + 1.5 * (f.own.side.flare - 1) } : {}),
+    ...ownValues(card, f.own), ...(f.own ? { u_ballIn: times(BALL.inner, PALER(dimIn), one * look.core * dimIn), u_ballOut: times(BALL.outer, PALER(dimIn), one * look.core * dimIn), u_haloLit: times(BALL.halo, one * look.core * dimIn), u_thick: f.own.side.thick, u_thickLit: REDDER(f.own.side.thick), u_slab: SLAB + bendMost(f.own.side) + 1.5 * (f.own.side.flare - 1) } : {}),
     u_aged: times(MIXED.aged, one * dim), u_young: times(MIXED.young, one * dim * look.young * (left.young ?? 1)), u_thin: times(ROSE, pink), u_rose: times(ROSE, pink * f.glow), u_salmon: times(SALMON, pink * f.glow),
     u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035, f.thinDeep, f.knotDeep],
   };
