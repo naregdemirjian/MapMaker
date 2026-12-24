@@ -318,17 +318,18 @@ mean 0.105 against 0.214; from afar a planet looked dusted, not clouded).
 the sky before, the same views side by side; and nothing the first sky did well lost.
 
 **What.** `data/globe/` holds the sky the maker makes now (D1045 to D1047): 3.6 MB together (4.1 before; the glow
-1.90, the faint stars 1.56, the two runs of bright stars 0.05 and 0.04; the real bright stars' file is unchanged).
-The data list's entry `globe-sky` names the new list of facts and all six sums. The whole build: **609 s on four
-processors** (the stars 34 s, the glow the rest). **Pictures**: `docs/research/globe/overhaul/step4/round2/`, sheets
-1 to 12: the first round's eight again in three columns (the sky before, D1042's, now), then round the band (9),
-wide and close (10), each Magellanic Cloud (11), and beside a photograph of the real night sky (12; ESO/S. Brunier,
-Creative Commons Attribution 4.0, credited on the sheet, to judge by only: its terms in the kit's `README.md`).
+1.90, the faint stars 1.56, the bright stars' two runs 0.05 and 0.04, the real ones' unchanged); the data list's
+entry `globe-sky` names the new list of facts and all six sums. The whole build: **609 s on four processors** (the
+stars 34 s). **Pictures**: `docs/research/globe/overhaul/step4/round2/`, sheets 1 to 12: the first round's eight in
+three columns (the sky before, D1042's, now), round the band (9), wide and close (10), each Magellanic Cloud (11),
+beside a photograph of the real night sky (12; ESO/S. Brunier, Creative Commons Attribution 4.0, credited on the
+sheet, to judge by only: its terms in the kit's `README.md`).
 **Kept from the first round, measured again**: 400,007 stars to magnitude 10 (9,271 to 6.5; the real sky has some
 9,100); the real constellations (24 named stars within 0.007° of the list's places) and an invented world's own; no
 seam, no pinch (sheet 2); sharp through the long lenses (sheet 5); the glow's mean over the sky 0.01415 (the sky before
-0.01374, D1042's 0.01391); the same picture size on the card and 2.7 % fewer star points, so no more memory and no
-more work a frame; nothing that needs a licence in the app.
+0.01374, D1042's 0.01391); the same picture size on the card and 2.8 % fewer star points, so no more memory; a
+frame's time in the test browser (software drawing; D1042's sky and the new one twice each in turn) the same within
+its noise (the whole Earth 0.42 to 0.58 s quick, 0.57 to 0.77 s sharp, either way); nothing that needs a licence.
 **Better than D1042, by my eye and by the numbers**: the middle (sheet 1: a ragged lane, clouds rising above it where
 the real ones stand, rose and orange where the bulge shows through dust); the wide view (the band broken all the way
 along); low orbit (sheet 4: no longer a grey column); the Magellanic Clouds (sheet 11); the band's light in boxes of
@@ -347,10 +348,10 @@ photograph (sheet 12) it is plainly the simpler one; beside the first round's it
 `glowToward`, `stars`); a place's known clouds are optional (`sunsPlace(knownSky(list))`). **A place with clouds by
 lot only has a much clearer view than the Sun's**: its middle is two to four times brighter north of the lane (the
 Sun stands among near cloud complexes that the lot does not give so crowded); the scale would want setting there.
-**Checked**: the type check; all tests (the sky's thirteen: three new, on a cloud's dust through dots of any size,
-on the list and what the maker is told, and on the great dark clouds standing where the real ones do; the one on
-reddening now looks beside the lane's darkest, where the bulge shows through); the build; the three copies of the
-app in the test browser at 1,916 × 1,118, every view on the sheets.
+**Checked**: the type check; all 2,523 tests (the sky's thirteen; three new: a cloud's dust through dots of any size,
+the list and what the maker is told, the great dark clouds where the real ones stand; the one on reddening now looks
+beside the lane's darkest, where the bulge shows through); the build; the three copies of the app in the test browser
+at 1,916 × 1,118, every view on the sheets.
 
 ### D1047. The light behind the dust: a compact bulge, the real sky's pink clouds, the Magellanic Clouds as ragged bodies (24 December 2026)
 

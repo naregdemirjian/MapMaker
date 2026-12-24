@@ -186,6 +186,23 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   D1094; the four points above are its list); then **3b, clouds in time** (`high`; entries from D1095), which builds on
   the clouds' last form. **Passed on to the control room**: a quick Ice and a quick Volcanic planet's photograph has
   dark rock where the map has ice and red ground (the climate models' colours, not the globe's).
+- 24 December 2026: **step 4's second round, "the sky richer": built and in place** (D1045 to D1048; pictures:
+  `docs/research/globe/overhaul/step4/round2/`, sheets 1 to 12: the sky before, D1042's and now side by side; sheet 12
+  beside a photograph of the real night sky, ESO/S. Brunier, to judge by only). The dust is no longer one layer: a thin
+  layer and clouds of every size, and **over the real Earth the real sky's catalogued dark clouds and pink clouds
+  stand at their true places** (7,128 and 504 places from Wikidata, public domain; how wide, dark and far each is
+  drawn is the app's own rule, the list has none of it). Seen: the middle a compact rose and gold bulge behind a
+  ragged lane, clouds rising above it where Ophiuchus's stand; the band broken all the way round; from low orbit no
+  grey column; the Magellanic Clouds ragged bodies with blue patches and pink knots. Kept: sharp through a long lens,
+  400,000 stars, the real constellations, no seam, the same scale of light, nothing that needs a licence; the files
+  3.6 MB (4.1 before); a frame's time the same; the build 10 minutes (14 before). **Short of the sky before, said
+  plainly**: toward Carina about half the real light (the list has no distances, and those clouds stand far off);
+  no bright star clouds in the dim stretches, so they look dimmer than they measure; billows where the real clouds
+  are threads; smooth between its clouds; warmer than the real middle. Beside the first round's it is the richer in
+  every view; beside the photograph it is plainly the simpler. **For step 7**: a place with clouds by lot only sees
+  its galaxy's middle two to four times brighter than the Sun does (D1048). **For the Globe's credits** (`Globe.tsx`,
+  not this session's file): the line on Wikidata names the bright stars' places only; the clouds' places are
+  Wikidata's too (no credit is owed, CC0: a reading, not a lawyer's word).
 
 ## What the user asked for
 
