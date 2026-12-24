@@ -161,7 +161,7 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
 function shades(s: Make6, p: Places): Float32Array {
   const out = new Float32Array(p.x.length).fill(1), lot = s.lot * 1000 + 720; if (!(s.gas.swirl > 0)) return out;
   for (let k = 0; k < s.gas.swirls; k++) {
-    const U = (m: number, a: number, b: number): number => a + (b - a) * uni(k, m, 0, lot), m = 80, L = U(2, 5, 14), ds = L / m, pit = ((8 - 1.8 * [4, 5, 6, 7].reduce((t, i) => t + Math.log(uni(k, i, 0, lot)), 0)) * Math.PI) / 180, w1 = wander(m, 0.2 * m, k, 1, lot), w2 = wander(m, 0.15 * m, k, 2, lot), x = new Float64Array(m), y = new Float64Array(m), w = new Float64Array(m), wide = new Float64Array(m), strong = U(3, 0.5, 1.2), broad = U(8, 0.14, 0.34);
+    const U = (m: number, a: number, b: number): number => a + (b - a) * uni(k, m, 0, lot), m = 80, L = U(2, 5, 14), ds = L / m, pit = ((s.gas.swirlPitch[0] - s.gas.swirlPitch[1] * [4, 5, 6, 7].reduce((t, i) => t + Math.log(uni(k, i, 0, lot)), 0)) * Math.PI) / 180, w1 = wander(m, 0.2 * m, k, 1, lot), w2 = wander(m, 0.15 * m, k, 2, lot), x = new Float64Array(m), y = new Float64Array(m), w = new Float64Array(m), wide = new Float64Array(m), strong = U(3, 0.5, 1.2), broad = U(8, ...s.gas.swirlWide);
     for (let i = 0, r = U(0, 1.3, 6.5), th = U(1, 0, 2 * Math.PI); i < m; i++) {
       const u = i / (m - 1), q = pit + 0.16 * w1[i]; r += Math.sin(q) * ds; th -= SPIN * (Math.cos(q) / r) * ds; x[i] = r * Math.cos(th); y[i] = r * Math.sin(th);
       w[i] = smooth(u / 0.35) * smooth((1 - u) / 0.45) * Math.min(Math.max(1 + 0.5 * w2[i], 0.1), 2) * strong; wide[i] = broad * (0.6 + 0.1 * r);

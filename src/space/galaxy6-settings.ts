@@ -33,7 +33,7 @@ export interface Make6 {
   gas: {
     wander: number; armFrom: number; armRise: number; strongFrom: number; strongRise: number; vary: number; patch: number; gap: number;
     laneOff: number; laneIn: number; laneShare: number; laneFall: number; lop: number; lopAt: number; rimRag: number; lumps: number; cloud: number; reach: number;
-    floor: number; bay: number; gain: number; atSun: number; swirl: number; swirls: number;
+    floor: number; bay: number; gain: number; atSun: number; swirl: number; swirls: number; swirlPitch: readonly [number, number]; swirlWide: readonly [number, number];
     ring: number; ringR: number; ringW: number; heart: number; heartPitch: number; heartR: number;
     barGas: number; barWide: number; barPull: number; barSweep: number; barClear: number; barClearW: number; barLane: number; barLaneW: number; barBow: number; barReach: number;
     laneC: readonly [number, number]; laneW: readonly [number, number]; stir: number; stirArm: number; stirWander: number;
@@ -93,7 +93,7 @@ export function settings6(d: Design6): Make6 {
     arms: { n: old || ragged ? 0 : d.arms, from, to: 19, pitch: 0.8 * w, sway: 0.045, fleece: f, spurs: f > 0.5 || old || ragged ? 0 : 16, pieces: Math.trunc(14 + 20 * f), bits: Math.trunc(46 + 230 * f), bitR: [Math.min(5, from), 17], bitLength: [1, 4.5 - 1.2 * f], bitPitch: [0.5 * w, 0.19 * w], bitWide: 1 },
     gas: {
       wander: 0.16, armFrom: 3.7, armRise: 1, strongFrom: 3.4, strongRise: 1, vary: 0.6, patch: 0.9, gap: 0.3, laneOff: 0.35, laneIn: 0.15, laneShare: 0.35, laneFall: 1.1, lop: 0.12, lopAt: d.leans?.[0] ?? 2 * Math.PI * uni(0, 0, 0, d.lot * 1000 + 90), rimRag: 0.1, lumps: 0.25, cloud: 0.25, reach: 2.5,
-      floor: 0.75 + 0.1 * f, bay: 0.94, gain: 5 * (1 + 0.4 * f), atSun: 8 * b ** 0.3, swirl: 6 + 8 * f, swirls: 40, ring: 0, ringR: 0.38, ringW: 0.1, heart: 0.3, heartPitch: 14, heartR: 2.6,
+      floor: 0.75 + 0.1 * f, bay: 0.94, gain: 5 * (1 + 0.4 * f), atSun: 8 * b ** 0.3, swirl: 6 + 8 * f, swirls: 40, swirlPitch: [8, 1.8], swirlWide: [0.14, 0.34], ring: 0, ringR: 0.38, ringW: 0.1, heart: 0.3, heartPitch: 14, heartR: 2.6,
       barGas: 30, barWide: 0.13, barPull: 0.6, barSweep: 0.35, barClear: 0.95, barClearW: 0.3, barLane: 0.2, barLaneW: 0.26, barBow: 0.13, barReach: 1.25,
       laneC: [0.92, 0.65], laneW: [0.32, 0.3], stir: 0.6, stirArm: 0.6, stirWander: 0.35,
     },
@@ -122,10 +122,10 @@ export function settings6(d: Design6): Make6 {
     Object.assign(s.births, { from: 0.9 * from, fromW: 0.8 * from });
     s.flow.innerR = [0.8 * from, from]; s.light.bar = 0;
   }
-  if (old) {          // lens-shaped: old stars; its little gas has settled into a smooth, tightly wound ring, and nothing stirs it anew
+  if (old) {          // lens-shaped: old stars; its little gas has settled into a ring, torn into arcs of unequal breadth, tightly wound; nothing stirs it anew
     Object.assign(s.arms, { bits: 0, pieces: 0 });
-    Object.assign(s.gas, { swirl: 0, floor: 0.3, atSun: 0.25, ring: 11, ringR: 5, ringW: 0.9, heart: 0, stir: 0.6, stirArm: 0, stirWander: 0.2, cloud: 0 });
-    Object.assign(s.flow, { strain: 6, wind: 2, life: 150, max: 1.6 }); Object.assign(s.warm, { share: 0.35, inner: 0.35 });
+    Object.assign(s.gas, { swirl: 4, swirlPitch: [3, 1.2], swirlWide: [0.05, 0.4], floor: 0.12, atSun: 0.25, ring: 11, ringR: 5, ringW: 1.05, heart: 0, stir: 0.45, stirArm: 0, stirWander: 0.2, cloud: 0 });
+    Object.assign(s.flow, { strain: 2.5, wind: 2, life: 150, max: 1.6 }); Object.assign(s.warm, { share: 0.35, inner: 0.35 });
     Object.assign(s.sheet, { heave: 0.01 * q, cold: 0.006 * q, warm: 0.015 * q, warp: 0.1 });
     Object.assign(s.light, { sun: 20, rag: 0.1, arm: 0 }); Object.assign(s.births, { from: 2, fromW: 1 }); s.lifted.share = 0.13;
   }

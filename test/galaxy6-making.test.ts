@@ -18,13 +18,13 @@ const start = (name: string): GalaxyDesign => { const s = startById(name)!, v = 
 const near = (a: number, b: number, off: number, what: string): void => assert.ok(Math.abs(a - b) <= off * Math.max(Math.abs(b), 1e-9), `${what}: ${a} against ${b}`);
 
 test('the numbers of the five galaxies of the study are those of its kit', () => {
-  // (docs/research/galaxy-look/kit5/kinds8.py, as its accepted pictures were made; but the richest group of clusters forty times as rich, D3013; the births left to chance more unequally, and more gas lifted, D3018)
+  // (docs/research/galaxy-look/kit5/kinds8.py, as its accepted pictures were made; but the richest group of clusters forty times as rich, D3013; the births left to chance more unequally, more gas lifted, and the lens-shaped one's ring torn into arcs, D3018)
   const of = (s: Make6): number[] => [s.unit, s.births.clusters, s.births.uneven, s.births.most, s.births.from, s.gas.atSun, s.gas.swirl, s.gas.floor, s.arms.bits, s.arms.spurs, s.dust.kappa, s.glow.reach, s.glow.ref, s.glow.gain, s.flow.strain, s.light.mid, s.light.ballN, s.light.bulge * 0.12, s.sheet.warm, s.sheet.tall, s.lifted.share];
   const kit: Record<string, number[]> = {
     'milky-way': [0.83334, 972230, 2, 4000, 3.5, 8, 6, 0.75, 46, 16, 0.15, 0.0072, 19.654, 0.058962, 5, 1, 2, 0.12, 0.054, 2, 0.6],
     m51: [0.63334, 761440, 2, 3539.9, 2.5713, 8.7652, 6, 0.75, 46, 16, 0.15, 0.0094737, 16.052, 0.048155, 5, 1.2004, 1.7429, 0.095095, 0.071052, 2.6, 0.6],
     fleecy: [0.46667, 152450, 0.955, 1583.9, 2.124, 6.498, 13.6, 0.845, 264, 0, 0.15, 0.012857, 14.42, 0.043259, 5, 0.65975, 1.4, 0.060515, 0.081, 2.6, 0.6],
-    lens: [0.5, 18983, 2, 558.9, 2, 0.25, 0, 0.3, 0, 0, 0.15, 0.012, 49.547, 0.14864, 6, 0.17401, 3.5, 0.38902, 0.03, 2.6, 0.13],
+    lens: [0.5, 18983, 2, 558.9, 2, 0.25, 4, 0.12, 0, 0, 0.15, 0.012, 49.547, 0.14864, 2.5, 0.17401, 3.5, 0.38902, 0.03, 2.6, 0.13],
     ragged: [0.16667, 97552, 2.1, 1267, -4, 10.542, 0, 0.75, 44, 0, 0.051192, 0.036, 9.4761, 0.028428, 0.3, 1.6, 1, 0.018154, 0.081, 2.6, 0.9],
   };
   for (const [name, k] of Object.entries(kit)) of(name === 'milky-way' ? milkyWayPlan().s : studioPlan(start(name)).s).forEach((v, i) => near(v, k[i], 0.004, `${name}, number ${i}`));
