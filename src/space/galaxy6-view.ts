@@ -195,7 +195,7 @@ export class View6 {
   private fewDeep(r: Ready6, e: Eye6): Deep6 {
     const z = Math.floor(2 * (nearer(e) + 1e-6)) / 2 - this.quick.fewer, d = deepIn(r.h, e);
     // (never fainter than from afar: at rest the bright places leave out no star above that)
-    return { old: Math.min(d.old, FROM_AFAR, -3.75 + 0.7 * z), aged: Math.min(d.aged, FROM_AFAR, -3.75 + 0.7 * z), young: Math.min(d.young, -4 + 1.5 * z) };
+    return { old: Math.min(d.old, FROM_AFAR, -3.75 + 0.7 * z), aged: Math.min(d.aged, FROM_AFAR, -3.75 + 0.7 * z), young: Math.min(d.young, -4 + 1.5 * z), strays: d.strays };
   }
   /** A moving view's picture: fewer rays through coarser gas, the brightest stars, everything else in the haze. */
   private quickJob(r: Ready6, w: Wish6, full?: number): Job6 {

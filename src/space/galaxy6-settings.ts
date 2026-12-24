@@ -37,11 +37,11 @@ export interface Make6 {
     barGas: number; barWide: number; barPull: number; barSweep: number; barClear: number; barClearW: number; barLane: number; barLaneW: number; barBow: number; barReach: number;
     laneC: readonly [number, number]; laneW: readonly [number, number]; stir: number; stirArm: number; stirWander: number;
   };
-  /** Where stars may be born: outer edge, its fade, inner edge, its width, how ragged that is; the clusters. (`most`: how rich the richest complex is, `grow`: how a complex's width grows with its number, a power. The study's pictures had 0, and a `most` of 120: D3013.) */
+  /** Where stars may be born: outer edge, its fade, inner edge, its width, how ragged that is; the clusters. (`most`: how rich the richest complex is, `grow`: how a complex's width grows with its number, a power. The study's pictures had 0, and a `most` of 120: D3013. `strays`: how many young stars strayed from their groups, for one of the middle-aged stars' light, the Milky Way's 1: D3017.) */
   births: {
     out: number; fade: number; from: number; fromW: number; rag: number;
     clusters: number; power: number; uneven: number; hold: number; pattern: number; own: number; cross: number; shear: number;
-    complexes: number; most: number; rich: number; grow: number; size: number; sub: number; lightOut: readonly [number, number]; light: number; burst: number; burstL: number;
+    complexes: number; most: number; rich: number; grow: number; size: number; sub: number; lightOut: readonly [number, number]; light: number; burst: number; burstL: number; strays: number;
   };
   /** How the two kinds of gas are carried. */
   flow: FlowLaw; bend: number; warm: { share: number; inner: number; outer: number; zL: number; least: number; cell: number; blur: number; soft: number; coldAt: readonly [number, number] };
@@ -84,7 +84,7 @@ export const MILKY_WAY_6: Design6 = { kind: 3.25, bar: true, arms: 4, size: 5000
 
 export function settings6(d: Design6): Make6 {
   const t = d.kind, u = (d.size * KPC_A_LY) / RADIUS, f = d.fleece ?? 0, bar = d.bar, ragged = smooth((t - 7) / 3) > 0.5, old = t < -0.5;
-  const m = middleOf(t) / middleOf(3.25), b = d.birth ?? birthOf(t), w = Math.max(4, 1 + 4 * t), q = Math.min(1 / u, 2.2), from = bar ? 5 : 0.4 + 2.76 * Math.sqrt(m);
+  const m = middleOf(t) / middleOf(3.25), b = d.birth ?? birthOf(t), mid = clamp(b ** 0.6, 0.1, 1.6), w = Math.max(4, 1 + 4 * t), q = Math.min(1 / u, 2.2), from = bar ? 5 : 0.4 + 2.76 * Math.sqrt(m);
   const s: Make6 = {
     lot: d.lot, unit: u, scale: 3.3, bar: { on: bar, half: bar ? 4.5 : 0.8 * from, angle: Math.PI - (27 * Math.PI) / 180 },
     arms: { n: old || ragged ? 0 : d.arms, from, to: 19, pitch: 0.8 * w, sway: 0.045, fleece: f, spurs: f > 0.5 || old || ragged ? 0 : 16, pieces: Math.trunc(14 + 20 * f), bits: Math.trunc(46 + 230 * f), bitR: [Math.min(5, from), 17], bitLength: [1, 4.5 - 1.2 * f], bitPitch: [0.5 * w, 0.19 * w], bitWide: 1 },
@@ -96,7 +96,7 @@ export function settings6(d: Design6): Make6 {
     },
     births: {
       out: 20, fade: 8, from: 3.5, fromW: 2.5, rag: 0.5, clusters: Math.trunc(Math.min(1.4e6 * u * u * b, 2.6e6)), power: 1.15, uneven: 1.2 * (1 - 0.55 * f), hold: 1.5, pattern: 0.0035, own: 0.007 / u, cross: 0.014, shear: 20,
-      complexes: 0.8 * (1 - 0.45 * f), most: Math.max(4800 * Math.min(1, Math.sqrt(u * u * b)), 480), rich: 1, grow: 1 / 3, size: 0.07 / u, sub: 0.013 / u, lightOut: [19.5, 8], light: 2.2, burst: 0.4, burstL: 1.3,
+      complexes: 0.8 * (1 - 0.45 * f), most: Math.max(4800 * Math.min(1, Math.sqrt(u * u * b)), 480), rich: 1, grow: 1 / 3, size: 0.07 / u, sub: 0.013 / u, lightOut: [19.5, 8], light: 2.2, burst: 0.4, burstL: 1.3, strays: b / mid,
     },
     flow: { max: 1.6, ratio: 1.45, cells: 2.5, amp: 0.42, slope: 0, most: 0.9, wand: 1.3, swirl: 0.8, width: 0.02, z: 1, zL: 0.5, life: 10, lifePow: 1, strain: 5, wind: 3, inner: 0.6, innerL: 0.1, innerR: [4, 4], laneAt: 0.25, lane2: 1.3, lane2At: 0.15, clump: 0.1, clumpL: 0.13 },
     bend: 0.06, warm: { share: 0.15, inner: 0.4, outer: 0.2, zL: 0.2, least: 0.12, cell: 0.02, blur: 0.025, soft: 0.03, coldAt: [0.7, 1.4] },
@@ -108,7 +108,7 @@ export function settings6(d: Design6): Make6 {
       sun: 14, length: 1.05, breakAt: 0.9, out: 0.45, arm: 0.7 * (1 - 0.8 * f), rag: 0.5, ragAt: d.leans?.[1] ?? 2 * Math.PI * uni(0, 0, 1, d.lot * 1000 + 90), armOut: [19, 8], dip: 0.85, dipR: 0.9, depth: 0.3, bar: 190, barW: 0.24, barSoft: [0.62, 1.5], barH: 0.18,
       box: 150, boxA: 0.28, boxB: 0.18, boxH: 0.8, boxWaist: 0.3, boxAt: 0.24, boxBar: 1.8, wing: 60, wingR: 1.8, wingH: 1, wingBar: 0.25, ball: 3e9, ballR: 0.55, ballQ: 0.85, ballBar: 0.2,
       ballN: along(t, [[-5, 4], [-2, 3.5], [0, 3], [2, 2.5], [3.25, 2], [5, 1.4], [7, 1], [10, 1]]), bulge: m, bulgeR: 0.25, heart: 3.5e8, heartR: 0.055, off: [0, 0],
-      mid: clamp(b ** 0.6, 0.1, 1.6), mottle: 1.1 + 0.5 * f, mottleIn: 0.2, mottleOwn: 0.45, mottleSoft: 0.07, midArm: 0.8, midLength: 1.7,
+      mid, mottle: 1.1 + 0.5 * f, mottleIn: 0.2, mottleOwn: 0.45, mottleSoft: 0.07, midArm: 0.8, midLength: 1.7,
     },
     thrown: { share: 0.5, far: [0.03 / u, 0.11 / u], ref: 1 },
     lifted: { share: 0.09, high: 0.22, size: 0.5, thin: 0.14, patch: 1, up: 1.5, smoke: 0.4 },

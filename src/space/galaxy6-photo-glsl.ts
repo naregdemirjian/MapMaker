@@ -222,12 +222,15 @@ vec3 before(vec3 p) {
  * It is laid over four by four pixels as a finer picture made smaller would show it, a little soft by the lens.
  */
 const LAY = `
-uniform vec2 u_middle, u_half; uniform vec3 u_right, u_up, u_forward, u_target, u_dust; uniform float u_focal, u_distance, u_sun, u_top;
+uniform vec2 u_middle, u_half; uniform vec3 u_right, u_up, u_forward, u_target, u_dust; uniform float u_focal, u_distance, u_sun, u_top, u_round;
 flat out vec2 v_at; flat out vec4 v_light, v_x, v_y;
 void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_at = vec2(0.0); v_light = v_x = v_y = vec4(0.0); }
 ${BEFORE_AND_PLACE}float cub(float t) { t = abs(t); return t < 1.0 ? 1.0 + t * t * (1.5 * t - 2.5) : t < 2.0 ? 2.0 + t * (-4.0 + t * (2.5 - 0.5 * t)) : 0.0; }
-// how a star's light falls on four pixels in a row: crisp, a little under nothing beside its middle; one that outshines its place (alone) without that, or the pixels beside it would be black
-vec4 spot(float f, float alone) { vec4 o; for (int q = 0; q < 4; q++) { float t = f + 1.0 - float(q); o[q] = 0.855 * cub(t) + 0.0725 * (cub(t - 1.0) + cub(t + 1.0)); } o = mix(o, max(o, 0.0), alone); return o / dot(o, vec4(1.0)); }
+// how a star's light falls on four pixels in a row: crisp, a little under nothing beside its middle; one that outshines its place (alone) without that, or the pixels beside it would be black; close in (u_round) the soft round image of a lens
+vec4 spot(float f, float alone) {
+  vec4 o, t = f + vec4(1.0, 0.0, -1.0, -2.0), g = exp(-0.78125 * t * t); for (int q = 0; q < 4; q++) o[q] = 0.855 * cub(t[q]) + 0.0725 * (cub(t[q] - 1.0) + cub(t[q] + 1.0));
+  o = mix(o, max(o, 0.0), alone); return mix(o / dot(o, vec4(1.0)), g / dot(g, vec4(1.0)), u_round);
+}
 // young: how much of it counts as the young stars' light, by which the camera sets itself
 void lay(vec3 p, vec3 at, vec3 light, float young) {
   light *= u_sun * at.z * before(p); vec2 i = floor(at.xy), f = at.xy - i; v_at = i - 1.0; float alone = smoothstep(1.0, 5.0, max(light.r, max(light.g, light.b))); v_x = spot(f.x, alone); v_y = spot(f.y, alone); v_light = vec4(light, young * dot(light, vec3(1.0 / 3.0)));
@@ -243,15 +246,22 @@ void main() { ivec2 k = ivec2(gl_FragCoord.xy - v_at); if (k.x < 0 || k.x > 3 ||
  * layer, the rest in a thick one), the bar's and bulge's, those of middle age. Each kind comes in bins of half a
  * magnitude: how many are in a bin goes by the cell's key; they stand in it one behind the other by brightness, so that
  * a view that sees a little fainter only adds stars at its faint end. u_have: the Suns of a cell of each kind for one of
- * its light; u_deepest: how many bins deep, less by g_sooner where it is bright.
+ * its light; u_deepest: how many bins deep, less by g_sooner where it is bright. Among those of middle age stand the young
+ * that strayed from their groups (D3017), g_strays times as many as their law says; u_strays: from where on, over what
+ * distance they begin, how many.
  */
 const FIELD = `${SOONER}
-float g_sooner;
-uniform sampler2D u_light; uniform uint u_lot; uniform vec4 u_have, u_deepest;
+float g_sooner, g_strays;
+uniform sampler2D u_light; uniform uint u_lot; uniform vec4 u_have, u_deepest; uniform vec3 u_strays;
 vec4 suns(ivec2 c) { return texelFetch(u_light, c, 0).xxyw * u_have; }
 float standing(uint key, int k) { return part(hsh(int(key), k, 1, 4001u)); }
+// how many strayed ones a place has: where groups fell apart they stand in loose crowds
+float crowd(ivec2 c) {
+  vec2 p = (vec2(c) + 0.5) / vec2(textureSize(u_light, 0)) * 40.0 - 20.0; float x = clamp((length(p) - u_strays.x) / u_strays.y, 0.0, 1.0); if (x * u_strays.z <= 0.0) return 0.0;
+  return u_strays.z * x * x * (3.0 - 2.0 * x) * exp(0.65 * noise(vec3(p / 0.75, 0.5), u_lot + 4010u) + 0.55 * noise(vec3(p / 0.3, 0.5), u_lot + 4011u) - 0.3625);
+}
 int bright(ivec2 c, int kind, int b, float light, out int all, out uint key) {
-  key = hsh(c.x, c.y, b + 32 * kind, u_lot + 4000u); all = many(light * law(kind == 3 ? 1 : 0, b).x, key); float x = (u_deepest[kind] - g_sooner - float(b)) * float(all); int k = int(x);
+  key = hsh(c.x, c.y, b + 32 * kind, u_lot + 4000u); all = many(light * (kind == 3 ? law(1, b).x + g_strays * law(6, b).x : law(0, b).x), key); float x = (u_deepest[kind] - g_sooner - float(b)) * float(all); int k = int(x);
   return x >= float(all) ? all : k + (standing(key, k) < x - float(k) ? 1 : 0);
 }
 `;
@@ -262,7 +272,8 @@ void main() {
   vec4 high = vec4(1.2, 2.4, 3.0 * texelFetch(u_light, c, 0).z * u_unit, 0.7);
   for (int kind = 0; kind < 4; kind++) {
     if (s[kind] <= 0.0 || u_deepest[kind] <= 0.0 || !seen(p - vec3(0.0, 0.0, high[kind]), p + vec3(0.0, 0.0, high[kind]), 40.0 / n.x)) continue;
-    int sum = 0, all; uint key; for (int b = 0; b < 20 && float(b) < u_deepest[kind] - g_sooner; b++) sum += bright(c, kind, b, s[kind], all, key); has[kind] = uint(min(sum, 65535));
+    if (kind == 3) g_strays = crowd(c);
+    int sum = 0, all; uint key; for (int b = 0; b < 28 && float(b) < u_deepest[kind] - g_sooner; b++) sum += bright(c, kind, b, s[kind], all, key); has[kind] = uint(min(sum, 65535));
   }
   o = has;
 }`;
@@ -271,7 +282,8 @@ uniform usampler2D u_cells; uniform vec3 u_in, u_out, u_body, u_aged; uniform ve
 void main() {
   uvec3 f = find(mine()); ivec2 c = ivec2(f.xy); int n = int(f.z), kind = 0, b = 0, all = 0, k; uint key = 0u; uvec4 has = texelFetch(u_cells, c, 0); g_sooner = sooner(texelFetch(u_light, c, 0));
   for (; kind < 3 && n >= int(has[kind]); kind++) n -= int(has[kind]);
-  float light = suns(c)[kind]; bool found = false; for (; b < 20 && float(b) < u_deepest[kind] - g_sooner; b++) { k = bright(c, kind, b, light, all, key); if (n < k) { found = true; break; } n -= k; }
+  if (kind == 3) g_strays = crowd(c);
+  float light = suns(c)[kind]; bool found = false; for (; b < 28 && float(b) < u_deepest[kind] - g_sooner; b++) { k = bright(c, kind, b, light, all, key); if (n < k) { found = true; break; } n -= k; }
   if (!found) { gone(); return; }
   uint s = hsh(int(key), n, 2, 4002u); float t = (float(n) + standing(key, n)) / float(all), wide = 40.0 / float(textureSize(u_light, 0).x);
   // its place: spread to the next cell's middle, so that no cell shows; its height by the law of its kind
@@ -279,7 +291,8 @@ void main() {
   if (kind == 3) p.z = u_deep.x * round_(s); else { u = clamp(u, 1e-6, 0.999999); p.z = 0.5 * h * log(u / (1.0 - u)); }
   if (kind != 2) p.z += plane(p.xy);
   vec3 at; if (!inPicture(p, at)) { gone(); return; }
-  int row = kind == 3 ? 1 : 0; float M = (kind == 3 ? -5.0 : -4.05) + 0.5 * (float(b) + t), g = round_(s) * (kind == 3 ? 0.25 : 0.22); vec2 col = mix(law(row, b).yz, law(row, b + 1).yz, t), own = kind == 3 ? vec2(0.55, 0.35) : vec2(1.05, 0.86);
+  int row = kind == 3 ? 1 : 0; float M = (kind == 3 ? -9.0 : -4.05) + 0.5 * (float(b) + t), g = round_(s) * (kind == 3 ? 0.25 : 0.22); vec2 col = mix(law(row, b).yz, law(row, b + 1).yz, t), own = kind == 3 ? vec2(0.55, 0.35) : vec2(1.05, 0.86);
+  if (kind == 3) { vec4 w = law(6, b); float a = g_strays * w.x; if (lot(s) * (law(1, b).x + a) < a) { bool red = lot(s) < w.y; col = red ? vec2(2.0, 1.7) : w.zw; g *= red ? 1.2 : 0.4; } }
   vec3 as = vec3(0.4 * (col.x + g - own.x), -0.14 * g, -0.4 * (col.y + 1.1 * g - own.y)) - 0.4 * (M + col.x - 4.83);
   lay(p, at, exp(2.3025851 * as) * (kind == 2 ? u_body : kind == 3 ? u_aged : mix(u_in, u_out, clamp((length(p.xy) - u_old.y) / u_old.z, 0.0, 1.0))), 0.0);
 }`;

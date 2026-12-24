@@ -47,6 +47,14 @@ export const roughly = (cell: number): number => Math.min(Math.max((cell - CLOUD
 const CALM = 0.35;
 /** How much finer cells sharpen the gas, level by level, against the whole galaxy's: the mean of its contrast raised to the power it is evened by; its density where it glows (measured on the Milky Way, where dust and glow come out as the whole galaxy's within a fiftieth and a tenth; on two others the dust within a twelfth, once a sixth: docs/research/galaxy-look/b3/README.md). */
 export const TIGHTER = [1, 0.975, 0.94, 0.915, 0.92, 0.93], DENSER = [1, 3.2, 6, 8, 8, 8];
+/**
+ * How the clusters' light makes the gas glow close in (galaxy6-near-glsl.ts, D3017): how fast it is used up by gas as dense
+ * as the median newborn cluster's (a unit of way), looked for so far (units; and no farther than the gas beyond a piece's
+ * edge is worked out); how much of the glow sinks in dense gas; how much of the gas swept out of a hole stands about it;
+ * what part of the gas glows as an even veil, how deep that lies (units). `shown`: how much of it all is as much as the
+ * whole galaxy's own cells glow (measured on the Milky Way, level by level: within a fiftieth).
+ */
+const LIT = { used: 4, far: 0.16, sinks: 0.7, swept: 1.2, veil: 0.4, deep: 0.0144, shown: 0.86 };
 /** Lights of young clusters wider than this (units) are laid in the coarser of two pictures: no spot of light is larger than a card can draw. How far a light is looked up beside its place. */
 const WIDE_LIGHT = 0.03, LEAK = 0.12;
 
@@ -228,7 +236,7 @@ export class Near6 {
     // the clouds' widths; the pictures of the young clusters' holes and light
     const c = CLOUDS, low = Math.max(c.least, s.sheet.cloud * d), most = Math.max(c.most, low), soft = s.sheet.soft, widths = [0, 1, 2, 3].map((k) => (k < 2 || 0.5 * low * 2 ** k < 1.5 * soft * most ? (0.5 * low * 2 ** k) / d : 0)), tall = 1 + (s.sheet.tall - 1) * roughly(d);
     const about = this.about(x0, y0, side); keep(about.list); keep(about.keys);
-    const wideCell = cellAt(1), wideOut = 0.6, wn = Math.ceil((side + 2 * wideOut) / wideCell), wideAt = [x0 - wideOut, y0 - wideOut], lightCell = Math.max(d, cellAt(3)), lightOut = LEAK + 3 * WIDE_LIGHT, ln = Math.ceil((side + 2 * lightOut) / lightCell), lightAt = [x0 - lightOut, y0 - lightOut], spots = keep(card.pic(wn, wn, gl.RG16F, true)), lights = keep(card.pic(ln, ln, gl.R16F, true)), norm = m.births.norm;
+    const wideCell = cellAt(1), wideOut = 0.6, wn = Math.ceil((side + 2 * wideOut) / wideCell), wideAt = [x0 - wideOut, y0 - wideOut], lightCell = Math.max(d, cellAt(3)), lightOut = LEAK + 3 * WIDE_LIGHT, ln = Math.ceil((side + 2 * lightOut) / lightCell), lightAt = [x0 - lightOut, y0 - lightOut], spots = keep(card.pic(wn, wn, gl.R16F, true)), aims = keep(card.pic(wn, wn, gl.RGBA16F, true)), lights = keep(card.pic(ln, ln, gl.RGBA16F, true)), norm = m.births.norm;
     const at1 = { u_corner: wideAt, u_px: 1 / wideCell, u_N: wn }, near = m.close!, cloud = { u_blurs: shop.two, u_in: [MARGIN, MARGIN], u_corner: corner, u_d: d, u_first: 0.5 * low, u_many: Math.max(widths.filter((v) => v > 0).length, 2), u_low: low, u_most: c.most, u_deepBy: c.deep, u_about: c.about, u_tall: tall };
     const laid = { ...laidValues(s, { sheet: ground.calm, more: ground.more }), ...toldValues(s, m.ly), ...cloud };          // (only the height is in it: no waves)
     const smaller = (from: Pic, to: Pic, at = p.layer): MakeJob => card.pass('cells', to, FULL_VS, HALF_FS, () => ({ u_from: from, u_layer: at }), 2, p.layer);
@@ -243,11 +251,12 @@ export class Near6 {
       { ...parcels, get units() { return n * BLOCK * BLOCK; } },
       ...blurJobs(card, shop.cold, shop.one, shop.two, widths, [0, 0, 0, 0]),
       card.points('spots', spots, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'holes', norm), ...at1, u_mask: [1, 0, 0, 0] }), { weight: 1.5 }),
-      card.points('spots', spots, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'light', norm), ...at1, u_between: [WIDE_LIGHT, 1e9], u_mask: [0, 1, 0, 0] }), { on: true }),
-      card.points('spots', lights, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'light', norm), u_corner: lightAt, u_px: 1 / lightCell, u_N: ln, u_between: [0, WIDE_LIGHT], u_mask: [1, 0, 0, 1] })),
+      card.points('spots', aims, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'light', norm), u_what: 2, ...at1, u_between: [WIDE_LIGHT, 1e9] })),
+      card.points('spots', lights, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'light', norm), u_what: 2, u_corner: lightAt, u_px: 1 / lightCell, u_N: ln, u_between: [0, WIDE_LIGHT] })),
       card.pass('gas', store.fine, FULL_VS, NEAR_FS, () => ({
-        ...laid, u_wings: near.wings, u_mean: near.mean, u_pmean: near.power, u_wide: near.wide, u_deep: near.deep, u_broad: near.broad, u_spots: spots, u_lights: lights, u_spotsAt: [...wideAt, 1 / (wn * wideCell)], u_lightsAt: [...lightAt, 1 / (ln * lightCell)],
+        ...laid, u_wings: near.wings, u_mean: near.mean, u_pmean: near.power, u_wide: near.wide, u_deep: near.deep, u_broad: near.broad, u_spots: spots, u_aims: aims, u_lights: lights, u_spotsAt: [...wideAt, 1 / (wn * wideCell)], u_lightsAt: [...lightAt, 1 / (ln * lightCell)],
         u_wing: s.sheet.wing[0], u_softly: soft, u_meanBy: near.meanBy, u_pow: s.sheet.power, u_tighter: TIGHTER[p.level], u_denser: DENSER[p.level],
+        u_lit: [LIT.used, Math.min(LIT.far, (MARGIN - 8) * d), LIT.sinks, LIT.swept], u_veil: [LIT.veil, LIT.deep, LIT.shown],
       }), 1, wide ? 0 : p.layer),
       card.pass('gas', store.stands, FULL_VS, STANDS_FS, () => laid, 1, p.layer), smaller(store.fine, store.half, wide ? 0 : p.layer), smaller(store.half, store.quarter),
       card.once(() => { card.free(...pics); if (wide) this.wide!.pieces.push(p); else this.pieces.set(nameOf(p.level, p.x, p.y), p); this.making = null; if (last) this.shut(); }),

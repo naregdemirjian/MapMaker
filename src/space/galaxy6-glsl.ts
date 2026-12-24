@@ -252,7 +252,8 @@ float ageOf(int n) { return uintBitsToFloat(more(n).x); }
 `;
 /**
  * A round soft spot for each young cluster. u_what 0: the hole its winds and blasts have blown (larger with age and mass);
- * 1: the light it throws on the gas about it (a bright small heart, hollow in the middle once it is some million years old).
+ * 1: the light it throws on the gas about it (a bright small heart, hollow in the middle once it is some million years old);
+ * 2: that light, and beside it the way from a place to the cluster (units), as often as it is bright there.
  * u_corner, u_px: where the picture begins, how many of its cells a unit is; u_between: only lights so wide (units).
  */
 export const SPOT_VS = `${HEAD}${NOISE}${LIST}
@@ -273,11 +274,11 @@ void main() {
   v_c = (c.xy - u_corner) * px; v_k = k; v_s.w = r; gl_PointSize = 2.0 * ceil(3.7 * max(r, 0.5)) + 1.0; gl_Position = vec4(v_c / u_N * 2.0 - 1.0, 0.0, 1.0);
 }`;
 export const SPOT_FS = `${HEAD}
-uniform int u_what; uniform vec4 u_mask; flat in vec2 v_c; flat in vec4 v_s; flat in float v_k; out vec4 o;
+uniform int u_what; uniform vec4 u_mask; uniform float u_px; flat in vec2 v_c; flat in vec4 v_s; flat in float v_k; out vec4 o;
 void main() {
   vec2 d = gl_FragCoord.xy - v_c; float q = dot(d, d);
   if (u_what == 0) { o = u_mask * (v_k * exp(-0.5 * q / (v_s.w * v_s.w))); return; }
-  vec3 w = max(vec3(1.0, 0.55, 0.33) * v_s.w, 0.5); o = u_mask * (v_k * dot(v_s.xyz, exp(-0.5 * q / (w * w))));
+  vec3 w = max(vec3(1.0, 0.55, 0.33) * v_s.w, 0.5); float k = v_k * dot(v_s.xyz, exp(-0.5 * q / (w * w))); o = u_what == 2 ? k * vec4(1.0, -d / u_px, 0.0) : u_mask * k;
 }`;
 
 /**

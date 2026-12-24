@@ -19,12 +19,48 @@ export const OLD_STARS: Law6 = {
   count: (m) => 1.7e-4 * (10 ** (0.333 * clamp(m + 4.05, 0, 6.6)) - 1) + 3e-3 * (1 + erf((m + 0.25) / 0.3)) + along(m, [1.5, 2.2, 3, 4, 5], [0, 0.004, 0.028, 0.075, 0.14]),
   vi: [[-4.05, -3.5, -3, -2, -1, 0, 1, 2.5, 3.2, 5], [2.05, 1.8, 1.62, 1.38, 1.22, 1.05, 1, 0.92, 0.75, 0.75]], bv: [[-4.05, -3, -2, -1, 0, 1, 2.5, 3.2, 5], [1.6, 1.48, 1.32, 1.2, 1.05, 1, 0.9, 0.62, 0.65]],
 };
-/** Stars of 0.3 to 1 billion years: a few very red bright ones (carbon stars), orange giants, many white ones. */
+/** Stars of 0.3 to 1 billion years: a few very red bright ones (carbon stars), orange giants, many white ones. (None of them is brighter than -5; but the strayed ones stand in the same bins.) */
 export const AGED_STARS: Law6 = {
-  from: -5, bins: 19, differ: 0.25, vi0: 0.55, bv0: 0.35,
+  from: -9, bins: 27, differ: 0.25, vi0: 0.55, bv0: 0.35,
   count: (m) => 9e-5 * clamp((m + 5) / 1.6, 0, 1) + 7.5e-4 * (1 + erf((m + 0.9) / 0.5)) + along(m, [-0.6, 0.2, 1, 2, 3, 5], [0, 0.0015, 0.007, 0.02, 0.05, 0.13]),
   vi: [[-5, -4, -3.4, -2, -1, -0.5, 0.2, 1, 3, 5], [2.5, 2.1, 1.8, 1, 0.85, 0.7, 0.1, 0.15, 0.4, 0.7]], bv: [[-5, -4, -3.4, -2, -1, -0.5, 0.2, 1, 3, 5], [2.3, 1.8, 1.5, 0.95, 0.8, 0.6, 0.02, 0.1, 0.35, 0.65]],
 };
+/**
+ * The young that strayed (D3017): a group of stars falls apart in some ten million years, and half of all supergiants
+ * stand in no group. For each Sun born a year, at an even pace: how many of the stars born 2 to 300 million years ago that
+ * have left their group (the older, the more) each bin of AGED_STARS holds; how many of them are red; the others' colours
+ * (V−I, B−V). Red giants fainter than I −4.5 and all stars fainter than −2 are the middle-aged light's own. They stand
+ * where that light does, in loose crowds (galaxy6-photo-glsl.ts, `crowd`).
+ */
+const strayedLaw = (): Array<readonly [number, number, number, number]> => {
+  const { from, bins } = AGED_STARS, out = Array.from({ length: bins }, () => [0, 0, 0, 0]), ages = 40, masses = 160, least = Math.log(2), step = (Math.log(110) - least) / masses, span = Math.log(150);
+  for (let q = 0; q < ages; q++) {
+    const age = 2 * Math.exp((span * (q + 0.5)) / ages), born = ((age * 1e6 * span) / ages) * (1 - Math.exp(-age / 12));
+    for (let i = 0; i < masses; i++) {
+      const m = Math.exp(least + (i + 0.5) * step), n = (((0.01 * 1.35) / 8) * (m / 8) ** -2.35 * m * step * born) / 30;          // (ten lots of `u`, three of `g`)
+      for (let u = 0.05; u < 1; u += 0.1) for (const g of [-1.2, 0, 1.2]) {
+        const s = starOf(m, age, u, g); if (!s) continue;
+        const red = s[1] > 1, b = Math.floor((s[0] - s[1] - from) / BIN), o = out[b]; if (!o || from + b * BIN >= (red ? -4.5 : -2)) continue;
+        o[0] += n; if (red) o[1] += n; else { o[2] += n * s[1]; o[3] += n * s[2]; }
+      }
+    }
+  }
+  return out.map(([n, red, vi, bv]) => [n, n ? red / n : 0, n > red ? vi / (n - red) : 0, n > red ? bv / (n - red) : 0]);
+};
+let strayed: ReturnType<typeof strayedLaw> | null = null;
+/** A red supergiant's colours (V−I, B−V). */
+const RED = [2, 1.7] as const;
+/** So many Suns are born a year in the Milky Way for one Sun of its middle-aged stars' light. */
+export const BORN_A_SUN = 1e-9;
+/** What the strayed stars down to this magnitude bring besides, as a share of the middle-aged stars' light (red, green, blue), at the Milky Way's pace. */
+export function strayedShare(deep: number): V3 {
+  const out = [0, 0, 0], l = AGED_STARS;
+  (strayed ??= strayedLaw()).forEach(([n, red, vi, bv], b) => {
+    const much = n * BORN_A_SUN * clamp((deep - l.from) / BIN - b, 0, 1), m = l.from + BIN * (b + 0.5);
+    for (const [part, a, c] of [[red, ...RED], [1 - red, vi, bv]]) { const light = much * part * 10 ** (-0.4 * (m + a - 4.83)); out[0] += light * 10 ** (0.4 * (a - l.vi0)); out[1] += light; out[2] += light * 10 ** (-0.4 * (c - l.bv0)); }
+  });
+  return out as unknown as V3;
+}
 /** What share of such a light, in red, green and blue, its stars down to this magnitude bring. */
 export function drawnShare(l: Law6, deep: number): V3 {
   const out = [0, 0, 0], step = 0.02;
@@ -37,19 +73,21 @@ export function drawnShare(l: Law6, deep: number): V3 {
 
 /** The young stars' masses in bins (Suns). */
 export const MASSES = [2, 2.4, 3, 3.7, 4.6, 5.8, 7.2, 9, 11.5, 14.5, 18.5, 24, 32, 45, 65, 110] as const;
-/** The tables the star programs read: cells in a row; the masses and the ages their rows span (their logarithm). */
-export const LAWS_WIDE = 256, LN_MASS_SPAN = [Math.log(2), Math.log(110)] as const, LN_AGE_SPAN = [Math.log(0.05), Math.log(400)] as const;
+/** The tables the star programs read: cells in a row, rows; the masses and the ages their rows span (their logarithm). */
+export const LAWS_WIDE = 256, LAWS_HIGH = 7, LN_MASS_SPAN = [Math.log(2), Math.log(110)] as const, LN_AGE_SPAN = [Math.log(0.05), Math.log(400)] as const;
 /** What is left to see of a star's life: a star of so many Suns shines on for its life and a tenth of it longer. */
 const lifeOf = (m: number): number => { let a = 0.01, b = 5000; for (let i = 0; i < 50; i++) { const c = Math.sqrt(a * b); if (starOf(m, c, 0.2, 0)) a = c; else b = c; } return a / 1.1; };
 /**
  * The tables (rows of LAWS_WIDE cells, four numbers each): 0 and 1 the old stars' and the middle-aged ones' bins (how many
  * a Sun of light, V−I, B−V); 2 the bins of young stars' masses (as the law of masses counts them, their logarithm); 3 by
  * mass: life (its logarithm), brightness; 4 by age: the lightest and the heaviest star of a cluster still to be seen when
- * stars are drawn down to `faintest`, its light that is not drawn a Sun of its mass; 5 by age: its mixed light's red and blue.
+ * stars are drawn down to `faintest`, its light that is not drawn a Sun of its mass; 5 by age: its mixed light's red and blue;
+ * 6 the strayed stars' bins (how many a Sun of the middle-aged stars' light, how many of them red, the others' V−I, B−V).
  */
 export function lawTables(faintest: number): Float32Array {
-  const W = LAWS_WIDE, t = new Float32Array(W * 6 * 4), put = (row: number, i: number, ...v: number[]): void => { t.set(v, (row * W + i) * 4); };
+  const W = LAWS_WIDE, t = new Float32Array(W * LAWS_HIGH * 4), put = (row: number, i: number, ...v: number[]): void => { t.set(v, (row * W + i) * 4); };
   [OLD_STARS, AGED_STARS].forEach((l, row) => { for (let b = 0; b <= l.bins; b++) { const m = l.from + BIN * b; put(row, b, b < l.bins ? Math.max(l.count(m + BIN) - l.count(m), 0) : 0, along(m, ...l.vi), along(m, ...l.bv)); } });
+  (strayed ??= strayedLaw()).forEach(([n, ...v], b) => put(6, b, n * BORN_A_SUN, ...v));
   MASSES.forEach((m, i) => put(2, i, m ** -1.35, Math.log(m)));
   const lnLife: number[] = [], bright: number[] = [], at = (span: readonly [number, number], i: number): number => span[0] + ((span[1] - span[0]) * i) / (W - 1);
   for (let i = 0; i < W; i++) { const m = Math.exp(at(LN_MASS_SPAN, i)); lnLife.push(Math.log(lifeOf(m))); bright.push(starOf(m, 0, 0.2, 0)![0]); put(3, i, lnLife[i], bright[i]); }
@@ -78,5 +116,11 @@ export function youngShare(faintest: number): number {
 }
 /** How faint the old and the middle-aged stars are drawn from afar (I magnitude). */
 export const FROM_AFAR = -2.55;
-/** How faint a star is drawn, for a pixel of so many parsecs: old and middle-aged ones (I magnitude): where it is some seventh of what shines behind it; from afar as far as they make grain. (The study's law with its rounding to half magnitudes, in the mean.) */
-export const faintestOld = (pc: number): number => Math.max(FROM_AFAR, 3.03 - 5 * Math.log10(pc));
+/**
+ * How near a pixel of so many parsecs is (0: 12 parsecs and more, 1: 4 and less). So near a star's image is no longer a
+ * crisp point but as round and soft as a lens shows it, and fewer of the faint ones are drawn one by one: the many at the
+ * limit, orange and blue and all alike, looked like a camera's noise (D3017).
+ */
+export const nearness = (pc: number): number => clamp(Math.log(12 / pc) / Math.log(3), 0, 1);
+/** How faint a star is drawn, for a pixel of so many parsecs: old and middle-aged ones (I magnitude): where it is some seventh of what shines behind it, close in some two fifths; from afar as far as they make grain. (The study's law with its rounding to half magnitudes, in the mean.) */
+export const faintestOld = (pc: number): number => Math.max(FROM_AFAR, 3.03 - 5 * Math.log10(pc) - 1.2 * nearness(pc));

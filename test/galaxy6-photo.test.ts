@@ -6,7 +6,7 @@ import { starOf } from '../src/space/galaxy6-light.ts';
 import type { Made6 } from '../src/space/galaxy6-making.ts';
 import { deepIn, type Eye6, type Held6, heldOf, leftOf, longLens, perPixel, showsLifted, type V3 } from '../src/space/galaxy6-photo.ts';
 import { FAR_GALAXIES, FRONT_STARS, SKY, SKY_NUMBERS, skyDirections, skyInView } from '../src/space/galaxy6-photo-sky.ts';
-import { drawnShare, faintestOld, LAWS_WIDE, lawTables, LN_AGE_SPAN, OLD_STARS, youngShare } from '../src/space/galaxy6-photo-stars.ts';
+import { drawnShare, faintestOld, LAWS_WIDE, lawTables, LN_AGE_SPAN, OLD_STARS, youngShare, LAWS_HIGH, strayedShare } from '../src/space/galaxy6-photo-stars.ts';
 import { armsLight, curveOf, DEVELOP, heldShare } from '../src/space/galaxy6-photo-tone.ts';
 import { milkyWayPlan, studioPlan } from '../src/space/galaxy6-plan.ts';
 import { newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
@@ -47,13 +47,20 @@ test('the light of the stars that are drawn is taken from the haze, no more', ()
   const near2 = leftOf({ old: 1.95, aged: 1.95, young: -2, before: 30 }), s = near2.sooner!; near(s.law[2], 9, 1e-9, 'nine bins at most'); near(s.law[0] * Math.log2(10), 5, 1e-9, 'ten times the light: two and a half magnitudes'); assert.equal(s.old.length, s.aged.length);
   assert.deepEqual([s.old[0], s.aged[0]], [near2.old, near2.aged]); near(s.old[s.old.length - 1][0], l.old[0], 1e-3, 'at the brightest place as from afar'); s.old.forEach((v, i) => assert.ok(!i || v[1] >= s.old[i - 1][1])); assert.equal(leftOf({ old: -2.55, aged: -2.55, young: -2, before: 30 }).sooner, undefined);
   // nearer: fainter ones; from afar as far as they make grain
-  assert.equal(faintestOld(30), -2.55); near(faintestOld(2), 1.525, 0.01, 'at two parsecs a pixel');
-  const h = { facts: { unit: 1 }, faintest: -1 } as Held6; near(deepIn(h, longLens(90, 0, 0, 100, 100)).before! / deepIn(h, longLens(30, 0, 0, 100, 100)).before!, 2, 1e-6, 'aslant a place is as much brighter'); assert.ok(deepIn(h, longLens(28, 0, 4, 1916, 1118)).old > deepIn(h, longLens(28, 0, 0, 1916, 1118)).old + 1); assert.equal(deepIn(h, longLens(28, 0, 0, 100, 100)).young, -1);
+  assert.equal(faintestOld(30), -2.55); near(faintestOld(2), 0.325, 0.01, 'at two parsecs a pixel (1.2 magnitudes fewer than the study\'s: D3017)'); for (let pc = 30; pc > 0.5; pc *= 0.97) assert.ok(faintestOld(0.97 * pc) >= faintestOld(pc), 'no star goes as one comes nearer');
+  const h = { facts: { unit: 1, strays: [3.5, 2.5, 1] as V3 }, faintest: -1 } as Held6; near(deepIn(h, longLens(90, 0, 0, 100, 100)).before! / deepIn(h, longLens(30, 0, 0, 100, 100)).before!, 2, 1e-6, 'aslant a place is as much brighter'); assert.ok(deepIn(h, longLens(28, 0, 4, 1916, 1118)).old > deepIn(h, longLens(28, 0, 0, 1916, 1118)).old + 1); assert.equal(deepIn(h, longLens(28, 0, 0, 100, 100)).young, -1);
+});
+
+test('the young that strayed bring their light out of the middle-aged stars\' (D3017)', () => {
+  const d = { old: -2.55, aged: -2.55, young: -2, before: 30 }, none = leftOf(d), some = leftOf({ ...d, strays: 1 }), all = strayedShare(5); assert.deepEqual(some.old, none.old); assert.deepEqual(leftOf({ ...d, strays: 0 }), none);
+  strayedShare(-2.55).forEach((v, i) => { near(none.aged[i] - some.aged[i], v, 1e-9, 'what they bring is taken off'); assert.ok(v > 0 && v <= all[i] && all[i] < 0.7); }); assert.ok(all[2] > all[1], 'most of them are blue'); assert.deepEqual(strayedShare(-9), [0, 0, 0]);
+  // few very bright ones, twice as many half a magnitude down; red ones among them
+  const t = lawTables(-2), row = (b: number): Float32Array => t.subarray((6 * LAWS_WIDE + b) * 4, (6 * LAWS_WIDE + b) * 4 + 4); for (let b = 4; b < 9; b++) assert.ok(row(b)[0] > 1.3 * row(b - 1)[0]); assert.ok(row(7)[1] > 0.3 && row(7)[1] < 0.7); assert.equal(row(14)[0], 0);
 });
 
 test('the table of a cluster\'s stars holds the lightest and the heaviest that can be seen', () => {
   for (const f of [-2, 1]) {
-    const t = lawTables(f), W = LAWS_WIDE, [a, b] = LN_AGE_SPAN; assert.equal(t.length, 6 * W * 4); assert.ok(t.every(Number.isFinite));
+    const t = lawTables(f), W = LAWS_WIDE, [a, b] = LN_AGE_SPAN; assert.equal(t.length, LAWS_HIGH * W * 4); assert.ok(t.every(Number.isFinite));
     for (const age of [0.5, 3, 10, 20, 40, 150]) {
       const k = ((Math.log(age) - a) / (b - a)) * (W - 1), i = Math.floor(k), at = (c: number): number => Math.exp(t[(4 * W + i) * 4 + c] * (1 - k + i) + t[(4 * W + i + 1) * 4 + c] * (k - i));
       let lo = 999, hi = 0; for (let m = 2; m < 110; m *= 1.002) for (const u of [0.2, 0.45, 0.8]) for (const g of [-2, 0, 2]) { const s = starOf(m, age, u, g); if (s && s[0] <= f) { lo = Math.min(lo, m); hi = Math.max(hi, m); } }
