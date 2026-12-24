@@ -10,9 +10,16 @@ import { RADIUS } from '../../../../src/space/galaxy6-settings.ts';
 import type { Plan6 } from '../../../../src/space/galaxy6-plan.ts';
 import { type Fine6, WHOLE } from '../../../../src/space/galaxy6-make.ts';
 import { Soft6, SOFT, softLot, softTop } from '../../../../src/space/galaxy6-soft.ts';
-import { exposureAt, measured, METERED } from '../../../../src/space/galaxy6-view-eye.ts';
-import { DRAFT } from '../../../../src/space/galaxy6-view-on.ts';
-import { milkyWayTrial } from './trial.ts';
+import { burstIn, exposureAt, measured, METERED } from '../../../../src/space/galaxy6-view-eye.ts';
+import { DRAFT, galaxyLens, TINY } from '../../../../src/space/galaxy6-view-on.ts';
+import { courseAt, strandsOf } from '../../../../src/space/galaxy-arms.ts';
+import { unpush } from '../../../../src/space/galaxy-ride.ts';
+import { studioShape } from '../../../../src/space/galaxy-shape.ts';
+import { summaryOf } from '../../../../src/space/galaxy-design.ts';
+import { appearanceOf } from '../../../../src/space/galaxy-look.ts';
+import { GalaxyVolume } from '../../../../src/space/galaxy-volume.ts';
+import { makeSpaceView, spaceCamera } from '../../../../src/space/space-view.ts';
+import { milkyWayTrial, trialDesign, type Trial } from './trial.ts';
 
 const B = (window as any).B;
 /** A galaxy made from a plan, as the photograph's programs take it. */
@@ -46,8 +53,25 @@ async function meterOf(held: any, w = 479, h = 280) {
   const { gl, card, PHOTO } = B, light = card.pic(w, h, gl.RGBA16F, false), through = card.pic(w, h, gl.RGBA8, false), out = { level: [] as number[], share: [] as number[] }, a = new Float32Array(w * h * 4);
   for (const lat of METERED) {
     await B.run([PHOTO.raysJob(card, held, PHOTO.longLens(lat, -60, 0, w, h), PHOTO.PLAIN_LOOK, PHOTO.leftOf({ old: 9, aged: 9, young: held.faintest }, 0, held.facts.thrown), { light, through })]);
-    card.into(light); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, a); const m = measured(a, w, h, held.facts.print); out.level.push(m.level); out.share.push(m.share);
+    card.into(light); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, a); const m = measured(a, w, h, held.facts.print, 1, burstIn(held.facts.burst, lat, h)); out.level.push(m.level); out.share.push(m.share);
   }
   card.free(light, through); return out;
 }
-Object.assign(B, { fromPlan, lightAgain, milkyWayTrial, softOf, meterOf, DRAFT, WHOLE, exposureAt });
+/** Where a studio galaxy's shape says its arms, branches and bar lie (units of the plan), to draw over a picture of it: x, y, strength. */
+function shapeOf(o: Trial): number[][][] {
+  const m = studioShape(trialDesign(o)), f = RADIUS / m.radiusLy, at = (x: number, y: number): number[] => { const q = unpush(m, [x, y, 0]); return [q[0] * f, q[1] * f]; };
+  const lines = strandsOf(m).map((s) => Array.from({ length: 80 }, (_, i) => [...at(...courseAt(s, s.to + ((s.from - s.to) * i) / 79)), s.weight]));
+  if (m.bar) { const a = Math.PI - (m.bar.angle * Math.PI) / 180, h = m.bar.half * f; lines.push([[-h * Math.cos(a), -h * Math.sin(a), 2], [h * Math.cos(a), h * Math.sin(a), 2]]); }
+  return lines;
+}
+/** The same studio galaxy in the look before this one (5), as the studio draws it: a picture's bytes. */
+let old: GalaxyVolume | null = null;
+async function oldOf(o: Trial, lat: number, lon: number, zoom: number, W: number, H: number): Promise<Uint8Array> {
+  const d = trialDesign(o), g = { ...summaryOf(d), kind: 'invented', v: 2, design: d } as any, v = makeSpaceView({ ...spaceCamera(zoom), lat, lon }, W, H, d.dials.size * 1.2, false, galaxyLens(g)); old ??= new GalaxyVolume();
+  for (let n = 0; ; n++) {
+    const r = old.design(g, appearanceOf(undefined), v, 1, performance.now(), { draft: 'quick', again: !n }); if (n % 300 === 299) console.log(JSON.stringify({ ...r, canvas: 0 }));
+    if (r && (r.done || (r.full && r.samples >= 3)) && (r.shown ?? 1) >= 1) { const c = new OffscreenCanvas(W, H), x = c.getContext('2d')!; x.drawImage(r.canvas as any, 0, 0, W, H); const a = x.getImageData(0, 0, W, H).data, out = new Uint8Array(W * H * 3); for (let i = 0; i < W * H; i++) for (let k = 0; k < 3; k++) out[i * 3 + k] = a[i * 4 + k]; return out; }
+    await new Promise((q) => setTimeout(q, 5));
+  }
+}
+Object.assign(B, { TINY, oldOf, shapeOf, fromPlan, lightAgain, milkyWayTrial, softOf, meterOf, DRAFT, WHOLE, exposureAt });

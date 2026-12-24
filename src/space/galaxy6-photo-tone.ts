@@ -38,20 +38,24 @@ export function curveOf({ grey, contrast, sky }: Pick<Print6, 'grey' | 'contrast
   return { knee: 1 / u, stretch, dark: Math.sinh(sky * stretch) / u };
 }
 
+/** How much a burst in the middle counts at the most for the camera's setting, against all the rest. */
+const BURST = 0.3;
 /**
  * The arms' own broad light, by which the camera sets itself: the mean of the light's logarithm where the young stars'
  * light is (a galaxy with hardly any: where its light is, no part above the level half its light lies above). `blocks`:
- * the means of 16 by 16 pixels, four numbers each: the light's three colours and the young stars' light.
+ * the means of 16 by 16 pixels, four numbers each: the light's three colours and the young stars' light. `burst`: which
+ * of them show a burst of stars in the middle, by which no camera is set (D3020): they count for less than the disc does.
  */
-export function armsLight(blocks: Float32Array): number {
+export function armsLight(blocks: Float32Array, burst?: (k: number) => boolean): number {
   const n = blocks.length >> 2, I = new Float64Array(n);
   let all = 0;
   for (let k = 0; k < n; k++) { I[k] = Math.max((blocks[4 * k] + blocks[4 * k + 1] + blocks[4 * k + 2]) / 3, 0) + 1e-6; all += I[k]; }
   const s = Float64Array.from(I).sort();
   let half = s[n - 1], sum = 0;
   for (let k = n - 1; k >= 0; k--) { sum += s[k]; if (sum >= 0.5 * all) { half = s[k]; break; } }
-  let a = 0, b = 0;
-  for (let k = 0; k < n; k++) { const y = Math.max(blocks[4 * k + 3], 0) + (0.05 * I[k]) / (1 + I[k] / half); a += y * Math.log(I[k]); b += y; }
+  let a = 0, b = 0, inA = 0, inB = 0;
+  for (let k = 0; k < n; k++) { const y = Math.max(blocks[4 * k + 3], 0) + (0.05 * I[k]) / (1 + I[k] / half); if (burst?.(k)) { inA += y * Math.log(I[k]); inB += y; } else { a += y * Math.log(I[k]); b += y; } }
+  if (inB > 0) { const f = Math.min((BURST * b) / inB, 1); a += f * inA; b += f * inB; }
   return Math.exp(a / b);
 }
 

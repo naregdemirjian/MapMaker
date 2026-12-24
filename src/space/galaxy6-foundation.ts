@@ -95,7 +95,7 @@ const pushedOf = (N: number, lot: number, wander: number): readonly [Float32Arra
 
 /** `N`: cells a side (a draft's fewer: the same fields, their finest waves left out). */
 export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): Foundation6 {
-  const n2 = N * N, g = s.gas, lot = s.lot * 1000, hR = s.scale, rm = 0.82 * RADIUS, half = s.bar.half, cb = Math.cos(s.bar.angle), sb = Math.sin(s.bar.angle), f32 = (): Float32Array => new Float32Array(n2);
+  const n2 = N * N, g = s.gas, lot = s.lot * 1000, hR = s.scale, half = s.bar.half, cb = Math.cos(s.bar.angle), sb = Math.sin(s.bar.angle), f32 = (): Float32Array => new Float32Array(n2);
   const plan = new Float32Array(n2 * 4), sheet = new Float32Array(n2 * 4), more = new Float32Array(n2 * 4), lights = new Float32Array(n2 * 4), [X, Y, R, box] = cellsOf(N), still: Places = { x: X, y: Y, box };
 
   // The arms. The gas does not follow the courses to the letter: the places are pushed about a little, as by great eddies.
@@ -119,10 +119,15 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
   // The disc's gas: lopsided, its rim ragged, thinning out before the map ends; in complexes, here rich, there nearly empty.
   const [rag, lumps] = keptFields(N, lot + 92, several([1, 3], [0.15, 1]), near(4)), [slow, uneven] = keptFields(N, lot + 91, near(12), several([0.6, 14], [0.2, 5])), [cloud, inner] = keptFields(N, lot + 401, several([0.8, 1.8], [0.6, 0.7]), several([1, 1.5], [0.7, 0.5]));
   const Rw = f32(), Rr = f32(), sig = f32(), [shade] = shades(s, still), cl = Math.cos(g.lopAt), sl = Math.sin(g.lopAt);
+  // (a lopsided disc has its own middle; what lies about the bar and where the arms begin goes by the galaxy's)
+  const [gx, gy] = g.at, aside = gx !== 0 || gy !== 0, Ri = aside ? f32() : Rr;
   let sum = 0, many = 0;
   for (let c = 0; c < n2; c++) {
-    const r = R[c], w = Rw[c] = r / (1 + (g.lop * (X[c] * cl + Y[c] * sl)) / r + 0.05 * slow[c]), q = Rr[c] = w * (1 + g.rimRag * rag[c]);
-    const v = Math.exp(-w / (1.8 * hR) + g.lumps * lumps[c]) * smooth((1.3 * rm - q) / (0.45 * rm)) * (g.floor * (1 - g.bay * Math.exp(-((r / (0.95 * half)) ** 4))) + g.gain * Sg[c]);
+    const r = R[c]; let w: number;
+    if (aside) { Ri[c] = r * (1 + g.rimRag * rag[c]); const x = X[c] - gx, y = Y[c] - gy, a = Math.sqrt(x * x + y * y) + 1e-4; w = a / (1 + (g.lop * (x * cl + y * sl)) / a + 0.05 * slow[c]); }
+    else w = r / (1 + (g.lop * (X[c] * cl + Y[c] * sl)) / r + 0.05 * slow[c]);
+    const q = w * (1 + g.rimRag * rag[c]); Rw[c] = w; Rr[c] = q;
+    const v = Math.exp(-w / (1.8 * hR) + g.lumps * lumps[c]) * smooth((g.edge[0] - q) / g.edge[1]) * (g.floor * (1 - g.bay * Math.exp(-((r / (0.95 * half)) ** 4))) + g.gain * Sg[c]);
     if (r > 7.5 && r < 8.5) { sum += v; many++; }
     sig[c] = v;
   }
@@ -130,7 +135,7 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
   for (let c = 0; c < n2; c++) {
     const r = R[c], xb = cb * X[c] + sb * Y[c], yb = -sb * X[c] + cb * Y[c];
     let v = sig[c] * k0; if (g.ring > 0) v += g.ring * Math.exp(-0.5 * ((Math.sqrt(xb * xb + (yb / 0.8) ** 2) - g.ringR) / g.ringW) ** 2);
-    v *= Math.exp((Math.min(Rw[c], 22) - 8) * k1 + g.cloud * cloud[c] - 0.5 * g.cloud ** 2) * smooth((18.5 - Math.max(Rr[c], Rw[c])) / 7) * smooth((19 - r) / 3) * shade[c];
+    v *= Math.exp((Math.min(Rw[c], 22) - 8) * k1 + g.cloud * cloud[c] - 0.5 * g.cloud ** 2) * smooth((g.rim[0] - Math.max(Rr[c], Rw[c])) / g.rim[1]) * smooth((19 - r) / 3) * shade[c];
     // the bar has swept its own path clean
     if (g.barClear > 0) v *= 1 - g.barClear * Math.exp(-((xb / (0.95 * half)) ** 4) - (yb / (g.barClearW * half)) ** 2);
     sig[c] = v;
@@ -157,13 +162,31 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
     sheet[o] = own.heave * up * a[c]; sheet[o + 1] = own.cold * up * h; sheet[o + 2] = own.heave * up * (0.5 * a[c] + 0.87 * b[c]); sheet[o + 3] = own.warm * up * h;
     more[o] = Rr[c];
     // cold and dense enough to stand in threads: the arms, the spurs, the inner disc; between the arms most is diffuse
-    more[o + 1] = Math.max(smooth((smoothGas[c] / Math.max(ringGas(r), 1e-6) - s.warm.coldAt[0]) / s.warm.coldAt[1]), 1 - smooth((r - 3.5) / 2.5));
+    more[o + 1] = Math.max(smooth((smoothGas[c] / Math.max(ringGas(r), 1e-6) - s.warm.coldAt[0]) / s.warm.coldAt[1]), 1 - smooth((r - g.inner[0]) / g.inner[1]));
     // stars are born in the arms, few between them, none in a ring round the bar, whose edge is a ragged ramp
-    more[o + 2] = smooth((t.out - Rr[c]) / t.fade) * smooth((Rr[c] - t.from + 0.5 * t.fromW) / t.fromW) ** 2 * (0.15 + Sg[c] / (0.3 + Sg[c])) * Math.exp(t.rag * inner[c] * smooth((7 - r) / 4));
+    more[o + 2] = smooth((t.out - Rr[c]) / t.fade) * smooth((Ri[c] - t.from + 0.5 * t.fromW) / t.fromW) ** 2 * (0.15 + Sg[c] / (0.3 + Sg[c])) * Math.exp(t.rag * inner[c] * smooth((7 - r) / 4));
     more[o + 3] = Math.exp(s.lifted.patch * patch[c] - 0.5 * s.lifted.patch ** 2);
     lights[o] = wave[c] / Math.max(ringWave(r), 1e-6); lights[o + 1] = (0.8 * (X[c] * ca + Y[c] * sa)) / r + uneven[c]; lights[o + 2] = mot[c];
   }
+  if (t.born[2] < 1) elsewhere(s, plan, more, Rr);
   return { plan, sheet, more, lights, bends: bendsOf(s) };
+}
+/**
+ * Stars born elsewhere than on the arms (the studio's dial, D918; here D3020): crowded in the middle, or scattered over
+ * the disc in clumps, drawn out along its long way. Each has the share the shape gives it, whatever gas lies there.
+ */
+function elsewhere(s: Make6, plan: Float32Array, more: Float32Array, Rr: Float32Array): void {
+  const b = s.births, N = sideOf(Rr), [X, Y, R] = cellsOf(N), [clump, torn] = keptFields(N, s.lot * 1000 + 402, several([1, 1.6], [0.5, 0.6]), several([0.35, 0.3], [0.7, 0.7])), [gx, gy] = s.gas.at, c0 = Math.cos(b.axis[0]), s0 = Math.sin(b.axis[0]), all = [0, 0, 0];
+  const heap = new Float32Array(N * N), wide = new Float32Array(N * N);
+  for (let c = 0; c < N * N; c++) {
+    // (a burst feeds on gas that has gathered there)
+    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-(q ** 2)); plan[c * 4] += 70 * b.born[0] * Math.exp(-((q / 1.4) ** 2)) * Math.exp(0.6 * torn[c]);
+    const x = X[c] - gx, y = Y[c] - gy, u = x * c0 + y * s0, v = (y * c0 - x * s0) / b.axis[1];
+    heap[c] = in_; wide[c] = Math.exp(-Math.sqrt(u * u + v * v) / b.far + 1.1 * clump[c]) * smooth((b.out - Rr[c]) / b.fade);
+    const gas = plan[c * 4] ** b.power; all[0] += gas * heap[c]; all[1] += gas * wide[c]; all[2] += gas * more[c * 4 + 2];
+  }
+  const k = b.born.map((v, i) => (all[i] > 0 ? (v * all[2]) / all[i] : 0)); if (!(all[2] > 0)) { k[0] = b.born[0]; k[1] = b.born[1]; }
+  for (let c = 0; c < N * N; c++) more[c * 4 + 2] = k[0] * heap[c] + k[1] * wide[c] + b.born[2] * more[c * 4 + 2];
 }
 /** How the places are bent at which the flows are looked up. */
 const bendsOf = (s: Make6): Float32Array => keep(BENDS, `bends ${s.lot} ${s.bend}`, () => {

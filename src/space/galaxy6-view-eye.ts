@@ -97,15 +97,19 @@ export function exposureAt(m: Meter6, e: Eye6): { level: number; share: number }
   const t = Math.min(Math.max((lat - METERED[i]) / (METERED[i + 1] - METERED[i]), 0), 1), s = t * t * (3 - 2 * t);
   return { level: Math.exp(Math.log(m.level[i]) * (1 - s) + Math.log(m.level[i + 1]) * s), share: m.share[i] * (1 - s) + m.share[i + 1] * s };
 }
+/** How far a burst of stars in the middle (`far` units) shows in the small picture `high` pixels high, seen from so high (degrees). */
+export const burstIn = (far: number | undefined, lat: number, high: number): readonly [number, number] | undefined => { if (!far) return undefined; const r = (far * 0.46 * high) / RADIUS; return [r, r * Math.max(Math.sin((lat * Math.PI) / 180), 0.25)]; };
 /**
  * What the camera sets itself to for a small picture of the whole galaxy (all its light smooth; four numbers a cell: red,
  * green, blue, the young stars' light), one cell of it for 4 by 4 pixels of a map 1,118 pixels high. The same rules as the
- * developing's own (Tone6), on the processor. `by`: the picture is so many times smaller still (4 at the most).
+ * developing's own (Tone6), on the processor. `by`: the picture is so many times smaller still (4 at the most). `burst`: how
+ * far, across and up from the middle (pixels), a burst of stars in the middle shows.
  */
-export function measured(a: Float32Array, w: number, h: number, print: Print6 = PLAIN_PRINT, by = 1): { level: number; share: number } {
+export function measured(a: Float32Array, w: number, h: number, print: Print6 = PLAIN_PRINT, by = 1, burst?: readonly [number, number]): { level: number; share: number } {
   const n = 4 / by, bw = Math.floor(w / n), bh = Math.floor(h / n), blocks = new Float32Array(bw * bh * 4);
   for (let j = 0; j < bh * n; j++) for (let i = 0; i < bw * n; i++) { const o = 4 * (Math.floor(j / n) * bw + Math.floor(i / n)), c = 4 * (j * w + i); for (let q = 0; q < 4; q++) blocks[o + q] += a[c + q] / (n * n); }
-  const level = armsLight(blocks), film = curveOf(print), { dark } = film, logs = new Float32Array(w * h), two = new Float32Array(w * h);
+  const inBurst = burst && ((k: number): boolean => (((k % bw) + 0.5 - bw / 2) * n / burst[0]) ** 2 + ((Math.floor(k / bw) + 0.5 - bh / 2) * n / burst[1]) ** 2 < 1);
+  const level = armsLight(blocks, inBurst), film = curveOf(print), { dark } = film, logs = new Float32Array(w * h), two = new Float32Array(w * h);
   for (let c = 0; c < logs.length; c++) { const v = Math.log(Math.max((a[4 * c] + a[4 * c + 1] + a[4 * c + 2]) / 3, 0) / level + dark + 1e-9); logs[c] = v; two[c] = v * v; }
   // (the mean that keeps edges: He and others 2010)
   const m = square(logs, w, h, by), v = square(two, w, h, by), A = new Float32Array(w * h), B = new Float32Array(w * h);

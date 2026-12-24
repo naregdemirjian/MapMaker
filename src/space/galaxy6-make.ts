@@ -210,7 +210,7 @@ export function lightJob(card: Card6, s: Make6, plan: Pic, out: Pic, ly: number)
     u_plan: plan, u_d: (2 * EXT) / out.w, u_ly: ly, u_scale: s.scale, u_on: on, u_sun: l.sun, u_h: h, u_rb: l.breakAt * 0.82 * RADIUS, u_ho: l.out * h, u_rag: l.rag, u_dip: l.dip, u_dipR: l.dipR,
     u_dipQ: l.dipQ, u_bar: l.bar, u_barW: l.barW, u_barH: l.barH, u_taper: l.taper, u_turn: l.turn, u_box: l.box * l.bulge * with_(l.boxBar), u_boxH: l.boxH, u_boxWaist: l.boxWaist, u_boxAt: l.boxAt, u_boxR: on ? [l.boxA * B, l.boxB * B] : [1.6 * l.bulgeR, 1.6 * l.bulgeR],
     u_wing: l.wing * l.bulge * with_(l.wingBar), u_wingR: l.wingR, u_wingH: l.wingH, u_ball: ball * with_(l.ballBar), u_ballR: half, u_ballQ: l.ballQ, u_ballN: n, u_ballB: b,
-    u_mid: l.mid, u_mottle: l.mottle, u_mottleIn: l.mottleIn, u_soft: l.barSoft, u_off: l.off, u_barAt: [B, Math.cos(s.bar.angle), Math.sin(s.bar.angle)],
+    u_mid: l.mid, u_mottle: l.mottle, u_mottleIn: l.mottleIn, u_soft: l.barSoft, u_off: l.off, u_at: l.at, u_oval: [l.oval, l.boxOval], u_cut: l.cut, u_barAt: [B, Math.cos(s.bar.angle), Math.sin(s.bar.angle)],
   }), 0.2);
 }
 

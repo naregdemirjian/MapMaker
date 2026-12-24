@@ -40,6 +40,15 @@ export function birthGround(s: Make6, f: Pick<Foundation6, 'more' | 'sheet'> | P
 /** A picture of gas (solar masses a square parsec), n cells a side. */
 export interface GasMap { n: number; a: Float32Array }
 
+/** A burst of stars in the middle (the studio's dial, D3020) is just where nothing holds births in: so much more may be born there before it does. */
+export const freed = (s: Make6): readonly [number, number] => [300 * s.births.born[0], (1.4 * s.births.core) ** 2];
+const freely = (s: Make6, x: number, y: number): number => { const [much, far] = freed(s); return much > 0 ? 1 + much * Math.exp(-(x * x + y * y) / far) : 1; };
+/** How much is born where much is born, softened (`few` cells a side): as on the arms, four fifths of the disc having less; where nearly all are born in one place (a burst in the middle), a small part of what is born there. */
+export function usually(broad: Float32Array): number {
+  const few = Math.round(Math.sqrt(broad.length)), mid: number[] = []; let most = 0;
+  for (let j = 0; j < few; j++) for (let i = 0; i < few; i++) { const v = broad[j * few + i], r = Math.hypot(i + 0.5 - few / 2, j + 0.5 - few / 2) * ((2 * EXT) / few); if (r > 5 && r < 12) mid.push(v); if (v > most) most = v; }
+  return Math.max(quantile(mid, 0.8), most / 45, 1e-9);
+}
 /**
  * How many clusters of a group are to be expected in each cell of its gas's map: star birth goes a little faster than the
  * gas is dense, and holds itself in: where much is born the gas is blown away, so no stretch of an arm outshines the
@@ -54,9 +63,8 @@ export function expected(s: Make6, g: BirthGround, gas: GasMap, group: number): 
     const q = at[j] * g.n + at[i], v = gas.a[j * n + i]; if (!(v > 0) || !(g.may[q] > 0)) continue;
     const p = v ** b.power * g.may[q]; out[j * n + i] = p; w[on[j] * few + on[i]] += p / many_;
   }
-  const broad = soften(w, few, (0.45 * few) / (2 * EXT)), mid: number[] = [];
-  for (let j = 0; j < few; j++) for (let i = 0; i < few; i++) { const r = Math.hypot(i + 0.5 - few / 2, j + 0.5 - few / 2) * ((2 * EXT) / few); if (r > 5 && r < 12) mid.push(broad[j * few + i]); }
-  const apart = b.uneven * Math.max(1 - (AGES[group] + AGES[group + 1]) / 500, 0.6), top = b.hold * quantile(mid, 0.8), hold = broad.map((v) => 1 / Math.sqrt(1 + (v / top) ** 2));
+  const broad = soften(w, few, (0.45 * few) / (2 * EXT));
+  const apart = b.uneven * Math.max(1 - (AGES[group] + AGES[group + 1]) / 500, 0.6), top = b.hold * usually(broad), hold = broad.map((v, c) => 1 / Math.sqrt(1 + (v / (top * freely(s, (((c % few) + 0.5 - few / 2) * 2 * EXT) / few, ((Math.floor(c / few) + 0.5 - few / 2) * 2 * EXT) / few))) ** 2));
   let sum = 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const c = j * n + i; if (!out[c]) continue;

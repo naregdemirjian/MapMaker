@@ -14,7 +14,7 @@ import { Tone6 } from './galaxy6-photo-tone.ts';
 import type { Plan6 } from './galaxy6-plan.ts';
 import { RADIUS } from './galaxy6-settings.ts';
 import { type Fine6Soft, Soft6, type SoftMaps6 } from './galaxy6-soft.ts';
-import { eyeKey, eyeMoved, heightsAbout, measured, METERED, type Meter6 } from './galaxy6-view-eye.ts';
+import { eyeKey, eyeMoved, heightsAbout, measured, METERED, type Meter6, burstIn } from './galaxy6-view-eye.ts';
 import { COARSER_FS } from './galaxy6-view-glsl.ts';
 import { askGround, askSoft, birthsWork, type Kept6 } from './galaxy6-view-work.ts';
 
@@ -100,7 +100,7 @@ export class Ready6 {
         this.met.add(i);
         return [
           raysJob(card, rays, longLens(METERED[i], -60, 0, w, high), PLAIN_LOOK, smooth, { light, through }),
-          ...card.back(light, (a) => { const m = measured(a, w, high, h.facts.print, by); this.meter.level[i] = m.level; this.meter.share[i] = m.share; }).map((j): PhotoJob => ({ ...j, kind: 'count' })),
+          ...card.back(light, (a) => { const m = measured(a, w, high, h.facts.print, by, burstIn(h.facts.burst, METERED[i], high)); this.meter.level[i] = m.level; this.meter.share[i] = m.share; }).map((j): PhotoJob => ({ ...j, kind: 'count' })),
         ];
       }),
       once(() => card.free(light, through)),
