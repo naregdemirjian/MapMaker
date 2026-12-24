@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { cpus } from 'node:os';
 import { join } from 'node:path';
-import { Sky, ourGalaxy, sunsPlace, grainOf, glowByte, packStars, skyColour, GLOW_UNIT, BRIGHT_FROM, starMapLight } from '../src/globe3d/sky-maker.ts';
+import { Sky, ourGalaxy, sunsPlace, glowByte, packStars, skyColour, GLOW_UNIT, BRIGHT_FROM, starMapLight } from '../src/globe3d/sky-maker.ts';
 
 type Job = { kind: 'glow'; W: number; H: number; y0: number; y1: number } | { kind: 'stars'; part: number; parts: number };
 
@@ -112,16 +112,9 @@ if (!isMainThread) {
     }
   } else log('no list of the real bright stars at', list, ': sky-stars-earth.bin not written');
 
-  // ---- the glow: into the globe's units, its faintest stars' grain, then bytes
-  const px = new Uint8ClampedArray(W * H * 4), texel = ((2 * Math.PI) / W) * (Math.PI / H);
-  for (let y = 0; y < H; y++) {
-    const sr = texel * Math.cos((0.5 - (y + 0.5) / H) * Math.PI);
-    for (let x = 0; x < W; x++) {
-      const i = y * W + x, r = glow[3 * i], g = glow[3 * i + 1], b = glow[3 * i + 2], l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      const k = l > 0 ? (grainOf(l, sr, place.limit, i) / l) * GLOW_UNIT : 0;
-      px[4 * i] = glowByte(r * k); px[4 * i + 1] = glowByte(g * k); px[4 * i + 2] = glowByte(b * k); px[4 * i + 3] = 255;
-    }
-  }
+  // ---- the glow: into the globe's units, then bytes (smooth: a speckle a dot wide would be drawn many dots wide)
+  const px = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) { px[4 * i] = glowByte(glow[3 * i] * GLOW_UNIT); px[4 * i + 1] = glowByte(glow[3 * i + 1] * GLOW_UNIT); px[4 * i + 2] = glowByte(glow[3 * i + 2] * GLOW_UNIT); px[4 * i + 3] = 255; }
   if (raw) writeFileSync(join(out, 'glow.rgba'), Buffer.from(px.buffer));
   if (!flag('--no-webp') && only !== 'stars') {
     // (The test browser writes the WebP, as scripts/fetch-earth-photo.mjs does.)

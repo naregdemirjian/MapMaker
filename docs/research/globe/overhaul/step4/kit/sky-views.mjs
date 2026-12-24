@@ -1,0 +1,81 @@
+// The sky behind the globe, view by view (step 4's pictures): the globe as it opens, low orbit at night, and the sky
+// alone looked at from behind the Earth: the band's middle, the same through a long lens, a dim stretch, the two
+// poles of the galaxy, the Magellanic Clouds, and three constellations (north up).
+//   node sky-views.mjs <out> <port> [camera] [only]
+// camera: eye, true or visible (left out: the look as it opens); only: names of views, comma-separated.
+// Copy it into the copy of the app that is to be photographed (it drives that copy's own build), beside
+// scripts/ui-shots/lib.mjs: <copy>/docs/research/globe/overhaul/step4/kit/.
+import { startServer, launch, newPage, newProjectWithMap, wait, VIEWPORT } from '../../../../../../scripts/ui-shots/lib.mjs';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+const [OUT, PORT, CAMERA, ONLY] = process.argv.slice(2);
+mkdirSync(OUT, { recursive: true });
+const tag = CAMERA ? `-${CAMERA}` : '', only = ONLY ? ONLY.split(',') : null;
+const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s]`, ...a);
+const srv = await startServer(Number(PORT), `globe-sky${tag}`), browser = await launch(), page = await newPage(browser, VIEWPORT);
+const shot = async (n) => { await wait(page, 500); await page.getByTestId('globe-canvas').screenshot({ path: join(OUT, `sky-${n}${tag}.png`) }); log('shot', n); };
+const ready = async () => {
+  await page.waitForFunction(() => document.querySelector('[data-testid=globe-panel]')?.dataset.ready === 'yes', null, { timeout: 600000, polling: 500 });
+  await wait(page, 2500);
+  await page.waitForFunction(() => document.querySelector('[data-testid=globe-panel]')?.dataset.kind === 'sharp', null, { timeout: 600000, polling: 500 });
+  await page.waitForFunction(() => window.__globe?.settled?.() ?? true, null, { timeout: 120000, polling: 500 }).catch(() => log('the eye had not settled'));
+  await wait(page, 1500);
+};
+const day = async (date, minutes) => {
+  await page.getByTestId('globe-date').click();
+  await page.getByTestId('globe-day').fill(date);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('globe-time-of-day').fill(String(minutes));
+  await ready();
+};
+// The galaxy's own longitude and latitude to the sky's (right ascension and declination of 2000, degrees).
+const RAD = Math.PI / 180;
+const dirOf = (ra, dec) => [Math.cos(dec * RAD) * Math.cos(ra * RAD), Math.cos(dec * RAD) * Math.sin(ra * RAD), Math.sin(dec * RAD)];
+const GX = dirOf(266.40499, -28.93617), GZ = dirOf(192.85948, 27.12825), GY = [GZ[1] * GX[2] - GZ[2] * GX[1], GZ[2] * GX[0] - GZ[0] * GX[2], GZ[0] * GX[1] - GZ[1] * GX[0]];
+const galactic = (l, b) => { const d = dirOf(l, b); return [0, 1, 2].map((i) => GX[i] * d[0] + GY[i] * d[1] + GZ[i] * d[2]); };
+// A view of the sky alone: from 20,000 km out, the Earth behind the camera, `up` at the top of the picture.
+const sky = async (fwd, up, fov) => {
+  await page.evaluate(({ fwd, up, fov }) => {
+    const v = window.__globe, jd = v.settings.time / 86400000 + 2440587.5, T = (jd - 2451545) / 36525;
+    const g = ((((280.46061837 + 360.98564736629 * (jd - 2451545) + 0.000387933 * T * T - (T ** 3) / 38710000) % 360) + 360) % 360) * Math.PI / 180;
+    const toEarth = (a) => { const c = Math.cos(g), s = Math.sin(g); return [c * a[0] + s * a[1], -s * a[0] + c * a[1], a[2]]; };
+    const d = fwd[0] * up[0] + fwd[1] * up[1] + fwd[2] * up[2], u0 = [up[0] - d * fwd[0], up[1] - d * fwd[1], up[2] - d * fwd[2]], l = Math.hypot(...u0), u = u0.map((x) => x / l);
+    v.goTo({ pos: toEarth(fwd.map((x) => x * 26371)), fwd: toEarth(fwd), up: toEarth(u), fov }, true);
+  }, { fwd, up, fov });
+  await ready();
+};
+const want = (n) => !only || only.includes(n);
+try {
+  await newProjectWithMap(page, srv.base, 'Globe sky', 'earth');
+  await page.getByTestId('view-button').click();
+  await wait(page, 300);
+  await page.getByTestId('view-globe').click();
+  await ready();
+  await page.getByTestId('globe-look-quick').selectOption('photo');
+  await ready();
+  await page.getByTestId('globe-clock-open').click();
+  await day('2026-06-21', 720);
+  if (CAMERA) {
+    await page.getByTestId('globe-open-look').click(); await wait(page, 500);
+    const pick = page.getByTestId(`globe-camera-${CAMERA}`);
+    if (await pick.count()) await pick.click(); else log('no camera to choose: the look as it is');
+    await page.getByTestId('globe-open-look').click(); await wait(page, 400);
+    await ready();
+  }
+  if (want('open')) { await page.getByTestId('globe-go-to').click(); await wait(page, 200); await page.getByTestId('globe-preset-photo').click(); await wait(page, 2600); await ready(); await shot('open'); }
+  if (want('orbit')) {
+    // Low orbit over the night side (the Pacific at this hour), looking along the ground toward the band's middle.
+    await page.evaluate(async () => { const A = await import(new URL('globe3d.js', document.baseURI).href); window.__globe.goTo(A.overPlace(-170, -15, 420, 100, -9), true); });
+    await ready(); await shot('orbit');
+  }
+  const N = [0, 0, 1], GN = galactic(0, 90);
+  const views = [
+    ['middle', galactic(0, 0), GN, 58], ['middle-wide', galactic(0, 0), GN, 100], ['lens', galactic(8, -3), GN, 12], ['lens-far', galactic(8, -3), GN, 4],
+    ['dim', galactic(135, 0), GN, 58], ['pole-north', galactic(0, 90), galactic(0, 0), 58], ['pole-south', galactic(0, -90), galactic(0, 0), 58],
+    ['clouds', dirOf(50, -72), N, 40], ['cross', dirOf(190, -60), N, 40], ['bear', dirOf(180, 55), N, 50],
+  ];
+  for (const [n, fwd, up, fov] of views) if (want(n)) { await sky(fwd, up, fov); await shot(n); }
+  if (want('orion')) { await day('2026-12-21', 720); await sky(dirOf(83.8, 0), N, 40); await shot('orion'); }
+  console.log('light', JSON.stringify(await page.evaluate(() => window.__globe?.light?.() ?? null)));
+} catch (e) { console.log('FAILED', String(e.message ?? e).split('\n').slice(0, 4).join(' | ')); await page.screenshot({ path: join(OUT, `sky-FAILED${tag}.png`) }).catch(() => {}); }
+finally { await browser.close(); try { srv.stop(); } catch { /* the server may still be writing */ } }

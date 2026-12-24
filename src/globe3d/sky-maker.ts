@@ -8,7 +8,7 @@
 // alone as points (`stars`). The galaxy and the place are its inputs: the same galaxy seen from another place has the
 // same clouds and arms, seen from there. Lengths are kiloparsecs about the galaxy's middle; its disc lies in z = 0 and
 // turns clockwise seen from +z; light is counted in stars of magnitude 0 (a steradian of sky for the glow).
-import { wavesOf, wallsOf, lotOf, bellOf, hash3, type Waves } from './sky-noise.ts';
+import { wavesOf, wallsOf, lotOf, bellOf, type Waves } from './sky-noise.ts';
 
 export type V3 = [number, number, number];
 const RAD = Math.PI / 180, TAU = 2 * Math.PI;
@@ -49,9 +49,10 @@ export interface SkyGalaxy {
    * kpc (optical depth, yellow-green); how much more in an arm's lane; the hole about the bar; how high the gas's
    * waves must run for a cloud to stand (the higher, the fewer and denser the clouds); its largest clouds (kpc) and
    * how far the disc's turning draws them out; the bubbles that young stars have blown in it (kpc across), in whose
-   * walls the gas is gathered (`walls`: how much a wall favours a cloud).
+   * walls the gas is gathered (`walls`: how much a wall favours a cloud); and how far the layer's middle wanders up
+   * and down from place to place (`waves`, kpc).
    */
-  dust: { length: number; height: number; perKpc: number; inArms: number; hole: number; rough: number; largest: number; wound: number; bubbles: number; walls: number };
+  dust: { length: number; height: number; perKpc: number; inArms: number; hole: number; rough: number; largest: number; wound: number; bubbles: number; walls: number; waves: number };
   /** Pink clouds of glowing gas about young clusters: how many in the whole disc. */
   pink: { count: number; light: number };
   companions: SkyCompanion[];
@@ -70,6 +71,12 @@ export interface SkyPlace {
    * gas's waves must run there for a cloud, and how many times the disc's young stars it holds.
    */
   belt: { middle: V3; faces: V3; radius: number; width: number; depth: number; dust: number; rough: number; stars: number } | null;
+  /**
+   * How the dust's layer leans about the eye (as the clouds near the Sun do: north of the plane toward the galaxy's
+   * middle, south of it on the far side): the way it rises (in the galaxy's plane), how steeply, and how far out the
+   * lean holds (kpc).
+   */
+  lean: { toward: V3; slope: number; reach: number } | null;
   /** The faintest star that stands alone as a point (magnitude). */
   limit: number;
 }
@@ -100,14 +107,14 @@ export const galactic = (lonDeg: number, latDeg: number): V3 =>
 export function ourGalaxy(): SkyGalaxy {
   return {
     seed: 20261224,
-    disc: { length: 3.1, height: 0.4, thickLength: 3.6, thickHeight: 1.6, thickShare: 0.08, end: 15 },
-    bulge: { axes: [1.6, 0.62, 0.44], angle: (180 - 27) * RAD, light: 17 },
+    disc: { length: 3.5, height: 0.4, thickLength: 3.6, thickHeight: 1.6, thickShare: 0.08, end: 15 },
+    bulge: { axes: [1.6, 0.62, 0.52], angle: (180 - 27) * RAD, light: 15 },
     arms: {
       count: 4, pitch: 12.5 * RAD, from: 3.3, to: 15, phase: -0.218, width: 0.36, weights: [1, 0.75, 1, 0.75],
       spurs: [{ R: 8.33, phi: Math.PI, half: 0.33, weight: 0.7 }],
     },
     young: { length: 4.4, height: 0.1, rough: 1.25 },
-    dust: { length: 3.5, height: 0.12, perKpc: 0.32, inArms: 1.1, hole: 2.9, rough: 2.3, largest: 0.5, wound: 1.0, bubbles: 0.3, walls: 1.6 },
+    dust: { length: 3.5, height: 0.09, perKpc: 0.45, inArms: 1.5, hole: 2.9, rough: 1.9, largest: 0.5, wound: 1.0, bubbles: 0.3, walls: 0.8, waves: 0.035 },
     pink: { count: 1700, light: 0.32 },
     companions: [
       // The Large and the Small Magellanic Cloud, the Andromeda galaxy, the Triangulum galaxy.
@@ -127,8 +134,9 @@ export function sunsPlace(): SkyPlace {
     belt: {
       middle: [at[0] + 0.1 * off[0], at[1] + 0.1 * off[1], at[2] - 0.01],
       faces: [-Math.sin(tilt) * Math.cos(top), -Math.sin(tilt) * Math.sin(top), Math.cos(tilt)],
-      radius: 0.3, width: 0.13, depth: 0.06, dust: 4.5, rough: 1.6, stars: 5,
+      radius: 0.3, width: 0.13, depth: 0.06, dust: 8, rough: 1.9, stars: 8,
     },
+    lean: { toward: galactic(20, 0), slope: Math.tan(7 * RAD), reach: 0.8 },
     limit: 10.0,
   };
 }
@@ -154,16 +162,38 @@ const LOG_ALL = LF_ALL.map(Math.log);
 const lfAll = (M: number): number => Math.exp(tableAt(LOG_ALL, M));
 const lfYoungShare = (M: number): number => tableAt(LF_YOUNG, M);
 
-/** A star's colour by its temperature, as bright as white: Planck's law at 610, 550 and 465 nm against the Sun's (the globe's own rule, light.ts). */
+/**
+ * A star's colour by its temperature, as bright as white: a glowing body's light (Planck's law) weighed as the eye
+ * weighs it (the colour-matching curves of 1931, in C. Wyman's and others' short form of 2013) and written in the
+ * screen's red, green and blue, with the Sun's light as white. Worked out once for 96 temperatures.
+ */
+const COLOUR_N = 96, COLOUR_FROM = Math.log(1500), COLOUR_STEP = (Math.log(60000) - COLOUR_FROM) / (COLOUR_N - 1);
+const COLOURS = ((): Float64Array => {
+  const lobe = (l: number, mu: number, s1: number, s2: number): number => { const t = (l - mu) / (l < mu ? s1 : s2); return Math.exp(-0.5 * t * t); };
+  const seen = (T: number): V3 => {
+    let X = 0, Y = 0, Z = 0;
+    for (let l = 380; l <= 780; l += 5) {
+      const B = Math.pow(l / 550, -5) / (Math.exp(1.438777e7 / (l * T)) - 1);
+      X += B * (1.056 * lobe(l, 599.8, 37.9, 31.0) + 0.362 * lobe(l, 442.0, 16.0, 26.7) - 0.065 * lobe(l, 501.1, 20.4, 26.2));
+      Y += B * (0.821 * lobe(l, 568.8, 46.9, 40.5) + 0.286 * lobe(l, 530.9, 16.3, 31.1));
+      Z += B * (1.217 * lobe(l, 437.0, 11.8, 36.0) + 0.681 * lobe(l, 459.0, 26.0, 13.8));
+    }
+    return [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.204 * Y + 1.057 * Z];
+  };
+  const sun = seen(5772), t = new Float64Array(COLOUR_N * 3);
+  for (let i = 0; i < COLOUR_N; i++) {
+    const c = seen(Math.exp(COLOUR_FROM + i * COLOUR_STEP)), r = Math.max(c[0] / sun[0], 0), g = Math.max(c[1] / sun[1], 0), b = Math.max(c[2] / sun[2], 0), l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    t[3 * i] = r / l; t[3 * i + 1] = g / l; t[3 * i + 2] = b / l;
+  }
+  return t;
+})();
 export function skyColour(teffK: number): V3 {
-  const T = clamp(teffK, 1500, 60000), S = 5772;
-  const r = (Math.exp(23587 / S) - 1) / (Math.exp(23587 / T) - 1), g = (Math.exp(26160 / S) - 1) / (Math.exp(26160 / T) - 1), b = (Math.exp(30942 / S) - 1) / (Math.exp(30942 / T) - 1);
-  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return [r / l, g / l, b / l];
+  const u = clamp((Math.log(clamp(teffK, 1500, 60000)) - COLOUR_FROM) / COLOUR_STEP, 0, COLOUR_N - 1.0001), i = Math.floor(u), f = u - i, t = COLOURS;
+  return [t[3 * i] + (t[3 * i + 3] - t[3 * i]) * f, t[3 * i + 1] + (t[3 * i + 4] - t[3 * i + 1]) * f, t[3 * i + 2] + (t[3 * i + 5] - t[3 * i + 2]) * f];
 }
 
 /** How much more of red, yellow-green and blue light the dust takes, against yellow-green: it reddens what shines through it. */
-export const DUST_COLOUR: V3 = [0.79, 1.0, 1.29];
+export const DUST_COLOUR: V3 = [0.74, 1.0, 1.24];
 /** The glow of hot gas (hydrogen's red with a little of its blue-green): pink. */
 const PINK: V3 = [1.0, 0.31, 0.42];
 /** The light's weights of the eye. */
@@ -215,7 +245,7 @@ export class Sky {
     }
     for (let i = 0; i < n; i++) { this.faintYoung[i] /= ly; this.faintOld[i] /= lo; }
     this.lightYoung = ly; this.lightOld = lo;
-    this.colYoung = skyColour(15000); this.colOld = skyColour(5000); this.colBulge = skyColour(4350); this.colThick = skyColour(5100);
+    this.colYoung = skyColour(15000); this.colOld = skyColour(5600); this.colBulge = skyColour(3900); this.colThick = skyColour(5300);
     // (The waves' share of the spread, size by size: so that the dust's mean stays the same however many sizes are told apart.)
     this.dustVar = new Float64Array(16);
     let v = 0;
@@ -268,7 +298,9 @@ export class Sky {
     const edge = R > d.end ? Math.exp(-(R - d.end) / 0.9) : 1;
     // (Within the bar's reach the disc stops thickening: the bar has taken its stars.)
     const inner = 1 - 0.75 * Math.exp(-Math.pow(R / 2.3, 4));
-    return edge * inner * (thin * Math.exp(-(R - 8.2) / d.length) * sech2(z / height) + thick * d.thickShare * Math.exp(-(R - 8.2) / d.thickLength) * sech2(z / d.thickHeight));
+    // (Outward the disc's pull weakens and its stars stand higher.)
+    const flare = R > 8.2 ? 1 + DISC_FLARE * (R - 8.2) : 1;
+    return edge * inner * (thin * Math.exp(-(R - 8.2) / d.length) * sech2(z / (height * flare)) + thick * d.thickShare * Math.exp(-(R - 8.2) / d.thickLength) * sech2(z / d.thickHeight));
   }
 
   /** The bulge and its bar: a box-like body of old stars, against the disc's old stars near the Sun. */
@@ -289,7 +321,7 @@ export class Sky {
     if (Math.abs(z) < 8 * yg.height && R < this.g.disc.end + 3) {
       this.arms(x, y, R);
       const a = this.armStar, edge = R > this.g.disc.end ? Math.exp(-(R - this.g.disc.end) / 0.8) : 1, inner = smooth(2.2, 3.6, R);
-      v = edge * inner * Math.exp(-(R - 8.2) / yg.length) * sech2(z / yg.height) * (0.16 + 1.45 * a * Math.sqrt(a));
+      v = edge * inner * Math.exp(-(R - 8.2) / yg.length) * sech2(z / yg.height) * (0.25 + 2.2 * a * Math.sqrt(a));
     }
     const b = this.p.belt;
     if (b && b.stars > 0) v += b.stars * 0.5 * this.beltAt(x, y, z, 1.5);
@@ -338,26 +370,33 @@ export class Sky {
     const d = this.g.dust;
     // (The layer is thinner toward the middle, where the disc's pull is stronger, and flares outward.)
     const h = d.height * (R < 8.2 ? 0.55 + 0.45 * (R / 8.2) : 1 + 0.06 * (R - 8.2));
-    let base = 0;
-    if (Math.abs(z) < 7 * h && R < this.g.disc.end + 4) {
+    // (The layer's middle wanders up and down from place to place; and about the eye it leans.)
+    const ww = this.wWarp, ln = this.p.lean;
+    let zl = z;
+    if (d.waves > 0) zl += d.waves * (ww(x * 0.42 + 3.1, y * 0.42 + 9.7, 0.37) + 0.5 * ww(x * 1.07 + 7.9, y * 1.07 + 1.3, 2.71));
+    if (ln) { const qx = x - this.p.at[0], qy = y - this.p.at[1]; zl -= ln.slope * (qx * ln.toward[0] + qy * ln.toward[1]) * Math.exp((-0.5 * (qx * qx + qy * qy)) / (ln.reach * ln.reach)); }
+    let base = 0, thin = 0;
+    if (Math.abs(zl) < 7 * h && R < this.g.disc.end + 4) {
       this.arms(x, y, R);
       const hole = 1 - 0.9 * Math.exp(-Math.pow(R / d.hole, 4)), edge = R > this.g.disc.end ? Math.exp(-(R - this.g.disc.end) / 1.2) : 1;
-      base = d.perKpc * edge * hole * Math.exp(-(R - 8.2) / d.length) * sech2(z / h) * (1 + d.inArms * this.armGas);
+      // (Outward of the place's own radius the gas that gathers into dusty clouds thins faster.)
+      const all = d.perKpc * edge * hole * Math.exp(-(R - 8.2) / (R > 8.2 ? DUST_OUT * d.length : d.length)) * (1 + d.inArms * this.armGas);
+      // (The clouds lie lower than the thin dust between them, which reaches twice as high: as much of each a column.)
+      base = (all * sech2(zl / (DUST_LOW * h))) / DUST_LOW; thin = (all * DUST_THIN * sech2(zl / (DUST_HIGH * h))) / DUST_HIGH;
       // (The knot of gas in the very middle, which hides the galaxy's heart.)
       if (R < 0.9) base += d.perKpc * 60 * Math.exp(-(R * R) / 0.07) * Math.exp((-z * z) / 0.0032);
     }
     const b = this.p.belt;
     let near = b && b.dust > 0 ? d.perKpc * b.dust * this.beltAt(x, y, z, 1) : 0;
-    if (base + near < 1e-4) return 0;
+    if (base + thin + near < 1e-4) return 0;
     // (The hollow about the eye.)
     const ex = x - this.p.at[0], ey = y - this.p.at[1], ez = z - this.p.at[2], e2 = ex * ex + ey * ey + ez * ez, bub = this.p.bubble;
-    if (bub > 0) { const k = 1 - Math.exp(-e2 / (bub * bub)); base *= k; near *= k; if (base + near < 1e-4) return 0; }
-    if (sizes <= 0) return base + near;
+    if (bub > 0) { const k = 1 - Math.exp(-e2 / (bub * bub)); base *= k; thin *= k; near *= k; if (base + thin + near < 1e-4) return 0; }
+    if (sizes <= 0) return base + thin + near;
     // The clouds. First the disc's turning: places are read wound back about the middle, so that a round cloud is
     // drawn out along the arms' winding; and a little flattened, as the layer is.
     const wind = -d.wound * Math.log(Math.max(R, 1.2) / 8.2), cw = Math.cos(wind), sw = Math.sin(wind), f = 1 / d.largest;
     let px = (x * cw - y * sw) * f, py = (x * sw + y * cw) * f, pz = z * f * DUST_FLAT;
-    const ww = this.wWarp;
     // (Great clouds and the gaps between them, a kiloparsec and more across.)
     const gx = px * DUST_GREAT + 3.7, gy = py * DUST_GREAT + 8.1, gz = pz * DUST_GREAT + 1.9;
     const great = ww(gx, gy, gz);
@@ -369,7 +408,7 @@ export class Sky {
     const cx = px * WALL_BEND_SIZE + 61.3, cy = py * WALL_BEND_SIZE + 12.7, cz = pz * WALL_BEND_SIZE + 33.1;
     const wx = px + WALL_BEND * ww(cx, cy, cz), wy = py + WALL_BEND * ww(cx + 27.1, cy + 91.3, cz + 14.9), wz = pz + WALL_BEND * ww(cx + 55.7, cy + 38.3, cz + 77.7);
     if (sizes > 3) {
-      const e2w = 0.22 * e1 * Math.min(1, sizes - 3), bx = px * 4.3 + 13.1, by = py * 4.3 + 2.9, bz = pz * 4.3 + 7.3;
+      const e2w = 0.3 * e1 * Math.min(1, sizes - 3), bx = px * 4.3 + 13.1, by = py * 4.3 + 2.9, bz = pz * 4.3 + 7.3;
       px += e2w * ww(bx, by, bz); py += e2w * ww(bx + 19.9, by + 57.3, bz + 11.7); pz += 0.7 * e2w * ww(bx + 83.3, by + 29.1, bz + 61.9);
     }
     const w = this.wDust, wt = this.wThread, n = Math.min(sizes, DUST_SIZES);
@@ -395,7 +434,8 @@ export class Sky {
     let got = 0;
     for (let k = 0, m = Math.ceil(n); k < m; k++) { const wk = Math.min(1, n - k), ak = Math.pow(DUST_GAIN, k); got += ak * ak * wk * wk; }
     const missing = Math.sqrt(Math.max(1 - got / all, 0) + DUST_EDGE * DUST_EDGE);
-    let rho = base * (DUST_THIN + (1 - DUST_THIN) * Math.min(above(T, d.rough, missing) / (this.dustMean[b0] + (this.dustMean[b0 + 1] - this.dustMean[b0]) * bf), DUST_MOST));
+    // (The thin dust between the clouds is uneven too, gently: thicker where the waves run high.)
+    let rho = thin * Math.exp(DUST_THIN_ROUGH * (sum / Math.sqrt(all) + DUST_GREAT_ROUGH * great) - 0.5 * DUST_THIN_ROUGH * DUST_THIN_ROUGH * (got / all + DUST_GREAT_ROUGH * DUST_GREAT_ROUGH)) + base * (1 - DUST_THIN) * Math.min(above(T, d.rough, missing) / (this.dustMean[b0] + (this.dustMean[b0 + 1] - this.dustMean[b0]) * bf), DUST_MOST);
     // (The place's own ring of clouds: the same clouds' shapes, standing closer together: broad complexes with dense cores.)
     if (near > 0) {
       // Near clouds are seen large: their own smaller shapes are told apart, down to half a parsec, each size nearly
@@ -805,9 +845,9 @@ function above(mean: number, level: number, w: number): number {
 /** The glow's steps outward, and the cells of sky the pink clouds are sorted into. */
 const GLOW_STEPS = 168, GLOW_RATIO = 1.055, PINK_LON = 180, PINK_LAT = 90;
 /** The dust's clouds: how many sizes, each size's strength against the one before, the most a place holds against the mean, the threads' strength. */
-const DUST_SIZES = 11, DUST_GAIN = 0.78, DUST_MOST = 60, DUST_THREADS = 0;
+const DUST_SIZES = 11, DUST_GAIN = 0.72, DUST_MOST = 60, DUST_THREADS = 0;
 /** ...how flat they lie, the great clouds' size against the largest and their strength, the eddies' reach, the thin dust between the clouds. */
-const DUST_FLAT = 1.3, DUST_GREAT = 0.4, DUST_GREAT_ROUGH = 0.6, DUST_EDDY = 0.09, DUST_THIN = 0.12, DUST_EDGE = 0.04, DUST_STEP = 0.35;
+const DUST_FLAT = 1.3, DUST_GREAT = 0.4, DUST_GREAT_ROUGH = 0.6, DUST_EDDY = 0.11, DUST_THIN = 0.6, DUST_EDGE = 0.04, DUST_STEP = 0.35, DUST_LOW = 0.65, DUST_HIGH = 2.4, DUST_THIN_ROUGH = 1.7, DISC_FLARE = 0.16, DUST_OUT = 0.62;
 /** A bubble's wall: half its thickness (kpc), and the steps of blur its mean is worked out for. */
 /** The near ring's own clouds: the largest (kpc), how many sizes, each size's strength against the one before. */
 const BELT_LARGEST = 0.11, BELT_SIZES = 9, BELT_GAIN = 0.9;
@@ -815,33 +855,9 @@ const DUST_WALL = 0.022, WALL_BLUR = 1.6, WALL_BLURS = 12, WALL_BEND = 0.2, WALL
 /** The young stars' crowds: their spread's sum over five sizes, and the most a place holds. */
 const YOUNG_VAR = 1 + 0.72 ** 2 + 0.72 ** 4 + 0.72 ** 6 + 0.72 ** 8, YOUNG_MOST = 9;
 /** All stars' numbers against the table's, set so that about 9,000 reach the eye's limit (magnitude 6.5). */
-const STAR_COUNT = 0.9;
+const STAR_COUNT = 0.8;
 
-// ---------------------------------------------------------------- the grain, and the files' form
-/**
- * The glow's grain: the faintest stars' light is not smooth. Of each dot's light the share that comes from stars
- * just too faint to stand alone is shared out by lot, as so many whole stars: where they are few the light is
- * speckled, where they crowd it is nearly even. `sr`: a dot's share of the sky; `limit`: the faintest star that is a
- * point; `key`: the dot's own number (the same dot always gets the same lot).
- */
-export function grainOf(light: number, sr: number, limit: number, key: number): number {
-  const SHARE = 0.3, one = Math.pow(10, -0.4 * (limit + 1.1));
-  const mean = (light * sr * SHARE) / one;
-  if (mean <= 0) return light;
-  let n: number;
-  if (mean < 30) {
-    // (Poisson's lot.)
-    const L = Math.exp(-mean);
-    let k = 0, p = 1, i = 0;
-    do { k++; p *= hash3(key, i++, 911); } while (p > L && k < 200);
-    n = k - 1;
-  } else {
-    const u = Math.max(hash3(key, 1, 911), 1e-12), v = hash3(key, 2, 911);
-    n = Math.max(0, mean + Math.sqrt(mean) * Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v));
-  }
-  return light * (1 - SHARE) + (n * one) / sr;
-}
-
+// ---------------------------------------------------------------- the files' form
 /** The glow's light as a byte (the globe's star map, D444): log2 from 2^-16 to 1. */
 export const glowByte = (v: number): number => clamp(Math.round(((Math.log2(Math.max(v, 2 ** -16)) + 16) * 255) / 16), 0, 255);
 
