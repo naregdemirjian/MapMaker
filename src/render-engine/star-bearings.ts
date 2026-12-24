@@ -12,7 +12,7 @@ import type { Look } from '../star-look/look.ts';
 import { fontCss } from '../star-look/fields.ts';
 import { rgba } from '../star-look/colour.ts';
 import { bearingText, bearingTicks, ringPlan, ringText } from '../star-look/bearings.ts';
-import { screenGlow } from '../star-look/display-marks.ts';
+import { screenGlow, displayInk } from '../star-look/display-marks.ts';
 
 function dashOf(kind: string, u: number): number[] {
   return kind === 'dashed' ? [7 * u, 5 * u] : kind === 'dotted' ? [1.2 * u, 4.5 * u] : [];
@@ -29,10 +29,11 @@ export function drawBearingRings(ctx: CanvasRenderingContext2D, view: View, radi
   if (!o || !(radiusLy > 0)) return;
   const cx = view.cx, cy = view.cy, half = floorReach(view), d = Math.hypot(o[0] - cx, o[1] - cy);
   const edge = radiusLy * pxPerLy;
-  const colour = look.str('grid.colour'), strength = look.num('grid.opacity'), wide = look.num('grid.width');
+  // (On a display the grid's colours turn with the whole display, `screen.hue`.)
+  const colour = displayInk((k) => look.get(k), look.str('grid.colour')), strength = look.num('grid.opacity'), wide = look.num('grid.width');
   const glow = screenGlow((k) => look.get(k)), labels = look.on('grid.labels'), upper = look.on('bearings.upper');
   const size = 12 * u * look.num('bearings.size'), family = fontCss(look.get('grid.font'));
-  const textColour = rgba(look.str('grid.textColour'), Math.min(1, strength * 3.2 + 0.12));
+  const textColour = rgba(displayInk((k) => look.get(k), look.str('grid.textColour')), Math.min(1, strength * 3.2 + 0.12));
   // Where bearing 000 points on the picture: the map's own compass, found as the grid's arrow finds it.
   const zero = towards ?? [0, 1];
   const far = view.projection(planeToLonLat(zero[0] * radiusLy, zero[1] * radiusLy));

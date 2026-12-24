@@ -31,7 +31,7 @@ import type { Furniture, FurnitureEnv, FurnitureStyle } from './star-routes.ts';
 import { drawPaperTooth, drawAtlasIndexGrid, drawAtlasFrame, drawStarSigns, flatBand, flatSwatch, signRows, MAP_SIGNS, type SignSet } from './star-atlas.ts';
 import { drawParchment, chartUnder, drawChartFrame, chartMap, CHART_FURNITURE, ENGRAVED_SIGNS, engravedRows, washBand, washInk, washSecondLine, washSwatch } from './star-antique.ts';
 import { drawScreen, drawDisplayFrame, DISPLAY_FURNITURE, drawBlips, blipReach, blipRows, hatchFill, hatchInside, hatchStripes, hatchSwatch } from './star-command.ts';
-import { screenGlow } from '../star-look/display-marks.ts';
+import { screenGlow, displayInk } from '../star-look/display-marks.ts';
 
 // ---------------------------------------------------------------- grounds (`space.kind`)
 
@@ -147,7 +147,7 @@ export function dateHand(look: Look): DateHand | null {
   const family = fontCss(look.get('legend.titleFont'));
   return {
     font: (size) => `700 ${size.toFixed(1)}px ${family}`,
-    colour: look.str('legend.titleColour'),
+    colour: displayInk((k) => look.get(k), look.str('legend.titleColour')),
     panel: (ctx, x, y, w, h, u) => {
       const c = ctx as CanvasRenderingContext2D, ink = look.str('legend.colour');
       c.save();

@@ -12,10 +12,10 @@ import { THEME_BY_ID } from '../src/star-look/themes.ts';
 const h = new Harness('star-command', 4495);
 const PASSES = ['background', 'nebula', 'graticule', 'regions', 'land', 'fills', 'borderGlow', 'borders', 'routes', 'stalks', 'starGlow', 'stars', 'places', 'starNames', 'labels', 'legend', 'callouts'];
 const NEW_KEYS = [
-  'screen.colour', 'screen.lit', 'screen.lines', 'screen.lineGap', 'screen.glow',
+  'screen.colour', 'screen.lit', 'screen.lines', 'screen.lineGap', 'screen.glow', 'screen.hue',
   'bearings.strong', 'bearings.tick', 'bearings.long', 'bearings.figures', 'bearings.side', 'bearings.size', 'bearings.tickLength', 'bearings.upper',
   'blips.held', 'blips.free', 'blips.lift', 'blips.brackets',
-  'names.data', 'names.dataClass', 'names.dataMag', 'names.dataHeight', 'names.dataSize', 'names.dataOpacity',
+  'names.holderTint', 'names.data', 'names.dataClass', 'names.dataMag', 'names.dataHeight', 'names.dataSize', 'names.dataOpacity',
   'hatch.angle', 'hatch.line', 'hatch.otherGap', 'territory.nameTag', 'territory.tagPanel',
   'lanes.upper', 'places.upper', 'regions.nameUpper',
   'display.corner', 'display.border', 'display.header', 'display.facts', 'display.date', 'display.scale', 'display.ticks',
