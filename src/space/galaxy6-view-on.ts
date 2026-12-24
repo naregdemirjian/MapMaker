@@ -10,15 +10,15 @@ import { milkyWayPlan, studioPlan, type Plan6 } from './galaxy6-plan.ts';
 import { CAMERA_DISTANCE } from './space-view.ts';
 
 /** The draft seen before the finished galaxy. */
-export const DRAFT: Fine6 = { ground: 512, gas: 1536, warm: 768, past: 512, lights: 1536, lifted: 512, deep: 24 };
+export const DRAFT: Fine6 = { ground: 512, gas: 1536, warm: 768, past: 512, lights: 1536 };
 /** Small galaxies for tests: made in seconds in the test browser. */
 export const TINY: { draft: Fine6; whole: Fine6 } = {
-  draft: { ground: 256, gas: 768, warm: 384, past: 256, lights: 384, lifted: 128, deep: 12, clusters: 0.02 },
-  whole: { ground: 256, gas: 1536, warm: 384, past: 256, lights: 384, lifted: 128, deep: 12, clusters: 0.02 },
+  draft: { ground: 256, gas: 768, warm: 384, past: 256, lights: 384, clusters: 0.02 },
+  whole: { ground: 256, gas: 1536, warm: 384, past: 256, lights: 384, clusters: 0.02 },
 };
 
 /** The galaxy small pictures are taken of (galaxy6-small.ts). */
-const SMALL: Fine6 = { ground: 512, gas: 1024, warm: 512, past: 512, lights: 1024, lifted: 256, deep: 16 };
+const SMALL: Fine6 = { ground: 512, gas: 1024, warm: 512, past: 512, lights: 1024 };
 export const small6 = (): Fine6 => (on?.whole.clusters ? on.draft : SMALL);
 
 /**

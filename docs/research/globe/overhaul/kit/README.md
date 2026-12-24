@@ -106,6 +106,23 @@ run from the repository's root; what is fetched (NASA, ISCCP) goes to the folder
   made into its weather.
 - `step3-before.py <shots> <out.jpg>`: the sheet of the eight worlds as they were before the step.
 
+**The light as built** (D1020 to D1026; pictures in `../light/`). A scratch copy of the app as it is, built, with
+`node kit/light/readout.mjs <copy>` run on it first (it lets a still's light be read as numbers; it replaces `readout.diff`, which
+fitted the app of 23 December only). Then, each with a port of its own:
+
+    node kit/light/light-dump.mjs <copy> <out> 5130 kit/light/shots-epic.json      (also shots-more, shots-looks; shots-earth, shots-solar with the word solar last)
+    python3 kit/light/table.py <folder holding epic/20151022100451.jpg> <out before> <out now>      (the table beside NASA's)
+    node kit/light/looks-shots.mjs <copy> <out> 4981                 (every look on a map with borders, the example "The End of Empires")
+    GO=photo node kit/light/own-shots.mjs <copy> <out> 5141 'dry=desert;earth4=earthlike'      (own planets, their lit side)
+    MAPLOOK=1 TOD=1200 node kit/light/own-shots.mjs <copy> <out> 5142 'earth4=earthlike'       (the flat map, "Your map", "Photo")
+    LON=-83 python3 kit/light/map-colours.py <flat.png> <map.png>    (LON: the longitude the globe's picture says it is over)
+    node kit/light/earth-map.mjs <copy> <out> 5301; python3 kit/light/earth-map.py <out>/flat-map.png <out>/map.png     (a new Earth map, flat and on the globe)
+    node kit/light/light-time.mjs 5201 <copy before> <copy now>      (speed, alone on the computer; five minutes)
+    python3 kit/light/light-sheet.py kit/light/sheets/2.json         (a sheet from its list; `<scratch>` in the lists is the folder of the stills)
+
+The other views (the Earth's, the trial stars, the hot worlds) are `earth-views.mjs`, `planet-views.mjs`, `heat-views.mjs` as above,
+once in a copy of the app before and once in a copy now. NASA's pictures are named in the sheets' captions.
+
 **The light's trial** (why the globe is paler than photographs; `../step3/BRIEF.md`, section 0; nothing of it is in the app). In
 `light/`: `trial.diff`, made against the app of 23 December, for a scratch copy as "The trial" above; its switches are in the
 copy's `src/globe3d/try.ts` (`globalThis.__try = { film: 0 }` in the page shows today's curve, and so on for each part). Then:

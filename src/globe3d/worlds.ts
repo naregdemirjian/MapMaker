@@ -32,7 +32,7 @@ export interface World {
   ring: { inner: number; outer: number; opacity: number; picture: string | null; color: Vec3 } | null;
   /** Its air, as the Earth's scaled (null: none). */
   air: AirSettings | null;
-  /** The photographs' exposure (the Earth's 5.5): bright cloud tops need less. */
+  /** The photographs' exposure: the Earth's 5.5 for every world (D1023: one film shows them all; before it, bright cloud tops needed less). */
   exposure: number;
   saturation: number;
   /** Its own axes at Julian day `jdTT`, and where its Sun is (km from its centre, the world's axes). */
@@ -114,14 +114,14 @@ export const EARTH: World = {
 /** The planets (radii: the IAU's mean; gravity: NASA's fact sheets; air as the concept drew them, D443). */
 export const PLANETS: World[] = [
   planet('mercury', 'Mercury', 2439.7, 3.7, null, 5.5),
-  planet('venus', 'Venus', 6051.8, 8.87, { k: 1.5, dust: 6, H: 15, top: 120, haze: [1.0, 0.9, 0.7], hazeAbs: [0.4, 0.8, 2.0], g: 0.75, ozone: 0 }, 3.2),
+  planet('venus', 'Venus', 6051.8, 8.87, { k: 1.5, dust: 6, H: 15, top: 120, haze: [1.0, 0.9, 0.7], hazeAbs: [0.4, 0.8, 2.0], g: 0.75, ozone: 0 }, 5.5),
   planet('mars', 'Mars', 3389.5, 3.71, { k: 0.02, dust: 2.2, H: 11, top: 90, haze: [1.0, 0.62, 0.38], hazeAbs: [0.5, 1.4, 3.0], g: 0.65, ozone: 0 }, 5.5),
-  planet('jupiter', 'Jupiter', 69911, 24.79, { k: 0.12, dust: 0.2, H: 27, top: 600, ozone: 0 }, 3.6, { saturation: 1.15 }),
-  planet('saturn', 'Saturn', 58232, 10.44, { k: 0.1, dust: 0.2, H: 60, top: 700, ozone: 0 }, 3.8, {
+  planet('jupiter', 'Jupiter', 69911, 24.79, { k: 0.12, dust: 0.2, H: 27, top: 600, ozone: 0 }, 5.5),
+  planet('saturn', 'Saturn', 58232, 10.44, { k: 0.1, dust: 0.2, H: 60, top: 700, ozone: 0 }, 5.5, {
     ring: { inner: 1.24, outer: 2.27, opacity: 0.95, picture: `${SOLAR}2k_saturn_ring_alpha.png`, color: [0.85, 0.78, 0.66] },
   }),
-  planet('uranus', 'Uranus', 25362, 8.87, { k: 0.1, dust: 0.3, H: 28, top: 400, ozone: 0 }, 4),
-  planet('neptune', 'Neptune', 24622, 11.15, { k: 0.1, dust: 0.3, H: 20, top: 400, ozone: 0 }, 4),
+  planet('uranus', 'Uranus', 25362, 8.87, { k: 0.1, dust: 0.3, H: 28, top: 400, ozone: 0 }, 5.5),
+  planet('neptune', 'Neptune', 24622, 11.15, { k: 0.1, dust: 0.3, H: 20, top: 400, ozone: 0 }, 5.5),
 ];
 
 export const WORLDS: World[] = [EARTH, ...PLANETS];
