@@ -119,7 +119,7 @@ export function metJobs(card: Card6, l: Lifted6, e: Eye6, eye: Record<string, Va
   if (key && l.key === key) return [];
   const by = Math.min(1, Math.sqrt(MET.most / (e.width * e.height))), w = Math.ceil(by * e.width), h = Math.ceil(by * e.height), said = (k: string): MakeJob<'rays'> => ({ kind: 'rays', units: 1, step: 1, weight: 1, draw: () => { l.key = k; } });
   if (!l.met || l.met.w !== w || l.met.h !== h) { card.free(l.met); l.met = card.pic(w, h, card.gl.R16F, true, null, MET.shares); }
-  const met = l.met, fs = side ? MET_FS.replace(HEAD, `${HEAD}#define OWN\n`) : MET_FS, v: Record<string, Value> = { ...(side ? sideValues(side, l.high) : {}), ...eye, u_warp: warp, u_body: l.body, u_over: l.over, u_size: [w, h, e.width, e.height] };
+  const met = l.met, fs = side ? metOwn() : MET_FS, v: Record<string, Value> = { ...(side ? sideValues(side, l.high) : {}), ...eye, u_warp: warp, u_body: l.body, u_over: l.over, u_size: [w, h, e.width, e.height] };
   return [said(''), ...Array.from({ length: MET.shares }, (_, i) => card.pass<'rays'>('rays', met, FULL_VS, fs, () => ({ ...v, u_which: i }), 0.4, i)), said(key)];
 }
 /** What the rays and the stars' light ask for it: the lifted gas on a ray (o + t d) at t, a place so high over the plane; `k`: where in the picture the ray ends (0 to 1). */
@@ -138,4 +138,5 @@ float lifted(vec2 k, float t, vec2 w, vec3 p, float z) {
 `;
 export const liftedValues = (l: Lifted6, veil: Veil6, shown: number, tall = 1): Record<string, Value> => ({ u_lifted: veil === 'still' && l.met ? l.met : l.body, u_over: l.over, u_shown: [shown, veil === 'still' ? 1 : 0, l.high * tall] });
 /** The programs of it, to be begun before they are asked for. */
-export const liftPrograms = (): Array<readonly [string, string]> => [LIFT_FS, OVER_FS, MET_FS].map((fs) => [FULL_VS, fs] as const);
+export const liftPrograms = (own = false): Array<readonly [string, string]> => (own ? [metOwn()] : [LIFT_FS, OVER_FS, MET_FS]).map((fs) => [FULL_VS, fs] as const);
+const metOwn = (): string => MET_FS.replace(HEAD, `${HEAD}#define OWN\n`);

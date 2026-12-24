@@ -26,7 +26,7 @@ export const PLAIN_OWN: Own6 = { body: null, glow: null, dim: [1, 1], side: PLAI
 export const bendMost = (s: Side6): number => 1.35 * Math.abs(s.bend[0]);
 
 /** The glow round it (galaxy-around.ts, `haloNumbers`): its light by the two dials, its core and reach the app's; so much light for one of the app's (the disc's own there is about 1 at its heart). */
-const GLOW = 200;
+const GLOW = 360;
 /** (The glow every galaxy always had is not told from its disc; it is laid for itself as its dials go past that.) */
 function glowOf(m: StudioModel): Body6 | null {
   const a = m.around; if (!a || !wideHalo(a) || a.halo <= 0) return null;

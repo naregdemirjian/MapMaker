@@ -160,7 +160,7 @@ export class View6 {
       if (this.parked && (g.done > 1 && !g.whole || now - this.asked > AWAY_MS)) { this.parked.release(); this.parked = null; }
     }
     if (g.error) { if (this.is) this.dropPictures(); return null; }
-    if (!this.owns && !this.soft && (g.plan.s.own || (studio && this.is))) { this.owns = true; for (const [vs, fs] of [...photoPrograms(false, true), AROUND_PROGRAM]) this.card.ahead(vs, fs); }
+    if (!this.owns && !this.soft && (g.plan.s.own || (studio && this.is))) { this.owns = true; for (const [vs, fs] of [...photoPrograms(false, true), ...liftPrograms(true), AROUND_PROGRAM]) this.card.ahead(vs, fs); }
     const full = eyeOf(view, k, g.plan.ly), cap = Math.min(1, Math.sqrt(MOST_PIXELS / (full.eye.width * full.eye.height))), eye = eyeAt(full.eye, cap), dials: Look6 = { ...look, background: alpha ? 0 : look.background };
     // (what its light depends on; and what the developing alone does)
     const lit = [look.dust, look.gas, look.young, look.core, look.stars].join(','), seen = `${eyeKey(eye)}|${lit}`, wish: Wish6 = { key: `${g.key}|${seen}`, seen, tone: [dials.exposure, dials.background, dials.glow].join(','), eye, look: { ...look, exposure: 1, background: 1, glow: 1 }, dials };

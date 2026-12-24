@@ -3,6 +3,36 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3021 (24 December 2026): galaxies of old stars as true bodies, the light round a galaxy, the view from the side (step 6b)
+
+**Why.** After 6a every kind was a flat disc: a round galaxy was a plate, a large middle ended in a box from the side, faint galaxies were as bright as any, and the dials for the glow, the clusters, the little galaxies and the side view did nothing. Behind the tests' switch until 6d (`AS_SHIPPED` stays).
+
+**What a galaxy has of its own** (`galaxy6-own.ts`) is laid when the photograph is taken, by programs of its own (`#define OWN`): all these dials change light alone and make no gas or births anew. A plain spiral has nothing of its own and is drawn by the programs before: 15 pictures of five spirals, three views each, the same to the last byte.
+
+**Bodies** (`galaxy6-body.ts`; `b6-7-round-in-the-app.jpg`, `b6-8-*.jpg`, `b6-9-*.jpg`, `b6-10-the-kinds.jpg`). The middle of `smoothParams` in three dimensions: one law on one oval distance, its light on any ray read from one table, so no steps, no rim, no box. Round galaxies are all body; between them and the spirals disc, gas and dust come in by `kindFades`. Its brighter stars are drawn one by one, no blue ones; a faint galaxy's are paler (few metals). A test holds the light along both axes against `smoothLight`.
+
+**Round it** (`galaxy6-around.ts`; `b6-11-*.jpg`, `b6-12-*.jpg`). *How faint* dims disc and middle by the app's `faintGains`, a little less for the disc (its power 0.6: at the app's own Malin 1's disc was gone in the print), and the exposure is measured as if it were not faint. *The glow* has no rim. *Clusters* and *little galaxies* stand where the app had them, behind or before the disc; round ones by the body's law, ragged ones with blue star clouds and a few pink ones.
+
+**From the side** (`b6-13-*.jpg`, `b6-14-*.jpg`). Gas, births, stars and old light ride one bent, flaring plane. The peanut shows its lobes only with a bar. Dust above the plane: more of it, and the same threads thinning out more slowly with height. A heavy middle holds its dust down (one law, by the body's share of the light): the Sombrero's lane is crisp.
+
+**Measured here, without a graphics card** (1,916 by 1,118 window, small sizes; each list of dials alone on the computer; two values of each dial):
+
+| | |
+|---|---|
+| a dial's step answered: glow, its size, how faint, clusters (aslant) | 0.69 to 0.89 s |
+| boxy, thick, flare, bent, dust above (from the side) | 0.66 to 0.95 s |
+| the very first of them in a session (its programs are made then) | 1.8 s; from the side 2.9 to 3.2 s: **over the mark of 1 s** |
+| the finished galaxy with the new light | 9 to 15 s; from the side 22 to 42 s |
+| memory on the card, held / at most | 125 to 134 / 185 MB; from the side 174 to 293 / 303 MB |
+
+**Mended on the way.** The ground's key changed with these dials (found by its test): the galaxy would have been made anew for nothing. The quick picture had no lifted dust and dim clusters: it has a veil now (in even steps, fading before it ends: it was all grain, and close in its end showed as a line), and points as bright as they will be. From the side each new galaxy was photographed once *without* its lifted dust and then again with it, spirals too: the dust is made first now (no jump, and one photograph less: NGC 891 at rest after 162 s here in place of 276).
+
+**Checked.** All 239 tests of galaxies and 2,350 others; the browser test's `smooth`, `side`, `around` with the look on (before the last two mendings, which the studio's own runs looked at), `stills` with it off: every kept galaxy the same. A picture rendered in tiles of 256 against one piece (Sombrero, bent, with a glow and clusters): no value differs.
+
+**Tried and not kept.** Those first programs begun ahead without a graphics card too, once the galaxy stands finished: 2.9 s in place of 3.2 (on a card they are begun ahead). The lifted dust drawn out with height (grass; a curtain at the dial's end). For the lens-shaped lane: a layer up to twice as deep, and more gas in the disc round the ring: neither made it darker. *It stays paler and more even than NGC 5866's*; probably the light of the disc in front of the ring fills it (not proved).
+
+**Not known**: every time on a real graphics card; films, exports and see-through stills of these galaxies (they take the same way as renders; not looked at).
+
 ## D3020 (24 December 2026): the studio works with the new galaxies (step 6a): one galaxy from the first soft picture to the finished one, every dial of the disc, the kinds' faults
 
 **Why.** The studio still drew the look before, whatever its map showed later. The user's leave: one edits "the foundation", then it "creates the fully fledged galaxy". Behind the tests' switch until 6b (`AS_SHIPPED` stays).

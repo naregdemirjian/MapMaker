@@ -3,7 +3,7 @@
 // Suns are in the photograph's own law for stars. A little galaxy is made of the same: a round one is a body of old stars,
 // its light falling off without a rim, with its red giants; a ragged one is an uneven old disc and in it, along torn arcs,
 // clouds of young blue stars, single bright ones and a few pink clouds. What stands behind the galaxy shines through its dust.
-import { clusterData, type LittleModel } from './galaxy-around.ts';
+import { clusterData, HALO_FLAT, type LittleModel } from './galaxy-around.ts';
 import type { Card6, MakeJob, Pic, Value } from './galaxy6-card.ts';
 import { gauss, uni } from './galaxy6-lots.ts';
 import type { Eye6 } from './galaxy6-photo.ts';
@@ -16,6 +16,7 @@ export const AROUND_NUMBERS = 12;
 type V3 = readonly [number, number, number];
 /** Suns for one of the app's units of a cluster's light; Suns a square parsec for one of its units of a little galaxy's. */
 const SUNS = 30, OVER = 190;
+const smooth = (x: number): number => { const t = Math.min(Math.max(x, 0), 1); return t * t * (3 - 2 * t); };
 const shown = (bv: number, vi: number): V3 => [10 ** (0.4 * (vi - 0.9)), 1, 10 ** (-0.4 * (bv - 0.55))];
 const COLOURS = { old: shown(0.9, 1.13), giant: shown(1.35, 1.7), mixed: shown(0.64, 0.92), cloud: shown(-0.02, 0.08), blue: shown(-0.16, -0.12), pink: [1.15, 0.26, 0.32] as V3 };
 
@@ -24,7 +25,9 @@ export function aroundData(a: Around6, ly: number, unit: number): Float32Array {
   const out: number[] = [], put = (x: number, y: number, z: number, size: number, light: number, c: V3, body: [V3, number] | null = null, cloud = 0): void => { out.push(x, y, z, size, light * c[0], light * c[1], light * c[2], cloud || (body ? 1 : 0), ...(body?.[0] ?? [0, 0, 1]), body?.[1] ?? 1); };
   const c = clusterData(a.clusters, (RADIUS * ly) / 1.2, a.reach, a.lot);
   // (half a cluster's light lies within some 3 parsecs, in a few of them up to 10)
-  for (let i = 0; i < c.length / 6; i++) { const l = SUNS * c[6 * i + 3]; put(c[6 * i] / ly, c[6 * i + 1] / ly, c[6 * i + 2] / ly, (0.0032 * Math.exp(0.45 * gauss(i, 3, 0, a.lot))) / unit, l, [1, c[6 * i + 4] / c[6 * i + 3], (c[6 * i + 5] / c[6 * i + 3])] as V3); }
+  // (their places are the app's, a crowd that ends at its reach: where there are many, the outermost are fainter and fainter, or its end is seen as a line; a dwarf's few stay as they are)
+  const end = Math.max(1, a.reach) * (0.5 / 1.2) * RADIUS * ly, crowd = smooth((a.clusters - 40) / 400);
+  for (let i = 0; i < c.length / 6; i++) { const far = Math.hypot(c[6 * i], c[6 * i + 1], c[6 * i + 2] / (1.1 * HALO_FLAT)) / end, l = SUNS * c[6 * i + 3] * (1 - crowd * smooth((far - 0.35) / 0.65)); put(c[6 * i] / ly, c[6 * i + 1] / ly, c[6 * i + 2] / ly, (0.0032 * Math.exp(0.45 * gauss(i, 3, 0, a.lot))) / unit, l, [1, c[6 * i + 4] / c[6 * i + 3], (c[6 * i + 5] / c[6 * i + 3])] as V3); }
   for (const g of a.little) little(g, ly, unit, put);
   return new Float32Array(out);
 }

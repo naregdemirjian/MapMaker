@@ -147,7 +147,7 @@ function intoBoth(card: Card6, a: Pic, b: Pic): void {
 const ownValues = (card: Card6, own: Own6 | null): Values => (own ? { ...bodyValues('ball', own.body, card), ...bodyValues('halo', own.glow, card), u_boxy: [own.side.boxy, own.side.bar, ...own.side.way], u_seenTo: [own.side.flare, bendMost(own.side)] } : {});
 const dimOf = (f: Facts6): readonly [number, number] => f.own?.dim ?? [1, 1];
 /** A round body's old light: warm in its middle, cream far out; the glow round it. */
-const BALL = { inner: shown(1.0, 1.24), outer: shown(0.86, 1.1), halo: shown(0.8, 1.06) };
+const BALL = { inner: shown(1.0, 1.24), outer: shown(0.86, 1.1), halo: shown(0.75, 1.1) };
 
 /** The thick disc's light beside the thin one's: its stars are older, the redder the more of them. */
 /** (D3021) A faint galaxy of old stars holds few metals: its old light is paler than a bright one's (of 1: not at all). */

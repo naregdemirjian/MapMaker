@@ -83,7 +83,7 @@ const stages: Record<string, (...a: string[]) => Promise<void>> = {
   async dials(on = 'tiny', id = 'milky-way', list = 'halo=0.6 faint=0.4', view = '') {
     await studio(on); if (id !== 'milky-way') { await page().getByTestId('gs-step-start').click(); await page().getByTestId(`gs-start-${id}`).click(); await page().mouse.move(700, 1110); }
     if (view) await page().getByTestId(`gs-view-${view}`).click(); await page().getByTestId('gs-step-shape').click(); if (!(await page().getByTestId('gs-dial-halo').isVisible())) await page().getByTestId('gs-more-button').click();
-    await until('sharp', (s) => s === 'Sharp', 300); await shot(`${id}-as-it-is`);
+    await until('sharp', (s) => s === 'Sharp', 300); await shot(`${id}-as-it-is`); await page().waitForTimeout(1000 * Number(process.env.B6_WAIT ?? 0));
     const st = () => page().evaluate(() => { const s = (window as any).__mapmaker.look6State(); return { times: s.times, held: s.held, most: s.most }; }); console.log(JSON.stringify(await st()));
     for (const x of list.split(' ')) {
       const [dial, at] = x.split('='), t = Date.now();
@@ -120,6 +120,23 @@ const stages: Record<string, (...a: string[]) => Promise<void>> = {
     const cam = await page().evaluate((lat) => { const s = (window as any).__mapmaker.store; s.setCamera({ ...s.camera, lat, lon: 205 }); return s.camera; }, Number(lat));
     await m('galaxyRenderBegin', w, high, 256); const t = Date.now(); await page().waitForTimeout(1000); while (Date.now() - t < 900000 && await page().evaluate(() => !!(window as any).__mapmaker.galaxyRenderJob())) await page().waitForTimeout(500); console.log(`in tiles: ${since(t)} s`);
     console.log('tiles of 256 against one of 1,024:', JSON.stringify(await m('galaxyRenderAgainstWhole', cam, w, high, 48, 1024)));
+  },
+  /** (D3021) A start of the studio in a film's frames and a see-through one, through the Export page (`dials`: as in `dials`; the frames' folders are printed). */
+  async frames(on = 'tiny', id = 'sombrero', dials = 'clusters=0.4 halo=0.5') {
+    const m = page; await studio(on); await m().getByTestId('gs-step-start').click(); await m().getByTestId(`gs-start-${id}`).click(); await m().mouse.move(700, 1110); await m().getByTestId('gs-step-shape').click(); if (!(await m().getByTestId('gs-dial-halo').isVisible())) await m().getByTestId('gs-more-button').click();
+    for (const x of dials.split(' ').filter(Boolean)) { const [k, at] = x.split('='); await m().evaluate(([k, at]) => { const el = document.querySelector(`[data-testid=gs-control-${k}]`) as HTMLInputElement; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, String(Number(el.min) + Number(at) * (Number(el.max) - Number(el.min)))); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, [k, at] as const); }
+    await m().getByTestId('gs-finish').click(); await m().getByTestId('galaxy-studio').waitFor({ state: 'detached' });
+    await m().evaluate(() => { const s = (window as any).__mapmaker.store, c = (window as any).__mapmaker.bench.commands, sp = s.world.get('map_space', s.spaceId), o = JSON.parse(sp.settings); s.execute((w: any) => c.setSkyLook(w, sp.id, { ...(o.space?.look ?? {}), galaxySystems: 'none' }, 'No star systems')); s.setCamera({ ...s.camera, lat: 6, lon: 205 }); });
+    await m().getByTestId('studio-present').click(); await m().getByTestId('new-shot').click(); await m().getByTestId('shot-editor').waitFor();
+    // (three frames, the eye going a little round and up)
+    await m().evaluate(() => { const s = (window as any).__mapmaker.store, c = (window as any).__mapmaker.bench.commands, row = s.world.all('sequence')[0], st = JSON.parse(row.settings), k = (a: any[]) => a.map((x, i) => ({ ...x, frame: i === a.length - 1 ? 2 : 0 })), cam = k(st.camera.length > 1 ? st.camera : [st.camera[0], { ...st.camera[0] }]); cam[cam.length - 1] = { ...cam[cam.length - 1], lat: 14, lon: 215 };
+      console.log(JSON.stringify(cam)); s.execute((w: any) => c.updateSequence(w, row.id, { settings: { ...st, frames: 3, labels: false, graticule: false, time: k(st.time), camera: cam, overlays: [] } })); return s.flush(); });
+    await m().getByTestId('go-export').click(); await m().getByTestId('export-galaxy').waitFor(); await m().evaluate(() => (window as any).__mapmaker.setTinyFinals({ samples: 2, smallSamples: 4, map: 1024 }));
+    for (const clear of [false, true]) {
+      if (clear) await m().getByTestId('export-transparent').check(); const was = await m().getByTestId('export-result').count() ? await m().getByTestId('export-result').innerText() : '', t = Date.now(); await m().getByTestId('export-preview').click();
+      await m().waitForFunction((b) => { const e = document.querySelector('[data-testid=export-result]'); return !!e && (e as HTMLElement).innerText !== b && !!e.querySelector('.path')?.textContent; }, was, { timeout: 1500000, polling: 500 });
+      console.log(clear ? 'see-through' : 'film', since(t), 's', ((await m().locator('[data-testid=export-result] .path').textContent()) ?? '').trim());
+    }
   },
   /** (D3021) A starting point as a map has it: from these sides ("90,180 25,205 0,300,1.5": height, side, zoom), finished; `moving`: also as it turns. */
   async start(on = 'tiny', id = 'smooth', views = '90,180 25,205 0,205', dials = '', moving = '') {
