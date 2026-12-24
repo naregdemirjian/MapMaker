@@ -1,6 +1,7 @@
 // Look 6 of the galaxies (D3010; docs/research/galaxy-look/PLAN.md, section 3): the photograph of a made galaxy, as jobs the
 // engine hands to the graphics card a slice at a time (galaxy6-card.ts). The camera is given as numbers; nothing here keeps
 // a list of stars. The programs: galaxy6-photo-glsl.ts. The kit it is ported from: docs/research/galaxy-look/kit5/flat8.py.
+import { aroundJob } from './galaxy6-around.ts';
 import { bodyValues } from './galaxy6-body.ts';
 import type { Card6, MakeJob, Pic, Value } from './galaxy6-card.ts';
 import { LIFTED, type Lifted6, liftedValues, metJobs, sideValues, upTo, type Veil6 } from './galaxy6-lifted.ts';
@@ -318,6 +319,8 @@ export class Stars6 {
   }
   free(): void { this.field.free(); this.young.free(); this.card.free(this.cells, this.laws); }
 }
+/** Its star clusters and little galaxies, added to a picture of points (`through`: what the galaxy's dust leaves of what lies behind). */
+export const aroundJobs = (card: Card6, h: Held6, e: Eye6, through: Pic, into: Pic): PhotoJob[] => { const f = h.facts, a = f.own?.around; return a ? [aroundJob(card, a, f.ly, f.unit, e, eyeValues(e), through, into, FULL_LIGHT, 1) as PhotoJob] : []; };
 /** How faint the stars are drawn in a view (the young: as far as the haze has left them out). */
 export const deepIn = (h: Held6, e: Eye6): Deep6 => { const m = faintestOld(1000 * h.facts.unit * perPixel(e)); return { old: m, aged: m, young: h.faintest, before: BRIGHT * Math.max(Math.abs(e.forward[2]), 0.1), strays: h.facts.strays[2] }; };
 /** From what light on, along the line of sight (Suns a square parsec), the faintest stars are left to the haze: one at the limit is then a twenty-fifth of its pixel's light. (Without it 94 million stars were asked for close in at the middle, with it 27.) */
@@ -347,7 +350,7 @@ export class Photo6 {
     return [
       ...met,
       raysJob(card, h, e, look, leftOf(d, look.stars, h.facts.thrown), { light: this.smooth, through: this.through }, { lifted }), emptyJob(card, this.points), emptyJob(card, this.heaven),
-      ...this.stars.count(h, e, d), ...this.stars.draw(h, e, look, d, this.points, { lifted }),
+      ...this.stars.count(h, e, d), ...this.stars.draw(h, e, look, d, this.points, { lifted }), ...aroundJobs(card, h, e, this.through, this.points),
       this.sky.draw(e, this.through, 1, this.heaven), ...this.develop(look, o),
     ];
   }

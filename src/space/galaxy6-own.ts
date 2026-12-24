@@ -5,6 +5,7 @@
 import { AROUND_DEFAULTS, faintGains, HALO_CORE, HALO_FLAT, oldHaloLight, wideHalo } from './galaxy-around.ts';
 import type { StudioModel } from './galaxy-shape.ts';
 import { SIDE_DEFAULTS, WARP_FROM, WARP_WAY, warpHeight } from './galaxy-side.ts';
+import type { Around6 } from './galaxy6-around.ts';
 import type { Body6 } from './galaxy6-body.ts';
 import { type Make6, RADIUS } from './galaxy6-settings.ts';
 
@@ -14,11 +15,13 @@ export interface Own6 {
   /** How much of its usual light the disc has (stars, gas and births), and the middle with the glow (galaxy-around.ts, `faintGains`). */
   dim: readonly [number, number];
   side: Side6;
+  /** Its star clusters and little galaxies (none: null). */
+  around: Around6 | null;
 }
 /** How it stands from the side (galaxy-side.ts): how boxy the middle is, half the bar's length (0: none) and the way it lies; the thick disc's share of the old light; the flare at the edge; the bent edges (their height at the edge, where they begin, the way they rise); how much of the lifted gas shows for the usual, and how much taller it is. */
 export interface Side6 { boxy: number; bar: number; way: readonly [number, number]; thick: number; flare: number; bend: readonly [number, number, number, number]; lifted: number; tall: number }
 export const PLAIN_SIDE: Side6 = { boxy: 0, bar: 0, way: [1, 0], thick: 0.22, flare: 1, bend: [0, WARP_FROM * RADIUS, ...WARP_WAY], lifted: 1, tall: 1 };
-export const PLAIN_OWN: Own6 = { body: null, glow: null, dim: [1, 1], side: PLAIN_SIDE };
+export const PLAIN_OWN: Own6 = { body: null, glow: null, dim: [1, 1], side: PLAIN_SIDE, around: null };
 /** How far the bent edges reach up or down where the last stars stand. */
 export const bendMost = (s: Side6): number => 1.35 * Math.abs(s.bend[0]);
 
@@ -42,7 +45,8 @@ function sideOf6(m: StudioModel, s: Make6): Side6 {
 }
 /** What of it a studio galaxy has (none: undefined). */
 export function ownOf(m: StudioModel, s: Make6): Own6 | undefined {
-  const own: Own6 = { ...(s.own ?? PLAIN_OWN), glow: glowOf(m), side: sideOf6(m, s) }, a = m.around;
+  const own: Own6 = { ...PLAIN_OWN, body: s.body ?? null, glow: glowOf(m), side: sideOf6(m, s) }, a = m.around, clusters = Math.round(a?.clusters ?? 0);
+  if (clusters > 0 || m.little?.length) own.around = { clusters, reach: a?.haloSize ?? 1, lot: m.ride.noise + 11, little: m.little ?? [] };
   if (a && a.faint !== AROUND_DEFAULTS.faint) { const g = faintGains(a.faint, m.smooth ? m.smooth.disc : 1); own.dim = [g.disc ** 0.6, g.middle]; }
-  return own.body || own.glow || own.dim[0] !== 1 || own.dim[1] !== 1 || own.side !== PLAIN_SIDE ? own : undefined;
+  return own.body || own.glow || own.dim[0] !== 1 || own.dim[1] !== 1 || own.side !== PLAIN_SIDE || own.around ? own : undefined;
 }

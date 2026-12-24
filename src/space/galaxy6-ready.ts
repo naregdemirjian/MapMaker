@@ -7,7 +7,7 @@ import { type Born6, type Fine6, hazeJobs, lightJob } from './galaxy6-make.ts';
 import { faintestYoung } from './galaxy6-light.ts';
 import { Making6, type Staged6 } from './galaxy6-making.ts';
 import { Near6, nearPrograms, pieceWork } from './galaxy6-near.ts';
-import { addedJob, atUsual, deepIn, emptyJob, type Eye6, eyeValues, guessPhotoCosts, type Held6, heldOf, leftOf, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, Stars6 } from './galaxy6-photo.ts';
+import { addedJob, aroundJobs, atUsual, deepIn, emptyJob, type Eye6, eyeValues, guessPhotoCosts, type Held6, heldOf, leftOf, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, Stars6 } from './galaxy6-photo.ts';
 import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
 import { Tone6 } from './galaxy6-photo-tone.ts';
@@ -160,7 +160,7 @@ export class Ready6 {
     const first = from ? [] : [
       ...(set.deep === seen ? [] : [once(() => { set.deep = ''; }), ...set.stars.count(h, e, d), once(() => { set.deep = seen; })]),
       raysJob(card, h, e, look, left, { light: f.smooth, through: f.through }, { lifted }), emptyJob(card, f.points), emptyJob(card, f.heaven),
-      ...set.stars.draw(h, e, look, d, f.points, { lifted }), this.sky.draw(e, f.through, 1, f.heaven, o.big),
+      ...set.stars.draw(h, e, look, d, f.points, { lifted }), ...aroundJobs(card, h, e, f.through, f.points), this.sky.draw(e, f.through, 1, f.heaven, o.big),
     ];
     return [...met, ...first, ...samplesOf(of).slice(Math.max(from, 1), to).flatMap(([x, y], i) => { const n = Math.max(from, 1) + i; return [raysJob(card, h, eyeMoved(e, x, y), look, left, { light: f.one, through: f.through }, { shift: n / of, lifted }), addedJob(card, f.one, f.smooth, 1 / (n + 1))]; })];
   }

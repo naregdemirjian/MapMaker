@@ -9,7 +9,7 @@ import { kindFades } from './galaxy-smooth.ts';
 import type { Body6 } from './galaxy6-body.ts';
 import type { FlowLaw } from './galaxy6-flow.ts';
 import { uni } from './galaxy6-lots.ts';
-import { type Own6, PLAIN_OWN } from './galaxy6-own.ts';
+import type { Own6 } from './galaxy6-own.ts';
 import { type Print6, printOf } from './galaxy6-print.ts';
 
 /** Half the map's width, and a galaxy's radius, in units of the plan. */
@@ -99,7 +99,7 @@ export interface Make6 {
   /** How its photographs are taken and printed. */
   print: Print6;
   /** (D3021) What a studio galaxy has beside a plain spiral's: its middle a body in three dimensions, a glow round it, how faint it is, how it stands from the side. All of it light, laid when a photograph is taken. */
-  own?: Own6;
+  own?: Own6; body?: Body6;
 }
 
 const clamp = (x: number, a: number, b: number): number => Math.min(Math.max(x, a), b);
@@ -219,7 +219,7 @@ function shapedBy(s: Make6, h: Shape6, kind: number): void {
   // (D3021) the body: as much light as the middle has otherwise, which is so much less; below the lens-shaped the disc goes, and with it gas, dust and births
   if (h.body) {
     const f = bodied(kind, h.peaked) * (1 - PEANUT_SHARE * (h.boxy ?? 0)), all = l.bulge * (2 * Math.PI * ((on ? l.boxA * l.boxB * B * B : (1.6 * l.bulgeR) ** 2) * l.box * part(l.boxBar) + l.wing * part(l.wingBar) * l.wingR ** 2) + (l.ball / 1e6) * part(l.ballBar)), far = RADIUS / h.body.size;
-    if (f > 0) { s.own = { ...PLAIN_OWN, body: { ...h.body, light: f * all, way: h.angle, ends: [1.3 * far, 3.2 * far] } }; for (const k of ['box', 'wing', 'ball'] as const) l[k] *= 1 - f; l.heart *= smooth((kind + 1) / 2); }
+    if (f > 0) { s.body = { ...h.body, light: f * all, way: h.angle, ends: [1.3 * far, 3.2 * far] }; for (const k of ['box', 'wing', 'ball'] as const) l[k] *= 1 - f; l.heart *= smooth((kind + 1) / 2); }
   }
   const { disc, dust } = kindFades(kind), S0 = kindFades(-2);
   if (kind < -2) {

@@ -7,7 +7,7 @@ for (const [name, o] of all) {
   const plan = B.milkyWayTrial(o), g = which === 'soft' ? await B.softOf(plan) : await B.fromPlan(plan, 200, which === 'tiny' ? B.TINY.whole : which === 'draft' ? B.DRAFT : B.WHOLE), held = g.held, meter = await B.meterOf(held);
   const p = new PHOTO.Photo6(card, held, W, H), look = which === 'soft' ? { ...PHOTO.PLAIN_LOOK, stars: 0 } : PHOTO.PLAIN_LOOK; shapes[name] = o.of === 'milky-way' ? [] : B.shapeOf(o);
   for (const v of views) {
-    const [lat, lon, zoom = 0, x = 0, y = 0] = v.split(',').map(Number), e = PHOTO.longLens(lat, lon, zoom, W, H, [x, y, 0]);
+    const [lat, lon, zoom = 0, x = 0, y = 0, z = 0] = v.split(',').map(Number), e = PHOTO.longLens(lat, lon, zoom, W, H, [x, y, z]);
     await B.run(p.still(e, look)); const m = B.exposureAt(meter, e); p.tone.level = m.level; p.tone.share = m.share; told.push(`${name} ${v}: ${m.level.toFixed(3)} ${m.share.toFixed(3)}`);
     await B.run(p.tone.develop({ smooth: p.smooth, points: p.points, sky: p.heaven }, look, held.facts)); await B.save(`${name}-${v}.bin`, B.readBytes(p.picture));
   }
