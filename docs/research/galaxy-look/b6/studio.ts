@@ -64,6 +64,21 @@ const stages: Record<string, (...a: string[]) => Promise<void>> = {
     await sharp('sharp'); await shot('light-a'); const was = await c.inputValue(), told = async (): Promise<void> => console.log(JSON.stringify(await page().evaluate(() => (window as any).__mapmaker.look6State())));
     for (const [name, v] of [['b', to], ['a2', was]]) { await c.fill(v); await page().waitForTimeout(250); await shot(`light-${name}-0`); await page().waitForTimeout(1000); await shot(`light-${name}-1`); await sharp(`${dial} ${v}`); await shot(`light-${name}`); await told(); }
   },
+  /** A map's galaxy, its studio opened, closed and opened again: nothing is made anew that is still there. */
+  async again(on = 'tiny') {
+    const told = async (what: string): Promise<void> => console.log(what, JSON.stringify(await page().evaluate(() => { const s = (window as any).__mapmaker.look6State(); return s && { done: s.done, times: s.times, held: s.held }; })));
+    await studio(on); await until('sharp', (s) => s === 'Sharp', 300); await told('first'); await page().getByTestId('gs-finish').click(); await page().getByTestId('galaxy-studio').waitFor({ state: 'detached' }); await page().waitForTimeout(3000); await told('on the map');
+    for (const n of [1, 2]) {
+      const t = Date.now(); await page().getByTestId('galaxy-edit').click(); await page().getByTestId('galaxy-studio').waitFor(); await until(`opened ${n}: sharp`, (s) => s === 'Sharp', 300); await told(`${since(t)} s`); await shot(`again-${n}`);
+      await page().keyboard.press('Escape'); await page().getByTestId('galaxy-studio').waitFor({ state: 'detached' }); await page().waitForTimeout(1500);
+    }
+  },
+  /** A galaxy whose making fails (a program of the card's broken): today's look serves it, and a dial still answers. */
+  async fails(on = 'tiny', mark = 'u_expect') {
+    await page().evaluate((mark) => { const own = WebGL2RenderingContext.prototype.shaderSource; WebGL2RenderingContext.prototype.shaderSource = function (sh: WebGLShader, src: string) { own.call(this, sh, src.includes(mark) ? 'broken, for the test' : src); }; }, mark);
+    await studio(on); await until('sharp', (s) => s === 'Sharp', 300); await shot('fails'); await page().getByTestId('gs-control-winding').fill('30'); await until('a dial', (s) => s === 'Quick picture', 10); await until('sharp', (s) => s === 'Sharp', 300); await shot('fails-dial');
+    console.log(JSON.stringify(await page().evaluate(() => (window as any).__mapmaker.look6State())));
+  },
   /** The ways round the galaxy: sharp; the dial changed and back again; Before held; pressed Use: the map's galaxy is the studio's, or goes on from what there is (`early`). */
   async round(on = 'tiny', early = '') {
     const st = () => page().evaluate(() => { const s = (window as any).__mapmaker.look6State(); return s && { done: s.done, times: s.times, held: s.held, most: s.most, answered: s.answered }; }), say = async (what: string) => console.log(`${since()} ${what}: ${await status().catch(() => '-')} ${JSON.stringify(await st())}`);

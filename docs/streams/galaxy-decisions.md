@@ -3,6 +3,39 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3020 (24 December 2026): the studio works with the new galaxies (step 6a): one galaxy from the first soft picture to the finished one, every dial of the disc, the kinds' faults
+
+**Why.** The studio still drew the look before, whatever its map showed later. The user's leave: one edits "the foundation", then it "creates the fully fledged galaxy". Behind the tests' switch until 6b (`AS_SHIPPED` stays).
+
+**The picture one works with** (`galaxy6-soft.ts`, `galaxy6-view.ts` `follow`; `b6-1-one-dial.jpg`). *Soft*, while a dial moves: the foundation of 256 cells itself, with broad lanes and the light its births are expected to give, by the same rays, lens, exposure and developing. *Draft*, 0.3 s after it rests. *Finished*, 2.5 s after; the map takes over that very galaxy, or what there is and goes on.
+Each passes softly into the next. Kept: the fields of chance by lot, a foundation and its births by what they hang on, the last three soft maps, and the finished galaxy before: a dial turned back finds it (to the byte), and one of the middle's light alone (The middle, Roundness, Middle's light) is put on it in 1 s. Fineness goes by measured times.
+
+**The dials** (`b6-2-every-dial-1.jpg` to `-3.jpg`; `galaxy6-settings.ts`, `galaxy6-courses.ts`). Arms, branches, bar, middle and their places are read from `studioShape(d)`, by one law for every kind; the kinds' laws mix between spiral, lens-shaped and ragged. Tests: gas and light against the shape's courses at the ends of every dial; each dial's own mark in the foundation; the Milky Way's plan and foundation as before.
+Roundness past 6 nears a middle a third as broad as long (a fifth was a stripe). A burst in the middle has its own gas; small galaxies get large soft clouds, no dotted glow (its waves were as fine as in large ones).
+
+**The kinds' faults.** *Rain beside the two-armed middle*: flows of like strength on each size, wound up alike; now each size has its own strength (`unlike`). *White patches*: what stands far over its neighbourhood **in young light alone** is held back by the neighbourhood's own mean, as a photograph is worked over; stars come out of the patches, the middle keeps its point (held back everywhere, it went flat and grey). The default Milky Way gains it too: its two pictures from above are made again.
+*Beads from low down*: every cluster of a complex lay at one height; a complex is now as deep as its layer. *Ragged*: eleven great shells, hollow, their rims dense and full of births, no two alike; broad soft dust in place of ink; no glow left where its stars have thinned out.
+
+**Measured here, without a graphics card** (milliseconds; size of the window 1,916 by 1,118):
+
+| | before | now |
+|---|---|---|
+| foundation of 256 / 512 cells, warm | 420 / 1,190 to 1,325 | 72 to 102 / 305 |
+| births, first of a lot / next | 1,850 / 1,850 | 1,869 / 1,074 (one thread) |
+| a dial's step answered, the middle of 12 (look before: 1,000) | - | 717 to 900 (mark 1,000) |
+| of it the processor's part | - | 116 to 163 (mark 150), some 257 until it is back |
+| draft's foundation and births (mark 1,000) | - | some 900: 305, then 350 to 460 (pairs of ages side by side), put together 210 |
+| made: draft / finished, from the dial's step | - | 31 to 34 s / 121 to 142 s |
+| "Sharp", the photograph at rest too, at the real size (small sizes: 41 to 49 s) | 95 s | some 6 minutes: for a card to do, step 8 |
+| memory on the card, held / at most (MB) | - | 411 to 442 / 582 to 706 (the map: 473 to 487 / 790 to 817, D3018) |
+
+Soft against finished, the light the exposure goes by (from above; from 28 degrees): ragged 1.31 and 1.15; 2.52 and 2.21, two-armed .84 and .79; 1.48 and 1.37, Milky Way .67 and .66; 1.17 and 1.14: under a fifth of a stop everywhere, and evened out by the exposure.
+
+**Checked in the browser**, the switch on (small sizes): the test's parts `studio`, `keys`, `drag`, `slices` (a lost card), `starts`, `ride`, `resume` (a render held, the studio going on); and by `b6/studio.ts`: Use pressed early and late (never made twice), Before, a studio closed and opened again on its map (nothing made anew, sharp after 9 s), a making that fails (today's look serves it, dials too). The switch off: `studio`, `keys`, `agree` pass; `drag` lies on its mark of 1,000 ms on this machine today, before this step as now (1,069, 1,142, 1,036; 1,032, 1,077, 1,058).
+
+**Tried and not kept.** Thin threads left out of small galaxies (not the cause of the dots). Shells torn finely (froth). Bright clouds held back everywhere. **Seen, not mended**: a small patch of short strokes is left right below the two-armed middle; dust on the disc's far side as strong as on the near one; far-out kinds (8.5 to 10) have a few smooth blue smears at the rim.
+**Not known**: every time on a real graphics card. *Estimate*: the processor's part is the same there; the soft picture's own share (some 220 ms here) should fall to a few.
+
 ## D3019 (24 December 2026): the bar of look 6, once more: no plank, torn dust beside it, cream in place of olive
 
 **Why.** The bar's light of D3018 met the numbers measured on photographs, and yet from above it looked like a smooth plank laid across a plate: as bright from end to end, straight sides, a hard end, bare olive ground beside it. (The parent session, looking at its last pictures at full size. The numbers had asked for just that: D312's lesson again.)
