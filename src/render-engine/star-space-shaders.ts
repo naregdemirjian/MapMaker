@@ -163,6 +163,53 @@ void main(){
 }
 `;
 
+/**
+ * (D6020) A dust cloud the user drew, as dust added to the dust map: the look's own kind of dust (FS_DUST: billows,
+ * combed threads, a few dark knots), heaped where the outline says (uMask, blurred, broken up by noise so that no
+ * outline is left) in place of where the look's banks lie. It glows by nothing: the stars and the galaxy light it as
+ * they light all dust. Lattices: 0, 1 the bend; 2 the cloud's own shape; 3 billows; 4, 5 the threads' flow; 6 threads;
+ * 7 fine threads. uTintOut: the second pass, into the picture of the dust's own colour: how far this cloud's colour
+ * is from plain dust's, by its share of all the dust at the place (uAll: the dust map so far).
+ */
+export const FS_CLOUD = HEAD + NOISE + `
+uniform sampler2D uMask, uAll;
+uniform uvec2 uI[8]; uniform vec2 uF[8]; uniform uint uSeed[8];
+uniform vec2 uStep;            // cloud sizes to a point of the dust map
+uniform vec2 uStart;           // the dust-map point at the box's corner
+uniform float uOct[8];
+uniform float uShape;          // waves of the shape's noise to a cloud size
+uniform float uRagged, uAmount, uWarp, uThreads, uKnots, uTintOut;
+uniform vec2 uEdge;            // where along the blurred outline the cloud begins and where it is whole
+uniform vec3 uTint;
+in vec2 vUv;
+layout(location = 0) out vec4 oDust; layout(location = 1) out vec4 oEmis;
+void main(){
+  float wide = texture(uMask, vUv).r;
+  if (wide <= 0.004) discard;
+  vec2 p = (gl_FragCoord.xy - uStart) * uStep;
+  vec2 w = vec2(fbm(uI[0], uF[0] + p * 0.5, uOct[0], uSeed[0]), fbm(uI[1], uF[1] + p * 0.5, uOct[1], uSeed[1])) * 2.0;
+  vec2 q = p + uWarp * w;
+  float big = fbm(uI[2], uF[2] + q * uShape, uOct[2], uSeed[2]) * 3.2 * uRagged;
+  float bil = fbm(uI[3], uF[3] + q * 1.25, uOct[3], uSeed[3]) + 0.5;
+  float edge = wide * 1.65 + 0.38 * big + 0.30 * uRagged * (bil - 0.5) - 0.06;
+  float E = smooth01(uEdge.x, uEdge.y, edge) * smooth01(0.03, 0.30, wide);
+  float Es = smooth01(uEdge.x - 0.24, uEdge.y, edge) * smooth01(0.015, 0.24, wide);
+  if (Es <= 0.0) discard;
+  // (Whole in its heart, broken into billows towards its edge.)
+  float body = smooth01(0.42, 0.66, bil + 0.34 * (E - 0.5) + 0.07) * E;
+  vec2 f = p + 1.25 * uWarp * w;
+  vec2 v = vec2(fbm(uI[4], uF[4] + f * 1.6, uOct[4], uSeed[4]), fbm(uI[5], uF[5] + f * 1.6, uOct[5], uSeed[5])) * 2.0;
+  float fil = ridged(uI[6], uF[6] + f * 2.3 + 0.30 * v, uOct[6], uSeed[6]);
+  float fine = ridged(uI[7], uF[7] + f * 6.1 + 0.45 * vec2(v.y, -v.x), uOct[7], uSeed[7]);
+  float d = body * (0.50 + uThreads * (0.85 * pow(fil, 1.7) + 0.30 * fine * fine * fil)) + Es * (0.05 + uThreads * (0.34 * pow(fil, 2.6) + 0.10 * fine * fine * fine));
+  d += 1.5 * smooth01(0.68, 0.84, bil) * E * (0.7 + 0.6 * fil) * uKnots;
+  d *= uAmount;
+  if (uTintOut > 0.5) { oDust = vec4(uTint * d / max(texelFetch(uAll, ivec2(gl_FragCoord.xy), 0).r, 1e-4), 0.0); oEmis = vec4(0.0); return; }
+  oDust = vec4(d, 0.0, d, 0.0);
+  oEmis = vec4(0.0);
+}
+`;
+
 /** One way of a two-way blur of the dust map: the dust itself, and the dust blurred narrowly and broadly (for its relief and its shadows). */
 export const FS_DUST_BLUR = HEAD + `
 uniform sampler2D uSrc; uniform vec2 uDir; uniform float uS1, uS2; uniform int uFirst;
@@ -263,6 +310,10 @@ uniform vec2 uSide, uMiddle, uHalf; uniform float uSideSky, uSideDust;   // (D60
 // (D6016) A tile of a large picture: the whole picture's dust map (its dust blurred broadly), the nebulae's glow on it, where it lies, and its points to a design point.
 uniform sampler2D uDustW, uEmisW; uniform vec4 uRectW; uniform float uGradW;
 #endif
+#ifdef TINT
+// (D6020) A dust cloud with a colour of its own: how far the dust's colour is from plain dust's, at each place of the dust map.
+uniform sampler2D uTintMap;
+#endif
 layout(location = 0) out vec4 oAll; layout(location = 1) out vec4 oSky;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 // While the zoom moves the dust map in hand is stretched: its generations are brought to the weights of the zoom
@@ -344,6 +395,9 @@ void main(){
 #endif
   float glow = (uNebGlow + uNebLit * dot(I, LUMA)) * (0.7 + 0.3 * kshade);
   vec3 emis = ((0.58 * e0.rgb + 0.42 * e1) * glow + e2 * 0.30 * uNebGlow) * shift * exp(-1.2 * dd.a * uRiftDark);
+#ifdef TINT
+  { vec3 own = max(1.0 + texture(uTintMap, uv).rgb, 0.0); ambient *= own; scatter *= own; }
+#endif
   oAll = vec4(sky * trans + ambient * uGDust * uTintDust + scatter * uGLight * uTintLight + emis * uGNeb, 1.0);
 }
 `;
@@ -353,6 +407,8 @@ void main(){
  * own; what is broad is read from the whole picture's dust map, so that neighbouring tiles agree.
  */
 export const FS_COMPOSE_WIDE = FS_COMPOSE.replace('#version 300 es', '#version 300 es\n#define WIDE 1');
+/** (D6020) The same programs where a dust cloud has a colour of its own (and so for FS_GROUND, star-space-3d-shaders.ts). */
+export const tinted = (fs: string): string => fs.replace('#version 300 es', '#version 300 es\n#define TINT 1');
 
 /** One of the map's stars as a light: a square as wide as its image reaches. */
 export const VS_STAR = HEAD + `

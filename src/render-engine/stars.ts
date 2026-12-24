@@ -134,6 +134,8 @@ export interface StarMarks {
   known: Set<string> | null;
   /** (D6018) The map's routes at the moment, for a drawing that draws the stars by them (stars as stops). */
   travel?: Travel;
+  /** (D6020) Filled by a drawing that draws a star away from where it stands (a stop on the map's plane in 3D): where, and how far it reaches (pixels), so that a click on it finds its star. */
+  stops?: Map<string, [number, number, number]>;
 }
 
 /** Where a star is drawn on screen: its place on the map, or over or under it on a tilted map. */
@@ -446,6 +448,29 @@ export interface NameOptions {
   holders?: StarMarks['rings'];
   /** (D6018) The map's routes at the moment: where the look asks, names follow them (`names.routes`, `names.meetWeight`, `names.offLines`). */
   travel?: Travel;
+}
+
+/**
+ * (D6020) The stars whose names the look will write at this zoom, as `drawStarNames` chooses them (all but what a
+ * single star's own settings and the routes add): each with whether its name carries a line of data. For the labels
+ * that keep clear of the stars' names before those are placed (`places.clearNames`): from afar a chart that thins
+ * its names (`names.thin`) writes a few dozen of a thousand, and only those take room. `stars`: the stars shown.
+ */
+export function likelyNamed(view: View, stars: ReadonlyArray<Star>, look: Look): Map<string, boolean> {
+  const pxPerLy = 1 / lightYearsPerPixel(view) / view.unit, showNumbered = pxPerLy >= 24, which = look.str('names.which');
+  const thinNames = look.on('names.thin'), dataFor = look.str('names.data'), dataBright = dataFor === 'bright';
+  const thin = thinNames || dataBright ? thinningOf(stars, pxPerLy, look.num('names.thinMost') || 36, look.num('names.thinNear')) : null;
+  const dataFrom = thin && dataBright ? thin.magnitude(look.num('names.dataThin')) : Infinity;
+  const out = new Map<string, boolean>();
+  for (const s of stars) {
+    if (s.visibility !== 0) continue;
+    const o = s.rank === 2 ? -3 : s.rank === 1 ? -2 : s.numbered ? 2 : 1;
+    if (o === 2 && !showNumbered) continue;
+    if (thinNames && o > 0 && !thin!.has(s)) continue;
+    if (!(which === 'all' || (which === 'named' ? o < 2 : o < 0))) continue;
+    out.set(s.id, dataFor !== 'none' && dataFor !== '' && dataShown(dataFor, s, dataFrom));
+  }
+  return out;
 }
 
 export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'heights' | 'depthFor'> & Partial<SlabSettings> & Partial<Pick<StarMapSettings, 'stalks'>>, look: Look, known: Set<string> | null = null, taken: Box[] = [], opts: NameOptions = {}): NamePlace[] {

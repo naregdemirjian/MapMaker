@@ -228,11 +228,9 @@ const starDrawings = (): Record<string, StarDrawing> => (STARS ??= {
       if (a.part === 'all' || a.part === 'stalks') a.classic('stalks');
       if (a.part === 'stalks') return;
       const placed = place(a.view, a.stars, a.scene, a.look);
-      // (The soft light of a lit sign depends on who holds the star, which the renderer knows only for the stars' own
-      // layer: so it is drawn with the signs, under them, and the layer of glow alone stays empty.)
-      if (a.part === 'glow') return;
-      drawBlips(a.ctx, a.view, placed, a.scene, a.cfg, a.look, a.marks, 'glow');
-      drawBlips(a.ctx, a.view, placed, a.scene, a.cfg, a.look, a.marks, 'body');
+      // (D6020) The soft light of a lit sign is the glow's layer, the signs the stars' own: the renderer tells both who holds a star.
+      if (a.part === 'all' || a.part === 'glow') drawBlips(a.ctx, a.view, placed, a.scene, a.cfg, a.look, a.marks, 'glow');
+      if (a.part === 'all' || a.part === 'body') drawBlips(a.ctx, a.view, placed, a.scene, a.cfg, a.look, a.marks, 'body');
     },
     radius: blipReach,
     keyRows: blipRows,

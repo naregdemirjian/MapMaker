@@ -574,6 +574,7 @@ export function drawStopStars(a: StarsArgs): void {
       ctx.beginPath(); ctx.arc(star.x, star.y, stopReach(look, star.sl, star.s) * u * star.tone.scale * Math.sqrt(star.k) * 1.15, 0, Math.PI * 2); ctx.fill();
     }
     const p = plan!.lifted ? { ...star, x: s.x, y: s.y } : star;
+    if (plan!.lifted) marks?.stops?.set(star.s.id, [s.x, s.y, s.reach * own]);
     ctx.globalAlpha = dimmed(p.s) ? 0.45 : 1;
     drawDisc(ctx, s, fill, p.sl.colour || ink, own);
     if (p.s.rank === 2 && look.on('diagram.capital')) { ctx.fillStyle = p.sl.colour || ink; ctx.beginPath(); ctx.arc(s.cx, s.cy, Math.max(1.2 * u, (s.r * own - s.ring) * 0.46), 0, Math.PI * 2); ctx.fill(); }

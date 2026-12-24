@@ -219,8 +219,8 @@ test('one region and one star by themselves: their own values are read, the rest
   const base = parseLook({ theme: 'deep-space', set: { 'nebula.ragged': 1.4 } });
   const mine = withValues(withValues(base, { level: 'region', id: 'r1' }, { 'region.strength': 2, 'region.glow': 0.5, 'region.seed': 9 }), { level: 'star', id: 's1' }, { 'star.dustLight': 3, 'star.colour': '#ff0000' });
   const look = resolveLook(mine);
-  assert.deepEqual(look.cloud('r1'), { strength: 2, ragged: 1.4, glow: 0.5, hides: 1, seed: 9 });
-  assert.deepEqual(look.cloud('other'), { strength: 1, ragged: 1.4, glow: 1, hides: 1, seed: 0 }, 'a region with nothing of its own is drawn as before');
+  assert.deepEqual(look.cloud('r1'), { strength: 2, ragged: 1.4, glow: 0.5, hides: 1, seed: 9, soft: 1 });
+  assert.deepEqual(look.cloud('other'), { strength: 1, ragged: 1.4, glow: 1, hides: 1, seed: 0, soft: 1 }, 'a region with nothing of its own is drawn as before');
   assert.deepEqual([look.star('s1', 0, []).dustLight, look.star('s1', 0, []).colour, look.star('s2', 0, []).dustLight], [3, '#ff0000', 1]);
   // A region's and a star's own values never go into a theme.
   const t = asTheme(mine, THEMES, 'x', 'Mine');

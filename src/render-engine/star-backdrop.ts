@@ -330,7 +330,7 @@ export function columnName(i: number): string {
  * direction of the galactic centre is marked beyond the edge: `towards` is that direction on the map
  * ([right, up]; the top unless the map has been turned).
  */
-export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, galactic = false, towards: [number, number] | null = [0, 1], avoid: Array<[number, number, number?]> = [], written: Written[] | null = null): void {
+export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, galactic = false, towards: [number, number] | null = [0, 1], avoid: Array<[number, number, number?]> = [], written: Written[] | null = null, /** (D6020) Labels the figures of bearing rings give way to (star-bearings.ts). */ taken: ReadonlyArray<[number, number, number, number]> | null = null): void {
   const u = view.unit;
   const pxPerLy = 1 / lightYearsPerPixel(view);
   const o = view.projection([0, 0]);
@@ -342,7 +342,7 @@ export function drawStarGrid(ctx: CanvasRenderingContext2D, view: View, radiusLy
   const d = Math.hypot(o[0] - cx, o[1] - cy);
   const kind = look.str('grid.kind'), wide = look.num('grid.width'), labels = look.on('grid.labels');
   // (D6015) Rings with bearings: a drawing of its own (star-bearings.ts).
-  if (kind === 'bearings') { drawBearingRings(ctx, view, radiusLy, look, towards, avoid, written); return; }
+  if (kind === 'bearings') { drawBearingRings(ctx, view, radiusLy, look, towards, avoid, written, taken); return; }
   const edge = radiusLy * pxPerLy;
   // A fixed spacing that would crowd the picture at this zoom is thinned to every 2nd, 5th, 10th… line.
   const gap = step * ([1, 2, 5, 10, 20, 50, 100, 200].find((m) => step * m * pxPerLy >= 9 * u) ?? 500);

@@ -108,6 +108,7 @@ export function MapView() {
   const s = useStore();
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const hudButtons = useRef<HTMLDivElement | null>(null);
   // (D666) The size of the map's box, and what it shows beyond the frame Work gives it (in Plan), as on the main map.
   const box = useMapBox(wrapRef, 800, 600), size = box, plan = useSides().on;
   const drag = useRef<Drag>({ kind: 'none' });
@@ -225,6 +226,8 @@ export function MapView() {
       return;
     }
     drawEditingOverlay(ctx, view);
+    // (D6020) The zoom buttons stand clear of the key and every other panel the map has just drawn in their corner.
+    clearOfPanels(hudButtons.current, c, s.renderer.stars.lastFurniture, frame, s.renderer.stars.lastPanels?.inset ?? 0);
   });
 
   /** One lane-like curve between two stars in the editing overlay, with its real distance. */
@@ -674,10 +677,13 @@ export function MapView() {
   function starAt(p: Pt): Star | null {
     if (view.tilt) {
       // On a tilted map each star is pointed at where it is drawn: over or under its place on the map.
+      // (D6020) ...and at its stop, where the look draws one away from the star (the Route diagram on the map's plane): anywhere on the disc.
+      const stops = s.renderer.stars.lastStops;
       let best: Star | null = null, bd = 10;
       for (const st of pickable) {
-        const q = starPoint(view, st);
-        const d = q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : Infinity;
+        const q = starPoint(view, st), stop = stops.size ? stops.get(st.id) : undefined;
+        let d = q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : Infinity;
+        if (stop) { const reach = Math.max(10, stop[2] + 2), far = Math.hypot(stop[0] - p[0], stop[1] - p[1]); if (far < reach) d = Math.min(d, (far / reach) * 9.99); }
         if (d < bd || (d === bd && best && st.rank > best.rank)) { bd = d; best = st; }
       }
       return best;
@@ -1382,7 +1388,7 @@ export function MapView() {
       {hover && hoverStar && !hover.strip && drag.current.kind === 'none' && !s.contextMenu && (!busyTool || rested === hoverStar.id) && <StarCard star={hoverStar} x={hover.x} y={hover.y} width={size.w} />}
       {!plan && spot && spot.x > -20 && spot.y > -20 && spot.x < size.w + 20 && spot.y < mapH + 20 && <NameBox key={`${naming!.kind}:${naming!.id}`} x={spot.x + frame.x} y={spot.y + frame.y} width={size.w} value={spot.name} words={spot.words} onSave={spot.save} onClose={() => setNaming(null)} />}
       {s.contextMenu && !plan && !presentation && (territoryMode ? <ClaimContextMenu /> : <StarContextMenu />)}
-      {!presentation && <MapHud view={view} raise={stripOn ? STRIP_HEIGHT : 0} />}
+      {!presentation && <MapHud view={view} raise={stripOn ? STRIP_HEIGHT : 0} buttons={hudButtons} />}
       {stripOn && starCfg && (
         <SideStrip
           view={view} width={size.w} stars={pickable} cfg={starCfg} hoverId={hover?.id ?? null} selected={s.starIds}
@@ -1447,7 +1453,42 @@ function StarCard({ star, x, y, width }: { star: Star; x: number; y: number; wid
   );
 }
 
-function MapHud({ view, raise = 0 }: { view: View; raise?: number }) {
+/**
+ * (D6020) Moves the screen's zoom buttons to a place clear of the panels the map drew itself (its key, title, scale,
+ * compass, date: `panels`, in the map's own points from the corner of `frame`): straight up past what lies under
+ * them, or, where that would take them off the map, to the left of it. Done after each drawing, on the buttons
+ * themselves: the map is not drawn again for it.
+ */
+export function clearOfPanels(el: HTMLElement | null, canvas: HTMLElement, panels: ReadonlyArray<readonly [number, number, number, number]>, frame: { x: number; y: number }, /** The room the look's frame takes along every edge (pixels; 0: none): the buttons stand inside it. */ inset = 0): void {
+  if (!el) return;
+  el.style.transform = '';
+  if (!panels.length && !(inset > 0)) return;
+  const b = el.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+  if (!(b.width > 0) || !(c.width > 0)) return;
+  const x0 = b.left - c.left - frame.x, y0 = b.top - c.top - frame.y;
+  // Inside the frame first, then clear of the panels.
+  const x = inset > 0 ? Math.min(x0, c.width - frame.x - inset - 6 - b.width) : x0, y = inset > 0 ? Math.min(y0, c.height - frame.y - inset - 6 - b.height) : y0;
+  const move = clearPlace([x, y, b.width, b.height], panels, c.height - frame.y);
+  const dx = Math.round(x - x0 + move[0]), dy = Math.round(y - y0 + move[1]);
+  if (dx || dy) el.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+
+/** How far a box must move to lie on no panel, with a little room: up, or (where up leaves the map) to the left. [0, 0] where it lies on none. */
+export function clearPlace(box: readonly [number, number, number, number], panels: ReadonlyArray<readonly [number, number, number, number]>, height: number, room = 6): [number, number] {
+  const hits = (x: number, y: number) => panels.find((p) => x < p[0] + p[2] + room && x + box[2] > p[0] - room && y < p[1] + p[3] + room && y + box[3] > p[1] - room);
+  if (!hits(box[0], box[1])) return [0, 0];
+  // Up, past each panel met on the way.
+  let y = box[1];
+  for (let i = 0; i < 8; i++) { const p = hits(box[0], y); if (!p) break; y = p[1] - room - box[3]; }
+  if (y >= room && y > height * 0.35 && !hits(box[0], y)) return [0, Math.round(y - box[1])];
+  // To the left, likewise.
+  let x = box[0];
+  for (let i = 0; i < 8; i++) { const p = hits(x, box[1]); if (!p) break; x = p[0] - room - box[2]; }
+  if (x >= room && !hits(x, box[1])) return [Math.round(x - box[0]), 0];
+  return y >= room && !hits(box[0], y) ? [0, Math.round(y - box[1])] : [0, 0];
+}
+
+function MapHud({ view, raise = 0, buttons }: { view: View; raise?: number; buttons?: React.RefObject<HTMLDivElement | null> }) {
   const s = useStore();
   const space = s.world?.get('map_space', s.spaceId);
   const star = isStarMap(space);
@@ -1474,7 +1515,7 @@ function MapHud({ view, raise = 0 }: { view: View; raise?: number }) {
   return (
     <div className="map-hud" style={lift || raise ? { bottom: `${10 + lift + raise}px` } : undefined}>
       <div className={`scalebar${paper ? ' on-paper' : ''}`} hidden={mapHasScale}><div style={{ width: `${nice / kmPerPx}px` }} /><span>{star ? `${nice.toLocaleString()} ${nice === 1 ? 'light-year' : 'light-years'}` : nice >= 1 ? `${nice.toLocaleString()} km` : `${(nice * 1000).toFixed(0)} m`}</span></div>
-      <div className="hud-buttons">
+      <div className="hud-buttons" ref={buttons}>
         <button className="icon-only" title="Zoom in" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, s.mapSize[0], s.mapSize[1], s.mapSize[0] / 2, s.mapSize[1] / 2, 0.5) : { ...s.camera, zoom: s.camera.zoom + 0.5 })}><Icon name="plus" /></button>
         <button className="icon-only" title="Zoom out" onClick={() => s.setCamera(star ? zoomCameraAt(s.camera, s.mapSize[0], s.mapSize[1], s.mapSize[0] / 2, s.mapSize[1] / 2, -0.5) : { ...s.camera, zoom: s.camera.zoom - 0.5 })}><Icon name="minus" /></button>
         <button className="icon-only" title={star ? keyWords('The whole map (Home)') : 'Whole world'} onClick={() => (star ? s.goHome() : s.setCamera({ ...s.camera, lon: 0, lat: 0, zoom: 0, rotation: 0 }))} data-testid="home-view"><Icon name="home" /></button>

@@ -20,7 +20,7 @@ import { Icon, type IconName } from '../components/Icon.tsx';
 
 /** A small sign for each kind of place and region, for lists and headings. */
 export const PLACE_ICONS: Record<PlaceKind, IconName> = { station: 'square', battle: 'burst', fleet: 'triangle', anomaly: 'at', marker: 'key', text: 'text', range: 'ring' };
-export const REGION_ICONS: Record<RegionKind, IconName> = { nebula: 'cloud', hazard: 'warning', rift: 'half', zone: 'frame' };
+export const REGION_ICONS: Record<RegionKind, IconName> = { nebula: 'cloud', dust: 'cloud', hazard: 'warning', rift: 'half', zone: 'frame' };
 
 export function useThings() {
   const s = useStore();
@@ -247,7 +247,7 @@ export function RoutePanel({ route }: { route: Route }) {
           <label>Sets off<DateField value={route.travel.from} onChange={(t) => t && moveDeparture(t)} testId="route-depart" /></label>
           <label>Arrives<DateField value={route.travel.to} onChange={(t) => t && moveArrival(t)} testId="route-arrive" /></label>
         </div>
-        <p className="muted small"><Help said text="Moves from first to last stop. Marker and line: Style mode › Routes." label="About the journey" /></p>
+        <p className="muted small"><Help said text="Moves from first to last stop. Marker and line: Looks › Routes." label="About the journey" /></p>
       </>}
       <label className="check"><input type="checkbox" checked={route.visible} onChange={(e) => up({ visible: e.target.checked })} data-testid="route-visible" /> Show it on the map</label>
       <Notes value={route.notes} onCommit={(notes) => up({ notes })} testId="route-notes" />
