@@ -17,7 +17,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   templates L6 to L10). Since L6 a sub-session writes its records into `looks/L<step>-notes.md` and the parent session
   alone writes this page, the decisions and `BUILD.md`, folding the notes in. Every file has one track that may edit
   it (each brief lists them); a change wanted in the other track's file is asked of the parent. Decision numbers are given out by the
-  parent: D6013 L4, D6014 a shot's date in a look's own hand, D6015 L8, D6016 L5; the next free one is D6017.
+  parent: D6013 L4, D6014 a shot's date in a look's own hand, D6015 L8, D6016 L5, D6017 the top bar in a narrow window; the next free one is D6018.
 
   | Step | What | State |
   |---|---|---|
@@ -34,8 +34,8 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   | L10 | Survey chart | to do |
 - Open, small: how smoothly 3D turns on the user's own computer (not measured; to be asked; if badly: Looks › Background › "Quality").
 - 24 December 2026: the parent session back after the pause; L4 and L7's second round judged by their pictures: nothing goes back. Next: L5 and L8, side by side.
-- Open, small (the control room, D12004): in windows under 1,200 wide the star map screen's top bar runs over itself (the map's list, "+ Map" and
-  the date); at 1,280 and 1,440 it no longer does.
+- Mended (D6017; found by the control room, D12004): in a narrow window the star map screen's top bar gives way step by step (`useRoom`;
+  the rules in `star.css`, `.topbar.star-top[data-less]`); nothing lies over anything from 1,000 wide up, in the Stars and the Territory tab.
 - 24 December 2026 (the control room, on the user's word): **effort by the work** (`docs/STREAMS.md`, "Effort"). For what is
   left: L3b, L5, L8, L9 and L10 `high` each; a template still short of its sketch after a second try goes, that part alone,
   to a fresh session at `xhigh`.

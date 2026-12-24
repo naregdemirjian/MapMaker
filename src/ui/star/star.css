@@ -7,6 +7,26 @@
 .star-screen, .star-screen * { box-sizing: border-box; }
 .star-screen, .star-screen, .star-screen #root { height: 100%; margin: 0; overflow: hidden; }
 
+/* (D12004, D6017) The screen's top bar in a window too narrow for it (the smallest is 1,000 wide): nothing shrinks under
+   its neighbour; what has no room goes step by step, the least needed first (`useRoom` counts the steps), and every
+   thing left out is in the menus or told by its hint. The project's name still gives way first, never to nothing. */
+.topbar.star-top .map-chooser, .topbar.star-top .datebar { flex: none; }
+.topbar.star-top > .project-name { min-width: 64px; }
+.topbar.star-top .less-word { white-space: pre; }
+.topbar.star-top[data-less~="1"] .datebar input { width: 150px; }
+.topbar.star-top[data-less~="2"] .map-chooser select { max-width: 96px; }
+.topbar.star-top[data-less~="3"] .less-word { display: none; }
+.topbar.star-top[data-less~="4"] .map-chooser .map-sign, .topbar.star-top[data-less~="4"] .map-chooser::before { display: none; }
+.topbar.star-top[data-less~="4"] .map-chooser { margin-left: 8px; }
+.topbar.star-top[data-less~="5"] > .project-name { display: none; }
+.topbar.star-top[data-less~="6"] .datebar > .icon-only { display: none; }
+.topbar.star-top[data-less~="7"] .studios .studio-tab { padding: 0 8px; }
+.topbar.star-top[data-less~="8"] .datebar input { width: 124px; }
+.topbar.star-top[data-less~="9"] .map-chooser select { min-width: 0; max-width: 64px; }
+.topbar.star-top[data-less~="9"] .studios button.home-tab { flex: none; width: 24px; padding: 0 0 0 8px; overflow: hidden; justify-content: flex-start; }
+.topbar.star-top[data-less~="10"] .map-chooser > button { display: none; }
+.topbar.star-top[data-less~="11"] .studios .studio-tab { padding: 0 4px; }
+
 .app.star-screen { display: grid; height: 100vh; grid-template-columns: var(--lw, 250px) 1fr var(--rw, 310px); grid-template-rows: 40px 1fr var(--bh, 150px); grid-template-areas: "top top top" "left center right" "bottom bottom bottom"; }
 .star-screen .left { grid-area: left; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); }
 .star-screen .right { grid-area: right; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--line); }
