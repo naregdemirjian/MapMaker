@@ -3,6 +3,45 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D13000. The rules: `docs/STREAMS.md`.
 
+## D13009: Missiles' looks, a placed condition's panel and looks, looks of one's own, a strike taken out of an attack (24 December 2026)
+
+**Why.** The plan's step 6, first half: the same row of pictures everywhere. A missile had one drawing and no settings;
+a condition from the Conditions tool could not be pressed, had no panel and no name; a look made by hand could not be
+kept; one strike of a brushed attack could not be told from the rest.
+- **Missiles** (`missile-looks.ts`, `missile-draw.ts`, `MissileLooks.tsx`): Symbol, the usual for a new one (its plain
+  path so far, fainter towards its launch, an arrowhead, a ring where it lands) and Realistic (from above: a flash and
+  puff at launch, a soft line of smoke that hangs where it was laid, a short flame, a white-hot head that flickers on
+  the screen's clock). The row of pictures with "This one / All / Chosen"; head, trail, path, ring, launch; one undo.
+  Each its own by lot of its id. Many in flight together are drawn lighter and shorter, so hundreds read as many. One
+  kept from before is drawn as before, with an "As before" picture and the one button. A salvo (the command) can name
+  its missiles' look and its strikes' look: each strike is then a strike as any other and takes over where its missile
+  ends, without a burst of the missile's own.
+- **A placed condition** (`condition-looks.ts`, `Conditions.tsx`): pressed on the map it has a panel (name, strength,
+  size, over land or sea, delete) and its looks: Outline or Colours, the outline's colour, "Name on the map", for this
+  one, all of its type, or those chosen (Ctrl+click). **The usual for a new one is the outline with its name** (the
+  plan's table, and by eye: eighty in their colours close up to one bright mat; outlines with names stay apart and say
+  what each is). The tool's "Shown as" says so and still offers the colours.
+- **"My looks"** (`own-looks.ts`, `OwnLooksRow.tsx`), under the ready-made looks of every disaster, missile and
+  condition: "Save this look…" keeps it under a name; a press gives it to this one, all or those chosen; a cross
+  deletes it; one undo each. Kept in the Looks area's store as it is: a strike's are their `STRIKE_LOOK`, the rest
+  kinds of ours beside it. None of their files changed; what their Library needs to list ours: our page, "Neighbours".
+- **A strike taken out** (`takeFromSet`, `Scatter.out`): Alt+click on one of a brushed attack: a strike of its own at
+  its place, size and moment, in the set's look and by its own lot; the rest stay one thing, each as it was. One undo.
+
+**Checked** (on snapshots of the commits). Type check, build, all TESTS_N tests (5 new: `disaster-step6b`); the
+interface's style test caught two corners and two unnamed colours of ours, mended. Kept ones the same to the pixel
+against the joined state before: 13 + 20 + 19 + 24 pictures and 4 of kept missiles. The long test's 13 disaster,
+condition and route steps by name ("Conditions: a radiation layer" passes its colours and still needs another step's
+shot when run alone). `step-6/panels.mjs`: 21 presses as a user makes them, all right. By eye at 1,916 × 1,118, terrain
+and map view (`step-6/b-*.jpg`). A frame with 400 missiles in software drawing, from far: Realistic 110 to 150 ms,
+Symbol 65 to 160, as before 80 to 130 (one run of the Realistic gave 240 to 340: this machine wavers).
+**Not kept.** A Symbol path of one strength (forty were a red mat); smoke as ten pieces (a ruler with joints) and as
+see-through strokes of a gradient (190 ms for 400).
+**Guesses, faults left.** How light "many" is drawn is a rule by eye. A condition just placed has no strength at that
+moment: only its name shows until the date moves on. Missiles' and conditions' own looks are recipes (given, not worn).
+In the app a salvo with strikes is made by the command alone (the examples'); by hand a missile is a line set to
+"A missile". The Looks page's Library does not list our kinds' looks until their line is in.
+
 ## D13008: A drought dries the land by the land, flood water is muddy, an accident is seen from far (24 December 2026)
 
 **Why.** Sent back after step 5's pictures (D13007). A drought seen from above was a flat sand-yellow tint with a soft
