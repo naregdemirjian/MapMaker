@@ -12,6 +12,7 @@ Galaxies made and photographed by the app's own code in the test browser, to com
 
 | Stage | What it does |
 |---|---|
+| `user [1 2 3 ...]` | the app as the user has it, nothing set by the test: a new Milky Way as it opens, from above, from the side, low, over an arm, close in |
 | `first [shipped\|on\|tiny\|off]` | as a map opens, the Star systems tool, from the side, the Whole map button |
 | `opens [shipped] [0.4,30,60,200]` | what is seen so many seconds after a map opens: the picture from above, then the galaxy |
 | `passing [tiny] [40] [moved]` | the one passing into the other, forty times slower; `moved`: begun by a turn of the map while the galaxy is still a draft |

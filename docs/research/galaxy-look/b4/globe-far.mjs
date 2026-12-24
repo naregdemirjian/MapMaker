@@ -1,4 +1,4 @@
-// The globe let out until the whole Milky Way is in view, with the new look's picture and with today's (D3015): after a build,
+// The globe let out until the whole Milky Way is in view, as the software has it, or with the look before it (`off`) (D3015): after a build,
 //   node globe-far.mjs <out> <port> [on|off]
 import { startServer, launch, newPage, newProjectWithMap, wait, VIEWPORT } from '../../../../scripts/ui-shots/lib.mjs';
 import { mkdirSync } from 'node:fs';
@@ -7,7 +7,7 @@ const [OUT, PORT, ON = 'on'] = process.argv.slice(2); mkdirSync(OUT, { recursive
 const srv = await startServer(Number(PORT), `galaxy-globe-${ON}`), browser = await launch(), page = await newPage(browser, VIEWPORT);
 const ready = async () => { await page.waitForFunction(() => document.querySelector('[data-testid=globe-panel]')?.dataset.ready === 'yes', null, { timeout: 600000, polling: 500 }); await wait(page, 2500); };
 try {
-  await newProjectWithMap(page, srv.base, 'Far', 'solar'); await page.evaluate((on) => window.__mapmaker.setLook6(on), ON === 'on');
+  await newProjectWithMap(page, srv.base, 'Far', 'solar'); if (ON !== 'on') await page.evaluate(() => window.__mapmaker.setLook6(false));
   await page.getByTestId('view-button').click(); await wait(page, 300); await page.getByTestId('view-globe').click(); await ready();
   await page.getByTestId('globe-world-quick').selectOption('earth'); await wait(page, 1500); await ready();
   for (const [name, km] of [['galaxy', 1.6e18], ['galaxy-near', 5e17]]) {

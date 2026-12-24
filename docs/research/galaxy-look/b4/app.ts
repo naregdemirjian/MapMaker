@@ -19,6 +19,12 @@ const stages: Record<string, (...a: string[]) => Promise<void>> = {
     await camera(h, { lat: 1 }); await rest('3-from-the-side'); await camera(h, { lat: 12 }); await rest('4-low');
     await camera(h, { lat: 50, zoom: 3 }); await h.page.getByTestId('space-home').click(); await rest('5-whole-map-button'); console.log(JSON.stringify(await h.page.evaluate(() => (window as any).__mapmaker.store.camera)));
   },
+  /** As the user has it, nothing set by the test: a new Milky Way as it opens, from above, from the side, low, over an arm, close in. */
+  async user(...only: string[]) {
+    await openGalaxy(h); const t = Date.now();
+    for (const [name, cam] of [['1-opens', {}], ['2-above', { lat: 89.9, lon: 0 }], ['3-side', { lat: 1.5, lon: -60 }], ['4-low', { lat: 12, lon: 40 }], ['5-arm', { lat: 60, lon: -60, zoom: 2, target: [-14000, 9000, 0] }], ['6-close', { lat: 40, zoom: 3.3 }], ['7-middle', { lat: 35, zoom: 2.2, target: [0, 0, 0] }]] as const)
+      if (!only.length || only.includes(name[0])) { await camera(h, cam as any); await rest(`user-${name}`); console.log(`after ${Math.round((Date.now() - t) / 1000)} s`); }
+  },
   /** The default Milky Way from straight above, without a sky, for flat.py: so many pixels across. */
   async above(size = '4096', file = `${h.out}/above.png`) {
     const t = Date.now(), at = await h.page.evaluate((n) => (window as any).__mapmaker.milkyWayFromAbove(n), Number(size)) as string;
