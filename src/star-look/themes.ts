@@ -71,7 +71,7 @@ const BASE: LookValues = {
   // switches, which are off in every look before it: names by the routes, the key's list of routes).
   'diagram.colours': 'each', 'diagram.c1': '#e23a3a', 'diagram.c2': '#1f78c8', 'diagram.c3': '#1c9c55', 'diagram.c4': '#f2a516',
   'diagram.c5': '#8546c2', 'diagram.c6': '#12a3b4', 'diagram.c7': '#d9449c', 'diagram.c8': '#7d5b3c',
-  'diagram.gap': 1.5, 'diagram.part': 40, 'diagram.casing': 1.5, 'diagram.jump': 'dots', 'diagram.ahead': 0.3, 'diagram.pillRoom': 26,
+  'diagram.gap': 1.5, 'diagram.part': 40, 'diagram.casing': 1.5, 'diagram.jump': 'dots', 'diagram.ahead': 0.3, 'diagram.pillRoom': 18,
   'diagram.stop': 6.6, 'diagram.ring': 2.1, 'diagram.meet': 1.3, 'diagram.end': 1.4, 'diagram.open': 0.7, 'diagram.fill': '#ffffff', 'diagram.ink': '#1b1f27', 'diagram.capital': true,
   'stops.off': 0.5, 'stops.offSize': 1, 'names.routes': 'rule', 'names.meetWeight': false, 'names.offLines': false,
   'legend.routeList': false, 'legend.routeTime': true, 'legend.routeMost': 12, 'diagram.panelRound': 10, 'diagram.scaleBar': true,
@@ -310,7 +310,7 @@ export const THEMES: Theme[] = [
     'lanes.colour': '#3a4658', 'lanes.travellerColour': '#1b1f27',
     'diagram.fill': '#ffffff', 'diagram.ink': '#1b1f27',
     'regions.nebula': '#7a68c8', 'regions.hazard': '#c2571a', 'regions.rift': '#5a5a5a', 'regions.zone': '#2f8f73',
-    'legend.panel': '#ffffff', 'legend.panelOpacity': 0.94, 'legend.panelLine': 0.16,
+    'legend.panel': '#ffffff', 'legend.panelOpacity': 1, 'legend.panelLine': 0.16,
     'depth.stalkColour': '#3c465a', 'motion.frontOne': '#b23a2a',
   }, 'atlas', { capital: { 'star.symbol': 'dot', 'name.scale': 1 }, major: { 'star.symbol': 'dot', 'name.scale': 1 } }, 'template', DIAGRAM_ROUTES),
 
@@ -326,7 +326,7 @@ export const THEMES: Theme[] = [
     'diagram.c1': '#f0504c', 'diagram.c2': '#3d97ea', 'diagram.c3': '#2fba6c', 'diagram.c4': '#f6b32e', 'diagram.c5': '#a26be0', 'diagram.c6': '#27bccd', 'diagram.c7': '#ea5fb2', 'diagram.c8': '#b08a62',
     'diagram.fill': '#10141c', 'diagram.ink': '#eef2f8',
     'regions.nebula': '#8f7df0', 'regions.hazard': '#ff8a3d', 'regions.rift': '#6c7382', 'regions.zone': '#5fd1b0',
-    'legend.panel': '#171c26', 'legend.panelOpacity': 0.94, 'legend.panelLine': 0.22,
+    'legend.panel': '#171c26', 'legend.panelOpacity': 1, 'legend.panelLine': 0.22,
     'depth.stalkColour': '#8fa0bd', 'motion.frontOne': '#ffffff',
   }, 'dusk', { capital: { 'star.symbol': 'dot', 'name.scale': 1 }, major: { 'star.symbol': 'dot', 'name.scale': 1 } }, 'template', DIAGRAM_ROUTES),
 

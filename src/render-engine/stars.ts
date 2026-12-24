@@ -492,7 +492,8 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
       const far: Array<[number, number]> = [[p.x + gap * 2.4, p.y - dh / 2], [p.x - gap * 2.4 - w, p.y - dh / 2], [p.x - w / 2, p.y - gap * 2 - h / 2 - dh], [p.x - w / 2, p.y + gap * 2 + h / 2], [p.x + gap * 1.6, p.y - gap * 1.4 - h * 0.3 - dh], [p.x + gap * 1.6, p.y + gap * 1.4 + h * 0.3], [p.x - gap * 1.6 - w, p.y - gap * 1.4 - h * 0.3 - dh], [p.x - gap * 1.6 - w, p.y + gap * 1.4 + h * 0.3]];
       tries = [...tries, ...far];
       const costs = new Map(tries.map((t) => [t, cost(t) + (far.includes(t) ? 8 : 0)]));
-      tries = [...tries].sort((a, b) => costs.get(a)! - costs.get(b)!);
+      // A name never stands on a pill or on another stop: where no other place is free it is left out, as a name with no room is (closer in it shows).
+      tries = [...tries].filter((t) => must || costs.get(t)! < 60).sort((a, b) => costs.get(a)! - costs.get(b)!);
     }
     // (D6009) With room that lesser names keep clear of: a greater name first looks for a side clear of it too (the four
     // corners as well), and stands across it only when none is: then on the side where it covers least of it.
