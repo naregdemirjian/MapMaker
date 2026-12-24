@@ -1,5 +1,6 @@
 // How the stars of a star map are drawn. The stars themselves are the project's own rows (see
 // world-model/stars.ts); like the Earth basemap, drawing them never changes the parcel map or history.
+import { dataShown, starDataLine } from '../star-look/star-data.ts';
 import type { View } from './camera.ts';
 import { lightYearsPerPixel, standPoint, cornerReach, nearerBy } from './camera.ts';
 import { laneArc, type StarMapSettings } from '../world-model/star-map.ts';
@@ -439,6 +440,8 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
   const spaced = 'letterSpacing' in ctx;
   // (D6009) Off in every classic look: capitals' names in capital letters, major stars' names at least semi-bold; and a name stands clear of a map sign by the sign's own size.
   const capitalUpper = look.on('names.capitalUpper'), majorWeight = look.on('names.majorWeight'), signs = starsOf(look)?.radius ?? null, capitalUpright = look.on('names.capitalUpright');
+  // (D6015) None in every look before the Command table: a small line of the star's own data under its name (star-look/star-data.ts).
+  const dataFor = look.str('names.data'), dataParts = { cls: look.on('names.dataClass'), brightness: look.on('names.dataMag'), height: look.on('names.dataHeight') }, dataShare = look.num('names.dataSize'), dataAlpha = look.num('names.dataOpacity');
   ctx.save();
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
@@ -454,14 +457,20 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
     const gapEm = spaced ? spacing * size : 0;
     if (spaced) ctx.letterSpacing = `${gapEm.toFixed(2)}px`;
     const name = upper || (capitalUpper && p.s.rank === 2) ? p.s.name.toUpperCase() : p.s.name;
-    const text = cfg.heights && showsDepth(cfg, scene, p.s) ? `${name}  ${heightText(p.s.height)}` : name;
+    const data = dataFor !== 'none' && dataFor !== '' && dataShown(dataFor, p.s) ? starDataLine(p.s, dataParts) : '';
+    // (Where the line of data gives the height, the name does not give it again.)
+    const text = cfg.heights && showsDepth(cfg, scene, p.s) && !(data && dataParts.height) ? `${name}  ${heightText(p.s.height)}` : name;
     const body = signs && p.sl.symbol === 'dot' ? signs(look, p.sl, p.s, view.camera.zoom) * u * p.tone.scale * Math.sqrt(p.k) : p.r;
-    const w = ctx.measureText(text).width - gapEm, gap = body + (p.sl.symbol !== 'dot' ? 8 : signs ? 5 : 4) * u, h = size * 1.15;
-    const sides: Record<string, [number, number]> = { right: [p.x + gap, p.y], left: [p.x - gap - w, p.y], above: [p.x - w / 2, p.y - gap - h / 2], below: [p.x - w / 2, p.y + gap + h / 2] };
+    const nameW = ctx.measureText(text).width - gapEm, gap = body + (p.sl.symbol !== 'dot' ? 8 : signs ? 5 : 4) * u, h = size * 1.15;
+    // The line of data stands under the name, left edge to left edge: the two are placed as one block, `dh` taller and as wide as the wider.
+    const dsize = data ? size * dataShare : 0, dh = data ? dsize * 1.25 : 0, dfont = data ? `400 ${dsize.toFixed(1)}px ${font}` : '', nfont = ctx.font;
+    let w = nameW;
+    if (data) { ctx.font = dfont; if (spaced) ctx.letterSpacing = `${(spacing * dsize).toFixed(2)}px`; w = Math.max(nameW, ctx.measureText(data).width - (spaced ? spacing * dsize : 0)); ctx.font = nfont; if (spaced) ctx.letterSpacing = `${gapEm.toFixed(2)}px`; }
+    const sides: Record<string, [number, number]> = { right: [p.x + gap, p.y - dh / 2], left: [p.x - gap - w, p.y - dh / 2], above: [p.x - w / 2, p.y - gap - h / 2 - dh], below: [p.x - w / 2, p.y + gap + h / 2] };
     const tries: Array<[number, number]> = p.sl.nameSide !== 'auto' && sides[p.sl.nameSide] ? [sides[p.sl.nameSide]] : [sides.right, sides.left, sides.above, sides.below];
     // (D6009) With room that lesser names keep clear of: a greater name first looks for a side clear of it too (the four
     // corners as well), and stands across it only when none is: then on the side where it covers least of it.
-    const covers = (tx: number, ty: number): number => { const x = tx + p.sl.dx * u, y = ty + p.sl.dy * u; return (opts.lesser ?? []).filter((b) => !(x + w + pad < b[0] || x - pad > b[2] || y + h / 2 < b[1] || y - h / 2 > b[3])).length; };
+    const covers = (tx: number, ty: number): number => { const x = tx + p.sl.dx * u, y = ty + p.sl.dy * u; return (opts.lesser ?? []).filter((b) => !(x + w + pad < b[0] || x - pad > b[2] || y + h / 2 + dh < b[1] || y - h / 2 > b[3])).length; };
     const corners: Array<[number, number]> = [[p.x + gap * 0.8, p.y - gap * 0.5 - h / 2], [p.x + gap * 0.8, p.y + gap * 0.5 + h / 2], [p.x - gap * 0.8 - w, p.y - gap * 0.5 - h / 2], [p.x - gap * 0.8 - w, p.y + gap * 0.5 + h / 2],
       [p.x - w / 2, p.y - gap - h * 1.5], [p.x - w / 2, p.y + gap + h * 1.5], [p.x + gap * 0.6, p.y - gap - h * 1.3], [p.x + gap * 0.6, p.y + gap + h * 1.3]];
     const rounds: Array<[number, number, boolean]> = opts.lesser?.length && !must
@@ -469,13 +478,13 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
       : tries.map(([a, b]): [number, number, boolean] => [a, b, true]);
     for (const [tx, ty, may] of rounds) {
       const x = tx + p.sl.dx * u, y = ty + p.sl.dy * u;
-      const box: Box = [x - pad, y - h / 2 - (pad - 2 * u) / 2, x + w + pad, y + h / 2 + (pad - 2 * u) / 2];
+      const box: Box = [x - pad, y - h / 2 - (pad - 2 * u) / 2, x + w + pad, y + h / 2 + dh + (pad - 2 * u) / 2];
       if (!must && boxes.some((b) => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]))) continue;
       const across = !!opts.lesser && opts.lesser.some((b) => !(box[2] < b[0] || box[0] > b[2] || box[3] < b[1] || box[1] > b[3]));
       if (across && !may) continue;
       boxes.push(box);
       named.push(p);
-      out.push({ id: p.s.id, box: [x, y - h / 2, x + w, y + h / 2], ...(across ? { over: true, ink: { text, font: ctx.font, x, y, spacing: gapEm, line: Math.max(1.5, size * 0.37 * Math.max(haloWidth, 0.8)) } } : {}) });
+      out.push({ id: p.s.id, box: [x, y - h / 2, x + w, y + h / 2 + dh], ...(across ? { over: true, ink: { text, font: ctx.font, x, y, spacing: gapEm, line: Math.max(1.5, size * 0.37 * Math.max(haloWidth, 0.8)) } } : {}) });
       const shown = opts.measure ? 0 : opts.alphaOf?.(p.s.id) ?? 1;
       if (shown <= 0) break;
       ctx.globalAlpha = shown;
@@ -487,6 +496,16 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
       ctx.fillStyle = p.sl.nameColour || colourAll;
       ctx.globalAlpha = (o === 2 ? 0.75 : 1) * shown;
       ctx.fillText(text, x, y);
+      if (data) {
+        const dy = y + h / 2 + dh * 0.42;
+        ctx.font = dfont;
+        if (spaced) ctx.letterSpacing = `${(spacing * dsize).toFixed(2)}px`;
+        ctx.globalAlpha = shown;
+        if (haloWidth > 0) { ctx.lineWidth = Math.max(1.5, dsize * 0.37 * haloWidth); ctx.strokeStyle = halo; ctx.strokeText(data, x, dy); }
+        ctx.globalAlpha = dataAlpha * shown;
+        ctx.fillStyle = p.sl.nameColour || colourAll;
+        ctx.fillText(data, x, dy);
+      }
       ctx.globalAlpha = 1;
       break;
     }

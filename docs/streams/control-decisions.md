@@ -279,3 +279,11 @@ without knowing either side's work). One decisions file merged line by line (ent
 **Not checked.** No two sessions have yet run the join at the same moment; the rule for a refused push is the
 standard one, untried here. What is whose was read from names and first lines, not from every file: an area's
 page is corrected by its own sessions as they find otherwise.
+
+### D12006. Map Studio's small faults: what is left, and where it belongs (24 December 2026)
+
+The round (D4021 to D4024) looked at here in its pictures: accepted. Left for Map Studio's next task, not started (the user has been told):
+- The brown pole in the app's own look: a step of its own in the planet's stages (the plan is in D4024; kept planets must not change).
+- A quick moon's plain map is one green sheet; a planet of the first calculation given no water is one white sheet.
+- A dry world opens in grey, then turns to sand: needs a palette in the Earth area's `look.ts`; that area has not begun.
+A planet's snow (smooth land under it) and the frozen sea's straight edge (the temperature model) stay with the open things of `CLAUDE.md`.

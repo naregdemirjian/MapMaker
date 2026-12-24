@@ -113,7 +113,10 @@ function landInPlace(px: Uint8ClampedArray, o: number, bare = 0): void {
     return;
   }
   if (l <= 0.45) { px[o] = FIT_BYTES[0][r]; px[o + 1] = FIT_BYTES[1][g]; px[o + 2] = FIT_BYTES[2][b]; return; }
-  const keep = l >= 0.7 ? 1 : ((l - 0.45) / 0.25) ** 2 * (3 - (2 * (l - 0.45)) / 0.25);
+  // (D1025) ...the brightest that is white, that is: bright sand has a colour, and is ground like any other (kept as it
+  // was drawn it was brighter than snow, and lemon yellow on the globe).
+  const top = Math.max(LIN[r], LIN[g], LIN[b]), tint = (top - Math.min(LIN[r], LIN[g], LIN[b])) / top, t = Math.max(0, Math.min(1, (tint - 0.15) / 0.25));
+  const keep = (l >= 0.7 ? 1 : ((l - 0.45) / 0.25) ** 2 * (3 - (2 * (l - 0.45)) / 0.25)) * (1 - t * t * (3 - 2 * t));
   px[o] = toByte(FIT[0][r] + (LIN[r] - FIT[0][r]) * keep);
   px[o + 1] = toByte(FIT[1][g] + (LIN[g] - FIT[1][g]) * keep);
   px[o + 2] = toByte(FIT[2][b] + (LIN[b] - FIT[2][b]) * keep);

@@ -9,7 +9,7 @@
 //     the air laid over it from the half-size picture, taken only from neighbours whose rays cross the air alike
 //     (their lowest height and their length through it), and marched again for the pixel itself where none is
 //     alike (the planet's rim, the horizon);
-//   - glow (dual-filter bloom), exposure, the film curve (AgX), vignette and grain.
+//   - glow (dual-filter bloom), exposure, the film curve (D1023: after NASA's own), vignette and grain.
 //
 // Nothing is a mesh: every pixel's ray is met with spheres, so a world's edge is exact at any distance and the cost
 // follows the pixels, not the detail. Units are kilometres; every position given to the card is relative to the
@@ -17,7 +17,7 @@
 
 import type { Slot } from './renderer.ts';
 import { DAY_ROWS, GLOW_FROM, GLOW_HUE, GLOW_TERMS, SUN_FACE } from './heat.ts';
-import { DARK_BELOW, SUN_TEFF } from './light.ts';
+import { FILM_POWER, GLOW_READ, HAZE_LAYER, NIGHT_SHOWN, SUN_TEFF } from './light.ts';
 
 export const TRANS_LUT_W = 256, TRANS_LUT_H = 64, MS_LUT = 32;
 
@@ -34,9 +34,15 @@ uniform float u_Rg, u_Rt;
 uniform vec3 u_rayleigh; uniform float u_rayleighH;
 uniform vec3 u_mieScat; uniform vec3 u_mieAbs; uniform float u_mieH, u_mieG;
 uniform vec3 u_ozone; uniform float u_ozoneC, u_ozoneW;
+// (D1024) The haze: most of it in the lowest kilometres (u_mieH), and a share of it (u_mieHigh) higher: the fine dust
+// and ice of the high air, thinning out twice as fast as the air does, and a thin layer of droplets above the weather
+// (the Earth's at 10 to 26 km; by the air's own height on other worlds). It throws light forward: seen toward a low
+// star through the planet's rim it is the orange band and the white one under the blue.
+float hazeHigh(float h, float dR) { return dR * dR + ${HAZE_LAYER.toFixed(3)} * max(0.0, 1.0 - abs(h / u_rayleighH - 2.2) / 1.1); }
+uniform float u_mieHigh;
 void medium(float h, out vec3 sR, out vec3 sM, out vec3 ext) {
   h = max(h, 0.0);
-  float dR = exp(-h / u_rayleighH), dM = exp(-h / u_mieH);
+  float dR = exp(-h / u_rayleighH), dM = exp(-h / u_mieH) + u_mieHigh * hazeHigh(h, dR);
   float dO = max(0.0, 1.0 - abs(h - u_ozoneC) / u_ozoneW);
   sR = u_rayleigh * dR;
   sM = u_mieScat * dM;
@@ -94,8 +100,13 @@ vec3 transmittance(float r, float mu) {
 }
 vec3 multiScat(float r, float mu) {
   vec2 uv = vec2(mu * 0.5 + 0.5, clamp((r - u_Rg) / (u_Rt - u_Rg), 0.0, 1.0));
-  uv = (uv * ${MS_LUT - 1}.0 + 0.5) / ${MS_LUT}.0;
+  uv = (uv * ${MS_LUT - 1}.0 + 0.5) / vec2(${MS_LUT}.0, ${MS_LUT + 1}.0);
   return texture(u_msLUT, uv).rgb;
+}
+// (D1020) The light the sky alone throws on level ground (the star's light before the air: 1), by the star's height:
+// a row of its own on top of the same table.
+vec3 skyOnGround(float mu) {
+  return texture(u_msLUT, vec2(((mu * 0.5 + 0.5) * ${MS_LUT - 1}.0 + 0.5) / ${MS_LUT}.0, ${MS_LUT}.5 / ${MS_LUT + 1}.0)).rgb;
 }
 // How much of the Sun's disc stands above the planet's horizon at radius r, Sun direction cosine mu (soft over the disc).
 uniform float u_sunAng;
@@ -132,9 +143,13 @@ void main() {
   const int SQ = 8;
   const int STEPS = 20;
   vec3 lum = vec3(0.0), fms = vec3(0.0);
+  // (D1020) The table's last row: the sky's light on level ground. From just over the ground, upward looks only,
+  // weighted as level ground takes them in.
+  bool level = gl_FragCoord.y > ${MS_LUT}.0;
+  if (level) { r = u_Rg + 0.002 * (u_Rt - u_Rg); pos = vec3(0.0, 0.0, r); }
   for (int i = 0; i < SQ; i++) for (int j = 0; j < SQ; j++) {
     float th = 2.0 * PI * (float(i) + 0.5) / float(SQ);
-    float ph = acos(1.0 - 2.0 * (float(j) + 0.5) / float(SQ));
+    float ph = level ? acos(sqrt((float(j) + 0.5) / float(SQ))) : acos(1.0 - 2.0 * (float(j) + 0.5) / float(SQ));
     vec3 dir = vec3(cos(th) * sin(ph), sin(th) * sin(ph), cos(ph));
     float dmu = dir.z;
     float tG = toGround(r, dmu);
@@ -162,6 +177,16 @@ void main() {
     }
     lum += L / float(SQ * SQ);
     fms += F / float(SQ * SQ);
+  }
+  if (level) {
+    // (fms is here the share of an upward look that the air fills with scattered light; half of that goes back down.
+    // E: the sky's light, scattered any number of times. Then what the ground sends up and the air sends back down
+    // again, for ground as bright as the planet's is on the whole: the one share of the ground's light that belongs
+    // to the sky's.)
+    vec3 b = 0.5 * fms, E = PI * lum / (1.0 - b);
+    vec3 down = transmittance(u_Rg, sunMu(u_Rg + 0.01, mu)) * aboveHorizon(u_Rg + 0.01, mu) * max(mu, 0.0) + E;
+    o = vec4(E + down * u_groundAlbedo * b / (1.0 - u_groundAlbedo * b), 1.0);
+    return;
   }
   o = vec4(lum / (1.0 - fms), 1.0);
 }`;
@@ -406,6 +431,21 @@ vec4 boxTex(sampler2D t, vec3 b, vec4 box, out float inside) {
 
 vec3 saturate3(vec3 c, float s) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return max(vec3(0.0), mix(vec3(l), c, s)); }
 // (D447) A colour laid over the ground's, keeping its light and shade: snow and ice, the brightest, stay white.
+// (D1021) The ground's picture is NASA's Blue Marble, made to be looked at: what the ground sends back of the light
+// (times 255 / 1.1, as bytes) was brightened by straight pieces, 0, 30, 60, 120, 190, 255 to 0, 110, 160, 210, 240, 255
+// (the stretch of NASA's true-colour pictures; an invented planet's colours are fitted to the same picture, D447).
+// Read back here to what the ground sends back; nothing more than fresh snow does.
+vec3 groundOf(vec3 a) {
+  vec3 s = 255.0 * mix(a * 12.92, 1.055 * pow(max(a, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, a));
+  vec3 r = min(s, 110.0) * (30.0 / 110.0) + clamp(s - 110.0, 0.0, 50.0) * 0.6 + clamp(s - 160.0, 0.0, 50.0) * 1.2
+         + clamp(s - 210.0, 0.0, 30.0) * (70.0 / 30.0) + max(s - 240.0, 0.0) * (65.0 / 15.0);
+  return min(r * (1.1 / 255.0), vec3(0.94));
+}
+// (D1023) A picture made to be looked at (a planet's, sRGB bytes made linear by the card): read back by the film's
+// power, so that shown through the film it is itself again, lit.
+vec3 shownOf(vec3 a) {
+  return pow(mix(a * 12.92, 1.055 * pow(max(a, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, a)), vec3(${(1 / FILM_POWER).toFixed(5)}));
+}
 vec3 colourOver(vec3 c, vec4 t) {
   if (t.a <= 0.0) return c;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722)), lt = max(1e-4, dot(t.rgb, vec3(0.2126, 0.7152, 0.0722)));
@@ -560,6 +600,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     }
 #endif
     wRaw = water;
+    if (u_kind == 0) albedo = groundOf(albedo); else albedo = shownOf(albedo);
     albedo = saturate3(albedo * u_albedoGain, u_saturation);
     albedo = colourOver(albedo, water > 0.5 ? u_oceanTint : u_landTint);
   } else {
@@ -595,14 +636,17 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
       ovS = mix(ovS, det, inside);
     }
     float ovA = ovS.a;
-    vec3 ovC = pow(ovS.rgb / max(ovA, 1e-4), vec3(2.2));
+    // (D1023: read back by the film's power: the map's own colours come out of the film again.)
+    vec3 ovC = pow(ovS.rgb / max(ovA, 1e-4), vec3(${(1 / FILM_POWER).toFixed(5)}));
     float coast = 1.0 - smoothstep(0.6, 1.6, abs(wRaw - 0.5) / max(length(wGrad), 1e-4));
     if (u_ovMode == 1) {                    // atlas: the map's colours on the land, the sea by its depth
       // (Its fills are drawn see-through over the land on the map: here they stand alone, so made solid. The colours
       // are albedos lit by the lamp: a deep sea as dark as the map's own.)
       float depth = clamp((0.55 - hNorm) / 0.25, 0.0, 1.0);
-      vec3 sea = mix(vec3(0.05, 0.15, 0.24), vec3(0.004, 0.018, 0.05), pow(depth, 0.55));
-      vec3 bare = vec3(0.2, 0.18, 0.13);
+      // (D1026: the colours they had in the picture before, read back as the map's are, so that the lamp's film shows
+      // them again: the curve before lifted dark colours, this one does not.)
+      vec3 sea = pow(mix(vec3(0.48, 0.63, 0.80), vec3(0.21, 0.34, 0.50), pow(depth, 0.55)), vec3(${(1 / FILM_POWER).toFixed(5)}));
+      vec3 bare = pow(vec3(0.74, 0.70, 0.62), vec3(${(1 / FILM_POWER).toFixed(5)}));
       albedo = mix(water > 0.5 ? sea : bare, ovC, min(ovA * 2.5, 1.0) * min(u_ovOpacity, 1.0));
       water = 0.0;
     } else if (u_ovMode == 2) {             // the photograph washed with the map's colours
@@ -653,9 +697,12 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
 #endif
   vec3 E = u_sunE * sunT * vis * shadow;
   vec3 diffuse = albedo / PI * E * max(muN + (muT - muS), 0.0);
-  // Sky light (a share of the scattered light) and a fill for stylised looks.
+  // The sky's light on the ground, and a fill for stylised looks. (D1020: the sky's alone. The table of the light
+  // scattered many times, read at the ground, holds the ground's own light too, and the ground lit itself with it:
+  // some 18 times too strongly in red, 4 in blue.)
   float day = smoothstep(-0.25, 0.35, muS);
-  vec3 sky = u_atmo > 0.5 ? albedo * u_sunE * multiScat(r, muS) * 4.0 * PI * 0.25 * vis : vec3(0.0);
+  vec3 skyE = u_atmo > 0.5 ? skyOnGround(muS) * moonEclipse(x) : vec3(0.0);
+  vec3 sky = albedo / PI * u_sunE * skyE;
   vec3 fill = albedo / PI * u_sunE * u_fill * (0.35 + 0.65 * max(dot(nrm, -rd), 0.0));
   vec3 col = diffuse + sky + fill;
 #ifdef RELIEF
@@ -667,7 +714,8 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     float a = u_glintRough;
     float k = a * 0.5, G = NdotL / (NdotL * (1.0 - k) + k) * NdotV / (NdotV * (1.0 - k) + k);
     col += u_glint * u_sunE * sunT * vis * shadow * F * ggx(NdotH, a) * G / (4.0 * NdotV) ;
-    col += (0.02 + 0.98 * pow(1.0 - NdotV, 5.0)) * vec3(0.05, 0.09, 0.16) * u_sunE * day * vis;
+    // (The sky mirrored in the water: its own light, as bright as it is at that height of the star.)
+    col += (0.02 + 0.98 * pow(1.0 - NdotV, 5.0)) * 2.0 / PI * skyE * u_sunE;
   }
 #endif
 #ifdef LIGHTS
@@ -691,6 +739,10 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   // large star's half-light, a ring's shadow, and by its slope: ground that faces its star takes in more and is
   // hotter), with what its air evens out and what it stored by day.
   g_glow = glowOf(groundHeat(b, l, heat.r, vis * max(muN + (muT - muS), 0.0))) * u_heatGain;
+  // (D1023) Faint glow, as the night's faint lights: written stronger by what the film's dark end takes (a hundredth
+  // of white ground's light and less; none of it from a fifth on), so that dull red ground shows as it did.
+  float glowL = dot(g_glow, vec3(0.2126, 0.7152, 0.0722));
+  if (glowL > 0.0) g_glow *= pow(${NIGHT_SHOWN.toFixed(3)}, 1.0 - smoothstep(-5.8, -2.8, log(glowL)));
   col += g_glow;
 #endif
   return col;
@@ -717,7 +769,7 @@ vec3 shadeCloud(vec3 xc, vec3 rd, vec3 l, float c) {
   float wrap = clamp((mu + 0.12) / 1.12, 0.0, 1.0);
   float fwd = pow(max(dot(rd, l), 0.0), 8.0) * 0.6;
   vec3 E = u_sunE * sunT * vis;
-  vec3 col = E * 0.82 / PI * (wrap * (0.75 + 0.25 * c) + fwd);
+  vec3 col = E * 0.9 / PI * (wrap * (0.75 + 0.25 * c) + fwd);
   col += (u_atmo > 0.5 ? u_sunE * multiScat(r, mu) * PI * 0.5 * vis : vec3(0.0));
   col += vec3(0.85) / PI * u_sunE * u_fill * 0.6;
   return col;
@@ -838,9 +890,9 @@ vec3 background(vec3 rd) {
       // (D446) As the eye sees it at totality: bright at the rim, its streamers out to two or three of the Sun's radii;
       // and the pink prominences, small flames just over the rim.
       float k = pow(ang, -3.2) * mix(1.0, max(str, 0.1), smoothstep(1.0, 1.8, ang));
-      col += u_sunL * 4e-6 * u_coronaGain * k * vec3(1.0, 0.96, 0.9);
+      col += u_sunL * ${(4e-6 * NIGHT_SHOWN).toExponential(3)} * u_coronaGain * k * vec3(1.0, 0.96, 0.9);
       float prom = smoothstep(1.09, 1.0, ang) * pow(max(gnoise(vec3(cos(phi) * 14.0, sin(phi) * 14.0, 3.0)) * 1.6 - 0.35, 0.0), 2.0);
-      col += u_sunL * 3e-4 * u_coronaGain * prom * vec3(1.0, 0.32, 0.45);
+      col += u_sunL * ${(3e-4 * NIGHT_SHOWN).toExponential(3)} * u_coronaGain * prom * vec3(1.0, 0.32, 0.45);
     }
   }
 #endif
@@ -910,7 +962,7 @@ void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
   vec3 gA = glowUnder(h.cpA + (t0 - b) * rd, l), gC = glowUnder(h.cpA + (tc - b) * rd, l);
   vec3 gB = t1 - tc <= 1e-3 ? gC : glowUnder(h.cpA + (t1 - b) * rd, l);
   bool hot = dot(gA + gC + gB, vec3(1.0)) > 0.0;
-  vec3 depthAll = u_rayleigh * u_rayleighH + (u_mieScat + u_mieAbs) * u_mieH;
+  vec3 depthAll = u_rayleigh * u_rayleighH + (u_mieScat + u_mieAbs) * (u_mieH + u_mieHigh * 0.5 * u_rayleighH);
 #endif
   for (int i = 0; i < 128; i++) {
     if (i >= N) break;
@@ -940,7 +992,8 @@ void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
       // nothing lost on the way): the floor's glow times (2 + 3 d) / (4 + 3 D), d the air's depth above the point,
       // D all of it. Half the glow in thin air; under thick air the lower air is filled with it.
       vec3 under = t < tc ? mix(gA, gC, clamp((t - t0) / max(tc - t0, 1e-3), 0.0, 1.0)) : mix(gC, gB, clamp((t - tc) / max(t1 - tc, 1e-3), 0.0, 1.0));
-      vec3 above = sR * u_rayleighH + (sM + u_mieAbs * exp(-max(r - u_Rg, 0.0) / u_mieH)) * u_mieH;
+      float hazeAbove = exp(-max(r - u_Rg, 0.0) / u_mieH) * u_mieH + u_mieHigh * exp(-2.0 * max(r - u_Rg, 0.0) / u_rayleighH) * 0.5 * u_rayleighH;
+      vec3 above = sR * u_rayleighH + (u_mieScat + u_mieAbs) * hazeAbove;
       vec3 lit = (sR + sM) * under * (2.0 + 3.0 * above) / (4.0 + 3.0 * depthAll);
       E += T * (lit - lit * st) / max(ext, vec3(1e-9));
     }
@@ -1169,7 +1222,7 @@ void main() {
   // meter is told less of a dot's light by the glow's share of it (the glow through the air, and about half of what
   // the air took of it, scattered on).
   float glowShare = clamp(dot(g_glow * (T + 0.5 * (1.0 - T)), vec3(0.2126, 0.7152, 0.0722)) / max(lit, 1e-30), 0.0, 1.0);
-  lit *= ${DARK_BELOW.toFixed(4)} / mix(${DARK_BELOW.toFixed(4)}, max(u_heatSeen, ${DARK_BELOW.toFixed(4)}), glowShare);
+  lit *= ${GLOW_READ.toFixed(4)} / mix(${GLOW_READ.toFixed(4)}, max(u_heatSeen, ${GLOW_READ.toFixed(4)}), glowShare);
 #endif
   o = vec4(col, min(lit * 1024.0, 60000.0));
 }`, SCENE_PARTS[kind]);
@@ -1305,38 +1358,34 @@ precision highp float;
 uniform sampler2D u_hdr; uniform sampler2D u_bloom;
 uniform vec2 u_outRes; uniform float u_ss;
 uniform float u_exposure, u_bloomK, u_vignette, u_grain;
-uniform int u_curve;
+// (D1023) The film: how much light is white, where the dark falls to black, how softly the brightest is held, how strong the colours.
+uniform vec4 u_film;
 uniform vec3 u_sunScreen; uniform float u_spikes;
-uniform float u_lookPower, u_lookSat;   // AgX's 'look' (Punchy: 1.35, 1.4)
 // (D1001) The star's glare: where it is (pixels), its light as shown (0: none), a pixel's angle (radians) and the
 // square of its disc's radius (radians).
 uniform vec2 u_glareAt; uniform vec3 u_glareE; uniform vec2 u_glareK;
 out vec4 o;
-// AgX (T. Sobotka's display transform, in the widely used polynomial form).
-vec3 agx(vec3 c) {
+// (D1023) The film (light.ts FILM): the light as the picture's colours. After NASA's own way with its pictures of the
+// whole Earth: the 0.7th power of the light, white ground squarely lit times u_film.x at 1; the brightest held softly
+// (u_film.z), the dark falling to black (u_film.y), the colours a little apart first (the mixing of T. Sobotka's AgX,
+// kept from the curve before: a light too strong for one colour turns pale, not harsh) and as strong as asked after.
+vec3 film(vec3 c) {
   const mat3 inset = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051,
                           0.0784335999999992, 0.878468636469772, 0.0784336,
                           0.0792237451477643, 0.0791661274605434, 0.879142973793104);
   const mat3 outset = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438,
                            -0.0980208811401368, 1.15190312990417, -0.0980434501171241,
                            -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
-  c = inset * max(c, vec3(1e-10));
-  c = clamp((log2(c) + 12.47393) / 16.5, 0.0, 1.0);
-  vec3 x2 = c * c, x4 = x2 * x2;
-  c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
-  float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = pow(max(c, vec3(0.0)), vec3(u_lookPower));
-  c = luma + u_lookSat * (c - luma);
-  c = outset * c;
-  return clamp(pow(max(c, vec3(0.0)), vec3(2.2)), 0.0, 1.0);   // to linear, for the sRGB encoding below
-}
-vec3 punchy(vec3 x) {   // a contrasty filmic curve (Narkowicz's fit of the ACES curve)
-  x *= 0.6;
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+  c = max(inset * c, vec3(1e-10));
+  vec3 u = pow(c * u_film.x, vec3(${FILM_POWER.toFixed(2)}));
+  u *= c / (c + u_film.y) / pow(1.0 + pow(u, vec3(u_film.z)), vec3(1.0 / u_film.z));
+  float luma = dot(u, vec3(0.2126, 0.7152, 0.0722));
+  u = clamp(outset * (luma + u_film.w * (u - luma)), 0.0, 1.0);
+  return mix(u / 12.92, pow((u + 0.055) / 1.055, vec3(2.4)), step(0.04045, u));   // to linear, for the sRGB encoding below
 }
 vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-vec3 graded(vec3 c) { c *= u_exposure; return u_curve == 1 ? punchy(c) : agx(c); }
+vec3 graded(vec3 c) { return film(c * u_exposure); }
 // (D1001) What a lens, or the eye, makes of a light far brighter than the picture holds, in proportion to the star's
 // light as shown: a burnt-out core round its disc that falls off fast, a soft veil far around it, and six thin streaks.
 vec3 glare(vec2 p) {
