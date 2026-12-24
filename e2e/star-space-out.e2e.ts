@@ -250,6 +250,7 @@ try {
     await p.getByTestId('still-size').selectOption('a3');
     await p.getByTestId('still-dpi').fill('150'); await p.getByTestId('still-dpi').press('Enter');
     await p.getByTestId('export-still').click();
+    await p.getByTestId('still-progress').waitFor({ timeout: 120000 });   // (the bar that tells how far the still is)
     await p.getByTestId('still-result').waitFor({ timeout: 600000 });
     const file = ((await p.locator('[data-testid=still-result] .path').textContent()) ?? '').trim();
     const still = decodePNG(readFileSync(file));
