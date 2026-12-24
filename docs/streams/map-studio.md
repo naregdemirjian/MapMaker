@@ -131,6 +131,20 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   **Left out, no known cheap mend** (said to the user): Alaska's lowlands at 50 km (needs some 6 MB more data); the land's
   own shapes (points 2, 3, 4, 7: tubes, steps, a dry world's flat land in detail, the lava's wavy edge); a planet's whole
   picture swapping in unfaded (a second cover picture, D437); the globe's 10 km colours; quick planets finer than 20 km.
+- 24 December 2026: **the small faults, one round (D4021 to D4024).** Pictures:
+  `docs/research/map-studio/satellite-colours/pictures/small-faults/`.
+  - **Mended**: a dry world's old sea floors are dark again and ground baked on one side is its own scorched rock
+    (D4022: `dry-world-sea-floors.jpg`, `baked-on-one-side.jpg`); a quick barren moon, gas giant and volcanic world
+    have no rivers of their own (D4023: `quick-worlds-no-rivers.jpg`).
+  - **Not mended, with the reason** (D4021, D4024): a planet's snow (its snow ground is smooth, and on smooth ground
+    the Earth's own ice is a flat sheet too: `snow-beside-the-earth.jpg`; the measured rule changed nothing seen; what
+    is missing is ice that cuts and flows); the frozen sea's straight line (the planet has nothing to bend it:
+    `frozen-sea-three-ways.jpg`); the dots (small volcanoes in the land); a quick frozen world (its own slider says ice
+    from 30 degrees: `quick-ice-world.jpg`); the grey opening of a dry world (a palette in the Earth area's file).
+  - **For the control room**: the app's own look's brown pole is not a colour alone (the biomes stage is part of a kept
+    planet's foundation; D4024 has the plan: the palette stage's version and the ground's colours). A planet of the
+    first calculation given no water is one flat white sheet in the app, in both looks. A quick moon's plain map view
+    is one green sheet.
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.

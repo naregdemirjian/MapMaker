@@ -3,6 +3,104 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4024. Satellite colours: the small faults looked at and left, each with its reason (24 December 2026)
+
+Ten lines each at most; pictures in `docs/research/map-studio/satellite-colours/pictures/small-faults/`.
+
+- **A planet's frozen sea ends along a straight line: left.** Measured on planet 11 (`frozen-sea-three-ways.jpg`): along
+  a latitude the share of the year its sea lies frozen differs by 0.07 at most, two degrees of latitude; the edge lies at
+  68 to 70 degrees, and the engine's currents have faded by 65. Drawn three ways from that share (the hard line; soft
+  bands 0.2 to 0.62 and 0.15 to 0.7): softer, one southern bay half iced, the line as straight. The planet has nothing
+  to bend it. What would: sea temperatures that follow the currents to the pole, and the wind over the ice (the
+  temperature model, dropped knowingly).
+- **Rows of small black dots on a dry world's land in detail: left.** They are small volcanoes in the land itself, in
+  the app's own look too (pale bumps there). These colours draw steep bare ground darker, as measured on the Earth
+  (D4015), so each cone's shaded side is near black from afar. The land's shape (the page's point 7).
+- **A quick frozen world bare within 30 degrees of its equator: left, not a fault of the colours.** Its own settings
+  say so: "ice far from the poles", the Ice caps slider at 0.85 puts the ice from 30.5 degrees on, and its equator is
+  at 4 to minus 3 degrees: tundra, and green in the wet lowlands. Its own look is white all over only because that
+  palette tints by height. White here would overrule the slider (`quick-ice-world.jpg`).
+- **A dry world opens in grey, then turns to sand: left.** A nearer foretaste needs a palette of its own in the
+  Earth area's `look.ts` (D4019 tried the desert's: white continents).
+- **The app's own look's brown pole (D4017's "Left"): not built.** Not a colour alone: the kind of land ("bare")
+  is the biomes stage's, and that stage is part of a kept planet's foundation, so a kept planet would keep its brown
+  pole from afar whatever the law says. The mend that follows D341 lies in two places that are made anew: the palette
+  stage (its version, to claim) and the ground at 5 km (`kindOf`'s colour for ground the dry-snow rule made bare, white
+  where the whole planet's fall is 40 mm or more, as D4017). A step of its own in the planet's stages, with a pinned
+  history to prove land and water the same. Not tried here.
+- **A planet of the first calculation given no water**: looked at once in the app. One flat white sheet in both
+  looks, no land to see. The calculation's own (no new planet is of the first calculation); for the control room.
+
+### D4023. Quick worlds without water have no rivers of their own (24 December 2026)
+
+**Why.** A quick barren moon and a quick gas giant had blue rivers on their flat maps, in every look: the rivers follow
+from the heights alone, whatever the world is.
+
+**What** (`runsRivers`, `src/terrain/river-cache.ts`; tested). A quick planet whose climate is `barren` (the moon, the
+gas giant, the volcanic world: `climateOf`) has no rivers of its own: on the map, in exports and posters, and none to
+follow with the smart tools. Rivers the user draws stay, and can be followed. Other areas' files, two lines each:
+`src/ui/components/MapView.tsx`, `src/presentation/export-driver.ts`.
+
+**Seen** in the app, before and now (`quick-worlds-no-rivers.jpg`): the moon and the gas giant without them; a quick
+ice world's six pictures (map, own look, satellite colours; far and near) the same to the last point.
+
+**Found, not mended**: a quick moon's plain map view is one green sheet (the map view's land colour).
+
+### D4022. Satellite colours: a planet's own rock where its own look knows the ground by it (24 December 2026)
+
+**Why.** Two of the page's points. A world whose seas boiled away was sand and grey-brown by warmth and height alone:
+its old sea floors did not stand out dark from its old continents, as in the app's own look. And a world baked on one
+side only had sand there, where its own look has scorched rock (a world baked all over keeps its own look: D4016).
+
+**What.** Both are the planet's own law (D259, `src/planet/life/kind.ts`), read from what its calculation left:
+
+- **The crust's tone** on a world without seas: bare ground 0.76 as light on an ocean's floor (dark basalt), 0.9 on an
+  island arc, 1.08 on a continent: the own look's numbers (`CRUST_TONE`; a test holds them to `kindOf`). Laid on after
+  the band of lightness, which would press it to half.
+- **Ground scorched dry**: where the warmest month is 100 degrees or more the ground is the rock's own colour by its
+  heat (`rockColour`), toned by its crust. Soft over ten degrees either way of 100: by eye, no measure of it.
+
+`src/ui/mapcolour-source.ts` reads both into the climate's picture (`tone`, `baked`); `src/terrain/mapcolour-climate.ts`
+lays them on the bare ground's colours (close in, the land in detail) and `src/terrain/mapcolour-planet.ts` on the far
+picture, under the snow (today's; an earlier moment of its history is as before). The far picture asks for the
+climate's picture only where there can be any: no seas, or a year's mean of 40 degrees somewhere.
+
+**Held the same.** A world with seas and no month that hot has neither: its numbers are the same to the last one
+(test). In the app, before and now, point for point: planet 11's nine places and the Earth's ten, a quick ice world's
+six; the own look of every world pictured.
+
+**Seen** in the app (`dry-world-sea-floors.jpg`, `baked-on-one-side.jpg`): the dry world at 0.8 of the Earth's
+distance, far and near, with its land in detail; two worlds lit on one side at 0.1 and 0.085, from afar.
+
+**Known.** The edge between floor and continent is as wide as the foundation's cells (some 200 km), soft close in.
+Scorching goes by the foundation's ground, not by each fine cell's height. A world lit on one side with seas and life
+was not looked at: none of the kinds offered is that hot.
+
+### D4021. A planet's snow: the Earth's measure of what coarse cells hide, built and not kept (24 December 2026)
+
+**Why.** A planet's snow is a flat white sheet beside the Tian Shan's and Everest's. The idea: its cells of 5 km and
+600 m hide the walls that shed snow and shade it; scale the rule by cell size, as measured on the Earth.
+
+**Measured** (`kit/snow_hidden.py`: the Earth's heights at 120 m over twelve high regions, thinned to 300 m to 10 km).
+What coarse cells hide goes by how rugged they are among themselves: at 5 km, rugged 4.5 degrees, 21 % of the ground
+sheds snow; at 2.2 degrees 2 %; under 2 next to none. Planet 11 above its snow line: rugged 1.9 degrees at 5 km (65 %
+under 2), and at 600 m its slopes are 3.3 degrees where the Earth's ranges have 15 to 25.
+
+**Try 1: the measured rule, built** (`kit/not-kept-hidden-walls.patch`). In the range's picture 1.1 % of the points
+moved by more than 10 of 255, the white's share 1.91 % before and after. Not kept: nothing to see.
+
+**Try 2: the shade through the white, weighed in the app beside the Earth's own ice on smooth ground**
+(`snow-beside-the-earth.jpg`, last row): Vatnajokull is a flat white sheet with next to nothing inside, the
+Purogangri ice cap a white patch with a ragged edge. Shading the cells cannot see dims white to 0.93 to 1.0: nothing.
+
+**So.** By the Earth's own measure a planet's snow ground hides nothing: it is smooth, and on smooth ground the
+Earth's ice is a flat sheet too. The Tian Shan's look needs ridges that ice has cut, which the engine lacks (D327,
+D329, dropped knowingly). The Earth stays the same to the last number: nothing of the rule changed.
+
+**An idea with a cause, not built**: ice that flows. A planet's snow sits on its ridges with bare valleys between; on
+the Earth's ranges the ice lies in the valleys. Snow routed downhill over the heights would give tongues. A step of
+its own: it cannot be worked out cell by cell.
+
 ### D4020. The land in detail: its line counts on through the colours, and goes when they are there (23 December 2026)
 
 **Why.** Found while looking at D4019. After any planet's land in detail was made, "Colouring the land in detail… 85 %, less

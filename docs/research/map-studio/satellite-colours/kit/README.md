@@ -201,6 +201,20 @@ D4019). `sheet-dry-worlds.jpg`: the app before and now, as it opens, coloured, n
 - Two runs of `planet-close.e2e.ts` at once need an address each (`PORT=4471` for the second): without it both
   browsers open the one app, and one planet is photographed under the other's name.
 
+## The small faults (D4021 to D4024)
+
+- `snow_hidden.py`: the Earth's heights (public Terrarium tiles, 120 m) over twelve high regions, thinned to cells of
+  300 m to 10 km: what coarse cells hide of the slopes, by how rugged they are. `planet-slopes.ts <kept folder>`: the
+  same of a kept planet's land above its snow line. `not-kept-hidden-walls.patch`: the rule built from it, not kept.
+- `planet-frozen.ts <kept folder> <out folder>`: a kept planet's sea by latitude (its temperatures, the share of the
+  year it lies frozen) and its frozen sea drawn three ways.
+- `quick-worlds.e2e.ts`: a quick moon, gas giant and ice world in the app: plain map, own look, satellite colours.
+- `planets.e2e.ts` with `PRESETS=tidally-locked@0.085` (a dry world lit on one side) or `first-dry:earthlike`.
+- `sheet.py <out.jpg> <columns> <width> "label=picture[#x,y,w,h]" ...`: pictures side by side with their labels.
+  `diff.py <before folder> <after folder>`: every picture both hold, point for point.
+- The app as it was, beside the new one: `git archive <commit> | tar -x -C <scratch>/old`, `node_modules` linked, built
+  there; the tests copied into its `e2e/` and run from it with a `PORT` of their own.
+
 ## What holds the page (D4015)
 
 `page-held.e2e.ts` records the page's own thread while a kept project's planet comes onto the globe (or, `VIEW=terrain`,
