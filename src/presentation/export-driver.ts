@@ -56,7 +56,7 @@ import type { PlanetDefinition } from '../planet/model/definition.ts';
 import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import { stampsAt } from '../terrain/sculpt.ts';
 import { sculpted } from '../terrain/sculpt-cache.ts';
-import { riversNow } from '../terrain/river-cache.ts';
+import { riversNow, runsRivers } from '../terrain/river-cache.ts';
 import { planetKey } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
 import { seaLevelAt } from '../terrain/sea-level.ts';
@@ -556,7 +556,7 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   const strokes = stampsAt(sculptOf(space), t);
   const fieldsHere = world.all('layer').some((l) => l.kind === 'field' && l.space_id === shot.spaceId);
   const carved = ground && (terrainShown || seaPoints.length || planetOf(space) || paleo || strokes.length || fieldsHere || frontsMindLand(world, shotTransitions(shot))) ? sculpted(ground.grid, ground.key, strokes, (space?.radius_m ?? 6371008.8) / 1000) : null;
-  const rivers = carved && (planetOf(space) || simKey) && on('rivers') ? riversNow(carved.grid, carved.key, rain) : null;
+  const rivers = carved && (planetOf(space) || simKey) && on('rivers') && runsRivers(planetOf(space)) ? riversNow(carved.grid, carved.key, rain) : null;
   // The land's colours in the satellite look (D100): Earth's land cover, or the planet's biomes.
   const planet = planetOf(space);
   const bare = carved && terrainShown && PALETTES[look.palette].cover
