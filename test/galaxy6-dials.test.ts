@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { birthGround } from '../src/space/galaxy6-births.ts';
 import { foundation6 } from '../src/space/galaxy6-foundation.ts';
-import { milkyWayPlan, studioPlan, type Plan6 } from '../src/space/galaxy6-plan.ts';
+import { groundKey, milkyWayPlan, studioPlan, type Plan6 } from '../src/space/galaxy6-plan.ts';
 import { EXT, RADIUS } from '../src/space/galaxy6-settings.ts';
 import { designSet, newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { followKind } from '../src/space/galaxy-links.ts';
@@ -65,8 +65,15 @@ test('a dial of the middle\'s light changes no gas and no births', () => {
   const a = studioPlan(BASE), fa = foundation6(a.s, a.courses, 64);
   for (const o of [{ middle: 0.2 }, { middle: 3 }, { round: 8 }, { round: 0 }, { sersic: 6 }] as Array<Record<string, number>>) {
     const b = studioPlan(turned(o)), fb = foundation6(b.s, b.courses, 64); assert.notDeepEqual(b.s.light, a.s.light, 'its light is another');
-    assert.deepEqual({ ...b.s, light: 0 }, { ...a.s, light: 0 }); for (const k of ['plan', 'sheet', 'more', 'lights'] as const) assert.deepEqual(fb[k], fa[k], k);
+    assert.equal(groundKey(b), groundKey(a)); assert.deepEqual({ ...b.s, light: 0 }, { ...a.s, light: 0 }); for (const k of ['plan', 'sheet', 'more', 'lights'] as const) assert.deepEqual(fb[k], fa[k], k);
   }
+});
+
+test('any other dial of the disc does', () => {
+  const a = groundKey(studioPlan(BASE)); assert.equal(groundKey(studioPlan(turned({}))), a);
+  for (const o of [{ winding: 14.5 }, { arms: 3 }, { bar: 0 }, { size: 60000 }, { seed: 8 }, { fleece: 0.3 }, { birth: 1.2 }, { where: 0.9 }, { lop: 0.1 }, { kind: 4 }, { reach: 0.8 }] as Array<Record<string, number>>) assert.notEqual(groundKey(studioPlan(turned(o))), a, JSON.stringify(o));
+  // (with a bar the arms begin at its ends)
+  assert.notEqual(groundKey(studioPlan(turned({ bar: 0, start: 0.2 }))), groundKey(studioPlan(turned({ bar: 0, start: 0.3 }))));
 });
 
 test('every galaxy\'s numbers are sound, at the ends of every dial', () => {

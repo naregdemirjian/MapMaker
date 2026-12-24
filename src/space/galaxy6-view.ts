@@ -130,6 +130,8 @@ export class View6 {
     }
     const on = this.galaxy!, rest = now - this.turned, shown = this.is?.of === on.now && !!on.now;
     if (on.key === key && !held) {
+      // (a dial of the middle's light: the finished galaxy is still there, and takes the new light on)
+      if (rest > DRAFT_AFTER && shown && on.now!.faint && this.parked?.becomes(on.ground)) { const p = this.parked; p.relight(key, plan()); this.turnTo(p); return p; }
       if (rest > DRAFT_AFTER && shown) on.aim('draft');
       if (rest > WHOLE_AFTER && shown && !on.now!.faint) { on.aim('whole'); this.parked?.release(); this.parked = null; }
     }

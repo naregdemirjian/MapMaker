@@ -56,6 +56,12 @@ const stages: Record<string, (...a: string[]) => Promise<void>> = {
     }, [dial, n] as const);
     console.log(JSON.stringify(got), JSON.stringify(await page().evaluate(() => (window as any).__mapmaker.look6State()?.costs)));
   },
+  /** A dial of the middle's light on a finished galaxy, and back: the finished galaxy takes the new light on. */
+  async light(on = 'tiny', dial = 'middle', to = '950') {
+    await studio(on); await page().getByTestId('gs-step-shape').click(); const sharp = (what: string) => until(what, (x) => x === 'Sharp', 200), c = page().getByTestId(`gs-control-${dial}`);
+    await sharp('sharp'); await shot('light-a'); const was = await c.inputValue(), told = async (): Promise<void> => console.log(JSON.stringify(await page().evaluate(() => (window as any).__mapmaker.look6State())));
+    for (const [name, v] of [['b', to], ['a2', was]]) { await c.fill(v); await page().waitForTimeout(250); await shot(`light-${name}-0`); await page().waitForTimeout(1000); await shot(`light-${name}-1`); await sharp(`${dial} ${v}`); await shot(`light-${name}`); await told(); }
+  },
   /** The ways round the galaxy: sharp; the dial changed and back again; Before held; pressed Use: the map's galaxy is the studio's, or goes on from what there is (`early`). */
   async round(on = 'tiny', early = '') {
     const st = () => page().evaluate(() => { const s = (window as any).__mapmaker.look6State(); return s && { done: s.done, times: s.times, held: s.held, most: s.most, answered: s.answered }; }), say = async (what: string) => console.log(`${since()} ${what}: ${await status().catch(() => '-')} ${JSON.stringify(await st())}`);

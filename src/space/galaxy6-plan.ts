@@ -16,6 +16,16 @@ import { type Design6, type Make6, MILKY_WAY_6, RADIUS, birthOf, settings6 } fro
 /** All the making starts from (foundation6, Making6). `ly`: light-years a unit of the plan. */
 export interface Plan6 { s: Make6; courses: Course6[]; ly: number }
 
+/** Of the smooth lights' numbers those that change nothing but the smooth lights: the middle's (what the studio's dials The middle, Roundness and Middle's light turn). */
+const LIGHTS_ALONE = ['bulge', 'boxA', 'boxB', 'bulgeR', 'wingR', 'ballR', 'ball', 'box', 'wing', 'ballN', 'dip', 'oval', 'boxOval', 'cut'] as const;
+/** What a plan's gas and births hang on, as a short name: two galaxies with the same one differ in their smooth lights alone, if at all (D3020). */
+export function groundKey({ s, courses, ly }: Plan6): string {
+  const light = Object.fromEntries(Object.entries(s.light).filter(([k]) => !(LIGHTS_ALONE as readonly string[]).includes(k))); let h = 0x811c9dc5;
+  const bits = new Uint32Array(new Float64Array(courses.flatMap((c) => [c.x, c.y, c.old, c.gas, c.lane].flatMap((a) => Array.from({ length: Math.min(8, a.length) }, (_, i) => a[Math.floor(((i + 0.5) * a.length) / 8)]))).concat(courses.map((c) => c.wide))).buffer);
+  for (const v of bits) h = Math.imul(h ^ v, 0x01000193) >>> 0;
+  return `${courses.length}|${h}|${ly}|${JSON.stringify({ ...s, light, print: 0 })}`;
+}
+
 /** The default Milky Way's radius (light-years). */
 const MILKY_WAY_LY = 60000;
 /** How much gas the spur by the Sun carries at most (the study's: 0.08, too little to be seen at all). */

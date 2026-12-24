@@ -56,8 +56,15 @@ function lotOf(lot: number): Promise<Uint16Array[]> {
   const had = lots.get(lot); if (had) return had;
   const one = ask('galaxy6Lot', { lot }); lots.set(lot, one); one.catch(() => lots.delete(lot)); if (lots.size > 4) lots.delete(lots.keys().next().value!); return one;
 }
-/** What the soft picture's galaxy starts from (galaxy6-soft.ts). */
-export const askSoft = async (s: Make6, courses: readonly Course6[], cells: number, signal?: AbortSignal): Promise<SoftMaps6> => { const uneven = lotOf(s.lot), maps = await ask('galaxy6Soft', { s, courses, cells }, signal); return { ...maps, uneven: await uneven }; };
+/** The last soft foundations: a dial of light changes none of it, and a dial turned back asks for it again. */
+const softs = new Map<string, Promise<SoftMaps6>>();
+/** What the soft picture's galaxy starts from (galaxy6-soft.ts). `key`: what it hangs on. */
+export function askSoft(key: string, s: Make6, courses: readonly Course6[], cells: number): Promise<SoftMaps6> {
+  // (never stopped: it takes a tenth of a second, and another galaxy may wait for the same one)
+  const had = softs.get(key); if (had) { softs.delete(key); softs.set(key, had); return had; }
+  const uneven = lotOf(s.lot), one = ask('galaxy6Soft', { s, courses, cells }).then(async (maps) => ({ ...maps, uneven: await uneven }));
+  softs.set(key, one); one.catch(() => { if (softs.get(key) === one) softs.delete(key); }); if (softs.size > 3) softs.delete(softs.keys().next().value!); return one;
+}
 /** The births of a galaxy with this foundation, for its making. */
 export function birthsWork(s: Make6, ground: Promise<Kept6>, signal?: AbortSignal): Work6 {
   const gas: GasMap[] = [], pairs: Promise<Group6[]>[] = [], groups = AGES.length - 1;
