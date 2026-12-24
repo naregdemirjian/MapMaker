@@ -425,6 +425,16 @@ vec4 boxTex(sampler2D t, vec3 b, vec4 box, out float inside) {
 
 vec3 saturate3(vec3 c, float s) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return max(vec3(0.0), mix(vec3(l), c, s)); }
 // (D447) A colour laid over the ground's, keeping its light and shade: snow and ice, the brightest, stay white.
+// (D1021) The ground's picture is NASA's Blue Marble, made to be looked at: what the ground sends back of the light
+// (times 255 / 1.1, as bytes) was brightened by straight pieces, 0, 30, 60, 120, 190, 255 to 0, 110, 160, 210, 240, 255
+// (the stretch of NASA's true-colour pictures; an invented planet's colours are fitted to the same picture, D447).
+// Read back here to what the ground sends back; nothing more than fresh snow does.
+vec3 groundOf(vec3 a) {
+  vec3 s = 255.0 * mix(a * 12.92, 1.055 * pow(max(a, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, a));
+  vec3 r = min(s, 110.0) * (30.0 / 110.0) + clamp(s - 110.0, 0.0, 50.0) * 0.6 + clamp(s - 160.0, 0.0, 50.0) * 1.2
+         + clamp(s - 210.0, 0.0, 30.0) * (70.0 / 30.0) + max(s - 240.0, 0.0) * (65.0 / 15.0);
+  return min(r * (1.1 / 255.0), vec3(0.94));
+}
 vec3 colourOver(vec3 c, vec4 t) {
   if (t.a <= 0.0) return c;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722)), lt = max(1e-4, dot(t.rgb, vec3(0.2126, 0.7152, 0.0722)));
@@ -579,6 +589,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     }
 #endif
     wRaw = water;
+    if (u_kind == 0) albedo = groundOf(albedo);
     albedo = saturate3(albedo * u_albedoGain, u_saturation);
     albedo = colourOver(albedo, water > 0.5 ? u_oceanTint : u_landTint);
   } else {
