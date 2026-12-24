@@ -27,6 +27,7 @@ import { routeScene, routeTypesOf } from '../world-model/routes.ts';
 import { StarBackdrop, drawStarGrid, drawTable, drawLayerEdges } from './star-backdrop.ts';
 import { drawGround, frameOf, frameRoom, framed, starsKeyed, dateHand, type DateHand } from './star-templates.ts';
 import { starMapSettings } from '../world-model/star-map.ts';
+import { isBaseEvent, undated } from '../world-model/schema.ts';
 import { corewardOnMap } from '../world-model/star-frame.ts';
 import { starScene } from '../world-model/stars.ts';
 import { borderScene, type BorderScene } from '../star-borders/scene.ts';
@@ -609,6 +610,9 @@ export class StarMapRenderer {
         types: routeTypesOf(starCfg.routeTypes), t, look, real: !!scene?.hasReal, coreward: corewardOnMap(starCfg.frame),
         panels: [] as Array<[number, number, number, number]>,
         radiusLy: starCfg.radiusLy, ranks: starsKeyed(look) && scene ? standings(shownStars(scene, starCfg)) : undefined,
+        // (D6015) Two of the map's own facts for a frame that writes them: how many stars are shown now, and whether the map has dated events.
+        starCount: scene ? shownStars(scene, starCfg).filter((q) => q.visibility !== 2).length : undefined,
+        dated: world.all('event').some((e) => !isBaseEvent(e.id) && !undated(e)),
       };
       drawFrame(ctx, view, furniture);
       drawFurniture(ctx, view, furniture);

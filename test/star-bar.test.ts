@@ -14,7 +14,7 @@ test('star screen bar (D609): its menus are the main commands; no brand word; th
   // ('saved-views' is the views the user saved, a line each, D682.)
   for (const id of ids.filter((x) => x !== 'saved-views')) assert.match(cmds, new RegExp(`\\{ id: '${id}', name:`), `${id} is a command of the main menus`);
   const bar = read('src/ui/star/StarPanels.tsx');
-  const header = /<header className="topbar[^"]*">([\s\S]*?)<\/header>/.exec(bar)?.[1] ?? '';
+  const header = /<header className="topbar[^"]*"[^>]*>([\s\S]*?)<\/header>/.exec(bar)?.[1] ?? ''; // (D6017: the bar is measured, so its tag has a `ref` too)
   assert.ok(header.includes('<MenuBar menus={STAR_MENUS} />'), 'the menus');
   assert.ok(!header.includes('className="brand"'), 'no "Map Maker" word');
   assert.ok(!header.includes('top-menu'), 'no ☰ of its own');
