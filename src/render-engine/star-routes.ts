@@ -20,7 +20,7 @@ import { gregorian, type Instant } from '../core-time/index.ts';
 import { frameOf, frameRoom, starsOf, territoryOf } from './star-templates.ts';
 import { drawInkRegion, inkRegionSample } from './star-antique.ts';
 import { drawDisplayRegion, displayRegionSample } from './star-command.ts';
-import { screenGlow } from '../star-look/display-marks.ts';
+import { screenGlow, displayInk } from '../star-look/display-marks.ts';
 
 type P = [number, number];
 
@@ -413,7 +413,8 @@ function drawRouteLines(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawi
         }
       } else for (const leg of legs) {
         let text = '';
-        if (rl.label === 'distance') text = `${leg.distance.toFixed(1)} ly`;
+        // (D6015) A leg whose length rounds to 0.0 (two stars of one system) gets no length.
+        if (rl.label === 'distance') text = leg.distance.toFixed(1) === '0.0' ? '' : `${leg.distance.toFixed(1)} ly`;
         else {
           const years = travelYears(route, legs.reduce((a, l) => a + l.distance, 0));
           if (years === 0) text = 'jump';
@@ -831,6 +832,8 @@ export interface Furniture {
   radiusLy?: number; ranks?: { capital: boolean; major: boolean; other: boolean };
   /** (D6015) How many stars the map shows at the moment, and whether the map has dates (an event with a date of its own): for a frame that writes the map's own facts. Absent: not known, and not written. */
   starCount?: number; dated?: boolean;
+  /** (D6015) The date is already written large on the picture (a shot that shows its date): a frame that writes the date among the map's facts leaves it out. */
+  dateShown?: boolean;
 }
 
 export interface Piece { w: number; h: number; draw(x: number, y: number): void }
@@ -899,7 +902,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, view: View, f: Furnitur
  */
 export function drawFurniture(ctx: CanvasRenderingContext2D, view: View, f: Furniture): void {
   const look = f.look, u = view.unit;
-  const panel = look.str('legend.panel'), panelAlpha = look.num('legend.panelOpacity'), ink = look.str('legend.colour');
+  const panel = look.str('legend.panel'), panelAlpha = look.num('legend.panelOpacity'), ink = displayInk((k) => look.get(k), look.str('legend.colour'));
   const font = fontCss(look.get('legend.font')), scale = look.num('legend.size');
   const pad = 12 * u * scale;
   const corners: Record<string, Piece[]> = { tl: [], tr: [], bl: [], br: [] };
