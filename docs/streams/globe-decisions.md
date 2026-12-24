@@ -3,6 +3,94 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1026. "Your map" nearer the map's own colours; the lamp's looks on a film of their own (24 December 2026)
+
+**Why.** The brief's third part: "Your map" on the globe was far paler than the map itself (off by 53 of 255: a sea of
+11 26 51 shown as 47 76 127). The curve before lifted dark colours; the new one does not, so the lamp's looks needed a look again.
+
+**What.** (1) The map's picture is read back by the film's power (`ovC` in `shaders.ts`), so that the film shows it as drawn.
+(2) The looks lit by a lamp ("Your map", "Atlas") take a film of their own (`LAMP_FILM` in `light.ts`: no soft top, no dark
+foot, paper squarely lit just white). (3) Atlas' own sea and bare land are written as the colours they had in the picture
+before, read back the same way. (4) The glass globe keeps all of its glow, takes the day's film without the dark foot
+(`GLASS_FILM`) and 2.1 times the light (`GLASS_SHOWN`), its glow and stars held where they were.
+
+**Measured** (`kit/light/map-colours.py`, an invented planet's map; sheet `light/10-your-map.jpg`): off the map's own
+colours by 53 of 255 before, 20 through the day's film, **8 now** (sea 18 32 61, land 41 62 75 against 11 26 51 and 50 68 73).
+A map with borders (the example "The End of Empires"): "Your map" stronger; "Atlas" sea 64 96 137 (72 107 148 before; the
+first run through the new film gave 17 31 54, near black); the glass ball 17 37 54 (13 45 67; first 6 20 32); tinted
+photograph and night borders follow the day's picture.
+
+**The picture as before**: the frames of these looks changed (their film); renewed with D1023. Speed: none.
+**A fault found**: the kit's measure took the globe's middle for 12° E always; it takes `LON` now.
+
+### D1025. Bright sand is ground, not snow (24 December 2026)
+
+**Why.** The brief's mark (b): a dry world's sand was pale and burnt out, and lemon yellow in the trial. The globe's paint
+(D447) keeps the brightest land "as it is", for snow and ice; a dry world's sand in the planet's own colours is as bright
+(255 255 186), so it was kept as it was and shown raw.
+
+**What** (`landInPlace` in `src/ui/globe-paint.ts`). Only what is white is kept as snow: the keeping falls to nothing as the
+colour's tint grows (from 0.15 to 0.4 of its brightest part). Tinted bright land is fitted as other ground is.
+
+**Measured** (sheet `light/5-dry-world.jpg`, the lit side face on): pale and burnt out before, lemon in the trial's state, a
+cream with its shades now, under a blue rim. Sea ice (224 233 240) stays as it is (tested). **Not good enough, said plainly**:
+the land is still far paler than the Sahara beside it; the planet's own colours are pale, which is the Planet area's.
+
+**The picture as before**: an invented planet's ground picture on the globe changes where it had bright tinted land (a kept
+planet's map and data do not). **A fault for the Planet area**: the satellite colours hold a lemon sand.
+
+### D1024. The day's edge: a high haze, the eye beside the Sun's face (24 December 2026)
+
+**Why.** The brief's mark (a): photographs of the day's edge show orange, then white, then light blue under the deep blue; the
+globe showed a red line and a purple band, and the Sun's glare over both. D1022 took the last red away.
+
+**What.** (1) A high, thin haze beside the low one (`HAZE_HIGH` 0.9 in `scene.ts`; `hazeHigh` in `shaders.ts`, `throughAir` in
+`light.ts`): a share that thins twice as fast as the air, and a thin layer about 2.2 of the air's heights up (`HAZE_LAYER`
+0.03). Seen only along the rim, where the path is long. (2) The eye's meter reads what lies beside a star's face apart from
+the rest (`Frame.meterStar`, `besideStar`): at the day's edge the eye sets itself by the lit rim, not by the Sun's glare.
+(3) The Sun's glare does not grow with the first three stops of the eye's opening.
+
+**Measured** (sheet `light/3-day-edge.jpg`, beside NASA's ISS028-E-7274 through a lens as narrow, 6°): orange, pale yellow,
+white, light blue, deep blue, in the photograph's order; the Sun's blob no larger than before. The air straight up passes
+0.897 of red (0.90 before; the real Earth 0.83 to 0.87): the test's mark set to 0.88.
+
+**Tried and not kept**: the haze with the air's own height (white above the blue); the thinning share alone (orange, no white).
+**Not as the photograph**: the Sun there is a small flattened disc and the bands are wider and softer.
+**The picture as before**: the Earth's frames changed; renewed. Speed: one sum more in each step through the air.
+
+### D1023. The film after NASA's; a third of the glow; the night stronger; the eye in half light (24 December 2026)
+
+**Why.** D1019, the second part: with the three faults mended (D1020 to D1022) the picture was still pale, because the curve
+that makes the picture lifted the dark and the middle. The user: "Stronger colours", "Appearance is #1 priority".
+
+**What** (`light.ts`, `shaders.ts` `film`, `scene.ts`, `worlds.ts`). (1) The film after the curve of NASA's own pictures of
+the whole Earth: the 0.7th power of the light, the top held softly, the foot falling to black (`FILM`, `FILM_POWER`); the
+colour mixing of the curve before kept. (2) One exposure for every planet (5.5; Jupiter's own colour boost gone). (3) A third
+of the glow round bright things (`GLOW_KEPT`); all of it for a glowing world, the Sun's corona and the glass globe. (4) What
+the film's dark foot takes is given back to the night: city lights, stars, the Milky Way, airglow, the corona and dull red
+ground are written 2.2 times stronger (`NIGHT_SHOWN`). (5) The eye opens whenever the brightest thing in view is under white
+ground squarely lit (`DARK_BELOW`), half way while something sunlit is in view (`DARK_LIT`). (6) Clouds send back 0.9 of the
+light (0.82). (7) A planet's own picture and the map's are read back by the film's power (`shownOf`).
+
+**Measured**, the same minute as NASA's picture (sheet `light/2-earth.jpg`; `kit/light/table.py`), of 255:
+
+| | clear sea | the Sahara | cloud | the disc's middle |
+|---|---|---|---|---|
+| before | 84 109 149 | 209 193 177 | 205 200 197 | 154 |
+| now | 36 55 102 | 168 143 127 | 195 196 200 | 109 |
+| NASA | 35 50 69 | 149 130 108 | 193 196 194 | 110 |
+
+City lights' brightest 214 (183 before), the Milky Way's 152 (138), its middle the same (`light/6-night.jpg`). Looked at
+again, before beside now: the step 1 scenes (`light/8-step1.jpg`), the hot worlds (`light/9-hot-worlds.jpg`), the planets
+beside photographs (`light/7-planets.jpg`). **Speed**, all of D1020 to D1026 together, the app's own test in software drawing:
+a frame costs 1 to 3 % more (whole Earth 1.02, the Station's height 1.01 to 1.02, looking down 1.03); no new pass.
+
+**Not good enough, said plainly**: the sea is bluer than NASA's (blue 102 against 69); the Sahara a little brighter; clouds
+from low orbit are as white as in NASA's whole-Earth pictures (about 190) but not as in the Station's (about 220;
+`light/4-low-orbit.jpg`). **Not kept**: the trial's aim for the eye, a fifth of white ground's light (clouds from low orbit came out light grey).
+**The picture as before**: the frozen frames carry the film, the glow and the meter now; renewed with
+`GLOBE_LIGHT_FINGERPRINTS=write node --test test/globe3d-light.test.ts`.
+
 ### D1022. The light, fault 3: ozone's colour and the air's thickness by the measured numbers (24 December 2026)
 
 **Why.** D1019: ozone took a quarter of the red it should, and the air was drawn for single wavelengths farther apart than
