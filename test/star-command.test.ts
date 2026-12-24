@@ -11,7 +11,7 @@ import { frameRoomOf, hasFrame } from '../src/star-look/frame-room.ts';
 import { bearingText, bearingOnMap, bearingOf, bearingTicks, ringPlan, ringText } from '../src/star-look/bearings.ts';
 import { dataShown, classText, brightnessText, heightLine, starDataLine } from '../src/star-look/star-data.ts';
 import { screenGlow, mapFacts, hatchAngles, hatchPeriod, blipRadius, bracketOf, tagBox, BLIP } from '../src/star-look/display-marks.ts';
-import { frameOf, frameRoom, framed, starsOf, starsKeyed, territoryOf } from '../src/render-engine/star-templates.ts';
+import { frameOf, frameRoom, framed, starsOf, starsKeyed, territoryOf, dateHand } from '../src/render-engine/star-templates.ts';
 import { headerFacts, blipRows, blipReach, blipSize } from '../src/render-engine/star-command.ts';
 import type { Furniture } from '../src/render-engine/star-routes.ts';
 
@@ -224,4 +224,20 @@ test('hatching, blips and tags are plain arithmetic', () => {
   assert.equal(tag.text, 18 + 2);
   assert.equal(tag.w, tag.bar + 2 * tag.padX + tag.text);
   assert.ok(tag.h > 10 && tag.bar >= 2);
+});
+
+test('a shot\'s date is written in the display\'s own hand: its typeface, its ink, its panel', () => {
+  const look = lookOf('command-table'), hand = dateHand(look)!;
+  assert.ok(hand);
+  assert.match(hand.font(40), /^700 40\.0px /);
+  assert.match(hand.font(40), /mono/i);
+  assert.equal(hand.colour, look.str('legend.titleColour'));
+  // Its panel is the display's: the dark panel, a fine line, the lit corners; nothing of a classic rounded plate.
+  const log: string[] = [];
+  const ctx = new Proxy({} as Record<string, unknown>, { get: (o, k: string) => (k in o ? o[k] : (...a: unknown[]) => { log.push(k); return a; }), set: (o, k: string, v) => { o[k] = v; return true; } }) as unknown as CanvasRenderingContext2D;
+  hand.panel(ctx, 100, 100, 300, 60, 1);
+  assert.ok(log.includes('fillRect') && log.includes('strokeRect') && log.includes('stroke'));
+  assert.ok(!log.includes('roundRect'));
+  assert.equal(dateHand(lookOf('command-table', { 'frame.kind': 'none' })), null);
+  assert.equal(dateHand(lookOf('command')), null, 'Command Display keeps the shot\'s own plate');
 });
