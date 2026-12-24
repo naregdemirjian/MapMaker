@@ -4,6 +4,7 @@
 // making. A galaxy that has none of it is photographed by the programs before, to the last bit.
 import { AROUND_DEFAULTS, faintGains, HALO_CORE, HALO_FLAT, oldHaloLight, wideHalo } from './galaxy-around.ts';
 import type { StudioModel } from './galaxy-shape.ts';
+import { SIDE_DEFAULTS, WARP_FROM, WARP_WAY, warpHeight } from './galaxy-side.ts';
 import type { Body6 } from './galaxy6-body.ts';
 import { type Make6, RADIUS } from './galaxy6-settings.ts';
 
@@ -12,8 +13,14 @@ export interface Own6 {
   body: Body6 | null; glow: Body6 | null;
   /** How much of its usual light the disc has (stars, gas and births), and the middle with the glow (galaxy-around.ts, `faintGains`). */
   dim: readonly [number, number];
+  side: Side6;
 }
-export const PLAIN_OWN: Own6 = { body: null, glow: null, dim: [1, 1] };
+/** How it stands from the side (galaxy-side.ts): how boxy the middle is, half the bar's length (0: none) and the way it lies; the thick disc's share of the old light; the flare at the edge; the bent edges (their height at the edge, where they begin, the way they rise); how much of the lifted gas shows for the usual, and how much taller it is. */
+export interface Side6 { boxy: number; bar: number; way: readonly [number, number]; thick: number; flare: number; bend: readonly [number, number, number, number]; lifted: number; tall: number }
+export const PLAIN_SIDE: Side6 = { boxy: 0, bar: 0, way: [1, 0], thick: 0.22, flare: 1, bend: [0, WARP_FROM * RADIUS, ...WARP_WAY], lifted: 1, tall: 1 };
+export const PLAIN_OWN: Own6 = { body: null, glow: null, dim: [1, 1], side: PLAIN_SIDE };
+/** How far the bent edges reach up or down where the last stars stand. */
+export const bendMost = (s: Side6): number => 1.35 * Math.abs(s.bend[0]);
 
 /** The glow round it (galaxy-around.ts, `haloNumbers`): its light by the two dials, its core and reach the app's; so much light for one of the app's (the disc's own there is about 1 at its heart). */
 const GLOW = 200;
@@ -24,9 +31,18 @@ function glowOf(m: StudioModel): Body6 | null {
   const light = GLOW * oldHaloLight(RADIUS) * a.halo * (Math.max(1, a.haloSize) / AROUND_DEFAULTS.haloSize) ** 2 * more; if (light < 1e-3) return null;
   return { light, axes: [1, 1, HALO_FLAT], way: 0, size: HALO_CORE * reach, beta: 0, nu: null, core: 0, ends: [0.5 / HALO_CORE, 1.5 / HALO_CORE] };
 }
+/** The thick disc's share of look 6's old light for the dial's (its usual 0.14 is 0.22 here). */
+const thickOf = (v: number): number => (v <= SIDE_DEFAULTS.thick ? (0.22 * v) / SIDE_DEFAULTS.thick : 0.22 + 0.68 * ((v - SIDE_DEFAULTS.thick) / (1 - SIDE_DEFAULTS.thick)) ** 0.65);
+function sideOf6(m: StudioModel, s: Make6): Side6 {
+  const d = m.side; if (!d) return PLAIN_SIDE;
+  return {
+    boxy: Math.min(Math.max(d.boxy, 0), 1), bar: s.bar.on ? s.bar.half : 0, way: [Math.cos(s.bar.angle), Math.sin(s.bar.angle)], thick: thickOf(Math.min(Math.max(d.thick, 0), 1)), flare: Math.max(1, d.flare),
+    bend: [warpHeight(d.warp, RADIUS), WARP_FROM * RADIUS, ...WARP_WAY], lifted: Math.max(d.lifted, 0) / SIDE_DEFAULTS.lifted, tall: 1 + 0.9 * Math.min(Math.max(d.lifted - SIDE_DEFAULTS.lifted, 0) / (1 - SIDE_DEFAULTS.lifted), 1),
+  };
+}
 /** What of it a studio galaxy has (none: undefined). */
 export function ownOf(m: StudioModel, s: Make6): Own6 | undefined {
-  const own: Own6 = { ...(s.own ?? PLAIN_OWN), glow: glowOf(m) }, a = m.around;
-  if (a && a.faint !== AROUND_DEFAULTS.faint) { const g = faintGains(a.faint, m.smooth ? m.smooth.disc : 1); own.dim = [g.disc, g.middle]; }
-  return own.body || own.glow || own.dim[0] !== 1 || own.dim[1] !== 1 ? own : undefined;
+  const own: Own6 = { ...(s.own ?? PLAIN_OWN), glow: glowOf(m), side: sideOf6(m, s) }, a = m.around;
+  if (a && a.faint !== AROUND_DEFAULTS.faint) { const g = faintGains(a.faint, m.smooth ? m.smooth.disc : 1); own.dim = [g.disc ** 0.6, g.middle]; }
+  return own.body || own.glow || own.dim[0] !== 1 || own.dim[1] !== 1 || own.side !== PLAIN_SIDE ? own : undefined;
 }

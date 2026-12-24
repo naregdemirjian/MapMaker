@@ -54,7 +54,7 @@ struct Sheet { float c, z, s, c2, z2, s2;
 vec2 onMap(vec2 p) { return p / (2.0 * EXT) + 0.5; }
 bool off(vec2 p) { return max(abs(p.x), abs(p.y)) > EXT - 0.02; }
 // (h: how high the place is: far from the sheet the finer pieces are not asked, where nothing of them is)
-Sheet sheet(vec2 p, float h) {
+Sheet made(vec2 p, float h) {
   if (off(p)) return Sheet(0.0, 0.0, 0.04, 0.0, 0.0, 0.04 AND(0.0, 0.0));
 #ifdef CLOSE
   vec4 b = textureLod(u_wide, onMap(p), 0.0); b.yz *= u_unit; if (abs(h - b.y) > 2.5 * b.z + 0.03) return Sheet(0.0, b.y, b.z, b.x, b.y, b.z AND(0.0, b.w));
@@ -67,7 +67,19 @@ Sheet sheet(vec2 p, float h) {
 #endif
   vec4 a = textureLod(u_gas, onMap(p), 0.0); return Sheet(a.x, a.y * u_unit, a.z * u_unit, 0.0, a.y * u_unit, a.z * u_unit AND(a.w, 0.0));
 }
+#ifdef OWN
+float g_steep = 0.0;          // (how steeply the bent edges rise at most where the sheet was last asked: a ray along the disc meets it none the less)
+Sheet sheet(vec2 p, float h) {
+  float f = flareAt(p), b = bent(p), l = level(p), d = max(length(p) - u_bend.y, 0.0) / u_bend.y; g_steep = 2.5 * abs(u_bend.x) * d / u_bend.y; Sheet a = made(p, l + (h - b - l) / f);
+  a.z = l + (a.z - l) * f + b; a.z2 = l + (a.z2 - l) * f + b; a.s *= f; a.s2 *= f; return a;
+}
+#else
+#define sheet made
+#endif
 float stride(Sheet a, float e, float e2, float dz) {
+#ifdef OWN
+  dz = abs(dz) + g_steep;
+#endif
   float n = 0.5 * abs(e) + 0.25 * max(a.s, u_least);
 #ifdef CLOSE
   n = min(n, 0.5 * abs(e2) + 0.25 * max(a.s2, u_least));
@@ -98,6 +110,12 @@ const OWN = `
 ${BODIES}uniform sampler2D u_ball, u_halo; uniform vec4 u_ballAxes, u_haloAxes; uniform vec2 u_ballWay, u_haloWay; uniform float u_ballLight, u_haloLight;
 Oval ballOn(vec3 o, vec3 d, float blur) { return ovalOf(bodyOf(u_ballAxes, u_ballWay, u_ballAxes.w), u_ball, u_ballLight, o, d, blur); }
 float overMap(vec2 p) { float x = clamp((19.0 - length(p)) / 3.0, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+// (D3021) a middle that is boxy from the side: its stars stand in two layers, one over and one under the plane: puffed up by a bar they part the further the farther out along it, up to four tenths of its length (from the side a peanut, or an X); without a bar they lie close, for a flat top. How far apart, and how deep each is for the one there was
+uniform vec4 u_boxy;          // (how much, half the bar's length, the way it lies)
+vec2 puffed(vec2 p, float h) {
+  if (u_boxy.x <= 0.0) return vec2(0.0, h); if (u_boxy.y <= 0.0) return vec2(0.75 * h * u_boxy.x * (1.0 - 0.35 * u_boxy.x), h * (1.0 - 0.35 * u_boxy.x));
+  float a = abs(dot(p, u_boxy.zw)) / (0.42 * u_boxy.y), b = dot(p, vec2(-u_boxy.w, u_boxy.z)) / (0.5 * u_boxy.y); return vec2(0.27 * u_boxy.y * u_boxy.x * a * exp(0.5 - 0.5 * a * a) * exp(-b * b), h * (1.0 - 0.4 * u_boxy.x * exp(-0.3 * a * a)));
+}
 float inBody(vec2 p) { return u_ballLight > 0.0 ? overMap(p) * ballOn(vec3(p, 0.0), vec3(0.0, 0.0, 1.0), 0.0).all : 0.0; }
 #endif
 `;
@@ -122,7 +140,7 @@ uniform vec3 u_left[${SHARES}], u_less[${SHARES}];          // what is left of t
 uniform vec3 u_rose, u_salmon;
 #define GLOWS
 ${SPACE}${SOONER}${OWN}#ifdef OWN
-uniform vec3 u_ballIn, u_ballOut, u_haloLit;
+uniform vec3 u_ballIn, u_ballOut, u_haloLit, u_thickLit; uniform float u_thick, u_slab;
 // what is left of the body's light over a place, its drawn stars taken off
 vec3 leftOver(vec2 p) {
   float on = overMap(p); if (on <= 0.0) return vec3(1.0); float few = 0.0;
@@ -148,7 +166,12 @@ void main() {
 #endif
   float b = dot(o, d), c = b * b - dot(o, o) + 484.0; if (c <= 0.0) return;
   float t = max(-b - sqrt(c), -far * u_scale), t1 = -b + sqrt(c);
-  if (abs(d.z) > 1e-6) { vec2 q = (vec2(4.0, -4.0) - o.z) / d.z; t = max(t, min(q.x, q.y)); t1 = min(t1, max(q.x, q.y)); }          // only the slab in which there is light
+#ifdef OWN
+  float slab = u_slab;
+#else
+  const float slab = 4.0;
+#endif
+  if (abs(d.z) > 1e-6) { vec2 q = (vec2(slab, -slab) - o.z) / d.z; t = max(t, min(q.x, q.y)); t1 = min(t1, max(q.x, q.y)); }          // only the slab in which there is light
   if (t >= t1) return;
   ivec2 at = ivec2(gl_FragCoord.xy + u_part); uint h = (uint(at.x) * 374761393u + uint(int(u_high) - 1 - at.y) * 668265263u) & 0x7fffffffu; h = ((h ^ (h >> 13)) * 1274126177u) & 0x7fffffffu;
   float lot = fract(float(h & 0xffffu) / 65536.0 + u_shift);
@@ -178,13 +201,19 @@ void main() {
 #ifdef OWN
     l.y -= body;
 #endif
+#ifdef OWN
+    float fl = flareAt(m.xy); vec2 pf = puffed(m.xy, max(l.z * u_unit, 0.02)); vec3 y = layer(vec3(A, A, 0.0), vec3(B, B, 0.0), vec3(fl * u_old.x, fl * 0.9, 1.0)), y2 = layer(vec3(p.z - pf.x, p.z + pf.x, 0.0), vec3(q.z - pf.x, q.z + pf.x, 0.0), vec3(pf.y, pf.y, 1.0)); y.z = 0.5 * (y2.x + y2.y);
+    vec3 j = (l.x * ((1.0 - u_thick) * y.x + u_thick * y.y * u_thickLit) * mix(u_in, u_out, clamp((r - u_old.y) / u_old.z, 0.0, 1.0)) + l.y * y.z * u_body) * mix(u_left[i], u_left[i + 1], few) + u_heart * cusp(p, q);
+#else
     vec3 y = layer(vec3(A, A, p.z), vec3(B, B, q.z), vec3(u_old.x, 0.9, max(l.z * u_unit, 0.02)));
     vec3 j = (l.x * (0.78 * y.x + 0.22 * y.y) * mix(u_in, u_out, clamp((r - u_old.y) / u_old.z, 0.0, 1.0)) + l.y * y.z * u_body) * mix(u_left[i], u_left[i + 1], few) + u_heart * cusp(p, q);
+    const float fl = 1.0;
+#endif
     // the bells: the dust, the stars of middle age, the young too faint to part, thin hydrogen
-    float s = 0.5 * (a.s + g.s); vec4 u = bell(vec4(e, A, A, A), vec4(f, B, B, B), vec4(s, u_deep.xyz)); float rho = 0.5 * (a.c + g.c) * u.x, G = 0.5 * (a.g + g.g), pink = G * u.x;
+    float s = 0.5 * (a.s + g.s); vec4 u = bell(vec4(e, A, A, A), vec4(f, B, B, B), vec4(s, fl * u_deep.xyz)); float rho = 0.5 * (a.c + g.c) * u.x, G = 0.5 * (a.g + g.g), pink = G * u.x;
 #ifdef CLOSE
     // (a knot of glowing gas is as deep as it is wide, wider than a thread of dust)
-    float u2 = bell(e2, f2, 0.5 * (a.s2 + g.s2)), G2 = 0.5 * (a.g2 + g.g2); rho = both(0.5 * (a.c + g.c), 0.5 * (a.c2 + g.c2), u.x, u2, al); if (G != 0.0 || G2 != 0.0) { pink = both(G, G2, bell(e, f, max(s, u_deep.w)), u2, al); G += G2; }
+    float u2 = bell(e2, f2, 0.5 * (a.s2 + g.s2)), G2 = 0.5 * (a.g2 + g.g2); rho = both(0.5 * (a.c + g.c), 0.5 * (a.c2 + g.c2), u.x, u2, al); if (G != 0.0 || G2 != 0.0) { pink = both(G, G2, bell(e, f, max(s, fl * u_deep.w)), u2, al); G += G2; }
 #endif
 #ifdef LIFTED
     rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));
@@ -339,10 +368,14 @@ int bright(ivec2 c, int kind, int b, float light, out int all, out uint key) {
 `;
 export const COUNT_FIELD_FS = `${PHOTO_HEAD}${CHANCE}${LAWS}${FIELD}${SEEN}
 uniform float u_unit; out uvec4 o;
+#ifdef OWN
+uniform vec2 u_seenTo;          // (how much deeper its layers are at most, how far the bent edges reach)
+#endif
 void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); vec2 n = vec2(textureSize(u_light, 0)); vec3 p = vec3(gl_FragCoord.xy / n * 40.0 - 20.0, 0.0); vec4 s = suns(c); uvec4 has = uvec4(0u); g_sooner = sooner(lightOver(c));
   vec4 high = vec4(1.2, 2.4, 3.0 * texelFetch(u_light, c, 0).z * u_unit, 0.7);
 #ifdef OWN
+  high.xyw = high.xyw * u_seenTo.x + u_seenTo.y; high.z *= 1.0 + u_boxy.x;
   if (u_ballLight > 0.0) high.z = max(high.z, min(4.0 * sqrt(dot(p, p) + 0.1 / (u_ballAxes.x * u_ballAxes.y)) * u_ballAxes.x / u_ballAxes.z, 16.0));
 #endif
   for (int kind = 0; kind < 4; kind++) {
@@ -363,9 +396,15 @@ void main() {
   uint s = hsh(int(key), n, 2, 4002u); float t = (float(n) + standing(key, n)) / float(all), wide = 40.0 / float(textureSize(u_light, 0).x);
   // its place: spread to the next cell's middle, so that no cell shows; its height by the law of its kind
   vec3 p = vec3((vec2(c) + vec2(lot(s) + lot(s), lot(s) + lot(s)) - 0.5) * wide - 20.0, 0.0); float u = lot(s), h = kind == 0 ? u_old.x : kind == 1 ? 0.9 : max(texelFetch(u_light, c, 0).z * u_unit, 0.02);
-  if (kind == 3) p.z = u_deep.x * round_(s); else { u = clamp(u, 1e-6, 0.999999); p.z = 0.5 * h * log(u / (1.0 - u)); }
+#ifdef OWN
+  float fl = flareAt(p.xy); vec2 pf = vec2(0.0); if (kind == 2) { pf = puffed(p.xy, h); h = pf.y; } else h *= fl;
+#else
+  const float fl = 1.0;
+#endif
+  if (kind == 3) p.z = fl * u_deep.x * round_(s); else { u = clamp(u, 1e-6, 0.999999); p.z = 0.5 * h * log(u / (1.0 - u)); }
   if (kind != 2) p.z += plane(p.xy);
 #ifdef OWN
+  if (pf.x > 0.0) p.z += lot(s) < 0.5 ? pf.x : -pf.x;
   // (one of the body's own stars stands where its law says)
   if (kind == 2 && u_ballLight > 0.0) { float of = bodyOver(c); if (lot(s) * (of + texelFetch(u_light, c, 0).y) < of) p.z = standsAt(ballOn(vec3(p.xy, 0.0), vec3(0.0, 0.0, 1.0), 0.0), u_ball, lot(s)); }
 #endif
@@ -384,7 +423,10 @@ void main() {
  */
 const YOUNG = `
 #ifdef OWN
-uniform float u_fewer;
+uniform float u_fewer; uniform vec2 u_seenTo;
+#define HIGH (0.4 * u_seenTo.x + u_seenTo.y)
+#else
+#define HIGH 0.4
 #endif
 uniform highp sampler2D u_list; uniform highp usampler2D u_keys; uniform ivec2 u_row; uniform vec3 u_young; uniform float u_size;
 struct Group { vec4 c; uint key; float age, suns, off; vec2 seen; };
@@ -410,7 +452,7 @@ int shining(Group g, int b, out int from, out int all, out uint key) {
 export const COUNT_YOUNG_FS = `${PHOTO_HEAD}${CHANCE}${CLUMPS}${LAWS}${YOUNG}${SEEN}
 out uvec4 o;
 uint of(ivec2 at) {
-  Group g; if (!group(at, g)) return 0u; if (!seen(g.c.xyz - vec3(0.0, 0.0, 0.4), g.c.xyz + vec3(0.0, 0.0, 0.4), 3.0 * wideOf(g.age))) return 0u;
+  Group g; if (!group(at, g)) return 0u; if (!seen(g.c.xyz - vec3(0.0, 0.0, HIGH), g.c.xyz + vec3(0.0, 0.0, HIGH), 3.0 * wideOf(g.age))) return 0u;
   int n = g.off > 0.0 ? 1 : 0, from, all; uint key; for (int b = 14; b >= 0; b--) n += shining(g, b, from, all, key); return uint(n);
 }
 void main() { ivec2 c = ivec2(gl_FragCoord.xy) * 2; o.x = of(c); o.y = o.x + of(c + ivec2(1, 0)); o.z = o.y + of(c + ivec2(0, 1)); o.w = o.z + of(c + ivec2(1, 1)); }`;
@@ -428,7 +470,11 @@ vec3 star(float lm, float age, float u, float g) {
 void main() {
   uvec3 f = find(mine()); Group g; if (!group(ivec2(f.xy), g)) { gone(); return; }
   int n = int(f.z), b = 14, from, all, k; uint key; bool found = false; for (; b >= 0; b--) { k = shining(g, b, from, all, key); if (n < k) { found = true; break; } n -= k; }
-  vec3 at, p = g.c.xyz; p.z += plane(p.xy);
+  vec3 at, p = g.c.xyz;
+#ifdef OWN
+  p.z *= flareAt(p.xy); g.c.z = p.z;
+#endif
+  p.z += plane(p.xy);
   if (!found) {          // the one point of a cluster that holds together
     if (n > 0 || g.off <= 0.0 || !inPicture(p, at)) { gone(); return; }
     vec2 c = lawAt(5, log(g.age), LN_AGE).xy; lay(p, at, g.off * vec3(c.x, 1.0, c.y) * u_glare, 0.0); return;

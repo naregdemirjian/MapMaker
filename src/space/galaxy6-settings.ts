@@ -4,6 +4,7 @@
 // (RADIUS units to its radius, 20 to the map's edge); what has a size of its own in space (clusters, glowing clouds,
 // sheets of gas) is as much larger against a small galaxy as the galaxy is smaller: `unit` says how many true
 // kiloparsecs a unit is. Ages are in million years, gas in Suns a square parsec.
+import { PEANUT_SHARE } from './galaxy-side.ts';
 import { kindFades } from './galaxy-smooth.ts';
 import type { Body6 } from './galaxy6-body.ts';
 import type { FlowLaw } from './galaxy6-flow.ts';
@@ -31,6 +32,8 @@ export interface Shape6 {
   old: readonly [number, number]; young: readonly [number, number]; axis: readonly [number, number];
   /** (D3021) The middle as a body in three dimensions, by the app's own numbers (galaxy-smooth.ts): there below the spirals, and where Roundness or Middle's light is set by hand. */
   body?: Pick<Body6, 'axes' | 'size' | 'beta' | 'nu' | 'core'>;
+  /** Boxy from the side: how much of the round body's light stands in the flat-topped middle (0 to 1). */
+  boxy?: number;
 }
 /** What of a design the making reads. */
 export interface Design6 {
@@ -215,7 +218,7 @@ function shapedBy(s: Make6, h: Shape6, kind: number): void {
   Object.assign(b, { born: h.born, core: h.burst, axis: h.axis, far: 7.5 }); g.at = h.young;
   // (D3021) the body: as much light as the middle has otherwise, which is so much less; below the lens-shaped the disc goes, and with it gas, dust and births
   if (h.body) {
-    const f = bodied(kind, h.peaked), all = l.bulge * (2 * Math.PI * ((on ? l.boxA * l.boxB * B * B : (1.6 * l.bulgeR) ** 2) * l.box * part(l.boxBar) + l.wing * part(l.wingBar) * l.wingR ** 2) + (l.ball / 1e6) * part(l.ballBar)), far = RADIUS / h.body.size;
+    const f = bodied(kind, h.peaked) * (1 - PEANUT_SHARE * (h.boxy ?? 0)), all = l.bulge * (2 * Math.PI * ((on ? l.boxA * l.boxB * B * B : (1.6 * l.bulgeR) ** 2) * l.box * part(l.boxBar) + l.wing * part(l.wingBar) * l.wingR ** 2) + (l.ball / 1e6) * part(l.ballBar)), far = RADIUS / h.body.size;
     if (f > 0) { s.own = { ...PLAIN_OWN, body: { ...h.body, light: f * all, way: h.angle, ends: [1.3 * far, 3.2 * far] } }; for (const k of ['box', 'wing', 'ball'] as const) l[k] *= 1 - f; l.heart *= smooth((kind + 1) / 2); }
   }
   const { disc, dust } = kindFades(kind), S0 = kindFades(-2);

@@ -156,7 +156,7 @@ export class Ready6 {
    * pixel its rays (`from` to `to` of so many), every star, the sky (`big`: how large what counts in pixels is drawn there).
    */
   light(f: Light6, h: Held6, e: Eye6, look: Look6, o: { lifted: boolean; from?: number; to?: number; of?: number; big?: number }): PhotoJob[] {
-    const { card } = this, d = deepIn(h, e), set = this.resting, key = eyeKey(e), seen = [key, d.young].join(), { from = 0, to = 1, of = SAMPLES.length } = o, lifted = o.lifted && h.lifted ? 'still' : null, met = lifted ? metJobs(card, h.lifted!, e, eyeValues(e), h.facts.warp, key) : [], left = leftOf(d, look.stars, h.facts.thrown);
+    const { card } = this, d = deepIn(h, e), set = this.resting, key = eyeKey(e), seen = [key, d.young].join(), { from = 0, to = 1, of = SAMPLES.length } = o, lifted = o.lifted && h.lifted ? 'still' : null, met = lifted ? metJobs(card, h.lifted!, e, eyeValues(e), h.facts.warp, key, h.facts.own?.side) : [], left = leftOf(d, look.stars, h.facts.thrown);
     const first = from ? [] : [
       ...(set.deep === seen ? [] : [once(() => { set.deep = ''; }), ...set.stars.count(h, e, d), once(() => { set.deep = seen; })]),
       raysJob(card, h, e, look, left, { light: f.smooth, through: f.through }, { lifted }), emptyJob(card, f.points), emptyJob(card, f.heaven),
