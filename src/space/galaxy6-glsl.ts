@@ -399,21 +399,3 @@ export const MEAN_FS = `${HEAD}
 uniform sampler2D u_src; uniform int u_n, u_of; out vec4 o;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy) * u_n; float s = 0.0; for (int j = 0; j < u_n; j++) for (int i = 0; i < u_n; i++) s += texelFetch(u_src, p + ivec2(i, j), 0)[u_of]; o = vec4(s / float(u_n * u_n), 0.0, 0.0, 1.0); }`;
 
-/**
- * The gas lifted above the layer (the kit's `make8.lift`), one height of it: threads along the curves where two slow
- * fields are both nought, drawn out upward, bent and ragged, and a thin smoke of the same gas about them. u_map: how much
- * is lifted over each place; u_more's fourth number: how unevenly.
- */
-export const LIFT_FS = `${HEAD}${NOISE}
-uniform sampler2D u_map, u_more; uniform float u_z, u_high, u_size, u_thin, u_up, u_smoke; uniform vec2 u_cells; uniform uint u_seed; out vec4 o;
-void main() {
-  vec2 k = gl_FragCoord.xy / u_cells; vec3 p = vec3(k * 40.0 - 20.0, u_z); o = vec4(0.0, 0.0, 0.0, 1.0);
-  float c = textureLod(u_map, k, 0.0).x * textureLod(u_more, k, 0.0).w * exp(-abs(u_z) / u_high) / (2.0 * u_high); if (c < 1e-4) return;
-  vec4 b = pnd(p / 0.35 + vec3(3.3, 9.1, 4.7), u_seed + 1u); vec3 q = p + 0.035 * b.yzw; float f = 0.0;
-  for (int n = 0; n < 2; n++) {
-    float w = float(n), L = u_size / (1.0 + 1.1 * w); vec3 e = q / vec3(L, L, u_up * L);
-    float u = pn(e + vec3(7.7 * w, 3.1, 5.3), u_seed + 11u + 2u * uint(n)), v = pn(e + vec3(1.9, 8.4 * w, 2.6), u_seed + 12u + 2u * uint(n)); f += (1.0 - 0.4 * w) * exp(-(u * u + v * v) / (2.0 * u_thin * u_thin));
-  }
-  // (a thread's share of space goes with its width squared: the gas in them stays what it is)
-  o.x = c * (u_smoke + (1.0 - u_smoke) * f / (6.0 * u_thin * u_thin) * exp(0.7 * b.x - 0.25));
-}`;

@@ -60,8 +60,8 @@ export interface Make6 {
   };
   /** Light thrown about by the dust near the young; how much of it, how far; the gas that throws half of what it could. */
   thrown: { share: number; far: readonly [number, number]; ref: number };
-  /** Gas lifted above the layer. */
-  lifted: { share: number; high: number; size: number; thin: number; patch: number; up: number; smoke: number };
+  /** Gas lifted above the layer (galaxy6-lifted.ts): as a share of the layer's dust, how high (units: it thins out by that), how unevenly from place to place, how clumpy. */
+  lifted: { share: number; high: number; patch: number; rough: number };
 }
 
 const clamp = (x: number, a: number, b: number): number => Math.min(Math.max(x, a), b);
@@ -111,7 +111,7 @@ export function settings6(d: Design6): Make6 {
       mid, mottle: 1.1 + 0.5 * f, mottleIn: 0.2, mottleOwn: 0.45, mottleSoft: 0.07, midArm: 0.8, midLength: 1.7,
     },
     thrown: { share: 0.5, far: [0.03 / u, 0.11 / u], ref: 1 },
-    lifted: { share: 0.09, high: 0.22, size: 0.5, thin: 0.14, patch: 1, up: 1.5, smoke: 0.4 },
+    lifted: { share: 0.6, high: 0.19 * Math.min(q / 1.2, 1.5), patch: 1, rough: 2.5 },
   };
   // without a bar the arms and their births begin just outside the middle
   if (!bar) {
@@ -124,12 +124,12 @@ export function settings6(d: Design6): Make6 {
     Object.assign(s.gas, { swirl: 0, floor: 0.3, atSun: 0.25, ring: 11, ringR: 5, ringW: 0.9, heart: 0, stir: 0.6, stirArm: 0, stirWander: 0.2, cloud: 0 });
     Object.assign(s.flow, { strain: 6, wind: 2, life: 150, max: 1.6 }); Object.assign(s.warm, { share: 0.35, inner: 0.35 });
     Object.assign(s.sheet, { heave: 0.01 * q, cold: 0.006 * q, warm: 0.015 * q, warp: 0.1 });
-    Object.assign(s.light, { sun: 20, rag: 0.1, arm: 0 }); Object.assign(s.births, { from: 2, fromW: 1 }); s.lifted.share = 0.02;
+    Object.assign(s.light, { sun: 20, rag: 0.1, arm: 0 }); Object.assign(s.births, { from: 2, fromW: 1 }); s.lifted.share = 0.13;
   }
   if (ragged) {       // no arms, little turning to draw things out, the bar off its middle, births in clumps anywhere, little dust (few metals)
     Object.assign(s.arms, { bits: 44, bitR: [0.5, 13], bitLength: [1.5, 7], bitPitch: [5, 9], bitWide: 2.2, pieces: 0 });
     Object.assign(s.gas, { swirl: 0, lop: 0.35, rimRag: 0.45, bay: 0, barClear: 0, barGas: 0.6 }); Object.assign(s.births, { from: -4, uneven: 2.1, out: 17 });
-    s.flow.strain = 0.3; s.flow.innerR = [1, 1]; s.dust.kappa = 0.15 * u ** 0.6; s.lifted.share = 0.14;
+    s.flow.strain = 0.3; s.flow.innerR = [1, 1]; s.dust.kappa = 0.15 * u ** 0.6; s.lifted.share = 0.9;
     Object.assign(s.light, { rag: 1, sun: 8, bar: bar ? 45 : 0, barW: 0.36, dip: 0.3, off: [1.6, -0.9], heart: 2e6 / s.light.bulge, heartR: 0.012 / u });
   }
   return s;

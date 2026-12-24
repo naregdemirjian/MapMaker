@@ -181,9 +181,9 @@ export async function same(h: Harness, on = 'on', views = '28:0,50:0.52,75:1.5')
   }
 }
 /** The turn of `all` alone, soon after opening: a frame's time, in this look or today's. */
-export async function turning(h: Harness, on = 'off', seconds = '10'): Promise<void> {
+export async function turning(h: Harness, on = 'off', seconds = '10', lat = '28'): Promise<void> {
   await on6(h, on); await countMemory(h); await openGalaxy(h); await until(h, 'a picture', (s) => s.drawn?.samples >= (on === 'off' ? 8 : 1), 300);
-  await camera(h, { lat: 28 }); await h.page.waitForTimeout(1500); await move(h, 0.7, 0.05); await h.page.waitForTimeout(500 * Number(seconds)); await shot(h, 'turning'); await h.page.waitForTimeout(500 * Number(seconds));
+  await camera(h, { lat: Number(lat) }); await h.page.waitForTimeout(1500); if (Number(lat) < 25) await done(h, 'at rest there', 400); await move(h, 0.7, Number(lat) < 25 ? 0 : 0.05); await h.page.waitForTimeout(500 * Number(seconds)); await shot(h, 'turning'); await h.page.waitForTimeout(500 * Number(seconds));
   console.log(`while it turns: ${frames(await stand(h))}`, await memory(h));
 }
 /** (To find a fault by) what the moving picture of one view waits for, half a second at a time: the draft is enough. */

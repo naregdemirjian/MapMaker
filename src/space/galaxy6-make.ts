@@ -20,9 +20,9 @@ export const SUB = 2;
  * its lights, of the gas lifted above it (and how many slices of that). `lights` a multiple of WEIGH; `gas` one of `warm`
  * and of 768; `warm`, `past` even. `clusters`: only this share of the clusters (tests).
  */
-export interface Fine6 { ground: number; gas: number; warm: number; past: number; lights: number; lifted: number; deep: number; clusters?: number; /** How many finer pieces are kept close in (galaxy6-near.ts; none: 0). */ pieces?: number; /** Whole views are drawn from pieces too (some 50 MB more); without it from the whole galaxy's own cells. */ wides?: boolean }
+export interface Fine6 { ground: number; gas: number; warm: number; past: number; lights: number; clusters?: number; /** How many finer pieces are kept close in (galaxy6-near.ts; none: 0). */ pieces?: number; /** Whole views are drawn from pieces too (some 50 MB more); without it from the whole galaxy's own cells. */ wides?: boolean }
 /** The finished galaxy. */
-export const WHOLE: Fine6 = { ground: 1024, gas: FINE, warm: WARM_CELLS, past: PAST, lights: LIGHT, lifted: 1024, deep: 48, pieces: 32, wides: true };
+export const WHOLE: Fine6 = { ground: 1024, gas: FINE, warm: WARM_CELLS, past: PAST, lights: LIGHT, pieces: 32, wides: true };
 
 /** The heights gas is added up at, and how thick each is: thin in the sheet's middle, wider and wider outward (units; the kit's `slices`). */
 export function heights(n = GLSL.HEIGHTS): { z: number[]; w: number[] } {
@@ -302,25 +302,5 @@ export function cloudWidths(s: Make6, glow: Float32Array, n: number): Float32Arr
 /** The programs of the making, to be begun before they are asked for. */
 export const makePrograms = (): Array<readonly [string, string]> => [
   [GLSL.PARCEL_VS, GLSL.PARCEL_FS], [GLSL.SPOT_VS, GLSL.SPOT_FS], [GLSL.STREW_VS, GLSL.STREW_FS],
-  ...[GLSL.BLUR_FS, GLSL.BLOCK_FS, GLSL.COLUMN_FS, GLSL.PACK_FS, GLSL.LIGHT_FS, GLSL.GAS_FS, GLSL.GLEAN_FS, GLSL.HAZE_FS, GLSL.MEAN_FS, GLSL.LIFT_FS, GLSL.COARSE_FS].map((fs) => [GLSL.FULL_VS, fs] as const),
+  ...[GLSL.BLUR_FS, GLSL.BLOCK_FS, GLSL.COLUMN_FS, GLSL.PACK_FS, GLSL.LIGHT_FS, GLSL.GAS_FS, GLSL.GLEAN_FS, GLSL.HAZE_FS, GLSL.MEAN_FS, GLSL.COARSE_FS].map((fs) => [GLSL.FULL_VS, fs] as const),
 ];
-
-/** How high the lifted gas reaches to each side (units). */
-export const LIFTED_HIGH = 0.96;
-/** How much gas is lifted over each place (WEIGH cells a side): a share of the dust's column, more where stars were born of late (`recent`: their masses; the kit's `make8.wisps`). */
-export function liftedMap(s: Make6, dust: Float32Array, recent: Float32Array): Float32Array {
-  const n = WEIGH, k = n / (2 * EXT), col = soften(dust, n, 0.3 * k), ring: number[] = [], born = soften(recent, n, 0.22 * k);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = Math.hypot(i + 0.5 - n / 2, j + 0.5 - n / 2) / k; if (r > 4 && r < 9) ring.push(born[j * n + i]); }
-  const usual = quantile(ring, 0.8) || 1;
-  return col.map((v, i) => s.lifted.share * v * (0.25 + (1.5 * born[i]) / (usual + born[i])));
-}
-/** The lifted gas: a body of slices one on another, from the map of how much there is. */
-export function liftJobs(card: Card6, s: Make6, more: Pic, map: Float32Array, out: Pic): MakeJob[] {
-  const l = s.lifted, m = card.pic(WEIGH, WEIGH, card.gl.R16F, true, map);
-  return [
-    ...Array.from({ length: out.deep }, (_, i) => card.pass('gas', out, GLSL.FULL_VS, GLSL.LIFT_FS, () => ({
-      u_map: m, u_more: more, u_z: ((i + 0.5) / out.deep) * 2 * LIFTED_HIGH - LIFTED_HIGH, u_high: l.high, u_size: l.size, u_thin: l.thin, u_up: l.up, u_smoke: l.smoke, u_cells: [out.w, out.h], u_seed: s.lot * 1000 + 700,
-    }), 0.35, i)),
-    card.once(() => card.free(m)),
-  ];
-}

@@ -6,6 +6,7 @@
 // What is on the canvas is always a picture that is finished: the last one, laid where the view of now has it
 // (galaxy6-view-eye.ts, `follows`), passing softly into the next.
 import { type Card6, doJobs, type Pic } from './galaxy6-card.ts';
+import { liftPrograms } from './galaxy6-lifted.ts';
 import { makePrograms } from './galaxy6-make.ts';
 import { along } from './galaxy6-light.ts';
 import { deepIn, type Deep6, emptyJob, type Eye6, type Held6, leftOf, type Left6, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, raysJob, showsLifted } from './galaxy6-photo.ts';
@@ -71,7 +72,7 @@ export class View6 {
   constructor(card: Card6, canvas: OffscreenCanvas, host: Host6, soft: boolean) {
     this.card = card; this.canvas = canvas; this.host = host; this.soft = soft;
     // (every program begun at once, while the processor lays the foundation)
-    if (!soft) for (const [vs, fs] of [...makePrograms(), ...photoPrograms(), ...tonePrograms(), ...[COARSER_FS, GROWN_FS, SAME_FS, SHOW_FS].map((f) => [WHOLE_VS, f] as const)]) card.ahead(vs, fs);
+    if (!soft) for (const [vs, fs] of [...makePrograms(), ...liftPrograms(), ...photoPrograms(), ...tonePrograms(), ...[COARSER_FS, GROWN_FS, SAME_FS, SHOW_FS].map((f) => [WHOLE_VS, f] as const)]) card.ahead(vs, fs);
   }
 
   /** How things stand, for the tests: how far the making is, its times (ms), what the pictures take on the card now and took at most (MB), how the last moving picture was made. */
@@ -199,13 +200,13 @@ export class View6 {
   }
   /** A moving view's picture: fewer rays through coarser gas, the brightest stars, everything else in the haze. */
   private quickJob(r: Ready6, w: Wish6, full?: number): Job6 {
-    const card = this.card, q = this.quick, sky = full ?? 1 / (1 + this.slides / BLURS), lifted = showsLifted(w.eye) && !!r.h.lifted, e = eyeAt(w.eye, q.scale), f = this.frame(e.width, e.height), few = f.few(q.by), small: Eye6 = { ...e, width: few.light.w, height: few.light.h, focal: e.focal / q.by }, d = this.fewDeep(r, w.eye), h = r.heldFor(w.eye, q.by * perPixel(e));
+    const card = this.card, q = this.quick, sky = full ?? 1 / (1 + this.slides / BLURS), lifted = showsLifted(w.eye) && !!r.h.lifted, veil = lifted ? 'moving' : null, e = eyeAt(w.eye, q.scale), f = this.frame(e.width, e.height), few = f.few(q.by), small: Eye6 = { ...e, width: few.light.w, height: few.light.h, focal: e.focal / q.by }, d = this.fewDeep(r, w.eye), h = r.heldFor(w.eye, q.by * perPixel(e));
     const deep = [d.old, d.aged, d.young].join(','), counts: PhotoJob[] = [], set = r.moving;
     if (set.deep !== deep || !set.at || !shownIn(e, set.at)) { const wide: Eye6 = { ...e, width: ROOM * e.width, height: ROOM * e.height }; counts.push(once(() => { set.deep = ''; }), ...set.stars.count(r.h, wide, d), once(() => { set.at = wide; set.deep = deep; })); }
     const grown = (from: Pic, into: Pic): PhotoJob => card.pass<PhotoKind>('tone', into, WHOLE_VS, GROWN_FS, () => ({ u_from: from, u_size: [f.w, f.h], u_by: q.by }), 1.5);
     return this.jobOf('quick', w, [
-      ...counts, once(() => { f.holds = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, w.look.stars), few, { lifted }), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), emptyJob(card, f.heaven),
-      ...set.stars.draw(h, e, w.look, d, f.points, { lifted }), r.sky.draw(e, f.through, sky, f.heaven, q.scale), once(() => { f.holds = w.key; }),
+      ...counts, once(() => { f.holds = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, w.look.stars), few, { lifted: veil }), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), emptyJob(card, f.heaven),
+      ...set.stars.draw(h, e, w.look, d, f.points, { lifted: veil }), r.sky.draw(e, f.through, sky, f.heaven, q.scale), once(() => { f.holds = w.key; }),
       ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 }, this.is?.samples || full ? FADE_MS : 0)),
     ]);
   }

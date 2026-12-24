@@ -1,6 +1,7 @@
 // Look 6 of the galaxies (D3010; docs/research/galaxy-look/PLAN.md, section 3): the graphics card's programs that photograph
 // a made galaxy (galaxy6-photo.ts hands them out). Lengths are in units of the plan (20 to each side of the middle).
 import { CLUMPS } from './galaxy6-glsl.ts';
+import { LIFTED_AT, WITHIN } from './galaxy6-lifted.ts';
 import { WISPS } from './galaxy6-wisps.ts';
 
 export const PHOTO_HEAD = `#version 300 es
@@ -28,7 +29,7 @@ uint charge(vec2 p, out vec2 at) {
  */
 export const SPACE = `
 const float EXT = 20.0;
-uniform sampler2D u_gas; uniform vec4 u_warp; uniform float u_unit, u_least;
+uniform sampler2D u_gas; uniform float u_unit, u_least;
 #ifdef CLOSE
 uniform sampler2DArray u_near, u_stands, u_under, u_underStands; uniform sampler2D u_wide; uniform sampler3D u_wisps; uniform vec4 u_wispsAt; uniform bool u_below;
 ${CHARGE}
@@ -38,9 +39,7 @@ uint below(vec2 p, out vec2 at) {
   return uint(6 * t.y + t.x - (t.y > 0 ? 1 : 0) - (t.y > 4 ? 1 : 0));
 }
 #endif
-#ifdef LIFTED
-uniform sampler3D u_lifted;
-#endif
+${WITHIN}#ifdef LIFTED${LIFTED_AT}#endif
 struct Sheet { float c, z, s, c2, z2, s2;
 #ifdef GLOWS
   float g, g2;
@@ -67,8 +66,6 @@ Sheet sheet(vec2 p, float h) {
 #endif
   vec4 a = textureLod(u_gas, onMap(p), 0.0); return Sheet(a.x, a.y * u_unit, a.z * u_unit, 0.0, a.y * u_unit, a.z * u_unit AND(a.w, 0.0));
 }
-// how high the plane itself stands here: its slow warp
-float plane(vec2 p) { float r = length(p), k = clamp((r - u_warp.y) / u_warp.z, 0.0, 1.0); k *= k * (3.0 - 2.0 * k); return u_warp.x * k * k * (p.y * cos(u_warp.w) - p.x * sin(u_warp.w)) / max(r, 1e-3); }
 float stride(Sheet a, float e, float e2, float dz) {
   float n = 0.5 * abs(e) + 0.25 * max(a.s, u_least);
 #ifdef CLOSE
@@ -81,9 +78,6 @@ float area(float x) { float q = x * x; return sign(x) * sqrt(1.0 - exp(-q * (1.2
 // the mean of a bell (area one, this deep) between two heights
 vec4 bell(vec4 a, vec4 b, vec4 s) { vec4 d = b - a, u = 0.5 * (a + b) / s; return mix(0.5 * (area(b / (1.4142136 * s)) - area(a / (1.4142136 * s))) / mix(d, vec4(1.0), equal(d, vec4(0.0))), exp(-0.5 * u * u) / (2.5066283 * s), lessThan(abs(d), 0.02 * s)); }
 float bell(float a, float b, float s) { float d = b - a; if (abs(d) < 0.02 * s) { float u = 0.5 * (a + b) / s; return exp(-0.5 * u * u) / (2.5066283 * s); } return 0.5 * (area(b / (1.4142136 * s)) - area(a / (1.4142136 * s))) / d; }
-#ifdef LIFTED
-float lifted(vec2 p, float z) { return abs(z) < 0.95 && !off(p) ? textureLod(u_lifted, vec3(onMap(p), (z + 0.96) / 1.92), 0.0).x : 0.0; }
-#endif
 `;
 
 /** How many steps the haze's shares are given in, from a dark place's to the brightest one's. */
@@ -100,7 +94,7 @@ float sooner(vec4 l) { return min(u_sooner.x * log2(max((l.x + l.y + l.w) * u_so
 /** The rays: for every pixel the smooth light on its way to the eye (and how much of it is young light: the camera sets itself by that), and what the dust leaves of what lies behind. */
 export const RAYS_FS = `${PHOTO_HEAD}
 layout(location = 0) out vec4 o_light; layout(location = 1) out vec4 o_through;
-uniform vec2 u_middle, u_part; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_scale, u_high, u_shift;          // (u_middle: where the lens points; u_part: the corner of this part in the whole picture, u_high pixels high)
+uniform vec2 u_middle, u_part, u_picture; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_scale, u_high, u_shift;          // (u_middle: where the lens points; u_part: the corner of this part in the whole picture, u_high pixels high)
 uniform sampler2D u_light, u_haze;
 uniform vec3 u_dust, u_in, u_out, u_body, u_heart, u_aged, u_young, u_thin; uniform vec4 u_old, u_deep;
 uniform vec3 u_left[${SHARES}], u_less[${SHARES}];          // what is left of the old light and of the middle-aged stars', their drawn stars taken off, by how much sooner these end
@@ -124,7 +118,12 @@ void main() {
   ivec2 at = ivec2(gl_FragCoord.xy + u_part); uint h = (uint(at.x) * 374761393u + uint(int(u_high) - 1 - at.y) * 668265263u) & 0x7fffffffu; h = ((h ^ (h >> 13)) * 1274126177u) & 0x7fffffffu;
   float lot = fract(float(h & 0xffffu) / 65536.0 + u_shift);
   vec3 T = vec3(1.0), L = vec3(0.0), Y = vec3(0.0), P = vec3(0.0), p = o + t * d; float tau = 0.0, w = plane(p.xy); Sheet a = sheet(p.xy, p.z); float e = p.z - a.z, e2 = p.z - a.z2;
-  for (int n = 0; n < 240; n++) {
+#ifdef LIFTED
+  const int MOST = 420; vec2 over = within(o, d);
+#else
+  const int MOST = 240;
+#endif
+  for (int n = 0; n < MOST; n++) {
     vec3 k = vec3(p.xy, p.z / 0.75); float ds = min(stride(a, e, e2, d.z), 0.25 * length(k) + 0.03); if (n == 0) ds *= 0.3 + 0.7 * lot;
     vec3 q = p + ds * d, m = 0.5 * (p + q); Sheet g = sheet(q.xy, q.z); float wq = plane(q.xy), f = q.z - g.z, f2 = q.z - g.z2, A = p.z - w, B = q.z - wq, r = length(m.xy);
     // the light of this step: the old disc, the bar and the bulge, the heart
@@ -139,7 +138,7 @@ void main() {
     float u2 = bell(e2, f2, 0.5 * (a.s2 + g.s2)), G2 = 0.5 * (a.g2 + g.g2); rho += 0.5 * (a.c2 + g.c2) * u2; if (G != 0.0 || G2 != 0.0) { pink = G * bell(e, f, max(s, u_deep.w)) + G2 * u2; G += G2; }
 #endif
 #ifdef LIFTED
-    rho += lifted(m.xy, 0.5 * (A + B));
+    rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));
 #endif
     tau += rho * ds; vec3 k0 = exp(-max(tau, 0.0) * u_dust), W = 0.5 * ds * (T + k0); L += W * j; float dense = 0.395 * max(G, 0.0) / max(0.5 * (a.s2 + g.s2), 1e-3); P += W * pink * mix(u_rose, u_salmon, dense / (dense + 25.0)); Y += W * (l.w * u.y * u_aged * mix(u_less[i], u_less[i + 1], few) + hz.x * u.z * u_young + hz.y * u.w * u_thin);
     T = k0; t += ds; p = q; w = wq; a = g; e = f; e2 = f2;
@@ -209,7 +208,7 @@ bool inPicture(vec3 p, out vec3 at) { p -= u_target; float d = u_distance + dot(
 vec3 before(vec3 p) {
   vec3 d = normalize(u_target - u_forward * u_distance - p); float tau = 0.0; Sheet a = sheet(p.xy, p.z); float e = p.z - a.z, e2 = p.z - a.z2;
 #ifdef LIFTED
-  float A = p.z - plane(p.xy);
+  float A = p.z - plane(p.xy), far = dot(p - u_target, u_forward), t = -far / dot(d, u_forward); vec2 over = within(p + t * d, -d), k = (u_middle + u_focal / (u_distance + far) * vec2(dot(p - u_target, u_right), dot(p - u_target, u_up))) / (2.0 * u_half);
 #endif
   for (int n = 0; n < 200; n++) {
     if (dot(p.xy, p.xy) > 384.0 || (abs(p.z) > u_top && p.z * d.z > 0.0) || tau > 14.0) break;
@@ -218,7 +217,7 @@ vec3 before(vec3 p) {
     rho += 0.5 * (a.c2 + g.c2) * bell(e2, f2, 0.5 * (a.s2 + g.s2));
 #endif
 #ifdef LIFTED
-    float B = q.z - plane(q.xy); rho += lifted(0.5 * (p.xy + q.xy), 0.5 * (A + B)); A = B;
+    float B = q.z - plane(q.xy); rho += lifted(k, t - 0.5 * ds, over, 0.5 * (p + q), 0.5 * (A + B)); A = B; t -= ds;
 #endif
     tau += rho * ds; p = q; a = g; e = f; e2 = f2;
   }
