@@ -4,9 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { airThickness, inventedAir, deckOver, mapAir, dustOf, dustShare, methaneHaze, DUST_DEPTH, METHANE_DEPTH, EARTH_GASES, type Gases } from '../src/globe3d/air.ts';
-import { air, EARTH_AIR } from '../src/globe3d/scene.ts';
+import { air, EARTH_AIR, DEFAULT_LOOK } from '../src/globe3d/scene.ts';
 import { inventedWorld, PLANETS } from '../src/globe3d/worlds.ts';
-import { HAZE_HIGH, HAZE_LAYER, starColour, adaptedColour } from '../src/globe3d/light.ts';
+import { HAZE_HIGH, HAZE_LAYER, ECLIPSE_SKY, starColour, adaptedColour } from '../src/globe3d/light.ts';
 import { specOf, dryGround } from '../src/ui/globe-paint.ts';
 import { photoFirst, PHOTO_LATER } from '../src/ui/globe-heat.ts';
 import { newDefinition, canonicalDefinition, type PlanetDefinition, type PresetId } from '../src/planet/model/definition.ts';
@@ -166,7 +166,10 @@ test("(D1071, D1072) the day's edge in the scene's program: a cloud lit where it
   const seen = (mu: number, flat: number, withLight: number) => { const lean = Math.min(1, 0.3 * flat); return (mu + lean * withLight * Math.sqrt(1 - mu * mu)) / Math.sqrt(1 + lean * lean); };
   assert.ok(seen(0, 2, 1) > 0.45 && seen(0, 2, 1) < 0.55 && seen(0, 2, -1) < 0 && seen(0.05, 0, 1) === 0.05);
   // (The Moon's shadow: no sunlight, two thousandths of the sky's own light; outside it and by day exactly as it was.)
-  assert.match(src, /float eclipseSky\(float ecl\) \{ return ecl \+ \(1\.0 - ecl\) \* 0\.002; \}/);
-  const sky = (ecl: number) => ecl + (1 - ecl) * 0.002;
-  assert.equal(sky(1), 1); assert.equal(sky(0), 0.002);
+  assert.match(src, /float eclipseSky\(float ecl\) \{ return ecl \+ \(1\.0 - ecl\) \* u_eclSky; \}/);
+  // (By measure in true light; eight times that in the look, whose eye opens less far than a real one.)
+  assert.equal(ECLIPSE_SKY.true, 0.002); assert.equal(ECLIPSE_SKY.look, 8 * ECLIPSE_SKY.true);
+  assert.equal(DEFAULT_LOOK.eclSky, ECLIPSE_SKY.look);
+  const sky = (ecl: number, k: number) => ecl + (1 - ecl) * k;
+  assert.equal(sky(1, ECLIPSE_SKY.look), 1); assert.equal(sky(0, ECLIPSE_SKY.look), 0.016);
 });

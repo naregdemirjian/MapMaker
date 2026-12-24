@@ -30,7 +30,7 @@ export interface Atmosphere {
 export interface Look {
   relief: number; glintRough: number; glint: number; lights: number; cloudGain: number; cloudH: number; cloudShadow: number;
   albedoGain: number; saturation: number; ovMode: number; ovOpacity: number; starGain: number; coronaGain: number;
-  fill: number; cloudCover: number; seed: number; sea: number; ice: number; moist: number; bands: number; glow: number;
+  fill: number; cloudCover: number; eclSky: number; seed: number; sea: number; ice: number; moist: number; bands: number; glow: number;
   lightTint: Vec3; oceanTint: Vec4; landTint: Vec4; airglow: Vec3; palette: Vec3[];
   ring: { inner: number; outer: number; opacity: number; color: Vec3; tint?: boolean } | null;
   /** (D448) How much of the stars as points shows (1 all): far out they give way to the nearby stars drawn where they are. */
@@ -310,12 +310,30 @@ export class GlobeRenderer {
     return t;
   }
 
-  private mips(t: WebGLTexture) {
+  private mips(t: WebGLTexture, target: number = this.gl.TEXTURE_2D) {
     const gl = this.gl;
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    gl.bindTexture(target, t);
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(target);
+    if (this.aniso) gl.texParameterf(target, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  }
+
+  /**
+   * (D1080) The clouds' picture is a picture of layers (the Earth's photograph one layer; an invented planet's weather
+   * two, weather-gl.ts): the card reads it as such, whichever it is. A clear one for where there is none.
+   */
+  private noLayers: WebGLTexture | null = null;
+  private blankLayers(): WebGLTexture {
+    if (!this.noLayers) {
+      const gl = this.gl, t = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, 1, 1, 1);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+      this.noLayers = t;
+    }
+    return this.noLayers;
   }
 
   /** A picture made elsewhere on this card, kept under a name (what was there under it is let go). */
@@ -338,13 +356,15 @@ export class GlobeRenderer {
   uploadSlices(name: string, img: ImageBitmap, channels: 'rgb' | 'r' | 'rgba', rowsPerSlice = 512, wrap: 'repeat' | 'clamp' = 'repeat'): (() => Promise<boolean>) & { cancel: () => void } {
     const gl = this.gl, w = img.width, h = img.height;
     const t = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    const levels = Math.floor(Math.log2(Math.max(w, h))) + 1;
-    gl.texStorage2D(gl.TEXTURE_2D, levels, channels === 'rgb' ? gl.SRGB8_ALPHA8 : channels === 'rgba' ? gl.RGBA8 : gl.R8, w, h);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    // (D1080) The clouds' picture: one layer of a picture of layers (the scene reads the clouds as such).
+    const layered = name === 'clouds', target = layered ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D;
+    gl.bindTexture(target, t);
+    const levels = Math.floor(Math.log2(Math.max(w, h))) + 1, kind = channels === 'rgb' ? gl.SRGB8_ALPHA8 : channels === 'rgba' ? gl.RGBA8 : gl.R8;
+    if (layered) gl.texStorage3D(target, levels, kind, w, h, 1); else gl.texStorage2D(target, levels, kind, w, h);
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_S, wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     let y = 0, done = false;
     const step = async () => {
       if (y >= h) return true;
@@ -352,14 +372,15 @@ export class GlobeRenderer {
       const slice = await createImageBitmap(img, 0, y, w, rows, { colorSpaceConversion: 'none', premultiplyAlpha: channels === 'rgba' ? 'premultiply' : 'none' });
       // (The picture may have been let go meanwhile: a newer one took its place.)
       if (!gl.isTexture(t)) { slice.close(); return true; }
-      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.bindTexture(target, t);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, rows, channels === 'r' ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, slice);
+      if (layered) gl.texSubImage3D(target, 0, 0, y, 0, w, rows, 1, channels === 'r' ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, slice);
+      else gl.texSubImage2D(target, 0, 0, y, w, rows, channels === 'r' ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, slice);
       slice.close();
       y += rows;
       if (y < h) return false;
-      this.mips(t);
+      this.mips(t, target);
       this.keep(name, t);
       done = true;
       return true;
@@ -627,7 +648,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const texOf: Record<string, WebGLTexture | undefined> = { u_transLUT: this.trans!.tex, u_msLUT: this.msT!.tex, ...f.textures };
     ['u_transLUT', 'u_msLUT', ...slots].forEach((name, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
-      gl.bindTexture(gl.TEXTURE_2D, texOf[name] ?? this.blank);
+      if (name === 'u_clouds') gl.bindTexture(gl.TEXTURE_2D_ARRAY, texOf[name] ?? this.blankLayers());
+      else gl.bindTexture(gl.TEXTURE_2D, texOf[name] ?? this.blank);
       gl.uniform1i(u(name), i);
     });
     const has = (n: Slot) => (f.textures[n] ? 1 : 0);
@@ -684,7 +706,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
       ['u_cloudH', L.cloudH], ['u_cloudShadow', L.cloudShadow], ['u_albedoGain', L.albedoGain], ['u_saturation', L.saturation],
       ['u_ovOpacity', L.ovOpacity], ['u_starGain', L.starGain], ['u_coronaGain', L.coronaGain], ['u_fill', L.fill],
       ['u_cloudCover', L.cloudCover], ['u_seed', L.seed], ['u_sea', L.sea], ['u_ice', L.ice], ['u_moist', L.moist],
-      ['u_bands', L.bands], ['u_glow', L.glow],
+      ['u_bands', L.bands], ['u_glow', L.glow], ['u_eclSky', L.eclSky],
     ];
     for (const [k, v] of ones) gl.uniform1f(u(k), v);
     gl.uniform3fv(u('u_lightTint'), L.lightTint); gl.uniform4fv(u('u_oceanTint'), L.oceanTint); gl.uniform4fv(u('u_landTint'), L.landTint);
@@ -977,7 +999,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     this.dropStars();
     if (this.airFb) { gl.deleteTexture(this.airFb.tex); gl.deleteFramebuffer(this.airFb.fb); }
     gl.deleteTexture(this.blankAir);
-    gl.deleteTexture(this.blank);
+    gl.deleteTexture(this.blank); gl.deleteTexture(this.noLayers);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }
