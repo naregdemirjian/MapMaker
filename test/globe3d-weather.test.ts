@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   coverAsked, coverByMonth, circulationOf, stormsOf, prepareWeather, weatherFields, weatherSteps, meanWind, windField, latOfRow, turnover, holdMm,
-  EARTH_OMEGA, FIELD_W, FIELD_H, WIND_W, WIND_H, TRACE_STEPS, type WeatherSpec,
+  EARTH_OMEGA, FIELD_W, FIELD_H, WIND_W, WIND_H, TRACE_STEPS, type WeatherSpec, thinAir,
 } from '../src/globe3d/weather.ts';
 
 const W = 64, H = 32, DEG = Math.PI / 180;
@@ -171,15 +171,31 @@ test('the weather of a moment for the card: pictures by place, within their rang
   assert.deepEqual(r.value.a, f.a); assert.deepEqual(r.value.paths, f.paths);
 });
 
-test('by kind of world: a slow turner and a world with one face to its star have weather without storm belts; a brighter cloud where the planet\'s clouds are brighter', () => {
+test('by kind of world: a slow turner has weather without storm belts, a world with one face to its star its thick cloud under the star; a brighter cloud where the planet\'s clouds are brighter', () => {
   for (const more of [{ hadleyDeg: 90, cells: 1, omega: EARTH_OMEGA / 240 }, { locked: true, hadleyDeg: 90, cells: 1 }] as Partial<WeatherSpec>[]) {
     const s = spec(more), f = weatherFields(prepareWeather(s), s.lambda[0]);
-    let belt = 0;
-    for (let k = 0; k < f.b.length; k += 4) belt = Math.max(belt, f.b[k]);
-    assert.equal(belt, 0);
+    let most = 0, least = 1, over = 0, towers = 0;
+    for (let k = 0; k < f.b.length; k += 4) { most = Math.max(most, f.b[k]); least = Math.min(least, f.b[k]); if (f.b[k] > 0.5) over++; towers = Math.max(towers, f.b[k + 3]); }
+    // (A slow turner: no belt anywhere. One face to its star: the rising air about the point under the star stands
+    // in the belts' place, a round field some 40 degrees wide and nowhere else, its towers in the middle.)
+    const share = over / (f.b.length / 4);
+    if (more.locked) { assert.ok(most > 0.95 && least < 1e-3 && share > 0.02 && share < 0.25, `${most} ${least} ${share}`); assert.ok(towers > 0.5, `${towers}`); }
+    else assert.equal(most, 0);
     for (const v of f.a) assert.ok(Number.isFinite(v));
   }
   assert.ok(weatherFields(prepareWeather(spec({ cloudAlbedo: 0.7 })), 0).bright > weatherFields(prepareWeather(spec()), 0).bright);
+  // (One face to its star: far more of the sky covered under the star than at the day's edge or over the night
+  // side, and as much in all as the planet's setting asks.)
+  {
+    const s = spec({ locked: true, hadleyDeg: 90, cells: 1 }), by = coverByMonth(s), c = by.cover[0], at = (lat: number, lon: number) => c[Math.floor(((90 - lat) / 180) * s.H) * s.W + Math.floor(((lon + 180) / 360) * s.W)];
+    assert.ok(at(0, 0) > at(0, 90) + 0.25 && at(0, 0) > at(0, 179) + 0.25 && at(30, 20) > at(30, -120), `${at(0, 0)} ${at(0, 90)} ${at(0, 179)}`);
+    let sum = 0, weight = 0;
+    for (const m of by.cover) for (let j = 0; j < s.H; j++) { const w = Math.cos(latOfRow(j, s.H) * Math.PI / 180); for (let i = 0; i < s.W; i++) { sum += m[j * s.W + i] * w; weight += w; } }
+    assert.ok(Math.abs(sum / weight - by.asked) < 0.01, `${sum / weight} ${by.asked}`);
+  }
+  // (Thin air holds thin cloud: veils at Mars's pressure, the Earth's own from half a bar up.)
+  assert.equal(thinAir(1), 1); assert.equal(thinAir(0.5), 1); assert.ok(thinAir(0.006) < 0.15 && thinAir(0.006) >= 0.1); assert.ok(thinAir(0.1) > thinAir(0.02));
+  assert.ok(weatherFields(prepareWeather(spec({ pressureBar: 0.006 })), 0).bright < 0.2 * weatherFields(prepareWeather(spec()), 0).bright);
 });
 
 // ---- The app's side (src/ui/globe-weather.ts): which planets have weather, and what it is made from.

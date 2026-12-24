@@ -3,7 +3,138 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
-### D1060. An invented planet's own weather, made into a cloud picture on the card (24 December 2026; being built, switched off)
+### D1064. What a drawing costs the card on Windows: the clouds add 0.3 s; the hot world's 10 s is the check's own (24 December 2026)
+
+**Why.** The step's marks: say what the clouds add to the time to be ready on Windows (an invented planet's under 4 s),
+find the cause of a hot world's 10 s; and the main session's question: the Earth's scene was "prepared by the card"
+after 5.3 and 6.7 s in the sky's two runs, where the light's had 1.7 and 1.9 s: whose is it?
+
+**What.** The Windows check (`e2e/globe-direct3d.e2e.ts`) now also (1) compiles each scene program alone at its end,
+as it is and with single parts left out ("to prepare, …"; a constant written into the text, so that no stored program
+is reused); (2) notes when the view itself first asks for a kind's programs and first finds them prepared ("found
+prepared by the view"); (3) makes an invented planet's weather and shows its clouds: the weather's own programs go
+through Direct3D only here (the marks: its clouds are in the picture, as much of the sky as asked).
+
+**Measured**, two runs (51591223039 before the switch, 51612161257 with everything on; both passed; the test machine
+has no card: Direct3D in software). Ready after 5.6 and **4.9 s** (the light's runs 6.4 and 6.9, the sky's 5.7 and
+6.7): no later than before. Each program alone: the Earth's scene 1.5 and 1.2 s (without the clouds' fine shapes 1.2
+and 1.0), an invented planet's 1.8 and 1.3 s (1.5 and 1.1), a hot world's 2.3 and 1.7 s (without all of its heat 1.8
+and 1.4), a hot world's air 0.2 s, the Earth's air 0.1 s. So **the clouds add 0.2 to 0.3 s to a scene's program**.
+By the page's timer: the Earth's scene prepared after 1.8 and 2.1 s, **an invented planet's after 3.2 and 2.9 s**
+(under 4), a hot world's after 10.4 and 8.8 s. **An invented planet's weather** (second run; a picture 2,048 dots
+wide): reckoned after 3.4 s, its programs prepared after 4.8 s (so under a second and a half for them: nothing in
+them is unrolled into minutes), its picture whole after 6.5 s; 64.6 % of the sky asked, 64.3 % drawn. The planet
+itself shows as soon as before; its clouds come those seconds later.
+
+**The Earth's 5.3 and 6.7 s** in the sky's runs: the second of them had the same program, to the letter, that read
+1.8 s in the run after. The reading is the moment the page's timer gets its answer, and while the globe opens the
+page is busy reading the pictures: in the two slow runs it comes with "ready after" (5.3 of 5.7 s, 6.7 of 6.7 s). So
+it is not the program, the clouds' or anyone's: most likely the timer waits while the pictures are read (a guess as
+to which; the sky's larger picture is among them). The globe is ready no later.
+
+**The hot world's 10 s** is the check's way of counting, not the app's. Its program takes 1.7 to 2.3 s alone. The
+check gives it to the card early (D1010, as the app does for a planet that may glow) and then draws another planet,
+in software, seconds a picture: the card's answer waits behind those pictures, and the timer counts from the early
+asking. The view found the hot kind prepared the moment it first asked (0.0 s). "Drawn 9.4 s after it was asked for"
+is the flight to the night side, the eye settling in the dark and the check's pauses: in this container, where
+programs are prepared at once, the same step took 10.7 s. Nothing to mend in the app. On a real card: not measured.
+
+### D1063. After the graphics card lets go of the globe, the map is on it again (24 December 2026)
+
+**Why.** Found by looking, while the Windows check was tried here: the test machine's card let go of the globe's
+drawing, the globe was made again (D437), and in "Your map" it came back as the photograph's bare ground with no map
+on it, until the map was changed. On a user's computer the same follows a driver's reset or a laptop changing cards.
+
+**Cause.** The app remembered that the map's picture had been given to the globe (`flat.base` in
+`src/ui/globe-state.ts`) and gave it only when the map changed; the new globe had never had it.
+
+**What.** When the card lets go, what is remembered of the map's pictures is forgotten with the drawing (and the
+drawers' kept ground let go): the globe made again is given them anew. An own planet's ground, relief and weather
+were given anew already (tried: its clouds are back after the same).
+
+**Checked** in the test browser, the card made to let go (`WEBGL_lose_context`): before the mend the Earth came back
+without its map, with it the map is there (pictures: `step3/8-card-reset.jpg`); an own planet as photographed comes
+back with its ground and clouds, the same picture.
+
+### D1062. Own planets' clouds in the app: switched on; a planet with weather opens as photographed (24 December 2026)
+
+**Why.** The step's last change: until here the clouds were built behind a switch that was off (`OWN_CLOUDS_DEFAULT`),
+so that every state on the branch was sound for the sky's session beside it.
+
+**What.** (1) **The switch is on.** An own planet with air has its weather in "Photo" (and the two other looks lit by
+its star): made when its globe opens (its numbers in slices of the app's own thread, its picture in strips on the
+card: the planet shows without clouds for a moment, then with them), kept on the card with its other pictures, made
+again for another month of its year. Its shadows fall on the ground.
+(2) **The Look panel** has for such a planet the section the Earth has: "Clouds" (on and off), "Amount", "Clouds'
+shadows"; a kept look holds the three. **A look kept before** stays without clouds: its ground clear, as it was kept
+(`cleanLooks`). "Your map" and the other looks lit by a lamp never show clouds.
+(3) **Opens as photographed** (`photoFirst`, D1013's rule widened as its entry said): a planet with nothing drawn on
+it where the photograph has what its map has not: weather of its own, a ground that may glow, or no air. So every
+kind of the Planet Studio's but the scorched one (too hot for clouds of water, not hot enough to glow: as before),
+and a quick planet **but for three kinds** (`PHOTO_LATER`): an Ice planet and a Volcanic one, whose land by the climate
+models (the photograph's ground, D169) is dark rock where their map has ice or red ground, so the planet's kind is
+lost in the photograph; and a gas giant, which has no weather made here and is washed out under the Earth's blue air
+until it has air of its own (the step's third part). They open as "Your map", as before; so does a planet whose
+clouds are set to none, and a map that is no planet. A planet with anything drawn on it, or with a look chosen for
+it, opens as it did.
+
+**Seen** (the test browser; `step3/`). The control room's seven in both looks and as they open (`3-seven.jpg`):
+Earth-like, Hot desert and the Planet Studio's planet open as photographed, the richer picture; the Barren moon as
+before; Ice, Volcanic and the gas giant stay with their map (their photograph is on the sheet). By kind
+(`2-kinds.jpg`): Earth-like, ocean, desert (clear over its dry land), frozen (white on white, swirls faint), one
+face to its star (the shield under the star), a slow turner (no belts), one turning the other way, thin air (veils),
+no air (none). Close (`6-own-close.jpg`): low orbit, 2,500 km down, the day's edge, the panel.
+**Dot for dot** (`kit/earth-views.mjs`, `solar-views.mjs`, the camera "Everything visible", against a copy of the app
+without this step): the Earth from afar, its Moon, eclipses and night, and the real planets, 27 views, are the same
+dot for dot; the two views of the Earth close in differ, as meant (D1061); the galaxy far out differs by the galaxy
+area's own change since (the same build draws it the same twice).
+**Speed** (software, ratios only; `kit/clouds/cloud-time.mjs`): an own planet's picture with its clouds takes 0.86 to
+1.17 times the Earth's with its own, view for view (readings wander by a tenth; what the clouds alone cost is too small
+there to split finer).
+**Not checked**: a real card (how long the 8,192 picture takes there is a guess: a second or two on a good card,
+longer where every frame comes late). **Tests**: `test/globe3d-weather.test.ts`, `test/globe3d-invented.test.ts`.
+
+### D1061. Clouds close in: fine shapes made on the card as the picture is drawn; the Earth's too (24 December 2026)
+
+**Why.** From 2,500 km straight down the trial's clouds were soft blobs out of focus, and the real Earth's own are
+blocks and blur from 410 km: a cloud picture has a dot of 5 to 10 km, and a screen dot there is under 1 km.
+
+**What.** (1) **A wider picture**: an invented planet's weather is made 8,192 dots wide where the card takes pictures
+of 16,384 (a dot 4.9 km on a planet the Earth's size; 89 MB on the card with its smaller copies), else 4,096, else
+2,048 (`cloudPictureWidth`); in strips while the globe is drawn, as many rows a frame as keep its pace.
+(2) **Fine shapes** (`cloudFine`, `shaders.ts`; no picture read, so no program reads more pictures than before):
+points strewn by lot through the planet's body, a soft dome about each, in three sizes (the largest a little over a
+dot of the picture, each next one 2.4 times smaller). By the picture's second number: **a sheet** is thick and thin
+in soft lumps; **a deck** a pavement of soft cells with thin dark cracks; **heaps** stand as single clouds, as much
+of the sky as the picture says and no more. They fade in as a screen dot gets smaller than a third of a cell (with
+the wide picture from about 2,500 km down) and are gone from afar: there the picture alone, as before.
+(3) **Their light**: a cloud is lit by its own slopes (thicker is higher: toward the star its lit side, away from it
+its shaded side), and a made cloud's body goes from a thin veil one sees the sea through to a bright tower (0.66 to
+1 of the cloud's white by its thickness; the Earth's photograph keeps its 0.75 to 1). Shadows on the ground by the
+same fine shapes.
+(4) **The Earth's own clouds** (its photograph says nothing of kinds): thick cloud keeps a lumpy top, thin cloud
+breaks into single lumps with clear sea between, where the photograph has only a blur. From afar the Earth is dot
+for dot as it was (D1062).
+(5) **On the move** (a quick picture) the largest lumps alone and no fine shadows; the sharp picture has them whole.
+
+**Measured.** Speed in the test browser (software, ratios only; `kit/light/light-time.mjs`, the Earth before and
+now): a quick picture 1.02 (whole), 1.07 (the Station's height), 1.09 (straight down) times what it took, a sharp one
+0.97, 1.03, 1.15; before (5) a quick picture straight down took 1.34 times. On Windows: D1064.
+
+**Tried and not kept.** Four forms before this one: smoothed noise in worms (soft, no single clouds); round puffs each
+by its own lot (confetti, all of one size); cells summed and cut at one level (cobblestones); a tile of small shapes
+in a picture of its own (a 17th picture where everything is drawn at once: over D437's 16). For the Earth: the
+sheet's lumps on all of its clouds (a cracked mosaic over every deck: `step3/4-earth-near.jpg` has what is kept).
+
+**Not good enough, said plainly** (`step3/5-near.jpg`, beside NASA's satellite pictures of the same places at the same
+scale). The made-up weather is picked out at a glance close in. From 410 km its heaps are flecks of much one size
+strewn evenly, where the real sea has streets of tiny clouds, bright solid clusters and wide clear water; from
+2,500 km its tropics are a curdled mass where the Earth has lines and clusters, and a storm's band is brushed fur
+where the real one is a solid front with a field of open cells behind it; nowhere has a cloud a body, or a shadow
+beside it. The Earth's own gain close in is real but modest. What it would take: cloud with height (layers, or a
+short march through a slab) and sizes over a wider range.
+
+### D1060. An invented planet's own weather, made into a cloud picture on the card (24 December 2026)
 
 **Why.** Step 3 of the overhaul, its first part: clouds on the user's own planets, as good to look at as the Earth's
 (`step3/BRIEF.md`). The trial's recipe was the start; what it fell short in is named in the brief.
@@ -12,29 +143,36 @@ what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.
 (1) `src/globe3d/weather.ts`, numbers only: **how much cloud and where** (the rule of BRIEF.md section 3 on the planet's
 own months: rain against what its air holds, cool seas, sinking air; then as much of it as the planet's own cloud
 setting asks, by one power on the clear share); **its circulation** (storm belts between its cells; a storm's size by
-the Rossby radius: its turning, gravity and air; as many storms as go round a belt; none on a slow turner or a world
-with one face to its star, whose air is drawn to the point under the star); **its storms by lot** (the same for the
-same planet), their winds, and the air traced back through them in sixteen steps: that draws the fronts' spirals.
+the Rossby radius: its turning, gravity and air; as many storms as go round a belt; none on a slow turner); **its storms
+by lot** (the same for the same planet), their winds, and the air traced back through them in sixteen steps: that
+draws the fronts' spirals. **By kind**: a world with one face to its star has a thick shield of cloud about the point
+under the star, 40 degrees out, and clearer skies from the day's edge over the night side (`ONE_FACE`: as such worlds'
+climate models have it, not measured anywhere); thin air holds thin cloud (`thinAir`: by the square root of the
+pressure under half a bar; Mars's air gives veils one sees the ground through).
 (2) `src/globe3d/weather-gl.ts`: the card makes the picture from that (three goes: each kind's measure, the share of
-places above each value by latitude, the picture), 4,096 wide where the card can, **two numbers a place: how thick
-(R), and of what kind (G: 0 a sheet, a half heaps, 1 a deck)**. Sheets in the storm belts, drawn out along the
-traced air; towers along the rain's line and over warm wet land; heaps over the open sea, in dots, arcs and rings;
-decks over cool seas under sinking air. In strips, one between two of the app's pictures, so the globe does not halt.
+places above each value by latitude, the picture), **two numbers a place: how thick (R), and of what kind (G: 0 a
+sheet, a half heaps, 1 a deck)**. Sheets in the storm belts, drawn out along the traced air and frayed at their
+edges; towers in clusters along the rain's line and over warm wet land, their anvils thin downwind; heaps over the
+open sea in fields with clear seas between, in flowers and open rings where cold air runs over warmer sea; decks over
+cool seas under sinking air; flat sheets where it freezes. **Every kind follows the curve of the Earth's own cloud
+picture** (how much of the sky is how thick), so the weather is as heavy as the Earth's: measured by 10 degrees of
+latitude against that picture (`kit/clouds/earth-spec.ts`, the Earth's own climate in): mean thickness 0.200 (the
+Earth's 0.214), thicker than 0.05 on 59.4 % (59.1), than 0.3 on 27.8 % (31.3), than 0.6 on 7.8 % (10.3).
 (3) The scene (`shaders.ts`): the invented planets' programs read the clouds' picture (**11 and 13 pictures of 16**;
 the Earth's 14, a real planet's 8, everything 16, as before); a frame says `cloudsMade` (the Earth's and the real
 planets' frames are key for key as they were).
 (4) `src/ui/globe-weather.ts`: the app hands the globe the planet's climate from the Planet Studio's own products
-(`temperature`, `climate`: read, not changed); a generated planet's from the same models on its own heights (D169).
+(`temperature`, `climate`: read, not changed); a quick planet's from the same models on its own heights (D169).
 No weather without air (under 0.001 bar), with a cloud setting of nought, on ground hotter than 380 K, on a barren
-moon or a gas giant.
+moon or a gas giant. The picture is made for the month of the date shown; a still and a film wait for it.
 
-**Switched off** while it is built: `OWN_CLOUDS_DEFAULT` in `globe-weather.ts` (the kit: `OWN_CLOUDS=1`). The picture
-is made for the month of the date shown; a still and a film wait for it. Drift and seasons between months are the
-next session's.
+**Measured.** Reckoning in the app's own thread: 70 ms to prepare, 650 ms in 36 slices of 40 ms at most. Cover asked
+64.5 %, drawn 64.4. The card's part in the test browser (software): 23 s at 4,096 dots wide; **a real card's is not
+known**. **Tests**: `test/globe3d-weather.test.ts` (eleven), the shader test's counts.
 
-**Measured so far.** Reckoning in the app's own thread: 70 ms to prepare, 650 ms in 36 slices of 40 ms at most. The
-card's part in the test browser (software): 3 s and 20 s; a real card's is not known. Cover asked 64.5 %, drawn 64.0.
-**Tests**: `test/globe3d-weather.test.ts` (seven), the shader test's counts.
+**Tried and not kept.** Worms of smoothed noise for the fronts (even brush strokes, the trial's fault). Towers as
+billows alone (small dots: the great clusters went). Heaps at half the Earth's thickness with thin poles (measured:
+mean 0.105 against 0.214; from afar a planet looked dusted, not clouded).
 
 ### D1044. The Windows check's clock stands at one moment (24 December 2026)
 

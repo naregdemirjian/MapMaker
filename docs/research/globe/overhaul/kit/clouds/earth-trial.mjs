@@ -6,6 +6,7 @@
 import { startServer, launch, newPage, newProjectWithMap, wait } from '../../../../../../scripts/ui-shots/lib.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ownClouds } from './own.mjs';
 const [OUT, PORT, SHOTS, SPEC] = process.argv.slice(2);
 mkdirSync(OUT, { recursive: true });
 const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s]`, ...a);
@@ -17,6 +18,8 @@ const ready = async () => {
   await page.waitForFunction(() => document.querySelector('[data-testid=globe-panel]')?.dataset.kind === 'sharp' && (window.__globe?.settled?.() ?? true), null, { timeout: 600000, polling: 500 }); await wait(page, 500);
 };
 try {
+  // (OWN_CLOUDS=0: without the fine shapes close in, as the Earth was before them.)
+  await ownClouds(page);
   await newProjectWithMap(page, srv.base, 'Clouds', 'earth');
   await page.getByTestId('view-button').click(); await wait(page, 300); await page.getByTestId('view-globe').click(); await ready();
   await page.getByTestId('globe-look-quick').selectOption('photo'); await ready();

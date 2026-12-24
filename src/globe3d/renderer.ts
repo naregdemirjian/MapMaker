@@ -634,7 +634,10 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform1f(u('u_hasDay'), has('u_day')); gl.uniform1f(u('u_hasNight'), has('u_night'));
     gl.uniform1f(u('u_hasClouds'), has('u_clouds')); gl.uniform1f(u('u_hasNrm'), has('u_nrm'));
     gl.uniform1f(u('u_cloudMade'), f.cloudsMade ? 1 : 0);
-    gl.uniform1f(u('u_cloudFine'), f.cloudsMade || f.cloudsFine ? 1 : 0);
+    // (D1061) The clouds' fine shapes: whole in a sharp picture; in a quick one, drawn on the move, their largest
+    // lumps alone and no fine shadows (one reckoning of the strewn points a place where the sharp picture has six:
+    // the globe's pace comes first).
+    gl.uniform1f(u('u_cloudFine'), f.cloudsMade || f.cloudsFine ? (q.air > 0 ? 0.5 : 1) : 0);
     gl.uniform1f(u('u_hasOverlay'), has('u_overlay')); gl.uniform1f(u('u_hasMoonTex'), has('u_moonCol'));
     gl.uniform1f(u('u_hasStars'), has('u_stars')); gl.uniform1f(u('u_hasRingTex'), has('u_ringTex'));
     gl.uniform3fv(u('u_airglow'), f.look.airglow);

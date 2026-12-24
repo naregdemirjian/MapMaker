@@ -108,11 +108,14 @@ try {
         large,
         two: large ? { 'before-star': before, 'star-edge': { pos: mul(at(out), -R / Math.sin(8 * deg)), fwd: at(out - 7), up: n, fov: 58 } } : {},
         face: large ? before : { pos: mul(s, R + 2600), fwd: s, up: n, fov: Math.min(15, Math.max(1.5, (6 * half) / deg)) },
+        // (D1061) The lit face whole, from over the point under the star: where a one-faced world's cloud stands.
+        lit: { pos: mul(s, R * 3.6), fwd: mul(s, -1), up: n, fov: 40 },
         // (The fixed setting at which the star's face is at half the picture's 1.)
         faceStops: Math.max(-24, Math.round(2 * (g.settings.trueStops - Math.log2(Math.max(...f.sun.L, 1e-30) / 0.5))) / 2),
       };
     });
     const place = async (view, n) => { await page.evaluate((to) => window.__globe.goTo(to, true), view); await ready(); await shot(`${n}-${tag}`); };
+    await place(more.lit, 'lit-face');
     for (const [n, view] of Object.entries(more.two)) {
       await place(view, n);
       // (With SIZES=1: the same view as a still at four sizes, to see that the picture is the same whatever its size
