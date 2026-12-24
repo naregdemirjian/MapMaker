@@ -46,11 +46,10 @@ turn, three seconds apart: each step is over before the next but one sets off, w
 **Tried and not kept**: every step longer than a change's own time cut to it: two fronts in turn, two seconds apart, stopped for half a
 second at every step (hence the 1.4; an even run goes on to 1.55, as months differ by a tenth). A step with little time given all of
 it as the film catches up: the next lone change came half a second late.
-
 **Left**: Napoleon's Poland is there in half a second: the last of a quick run, at the run's pace (D9006).
 
-**Checked**: the kept checks are under way.
-
+**Checked**: all the kept checks (the yard's marks as before; one scene of dissolving patches wavers by itself, with the software before
+too). By lot: an event's own seconds never shown for less (0 of 882); 4,964 changes of speed and pauses of Play, none with a jump.
 **Held by** `border-fronts` (new, 5 tests), `border-pace`. **Shared file**: `map-renderer.ts` (`shotStates`).
 
 ### D9030. An event's own seconds are shown whole, and a border told longer is never there sooner (24 December 2026)
