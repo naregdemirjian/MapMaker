@@ -367,7 +367,9 @@ larger map, flat and in 3D, and as a poster.
   zones hatched in the power's colour with a lit edge (`territory.kind: hatch`); stars as blips, capitals and major
   stars in corner brackets (`stars.kind: blips`); tags in capitals of a fixed-width face with a line of the star's own
   data (class, brightness, height); routes bright and thin; reach rings dashed and labelled; a header strip with the
-  map's name, scale and where the view stands (`frame.kind: display`). A slight glow of a lit screen.
+  map's name, scale and where the view stands (`frame.kind: display`). A slight glow of a lit screen. (As built,
+  D6015: the rings and bearings are a kind of grid, `grid.kind: bearings`; the header holds the title and the map's
+  own facts, not where the view stands; the scale is a panel of its own.)
 - **Route diagram** (travel). Routes as thick lines, each in a strong colour of its own, with round joins
   (`routes.kind: diagram`); stops as white discs with a dark ring, shared stops joined; distances along the legs;
   stars off every route small, faint and unnamed (a setting); powers as the faintest tints or off; the key lists the
@@ -401,6 +403,15 @@ asks `src/render-engine/star-templates.ts` now (`GROUNDS`, `FRAMES`, `STARS`, `T
 parchment; stars dots | lights | signs | engraved; territory glow | light | flat | wash; frame none | atlas | chart.
 Routes still have one drawing. Shipped looks: 3 templates and the 10 classic ones. A shot's date is written by a table
 frame in the look's own hand (`dateHand`; D6014): a later frame gets it with no further edit.
+
+*Command table* (D6015, notes in `L8-notes.md`): the id is `command-table`; `command` and `holo-table` are unchanged.
+The choosers now offer: space plain | deep | paper | parchment | screen; stars dots | lights | signs | engraved |
+blips; territory glow | light | flat | wash | hatch; routes lines | display; frame none | atlas | chart | display;
+grid rings | squares | hexagons | bearings; regions soft | engraved | display. The screen's light and lines are drawn
+in the `background` layer, the blips' glow in the `stars` layer. `screen.hue` turns the whole display's colours
+(through `displayInk`); `screen.colour` is the screen's light and lines alone. Parts of their own for any look: rings
+with bearings (`grid.kind: bearings`), a star's data line (`names.data*`), `names.holderTint`, `territory.nameTag`. A
+frame's furniture may carry `starCount`, `dated`, `dateShown`. Shipped looks: 4 templates and the 10 classic ones.
 
 ## 7. What the trial does not cover
 

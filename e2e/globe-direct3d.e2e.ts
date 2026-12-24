@@ -71,6 +71,18 @@ try {
     const T = ((window as any).__drawings = {} as Record<string, { asked: number; done: number | null }>);
     const look = () => {
       const now = performance.now() / 1000;
+      // (D1061) And when the view itself first asks for a kind of world and first finds it prepared: the timer here
+      // looks only between the page's own work, and a first picture drawn by the processor holds it up for seconds.
+      const R = (window as any).__globe?.renderer;
+      if (R && !R.__timed) {
+        R.__timed = true;
+        const ready = R.ready.bind(R), seen = ((window as any).__found = {} as Record<string, { asked: number; ready: number | null }>);
+        R.ready = (kind?: string, wait?: boolean) => {
+          const ok = ready(kind, wait) as boolean, t = performance.now() / 1000, one = (seen[String(R.asked)] ??= { asked: t, ready: null });
+          if (ok && one.ready === null) one.ready = t;
+          return ok;
+        };
+      }
       for (const P of ((window as any).__globe?.renderer?.programs?.() ?? []) as Array<{ name: string; done: boolean | null }>) {
         if (!P.name.includes('(')) continue;
         const one = (T[P.name] ??= { asked: now, done: null });
@@ -119,9 +131,14 @@ try {
       const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
       const ctx = c.getContext('2d')!; ctx.drawImage(img, 0, 0);
       const d = ctx.getImageData(0, 0, c.width, c.height).data;
-      let lit = 0, blue = 0, bright = 0;
-      for (let i = 0; i < d.length; i += 4) { const sum = d[i] + d[i + 1] + d[i + 2]; if (sum > 90) lit++; if (sum > 700) bright++; if (d[i + 2] > 60 && d[i + 2] > d[i] * 1.3) blue++; }
-      return { lit, blue, bright, n: c.width * c.height };
+      // (pale: light and nearly without colour, as cloud is.)
+      let lit = 0, blue = 0, bright = 0, pale = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const sum = d[i] + d[i + 1] + d[i + 2];
+        if (sum > 90) lit++; if (sum > 700) bright++; if (d[i + 2] > 60 && d[i + 2] > d[i] * 1.3) blue++;
+        if (sum > 480 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) < 40) pale++;
+      }
+      return { lit, blue, bright, pale, n: c.width * c.height };
     }, shot);
   };
   /** The sharp frame drawn, and the eye's camera settled on it (D1001: its meter read back from the card). */
@@ -135,6 +152,19 @@ try {
   };
   const light = () => page.evaluate(() => (window as any).__globe.light() as { S: number; camera: string; eyeStops: number; settled: boolean });
   const fail = (why: string) => { ok = false; log(why); };
+  /**
+   * (D1044) The globe's clock stands at one moment for every mark below. Where the Sun stands, which face of the Earth
+   * is in view and what clouds lie on it go by the clock, and with them the brightest thing in the picture, which the
+   * eye's camera goes by (D1023): left at the hour of the run, the eye rested at the day's setting in the morning and
+   * had opened a third of a stop by half past twelve, with nothing changed in the app (D1043). The moment is the minute
+   * of the light's two passing runs: the sunlit Earth in view as bright as it was then.
+   */
+  const MOMENT = Date.UTC(2026, 11, 24, 10, 30);
+  const clock = () => page.evaluate(() => (window as any).__globe.settings.time as number);
+  if (ok) {
+    await page.evaluate((t) => (window as any).__globe.set({ time: t }), MOMENT);
+    log('the globe\'s clock is set to', new Date(await clock()).toISOString());
+  }
   if (ok) {
     // The Earth is in the picture: once the sharp frame is drawn, a good share of the globe's box is lit, and part of it blue.
     await sharp();
@@ -150,6 +180,7 @@ try {
     await go('photo', { mapLook: 'photo', camera: 'eye' }); await sharp();
     const l0 = await light(), m0 = await page.evaluate(() => (window as any).__globe.renderer.meterNow() as number | null);
     log('the camera:', JSON.stringify(l0), '· the meter reads', m0);
+    if ((await clock()) !== MOMENT) fail('the globe\'s clock did not stay at the check\'s moment');
     if (l0.camera !== 'eye' || l0.eyeStops !== 0) fail('the sunlit Earth should be seen by the eye at the day\'s setting');
     if (!(m0 !== null && m0 > 0.02 && m0 < 5)) fail('the meter does not read the sunlit Earth');
     // Sunrise from low orbit, the Sun in the picture: its glare burns out more of the picture than the Sun without it.
@@ -242,7 +273,82 @@ try {
     log(`the same with the glow off: ${((100 * cold.lit) / cold.n).toFixed(1)}% lit`);
     if (cold.lit > 0.4 * hot.lit) fail('with the glow off the night side is still lit');
     const drawings = await page.evaluate(() => (window as any).__drawings as Record<string, { asked: number; done: number | null }>);
+    const found = await page.evaluate(() => (window as any).__found as Record<string, { asked: number; ready: number | null }>);
+    log('found prepared by the view, from its first asking:', Object.entries(found ?? {}).map(([kind, one]) => `${kind} ${one.ready === null ? 'not yet' : `after ${(one.ready - one.asked).toFixed(1)} s`}`).join(', '));
     log('prepared by the card:', Object.entries(drawings).map(([name, one]) => `${name} ${one.done === null ? '(it cannot say)' : `after ${(one.done - one.asked).toFixed(1)} s`}`).join(', '));
+    // (D1062) An invented planet's own weather: its picture made by the card, its clouds in the picture. The weather's
+    // own programs go through Direct3D only here. (A picture 2,048 dots wide: the runner's card is the processor, and
+    // the picture is made a few rows a frame of the globe. Made-up months: warm, wet at the equator and in two belts.)
+    await page.evaluate(async () => {
+      const A = await import(new URL('globe3d.js', document.baseURI).href), g = (window as any).__globe, W = 96, H = 48, n = W * H, deg = Math.PI / 180;
+      const sea = new Float32Array(n).fill(1), none = new Float32Array(n), temp: Float32Array[] = [], rain: Float32Array[] = [], lambda: number[] = [];
+      for (let m = 0; m < 12; m++) {
+        const t = new Float32Array(n), r = new Float32Array(n);
+        for (let j = 0; j < H; j++) {
+          const lat = 90 - ((j + 0.5) * 180) / H, sl = Math.sin(lat * deg);
+          for (let i = 0; i < W; i++) { t[j * W + i] = 28 - 50 * sl * sl; r[j * W + i] = 220 * Math.exp(-((lat / 7) ** 2)) + 90 * Math.exp(-(((Math.abs(lat) - 48) / 12) ** 2)) + 8; }
+        }
+        temp.push(t); rain.push(r); lambda.push(((m + 0.5) / 12) * 2 * Math.PI);
+      }
+      // (When its numbers are reckoned, when the card has its programs, when its picture is whole: looked at 20 times a second.)
+      const T = ((window as any).__weather = { asked: performance.now() / 1000, reckoned: 0, prepared: 0, made: 0 });
+      const look = () => {
+        const m = g.cloudsMaking, now = performance.now() / 1000;
+        if (m?.fields && !T.reckoned) T.reckoned = now;
+        if (m?.job && !T.prepared) { T.prepared = now; T.reckoned ||= now; }
+        if (g.cloudsShown() !== 'making') { T.made = now; return; }
+        setTimeout(look, 50);
+      };
+      g.cloudsWidth = 2048;
+      g.set({ clouds: true, cloudShadows: true });
+      g.setWeather({ W, H, temp, rain, lambda, monthDays: 30.4, sea, heightKm: none, currents: none, radiusKm: 6371, omega: 7.292e-5, retrograde: false, locked: false,
+        hadleyDeg: 35.1, cells: 3, gravity: 1, scaleHeightKm: 8.5, clouds: 0.5, cloudAlbedo: 0.45, pressureBar: 1, seed: 7 }, 'check');
+      look();
+      // (Over the middle of its day: the place its star stands over.)
+      const f = g.frame(640, 360), m = f.planet.frame, sp = f.sun.p;
+      const own = [m[0] * sp[0] + m[1] * sp[1] + m[2] * sp[2], m[3] * sp[0] + m[4] * sp[1] + m[5] * sp[2], m[6] * sp[0] + m[7] * sp[1] + m[8] * sp[2]];
+      g.goTo(A.overPlace((Math.atan2(own[1], own[0]) * 180) / Math.PI, (Math.asin(own[2] / Math.hypot(own[0], own[1], own[2])) * 180) / Math.PI, 2.6 * 6371, 0, -90, 58), true);
+    });
+    await page.waitForFunction(() => (window as any).__weather.made > 0, undefined, { timeout: 600000, polling: 500 });
+    await sharp();
+    const cloudy = await picture('weather'), weather = await page.evaluate(() => { const g = (window as any).__globe; return { told: g.weatherTold() as { shown: string; asked: number; drawn: number; storms: number } | null, T: (window as any).__weather as { asked: number; reckoned: number; prepared: number; made: number } }; });
+    await page.evaluate(() => (window as any).__globe.set({ clouds: false })); await sharp();
+    const clear = await picture('weather-off');
+    const after = (t: number) => `${(t - weather.T.asked).toFixed(1)} s`;
+    log(`an invented planet's weather (a picture 2,048 dots wide): clouds ${weather.told?.shown}; ${weather.told?.storms} storms; of its sky ${(100 * (weather.told?.asked ?? 0)).toFixed(1)}% asked, ${(100 * (weather.told?.drawn ?? 0)).toFixed(1)}% drawn; reckoned after ${after(weather.T.reckoned)}, its programs prepared by the card after ${after(weather.T.prepared)}, its picture whole after ${after(weather.T.made)}; pale as cloud ${((100 * cloudy.pale) / cloudy.n).toFixed(1)}% of the picture with its clouds, ${((100 * clear.pale) / clear.n).toFixed(1)}% without`);
+    if (weather.told?.shown !== 'on') fail('an invented planet\'s weather was not made by the card');
+    else if (Math.abs(weather.told.drawn - weather.told.asked) > 0.05) fail('the weather\'s picture does not cover as much of the sky as was asked');
+    else if (cloudy.pale < clear.pale + 0.03 * cloudy.n) fail('the planet\'s clouds are not in the picture');
+    await page.evaluate(() => (window as any).__globe.set({ clouds: true })); await sharp();
+    // (D1061) What each part of a drawing costs the card to prepare: the programs as they are and with a part left
+    // out, each prepared alone while nothing else is asked of the card, and timed to the end. (Each with a number of
+    // its own written into it, so that none is taken from a store of programs prepared before.)
+    const parts = await page.evaluate(() => {
+      const g = (window as any).__globe, gl = g.renderer.gl as WebGL2RenderingContext, scenes = g.renderer.scenes as Map<string, { air: { vs: WebGLShader; fs: WebGLShader }; comp: { vs: WebGLShader; fs: WebGLShader } }>;
+      let k = 0;
+      const time = (P: { vs: WebGLShader; fs: WebGLShader } | undefined, out: string, change: (src: string) => string = (x) => x): string => {
+        if (!P) return 'not there';
+        const fs = change(gl.getShaderSource(P.fs)!), end = fs.lastIndexOf('}'), marked = `${fs.slice(0, end)}  ${out}.r += ${++k}.0e-37 * u_Rg;\n}${fs.slice(end + 1)}`;
+        const sh = (type: number, src: string) => { const x = gl.createShader(type)!; gl.shaderSource(x, src); gl.compileShader(x); return x; };
+        const t0 = performance.now(), v = sh(gl.VERTEX_SHADER, gl.getShaderSource(P.vs)!), f = sh(gl.FRAGMENT_SHADER, marked), p = gl.createProgram()!;
+        gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+        const fine = gl.getProgramParameter(p, gl.LINK_STATUS) as boolean, took = (performance.now() - t0) / 1000;
+        const said = fine ? '' : ` (not prepared: ${(gl.getShaderInfoLog(f) || gl.getProgramInfoLog(p) || '').slice(0, 160)})`;
+        gl.deleteProgram(p); gl.deleteShader(v); gl.deleteShader(f);
+        return `${took.toFixed(1)} s${said}`;
+      };
+      const swap = (name: string, body: string) => (src: string) => src.replace(new RegExp(`\\n(\\w+) ${name}\\(([^)]*)\\) \\{`), (_m, type: string, args: string) => `\n${type} ${name}(${args}) { ${body} }\n${type} ${name}Whole(${args}) {`);
+      const noFine = swap('cloudFine', 'return c;'), noGlowUnder = swap('glowUnder', 'return vec3(0.0);'), noGlowOf = swap('glowOf', 'return vec3(T * 1e-9);'), noHeatOf = swap('groundHeat', 'return evened + taken;');
+      const noLoop = (src: string) => src.replace('    if (hot) {', '    if (false) {');
+      const E = scenes.get('earth'), I = scenes.get('invented'), H = scenes.get('hot');
+      return [
+        `the Earth's scene ${time(E?.comp, 'o')}, without its clouds' fine shapes ${time(E?.comp, 'o', noFine)}`,
+        `an invented planet's scene ${time(I?.comp, 'o')}, without its clouds' fine shapes ${time(I?.comp, 'o', noFine)}`,
+        `a hot world's scene ${time(H?.comp, 'o')}, without the glow in its air's steps ${time(H?.comp, 'o', noLoop)}, without the glow under its air ${time(H?.comp, 'o', noGlowUnder)}, without the glow's colour ${time(H?.comp, 'o', noGlowOf)}, without the ground's heat ${time(H?.comp, 'o', noHeatOf)}, without any of these ${time(H?.comp, 'o', (x) => noHeatOf(noGlowOf(noGlowUnder(noLoop(x)))))}`,
+        `a hot world's air ${time(H?.air, 'oS')}, without the glow in its steps ${time(H?.air, 'oS', noLoop)}, without the glow under it ${time(H?.air, 'oS', noGlowUnder)}; the Earth's air ${time(E?.air, 'oS')}`,
+      ];
+    });
+    for (const line of parts) log('to prepare,', line);
     const glErr = await page.evaluate(() => (window as any).__globe.renderer.gl.getError());
     if (glErr) fail(`the card reports an error: ${glErr}`);
   }

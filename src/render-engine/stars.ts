@@ -10,6 +10,7 @@ import type { Look, StarLook } from '../star-look/look.ts';
 import { fontCss } from '../star-look/fields.ts';
 import { rgba } from '../star-look/colour.ts';
 import { starsOf } from './star-templates.ts';
+import { nameGuide, type Travel } from './star-diagram.ts';
 
 /**
  * The stars a map shows: everything but hidden stars and, with a brightness limit set, the stars
@@ -130,6 +131,8 @@ export interface Placed { s: Star; x: number; y: number; fx: number; fy: number;
 export interface StarMarks {
   rings: Map<string, { color: string; second?: string; dotted?: boolean }>;
   known: Set<string> | null;
+  /** (D6018) The map's routes at the moment, for a drawing that draws the stars by them (stars as stops). */
+  travel?: Travel;
 }
 
 /** Where a star is drawn on screen: its place on the map, or over or under it on a tilted map. */
@@ -413,6 +416,8 @@ export interface NameOptions {
   lesser?: Box[];
   /** (D6015) Who holds each star (the renderer's marks): a held star's name takes a share of its holder's colour (`names.holderTint`). */
   holders?: StarMarks['rings'];
+  /** (D6018) The map's routes at the moment: where the look asks, names follow them (`names.routes`, `names.meetWeight`, `names.offLines`). */
+  travel?: Travel;
 }
 
 export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: Star[], scene: StarScene, cfg: Pick<StarMapSettings, 'heights' | 'depthFor'> & Partial<SlabSettings>, look: Look, known: Set<string> | null = null, taken: Box[] = [], opts: NameOptions = {}): NamePlace[] {
@@ -423,15 +428,19 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
   const singled = (s: Star): boolean => (scene.groupsOf.get(s.id) ?? []).some((g) => g.visible && g.style.named);
   const order = (s: Star): number => (s.rank === 2 ? -3 : s.rank === 1 ? -2 : singled(s) ? -1 : s.numbered ? 2 : 1);
   const forced = (p: Placed): boolean => p.sl.nameShow === 'always' || p.sl.dx !== 0 || p.sl.dy !== 0;
+  // (D6018) Null in every look before the Route diagram: what the routes tell the names (star-diagram.ts).
+  const guide = nameGuide(ctx, view, stars, scene.byId, look, opts.travel), byRoutes = guide ? look.str('names.routes') : 'rule', meetWeight = !!guide && look.on('names.meetWeight');
   const wanted = (p: Placed): boolean => {
     if (p.sl.nameShow === 'never') return false;
     if (forced(p)) return true;
+    if (byRoutes === 'only') return guide!.on(p.s.id) > 0;
+    if (byRoutes === 'first' && guide!.on(p.s.id) > 0) return true;
     const o = order(p.s);
     if (o === 2 && !showNumbered) return false;
     return which === 'all' || (which === 'named' ? o < 2 : o < 0);
   };
   const list = place(view, stars.filter((s) => s.visibility === 0 && (!known || known.has(s.id)) && !(cfg.slab === 'faint' && !inSlab(cfg, s.height))), scene, look).filter(wanted)
-    .sort((a, b) => Number(forced(b)) - Number(forced(a)) || order(a.s) - order(b.s) || a.s.absMag - b.s.absMag || (a.s.id < b.s.id ? -1 : 1));
+    .sort((a, b) => Number(forced(b)) - Number(forced(a)) || (guide && byRoutes !== 'rule' ? guide.on(b.s.id) - guide.on(a.s.id) : 0) || order(a.s) - order(b.s) || a.s.absMag - b.s.absMag || (a.s.id < b.s.id ? -1 : 1));
   // Space already spoken for (the names of powers): star names are written beside it, never across it.
   const boxes: Box[] = [...taken];
   const named: Placed[] = [];
@@ -452,34 +461,49 @@ export function drawStarNames(ctx: CanvasRenderingContext2D, view: View, stars: 
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.lineJoin = 'round';
-  for (const p of list) {
+  for (const star of list) {
+    // (D6018) Where a diagram lies on the plane of a map seen in 3D, a stop's name stays with the stop, not with the star over it.
+    const stopAt = guide?.at(star.s.id), p = stopAt ? { ...star, x: stopAt[0], y: stopAt[1] } : star;
     const must = forced(p);
     if (!must && (p.x < 0 || p.y < 0 || p.x > view.width || p.y > view.height)) continue;
     // A close companion shares its brighter neighbour's name until the map is zoomed in enough to part them.
     if (!must && p.s.system && named.some((q) => q.s.system === p.s.system && Math.hypot(q.x - p.x, q.y - p.y) < 14 * u)) continue;
-    const o = order(p.s);
-    const size = (o === 2 ? 13 : o === -3 ? 22 : o === -2 || p.s.absMag < 3 ? 20 : 16) * u * base * p.sl.nameScale;
-    ctx.font = `${capitalUpright && p.s.rank === 2 ? '' : italic}${o === 2 ? 400 : o === -3 ? Math.max(weight, 700) : majorWeight && o === -2 ? Math.max(weight, 600) : weight} ${size.toFixed(1)}px ${font}`;
+    const o = order(p.s), met = guide && byRoutes !== 'rule' ? guide.on(p.s.id) : 0;
+    // (D6018) A stop is named by its place in the network, not by the star's brightness: a capital largest, then where routes meet.
+    const size = (met > 0 ? (o === -3 ? 19 : met > 1 ? 17 : 15.5) : o === 2 ? 13 : o === -3 ? 22 : o === -2 || p.s.absMag < 3 ? 20 : 16) * u * base * p.sl.nameScale;
+    ctx.font = `${capitalUpright && p.s.rank === 2 ? '' : italic}${met > 0 ? (o === -3 || (meetWeight && met > 1) ? Math.max(weight, 700) : weight) : o === 2 ? 400 : o === -3 ? Math.max(weight, 700) : majorWeight && o === -2 ? Math.max(weight, 600) : weight} ${size.toFixed(1)}px ${font}`;
     const gapEm = spaced ? spacing * size : 0;
     if (spaced) ctx.letterSpacing = `${gapEm.toFixed(2)}px`;
     const name = upper || (capitalUpper && p.s.rank === 2) ? p.s.name.toUpperCase() : p.s.name;
     const data = dataFor !== 'none' && dataFor !== '' && dataShown(dataFor, p.s) ? starDataLine(p.s, dataParts) : '';
     // (Where the line of data gives the height, the name does not give it again.)
     const text = cfg.heights && showsDepth(cfg, scene, p.s) && !(data && dataParts.height) ? `${name}  ${heightText(p.s.height)}` : name;
-    const body = signs && p.sl.symbol === 'dot' ? signs(look, p.sl, p.s, view.camera.zoom) * u * p.tone.scale * Math.sqrt(p.k) : p.r;
+    const body = guide?.body(p.s.id, p.sl.scale) ?? (signs && p.sl.symbol === 'dot' ? signs(look, p.sl, p.s, view.camera.zoom) * u * p.tone.scale * Math.sqrt(p.k) : p.r);
     const nameW = ctx.measureText(text).width - gapEm, gap = body + (p.sl.symbol !== 'dot' ? 8 : signs ? 5 : 4) * u, h = size * 1.15;
     // The line of data stands under the name, left edge to left edge: the two are placed as one block, `dh` taller and as wide as the wider.
     const dsize = data ? size * dataShare : 0, dh = data ? dsize * 1.25 : 0, dfont = data ? `400 ${dsize.toFixed(1)}px ${font}` : '', nfont = ctx.font;
     let w = nameW;
     if (data) { ctx.font = dfont; if (spaced) ctx.letterSpacing = `${(spacing * dsize).toFixed(2)}px`; w = Math.max(nameW, ctx.measureText(data).width - (spaced ? spacing * dsize : 0)); ctx.font = nfont; if (spaced) ctx.letterSpacing = `${gapEm.toFixed(2)}px`; }
     const sides: Record<string, [number, number]> = { right: [p.x + gap, p.y - dh / 2], left: [p.x - gap - w, p.y - dh / 2], above: [p.x - w / 2, p.y - gap - h / 2 - dh], below: [p.x - w / 2, p.y + gap + h / 2] };
-    const tries: Array<[number, number]> = p.sl.nameSide !== 'auto' && sides[p.sl.nameSide] ? [sides[p.sl.nameSide]] : [sides.right, sides.left, sides.above, sides.below];
+    let tries: Array<[number, number]> = p.sl.nameSide !== 'auto' && sides[p.sl.nameSide] ? [sides[p.sl.nameSide]] : [sides.right, sides.left, sides.above, sides.below];
+    // (D6018) Where names keep off the routes: the four corners are tried too, and the sides that cover least of the lines, pills and stops come first.
+    if (guide && tries.length > 1 && look.on('names.offLines')) {
+      const d = gap * 0.74, cost = ([tx, ty]: [number, number]): number => guide.cost([tx - pad, ty - h / 2, tx + w + pad, ty + h / 2 + dh], p.s.id);
+      tries = [...tries, [p.x + d, p.y - d - h * 0.3 - dh], [p.x + d, p.y + d + h * 0.3], [p.x - d - w, p.y - d - h * 0.3 - dh], [p.x - d - w, p.y + d + h * 0.3]] as Array<[number, number]>;
+      // Further out as well, at a small price: taken only where every place close by would cover a line, a pill or a stop.
+      const far: Array<[number, number]> = [[p.x + gap * 2.4, p.y - dh / 2], [p.x - gap * 2.4 - w, p.y - dh / 2], [p.x - w / 2, p.y - gap * 2 - h / 2 - dh], [p.x - w / 2, p.y + gap * 2 + h / 2], [p.x + gap * 1.6, p.y - gap * 1.4 - h * 0.3 - dh], [p.x + gap * 1.6, p.y + gap * 1.4 + h * 0.3], [p.x - gap * 1.6 - w, p.y - gap * 1.4 - h * 0.3 - dh], [p.x - gap * 1.6 - w, p.y + gap * 1.4 + h * 0.3]];
+      tries = [...tries, ...far];
+      const costs = new Map(tries.map((t) => [t, cost(t) + (far.includes(t) ? 8 : 0)]));
+      // A name never stands on a pill or on another stop: where no other place is free it is left out, as a name with no room is (closer in it shows).
+      tries = [...tries].filter((t) => must || costs.get(t)! < 60).sort((a, b) => costs.get(a)! - costs.get(b)!);
+    }
     // (D6009) With room that lesser names keep clear of: a greater name first looks for a side clear of it too (the four
     // corners as well), and stands across it only when none is: then on the side where it covers least of it.
     const covers = (tx: number, ty: number): number => { const x = tx + p.sl.dx * u, y = ty + p.sl.dy * u; return (opts.lesser ?? []).filter((b) => !(x + w + pad < b[0] || x - pad > b[2] || y + h / 2 + dh < b[1] || y - h / 2 > b[3])).length; };
     const corners: Array<[number, number]> = [[p.x + gap * 0.8, p.y - gap * 0.5 - h / 2], [p.x + gap * 0.8, p.y + gap * 0.5 + h / 2], [p.x - gap * 0.8 - w, p.y - gap * 0.5 - h / 2], [p.x - gap * 0.8 - w, p.y + gap * 0.5 + h / 2],
       [p.x - w / 2, p.y - gap - h * 1.5], [p.x - w / 2, p.y + gap + h * 1.5], [p.x + gap * 0.6, p.y - gap - h * 1.3], [p.x + gap * 0.6, p.y + gap + h * 1.3]];
-    const rounds: Array<[number, number, boolean]> = opts.lesser?.length && !must
+    // (D6018: the name of a stop stands across a power's name as a capital's does: in a diagram the stops lead.)
+    const rounds: Array<[number, number, boolean]> = opts.lesser?.length && !must && !(met > 0)
       ? [...tries.map(([a, b]): [number, number, boolean] => [a, b, false]), ...(o <= -2 ? [...(p.sl.nameSide === 'auto' ? corners.map(([a, b]): [number, number, boolean] => [a, b, false]) : []), ...[...tries].sort((a, b) => covers(a[0], a[1]) - covers(b[0], b[1])).map(([a, b]): [number, number, boolean] => [a, b, true])] : [])]
       : tries.map(([a, b]): [number, number, boolean] => [a, b, true]);
     for (const [tx, ty, may] of rounds) {

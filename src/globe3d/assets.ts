@@ -35,8 +35,9 @@ export async function decodeMoonHeights(file: Uint8Array, inflate: (z: Uint8Arra
 }
 
 /**
- * The stars (stars-points.bin, D444): each one point, where it stands on the star map (texels from the top left, in
- * sixteenths of a texel) and its light, three bytes of log2 from 2^-16 to 2^10 (`starLight`).
+ * The stars (sky-stars.bin and its two companions, D444, D1040): each one point, where it stands on the star map
+ * (texels from the top left, in sixteenths of a texel) and its light, three bytes of log2 from 2^-16 to 2^10
+ * (`starLight`).
  */
 export async function decodeStarPoints(file: Uint8Array, inflate: (z: Uint8Array) => Uint8Array | Promise<Uint8Array>): Promise<{ w: number; h: number; x: Float32Array; y: Float32Array; light: Uint8Array }> {
   if (String.fromCharCode(...file.subarray(0, 4)) !== 'STP2') throw new Error('The star map is not in the expected form.');
@@ -56,7 +57,18 @@ export async function decodeStarPoints(file: Uint8Array, inflate: (z: Uint8Array
   return { w, h, x, y, light: raw.slice(n * 5, n * 8) };
 }
 
-/** A star's light from its byte (stars-points.bin): linear, in the star map's units summed over its texels. */
+/** Several files' stars as one run, one file after the other (they share the star map's size). */
+export function joinStarPoints(sets: { w: number; h: number; x: Float32Array; y: Float32Array; light: Uint8Array }[]): { w: number; h: number; x: Float32Array; y: Float32Array; light: Uint8Array } {
+  const n = sets.reduce((a, s) => a + s.x.length, 0), x = new Float32Array(n), y = new Float32Array(n), light = new Uint8Array(n * 3);
+  let at = 0;
+  for (const s of sets) {
+    if (s.w !== sets[0].w || s.h !== sets[0].h) throw new Error('The stars\u2019 files are not of one size.');
+    x.set(s.x, at); y.set(s.y, at); light.set(s.light, at * 3); at += s.x.length;
+  }
+  return { w: sets[0].w, h: sets[0].h, x, y, light };
+}
+
+/** A star's light from its byte (the stars' files): linear, in the star map's units summed over its texels. */
 export const starLight = (b: number): number => Math.pow(2, (b / 255) * 26 - 16);
 
 /**
@@ -71,7 +83,9 @@ export async function loadEarth(r: GlobeRenderer, nextFrame: () => Promise<void>
   // (Everything is asked for at once; each is used as it comes.)
   const day = bitmap(`${base}earth-day-8k.webp`), night = bitmap(`${base}earth-night-8k.webp`), clouds = bitmap(`${base}earth-clouds-8k.webp`);
   const water = bitmap(`${base}earth-water-4k.png`), moon = bitmap(`${base}moon-4k.webp`), moonH = bytes(`${base}moon-heights-2k.bin`);
-  const glow = bitmap(`${base}stars-glow-2k.webp`), points = bytes(`${base}stars-points.bin`);
+  // (D1040) The sky is the app's own (sky-maker.ts): its glow, its faint stars for every world, and the bright stars
+  // in two kinds: the real ones at their true places for the real solar system's worlds, invented ones for the rest.
+  const glow = bitmap(`${base}sky-glow.webp`), points = [bytes(`${base}sky-stars.bin`), bytes(`${base}sky-stars-earth.bin`), bytes(`${base}sky-stars-own.bin`)];
   const sun = bitmap('data/solar-textures/2k_sun.jpg');
   const heights = bytes('data/terrain/earth-4096.bin');
   const slices = async (name: string, img: Promise<ImageBitmap>, channels: 'rgb' | 'r', what: string) => {
@@ -92,8 +106,8 @@ export async function loadEarth(r: GlobeRenderer, nextFrame: () => Promise<void>
   await nextFrame();
   await slices('clouds', clouds, 'r', 'The clouds');
   await slices('night', night, 'r', 'The lights at night');
-  const stars = await decodeStarPoints(await points, inflateInBrowser);
-  r.starField('stars', await glow, stars);
+  const [faint, real, invented] = await Promise.all(points.map(async (f) => decodeStarPoints(await f, inflateInBrowser)));
+  r.starField('stars', await glow, joinStarPoints([faint, real, invented]), { common: faint.x.length, real: real.x.length, invented: invented.x.length });
   step('The stars');
   await nextFrame();
   await slices('moon', moon, 'rgb', 'The Moon');

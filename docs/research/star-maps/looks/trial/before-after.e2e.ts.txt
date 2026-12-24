@@ -1,9 +1,14 @@
-// (D6004) The proof that a step leaves the classic looks as they were: one map (three powers, two routes, a nebula, a rift)
-// in each of the ten looks on the flat map and three looks in 3D, drawn through the renderer (-drawn) and photographed (-screen).
-// A reference, not one of the tests. Copy it to e2e/_before.e2e.ts (scratch tests are never committed), build the app as it
-// was and run   MAPMAKER_E2E_VIEWPORT=1916x1118 L1_OUT=<folder>/before node e2e/_before.e2e.ts   then build the changed app,
-// run it again into <folder>/after, and   python3 compare.py <folder>/before <folder>/after   (two runs of one build: 0).
+// (D6004; mended D6018) The proof that a step leaves the other looks as they were: one map (three powers, two routes, a
+// nebula, a rift) in every shipped look, on the flat map and in 3D, drawn through the renderer (-drawn) and photographed
+// (-screen). The looks are read from the app's own list (`THEMES`), so a new template is photographed without a hand edit:
+// today 16 looks, 64 pictures, 4 minutes. `LOOKS=print,atlas-plate` photographs only those.
+// A reference, not one of the tests. Copy it to e2e/_before.e2e.ts (scratch tests are never committed) in a snapshot of the
+// app as it was, build that and run   MAPMAKER_E2E_VIEWPORT=1916x1118 L1_OUT=<folder>/before node e2e/_before.e2e.ts
+// then the same in the changed app into <folder>/after, and   python3 compare.py <folder>/before <folder>/after
+// (two runs of one build: 0). Each run lists the looks of its own build, so a look that the step itself adds has a
+// picture only afterwards: compare.py compares the looks both runs have and names the others.
 import { Harness } from './harness.ts';
+import { THEMES } from '../src/star-look/themes.ts';
 import * as fs from 'node:fs';
 const OUT = process.env.L1_OUT!;
 fs.mkdirSync(OUT, { recursive: true });
@@ -38,7 +43,8 @@ try {
   await p.waitForTimeout(600);
   const shut = async () => { for (let i = 0; i < 6; i++) await p.locator('.toast .x').first().click({ timeout: 300 }).catch(() => undefined); };
   await shut();
-  const themes: string[] = await p.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; return (m.starThemes ? m.starThemes() : ['deep-field', 'atlas', 'holo-table', 'old-chart', 'command', 'blueprint', 'night-sky', 'ember', 'print', 'flat']); });
+  const themes: string[] = process.env.LOOKS ? process.env.LOOKS.split(',') : THEMES.map((t) => t.id);
+  console.log(`${themes.length} looks: ${themes.join(' ')}`);
   const grab = async (tag: string) => {
     await shut(); await p.mouse.move(5, 5); await p.waitForTimeout(1800);
     const b = (await p.getByTestId('map-canvas').boundingBox())!; const W = Math.round(b.width), H = Math.round(b.height);
@@ -59,6 +65,6 @@ try {
   await p.getByTestId('view-map').click(); await p.waitForTimeout(1300);
   for (const id of themes) { await setTheme(id); await grab(`flat-${id}`); }
   await p.getByTestId('view-3d').click(); await p.waitForTimeout(1500);
-  for (const id of ['deep-field', 'old-chart', 'command']) { await setTheme(id); await grab(`deep-${id}`); }
+  for (const id of themes) { await setTheme(id); await grab(`deep-${id}`); }
   await h.finish();
 } catch (e) { await h.screenshot('FAILED'); await h.finish(e); }

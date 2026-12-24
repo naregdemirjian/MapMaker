@@ -90,7 +90,7 @@ at those strengths; it runs in a build from before the step too (no setting ther
 light.) Four at once went well here (three to six minutes). `step2-sheets.py` lays them out; its first lines say which
 folders it takes, the head of each sheet which shots.
 
-**Step 3's preparation** (clouds and air; `../step3/BRIEF.md` says what came of it; nothing of it is in the app). In `clouds/`,
+**Step 3's preparation** (clouds and air; `../step3/BRIEF.md` says what came of it; the clouds as built are at this page's end). In `clouds/`,
 run from the repository's root; what is fetched (NASA, ISCCP) goes to the folder named, never into the repository:
 
 - `measured.py`: what the Earth's clouds measure; `fields.ts` and `cover.py`: the app's own climate of the Earth and the rule
@@ -135,3 +135,21 @@ The first keeps each still with its light before the curve, as numbers (`shots-e
 "Your map" is, `sheet.py` makes the sheet. For the same stills of the app as it is, a second copy with `readout.diff` in place of
 the trial (it only reads the light). Two at once went well here; a minute or two each. `light-time.mjs <port> <copy> <copy>` runs the
 app's own speed test in both, turn about (alone on the computer; three minutes).
+
+**Step 3a, the clouds as built** (D1060 to D1064; pictures in `../step3/`, sheets 1 to 8). From the repository's root (`kit/` below stands for
+`docs/research/globe/overhaul/kit/`), the app built (`node scripts/build.mjs`); each run a port of its own. The test browser draws in software: a cloud picture 8,192 dots
+wide takes it a minute and a half, so `CLOUD_WIDTH=4096` where the widest is not the point. `OWN_CLOUDS=0` switches own
+planets' clouds and the fine shapes close in off for a page (a "before" without a second copy of the app).
+
+    node kit/clouds/earth-spec.ts <weather.json>                     (the app's own climate on the real Earth's land, for the trial)
+    CLOUD_WIDTH=8192 node kit/clouds/earth-trial.mjs <out> 5321 kit/clouds/shots-quick.json <weather.json>     (made-up weather over the Earth's ground)
+    node kit/clouds/earth-trial.mjs <out> 5322 kit/clouds/shots-quick.json                                     (the app's Earth, the same views)
+    python3 -I kit/clouds/nasa-view.py <mosaic.jpg> <lat0,lon0,lat1,lon1> <lon> <lat> <km up> 58 1200 700 <out.png>     (NASA's mosaic through the same lens, straight down)
+    python3 -I kit/clouds/beside.py <out.jpg> <a cell's width> "caption=path|caption=path" ...                  (a sheet, a row an argument; "@disc" after a path fits its planet to the row's first)
+    CLOUD_WIDTH=4096 node kit/planet-views.mjs <out> 5330 <name> <preset or -> '<sliders json>' eye            (an own planet by kind: whole, lit-face, down, low-orbit, sunrise, look)
+    node kit/clouds/cloud-time.mjs 5411                              (what clouds cost, the Earth's and an own planet's; alone on the computer, six minutes)
+    node docs/research/control-room/globe-opens.mjs <root> <out> 5341 earthlike,volcanic,desert,ice,gas,moon,sim7     (the control room's seven, as they open; its script, read only)
+
+NASA's mosaics are Worldview's snapshots (`wvs.earthdata.nasa.gov/api/v1/snapshot`, the layers
+`MODIS_Aqua_CorrectedReflectance_TrueColor` and `VIIRS_SNPP_CorrectedReflectance_TrueColor`, a box of latitudes and longitudes, a
+day); the whole Earth's are EPIC's. Fetched into a scratch folder, never into the repository; the sheets' captions name them.
