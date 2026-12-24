@@ -2,7 +2,7 @@
 // in-memory world and returns the exact row diffs to save (and to undo). Commands never draw anything.
 import { appearanceOf, galaxyRenderOf, galaxyShapeKey, type GalaxyAppearance, type GalaxyRender } from '../space/galaxy-look.ts';
 import { galaxyOption, onTrack, summaryClamped } from '../space/galaxy-options.ts';
-import { designOf, designKnown, designWith, liveDesign, type GalaxyDesign } from '../space/galaxy-design.ts';
+import { designOf, designKnown, designWith, liveDesign, type GalaxyDesign, type GalaxyFace } from '../space/galaxy-design.ts';
 import { keepRealms, SYSTEM_ID_BASE, type GalaxySettings, type HeldStar } from '../space/galaxy.ts';
 import { layerBordersOf, COAST_BORDERS, type LayerBorders, type CoastBorder, type OwnBorder } from '../render-engine/border-look.ts';
 import { countryLookOf, layerLookOf, lookPresetsOf, type CountryLook, type LayerLook, type LookPreset } from '../render-engine/country-look.ts';
@@ -472,6 +472,12 @@ export function setGalaxyRender(world: World, spaceId: string, render: GalaxyRen
   } else delete galaxy.render;
   delete galaxy.baked;
   return run(world, render ? 'Render the galaxy' : 'Remove the galaxy\'s render', (tx) => tx.update('map_space', { ...space, settings: JSON.stringify({ ...o, space: { ...o.space, galaxy } }) }));
+}
+
+/** (D3020) A galaxy's view from above, made once its map is open: kept with the map, no step of Undo (view-fields.ts). */
+export function setGalaxyFace(world: World, spaceId: string, face: GalaxyFace): CommandResult {
+  const { space, o } = galaxyMap(world, spaceId);
+  return run(world, 'Keep the galaxy\'s view from above', (tx) => tx.update('map_space', { ...space, settings: JSON.stringify({ ...o, space: { ...o.space, face } }) }));
 }
 
 /** How a galaxy map's galaxy looks in three dimensions (D434): its brightness, dust, gas, stars, glow. */

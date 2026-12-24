@@ -3,10 +3,11 @@
 // ages at a time, each as soon as the card has brought its gas back; all of them gathered, as the card takes them.
 import { AGES, birthGround, gathered, groundFor, groupBorn, type BirthGround, type GasMap, type Group6 } from './galaxy6-births.ts';
 import type { Course6 } from './galaxy6-courses.ts';
-import { foundation6 } from './galaxy6-foundation.ts';
+import { foundation6, type Foundation6 } from './galaxy6-foundation.ts';
 import { packed, type Born6 } from './galaxy6-make.ts';
 import type { Maps6, Work6 } from './galaxy6-making.ts';
 import type { Make6 } from './galaxy6-settings.ts';
+import { softLot, softTop, type SoftMaps6 } from './galaxy6-soft.ts';
 
 /** Numbers at half their length, as the card keeps its pictures (to the nearest, a half to the even one): half the memory, and nothing to work out as they go to the card. */
 export function halves(a: Float32Array): Uint16Array {
@@ -23,30 +24,40 @@ export function halves(a: Float32Array): Uint16Array {
 
 /** A foundation as it travels and is kept: the card's maps, and what the births ask of it. */
 export interface Kept6 extends Maps6 { ask: Pick<BirthGround, 'n' | 'may' | 'height'> }
+type Ground = { s: Make6; courses: readonly Course6[]; cells: number };
+const mapsOf = (f: Foundation6): Maps6 => ({ plan: halves(f.plan), sheet: halves(f.sheet), more: halves(f.more), lights: halves(f.lights), bends: halves(f.bends) });
 /** What the workers can be asked: all plain numbers and lists. */
 export const GALAXY6_TASKS = {
-  galaxy6Ground: (a: { s: Make6; courses: readonly Course6[]; cells: number }): Kept6 => {
-    const f = foundation6(a.s, a.courses, a.cells);
-    return { plan: halves(f.plan), sheet: halves(f.sheet), more: halves(f.more), lights: halves(f.lights), bends: halves(f.bends), ask: groundFor(f) };
-  },
+  galaxy6Ground: (a: Ground): Kept6 => { const f = foundation6(a.s, a.courses, a.cells); return { ...mapsOf(f), ask: groundFor(f) }; },
+  // (D3020: the studio's soft picture's: its foundation; what hangs on the lot alone)
+  galaxy6Soft: (a: Ground): Omit<SoftMaps6, 'uneven'> => { const f = foundation6(a.s, a.courses, a.cells); return { ...mapsOf(f), top: softTop(a.s, f) }; },
+  galaxy6Lot: (a: { lot: number }): Uint16Array[] => softLot(a.lot).map(halves),
   galaxy6Born: (a: { s: Make6; ask: Kept6['ask']; from: number; gas: GasMap[] }): Group6[] => { const g = birthGround(a.s, a.ask); return a.gas.map((m, i) => groupBorn(a.s, g, m, a.from + i)); },
   galaxy6Gather: (a: { s: Make6; groups: Group6[] }): Born6 => packed(a.s, gathered(a.s, a.groups)),
 };
 type Tasks6 = typeof GALAXY6_TASKS;
-/** Has a worker do a task (`signal`: no longer wanted). */
-export type Run6 = (task: string, args: unknown, signal?: AbortSignal) => Promise<unknown>;
+/** Has a worker do a task (`signal`: no longer wanted; `gently`: then let it finish, the worker being worth more warm). */
+export type Run6 = (task: string, args: unknown, signal?: AbortSignal, gently?: boolean) => Promise<unknown>;
 
 /** Without workers (Node, or where they fail): here and now. */
 const here: Run6 = async (task, args) => (GALAXY6_TASKS[task as keyof Tasks6] as (a: unknown) => unknown)(args);
 let run: Run6 = here;
 export function workGalaxies6With(f: Run6 | null): void { run = f ?? here; }
-async function ask<K extends keyof Tasks6>(task: K, args: Parameters<Tasks6[K]>[0], signal?: AbortSignal): Promise<ReturnType<Tasks6[K]>> {
-  try { return await run(task, args, signal) as ReturnType<Tasks6[K]>; }
+async function ask<K extends keyof Tasks6>(task: K, args: Parameters<Tasks6[K]>[0], signal?: AbortSignal, gently = true): Promise<ReturnType<Tasks6[K]>> {
+  try { return await run(task, args, signal, gently) as ReturnType<Tasks6[K]>; }
   catch (e) { if (signal?.aborted || run === here) throw e; return here(task, args) as Promise<ReturnType<Tasks6[K]>>; }
 }
 
-/** A galaxy's foundation, `cells` a side. */
-export const askGround = (s: Make6, courses: readonly Course6[], cells: number, signal?: AbortSignal): Promise<Kept6> => ask('galaxy6Ground', { s, courses, cells }, signal);
+/** A galaxy's foundation, `cells` a side (a finished galaxy's takes seconds: one no longer wanted is stopped). */
+export const askGround = (s: Make6, courses: readonly Course6[], cells: number, signal?: AbortSignal): Promise<Kept6> => ask('galaxy6Ground', { s, courses, cells }, signal, cells <= 512);
+/** What hangs on a lot alone, of the last few. */
+const lots = new Map<number, Promise<Uint16Array[]>>();
+function lotOf(lot: number): Promise<Uint16Array[]> {
+  const had = lots.get(lot); if (had) return had;
+  const one = ask('galaxy6Lot', { lot }); lots.set(lot, one); one.catch(() => lots.delete(lot)); if (lots.size > 4) lots.delete(lots.keys().next().value!); return one;
+}
+/** What the soft picture's galaxy starts from (galaxy6-soft.ts). */
+export const askSoft = async (s: Make6, courses: readonly Course6[], cells: number, signal?: AbortSignal): Promise<SoftMaps6> => { const uneven = lotOf(s.lot), maps = await ask('galaxy6Soft', { s, courses, cells }, signal); return { ...maps, uneven: await uneven }; };
 /** The births of a galaxy with this foundation, for its making. */
 export function birthsWork(s: Make6, ground: Promise<Kept6>, signal?: AbortSignal): Work6 {
   const gas: GasMap[] = [], pairs: Promise<Group6[]>[] = [], groups = AGES.length - 1;

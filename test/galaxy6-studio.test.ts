@@ -1,0 +1,78 @@
+// The Galaxy Studio with look 6 (D3020): its soft picture's light, what is kept from dial to dial, the exposure from a
+// small picture, workers that stay, the view from above that follows the map.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import * as cmd from '../src/domain/commands.ts';
+import { WorkerPool, type WorkerLike } from '../src/planet/worker/pool.ts';
+import { ProjectRegistry } from '../src/server/projects.ts';
+import { DEFAULT_GALAXY, type GalaxySettings } from '../src/space/galaxy.ts';
+import { newDesign, type GalaxyFace } from '../src/space/galaxy-design.ts';
+import { galaxyShapeKey } from '../src/space/galaxy-look.ts';
+import { near, twoFields, keptFields } from '../src/space/galaxy6-fields.ts';
+import { foundation6 } from '../src/space/galaxy6-foundation.ts';
+import type { Eye6 } from '../src/space/galaxy6-photo.ts';
+import { plan6Of } from '../src/space/galaxy6-view-on.ts';
+import { EXT } from '../src/space/galaxy6-settings.ts';
+import { givenBy, softLot, softTop, SOFT } from '../src/space/galaxy6-soft.ts';
+import { heightsAbout, measured, METERED } from '../src/space/galaxy6-view-eye.ts';
+import { World } from '../src/world-model/world.ts';
+import { spaceSettingsOf } from '../src/world-model/world-settings.ts';
+
+const SIX: GalaxySettings = { ...DEFAULT_GALAXY, kind: 'invented', seed: 7 }, STUDIO: GalaxySettings = { ...SIX, v: 2, design: newDesign(SIX, 5) };
+
+test('what hangs on a galaxy\'s lot alone is the same made anew or kept, and another lot\'s is another', () => {
+  const one = near(1), two = near(3), fresh = twoFields(64, 11, one, two), kept = keptFields(64, 11, one, two), again = keptFields(64, 11, one, two);
+  assert.deepEqual(kept[0], fresh[0]); assert.deepEqual(kept[1], fresh[1]); assert.equal(again[0], kept[0], 'the very same list');
+  assert.notDeepEqual(keptFields(64, 12, one, two)[0], kept[0]);
+});
+
+test('the soft picture\'s light is that of the clusters to be expected, on a foundation of few cells', () => {
+  const { s, courses } = plan6Of(STUDIO), t0 = performance.now(), f = foundation6(s, courses, SOFT.ground), g = givenBy(s, (2 * EXT) / SOFT.lights), top = softTop(s, f);
+  assert.ok(top > 0 && Number.isFinite(top)); assert.ok(g.born > 0);
+  for (let n = 0; n < g.n; n++) { assert.ok(g.time[4 * n + 1] > 0 && g.time[4 * n + 1] < 300 && g.time[4 * n + 2] >= 0, 'an age, a level of the map'); assert.ok(g.give[3 * n] > 0); }
+  // (a cluster's light fades: a million years of the young give more than one of the old)
+  assert.ok(g.give[0] > 0 && f.plan.length === 4 * SOFT.ground ** 2 && performance.now() - t0 < 20000);
+  assert.deepEqual(softLot(s.lot).map((a) => a.length), [4, 4, 4].map((k) => k * 256 * 256));
+});
+
+test('the exposure from a picture four times smaller is the same picture\'s', () => {
+  // (a galaxy seen at an angle: a broad light, a bright middle; smooth, as the soft picture is)
+  const at = (w: number, h: number): Float32Array => {
+    const a = new Float32Array(4 * w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = ((x + 0.5) / w - 0.5) * 2, v = ((y + 0.5) / h - 0.5) * 2, r = Math.hypot(u, 2 * v), l = 0.9 * Math.exp(-3 * r) + 2 * Math.exp(-((r / 0.08) ** 2)); a.set([l, 0.85 * l, 0.7 * l, 1], 4 * (y * w + x)); }
+    return a;
+  };
+  const big = measured(at(479, 280), 479, 280), small = measured(at(120, 70), 120, 70, undefined, 4);
+  assert.ok(Math.abs(small.level / big.level - 1) < 0.02, `${small.level} ${big.level}`); assert.ok(Math.abs(small.share - big.share) < 0.03, `${small.share} ${big.share}`);
+});
+
+test('a view asks for the exposure from the two heights it lies between', () => {
+  const eye = (lat: number): Eye6 => ({ forward: [0, 0, -Math.sin((lat * Math.PI) / 180)] } as unknown as Eye6);
+  for (const lat of [0, 3, 28.5, 60, 90]) { const [a, b] = heightsAbout(eye(lat)); assert.equal(b, a + 1); assert.ok(METERED[a] <= lat + 1e-6 && lat <= METERED[b] + 1e-6, `${lat}`); }
+});
+
+test('a short task no longer wanted is left to finish, its worker stays; another\'s is stopped as before', async () => {
+  const made: Array<{ ended: boolean; send: (m: unknown) => void }> = [];
+  const pool = new WorkerPool(() => { const w = { ended: false, send: (_: unknown): void => undefined } as (typeof made)[0]; made.push(w); return { postMessage: () => undefined, terminate: () => { w.ended = true; }, set onmessage(f: (e: { data: unknown }) => void) { w.send = (m) => f({ data: m }); } } as unknown as WorkerLike; }, 1);
+  const soft = new AbortController(), hard = new AbortController();
+  const a = pool.run('a', {}, { signal: soft.signal, gently: true }); soft.abort(); await assert.rejects(a); assert.equal(made.length, 1); assert.equal(made[0].ended, false);
+  const b = pool.run('b', {}, { signal: hard.signal }); await Promise.resolve(); hard.abort(); await assert.rejects(b);
+  pool.dispose();
+});
+
+test('a galaxy\'s view from above made after its map was opened: shown while it is of its shape, and no step of Undo', () => {
+  const root = mkdtempSync(join(tmpdir(), 'mapmaker-face-'));
+  try {
+    const reg = new ProjectRegistry(root), db = reg.get(reg.create('Faces').id), w = World.fromSnapshot(db.snapshot());
+    const run = <T>(r: cmd.CommandResult<T>): T => { db.commit(r.label, r.diffs, db.journalState().head); return r.result; };
+    const id = run(cmd.createSpaceMap(w, 'A galaxy', 'galaxy', undefined, STUDIO as never)) as string, of = (): GalaxySettings => spaceSettingsOf(World.fromSnapshot(db.snapshot()).get('map_space', id))!.galaxy!, head = db.journalState();
+    const face: GalaxyFace = { file: 'a.png', size: 2048, extent: 60000, shape: galaxyShapeKey(of()), look: 6, at: '2026-12-24T00:00:00.000Z' };
+    run(cmd.setGalaxyFace(w, id, face)); assert.deepEqual(of().design!.face, face); assert.deepEqual(db.journalState(), head, 'no step was made');
+    // another shape does not have it, and taken back it is there again
+    const g = of(); run(cmd.setGalaxy(w, id, { ...g, pitch: g.pitch + 4 } as never)); assert.notEqual(galaxyShapeKey(of()), face.shape); assert.equal(of().design!.face, undefined);
+    w.applyDiffs(db.undo()!.diffs); assert.deepEqual(of().design!.face, face);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

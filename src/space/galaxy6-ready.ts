@@ -5,7 +5,7 @@ import { type Card6, doJobs, guessMakeCosts, type MakeJob, type MakeKind, type M
 import { freeLifted, type Lifted6, liftedMap, liftedRoom, liftJobs, metJobs } from './galaxy6-lifted.ts';
 import { type Born6, type Fine6, hazeJobs } from './galaxy6-make.ts';
 import { faintestYoung } from './galaxy6-light.ts';
-import { Making6 } from './galaxy6-making.ts';
+import { Making6, type Staged6 } from './galaxy6-making.ts';
 import { Near6, nearPrograms, pieceWork } from './galaxy6-near.ts';
 import { addedJob, deepIn, emptyJob, type Eye6, eyeValues, guessPhotoCosts, type Held6, heldOf, leftOf, longLens, type Look6, perPixel, type PhotoJob, type PhotoKind, photoPrograms, PLAIN_LOOK, raysJob, Stars6 } from './galaxy6-photo.ts';
 import { WHOLE_VS } from './galaxy6-photo-glsl.ts';
@@ -13,9 +13,10 @@ import { Sky6 } from './galaxy6-photo-sky.ts';
 import { Tone6 } from './galaxy6-photo-tone.ts';
 import type { Plan6 } from './galaxy6-plan.ts';
 import { RADIUS } from './galaxy6-settings.ts';
-import { eyeKey, eyeMoved, measured, METERED, type Meter6 } from './galaxy6-view-eye.ts';
+import { type Fine6Soft, Soft6, type SoftMaps6 } from './galaxy6-soft.ts';
+import { eyeKey, eyeMoved, heightsAbout, measured, METERED, type Meter6 } from './galaxy6-view-eye.ts';
 import { COARSER_FS } from './galaxy6-view-glsl.ts';
-import { askGround, birthsWork, type Kept6 } from './galaxy6-view-work.ts';
+import { askGround, askSoft, birthsWork, type Kept6 } from './galaxy6-view-work.ts';
 
 /** The kinds of work here, each with its own cost. */
 export type Kind6 = MakeKind | PhotoKind;
@@ -53,23 +54,25 @@ export interface Sets6 { stars: Stars6; at: Eye6 | null; deep: string }
 
 /** A galaxy on the card, got ready for its pictures. */
 export class Ready6 {
-  readonly h: Held6; readonly fine: Fine6;
+  readonly h: Held6; readonly fine: Fine6 | null = null;
   /** Its gas in coarser cells, each a half of the one before along a side: for rays that stand further apart. */
   readonly coarse: Held6[] = [];
   meter: Meter6 = { level: METERED.map(() => 1), share: METERED.map(() => 1) };
   /** The stars of a moving view, and those of a view at rest. */
   private few: Sets6 | null = null; private all: Sets6 | null = null;
   readonly sky: Sky6;
-  private card: Card6; private making: Making6; private s: Plan6['s'];
+  /** (D3020) The soft picture's galaxy (galaxy6-soft.ts): all its light is smooth, no star of it is drawn; it is seen in quick pictures alone. */
+  readonly faint: boolean;
+  private card: Card6; private making: Staged6; private s: Plan6['s'];
   /** Close in: the finer pieces of the gas; the haze without the fainter stars drawn there (for how many steps nearer), and the next one being made. */
   near: Near6 | null; private mist: { step: number; pic: Pic; faintest: number } | null = null; private misting: { list: Jobs6; at: { n: number }; pic: Pic } | null = null;
   /** The gas above the layer being made, and its picture (some 100 MB). */
   private lifting: { list: Jobs6; at: { n: number } } | null = null; private body: Lifted6 | null = null;
-  constructor(card: Card6, m: Making6, s: Plan6['s'], fine: Fine6, soft: boolean, ground: Kept6, unit: (k: Kind6) => number) {
+  constructor(card: Card6, m: Staged6, s: Plan6['s'], fine: Fine6 | null, soft: boolean, ground: Kept6 | null, unit: (k: Kind6) => number) {
     const gl = card.gl, h = heldOf(m.made!, s);
-    this.card = card; this.making = m; this.h = h; this.fine = fine; this.s = s;
+    this.card = card; this.making = m; this.h = h; this.faint = !fine; this.s = s; if (fine) this.fine = fine;
     for (let n = h.gas.w / 2; n >= 256 && this.coarse.length < 3; n /= 2) this.coarse.push({ ...h, gas: card.pic(n, n, gl.RGBA16F, true) });
-    this.sky = new Sky6(card, h.facts); this.near = m.made!.close && fine.pieces ? new Near6(card, s, m.made!, () => ground, fine.pieces, !!fine.wides) : null;
+    this.sky = new Sky6(card, h.facts); this.near = m.made!.close && ground && fine?.pieces ? new Near6(card, s, m.made!, () => ground, fine.pieces, !!fine.wides) : null;
     if (this.near) { this.near.most = Math.min(Math.max(Math.floor(PIECES_MS / pieceWork(unit)), PIECES_LEAST), this.near.room); if (!soft) for (const [vs, fs] of [...nearPrograms(), ...photoPrograms(true)]) card.ahead(vs, fs); }
   }
   private set(): Sets6 { return { stars: new Stars6(this.card, this.h), at: null, deep: '' }; }
@@ -77,22 +80,34 @@ export class Ready6 {
   get resting(): Sets6 { return (this.all ??= this.set()); }
   /** Lets go of what is soon made again: the card is wanted for something else. */
   rest(): void { for (const s of [this.few, this.all]) s?.stars.free(); this.few = this.all = null; this.settle(); this.near?.rest(); if (!this.misting) { this.card.free(this.mist?.pic); this.mist = null; } }
-  /** What is to be done before its first picture: the coarser gas; the exposure from every height, each from a small picture with all the light smooth. */
+  /** What is to be done before its first picture: the coarser gas; the exposure from every height (the soft picture's: when a view asks for it, `metering`). */
   jobs(): PhotoJob[] {
-    const { card, h } = this, gl = card.gl, w = 479, high = 280, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false), rays = this.coarse[1] ?? this.coarse[0] ?? h;
-    const smooth = { ...leftOf({ old: 9, aged: 9, young: h.faintest }, 0, h.facts.thrown) };
+    const { card, h } = this;
     return begun([
       ...this.coarse.map((c, i) => card.pass<PhotoKind>('count', c.gas, WHOLE_VS, COARSER_FS, () => ({ u_from: i ? this.coarse[i - 1].gas : h.gas }), 5)),
-      ...METERED.flatMap((lat, i) => {
-        const e = longLens(lat, -60, 0, w, high);
+      ...(this.faint ? [] : this.meterAt(METERED.map((_, i) => i))),
+    ]);
+  }
+  /** The heights at which the exposure is known or being measured. */
+  private met = new Set<number>();
+  /** The exposure from some of the heights, each from a small picture with all the light smooth. */
+  private meterAt(which: readonly number[]): PhotoJob[] {
+    if (!which.length) return [];
+    const { card, h } = this, gl = card.gl, by = this.faint ? 4 : 1, w = Math.round(479 / by), high = 280 / by, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false), rays = this.coarse[1] ?? this.coarse[0] ?? h;
+    const smooth = { ...leftOf({ old: 9, aged: 9, young: h.faintest }, 0, h.facts.thrown) };
+    return [
+      ...which.flatMap((i) => {
+        this.met.add(i);
         return [
-          raysJob(card, rays, e, PLAIN_LOOK, smooth, { light, through }),
-          ...card.back(light, (a) => { const m = measured(a, w, high, h.facts.print); this.meter.level[i] = m.level; this.meter.share[i] = m.share; }).map((j): PhotoJob => ({ ...j, kind: 'count' })),
+          raysJob(card, rays, longLens(METERED[i], -60, 0, w, high), PLAIN_LOOK, smooth, { light, through }),
+          ...card.back(light, (a) => { const m = measured(a, w, high, h.facts.print, by); this.meter.level[i] = m.level; this.meter.share[i] = m.share; }).map((j): PhotoJob => ({ ...j, kind: 'count' })),
         ];
       }),
       once(() => card.free(light, through)),
-    ]);
+    ];
   }
+  /** What of the exposure a view needs and is not known yet: the two heights it lies between. */
+  metering(e: Eye6): PhotoJob[] { return this.faint ? this.meterAt(heightsAbout(e).filter((i) => !this.met.has(i))) : []; }
   /** The gas lifted above the layer: made when the galaxy is first at rest seen from the side, where alone it shows; the work goes on where it was left. */
   lift(): { list: Jobs6; at: { n: number } } {
     if (this.lifting) return this.lifting;
@@ -145,64 +160,79 @@ export class Ready6 {
   free(): void { this.rest(); this.near?.free(); this.sky.free(); freeLifted(this.card, this.body); this.card.free(this.mist?.pic, this.misting?.pic, ...this.coarse.map((c) => c.gas)); this.making.dispose(); }
 }
 
-/** A galaxy on its way: the draft, then the finished one. */
+/** How far a galaxy is to be made: its soft picture (the studio's, D3020), the draft, the finished one. */
+export type Goal6 = 'soft' | 'draft' | 'whole';
+const GOALS: readonly Goal6[] = ['soft', 'draft', 'whole'];
+/** How finely each is made (`soft` missing: the draft comes first). */
+export interface Fines6 { soft?: Fine6Soft; draft: Fine6; whole: Fine6 }
+/** One of the three on its way: what the processor makes for it, once asked. */
+interface Left6 { name: Goal6; fine: Fine6 | Fine6Soft; ground: Promise<Kept6> | null; have: Kept6 | null; soft: SoftMaps6 | null; failed?: unknown; known?: Born6 }
+
+/** A galaxy on its way: in the studio its soft picture first; the draft, then the finished one. */
 export class Galaxy6 {
   readonly key: string; readonly plan: Plan6;
   /** What its pictures are taken of; the finished one, ready to take its place. */
   now: Ready6 | null = null; next: Ready6 | null = null;
-  /** The two done with (`whole`: the finished one is there), and how far the one in hand is. */
+  /** All done with (`whole`: the finished one is there), and how far the one in hand is. */
   whole = false; error: unknown = null;
-  /** A picture other than the map's view is being made of it: it is not let go of meanwhile. */
-  lent = false;
+  /** A picture other than the map's view is being made of it: it is not let go of meanwhile (`orphan`: but as soon as that is done). */
+  lent = false; orphan = false;
   readonly times: Record<string, number> = {};
   private card: Card6; private soft: boolean; private keep: boolean; private parts: number; private stop = new AbortController(); private t0 = performance.now();
-  private left: Array<{ fine: Fine6; name: 'draft' | 'whole'; ground: Promise<Kept6>; have: Kept6 | null; failed?: unknown; known?: Born6 }> = [];
-  private making: Making6 | null = null; private ready: { r: Ready6; jobs: PhotoJob[]; at: { n: number } } | null = null;
-  /** (`draft` the same as `whole`: no draft. `keep`: what the processor makes of it is kept, for a card that comes back.) */
-  constructor(card: Card6, key: string, plan: Plan6, fine: { draft: Fine6; whole: Fine6 }, soft: boolean, keep = true) {
-    this.card = card; this.key = key; this.soft = soft;
+  private left: Left6[]; private goal: Goal6 = 'soft'; private grounds = new Map<number, Promise<Kept6>>(); private kept: NonNullable<typeof saved> | null = null;
+  private making: Staged6 | null = null; private ready: { r: Ready6; jobs: PhotoJob[]; at: { n: number } } | null = null;
+  /** (`draft` the same as `whole`: no draft. `keep`: what the processor makes of it is kept, for a card that comes back. `goal`: no further than that until `aim` says so.) */
+  constructor(card: Card6, key: string, plan: Plan6, fine: Fines6, soft: boolean, keep = true, goal: Goal6 = 'whole') {
+    this.card = card; this.key = key; this.soft = soft; this.keep = keep;
     // (tests: only a share of the clusters)
-    const { s } = plan, share = fine.whole.clusters ?? 1;
+    const { s } = plan, share = fine.whole.clusters ?? 1, one = (name: Goal6, f: Fine6 | Fine6Soft): Left6 => ({ name, fine: f, ground: null, have: null, soft: null });
     this.plan = share < 1 ? { ...plan, s: { ...s, births: { ...s.births, clusters: s.births.clusters * share } } } : plan;
-    if (keep && saved?.key !== key) saved = { key };
-    this.keep = keep; const kept: NonNullable<typeof saved> = saved?.key !== key ? { key } : keep ? saved : { ...saved }, ask = (cells: number, had: Kept6 | undefined, keep: (g: Kept6) => void): Promise<Kept6> => (had ? Promise.resolve(had) : askGround(this.plan.s, plan.courses, cells, this.stop.signal).then((g) => { keep(g); return g; }));
+    this.left = [...(fine.soft ? [one('soft', fine.soft)] : []), ...(fine.draft === fine.whole ? [] : [one('draft', fine.draft)]), one('whole', fine.whole)];
+    this.parts = this.left.filter((j) => j.name !== 'soft').length; this.aim(goal);
+  }
+  /** It may be made as far as this now: the processor begins with what that asks for. */
+  aim(goal: Goal6): void {
+    if (this.goal !== goal && GOALS.indexOf(goal) > GOALS.indexOf(this.goal)) this.goal = goal;
+    for (const j of this.left) if (GOALS.indexOf(j.name) <= GOALS.indexOf(this.goal) && !j.ground) this.begin(j);
+  }
+  private begin(j: Left6): void {
+    const { s, courses } = this.plan, told = (): void => { this.times[`${j.name}Ground`] ??= Math.round(performance.now() - this.t0); }, bad = (e: unknown): void => { j.failed = e; };
+    if (j.name === 'soft') { const maps = askSoft(s, courses, j.fine.ground, this.stop.signal); j.ground = maps as unknown as Promise<Kept6>; maps.then((m) => { j.soft = m; told(); }, bad); return; }
+    if (this.keep && saved?.key !== this.key) saved = { key: this.key };
+    const kept = (this.kept ??= saved?.key !== this.key ? { key: this.key } : this.keep ? saved : { ...saved }), last = this.left[this.left.length - 1], cells = kept.ground ? last.fine.ground : j.fine.ground, had = cells === last.fine.ground ? kept.ground : kept.draftGround;
     // (a galaxy whose finished one was made before starts its draft from the same foundation and the same clusters)
-    const whole = ask(fine.whole.ground, kept.ground, (g) => { kept.ground = g; }), draft = kept.ground ? whole : fine.draft.ground === fine.whole.ground ? whole : ask(fine.draft.ground, kept.draftGround, (g) => { kept.draftGround = g; });
-    for (const [name, f, ground, known] of [['draft', fine.draft, draft, kept.births ?? kept.draftBirths], ['whole', fine.whole, whole, kept.births]].slice(fine.draft === fine.whole ? 1 : 0) as Array<['draft' | 'whole', Fine6, Promise<Kept6>, Born6 | undefined]>) {
-      const one: Galaxy6['left'][number] = { fine: f, name, ground, have: null, known }; this.left.push(one);
-      ground.then((g) => { one.have = g; this.times[`${name}Ground`] ??= Math.round(performance.now() - this.t0); }, (e: unknown) => { one.failed = e; });
-    }
-    this.parts = this.left.length;
+    if (!this.grounds.has(cells)) this.grounds.set(cells, had ? Promise.resolve(had) : askGround(s, courses, cells, this.stop.signal).then((g) => { if (cells === last.fine.ground) kept.ground = g; else kept.draftGround = g; return g; }));
+    j.known = j.name === 'whole' ? kept.births : kept.births ?? kept.draftBirths; j.ground = this.grounds.get(cells)!; j.ground.then((g) => { j.have = g; told(); }, bad);
   }
   /** Whether one is half made on the card. */
   get busy(): boolean { return !!this.making || !!this.ready; }
   /** How far all of it is (of 1). */
   get share(): number { return this.whole ? 1 : (this.done - 2 + this.parts) / this.parts; }
   /** How far it is: 0 to 1 the draft, to 2 the finished one. */
-  get done(): number { const j = this.left[0]; return !j ? 2 : (j.name === 'draft' ? 0 : 1) + 0.97 * (this.ready ? 1 : this.making?.done ?? 0); }
+  get done(): number { const j = this.left[0]; return !j ? 2 : j.name === 'soft' ? 0 : (j.name === 'draft' ? 0 : 1) + 0.97 * (this.ready ? 1 : this.making?.done ?? 0); }
   /** Goes on with the making for so long: what was sent to the card. */
   work(ms: number, unit: (k: Kind6) => number): Parts6 {
     try { return this.make(ms, unit); } catch (e) {
       // (the finished one cannot be made here: the draft stays)
-      if (!this.now || this.card.gl.isContextLost()) throw e;
+      if (!this.now || this.now.faint || this.card.gl.isContextLost()) throw e;
       console.error('A galaxy of look 6 stays a draft:', e); this.making?.dispose(); if (this.ready) this.ready.r.free(); this.making = null; this.ready = null; this.left = []; this.whole = true; return [];
     }
   }
   private make(ms: number, unit: (k: Kind6) => number): Parts6 {
     const j = this.left[0], parts: Parts6 = [];
     if (j?.failed && !this.next) throw j.failed;
-    if (!j || this.next || this.error || !j.have) return parts;
+    if (!j || this.next || this.error || !(j.have || j.soft)) return parts;
     if (!this.making) {
-      const { s, ly } = this.plan;
-      this.making = new Making6(this.card, s, j.have, { ...birthsWork(s, j.ground, this.stop.signal), ...(j.known ? { known: j.known } : {}) }, { ly, pc: (1000 * s.unit * RADIUS) / (0.46 * FIRST_HIGH), fine: j.fine, close: !!j.fine.pieces });
+      const { s, ly } = this.plan, pc = (1000 * s.unit * RADIUS) / (0.46 * FIRST_HIGH), fine = j.fine as Fine6;
+      this.making = j.soft ? new Soft6(this.card, s, j.soft, { ly, pc, fine: j.fine as Fine6Soft }) : new Making6(this.card, s, j.have!, { ...birthsWork(s, j.ground!, this.stop.signal), ...(j.known ? { known: j.known } : {}) }, { ly, pc, fine, close: !!fine.pieces });
       this.card.check();
     }
     if (!this.making.made) parts.push(...this.making.paint(ms, unit));
     if (!this.making.made) return parts;
     if (!this.ready) {
-      const r = new Ready6(this.card, this.making, this.plan.s, j.fine, this.soft, j.have, unit); this.ready = { r, jobs: r.jobs(), at: { n: 0 } };
+      const r = new Ready6(this.card, this.making, this.plan.s, j.soft ? null : j.fine as Fine6, this.soft, j.have, unit); j.soft = null; this.ready = { r, jobs: r.jobs(), at: { n: 0 } };
       this.times[`${j.name}Made`] = Math.round(performance.now() - this.t0); this.card.check();
-      if (this.keep && !this.card.gl.isContextLost() && saved?.key === this.key) { if (j.name === 'whole') { saved.births = this.making.made.births; saved.draftBirths = saved.draftGround = undefined; } else saved.draftBirths ??= this.making.made.births; }
+      if (j.name !== 'soft' && this.keep && !this.card.gl.isContextLost() && saved?.key === this.key) { if (j.name === 'whole') { saved.births = this.making.made.births; saved.draftBirths = saved.draftGround = undefined; } else saved.draftBirths ??= this.making.made.births; }
     }
     const spent = parts.reduce((a, p) => a + p.est, 0), q = this.ready; if (spent < 0.8 * ms) parts.push(...doJobs(q.jobs, q.at, ms - spent, unit));
     if (!q.jobs.length) {
@@ -216,6 +246,8 @@ export class Galaxy6 {
   rest(): void { if (this.lent) return; this.making?.dispose(); if (this.ready) this.ready.r.free(); this.making = null; this.ready = null; this.now?.rest(); }
   /** The finished galaxy in the draft's place. */
   finish(): void { if (this.next) { this.now?.free(); this.now = this.next; this.next = null; } }
+  /** Done with: let go of, at once or once the picture is made that is taken of it. */
+  release(): void { if (this.lent) this.orphan = true; else this.free(); }
   free(): void { this.stop.abort(); this.making?.dispose(); if (this.ready) this.ready.r.free(); this.now?.free(); this.next?.free(); this.now = this.next = null; this.making = null; this.ready = null; this.left = []; }
 }
 

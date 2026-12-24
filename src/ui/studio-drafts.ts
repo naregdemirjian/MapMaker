@@ -135,8 +135,20 @@ export async function galaxyFace(g: GalaxySettings, spaceId: string | null): Pro
 /** Use or Apply with the face-on picture (D901): made first (a moment), then the one step. True when the project took it. */
 export async function finishGalaxy(work: GalaxySettings, name: string, spaceId: string | null): Promise<boolean> {
   const { g } = galaxyToUse(work, spaceId);
+  // (D3020: one of look 6 takes longer: the map opens at once with the galaxy as far as it is made, and the picture follows when it is done)
+  if (draws6(g)) { const ok = applyGalaxy(g, name, spaceId); if (ok) void faceLater(spaceId ?? store.spaceId); return ok; }
   const face = await galaxyFace(g, spaceId);
   return applyGalaxy(face ? { ...g, design: { ...g.design!, face } } : g, name, spaceId);
+}
+
+/** The face-on picture of a map's galaxy made once the map has its finished one, and kept with the map (no step of Undo). */
+async function faceLater(spaceId: string): Promise<void> {
+  const projectId = store.projectId, now = (): GalaxySettings | null => { const sp = store.projectId === projectId ? store.world?.get('map_space', spaceId) : null; return (sp && spaceSettingsOf(sp)?.galaxy) || null; }, first = now(), shape = first && galaxyShapeKey(first);
+  if (!shape) return;
+  const same = (): boolean => { const g = now(); return !!g && galaxyShapeKey(g) === shape; };
+  while (same() && !galaxyVolume()?.finished6(now()!)) await new Promise((r) => setTimeout(r, 1000));
+  const g = now(), face = g && same() ? await galaxyFace(g, spaceId) : null;
+  if (face && same() && face !== now()!.design?.face && !store.savingStopped && !store.lookingOnly) store.execute((w) => cmd.setGalaxyFace(w, spaceId, face));
 }
 
 /**
