@@ -1,0 +1,8 @@
+[
+ {"name":"look-map","time":"2026-06-21T12:00:00Z","preset":"photo","set":{"mapLook":"map"},"W":1200,"H":900},
+ {"name":"look-atlas","time":"2026-06-21T12:00:00Z","preset":"photo","set":{"mapLook":"atlas"},"W":1200,"H":900},
+ {"name":"look-glass","time":"2026-06-21T12:00:00Z","preset":"photo","set":{"mapLook":"glass"},"W":1200,"H":900},
+ {"name":"look-tint","time":"2026-06-21T12:00:00Z","preset":"photo","set":{"mapLook":"tint"},"W":1200,"H":900},
+ {"name":"look-night","time":"2026-06-21T12:00:00Z","preset":"night","set":{"mapLook":"night"},"W":1200,"H":900},
+ {"name":"look-photo","time":"2026-06-21T12:00:00Z","preset":"photo","set":{"mapLook":"photo"},"W":1200,"H":900}
+]

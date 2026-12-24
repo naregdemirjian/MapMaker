@@ -111,6 +111,10 @@ test("the map's colours as the globe's photograph has them: the land darker and 
   assert.ok(near(globeLand(49, 64, 53), [49, 55, 25], 6), `a forest: ${globeLand(49, 64, 53)}`);
   assert.ok(near(globeLand(176, 142, 104), [126, 107, 74], 16), `a desert: ${globeLand(176, 142, 104)}`);
   assert.deepEqual(globeLand(235, 238, 240), [235, 238, 240], 'snow and ice as they are');
+  // (D1025) ...which are white: bright sand has a colour, and is ground like any other (darker than snow, its hue kept).
+  const sand = globeLand(255, 255, 186);
+  assert.ok(sand[0] < 180 && sand[0] > 150 && sand[2] < sand[0] - 30, `bright sand: ${sand}`);
+  assert.deepEqual(globeLand(224, 233, 240), [224, 233, 240], 'sea ice as it is');
   // (D1015) Bare rock: as bright, in its own grey; snow as it is.
   const light = (c: number[]) => 0.2126 * (c[0] / 255) ** 2.2 + 0.7152 * (c[1] / 255) ** 2.2 + 0.0722 * (c[2] / 255) ** 2.2;
   for (const [r, g, b] of [[84, 83, 82], [30, 30, 30], [150, 148, 146]]) {

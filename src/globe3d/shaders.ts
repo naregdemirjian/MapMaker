@@ -17,7 +17,7 @@
 
 import type { Slot } from './renderer.ts';
 import { DAY_ROWS, GLOW_FROM, GLOW_HUE, GLOW_TERMS, SUN_FACE } from './heat.ts';
-import { FILM_POWER, GLOW_READ, HAZE_LAYER, SUN_TEFF } from './light.ts';
+import { FILM_POWER, GLOW_READ, HAZE_LAYER, NIGHT_SHOWN, SUN_TEFF } from './light.ts';
 
 export const TRANS_LUT_W = 256, TRANS_LUT_H = 64, MS_LUT = 32;
 
@@ -884,9 +884,9 @@ vec3 background(vec3 rd) {
       // (D446) As the eye sees it at totality: bright at the rim, its streamers out to two or three of the Sun's radii;
       // and the pink prominences, small flames just over the rim.
       float k = pow(ang, -3.2) * mix(1.0, max(str, 0.1), smoothstep(1.0, 1.8, ang));
-      col += u_sunL * 4e-6 * u_coronaGain * k * vec3(1.0, 0.96, 0.9);
+      col += u_sunL * ${(4e-6 * NIGHT_SHOWN).toExponential(3)} * u_coronaGain * k * vec3(1.0, 0.96, 0.9);
       float prom = smoothstep(1.09, 1.0, ang) * pow(max(gnoise(vec3(cos(phi) * 14.0, sin(phi) * 14.0, 3.0)) * 1.6 - 0.35, 0.0), 2.0);
-      col += u_sunL * 3e-4 * u_coronaGain * prom * vec3(1.0, 0.32, 0.45);
+      col += u_sunL * ${(3e-4 * NIGHT_SHOWN).toExponential(3)} * u_coronaGain * prom * vec3(1.0, 0.32, 0.45);
     }
   }
 #endif

@@ -418,8 +418,9 @@ export function makeFrame(o: FrameOptions): Frame {
     celestial: [1, 0, 0, 0, 1, 0, 0, 0, 1],
     textures,
     exposure: (o.exposure ?? 5.5) * filter, bloom: o.bloom ?? 0.03, bloomClamp: o.bloomClamp ?? 3000, spill, vignette: o.vignette ?? 0.22, grain: o.grain ?? 0.004,
+    // (D1023: the corona, faint light as the night's is, keeps all its glow too, and is written stronger in the shader.)
     // (D1023) The last step: the film; and of the glow a third, all of it for a world of light (hot ground's glow, a large star's spill).
-    film: o.film ?? FILM, glowKept: o.glowKept ?? GLOW_KEPT + (1 - GLOW_KEPT) * Math.max(here, heat ? 1 : 0),
+    film: o.film ?? FILM, glowKept: o.glowKept ?? GLOW_KEPT + (1 - GLOW_KEPT) * Math.max(here, heat ? 1 : 0, corona),
     sunScreen, spikes: o.spikes ?? 0, detail: null, ovDetail: textures.u_ovDetail ? o.ovDetail ?? null : null,
     glare, starsTrue, meter: !!light && light.camera === 'eye' && !o.sunHidden,
     // (D1024) A small star's face in the picture, for the meter: three times its width about its middle.
