@@ -275,7 +275,7 @@ export class View6 {
     const grown = (from: Pic, into: Pic): PhotoJob => card.pass<PhotoKind>('tone', into, WHOLE_VS, GROWN_FS, () => ({ u_from: from, u_size: [f.w, f.h], u_by: q.by }), 1.5);
     return this.jobOf('quick', w, [
       ...counts, once(() => { f.holds = ''; }), raysJob(card, h, small, w.look, this.leftFew(h, d, r.faint ? 0 : w.look.stars), few, { lifted: veil }), grown(few.light, f.smooth), grown(few.through, f.through), emptyJob(card, f.points), emptyJob(card, f.heaven),
-      ...(r.faint ? [] : set.stars.draw(h, e, w.look, d, f.points, { lifted: veil })), ...aroundJobs(card, h, e, f.through, f.points), r.sky.draw(e, f.through, sky, f.heaven, q.scale), once(() => { f.holds = w.key; }),
+      ...(r.faint ? [] : set.stars.draw(h, e, w.look, d, f.points, { lifted: veil })), ...aroundJobs(card, h, e, f.through, f.points, 1 / q.scale), r.sky.draw(e, f.through, sky, f.heaven, q.scale), once(() => { f.holds = w.key; }),
       ...this.developed(f, r, e, w.dials, (pic) => this.put({ pic, at: ++this.count, key: w.key, eye: e, samples: 0, of: r, tone: w.tone, sky, lifted, far: 0 }, this.is?.samples || full ? FADE_MS : 0)),
     ]);
   }

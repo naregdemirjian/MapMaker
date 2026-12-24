@@ -118,7 +118,7 @@ const nearValues = (n: Close6): Values => ({ u_near: n.fine, u_stands: n.stands,
 export function spaceValues(h: Held6, e: Eye6, look: Look6, lifted?: Veil6 | null): Values {
   const f = h.facts, own = f.own?.side, v: Values = { ...(own ? sideValues(own) : {}), u_gas: h.gas, u_warp: f.warp, u_unit: 1 / f.ly, u_least: perPixel(e), u_dust: times(REDDENS, look.dust, f.own ? Math.min(Math.sqrt(f.own.dim[0]), 1) : 1) };          // (a faint galaxy's gas is thin too)
   if (h.near) Object.assign(v, nearValues(h.near));
-  if (h.lifted && lifted) Object.assign(v, liftedValues(h.lifted, lifted, shownLifted(e) * (own?.lifted ?? 1), own?.tall));
+  if (h.lifted && lifted) Object.assign(v, liftedValues(h.lifted, lifted, shownLifted(e) * (h.lifted.share ?? 1) * (own?.lifted ?? 1), own?.tall));
   return v;
 }
 export const eyeValues = (e: Eye6): Values => ({ u_middle: middleOf(e), u_half: [e.width / 2, e.height / 2], u_part: e.part ? [e.part.x, e.part.y] : [0, 0], u_right: e.right, u_up: e.up, u_forward: e.forward, u_target: e.target, u_focal: e.focal, u_distance: e.distance, u_scale: perPixel(e), u_high: e.part?.h ?? e.height });
@@ -322,7 +322,7 @@ export class Stars6 {
   free(): void { this.field.free(); this.young.free(); this.card.free(this.cells, this.laws); }
 }
 /** Its star clusters and little galaxies, added to a picture of points (`through`: what the galaxy's dust leaves of what lies behind). */
-export const aroundJobs = (card: Card6, h: Held6, e: Eye6, through: Pic, into: Pic): PhotoJob[] => { const f = h.facts, a = f.own?.around; return a ? [aroundJob(card, a, f.ly, f.unit, e, eyeValues(e), through, into, FULL_LIGHT, 1) as PhotoJob] : []; };
+export const aroundJobs = (card: Card6, h: Held6, e: Eye6, through: Pic, into: Pic, points = 1): PhotoJob[] => { const f = h.facts, a = f.own?.around; return a ? [aroundJob(card, a, f.ly, f.unit, e, eyeValues(e), through, into, FULL_LIGHT, points) as PhotoJob] : []; };
 /** How faint the stars are drawn in a view (the young: as far as the haze has left them out). */
 export const deepIn = (h: Held6, e: Eye6): Deep6 => { const m = faintestOld(1000 * h.facts.unit * perPixel(e)); return { old: m, aged: m, young: h.faintest, before: BRIGHT * Math.max(Math.abs(e.forward[2]), 0.1), strays: h.facts.strays[2] }; };
 /** From what light on, along the line of sight (Suns a square parsec), the faintest stars are left to the haze: one at the limit is then a twenty-fifth of its pixel's light. (Without it 94 million stars were asked for close in at the middle, with it 27.) */

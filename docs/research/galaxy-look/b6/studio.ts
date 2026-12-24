@@ -79,6 +79,38 @@ const stages: Record<string, (...a: string[]) => Promise<void>> = {
     await studio(on); await until('sharp', (s) => s === 'Sharp', 300); await shot('fails'); await page().getByTestId('gs-control-winding').fill('30'); await until('a dial', (s) => s === 'Quick picture', 10); await until('sharp', (s) => s === 'Sharp', 300); await shot('fails-dial');
     console.log(JSON.stringify(await page().evaluate(() => (window as any).__mapmaker.look6State())));
   },
+  /** (D3021) Dials of the light alone on a finished galaxy, one after another ("halo=0.6 boxy=1": the dial's place, as a share of its way): how soon each is answered, when the finished galaxy has it, whether its ground was kept. */
+  async dials(on = 'tiny', id = 'milky-way', list = 'halo=0.6 faint=0.4', view = '') {
+    await studio(on); if (id !== 'milky-way') { await page().getByTestId('gs-step-start').click(); await page().getByTestId(`gs-start-${id}`).click(); await page().mouse.move(700, 1110); }
+    if (view) await page().getByTestId(`gs-view-${view}`).click(); await page().getByTestId('gs-step-shape').click(); if (!(await page().getByTestId('gs-dial-halo').isVisible())) await page().getByTestId('gs-more-button').click();
+    await until('sharp', (s) => s === 'Sharp', 300); await shot(`${id}-as-it-is`);
+    const st = () => page().evaluate(() => { const s = (window as any).__mapmaker.look6State(); return { times: s.times, held: s.held, most: s.most }; }); console.log(JSON.stringify(await st()));
+    for (const x of list.split(' ')) {
+      const [dial, at] = x.split('='), t = Date.now();
+      const ms = await page().evaluate(async ([dial, at]) => {
+        const el = document.querySelector(`[data-testid=gs-control-${dial}]`) as HTMLInputElement, st = () => (window as any).__mapmaker.look6State(), p = st().pictures, t = performance.now(), frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, String(Number(el.min) + Number(at) * (Number(el.max) - Number(el.min)))); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); await frame();
+        while (st().pictures <= p && performance.now() - t < 9000) await frame(); return Math.round(performance.now() - t);          // (all was still: a new picture is the dial's)
+      }, [dial, at] as const);
+      await page().waitForTimeout(700); await shot(`${id}-${x}-soft`);          // (the picture before has passed into it)
+      const seen = await page().getByTestId(`gs-value-${dial}`).textContent(); await until(`${dial} (${seen}): answered in ${ms} ms; finished`, (s) => s === 'Sharp', 200); await shot(`${id}-${x}`); console.log(`  ${since(t)} s ${JSON.stringify(await st())}`);
+      await page().getByTestId('gs-undo').click(); await page().waitForTimeout(600); await until('  back', (s) => s === 'Sharp', 200);
+    }
+  },
+  /** (D3021) What is seen after a dial of the light is turned on a finished galaxy: each new picture and each thing begun, by the time since. */
+  async trace(on = 'tiny', list = 'middle=0.95 halo=0.6', view = '') {
+    await studio(on); if (view) await page().getByTestId(`gs-view-${view}`).click(); await page().getByTestId('gs-step-shape').click(); if (!(await page().getByTestId('gs-dial-halo').isVisible())) await page().getByTestId('gs-more-button').click();
+    await until('sharp', (s) => s === 'Sharp', 300);
+    for (const x of list.split(' ')) {
+      const got = await page().evaluate(async ([dial, at]) => {
+        const el = document.querySelector(`[data-testid=gs-control-${dial}]`) as HTMLInputElement, st = () => (window as any).__mapmaker.look6State(), t = performance.now(), out: string[] = []; let was = '', last = t, gap = 0;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, String(Number(el.min) + Number(at) * (Number(el.max) - Number(el.min)))); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+        while (performance.now() - t < 14000) { await new Promise<void>((r) => requestAnimationFrame(() => r())); const now = performance.now(), s = st(), l = `pictures ${s.pictures} answered ${s.answered} done ${s.done.toFixed(1)} ${s.job.split(' ').slice(0, 3).join(' ')}`; gap = Math.max(gap, now - last); last = now; if (l !== was) { out.push(`${Math.round(now - t)} (${Math.round(gap)}): ${l}`); was = l; gap = 0; } }
+        return out;
+      }, x.split('=') as [string, string]);
+      console.log(`${x}\n  ${got.join('\n  ')}`); await page().getByTestId('gs-undo').click(); await page().waitForTimeout(600); await until('back', (s) => s === 'Sharp', 200);
+    }
+  },
   /** (D3021) A starting point as a map has it: from these sides ("90,180 25,205 0,300,1.5": height, side, zoom), finished; `moving`: also as it turns. */
   async start(on = 'tiny', id = 'smooth', views = '90,180 25,205 0,205', dials = '', moving = '') {
     await studio(on); await page().getByTestId('gs-step-start').click(); await page().getByTestId(`gs-start-${id}`).click(); await page().mouse.move(700, 1110); await page().waitForTimeout(500);

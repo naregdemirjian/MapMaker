@@ -62,7 +62,7 @@ function little(g: LittleModel, ly: number, unit: number, put: (x: number, y: nu
 const AROUND_VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec4 a_at; layout(location = 1) in vec4 a_light; layout(location = 2) in vec4 a_pole;
-uniform vec2 u_middle, u_half; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_distance, u_scale, u_pc;
+uniform vec2 u_middle, u_half; uniform vec3 u_right, u_up, u_forward, u_target; uniform float u_focal, u_distance, u_scale, u_pc, u_points;
 flat out vec4 v_light; flat out vec4 v_shape; flat out vec3 v_oval; flat out vec3 v_torn; out vec2 v_p; out vec3 v_in;
 void main() {
   vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0; vec3 p = a_at.xyz - u_target; float d = u_distance + dot(p, u_forward), s = u_focal / max(d, 1e-3), r;
@@ -70,7 +70,7 @@ void main() {
   // does it stand behind the galaxy's sheet? (on its way to the eye it crosses that)
   bool behind = abs(eye.z) < 0.02 ? dot(a_at.xy, eye.xy) < 0.0 : a_at.z * eye.z < 0.0; float size = a_at.w * s, most = max(a_light.x, max(a_light.y, a_light.z));
   v_torn = vec3(0.0); if (a_light.w != 1.0) {          // a point: as wide as the lens makes it, or as it is
-    float w = size * size + 0.62; v_shape = vec4(w, 0.0, 0.0, behind ? 1.0 : 0.0); s *= u_pc; v_light = a_light * vec4(vec3(s * s / (3.14159265 * w)), 1.0); v_oval = vec3(0.0); r = sqrt(w * max(sqrt(most * s * s * u_scale / (3.14159265 * w * 5e-4)) - 1.0, 0.0));
+    float w = size * size + 0.62; v_shape = vec4(w, 0.0, 0.0, behind ? 1.0 : 0.0); s *= u_pc; v_light = a_light * vec4(vec3((a_light.w < 0.5 ? u_points : 1.0) * s * s / (3.14159265 * w)), 1.0); v_oval = vec3(0.0); r = sqrt(w * max(sqrt(most * s * s * u_scale / (3.14159265 * w * 5e-4)) - 1.0, 0.0));
   } else {                        // a body: an oval of light, by the way it lies
     float q = a_pole.w, n = dot(a_pole.xyz, eye), low = sqrt(q * q * (1.0 - n * n) + n * n); vec2 way = vec2(dot(a_pole.xyz, u_right), dot(a_pole.xyz, u_up)); way = length(way) > 1e-4 ? normalize(way) : vec2(1.0, 0.0);
     v_oval = vec3(way, low); v_shape = vec4(size, 0.62, 1.0, behind ? 1.0 : 0.0); v_light = a_light * vec4(vec3(min(1.0 / low, 2.5)), 1.0); r = min(9.0, pow(log(max(most * u_scale * 2.5 / 5e-4, 1.01)) / 1.4, 1.25)) * size + 2.0;
@@ -107,14 +107,14 @@ function setOf(card: Card6, a: Around6, ly: number, unit: number): { hand: WebGL
   if (s.key !== key) { const d = aroundData(a, ly, unit); gl.bindBuffer(gl.ARRAY_BUFFER, s.box); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, null); s.key = key; s.many = d.length / AROUND_NUMBERS; }
   return s;
 }
-/** Draws them into a picture, added to what is there. `through`: what the galaxy's dust leaves of what lies behind it; `full`: Suns a square parsec for a light of one. */
-export function aroundJob(card: Card6, a: Around6, ly: number, unit: number, e: Eye6, eye: Record<string, Value>, through: Pic, into: Pic, full: number, much: number): MakeJob<'sky'> {
+/** Draws them into a picture, added to what is there. `points`: its stars and clusters so many times as bright (a picture drawn small and shown large spreads each over more of it, and they would look dimmer). `through`: what the galaxy's dust leaves of what lies behind it; `full`: Suns a square parsec for a light of one. */
+export function aroundJob(card: Card6, a: Around6, ly: number, unit: number, e: Eye6, eye: Record<string, Value>, through: Pic, into: Pic, full: number, points = 1): MakeJob<'sky'> {
   const gl = card.gl;
   return {
     kind: 'sky', units: 1, step: 1, weight: 1, ready: () => card.ahead(AROUND_VS, AROUND_FS),
     draw: () => {
       const s = setOf(card, a, ly, unit); if (!s.many || e.chart) return; const p = card.program(AROUND_VS, AROUND_FS);
-      card.into(into); card.use(p, { ...eye, u_through: through, u_scale: much / full, u_pc: 1 / (1000 * unit) }); gl.bindVertexArray(s.hand);
+      card.into(into); card.use(p, { ...eye, u_through: through, u_scale: 1 / full, u_pc: 1 / (1000 * unit), u_points: points }); gl.bindVertexArray(s.hand);
       gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.many); gl.disable(gl.BLEND); gl.bindVertexArray(null);
     },
   };

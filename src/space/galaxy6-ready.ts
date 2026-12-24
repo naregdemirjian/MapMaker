@@ -2,7 +2,7 @@
 // photograph is made in. The map's view takes them from here (galaxy6-view.ts), and every other picture
 // (galaxy6-final.ts).
 import { type Card6, doJobs, guessMakeCosts, type MakeJob, type MakeKind, type MakePart, type Pic } from './galaxy6-card.ts';
-import { freeLifted, type Lifted6, liftedMap, liftedRoom, liftJobs, metJobs } from './galaxy6-lifted.ts';
+import { freeLifted, type Lifted6, liftedMap, liftedRoom, liftJobs, metJobs, veilOf } from './galaxy6-lifted.ts';
 import { type Born6, type Fine6, hazeJobs, lightJob } from './galaxy6-make.ts';
 import { faintestYoung } from './galaxy6-light.ts';
 import { Making6, type Staged6 } from './galaxy6-making.ts';
@@ -67,10 +67,10 @@ export class Ready6 {
   /** Close in: the finer pieces of the gas; the haze without the fainter stars drawn there (for how many steps nearer), and the next one being made. */
   near: Near6 | null; private mist: { step: number; pic: Pic; faintest: number } | null = null; private misting: { list: Jobs6; at: { n: number }; pic: Pic } | null = null;
   /** The gas above the layer being made, and its picture (some 100 MB). */
-  private lifting: { list: Jobs6; at: { n: number } } | null = null; private body: Lifted6 | null = null;
+  private lifting: { list: Jobs6; at: { n: number } } | null = null; private body: Lifted6 | null = null; private veil: Lifted6 | null = null;
   constructor(card: Card6, m: Staged6, s: Plan6['s'], fine: Fine6 | null, soft: boolean, ground: Kept6 | null, unit: (k: Kind6) => number) {
     const gl = card.gl, h = heldOf(m.made!, s);
-    this.card = card; this.making = m; this.h = h; this.faint = !fine; this.s = s; if (fine) this.fine = fine;
+    this.card = card; this.making = m; this.h = h; this.faint = !fine; this.s = s; if (fine) this.fine = fine; else this.veil = h.lifted = veilOf(card, s, h.gas);
     for (let n = h.gas.w / 2; n >= 256 && this.coarse.length < 3; n /= 2) this.coarse.push({ ...h, gas: card.pic(n, n, gl.RGBA16F, true) });
     this.sky = new Sky6(card, h.facts); this.near = m.made!.close && ground && fine?.pieces ? new Near6(card, s, m.made!, () => ground, fine.pieces, !!fine.wides) : null;
     if (this.near) { this.near.most = Math.min(Math.max(Math.floor(PIECES_MS / pieceWork(unit)), PIECES_LEAST), this.near.room); if (!soft) for (const [vs, fs] of [...nearPrograms(), ...photoPrograms(true, !!s.own)]) card.ahead(vs, fs); }
@@ -164,7 +164,7 @@ export class Ready6 {
     ];
     return [...met, ...first, ...samplesOf(of).slice(Math.max(from, 1), to).flatMap(([x, y], i) => { const n = Math.max(from, 1) + i; return [raysJob(card, h, eyeMoved(e, x, y), look, left, { light: f.one, through: f.through }, { shift: n / of, lifted }), addedJob(card, f.one, f.smooth, 1 / (n + 1))]; })];
   }
-  free(): void { this.rest(); this.near?.free(); this.sky.free(); freeLifted(this.card, this.body); this.card.free(this.mist?.pic, this.misting?.pic, ...this.coarse.map((c) => c.gas)); this.making.dispose(); }
+  free(): void { this.rest(); this.near?.free(); this.sky.free(); freeLifted(this.card, this.body); this.card.free(this.veil?.body, this.mist?.pic, this.misting?.pic, ...this.coarse.map((c) => c.gas)); this.making.dispose(); }
 }
 
 /** How far a galaxy is to be made: its soft picture (the studio's, D3020), the draft, the finished one. */

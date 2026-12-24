@@ -17,7 +17,7 @@ export const LIFTED = { n: 320, high: 112, side: 5.12, reach: 0.95, levels: 5 } 
 /** What a view's rays meet: in so many shares of their way, for so many of them at most (a larger picture's are looked up between them). `out`: how far from the galaxy's middle it is asked for; `up`: how high (the reach, and the plane's warp). */
 const MET = { shares: 16, most: 1.05e6, out: 18, up: LIFTED.reach + 0.25 } as const;
 /** The body, the map of how much is lifted over each place, what the rays of a view at rest meet (`key`: of which), and how high it stands. */
-export interface Lifted6 { body: Pic; over: Pic; met: Pic | null; key: string; high: number }
+export interface Lifted6 { body: Pic; over: Pic; met: Pic | null; key: string; high: number; /** (A soft picture's galaxy has but the veil, laid from its gas: so much of that is lifted.) */ share?: number }
 /** How a picture takes it: from what its rays meet, or (moving) as a smooth veil. */
 export type Veil6 = 'still' | 'moving';
 
@@ -58,6 +58,8 @@ export const OVER_FS = `${HEAD}uniform sampler2D u_map, u_more; out vec4 o;
 void main() { o = vec4(texelFetch(u_map, ivec2(gl_FragCoord.xy), 0).x * textureLod(u_more, gl_FragCoord.xy / vec2(textureSize(u_map, 0)), 0.0).w, 0.0, 0.0, 1.0); }`;
 /** Room for it. */
 export const liftedRoom = (card: Card6, s: Make6): Lifted6 => ({ body: card.bodyDrawn(LIFTED.n, LIFTED.high, LIFTED.levels), over: card.pic(WEIGH, WEIGH, card.gl.R16F, true), met: null, key: '', high: s.lifted.high });
+/** A soft picture's: the veil alone, as much over each place as its gas there has lifted on the whole (where stars are born, `liftedMap`, is not told apart). */
+export const veilOf = (card: Card6, s: Make6, gas: Pic): Lifted6 => ({ body: card.bodyDrawn(2, 2, 1), over: gas, met: null, key: '', high: s.lifted.high, share: 0.6 * s.lifted.share });
 export const freeLifted = (card: Card6, l: Lifted6 | null): void => { if (l) card.free(l.body, l.over, l.met); };
 /** The map made, and its body slice by slice. */
 export function liftJobs(card: Card6, s: Make6, more: Pic, map: Float32Array, into: Lifted6): MakeJob[] {
