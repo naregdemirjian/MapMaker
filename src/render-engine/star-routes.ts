@@ -21,6 +21,7 @@ import { frameOf, frameRoom, starsOf, territoryOf } from './star-templates.ts';
 import { drawInkRegion, inkRegionSample } from './star-antique.ts';
 import { drawDisplayRegion, displayRegionSample } from './star-command.ts';
 import { screenGlow, displayInk } from '../star-look/display-marks.ts';
+import { legLengthText } from '../star-look/star-data.ts';
 
 type P = [number, number];
 
@@ -414,7 +415,7 @@ function drawRouteLines(ctx: CanvasRenderingContext2D, view: View, d: RouteDrawi
       } else for (const leg of legs) {
         let text = '';
         // (D6015) A leg whose length rounds to 0.0 (two stars of one system) gets no length.
-        if (rl.label === 'distance') text = leg.distance.toFixed(1) === '0.0' ? '' : `${leg.distance.toFixed(1)} ly`;
+        if (rl.label === 'distance') text = legLengthText(leg.distance);
         else {
           const years = travelYears(route, legs.reduce((a, l) => a + l.distance, 0));
           if (years === 0) text = 'jump';

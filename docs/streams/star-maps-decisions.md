@@ -509,3 +509,42 @@ allows the tag's new attribute, and run again it passes); `e2e/star-map.e2e.ts` 
 `looks/bar-narrow.jpg`.
 **Not checked.** With "History Health" showing in the bar; a project with a very long name; a map list of many maps
 with long names (the list is cut at 96 points from the second step on).
+
+## D6016: Deep space in every picture that leaves the screen; new star maps start in it (24 December)
+
+**Why.** Shots, exports, posters and small pictures of a Deep space map showed plain space with dots (D6010, D6013).
+**What.** (L5; notes `looks/L5-notes.md`, pictures `looks/L5-*.jpg`.) Every picture that leaves the screen is drawn in
+Deep space: a shot's frame and film, each layer of an export, a still of any size, the small pictures of maps, shots,
+Plan's notes and the projects' list. They share one Deep space of their own, apart from the screen's. Up to 4.2
+million points in one go, by the screen's own programs at their finest whatever "Quality" says (but "Off"): the
+screen's fine picture, point for point. Larger in tiles of at most 2,048 by 1,024: one coarse pass over the whole
+picture gives what must be one for the whole poster (the lens, the stars' light on the dust and their shadows, the
+broad relief, a nebula's soft glow); each tile makes its own fine dust on one common net of points and its own fine
+stars, so a poster twice as wide is the same picture twice as fine. An export's layers share one Deep space; in a film
+every frame is fine and the grain stands. The card lost: one more try with a new card; never two looks in one picture
+or film (the export or still stops and says so). Last of all **new star maps start in Deep space** (`NEW_MAP_THEME`);
+kept maps are as they were. New file `render-engine/star-space-out.ts`.
+**Measured** (the builder's; test browser, software drawing, grain off; the plan's map and the real stars, flat and in
+3D). A shot's frame against the screen's fine picture: 0 in all four. Layers stacked against the full picture: mean
+0.009 to 0.060 of 255 (largest 4). A poster 4 times as wide made small against the screen, space alone: mean 0.37 to
+0.49. Across its seams 0.21 to 0.67, beside 0.31 to 1.06 between rows inside the tiles; 3 of 20 seams a little over
+the rows sampled near them. The 13 other looks (screen, shot, stack, poster: 52 pictures) before and after: largest 0.
+Type check, build; `npm test` 2,469 of 2,469; `e2e/star-space-out` 9 of 9, `star-map` 20 of 20, the seven other star
+browser tests pass. **Times, software drawing only (no real card was measured)**, the stand-in before and Deep space
+now: a frame of 1,920 by 1,080 flat 0.09 and 6.2 s, in 3D 0.6 and 10 to 17 s; a poster 8,000 by 4,500 3.3 and 5.9 s,
+now 94 and 71 s.
+**Looked at by the parent** (24 December, the builder's pictures): screen, shot, stacked layers and poster are one
+picture, flat and in 3D; where four tiles meet nothing shows, and the flat poster's dust is finer than the screen's; a
+new map opens in Deep space. Accepted, nothing goes back.
+**Falls short.** Speed on a real card is unknown (to be asked of the user: a film, a large still). In 3D a poster's
+dust is as fine as the screen's, not finer; in a flat poster the stars' light, their shadows and the broad relief are
+the coarse pass's. **Falls back** to plain space with dots, in every layer alike: Quality "Off"; no graphics card or
+no float buffers; a tile larger than the card's largest picture; a lost card that does not come back.
+**Faults found.** Mended: the stars' lights were kept from the picture before when only the shown stars changed. Older
+than L5 and in every look: a still drawn in strips differs a little from the picture drawn whole in the map's own
+lines. Looked at by the parent (the classic look, 1,916 by 1,604, strips of 500 rows): flat 2 points over 24 of 255;
+in 3D one in 3,000, thin traces along border lines, none at the strips' edges; enlarged four times not to be seen.
+Left. Two browser tests made sound (`star-space-3d` rests far off first; `star-space`'s stack mark 4).
+**Shared files touched.** `export-driver.ts` (in `shotFrame` the option `deepSpace: { moving: false, out: true }`;
+`renderer.stars.oneLook = true` in an export, a joined export and a still), `map-renderer.ts` (type and comment of
+`deepSpace`), `ui/main.tsx` (the test hook `starSpaceOut()`).

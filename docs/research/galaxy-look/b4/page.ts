@@ -2,8 +2,9 @@
 // made and photographed by the app's own code, to choose one by eye. Bundled and driven by run.mjs (as b2's).
 import '../b2/page.ts';
 import { birthGround, birthsOf } from '../../../../src/space/galaxy6-births.ts';
-import { guessMakeCosts, type MakeKind } from '../../../../src/space/galaxy6-card.ts';
+import { doJobs, guessMakeCosts, type MakeKind } from '../../../../src/space/galaxy6-card.ts';
 import { foundation6 } from '../../../../src/space/galaxy6-foundation.ts';
+import { lightJob } from '../../../../src/space/galaxy6-make.ts';
 import { Making6 } from '../../../../src/space/galaxy6-making.ts';
 import { RADIUS } from '../../../../src/space/galaxy6-settings.ts';
 import type { Plan6 } from '../../../../src/space/galaxy6-plan.ts';
@@ -20,6 +21,13 @@ async function fromPlan({ s, courses, ly }: Plan6, slice = 200) {
     for (const p of parts) if (p.est > slice / 3) costs[p.kind] = costs[p.kind] * 0.7 + (0.3 * ms * p.est) / est / p.units;
   }
   card.free(tiny);
-  return { held: PHOTO.heldOf(m.made, s), ms: Math.round(performance.now() - t0), making: m };
+  return { held: PHOTO.heldOf(m.made, s), ms: Math.round(performance.now() - t0), making: m, lights: f.lights };
 }
-Object.assign(B, { fromPlan, milkyWayTrial });
+/** A made galaxy's smooth lights laid anew from other numbers (`set`: {"light.bar":300}); all else of it stays: a second in place of a galaxy's eighty. */
+async function lightAgain(g: any, plan: Plan6, set: Record<string, unknown>) {
+  const { gl, card, PHOTO } = B, s = structuredClone(plan.s) as any, n = Math.round(Math.sqrt(g.lights.length / 4)), pic = card.pic(n, n, gl.RGBA16F, true, g.lights);
+  for (const [k, v] of Object.entries(set)) { const way = k.split('.'), last = way.pop()!; way.reduce((t, w) => t[w], s)[last] = v; }
+  const jobs = [lightJob(card, s, pic, g.making.made.light, plan.ly)], at = { n: 0 }; while (jobs.length) { doJobs(jobs, at, 1e9, () => 1e-9); await new Promise((r) => setTimeout(r, 1)); }
+  card.free(pic); return PHOTO.heldOf(g.making.made, s);
+}
+Object.assign(B, { fromPlan, lightAgain, milkyWayTrial });

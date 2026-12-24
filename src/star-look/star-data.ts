@@ -59,3 +59,13 @@ export function holderTinted(colour: string, holder: string | undefined | null, 
   const t = Math.max(0, Math.min(1, share));
   return holder && t > 0 ? mix(colour, holder, t) : colour;
 }
+
+/**
+ * The length written beside one leg of a route ("5.7 ly"): none for a leg whose length rounds to 0.0 (two stars
+ * of one system), in every look.
+ */
+export function legLengthText(distance: number): string {
+  if (!Number.isFinite(distance)) return '';
+  const text = distance.toFixed(1);
+  return text === '0.0' || text === '-0.0' ? '' : `${text} ly`;
+}

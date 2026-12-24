@@ -334,6 +334,8 @@ export interface RenderOptions {
   borderStill?: boolean;
   /** Draw a star map with this theme instead of its own (a shot with a theme of its own, a picture in the theme gallery). */
   lookTheme?: Theme | null;
+  /** (D6015) A shot writes its date large at this frame: a star map's frame that writes the date among the map's facts leaves it out. */
+  dateShown?: boolean;
   /** A look being tried on a star map (a slider being dragged, not yet saved), drawn instead of the stored one. */
   lookPreview?: MapLook | null;
   /** Settings of the look changed for one shot, laid over the map's own. */
