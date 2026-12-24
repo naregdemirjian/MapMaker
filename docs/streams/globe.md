@@ -196,6 +196,19 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   (`max`, a fresh session; entries D1049 to D1059; the sky's files alone, beside 3c) takes those six points, each with a
   number to reach. If it still falls short, its pictures go to the user to choose. **For step 8**: `Globe.tsx`'s credit
   names Wikidata for the bright stars only; the dust clouds' places are Wikidata's too (no credit owed).
+- 24 December 2026, 19:10 UTC: **the main session's judgement of step 3c (the air and the day's edge, D1065 to D1074):
+  good, it stays.** Looked at: `step3/air/` sheets 1 to 3. A gas giant has its own cream and brown bands and opens as
+  its photograph; a hothouse is a closed cream deck; a methane world is Titan's orange with a bright ring against its
+  star; clouds at the day's edge take the low light's colour; the sky at a total eclipse is a deep blue; the lamp's
+  looks are clear of air. **Accepted as they are**: the air's bands (right through a long lens, thin in wide views by
+  geometry); a deck without marks (as Venus in plain light); 10 bar of the Earth's gases pale blue (the rule's answer:
+  the brief's "white, then tan" was mine and wrong); the dark beside an eclipse's corona; no blue glow at a dusty
+  sunset. **Goes to the clouds' second round**: edge clouds are gold and orange, not pink, and throw no long shadows
+  on each other (D1072's stand-in for height comes out when clouds have true height). **Passed on to the control
+  room**: Planet Studio has no control for methane, oxygen or argon, so a methane world is reached through the kit
+  alone. **For later briefs**: "the same dot for dot" is proven with stills (`kit/air/same.py`), not through the eye's
+  camera, whose opening goes by the view before. **Started: "Step 3d: clouds with height"** (`max`; entries D1080 to
+  D1094), beside the sky's third round; then 3b.
 - 24 December 2026: **step 4's second round, "the sky richer": built, in place and joined** (D1045 to D1048; pictures:
   `docs/research/globe/overhaul/step4/round2/`, sheets 1 to 12: the sky before, D1042's and now side by side; sheet 12
   beside a photograph of the real night sky, ESO/S. Brunier, to judge by only). The dust is no longer one layer: a thin
