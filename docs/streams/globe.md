@@ -294,6 +294,19 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   bar, the many like flecks and the missing bright clouds of stars. **No further round now**; the open points above are
   the list for a later one, if the user asks. **The join waits for step 3d**, whose session has been told what the
   Windows check read: the sky goes into the joined copy with its join.
+- 25 December 2026: **step 5a, many bodies: the numbers and a trial, done; nothing new shows in the app** (D1110, D1111;
+  `docs/research/globe/overhaul/step5/`: `sheet.jpg`, the six scenes beside photographs; `real.jpg`, the same drawing on
+  Saturn and Jupiter; `BRIEF.md`, how 5b and 5c build it). **On the branch** (new files only): for any world and date its
+  suns, moons, planet and sister worlds in the globe's own axes, their light, their shadows and their light on one
+  another, and when two next stand in line. **In a scratch copy only** (`kit/bodies/`): two and three suns, lit balls with
+  phases and shadows, neighbours' light, rings' light. **Costs** against one star and no neighbours: two suns 1.05 to 1.13
+  on the move and 1.11 to 1.25 at rest, four balls 1.02 to 1.08; a world without neighbours is drawn by today's
+  programs, the same to the last dot. **Not good enough, said plainly**: an evening moon and a ringed night from behind are
+  dim as the globe opens (the eye's rule, D1023; two stops more show them); Saturn's night away from its rings' lit side
+  is too bright; a large second sun has no glow along its edge; worlds without a map are plain balls; nothing is timed on
+  a real card. **Checked**: the type check, all 2,606 tests, the build. **On `claude/globe`, not yet in the joined copy**:
+  the join waits for step 3d (above), and a push from this branch would carry its drawing in; these files go in with that
+  join. **For the solar system's area**: its map draws Jupiter's moons at wrong places (D1110).
 
 ## What the user asked for
 

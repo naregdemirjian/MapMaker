@@ -3,6 +3,39 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1111. Many bodies drawn in a trial, outside the app: suns, moons, shadows, neighbours' light (25 December 2026)
+
+**Why.** Step 5a, point B: before 5b and 5c build it, see whether it is worth having, and what it costs.
+
+**What** (a scratch copy; the patch, the photographer and the scenes: `docs/research/globe/overhaul/kit/bodies/`; how to
+build it: `docs/research/globe/overhaul/step5/BRIEF.md`). A world's own programs get up to three parts more, only when a
+frame needs them: further suns (on ground, sea, clouds and air, each with its face and glare), lit balls with their shadows
+on the world and on each other, the rings' light at night. Faint light is written in the look as the eye's cells answer to
+it; under "True brightness" as it is.
+
+**Looked at** beside photographs, at full size (`step5/sheet.jpg`, `step5/real.jpg`): two sunsets; an orange sun's golden day
+and a white one on one planet; a moon's two shadows, one gold, one blue; an evening moon with its dark side lit; a giant
+over its moon's horizon and the eclipse it makes; a moon's shadow on its planet; a night lit by rings; balls in place of flat
+dots; and Saturn's night, Io before Jupiter and Ganymede's shadow, from about where the spacecraft stood.
+
+**Measured** (software drawing, ratios to the same view with one star and no neighbours; two runs, within 0.09 of each other).
+Two suns 1.05 to 1.13 on the move and 1.11 to 1.25 at rest (aim 1.33); three 1.18 to 1.32 and 1.44 to 1.55; one ball 1.02 to
+1.04; four 1.02 to 1.08 (aim 1.10); eight with six shadows falling at once 1.20 to 1.24 and 1.35 to 1.67 (1.03 without the
+shadows, which are asked for at every step of the air); the rings' light nothing that could be measured. Two savings brought
+it there: a further sun's light in the air asked for at every second step; a neighbour's light only where no sun is up.
+A world with one star and no neighbours is drawn by today's programs, letter for letter, and thirteen views are the same to
+the last dot; no program reads a picture more.
+
+**Tried and not kept.** Faint light by a fourth root (too bright), a cube root (black), the eye's law by its half power
+(shadows on a giant brown). The rings' light by the moons' numbers (Saturn's two night halves alike); on the ground alone (the
+night's clouds, which show it best, stayed black); let through by the star's height (no better with uneven rings). Red light in
+every shadow (a moon's shadow on its giant orange: now only on a smaller body in a larger one's).
+
+**Not good enough.** The evening moon, and a ringed night from behind, are dim as the globe opens (the eye opens half way,
+D1023). Saturn's night away from the rings' lit side is too bright (1 to 2.4 of the other half; in Cassini's picture 1 to 12
+or 15). A large second star has no glow along its edge, no grain. Balls are not joined with the real Earth's own Moon. Nothing
+is timed on a real card.
+
 ### D1110. Many bodies round a world: the numbers (24 December 2026)
 
 **Why.** Step 5 draws moons, further suns, sister worlds, their shadows and their light on one another. All of it
