@@ -744,10 +744,12 @@ vec4 cloudWind(vec2 uv) {
   vec2 rest = mix(mix(a.ba, b.ba, f.x), mix(c.ba, d.ba, f.x), f.y);
   return vec4(pa + mix(step3.x * f.x, mix(step3.y, step3.z, f.x), f.y), 1.0, rest.x * 51.0, rest.y);
 }
-// (D1088) The same for the low cloud, drawn in dots of foot km: across the wind's lines (four readings) only where dots so
-// wide can show the rows along them (ROWS_FROM of the clouds' height; the rows' own rule in cloudLow has none from there on).
+// (D1088) The same for the low cloud, of a form (0 heaps, 1 a deck), drawn in dots of foot km: across the wind's lines (four
+// readings) only where dots so wide can show the rows along them (ROWS_FROM of the clouds' height; the rows' own rule in
+// cloudLow has none from there on); nothing at all for a closed deck, which has neither rows nor open cells.
 const float ROWS_FROM = 0.155;
-vec4 cloudWindFor(vec2 uv, float foot) {
+vec4 cloudWindFor(vec2 uv, float form, float foot) {
+  if (form > 0.986) return vec4(0.0);
   if (foot < ROWS_FROM * u_cloudH) return cloudWind(uv);
   return vec4(0.0, 1.0, textureLod(u_cloudsHigh, vec3(uv, 1.0), 0.0).ba * vec2(51.0, 1.0));
 }
@@ -1073,7 +1075,8 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   if (deep > 0.0 && u_cloudFine > 0.75 && u_cloudShadow > 0.0 && dot(n, l) > -0.2) {
     vec3 x1 = x + l * cloudReach(r, dot(n, l), 0.2 * u_cloudH), n1 = normalize(x1), sl;
     vec2 uv1 = lonlatUV(u_pFrame * n1);
-    float lit = (1.0 - cloudLow(u_pFrame * n1, cloudSaid(uv1, cloudLod(foot)), cloudWindFor(uv1, footV), footV, 5, sl).x) * cloudLit(x, l, 0.0, footV);
+    vec4 said1 = cloudSaid(uv1, cloudLod(foot));
+    float lit = (1.0 - cloudLow(u_pFrame * n1, said1, cloudWindFor(uv1, said1.y, footV), footV, 5, sl).x) * cloudLit(x, l, 0.0, footV);
     under = 1.0 - min(1.0, 1.7 * u_cloudShadow) * (1.0 - lit);
   } else deep = 0.0;
 #else
@@ -1174,7 +1177,8 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
       float footV = foot / sqrt(max(abs(dot(rd, n)), 0.05));
       vec3 x1 = x + l * cloudReach(r, muS, 0.2 * u_cloudH), n1 = normalize(x1), sl;
       vec2 uv1 = lonlatUV(u_pFrame * n1);
-      float lit = (1.0 - cloudLow(u_pFrame * n1, cloudSaid(uv1, cloudLod(foot)), cloudWindFor(uv1, footV), footV, 5, sl).x) * cloudLit(x, l, 0.0, footV);
+      vec4 said1 = cloudSaid(uv1, cloudLod(foot));
+      float lit = (1.0 - cloudLow(u_pFrame * n1, said1, cloudWindFor(uv1, said1.y, footV), footV, 5, sl).x) * cloudLit(x, l, 0.0, footV);
       shadow = mix(shadow, 1.0 - min(1.0, 1.7 * u_cloudShadow) * (1.0 - lit), deep);
     }
 #endif
@@ -1716,10 +1720,11 @@ vec3 cloudsDeep(Hit h, vec3 rd, vec3 l, vec3 Lb, vec2 tcH, vec3 cpH, float foot,
   float cosv = abs(dot(rd, na)), footV = foot / sqrt(max(cosv, 0.05)), lodS = sharp ? cloudLod(foot) : floor(cloudLod(foot) + 0.5);
   // The high sheet, where the line entered (read a little softly: a sheet's edge is no step): thick and thin in soft
   // lumps of three sizes, and drawn out in strands along the wind (by lot across the wind's lines, of three widths,
-  // some five km the widest), which also fray its thin edge; a veil one sees through where it is thin.
-  float sheet = cloudSaid(uva, sharp ? lodS + 0.7 : lodS + 1.0).z;
+  // some five km the widest), which also fray its thin edge; a veil one sees through where it is thin. (Counted from
+  // the picture's last trace: cut off there, a veil ended over open sea in a faint line. D1089.)
+  float sheet = max(0.0, cloudSaid(uva, sharp ? lodS + 0.7 : lodS + 1.0).z - 0.003);
   vec4 wa = vec4(0.0, 0.0, -1.0, 0.0);
-  if (sheet > 0.003) {
+  if (sheet > 0.0) {
     float sF = 2.5 * u_cloudH, w = 1.0 - smoothstep(0.3, 0.6, footV / sF);
     if (w > 0.0) {
       vec3 bq = u_pFrame * na * (u_Rg / sF);
@@ -1750,7 +1755,7 @@ vec3 cloudsDeep(Hit h, vec3 rd, vec3 l, vec3 Lb, vec2 tcH, vec3 cpH, float foot,
   float gsx = dFdx(sheet), gsy = dFdy(sheet);
   // (How much the sheet hides. A thick one hides all that is under it, a storm's shield, an anvil: nothing under it is
   // reckoned. A thin one is a veil.)
-  float c = clamp(sheet, 0.0, 0.999), aS = sheet > 0.003 ? min(1.0, (1.0 - pow(1.0 - c, 2.2 / max(cosv, 0.12))) / 0.985) : 0.0;
+  float c = clamp(sheet, 0.0, 0.999), aS = sheet > 0.0 ? min(1.0, (1.0 - pow(1.0 - c, 2.2 / max(cosv, 0.12))) / 0.985) : 0.0;
   // How high the low cloud's top stands where the line goes under it. Looking down: where the line leaves. Looking
   // along: eight steps down the line, each asking the picture (as coarsely as the steps are long) how high the top
   // stands under it; where the line first goes under a top, the place between the two steps (so a tower stands
@@ -1783,7 +1788,7 @@ vec3 cloudsDeep(Hit h, vec3 rd, vec3 l, vec3 Lb, vec2 tcH, vec3 cpH, float foot,
     nh = normalize(xa + sAt * d);
     // (On the move: what the picture said where the line leaves, read once; and the wind the sheet over it has read.)
     vec4 saidH = sharp ? cloudSaid(uvh, lodS) : saidZ;
-    if (sharp || wa.z < 0.0) wa = cloudWindFor(uvh, footV);
+    if (sharp || wa.z < 0.0) wa = cloudWindFor(uvh, saidH.y, footV);
     low = cloudLow(u_pFrame * nh, saidH, wa, footV, sharp ? 5 : 3, slope);
     topH = saidH.w * zh;
   }
