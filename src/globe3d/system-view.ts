@@ -41,7 +41,7 @@ export const back = (m: Mat3): Mat3 => [m[0], m[3], m[6], m[1], m[4], m[7], m[2]
 export type Space = Pick<SystemOf, 'stars' | 'bodies' | 'places'> & {
   /** A star's radius in this space where it is not its own (sizes enlarged; km). */
   starR?(id: number): number | undefined;
-  /** Every world as well lit as the Earth, wherever it stands: with sizes enlarged the distances are drawn together, so their light would be no truth either, and the far worlds would lie in the dark beside the near ones. */
+  /** Every world as well lit as the Earth, wherever it stands: with sizes enlarged the distances are drawn together, so their light would be no truth either, and the far worlds would lie in the dark beside the near ones. For the same reason no world then lights another or throws a shadow on it (the drawing leaves both out). */
   even?: boolean;
 };
 /** One body of a space for what goes by size and place alone: a star, or a ball. */

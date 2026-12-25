@@ -3,6 +3,63 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1151. One's own solar system flown through, in a trial outside the app (25 December 2026)
+
+**Why.** Step 6a, point B: see before 6b builds it whether it feels like flying through one's own system, and what it costs.
+
+**What** (a scratch copy; the patch, the photographer and its jobs: `docs/research/globe/overhaul/kit/system/`; how to build it,
+file by file: `docs/research/globe/overhaul/step6/BRIEF.md`). A system made in a project: a star, two planets and a moon with
+maps of their own, a giant and a small moon without. The camera has one place in the whole system; the largest world is drawn
+in full, up to two more small by their own programs into a picture their ball wears, all others as lit balls and points.
+
+**Looked at** at 1,916 x 1,118 (`step6/flight.jpg`, `outside.jpg`, `more-flights.jpg`, three films): from planet to planet past
+the star, from the icy moon to its giant, from the whole system down to a moon and back out, to the star itself; the whole
+system at true and at enlarged sizes, with and without names and orbit lines.
+
+**Measured** (this container, the drawing in software). Click to arrival 4.0 to 6.0 s. A quick planet's pictures, its map never
+opened: 4.2 to 5.2 s, so they come about when the flight arrives (then half a second's fade). A frame on the way 0.62 to 1.00
+of the dearer of the two worlds. The change of world at one moment: no dot of the sky differs by more than 1 of 255, the
+world's light by 0.3 % at most. On the card 27 MB a quick planet with clouds 2,048 across, 107 with 8,192 (reckoned).
+
+**What holds the picture** (other areas' code, not changed): a planet's colours, half a second in one go (`biomeColours`); its
+land in 21 pieces of 130 to 310 ms (`generatePlanetAsync`). This is so in the app today too, when a quick planet's map is
+opened for the first time.
+
+**Tried and not kept.** Average clouds on a ball's face (a grey veil). The ball's light matched to the world's by numbers, or a
+cross-fade by size (both seen). The point of light gone at once when the ball comes, or fading within it (a jump; a white
+spot). The eye measured on the way (the sky pumps). From outside the eye set for the light there, or for ten times it (the
+glare hides the near orbits; the far ones go dark). Neighbours' light and shadows with sizes enlarged (a giant lit its
+neighbour's night). The flight out looking at the system's middle from the start (bare sky for half of the way).
+
+**Not good enough.** Nothing ran live: the films were drawn picture by picture; 60 a second and the programs' time on Windows
+are not proven. Only quick planets, one star, no hot world. Past the star there is most of a second of nothing but sky. With
+more than three mapped worlds in view the others wear their maps without clouds.
+
+### D1150. One's own solar system on the globe: the numbers (25 December 2026)
+
+**Why.** Step 6: every star, planet and moon of a system the user made is a lit world in one space, flown through. Each world's
+globe has axes and units of its own, so a change of world would make the sky jump. This is the answer, numbers only; nothing
+in the app uses it yet (6b).
+
+**What** (`src/globe3d/system-view.ts`, no drawing; `src/ui/globe-system.ts` reads the project and changes nothing).
+- **One space, one camera**: the system's own axes, in km. Each frame is handed to the world that is drawn, the sky turned with it.
+- **The flight** between any two bodies, or out to the whole system: 4 to 6 seconds however far, evenly on the logarithm of the
+  distance; past every body and clear of a star's glare; it arrives over the day side, the world a little over half as high as
+  the picture; a second click turns it on the way. The clock runs at true speed meanwhile.
+- **Which world is drawn in full**, the light on each and the eye's, what stands round it (as `bodies.ts` has it).
+- **The list** (stars; planets, their moons under them; which have a map), the world it opens on, the view from outside, names
+  that never cover one another, orbit lines cut behind bodies, true and enlarged sizes.
+- **A world's face as a ball**, 512 x 256, from its map's own colours. Only the light the ground truly sends back, under its air.
+- A system without a star is lit by one that is only lent, not shown and not listed. Only bodies the user made.
+
+**Measured.** 799 random flights in 200 random systems: none through a body, each ends where it should; 5.8 s on average, planned
+in 8 ms (54 at most). 18 tests: the turning there and back is the identity; every body's way, size and light the same before and
+after the change of world to a millionth; an empty system, none or many stars, a body round one that is gone, a map linked to
+a body that was deleted.
+
+**Tried and not kept.** The clock running on in flight, up to 600 times (one flight in sixty met a moon on its way). Turning at
+an even speed (a whip at both ends). Each world lit by its own settings (the light jumps at the change of world).
+
 ### D1084. Clouds with height switched off until their whiteness on Windows is mended (25 December 2026)
 
 **Why.** On Windows (Direct3D, run 51696913861) the check's invented planet, seen from afar, is far too white with the
