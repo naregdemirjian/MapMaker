@@ -194,6 +194,8 @@ export class GlobeView {
   private disposed = false;
   private raf = 0;
   private lastMove = 0;
+  /** The sharp picture at rest to be drawn once more, with nothing moving. */
+  private once = false;
   private lastSharp = -1;
   private moving = false;
   private kind: Stats['kind'] = 'none';
@@ -1411,6 +1413,9 @@ export class GlobeView {
     if (this.sys?.flight) { e.read = e.asked; e.target = 0; } else if (got) { e.read = e.asked; e.target = this.eyeHeading(got.peak, got.tag, e.target, e.askedSharp); }
     if (e.stops === e.target) return false;
     e.stops = easeEye(e.stops, e.target, dt);
+    // (D1174) A little more or less asked for by a sharp picture at rest: eased in sharp pictures, however few a second, for nothing
+    // else moves. In quick ones the picture went soft for a second just after it had become sharp.
+    if (this.kind === 'sharp' && this.lastSharp >= this.lastMove) { this.once = true; return false; }
     return true;
   }
   /** After a frame, or at rest: the meter is asked about the picture on the screen, if it has not been. True while an answer is awaited. */
@@ -1524,13 +1529,14 @@ export class GlobeView {
     const still = performance.now() - this.lastMove > 450;
     const q = this.settings.quality;
     const sharp = q === 'sharp' || (q === 'auto' && still && !this.pointer);
-    if (sharp && this.kind === 'sharp' && this.lastSharp >= this.lastMove && !changed) {
+    if (sharp && this.kind === 'sharp' && this.lastSharp >= this.lastMove && !changed && !this.once) {
       this.lastFrameAt = now;
       // (D1001) At rest, the eye's meter still has its word to say about the picture shown. (D1083: and the card,
       // while it prepares the clouds' height for it.)
       if (this.eyeAsk() || this.renderer.twinWaits()) this.invalidate();
       return;
     }
+    this.once = false;
     // P6: while moving, the picture gives way when the card falls behind (and comes back when it keeps up).
     if (!sharp) this.adapt(now);
     else this.frameGaps = [];

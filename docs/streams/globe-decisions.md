@@ -3,6 +3,26 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1174. What a flight goes by is seen, not a flash; nothing jumps at the arrival (25 December 2026)
+
+**Why.** Looked at frame by frame (`kit/system/app/jumps.py`, a finder of jumps in a film): (1) in every second flight between planets the
+star with all its orbits, the best of the flight, crossed the picture in a tenth of a second: the way hurries where nothing is larger than
+a few dots (D1169). (2) With the worlds enlarged the star's glare shrank by half in one frame at the arrival outside. (3) After an arrival the picture
+could go sharp, soft for a second, and sharp again.
+**What.** (1) `paced` (`system-view.ts`): a star or a world that is neither end crosses at 1.5 of the picture's widths a second at most; the pace
+slows and quickens as a car's before a bend, and the flight takes so much longer, 6 s at most. (2) The glare goes over from the one end's share to
+the other's (`starlight`, `system-flight.ts`). (3) The eye's last small step at rest is drawn in sharp pictures (`eyeTick`, `view.ts`); this one
+holds for every globe, the picture it comes to is the same.
+
+| Between two worlds, true sizes (middle / one in ten / worst) | before | now |
+|---|---|---|
+| fastest crossing, widths a second | 1.9 / 9.8 / 11.7 | 1.4 / 1.7 / 2.0 |
+| seconds in all | 5.5 / 6.0 / 6.0 | 5.9 / 6.0 / 6.0 |
+| nothing but sky, seconds | 0.3 / 0.5 / 1.0 | 0.4 / 0.6 / 1.0 |
+
+The other kinds and the enlarged worlds cross at 1.5 too. Planning at the click: 1.5 ms more. Tests hold (1) and (2).
+**Tried and not kept**: 1.2 and 2 widths a second, a softer and a harder brake, less hurry in all (more points alone, 0.2 s).
+
 ### D1173. No flight shows only sky for most of a second, enlarged and on the way out either (25 December 2026)
 
 **Why.** Filmed with the worlds enlarged, a flight had 0.9 s of nothing but sky. D1169's numbers were for true sizes, and took the way out to

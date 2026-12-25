@@ -242,6 +242,8 @@ export interface Flight {
   way: Way;
   /** How far along its way it is by the share of its whole length (each step as long, measured in the distance to whatever is nearest). */
   along: number[];
+  /** (D1174) How far along its own time it is at even steps of the time it takes: held back where a star or a world goes by. Null: evenly. */
+  pace: number[] | null;
   /** Its length by that measure, and how near it comes to each star and body (their radii; the ends' own not counted). */
   length: number; clear: number;
   /** The flight it was turned out of, and how far that had come (0 to 1). */
@@ -505,7 +507,7 @@ export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: 
     from: home ? from : 0, to: B ? goal.id : 0, seconds: FLIGHT_SECONDS[1],
     off0: home ? toOwn(home.own, sub(cam.eye, home.at)) : cam.eye, off1: B ? toOwn(B.own, goal.off) : goal.off,
     looks: [quatOf(cam.fwd, cam.up)], fov0: cam.fov, fov1: goal.fov, up1: goal.up, over: [0, TURNED], wide: 1, aim: goal.aim ?? [0, 0, 0],
-    way: { about: 'to', bow: 0, side: 0 }, along: [0, 1], length: 0, clear: 0, before,
+    way: { about: 'to', bow: 0, side: 0 }, along: [0, 1], pace: null, length: 0, clear: 0, before,
   };
   const e = endsOf(f, c, time), ids = [f.from, f.to], discs = c.discs(time), aim = discs.find((d) => d.id === f.to) ?? { at: f.aim, R: 0 };
   // How near it may come (radii): to a body, its radius and most of another; to a star, not into its light. Nearer only
@@ -575,8 +577,41 @@ export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: 
   const most = (q: Quat[]) => q.reduce((m, x, i) => (i ? Math.max(m, 2 * Math.acos(clamp(Math.abs(qdot(x, q[i - 1])), 0, 1))) : m), 0) * (LOOKS / f.seconds) / RAD;
   f.looks = raw;
   for (let even = 0.01; even < 1e4 && most(f.looks) > TURN_FASTEST; even *= 8) f.looks = evened(raw, hold, even);
+  return paced(f, c, time);
+}
+/**
+ * (D1174) A star or a world that is neither end crosses the picture at no more than `GOES_BY` (widths of it a second): over the
+ * middle of a system a flight hurries (`QUICK`), and its star with all the orbits was gone in a tenth of a second, a flash. The
+ * pace changes as a car's before a bend, no faster than `BRAKES` (its whole speed in a third of a second); the flight takes that much longer,
+ * as far as `FLIGHT_SECONDS` let it.
+ */
+const GOES_BY = 1.5, BRAKES = 3, PACES = 320;
+function paced(f: Flight, c: Course, time: number): Flight {
+  const others = c.discs(time).filter((d) => d.id !== f.from && d.id !== f.to), one = { ...f, before: null }, was = new Map<number, [number, number]>(), dt = f.seconds / PACES;
+  const v2 = new Array<number>(PACES + 1).fill(1);
+  let slow = false;
+  for (let i = 0; i <= PACES; i++) {
+    const cam = flightAt(one, c, i / PACES, time);
+    for (const d of others) {
+      const p = d.star || dotsOf(cam.eye, d, cam.fov, 1916) > 6 ? onPicture(cam, 1, 1, d.at) : null, w = was.get(d.id);
+      if (!p) { was.delete(d.id); continue; }
+      was.set(d.id, [p[0], p[1]]);
+      if (!w || ![0, 0.25, 0.5, 0.75, 1].some((t) => Math.abs(w[0] + (p[0] - w[0]) * t - 0.5) < 0.52 && Math.abs(w[1] + (p[1] - w[1]) * t - 0.5) < 0.32)) continue;
+      const most = ((GOES_BY * dt) / Math.max(1e-9, Math.hypot(p[0] - w[0], p[1] - w[1]))) ** 2;
+      if (most < 1) { slow = true; v2[i - 1] = Math.min(v2[i - 1], most); v2[i] = Math.min(v2[i], most); }
+    }
+  }
+  if (!slow) return f;
+  for (let i = 1; i <= PACES; i++) v2[i] = Math.min(v2[i], v2[i - 1] + 2 * BRAKES * dt);
+  for (let i = PACES - 1; i >= 0; i--) v2[i] = Math.min(v2[i], v2[i + 1] + 2 * BRAKES * dt);
+  const at = [0];
+  for (let i = 1; i <= PACES; i++) at.push(at[i - 1] + 2 / (Math.sqrt(v2[i - 1]) + Math.sqrt(v2[i])));
+  let j = 1;
+  f.pace = Array.from({ length: LOOKS + 1 }, (_, i) => { const t = (i / LOOKS) * at[PACES]; while (j < PACES && at[j] < t) j++; return i === LOOKS ? 1 : (j - 1 + (t - at[j - 1]) / (at[j] - at[j - 1])) / PACES; });
+  f.seconds = Math.min(FLIGHT_SECONDS[1], (f.seconds * at[PACES]) / PACES);
   return f;
 }
+const pacedAt = (f: Flight, share: number): number => (f.pace ? clamp(readSmooth(f.pace, share), 0, 1) : share);
 /** How many steps of its time a flight's looks are kept at, and how fast it should turn at most (degrees a second: as a head does). */
 const LOOKS = 96, TURN_FASTEST = 110;
 /** The shortest turn from one direction to another. */
@@ -602,7 +637,7 @@ function evened(raw: readonly Quat[], hold: readonly number[], even: number): Qu
 /** How far along its length a flight is at a share of its time. */
 const goneAt = (f: Flight, share: number): number => readSmooth(f.along, ease(share));
 /** Where a flight's camera is, without the flight it was turned out of. */
-const placeAt = (f: Flight, c: Course, share: number, time: number): Vec3 => placeOn(f.way, endsOf(f, c, time), goneAt(f, share));
+const placeAt = (f: Flight, c: Course, share: number, time: number): Vec3 => placeOn(f.way, endsOf(f, c, time), goneAt(f, pacedAt(f, share)));
 /** What a flight comes to, for its look: the body's middle; outside, the place looked at from there. */
 const aimOf = (f: Flight, c: Course, time: number): Vec3 => (f.to ? c.stand(f.to, time)?.at ?? f.aim : f.aim);
 
@@ -614,13 +649,13 @@ const TURNED = 0.4;
  * that one's motion as it dies away (`TURN_SECONDS`), so that nothing jolts.
  */
 export function flightAt(f: Flight, c: Course, share: number, time: number): Cam {
-  const s = clamp(share, 0, 1), eye = placeAt(f, c, s, time);
+  const s0 = clamp(share, 0, 1), s = pacedAt(f, s0), eye = placeAt(f, c, s0, time);
   // (What it comes to has moved a little since the flight was worked out: the looks turned with it, wholly so at the end.)
   const last = f.looks[f.looks.length - 1], end = facing(quatOf(sub(aimOf(f, c, time), placeAt(f, c, 1, time)), f.up1), last);
   let q = qmul(qslerp([0, 0, 0, 1], facing(qmul(end, [-last[0], -last[1], -last[2], last[3]]), [0, 0, 0, 1]), s), lookAt(f.looks, s)), at = eye;
   // (Far out between two worlds the lens is wider: more of the system in the picture, and both of them.)
   const fov = f.fov0 * Math.pow(f.fov1 / f.fov0, smooth(0.1, 0.8, s)) * (1 + (f.wide - 1) * smooth(f.over[0] - 0.06, f.over[0] + 0.14, s) * (1 - smooth(Math.min(f.over[1] - 0.1, 0.78), Math.min(f.over[1] + 0.12, 1), s)));
-  const b = f.before, t = s * f.seconds;
+  const b = f.before, t = s0 * f.seconds;
   if (b && t < TURN_SECONDS) {
     const on = (x: number) => Math.min(1, b.at + brake(x) / b.flight.seconds), old = flightAt({ ...b.flight, before: null }, c, on(t), time), rest = placeAt(b.flight, c, on(TURN_SECONDS), time);
     at = add(eye, sub(old.eye, rest));

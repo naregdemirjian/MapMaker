@@ -138,8 +138,9 @@ export class SystemCamera {
    */
   starlight(view: View, time: number): number | null {
     if (!this.sys.space.even) return null;
-    const { from, to } = this.focus();
-    return mix(1 / V.OUTSIDE_EYE, 1, Math.max(this.by(view, time, from), this.by(view, time, to)));
+    // (D1174: on a flight from the one end's share to the other's: a large world counts from outside too, and dropped at the arrival it made the glare shrink at once.)
+    const { from, to } = this.focus(), on = this.flight, near = this.by(view, time, to);
+    return mix(1 / V.OUTSIDE_EYE, 1, on ? near + (this.by(view, time, from) - near) * (1 - V.ease(on.t / on.f.seconds)) : near);
   }
   /** ...and as it is set now: on a flight evenly from the one end's to the other's (on the logarithm). */
   lightNow(view: View, time: number): number {

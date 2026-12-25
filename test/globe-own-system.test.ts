@@ -53,24 +53,28 @@ function told(sys: OwnSystem): Told {
 
 test('on a flight between two worlds there is always something to look at: seldom over half a second with nothing but sky, never much over one', () => {
   const rnd = lots(77), bare: number[] = [], points: number[] = [], turning: number[] = [];
+  let swift = 0;
   for (let s = 0; s < 14; s++) {
     const sys = told(randomSystem(rnd)), c = V.courseOf(sys.space, sys.seat), planets = c.space.bodies.filter((b) => b.around === 0).map((b) => b.id);
     for (let k = 0; k < 5; k++) {
       const a = planets[Math.floor(rnd() * planets.length)], b = planets.filter((x) => x !== a)[Math.floor(rnd() * (planets.length - 1))], at = c.stand(a, T)!;
       const first = V.goalAt(c, a, add(at.at, [at.R * 50, at.R * 30, 0]), T, ASPECT)!, cam: V.Cam = { eye: add(at.at, first.off), fwd: normalize(scale(first.off, -1)), up: first.up, fov: first.fov };
       const f = V.planFlight(c, cam, a, V.goalAt(c, b, V.comesFrom(c, a, b, cam.eye, T), T, ASPECT)!, T), N = 160;
-      let none = 0, few = 0, worst = 0, mostFew = 0, most = 0, was = cam;
+      let none = 0, few = 0, worst = 0, mostFew = 0, most = 0, was = cam, stood = new Map<number, [number, number]>();
       for (let i = 0; i <= N; i++) {
         const time = T + (f.seconds * 1000 * i) / N, on = V.flightAt(f, c, i / N, time);
         let ball = false, star = false, goal = false;
+        const stands = new Map<number, [number, number]>();
         for (const d of c.discs(time)) {
           const p = V.onPicture(on, W, H, d.at), inside = !!p && p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H, large = V.dotsOf(on.eye, d, on.fov, W) >= 4 && V.inView(on, ASPECT, d);
+          // (D1174) How fast a star that is neither end crosses the picture, in widths of it a second.
+          if (d.star && d.id !== a && d.id !== b && inside) { const w = stood.get(d.id); if (w) swift = Math.max(swift, (Math.hypot(p![0] - w[0], p![1] - w[1]) / W / f.seconds) * N); stands.set(d.id, [p![0], p![1]]); }
           if (large && !d.star) ball = true; if (d.star && (inside || large)) star = true; if (d.id === b && (inside || large)) goal = true;
         }
         const dt = f.seconds / N;
         none = ball || star || goal ? 0 : none + dt; few = ball || star ? 0 : few + dt; worst = Math.max(worst, none); mostFew = Math.max(mostFew, few);
         if (i) most = Math.max(most, Math.acos(Math.min(1, dot(was.fwd, on.fwd))) / RAD / dt);
-        was = on;
+        was = on; stood = stands;
       }
       bare.push(worst); points.push(mostFew); turning.push(most);
     }
@@ -78,6 +82,7 @@ test('on a flight between two worlds there is always something to look at: seldo
   const at = (l: number[], q: number) => l.slice().sort((x, y) => x - y)[Math.min(l.length - 1, Math.floor(q * l.length))], said = `bare ${at(bare, 0.5)}, ${at(bare, 0.9)}, ${at(bare, 1)}; points ${at(points, 0.5)}, ${at(points, 1)}; turning ${at(turning, 0.5)}, ${at(turning, 1)}`;
   assert.ok(at(bare, 0.5) < 0.45 && at(bare, 0.9) < 0.7 && at(bare, 1) < 1.1, said);
   assert.ok(at(points, 0.5) < 0.7 && at(points, 1) < 1.5, said); assert.ok(at(turning, 0.5) < 115 && at(turning, 1) < 160, said);
+  assert.ok(swift < 2.3, `a star crosses the picture at ${swift} of its widths a second: a flash`);
 });
 
 test('two far worlds: the way climbs to the north, leaning to their star; near ones have none', () => {
@@ -129,6 +134,25 @@ test('the camera of a system: at a world, on its way, given up on the way, and o
     assert.ok(!sys.flight); assert.equal(sys.at, a); near(len(sub(sys.cam(view, time).eye, before.eye)) / len(sub(before.eye, sys.stand(time).at)), 0, 1e-9, 'where it was'); near(sys.lightNow(view, time) / l0, 1, 1e-9);
     let n = 0; while (sys.eases(view, time, 1 / 60)) n++;
     assert.ok(n < 200, `${n}`); near(sys.lightNow(view, time) / sys.light(view, time), 1, 0.011);
+  }
+});
+
+test('worlds drawn enlarged: the stars\' glare goes over on a flight without a step at its start or its end, out to the whole system too', () => {
+  const rnd = lots(9);
+  for (let s = 0; s < 8; s++) {
+    // (So large that they count from outside as well.)
+    const some = randomSystem(rnd), t = told({ ...some, bodies: some.bodies.filter((b) => b.kind !== 'moon') }), large = { ...t, space: { ...t.space, even: true, bodies: t.space.bodies.map((b) => ({ ...b, R: 0.03 * A.AU_KM })) } }, sys = new SystemCamera(large, t.space.bodies[0].id);
+    let time = T, view = sys.arrival(sys.at, { pos: [20000, 0, 0], fwd: [-1, 0, 0], up: [0, 0, 1], fov: 58 }, time, ASPECT);
+    near(sys.starlight(view, time)!, 1, 1e-9);
+    for (const to of [OUTSIDE, t.space.bodies[1].id, t.space.stars[0].id, OUTSIDE]) {
+      let was = sys.starlight(view, time)!;
+      assert.ok(sys.fly(to, view, time, ASPECT));
+      for (let i = 0; sys.flight; i++) {
+        assert.ok(i < 400); view = sys.step(1 / 60, (time += 1000 / 60));
+        const now = sys.starlight(view, time)!; assert.ok(Math.abs(Math.log(now / was)) < 0.35, `system ${s}, to ${to}, frame ${i}: ${was} to ${now}`); was = now;
+      }
+    }
+    near(sys.starlight(view, time)!, 1 / V.OUTSIDE_EYE, 1e-9);
   }
 });
 
