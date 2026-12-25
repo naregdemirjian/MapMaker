@@ -3,6 +3,107 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1139. Step 5c proved: the sheet, the speed, worlds without neighbours as they were (25 December 2026)
+
+**Seen**: `overhaul/step5/moons/sheet.jpg`, made in the app as a user gets it (a solar system of one's own with linked planets,
+1,916 × 1,118), before beside now, with photographs from the Space Station, Apollo 8, Artemis II, EPIC, Juno and Cassini;
+`more.jpg`: special cases, and what Windows drew. How to make all of it again: `kit/moons/README.md`.
+
+**Worlds without neighbours**: all 36 programs of before the same letter for letter; 22 views (the Earth by day, edge and night, with
+its Moon, at two views of the eclipse of 2027; the other planets, those with moons with "Moons and other worlds" off; a planet of
+one's own) the same dot for dot. Saturn alone differs, as meant: its rings light its night, its shadow on them has a soft edge.
+
+**Speed** (software, 640 × 373, two halves; against the same planet alone):
+
+| | on the move | at rest |
+|---|---|---|
+| four balls, from afar | 1.04, 1.04 | 1.04, 1.05 |
+| four balls, from low orbit | 1.03, 1.03 | 1.03, 1.02 |
+| eight, six of them with shadows, from afar | 1.12, 1.10 | 1.19, 1.20 |
+| the same from low orbit | 1.11, 1.10 | 1.36, 1.36 |
+| one moon and its shadow by day | 1.03, 0.98 | 1.00, 1.05 |
+| rings, their light and soft shadow (against the drawing before) | 1.03, 1.02 | 1.02, 1.03 |
+
+**Not good enough yet**: a world in the sky has one plain colour, so a giant that fills the sky is a smooth ball (step 6b brings the
+linked maps' own pictures; nothing is made up, D194). Moons come 3 to 7 seconds after the globe first opens on Windows, the
+planet before them. **A guess**: a real card's speed; everything was timed in software.
+
+### D1138. Windows draws them, held against plain sums; a fault it found (25 December 2026)
+
+**What the check `globe` does now**: a planet with a moon by seven of the nine new kinds: the moon's shadow by day; its edge close in
+with the clouds' height, under one sun and under two; two suns, two shadows; the moon before a hot world's glowing night, with one
+sun and two; a shadow on Jupiter; the moon's own face as a crescent. Each is held against the same view without the moon: as much
+of the picture must be darker as plain sums of light and shadow say, 0.7 to 1.35 times that, and nothing lighter.
+
+**Passed** (run 51790789802; its pictures looked at): darker 11.5 % (the sums: 11.5), 95.4 (94.4), 48.9 (47.4), 2.4 (2.2), 5.6
+(5.5) twice, 5.3 (5.6); nowhere lighter; the crescent's day 156 of 255, its night 42, the sky 3.
+**To prepare** (Direct3D, seconds, beside the kind without moons): planets 1.6 (the Earth's 1.7), invented 3.6 (2.1), with height 7.0
+(5.4), two suns 5.5 (3.1), hot 4.2 (2.5), hot with two suns 6.3 (3.8). The two hot kinds with height are not drawn there; Microsoft's
+compiler takes them here in 1.4 times their kinds' time (`kit/direct3d/`), as it does the rest.
+
+**The fault**: under "True brightness" and "Everything visible" the moons never came until something moved. A picture at rest asked
+again only while the eye's meter was at work, and those two cameras have none. Clouds with height had the same gap since D1083. One
+line (`view.ts`, `twinWaits`). Here the drawing waits for its programs, so nothing shows it: `kit/moons/slow-card.mjs` makes the page
+such a card.
+
+### D1137. A click on a world turns to it; the finder of eclipses for a world of one's own (25 December 2026)
+
+**Why.** The user: "usability things are extremely important as well. Like the globe working with linked solar systems and all like
+that." The other worlds were in the sky, but nothing said which is which, and an eclipse had to be waited for.
+
+**What** (all in the plain look the panel has; nothing of it where there is no other world).
+- **A click on a world in the sky, or on its name**, turns the view to it: if it is behind the globe the eye goes round to where it
+  stands free. A line says its name, what it goes round, how wide and how far it is. The hand becomes a pointer over it. Dragging
+  over a world drags; a double click still comes closer.
+- **Names** beside small worlds, under wide ones, the widest first, none over another or over the panel's buttons. "Globe look" has
+  two switches: Moons and other worlds; Their names. Pictures and films saved have the names if they are on.
+- **"Go to"** lists every world of the system under "Turn to", and "Next" and "Previous eclipse or passage". The finder goes to that
+  moment and says what it is in one line, with the pair to choose (any; a world before a star; a world in another's shadow; a world
+  before a world), Previous and Next, From space and From the ground, as the real Earth's eclipses have it.
+- With several suns it says from which: a moon in shadow under one is lit by the other.
+
+**How long it looks**: a world's own moons and planet 1 to 16 ms; a planet before the star about 0.1 s for a hundred years, looked
+for in pieces so that the page goes on (1,000 years or 9 s at most, then it says that there is none). Moons of other planets before
+or behind them would take up to 7 s for a hundred years and are not offered.
+
+**Not built**: flying to another world is step 6b's.
+
+### D1136. The light neighbours and rings give; the planet's shadow on its rings (25 December 2026)
+
+**What.** A moon's dark side is lit by its planet, a night by its moons, its giant or its rings, each from where it stands in the
+sky and in its own colour, less by the share of it that is lit. Under "True brightness" as it is. Under "As the eye" and
+"Everything visible" on a squeezed scale, as the eye's own cells answer (`FAINT`): a giant's light on its moon, a hundredth of the
+day, is written as a quarter, the full Earth's on the Moon, a ten-thousandth, as a twentieth.
+- **By night only** (`BY_DAY`): the more of a disc lies in the day, from a third of it to three quarters, the less its faint light is
+  raised. So a crescent's dark side is seen and a half moon's is black, as in photographs.
+- **Rings** light the half of the night that faces their lit side (Cassini: eight times the other half), less where the planet's
+  own shadow lies on them. The planet's shadow on the rings has an edge as wide as the star makes it. By day their light is that of
+  the rings as drawn (Saturn's own picture is six times darker than rings of one's own); over the night the eye opens to it.
+- **Rings are not drawn until their own picture has come**, on the move and in stills: before, plain stripes stood there for the
+  first second and could be left in a first still.
+- **The dark side of a world in the sky** is not raised further than two stops when the eye opens in the dark: among nothing but
+  stars a crescent moon had looked full.
+
+**Tried and not kept**: the faint light by a fourth root, a cube root, a half power (a moon's night like day, or nothing at all);
+rings' light by the numbers of a moon's; rings' light on the ground alone (the air over it stayed black); faint light raised by day as
+by night (Saturn's blue ring shadows went grey, its night's edge golden, an eclipse's black middle brown); red light in every
+shadow (now only on a smaller body in the shadow of a larger one with air, as on our Moon).
+
+### D1135. Moons, a moon's planet and sister worlds in the sky, and their shadows (25 December 2026)
+
+**Why.** Step 5c. The globe of a planet linked to a solar system showed its suns and none of its neighbours.
+
+**What the user sees.** Every other world of the system where it stands at that moment, lit by every sun, with its phase and a soft
+day's edge, in the colour given to it and with no made-up picture; a thin lit rim where it has air. Small ones are points as bright
+as they would be, and grow into balls without a jump. **Shadows between any two worlds**, black in the middle and soft as far as
+the star is wide, a shadow for each sun: on ground, sea, clouds with and without height, air, rings and on other worlds; so a moon
+goes red in its planet's shadow, and the corona comes out at a total eclipse. The real planets have their own moons so.
+
+**How.** Kinds of programs of their own (part `BALLS`, `bodies-frame.ts`), prepared when a world with neighbours or rings is first
+shown; until the card has them the planet is drawn as before, a still waits, and a card that refuses them keeps the planet. The
+bodies' numbers go in one block (up to 8 worlds as balls, 8 shadows at once, the ones on the planet first), since a list of plain
+numbers would not fit. Two places for pictures stay free for step 6b (at most 14 of 16 are read).
+
 ### D1091. A closed deck close in: a soft quilt, no longer cracked glaze (25 December 2026)
 
 **Why.** Seen once D4028 had come in (quick Ice and Volcanic planets open as photographed): over an Ice planet's wide closed

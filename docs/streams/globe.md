@@ -418,6 +418,19 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   and without height). Better in every view with one sun; over a closed deck under two low suns calmer and a little flat.
   **Still open**: straight down from low orbit the heaps can still be round puffs (the check's own weather); the height
   comes some seconds after the eye. **Started: 5c**, moons, sister worlds, rings, eclipses (D1135 to D1149). Then 6b, 3b.
+- 25 December 2026, 13:35 UTC: **step 5c, the other worlds in a planet's sky: built, proved on Windows, joined** (D1135 to
+  D1139; `step5/moons/sheet.jpg`, `more.jpg`). **What the user sees**: on the globe of a planet or moon that is linked to a
+  solar system every other world stands in the sky where it is at that moment: moons, the planet a moon goes round, sister
+  worlds, lit by every sun, with their phases, as points when small. Their shadows fall on ground, sea, clouds, air and
+  rings and on each other, soft as the star is wide, one for each sun. Moons, a giant and rings light the night. The real
+  planets have their own moons. A click on a world or its name turns to it; names can be switched off; "Go to" finds the
+  next and the last eclipse or passage. A world without neighbours: the same as before, to the last dot. **Speed**
+  (software): four balls a twenty-fifth longer on the move, eight with shadows an eighth. **Windows**: passed (run
+  51790789802), what was there opens as fast. **Faults found and mended**: with "True brightness" and "Everything visible"
+  what the card prepares later never came until something moved (moons; the clouds' height since D1083); rings stood as
+  plain stripes in the first second. **Not good enough**: a world in the sky has one plain colour, a giant is a smooth ball,
+  until 6b brings its map's picture; on Windows moons come 3 to 7 s after the globe first opens. **A guess**: a real card's
+  speed. **For 6b**: Notes, "The other worlds in the sky".
 
 ## What the user asked for
 
@@ -611,6 +624,16 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   (`cloudFine`, `gnoise`) are called at few places. **How long Direct3D is at a program, without a Windows run**:
   `kit/direct3d/times.sh`, a minute (and what it warns of: for D1084). Pictures, times and one-star proofs:
   `kit/suns/README.md`, `kit/bodies/same.mjs`, `kit/bodies/programs.mjs`.
+- **The other worlds in the sky and their kit** (step 5c, D1135 to D1139): the numbers are `src/globe3d/bodies.ts` (D1110). Of
+  them `bodies-frame.ts` makes what one frame draws (balls, shadows, what lights a night, the rings' table, points, a corona),
+  light as it is shown (`FAINT`, `RING_FAINT`, `BY_DAY`), and writes it in one block for the card (`ROWS`; the same rows stand in
+  `shaders.ts`: change both). The part `BALLS` is in kinds of its own (`…Balls`, twins `…BallsDeep`); `renderer.withBodies` draws
+  the kind without them until the card has it. `sky.ts`: what stands where in the picture, the view turned to a world, the views
+  of an eclipse; `src/ui/globe-sky.ts`: names, clicks, the finder's search in pieces, its words. **For 6b**: two places for
+  pictures are left (14 of 16 at most are read); a ball's one colour is `BallDrawn.col`, where its map's picture comes in;
+  `view.turnTo` is where a flight sets off. **What the card prepares later must be asked for by a still picture too** (the end
+  of `view.ts`'s tick: `twinWaits`); Windows alone shows a fault there, or `kit/moons/slow-card.mjs`. The kit:
+  `kit/moons/README.md` (systems made as a user makes them, views, times, both proofs of worlds without neighbours).
 - **Clouds with height and their kit** (steps 3d and 3e, D1080 to D1091): the part `DEEP` of the scene's programs, in the
   kinds' twins alone (`DEEP_TWIN` in `shaders.ts`; never in a kind's own programs: Direct3D is long at it, and the
   Windows check's log names what a twin costs). **Two pictures of an invented planet's weather**: the plain one

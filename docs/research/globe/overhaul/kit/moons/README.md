@@ -7,7 +7,8 @@ Nothing of the kit is in the app.
 - `systems.mjs`: the systems. `vesh` (a planet with a big near moon and a sister; a giant with a mapped moon, Fern), `pair` (two suns
   like ours close together and a near moon), `twins` (a white sun and a far red giant, a near moon), `luna` (a planet with a moon as
   the app offers it: the measures of ours), `solar` (the real planets, with their own moons).
-- `scenes.mjs`: the views of the sheet, by system. The moment of each is looked for by where the worlds stand (`when`).
+- `scenes.mjs`: the views of the sheet, by system. The moment of each is looked for by where the worlds stand (`when`). `odd.mjs`:
+  rare cases, on `luna` with other neighbours put round it. `sheet.json`, `more.json`: the two sheets (`../bodies/sheet.py`).
 - `photographer.mjs`: makes a system once (`KEEP`), then takes the views as stills. Its head says all it can do.
 - `times.mjs`: what four balls and eight with six shadows cost, against the same planet without neighbours.
 - `programs.mjs <older copy> <repository>`: every program of before compared letter for letter with today's.
@@ -27,4 +28,8 @@ look at the interface; `"hand": [{ "at": code giving [x, y], "do": "click", "say
 **Times**: `{"times": "<times.mjs>", "size": "640x373", "rounds": 8, "n": 2}` on `luna`, nothing else running; then
 `python3 -I ../bodies/costs.py <out>/costs.json`.
 
-**A world without neighbours as before**: `programs.mjs` above; `../bodies/same.mjs` on both builds with `../air/same.py`.
+**A world without neighbours as before**: `programs.mjs` above; `same.mjs` here (`solar`: the real worlds) and `../bodies/same.mjs` (a
+planet of one's own) on both builds, then `../air/same.py`.
+
+**What Windows does and this machine does not**: a card that prepares programs on its own time. `slow-card.mjs` gives the open page such
+a card and says when the other worlds came (D1138: under two cameras they had never come).
