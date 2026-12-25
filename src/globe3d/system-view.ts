@@ -11,8 +11,8 @@ import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
 import type { View } from './camera.ts';
 import type { Mat3 } from './renderer.ts';
-import { aroundAt, type Around, type BodyOf, type SystemOf } from './bodies.ts';
-import { lightAt, starRadiusKm } from './light.ts';
+import { aroundAt, lightShares, type Around, type Ball, type BodyOf, type Sun, type SystemOf } from './bodies.ts';
+import { lightAt, massOfLight, starRadiusKm } from './light.ts';
 import { toOwn, toWorld, type World } from './worlds.ts';
 
 const { add, sub, scale, dot, cross, len, normalize } = A;
@@ -110,20 +110,22 @@ export function viewOf(st: Stand, c: Cam): View {
 export const skyOf = (st: Stand): Mat3 => back(st.globe);
 
 /**
- * What stands round a world, for the drawing (bodies.ts). The light is the space's own, by each star's light and
- * distance, and not what the world's map says of it: else every other body would grow brighter or darker at the change
- * of the world. The whole space is measured in the world's own km (a map may be of another size than the body it is linked
- * to, and sizes may be enlarged: the picture is the same). `hollow`: the world is not drawn in full, but as a ball
- * among the others, at the middle.
+ * What stands round a world, for the drawing (as `aroundAt` hands it out), straight from the space: every star and body
+ * where the space has it, turned as the world stands. The light is the space's own, by each star's light and distance,
+ * and not what the world's map says of it: else every other body would grow brighter or darker at the change of the world.
+ * The whole space is measured in the world's own km (a map may be of another size than the body it is linked to, and
+ * sizes may be enlarged: the picture is the same). `hollow`: the world is not drawn in full, but as a ball among the
+ * others, at the middle. (A body inside a star, or the smaller of two that stand one in the other, is left out.)
  */
 export function roundAbout(sp: Space, s: Seat, st: Stand, time: number, hollow = false): { world: World; around: Around; k: number } {
-  const k = s.world.R / st.R, S = lightIn(sp, st.at, time), lit = sp.stars.length > 0 && S > 0;
-  const world: World = { ...s.world, ...(lit ? { light: () => S } : {}) };
-  const sys: SystemOf = { ...s.sys, stars: sp.stars, bodies: sp.bodies.map((b) => ({ ...b, R: b.R * k })), places: (t) => new Map([...sp.places(t)].map(([id, p]) => [id, scale(sub(p, st.at), k)])) };
-  const a = aroundAt(world, sys, time);
-  const suns = a.suns.map((x) => { const R = sp.starR?.(x.id); return R ? { ...x, R: R * k } : x; });
-  const me = hollow ? sp.bodies.find((b) => b.id === st.id) : undefined;
-  return { world, around: { suns, balls: me ? [{ ...me, R: s.world.R, at: [0, 0, 0] as Vec3 }, ...a.balls] : a.balls }, k };
+  const k = s.world.R / st.R, at = sp.places(time), all = discsOf(sp, time), S = lightIn(sp, st.at, time);
+  const put = (p: Vec3): Vec3 => toOwn(st.globe, scale(sub(p, st.at), k));
+  const lamps = sp.stars.flatMap((x) => { const d = all.find((o) => o.id === x.id); return d ? [{ x, d, km: Math.max(len(sub(d.at, st.at)), d.R) }] : []; });
+  const shares = lightShares(S, lamps.map((l) => ({ lightSun: l.x.lightSun, km: l.km })));
+  const suns: Sun[] = lamps.map(({ x, d }, i) => ({ id: x.id, name: x.name, at: put(d.at), R: d.R * k, teffK: x.teffK, lightSun: x.lightSun, massSun: x.massSun ?? massOfLight(x.lightSun), seed: x.seed, S: shares[i] })).sort((a, b) => b.S - a.S);
+  const free = (d: Disc) => all.every((o) => o === d || len(sub(o.at, d.at)) >= o.R + d.R || (!o.star && (o.R < d.R || (o.R === d.R && o.id > d.id))));
+  const balls: Ball[] = sp.bodies.flatMap((b) => { const d = all.find((o) => o.id === b.id); return d && (hollow || b.id !== st.id) && at.has(b.id) && free(d) ? [{ ...b, R: d.R * k, at: put(d.at) }] : []; }).sort((a, b) => len(a.at) - len(b.at) || a.id - b.id);
+  return { world: suns.length ? { ...s.world, light: () => S } : s.world, around: { suns, balls }, k };
 }
 
 // ---------------------------------------------------------------- which world is drawn in full
@@ -565,8 +567,8 @@ export function lineShown(c: Cam, W: number, H: number, line: readonly Vec3[], d
 }
 
 // ---------------------------------------------------------------- the list of its worlds
-/** A body as the list has it: what it goes round, how far (au), and the map linked to it. */
-export interface Listed { id: number; name: string; kind: 'star' | 'planet' | 'moon'; around: number; au: number; map: string | null }
+/** A body as the list has it: what it goes round, how far (au), the map linked to it, and whether the globe can wear that (an invented planet's). */
+export interface Listed { id: number; name: string; kind: 'star' | 'planet' | 'moon'; around: number; au: number; map: string | null; worn: boolean }
 export interface Row extends Listed { moons: Row[] }
 /** The worlds of a system as they are listed: the stars, then the planets from the middle outward, each with its moons under it. */
 export function worldList(all: readonly Listed[]): Row[] {
@@ -576,10 +578,10 @@ export function worldList(all: readonly Listed[]): Row[] {
   return [...of('star'), ...of('planet')];
 }
 /**
- * The world a system opens on: the one looked at there last, if it is still there; else the first planet with a map
- * (then a moon with one); else the first planet; else the star, from outside. Null: there is nothing in it.
+ * The world a system opens on: the one looked at there last, if it is still there; else the first planet whose map the globe
+ * can wear (then such a moon); else the first planet; else the star, from outside. Null: there is nothing in it.
  */
 export function opensOn(rows: readonly Row[], last: number | null = null): number | null {
   const flat = rows.flatMap((r) => [r, ...r.moons]), planets = rows.filter((r) => r.kind === 'planet');
-  return (flat.find((r) => r.id === last) ?? planets.find((r) => r.map) ?? flat.find((r) => r.map && r.kind !== 'star') ?? planets[0] ?? flat[0])?.id ?? null;
+  return (flat.find((r) => r.id === last) ?? planets.find((r) => r.worn) ?? flat.find((r) => r.worn) ?? planets[0] ?? flat[0])?.id ?? null;
 }

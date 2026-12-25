@@ -8,8 +8,15 @@ import * as A from '../src/globe3d/astro.ts';
 import type { Vec3 } from '../src/globe3d/astro.ts';
 import { inventedWorld, toOwn, toWorld } from '../src/globe3d/worlds.ts';
 import * as V from '../src/globe3d/system-view.ts';
+import { aroundAt } from '../src/globe3d/bodies.ts';
 import { instantOf, systemRound } from '../src/ui/globe-bodies.ts';
+import { FACE_H, FACE_W, LENT, faceOf, listedOf, mapOfBody, spaceOf, systemHere, type OwnSpace } from '../src/ui/globe-system.ts';
 import { ownOrbits, STAR_CLASSES, type OwnBody, type OwnSystem } from '../src/space/own-system.ts';
+import { World } from '../src/world-model/world.ts';
+import { worldSettings } from '../src/world-model/world-settings.ts';
+import type { MapSpaceRow } from '../src/world-model/schema.ts';
+import * as cmd from '../src/domain/commands.ts';
+import { addOwnBody, createBodyMap, ownSystemOn, removeOwnBody } from '../src/domain/own-system.ts';
 
 const { add, sub, scale, dot, cross, len, normalize } = A;
 const RAD = Math.PI / 180, DAY = 86_400_000, T = Date.parse('2026-12-24T12:00:00Z'), ASPECT = 1916 / 1118;
@@ -95,6 +102,18 @@ test('when the world drawn in full changes, nothing in the sky moves: every star
       }
       A0.star.forEach((x, q) => near(len(sub(x, B0.star[q])), 0, 1e-9, 'the stars'));
     }
+  }
+});
+
+test('what stands round a world is where bodies.ts has it, that it may say so in one voice', () => {
+  const rnd = lots(11);
+  for (let s = 0; s < 12; s++) {
+    const c = courseFor(randomSystem(rnd)), id = c.space.bodies[Math.floor(rnd() * c.space.bodies.length)].id, time = T + (rnd() - 0.3) * 20000 * DAY, seat = c.seat(id);
+    const a = V.roundAbout(c.space, seat, c.stand(id, time)!, time).around, b = aroundAt(seat.world, seat.sys, time);
+    // (Those two both have: which stand one in the other, and so are left out, is looked at in the whole space here, there from the world.)
+    for (const x of a.balls) { const y = b.balls.find((q) => q.id === x.id); if (y) near(len(sub(x.at, y.at)) / len(y.at), 0, 1e-9, x.name); }
+    assert.ok(a.balls.filter((x) => b.balls.some((y) => y.id === x.id)).length >= 0.8 * Math.max(a.balls.length, b.balls.length));
+    for (const x of b.suns) { const y = a.suns.find((q) => q.id === x.id)!; near(len(sub(x.at, y.at)) / len(x.at), 0, 1e-9, x.name); near(x.R, y.R, 1e-6); assert.deepEqual([x.teffK, x.seed, x.lightSun, x.massSun, x.name], [y.teffK, y.seed, y.lightSun, y.massSun, y.name]); }
   }
 });
 
@@ -213,13 +232,13 @@ test('names on the picture: none covers another or a disc, those that count most
 });
 
 test('the list: stars, then planets from the middle outward with their moons under them; the world it opens on', () => {
-  const b = (id: number, kind: V.Listed['kind'], au: number, around = 0, map: string | null = null): V.Listed => ({ id, name: `B${id}`, kind, around, au, map });
+  const b = (id: number, kind: V.Listed['kind'], au: number, around = 0, map: string | null = null): V.Listed => ({ id, name: `B${id}`, kind, around, au, map, worn: !!map });
   const all = [b(5, 'planet', 4), b(1, 'star', 0), b(3, 'planet', 1), b(6, 'moon', 0.002, 3), b(7, 'moon', 0.001, 3, 'm7'), b(8, 'planet', 2, 0, 'm8'), b(9, 'moon', 0.001, 77)], rows = V.worldList(all);
   assert.deepEqual(rows.map((r) => [r.id, r.moons.map((m) => m.id)]), [[1, []], [3, [7, 6]], [8, []], [5, []]]);
   assert.equal(V.opensOn(rows), 8, 'the first planet with a map');
   assert.equal(V.opensOn(rows, 5), 5, 'the one looked at last'); assert.equal(V.opensOn(rows, 6), 6); assert.equal(V.opensOn(rows, 99), 8, 'one that is gone');
   assert.equal(V.opensOn(V.worldList(all.filter((x) => x.id !== 8))), 7, 'a moon with a map, where no planet has one');
-  assert.equal(V.opensOn(V.worldList(all.filter((x) => !x.map))), 3, 'the first planet'); assert.equal(V.opensOn(V.worldList(all.filter((x) => x.kind === 'star'))), 1); assert.equal(V.opensOn([]), null);
+  assert.equal(V.opensOn(V.worldList(all.map((x) => ({ ...x, worn: false })))), 3, 'the first planet, where the globe can wear no map'); assert.equal(V.opensOn(V.worldList(all.filter((x) => x.kind === 'star'))), 1); assert.equal(V.opensOn([]), null);
 });
 
 test('nothing breaks: an empty system, one without a star, a body round one that is gone, one without a place', () => {
@@ -245,4 +264,98 @@ test('nothing breaks: an empty system, one without a star, a body round one that
   const c = courseFor(randomSystem(lots(9))), keep = V.courseOf({ ...c.space, places: (t) => { const p = new Map(c.space.places(t)); if (gone) p.delete(c.space.bodies[0].id); return p; } }, () => null);
   const h = V.planFlight(keep, start, 0, V.goalAt(keep, c.space.bodies[0].id, start.eye, T, ASPECT)!, T); gone = true;
   assert.ok(V.flightAt(h, keep, 0.7, T + 1).eye.every(Number.isFinite));
+});
+
+// ---------------------------------------------------------------- from the project (src/ui/globe-system.ts)
+/** A project with a system: a star, two worlds and a moon with maps, a giant with a moon without. */
+function project(starless = false) {
+  const w = new World(); cmd.seedProject(w, 'Earth');
+  const on = cmd.createSpaceMap(w, 'Home', 'solar', undefined, undefined, true).result, get = (id: string) => w.get('map_space', id)!;
+  if (!starless) addOwnBody(w, on, { kind: 'star', name: 'Sol' });
+  const add1 = (b: Parameters<typeof addOwnBody>[2], map = false) => { const r = addOwnBody(w, on, b).result; return { id: r.id, map: map ? createBodyMap(w, on, r.id, 7).result : null }; };
+  const terra = add1({ kind: 'planet', name: 'Terra' }, true), luna = add1({ kind: 'moon', name: 'Luna', around: terra.id }, true), vesper = add1({ kind: 'planet', name: 'Vesper', orbit: { au: 0.7, start: 100 }, radiusKm: 5200 }, true);
+  const giant = add1({ kind: 'planet', name: 'Magnus', orbit: { au: 5, start: 200 }, radiusKm: 60_000 }), io = add1({ kind: 'moon', name: 'Io', around: giant.id, orbit: { au: 400_000 / A.AU_KM } });
+  return { w, on, get, terra, luna, vesper, giant, io };
+}
+
+test('from the project: the system a map stands in, its worlds and their maps, a globe for each map; nothing of it is changed', () => {
+  const { w, on, get, terra, luna, vesper, giant, io } = project(), rows = () => JSON.stringify(w.all('map_space')), before = rows();
+  assert.deepEqual([systemHere(w, get(on))!.on.id, systemHere(w, get(on))!.home], [on, null]);
+  assert.deepEqual([systemHere(w, get(luna.map!))!.on.id, systemHere(w, get(luna.map!))!.home], [on, luna.id]);
+  assert.equal(systemHere(w, w.all('map_space').find((m) => m.name === 'Earth')), null, 'a map with no link'); assert.equal(systemHere(w, null), null);
+  const list = V.worldList(listedOf(w, get(on)));
+  assert.deepEqual(list.map((r) => [r.name, r.map, r.worn, r.moons.map((m) => [m.name, m.map])]), [['Sol', null, false, []], ['Vesper', vesper.map, true, []], ['Terra', terra.map, true, [['Luna', luna.map]]], ['Magnus', null, false, [['Io', null]]]]);
+  assert.equal(V.opensOn(list), vesper.id);
+  const s = spaceOf(w, get(on))!, c = V.courseOf(s.space, s.seat);
+  assert.deepEqual(c.discs(T).map((d) => d.id).sort(), ownSystemOn(get(on))!.bodies.map((b) => b.id).sort()); assert.equal(s.lent, null);
+  assert.ok(s.seat(terra.id) && s.seat(luna.id) && !s.seat(giant.id) && !s.seat(io.id)); assert.equal(s.seat(terra.id)!.world.R, c.discs(T).find((d) => d.id === terra.id)!.R);
+  // (The light where it stands is the light its map was made with.)
+  near(V.lightIn(s.space, c.stand(terra.id, T)!.at, T) / s.seat(terra.id)!.world.light(A.moment(new Date(T)).jdTT), 1, 0.04);
+  // Each orbit's line runs through its body.
+  for (const l of s.lines(T)) { const p = c.space.places(T).get(l.id)!, o = c.space.places(T).get(l.around) ?? [0, 0, 0]; assert.ok(Math.min(...l.points.map((q) => len(sub(q, p)))) < 1e-6 * Math.max(len(sub(p, o)), 1), `${l.id}`); }
+  assert.equal(rows(), before, 'nothing changed');
+  // The body taken away: its map is as one never linked, and so is one whose link still names it; the flight there ends nowhere, and nothing breaks.
+  const old = get(luna.map!);
+  removeOwnBody(w, on, luna.id);
+  assert.equal(systemHere(w, get(luna.map!)), null); assert.equal(systemHere(w, old), null); assert.equal(mapOfBody(w, on, luna.id), null);
+  const after = spaceOf(w, get(on))!; assert.equal(after.seat(luna.id), null); assert.equal(V.courseOf(after.space, after.seat).stand(luna.id, T), null);
+  assert.equal(V.opensOn(V.worldList(listedOf(w, get(on))), luna.id), vesper.id);
+});
+
+test('a system without a star is lit all the same, a little one of a planet and its moons too; an empty one is empty', () => {
+  const { w, on, get, terra } = project(true), s = spaceOf(w, get(on))!, c = V.courseOf(s.space, s.seat);
+  assert.equal(s.lent!.id, LENT); assert.ok(!listedOf(w, get(on)).some((r) => r.id === LENT), 'it is no world of the list');
+  near(V.lightIn(s.space, c.stand(terra.id, T)!.at, T), 1, 0.04); assert.equal(V.roundAbout(c.space, s.seat(terra.id)!, c.stand(terra.id, T)!, T).around.suns.length, 1);
+  const mid = new World(); cmd.seedProject(mid, 'Earth');
+  const o = cmd.createSpaceMap(mid, 'Alone', 'solar', undefined, undefined, true).result, empty = spaceOf(mid, mid.get('map_space', o)!)!;
+  assert.deepEqual(V.worldList(listedOf(mid, mid.get('map_space', o)!)), []); assert.deepEqual(empty.lines(T), []); assert.deepEqual(empty.space.bodies, []);
+  const planet = addOwnBody(mid, o, { kind: 'planet', name: 'One', orbit: { au: 0 } }).result.id; addOwnBody(mid, o, { kind: 'moon', name: 'Its moon', around: planet });
+  const one = spaceOf(mid, mid.get('map_space', o)!)!, at = one.space.places(T);
+  assert.ok(len(at.get(LENT)!) > 0.05 * A.AU_KM, 'the light stands off the planet in the middle');
+  assert.equal(spaceOf(w, get(terra.map!)), null, 'a map that is no system');
+});
+
+test('sizes enlarged: no two bodies meet, every moon beside its planet, each line through its body; and nothing in the sky moves at a change of world there either', () => {
+  const rnd = lots(12);
+  for (let s = 0; s < 14; s++) {
+    // (A row as the project has it, the system by lot; every third with planets round a star that is not in the middle.)
+    const sys = randomSystem(rnd), stars = sys.bodies.filter((b) => b.kind === 'star');
+    if (s % 3 === 0) sys.bodies.filter((b) => b.kind === 'planet').slice(0, 2).forEach((b, i) => { b.around = stars[stars.length - 1].id; b.orbit = { ...b.orbit, au: 0.05 * (i + 1) }; });
+    const { w, on, get } = project(), row = get(on), own = { ...row, settings: JSON.stringify({ ...worldSettings(row), space: { catalogue: 'solar', own: sys } }) } as MapSpaceRow;
+    assert.equal(ownSystemOn(own)!.bodies.length, sys.bodies.length);
+    const big = spaceOf(w, own, 'enlarged')!, c = V.courseOf(big.space, () => null);
+    for (let k = 0; k < 6; k++) {
+      const time = T + rnd() * 9000 * DAY, all = c.discs(time);
+      for (const a of all) for (const b of all) if (a.id < b.id) {
+        // (Orbits that cross, or stars that all but touch, can bring two together: those by lot do not run so close otherwise.)
+        const x = sys.bodies.find((q) => q.id === a.id)!, y = sys.bodies.find((q) => q.id === b.id)!, far = (q: OwnBody) => [q.orbit.au * (1 - q.orbit.e), q.orbit.au * (1 + q.orbit.e)], [p, q] = [far(x), far(y)];
+        if (x.around === y.around && x.around === 0 && Math.max(p[0], q[0]) <= Math.min(p[1], q[1])) continue;
+        assert.ok(len(sub(a.at, b.at)) > a.R + b.R, `system ${s}: ${x.name} and ${y.name}, ${len(sub(a.at, b.at)) / (a.R + b.R)}`);
+      }
+      for (const m of sys.bodies.filter((b) => b.kind === 'moon')) { const d = all.find((x) => x.id === m.id)!, of = all.find((x) => x.id === m.around)!; assert.ok(len(sub(d.at, of.at)) < 8 * of.R && d.R < 0.51 * of.R); }
+      for (const l of big.lines(time)) { const d = all.find((x) => x.id === l.id)!; assert.ok(Math.min(...l.points.map((q) => len(sub(q, d.at)))) < 0.02 * d.R, `the line of ${l.id}`); }
+    }
+    const planets = sys.bodies.filter((b) => b.kind === 'planet'), seat = (b: OwnBody): V.Seat => ({ world: globeOf(b), sys: { ...systemRound(sys, b.id)!, places: big.space.places } }), full = V.courseOf(big.space, (id) => { const b = planets.find((x) => x.id === id); return b ? seat(b) : null; });
+    if (planets.length > 1) {
+      const both = { ...full, seat: (id: number) => seat(planets.find((x) => x.id === id)!) }, [p, q] = planets, cam = camera(rnd, add(full.stand(p.id, T)!.at, scale(way(rnd), 40 * full.stand(p.id, T)!.R)));
+      const a = seen(both, p.id, cam, T, true), b = seen(both, q.id, cam, T, true);
+      assert.deepEqual([...a.all.keys()].sort(), [...b.all.keys()].sort());
+      for (const [id, x] of a.all) { near(len(sub(x.to, b.all.get(id)!.to)), 0, 1e-6, `the way to ${id}`); near(x.wide / b.all.get(id)!.wide, 1, 1e-6); }
+    }
+  }
+});
+
+test('a world\'s face as a ball: the light of what each place stands for, from a picture of any size; its clouds over it', () => {
+  const lin = (v: number) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
+  const W = 2048, H = 1024, px = new Uint8ClampedArray(W * H * 4);
+  // (Black and white by turns to the west, red to the east.)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) px.set(x < W / 2 ? ((x + y) % 2 ? [255, 255, 255, 255] : [0, 0, 0, 255]) : [200, 30, 10, 255], 4 * (y * W + x));
+  const f = faceOf({ width: W, height: H, data: px }), at = (x: number, y: number) => [...f.data.slice(4 * (y * FACE_W + x), 4 * (y * FACE_W + x) + 4)];
+  assert.deepEqual([f.width, f.height, f.data.length], [FACE_W, FACE_H, FACE_W * FACE_H * 4]);
+  near(lin(at(10, 100)[0]), 0.5, 0.01, 'half the light, not half the number'); assert.deepEqual(at(400, 100), [200, 30, 10, 255]);
+  near(f.mean[0], (0.5 + lin(200)) / 2, 0.005); near(f.mean[2], (0.5 + lin(10)) / 2, 0.005);
+  // Clouds over the northern half: wholly white there, nothing in the south.
+  const cover = Float32Array.from({ length: 16 * 8 }, (_, i) => (i < 64 ? 1 : 0)), g = faceOf({ width: W, height: H, data: px }, { W: 16, H: 8, cover, white: 0.6 }), of = (x: number, y: number) => g.data[4 * (y * FACE_W + x) + 1];
+  near(lin(of(400, 20)), 0.6, 0.01); assert.equal(of(400, 240), 30);
+  for (const [w, h] of [[300, 150], [512, 256], [7, 3]]) { const p = new Uint8ClampedArray(w * h * 4).fill(128), k = faceOf({ width: w, height: h, data: p }); assert.ok(k.data.every((v, i) => (i % 4 === 3 ? v === 255 : Math.abs(v - 128) <= 1))); }
 });
