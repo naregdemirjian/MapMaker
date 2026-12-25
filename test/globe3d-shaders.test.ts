@@ -38,9 +38,9 @@ test('no program of the globe reads more than 16 pictures, the most Direct3D all
   // clouds' own; the kit's `allDeep` without the sharper picture of one place, for it would be the 17th.)
   const counts = Object.fromEntries(KINDS.map((k) => [k, new Set(pictures(compositeShader(k))).size]));
   assert.deepEqual(counts, { earth: 14, planet: 8, invented: 11, hot: 13, all: 16, inventedDeep: 12, hotDeep: 14, allDeep: 16, inventedSuns: 12, hotSuns: 14, inventedSunsDeep: 13, hotSunsDeep: 15,
-    // (D1135) ...with the bodies round the world none more, and with two suns or more one less: two places are free in each for the pictures of the bodies' own maps.
-    planetBalls: 8, inventedBalls: 11, hotBalls: 13, inventedSunsBalls: 11, hotSunsBalls: 13, inventedBallsDeep: 12, hotBallsDeep: 14, inventedSunsBallsDeep: 12, hotSunsBallsDeep: 14 });
-  for (const k of KINDS) if (SCENE_PARTS[k].includes('BALLS')) assert.ok(counts[k] <= 14, `${k} leaves two places free`);
+    // (D1135) ...with the bodies round the world none more, and with two suns or more one less. (D1168) Two more for what the
+    // neighbours of an invented planet wear: a hot world of two suns with its clouds' height reads all sixteen.
+    planetBalls: 8, inventedBalls: 13, hotBalls: 15, inventedSunsBalls: 13, hotSunsBalls: 15, inventedBallsDeep: 14, hotBallsDeep: 16, inventedSunsBallsDeep: 14, hotSunsBallsDeep: 16 });
 });
 
 test('each kind of world\'s programs declare the pictures the renderer binds for them, and no others (D1007)', () => {
@@ -103,10 +103,12 @@ test('each kind of world\'s programs declare the pictures the renderer binds for
   for (const k of KINDS) for (const kept of ['uniform Bodies', 'keptOn', 'nightLight', 'ringGlow', 'shadeBall', 'ballsAt', 'ringLitBy']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('BALLS'), `${kept} in ${k}`);
   assert.deepEqual(Object.keys(BALLS_TWIN).sort(), ['hot', 'hotSuns', 'invented', 'inventedSuns', 'planet']);
   for (const [k, balls] of Object.entries(BALLS_TWIN) as Array<[SceneKind, SceneKind]>) {
-    assert.deepEqual(SCENE_PARTS[balls].filter((x) => x !== 'BALLS'), SCENE_PARTS[k], `${balls} is ${k} with the bodies`);
+    assert.deepEqual(SCENE_PARTS[balls].filter((x) => x !== 'BALLS' && x !== 'FACES'), SCENE_PARTS[k], `${balls} is ${k} with the bodies`);
     assert.equal(PLAIN_OF[balls], k);
-    if (DEEP_TWIN[k]) assert.deepEqual(SCENE_PARTS[DEEP_TWIN[balls]!].filter((x) => x !== 'BALLS'), SCENE_PARTS[DEEP_TWIN[k]!], `${balls} close in`);
+    if (DEEP_TWIN[k]) assert.deepEqual(SCENE_PARTS[DEEP_TWIN[balls]!].filter((x) => x !== 'BALLS' && x !== 'FACES'), SCENE_PARTS[DEEP_TWIN[k]!], `${balls} close in`);
   }
+  // (D1168) What the neighbours wear is in an invented planet's kinds with bodies alone: a real planet's hold no line of it.
+  for (const k of KINDS) for (const kept of ['u_ballTurn', 'u_ballFace', 'u_ballPics', 'ballSkin', 'airyLaw', 'ballPicture']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('BALLS') && k !== 'planetBalls', `${kept} in ${k}`);
   const earth = compositeShader('earth');
   for (const gone of ['shadeStar', 'ringAt', 'u_ringTex', 'u_detail', 'madeUpSurface']) assert.ok(!earth.includes(gone), `the Earth's program holds no ${gone}`);
   for (const kept of ['shadeMoon', 'u_night', 'shadeCloud', 'u_sunTex', 'u_coronaGain > 0.0']) assert.ok(earth.includes(kept), `the Earth's program holds ${kept}`);

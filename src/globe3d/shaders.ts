@@ -323,7 +323,18 @@ layout(std140) uniform Bodies {
   vec4 u_ringLit[144];
   // The light of the corona round the first star, where a small ball hides it whole.
   vec4 u_corona;
+#ifdef FACES
+  // (D1168) What the balls wear, of worlds with maps of their own. Their faces: three rows that turn a way on the globe's axes
+  // onto the world's own (last in each: its layer in the picture of faces; how much of it is there, 0: none; and how much of
+  // the world's own small picture has come, 0: none); how deep the world's air is, straight down. That small picture: three
+  // rows, how it looks (the right and up over half its width, straight on; last in each: its layer, the share of it used, how
+  // high the air in it reaches, of the radius), and what its light is times here.
+  vec4 u_ballTurn[24], u_ballDeep[8], u_ballTo[24];
+#endif
 };
+#endif
+#ifdef FACES
+uniform highp sampler2DArray u_ballFace, u_ballPics;
 #endif
 // (D1001) The sky's own light in this pixel (the star map's glow and its stars): left out of the eye's meter.
 vec3 g_sky = vec3(0.0);
@@ -1945,10 +1956,41 @@ float ballLaw(vec3 n, vec3 v, vec3 l, float ang, bool rock) {
   float Lw = rock ? clamp(1.0 - 0.9 * acos(clamp(dot(l, v), -1.0, 1.0)) / PI, 0.0, 1.0) : 0.0;
   return (rock ? 2.0 * Lw * m / (m + mv) + (1.0 - Lw) * m : 1.5 * m) / PI;
 }
+#ifdef FACES
+// (D1168) A ball that wears its world's map: what its ground sends back there, read from its face (wide: the ball's radius, in
+// dots of the picture).
+vec3 ballSkin(int i, vec3 n, float wide) {
+  vec3 o = vec3(dot(u_ballTurn[3 * i].xyz, n), dot(u_ballTurn[3 * i + 1].xyz, n), dot(u_ballTurn[3 * i + 2].xyz, n));
+  float lod = max(log2(float(textureSize(u_ballFace, 0).x) / (2.0 * PI * max(wide, 0.25))), 0.0);
+  return textureLod(u_ballFace, vec3(lonlatUV(o), u_ballTurn[3 * i].w), lod).rgb;
+}
+// ...and how it is lit: matt ground under its air. What the air lets through on both ways (half of what it scatters goes on
+// down, or up), and what it sends back itself: gas's law, once scattered and, where it is deep, more often.
+vec3 airyLaw(vec3 ground, vec3 depth, vec3 n, vec3 v, vec3 l, float ang) {
+  float m0 = dot(n, l), mv = max(dot(n, v), 0.03), w = max(ang, 0.07), c = dot(l, v);
+  float m = m0 >= w ? m0 : m0 <= -w ? 0.0 : (m0 + w) * (m0 + w) / (4.0 * w), md = max(m, 0.03);
+  vec3 down = exp(-depth / md), up = exp(-depth / mv);
+  vec3 once = (3.0 / (16.0 * PI)) * (1.0 + c * c) * (md / (md + mv)) * (1.0 - down * up) * min(m / 0.03, 1.0);
+  return ground * (m / PI) * 0.25 * (1.0 + down) * (1.0 + up) + once * (1.0 + 1.6 * depth);
+}
+// Its world drawn in full, by itself and small (renderer.ts ownPicture), along a ray: light, black where there is none.
+vec3 ballPicture(int i, vec3 rd) {
+  vec3 q = vec3(dot(rd, u_ballTo[3 * i].xyz), dot(rd, u_ballTo[3 * i + 1].xyz), dot(rd, u_ballTo[3 * i + 2].xyz));
+  return textureLod(u_ballPics, vec3((0.5 + 0.5 * q.xy / q.z) * u_ballTo[3 * i + 1].w, u_ballTo[3 * i].w), 0.0).rgb * u_ballDeep[i].w;
+}
+#endif
 // The light of a ball at a point y of its skin (km from its middle); edge: how much of the thin lit rim of its air is there.
+#ifdef FACES
+vec3 shadeBall(int i, vec3 y, vec3 rd, float edge, float wide) {
+#else
 vec3 shadeBall(int i, vec3 y, vec3 rd, float edge) {
+#endif
   vec3 n = normalize(y), v = -rd, sum = vec3(0.0), rim = vec3(0.0), left = vec3(1.0), red = vec3(0.0), how;
   bool rock = u_ballCol[i].w > 0.5;
+#ifdef FACES
+  float worn = u_ballTurn[3 * i + 1].w;
+  vec3 skin = worn > 0.0 ? ballSkin(i, n, wide) : vec3(0.0), airy = vec3(0.0);
+#endif
   // The shadows on it, of all its suns at once; and the red light that a larger world's air bends into its own (as the Earth's
   // on the Moon, planetEclipse: bent through some two degrees at most, so into the shadow as far as that reaches).
   for (int k = u_bodyN.w; k < u_bodyN.y; k++) {
@@ -1963,20 +2005,35 @@ vec3 shadeBall(int i, vec3 y, vec3 rd, float edge) {
     vec3 to = st.xyz - y, E = u_ballE[i * 3 + s].rgb; float d = length(to); vec3 l = to / d;
     // (The red light alone on the eye's squeezed scale, its fourth root, D446.)
     sum += E * (vec3(of3(left, s)) + vec3(2.232, 0.714, 0.201) * sqrt(sqrt(0.448 * max(of3(red, s), 0.0)))) * ballLaw(n, v, l, asin(min(st.w / d, 1.0)), rock);
+#ifdef FACES
+    if (worn > 0.0) airy += E * (vec3(of3(left, s)) + vec3(2.232, 0.714, 0.201) * sqrt(sqrt(0.448 * max(of3(red, s), 0.0)))) * airyLaw(skin, u_ballDeep[i].rgb, n, v, l, asin(min(st.w / d, 1.0)));
+#endif
     // (The air at its edge with the star behind it: light scattered on, nearly straight. Past its day's edge only air so high
     // that the star still shines there: half the square of the way past, in radii, against the haze's height, 0.0008 of them.)
     float c = dot(rd, l), past = max(-dot(n, l), 0.0);
     rim += E * (edge * 0.3916 / (4.0 * PI * pow(max(1.6084 - 1.56 * c, 0.01), 1.5)) * exp(-past * past / 0.0016));
   }
+#ifdef FACES
+  vec3 dark = u_ballLampE[i].rgb * ballLaw(n, v, u_ballLamp[i].xyz, u_ballLamp[i].w, rock);
+  sum = (sum + dark) * u_ballCol[i].rgb;
+  // (On the matt ground of a map by the plain law of a matt ball: two thirds of a cloudy one's.)
+  if (worn > 0.0) sum = mix(sum, airy + dark * skin * 0.667, worn);
+  return sum + rim * vec3(1.0, 0.86, 0.7);
+#else
   sum += u_ballLampE[i].rgb * ballLaw(n, v, u_ballLamp[i].xyz, u_ballLamp[i].w, rock);
   return sum * u_ballCol[i].rgb + rim * vec3(1.0, 0.86, 0.7);
+#endif
 }
 // The balls a ray meets, before what else it meets (h): the nearest two, found first and shaded after; their edges soft over a dot.
 void ballsAt(Hit h, vec3 rd) {
   float dotAng = 2.0 * u_tanHalf / u_res.x, mid = dot(u_pC, rd), b1 = FAR, b2 = FAR;
   int i1 = -1, i2 = -1;
   for (int i = 0; i < u_bodyN.x; i++) {
+#ifdef FACES
+    vec3 c = u_ballC[i].xyz; float R = u_ballC[i].w, b = dot(c, rd), reach = R * (1.0 + u_ballTo[3 * i + 2].w) + dotAng * b;
+#else
     vec3 c = u_ballC[i].xyz; float R = u_ballC[i].w, b = dot(c, rd), reach = R + dotAng * b;
+#endif
     vec3 q = b * rd - c;
     if (b <= 0.0 || b - R > h.tO || dot(q, q) > reach * reach) continue;
     if (b < b1) { b2 = b1; i2 = i1; b1 = b; i1 = i; } else if (b < b2) { b2 = b; i2 = i; }
@@ -1989,7 +2046,17 @@ void ballsAt(Hit h, vec3 rd) {
     float a = clamp((R - miss) / px + 0.5, 0.0, 1.0) * u_ballAir[i].y;
     // (On the last dot of its edge its skin is read at the edge. The rim, thinner than a dot mostly, is spread over it, its light kept.)
     vec3 y = miss >= R ? q * (R / miss) : q - sqrt(R * R - miss * miss) * rd;
+#ifdef FACES
+    // (D1168) Its world's own picture in its place, as much of it as has come: on the last dot of its edge read at the edge; and
+    // past the edge its air, light alone.
+    float own = u_ballTurn[3 * i + 2].w;
+    vec3 L = own < 1.0 ? shadeBall(i, y, rd, high > 0.0 ? exp(-max(R - miss, 0.0) / over) * min(high / over, 1.0) : 0.0, R / px) : vec3(0.0);
+    if (own > 0.0) L = mix(L, ballPicture(i, miss > R - 0.5 * px ? normalize(c + q * ((R - 0.5 * px) / miss)) : rd), own);
+    vec4 seen = vec4(L * a, a);
+    if (own > 0.0 && miss > R - 0.5 * px && miss < R * (1.0 + u_ballTo[3 * i + 2].w)) seen.rgb += own * u_ballAir[i].y * clamp((miss - R) / px + 0.5, 0.0, 1.0) * ballPicture(i, rd);
+#else
     vec4 seen = vec4(shadeBall(i, y, rd, high > 0.0 ? exp(-max(R - miss, 0.0) / over) * min(high / over, 1.0) : 0.0) * a, a);
+#endif
     if (b < mid) g_near += (1.0 - g_near.a) * seen; else g_far += (1.0 - g_far.a) * seen;
     if (a > 0.999) break;
   }
@@ -2313,12 +2380,13 @@ export interface SceneOptions {
  * world that has them: a world of one star is drawn by its kind's own programs, which hold none of it.
  * (D1135) And each with the bodies round its worlds (the part `BALLS`: moons, the planet a moon goes round, sister worlds; the
  * shadows between them, the light they and the rings give a night): `planetBalls`, `inventedBalls` and on. Made only for a
- * world that has neighbours or rings. They leave two of the 16 pictures free for the faces of worlds with maps (step 6b).
+ * world that has neighbours or rings. (D1168) Those of invented planets hold the part `FACES` too: a neighbour with a map of
+ * its own wears it (its face, or that world drawn in full and small): with two pictures more, the last that were free.
  */
 export type SceneKind = 'earth' | 'planet' | 'invented' | 'hot' | 'all' | 'inventedDeep' | 'hotDeep' | 'allDeep'
   | 'inventedSuns' | 'hotSuns' | 'inventedSunsDeep' | 'hotSunsDeep'
   | 'planetBalls' | 'inventedBalls' | 'hotBalls' | 'inventedSunsBalls' | 'hotSunsBalls' | 'inventedBallsDeep' | 'hotBallsDeep' | 'inventedSunsBallsDeep' | 'hotSunsBallsDeep';
-export type ScenePart = 'MOON' | 'LIGHTS' | 'CLOUDS' | 'DEEP' | 'RELIEF' | 'OVERLAY' | 'RINGS' | 'SUN_PHOTO' | 'STAR_FACE' | 'SUNS' | 'DETAIL' | 'MADE_UP' | 'HEAT' | 'BALLS';
+export type ScenePart = 'MOON' | 'LIGHTS' | 'CLOUDS' | 'DEEP' | 'RELIEF' | 'OVERLAY' | 'RINGS' | 'SUN_PHOTO' | 'STAR_FACE' | 'SUNS' | 'DETAIL' | 'MADE_UP' | 'HEAT' | 'BALLS' | 'FACES';
 export const SCENE_PARTS: Record<SceneKind, ScenePart[]> = {
   earth: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'SUN_PHOTO'],
   planet: ['RINGS', 'SUN_PHOTO'],
@@ -2333,14 +2401,14 @@ export const SCENE_PARTS: Record<SceneKind, ScenePart[]> = {
   inventedSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
   hotSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
   planetBalls: ['RINGS', 'SUN_PHOTO', 'BALLS'],
-  inventedBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS'],
-  hotBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS'],
-  inventedSunsBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS'],
-  hotSunsBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS'],
-  inventedBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS'],
-  hotBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS'],
-  inventedSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS'],
-  hotSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS'],
+  inventedBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
+  hotBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
+  inventedSunsBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
+  hotSunsBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
+  inventedBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
+  hotBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
+  inventedSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
+  hotSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
 };
 /** (D1135) A kind with the bodies round its worlds (the part `BALLS`): for a world that has neighbours, or rings that light its night. */
 export const BALLS_TWIN: Partial<Record<SceneKind, SceneKind>> = { planet: 'planetBalls', invented: 'inventedBalls', hot: 'hotBalls', inventedSuns: 'inventedSunsBalls', hotSuns: 'hotSunsBalls' };
@@ -2357,7 +2425,7 @@ export const DEEP_TWIN: Partial<Record<SceneKind, SceneKind>> = { invented: 'inv
 /** The pictures each part reads (the shader's names for them). */
 const PART_PICTURES: Record<ScenePart, Slot[]> = {
   MOON: ['u_moonCol', 'u_moonNrm'], LIGHTS: ['u_night'], CLOUDS: ['u_clouds'], DEEP: ['u_cloudsHigh'], RELIEF: ['u_nrm'], OVERLAY: ['u_overlay', 'u_ovDetail'],
-  RINGS: ['u_ringTex'], SUN_PHOTO: ['u_sunTex'], STAR_FACE: [], SUNS: ['u_msMore'], DETAIL: ['u_detail'], MADE_UP: [], HEAT: ['u_heat', 'u_heatDay'], BALLS: [],
+  RINGS: ['u_ringTex'], SUN_PHOTO: ['u_sunTex'], STAR_FACE: [], SUNS: ['u_msMore'], DETAIL: ['u_detail'], MADE_UP: [], HEAT: ['u_heat', 'u_heatDay'], BALLS: [], FACES: ['u_ballFace', 'u_ballPics'],
 };
 /**
  * The pictures a kind of world's programs read, besides the air's two tables, the air's own picture and the stars as

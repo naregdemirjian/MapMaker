@@ -120,6 +120,8 @@ export interface SunsAsk {
   grain: boolean;
   /** (D1135) The bodies round the world: one before a sun hides it, its glare and its glow. */
   balls?: readonly Ball[];
+  /** (D1168) No world is drawn (scene.ts FrameOptions.system): every sun counts, for the balls each lights, however little of it falls where the camera is. */
+  open?: boolean;
   /** Where a place is in the picture (null: behind), and the share of it a star covers (scene.ts project, starShare). */
   project(p: Vec3): [number, number] | null;
   share(s: Sun): number;
@@ -164,7 +166,7 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
   const all = sum(suns.map((s) => s.S)) || 1, S = light ? Math.max(0, light.S) : 1;
   // ---- whose light counts: the first's and that of two more at most, together the planet's own; less what a sun loses
   // behind another as the world sees them
-  const lit = suns.filter((s, i) => i === 0 || s.S >= LIGHTS_FROM * all).slice(0, 1 + MORE_LIGHTS), litS = sum(lit.map((s) => s.S)) || 1;
+  const lit = suns.filter((s, i) => i === 0 || q.open || s.S >= LIGHTS_FROM * all).slice(0, 1 + MORE_LIGHTS), litS = sum(lit.map((s) => s.S)) || 1;
   const given = lit.map((s) => (s.S / litS) * suns.reduce((k, o) => (o === s ? k : k * keeps(O, s, o)), 1));
   // The colour of all of it, and what the eye makes of any light in it (half way to white; with everything visible the
   // whole way: the light of all suns together is white, as one star's is).
@@ -190,7 +192,7 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
     const vis = (1 - covered(rs, asin(airTop / len(toWorld)), apart(to, toWorld))) * lets;
     const sp = q.project(s.at), near = !!sp && sp[0] > -W * 0.2 && sp[0] < W * 1.2 && sp[1] > -H * 0.2 && sp[1] < H * 1.2;
     const across = near ? wide : 0, outside = sp ? Math.max(0, -sp[0], sp[0] - W, -sp[1], sp[1] - H) : Infinity, shows = smooth(0.03, 0.1, vis);
-    const close = near ? smooth(SQUINT_FROM[0], SQUINT_FROM[1], across) * shows * (outside <= 0 ? 1 : 0) * (1 - smooth(SQUINT_LENS[0], SQUINT_LENS[1], cam.fov)) : 0;
+    const close = near ? smooth(SQUINT_FROM[0], SQUINT_FROM[1], across) * shows * (outside <= 0 ? 1 : 0) * Math.max(light?.closes ?? 0, 1 - smooth(SQUINT_LENS[0], SQUINT_LENS[1], cam.fov)) : 0;
     const big = smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], wide);
     const here = big > 0 ? big * (1 - smooth(0.8 * halfPicture, halfPicture, apart(to, cam.fwd) - rs)) : 0;
     const colour = starColour(s.teffK);
@@ -207,7 +209,7 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
   });
 
   // ---- the camera's setting, by all of them
-  const g0 = !light ? 1 : eye ? eyeGain(S) : Math.pow(2, light.stops), dark = eye ? Math.pow(2, light!.stops) : 1;
+  const g0 = !light ? 1 : eye ? eyeGain(Math.max(0, light.eyeS ?? S)) : Math.pow(2, light.stops), dark = eye ? Math.pow(2, light!.stops) : 1;
   const levelAt = (a: (typeof at)[number], gain: number) => S * a.surface * (a.s.R / a.R) ** 2 * gain;
   const squint = eye ? Math.min(...at.map((a) => (a.close > 0 ? Math.pow(Math.min(1, FACE_SHOWN / Math.max(levelAt(a, g0 * dark), 1e-30)), a.close) : 1))) : 1;
   const filled = eye ? smooth(BIG_STAR_SHARE[0], BIG_STAR_SHARE[1], Math.min(1, sum(at.map((a) => a.share)))) : 0;

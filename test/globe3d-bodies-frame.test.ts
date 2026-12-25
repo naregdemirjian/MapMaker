@@ -99,7 +99,7 @@ test('the block the card is given holds every number at the place the drawing re
   const front = ball(2, [-100000, 0, 0], 2250, { hue: [1.1, 1, 0.8] }), giant = ball(3, [330000, 90000, 0], 66000, { albedo: 0.5, surface: 'soft' });
   const c = lookAt([0, -900000, 0], [0, 0, 0], [0, 0, 1], 60), f = bodiesFrame(ask({ suns: [sun], balls: [front, giant] }, { cam: c, ring: rings }));
   const b = bodiesBlock(f), x = new Float32Array(b), n = new Int32Array(b), row = (r: number) => [...x.subarray(4 * r, 4 * r + 4)];
-  assert.equal(b.byteLength, BLOCK_BYTES); assert.equal(BLOCK_BYTES, 4336);
+  assert.equal(b.byteLength, BLOCK_BYTES); assert.equal(BLOCK_BYTES, 5232);
   assert.deepEqual([...n.subarray(0, 8)], [f.balls.length, f.shades.length, f.onWorld, f.onRings, f.lamps.length, 1, 1, 0]);
   f.balls.forEach((q, i) => { near(row(ROWS.ballC + i)[3], q.R, 1e-2); near(row(ROWS.ballCol + i)[0], q.col[0], 1e-6); assert.equal(row(ROWS.ballCol + i)[3], q.rock ? 1 : 0); near(row(ROWS.ballE + 3 * i)[1] / q.suns[0].E[1], 1, 1e-6); });
   f.shades.forEach((s, i) => { near(row(ROWS.shadeB + i)[3], s.Rb, 1e-2); assert.deepEqual([...n.subarray(4 * (ROWS.shadeOn + i), 4 * (ROWS.shadeOn + i) + 3)], [s.sun, s.on, s.air ? 1 : 0]); near(Math.hypot(...row(ROWS.shadeU + i).slice(0, 3)), 1, 1e-6); });

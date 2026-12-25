@@ -71,6 +71,33 @@ export function presetView(p: Preset, time: number, w: World = EARTH): C.View {
   }
 }
 
+/** (D1169) All that the view keeps of one invented planet; its pictures on the card have names that end with `tag`. */
+interface Worn {
+  tag: string;
+  /** (D447) The planet, once its pictures are on the card, and what they show. (D1014) The planet whose pictures are being made, plain grey (awaits). */
+  invented: World | null; coming: World; key: string; spec: InventedSpec | null;
+  /** (D1135) Its own colour from afar and the light it sends back, by its map: what lights its moons' dark sides. */
+  seen: { hue: Vec3; albedo: number } | undefined;
+  /**
+   * (D1008) Its heat, as the app worked it out (null: none; 'waiting': being worked out), and what of it is on the card: the
+   * place on its orbit its picture by place is for, the star's height over its equator its table of stored heat is for (in the
+   * steps below), and the tables made so far.
+   */
+  heat: HeatSpec | 'waiting' | null;
+  heatOn: { place: number; day: number; tables: Map<number, Float32Array>; picture: Float32Array | null };
+  /** (D1060) Its weather, as the app told it (null: none: no air, or no clouds); whether that is still being worked out; the month its cloud picture on the card is of (-1: none there), and how many clouds that has. */
+  weather: Weather | null; weatherKey: string; weatherAwaited: boolean; cloudsOf: number; cloudsDrawn: number;
+  /**
+   * (D1087) The month whose picture of the clouds with height (two layers) is on the card (-1: none): a second picture of the
+   * same weather, made when the eye first comes close enough to see it. From afar the clouds are drawn from the first.
+   */
+  heightOf: number;
+}
+const bare = (tag = ''): Worn => ({
+  tag, invented: null, coming: PENDING, key: '', spec: null, seen: undefined, heat: null, heatOn: { place: NaN, day: NaN, tables: new Map(), picture: null },
+  weather: null, weatherKey: '', weatherAwaited: false, cloudsOf: -1, cloudsDrawn: 0, heightOf: -1,
+});
+
 interface MapSlot {
   key: string; kind: MapPicture | ''; box: [number, number, number, number] | null;
   pending: { key: string; kind: MapPicture | ''; box: [number, number, number, number] | null; cancel: () => void } | null;
@@ -162,31 +189,10 @@ export class GlobeView {
    * the one being sent in its place.
    */
   private maps: Record<'base' | 'detail', MapSlot> = { base: { key: '', kind: '', box: null, pending: null }, detail: { key: '', kind: '', box: null, pending: null } };
-  /** (D447) The project's invented planet, once its pictures are on the card, and what they show. */
-  private invented: World | null = null;
-  /** (D1014) The invented planet whose pictures are being made, plain grey (awaits). */
-  private coming: World = PENDING;
-  private inventedKey = '';
-  /**
-   * (D1008) The invented planet's heat, as the app worked it out (null: none; 'waiting': being worked out), and what
-   * of it is on the card: the place on its orbit its picture by place is for, the star's height over its equator its
-   * table of stored heat is for (in the steps below), and the tables made so far.
-   */
-  private heat: HeatSpec | 'waiting' | null = null;
-  private heatOn = { place: NaN, day: NaN, tables: new Map<number, Float32Array>(), picture: null as Float32Array | null };
-  /**
-   * (D1060) The invented planet's weather, as the app told it (null: none: no air, or no clouds); the month its
-   * cloud picture on the card is of (-1: none there), and the picture being made (its month; the reckoning still to
-   * do, step by step; then the weather for the card; then the card's own drawing, strip by strip).
-   */
-  private weather: Weather | null = null;
-  private cloudsOf = -1;
-  /**
-   * (D1087) The month whose picture of the clouds with height (two layers) is on the card (-1: none): a second picture of the
-   * same weather, made when the eye first comes close enough to see it. From afar the clouds are drawn from the first.
-   */
-  private heightOf = -1;
-  private cloudsMaking: { month: number; high: boolean; steps: Generator<void, WeatherFields, void> | null; fields: WeatherFields | null; job: CloudJob | null; rows: number; at: number } | null = null;
+  /** (D447) The project's invented planet as the globe wears it; (D1169) in a system of the user's own the one the camera is at, or the one being drawn (wearing). */
+  private worn: Worn = bare();
+  /** (D1060) The picture of clouds being made: whose, its month; the reckoning still to do, step by step; then the weather for the card; then the card's own drawing, strip by strip. */
+  private cloudsMaking: { worn: Worn; month: number; high: boolean; steps: Generator<void, WeatherFields, void> | null; fields: WeatherFields | null; job: CloudJob | null; rows: number; at: number } | null = null;
   /** (For the kit, whose test browser draws slowly: the cloud picture's width, in place of what the card would get; the one of clouds with height half as wide, 2,048 at least.) */
   cloudsWidth: number | null = null;
   /** (D1061) Close in, the Earth's own cloud picture gets fine shapes as an invented planet's weather has (the app's switch says). */
@@ -288,6 +294,8 @@ export class GlobeView {
     this.touch();
   }
 
+  /** (D1169) A picture of the planet worn, by its name on the card. */
+  private mine(name: string): string { return name + this.worn.tag; }
   /**
    * (D447) The world shown (the invented planet plain grey while its pictures are being made; with the rings its look
    * gives it).
@@ -295,7 +303,7 @@ export class GlobeView {
   world(): World {
     const s = this.settings;
     if (s.world !== 'invented') return worldOf(s.world);
-    const w = this.invented ?? this.coming;
+    const w = this.worn.invented ?? this.worn.coming;
     return s.rings ? { ...w, ring: { inner: s.ringInner, outer: s.ringOuter, opacity: s.ringOpacity, picture: RING_PICTURE, color: hexLinear(s.ringColour) } } : w;
   }
 
@@ -304,8 +312,8 @@ export class GlobeView {
    * its ground plain grey. So nothing else stands in for it, and nothing jumps when its ground comes.
    */
   awaits(spec: InventedSpec): void {
-    this.coming = inventedWorld(spec);
-    if (!this.renderer.tex['world:coming']) this.renderer.imageTexture('world:coming', new ImageData(new Uint8ClampedArray([112, 112, 112, 255]), 1, 1), true);
+    this.worn.coming = inventedWorld(spec);
+    if (!this.renderer.tex[this.mine('world:coming')]) this.renderer.imageTexture(this.mine('world:coming'), new ImageData(new Uint8ClampedArray([112, 112, 112, 255]), 1, 1), true);
     this.touch();
   }
 
@@ -365,10 +373,8 @@ export class GlobeView {
     const has = this.settings.worlds && this.systemOf === w.id && !!this.system?.bodies.length;
     if (!has && !this.ringOf(w)) return null;
     const a = this.around(w, time);
-    return { around: has ? a : { ...a, balls: [] }, self: this.selfSeen };
+    return { around: has ? a : { ...a, balls: [] }, self: this.worn.seen };
   }
-  /** (D1135) The invented planet's own colour from afar and the light it sends back, by its map: what lights its moons' dark sides. */
-  private selfSeen: { hue: Vec3; albedo: number } | undefined;
   /** (D1135) A world's rings as a frame draws them: none until their picture is on the card, so that no plain stripes stand in for it (they do where it cannot be read). */
   private ringOf(w: World): World['ring'] {
     const r = w.ring;
@@ -438,34 +444,33 @@ export class GlobeView {
     if (!p) {
       this.setHeat(null);
       this.setWeather(null);
-      if (!this.inventedKey) return;
-      r.drop('world:invented'); r.drop('nrm:invented');
-      this.invented = null; this.inventedKey = '';
+      if (!this.worn.key) return;
+      r.drop(this.mine('world:invented')); r.drop(this.mine('nrm:invented'));
+      this.worn.invented = null; this.worn.key = '';
       this.touch();
       return;
     }
-    if (p.key === this.inventedKey) return;
-    r.imageTexture('world:invented', p.colour, true, 'repeat');
-    const water = r.imageTexture('water:invented', p.water, false, 'repeat');
-    r.heightNormals('nrm:invented', p.heights.width, p.heights.height, p.heights.km, p.spec.R, water);
-    r.drop('water:invented');
-    this.invented = inventedWorld(p.spec);
-    this.inventedSpec = p.spec;
-    this.inventedKey = p.key;
+    if (p.key === this.worn.key) return;
+    r.imageTexture(this.mine('world:invented'), p.colour, true, 'repeat');
+    const water = r.imageTexture(this.mine('water:invented'), p.water, false, 'repeat');
+    r.heightNormals(this.mine('nrm:invented'), p.heights.width, p.heights.height, p.heights.km, p.spec.R, water);
+    r.drop(this.mine('water:invented'));
+    this.worn.invented = inventedWorld(p.spec);
+    this.worn.spec = p.spec;
+    this.worn.key = p.key;
     this.touch();
   }
-  private inventedSpec: InventedSpec | null = null;
   /**
    * (D1065, for the kit's sheets alone: nothing in the app calls it) The invented planet shown with some of its facts
    * changed (its gases, say, which the Planet Studio has no control for); null: as it is.
    */
   trialAir(patch: Partial<InventedSpec> | null): void {
-    if (!this.inventedSpec) return;
-    this.invented = inventedWorld({ ...this.inventedSpec, ...(patch ?? {}) });
+    if (!this.worn.spec) return;
+    this.worn.invented = inventedWorld({ ...this.worn.spec, ...(patch ?? {}) });
     this.touch();
   }
   /** (D447) What the invented planet's pictures on the card show ('' none). */
-  inventedShown(): string { return this.inventedKey; }
+  inventedShown(): string { return this.worn.key; }
 
   /**
    * (D1008) The invented planet's heat, for its ground's glow (heat.ts): its numbers and fields by place, from the
@@ -473,10 +478,10 @@ export class GlobeView {
    */
   setHeat(h: HeatSpec | 'waiting' | null): void {
     const next = h === 'waiting' ? h : glows(h) ? h : null;
-    if (next === this.heat) return;
-    this.heat = next;
-    this.heatOn = { place: NaN, day: NaN, tables: new Map(), picture: null };
-    if (!next || next === 'waiting') { this.renderer.drop('heat:place'); this.renderer.drop('heat:day'); }
+    if (next === this.worn.heat) return;
+    this.worn.heat = next;
+    this.worn.heatOn = { place: NaN, day: NaN, tables: new Map(), picture: null };
+    if (!next || next === 'waiting') { this.renderer.drop(this.mine('heat:place')); this.renderer.drop(this.mine('heat:day')); }
     this.touch();
   }
   /**
@@ -485,18 +490,17 @@ export class GlobeView {
    * picture is made for the month shown, in small steps between the globe's own pictures, and kept on the card.
    */
   setWeather(spec: WeatherSpec | null, key = ''): void {
-    this.weatherAwaited = false;
-    if (!spec && !this.weather) return;
+    this.worn.weatherAwaited = false;
+    if (!spec && !this.worn.weather) return;
     // (The same planet's weather told again: its picture stays.)
-    if (spec && key && key === this.weatherKey) return;
+    if (spec && key && key === this.worn.weatherKey) return;
     this.cloudsStop();
-    this.renderer.drop('clouds:invented'); this.renderer.drop('clouds:height');
-    this.cloudsOf = this.heightOf = -1;
-    this.weather = spec ? prepareWeather(spec) : null;
-    this.weatherKey = spec ? key : '';
+    this.renderer.drop(this.mine('clouds:invented')); this.renderer.drop(this.mine('clouds:height'));
+    this.worn.cloudsOf = this.worn.heightOf = -1;
+    this.worn.weather = spec ? prepareWeather(spec) : null;
+    this.worn.weatherKey = spec ? key : '';
     this.touch();
   }
-  private weatherKey = '';
   /**
    * (D1060, for the kit's sheets alone: nothing in the app calls it) A made-up weather drawn over the Earth's own
    * ground in place of its clouds' photograph, to be judged beside that photograph and NASA's; null: the Earth's own
@@ -505,28 +509,26 @@ export class GlobeView {
   trialWeather(spec: WeatherSpec | null): void { this.weatherTrial = !!spec; this.setWeather(spec); }
   private weatherTrial = false;
   /** (D1060) The app is working out the planet's weather: the picture is not settled until it has said (settled). */
-  expectWeather(): void { this.weatherAwaited = true; }
-  private weatherAwaited = false;
+  expectWeather(): void { this.worn.weatherAwaited = true; }
   /** (D1060) Whether the invented planet's clouds are drawn now: 'none' (it has no weather), 'off' (the setting, or a look lit by a lamp), 'making' (their picture is being made), 'on'. */
   cloudsShown(): 'none' | 'off' | 'making' | 'on' {
-    if (!(this.world().id === 'invented' || this.weatherTrial) || !this.weather) return 'none';
+    if (!(this.world().id === 'invented' || this.weatherTrial) || !this.worn.weather) return 'none';
     const month = this.cloudsMonth(new Date(this.settings.time));
-    return month < 0 ? 'off' : this.cloudsOf === month && !this.cloudsMaking && !this.heightDue(month) ? 'on' : this.weatherFailed ? 'off' : 'making';
+    return month < 0 ? 'off' : this.worn.cloudsOf === month && !this.cloudsMaking && !this.heightDue(month) ? 'on' : this.weatherFailed ? 'off' : 'making';
   }
   /** (D1087) Whether a month's clouds with height are still to be made: their picture is not on the card, and the frame last drawn (or the still to come: `close`) is near enough to ask for it. */
-  private heightDue(month: number, close = this.renderer.cloudsClose): boolean { return this.cloudsDeep && close && this.heightOf !== month; }
+  private heightDue(month: number, close = this.renderer.cloudsClose): boolean { return this.cloudsDeep && close && this.worn.heightOf !== month; }
   /** (D1060) What the globe was told of the planet's weather, and what its picture came to (for the kit's logs and the tests). */
   weatherTold(): { shown: string; month: number; asked: number; drawn: number; belts: number[]; storms: number; size: number; hours: number } | null {
-    const w = this.weather;
+    const w = this.worn.weather;
     if (!w) return null;
-    return { shown: this.cloudsShown(), month: this.cloudsOf, asked: w.asked, drawn: this.cloudsDrawn, belts: w.circulation.belts, storms: w.storms.length, size: w.circulation.size, hours: w.circulation.hours };
+    return { shown: this.cloudsShown(), month: this.worn.cloudsOf, asked: w.asked, drawn: this.worn.cloudsDrawn, belts: w.circulation.belts, storms: w.storms.length, size: w.circulation.size, hours: w.circulation.hours };
   }
-  private cloudsDrawn = 0;
   /** (D1060) The month whose weather the clouds of a moment are (-1: no clouds are drawn: none, switched off, or a look lit by a lamp). */
   private cloudsMonth(date: Date): number {
-    const w = this.world(), look = this.settings.mapLook, has = w.id === 'invented' ? !!this.invented : this.weatherTrial && w.id === 'earth';
-    if (!has || !this.weather || !this.settings.clouds || !(look === 'photo' || look === 'tint' || look === 'night')) return -1;
-    const sun = w.sun(A.moment(date).jdTT), m = monthsAt(this.weather.spec.lambda, Math.atan2(sun[1], sun[0]));
+    const w = this.world(), look = this.settings.mapLook, has = w.id === 'invented' ? !!this.worn.invented : this.weatherTrial && w.id === 'earth';
+    if (!has || !this.worn.weather || !this.settings.clouds || !(look === 'photo' || look === 'tint' || look === 'night')) return -1;
+    const sun = w.sun(A.moment(date).jdTT), m = monthsAt(this.worn.weather.spec.lambda, Math.atan2(sun[1], sun[0]));
     return m.t < 0.5 ? m.a : m.b;
   }
   private cloudsStop(): void {
@@ -540,18 +542,18 @@ export class GlobeView {
    * strip of the picture. True while more is to do.
    */
   private cloudsWork(time = this.settings.time, wait = false, close = this.renderer.cloudsClose): boolean {
-    if (this.weatherFailed || !this.weather) return false;
+    if (this.weatherFailed || !this.worn.weather) return false;
     const month = this.cloudsMonth(new Date(time));
     if (month < 0) { this.cloudsStop(); return false; }
     // (D1087) First the picture the clouds are drawn from at any distance; then, once the eye is close, that of the clouds
     // with height. (Meanwhile, and in another month's first moments, what is on the card is drawn on.)
-    const first = this.cloudsOf !== month;
+    const first = this.worn.cloudsOf !== month;
     if (this.cloudsMaking && (this.cloudsMaking.month !== month || (first && this.cloudsMaking.high))) this.cloudsStop();
     if (!this.cloudsMaking) {
       if (!first && !this.heightDue(month, close)) return false;
-      this.cloudsMaking = { month, high: !first, steps: weatherSteps(this.weather, this.weather.spec.lambda[month], 0), fields: null, job: null, rows: 0, at: 0 };
+      this.cloudsMaking = { worn: this.worn, month, high: !first, steps: weatherSteps(this.worn.weather, this.worn.weather.spec.lambda[month], 0), fields: null, job: null, rows: 0, at: 0 };
     }
-    const m = this.cloudsMaking, r = this.renderer;
+    const m = this.cloudsMaking!, r = this.renderer;
     try {
       if (m.steps) {
         const t0 = performance.now();
@@ -574,18 +576,18 @@ export class GlobeView {
       m.rows = wait ? m.job.height : !m.rows ? Math.round(524288 / m.job.width) : gap > 26 ? Math.max(least, m.rows / 2) : gap < 15 ? Math.min(m.job.height / 8, m.rows * 1.5) : m.rows;
       m.at = now;
       if (!m.job.step(m.rows)) return true;
-      const name = m.high ? 'clouds:height' : 'clouds:invented';
+      const name = m.high ? this.mine('clouds:height') : this.mine('clouds:invented');
       r.drop(name);
       r.keep(name, m.job.texture);
       this.cloudsMaking = null;
-      if (m.high) this.heightOf = month;
+      if (m.high) this.worn.heightOf = month;
       else {
-        this.cloudsOf = month; this.cloudsDrawn = m.job.drawn;
+        this.worn.cloudsOf = month; this.worn.cloudsDrawn = m.job.drawn;
         // (Another month's clouds with height stay in the picture while the eye is among them, till this month's are made.)
-        if (!close) { r.drop('clouds:height'); this.heightOf = -1; }
+        if (!close) { r.drop(this.mine('clouds:height')); this.worn.heightOf = -1; }
       }
       this.touch();
-      if (m.fields && this.heightDue(month, close)) { this.cloudsMaking = { month, high: true, steps: null, fields: m.fields, job: null, rows: 0, at: 0 }; return true; }
+      if (m.fields && this.heightDue(month, close)) { this.cloudsMaking = { worn: this.worn, month, high: true, steps: null, fields: m.fields, job: null, rows: 0, at: 0 }; return true; }
       maker.rest();
     } catch (e) {
       // (A card that cannot: the planet without clouds, said once; D1087: or its clouds without their height.)
@@ -610,18 +612,18 @@ export class GlobeView {
   expectHeat(): void { if (this.settings.heatGlow > 0) { this.mayGlow = true; this.renderer.foresee(this.severalStars() && !this.oneSun ? 'hotSuns' : 'hot'); this.foreseeBodies(); } }
   /** (D1008) Whether hot ground's glow is drawn now: 'waiting' for the planet's heat, 'none' (nothing hot enough), 'off' (the setting, or a look lit by a lamp), 'on'. */
   heatShown(): 'waiting' | 'none' | 'off' | 'on' {
-    if (this.world().id !== 'invented' || !this.heat) return 'none';
-    return this.heat === 'waiting' ? 'waiting' : this.glowing() ? 'on' : 'off';
+    if (this.world().id !== 'invented' || !this.worn.heat) return 'none';
+    return this.worn.heat === 'waiting' ? 'waiting' : this.glowing() ? 'on' : 'off';
   }
   /** (D1008) What the globe was told of the planet's heat (for the kit's logs and the tests). */
   heatTold(): { shown: string; strength: number; mostK: number; noonK: number; thin: number; locked: boolean; starK: number; daySeconds: number } | null {
-    const h = this.heat;
+    const h = this.worn.heat;
     if (!h || h === 'waiting') return null;
     return { shown: this.heatShown(), strength: this.settings.heatGlow, mostK: h.mostK, noonK: noonK(h), thin: h.thin, locked: h.locked, starK: h.starK, daySeconds: h.daySeconds };
   }
   /** (D1008) Whether the frames of the world shown now carry its ground's glow (in its own star's light only). */
   private glowing(): boolean {
-    return this.world().id === 'invented' && !!this.heat && this.heat !== 'waiting' && this.settings.heatGlow > 0 && !lampLit(this.settings.mapLook);
+    return this.world().id === 'invented' && !!this.worn.heat && this.worn.heat !== 'waiting' && this.settings.heatGlow > 0 && !lampLit(this.settings.mapLook);
   }
   /**
    * (D1008) The heat's two pictures on the card for a moment, and its numbers for the frame (null: no glow). By the
@@ -630,24 +632,24 @@ export class GlobeView {
    * over the equator (in steps of a degree; each made once, 30 ms or so, and kept).
    */
   private heatFor(date: Date, w: World): FrameOptions['heat'] {
-    const h = this.heat;
+    const h = this.worn.heat;
     if (!h || h === 'waiting' || !this.glowing()) return null;
-    const r = this.renderer, on = this.heatOn, sun = w.sun(A.moment(date).jdTT);
+    const r = this.renderer, on = this.worn.heatOn, sun = w.sun(A.moment(date).jdTT);
     const STEP = Math.PI / 360, at = Math.round(Math.atan2(sun[1], sun[0]) / STEP);
     // (Ground with no air to even its day has nothing by place that changes with the seasons.)
     const place = h.thin < 1 ? at : 0;
-    if (on.place !== place || !r.tex['heat:place']) {
+    if (on.place !== place || !r.tex[this.mine('heat:place')]) {
       on.picture = placePicture(h, place * STEP, on.picture ?? undefined);
-      r.numbers('heat:place', h.W, h.H, on.picture, 4);
+      r.numbers(this.mine('heat:place'), h.W, h.H, on.picture, 4);
       on.place = place;
     }
     const turns = h.thin > 0 && !h.locked && h.daySeconds > 0;
     if (turns) {
       const day = Math.round(declinationAt(h, at * STEP) / RAD);
-      if (on.day !== day || !r.tex['heat:day']) {
+      if (on.day !== day || !r.tex[this.mine('heat:day')]) {
         let table = on.tables.get(day);
         if (!table) { table = storedHeat(h, day * RAD); on.tables.set(day, table); }
-        r.numbers('heat:day', DAY_STEPS, DAY_ROWS, table, 1);
+        r.numbers(this.mine('heat:day'), DAY_STEPS, DAY_ROWS, table, 1);
         on.day = day;
       }
     }
@@ -863,17 +865,17 @@ export class GlobeView {
     const look = this.settings.mapLook, photo = look === 'photo' || look === 'tint' || look === 'night';
     // (D447) The invented planet: its own colours and relief (none until made), no clouds, lights or Moon.
     const out: Partial<Record<Slot, WebGLTexture>> = own ? { u_stars: t.stars, u_sunTex: t.sun } : { u_day: t.day, u_nrm: t.nrm, u_stars: t.stars, u_sunTex: t.sun };
-    if (own && t['world:invented'] && this.invented) { out.u_day = t['world:invented']; out.u_nrm = t['nrm:invented']; }
-    else if (own && t['world:coming']) out.u_day = t['world:coming'];
+    if (own && t[this.mine('world:invented')] && this.worn.invented) { out.u_day = t[this.mine('world:invented')]; out.u_nrm = t[this.mine('nrm:invented')]; }
+    else if (own && t[this.mine('world:coming')]) out.u_day = t[this.mine('world:coming')];
     if (own && w.ring && t['ring:saturn']) out.u_ringTex = t['ring:saturn'];
     // (D1008) Its heat's pictures, where made for the moment (heatFor).
-    if (own && t['heat:place']) { out.u_heat = t['heat:place']; if (t['heat:day']) out.u_heatDay = t['heat:day']; }
+    if (own && t[this.mine('heat:place')]) { out.u_heat = t[this.mine('heat:place')]; if (t[this.mine('heat:day')]) out.u_heatDay = t[this.mine('heat:day')]; }
     // (The looks lit by a lamp have no clouds and no night: their pictures are not read.)
-    if (!own && this.settings.clouds && photo) out.u_clouds = this.weatherTrial && w.id === 'earth' ? t['clouds:invented'] : t.clouds;
+    if (!own && this.settings.clouds && photo) out.u_clouds = this.weatherTrial && w.id === 'earth' ? t[this.mine('clouds:invented')] : t.clouds;
     // (D1060) The invented planet's own weather, once its picture is made.
-    if (own && this.invented && this.weather && this.settings.clouds && photo && t['clouds:invented']) out.u_clouds = t['clouds:invented'];
+    if (own && this.worn.invented && this.worn.weather && this.settings.clouds && photo && t[this.mine('clouds:invented')]) out.u_clouds = t[this.mine('clouds:invented')];
     // (D1087) ...and beside it, once made, the picture of its clouds with height.
-    if (this.cloudsDeep && out.u_clouds && out.u_clouds === t['clouds:invented'] && t['clouds:height']) out.u_cloudsHigh = t['clouds:height'];
+    if (this.cloudsDeep && out.u_clouds && out.u_clouds === t[this.mine('clouds:invented')] && t[this.mine('clouds:height')]) out.u_cloudsHigh = t[this.mine('clouds:height')];
     if (!own && t.night && photo) out.u_night = t.night;
     if (!own && t.moon) { out.u_moonCol = t.moon; out.u_moonNrm = t.moonNrm; }
     const need = mapPictureOf(look);
@@ -960,7 +962,7 @@ export class GlobeView {
         cloudShadow: s.clouds && s.cloudShadows ? 0.5 : 0, starGain: 0.12 * NIGHT_SHOWN * s.stars * far.gain, starPoints: far.points, airglow: s.airglow ? AIRGLOW : [0, 0, 0],
         ovMode, ovOpacity: (look === 'night' ? 1.8 : 0.55) * k, ring, ...tints,
         // (D1060) An invented planet's clouds stand as high as its air is deep (the Earth's: 8 km).
-        ...(!earth && this.weather ? { cloudH: Math.max(2, Math.min(24, 0.94 * this.weather.spec.scaleHeightKm)) } : {}),
+        ...(!earth && this.worn.weather ? { cloudH: Math.max(2, Math.min(24, 0.94 * this.worn.weather.spec.scaleHeightKm)) } : {}),
         // (D1067) Its deck: an even layer, as closed as it is.
         ...(deck ? { cloudCover: deck.cover, cloudH: deck.cloudH } : {}),
       },
@@ -1016,7 +1018,7 @@ export class GlobeView {
     // (D1135) ...its rings' picture is there, and the drawing with the worlds round it.
     if ((w.ring && !this.ringOf(w)) || this.renderer.ballsWait()) return false;
     // (D1060) ...and an invented planet's clouds are made, where it has or may yet get any.
-    if ((w.id === 'invented' || this.weatherTrial) && (this.weatherAwaited || this.cloudsShown() === 'making')) return false;
+    if ((w.id === 'invented' || this.weatherTrial) && (this.worn.weatherAwaited || this.cloudsShown() === 'making')) return false;
     if (this.settings.camera !== 'eye') return true;
     return !this.renderer.meterPending && e.read === this.drawn && e.stops === e.target && e.shown === e.stops;
   }
@@ -1083,7 +1085,7 @@ export class GlobeView {
     if (this.eyeTick(this.lastFrameAt ? Math.min(5, (now - this.lastFrameAt) / 1000) : 1 / 60)) changed = true;
     // (D1083) The clouds' height has come from the card: the picture drawn without it is drawn again. (D1087: where their
     // picture is made too; else it is drawn again when that is.)
-    if (this.renderer.twinCame() && this.heightOf >= 0) changed = true;
+    if (this.renderer.twinCame() && this.worn.heightOf >= 0) changed = true;
     // (D1135) ...and so have the worlds round this one.
     if (this.renderer.ballsCame()) changed = true;
     if (changed) { this.moving = true; this.lastMove = performance.now(); }

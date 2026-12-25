@@ -10,7 +10,7 @@ import { ECLIPSE_SKY, FILM, GLOW_KEPT, HAZE_HIGH, NIGHT_SHOWN, type Film } from 
 import { starColour, adaptedColour, eyeGain, glowSeen, starFace, starThrough, FACE_SHOWN, FACE_TRUE, FACE_CONTRAST, FACE_WHITE, FACE_EDGE, SPILL, DARK_LIT, BIG_STAR_SHARE, SQUINT_LENS, SQUINT_FROM, GLARE_UNTIL, HALO, TRUE_GLOW, TRUE_LIGHTS, TRUE_STAR, type StarFace } from './light.ts';
 import { drawSuns, inOrder, partUp, trueColour, type SunsDrawn } from './suns.ts';
 import { hiddenBy, type Around, type Sun } from './bodies.ts';
-import { bodiesFrame } from './bodies-frame.ts';
+import { bodiesFrame, type BodiesAsk } from './bodies-frame.ts';
 import type { CameraKind } from './settings.ts';
 import { glowLight, glowPower } from './heat.ts';
 
@@ -147,6 +147,10 @@ export interface LightOptions {
   trueSky: boolean;
   /** The Stars and the Lights settings (1: as they are), for their true light. */
   stars: number; lights: number;
+  /** (D1168) As the eye: the light it is set for where that is not the world's own (flying from one world of a system to another, or outside them all). */
+  eyeS?: number;
+  /** (D1168) As the eye, at a star itself: how far it has closed for that star's face (0 to 1), through any lens. */
+  closes?: number;
 }
 
 export interface FrameOptions {
@@ -198,6 +202,12 @@ export interface FrameOptions {
    * it sends back. Not the Earth's (its Moon is its own), not under a lamp, nor far out.
    */
   bodies?: { around: Around; self?: { hue: Vec3; albedo: number } } | null;
+  /**
+   * (D1168) In a system of the user's own (system-view.ts), whose worlds share one space: how the sky's stars stand on this
+   * world's axes; no world is drawn in full (the frame's own is a speck behind the camera); the world drawn by itself, for its ball in
+   * another frame; sizes enlarged; what the other worlds wear.
+   */
+  system?: { celestial: Mat3; open?: boolean; alone?: boolean; even?: boolean; faces?: BodiesAsk['faces']; pics?: BodiesAsk['pics'] } | null;
 }
 
 /** (The last star's face: the same star is drawn frame after frame.) */
@@ -295,7 +305,7 @@ export function makeFrame(o: FrameOptions): Frame {
         // the star was in the picture. With everything visible it stays lit.)
         if (on > 0 && !light && !star) filter = Math.pow(Math.min(1, (2.4 * omega) / (o.exposure ?? 5.5)), on);
         // (D1001) The eye's own: through a long lens only (in an ordinary view a star dazzles, and is not looked into).
-        close = smooth(SQUINT_FROM[0], SQUINT_FROM[1], across) * shows * (1 - smooth(SQUINT_LENS[0], SQUINT_LENS[1], cam.fov));
+        close = smooth(SQUINT_FROM[0], SQUINT_FROM[1], across) * shows * Math.max(light?.closes ?? 0, 1 - smooth(SQUINT_LENS[0], SQUINT_LENS[1], cam.fov));
       }
     }
   }
@@ -332,13 +342,13 @@ export function makeFrame(o: FrameOptions): Frame {
     // (D1120) Two suns or more: each by the rules below, and what only several bring.
     many = drawSuns({
       suns: several, cam, W, H, Rg, atmosphere, light, glare: o.light?.glare ?? 1, starGain: look.starGain, lights: look.lights, bloomClamp: o.bloomClamp ?? 3000,
-      grain: o.starGrain !== false, ...(around ? { balls: around.balls } : {}), project: (p) => project(cam, W, H, p), share: (s) => starShare(cam, W, H, sub(s.at, cam.eye), s.R, sub(P, cam.eye), Rg),
+      grain: o.starGrain !== false, ...(around ? { balls: around.balls } : {}), ...(o.system?.open ? { open: true } : {}), project: (p) => project(cam, W, H, p), share: (s) => starShare(cam, W, H, sub(s.at, cam.eye), s.R, sub(P, cam.eye), Rg),
     });
     ({ E, glare } = many.first);
     ({ L, cap, contrast, halo } = many.first.face);
     ({ gain, spill, starsTrue } = many);
     look.starGain = many.starGain; look.lights = many.lights;
-    sees = many.sees; day = !light ? 1 : light.camera === 'eye' ? eyeGain(Math.max(0, light.S)) : Math.pow(2, light.stops);
+    sees = many.sees; day = !light ? 1 : light.camera === 'eye' ? eyeGain(Math.max(0, light.eyeS ?? light.S)) : Math.pow(2, light.stops);
     if (light) look.eclSky = light.trueSky ? ECLIPSE_SKY.true : ECLIPSE_SKY.look;
   } else if (!light) {
     const Ls = Math.min((1 / omega) * (Rstar / Rs) ** 2, 3e4);
@@ -365,7 +375,7 @@ export function makeFrame(o: FrameOptions): Frame {
     // Its face's true light (the light at the world over the sky its disc covers), and what the camera makes of it:
     // the eye adapted to the world's day and opened in the dark, or one fixed setting.
     const faceTrue = (S / omega) * (Rstar / Rs) ** 2;
-    const g0 = eye ? eyeGain(S) : Math.pow(2, light.stops), dark = eye ? Math.pow(2, light.stops) : 1;
+    const g0 = eye ? eyeGain(Math.max(0, light.eyeS ?? S)) : Math.pow(2, light.stops), dark = eye ? Math.pow(2, light.stops) : 1;
     // (In place of D446's Sun filter: the eye looking at a star through a long lens closes until its face's shapes show.)
     const squint = eye && close > 0 ? Math.pow(Math.min(1, FACE_SHOWN / Math.max(faceTrue * g0 * dark, 1e-30)), close) : 1;
     // (And with a large star in the picture, a little: until white ground under it is bright, not burnt out. For an
@@ -462,6 +472,7 @@ export function makeFrame(o: FrameOptions): Frame {
     around, suns: many ? many.lit : [{ s: { ...around.suns[0], at: Sun, R: Rstar }, E }], w, airy: atmosphere.on, cam, W, H, gain, day, S: light ? Math.max(0, light.S) : 1, sees,
     look: !light || !light.trueSky, white: light ? 3 : 0.55, pole: axes.pole, ring: look.ring && w.ring ? look.ring : null,
     self: o.bodies!.self, sky: { gain: look.starGain, law: starsTrue },
+    ...(light?.camera === 'eye' && light.eyeS !== undefined ? { eyeS: Math.max(1e-12, light.eyeS) } : {}), ...(o.system ? { open: o.system.open, alone: o.system.alone, even: o.system.even, faces: o.system.faces, pics: o.system.pics } : {}),
   }) : null;
   if (bodies?.shades.slice(0, bodies.onWorld).some((s) => s.Rb > 1.5 * w.R)) look.eclSky = 0;
   return {
@@ -475,7 +486,7 @@ export function makeFrame(o: FrameOptions): Frame {
       solarEclipse: ecl.solar, lunarEclipse: ecl.lunar,
     } : null,
     look,
-    celestial: [1, 0, 0, 0, 1, 0, 0, 0, 1],
+    celestial: o.system?.celestial ?? [1, 0, 0, 0, 1, 0, 0, 0, 1],
     textures,
     exposure: (o.exposure ?? 5.5) * filter, bloom: o.bloom ?? 0.03, bloomClamp: o.bloomClamp ?? 3000, spill, vignette: o.vignette ?? 0.22, grain: o.grain ?? 0.004,
     // (D1023: the corona, faint light as the night's is, keeps all its glow too, and is written stronger in the shader.)

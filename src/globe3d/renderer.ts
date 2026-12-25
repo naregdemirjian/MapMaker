@@ -14,7 +14,7 @@ import {
 import { starLight } from './assets.ts';
 import { FILM_EXPOSURE, besideStar, type Film } from './light.ts';
 import { duskOf } from './suns.ts';
-import { BLOCK_BYTES, bodiesBlock, type Bodies } from './bodies-frame.ts';
+import { BALLS, BLOCK_BYTES, bodiesBlock, type Bodies } from './bodies-frame.ts';
 
 export type Vec3 = [number, number, number];
 export type Vec4 = [number, number, number, number];
@@ -41,7 +41,7 @@ export interface Look {
 
 /** The pictures a frame can use, by the shader's name for them. */
 export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_cloudsHigh' | 'u_nrm' | 'u_overlay' | 'u_moonCol' | 'u_moonNrm' | 'u_stars' | 'u_sunTex' | 'u_ringTex' | 'u_detail' | 'u_ovDetail'
-  | 'u_heat' | 'u_heatDay' | 'u_msMore';
+  | 'u_heat' | 'u_heatDay' | 'u_msMore' | 'u_ballFace' | 'u_ballPics';
 
 /**
  * (D1007) Which of the scene's programs draws a frame: its kind of world's (shaders.ts: SCENE_PARTS; what a kind's
@@ -63,6 +63,9 @@ const drawnAs = (scenes: ReadonlyMap<SceneKind, { linked?: boolean }>, f: Parame
   const k = sceneOf(f), plain = PLAIN_OF[k];
   return plain && !scenes.get(k)?.linked ? plain : k;
 };
+
+/** The pictures that are pictures of layers. */
+const LAYERED: ReadonlySet<string> = new Set<Slot>(['u_clouds', 'u_cloudsHigh', 'u_msMore', 'u_ballFace', 'u_ballPics']);
 
 /** (D1120) A sun's face as the scene draws it: one of the first sun's numbers in `Frame.sun`, by the same names. */
 export type SunFace = Pick<Frame['sun'], 'c' | 'R' | 'L' | 'cap' | 'contrast' | 'halo' | 'edge' | 'drown' | 'face'>;
@@ -163,6 +166,8 @@ export interface Frame {
    * toward (light.ts glowSeen); the power its light is drawn by (1; less with everything visible: heat.ts glowPower).
    */
   heat?: { noonK: number; thin: number; starK: number; turns: boolean; gain: Vec3; rock: Vec3; bare: number; seen: number; power: number };
+  /** (D1168) Worlds of the frame drawn in full by themselves first, small, for their balls to wear (bodies-frame.ts OwnPicture). */
+  own?: OwnDraw[];
 }
 
 /** How a frame is drawn: the quick one while moving, the sharp one when still, or a still for export. */
@@ -187,6 +192,12 @@ interface Program { p: WebGLProgram; vs: WebGLShader; fs: WebGLShader; name: str
  */
 interface Scene { air: Program; comp: Program; final?: Program; slots: Slot[]; linked: boolean; broken?: boolean }
 const partsOf = (s: Scene): Program[] => (s.final ? [s.air, s.comp, s.final] : [s.air, s.comp]);
+
+/** (D1168) How large the pictures of worlds drawn in full for their balls are at most (dots), and how many there are; how many airs' tables are kept. */
+export const OWN_PICTURE = 512, OWN_PICTURES = 2;
+const AIRS_KEPT = 4;
+/** (D1168) A world of the frame drawn in full by itself, small and square, into a layer of the balls' pictures (bodies-frame.ts OwnPicture): its own frame. */
+export interface OwnDraw { layer: number; f: Frame }
 
 /** Why this computer cannot show the globe (null: it can). */
 export function unsupportedReason(gl: WebGL2RenderingContext | null): string | null {
@@ -233,8 +244,13 @@ export class GlobeRenderer {
   private lutKey = '';
   private trans: Target | null = null;
   private msT: Target | null = null;
+  /** (D1168) The tables of the last airs, by what they are of: several worlds are drawn in one frame, each under its own. The one used last stands last; `trans`, `msT` and `msMore` are the ones in use now. */
+  private airs = new Map<string, { trans: Target; msT: Target }>();
+  private mores = new Map<string, { tex: WebGLTexture; fb: WebGLFramebuffer }>();
   /** (D1120) The air's second table for each further sun that lights the world, by its own width in the sky (a layer each); and the last step's program for such worlds. */
-  private msMore: { tex: WebGLTexture; fb: WebGLFramebuffer; key: string } | null = null;
+  private msMore: { tex: WebGLTexture; fb: WebGLFramebuffer } | null = null;
+  /** (D1168) The worlds drawn in full and small for their balls (OwnDraw): a layer each. */
+  private ownPics: { tex: WebGLTexture; fb: WebGLFramebuffer[] } | null = null;
   private finalSuns: Program | null = null;
   private hdr: Target | null = null;
   /** The air's picture: its light and what it lets through, two layers of one picture (D437: one of the 16 a program may read). */
@@ -763,15 +779,19 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
    * with another width). `given`: how wide each is, rounded as `widthOf` has it.
    */
   private prepareMore(a: Atmosphere, given: number[]) {
-    const gl = this.gl, key = this.lutKey + JSON.stringify(given);
-    if (!given.length || this.msMore?.key === key) return;
+    if (!given.length) return;
+    // (Where there is no air the widths of its suns count for nothing.)
+    const gl = this.gl, key = this.lutKey + (a.on ? JSON.stringify(given) : ''), had = this.kept(this.mores, key);
+    if (had) { this.msMore = had; return; }
+    this.msMore = this.oldest(this.mores);
     if (!this.msMore) {
       const tex = this.layers(MS_LUT, MS_LUT + 1, 3, gl.RGBA16F);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
-      this.msMore = { tex, fb: gl.createFramebuffer()!, key: '' };
+      this.msMore = { tex, fb: gl.createFramebuffer()! };
     }
+    this.mores.set(key, this.msMore);
     const P = this.progs.ms;
     gl.bindVertexArray(this.vao);
     gl.useProgram(P.p);
@@ -785,7 +805,19 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.msMore.key = key;
+  }
+  /** (D1168) What is kept under a key, moved to the end as the one used last (none: undefined). */
+  private kept<T>(all: Map<string, T>, key: string): T | undefined {
+    const t = all.get(key);
+    if (t) { all.delete(key); all.set(key, t); }
+    return t;
+  }
+  /** ...and the one used longest ago, taken out to be drawn over, once as many are kept as there may be (else null: room for a new one). */
+  private oldest<T>(all: Map<string, T>): T | null {
+    if (all.size < AIRS_KEPT) return null;
+    const [key, t] = all.entries().next().value!;
+    all.delete(key);
+    return t;
   }
   /**
    * (D1120) How wide a sun counts for the tables where a world has several: in steps of a fiftieth. (Two suns that turn
@@ -794,14 +826,18 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
    */
   private static widthOf(ang: number): number { return Math.exp(Math.round(Math.log(Math.max(ang, 1e-5)) * 50) / 50); }
 
-  /** The air's two tables (made again only when the air changes, P2). */
+  /** The air's two tables (made again only when the air changes, P2; D1168: those of the last few airs are kept; where there is no air its star's width counts for nothing). */
   private prepareAtmosphere(a: Atmosphere) {
-    const key = JSON.stringify([a.Rg, a.Rt, a.rayleigh, a.rayleighH, a.mieScat, a.mieAbs, a.mieH, a.mieG, a.mieHigh, a.ozone, a.ozoneC, a.ozoneW, a.groundAlbedo, Math.round(a.sunAng * 1e5)]);
+    const key = JSON.stringify([a.Rg, a.Rt, a.rayleigh, a.rayleighH, a.mieScat, a.mieAbs, a.mieH, a.mieG, a.mieHigh, a.ozone, a.ozoneC, a.ozoneW, a.groundAlbedo, a.on ? Math.round(a.sunAng * 1e5) : -1]);
     if (key === this.lutKey && this.trans && this.msT) return;
-    const gl = this.gl;
-    this.trans ??= this.target(TRANS_LUT_W, TRANS_LUT_H);
+    this.lutKey = key;
+    const had = this.kept(this.airs, key);
+    if (had) { ({ trans: this.trans, msT: this.msT } = had); return; }
+    const gl = this.gl, old = this.oldest(this.airs);
+    this.trans = old?.trans ?? this.target(TRANS_LUT_W, TRANS_LUT_H);
     // (D1020: one row more, the sky's light on level ground.)
-    this.msT ??= this.target(MS_LUT, MS_LUT + 1);
+    this.msT = old?.msT ?? this.target(MS_LUT, MS_LUT + 1);
+    this.airs.set(key, { trans: this.trans, msT: this.msT });
     gl.bindVertexArray(this.vao);
     let P = this.progs.trans;
     gl.useProgram(P.p); this.setAtmosphere(P, a);
@@ -814,19 +850,20 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.msT.fb); gl.viewport(0, 0, MS_LUT, MS_LUT + 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.lutKey = key;
   }
 
-  /** Everything the two scene passes share (`slots`: the pictures the kind of world's programs read, D1007). */
-  private sceneUniforms(P: Program, f: Frame, q: Quality, IW: number, IH: number, slots: Slot[]) {
+  /** Everything the two scene passes share (`slots`: the pictures the kind of world's programs read, D1007; `own`: for a ball's own picture, D1168). */
+  private sceneUniforms(P: Program, f: Frame, q: Quality, IW: number, IH: number, slots: Slot[], own = false) {
     const gl = this.gl, u = P.u;
     gl.useProgram(P.p);
     this.setAtmosphere(P, f.atmosphere);
     const texOf: Record<string, WebGLTexture | undefined> = { u_transLUT: this.trans!.tex, u_msLUT: this.msT!.tex, ...f.textures };
     if (this.msMore) texOf.u_msMore = this.msMore.tex;
+    // (D1168) What the balls wear. (Not the small pictures while one of them is being drawn: it cannot be read meanwhile.)
+    if (slots.includes('u_ballFace')) { texOf.u_ballFace = this.tex.faces; texOf.u_ballPics = own ? undefined : this.ownPics?.tex; }
     ['u_transLUT', 'u_msLUT', ...slots].forEach((name, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
-      if (name === 'u_clouds' || name === 'u_cloudsHigh' || name === 'u_msMore') gl.bindTexture(gl.TEXTURE_2D_ARRAY, texOf[name] ?? this.blankLayers());
+      if (LAYERED.has(name)) gl.bindTexture(gl.TEXTURE_2D_ARRAY, texOf[name] ?? this.blankLayers());
       else gl.bindTexture(gl.TEXTURE_2D, texOf[name] ?? this.blank);
       gl.uniform1i(u(name), i);
     });
@@ -947,6 +984,79 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     rows('u_faceSpots', 18, faces.slice(0, 3).flatMap((x) => { const sp = x.face?.spots ?? []; return [0, 4, 8, 12, 16, 20].map((at) => (at + 4 <= sp.length ? sp.slice(at, at + 4) : [0, 0, 0, 0])); }), (x) => x);
   }
 
+  // ---------------------------------------------------------------- what the balls wear (D1168)
+  /**
+   * The balls' faces: one picture of `BALLS` layers, each a world's own map made small (sRGB, longitude -180 to 180 across,
+   * rows from the north; half a megabyte, sent at once). `last`: the smaller copies are made (once, after several).
+   */
+  faceLayer(layer: number, w: number, h: number, data: Uint8ClampedArray | Uint8Array, last = true): void {
+    const gl = this.gl, T = gl.TEXTURE_2D_ARRAY;
+    if (!this.tex.faces) {
+      const t = gl.createTexture()!;
+      gl.bindTexture(T, t);
+      gl.texStorage3D(T, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.SRGB8_ALPHA8, w, h, BALLS);
+      gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.tex.faces = t;
+    }
+    gl.bindTexture(T, this.tex.faces);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texSubImage3D(T, 0, 0, 0, layer, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+    if (last) gl.generateMipmap(T);
+    gl.bindTexture(T, null);
+  }
+
+  /** Whether the card has a kind's programs ready, asked without waiting (they are given to it the first time they are asked for). */
+  able(kind: SceneKind): boolean { return this.everything ? this.linked && !!this.scenes.get('all')?.linked : this.linked && this.twinReady(kind, false); }
+  /** The kind that would draw a frame now without waiting for the card: its own, or that without the bodies round it; null: neither is prepared. */
+  drawable(f: Parameters<typeof sceneOf>[0]): SceneKind | null {
+    const kind = this.everything ? 'all' : sceneOf(f), plain = PLAIN_OF[kind];
+    return this.able(kind) ? kind : plain && this.able(plain) ? plain : null;
+  }
+
+  /** A world drawn in full by itself, small, for its ball (OwnDraw): the scene alone, its light before the glow and the film, no star of the sky and no sun's face. */
+  private ownPicture({ layer, f }: OwnDraw, q: Quality): void {
+    const kind = this.drawable(f), gl = this.gl, n = f.width;
+    if (!kind) return;
+    const scene = this.scene(kind), C = scene.comp, unitA = 2 + scene.slots.length, several = f.suns && scene.final ? f.suns : null;
+    this.prepareAtmosphere(several ? { ...f.atmosphere, sunAng: GlobeRenderer.widthOf(f.atmosphere.sunAng) } : f.atmosphere);
+    if (several) this.prepareMore(f.atmosphere, [f.atmosphere.sunAng, ...several.lights.map((l) => l.ang)].map(GlobeRenderer.widthOf));
+    if (!this.ownPics) {
+      const tex = this.layers(OWN_PICTURE, OWN_PICTURE, OWN_PICTURES, gl.RGBA16F), fb: WebGLFramebuffer[] = [];
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+      for (let i = 0; i < OWN_PICTURES; i++) { const b = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tex, 0, i); fb.push(b); }
+      this.ownPics = { tex, fb };
+    }
+    if (f.bodies) this.fillBodies(f.bodies);
+    gl.bindVertexArray(this.vao);
+    this.blankAir ??= this.layers(1, 1, 2, gl.RGBA16F);
+    this.sceneUniforms(C, f, q, n, n, scene.slots, true);
+    this.compUniforms(C, unitA, null, null, 1, 1);
+    gl.uniform1f(C.u('u_starGain'), 0); gl.uniform1f(C.u('u_hasStars'), 0); gl.uniform3f(C.u('u_sunL'), 0, 0, 0); gl.uniform4f(C.u('u_starHalo'), 0, 0, 0, 1);
+    if (several) gl.uniform1i(C.u('u_faceN'), 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.ownPics.fb[layer]);
+    gl.viewport(0, 0, n, n);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  /** What the scene's pass alone has: the air's picture (null: marched for every pixel), its scale, and the stars as points (null: none). */
+  private compUniforms(C: Program, unitA: number, air: { tex: WebGLTexture; w: number; h: number } | null, stars: WebGLTexture | null, scale: number, airMode: number) {
+    const gl = this.gl, unitP = unitA + 1;
+    gl.uniform1i(C.u('u_airMode'), airMode);
+    gl.uniform1f(C.u('u_airScale'), scale);
+    gl.uniform2f(C.u('u_airSize'), air?.w ?? 1, air?.h ?? 1);
+    gl.uniform1f(C.u('u_keyH'), 4.0); gl.uniform1f(C.u('u_keyL'), 0.12); gl.uniform1f(C.u('u_keyMin'), 0.2);
+    // (D437) Sixteen pictures at most are read by one program: all a card must allow, and all Direct3D does. The air's
+    // two are the layers of one.
+    this.blankAir ??= this.layers(1, 1, 2, gl.RGBA16F);
+    gl.activeTexture(gl.TEXTURE0 + unitA); gl.bindTexture(gl.TEXTURE_2D_ARRAY, air && !airMode ? air.tex : this.blankAir); gl.uniform1i(C.u('u_air'), unitA);
+    gl.activeTexture(gl.TEXTURE0 + unitP); gl.bindTexture(gl.TEXTURE_2D, stars ?? this.blank); gl.uniform1i(C.u('u_starPts'), unitP);
+    gl.uniform1f(C.u('u_hasStarPts'), stars ? 1 : 0);
+  }
+
   /** The size the scene is drawn at for a frame and a quality. */
   static sceneSize(f: Pick<Frame, 'width' | 'height'>, q: Pick<Quality, 'scale'>): [number, number] {
     const s = q.scale >= 2 ? Math.floor(q.scale) : Math.max(0.25, Math.min(1, q.scale));
@@ -957,7 +1067,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
    * Draws a frame onto the canvas (or into `into`, a framebuffer of the frame's size, for pictures out). Does not wait
    * for the card to have drawn it. (D1007: where its kind of world's programs are not prepared yet it waits for
    * them; the view asks `ready` first and draws nothing meanwhile.) `bands` > 1 splits the scene into strips of rows
-   * (for drawing in software without a long stall).
+   * (for drawing in software without a long stall). (D1168) The worlds its balls wear in full are drawn by themselves first.
    */
   render(f: Frame, q: Quality, bands = 1): void {
     const still = q.scale >= 2 || q.steps > SHARP.steps;
@@ -977,12 +1087,13 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const W = f.width, H = f.height;
     const [IW, IH] = GlobeRenderer.sceneSize(f, q);
     const ss = q.scale >= 2 ? Math.floor(q.scale) : 1;
-    const several = f.suns && scene.final ? f.suns : null;
+    const several = f.suns && scene.final ? f.suns : null, own = f.own?.length ? f.own : null, query = own ? this.beginTiming() : null;
+    for (const o of own ?? []) this.ownPicture(o, q);
     this.prepareAtmosphere(several ? { ...f.atmosphere, sunAng: GlobeRenderer.widthOf(f.atmosphere.sunAng) } : f.atmosphere);
     if (several) this.prepareMore(f.atmosphere, [f.atmosphere.sunAng, ...several.lights.map((l) => l.ang)].map(GlobeRenderer.widthOf));
     this.sizeTargets(IW, IH);
     if (f.bodies) this.fillBodies(f.bodies);
-    const query = this.beginTiming();
+    const timed = own ? query : this.beginTiming();
     // ---- the stars, as points of light, for the scene pass to add where it sees the sky
     const starsDrawn = this.drawStars(f, IW, IH);
     gl.bindVertexArray(this.vao);
@@ -1012,17 +1123,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     // ---- the scene
     const C = scene.comp;
     this.sceneUniforms(C, f, q, IW, IH, scene.slots);
-    gl.uniform1i(C.u('u_airMode'), airMode);
-    gl.uniform1f(C.u('u_airScale'), q.air || 1);
-    gl.uniform2f(C.u('u_airSize'), air?.w ?? 1, air?.h ?? 1);
-    gl.uniform1f(C.u('u_keyH'), 4.0); gl.uniform1f(C.u('u_keyL'), 0.12); gl.uniform1f(C.u('u_keyMin'), 0.2);
-    // (D437) Sixteen pictures at most are read by one program: all a card must allow, and all Direct3D does. The air's
-    // two are the layers of one.
     const unitA = 2 + scene.slots.length, unitP = unitA + 1;
-    this.blankAir ??= this.layers(1, 1, 2, gl.RGBA16F);
-    gl.activeTexture(gl.TEXTURE0 + unitA); gl.bindTexture(gl.TEXTURE_2D_ARRAY, air && !airMode ? air.tex : this.blankAir); gl.uniform1i(C.u('u_air'), unitA);
-    gl.activeTexture(gl.TEXTURE0 + unitP); gl.bindTexture(gl.TEXTURE_2D, starsDrawn ? this.starLayer!.tex : this.blank); gl.uniform1i(C.u('u_starPts'), unitP);
-    gl.uniform1f(C.u('u_hasStarPts'), starsDrawn ? 1 : 0);
+    this.compUniforms(C, unitA, air, starsDrawn ? this.starLayer!.tex : null, q.air || 1, airMode);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdr!.fb);
     gl.viewport(0, 0, IW, IH);
     strips(IW, IH);
@@ -1113,7 +1215,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, W, H);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    this.endTiming(query);
+    this.endTiming(timed);
   }
 
   /**
@@ -1239,13 +1341,14 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const gl = this.gl;
     for (const t of Object.values(this.tex)) gl.deleteTexture(t);
     for (const P of [...Object.values(this.progs), ...(this.finalSuns ? [this.finalSuns] : []), ...[...this.scenes.values()].flatMap((s) => [s.air, s.comp])]) { gl.deleteProgram(P.p); gl.deleteShader(P.vs); gl.deleteShader(P.fs); }
-    [this.trans, this.msT, this.hdr, this.starLayer, this.meterT, ...this.blooms, ...this.spills].forEach((t) => this.freeTarget(t));
+    [...[...this.airs.values()].flatMap((a) => [a.trans, a.msT]), this.hdr, this.starLayer, this.meterT, ...this.blooms, ...this.spills].forEach((t) => this.freeTarget(t));
     if (this.meterRead) { gl.deleteSync(this.meterRead.sync); gl.deleteBuffer(this.meterRead.buf); this.meterRead = null; }
     this.dropStars();
     if (this.points) { gl.deleteVertexArray(this.points.vao); gl.deleteBuffer(this.points.buf); }
     if (this.bodies) gl.deleteBuffer(this.bodies.buf);
     if (this.airFb) { gl.deleteTexture(this.airFb.tex); gl.deleteFramebuffer(this.airFb.fb); }
-    if (this.msMore) { gl.deleteTexture(this.msMore.tex); gl.deleteFramebuffer(this.msMore.fb); }
+    for (const m of this.mores.values()) { gl.deleteTexture(m.tex); gl.deleteFramebuffer(m.fb); }
+    if (this.ownPics) { gl.deleteTexture(this.ownPics.tex); this.ownPics.fb.forEach((b) => gl.deleteFramebuffer(b)); }
     gl.deleteTexture(this.blankAir);
     gl.deleteTexture(this.blank); gl.deleteTexture(this.noLayers);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
