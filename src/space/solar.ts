@@ -102,16 +102,22 @@ export function scalePoint(p: [number, number, number], scale: SolarScale): [num
  * The Moon's place is its mean longitude for the date, and Jupiter's four large moons' their mean
  * longitudes (J. Meeus, Astronomical Algorithms, ch. 44, lower accuracy): each where it is, roughly;
  * the others go round at their periods from a starting place of no meaning (`placed`: false).
+ * `L0`: the longitude at noon on 1 January 2000, degrees from the equinox of 2000. The globe goes by the same numbers.
  */
 export interface Moon { id: number; name: string; planet: number; days: number; L0: number; placed: boolean; color: string; retrograde?: boolean }
+/**
+ * Jupiter's four as the book has them: degrees on 10 August 1976 (Julian day 2443000.5) from the equinox of 1950, and
+ * degrees a day; taken on to 2000. (D5002: read as if they were 2000's, they put Io 88 degrees off.)
+ */
+const from1976 = (degrees: number, perDay: number) => ({ days: 360 / perDay, L0: (degrees + 0.698 + perDay * (2451545 - 2443000.5)) % 360 });
 export const MOONS: Moon[] = [
   { id: 31, name: 'Moon', planet: 3, days: 27.321661, L0: 218.3165, placed: true, color: '#d8d4cc' },
   { id: 41, name: 'Phobos', planet: 4, days: 0.31891, L0: 0, placed: false, color: '#a89a8c' },
   { id: 42, name: 'Deimos', planet: 4, days: 1.26244, L0: 120, placed: false, color: '#b8ab9c' },
-  { id: 51, name: 'Io', planet: 5, days: 360 / 203.48895579, L0: 106.07719, placed: true, color: '#f2dc7a' },
-  { id: 52, name: 'Europa', planet: 5, days: 360 / 101.374724735, L0: 175.73161, placed: true, color: '#e6d9c2' },
-  { id: 53, name: 'Ganymede', planet: 5, days: 360 / 50.317609207, L0: 120.55883, placed: true, color: '#b9ad9e' },
-  { id: 54, name: 'Callisto', planet: 5, days: 360 / 21.571071177, L0: 84.44459, placed: true, color: '#8f8578' },
+  { id: 51, name: 'Io', planet: 5, ...from1976(106.07719, 203.48895579), placed: true, color: '#f2dc7a' },
+  { id: 52, name: 'Europa', planet: 5, ...from1976(175.73161, 101.374724735), placed: true, color: '#e6d9c2' },
+  { id: 53, name: 'Ganymede', planet: 5, ...from1976(120.55883, 50.317609207), placed: true, color: '#b9ad9e' },
+  { id: 54, name: 'Callisto', planet: 5, ...from1976(84.44459, 21.571071177), placed: true, color: '#8f8578' },
   { id: 62, name: 'Enceladus', planet: 6, days: 1.370218, L0: 40, placed: false, color: '#f4f7fb' },
   { id: 63, name: 'Rhea', planet: 6, days: 4.518212, L0: 200, placed: false, color: '#d6d1c9' },
   { id: 61, name: 'Titan', planet: 6, days: 15.945421, L0: 300, placed: false, color: '#e3b46a' },
