@@ -7,8 +7,8 @@
 // The Planet Studio's files are read only here (Map Studio's): its stages' products and its exported rules.
 import type { PlanetDefinition } from '../planet/model/definition.ts';
 import { derive, groundAlbedo, opticalDepth, withAirAsItIs } from '../planet/model/physics.ts';
-import { cycleAt, dayCycles, dayShare, groundInertia } from '../planet/climate/diurnal.ts';
-import { orbitAt, sunlightOf } from '../planet/climate/insolation.ts';
+import { cycleAt, dayCycle, dayShare, groundInertia } from '../planet/climate/diurnal.ts';
+import { orbitAt, sunlightOf, type Sunlight } from '../planet/climate/insolation.ts';
 import { meshAt } from '../planet/mesh/icosphere.ts';
 import { rasterize } from '../planet/mesh/transfer.ts';
 import { AIRLESS_ROCK, BIOME, BIOME_IDS, bareRockColour, rockColour } from '../planet/life/biomes.ts';
@@ -85,6 +85,31 @@ type Data = Record<string, unknown>;
  * and `biomes` (what its cover says of each cell). Null where nothing of it can glow.
  */
 export function heatFrom(def: PlanetDefinition, level: number, sea: Data | null, climate: Data, biomes: Data): HeatSpec | null {
+  const steps = heatSteps(def, level, sea, climate, biomes);
+  for (;;) { const s = steps.next(); if (s.done) return s.value; }
+}
+
+/**
+ * The Studio's table of what a day does to the mean temperature of thinly covered ground (diurnal.ts, `dayCycles`: 12
+ * months by 19 latitudes; a test holds the two the same), one latitude at a time: in one go it held a flight to a hot
+ * world for some 50 ms (D1174).
+ */
+export function* dayMeans(sun: Sunlight, albedo: number, daySeconds: number, inertia: number, hold: number): Generator<void, { lats: Float64Array; mean: Float32Array }, void> {
+  const rows = 19, lats = Float64Array.from({ length: rows }, (_, k) => -Math.PI / 2 + (k * Math.PI) / (rows - 1)), mean = new Float32Array(12 * rows).fill(1);
+  for (let m = 0; m < 12; m++) {
+    const at = orbitAt((m + 0.5) / 12, sun.eccentricity, sun.perihelionDeg);
+    const dec = Math.asin(Math.sin(sun.tilt) * Math.sin(at.lambda)), overhead = (sun.S * (1 - albedo)) / (at.r * at.r);
+    for (let k = 0; k < rows; k++) {
+      const d = dayCycle(overhead, lats[k], dec, daySeconds, inertia, hold);
+      if (d.even > 0) mean[m * rows + k] = Math.max(0.3, Math.min(1, d.mean / d.even));
+      yield;
+    }
+  }
+  return { lats, mean };
+}
+
+/** `heatFrom` in small steps, the page drawing between them (globe-planet.ts). */
+export function* heatSteps(def: PlanetDefinition, level: number, sea: Data | null, climate: Data, biomes: Data): Generator<void, HeatSpec | null, void> {
   const mesh = meshAt(level), n = mesh.n;
   // (Its air as it is, D261: none where the planet could not hold it. The Studio's own word where it gave one.)
   const p = sea && typeof sea.pressureBar === 'number' ? sea.pressureBar : withAirAsItIs(def).atmosphere.pressureBar;
@@ -99,7 +124,7 @@ export function heatFrom(def: PlanetDefinition, level: number, sea: Data | null,
   if (!monthly || monthly.length < 12 * n || !biome) return null;
   // The months by place, evened over the day: the Studio's own, without what the mean of the ground's day took from
   // them (stages.ts, temperature: k * (1 + thin * (mean - 1)); for the land's ground: a sea under thin air is cold).
-  const table = thin > 0 && turning ? dayCycles(sunlightOf(d, x), albedo, daySeconds, inertia, hold) : null;
+  const table = thin > 0 && turning ? yield* dayMeans(sunlightOf(d, x), albedo, daySeconds, inertia, hold) : null;
   const months: Float32Array[] = [], lambda: number[] = [], cell = new Float32Array(n);
   let hottest = 0, coldest = Infinity;
   for (let m = 0; m < 12; m++) {
@@ -111,6 +136,7 @@ export function heatFrom(def: PlanetDefinition, level: number, sea: Data | null,
     }
     months.push(rasterize(mesh, cell, HEAT_W, HEAT_H));
     lambda.push(orbitAt((m + 0.5) / 12, d.orbit.eccentricity, d.orbit.perihelionDeg).lambda);
+    yield;
   }
   const starK = x.stars[0].teffK, noon = noonK({ overheadW, hold });
   const mostK = Math.min(starK, (1 - thin) * hottest + thin * noon);
@@ -129,6 +155,7 @@ export function heatFrom(def: PlanetDefinition, level: number, sea: Data | null,
     // (The Studio shades the colour's bytes; in light that is about its square.)
     shade[c] = (tone + (1 - tone) * g) ** 2;
   }
+  yield;
   // The rock itself: the Studio's rock at the start of its glow, under this air, as the globe paints bare ground
   // (globe-paint.ts: its own hue, not the Earth's soils', which made it olive, sand beside the glowing ground). Without
   // air it is as dark, and grey as that rock is. (So is all the ground of such a planet: `bare`.)
@@ -138,6 +165,7 @@ export function heatFrom(def: PlanetDefinition, level: number, sea: Data | null,
   const airless = (BIOME.barren.colour[0] - under[0]) / (BIOME.barren.colour[0] - AIRLESS_ROCK[0]), grey = AIRLESS_ROCK.map(linear);
   const rock = painted.map((v, k) => v + ((grey[k] * lum(painted)) / lum(grey) - v) * airless) as [number, number, number];
   const paintBy = rasterize(mesh, paint, HEAT_W, HEAT_H), shadeBy = rasterize(mesh, shade, HEAT_W, HEAT_H);
+  yield;
   if (locked || turning) {
     // The hottest the globe itself makes the ground: by place where the planet keeps one face to its star (over
     // longitude 0 on the equator, as the globe draws it: worlds.ts); by latitude, at noon of its midsummer, where it

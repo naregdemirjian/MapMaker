@@ -17,7 +17,7 @@ import { climateOf } from '../terrain/biomes.ts';
 import { meshAt } from '../planet/mesh/icosphere.ts';
 import { sampleGrid } from '../planet/mesh/transfer.ts';
 import { bareGround, dryGround, isInventedMap, forGlobe, specOf } from './globe-paint.ts';
-import { heatFrom, mayGlow } from './globe-heat.ts';
+import { heatSteps, mayGlow } from './globe-heat.ts';
 import { generatedWeather, hasWeather, ownClouds, weatherFrom } from './globe-weather.ts';
 import { systemOfMap } from './globe-bodies.ts';
 import type { SystemOf } from '../globe3d/bodies.ts';
@@ -82,7 +82,13 @@ async function heatOf(space: MapSpaceRow): Promise<HeatSpec | null> {
   if (!def || !mayGlow(def)) return null;
   const p = planetPipeline(), params = simParams(def);
   const [sea, climate, biomes] = await Promise.all([params.sea ? p.product('sea', def, params) : null, p.product('climate', def, params), p.product('biomes', def, params)]);
-  return heatFrom(def, params.level, sea?.data ?? null, climate.data, biomes.data);
+  // (D1174) A little at a time, the app drawing between, as its pictures: some 60 ms in all, on the way to it.
+  const steps = heatSteps(def, params.level, sea?.data ?? null, climate.data, biomes.data);
+  for (let t = performance.now(); ;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+    if (performance.now() - t > 8) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); }
+  }
 }
 
 /**
