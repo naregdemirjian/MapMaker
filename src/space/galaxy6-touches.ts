@@ -69,7 +69,7 @@ export function laidBy(off: number, at: number, all: number, wide: number, soft:
 /** Only flows about so many times smaller than the brush is wide carry what it paints (the flow of this share of its width is half as strong). */
 export const HELD = 1;
 /** What the brushes paint at full strength: dust (Suns a square parsec); the gas about newborn stars; how much dust Clear takes away (an exponent; more than in proportion, so that at full strength none is left); old light, for one of the disc's; young light, for one of the ridge of an arm's in the Milky Way's kind. */
-export const LEVEL6 = { dust: 40, gas: 12, clear: (v: number): number => 2.2 * v + 2.3 * v ** 4, old: 2.5, birth: 3.4, stars: 2.4 } as const;
+export const LEVEL6 = { dust: 40, gas: 12, clear: (v: number): number => 2.2 * v + 2.3 * v ** 4, old: 2, birth: 3.4, stars: 2.4 } as const;
 
 /** A stroke as the card lays it: `much`: dust, or other gas, or what the job at hand asks for. */
 export interface Laid6 { stroke: Stroke6; much: readonly [number, number] }

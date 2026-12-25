@@ -19,8 +19,14 @@ vec3 besides(vec2 p, vec4 t) {
 }
 // (galaxy6-touches.ts has the same: how fine a brush is; the place of the painted course that one of the wandering stroke belongs to; how its edge wavers)
 float fineOf(float w) { w /= ${FINE.toFixed(3)}; return 1.0 / (1.0 + w * w); }
+#ifdef GENTLE
+// (a stream of old stars bends slowly: by short bends it was pinched to a cord here and there)
+#define BENT 2.8
+#else
+#define BENT 1.0
+#endif
 vec2 wander(vec2 p, float w, uint lot) {
-  vec2 k = p / w, l = k / ${WANDER.long[0].toFixed(3)}, m = k / ${WANDER.long[1].toFixed(3)}, v = vec2(pn(vec3(l + vec2(2.3, 8.9), 0.5), lot + 51u), pn(vec3(l + vec2(9.1, 3.7), 0.5), lot + 53u)) + ${WANDER.less.toFixed(3)} * vec2(pn(vec3(m + vec2(6.7, 1.3), 0.5), lot + 52u), pn(vec3(m + vec2(1.9, 5.3), 0.5), lot + 54u));
+  vec2 k = p / (BENT * w), l = k / ${WANDER.long[0].toFixed(3)}, m = k / ${WANDER.long[1].toFixed(3)}, v = vec2(pn(vec3(l + vec2(2.3, 8.9), 0.5), lot + 51u), pn(vec3(l + vec2(9.1, 3.7), 0.5), lot + 53u)) + ${WANDER.less.toFixed(3)} * vec2(pn(vec3(m + vec2(6.7, 1.3), 0.5), lot + 52u), pn(vec3(m + vec2(1.9, 5.3), 0.5), lot + 54u));
   return p + w * (${WANDER.by[0].toFixed(3)} + ${WANDER.by[1].toFixed(3)} * fineOf(w)) * v / sqrt(1.0 + 0.25 * dot(v, v));
 }
 float waver(vec2 p, float w, float soft, uint lot) {
@@ -140,6 +146,10 @@ float here(out vec2 p, out vec4 t) {
 #ifdef WAVY
   off += waver(p, t2.y, t.y, lot);
 #endif
+#ifdef GENTLE
+  // (old stars turn back where their ways reach furthest: their streams end there, and fade slowly inward, as the shells of real galaxies)
+  off *= mix(0.8, 1.45, eased(0.5 + 0.5 * dot(to.xy, p) / max(length(to.xy) * length(p), 1e-6)));
+#endif
   return laid(max(off, 0.0), to.z, t, t2);
 }
 `;
@@ -152,7 +162,7 @@ export const OLDER_FS = gentle(wavy(`${PLACE}
 uniform sampler2D u_before;
 #endif
 void main() { vec2 p; vec4 t; float c = here(p, t); vec4 t2 = told(v_n, 2); uint lot = uint(t2.x + 0.5); float f = fineOf(t2.y / 3.0), l = max(4.6 * t2.y, 0.9 * f);
-  c *= (1.0 - 0.3 * f) * exp((0.36 + 0.5 * f) * pn(vec3(p / l + vec2(4.4, 0.6), 0.5), lot + 32u) + (0.1 + 0.25 * f) * pn(vec3(p / (0.37 * l) + vec2(2.9, 7.3), 0.5), lot + 33u) - 0.07 - 0.3 * f); o = vec4(1.0 + c * t.z, 1.0, 1.0, 1.0);
+  c *= (1.0 - 0.3 * f) * exp((0.2 + 0.66 * f) * pn(vec3(p / l + vec2(4.4, 0.6), 0.5), lot + 32u) + (0.08 + 0.27 * f) * pn(vec3(p / (0.37 * l) + vec2(2.9, 7.3), 0.5), lot + 33u) - 0.07 - 0.3 * f); o = vec4(1.0 + c * t.z, 1.0, 1.0, 1.0);
 #ifdef FADED
   o = vec4(c * t.z * texelFetch(u_before, ivec2(gl_FragCoord.xy), 0).x, 0.0, 0.0, 0.0);
 #endif
