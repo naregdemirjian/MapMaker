@@ -805,8 +805,8 @@ float cloudStrand(float x, float period) {
 // not an even sprinkle); a heap's edge is thin, half seen through and grey, its middle white. A deck's lumps are
 // the stronger the larger. The farther over the level, the thicker the cloud: its top higher (a
 // dome), and whiter. By the weather: in a wind rows along it (cloud streets, some four km apart); in cold air over
-// a warmer sea open cells (cloud on the cells' walls, clear in their middles, some 40 km across); a deck closed,
-// its cells' seams thinner and lower.
+// a warmer sea open cells (cloud on the cells' walls, clear in their middles, some 40 km across); a deck closed, a soft
+// quilt: its cloud a little thinner toward its cells' walls.
 const float CLOUD_HEAPS[5] = float[5](0.45, 0.7, 1.0, 0.8, 0.5), CLOUD_DECK[5] = float[5](1.0, 0.75, 0.56, 0.42, 0.32);
 vec3 cloudLow(vec3 b, vec4 said, vec4 wind, float foot, int most, out vec3 slope) {
   float L = said.x, form = said.y, zb = cloudBaseKm(), top = cloudTopKm(said);
@@ -831,19 +831,23 @@ vec3 cloudLow(vec3 b, vec4 said, vec4 wind, float foot, int most, out vec3 slope
     s /= 2.4; q = q.yzx * 2.4 + 7.31; G = G.yzx;
   }
   G = G.yzx;
-  float cover = mix(L, smoothstep(0.02, 0.45, L), form), open = smoothstep(0.1, 0.45, wind.w) * (1.0 - form), seam = 0.0;
+  float cover = mix(L, smoothstep(0.02, 0.45, L), form), open = smoothstep(0.1, 0.45, wind.w) * (1.0 - form), thin = 0.0;
   // (D1086: where the picture's cloud ends its fields end: walls thinner and thinner, the last clouds soft. Half of the
   // walls clouded to the last, they were cut off there along straight lines.)
   float ends = smoothstep(0.003, 0.08, L);
   // Cells some 40 km across (their walls bent, so that none is a straight line). Open cells: cloud on the walls, as
   // wide as the clear middles whatever the field's share (the walls of a thin field are broken, not thin; wider
   // here, narrower there, by the largest lumps). (The measure grows by some five for a cell's width from a wall.)
-  if (open > 0.02 || form > 0.02) {
-    float wc = 1.0 - smoothstep(0.25, 0.5, foot / (3.2 * s0));
+  // (D1091) A closed deck's are smaller, and have no lines drawn round them: its cloud thins from their middles to
+  // their walls, unevenly, by all its lumps. (Even grey seams, as before, stood from low orbit like cracked glaze.)
+  bool deck = form > 0.5;
+  open *= 1.0 - smoothstep(0.35, 0.5, form);
+  if (open > 0.02 || deck) {
+    float cell = deck ? 2.4 : 3.2, wc = 1.0 - smoothstep(0.25, 0.5, foot / (cell * s0));
     if (wc > 0.0) {
-      float u = cloudCells2((q0.zxy + 0.4 * sin(q0 * 0.9 + 1.3) + 0.25 * sin(q0.yzx * 2.1 + 4.1)) / 3.2 + 3.1, d).y;
+      float u = cloudCells2((q0.zxy + 0.4 * sin(q0 * 0.9 + 1.3) + 0.25 * sin(q0.yzx * 2.1 + 4.1)) / cell + 3.1, d).y;
       cover = mix(cover, min(0.9, (0.5 + 1.6 * cover) * ends * (1.0 - smoothstep(0.3, 1.3, u + 0.3 * v0))), wc * open);
-      seam = wc * form * (1.0 - smoothstep(0.0, 0.45, u + 0.1 * v0));
+      thin = wc * smoothstep(0.5, 0.75, form) * (1.0 - smoothstep(0.0, 1.4, u + 0.35 * z / sqrt(all)));
     }
   }
   // Heaps gathered, in soft groups some 25 km across: their share of the sky two to three times the picture's in a
@@ -876,12 +880,12 @@ vec3 cloudLow(vec3 b, vec4 said, vec4 wind, float foot, int most, out vec3 slope
   float over = zv - cloudLevel(clamp(cover, 0.01, 0.985));
   float P = smoothstep(-2.0, 2.0, over / hid), seen = 1.0 - hid * hid;
   P *= mix(1.0, 0.5 + 0.5 * smoothstep(0.0, 0.6, over), seen * (1.0 - form)) * smoothstep(0.003, 0.02, L);
-  // Heaps: domes, white where thick. A deck: a flat top with soft lumps, its seams lower and darker.
+  // Heaps: domes, white where thick. A deck: a flat top with soft lumps, darker where thin.
   float fall = exp(-max(over, 0.0) / 0.8), lump = clamp(0.5 * zv, -1.0, 1.0);
-  float hH = mix(0.6, 1.0 - fall, seen), hD = (0.82 + 0.18 * lump) * (1.0 - 0.25 * seam);
-  float cH = mix(0.72, 0.3 + 0.7 * smoothstep(0.0, 1.5, over), seen), cD = (0.5 + 0.5 * L) * (1.0 + 0.12 * lump) * (1.0 - 0.3 * seam);
+  float hH = mix(0.6, 1.0 - fall, seen), hD = 0.82 + 0.18 * lump;
+  float cH = mix(0.72, 0.3 + 0.7 * smoothstep(0.0, 1.5, over), seen), cD = (0.5 + 0.5 * L) * (1.0 + 0.12 * lump) * (1.0 - 0.3 * thin);
   slope = (top - zb) * mix(seen * step(0.0, over) * fall / 0.8, 0.09, form) * G;
-  return vec3(P * (1.0 - 0.15 * seam), zb + (top - zb) * mix(hH, hD, form), clamp(mix(cH, cD, form), 0.0, 1.0));
+  return vec3(P, zb + (top - zb) * mix(hH, hD, form), clamp(mix(cH, cD, form), 0.0, 1.0));
 }
 // How far along the star's direction from a point r from the planet's middle (the star mu high there) a line has
 // risen dz km.
