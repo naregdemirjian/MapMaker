@@ -167,7 +167,7 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
     // cold and dense enough to stand in threads: the arms, the spurs, the inner disc; between the arms most is diffuse
     more[o + 1] = Math.max(smooth((smoothGas[c] / Math.max(ringGas(r), 1e-6) - s.warm.coldAt[0]) / s.warm.coldAt[1]), 1 - smooth((r - g.inner[0]) / g.inner[1]));
     // stars are born in the arms, few between them, none in a ring round the bar, whose edge is a ragged ramp
-    more[o + 2] = smooth((t.out - Rr[c]) / t.fade) * smooth((Ri[c] - t.from + 0.5 * t.fromW) / t.fromW) ** 2 * (0.15 + Sg[c] / (0.3 + Sg[c])) * Math.exp(t.rag * inner[c] * smooth((7 - r) / 4)) * (rim ? 1 + 3 * rim[c] : 1);
+    more[o + 2] = smooth((t.out - Rr[c]) / t.fade) * smooth((Ri[c] - t.from + 0.5 * t.fromW) / t.fromW) ** 2 * (t.apart[0] + Sg[c] / (t.apart[1] + Sg[c])) * Math.exp(t.rag * inner[c] * smooth((7 - r) / 4)) * (rim ? 1 + 3 * rim[c] : 1);
     more[o + 3] = Math.exp(s.lifted.patch * patch[c] - 0.5 * s.lifted.patch ** 2);
     lights[o] = wave[c] / Math.max(ringWave(r), 1e-6); lights[o + 1] = (0.8 * (X[c] * ca + Y[c] * sa)) / r + uneven[c]; lights[o + 2] = mot[c];
   }

@@ -54,7 +54,7 @@ export interface Make6 {
   /** The disc's scale of length; the bar's half length and angle, whether there is one. */
   scale: number; bar: { on: boolean; half: number; angle: number };
   /** The arms by rule: where they begin and end, their pitch (degrees), how many; how far each sways off its spiral (a share of the radius); short pieces, spurs and bits by lot. */
-  arms: { n: number; from: number; to: number; pitch: number; sway: number; fleece: number; spurs: number; pieces: number; bits: number; bitR: readonly [number, number]; bitLength: readonly [number, number]; bitPitch: readonly [number, number]; bitWide: number; pieceOpen: number };
+  arms: { n: number; from: number; to: number; pitch: number; sway: number; fleece: number; spurs: number; pieces: number; bits: number; bitR: readonly [number, number]; bitLength: readonly [number, number]; bitPitch: readonly [number, number]; bitWide: number; pieceOpen: number; /** (D3022) How much gas the short pieces, spurs and bits beside the arms carry, for the Milky Way's 1. */ beside: number };
   /** The gas before any flow. */
   gas: {
     wander: number; armFrom: number; armRise: number; strongFrom: number; strongRise: number; vary: number; patch: number; gap: number;
@@ -72,7 +72,7 @@ export interface Make6 {
   births: {
     out: number; fade: number; from: number; fromW: number; rag: number;
     clusters: number; power: number; uneven: number; hold: number; pattern: number; own: number; cross: number; shear: number;
-    complexes: number; most: number; rich: number; grow: number; size: number; sub: number; lightOut: readonly [number, number]; light: number; burst: number; burstL: number; strays: number; /** How much of what is older than some twenty million years was never born; the heaviest cluster (1: 64 Suns). */ quiet: number; heavy: number;
+    complexes: number; most: number; rich: number; grow: number; size: number; sub: number; lightOut: readonly [number, number]; light: number; burst: number; burstL: number; strays: number; /** (D3022) How many stars are born away from every arm, for the most on one; how much gas on an arm gives half of that. */ apart: readonly [number, number]; /** How much of what is older than some twenty million years was never born; the heaviest cluster (1: 64 Suns). */ quiet: number; heavy: number;
     /** (Studio galaxies) The shares born in the middle, scattered, on the arms; how far the middle's reach; the scattered ones' long way and how wide they lie for it, how far. */
     born: readonly [number, number, number]; core: number; axis: readonly [number, number]; far: number;
   };
@@ -147,7 +147,7 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
   const m = middleOf(t) / middleOf(3.25), b = d.birth ?? birthOf(t), mid = clamp(b ** 0.6, 0.1, 1.6), w = d.shape?.winding ?? Math.max(4, 1 + 4 * t), q = Math.min(1 / u, 2.2), from = d.shape ? (bar ? 1.11 * d.shape.half : d.shape.from) : bar ? 5 : 0.4 + 2.76 * Math.sqrt(m);
   const s: Make6 = {
     lot: d.lot, unit: u, scale: 3.3, bar: { on: bar, half: bar ? 4.5 : 0.8 * from, angle: Math.PI - (27 * Math.PI) / 180 },
-    arms: { n: old || ragged ? 0 : d.arms, from, to: 19, pitch: 0.8 * w, sway: 0.045, fleece: f, spurs: old || ragged ? 0 : Math.round(16 * clamp((0.85 - f) / 0.35, 0, 1)), pieces: Math.trunc(14 + 20 * f), bits: Math.trunc(46 + 230 * f), bitR: [Math.min(5, from), 17], bitLength: [1, 4.5 - 1.2 * f], bitPitch: [0.5 * w, 0.19 * w], bitWide: 1, pieceOpen: d.shape ? w / 14 : 1 },
+    arms: { n: old || ragged ? 0 : d.arms, from, to: 19, pitch: 0.8 * w, sway: 0.045, fleece: f, spurs: old || ragged ? 0 : Math.round(16 * clamp((0.85 - f) / 0.35, 0, 1)), pieces: Math.trunc(14 + 20 * f), bits: Math.trunc(46 + 230 * f), bitR: [Math.min(5, from), 17], bitLength: [1, 4.5 - 1.2 * f], bitPitch: [0.5 * w, 0.19 * w], bitWide: 1, pieceOpen: d.shape ? w / 14 : 1, beside: 1 },
     gas: {
       wander: 0.16, armFrom: 3.7, armRise: 1, strongFrom: 3.4, strongRise: 1, vary: 0.6, patch: 0.9, gap: 0.3, laneOff: 0.35, laneIn: 0.15, laneShare: 0.35, laneFall: 1.1, lop: 0.12, lopAt: d.leans?.[0] ?? 2 * Math.PI * uni(0, 0, 0, d.lot * 1000 + 90), rimRag: 0.1, lumps: 0.25, cloud: 0.25, reach: 2.5,
       floor: 0.75 + 0.1 * f, bay: 0.88, gain: 5 * (1 + 0.4 * f), atSun: 8 * b ** 0.3, swirl: 6 + 8 * f, swirls: 40, swirlPitch: [8, 1.8], swirlWide: [0.14, 0.34], ring: 0, ringR: 0.38, ringW: 0.1, shells: 0, heart: 0.3, heartPitch: 14, heartR: 2.6,
@@ -156,7 +156,7 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
     },
     births: {
       out: 20, fade: 8, from: 3.5, fromW: 2.5, rag: 0.5, clusters: Math.trunc(Math.min(1.4e6 * u * u * b, 2.6e6)), power: 1.15, uneven: 2 * (1 - 0.55 * f), hold: 1.5, pattern: 0.0035, own: 0.007 / u, cross: 0.014, shear: 20,
-      complexes: 0.8 * (1 - 0.45 * f), most: Math.max(4800 * Math.min(1, Math.sqrt(u * u * b)), 480), rich: 1, grow: 1 / 3, size: 0.07 / u, sub: 0.013 / u, lightOut: [19.5, 8], light: 2.2, burst: 0.4, burstL: 1.3, strays: b / mid, quiet: 0, heavy: 300, born: [0, 0, 1], core: 1, axis: [0, 1], far: 7,
+      complexes: 0.8 * (1 - 0.45 * f), most: Math.max(4800 * Math.min(1, Math.sqrt(u * u * b)), 480), rich: 1, grow: 1 / 3, size: 0.07 / u, sub: 0.013 / u, lightOut: [19.5, 8], light: 2.2, burst: 0.4, burstL: 1.3, strays: b / mid, apart: [0.15, 0.3], quiet: 0, heavy: 300, born: [0, 0, 1], core: 1, axis: [0, 1], far: 7,
     },
     flow: { max: 1.6, ratio: 1.45, cells: 2.5, amp: 0.42, slope: 0, most: 0.9, wand: 1.3, swirl: 0.8, width: 0.02, z: 1, zL: 0.5, life: 10, lifePow: 1, strain: 5, wind: churned ? 2.5 : 3, windFrom: churned ? 3.2 : 1, windIn: churned ? 0.2 : 0, unlike: churned ? 0 : 0.8, inner: churned ? 0.25 : 0.6, innerL: 0.1, innerR: [4, 4], laneAt: 0.25, lane2: 1.3, lane2At: 0.15, clump: 0.1, clumpL: 0.13 },
     bend: 0.06, warm: { share: 0.15, inner: churned ? 0.15 : 0.4, outer: 0.2, zL: 0.2, least: 0.12, cell: 0.02, blur: 0.025, soft: 0.03, coldAt: [0.7, 1.4] },
@@ -222,6 +222,14 @@ function shapedBy(s: Make6, h: Shape6, kind: number): void {
   Object.assign(l, { bulge: h.middle ** 0.4, boxA: l.boxA * wide, boxB: l.boxB * wide, bulgeR: l.bulgeR * wide, wingR: l.wingR * wide, ballR: l.ballR * wide * (1 + 0.5 * turned), ball: l.ball * more * wide ** 2, box: l.box * (1 - turned), wing: l.wing * (1 - turned), ballN: clamp(l.ballN * (1 - turned) + h.sersic * turned, 0.4, 10), dip: l.dip * (0.55 + 0.45 * Math.min(h.middle ** 0.4, 1)), oval: h.oval, boxOval: on ? h.oval / OVAL : h.oval, cut: 7.9 * Math.max(wide, 1) * (1 + 0.5 * turned), off: [0, 0], at: h.old });
   // the disc reaches as far as the shape says a galaxy of this size does (the Milky Way's own is a little smaller than its map)
   s.scale *= WIDER; Object.assign(g, { rim: [19.6, 5], edge: [20.5, 5.5], floor: g.floor * 0.75, gain: g.gain * 1.4 }); Object.assign(b, { fade: 6, lightOut: [19.8, 5] }); Object.assign(l, { breakAt: l.breakAt * 1.12, armOut: [19.8, 5] }); Object.assign(s.dust, { out: 19.8, fade: 4 });
+  // (D3022) tidy arms are plain to see: little gas, few births and little blue light between them; the more pieces, the less so
+  const tidy = s.arms.n > 0 ? (1 - s.arms.fleece) ** 1.5 : 0;
+  if (tidy > 0) {
+    // (many arms lie close together, and a bar sweeps the bays beside it: there it takes more; two arms by themselves stand out as it is)
+    const more = tidy * Math.max(smooth((s.arms.n - 1.5) / 2.5), s.bar.on ? 0.8 : 0.3);
+    s.arms.beside = 1 - 0.75 * more; g.floor *= 1 - 0.75 * more; b.apart = [0.15 - 0.13 * more, 0.3 + 0.9 * more]; b.strays *= 1 - 0.6 * more;
+    l.midArm *= 1 + 3 * more; l.mottleOwn *= 1 + 0.7 * more; l.arm *= 1 + 0.8 * more; l.mid *= 1 - 0.3 * more;
+  }
   // where stars are born, and which way the disc lies
   Object.assign(b, { born: h.born, core: h.burst, axis: h.axis, far: 7.5 }); g.at = h.young;
   // (D3022) a burst in the middle has drawn the gas together there: great clusters, half of them behind torn lanes that cross it; the disc about it is quiet, smooth and older

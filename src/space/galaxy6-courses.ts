@@ -84,14 +84,14 @@ export function courses6(s: Make6, arms: readonly Arm6[]): Course6[] {
     const q = 100 + k, spur = k < spurs;          // a spur leaves a great arm's outer side steeply and bends over to trail; a piece is a short faint arm of its own
     let r0 = Math.sqrt(between(q, 0, 4.2 ** 2, 16.5 ** 2)), th = between(q, 1, 0, 2 * Math.PI), a = (8 + 2.2 * four(q, 8)) * s.arms.pieceOpen, b = a, long = between(q, 2, 3, 9), w = between(q, 3, 0.3, 0.75);
     if (spur) { const p = great[Math.floor(U(q, 0) * great.length)], i = Math.floor(p.x.length * between(q, 1, 0.02, 0.75)); r0 = Math.hypot(p.x[i], p.y[i]); th = Math.atan2(p.y[i], p.x[i]); b = between(q, 5, 9, 16) * s.arms.pieceOpen; a = Math.max(between(q, 4, 32, 48), Math.min(b + 15, 65)); long = between(q, 2, 1.6, 5); w = between(q, 3, 0.35, 0.8); }
-    if (r0 > 12) w *= 0.8;
+    if (r0 > 12) w *= 0.8; w *= s.arms.beside;
     const m = 100, n = wander(m, 0.2 * m, q, 7, lot), wide = between(q, 6, 0.18, 0.34);
     lines.push({ ...drawn(r0, th, long, m, (u, i) => rad * (a + (b - a) * smooth(1.6 * u)) + 0.12 * n[i]), weight: w, old: 0.6 * w, wide, wideOld: 1.3 * wide, fade: spur ? [0.1, 0.6] : [0.35, 0.45], short: true });
   }
   // the outer disc of real spirals is no even shade but short broken pieces of arm of many sizes with gaps between them
   const { bits, bitR, bitLength, bitPitch, bitWide } = s.arms;
   for (let k = 0; k < bits; k++) {
-    const q = 1000 + k, m = 60, n = wander(m, m / 3, q, 7, lot), p = rad * (bitPitch[0] + bitPitch[1] * four(q, 8)), w = between(q, 3, 0.8, 2.2), wide = bitWide * between(q, 6, 0.1, 0.24);
+    const q = 1000 + k, m = 60, n = wander(m, m / 3, q, 7, lot), p = rad * (bitPitch[0] + bitPitch[1] * four(q, 8)), w = s.arms.beside * between(q, 3, 0.8, 2.2), wide = bitWide * between(q, 6, 0.1, 0.24);
     lines.push({ ...drawn(Math.sqrt(between(q, 0, bitR[0] ** 2, bitR[1] ** 2)), between(q, 1, 0, 2 * Math.PI), bitLength[0] * (bitLength[1] / bitLength[0]) ** U(q, 2), m, (_, i) => p + 0.18 * n[i]), weight: w, old: 0.4 * w, wide, wideOld: 1.3 * wide, fade: [0.35, 0.45], short: true });
   }
   let k = own ? 400 : 0; return lines.map((l) => courseOf(s, l, l.key ?? k++));
