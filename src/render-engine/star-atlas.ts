@@ -14,6 +14,7 @@ import { fontCss } from '../star-look/fields.ts';
 import { rgba, toned } from '../star-look/colour.ts';
 import { indexStep, indexHalf, indexMarks, indexLetters, signStep } from '../star-look/atlas-index.ts';
 import { frameRoomOf } from '../star-look/frame-room.ts';
+import { lot } from '../star-look/chart-marks.ts';
 import { inSlab, starColour, drawSymbol, type Placed, type StarMarks } from './stars.ts';
 
 // ---------------------------------------------------------------- paper
@@ -387,4 +388,46 @@ export function signRows(look: Look, ranks: { capital: boolean; major: boolean; 
   if (ranks.major) out.push(row('Major star', signOf(look, 1), SIGN.major * look.num('signs.majorSize')));
   if (ranks.other) out.push(row('Star', 'dot', SIGN.middle));
   return out;
+}
+
+// ---------------------------------------------------------------- (D6020) a dust cloud on a printed plate
+
+/**
+ * A dust cloud as an atlas prints one: the sign for sand, small dots scattered evenly inside its outline (which the
+ * regions' own drawing tints and edges as it does a nebula's). The dots are cast on a grid of light-years, so they
+ * stay where they are as the map is slid, and a finer grid takes over as it is zoomed in. `path`, `ring`: the outline
+ * on the flat picture of the map.
+ */
+export function drawDustDots(ctx: CanvasRenderingContext2D, view: View, path: Path2D, ring: Array<[number, number]>, colour: string, fill: number, seed: number): void {
+  const u = view.unit, k = 1 / lightYearsPerPixel(view), [tx, ty] = view.projection.translate();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const far = Math.max(view.width, view.height);
+  x0 = Math.max(x0, view.cx - far); x1 = Math.min(x1, view.cx + far); y0 = Math.max(y0, view.cy - far); y1 = Math.min(y1, view.cy + far);
+  const cell = Math.pow(2, Math.round(Math.log2((6.5 * u) / k))), s = cell * k, level = Math.round(Math.log2(cell)) + 64;
+  if (!(s > 0.5) || ((x1 - x0) / s) * ((y1 - y0) / s) > 60000) return;
+  ctx.save();
+  ctx.clip(path);
+  ctx.fillStyle = rgba(colour, Math.min(1, 0.5 + fill * 3));
+  ctx.beginPath();
+  for (let j = Math.floor((y0 - ty) / s); j <= Math.ceil((y1 - ty) / s); j++) for (let i = Math.floor((x0 - tx) / s); i <= Math.ceil((x1 - tx) / s); i++) {
+    const x = tx + (i + 0.15 + 0.7 * lot(i, j, seed + level)) * s, y = ty + (j + 0.15 + 0.7 * lot(i, j, seed + level + 7)) * s, rr = (0.5 + 0.3 * lot(i, j, seed + level + 19)) * u;
+    ctx.moveTo(x + rr, y); ctx.arc(x, y, rr, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The same sign in the key: dots over the sample's tint. */
+export function dustDotsSample(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, colour: string, u: number): void {
+  ctx.save();
+  ctx.fillStyle = rgba(colour, 0.85);
+  ctx.beginPath();
+  const s = 4.2 * u;
+  for (let j = 0, py = y; py < y + h - s * 0.5; py += s, j++) for (let i = 0, px = x; px < x + w - s * 0.5; px += s, i++) {
+    const cx = px + (0.2 + 0.6 * lot(i, j, 53)) * s, cy = py + (0.2 + 0.6 * lot(i, j, 59)) * s, rr = (0.45 + 0.25 * lot(i, j, 61)) * u;
+    ctx.moveTo(cx + rr, cy); ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  ctx.restore();
 }

@@ -313,12 +313,13 @@ export interface InkRegion { kind: string; ring: P[]; path: Path2D; colour: stri
 
 /**
  * A region in ink (`regions.style`: engraved), on the flat picture of the map: a nebula as stippled dots, thicker
- * towards its edge, with no outline; a rift as fine cross-hatching inside a thin line; a hazard as hatching inside a
+ * towards its edge, with no outline; (D6020) a dust cloud as finer, fewer dots gathered towards its middle and
+ * thinning out to nothing at its edge, with no outline either; a rift as fine cross-hatching inside a thin line; a hazard as hatching inside a
  * broken line; every other region as a broken outline alone. The dots are the map's: they are cast on a grid of
  * light-years, so they stay where they are as the map is slid, and a finer grid takes over as it is zoomed in.
  */
 /** The kinds of region the ink has a drawing for; any other kind (one added later) is drawn as a nebula is. */
-const INK_KINDS = ['nebula', 'rift', 'hazard', 'zone'];
+const INK_KINDS = ['nebula', 'dust', 'rift', 'hazard', 'zone'];
 const inkKind = (kind: string): string => (INK_KINDS.includes(kind) ? kind : 'nebula');
 
 export function drawInkRegion(ctx: CanvasRenderingContext2D, view: View, r: InkRegion, look: Look): void {
@@ -329,16 +330,17 @@ export function drawInkRegion(ctx: CanvasRenderingContext2D, view: View, r: InkR
   for (const [x, y] of r.ring) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   ctx.save();
   ctx.setLineDash([]);
-  if (r.kind === 'nebula') {
+  if (r.kind === 'nebula' || r.kind === 'dust') {
+    const fine = r.kind === 'dust';
     const k = 1 / lightYearsPerPixel(view), [tx, ty] = view.projection.translate();
     // A grid of light-years, its cell the power of two nearest to five design pixels (over the density).
-    const cell = Math.pow(2, Math.round(Math.log2((5.2 * u) / (k * Math.sqrt(density))))), s = cell * k;
+    const cell = Math.pow(2, Math.round(Math.log2(((fine ? 4 : 5.2) * u) / (k * Math.sqrt(density))))), s = cell * k;
     // (Only what the frame can show: a region may be far larger than the picture.)
     const far = Math.max(view.width, view.height);
     const a0 = Math.max(x0, view.cx - far), a1 = Math.min(x1, view.cx + far), b0 = Math.max(y0, view.cy - far), b1 = Math.min(y1, view.cy + far);
     const i0 = Math.floor((a0 - tx) / s), i1 = Math.ceil((a1 - tx) / s), j0 = Math.floor((b0 - ty) / s), j1 = Math.ceil((b1 - ty) / s);
     const level = Math.round(Math.log2(cell)) + 64, reach = Math.max(10 * u, Math.min(x1 - x0, y1 - y0) * 0.3);
-    ctx.fillStyle = rgba(ink, Math.min(1, 0.55 + 0.45 * strength));
+    ctx.fillStyle = rgba(ink, Math.min(1, (fine ? 0.62 : 0.55) + 0.45 * strength));
     ctx.beginPath();
     if ((i1 - i0) * (j1 - j0) < 60000) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const x = tx + (i + lot(i, j, r.seed + level)) * s, y = ty + (j + lot(i, j, r.seed + level + 7)) * s;
@@ -346,9 +348,10 @@ export function drawInkRegion(ctx: CanvasRenderingContext2D, view: View, r: InkR
       if (d <= 0) continue;
       // Thick at the edge, thinning towards the middle; and gathered in drifts, as a cloud is.
       const drift = lumps((x - tx) / k / 3.1, (y - ty) / k / 3.1, r.seed + 3);
-      const keep = strength * (0.3 + 0.7 * Math.pow(1 - Math.min(1, d / reach), 1.4)) * (0.35 + 1.1 * drift);
+      // (A dust cloud the other way round: fine dots, fewer, gathered in the middle and thinning out to its edge.)
+      const keep = fine ? strength * (0.1 + 0.9 * Math.pow(Math.min(1, d / reach), 0.7)) * (0.4 + 1.3 * drift) : strength * (0.3 + 0.7 * Math.pow(1 - Math.min(1, d / reach), 1.4)) * (0.35 + 1.1 * drift);
       if (lot(i, j, r.seed + level + 13) > keep) continue;
-      const rr = (0.55 + 0.5 * lot(i, j, r.seed + level + 19)) * u;
+      const rr = (fine ? 0.42 + 0.3 * lot(i, j, r.seed + level + 19) : 0.55 + 0.5 * lot(i, j, r.seed + level + 19)) * u;
       ctx.moveTo(x + rr, y); ctx.arc(x, y, rr, 0, Math.PI * 2);
     }
     ctx.fill();
@@ -372,7 +375,7 @@ export function drawInkRegion(ctx: CanvasRenderingContext2D, view: View, r: InkR
     if (r.kind === 'rift') hatch(true);
     ctx.restore();
   }
-  if (r.edge !== 'none' && r.kind !== 'nebula') {
+  if (r.edge !== 'none' && r.kind !== 'nebula' && r.kind !== 'dust') {
     ctx.strokeStyle = rgba(ink, 0.9);
     ctx.lineJoin = 'round';
     ctx.lineWidth = Math.max(0.6, (r.kind === 'rift' ? 0.9 : 1.1) * u);
@@ -393,6 +396,12 @@ export function inkRegionSample(ctx: CanvasRenderingContext2D, kind: string, x: 
     ctx.beginPath();
     for (let i = 0; i < 46; i++) { const px = x + lot(i, 1, 77) * w, py = top + lot(i, 2, 77) * hh, rr = (0.5 + 0.45 * lot(i, 3, 77)) * u; ctx.moveTo(px + rr, py); ctx.arc(px, py, rr, 0, Math.PI * 2); }
     ctx.fill();
+  } else if (kind === 'dust') {
+    // (Finer and fewer than a nebula's, gathered in the middle.)
+    ctx.fillStyle = rgba(colour, 0.85);
+    ctx.beginPath();
+    for (let i = 0; i < 40; i++) { const px = x + (0.5 + (lot(i, 1, 91) - 0.5) * (0.35 + 0.65 * lot(i, 4, 91))) * w, py = top + lot(i, 2, 91) * hh, rr = (0.4 + 0.28 * lot(i, 3, 91)) * u; ctx.moveTo(px + rr, py); ctx.arc(px, py, rr, 0, Math.PI * 2); }
+    ctx.fill();
   } else if (kind === 'rift' || kind === 'hazard') {
     ctx.strokeStyle = rgba(colour, 0.8); ctx.lineWidth = Math.max(0.5, 0.6 * u);
     const gap = (kind === 'rift' ? 4 : 5.5) * u;
@@ -401,7 +410,7 @@ export function inkRegionSample(ctx: CanvasRenderingContext2D, kind: string, x: 
     ctx.stroke();
   }
   ctx.restore();
-  if (kind !== 'nebula') {
+  if (kind !== 'nebula' && kind !== 'dust') {
     ctx.strokeStyle = rgba(colour, 0.9); ctx.lineWidth = Math.max(0.6, u);
     ctx.setLineDash(kind === 'rift' ? [] : kind === 'hazard' ? [4 * u, 2.5 * u] : [5 * u, 2 * u, 1.2 * u, 2 * u]);
     ctx.strokeRect(x + 0.5, top + 0.5, w - 1, hh - 1);

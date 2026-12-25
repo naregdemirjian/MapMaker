@@ -74,8 +74,10 @@ try {
     });
     await p.getByTestId('view-map').click();
     await settle();
-    // A new map still starts in the classic look, and nothing of Deep space is drawn or shown for it.
-    assert.equal(await p.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).look ?? null; }), null);
+    // (D6016) A new map starts in Deep space. (D6020: this step still said the classic look, and had failed since.) Put into a classic look, nothing of Deep space is drawn or shown for it.
+    assert.deepEqual(await p.evaluate(() => { const s = (window as any).__mapmaker.store; return JSON.parse(s.world.get('map_space', s.spaceId).settings).look ?? null; }), { theme: 'deep-space' });
+    await p.evaluate(() => { const m = (window as any).__mapmaker, s = m.store; s.execute((w: any) => m.bench.commands.applyTheme(w, s.spaceId, 'deep-field')); s.set({ selection: null }); });
+    await settle();
     assert.equal((await meter()).drawn, false);
     const classic = await draw('classic', null);
     await p.getByTestId('mode-style').click();

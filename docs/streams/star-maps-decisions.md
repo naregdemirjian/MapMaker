@@ -628,3 +628,80 @@ parent's mistake: the gaps are `steadyLayout`'s). **Falls short.** While the vie
 Atlas does. In 3D a click finds a star where it stands, not at its stop (for L3b); on the real stars few lengths have
 room. A traveller's tag can cover a name; in a crowd a stop can lose its name until closer in. No portal rings. More
 than eight routes without own colours repeat the list.
+
+## D6019: The template "Survey chart" (24 December)
+
+**Why.** For the stars themselves: where each stands, how bright it truly is, of what class, how high: the
+astronomer's sheet, with nobody's borders on it. **What.** (L10; notes `looks/L10-notes.md`, pictures
+`looks/L10-*.jpg`.) Templates `survey-chart` (white) and `survey-chart-dark` (dark blue), after the Route diagram; 45
+new settings.
+- **Stars** (`stars.kind: survey`): a disc sized by true brightness on a curve with two ends and a bend
+  (`survey.large`, `.small`, `.bright`, `.dim`, `.bend`), coloured by class (eleven settings: the true colours
+  deepened for white paper, lighter on the dark sheet), a thin darker rim. A star's own colour and size still count.
+- **Heights** on the flat map: a mark up (above the plane) or down, with a foot, as long as the height; none in the
+  plane. In 3D the true stalks take over; the stars singled out carry one (`survey.stalksFor`), the rest none.
+- **Names** upright, bold for the brightest; under the name the star's data in plain figures ("G2V · 4.8 · 0 ly").
+  **Thinned by zoom alone** (`names.thin`): from afar the brightest and the nearest to the middle (48 with the whole
+  map in view), four times as many each time the map is twice as large. A name never covers another star's disc or
+  mark (`names.offStars`). Companions of one system are tied by a short thin line.
+- **Rings** are L8's (`grid.kind: bearings`) in thin grey, figures in degrees. **Powers hidden** (`territory.shown:
+  false`); switched on: thin outlines in the power's colour, a small name. Routes and regions thin and grey.
+- **Frame** (`frame.kind: survey`): a title panel with the map's own facts (stars shown, radius; the date where the
+  map has one and no shot writes it large); a key in blocks: the classes on the map, sizes with their magnitudes, the
+  height marks; a thin ticked scale bar.
+- **Words on each other** (`places.clearNames`; on in this chart and the Command table, off in every classic look): a
+  ring's figure, a range ring's label, a region's name and a route's length move away from a star's name and data
+  line, or are left out. On the Command table: "10 LY" off Khasia's data line, "CUSTOMS ZONE" off "SHIO", "PATROL
+  REACH" off "KHAFOXAR", "16.4 LY" off the data line (`L8-shot.jpg`, `L8-whole.jpg` remade).
+**Measured** (the builder's). The 16 looks before, flat and in 3D, 64 pictures: largest difference 0 in 62; the
+Command table's two flat pictures differ (646 points: the moved labels). A shot's 17 layers stacked against the full
+picture: 3 of 255 flat, 3 dark, 4 in 3D. One frame on the real stars: 32 ms flat (Plain White 27), 68 ms in 3D (70).
+`npm test` 2,534 of 2,534; `e2e/star-survey` 8 of 8, `star-map` 20, `star-command` 9; `star-atlas`, `star-antique`,
+`star-diagram` pass.
+**Looked at by the parent** (the builder's pictures beside `sketch-survey.jpg`): the plate promised, white and dark,
+on the plan's map and on the real stars (978 discs; the Sun, Sirius, Arcturus, Vega read at once), flat, in 3D, in a
+shot, with the powers switched on. Accepted without a second round.
+**Shared files touched**: `star-map-renderer.ts`, two lines (`shown` in the furniture; a star's point in the call of
+`drawStarGrid` tells whether it has a name of its own). `test/star-command.test.ts` one line.
+**Tried and not kept.** Thinning by a fixed magnitude per zoom (cannot suit a map of 120 stars and one of 978); the
+key bottom left and the scale bottom right (under the app's buttons); routes' lengths written by default. **Falls
+short.** In 3D on the real stars it is crowded, though the great names read. The labels of rings, routes, ranges and
+regions keep clear of the names, not of each other (Command table: "10 LY" by "25.0 LY"); in 3D they do not give way.
+The projects list's small picture was not looked at (the parent's final check).
+
+## D6020: Dust placed by hand: a region of the kind "Dust cloud"; five small mends (24 December)
+
+**Why.** The user wants Deep space adjustable in depth: a cloud of dust where they want one, and a sky with only the
+clouds they drew. **What.** (L3b; notes `looks/L3b-notes.md`, pictures `looks/L3b-*.jpg`.) A fifth kind of region,
+**Dust cloud** (`dust`), made with the Region tool as a nebula is (drawn or wrapped round stars). No new tool, panel
+or format number.
+- **In Deep space** it is the look's own dust: its outline becomes a soft mask, broken up by the dust's noise and
+  added to the dust before the light is reckoned: lit, hiding and reddening as all dust, flat, in 3D and in large
+  pictures. Its own settings: amount, softness (new, `region.soft`), raggedness, arrangement, a colour of its own as a
+  tint. The look's dust at nothing leaves only the drawn clouds; a button on the Deep space page ("Only my own clouds"
+  / "The look's dust too") gets there and back.
+- **In the other 17 looks** a region in a duller colour (`regions.dust`), with its name and a key row: the classic
+  looks a soft cloud, the Atlas fine dots, the Antique chart ink dots thinning outwards, the Command table a dot
+  screen, the Survey chart a grey of its own.
+- **Five small mends.** (1) The map's zoom buttons move clear of the map's panels and a look's frame (72 views
+  checked). (2) `needsBorders` has `starGlow`; the Command table's blips put their glow in the glow layer. (3) Three
+  hints said "Style" for "Looks". (4) Route diagram in 3D: a click or a rest on a stop's disc finds its star. (5)
+  Where `places.clearNames` is on, labels have an order (route length, range ring's label, region name, last a ring's
+  figure), reckoned once a picture; all count only the names the look writes at this zoom (`likelyNamed`).
+**Measured** (the builder's). No dust cloud, 18 looks flat and 3D, 72 pictures before and after: the 36 of the map
+alone the same point for point but three (Command table flat, 143 points: "10 LY" off "25.0 LY"; both Survey charts
+flat, 146 points: one ring figure). A cloud alone changes 7,122 points inside its outline, 0 outside; layers stack
+(largest 5 of 255); no seam across tiles. A resting frame 91 to 93 ms without clouds, 104 to 130 with five (software
+drawing). `npm test` 2,589 of 2,589; `star-space-clouds` 7 of 7, `star-map` 20, the other star tests pass.
+**Looked at by the parent**: the builder's pictures (three clouds with the look's dust at nothing, whole, close, in
+3D; nebula, rift and cloud side by side; a cloud in all 18 looks; the buttons before and after): accepted without a
+second round. The parent's final check on the joined head (type check, build, `npm test` 2,589 of 2,589,
+`star-antique` 8 of 8; in the app a cloud drawn by hand, "Only my own clouds" and back, a still, the map through every
+template flat and in 3D): nothing amiss.
+**Shared files.** `src/domain/commands.ts` one word; `src/world-model/routes.ts` the kind and its row. Mended besides:
+`e2e/star-space.e2e.ts` (failing at its first step since D6016).
+**Tried and not kept.** A stronger tint; a mask softened by the cloud's whole size (a thin ribbon fell apart); a finer
+reckoning of each name's room. **Falls short / not done.** A cloud round a bright star burns near white at its heart,
+close in; with the look's dust on, a drawn cloud is found only by its name; in 3D a cloud's name lies on the floor
+under the star names, and the labels' order is not applied there or on a turned map; on the real stars the Survey
+chart still writes "Lantern Nebula" under Altair's name (names are placed after regions).

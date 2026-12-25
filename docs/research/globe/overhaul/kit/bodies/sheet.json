@@ -1,0 +1,152 @@
+{
+ "title": "Step 5a, many bodies. White captions: our trial, drawn as the app draws (1,916 x 1,118). Gold captions: photographs, to judge by.",
+ "rows": [
+  [
+   {
+    "src": "shots/1b-two-sunsets.png",
+    "text": "1. Two suns, one white, one orange: two sunsets."
+   },
+   {
+    "src": "shots/1a-two-days.png",
+    "text": "1. The same planet when its suns stand on opposite sides: the orange one's golden day (left), the white one's day (right)."
+   }
+  ],
+  [
+   {
+    "src": "shots/1c-two-shadows.png",
+    "text": "1. Its moon throws two shadows: gold where the white sun is hidden, blue where the orange one is."
+   },
+   {
+    "src": "photos/PIA14724/PIA14724.jpg",
+    "photo": true,
+    "text": "No photograph of a world with two suns exists. Kepler-16b as an artist sees it (NASA/JPL-Caltech, PIA14724)."
+   }
+  ],
+  [
+   {
+    "src": "shots/2-moon.png",
+    "w": 1,
+    "h": 480,
+    "at": [
+     0.5,
+     0.75
+    ],
+    "text": "2. A big moon at evening, its dark side lit by the planet; right, a sister world. As the globe opens."
+   },
+   {
+    "src": "shots/2-moon-long.png",
+    "w": 1,
+    "at": [
+     0.5,
+     0.75
+    ],
+    "text": "The same with the camera's exposure two stops up, as the photographer's."
+   },
+   {
+    "src": "photos/iss071e067226_stk/iss071e067226_stk.jpg",
+    "photo": true,
+    "w": 1,
+    "crop": [
+     0.2,
+     0.2,
+     0.8,
+     0.95
+    ],
+    "text": "The Moon from the Space Station, 8 May 2024 (Matt Dominick, NASA/JSC, iss071e067226)."
+   }
+  ],
+  [
+   {
+    "src": "shots/3a-giant.png",
+    "text": "3. From a moon of a gas giant: the giant in its sky, half in its own night, its light on the sea below."
+   },
+   {
+    "src": "photos/as08-14-2383/as08-14-2383.jpg",
+    "photo": true,
+    "crop": [
+     0.0,
+     0.28,
+     1.0,
+     0.86
+    ],
+    "text": "A planet over its moon's horizon: the Earth from Apollo 8, 24 December 1968 (NASA, as08-14-2383)."
+   }
+  ],
+  [
+   {
+    "src": "shots/3b-eclipse.png",
+    "text": "3. The eclipse the giant makes: the star slips behind it, its edge of air alight."
+   },
+   {
+    "src": "photos/art002e010782/art002e010782.jpg",
+    "photo": true,
+    "text": "The Sun slipping behind the Moon, from Artemis II (NASA/JSC, art002e010782)."
+   }
+  ],
+  [
+   {
+    "src": "shots/4a-shadow.png",
+    "w": 1,
+    "h": 560,
+    "text": "4. The shadow of a moon as large and as far as ours on its planet."
+   },
+   {
+    "src": "shots/4b-moon-and-shadow.png",
+    "w": 1,
+    "at": [
+     0.7,
+     0.5
+    ],
+    "crop": [
+     0.42,
+     0.0,
+     1.0,
+     1.0
+    ],
+    "text": "4. A small moon close in: a black shadow with a narrow edge."
+   },
+   {
+    "src": "photos/epic0201/epic0201.png",
+    "photo": true,
+    "w": 1,
+    "crop": [
+     0.1,
+     0.1,
+     0.9,
+     0.9
+    ],
+    "text": "The Moon's shadow on the Earth, 9 March 2016 (NASA EPIC, DSCOVR)."
+   }
+  ],
+  [
+   {
+    "src": "shots/5-rings-side.png",
+    "w": 1.25,
+    "h": 480,
+    "text": "5. A ringed planet from the side: its night half by the light of its rings. As the globe opens."
+   },
+   {
+    "src": "shots/5-rings-long.png",
+    "w": 1.25,
+    "text": "5. From behind, the camera's exposure two stops up."
+   },
+   {
+    "src": "photos/PIA10476/PIA10476.jpg",
+    "photo": true,
+    "w": 1,
+    "text": "Saturn's night by its rings' light, Cassini (NASA/JPL/Space Science Institute, PIA10476)."
+   }
+  ],
+  [
+   {
+    "src": "shots/6-balls.png",
+    "text": "6. Worlds without a map as lit balls: a giant, a moon before its face, the shadow of another moon, and one (left) whose dark side the giant lights."
+   },
+   {
+    "src": "photos/PIA02879/PIA02879.jpg",
+    "photo": true,
+    "text": "Io before Jupiter, from Cassini, 1 January 2001 (NASA/JPL/University of Arizona, PIA02879)."
+   }
+  ]
+ ]
+}

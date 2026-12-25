@@ -209,7 +209,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   alone. **For later briefs**: "the same dot for dot" is proven with stills (`kit/air/same.py`), not through the eye's
   camera, whose opening goes by the view before. **Started: "Step 3d: clouds with height"** (`max`; entries D1080 to
   D1094), beside the sky's third round; then 3b.
-- 24 December 2026, 21:30 UTC: **from here every new session runs on the second model, at `max`** (the user's words below).
+- 24 December 2026, 21:15 UTC: **from here every new session runs on the second model, at `max`** (the user's words below).
   The two at work on the most able one (4c, the sky; 3d, clouds with height) finish the try in hand, keep only what is
   better, check and join; **no further round on either**: what falls short stands here as open, for after 31 December.
   **The steps to come, in smaller pieces, each with one mark** (one session at a time on the drawing; beside it one that
@@ -265,6 +265,59 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   **For step 5**: a new shadow on the air uses `eclipseSky`; the star's colour reaches the air through its light
   alone, so two suns sum the direct light per star while the air's tables stay one per air; under a deck the
   planet's air is the air above the deck while clouds are on.
+- 24 December 2026: **step 4's third round, "the sky, third round": better than the second and in place on
+  `claude/globe` (not yet in the joined copy: the last lines say why); three of its marks not reached, and no
+  further round** (D1049 to D1052; pictures:
+  `docs/research/globe/overhaul/step4/round3/`, sheets 1 to 5: the sky before, the second round and now side by side;
+  sheet 4 beside the photograph, sheet 5 in the app itself). Wrapped up on the user's wish of the evening (usage): the try in hand finished, what
+  is better kept. **Better, by the numbers and by the eye**: dark clouds are flecks, threads and veils, no longer ink
+  blots (each cloud's gas run together, D1049); the light between them is mottled by thin dust in sheets, no grain
+  laid over (D1050); the middle is whiter and a little rose (the glow's own colour, D1051: red over green within 5 %
+  of the sky before's in every region, 14 % before); the band's light within 0.75 to 1.33 of the sky before's in
+  **81 boxes of 90** (77; the mark 85); **Carina 0.69** (0.52; the mark 0.8); **north of the rift 1.53** (2.11; the
+  mark 1.33); the Coalsack 0.68 (the sky before 0.66); the light's unevenness between the clouds 0.81 to 1.07 of the
+  sky before's at three sizes (the mark 0.7 to 1.4; 0.65 at the least before). Kept: sharp through a long lens,
+  400,000 stars, the real constellations, no seam, no pinch, the glow's mean 0.01409, files 4.2 MB (3.6 before; the
+  limit 5), the build nine and a half minutes. **Open, said plainly** (beside the sky before and the photograph ours
+  is still the made one): the far dark lane is an even bar, not ragged masses; the flecks are many and alike, and the
+  darkest masses stand where the lists are crowded; **no bright clouds of stars** (not built; where they stand our
+  boxes are the dim ones: two causes to try are in D1052); Carina and the rift's north (the list has no distances:
+  thirteen tries, none kept); the dusty lane away from the middle is bluer than the real one. **No new source**
+  (Wikidata's places as before). **Checked**: the type check, all 2,590 tests with the joined copy taken in, the
+  build, the new sky in the app (sheet 5); **the Windows check `globe` passed** (21:56 UTC, once), **but on it the
+  scenes' programs took 6.1 to 7.1 s to prepare (1.5 to 2.2 s before; ready after 11.8 s)**: that came with step 3d's
+  programs on the same branch, not with the sky (D1052). **So the sky is on `claude/globe`, with the joined copy taken
+  in, and not yet in the joined copy**: this session did not push it there, since that push would carry step 3d's
+  slower programs in before their own Windows check. The main session's to decide.
+  **The main session's judgement, 22:20 UTC** (sheets 1, 3 and 5): the best of the three rounds, and it stays. At a wide
+  lens and in the app at the usual one it now holds beside the sky before; what gives it away close by is the even dark
+  bar, the many like flecks and the missing bright clouds of stars. **No further round now**; the open points above are
+  the list for a later one, if the user asks. **The join waits for step 3d**, whose session has been told what the
+  Windows check read: the sky goes into the joined copy with its join.
+- 25 December 2026: **step 5a, many bodies: the numbers and a trial, done; nothing new shows in the app** (D1110, D1111;
+  `docs/research/globe/overhaul/step5/`: `sheet.jpg`, the six scenes beside photographs; `real.jpg`, the same drawing on
+  Saturn and Jupiter; `BRIEF.md`, how 5b and 5c build it). **On the branch** (new files only): for any world and date its
+  suns, moons, planet and sister worlds in the globe's own axes, their light, their shadows and their light on one
+  another, and when two next stand in line. **In a scratch copy only** (`kit/bodies/`): two and three suns, lit balls with
+  phases and shadows, neighbours' light, rings' light. **Costs** against one star and no neighbours: two suns 1.05 to 1.13
+  on the move and 1.11 to 1.25 at rest, four balls 1.02 to 1.08; a world without neighbours is drawn by today's
+  programs, the same to the last dot. **Not good enough, said plainly**: an evening moon and a ringed night from behind are
+  dim as the globe opens (the eye's rule, D1023; two stops more show them); Saturn's night away from its rings' lit side
+  is too bright; a large second sun has no glow along its edge; worlds without a map are plain balls; nothing is timed on
+  a real card. **Checked**: the type check, all 2,606 tests, the build. **On `claude/globe`, not yet in the joined copy**:
+  the join waits for step 3d (above), and a push from this branch would carry its drawing in; these files go in with that
+  join. **For the solar system's area**: its map draws Jupiter's moons at wrong places (D1110).
+- 25 December 2026, 00:35 UTC: **the main session's judgement of step 5a (many bodies: the numbers and the trial, D1110,
+  D1111): it goes into the app.** Looked at: `step5/sheet.jpg` and `real.jpg`, parts of them at full size. Two sunsets, a
+  moon's shadow in two colours, a giant over its moon's horizon, a moon's shadow beside the real one of 2016, lit balls
+  beside Io before Jupiter: each reads as the thing it is. The costs are within their aims. **For 5c**: the planet's shadow
+  on its rings gets the soft edge of its star's width; the rings' picture is there before the first still. **Accepted**: an
+  evening moon and a ringed night from behind are dim as the globe opens (the eye's rule, D1023); Saturn's night away from
+  its rings' lit side a little too bright; worlds without a map plain balls.
+  **The order from here, changed**: after 3d has joined, **5b (suns), 5c (moons, sister worlds, rings, the finder), then
+  step 6 (the user's own solar system on the globe), and 3b (clouds in time) after it or beside it where no file is shared**:
+  the user's own words put star systems first, and the trial's changes fit the drawing best while it is fresh.
+  5a's files go into the joined copy with 3d's join.
 
 ## What the user asked for
 

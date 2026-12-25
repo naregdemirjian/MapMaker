@@ -112,6 +112,10 @@ writing where things stand on the area's page. **Always pass the effort** ("Effo
 
 ## Effort
 
+**24 December, 21:10 UTC, until 31 December 08:00 UTC:** the user has 30 % of the most able model's limit left and wants
+the running work finished. No new session on it until the user says so; what runs is finished, checked and joined.
+The globe's steps 5 to 10 go on with the second model at `max` (the user: "Surely [it] would be fine for globe").
+
 The user, 24 December: no usage wasted "on things that don't need much", and no quality lost either; "max" only
 "for the biggest tasks". So a sub-session on the most able model gets its effort by its work (D12005):
 

@@ -162,21 +162,33 @@ export function latticeAt(vx: number, vy: number): { cell: [number, number]; par
 
 // ---- A region's soft shape
 
+/**
+ * (D6020) The size a dust cloud's outline counts by: the side of a square as large for a round outline, as every
+ * region's; for a long thin one about one and three quarters of its width (a disc's own ratio), so that its cloud is
+ * blurred, broken up and filled with clouds by its width, not by its length.
+ */
+export function slimSize(area: number, round: number): number {
+  const whole = Math.sqrt(Math.max(1e-6, area));
+  return round > 0 ? Math.min(whole, (3.545 * area) / round) : whole;
+}
+
 export interface RegionMask { /** Light-years: the left and bottom of the picture, and its size. */ x: number; y: number; w: number; h: number; cols: number; rows: number; /** Row by row from the bottom; 0 outside, 1 well inside. */ data: Float32Array; /** The region's size (the side of a square as large), light-years. */ size: number }
 
 /**
  * The outline of a region, filled and blurred by a quarter of its size: where its cloud may be. Worked out here,
  * point by point and without a canvas, so that it is the same on every machine.
  */
-export function regionMask(ring: ReadonlyArray<readonly [number, number]>, most = 96): RegionMask | null {
+export function regionMask(ring: ReadonlyArray<readonly [number, number]>, most = 96, /** (D6020) A dust cloud's: a long thin outline counts by its width, so that it is not blurred away (see `slimSize`). */ slim = false): RegionMask | null {
   if (ring.length < 3) return null;
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, area = 0;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, area = 0, round = 0;
   for (let i = 0; i < ring.length; i++) {
     const [x, y] = ring[i], [nx, ny] = ring[(i + 1) % ring.length];
     x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
-    area += x * ny - nx * y;
+    area += x * ny - nx * y; round += Math.hypot(nx - x, ny - y);
   }
-  const size = Math.sqrt(Math.max(1e-6, Math.abs(area) / 2));
+  const whole = Math.sqrt(Math.max(1e-6, Math.abs(area) / 2)), size = slim ? slimSize(Math.abs(area) / 2, round) : whole;
+  // (A slim outline is blurred narrowly: its picture gets as many more points as that needs.)
+  if (slim && size > 0) most = Math.round(Math.min(288, most * Math.max(1, whole / size)));
   if (!Number.isFinite(size) || !(x1 > x0) || !(y1 > y0)) return null;
   const sigma = 0.24 * size, pad = 3.2 * sigma + 0.02 * size;
   x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
@@ -236,4 +248,39 @@ export function autoStep(now: AutoStep, t: { moving?: number; rest?: number }): 
   if (slow) return AUTO_STEPS[Math.min(AUTO_STEPS.length - 1, i + 1)];
   if (quick) return AUTO_STEPS[Math.max(0, i - 1)];
   return now;
+}
+
+// ---------------------------------------------------------------- (D6020) dust placed by hand
+
+/** How much dust a cloud drawn by hand holds at strength 1: as much as the look's own banks at the template's amount, whatever the look's own amount is set to. */
+export const CLOUD_AMOUNT = 1.2;
+
+/**
+ * The size of the clouds inside a dust cloud drawn by hand (light-years; what FS_DUST calls a cloud size): the look's
+ * own where the outline is large enough to hold such clouds, smaller in a small outline, so that it too has billows
+ * and threads and is not one lump. `size`: the outline's (the square root of its area).
+ */
+export function cloudSizeOf(size: number, lookSize: number): number {
+  return Math.max(1.5, Math.min(Math.max(1, lookSize), 0.9 * size));
+}
+
+/**
+ * Where a dust cloud begins and where it is whole, along its blurred outline (FS_CLOUD's `edge`, which is 0.77 at
+ * the outline itself): at softness 1 as a nebula's edge, at 0 a short step (still ragged, never a line), at 2 a long
+ * thinning out from the heart.
+ */
+export function cloudEdge(soft: number): [number, number] {
+  const s = Math.max(0, Math.min(2, soft)), half = 0.07 + 0.295 * s;
+  return [0.585 - half, 0.585 + half];
+}
+
+/**
+ * A dust cloud's own colour as what its light is multiplied by, less 1 (nothing for plain dust): the colour's hue,
+ * kept light so that a dark colour tints the cloud and does not put it out.
+ */
+export function cloudTint(colour: string): RGB {
+  if (!colour) return [0, 0, 0];
+  const c = hexLinear(colour), m = Math.max(c[0], c[1], c[2]);
+  if (!(m > 0)) return [0, 0, 0];
+  return [0.42 + 0.8 * (c[0] / m) - 1, 0.42 + 0.8 * (c[1] / m) - 1, 0.42 + 0.8 * (c[2] / m) - 1];
 }

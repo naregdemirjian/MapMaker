@@ -24,7 +24,7 @@ function dashOf(kind: string, u: number): number[] {
  * map ([right, up]; null: the top). `avoid`: stars a ring's label keeps clear of (points of the flat picture; a third
  * number says whether the star has a name of its own: 1, or only a catalogue number: 0, which is written closer in).
  */
-export function drawBearingRings(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, towards: [number, number] | null, avoid: Array<[number, number, number?]> = [], written: Written[] | null = null): void {
+export function drawBearingRings(ctx: CanvasRenderingContext2D, view: View, radiusLy: number, look: Look, towards: [number, number] | null, avoid: Array<[number, number, number?]> = [], written: Written[] | null = null, /** (D6020) The labels a ring's figure gives way to (lengths along routes, range rings' labels, regions' names): it moves along its ring past them, or is left out. */ taken: ReadonlyArray<[number, number, number, number]> | null = null): void {
   const u = view.unit, pxPerLy = 1 / lightYearsPerPixel(view);
   const o = view.projection([0, 0]);
   if (!o || !(radiusLy > 0)) return;
@@ -108,7 +108,8 @@ export function drawBearingRings(ctx: CanvasRenderingContext2D, view: View, radi
     // (D6019) A figure gives way to a star's name and its line of data: it is moved along its ring to where neither is
     // likely to stand (a name stands to the right of its star as a rule, the data under it), and left out where every
     // place on the ring lies right by a named star.
-    const numbered = pxPerLy / u >= 24, named = avoid.filter((q) => q[2] === undefined || q[2] > 0 || numbered);
+    // (D6020: a third number under 0 says the look will not write the star's name at this zoom, however far in.)
+    const numbered = pxPerLy / u >= 24, named = avoid.filter((q) => q[2] === undefined || q[2] > 0 || (numbered && q[2] === 0));
     for (const g of strong) {
       const r = g.ly * pxPerLy, t = ringText(g.ly, upper), tw = ctx.measureText(t).width;
       const onStar = (x: number, y: number): boolean => avoid.some(([sx, sy]) => sx > x - 6 * u && sx < x + tw + 6 * u && sy > y - size - 6 * u && sy < y + 6 * u);
@@ -127,6 +128,7 @@ export function drawBearingRings(ctx: CanvasRenderingContext2D, view: View, radi
       for (const deg of [4, 94, 184, 274, 49, 139, 229, 319, 26, 71, 116, 161, 206, 251, 296, 341]) {
         const a = a0 + (deg * Math.PI) / 180, x = o[0] + r * Math.cos(a) + 4 * u, y = o[1] + r * Math.sin(a) - 2 * u;
         if (!inSight(x, y, 0) || close(x, y)) continue;
+        if (taken?.some((b) => x - 3 * u < b[2] && x + tw + 3 * u > b[0] && y - size - 3 * u < b[3] && y + 3 * u > b[1])) continue;
         const n = near(x, y) + (onStar(x, y) ? 0.5 : 0);
         if (n < best) { best = n; at = [x, y]; }
         if (n === 0) break;

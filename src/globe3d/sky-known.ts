@@ -42,7 +42,8 @@ export interface SkyKnown {
  * (between `veilLeast` and `veilMost` degrees): crowded clumps run together into one dark cloud of their own shape,
  * and its fine shapes are the maker's, by lot. An atlas cloud with no clump named brings less (`thin`, against a
  * clump), as one small soft blot (`thinWide`, `thinLeast`, `thinMost`); a cloud of the older lists (found by eye on
- * photographs: the small dark clouds that show against the band) less still (`old`; `oldWide`, `oldLeast`,
+ * photographs: the small dark clouds that show against the band) hardly any (`old`: measured against the sky before, a
+ * cloud of those lists dims the band no more than its place among the atlas's clouds does, D1052; `oldWide`, `oldLeast`,
  * `oldMost`), never deeper through its middle than `oldDeep`. Between the clouds the thin dust near the place is as
  * thick as the listed clouds stand close (`haze`: its optical depth where one clump stands a square degree; an atlas
  * cloud with no clump counts `crowdThin` of a clump, an older list's `crowdOld`; evened over `crowdWide` degrees; it
