@@ -79,7 +79,7 @@ function seen(c: V.Course & { seat(id: number): V.Seat }, host: number | null, c
   const put = (at: Vec3) => { const d = sub(at, eye); return [dot(d, right), dot(d, up), dot(d, fwd)] as Vec3; };
   const all = new Map<number, { to: Vec3; wide: number; lit: Map<number, number> }>();   // (lit: by each star; the suns come brightest first, another order for each world)
   for (const s of around.suns) { const p = put(s.at); all.set(s.id, { to: normalize(p), wide: s.R / len(p), lit: new Map() }); }
-  for (const b of around.balls) { const p = put(b.at); all.set(b.id, { to: normalize(p), wide: b.R / len(p), lit: new Map(around.suns.map((s) => [s.id, s.S * (len(s.at) / len(sub(s.at, b.at))) ** 2])) }); }
+  for (const b of around.balls) { const p = put(b.at); all.set(b.id, { to: normalize(p), wide: b.R / len(p), lit: new Map(around.suns.map((s) => [s.id, s.S * (len(s.at) / len(sub(s.at, b.at))) ** 2 * (b.glow ?? 1)])) }); }
   // (The world itself, at the middle: its ground's light is the world's.)
   if (host !== null) { const p = put([0, 0, 0]); all.set(host, { to: normalize(p), wide: world.R / len(p), lit: new Map(around.suns.map((s) => [s.id, s.S])) }); }
   const sky = V.skyOf(st), star = ([[1, 0, 0], [0, 0.6, 0.8], [0.3, -0.9, 0.316]] as Vec3[]).map((e) => toOwn(sky, add(add(scale(right, e[0]), scale(up, e[1])), scale(fwd, e[2]))));
@@ -328,7 +328,7 @@ test('a system without a star is lit all the same, a little one of a planet and 
   assert.equal(spaceOf(w, get(terra.map!)), null, 'a map that is no system');
 });
 
-test('sizes enlarged: no two bodies meet, every moon beside its planet, each line through its body; and nothing in the sky moves at a change of world there either', () => {
+test('sizes enlarged: no two bodies meet, every moon beside its planet, each line through its body, every world as well lit as the next; and nothing in the sky moves at a change of world there either', () => {
   const rnd = lots(12);
   for (let s = 0; s < 14; s++) {
     // (A row as the project has it, the system by lot; every third with planets round a star that is not in the middle.)
@@ -346,6 +346,12 @@ test('sizes enlarged: no two bodies meet, every moon beside its planet, each lin
         assert.ok(len(sub(a.at, b.at)) > a.R + b.R, `system ${s}: ${x.name} and ${y.name}, ${len(sub(a.at, b.at)) / (a.R + b.R)}`);
       }
       for (const m of sys.bodies.filter((b) => b.kind === 'moon')) { const d = all.find((x) => x.id === m.id)!, of = all.find((x) => x.id === m.around)!; assert.ok(len(sub(d.at, of.at)) < 8 * of.R && d.R < 0.51 * of.R); }
+      // (About a world, and about open space: what the drawing works out for each ball, by every star's light and distance.)
+      for (const d of all.filter((x) => !x.star).slice(0, 2)) for (const o of [V.openSpace(camera(rnd, add(d.at, scale(way(rnd), 9 * d.R)))), { world: globeOf(sys.bodies.find((b) => b.id === d.id)!), stand: V.plainStand(d) }]) {
+        const r = V.roundAbout(big.space, o.world, o.stand, time);
+        near(r.world.light(0), 1, 1e-12); near(r.around.suns.reduce((m, x) => m + x.S, 0), 1, 1e-9);
+        for (const b of r.around.balls) near(b.glow! * r.around.suns.reduce((m, x) => m + x.S * (Math.max(len(x.at), x.R) / Math.max(len(sub(x.at, b.at)), x.R)) ** 2, 0), 1, 1e-9);
+      }
       for (const l of big.lines(time)) { const d = all.find((x) => x.id === l.id)!; assert.ok(Math.min(...l.points.map((q) => len(sub(q, d.at)))) < 0.02 * d.R, `the line of ${l.id}`); }
     }
     const planets = sys.bodies.filter((b) => b.kind === 'planet'), seat = (b: OwnBody): V.Seat => ({ world: globeOf(b), sys: { ...systemRound(sys, b.id)!, places: big.space.places } }), full = V.courseOf(big.space, (id) => { const b = planets.find((x) => x.id === id); return b ? seat(b) : null; });
@@ -356,7 +362,7 @@ test('sizes enlarged: no two bodies meet, every moon beside its planet, each lin
   }
 });
 
-test('a world\'s face as a ball: the light of what each place stands for, from a picture of any size; its clouds over it', () => {
+test('a world\'s face as a ball: the light of what each place stands for, from a picture of any size', () => {
   const lin = (v: number) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
   const W = 2048, H = 1024, px = new Uint8ClampedArray(W * H * 4);
   // (Black and white by turns to the west, red to the east.)

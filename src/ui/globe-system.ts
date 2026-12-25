@@ -81,7 +81,7 @@ export function spaceOf(world: World, on: MapSpaceRow, sizes: Sizes = 'true', sp
   return {
     space: {
       stars: lent ? [lent] : any.stars, bodies: any.bodies.filter((b) => b.id !== NOBODY.id).map((b) => ({ ...b, R: R(b.id, b.R) })), places,
-      ...(big ? { starR: (id: number) => (id === LENT && lent ? 0.02 * reach * AU_KM : big.radius.get(id)) } : {}),
+      ...(big ? { even: true, starR: (id: number) => (id === LENT && lent ? 0.02 * reach * AU_KM : big.radius.get(id)) } : {}),
     },
     seat: (id) => {
       if (!seats.has(id)) { const m = worn(id), round = m && systemRound(sys, id, mapOf); seats.set(id, m && round ? { world: inventedWorld(spec(m)), sys: { ...round, places } } : null); }
@@ -100,7 +100,7 @@ export function spaceOf(world: World, on: MapSpaceRow, sizes: Sizes = 'true', sp
 
 type P3 = [number, number, number];
 /** One dot of the sizes the system's own map draws its bodies with (own-system.ts), as a share of the space's reach. */
-const DOT = 0.0032;
+const DOT = 0.008;
 /** Where the moons of an enlarged planet stand (its radii): the first, and the most from one to the next; at most so far in all. */
 const STEP = { first: 2.1, next: 1.15, most: 6.6 };
 /**

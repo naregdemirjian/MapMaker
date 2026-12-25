@@ -40,6 +40,8 @@ export const back = (m: Mat3): Mat3 => [m[0], m[3], m[6], m[1], m[4], m[7], m[2]
 export type Space = Pick<SystemOf, 'stars' | 'bodies' | 'places'> & {
   /** A star's radius in this space where it is not its own (sizes enlarged; km). */
   starR?(id: number): number | undefined;
+  /** Every world as well lit as the Earth, wherever it stands: with sizes enlarged the distances are drawn together, so their light would be no truth either, and the far worlds would lie in the dark beside the near ones. */
+  even?: boolean;
 };
 /** One body of a space for what goes by size and place alone: a star, or a ball. */
 export interface Disc { id: number; at: Vec3; R: number; star: boolean }
@@ -56,6 +58,7 @@ export function discsOf(sp: Space, time: number): Disc[] {
 /** The light a place of the space gets from all its stars (the Earth's sunlight 1), by their own light and distance. */
 export function lightIn(sp: Space, place: Vec3, time: number): number {
   const at = sp.places(time);
+  if (sp.even) return sp.stars.some((s) => at.has(s.id)) ? 1 : 0;
   return sp.stars.reduce((m, s) => { const p = at.get(s.id); return p ? m + lightAt(s.lightSun, Math.max(len(sub(p, place)), starRadiusKm(s.lightSun, s.teffK))) : m; }, 0);
 }
 
@@ -109,6 +112,8 @@ export function viewOf(st: Stand, c: Cam): View {
  */
 export const skyOf = (st: Stand): Mat3 => back(st.globe);
 
+/** A neighbour of the world in view; `glow`: what the light on it is multiplied by where every world is lit alike (`Space.even`). */
+export type Lit = Ball & { glow?: number };
 /**
  * What stands round a world, for the drawing (as `aroundAt` hands it out), straight from the space: every star and body but
  * the world itself (`st.id`) where the space has it, turned as the world stands. The light is the space's own, by each
@@ -117,14 +122,15 @@ export const skyOf = (st: Stand): Mat3 => back(st.globe);
  * it is linked to, and sizes may be enlarged: the picture is the same). (A body inside a star, or the smaller of two that
  * stand one in the other, is left out.)
  */
-export function roundAbout(sp: Space, w: World, st: Stand, time: number): { world: World; around: Around; k: number } {
+export function roundAbout(sp: Space, w: World, st: Stand, time: number): { world: World; around: { suns: Sun[]; balls: Lit[] }; k: number } {
   const k = w.R / st.R, at = sp.places(time), all = discsOf(sp, time), S = lightIn(sp, st.at, time);
   const put = (p: Vec3): Vec3 => toOwn(st.globe, scale(sub(p, st.at), k));
   const lamps = sp.stars.flatMap((x) => { const d = all.find((o) => o.id === x.id); return d ? [{ x, d, km: Math.max(len(sub(d.at, st.at)), d.R) }] : []; });
   const shares = lightShares(S, lamps.map((l) => ({ lightSun: l.x.lightSun, km: l.km })));
   const suns: Sun[] = lamps.map(({ x, d }, i) => ({ id: x.id, name: x.name, at: put(d.at), R: d.R * k, teffK: x.teffK, lightSun: x.lightSun, massSun: x.massSun ?? massOfLight(x.lightSun), seed: x.seed, S: shares[i] })).sort((a, b) => b.S - a.S);
   const free = (d: Disc) => all.every((o) => o === d || len(sub(o.at, d.at)) >= o.R + d.R || (!o.star && (o.R < d.R || (o.R === d.R && o.id > d.id))));
-  const balls: Ball[] = sp.bodies.flatMap((b) => { const d = all.find((o) => o.id === b.id); return d && b.id !== st.id && at.has(b.id) && free(d) ? [{ ...b, R: d.R * k, at: put(d.at) }] : []; }).sort((a, b) => len(a.at) - len(b.at) || a.id - b.id);
+  const glow = (p: Vec3): number => 1 / suns.reduce((m, s) => m + s.S * (Math.max(len(s.at), s.R) / Math.max(len(sub(s.at, p)), s.R)) ** 2, 0);
+  const balls: Lit[] = sp.bodies.flatMap((b) => { const d = all.find((o) => o.id === b.id); return d && b.id !== st.id && at.has(b.id) && free(d) ? [{ ...b, R: d.R * k, at: put(d.at), ...(sp.even && suns.length ? { glow: glow(put(d.at)) } : {}) }] : []; }).sort((a, b) => len(a.at) - len(b.at) || a.id - b.id);
   return { world: suns.length ? { ...w, light: () => S } : w, around: { suns, balls }, k };
 }
 
@@ -568,6 +574,8 @@ export function hidden(eye: Vec3, p: Vec3, discs: readonly Pick<Disc, 'at' | 'R'
 /** A body that would have its name on the picture: where it is, the radius of its disc, the name's size (dots), and how much it counts (the less the sooner). */
 export interface Named { id: number; x: number; y: number; r: number; w: number; h: number; rank: number }
 export interface NameAt { id: number; x: number; y: number }
+/** The white of a star's glare, as a share of the picture's width from its middle: its name stands outside (its `r` at least so much). */
+export const GLARE_WHITE = 1 / 30;
 /**
  * Which names are shown, and where (their top left corners): each beside its body, right, left, under or over it, where it
  * covers no name before it and no disc; the ones that count most first. A name shown before keeps its place among its
