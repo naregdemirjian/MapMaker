@@ -124,6 +124,8 @@ export interface SunsAsk {
   open?: boolean;
   /** (D1169) The light of all of them together where the camera is, against the world's own (null or none: by how far they are from each). */
   starlight?: number | null;
+  /** (D1174) Past the picture's edge, over which share of its width a star's glare goes out (none given: a tenth). */
+  glareWide?: number;
   /** Where a place is in the picture (null: behind), and the share of it a star covers (scene.ts project, starShare). */
   project(p: Vec3): [number, number] | null;
   share(s: Sun): number;
@@ -281,8 +283,9 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
   const rad = (2 * half) / W, opened = eye ? Math.min(Math.pow(2, light!.stops), Math.pow(2, DARK_LIT.share * DARK_LIT.stops)) : 1;
   const falls = (s: Sun, dc: number): number => (s.S / all) * (len(s.at) / dc) ** 2, together = typeof q.starlight === 'number' ? sum(suns.map((s) => falls(s, len(sub(s.at, cam.eye))))) : 0;
   const glares = drawn.map(({ a, held }): NonNullable<Frame['glare']> | null => {
-    if (!light || !(light.glare > 0) || !a.sp || !(a.across > 0)) return null;
-    const large = smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], a.across), inside = 1 - smooth(0, 0.1 * W, a.outside);
+    const broad = q.glareWide ? (2 * a.rs) / fov : a.across;
+    if (!light || !(light.glare > 0) || !a.sp || !(broad > 0)) return null;
+    const large = smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], broad), inside = 1 - smooth(0, (q.glareWide ?? 0.1) * W, a.outside);
     const k = (S * (together > 0 ? (q.starlight! * falls(a.s, a.dc)) / together : (a.s.S / all) * (a.ds / a.dc) ** 2) * gain * a.lets * (1 - large) * inside * light.glare) / opened;
     if (!(k > 1e-9)) return null;
     // (About the part of its disc still up. Over a face held by a brighter sun it is soft: burnt out there, it ended in a

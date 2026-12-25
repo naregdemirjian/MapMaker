@@ -497,6 +497,13 @@ test("the star's glare: in proportion to its light where the camera is, dimmed b
   assert.equal(makeFrame({ ...base, light: eye(1, { glare: 0 }) }).glare, null, 'switched off');
   assert.ok(Math.abs(makeFrame({ ...base, light: eye(1, { glare: 2 }) }).glare!.E[1] - 2 * g.E[1]) < 1e-9, 'its strength');
   assert.equal(makeFrame({ ...base, light: visible }).glare, null);
+  // Past the picture's edge it is gone within a tenth of its width; (D1174) on a flight in one's own system it leaves with its star.
+  const past = (share: number, glareWide?: number) => {
+    const at = camOver(A.R_EARTH, -60, 5, 40000, sunAt, 58), off = Math.atan((1 + 2 * share) * Math.tan(29 * RAD));
+    return makeFrame({ ...base, cam: lookAt(at.eye, add(at.eye, add(scale(at.fwd, Math.cos(off)), scale(at.right, -Math.sin(off)))), [0, 0, 1], 58), light: eye(1), ...(glareWide === undefined ? {} : { system: { celestial: [1, 0, 0, 0, 1, 0, 0, 0, 1], glareWide } }) }).glare?.E[1] ?? 0;
+  };
+  assert.ok(past(0.05) > 0.4 && past(0.05) < 0.8 && past(0.14) === 0, `${past(0.05)} ${past(0.14)}`);
+  assert.ok(past(0.14, 0.6) > 0.8 && past(0.3, 0.6) > 0.4 && past(0.3, 0.6) < 0.7 && past(0.5, 0.6) > 0.01 && past(0.8, 0.6) === 0, `${past(0.14, 0.6)} ${past(0.3, 0.6)} ${past(0.5, 0.6)} ${past(0.8, 0.6)}`);
   // Behind the Earth: none. Low over the horizon from the ground: less, and redder.
   const behind = makeFrame({ ...base, cam: lookAt(scale(normalize(sunAt), -20000), sunAt, [0, 0, 1], 58), light: eye(1) });
   assert.equal(behind.glare, null);

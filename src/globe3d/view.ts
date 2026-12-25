@@ -119,7 +119,7 @@ const COMES_IN = 0.5;
 /** (D1169) How wide the clouds' picture is of a world the camera is not at (or still flying to). */
 const CLOUDS_AFAR = 2048;
 /** (D1169) What the space of a system gives a frame of one of its worlds, in place of what the view knows of a world alone. */
-interface Among { around: Around; celestial: Mat3; eyeS: number; closes?: number; open?: boolean; alone?: boolean; empty?: boolean; even?: boolean; fill?: number; starlight?: number | null; faces?: NonNullable<FrameOptions['system']>['faces']; pics?: NonNullable<FrameOptions['system']>['pics'] }
+interface Among { around: Around; celestial: Mat3; eyeS: number; closes?: number; open?: boolean; alone?: boolean; empty?: boolean; even?: boolean; fill?: number; starlight?: number | null; glareWide?: number; faces?: NonNullable<FrameOptions['system']>['faces']; pics?: NonNullable<FrameOptions['system']>['pics'] }
 /** (D1169) How a frame's picture is to be shown: how wide it is where the frame is a smaller one of it (which world is drawn in full goes by that), how many dots of the drawing a dot of it has. */
 interface Dots { wide?: number; scale?: number }
 
@@ -731,7 +731,7 @@ export class GlobeView {
       pics.set(id, { layer, share: n / OWN_PICTURE, right: turn(f.camera.right), up: turn(f.camera.up), fwd: turn(f.camera.fwd), tan, top, gain: f.light.gain, came: b.came });
     });
     const more: Partial<Among> = {
-      closes: sys.closes(view, time, W / H), starlight: sys.starlight(view, time),
+      closes: sys.closes(view, time, W / H), starlight: sys.starlight(view, time), glareWide: sys.glareWide(),
       faces: (id) => { const m = sys.sys.mark(id), f = m ? this.faces.get(m) : undefined; return f && f.layer >= 0 ? { layer: f.layer, turn: V.after(sys.stand(time, id).own, undo), air: f.air, came: f.came } : null; },
       pics: (id) => pics.get(id) ?? null,
     };
@@ -1376,7 +1376,7 @@ export class GlobeView {
     const me = this.worn.body === null ? undefined : this.sys!.course.space.bodies.find((b) => b.id === this.worn.body);
     return {
       suns: on.around.suns.length > 1 && !this.oneSun ? on.around.suns : undefined, bodies: { around: on.around, ...(me ? { self: { hue: me.hue, albedo: me.albedo } } : {}) },
-      system: { celestial: on.celestial, open: on.open, alone: on.alone, even: on.even, fill: on.fill, starlight: on.starlight, faces: on.faces, pics: on.pics },
+      system: { celestial: on.celestial, open: on.open, alone: on.alone, even: on.even, fill: on.fill, starlight: on.starlight, glareWide: on.glareWide, faces: on.faces, pics: on.pics },
     };
   }
 

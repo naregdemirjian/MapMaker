@@ -145,11 +145,13 @@ test('worlds drawn enlarged: the stars\' glare goes over on a flight without a s
     let time = T, view = sys.arrival(sys.at, { pos: [20000, 0, 0], fwd: [-1, 0, 0], up: [0, 0, 1], fov: 58 }, time, ASPECT);
     near(sys.starlight(view, time)!, 1, 1e-9);
     for (const to of [OUTSIDE, t.space.bodies[1].id, t.space.stars[0].id, OUTSIDE]) {
-      let was = sys.starlight(view, time)!;
+      let was = sys.starlight(view, time)!, wide = sys.glareWide();
+      assert.equal(wide, 0.1, 'at rest it goes out past the picture\'s edge as on every globe');
       assert.ok(sys.fly(to, view, time, ASPECT));
       for (let i = 0; sys.flight; i++) {
         assert.ok(i < 400); view = sys.step(1 / 60, (time += 1000 / 60));
         const now = sys.starlight(view, time)!; assert.ok(Math.abs(Math.log(now / was)) < 0.35, `system ${s}, to ${to}, frame ${i}: ${was} to ${now}`); was = now;
+        const w = sys.glareWide(); assert.ok(w >= 0.1 && Math.abs(w - wide) < 0.06, `the glare past the edge: ${wide} to ${w}`); wide = w;
       }
     }
     near(sys.starlight(view, time)!, 1 / V.OUTSIDE_EYE, 1e-9);

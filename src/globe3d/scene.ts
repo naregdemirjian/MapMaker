@@ -207,7 +207,7 @@ export interface FrameOptions {
    * world's axes; no world is drawn in full (the frame's own is a speck behind the camera); the world drawn by itself, for its ball in
    * another frame; sizes enlarged; what the other worlds wear.
    */
-  system?: { celestial: Mat3; open?: boolean; alone?: boolean; even?: boolean; fill?: number; starlight?: number | null; faces?: BodiesAsk['faces']; pics?: BodiesAsk['pics'] } | null;
+  system?: { celestial: Mat3; open?: boolean; alone?: boolean; even?: boolean; fill?: number; starlight?: number | null; glareWide?: number; faces?: BodiesAsk['faces']; pics?: BodiesAsk['pics'] } | null;
 }
 
 /** (The last star's face: the same star is drawn frame after frame.) */
@@ -342,7 +342,7 @@ export function makeFrame(o: FrameOptions): Frame {
     // (D1120) Two suns or more: each by the rules below, and what only several bring.
     many = drawSuns({
       suns: several, cam, W, H, Rg, atmosphere, light, glare: o.light?.glare ?? 1, starGain: look.starGain, lights: look.lights, bloomClamp: o.bloomClamp ?? 3000,
-      grain: o.starGrain !== false, ...(around ? { balls: around.balls } : {}), ...(o.system?.open ? { open: true } : {}), starlight: o.system?.starlight, project: (p) => project(cam, W, H, p), share: (s) => starShare(cam, W, H, sub(s.at, cam.eye), s.R, sub(P, cam.eye), Rg),
+      grain: o.starGrain !== false, ...(around ? { balls: around.balls } : {}), ...(o.system?.open ? { open: true } : {}), starlight: o.system?.starlight, glareWide: o.system?.glareWide, project: (p) => project(cam, W, H, p), share: (s) => starShare(cam, W, H, sub(s.at, cam.eye), s.R, sub(P, cam.eye), Rg),
     });
     ({ E, glare } = many.first);
     ({ L, cap, contrast, halo } = many.first.face);
@@ -418,10 +418,13 @@ export function makeFrame(o: FrameOptions): Frame {
     look.lights = light.trueSky ? tl : Math.max(floorLights, tl);
     // The star's glare, in proportion to its light as shown where the camera is (less through the world's air, and as
     // much of its disc is hidden); a star large in the picture has none: its own light spreads as the picture's glow.
-    // Nor one outside the picture (it fades over a tenth of the picture's width past the edge).
-    if (light.glare > 0 && lit && sp && across > 0) {
-      const rad = (2 * Math.tan((cam.fov * RAD) / 2)) / W, large = smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], across);
-      const outside = Math.max(0, -sp[0], sp[0] - W, -sp[1], sp[1] - H), inside = 1 - smooth(0, 0.1 * W, outside);
+    // Nor one outside the picture (it fades over a tenth of the picture's width past the edge; (D1174) on a flight over
+    // more, for there the star goes past in a few pictures).
+    // (`across` is told only up to a fifth of the picture past its edges.)
+    const broad = o.system?.glareWide ? wide : across;
+    if (light.glare > 0 && lit && sp && broad > 0) {
+      const rad = (2 * Math.tan((cam.fov * RAD) / 2)) / W, large = smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], broad);
+      const outside = Math.max(0, -sp[0], sp[0] - W, -sp[1], sp[1] - H), inside = 1 - smooth(0, (o.system?.glareWide ?? 0.1) * W, outside);
       // (D1024) Not larger for an eye that has opened a little to what is lit beside the star (the day's edge).
       const opened = light.camera === 'eye' ? Math.min(Math.pow(2, light.stops), Math.pow(2, DARK_LIT.share * DARK_LIT.stops)) : 1;
       const k = (S * (o.system?.starlight ?? (sunDist / camDist) ** 2) * gain * moonLets * (1 - large) * inside * light.glare) / opened;

@@ -142,6 +142,15 @@ export class SystemCamera {
     const { from, to } = this.focus(), on = this.flight, near = this.by(view, time, to);
     return mix(1 / V.OUTSIDE_EYE, 1, on ? near + (this.by(view, time, from) - near) * (1 - V.ease(on.t / on.f.seconds)) : near);
   }
+  /**
+   * (D1174) Past the picture's edge, over which share of its width a star's glare goes out. A star is past it in a few pictures
+   * on a flight: its glow, a third of the picture wide, then went out like a lamp. So there it leaves with the star.
+   */
+  glareWide(): number {
+    if (!this.flight) return 0.1;
+    const s = this.flight.t / this.flight.f.seconds;
+    return mix(0.1, 0.6, smooth(0, 0.15, s) * (1 - smooth(0.85, 1, s)));
+  }
   /** ...and as it is set now: on a flight evenly from the one end's to the other's (on the logarithm). */
   lightNow(view: View, time: number): number {
     const on = this.flight;
