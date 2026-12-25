@@ -3,6 +3,25 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4027. Methane, oxygen and argon in the Planet Studio (25 December 2026)
+
+**Why.** Seen in the app: step 4 has a slider for carbon dioxide alone, though the description has four gases, the climate
+reckons with them and the globe draws what follows (a methane world's orange haze, D1069; ozone's blue twilight, D1065). Worse:
+carbon dioxide raised past 78 % on an Earth-like planet ended in "The gases … add up to more than the whole air", and there
+was no setting to mend it with.
+
+**What.** Under carbon dioxide, in the same form (parts in a million, from almost none to nearly all): **Methane**, **Oxygen**,
+**Argon**; their lowest place is none at all. A line under them says what the rest is ("The rest, 78 %, is nitrogen."). A gas
+goes up only as far as the others leave room, and moves none of them; the line then says to lower one. Each has its short
+explanation, and Undo and "What changed" name oxygen and argon too. `src/ui/planet-air.ts`; `src/planet/why.ts`.
+
+**Kept planets.** No new field, no other physics. Tested (`test/planet-air-gases.test.ts`): each gas set to what it is, or
+changed and set back, leaves every kind of world's description as it was to the last byte; 4,000 random changes never give
+more than the whole air; without oxygen a thousand parts of methane make the haze, with it none.
+
+**Seen** in the app: no oxygen and 1,000 parts of methane: 14 to 21 °C, and on the globe a ball of ochre haze like Titan
+(`docs/research/map-studio/small-faults/1-stars-moons-air.jpg`).
+
 ### D4026. A moon that keeps one face to its planet (25 December 2026)
 
 **Why.** Seen in the app: a moon's map turns once in 24 hours whatever its orbit, and the Planet Studio offered one face to
