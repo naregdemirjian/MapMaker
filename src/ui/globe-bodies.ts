@@ -111,19 +111,13 @@ const REAL_FACES: Record<number, { albedo: number; color: string; surface: Surfa
   61: { albedo: 0.22, color: '#e3b25f', surface: 'soft' }, 62: { albedo: 1.38, color: '#f6f8fb', surface: 'rock' }, 63: { albedo: 0.95, color: '#dcd8d2', surface: 'rock' },
   71: { albedo: 0.35, color: '#cfc9c3', surface: 'rock' }, 72: { albedo: 0.31, color: '#c2bab2', surface: 'rock' }, 81: { albedo: 0.76, color: '#e6e2df', surface: 'rock' }, 41: { albedo: 0.07, color: '#a89a8c', surface: 'rock' }, 42: { albedo: 0.07, color: '#b8ab9c', surface: 'rock' },
 };
-/**
- * Jupiter's four by their measured mean longitudes: degrees on 10 August 1976 (Julian day 2443000.5), counted from the
- * equinox of 1950, and degrees a day (J. Lieske's theory E5, as in J. Meeus, Astronomical Algorithms, chapter 44).
- * (src/space/solar.ts has the same numbers but counts them from the year 2000: its map shows Io 88 degrees off, Europa
- * 37, Ganymede 99, Callisto 5. Checked here by the three shadows that crossed Jupiter on 24 January 2015.)
- */
-const JUPITERS: Record<number, [number, number]> = { 51: [106.07719, 203.48895579], 52: [175.73161, 101.374724735], 53: [120.55883, 50.317609207], 54: [84.44459, 21.571071177] };
 const SUN: StarOf = { id: 0, name: 'Sun', lightSun: 1, teffK: 5772, massSun: 1, seed: 1 };
 
 /**
  * A real planet with its large moons (the Earth's Moon the globe has already: not here). Each goes round over its
- * planet's equator, as the large moons do within a degree or so: Jupiter's four at their true mean places for the date,
- * the others where the solar system's map starts them (their days right, their places not measured).
+ * planet's equator, as the large moons do within a degree or so, by the solar system map's own numbers (D5002): Jupiter's
+ * four at their true mean places for the date (checked by the three shadows that crossed Jupiter on 24 January 2015),
+ * the others where that map starts them (their days right, their places not measured).
  */
 export function realMoons(id: PlanetId): SystemOf | null {
   const body = BODIES.find((b) => b.name.toLowerCase() === id), moons = MOONS.filter((m) => m.planet === body?.id && MOON_ORBIT_KM[m.id]);
@@ -140,8 +134,8 @@ export function realMoons(id: PlanetId): SystemOf | null {
       const out = new Map<number, Vec3>([[0, [0, 0, 0]], [body.id, p]]);
       for (const m of moons) {
         // (Its longitude on that map is counted along the ecliptic from the equinox; the equator's node lies where it does.)
-        const from = Math.atan2(x[1] * Math.cos(23.4392911 * RAD), x[0]), j = JUPITERS[m.id];
-        const a = (j ? j[0] + 0.698 + j[1] * (jd - 2443000.5) : m.L0 + ((m.retrograde ? -360 : 360) * T * 36525) / m.days) * RAD - from, r = MOON_ORBIT_KM[m.id];
+        const from = Math.atan2(x[1] * Math.cos(23.4392911 * RAD), x[0]);
+        const a = (m.L0 + ((m.retrograde ? -360 : 360) * T * 36525) / m.days) * RAD - from, r = MOON_ORBIT_KM[m.id];
         out.set(m.id, [p[0] + r * (Math.cos(a) * x[0] + Math.sin(a) * y[0]), p[1] + r * (Math.cos(a) * x[1] + Math.sin(a) * y[1]), p[2] + r * (Math.cos(a) * x[2] + Math.sin(a) * y[2])]);
       }
       return out;

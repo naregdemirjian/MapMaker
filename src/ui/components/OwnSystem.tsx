@@ -1,14 +1,16 @@
 // A solar system of the user's own (D451): the buttons on its map (Add star, Add planet, Add moon), the window that
 // adds or changes one (its orbit: the usual, or the user's own), what a body's panel says and offers, the list of
 // what the system holds in the map's Properties, and the right-click menu on the map.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Modal, newSeed } from './Dialogs.tsx';
 import { PropGroup } from '../shell/Group.tsx';
 import { Help } from './Help.tsx';
 import { fmt } from '../inputs.tsx';
-import { addOwnBody, changeOwnBody, removeOwnBody, createBodyMap, ownSystemOn, bodyFrom, bodyProblem, mapProblem, lightOf, centreName, type NewBody, type OwnBodyAsk } from '../../domain/own-system.ts';
-import { mapsOfThing } from '../../domain/links.ts';
+import { addOwnBody, changeOwnBody, removeOwnBody, createBodyMap, ownSystemOn, bodyFrom, bodyProblem, mapProblem, lightOf, centreName, bodyNews, takeFromSystem, type BodyLight, type NewBody, type OwnBodyAsk } from '../../domain/own-system.ts';
+import { linkOf, mapsOfThing } from '../../domain/links.ts';
+import { simOf } from '../../world-model/world-settings.ts';
+import { simFoundation } from '../planet-engine.ts';
 import {
   EARTH_ORBIT, MOON_ORBIT, MIDDLE, EARTH_RADIUS, STAR_CLASSES, starClassOf, orbitOf, periodDays, placesAt, timeWords,
   type OwnBody, type OwnKind, type OwnOrbit, type OwnSystem,
@@ -22,6 +24,8 @@ import { asRow } from '../rows.ts';
 const KIND_WORD: Record<OwnKind, string> = { star: 'star', planet: 'planet', moon: 'moon' };
 const num = (v: string) => (v.trim() === '' ? NaN : Number(v.replace(',', '.')));
 const show = (v: number, digits = 6) => String(Number(v.toPrecision(digits)));
+/** Light as a multiple of what the Earth gets, in few digits. */
+const share = (v: number) => (v >= 100 ? Math.round(v).toLocaleString('en-GB') : v >= 10 ? v.toFixed(0) : v >= 0.1 ? v.toFixed(2) : v.toPrecision(2));
 const sameOrbit = (a: OwnOrbit, b: OwnOrbit) => a.au === b.au && a.e === b.e && a.tilt === b.tilt && a.node === b.node && a.peri === b.peri && a.start === b.start && a.days === b.days;
 
 /** The orbit a new body of a kind has unless another is given: the Earth's, the Moon's, the middle of the system. */
@@ -57,7 +61,6 @@ export function OrbitFields({ kind, form, set, sys, body, extra }: { kind: OwnKi
   const from = centreName(sys, body);
   // (The light it gets there, and where seas could stay liquid: what its own map would be made with.)
   const light = whole && kind !== 'star' ? lightOf(sys, { ...body, orbit: orbitOf(orbit) }) : null;
-  const share = (v: number) => (v >= 100 ? Math.round(v).toLocaleString('en-GB') : v >= 10 ? v.toFixed(0) : v >= 0.1 ? v.toFixed(2) : v.toPrecision(2));
   // (Taking the numbers in hand starts from the orbit chosen until then.)
   // (space-37, D541) The distance, the number most changed, is at hand at once: typing one takes the orbit as one's own.
   const distNow = moon ? Math.round(orbit.au * AU_KM) : Number(orbit.au.toPrecision(4));
@@ -259,6 +262,46 @@ export function OwnBar({ spaceId }: { spaceId: string }) {
       <b>This solar system is empty.</b>
       <div className="own-empty-buttons">{buttons(true)}</div>
     </div>}
+  </>;
+}
+
+/**
+ * (D5004) A planet's map made with another star, orbit or size than the planet has in the system it is linked to now:
+ * said in a line, each with a button that gives the map what the system has, as one step. Not pressed, nothing changes.
+ * `own`: on the planet's own map; else at the planet in the system.
+ */
+export function BodyNewsLines({ mapId, own }: { mapId: string; own?: boolean }) {
+  const s = useStore(), w = s.world!, sp = w.get('map_space', mapId), on = sp ? linkOf(w, sp)?.on : null;
+  const news = useMemo(() => bodyNews(w, sp), [w, sp?.settings, on?.settings]);
+  const [busy, setBusy] = useState(false);
+  if (!sp || !news) return null;
+  const { climate, size } = news, km = (v: number) => Math.round(v).toLocaleString('en-GB');
+  const take = async (what: 'climate' | 'size') => {
+    setBusy(true);
+    // (Its land as it is kept with the project, read before its light changes: that land then stays, whichever version
+    // of the software made it. Its own map draws it at once, and so keeps it with the new climate; from the system's
+    // map that is done here.)
+    const def = what === 'climate' ? simOf(sp) : null, kept = def ? await simFoundation(def, { keptOnly: true }).catch(() => 'none') : 'none';
+    setBusy(false);
+    if (!s.execute((wd) => takeFromSystem(wd, mapId, what)) || own) return;
+    const now = kept === 'none' ? null : simOf(store.world?.get('map_space', mapId));
+    if (now) void simFoundation(now).catch(() => undefined);
+    s.result(`The map of “${sp.name}” has this ${what === 'size' ? 'size' : 'light and year'} now.`, { label: 'Open its map', run: () => store.openMap(mapId) });
+  };
+  // (Only what reads otherwise.)
+  const changes = climate ? ([['Light, times the Earth’s', (x) => share(x.light)], ['Its star', (x) => `${(Math.round((x.starK - 273) / 100) * 100).toLocaleString('en-GB')} °C`], ['Year', (x) => timeWords(x.days)], ['How stretched its orbit is', (x) => x.e.toFixed(2)]] as Array<[string, (x: BodyLight) => string]>)
+    .map(([name, say]) => (say(climate.was) === say(climate.now) ? '' : `${name}: ${say(climate.was)} → ${say(climate.now)}. `)).join('') : '';
+  const line = (id: 'climate' | 'size', what: string, button: string, title: string, problem: string | null) => (
+    <div className="buttons" data-testid={`body-news-${id}`}>
+      <span>{own ? `In ${news.on.name} its ${what} ${what.includes(' and ') ? 'are' : 'is'} different.` : `Made with a different ${what}.`}</span>
+      <button className="small" disabled={busy || !!problem} onClick={() => void take(id)} title={problem ?? title} data-testid={`body-news-${id}-take`}>{button}</button>
+    </div>
+  );
+  return <>
+    {climate && line('climate', climate.light && climate.year ? 'light and year' : climate.light ? 'light' : 'year', 'Make its climate again',
+      `${changes}Its temperature, seas, climate and colours are made again. Its land stays, and all that is drawn on it; its land in detail, if made, has to be made again. Undo (Ctrl+Z) brings the old ones back.`, climate.problem)}
+    {size && line('size', 'size', 'Make new land at this size',
+      `Radius: ${km(size.was)} → ${km(size.now)} km. It gets other continents and coasts; what is drawn on the map stays where it is. Undo (Ctrl+Z) brings the old land back.`, size.problem)}
   </>;
 }
 

@@ -1,7 +1,7 @@
 // The solar system map (Stage 11, D113): the planets where they are on a date, their orbits, the scale.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BODIES, MOONS, bodyAt, moonAt, orbitAt, centuriesSinceJ2000, scalePoint, solarCatalogue, solarOrbits, orbitalYears } from '../src/space/solar.ts';
+import { BODIES, MOONS, MOON_ORBIT_KM, bodyAt, moonAt, orbitAt, centuriesSinceJ2000, scalePoint, solarCatalogue, solarOrbits, orbitalYears } from '../src/space/solar.ts';
 import { gregorian } from '../src/core-time/index.ts';
 import { World } from '../src/world-model/world.ts';
 import * as cmd from '../src/domain/commands.ts';
@@ -82,6 +82,31 @@ test('the large moons: round their planets, at their periods; the Moon and Jupit
   assert.ok(Math.abs(((Math.atan2(moon[1], moon[0]) * 180) / Math.PI + 360) % 360 - 218.3165) < 1e-6);
   // Io goes round in 1.769 days.
   assert.ok(Math.abs(MOONS.find((m) => m.name === 'Io')!.days - 1.769) < 0.001);
+});
+
+test('the planets, the Moon and Jupiter\'s four where JPL has them, on three dates (D5002)', () => {
+  // JPL Horizons, degrees along the ecliptic from the equinox of 2000: the planets and Pluto from the Sun; the Moon from
+  // the Earth, then Io, Europa, Ganymede, Callisto from Jupiter. (10 August 1976: the day the book counts Jupiter's from.)
+  const JPL: Array<[date: string, julian: number, planets: number[], moons: number[]]> = [
+    ['10 August 1976', 2443000.5, [221.2, 173.1, 317.8, 191.3, 47.4, 127.3, 216.8, 253.3, 191.6], [317.9, 106.5, 177.4, 121.1, 86.0]],
+    ['1 January 2000, noon', 2451545, [253.8, 182.6, 100.4, 359.4, 36.3, 45.7, 316.4, 303.9, 250.5], [223.3, 17.9, 212.4, 219.8, 80.0]],
+    ['25 December 2026', 2461399.5, [259.1, 130.1, 92.8, 125.4, 137.9, 13.7, 63.6, 3.2, 304.6], [106.2, 100.4, 210.9, 354.9, 250.6]],
+  ];
+  const off = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+  for (const [date, julian, planets, moons] of JPL) {
+    const t = { day: Math.floor(julian - 2440587.5), ms: ((julian - 2440587.5) % 1) * 86_400_000 };
+    // (As the map has them, both ways of its distances: a moon as seen from its planet.)
+    for (const scale of ['true', 'compressed'] as const) {
+      const cat = solarCatalogue(t, scale), from = (id: number, c: number) => { const a = cat.byId.get(id)!, b = cat.byId.get(c)!; return lon([a.x - b.x, a.y - b.y]); };
+      planets.forEach((l, i) => assert.ok(off(from(i + 1, 0), l) < 0.25, `${BODIES[i].name} on ${date}: ${from(i + 1, 0).toFixed(1)}°, JPL ${l}°`));
+      // (Mean places: the Moon runs up to 8 degrees ahead of its own or behind, Jupiter's four about one.)
+      [31, 51, 52, 53, 54].forEach((id, i) => assert.ok(off(from(id, id === 31 ? 3 : 5), moons[i]) < (id === 31 ? 8 : 1.5), `${cat.byId.get(id)!.name} on ${date}: ${from(id, id === 31 ? 3 : 5).toFixed(1)}°, JPL ${moons[i]}°`));
+    }
+  }
+  // 24 January 2015: Hubble saw the shadows of Io, Europa and Callisto on Jupiter together at 06:28 UT, 35 minutes after they
+  // fell there. So each stood between it and the Sun: no further off that line than Jupiter's edge is, seen from the moon.
+  const cat = solarCatalogue({ day: gregorian.fromCivil({ year: 2015, month: 1, day: 24 }).day, ms: 5.88 * 3_600_000 }, 'true'), j = cat.byId.get(5)!, toSun = lon([-j.x, -j.y]);
+  for (const id of [51, 52, 54]) { const m = cat.byId.get(id)!, by = off(lon([m.x - j.x, m.y - j.y]), toSun), edge = (Math.asin(71492 / MOON_ORBIT_KM[id]) * 180) / Math.PI; assert.ok(by < edge + 1, `${m.name} between Jupiter and the Sun: ${by.toFixed(1)}° off, the edge ${edge.toFixed(1)}°`); }
 });
 
 test('a solar system map: made, its scale chosen and undone; planets held like stars', async () => {
