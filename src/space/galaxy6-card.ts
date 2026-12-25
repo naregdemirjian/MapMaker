@@ -29,7 +29,7 @@ export interface Program { p: WebGLProgram; u: Map<string, Uniform> }
 
 /** Bytes a cell of the formats used here. */
 const bytesOf = (gl: WebGL2RenderingContext, f: number): number =>
-  new Map<number, number>([[gl.R8, 1], [gl.R16F, 2], [gl.RG16F, 4], [gl.RGBA16F, 8], [gl.R32F, 4], [gl.RGBA32F, 16], [gl.RG32UI, 8], [gl.RGBA16UI, 8], [gl.RGBA32UI, 16]]).get(f) ?? 4;
+  new Map<number, number>([[gl.R8, 1], [gl.RG8, 2], [gl.R16F, 2], [gl.RG16F, 4], [gl.RGBA16F, 8], [gl.R32F, 4], [gl.RGBA32F, 16], [gl.RG32UI, 8], [gl.RGBA16UI, 8], [gl.RGBA32UI, 16]]).get(f) ?? 4;
 
 export class Card6 {
   readonly gl: WebGL2RenderingContext;
@@ -121,10 +121,10 @@ export class Card6 {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage3D(on, 0, 0, 0, 0, n, n, high, gl.RED, gl.UNSIGNED_BYTE, data);
     gl.texParameteri(on, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(on, gl.TEXTURE_WRAP_T, gl.REPEAT); return p;
   }
-  /** A body like that, to be drawn slice by slice and then `meaned`: with its means over blocks of 2, 4, 8 .. cells. */
+  /** A body like that, two numbers a cell (0 to 1), that begins again upwards too, to be drawn slice by slice and then `meaned`: with its means over blocks of 2, 4, 8 .. cells. */
   bodyDrawn(n: number, high: number, levels: number): Pic {
-    const gl = this.gl, on = gl.TEXTURE_3D, p = this.pic(n, n, gl.R16F, true, null, high, false, levels);
-    gl.texParameteri(on, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(on, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.texParameteri(on, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return p;
+    const gl = this.gl, on = gl.TEXTURE_3D, p = this.pic(n, n, gl.RG8, true, null, high, false, levels);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(on, k, gl.REPEAT); gl.texParameteri(on, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return p;
   }
   /** Maps of n by n cells (a power of two), so many beside one another, to be drawn and then `meaned`: with their means over blocks of 2, 4, 8 .. cells. */
   layers(n: number, many: number, levels: number): Pic {

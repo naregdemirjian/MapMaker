@@ -13,7 +13,8 @@ import { Making6 } from '../../../../src/space/galaxy6-making.ts';
 import { RADIUS } from '../../../../src/space/galaxy6-settings.ts';
 import { planOf } from '../b1/designs.ts';
 
-const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2')!, card = new Card6(gl);
+// (a bench that stays open, b6/live.mjs, runs this anew after each change of the code: the card, and what is on it, stays)
+const KEPT = ((window as any).KEPT ??= {}), gl: WebGL2RenderingContext = (KEPT.gl ??= document.createElement('canvas').getContext('webgl2')!), card: Card6 = Object.setPrototypeOf((KEPT.card ??= new Card6(gl)), Card6.prototype) as Card6;
 const bin = async (n: string): Promise<Float32Array> => new Float32Array(await (await fetch(n)).arrayBuffer());
 const json = async (n: string): Promise<any> => (await fetch(n)).json();
 const cost: Record<string, number> = { rays: 1e-2, count: 2e-4, stars: 2e-2, sky: 1e-3, tone: 1e-3 };

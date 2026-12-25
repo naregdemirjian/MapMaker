@@ -167,13 +167,13 @@ float middle(vec2 x, vec4 sh) { return sh.x + 0.85 * sh.y * (u_wave[0] * pn(vec3
 `;
 /** The holes young clusters blow; how rich in dust the gas is; the newborn stars' light on it; the disc's warp. */
 export const TOLD = `${LEFT}
-uniform vec2 u_fed; uniform float u_hole, u_core, u_coreR, u_zgrad, u_dustOut, u_dustFade, u_kappa, u_ref, u_gain, u_ball, u_ballH, u_cap, u_rag, u_ragL, u_lwarp, u_ly; uniform vec4 u_disc;
+uniform vec2 u_fed; uniform float u_hole, u_core, u_coreR, u_zgrad, u_dustOut, u_dustFade, u_kappa, u_ref, u_gain, u_ball, u_ballH, u_cap, u_rag, u_ragL, u_lwarp, u_leak, u_ly; uniform vec4 u_disc;
 // (dense gas gives way last, so that the holes' edges follow the threads: \`rel\`, the column against the broad one)
 // (a burst in the middle is fed as fast as it blows: dust lies across it, \`u_fed\`)
-float hollowed(float holes, float rel, float R) { return exp(-u_hole * (1.0 - u_fed.x * exp(-R * R / u_fed.y)) * holes / pow(max(rel, 0.15), 0.7)) * (1.0 - u_core * exp(-R * R / (u_coreR * u_coreR))); }
+float hollowed(float holes, float rel, float R) { holes *= 1.0 - u_fed.x * exp(-R * R / u_fed.y); return exp(-u_hole * holes / (1.0 + u_fed.x * u_fed.x * holes / 12.0) / pow(max(rel, 0.15), 0.7)) * (1.0 - u_core * exp(-R * R / (u_coreR * u_coreR))); }
 float richness(float R, float rim) { return clamp(pow(10.0, -u_zgrad * (R - 8.0)), 0.25, 2.2) * smooth01((u_dustOut - rim) / u_dustFade); }
 // the light leaks out unevenly, so that no knot is round: how far off it is looked up (units; the waves as much wider in a smaller galaxy as the way is: else its light falls into dots, D3020), and how strong it comes
-vec2 leaks(vec2 x) { x *= 0.06 / u_lwarp; return u_lwarp * vec2(0.8 * pn(vec3(x / 0.16 + vec2(3.3, 6.1), 0.5), u_lot + 931u) + 0.5 * pn(vec3(x / 0.07 + vec2(3.3, 6.1), 0.5), u_lot + 933u), 0.8 * pn(vec3(x / 0.16 + vec2(3.3, 6.1), 0.5), u_lot + 930u) + 0.5 * pn(vec3(x / 0.07 + vec2(3.3, 6.1), 0.5), u_lot + 932u)); }
+vec2 leaks(vec2 x) { x *= 0.06 / u_lwarp; return u_leak * u_lwarp * vec2(0.8 * pn(vec3(x / 0.16 + vec2(3.3, 6.1), 0.5), u_lot + 931u) + 0.5 * pn(vec3(x / 0.07 + vec2(3.3, 6.1), 0.5), u_lot + 933u), 0.8 * pn(vec3(x / 0.16 + vec2(3.3, 6.1), 0.5), u_lot + 930u) + 0.5 * pn(vec3(x / 0.07 + vec2(3.3, 6.1), 0.5), u_lot + 932u)); }
 float lit(float light, vec2 x) {
   float rg = u_rag * (0.7 * (1.2 - 2.4 * abs(pn(vec3(x / u_ragL + vec2(3.3, 6.1), 0.5), u_lot + 934u))) + 0.6 * pn(vec3(x / (0.5 * u_ragL) + vec2(3.3, 6.1), 0.5), u_lot + 935u));
   return u_cap * (1.0 - exp(-max(light * exp(rg - 0.5 * u_rag * u_rag), 0.0) / u_cap));

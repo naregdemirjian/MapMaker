@@ -5,6 +5,7 @@
 // (galaxy6-make.ts). From the study's kit: make5.composition, make6.middle, make7.composition7, make8.sheets, light8.
 import { every, keep, keptFields, near, several, soften } from './galaxy6-fields.ts';
 import { SPIN } from './galaxy6-flow.ts';
+import { small6 } from './galaxy6-light.ts';
 import { pn, uni } from './galaxy6-lots.ts';
 import { wander, type Course6 } from './galaxy6-courses.ts';
 import { EXT, RADIUS, type Make6 } from './galaxy6-settings.ts';
@@ -199,10 +200,11 @@ function shells(s: Make6, p: Places, sig: Float32Array): Float32Array {
  */
 function elsewhere(s: Make6, plan: Float32Array, more: Float32Array, Rr: Float32Array): void {
   const b = s.births, N = sideOf(Rr), [X, Y, R] = cellsOf(N), [clump, torn] = keptFields(N, s.lot * 1000 + 402, several([1, 1.6], [0.5, 0.6]), several([0.35, 0.3], [0.7, 0.7])), [gx, gy] = s.gas.at, c0 = Math.cos(b.axis[0]), s0 = Math.sin(b.axis[0]), all = [0, 0, 0];
-  const heap = new Float32Array(N * N), wide = new Float32Array(N * N);
+  const heap = new Float32Array(N * N), wide = new Float32Array(N * N), blaze = s.gas.blaze ?? 0, small = small6(s.unit), knots = small > 0 ? keptFields(N, s.lot * 1000 + 403, near(3), near(3))[0] : null;
   for (let c = 0; c < N * N; c++) {
     // (a burst feeds on gas that has gathered there)
-    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-1.9 * q); plan[c * 4] += 50 * b.born[0] * Math.exp(-((q / 1.4) ** 2)) * Math.exp(0.6 * torn[c]);
+    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-1.9 * q + (knots ? 3.6 * small * knots[c] : 0)); if (blaze > 0) plan[c * 4] *= 1 - 0.9 * blaze * (1 - Math.exp(-((q / 2) ** 2)));
+    plan[c * 4] += 50 * b.born[0] * Math.exp(-((q / 1.4) ** 2)) * Math.exp((0.6 + 0.8 * blaze) * torn[c]);
     const x = X[c] - gx, y = Y[c] - gy, u = x * c0 + y * s0, v = (y * c0 - x * s0) / b.axis[1];
     heap[c] = in_; wide[c] = Math.exp(-Math.sqrt(u * u + v * v) / b.far + 1.1 * clump[c]) * smooth((b.out - Rr[c]) / b.fade);
     const gas = plan[c * 4] ** b.power; all[0] += gas * heap[c]; all[1] += gas * wide[c]; all[2] += gas * more[c * 4 + 2];

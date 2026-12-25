@@ -4,7 +4,7 @@
 import { type Card6, doJobs, type MakeJob, type MakeKind, type MakePart, type Pic } from './galaxy6-card.ts';
 import { PAST_AGES, type Clusters6, type GasMap } from './galaxy6-births.ts';
 import { flowsOf, warmLaw } from './galaxy6-flow.ts';
-import { faintestYoung } from './galaxy6-light.ts';
+import { faintestYoung, farther, small6 } from './galaxy6-light.ts';
 import * as M from './galaxy6-make.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
 
@@ -87,7 +87,7 @@ export class Making6 extends Staged6 {
   /** `ly`: light-years a unit; `pc`: parsecs a pixel of the picture it is first seen in; `fine`: how finely (the finished galaxy's cells); `close`: with what finer pieces are laid by. */
   constructor(card: Card6, s: Make6, f: Maps6, work: Work6, o: { ly: number; pc: number; fine?: M.Fine6; close?: boolean }) {
     super(card);
-    const gl = card.gl, { gas: N, warm: few, past: old, lights: wide } = o.fine ?? M.WHOLE, cell = (2 * EXT) / N, faintest = faintestYoung(o.pc), keep = (p: Pic): Pic => this.keep(p), let_ = (...p: Array<Pic | undefined>): void => this.letGo(...p), four = (a: Float32Array | Uint16Array): Pic => this.four(a);
+    const gl = card.gl, { gas: N, warm: few, past: old, lights: wide } = o.fine ?? M.WHOLE, cell = (2 * EXT) / N, faintest = faintestYoung(o.pc * farther(s.unit), small6(s.unit)), keep = (p: Pic): Pic => this.keep(p), let_ = (...p: Array<Pic | undefined>): void => this.letGo(...p), four = (a: Float32Array | Uint16Array): Pic => this.four(a);
     let plan: Pic, sheet: Pic, more: Pic, lights: Pic, bends: Pic, cold: Pic, warm: Pic, gas: Pic, a: M.Gas6, column: Pic, broad: Pic, holes: Pic, light: Pic, smooth: Pic, haze: Pic, list: M.List6, clouds: Pic, wings: Pic, diffuse: Pic, deeply: Pic;
     let now: GasMap, born: M.Born6, wait: MakeJob[], glow = 0, dust: Float32Array;
     const past: GasMap[] = [], ground = (): M.Ground6 => ({ plan, sheet, more, bends });

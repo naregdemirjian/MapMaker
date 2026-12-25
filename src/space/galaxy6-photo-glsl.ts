@@ -69,13 +69,18 @@ Sheet made(vec2 p, float h) {
 }
 #ifdef OWN
 float g_steep = 0.0;          // (how steeply the bent edges rise at most where the sheet was last asked: a ray along the disc meets it none the less)
-Sheet sheet(vec2 p, float h) {
+Sheet ridden(vec2 p, float h) {
   if (u_bend.x == 0.0 && u_flare.x == 0.0) return made(p, h);
   float f = flareAt(p), b = bent(p), l = level(p), d = max(length(p) - u_bend.y, 0.0) / u_bend.y; g_steep = 2.5 * abs(u_bend.x) * d / u_bend.y; Sheet a = made(p, l + (h - b - l) / f);
   a.z = l + (a.z - l) * f + b; a.z2 = l + (a.z2 - l) * f + b; a.s *= f; a.s2 *= f; return a;
 }
 #else
-#define sheet made
+#define ridden made
+#endif
+#ifdef LIFTED
+Sheet sheet(vec2 p, float h) { float up = rise(p); Sheet a = ridden(p, h - up); a.z += up; a.z2 += up; return a; }
+#else
+#define sheet ridden
 #endif
 float stride(Sheet a, float e, float e2, float dz) {
 #ifdef OWN
@@ -111,11 +116,12 @@ const OWN = `
 ${BODIES}uniform sampler2D u_ball, u_halo; uniform vec4 u_ballAxes, u_haloAxes; uniform vec2 u_ballWay, u_haloWay; uniform float u_ballLight, u_haloLight;
 Oval ballOn(vec3 o, vec3 d, float blur) { return ovalOf(bodyOf(u_ballAxes, u_ballWay, u_ballAxes.w), u_ball, u_ballLight, o, d, blur); }
 float overMap(vec2 p) { float x = clamp((19.0 - length(p)) / 3.0, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
-// (D3021) a middle that is boxy from the side: its stars stand in two layers, one over and one under the plane: puffed up by a bar they part the further the farther out along it, up to four tenths of its length (from the side a peanut, or an X); without a bar they lie close, for a flat top. How far apart, and how deep each is for the one there was
+// (D3021, D3022) a middle that is boxy from the side: its stars stand in two layers, one over and one under the plane. Puffed up by a bar they are together at its middle, where the light is as deep as it is bright, and part farther out, most at three fifths of the bar: from the side one bright body with corners, a little pinched over its middle. Without a bar they lie close, for a flat top. How far apart, and how deep each is for the one there was
 uniform vec4 u_boxy;          // (how much, half the bar's length, the way it lies)
 vec2 puffed(vec2 p, float h) {
   if (u_boxy.x <= 0.0) return vec2(0.0, h); if (u_boxy.y <= 0.0) return vec2(0.75 * h * u_boxy.x * (1.0 - 0.35 * u_boxy.x), h * (1.0 - 0.35 * u_boxy.x));
-  float a = abs(dot(p, u_boxy.zw)) / (0.42 * u_boxy.y), b = dot(p, vec2(-u_boxy.w, u_boxy.z)) / (0.5 * u_boxy.y); return vec2(0.27 * u_boxy.y * u_boxy.x * a * exp(0.5 - 0.5 * a * a) * exp(-b * b), h * (1.0 - 0.4 * u_boxy.x * exp(-0.3 * a * a)));
+  float a = dot(p, u_boxy.zw) / u_boxy.y, b = dot(p, vec2(-u_boxy.w, u_boxy.z)) / (0.6 * u_boxy.y), s = a * a / 0.36 * exp(1.0 - a * a / 0.36), side = exp(-b * b);
+  return vec2(0.25 * u_boxy.y * u_boxy.x * s * side, length(vec2(h * (1.0 - 0.15 * u_boxy.x * s), 0.115 * u_boxy.y * u_boxy.x * sqrt(side) * exp(-0.5 * a * a))));
 }
 float inBody(vec2 p) { return u_ballLight > 0.0 ? overMap(p) * ballOn(vec3(p, 0.0), vec3(0.0, 0.0, 1.0), 0.0).all : 0.0; }
 #endif
@@ -380,7 +386,7 @@ void main() {
   ivec2 c = ivec2(gl_FragCoord.xy); vec2 n = vec2(textureSize(u_light, 0)); vec3 p = vec3(gl_FragCoord.xy / n * 40.0 - 20.0, 0.0); vec4 s = suns(c); uvec4 has = uvec4(0u); g_sooner = sooner(lightOver(c));
   vec4 high = vec4(1.2, 2.4, 3.0 * texelFetch(u_light, c, 0).z * u_unit, 0.7);
 #ifdef OWN
-  high.xyw = high.xyw * u_seenTo.x + u_seenTo.y; high.z *= 1.0 + u_boxy.x;
+  high.xyw = high.xyw * u_seenTo.x + u_seenTo.y; { vec2 pf = puffed(p.xy, high.z / 3.0); high.z = pf.x + 3.0 * pf.y; }
   if (u_ballLight > 0.0) high.z = max(high.z, min(4.0 * sqrt(dot(p, p) + 0.1 / (u_ballAxes.x * u_ballAxes.y)) * u_ballAxes.x / u_ballAxes.z, 16.0));
 #endif
   for (int kind = 0; kind < 4; kind++) {
@@ -433,7 +439,7 @@ uniform float u_fewer; uniform vec2 u_seenTo;
 #else
 #define HIGH 0.4
 #endif
-uniform highp sampler2D u_list; uniform highp usampler2D u_keys; uniform ivec2 u_row; uniform vec3 u_young; uniform float u_size;
+uniform highp sampler2D u_list; uniform highp usampler2D u_keys; uniform ivec2 u_row; uniform vec3 u_young; uniform float u_size, u_loose;
 struct Group { vec4 c; uint key; float age, suns, off; vec2 seen; };
 bool group(ivec2 at, out Group g) {
   if (at.x >= u_row.x || at.y * u_row.x + at.x >= u_row.y) return false;
@@ -444,7 +450,7 @@ bool group(ivec2 at, out Group g) {
   float e = clamp((u_young.x - length(g.c.xy)) / u_young.y, 0.0, 1.0); g.suns = e * e * (3.0 - 2.0 * e) * u_young.z * g.c.w * 64.0; if (g.suns <= 0.0) return false;
   vec4 l = lawAt(4, log(g.age), LN_AGE); g.seen = l.xy; g.off = l.z * g.suns; g.off = holds(g.key) ? g.off * one(g.age) : 0.0; if (g.off <= ONE_LEAST) g.off = 0.0; return true;
 }
-float wideOf(float age) { return min(0.026 + 0.0015 * age, 0.30) / u_size; }          // how far a loose group's stars stand from its middle: some 80 pc across when born; they drift apart until nothing of the group is left
+float wideOf(float age) { return min(0.026 + 0.0015 * age, 0.30) / u_loose; }          // how far a loose group's stars stand from its middle: some 80 pc across when born; they drift apart until nothing of the group is left
 float standing(uint key, int k) { return part(hsh(int(key), k, 1, 5001u)); }
 int upTo(float x, int all, uint key) { x = clamp(x, 0.0, 1.0) * float(all); int k = int(x); return k >= all ? all : k + (standing(key, k) < x - float(k) ? 1 : 0); }
 // of a bin's stars, the heaviest first: how many are to be seen, from which on
