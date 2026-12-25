@@ -197,12 +197,14 @@ void main() {
   c *= laid(length(to.xy) / b, to.z, t, t2); if (t.z > 0.0) c = torn(c, p, t2.y, lot);
   o = vec4(wanted(p, c * patchy(p, t2.y, lot, t.z > 0.0) * t.zw), 0.0, 0.0, 0.0);
 }`;
+/** The most a stretch of a stroke shines, against the mean of them all. */
+export const STARRIEST = 6;
 /** How much of its stars: its two amounts (Star birth's, Stars') as the picture's second and third number; some of its stretches shine, others are quiet, as galaxy6-touches.ts (`paintedClusters`) has it. */
 export const STARRY_FS = wavy(`${PLACE}
 void main() {
   vec2 p; vec4 t; float c = here(p, t); vec4 t2 = told(v_n, 2); uint lot = uint(t2.x + 0.5); vec2 k = p / (t2.y * t2.w);
   float un = 0.75 * pn(vec3(k + vec2(1.3, 4.1), 0.5), lot + 11u) + 0.65 * pn(vec3(2.7 * k + vec2(7.7, 2.9), 0.5), lot + 12u) + 0.35 * pn(vec3(7.0 * k + vec2(3.1, 9.3), 0.5), lot + 13u); vec2 a = vec2(${(0.9 * WILD.birth).toFixed(3)}, ${(0.6 * WILD.stars).toFixed(3)});          // (the older, the more evenly)
-  o = vec4(0.0, c * t.zw * min(exp(a * un - 0.55 * a * a), 6.0), 0.0);
+  o = vec4(0.0, c * t.zw * min(exp(a * un - 0.55 * a * a), ${STARRIEST.toFixed(1)}), 0.0);
 }`);
 /**
  * The smooth pictures the gas's contrast is evened out against, where something is painted: where the galaxy has little gas

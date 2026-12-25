@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { birthGround, brushOf, expectedRinged, gathered, groupBorn, ridgeOf, type Clusters6, type Group6 } from '../src/space/galaxy6-births.ts';
 import { foundation6 } from '../src/space/galaxy6-foundation.ts';
 import { packed, unpacked } from '../src/space/galaxy6-make.ts';
+import { givenBy, SOFT, Soft6, softLot, softTop } from '../src/space/galaxy6-soft.ts';
+import { STARRIEST } from '../src/space/galaxy6-touches-glsl.ts';
 import { groundKey, landKey, studioPlan, type Plan6 } from '../src/space/galaxy6-plan.ts';
 import { EXT, HIDES, RADIUS, type Make6 } from '../src/space/galaxy6-settings.ts';
 import { areaOf, bornIn, coverAt, coveredIn, COVERED, farthest, laidBy, LEVEL6, paintedClusters, strokesOf, tilesOf, withPainted, type Stroke6 } from '../src/space/galaxy6-touches.ts';
@@ -205,6 +207,22 @@ test('a smooth galaxy with something put in by hand: weighed as a disc, and what
   assert.ok(was.c.n > 100 && same > 0.97 * was.c.n && Math.abs(is.c.n - was.c.n) < 0.03 * was.c.n, `${same} of ${was.c.n} the same`);
   // (Old light and a tint change light alone: nothing is weighed anew for them)
   const old = studioPlan(addTouch(d, stroke({ what: 'old' }))); assert.equal('faded' in old.s, false); assert.equal(groundKey(old), groundKey(bare)); assert.ok(old.s.older!.faded! < 0.5); assert.equal('faded' in studioPlan(addTouch(LENS, stroke({ what: 'old' }))).s.older!, false); assert.equal('faded' in studioPlan(addTouch(LENS, stroke({ what: 'birth' }))).s, false);
+});
+
+test('the quick picture: the most that can be painted stays within a picture\'s numbers in every kind of galaxy, and each of its small maps is of the whole of it', () => {
+  for (const id of ['lens', 'm51', 'smooth', 'giant', 'fornax', 'df2', 'bcd', 'malin1']) {
+    const d = startOf(id), R = studioShape(d).radiusLy, pts = [-0.4, 0.24, 0.28, 0.4].map((v) => Math.round(v * R)), one = stroke({ what: 'birth', size: 0.07 * R, strength: 1, pts });
+    for (const times of [1, 40]) {
+      // (so many of both one on another, and that stretch shines the most it can)
+      const s = studioPlan(addTouch(d, one)).s, all = [0, times * STARRIEST * LEVEL6.birth, times * STARRIEST * LEVEL6.stars] as const, g = givenBy(s, (2 * EXT) / SOFT.lights, [0, 0.01 * times, 0.01 * times], all);
+      let own = 0, most = 0; for (let n = 0; n < g.n; n++) { own += g.give[3 * n + 1]; most += g.give[3 * n + 1] * (g.more[3 * n + 1] * all[1] + g.more[3 * n + 2] * all[2]); } assert.ok(most <= 3.01e4 && own > 0, `${id}, ${times} strokes: ${most.toExponential(1)} beside ${own.toExponential(1)}`);
+      // (that changes only how much the glow's map says, not what is born)
+      const plain = givenBy(s, (2 * EXT) / SOFT.lights, [0, 0.01 * times, 0.01 * times]), k = own / plain.give.reduce((t, v, i) => t + (i % 3 === 1 ? v : 0), 0); assert.equal(g.born, plain.born); assert.ok(g.give.every((v, i) => Math.abs(v - plain.give[i] * (i % 3 === 1 ? k : 1)) <= 1e-5 * v)); if (id === 'm51' && times === 1) assert.equal(k, 1);
+    }
+  }
+  const laid: Array<{ into: Pic; fs: string; values: () => Record<string, unknown> }> = [], pic = (w: number, h: number): Pic => ({ w, h }) as Pic, card = new Proxy({}, { get: (_, k) => (k === 'gl' ? new Proxy({}, { get: () => 0 }) : k === 'pic' ? pic : k === 'layers' ? (n: number) => pic(n, n) : k === 'pass' ? (_kind: string, into: Pic, _vs: string, fs: string, values: () => Record<string, unknown>) => { laid.push({ into, fs, values }); return {}; } : () => ({})) }) as ConstructorParameters<typeof Soft6>[0];
+  const p = studioPlan(addTouch(LENS, stroke({ what: 'birth' }))), f = foundation6(p.s, p.courses, SOFT.ground), soft = new Soft6(card, p.s, { ...f, born: undefined, top: softTop(p.s, f), uneven: softLot(p.s.lot) }, { ly: p.ly, pc: 60 }) as unknown as { stages: Array<[string, number, () => unknown]> };
+  for (const [, , work] of soft.stages.slice(0, 2)) work(); const gas = laid.filter((l) => l.fs.includes('u_threaded')); assert.equal(gas.length, 2); assert.ok(gas[0].into.w < gas[1].into.w); for (const g of gas) assert.deepEqual(g.values().u_size, [g.into.w, g.into.h]);
 });
 
 test('a ring of the largest galaxy is as bright as any other\'s: as many star groups as a card can draw, and so much heavier', () => {

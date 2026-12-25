@@ -36,7 +36,7 @@ const mapsOf = (f: Foundation6): Maps6 => ({ plan: halves(f.plan), sheet: halves
 export const GALAXY6_TASKS = {
   galaxy6Ground: (a: Ground): Kept6 => { const f = foundation6(a.s, a.courses, a.cells); return { ...mapsOf(f), ask: groundFor(f) }; },
   // (D3020: the studio's soft picture's: its foundation; what hangs on the lot alone)
-  galaxy6Soft: (a: Ground): Omit<SoftMaps6, 'uneven'> => { const f = foundation6(a.s, a.courses, a.cells); return { ...mapsOf(f), top: softTop(a.s, f), ...(f.born ? { born: { map: halves(f.born), mean: f.born.reduce((t, v) => t + v, 0) / f.born.length } } : {}) }; },
+  galaxy6Soft: (a: Ground): Omit<SoftMaps6, 'uneven'> => { const f = foundation6(a.s, a.courses, a.cells); return { ...mapsOf(f), top: softTop(a.s, f), ...(f.born ? { born: { map: halves(f.born), mean: f.born.reduce((t, v) => t + v, 0) / f.born.length, most: f.born.reduce((t, v) => Math.max(t, v), 0) } } : {}) }; },
   galaxy6Lot: (a: { lot: number }): Uint16Array[] => softLot(a.lot).map(halves),
   galaxy6Born: (a: { s: Make6; ask: Kept6['ask']; from: number; gas: GasMap[] }): Group6[] => { const g = birthGround(a.s, a.ask); return a.gas.map((m, i) => groupBorn(a.s, g, m, a.from + i)); },
   galaxy6Gather: (a: { s: Make6; groups: Group6[]; high?: High }): Born6 => listed(a.s, gathered(a.s, a.groups), a.high),

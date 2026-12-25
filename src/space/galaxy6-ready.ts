@@ -166,7 +166,7 @@ export class Ready6 {
     }
     this.near.pause();
     const { card, s } = this, m = this.making.made!, faintest = this.h.faintest + n * STEP_DEEPER, pic = card.pic(m.haze.w, m.haze.h, card.gl.RGBA16F, true), on = this.misting = { list: [] as Jobs6, at: { n: 0 }, pic };
-    on.list.push(...hazeJobs(card, s, m.more, m.gas, m.list, m.births.born, faintest, pic, m.ly, () => {}, m.kept, m.lain), once(() => { card.free(this.mist?.pic); this.mist = { step: n, pic, faintest }; this.misting = null; }));
+    on.list.push(...hazeJobs(card, s, m.more, m.gas, m.list, m.births.born, faintest, pic, m.ly, () => {}, m.kept, m.lain && { laid: m.lain, own: m.bare!.gas! }), once(() => { card.free(this.mist?.pic); this.mist = { step: n, pic, faintest }; this.misting = null; }));
     return on;
   }
   /**

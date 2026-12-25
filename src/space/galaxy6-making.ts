@@ -163,7 +163,7 @@ export class Making6 extends Staged6 {
       }],
       ['haze', 0.05, () => {
         haze = keep(card.pic(wide, wide, gl.RGBA16F, true));
-        return M.hazeJobs(card, s, more, gas, list, born.born, faintest, haze, o.ly, (w) => { glow = w.glow; dust = w.dust; }, kept, lain);
+        return M.hazeJobs(card, s, more, gas, list, born.born, faintest, haze, o.ly, (w) => { glow = w.glow; dust = w.dust; }, kept, lain && { laid: lain, own: bare!.gas! });
       }],
       ['clouds', 0.01, () => {
         const small = card.pic(CLOUDS, CLOUDS, gl.R16F, false);
