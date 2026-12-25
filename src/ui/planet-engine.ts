@@ -67,8 +67,9 @@ export const foundationState = (def: PlanetDefinition): 'kept' | 'made' | null =
  * A simulated planet's foundation (D269), for a planet of the second calculation: what was worked out for it at
  * every point. Read from the project where it is kept there (the planet is then as it was made, with nothing
  * simulated); otherwise made, given to the pipeline so that it stays, and kept with the project for next time.
+ * `keptOnly` (D5004): read where it is kept, never made.
  */
-export async function simFoundation(def: PlanetDefinition, opts: { onProgress?: (share: number) => void; signal?: AbortSignal } = {}): Promise<'kept' | 'made' | 'none'> {
+export async function simFoundation(def: PlanetDefinition, opts: { onProgress?: (share: number) => void; signal?: AbortSignal; keptOnly?: boolean } = {}): Promise<'kept' | 'made' | 'none'> {
   if (def.engine !== 2) return 'none';
   const p = planetPipeline(), params = simParams(def), key = foundationKey(def, params), project = foundationProject;
   if (p.hasAdopted(key)) return foundationFrom.get(key) ?? 'kept';
@@ -82,6 +83,7 @@ export async function simFoundation(def: PlanetDefinition, opts: { onProgress?: 
       }
     } catch { /* (Unreadable or damaged: made anew below, and written over.) */ }
   }
+  if (opts.keptOnly) return 'none';
   const f = await gatherFoundation(p, def, params, { signal: opts.signal, onProgress: (d, t) => opts.onProgress?.(d / Math.max(1, t)) });
   adoptFoundation(p, def, params, f);
   foundationFrom.set(key, 'made');

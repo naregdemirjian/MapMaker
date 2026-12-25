@@ -5,15 +5,16 @@ import { World, type Tx } from '../world-model/world.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import { worldSettings, spaceSettingsOf, simOf } from '../world-model/world-settings.ts';
 import { terrainLookOf } from '../terrain/look.ts';
-import { run, createWorldIn, type CommandResult } from './commands.ts';
+import { run, createWorldIn, setSimDefinition, type CommandResult } from './commands.ts';
 import { linkOf, linkProblem, writeLink } from './links.ts';
 import {
   orbitOf, starClassOf, onlyStar, EARTH_ORBIT, MOON_ORBIT, MIDDLE, EARTH_RADIUS, MOON_RADIUS, PLANET_COLOUR, MOON_COLOUR, OWN_LIMITS, MOST_BODIES, STAR_CLASSES,
   type OwnBody, type OwnKind, type OwnOrbit, type OwnSystem,
 } from '../space/own-system.ts';
-import { newDefinition, definitionProblems, definitionOf, canonicalDefinition, type PlanetDefinition, type StarSystemSpec, type StarSpec } from '../planet/model/definition.ts';
+import { newDefinition, definitionProblems, definitionOf, canonicalDefinition, climateSnapshot, type PlanetDefinition, type StarSystemSpec, type StarSpec } from '../planet/model/definition.ts';
 import { AU_KM } from '../space/solar.ts';
-import { starProperties, habitableZoneAu } from '../planet/model/physics.ts';
+import { starProperties, habitableZoneAu, derive } from '../planet/model/physics.ts';
+import { SOLAR_CONSTANT } from '../planet/model/units.ts';
 
 /** A body as the user gives it: what is left out is the usual (the Earth's orbit and size, the Moon's, a Sun in the middle). */
 export interface NewBody { kind: OwnKind; name: string; around?: number; orbit?: Partial<OwnOrbit>; radiusKm?: number; color?: string; star?: string }
@@ -179,6 +180,52 @@ export function createBodyMap(world: World, spaceId: string, bodyId: number, see
   const { space, sys } = systemFor(world, spaceId), body = sys.bodies.find((b) => b.id === bodyId);
   if (!body) throw new Error('That planet is no longer in the system.');
   return run(world, `Create the map of "${body.name}" of "${space.name}"`, (tx) => mapIn(tx, spaceId, sys, body, Math.max(1, Math.round(seed))));
+}
+
+/**
+ * (D5004) Where a planet's map and the planet of the system it is linked to have come apart. A map takes its star, its
+ * orbit and its size from the system once, when it is made: what is changed there later leaves it as it is, until the
+ * user takes it over (`takeFromSystem`). `def`: the map's planet with that taken over; `problem`: why it cannot be.
+ */
+export interface BodyNews {
+  /** The system's map. */
+  on: MapSpaceRow;
+  /** Another star or orbit (a moon: its planet's): whether its light differs (its strength, its star's heat, how it comes and goes in the year), and its year. */
+  climate: { light: boolean; year: boolean; was: BodyLight; now: BodyLight; def: PlanetDefinition; problem: string | null } | null;
+  /** Another radius, km. */
+  size: { was: number; now: number; def: PlanetDefinition; problem: string | null } | null;
+}
+/** The light a planet gets at its mean distance (times the Earth's), its star's heat (kelvin), its year (days), how stretched its orbit is. */
+export interface BodyLight { light: number; starK: number; days: number; e: number }
+
+/** What the system has otherwise than the planet's map linked to it (null: nothing; or it is no simulated planet, or not a planet or moon there). */
+export function bodyNews(world: World, space: MapSpaceRow | null | undefined): BodyNews | null {
+  const was = simOf(space), l = was ? linkOf(world, space!) : null, sys = l?.link.kind === 'body' ? ownSystemOn(l.on) : null;
+  const body = sys?.bodies.find((b) => b.id === l!.link.body);
+  if (!was || !l || !sys || !body || body.kind === 'star') return null;
+  const given = definitionForBody(sys, body, was.seed);
+  const taken = (part: Partial<PlanetDefinition>) => { const def: PlanetDefinition = { ...was, ...part, preset: 'custom' }; return { def, problem: definitionProblems(def)[0] ?? null }; };
+  // (Its land stays: the second calculation's does not hang on the light, D258; a planet of the first keeps the climate
+  // its history was made under, D161.)
+  const lit = taken({
+    star: given.star, orbit: { ...given.orbit, perihelionDeg: was.orbit.perihelionDeg },
+    ...(was.engine === 2 || was.history.climate ? {} : { history: { ...was.history, climate: climateSnapshot(was) } }),
+  });
+  const a = derive(was), b = derive(lit.def), far = (x: number, y: number) => Math.abs(x / y - 1) > 0.002;
+  const light = far(a.insolation, b.insolation) || far(a.stars[0].teffK, b.stars[0].teffK) || Math.abs(was.orbit.eccentricity - lit.def.orbit.eccentricity) > 0.002, year = far(a.yearDays, b.yearDays);
+  const say = (d: typeof a, p: PlanetDefinition): BodyLight => ({ light: (d.fluxSemiMajor + d.companionFlux) / SOLAR_CONSTANT, starK: d.stars[0].teffK, days: d.yearDays, e: p.orbit.eccentricity });
+  // (A system without a star says nothing of the light.)
+  const climate = (light || year) && sys.bodies.some((x) => x.kind === 'star') ? { light, year, was: say(a, was), now: say(b, lit.def), ...lit } : null;
+  const now = given.body.radiusKm, sized = taken({ body: { ...was.body, radiusKm: now } });
+  const size = Math.abs(now - was.body.radiusKm) >= 1 ? { was: was.body.radiusKm, now, ...sized, problem: sized.problem && 'The planet maker makes worlds of 500 to 20,000 km radius.' } : null;
+  return climate || size ? { on: l.on, climate, size } : null;
+}
+
+/** A linked planet's map given what the system has: its star and orbit (its land stays), or its size (its land is made anew). One step. */
+export function takeFromSystem(world: World, spaceId: string, what: 'climate' | 'size'): CommandResult<true> {
+  const space = world.get('map_space', spaceId), news = bodyNews(world, space), def = news?.[what]?.def;
+  if (!space || !news || !def) throw new Error('That map has it as its solar system has it.');
+  return { ...setSimDefinition(world, spaceId, def), label: `Give "${space.name}" the ${what === 'size' ? 'size' : 'light and year'} it has in "${news.on.name}"`, result: true };
 }
 
 /**

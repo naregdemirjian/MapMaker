@@ -3092,8 +3092,11 @@ try {
     await page.waitForFunction(() => document.querySelector('[data-testid=planet-preview]')?.getAttribute('data-planet') === 'earthlike:7');
     await h.screenshot('planet-dialog');
     await page.getByTestId('new-map-create').click();
+    // (D4029) Until its land is made the map is plain sea, and says so in one line.
+    await page.waitForFunction(() => /^Making the planet's land…/.test(document.querySelector('[data-testid=quick-note]')?.textContent ?? ''));
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastTerrain.colours, null, { timeout: 60000 });
+    assert.equal(await page.getByTestId('quick-note').count(), 0, 'made: nothing more to say');
     // An Earth-like planet takes the satellite look: its biomes worked out a moment after its heights (D100).
     await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastTerrain.cover, null, { timeout: 30000 });
     // A place of land and a place of sea on the planet, read from its heights; they are drawn differently.
@@ -5840,6 +5843,9 @@ try {
     await page.getByTestId('new-map-paleo').check();
     assert.match((await page.getByTestId('new-map-paleo-note').textContent()) ?? '', /540 million years ago to today/);
     await page.getByTestId('new-map-create').click();
+    // (D4031) Its small picture in the list of maps comes (once its row is in sight).
+    await page.locator('[data-testid^="map-row-"].sel').scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => (document.querySelector('[data-testid^="map-row-"].sel canvas') as HTMLCanvasElement | null)?.dataset.drawn !== undefined, null, { timeout: 60_000 });
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     // At Pangaea, its moment named; the timeline over all of deep time.
     await page.waitForFunction(() => /250 million years ago · Permo-Triassic Boundary/.test(document.querySelector('[data-testid=paleo-note]')?.textContent ?? ''));
@@ -6153,6 +6159,17 @@ try {
     assert.match(await text('studio-override-year'), /my own value/);
     await page.getByTestId('studio-override-year-on').uncheck();
     assert.equal(await text('studio-readout-year'), kepler);
+    // (D4025) A second star: close by (the planet round both, in a shorter year), far off (the year as before), taken away.
+    assert.equal(await page.getByTestId('studio-star2').count(), 0);
+    const alone = await text('studio-readout-star');
+    await page.getByTestId('studio-add-star').click();
+    assert.match(await text('studio-readout-star'), /^A yellow star like the Sun and an orange star, together [\d.]+ × the Sun's light$/);
+    assert.ok(parseFloat(await text('studio-readout-year')) < parseFloat(kepler) * 0.9, await text('studio-readout-year'));
+    await page.getByTestId('studio-control-star2Where').selectOption('companion');
+    assert.equal(await text('studio-readout-year'), kepler);
+    assert.equal(await text('studio-value-star2Distance'), '100');
+    await page.getByTestId('studio-star2-remove').click();
+    assert.deepEqual([await text('studio-readout-year'), await text('studio-readout-star'), await page.getByTestId('studio-star2').count()], [kepler, alone, 0]);
     // A shorter history, for the test: 200 million years.
     await page.getByTestId('studio-step-history').click();
     await page.getByTestId('studio-control-span').fill('408');
@@ -6206,6 +6223,17 @@ try {
     assert.equal(await page.getByTestId('studio-status').count(), 0);
     assert.ok(differ(land0, await landOf()) < 0.02, `the same land and sea under another climate (${differ(land0, await landOf()).toFixed(3)})`);
     await page.getByTestId('studio-control-clouds').fill('500');
+    await page.waitForFunction((was) => (document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement).dataset.drawn === was, first, { timeout: 120_000 });
+    // (D4027) The air's other gases beside carbon dioxide: nitrogen the rest, never more than the whole air, no history made for them.
+    const gas = async (id: string, v: string) => { await page.getByTestId(`studio-value-${id}`).click(); await page.getByTestId(`studio-type-${id}`).fill(v); await page.getByTestId(`studio-type-${id}`).press('Enter'); };
+    assert.deepEqual([await text('studio-value-co2'), await text('studio-air-rest')], ['10,000 parts in a million', 'The rest, 77 %, is nitrogen.']);
+    await gas('co2', '970000');
+    assert.equal(await text('studio-value-co2'), '781,198 parts in a million', 'as much as there is room for');
+    assert.match(await text('studio-air-rest'), /^These gases fill the whole air/);
+    await gas('co2', '10000'); await gas('o2', '0'); await gas('ch4', '1000');
+    assert.deepEqual([await text('studio-value-o2'), await text('studio-value-ch4'), await text('studio-air-rest')], ['0 parts in a million', '1,000 parts in a million', 'The rest, 98 %, is nitrogen.']);
+    assert.equal(await page.getByTestId('studio-progress').count(), 0, 'no history made for the gases');
+    await gas('ch4', '1.9'); await gas('o2', '209500');
     await page.waitForFunction((was) => (document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement).dataset.drawn === was, first, { timeout: 120_000 });
     // A setting the land is made from (the plates): the land made again by itself, said over the picture meanwhile.
     await page.getByTestId('studio-step-interior').click();
@@ -6398,6 +6426,9 @@ try {
     await page.getByTestId('planet-studio').waitFor({ state: 'detached' });
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return !!s.terrainOf(s.world.get('map_space', s.spaceId)); }, null, { timeout: 180_000 });
     await page.waitForFunction(() => { const n = document.querySelector('[data-testid=sim-note]'); return n?.textContent === 'Today' && /^(Testa Prime, simulated|$)/.test(n.getAttribute('title') ?? ''); });
+    // (D4031) Its small picture in the list of maps comes (once its row is in sight), however long its history took to make.
+    await page.locator('[data-testid^="map-row-"].sel').scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => (document.querySelector('[data-testid^="map-row-"].sel canvas') as HTMLCanvasElement | null)?.dataset.drawn !== undefined, null, { timeout: 60_000 });
     const r = await page.evaluate(() => {
       const m = (window as any).__mapmaker, s = m.store, space = s.world.get('map_space', s.spaceId);
       const now = s.terrainOf(space, m.bench.gregorian.parse('2000').instant), then = s.terrainOf(space, m.bench.gregorian.parse('150 Ma').instant);

@@ -8,6 +8,7 @@
 // every time. Which rivers there are, where they run cell by cell and the water they carry do not change; nor what
 // is reckoned cell by cell (the land rivers water): only the lines drawn, exported and followed by the smart brushes.
 import type { RiverLines } from './rivers.ts';
+import { whole, type Steps } from './pieces.ts';
 
 /** (D344) The bends' sizes: each an octave of the field, its wavelength (km) and how far it moves a place (km). */
 export const RIVER_BENDS: ReadonlyArray<{ km: number; by: number }> = [
@@ -57,9 +58,15 @@ export function bendAt(lon: number, lat: number, radiusKm: number, bends = RIVER
  * by the field (`bendAt`); the water carried, evenly between. `radiusKm`: the planet's.
  */
 export function withBends(r: RiverLines, radiusKm = 6371, bends = RIVER_BENDS): RiverLines {
+  return whole(bendSteps(r, radiusKm, bends));
+}
+
+/** The same in steps of 64 points (D1166), for whoever runs them in pieces. */
+export function* bendSteps(r: RiverLines, radiusKm = 6371, bends = RIVER_BENDS): Steps<RiverLines> {
   const kmPerDeg = (Math.PI * radiusKm) / 180;
   const lines: GeoJSON.Position[][] = [], flows: number[][] = [];
-  r.lines.coordinates.forEach((line, q) => {
+  let points = 0;
+  for (const [q, line] of r.lines.coordinates.entries()) {
     const flow = r.flows?.[q], out: GeoJSON.Position[] = [], f: number[] = [];
     const put = (lon: number, lat: number, w: number) => {
       const [e, n] = bendAt(lon, lat, radiusKm, bends), c = Math.max(0.05, Math.cos((lat * Math.PI) / 180));
@@ -73,12 +80,13 @@ export function withBends(r: RiverLines, radiusKm = 6371, bends = RIVER_BENDS): 
       for (let p = 0; p < pieces; p++) {
         const t = p / pieces;
         put(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, flow ? flow[i] + (flow[i + 1] - flow[i]) * t : 0);
+        if (!(++points & 63)) yield;
       }
     }
     const last = line[line.length - 1];
     put(last[0], last[1], flow ? flow[flow.length - 1] : 0);
     lines.push(out);
     flows.push(f);
-  });
+  }
   return { lines: { type: 'MultiLineString', coordinates: lines }, ranks: r.ranks, ...(r.flows ? { flows } : {}) };
 }

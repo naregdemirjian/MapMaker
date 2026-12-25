@@ -8,6 +8,7 @@
 // character (and the colours) of a few kinds of world; a barren moon gets craters, a gas giant bands.
 import type { ElevationGrid } from './grid.ts';
 import type { TerrainPalette } from './look.ts';
+import { inPieces, whole, type Steps } from './pieces.ts';
 
 export type PlanetPreset = 'earthlike' | 'desert' | 'ocean' | 'ice' | 'volcanic' | 'moon' | 'gas';
 
@@ -117,22 +118,26 @@ export const PLANET_WIDTH = 2048, PLANET_HEIGHT = 1024;
 
 /** Makes a planet's heights (a couple of seconds' work for the default size; see generatePlanetAsync). */
 export function generatePlanet(params: PlanetParams, width = PLANET_WIDTH, height = PLANET_HEIGHT): ElevationGrid {
-  const g = startPlanet(params, width, height);
-  for (let j = 0; j < height; j++) g.row(j);
-  return g.finish();
+  return whole(planetSteps(params, width, height));
 }
 
-/** The same, a few rows at a time, letting the interface breathe in between. */
-export async function generatePlanetAsync(params: PlanetParams, width = PLANET_WIDTH, height = PLANET_HEIGHT, onProgress?: (done: number) => void): Promise<ElevationGrid> {
-  const g = startPlanet(params, width, height);
+/** The same, a few rows at a time, letting the interface breathe in between (D1165: by time, its end too). */
+export function generatePlanetAsync(params: PlanetParams, width = PLANET_WIDTH, height = PLANET_HEIGHT, onProgress?: (done: number) => void): Promise<ElevationGrid> {
+  return inPieces(planetSteps(params, width, height, onProgress));
+}
+
+function* planetSteps(params: PlanetParams, width: number, height: number, onProgress?: (done: number) => void): Steps<ElevationGrid> {
+  const g = yield* startPlanet(params, width, height);
   for (let j = 0; j < height; j++) {
-    g.row(j);
-    if (j % 48 === 47) { onProgress?.(j / height); await new Promise((r) => setTimeout(r, 0)); }
+    // (A row in parts: whole, it is several milliseconds' work until the browser has made this code fast.)
+    for (let i = 0; i < width; i += 512) { if (i) yield; g.row(j, i, Math.min(width, i + 512)); }
+    // (What is told draws the interface anew: a turn of its own.)
+    if (onProgress && j % 48 === 47) { yield 'rest'; onProgress(j / height); yield 'rest'; } else yield;
   }
-  return g.finish();
+  return yield* g.finish();
 }
 
-function startPlanet(params: PlanetParams, width: number, height: number): { row: (j: number) => void; finish: () => ElevationGrid } {
+function* startPlanet(params: PlanetParams, width: number, height: number): Steps<{ row: (j: number, from: number, to: number) => void; finish: () => Steps<ElevationGrid> }> {
   const rnd = random(params.seed * 7919 + 17);
   const noise = simplex3(params.seed), warpX = simplex3(params.seed + 101), warpY = simplex3(params.seed + 202), warpZ = simplex3(params.seed + 303);
   const shape = simplex3(params.seed + 404);
@@ -156,13 +161,13 @@ function startPlanet(params: PlanetParams, width: number, height: number): { row
   // Where the coast will roughly be (the continents' value at the share of sea asked for, from a sample):
   // mountains and ridges are weighed by how far inland a place is.
   const sample: number[] = [];
-  for (let k = 0; k < 4096; k++) { const z = 2 * rnd() - 1, a = 2 * Math.PI * rnd(), r = Math.sqrt(1 - z * z); sample.push(continent(r * Math.cos(a), r * Math.sin(a), z)); }
+  for (let k = 0; k < 4096; k++) { const z = 2 * rnd() - 1, a = 2 * Math.PI * rnd(), r = Math.sqrt(1 - z * z); sample.push(continent(r * Math.cos(a), r * Math.sin(a), z)); if (k % 512 === 511) yield; }
   sample.sort((a, b) => a - b);
   const coast = sample[Math.min(sample.length - 1, Math.floor(params.sea * sample.length))];
   const smooth = (e0: number, e1: number, v: number) => { const t = Math.min(1, Math.max(0, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-  const row = (j: number) => {
+  const row = (j: number, from: number, to: number) => {
     const lat = Math.PI / 2 - ((j + 0.5) / height) * Math.PI, cl = Math.cos(lat), sl = Math.sin(lat);
-    for (let i = 0; i < width; i++) {
+    for (let i = from; i < to; i++) {
       const lon = ((i + 0.5) / width) * 2 * Math.PI - Math.PI;
       const x = cl * Math.cos(lon), y = cl * Math.sin(lon), z = sl;
       let v: number;
@@ -197,19 +202,20 @@ function startPlanet(params: PlanetParams, width: number, height: number): { row
       raw[j * width + i] = v;
     }
   };
-  const finish = (): ElevationGrid => {
-    if (moon) craters(raw, width, height, random(params.seed * 31 + 7), params.roughness);
+  const finish = function* (): Steps<ElevationGrid> {
+    if (moon) yield* craterSteps(raw, width, height, random(params.seed * 31 + 7), params.roughness);
     // The sea: the level under which the share of the surface asked for lies (weighted by area), from
     // a fine histogram of the heights.
     const n = raw.length;
     let lo = Infinity, hi = -Infinity;
-    for (let k = 0; k < n; k++) { if (raw[k] < lo) lo = raw[k]; if (raw[k] > hi) hi = raw[k]; }
+    for (let k = 0; k < n; k++) { if (raw[k] < lo) lo = raw[k]; if (raw[k] > hi) hi = raw[k]; if (k % width === width - 1) yield; }
     const BINS = 1 << 16, bins = new Float64Array(BINS), span = Math.max(1e-9, hi - lo);
     let total = 0;
     for (let j = 0; j < height; j++) {
       const wgt = Math.cos(Math.PI / 2 - ((j + 0.5) / height) * Math.PI);
       total += wgt * width;
       for (let i = 0, k = j * width; i < width; i++, k++) bins[Math.min(BINS - 1, Math.floor(((raw[k] - lo) / span) * BINS))] += wgt;
+      yield;
     }
     let level = lo - 1e-6;
     if (params.sea > 0) {
@@ -228,6 +234,7 @@ function startPlanet(params: PlanetParams, width: number, height: number): { row
         if (lat > from && m > 0) m += 2600 * Math.min(1, (lat - from) / 12);
       }
       data[k] = Math.max(-11000, Math.min(9000, Math.round(m)));
+      if (k % width === width - 1) yield;
     }
     return { width, height, step: 1, data };
   };
@@ -236,6 +243,10 @@ function startPlanet(params: PlanetParams, width: number, height: number): { row
 
 /** Craters on a barren world: many small, a few large; a bowl with a raised rim. */
 export function craters(raw: Float32Array, width: number, height: number, rnd: () => number, roughness: number): void {
+  whole(craterSteps(raw, width, height, rnd, roughness));
+}
+
+function* craterSteps(raw: Float32Array, width: number, height: number, rnd: () => number, roughness: number): Steps<void> {
   const count = Math.round(300 + 500 * roughness);
   for (let c = 0; c < count; c++) {
     const z = 2 * rnd() - 1, a = 2 * Math.PI * rnd(), r = Math.sqrt(1 - z * z);
@@ -258,6 +269,7 @@ export function craters(raw: Float32Array, width: number, height: number, rnd: (
         // A bowl inside, a rim just outside, fading to nothing.
         raw[j * width + i] += u < 1 ? depth * (u * u - 1) + 0.25 * depth : 0.25 * depth * Math.exp(-(((u - 1) / 0.25) ** 2));
       }
+      yield;
     }
   }
 }

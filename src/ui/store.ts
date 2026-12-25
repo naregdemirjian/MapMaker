@@ -37,7 +37,7 @@ import { simMapCover, simWholeCover } from './mapcolour-sim.ts';
 import { ownRock } from './mapcolour-source.ts';
 import { ReliefColouring } from './relief-colouring.ts';
 import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, coverMade, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
-import { climateOf } from '../terrain/biomes.ts';
+import { landClimateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
 import type { EffectItem } from '../render-engine/effects-catalogue.ts';
 /** (D533, looks-86) A setting of the drawing tools kept on this computer from one session to the next (the first if none, or unreadable). */
@@ -1712,8 +1712,13 @@ export class AppStore {
 
   /** Generated planets' heights by their settings (D97), made on first use. */
   private planets = new Map<string, ElevationGrid | 'making'>();
-  /** A planet being made: how far along (0 to 1), for the interface. */
-  planetProgress: number | null = null;
+  /** The planets being made, by key: how far along each is (0 to 1). */
+  private planetShares = new Map<string, number>();
+  /** (D4029) How far along the making of a map's quick planet is (0 to 1), said on the map meanwhile; null once it is made, and for every other map. */
+  planetMaking(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind'> | null | undefined): number | null {
+    const params = terrainSourceOf(space) === 'planet' ? planetOf(space) : null;
+    return params ? this.planetShares.get(planetKey(params)) ?? null : null;
+  }
 
   /**
    * The terrain a map has, if it is ready: Earth's (D94) or a generated planet's (D97). What is not
@@ -1753,10 +1758,10 @@ export class AppStore {
 
   private makePlanet(params: PlanetParams, key: string): void {
     this.planets.set(key, 'making');
-    this.planetProgress = 0;
-    planetTerrain(params, (done) => { this.planetProgress = done; this.notify(); }).then(
-      (g) => { this.planets.set(key, g); this.planetProgress = null; this.notify(); },
-      (e: Error) => { this.planets.delete(key); this.planetProgress = null; this.toast(e.message, 'error'); },
+    this.planetShares.set(key, 0);
+    planetTerrain(params, (done) => { this.planetShares.set(key, done); this.notify(); }).then(
+      (g) => { this.planets.set(key, g); this.planetShares.delete(key); this.notify(); },
+      (e: Error) => { this.planets.delete(key); this.planetShares.delete(key); this.toast(e.message, 'error'); },
     );
   }
 
@@ -1802,7 +1807,7 @@ export class AppStore {
     const params = source === 'planet' ? planetOf(space) : null;
     if (!params) return null;
     const radiusKm = (space?.radius_m ?? 6371008.8) / 1000;
-    const simple = coverSoon(ground.grid, ground.key, radiusKm, climateOf(params), () => this.notify(), own);
+    const simple = coverSoon(ground.grid, ground.key, radiusKm, landClimateOf(params), () => this.notify(), own);
     if (own) return simple;
     // Coloured by the climate models (D169), once worked out (the simple colours meanwhile).
     if (terrainLook(space)?.climate) return this.quickCoverFor(params, radiusKm, ground) ?? simple;
@@ -1825,7 +1830,7 @@ export class AppStore {
       return set ? coverAt(set, age ? Number(age[1]) : 0) : null;
     }
     const params = source === 'planet' ? planetOf(space) : null;
-    return params ? coverMade(ground.key, (space?.radius_m ?? 6371008.8) / 1000, climateOf(params), !own) : null;
+    return params ? coverMade(ground.key, (space?.radius_m ?? 6371008.8) / 1000, landClimateOf(params), !own) : null;
   }
 
   private quickCovers = new Map<string, TerrainCover | 'making' | 'none'>();

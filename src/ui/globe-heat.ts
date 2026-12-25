@@ -59,8 +59,8 @@ export function mayGlow(def: PlanetDefinition): boolean {
  * (D1013; widened in D1062) Whether an own planet with nothing drawn on it opens as photographed: where the photograph
  * has what its map has not. At first only where its ground may glow or it has no air; with its own weather (step 3:
  * its clouds and their shadows) a planet with air is the richer picture as photographed too: every planet of the
- * Planet Studio's that has weather, and a quick planet but for three kinds whose photograph is not their map's equal
- * yet (`PHOTO_LATER`). A planet without any of the three (its clouds set to none, say) and a map that is no planet
+ * Planet Studio's that has weather, and a quick planet but for a kind whose photograph is not its map's equal
+ * (`PHOTO_LATER`). A planet without any of the three (its clouds set to none, say) and a map that is no planet
  * open as their map, as before. "Your map" is one choice away, its ground clear of clouds.
  */
 export function photoFirst(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'kind' | 'name'>): boolean {
@@ -71,11 +71,10 @@ export function photoFirst(space: Pick<MapSpaceRow, 'settings' | 'radius_m' | 'k
   return noAir || (!!quick && !PHOTO_LATER.includes(quick.preset));
 }
 /**
- * (D1062) Quick planets that still open as their map: an Ice planet and a Volcanic one, whose land by the climate
- * models (the photograph's ground, D169) is dark rock where their map has ice or red ground, so that the planet's
- * kind is lost in the photograph. (D1068: a gas giant no longer: its photograph has its own bands under its own air.)
+ * (D1062) Quick planets that open as their map: a kind whose land, photographed, has lost what its map shows. None now:
+ * an Ice planet's and a Volcanic one's has its kind's own ice and red ground (D4028; D1068 for a gas giant's bands).
  */
-export const PHOTO_LATER: ReadonlyArray<string> = ['ice', 'volcanic'];
+export const PHOTO_LATER: ReadonlyArray<string> = [];
 
 /** A stage's product, as the planet's pipeline gives it. */
 type Data = Record<string, unknown>;

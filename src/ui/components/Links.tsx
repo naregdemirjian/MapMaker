@@ -20,7 +20,7 @@ import { placeNow, showPlaceOf, placeAtViewOf, turnPlaceTo } from '../map-place-
 import type { MapSpaceRow } from '../../world-model/schema.ts';
 import { ownSystemOn, linkMapAsNewBody, bodyOfMap, bodyFrom, bodyProblem, mapProblem, type NewBody } from '../../domain/own-system.ts';
 import { orbitOf, type OwnOrbit } from '../../space/own-system.ts';
-import { OrbitFields, orbitForm, orbitFromForm, usualOrbit, makeBodyMapNow, type OrbitForm, type OrbitExtra } from './OwnSystem.tsx';
+import { BodyNewsLines, OrbitFields, orbitForm, orbitFromForm, usualOrbit, makeBodyMapNow, type OrbitForm, type OrbitExtra } from './OwnSystem.tsx';
 import { Icon } from './Icon.tsx';
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -85,6 +85,7 @@ export function MapLinkGroup() {
           <button className="small" onClick={() => s.askLink({ mode: 'map', spaceId: sp.id })} data-testid="map-link-change">Change the link…</button>
           <button className="small" onClick={() => s.execute((wd) => unlinkMap(wd, sp.id))} data-testid="map-link-unlink" title="Takes the link away and nothing else: both maps and the thing stay">Unlink</button>
         </div>
+        <BodyNewsLines mapId={sp.id} own />
         {canPlace(w, sp) && <MapPlaceLine spaceId={sp.id} />}
         {/* (D551, views-104) The globe's reach is said when the link is made, and in the globe's own hint: not here. */}
         {sort === 'planet' && (globeScope(sp) === 'invented' || reach !== 'moon') && <span hidden data-testid="map-link-globe" />}
@@ -174,6 +175,7 @@ export function ThingMaps({ thing }: { thing: LinkThing }) {
           </div>
         );
       })}
+      {ownBody && maps.map((m) => <BodyNewsLines key={m.id} mapId={m.id} />)}
       <div className="link-actions">{actions}</div>
     </PropGroup>
   );

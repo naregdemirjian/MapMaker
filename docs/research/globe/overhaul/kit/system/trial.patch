@@ -1,0 +1,952 @@
+diff -ruN clean/src/globe3d/bodies-frame.ts copy/src/globe3d/bodies-frame.ts
+--- clean/src/globe3d/bodies-frame.ts
++++ copy/src/globe3d/bodies-frame.ts
+@@ -3,10 +3,10 @@
+ // the middle of the body it falls on, worked out here in doubles; light as shown (the camera's gain already in it).
+ import * as A from './astro.ts';
+ import type { Vec3 } from './astro.ts';
+-import type { Atmosphere } from './renderer.ts';
++import type { Atmosphere, Mat3 } from './renderer.ts';
+ import type { World } from './worlds.ts';
+ import { FACE_CONTRAST, FACE_SHOWN, FACE_TRUE, GLARE_UNTIL, TRUE_STAR, starColour, starFace, starThrough } from './light.ts';
+-import { SELF, keeps, lampOf, nightLamps, ringLight, shadesNow, worldBall, worthDrawing, type Around, type Ball, type Sun } from './bodies.ts';
++import { BALL_TRUE, POINT_HELD, POINT_UNTIL, SELF, keeps, lampOf, nightLamps, ringLight, shadesNow, worldBall, worthDrawing, type Around, type Ball, type Seen, type Sun } from './bodies.ts';
+ 
+ const { add, sub, scale, dot, len, normalize } = A;
+ const RAD = Math.PI / 180;
+@@ -15,6 +15,14 @@
+ 
+ export const MORE = 4, FACES = 2, BALLS = 8, SHADES = 8, RING_ROWS = 16, RING_HOURS = 9;
+ 
++/** (Step 6a) What a ball wears: its layer of the picture of faces, the turning from the globe's axes onto its world's own, and what its light is made to match its full drawing by. */
++export interface Face { layer: number; turn: Mat3; match: Vec3; /** How deep its air is, straight down (optical depth, by colour). */ air: Vec3 }
++/**
++ * (Step 6a) A ball whose world's pictures are on the card: that world drawn in full by its own program, by itself and small,
++ * and laid in the ball's place. Its layer and how much of it is used, the way that picture looks (on the frame's axes) and
++ * the tangent of half its width, how high its air reaches (in radii), the gain it was drawn with; how much of it has come.
++ */
++export interface OwnPicture { layer: number; share: number; right: Vec3; up: Vec3; fwd: Vec3; tan: number; top: number; gain: number; came: number }
+ export interface Glare { at: [number, number]; E: Vec3; disc2: number }
+ export interface Bodies {
+   /** Further lights on the ground: the further suns first, then the strongest neighbours. */
+@@ -25,7 +33,7 @@
+   faces: Array<{ c: Vec3; R: number; L: Vec3; cap: number; contrast: number; limb: number; tint: Vec3 }>;
+   glares: Glare[];
+   /** The farthest first. */
+-  balls: Array<{ c: Vec3; R: number; col: Vec3; rock: boolean; rim: number; suns: Array<{ p: Vec3; R: number; E: Vec3 }>; lamp: { to: Vec3; wide: number; E: Vec3 } | null }>;
++  balls: Array<{ c: Vec3; R: number; col: Vec3; rock: boolean; rim: number; suns: Array<{ p: Vec3; R: number; E: Vec3 }>; lamp: { to: Vec3; wide: number; E: Vec3 } | null; face: Face | null; there: number; pic: OwnPicture | null; picLight: number }>;
+   shades: Array<{ sun: number; on: number; s: Vec3; Rs: number; b: Vec3; Rb: number; air: number }>;
+   points: Array<{ to: Vec3; light: Vec3 }>;
+   /** The rings' light on the ground by its height over their plane (rows, from the south pole) and its hour from the star's (across, 0 to 12). */
+@@ -64,6 +72,14 @@
+   project(p: Vec3): [number, number] | null;
+   /** For the table of costs: parts left out. */
+   without?: string[];
++  /** (Step 6a) No world is drawn in full (the frame's own is a speck): nothing lights it, nothing throws a shadow on it. */
++  open?: boolean;
++  /** (Step 6a) What the balls wear (by body), and the world's own ball, as much of it as is still there over the world. */
++  faces?: (id: number) => Face | null;
++  pics?: (id: number) => OwnPicture | null;
++  over?: { ball: Ball; there: number } | null;
++  /** (Step 6a) How the sky's stars are written (the look's gain, and in true light the law of a star's own): a body too small for a ball is written as one, and its ball takes over from that. */
++  sky?: { gain: number; law: { k: number; invAt: number; power: number; floor: number } | null };
+ }
+ 
+ export function bodiesFrame(q: BodiesAsk): Bodies {
+@@ -92,28 +108,42 @@
+   const t = Math.tan((cam.fov * RAD) / 2), corner = Math.atan(t * Math.hypot(1, H / W));
+   const seen = worthDrawing(around, eye, cam.fov, W, (to, r) => Math.atan2(len(A.cross(to, cam.fwd)), dot(to, cam.fwd)) < corner + asin(r / len(to)) + 0.01);
+   const drawn = no('balls') ? [] : seen.balls.slice(0, BALLS).sort((a, b) => b.km - a.km);
++  // (Step 6a) How many times as bright a small ball is drawn, so that it takes over from its point of light (bodies.ts POINT_UNTIL).
++  const pointLight = (E: number) => { const l = starLightFor(E), m = q.sky!.law; return l * q.sky!.gain * (m ? Math.max(m.floor, m.k * Math.pow(l * m.invAt, m.power)) : 1); };
++  const area = (dots: number) => Math.PI * ((dots * t) / W) ** 2, white = q.eye === 'visible' ? 0.55 : 3;
++  const bright = (s: Seen) => {
++    if (!q.sky || !(s.lamp.E > 0) || s.dots >= BALL_TRUE) return 1;
++    const own = (s.lamp.E * gain) / area(s.dots), start = Math.min(white, pointLight(s.lamp.E * Math.min(1, POINT_HELD / s.dots) ** 2) / area(POINT_UNTIL));
++    return Math.max(1, (start / own) ** (1 - Math.max(0, Math.log(s.dots / POINT_UNTIL) / Math.log(BALL_TRUE / POINT_UNTIL))));
++  };
+   const slot = new Map(drawn.map((s, i) => [s.index, i]));
+   const world = worldBall(w, q.self?.hue, q.self?.albedo);
+-  const all: Ball[] = [world, ...around.balls];
+-  const balls: Bodies['balls'] = drawn.map(({ index, to }) => {
+-    const b = around.balls[index];
++  const all: Ball[] = q.open ? around.balls : [world, ...around.balls];
++  // (Step 6a: the world's own ball over it, while it comes in full, in its place among the others by how far off it is.)
++  const own = q.over && q.over.there > 0 ? { b: q.over.ball, to: scale(eye, -1), there: q.over.there, km: len(eye) } : null;
++  // (A ball flown to comes in as its point of light goes out.)
++  const points0 = new Map(seen.points.map((p) => [p.index, p.share ?? 1]));
++  const list = [...drawn.map((s) => ({ b: around.balls[s.index], to: s.to, km: s.km, there: 1 - (points0.get(s.index) ?? 0), k: bright(s) })), ...(own ? [{ ...own, k: 1 }] : [])];
++  if (own) { list.sort((a, b) => b.km - a.km); if (list.length > BALLS) list.splice(0, list.length - BALLS); slot.clear(); list.forEach((x, i) => { const k = around.balls.indexOf(x.b); if (k >= 0) slot.set(k, i); }); }
++  const balls: Bodies['balls'] = list.map(({ b, to, there, k }) => {
++    const pic = b === q.over?.ball ? null : q.pics?.(b.id) ?? null;
+     // What lights its dark side most: the world, or another ball.
+     let best: Bodies['balls'][number]['lamp'] = null, most = 0;
+     for (const o of all) {
+-      if (o === b) continue;
++      if (o === b || (o === world && b === q.over?.ball)) continue;
+       const l = lampOf(o, suns, b.at, [{ at: b.at, R: b.R }]);
+-      if (l.E > most) { most = l.E; best = { to: sub(o.at, b.at), wide: l.wide, E: lit(l.hue, l.E) }; }
++      if (l.E > most) { most = l.E; best = { to: sub(o.at, b.at), wide: l.wide, E: scale(lit(l.hue, l.E), k) }; }
+     }
+     return {
+       c: to, R: b.R, col: scale(b.hue, b.albedo), rock: b.surface === 'rock', rim: b.surface === 'soft' ? 0.004 : 0,
+-      suns: suns.map((s) => ({ p: sub(s.at, b.at), R: s.R, E: scale(tint(starColour(s.teffK)), s.S * (len(s.at) / len(sub(s.at, b.at))) ** 2 * gain) })),
+-      lamp: no('lamps') ? null : best,
++      suns: suns.map((s) => ({ p: sub(s.at, b.at), R: s.R, E: scale(tint(starColour(s.teffK)), s.S * (len(s.at) / len(sub(s.at, b.at))) ** 2 * (b.glow ?? 1) * k * gain) })),
++      lamp: no('lamps') ? null : best, face: q.faces?.(b.id) ?? null, there, pic, picLight: pic ? (k * gain) / pic.gain : 1,
+     };
+   });
+ 
+   // ---- the shadows that touch the world or a ball drawn, now
+   const shades: Bodies['shades'] = no('shades') ? [] : shadesNow({ suns, balls: around.balls }, self.R, suns.length)
+-    .filter((s) => s.on === SELF || slot.has(s.on))
++    .filter((s) => (s.on === SELF ? !q.open : slot.has(s.on)) && !(q.open && s.by === SELF))
+     .sort((a, b) => (a.on === SELF ? 0 : 1) - (b.on === SELF ? 0 : 1))   // (those on the world first)
+     .slice(0, SHADES)
+     .map((s) => {
+@@ -124,7 +154,7 @@
+ 
+   // ---- the neighbours' light on the world's night
+   let air = no('air') ? 0 : suns.length - 1;
+-  if (!no('lamps')) for (const l of nightLamps(around, self.R, MORE - (suns.length - 1))) {
++  if (!no('lamps') && !q.open) for (const l of nightLamps(around, self.R, MORE - (suns.length - 1))) {
+     const e = l.E / S;
+     if (shown(e) < 2e-3 * S * q.day) continue;
+     more.push({ p: scale(l.from, l.km), E: lit(l.hue, l.E), ang: Math.max(l.wide, 1e-3) });
+@@ -146,7 +176,7 @@
+   }
+ 
+   // ---- points of light, for those too small to be a ball
+-  const points: Bodies['points'] = no('points') ? [] : seen.points.map((p) => ({ to: p.to, light: scale(p.lamp.hue, starLightFor(p.lamp.E)) }));
++  const points: Bodies['points'] = no('points') ? [] : seen.points.map((p) => ({ to: p.to, light: scale(p.lamp.hue, starLightFor(p.lamp.E) * (p.share ?? 1)) }));
+ 
+   // ---- the corona of the first star, hidden whole by a ball
+   let corona: Vec3 = [0, 0, 0];
+diff -ruN clean/src/globe3d/bodies.ts copy/src/globe3d/bodies.ts
+--- clean/src/globe3d/bodies.ts
++++ copy/src/globe3d/bodies.ts
+@@ -13,6 +13,7 @@
+ const { add, sub, scale, dot, cross, len, normalize } = A;
+ const RAD = Math.PI / 180, DAY = 86_400_000, TWO_PI = 2 * Math.PI;
+ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
++const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+ const asin = (x: number) => Math.asin(clamp(x, -1, 1)), acos = (x: number) => Math.acos(clamp(x, -1, 1));
+ const luminance = (c: Vec3) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+ /** Julian day (UT) of a moment (ms since 1970, UTC). */
+@@ -35,7 +36,7 @@
+  * much light it sends straight back at full (its geometric albedo: the Moon 0.12, the Earth 0.43); `map`: the map
+  * linked to it, if any; `around`: what it goes round (0: the middle).
+  */
+-export interface Ball { id: number; name: string; kind: 'planet' | 'moon'; at: Vec3; R: number; hue: Vec3; albedo: number; surface: Surface; map: string | null; around: number }
++export interface Ball { id: number; name: string; kind: 'planet' | 'moon'; at: Vec3; R: number; hue: Vec3; albedo: number; surface: Surface; map: string | null; around: number; /** (Step 6a) What the light on it is multiplied by, where every world is lit alike. */ glow?: number }
+ 
+ /** All that is round the world at a moment: its stars (the first the one that gives it the most light) and the balls (the nearest first). */
+ export interface Around { suns: Sun[]; balls: Ball[] }
+@@ -237,13 +238,13 @@
+  * A ball's light at a place (km on the globe's axes) by all the stars, in their colours and its own, less what a body
+  * between a star and it keeps away.
+  */
+-export function lampOf(b: Pick<Ball, 'id' | 'at' | 'R' | 'hue' | 'albedo' | 'surface'>, suns: readonly Sun[], place: Vec3, blocks: ReadonlyArray<{ at: Vec3; R: number }> = []): Lamp {
++export function lampOf(b: Pick<Ball, 'id' | 'at' | 'R' | 'hue' | 'albedo' | 'surface' | 'glow'>, suns: readonly Sun[], place: Vec3, blocks: ReadonlyArray<{ at: Vec3; R: number }> = []): Lamp {
+   const to = sub(b.at, place), km = len(to);
+   let c: Vec3 = [0, 0, 0];
+   for (const s of suns) {
+     const alpha = apart(sub(s.at, b.at), sub(place, b.at));
+     const kept = blocks.reduce((k, o) => k * keeps(b.at, s, o), 1);
+-    c = add(c, scale(starColour(s.teffK), sentBack(lightAtPlace(s, b.at), b.albedo, b.surface, b.R, km, alpha) * kept));
++    c = add(c, scale(starColour(s.teffK), sentBack(lightAtPlace(s, b.at), b.albedo, b.surface, b.R, km, alpha) * kept * (b.glow ?? 1)));
+   }
+   const seen: Vec3 = [c[0] * b.hue[0], c[1] * b.hue[1], c[2] * b.hue[2]], E = luminance(seen);
+   return { id: b.id, from: km > 0 ? scale(to, 1 / km) : [0, 0, 1], wide: asin(b.R / km), E, hue: E > 0 ? scale(seen, 1 / E) : b.hue, km };
+@@ -334,12 +335,18 @@
+ export const MOST_BALLS = 8, MOST_POINTS = 24;
+ /** Wider than this (dots of the picture across) a body is a ball, not a point; fainter than this (magnitudes) it is not seen. */
+ export const BALL_FROM = 1.2, FAINTEST = 6.5;
++/**
++ * (Step 6a) A body flown to. From POINT_HELD dots across its point of light grows no brighter; from BALL_FROM to
++ * POINT_UNTIL the point gives way to the ball. That is as bright there as the point was, white at the most, and falls
++ * (evenly by the logarithm of its width) to its ground's true light at BALL_TRUE: so it looks as bright all the way.
++ */
++export const POINT_HELD = 0.4, POINT_UNTIL = 4.5, BALL_TRUE = 16;
+ /** The Sun's magnitude at the Earth: light E (the Earth's sunlight 1) is of magnitude SUN_MAGNITUDE - 2.5 log10 E. */
+ export const SUN_MAGNITUDE = -26.74;
+ export const magnitudeOf = (E: number): number => (E > 0 ? SUN_MAGNITUDE - 2.5 * Math.log10(E) : Infinity);
+ 
+ /** One body as the camera sees it: its place in the list, from the camera (km), how far, how many dots across, the light it sends to the camera, its magnitude. */
+-export interface Seen { index: number; to: Vec3; km: number; dots: number; lamp: Lamp; magnitude: number }
++export interface Seen { index: number; to: Vec3; km: number; dots: number; lamp: Lamp; magnitude: number; share?: number }
+ 
+ /**
+  * What of the balls is worth drawing from `eye` (km on the globe's axes) with a lens of `fov` degrees across `W` dots:
+@@ -353,7 +360,8 @@
+     const to = sub(b.at, eye), km = len(to);
+     if (!(km > b.R) || !inPicture(to, b.R)) return;
+     const lamp = lampOf(b, a.suns, eye), dots = (2 * asin(b.R / km)) / dot1, magnitude = magnitudeOf(lamp.E);
+-    if (dots >= BALL_FROM) balls.push({ index, to, km, dots, lamp, magnitude }); else if (magnitude <= faintest) points.push({ index, to, km, dots, lamp, magnitude });
++    if (dots >= BALL_FROM) balls.push({ index, to, km, dots, lamp, magnitude });
++    if (dots < POINT_UNTIL && magnitude <= faintest) points.push({ index, to, km, dots, lamp: { ...lamp, E: lamp.E * Math.min(1, POINT_HELD / dots) ** 2 }, magnitude, share: 1 - smooth(BALL_FROM, POINT_UNTIL, dots) });
+   });
+   balls.sort((p, q) => q.dots - p.dots); points.sort((p, q) => p.magnitude - q.magnitude);
+   // (More balls than are drawn: the smallest of them as points, where they are bright enough.)
+diff -ruN clean/src/globe3d/renderer.ts copy/src/globe3d/renderer.ts
+--- clean/src/globe3d/renderer.ts
++++ copy/src/globe3d/renderer.ts
+@@ -162,6 +162,9 @@
+ /** (D1007) The scene's two programs for a kind of world, the pictures they read, and whether the card has prepared them. */
+ interface Scene { air: Program; comp: Program; slots: Slot[]; linked: boolean }
+ 
++/** (Step 6a) How large the pictures of worlds drawn in full for their balls are at most (dots), and how many. */
++export const OWN_PICTURE = 512, OWN_PICTURES = 2;
++
+ /** Why this computer cannot show the globe (null: it can). */
+ export function unsupportedReason(gl: WebGL2RenderingContext | null): string | null {
+   if (!gl) return 'This computer’s graphics do not offer WebGL 2, which the globe needs.';
+@@ -656,23 +659,30 @@
+   }
+ 
+   /** The air's two tables (made again only when the air changes, P2). */
++  private airs = new Map<string, { trans: Target; msT: Target }>();
++  airsMade = 0;
+   private prepareAtmosphere(a: Atmosphere) {
+-    const key = JSON.stringify([a.Rg, a.Rt, a.rayleigh, a.rayleighH, a.mieScat, a.mieAbs, a.mieH, a.mieG, a.mieHigh, a.ozone, a.ozoneC, a.ozoneW, a.groundAlbedo, Math.round(a.sunAng * 1e5)]);
++    const key = JSON.stringify([a.Rg, a.Rt, a.rayleigh, a.rayleighH, a.mieScat, a.mieAbs, a.mieH, a.mieG, a.mieHigh, a.ozone, a.ozoneC, a.ozoneW, a.groundAlbedo, [...a.rayleigh, ...a.mieScat, ...a.mieAbs, a.ozone].flat().some((x) => x > 0) ? Math.round(a.sunAng * 1e5) : 0]);
+     if (key === this.lutKey && this.trans && this.msT) return;
+-    const gl = this.gl;
+-    this.trans ??= this.target(TRANS_LUT_W, TRANS_LUT_H);
++    // (Step 6a: the tables of the last four airs are kept: several worlds are drawn in one frame, each under its own.)
++    const had = this.airs.get(key);
++    if (had) { this.airs.delete(key); this.airs.set(key, had); this.trans = had.trans; this.msT = had.msT; this.lutKey = key; return; }
++    const gl = this.gl, old = this.airs.size >= 4 ? [...this.airs][0] : null;
++    if (old) this.airs.delete(old[0]);
++    const trans = this.trans = old?.[1].trans ?? this.target(TRANS_LUT_W, TRANS_LUT_H);
+     // (D1020: one row more, the sky's light on level ground.)
+-    this.msT ??= this.target(MS_LUT, MS_LUT + 1);
++    const msT = this.msT = old?.[1].msT ?? this.target(MS_LUT, MS_LUT + 1);
++    this.airs.set(key, { trans, msT }); this.airsMade++;
+     gl.bindVertexArray(this.vao);
+     let P = this.progs.trans;
+     gl.useProgram(P.p); this.setAtmosphere(P, a);
+-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.trans.fb); gl.viewport(0, 0, TRANS_LUT_W, TRANS_LUT_H);
++    gl.bindFramebuffer(gl.FRAMEBUFFER, trans.fb); gl.viewport(0, 0, TRANS_LUT_W, TRANS_LUT_H);
+     gl.drawArrays(gl.TRIANGLES, 0, 3);
+     P = this.progs.ms;
+     gl.useProgram(P.p); this.setAtmosphere(P, a);
+-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.trans.tex); gl.uniform1i(P.u('u_transLUT'), 0);
++    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, trans.tex); gl.uniform1i(P.u('u_transLUT'), 0);
+     gl.uniform1f(P.u('u_groundAlbedo'), a.groundAlbedo);
+-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msT.fb); gl.viewport(0, 0, MS_LUT, MS_LUT + 1);
++    gl.bindFramebuffer(gl.FRAMEBUFFER, msT.fb); gl.viewport(0, 0, MS_LUT, MS_LUT + 1);
+     gl.drawArrays(gl.TRIANGLES, 0, 3);
+     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+     this.lutKey = key;
+@@ -762,8 +772,63 @@
+     } else if (slots.includes('u_heat')) { gl.uniform4f(u('u_heatK'), 0, 0, 0, 0); gl.uniform3f(u('u_heatGain'), 0, 0, 0); gl.uniform4f(u('u_heatRock'), 0, 0, 0, 0); gl.uniform1f(u('u_heatSeen'), 0); gl.uniform1f(u('u_heatPower'), 1); }
+   }
+ 
++  /**
++   * (Step 6a) The balls' faces: one picture of eight layers, each a world's own map made small (sRGB, longitude -180 to
++   * 180 across, rows from the north). A layer is sent at once: 512 by 256 is half a megabyte.
++   */
++  faceLayer(layer: number, w: number, h: number, data: Uint8ClampedArray): void {
++    const gl = this.gl;
++    if (!this.tex.faces) {
++      const t = gl.createTexture()!;
++      gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
++      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.floor(Math.log2(w)) + 1, gl.SRGB8_ALPHA8, w, h, 8);
++      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
++      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
++      this.tex.faces = t;
++    }
++    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex.faces);
++    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
++    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
++    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
++    gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
++  }
++
++  private ownPics: { tex: WebGLTexture; fb: WebGLFramebuffer[] } | null = null;
++  /**
++   * (Step 6a) A world drawn in full by itself, small, for its ball in another world's frame (OwnPicture): the scene alone,
++   * its light before the glow and the film, no star of the sky nor its own star's face.
++   */
++  ownPicture(layer: number, f: Frame, q: Quality): void {
++    const gl = this.gl, kind = sceneOf(f), extra = extrasOf(f), n = f.width;
++    this.ready(kind, true, extra);
++    const scene = this.scene(kind, extra), C = scene.comp, unitF = 2 + scene.slots.length + 2, unitA = 2 + scene.slots.length;
++    this.prepareAtmosphere(f.atmosphere);
++    if (!this.ownPics) {
++      const tex = gl.createTexture()!, fb: WebGLFramebuffer[] = [];
++      gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA16F, OWN_PICTURE, OWN_PICTURE, OWN_PICTURES);
++      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
++      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
++      for (let i = 0; i < OWN_PICTURES; i++) { const b = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tex, 0, i); fb.push(b); }
++      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
++      this.ownPics = { tex, fb };
++    }
++    gl.bindVertexArray(this.vao);
++    this.blankAir ??= this.layers(1, 1, 2, gl.RGBA16F);
++    if (extra.includes('BALLS')) { gl.activeTexture(gl.TEXTURE0 + unitF); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex.faces ?? this.blankLayers()); gl.activeTexture(gl.TEXTURE0 + unitF + 1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.blankLayers()); }
++    this.sceneUniforms(C, f, q, n, n, scene.slots);
++    if (extra.length) this.bodyUniforms(C, f.bodies!, unitF);
++    gl.uniform1i(C.u('u_airMode'), 1); gl.uniform1f(C.u('u_airScale'), 1); gl.uniform2f(C.u('u_airSize'), 1, 1);
++    gl.uniform1f(C.u('u_keyH'), 4.0); gl.uniform1f(C.u('u_keyL'), 0.12); gl.uniform1f(C.u('u_keyMin'), 0.2);
++    gl.activeTexture(gl.TEXTURE0 + unitA); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.blankAir); gl.uniform1i(C.u('u_air'), unitA);
++    gl.activeTexture(gl.TEXTURE0 + unitA + 1); gl.bindTexture(gl.TEXTURE_2D, this.blank); gl.uniform1i(C.u('u_starPts'), unitA + 1);
++    gl.uniform1f(C.u('u_hasStarPts'), 0); gl.uniform1f(C.u('u_starGain'), 0); gl.uniform3f(C.u('u_sunL'), 0, 0, 0); gl.uniform4f(C.u('u_starHalo'), 0, 0, 0, 1);
++    gl.bindFramebuffer(gl.FRAMEBUFFER, this.ownPics.fb[layer]); gl.viewport(0, 0, n, n);
++    gl.drawArrays(gl.TRIANGLES, 0, 3);
++    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
++  }
++
+   /** (Step 5a) The other bodies' numbers. */
+-  private bodyUniforms(P: Program, b: Bodies) {
++  private bodyUniforms(P: Program, b: Bodies, faces: number) {
+     const gl = this.gl, u = P.u;
+     const v3 = (n: string, a: Vec3[]) => { if (a.length) gl.uniform3fv(u(`${n}[0]`), a.flat()); };
+     const v4 = (n: string, a: number[][]) => { if (a.length) gl.uniform4fv(u(`${n}[0]`), a.flat()); };
+@@ -777,6 +842,12 @@
+     const three = <T,>(a: T[], none: T) => [a[0] ?? none, a[1] ?? none, a[2] ?? none];
+     v4('u_ballSun', b.balls.flatMap((x) => three(x.suns.map((s) => [...s.p, s.R]), [1, 0, 0, 0]))); v3('u_ballE', b.balls.flatMap((x) => three(x.suns.map((s) => s.E), [0, 0, 0] as Vec3)));
+     v4('u_ballLamp', b.balls.map((x) => (x.lamp ? [...x.lamp.to, x.lamp.wide] : [1, 0, 0, 0]))); v3('u_ballLampE', b.balls.map((x) => x.lamp?.E ?? [0, 0, 0])); v1('u_ballRim', b.balls.map((x) => x.rim));
++    v3('u_ballAir', b.balls.map((x) => x.face?.air ?? [0, 0, 0]));
++    gl.uniform1i(u('u_ballPics'), faces + 1);
++    v4('u_ballPic', b.balls.map((x) => (x.pic ? [x.pic.layer, x.pic.share, x.pic.top, x.pic.came] : [0, 0, 0, 0]))); v1('u_ballPicLight', b.balls.map((x) => x.picLight));
++    if (b.balls.length) gl.uniformMatrix3fv(u('u_ballPicTo[0]'), false, b.balls.flatMap((x) => (x.pic ? [...x.pic.right.map((v) => v / x.pic!.tan), ...x.pic.up.map((v) => v / x.pic!.tan), ...x.pic.fwd] : [1, 0, 0, 0, 1, 0, 0, 0, 1])));
++    gl.uniform1i(u('u_ballFace'), faces); v1('u_ballLayer', b.balls.map((x) => x.face?.layer ?? -1)); v4('u_ballWear', b.balls.map((x) => [...(x.face?.match ?? [1, 1, 1]), x.there]));
++    if (b.balls.length) gl.uniformMatrix3fv(u('u_ballTurn[0]'), false, b.balls.flatMap((x) => [...colMajor(x.face?.turn ?? [1, 0, 0, 0, 1, 0, 0, 0, 1])]));
+     gl.uniform1i(u('u_shadeN'), b.shades.length); gl.uniform1i(u('u_shadeW'), b.shades.filter((s) => s.on < 0).length);
+     if (b.shades.length) gl.uniform2iv(u('u_shadeOn[0]'), b.shades.flatMap((s) => [s.sun, s.on]));
+     v4('u_shadeS', b.shades.map((s) => [...s.s, s.Rs])); v4('u_shadeB', b.shades.map((s) => [...s.b, s.Rb])); v1('u_shadeAir', b.shades.map((s) => s.air));
+@@ -821,6 +892,9 @@
+       }
+       gl.disable(gl.SCISSOR_TEST);
+     };
++    // (Step 6a) The balls' faces, one picture more, after all the others.
++    const unitF = 2 + scene.slots.length + 2;
++    if (extra.includes('BALLS')) { gl.activeTexture(gl.TEXTURE0 + unitF); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex.faces ?? this.blankLayers()); gl.activeTexture(gl.TEXTURE0 + unitF + 1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.ownPics?.tex ?? this.blankLayers()); }
+     // ---- the air, at half size (or full)
+     const airMode = q.air === 0 || !f.atmosphere.on ? 1 : 0;
+     let air = this.airFb;
+@@ -829,7 +903,7 @@
+       air = this.airTarget(Math.ceil(IW / s), Math.ceil(IH / s));
+       const A = scene.air;
+       this.sceneUniforms(A, f, q, IW, IH, scene.slots);
+-      if (extra.length) this.bodyUniforms(A, f.bodies!);
++      if (extra.length) this.bodyUniforms(A, f.bodies!, unitF);
+       gl.uniform1f(A.u('u_airScale'), s);
+       gl.bindFramebuffer(gl.FRAMEBUFFER, air.fb);
+       gl.viewport(0, 0, air.w, air.h);
+@@ -838,7 +912,7 @@
+     // ---- the scene
+     const C = scene.comp;
+     this.sceneUniforms(C, f, q, IW, IH, scene.slots);
+-    if (extra.length) this.bodyUniforms(C, f.bodies!);
++    if (extra.length) this.bodyUniforms(C, f.bodies!, unitF);
+     gl.uniform1i(C.u('u_airMode'), airMode);
+     gl.uniform1f(C.u('u_airScale'), q.air || 1);
+     gl.uniform2f(C.u('u_airSize'), air?.w ?? 1, air?.h ?? 1);
+diff -ruN clean/src/globe3d/scene.ts copy/src/globe3d/scene.ts
+--- clean/src/globe3d/scene.ts
++++ copy/src/globe3d/scene.ts
+@@ -10,7 +10,7 @@
+ import type { CameraKind } from './settings.ts';
+ import { glowLight, glowPower } from './heat.ts';
+ import type { Around } from './bodies.ts';
+-import { bodiesFrame, type Bodies } from './bodies-frame.ts';
++import { bodiesFrame, type Bodies, type BodiesAsk } from './bodies-frame.ts';
+ import { keeps } from './bodies.ts';
+ 
+ const RAD = Math.PI / 180;
+@@ -146,6 +146,10 @@
+   trueSky: boolean;
+   /** The Stars and the Lights settings (1: as they are), for their true light. */
+   stars: number; lights: number;
++  /** (Step 6a) The light the eye lives in, where that is not the world's drawn (on the way from one to another). */
++  eyeS?: number;
++  /** (Step 6a) At a star itself: how far the eye has closed for its face (0 to 1), whatever the lens. */
++  closes?: number;
+ }
+ 
+ export interface FrameOptions {
+@@ -181,6 +185,8 @@
+   heat?: { noonK: number; thin: number; starK: number; turns: boolean; rock: Vec3; bare: number; mostK: number; leastK: number; strength: number } | null;
+   /** (Step 5a) What is round the world at the moment (bodies.ts), and what of it is left out (for the table of costs). */
+   around?: Around | null; without?: string[];
++  /** (Step 6a) How the sky's stars stand on the frame's axes; no world drawn in full; what the balls wear; the world's own ball over it. */
++  celestial?: Mat3; open?: boolean; faces?: BodiesAsk['faces']; pics?: BodiesAsk['pics']; over?: BodiesAsk['over'];
+   /** The world's colour from afar and how much light it sends back, for the light it gives its neighbours. */
+   self?: { hue: Vec3; albedo: number };
+   /** (D1060) The clouds' picture given is an invented planet's weather. */
+@@ -287,7 +293,7 @@
+         // the star was in the picture. With everything visible it stays lit.)
+         if (on > 0 && !light && !star) filter = Math.pow(Math.min(1, (2.4 * omega) / (o.exposure ?? 5.5)), on);
+         // (D1001) The eye's own: through a long lens only (in an ordinary view a star dazzles, and is not looked into).
+-        close = smooth(SQUINT_FROM[0], SQUINT_FROM[1], across) * shows * (1 - smooth(SQUINT_LENS[0], SQUINT_LENS[1], cam.fov));
++        close = smooth(SQUINT_FROM[0], SQUINT_FROM[1], across) * shows * Math.max(light?.closes ?? 0, 1 - smooth(SQUINT_LENS[0], SQUINT_LENS[1], cam.fov));
+       }
+     }
+   }
+@@ -341,7 +347,7 @@
+     // the eye adapted to the world's day and opened in the dark, or one fixed setting.
+     const faceTrue = (S1 / omega) * (Rstar / Rs) ** 2;
+     day = 1;
+-    const g0 = eye ? eyeGain(S) : Math.pow(2, light.stops), dark = eye ? Math.pow(2, light.stops) : 1;
++    const g0 = eye ? eyeGain(light.eyeS ?? S) : Math.pow(2, light.stops), dark = eye ? Math.pow(2, light.stops) : 1;
+     // (In place of D446's Sun filter: the eye looking at a star through a long lens closes until its face's shapes show.)
+     const squint = eye && close > 0 ? Math.pow(Math.min(1, FACE_SHOWN / Math.max(faceTrue * g0 * dark, 1e-30)), close) : 1;
+     // (And with a large star in the picture, a little: until white ground under it is bright, not burnt out. For an
+@@ -429,12 +435,12 @@
+   // (Step 5a) The other bodies: further suns, balls, their shadows, the neighbours' light, the rings'.
+   let bodies: Bodies | undefined;
+   if (o.around && !o.sunAt && !o.sunHidden) {
+-    const S = light ? Math.max(light.S, 1e-12) : 1, eyed = light?.camera === 'eye';
++    const S = light ? Math.max(light.eyeS ?? light.S, 1e-12) : 1, eyed = light?.camera === 'eye';
+     const cast = light ? o.around : { ...o.around, suns: o.around.suns.map((s) => ({ ...s, S: s.S / Math.max(total, 1e-30) })) };
+     bodies = bodiesFrame({
+       around: cast, w, cam, W, H, atmosphere: { ...atmosphere, sunAng }, gain: light ? gain : 1, day: light ? day : 1, S, eye: light?.camera ?? 'visible',
+       tint: (c) => (several ? shownTint(c, light ? (eyed ? 0.5 : 0) : 1) : eyed && star ? shownTint(c, 0.5) : light ? c : shownTint(c, 1)),
+-      look: !light || !light.trueSky, glare: light?.glare ?? 0, pole: axes.pole, stops: light?.stops ?? 0, ring: look.ring, self: o.self, project: (p) => project(cam, W, H, p), without: o.without,
++      look: !light || !light.trueSky, glare: light?.glare ?? 0, pole: axes.pole, stops: light?.stops ?? 0, ring: look.ring, self: o.self, project: (p) => project(cam, W, H, p), without: o.without, open: o.open, faces: o.faces, pics: o.pics, over: o.over, sky: { gain: look.starGain, law: starsTrue ?? null },
+     });
+     // (In the wide shadow of a great neighbour no air outside it lights the sky.)
+     const wide = bodies.shades.filter((s) => s.on === -1 && s.Rb > 1.5 * w.R).length > 0;
+@@ -452,7 +458,7 @@
+       solarEclipse: ecl.solar, lunarEclipse: ecl.lunar,
+     } : null,
+     look,
+-    celestial: [1, 0, 0, 0, 1, 0, 0, 0, 1],
++    celestial: o.celestial ?? [1, 0, 0, 0, 1, 0, 0, 0, 1],
+     textures,
+     exposure: (o.exposure ?? 5.5) * filter, bloom: o.bloom ?? 0.03, bloomClamp: o.bloomClamp ?? 3000, spill, vignette: o.vignette ?? 0.22, grain: o.grain ?? 0.004,
+     // (D1023: the corona, faint light as the night's is, keeps all its glow too, and is written stronger in the shader.)
+diff -ruN clean/src/globe3d/shaders.ts copy/src/globe3d/shaders.ts
+--- clean/src/globe3d/shaders.ts
++++ copy/src/globe3d/shaders.ts
+@@ -348,6 +348,10 @@
+ // The shadows that fall now: of which star, on which body (-1 the world, else the ball); from that body's middle the
+ // star and its radius, and the body in the way and its radius (km); 1 where that one has air (red light bent into its shadow).
+ // The first u_shadeW of them fall on the world.
++// (Step 6a) What a ball wears: a small picture of its world's own map (its layer; under 0: none, its own colour), the turning
++// onto that world's axes; what its light is made to match the world's full drawing by; how much of the ball is there (1: all).
++uniform highp sampler2DArray u_ballFace; uniform mat3 u_ballTurn[8]; uniform float u_ballLayer[8]; uniform vec4 u_ballWear[8];
++uniform vec3 u_ballAir[8]; uniform highp sampler2DArray u_ballPics; uniform mat3 u_ballPicTo[8]; uniform vec4 u_ballPic[8]; uniform float u_ballPicLight[8];   // (step 6a) a ball's world drawn in full, small: its way, (layer, share used, its air's top, how much of it has come), its light
+ uniform int u_shadeN, u_shadeW; uniform ivec2 u_shadeOn[8]; uniform vec4 u_shadeS[8], u_shadeB[8]; uniform float u_shadeAir[8];
+ uniform vec3 u_corona;
+ #endif
+@@ -1363,16 +1367,38 @@
+   float lum = dot(red, vec3(0.2126, 0.7152, 0.0722));
+   return vec3(k) + (lum > 1e-9 ? red * (pow(lum, 0.25) / lum) : vec3(0.0));
+ }
+-vec3 shadeBall(int i, vec3 y, vec3 rd, float in01) {
++// (Step 6a) A ball's own picture along a ray: its world drawn in full (its light, black where there is none).
++vec3 ballPicture(int i, vec3 rd) {
++  vec3 q = rd * u_ballPicTo[i];
++  return texture(u_ballPics, vec3((0.5 + 0.5 * q.xy / q.z) * u_ballPic[i].y, u_ballPic[i].x)).rgb * u_ballPicLight[i];
++}
++// (Step 6a) What a ball sends back at a place of its skin (wide: its radius in dots).
++vec3 ballSkin(int i, vec3 n, float wide) {
++  if (u_ballLayer[i] < -0.5) return u_ballCol[i].rgb;
++  float lod = max(0.0, log2(float(textureSize(u_ballFace, 0).x) / (2.0 * PI * max(wide, 0.25))));
++  return textureLod(u_ballFace, vec3(lonlatUV(u_ballTurn[i] * n), u_ballLayer[i]), lod).rgb * u_ballWear[i].rgb;
++}
++// (Step 6a) A ball that wears its map: matt ground (its picture is what the ground sends back) under its air: what the air
++// lets through on both ways (half of what it scatters goes on down, or up), and what it sends back itself: gas's law, once
++// scattered and, where it is deep, more often.
++vec3 airyLaw(vec3 ground, vec3 depth, vec3 n, vec3 v, vec3 l, float ang) {
++  float m0 = dot(n, l), mv = max(dot(n, v), 0.03), w = max(ang, 0.07), c = dot(l, v);
++  float m = m0 >= w ? m0 : m0 <= -w ? 0.0 : (m0 + w) * (m0 + w) / (4.0 * w), md = max(m, 0.03);
++  vec3 down = exp(-depth / md), up = exp(-depth / mv), both = down * up;
++  vec3 once = (3.0 / (16.0 * PI)) * (1.0 + c * c) * (md / (md + mv)) * (1.0 - both) * min(m / 0.03, 1.0);
++  return ground * (m / PI) * 0.25 * (1.0 + down) * (1.0 + up) + once * (1.0 + 1.6 * depth);
++}
++vec3 shadeBall(int i, vec3 y, vec3 rd, float in01, float wide) {
+   vec3 n = normalize(y), v = -rd, col = vec3(0.0), rim = vec3(0.0);
+-  bool rock = u_ballCol[i].w > 0.5;
++  bool rock = u_ballCol[i].w > 0.5, worn = u_ballLayer[i] > -0.5;
++  vec3 skin = ballSkin(i, n, wide);
+   for (int s = 0; s < 3; s++) {
+     if (s >= u_ballSuns) break;
+     vec4 st = u_ballSun[i * 3 + s];
+     vec3 to = st.xyz - y; float d = length(to); vec3 l = to / d;
+     float ang = asin(min(st.w / d, 1.0));
+     vec3 E = u_ballE[i * 3 + s];
+-    col += E * ballShade(i, s, y) * ballLaw(n, v, l, ang, rock);
++    col += E * ballShade(i, s, y) * (worn ? airyLaw(skin, u_ballAir[i], n, v, l, ang) : skin * ballLaw(n, v, l, ang, rock));
+     // (The air at its edge with the star behind it: light scattered on, nearly straight; a thin ring, thinner than a dot
+     // mostly: spread over the last dot of the disc, its light kept. Past the ball's day's edge only air so high that the
+     // star still shines there: half the square of the way past, in radii, against the haze's height, 0.0008 of them.)
+@@ -1384,8 +1410,8 @@
+       rim += E * hg * exp(-past * past / 0.0016) * in01;
+     }
+   }
+-  col += u_ballLampE[i] * ballLaw(n, v, normalize(u_ballLamp[i].xyz - y), u_ballLamp[i].w, rock);
+-  return col * u_ballCol[i].rgb + rim * vec3(1.0, 0.86, 0.7);
++  col += u_ballLampE[i] * skin * ballLaw(n, v, normalize(u_ballLamp[i].xyz - y), u_ballLamp[i].w, rock) * (worn ? 0.667 : 1.0);
++  return col + rim * vec3(1.0, 0.86, 0.7);
+ }
+ // The balls between two distances along a ray, laid over what is behind them (the farthest first), their edges soft
+ // over a dot. On a point of the sky, how much of what is behind still shows is returned.
+@@ -1397,13 +1423,18 @@
+     if (b <= max(from, 0.0) || b - R > to) continue;
+     vec3 cp = b * rd - c;
+     float miss = length(cp), px = dotAng * b;
++    float own = u_ballPic[i].w;
++    // (Its world's air over its edge: light alone.)
++    if (own > 0.0 && miss > R - 0.5 * px && miss < R * (1.0 + u_ballPic[i].z)) col += own * clamp((miss - R) / px + 0.5, 0.0, 1.0) * ballPicture(i, rd);
+     if (miss > R + px) continue;
+-    float a = clamp((R - miss) / px + 0.5, 0.0, 1.0);
++    float a = clamp((R - miss) / px + 0.5, 0.0, 1.0) * u_ballWear[i].w;
+     // (On the last dot of its edge its skin is read at the edge.)
+     vec3 y = miss >= R ? cp * (R / miss) : cp - sqrt(R * R - miss * miss) * rd;
+     float h = u_ballRim[i] * R, over = max(h, px);
+     float in01 = u_ballRim[i] > 0.0 ? exp(-max(R - miss, 0.0) / over) * min(h / over, 1.0) : 0.0;
+-    vec3 L = shadeBall(i, y, rd, in01);
++    vec3 L = own < 1.0 ? shadeBall(i, y, rd, in01, R / px) : vec3(0.0);
++    // (Its own picture, read at the edge on the last dot of it.)
++    if (own > 0.0) L = mix(L, ballPicture(i, miss > R - 0.5 * px ? normalize(c + cp * ((R - 0.5 * px) / miss)) : rd), own);
+     col = mix(col, L, a);
+     g_sky *= 1.0 - a;
+     left *= 1.0 - a;
+@@ -1416,7 +1447,7 @@
+   for (int i = 0; i < 8; i++) {
+     if (i >= u_ballN) break;
+     vec3 c = u_ballC[i].xyz; float b = dot(c, rd);
+-    if (b > 0.0 && length(b * rd - c) < u_ballC[i].w + dotAng * b) return true;
++    if (b > 0.0 && length(b * rd - c) < u_ballC[i].w * (1.0 + (u_ballPic[i].w > 0.0 ? u_ballPic[i].z : 0.0)) + dotAng * b) return true;
+   }
+   return false;
+ }
+diff -ruN clean/src/globe3d/view.ts copy/src/globe3d/view.ts
+--- clean/src/globe3d/view.ts
++++ copy/src/globe3d/view.ts
+@@ -4,7 +4,7 @@
+ // pictures out. Knows nothing of the app: the Globe studio drives it (entry.ts, src/ui/components/Globe*.tsx).
+ import * as A from './astro.ts';
+ import type { Vec3 } from './astro.ts';
+-import { GlobeRenderer, QUICK, SHARP, STILL, sceneOf, type Frame, type Quality, type Slot, type Vec4 } from './renderer.ts';
++import { GlobeRenderer, OWN_PICTURE, OWN_PICTURES, QUICK, SHARP, STILL, sceneOf, type Frame, type Quality, type Slot, type Vec4 } from './renderer.ts';
+ import type { SceneKind } from './shaders.ts';
+ import { makeFrame, fromEarth, air as makeAir, EARTH_AIR, AIRGLOW, subSolar, moonAge, type Camera, type FrameOptions, type LightOptions } from './scene.ts';
+ import { darkTarget, darkMost, darkMore, easeEye, EYE_HOLDS, NIGHT_SHOWN, LAMP_FILM, GLASS_FILM, GLASS_SHOWN } from './light.ts';
+@@ -12,11 +12,13 @@
+ import { prepareWeather, weatherSteps, type Weather, type WeatherFields, type WeatherSpec } from './weather.ts';
+ import { WeatherMaker, cloudPictureWidth, type CloudJob } from './weather-gl.ts';
+ import { loadEarth, loadWorld, type Progress } from './assets.ts';
+-import { EARTH, worldOf, subSolarOn, toWorld, inventedWorld, type World, type InventedSpec } from './worlds.ts';
++import { EARTH, worldOf, subSolarOn, toWorld, toOwn, inventedWorld, type World, type InventedSpec } from './worlds.ts';
+ import { mapAir } from './air.ts';
+ import { aroundAt, pairSystem, nextMeeting, nextOfAny, pairsOf, type Around, type SystemOf, type PairSpec, type Pair } from './bodies.ts';
+ import { systemRound, realMoons } from '../ui/globe-bodies.ts';
+ import type { OwnSystem } from '../space/own-system.ts';
++import type { OwnPicture } from './bodies-frame.ts';
++import { after, back, openSpace, roundAbout, skyOf, viewOf, type Cam, type Course } from './system-view.ts';
+ import * as C from './camera.ts';
+ import { startPath, pathView, movesAlone, lookOn, outDone, amongStars, type PathKind, type PathStart } from './paths.ts';
+ import { ownSky, farWeights, SKY_ONLY_KM, REACH_KM, type FarCamera, type Reach } from './far.ts';
+@@ -46,6 +48,12 @@
+ /** (D447) An invented planet nothing is known of yet: the Earth's size, day and year (awaits: as soon as something is). */
+ const PENDING: World = inventedWorld({ name: 'Your planet', R: A.R_EARTH, tiltDeg: 23.44, dayHours: 23.934, yearDays: 365.25, au: 1, locked: false, pressureBar: 1.013, gravityEarth: 1, scaleHeightKm: 8.5 });
+ 
++/** (Step 6a, the trial) What the globe shows of a whole solar system: the space and its worlds, the camera in it, the world drawn in full (null: none) and how much of its ball is still over it, the light the eye lives in, the worlds' faces. */
++export interface Show { course: Course; cam: Cam; full: number | null; there: number; eyeS: number; closes?: number; faces: Map<number, { layer: number; match: Vec3; air: Vec3 }>; pics?: Array<{ id: number; came: number }> }
++/** All of a world's own that the view holds for the planet it wears: its numbers, and the names of its pictures on the card. */
++const WORN = ['invented', 'inventedKey', 'inventedSpec', 'heat', 'heatOn', 'weather', 'weatherKey', 'weatherAwaited', 'cloudsOf', 'cloudsLayers', 'cloudsDrawn'] as const;
++const WORN_PICTURES = ['world:invented', 'nrm:invented', 'clouds:invented', 'heat:place', 'heat:day'];
++
+ /** A preset's view for a moment: placed against where the Sun is, so it is always well lit. */
+ export function presetView(p: Preset, time: number, w: World = EARTH): C.View {
+   // (D447) On another world, placed by where its own Sun stands (the camera in the Earth's units: its sizes alike).
+@@ -393,6 +401,92 @@
+     return { quick: run(QUICK, n), sharp: run(SHARP, Math.max(1, Math.round(n / 2))) };
+   }
+   private trialOptions(w: World, date: Date) { return this.system && !lampLit(this.settings.mapLook) ? { around: aroundAt(w, this.system, date.getTime()), without: this.systemWithout, self: this.systemSelf } : {}; }
++  // ---------------------------------------------------------------- (Step 6a, the trial) a solar system of the user's own
++  private show: Show | null = null;
++  /** Whose pictures the view wears now, and the other worlds' that are on the card. */
++  private wears: number | null = null;
++  private wardrobe = new Map<number, { own: Record<string, unknown>; pictures: Record<string, WebGLTexture> }>();
++  /** What the view wears now is this body's. */
++  trialWorn(id: number): void { this.wears = id; }
++  /** Another world's pictures and numbers in place of those worn (null: none, bare for the next to be given). Nothing is sent to the card: they are there. */
++  trialWear(id: number | null): boolean {
++    if (id === this.wears && id !== null) return true;
++    const next = id === null ? null : this.wardrobe.get(id), me = this as unknown as Record<string, unknown>, tex = this.renderer.tex;
++    if (id !== null && !next) return false;
++    this.cloudsStop();
++    if (this.wears !== null) {
++      const pictures: Record<string, WebGLTexture> = {};
++      for (const n of WORN_PICTURES) if (tex[n]) { pictures[n] = tex[n]; delete tex[n]; }
++      this.wardrobe.set(this.wears, { own: Object.fromEntries(WORN.map((k) => [k, me[k]])), pictures });
++    }
++    const bare: Record<string, unknown> = { invented: null, inventedKey: '', inventedSpec: null, heat: null, heatOn: { place: NaN, day: NaN, tables: new Map(), picture: null }, weather: null, weatherKey: '', weatherAwaited: false, cloudsOf: -1, cloudsLayers: false, cloudsDrawn: 0 };
++    Object.assign(me, next ? next.own : bare);
++    if (next) { Object.assign(tex, next.pictures); this.wardrobe.delete(id!); }
++    this.wears = id;
++    return true;
++  }
++  /** Whether a world's pictures are on the card. */
++  trialHas(id: number): boolean { return id === this.wears || this.wardrobe.has(id); }
++  /** How deep the air of the planet worn is, straight down (its gas, and what its haze sends back), by colour. */
++  trialAir1(): Vec3 { const w = this.world(), a = w.air && makeAir(w.R, w.air); return a ? (a.rayleigh.map((v, i) => v * a.rayleighH + 0.1 * a.mieScat[i] * a.mieH) as Vec3) : [0, 0, 0]; }
++  trialFace(layer: number, face: { width: number; height: number; data: Uint8ClampedArray }): void { this.renderer.faceLayer(layer, face.width, face.height, face.data); }
++  /** Shows a system from a camera in its space (null: the globe as it was). While it does, the view draws only when asked (trialDraw). */
++  trialShow(s: Show | null): void {
++    this.show = s;
++    if (s && s.full !== null) this.trialWear(s.full);
++    this.busy = this.filming = !!s;
++    if (!s) { this.lastFrameAt = 0; this.touch(); }
++  }
++  /** What the frame draws instead of the world alone: the world in full (or none), and all else round it. */
++  /** The other worlds whose pictures are on the card, each drawn in full by itself and small, for its ball in the frame. */
++  private ownPicturesOf(W: number, time: number, at: number, Q: Quality): Map<number, OwnPicture> {
++    const s = this.show!, out = new Map<number, OwnPicture>(), home = s.full !== null ? s.course.stand(s.full, time)!.globe : openSpace(s.cam).stand.globe;
++    (s.pics ?? []).slice(0, OWN_PICTURES).forEach((p, layer) => {
++      const st = s.course.stand(p.id, time);
++      if (!st || !this.trialWear(p.id) || !this.invented) return;
++      const to = A.sub(st.at, s.cam.eye), d = A.len(to), air = this.world().air, top = air ? (air.top ?? 100) / this.world().R : 0, sin = Math.min(0.98, (1.01 * st.R * (1 + top)) / d), tan = sin / Math.sqrt(1 - sin * sin);
++      // (As many dots as it has in the frame, a quarter more; at least 16.)
++      const wide = (tan / Math.tan((s.cam.fov * Math.PI) / 360)) * W * Q.scale, n = Math.min(OWN_PICTURE, Math.max(16, 8 * Math.ceil((1.25 * wide) / 8)));
++      // (Its camera square: its lens may be a fraction of a degree wide, and the least slant of its up would show.)
++      const was = this.show, fwd = A.normalize(to), up = A.cross(A.normalize(A.cross(fwd, s.cam.up)), fwd);
++      this.show = { ...s, full: p.id, there: 0, pics: [], cam: { eye: s.cam.eye, fwd, up, fov: (Math.atan(tan) * 360) / Math.PI } };
++      this.cloudsFor(time);
++      const f = this.frame(n, n, this.view, time, at), c = f.camera, turn = (v: Vec3): Vec3 => toOwn(home, toWorld(st.globe, v));
++      this.renderer.ownPicture(layer, f, Q);
++      this.show = was;
++      out.set(p.id, { layer, share: n / OWN_PICTURE, right: turn(c.right), up: turn(c.up), fwd: turn(c.fwd), tan, top, gain: f.light.gain, came: p.came });
++    });
++    if (s.full !== null) this.trialWear(s.full);
++    return out;
++  }
++  private pics = new Map<number, OwnPicture>();
++  private shown(time: number): { w: World; view: C.View; open: boolean; o: Partial<FrameOptions> } | null {
++    const s = this.show;
++    if (!s) return null;
++    const on = s.full !== null && this.wears === s.full && this.invented ? { world: this.world(), stand: s.course.stand(s.full, time)! } : openSpace(s.cam);
++    const r = roundAbout(s.course.space, on.world, on.stand, time), open = on.stand.id < 0, body = open ? null : s.course.space.bodies.find((b) => b.id === s.full), undo = back(on.stand.globe);
++    return {
++      w: r.world, view: viewOf(on.stand, s.cam), open, o: {
++        // (With sizes enlarged no world lights another and none throws a shadow: at those sizes most of that would be untrue.)
++        around: r.around, celestial: skyOf(on.stand), open, without: s.course.space.even ? ['lamps', 'shades'] : this.systemWithout,
++        faces: (id) => { const f = s.faces.get(id), st = f && s.course.stand(id, time); return f && st ? { layer: f.layer, match: f.match, air: f.air, turn: after(st.own, undo) } : null; },
++        pics: (id) => this.pics.get(id) ?? null,
++        over: body && s.there > 0 ? { ball: { ...body, at: [0, 0, 0], R: r.world.R }, there: s.there } : null,
++      },
++    };
++  }
++  /** One picture of what is shown, at a size: with the eye open so many stops (null: as it comes to rest). Its canvas (to be copied at once), and what the eye read. */
++  trialDraw(W: number, H: number, stops: number | null, q: 'still' | 'sharp' | 'quick' = 'still'): { canvas: HTMLCanvasElement; stops: number; peak: number | null; frame: Frame } {
++    const time = this.settings.time;
++    // (The other worlds' own pictures first: at any setting of the eye, their light is put right by its share.)
++    this.pics = this.show ? this.ownPicturesOf(W, time, stops ?? 0, q === 'still' ? STILL : q === 'sharp' ? SHARP : QUICK) : new Map();
++    if (this.show?.full != null) this.cloudsFor(time);
++    const at = stops ?? this.eyeAtRest(this.view, time, W, H), f = this.frame(W, H, this.view, time, at), Q = q === 'still' ? STILL : q === 'sharp' ? SHARP : QUICK;
++    this.renderer.render(f, Q, Math.max(1, Math.ceil((W * H * Q.scale * Q.scale) / (this.renderer.software ? 0.25e6 : 2e6))));
++    return { canvas: this.canvas, stops: at, peak: f.meter ? this.renderer.meterNow() : null, frame: f };
++  }
++  /** Where the eye heads after a reading, a film's frame later. */
++  trialEye(peak: number | null, stops: number, target: number, dt: number): { stops: number; target: number } { const t = peak === null ? target : this.eyeHeading(peak, stops, target, true, this.eyeMost()); return { stops: easeEye(stops, t, dt), target: t }; }
+   /** (D1060) The app is working out the planet's weather: the picture is not settled until it has said (settled). */
+   expectWeather(): void { this.weatherAwaited = true; }
+   private weatherAwaited = false;
+@@ -756,9 +850,11 @@
+       glare: s.glare, trueSky: !eye || s.trueSky, stars: s.stars * starsShown, lights: s.lights,
+     };
+   }
++  /** (Step 6a) ...and the light the eye lives in, on the way from one world to another. */
++  private lightIn(l: LightOptions | undefined): LightOptions | undefined { return l && this.show ? { ...l, eyeS: this.show.eyeS, closes: this.show.closes } : l; }
+   /** (D1001) How far the eye may open in the dark (stops). */
+   private eyeMost(view: C.View = this.view, time = this.settings.time): number {
+-    const solar = farWeights(A.len(this.cameraFor(view, new Date(time), this.world()).eye)).solar, most = darkMost(this.settings.trueSky, solar);
++    const solar = this.show ? 0 : farWeights(A.len(this.cameraFor(view, new Date(time), this.world()).eye)).solar, most = darkMost(this.settings.trueSky, solar);
+     // (D1008) Before a world whose ground glows, as far as from the Earth's night: its glow is seen in its dark.
+     return this.glowing() ? most + darkMore(this.world().light(A.moment(new Date(time)).jdTT), solar) : most;
+   }
+@@ -776,10 +872,11 @@
+   frame(W: number, H: number, view: C.View = this.view, time = this.settings.time, eyeStops = this.eye.stops): Frame {
+     const s = this.settings;
+     const date = new Date(time);
+-    const w = this.world(), earth = w.id === 'earth';
++    const sys = this.shown(time), w = sys ? sys.w : this.world(), earth = w.id === 'earth';
+     if (!earth && w.id !== 'invented') return this.planetFrame(W, H, view, date, w, eyeStops);
+     // (D447) The Earth, or the project's invented planet drawn as the Earth is: its own size, axes, Sun and air.
+-    const far = this.far(this.cameraFor(view, date, w)), cam = far.cam;
++    // (Step 6a: in a system the camera is among its worlds, however far from the one drawn: the globe's own sky, its star lit.)
++    const at = this.cameraFor(sys ? sys.view : view, date, w), far = sys ? { cam: at, hidden: false, gain: 1, points: 1 } : this.far(at), cam = far.cam;
+     const look = s.mapLook;
+     // (D1067) A hot planet's closed cloud deck, drawn with its clouds: then the air above the deck alone is over it.
+     const deck = !earth && !lampLit(look) && s.clouds && s.cloudAmount > 0 ? w.deck ?? null : null;
+@@ -792,8 +889,8 @@
+     const tints = earth ? {} : { oceanTint: [...hexLinear(s.seaColour), s.seaStrength] as Vec4, landTint: [...hexLinear(s.landColour), s.landStrength] as Vec4 };
+     const ring = w.ring ? { inner: w.ring.inner, outer: w.ring.outer, opacity: w.ring.opacity, color: w.ring.color, tint: !earth } : null;
+     // (D1008) Hot ground's glow: its pictures made for the moment first, then named with the others.
+-    const heat = earth ? null : this.heatFor(date, w);
+-    const k = s.mapStrength, textures = this.textures();
++    const heat = earth || sys?.open ? null : this.heatFor(date, w);
++    const k = s.mapStrength, textures = sys?.open ? { u_stars: this.renderer.tex.stars, u_sunTex: this.renderer.tex.sun } as Frame['textures'] & Record<string, WebGLTexture> : this.textures();
+     const ovMode = textures.u_overlay || textures.u_ovDetail ? OV_MODE[look] : 0;
+     const ovDetail = textures.u_ovDetail && this.maps.detail.box ? { box: this.maps.detail.box } : null;
+     const ev = Math.pow(2, s.exposure);
+@@ -826,8 +923,8 @@
+         ...(deck ? { cloudCover: deck.cover, cloudH: deck.cloudH } : {}),
+       },
+       exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
+-      ...this.trialOptions(w, date),
+-      light: this.lightFor(w, date, far.gain, eyeStops), starGrain: s.starFace, heat, cloudsMade: !earth || this.weatherTrial, cloudsFine: this.cloudsFine, cloudsDeep: this.cloudsDeep && (earth && !this.weatherTrial ? true : this.cloudsLayers),
++      ...(sys ? sys.o : this.trialOptions(w, date)),
++      light: this.lightIn(this.lightFor(w, date, far.gain, eyeStops)), starGrain: s.starFace, heat, cloudsMade: !earth || this.weatherTrial, cloudsFine: this.cloudsFine, cloudsDeep: this.cloudsDeep && (earth && !this.weatherTrial ? true : this.cloudsLayers),
+     });
+   }
+ 
+diff -ruN clean/src/ui/globe-planet.ts copy/src/ui/globe-planet.ts
+--- clean/src/ui/globe-planet.ts
++++ copy/src/ui/globe-planet.ts
+@@ -41,16 +41,16 @@
+   | { ready: false; problem: string | null; waiting: string | null };
+ 
+ /** (D1010) Whether the map open is of a planet whose ground could glow, from its settings alone (known at once). */
+-export function openMayGlow(): boolean { const space = store.world?.get('map_space', store.spaceId), def = space && simOf(space); return !!def && mayGlow(def); }
++export function openMayGlow(spaceId = store.spaceId): boolean { const space = store.world?.get('map_space', spaceId), def = space && simOf(space); return !!def && mayGlow(def); }
+ 
+ /** (D1014) The planet of the map open, as its settings have it (its size, star and air): known at once, before its ground. */
+-export function openSpec(): InventedSpec | null { const space = store.world?.get('map_space', store.spaceId); return space && isInventedMap(space) ? specOf(space) : null; }
++export function openSpec(spaceId = store.spaceId): InventedSpec | null { const space = store.world?.get('map_space', spaceId); return space && isInventedMap(space) ? specOf(space) : null; }
+ 
+ /** The map open as a planet for the globe, as far as it is ready (what is not is started, as the map would). */
+-export function inventedNow(): InventedNow {
++export function inventedNow(spaceId = store.spaceId): InventedNow {
+   const w = store.world;
+   if (!w) return { ready: false, problem: 'Open a project with a map of one of your planets to see it here.', waiting: null };
+-  const space = w.get('map_space', store.spaceId);
++  const space = w.get('map_space', spaceId);
+   if (!space || !isInventedMap(space)) return { ready: false, problem: 'The map open is not of an invented planet: open the map of one of yours (Planet Studio makes them) to see it here.', waiting: null };
+   const ground = store.terrainOf(space);
+   if (!ground) return { ready: false, problem: null, waiting: 'Its heights are being made…' };
+@@ -61,8 +61,8 @@
+   const cover = store.coverOf(space, ground, true, !!look && !!PALETTES[look.palette].own);
+   if (!cover) return { ready: false, problem: null, waiting: 'Its colours are being made…' };
+   const sea = seaLevelAt(seaLevelPoints(space), store.time);
+-  const key = `${store.projectId}|${store.spaceId}|${ground.key}|${cover.key}|${sea}|${space.radius_m}|${space.name}`;
+-  return { ready: true, key, name: simOf(space)?.name || space.name, make: () => makePictures(space, ground.grid, cover, sea, key), heat: () => heatOf(space), weather: () => weatherOf(space, ground.grid, `${store.projectId}|${store.spaceId}|${ground.key}`) };
++  const key = `${store.projectId}|${spaceId}|${ground.key}|${cover.key}|${sea}|${space.radius_m}|${space.name}`;
++  return { ready: true, key, name: simOf(space)?.name || space.name, make: () => makePictures(space, ground.grid, cover, sea, key), heat: () => heatOf(space), weather: () => weatherOf(space, ground.grid, `${store.projectId}|${spaceId}|${ground.key}`) };
+ }
+ 
+ /**
+diff -ruN clean/src/ui/globe-state.ts copy/src/ui/globe-state.ts
+--- clean/src/ui/globe-state.ts
++++ copy/src/ui/globe-state.ts
+@@ -16,6 +16,7 @@
+ import { store } from './store.ts';
+ import { saveToExports } from './save-export.ts';
+ import { inventedNow, openMayGlow, openSpec } from './globe-planet.ts';
++import './globe-system-trial.ts';
+ import { cloudHeight, cloudWidthAsked, ownClouds } from './globe-weather.ts';
+ import { bareMap } from './globe-paint.ts';
+ import { photoFirst } from './globe-heat.ts';
+@@ -501,6 +502,8 @@
+ async function refreshInvented(): Promise<boolean> {
+   const v = view;
+   if (!v || !state.ready || state.settings.world !== 'invented') return false;
++  // (Step 6a, the trial: while a system is flown through, the planet worn is not the open map's: hands off.)
++  if ((window as unknown as { __system?: { showing: string } }).__system?.showing) return false;
+   const now = inventedNow();
+   if (!now.ready) {
+     setInvented({ problem: now.problem, waiting: now.waiting, ...(now.problem ? { name: '' } : {}) });
+diff -ruN clean/src/ui/globe-system-trial.ts copy/src/ui/globe-system-trial.ts
+--- clean/src/ui/globe-system-trial.ts
++++ copy/src/ui/globe-system-trial.ts
+@@ -0,0 +1,193 @@
++// (Step 6a, the trial: the kit's hand, nothing in the app calls it) A solar system of the project flown through on the
++// globe: `window.__system`. What it does by hand is what step 6b would do in the app: the system read (globe-system.ts), a
++// world's pictures made for a map that is not open (globe-planet.ts), its face as a ball, a flight planned at the click
++// and drawn picture by picture, with the names and the orbits' lines on a canvas over it.
++import { store } from './store.ts';
++import { inventedNow } from './globe-planet.ts';
++import { FACE_H, FACE_W, faceOf, listedOf, spaceOf, type OwnSpace, type Sizes } from './globe-system.ts';
++import type { GlobeView } from '../globe3d/view.ts';
++import * as V from '../globe3d/system-view.ts';
++import type { Vec3 } from '../globe3d/astro.ts';
++import { createPlanet, createSpaceMap } from '../domain/commands.ts';
++import { addOwnBody, ownSystemOn, type NewBody } from '../domain/own-system.ts';
++import { linkMap } from '../domain/links.ts';
++import { planetParamsOf, type PlanetPreset } from '../terrain/planet.ts';
++import { AU_KM } from '../space/solar.ts';
++
++const globe = () => (window as unknown as { __globe: GlobeView }).__globe;
++const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
++const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
++const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
++
++let on = '', own: OwnSpace | null = null, course: V.Course | null = null, was: V.NameAt[] = [];
++const layers = new Map<number, number>(), faces = new Map<number, { layer: number; match: Vec3; air: Vec3 }>(), told = new Map<number, unknown>(), looks = new Map<number, { hue: Vec3; albedo: number }>();
++/** The trial's project: a star, two planets and a moon with maps of their own (the map open: the first planet's), a gas giant and a small moon without. */
++function build(first: string): string {
++  const map = store.execute((w) => createSpaceMap(w, 'The system', 'solar', undefined, undefined, true))!;
++  const body = (b: NewBody): number => store.execute((w) => addOwnBody(w, map, b))!.id;
++  const worn = (id: number, name: string, km: number, preset: PlanetPreset, seed: number): void => { const m = store.execute((w) => createPlanet(w, name, km, planetParamsOf({ preset, seed })!))!; store.execute((w) => linkMap(w, { spaceId: m, on: map, link: { kind: 'body', body: id, name } })); };
++  body({ kind: 'star', name: 'Asta', star: 'G' });
++  const a = body({ kind: 'planet', name: 'Tirra', orbit: { au: 1, start: 100 }, radiusKm: 6371, color: '#4f86c6' });
++  store.execute((w) => linkMap(w, { spaceId: first, on: map, link: { kind: 'body', body: a, name: 'Tirra' } }));
++  body({ kind: 'moon', name: 'Pim', around: a, orbit: { au: 260000 / AU_KM, start: 60, tilt: 4 }, radiusKm: 1100, color: '#b9b2a6' });
++  const b = body({ kind: 'planet', name: 'Kesh', orbit: { au: 1.55, start: 168, tilt: 1.5, e: 0.05 }, radiusKm: 5200, color: '#c98a4b' });
++  worn(b, 'Kesh', 5200, 'desert', 11);
++  const g = body({ kind: 'planet', name: 'Oro', orbit: { au: 3.4, start: 290, tilt: 1, e: 0.03 }, radiusKm: 64000, color: '#d9b27c' });
++  const m = body({ kind: 'moon', name: 'Nive', around: g, orbit: { au: 900000 / AU_KM, start: 210, tilt: 3 }, radiusKm: 2600, color: '#cfe0ea' });
++  worn(m, 'Nive', 2600, 'ice', 5);
++  store.openMap(first);
++  return map;
++}
++/** The project's system map found again. */
++let the = '';
++const find = (): string => (the = store.world!.all('map_space').find((x) => ownSystemOn(x))?.id ?? '');
++
++/** The system of a map, in one space. */
++function open(map: string, sizes: Sizes = 'true') {
++  const space = store.world!.get('map_space', map)!;
++  own = spaceOf(store.world!, space, sizes); course = own && V.courseOf(own.space, own.seat); on = map; was = [];
++  for (const b of own?.space.bodies ?? []) Object.assign(b, looks.get(b.id));
++  return V.worldList(listedOf(store.world!, space));
++}
++
++/** A world's pictures made and laid on the card, its map not open: how long each piece takes (ms). */
++async function make(body: number) {
++  const map = listedOf(store.world!, store.world!.get('map_space', on)!).find((b) => b.id === body)?.map, v = globe(), out: Record<string, unknown> = { body, map, open: store.spaceId };
++  if (!map) return null;
++  const t0 = performance.now(), gl = v.renderer.gl, piece = <T,>(name: string, f: () => T): T => { gl.finish(); const t = performance.now(), r = f(); gl.finish(); out[name] = +(performance.now() - t).toFixed(1); return r; };
++  let now = inventedNow(map);
++  for (; !now.ready && !now.problem && performance.now() - t0 < 600000; now = inventedNow(map)) await wait(50);
++  if (!now.ready) return { ...out, problem: now.problem };
++  out.groundReady = +(performance.now() - t0).toFixed(0);
++  // (The longest the page stood still while its pictures were made: a clock that should tick every 4 ms.)
++  let last = performance.now(), held = 0, run = true; const tick = () => { const t = performance.now(); held = Math.max(held, t - last); last = t; if (run) setTimeout(tick, 0); }; setTimeout(tick, 0);
++  const t1 = performance.now(), p = await now.make(); out.pictures = +(performance.now() - t1).toFixed(0); out.picturesHeld = +held.toFixed(1); run = false;
++  out.size = [p.colour.width, p.colour.height, p.heights.width, p.heights.height];
++  v.trialWear(null);
++  piece('laidOnCard', () => v.setInvented(p));
++  held = 0; last = performance.now(); run = true; setTimeout(tick, 0);
++  const t2 = performance.now(), [heat, weather] = await Promise.all([now.heat(), now.weather()]); out.heatAndWeather = +(performance.now() - t2).toFixed(0); out.heatAndWeatherHeld = +held.toFixed(1); run = false;
++  v.setHeat(heat); piece('weatherPrepared', () => v.setWeather(weather?.spec ?? null, weather?.key));
++  v.trialWorn(body);
++  const t3 = performance.now(), f = faceOf(p.colour); out.face = +(performance.now() - t3).toFixed(1);
++  if (!layers.has(body)) layers.set(body, layers.size);
++  piece('faceOnCard', () => v.trialFace(layers.get(body)!, f));
++  faces.set(body, { layer: layers.get(body)!, match: [1, 1, 1], air: v.trialAir1() });
++  looks.set(body, V.afar(f.mean, v.trialAir1())); out.afar = looks.get(body);
++  for (const b of own?.space.bodies ?? []) Object.assign(b, looks.get(b.id));
++  told.set(body, out);
++  return { ...out, mean: f.mean, w: FACE_W, h: FACE_H };
++}
++/** How the picture is drawn from a camera: which world in full, how much of its ball is over it, which others by their own small picture. */
++function staged(s: Shot, W: number, H: number) {
++  const c = course!, dots = new Map(c.discs(s.time).filter((d) => !d.star).map((d) => [d.id, V.dotsOf(s.cam.eye, d, s.cam.fov, W)]));
++  const seen = new Map(c.discs(s.time).filter((d) => dots.has(d.id) && V.inView(s.cam, W / H, d)).map((d) => [d.id, dots.get(d.id)!]));
++  const st = V.stageOf(seen, (id) => globe().trialHas(id) && !(s.late ?? []).includes(id), s.focus ?? { from: -1, to: -1, share: 1 });
++  return { full: s.full !== undefined ? s.full : st.full, there: s.there ?? 0, small: s.small ?? (s.full !== undefined ? (st.full !== null && st.full !== s.full ? [st.full, ...st.small.filter((x) => x !== s.full)] : st.small) : st.small), dots };
++}
++
++export interface Shot { cam: V.Cam; time: number; eyeS: number; closes?: number; focus?: { from: number; to: number; share: number }; stops?: number | null; full?: number | null; there?: number; small?: number[]; late?: number[]; came?: number; names?: boolean; lines?: boolean; q?: 'still' | 'sharp' | 'quick' }
++/** One picture: a JPEG or PNG (base64), and what was drawn. */
++function shot(s: Shot, W: number, H: number, type = 'image/png') {
++  const v = globe(), c = course!, st = staged(s, W, H), full = st.full;
++  v.set({ time: s.time, speed: 0 });
++  v.trialShow({ course: c, cam: s.cam, full, there: st.there, eyeS: s.eyeS, closes: s.closes ?? V.closedFor(s.focus ?? { from: 0, to: 0, share: 1 }, (id) => c.space.stars.some((x) => x.id === id)), faces, pics: st.small.map((id) => ({ id, came: s.came ?? 1 })) });
++  const t0 = performance.now(), got = v.trialDraw(W, H, s.stops ?? null, s.q ?? 'still'), cv = document.createElement('canvas');
++  cv.width = W; cv.height = H;
++  const ctx = cv.getContext('2d')!;
++  ctx.drawImage(got.canvas, 0, 0);
++  const ms = performance.now() - t0;
++  over(ctx, s, W, H);
++  const b = got.frame.bodies;
++  return {
++    png: cv.toDataURL(type, 0.95).split(',')[1], ms, full, there: st.there, small: st.small, stops: got.stops, peak: got.peak, gain: got.frame.light.gain, scene: got.frame.scene,
++    dots: Object.fromEntries([...st.dots].map(([k, x]) => [k, +x.toFixed(2)])), balls: b?.balls.length ?? 0, points: b?.points.length ?? 0, more: b?.more.length ?? 0,
++  };
++}
++
++/** Names and the orbits' lines over a picture. */
++function over(ctx: CanvasRenderingContext2D, s: Shot, W: number, H: number) {
++  const c = course!, u = W / 1920, discs = c.discs(s.time);
++  const white = V.glareWhite((V.lightIn(c.space, s.cam.eye, s.time) / s.eyeS) * 2 ** (s.stops ?? 0), W);
++  // (At a world the lines step back.)
++  const big = Math.min(1e6, Math.max(0, ...discs.filter((d) => !d.star).map((d) => V.dotsOf(s.cam.eye, d, s.cam.fov, W))));
++  if (s.lines) {
++    // (On a sheet of their own, so that they can fade into the white of a star; the app's canvas over the globe is one.)
++    const sheet = new OffscreenCanvas(W, H), over = ctx; ctx = sheet.getContext('2d')! as unknown as typeof over;
++    ctx.save(); ctx.lineWidth = Math.max(0.7, 1.1 * u); ctx.lineJoin = 'round';
++    const but = (o: NonNullable<ReturnType<typeof V.discOn>>, a: number, b: number) => { ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.ellipse(o.x, o.y, a, b, o.turn, 0, 2 * Math.PI); ctx.clip('evenodd'); };
++    for (const l of own!.lines(s.time)) {
++      const me = discs.find((d) => d.id === l.id), about = discs.find((d) => d.id === l.around), near = me ? V.dotsOf(s.cam.eye, me, s.cam.fov, W) : 0;
++      // (A moon's line only once it stands clear of its planet; the line of a world near by goes as that grows large.)
++      const wide = about && !about.star && l.around ? V.dotsOf(s.cam.eye, { at: about.at, R: Math.hypot(...l.points[0].map((x, i) => x - about.at[i])) }, s.cam.fov, W) : Infinity;
++      const a = 0.45 * (1 - smooth(40 * u, 120 * u, near)) * smooth(9, 16, wide) * (1 - 0.55 * smooth(60 * u, 200 * u, big));
++      if (a < 0.01) continue;
++      ctx.strokeStyle = l.color; ctx.globalAlpha = a;
++      // (Not over the world itself.)
++      const mine = me && near > 1.5 && !me.star ? V.discOn(s.cam, W, H, me) : null;
++      ctx.save();
++      if (mine) but(mine, mine.out + 1, mine.across + 1);
++      for (const part of V.lineShown(s.cam, W, H, l.points, discs)) { ctx.beginPath(); part.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }
++      ctx.restore();
++    }
++    for (const d of discs) {
++      const o = d.star && !V.hidden(s.cam.eye, d.at, discs, d) ? V.discOn(s.cam, W, H, d) : null;
++      if (!o) continue;
++      const r0 = Math.max(o.out, 0.8 * white), r1 = Math.max(o.out * 1.02, 2.4 * white), fade = ctx.createRadialGradient(o.x, o.y, r0, o.x, o.y, r1);
++      for (const t of [0, 0.25, 0.5, 0.75, 1]) fade.addColorStop(t, `rgba(0,0,0,${1 - smooth(0, 1, t)})`);
++      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = fade; ctx.beginPath(); ctx.arc(o.x, o.y, r1, 0, 2 * Math.PI); ctx.fill();
++    }
++    ctx.restore();
++    ctx = over; ctx.drawImage(sheet, 0, 0);
++  }
++  if (s.names) {
++    ctx.save(); ctx.lineJoin = 'round'; ctx.textBaseline = 'middle';
++    const list = V.worldList(listedOf(store.world!, store.world!.get('map_space', on)!)).flatMap((r) => [r, ...r.moons]), size = Math.max(10, 17 * u), all: V.Named[] = [];
++    const font = (moon: boolean) => `${moon ? 500 : 600} ${(moon ? 0.88 * size : size).toFixed(1)}px "Segoe UI", Arial, sans-serif`;
++    const at = new Map<number, [number, number, number]>();
++    for (const b of list) {
++      const d = discs.find((x) => x.id === b.id), p = d && V.onPicture(s.cam, W, H, d.at);
++      if (!d || !p || V.hidden(s.cam.eye, d.at, discs, d)) continue;
++      const r = V.dotsOf(s.cam.eye, d, s.cam.fov, W);
++      at.set(b.id, [p[0], p[1], r]);
++      // (None for the world the camera is at, nor for a moon that does not yet stand clear of its planet.)
++      const home = at.get(b.around);
++      if (r > 200 * u || (b.kind === 'moon' && home && Math.hypot(home[0] - p[0], home[1] - p[1]) < home[2] + 14 * u)) continue;
++      ctx.font = font(b.kind === 'moon');
++      const o = V.discOn(s.cam, W, H, d), cos = Math.cos(o?.turn ?? 0), sin = Math.sin(o?.turn ?? 0), rx = o ? Math.hypot(o.out * cos, o.across * sin) : r, ry = o ? Math.hypot(o.out * sin, o.across * cos) : r, least = b.kind === 'star' ? white : 0;
++      all.push({ id: b.id, x: o?.x ?? p[0], y: o?.y ?? p[1], rx: Math.max(rx, least), ry: Math.max(ry, least), w: ctx.measureText(b.name).width, h: size * 1.1, rank: b.kind === 'star' ? 0 : b.kind === 'planet' ? 1 : 2 });
++    }
++    was = V.namesShown(all, W, H, was);
++    for (const n of was) {
++      const b = list.find((x) => x.id === n.id)!, k = all.find((x) => x.id === n.id)!;
++      ctx.font = font(b.kind === 'moon'); ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = Math.max(2, size * 0.26);
++      ctx.strokeText(b.name, n.x, n.y + k.h / 2); ctx.fillStyle = 'rgba(225,232,245,0.94)'; ctx.fillText(b.name, n.x, n.y + k.h / 2);
++    }
++    ctx.restore();
++  }
++}
++
++/** The light a world's day has, which the eye lives in there (outside, or at a star: `null`, the light where the camera is). */
++const lightAt = (id: number, time: number, eye?: Vec3): number => { const c = course!, b = c.space.bodies.find((x) => x.id === id), p = b ? c.space.places(time).get(id) : eye; return p ? V.eyeLight(c.space, p, time, !b) : 1; };
++/** Where a flight to a body would end, from a place. */
++const arrive = (id: number, from: Vec3, time: number, aspect: number): V.Cam => { const g = V.goalAt(course!, id, from, time, aspect)!, s = course!.stand(id, time)!, eye = g.off.map((x, i) => x + s.at[i]) as Vec3, l = Math.hypot(...g.off); return { eye, fwd: g.off.map((x) => -x / l) as Vec3, up: g.up, fov: g.fov }; };
++
++let flight: V.Flight | null = null, t0 = 0, S: [number, number] = [1, 1];
++/** A click on a body, the camera at another (0: outside): the flight's plan. */
++function click(from: number, to: number, cam: V.Cam, time: number, aspect: number) {
++  // (To 0: out to where the whole system is seen.)
++  const c = course!, a = performance.now(), g = to ? V.goalAt(c, to, cam.eye, time, aspect)! : V.outsideGoal(outside(time, aspect));
++  flight = V.planFlight(c, cam, from, g, time); t0 = time;
++  const end = V.flightAt(flight, c, 1, time);
++  S = [lightAt(from, time, cam.eye), lightAt(to, time, end.eye)];
++  return { seconds: flight.seconds, length: flight.length, clear: flight.clear, way: flight.way, planned: performance.now() - a, S };
++}
++/** The flight at a share of its time: camera, moment, the light the eye lives in (between the two worlds', on the logarithm). */
++function along(share: number): { cam: V.Cam; time: number; eyeS: number; focus: { from: number; to: number; share: number } } {
++  const time = t0 + share * flight!.seconds * 1000 * V.FLIGHT_CLOCK, e = V.ease(share);
++  return { cam: V.flightAt(flight!, course!, share, time), time, focus: { from: flight!.from, to: flight!.to, share }, eyeS: Math.exp(Math.log(S[0]) * (1 - e) + Math.log(S[1]) * e) };
++}
++/** The camera outside, the whole system in the picture. */
++const outside = (time: number, aspect: number, high = 32, round = -90) => V.outsideCam(own!.lines(time).map((l) => l.points), aspect, V.FLIGHT_FOV, high, round);
++
++(window as unknown as { __system: unknown }).__system = { bare: () => undefined, build, find, get map() { return the || find(); }, get showing() { return on; }, open, make, shot, click, along, arrive, outside, lightAt, staged, V, faces, layers, get course() { return course; }, get own() { return own; }, get flight() { return flight; }, reset: () => { was = []; } };

@@ -3,6 +3,142 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4031. The small pictures of planets and of the Earth's past come (25 December 2026)
+
+**Why.** Tried in the app, in a project with a map of the Earth long ago and two simulated planets, each opened: 75 seconds
+later the three places in the list of maps were still empty, also of the map in front
+(`docs/research/map-studio/small-faults/2-looks.jpg`). Two causes, the first the greater: (1) a slow map's picture is drawn
+only once its map has been open; asked for before that, it was struck off as one that cannot be drawn, and opening the map did
+not ask again (quick planets' too); (2) a ground not there within three seconds was given up for good, but a quick planet's
+(D1165).
+
+**What** (`src/ui/map-pictures.tsx`, the General interface's, given to this mend). A picture of a slow map not open yet waits,
+and is asked for as its map opens. The wait of three seconds stays, so that the others are not held up; a ground that comes
+later is kept until its picture is drawn from it, so nothing is made or waited for twice. Still only maps that have been open:
+a planet is not made for a small picture's sake.
+
+**Seen after**, the same project: the Earth long ago after 2 s, the Earth's own map beside them after 3 s, the first planet
+after 12 s, the second 10 s after its history was begun. Pictures kept from before stay until their project changes, as ever.
+
+**Tested**: in the browser test's steps that make the two kinds of maps.
+
+### D4030. Exports shaded near a planet's poles as its map on screen is (25 December 2026)
+
+**Why.** Since D621 a planet's coasts near the poles are shaded by a rule of their own (else a row of black dots). The mark for
+it was set where the map on screen asks for its heights, nowhere else. Seen in the app, the same still taken twice at 84° S
+(`docs/research/map-studio/small-faults/2-looks.jpg`): of a quick planet not shown yet since the app opened, 107,529 of
+518,400 pixels differ from the still taken after it was shown. And, not known before: a still, film, poster or small picture of
+a **simulated** planet never had the mark, shown or not (its heights are made anew for each).
+
+**What.** The frame itself marks a planet's heights as it takes them (`frameSetup`, `export-driver.ts`, one line): every export,
+poster, small picture, and the map laid on the globe go through it. The Earth, now or long ago, is left as it was.
+
+**Measured.** The same still before and after its map was shown: no pixel differs. Away from the poles nothing changed:
+stills at 5° and 50° N the same to the last pixel in the app before and now, and of a whole map only what lies beyond 58°
+north and south differs.
+
+**Tested**: `test/planet-pole-shading.test.ts`. **Not mended, and not asked**: a planet whose land has been shaped by hand has
+the dots still, on screen as in exports alike (the shaped heights are a copy without the mark).
+
+### D4029. A quick planet says that it is being made (25 December 2026)
+
+**Why.** Seen in the app: for the 3 to 5 seconds a new quick planet's heights take, its map is plain sea and nothing tells
+that land will come (`docs/research/map-studio/small-faults/2-looks.jpg`). How far along it was had been counted since D97,
+and shown nowhere.
+
+**What.** One line beside the map's scale, where a simulated planet's history and the Earth's finer heights tell theirs:
+"Making the planet's land… 45%"; gone when the land is there. Also when its settings are changed ("Change this planet's
+land"). Each planet's own count, so two made at once do not mix (`planetMaking`, store.ts).
+
+**Tested**: `test/planet-making.test.ts`, and in the browser test's step that makes one.
+
+### D4028. A quick Ice planet is ice, a Volcanic one red, seen from space (25 December 2026)
+
+**Why.** Seen in the app. An Ice planet's land in "Satellite", in the satellite colours and on the globe as photographed was
+white only beyond some 30° from the equator, with a straight edge; the band between was tundra and forest, dark grey-green on
+the globe: its climate's numbers (24 °C colder than the Earth) leave 3 °C at the equator. A Volcanic planet's land had its
+map's own dark brown (as dark as the Earth's forests), which the blue of the air turned grey. (D4024 had called the first no
+fault of the colours; the user's map is ice, so it is.)
+
+**What.** The two kinds have a ground of their own, seen from space (`landClimateOf`, `biomes.ts`), the same in both looks:
+an Ice planet's land the ice of its own map; a Volcanic one's lava, dark low down, rusted red above, three times as light as
+before (2.4 times on the globe). Seven tones of it tried in the app on the globe and the flat map: darker ones were mauve
+under the clouds, more orange ones loud on the map. Their maps' own looks ("Ice", "Volcanic"), heights, rivers and weather
+are untouched. The globe opens both as photographed now, like the other quick planets (`PHOTO_LATER` is empty).
+
+**Kept planets.** A kept Ice or Volcanic planet shows this in these looks (colours are not kept, D341); every other kind has
+the climate it had, so the same picture to the last byte (`test/planet-land-from-space.test.ts`; the Globe's sums in
+`test/planet-pieces.test.ts` stand as they were). A look "by the climate models" (D169) is the models' own, as before.
+
+**Seen**: `docs/research/map-studio/small-faults/2-looks.jpg`.
+
+### D4027. Methane, oxygen and argon in the Planet Studio (25 December 2026)
+
+**Why.** Seen in the app: step 4 has a slider for carbon dioxide alone, though the description has four gases, the climate
+reckons with them and the globe draws what follows (a methane world's orange haze, D1069; ozone's blue twilight, D1065). Worse:
+carbon dioxide raised past 78 % on an Earth-like planet ended in "The gases … add up to more than the whole air", and there
+was no setting to mend it with.
+
+**What.** Under carbon dioxide, in the same form (parts in a million, from almost none to nearly all): **Methane**, **Oxygen**,
+**Argon**; their lowest place is none at all. A line under them says what the rest is ("The rest, 78 %, is nitrogen."). A gas
+goes up only as far as the others leave room, and moves none of them; the line then says to lower one. Each has its short
+explanation, and Undo and "What changed" name oxygen and argon too. `src/ui/planet-air.ts`; `src/planet/why.ts`.
+
+**Kept planets.** No new field, no other physics. Tested (`test/planet-air-gases.test.ts`): each gas set to what it is, or
+changed and set back, leaves every kind of world's description as it was to the last byte; 4,000 random changes never give
+more than the whole air; without oxygen a thousand parts of methane make the haze, with it none.
+
+**Seen** in the app: no oxygen and 1,000 parts of methane: 14 to 21 °C, and on the globe a ball of ochre haze like Titan
+(`docs/research/map-studio/small-faults/1-stars-moons-air.jpg`).
+
+### D4026. A moon that keeps one face to its planet (25 December 2026)
+
+**Why.** Seen in the app: a moon's map turns once in 24 hours whatever its orbit, and the Planet Studio offered one face to
+the star only. So its planet goes all the way round its sky (measured with the globe's own reckoning: 180 degrees either way).
+
+**What.** For a map that is a moon of a solar system (one of the user's own, or a real moon it is linked to), step 2 has a
+switch **Always one face to ⟨its planet⟩**. The software works out the month from the system (`periodDays`; the real moons'
+own) and writes it as the day; the line under the switch says so ("Its day is its month: 27.5 days (658.8 hours).") and how far
+the planet swings north and south with the tilt, which stays the user's. A moon that goes round backwards is turned
+backwards too. Off: the day it had before. `src/ui/planet-moon.ts`.
+
+**Nothing new is kept**: the switch is on where the day is the month, so the description has no new field and no kept map
+changes. What follows: if the moon's orbit is changed in the system afterwards, its day stays as it was; the studio then
+shows the switch off and the new month, one click away. A planet, and a map without a link, have no switch.
+
+**Measured** (`test/planet-moon.test.ts`): switched on, the planet stays within 11 degrees of its place over 40 years on the
+usual orbit, 5 on a near round one, 9 on a backward one; the sway is the orbit's stretch and the tilt, as the Moon's. Off
+again the description is as it was, to the last byte.
+
+**Seen** in the app: on, put to the map, the studio opened anew (still on), off, Undo's names
+(`docs/research/map-studio/small-faults/1-stars-moons-air.jpg`). The globe does not draw a planet in its moon's sky yet
+(the Globe's step 5): not seen there.
+
+### D4025. A second star in the Planet Studio (25 December 2026)
+
+**Why.** Seen in the app: step 1 has settings for one star, though a planet's description holds two (D152), its climate
+reckons with both and the globe draws both (D1120). The user could not have one.
+
+**What.** In step 1, **+ Second star**. It stands in a box of its own with a × that takes it away, and has what the first
+has: how heavy it is, its light and its surface temperature by hand. And where it stands, which the description asks:
+close (the planet goes round both) or far (round the first), then how far off. It starts close and half as heavy as the
+first: what the description itself fills in for a missing one. With two stars the first one's settings say "first star", the
+orbit's drawing has both, and "Why it looks like this", "What changed", Undo's steps and the Star line under More name
+both. With one star every word is as it was.
+A far star cannot be set nearer than the planet's orbit can bear, by the same rule the globe places it (`besideReach`); if
+the planet is moved out afterwards, a line says how far it would have to be. `src/ui/planet-stars.ts`; the words in
+`src/planet/why.ts`.
+
+**No third star**: the description holds one or two ("One star or two."). Three suns stand over a planet that is linked
+to a solar system of the user's own with three (D1120).
+
+**Kept planets.** The description's form is the same, and nothing that makes a planet was touched. Tested: a second star
+added and taken away leaves every kind of world's description as it was, to the last byte; one star says the words it said.
+
+**Seen** in the app at 1,916 x 1,118: added, far, near, typed, undone, redone, taken away; the planet made into a map, and
+on the globe: "Light here, two suns: 0.67 and 0.36 × the Earth's sunlight", both over the horizon
+(`docs/research/map-studio/small-faults/1-stars-moons-air.jpg`).
+
 ### D4024. Satellite colours: the small faults looked at and left, each with its reason (24 December 2026)
 
 Ten lines each at most; pictures in `docs/research/map-studio/satellite-colours/pictures/small-faults/`.

@@ -405,7 +405,7 @@ export function GlobeLookPanel() {
   const earth = s.world === 'earth', own = s.world === 'invented';
   const hasAir = own ? invented.air : GLOBE_WORLDS.find((w) => w.id === s.world)?.air ?? true;
   // (D1001) The looks lit by a lamp (the map as drawn, the atlas, glass) have no star's light to set a camera for.
-  const lamp = (earth || own) && lampLit(s.mapLook), light = stats ? lightText(stats.light) : '';
+  const lamp = (earth || own) && lampLit(s.mapLook), light = stats ? lightText(stats.light, stats.suns) : '';
   return (
     <div className="globe-settings" data-testid="globe-look">
       {/* (D439) A planet map's globe is its own world; a solar system's shows one of its planets, chosen here. */}

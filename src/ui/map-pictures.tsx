@@ -117,41 +117,55 @@ async function next(): Promise<void> {
   const stamp = stampOf(w.of), project = store.projectId;
   let left = false;
   try {
-    const made = await draw(w);
+    const made = await draw(w, stamp);
     left = made === 'more' && w.again++ < 12;
     if (made && made !== 'more' && project === store.projectId) { const k = { pic: made, stamp }; put(w.key, k); void keep(w.key, k); }
-    else if (!made) no.set(w.key, stamp);
+    else if (!made && project === store.projectId) no.set(w.key, stamp);
   } catch (e) { console.error(e); no.set(w.key, stamp); } finally { busy = false; }
   soon(left ? 400 : 30);
 }
 /** Those that could not be drawn as the project stands (its place stays empty, or as it was). */
 const no = new Map<string, string>();
-const waits = (w: Want): boolean => no.get(w.key) === stampOf(w.of);
+const waits = (w: Want): boolean => no.get(w.key) === stampOf(w.of) || unopened(w.of);
 
 /** The maps whose ground takes long to make (a planet's, the Earth's past): drawn only once they have been open here. */
 const wasOpen = new Set<string>();
 const slow = (space: MapSpaceRow): boolean => !!planetOf(space) || !!simOf(space) || isPaleoEarth(space);
+/** (Map Studio, D4031) Whether a picture is of such a map not open yet: it waits, and is drawn once its map has been opened. (It was struck off as one that cannot be drawn, and stayed empty with its map open.) */
+function unopened(of: PictureOf): boolean {
+  const world = store.world, id = 'shot' in of ? settingsOf(world?.get('sequence', of.shot) ?? null)?.spaceId : of.space, space = id ? world?.get('map_space', id) : null;
+  return !!space && slow(space) && store.spaceId !== space.id && !wasOpen.has(space.id);
+}
+/** (D4031) What a picture is drawn from, come only after the wait for it was over: kept until it is drawn, or nobody looks for it any more. */
+const late = new Map<string, Drawable>();
+interface Drawable { stamp: string; basemap: Awaited<ReturnType<typeof basemapFor>>; ground: Awaited<ReturnType<typeof terrainFor>> }
+const wanted = (key: string): boolean => [...wants.values()].some((w) => w.key === key);
 /** Lines and stars on so small a picture, against a frame as wide as it. */
 const LINES = 0.34, LARGER = 2.7, LARGER3 = 1.7;
 const WORDS = new Set<PassName>(['labels', 'cities', 'characters', 'graticule', 'starNames', 'legend', 'callouts', 'flat-names', 'flat-sheet']);
 
 /** A picture (null: it cannot be drawn; 'more': not all of it was there yet). */
-async function draw(w: Want): Promise<HTMLCanvasElement | 'more' | null> {
+async function draw(w: Want, stamp: string): Promise<HTMLCanvasElement | 'more' | null> {
   const world = store.world!, of = w.of, row = 'shot' in of ? world.get('sequence', of.shot) : null, set = settingsOf(row);
   const id = 'shot' in of ? set?.spaceId : of.space, space = id ? world.get('map_space', id) : null;
   if (!id || !space) return null;
-  if (slow(space)) { if (store.spaceId === id) wasOpen.add(id); else if (!wasOpen.has(id)) return null; }
+  if (slow(space) && store.spaceId === id) wasOpen.add(id);
   const three = space.kind === 'space', star = isStarMap(space), flat = space.kind === 'plane', k = scale();
   // (A shot in its own shape, the whole of it.)
   const s = set ? Math.min(w.w / set.width, w.h / set.height) : 0, sw = set ? Math.max(4, Math.round(set.width * s)) : w.w, sh = set ? Math.max(4, Math.round(set.height * s)) : w.h, W = Math.round(sw * k), H = Math.round(sh * k);
   const shot: ShotSettings = set ?? mapShot(of as Exclude<PictureOf, { shot: string }>, space, sw, sh), frame = set ? Math.floor((set.frames - 1) / 2) : 0;
-  // (D693: and the stars round the Sun, which are read when first wanted: without them the picture stayed black.)
-  const ready = Promise.all([basemapFor(world, id), terrainFor(world, id, shot), preloadShot(world, shot, frame), three && spaceSettingsOf(space)?.catalogue === 'nearby' ? loadNearbyStars() : null]);
-  // (A planet still being made is waited for no longer than this: the others come first.)
-  const got = await Promise.race([ready, new Promise<null>((done) => { setTimeout(done, slow(space) ? 3000 : 20_000, null); })]);
-  if (store.world !== world) return null;
-  if (!got) { ready.catch(() => {}); return null; }
-  const [basemap, ground] = got, engine = store.engineFor(shot.branch ?? store.branch), pic = document.createElement('canvas'), g = pic.getContext('2d')!, r = (renderer ??= new MapRenderer());
+  let got = late.get(w.key) ?? null;
+  late.delete(w.key);
+  if (got?.stamp !== stamp) {
+    // (D693: and the stars round the Sun, which are read when first wanted: without them the picture stayed black.)
+    const ready = Promise.all([basemapFor(world, id), terrainFor(world, id, shot, frame), preloadShot(world, shot, frame), three && spaceSettingsOf(space)?.catalogue === 'nearby' ? loadNearbyStars() : null]).then(([basemap, ground]): Drawable => ({ stamp, basemap, ground }));
+    // (A planet still being made is waited for no longer than this: the others come first.)
+    got = await Promise.race([ready, new Promise<null>((done) => { setTimeout(done, slow(space) ? 3000 : 20_000, null); })]);
+    if (store.world !== world) return null;
+    // (D1165, D4031: it is drawn once its ground has come after all, from what came, so that nothing is made or waited for twice.)
+    if (!got) { ready.then((come) => window.setTimeout(() => { no.delete(w.key); if (store.world === world && wanted(w.key)) late.set(w.key, come); soon(); }, 0), () => {}); return null; }
+  }
+  const { basemap, ground } = got, engine = store.engineFor(shot.branch ?? store.branch), pic = document.createElement('canvas'), g = pic.getContext('2d')!, r = (renderer ??= new MapRenderer());
   pic.width = W; pic.height = H;
   r.quality = { tolerance: 0.5, margin: 0 }; r.caching = 'off'; r.flatPainter.sketch = true;
   // (Drawn as the map itself or the shot is seen, but no names, marks or texts: they are too small to read.)
@@ -208,7 +222,7 @@ function ask(el: HTMLCanvasElement, id: string, of: PictureOf, w: number, h: num
   if (!was) (watching ??= new IntersectionObserver((l) => { for (const e of l) { const x = wants.get(e.target as HTMLCanvasElement); if (x) x.seen = e.isIntersecting; } soon(); }, { rootMargin: '200px 0px' })).observe(el);
   soon();
 }
-function leave(el: HTMLCanvasElement): void { wants.delete(el); watching?.unobserve(el); }
+function leave(el: HTMLCanvasElement): void { const key = wants.get(el)?.key; wants.delete(el); watching?.unobserve(el); if (key && !wanted(key)) late.delete(key); }
 
 let listening = false;
 function listen(): void {
@@ -218,8 +232,12 @@ function listen(): void {
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'wheel']) window.addEventListener(type, hands, { capture: true, passive: true });
   // (The shots' pictures as they were kept before D676.)
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('mapmaker.shotPics.')) localStorage.removeItem(k); } catch { /* (none) */ }
-  let head = store.journal.head;
-  store.subscribe(() => { if (wants.size && store.journal.head !== head) { head = store.journal.head; soon(); } });
+  let head = store.journal.head, here = '';
+  store.subscribe(() => {
+    // (D1165: a map left while its planet was in the making has been open too: its picture comes with it. D4031: every slow map's, asked for as it opens.)
+    if (store.spaceId !== here) { here = store.spaceId; const map = store.world?.get('map_space', here); if (map && slow(map)) { wasOpen.add(here); soon(); } }
+    if (wants.size && store.journal.head !== head) { head = store.journal.head; soon(); }
+  });
 }
 
 /**

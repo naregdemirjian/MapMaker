@@ -13,7 +13,8 @@
 //             coarse byte and green the fine: the scene draws rows and strands along the wind from it, of any
 //             spacing, without a break; it is read dot by dot, not blended); blue: the wind's speed (of 51 m/s);
 //             alpha: how far the low cloud stands in open cells (cold air over a warmer sea).
-// It stands in the Earth's cloud photograph's place among the 16 pictures a program may read (D437): no more are read.
+// The plain picture stands in the Earth's cloud photograph's place among the 16 pictures a program may read (D437). The one
+// with layers is a second picture beside it (D1087), made once the eye comes close and read by the scene's twins alone.
 // Made in three goes: each kind of weather's own measure (so that they can be laid together on one scale), the order
 // of all places by it (so that the share of sky asked for is the share drawn), the picture.
 import { FIELD_H, FIELD_W, FLOW_ROUND, type WeatherFields } from './weather.ts';
@@ -161,12 +162,14 @@ vec4 fieldAt(sampler2D t, vec2 uv) {
 
 // How thick, by how far a place stands above the least that is cloud there (0: the thickest; 1: the thin edge): the
 // curve of the Earth's own cloud picture.
+// (D1085) Never under nothing. A card may reckon the last piece's end, where the sky is clear, a hair below 0 (Direct3D
+// does), and a power of a number below 0 is no number at all; what came of it was a full high sheet over every clear place.
 float thick(float t) {
   const float X[9] = float[9](0.0, 0.0046, 0.083, 0.25, 0.48, 0.62, 0.80, 0.91, 1.0);
   const float Y[9] = float[9](1.0, 0.9, 0.7, 0.5, 0.3, 0.2, 0.1, 0.05, 0.0);
   float y = 0.0;
   for (int i = 0; i < 8; i++) if (t >= X[i] && t <= X[i + 1]) y = mix(Y[i], Y[i + 1], (t - X[i]) / (X[i + 1] - X[i]));
-  return y;
+  return max(y, 0.0);
 }
 
 void main() {

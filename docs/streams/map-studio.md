@@ -153,6 +153,27 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   ice that flows into the valleys (D4021's idea, a step of its own). Passed to the control room: the own look's brown
   pole (a step in the planet's stages, D4024), a first-calculation planet without water, a quick moon's plain map one
   green sheet, a dry world's grey foretaste (the Earth area's palettes).
+- 25 December 2026: **by the Globe area, with the control room's leave** (D1165, `globe-decisions.md`): a quick planet's land and both its looks are worked out in pieces of 8 ms (`src/terrain/pieces.ts`, `planet.ts`, `biomes.ts`, `mapcolour-planet.ts`, `cover.ts`; the same to the last byte, `test/planet-pieces.test.ts`), so that the globe can fly on while a planet is made. For you, not mended: an export of a planet's map not yet on the screen is shaded a touch otherwise near the poles (`terrainFor` lacks D621's mark; mended: D4030).
+- 25 December 2026: **by the Globe area, the same for a planet's rivers** (D1166, `globe-decisions.md`): pieces of 8 ms, before 0.5 to 2.8 s in one go (`rivers.ts`, `river-bends.ts`, `river-cache.ts`; the same to the last byte, `test/river-pieces.test.ts`); they come onto a map one to three seconds after its land. Whoever draws a frame and can wait names it to `terrainFor`, which then makes its rivers beforehand.
+- 25 December 2026: **seven small faults mended, on the user's word ("Fix the mistakes")** (D4025 to D4031), each seen in the
+  app first; pictures before and after: `docs/research/map-studio/small-faults/` (two sheets). No planet's land or weather
+  changed, and a description without the new things is the same to the last byte. (Colours seen from space follow the app,
+  D341: a kept quick Ice or Volcanic planet shows its new ground.)
+  - The Planet Studio has a second star (D4025), a switch that keeps a moon's one face to its planet (D4026), and methane,
+    oxygen and argon in the air (D4027).
+  - A quick Ice planet is ice and a Volcanic one red ground seen from space, on the map and on the globe (D4028).
+  - One line says that a quick planet is being made (D4029).
+  - Exports are shaded near a planet's poles as the map on screen is (D4030); before, a simulated planet's never were.
+  - The small pictures of planets and of the Earth's past come (D4031); many never came, as the map had not yet been open
+    when they were first asked for.
+  - **Good to know**: a planet's description holds two stars at most; three suns come only with a planet linked into a solar
+    system of one's own. A moon's day set by the switch stays if its orbit is changed later in the system: the studio then
+    shows the switch off, and the new month.
+  - **Met on the way, not mended**: a planet whose land has been shaped by hand, anywhere, has the black dots along its polar
+    coasts again (D621's), on screen and in exports: `applyStamps` in `sculpt.ts` leaves the mark `evenCells` out of its copy,
+    one line. The globe does not draw a planet in its moon's sky (the Globe's). In Properties, "This map", a lone "·" begins
+    the line before "Link this map to another…" where "Not linked" wraps (the General interface's).
+
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.

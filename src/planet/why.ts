@@ -69,9 +69,10 @@ export interface Why { key: 'light' | 'air' | 'water' | 'warmth' | 'rain' | 'sur
  */
 export function whyItLooksSo(def: PlanetDefinition, x: Derived, sea: SeaFacts, model: ModelFacts | null): Why[] {
   const out: Why[] = [];
-  const star = x.stars[0];
+  const star = x.stars[0], other = x.stars[1], pair = def.star.arrangement === 'circumbinary';
   out.push({
-    key: 'light', cause: `A ${star.spectralClass} star ${num(x.luminositySun, x.luminositySun < 10 ? 2 : 0)} × as bright as the Sun, ${num(def.orbit.semiMajorAu, def.orbit.semiMajorAu < 10 ? 2 : 0)} AU away`,
+    // (D4025: a second star named, close by or far off.)
+    key: 'light', cause: `${other && pair ? `${other.spectralClass === star.spectralClass ? `Two ${star.spectralClass} stars` : `A ${star.spectralClass} and a ${other.spectralClass} star`}, together` : `A ${star.spectralClass} star`} ${num(x.luminositySun, x.luminositySun < 10 ? 2 : 0)} × as bright as the Sun, ${num(def.orbit.semiMajorAu, def.orbit.semiMajorAu < 10 ? 2 : 0)} AU away${other && !pair ? `; and a ${other.spectralClass} star ${num(other.luminositySun, other.luminositySun < 10 ? 2 : 0)} × as bright, ${num(def.star.companionAu ?? 100, (def.star.companionAu ?? 100) < 10 ? 1 : 0)} AU away` : ''}`,
     effect: `Sunlight ${num(x.insolationEarth, x.insolationEarth < 10 ? 2 : 0)} × the Earth's (${num(x.insolation)} W/m²)`,
   });
   // The air.
@@ -168,6 +169,12 @@ const SETTINGS: Array<[string, (d: PlanetDefinition) => number | string | boolea
   ['The year, set by hand', (d) => d.orbit.yearDays, (v) => `${num(v, 1)} days`],
   ['The star\'s light, set by hand', (d) => d.star.stars[0].luminositySun, (v) => `${num(v, 3)} × the Sun\'s`],
   ['The star\'s surface temperature, set by hand', (d) => d.star.stars[0].teffK, (v) => `${num(v)} K`],
+  // (D4025) The second star's.
+  ['Second star', (d) => ({ single: 'none', circumbinary: 'close', companion: 'far' })[d.star.arrangement], () => ''],
+  ['The second star\'s distance', (d) => (d.star.arrangement === 'companion' ? d.star.companionAu ?? 100 : undefined), (v) => `${num(v, v < 10 ? 1 : 0)} AU`],
+  ['The second star\'s mass', (d) => d.star.stars[1]?.massSun, (v) => `${num(v, 2)} Suns`],
+  ['The second star\'s light, set by hand', (d) => d.star.stars[1]?.luminositySun, (v) => `${num(v, 3)} × the Sun\'s`],
+  ['The second star\'s surface temperature, set by hand', (d) => d.star.stars[1]?.teffK, (v) => `${num(v)} K`],
   ['Tilt', (d) => d.body.tiltDeg, (v) => `${num(v, 1)}°`],
   ['Day', (d) => d.body.dayHours, (v) => `${num(v, 1)} hours`],
   ['Locked to its star', (d) => String(d.body.tidallyLocked), () => ''],
@@ -175,7 +182,10 @@ const SETTINGS: Array<[string, (d: PlanetDefinition) => number | string | boolea
   ['The mass, set by hand', (d) => d.body.massEarths, (v) => `${num(v, 2)} Earths`],
   ['Air', (d) => d.atmosphere.pressureBar, (v) => (v > 0 ? `${num(v, v < 0.1 ? 4 : 2)} bar` : 'none')],
   ['Carbon dioxide', (d) => d.atmosphere.co2, (v) => `${num(100 * v, v < 0.01 ? 3 : 1)} %`],
-  ['Methane', (d) => d.atmosphere.ch4, (v) => `${num(100 * v, 4)} %`],
+  // (D4027: oxygen and argon; none at all said so.)
+  ['Methane', (d) => d.atmosphere.ch4, (v) => (v > 0 ? `${num(100 * v, 4)} %` : 'none')],
+  ['Oxygen', (d) => d.atmosphere.o2, (v) => (v > 0 ? `${num(100 * v, v < 0.01 ? 3 : 1)} %` : 'none')],
+  ['Argon', (d) => d.atmosphere.ar, (v) => (v > 0 ? `${num(100 * v, v < 0.01 ? 3 : 1)} %` : 'none')],
   ['Cloud cover', (d) => d.atmosphere.clouds, (v) => num(v, 2)],
   ['The clouds\' brightness', (d) => d.atmosphere.cloudAlbedo, (v) => num(v, 2)],
   ['Air kept by hand', (d) => (d.atmosphere.keep ? 'yes' : 'no'), () => ''],

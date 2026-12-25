@@ -8,11 +8,12 @@
 //     scaled up while the size gives way (P6), four samples a pixel for stills;
 //   - pictures sent to the card in slices across frames (P8, assets.ts calls `uploadSlices`).
 import {
-  FULLSCREEN_VS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, TRANS_LUT_W, TRANS_LUT_H, MS_LUT,
-  STARS_VS, STARS_FS, METER_FS, BALL_FS, airShader, compositeShader, scenePictures, DEEP_TWIN, type SceneOptions, type SceneKind,
+  FULLSCREEN_VS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, FINAL_SUNS_FS, SCENE_PARTS, TRANS_LUT_W, TRANS_LUT_H, MS_LUT,
+  STARS_VS, STARS_FS, METER_FS, BALL_FS, airShader, compositeShader, scenePictures, DEEP_TWIN, DEEP_ZONE, type SceneOptions, type SceneKind,
 } from './shaders.ts';
 import { starLight } from './assets.ts';
 import { FILM_EXPOSURE, besideStar, type Film } from './light.ts';
+import { duskOf } from './suns.ts';
 
 export type Vec3 = [number, number, number];
 export type Vec4 = [number, number, number, number];
@@ -38,15 +39,15 @@ export interface Look {
 }
 
 /** The pictures a frame can use, by the shader's name for them. */
-export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_nrm' | 'u_overlay' | 'u_moonCol' | 'u_moonNrm' | 'u_stars' | 'u_sunTex' | 'u_ringTex' | 'u_detail' | 'u_ovDetail'
-  | 'u_heat' | 'u_heatDay';
+export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_cloudsHigh' | 'u_nrm' | 'u_overlay' | 'u_moonCol' | 'u_moonNrm' | 'u_stars' | 'u_sunTex' | 'u_ringTex' | 'u_detail' | 'u_ovDetail'
+  | 'u_heat' | 'u_heatDay' | 'u_msMore';
 
 /**
  * (D1007) Which of the scene's programs draws a frame: its kind of world's (shaders.ts: SCENE_PARTS; what a kind's
  * program does not hold is not drawn), or `all` for a frame that asks for what only that one holds (a made-up world,
  * the sharper picture of one place).
  */
-export function sceneOf(f: { planet: { kind: number }; scene?: 'invented' | 'hot'; detail?: unknown; cloudsDeep?: unknown }): SceneKind {
+export function sceneOf(f: { planet: { kind: number }; scene?: 'invented' | 'hot' | 'inventedSuns' | 'hotSuns'; detail?: unknown; cloudsDeep?: unknown }): SceneKind {
   const k = f.planet.kind;
   if (f.detail || (k !== 0 && k !== 5)) return 'all';
   // (D1082) The real Earth's own program has no twin with the clouds' height (its own clouds are its photograph's):
@@ -54,6 +55,9 @@ export function sceneOf(f: { planet: { kind: number }; scene?: 'invented' | 'hot
   if (k === 0 && !f.scene && f.cloudsDeep) return 'all';
   return f.scene ?? (k === 5 ? 'planet' : 'earth');
 }
+
+/** (D1120) A sun's face as the scene draws it: one of the first sun's numbers in `Frame.sun`, by the same names. */
+export type SunFace = Pick<Frame['sun'], 'c' | 'R' | 'L' | 'cap' | 'contrast' | 'halo' | 'edge' | 'drown' | 'face'>;
 
 /** One frame: what is drawn and how (scene.ts makes them). Positions are relative to the camera, kilometres. */
 export interface Frame {
@@ -97,9 +101,10 @@ export interface Frame {
   ovDetail?: { box: [number, number, number, number] } | null;
   /**
    * (D1001) The star's glare, laid over the picture (null: none): where the star is (pixels, rows from the bottom), its
-   * light as shown, a pixel's angle (radians) and the square of its disc's radius (radians).
+   * light as shown, a pixel's angle (radians) and the square of its disc's radius (radians). (D1120) `soft`: over the disc
+   * of a sun lowered beside a brighter one it is no burnt-out core (the square of an angle; left out: 0).
    */
-  glare: { at: [number, number]; E: Vec3; rad: number; disc2: number } | null;
+  glare: { at: [number, number]; E: Vec3; rad: number; disc2: number; soft?: number } | null;
   /**
    * (D1001) The sky's stars in true light (null: as the star map has them): a star's light times
    * max(floor, k (e invAt)^power), e its light on the map.
@@ -117,14 +122,27 @@ export interface Frame {
   /**
    * (D1007) The kind of world drawn, where the planet's own kind does not say it: a project's invented planet. (Left
    * out: the Earth, or by `planet.kind` a real planet or a made-up world: `sceneOf`.) (D1008) `hot`: one whose ground
-   * glows, with `heat`.
+   * glows, with `heat`. (D1120) `inventedSuns`, `hotSuns`: the same with two suns or more, in `suns`.
    */
-  scene?: 'invented' | 'hot';
+  scene?: 'invented' | 'hot' | 'inventedSuns' | 'hotSuns';
+  /**
+   * (D1120) The suns of a world with two or more, besides the first, which is `sun` (suns.ts drawSuns; none: left out).
+   * `share`: the first's part of all the light. `lights`: those that light the world too (two at most): the way to each
+   * from the world, how wide it stands in its sky (radians), its light as shown, its part of all the light. `faces`: how
+   * each is seen, also one that lights nothing (four at most). `glares`: as `glare`. `meter`: as `meterStar`.
+   */
+  suns?: {
+    share: number;
+    lights: Array<{ to: Vec3; ang: number; E: Vec3; share: number }>;
+    faces: SunFace[];
+    glares: Array<NonNullable<Frame['glare']>>;
+    meter: Array<NonNullable<Frame['meterStar']>>;
+  };
   /** (D1060) The clouds' picture is an invented planet's weather (how thick, of what kind), not the Earth's photograph. */
   cloudsMade?: true;
   /** (D1061) Close in, the Earth's cloud photograph gets fine shapes too (an invented planet's weather always has them). */
   cloudsFine?: true;
-  /** (D1081) Clouds with height close in (an invented planet's weather picture then has its two layers). */
+  /** (D1081) Clouds with height close in (an invented planet's weather; D1087: drawn once their own picture, `u_cloudsHigh`, is among `textures`). */
   cloudsDeep?: true;
   /**
    * (D1008) Hot ground's own light (with `scene: 'hot'` and the pictures `u_heat` and `u_heatDay`; heat.ts): the
@@ -152,8 +170,12 @@ export const STILL: Quality = { air: 0, steps: 64, stepsMin: 16, scale: 2 };
 
 interface Target { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number }
 interface Program { p: WebGLProgram; vs: WebGLShader; fs: WebGLShader; name: string; u: (n: string) => WebGLUniformLocation | null }
-/** (D1007) The scene's two programs for a kind of world, the pictures they read, and whether the card has prepared them. */
-interface Scene { air: Program; comp: Program; slots: Slot[]; linked: boolean; broken?: boolean }
+/**
+ * (D1007) The scene's two programs for a kind of world, the pictures they read, and whether the card has prepared them.
+ * (D1120) `final`: the last step of a world of several suns (one program for all such kinds).
+ */
+interface Scene { air: Program; comp: Program; final?: Program; slots: Slot[]; linked: boolean; broken?: boolean }
+const partsOf = (s: Scene): Program[] => (s.final ? [s.air, s.comp, s.final] : [s.air, s.comp]);
 
 /** Why this computer cannot show the globe (null: it can). */
 export function unsupportedReason(gl: WebGL2RenderingContext | null): string | null {
@@ -188,8 +210,8 @@ export class GlobeRenderer {
   private meterT: Target | null = null;
   private meterDrawn = false;
   private meterRead: { buf: WebGLBuffer; sync: WebGLSync; n: number; tag: number; of: GlobeRenderer['meterOf'] } | null = null;
-  /** (D1024) What the meter's picture was drawn of: its size, the star's face in it, and how far the eye was open. */
-  private meterOf: { w: number; h: number; star: Frame['meterStar']; stops: number } = { w: 1, h: 1, star: null, stops: 0 };
+  /** (D1024) What the meter's picture was drawn of: its size, the star's face in it (D1120: the stars'), and how far the eye was open. */
+  private meterOf: { w: number; h: number; stars: Array<NonNullable<Frame['meterStar']>>; stops: number } = { w: 1, h: 1, stars: [], stops: 0 };
   /** The stars as points (starField), and the picture of the scene's size they are drawn into each frame. */
   private stars: { vao: WebGLVertexArrayObject; buffers: WebGLBuffer[]; count: number; texelSr: number; parts: { common: number; real: number; invented: number } | null } | null = null;
   private starLayer: Target | null = null;
@@ -200,6 +222,9 @@ export class GlobeRenderer {
   private lutKey = '';
   private trans: Target | null = null;
   private msT: Target | null = null;
+  /** (D1120) The air's second table for each further sun that lights the world, by its own width in the sky (a layer each); and the last step's program for such worlds. */
+  private msMore: { tex: WebGLTexture; fb: WebGLFramebuffer; key: string } | null = null;
+  private finalSuns: Program | null = null;
   private hdr: Target | null = null;
   /** The air's picture: its light and what it lets through, two layers of one picture (D437: one of the 16 a program may read). */
   private airFb: { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null;
@@ -258,6 +283,7 @@ export class GlobeRenderer {
     let s = this.scenes.get(kind);
     if (!s) {
       s = { air: this.program(`air (${kind})`, airShader(kind)), comp: this.program(`scene (${kind})`, compositeShader(kind)), slots: scenePictures(kind), linked: false };
+      if (SCENE_PARTS[kind].includes('SUNS')) s.final = this.finalSuns ??= this.program('final (suns)', FINAL_SUNS_FS);
       this.scenes.set(kind, s);
     }
     return s;
@@ -280,8 +306,8 @@ export class GlobeRenderer {
     if (s.linked) return true;
     if (s.broken) return false;
     const gl = this.gl;
-    if (!wait && this.parallel && ![s.air, s.comp].every((P) => gl.getProgramParameter(P.p, this.parallel!.COMPLETION_STATUS_KHR))) return false;
-    for (const P of [s.air, s.comp]) {
+    if (!wait && this.parallel && !partsOf(s).every((P) => gl.getProgramParameter(P.p, this.parallel!.COMPLETION_STATUS_KHR))) return false;
+    for (const P of partsOf(s)) {
       if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) {
         s.broken = true;
         console.warn(`The globe's ${P.name} shader (the clouds' height is left out): ${gl.getShaderInfoLog(P.fs) || gl.getShaderInfoLog(P.vs) || gl.getProgramInfoLog(P.p)}`);
@@ -292,6 +318,8 @@ export class GlobeRenderer {
   }
   /** (D1083) The twin the last frame wanted and was drawn without (the card was still preparing it). */
   private twinWanted: SceneKind | null = null;
+  /** (D1087) Whether the last frame was close enough to ask for its clouds' height, a little before it shows: the view then has their picture made. */
+  cloudsClose = false;
   /** (D1083) The kind of world whose programs drew the last frame. */
   drawnBy: SceneKind | null = null;
   /** (D1083) Whether the last frame was drawn without its clouds' height because the card is still preparing that part. */
@@ -303,12 +331,20 @@ export class GlobeRenderer {
     return true;
   }
   /**
-   * (D1082) Whether any dot of a picture so many dots high can be close enough for clouds with height: the nearest the
-   * eye's lines meet their heights is straight under the eye.
+   * (D1082) Whether a frame asks for clouds with height and any dot of it is close enough to show them (`ahead`: or would be,
+   * so many times nearer): the nearest the eye's lines meet their heights is straight under the eye. (D1087: by the dots of
+   * the picture shown, so that the move, the rest and a still from one place all have them or have them not.)
    */
-  private cloudsNear(f: Frame, IH: number): boolean {
+  cloudsNear(f: Frame, ahead = 1): boolean {
+    const twin = f.cloudsDeep && f.cloudsMade && !f.detail ? DEEP_TWIN[sceneOf(f)] : undefined;
+    if (!twin || this.scenes.get(twin)?.broken) return false;
     const c = f.planet.c, over = Math.max(Math.hypot(c[0], c[1], c[2]) - f.atmosphere.Rg - 1.4 * f.look.cloudH, 0);
-    return (over * 2 * Math.tan((f.camera.fov * Math.PI) / 360)) / IH < 0.9 * f.look.cloudH;
+    return (over * 2 * Math.tan((f.camera.fov * Math.PI) / 360)) / f.height < ahead * DEEP_ZONE[1] * f.look.cloudH;
+  }
+  /** (D1088) Whether its clouds will have height once the eye is closer: until then their picture is drawn as it is. */
+  private cloudsFlat(f: Frame): boolean {
+    const twin = f.cloudsDeep && f.cloudsMade && !f.detail ? DEEP_TWIN[sceneOf(f)] : undefined;
+    return !!twin && !this.scenes.get(twin)?.broken && !this.cloudsNear(f);
   }
 
   /** (D1010) Gives the card a kind's programs that may be wanted soon, beside the kind shown now: nothing waits for them. */
@@ -324,7 +360,7 @@ export class GlobeRenderer {
     const s = this.scene(this.asked);
     if (this.linked && s.linked) return true;
     const gl = this.gl;
-    const all = [...(this.linked ? [] : Object.values(this.progs)), ...(s.linked ? [] : [s.air, s.comp])];
+    const all = [...(this.linked ? [] : Object.values(this.progs)), ...(s.linked ? [] : partsOf(s))];
     if (!wait && this.parallel && !all.every((P) => gl.getProgramParameter(P.p, this.parallel!.COMPLETION_STATUS_KHR))) return false;
     for (const P of all) {
       if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) {
@@ -338,7 +374,7 @@ export class GlobeRenderer {
 
   /** (For tests and their logs.) The programs given to the card so far, and whether it has prepared each (null: it cannot say). */
   programs(): Array<{ name: string; done: boolean | null }> {
-    const gl = this.gl, all = [...Object.values(this.progs), ...[...this.scenes.values()].flatMap((s) => [s.air, s.comp])];
+    const gl = this.gl, all = [...Object.values(this.progs), ...(this.finalSuns ? [this.finalSuns] : []), ...[...this.scenes.values()].flatMap((s) => [s.air, s.comp])];
     return all.map((P) => ({ name: P.name, done: this.parallel ? !!gl.getProgramParameter(P.p, this.parallel.COMPLETION_STATUS_KHR) : null }));
   }
 
@@ -664,6 +700,42 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform1f(u('u_sunAng'), a.sunAng);
   }
 
+  /**
+   * (D1120) The second table once more for each of several suns, as wide as that stands in the world's sky (the same drawing
+   * with another width). `given`: how wide each is, rounded as `widthOf` has it.
+   */
+  private prepareMore(a: Atmosphere, given: number[]) {
+    const gl = this.gl, key = this.lutKey + JSON.stringify(given);
+    if (!given.length || this.msMore?.key === key) return;
+    if (!this.msMore) {
+      const tex = this.layers(MS_LUT, MS_LUT + 1, 3, gl.RGBA16F);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+      this.msMore = { tex, fb: gl.createFramebuffer()!, key: '' };
+    }
+    const P = this.progs.ms;
+    gl.bindVertexArray(this.vao);
+    gl.useProgram(P.p);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.trans!.tex); gl.uniform1i(P.u('u_transLUT'), 0);
+    gl.uniform1f(P.u('u_groundAlbedo'), a.groundAlbedo);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msMore.fb);
+    gl.viewport(0, 0, MS_LUT, MS_LUT + 1);
+    for (let i = 0; i < Math.min(3, given.length); i++) {
+      this.setAtmosphere(P, { ...a, sunAng: given[i] });
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.msMore.tex, 0, i);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.msMore.key = key;
+  }
+  /**
+   * (D1120) How wide a sun counts for the tables where a world has several: in steps of a fiftieth. (Two suns that turn
+   * about each other come nearer and go farther all the time: the tables, which hardly change with it, would be made
+   * again at every picture while the clock runs.)
+   */
+  private static widthOf(ang: number): number { return Math.exp(Math.round(Math.log(Math.max(ang, 1e-5)) * 50) / 50); }
+
   /** The air's two tables (made again only when the air changes, P2). */
   private prepareAtmosphere(a: Atmosphere) {
     const key = JSON.stringify([a.Rg, a.Rt, a.rayleigh, a.rayleighH, a.mieScat, a.mieAbs, a.mieH, a.mieG, a.mieHigh, a.ozone, a.ozoneC, a.ozoneW, a.groundAlbedo, Math.round(a.sunAng * 1e5)]);
@@ -693,9 +765,10 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.useProgram(P.p);
     this.setAtmosphere(P, f.atmosphere);
     const texOf: Record<string, WebGLTexture | undefined> = { u_transLUT: this.trans!.tex, u_msLUT: this.msT!.tex, ...f.textures };
+    if (this.msMore) texOf.u_msMore = this.msMore.tex;
     ['u_transLUT', 'u_msLUT', ...slots].forEach((name, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
-      if (name === 'u_clouds') gl.bindTexture(gl.TEXTURE_2D_ARRAY, texOf[name] ?? this.blankLayers());
+      if (name === 'u_clouds' || name === 'u_cloudsHigh' || name === 'u_msMore') gl.bindTexture(gl.TEXTURE_2D_ARRAY, texOf[name] ?? this.blankLayers());
       else gl.bindTexture(gl.TEXTURE_2D, texOf[name] ?? this.blank);
       gl.uniform1i(u(name), i);
     });
@@ -706,8 +779,11 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     // (D1061) The clouds' fine shapes: whole in a sharp picture; in a quick one, drawn on the move, their largest
     // lumps alone and no fine shadows (one reckoning of the strewn points a place where the sharp picture has six:
     // the globe's pace comes first).
-    gl.uniform1f(u('u_cloudFine'), f.cloudsMade || f.cloudsFine ? (q.air > 0 ? 0.5 : 1) : 0);
-    gl.uniform1f(u('u_cloudDeep'), f.cloudsDeep && f.cloudsMade ? 1 : 0);
+    // (D1088) None of them where clouds have height close in and the eye is not yet that close: a still, whose dots are
+    // finer than the screen's, began them there, a mesh of round discs that the screen never showed.
+    gl.uniform1f(u('u_cloudFine'), (f.cloudsMade || f.cloudsFine) && !this.cloudsFlat(f) ? (q.air > 0 ? 0.5 : 1) : 0);
+    // (D1087) How many dots of the drawing make one of the picture shown: where the clouds' height begins goes by those.
+    gl.uniform1f(u('u_cloudDots'), IH / f.height);
     gl.uniform1f(u('u_hasOverlay'), has('u_overlay')); gl.uniform1f(u('u_hasMoonTex'), has('u_moonCol'));
     gl.uniform1f(u('u_hasStars'), has('u_stars')); gl.uniform1f(u('u_hasRingTex'), has('u_ringTex'));
     gl.uniform3fv(u('u_airglow'), f.look.airglow);
@@ -725,8 +801,6 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform1i(u('u_stepsMin'), Math.max(1, Math.min(q.steps, Math.round(q.stepsMin))));
     const p = f.planet;
     gl.uniform3fv(u('u_pC'), p.c); gl.uniformMatrix3fv(u('u_pFrame'), false, colMajor(p.frame)); gl.uniform3fv(u('u_pole'), p.pole);
-    // (D1082) From afar the scene does none of the work of clouds with height.
-    gl.uniform1f(u('u_cloudNear'), this.cloudsNear(f, IH) ? 1 : 0);
     gl.uniform1i(u('u_kind'), p.kind); gl.uniform1f(u('u_atmo'), f.atmosphere.on ? 1 : 0);
     gl.uniform3fv(u('u_sC'), f.sun.c); gl.uniform3fv(u('u_sP'), f.sun.p); gl.uniform3fv(u('u_sM'), f.sun.m);
     gl.uniform1f(u('u_Rs'), f.sun.R); gl.uniform3fv(u('u_sunE'), f.sun.E); gl.uniform3fv(u('u_sunL'), f.sun.L);
@@ -771,6 +845,29 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
       gl.uniform4f(u('u_heatK'), heat.noonK, heat.thin, heat.starK, heat.turns ? 1 : 0);
       gl.uniform3fv(u('u_heatGain'), heat.gain); gl.uniform4f(u('u_heatRock'), heat.rock[0], heat.rock[1], heat.rock[2], heat.bare); gl.uniform1f(u('u_heatSeen'), heat.seen); gl.uniform1f(u('u_heatPower'), heat.power);
     } else if (slots.includes('u_heat')) { gl.uniform4f(u('u_heatK'), 0, 0, 0, 0); gl.uniform3f(u('u_heatGain'), 0, 0, 0); gl.uniform4f(u('u_heatRock'), 0, 0, 0, 0); gl.uniform1f(u('u_heatSeen'), 0); gl.uniform1f(u('u_heatPower'), 1); }
+    if (slots.includes('u_msMore')) this.sunUniforms(P, f);
+  }
+
+  /** (D1120) Several suns, the first among them (the kinds with the part SUNS alone have these; the shader says what is what). */
+  private sunUniforms(P: Program, f: Frame) {
+    const gl = this.gl, u = P.u, p = f.sun.p, far = Math.hypot(p[0], p[1], p[2]) || 1;
+    const lights = [{ to: [p[0] / far, p[1] / far, p[2] / far], ang: f.atmosphere.sunAng, E: f.sun.E, share: f.suns?.share ?? 1 }, ...(f.suns?.lights ?? [])], faces: SunFace[] = [f.sun, ...(f.suns?.faces ?? [])];
+    gl.uniform1i(u('u_sunN'), Math.min(3, lights.length)); gl.uniform1i(u('u_faceN'), Math.min(5, faces.length));
+    const rows = <T>(name: string, n: number, of: readonly T[], v: (x: T) => readonly number[]) => {
+      const all = new Float32Array(4 * n);
+      of.slice(0, n).forEach((x, i) => all.set(v(x), 4 * i));
+      gl.uniform4fv(u(`${name}[0]`), all);
+    };
+    rows('u_sunP', 3, lights, (l) => [...l.to, l.ang]); rows('u_sunEs', 3, lights, (l) => [...l.E, l.share]);
+    const { Rg, Rt } = f.atmosphere;
+    gl.uniform4fv(u('u_sunDusk'), [0, 1, 2].map((i) => duskOf(Rg, Rt, lights[i]?.ang ?? 0)).concat(Math.sqrt(Math.max(Rt * Rt - Rg * Rg, 0))));
+    rows('u_faceC', 5, faces, (x) => [...x.c, x.R]);
+    if (P.name.startsWith('air')) return;
+    rows('u_faceL', 5, faces, (x) => [...x.L, x.cap]); rows('u_faceT', 5, faces, (x) => [...(x.face?.tint ?? [1, 1, 1]), x.face?.limb ?? 0]);
+    rows('u_faceK', 5, faces, (x) => [...(x.face?.grain ?? [0, 0]), x.contrast, x.edge]);
+    rows('u_faceH', 5, faces, (x) => [...x.halo, x.drown[0]]); rows('u_faceO', 5, faces, (x) => [...(x.face?.offset ?? [0, 0, 0]), x.drown[1]]);
+    // (Six spots a face at most, of the first three.)
+    rows('u_faceSpots', 18, faces.slice(0, 3).flatMap((x) => { const sp = x.face?.spots ?? []; return [0, 4, 8, 12, 16, 20].map((at) => (at + 4 <= sp.length ? sp.slice(at, at + 4) : [0, 0, 0, 0])); }), (x) => x);
   }
 
   /** The size the scene is drawn at for a frame and a quality. */
@@ -789,16 +886,22 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     let kind: SceneKind = this.everything ? 'all' : sceneOf(f);
     this.ready(kind, true);
     // (D1083) Clouds with height are drawn by the kind's twin, once the card has it: asked for when a frame first comes
-    // close enough to want it, and waited for only by a still (a picture to keep shows them from the first).
-    const twin = f.cloudsDeep && f.cloudsMade && this.cloudsNear(f, GlobeRenderer.sceneSize(f, q)[1]) ? DEEP_TWIN[kind] : undefined;
-    if (twin && this.twinReady(twin, q.scale >= 2)) { kind = twin; this.twinWanted = null; } else this.twinWanted = twin ?? null;
+    // close enough to want it, and waited for only by a still (a picture to keep shows them from the first). (D1087) Asked
+    // for from twice as far as it shows, and drawn once its own picture of the clouds is made too; from afar neither is.
+    const near = this.cloudsNear(f);
+    this.cloudsClose = near || this.cloudsNear(f, 2);
+    const twin = this.cloudsClose ? DEEP_TWIN[kind] : undefined, prepared = !!twin && this.twinReady(twin, near && q.scale >= 2);
+    this.twinWanted = twin && !prepared ? twin : null;
+    if (twin && prepared && near && f.textures.u_cloudsHigh) kind = twin;
     this.drawnBy = kind;
     const scene = this.scene(kind);
     const gl = this.gl;
     const W = f.width, H = f.height;
     const [IW, IH] = GlobeRenderer.sceneSize(f, q);
     const ss = q.scale >= 2 ? Math.floor(q.scale) : 1;
-    this.prepareAtmosphere(f.atmosphere);
+    const several = f.suns && scene.final ? f.suns : null;
+    this.prepareAtmosphere(several ? { ...f.atmosphere, sunAng: GlobeRenderer.widthOf(f.atmosphere.sunAng) } : f.atmosphere);
+    if (several) this.prepareMore(f.atmosphere, [f.atmosphere.sunAng, ...several.lights.map((l) => l.ang)].map(GlobeRenderer.widthOf));
     this.sizeTargets(IW, IH);
     const query = this.beginTiming();
     // ---- the stars, as points of light, for the scene pass to add where it sees the sky
@@ -870,7 +973,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, last.tex); gl.uniform1i(M.u('u_src'), 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.meterDrawn = true;
-      this.meterOf = { w: last.w, h: last.h, star: f.meterStar, stops: f.light.stops };
+      this.meterOf = { w: last.w, h: last.h, stars: [...(f.meterStar ? [f.meterStar] : []), ...(several?.meter ?? [])], stops: f.light.stops };
     }
     const U = this.progs.up;
     // (D1006) A large star's spill: the chain carried on from its last copy down to two dots across (some dozens of
@@ -906,7 +1009,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     }
     gl.disable(gl.BLEND);
     // ---- exposure, film curve, to the screen's size
-    const F = this.progs.final;
+    const F = several && (several.glares.length || f.glare?.soft) ? scene.final! : this.progs.final;
     gl.useProgram(F.p);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.hdr!.tex); gl.uniform1i(F.u('u_hdr'), 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.blooms[0]?.tex ?? this.blank); gl.uniform1i(F.u('u_bloom'), 1);
@@ -919,6 +1022,14 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const g = f.glare;
     gl.uniform3fv(F.u('u_glareE'), g?.E ?? [0, 0, 0]);
     if (g) { gl.uniform2f(F.u('u_glareAt'), g.at[0], g.at[1]); gl.uniform2f(F.u('u_glareK'), g.rad, g.disc2); }
+    // (D1120) ...and the further suns'.
+    if (several && F !== this.progs.final) {
+      const more = several.glares.slice(0, 4);
+      if (!g) gl.uniform2f(F.u('u_glareK'), more[0].rad, 0);
+      gl.uniform1fv(F.u('u_glareS[0]'), [0, 1, 2, 3].map((i) => more[i]?.soft ?? 0).concat(g?.soft ?? 0));
+      gl.uniform1i(F.u('u_glareN'), more.length);
+      if (more.length) { gl.uniform3fv(F.u('u_glareP[0]'), more.flatMap((m) => [m.at[0], m.at[1], m.disc2])); gl.uniform3fv(F.u('u_glareL[0]'), more.flatMap((m) => m.E)); }
+    }
     if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, W, H);
@@ -949,15 +1060,15 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
 
   // ---------------------------------------------------------------- the eye's meter (D1001)
   private meterPeak(px: Uint8Array, n: number, of: GlobeRenderer['meterOf']): number {
-    const light = (v: number) => Math.pow(2, (v / 255) * 64 - 40), s = of.star;
+    const light = (v: number) => Math.pow(2, (v / 255) * 64 - 40), known = n === of.w * of.h;
     let top = 0, near = 0;
     for (let i = 0; i < n; i++) {
       const v = px[4 * i] + px[4 * i + 1] / 255;
-      // (D1024) A star's face and the stretch about it (a dot of this small picture more: each is the brightest of its patch).
-      if (s && n === of.w * of.h && Math.hypot((i % of.w) + 0.5 - s.x * of.w, Math.floor(i / of.w) + 0.5 - s.y * of.h) < s.r * of.w + 1.2) near = Math.max(near, v);
+      // (D1024) A star's face and the stretch about it (a dot of this small picture more: each is the brightest of its patch). (D1120: any star's.)
+      if (known && of.stars.some((s) => Math.hypot((i % of.w) + 0.5 - s.x * of.w, Math.floor(i / of.w) + 0.5 - s.y * of.h) < s.r * of.w + 1.2)) near = Math.max(near, v);
       else top = Math.max(top, v);
     }
-    if (!s) return light(top);
+    if (!of.stars.length) return light(top);
     const open = Math.pow(2, of.stops);
     return besideStar(light(top) / open, light(near) / open) * open;
   }
@@ -1048,11 +1159,12 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
   dispose(): void {
     const gl = this.gl;
     for (const t of Object.values(this.tex)) gl.deleteTexture(t);
-    for (const P of [...Object.values(this.progs), ...[...this.scenes.values()].flatMap((s) => [s.air, s.comp])]) { gl.deleteProgram(P.p); gl.deleteShader(P.vs); gl.deleteShader(P.fs); }
+    for (const P of [...Object.values(this.progs), ...(this.finalSuns ? [this.finalSuns] : []), ...[...this.scenes.values()].flatMap((s) => [s.air, s.comp])]) { gl.deleteProgram(P.p); gl.deleteShader(P.vs); gl.deleteShader(P.fs); }
     [this.trans, this.msT, this.hdr, this.starLayer, this.meterT, ...this.blooms, ...this.spills].forEach((t) => this.freeTarget(t));
     if (this.meterRead) { gl.deleteSync(this.meterRead.sync); gl.deleteBuffer(this.meterRead.buf); this.meterRead = null; }
     this.dropStars();
     if (this.airFb) { gl.deleteTexture(this.airFb.tex); gl.deleteFramebuffer(this.airFb.fb); }
+    if (this.msMore) { gl.deleteTexture(this.msMore.tex); gl.deleteFramebuffer(this.msMore.fb); }
     gl.deleteTexture(this.blankAir);
     gl.deleteTexture(this.blank); gl.deleteTexture(this.noLayers);
     gl.getExtension('WEBGL_lose_context')?.loseContext();

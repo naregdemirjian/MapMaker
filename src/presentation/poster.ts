@@ -259,7 +259,7 @@ export async function posterPlan(world: World, r: PosterRequest): Promise<Poster
   const [width, height] = fullPixels(r);
   const shot = posterShot(world, r, width, height), bare = shot;
   const basemap = await basemapFor(world, r.spaceId);
-  const terrain = await terrainFor(world, r.spaceId, bare);
+  const terrain = await terrainFor(world, r.spaceId, bare, 0);
   const credits = await creditsFor(world, bare, terrain, basemap);
   const view = makeView(bare.camera[0].camera, width, height);
   const bounds = viewBounds(view, 0.05);
@@ -286,7 +286,7 @@ export async function drawThumbnail(canvas: HTMLCanvasElement | OffscreenCanvas,
   if (r.seen) shot.spaceSeen = r.seen;
   if (r.branch) shot.branch = r.branch;
   const basemap = await basemapFor(world, r.spaceId);
-  const terrain = await terrainFor(world, r.spaceId, shot);
+  const terrain = await terrainFor(world, r.spaceId, shot, 0);
   await preloadShot(world, shot, 0);
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;

@@ -354,6 +354,65 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   more usage on [the most able model]: 3d's session was stopped and the main session does the join. **Open for the next
   cloud session**: find that cause first (D1084 says what must be so before they go on again), then their colour at the
   day's edge.
+- 25 December 2026, 01:50 UTC: **joined into the joined copy (487ec882): the sky's third round, the many-bodies numbers, and
+  3d's code switched off** (2,611 tests, type check, build; the Windows check `globe` 51702857748 passed, the check's
+  planet 7.6 % pale as before 3d, its picture looked at). **5b, two and three suns: started** (D1120 to D1134). After it:
+  the cause of D1084, then 5c.
+- 25 December 2026, 03:41 UTC: **step 6a, the user's own solar system on the globe: done; in the app nothing is changed yet**
+  (D1150, D1151). On the branch: the numbers (`src/globe3d/system-view.ts`, `src/ui/globe-system.ts`, 18 tests); the trial
+  flight as a patch with its kit (`docs/research/globe/overhaul/kit/system/`); three sheets and three films, and **how to build
+  it in the app, file by file: `docs/research/globe/overhaul/step6/BRIEF.md`** (5c reads its part too). From one mapped planet
+  past the star to the next in 6 seconds, each wearing its own map; at the change of world nothing in the sky moves. **Before
+  6b**: making a quick planet's colours and land holds the page for up to half a second at a time (`src/terrain/`, another
+  area's). **Not proven**: the pace and the smoothness on a real card; two suns, hot and simulated planets in flight.
+- 25 December 2026, 04:00 UTC: **the main session's judgement of step 6a (the trial flight, D1150, D1151): it goes into the
+  app** (all three sheets looked at). The change of world cannot be seen; worlds wear their maps from a small ball on; the
+  system from outside reads at once with enlarged sizes. **For 6b**: a flight must not show bare sky for most of a second
+  (frame 3): turn sooner or keep the star or the goal in sight; from outside at true sizes the worlds are only points, so
+  the switch to enlarged sizes stands in plain view. The page held while a quick planet is made (`src/terrain/`) was passed
+  to the control room. Order as before: 5b (at work), the cause of D1084, 5c, 6b.
+- 25 December 2026, 05:00 UTC: **a quick planet is made without holding the page: done (D1165)**, the same to the last byte: its
+  land and colours in pieces of 8 ms (before 0.1 to 1.9 s in one go). Its map's rivers: the next line.
+- 25 December 2026, 06:20 UTC: **step 5b, two and three suns: built and on** (D1120 to D1123; before and now:
+  `docs/research/globe/overhaul/step5/suns/sheet.jpg`). **What the user sees**: a planet of a solar system of their own with
+  two or three stars has them all in its sky, each with its own size, colour, glare and light: two sunsets, a golden day
+  opposite a blue one, two shadows in two colours on the rings, a hot world that glows on both sides, a red giant with a
+  small white star before it. The line for the brightness names each sun. A planet with a second star looks different from
+  now on; its map does not change. **One star costs and looks what it did** (13 stills of 13 the same to the last dot).
+  Two suns cost at most a quarter more than one, three at most two fifths. Windows: passed (run 51734361614), its pictures
+  looked at; the suns' programs take 1.5 to 1.6 times one star's to prepare (3.3 before D1122's mend).
+  **For the user to know**: the Planet Studio has no control for a second star; two suns come from a Custom solar system map
+  (its stars, a planet with "Make its map too"). **Not good enough**: shadows of two colours are plain on the rings alone (a
+  cloud's are nearly grey through the haze, mountains throw none on the globe, under one star either). **Next**: the cause of
+  D1084, then 5c (Notes, "Several suns").
+- 25 December 2026, 06:25 UTC: **the main session's judgement of step 5b (two and three suns, joined at fd72f104): good, it
+  stays** (the sheet and the pictures of Windows run 51734361614 looked at: two sunsets, a day in two colours, two shadows
+  on the rings, a giant with a white star before it). Only custom solar systems reach it: the Planet Studio has no control
+  for a second star (passed on). **Started: 3e**, why the clouds with height are too white on Windows (D1084), entries
+  D1085 to D1094. Then 5c, 6b, 3b.
+- 25 December 2026, 06:42 UTC: **a planet's rivers are made without holding the page either: done (D1166)**, the same to the last
+  byte: pieces of 8 ms (before 0.5 to 2.8 s in one go). **For whoever is next in `globe-map.ts` and `globe-state.ts`**: "Your map" on
+  a planet opened there first still makes what is left of its rivers in one go (0.1 to 1.6 s); the few lines that mend it were
+  tried and are described in D1166 ("Left").
+- 25 December 2026, 06:55 UTC: **a quick planet and its rivers no longer hold the page** (D1165, D1166; the first joined, the
+  second goes in with 3e's join). **For 6b, the one case left**, "Your map" on the globe of a planet opened there first
+  (0.1 to 1.6 s in one go); tried in a copy, right in three cases, not built: in `globe-map.ts` `drawFlatMap` gets a last
+  parameter `wanted: () => boolean = () => true`, calls `terrainFor(world, spaceId, shot, store.historyPlay.on ? null : 0)`
+  and gives up when `mapContentKey() !== key || !wanted()`; in `globe-state.ts` its call for the base passes
+  `() => job === mapJob`, and `followMap` asks `!flat.base?.key.startsWith(...)` without `flat.base &&` before it.
+- 25 December 2026, 10:20 UTC: **step 3e: the clouds with height come out right on Windows and are switched on** (D1085
+  to D1091; off beside on: `docs/research/globe/overhaul/step3/windows/`: `1-off-on.jpg`, `2-as-on-screen.jpg`,
+  `5-decks.jpg`). **What the user sees**: close in, an invented planet's clouds are heaps, fields, decks and veils with
+  a lit side, a shaded side and shadows, on the move too, in place of round discs; under one star or several, quick Ice
+  and Volcanic planets too. From afar (beyond some 3,800 km) nothing changed, to the last dot. A wide star sets without
+  a flat orange coin under the horizon; a cool star's glare is golden; a giant's rim has no worms. The Earth and the
+  real planets: the same dot for dot. **Why Windows was white**: a number that is 0 here came out a hair under 0 there,
+  a power of it is no number, and that was drawn as a full white cloud over every clear place; one line mends it.
+  **Windows**: passed with the switch on (run 51767205942): 7.6 % pale with and without; opens as fast as before.
+  **Speed** (software): on the move as fast, at rest a fourteenth slower. **Not good enough**: open cells stand too
+  evenly (shapes); two suns low over a closed deck look dull; the height comes some seconds after the eye. **A guess**:
+  a real card's speed. **For 3b (clouds that move)**: there are two weather pictures now, both must move (Notes, "Clouds
+  with height").
 
 ## What the user asked for
 
@@ -502,8 +561,14 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   draws a made-up weather over the Earth's ground (the kit's alone); `view.cloudsWidth` (2,048, 4,096, 8,192; the kit's
   `CLOUD_WIDTH`); `localStorage['mapmaker.globe.ownClouds'] = '0'` switches clouds and fine shapes off for a
   comparison. **Which planets open as photographed**: `photoFirst`, `PHOTO_LATER` (`src/ui/globe-heat.ts`): take a kind
-  off the list when its photograph is its map's equal. A gas giant and a barren moon have no weather here. NASA's
+  off the list when its photograph is its map's equal. (Empty since D4028, 25 December: an Ice and a Volcanic
+  planet's land seen from space is ice and red ground now, by the Map Studio; both open as photographed.) A gas giant and a barren moon have no weather here. NASA's
   satellite pictures of any place at the scale of a view: `kit/clouds/nasa-view.py` (`kit/README.md`, its end).
+- **The user's own solar system on the globe (step 6a, D1150, D1151)**: `src/globe3d/system-view.ts` (pure: the space, the camera's
+  one place in it, `viewOf` for the world drawn, `stageOf` which world is in full, `planFlight` and `flightAt`, names, orbit
+  lines, the list) and `src/ui/globe-system.ts` (`systemHere`, `spaceOf`, `mapOfBody`, `faceOf`). The camera belongs to the
+  system, never to a world; whoever adds a body, a light or a name asks `roundAbout` and `namesShown`, so that nothing jumps
+  at a change of world. Pictures of a whole system, of a flight, of the change of world: `kit/system/README.md`.
 - **The eye's meter** is the fourth number of the scene's picture, carried down the bloom's copies and read back
   from the smallest (`meterBegin`, `meterPoll`; at once with `meterNow` for stills and films). `view.settled()`
   says when the picture on the screen is the eye's settled one: the kit's scripts wait for it. The map's own looks
@@ -529,9 +594,26 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   section). The app's screenshots cannot prove "the same dot for dot": the eye's opening hangs on the view before
   (compare stills). A new number in a frame's `look` moves the guard's fingerprints (D1006): prove first that
   nothing else moved (leave the number out of the fingerprint once), then renew them with an entry (D1071).
-- **Clouds with height and their kit** (step 3d, D1080 to D1083): the part `DEEP` of the scene's programs, in the
+- **Several suns and their kit** (step 5b, D1120 to D1123): `view.setSystem(system, mayGlow)` hands the view the stars
+  round the planet (`openSystem`, `src/ui/globe-planet.ts`); each frame `sunsAt` asks `aroundAt`, and `drawSuns`
+  (`src/globe3d/suns.ts`) makes of them the frame's first sun and `Frame.suns` (lights, faces, glares; numbers relative to
+  the camera). The part `SUNS` is in kinds of its own (`inventedSuns`, `hotSuns`, twins `…Deep`); `renderer.foresee(kind)`
+  gives them to the card, `renderer.drawnBy` says which kind drew the last picture. In the drawing all suns stand in lists,
+  the first among them (`u_sunP`, `u_faceC`): one set of lines serves all (D1122). **For 5c** (balls, rings' light): the
+  same way: a part, kinds of its own, `foresee` from `setSystem`, never in a kind's own programs; with everything a
+  program must stay under 224 vectors of numbers (185 with suns) and 16 pictures. A loop over lights or balls ends at the
+  frame's own count (never a fixed number: Direct3D writes it out) and reads pictures by `textureLod` alone; large functions
+  (`cloudFine`, `gnoise`) are called at few places. **How long Direct3D is at a program, without a Windows run**:
+  `kit/direct3d/times.sh`, a minute (and what it warns of: for D1084). Pictures, times and one-star proofs:
+  `kit/suns/README.md`, `kit/bodies/same.mjs`, `kit/bodies/programs.mjs`.
+- **Clouds with height and their kit** (steps 3d and 3e, D1080 to D1091): the part `DEEP` of the scene's programs, in the
   kinds' twins alone (`DEEP_TWIN` in `shaders.ts`; never in a kind's own programs: Direct3D is long at it, and the
-  Windows check's log names what a twin costs). `cloudSaid` is the one place where the weather's picture is read for
-  it (two moments are blended there). The real Earth's kind has no twin: its clouds are its photograph's, with D1061's
-  shapes. The switch: `localStorage['mapmaker.globe.cloudHeight'] = '0'`. The kit: `CLOUD_HEIGHT`, `CLOUD_WIDTH`,
-  `MOVING`, `NO_TWIN`, shots at a fixed moment (`kit/README.md`, its last paragraph).
+  Windows check's log names what a twin costs). **Two pictures of an invented planet's weather**: the plain one
+  (`u_clouds`: every view from afar, every kind) and one with height (`u_cloudsHigh`: two layers, half as wide, made by
+  `weather-gl.ts` once the eye comes within twice the height from which it shows), read by the twins alone. Each is read in
+  three places, where 3b can blend two moments: `cloudKindAt`, `cloudAt`, `cloudShade`; `cloudSaid`, `cloudWind`,
+  `cloudWindFor`. Where height shows goes by the dots of the picture shown (`DEEP_ZONE`, `u_cloudDots`). The real Earth's kind has
+  no twin: its clouds are its photograph's, with D1061's shapes. The switch: `localStorage['mapmaker.globe.cloudHeight'] = '0'`. The kit: `CLOUD_HEIGHT`,
+  `CLOUD_WIDTH`, `MOVING`, `NO_TWIN`, shots at a fixed moment; the Windows check's planet drawn here (`clouds/check-planet.ts`);
+  what a card has made of the weather, layer by layer (`e2e/globe-weather-card.ts`, `clouds/card.py`): `kit/README.md`, its last
+  paragraphs. **Never a `pow` of what a loop has brought to about 0 without a `max(…, 0.0)`**: right here, white on Windows (D1085).

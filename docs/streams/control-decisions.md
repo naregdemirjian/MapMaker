@@ -292,7 +292,13 @@ The round (D4021 to D4024) looked at here in its pictures: accepted. Left for Ma
 - A dry world opens in grey, then turns to sand: needs a palette in the Earth area's `look.ts`; that area has not begun.
 A planet's snow (smooth land under it) and the frozen sea's straight edge (the temperature model) stay with the open things of `CLAUDE.md`.
 
-### D12007. Faults the globe found outside its area, not yet given out (25 December 2026)
+### D12007. Faults the globe found outside its area (25 December 2026)
+
+**Done** the same day: the Solar system's (D5002 to D5004) and Map Studio's (D4025 to D4031), the General interface's small pictures with them.
+
+**Given out** (the user, 25 December: "Fix the mistakes"), to two sessions on the second model: "Solar system · small faults" and
+"Map Studio · small faults of the Planet Studio" (with what D12006 left: methane, the quick Ice and Volcanic planets' colours, and the
+small pictures that give up). The stars' list waits: only before the app is sold.
 
 Found by the Globe's main session (24 and 25 December); seen here in its records only, nothing measured again. Each waits for its
 area's next task.
@@ -301,5 +307,30 @@ area's next task.
 - **Solar system or Map Studio**: a star or body changed in a solar system does not change the linked planet's own description
   (its light, its year).
 - **Map Studio**: a moon made in the Planet Studio cannot be set to keep one face to its planet.
+- **Map Studio**: while a quick planet is made its map is bare sea and says nothing. An export or small picture of a planet's map
+  not yet shown since the app opened is shaded a touch differently near the poles (D621).
+- **General interface**: small pictures of simulated planets and of the Earth's past give up after 3 s (read in the code, not tried).
+- The Globe mends two of Map Studio's holds of the page itself (quick planets, D1165; `mapRivers`), with the control room's leave,
+  as Map Studio's main session is at rest: results byte for byte the same.
+- **Map Studio**: the Planet Studio has no control for a second star, though a planet's description can hold one and the globe
+  shows it (D1120); only an own solar system reaches it.
+- **Solar system**: in an own solar system's map "+ Star" is half covered by the ≡ button (reported by the Globe's step 5b, not tried).
 - **Before the app is sold (Star maps)**: the list of nearby stars (`data/stars/nearby-50ly.json`) is HYG's, CC BY-SA 4.0: share
   alike. The Globe proposes Wikidata's stars (public domain), as its sky uses now.
+
+### D12008. A second Mac test build (25 December 2026)
+
+**Why.** The user, 25 December: "Make the Mac app now". **What.** Run 51735215662, of `26e37310` (the joined copy as it stood; `main` not
+moved: not asked for), green: the desktop app's own test and the globe through the Mac's graphics; its pictures looked at. Type check and
+all 2,614 tests pass on the same state. The installer 202 MB, kept 30 days. **In it since `3591af10`**: the star maps' looks and dust by
+hand, the disasters' overhaul, the globe's light, air, clouds from afar and own sky, galaxies from the side. **Switched off in it**: clouds with
+height (D1084), the studio's new galaxies. **Not checked**: the user's own Mac: speed of the star maps in 3D and of big attacks on the globe.
+
+### D12009. A third Mac test build (25 December 2026)
+
+**Why.** The user, 25 December: "Make the Mac app". **What.** Run 51772731523, of `6b763958` (the joined copy as it stood; `main` not moved),
+green: the desktop app's own test and the globe through the Mac's graphics; its pictures looked at. Type check and all 2,688 tests pass
+on the same state. The installer 202 MB, kept 30 days. **In it since `26e37310`**: two and three suns, clouds with height (ready 1.3 s after
+the eye comes close, on GitHub's Mac), the pauses at quick planets and rivers gone, the small faults of D12007. **Looked into**: Earth's
+small picture was empty in one of its photographs: taken too early (it comes 1.3 s after the map is made, as before). **Not checked**: the user's
+own Mac. **Not in it**: moons and rings on the globe, the Galaxy Studio's new galaxies (switched off).

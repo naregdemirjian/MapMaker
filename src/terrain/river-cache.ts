@@ -4,9 +4,10 @@
 // (D337) A map's rivers are lines laid evenly through their cells; what is reckoned cell by cell (the land rivers
 // water, in the planet's worker) keeps the lines through the cells' middles. (D344) A map's lines have small bends.
 import type { ElevationGrid } from './grid.ts';
-import { riversOf, type RiverLines, type RiverRain } from './rivers.ts';
+import { riverSteps, type RiverLines, type RiverRain } from './rivers.ts';
 import type { RiverShape } from './river-course.ts';
-import { withBends } from './river-bends.ts';
+import { bendSteps } from './river-bends.ts';
+import { inPieces, whole, type Steps } from './pieces.ts';
 import { climateOf } from './biomes.ts';
 import type { PlanetParams } from './planet.ts';
 
@@ -17,8 +18,10 @@ import type { PlanetParams } from './planet.ts';
  */
 export const runsRivers = (planet: PlanetParams | null | undefined): boolean => !planet || !climateOf(planet).barren;
 
-/** (D344) A map's rivers: laid evenly through their cells (D337), with small bends (`withBends`). */
-const mapRivers = (grid: ElevationGrid, rain: RiverRain | null): RiverLines => withBends(riversOf(grid, undefined, rain, true), rain?.radiusKm);
+/** (D344) A map's rivers, in steps (D1166): laid evenly through their cells (D337), with small bends (`bendSteps`). */
+function* mapRivers(grid: ElevationGrid, rain: RiverRain | null): Steps<RiverLines> {
+  return yield* bendSteps(yield* riverSteps(grid, undefined, rain, true), rain?.radiusKm);
+}
 
 const kept = new Map<string, RiverLines | 'working'>();
 const KEEP = 4;
@@ -32,22 +35,52 @@ function keep(key: string, value: RiverLines | 'working'): void {
 /**
  * The rivers of the heights named `key` if worked out; otherwise null, and `onReady` is called once they are.
  * (`rain`, D271: the water that runs off the land, where it is known: the rivers follow it.)
+ * (D1166: asked for while others are being made, only the last asked for waits: a date moving on asks for new ones at
+ * every step. Those it takes the place of are asked for again by the map, if it still shows them once it is drawn anew.)
  */
 export function riversSoon(grid: ElevationGrid, key: string, onReady: () => void, rain: RiverRain | null = null): RiverLines | null {
   const k = rain ? `${key}|rain:${rain.key}` : key, have = kept.get(k);
   if (have && have !== 'working') return have;
   if (!have) {
     keep(k, 'working');
-    setTimeout(() => { keep(k, mapRivers(grid, rain)); onReady(); }, 0);
+    const start = () => { void riversReady(grid, key, rain).then(onReady, (e) => console.error(e)); };
+    if (!making.size || making.has(k)) start();
+    else {
+      if (next && next.k !== k && kept.get(next.k) === 'working') kept.delete(next.k);
+      next = { k, start };
+    }
   }
   return null;
 }
 
-/** The rivers of the heights named `key`, worked out now if need be. */
+/** Rivers being made in pieces: the steps of the work (its rest once begun), and what it gave. */
+interface Making { steps: Steps<void>; made: RiverLines | null; ready: Promise<RiverLines> }
+/** Those being made, one planet's after another's (each takes some 60 MB meanwhile, a relief's 250), and those a map asked for last. */
+const making = new Map<string, Making>();
+let before: Promise<unknown> = Promise.resolve(), next: { k: string; start: () => void } | null = null;
+
+/** (D1166) The rivers of the heights named `key` once worked out, a few milliseconds at a time: the page draws and answers meanwhile. */
+export function riversReady(grid: ElevationGrid, key: string, rain: RiverRain | null = null): Promise<RiverLines> {
+  const k = rain ? `${key}|rain:${rain.key}` : key, have = kept.get(k), on = making.get(k);
+  if (have && have !== 'working') return Promise.resolve(have);
+  if (on) return on.ready;
+  const work = function* (): Steps<void> { m.made = yield* mapRivers(grid, rain); };
+  const m: Making = { steps: work(), made: null, ready: before.then(() => inPieces(m.steps)).then(() => riversNow(grid, key, rain)).finally(() => {
+    making.delete(k);
+    if (kept.get(k) === 'working') kept.delete(k);
+    if (!making.size && next) { const { start } = next; next = null; start(); }
+  }) };
+  before = m.ready.then(() => {}, () => {});
+  making.set(k, m);
+  return m.ready;
+}
+
+/** The rivers of the heights named `key`, worked out now if need be (D1166: where they are being made in pieces, the rest of it). */
 export function riversNow(grid: ElevationGrid, key: string, rain: RiverRain | null = null): RiverLines {
-  const k = rain ? `${key}|rain:${rain.key}` : key, have = kept.get(k);
+  const k = rain ? `${key}|rain:${rain.key}` : key, have = kept.get(k), m = making.get(k);
   if (have && have !== 'working') return have;
-  const r = mapRivers(grid, rain);
+  if (m && !m.made) whole(m.steps);
+  const r = m?.made ?? whole(mapRivers(grid, rain));
   keep(k, r);
   return r;
 }

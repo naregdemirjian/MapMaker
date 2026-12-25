@@ -33,7 +33,7 @@ import { makeLocator, wantsLocator } from './locator.ts';
 import { basemapSourceOf, loadBasemap, loadBasemapDetail, loadDatasetRecords, DEFAULT_BASEMAP_STYLE, type Basemap, type BasemapStyle } from '../render-engine/basemap.ts';
 import { shown, minLakeKm2, terrainLook, seaLevelPoints, planetOf, sculptOf, terrainSourceOf, isSpaceMap, spaceSettingsOf, isPaleoEarth, calendarOfSpace, simOf, statisticsOf } from '../world-model/world-settings.ts';
 import { simTerrain, simCovers, simRunoff, simCoverFrame, quickPlanetCover } from '../ui/planet-engine.ts';
-import type { RiverRain } from '../terrain/rivers.ts';
+import type { RiverLines, RiverRain } from '../terrain/rivers.ts';
 import { makeSpaceView, type SpaceView } from '../space/space-view.ts';
 import { draws6, galaxyLens } from '../space/galaxy6-view-on.ts';
 import type { SkyLook } from '../space/sky-look.ts';
@@ -56,12 +56,12 @@ import type { PlanetDefinition } from '../planet/model/definition.ts';
 import type { ReliefMap } from '../planet/detail/relief-map.ts';
 import { stampsAt } from '../terrain/sculpt.ts';
 import { sculpted } from '../terrain/sculpt-cache.ts';
-import { riversNow, runsRivers } from '../terrain/river-cache.ts';
+import { riversNow, riversReady, runsRivers } from '../terrain/river-cache.ts';
 import { planetKey } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
 import { seaLevelAt } from '../terrain/sea-level.ts';
 import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terrain/grid.ts';
-import { loadEarthCover, loadEarthMapColour, coverNow, coverAt, paintedCover, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
+import { loadEarthCover, loadEarthMapColour, coverNow, coverReady, coverAt, paintedCover, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { detailNeed, type DetailGrid } from '../terrain/detail.ts';
 import { detailNow } from '../terrain/detail-cache.ts';
 import { simMapCovers, simCloseColoursNow, simWholeCoverNow, wearColours } from '../ui/mapcolour-sim.ts';
@@ -70,7 +70,7 @@ import { closeColoursNow } from '../terrain/mapcolour-tiles.ts';
 import { refreshPrepared } from '../terrain/prepared.ts';
 import { photoNeed, METRES_PER_DEGREE, type PhotoRegion } from '../terrain/photo.ts';
 import { photoNow } from '../terrain/photo-cache.ts';
-import { climateOf } from '../terrain/biomes.ts';
+import { landClimateOf } from '../terrain/biomes.ts';
 import { PALETTES } from '../terrain/look.ts';
 
 export interface ExportPassDef {
@@ -200,7 +200,8 @@ export async function estimateExportBytes(world: World, engine: Engine, shot: Sh
   const w = Math.max(16, Math.round(W * k)), h = Math.max(16, Math.round(H * k));
   if (spaceSettingsOf(world.get('map_space', shot.spaceId))?.catalogue === 'nearby') await loadNearbyStars();
   const basemap = await basemapFor(world, shot.spaceId);
-  const terrain = await terrainFor(world, shot.spaceId, shot);
+  const frame = Math.floor(shot.frames / 2);
+  const terrain = await terrainFor(world, shot.spaceId, shot, frame);
   const canvas = new OffscreenCanvas(w, h);
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;
   // One renderer for all estimates: what it has prepared (outlines, label places) serves the next estimate too.
@@ -208,7 +209,6 @@ export async function estimateExportBytes(world: World, engine: Engine, shot: Sh
   const renderer = estimator;
   renderer.quality = { ...EXPORT_QUALITY };
   renderer.caching = 'off';
-  const frame = Math.floor(shot.frames / 2);
   const detail = await detailForFrame(world, shot, frame, w, h, terrain);
   let perFrame = 0;
   for (const def of defs) {
@@ -306,18 +306,26 @@ export function picturesShown(set: Pick<PaleoSet, 'ages'>, shot: ShotSettings | 
 /**
  * The terrain a shot's world needs in exports, or null: a generated planet's always (D97, made on
  * first use); Earth's (loaded on first use) when its terrain is shown (D95) or its sea level changes
- * over time (D96), with its land cover in the satellite look (D100).
+ * over time (D96), with its land cover in the satellite look (D100). (D1166) `frame`: the shot's frame drawn next, by
+ * whoever can wait for it: a planet's rivers are then made before it too. (The globe's map does not say one: it gives a
+ * picture up whose date has moved on meanwhile.)
  */
-export async function terrainFor(world: World, spaceId: string, shot: ShotSettings | null = null): Promise<Ground | null> {
+export async function terrainFor(world: World, spaceId: string, shot: ShotSettings | null = null, frame: number | null = null): Promise<Ground | null> {
   const space = world.get('map_space', spaceId);
   const planet = planetOf(space);
   if (planet) {
     const grid = await planetTerrain(planet), key = planetKey(planet), look = terrainLook(space), radiusKm = (space?.radius_m ?? 6371008.8) / 1000;
+    if (shot && frame !== null) await riversFor(world, shot, frame, { grid, key });
     // Coloured by the climate models (D169): worked out once for the shot, on its heights at its first frame.
     if (look?.climate && shown(space, 'export', 'terrain') && PALETTES[look.palette].cover && !PALETTES[look.palette].own) {
       const carved = sculpted(grid, key, stampsAt(sculptOf(space), shot ? timeAt(shot, 0) : { day: Infinity, ms: 0 }), radiusKm);
       const c = await quickPlanetCover(planet, radiusKm, carved.grid);
       return { grid, key, cover: c ? { ...c, key: `quick-cover:${carved.key}:${radiusKm}` } : null };
+    }
+    // (D1165: its land's colours ready before the frames ask for them at once, made in pieces that leave the page free.)
+    if (look && shown(space, 'export', 'terrain') && PALETTES[look.palette].cover) {
+      const carved = sculpted(grid, key, stampsAt(sculptOf(space), shot ? timeAt(shot, frame ?? 0) : { day: Infinity, ms: 0 }), radiusKm);
+      await coverReady(carved.grid, carved.key, radiusKm, landClimateOf(planet), !!PALETTES[look.palette].own);
     }
     return { grid, key };
   }
@@ -342,7 +350,9 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
     if (relief && shown(space, 'export', 'lakes') && !relief.lakeShapes) await makeLakes(sim, relief).catch(() => null);
     // (Map Studio, D4009: with the satellite colours, today's land in detail coloured from its own heights.)
     const mapCover = relief?.base && best && covers && own ? await simWholeCoverNow(sim, relief.base, `sim:${r.key}:paleo:0.0000:relief:${reliefKey(sim, best.quality)}${relief.lakes ? ':lakes' : ''}`).catch(() => null) : null;
-    return { grid: r.set.grids[0], key: `sim:${r.key}:${paleoGridAt(r.set, 0).key}`, paleo: r.set, sim: r.key, covers, ...(runoffs ? { runoffs } : {}), ...(best ? { relief: best.relief, reliefKey: reliefKey(sim, best.quality), simDef: sim } : {}), ...(mapCover ? { mapCover } : {}) };
+    const got: Ground = { grid: r.set.grids[0], key: `sim:${r.key}:${paleoGridAt(r.set, 0).key}`, paleo: r.set, sim: r.key, covers, ...(runoffs ? { runoffs } : {}), ...(best ? { relief: best.relief, reliefKey: reliefKey(sim, best.quality), simDef: sim } : {}), ...(mapCover ? { mapCover } : {}) };
+    if (shot && frame !== null) await riversFor(world, shot, frame, got);
+    return got;
   }
   // (Conditions spreading over the terrain need its heights too, D103.)
   const fields = world.all('layer').some((l) => l.kind === 'field' && l.space_id === spaceId);
@@ -506,6 +516,7 @@ async function exportFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer,
   if (!blur) {
     if (videoFills.length) await prepareVideos(videoFills, frame / shot.fps);
     await galaxyFrameReady(galaxy, world, shot, frame, def, width, height);
+    await riversFor(world, shot, frame, ground);
     renderFrame(ctx, renderer, world, engine, shot, frame, def, width, height, basemap, ground, detail, 1, galaxy);
     return;
   }
@@ -513,12 +524,29 @@ async function exportFrame(ctx: CanvasRenderingContext2D, renderer: MapRenderer,
   for (const at of blurMoments(frame, blur, shot.frames)) {
     if (videoFills.length) await prepareVideos(videoFills, at / shot.fps);
     await galaxyFrameReady(galaxy, world, shot, at, def, width, height);
+    await riversFor(world, shot, at, ground);
     renderFrame(ctx, renderer, world, engine, shot, at, def, width, height, basemap, ground, detail, 1, galaxy);
     avg.add(ctx.getImageData(0, 0, width, height).data);
   }
   const out = ctx.createImageData(width, height);
   avg.write(out.data);
   ctx.putImageData(out, 0, 0);
+}
+
+/**
+ * (D1166) A planet's rivers as a frame will ask for them (`frameSetup`, below: by the heights and the run-off of the
+ * frame's moment), worked out before it is drawn, a few milliseconds at a time: the page is not held while they are made.
+ */
+export async function riversFor(world: World, shot: ShotSettings, frame: number, ground: Ground | null): Promise<RiverLines | null> {
+  const space = world.get('map_space', shot.spaceId), planet = planetOf(space);
+  if (!ground || !(planet || ground.sim) || !shown(space, 'export', 'rivers') || !runsRivers(planet)) return null;
+  const t = timeAt(shot, frame), age = ageOf(t), ages = ground.paleo?.ages ?? [], relief = age < 0.5 ? ground.relief : null;
+  const nearest = ages.reduce((near, a, k) => (Math.abs(a - age) < Math.abs(ages[near] - age) ? k : near), 0);
+  const past = ground.paleo && !relief?.base ? paleoGridAt(ground.paleo, planetAgeOf(t)) : null;
+  const at = relief?.base ? { grid: relief.base, key: `sim:${ground.sim}:paleo:0.0000:relief:${ground.reliefKey}${relief.lakes ? ':lakes' : ''}` }
+    : past ? { grid: past.grid, key: `sim:${ground.sim}:${past.key}` } : ground;
+  const carved = sculpted(at.grid, at.key, stampsAt(sculptOf(space), t), (space?.radius_m ?? 6371008.8) / 1000);
+  return riversReady(carved.grid, carved.key, ground.runoffs?.[nearest] ?? null);
 }
 
 /**
@@ -546,6 +574,8 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
     : relief && ground?.mapCover && PALETTES[terrainLook(space)?.palette ?? 'natural'].own ? ground.mapCover : null; // (Map Studio, D4009)
   if (relief && ground) ground = { grid: relief.base!, key: `sim:${simKey}:paleo:0.0000:relief:${ground.reliefKey}${relief.lakes ? ':lakes' : ''}` };
   else if (paleo && ground) ground = { grid: paleo.grid, key: simKey ? `sim:${simKey}:${paleo.key}` : paleo.key };
+  // (Map Studio, D4030) A planet's heights shaded near its poles as the map on screen shades them (D621: `terrainOf`, store.ts), whether it has been shown yet or not.
+  if (ground && (simKey || planetOf(space))) ground.grid.evenCells = true;
   // (The seas of the ice ages are the Earth's; a simulated planet's sea is in its own heights.)
   const glacial = paleo && !simKey ? glacialSeaAt(ageOf(t)) : 0;
   // What the map shows in exports (D84), on top of the shot's own choices.
@@ -561,7 +591,7 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   // The land's colours in the satellite look (D100): Earth's land cover, or the planet's biomes.
   const planet = planetOf(space);
   const bare = carved && terrainShown && PALETTES[look.palette].cover
-    ? (planet ? ground?.cover ?? coverNow(carved.grid, carved.key, (space?.radius_m ?? 6371008.8) / 1000, climateOf(planet), !!PALETTES[look.palette].own) : groundCover ?? (coverSet ? coverAt(coverSet, ageOf(t)) ?? coverSet.covers[0] : ground?.cover ?? null))
+    ? (planet ? ground?.cover ?? coverNow(carved.grid, carved.key, (space?.radius_m ?? 6371008.8) / 1000, landClimateOf(planet), !!PALETTES[look.palette].own) : groundCover ?? (coverSet ? coverAt(coverSet, ageOf(t)) ?? coverSet.covers[0] : ground?.cover ?? null))
     : null;
   // (With the biomes painted over it, D169.)
   const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000, !!look && !!PALETTES[look.palette].own) : null;
@@ -771,7 +801,7 @@ async function shotData(world: World, shot: ShotSettings, f0: number): Promise<{
   if (galaxyDrawn && spaceSettingsOf(world.get('map_space', shot.spaceId))?.catalogue === 'galaxy') await galaxyFramesReady(galaxyDrawn, shot);
   if (nearbyStars) { await loadNearbyStars(); await loadExoplanets(); }
   const basemap = await basemapFor(world, shot.spaceId);
-  const terrain = await terrainFor(world, shot.spaceId, shot);
+  const terrain = await terrainFor(world, shot.spaceId, shot, f0);
   // (A star map's shipped typefaces too: its lettering is then the same in every frame and on every computer.)
   if (isStarMap(world.get('map_space', shot.spaceId))) await ensureFonts();
   // Pictures and videos: every picture loaded, and every video sought to its frame before drawing.
@@ -1094,7 +1124,7 @@ export async function runFramePicture(o: {
   if (isSpaceMap(space) && settings?.catalogue === 'galaxy' && settings.galaxy) await galaxyFramesReady(settings.galaxy, shot);
   if (isSpaceMap(space) && settings?.catalogue === 'nearby') { await loadNearbyStars(); await loadExoplanets(); }
   const basemap = await basemapFor(o.world, shot.spaceId);
-  const terrain = await terrainFor(o.world, shot.spaceId, shot);
+  const terrain = await terrainFor(o.world, shot.spaceId, shot, o.frame);
   const videoFills = await preloadShot(o.world, shot, o.frame);
   const credits = await creditsFor(o.world, shot, terrain, basemap);
   const t = timeAt(shot, o.frame);

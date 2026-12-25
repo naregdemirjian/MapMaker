@@ -3,6 +3,363 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1091. A closed deck close in: a soft quilt, no longer cracked glaze (25 December 2026)
+
+**Why.** Seen once D4028 had come in (quick Ice and Volcanic planets open as photographed): over an Ice planet's wide closed
+decks every cell had an even grey line round it (D1081's seams). From low orbit the whole view was cracked glaze, no better than
+the beads of today, and what is not better in every view was to stay off.
+
+**What** (`cloudLow`, the twins alone; every other program letter for letter as before). The lines are gone. A deck's cells are a
+quarter smaller, and its cloud thins softly from their middles to their walls, unevenly, by all its lumps: up to a third darker
+there. Open cells end a little earlier where a field closes to a deck.
+
+**Seen** at 1,916 × 1,118 on the quick Ice and Volcanic planets and the user's kind of planet, off beside on
+(`step3/windows/5-decks.jpg`). It costs nothing: 0.96 to 1.01 of the time without height on the move, before as now.
+**Tried and not kept** (two tries): no cells at all (bare white, like snow); cells half as large as before (leather from 2,500 km); a
+dome to each cell for the light to catch (not to be seen).
+
+### D1090. One star of a user's own takes the mends made for several (25 December 2026)
+
+**Why.** Step 5b found three faults of worlds with one star that its drawing of several suns did not have.
+
+**What** (`partUp`, `starFace`; the real Sun, the Earth and the real planets stay as they were, dot for dot).
+- **A setting star's glare stands over the part that is up**, as strong as that part, and fades with its last sliver. Before, a
+  wide star with a tenth of it left up had a flat orange disc hanging under the horizon like a coin. The share that is up is
+  now reckoned over what is up alone, so nothing jumps while a star sets (several suns take the same).
+- **A cool giant's face** has a third of its grain: strong contrast close in had drawn it as worms along the rim.
+- **A star's face and glare have the star's true colour**: a cool star's glare is golden, no longer nearly white. The light on
+  the planet is what it was.
+
+**Seen**: 19 pictures before and now (`step3/windows/4-one-star.jpg`); a star like the Sun looks the same.
+
+### D1089. Clouds with height switched on (25 December 2026)
+
+**What the user sees.** Close in, an invented planet's clouds are heaps, fields, decks and veils with a height, a lit and a shaded
+side and shadows, in place of round discs; from some 3,800 km up (at the user's map size) down to low orbit, under one star or
+several. From farther out nothing changed, to the last dot. The Earth and the real planets are as they were (33 stills, dot for dot).
+
+**Judged** at 1,916 × 1,118, off beside on, every picture at full size (`step3/windows/1-off-on.jpg`, `2-as-on-screen.jpg`): better
+from 3,200 km to low orbit and at the day's edge under one star. **The weakest view: two suns low over a closed deck.** It is
+more like real cloud than the discs were, but flat and dull, with less to see in it.
+
+**Found in that look, and mended**: a veil over open sea ended in a faint line (cut off at the picture's last trace). A closed deck
+no longer reads the wind it does not use.
+
+**Windows** (runs 51761964572 and, with D1091, 51767205942: passed, their pictures looked at; `3-windows.jpg`): from afar 7.6 %
+pale with the height as without it, no dot of the two more than 1 of 255 apart; beside the same drawn here one dot in a thousand
+differs to be seen. From 410 km 4.7 % pale, 12.5 without the height. The globe is ready after 6.8 s in the first (7.1 at run
+51734361614, the Earth's scene alone 1.7 s in both), 4.5 s in the second (a faster machine: 1.0 s). The height is there 7 to 11 s
+after the eye has come close, 9 to 13 under two suns, on that card made of software.
+
+**Speed** (software, 1,916 × 1,118, two runs in opposite order; on against off). On the move the mean is 1.00, at rest 1.07:
+
+| | 2,500 km | 1,800 km | 410 km, heaps | 410 km, storm belt | low orbit |
+|---|---|---|---|---|---|
+| On the move | 0.99, 1.13 | 1.08, 1.05 | 0.97, 1.02 | 1.02, 1.00 | 0.86, 0.93 |
+| At rest | 1.00, 0.99 | 1.07, 1.13 | 1.09, 0.94 | 1.23, 1.12 | 1.07, 1.07 |
+
+One reading of ten on the move is over the tenth allowed (1.13; the mean of three there 1.07).
+
+**Not good enough yet**: (1) open cells stand too evenly (`open` in `cloudLow`: shapes, D1081's). (2) Near 3,000 km the smallest
+heaps look woven. (3) The height comes some seconds after the eye (its program is prepared then). **A guess**: how fast a real card
+is at it; all was drawn in software.
+
+### D1088. Clouds with height on the move as crisp as at rest (25 December 2026)
+
+**Why.** Looked at as the screen shows it, not in stills: on the move D1082's clouds with height were drawn by their largest
+lumps alone and were a blur, while the flat ones stayed crisp; and at every stop they changed their form.
+
+**What.** On the move the same shapes as at rest but for the two smallest lumps: three sizes of lumps, the groups, the cells and
+rows, the high sheet's soft lumps and strands (`cloudsDeep`, `cloudLow`). What paid for it: nothing is reckoned that the
+dots are too coarse to show, nor low cloud under a sheet that hides it; soft lots by one lot a corner in place of three
+(`cloudSoft`: as strong as `gnoise`, 0.191 both); the picture read at whole levels of its fineness; the wind's lines read
+only where rows can show. Direct3D's compiler is at the twin 20 s in place of 25 (here, `kit/direct3d/times.sh`).
+
+### D1087. From afar the clouds as before; with height a second picture, made when the eye comes close (25 December 2026)
+
+**Why.** Even with D1085's mend the planet from afar was not the same with the height as without it (8.9 % pale against 7.6 on
+Windows): its clouds' picture had two layers and so half as many dots across. From afar height cannot be seen at all.
+
+**What.** The plain picture (one layer, 8,192 across on a card that can) stays as it is and draws every view from afar, **the same
+to the last dot as with the switch off**. The picture with height (two layers, half as wide) is a second one, made once the eye is
+within twice the height from which it shows, and read by the twins alone. Some 90 MB on the card, only then.
+- Where the height shows goes by the dots of the picture shown, not by those of the drawing (`u_cloudDots`): a still and the
+  screen agree. At the user's map size: whole from some 2,600 km up, none from some 3,800 (`DEEP_ZONE`). Farther out only
+  the largest lumps would show, all of one size, like foam.
+- A still from between 3,800 and 5,900 km no longer begins D1061's round discs, which the screen never showed there.
+- Out of the twins: D1061's round shapes (the two never go together now) and the rules tried for the Earth's photograph.
+
+### D1086. The clouds' colours at a low star, and four faults of the clouds with height (25 December 2026)
+
+**Why.** With height the clouds were greyer at the day's edge than before, and with the star some 6 degrees up like crumpled foil.
+
+**What** (`shadeCloud`, `cloudSuns`, `lowStar`, `lowTilt`; the same rule for one star and for several; none of it from 14.5
+degrees on). D1072's lean is back for them: a rough cloud shows the eye the sides that face the star, or not. And light
+wanders in a cloud: the lower the star, the less its own slopes and other cloud's shade tell. As matt slopes they were foil.
+**Tried first**: the lean alone: gold again, the foil stayed. Two tries, as set beforehand; what two suns lack is in D1089.
+
+**Found by looking at full size, and mended.** Thin fields cut off along straight lines (their top fell under the base:
+`cloudTopKm`; and walls of open cells half clouded to the picture's last trace: `ends`). A crack like a hair in thick sheets (the
+strands wandered by another measure where their count doubles). Torn strands in a storm's shield, like plaster (they wandered
+with the smallest lumps too).
+
+### D1085. Why clouds with height came out white on Windows (25 December 2026)
+
+**The cause, proven on Windows** (the check, run 51740145320: the weather's picture and the numbers behind it read back from the
+card, layer by layer and copy by copy, beside the same made here). Under a clear sky a cloud's thickness, `thick(1)`, is 0.
+Direct3D's compiler unrolls its loop and multiplies by rounded constants: 0.0000000037 **under** 0, at every one of the
+592,239 clear dots. The high sheet takes a power of it. A power of a number under 0 is no number, and a clamp
+makes "no number" 1 through Direct3D, 0 here. So every clear place got a full white sheet over it: the sheet's mean 119 of
+255 in place of 47, full over 17.4 % of the planet in place of 1.0.
+
+**Mended**: `thick` never gives less than 0 (one line). In the same run the picture made with it is this container's.
+**Ruled out** by the same numbers: the layers, their smaller copies, their reading: alike on both.
+
+**The check** now holds the planet from afar with and without its height against each other (within two points of pale: a most
+as well as a least) and close in (within 25); if they part, it reads the card's picture back by itself and keeps it.
+**For later**: never a `pow` of what a loop has brought to about 0 without a `max(…, 0.0)`.
+
+### D1166. A planet's rivers made without holding the page (25 December 2026)
+
+**Why.** What D1165 left: once a planet's land was there, its rivers were worked out in one go, the page held for 0.5 to 2.8 s;
+with the globe open too, when the project's small picture is taken. Map Studio's files, given to the Globe by the control room.
+
+**What.** Rivers and their bends (`rivers.ts`, `river-bends.ts`) are written as steps, run whole where they are needed at once, or
+in D1165's pieces. One part is reckoned in another way, its result the same: two numbers that came from sorting all the land's
+water are now found by counting it twice. In `river-cache.ts` one planet's rivers are made after another's (each takes some 60 MB
+meanwhile, a simulated planet's land in detail 250); of those a map asks for only the last wait (a date moving on asks at every
+step); who cannot wait finishes those under way and begins nothing twice. Exports, posters, vector and small pictures now say
+which frame they draw (`terrainFor`; `riversFor`, new, both in `export-driver.ts`), and wait for its rivers. A word changed in
+other areas' `poster.ts`, `locator.ts`, `svg-frame.ts`, `map-pictures.tsx`, `plan/small.ts`.
+
+**Measured** in the app as in D1165 (`overhaul/kit/held.mjs`; now: two runs each):
+
+| First opening | The page held in one go, before | The longest piece now | First piece to last, the page's other work between |
+|---|---|---|---|
+| Earth-like, map | 656 ms | 10 and 11 ms | 2.9 and 3.1 s |
+| Desert world, map | 1,932 ms | 9 and 9 ms | 3.2 and 2.7 s |
+| Earth-like, the globe first | 597 ms | 9 and 9 ms | 1.3 s |
+| Desert world, the globe first | 1,780 ms | 9 and 8 ms | 5.6 s |
+
+From one frame to the next while they are made: 17 to 18 ms (the middle one; nine in ten within 19, the longest 26); before, none
+came. The whole work, in Node: Earth-like 0.61 s (before 0.58), desert 1.53 (1.75), the Earth's land at 4,096 across 2.2 (2.5).
+
+**The same to the last byte**: 13 lands against sums made with the code before (`test/river-pieces.test.ts`: quick planets of four
+kinds; the real Earth as fine as a simulated planet's land today; with rain and without); sixteen faults put in on purpose were
+all caught. In the browser, old build against new: maps left, changed or sculpted while their rivers were made, a simulated planet
+today, long ago and after a date moving on, a poster, a vector picture, two films, three small pictures.
+
+**Found, and mended.** A simulated planet's small picture had no second try after its three seconds (`map-pictures.tsx`).
+
+**Left.** (1) The globe's own map picture ("Your map"), where a planet is opened there first, makes what is left of the rivers in
+one go, within a drawing of 5 to 7 s (0.1 to 0.5 s in three openings; in a fourth nobody had begun them: 1.6 s; before 0.8 and
+1.9): it gives a picture up whose date has moved on meanwhile and never asks for a first one again, so it may not wait longer.
+Tried in a copy, and right at rest, with History played and with the map changed all the while: `drawFlatMap` names frame 0 unless
+History plays, and goes on only while still wanted; `followMap` asks for a first picture too. Not built: the globe's files were
+another step's meanwhile. (2) The first drawing of the rivers' lines, 0.09 and 0.2 s (`map-renderer.ts`), as before. (3) Rivers
+come onto a map one to three seconds after its land; before, the page stood still instead. (4) An old fault: a map changed again
+and again while the globe opens leaves "Your map" empty until the changes stop (39 s in a trial before, 36 now; with the lines
+above 15).
+
+### D1165. A quick planet made without holding the page (25 December 2026)
+
+**Why.** A quick planet's map opened for the first time held the page again and again: its land in 22 pieces of 0.1 to 0.2 s (a
+moon's craters 1.9 s in one go), its colours up to 0.9 s in one go, and those twice over. The globe's first flight to a planet
+of the user's own (6b) would stutter. The files are Map Studio's; the control room gave this mend to the Globe.
+
+**What.** A routine is written once, as steps of a row or less (`src/terrain/pieces.ts`): run whole where its result is needed at
+once, or in pieces of 8 ms, half a frame, with a turn of the page between any two, however many planets are in the making. So
+are the land to its end (`planet.ts`), the app's own look from space (`biomes.ts`) and the satellite colours
+(`mapcolour-planet.ts`); no sum was touched. The colours are made once, for all who ask (`cover.ts`); a picture or an export
+waits for them (`terrainFor`), so that its frame finds them made.
+
+**Measured** in the app (test browser, drawing in software, 1,916 x 1,118; `overhaul/kit/held.mjs`): the longest piece, before
+and now; and from the land's first piece to its last, the page's other work between them counted in.
+
+| First opening | Its land | Its colours | First to last |
+|---|---|---|---|
+| Earth-like, map (2 pairs) | 128 to 204 ms; 9 | 0.31 to 0.50 s, twice; 8 ms, once | 5.8 to 8.6 s; 5.0 to 6.6 |
+| Ice world, satellite colours (2) | 138 to 149 ms; 10 | 0.80 to 0.87 s, twice; 12 ms, once | 6.9 to 7.0 s; 4.0 to 4.8 |
+| Moon, map; gas giant, map | 1,871 ms; 9. 107 ms; 8 | (none of their own) | 8.5 s; 7.8. 4.2 s; 3.7 |
+| Earth-like, the globe first (2) | 163 to 191 ms; 12 to 15 | 0.55 to 0.72 s; 10 ms | on the globe after 14.7 s; 13.0 |
+| Desert world, the globe first (1; its last column 2) | 210 ms; 13 | 0.38 s; 10 ms | on the globe after 14.7 to 15.5 s; 15.1 to 16.3 |
+
+From one frame to the next while it is made: 70 to 145 ms before, 18 now (the middle one). The work itself, in Node: under 5 %
+longer. **The same to the last byte**: 17 planets of all seven kinds, heights and both looks, against sums made with the code
+before (`test/planet-pieces.test.ts`); six in the browser, old build against new; four finished maps to the last pixel.
+
+**Found by looking, and mended.** Small pictures of the maps stayed empty: they wait three seconds for a planet, then give up,
+and the held page had held that clock too. A quick planet's now comes once it is made (`map-pictures.tsx`, the Interface's).
+
+**Not kept.** Whole rows as steps (15 ms at the start, while the browser has not yet made the code fast). Not built: the worker of
+`planet-engine.ts` (its queue is shared with the simulated planets' stages, minutes long).
+
+**Not good enough.** With the globe open the heights come after 10 to 13.5 s here, before 4 to 6.5 (its sky, 0.35 s a frame in
+software, runs beside them now); the planet stands there about when it did, one sooner, one half a second later. Not seen on a
+card. Still in one go: a map's rivers, 0.5 to 1.0 s, a desert world's 1.8 to 2.8 (`mapRivers`; mended since, D1166). While a
+planet is made its map is bare sea and says nothing. **An old fault, not mended**: an export or a small picture of a planet's map
+not yet on the screen since the app opened is shaded a touch otherwise near the poles (D621's mark is set in `store.ts` only).
+
+### D1151. One's own solar system flown through, in a trial outside the app (25 December 2026)
+
+**Why.** Step 6a, point B: see before 6b builds it whether it feels like flying through one's own system, and what it costs.
+
+**What** (a scratch copy; the patch, the photographer and its jobs: `docs/research/globe/overhaul/kit/system/`; how to build it,
+file by file: `docs/research/globe/overhaul/step6/BRIEF.md`). A system made in a project: a star, two planets and a moon with
+maps of their own, a giant and a small moon without. The camera has one place in the whole system; the largest world is drawn
+in full, up to two more small by their own programs into a picture their ball wears, all others as lit balls and points.
+
+**Looked at** at 1,916 x 1,118 (`step6/flight.jpg`, `outside.jpg`, `more-flights.jpg`, three films): from planet to planet past
+the star, from the icy moon to its giant, from the whole system down to a moon and back out, to the star itself; the whole
+system at true and at enlarged sizes, with and without names and orbit lines.
+
+**Measured** (this container, the drawing in software). Click to arrival 4.0 to 6.0 s. A quick planet's pictures, its map never
+opened: 4.2 to 5.2 s, so they come about when the flight arrives (then half a second's fade). A frame on the way 0.62 to 1.00
+of the dearer of the two worlds. The change of world at one moment: no dot of the sky differs by more than 1 of 255, the
+world's light by 0.3 % at most. On the card 27 MB a quick planet with clouds 2,048 across, 107 with 8,192 (reckoned).
+
+**What holds the picture** (other areas' code, not changed): a planet's colours, half a second in one go (`biomeColours`); its
+land in 21 pieces of 130 to 310 ms (`generatePlanetAsync`). This is so in the app today too, when a quick planet's map is
+opened for the first time.
+
+**Tried and not kept.** Average clouds on a ball's face (a grey veil). The ball's light matched to the world's by numbers, or a
+cross-fade by size (both seen). The point of light gone at once when the ball comes, or fading within it (a jump; a white
+spot). The eye measured on the way (the sky pumps). From outside the eye set for the light there, or for ten times it (the
+glare hides the near orbits; the far ones go dark). Neighbours' light and shadows with sizes enlarged (a giant lit its
+neighbour's night). The flight out looking at the system's middle from the start (bare sky for half of the way).
+
+**Not good enough.** Nothing ran live: the films were drawn picture by picture; 60 a second and the programs' time on Windows
+are not proven. Only quick planets, one star, no hot world. Past the star there is most of a second of nothing but sky. With
+more than three mapped worlds in view the others wear their maps without clouds.
+
+### D1150. One's own solar system on the globe: the numbers (25 December 2026)
+
+**Why.** Step 6: every star, planet and moon of a system the user made is a lit world in one space, flown through. Each world's
+globe has axes and units of its own, so a change of world would make the sky jump. This is the answer, numbers only; nothing
+in the app uses it yet (6b).
+
+**What** (`src/globe3d/system-view.ts`, no drawing; `src/ui/globe-system.ts` reads the project and changes nothing).
+- **One space, one camera**: the system's own axes, in km. Each frame is handed to the world that is drawn, the sky turned with it.
+- **The flight** between any two bodies, or out to the whole system: 4 to 6 seconds however far, evenly on the logarithm of the
+  distance; past every body and clear of a star's glare; it arrives over the day side, the world a little over half as high as
+  the picture; a second click turns it on the way. The clock runs at true speed meanwhile.
+- **Which world is drawn in full**, the light on each and the eye's, what stands round it (as `bodies.ts` has it).
+- **The list** (stars; planets, their moons under them; which have a map), the world it opens on, the view from outside, names
+  that never cover one another, orbit lines cut behind bodies, true and enlarged sizes.
+- **A world's face as a ball**, 512 x 256, from its map's own colours. Only the light the ground truly sends back, under its air.
+- A system without a star is lit by one that is only lent, not shown and not listed. Only bodies the user made.
+
+**Measured.** 799 random flights in 200 random systems: none through a body, each ends where it should; 5.8 s on average, planned
+in 8 ms (54 at most). 18 tests: the turning there and back is the identity; every body's way, size and light the same before and
+after the change of world to a millionth; an empty system, none or many stars, a body round one that is gone, a map linked to
+a body that was deleted.
+
+**Tried and not kept.** The clock running on in flight, up to 600 times (one flight in sixty met a moon on its way). Turning at
+an even speed (a whip at both ends). Each world lit by its own settings (the light jumps at the change of world).
+
+### D1123. Several suns proved: one star as before, the speed, Windows, the sheet, and what falls short (25 December 2026)
+
+**One star is as it was.** Its programs are letter for letter those of the joined state before (Earth, planet, invented, hot,
+all); 13 stills of 13 the same to the last dot (`kit/bodies/same.mjs`: the Earth, Mars, Jupiter, Saturn, and an own planet of
+the Planet Studio's with its land and clouds), taken again after D1122 and the join. With several suns a program reads one
+picture more (12, a hot world's 14, of the 16 allowed) and declares 185 vectors of numbers at most (224 promised).
+
+**Speed** (software drawing, against the same view with one star; six rounds, turn about):
+
+| | On the move | At rest |
+|---|---|---|
+| Two suns: the whole planet, low by day, a sun at the horizon | 1.11, 1.07, 1.05 | 1.21, 1.17, 1.24 |
+| Three suns, the same | 1.18, 0.95, 1.20 | 1.37, 1.32, 1.28 |
+
+The marks (1.33 and 1.6) are met.
+
+**Windows** (the check `globe`, run 51734361614): passed, its pictures looked at beside those of the test browser
+here: a planet of two suns from afar and from low orbit, a hot world between two, the same. Ten of its one-star pictures are,
+dot for dot, those of run 51702857748, before the step; the two of an invented planet's weather are within one step of 255, as
+two runs of the same programs are. To prepare, each alone: an invented planet's scene with suns 3.0 s (one star's 2.0), a hot
+world's 3.8 (2.4); drawn 3.4 and 4.5 s after they were asked for, one star drawn until then. One star's: ready after 7.1 s, an
+invented planet's scene after 3.8, a hot world's after 12.1, where that run had 4.7, 2.4 and 8.8: this machine was half as slow
+again (the same programs alone 1.7, 2.0 and 2.4 s, there 1.1, 1.3 and 1.7), so by its own pace as soon. The Earth's scene was
+noted as prepared only when the loading ended (7.0 s, there 1.4): the noting waits for the pictures, not the program (D1064;
+before the step too, 4.6 of 4.7 s in run 51640215721).
+
+**The sheet**: `docs/research/globe/overhaul/step5/suns/sheet.jpg` (before and now, made in the app: custom solar systems with
+a planet whose map is made too).
+
+**Heard** (looked at in the app): a companion star and its distance in the planet's own description; a star of the linked
+system changed for another, shown the next time the globe is opened. A close pair that a planet goes round is read from the
+description by the tests alone, not looked at.
+
+**Not good enough.** Shadows of two colours are plain on the rings; on the ground they are hardly to be seen: a cloud's two
+shadows are both nearly grey through the haze of low suns, and mountains throw no shadows on the globe, under one star
+either. The planet's ground is soft from low orbit (its picture, not its light). The giant's face beside a white star is the
+app's own choice of how much is dimmed, by reason, not by a photograph: there is none.
+
+### D1122. One set of lines for every sun; Direct3D's time measured here (25 December 2026)
+
+**Why.** The first Windows check of several suns (run 51726133150) passed, its pictures like those here; but their scenes took
+Direct3D 6.7 s (an invented planet's) and 7.8 s (a hot world's) to prepare, one star's 2.0 and 2.4: more than three times,
+where twice was the most allowed.
+
+**What.** In these kinds the first sun is no longer drawn by one star's lines with the others' beside them: all suns stand in
+lists, the first among them, and the same lines serve each (the ground's light and shadows, the sea's mirror, the clouds, the
+faces, the glow beside them, the rings). Loops end at the frame's own count, so the compiler cannot write them out; what is
+the same for every sun at a place is reckoned once; the rings and the lost stars are asked for once a dot. In the air the first
+keeps one star's lines, the others are asked at every second step, as before. One star's programs are untouched.
+
+**Measured.** With Microsoft's own compiler, here (`kit/direct3d/`): an invented planet's scene with suns 46.7 s before, 14.6
+after (one star's 10.8); a hot world's 18.7 (12.6). On Windows (run 51734361614) 3.0 and 3.8 s: 1.5 and 1.6 times one star's.
+The sheet's eleven views taken again: the same to one step or two of 255 (in two of them the planet's finer land had not come
+yet: that alone differs). The pace is a little better than before (D1123).
+
+**How it was found.** The compiler Windows uses runs here too, under wine, on the programs' text: a minute, no Windows run.
+Leaving out parts said where the time went: the ground's loop 44 % of what the suns added, their faces 36, the clouds' fine
+shapes in the shadows 23, the clouds' light and the air 14 each. It says Direct3D's warnings as well (for D1084).
+
+### D1121. Several suns seen side by side: a large dim face beside a small blazing one, their colours, a sun half set (25 December 2026)
+
+**Why.** By one star's rules alone (D1006: a star large in the picture is burnt out to white) a red giant beside a white
+star was a white wall with a pattern of worms, no more orange than its neighbour; a wide sun gone down but for its last
+edge left a flat red coin on the dark ground, its glare standing at the disc's middle, already under the horizon.
+
+**What** (`suns.ts`; only where a world has several suns). The large face is held by the brighter one: lowered from clean
+white by the root of how many times brighter the other's surface is, never so far that its middle is no light any more:
+white-hot in the middle, golden toward its edge, its glow in its own colour, its grain hardly there, no spots, its glare
+soft over the disc. It comes and goes with how much of the brighter sun is seen. Before the giant the small one is
+brighter still. The suns' own colours are Planck's law through the eye's three curves (`trueColour`): one star's rule
+(three single wavelengths) has some seven tenths of the difference between an orange star and a white one. Under the eye's
+camera white is half way to the most brilliant sun's, as with one star. A sun's glare stands about the part of its disc
+still up (`partUp`).
+
+**Checked.** Looked at with lenses of 14 to 110 degrees, under the three cameras. While the clock runs, the eye turns, comes
+near or a sun sets, no number of the frame jumps (four systems, 1,500 moments each; two small steps left are one star's own
+rule for the stars of the sky beside a large sun).
+
+**Tried and not kept.** The giant's face held where its shapes show (0.6 of white: a lampshade, cream and dull); its grain as
+cells with lanes, as the Sun's skin is (a mosaic, made to look at); its glow laid over its face at full strength (the rim as
+pale as the middle); its glare at full strength (it ended in a step inside the golden rim: a white disc in an orange ring).
+
+### D1120. Two and three suns in the app: every sun lights the world (25 December 2026)
+
+**Why.** Step 5b. The user: "How light reacts and appears needs great improvement", "especially for star systems with multiple
+planets". A planet with two stars was lit by one, with both stars' light in it.
+
+**What.** Which suns: the planet's own second star, or the solar system of the user's own it is linked to (`openSystem`,
+`systemOfMap`, D1110's numbers); read whenever the globe is opened or the planet's pictures are made again. Three at most
+light the world, each with its own way, width, colour and share, on ground, sea (its mirror too), clouds, air, the glow of
+haze and rings, each with its own shadows (slopes, clouds, rings, the planet on its rings); five at most are seen as faces.
+One of under a thousandth of the light is seen and lights nothing. Together they give the planet's own light, as before.
+The clouds at a low sun follow D1072's rule for each sun. The line for the brightness names each: "Light here, two suns:
+0.53 and 0.49 × the Earth's sunlight". Under every camera, in stills and films, with the clock running.
+
+**How.** The part `SUNS` is in kinds of their own, `inventedSuns` and `hotSuns` (and their twins with the clouds' height),
+given to the card when a world has several suns (`setSystem`, `foresee`); until they are ready one star is drawn. All suns go through
+the same loops, the first among them (since D1122; before, the first through one star's code), which read pictures without
+asking for their fineness (Direct3D). Which sun is the first stays the same as two alike turn about each other. Each
+further sun has its own table of scattered light, by its width in steps of a fiftieth (else it would be made again at every
+picture while the clock runs). A card that refuses these programs shows one star, as before. Taken over from the trial
+(D1111) by hand, on the drawing as it is since D1083.
+
 ### D1084. Clouds with height switched off until their whiteness on Windows is mended (25 December 2026)
 
 **Why.** On Windows (Direct3D, run 51696913861) the check's invented planet, seen from afar, is far too white with the
