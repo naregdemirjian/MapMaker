@@ -8,6 +8,7 @@ import { _electron as electron } from 'playwright';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
+import { WAYS, checkWeather, weatherOnCard } from './globe-weather-card.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const OUT = join(ROOT, 'e2e', 'output', 'globe-direct3d');
@@ -325,17 +326,10 @@ try {
     // (D1062) An invented planet's own weather: its picture made by the card, its clouds in the picture. The weather's
     // own programs go through Direct3D only here. (A picture 2,048 dots wide: the runner's card is the processor, and
     // the picture is made a few rows a frame of the globe. Made-up months: warm, wet at the equator and in two belts.)
-    await page.evaluate(async () => {
-      const A = await import(new URL('globe3d.js', document.baseURI).href), g = (window as any).__globe, W = 96, H = 48, n = W * H, deg = Math.PI / 180;
-      const sea = new Float32Array(n).fill(1), none = new Float32Array(n), temp: Float32Array[] = [], rain: Float32Array[] = [], lambda: number[] = [];
-      for (let m = 0; m < 12; m++) {
-        const t = new Float32Array(n), r = new Float32Array(n);
-        for (let j = 0; j < H; j++) {
-          const lat = 90 - ((j + 0.5) * 180) / H, sl = Math.sin(lat * deg);
-          for (let i = 0; i < W; i++) { t[j * W + i] = 28 - 50 * sl * sl; r[j * W + i] = 220 * Math.exp(-((lat / 7) ** 2)) + 90 * Math.exp(-(((Math.abs(lat) - 48) / 12) ** 2)) + 8; }
-        }
-        temp.push(t); rain.push(r); lambda.push(((m + 0.5) / 12) * 2 * Math.PI);
-      }
+    // (D1085) Told twice: its clouds as from afar alone (their picture of one layer), and with height (of two), whatever
+    // the app's own switch says.
+    const tellWeather = (deep: boolean) => page.evaluate(async ([deep, weather]) => {
+      const A = await import(new URL('globe3d.js', document.baseURI).href), g = (window as any).__globe;
       // (When its numbers are reckoned, when the card has its programs, when its picture is whole: looked at 20 times a second.)
       const T = ((window as any).__weather = { asked: performance.now() / 1000, reckoned: 0, prepared: 0, made: 0 });
       const look = () => {
@@ -345,27 +339,33 @@ try {
         if (g.cloudsShown() !== 'making') { T.made = now; return; }
         setTimeout(look, 50);
       };
-      g.cloudsWidth = 2048;
+      g.cloudsWidth = 2048; g.cloudsDeep = deep;
       g.set({ clouds: true, cloudShadows: true });
-      g.setWeather({ W, H, temp, rain, lambda, monthDays: 30.4, sea, heightKm: none, currents: none, radiusKm: 6371, omega: 7.292e-5, retrograde: false, locked: false,
-        hadleyDeg: 35.1, cells: 3, gravity: 1, scaleHeightKm: 8.5, clouds: 0.5, cloudAlbedo: 0.45, pressureBar: 1, seed: 7 }, 'check');
+      g.setWeather((0, eval)(`(${weather})`)(), deep ? 'check-height' : 'check');
       look();
       // (Over the middle of its day: the place its star stands over.)
       const f = g.frame(640, 360), m = f.planet.frame, sp = f.sun.p;
       const own = [m[0] * sp[0] + m[1] * sp[1] + m[2] * sp[2], m[3] * sp[0] + m[4] * sp[1] + m[5] * sp[2], m[6] * sp[0] + m[7] * sp[1] + m[8] * sp[2]];
       g.goTo(A.overPlace((Math.atan2(own[1], own[0]) * 180) / Math.PI, (Math.asin(own[2] / Math.hypot(own[0], own[1], own[2])) * 180) / Math.PI, 2.6 * 6371, 0, -90, 58), true);
-    });
-    await page.waitForFunction(() => (window as any).__weather.made > 0, undefined, { timeout: 600000, polling: 500 });
-    await sharp();
-    const cloudy = await picture('weather'), weather = await page.evaluate(() => { const g = (window as any).__globe; return { told: g.weatherTold() as { shown: string; asked: number; drawn: number; storms: number } | null, T: (window as any).__weather as { asked: number; reckoned: number; prepared: number; made: number } }; });
+    }, [deep, checkWeather.toString()] as const).then(() => page.waitForFunction(() => (window as any).__weather.made > 0, undefined, { timeout: 600000, polling: 500 }));
+    const toldWeather = () => page.evaluate(() => { const g = (window as any).__globe; return { told: g.weatherTold() as { shown: string; asked: number; drawn: number; storms: number } | null, T: (window as any).__weather as { asked: number; reckoned: number; prepared: number; made: number } }; });
+    const share = (x: { n: number }, k: number) => (100 * k) / x.n;
+    await tellWeather(false); await sharp();
+    const cloudy = await picture('weather'), weather = await toldWeather();
     await page.evaluate(() => (window as any).__globe.set({ clouds: false })); await sharp();
     const clear = await picture('weather-off');
-    const after = (t: number) => `${(t - weather.T.asked).toFixed(1)} s`;
-    log(`an invented planet's weather (a picture 2,048 dots wide): clouds ${weather.told?.shown}; ${weather.told?.storms} storms; of its sky ${(100 * (weather.told?.asked ?? 0)).toFixed(1)}% asked, ${(100 * (weather.told?.drawn ?? 0)).toFixed(1)}% drawn; reckoned after ${after(weather.T.reckoned)}, its programs prepared by the card after ${after(weather.T.prepared)}, its picture whole after ${after(weather.T.made)}; pale as cloud ${((100 * cloudy.pale) / cloudy.n).toFixed(1)}% of the picture with its clouds, ${((100 * clear.pale) / clear.n).toFixed(1)}% without`);
+    const after = (T: typeof weather.T, t: number) => `${(t - T.asked).toFixed(1)} s`;
+    log(`an invented planet's weather (a picture 2,048 dots wide): clouds ${weather.told?.shown}; ${weather.told?.storms} storms; of its sky ${(100 * (weather.told?.asked ?? 0)).toFixed(1)}% asked, ${(100 * (weather.told?.drawn ?? 0)).toFixed(1)}% drawn; reckoned after ${after(weather.T, weather.T.reckoned)}, its programs prepared by the card after ${after(weather.T, weather.T.prepared)}, its picture whole after ${after(weather.T, weather.T.made)}; pale as cloud ${share(cloudy, cloudy.pale).toFixed(1)}% of the picture with its clouds, ${share(clear, clear.pale).toFixed(1)}% without`);
     if (weather.told?.shown !== 'on') fail('an invented planet\'s weather was not made by the card');
     else if (Math.abs(weather.told.drawn - weather.told.asked) > 0.05) fail('the weather\'s picture does not cover as much of the sky as was asked');
     else if (cloudy.pale < clear.pale + 0.03 * cloudy.n) fail('the planet\'s clouds are not in the picture');
-    await page.evaluate(() => (window as any).__globe.set({ clouds: true })); await sharp();
+    // (D1085) The same with the clouds' height: from afar as much cloud as without it, no less and no more (once every clear
+    // place came out as closed cloud through Direct3D alone, and a least by itself did not see it: D1084).
+    await tellWeather(true); await sharp();
+    const high = await picture('weather-height'), highTold = await toldWeather();
+    log(`the same with its clouds' height, from afar: clouds ${highTold.told?.shown}, its picture whole after ${after(highTold.T, highTold.T.made)}; pale as cloud ${share(high, high.pale).toFixed(1)}% of the picture`);
+    if (highTold.told?.shown !== 'on') fail('the weather with its clouds\' height was not made by the card');
+    else if (Math.abs(high.pale - cloudy.pale) > 0.02 * high.n) fail('from afar the planet is not as pale with its clouds\' height as without it');
     // (D1083) Close in, the planet's clouds have height. That part is in programs of its own (the kind's twin), given
     // to the card when the eye first comes close; the kind's own programs draw until the card has them. How long the
     // card takes over them, and that they then draw the picture. Then out again, as the steps after this expect.
@@ -375,9 +375,7 @@ try {
       const own = [m[0] * sp[0] + m[1] * sp[1] + m[2] * sp[2], m[3] * sp[0] + m[4] * sp[1] + m[5] * sp[2], m[6] * sp[0] + m[7] * sp[1] + m[8] * sp[2]];
       g.goTo(A.overPlace((Math.atan2(own[1], own[0]) * 180) / Math.PI, (Math.asin(own[2] / Math.hypot(own[0], own[1], own[2])) * 180) / Math.PI, km, 0, -90, 58), true);
     }, km);
-    // (D1084: only where the app draws them so: they are switched off until their whiteness from afar is mended.)
-    if (!(await page.evaluate(() => !!(window as any).__globe.cloudsDeep))) log('close in, the clouds\' height: switched off in the app, not looked at');
-    else {
+    {
       const deepFrom = Date.now();
       await over(410);
       const deepCame = await page.waitForFunction(() => /Deep$/.test(String((window as any).__globe.renderer.drawnBy)), undefined, { timeout: 240000, polling: 200 }).then(() => true, () => false);
@@ -389,6 +387,8 @@ try {
       if (!deepCame || !/Deep$/.test(deepBy.by)) fail('close in, the clouds\' height was not drawn by its own programs');
       await over(2.6 * 6371); await sharp();
     }
+    // (D1085) What the card made of the weather, read back from it: into the pictures kept.
+    for (const line of await weatherOnCard(page, join(OUT, 'card'), WAYS)) log('read back from the card,', line);
     // (D1120) The planet with its weather between two suns: whole, its day golden on one side and white on the other; and
     // from low orbit with both suns before the eye, each with its own glare. Then one star again.
     await twoSuns(130);
@@ -397,7 +397,12 @@ try {
     else {
       await between(3.2 * 6371, 90, -90, 58); await sharp();
       const far = await picture('two-suns-far'), reds = far.sides.map((x) => x.red).sort((x, y) => x - y);
-      await twoSuns(24); await between(320, -8, -12, 58); await sharp();
+      // (Close in its clouds have height by programs of their own: waited for, so that the picture is always theirs.)
+      await twoSuns(24); await between(320, -8, -12, 58);
+      const deepSuns = await drawnBy('inventedSunsDeep');
+      if (deepSuns === null) fail('close in, the clouds\' height under two suns was not drawn by its own programs');
+      else log(`close in under two suns, the clouds' height: drawn by its own programs ${deepSuns.toFixed(1)} s after the eye came close`);
+      await sharp();
       const near = await picture('two-suns-near'), told = await page.evaluate(() => (window as any).__globe.light().text as string);
       log(`a planet of two suns: drawn by its own programs ${cloudSuns.toFixed(1)} s after they were asked for; from afar its halves' red against blue ${reds.map((x) => x.toFixed(2)).join(' and ')}, ${((100 * far.lit) / far.n).toFixed(1)}% lit, ${((100 * far.pale) / far.n).toFixed(1)}% pale; from low orbit ${near.sides[0].bright} bright pixels on the left, ${near.sides[1].bright} on the right; it says "${told}"`);
       if (far.lit / far.n < 0.1 || reds[1] < 1.12 * reds[0]) fail('the two suns\' days are not of two colours');

@@ -161,12 +161,14 @@ vec4 fieldAt(sampler2D t, vec2 uv) {
 
 // How thick, by how far a place stands above the least that is cloud there (0: the thickest; 1: the thin edge): the
 // curve of the Earth's own cloud picture.
+// (D1085) Never under nothing. A card may reckon the last piece's end, where the sky is clear, a hair below 0 (Direct3D
+// does), and a power of a number below 0 is no number at all; what came of it was a full high sheet over every clear place.
 float thick(float t) {
   const float X[9] = float[9](0.0, 0.0046, 0.083, 0.25, 0.48, 0.62, 0.80, 0.91, 1.0);
   const float Y[9] = float[9](1.0, 0.9, 0.7, 0.5, 0.3, 0.2, 0.1, 0.05, 0.0);
   float y = 0.0;
   for (int i = 0; i < 8; i++) if (t >= X[i] && t <= X[i + 1]) y = mix(Y[i], Y[i + 1], (t - X[i]) / (X[i + 1] - X[i]));
-  return y;
+  return max(y, 0.0);
 }
 
 void main() {
