@@ -318,6 +318,28 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   step 6 (the user's own solar system on the globe), and 3b (clouds in time) after it or beside it where no file is shared**:
   the user's own words put star systems first, and the trial's changes fit the drawing best while it is fresh.
   5a's files go into the joined copy with 3d's join.
+- 25 December 2026: **step 3d, clouds with height: built and on for invented planets; wound up at the user's word to
+  finish** (D1080 to D1083; sheets in `docs/research/globe/overhaul/step3/height/`: `2-own-close.jpg`, the same places
+  before and now; `1-near.jpg`, made weather beside NASA's photographs; `3-day-edge.jpg`). **What the user sees**: close
+  to an invented planet (at the user's map size whole under some 5,500 km up, blended out to 11,000) its clouds have
+  body: heaps in groups with clear sea between, a storm's band smooth and white that thins to veils, open cells in cold
+  air, decks with shade, a high sheet over low cloud; they shade each other and the ground. From afar, and on the real
+  Earth and the real planets, every still is as it was, dot for dot. **The five points**: 1, made clouds picked out at a
+  glance: much better, not reached. 2, one even speckle from afar: a little better, not reached. 3: the borders' steps
+  are gone; a field's edge can still run straight. 4, the real Earth from 410 km: not reached, and left exactly as it
+  was (four rounds of its photograph with height were worse, D1082). 5, the day's edge: in part (body and shade; no
+  pink, less gold than before). **Pace** (software, now over before, three runs): the Earth 0.94 to 1.05; an invented
+  planet on the move 1.03 to 1.08 from afar, 0.88 to 0.93 at the Station's height, **1.05 to 1.15 looking down from
+  2,500 km** (at the mark of a tenth, not clearly inside it); at rest 1.02 to 1.05, 0.89 to 1.01, 1.24 to 1.35.
+  **On Windows** the clouds' height made the card three times as long at preparing the scenes (the sky's check of
+  21:56 UTC), so it is in programs of its own (D1083), given to the card when the eye first comes close to an invented
+  planet's clouds; until the card has them the clouds are drawn as before the step. **The Windows check `globe`**: asked for on this
+  state; its result is written here when it is read.
+  **Not good enough, said plainly**: heaps from 410 km are fine and dusty; a thick deck shows hairline cracks; a high
+  sheet's strands are long straight lines; an open-cell field is drawn closed on the move and opens at rest; single
+  white lumps still dot the fields from afar; how the change-over looks when the card has the height's programs is a
+  guess (the test browser's card cannot say when a program is prepared). **For clouds in time and step 5**: D1082's
+  last lines; D1083's last lines for any new cloud code.
 
 ## What the user asked for
 
@@ -493,3 +515,9 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   section). The app's screenshots cannot prove "the same dot for dot": the eye's opening hangs on the view before
   (compare stills). A new number in a frame's `look` moves the guard's fingerprints (D1006): prove first that
   nothing else moved (leave the number out of the fingerprint once), then renew them with an entry (D1071).
+- **Clouds with height and their kit** (step 3d, D1080 to D1083): the part `DEEP` of the scene's programs, in the
+  kinds' twins alone (`DEEP_TWIN` in `shaders.ts`; never in a kind's own programs: Direct3D is long at it, and the
+  Windows check's log names what a twin costs). `cloudSaid` is the one place where the weather's picture is read for
+  it (two moments are blended there). The real Earth's kind has no twin: its clouds are its photograph's, with D1061's
+  shapes. The switch: `localStorage['mapmaker.globe.cloudHeight'] = '0'`. The kit: `CLOUD_HEIGHT`, `CLOUD_WIDTH`,
+  `MOVING`, `NO_TWIN`, shots at a fixed moment (`kit/README.md`, its last paragraph).

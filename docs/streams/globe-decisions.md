@@ -63,6 +63,7 @@ shadows on Jupiter of 24 January 2015 fall when they fell. 16 tests.
 numbers that belong to 10 August 1976. Its map shows Io 88 degrees off, Europa 37, Ganymede 99, Callisto 5; here they
 stand rightly. **Limits**: a moon made in the Planet Studio has a day of its own, so its planet does not stand still in
 its sky; a stretched orbit makes its whole system sway a little against the stars.
+
 ### D1083. The clouds' height in programs of its own, given to the card when the eye first comes close (25 December 2026)
 
 **Why.** The Windows check of 24 December, 21:56 UTC (run 51674010718, on D1081's code, switched off) passed, but
@@ -85,7 +86,8 @@ loop). The made weather's seven stills and two of an invented planet's: the same
 change. What is shown while the card prepares (the kit's `NO_TWIN=1`; three views looked at): the clouds with
 D1061's shapes, sound, a little thicker than before the step. Pace, a third run (now over before the step): the
 Earth 0.95 to 1.02; an invented planet on the move 1.03, 0.93, 1.11 (looking down from 2,500 km; 1.05 and 1.15
-before), at rest 1.02, 0.99, 1.33. Type check, the tests, the build. WINDOWS
+before), at rest 1.02, 0.99, 1.33. Type check, the tests, the build. **On Windows**: the check `globe` is asked for on
+this state; its result is written here when it is read.
 
 **A guess.** How the change-over looks on a real card: the clouds close in change once, some seconds after the eye
 first comes close to an invented planet's clouds (in the test browser the card cannot say when a program is
