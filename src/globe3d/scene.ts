@@ -460,7 +460,7 @@ export function makeFrame(o: FrameOptions): Frame {
   // moon goes round, no sky is left lit from beside the shadow, D1071: all of it is in the dark.)
   const bodies = around ? bodiesFrame({
     around, suns: many ? many.lit : [{ s: { ...around.suns[0], at: Sun, R: Rstar }, E }], w, airy: atmosphere.on, cam, W, H, gain, day, S: light ? Math.max(0, light.S) : 1, sees,
-    look: !light || !light.trueSky, white: light ? 3 : 0.55, pole: axes.pole, ring: look.ring && w.ring ? { inner: look.ring.inner, outer: look.ring.outer, opacity: look.ring.opacity } : null,
+    look: !light || !light.trueSky, white: light ? 3 : 0.55, pole: axes.pole, ring: look.ring && w.ring ? look.ring : null,
     self: o.bodies!.self, sky: { gain: look.starGain, law: starsTrue },
   }) : null;
   if (bodies?.shades.slice(0, bodies.onWorld).some((s) => s.Rb > 1.5 * w.R)) look.eclSky = 0;

@@ -8,7 +8,6 @@ import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
 import type { Camera } from './scene.ts';
 import type { World } from './worlds.ts';
-import { starColour } from './light.ts';
 import { starLightFor } from './suns.ts';
 import { BALL_TRUE, POINT_HELD, POINT_UNTIL, SELF, hiddenBy, keeps, lampOf, nightLamps, ringLight, shadowAt, worldBall, worthDrawing, type Around, type Ball, type Seen, type Sun } from './bodies.ts';
 
@@ -58,10 +57,21 @@ export const FAINT = { most: 0.5, half: 0.01, power: 0.6 };
  * rings' lit side eight times as bright as the other). So by the same law with the power 1, which raises all that is
  * faint by one factor and keeps its contrast, and what is strong, near the day's edge, only a little.
  */
-export const RING_FAINT = { most: 0.2, half: 0.02, power: 1 };
+export const RING_FAINT = { most: 0.2, half: 0.015, power: 1 };
+/** The rings' picture (Saturn's) over all its width: how dense, and its mean colour where it is not given another. */
+const RING_PICTURE = { dense: 0.61, tone: [0.14, 0.121, 0.115] as Vec3 };
 /** How far the eye's opening in the dark counts for the dark side of a world in the sky, times: beside its own lit edge the eye opens no wider (else a crescent among the stars is a full moon). */
 const FACE_OPEN = 4;
 export const faintShown = (x: number, law = FAINT): number => { const p = Math.pow(Math.max(x, 0), law.power); return Math.max(x, (law.most * p) / (p + Math.pow(law.half, law.power))); };
+/**
+ * How much of that raising there is, by how much of the disc the camera sees lies in the day (0 to 1): all of it over the
+ * night, before a full day a quarter (on the logarithm). Before Saturn's day the shadows of its rings are blue and its
+ * night black, as in Cassini's pictures; over its night the rings' light is seen. So too a moon's dark side: beside a thin
+ * crescent, not beside a half moon.
+ */
+export const BY_DAY = { from: 0.35, to: 0.75, least: 0.25 };
+const raising = (day: number): number => { const x = Math.min(1, Math.max(0, (day - BY_DAY.from) / (BY_DAY.to - BY_DAY.from))); return 1 - (1 - BY_DAY.least) * x * x * (3 - 2 * x); };
+const raised = (x: number, much: number, law = FAINT): number => (x > 0 ? x * Math.pow(faintShown(x, law) / x, much) : 0);
 
 export interface BodiesAsk {
   around: Around;
@@ -75,7 +85,8 @@ export interface BodiesAsk {
   /** Faint light is written stronger (the look), or as it is; the most a small ball is written at. */
   look: boolean; white: number;
   pole: Vec3;
-  ring: { inner: number; outer: number; opacity: number } | null;
+  /** The rings as they are drawn (scene.ts Look.ring): their picture in its own colours, or (`tint`) in the colour given. */
+  ring: { inner: number; outer: number; opacity: number; color: Vec3; tint?: boolean } | null;
   /** The world's own colour from afar and how much light it sends straight back. */
   self?: { hue: Vec3; albedo: number };
   /** How the sky's stars are written: a body too small for a ball is written as one. */
@@ -99,7 +110,7 @@ function ringTable(ring: { inner: number; outer: number; opacity: number }, rise
     const l: Vec3 = [Math.sqrt(Math.max(0, 1 - z0 * z0)), 0, z0], pole: Vec3 = [0, 0, 1];
     for (let j = 0; j < RING_ROWS; j++) for (let i = 0; i < RING_HOURS; i++) {
       const z = rowHeight(j), th = (i / (RING_HOURS - 1)) * Math.PI, c = Math.sqrt(Math.max(0, 1 - z * z));
-      t[j * RING_HOURS + i] = ringLight({ ...ring, albedo: 1 }, [c * Math.cos(th), c * Math.sin(th), z], l, pole);
+      t[j * RING_HOURS + i] = ringLight({ ...ring, albedo: 1, dense: () => RING_PICTURE.dense }, [c * Math.cos(th), c * Math.sin(th), z], l, pole);
     }
     ringTables.set(key, t);
   }
@@ -109,9 +120,16 @@ function ringTable(ring: { inner: number; outer: number; opacity: number }, rise
 export function bodiesFrame(q: BodiesAsk): Bodies {
   const { around, suns, w, cam, W, H, gain, S } = q, eye = cam.eye, stars = suns.map((x) => x.s);
   const total = stars.reduce((m, s) => m + s.S, 0) || 1;
+  // How much of the raising of faint light there is for a body that stands at `at`, by the day the camera sees on it.
+  const much = (at: Vec3): number => {
+    const v = normalize(sub(eye, at)); let day = 0, whole = 0;
+    for (const s of stars) { const p = sub(s.at, at), l = s.S * (len(s.at) / Math.max(len(p), s.R)) ** 2; whole += l; day += (l * (1 + dot(v, normalize(p)))) / 2; }
+    return raising(whole > 0 ? day / whole : 0);
+  };
+  const here = much([0, 0, 0]);
   // A light e (of the suns' whole light at the world: 1) as shown.
-  const open = Math.max(1e-9, gain / q.day), shown = (e: number, by = open) => S * q.day * (q.look ? faintShown(e * by) : e * open);
-  const lit = (c: Vec3, e: number, by = open): Vec3 => { const k = shown(e, by); return [c[0] * q.sees[0] * k, c[1] * q.sees[1] * k, c[2] * q.sees[2] * k]; };
+  const open = Math.max(1e-9, gain / q.day), shown = (e: number, by = open, up = here) => S * q.day * (q.look ? raised(e * by, up) : e * open);
+  const lit = (c: Vec3, e: number, by = open, up = here): Vec3 => { const k = shown(e, by, up); return [c[0] * q.sees[0] * k, c[1] * q.sees[1] * k, c[2] * q.sees[2] * k]; };
   // (The air of a body lets no straight light through its lowest kilometres.)
   const self = { at: [0, 0, 0] as Vec3, R: w.R * (q.airy ? 1.0015 : 1) };
 
@@ -138,7 +156,7 @@ export function bodiesFrame(q: BodiesAsk): Bodies {
     for (const o of all) {
       if (o === b) continue;
       const l = lampOf(o, stars, b.at, [{ at: b.at, R: b.R }]);
-      if (l.E > most) { most = l.E; lamp = { to: normalize(sub(o.at, b.at)), wide: l.wide, E: scale(lit(l.hue, l.E / total, Math.min(open, FACE_OPEN)), k) }; }
+      if (l.E > most) { most = l.E; lamp = { to: normalize(sub(o.at, b.at)), wide: l.wide, E: scale(lit(l.hue, l.E / total, Math.min(open, FACE_OPEN), much(b.at)), k) }; }
     }
     return {
       c: s.to, R: b.R, col: scale(b.hue, b.albedo), rock: b.surface === 'rock', rim: b.surface === 'soft' ? 0.004 : 0, there: 1 - (share.get(s.index) ?? 0), lamp,
@@ -177,12 +195,14 @@ export function bodiesFrame(q: BodiesAsk): Bodies {
   }
   let ring: Float32Array | null = null;
   if (q.ring && q.ring.opacity > 0 && stars.length) {
-    // (Red, green and blue, each star's part in its own colour as shown.)
+    // (Red, green and blue, each star's part in its own colour as shown. The drawing gives it the rings' colour; Saturn's own
+    // picture is six times darker than that one: so dim is its light by day, while over the night the eye has opened to it.)
+    const { color, tint } = q.ring, dim = RING_PICTURE.tone.map((v, c) => (tint ? 1 : v / Math.max(color[c], 1e-6)) ** (q.look ? 1 - here : 1));
     const cells = RING_ROWS * RING_HOURS, tables = suns.map(({ s, E }) => ({ share: s.S / total, E, t: ringTable(q.ring!, dot(normalize(s.at), q.pole)) }));
     ring = new Float32Array(3 * cells);
     for (let i = 0; i < cells; i++) {
-      const e = tables.reduce((m, x) => m + x.share * x.t[i], 0), k = e > 0 ? (q.look ? faintShown(e, RING_FAINT) : e) / e : 0;
-      for (let c = 0; c < 3; c++) ring[3 * i + c] = k * tables.reduce((m, x) => m + x.E[c] * x.t[i], 0);
+      const e = tables.reduce((m, x) => m + x.share * x.t[i], 0), k = e > 0 ? (q.look ? raised(e, here, RING_FAINT) : e) / e : 0;
+      for (let c = 0; c < 3; c++) ring[3 * i + c] = k * dim[c] * tables.reduce((m, x) => m + x.E[c] * x.t[i], 0);
     }
   }
 

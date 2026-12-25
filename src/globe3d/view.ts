@@ -1133,8 +1133,10 @@ export class GlobeView {
     // Keep drawing while anything moves; once still, one more frame (the sharp one) after a pause.
     // (D1001) ...and while the eye's meter is awaited, or the eye is on its way.
     // (D1087) ...and while the clouds' height is to be made for what the eye has come close to.
+    // (D1138) ...and, once still, while the card prepares the worlds round this one or the clouds' height: a camera without a
+    // meter asks nothing else, and the picture stood without them until something moved.
     const eyeBusy = (frame.meter && this.eyeAsk()) || this.eye.stops !== this.eye.target;
-    if (this.settings.speed || this.anim || this.keyMove() || (this.path && movesAlone(this.path.start.kind)) || eyeBusy || this.cloudsShown() === 'making' || (q === 'quick' && this.renderer.ballsWait())) this.invalidate();
+    if (this.settings.speed || this.anim || this.keyMove() || (this.path && movesAlone(this.path.start.kind)) || eyeBusy || this.cloudsShown() === 'making' || ((sharp || q === 'quick') && this.renderer.twinWaits())) this.invalidate();
     else if (!sharp && q !== 'quick') window.setTimeout(() => this.invalidate(), 480);
   }
 

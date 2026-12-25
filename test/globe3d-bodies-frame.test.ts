@@ -14,6 +14,7 @@ const own = inventedWorld({ name: 'Own', R: 6371, tiltDeg: 0, dayHours: 24, year
 const sun: Sun = { id: 1, name: 'Star', at: [-AU, 0, 0], R: 696000, teffK: 5772, lightSun: 1, massSun: 1, seed: 1, S: 1 };
 const ball = (id: number, at: Vec3, R: number, more: Partial<Ball> = {}): Ball => ({ id, name: `Ball ${id}`, kind: 'moon', at, R, hue: [1, 1, 1], albedo: 0.12, surface: 'rock', map: null, around: 0, ...more });
 const cam = lookAt([0, -40000, 0], [0, 0, 0], [0, 0, 1], 40);
+const rings = { inner: 1.24, outer: 2.27, opacity: 0.95, color: [1, 1, 1] as Vec3, tint: true };
 const ask = (around: Around, more: Partial<BodiesAsk> = {}): BodiesAsk => ({
   around, suns: around.suns.map((s) => ({ s, E: [s.S, s.S, s.S] })), w: own, airy: true, cam, W: 1916, H: 1118, gain: 1, day: 1, S: 1, sees: [1, 1, 1], look: true, white: 3, pole: [0, 0, 1], ring: null, sky: { gain: 0.24, law: null }, ...more,
 });
@@ -54,19 +55,23 @@ test('the shadows of a frame: on the world first, then its rings, then the balls
   assert.deepEqual(f.shades[0].b, front.at);
   assert.ok(!f.shades[0].air && f.shades[1].air, 'red light is bent by the air of the larger one alone');
   // With rings, a shadow that misses the ground but meets them is theirs.
-  const beside = ball(4, [-100000, 9500, 0], 900), g = bodiesFrame(ask({ suns: [sun], balls: [beside] }, { cam: c, ring: { inner: 1.24, outer: 2.27, opacity: 0.9 } }));
+  const beside = ball(4, [-100000, 9500, 0], 900), g = bodiesFrame(ask({ suns: [sun], balls: [beside] }, { cam: c, ring: { ...rings, opacity: 0.9 } }));
   assert.equal(g.onWorld, 0); assert.equal(g.onRings, 1);
 });
 
 test('the neighbours\' light on the night: none counts that no eye would see, a giant lights the air too (D1135)', () => {
-  const giant = ball(2, [330000, 0, 0], 66000, { albedo: 0.5, surface: 'soft' }), f = bodiesFrame(ask({ suns: [sun], balls: [giant] }));
+  const giant = ball(2, [330000, 0, 0], 66000, { albedo: 0.5, surface: 'soft' }), overNight = lookAt([39000, -9000, 0], [0, 0, 0], [0, 0, 1], 40), overDay = lookAt([-39000, -9000, 0], [0, 0, 0], [0, 0, 1], 40);
+  const f = bodiesFrame(ask({ suns: [sun], balls: [giant] }, { cam: overNight }));
   assert.equal(f.lamps.length, 1);
   assert.ok(f.lamps[0].air && f.lamps[0].to[0] > 0.999);
   // Half of what the giant catches comes back, spread by its distance: 0.5 × (66/330)² of the day, a fiftieth; the eye sees it as three tenths. In true brightness: as it is.
   near(f.lamps[0].E[0], 0.3, 0.02);
   near(bodiesFrame(ask({ suns: [sun], balls: [giant] }, { look: false })).lamps[0].E[0], 0.0199, 0.002);
   // (The world's own small shadow on the giant's middle takes little of its light.)
-  assert.ok(f.lamps[0].E[0] > bodiesFrame(ask({ suns: [sun], balls: [ball(2, [330000, 60000, 0], 66000, { albedo: 0.5, surface: 'soft' })] })).lamps[0].E[0] * 0.98);
+  assert.ok(f.lamps[0].E[0] > bodiesFrame(ask({ suns: [sun], balls: [ball(2, [330000, 60000, 0], 66000, { albedo: 0.5, surface: 'soft' })] }, { cam: overNight })).lamps[0].E[0] * 0.98);
+  // Before the day it is raised far less (a night's edge beside a full day is nearly black), half way from the side; never less than it is.
+  const byDay = bodiesFrame(ask({ suns: [sun], balls: [giant] }, { cam: overDay })).lamps[0].E[0], beside = bodiesFrame(ask({ suns: [sun], balls: [giant] })).lamps[0].E[0];
+  near(byDay, 0.039, 0.004); assert.ok(byDay > 0.0199 && beside > 2 * byDay && beside < f.lamps[0].E[0]);
   const speck = bodiesFrame(ask({ suns: [sun], balls: [ball(3, [384400, 0, 0], 20)] }));
   assert.equal(speck.lamps.length, 0);
   // (Faint light is shown brighter than it is, never brighter than light that is stronger.)
@@ -75,17 +80,24 @@ test('the neighbours\' light on the night: none counts that no eye would see, a 
 });
 
 test('the rings\' light is as white as its star, strongest near them, none at their own height\'s edge-on star (D1135)', () => {
-  const s: Sun = { ...sun, at: [-AU * 0.92, 0, AU * 0.39] }, f = bodiesFrame(ask({ suns: [s], balls: [] }, { ring: { inner: 1.24, outer: 2.27, opacity: 0.95 } }));
+  const s: Sun = { ...sun, at: [-AU * 0.92, 0, AU * 0.39] }, f = bodiesFrame(ask({ suns: [s], balls: [] }, { ring: rings }));
   assert.equal(f.ring!.length, 3 * RING_ROWS * RING_HOURS);
   for (let i = 0; i < f.ring!.length; i += 3) { near(f.ring![i], f.ring![i + 1], 1e-6, 'white'); near(f.ring![i], f.ring![i + 2], 1e-6, 'white'); }
   assert.ok(Math.max(...f.ring!) > 0.003);
-  const flat = bodiesFrame(ask({ suns: [sun], balls: [] }, { ring: { inner: 1.24, outer: 2.27, opacity: 0.95 } }));
+  // Seen over the night it is raised, before the day hardly.
+  const lit = (x: number, ring = rings, look = true) => bodiesFrame(ask({ suns: [s], balls: [] }, { cam: lookAt([x, -9000, 0], [0, 0, 0], [0, 0, 1], 40), ring, look })).ring!;
+  const midnight = 3 * (11 * RING_HOURS + 8), over = lit(39000)[midnight], before = lit(-39000)[midnight], is = lit(39000, rings, false)[midnight];
+  assert.ok(over > 2.5 * before && before > is && is > 0.001, `midnight: ${over} over the night, ${before} before the day, ${is} as it is`);
+  // Saturn's own picture sends back an eighth of what white rings would: so much less light, in its own colour.
+  const own = lit(39000, { ...rings, color: [0.85, 0.78, 0.66], tint: false }, false);
+  near((own[midnight] * 0.85) / is, 0.14, 1e-3, 'red'); near((own[midnight + 2] * 0.66) / is, 0.115, 1e-3, 'blue');
+  const flat = bodiesFrame(ask({ suns: [sun], balls: [] }, { ring: rings }));
   assert.equal(Math.max(...flat.ring!), 0, 'a star in the rings\' plane lights them on neither face');
 });
 
 test('the block the card is given holds every number at the place the drawing reads it (D1135)', () => {
   const front = ball(2, [-100000, 0, 0], 2250, { hue: [1.1, 1, 0.8] }), giant = ball(3, [330000, 90000, 0], 66000, { albedo: 0.5, surface: 'soft' });
-  const c = lookAt([0, -900000, 0], [0, 0, 0], [0, 0, 1], 60), f = bodiesFrame(ask({ suns: [sun], balls: [front, giant] }, { cam: c, ring: { inner: 1.24, outer: 2.27, opacity: 0.95 } }));
+  const c = lookAt([0, -900000, 0], [0, 0, 0], [0, 0, 1], 60), f = bodiesFrame(ask({ suns: [sun], balls: [front, giant] }, { cam: c, ring: rings }));
   const b = bodiesBlock(f), x = new Float32Array(b), n = new Int32Array(b), row = (r: number) => [...x.subarray(4 * r, 4 * r + 4)];
   assert.equal(b.byteLength, BLOCK_BYTES); assert.equal(BLOCK_BYTES, 4336);
   assert.deepEqual([...n.subarray(0, 8)], [f.balls.length, f.shades.length, f.onWorld, f.onRings, f.lamps.length, 1, 1, 0]);
