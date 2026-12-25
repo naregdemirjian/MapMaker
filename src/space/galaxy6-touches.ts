@@ -8,7 +8,7 @@ import type { StudioModel } from './galaxy-shape.ts';
 import { packTint, TINTS, touchesKey, type TouchWhat } from './galaxy-touches.ts';
 import { AGES, brushOf, together, type Clusters6 } from './galaxy6-births.ts';
 import { flowsOf, TABLE_N, TABLE_STEP, type Flows } from './galaxy6-flow.ts';
-import { AGES_LIT, along, clusterLight } from './galaxy6-light.ts';
+import { AGES_LIT, along, clusterLight, thinIn } from './galaxy6-light.ts';
 import { smooth } from './galaxy6-lines.ts';
 import { gauss, hsh, pn, pnd, poisson, uni } from './galaxy6-lots.ts';
 import { countedOf } from './galaxy6-rings.ts';
@@ -247,7 +247,7 @@ export function paintedClusters(s: Make6, height: (x: number, y: number) => numb
 /** How long a stroke is, in its own widths. */
 const widthsOf = (k: Stroke6): number => lengths(k.x, k.y)[k.x.length - 1] / k.wide + 1;
 /** About how many clusters a stroke would hold were they as heavy as the galaxy's own; and how many it is given. */
-const roughly = (s: Make6, k: Stroke6): number => brushOf(s) * widthsOf(k) * k.wide * k.wide * k.strong * (k.what === 'birth' ? 0.27 * LEVEL6.birth : 0.7 * LEVEL6.stars), wantedOf = (s: Make6, k: Stroke6): number => Math.min(Math.max(roughly(s, k), LEAST_EACH * widthsOf(k)), MOST);
+const roughly = (s: Make6, k: Stroke6): number => brushOf(s) * widthsOf(k) * k.wide * k.wide * k.strong * (k.what === 'birth' ? 0.27 * LEVEL6.birth : 0.7 * LEVEL6.stars), wantedOf = (s: Make6, k: Stroke6): number => Math.min(Math.max(roughly(s, k) / thinIn(s.unit), LEAST_EACH * widthsOf(k)), MOST);          // (in the tiniest galaxies as many, but fainter)
 /** A galaxy's own clusters and the painted ones, as one list: the young first, and of these as of the others its own first (`mine`: so many of the young, so many in all). */
 export function withPainted(own: Clusters6, more: Clusters6 & { held: Float32Array }): Clusters6 & { held: Float32Array; mine: { young: number; n: number } } {
   const n = own.n + more.n, a = own.young, b = more.young, out = { n, young: a + b, mine: { young: a, n: own.n }, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), mass: new Float32Array(n), age: new Float32Array(n), key: new Uint32Array(n), held: new Float32Array(n) };
