@@ -196,6 +196,15 @@ with height as numbers (to read a fault dot by dot). `python3 -I clouds/nasa-fet
 fetches NASA Worldview's photograph of a box of the Earth on a day (credit: NASA Worldview, EOSDIS; VIIRS on Suomi NPP), to be
 laid beside through `clouds/nasa-view.py`. The step's sheets: `../step3/height/`.
 
+**Step 3e (the clouds with height right on Windows, D1085 to D1090).** `clouds/check-planet.ts <out> <port> [<root of a built copy>]`
+(run with `node --disable-warning=ExperimentalWarning`): the Windows check's planet with its weather drawn here in a minute, by the
+globe alone, its four pictures named as the run's artifact has them. `e2e/globe-weather-card.ts <out>` makes the check's weather's
+pictures here as the card keeps them, layer by layer and copy by copy; `python3 -I clouds/card.py <a run's folder> <that out>` lays
+them beside those a run read back from its card (the check reads them back by itself when the two planets part).
+How the pace was measured: at the size asked about, nothing else running, one page, the same frame turn about with and without
+`cloudsDeep` (`renderer.render(frame, quality, 8)`, then one dot read back so that the card has finished), the middle of five
+rounds; and by which kind (`renderer.drawnBy`: in a smaller window the height begins closer in, and a view may miss it).
+
 **What holds the page (D1165, D1166).** `node docs/research/globe/overhaul/kit/held.mjs 4841 '{"preset":"earthlike","seed":7}'`: a quick
 planet's map opened for the first time (`"view":"globe"`: the globe; `"look":"map"` too: "Your map" on it), every task of the page's
 own thread by function, and how the frames came meanwhile, while its rivers were made as well; `ROOT=<another built copy>` before
