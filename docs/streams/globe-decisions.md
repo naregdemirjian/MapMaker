@@ -121,7 +121,9 @@ dot for dot, those of run 51702857748, before the step; the two of an invented p
 two runs of the same programs are. To prepare, each alone: an invented planet's scene with suns 3.0 s (one star's 2.0), a hot
 world's 3.8 (2.4); drawn 3.4 and 4.5 s after they were asked for, one star drawn until then. One star's: ready after 7.1 s, an
 invented planet's scene after 3.8, a hot world's after 12.1, where that run had 4.7, 2.4 and 8.8: this machine was half as slow
-again (the same programs alone 1.7, 2.0 and 2.4 s, there 1.1, 1.3 and 1.7).
+again (the same programs alone 1.7, 2.0 and 2.4 s, there 1.1, 1.3 and 1.7), so by its own pace as soon. The Earth's scene was
+noted as prepared only when the loading ended (7.0 s, there 1.4): the noting waits for the pictures, not the program (D1064;
+before the step too, 4.6 of 4.7 s in run 51640215721).
 
 **The sheet**: `docs/research/globe/overhaul/step5/suns/sheet.jpg` (before and now, made in the app: custom solar systems with
 a planet whose map is made too).
