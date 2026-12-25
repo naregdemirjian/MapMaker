@@ -195,16 +195,17 @@ test('a second click on the way: the flight turns without a jolt, and ends at th
   }
 });
 
-test('which world is drawn in full: the largest in the picture, none in open space, no to and fro at the edge', () => {
-  const of = (o: Record<number, number>) => new Map(Object.entries(o).map(([k, v]) => [Number(k), v]));
-  assert.equal(V.fullOf(null, of({ 1: 5, 2: 8 })), null);
-  assert.equal(V.fullOf(null, of({ 1: 5, 2: V.FULL_FROM })), 2);
-  assert.equal(V.fullOf(null, of({ 1: 5, 2: 400 }), () => false), null, 'not before its pictures are ready');
-  assert.equal(V.fullOf(2, of({ 2: V.FULL_UNTIL + 0.1, 1: 3 })), 2);
-  assert.equal(V.fullOf(2, of({ 2: V.FULL_UNTIL - 0.1, 1: 3 })), null);
-  // (Two alike, a pair of worlds: the one that is drawn stays until the other is clearly larger.)
-  assert.equal(V.fullOf(1, of({ 1: 50, 2: 60 })), 1); assert.equal(V.fullOf(2, of({ 1: 60, 2: 50 })), 2); assert.equal(V.fullOf(1, of({ 1: 50, 2: 63 })), 2);
-  assert.equal(V.fullOf(7, of({ 1: 50 })), 1, 'one that is gone');
+test('which world is drawn in full: the largest in the picture, the one the camera is at counting double; none in open space', () => {
+  const of = (o: Record<number, number>) => new Map(Object.entries(o).map(([k, v]) => [Number(k), v])), all = () => true, at = (id: number) => ({ from: id, to: id, share: 1 });
+  assert.deepEqual(V.stageOf(of({ 1: 0.4, 2: 2 }), all, at(1)), { full: null, small: [2] }, 'both small: open space');
+  assert.deepEqual(V.stageOf(of({ 1: 5, 2: 8 }), all, at(1)), { full: 1, small: [2] }); assert.deepEqual(V.stageOf(of({ 1: 5, 2: 11 }), all, at(1)), { full: 2, small: [1] });
+  assert.deepEqual(V.stageOf(of({ 1: 5, 2: 400 }), (id) => id === 1, at(2)), { full: 1, small: [] }, 'not before its pictures are ready');
+  assert.deepEqual(V.stageOf(of({ 1: 50, 2: 400, 3: 30, 4: 20 }), all, at(2)), { full: 2, small: [1, 3] }, 'two small ones at most');
+  assert.deepEqual(V.stageOf(of({ 1: Infinity, 2: Infinity }), all, at(9)), { full: 1, small: [2] });
+  // On a flight from one to the other it goes over once, and does not come back.
+  let was = 1, turns = 0;
+  for (let i = 0; i <= 100; i++) { const s = i / 100, now = V.stageOf(of({ 1: 300 * (1 - s) + 20, 2: 300 * s + 20 }), all, { from: 1, to: 2, share: s }).full!; if (now !== was) turns++; was = now; }
+  assert.equal(turns, 1); assert.equal(was, 2);
   const d: V.Disc = { id: 1, at: [0, 0, 0], R: 100, star: false };
   near(V.dotsOf([0, 0, 1000], d, 90, 2000), 1000 * (100 / Math.sqrt(1000 ** 2 - 100 ** 2)), 1e-9); assert.equal(V.dotsOf([0, 0, 50], d, 90, 2000), Infinity);
 });
@@ -360,12 +361,11 @@ test('a world\'s face as a ball: the light of what each place stands for, from a
   const W = 2048, H = 1024, px = new Uint8ClampedArray(W * H * 4);
   // (Black and white by turns to the west, red to the east.)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) px.set(x < W / 2 ? ((x + y) % 2 ? [255, 255, 255, 255] : [0, 0, 0, 255]) : [200, 30, 10, 255], 4 * (y * W + x));
-  const f = faceOf({ width: W, height: H, data: px }), at = (x: number, y: number) => [...f.data.slice(4 * (y * FACE_W + x), 4 * (y * FACE_W + x) + 4)];
+  const f = faceOf({ width: W, height: H, data: px }), at = (x: number, y: number) => [...f.data.slice(4 * (y * FACE_W + x), 4 * (y * FACE_W + x) + 3)].map(lin);
   assert.deepEqual([f.width, f.height, f.data.length], [FACE_W, FACE_H, FACE_W * FACE_H * 4]);
-  near(lin(at(10, 100)[0]), 0.5, 0.01, 'half the light, not half the number'); assert.deepEqual(at(400, 100), [200, 30, 10, 255]);
-  near(f.mean[0], (0.5 + lin(200)) / 2, 0.005); near(f.mean[2], (0.5 + lin(10)) / 2, 0.005);
-  // Clouds over the northern half: wholly white there, nothing in the south.
-  const cover = Float32Array.from({ length: 16 * 8 }, (_, i) => (i < 64 ? 1 : 0)), g = faceOf({ width: W, height: H, data: px }, { W: 16, H: 8, cover, white: 0.6 }), of = (x: number, y: number) => g.data[4 * (y * FACE_W + x) + 1];
-  near(lin(of(400, 20)), 0.6, 0.01); assert.equal(of(400, 240), 30);
-  for (const [w, h] of [[300, 150], [512, 256], [7, 3]]) { const p = new Uint8ClampedArray(w * h * 4).fill(128), k = faceOf({ width: w, height: h, data: p }); assert.ok(k.data.every((v, i) => (i % 4 === 3 ? v === 255 : Math.abs(v - 128) <= 1))); }
+  // (As the globe's own drawing reads the ground's colours: white sends back 0.94, 200 (30 + 30 + 48) of 255 times 1.1.)
+  const red = (108 * 1.1) / 255, green = (30 * (30 / 110) * 1.1) / 255;
+  near(at(10, 100)[0], 0.47, 0.005, 'half the light, not half the number'); near(at(400, 100)[0], red, 0.005); near(at(400, 100)[1], green, 0.002);
+  near(f.mean[0], (0.47 + red) / 2, 0.005); near(f.mean[1], (0.47 + green) / 2, 0.005);
+  for (const [w, h] of [[300, 150], [512, 256], [7, 3]]) { const p = new Uint8ClampedArray(w * h * 4).fill(128), k = faceOf({ width: w, height: h, data: p }); assert.ok(k.data.every((v, i) => v === (i % 4 === 3 ? 255 : k.data[0]))); near(lin(k.data[0]), ((30 + 18 * 0.6) * 1.1) / 255, 0.003); }
 });

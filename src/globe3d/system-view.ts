@@ -143,19 +143,21 @@ export const dotsOf = (eye: Vec3, d: Pick<Disc, 'at' | 'R'>, fov: number, W: num
   const km = len(sub(d.at, eye));
   return km > d.R ? ((d.R / Math.sqrt(km * km - d.R * d.R)) * W) / 2 / Math.tan((fov * RAD) / 2) : Infinity;
 };
-/** A world comes in full from this radius on the picture (dots), and is a ball again under this. */
-export const FULL_FROM = 14, FULL_UNTIL = 10;
+/** A world is drawn in full from this radius on the picture (dots); under it its own small picture is all that is seen of it. */
+export const FULL_FROM = 2.5;
+/** How the worlds whose pictures are on the card are drawn: one in full (null: none, open space), the others small, by themselves, each laid in its ball's place. */
+export interface Stage { full: number | null; small: number[] }
 /**
- * Which world is drawn in full: the one that looks the largest, once it is more than a small ball; none in open space
- * (null: all are balls). It goes by where the camera is and not by any flight, so that it holds for a flight turned
- * about, and for a camera moved by hand. `was` keeps its place until it is clearly less than another, or small.
+ * Which world is drawn in full: the one that looks the largest, the one the camera is at counting double (`focus`: on a
+ * flight its weight goes over to the other). Every other world that is `ready` is drawn in full too, but by itself into a
+ * picture of a few dozen dots that its ball wears (`most` of them, the largest). So the two look alike where one takes the
+ * other's place, and the rule needs no memory: it goes by where the camera is alone, on a flight turned about too.
  */
-export function fullOf(was: number | null, dots: ReadonlyMap<number, number>, ready: (id: number) => boolean = () => true): number | null {
-  let best: number | null = null;
-  for (const [id, r] of dots) if (r >= FULL_FROM && ready(id) && (best === null || r > dots.get(best)!)) best = id;
-  const mine = was === null ? 0 : dots.get(was) ?? 0;
-  if (was !== null && mine >= FULL_UNTIL && ready(was) && (best === null || dots.get(best)! < 1.25 * mine)) return was;
-  return best;
+export function stageOf(dots: ReadonlyMap<number, number>, ready: (id: number) => boolean, focus: { from: number; to: number; share: number }, most = 2): Stage {
+  const e = focus.from === focus.to ? 1 : ease(focus.share), weight = (id: number) => 1 + (id === focus.from ? 1 - e : 0) + (id === focus.to ? e : 0);
+  const there = [...dots].filter(([id, r]) => r >= 1 && ready(id)).map(([id, r]) => ({ id, r, w: r * weight(id) })).sort((a, b) => (a.w === b.w ? a.id - b.id : a.w > b.w ? -1 : 1));
+  const full = there.length && there[0].r >= FULL_FROM ? there[0].id : null;
+  return { full, small: there.map((x) => x.id).filter((id) => id !== full).slice(0, most) };
 }
 
 // ---------------------------------------------------------------- the flight

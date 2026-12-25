@@ -149,18 +149,21 @@ function enlargedOf(sys: OwnSystem): { radius: Map<number, number>; places(t: In
 // ---------------------------------------------------------------- a world's face as a ball
 /** How large a ball's face is (longitude -180 to 180 across, rows from the north). */
 export const FACE_W = 512, FACE_H = 256;
-const LIN = Float64Array.from({ length: 256 }, (_, v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+/** What ground of a colour as the globe's picture has it sends back of the light (0 to 1), by its byte: the drawing's own reading of it (shaders.ts groundOf: the Blue Marble's stretch undone, D1021). */
+const SENT = Float64Array.from({ length: 256 }, (_, v) => {
+  const part = (from: number, to: number) => Math.min(Math.max(v - from, 0), to - from);
+  return Math.min(0.94, (part(0, 110) * (30 / 110) + part(110, 160) * 0.6 + part(160, 210) * 1.2 + part(210, 240) * (70 / 30) + part(240, 255) * (65 / 15)) * (1.1 / 255));
+});
 const SRGB = Uint8Array.from({ length: 4096 }, (_, i) => { const x = (i / 4095) ** 2; return Math.round(255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055)); });
 const byte = (x: number) => SRGB[Math.round(Math.sqrt(Math.max(0, Math.min(1, x))) * 4095)];
 
 /**
- * A world's face: the picture its globe wears (its ground's colours, its sea by its depth: globe-planet.ts), made small,
- * each place the mean light of all it stands for; and over it the clouds its climate has on average in the month (`clouds`:
- * how much of the sky, 0 to 1, by place; `white`: how much light a clouded sky sends back), so that the ball already
- * looks as the world will. `mean`: its mean light (linear), each place by its area: the light a ball too small for a
- * face is drawn with.
+ * A world's face: the picture its globe wears (its ground's colours, its sea by its depth: globe-planet.ts) made small, as
+ * the light each place sends back, the mean of all it stands for (written as sRGB, for a picture the card reads back
+ * linear). `mean`: its mean light, each place by its area: the light a ball too small for a face is drawn with. (The clouds
+ * its climate has on average in the month were tried over it and left out: an even grey veil in which no world is known.)
  */
-export function faceOf(p: { width: number; height: number; data: Uint8ClampedArray | Uint8Array }, clouds: { W: number; H: number; cover: ArrayLike<number>; white: number } | null = null, W = FACE_W, H = FACE_H): { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer>; mean: Vec3 } {
+export function faceOf(p: { width: number; height: number; data: Uint8ClampedArray | Uint8Array }, W = FACE_W, H = FACE_H): { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer>; mean: Vec3 } {
   const data = new Uint8ClampedArray(W * H * 4), mean: Vec3 = [0, 0, 0];
   let all = 0;
   // (Any size of picture: the places each dot takes in, whole ones; at least one.)
@@ -169,17 +172,10 @@ export function faceOf(p: { width: number; height: number; data: Uint8ClampedArr
     const [y0, y1] = span(y, H, p.height), area = Math.cos(((y + 0.5) / H - 0.5) * Math.PI);
     for (let x = 0; x < W; x++) {
       const [x0, x1] = span(x, W, p.width), c: Vec3 = [0, 0, 0], n = (x1 - x0) * (y1 - y0), o = 4 * (y * W + x);
-      for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const q = 4 * (j * p.width + i); c[0] += LIN[p.data[q]]; c[1] += LIN[p.data[q + 1]]; c[2] += LIN[p.data[q + 2]]; }
-      const f = clouds ? cloudAt(clouds, (x + 0.5) / W, (y + 0.5) / H) : 0;
-      for (let k = 0; k < 3; k++) { const v = (c[k] / n) * (1 - f) + (clouds?.white ?? 0) * f; data[o + k] = byte(v); mean[k] += v * area; }
+      for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const q = 4 * (j * p.width + i); c[0] += SENT[p.data[q]]; c[1] += SENT[p.data[q + 1]]; c[2] += SENT[p.data[q + 2]]; }
+      for (let k = 0; k < 3; k++) { const v = c[k] / n; data[o + k] = byte(v); mean[k] += v * area; }
       data[o + 3] = 255; all += area;
     }
   }
   return { width: W, height: H, data, mean: [mean[0] / all, mean[1] / all, mean[2] / all] };
-}
-/** The clouds' share at a place of a picture (0 to 1 across, down), read between its places and all the way round. */
-function cloudAt(c: { W: number; H: number; cover: ArrayLike<number> }, u: number, v: number): number {
-  const x = u * c.W - 0.5, y = Math.max(0, Math.min(c.H - 1, v * c.H - 0.5)), x0 = Math.floor(x), y0 = Math.floor(y), y1 = Math.min(c.H - 1, y0 + 1), fx = x - x0, fy = y - y0;
-  const at = (i: number, j: number) => c.cover[j * c.W + ((i % c.W) + c.W) % c.W];
-  return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y1) * (1 - fx) + at(x0 + 1, y1) * fx) * fy;
 }
