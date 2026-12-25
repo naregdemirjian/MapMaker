@@ -182,7 +182,10 @@ const SETTINGS: Array<[string, (d: PlanetDefinition) => number | string | boolea
   ['The mass, set by hand', (d) => d.body.massEarths, (v) => `${num(v, 2)} Earths`],
   ['Air', (d) => d.atmosphere.pressureBar, (v) => (v > 0 ? `${num(v, v < 0.1 ? 4 : 2)} bar` : 'none')],
   ['Carbon dioxide', (d) => d.atmosphere.co2, (v) => `${num(100 * v, v < 0.01 ? 3 : 1)} %`],
-  ['Methane', (d) => d.atmosphere.ch4, (v) => `${num(100 * v, 4)} %`],
+  // (D4027: oxygen and argon; none at all said so.)
+  ['Methane', (d) => d.atmosphere.ch4, (v) => (v > 0 ? `${num(100 * v, 4)} %` : 'none')],
+  ['Oxygen', (d) => d.atmosphere.o2, (v) => (v > 0 ? `${num(100 * v, v < 0.01 ? 3 : 1)} %` : 'none')],
+  ['Argon', (d) => d.atmosphere.ar, (v) => (v > 0 ? `${num(100 * v, v < 0.01 ? 3 : 1)} %` : 'none')],
   ['Cloud cover', (d) => d.atmosphere.clouds, (v) => num(v, 2)],
   ['The clouds\' brightness', (d) => d.atmosphere.cloudAlbedo, (v) => num(v, 2)],
   ['Air kept by hand', (d) => (d.atmosphere.keep ? 'yes' : 'no'), () => ''],

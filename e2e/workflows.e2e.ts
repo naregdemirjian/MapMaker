@@ -6218,6 +6218,17 @@ try {
     assert.ok(differ(land0, await landOf()) < 0.02, `the same land and sea under another climate (${differ(land0, await landOf()).toFixed(3)})`);
     await page.getByTestId('studio-control-clouds').fill('500');
     await page.waitForFunction((was) => (document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement).dataset.drawn === was, first, { timeout: 120_000 });
+    // (D4027) The air's other gases beside carbon dioxide: nitrogen the rest, never more than the whole air, no history made for them.
+    const gas = async (id: string, v: string) => { await page.getByTestId(`studio-value-${id}`).click(); await page.getByTestId(`studio-type-${id}`).fill(v); await page.getByTestId(`studio-type-${id}`).press('Enter'); };
+    assert.deepEqual([await text('studio-value-co2'), await text('studio-air-rest')], ['10,000 parts in a million', 'The rest, 77 %, is nitrogen.']);
+    await gas('co2', '970000');
+    assert.equal(await text('studio-value-co2'), '781,198 parts in a million', 'as much as there is room for');
+    assert.match(await text('studio-air-rest'), /^These gases fill the whole air/);
+    await gas('co2', '10000'); await gas('o2', '0'); await gas('ch4', '1000');
+    assert.deepEqual([await text('studio-value-o2'), await text('studio-value-ch4'), await text('studio-air-rest')], ['0 parts in a million', '1,000 parts in a million', 'The rest, 98 %, is nitrogen.']);
+    assert.equal(await page.getByTestId('studio-progress').count(), 0, 'no history made for the gases');
+    await gas('ch4', '1.9'); await gas('o2', '209500');
+    await page.waitForFunction((was) => (document.querySelector('[data-testid=studio-canvas]') as HTMLCanvasElement).dataset.drawn === was, first, { timeout: 120_000 });
     // A setting the land is made from (the plates): the land made again by itself, said over the picture meanwhile.
     await page.getByTestId('studio-step-interior').click();
     await page.getByTestId('studio-control-plates').fill('650');

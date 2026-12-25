@@ -16,6 +16,7 @@ import { foundationState, planetPipeline, simParams } from '../planet-engine.ts'
 import { colourLayer, seenFromSpace, LEGEND_SWATCHES } from '../planet-colors.ts';
 import { addSecondStar, nearestFar, placeSecondStar, removeSecondStar } from '../planet-stars.ts';
 import { facePlanet, facesPlanet, moonOf, turnFreely } from '../planet-moon.ts';
+import { GAS_LEAST, nitrogenOf, setGas, type Gas } from '../planet-air.ts';
 import { drawFeatures, featuresInWords, type FeaturesData } from '../planet-features.ts';
 import { simOf } from '../../world-model/world-settings.ts';
 import type { LayerId as EngineLayer, ProductData } from '../../planet/pipeline/stages.ts';
@@ -97,6 +98,9 @@ const EXPLAIN: Record<string, string> = {
   hotspots: 'Mantle plumes: they build island chains on moving plates, and huge shields on a stagnant lid. A new world with seas also has some five lesser hotspots for each: seamounts and small islands.',
   pressure: 'More air: a stronger greenhouse, gentler temperature differences, more scattered light; none: the surface bakes by day and freezes by night.',
   co2: 'Carbon dioxide traps heat: more of it, warmer (Venus has 96 per cent and 92 bar: 460 °C).',
+  ch4: 'Methane traps heat, much more for each part than carbon dioxide. With hardly any oxygen, and at least a tenth as much methane as carbon dioxide, sunlight turns it into an orange haze, as on Saturn\'s moon Titan: see it on the globe.',
+  o2: 'Oxygen traps no heat. It keeps methane from turning into haze, and high up it makes ozone, which colours the twilight blue: see it on the globe.',
+  ar: 'Argon traps no heat. It is heavier than nitrogen and oxygen: with much of it the air lies closer to the ground.',
   clouds: 'More cloud reflects more light: cooler, though clouds also trap heat at night.',
   ocean: 'The share of the surface under the sea now. Water also weakens the lithosphere: without it plates rarely move.',
   water: 'How much water the planet has, as its depth were it spread evenly over the whole planet (the Earth: 2.6 km). It fills the land\'s hollows from the lowest up: none leaves dry basins, a little makes seas in the deepest, the Earth\'s fills the oceans to the continents\' edges, more drowns the land to islands and then altogether. The land itself stays as it is (but with no water at all the plates do not move).',
@@ -210,7 +214,7 @@ function Slider({ id, label, hint, value, min, max, step, log, curve, unit, digi
   const shown = `${fmt(value * scale, digits)}${unit ? ` ${unit}` : ''}`;
   const typed = () => { const v = Number((typing ?? '').replace(/,/g, '')) / scale; setTyping(null); if (Number.isFinite(v)) { onFocus(); onChange(round(Math.max(min, Math.min(max, v)))); } };
   // (`curve`: the value grows as that power of the slider's place, for settings that start at nothing and need room near it.)
-  const toPos = (v: number) => (log ? (Math.log(v) - Math.log(min)) / (Math.log(max) - Math.log(min)) : curve ? ((v - min) / (max - min)) ** (1 / curve) : (v - min) / (max - min));
+  const toPos = (v: number) => (log ? (Math.log(Math.max(min, v)) - Math.log(min)) / (Math.log(max) - Math.log(min)) : curve ? ((v - min) / (max - min)) ** (1 / curve) : (v - min) / (max - min));
   const fromPos = (p: number) => (log ? Math.exp(Math.log(min) + p * (Math.log(max) - Math.log(min))) : min + (curve ? p ** curve : p) * (max - min));
   const round = (v: number) => (step ? Math.round(v / step) * step : v);
   // (D265) The setting's tipping points: a band under the slider from each to the end of its side, and in words.
@@ -869,14 +873,22 @@ export function PlanetStudio() {
   // The settings the land is made from (D258): marked, since changing one makes the land again. (The sea's share is
   // one of them for planets of the first calculation; the amount of water of the second is not.)
   const LAND = new Set(['radius', 'heat', 'plates', 'activity', 'continents', 'hotspots', 'core', 'age', 'span', ...(second ? [] : ['ocean'])]);
+  // (No tipping points are looked for along these: no room is kept for their marks.)
+  const UNMARKED = new Set(['star2Mass', 'star2Distance', 'ch4', 'o2', 'ar']);
   // (planets-36, D541) A setting's explanation shows just under it while it is the one last moved; the side's box keeps the rest.
   const explainedHere = new Set<string>();
   const control = (id: string, label: string, value: number, set: (v: number) => void, o: { min: number; max: number; step?: number; log?: boolean; curve?: number; unit?: string; digits?: number; scale?: number; hint?: string }) => {
     if (focus === id && EXPLAIN[id]) explainedHere.add(id);
     return <>
-      <Slider id={id} label={label} value={value} onChange={set} onFocus={() => setFocus(id)} land={LAND.has(id)} reserve={second && !run && (step === 'star' || step === 'air')} marks={marksOf(id)} seeking={seeking === id ? 'Finding where the seas freeze over…' : undefined} {...o} />
+      <Slider id={id} label={label} value={value} onChange={set} onFocus={() => setFocus(id)} land={LAND.has(id)} reserve={second && !run && (step === 'star' || step === 'air') && !UNMARKED.has(id)} marks={marksOf(id)} seeking={seeking === id ? 'Finding where the seas freeze over…' : undefined} {...o} />
       {focus === id && EXPLAIN[id] && <p className="studio-explain studio-explain-here" data-testid="studio-explain">{EXPLAIN[id]}</p>}
     </>;
+  };
+
+  /** (D4027) A gas of the air: its share, down to none at the slider's lowest place. */
+  const gas = (id: Exclude<Gas, 'co2'>, label: string, hint: string) => {
+    const v = def.atmosphere[id];
+    return control(id, label, v, (to) => patch((d) => setGas(d, id, to)), { min: GAS_LEAST, max: 0.97, log: true, digits: v > 0 && v < 1e-5 ? 1 : 0, scale: 1e6, unit: 'parts in a million', hint });
   };
 
   // (D4025) The second star, if there is one, and whether the planet goes round both.
@@ -1006,7 +1018,12 @@ export function PlanetStudio() {
             {/* (D261) Down to no air at all: the slider's lowest place. */}
             {control('pressure', 'Air at the surface (bar)', Math.max(1e-4, def.atmosphere.pressureBar), (v) => patch((d) => { d.atmosphere.pressureBar = v <= 1.05e-4 ? 0 : Number(v.toPrecision(3)); }), { min: 1e-4, max: 100, log: true, digits: 2, hint: 'Air pressure at the surface: the Earth\'s is 1.01 bar' })}
             {second && (def.atmosphere.pressureBar <= 0 || (sea && run && sea.air === 'lost')) && <p className="muted" data-testid="studio-air-note">{def.atmosphere.pressureBar <= 0 ? 'No air.' : 'Lost to space.'}</p>}
-            {control('co2', 'Carbon dioxide', Math.max(1e-6, def.atmosphere.co2), (v) => patch((d) => { d.atmosphere.co2 = v; }), { min: 1e-6, max: 0.97, log: true, digits: 0, scale: 1e6, unit: 'parts in a million', hint: 'The Earth\'s air had 280 before industry and has about 420 now' })}
+            {control('co2', 'Carbon dioxide', Math.max(1e-6, def.atmosphere.co2), (v) => patch((d) => setGas(d, 'co2', v)), { min: 1e-6, max: 0.97, log: true, digits: 0, scale: 1e6, unit: 'parts in a million', hint: 'The Earth\'s air had 280 before industry and has about 420 now' })}
+            {/* (D4027) The air's other gases, in the same form; nitrogen is the rest. */}
+            {gas('ch4', 'Methane', 'The Earth\'s air has 1.9')}
+            {gas('o2', 'Oxygen', 'The Earth\'s air has 209,500: 21 %')}
+            {gas('ar', 'Argon', 'The Earth\'s air has 9,300: 0.9 %')}
+            {def.atmosphere.pressureBar > 0 && <p className="muted" data-testid="studio-air-rest">{nitrogenOf(def) > 5e-4 ? `The rest, ${fmt(100 * nitrogenOf(def), nitrogenOf(def) < 0.1 ? 1 : 0)} %, is nitrogen.` : 'These gases fill the whole air: lower one to make room for another.'}</p>}
             {control('clouds', 'Cloud cover', def.atmosphere.clouds, (v) => patch((d) => { d.atmosphere.clouds = v; }), { min: 0, max: 1, digits: 0, scale: 100, unit: '%' })}
             {second
               ? control('water', 'Water (× the Earth\'s)', def.water.depthKm ?? 0, (v) => patch((d) => { d.water.depthKm = v < 0.005 ? 0 : Number(v.toPrecision(3)); }), { min: 0, max: WATER_MOST_KM, curve: 3, digits: 2, scale: 1 / EARTH_WATER_KM, hint: `How deep it would be spread over the whole planet: ${fmt(def.water.depthKm ?? 0, 2)} km (the Earth's: ${EARTH_WATER_KM} km)` })
