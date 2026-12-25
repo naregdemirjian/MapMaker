@@ -106,8 +106,10 @@ export function gasPics(card: Card6, s: Make6, n: number, warm: Pic): Gas6 {
 
 /** Where the gas of a place stands, and what becomes of it (the programs' LAID and TOLD): the same for the whole galaxy and its close pieces. */
 export const laidValues = (s: Make6, g: Pick<Ground6, 'sheet' | 'more'>): Record<string, Value> => ({ u_sheet: g.sheet, u_more: g.more, u_wave: s.sheet.wave, u_share: s.warm.share, u_shareIn: s.warm.inner, u_shareOut: s.warm.outer, u_r0: s.flow.innerR[0], u_rw: s.flow.innerR[1], u_seed: s.lot * 1000, u_lot: s.lot });
+/** How much of what the young blow away in the middle comes back as fast, and how far out (squared): a burst's (D3022), a ring's round the heart (D3023). */
+const fedIn = (s: Make6): [number, number] => { const burst = Math.min((0.9 + 0.3 * (s.gas.blaze ?? 0)) * s.births.born[0], 1), ring = s.flow.calm ? 0.6 : 0; return burst >= ring ? [burst, (2 * s.births.core) ** 2] : [ring, (1.15 * s.flow.calm![0]) ** 2]; };
 export const toldValues = (s: Make6, ly: number): Record<string, Value> => ({
-  u_hole: s.dust.hole, u_fed: [Math.min((0.9 + 0.3 * (s.gas.blaze ?? 0)) * s.births.born[0], 1), (2 * s.births.core) ** 2], u_core: s.dust.core, u_coreR: s.dust.coreR, u_zgrad: s.dust.grade, u_dustOut: s.dust.out, u_dustFade: s.dust.fade, u_kappa: s.dust.kappa, u_clear: s.dust.clear,
+  u_hole: s.dust.hole, u_fed: fedIn(s), u_core: s.dust.core, u_coreR: s.dust.coreR, u_zgrad: s.dust.grade, u_dustOut: s.dust.out, u_dustFade: s.dust.fade, u_kappa: s.dust.kappa, u_clear: s.dust.clear,
   u_ref: s.glow.ref, u_gain: s.glow.gain * 60, u_ball: s.glow.ball, u_ballH: s.glow.ballH, u_cap: s.glow.cap, u_rag: s.glow.rag, u_ragL: s.glow.ragL, u_lwarp: s.glow.warp, u_leak: s.glow.leak, u_disc: discWarp(s), u_ly: ly,
 });
 /** How much of the smooth pictures the map takes: their blocks go a little over its edge. */
@@ -206,7 +208,7 @@ export function lightJob(card: Card6, s: Make6, plan: Pic, out: Pic, ly: number)
   const l = s.light, on = s.bar.on ? 1 : 0, B = l.barLong * s.bar.half, h = l.length * s.scale, with_ = (k: number): number => 1 + (k - 1) * on;
   // the round body: rising steeply to a bright point (Sersic's law), so much light in all, half of it within `half`
   const n = l.ballN, b = 2 * n - 1 / 3 + 0.009876 / n, half = 2.03 * l.ballR, ball = ((l.ball / 1e6) * l.bulge * b ** (2 * n)) / (2 * Math.PI * n * half ** 2 * gamma(2 * n));
-  return card.pass('gas', out, GLSL.FULL_VS, GLSL.LIGHT_FS, () => ({
+  return card.pass('gas', out, GLSL.FULL_VS, s.rings?.length ? GLSL.RINGED_LIGHT_FS : GLSL.LIGHT_FS, () => ({
     u_plan: plan, u_d: (2 * EXT) / out.w, u_ly: ly, u_scale: s.scale, u_on: on, u_sun: l.sun, u_h: h, u_rb: l.breakAt * 0.82 * RADIUS, u_ho: l.out * h, u_rag: l.rag, u_dip: l.dip, u_dipR: l.dipR,
     u_dipQ: l.dipQ, u_bar: l.bar, u_barW: l.barW, u_barH: l.barH, u_taper: l.taper, u_turn: l.turn, u_box: l.box * l.bulge * with_(l.boxBar), u_boxH: l.boxH, u_boxWaist: l.boxWaist, u_boxAt: l.boxAt, u_boxR: on ? [l.boxA * B, l.boxB * B] : [1.6 * l.bulgeR, 1.6 * l.bulgeR],
     u_wing: l.wing * l.bulge * with_(l.wingBar), u_wingR: l.wingR, u_wingH: l.wingH, u_ball: ball * with_(l.ballBar), u_ballR: half, u_ballQ: l.ballQ, u_ballN: n, u_ballB: b,

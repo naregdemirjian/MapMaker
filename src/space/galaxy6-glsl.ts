@@ -304,14 +304,18 @@ void main() {
  * a round body, wide faint wings, and how high these stand; the stars of 0.3 to 1 billion years, mottled as star birth
  * left them. u_plan: the arms' wave, how unevenly far the rim reaches, the mottling.
  */
-export const LIGHT_FS = `${HEAD}
+export const LIGHT_FS = LIGHTS(false), RINGED_LIGHT_FS = LIGHTS(true);
+function LIGHTS(ringed: boolean): string {
+  return `${HEAD}
 uniform sampler2D u_plan; uniform float u_d, u_ly, u_scale, u_on, u_sun, u_h, u_rb, u_ho, u_rag, u_dip, u_dipR, u_bar, u_barW, u_barH, u_taper, u_turn, u_box, u_boxH, u_boxWaist, u_boxAt, u_wing, u_wingR, u_wingH, u_ball, u_ballR, u_ballQ, u_ballN, u_ballB, u_mid, u_mottle, u_mottleIn; uniform vec2 u_boxR, u_off, u_at; uniform vec3 u_dipQ, u_barAt, u_soft; uniform vec2 u_oval; uniform float u_cut; out vec4 o;
 float smooth01(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 void main() {
   // (u_at: a lopsided disc's own middle; u_oval: the middle drawn out along the bar's line)
   vec2 x = gl_FragCoord.xy * u_d - 20.0; float R = length(x - u_at) + 1e-3; vec4 pl = textureLod(u_plan, (x + 20.0) / 40.0, 0.0);
   float Rr = R * (1.0 - 0.12 * u_rag * pl.y * smooth01((R - 7.0) / 6.0)), rim = smooth01((19.6 - max(R, length(x))) / (2.5 + 1.5 * length(u_at))), past = max(Rr - u_rb, 0.0);
-  float disc = u_sun * exp(-(min(Rr, u_rb) - 8.18) / u_h - past / u_ho) * rim * pl.x;
+  float disc = u_sun * exp(-(min(Rr, u_rb) - 8.18) / u_h - past / u_ho) * rim * pl.x;${ringed ? `
+  // (a ring's own old stars: what empties the disc beside a bar leaves them)
+  float ring = u_sun * exp(-(min(R, u_rb) - 8.18) / u_h) * rim * pl.w;` : ''}
   float mot = exp(-(Rr - 8.18) / (1.15 * u_h) - past * (1.0 / (1.4 * u_ho) - 1.0 / (1.15 * u_h))) * rim * u_mid * 5.0 * max(1.0 + mix(u_mottleIn, u_mottle, smooth01((R - 1.1 * u_scale) / (0.8 * u_scale))) * (clamp(pl.z, 0.2, 3.0) - 1.0), 0.1);
   vec2 y = x - u_off; float B = u_barAt.x; R = length(y) + 1e-3;
   // the bar: brightest at the heart, narrower and fainter outward, its ends turning over into the arms that trail from them
@@ -319,12 +323,13 @@ void main() {
   vec2 b = abs(vec2(dot(yb, u_barAt.yz), dot(yb, vec2(-u_barAt.z, u_barAt.y))));
   float s, wide = u_barW * B * (1.0 - u_taper * min(pow(b.x / B, 2.0), 1.0)), bar = u_bar * u_on * exp(-pow(b.x / (u_soft.x * B), u_soft.y) - pow(b.y / wide, u_soft.z)), in7 = smooth01((u_cut - R) / 2.0);
   // (a bar is made of the disc's own stars, old and of middle age: beside it few are left, in an oval drawn out along it, unevenly)
-  float gone = u_dip * u_on * exp(-pow(length(vec2(b.x, b.y / u_dipQ.x)) * (1.0 + u_dipQ.y * pl.y) / (u_dipR * B), 4.0)); disc *= 1.0 - gone; mot *= 1.0 - u_dipQ.z * gone;
+  float gone = u_dip * u_on * exp(-pow(length(vec2(b.x, b.y / u_dipQ.x)) * (1.0 + u_dipQ.y * pl.y) / (u_dipR * B), 4.0)); disc *= 1.0 - gone; mot *= 1.0 - u_dipQ.z * gone;${ringed ? ' disc += ring;' : ''}
   if (u_oval.x < 1.0) R = length(vec2(dot(y, u_barAt.yz), dot(y, vec2(-u_barAt.z, u_barAt.y))) * vec2(sqrt(u_oval.x), 1.0 / sqrt(u_oval.x))) + 1e-3;
   s = length((u_oval.y == 1.0 ? b : b * vec2(sqrt(u_oval.y), 1.0 / sqrt(u_oval.y))) / u_boxR); float box = u_box * exp(-s), bh = (b.x - u_boxAt * B) / (0.13 * B), hb = u_boxH * (1.0 + u_boxWaist * u_on * (exp(-bh * bh) - 0.5)) * (1.0 - 0.4 * smooth01((s - 3.0) / 3.0));
   float wing = u_wing * exp(-R / u_wingR) * in7, ball = u_ball * exp(-u_ballB * pow(max(R / u_ballR, 0.012), 1.0 / u_ballN)) * in7, hq = u_ballQ * length(vec2(0.7 * R, 0.04)), mid = bar + box + wing + ball;
   o = vec4(disc, mid, max((bar * u_barH + box * hb + wing * u_wingH + ball * hq) / max(mid, 1e-6), 0.1) * u_ly, mot);
 }`;
+}
 
 /** The ages (million years) at which a cluster's light is known (galaxy6-light.ts). */
 export const LIGHT_AGES = 15;

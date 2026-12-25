@@ -23,14 +23,14 @@ export function halves(a: Float32Array): Uint16Array {
 }
 
 /** A foundation as it travels and is kept: the card's maps, and what the births ask of it. */
-export interface Kept6 extends Maps6 { ask: Pick<BirthGround, 'n' | 'may' | 'height'> }
+export interface Kept6 extends Maps6 { ask: Pick<BirthGround, 'n' | 'may' | 'height' | 'ringed'> }
 type Ground = { s: Make6; courses: readonly Course6[]; cells: number };
 const mapsOf = (f: Foundation6): Maps6 => ({ plan: halves(f.plan), sheet: halves(f.sheet), more: halves(f.more), lights: halves(f.lights), bends: halves(f.bends) });
 /** What the workers can be asked: all plain numbers and lists. */
 export const GALAXY6_TASKS = {
   galaxy6Ground: (a: Ground): Kept6 => { const f = foundation6(a.s, a.courses, a.cells); return { ...mapsOf(f), ask: groundFor(f) }; },
   // (D3020: the studio's soft picture's: its foundation; what hangs on the lot alone)
-  galaxy6Soft: (a: Ground): Omit<SoftMaps6, 'uneven'> => { const f = foundation6(a.s, a.courses, a.cells); return { ...mapsOf(f), top: softTop(a.s, f) }; },
+  galaxy6Soft: (a: Ground): Omit<SoftMaps6, 'uneven'> => { const f = foundation6(a.s, a.courses, a.cells); return { ...mapsOf(f), top: softTop(a.s, f), ...(f.born ? { born: { map: halves(f.born), mean: f.born.reduce((t, v) => t + v, 0) / f.born.length } } : {}) }; },
   galaxy6Lot: (a: { lot: number }): Uint16Array[] => softLot(a.lot).map(halves),
   galaxy6Born: (a: { s: Make6; ask: Kept6['ask']; from: number; gas: GasMap[] }): Group6[] => { const g = birthGround(a.s, a.ask); return a.gas.map((m, i) => groupBorn(a.s, g, m, a.from + i)); },
   galaxy6Gather: (a: { s: Make6; groups: Group6[] }): Born6 => packed(a.s, gathered(a.s, a.groups)),

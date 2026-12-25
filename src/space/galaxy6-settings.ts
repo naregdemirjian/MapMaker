@@ -12,6 +12,7 @@ import { small6 } from './galaxy6-light.ts';
 import { uni } from './galaxy6-lots.ts';
 import type { Own6 } from './galaxy6-own.ts';
 import { type Print6, printOf } from './galaxy6-print.ts';
+import type { Ring6 } from './galaxy6-rings.ts';
 
 /** Half the map's width, and a galaxy's radius, in units of the plan. */
 export const EXT = 20, RADIUS = 18.396;
@@ -101,6 +102,10 @@ export interface Make6 {
   print: Print6;
   /** (D3021) What a studio galaxy has beside a plain spiral's: its middle a body in three dimensions, a glow round it, how faint it is, how it stands from the side. All of it light, laid when a photograph is taken. */
   own?: Own6; body?: Body6;
+  /** (D3023) Its rings: gas gathered round the heart, round the bar or far out (none: not there). */
+  rings?: Ring6[];
+  /** (Tests) The share of all clusters that is made. */
+  few?: number;
 }
 
 const clamp = (x: number, a: number, b: number): number => Math.min(Math.max(x, a), b);

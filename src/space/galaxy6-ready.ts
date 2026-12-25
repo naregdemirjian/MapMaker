@@ -199,7 +199,7 @@ export class Galaxy6 {
     this.card = card; this.key = key; this.ground = groundKey(plan); this.soft = soft; this.keep = keep;
     // (tests: only a share of the clusters)
     const share = fine.whole.clusters ?? 1, one = (name: Goal6, f: Fine6 | Fine6Soft): Left6 => ({ name, fine: f, ground: null, have: null, soft: null });
-    this.counted = (p) => (share < 1 ? { ...p, s: { ...p.s, births: { ...p.s.births, clusters: p.s.births.clusters * share } } } : p); this.plan = this.counted(plan);
+    this.counted = (p) => (share < 1 ? { ...p, s: { ...p.s, births: { ...p.s.births, clusters: p.s.births.clusters * share }, few: share } } : p); this.plan = this.counted(plan);
     this.left = [...(fine.soft ? [one('soft', fine.soft)] : []), ...(fine.draft === fine.whole ? [] : [one('draft', fine.draft)]), one('whole', fine.whole)];
     this.parts = this.left.filter((j) => j.name !== 'soft').length; this.aim(goal);
   }

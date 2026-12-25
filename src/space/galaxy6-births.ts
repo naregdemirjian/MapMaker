@@ -24,21 +24,21 @@ export interface Clusters6 {
   x: Float32Array; y: Float32Array; z: Float32Array; mass: Float32Array; age: Float32Array; key: Uint32Array;
 }
 /** What the births need of the foundation, n cells a side: where stars may be born, how unevenly (two slow fields, spread 1, for each group's own mix), how the arms' pattern wanders, the height of the cold gas. */
-export interface BirthGround { n: number; may: Float32Array; uneven: (group: number) => Float32Array; wander: (group: number) => Float32Array; height: Float32Array }
+export interface BirthGround { n: number; may: Float32Array; uneven: (group: number) => Float32Array; wander: (group: number) => Float32Array; height: Float32Array; /** (D3023) How many are born in its rings, by their own amount (`Foundation6.born`). */ ringed?: Float32Array }
 /** What of a foundation the births ask for: where stars may be born, and the height of the cold gas. */
-export function groundFor(f: Pick<Foundation6, 'more' | 'sheet'>): Pick<BirthGround, 'n' | 'may' | 'height'> {
+export function groundFor(f: Pick<Foundation6, 'more' | 'sheet' | 'born'>): Pick<BirthGround, 'n' | 'may' | 'height' | 'ringed'> {
   const n = Math.round(Math.sqrt(f.more.length / 4)), may = new Float32Array(n * n), height = new Float32Array(n * n);
   for (let c = 0; c < may.length; c++) { may[c] = f.more[c * 4 + 2]; height[c] = f.sheet[c * 4]; }
-  return { n, may, height };
+  return { n, may, height, ...(f.born ? { ringed: f.born } : {}) };
 }
 /** The births' ground, from a foundation or what they ask of one. Its slow fields are made when a group asks for them (two groups' at once), no more than those kept. */
-export function birthGround(s: Make6, f: Pick<Foundation6, 'more' | 'sheet'> | Pick<BirthGround, 'n' | 'may' | 'height'>): BirthGround {
+export function birthGround(s: Make6, f: Pick<Foundation6, 'more' | 'sheet' | 'born'> | Pick<BirthGround, 'n' | 'may' | 'height' | 'ringed'>): BirthGround {
   const lot = s.lot * 1000, g = 'may' in f ? f : groundFor(f), wave = several([0.45, 0.3], [0.6, 1], [0.66, 3]), slow = near(1);
   const kept = (make: (pair: number) => readonly [Float32Array, Float32Array]) => { let have = -1, two: readonly [Float32Array, Float32Array]; return (group: number): Float32Array => { if (have !== group >> 1) { have = group >> 1; two = make(have); } return two[group & 1]; }; };
   return { ...g, uneven: kept((p) => keptFields(g.n, lot + 2003 + 10 * p, wave, wave)), wander: kept((p) => keptFields(g.n, lot + 2005 + 10 * p, slow, slow)) };
 }
 /** How many clusters of a group are to be expected in all. (Births in the smallest galaxies, and in a burst, are of late: `quiet`, how much of what is older than some twenty million years was never born, D3022.) */
-export const manyIn = (s: Make6, group: number): number => ((s.births.clusters * (AGES[group + 1] - AGES[group])) / AGES[AGES.length - 1]) * (1 - s.births.quiet * Math.min(Math.max((AGES[group] - 4) / 31, 0), 1));
+export const manyIn = (s: Make6, group: number, of = s.births.clusters): number => ((of * (AGES[group + 1] - AGES[group])) / AGES[AGES.length - 1]) * (1 - s.births.quiet * Math.min(Math.max((AGES[group] - 4) / 31, 0), 1));
 /** A picture of gas (solar masses a square parsec), n cells a side. */
 export interface GasMap { n: number; a: Float32Array }
 
@@ -51,6 +51,29 @@ export function usually(broad: Float32Array): number {
   for (let j = 0; j < few; j++) for (let i = 0; i < few; i++) { const v = broad[j * few + i], r = Math.hypot(i + 0.5 - few / 2, j + 0.5 - few / 2) * ((2 * EXT) / few); if (r > 5 && r < 12) mid.push(v); if (v > most) most = v; }
   return Math.max(quantile(mid, 0.8), most / 45, 1e-9);
 }
+/** How many clusters stand on a unit squared where most are: on the ridge of an arm, half way out, in a galaxy of the Milky Way's kind and this one's size (D3023: what a ring and a brush are measured by). */
+export const ridgeOf = (s: Make6): number => 6500 * Math.min(s.unit ** 2, 1.86) * (s.few ?? 1);
+/**
+ * How many clusters of a group are to be expected in a galaxy's rings, cell by cell of its gas's map (D3023): as many as
+ * the rings' own dials say, wherever they lie; and there where the gas is, as the flows have left it.
+ */
+export function expectedRinged(s: Make6, g: BirthGround, gas: GasMap, group: number): Float32Array | null {
+  const a = g.ringed; if (!a || !s.rings?.length) return null;
+  const n = gas.n, few = Math.min(256, g.n), out = new Float32Array(n * n), all = new Float32Array(few * few), laid = new Float32Array(few * few), un = g.uneven(group), at = Int32Array.from({ length: n }, (_, i) => Math.min(Math.floor(((i + 0.5) * g.n) / n), g.n - 1)), on = at.map((v) => Math.floor((v * few) / g.n));
+  const each = manyIn(s, group, ridgeOf(s)) * ((2 * EXT) / n) ** 2, apart = s.births.uneven * Math.max(1 - (AGES[group] + AGES[group + 1]) / 500, 0.6) * (0.2 + 0.6 * Math.max(...s.rings.map((r) => r.clumps)));
+  const heart = s.flow.calm?.[0] ?? 0;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const q = at[j] * g.n + at[i], w = a[q]; if (!(w > 0)) continue;
+    // (round the heart all is gas, and its place there says little)
+    const b = on[j] * few + on[i], near = heart && Math.hypot(((i + 0.5) / n) * 2 * EXT - EXT, ((j + 0.5) / n) * 2 * EXT - EXT) < heart ? 0.35 : 1;
+    const v = w * Math.max(gas.a[j * n + i], 0) ** (near * s.births.power) * Math.exp(near * apart * un[q] - 0.5 * (near * apart) ** 2); out[j * n + i] = v; all[b] += w; laid[b] += v;
+  }
+  // (what is born within some hundred parsecs stays what it is: only where, there, goes by the gas)
+  const w = (0.4 * few) / (2 * EXT), whole = soften(all, few, w), have = soften(laid, few, w), k = whole.map((v, c) => (have[c] > 1e-9 * v ? (each * v) / have[c] : 0));
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const c = j * n + i; if (out[c]) out[c] *= between(k, few, ((i + 0.5) / n) * 2 * EXT - EXT, ((j + 0.5) / n) * 2 * EXT - EXT); }
+  return out;
+}
+
 /**
  * How many clusters of a group are to be expected in each cell of its gas's map: star birth goes a little faster than the
  * gas is dense, and holds itself in: where much is born the gas is blown away, so no stretch of an arm outshines the
@@ -87,8 +110,9 @@ export const LOT_CELLS = (group: number): number => (group ? 1024 : 1536);
 
 /** The clusters of one group, born in the gas of its own time (`gas`), then carried since by the turning, and the arms' pattern moved on. */
 export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number): Group6 {
-  const b = s.births, lot = s.lot * 1000 + 2000, e = expected(s, g, gas, group), wander = g.wander(group), a0 = AGES[group], a1 = AGES[group + 1], split = Math.max(Math.round(LOT_CELLS(group) / gas.n), 1), side = gas.n * split, cell = (2 * EXT) / side;
-  const expect = manyIn(s, group), cap = Math.ceil(expect * 1.06 + 8 * Math.sqrt(expect) + 2000), o = room(cap); let n = 0;
+  const b = s.births, lot = s.lot * 1000 + 2000, e = expected(s, g, gas, group), ring = expectedRinged(s, g, gas, group), wander = g.wander(group), a0 = AGES[group], a1 = AGES[group + 1], split = Math.max(Math.round(LOT_CELLS(group) / gas.n), 1), side = gas.n * split, cell = (2 * EXT) / side;
+  let much = 0; if (ring) for (let c = 0; c < e.length; c++) { much += ring[c]; e[c] += ring[c]; ring[c] /= e[c] || 1; }          // (from here on: which share of a cell's are a ring's)
+  const expect = manyIn(s, group) + much, cap = Math.ceil(expect * 1.06 + 8 * Math.sqrt(expect) + 2000), o = room(cap); let n = 0;
   for (let c = 0; c < e.length; c++) {
     if (e[c] < 1e-7) continue;
     const i0 = (c % gas.n) * split, j0 = Math.floor(c / gas.n) * split, each = e[c] / (split * split), none = each > 60 ? 0 : Math.exp(-each);
@@ -99,7 +123,8 @@ export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number):
         const k = hsh(i, j, group * 512 + q, lot + 1), u = (m: number): number => uni(k | 0, m, 0, lot + 2), G = (m: number): number => gauss(k | 0, m, 0, lot + 3);
         const x0 = (i + u(0)) * cell - EXT, y0 = (j + u(1)) * cell - EXT, a = Math.max(a0 + (a1 - a0) * u(2), 0.05), r = Math.hypot(x0, y0);
         const turn = V0 / Math.sqrt(r * r + RC * RC), own = Math.min(b.own * a, b.own / (1.414 * turn)), out = own * G(0), r2 = r + out;
-        const th = Math.atan2(y0, x0) + ((SPIN * b.cross) / (0.2 * Math.max(r, 2)) + b.pattern * between(wander, g.n, x0, y0) + 0.001 * G(1)) * a + (own * G(2) + ((SPIN * out * V0) / Math.max(r, 1)) * Math.min(a, b.shear)) / Math.max(r, 1e-6);
+        // (a ring's stay in it: it goes round as it is, and no pattern leaves them behind)
+        const moves = ring && ring[c] > 0 && u(4) < ring[c] ? 0 : 1, th = Math.atan2(y0, x0) + moves * ((SPIN * b.cross) / (0.2 * Math.max(r, 2)) + b.pattern * between(wander, g.n, x0, y0) + 0.001 * G(1)) * a + (own * G(2) + ((SPIN * out * V0) / Math.max(r, 1)) * Math.min(a, b.shear)) / Math.max(r, 1e-6);
         o.x[n] = r2 * Math.cos(th); o.y[n] = r2 * Math.sin(th); o.age[n] = a; o.key[n] = k;
         o.mass[n] = 1 / (1 - u(3) * (1 - 1 / b.heavy));
         o.z[n] = between(g.height, g.n, o.x[n], o.y[n]) * Math.exp(-a / 60) + (0.012 + 0.0003 * a) * G(3);
@@ -113,7 +138,7 @@ export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number):
 export function gathered(s: Make6, groups: readonly Group6[]): Clusters6 {
   const at = groups.reduce<number[]>((a, g) => [...a, a[a.length - 1] + g.n], [0]), all = { ...room(at[at.length - 1]), young: 0 }, b = s.births; all.n = at[at.length - 1];
   groups.forEach((g, i) => { for (const k of EACH) all[k].set(g[k], at[i]); });
-  return together(s, all, at[3], at[4], Math.ceil(b.clusters * 1.06 + 6 * Math.sqrt(b.clusters) + 2000));
+  const many = s.rings?.length ? Math.max(b.clusters, all.n) : b.clusters; return together(s, all, at[3], at[4], Math.ceil(many * 1.06 + 6 * Math.sqrt(many) + 2000));
 }
 /** The clusters of a galaxy, from the gas as it is (`now`) and the gas of each older group's age (`past`, at PAST_AGES). */
 export const birthsOf = (s: Make6, g: BirthGround, now: GasMap, past: readonly GasMap[]): Clusters6 => gathered(s, [now, ...past].map((gas, group) => groupBorn(s, g, gas, group)));
