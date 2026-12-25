@@ -53,6 +53,8 @@ export function usually(broad: Float32Array): number {
 }
 /** How many clusters stand on a unit squared where most are: on the ridge of an arm, half way out, in a galaxy of the Milky Way's kind and this one's size (D3023: what a ring and a brush are measured by). */
 export const ridgeOf = (s: Make6): number => Math.max(6500 * Math.min(s.unit ** 2, 1.86) * (s.few ?? 1), OWN * s.births.clusters);
+/** What the light of a ring and of a brush is measured by (D3023): the same but that they are as bright in the largest galaxies as in any, whose own clusters are held to a number a card can draw. (A ring there has as many as `ridgeOf` says, a long stroke fewer, and as much heavier ones: `gathered`; galaxy6-touches.ts.) */
+export const brushOf = (s: Make6): number => Math.max(6500 * s.unit ** 2 * (s.few ?? 1), OWN * s.births.clusters);
 /** (Ragged galaxies, bursts and the smallest bear their stars all over, or in one place, more to a unit squared than an arm: there a ring and a stroke are measured by the galaxy's own births, 2.4 times their mean over its disc.) */
 const OWN = 2.4 / 707;
 /** How many of a ring's clusters of each group are still there, for one just born (D3023): as on the ridge of an arm, which the older have left. All of them kept, a ring was a band of milk, its new stars lost in it. */
@@ -130,7 +132,7 @@ export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number):
         // (a ring's stay in it: it goes round as it is, and no pattern leaves them behind)
         const moves = ring && ring[c] > 0 && u(4) < ring[c] ? 0 : 1, th = Math.atan2(y0, x0) + moves * ((SPIN * b.cross) / (0.2 * Math.max(r, 2)) + b.pattern * between(wander, g.n, x0, y0) + 0.001 * G(1)) * a + (own * G(2) + ((SPIN * out * V0) / Math.max(r, 1)) * Math.min(a, b.shear)) / Math.max(r, 1e-6);
         o.x[n] = r2 * Math.cos(th); o.y[n] = r2 * Math.sin(th); o.age[n] = a; o.key[n] = k;
-        o.mass[n] = 1 / (1 - u(3) * (1 - 1 / b.heavy));
+        o.mass[n] = (moves ? 1 : -1) / (1 - u(3) * (1 - 1 / b.heavy));          // (below nothing: a ring's, for `gathered`)
         o.z[n] = between(g.height, g.n, o.x[n], o.y[n]) * Math.exp(-a / 60) + (0.012 + 0.0003 * a) * G(3);
       }
     }
@@ -138,11 +140,12 @@ export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number):
   o.n = n; for (const k of EACH) (o as unknown as Record<string, Float32Array | Uint32Array>)[k] = o[k].slice(0, n);
   return o;
 }
-/** All the groups' clusters as one list: the young in their complexes, and what the making asks of them all. */
+/** All the groups' clusters as one list: the young in their complexes, and what the making asks of them all. (D3023: a ring's are as much heavier as the largest galaxies' have to be fewer; in a smooth galaxy with something put in by hand its own are so much lighter, `faded`.) */
 export function gathered(s: Make6, groups: readonly Group6[]): Clusters6 {
   const at = groups.reduce<number[]>((a, g) => [...a, a[a.length - 1] + g.n], [0]), all = { ...room(at[at.length - 1]), young: 0 }, b = s.births; all.n = at[at.length - 1];
   groups.forEach((g, i) => { for (const k of EACH) all[k].set(g[k], at[i]); });
-  const many = s.rings?.length ? Math.max(b.clusters, all.n) : b.clusters; return together(s, all, at[3], at[4], Math.ceil(many * 1.06 + 6 * Math.sqrt(many) + 2000));
+  const many = s.rings?.length ? Math.max(b.clusters, all.n) : b.clusters, out = together(s, all, at[3], at[4], Math.ceil(many * 1.06 + 6 * Math.sqrt(many) + 2000));
+  if (s.faded || s.rings?.length) { const mine = s.faded ?? 1, ring = -brushOf(s) / ridgeOf(s); for (let i = 0; i < out.n; i++) out.mass[i] *= out.mass[i] < 0 ? ring : mine; } return out;
 }
 /** The clusters of a galaxy, from the gas as it is (`now`) and the gas of each older group's age (`past`, at PAST_AGES). */
 export const birthsOf = (s: Make6, g: BirthGround, now: GasMap, past: readonly GasMap[]): Clusters6 => gathered(s, [now, ...past].map((gas, group) => groupBorn(s, g, gas, group)));
@@ -169,7 +172,7 @@ export function together(s: Make6, c: Clusters6, from: number, to: number, cap: 
     for (let m = 0; m < many; m++) {
       const me = hsh(k | 0, m, 7, lot + 2), sub = Math.min(Math.ceil(Math.log(U(me, 0)) / Math.log(1 - 0.28)), 9), hs = hsh(k | 0, sub, 8, lot + 3), t0 = G(hs, 0), t1 = G(hs, 1), wide = b.sub * Math.exp(0.4 * G(hs, 2));
       const u = long * t0 + wide * G(me, 1), v = 0.38 * long * t1 + 0.25 * long * (t0 * t0 - 1) * bend + wide * G(me, 2);
-      add.push([c.x[i] + u * Math.cos(th) - v * Math.sin(th), c.y[i] + u * Math.sin(th) + v * Math.cos(th), c.z[i] + Math.min(0.35 * long, deep) * G(hs, 3) + 0.7 * Math.min(wide, deep) * G(me, 3), 1 / (1 - U(me, 3) * (1 - 1 / b.heavy)), Math.max(TOGETHER * U(me, 4), 0.05), me]);
+      add.push([c.x[i] + u * Math.cos(th) - v * Math.sin(th), c.y[i] + u * Math.sin(th) + v * Math.cos(th), c.z[i] + Math.min(0.35 * long, deep) * G(hs, 3) + 0.7 * Math.min(wide, deep) * G(me, 3), (c.mass[i] < 0 ? -1 : 1) / (1 - U(me, 3) * (1 - 1 / b.heavy)), Math.max(TOGETHER * U(me, 4), 0.05), me]);
     }
     if (U(k, 2) < b.complexes) gone[i] = 1;
   });

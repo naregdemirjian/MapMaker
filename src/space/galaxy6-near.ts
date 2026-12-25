@@ -15,7 +15,7 @@ import { small6 } from './galaxy6-light.ts';
 import { HALF_FS, NEAR_FS, STANDS_FS } from './galaxy6-near-glsl.ts';
 import { middleOf, type Eye6, type V3 } from './galaxy6-photo.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
-import { paintedJobs, paintsOf } from './galaxy6-touches-make.ts';
+import { keptIn, paintedJobs, paintsOf } from './galaxy6-touches-make.ts';
 import { wispJobs, wispAt } from './galaxy6-wisps.ts';
 
 /** Cells a side of a piece; the cells beyond its edge it holds as well, for reading between cells; how far beyond those its gas is worked out, for the blurs. */
@@ -255,6 +255,7 @@ export class Near6 {
       card.points('spots', spots, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'holes', norm), ...at1, u_mask: [1, 0, 0, 0] }), { weight: 1.5 }),
       card.points('spots', aims, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'light', norm), u_what: 2, ...at1, u_between: [WIDE_LIGHT, 1e9] })),
       card.points('spots', lights, SPOT_VS, SPOT_FS, about.n, () => ({ ...spotValues(s, about, 'light', norm), u_what: 2, u_corner: lightAt, u_px: 1 / lightCell, u_N: ln, u_between: [0, WIDE_LIGHT] })),
+      ...(m.kept ? [keptIn(card, m.kept, spots, 1.5, wideAt[0], wideAt[1], wideCell), keptIn(card, m.kept, aims, 3, wideAt[0], wideAt[1], wideCell), keptIn(card, m.kept, lights, 3, lightAt[0], lightAt[1], lightCell)] : []),
       card.pass('gas', store.fine, FULL_VS, NEAR_FS, () => ({
         ...laid, u_wings: near.wings, u_mean: near.mean, u_pmean: near.power, u_wide: near.wide, u_deep: near.deep, u_broad: near.broad, u_spots: spots, u_aims: aims, u_lights: lights, u_spotsAt: [...wideAt, 1 / (wn * wideCell)], u_lightsAt: [...lightAt, 1 / (ln * lightCell)],
         u_wing: s.sheet.wing[0], u_softly: soft, u_meanBy: near.meanBy, u_pow: s.sheet.power, u_tighter: TIGHTER[p.level], u_denser: DENSER[p.level],

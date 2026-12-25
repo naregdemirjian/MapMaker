@@ -3,13 +3,13 @@
 // is made from the same numbers as before.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { birthGround, expectedRinged, type Clusters6 } from '../src/space/galaxy6-births.ts';
+import { birthGround, brushOf, expectedRinged, gathered, groupBorn, ridgeOf, type Clusters6, type Group6 } from '../src/space/galaxy6-births.ts';
 import { foundation6 } from '../src/space/galaxy6-foundation.ts';
 import { packed, unpacked } from '../src/space/galaxy6-make.ts';
 import { groundKey, landKey, studioPlan, type Plan6 } from '../src/space/galaxy6-plan.ts';
-import { EXT, RADIUS, type Make6 } from '../src/space/galaxy6-settings.ts';
+import { EXT, HIDES, RADIUS, type Make6 } from '../src/space/galaxy6-settings.ts';
 import { areaOf, bornIn, coverAt, coveredIn, COVERED, farthest, laidBy, paintedClusters, strokesOf, tilesOf, withPainted, type Stroke6 } from '../src/space/galaxy6-touches.ts';
-import { paintsOf } from '../src/space/galaxy6-touches-make.ts';
+import { keptMap, paintsOf } from '../src/space/galaxy6-touches-make.ts';
 import { designSet, newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { ringAt } from '../src/space/galaxy-ring-light.ts';
 import { addRing, setRing } from '../src/space/galaxy-rings.ts';
@@ -170,4 +170,45 @@ test('the finest brush paints a stroke of stars, not a dot here and there, on th
   assert.ok(Math.abs(mass(60) / mass(300) / 0.2 - 1) < 0.35, `${mass(60) / mass(300)}`);
   let d = BASE; for (let i = 0; i < 8; i++) d = addTouch(d, stroke({ what: 'stars', size: 12000, strength: 1, pts: [-40000, -35000 + 10000 * i, 40000, -35000 + 10000 * i] }));
   const all = paintedClusters(studioPlan(d).s, () => 0).n; assert.ok(all > 200000 && all < 560000, `${all}`);
+});
+
+// ---------- In every kind and size of galaxy ----------
+
+const startOf = (id: string): GalaxyDesign => applyStart(BASE, startById(id)!);
+/** A plan's gas (its foundation's, without the flows), and the clusters born in it as one list; `only`: of these groups of ages. */
+function clustersOf(p: Plan6, only: (g: number) => boolean = () => true, N = 128): { gas: Float32Array; groups: Group6[]; c: Clusters6 } {
+  const f = foundation6(p.s, p.courses, N), gas = Float32Array.from({ length: N * N }, (_, c) => f.plan[4 * c]), a = birthGround(p.s, f), none = { n: 0, x: new Float32Array(0), y: new Float32Array(0), z: new Float32Array(0), mass: new Float32Array(0), age: new Float32Array(0), key: new Uint32Array(0) };
+  const groups = Array.from({ length: 10 }, (_, g) => (only(g) ? groupBorn(p.s, a, { n: N, a: gas }, g) : none)); return { gas, groups, c: gathered(p.s, groups) };
+}
+
+test('the same stroke is as bright on a smooth galaxy, on a faint small one and on the largest as on a disc', () => {
+  // (the light of its stars for a square light-year, were every galaxy as wide as the others)
+  const lit = (id: string, what: 'birth' | 'stars'): number => { const d = startOf(id), R = studioShape(d).radiusLy, { c, s, k } = bornOf({ what, size: 0.07 * R, soft: 0.5, pts: [-0.4, 0.24, 0.28, 0.4].map((v) => Math.round(v * R)) }, d); return (mass(c) * s.births.light) / (areaOf(k) * s.unit ** 2); };
+  for (const what of ['birth', 'stars'] as const) { const disc = lit('lens', what); for (const id of ['smooth', 'giant', 'fornax', 'df2', 'malin1', 'm101']) { const v = lit(id, what) / disc; assert.ok(v > 0.75 && v < 1.75, `${what} on ${id}: ${v.toFixed(2)} times as bright`); } }          // (some of its stretches shine, others are quiet, by its lot and its breadth)
+});
+
+test('a smooth galaxy with something put in by hand: weighed as a disc, and what it has of its own is as faint as before, star group for star group', () => {
+  const d = startOf('smooth'), bare = studioPlan(d), a = studioPlan(addTouch(d, stroke({ what: 'birth' }))), was = clustersOf(bare), is = clustersOf(a), disc = studioPlan(startOf('lens')).s;
+  assert.equal('faded' in bare.s, false); assert.ok(a.s.faded! < 0.5); assert.ok(a.s.births.light > 0.9 * disc.births.light && a.s.glow.gain > 0.5 * disc.glow.gain);
+  let off = 0, most = 0; was.gas.forEach((v, c) => { off = Math.max(off, Math.abs(v * bare.s.dust.kappa - is.gas[c] * a.s.dust.kappa)); most = Math.max(most, v * bare.s.dust.kappa); }); assert.ok(most > 0 && off < 1e-5 * most, `${off} of ${most}: what its own dust hides`);
+  const own = new Map(Array.from(was.c.key.subarray(0, was.c.n), (k, i) => [k, i])); let same = 0; for (let i = 0; i < is.c.n; i++) { const j = own.get(is.c.key[i]); if (j !== undefined && Math.abs((is.c.mass[i] * a.s.births.light) / (was.c.mass[j] * bare.s.births.light) - 1) < 1e-4 && is.c.x[i] === was.c.x[j]) same++; }
+  assert.ok(was.c.n > 100 && same > 0.97 * was.c.n && Math.abs(is.c.n - was.c.n) < 0.03 * was.c.n, `${same} of ${was.c.n} the same`);
+  // (Old light and a tint change light alone: nothing is weighed anew for them)
+  const old = studioPlan(addTouch(d, stroke({ what: 'old' }))); assert.equal('faded' in old.s, false); assert.equal(groundKey(old), groundKey(bare)); assert.ok(old.s.older!.faded! < 0.5); assert.equal('faded' in studioPlan(addTouch(LENS, stroke({ what: 'old' }))).s.older!, false); assert.equal('faded' in studioPlan(addTouch(LENS, stroke({ what: 'birth' }))).s, false);
+});
+
+test('a ring of the largest galaxy is as bright as any other\'s: as many star groups as a card can draw, and so much heavier', () => {
+  const big = studioPlan(addRing(startOf('malin1'), 2)), few = studioPlan(addRing(LENS, 2)); assert.ok(brushOf(big.s) > 10 * ridgeOf(big.s)); assert.equal(brushOf(few.s), ridgeOf(few.s));
+  for (const p of [big, few]) {
+    const { groups, c } = clustersOf(p, (g) => g === 6), g = groups[6]; let own = 0, ring = 0; for (const m of g.mass) if (m < 0) ring -= m; else own += m;
+    assert.ok(ring > 0 && own > 0); assert.ok(c.mass.every((m) => m > 0)); const all = c.mass.reduce((x, m) => x + m, 0), want = own + (ring * brushOf(p.s)) / ridgeOf(p.s); assert.ok(Math.abs(all / want - 1) < 1e-3, `${all} for ${want}`);
+  }
+});
+
+test('dust painted in a galaxy with few metals is so much more gas, and its glow is held back; in others nothing is', () => {
+  const card = new Proxy({}, { get: (_, k) => (k === 'gl' ? new Proxy({}, { get: () => 0 }) : () => ({ w: 512, h: 512 })) }) as Parameters<typeof keptMap>[0], dusty = (id: string, what: Touch['what'] = 'dust'): { s: Make6; kept: boolean; much: number } => {
+    const d = startOf(id), R = studioShape(d).radiusLy, s = studioPlan(addTouch(d, stroke({ what, size: 0.05 * R, pts: [-0.4, 0.24, 0.28, 0.4].map((v) => Math.round(v * R)) }))).s, p = paintsOf(s); return { s, kept: !!keptMap(card, s, p, 512, () => ({}) as never, () => ({})), much: p[0].list[0].much[0] };
+  };
+  const disc = dusty('m51'), small = dusty('ragged'), least = dusty('bcd'); assert.equal(disc.s.dust.kappa, HIDES); assert.equal(disc.kept, false); assert.ok(small.kept && least.kept);
+  assert.ok(small.much > 1.8 * disc.much && least.much > 1.5 * small.much, [disc, small, least].map((v) => v.much.toFixed(1)).join(', ')); assert.equal(dusty('bcd', 'birth').kept, false); assert.equal(dusty('smooth').kept, false);
 });

@@ -129,6 +129,7 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
   }
   if (t.born[2] < 1) elsewhere(s, plan, more, Rr);
   // (last of all, so that everything else is as it is without them)
+  if (s.faded) for (let c = 0; c < n2; c++) plan[c * 4] *= s.faded;
   const born = s.rings?.length ? ringsLaid(s, still, { plan, more, lights }) : undefined;
   return { plan, sheet, more, lights, bends: bendsOf(s), ...(born ? { born } : {}) };
 }

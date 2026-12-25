@@ -6,7 +6,7 @@
 // lies at a place, in which tiles of a map, and the stars born in it.
 import type { StudioModel } from './galaxy-shape.ts';
 import { packTint, TINTS, touchesKey, type TouchWhat } from './galaxy-touches.ts';
-import { AGES, ridgeOf, together, type Clusters6 } from './galaxy6-births.ts';
+import { AGES, brushOf, together, type Clusters6 } from './galaxy6-births.ts';
 import { flowsOf, TABLE_N, TABLE_STEP, type Flows } from './galaxy6-flow.ts';
 import { AGES_LIT, along, clusterLight } from './galaxy6-light.ts';
 import { smooth } from './galaxy6-lines.ts';
@@ -21,7 +21,7 @@ export interface Stroke6 {
   x: number[]; y: number[]; wide: number; strong: number; soft: number; lot: number; broad: number; /** A tint's colour (galaxy-touches.ts, `packTint`). */ tint?: number;
 }
 /** Strokes in the order they were painted, and a short name for them all. */
-export interface Strokes6 { key: string; list: Stroke6[] }
+export interface Strokes6 { key: string; list: Stroke6[]; /** Old light on a smooth galaxy: how much of a disc's light that has (galaxy6-settings.ts, `discLeft`); the brush paints for a whole one. */ faded?: number }
 /** A studio galaxy's of these kinds (none: undefined), where they were painted: those of its gas and births; Old light, and the tints, which change light alone. `unit`: true kiloparsecs a unit. */
 export function strokesOf(m: StudioModel, unit: number, which: (what: TouchWhat) => boolean): Strokes6 | undefined {
   const on = (m.touches ?? []).filter((t) => which(t.what)); if (!on.length) return undefined;
@@ -168,12 +168,12 @@ function carriedIn(s: Make6, f: Flows, k: Stroke6, to: (x: number, y: number) =>
 
 /** How much is born in each group of ages under the two brushes that paint stars, for one as in an arm: Star birth is of late; Stars are those of some twenty to two hundred million years, without gas. */
 const OF_LATE: readonly number[] = [1.4, 1.35, 1.2, 1, 0.85, 0.65, 0.4, 0.2, 0.08, 0], GROWN: readonly number[] = [0, 0, 0, 0.6, 1, 1, 1, 0.8, 0.5, 0.15];
-/** The two brushes' rates by group of ages, for one as bright as the ridge of an arm (`ridgeOf`: all ages alike) in the light of the young; what they are for one of it in numbers. */
+/** The two brushes' rates by group of ages, for one as bright as the ridge of an arm (`brushOf`: all ages alike) in the light of the young; what they are for one of it in numbers. */
 export function ratesOf(what: 'birth' | 'stars'): number[] {
   const light = lightOf(), rate = what === 'birth' ? OF_LATE : GROWN, f = light.reduce((a, v) => a + v, 0) / rate.reduce((a, v, g) => a + v * light[g], 0); return rate.map((v) => v * f);
 }
 /** How many clusters of a group of ages the two brushes' strokes hold where they lie at full strength, for one of the galaxy's own there were these strewn evenly over the map (a soft picture's births: galaxy6-soft.ts). */
-export const bornIn = (s: Make6, what: 'birth' | 'stars', group: number, own: number): number => (ridgeOf(s) * (2 * EXT) ** 2 * ratesOf(what)[group] * (AGES[group + 1] - AGES[group])) / AGES[AGES.length - 1] / own;
+export const bornIn = (s: Make6, what: 'birth' | 'stars', group: number, own: number): number => (brushOf(s) * (2 * EXT) ** 2 * ratesOf(what)[group] * (AGES[group + 1] - AGES[group])) / AGES[AGES.length - 1] / own;
 /** How much of the map a stroke covers (units squared, times how much of it lies there). */
 export function areaOf(k: Stroke6): number {
   let across = 0, about = 0; for (let q = 0.01; q < REACH; q += 0.02) { const c = coverAt(0.5 * q * k.wide, k.wide, k.soft); across += 0.02 * c; about += 0.02 * q * c; }
@@ -215,7 +215,7 @@ export function paintedClusters(s: Make6, height: (x: number, y: number) => numb
         for (let i = at(Math.min(a, b) - R); i <= at(Math.max(a, b) + R); i++) { const c = (j + far) * 2 * far + i + far, had = near.get(c); if (had) had.push(p); else near.set(c, [p]); }
       }
     }
-    const out: number[][] = rate.map(() => []), way = new Float64Array(3), at_ = new Float64Array(2), beside = (px: number, py: number, some: readonly number[]): number => { wander(k, px, py, at_); return Math.sqrt(besides(x, y, long, some, at_[0], at_[1], way)); }, laidAt = (px: number, py: number, some: readonly number[], less = 0): number => { const off = beside(px, py, some); return off - less > reach * W ? 0 : laidBy(Math.max(off + waver(k, px, py) - less, 0), way[2], all_, W, k.soft); }, wild = WILD[late ? 'birth' : 'stars'], base = ridgeOf(s) * (h * W) ** 2 * bright * few, n1 = 1 / broad, n2 = 2.7 / broad, n3 = 7 / broad;
+    const out: number[][] = rate.map(() => []), way = new Float64Array(3), at_ = new Float64Array(2), beside = (px: number, py: number, some: readonly number[]): number => { wander(k, px, py, at_); return Math.sqrt(besides(x, y, long, some, at_[0], at_[1], way)); }, laidAt = (px: number, py: number, some: readonly number[], less = 0): number => { const off = beside(px, py, some); return off - less > reach * W ? 0 : laidBy(Math.max(off + waver(k, px, py) - less, 0), way[2], all_, W, k.soft); }, wild = WILD[late ? 'birth' : 'stars'], base = brushOf(s) * (h * W) ** 2 * bright * few, n1 = 1 / broad, n2 = 2.7 / broad, n3 = 7 / broad;
     for (const [c, some] of near) {
       const i = (c % (2 * far)) - far, j = Math.floor(c / (2 * far)) - far, X = (i + 0.5) * h, Y = (j + 0.5) * h, most = Math.min(1.3 * laidAt(X * W, Y * W, some, 1.1 * h * W), 1); if (!(most > 0)) continue;
       // (some of its stretches shine, others are quiet; the older, the more they have mixed)
@@ -247,7 +247,7 @@ export function paintedClusters(s: Make6, height: (x: number, y: number) => numb
 /** How long a stroke is, in its own widths. */
 const widthsOf = (k: Stroke6): number => lengths(k.x, k.y)[k.x.length - 1] / k.wide + 1;
 /** About how many clusters a stroke would hold were they as heavy as the galaxy's own; and how many it is given. */
-const roughly = (s: Make6, k: Stroke6): number => ridgeOf(s) * widthsOf(k) * k.wide * k.wide * k.strong * (k.what === 'birth' ? 0.43 : 0.7), wantedOf = (s: Make6, k: Stroke6): number => Math.min(Math.max(roughly(s, k), LEAST_EACH * widthsOf(k)), MOST);
+const roughly = (s: Make6, k: Stroke6): number => brushOf(s) * widthsOf(k) * k.wide * k.wide * k.strong * (k.what === 'birth' ? 0.43 : 0.7), wantedOf = (s: Make6, k: Stroke6): number => Math.min(Math.max(roughly(s, k), LEAST_EACH * widthsOf(k)), MOST);
 /** A galaxy's own clusters and the painted ones, as one list: the young first, and of these as of the others its own first (`mine`: so many of the young, so many in all). */
 export function withPainted(own: Clusters6, more: Clusters6 & { held: Float32Array }): Clusters6 & { held: Float32Array; mine: { young: number; n: number } } {
   const n = own.n + more.n, a = own.young, b = more.young, out = { n, young: a + b, mine: { young: a, n: own.n }, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), mass: new Float32Array(n), age: new Float32Array(n), key: new Uint32Array(n), held: new Float32Array(n) };

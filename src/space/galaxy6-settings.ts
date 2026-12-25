@@ -109,6 +109,8 @@ export interface Make6 {
   strokes?: Strokes6; older?: Strokes6; tints?: Strokes6;
   /** (Tests) The share of all clusters that is made. */
   few?: number;
+  /** (D3023) Below the lens-shaped, where the user has put something in by hand: how much of its own gas and births it has for one of these (`byHand`). */
+  faded?: number;
 }
 
 const clamp = (x: number, a: number, b: number): number => Math.min(Math.max(x, a), b);
@@ -170,7 +172,7 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
     bend: 0.06, warm: { share: 0.15, inner: churned ? 0.15 : 0.4, outer: 0.2, zL: 0.2, least: 0.12, cell: 0.02, blur: 0.025, soft: 0.03, coldAt: [0.7, 1.4] },
     // (a small galaxy's gas is deeper for its size, not steeper)
     sheet: { heave: 0.03 * Math.min(q, 1.2), cold: 0.018 * Math.min(q, 1.2), warm: 0.045 * Math.min(q, 1.8), flare: 0.8, vary: 0.3, warp: 0.35, wave: [0.5, 0.12, 0.04], cloud: 1.3, soft: 0.7, wing: [0.3, 0.02], tall: 2 * Math.min(q / 1.2, 1.3), power: 0.6, over: 0.3 },
-    dust: { kappa: 0.15, grade: 0.035, out: 19, fade: 5, core: 0.9, coreR: 0.35, hole: 0.15, holeAge: 30, holeR: 0.012 / u, clear: 0.75 },
+    dust: { kappa: HIDES, grade: 0.035, out: 19, fade: 5, core: 0.9, coreR: 0.35, hole: 0.15, holeAge: 30, holeR: 0.012 / u, clear: 0.75 },
     glow: { age: 8, least: 0.4, steep: 0.45, reach: 0.006 / u, hollow: 0.8, core: 1, cap: 3, ball: 0.3, ballH: 0.016 / u, rag: 0.6, ragL: 0.14 / u, warp: 0.05 / u, leak: 1, ref: 60 * glowOf(t), gain: 0.18 * glowOf(t) },
     light: {
       sun: 14, length: 1.05, breakAt: 0.9, out: 0.45, arm: 0.7 * (1 - 0.8 * f), rag: 0.5, ragAt: d.leans?.[1] ?? 2 * Math.PI * uni(0, 0, 1, d.lot * 1000 + 90), armOut: [19, 8], dip: 0.95, dipR: 1, dipQ: [0.9, 0.2, 0.8], depth: 0.3, younger: along(t, [[-2, 0], [0, 0.35], [3.25, 1]]), barLong: 1.25, taper: 0.25, turn: -0.4, bar: 380, barW: 0.132, barSoft: [0.65, 2.6, 1.7], barH: 0.18,
@@ -214,6 +216,20 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
 const OVAL = 1 - 3.0435 / 10;
 /** How much wider the disc of a studio galaxy is, for its map, than the Milky Way's: its size is half its width as it is seen. */
 const WIDER = 1.22;
+/** (D3021) How much of its disc, and with it of its gas, dust and births, a galaxy below the lens-shaped still has, for one of these (1: all; never quite nothing). */
+export const discLeft = (kind: number): number => (kind < -2 ? Math.min(Math.max(kindFades(kind).disc / kindFades(-2).disc, LEAST_LEFT), 1) : 1);
+const LEAST_LEFT = 1e-3;
+/**
+ * (D3023) A smooth galaxy's own gas and births are all but gone (`shapedBy`, below), what the user puts in by hand is not: it
+ * is weighed as in a lens-shaped one, and only what the galaxy has of its own is as much less (`faded`: its gas, in the
+ * foundation; its clusters' masses, in galaxy6-births.ts: they stay the same ones).
+ */
+export function byHand(s: Make6, kind: number): void {
+  const own = discLeft(kind); if (own >= 1) return;
+  s.faded = own; s.dust.kappa /= own; s.glow.gain /= own; s.births.light /= own;
+}
+/** How much a Sun's worth of gas a square parsec hides, but where there are few metals (`dust.kappa`). */
+export const HIDES = 0.15;
 /** Everything laid where the shape says. */
 function shapedBy(s: Make6, h: Shape6, kind: number): void {
   const g = s.gas, b = s.births, l = s.light;
@@ -251,9 +267,8 @@ function shapedBy(s: Make6, h: Shape6, kind: number): void {
     const f = bodied(kind, h.peaked) * (1 - PEANUT_SHARE * (h.boxy ?? 0)), all = l.bulge * (2 * Math.PI * ((on ? l.boxA * l.boxB * B * B : (1.6 * l.bulgeR) ** 2) * l.box * part(l.boxBar) + l.wing * part(l.wingBar) * l.wingR ** 2) + (l.ball / 1e6) * part(l.ballBar)), far = RADIUS / h.body.size;
     if (f > 0) { s.body = { ...h.body, light: f * all, way: h.angle, ends: [1.3 * far, 3.2 * far] }; for (const k of ['box', 'wing', 'ball'] as const) l[k] *= 1 - f; l.heart *= smooth((kind + 1) / 2); }
   }
-  const { disc, dust } = kindFades(kind), S0 = kindFades(-2);
   if (kind < -2) {
-    const least = 1e-3, out = Math.min(Math.max(disc / S0.disc, least), 1), gas = Math.min(Math.max(dust / S0.dust, least), 1);          // (the making measures itself by what little there is)
+    const out = discLeft(kind), gas = Math.min(Math.max(kindFades(kind).dust / kindFades(-2).dust, LEAST_LEFT), 1);          // (the making measures itself by what little there is)
     for (const k of ['sun', 'mid', 'bar', 'dip'] as const) l[k] *= out; s.dust.kappa *= gas; b.clusters = Math.max(Math.trunc(b.clusters * out * out), 200); b.strays *= out; b.light *= out; s.glow.gain *= out;
   }
 }

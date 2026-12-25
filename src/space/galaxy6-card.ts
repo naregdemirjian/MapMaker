@@ -202,8 +202,8 @@ export class Card6 {
       },
     };
   }
-  /** A program over a whole picture, some rows at a time. */
-  pass<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, values: () => Record<string, Value>, weight = 1, layer = 0): MakeJob<K> {
+  /** A program over a whole picture, some rows at a time (`least`: only where it gives less than the picture holds; `times`: so many times what that holds). */
+  pass<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, values: () => Record<string, Value>, weight = 1, layer = 0, how?: 'least' | 'times'): MakeJob<K> {
     const gl = this.gl;
     return {
       kind, units: target.w * target.h, step: target.w, weight, ready: () => this.ahead(vs, fs),
@@ -212,9 +212,10 @@ export class Card6 {
         this.into(target, layer);
         this.use(prog, values());
         gl.bindVertexArray(this.none);
-        gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, from / target.w, target.w, n / target.w);
+        if (how) { gl.enable(gl.BLEND); gl.blendEquation(how === 'least' ? gl.MIN : gl.FUNC_ADD); gl.blendFunc(gl.ZERO, gl.SRC_COLOR); } else gl.disable(gl.BLEND);
+        gl.enable(gl.SCISSOR_TEST); gl.scissor(0, from / target.w, target.w, n / target.w);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.disable(gl.SCISSOR_TEST);
+        gl.disable(gl.SCISSOR_TEST); if (how) { gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND); }
       },
     };
   }

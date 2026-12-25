@@ -68,12 +68,17 @@ float wanted(vec2 p, vec2 much) {
  * longer ones, or dark and pale would take turns like links of a chain. `breadth`: how broad a lane of dust is along its
  * course, for the brush's breadth, by waves of three lengths: here a dark cord, there a pale veil; a fine one thins out where
  * it narrows (`cord`: how much of it lies there; a mean of 1 for the whole lane); a very broad one keeps its breadth: it has
- * threads enough inside. `least`: no narrower than this.
+ * threads enough inside. `least`: no narrower than this. `torn`: in a galaxy with few metals (`u_torn`: how few) the gas is
+ * soft and no lane holds together, as in the photographs of dwarfs: clouds and shreds of it are left, with gaps between them.
  */
-const PATCHY = `
-float patchy(vec2 p, float wide, uint lot) { float l = clamp(1.25 * wide, 0.4, 1.2), a = 1.0 + 0.5 * fineOf(wide); return min(exp(a * (0.4 * pn(vec3(p / (2.9 * l) + vec2(7.9, 4.3), 0.5), lot + 36u) + 0.5 * pn(vec3(p / l + vec2(5.1, 1.7), 0.5), lot + 32u) + 0.4 * pn(vec3(p / (0.34 * l) + vec2(2.9, 7.3), 0.5), lot + 33u)) - 0.29 * a * a), 3.0); }
+const PATCHY = `uniform float u_torn;
+float patchy(vec2 p, float wide, uint lot, bool dust) { float l = clamp(1.25 * wide, 0.4, 1.2), a = (1.0 + 0.5 * fineOf(wide)) * (dust ? 1.0 - 0.6 * u_torn : 1.0); return min(exp(a * (0.4 * pn(vec3(p / (2.9 * l) + vec2(7.9, 4.3), 0.5), lot + 36u) + 0.5 * pn(vec3(p / l + vec2(5.1, 1.7), 0.5), lot + 32u) + 0.4 * pn(vec3(p / (0.34 * l) + vec2(2.9, 7.3), 0.5), lot + 33u)) - 0.29 * a * a), 3.0); }
 float breadth(vec2 on, float wide, uint lot) { float l = max(2.4 * wide, 0.5); return clamp(exp((0.36 * pn(vec3(on / (2.6 * l) + vec2(3.9, 9.7), 0.5), lot + 37u) + 0.36 * pn(vec3(on / l + vec2(8.7, 3.3), 0.5), lot + 34u) + 0.26 * pn(vec3(on / (0.37 * l) + vec2(1.1, 5.9), 0.5), lot + 35u) - 0.3) / (1.0 + 0.07 * wide * wide)), 0.36, 1.1); }
 float cord(inout float b, float wide, float least) { float f = fineOf(0.5 * wide), n = max(b, least), c = pow(b, mix(-0.7, 0.9, f)) / mix(0.87, 0.66, f) * b / n; b = n; return c; }
+float torn(float c, vec2 p, float wide, uint lot) {
+  if (u_torn <= 0.0) return c; float l = clamp(3.4 * wide, 1.8, 4.0), h = u_torn * (0.6 + 0.8 * pn(vec3(p / l + vec2(6.3, 2.9), 0.5), lot + 61u) + 0.6 * pn(vec3(p / (0.42 * l) + vec2(1.7, 8.1), 0.5), lot + 62u) + 0.35 * pn(vec3(p / (0.18 * l) + vec2(9.2, 4.4), 0.5), lot + 63u));
+  return max(c - h, 0.0) / max(1.0 - h, 0.3);
+}
 `;
 /**
  * A parcel of what is painted (galaxy6-glsl.ts, `carried`): it takes what the brush has laid at its place; the flows
@@ -87,8 +92,8 @@ bool painted(int n, int a, out vec2 p, out float w, out float zj) {
   vec4 t0 = told(n, 0), t1 = told(n, 1), t2 = told(n, 2); int ii = int(t0.x) * ${BLOCK} + a % ${BLOCK}, jj = int(t0.y) * ${BLOCK} + a / ${BLOCK}; uint h = hsh(ii, jj, u_l, u_seed + 77u), lot = uint(t2.x + 0.5); w = zj = 0.0;
   p = vec2(u_x0, u_y0) + (vec2(ii, jj) + vec2(float(h & 1023u), float((h >> 10) & 1023u)) / 1023.0) * u_q; if (dot(p, p) > 395.0) return false;
   float wide = t2.y, b = 1.0, c = 1.0; vec2 on = wander(p, wide, lot); vec3 to = besides(on, t0); if (t1.z > 0.0) { b = breadth(on - to.xy, wide, lot); c = cord(b, wide, 4.0 * u_q / t1.x); }
-  c *= laid(max(length(to.xy) + waver(p, wide, t1.y, lot), 0.0) / b, to.z, t1, t2); if (c <= 0.002) return false;
-  c *= patchy(p, wide, lot); bool drawn = false;
+  c *= laid(max(length(to.xy) + waver(p, wide, t1.y, lot), 0.0) / b, to.z, t1, t2); if (t1.z > 0.0) c = torn(c, p, wide, lot); if (c <= 0.002) return false;
+  c *= patchy(p, wide, lot, t1.z > 0.0); bool drawn = false;
   for (int o = 0; o <= u_no; o++) {
     if (!drawn && (o == u_no || u_L[o] < 0.5 * wide)) { drawn = true; p -= ${DRAWN.toFixed(3)} * clamp(0.5 + 0.8 * pn(vec3(p / (1.4 * wide) + vec2(2.7, 8.3), 0.5), lot + 31u), 0.0, 1.0) * besides(wander(p, wide, lot), t0).xy; }
     if (o == u_no) break;
@@ -109,6 +114,8 @@ void main() {
   if (u_clump > 0.0) { float c1 = pn(vec3(p.x / u_clL + 5.7, p.y / u_clL + 2.3, 0.0), u_seed + 920u), c2 = pn(vec3(p.x / (0.45 * u_clL) + 1.9, p.y / (0.45 * u_clL) + 7.1, 0.0), u_seed + 921u); w *= exp(u_clump * (0.8 * c1 + 0.6 * c2) - 0.5 * u_clump * u_clump); }
   vec2 i0 = floor(u); v_c = ivec2(i0); v_w = vec3(u - i0, w); gl_PointSize = 2.0; gl_Position = vec4((i0 + 1.0) / u_N * 2.0 - 1.0, 0.0, 1.0);
 }`;
+/** No cell of the gas holds more than this once strokes are laid: where the contrast is hardest (dwarfs) many parcels in one cell were more than the picture can hold, and the blur made a black square of it. */
+export const HELD_FS = `${HEAD}out vec4 o; void main() { o = vec4(30000.0); }`;
 /** Where a tile's parcels come to lie: the corners of the box that nine of them span (nothing: the first number over the second), a cell for each tile. */
 export const REACHED_FS = `${PAINTED}
 uniform int u_many; out vec4 o;
@@ -139,11 +146,19 @@ float here(out vec2 p, out vec4 t) {
 const wavy = (t: string): string => t.replace(HEAD, `${HEAD}#define WAVY\n`), gentle = (t: string): string => t.replace(HEAD, `${HEAD}#define GENTLE\n`);
 /** What Clear dust leaves of the gas (its exponent the stroke's first amount). */
 export const LEFT_FS = wavy(`${PLACE}void main() { vec2 p; vec4 t; float c = here(p, t); o = vec4(exp(-c * t.z)); }`);
-/** So many times the old disc's light (the picture's first number alone), as a stream of old stars has it: even a hard brush's edge is a slope, for they have long since mixed; here a little more of them, there a little less; a fine stream, or it would be a line drawn on the galaxy, is paler, and all but gone here and there. */
+/** So many times the old disc's light (the picture's first number alone), as a stream of old stars has it: even a hard brush's edge is a slope, for they have long since mixed; here a little more of them, there a little less; a fine stream, or it would be a line drawn on the galaxy, is paler, and all but gone here and there. `FADED_OLDER_FS`: on a smooth galaxy, which has next to no disc, it is added: so much of the light a whole one would have there (`u_before`: what there is). */
 export const OLDER_FS = gentle(wavy(`${PLACE}
+#ifdef FADED
+uniform sampler2D u_before;
+#endif
 void main() { vec2 p; vec4 t; float c = here(p, t); vec4 t2 = told(v_n, 2); uint lot = uint(t2.x + 0.5); float f = fineOf(t2.y / 3.0), l = max(4.6 * t2.y, 0.9 * f);
   c *= (1.0 - 0.3 * f) * exp((0.36 + 0.5 * f) * pn(vec3(p / l + vec2(4.4, 0.6), 0.5), lot + 32u) + (0.1 + 0.25 * f) * pn(vec3(p / (0.37 * l) + vec2(2.9, 7.3), 0.5), lot + 33u) - 0.07 - 0.3 * f); o = vec4(1.0 + c * t.z, 1.0, 1.0, 1.0);
-}`));
+#ifdef FADED
+  o = vec4(c * t.z * texelFetch(u_before, ivec2(gl_FragCoord.xy), 0).x, 0.0, 0.0, 0.0);
+#endif
+}`)), FADED_OLDER_FS = OLDER_FS.replace(HEAD, `${HEAD}#define FADED\n`);
+/** A picture's first number as it is. */
+export const BEFORE_FS = `${HEAD}uniform sampler2D u_src; out vec4 o; void main() { o = vec4(texelFetch(u_src, ivec2(gl_FragCoord.xy), 0).x, 0.0, 0.0, 1.0); }`;
 /** A tint: its colour by how much of it lies there, and how much (up to all). */
 export const TINT_FS = wavy(`${PLACE}
 void main() {
@@ -153,12 +168,24 @@ void main() {
 }`);
 /** How much gas a stroke asks for, spread out evenly (`wanted`), times `u_much`. */
 export const WANTED_FS = `${PLACE}${WANTED}uniform float u_much; void main() { vec2 p; vec4 t; float c = here(p, t); o = vec4(u_much * wanted(p, c * t.zw), 0.0, 0.0, 0.0); }`;
+/**
+ * Dust painted in a galaxy with few metals (`u_lost`: how few): as much of it as makes a lane dark is many times the gas,
+ * which would shine in the light of the young stars round about; and where these are born nearly everywhere, their holes
+ * would sweep it all away. So there it has less of all that, and it stays dark (`u_want`: what is painted, against the
+ * galaxy's own gas): how much is kept of the light the gas throws about, of its glow, and of the holes.
+ */
+export const KEPT_FS = `${HEAD}
+uniform sampler2D u_mean, u_want; uniform float u_lost; out vec4 o;
+void main() { vec2 k = gl_FragCoord.xy / vec2(textureSize(u_want, 0)); float w = textureLod(u_want, k, 0.0).x; o = vec4(1.0 - u_lost * w / (w + textureLod(u_mean, k, 0.0).x + 1e-9), 0.0, 0.0, 1.0); }`;
+/** So much of the holes, and of the young stars' light on the gas, is kept (`u_part`: where the picture begins on the map, as a share of it, and how wide a cell is). */
+export const KEPT_AT_FS = `${HEAD}uniform sampler2D u_kept; uniform vec3 u_part; uniform float u_by; out vec4 o; void main() { o = vec4(pow(textureLod(u_kept, u_part.xy + gl_FragCoord.xy * u_part.z, 0.0).x, u_by)); }`;
 /** The same, here thick, there thin: a soft picture's. */
 export const THICK_FS = `${PLACE}${WANTED}${PATCHY}
 void main() {
   vec4 t0 = told(v_n, 0), t = told(v_n, 1), t2 = told(v_n, 2); vec2 p = u_land + gl_FragCoord.xy * u_d; uint lot = uint(t2.x + 0.5); vec2 on = wander(p, t2.y, lot); vec3 to = besides(on, t0); float b = 1.0, c = 1.0;
   if (t.z > 0.0) { b = breadth(on - to.xy, t2.y, lot); c = cord(b, t2.y, 2.5 * u_d / t.x); }
-  o = vec4(wanted(p, c * laid(length(to.xy) / b, to.z, t, t2) * patchy(p, t2.y, lot) * t.zw), 0.0, 0.0, 0.0);
+  c *= laid(length(to.xy) / b, to.z, t, t2); if (t.z > 0.0) c = torn(c, p, t2.y, lot);
+  o = vec4(wanted(p, c * patchy(p, t2.y, lot, t.z > 0.0) * t.zw), 0.0, 0.0, 0.0);
 }`;
 /** How much of its stars: its two amounts (Star birth's, Stars') as the picture's second and third number; some of its stretches shine, others are quiet, as galaxy6-touches.ts (`paintedClusters`) has it. */
 export const STARRY_FS = wavy(`${PLACE}

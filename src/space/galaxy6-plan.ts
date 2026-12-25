@@ -14,7 +14,7 @@ import { milkyWayArms } from './galaxy6-milky-way.ts';
 import { ownOf } from './galaxy6-own.ts';
 import { PLAIN_PRINT } from './galaxy6-print.ts';
 import { ringed, ringsOf } from './galaxy6-rings.ts';
-import { type Design6, type Make6, MILKY_WAY_6, RADIUS, birthOf, settings6 } from './galaxy6-settings.ts';
+import { byHand, type Design6, discLeft, type Make6, MILKY_WAY_6, RADIUS, birthOf, settings6 } from './galaxy6-settings.ts';
 import { strokesOf } from './galaxy6-touches.ts';
 
 /** All the making starts from (foundation6, Making6). `ly`: light-years a unit of the plan. */
@@ -67,7 +67,8 @@ export function dials6(d: GalaxyDesign, m: StudioModel = studioShape(d)): Design
   };
 }
 export function studioPlan(d: GalaxyDesign): Plan6 {
-  const m = studioShape(d), s = settings6(dials6(d, m)), rings = ringsOf(m); if (rings) ringed(s, rings); s.own = ownOf(m, s);
-  const strokes = strokesOf(m, s.unit, (w) => w !== 'tint' && w !== 'old'), older = strokesOf(m, s.unit, (w) => w === 'old'), tints = strokesOf(m, s.unit, (w) => w === 'tint'); if (strokes) s.strokes = strokes; if (older) s.older = older; if (tints) s.tints = tints;
+  const m = studioShape(d), by = dials6(d, m), s = settings6(by), rings = ringsOf(m); if (rings) ringed(s, rings); s.own = ownOf(m, s);
+  const strokes = strokesOf(m, s.unit, (w) => w !== 'tint' && w !== 'old'), older = strokesOf(m, s.unit, (w) => w === 'old'), tints = strokesOf(m, s.unit, (w) => w === 'tint'); if (strokes) s.strokes = strokes; if (older) s.older = { ...older, ...(discLeft(by.kind) < 1 ? { faded: discLeft(by.kind) } : {}) }; if (tints) s.tints = tints;
+  if (rings || strokes) byHand(s, by.kind);
   return { s, courses: courses6(s, armsOf(m, strandsOf(m), courseAt, (x, y) => { const q = unpush(m, [x, y, 0]); return [q[0], q[1]]; })), ly: m.radiusLy / RADIUS };
 }

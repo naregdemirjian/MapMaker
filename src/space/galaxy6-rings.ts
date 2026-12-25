@@ -81,7 +81,7 @@ const LANES = [[[-0.75, 0.42, 0.35, 0.5, 1, 0.95]], [[-0.75, 0.18, 0.14, 0.32, 0
  * stars are born in them, cell by cell (1: as on the ridge of one of the Milky Way's arms).
  */
 export function ringsLaid(s: Make6, p: Places, f: { plan: Float32Array; more: Float32Array; lights: Float32Array }): Float32Array {
-  const N = sideOf(p.x), D = (2 * EXT) / N, gas = new Float32Array(N * N), on = new Float32Array(N * N), dim = new Float32Array(N * N), used = new Float32Array(N * N), born = new Float32Array(N * N), { plan, more, lights } = f;
+  const N = sideOf(p.x), D = (2 * EXT) / N, gas = new Float32Array(N * N), on = new Float32Array(N * N), lit = 1 / (s.faded ?? 1), dim = new Float32Array(N * N), used = new Float32Array(N * N), born = new Float32Array(N * N), { plan, more, lights } = f;
   for (const g of s.rings ?? []) {
     const n = g.x.length, w = g.wide, [nx, ny] = sideways(g.x, g.y, n), round = roundIt(g), k = g.kind; for (let i = 0; i < n; i++) if (nx[i] * g.x[i] + ny[i] * g.y[i] < 0) { nx[i] = -nx[i]; ny[i] = -ny[i]; }
     // (on few cells what is narrower than one is laid as wide as one, and so much thinner)
@@ -102,7 +102,7 @@ export function ringsLaid(s: Make6, p: Places, f: { plan: Float32Array; more: Fl
       // (its stars were born of the disc's gas: with less dust than such a ring has, little of that is left in its place either)
       used[c] = Math.max(used[c], 0.8 * (1 - Math.min(g.dust / DUSTY[k], 1)) * bell(side, (q < 0 ? 0.9 : 1.2) * w));
       if (g.gap > 0) dim[c] = Math.max(dim[c], (1 - (1 - g.gap) ** 2) * Math.exp(-0.5 * ((q + 2.7) / 1.1) ** 2));
-      lights[o + 3] += OLD[k] * oldOf(g) * (0.7 + 0.3 * mix(round.gas)) * bell(side, (q < 0 ? 0.8 : 1.4) * w);
+      lights[o + 3] += lit * OLD[k] * oldOf(g) * (0.7 + 0.3 * mix(round.gas)) * bell(side, (q < 0 ? 0.8 : 1.4) * w);
       // the ring's own flow draws its gas to the lane, as an arm's does, never past it
       const a = -(at < 0 ? 0.9 : 0.65) * at * broken * pull * Math.exp(-Math.abs(at) / near); plan[o + 2] += a * ax; plan[o + 3] += a * ay;
     });

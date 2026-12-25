@@ -397,6 +397,17 @@ uniform float u_half, u_full, u_half2, u_over;
 float thrown(vec4 s, float d) { return 0.5 * (s.y + s.z) * d / (d + u_half + 1e-9); }
 // (it stands high over the layer: in a small galaxy it closes over the holes, \`u_over\`)
 float thin(float g, float d) { return g / (g + u_full + 1e-12) * mix(d / (d + u_half2 + 1e-9), 0.5, u_over); }
+// (KEPT: less of both where dust is painted in a galaxy with few metals: galaxy6-touches-glsl.ts, D3023)
+#ifdef KEPT
+uniform sampler2D u_kept;
+float keptAt(vec2 k) { float v = textureLod(u_kept, k, 0.0).x; return v * v * v; }
+#define THROWN(s, d, k) (keptAt(k) * thrown(s, d))
+float thinly(float g, float d, float kept) { return g / (g + u_full + 1e-12) * mix(kept * d / (d + u_half2 + 1e-9), 0.5, u_over); }
+#define THIN(g, d, k) thinly(g, d, keptAt(k))
+#else
+#define THROWN(s, d, k) thrown(s, d)
+#define THIN(g, d, k) thin(g, d)
+#endif
 `;
 /**
  * What must be measured over a whole galaxy before its haze can be laid, each cell the mean of a block of u_n by u_n
@@ -409,7 +420,7 @@ void main() {
   vec4 s = vec4(0.0); vec2 S = vec2(textureSize(u_soft, 0)); ivec2 p = ivec2(gl_FragCoord.xy) * u_n;
   for (int j = 0; j < u_n; j++) for (int i = 0; i < u_n; i++) {
     ivec2 q = p + ivec2(i, j); vec2 k = (vec2(q) + 0.5) / S; vec4 a = texelFetch(u_soft, q, 0), g = textureLod(u_gas, k, 0.0); g.x = dustAt(g); float gas = g.x / (max(richAt(u_more, k), 0.02) * u_kappa);
-    s += u_what == 0 ? vec4(0.5 * (a.y + a.z), gas, g.w, g.x) : vec4(thrown(a, gas), thin(dot(textureLod(u_glow, k, 0.0).xy, vec2(0.5)), g.x), a.x, 0.0);
+    s += u_what == 0 ? vec4(0.5 * (a.y + a.z), gas, g.w, g.x) : vec4(THROWN(a, gas, k), THIN(dot(textureLod(u_glow, k, 0.0).xy, vec2(0.5)), g.x, k), a.x, 0.0);
   }
   o = s / float(u_n * u_n);
 }`;
@@ -418,8 +429,10 @@ export const HAZE_FS = `${HEAD}${RICH}
 uniform sampler2D u_soft, u_gas, u_glow, u_more; uniform float u_thrown, u_thin; out vec4 o;
 void main() {
   vec2 k = gl_FragCoord.xy / vec2(textureSize(u_soft, 0)); vec4 s = texelFetch(u_soft, ivec2(gl_FragCoord.xy), 0); float d = dustAt(textureLod(u_gas, k, 0.0));
-  o = vec4(s.x + u_thrown * thrown(s, d / (max(richAt(u_more, k), 0.02) * u_kappa)), u_thin * thin(dot(textureLod(u_glow, k, 0.0).xy, vec2(0.5)), d), 0.0, 1.0);
+  o = vec4(s.x + u_thrown * THROWN(s, d / (max(richAt(u_more, k), 0.02) * u_kappa), k), u_thin * THIN(dot(textureLod(u_glow, k, 0.0).xy, vec2(0.5)), d, k), 0.0, 1.0);
 }`;
+
+export const KEPT_GLEAN_FS = GLEAN_FS.replace(HEAD, `${HEAD}#define KEPT\n`), KEPT_HAZE_FS = HAZE_FS.replace(HEAD, `${HEAD}#define KEPT\n`);
 
 /** Four cells of a picture of one number as the four numbers of one cell, to be brought back at a quarter of the cost. */
 export const PACK_FS = `${HEAD}
