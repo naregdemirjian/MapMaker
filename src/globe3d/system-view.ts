@@ -68,6 +68,13 @@ export const OUTSIDE_EYE = 4;
 /** The light the eye is set for: at a world (`at`: its place) its day's; outside, by where the camera is. */
 export const eyeLight = (sp: Space, at: Vec3, time: number, outside: boolean): number => lightIn(sp, at, time) * (outside && !sp.even ? OUTSIDE_EYE : 1);
 
+/**
+ * How far the eye has closed for a star's own face (0 to 1): at a star itself wholly, or it would be a plate of white;
+ * over the last part of the way there, and given up again as a flight leaves it.
+ */
+export const closedFor = (focus: { from: number; to: number; share: number }, star: (id: number) => boolean): number =>
+  Math.max(star(focus.to) ? smooth(0.6, 0.92, focus.share) : 0, star(focus.from) ? 1 - smooth(0.05, 0.35, focus.share) : 0);
+
 /** A world of a system as the globe draws it in full: its globe, and the system as it stands round it (`sys.home`: its number there). */
 export interface Seat { world: World; sys: SystemOf }
 
@@ -226,6 +233,8 @@ export interface Flight {
   off0: Vec3; off1: Vec3;
   /** How the camera looks at even steps of its time, its lens at both ends, and which way is up as it comes in. */
   looks: Quat[]; fov0: number; fov1: number; up1: Vec3;
+  /** What it looks at as it comes in, where that is no body: a place (km, the system's axes). */
+  aim: Vec3;
   way: Way;
   /** How far along its way it is by the share of its whole length (each step as long, measured in the distance to whatever is nearest). */
   along: number[];
@@ -392,7 +401,16 @@ function readSmooth(v: readonly number[], x: number): number {
 }
 
 /** Where a flight ends: over the day side of what it comes to, that filling a little over half of the picture's height. */
-export interface Goal { id: number; /** The camera from its middle (km, the system's axes), which way is up there. */ off: Vec3; up: Vec3; fov: number }
+export interface Goal {
+  /** The body (0: outside, the whole system). */
+  id: number;
+  /** The camera from its middle, or from the system's (km, the system's axes), which way is up there, its lens. */
+  off: Vec3; up: Vec3; fov: number;
+  /** Outside: what it looks at (km; the system's middle where none is told). */
+  aim?: Vec3;
+}
+/** The view from outside (`outsideCam`) as a flight's end. */
+export const outsideGoal = (c: Cam): Goal => ({ id: 0, off: c.eye, up: c.up, fov: c.fov, aim: add(c.eye, scale(c.fwd, Math.max(-dot(c.eye, c.fwd), 0.1 * len(c.eye)))) });
 
 /**
  * The place over a body a flight comes to: the day's edge a little in sight, so that it looks round; not far from where
@@ -446,10 +464,10 @@ export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: 
   const f: Flight = {
     from: home ? from : 0, to: B ? goal.id : 0, seconds: FLIGHT_SECONDS[1],
     off0: home ? toOwn(home.own, sub(cam.eye, home.at)) : cam.eye, off1: B ? toOwn(B.own, goal.off) : goal.off,
-    looks: [quatOf(cam.fwd, cam.up)], fov0: cam.fov, fov1: goal.fov, up1: goal.up,
+    looks: [quatOf(cam.fwd, cam.up)], fov0: cam.fov, fov1: goal.fov, up1: goal.up, aim: goal.aim ?? [0, 0, 0],
     way: { about: 'to', bow: 0, side: 0 }, along: [0, 1], length: 0, clear: 0, before,
   };
-  const e = endsOf(f, c, time), ids = [f.from, f.to], discs = c.discs(time), aim = discs.find((d) => d.id === f.to) ?? { at: [0, 0, 0] as Vec3, R: 0 };
+  const e = endsOf(f, c, time), ids = [f.from, f.to], discs = c.discs(time), aim = discs.find((d) => d.id === f.to) ?? { at: f.aim, R: 0 };
   // How near it may come (radii): to a body, its radius and most of another; to a star, not into its light. Nearer only
   // where the ends themselves are nearer.
   const need = new Map(discs.map((d) => {
@@ -518,9 +536,13 @@ function evened(raw: readonly Quat[], hold: readonly number[], even: number): Qu
 const goneAt = (f: Flight, share: number): number => readSmooth(f.along, ease(share));
 /** Where a flight's camera is, without the flight it was turned out of. */
 const placeAt = (f: Flight, c: Course, share: number, time: number): Vec3 => placeOn(f.way, endsOf(f, c, time), goneAt(f, share));
-/** What a flight comes to, for its look: the body's middle; outside, the system's. */
-const aimOf = (f: Flight, c: Course, time: number): Vec3 => (f.to ? c.stand(f.to, time)?.at ?? [0, 0, 0] : [0, 0, 0]);
-const lookDir = (f: Flight, c: Course, share: number, time: number): Vec3 => normalize(sub(aimOf(f, c, time), placeAt(f, c, share, time)));
+/** What a flight comes to, for its look: the body's middle; outside, the place looked at from there. */
+const aimOf = (f: Flight, c: Course, time: number): Vec3 => (f.to ? c.stand(f.to, time)?.at ?? f.aim : f.aim);
+/** Which way it looks: at what it comes to; on its way out to the whole system at the body it leaves, until the system comes into the picture round that. */
+function lookDir(f: Flight, c: Course, share: number, time: number): Vec3 {
+  const p = placeAt(f, c, share, time), to = normalize(sub(aimOf(f, c, time), p)), home = !f.to && f.from ? c.stand(f.from, time) : null;
+  return home ? slerp(normalize(sub(home.at, p)), to, smooth(0.45, 0.95, share)) : to;
+}
 
 /** By when a flight has turned to what it comes to (a share of its time). */
 const TURNED = 0.52;
@@ -629,7 +651,7 @@ export function namesShown(all: readonly Named[], W: number, H: number, was: rea
     for (const [x, y] of spots) {
       const box: [number, number, number, number] = [x, y, x + n.w, y + n.h];
       if (x < 2 || y < 2 || x + n.w > W - 2 || y + n.h > H - 2 || boxes.some((b) => meets(box, b, 3))) continue;
-      if (list.some((o) => o !== n && o.rx > 2 && Math.hypot(Math.max(x - o.x, 0, o.x - box[2]) / (o.rx + 2), Math.max(y - o.y, 0, o.y - box[3]) / (o.ry + 2)) < 1)) continue;
+      if (list.some((o) => o !== n && o.rx > 2 && Math.hypot(Math.max(x - o.x, 0, o.x - box[2]) / (o.rx + 6), Math.max(y - o.y, 0, o.y - box[3]) / (o.ry + 6)) < 1)) continue;
       out.push({ id: n.id, x, y }); boxes.push(box);
       break;
     }
@@ -639,11 +661,11 @@ export function namesShown(all: readonly Named[], W: number, H: number, was: rea
 
 /** The parts of a line in the space (an orbit) that the picture shows: cut before the camera, and where a body stands before it. */
 export function lineShown(c: Cam, W: number, H: number, line: readonly Vec3[], discs: readonly Pick<Disc, 'at' | 'R'>[]): Array<Array<[number, number]>> {
-  const out: Array<Array<[number, number]>> = [], near = 1e-6;
+  const out: Array<Array<[number, number]>> = [], near = 1e-6, depth = (p: Vec3) => dot(sub(p, c.eye), c.fwd);
   let run: Array<[number, number]> = [];
   const end = () => { if (run.length > 1) out.push(run); run = []; };
   // (Only bodies more than a dot across can hide any of it.)
-  const wide = discs.filter((d) => dotsOf(c.eye, d, c.fov, W) > 1), depth = (p: Vec3) => dot(sub(p, c.eye), c.fwd);
+  const wide = discs.filter((d) => dotsOf(c.eye, d, c.fov, W) > 1).map((d) => ({ d, on: discOn(c, W, H, d) }));
   for (let i = 1; i < line.length; i++) {
     let a = line[i - 1], b = line[i], za = depth(a), zb = depth(b);
     const least = near * Math.max(Math.abs(za), Math.abs(zb));
@@ -653,19 +675,33 @@ export function lineShown(c: Cam, W: number, H: number, line: readonly Vec3[], d
     if (cut) { b = add(a, scale(sub(b, a), (za - least) / (za - zb))); zb = least; }
     const pa = onPicture(c, W, H, a), pb = onPicture(c, W, H, b);
     if (!pa || !pb) { end(); continue; }
-    // (A long piece is looked at in as many parts as it has 6 dots, where a body may hide some of it.)
-    const n = wide.length ? clamp(Math.ceil(Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) / 6), 1, 64) : 1;
-    let from: [number, number] = [pa[0], pa[1]];
-    for (let j = 1; j <= n; j++) {
-      const q = j === n ? b : add(a, scale(sub(b, a), j / n)), pq = onPicture(c, W, H, q)!, to: [number, number] = [pq[0], pq[1]];
-      if (wide.length && hidden(c.eye, scale(add(q, add(a, scale(sub(b, a), (j - 1) / n))), 0.5), wide)) end();
-      else { if (!run.length) run.push(from); run.push(to); }
-      from = to;
+    // What each body that stands on or by it in the picture hides of it.
+    const gone: Array<[number, number]> = [], x = pb[0] - pa[0], y = pb[1] - pa[1], l = x * x + y * y;
+    for (const { d, on } of wide) {
+      const s = on && l > 0 ? clamp(((on.x - pa[0]) * x + (on.y - pa[1]) * y) / l, 0, 1) : 0.5;
+      if (on && Math.hypot(pa[0] + s * x - on.x, pa[1] + s * y - on.y) > on.out + 1) continue;
+      const h = hides(c.eye, a, b, d, (s * za) / ((1 - s) * zb + s * za));
+      if (h) gone.push(h);
+    }
+    const at = (t: number): [number, number] => { if (t <= 0 || t >= 1) return t <= 0 ? [pa[0], pa[1]] : [pb[0], pb[1]]; const q = onPicture(c, W, H, add(a, scale(sub(b, a), t)))!; return [q[0], q[1]]; };
+    let from = 0;
+    for (const [t0, t1] of [...gone.sort((p, q) => p[0] - q[0]), [1, 1]]) {
+      if (t0 > from) { if (!run.length) run.push(at(from)); run.push(at(t0)); }
+      if (t1 > t0) end();
+      from = Math.max(from, t1);
     }
     if (cut) end();
   }
   end();
   return out;
+}
+/** Which part of a straight piece a body hides from the camera (0 to 1 along it; it is one part, or none); `mid`: where it passes the body's middle in the picture. */
+function hides(eye: Vec3, a: Vec3, b: Vec3, d: Pick<Disc, 'at' | 'R'>, mid: number): [number, number] | null {
+  // (Behind it, or within it.)
+  const e = sub(eye, d.at), is = (t: number) => passes(e, sub(t <= 0 ? a : t >= 1 ? b : add(a, scale(sub(b, a), t)), d.at)) < 0.98 * d.R, some = [mid, 0, 1, 0.25, 0.5, 0.75].find(is);
+  if (some === undefined) return null;
+  const edge = (open: number): number => { if (is(open)) return open; let x = some, y = open; for (let i = 0; i < 40; i++) { const m = (x + y) / 2; if (is(m)) x = m; else y = m; } return y; };
+  return [edge(0), edge(1)];
 }
 
 // ---------------------------------------------------------------- the list of its worlds

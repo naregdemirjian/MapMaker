@@ -172,6 +172,32 @@ test('flights between random bodies of random systems: through none, no jolt, ov
   assert.ok(clear > 0.97 * flights, `${clear} of ${flights} keep clear`); assert.ok(day > 0.97 * flights, `${day} of ${flights} end over the day side`);
 });
 
+test('a flight out to where the whole system is seen ends in that very picture; one from there starts in it', () => {
+  const rnd = lots(12), N = 160;
+  let fast = 0, flights = 0, kept = 0, saw = 0;
+  for (let s = 0; s < 20; s++) {
+    const sys = randomSystem(rnd), c = courseFor(sys), all = c.discs(T), b = all[Math.floor(rnd() * all.length)], w = way(rnd), start: V.Cam = { ...camera(rnd, add(b.at, scale(w, 3 * b.R))), fwd: scale(w, -1), up: normalize(cross(w, [0.3, 0.4, 0.86])) };
+    const out = V.outsideCam(ownOrbits(sys, instantOf(T), 'true', 1).map((o) => o.points.map((p) => scale(p as Vec3, A.AU_KM))), ASPECT, 40 + 30 * rnd(), 20 + 40 * rnd(), 360 * rnd());
+    if (all.some((d) => len(sub(start.eye, d.at)) < 1.001 * d.R || len(sub(out.eye, d.at)) < 1.001 * d.R)) continue;
+    const back = V.goalAt(c, b.id, out.eye, T, ASPECT)!;
+    for (const [f, from, to] of [[V.planFlight(c, start, b.id, V.outsideGoal(out), T), start, out], [V.planFlight(c, out, 0, back, T), out, null]] as Array<[V.Flight, V.Cam, V.Cam | null]>) {
+      const at = (i: number) => V.flightAt(f, c, i / N, T + (f.seconds * 1000 * i) / N), same = (x: V.Cam, y: V.Cam, what: string) => { near(len(sub(x.eye, y.eye)) / len(out.eye), 0, 1e-9, what); near(angle(x.fwd, y.fwd) + angle(x.up, y.up), 0, 1e-6, what); near(x.fov, y.fov, 1e-9, what); };
+      let was = at(0), wasAt = c.discs(T), most = 0;
+      same(was, from, `system ${s}: its start`);
+      for (let i = 1; i <= N; i++) {
+        const cam = at(i), now = c.discs(T + (f.seconds * 1000 * i) / N);
+        now.forEach((d, x) => assert.ok(passes(sub(was.eye, wasAt[x].at), sub(cam.eye, d.at)) / d.R > 0.9999, `system ${s}: through ${d.id}`));
+        most = Math.max(most, (angle(was.fwd, cam.fwd) / RAD) * (N / f.seconds)); was = cam; wasAt = now;
+        // (On its way out what it leaves stays in the picture until it is a point.)
+        const d = now.find((x) => x.id === b.id)!; if (to && V.dotsOf(cam.eye, d, cam.fov, 1916) > 2) { kept++; if (V.inView(cam, ASPECT, d)) saw++; }
+      }
+      if (to) same(was, to, `system ${s}: its end`);
+      flights++; if (most > 150) fast++;
+    }
+  }
+  assert.ok(flights > 24 && fast <= 0.1 * flights, `${flights} flights, ${fast} turn fast`); assert.ok(kept > 500 && saw > 0.95 * kept, `${saw} of ${kept}`);
+});
+
 test('a second click on the way: the flight turns without a jolt, and ends at the other body', () => {
   const rnd = lots(4);
   for (let s = 0; s < 12; s++) {
@@ -210,6 +236,11 @@ test('which world is drawn in full: the largest in the picture, the one the came
   near(V.dotsOf([0, 0, 1000], d, 90, 2000), 1000 * (100 / Math.sqrt(1000 ** 2 - 100 ** 2)), 1e-9); assert.equal(V.dotsOf([0, 0, 50], d, 90, 2000), Infinity);
 });
 
+test('the eye closes for a star at the star itself, and nowhere else', () => {
+  const star = (id: number) => id === 1, at = (from: number, to: number, share: number) => V.closedFor({ from, to, share }, star);
+  assert.equal(at(1, 1, 1), 1); assert.equal(at(1, 1, 0), 1); assert.equal(at(2, 1, 1), 1); assert.equal(at(2, 1, 0.5), 0); assert.equal(at(1, 2, 0), 1); assert.equal(at(1, 2, 0.5), 0); assert.equal(at(2, 3, 0.9), 0); assert.equal(at(0, 0, 1), 0);
+});
+
 test('from outside: every orbit in the picture, close about it; places, orbits\' lines cut behind the camera and behind bodies', () => {
   const rnd = lots(7), W = 1916, H = 1118;
   for (let s = 0; s < 10; s++) {
@@ -227,7 +258,17 @@ test('from outside: every orbit in the picture, close about it; places, orbits\'
   const parts = V.lineShown(cam, W, H, ring, []);
   assert.equal(parts.length, 2); assert.ok(parts.flat().every((p) => p.every(Number.isFinite)));
   const cut = V.lineShown(cam, W, H, [[100, -50, 0], [100, 50, 0]], [{ at: [50, 0, 0], R: 10 }]);
-  assert.equal(cut.length, 2); near(cut[0][cut[0].length - 1][0], W / 2 + ((10 / Math.sqrt(50 ** 2 - 10 ** 2)) / Math.tan(30 * RAD)) * (W / 2) * 0.98, 8);
+  assert.equal(cut.length, 2); near(cut[0][cut[0].length - 1][0], W / 2 + ((10 / Math.sqrt(50 ** 2 - 10 ** 2)) / Math.tan(30 * RAD)) * (W / 2) * 0.98, 4);
+  // (A body on its own orbit, of which a piece is a thousand times as long as the body is wide: nothing missing beside it, and none of it behind.)
+  for (let k = 0; k < 40; k++) {
+    const rnd2 = lots(100 + k), body = { at: [1000, 0, 0] as Vec3, R: 0.02 + 0.2 * rnd2() }, turn = way(rnd2), far = body.R / Math.sin((2 + 6 * rnd2()) * RAD), from = add(body.at, scale(way(rnd2), far)), eye: V.Cam = { eye: from, fwd: normalize(sub(body.at, from)), up: normalize(cross(sub(body.at, from), turn)), fov: 58 };
+    const own = [sub(body.at, scale(turn, 300)), body.at, add(body.at, scale(turn, 300))], o = V.discOn(eye, W, H, body)!, got = V.lineShown(eye, W, H, own, [body]), side = angle(turn, eye.fwd) / RAD;
+    if (side < 25 || side > 155) continue;
+    const edges = got.flatMap((r) => [r[0], r[r.length - 1]]).map((p) => Math.hypot(p[0] - o.x, p[1] - o.y)).filter((r) => r < 1.5 * o.out);
+    assert.ok(got.length >= 1 && edges.length >= 1, `case ${k}`);
+    // (The half that goes away behind it comes out at its rim; the other comes out of the ball before it.)
+    assert.ok(edges.some((r) => Math.abs(r - o.out) < 0.04 * o.out + 0.5), `case ${k}: ${edges} against ${o.out}`);
+  }
   assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [50, 0, 0], R: 10 }]), true); assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [150, 0, 0], R: 10 }]), false); assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [-50, 0, 0], R: 10 }]), false);
 });
 
