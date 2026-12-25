@@ -1,10 +1,11 @@
 // A flight in the app picture by picture: the page's own clock is held and moved on by hand (1/fps of a second a frame), so that a
 // slow browser shows what a fast card does. args: { to: name | null, name, fps, at: [seconds after the click] | film: true, more:
-// seconds after the arrival, click2: { at: seconds, to: name | null }, page: true (the whole page, not the globe alone), pace: real
+// seconds after the arrival, click2: { at: seconds, to: name | null }, page: true (the whole page, not the globe alone), sharp: false
+// (the sharpness this slow browser has come down to; else as many dots on the move as a card that keeps up has), pace: real
 // seconds one of the flight's takes at least (what is made meanwhile then comes when it would) }.
 import { join } from 'node:path'; import { mkdirSync, writeFileSync } from 'node:fs';
 export default async ({ page, log, out, args, world, wait, at }) => {
-  const { to, name, fps = 30, film = false, more = 0.6, click2 = null, pace = 0 } = args, list = args.at ?? []; mkdirSync(join(out, name), { recursive: true });
+  const { to, name, fps = 60, film = false, more = 0.6, click2 = null, pace = 0, sharp = true } = args, list = args.at ?? []; mkdirSync(join(out, name), { recursive: true });
   await page.evaluate(() => {
     if (window.__clock) return;
     const raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window), now = performance.now.bind(performance), q = new Map(); let on = false, t = 0, n = 1e9;
@@ -19,7 +20,7 @@ export default async ({ page, log, out, args, world, wait, at }) => {
     };
   });
   const press = async (n) => { const id = n === null ? null : await world(n); await page.getByTestId(id === null ? 'globe-fly-outside' : `globe-fly-${id}`).click(); };
-  await page.evaluate(() => window.__clock.hold()); await wait(100); await press(to); await wait(100);
+  await page.evaluate((all) => { window.__clock.hold(); if (all) { window.__globe.scale = 1; window.__globe.frameGaps = []; } }, sharp); await wait(100); await press(to); await wait(100);
   const got = [], step = 1000 / fps; let i = 0, came = null, second = false; const t0 = Date.now();
   for (; i < fps * 30; i++) {
     const s = i / fps, want = film || list.some((x) => Math.abs(x - s) < 0.5 / fps);
