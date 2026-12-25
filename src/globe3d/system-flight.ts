@@ -27,16 +27,19 @@ const mix = (a: number, b: number, t: number) => Math.exp(Math.log(a) * (1 - t) 
 const LEAVES = [100, 3000];
 /** From so many radii off (and FAR_KM) the camera keeps its place among the stars as the clock runs, and the world turns under it. */
 const AMONG = 60;
+/** Past the picture's edge, over which share of its width a star's glare goes out: at rest, as on every globe; on a flight (glareWide). */
+const WIDE = [0.1, 0.6];
 
 export class SystemCamera {
   readonly sys: OwnSystem;
   readonly course: V.Course;
   /** The body the camera is at (on a flight: the one it comes to), or OUTSIDE. */
   at: number;
-  /** The flight under way, how long it has flown (seconds), and the light the eye is set for at both its ends. */
-  flight: { f: V.Flight; t: number; S: [number, number] } | null = null;
+  /** The flight under way, how long it has flown (seconds), the light the eye is set for at both its ends, and the glare's reach at its start. */
+  flight: { f: V.Flight; t: number; S: [number, number]; wide: number } | null = null;
   /** The light the eye is set for while it is still coming to what the place asks (a flight given up on the way); null: it has come. */
   eyeS: number | null = null;
+  private wide = WIDE[0];
   private middle: V.Stand;
   private far: number;
 
@@ -93,7 +96,7 @@ export class SystemCamera {
     const f = on ? V.turnFlight(on.f, Math.min(1, on.t / on.f.seconds), this.course, goal, time) : g && V.planFlight(this.course, cam, this.at === OUTSIDE ? 0 : this.at, g, time);
     if (!f) return false;
     this.at = to;
-    this.flight = { f, t: 0, S: [S0, this.light(this.view(V.flightAt(f, this.course, 1, time), time), time)] };
+    this.flight = { f, t: 0, S: [S0, this.light(this.view(V.flightAt(f, this.course, 1, time), time), time)], wide: this.wide };
     this.eyeS = null;
     return true;
   }
@@ -102,7 +105,8 @@ export class SystemCamera {
     const on = this.flight!;
     on.t += dt;
     const share = Math.min(1, on.t / on.f.seconds), view = this.view(V.flightAt(on.f, this.course, share, time), time);
-    if (share >= 1) this.flight = null;
+    this.wide = mix(mix(on.wide, WIDE[1], smooth(0, 0.15, share)), WIDE[0], smooth(0.85, 1, share));
+    if (share >= 1) { this.flight = null; this.wide = WIDE[0]; }
     return view;
   }
   /** The flight given up where it is (the hand on the camera): at what looks the larger of its two ends from there. The view of that. */
@@ -146,20 +150,19 @@ export class SystemCamera {
    * (D1174) Past the picture's edge, over which share of its width a star's glare goes out. A star is past it in a few pictures
    * on a flight: its glow, a third of the picture wide, then went out like a lamp. So there it leaves with the star.
    */
-  glareWide(): number {
-    if (!this.flight) return 0.1;
-    const s = this.flight.t / this.flight.f.seconds;
-    return mix(0.1, 0.6, smooth(0, 0.15, s) * (1 - smooth(0.85, 1, s)));
-  }
+  glareWide(): number { return this.wide; }
   /** ...and as it is set now: on a flight evenly from the one end's to the other's (on the logarithm). */
   lightNow(view: View, time: number): number {
     const on = this.flight;
     return on ? mix(on.S[0], on.S[1], V.ease(on.t / on.f.seconds)) : this.eyeS ?? this.light(view, time);
   }
-  /** The eye a little further to what the place asks, after a flight given up. True while it is on its way. */
+  /** The eye a little further to what the place asks (and the glare to its reach at rest), after a flight given up. True while they are on their way. */
   eases(view: View, time: number, dt: number): boolean {
-    if (this.eyeS === null || this.flight) return false;
-    const to = this.light(view, time), next = mix(this.eyeS, to, 1 - Math.exp(-dt / 0.3));
+    if (this.flight) return false;
+    const by = 1 - Math.exp(-dt / 0.3), wide = this.wide > WIDE[0];
+    if (wide) this.wide = this.wide - WIDE[0] < 0.01 ? WIDE[0] : mix(this.wide, WIDE[0], by);
+    if (this.eyeS === null) return wide;
+    const to = this.light(view, time), next = mix(this.eyeS, to, by);
     this.eyeS = Math.abs(Math.log(next / to)) < 0.01 ? null : next;
     return true;
   }

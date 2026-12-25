@@ -155,6 +155,11 @@ test('worlds drawn enlarged: the stars\' glare goes over on a flight without a s
       }
     }
     near(sys.starlight(view, time)!, 1 / V.OUTSIDE_EYE, 1e-9);
+    // (Another click on the way, then the hand: no step in it either, and at rest it is as everywhere.)
+    let wide = sys.glareWide(); const steps = (n: number, go: () => void) => { for (let i = 0; i < n; i++) { go(); const w = sys.glareWide(); assert.ok(Math.abs(w - wide) < 0.06, `${wide} to ${w}`); wide = w; } }, on = () => { view = sys.step(1 / 60, (time += 1000 / 60)); };
+    sys.fly(t.space.bodies[1].id, view, time, ASPECT); steps(100, on); near(wide, 0.6, 1e-9);
+    sys.fly(t.space.stars[0].id, view, time, ASPECT); steps(60, on); assert.ok(wide > 0.5);
+    view = sys.stop(view, time); steps(300, () => { sys.eases(view, time, 1 / 60); }); assert.equal(wide, 0.1); assert.equal(sys.eases(view, time, 1 / 60), false, 'and then the view rests');
   }
 });
 

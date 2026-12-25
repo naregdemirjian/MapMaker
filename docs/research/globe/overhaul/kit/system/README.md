@@ -53,8 +53,9 @@ one without a star, an empty one, one of ten planets to open in a row), goes to 
 | Job | What it makes |
 |---|---|
 | `app/tour.mjs` | one step after another: `map` (a map opened), `fly` (a name in the list clicked; null: the whole system), `sizes`, `click`, `wait`, `shot` (a picture of the page); how long each took |
-| `app/frames.mjs` | a flight picture by picture, the page's clock moved on by hand: what a fast card shows, on a slow browser (`fps` 60: at 30 the view takes it for a slow card and lowers its sharpness); `click2`: a second click on the way |
+| `app/frames.mjs` | a flight picture by picture, the page's clock moved on by hand: what a fast card shows, on a slow browser, and as sharp (`sharp: false`: as sharp as this browser would; keep `fps` at 60: at 30 the view takes it for a slow card); `click2`: a second click on the way |
 | `app/jumps.py` | in such a flight's pictures: every frame that differs from the one before by far more than its neighbours do |
+| `app/film.py` | one film (mp4) of such flights, one after the other |
 | `app/held.mjs` | what holds the page on flights, live: every task over 50 ms by the app's own work in it (the browser's trace; `../tasks.mjs`), the longest by name |
 | `app/memory.mjs` | every picture on the card, by its size, while one world after the other is flown to |
 

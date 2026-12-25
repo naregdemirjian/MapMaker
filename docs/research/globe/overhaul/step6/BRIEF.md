@@ -1,5 +1,7 @@
 # Step 6a's hand-over: a solar system of one's own on the globe (for 5c and 6b)
 
+**Built since (step 6b, 25 December 2026): D1167 to D1175; what it became is in `app/`; how it is made, on the area's page, Notes.**
+
 25 December 2026. **In the app nothing is changed.** On the branch: the numbers (`src/globe3d/system-view.ts`,
 `src/ui/globe-system.ts`, 18 tests; D1150). Tried in a scratch copy: the flights (`../kit/system/`; D1151). Pictures: `flight.jpg`
 (planet to planet; the change of world), `outside.jpg`, `more-flights.jpg`; three films, `film-….mp4`.
