@@ -5843,6 +5843,9 @@ try {
     await page.getByTestId('new-map-paleo').check();
     assert.match((await page.getByTestId('new-map-paleo-note').textContent()) ?? '', /540 million years ago to today/);
     await page.getByTestId('new-map-create').click();
+    // (D4031) Its small picture in the list of maps comes (once its row is in sight).
+    await page.locator('[data-testid^="map-row-"].sel').scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => (document.querySelector('[data-testid^="map-row-"].sel canvas') as HTMLCanvasElement | null)?.dataset.drawn !== undefined, null, { timeout: 60_000 });
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     // At Pangaea, its moment named; the timeline over all of deep time.
     await page.waitForFunction(() => /250 million years ago · Permo-Triassic Boundary/.test(document.querySelector('[data-testid=paleo-note]')?.textContent ?? ''));
@@ -6423,6 +6426,9 @@ try {
     await page.getByTestId('planet-studio').waitFor({ state: 'detached' });
     await page.waitForFunction(() => { const s = (window as any).__mapmaker.store; return !!s.terrainOf(s.world.get('map_space', s.spaceId)); }, null, { timeout: 180_000 });
     await page.waitForFunction(() => { const n = document.querySelector('[data-testid=sim-note]'); return n?.textContent === 'Today' && /^(Testa Prime, simulated|$)/.test(n.getAttribute('title') ?? ''); });
+    // (D4031) Its small picture in the list of maps comes (once its row is in sight), however long its history took to make.
+    await page.locator('[data-testid^="map-row-"].sel').scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => (document.querySelector('[data-testid^="map-row-"].sel canvas') as HTMLCanvasElement | null)?.dataset.drawn !== undefined, null, { timeout: 60_000 });
     const r = await page.evaluate(() => {
       const m = (window as any).__mapmaker, s = m.store, space = s.world.get('map_space', s.spaceId);
       const now = s.terrainOf(space, m.bench.gregorian.parse('2000').instant), then = s.terrainOf(space, m.bench.gregorian.parse('150 Ma').instant);
