@@ -13,6 +13,7 @@ import type { View } from './camera.ts';
 import type { Mat3 } from './renderer.ts';
 import { aroundAt, lightShares, type Around, type Ball, type BodyOf, type Sun, type SystemOf } from './bodies.ts';
 import { lightAt, massOfLight, starRadiusKm } from './light.ts';
+import { air as makeAir } from './scene.ts';
 import { inventedWorld, toOwn, toWorld, type World } from './worlds.ts';
 
 const { add, sub, scale, dot, cross, len, normalize } = A;
@@ -143,14 +144,32 @@ const SPECK: World = { ...inventedWorld({ name: '', R: 1, tiltDeg: 0, dayHours: 
  */
 export const openSpace = (c: Cam): { world: World; stand: Stand } => ({ world: SPECK, stand: { id: -1, at: sub(c.eye, scale(c.fwd, 1000)), R: 1, globe: SAME, own: SAME } });
 
+// ---------------------------------------------------------------- a world as a ball, before its pictures are there
+/** What a world's air takes from light that falls straight through it (each colour; without air 0): its ball is drawn under that. */
+export function airDepth(w: Pick<World, 'R' | 'air'>): Vec3 {
+  const a = w.air && makeAir(w.R, w.air);
+  return a ? (a.rayleigh.map((v, i) => v * a.rayleighH + 0.1 * a.mieScat[i] * a.mieH) as Vec3) : [0, 0, 0];
+}
+/** A world's colour (as bright as white) and brightness from afar, from its map and not from the colour its list has: its face's mean light under its air, as the middle of its lit ball is drawn. */
+export function afar(mean: Vec3, depth: Vec3): { hue: Vec3; albedo: number } {
+  const m = 0.7, sent = mean.map((g, i) => { const t = Math.exp(-depth[i] / m); return g * 0.25 * (1 + t) ** 2 + (Math.PI / m) * (3 / (16 * Math.PI)) * 2 * 0.5 * (1 - t * t) * (1 + 1.6 * depth[i]); }) as Vec3;
+  const albedo = Math.max(1e-4, 0.2126 * sent[0] + 0.7152 * sent[1] + 0.0722 * sent[2]);
+  return { hue: scale(sent, 1 / albedo), albedo: Math.min(1, albedo) };
+}
+
 // ---------------------------------------------------------------- which world is drawn in full
 /** A body's radius on the picture (dots) from a camera with a lens of `fov` degrees across `W` dots. */
 export const dotsOf = (eye: Vec3, d: Pick<Disc, 'at' | 'R'>, fov: number, W: number): number => {
   const km = len(sub(d.at, eye));
   return km > d.R ? ((d.R / Math.sqrt(km * km - d.R * d.R)) * W) / 2 / Math.tan((fov * RAD) / 2) : Infinity;
 };
-/** A world is drawn in full from this radius on the picture (dots); under it its own small picture is all that is seen of it. */
-export const FULL_FROM = 2.5;
+/** Whether any of a body can be in the picture (its air with it): only such a one is drawn in full or by its own small picture. */
+export function inView(c: Cam, aspect: number, d: Pick<Disc, 'at' | 'R'>): boolean {
+  const to = sub(d.at, c.eye), km = len(to);
+  return km <= d.R * 1.05 || apart(to, c.fwd) < Math.atan(Math.tan((c.fov * RAD) / 2) * Math.hypot(1, 1 / aspect)) + Math.asin((d.R * 1.05) / km);
+}
+/** A world is drawn in full from this radius on the picture (dots); under it its own small picture is all that is seen of it (and a last glow of the point of light it was). */
+export const FULL_FROM = 8;
 /** How the worlds whose pictures are on the card are drawn: one in full (null: none, open space), the others small, by themselves, each laid in its ball's place. */
 export interface Stage { full: number | null; small: number[] }
 /**
@@ -545,16 +564,17 @@ export function turnFlight(f: Flight, share: number, c: Course, goal: (eye: Vec3
 
 // ---------------------------------------------------------------- the system seen from outside
 /**
- * The camera outside, the whole of the given lines (the orbits, km) in the picture with a margin: looking down on the
- * system's middle from `high` degrees over its plane, `round` degrees round it.
+ * The camera outside, the whole of the given lines (the orbits, km) in the picture with a margin, as near as they let it
+ * and in the picture's middle: looking down on the system from `high` degrees over its plane, `round` degrees round it.
  */
 export function outsideCam(lines: ReadonlyArray<readonly Vec3[]>, aspect: number, fov = FLIGHT_FOV, high = 32, round = -90, margin = 0.9): Cam {
   const a = high * RAD, b = round * RAD, way: Vec3 = [Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)], fwd = scale(way, -1), right = normalize(cross(fwd, NORTH)), up = cross(right, fwd);
   const tx = Math.tan((fov * RAD) / 2) * margin, ty = tx / aspect;
-  // (How far back each point asks the camera to stand, to be within the picture's four sides.)
-  let far = 0;
-  for (const l of lines) for (const p of l) far = Math.max(far, Math.abs(dot(p, right)) / tx + dot(p, way), Math.abs(dot(p, up)) / ty + dot(p, way));
-  return { eye: scale(way, far || A.AU_KM), fwd, up, fov };
+  // (How far back each of the picture's four sides asks the camera to stand; it stands off the middle until two that face each other ask the same.)
+  const ask = [0, 0, 0, 0];
+  for (const l of lines) for (const p of l) { const w = dot(p, way), x = dot(p, right) / tx, y = dot(p, up) / ty; [w + x, w - x, w + y, w - y].forEach((v, i) => { ask[i] = Math.max(ask[i], v); }); }
+  const far = Math.max(ask[0] + ask[1], ask[2] + ask[3]) / 2;
+  return { eye: add(scale(way, far || A.AU_KM), add(scale(right, (tx * (ask[0] - ask[1])) / 2), scale(up, (ty * (ask[2] - ask[3])) / 2))), fwd, up, fov };
 }
 
 // ---------------------------------------------------------------- on the picture: places, names, lines
@@ -574,8 +594,8 @@ export function hidden(eye: Vec3, p: Vec3, discs: readonly Pick<Disc, 'at' | 'R'
 /** A body that would have its name on the picture: where it is, the radius of its disc, the name's size (dots), and how much it counts (the less the sooner). */
 export interface Named { id: number; x: number; y: number; r: number; w: number; h: number; rank: number }
 export interface NameAt { id: number; x: number; y: number }
-/** The white of a star's glare, as a share of the picture's width from its middle: its name stands outside (its `r` at least so much). */
-export const GLARE_WHITE = 1 / 30;
+/** How far from its middle a star's glare is white (dots): its name stands outside (its `r` at least so much). `light`: the star's where the camera is, against what the eye is set for. */
+export const glareWhite = (light: number, W: number): number => W * Math.min(0.15, 0.03 * Math.sqrt(light));
 /**
  * Which names are shown, and where (their top left corners): each beside its body, right, left, under or over it, where it
  * covers no name before it and no disc; the ones that count most first. A name shown before keeps its place among its
@@ -593,7 +613,7 @@ export function namesShown(all: readonly Named[], W: number, H: number, was: rea
     for (const [x, y] of spots) {
       const box: [number, number, number, number] = [x, y, x + n.w, y + n.h];
       if (x < 2 || y < 2 || x + n.w > W - 2 || y + n.h > H - 2 || boxes.some((b) => meets(box, b, 3))) continue;
-      if (list.some((o) => o !== n && o.r > 2 && meets(box, [o.x - o.r * 0.8, o.y - o.r * 0.8, o.x + o.r * 0.8, o.y + o.r * 0.8], 0))) continue;
+      if (list.some((o) => o !== n && o.r > 2 && Math.hypot(Math.max(x - o.x, 0, o.x - box[2]), Math.max(y - o.y, 0, o.y - box[3])) < o.r + 2)) continue;
       out.push({ id: n.id, x, y }); boxes.push(box);
       break;
     }

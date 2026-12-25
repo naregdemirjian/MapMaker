@@ -197,9 +197,9 @@ test('a second click on the way: the flight turns without a jolt, and ends at th
 
 test('which world is drawn in full: the largest in the picture, the one the camera is at counting double; none in open space', () => {
   const of = (o: Record<number, number>) => new Map(Object.entries(o).map(([k, v]) => [Number(k), v])), all = () => true, at = (id: number) => ({ from: id, to: id, share: 1 });
-  assert.deepEqual(V.stageOf(of({ 1: 0.4, 2: 2 }), all, at(1)), { full: null, small: [2] }, 'both small: open space');
-  assert.deepEqual(V.stageOf(of({ 1: 5, 2: 8 }), all, at(1)), { full: 1, small: [2] }); assert.deepEqual(V.stageOf(of({ 1: 5, 2: 11 }), all, at(1)), { full: 2, small: [1] });
-  assert.deepEqual(V.stageOf(of({ 1: 5, 2: 400 }), (id) => id === 1, at(2)), { full: 1, small: [] }, 'not before its pictures are ready');
+  assert.deepEqual(V.stageOf(of({ 1: 0.4, 2: 7 }), all, at(1)), { full: null, small: [2] }, 'both small: open space');
+  assert.deepEqual(V.stageOf(of({ 1: 15, 2: 24 }), all, at(1)), { full: 1, small: [2] }); assert.deepEqual(V.stageOf(of({ 1: 15, 2: 33 }), all, at(1)), { full: 2, small: [1] });
+  assert.deepEqual(V.stageOf(of({ 1: 15, 2: 400 }), (id) => id === 1, at(2)), { full: 1, small: [] }, 'not before its pictures are ready');
   assert.deepEqual(V.stageOf(of({ 1: 50, 2: 400, 3: 30, 4: 20 }), all, at(2)), { full: 2, small: [1, 3] }, 'two small ones at most');
   assert.deepEqual(V.stageOf(of({ 1: Infinity, 2: Infinity }), all, at(9)), { full: 1, small: [2] });
   // On a flight from one to the other it goes over once, and does not come back.
@@ -216,7 +216,10 @@ test('from outside: every orbit in the picture, close about it; places, orbits\'
     const sys = randomSystem(rnd), lines = ownOrbits(sys, instantOf(T), 'true', 1).map((o) => o.points.map((p) => scale(p as Vec3, A.AU_KM))), c = V.outsideCam(lines, W / H);
     const all = lines.flat().map((p) => V.onPicture(c, W, H, p)!);
     assert.ok(all.every((p) => p && p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H));
-    assert.ok(Math.max(...all.map((p) => Math.max(Math.abs(p[0] / W - 0.5), Math.abs(p[1] / H - 0.5)))) > 0.44, 'as large as it can be');
+    // (As large as it can be: across or up and down it takes all it may, and stands in the middle.)
+    const side = ([0, 1] as const).map((i) => { const x = all.map((p) => p[i] / [W, H][i] - 0.5); return [Math.min(...x), Math.max(...x)]; });
+    assert.ok(side.some(([a, b]) => Math.abs(a + 0.45) < 1e-3 && Math.abs(b - 0.45) < 1e-3), JSON.stringify(side));
+    const mid = V.onPicture(c, W, H, [0, 0, 0])!; assert.ok(mid[0] > 0 && mid[0] < W && mid[1] > 0 && mid[1] < H);
     for (const l of lines) assert.equal(V.lineShown(c, W, H, l, []).length, 1, 'whole');
   }
   // A line that goes behind the camera, and one a ball stands before.
@@ -228,12 +231,27 @@ test('from outside: every orbit in the picture, close about it; places, orbits\'
   assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [50, 0, 0], R: 10 }]), true); assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [150, 0, 0], R: 10 }]), false); assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [-50, 0, 0], R: 10 }]), false);
 });
 
+test('a body counts as in the picture exactly when some of it can be there', () => {
+  const rnd = lots(9), W = 1916, H = 1118;
+  let both = 0;
+  for (let k = 0; k < 2000; k++) {
+    const c = camera(rnd, scale(way(rnd), 500)), d = { at: scale(way(rnd), 400 * rnd()), R: 5 + 60 * rnd() ** 3 }, seen = V.inView(c, W / H, d);
+    // (Points of its rim and its middle: is any of them in the picture? A corner's worth more may be counted in, never less.)
+    const to = sub(d.at, c.eye), a = normalize(cross(to, way(rnd))), b = normalize(cross(to, a)), rim = Array.from({ length: 72 }, (_, i): Vec3 => add(d.at, add(scale(a, d.R * Math.cos(i * 5 * RAD)), scale(b, d.R * Math.sin(i * 5 * RAD)))));
+    const any = [d.at, ...rim].some((p) => { const q = V.onPicture(c, W, H, p); return !!q && q[0] >= 0 && q[0] <= W && q[1] >= 0 && q[1] <= H; });
+    if (any) { assert.ok(seen, `case ${k}`); both++; }
+    if (!any && dot(to, c.fwd) < -d.R) assert.ok(!seen, `case ${k}: behind`);
+  }
+  assert.ok(both > 40);
+});
+
 test('names on the picture: none covers another or a disc, those that count most first, and none flickers', () => {
   const rnd = lots(8), W = 1916, H = 1118;
   for (let k = 0; k < 20; k++) {
     const all: V.Named[] = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, x: W * (0.3 + 0.4 * rnd()), y: H * (0.3 + 0.4 * rnd()), r: 30 * rnd() ** 4, w: 40 + 60 * rnd(), h: 16, rank: Math.floor(3 * rnd()) }));
     const got = V.namesShown(all, W, H), of = new Map(all.map((n) => [n.id, n])), box = got.map((n) => [n.x, n.y, n.x + of.get(n.id)!.w, n.y + of.get(n.id)!.h]);
     box.forEach((a, i) => box.slice(i + 1).forEach((b) => assert.ok(!(a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]))));
+    for (const n of got) for (const o of all) if (o.id !== n.id && o.r > 2) assert.ok(Math.hypot(Math.max(n.x - o.x, 0, o.x - n.x - of.get(n.id)!.w), Math.max(n.y - o.y, 0, o.y - n.y - 16)) >= o.r, 'over a disc');
     assert.ok(got.length > 8 && got.length <= 30);
     // The same bodies a dot further on: the same names, each where it was against its body.
     const next = V.namesShown(all.map((n) => ({ ...n, x: n.x + 1 })), W, H, got);
@@ -362,7 +380,7 @@ test('sizes enlarged: no two bodies meet, every moon beside its planet, each lin
   }
 });
 
-test('a world\'s face as a ball: the light of what each place stands for, from a picture of any size', () => {
+test('a world\'s face as a ball: the light of what each place stands for, from a picture of any size; its colour from afar is its map\'s under its air', () => {
   const lin = (v: number) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
   const W = 2048, H = 1024, px = new Uint8ClampedArray(W * H * 4);
   // (Black and white by turns to the west, red to the east.)
@@ -374,4 +392,9 @@ test('a world\'s face as a ball: the light of what each place stands for, from a
   near(at(10, 100)[0], 0.47, 0.005, 'half the light, not half the number'); near(at(400, 100)[0], red, 0.005); near(at(400, 100)[1], green, 0.002);
   near(f.mean[0], (0.47 + red) / 2, 0.005); near(f.mean[1], (0.47 + green) / 2, 0.005);
   for (const [w, h] of [[300, 150], [512, 256], [7, 3]]) { const p = new Uint8ClampedArray(w * h * 4).fill(128), k = faceOf({ width: w, height: h, data: p }); assert.ok(k.data.every((v, i) => v === (i % 4 === 3 ? 255 : k.data[0]))); near(lin(k.data[0]), ((30 + 18 * 0.6) * 1.1) / 255, 0.003); }
+  // (Without air its ground's own colour; the more air, the bluer; as bright as white, its light apart.)
+  const mean: Vec3 = [0.3, 0.2, 0.1], lum = (c: Vec3) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], bare = V.afar(mean, [0, 0, 0]);
+  near(lum(bare.hue), 1, 1e-12); near(bare.albedo, lum(mean), 1e-12); near(bare.hue[0] / bare.hue[2], 3, 1e-9);
+  const under = (bar: number) => V.airDepth(inventedWorld({ name: '', R: 6371, tiltDeg: 0, dayHours: 24, yearDays: 365, au: 1, locked: false, pressureBar: bar, gravityEarth: 1, scaleHeightKm: 8, star: { lightSun: 1, teffK: 5772, S: 1, seed: 1 } })), blue = [0, 0.3, 1, 3].map((p) => { const a = V.afar(mean, under(p)); near(lum(a.hue), 1, 1e-12); return a.hue[2] / a.hue[0]; });
+  assert.deepEqual(under(0), [0, 0, 0]); assert.ok(blue.every((b, i) => !i || b > blue[i - 1]), JSON.stringify(blue));
 });
