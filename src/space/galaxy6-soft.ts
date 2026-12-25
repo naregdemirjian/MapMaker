@@ -11,7 +11,7 @@ import type { Foundation6 } from './galaxy6-foundation.ts';
 import { FULL_VS, HEAD, LAID, NOISE, PAST_MAP, TOLD } from './galaxy6-glsl.ts';
 import { AGES_LIT, along, clusterLight, faintestYoung, farther, LINE, LINE_SEEN, small6, SUNS, thinFar, THIN_FULL } from './galaxy6-light.ts';
 import * as M from './galaxy6-make.ts';
-import { Staged6, type Maps6 } from './galaxy6-making.ts';
+import { type Bare6, Staged6, type Maps6 } from './galaxy6-making.ts';
 import { youngShare } from './galaxy6-photo-stars.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
 import { areaOf, bornIn, LEVEL6, type Laid6 } from './galaxy6-touches.ts';
@@ -164,7 +164,7 @@ export class Soft6 extends Staged6 {
     // (births by an amount of their own: the rings'; what is painted by hand, D3023)
     const starry = starsOf(s), painted = paintsOf(s), extra = !!f.born || starry.length > 0, over = (k: 0 | 1): number => starry.reduce((t, l) => t + l.much[k] * areaOf(l.stroke), 0) / (2 * EXT) ** 2, given = givenBy(s, (2 * EXT) / L, [f.born?.mean ?? 0, over(0), over(1)]);
     const pass = (into: Pic, fs: string, values: Parameters<Card6['pass']>[4], weight = 1, layer = 0): MakeJob<MakeKind> => card.pass('cells', into, FULL_VS, fs, values, weight, layer), one = (p: Pic): Pic => this.keep(p), cellOf = (n: number): number => (2 * EXT) / n;
-    let plan: Pic, sheet: Pic, more: Pic, lights: Pic, bends: Pic, column: Pic, young: Pic, gas: Pic, haze: Pic, light: Pic;
+    let plan: Pic, sheet: Pic, more: Pic, lights: Pic, bends: Pic, column: Pic, young: Pic, gas: Pic, haze: Pic, light: Pic; const bare: Bare6 | null = s.strokes || s.older ? {} : null;
     this.stages = [
       ['soft gas', 0.4, () => {
         plan = this.four(f.plan); sheet = this.four(f.sheet); more = this.four(f.more); lights = this.four(f.lights); const b = Math.round(Math.sqrt(f.bends.length / 2)); bends = one(card.pic(b, b, gl.RG16F, true, f.bends));
@@ -180,24 +180,34 @@ export class Soft6 extends Staged6 {
         const few = L / 2, uneven = f.uneven.map((v) => this.four(v)), expect = one(card.layers(L, extra ? 4 : 3, last + 1)), free = card.pic(few, few, gl.R16F, false), tmp = card.pic(few, few, gl.R16F, false), broad = one(card.pic(few, few, gl.R16F, true)), thin = one(card.layers(L, 1, last + 1));
         young = one(card.layers(L, 1, last + 1)); gas = one(card.pic(N, N, gl.RGBA16F, true)); haze = one(card.pic(L, L, gl.RGBA16F, true)); light = one(card.pic(L, L, gl.RGBA16F, true));
         const m = f.born ? Math.round(Math.sqrt(f.born.map.length)) : 0, born = f.born ? card.pic(m, m, gl.R16F, true, f.born.map) : null;
-        const births = { u_col: column, u_more: more, u_power: s.births.power, u_top: f.top }, apart = (g: number): number => s.births.uneven * Math.max(1 - (AGES[Math.min(g, 9)] + AGES[Math.min(g + 1, 10)]) / 500, 0.6), sum = (LINE * LINE_SEEN * given.born) / pc2, loose = M.looseIn(s), wanted = (): Record<string, Value> => wantedValues(s, { sheet, more }, o.ly, LEAVES), kept = keptMap(card, s, painted, few, () => column, wanted), lain = lainMap(card, painted, few, () => wantedValues(s, { sheet, more }, o.ly, [1, 0, 0]));
+        // (D3023: the galaxy as it was before anything was painted, small, by which the camera sets itself)
+        const l = L / 2, n = N / 2, alone = s.strokes ? { young: one(card.layers(l, 1, last)), thin: one(card.layers(l, 1, last)), given: givenBy(s, (2 * EXT) / L, [f.born?.mean ?? 0, 0, 0]) } : null; if (alone) { bare!.gas = one(card.pic(n, n, gl.RGBA16F, true)); bare!.haze = one(card.pic(l, l, gl.RGBA16F, true)); } if (s.older) bare!.light = one(card.pic(l, l, gl.RGBA16F, true));
+        const births = { u_col: column, u_more: more, u_power: s.births.power, u_top: f.top }, apart = (g: number): number => s.births.uneven * Math.max(1 - (AGES[Math.min(g, 9)] + AGES[Math.min(g + 1, 10)]) / 500, 0.6), loose = M.looseIn(s), wanted = (): Record<string, Value> => wantedValues(s, { sheet, more }, o.ly, LEAVES), kept = keptMap(card, s, painted, few, () => column, wanted), lain = lainMap(card, painted, few, () => wantedValues(s, { sheet, more }, o.ly, [1, 0, 0]));
+        // (the young stars' light, the dust and its glow, hydrogen's thin glow, the haze, from the gas as it lies when they are drawn)
+        const shine = (to: { young: Pic; gas: Pic; thin: Pic; haze: Pic }, by: typeof given, more_: boolean, kept?: Pic, lain?: Pic): MakeJob<MakeKind>[] => {
+          const wide = to.young.w, end = Math.log2(wide), sum = (LINE * LINE_SEEN * by.born) / pc2;
+          return [
+            pass(to.young, more_ ? YOUNG_MORE_FS : YOUNG_FS, () => ({ ...(more_ ? { u_extra: by.more } : {}), u_expect: expect, u_col: column, u_dense: DENSE, u_times: by.n, u_time: by.time, u_give: by.give, u_cross: (SPIN * s.births.cross) / 0.2, u_last: last, u_counts: [...s.births.lightOut, s.births.light], u_size: [wide, wide] }), 24), card.once(() => card.meaned(to.young)),
+            pass(to.gas, DUST_FS, () => ({ ...M.laidValues(s, { sheet, more }), ...M.toldValues(s, o.ly), u_col: column, u_young: to.young, u_leaf: M.LEAVES, u_leaves: LEAVES, u_deep: M.threads(s, cellOf(M.FINE)).deep, u_threaded: THREADED, u_glow: (1 - loose) * sum, u_last: end }), 4),
+            pass(to.thin, thinBy(!!kept, !!lain), () => ({ ...(kept ? { u_kept: kept } : {}), ...(lain ? { ...M.toldValues(s, o.ly), u_lain: lain, u_more: more } : {}), u_gas: to.gas, u_young: to.young, u_far: thinFar(s.unit).map((v) => Math.log2((1.5 * v) / cellOf(wide))), u_last: end, u_full: Math.max(FULL, crowded(s)), u_half: HALF * 0.1 }), 3), card.once(() => card.meaned(to.thin)),
+            pass(to.haze, HAZE_FS, () => ({ u_src: to.thin, u_last: end, u_thin: loose * sum, u_kept: 1 - (1 - s.thrown.share) * youngShare(faintest) }), 2),
+          ];
+        };
         return [
           pass(free, FREE_FS, () => ({ ...births, u_size: [few, few] })), ...M.blurJobs(card, free, tmp, broad, [0.45 / cellOf(few), 0, 0, 0]),
           ...[0, 1, 2].map((l) => pass(expect, EXPECT_FS, () => ({ ...births, u_freed: freed(s), u_uneven: uneven[l], u_broad: broad, u_apart: [0, 1, 2, 3].map((c) => apart(l * 4 + c)) }), 2, l)), ...(born ? [pass(expect, RINGED_FS, () => ({ u_born: born, u_size: [L, L] }), 1, 3)] : []),
           ...squaresJob(card, expect, STARRY_FS, starry, 'add', undefined, 3), card.once(() => { card.meaned(expect); card.free(free, tmp, born); }),
+          ...(alone ? [...shine({ ...alone, gas: bare!.gas!, haze: bare!.haze! }, alone.given, !!f.born), card.once(() => this.letGo(alone.young, alone.thin))] : []),
           // (what is painted of gas, once the galaxy's own births have been told from its own)
           ...(kept?.jobs ?? []), ...(lain?.jobs ?? []), ...painted.flatMap(({ clear, list }) => (clear ? squaresJob(card, column, LEFT_FS, list, 'times') : squaresJob(card, column, THICK_FS, list, 'add', wanted))),
-          pass(young, extra ? YOUNG_MORE_FS : YOUNG_FS, () => ({ ...(extra ? { u_extra: given.more } : {}), u_expect: expect, u_col: column, u_dense: DENSE, u_times: given.n, u_time: given.time, u_give: given.give, u_cross: (SPIN * s.births.cross) / 0.2, u_last: last, u_counts: [...s.births.lightOut, s.births.light], u_size: [L, L] }), 24), card.once(() => card.meaned(young)),
-          pass(gas, DUST_FS, () => ({ ...M.laidValues(s, { sheet, more }), ...M.toldValues(s, o.ly), u_col: column, u_young: young, u_leaf: M.LEAVES, u_leaves: LEAVES, u_deep: M.threads(s, cellOf(M.FINE)).deep, u_threaded: THREADED, u_glow: (1 - loose) * sum, u_last: last }), 4),
-          pass(thin, thinBy(!!kept, !!lain), () => ({ ...(kept ? { u_kept: kept.pic } : {}), ...(lain ? { ...M.toldValues(s, o.ly), u_lain: lain.pic, u_more: more } : {}), u_gas: gas, u_young: young, u_far: thinFar(s.unit).map((v) => Math.log2((1.5 * v) / cellOf(L))), u_last: last, u_full: Math.max(FULL, crowded(s)), u_half: HALF * 0.1 }), 3), card.once(() => { card.meaned(thin); card.free(kept?.pic, lain?.pic); }),
-          pass(haze, HAZE_FS, () => ({ u_src: thin, u_last: last, u_thin: loose * sum, u_kept: 1 - (1 - s.thrown.share) * youngShare(faintest) }), 2),
-          M.lightJob(card, s, lights, light, o.ly), ...olderJobs(card, s, light),
+          ...shine({ young, gas, thin, haze }, given, extra, kept?.pic, lain?.pic), card.once(() => card.free(kept?.pic, lain?.pic)),
+          M.lightJob(card, s, lights, light, o.ly), ...(bare?.light ? [M.lightJob(card, s, lights, bare.light, o.ly)] : []), ...olderJobs(card, s, light),
         ];
       }],
       ['made', 0, () => {
         const none = (): Pic => one(card.pic(1, 1, gl.RGBA32F, false)), clouds = one(card.pic(1, 1, gl.R16F, true, new Float32Array([(0.06 / s.unit) * o.ly])));
         this.letGo(plan, sheet, bends, lights, column);
-        this.made = { ly: o.ly, half: EXT * o.ly, unit: s.unit, gas, clouds, light, haze, faintest, list: { list: none(), keys: one(card.pic(1, 1, gl.RG32UI, false)), wide: 1, n: 0, young: 0 }, glow: 1, born: given.born, warp: M.discWarp(s), more, dust: new Float32Array(0), births: NOTHING, close: null };
+        this.made = { ly: o.ly, half: EXT * o.ly, unit: s.unit, gas, clouds, light, haze, faintest, list: { list: none(), keys: one(card.pic(1, 1, gl.RG32UI, false)), wide: 1, n: 0, young: 0 }, glow: 1, born: given.born, warp: M.discWarp(s), more, dust: new Float32Array(0), ...(bare ? { bare } : {}), births: NOTHING, close: null };
         return [];
       }],
     ];

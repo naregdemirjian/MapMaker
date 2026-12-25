@@ -103,22 +103,23 @@ export const burstIn = (far: number | undefined, lat: number, high: number): rea
  * What the camera sets itself to for a small picture of the whole galaxy (all its light smooth; four numbers a cell: red,
  * green, blue, the young stars' light), one cell of it for 4 by 4 pixels of a map 1,118 pixels high. The same rules as the
  * developing's own (Tone6), on the processor. `by`: the picture is so many times smaller still (4 at the most). `burst`: how
- * far, across and up from the middle (pixels), a burst of stars in the middle shows. `painted`: how much of each place of the
- * plane is painted by hand (galaxy6-touches.ts, `coveredIn`), and the height the picture is taken from.
+ * far, across and up from the middle (pixels), a burst of stars in the middle shows. `ringed`: how much of each place of the
+ * plane is lit by its rings (galaxy6-touches.ts, `coveredIn`), and the height the picture is taken from. `set`: the camera is
+ * set already, and only what is bright is still to be held back (that of a galaxy with something painted in it).
  */
-export function measured(a: Float32Array, w: number, h: number, print: Print6 = PLAIN_PRINT, by = 1, burst?: readonly [number, number], painted?: { plane: Float32Array; lat: number } | null): { level: number; share: number } {
+export function measured(a: Float32Array, w: number, h: number, print: Print6 = PLAIN_PRINT, by = 1, burst?: readonly [number, number], ringed?: { plane: Float32Array; lat: number } | null, set?: number): { level: number; share: number } {
   const n = 4 / by, bw = Math.floor(w / n), bh = Math.floor(h / n), blocks = new Float32Array(bw * bh * 4);
   for (let j = 0; j < bh * n; j++) for (let i = 0; i < bw * n; i++) { const o = 4 * (Math.floor(j / n) * bw + Math.floor(i / n)), c = 4 * (j * w + i); for (let q = 0; q < 4; q++) blocks[o + q] += a[c + q] / (n * n); }
   const inBurst = burst && ((k: number): boolean => (((k % bw) + 0.5 - bw / 2) * n / burst[0]) ** 2 + ((Math.floor(k / bw) + 0.5 - bh / 2) * n / burst[1]) ** 2 < 1);
-  const level = armsLight(blocks, inBurst, painted ? paintedIn(painted.plane, longLens(painted.lat, -60, 0, w, h), n) : undefined), film = curveOf(print), { dark } = film, logs = new Float32Array(w * h), two = new Float32Array(w * h);
+  const level = set ?? armsLight(blocks, inBurst, ringed ? litIn(ringed.plane, longLens(ringed.lat, -60, 0, w, h), n) : undefined), film = curveOf(print), { dark } = film, logs = new Float32Array(w * h), two = new Float32Array(w * h);
   for (let c = 0; c < logs.length; c++) { const v = Math.log(Math.max((a[4 * c] + a[4 * c + 1] + a[4 * c + 2]) / 3, 0) / level + dark + 1e-9); logs[c] = v; two[c] = v * v; }
   // (the mean that keeps edges: He and others 2010)
   const m = square(logs, w, h, by), v = square(two, w, h, by), A = new Float32Array(w * h), B = new Float32Array(w * h);
   for (let c = 0; c < A.length; c++) { const q = Math.max(v[c] - m[c] * m[c], 0); A[c] = q / (q + DEVELOP.edge); B[c] = m[c] * (1 - A[c]); }
   const a2 = square(A, w, h, by), b2 = square(B, w, h, by); return { level, share: heldShare(a2.map((x, c) => x * logs[c] + b2[c]), 0, 1, film) };
 }
-/** How much of what each block of a picture (`n` pixels) shows of the plane is painted by hand, by the disc's light there. */
-function paintedIn(plane: Float32Array, e: Eye6, n: number): Float32Array {
+/** How much of what each block of a picture (`n` pixels) shows of the plane is lit by rings, by the disc's light there. */
+function litIn(plane: Float32Array, e: Eye6, n: number): Float32Array {
   const bw = Math.floor(e.width / n), bh = Math.floor(e.height / n), side = Math.round(Math.sqrt(plane.length)), on = new Float32Array(bw * bh), all = new Float32Array(bw * bh);
   for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
     const x = ((i + 0.5) / side) * 2 * EXT - EXT, y = ((j + 0.5) / side) * 2 * EXT - EXT, r = Math.hypot(x, y); if (r > RADIUS) continue;

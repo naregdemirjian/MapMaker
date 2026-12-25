@@ -156,12 +156,13 @@ export const birthsOf = (s: Make6, g: BirthGround, now: GasMap, past: readonly G
  * hundred parsecs, in a handful of sub-groups strewn along a crooked, drawn-out patch. Each cluster of that age stays
  * where it was born with the share that stands alone; and each, by a weight of its own (few heavy, many light), draws
  * others about it. (The kit gave each a parent out of all; here the parent draws its own by its key, so that a change in
- * one place moves nothing in another.)
+ * one place moves nothing in another.) `grown`: all the clusters under this age instead, in loose groups of one age each,
+ * the wider the older: the stars painted with Stars (D3023), which without them were smoke.
  */
-export function together(s: Make6, c: Clusters6, from: number, to: number, cap: number): Clusters6 {
+export function together(s: Make6, c: Clusters6, from: number, to: number, cap: number, grown = 0): Clusters6 {
   const b = s.births, lot = s.lot * 1000 + 2500, all: number[] = [], Q = 128, h = new Float32Array(Q * Q), cellOf = (v: number): number => Math.min(Math.max(Math.floor(((v + EXT) / (2 * EXT)) * Q), 0), Q - 1);
   // (all of the first three groups, and those of the fourth under 15 million years)
-  for (let i = 0; i < to; i++) if (i < from || c.age[i] < TOGETHER) all.push(i);
+  if (grown) { to = c.n; for (let i = 0; i < to; i++) if (c.age[i] < grown) all.push(i); } else for (let i = 0; i < to; i++) if (i < from || c.age[i] < TOGETHER) all.push(i);
   for (const i of all) h[cellOf(c.y[i]) * Q + cellOf(c.x[i])]++;
   // a complex is as rich as its neighbourhood allows
   const near = soften(h, Q, 1.5), at = all.map((i) => near[cellOf(c.y[i]) * Q + cellOf(c.x[i])]), usual = quantile(at, 0.75) || 1, U = (k: number, m: number): number => uni(k | 0, m, 0, lot), G = (k: number, m: number): number => gauss(k | 0, m, 0, lot + 1);
@@ -169,11 +170,11 @@ export function together(s: Make6, c: Clusters6, from: number, to: number, cap: 
   // (a complex is some tens of parsecs deep, as its layer is: all at one height they lay in a row like beads, seen from low down, D3020)
   const deep = 0.05 / s.unit, add: number[][] = [], gone = new Uint8Array(to);
   all.forEach((i, q) => {
-    const k = c.key[i], many = poisson(weight[q] * share, U(k, 1)), th = Math.PI * G(k, 0), long = b.size * Math.exp(0.5 * G(k, 1)) * (Math.max(many, 1) / USUAL) ** b.grow, bend = G(k, 2);
+    const k = c.key[i], many = poisson(weight[q] * share, U(k, 1)), th = Math.PI * G(k, 0), loose = grown ? 1 + c.age[i] / 60 : 1, long = loose * b.size * Math.exp(0.5 * G(k, 1)) * (Math.max(many, 1) / USUAL) ** b.grow, bend = G(k, 2);
     for (let m = 0; m < many; m++) {
-      const me = hsh(k | 0, m, 7, lot + 2), sub = Math.min(Math.ceil(Math.log(U(me, 0)) / Math.log(1 - 0.28)), 9), hs = hsh(k | 0, sub, 8, lot + 3), t0 = G(hs, 0), t1 = G(hs, 1), wide = b.sub * Math.exp(0.4 * G(hs, 2));
+      const me = hsh(k | 0, m, 7, lot + 2), sub = Math.min(Math.ceil(Math.log(U(me, 0)) / Math.log(1 - 0.28)), 9), hs = hsh(k | 0, sub, 8, lot + 3), t0 = G(hs, 0), t1 = G(hs, 1), wide = loose * b.sub * Math.exp(0.4 * G(hs, 2));
       const u = long * t0 + wide * G(me, 1), v = 0.38 * long * t1 + 0.25 * long * (t0 * t0 - 1) * bend + wide * G(me, 2);
-      add.push([c.x[i] + u * Math.cos(th) - v * Math.sin(th), c.y[i] + u * Math.sin(th) + v * Math.cos(th), c.z[i] + Math.min(0.35 * long, deep) * G(hs, 3) + 0.7 * Math.min(wide, deep) * G(me, 3), (c.mass[i] < 0 ? -1 : 1) / (1 - U(me, 3) * (1 - 1 / b.heavy)), Math.max(TOGETHER * U(me, 4), 0.05), me]);
+      add.push([c.x[i] + u * Math.cos(th) - v * Math.sin(th), c.y[i] + u * Math.sin(th) + v * Math.cos(th), c.z[i] + Math.min(0.35 * long, deep) * G(hs, 3) + 0.7 * Math.min(wide, deep) * G(me, 3), (c.mass[i] < 0 ? -1 : 1) / (1 - U(me, 3) * (1 - 1 / b.heavy)), grown ? c.age[i] * (1 + 0.2 * U(me, 4)) : Math.max(TOGETHER * U(me, 4), 0.05), me]);
     }
     if (U(k, 2) < b.complexes) gone[i] = 1;
   });
@@ -184,9 +185,9 @@ export function together(s: Make6, c: Clusters6, from: number, to: number, cap: 
   let q = 0;
   const put = (v: readonly number[]): void => { if (q >= n) return; out.x[q] = v[0]; out.y[q] = v[1]; out.z[q] = v[2]; out.mass[q] = v[3]; out.age[q] = v[4]; out.key[q] = v[5]; q++; };
   const row = (i: number): number[] => [c.x[i], c.y[i], c.z[i], c.mass[i], c.age[i], c.key[i]];
-  add.forEach(put);
+  for (const v of add) if (!grown || v[4] < 30) put(v);
   for (const i of keep) if (c.age[i] < 30) put(row(i));
-  out.young = q;
+  out.young = q; if (grown) for (const v of add) if (v[4] >= 30) put(v);
   for (const i of keep) if (c.age[i] >= 30) put(row(i));
   return out;
 }

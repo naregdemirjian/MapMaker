@@ -10,6 +10,9 @@ import { groundKey, landKey, studioPlan, type Plan6 } from '../src/space/galaxy6
 import { EXT, HIDES, RADIUS, type Make6 } from '../src/space/galaxy6-settings.ts';
 import { areaOf, bornIn, coverAt, coveredIn, COVERED, farthest, laidBy, LEVEL6, paintedClusters, strokesOf, tilesOf, withPainted, type Stroke6 } from '../src/space/galaxy6-touches.ts';
 import { keptMap, paintsOf } from '../src/space/galaxy6-touches-make.ts';
+import { measured } from '../src/space/galaxy6-view-eye.ts';
+import { atUsual, type Held6 } from '../src/space/galaxy6-photo.ts';
+import type { Pic } from '../src/space/galaxy6-card.ts';
 import { designSet, newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { ringAt } from '../src/space/galaxy-ring-light.ts';
 import { addRing, setRing } from '../src/space/galaxy-rings.ts';
@@ -146,9 +149,16 @@ test('the strokes are laid in the order they were painted: Clear takes what was 
   assert.deepEqual(p.map((x) => [x.clear, x.list.length]), [[false, 2], [true, 1], [false, 1]]); assert.ok(p[0].list[0].much[0] > 1.9 * p[2].list[0].much[0]);
 });
 
-test('how much of the plane is painted over, so that the exposure goes by the rest', () => {
-  assert.equal(coveredIn(studioPlan(BASE).s), null); const p = studioPlan(addTouch(BASE, stroke({ what: 'birth', size: 6000 }))), c = coveredIn(p.s)!, k = p.s.strokes!.list[0], at = (x: number, y: number): number => c[Math.floor(((y + EXT) / (2 * EXT)) * COVERED) * COVERED + Math.floor(((x + EXT) / (2 * EXT)) * COVERED)];
-  assert.ok(at(k.x[1], k.y[1]) > 0.8, 'on it'); assert.equal(at(-k.x[1], -k.y[1]), 0, 'elsewhere');
+test('the camera sets itself by the galaxy as it is without what is put in by hand', () => {
+  // (its rings: by the rest of the plane)
+  assert.equal(coveredIn(studioPlan(BASE).s), null); const g = ringedGalaxy(1), c = coveredIn(g.p.s)!, off = 1 + (5 * g.wide) / mean(g.at.map(([x, y]) => Math.hypot(x, y))), lit = (out: number): number[] => g.at.map(([x, y]) => here(c, COVERED, x * out, y * out));
+  assert.ok(mean(lit(1)) > 0.4, 'on it'); assert.equal(Math.max(...lit(off)), 0, 'elsewhere');
+  // (what is painted: by the maps from before it, whatever a stroke has changed; a galaxy with nothing painted is seen as it is)
+  const pic = (w: number): Pic => ({ w }) as Pic, plain = { gas: pic(1), haze: pic(2), light: pic(3), facts: { glow: 5, own: null } } as unknown as Held6, bare = { gas: pic(4), haze: pic(5), glow: 6 }, seen = atUsual({ ...plain, tint: pic(7), bare });
+  assert.equal(atUsual(plain), plain); assert.deepEqual([seen.gas.w, seen.haze.w, seen.light.w, seen.tint, seen.facts.glow], [4, 5, 3, null, 6]); assert.equal(atUsual({ ...plain, bare: { light: pic(8) } }).light.w, 8);
+  // (and what is bright in what is painted is held back all the same)
+  const w = 120, h = 70, light = (much: number): Float32Array => Float32Array.from({ length: w * h * 4 }, (_, i) => { const x = (i >> 2) % w - 60, y = Math.floor(i / 4 / w) - 35; return Math.exp(-(x * x + y * y) / 300) + (Math.hypot(x - 24, y) < 7 ? much : 0); });
+  const was = measured(light(0), w, h, undefined, 4), is = measured(light(60), w, h, undefined, 4, undefined, null, was.level); assert.equal(is.level, was.level); assert.ok(is.share < 0.8 * was.share, `${is.share} for ${was.share}`);
 });
 
 test('four hundred strokes are worked out in a moment', () => {

@@ -9,6 +9,7 @@ import { BLOCK, FULL_VS, PARCEL_FS } from './galaxy6-glsl.ts';
 import { blurJobs, carryValues, type Gas6, type Ground6, laidValues, meanBy, SUB, threads, toldValues } from './galaxy6-make.ts';
 import { EXT, HIDES, type Make6 } from './galaxy6-settings.ts';
 import { type Laid6, LEVEL6, type Stroke6, type Tiles6, TILES_ROW, PIECES_ROW, tilesOf } from './galaxy6-touches.ts';
+import { COARSER_FS } from './galaxy6-view-glsl.ts';
 import { BEFORE_FS, EVENED_FS, FADED_OLDER_FS, HELD_FS, KEPT_AT_FS, KEPT_FS, LEFT_FS, OLDER_FS, PAINTED_VS, REACHED_FS, TILE_VS, TINT_FS, WANTED_FS } from './galaxy6-touches-glsl.ts';
 
 /** What the strokes do to the gas, in the order they were painted: some lay gas, Clear takes away what is there. */
@@ -121,6 +122,11 @@ export function lainMap(card: Card6, paints: readonly Paint6[], n: number, wante
 }
 /** A picture of the young stars' holes, or of their light on the gas (less of that: `by`), as it is with that map (its corner and its cells in units of the plan). */
 export const keptIn = (card: Card6, kept: Pic, pic: Pic, by: 1.5 | 3, x: number, y: number, cell: number): MakeJob => card.pass('cells', pic, FULL_VS, KEPT_AT_FS, () => ({ u_kept: kept, u_by: by, u_part: [(x + EXT) / (2 * EXT), (y + EXT) / (2 * EXT), cell / (2 * EXT)] }), 1, 0, 'times');
+/** The gas of a galaxy N cells a side as the camera sets itself by it: in cells up to four times as wide. */
+export function smallerGas(card: Card6, gas: () => Pic, N: number): { pic: Pic; jobs: MakeJob[] } {
+  const gl = card.gl, steps: Pic[] = []; for (let n = N / 2; steps.length < 2 && (n >= 256 || !steps.length); n /= 2) steps.push(card.pic(n, n, gl.RGBA16F, true));
+  return { pic: steps[steps.length - 1], jobs: [...steps.map((p, i) => card.pass('cells', p, FULL_VS, COARSER_FS, () => ({ u_from: i ? steps[i - 1] : gas() }), 5)), card.once(() => card.free(...steps.slice(0, -1)))] };
+}
 /** Cells a side of the map of a galaxy's tints. */
 const TINTED = 2048;
 /** The map of a galaxy's tints (each colour by how much of it lies there, and how much), a later one over those before it; null: none is painted. */

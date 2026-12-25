@@ -104,16 +104,21 @@ export class Ready6 {
   /** The exposure from some of the heights, each from a small picture with all the light smooth. */
   private meterAt(which: readonly number[]): PhotoJob[] {
     if (!which.length) return [];
-    const { card, h } = this, gl = card.gl, rays = { ...atUsual(this.coarse[1] ?? this.coarse[0] ?? h), tint: null };          // (a tint keeps the light's brightness: it does not set the exposure)
-    const smooth = { ...leftOf({ old: 9, aged: 9, young: h.faintest }, 0, h.facts.thrown) }, painted = coveredIn(this.s);
+    const { card, h } = this, gl = card.gl, seen = this.coarse[1] ?? this.coarse[0] ?? h, rays = atUsual(seen), all = seen.bare ? atUsual({ ...seen, bare: undefined }) : null;
+    const smooth = { ...leftOf({ old: 9, aged: 9, young: h.faintest }, 0, h.facts.thrown) }, plane = coveredIn(this.s), { level, share } = this.meter;
     return [
       ...which.flatMap((i) => {
         this.met.add(i);
         // (the soft picture's from a smaller one; but not edge on: the disc would be a pixel thick there and taken for twice as bright, and the picture come out dark)
         const by = this.faint && METERED[i] ? 4 : 1, w = Math.round(479 / by), high = 280 / by, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false);
+        const taken = (of: Held6, then: (m: { level: number; share: number }) => void, set?: () => number): PhotoJob[] => [
+          raysJob(card, of, longLens(METERED[i], -60, 0, w, high), this.faint ? { ...PLAIN_LOOK, dust: SOFT_DUST[i] } : PLAIN_LOOK, smooth, { light, through }),
+          ...card.back(light, (a) => then(measured(a, w, high, h.facts.print, by, burstIn(h.facts.burst, METERED[i], high), plane && { plane, lat: METERED[i] }, set?.()))).map((j): PhotoJob => ({ ...j, kind: 'count' })),
+        ];
         return [
-          raysJob(card, rays, longLens(METERED[i], -60, 0, w, high), this.faint ? { ...PLAIN_LOOK, dust: SOFT_DUST[i] } : PLAIN_LOOK, smooth, { light, through }),
-          ...card.back(light, (a) => { const m = measured(a, w, high, h.facts.print, by, burstIn(h.facts.burst, METERED[i], high), painted && { plane: painted, lat: METERED[i] }); this.meter.level[i] = m.level; this.meter.share[i] = m.share; }).map((j): PhotoJob => ({ ...j, kind: 'count' })),
+          ...taken(rays, (m) => { level[i] = m.level; share[i] = m.share; }),
+          // (but what is painted is held back like all that is bright, so that it does not burn out)
+          ...(all ? taken(all, (m) => { share[i] = Math.min(share[i], m.share); }, () => level[i]) : []),
           once(() => card.free(light, through)),
         ];
       }),
@@ -124,7 +129,7 @@ export class Ready6 {
     const { card } = this, gl = card.gl, m = this.making.made!, n = Math.round(Math.sqrt(lights.length / 4)), pic = card.pic(n, n, gl.RGBA16F, true, lights); this.s = s;
     // (its plain numbers are one list for all its coarser gas)
     Object.assign(this.h.facts, heldOf(m, s).facts); for (const q of [this.few, this.all]) if (q) q.deep = ''; this.met.clear();
-    return begun<Jobs6[number]>([lightJob(card, s, pic, m.light, m.ly), ...olderJobs(card, s, m.light), once(() => card.free(pic)), ...this.tinted(), ...this.meterAt(METERED.map((_, i) => i))]);
+    return begun<Jobs6[number]>([lightJob(card, s, pic, m.light, m.ly), ...(m.bare?.light ? [lightJob(card, s, pic, m.bare.light, m.ly)] : []), ...olderJobs(card, s, m.light), once(() => card.free(pic)), ...this.tinted(), ...this.meterAt(METERED.map((_, i) => i))]);
   }
   /** What of the exposure a view needs and is not known yet: the two heights it lies between. */
   metering(e: Eye6): PhotoJob[] { return this.faint ? this.meterAt(heightsAbout(e).filter((i) => !this.met.has(i))) : []; }

@@ -185,7 +185,7 @@ export function burstNorm(s: Make6, c: Listed6, n = c.n): number {
  * All the clusters as the card takes them (`wide` to a row: places, height and mass; age and key), and what the making asks
  * of them: Suns born a year, `burstNorm`, the masses of those of 3 to 60 million years (WEIGH cells a side).
  */
-export interface Born6 { n: number; young: number; list: Float32Array; keys: Uint32Array; born: number; norm: number; recent: Float32Array; /** (D3023) Where some are painted: how many of the young, the first of them, and of all are the galaxy's own; `recent` of its own alone. */ mine?: { young: number; n: number; recent: Float32Array } }
+export interface Born6 { n: number; young: number; list: Float32Array; keys: Uint32Array; born: number; norm: number; recent: Float32Array; /** (D3023) Where some are painted: how many of the young, the first of them, and of all are the galaxy's own; `recent` and `born` of its own alone. */ mine?: { young: number; n: number; recent: Float32Array; born: number } }
 /** Clusters to a row of their list. */
 export const WIDE = 1024;
 export function packed(s: Make6, c: Listed6 & { young: number; /** So many of the young, the first of them, and of all are the galaxy's own (the others painted). */ mine?: { young: number; n: number } }): Born6 {
@@ -195,7 +195,7 @@ export function packed(s: Make6, c: Listed6 & { young: number; /** So many of th
     if (c.age[i] <= 3 || c.age[i] >= 60) continue;
     const u = Math.floor((c.x[i] + EXT) * k), v = Math.floor((c.y[i] + EXT) * k); if (u >= 0 && v >= 0 && u < WEIGH && v < WEIGH) { recent[v * WEIGH + u] += c.mass[i]; if (own && !c.held?.[i]) own[v * WEIGH + u] += c.mass[i]; }
   }
-  return { n: c.n, young: c.young, list, keys, born: bornAYear(s, c), norm: burstNorm(s, c, c.mine?.young ?? c.young), recent, ...(own ? { mine: { ...c.mine!, recent: own } } : {}) };
+  return { n: c.n, young: c.young, list, keys, born: bornAYear(s, c), norm: burstNorm(s, c, c.mine?.young ?? c.young), recent, ...(own ? { mine: { ...c.mine!, recent: own, born: bornAYear(s, c, true) } } : {}) };
 }
 /** (D3023) The galaxy's own clusters of such a list, as they were before any were painted beside them. */
 export function unpacked(b: Born6): Clusters6 {
@@ -228,10 +228,10 @@ export function lightJob(card: Card6, s: Make6, plan: Pic, out: Pic, ly: number)
 export const countsAt = (s: Make6, r: number): number => { const t = Math.min(Math.max((s.births.lightOut[0] - r) / s.births.lightOut[1], 0), 1); return s.births.light * t * t * (3 - 2 * t); };
 /** How near the map's end a painted cluster is, or past it (the card's is the same). */
 const pastMap = (x: number, y: number): number => { const [a, b] = GLSL.PAST_MAP, t = Math.min(Math.max((Math.max(Math.abs(x), Math.abs(y)) - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
-/** Suns born a year, as the clusters under ten million years tell. */
-export function bornAYear(s: Make6, c: Listed6): number {
+/** Suns born a year, as the clusters under ten million years tell (`own`: those painted by hand left out). */
+export function bornAYear(s: Make6, c: Listed6, own = false): number {
   let m = 0;
-  for (let i = 0; i < c.n; i++) if (c.age[i] < 10) m += c.mass[i] * (c.held?.[i] ? s.births.light * (1 - pastMap(c.x[i], c.y[i])) : countsAt(s, Math.hypot(c.x[i], c.y[i])));
+  for (let i = 0; i < c.n; i++) if (c.age[i] < 10 && !(own && c.held?.[i])) m += c.mass[i] * (c.held?.[i] ? s.births.light * (1 - pastMap(c.x[i], c.y[i])) : countsAt(s, Math.hypot(c.x[i], c.y[i])));
   return (m * SUNS) / 1e7;
 }
 
@@ -256,8 +256,9 @@ export function dustJobs(card: Card6, s: Make6, more: Pic, gas: Pic, like: Pic, 
  * nearness, for with it the faintest star that is drawn. `kept`: the map of what is less of
  * the last two where dust is painted (galaxy6-touches-glsl.ts, KEPT_FS); `lain`: how much gas Star birth's strokes have
  * laid (galaxy6-touches-make.ts, `lainMap`), by which the last two alone are told there: the rest of the galaxy keeps its.
+ * `alone`: of its own clusters alone, those painted by hand left out (so many of the young, the first of them, and of all).
  */
-export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, born: number, faintest: number, out: Pic, ly: number, then: (w: Weighed) => void, kept?: Pic, lain?: Pic): MakeJob[] {
+export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, born: number, faintest: number, out: Pic, ly: number, then: (w: Weighed) => void, kept?: Pic, lain?: Pic, alone?: { young: number; n: number }): MakeJob[] {
   const gl = card.gl, n = out.w, d = (2 * EXT) / n, k = n / WEIGH, cell = (PC(s) * 2 * EXT) / n, coarse = ((PC(s) * 2 * EXT) / WEIGH) ** 2, light = clusterLight(faintest), sum = LINE * LINE_SEEN * born, loose = looseIn(s);
   const raw = card.pic(n, n, gl.RGBA16F, false), tmp = card.pic(n, n, gl.RGBA16F, false), soft = card.pic(n, n, gl.RGBA16F, false), small = card.pic(WEIGH, WEIGH, gl.RGBA32F, false);
   const [near, far] = s.thrown.far.map((v) => Math.hypot(v, 0.025) / d), first = Math.min(far, 12), near0 = Math.min(near, 12), step = 3, wide = Math.hypot(0.02 + 0.6 * small6(s.unit), 0.025) / d, wide0 = Math.min(wide, 12), less = Math.min((cell / 12) ** 2, 1);          // (`less`: a small galaxy's cells are so small that a cluster's light in one is more than the picture holds)
@@ -271,10 +272,11 @@ export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, b
   // (the mean of a map weighed by itself: what most of its light has about it)
   const whole = (a: Float32Array): number => { let one = 0, two = 0; for (const x of a) { one += x; two += x * x; } return two / Math.max(one, 1e-30); };
   const over = (of: Float32Array, by: Float32Array, q: number): number => { const t = quantile(by, q), a: number[] = []; by.forEach((x, i) => { if (x > t) a.push(of[i]); }); return quantile(a, 0.5); };
+  const strew = (many: number, first = 0): MakeJob => card.points('strew', raw, GLSL.STREW_VS, GLSL.STREW_FS, many, () => ({
+    u_list: l.list, u_keys: l.keys, u_wide: l.wide, u_N: n, u_ages: AGES_LIT, u_total: light.total, u_drawn: light.drawn, u_unit: looseUnit(s.unit), u_gain: less / (cell * cell), u_young: [...s.births.lightOut, s.births.light],
+  }), { each: GLSL.STREW, first, on: first > 0 });
   return [
-    card.points('strew', raw, GLSL.STREW_VS, GLSL.STREW_FS, l.n, () => ({
-      u_list: l.list, u_keys: l.keys, u_wide: l.wide, u_N: n, u_ages: AGES_LIT, u_total: light.total, u_drawn: light.drawn, u_unit: looseUnit(s.unit), u_gain: less / (cell * cell), u_young: [...s.births.lightOut, s.births.light],
-    }), { each: GLSL.STREW }),
+    ...(alone ? [strew(alone.young), strew(alone.n - alone.young, l.young)] : [strew(l.n)]),
     // (the undrawn light as wide as its stars are strewn: in a small galaxy, where a group is wide, its few parcels would show as dots; the drawn stars' as far as the dust throws it, two ways)
     ...blurJobs(card, raw, tmp, soft, [wide0, near0, first, 0], [0, 1, 1, 1], null, 1, (1 - 0.6 * small6(s.unit)) / less),          // (in the smallest galaxies it is held back: spread so wide it would be a fog, D3022)
     ...(far > first || wide > wide0 ? blurJobs(card, soft, tmp, soft, [Math.sqrt(wide * wide - wide0 * wide0) / step, Math.sqrt(near * near - near0 * near0) / step, Math.sqrt(far * far - first * first) / step, 0], [0, 1, 2, 3], null, step) : []),

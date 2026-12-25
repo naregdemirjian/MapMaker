@@ -5,7 +5,7 @@ import { aroundJob } from './galaxy6-around.ts';
 import { bodyValues } from './galaxy6-body.ts';
 import type { Card6, MakeJob, Pic, Value } from './galaxy6-card.ts';
 import { LIFTED, type Lifted6, liftedValues, metJobs, sideValues, upTo, type Veil6 } from './galaxy6-lifted.ts';
-import type { Made6 } from './galaxy6-making.ts';
+import type { Bare6, Made6 } from './galaxy6-making.ts';
 import type { Close6 } from './galaxy6-near.ts';
 import * as GLSL from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
@@ -55,7 +55,7 @@ export interface Facts6 {
 }
 /** What a made galaxy holds on the card (the plan's section 2; lengths in light-years, light in Suns a square parsec). `near`: the finer pieces in view, in two sheets (galaxy6-near.ts). */
 export interface Held6 {
-  gas: Pic; light: Pic; haze: Pic; clouds: Pic; lifted: Lifted6 | null; near: Close6 | null; /** (D3023) The colours the user has laid over the light (galaxy6-touches-make.ts, `tintMap`), if any. */ tint?: Pic | null;
+  gas: Pic; light: Pic; haze: Pic; clouds: Pic; lifted: Lifted6 | null; near: Close6 | null; /** (D3023) The colours the user has laid over the light (galaxy6-touches-make.ts, `tintMap`), if any. */ tint?: Pic | null; /** (D3023) What of it the strokes painted by hand change, as it is without them. */ bare?: Bare6;
   /** The young clusters: where and how heavy (`list`), how old, and their keys (`keys`); `wide` to a row, `n` in all. */
   young: { list: Pic; keys: Pic; wide: number; n: number };
   /** The young stars brighter than this (V magnitude) are not in the haze: they are to be drawn. */
@@ -67,7 +67,7 @@ const THIN_DEEP = 0.12, KNOT_DEEP = 0.006;
 /** A made galaxy (galaxy6-making.ts) as the camera takes it, with the plain numbers of its plan. */
 export function heldOf(m: Made6, s: Make6): Held6 {
   return {
-    gas: m.gas, light: m.light, haze: m.haze, clouds: m.clouds, lifted: null, near: null, young: m.list, faintest: m.faintest,
+    gas: m.gas, light: m.light, haze: m.haze, clouds: m.clouds, lifted: null, near: null, young: m.list, faintest: m.faintest, ...(m.bare ? { bare: m.bare } : {}),
     facts: {
       ly: m.ly, unit: m.unit, lot: s.lot, oldDeep: s.light.depth, younger: s.light.younger, length: s.scale, warp: m.warp, thinDeep: THIN_DEEP / m.unit, knotDeep: KNOT_DEEP / m.unit, glow: m.glow, thrown: s.thrown.share, young: [...s.births.lightOut, s.births.light], strays: [s.births.from, s.births.fromW, s.births.strays], print: s.print, own: s.own ?? null, ...(s.births.born[0] > 0 ? { burst: 2.6 * s.births.core } : {}),
       // (so many Suns, and how wide the widest of the bells is that they lie in)
@@ -75,8 +75,14 @@ export function heldOf(m: Made6, s: Make6): Held6 {
     },
   };
 }
-/** The same galaxy at its kind's usual brightness: by that the camera sets itself, so that a faint one stays faint (D3021). */
-export const atUsual = (h: Held6): Held6 => (h.facts.own && (h.facts.own.dim[0] !== 1 || h.facts.own.dim[1] !== 1) ? { ...h, facts: { ...h.facts, own: { ...h.facts.own, dim: [1, 1] } } } : h);
+/**
+ * The galaxy the camera sets itself by: at its kind's usual brightness, so that a faint one stays faint (D3021); without
+ * its strokes and tints, so that nothing painted by hand makes the rest of it darker or brighter (D3023).
+ */
+export function atUsual(h: Held6): Held6 {
+  const own = h.facts.own, faint = !!own && (own.dim[0] !== 1 || own.dim[1] !== 1), { glow, ...maps } = h.bare ?? {}; if (!faint && !h.bare && !h.tint) return h;
+  return { ...h, ...maps, tint: null, facts: { ...h.facts, ...(glow === undefined ? {} : { glow }), own: faint ? { ...own, dim: [1, 1] } : own } };
+}
 /**
  * How much of the smooth lights is left when their stars are drawn one by one: the old disc's and the bulge's, the
  * middle-aged stars' (in red, green and blue); the young stars', against the haze as it is held (1, if not given).

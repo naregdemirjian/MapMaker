@@ -164,9 +164,9 @@ export class Card6 {
     gl.colorMask(true, true, true, true);
   }
 
-  /** Points without data added up in a picture (`units` of them, `each` for one unit), emptied first unless `on`. */
-  points<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, units: number, values: () => Record<string, Value>, o: { each?: number; weight?: number; on?: boolean; mask?: readonly [boolean, boolean, boolean, boolean] } = {}): MakeJob<K> {
-    const gl = this.gl, each = o.each ?? 1;
+  /** Points without data added up in a picture (`units` of them, beginning with the `first`-th, `each` for one unit), emptied first unless `on`. */
+  points<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, units: number, values: () => Record<string, Value>, o: { each?: number; weight?: number; first?: number; on?: boolean; mask?: readonly [boolean, boolean, boolean, boolean] } = {}): MakeJob<K> {
+    const gl = this.gl, each = o.each ?? 1, first = o.first ?? 0;
     return {
       kind, units, step: 1, weight: o.weight ?? 1, ready: () => this.ahead(vs, fs),
       draw: (from, n) => {
@@ -177,7 +177,7 @@ export class Card6 {
         gl.bindVertexArray(this.none);
         gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE);
         if (o.mask) gl.colorMask(...o.mask);
-        gl.drawArrays(gl.POINTS, from * each, n * each);
+        gl.drawArrays(gl.POINTS, (first + from) * each, n * each);
         gl.colorMask(true, true, true, true); gl.disable(gl.BLEND);
       },
     };
