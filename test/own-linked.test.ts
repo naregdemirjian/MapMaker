@@ -13,6 +13,7 @@ import { STAR_CLASSES, periodDays } from '../src/space/own-system.ts';
 import { definitionFromPreset, historyView, newDefinition } from '../src/planet/model/definition.ts';
 import { Pipeline } from '../src/planet/pipeline/scheduler.ts';
 import { LocalExecutor } from '../src/planet/worker/pool.ts';
+import { FOUNDATION_STAGES, adoptFoundation, foundationKey, type Foundation } from '../src/planet/foundation.ts';
 import { systemOfMap } from '../src/ui/globe-bodies.ts';
 
 /** A system with a Sun-like star and an Earth-like planet with its map. */
@@ -69,6 +70,18 @@ test('its star changed: the map stays as it is; the light and the year are offer
   assert.throws(() => takeFromSystem(w, map, 'climate'), /as its solar system has it/);
   w.applyDiffs(invertDiffs(taken.diffs));
   assert.equal(row(w, map).settings, before);
+});
+
+test('the land kept with the project stays, whichever version of the software made it; the climate does not', async () => {
+  const { w, sys, star, map } = project(), was = simOf(row(w, map))!, S = { level: 4, sea: true };
+  changeOwnBody(w, sys, star, { star: 'F' });
+  takeFromSystem(w, map, 'climate');
+  const now = simOf(row(w, map))!, p = new Pipeline(new LocalExecutor());
+  // (Read as the button reads it, for the planet as it was; a land no version of today would make.)
+  const products = Object.fromEntries(FOUNDATION_STAGES.map((stage) => [stage, { of: stage }])) as unknown as Foundation['products'];
+  adoptFoundation(p, was, S, { of: foundationKey(was, S), level: 4, products });
+  assert.equal((await p.product('tectonics', now, S)).data, products.tectonics);
+  for (const stage of ['insolation', 'temperature', 'climate', 'biomes'] as const) assert.notEqual(p.keyOf(stage, now, S), p.keyOf(stage, was, S), stage);
 });
 
 test('its orbit changed: moved, stretched, its year set by hand and freed again; the planet\'s own settings are kept', () => {

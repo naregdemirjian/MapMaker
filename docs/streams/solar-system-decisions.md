@@ -20,10 +20,11 @@ the Planet Studio).
   with the reason.
 - Each is one step of Undo. Not pressed, nothing of the map changes. A moon's map goes by its planet's star and orbit.
 
-**Checked** in the test browser, on the map, on the globe and in the system. The land's heights are the same to the last bit
-and no history is simulated again; it takes 5 seconds, a new size 22; after Undo the map is the same pixel for pixel. Pressed
-in the system and the map opened only after a new start: the same land. Test: `test/own-linked.test.ts` (it fails with the mend
-broken three ways). Pictures: `docs/research/solar-system/linked-planet-before-and-now.jpg`.
+**Checked** in the test browser: the line on the map, on its globe and in the system; pressed on the map and in the system.
+The land's heights are the same to the last bit and no history is simulated again; it takes 5 seconds, a new size 22; after
+Undo the map is the same pixel for pixel. Pressed in the system, and the map opened only after the app was loaded anew: the
+same land. Test: `test/own-linked.test.ts` (it fails with the mend broken in three ways). Pictures:
+`docs/research/solar-system/linked-planet-before-and-now.jpg`.
 
 **To know.** Land in detail has to be made again after another light (the button's hint says so). The line also shows on a map
 given another star in the Planet Studio on purpose. A difference under a fifth of a per cent is not said. A moon that keeps one
