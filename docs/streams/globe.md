@@ -365,6 +365,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   past the star to the next in 6 seconds, each wearing its own map; at the change of world nothing in the sky moves. **Before
   6b**: making a quick planet's colours and land holds the page for up to half a second at a time (`src/terrain/`, another
   area's). **Not proven**: the pace and the smoothness on a real card; two suns, hot and simulated planets in flight.
+- 25 December 2026, 04:00 UTC: **the main session's judgement of step 6a (the trial flight, D1150, D1151): it goes into the
+  app** (all three sheets looked at). The change of world cannot be seen; worlds wear their maps from a small ball on; the
+  system from outside reads at once with enlarged sizes. **For 6b**: a flight must not show bare sky for most of a second
+  (frame 3): turn sooner or keep the star or the goal in sight; from outside at true sizes the worlds are only points, so
+  the switch to enlarged sizes stands in plain view. The page held while a quick planet is made (`src/terrain/`) was passed
+  to the control room. Order as before: 5b (at work), the cause of D1084, 5c, 6b.
 
 ## What the user asked for
 
