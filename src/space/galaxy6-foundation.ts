@@ -184,7 +184,7 @@ function elsewhere(s: Make6, plan: Float32Array, more: Float32Array, Rr: Float32
   const inner = few > 0 ? bornBy(knotsOf(s)) : null, outer = few > 0 ? bornBy(scatteredOf(s)) : null, edges = few > 0 ? keptFields(N, s.lot * 1000 + 405, several([0.8, 1.6], [0.6, 0.6]), near(2))[0] : null, cb = Math.cos(s.bar.angle), sb = Math.sin(s.bar.angle), B = Math.max(s.light.barLong * s.bar.half, 3);
   for (let c = 0; c < N * N; c++) {
     // (a burst feeds on gas that has gathered there)
-    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-1.9 * q + (knots ? (7.5 * knots[c] - 4) * small : 0)); if (blaze > 0) plan[c * 4] *= 1 - 0.9 * blaze * (1 - Math.exp(-((q / (2 + 0.4 * few)) ** 2)));
+    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-1.9 * q + (knots ? (7.5 * knots[c] - 4) * small : 0)); if (blaze > 0) plan[c * 4] *= 1 - 0.9 * blaze * (1 - Math.exp(-((q / (2 + 0.4 * few + 2.5 * (1 - small))) ** 2)));
     plan[c * 4] += 50 * b.born[0] * (1 - 0.8 * blaze) * Math.exp(-((q / 1.4) ** 2)) * Math.exp((0.6 + 1.6 * blaze) * torn[c]) * (left ? left[c] : 1);
     const x = X[c] - gx, y = Y[c] - gy, u = x * c0 + y * s0, v = (y * c0 - x * s0) / b.axis[1];
     heap[c] = in_; wide[c] = Math.exp(-Math.sqrt(u * u + v * v) / b.far + 1.1 * clump[c]) * smooth((b.out - Rr[c]) / b.fade);

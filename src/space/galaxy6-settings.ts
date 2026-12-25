@@ -270,7 +270,9 @@ function shapedBy(s: Make6, h: Shape6, kind: number): void {
     Object.assign(b, { quiet: Math.max(b.quiet, 0.7 * blaze), heavy: clamp(0.03 * b.clusters, b.heavy, b.heavy * (1 + 11 * blaze)) }); g.blaze = blaze;
     Object.assign(l, { mottleOwn: l.mottleOwn * (1 - 0.6 * blaze), mottle: l.mottle * (1 - 0.6 * blaze), arm: l.arm * (1 - 0.5 * blaze), midArm: l.midArm * (1 - 0.6 * blaze) });
     // (D3024: all of the disc burst out before, some hundred million years ago: its light is those stars', blue-white, and little of it old. The burst's clusters stand as deep as it is wide, and its dust, blown through, in torn lanes)
-    Object.assign(l, { sun: l.sun * (1 - 0.6 * blaze), bar: l.bar * (1 - 0.6 * blaze), mid: l.mid * (1 + 4 * blaze) }); b.high = 0.22 * h.burst * blaze;
+    const large = blaze * (1 - small6(s.unit));
+    Object.assign(l, { sun: l.sun * (1 - 0.6 * blaze - 0.15 * large), bar: l.bar * (1 - 0.6 * blaze), mid: l.mid * (1 + 4 * blaze + large), length: l.length * (1 - 0.42 * large), depth: l.depth * (1 + large) }); b.high = 0.22 * h.burst * blaze; b.strays *= 1 - 0.75 * large;
+    Object.assign(s.lifted, { share: s.lifted.share * (1 + 0.4 * large), high: s.lifted.high * (1 + 1.2 * large) }); s.glow.gain *= 1 - 0.5 * large;
   }
   // (D3021) the body: as much light as the middle has otherwise, which is so much less; below the lens-shaped the disc goes, and with it gas, dust and births
   if (h.body) {

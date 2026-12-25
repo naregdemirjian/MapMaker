@@ -65,8 +65,8 @@ export function armsLight(blocks: Float32Array, burst?: (k: number) => boolean, 
   if (inB > 0) { const f = Math.min((BURST * b) / inB, 1), g = f + (1 - f) * few; a += g * inA; b += g * inB; a -= longer(few, (g * inB) / b) * b; }
   return Math.exp(a / b);
 }
-/** (D3024) How much longer (its logarithm) a small galaxy is exposed, so much of whose young light is a burst's. */
-const longer = (few: number, burst: number): number => 0.8 * few * burst;
+/** (D3024) How much longer (its logarithm) a galaxy is exposed, so much of whose young light is a burst's: for the disc about it, or in a small one for its threads of gas; the burst itself burns white. */
+const longer = (few: number, burst: number): number => (2.3 - 1.5 * few) * burst;
 
 /**
  * The same of a galaxy with rings (D3023; `ringed`: how much of each block they light, 0 to 1): they do not set the
