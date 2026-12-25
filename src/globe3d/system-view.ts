@@ -68,6 +68,13 @@ export const OUTSIDE_EYE = 4;
 /** The light the eye is set for: at a world (`at`: its place) its day's; outside, by where the camera is. */
 export const eyeLight = (sp: Space, at: Vec3, time: number, outside: boolean): number => lightIn(sp, at, time) * (outside && !sp.even ? OUTSIDE_EYE : 1);
 
+/**
+ * How far the eye has closed for a star's own face (0 to 1): at a star itself wholly, or it would be a plate of white;
+ * over the last part of the way there, and given up again as a flight leaves it.
+ */
+export const closedFor = (focus: { from: number; to: number; share: number }, star: (id: number) => boolean): number =>
+  Math.max(star(focus.to) ? smooth(0.6, 0.92, focus.share) : 0, star(focus.from) ? 1 - smooth(0.05, 0.35, focus.share) : 0);
+
 /** A world of a system as the globe draws it in full: its globe, and the system as it stands round it (`sys.home`: its number there). */
 export interface Seat { world: World; sys: SystemOf }
 
@@ -531,7 +538,11 @@ const goneAt = (f: Flight, share: number): number => readSmooth(f.along, ease(sh
 const placeAt = (f: Flight, c: Course, share: number, time: number): Vec3 => placeOn(f.way, endsOf(f, c, time), goneAt(f, share));
 /** What a flight comes to, for its look: the body's middle; outside, the place looked at from there. */
 const aimOf = (f: Flight, c: Course, time: number): Vec3 => (f.to ? c.stand(f.to, time)?.at ?? f.aim : f.aim);
-const lookDir = (f: Flight, c: Course, share: number, time: number): Vec3 => normalize(sub(aimOf(f, c, time), placeAt(f, c, share, time)));
+/** Which way it looks: at what it comes to; on its way out to the whole system at the body it leaves, until the system comes into the picture round that. */
+function lookDir(f: Flight, c: Course, share: number, time: number): Vec3 {
+  const p = placeAt(f, c, share, time), to = normalize(sub(aimOf(f, c, time), p)), home = !f.to && f.from ? c.stand(f.from, time) : null;
+  return home ? slerp(normalize(sub(home.at, p)), to, smooth(0.45, 0.95, share)) : to;
+}
 
 /** By when a flight has turned to what it comes to (a share of its time). */
 const TURNED = 0.52;
@@ -640,7 +651,7 @@ export function namesShown(all: readonly Named[], W: number, H: number, was: rea
     for (const [x, y] of spots) {
       const box: [number, number, number, number] = [x, y, x + n.w, y + n.h];
       if (x < 2 || y < 2 || x + n.w > W - 2 || y + n.h > H - 2 || boxes.some((b) => meets(box, b, 3))) continue;
-      if (list.some((o) => o !== n && o.rx > 2 && Math.hypot(Math.max(x - o.x, 0, o.x - box[2]) / (o.rx + 2), Math.max(y - o.y, 0, o.y - box[3]) / (o.ry + 2)) < 1)) continue;
+      if (list.some((o) => o !== n && o.rx > 2 && Math.hypot(Math.max(x - o.x, 0, o.x - box[2]) / (o.rx + 6), Math.max(y - o.y, 0, o.y - box[3]) / (o.ry + 6)) < 1)) continue;
       out.push({ id: n.id, x, y }); boxes.push(box);
       break;
     }

@@ -174,7 +174,7 @@ test('flights between random bodies of random systems: through none, no jolt, ov
 
 test('a flight out to where the whole system is seen ends in that very picture; one from there starts in it', () => {
   const rnd = lots(12), N = 160;
-  let fast = 0, flights = 0;
+  let fast = 0, flights = 0, kept = 0, saw = 0;
   for (let s = 0; s < 20; s++) {
     const sys = randomSystem(rnd), c = courseFor(sys), all = c.discs(T), b = all[Math.floor(rnd() * all.length)], w = way(rnd), start: V.Cam = { ...camera(rnd, add(b.at, scale(w, 3 * b.R))), fwd: scale(w, -1), up: normalize(cross(w, [0.3, 0.4, 0.86])) };
     const out = V.outsideCam(ownOrbits(sys, instantOf(T), 'true', 1).map((o) => o.points.map((p) => scale(p as Vec3, A.AU_KM))), ASPECT, 40 + 30 * rnd(), 20 + 40 * rnd(), 360 * rnd());
@@ -188,12 +188,14 @@ test('a flight out to where the whole system is seen ends in that very picture; 
         const cam = at(i), now = c.discs(T + (f.seconds * 1000 * i) / N);
         now.forEach((d, x) => assert.ok(passes(sub(was.eye, wasAt[x].at), sub(cam.eye, d.at)) / d.R > 0.9999, `system ${s}: through ${d.id}`));
         most = Math.max(most, (angle(was.fwd, cam.fwd) / RAD) * (N / f.seconds)); was = cam; wasAt = now;
+        // (On its way out what it leaves stays in the picture until it is a point.)
+        const d = now.find((x) => x.id === b.id)!; if (to && V.dotsOf(cam.eye, d, cam.fov, 1916) > 2) { kept++; if (V.inView(cam, ASPECT, d)) saw++; }
       }
       if (to) same(was, to, `system ${s}: its end`);
       flights++; if (most > 150) fast++;
     }
   }
-  assert.ok(flights > 24 && fast <= 0.1 * flights, `${flights} flights, ${fast} turn fast`);
+  assert.ok(flights > 24 && fast <= 0.1 * flights, `${flights} flights, ${fast} turn fast`); assert.ok(kept > 500 && saw > 0.95 * kept, `${saw} of ${kept}`);
 });
 
 test('a second click on the way: the flight turns without a jolt, and ends at the other body', () => {
@@ -232,6 +234,11 @@ test('which world is drawn in full: the largest in the picture, the one the came
   assert.equal(turns, 1); assert.equal(was, 2);
   const d: V.Disc = { id: 1, at: [0, 0, 0], R: 100, star: false };
   near(V.dotsOf([0, 0, 1000], d, 90, 2000), 1000 * (100 / Math.sqrt(1000 ** 2 - 100 ** 2)), 1e-9); assert.equal(V.dotsOf([0, 0, 50], d, 90, 2000), Infinity);
+});
+
+test('the eye closes for a star at the star itself, and nowhere else', () => {
+  const star = (id: number) => id === 1, at = (from: number, to: number, share: number) => V.closedFor({ from, to, share }, star);
+  assert.equal(at(1, 1, 1), 1); assert.equal(at(1, 1, 0), 1); assert.equal(at(2, 1, 1), 1); assert.equal(at(2, 1, 0.5), 0); assert.equal(at(1, 2, 0), 1); assert.equal(at(1, 2, 0.5), 0); assert.equal(at(2, 3, 0.9), 0); assert.equal(at(0, 0, 1), 0);
 });
 
 test('from outside: every orbit in the picture, close about it; places, orbits\' lines cut behind the camera and behind bodies', () => {
