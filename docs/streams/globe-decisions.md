@@ -3,6 +3,25 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1185. Zooming out goes on along the user's own links: star map, galaxy, and home again (25 December 2026)
+
+**Why** (the user: "the globe working with linked solar systems and all like that"; `overhaul/PLAN.md`, 21). Round a solar system of one's own
+the globe ended at twice its size, whatever map the user had linked it to.
+**What.** A solar system map linked to a star of a **3D star map** (invented, or the real nearby stars), or to a star system of a **galaxy**,
+has these maps round it, at their true distance and size: planet, moons, system, star map with its countries, lanes and names, galaxy. Each is
+drawn by its own map's code, read only, seen by the globe's camera, and laid over the next at its share (`globe-space.ts` as D448's; the
+shares: `outward.ts`). The wheel goes through them and back home; a click on a name in "Worlds", in "Go to" or Camera flies (4 to 9 s, at most
+one long journey, the home system in the picture all the way); the film's path "Out to 〈galaxy〉" is that flight. Far out a ring with
+the system's name says where home is, and a press on it goes there. It ends where the links end; without a link nothing changed.
+**Not gone out to, a plain button instead** ("Open 〈map〉", at the right place): a **flat star map with borders** (its stars have no place in
+space: the globe would have to invent their depth), and a link to "a place of its own" (tied to no star, so there is no place to be at).
+**How** (for whoever goes on): the camera's place has numbers under -1 for the maps (`levelId`), so flights, views and lists treat them as places;
+a way out is told from the system's middle, not from the galaxy's: at 10^17 km its last digits are planets wide (the first try showed only stars
+for a second and a half), and the galaxy's axes on the system's are made square to the last digit.
+**Tests**: `test/globe-outward.test.ts` (7): no jump of any share over the whole way, flights from planet, moon, giant, star and system to both
+maps, home again, the wheel there and back, a system linked no further the same as before to the last number, the links as the user makes them.
+Seen in the app: a chain of four maps, a system at Tau Ceti on the real nearby stars in the real Milky Way, a flat star map, a place of its own.
+
 ### D1175. Step 6b proved: the sheets, two films, Windows, the rest as it was; the switch taken out (25 December 2026)
 
 **Seen**: `overhaul/step6/app/`: `sheet.jpg` and `more.jpg` (made in the app, 1,916 × 1,118), `flight-true.mp4` and `flight-enlarged.mp4`

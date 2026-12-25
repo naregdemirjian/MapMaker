@@ -68,6 +68,8 @@ export interface FarCamera {
   world: string; R: number; sun: Vec3; moon: Vec3 | null; moonPole: Vec3 | null; time: number;
   /** (D666) The camera's own frame in the middle of the picture, in its pixels, where the picture shows more round it. */
   own?: [number, number];
+  /** (D1185) In a solar system of the user's own (`world` 'system': from its middle, on its axes) that is linked further out: how much of each of those maps shows, the nearest first (outward.ts). */
+  shares?: number[];
 }
 
 /** The galactic axes on the equator's (J2000, Hipparcos): rows are the way to the galaxy's middle, the way it turns at the Sun, and its north pole. */

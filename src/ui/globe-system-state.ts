@@ -5,6 +5,9 @@
 import { store } from './store.ts';
 import { faceSoon, listedOf, spaceOf, systemHere, type Face, type Sizes } from './globe-system.ts';
 import { isInventedMap } from './globe-paint.ts';
+import { outwardOf, type Outward } from './globe-outward.ts';
+import { holdingsAt, lanesFor, warsAmong } from '../space/realms.ts';
+import type { OutMap } from './globe-space.ts';
 import { inventedNow, type InventedPictures } from './globe-planet.ts';
 import { planetOf } from '../world-model/world-settings.ts';
 import { worldList, opensOn, type Row } from '../globe3d/system-view.ts';
@@ -14,10 +17,15 @@ import type { MapSpaceRow } from '../world-model/schema.ts';
 
 export { OUTSIDE };
 export type Told = NonNullable<Parameters<GlobeView['setOwnSystem']>[0]>;
-/** The system round the map open: its own map, its worlds, the one whose map is open (null: the system's own map), and what the globe is told. */
-export interface SystemNow { on: MapSpaceRow; rows: Row[]; home: number | null; lent: boolean; told: Told }
+/** The system round the map open: its own map, its worlds, the one whose map is open (null: the system's own map), (D1185) the maps further out that it is linked to, and what the globe is told. */
+export interface SystemNow { on: MapSpaceRow; rows: Row[]; home: number | null; lent: boolean; outward: Outward; out: OutRow[]; then: { id: string; from: string; name: string } | null; told: Told }
+/** (D1185) A map further out in the list of what the globe goes to: its number as the camera's place, which map, its name, and what it is. */
+export interface OutRow { id: number; map: string; name: string; kind: 'stars' | 'galaxy' }
 
 let last: { at: string; now: SystemNow | null } = { at: '', now: null };
+/** (D1185) Called when the list of the nearby stars, which a system stands among, has been read. */
+let starsRead: () => void = () => undefined;
+export const onStarsRead = (f: () => void): void => { starsRead = f; };
 /** The solar system of the user's own that the map open stands in: its own map, or that of a planet or moon of it the globe can wear. Read again only where the project has changed. */
 export function systemNow(sizes: Sizes): SystemNow | null {
   const w = store.world, space = w?.get('map_space', store.spaceId);
@@ -29,14 +37,27 @@ export function systemNow(sizes: Sizes): SystemNow | null {
 function read(space: MapSpaceRow, sizes: Sizes): SystemNow | null {
   const w = store.world!, here = systemHere(w, space);
   if (!here || (here.home !== null && !isInventedMap(space))) return null;
+  const outward = outwardOf(w, here.on, () => { last = { at: '', now: null }; starsRead(); });
   const own = spaceOf(w, here.on, sizes)!, listed = listedOf(w, here.on), maps = new Map(listed.filter((b) => b.worn).map((b) => [b.id, w.get('map_space', b.map!)!]));
   // (Of several maps of one body, the open one is the one it wears.)
-  const key = JSON.stringify([store.projectId, here.on.id, sizes, here.sys, [...maps].map(([id, m]) => [id, m.id, m.radius_m, m.settings])]);
+  const key = JSON.stringify([store.projectId, here.on.id, sizes, here.sys, [...maps].map(([id, m]) => [id, m.id, m.radius_m, m.settings]), here.on.name, outward.maps.map((m) => [m.map.id, m.level])]);
   return {
-    on: here.on, rows: worldList(listed), home: here.home, lent: !!own.lent,
-    told: { key, space: own.space, seat: own.seat, lines: own.lines, mark: (id) => { const m = maps.get(id); return m ? `${store.projectId}|${m.id}|` : null; } },
+    on: here.on, rows: worldList(listed), home: here.home, lent: !!own.lent, outward,
+    out: outward.maps.map((m) => ({ id: m.level.id, map: m.map.id, name: m.map.name, kind: m.level.kind })),
+    then: outward.then && { id: outward.then.map.id, from: outward.then.from, name: outward.then.map.name },
+    told: { key, name: here.on.name, beyond: outward.maps.map((m) => m.level), space: own.space, seat: own.seat, lines: own.lines, mark: (id) => { const m = maps.get(id); return m ? `${store.projectId}|${m.id}|` : null; } },
   };
 }
+
+/** (D1185) The maps further out as they are now: each with its own look, at History's date, its stars with those who hold them. */
+export function outwardMaps(sizes: Sizes): OutMap[] {
+  const now = systemNow(sizes), w = store.world, e = store.engine, t = store.time;
+  if (!now || !w) return [];
+  const at = `${last.at}|${t.day}|${t.ms}`;
+  if (held.at !== at) held = { at, of: now.outward.maps.map((m) => (e ? { holdings: holdingsAt(w, e, m.map.id, t), lanes: lanesFor(w, e, m.map.id, t), wars: warsAmong(w, e, t) } : {})) };
+  return now.outward.maps.map((m, i) => ({ settings: store.seenSpace(m.map)!, time: t, here: m.here, body: m.body, at: m.level.at, R: m.level.R, held: held.of[i] }));
+}
+let held: { at: string; of: OutMap['held'][] } = { at: '', of: [] };
 
 /** The rows of the list one after the other, moons after their planet. */
 export const eachRow = (rows: readonly Row[]): Row[] => rows.flatMap((r) => [r, ...r.moons]);
@@ -45,7 +66,7 @@ export const rowOf = (rows: readonly Row[], id: number | null): Row | null => ea
 /** The map of a body's planet that the globe wears (null: none). */
 export const wornMap = (s: Pick<SystemNow, 'rows'>, id: number | null): string | null => { const r = rowOf(s.rows, id); return r?.worn ? r.map : null; };
 /** Where the globe of a system's own map opens: at the world looked at there last, else as `opensOn` says, else outside. */
-export const opensAt = (s: SystemNow, was: number | undefined): number => (was === OUTSIDE && s.rows.length ? OUTSIDE : opensOn(s.rows, was ?? null) ?? OUTSIDE);
+export const opensAt = (s: SystemNow, was: number | undefined): number => (was !== undefined && was <= OUTSIDE && s.rows.length ? OUTSIDE : opensOn(s.rows, was ?? null) ?? OUTSIDE);
 
 /** The systems' worlds looked at last, by the system's map, as kept on this computer: made valid, the newest of them. */
 export function cleanPlaces(raw: unknown): Record<string, number> {

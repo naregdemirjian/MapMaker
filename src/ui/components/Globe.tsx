@@ -44,8 +44,11 @@ const LY = 9.4607304725808e12;
  */
 function whereText(alt: number, lon: number, lat: number, world: string, sys: GlobeUi['system']): string {
   const here = sys && hereIn(sys), from = here ? here.name : world === 'earth' ? 'the Earth' : world === 'invented' ? 'the planet' : world[0].toUpperCase() + world.slice(1);
-  // (D1170) In a solar system of the user's own: from outside, or at a world without a map, how far it is.
-  if (sys && !here) return `${fig(alt / 149597870.7)} au from the middle of ${sys.name}`;
+  // (D1170) In a solar system of the user's own: from outside, or at a world without a map, how far it is. (D1185) Further out in light-years, from what the camera is about.
+  if (sys && !here) {
+    const about = sys.at < OUTSIDE ? `the middle of ${sys.out.find((m) => m.id === sys.at)?.name ?? 'the map'}` : sys.at === OUTSIDE ? `the middle of ${sys.name}` : sys.rows.flatMap((r) => [r, ...r.moons]).find((r) => r.id === sys.at)?.name ?? sys.name;
+    return alt < 0.05 * LY ? `${fig(alt / 149597870.7)} au from ${about}` : `${alt < 0.95 * LY ? (alt / LY).toFixed(2) : fig(alt / LY)} light-years from ${about}`;
+  }
   if (here && !here.worn && alt < 2e6) return `${km(alt)} km from ${from}`;
   if (alt < 2e6) return `${km(alt)} km up · over ${place(lon, lat)}`;
   if (alt < 1e9) return `${fig(alt / 1e6)} million km from ${from}`;
@@ -68,6 +71,9 @@ const OUT: Record<Exclude<Reach, 'moon'>, { name: string; scroll: string; hint: 
   stars: { name: 'Out to the stars', scroll: 'out to the stars', hint: 'Stops at the nearby stars; link their map to the Milky Way to go on.' },
   galaxy: { name: 'Out to the galaxy', scroll: 'out to the galaxy', hint: 'Flies out past the planets and stars to the Milky Way in 30 seconds.' },
 };
+
+/** (D1185) The last of the user's own maps that the globe of a solar system goes out to, in the same words. */
+const lastOut = (sys: ReturnType<typeof useGlobe>['system']) => { const l = sys?.out[sys.out.length - 1]; return l ? { id: l.id, name: `Out to ${l.name}`, scroll: `out to ${l.name}`, hint: '' } : null; };
 
 const SHEET_KEY = 'mapmaker.globeSheet', HELP_KEY = 'mapmaker.globeHelpSeen';
 type Sheet = 'look' | 'films' | 'worlds';
@@ -115,11 +121,12 @@ export function GlobePanel() {
   const st = g.stats;
   const earth = g.settings.world === 'earth', solar = g.scope === 'solar' || whole;
   // (D1170) In a solar system of the user's own: the world the camera is at (or flies to), whether it wears its map, whether it is the one whose map is open.
-  const here = sys && hereIn(sys), worn = !sys || !!here?.worn, away = !!sys && (sys.flying || sys.at !== sys.home);
+  const here = sys && hereIn(sys), worn = !sys || !!here?.worn, away = !!sys && (sys.flying || sys.at !== sys.home || sys.level !== null);
   // (The Sun's and the Moon's shadows are seen in the looks the Sun lights: under the lamp there are none.)
   const sunlit = solar || !lampLit(g.settings.mapLook);
-  const far = g.far && g.settings.world !== 'invented';
-  const out = OUT[g.reach === 'moon' ? 'galaxy' : g.reach];
+  // (D1185: a solar system of the user's own goes out to the last map of the user's own that it is linked to.)
+  const far = (g.far && g.settings.world !== 'invented') || !!lastOut(sys);
+  const out = lastOut(sys) ?? OUT[g.reach === 'moon' ? 'galaxy' : g.reach];
   // (D495) On the Timeline the globe is a quiet preview: what is over it, and its clock, wait behind one faint ☰.
   const quiet = mapCalm(s.pageNow(), false, s.onStarMap).quiet;
   const moveHelp = `Drag to turn · right-drag to look around · scroll to come closer${far ? ` (or ${out.scroll})` : ''} · W A S D to fly, R F up and down, Shift faster · Space runs the clock`;
@@ -149,7 +156,7 @@ export function GlobePanel() {
               ])} data-testid="globe-go-to" title="The places to see the planet from, and the eclipses">Go to <Icon name="down" size={12} /></button>}
               <button className={`small globe-menu-button ${g.path !== 'still' ? 'on' : ''}`} disabled={!g.ready || !!sys?.flying} onClick={(e) => openAt(e, PATHS.filter((p) => (earth || !p.earth) && (!p.earth || sunlit) && (!p.far || far) && (p.id !== 'station' || worn)).map((p): MenuItem => ({
                 label: p.id === 'out' ? out.name : p.id === 'station' && !earth ? 'Ride a low orbit' : p.id === 'orbit' && wholeSeen(sys) ? 'Round the system' : p.name, checked: g.path === p.id, disabled: p.id === 'shadow' && g.eclipse?.kind !== 'solar', why: p.id === 'shadow' && g.eclipse?.kind !== 'solar' ? 'Go to an eclipse of the Sun first' : undefined,
-                run: () => setGlobePath(g.path === p.id ? 'still' : p.id), testId: `globe-path-${p.id}`,
+                run: () => (p.id === 'out' && lastOut(sys) ? flyToWorld(lastOut(sys)!.id) : setGlobePath(g.path === p.id ? 'still' : p.id)), testId: `globe-path-${p.id}`,
               })))} data-testid="globe-camera" title="The camera's paths: each starts from where the camera is; chosen again, or the camera moved, it stops">Camera <Icon name="down" size={12} /></button>
             </div>
             {earth && sunlit && g.eclipse && <EclipseNote e={g.eclipse} />}
@@ -568,8 +575,8 @@ const SPEEDS: Array<{ v: number; name: string }> = [
 ];
 /** (D1171) And those that send the worlds of a system round, where the whole of it is seen. */
 const SYSTEM_SPEEDS = [...SPEEDS, { v: 86400, name: 'A day a second' }, { v: CLOCK_OUTSIDE, name: 'Ten days a second' }];
-/** Whether the globe shows the whole of a solar system, from outside. */
-const wholeSeen = (sys: { at: number; flying: boolean } | null): boolean => !!sys && sys.at === OUTSIDE && !sys.flying;
+/** Whether the globe shows the whole of a solar system, from outside (D1185: or a map further out). */
+const wholeSeen = (sys: { at: number; flying: boolean } | null): boolean => !!sys && sys.at <= OUTSIDE && !sys.flying;
 const DAY = 86400000;
 /** The Moon's age in words (29.5 days from new to new). */
 function moonText(days: number): string {
@@ -684,7 +691,7 @@ function FilmSection() {
   // (The path the camera is put on is the film's, until another is chosen here.)
   useEffect(() => { if (g.path !== 'still') { setPath(g.path); setClock(null); } }, [g.path]);
   const f = g.film;
-  const paths = FILM_PATHS.filter((p) => (earth || !p.earth) && (!p.far || (g.far && g.settings.world !== 'invented')) && (p.id !== 'station' || worn)), path = paths.some((p) => p.id === picked) ? picked : 'still';
+  const paths = FILM_PATHS.filter((p) => (earth || !p.earth) && (!p.far || (g.far && g.settings.world !== 'invented') || !!lastOut(g.system)) && (p.id !== 'station' || worn)), path = paths.some((p) => p.id === picked) ? picked : 'still';
   const noShadow = path === 'shadow' && g.eclipse?.kind !== 'solar';
   const choose = (p: PathKind) => { setPath(p); setClock(null); };
   const clocks = whole ? [...FILM_CLOCKS, SYSTEM_SPEEDS[SYSTEM_SPEEDS.length - 1]] : FILM_CLOCKS;
@@ -695,7 +702,7 @@ function FilmSection() {
       <label className="globe-row">
         <span className="globe-row-name">Camera</span>
         <select value={path} onChange={(e) => choose(e.target.value as PathKind)} disabled={f.running} data-testid="globe-film-path">
-          {paths.map((p) => <option key={p.id} value={p.id}>{p.id === 'out' ? OUT[g.reach === 'moon' ? 'galaxy' : g.reach].name : p.id === 'orbit' && whole ? 'Round the system' : p.name}</option>)}
+          {paths.map((p) => <option key={p.id} value={p.id}>{p.id === 'out' ? (lastOut(g.system) ?? OUT[g.reach === 'moon' ? 'galaxy' : g.reach]).name : p.id === 'orbit' && whole ? 'Round the system' : p.name}</option>)}
         </select>
       </label>
       <label className="globe-row">
