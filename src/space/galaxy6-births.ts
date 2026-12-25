@@ -134,7 +134,7 @@ export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number):
         const moves = ring && ring[c] > 0 && u(4) < ring[c] ? 0 : 1, th = Math.atan2(y0, x0) + moves * ((SPIN * b.cross) / (0.2 * Math.max(r, 2)) + b.pattern * between(wander, g.n, x0, y0) + 0.001 * G(1)) * a + (own * G(2) + ((SPIN * out * V0) / Math.max(r, 1)) * Math.min(a, b.shear)) / Math.max(r, 1e-6);
         o.x[n] = r2 * Math.cos(th); o.y[n] = r2 * Math.sin(th); o.age[n] = a; o.key[n] = k;
         o.mass[n] = (moves ? 1 : -1) / (1 - u(3) * (1 - 1 / b.heavy));          // (below nothing: a ring's, for `gathered`)
-        o.z[n] = between(g.height, g.n, o.x[n], o.y[n]) * Math.exp(-a / 60) + (0.012 + 0.0003 * a) * G(3);
+        o.z[n] = between(g.height, g.n, o.x[n], o.y[n]) * Math.exp(-a / 60) + (0.012 + 0.0003 * a + (b.high ? b.high * Math.exp(-((r / (1.6 * b.core)) ** 2)) : 0)) * G(3);
       }
     }
   }

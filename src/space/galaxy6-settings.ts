@@ -8,7 +8,7 @@ import { PEANUT_SHARE } from './galaxy-side.ts';
 import { kindFades } from './galaxy-smooth.ts';
 import type { Body6 } from './galaxy6-body.ts';
 import type { FlowLaw } from './galaxy6-flow.ts';
-import { small6 } from './galaxy6-light.ts';
+import { slight, small6 } from './galaxy6-light.ts';
 import { uni } from './galaxy6-lots.ts';
 import type { Own6 } from './galaxy6-own.ts';
 import { type Print6, printOf } from './galaxy6-print.ts';
@@ -75,6 +75,8 @@ export interface Make6 {
     out: number; fade: number; from: number; fromW: number; rag: number;
     clusters: number; power: number; uneven: number; hold: number; pattern: number; own: number; cross: number; shear: number;
     complexes: number; most: number; rich: number; grow: number; size: number; sub: number; lightOut: readonly [number, number]; light: number; burst: number; burstL: number; strays: number; /** (D3022) How many stars are born away from every arm, for the most on one; how much gas on an arm gives half of that. */ apart: readonly [number, number]; /** How much of what is older than some twenty million years was never born; the heaviest cluster (1: 64 Suns). */ quiet: number; heavy: number;
+    /** (D3024, small galaxies) How far its births lie in a few very unequal regions (galaxy6-regions.ts). */ regions?: number;
+    /** (D3024) How deep a burst in the middle stands (units). */ high?: number;
     /** (Studio galaxies) The shares born in the middle, scattered, on the arms; how far the middle's reach; the scattered ones' long way and how wide they lie for it, how far. */
     born: readonly [number, number, number]; core: number; axis: readonly [number, number]; far: number;
   };
@@ -199,15 +201,21 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
   // (D3022) a small galaxy has few clusters in all, and one or two great complexes hold much of its young light, with wide gaps between
   const small = small6(u), young = 0.05 * s.births.clusters; if (small > 0) Object.assign(s.births, { most: s.births.most + (Math.max((0.1 + 0.4 * small) * young, s.births.most) - s.births.most) * small, complexes: s.births.complexes + (0.96 - s.births.complexes) * small, strays: s.births.strays * (1 - 0.7 * small), quiet: 0.95 * small, size: s.births.size * (1 - 0.7 * small), sub: s.births.sub * (1 - 0.6 * small), own: s.births.own * (1 - 0.88 * small) });
   if (small > 0) { Object.assign(s.dust, { hole: s.dust.hole * (1 + 5 * small), holeR: s.dust.holeR * (1 + 0.8 * small) }); s.glow.cap *= 1 - 0.5 * small; s.glow.ball *= 1 - 0.85 * small; s.glow.leak = 1 - 0.75 * small; }
+  // (D3024) and those few regions, very unequal, hold all its ages: nothing carries the older ones round, they only drift apart; it has hardly any dust to throw light about
+  const few = slight(u); if (few > 0) { const b = s.births; Object.assign(b, { regions: few, cross: b.cross * (1 - 0.92 * few), pattern: b.pattern * (1 - 0.6 * few), own: b.own * (1 + 0.6 * few), hold: b.hold * (1 + 24 * few) }); s.thrown.share *= 1 - 0.85 * few - 0.1 * small; }
+  // (its great holes are its shells: galaxy6-foundation.ts)
+  if (few > 0) Object.assign(s.dust, { hole: s.dust.hole * (1 - 0.65 * few), holeR: s.dust.holeR * (1 - 0.35 * small * few) });
   if (ragged) {       // no arms, little turning to draw things out, the bar off its middle, births in clumps anywhere, little dust (few metals)
     Object.assign(s.arms, { bits: 44, bitR: [0.5, 13], bitLength: [1.5, 7], bitPitch: [5, 9], bitWide: 2.2, pieces: 0 });
-    Object.assign(s.gas, { shells: 1, swirl: 0, lop: 0.35, rimRag: 0.13, bay: 0, barClear: 0, barGas: 0.6, bayThreads: 0 }); Object.assign(s.births, { from: -4, uneven: 2.1 + 0.9 * small, out: 17 });
-    s.flow.strain = 0.3; s.glow.leak = Math.min(s.glow.leak, 0.45); s.flow.innerR = [1, 1]; s.dust.kappa = 0.15 * Math.min(u, 0.4) ** 0.6; s.lifted.share = 0.9;
+    Object.assign(s.gas, { shells: 1, swirl: 0, lop: 0.35, rimRag: 0.13, bay: 0, barClear: 0, barGas: 0.6, bayThreads: 0 }); Object.assign(s.births, { from: -4, uneven: (2.1 + 0.9 * small) * (1 - 0.5 * few), out: 17 });
+    s.flow.strain = 0.3; s.glow.leak = Math.min(s.glow.leak, 0.45); s.flow.innerR = [1, 1]; s.dust.kappa = 0.15 * Math.min(u, 0.4) ** 0.6 * (1 - 0.85 * small) * (1 + 0.7 * few * (1 - small)); s.lifted.share = 0.9;
     // (its dust: few metals, wide soft wisps)
     Object.assign(s.sheet, { cloud: 1.8, wing: [0.7, 0.11], power: 0.32 });
     // (its old stars: a bright body like a bar, off the middle, that melts into the sky)
     Object.assign(s.dust, { out: 14, fade: 8 });
     Object.assign(s.light, { rag: 1, sun: 3.2, length: 0.76, mid: 0.5 * s.light.mid, bar: bar ? 120 : 0, barW: 0.3, barSoft: [0.6, 1.5, 1.3], turn: 0, dip: 0, dipQ: [1, 0, 1], off: [1.6, -0.9], heart: 2e6 / s.light.bulge, heartR: 0.012 / u });
+    // (D3024: long and broad, half of what is seen of a small one)
+    if (few > 0) { const l = s.light, much = few * (1 - small); Object.assign(l, { sun: l.sun * (1 + 1.4 * much), length: l.length * (1 + 0.25 * few), bar: l.bar * (1 + 0.15 * much), barW: l.barW * (1 + 0.35 * few), barLong: l.barLong * (1 + 0.6 * few) }); }
   }
   return s;
 }
@@ -261,6 +269,8 @@ function shapedBy(s: Make6, h: Shape6, kind: number): void {
   if (blaze > 0) {
     Object.assign(b, { quiet: Math.max(b.quiet, 0.7 * blaze), heavy: clamp(0.03 * b.clusters, b.heavy, b.heavy * (1 + 11 * blaze)) }); g.blaze = blaze;
     Object.assign(l, { mottleOwn: l.mottleOwn * (1 - 0.6 * blaze), mottle: l.mottle * (1 - 0.6 * blaze), arm: l.arm * (1 - 0.5 * blaze), midArm: l.midArm * (1 - 0.6 * blaze) });
+    // (D3024: all of the disc burst out before, some hundred million years ago: its light is those stars', blue-white, and little of it old. The burst's clusters stand as deep as it is wide, and its dust, blown through, in torn lanes)
+    Object.assign(l, { sun: l.sun * (1 - 0.6 * blaze), bar: l.bar * (1 - 0.6 * blaze), mid: l.mid * (1 + 4 * blaze) }); b.high = 0.22 * h.burst * blaze;
   }
   // (D3021) the body: as much light as the middle has otherwise, which is so much less; below the lens-shaped the disc goes, and with it gas, dust and births
   if (h.body) {

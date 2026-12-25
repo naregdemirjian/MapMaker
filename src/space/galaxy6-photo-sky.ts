@@ -3,6 +3,7 @@
 // turning the view slides them as it should, going nearer spreads them apart. Far galaxies shine through the disc, dimmed
 // by its dust. How many and how bright: by the real sky's counts for a galaxy 60 million parsecs off.
 import type { Card6, Pic } from './galaxy6-card.ts';
+import { small6 } from './galaxy6-light.ts';
 import { gauss, uni } from './galaxy6-lots.ts';
 import { middleOf, type Eye6, type Facts6, type PhotoJob } from './galaxy6-photo.ts';
 import { PLAIN_PRINT, type Print6 } from './galaxy6-print.ts';
@@ -29,16 +30,16 @@ const seed = (lot: number, star: boolean): number => 1000 * lot + (star ? 811 : 
 /** How far from its middle a law falls under NOTHING. */
 const reach = (r: number): number => Math.min(REACH, Math.ceil(r + 1.5));
 
-/** What of the sky is in the picture: SKY_NUMBERS each. `big`: how large what counts in pixels is drawn in it; `print`: how much of it a galaxy's photographs show. */
-export function skyInView(D: Float32Array, lot: number, e: Eye6, galaxies = FAR_GALAXIES, big = 1, print: Pick<Print6, 'front' | 'far'> = PLAIN_PRINT): number[] {
-  const out: number[] = [], { right: R, up: U, forward: F, width: W, height: H } = e, f = e.focal, [mx, my] = middleOf(e), far = REACH * Math.max(big, 1), share = e.sky ?? 1, few = share * print.far * galaxies, m = Math.min(D.length / 3, galaxies + share * print.front * FRONT_STARS);
+/** What of the sky is in the picture: SKY_NUMBERS each. `big`: how large what counts in pixels is drawn in it; `print`: how much of it a galaxy's photographs show; `unit`: how large the galaxy is: of a small one's sky a photograph shows but a patch, with hardly a star of our own before it, most of them pale (D3024). */
+export function skyInView(D: Float32Array, lot: number, e: Eye6, galaxies = FAR_GALAXIES, big = 1, print: Pick<Print6, 'front' | 'far'> = PLAIN_PRINT, unit = 1): number[] {
+  const out: number[] = [], { right: R, up: U, forward: F, width: W, height: H } = e, f = e.focal, [mx, my] = middleOf(e), far = REACH * Math.max(big, 1), share = e.sky ?? 1, few = share * print.far * galaxies, small = small6(unit), m = Math.min(D.length / 3, galaxies + share * print.front * FRONT_STARS * (1 - 0.88 * small));
   for (let n = 0; n < m; n++) {
     if (n === Math.ceil(few)) n = Math.max(n, galaxies); if (n >= m) break;
     const x = D[3 * n], y = D[3 * n + 1], z = D[3 * n + 2], d = x * F[0] + y * F[1] + z * F[2];
     if (d < 0.2) continue;
     const a = (f * (x * R[0] + y * R[1] + z * R[2])) / d, b = (f * (x * U[0] + y * U[1] + z * U[2])) / d;
     const px = mx + a, py = my + b; if (px < -far || py < -far || px > W + far || py > H + far) continue;
-    if (n < galaxies) farGalaxy(out, n, lot, px, py, big); else frontStar(out, n - galaxies, lot, px, py);
+    if (n < galaxies) farGalaxy(out, n, lot, px, py, big); else frontStar(out, n - galaxies, lot, px, py, small);
   }
   return out;
 }
@@ -56,9 +57,10 @@ function farGalaxy(out: number[], i: number, lot: number, x: number, y: number, 
   }
 }
 /** One star before the galaxy: many faint ones to a bright one; golden, red or blue. */
-function frontStar(out: number[], i: number, lot: number, x: number, y: number): void {
+function frontStar(out: number[], i: number, lot: number, x: number, y: number, small: number): void {
   const s = seed(lot, true), l = 1.5 * (1 - uni(i, 1, 0, s) * (1 - 800 ** -0.42)) ** (-1 / 0.42), t = uni(i, 1, 1, s), k = uni(i, 1, 2, s);
   const c = k < 0.55 ? [1, 0.7 + 0.3 * t, 0.36 + 0.72 * t] : k < 0.72 ? [1, 0.56 + 0.1 * t, 0.24 + 0.14 * t] : [0.66 + 0.22 * t, 0.82 + 0.1 * t, 1];
+  if (small > 0) for (let q = 0; q < 3; q++) c[q] += (0.9 - c[q]) * 0.6 * small;
   out.push(x, y, reach(3.5 * ((0.018 * l) / NOTHING) ** (1 / 1.7)), SKY.star, 1, 1, 0, 0, l * c[0], l * c[1], l * c[2], 0);
 }
 
@@ -96,10 +98,10 @@ void main() {
 
 /** The sky of one galaxy: its directions once, and what of it is in a view, drawn into a picture (added to what is there). */
 export class Sky6 {
-  private card: Card6; private of: Pick<Facts6, 'lot' | 'print'>; private D: Float32Array | null = null; private box: WebGLBuffer; private hand: WebGLVertexArrayObject;
+  private card: Card6; private of: Pick<Facts6, 'lot' | 'print' | 'unit'>; private D: Float32Array | null = null; private box: WebGLBuffer; private hand: WebGLVertexArrayObject;
   /** How many things were in the last picture. */
   many = 0;
-  constructor(card: Card6, of: Pick<Facts6, 'lot' | 'print'>) {
+  constructor(card: Card6, of: Pick<Facts6, 'lot' | 'print' | 'unit'>) {
     const gl = card.gl;
     this.card = card; this.of = of; this.box = gl.createBuffer()!; this.hand = gl.createVertexArray()!;
     gl.bindVertexArray(this.hand); gl.bindBuffer(gl.ARRAY_BUFFER, this.box);
@@ -113,7 +115,7 @@ export class Sky6 {
       kind: 'sky', units: 1, step: 1, weight: 1, ready: () => this.card.ahead(SKY_VS, SKY_FS),
       draw: () => {
         if (e.chart) return;
-        const p = this.card.program(SKY_VS, SKY_FS), { lot, print } = this.of, a = new Float32Array(skyInView((this.D ??= skyDirections(lot, FAR_GALAXIES, Math.ceil(FRONT_STARS * Math.max(print.front, 1)))), lot, e, FAR_GALAXIES, big, print));
+        const p = this.card.program(SKY_VS, SKY_FS), { lot, print, unit } = this.of, a = new Float32Array(skyInView((this.D ??= skyDirections(lot, FAR_GALAXIES, Math.ceil(FRONT_STARS * Math.max(print.front, 1)))), lot, e, FAR_GALAXIES, big, print, unit));
         this.many = a.length / SKY_NUMBERS;
         this.card.into(into); this.card.use(p, { u_size: [e.width, e.height], u_big: big, u_through: through, u_gain: gain });
         gl.bindVertexArray(this.hand); gl.bindBuffer(gl.ARRAY_BUFFER, this.box); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STREAM_DRAW);

@@ -10,7 +10,7 @@ import type { Close6 } from './galaxy6-near.ts';
 import * as GLSL from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
 import { bendMost, type Own6 } from './galaxy6-own.ts';
-import { farther, looseUnit, poorIn, small6 } from './galaxy6-light.ts';
+import { farther, looseUnit, poorIn, slight, small6 } from './galaxy6-light.ts';
 import { AGED_STARS, BIN, drawnShare, faintestOld, FROM_AFAR, LAWS_HIGH, LAWS_WIDE, lawTables, nearness, OLD_STARS, strayedShare, youngShare } from './galaxy6-photo-stars.ts';
 import { Tone6 } from './galaxy6-photo-tone.ts';
 import type { Print6 } from './galaxy6-print.ts';
@@ -64,6 +64,8 @@ export interface Held6 {
 }
 /** How deep hydrogen's thin glow lies, and a knot of dense glowing gas at least (kpc). */
 const THIN_DEEP = 0.12, KNOT_DEEP = 0.006;
+/** (D3024) In a small galaxy that glow stands in threads, no deeper than they are wide (units), or from aslant they would hang down like curtains; seen from its edge, as deep as ever. */
+const THREAD_DEEP = 0.2;
 /** A made galaxy (galaxy6-making.ts) as the camera takes it, with the plain numbers of its plan. */
 export function heldOf(m: Made6, s: Make6): Held6 {
   return {
@@ -107,8 +109,8 @@ const youngLight = (poor: number): V3 => (poor > 0 ? shown(0.22 * poor, 0.1 + 0.
 /** Thin hydrogen's light, and dense hydrogen's; how much more dust dims blue than green, and red less. */
 export const ROSE: V3 = [1, 0.21, 0.23], SALMON: V3 = [1, 0.28, 0.31], REDDENS: V3 = [0.594, 1, 1.335];
 
-/** Where there are few metals gas glows as much in oxygen's blue-green: a small galaxy's is paler (D3022). */
-const inSmall = (a: V3, unit: number): V3 => { const s = small6(unit); return s > 0 ? [a[0] * (1 - 0.45 * s), a[1] + 0.48 * s, a[2] + 0.7 * s] : a; };
+/** Where there are few metals gas glows as much in oxygen's blue-green: a small galaxy's is paler (D3022), the smallest's blue (D3024: I Zwicky 18's). */
+const inSmall = (a: V3, unit: number): V3 => { const s = small6(unit); return s > 0 ? [a[0] * (1 - 0.62 * s), a[1] + 0.47 * s, a[2] + 0.75 * s] : a; };
 
 const times = (a: V3, ...by: Array<V3 | number>): V3 => by.reduce<V3>((v, b) => (typeof b === 'number' ? [v[0] * b, v[1] * b, v[2] * b] : [v[0] * b[0], v[1] * b[1], v[2] * b[2]]), a);
 /** Units of the plan a pixel, at what the camera looks at. */
@@ -168,6 +170,8 @@ const BALL = { inner: shown(1.0, 1.24), outer: shown(0.86, 1.1), halo: shown(0.7
 const PALER = (dim: number): V3 => { const k = 1 - Math.min(Math.sqrt(dim), 1); return [1 - 0.2 * k, 1, 1 + 0.3 * k]; };
 const REDDER = (share: number): V3 => { const k = Math.min(Math.max(share - 0.22, 0) / 0.4, 1); return [1 + 0.03 * k, 1 - 0.03 * k, 1 - 0.14 * k]; };
 
+/** How deep the thin glow lies, seen from here (units). */
+const thinDeepOf = (f: Facts6, e: Eye6): number => { const v = slight(f.unit) * (1 - edgeOn(e)); return f.thinDeep + (Math.min(THREAD_DEEP, f.thinDeep) - f.thinDeep) * v; };
 /** The rays' program for a galaxy with tints. */
 const TINTED = '#define TINTED\n';
 /** The rays (galaxy6-photo-glsl.ts, RAYS_FS) into two pictures of the view's size. `shift`: another start of every ray, for the mean of several pictures. */
@@ -179,7 +183,7 @@ export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6
     u_in: times(old.inner, one * dim), u_out: times(old.outer, one * dim), u_body: times(old.bulge, one * look.core * dimIn), u_heart: times(old.bulge, f.heart[0] * one * look.core * dimIn),
     ...ownValues(card, f.own), ...(f.own ? { u_ballIn: times(BALL.inner, PALER(dimIn), one * look.core * dimIn), u_ballOut: times(BALL.outer, PALER(dimIn), one * look.core * dimIn), u_haloLit: times(BALL.halo, one * look.core * dimIn), u_thick: f.own.side.thick, u_thickLit: REDDER(f.own.side.thick), u_slab: SLAB + bendMost(f.own.side) + 1.5 * (f.own.side.flare - 1) } : {}),
     u_aged: times(MIXED.aged, one * dim), u_young: times(youngLight(poorIn(f.unit)), one * dim * look.young * (left.young ?? 1)), u_thin: times(inSmall(ROSE, f.unit), pink), u_rose: times(inSmall(ROSE, f.unit), pink * f.glow), u_salmon: times(inSmall(SALMON, f.unit), pink * f.glow),
-    u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035 * (1 + (h.lifted && o.lifted ? 1.3 * edgeOn(e) : 0)), f.thinDeep, f.knotDeep],          // (D3022, edge on: a thin bright layer of young light before the dust would show as a drawn line)
+    u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035 * (1 + (h.lifted && o.lifted ? 1.3 * edgeOn(e) : 0)), thinDeepOf(f, e), f.knotDeep],          // (D3022, edge on: a thin bright layer of young light before the dust would show as a drawn line)
   };
   return {
     kind: 'rays', units: e.width * e.height, step: e.width, weight: 1, ready: () => card.ahead(GLSL.WHOLE_VS, fs),

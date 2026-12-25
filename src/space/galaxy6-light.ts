@@ -58,6 +58,11 @@ function lightWorkedOut(faintest: number): { total: number[]; drawn: number[] } 
  * photographs are taken from no nearer by than others' (`farther`: so many times the way): or its stars would be sand.
  */
 export const small6 = (unit: number): number => { const t = Math.min(Math.max(Math.log(0.35 / unit) / Math.log(8), 0), 1); return t * t * (3 - 2 * t); };
+/**
+ * (D3024) How far a galaxy is from a great one in what goes by its few regions, its little dust and its thin gas: 0 from
+ * 21,000 light-years up, 1 from some 10,000 down. (Its light and its stars' colours go by `small6`, which is slower.)
+ */
+export const slight = (unit: number): number => { const t = Math.min(Math.max((0.35 - unit) / 0.18, 0), 1); return t * t * (3 - 2 * t); };
 export const farther = (unit: number): number => Math.max(0.35 / unit, 1) ** 0.9;
 
 /** How bright what is put in by hand is in the tiniest galaxies, against the same in any other (D3023): their old stars are so few that their photographs are exposed four times as long, and a stroke as bright as elsewhere was a white band there. */
@@ -72,8 +77,8 @@ export const faintestYoung = (pc: number, small = 0): number => Math.max(-2, 3.6
 
 /** Hydrogen's red glow (with nitrogen's beside it) for one Sun's worth of stars born a year, in the picture's Suns: Kennicutt's law; the share of it that is seen; the share of that in thin gas, as far as the light of the young reaches (kpc, two ways). */
 export const LINE = (1.26e41 * 1.4) / 121 / 4.3e29, LINE_SEEN = 0.3, LINE_THIN = 0.6, THIN_FAR = [0.25, 0.75] as const, THIN_FULL = 0.5;
-/** How far that light reaches (units): through a small galaxy not farther than a part of it. */
-export const thinFar = (unit: number): number[] => THIN_FAR.map((f, i) => Math.min(f / unit, 1.2 + 1.8 * i));
+/** How far that light reaches (units): through a small galaxy not farther than a part of it. (D3024: which is twice as great as was thought.) */
+export const thinFar = (unit: number): number[] => THIN_FAR.map((f, i) => Math.min(f / unit, 1.2 + (1.8 + 3 * slight(unit)) * i));
 
 /** The gamma function (for the bulge's law). */
 export function gamma(x: number): number {

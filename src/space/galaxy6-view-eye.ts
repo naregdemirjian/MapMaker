@@ -105,13 +105,14 @@ export const burstIn = (far: number | undefined, lat: number, high: number): rea
  * developing's own (Tone6), on the processor. `by`: the picture is so many times smaller still (4 at the most). `burst`: how
  * far, across and up from the middle (pixels), a burst of stars in the middle shows. `ringed`: how much of each place of the
  * plane is lit by its rings (galaxy6-touches.ts, `coveredIn`), and the height the picture is taken from. `set`: the camera is
- * set already, and only what is bright is still to be held back (that of a galaxy with something painted in it).
+ * set already, and only what is bright is still to be held back (that of a galaxy with something painted in it). `few`: how
+ * far it is a small galaxy (galaxy6-light.ts, `slight`).
  */
-export function measured(a: Float32Array, w: number, h: number, print: Print6 = PLAIN_PRINT, by = 1, burst?: readonly [number, number], ringed?: { plane: Float32Array; lat: number } | null, set?: number): { level: number; share: number } {
+export function measured(a: Float32Array, w: number, h: number, print: Print6 = PLAIN_PRINT, by = 1, burst?: readonly [number, number], ringed?: { plane: Float32Array; lat: number } | null, set?: number, few = 0): { level: number; share: number } {
   const n = 4 / by, bw = Math.floor(w / n), bh = Math.floor(h / n), blocks = new Float32Array(bw * bh * 4);
   for (let j = 0; j < bh * n; j++) for (let i = 0; i < bw * n; i++) { const o = 4 * (Math.floor(j / n) * bw + Math.floor(i / n)), c = 4 * (j * w + i); for (let q = 0; q < 4; q++) blocks[o + q] += a[c + q] / (n * n); }
   const inBurst = burst && ((k: number): boolean => (((k % bw) + 0.5 - bw / 2) * n / burst[0]) ** 2 + ((Math.floor(k / bw) + 0.5 - bh / 2) * n / burst[1]) ** 2 < 1);
-  const level = set ?? armsLight(blocks, inBurst, ringed ? litIn(ringed.plane, longLens(ringed.lat, -60, 0, w, h), n) : undefined), film = curveOf(print), { dark } = film, logs = new Float32Array(w * h), two = new Float32Array(w * h);
+  const level = set ?? armsLight(blocks, inBurst, ringed ? litIn(ringed.plane, longLens(ringed.lat, -60, 0, w, h), n) : undefined, few), film = curveOf(print), { dark } = film, logs = new Float32Array(w * h), two = new Float32Array(w * h);
   for (let c = 0; c < logs.length; c++) { const v = Math.log(Math.max((a[4 * c] + a[4 * c + 1] + a[4 * c + 2]) / 3, 0) / level + dark + 1e-9); logs[c] = v; two[c] = v * v; }
   // (the mean that keeps edges: He and others 2010)
   const m = square(logs, w, h, by), v = square(two, w, h, by), A = new Float32Array(w * h), B = new Float32Array(w * h);

@@ -397,16 +397,29 @@ uniform float u_half, u_full, u_half2, u_over;
 float thrown(vec4 s, float d) { return 0.5 * (s.y + s.z) * d / (d + u_half + 1e-9); }
 // (it stands high over the layer: in a small galaxy it closes over the holes, \`u_over\`)
 float thin(float g, float d) { return g / (g + u_full + 1e-12) * mix(d / (d + u_half2 + 1e-9), 0.5, u_over); }
+// (SLIGHT, D3024: in a small galaxy hardly any dust stops the light of its young on the way, and it goes far out through the holes. What gas it comes upon shines as its density squared, or, where that is much, as the light that comes: threads and torn shells, and dark between them)
+#ifdef SLIGHT
+uniform float u_slight;
+float alight(float g, float d) { float q = g / (u_full + 1e-12), n = d / (u_half2 + 1e-9); n *= n; return q * n / (q + n + 1e-9); }
+#endif
 // (KEPT: less of both where dust is painted in a galaxy with few metals: galaxy6-touches-glsl.ts, D3023)
 #ifdef KEPT
 uniform sampler2D u_kept;
 float keptAt(vec2 k) { float v = textureLod(u_kept, k, 0.0).x; return v * v * v; }
 #define THROWN(s, d, k) (keptAt(k) * thrown(s, d))
 float thinly(float g, float d, float kept) { return g / (g + u_full + 1e-12) * mix(kept * d / (d + u_half2 + 1e-9), 0.5, u_over); }
+#ifdef SLIGHT
+#define THIN(g, d, k) mix(thinly(g, d, keptAt(k)), keptAt(k) * alight(g, d), u_slight)
+#else
 #define THIN(g, d, k) thinly(g, d, keptAt(k))
+#endif
 #else
 #define THROWN(s, d, k) thrown(s, d)
+#ifdef SLIGHT
+#define THIN(g, d, k) mix(thin(g, d), alight(g, d), u_slight)
+#else
 #define THIN(g, d, k) thin(g, d)
+#endif
 #endif
 // (LAIN: where Star birth is painted, the gas is measured against what was laid there as well, as a galaxy's own is against its own: else any of it shone as much as all, and the veil was flat up to a hard edge; but the galaxy's own gas, \`m\` of it, shines half as strongly as by its own measure all the same, or a stroke had a dark seam about it, D3023)
 #ifdef LAIN
@@ -441,6 +454,8 @@ void main() {
 #endif
 }`;
 
+/** (D3024) One of these programs for a small galaxy. */
+export const slightly = (fs: string): string => fs.replace(HEAD, `${HEAD}#define SLIGHT\n`);
 export const KEPT_GLEAN_FS = GLEAN_FS.replace(HEAD, `${HEAD}#define KEPT\n`), KEPT_HAZE_FS = HAZE_FS.replace(HEAD, `${HEAD}#define KEPT\n`), LAIN_HAZE_FS = HAZE_FS.replace(HEAD, `${HEAD}#define LAIN\n`), KEPT_LAIN_HAZE_FS = HAZE_FS.replace(HEAD, `${HEAD}#define KEPT\n#define LAIN\n`);
 
 /** Four cells of a picture of one number as the four numbers of one cell, to be brought back at a quarter of the cost. */
