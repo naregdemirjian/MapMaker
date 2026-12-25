@@ -413,6 +413,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   evenly (shapes); two suns low over a closed deck look dull; the height comes some seconds after the eye. **A guess**:
   a real card's speed. **For 3b (clouds that move)**: there are two weather pictures now, both must move (Notes, "Clouds
   with height").
+- 25 December 2026, 10:40 UTC: **the main session's judgement of step 3e (clouds with height, joined at 6b763958): good, they
+  stay on.** Looked at: `step3/windows/1-off-on.jpg` and the pictures of Windows run 51767205942 (from afar the same with
+  and without height). Better in every view with one sun; over a closed deck under two low suns calmer and a little flat.
+  **Still open**: straight down from low orbit the heaps can still be round puffs (the check's own weather); the height
+  comes some seconds after the eye. **Started: 5c**, moons, sister worlds, rings, eclipses (D1135 to D1149). Then 6b, 3b.
 
 ## What the user asked for
 
