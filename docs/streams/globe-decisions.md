@@ -103,8 +103,8 @@ an even speed (a whip at both ends). Each world lit by its own settings (the lig
 
 **One star is as it was.** Its programs are letter for letter those of the joined state before (Earth, planet, invented, hot,
 all); 13 stills of 13 the same to the last dot (`kit/bodies/same.mjs`: the Earth, Mars, Jupiter, Saturn, and an own planet of
-the Planet Studio's with its land and clouds). With several suns a program reads one picture more (12, a hot world's 14, of the
-16 allowed) and declares 185 vectors of numbers at most (224 promised).
+the Planet Studio's with its land and clouds), taken again after D1122 and the join. With several suns a program reads one
+picture more (12, a hot world's 14, of the 16 allowed) and declares 185 vectors of numbers at most (224 promised).
 
 **Speed** (software drawing, against the same view with one star; six rounds, turn about):
 
@@ -116,11 +116,12 @@ the Planet Studio's with its land and clouds). With several suns a program reads
 The marks (1.33 and 1.6) are met.
 
 **Windows** (the check `globe`, run 51734361614): passed, its pictures looked at beside those of the test browser
-here: a planet of two suns from afar and from low orbit, a hot world between two, the same. The one-star pictures are, dot
-for dot, those of run 51702857748, before the step. To prepare, each alone: an invented planet's scene with suns 3.0 s (one
-star's 2.0), a hot world's 3.8 (2.4); drawn 3.4 and 4.5 s after they were asked for, one star drawn until then. One star's:
-ready after 7.1 s, an invented planet's scene after 3.8, a hot world's after 12.1, where that run had 4.7, 2.4 and 8.8: this
-machine was half as slow again (the same programs alone 1.7, 2.0 and 2.4 s, there 1.1, 1.3 and 1.7).
+here: a planet of two suns from afar and from low orbit, a hot world between two, the same. Ten of its one-star pictures are,
+dot for dot, those of run 51702857748, before the step; the two of an invented planet's weather are within one step of 255, as
+two runs of the same programs are. To prepare, each alone: an invented planet's scene with suns 3.0 s (one star's 2.0), a hot
+world's 3.8 (2.4); drawn 3.4 and 4.5 s after they were asked for, one star drawn until then. One star's: ready after 7.1 s, an
+invented planet's scene after 3.8, a hot world's after 12.1, where that run had 4.7, 2.4 and 8.8: this machine was half as slow
+again (the same programs alone 1.7, 2.0 and 2.4 s, there 1.1, 1.3 and 1.7).
 
 **The sheet**: `docs/research/globe/overhaul/step5/suns/sheet.jpg` (before and now, made in the app: custom solar systems with
 a planet whose map is made too).
