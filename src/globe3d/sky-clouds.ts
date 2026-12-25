@@ -76,6 +76,8 @@ export const CLOUD_RULES: CloudRules = {
   gather: 0.6, gatherGrain: 1.0, gatherSizes: 5, gatherFall: 0.7, gatherLong: 1.3,
   soft: 0.7,
 };
+/** (D1186) The same clouds followed once a dot: a sky made in seconds (sky-place.ts). */
+export const QUICK_RULES: CloudRules = { ...CLOUD_RULES, steps: 1 };
 /** How much unit waves curve (two ways summed: the spread of it), measured. */
 const CURVING = 17.7;
 /** A cloud's picture: the most dots it may hold, the widest it may reach across and up (radians), and the coarsest it is made (dots doubled so many times). */
@@ -341,11 +343,14 @@ export class Clouds {
     const kk = c.massRough / Math.sqrt(mAll);
     const M = new Float32Array(wq * hq), phi = new Float32Array((wq + 2) * (hq + 2));
     const anyStream = c.gather > 0 && gAmp.some((a) => a > 0);
+    // (The streams are asked for only beside gas: their slope there is what carries it.)
+    const beside = new Uint8Array((wq + 2) * (hq + 2));
+    for (let j = 0; j < hq; j++) for (let i = 0; i < wq; i++) if (S[j * wq + i] > 0) { const a = (j + 1) * (wq + 2) + i + 1; beside[a - 1] = 1; beside[a + 1] = 1; beside[a - wq - 2] = 1; beside[a + wq + 2] = 1; }
     for (let j = -1; j <= hq; j++) {
       const cl = cosLat[j + 1], sl = sinLat[j + 1], v = sl * unit;
       for (let i = -1; i <= wq; i++) {
         const u = cl * sinLon[i + 1] * unit, z = cl * cosLon[i + 1] * unit;
-        if (anyStream) {
+        if (anyStream && beside[(j + 1) * (wq + 2) + i + 1]) {
           let p = 0;
           for (let k = 0; k < gAmp.length; k++) if (gAmp[k] > 0) { const wl = gWave[k]; p += gAmp[k] * bend(u / (wl * sl2) + sh + 7.7 * k, (v * sl2) / wl + 1.7 * sh + 3.1 * k, z / wl + 0.3 * sh + 1.3 * k); }
           phi[(j + 1) * (wq + 2) + i + 1] = p;

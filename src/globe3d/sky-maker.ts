@@ -13,7 +13,7 @@
 // light behind it (sky-clouds.ts): placed by lot through the whole disc where the gas is, and about the eye, where a
 // place's clouds are known (sky-known.ts: the real sky's catalogued clouds about the Sun), where they stand.
 import { wavesOf, lotOf, bellOf, type Waves } from './sky-noise.ts';
-import { Clouds } from './sky-clouds.ts';
+import { Clouds, QUICK_RULES } from './sky-clouds.ts';
 import type { SkyKnown } from './sky-known.ts';
 
 export type V3 = [number, number, number];
@@ -66,6 +66,21 @@ export interface SkyGalaxy {
   /** Pink clouds of glowing gas about young clusters: how many in the whole disc. */
   pink: { count: number; light: number };
   companions: SkyCompanion[];
+  /** (D1186) A galaxy with a shape of its own (a galaxy map of the user's): none, the arms and the bulge as they are above. */
+  shape?: SkyShape;
+}
+/** (D1186) Where a galaxy of the user's own has what: its arms, rings and patches as its map draws them (sky-place.ts). */
+export interface SkyShape {
+  /** How much of an arm's young stars, of its lane of gas and of its crowd of old stars is at a place (0 to about 1), written to `out`. */
+  arms(x: number, y: number, R: number, out: Float64Array): void;
+  /** A smooth body of old stars about the middle in the bulge's place, against the disc's old stars at 8.2 kpc; null: the bulge. */
+  body: ((x: number, y: number, z: number) => number) | null;
+  /** How much of a disc it has (1: all of it), and how much dust in it. */
+  disc: number; dust: number;
+  /** Between which distances from the middle its young stars begin (kpc). */
+  inner: [number, number];
+  /** How high its disc's middle plane stands at a place (a bent edge; kpc); null: flat. */
+  lift: ((x: number, y: number) => number) | null;
 }
 
 export interface SkyPlace {
@@ -246,39 +261,41 @@ export interface SkyStars {
   dir: Float32Array; mag: Float32Array; rgb: Float32Array;
 }
 
-interface Pink { x: number; y: number; z: number; r: number; light: number; kind: number; seed: number }
+export interface Pink { x: number; y: number; z: number; r: number; light: number; kind: number; seed: number }
 
 // ---------------------------------------------------------------- the sky
 export class Sky {
   readonly g: SkyGalaxy;
   readonly p: SkyPlace;
-  private wDust: Waves; private wWarp: Waves; private wYoung: Waves; private wPink: Waves;
+  private wDust: Waves; private wWarp: Waves; protected wYoung: Waves; private wPink: Waves;
   /** The dust's clouds, each a thing of its own. */
   readonly cl: Clouds;
   private tanP: number; private sinP: number;
   private barC: number; private barS: number;
   /** (arms: written by `arms`) */
-  private armGas = 0; private armStar = 0; private armMain = 0;
+  protected armGas = 0; protected armStar = 0; protected armMain = 0;
+  /** (D1186) What a galaxy with a shape of its own writes (`arms`), and where that was. */
+  private own3 = new Float64Array(3); private ownX = NaN; private ownY = NaN;
   /** How much of each kind's light comes from stars fainter than a magnitude of their own (M = -9 … 15, quarters). */
-  private faintYoung: Float64Array; private faintOld: Float64Array;
+  protected faintYoung: Float64Array; protected faintOld: Float64Array;
   /**
    * The colour of that faint share against the whole kind's (red, green, blue for each magnitude; D1051). The stars
    * that stand alone as points are a kind's brightest: of the young, the hot blue ones; of the old, the red giants.
    * What is left for the glow is whiter than the whole where the eye stands near (only the faint yellow dwarfs of
    * either kind are left), and the whole kind's colour only from far off.
    */
-  private tintYoung: Float64Array; private tintOld: Float64Array;
+  protected tintYoung: Float64Array; protected tintOld: Float64Array;
   /** The light of a cubic parsec near the Sun (stars of magnitude 0 at 10 pc): the young stars', the old ones'. */
   readonly lightYoung: number; readonly lightOld: number;
   private thinHere = 1; private hazeUsual = 1;
-  private colYoung: V3; private colOld: V3; private colInner: V3; private colBulge: V3; private colThick: V3;
-  private pinks: Pink[] = [];
+  protected colYoung: V3; protected colOld: V3; protected colInner: V3; protected colBulge: V3; protected colThick: V3;
+  protected pinks: Pink[] = [];
   private youngAtSun: number;
 
   constructor(g: SkyGalaxy, p: SkyPlace) {
     this.g = g; this.p = p;
     this.wDust = wavesOf(g.seed + 1); this.wWarp = wavesOf(g.seed + 2); this.wYoung = wavesOf(g.seed + 4); this.wPink = wavesOf(g.seed + 5);
-    this.cl = new Clouds(g.seed + 21, p.at);
+    this.cl = g.shape ? new Clouds(g.seed + 21, p.at, QUICK_RULES) : new Clouds(g.seed + 21, p.at);
     this.tanP = Math.tan(g.arms.pitch); this.sinP = Math.sin(g.arms.pitch);
     this.barC = Math.cos(g.bulge.angle); this.barS = Math.sin(g.bulge.angle);
     // The light a kind gives, and the share of it from its faint stars.
@@ -308,7 +325,8 @@ export class Sky {
     // Together their light is no single glowing body's: less green than a body as red would give, a little rose.)
     this.colYoung = skyColour(15000); this.colOld = mixed(4300, 6500, 0.3); this.colInner = mixed(3600, 12000, 0.72); this.colBulge = BULGE_COLOUR; this.colThick = mixed(4300, 6200, 0.38);
     this.youngAtSun = 1;
-    this.youngAtSun = this.youngBase(-8.2, 0, 0, 8.2) || 1;
+    // (D1186: a galaxy of the user's own is counted against ours, not against what it has there itself.)
+    this.youngAtSun = g.shape ? YOUNG_AT_SUN : this.youngBase(-8.2, 0, 0, 8.2) || 1;
     // (The thin gas at the eye's own place, and the optical depth straight up through half its layer there.)
     const Re = Math.hypot(p.at[0], p.at[1]);
     this.thinHere = this.gasAt(p.at[0], p.at[1], Re, g.dust.thinLength, THIN_ARMS * g.dust.inArms, THIN_OUT);
@@ -319,8 +337,9 @@ export class Sky {
 
   // -------------------------------------------------------------- the galaxy's parts
   /** The arms at a place: how much of an arm's young stars and of its lane of gas is here (0 to about 1). */
-  private arms(x: number, y: number, R: number): void {
-    const a = this.g.arms;
+  protected arms(x: number, y: number, R: number): void {
+    const a = this.g.arms, own = this.g.shape;
+    if (own) { if (x !== this.ownX || y !== this.ownY) { own.arms(x, y, R, this.own3); this.ownX = x; this.ownY = y; } this.armStar = this.own3[0]; this.armGas = this.own3[1]; this.armMain = this.own3[2]; return; }
     if (R < a.from * 0.7 || R > a.to + 3) { this.armGas = 0; this.armStar = 0; this.armMain = 0; return; }
     const phi = Math.atan2(y, x), n = a.count;
     const t = ((phi - a.phase - Math.log(R / a.from) / this.tanP) * n) / TAU, k = Math.round(t);
@@ -346,7 +365,7 @@ export class Sky {
    * How the old stars crowd toward the great arms at a place of the disc (a short arm is young stars and gas alone:
    * it has not stood long enough to gather old ones).
    */
-  private oldCrowd(x: number, y: number, R: number): number {
+  protected oldCrowd(x: number, y: number, R: number): number {
     const k = this.g.arms.old;
     if (k <= 0) return 1;
     this.arms(x, y, R);
@@ -356,7 +375,7 @@ export class Sky {
   private oldPart(R: number, z: number, height: number, thin: number, thick: number): number {
     const d = this.g.disc;
     if (R > d.end + 4) return 0;
-    const edge = R > d.end ? Math.exp(-(R - d.end) / 0.9) : 1;
+    const edge = (R > d.end ? Math.exp(-(R - d.end) / 0.9) : 1) * (this.g.shape?.disc ?? 1);
     // (Within the bar's reach the disc stops thickening: the bar has taken its stars.)
     const inner = 1 - 0.75 * Math.exp(-Math.pow(R / 2.3, 4));
     // (Outward the disc's pull weakens and its stars stand higher.)
@@ -365,7 +384,8 @@ export class Sky {
   }
 
   /** The bulge and its bar: a box-like body of old stars, against the disc's old stars near the Sun. */
-  private bulgeAt(x: number, y: number, z: number): number {
+  protected bulgeAt(x: number, y: number, z: number): number {
+    if (this.g.shape?.body) return this.g.shape.body(x, y, z);
     const b = this.g.bulge, xb = (x * this.barC + y * this.barS) / b.axes[0], yb = (-x * this.barS + y * this.barC) / b.axes[1], zb = z / b.axes[2];
     const q = xb * xb + yb * yb, rs2 = Math.sqrt(q * q + zb * zb * zb * zb);
     if (rs2 > 16) return 0;
@@ -376,12 +396,12 @@ export class Sky {
   }
 
   /** The young stars before their crowds: thin, along the arms, and in the place's own ring of clouds. */
-  private youngBase(x: number, y: number, z: number, R: number): number {
+  protected youngBase(x: number, y: number, z: number, R: number): number {
     const yg = this.g.young;
     let v = 0;
     if (Math.abs(z) < 8 * yg.height && R < this.g.disc.end + 3) {
       this.arms(x, y, R);
-      const a = this.armStar, edge = R > this.g.disc.end ? Math.exp(-(R - this.g.disc.end) / 0.8) : 1, inner = smooth(2.2, 3.6, R);
+      const a = this.armStar, edge = R > this.g.disc.end ? Math.exp(-(R - this.g.disc.end) / 0.8) : 1, own = this.g.shape, inner = own ? own.disc * smooth(own.inner[0], own.inner[1], R) : smooth(2.2, 3.6, R);
       // (Young stars stand where the gas they were born of lies: their layer wanders with the dust's.)
       v = edge * inner * Math.exp(-(R - 8.2) / yg.length) * sech2((z - this.layerAt(x, y)) / yg.height) * (0.25 + 3.2 * a * Math.sqrt(a));
     }
@@ -459,10 +479,12 @@ export class Sky {
    * longest wave `THIN_LARGEST` kpc at the stretch's distance; flatter along the disc than across it): written to
    * `sheet`, how many times the usual each stretch holds.
    */
-  private sheet = new Float64Array(SHEETS);
-  private sheetsToward(dx: number, dy: number, dz: number, texel: number): void {
+  protected sheet = new Float64Array(SHEETS);
+  protected sheetsToward(dx: number, dy: number, dz: number, texel: number, holds: Float64Array | null = null): void {
     const w = this.wDust, out = this.sheet;
     for (let k = 0; k < SHEETS; k++) {
+      // (D1186: a stretch that holds next to no dust need not be asked.)
+      if (holds && holds[k] < 0.004) { out[k] = 1; continue; }
       const far = SHEET_FROM * Math.pow(SHEET_RATIO, k + 0.5), f = far / THIN_LARGEST;
       // (A size of wave is drawn while its half covers two dots or more: nothing as fine as a dot.)
       const n = clamp(Math.log2(THIN_LARGEST / (4 * far * texel)) + 1, 0, THIN_SIZES);
@@ -487,13 +509,13 @@ export class Sky {
    * The gas at a place of the disc, against its amount between the arms at 8.2 kpc: none in the bar's hole, more
    * along the arms' lanes, thinning outward.
    */
-  private gasAt(x: number, y: number, R: number, length = this.g.dust.length, inArms = this.g.dust.inArms, out = DUST_OUT * length): number {
+  protected gasAt(x: number, y: number, R: number, length = this.g.dust.length, inArms = this.g.dust.inArms, out = DUST_OUT * length): number {
     const d = this.g.dust;
     if (R >= this.g.disc.end + 4) return 0;
     this.arms(x, y, R);
     const hole = 1 - 0.9 * Math.exp(-Math.pow(R / d.hole, 4)), edge = R > this.g.disc.end ? Math.exp(-(R - this.g.disc.end) / 1.2) : 1;
     // (Outward of 8.2 kpc the gas that gathers into dust thins faster.)
-    return edge * hole * Math.exp(-(R - 8.2) / (R > 8.2 ? out : length)) * (1 + inArms * this.armGas);
+    return edge * hole * Math.exp(-(R - 8.2) / (R > 8.2 ? out : length)) * (1 + inArms * this.armGas) * (this.g.shape?.dust ?? 1);
   }
 
   /** How high the dust's layer's middle stands at a place of the disc (kpc). */
@@ -513,9 +535,9 @@ export class Sky {
     return clamp(HAZE_LEAST + (depth * Math.abs(dz)) / this.hazeUsual, HAZE_LEAST, HAZE_MOST);
   }
 
-  private layerAt(x: number, y: number): number {
+  protected layerAt(x: number, y: number): number {
     const d = this.g.dust, ww = this.wWarp, ln = this.p.lean;
-    let up = 0;
+    let up = this.g.shape?.lift?.(x, y) ?? 0;
     if (d.waves > 0) up -= d.waves * (ww(x * 0.42 + 3.1, y * 0.42 + 9.7, 0.37 + d.wavesLot) + 0.5 * ww(x * 1.07 + 7.9, y * 1.07 + 1.3, 2.71 + d.wavesLot));
     if (ln) { const qx = x - this.p.at[0], qy = y - this.p.at[1]; up += ln.slope * (qx * ln.toward[0] + qy * ln.toward[1]) * Math.exp((-0.5 * (qx * qx + qy * qy)) / (ln.reach * ln.reach)); }
     return up;
@@ -647,7 +669,7 @@ export class Sky {
   }
 
   /** How much a pink cloud glows along a line of sight that passes its middle at `b` of its radius (its light summed through it). */
-  private pinkThrough(pk: Pink, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, t0: number, half: number): number {
+  protected pinkThrough(pk: Pink, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, t0: number, half: number): number {
     const w = this.wPink, n = 7, r = pk.r, k = pk.kind;
     let sum = 0;
     for (let i = 0; i < n; i++) {
@@ -671,7 +693,7 @@ export class Sky {
   // -------------------------------------------------------------- the glow
   /** Which pink clouds a line of sight may pass through: by the direction's cell on the sky (2 degrees a side, the galaxy's axes). */
   private pinkCells: Int32Array[] | null = null;
-  private pinksToward(dx: number, dy: number, dz: number): Int32Array {
+  protected pinksToward(dx: number, dy: number, dz: number): Int32Array {
     if (!this.pinkCells) {
       const o = this.p.at, lists: number[][] = Array.from({ length: PINK_LON * PINK_LAT }, () => []);
       this.pinks.forEach((pk, idx) => {
@@ -709,7 +731,7 @@ export class Sky {
     return (this.steps = { texel, sMid, dS, sizesYoung, dm });
   }
 
-  private evS = new Float64Array(64); private evL = new Float64Array(64);
+  protected evS = new Float64Array(64); protected evL = new Float64Array(64);
   /**
    * The sky's smooth light toward a direction (the galaxy's axes) for a dot `texel` across (radians): red, green and
    * blue written to `out` at `at`, in stars of magnitude 0 a steradian. The light along the line of sight is added
@@ -809,7 +831,7 @@ export class Sky {
 
   /** A neighbouring galaxy's light toward a direction (the galaxy's axes): stars of magnitude 0 a steradian. */
   private none: V3 = [0, 0, 0];
-  private companionAt(c: SkyCompanion, dx: number, dy: number, dz: number): V3 {
+  protected companionAt(c: SkyCompanion, dx: number, dy: number, dz: number): V3 {
     const cosd = dx * c.to[0] + dy * c.to[1] + dz * c.to[2];
     if (cosd < Math.cos(Math.min(9 * c.size, 1.2))) return this.none;
     // (Its own two ways on the sky: along its long side, and across.)
@@ -1041,12 +1063,14 @@ const CLOUD_TOP = 3.6, CLOUD_VEIL = 0.42, KNOWN_REF = 0.25, KNOWN_SIZE = 2;
 const PINK_WHOLE = 1e5 * 0.5e-6 * 0.3 * ((4 * Math.PI) / 3) * 1e-3, PINK_BEHIND = 2.5;
 /** The young stars' crowds: their spread's sum over five sizes, and the most a place holds. */
 const YOUNG_VAR = 1 + 0.72 ** 2 + 0.72 ** 4 + 0.72 ** 6 + 0.72 ** 8, YOUNG_MOST = 9;
+/** (D1186) Our own sky's young stars near the Sun before their crowds (`youngAtSun` of `sunsPlace`), for galaxies with a shape of their own. */
+const YOUNG_AT_SUN = 4.08692303534581;
 /** All stars' numbers against the table's, set so that about 9,000 reach the eye's limit (magnitude 6.5). */
 const STAR_COUNT = 0.8;
 
 // ---------------------------------------------------------------- the files' form
 /** The glow's light as a byte (the globe's star map, D444): log2 from 2^-16 to 1. */
-export const glowByte = (v: number): number => clamp(Math.round(((Math.log2(Math.max(v, 2 ** -16)) + 16) * 255) / 16), 0, 255);
+export const glowByte = (v: number, up = 0): number => clamp(Math.round(((Math.log2(Math.max(v, 2 ** -16)) + 16) * 255) / 16 + up), 0, 255);
 
 /**
  * The stars as the globe reads them ('STP2', D444), before deflating: each a point on a star map `W` by `H` (which
