@@ -101,6 +101,8 @@ try {
           v.goTo({ pos: mul(toView(c.pos), 6371 / q.R), fwd: toView(fwd), up: toView(up), fov: c.fov ?? 40 }, true);
         }
       }
+      // (The rings' own picture is read when they are first shown: plain stripes stand in for it until then.)
+      for (let i = 0; i < 100 && v.settings.rings && !v.renderer.tex?.['ring:saturn']; i++) await new Promise((r) => setTimeout(r, 100));
       await new Promise((r) => setTimeout(r, 200)); view = v.view;
       const t1 = performance.now(), blob = await v.picture(W, H), ms = performance.now() - t1, u = new Uint8Array(await blob.arrayBuffer()); let t = ''; for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768));
       const fr = v.frame(W, H), n = (l) => l?.map((x) => +x.toPrecision(4));
