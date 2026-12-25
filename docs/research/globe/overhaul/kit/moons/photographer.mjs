@@ -45,10 +45,18 @@ const body = async (b) => {
 };
 let home = sys.home;
 const openPlanet = async () => {
+  if (sys.solar) return;
   await page.evaluate((name) => { const s = window.__mapmaker.store, sp = s.world.all('map_space').find((x) => x.name === name); if (s.spaceId !== sp.id) s.openMap(sp.id); }, home);
   await page.waitForFunction(() => { const s = window.__mapmaker.store, sp = s.world?.get('map_space', s.spaceId); return !!sp && !!s.terrainOf(sp); }, null, { timeout: 900000, polling: 500 });
 };
 const opened = async () => {
+  // (The real planets: a map of the solar system, one of them chosen on its globe.)
+  if (sys.solar) {
+    if (!(await page.getByTestId('globe-panel').count())) { await page.getByTestId('view-button').click(); await wait(page, 400); await page.getByTestId('view-globe').click(); }
+    await page.waitForFunction(() => document.querySelector('[data-testid=globe-panel]')?.dataset.ready === 'yes', null, { timeout: 900000, polling: 500 });
+    await page.getByTestId('globe-world-quick').selectOption(home);
+    await page.waitForFunction((w) => window.__globe?.world().id === w && window.__globe.settled(), home, { timeout: 600000, polling: 300 }); return log(home, 'is shown');
+  }
   await openPlanet(); log(`${home}: its land is there`);
   if (!(await page.getByTestId('globe-panel').count())) { await page.getByTestId('view-button').click(); await wait(page, 400); await page.getByTestId('view-globe').click(); }
   await page.getByTestId('globe-look-quick').waitFor({ timeout: 60000 }); await page.getByTestId('globe-look-quick').selectOption('photo');
@@ -60,7 +68,8 @@ try {
   if (kept) { await enter(); }
   else {
     await page.getByTestId('project-new').click(); await page.getByTestId('project-name').fill('Suns'); await page.getByTestId('project-create').click();
-    await page.getByTestId('new-map-customsolar').waitFor({ timeout: 60000 }); await page.getByTestId('new-map-customsolar').check();
+    await page.getByTestId('new-map-customsolar').waitFor({ timeout: 60000 }); if (sys.solar) { await page.getByTestId('new-map-solar').check(); await wait(page, 400); await page.getByTestId('new-map-create').click(); await wait(page, 5000); } else {
+    await page.getByTestId('new-map-customsolar').check();
     await page.getByTestId('new-map-name').fill('The system'); await page.getByTestId('new-map-create').click(); await page.getByTestId('own-first-star').waitFor({ timeout: 60000 });
     // (The map's own ≡ button lies over most of "+ Star": pressed at its right end, where it shows.)
     for (const [i, s] of sys.stars.entries()) { if (i) { const b = page.getByTestId('own-add-star'), box = await b.boundingBox(); await b.click({ position: { x: box.width - 6, y: box.height / 2 } }); } else await page.getByTestId('own-first-star').click(); await body(s); }
@@ -71,6 +80,7 @@ try {
     }
     log('made: ', await page.evaluate(() => window.__mapmaker.store.world.all('map_space').map((x) => x.name).join(', ')));
     await page.screenshot({ path: join(OUT, 'system.png') });
+    }
   }
   if (sys.relief && process.env.RELIEF) {
     await openPlanet(); await wait(page, 1500);
@@ -155,6 +165,8 @@ try {
         if (q.quit) on = false;
         if (q.reload) { await page.reload(); await page.waitForFunction(() => !!window.__mapmaker); await page.waitForFunction(() => document.querySelector('.project-row') || document.querySelector('[data-testid=view-button]'), null, { timeout: 60000 }); if (await page.locator('.project-row').first().isVisible().catch(() => false)) await enter(); await opened(); }
         if (q.eval) { said = JSON.stringify(await page.evaluate(q.eval), null, 1); log('eval', said.slice(0, 1500)); }
+        // (A real hand: each step gives the place on the page by its own sum, then moves there, or presses.)
+        for (const h of q.hand ?? []) { const [x, y] = await page.evaluate(h.at); await page.mouse.move(x, y); if (h.do === 'click') await page.mouse.click(x, y); if (h.do === 'double') await page.mouse.dblclick(x, y); await page.waitForTimeout(h.wait ?? 300); if (h.say) { said = JSON.stringify(await page.evaluate(h.say)); log('hand', h.do ?? 'move', Math.round(x), Math.round(y), said.slice(0, 600)); } }
         if (q.shots) await take(await load(q.shots), q.only, q.size, q.out ?? OUT, q.again);
         if (q.times) await costs(await load(q.times), q);
         if (q.screen) await page.screenshot({ path: q.screen });

@@ -58,7 +58,9 @@ export const FAINT = { most: 0.5, half: 0.01, power: 0.6 };
  * rings' lit side eight times as bright as the other). So by the same law with the power 1, which raises all that is
  * faint by one factor and keeps its contrast, and what is strong, near the day's edge, only a little.
  */
-export const RING_FAINT = { most: 0.3, half: 0.02, power: 1 };
+export const RING_FAINT = { most: 0.2, half: 0.02, power: 1 };
+/** How far the eye's opening in the dark counts for the dark side of a world in the sky, times: beside its own lit edge the eye opens no wider (else a crescent among the stars is a full moon). */
+const FACE_OPEN = 4;
 export const faintShown = (x: number, law = FAINT): number => { const p = Math.pow(Math.max(x, 0), law.power); return Math.max(x, (law.most * p) / (p + Math.pow(law.half, law.power))); };
 
 export interface BodiesAsk {
@@ -108,8 +110,8 @@ export function bodiesFrame(q: BodiesAsk): Bodies {
   const { around, suns, w, cam, W, H, gain, S } = q, eye = cam.eye, stars = suns.map((x) => x.s);
   const total = stars.reduce((m, s) => m + s.S, 0) || 1;
   // A light e (of the suns' whole light at the world: 1) as shown.
-  const open = Math.max(1e-9, gain / q.day), shown = (e: number) => S * q.day * (q.look ? faintShown(e * open) : e * open);
-  const lit = (c: Vec3, e: number): Vec3 => { const k = shown(e); return [c[0] * q.sees[0] * k, c[1] * q.sees[1] * k, c[2] * q.sees[2] * k]; };
+  const open = Math.max(1e-9, gain / q.day), shown = (e: number, by = open) => S * q.day * (q.look ? faintShown(e * by) : e * open);
+  const lit = (c: Vec3, e: number, by = open): Vec3 => { const k = shown(e, by); return [c[0] * q.sees[0] * k, c[1] * q.sees[1] * k, c[2] * q.sees[2] * k]; };
   // (The air of a body lets no straight light through its lowest kilometres.)
   const self = { at: [0, 0, 0] as Vec3, R: w.R * (q.airy ? 1.0015 : 1) };
 
@@ -136,7 +138,7 @@ export function bodiesFrame(q: BodiesAsk): Bodies {
     for (const o of all) {
       if (o === b) continue;
       const l = lampOf(o, stars, b.at, [{ at: b.at, R: b.R }]);
-      if (l.E > most) { most = l.E; lamp = { to: normalize(sub(o.at, b.at)), wide: l.wide, E: scale(lit(l.hue, l.E / total), k) }; }
+      if (l.E > most) { most = l.E; lamp = { to: normalize(sub(o.at, b.at)), wide: l.wide, E: scale(lit(l.hue, l.E / total, Math.min(open, FACE_OPEN)), k) }; }
     }
     return {
       c: s.to, R: b.R, col: scale(b.hue, b.albedo), rock: b.surface === 'rock', rim: b.surface === 'soft' ? 0.004 : 0, there: 1 - (share.get(s.index) ?? 0), lamp,

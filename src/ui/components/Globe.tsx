@@ -141,7 +141,7 @@ export function GlobePanel() {
             </div>
             {earth && sunlit && g.eclipse && <EclipseNote e={g.eclipse} />}
             {earth && sunlit && g.eclipseNone && <div className="globe-hint">{g.eclipseNone}</div>}
-            {(g.sky.found || g.sky.says) ? <MeetingNote sky={g.sky} /> : g.sky.turned && <div className="globe-hint globe-eclipse" data-testid="globe-turned"><b>{g.sky.turned.name}</b> · {g.sky.turned.words}<CloseNote onClick={() => forgetSky()} testId="globe-turned-close" /></div>}
+            {(g.sky.found || g.sky.says) ? <MeetingNote sky={g.sky} /> : g.sky.turned && <div className="globe-hint globe-eclipse" style={{ width: 'fit-content' }} data-testid="globe-turned"><b>{g.sky.turned.name}</b> · {g.sky.turned.words}<CloseNote onClick={() => forgetSky()} testId="globe-turned-close" /></div>}
             {!solar && g.settings.mapLook !== 'photo' && g.map.problem && <div className="globe-hint" data-testid="globe-map-problem">{g.map.problem}</div>}
             {g.settings.world === 'invented' && (g.invented.problem ?? g.invented.waiting) && <div className="globe-hint" data-testid="globe-invented-wait">{g.invented.problem ?? g.invented.waiting}</div>}
             {/* (D1007) A kind of world shown for the first time: the card prepares its drawing, a moment. */}
@@ -284,8 +284,9 @@ function MeetingNote({ sky }: { sky: GlobeUi['sky'] }) {
   const f = sky.found, asked = skyChoices().asked, groups = [...new Set(asked.map((a) => a.group))];
   const where = f && (f.m.type === 'transit' || !('back' in f.m.pair) ? `overhead at ${place(f.lon, f.lat)}` : `greatest over ${place(f.lon, f.lat)}`);
   return (
-    <div className="globe-hint globe-eclipse" data-testid="globe-meeting">
-      <span style={{ flexBasis: '100%' }}>{sky.says ?? (f && <><b>{f.what}</b> · {momentText(f.m.time)} · {where}</>)}</span>
+    <div className="globe-hint globe-eclipse" style={{ display: 'grid', width: 'fit-content' }} data-testid="globe-meeting">
+      <div>{sky.says ?? (f && <><b>{f.what}</b> · {momentText(f.m.time)} · {where}</>)}</div>
+      <div className="globe-eclipse">
       <span className="globe-ecl-from">
         <select value={sky.asked} onChange={(e) => void goToMeeting(1, e.target.value)} title="Which eclipses and passages to look for" aria-label="Which eclipses and passages to look for" data-testid="globe-meeting-of">
           <option value="any">Any eclipse or passage</option>
@@ -301,6 +302,7 @@ function MeetingNote({ sky }: { sky: GlobeUi['sky'] }) {
         </>}
         <CloseNote onClick={() => forgetSky()} testId="globe-meeting-close" />
       </span>
+      </div>
     </div>
   );
 }

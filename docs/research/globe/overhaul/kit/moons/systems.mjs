@@ -14,7 +14,19 @@ export default {
     moon('Grey', 'Goram', 560000, 2500, { color: '#cfc8be', orbit: { start: 160 } }),
     moon('Coal', 'Goram', 900000, 2300, { color: '#a89c8e', orbit: { start: 20 } }),
   ] },
-  // Two suns, a planet, and a near moon that throws two shadows on it.
+  // As the app offers them: a sun, a planet like the Earth, a moon like ours.
+  luna: { home: 'Home', stars: [star('Vesh', 'G')], bodies: [
+    planet('Home', 1, 6371, { map: true, seed: 0.37, orbit: { start: 0 } }),
+    { kind: 'moon', name: 'Luna', around: 'Home', radius: 1737 },
+  ] },
+  // The real planets with their own moons.
+  solar: { solar: true, home: 'jupiter', stars: [], bodies: [] },
+  // Two suns close to each other, a planet round them both, and a near moon that throws two shadows on it.
+  pair: { home: 'Duo', stars: [star('Lume', 'G'), star('Ember', 'G', { dist: 0.12, start: 0 })], bodies: [
+    planet('Duo', 1.4, 6371, { map: true, seed: 0.37, orbit: { start: 0 } }),
+    moon('Pebble', 'Duo', 60000, 1300, { color: '#d8d4cc' }),
+  ] },
+  // A white sun and a red giant beyond the planet's orbit, and a near moon: one sharp shadow, one soft.
   twins: { home: 'Duo', stars: [star('Lume', 'F'), star('Ember', 'giant', { dist: 11, start: 0 })], bodies: [
     planet('Duo', 2.2, 6371, { map: true, seed: 0.22, orbit: { start: 120 } }),
     moon('Pebble', 'Duo', 70000, 1400, { color: '#d8d4cc' }),
