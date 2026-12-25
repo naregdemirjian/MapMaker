@@ -294,6 +294,8 @@ A planet's snow (smooth land under it) and the frozen sea's straight edge (the t
 
 ### D12007. Faults the globe found outside its area (25 December 2026)
 
+**Done** the same day: the Solar system's (D5002 to D5004) and Map Studio's (D4025 to D4031), the General interface's small pictures with them.
+
 **Given out** (the user, 25 December: "Fix the mistakes"), to two sessions on the second model: "Solar system · small faults" and
 "Map Studio · small faults of the Planet Studio" (with what D12006 left: methane, the quick Ice and Volcanic planets' colours, and the
 small pictures that give up). The stars' list waits: only before the app is sold.
@@ -323,3 +325,12 @@ moved: not asked for), green: the desktop app's own test and the globe through t
 all 2,614 tests pass on the same state. The installer 202 MB, kept 30 days. **In it since `3591af10`**: the star maps' looks and dust by
 hand, the disasters' overhaul, the globe's light, air, clouds from afar and own sky, galaxies from the side. **Switched off in it**: clouds with
 height (D1084), the studio's new galaxies. **Not checked**: the user's own Mac: speed of the star maps in 3D and of big attacks on the globe.
+
+### D12009. A third Mac test build (25 December 2026)
+
+**Why.** The user, 25 December: "Make the Mac app". **What.** Run 51772731523, of `6b763958` (the joined copy as it stood; `main` not moved),
+green: the desktop app's own test and the globe through the Mac's graphics; its pictures looked at. Type check and all 2,688 tests pass
+on the same state. The installer 202 MB, kept 30 days. **In it since `26e37310`**: two and three suns, clouds with height (ready 1.3 s after
+the eye comes close, on GitHub's Mac), the pauses at quick planets and rivers gone, the small faults of D12007. **Looked into**: Earth's
+small picture was empty in one of its photographs: taken too early (it comes 1.3 s after the map is made, as before). **Not checked**: the user's
+own Mac. **Not in it**: moons and rings on the globe, the Galaxy Studio's new galaxies (switched off).
