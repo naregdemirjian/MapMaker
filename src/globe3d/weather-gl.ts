@@ -3,13 +3,42 @@
 //   red    how thick the cloud is there, as what it sends back of the light (0 none, 1 the thickest tower);
 //   green  what kind it is (0 a smooth sheet high up: a front's, a storm's veil; a half heaps: small ones low, thick
 //          ones towering; 1 a low deck): the scene's program draws each kind's fine shapes by it, close in.
+// (D1081) For clouds with height (`deep`) the picture has two layers of four numbers a place:
+//   layer 0   red: how much low cloud (heaps: the share of the sky they fill; a deck or a tower: how thick);
+//             green: the low cloud's form (0 heaps, single clouds with clear air between; 1 a deck, closed);
+//             blue: how thick the high sheet over it (a front's shield, a storm's veil, a tower's anvil);
+//             alpha: how high the low cloud's top stands, as a share of the high sheet's height;
+//   layer 1   red, green: where the place lies across the wind's lines (the winds' stream function counted in
+//             rounds of FLOW_ROUND dots of the picture at 1 m/s: the share of a round, in 65,536 parts, red the
+//             coarse byte and green the fine: the scene draws rows and strands along the wind from it, of any
+//             spacing, without a break; it is read dot by dot, not blended); blue: the wind's speed (of 51 m/s);
+//             alpha: how far the low cloud stands in open cells (cold air over a warmer sea).
 // It stands in the Earth's cloud photograph's place among the 16 pictures a program may read (D437): no more are read.
 // Made in three goes: each kind of weather's own measure (so that they can be laid together on one scale), the order
 // of all places by it (so that the share of sky asked for is the share drawn), the picture.
-import { FIELD_H, FIELD_W, type WeatherFields } from './weather.ts';
+import { FIELD_H, FIELD_W, FLOW_ROUND, type WeatherFields } from './weather.ts';
 
 const VS = `#version 300 es
 void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+
+/**
+ * (D1081) The picture with layers is evened once more when it is whole: every dot the weighted mean of the five by
+ * five about it (weights 1, 4, 6, 4, 1 each way, in nine reads between the dots). An edge as sharp as a dot of the
+ * picture shows close in as steps; after this no edge is narrower than some three dots, and what is finer than that
+ * the scene draws by its own rules.
+ */
+const SOFT_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_raw;
+uniform vec2 u_size;
+out vec4 o;
+void main() {
+  vec2 uv = gl_FragCoord.xy / u_size;
+  vec4 s = vec4(0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++)
+    s += (x == 0 ? 0.375 : 0.3125) * (y == 0 ? 0.375 : 0.3125) * textureLod(u_raw, uv + 1.2 * vec2(float(x), float(y)) / u_size, 0.0);
+  o = s;
+}`;
 
 /** The noise the shapes are made of, kept as a block of numbers (128 a side, 32 of its cells: it repeats beyond). */
 const NOISE_N = 128, NOISE_CELLS = 32;
@@ -51,13 +80,15 @@ const WEATHER_FS = `#version 300 es
 precision highp float;
 precision highp sampler3D;
 uniform sampler3D u_path, u_noise;
-uniform sampler2D u_a, u_b, u_c, u_rank;
+uniform sampler2D u_a, u_b, u_c, u_rank, u_flow;
+uniform float u_deep;                // (D1081) 1: the picture with layers, for clouds with height
 uniform vec2 u_size;                 // the picture drawn now (dots)
 uniform float u_texelKm;             // a dot of the finished picture at the equator (km)
 uniform float u_radius, u_layers, u_stepHours, u_grow, u_bright, u_seed;
 uniform int u_pass;                  // 0: each kind's own measure; 1: the index; 2: the picture
 uniform vec4 u_mean, u_dev;          // each kind's measure: its mean and its spread
-out vec4 o;
+layout(location = 0) out vec4 o;
+layout(location = 1) out vec4 o1;
 const float PI = 3.14159265358979;
 
 // Where the air over p was so many hours ago.
@@ -78,7 +109,7 @@ float lumps(vec3 p, vec2 uv, float largest, int count, float hours, float power,
     if (k >= count) break;
     float L = largest / exp2(float(k));
     turn = TURN * turn;
-    if (L < 1.7 * u_texelKm) continue;
+    if (L < (u_deep > 0.5 ? 3.0 : 1.7) * u_texelKm) continue;
     float h = same ? hours : hours * pow(L / (1000.0 * u_grow), 0.6667);
     vec3 q = turn * (ago(p, uv, h * u_grow) * (u_radius / L)) + 7.3 * (k0 + float(k)) + u_seed;
     float a = noise4(q).r, w = pow(L / largest, power);
@@ -96,12 +127,36 @@ float billows(vec3 p, vec2 uv, float largest, int count, float hours, float k0) 
   mat3 turn = mat3(1.0);
   vec3 at = ago(p, uv, hours * u_grow);
   for (int k = 0; k < 6; k++) {
-    if (k >= count || L < 2.2 * u_texelKm) break;
+    if (k >= count || L < (u_deep > 0.5 ? 3.0 : 2.2) * u_texelKm) break;
     turn = TURN * turn;
     n += a * (1.0 - 2.4 * noise4(turn * (at * (u_radius / L)) + 5.7 * (k0 + float(k)) + u_seed).g);
     s += a; a *= 0.55; L /= 2.2;
   }
   return n / max(s, 1e-6);
+}
+
+// (D1081) The winds' lines and speed at a place, read smoothly between the weather's places (a cubic through the
+// sixteen about it: rows of cloud drawn by it bend without corners).
+vec2 flowAt(vec2 uv) {
+  vec2 size = vec2(textureSize(u_flow, 0)), p = uv * size - 0.5, i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
+  vec2 w[4] = vec2[4]((1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, (3.0 * f3 - 6.0 * f2 + 4.0) / 6.0, (-3.0 * f3 + 3.0 * f2 + 3.0 * f + 1.0) / 6.0, f3 / 6.0);
+  vec2 sum = vec2(0.0);
+  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
+    ivec2 c = ivec2(int(mod(i.x + float(x) - 1.0, size.x)), clamp(int(i.y) + y - 1, 0, int(size.y) - 1));
+    sum += w[x].x * w[y].y * texelFetch(u_flow, c, 0).rg;
+  }
+  return sum;
+}
+
+// (D1081) The weather at a place, read smoothly between its places (a cubic through the sixteen about it, in four
+// reads): a field of cloud drawn by it ends in no straight edge.
+vec4 fieldAt(sampler2D t, vec2 uv) {
+  if (u_deep < 0.5) return textureLod(t, uv, 0.0);
+  vec2 size = vec2(textureSize(t, 0)), p = uv * size - 0.5, i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f;
+  vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (3.0 * f3 - 6.0 * f2 + 4.0) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3;
+  vec2 g0 = w0 + w1, g1 = w2 + w3, h0 = (i - 0.5 + w1 / g0) / size, h1 = (i + 1.5 + w3 / g1) / size;
+  return g0.y * (g0.x * textureLod(t, vec2(h0.x, h0.y), 0.0) + g1.x * textureLod(t, vec2(h1.x, h0.y), 0.0))
+       + g1.y * (g0.x * textureLod(t, vec2(h0.x, h1.y), 0.0) + g1.x * textureLod(t, vec2(h1.x, h1.y), 0.0));
 }
 
 // How thick, by how far a place stands above the least that is cloud there (0: the thickest; 1: the thin edge): the
@@ -118,7 +173,7 @@ void main() {
   vec2 uv = gl_FragCoord.xy / u_size;
   float lat = (0.5 - uv.y) * PI, lon = (uv.x - 0.5) * 2.0 * PI;
   vec3 p = vec3(cos(lat) * cos(lon), cos(lat) * sin(lon), sin(lat));
-  vec4 A = textureLod(u_a, uv, 0.0), B = textureLod(u_b, uv, 0.0), C = textureLod(u_c, uv, 0.0);
+  vec4 A = fieldAt(u_a, uv), B = fieldAt(u_b, uv), C = fieldAt(u_c, uv);
   float rise = A.r, front = A.g, cover = A.b, sea = A.a;
   float belt = B.r, towers = B.g, deckHere = B.b;
   float height = C.r, cold = C.a;
@@ -131,7 +186,7 @@ void main() {
   float clump = lumps(p, uv, 1300.0, 7, 16.0, 0.3, 80.0, 0, false);
   float groups = lumps(p, uv, 700.0, 4, 10.0, 0.5, 140.0, 0, false);
   // (The rain's line wanders: read a little north or south of the place.)
-  float near = textureLod(u_b, uv + vec2(0.0, 0.013 * clamp(patches + 0.5 * groups, -1.6, 1.6)), 0.0).a;
+  float near = fieldAt(u_b, uv + vec2(0.0, 0.013 * clamp(patches + 0.5 * groups, -1.6, 1.6))).a;
   // (Cells: the air carried a few hours, so that they stand in rows along the wind.)
   vec3 pa = ago(p, uv, 5.0);
   vec4 c0 = noise4(TURN * (pa * (u_radius / 170.0)) + 51.3 + u_seed);
@@ -194,6 +249,43 @@ void main() {
   // (The kind: 0 a sheet, a half heaps, 1 a deck; a tower's thin rim is a sheet, its anvil.)
   float kind = clamp(0.5 * w.y + 0.5 * w.z * (1.0 - anvil) + w.w, 0.0, 1.0);
   o = vec4(c, kind, 0.0, 1.0);
+  o1 = vec4(0.0);
+  if (u_deep > 0.5) {
+    // (D1081) Two layers: low cloud (heaps, decks, towers' bodies, the thick cloud under a storm's shield) and the
+    // high sheet (the storms' shields, the towers' anvils). What is smaller than a few dots of the picture the scene
+    // draws: here only what stands where, how much and how high. A field of low cloud ends within a little of its
+    // measure, a high sheet thins out over more of it; and the whole first layer is evened when it is made (SOFT_FS):
+    // an edge as sharp as a dot of the picture shows close in as steps.
+    float bright = min(u_bright, 1.0);
+    float edge = smoothstep(0.0, 0.08, 1.0 - t), wide = smoothstep(0.0, 0.3, 1.0 - t);
+    // Heaps, as the share of the sky they fill: mostly few and small; in places gathered thick; in places round
+    // groups with clear air about each; in cold air over sea about half the sky (in open cells: the scene's). A
+    // field of heaps is as full at its edge as within: it ends, it does not thin out.
+    float gather = 1.1 * (puffy - 0.2) + 0.4 * clamp(groups, -1.5, 1.5) + 0.25 * clamp(fine, -1.5, 1.5);
+    float scattered = 0.04 + 0.8 * smoothstep(0.5, 1.5, gather);
+    float share = mix(mix(scattered, min(0.95, flowers), smoothstep(0.6, 0.9, pick)), 0.4 + 0.2 * smoothstep(-0.2, 0.5, puffy), coldAir);
+    share *= mix(0.7, 1.3, smoothstep(-0.6, 0.4, clump));
+    float lowH = clamp((1.0 + 0.4 * rainLand) * edge * share, 0.0, 0.97);
+    // A tower: its body thick and lumpy; over and about it its anvil, drawn out where the wind has carried it.
+    float lowT = pow(base, 0.4) * edge * clamp(0.55 + 0.9 * cores, 0.0, 1.0) * (1.0 - 0.8 * anvil);
+    float highT = pow(base, 0.4) * wide * clamp(0.45 + 0.5 * max(cores, trail) + 0.25 * anvil, 0.0, 0.95);
+    // A storm: its shield high up (cS), reaching farther than the thick layered cloud under it, which stands only
+    // where the band is thick (a front's forward side is high cloud alone, thinning out). A deck: as it was (cD).
+    float lowS = 0.85 * smoothstep(0.2, 0.7, base) * edge, highS = min(1.25 * cS, 1.0) * wide;
+    vec4 lows = w * vec4(lowS, lowH, lowT, cD * edge);
+    float low = lows.x + lows.y + lows.z + lows.w;
+    // (Its form, by the kind of weather that has the place: heaps and towers single clouds; a deck and a storm's
+    // cloud closed. Its top, of the high sheet's height: heaps low, the taller the thicker their field; a tower by
+    // its core; a deck flat.)
+    float form = 0.85 * w.x + 0.1 * w.z + w.w;
+    float tH = 0.2 + 0.2 * smoothstep(0.15, 0.9, lowH), tT = 0.6 + 0.38 * clamp(0.5 + cores, 0.0, 1.0);
+    float top = dot(w, vec4(0.5, tH, tT, 0.17)) * edge;
+    // (An anvil only where towers stand: hardly any of its veil where another kind of weather has the place.)
+    o = vec4(clamp(low, 0.0, 1.0) * bright, form, clamp(w.x * highS + w.z * min(1.0, 2.0 * w.z) * highT, 0.0, 1.0) * bright, top);
+    vec2 flow = flowAt(uv);
+    float parts = floor(fract(flow.x / (${FLOW_ROUND.toFixed(1)} * u_texelKm)) * 65536.0);
+    o1 = vec4(floor(parts / 256.0) / 255.0, mod(parts, 256.0) / 255.0, clamp(flow.y / 51.0, 0.0, 1.0), clamp(coldAir * w.y, 0.0, 1.0));
+  }
 }`;
 
 interface Program { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null }
@@ -202,8 +294,11 @@ interface Program { p: WebGLProgram; u: (name: string) => WebGLUniformLocation |
  * How large a cloud picture a card makes: 8,192 across (as the Earth's own, a dot 5 km) where the card holds
  * pictures of twice that (the able cards of these years), else 4,096 where it can, else 2,048.
  */
-export function cloudPictureWidth(gl: WebGL2RenderingContext): number {
+export function cloudPictureWidth(gl: WebGL2RenderingContext, deep = false): number {
   const most = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) as number, (gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array)[0]);
+  // (D1081) With height the picture has two layers of four numbers a place: 4,096 across (90 MB on the card, as the
+  // one of 8,192 before), and 2,048 on the lesser cards; what is finer than its dots the scene draws by rule.
+  if (deep) return most >= 16384 ? 4096 : 2048;
   return most >= 16384 ? 8192 : most >= 4096 ? 4096 : 2048;
 }
 
@@ -212,15 +307,15 @@ export function cloudPictureWidth(gl: WebGL2RenderingContext): number {
  * said) and says whether it is finished; `texture` is the picture (its smaller levels made at the end); the share of
  * the sky asked for and drawn.
  */
-export interface CloudJob { texture: WebGLTexture; width: number; height: number; step: (rows?: number) => boolean; done: boolean; asked: number; drawn: number }
+export interface CloudJob { texture: WebGLTexture; width: number; height: number; step: (rows?: number) => boolean; done: boolean; asked: number; drawn: number; deep: boolean }
 
 /** Makes cloud pictures from weather on a card. Its programs and its noise are made when first needed, and kept. */
 export class WeatherMaker {
   private gl: WebGL2RenderingContext;
-  private progs: { noise: Program; weather: Program } | null = null;
+  private progs: { noise: Program; weather: Program; soft: Program } | null = null;
   private noise: WebGLTexture | null = null;
   private vao: WebGLVertexArrayObject | null = null;
-  private fields: { path: WebGLTexture; a: WebGLTexture; b: WebGLTexture; c: WebGLTexture; rank: WebGLTexture } | null = null;
+  private fields: { path: WebGLTexture; a: WebGLTexture; b: WebGLTexture; c: WebGLTexture; rank: WebGLTexture; flow: WebGLTexture } | null = null;
 
   constructor(gl: WebGL2RenderingContext) { this.gl = gl; }
 
@@ -234,7 +329,7 @@ export class WeatherMaker {
 
   /** Gives the card the weather's programs to prepare (it does so on its own threads where it can). */
   prepare(): void {
-    if (!this.progs) this.progs = { noise: this.program(VS, NOISE_FS, 'weather noise'), weather: this.program(VS, WEATHER_FS, 'weather') };
+    if (!this.progs) this.progs = { noise: this.program(VS, NOISE_FS, 'weather noise'), weather: this.program(VS, WEATHER_FS, 'weather'), soft: this.program(VS, SOFT_FS, 'weather evened') };
   }
 
   /** Whether its programs are prepared (asks without waiting where the card can say; with `wait`, waits). */
@@ -279,7 +374,7 @@ export class WeatherMaker {
   }
 
   /** The weather's own pictures, given to the card (those of the weather before let go). */
-  private give(f: WeatherFields): void {
+  private give(f: WeatherFields, deep = false): void {
     const gl = this.gl;
     this.drop();
     const path = gl.createTexture()!;
@@ -288,7 +383,10 @@ export class WeatherMaker {
     gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA16F, f.W, f.H, f.steps + 1, 0, gl.RGBA, gl.FLOAT, f.paths);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v);
     const field = (d: Float32Array) => this.tex2D(f.W, f.H, gl.RGBA16F, gl.RGBA, gl.FLOAT, d, gl.LINEAR, gl.CLAMP_TO_EDGE);
-    this.fields = { path, a: field(f.a), b: field(f.b), c: field(f.c), rank: this.tex2D(BINS, BANDS, gl.R16F, gl.RED, gl.FLOAT, new Float32Array(BINS * BANDS), gl.LINEAR, gl.CLAMP_TO_EDGE) };
+    // (D1081: the winds' lines as whole numbers of 32 bits, read dot by dot: their rounds are counted from them.)
+    const flow = this.tex2D(f.W, f.H, gl.RG32F, gl.RG, gl.FLOAT, f.flow, gl.NEAREST, gl.CLAMP_TO_EDGE);
+    const from = deep ? f.soft : f;
+    this.fields = { path, a: field(from.a), b: field(from.b), c: field(from.c), rank: this.tex2D(BINS, BANDS, gl.R16F, gl.RED, gl.FLOAT, new Float32Array(BINS * BANDS), gl.LINEAR, gl.CLAMP_TO_EDGE), flow };
   }
 
   private drop(): void {
@@ -297,12 +395,13 @@ export class WeatherMaker {
   }
 
   /** One go of the weather's program into a picture w by h (rows y0 to y1 of it). */
-  private draw(f: WeatherFields, pass: number, w: number, h: number, width: number, stats: { mean: number[]; dev: number[] }, y0 = 0, y1 = h, x0 = 0, x1 = w): void {
+  private draw(f: WeatherFields, pass: number, w: number, h: number, width: number, stats: { mean: number[]; dev: number[] }, y0 = 0, y1 = h, x0 = 0, x1 = w, deep = false): void {
     const gl = this.gl, P = this.progs!.weather, F = this.fields!;
     gl.useProgram(P.p); gl.bindVertexArray(this.vao);
     const bind = (unit: number, target: number, t: WebGLTexture, name: string) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t); gl.uniform1i(P.u(name), unit); };
     bind(0, gl.TEXTURE_3D, F.path, 'u_path'); bind(1, gl.TEXTURE_3D, this.noise!, 'u_noise');
     bind(2, gl.TEXTURE_2D, F.a, 'u_a'); bind(3, gl.TEXTURE_2D, F.b, 'u_b'); bind(4, gl.TEXTURE_2D, F.c, 'u_c'); bind(5, gl.TEXTURE_2D, F.rank, 'u_rank');
+    bind(6, gl.TEXTURE_2D, F.flow, 'u_flow'); gl.uniform1f(P.u('u_deep'), deep ? 1 : 0);
     gl.uniform2f(P.u('u_size'), w, h);
     gl.uniform1f(P.u('u_texelKm'), (2 * Math.PI * f.radiusKm) / width);
     gl.uniform1f(P.u('u_radius'), f.radiusKm); gl.uniform1f(P.u('u_layers'), f.steps + 1); gl.uniform1f(P.u('u_stepHours'), f.stepHours);
@@ -321,10 +420,10 @@ export class WeatherMaker {
   }
 
   /** A go into a picture of numbers, read back. */
-  private measure(f: WeatherFields, pass: number, w: number, h: number, width: number, stats: { mean: number[]; dev: number[] }): Float32Array {
+  private measure(f: WeatherFields, pass: number, w: number, h: number, width: number, stats: { mean: number[]; dev: number[] }, deep = false): Float32Array {
     const gl = this.gl, t = this.tex2D(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, null, gl.NEAREST, gl.CLAMP_TO_EDGE), fb = gl.createFramebuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-    this.draw(f, pass, w, h, width, stats);
+    this.draw(f, pass, w, h, width, stats, 0, h, 0, w, deep);
     const px = new Float32Array(w * h * 4);
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, px);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteTexture(t);
@@ -337,12 +436,12 @@ export class WeatherMaker {
    * the job's `step` (the caller spreads them over frames), `strips` in all. (`only`: a part of the picture alone,
    * its dots from the west and the north: for the kit, which tries a recipe on one region of a large picture.)
    */
-  begin(f: WeatherFields, width: number, strips = 16, only?: [x0: number, y0: number, x1: number, y1: number]): CloudJob {
+  begin(f: WeatherFields, width: number, strips = 16, only?: [x0: number, y0: number, x1: number, y1: number], deep = false): CloudJob {
     const gl = this.gl;
-    this.ready(true); this.stock(); this.give(f);
+    this.ready(true); this.stock(); this.give(f, deep);
     const height = width >> 1, one = { mean: [0, 0, 0, 0], dev: [1, 1, 1, 1] };
     // 1. Each kind of weather's own measure: its mean and spread where it holds (by area).
-    const m = this.measure(f, 0, MEASURE_W, MEASURE_H, width, one), stats = { mean: [0, 0, 0, 0], dev: [1, 1, 1, 1] };
+    const m = this.measure(f, 0, MEASURE_W, MEASURE_H, width, one, deep), stats = { mean: [0, 0, 0, 0], dev: [1, 1, 1, 1] };
     const share = (p: number, k: number) => { const b = f.b, i = 4 * p; return k === 0 ? Math.sqrt(b[i]) : k === 1 ? 1 : k === 2 ? Math.max(b[i + 3], 0.5 * b[i + 1]) : b[i + 2]; };
     for (let k = 0; k < 4; k++) {
       let s0 = 0, s1 = 0, s2 = 0;
@@ -357,7 +456,7 @@ export class WeatherMaker {
     }
     // 2. The order of all places by the index, by latitude: for each band, the share of its places (five degrees
     //    either side) that stand above each value.
-    const ix = this.measure(f, 1, ORDER_W, ORDER_H, width, stats), rows = new Float32Array(ORDER_H * BINS), table = new Float32Array(BINS * BANDS);
+    const ix = this.measure(f, 1, ORDER_W, ORDER_H, width, stats, deep), rows = new Float32Array(ORDER_H * BINS), table = new Float32Array(BINS * BANDS);
     for (let j = 0; j < ORDER_H; j++) for (let i = 0; i < ORDER_W; i += 2) {
       const b = Math.max(0, Math.min(BINS - 1, Math.floor(((ix[4 * (j * ORDER_W + i)] - LO) / (HI - LO)) * BINS)));
       rows[j * BINS + b]++;
@@ -383,29 +482,48 @@ export class WeatherMaker {
       }
     }
     // 3. The picture.
-    const texture = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(width)) + 1, gl.RG8, width, height);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    // (D1080: a picture of layers, as the scene reads the clouds; one layer here.)
+    const texture = gl.createTexture()!, LAYERS = gl.TEXTURE_2D_ARRAY;
+    gl.bindTexture(LAYERS, texture);
+    gl.texStorage3D(LAYERS, Math.floor(Math.log2(width)) + 1, deep ? gl.RGBA8 : gl.RG8, width, height, deep ? 2 : 1);
+    gl.texParameteri(LAYERS, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(LAYERS, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(LAYERS, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(LAYERS, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    // (D1081) With layers: the first is drawn into a picture of its own, and evened from there into its place when
+    // it is whole (SOFT_FS); the second, the wind's, goes straight to its place (its numbers are not to be blended).
+    const raw = deep ? this.tex2D(width, height, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, gl.LINEAR, gl.CLAMP_TO_EDGE) : null;
     let row = 0;
     const job: CloudJob = {
-      texture, width, height, done: false, asked: asked / weight, drawn: drawn / weight,
+      texture, width, height, done: false, asked: asked / weight, drawn: drawn / weight, deep,
       step: (rows = Math.ceil(height / strips)) => {
         if (job.done) return true;
         const fb = gl.createFramebuffer()!;
-        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        if (raw) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, raw, 0); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, texture, 0, 1); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); }
+        else gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texture, 0, 0);
         const r0 = row, r1 = Math.min(height, row + Math.max(1, Math.round(rows)));
-        if (only) this.draw(f, 2, width, height, width, stats, Math.max(r0, only[1]), Math.min(r1, only[3]), only[0], only[2]);
-        else this.draw(f, 2, width, height, width, stats, r0, r1);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
+        if (only) this.draw(f, 2, width, height, width, stats, Math.max(r0, only[1]), Math.min(r1, only[3]), only[0], only[2], deep);
+        else this.draw(f, 2, width, height, width, stats, r0, r1, 0, width, deep);
         row = r1;
+        if (row >= height && raw) {
+          const P = this.progs!.soft, blend = gl.isEnabled(gl.BLEND), cut = gl.isEnabled(gl.SCISSOR_TEST);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, null, 0);
+          gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, texture, 0, 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+          gl.useProgram(P.p); gl.bindVertexArray(this.vao);
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, raw); gl.uniform1i(P.u('u_raw'), 0); gl.uniform2f(P.u('u_size'), width, height);
+          gl.viewport(0, 0, width, height); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          if (blend) gl.enable(gl.BLEND);
+          if (cut) gl.enable(gl.SCISSOR_TEST);
+          gl.bindVertexArray(null);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb);
         if (row < height) return false;
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-        gl.generateMipmap(gl.TEXTURE_2D);
+        if (raw) gl.deleteTexture(raw);
+        gl.bindTexture(LAYERS, texture);
+        gl.texParameteri(LAYERS, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.generateMipmap(LAYERS);
         const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
-        if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+        if (aniso) gl.texParameterf(LAYERS, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
         job.done = true;
         return true;
       },

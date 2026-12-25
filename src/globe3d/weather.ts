@@ -287,6 +287,88 @@ export function windField(c: Circulation, storms: readonly Storm[], radiusKm: nu
   return out;
 }
 
+/**
+ * (D1081) The winds' lines in the clouds' picture: where a place lies across them is kept as a share of a round, and
+ * one round is this many dots of the picture across the wind at 1 m/s (at 50 m/s still nine dots: enough to read
+ * between). The card's two programs both know it (weather-gl.ts writes the rounds, shaders.ts reads them).
+ */
+export const FLOW_ROUND = 480;
+
+/**
+ * (D1081) The winds' lines at a moment, on the weather's grid: for every place two numbers. The first is the winds'
+ * stream function (m/s times km): it is the same all along a line the wind blows along, and across the wind it
+ * changes by the wind's speed for every km, so rows of cloud drawn along its levels lie along the wind (cloud
+ * streets, the fibres of high cloud), bend round every storm with it, and nowhere break. The second is the wind's
+ * speed there (m/s), from the same function. From the mean wind by latitude and every storm's whirl, as windField.
+ * A world with one face to its star has none (its air flows toward a point: no such lines): all zero.
+ */
+export function flowField(c: Circulation, storms: readonly Storm[], radiusKm: number, hours: number): Float32Array {
+  const W = FIELD_W, H = FIELD_H, R = radiusKm, psi = new Float64Array(W * H), out = new Float32Array(2 * W * H);
+  if (c.locked) return out;
+  // (The mean wind toward the east: the function falls toward the pole on the left of the wind, by its speed.)
+  const dy = (Math.PI / H) * R;
+  let sum = 0;
+  for (let j = H - 1; j >= 0; j--) {
+    sum -= meanWind(c, latOfRow(j, H)) * dy * 0.5;
+    for (let i = 0; i < W; i++) psi[j * W + i] = sum;
+    sum -= meanWind(c, latOfRow(j, H)) * dy * 0.5;
+  }
+  const cosLon = new Float64Array(W), sinLon = new Float64Array(W);
+  for (let i = 0; i < W; i++) { const lo = (-180 + ((i + 0.5) * 360) / W) * DEG; cosLon[i] = Math.cos(lo); sinLon[i] = Math.sin(lo); }
+  for (const s of storms) {
+    let strength = 1, age = 0;
+    if (s.life > 0) { const t = hours / s.life + s.born; age = (t - Math.floor(t) - 0.5) * s.life; strength = Math.exp(-((age / 62) ** 2)); }
+    const la = clamp(s.lat + (s.north * age * 3.6) / 111, -88, 88) * DEG;
+    const lo = s.lon * DEG + (s.east * hours * 3.6) / (R * Math.max(0.2, Math.cos(la)));
+    const cx = Math.cos(la) * Math.cos(lo), cy = Math.cos(la) * Math.sin(lo), cz = Math.sin(la);
+    const reach = Math.min(Math.PI, (3.2 * s.r) / R), j0 = Math.max(0, Math.floor(((90 - (la + reach) / DEG) / 180) * H)), j1 = Math.min(H - 1, Math.ceil(((90 - (la - reach) / DEG) / 180) * H));
+    const cosReach = Math.cos(reach), k0 = s.turn * s.v * strength * s.r;
+    for (let j = j0; j <= j1; j++) {
+      const lat = latOfRow(j, H) * DEG, cl = Math.cos(lat), sl = Math.sin(lat);
+      const span = cl * Math.cos(la) > 1e-6 ? (cosReach - sl * Math.sin(la)) / (cl * Math.cos(la)) : -2;
+      const half = span <= -1 ? W / 2 : span >= 1 ? 0 : Math.ceil((Math.acos(span) / (2 * Math.PI)) * W) + 1;
+      const mid = Math.floor(((lo / (2 * Math.PI) + 0.5) % 1 + 1) % 1 * W);
+      for (let d = -half; d <= half && d < W - half; d++) {
+        const i = (((mid + d) % W) + W) % W, x = (Math.acos(clamp(cx * cl * cosLon[i] + cy * cl * sinLon[i] + cz * sl, -1, 1)) * R) / s.r;
+        // (A whirl's wind round its middle is k x exp(1/2 - x x / 2): the function that has it as its slope, less the
+        // little left at its reach, so that it ends without a step.)
+        if (x <= 3.2) psi[j * W + i] -= k0 * (Math.exp(0.5 - (x * x) / 2) - 0.00985);
+      }
+    }
+  }
+  for (let j = 0; j < H; j++) {
+    const cl = Math.max(0.05, Math.cos(latOfRow(j, H) * DEG)), dx = ((2 * Math.PI) / W) * R * cl, n = Math.max(0, j - 1), q = Math.min(H - 1, j + 1);
+    for (let i = 0; i < W; i++) {
+      const p = j * W + i, gx = (psi[j * W + ((i + 1) % W)] - psi[j * W + ((i - 1 + W) % W)]) / (2 * dx), gy = (psi[n * W + i] - psi[q * W + i]) / ((q - n) * dy);
+      out[2 * p] = psi[p]; out[2 * p + 1] = Math.hypot(gx, gy);
+    }
+  }
+  return out;
+}
+
+/**
+ * (D1081) A field of four numbers a place evened: each number asked for, four times over the five places about it
+ * each way (weights 1, 4, 6, 4, 1; round the planet east and west, to the last row north and south): about two
+ * places' spread in all, and round, where a single place's value would else stand out as a square.
+ */
+export function evened(src: Float32Array, W: number, H: number, which: boolean[]): Float32Array {
+  const out = Float32Array.from(src), line = new Float32Array(Math.max(W, H));
+  for (let c = 0; c < 4; c++) {
+    if (!which[c]) continue;
+    for (let pass = 0; pass < 4; pass++) {
+      for (let j = 0; j < H; j++) {
+        for (let i = 0; i < W; i++) line[i] = out[4 * (j * W + i) + c];
+        for (let i = 0; i < W; i++) out[4 * (j * W + i) + c] = (line[(i + W - 2) % W] + 4 * line[(i + W - 1) % W] + 6 * line[i] + 4 * line[(i + 1) % W] + line[(i + 2) % W]) / 16;
+      }
+      for (let i = 0; i < W; i++) {
+        for (let j = 0; j < H; j++) line[j] = out[4 * (j * W + i) + c];
+        for (let j = 0; j < H; j++) out[4 * (j * W + i) + c] = (line[Math.max(0, j - 2)] + 4 * line[Math.max(0, j - 1)] + 6 * line[j] + 4 * line[Math.min(H - 1, j + 1)] + line[Math.min(H - 1, j + 2)]) / 16;
+      }
+    }
+  }
+  return out;
+}
+
 /** What the card makes the cloud picture from: the weather of a moment, on the weather's grid. */
 export interface WeatherFields {
   W: number; H: number;
@@ -307,6 +389,10 @@ export interface WeatherFields {
    * cold kinds; 1: polar air over ice or frozen ground).
    */
   a: Float32Array; b: Float32Array; c: Float32Array;
+  /** (D1081) `a`, `b` and `c` evened where they come from the climate's coarser grid (evened): for clouds with height. */
+  soft: { a: Float32Array; b: Float32Array; c: Float32Array };
+  /** (D1081) The winds' lines and speed (flowField: two numbers a place). */
+  flow: Float32Array;
   /** The planet's own numbers the card needs: its radius (km), the lot, the storms' size against the Earth's, how bright its clouds are against the Earth's. */
   radiusKm: number; seed: number; size: number; bright: number;
   /** The mean cover asked (0 to 1). */
@@ -447,5 +533,11 @@ export function* weatherSteps(w: Weather, at: number, hours = 0): Generator<void
   }
   let sum = 0, weight = 0;
   for (let j = 0; j < H; j++) { const cw = Math.cos(latOfRow(j, H) * DEG); for (let i = 0; i < W; i++) { sum += cover[j * W + i] * cw; weight += cw; } }
-  return { W, H, paths, steps, stepHours, a: A0, b: B0, c: C0, radiusKm: R, seed: s.seed, size: c.size, bright: clamp(s.cloudAlbedo / 0.45, 0.5, 1.6) * thinAir(s.pressureBar ?? 1), cover: sum / weight };
+  yield;
+  const flow = flowField(c, w.storms, R, hours);
+  yield;
+  // (D1081) The same, evened over some two places each way where the numbers come from the climate's own coarser
+  // grid (a single wet square of it would else show as a square of cloud): all but the air's rise and its fronts.
+  const soft = { a: evened(A0, W, H, [false, false, true, true]), b: evened(B0, W, H, [true, true, true, true]), c: evened(C0, W, H, [true, true, true, true]) };
+  return { W, H, paths, steps, stepHours, a: A0, b: B0, c: C0, soft, flow, radiusKm: R, seed: s.seed, size: c.size, bright: clamp(s.cloudAlbedo / 0.45, 0.5, 1.6) * thinAir(s.pressureBar ?? 1), cover: sum / weight };
 }

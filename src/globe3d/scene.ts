@@ -180,6 +180,8 @@ export interface FrameOptions {
   cloudsMade?: boolean;
   /** (D1061) Close in, the Earth's own cloud picture gets fine shapes. */
   cloudsFine?: boolean;
+  /** (D1081) Clouds with height close in. */
+  cloudsDeep?: boolean;
 }
 
 /** (The last star's face: the same star is drawn frame after frame.) */
@@ -434,6 +436,7 @@ export function makeFrame(o: FrameOptions): Frame {
     // (D1060) ...and its own weather for clouds, where it has one.
     ...((w.id === 'invented' || w.id === 'earth') && o.cloudsMade && textures.u_clouds ? { cloudsMade: true as const } : {}),
     ...(w.id === 'earth' && o.cloudsFine && textures.u_clouds ? { cloudsFine: true as const } : {}),
+    ...((w.id === 'invented' || w.id === 'earth') && o.cloudsDeep && textures.u_clouds ? { cloudsDeep: true as const } : {}),
   };
 }
 

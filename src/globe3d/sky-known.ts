@@ -42,7 +42,8 @@ export interface SkyKnown {
  * (between `veilLeast` and `veilMost` degrees): crowded clumps run together into one dark cloud of their own shape,
  * and its fine shapes are the maker's, by lot. An atlas cloud with no clump named brings less (`thin`, against a
  * clump), as one small soft blot (`thinWide`, `thinLeast`, `thinMost`); a cloud of the older lists (found by eye on
- * photographs: the small dark clouds that show against the band) less still (`old`; `oldWide`, `oldLeast`,
+ * photographs: the small dark clouds that show against the band) hardly any (`old`: measured against the sky before, a
+ * cloud of those lists dims the band no more than its place among the atlas's clouds does, D1052; `oldWide`, `oldLeast`,
  * `oldMost`), never deeper through its middle than `oldDeep`. Between the clouds the thin dust near the place is as
  * thick as the listed clouds stand close (`haze`: its optical depth where one clump stands a square degree; an atlas
  * cloud with no clump counts `crowdThin` of a clump, an older list's `crowdOld`; evened over `crowdWide` degrees; it
@@ -50,13 +51,24 @@ export interface SkyKnown {
  * the line its clumps stand in (at least `longLeast`, at most `longMost` times longer than wide), and the smaller
  * clouds within `near` degrees of its clumps go with it. How far off a cloud stands: `high`, `nearest`, `farthest`
  * (below).
+ *
+ * The dense gas (D1049). The lists name a dark thread piece by piece: along the real threads the listed places stand
+ * in rows, a few tenths of a degree apart. So a share of each one's dust (`dense` of a clump's, `denseThin` of an
+ * atlas cloud's, `denseOld` of an older list's) stands not in its wide blot but where the dense gas is: along the
+ * lines that join listed places nearer than `link` degrees (the shortest tree through them, so no rings: a thread
+ * `strand` degrees to either side), and `core` of it at the place itself (a blot `coreWide` of the way to its nearest
+ * neighbour, between `coreLeast` and `coreMost` degrees; a place joined to none keeps all of it so). The clouds with
+ * no great cloud near are gathered by the part of the sky they stand in (`cell` degrees a side): a cloud is a thing
+ * of a few degrees.
  */
 export const KNOWN_RULES = {
-  dust: 1.6, veilWide: 2, veilLeast: 1.8, veilMost: 2.6, thin: 0.25, thinWide: 0.7, thinLeast: 0.5, thinMost: 1.2,
-  old: 0.15, oldWide: 1.5, oldLeast: 0.6, oldMost: 1.6, oldDeep: 0.5,
-  haze: 0.6, crowdWide: 3, crowdThin: 0.6, crowdOld: 0.1, hazeReach: 1.5,
+  dust: 1.6, veilWide: 2.5, veilLeast: 2.2, veilMost: 3.2, thin: 0.25, thinWide: 0.7, thinLeast: 0.5, thinMost: 1.2,
+  old: 0.03, oldWide: 1.5, oldLeast: 0.6, oldMost: 1.6, oldDeep: 0.5,
+  haze: 0.6, crowdWide: 3, crowdThin: 0.6, crowdOld: 0, hazeReach: 1.5,
   high: 0.06, nearest: 0.12, farthest: 2.5,
   great: 6, near: 5, longLeast: 1.6, longMost: 3,
+  dense: 0.15, denseThin: 0.15, denseOld: 1, link: 0.9, strand: 0.25, core: 0, coreWide: 0.8, coreLeast: 0.5, coreMost: 1.0,
+  cell: 15,
 };
 
 /** A number from 0 to 1 for a place on the sky (so that a cloud's lot does not depend on the list's order). */
@@ -146,20 +158,63 @@ export function knownSky(list: SkyCloudList): SkyKnown {
     }
     third[k] = d3;
   }
+  // The shortest tree through the listed places nearer than `link`: the threads.
+  const linkCos = Math.cos(rules.link * RAD), pairs: number[][] = [];
+  const nearest = new Float64Array(n).fill(BAND);
+  for (let k = 0; k < n; k++) for (let j = k + 1; j < n && use[j][1] - use[k][1] < BAND; j++) {
+    const c = vx[j] * vx[k] + vy[j] * vy[k] + vz[j] * vz[k];
+    if (c < near) continue;
+    const d = Math.acos(Math.min(c, 1)) / RAD;
+    if (d < nearest[k]) nearest[k] = d;
+    if (d < nearest[j]) nearest[j] = d;
+    if (c > linkCos) pairs.push([d, k, j]);
+  }
+  pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  const root = new Int32Array(n).map((_, i) => i), find = (i: number): number => { while (root[i] !== i) { root[i] = root[root[i]]; i = root[i]; } return i; };
+  const joins: number[][] = [], joined = new Int32Array(n);
+  for (const [, a, b] of pairs) { const ra = find(a), rb = find(b); if (ra === rb) continue; root[ra] = rb; joins.push([a, b]); joined[a]++; joined[b]++; }
+  // The clouds with no great cloud near: by the part of the sky they stand in.
+  const cellWay = new Map<number, number>();
+  const wayIn = (l: number, b: number): number => {
+    const key = Math.floor((((l % 360) + 360) % 360) / rules.cell) * 64 + Math.floor((b + 90) / rules.cell);
+    let w = cellWay.get(key);
+    if (w === undefined) { w = ways.length / 5; cellWay.set(key, w); ways.push(0, 0, 1, 0, 1); }
+    return w;
+  };
+  const far = new Float64Array(n), way = new Int32Array(n), dense = new Float64Array(n);
   for (let k = 0; k < n; k++) {
     const [l, b, kind, id] = use[k], clump = kind === 2, d3 = third[k];
-    const far = clump && id > 0 ? farOf(off.get(id)!, lotAt(id, 0.5, 2)) : farOf(b, lotAt(l, b, 1));
-    const way = (clump && wayOf.get(id)) || goesWith(k);
+    far[k] = clump && id > 0 ? farOf(off.get(id)!, lotAt(id, 0.5, 2)) : farOf(b, lotAt(l, b, 1));
+    way[k] = (clump && wayOf.get(id)) || goesWith(k) || wayIn(l, b);
     if (kind === 0) {
       if (rules.old <= 0) continue;
-      const r = clamp(rules.oldWide * d3, rules.oldLeast, rules.oldMost);
-      blots.push(l, b, r, Math.min((rules.old * rules.dust) / (2 * Math.PI * r * r), rules.oldDeep), far, way);
+      const dust = rules.old * rules.dust, wide = dust * (1 - rules.denseOld);
+      dense[k] = dust - wide;
+      if (wide > 0) { const r = clamp(rules.oldWide * d3, rules.oldLeast, rules.oldMost); blots.push(l, b, r, Math.min(wide / (2 * Math.PI * r * r), rules.oldDeep), far[k], way[k]); }
       continue;
     }
     // (A cloud alone is a small one: the atlas lists every cloud it could tell from the sky about it.)
-    const dust = rules.dust * (clump ? 1 : rules.thin);
+    const dust = rules.dust * (clump ? 1 : rules.thin), share = clump ? rules.dense : rules.denseThin;
     const r = clump ? clamp(rules.veilWide * d3, rules.veilLeast, rules.veilMost) : clamp(rules.thinWide * d3, rules.thinLeast, rules.thinMost);
-    blots.push(l, b, r, dust / (2 * Math.PI * r * r), far, way);
+    dense[k] = dust * share;
+    if (share < 1) blots.push(l, b, r, (dust * (1 - share)) / (2 * Math.PI * r * r), far[k], way[k]);
+  }
+  // The dense gas: a core at each place, and the threads between the joined ones (each a row of small blots).
+  for (let k = 0; k < n; k++) {
+    if (dense[k] <= 0) continue;
+    const dust = dense[k] * (joined[k] > 0 ? rules.core : 1), r = clamp(rules.coreWide * nearest[k], rules.coreLeast, rules.coreMost);
+    if (dust > 0) blots.push(use[k][0], use[k][1], r, dust / (2 * Math.PI * r * r), far[k], way[k]);
+  }
+  const sr = rules.strand, step = 0.8 * sr;
+  for (const [a, b] of joins) {
+    const dust = (dense[a] / joined[a] + dense[b] / joined[b]) * (1 - rules.core);
+    if (dust <= 0) continue;
+    const c = clamp(vx[a] * vx[b] + vy[a] * vy[b] + vz[a] * vz[b], -1, 1), len = Math.acos(c) / RAD, m = Math.max(1, Math.round(len / step));
+    for (let i = 0; i < m; i++) {
+      const t = (i + 0.5) / m, x = vx[a] + t * (vx[b] - vx[a]), y = vy[a] + t * (vy[b] - vy[a]), z = vz[a] + t * (vz[b] - vz[a]), h = Math.hypot(x, y, z);
+      const k = t < 0.5 ? a : b;
+      blots.push(Math.atan2(y, x) / RAD, Math.asin(z / h) / RAD, sr, dust / m / (2 * Math.PI * sr * sr), far[k], way[k]);
+    }
   }
   const pink = new Float64Array(list.pink.length * 4);
   list.pink.forEach((p, i) => pink.set([p[0], p[1], p[2] ?? 0, p[3] ?? 0], i * 4));

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   coverAsked, coverByMonth, circulationOf, stormsOf, prepareWeather, weatherFields, weatherSteps, meanWind, windField, latOfRow, turnover, holdMm,
-  EARTH_OMEGA, FIELD_W, FIELD_H, WIND_W, WIND_H, TRACE_STEPS, type WeatherSpec, thinAir,
+  EARTH_OMEGA, FIELD_W, FIELD_H, WIND_W, WIND_H, TRACE_STEPS, type WeatherSpec, thinAir, flowField, evened, FLOW_ROUND,
 } from '../src/globe3d/weather.ts';
 
 const W = 64, H = 32, DEG = Math.PI / 180;
@@ -215,6 +215,37 @@ function products(level: number) {
   }
   return { temperature: { heights }, climate: { monthly, precipMonthly, currents } };
 }
+
+test("(D1081) the winds' lines for rows of cloud: the same all along the wind, changing across it by its speed; round a storm closed; none on a world with one face to its star; the weather's numbers evened", () => {
+  const c = circulationOf(spec()), R = 6371, dy = (Math.PI / FIELD_H) * R;
+  // (No storms: the lines lie along the latitudes, and from row to row the function changes by the mean wind's speed times the way.)
+  const calm = flowField(c, [], R, 0);
+  assert.equal(calm.length, 2 * FIELD_W * FIELD_H);
+  for (const lat of [-52, -35, -12, 8, 30, 47]) {
+    const j = Math.round((90 - lat) / 180 * FIELD_H - 0.5), p = j * FIELD_W + 100, q = (j + 1) * FIELD_W + 100, u = meanWind(c, latOfRow(j, FIELD_H)), v = meanWind(c, latOfRow(j + 1, FIELD_H));
+    assert.equal(calm[2 * p], calm[2 * (p + 37)]);
+    assert.ok(Math.abs((calm[2 * p] - calm[2 * q]) / dy - -(u + v) / 2) < 1e-3 * (1 + Math.abs(u)), `the step at ${lat}`);
+    assert.ok(Math.abs(calm[2 * p + 1] - Math.abs(u)) < 0.6, `the speed at ${lat}: ${calm[2 * p + 1]} against ${u}`);
+  }
+  // (With its storms: about a storm's middle the wind is the storm's own, some of its v; everything stays finite and the same for the same moment.)
+  const w = prepareWeather(spec()), stormy = flowField(w.circulation, w.storms, R, 6), again = flowField(w.circulation, w.storms, R, 6);
+  assert.deepEqual(stormy, again);
+  let most = 0; for (let p = 0; p < FIELD_W * FIELD_H; p++) { assert.ok(Number.isFinite(stormy[2 * p]) && stormy[2 * p + 1] >= 0); most = Math.max(most, stormy[2 * p + 1]); }
+  assert.ok(w.storms.length > 0 && most > 15 && most < 90, `the strongest wind ${most}`);
+  // (A round of the lines' count is FLOW_ROUND dots at 1 m/s: at the strongest wind still some dots.)
+  assert.ok(FLOW_ROUND / most > 5);
+  assert.ok(flowField({ ...c, locked: true }, w.storms, R, 0).every((v) => v === 0));
+  // (The weather of a moment carries them, and its numbers evened: a single place's value spread round, the whole kept, what is not asked untouched.)
+  const f = weatherFields(w, spec().lambda[3], 6);
+  assert.equal(f.flow.length, 2 * FIELD_W * FIELD_H); assert.equal(f.soft.b.length, f.b.length);
+  for (let p = 0; p < FIELD_W * FIELD_H; p += 97) { assert.equal(f.soft.a[4 * p], f.a[4 * p]); assert.equal(f.soft.a[4 * p + 1], f.a[4 * p + 1]); }
+  const one = new Float32Array(4 * 32 * 40); one[4 * (20 * 32 + 5) + 2] = 1; one[4 * (20 * 32 + 5)] = 1;
+  const e = evened(one, 32, 40, [false, false, true, false]);
+  let sum = 0; for (let p = 0; p < 32 * 40; p++) sum += e[4 * p + 2];
+  assert.ok(Math.abs(sum - 1) < 1e-5 && e[4 * (20 * 32 + 5) + 2] < 0.05 && e[4 * (20 * 32 + 5)] === 1, `the whole ${sum}, the middle ${e[4 * (20 * 32 + 5) + 2]}`);
+  // (Round: as much three places east as three places south, and nearly as much on the slant at the same distance.)
+  assert.ok(Math.abs(e[4 * (20 * 32 + 8) + 2] - e[4 * (23 * 32 + 5) + 2]) < 1e-7 && e[4 * (22 * 32 + 7) + 2] > 0.9 * e[4 * (20 * 32 + 8) + 2]);
+});
 
 test('which planets have weather the globe makes clouds from: those with air, clouds asked for, and ground not too hot for water clouds', () => {
   const without = (Object.keys(PRESETS) as PresetId[]).filter((k) => !hasWeather(newDefinition(k, 5))).sort();

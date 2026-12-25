@@ -3,6 +3,253 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1084. Clouds with height switched off until their whiteness on Windows is mended (25 December 2026)
+
+**Why.** On Windows (Direct3D, run 51696913861) the check's invented planet, seen from afar, is far too white with the
+clouds' height on: 27 % of the picture pale where the check before (run 51645510933) had 7.6 %, land and sea hidden.
+Seen side by side by the main session (`weather.png` of both runs). In the test browser here the two look alike, so the
+fault is Direct3D's side of it: the weather's picture with two layers, or its reading from afar. **The cause is not found.**
+
+**What.** `CLOUD_HEIGHT_DEFAULT` is false: an invented planet's clouds are made and drawn as before step 3d, and no twin
+is prepared. The code stays, behind the switch. The Windows check looks at the height only where the app draws it.
+
+**To switch it on again**: the cause found, and the check's planet from afar as pale with the height as without it, on
+Windows. The check's old rule (clouds there, enough sky covered) did not see this: it needs a most as well as a least.
+
+### D1111. Many bodies drawn in a trial, outside the app: suns, moons, shadows, neighbours' light (25 December 2026)
+
+**Why.** Step 5a, point B: before 5b and 5c build it, see whether it is worth having, and what it costs.
+
+**What** (a scratch copy; the patch, the photographer and the scenes: `docs/research/globe/overhaul/kit/bodies/`; how to
+build it: `docs/research/globe/overhaul/step5/BRIEF.md`). A world's own programs get up to three parts more, only when a
+frame needs them: further suns (on ground, sea, clouds and air, each with its face and glare), lit balls with their shadows
+on the world and on each other, the rings' light at night. Faint light is written in the look as the eye's cells answer to
+it; under "True brightness" as it is.
+
+**Looked at** beside photographs, at full size (`step5/sheet.jpg`, `step5/real.jpg`): two sunsets; an orange sun's golden day
+and a white one on one planet; a moon's two shadows, one gold, one blue; an evening moon with its dark side lit; a giant
+over its moon's horizon and the eclipse it makes; a moon's shadow on its planet; a night lit by rings; balls in place of flat
+dots; and Saturn's night, Io before Jupiter and Ganymede's shadow, from about where the spacecraft stood.
+
+**Measured** (software drawing, ratios to the same view with one star and no neighbours; two runs, within 0.09 of each other).
+Two suns 1.05 to 1.13 on the move and 1.11 to 1.25 at rest (aim 1.33); three 1.18 to 1.32 and 1.44 to 1.55; one ball 1.02 to
+1.04; four 1.02 to 1.08 (aim 1.10); eight with six shadows falling at once 1.20 to 1.24 and 1.35 to 1.67 (1.03 without the
+shadows, which are asked for at every step of the air); the rings' light nothing that could be measured. Two savings brought
+it there: a further sun's light in the air asked for at every second step; a neighbour's light only where no sun is up.
+A world with one star and no neighbours is drawn by today's programs, letter for letter, and thirteen views are the same to
+the last dot; no program reads a picture more.
+
+**Tried and not kept.** Faint light by a fourth root (too bright), a cube root (black), the eye's law by its half power
+(shadows on a giant brown). The rings' light by the moons' numbers (Saturn's two night halves alike); on the ground alone (the
+night's clouds, which show it best, stayed black); let through by the star's height (no better with uneven rings). Red light in
+every shadow (a moon's shadow on its giant orange: now only on a smaller body in a larger one's).
+
+**Not good enough.** The evening moon, and a ringed night from behind, are dim as the globe opens (the eye opens half way,
+D1023). Saturn's night away from the rings' lit side is too bright (1 to 2.4 of the other half; in Cassini's picture 1 to 12
+or 15). A large second star has no glow along its edge, no grain. Balls are not joined with the real Earth's own Moon. Nothing
+is timed on a real card.
+
+### D1110. Many bodies round a world: the numbers (24 December 2026)
+
+**Why.** Step 5 draws moons, further suns, sister worlds, their shadows and their light on one another. All of it
+needs one answer first: where does each body stand in the globe's sky, how bright, and what falls on what. This is
+that answer, numbers only; nothing in the app draws it yet (5b, 5c).
+
+**What** (`src/globe3d/bodies.ts`, no drawing; `src/ui/globe-bodies.ts` reads the project and changes nothing).
+- **The star stays where it is.** A world without a link: its star to the last digit. A linked world: its whole
+  system is turned as one piece, each moment, so that its star (of a pair, the middle of their light) stands where the
+  globe has it and its orbit lies in the globe's plane. Day, night and season stay as its map and climate have them;
+  every distance and every angle between bodies is the system's own, so an eclipse there is an eclipse here.
+- **Two and three stars** share the light the planet's description says, by their own light and distance. A pair with
+  no distance given gets one its planet's orbit can bear (Holman and Wiegert 1999), by the planet's lot, Kepler's period.
+- **Worth drawing**: a ball where wider than 1.2 dots (8 at most), a point as bright as it is to magnitude 6.5 (24).
+- **Shadows** of any body on any other, as soft as the star is wide. **Light from neighbours** by size, distance, phase
+  and reflectance (rock by the Moon's measured phases, air and cloud as a matt globe); rings' light on the night.
+- **The finder**: when two bodies next stand in line, forward or back.
+- Never: a body inside another, one whose planet is gone, one the user did not make.
+
+**Measured.** The finder against the globe's own eclipses (NASA's canon): 40 of 40 of the same kind within two minutes.
+The full Moon gives 1/408,000 of the Sun's light, the full Earth on the Moon 41 to 49 times that. Hubble's three
+shadows on Jupiter of 24 January 2015 fall when they fell. 16 tests.
+
+**Found on the way** (not this area's, not changed): `src/space/solar.ts` counts Jupiter's moons from the year 2000 by
+numbers that belong to 10 August 1976. Its map shows Io 88 degrees off, Europa 37, Ganymede 99, Callisto 5; here they
+stand rightly. **Limits**: a moon made in the Planet Studio has a day of its own, so its planet does not stand still in
+its sky; a stretched orbit makes its whole system sway a little against the stars.
+
+### D1083. The clouds' height in programs of its own, given to the card when the eye first comes close (25 December 2026)
+
+**Why.** The Windows check of 24 December, 21:56 UTC (run 51674010718, on D1081's code, switched off) passed, but
+the scenes' programs took the card 6.1 to 7.1 s to prepare where the check before had 1.5 to 2.2 s, and the globe
+was ready after 11.8 s (4.7 to 8.9 before): Direct3D is long at the clouds' height (its loops, unrolled; a switch
+that is off saves nothing there). The mark: no kind's program more than a fifth longer than at run 51645510933.
+
+**What.** No kind's own programs hold the part `DEEP` any more: they are the programs from before the step (the
+Earth's to the letter but for three lines without effect). Three **twins** hold it: `inventedDeep`, `hotDeep`,
+`allDeep` (`DEEP_TWIN`), each its kind with the clouds' height, reading the same pictures. The renderer gives a twin
+to the card when a frame first comes close enough to want it (`cloudsNear`: some dot of the screen under 7.2 km), and
+draws with the kind's own programs until the card has it (the clouds meanwhile as before the step); then the view
+draws the picture again (`twinCame`, `twinWaits`). A still waits for the twin (a picture to keep shows the height
+from the first). A twin the card refuses is left out for good, with a word in the log. So the globe opens as fast
+as before, and the height comes in some seconds after the eye first comes close to an invented planet's clouds.
+
+**Checked.** The twins' programs are, letter for letter, the programs D1082's pictures and timings were made with;
+each kind's own program is the one from before the step with the picture's two layers read (1,800 letters more, no
+loop). The made weather's seven stills and two of an invented planet's: the same, dot for dot, as before this
+change. What is shown while the card prepares (the kit's `NO_TWIN=1`; three views looked at): the clouds with
+D1061's shapes, sound, a little thicker than before the step. Pace, a third run (now over before the step): the
+Earth 0.95 to 1.02; an invented planet on the move 1.03, 0.93, 1.11 (looking down from 2,500 km; 1.05 and 1.15
+before), at rest 1.02, 0.99, 1.33. Type check, the tests, the build. **On Windows** (the check `globe`, run
+51696913861 on 5939cb51: passed): ready after 2.8 s (11.8 s at the run before, 8.9 s before the step); to prepare
+alone, the Earth's scene 1.7 s, an invented planet's 2.0 s, a hot world's 2.4 s (2.1, 2.6, 3.2 s at run 51645510933;
+the weather's numbers were reckoned in 3.8 s in both, so the machines kept the same pace); the twin 6.0 s, drawn
+9.4 s after the eye came close.
+
+**Found by that run, and open.** (1) Its close picture showed the heaps as stacked arcs, like scales: the clouds'
+rows drawn at some 1 km a dot, where the small heaps along them are too small to show. Seen here too with the
+check's own weather; mended after the run (`cloudLow`: rows whole at ten dots apart, none under four; the kinds' own
+programs are untouched), looked at in three stills, **not yet through Windows**. (2) **From afar the check's planet
+is far whiter on Windows with the height on: 27 % of the picture pale as cloud, 7.6 % before the step**, with
+blocky holes. Here the same weather, with and without height, looks alike from afar (`kit/clouds/earth-trial.mjs`
+with the check's weather): so it is Direct3D's, in the weather's picture with layers or in how it is read from
+afar. Not found. Until it is, the height should not be on for Windows (`CLOUD_HEIGHT_DEFAULT`).
+
+**A guess.** How the change-over looks on a real card: the clouds close in change once, some seconds after the eye
+first comes close to an invented planet's clouds (in the test browser the card cannot say when a program is
+prepared, so it is waited for there and the change-over was not seen).
+
+**For later steps.** Cloud code that is long to prepare (loops over a lattice's cells, a march with picture reads)
+belongs in the twins (`#ifdef DEEP`), never in a kind's own programs: the Windows check's log now names what the
+twin costs beside its kind.
+
+### D1082. Clouds with height: on for invented planets; the real Earth's clouds stay its photograph's (25 December 2026)
+
+**Why.** Step 3d wound up at the user's word to finish: what is better than the shared copy and holds its pace goes
+on, the rest stays out, and the open points are written down for a later session.
+
+**What.**
+- **On for an invented planet** (`CLOUD_HEIGHT_DEFAULT`; `localStorage['mapmaker.globe.cloudHeight'] = '0'` gives its
+  clouds as before): D1081's clouds with height where a dot of the screen is under 3.6 km wide, blended out to 7.2 km
+  (at the user's map size: whole under some 5,500 km up, gone over 11,000). Its weather's picture is then 4,096 across
+  with two layers (before: 8,192 with one).
+- **The real Earth's own clouds are as before, exactly.** Its program holds no line of the new code: the clouds'
+  height is a part of a scene's program by itself, `DEEP` (in which programs: D1083); the kit's trial of made weather
+  over the Earth's ground is drawn by the program with everything (`sceneOf`). D1061's shapes are the Earth's alone
+  now (left out where an invented planet's clouds have any of their height).
+- **For the pace.** From afar the scene does none of the new work (`u_cloudNear`, set by the renderer when no dot can
+  be close enough); where clouds have their height whole, the clouds as from afar and their shadow are not read. On
+  the move: the picture read at whole levels; no rows, cells' order, groups or strands; low cloud and high sheet one
+  cloud; no lumps where the height is only partly in; the cloud as from afar and the cloud with height blended before
+  they are lit (lit once); the ground's shadow the picture's own.
+- **The kit**: an invented planet's views at a fixed moment (two copies show the same place); `MOVING=1` photographs a
+  view as drawn on the move (`kit/README.md`, its last lines).
+
+**Measured** (software, the time now over the time before, `kit/air/air-time.mjs`, two runs; the same code twice
+gives 0.89 to 1.14).
+- The Earth: 0.94 to 1.05 in all six (its program is the one from before).
+- An invented planet, on the move: from afar 1.03 and 1.08; at the Station's height 0.92 and 0.88; **looking down
+  from 2,500 km 1.05 and 1.15** (at the mark of a tenth, not clearly inside it: there the far cloud and the cloud with
+  height are both read). At rest: 1.05 and 1.04; 1.01 and 0.89; 1.24 and 1.35 (the mark: half again).
+- The same, dot for dot: the real planets' 18 stills (the Earth's three among them), and the Earth's seven views near
+  and far. Type check, all 2,585 tests, the build.
+
+**The five points** (sheets: `docs/research/globe/overhaul/step3/height/1-near.jpg`, `2-own-close.jpg`, `3-day-edge.jpg`).
+1. *Made clouds close in are picked out at a glance*: **much better, not reached.** Heaps in groups with clear sea
+   between, a storm's band a smooth white band that thins to veils, open cells in cold air, decks with body and
+   shade. Still told from a photograph: heaps from 410 km are fine and dusty; a thick deck shows hairline cracks; a
+   high sheet's strands run as long straight lines; open cells seen from the side are flat floes.
+2. *From afar one even speckle*: **a little better, not reached**: smooth masses beside broken fields, but single
+   white lumps still dot the fields.
+3. *A field ends like a block, borders in steps*: **the steps are gone** (the picture's first layer is evened);
+   **a field's edge can still run straight** for hundreds of km (a front's edge as the weather's rule draws it).
+4. *The real Earth from 410 km reads as printed*: **not reached; left as it was.** Four rounds of its photograph
+   with height: its brightness taken as the share of the sky gives sand; with a deck's lumps and soft edges, popcorn
+   that is thinner and grainier than the photograph. The cause: the photograph says how bright, not how much of the
+   sky nor how high.
+5. *The day's edge: pink, long shadows*: **in part.** Clouds have body there and shade each other (D1072's lift and
+   lean is off for clouds with height). **No pink, and less gold than before**: most low cloud lies in other
+   cloud's shade and takes the twilight's grey-blue.
+
+**Not good enough besides.** On the move an open-cell field is drawn as a closed deck and its holes open when the
+picture comes to rest (the cells' order is left out on the move: one read of the wind layer's fourth number would
+give their share). In the test browser the moving picture close in is much blurred (the software card: P6).
+
+**Tried and not kept.** The Earth's photograph with height (point 4). The old shapes taken out everywhere: the whole
+Earth from 15,000 km then differed by one step in under 1 % of its dots (their faint outermost reach). Blending far
+and near cloud before lighting did not by itself bring the moving picture down (1.23 before and after); leaving out
+the fine shadow and the lumps in the band did (1.05, 1.15).
+
+**For clouds in time.** `cloudSaid` is the one place where the picture's first layer is read for clouds with height:
+blend two moments there. The second layer holds the wind's lines as the share of a round, which cannot be blended
+between two moments: keep one moment's lines and blend the amounts. **For step 5.** A moon's or a ring's shadow on
+clouds goes through the light `shadeCloud` is given, as for the ground; `cloudLit` is the clouds' own shade on each
+other.
+
+### D1081. Clouds with height: what the weather's picture says and how the scene draws it, behind a switch (24 December 2026)
+
+**Why.** Step 3d, points 1 to 3: close in, an invented planet's clouds were flecks of one size without body, a
+field of cloud ended like a block and borders showed steps.
+
+**What** (behind the switch `mapmaker.globe.cloudHeight`, off here; with it off every picture is as before).
+- **The weather's picture, for clouds with height**: 4,096 across (2,048 on lesser cards), two layers of four
+  numbers. The first: how much low cloud, its form (heaps to deck), how thick the high sheet (storms' shields,
+  towers' anvils), how high the low cloud's top. The second: where the place lies across the winds' lines (in
+  65,536 parts), the wind's speed, how open the cells (cold air over a warmer sea). The winds' lines are the stream
+  function of the mean wind and every storm's whirl (`flowField`): rows drawn along them bend round storms and break
+  nowhere. The first layer is evened when made (five by five dots), the climate's numbers before that (single wet
+  squares of its grid showed as square veils): no edge is as sharp as a dot, so nothing shows steps close in.
+- **The scene** reads the picture in one place (`cloudSaid`; clouds in time blend two moments there) and draws,
+  where a dot of the screen is under 0.45 to 0.9 of the clouds' height (the Earth: 3.6 to 7.2 km): **low cloud** by
+  five sizes of lumps (13 km to 0.4 km), cloud where their sum stands over a level; a size too small for the
+  screen's dots counts as chance, so a far field is a veil of its share and clouds come out one size after another
+  (nothing flickers). Heaps in soft groups of 25 km with clear sea between, in rows along the wind; open cells
+  (walls as wide as their middles); a deck closed, with seams. **The high sheet** at 1.4 of the height: a veil with
+  soft lumps and strands along the wind, hiding what is under it where thick; a front's forward side is high cloud
+  alone.
+- **Height**: the eye's line meets the high sheet, then goes down to the low cloud's top (eight steps where it runs
+  sideways), so a tower stands before what lies behind it. **Light**: every lump by its own slope; the high sheet
+  and taller cloud toward the star shade lower cloud and the ground. D1072's lift and lean of a cloud's top, which
+  stood in for height, now acts from afar alone.
+- **The Earth**: its photograph stays the only source. Its cloud is thicker and thinner in soft lumps, the larger
+  the stronger; a sheet where the country round is cloudy, sharply ending heaps where clouds stand alone.
+
+**Checked.** With the switch off: the Earth's seven views and the made weather's three, the same dot for dot as
+before this step. The globe's tests (119, two new: the winds' lines, the evened numbers). Pictures beside NASA's,
+ten rounds.
+
+**Tried and not kept.** Discs of one size (flat); one size of lumps stretched to the whole share (static); strands
+by a wave (whorls like fingerprints); the wind as two numbers of 8 bits (rows lost in a storm's wind); the form by
+the amounts (thin heaps came out half deck); edges by how fast the measure changes (thinned every lumpy sheet);
+heaps gathered by the two largest sizes of lumps (packed grains from 2,500 km); open cells' walls as wide as the
+field's share (a web of hairlines); a lump shaded by the top of its own cloud (blue specks in bright cloud).
+
+### D1080. Clouds with height, the groundwork: what today's clouds cost, and their picture as a picture of layers (24 December 2026)
+
+**Why.** Step 3d (the clouds' second round: their look close in, with height) needs more said of a place than
+"how thick, what kind": two layers, how high, and which way the wind draws the rows. And the brief asks: measure
+the cost before choosing how.
+
+**Measured** (the test browser draws in software; 1,208 by 927 dots; ratios only). Today's clouds cost a moving
+picture 200 to 330 ms of 760 to 950 (a third to a half more), a sharp one 80 to 400 ms (`kit/clouds/cloud-time.mjs`).
+The same test twice on the same code differs by up to a seventh on one pair, so later marks are read from the
+middle of four rounds, twice. One operation at every dot of a picture, in ms (a scratch program, the numbers kept
+here): the clouds' picture read as today (`textureGrad`, eight-fold filtering) 88, drawn out as at a low angle 290
+to 540; read at a level named (`textureLod`) 13, between two levels 23; one fetch 5; the strewn points of the fine
+shapes (eight cells) 16, with the second nearest too 17; a place's longitude and latitude 13.
+
+**So.** Today's cost is its two filtered reads, not its fine shapes: a plain read costs a sixth, a noise call the
+same. Height by a short march through the picture (eight plain reads), shadows by a few reads toward the star and
+five sizes of fine shapes fit within half again a sharp picture's time; the moving picture can keep to its time by
+plain reads where it now takes filtered ones. No new picture is needed, so `all` stays at its 16.
+
+**Done.** The clouds' picture is a picture of layers on the card (`sampler2DArray`): the Earth's photograph one
+layer, an invented planet's weather one for now (two to come: low cloud and high, the tops' height, the wind's
+rows). The scene reads layer 0 as before. One name stays one picture among a program's 16, and the next step (clouds
+in time) can blend two moments as further layers of the same picture.
+
+**Proved.** 14 stills (the Earth's own clouds and the made-up weather over it, 8,192 wide; from afar, 2,500 km,
+410 km, low orbit) are the same dot for dot as before (`kit/air/same.py`). Type check, the globe's 118 tests, build.
+
 ### D1074. Step 3c on Windows: the check passed; the programs prepare as before, as far as its machines can tell (24 December 2026)
 
 **Why.** The step's last mark: the Windows check `globe` passes, and no scene's program takes more than 0.3 s
@@ -389,6 +636,152 @@ known**. **Tests**: `test/globe3d-weather.test.ts` (eleven), the shader test's c
 **Tried and not kept.** Worms of smoothed noise for the fronts (even brush strokes, the trial's fault). Towers as
 billows alone (small dots: the great clusters went). Heaps at half the Earth's thickness with thin poles (measured:
 mean 0.105 against 0.214; from afar a planet looked dusted, not clouded).
+
+### D1052. The sky's third round in place: what is better, what still falls short (24 December 2026)
+
+**Why.** The third round's six points (threads for billows, mottled light, bright clouds of stars, a whiter middle,
+Carina and the rift's north, the Coalsack), each with a number to reach. In the evening the user asked all running
+work to be finished (usage): the try in hand was finished, what is better than the second round is kept, and what
+still falls short stands here as open.
+
+**What.** `data/globe/` holds the sky the maker makes now (D1049 to D1051 and one rule more, below): 4.16 MB together
+(the glow 2.50, the faint stars 1.56, the bright stars' two runs 0.05 and 0.04; the real ones' file is the same byte
+for byte); three new sums in the data list's `globe-sky`. The whole build: **562 s on four processors** (609 before).
+**The old lists' clouds bring hardly any dust of their own** (`KNOWN_RULES`: `old` 0.15 → 0.03, `crowdOld` 0.1 → 0,
+`denseOld` 0.5 → 1). Measured, not reasoned: the band in cells of 10° by 3°, the dimming still needed there (the
+model without known clouds over the sky before) fitted to the three kinds of listed cloud: a clump a square degree
+needs 0.93, an atlas cloud without clump 0.45, **a cloud of the old lists −0.10: nothing** (explained 0.61). They are
+the small dark things seen by eye; the wide dimming belongs to the atlas's clouds standing at the same places.
+
+**Measured** (the whole sky, `round3/kit/marks.py`, whose head says how each is taken; ours over the sky before):
+
+| Mark | To reach | Second round | Now |
+|---|---|---|---|
+| The band's light in 90 boxes within 0.75 to 1.33 | 85 | 77 | **81** |
+| Carina's plane (l −60° to −80°, b −1.5° to −5°) | 0.8 or more | 0.52 | **0.69** |
+| North of the rift (l 20° to 40°, b 1.5° to 5°) | 1.33 or less | 2.11 | **1.53** |
+| The Coalsack over the band beside it (the sky before: 0.66) | 0.55 to 0.70 | 0.67 | 0.68 |
+| The middle's colour in six regions: red over green | close | ×1.02 to 1.14 | **×0.97 to 1.05** |
+| The same: blue over green | close | ×0.87 to 1.10 | **×0.96 to 1.07** |
+| Unevenness between the clouds at 1/3°, 2/3°, 4/3°: the band | 0.7 to 1.4 | 0.77, 0.91, 0.93 | 0.94, 0.89, 0.83 |
+| The same away from the middle | 0.7 to 1.4 | 0.65, 0.80, 0.84 | **0.89, 0.88, 0.81** |
+| The glow's mean over the sky (the sky before 0.01374) | 0.0137 to 0.0143 | 0.01415 | 0.01409 |
+
+The nine boxes still off: the far side at l 140° to 160° (1.92 in the lane, 1.50 south of it: too bright); Cygnus's
+north (0.71, 0.66); just north of the lane at l 20° to 40° (1.53), 0° to 20° (1.36) and −20° to −40° (1.34); Carina
+(0.67 in the lane, 0.69 south of it). The Coalsack was within its mark by this measure already; nothing was done for it.
+**Kept, measured again**: 400,417 stars to magnitude 10 (9,239 to 6.5); no seam (the light's step across it 0.003
+in its logarithm; between any two neighbouring columns 0.010) and no pinch (round the rows nearest each pole the
+light varies by 0.007); sharp through a lens of 12° (finer than the second round, no blocks); the picture on the
+card the same size and 442 more star points of 400,000; the maker's form as it was (`new Sky(galaxy, place)`,
+`glowToward`, `stars`). **Not measured again**: a frame's time (nothing of the drawing changed).
+
+**Pictures**: `docs/research/globe/overhaul/step4/round3/`, five sheets (`kit/sheets.py`): the middle at the usual and
+a wide lens (1), above the middle and south of the lane through a lens twice as long (2), the rift and Carina (3), each
+as three skies side by side (the sky before, the second round, now), and the sky now beside a photograph (4; ESO/S.
+Brunier, to judge by only, as D1048). They are drawn by the kit as the app's eye camera shows the sky in the dark
+(the globe's own film and star spots), not photographed in three copies of the app as the second round's were;
+sheet 5 is the sky now photographed in the app itself (the middle, low orbit over the night side): the same sky.
+
+**By my eye, strictly.** Better than the second round: the dark clouds are flecks, threads and veils and no longer
+ink blots; the light between them is mottled; the middle is whiter and a little rose, no longer brown; the rift has
+its dark mass north of the lane. **Still plainly the made sky beside the sky before and the photograph**: (1) the
+far dark lane is an even bar where the real one is ragged masses; (2) the small flecks are many and alike ("pepper"),
+and the darkest masses stand where the lists are crowded, not where the real clouds are darkest (the list has no
+darkness); (3) **no bright clouds of stars**: not built. Found on the way: where they stand our boxes are the dim
+ones (Cygnus's north 0.66 to 0.71, Scutum south of the lane 0.78, Carina 0.67 to 0.69, Vela's south 0.76). Two causes
+to try later: the Local Arm seen along its length is too weak and short in the model (Cygnus, Vela), and the dust by
+lot knows nothing of the real windows (Scutum, Sagittarius, Norma: their places are in Wikidata); (4) Carina and the
+rift's north, below.
+
+**Tried and not kept** (Carina and the rift's north; each one whole band at 4 dots a degree, the 90 boxes counted;
+the kept rule gives 83 there). No dust between the listed clouds: 73. That and heavier clumps: 78. All listed clouds
+within 0.8 kpc: 72 (the rift's north 1.17, but the lane 0.5 to 0.6). Within 1.2 kpc: 76. Clouds taken to stand lower, so nearer: 78.
+The great clouds nearer the wider they spread on the sky: 77 and 79. Narrower veils with it: 78, 76. More dust
+between, lighter clumps: 78, 75. The dust between nearer: 79. The arms' lanes of gas 0.3 kpc inward of their stars:
+76 against 82. **The cause stands: the list has no distances.** Wikidata gives one for 8 dark nebulae and some
+1,600 mostly far radio clouds, and of the glowing clouds' 135 several are plainly wrong; nothing in the catalogue
+(spread in latitude, a cloud's spread, its count of clumps) and nothing in the model (the gas along the line) tells
+Aquila's near clouds from Carina's far ones.
+
+**Checked**: the type check; all 2,590 tests, with the branch and the joined copy taken in; the build; the new sky in the app itself, in the test
+browser at the user's window (sheet 5: the middle and low orbit over the night side; Carina looked at too).
+**The Windows check `globe`**, once (run 51674010718, 21:56 UTC, on the sky together with step 3d's work of the
+same branch): **passed**, no drawing lost, the meter 0.283 as before. **But the scenes' programs took far longer to
+prepare there**: the Earth's 6.1 s, an invented planet's 6.5 s, a hot world's 7.1 s (1.5, 1.8, 2.2 s at the last
+check, D1074); ready after 11.8 s (4.7 to 8.9 before). Between the two checks the scene's programs were changed by
+step 3d's two commits alone (clouds with height, behind their switch); the sky's picture has the size it had and
+is read with the other pictures in 1.5 s. Not the sky's, not mended here, told to the main session. **For that
+reason the sky is not pushed into the joined copy by this session**: it would carry step 3d's slower programs in
+before their own Windows check. `claude/globe` holds the sky with the joined copy taken in and every check passed;
+the join is the main session's to make (or step 3d's, with its own).
+
+### D1051. The glow's own colour: what is left when the bright stars stand alone; the dust's reddening; a whiter bulge (24 December 2026)
+
+**Why.** The middle was warmer and browner than the real one (red over green 2 to 14 % high by region, blue over
+green up to 13 % low), and along the dusty plane the glow had a lilac tint.
+
+**What** (`sky-maker.ts`). (1) **The glow takes the colour of the stars truly left in it.** The stars to magnitude 10
+are drawn as points, and they are each kind's brightest: of the young stars the hot blue ones, of the old the red
+giants. What is left for the glow near the eye is the faint yellow and orange dwarfs of either kind; only far off is
+it the whole kind's colour. Two tables beside the shares of light (`tintYoung`, `tintOld`: the colour of the stars
+fainter than a magnitude, against the whole kind's), from the same count of stars by brightness and each
+brightness's temperature (`OLD_TEFF` new: giants, the clump, the turn-off, dwarfs; round numbers). (2) **The dust
+reddens by the textbooks' law** (Cardelli, Clayton and Mathis 1989, read through the picture's three colours: 0.84,
+1, 1.32; the red set to 0.80 by the fit below): `DUST_COLOUR` was 0.74, 1, 1.24. (3) **The bulge's light is no
+single glowing body's**: red giants give most of its red, yellow-white dwarfs most of its blue, so it has less green:
+`BULGE_COLOUR` 1.283, 0.927, 0.958 (before: 1.27, 0.94, 0.80), set by the same fit.
+
+**Measured** (six regions about the middle, ours over the sky before; a coarse run for each try, then the whole sky):
+the mean miss in red over green 9.5 % → 2.3 %, in blue over green 6.8 % → 3.7 %; by region in D1052's table. The
+fit is of three numbers for the whole sky, none for a place. **Not cured: the tint along the dusty lane away from
+the middle.** Blue over green in the lane (b ±1.5°), box by box round the sky, is 1.12 times the sky before's on the
+mean (1.16 before), up to 1.38 at l 20° to 60° and on the far side; red over green there is now a little low (0.95).
+
+**Tried and not kept**: the tints alone (red 8 % off); the law's own red 0.84 with the old bulge (the lane 9 % too
+little red, the bulge 15 % too little blue); a bluer inner disc as well (no better: 2.7 and 4.0 against 2.2 and 4.2).
+
+### D1050. The thin dust is uneven on the sky: sheets stretch by stretch (24 December 2026)
+
+**Why.** Between the clouds the glow was smooth where the real one is mottled all over; grain laid over a picture
+is not allowed (D194). The cause the maker lacked: thin gas is no even haze, it stands in sheets and shreds of every
+size.
+
+**What** (`sky-maker.ts`: `sheetsToward`, `unevenAt`). The way outward is taken in 13 stretches, each 1.6 times the
+one before, from 0.04 kpc. Each stretch holds its share of the thin dust by lot, uneven over the sky at every size
+from 0.16 kpc (at the stretch's own distance) down to two dots of the picture, **as uneven at small sizes as at
+large ones** (`THIN_GAIN` 1, `THIN_ROUGH` 0.45). Near sheets give wide soft shapes, far ones fine ones; the dust's
+sum is as before.
+
+**Measured**: the light's unevenness between the clouds, D1052's table: away from the middle 0.65 → 0.89 of the sky
+before's at 1/3°. Above the middle (a part at full size, `round3/kit/pcmp.py`) the middle half of the light's
+unevenness is 0.82, 0.87, 0.86 of the sky before's at 1/3°, 2/3°, 4/3° (the second round: 0.61, 0.77, 0.97).
+**One difference stays, by design**: far from the band the sky before's glow holds its own faint stars as grain (0.07
+to 0.10 at 1/3°); ours has none there: its stars to magnitude 10 are points and the rest is smooth light.
+
+**Tried and not kept**: small sizes weaker than large (`THIN_GAIN` 0.83: the bulk too smooth at 1/3°, 0.6 of the
+sky before's); waves as fine as one dot (a speckle that reads as grain).
+
+### D1049. Clouds whose gas has run together: threads, sheets and small dense cores in thin veils (24 December 2026)
+
+**Why.** The second round's clouds were billows: soft round masses. Real dark clouds are bundles of threads, sheets
+seen from the side, small dense cores in wide thin veils: a stirred gas does not stay in billows, its streams run
+together.
+
+**What** (`sky-clouds.ts`, `sky-known.ts`). **Each cloud is worked out as a picture of its own**, in its own frame,
+before the maker looks through it. Its gas starts as the blots' sum, massed unevenly by lot; three quarters stay
+where they stood as a mottled veil (`veil` 0.75); the rest is carried along the slope of waves drawn by lot (`gather`
+0.6, the longest wave the cloud's own size, five sizes), each bit whole, so no dust is made or lost: where streams
+meet stands a sheet or a thread, where threads meet a core. **Over the real sky**: the lists name a dark
+thread piece by piece, so the dense share of each listed place's dust (`dense`) is laid along the shortest tree
+that joins the listed places nearer than `link` 0.9° (`strand` wide): the real threads appear where their pieces are
+listed (Rho Ophiuchi's streamer, sheet 2).
+
+**Measured**: with D1050, the table of D1052 and the sheets.
+
+**Tried and not kept**: stronger, longer gathering (`gather` 0.8, waves twice the cloud's size: hair-thin straight
+lines all over); joining places only within 0.6° (no gain); fewer, larger far clouds (`size` 0.07, `clouds` 1.4:
+the lane more of a bar).
 
 ### D1048. The richer sky in place, judged by its pictures; what still falls short (24 December 2026)
 

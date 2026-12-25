@@ -170,11 +170,15 @@ export class GlobeView {
    */
   private weather: Weather | null = null;
   private cloudsOf = -1;
+  /** (D1081) Whether the weather's picture on the card has the two layers of clouds with height. */
+  private cloudsLayers = false;
   private cloudsMaking: { month: number; steps: Generator<void, WeatherFields, void> | null; fields: WeatherFields | null; job: CloudJob | null; rows: number; at: number } | null = null;
   /** (For the kit, whose test browser draws slowly: the cloud picture's width, in place of what the card would get.) */
   cloudsWidth: number | null = null;
   /** (D1061) Close in, the Earth's own cloud picture gets fine shapes as an invented planet's weather has (the app's switch says). */
   cloudsFine = false;
+  /** (D1081) Clouds with height close in (the app's switch says): an invented planet's cloud picture is then made with its two layers. */
+  cloudsDeep = false;
   private weatherMaker: WeatherMaker | null = null;
   private weatherFailed = false;
   /** (D448) The camera's path, where it began and the seconds of the screen it has run. */
@@ -416,7 +420,7 @@ export class GlobeView {
       const maker = (this.weatherMaker ??= new WeatherMaker(r.gl));
       if (!m.job) {
         if (!maker.ready(wait)) return true;
-        m.job = maker.begin(m.fields!, this.cloudsWidth ?? cloudPictureWidth(r.gl));
+        m.job = maker.begin(m.fields!, this.cloudsWidth ?? cloudPictureWidth(r.gl, this.cloudsDeep), 16, undefined, this.cloudsDeep);
         m.fields = null; m.rows = 0; m.at = 0;
         return true;
       }
@@ -428,7 +432,7 @@ export class GlobeView {
       if (!m.job.step(m.rows)) return true;
       r.drop('clouds:invented');
       r.keep('clouds:invented', m.job.texture);
-      this.cloudsOf = month; this.cloudsDrawn = m.job.drawn; this.cloudsMaking = null;
+      this.cloudsOf = month; this.cloudsDrawn = m.job.drawn; this.cloudsLayers = m.job.deep; this.cloudsMaking = null;
       maker.rest();
       this.touch();
     } catch (e) {
@@ -797,7 +801,7 @@ export class GlobeView {
         ...(deck ? { cloudCover: deck.cover, cloudH: deck.cloudH } : {}),
       },
       exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
-      light: this.lightFor(w, date, far.gain, eyeStops), starGrain: s.starFace, heat, cloudsMade: !earth || this.weatherTrial, cloudsFine: this.cloudsFine,
+      light: this.lightFor(w, date, far.gain, eyeStops), starGrain: s.starFace, heat, cloudsMade: !earth || this.weatherTrial, cloudsFine: this.cloudsFine, cloudsDeep: this.cloudsDeep && this.cloudsLayers && (!earth || this.weatherTrial),
     });
   }
 
@@ -911,6 +915,8 @@ export class GlobeView {
     if (move) { this.view = C.fly(this.view, move, dt, this.keys.has('shift')); changed = true; this.viewMoved(); }
     // (D1001) The eye: by the clock's true seconds (a slow card's eye is as quick as a fast one's).
     if (this.eyeTick(this.lastFrameAt ? Math.min(5, (now - this.lastFrameAt) / 1000) : 1 / 60)) changed = true;
+    // (D1083) The clouds' height has come from the card: the picture drawn without it is drawn again.
+    if (this.renderer.twinCame()) changed = true;
     if (changed) { this.moving = true; this.lastMove = performance.now(); }
     const [W, H] = this.size();
     if (`${W}x${H}` !== this.drawnSize) { changed = true; this.drawnSize = `${W}x${H}`; }
@@ -935,8 +941,9 @@ export class GlobeView {
     const sharp = q === 'sharp' || (q === 'auto' && still && !this.pointer);
     if (sharp && this.kind === 'sharp' && this.lastSharp >= this.lastMove && !changed) {
       this.lastFrameAt = now;
-      // (D1001) At rest, the eye's meter still has its word to say about the picture shown.
-      if (this.eyeAsk()) this.invalidate();
+      // (D1001) At rest, the eye's meter still has its word to say about the picture shown. (D1083: and the card,
+      // while it prepares the clouds' height for it.)
+      if (this.eyeAsk() || this.renderer.twinWaits()) this.invalidate();
       return;
     }
     // P6: while moving, the picture gives way when the card falls behind (and comes back when it keeps up).

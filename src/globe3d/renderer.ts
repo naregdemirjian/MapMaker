@@ -9,7 +9,7 @@
 //   - pictures sent to the card in slices across frames (P8, assets.ts calls `uploadSlices`).
 import {
   FULLSCREEN_VS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, TRANS_LUT_W, TRANS_LUT_H, MS_LUT,
-  STARS_VS, STARS_FS, METER_FS, BALL_FS, airShader, compositeShader, scenePictures, type SceneOptions, type SceneKind,
+  STARS_VS, STARS_FS, METER_FS, BALL_FS, airShader, compositeShader, scenePictures, DEEP_TWIN, type SceneOptions, type SceneKind,
 } from './shaders.ts';
 import { starLight } from './assets.ts';
 import { FILM_EXPOSURE, besideStar, type Film } from './light.ts';
@@ -46,9 +46,12 @@ export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_nrm' | 'u_overlay' | 'u
  * program does not hold is not drawn), or `all` for a frame that asks for what only that one holds (a made-up world,
  * the sharper picture of one place).
  */
-export function sceneOf(f: { planet: { kind: number }; scene?: 'invented' | 'hot'; detail?: unknown }): SceneKind {
+export function sceneOf(f: { planet: { kind: number }; scene?: 'invented' | 'hot'; detail?: unknown; cloudsDeep?: unknown }): SceneKind {
   const k = f.planet.kind;
   if (f.detail || (k !== 0 && k !== 5)) return 'all';
+  // (D1082) The real Earth's own program has no twin with the clouds' height (its own clouds are its photograph's):
+  // the kit's trial of made weather over the Earth's ground is drawn by the program with everything, and its twin.
+  if (k === 0 && !f.scene && f.cloudsDeep) return 'all';
   return f.scene ?? (k === 5 ? 'planet' : 'earth');
 }
 
@@ -121,6 +124,8 @@ export interface Frame {
   cloudsMade?: true;
   /** (D1061) Close in, the Earth's cloud photograph gets fine shapes too (an invented planet's weather always has them). */
   cloudsFine?: true;
+  /** (D1081) Clouds with height close in (an invented planet's weather picture then has its two layers). */
+  cloudsDeep?: true;
   /**
    * (D1008) Hot ground's own light (with `scene: 'hot'` and the pictures `u_heat` and `u_heatDay`; heat.ts): the
    * ground in balance under its star overhead (K), the share its own day has in its temperature, its star's face
@@ -148,7 +153,7 @@ export const STILL: Quality = { air: 0, steps: 64, stepsMin: 16, scale: 2 };
 interface Target { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number }
 interface Program { p: WebGLProgram; vs: WebGLShader; fs: WebGLShader; name: string; u: (n: string) => WebGLUniformLocation | null }
 /** (D1007) The scene's two programs for a kind of world, the pictures they read, and whether the card has prepared them. */
-interface Scene { air: Program; comp: Program; slots: Slot[]; linked: boolean }
+interface Scene { air: Program; comp: Program; slots: Slot[]; linked: boolean; broken?: boolean }
 
 /** Why this computer cannot show the globe (null: it can). */
 export function unsupportedReason(gl: WebGL2RenderingContext | null): string | null {
@@ -264,6 +269,48 @@ export class GlobeRenderer {
     this.scene(this.asked);
   }
 
+  /**
+   * (D1083) Whether a kind's twin with the clouds' height is prepared: given to the card the first time it is asked
+   * for, and asked without waiting where the card can say (the kind's own programs draw meanwhile); with `wait`, or
+   * where the card cannot say, the card is waited for. A twin the card refuses is left out for good (the clouds then
+   * as from afar and as before), with a word in the log.
+   */
+  private twinReady(kind: SceneKind, wait: boolean): boolean {
+    const s = this.scene(kind);
+    if (s.linked) return true;
+    if (s.broken) return false;
+    const gl = this.gl;
+    if (!wait && this.parallel && ![s.air, s.comp].every((P) => gl.getProgramParameter(P.p, this.parallel!.COMPLETION_STATUS_KHR))) return false;
+    for (const P of [s.air, s.comp]) {
+      if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) {
+        s.broken = true;
+        console.warn(`The globe's ${P.name} shader (the clouds' height is left out): ${gl.getShaderInfoLog(P.fs) || gl.getShaderInfoLog(P.vs) || gl.getProgramInfoLog(P.p)}`);
+        return false;
+      }
+    }
+    return (s.linked = true);
+  }
+  /** (D1083) The twin the last frame wanted and was drawn without (the card was still preparing it). */
+  private twinWanted: SceneKind | null = null;
+  /** (D1083) The kind of world whose programs drew the last frame. */
+  drawnBy: SceneKind | null = null;
+  /** (D1083) Whether the last frame was drawn without its clouds' height because the card is still preparing that part. */
+  twinWaits(): boolean { return this.twinWanted !== null && !this.scenes.get(this.twinWanted)?.broken; }
+  /** (D1083) ...and whether the card has it now: the picture is then worth drawing again. (True once.) */
+  twinCame(): boolean {
+    if (this.twinWanted === null || !this.twinReady(this.twinWanted, false)) return false;
+    this.twinWanted = null;
+    return true;
+  }
+  /**
+   * (D1082) Whether any dot of a picture so many dots high can be close enough for clouds with height: the nearest the
+   * eye's lines meet their heights is straight under the eye.
+   */
+  private cloudsNear(f: Frame, IH: number): boolean {
+    const c = f.planet.c, over = Math.max(Math.hypot(c[0], c[1], c[2]) - f.atmosphere.Rg - 1.4 * f.look.cloudH, 0);
+    return (over * 2 * Math.tan((f.camera.fov * Math.PI) / 360)) / IH < 0.9 * f.look.cloudH;
+  }
+
   /** (D1010) Gives the card a kind's programs that may be wanted soon, beside the kind shown now: nothing waits for them. */
   foresee(kind: SceneKind): void { if (!this.everything) this.scene(kind); }
 
@@ -310,12 +357,30 @@ export class GlobeRenderer {
     return t;
   }
 
-  private mips(t: WebGLTexture) {
+  private mips(t: WebGLTexture, target: number = this.gl.TEXTURE_2D) {
     const gl = this.gl;
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    gl.bindTexture(target, t);
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(target);
+    if (this.aniso) gl.texParameterf(target, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+  }
+
+  /**
+   * (D1080) The clouds' picture is a picture of layers (the Earth's photograph one layer; an invented planet's weather
+   * two, weather-gl.ts): the card reads it as such, whichever it is. A clear one for where there is none.
+   */
+  private noLayers: WebGLTexture | null = null;
+  private blankLayers(): WebGLTexture {
+    if (!this.noLayers) {
+      const gl = this.gl, t = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, 1, 1, 1);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+      this.noLayers = t;
+    }
+    return this.noLayers;
   }
 
   /** A picture made elsewhere on this card, kept under a name (what was there under it is let go). */
@@ -338,13 +403,15 @@ export class GlobeRenderer {
   uploadSlices(name: string, img: ImageBitmap, channels: 'rgb' | 'r' | 'rgba', rowsPerSlice = 512, wrap: 'repeat' | 'clamp' = 'repeat'): (() => Promise<boolean>) & { cancel: () => void } {
     const gl = this.gl, w = img.width, h = img.height;
     const t = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, t);
-    const levels = Math.floor(Math.log2(Math.max(w, h))) + 1;
-    gl.texStorage2D(gl.TEXTURE_2D, levels, channels === 'rgb' ? gl.SRGB8_ALPHA8 : channels === 'rgba' ? gl.RGBA8 : gl.R8, w, h);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    // (D1080) The clouds' picture: one layer of a picture of layers (the scene reads the clouds as such).
+    const layered = name === 'clouds', target = layered ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D;
+    gl.bindTexture(target, t);
+    const levels = Math.floor(Math.log2(Math.max(w, h))) + 1, kind = channels === 'rgb' ? gl.SRGB8_ALPHA8 : channels === 'rgba' ? gl.RGBA8 : gl.R8;
+    if (layered) gl.texStorage3D(target, levels, kind, w, h, 1); else gl.texStorage2D(target, levels, kind, w, h);
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_S, wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     let y = 0, done = false;
     const step = async () => {
       if (y >= h) return true;
@@ -352,14 +419,15 @@ export class GlobeRenderer {
       const slice = await createImageBitmap(img, 0, y, w, rows, { colorSpaceConversion: 'none', premultiplyAlpha: channels === 'rgba' ? 'premultiply' : 'none' });
       // (The picture may have been let go meanwhile: a newer one took its place.)
       if (!gl.isTexture(t)) { slice.close(); return true; }
-      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.bindTexture(target, t);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, rows, channels === 'r' ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, slice);
+      if (layered) gl.texSubImage3D(target, 0, 0, y, 0, w, rows, 1, channels === 'r' ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, slice);
+      else gl.texSubImage2D(target, 0, 0, y, w, rows, channels === 'r' ? gl.RED : gl.RGBA, gl.UNSIGNED_BYTE, slice);
       slice.close();
       y += rows;
       if (y < h) return false;
-      this.mips(t);
+      this.mips(t, target);
       this.keep(name, t);
       done = true;
       return true;
@@ -627,7 +695,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const texOf: Record<string, WebGLTexture | undefined> = { u_transLUT: this.trans!.tex, u_msLUT: this.msT!.tex, ...f.textures };
     ['u_transLUT', 'u_msLUT', ...slots].forEach((name, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
-      gl.bindTexture(gl.TEXTURE_2D, texOf[name] ?? this.blank);
+      if (name === 'u_clouds') gl.bindTexture(gl.TEXTURE_2D_ARRAY, texOf[name] ?? this.blankLayers());
+      else gl.bindTexture(gl.TEXTURE_2D, texOf[name] ?? this.blank);
       gl.uniform1i(u(name), i);
     });
     const has = (n: Slot) => (f.textures[n] ? 1 : 0);
@@ -638,6 +707,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     // lumps alone and no fine shadows (one reckoning of the strewn points a place where the sharp picture has six:
     // the globe's pace comes first).
     gl.uniform1f(u('u_cloudFine'), f.cloudsMade || f.cloudsFine ? (q.air > 0 ? 0.5 : 1) : 0);
+    gl.uniform1f(u('u_cloudDeep'), f.cloudsDeep && f.cloudsMade ? 1 : 0);
     gl.uniform1f(u('u_hasOverlay'), has('u_overlay')); gl.uniform1f(u('u_hasMoonTex'), has('u_moonCol'));
     gl.uniform1f(u('u_hasStars'), has('u_stars')); gl.uniform1f(u('u_hasRingTex'), has('u_ringTex'));
     gl.uniform3fv(u('u_airglow'), f.look.airglow);
@@ -655,6 +725,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform1i(u('u_stepsMin'), Math.max(1, Math.min(q.steps, Math.round(q.stepsMin))));
     const p = f.planet;
     gl.uniform3fv(u('u_pC'), p.c); gl.uniformMatrix3fv(u('u_pFrame'), false, colMajor(p.frame)); gl.uniform3fv(u('u_pole'), p.pole);
+    // (D1082) From afar the scene does none of the work of clouds with height.
+    gl.uniform1f(u('u_cloudNear'), this.cloudsNear(f, IH) ? 1 : 0);
     gl.uniform1i(u('u_kind'), p.kind); gl.uniform1f(u('u_atmo'), f.atmosphere.on ? 1 : 0);
     gl.uniform3fv(u('u_sC'), f.sun.c); gl.uniform3fv(u('u_sP'), f.sun.p); gl.uniform3fv(u('u_sM'), f.sun.m);
     gl.uniform1f(u('u_Rs'), f.sun.R); gl.uniform3fv(u('u_sunE'), f.sun.E); gl.uniform3fv(u('u_sunL'), f.sun.L);
@@ -714,8 +786,13 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
    * (for drawing in software without a long stall).
    */
   render(f: Frame, q: Quality, bands = 1): void {
-    const kind: SceneKind = this.everything ? 'all' : sceneOf(f);
+    let kind: SceneKind = this.everything ? 'all' : sceneOf(f);
     this.ready(kind, true);
+    // (D1083) Clouds with height are drawn by the kind's twin, once the card has it: asked for when a frame first comes
+    // close enough to want it, and waited for only by a still (a picture to keep shows them from the first).
+    const twin = f.cloudsDeep && f.cloudsMade && this.cloudsNear(f, GlobeRenderer.sceneSize(f, q)[1]) ? DEEP_TWIN[kind] : undefined;
+    if (twin && this.twinReady(twin, q.scale >= 2)) { kind = twin; this.twinWanted = null; } else this.twinWanted = twin ?? null;
+    this.drawnBy = kind;
     const scene = this.scene(kind);
     const gl = this.gl;
     const W = f.width, H = f.height;
@@ -977,7 +1054,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     this.dropStars();
     if (this.airFb) { gl.deleteTexture(this.airFb.tex); gl.deleteFramebuffer(this.airFb.fb); }
     gl.deleteTexture(this.blankAir);
-    gl.deleteTexture(this.blank);
+    gl.deleteTexture(this.blank); gl.deleteTexture(this.noLayers);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }
