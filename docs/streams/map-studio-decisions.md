@@ -3,6 +3,24 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4030. Exports shaded near a planet's poles as its map on screen is (25 December 2026)
+
+**Why.** Since D621 a planet's coasts near the poles are shaded by a rule of their own (else a row of black dots). The mark for
+it was set where the map on screen asks for its heights, nowhere else. Seen in the app, the same still taken twice at 84° S
+(`docs/research/map-studio/small-faults/2-looks.jpg`): of a quick planet not shown yet since the app opened, 107,529 of
+518,400 pixels differ from the still taken after it was shown. And, not known before: a still, film, poster or small picture of
+a **simulated** planet never had the mark, shown or not (its heights are made anew for each).
+
+**What.** The frame itself marks a planet's heights as it takes them (`frameSetup`, `export-driver.ts`, one line): every export,
+poster, small picture, and the map laid on the globe go through it. The Earth, now or long ago, is left as it was.
+
+**Measured.** The same still before and after its map was shown: no pixel differs. Away from the
+poles nothing changed: stills at 5° and 50° N the same to the last pixel in the app before and now, and of a whole map only what
+lies beyond 58° north and south differs.
+
+**Tested**: `test/planet-pole-shading.test.ts`. **Not mended, and not asked**: a planet whose land has been shaped by hand has
+the dots still, on screen as in exports alike (the shaped heights are a copy without the mark).
+
 ### D4029. A quick planet says that it is being made (25 December 2026)
 
 **Why.** Seen in the app: for the 3 to 5 seconds a new quick planet's heights take, its map is plain sea and nothing tells
