@@ -3,6 +3,32 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3022 (25 December 2026): what still looked drawn: dust above the plane, the peanut, small ragged galaxies and bursts, arms one can count (step 6c)
+
+**Why.** After 6b (`b6-15`): from the side a hedge of dust of one height and a peanut of two lamps; ragged galaxies like sand on a carpet, with stains and worms; the starburst a patch in a brown spiral, the compact dwarf a ball of dots; "Many arms" an even disc, "Barred" a blue ring; the Fornax dwarf's stars large and orange. Behind the tests' switch (`AS_SHIPPED` stays); from low down the default Milky Way of new maps changes too, from above it is the same to the last byte (two views, against the code before).
+
+**From the side** (`galaxy6-lifted.ts`; `b6-17`). Found: gas was lifted over the whole disc at nearly one strength and by one height, so on a ray all evened out; and it ended where its body ended. Now a thin fringe, uneven, and by lot some sixteen to ninety places where gas is thrown up, each its own height, breadth and strength (more where stars were born of late); it thins out by an exponential law and has no end to be seen (the body is 2.4 units deep, fewer bytes a cell in all: the same memory). Dust above the plane at 0: none. Gas and young stars rise and sink together by some fifty parsecs (`rise`), and from the side the young light lies a little deeper: a layer thinner than its dust stood before the lane as a straight blue line. The peanut (`puffed`): one body, brightest in the middle, a little pinched, its corners out; along the bar round.
+
+**One law of size** (`small6`, `poorIn`, `farther`, `looseUnit` in `galaxy6-light.ts`: nought from 21,000 light-years up, whole at 2,500). The smaller a galaxy, the fewer clusters, and one or two great groups hold much of its young light; older groups were mostly never born; they fall apart more slowly for its size; its giants and old light are paler, its gas bluer (few metals); stars are drawn as fine as those of a galaxy farther off. The ragged kind: its worms were the rims of its shells and glows pulled out by the wandering of leaking light: rims are torn into patches now, the wandering is held back; its stains were dust as strong as a spiral's; its body is a cream bar that melts away. A burst (`blaze`, from a third of all births in the middle on): it has drawn the gas together there, heavier clusters, lanes across it; the disc about it quiet and smooth. **A fault found**: in galaxies this small one cell can hold more light than the picture's numbers reach (NaN, a black picture): the light is laid weaker and made good after.
+
+**Arms one can count** (`tidy` in `shapedBy`; `b6-18`). Found: between tidy arms lay nearly as much gas, births and blue light as on them, and the short bits carried up to twice an arm's gas. Now, the tidier, the less of all three, the more so where arms are many or a bar sweeps the bays. *Tidy or fleecy* at 1 is as it was. Blue light of a ring's brightest quarter over its faintest third (stars taken out, middle of twelve rings from 0.35 to 0.8 of the radius; photographs the same way):
+
+| | photograph | before | now |
+|---|---|---|---|
+@@ARMS@@
+
+By eye two, three and five are counted at the kinds 3, 4.5 and 6; eight run together towards the rim.
+
+**The Fornax dwarf** (Part D): fine, pale stars by the law of size, for all small old galaxies.
+
+**Checked.** @@CHECKS@@
+
+**Measured here, without a graphics card**: @@TIMES@@
+
+**Not good enough, said plainly.** The compact dwarf: white-blue knots in a pale glow now, no ball of dots, but the glow is still a fog, its loops of gas hardly show, and beside I Zwicky 18 it would be found out (six tries; its start's burst is wide: 3.8 units). M82's red outflow is not made (nothing in the app makes one). NGC 891's start, with the dial at its end, throws up more and darker dust than the real one: `lifted` 0.6 would stand nearer (6e).
+
+**Tried and not kept.** For the smallest galaxies: only the brightest stars drawn (sparse, like pinheads); their undrawn light as wide as its groups are strewn (blobs with rims).
+
 ## D3021 (24 December 2026): galaxies of old stars as true bodies, the light round a galaxy, the view from the side (step 6b)
 
 **Why.** After 6a every kind was a flat disc: a round galaxy was a plate, a large middle ended in a box from the side, faint galaxies were as bright as any, and the dials for the glow, the clusters, the little galaxies and the side view did nothing. Behind the tests' switch until 6d (`AS_SHIPPED` stays).
