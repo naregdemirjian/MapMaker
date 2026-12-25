@@ -324,6 +324,26 @@ try {
     const namesPlane = await draw('namesPlane', ['starNames'], { transparent: true });
     assert.equal(await inkAt('deepPlane', own), 0, 'on the plane no line climbs to the star');
     assert.ok(await inkAt('stalksPlane', own, 6, 40) > 0, 'the star\'s stalk ends at the star');
+    // (D6020) A click on the stop's disc finds its star, though the star stands high over it; the star's own dot still does; bare space finds nothing.
+    const stop = await p.evaluate((n) => { const s = (window as any).__mapmaker.store, st = s.scene.stars.find((x: any) => x.name === n), q = s.renderer.stars.lastStops.get(st.id); return q ? { id: st.id as string, x: q[0] as number, y: q[1] as number, r: q[2] as number } : null; }, high);
+    assert.ok(stop && Math.hypot(stop.x - own[0], stop.y - own[1]) > 25, 'the stop stands away from its star');
+    const canvasBox = (await p.getByTestId('map-canvas').boundingBox())!;
+    const modeBefore = await p.evaluate(() => (window as any).__mapmaker.store.starMode as string);
+    const picked = async (x: number, y: number) => {
+      await p.evaluate(() => { const s = (window as any).__mapmaker.store; s.setStarMode('stars'); s.set({ starTool: 'select', selection: null, contextMenu: null }); });
+      await p.mouse.click(canvasBox.x + x, canvasBox.y + y);
+      await p.waitForTimeout(150);
+      return p.evaluate(() => (window as any).__mapmaker.store.starIds as string[]);
+    };
+    assert.deepEqual(await picked(stop!.x + stop!.r * 0.55, stop!.y), [stop!.id], 'a click on the disc, off its middle');
+    assert.deepEqual(await picked(own[0], own[1]), [stop!.id], 'a click on the star itself');
+    assert.deepEqual(await picked((stop!.x + own[0]) / 2 + 14, (stop!.y + own[1]) / 2), [], 'a click beside the stalk between them');
+    await p.mouse.move(canvasBox.x + stop!.x, canvasBox.y + stop!.y + stop!.r * 0.4);
+    await p.waitForTimeout(700);
+    assert.ok((await p.getByTestId('star-tip').first().innerText()).includes(high), 'resting on the disc shows the star\'s card');
+    await p.mouse.move(canvasBox.x + 5, canvasBox.y + 5);
+    await p.evaluate((mode) => { const s = (window as any).__mapmaker.store; s.set({ selection: null }); s.setStarMode(mode); }, modeBefore);
+    await p.waitForTimeout(300);
     await set({ 'diagram.depth': 'stars' });
     const stars = await draw('deepStars', ['routes'], { transparent: true }), stalksStars = await draw('stalksStars', ['stalks'], { transparent: true });
     assert.notEqual(stars.sum, plane.sum);

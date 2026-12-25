@@ -314,7 +314,7 @@ uniform vec3 u_lightTint;
 // (D447) An invented planet's sea and land coloured over (rgb: linear; a: how strongly; 0: as made).
 uniform vec4 u_oceanTint, u_landTint;
 uniform int u_ovMode; uniform float u_ovOpacity;
-uniform float u_starGain, u_coronaGain, u_fill, u_cloudCover;
+uniform float u_starGain, u_coronaGain, u_fill, u_cloudCover, u_eclSky;
 uniform mat3 u_celestial;
 uniform vec4 u_ring; uniform vec3 u_ringCol;   // inner, outer (planet radii), opacity, on
 uniform float u_ringTint;                        // (D447) the ring's picture coloured as u_ringCol (its light as its mean)
@@ -384,11 +384,11 @@ float moonEclipse(vec3 x) {
 #endif
 }
 // (D1071) The sky's own light in the Moon's shadow, where ecl of the sunlight is left: the air there is still lit
-// by light scattered in from the air outside the shadow, about two thousandths of what it scatters about by day (the
-// sky overhead at totality is measured at a ten-thousandth to a thousandth of the day's; a sixth of the day's sky is
-// light scattered more than once). So the sky of a total eclipse is a deep twilight blue, not black, and brighter
-// toward the horizon, where the eye's line leaves the shadow.
-float eclipseSky(float ecl) { return ecl + (1.0 - ecl) * 0.002; }
+// by light scattered in from the air outside the shadow, u_eclSky of what it scatters about by day (ECLIPSE_SKY in
+// light.ts: by measure in true light, written stronger in the look, as the night's other faint lights are). So the
+// sky of a total eclipse is a deep twilight blue, not black, and brighter toward the horizon, where the eye's line
+// leaves the shadow.
+float eclipseSky(float ecl) { return ecl + (1.0 - ecl) * u_eclSky; }
 #ifdef MOON
 // Sunlight left at a moon-centred point y with the planet in the way (a lunar eclipse); red light bent through the
 // planet's air reaches into the shadow.
@@ -870,9 +870,10 @@ vec3 shadeCloud(vec3 xc, vec3 rd, vec3 l, float c, float tilt) {
   // (D1072) ...and a cloud layer is rough. Seen with the light (the star behind the eye) it shows the sides its
   // bumps turn to the star: lit squarely, where its level top is only grazed (the pink clouds of the day's edge
   // from orbit); seen against the light, their shaded sides. The side seen leans toward the eye by the bumps'
-  // slope (a half, squared: 0.3) times the tangent of how flatly the eye looks, to 45 degrees at most.
+  // slope (a half, squared: 0.3) times the tangent of how flatly the eye looks, to 45 degrees at most. (Clouds
+  // with shapes only: a hothouse's even deck of haze has no bumps, and its edge fades as Venus's does.)
   vec3 eh = -rd - dot(-rd, n) * n;
-  float lean = min(1.0, 0.3 * length(eh) / max(dot(-rd, n), 0.05));
+  float lean = min(1.0, 0.3 * length(eh) / max(dot(-rd, n), 0.05)) * step(0.5, u_hasClouds);
   tilt += edge * ((mu + lean * dot(eh, l) / max(length(eh), 1e-4)) / sqrt(1.0 + lean * lean) - mu);
   vec3 sunT = u_atmo > 0.5 ? transmittance(rt, sunMu(rt, mu)) : vec3(1.0);
   float ecl = moonEclipse(xc);

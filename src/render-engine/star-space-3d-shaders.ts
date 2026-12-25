@@ -45,6 +45,9 @@ uniform float uMost, uRedden, uRiftDark; uniform float uDepth, uAlbedo, uRelief,
 uniform vec2 uKey;
 uniform float uGDust, uGLight, uGNeb;
 uniform vec2 uSide, uMiddle, uHalf; uniform float uSideDust;
+#ifdef TINT
+uniform sampler2D uTintMap;   // (D6020) a dust cloud's own colour, as in FS_COMPOSE
+#endif
 layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 float facing(vec2 g, vec2 l){ return dot(g, l) / ((length(g) + 0.012 * (uMeanDust + 1e-3)) * (length(l) + 1e-12)); }
@@ -73,6 +76,9 @@ void main(){
   vec3 e1 = textureLod(uEmis, uv, uLod1).rgb, e2 = textureLod(uEmis, uv, uLod2).rgb;
   float glow = (uNebGlow + uNebLit * dot(I, LUMA)) * (0.7 + 0.3 * kshade);
   vec3 emis = ((0.58 * e0.rgb + 0.42 * e1) * glow + e2 * 0.30 * uNebGlow) * exp(-1.2 * dd.a * uRiftDark);
+#ifdef TINT
+  { vec3 own = max(1.0 + texture(uTintMap, uv).rgb, 0.0); ambient *= own; scatter *= own; }
+#endif
   oA = vec4(ambient * uGDust * uTintDust + scatter * uGLight * uTintLight, D);
   oB = vec4(emis * uGNeb, Db);
 }

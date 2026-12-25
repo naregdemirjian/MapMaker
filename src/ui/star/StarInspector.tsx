@@ -284,7 +284,7 @@ function MapPanel() {
         <NumberField value={cfg.radiusLy} min={STAR_MAP_MIN_RADIUS_LY} max={STAR_MAP_MAX_RADIUS_LY} step={5} onCommit={(n) => s.execute((w) => cmd.setStarMapOptions(w, space.id, { radiusLy: n }))} testId="star-radius" />
       </label>
       {/* (starmap-64) The title is typed in one place, where its look is set. */}
-      <button className="link" onClick={() => { s.setStarMode('style'); s.set({ selection: null, styleCat: 'legend' }); }} data-testid="map-title-link">{cfg.title ? <>Title “{cfg.title}”: change it in Style ›</> : 'Give the map a title: Style › Legend and titles ›'}</button>
+      <button className="link" onClick={() => { s.setStarMode('style'); s.set({ selection: null, styleCat: 'legend' }); }} data-testid="map-title-link">{cfg.title ? <>Title “{cfg.title}”: change it in Looks ›</> : 'Give the map a title: Looks › Legend and titles ›'}</button>
       {/* (starmap-23) Once the map has stars, the steps fold behind their heading. */}
       <details className="more-fold" open={scene.stars.length === 0 || undefined} data-testid="stars-how">
         <summary>Working with stars</summary>

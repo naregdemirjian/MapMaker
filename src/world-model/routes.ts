@@ -56,9 +56,11 @@ export const PLACE_SYMBOLS: Array<[string, string]> = [
   ['dot', 'Dot'], ['ring', 'Ring'], ['diamond', 'Diamond'], ['square', 'Square'], ['triangle', 'Triangle'], ['star', 'Star'], ['cross', 'Cross'], ['flag', 'Flag'],
 ];
 
-export type RegionKind = 'nebula' | 'hazard' | 'rift' | 'zone';
+export type RegionKind = 'nebula' | 'dust' | 'hazard' | 'rift' | 'zone';
 export const REGION_KINDS: Array<[RegionKind, string, string]> = [
   ['nebula', 'Nebula', 'A soft cloud of colour with no hard edge'],
+  // (D6020) Dust placed by hand: in Deep space real dust, bright only where stars light it; in every other look a dull soft cloud.
+  ['dust', 'Dust cloud', 'A dull cloud of dust with no hard edge: in Deep space, bright only where stars light it'],
   ['hazard', 'Hazard', 'Striped, with a broken edge: somewhere to keep away from'],
   ['rift', 'Rift', 'A dark void with a ragged edge'],
   ['zone', 'Zone', 'A tinted area with a plain outline'],

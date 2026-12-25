@@ -331,7 +331,7 @@ export interface RouteLook {
 export interface PlaceLook { colour: string; scale: number; name: string }
 export interface RegionLook { colour: string; fill: number; clouds: number; name: string }
 /** (D6012) One region's own cloud in Deep space: how much of it there is, how ragged, how much it glows and hides, and which lot arranges it. */
-export interface RegionCloud { strength: number; ragged: number; glow: number; hides: number; seed: number }
+export interface RegionCloud { strength: number; ragged: number; glow: number; hides: number; seed: number; /** (D6020) A dust cloud's: how softly it thins out towards its edge. */ soft: number }
 
 export interface ResolveOptions {
   /** Draw with this theme instead of the map's (a shot with its own theme, a picture in the gallery): the map's own changes to its theme are then left out; kinds, groups and single items still apply. */
@@ -495,8 +495,11 @@ export class Look {
   cloud(id: string): RegionCloud {
     const mine = this.source.regions[id] ?? {};
     const own = (key: string, or: number): number => (typeof mine[key] === 'number' ? mine[key] as number : or);
-    return { strength: own('region.strength', 1), ragged: own('region.ragged', this.num('nebula.ragged')), glow: own('region.glow', 1), hides: own('region.hides', 1), seed: Math.round(own('region.seed', 0)) };
+    return { strength: own('region.strength', 1), ragged: own('region.ragged', this.num('nebula.ragged')), glow: own('region.glow', 1), hides: own('region.hides', 1), seed: Math.round(own('region.seed', 0)), soft: own('region.soft', 1) };
   }
+
+  /** (D6020) A region's own colour, where it was given one ('' where it goes by its kind's): a dust cloud is tinted only by this. */
+  regionOwnColour(id: string): string { return (this.source.regions[id]?.['region.colour'] as string) || ''; }
 
   /** The colour of something that is not a power (a neutral zone, an alliance): its own, tinted like the rest. */
   tinted(own: string): string {
