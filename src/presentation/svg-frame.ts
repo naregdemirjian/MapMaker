@@ -214,7 +214,7 @@ export async function svgFrame(o: SvgFrameOptions): Promise<SvgFrame> {
     mapLayers.push(layer('stars', galaxyMap ? 'Star systems, realms, lanes and names' : 'Stars, realms, lanes and names', pen.body()));
   } else {
     const basemap = await basemapFor(world, shot.spaceId);
-    const ground = await terrainFor(world, shot.spaceId, shot);
+    const ground = await terrainFor(world, shot.spaceId, shot, frame);
     const detail = await detailForFrame(world, shot, frame, W, H, ground);
     const setup = frameSetup(world, shot, frame, all, W, H, basemap, ground, detail, engine);
     view = setup.view;

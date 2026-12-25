@@ -67,7 +67,7 @@ async function make(world: World, engine0: Engine | null, spaceId: string, t: In
   const shot = defaultShot(on.id, camera, t, t, 24, 0);
   shot.width = W; shot.height = H; shot.overlays = []; shot.graticule = false;
   const basemap = await basemapFor(world, on.id);
-  const terrain = await terrainFor(world, on.id, shot);
+  const terrain = await terrainFor(world, on.id, shot, 0);
   await preloadShot(world, shot, 0);
   const canvas: HTMLCanvasElement | OffscreenCanvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
   const ctx = canvas.getContext('2d') as unknown as CanvasRenderingContext2D;

@@ -146,12 +146,12 @@ async function draw(w: Want): Promise<HTMLCanvasElement | 'more' | null> {
   const s = set ? Math.min(w.w / set.width, w.h / set.height) : 0, sw = set ? Math.max(4, Math.round(set.width * s)) : w.w, sh = set ? Math.max(4, Math.round(set.height * s)) : w.h, W = Math.round(sw * k), H = Math.round(sh * k);
   const shot: ShotSettings = set ?? mapShot(of as Exclude<PictureOf, { shot: string }>, space, sw, sh), frame = set ? Math.floor((set.frames - 1) / 2) : 0;
   // (D693: and the stars round the Sun, which are read when first wanted: without them the picture stayed black.)
-  const ready = Promise.all([basemapFor(world, id), terrainFor(world, id, shot), preloadShot(world, shot, frame), three && spaceSettingsOf(space)?.catalogue === 'nearby' ? loadNearbyStars() : null]);
+  const ready = Promise.all([basemapFor(world, id), terrainFor(world, id, shot, frame), preloadShot(world, shot, frame), three && spaceSettingsOf(space)?.catalogue === 'nearby' ? loadNearbyStars() : null]);
   // (A planet still being made is waited for no longer than this: the others come first.)
   const got = await Promise.race([ready, new Promise<null>((done) => { setTimeout(done, slow(space) ? 3000 : 20_000, null); })]);
   if (store.world !== world) return null;
-  // (D1165: a quick planet's comes once it is made: its making no longer holds the page, nor this clock, back.)
-  if (!got) { ready.then(() => { if (planetOf(space)) window.setTimeout(() => { no.delete(w.key); soon(); }, 0); }, () => {}); return null; }
+  // (D1165: a planet's comes once it is made: its making, and its rivers' (D1166), no longer hold the page, nor this clock, back.)
+  if (!got) { ready.then(() => { if (slow(space)) window.setTimeout(() => { no.delete(w.key); soon(); }, 0); }, () => {}); return null; }
   const [basemap, ground] = got, engine = store.engineFor(shot.branch ?? store.branch), pic = document.createElement('canvas'), g = pic.getContext('2d')!, r = (renderer ??= new MapRenderer());
   pic.width = W; pic.height = H;
   r.quality = { tolerance: 0.5, margin: 0 }; r.caching = 'off'; r.flatPainter.sketch = true;
