@@ -13,7 +13,7 @@ import type { View } from './camera.ts';
 import type { Mat3 } from './renderer.ts';
 import { aroundAt, lightShares, type Around, type Ball, type BodyOf, type Sun, type SystemOf } from './bodies.ts';
 import { lightAt, massOfLight, starRadiusKm } from './light.ts';
-import { toOwn, toWorld, type World } from './worlds.ts';
+import { inventedWorld, toOwn, toWorld, type World } from './worlds.ts';
 
 const { add, sub, scale, dot, cross, len, normalize } = A;
 const RAD = Math.PI / 180;
@@ -110,23 +110,32 @@ export function viewOf(st: Stand, c: Cam): View {
 export const skyOf = (st: Stand): Mat3 => back(st.globe);
 
 /**
- * What stands round a world, for the drawing (as `aroundAt` hands it out), straight from the space: every star and body
- * where the space has it, turned as the world stands. The light is the space's own, by each star's light and distance,
- * and not what the world's map says of it: else every other body would grow brighter or darker at the change of the world.
- * The whole space is measured in the world's own km (a map may be of another size than the body it is linked to, and
- * sizes may be enlarged: the picture is the same). `hollow`: the world is not drawn in full, but as a ball among the
- * others, at the middle. (A body inside a star, or the smaller of two that stand one in the other, is left out.)
+ * What stands round a world, for the drawing (as `aroundAt` hands it out), straight from the space: every star and body but
+ * the world itself (`st.id`) where the space has it, turned as the world stands. The light is the space's own, by each
+ * star's light and distance, and not what the world's map says of it: else every other body would grow brighter or darker
+ * at the change of the world. The whole space is measured in the world's own km (a map may be of another size than the body
+ * it is linked to, and sizes may be enlarged: the picture is the same). (A body inside a star, or the smaller of two that
+ * stand one in the other, is left out.)
  */
-export function roundAbout(sp: Space, s: Seat, st: Stand, time: number, hollow = false): { world: World; around: Around; k: number } {
-  const k = s.world.R / st.R, at = sp.places(time), all = discsOf(sp, time), S = lightIn(sp, st.at, time);
+export function roundAbout(sp: Space, w: World, st: Stand, time: number): { world: World; around: Around; k: number } {
+  const k = w.R / st.R, at = sp.places(time), all = discsOf(sp, time), S = lightIn(sp, st.at, time);
   const put = (p: Vec3): Vec3 => toOwn(st.globe, scale(sub(p, st.at), k));
   const lamps = sp.stars.flatMap((x) => { const d = all.find((o) => o.id === x.id); return d ? [{ x, d, km: Math.max(len(sub(d.at, st.at)), d.R) }] : []; });
   const shares = lightShares(S, lamps.map((l) => ({ lightSun: l.x.lightSun, km: l.km })));
   const suns: Sun[] = lamps.map(({ x, d }, i) => ({ id: x.id, name: x.name, at: put(d.at), R: d.R * k, teffK: x.teffK, lightSun: x.lightSun, massSun: x.massSun ?? massOfLight(x.lightSun), seed: x.seed, S: shares[i] })).sort((a, b) => b.S - a.S);
   const free = (d: Disc) => all.every((o) => o === d || len(sub(o.at, d.at)) >= o.R + d.R || (!o.star && (o.R < d.R || (o.R === d.R && o.id > d.id))));
-  const balls: Ball[] = sp.bodies.flatMap((b) => { const d = all.find((o) => o.id === b.id); return d && (hollow || b.id !== st.id) && at.has(b.id) && free(d) ? [{ ...b, R: d.R * k, at: put(d.at) }] : []; }).sort((a, b) => len(a.at) - len(b.at) || a.id - b.id);
-  return { world: suns.length ? { ...s.world, light: () => S } : s.world, around: { suns, balls }, k };
+  const balls: Ball[] = sp.bodies.flatMap((b) => { const d = all.find((o) => o.id === b.id); return d && b.id !== st.id && at.has(b.id) && free(d) ? [{ ...b, R: d.R * k, at: put(d.at) }] : []; }).sort((a, b) => len(a.at) - len(b.at) || a.id - b.id);
+  return { world: suns.length ? { ...w, light: () => S } : w, around: { suns, balls }, k };
 }
+
+/** A speck without ground or air, for the drawing where no world is drawn in full: its axes are the system's, always. */
+const SPECK: World = { ...inventedWorld({ name: '', R: 1, tiltDeg: 0, dayHours: 24, yearDays: 365, au: 1, locked: false, pressureBar: 0, gravityEarth: 1, scaleHeightKm: 8, star: { lightSun: 1, teffK: 5772, S: 1, seed: 1 } }), axes: () => ({ frame: SAME, pole: NORTH }) };
+/**
+ * Open space: a speck a little behind the camera, never in the picture, about which everything in the space stands as a
+ * star or a ball. So no world, no star in particular and no planet at all need be there: between two worlds, before a body
+ * without a map, and outside.
+ */
+export const openSpace = (c: Cam): { world: World; stand: Stand } => ({ world: SPECK, stand: { id: -1, at: sub(c.eye, scale(c.fwd, 1000)), R: 1, globe: SAME, own: SAME } });
 
 // ---------------------------------------------------------------- which world is drawn in full
 /** A body's radius on the picture (dots) from a camera with a lens of `fov` degrees across `W` dots. */

@@ -71,36 +71,42 @@ test('the turning between a world\'s globe and the system: a pure turning; there
   }
 });
 
-/** What the globe draws, as the camera sees it: the way to each star and body (right, up, forward), how large it looks, the light on it; and a sky's star. */
-function seen(c: V.Course & { seat(id: number): V.Seat }, host: number, cam: V.Cam, time: number, hollow: boolean) {
-  const st = c.stand(host, time)!, seat = c.seat(host), { world, around } = V.roundAbout(c.space, seat, st, time, hollow), v = V.viewOf(st, cam);
+/** What the globe draws, as the camera sees it, with a world drawn in full (`host`) or none: the way to each star and body (right, up, forward), how large it looks, the light on it; and a sky's star. */
+function seen(c: V.Course & { seat(id: number): V.Seat }, host: number | null, cam: V.Cam, time: number) {
+  const on = host === null ? V.openSpace(cam) : { world: c.seat(host).world, stand: c.stand(host, time)! }, st = on.stand, { world, around, k } = V.roundAbout(c.space, on.world, st, time), v = V.viewOf(st, cam);
   // (As scene.ts has it: the view, on the world's own turning axes in the Earth's units, turned onto the globe's axes, in the world's km.)
   const f = world.axes(A.moment(new Date(time)).jdTT).frame, K = world.R / A.R_EARTH, eye = scale(toWorld(f, v.pos), K), fwd = toWorld(f, v.fwd), up = toWorld(f, v.up), right = cross(fwd, up);
   const put = (at: Vec3) => { const d = sub(at, eye); return [dot(d, right), dot(d, up), dot(d, fwd)] as Vec3; };
   const all = new Map<number, { to: Vec3; wide: number; lit: Map<number, number> }>();   // (lit: by each star; the suns come brightest first, another order for each world)
   for (const s of around.suns) { const p = put(s.at); all.set(s.id, { to: normalize(p), wide: s.R / len(p), lit: new Map() }); }
   for (const b of around.balls) { const p = put(b.at); all.set(b.id, { to: normalize(p), wide: b.R / len(p), lit: new Map(around.suns.map((s) => [s.id, s.S * (len(s.at) / len(sub(s.at, b.at))) ** 2])) }); }
+  // (The world itself, at the middle: its ground's light is the world's.)
+  if (host !== null) { const p = put([0, 0, 0]); all.set(host, { to: normalize(p), wide: world.R / len(p), lit: new Map(around.suns.map((s) => [s.id, s.S])) }); }
   const sky = V.skyOf(st), star = ([[1, 0, 0], [0, 0.6, 0.8], [0.3, -0.9, 0.316]] as Vec3[]).map((e) => toOwn(sky, add(add(scale(right, e[0]), scale(up, e[1])), scale(fwd, e[2]))));
-  return { all, star };
+  return { all, star, S: world.light(0), k };
+}
+/** Two of them, that they are one picture. */
+function alike(a: ReturnType<typeof seen>, b: ReturnType<typeof seen>, what: string) {
+  assert.deepEqual([...a.all.keys()].sort(), [...b.all.keys()].sort(), `${what}: the same bodies`);
+  for (const [id, x] of a.all) {
+    const y = b.all.get(id)!;
+    near(len(sub(x.to, y.to)), 0, 1e-6, `${what}: the way to ${id}`); near(x.wide / y.wide, 1, 1e-6, `${what}: the size of ${id}`);
+    assert.equal(x.lit.size, y.lit.size); x.lit.forEach((l, q) => near(l / y.lit.get(q)!, 1, 1e-6, `${what}: the light on ${id}`));
+  }
+  a.star.forEach((x, q) => near(len(sub(x, b.star[q])), 0, 1e-9, `${what}: the stars`));
 }
 
-test('when the world drawn in full changes, nothing in the sky moves: every star, sun and body to a millionth, and its light', () => {
+test('when the world drawn in full changes, nothing in the sky moves: every star, sun and body to a millionth, the world itself too, and the light on each', () => {
   const rnd = lots(2);
   for (let s = 0; s < 10; s++) {
     const sys = randomSystem(rnd), c = courseFor(sys, s % 3 === 2 ? 1.7 : 1), ids = c.space.bodies.map((b) => b.id), time = T + (rnd() - 0.3) * 30000 * DAY;
     for (let k = 0; k < 4 && ids.length > 1; k++) {
       const i = ids[Math.floor(rnd() * ids.length)], j = ids.filter((x) => x !== i)[Math.floor(rnd() * (ids.length - 1))], a = c.stand(i, time)!, b = c.stand(j, time)!;
-      // (Where the change comes: somewhere between the two.)
-      const cam = camera(rnd, add(add(scale(a.at, 1 - rnd()), scale(b.at, rnd())), scale(way(rnd), 30 * a.R)));
-      const A0 = seen(c, i, cam, time, true), B0 = seen(c, j, cam, time, true);
-      assert.deepEqual([...A0.all.keys()].sort(), [...B0.all.keys()].sort(), 'the same bodies, both worlds among them');
-      for (const [id, x] of A0.all) {
-        const y = B0.all.get(id)!;
-        near(len(sub(x.to, y.to)), 0, 1e-6, `the way to ${id}`);
-        near(x.wide / y.wide, 1, 1e-6, `the size of ${id}`);
-        assert.equal(x.lit.size, y.lit.size); x.lit.forEach((l, q) => near(l / y.lit.get(q)!, 1, 1e-6, `the light on ${id}`));
+      // (Where a change comes: near the one, near the other, somewhere between the two.)
+      for (const eye of [add(a.at, scale(way(rnd), 40 * a.R)), add(b.at, scale(way(rnd), 40 * b.R)), add(add(scale(a.at, 1 - rnd()), scale(b.at, rnd())), scale(way(rnd), 30 * a.R))]) {
+        const cam = camera(rnd, eye), open = seen(c, null, cam, time);
+        alike(seen(c, i, cam, time), open, `system ${s}, ${i} against open space`); alike(seen(c, j, cam, time), open, `system ${s}, ${j} against open space`);
       }
-      A0.star.forEach((x, q) => near(len(sub(x, B0.star[q])), 0, 1e-9, 'the stars'));
     }
   }
 });
@@ -109,7 +115,7 @@ test('what stands round a world is where bodies.ts has it, that it may say so in
   const rnd = lots(11);
   for (let s = 0; s < 12; s++) {
     const c = courseFor(randomSystem(rnd)), id = c.space.bodies[Math.floor(rnd() * c.space.bodies.length)].id, time = T + (rnd() - 0.3) * 20000 * DAY, seat = c.seat(id);
-    const a = V.roundAbout(c.space, seat, c.stand(id, time)!, time).around, b = aroundAt(seat.world, seat.sys, time);
+    const a = V.roundAbout(c.space, seat.world, c.stand(id, time)!, time).around, b = aroundAt(seat.world, seat.sys, time);
     // (Those two both have: which stand one in the other, and so are left out, is looked at in the whole space here, there from the world.)
     for (const x of a.balls) { const y = b.balls.find((q) => q.id === x.id); if (y) near(len(sub(x.at, y.at)) / len(y.at), 0, 1e-9, x.name); }
     assert.ok(a.balls.filter((x) => b.balls.some((y) => y.id === x.id)).length >= 0.8 * Math.max(a.balls.length, b.balls.length));
@@ -117,12 +123,13 @@ test('what stands round a world is where bodies.ts has it, that it may say so in
   }
 });
 
-test('a world drawn in full is not among the balls round it; the others are, and it looks as large as its ball did', () => {
-  const c = courseFor(randomSystem(lots(5)), 2.5), id = c.space.bodies[0].id, st = c.stand(id, T)!, cam = camera(lots(6), add(st.at, [9 * st.R, 0, 0]));
-  assert.ok(!seen(c, id, cam, T, false).all.has(id));
-  assert.equal(seen(c, id, cam, T, false).all.size + 1, seen(c, id, cam, T, true).all.size);
-  // (The world stands at the middle of its own axes: its radius against the view's distance is its size in the picture.)
-  near(A.R_EARTH / len(V.viewOf(st, cam).pos), seen(c, id, cam, T, true).all.get(id)!.wide, 1e-12);
+test('open space has nothing in the camera\'s way: a speck behind it, and every body of the system round that', () => {
+  const c = courseFor(randomSystem(lots(5)), 2.5), cam = camera(lots(6), [3e8, -1e8, 2e7]), o = V.openSpace(cam);
+  assert.ok(dot(sub(o.stand.at, cam.eye), cam.fwd) < -900 && !o.world.air);
+  assert.equal(V.roundAbout(c.space, o.world, o.stand, T).around.balls.length, c.space.bodies.length);
+  // (A map of another size than its body: the space is measured by the map's, and looks the same.)
+  near(seen(c, c.space.bodies[0].id, cam, T).k, 2.5, 1e-12);
+  near(V.roundAbout(c.space, o.world, o.stand, T).world.light(0) / V.lightIn(c.space, cam.eye, T), 1, 1e-4, 'its light is the light where the camera is');
 });
 
 test('flights between random bodies of random systems: through none, no jolt, over the day side at the end, in four to six seconds', () => {
@@ -253,7 +260,7 @@ test('nothing breaks: an empty system, one without a star, a body round one that
   const planet = (id: number, au: number, around = 0, kind: 'planet' | 'moon' = 'planet'): OwnBody => ({ id, kind, name: `P${id}`, around, orbit: { au, e: 0, tilt: 0, node: 0, peri: 0, start: 10 * id }, radiusKm: 5000, color: '#888888' });
   const dark = courseFor({ bodies: [planet(1001, 1), planet(1002, 2), planet(1003, 0.001, 1002, 'moon')], next: 1004 }), g = V.goalAt(dark, 1003, [1e8, 1e8, 0], T, ASPECT)!, f = V.planFlight(dark, start, 1001, g, T);
   for (let i = 0; i <= 50; i++) { const k = V.flightAt(f, dark, i / 50, T); assert.ok([...k.eye, ...k.fwd, ...k.up, k.fov].every(Number.isFinite)); }
-  assert.ok(Number.isFinite(V.roundAbout(dark.space, dark.seat(1001), dark.stand(1001, T)!, T).world.light(0)));
+  assert.ok(Number.isFinite(V.roundAbout(dark.space, dark.seat(1001).world, dark.stand(1001, T)!, T).world.light(0))); assert.ok(seen(dark, null, start, T).all.size === 3);
   // A planet whose star is gone goes round the middle (own-system.ts); a moon whose planet is gone has no place: it is left out.
   const lost = courseFor({ bodies: [planet(1001, 1, 1099), planet(1002, 2), planet(1003, 0.001, 1098, 'moon')], next: 1004 });
   assert.ok(lost.discs(T).some((d) => d.id === 1001)); assert.ok(!lost.discs(T).some((d) => d.at.some((x) => !Number.isFinite(x))));
@@ -305,7 +312,7 @@ test('from the project: the system a map stands in, its worlds and their maps, a
 test('a system without a star is lit all the same, a little one of a planet and its moons too; an empty one is empty', () => {
   const { w, on, get, terra } = project(true), s = spaceOf(w, get(on))!, c = V.courseOf(s.space, s.seat);
   assert.equal(s.lent!.id, LENT); assert.ok(!listedOf(w, get(on)).some((r) => r.id === LENT), 'it is no world of the list');
-  near(V.lightIn(s.space, c.stand(terra.id, T)!.at, T), 1, 0.04); assert.equal(V.roundAbout(c.space, s.seat(terra.id)!, c.stand(terra.id, T)!, T).around.suns.length, 1);
+  near(V.lightIn(s.space, c.stand(terra.id, T)!.at, T), 1, 0.04); assert.equal(V.roundAbout(c.space, s.seat(terra.id)!.world, c.stand(terra.id, T)!, T).around.suns.length, 1);
   const mid = new World(); cmd.seedProject(mid, 'Earth');
   const o = cmd.createSpaceMap(mid, 'Alone', 'solar', undefined, undefined, true).result, empty = spaceOf(mid, mid.get('map_space', o)!)!;
   assert.deepEqual(V.worldList(listedOf(mid, mid.get('map_space', o)!)), []); assert.deepEqual(empty.lines(T), []); assert.deepEqual(empty.space.bodies, []);
@@ -338,9 +345,7 @@ test('sizes enlarged: no two bodies meet, every moon beside its planet, each lin
     const planets = sys.bodies.filter((b) => b.kind === 'planet'), seat = (b: OwnBody): V.Seat => ({ world: globeOf(b), sys: { ...systemRound(sys, b.id)!, places: big.space.places } }), full = V.courseOf(big.space, (id) => { const b = planets.find((x) => x.id === id); return b ? seat(b) : null; });
     if (planets.length > 1) {
       const both = { ...full, seat: (id: number) => seat(planets.find((x) => x.id === id)!) }, [p, q] = planets, cam = camera(rnd, add(full.stand(p.id, T)!.at, scale(way(rnd), 40 * full.stand(p.id, T)!.R)));
-      const a = seen(both, p.id, cam, T, true), b = seen(both, q.id, cam, T, true);
-      assert.deepEqual([...a.all.keys()].sort(), [...b.all.keys()].sort());
-      for (const [id, x] of a.all) { near(len(sub(x.to, b.all.get(id)!.to)), 0, 1e-6, `the way to ${id}`); near(x.wide / b.all.get(id)!.wide, 1, 1e-6); }
+      alike(seen(both, p.id, cam, T), seen(both, q.id, cam, T), `system ${s} enlarged`);
     }
   }
 });
