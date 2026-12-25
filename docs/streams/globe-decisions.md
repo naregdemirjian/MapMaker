@@ -15,8 +15,8 @@ there. Open cells end a little earlier where a field closes to a deck.
 
 **Seen** at 1,916 × 1,118 on the quick Ice and Volcanic planets and the user's kind of planet, off beside on
 (`step3/windows/5-decks.jpg`). It costs nothing: 0.96 to 1.01 of the time without height on the move, before as now.
-**Tried and not kept** (two tries): no cells at all (bare white, like snow); cells half as large as before (leather from 2,500 km); a dome to each
-cell for the light to catch (not to be seen).
+**Tried and not kept** (two tries): no cells at all (bare white, like snow); cells half as large as before (leather from 2,500 km); a
+dome to each cell for the light to catch (not to be seen).
 
 ### D1090. One star of a user's own takes the mends made for several (25 December 2026)
 
@@ -61,7 +61,8 @@ after the eye has come close, 9 to 13 under two suns, on that card made of softw
 One reading of ten on the move is over the tenth allowed (1.13; the mean of three there 1.07).
 
 **Not good enough yet**: (1) open cells stand too evenly (`open` in `cloudLow`: shapes, D1081's). (2) Near 3,000 km the smallest
-heaps look woven. (3) The height comes some seconds after the eye (its program is prepared then). **A guess**: how fast a real card is at it; all was drawn in software.
+heaps look woven. (3) The height comes some seconds after the eye (its program is prepared then). **A guess**: how fast a real card
+is at it; all was drawn in software.
 
 ### D1088. Clouds with height on the move as crisp as at rest (25 December 2026)
 
