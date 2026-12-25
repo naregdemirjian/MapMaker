@@ -19,6 +19,8 @@
 - `stages/soft.js`: the same list as the studio's soft picture; `stages/old.js`: in the look before (two minutes each);
   `stages/births.js`: how many star groups a kept galaxy has, by the distance from its middle; `stages/across.js`: how much dust
   lies across a kept galaxy's rings.
+- (6s) `stages/parts.js`: a picture with one part after another left out (sky, haze, old light ...); `stages/maps.js`: the maps under a galaxy
+  (its star groups by age, gas, glow, hazes, old light); `stages/mix.js`: its lights weighed otherwise, the camera set anew. What they told: `CAUSES_6S.md`.
 - **`tiny` (here and in the app's tests) has only 2 % of the star groups**: painted young stars hardly show there. Judge a stroke
   or a ring in `draft`, and once in `whole`.
 - What a change of the making's laws did is seen only after `forget`; one of the light or of the lifted gas at once.

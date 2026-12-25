@@ -1,0 +1,21 @@
+# Step 6s: why the small galaxies look wrong (written before anything was built, 25 December 2026)
+
+Each beside its twin; then one part after another left out, or weighed otherwise, on the open bench (`b6/stages/parts.js`, `mix.js`), and the maps
+under each galaxy looked at (`maps.js`). "Proof" is what was seen or measured; where it says *guess*, it is one.
+
+| | The photograph has | Ours has not | Proof | To blame |
+|---|---|---|---|---|
+| **All small ones: the sky** | a black sky, a handful of small stars, many tiny far galaxies | large orange stars with rays, everywhere | the sky is 54 of 100 parts of all the light in the dwarf's picture: it is exposed with the galaxy, 21 times as long as behind a spiral | the light: the sky goes through the galaxy's own exposure |
+| **Compact dwarf: gas** | loops, threads and arcs round the body, two to three times as far out as the stars, dark between them | a flat plate of mist with a soft rim | the map of thin hydrogen is that plate; left out, the ball is gone. Its law: as strong wherever young light reaches, and for six parts in ten not asking whether gas lies there | the light (thin hydrogen's law) |
+| **its body** | the brightest thing of all, white, long, with two unequal knots | all equally bright and grey; a round patch | the camera sets itself by the mean of all places with young light, and most of these are faint skirts: 21 times the usual exposure, and what is bright is held back to the least. Exposed a twentieth as long, the same galaxy is a compact body with unequal knots | the light (the camera's rule); the foundation (births crowded round one middle) |
+| **its fog close in** | none: hardly any dust | a second, smaller ball of mist | 39 of 100 parts of its young light are thrown about by dust, the Milky Way's share, in a galaxy with hardly any dust | the light (thrown light does not ask how much dust there is) |
+| **its stars** | crisp, very unequal in brightness | blue dots of one size | at the right exposure the same stars are unequal: they were all burnt white | the camera's rule again |
+| **Ragged: regions** | a few giant ones rule: along the body, and in one broken arc on one side; the other half nearly empty | clouds of like size, evenly strewn | the newest births (to 10 million years) lie well: half of them in 4 parts of 100 of the disc. All older ones are strewn evenly: each of ten ages has a pattern of its own by lot, and their sum is even | the foundation (births) |
+| **its carpet** | a fine grain of single stars | soft grey-blue dots | 49 of 100 parts of its young light are not drawn as stars, four fifths of that from groups older than 35 million years, and lie as a soft dot for each group; without it a warm body and a few bright regions are left | the drawing (undrawn light laid group by group), and 25 parts thrown about by dust it hardly has |
+| **its body** | long, strong, warm grey, off the middle | a small weak lens | the map of its old light: half of it in 3 parts of 100 of the disc | the light (its numbers) |
+| **its dust** | brown clouds beside the body | nothing to see | left out, the picture's mean changes by 1 part in 100 | the foundation: what gas there is lies at the rim |
+| **Starburst: disc** | blue-white | dim cream, reddish | left out, its old light takes the disc with it. A third of the old light and five times that of the stars some hundred million years old: blue-white | the light: M82's disc was itself lit by a burst some hundred million years ago; ours has an ordinary spiral's old disc |
+| **its middle** | white-hot, larger, torn red-brown lanes across it | a small dark red oval | without dust it is white. Its new stars stand in the very middle of the dust layer, thinner than that, by the same law as in a quiet disc (read in the code) | the foundation (how high the burst's stars and dust stand); how much each does is a *guess* |
+
+So it is not the wish for "more" or "less" of anything: **three laws hold only for galaxies as large and as dusty as the Milky Way** (what dust throws about, how
+thin hydrogen glows, how the camera sets itself), the births' ages know nothing of one another, and the sky is developed with the wrong exposure.
