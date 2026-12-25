@@ -1,5 +1,6 @@
 // Look 6 of the galaxies (D3010; docs/research/galaxy-look/PLAN.md, section 3): the graphics card's programs that photograph
 // a made galaxy (galaxy6-photo.ts hands them out). Lengths are in units of the plan (20 to each side of the middle).
+import { BODIES } from './galaxy6-body.ts';
 import { CLUMPS } from './galaxy6-glsl.ts';
 import { LIFTED_AT, WITHIN } from './galaxy6-lifted.ts';
 import { WISPS } from './galaxy6-wisps.ts';
@@ -53,7 +54,7 @@ struct Sheet { float c, z, s, c2, z2, s2;
 vec2 onMap(vec2 p) { return p / (2.0 * EXT) + 0.5; }
 bool off(vec2 p) { return max(abs(p.x), abs(p.y)) > EXT - 0.02; }
 // (h: how high the place is: far from the sheet the finer pieces are not asked, where nothing of them is)
-Sheet sheet(vec2 p, float h) {
+Sheet made(vec2 p, float h) {
   if (off(p)) return Sheet(0.0, 0.0, 0.04, 0.0, 0.0, 0.04 AND(0.0, 0.0));
 #ifdef CLOSE
   vec4 b = textureLod(u_wide, onMap(p), 0.0); b.yz *= u_unit; if (abs(h - b.y) > 2.5 * b.z + 0.03) return Sheet(0.0, b.y, b.z, b.x, b.y, b.z AND(0.0, b.w));
@@ -66,7 +67,20 @@ Sheet sheet(vec2 p, float h) {
 #endif
   vec4 a = textureLod(u_gas, onMap(p), 0.0); return Sheet(a.x, a.y * u_unit, a.z * u_unit, 0.0, a.y * u_unit, a.z * u_unit AND(a.w, 0.0));
 }
+#ifdef OWN
+float g_steep = 0.0;          // (how steeply the bent edges rise at most where the sheet was last asked: a ray along the disc meets it none the less)
+Sheet sheet(vec2 p, float h) {
+  if (u_bend.x == 0.0 && u_flare.x == 0.0) return made(p, h);
+  float f = flareAt(p), b = bent(p), l = level(p), d = max(length(p) - u_bend.y, 0.0) / u_bend.y; g_steep = 2.5 * abs(u_bend.x) * d / u_bend.y; Sheet a = made(p, l + (h - b - l) / f);
+  a.z = l + (a.z - l) * f + b; a.z2 = l + (a.z2 - l) * f + b; a.s *= f; a.s2 *= f; return a;
+}
+#else
+#define sheet made
+#endif
 float stride(Sheet a, float e, float e2, float dz) {
+#ifdef OWN
+  dz = abs(dz) + g_steep;
+#endif
   float n = 0.5 * abs(e) + 0.25 * max(a.s, u_least);
 #ifdef CLOSE
   n = min(n, 0.5 * abs(e2) + 0.25 * max(a.s2, u_least));
@@ -87,6 +101,25 @@ float both(float c, float c2, float u, float u2, vec2 al) { float v = c * u + c2
 #endif
 `;
 
+/**
+ * (D3021, OWN: only a studio galaxy that has any of it, galaxy6-own.ts) Its bodies of old stars: the middle, or the whole of a
+ * round galaxy (u_ball), and the glow round it (u_halo). Over the map (up to a little within its edge) a body's brighter stars are drawn one by one, as
+ * the disc's are: `inBody` is what these are taken from, the body's column over a place.
+ */
+const OWN = `
+#ifdef OWN
+${BODIES}uniform sampler2D u_ball, u_halo; uniform vec4 u_ballAxes, u_haloAxes; uniform vec2 u_ballWay, u_haloWay; uniform float u_ballLight, u_haloLight;
+Oval ballOn(vec3 o, vec3 d, float blur) { return ovalOf(bodyOf(u_ballAxes, u_ballWay, u_ballAxes.w), u_ball, u_ballLight, o, d, blur); }
+float overMap(vec2 p) { float x = clamp((19.0 - length(p)) / 3.0, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
+// (D3021) a middle that is boxy from the side: its stars stand in two layers, one over and one under the plane: puffed up by a bar they part the further the farther out along it, up to four tenths of its length (from the side a peanut, or an X); without a bar they lie close, for a flat top. How far apart, and how deep each is for the one there was
+uniform vec4 u_boxy;          // (how much, half the bar's length, the way it lies)
+vec2 puffed(vec2 p, float h) {
+  if (u_boxy.x <= 0.0) return vec2(0.0, h); if (u_boxy.y <= 0.0) return vec2(0.75 * h * u_boxy.x * (1.0 - 0.35 * u_boxy.x), h * (1.0 - 0.35 * u_boxy.x));
+  float a = abs(dot(p, u_boxy.zw)) / (0.42 * u_boxy.y), b = dot(p, vec2(-u_boxy.w, u_boxy.z)) / (0.5 * u_boxy.y); return vec2(0.27 * u_boxy.y * u_boxy.x * a * exp(0.5 - 0.5 * a * a) * exp(-b * b), h * (1.0 - 0.4 * u_boxy.x * exp(-0.3 * a * a)));
+}
+float inBody(vec2 p) { return u_ballLight > 0.0 ? overMap(p) * ballOn(vec3(p, 0.0), vec3(0.0, 0.0, 1.0), 0.0).all : 0.0; }
+#endif
+`;
 /** How many steps the haze's shares are given in, from a dark place's to the brightest one's. */
 export const SHARES = 16;
 /**
@@ -107,7 +140,15 @@ uniform vec3 u_dust, u_in, u_out, u_body, u_heart, u_aged, u_young, u_thin; unif
 uniform vec3 u_left[${SHARES}], u_less[${SHARES}];          // what is left of the old light and of the middle-aged stars', their drawn stars taken off, by how much sooner these end
 uniform vec3 u_rose, u_salmon;
 #define GLOWS
-${SPACE}${SOONER}
+${SPACE}${SOONER}${OWN}#ifdef OWN
+uniform vec3 u_ballIn, u_ballOut, u_haloLit, u_thickLit; uniform float u_thick, u_slab;
+// what is left of the body's light over a place, its drawn stars taken off
+vec3 leftOver(vec2 p) {
+  float on = overMap(p); if (on <= 0.0) return vec3(1.0); float few = 0.0;
+  if (u_sooner.z > 0.0) { vec4 l = textureLod(u_light, onMap(p), 0.0); l.y += inBody(p); few = sooner(l) * ${(SHARES - 1).toFixed(1)} / u_sooner.z; }
+  int i = min(int(few), ${SHARES - 2}); return mix(vec3(1.0), mix(u_left[i], u_left[i + 1], few - float(i)), on);
+}
+#endif
 // the mean of the stars' law of height between two heights
 vec3 layer(vec3 a, vec3 b, vec3 h) { vec3 d = b - a, c = 1.0 / cosh(clamp(0.5 * (a + b) / h, -20.0, 20.0)); return mix(0.5 * (tanh(clamp(b / h, -9.0, 9.0)) - tanh(clamp(a / h, -9.0, 9.0))) / mix(d, vec3(1.0), equal(d, vec3(0.0))), 0.5 * c * c / h, lessThan(abs(d), 0.02 * h)); }
 // the heart's light from p to q (its mean): towards the middle stars stand ever closer, by one over the square of the way, up to one small cluster: four bells, each a third as wide as the one before it and as much less light; none narrower than a pixel
@@ -118,13 +159,29 @@ float cusp(vec3 p, vec3 q) {
 void main() {
   o_light = vec4(0.0); o_through = vec4(1.0);
   vec2 px = gl_FragCoord.xy - u_middle; vec3 v = px.x * u_right + px.y * u_up, d = u_forward * u_focal + v, o = u_target + v * u_scale; float far = length(d); d /= far;
+#ifdef OWN
+  // the bodies: what of each lies before the slab in which there is dust, step by step within it, and behind it
+  Oval ball = ballOn(o, d, u_least), halo = ovalOf(bodyOf(u_haloAxes, u_haloWay, u_haloAxes.w), u_halo, u_haloLight, o, d, u_least); float x0 = ball.e / (1.0 + ball.e), b0 = partTo(ball, u_ball, -far * u_scale), h0 = partTo(halo, u_halo, -far * u_scale);
+  vec3 ofBall = ball.all * mix(u_ballIn, u_ballOut, smoothstep(0.0, 0.9, x0)), ofHalo = halo.all * u_haloLit;
+  o_light.rgb = (0.5 - b0) * ofBall * leftOver((o + max(ball.t, -far * u_scale) * d).xy) + (0.5 - h0) * ofHalo;
+#endif
   float b = dot(o, d), c = b * b - dot(o, o) + 484.0; if (c <= 0.0) return;
   float t = max(-b - sqrt(c), -far * u_scale), t1 = -b + sqrt(c);
-  if (abs(d.z) > 1e-6) { vec2 q = (vec2(4.0, -4.0) - o.z) / d.z; t = max(t, min(q.x, q.y)); t1 = min(t1, max(q.x, q.y)); }          // only the slab in which there is light
+#ifdef OWN
+  float slab = u_slab;
+#else
+  const float slab = 4.0;
+#endif
+  if (abs(d.z) > 1e-6) { vec2 q = (vec2(slab, -slab) - o.z) / d.z; t = max(t, min(q.x, q.y)); t1 = min(t1, max(q.x, q.y)); }          // only the slab in which there is light
   if (t >= t1) return;
   ivec2 at = ivec2(gl_FragCoord.xy + u_part); uint h = (uint(at.x) * 374761393u + uint(int(u_high) - 1 - at.y) * 668265263u) & 0x7fffffffu; h = ((h ^ (h >> 13)) * 1274126177u) & 0x7fffffffu;
   float lot = fract(float(h & 0xffffu) / 65536.0 + u_shift);
-  vec3 T = vec3(1.0), L = vec3(0.0), Y = vec3(0.0), P = vec3(0.0), p = o + t * d; float tau = 0.0, w = plane(p.xy); Sheet a = sheet(p.xy, p.z); float e = p.z - a.z, e2 = p.z - a.z2;
+#ifdef OWN
+  float b1 = partTo(ball, u_ball, t), h1 = partTo(halo, u_halo, t); vec3 L = (b1 - b0) * ofBall * leftOver((o + min(ball.t, t) * d).xy) + (h1 - h0) * ofHalo; b0 = b1; h0 = h1;
+#else
+  vec3 L = vec3(0.0);
+#endif
+  vec3 T = vec3(1.0), Y = vec3(0.0), P = vec3(0.0), p = o + t * d; float tau = 0.0, w = plane(p.xy); Sheet a = sheet(p.xy, p.z); float e = p.z - a.z, e2 = p.z - a.z2;
 #ifdef LIFTED
   const int MOST = 420; vec2 over = within(o, d);
 #else
@@ -134,26 +191,49 @@ void main() {
   vec2 al = along(d.z);
 #endif
   for (int n = 0; n < MOST; n++) {
-    vec3 k = vec3(p.xy, p.z / 0.75); float ds = min(stride(a, e, e2, d.z), 0.25 * length(k) + 0.03); if (n == 0) ds *= 0.3 + 0.7 * lot;
+    vec3 k = vec3(p.xy, p.z / 0.75); float ds = min(stride(a, e, e2, d.z), 0.25 * length(k) + 0.03);
+#if defined(OWN) && defined(LIFTED)
+    if (u_shown.y < 0.5 && t < over.y && t + ds > over.x) ds = min(ds, 0.5);          // (the veil is met in even steps: in long ones each ray meets other clouds of it than its neighbour, and it is all grain)
+#endif
+    if (n == 0) ds *= 0.3 + 0.7 * lot;
     vec3 q = p + ds * d, m = 0.5 * (p + q); Sheet g = sheet(q.xy, q.z); float wq = plane(q.xy), f = q.z - g.z, f2 = q.z - g.z2, A = p.z - w, B = q.z - wq, r = length(m.xy);
     // the light of this step: the old disc, the bar and the bulge, the heart
     vec4 l = off(m.xy) ? vec4(0.0) : textureLod(u_light, onMap(m.xy), 0.0), hz = off(m.xy) ? vec4(0.0) : textureLod(u_haze, onMap(m.xy), 0.0);
+#ifdef OWN
+    float body = u_sooner.z > 0.0 && !off(m.xy) ? inBody(m.xy) : 0.0; l.y += body;
+#endif
     float few = sooner(l) * ${(SHARES - 1).toFixed(1)} / max(u_sooner.z, 1e-3); int i = min(int(few), ${SHARES - 2}); few -= float(i);
+#ifdef OWN
+    l.y -= body;
+#endif
+#ifdef OWN
+    float fl = flareAt(m.xy); vec2 pf = puffed(m.xy, max(l.z * u_unit, 0.02)); vec3 y = layer(vec3(A, A, 0.0), vec3(B, B, 0.0), vec3(fl * u_old.x, fl * 0.9, 1.0)), y2 = layer(vec3(p.z - pf.x, p.z + pf.x, 0.0), vec3(q.z - pf.x, q.z + pf.x, 0.0), vec3(pf.y, pf.y, 1.0)); y.z = 0.5 * (y2.x + y2.y);
+    vec3 j = (l.x * ((1.0 - u_thick) * y.x + u_thick * y.y * u_thickLit) * mix(u_in, u_out, clamp((r - u_old.y) / u_old.z, 0.0, 1.0)) + l.y * y.z * u_body) * mix(u_left[i], u_left[i + 1], few) + u_heart * cusp(p, q);
+#else
     vec3 y = layer(vec3(A, A, p.z), vec3(B, B, q.z), vec3(u_old.x, 0.9, max(l.z * u_unit, 0.02)));
     vec3 j = (l.x * (0.78 * y.x + 0.22 * y.y) * mix(u_in, u_out, clamp((r - u_old.y) / u_old.z, 0.0, 1.0)) + l.y * y.z * u_body) * mix(u_left[i], u_left[i + 1], few) + u_heart * cusp(p, q);
+    const float fl = 1.0;
+#endif
     // the bells: the dust, the stars of middle age, the young too faint to part, thin hydrogen
-    float s = 0.5 * (a.s + g.s); vec4 u = bell(vec4(e, A, A, A), vec4(f, B, B, B), vec4(s, u_deep.xyz)); float rho = 0.5 * (a.c + g.c) * u.x, G = 0.5 * (a.g + g.g), pink = G * u.x;
+    float s = 0.5 * (a.s + g.s); vec4 u = bell(vec4(e, A, A, A), vec4(f, B, B, B), vec4(s, fl * u_deep.xyz)); float rho = 0.5 * (a.c + g.c) * u.x, G = 0.5 * (a.g + g.g), pink = G * u.x;
 #ifdef CLOSE
     // (a knot of glowing gas is as deep as it is wide, wider than a thread of dust)
-    float u2 = bell(e2, f2, 0.5 * (a.s2 + g.s2)), G2 = 0.5 * (a.g2 + g.g2); rho = both(0.5 * (a.c + g.c), 0.5 * (a.c2 + g.c2), u.x, u2, al); if (G != 0.0 || G2 != 0.0) { pink = both(G, G2, bell(e, f, max(s, u_deep.w)), u2, al); G += G2; }
+    float u2 = bell(e2, f2, 0.5 * (a.s2 + g.s2)), G2 = 0.5 * (a.g2 + g.g2); rho = both(0.5 * (a.c + g.c), 0.5 * (a.c2 + g.c2), u.x, u2, al); if (G != 0.0 || G2 != 0.0) { pink = both(G, G2, bell(e, f, max(s, fl * u_deep.w)), u2, al); G += G2; }
 #endif
 #ifdef LIFTED
     rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));
 #endif
-    tau += rho * ds; vec3 k0 = exp(-max(tau, 0.0) * u_dust), W = 0.5 * ds * (T + k0); L += W * j; float dense = 0.395 * max(G, 0.0) / max(0.5 * (a.s2 + g.s2), 1e-3); P += W * pink * mix(u_rose, u_salmon, dense / (dense + 25.0)); Y += W * (l.w * u.y * u_aged * mix(u_less[i], u_less[i + 1], few) + hz.x * u.z * u_young + hz.y * u.w * u_thin);
+    tau += rho * ds; vec3 k0 = exp(-max(tau, 0.0) * u_dust), W = 0.5 * ds * (T + k0); L += W * j;
+#ifdef OWN
+    b1 = partTo(ball, u_ball, t + ds); h1 = partTo(halo, u_halo, t + ds); L += 0.5 * (T + k0) * ((b1 - b0) * ofBall * mix(vec3(1.0), mix(u_left[i], u_left[i + 1], few), overMap(m.xy)) + (h1 - h0) * ofHalo); b0 = b1; h0 = h1;
+#endif
+    float dense = 0.395 * max(G, 0.0) / max(0.5 * (a.s2 + g.s2), 1e-3); P += W * pink * mix(u_rose, u_salmon, dense / (dense + 25.0)); Y += W * (l.w * u.y * u_aged * mix(u_less[i], u_less[i + 1], few) + hz.x * u.z * u_young + hz.y * u.w * u_thin);
     T = k0; t += ds; p = q; w = wq; a = g; e = f; e2 = f2;
     if (t >= t1 || max(T.r, T.g) < 1e-4) break;
   }
+#ifdef OWN
+  L += T * ((0.5 - b0) * ofBall * leftOver((o + max(ball.t, t) * d).xy) + (0.5 - h0) * ofHalo);
+#endif
   Y += max(P, 0.0); o_light = vec4(L + Y, dot(Y, vec3(1.0 / 3.0))); o_through = vec4(T, 1.0);
 }`;
 
@@ -270,10 +350,16 @@ void main() { ivec2 k = ivec2(gl_FragCoord.xy - v_at); if (k.x < 0 || k.x > 3 ||
  * that strayed from their groups (D3017), g_strays times as many as their law says; u_strays: from where on, over what
  * distance they begin, how many.
  */
-const FIELD = `${SOONER}
+const FIELD = `${SOONER}${OWN}
 float g_sooner, g_strays;
 uniform sampler2D u_light; uniform uint u_lot; uniform vec4 u_have, u_deepest; uniform vec3 u_strays;
-vec4 suns(ivec2 c) { return texelFetch(u_light, c, 0).xxyw * u_have; }
+#ifdef OWN
+float bodyOver(ivec2 c) { return inBody((vec2(c) + 0.5) / vec2(textureSize(u_light, 0)) * 40.0 - 20.0); }
+vec4 lightOver(ivec2 c) { vec4 l = texelFetch(u_light, c, 0); l.y += bodyOver(c); return l; }
+#else
+vec4 lightOver(ivec2 c) { return texelFetch(u_light, c, 0); }
+#endif
+vec4 suns(ivec2 c) { return lightOver(c).xxyw * u_have; }
 float standing(uint key, int k) { return part(hsh(int(key), k, 1, 4001u)); }
 // how many strayed ones a place has: where groups fell apart they stand in loose crowds
 float crowd(ivec2 c) {
@@ -287,9 +373,16 @@ int bright(ivec2 c, int kind, int b, float light, out int all, out uint key) {
 `;
 export const COUNT_FIELD_FS = `${PHOTO_HEAD}${CHANCE}${LAWS}${FIELD}${SEEN}
 uniform float u_unit; out uvec4 o;
+#ifdef OWN
+uniform vec2 u_seenTo;          // (how much deeper its layers are at most, how far the bent edges reach)
+#endif
 void main() {
-  ivec2 c = ivec2(gl_FragCoord.xy); vec2 n = vec2(textureSize(u_light, 0)); vec3 p = vec3(gl_FragCoord.xy / n * 40.0 - 20.0, 0.0); vec4 s = suns(c); uvec4 has = uvec4(0u); g_sooner = sooner(texelFetch(u_light, c, 0));
+  ivec2 c = ivec2(gl_FragCoord.xy); vec2 n = vec2(textureSize(u_light, 0)); vec3 p = vec3(gl_FragCoord.xy / n * 40.0 - 20.0, 0.0); vec4 s = suns(c); uvec4 has = uvec4(0u); g_sooner = sooner(lightOver(c));
   vec4 high = vec4(1.2, 2.4, 3.0 * texelFetch(u_light, c, 0).z * u_unit, 0.7);
+#ifdef OWN
+  high.xyw = high.xyw * u_seenTo.x + u_seenTo.y; high.z *= 1.0 + u_boxy.x;
+  if (u_ballLight > 0.0) high.z = max(high.z, min(4.0 * sqrt(dot(p, p) + 0.1 / (u_ballAxes.x * u_ballAxes.y)) * u_ballAxes.x / u_ballAxes.z, 16.0));
+#endif
   for (int kind = 0; kind < 4; kind++) {
     if (s[kind] <= 0.0 || u_deepest[kind] <= 0.0 || !seen(p - vec3(0.0, 0.0, high[kind]), p + vec3(0.0, 0.0, high[kind]), 40.0 / n.x)) continue;
     if (kind == 3) g_strays = crowd(c);
@@ -300,7 +393,7 @@ void main() {
 export const FIELD_VS = (parts: string): string => `${PHOTO_HEAD}${parts}${CHANCE}${LAWS}${FIELD}${FIND}${SPACE}${LAY}
 uniform usampler2D u_cells; uniform vec3 u_in, u_out, u_body, u_aged; uniform vec4 u_old, u_deep;
 void main() {
-  uvec3 f = find(mine()); ivec2 c = ivec2(f.xy); int n = int(f.z), kind = 0, b = 0, all = 0, k; uint key = 0u; uvec4 has = texelFetch(u_cells, c, 0); g_sooner = sooner(texelFetch(u_light, c, 0));
+  uvec3 f = find(mine()); ivec2 c = ivec2(f.xy); int n = int(f.z), kind = 0, b = 0, all = 0, k; uint key = 0u; uvec4 has = texelFetch(u_cells, c, 0); g_sooner = sooner(lightOver(c));
   for (; kind < 3 && n >= int(has[kind]); kind++) n -= int(has[kind]);
   if (kind == 3) g_strays = crowd(c);
   float light = suns(c)[kind]; bool found = false; for (; b < 28 && float(b) < u_deepest[kind] - g_sooner; b++) { k = bright(c, kind, b, light, all, key); if (n < k) { found = true; break; } n -= k; }
@@ -308,8 +401,18 @@ void main() {
   uint s = hsh(int(key), n, 2, 4002u); float t = (float(n) + standing(key, n)) / float(all), wide = 40.0 / float(textureSize(u_light, 0).x);
   // its place: spread to the next cell's middle, so that no cell shows; its height by the law of its kind
   vec3 p = vec3((vec2(c) + vec2(lot(s) + lot(s), lot(s) + lot(s)) - 0.5) * wide - 20.0, 0.0); float u = lot(s), h = kind == 0 ? u_old.x : kind == 1 ? 0.9 : max(texelFetch(u_light, c, 0).z * u_unit, 0.02);
-  if (kind == 3) p.z = u_deep.x * round_(s); else { u = clamp(u, 1e-6, 0.999999); p.z = 0.5 * h * log(u / (1.0 - u)); }
+#ifdef OWN
+  float fl = flareAt(p.xy); vec2 pf = vec2(0.0); if (kind == 2) { pf = puffed(p.xy, h); h = pf.y; } else h *= fl;
+#else
+  const float fl = 1.0;
+#endif
+  if (kind == 3) p.z = fl * u_deep.x * round_(s); else { u = clamp(u, 1e-6, 0.999999); p.z = 0.5 * h * log(u / (1.0 - u)); }
   if (kind != 2) p.z += plane(p.xy);
+#ifdef OWN
+  if (pf.x > 0.0) p.z += lot(s) < 0.5 ? pf.x : -pf.x;
+  // (one of the body's own stars stands where its law says)
+  if (kind == 2 && u_ballLight > 0.0) { float of = bodyOver(c); if (lot(s) * (of + texelFetch(u_light, c, 0).y) < of) p.z = standsAt(ballOn(vec3(p.xy, 0.0), vec3(0.0, 0.0, 1.0), 0.0), u_ball, lot(s)); }
+#endif
   vec3 at; if (!inPicture(p, at)) { gone(); return; }
   int row = kind == 3 ? 1 : 0; float M = (kind == 3 ? -9.0 : -4.05) + 0.5 * (float(b) + t), g = round_(s) * (kind == 3 ? 0.25 : 0.22); vec2 col = mix(law(row, b).yz, law(row, b + 1).yz, t), own = kind == 3 ? vec2(0.55, 0.35) : vec2(1.05, 0.86);
   if (kind == 3) { vec4 w = law(6, b); float a = g_strays * w.x; if (lot(s) * (law(1, b).x + a) < a) { bool red = lot(s) < w.y; col = red ? vec2(2.0, 1.7) : w.zw; g *= red ? 1.2 : 0.4; } }
@@ -324,11 +427,20 @@ void main() {
  * star shines, by a half and less with age, as one point at its place.
  */
 const YOUNG = `
+#ifdef OWN
+uniform float u_fewer; uniform vec2 u_seenTo;
+#define HIGH (0.4 * u_seenTo.x + u_seenTo.y)
+#else
+#define HIGH 0.4
+#endif
 uniform highp sampler2D u_list; uniform highp usampler2D u_keys; uniform ivec2 u_row; uniform vec3 u_young; uniform float u_size;
 struct Group { vec4 c; uint key; float age, suns, off; vec2 seen; };
 bool group(ivec2 at, out Group g) {
   if (at.x >= u_row.x || at.y * u_row.x + at.x >= u_row.y) return false;
   g.c = texelFetch(u_list, at, 0); uvec2 m = texelFetch(u_keys, at, 0).xy; g.age = uintBitsToFloat(m.x); g.key = m.y;
+#ifdef OWN
+  if (part(hsh(int(g.key), 5, 9, 5005u)) > u_fewer) return false;          // (a faint galaxy has fewer of them)
+#endif
   float e = clamp((u_young.x - length(g.c.xy)) / u_young.y, 0.0, 1.0); g.suns = e * e * (3.0 - 2.0 * e) * u_young.z * g.c.w * 64.0; if (g.suns <= 0.0) return false;
   vec4 l = lawAt(4, log(g.age), LN_AGE); g.seen = l.xy; g.off = l.z * g.suns; g.off = holds(g.key) ? g.off * one(g.age) : 0.0; if (g.off <= ONE_LEAST) g.off = 0.0; return true;
 }
@@ -345,7 +457,7 @@ int shining(Group g, int b, out int from, out int all, out uint key) {
 export const COUNT_YOUNG_FS = `${PHOTO_HEAD}${CHANCE}${CLUMPS}${LAWS}${YOUNG}${SEEN}
 out uvec4 o;
 uint of(ivec2 at) {
-  Group g; if (!group(at, g)) return 0u; if (!seen(g.c.xyz - vec3(0.0, 0.0, 0.4), g.c.xyz + vec3(0.0, 0.0, 0.4), 3.0 * wideOf(g.age))) return 0u;
+  Group g; if (!group(at, g)) return 0u; if (!seen(g.c.xyz - vec3(0.0, 0.0, HIGH), g.c.xyz + vec3(0.0, 0.0, HIGH), 3.0 * wideOf(g.age))) return 0u;
   int n = g.off > 0.0 ? 1 : 0, from, all; uint key; for (int b = 14; b >= 0; b--) n += shining(g, b, from, all, key); return uint(n);
 }
 void main() { ivec2 c = ivec2(gl_FragCoord.xy) * 2; o.x = of(c); o.y = o.x + of(c + ivec2(1, 0)); o.z = o.y + of(c + ivec2(0, 1)); o.w = o.z + of(c + ivec2(1, 1)); }`;
@@ -363,7 +475,11 @@ vec3 star(float lm, float age, float u, float g) {
 void main() {
   uvec3 f = find(mine()); Group g; if (!group(ivec2(f.xy), g)) { gone(); return; }
   int n = int(f.z), b = 14, from, all, k; uint key; bool found = false; for (; b >= 0; b--) { k = shining(g, b, from, all, key); if (n < k) { found = true; break; } n -= k; }
-  vec3 at, p = g.c.xyz; p.z += plane(p.xy);
+  vec3 at, p = g.c.xyz;
+#ifdef OWN
+  p.z *= flareAt(p.xy); g.c.z = p.z;
+#endif
+  p.z += plane(p.xy);
   if (!found) {          // the one point of a cluster that holds together
     if (n > 0 || g.off <= 0.0 || !inPicture(p, at)) { gone(); return; }
     vec2 c = lawAt(5, log(g.age), LN_AGE).xy; lay(p, at, g.off * vec3(c.x, 1.0, c.y) * u_glare, 0.0); return;

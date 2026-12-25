@@ -343,6 +343,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   white lumps still dot the fields from afar; how the change-over looks when the card has the height's programs is a
   guess (the test browser's card cannot say when a program is prepared). **For clouds in time and step 5**: D1082's
   last lines; D1083's last lines for any new cloud code.
+- 25 December 2026, 01:25 UTC: **step 6a, the user's own solar system on the globe: started** (numbers and a trial flight
+  from one mapped world to another; new files only, beside the drawing; entries D1150 to D1164; pictures to come in
+  `docs/research/globe/overhaul/step6/`). **5b (two and three suns; D1120 to D1134) starts when 3d has joined.** Of 3d's
+  sheets, seen by the main session: storms, soft clouds from low orbit and open cells are better than before; at the
+  day's edge the clouds are greyer than D1072's and like crumpled foil: 5b takes that up, since two sunsets are its
+  first picture.
 
 ## What the user asked for
 

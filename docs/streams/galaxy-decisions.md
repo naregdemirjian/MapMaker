@@ -3,6 +3,36 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.md`.
 
+## D3021 (24 December 2026): galaxies of old stars as true bodies, the light round a galaxy, the view from the side (step 6b)
+
+**Why.** After 6a every kind was a flat disc: a round galaxy was a plate, a large middle ended in a box from the side, faint galaxies were as bright as any, and the dials for the glow, the clusters, the little galaxies and the side view did nothing. Behind the tests' switch until 6d (`AS_SHIPPED` stays).
+
+**What a galaxy has of its own** (`galaxy6-own.ts`) is laid when the photograph is taken, by programs of its own (`#define OWN`): all these dials change light alone and make no gas or births anew. A plain spiral has nothing of its own and is drawn by the programs before: 15 pictures of five spirals, three views each, the same to the last byte.
+
+**Bodies** (`galaxy6-body.ts`; `b6-7-round-in-the-app.jpg`; beside their twins `b6-8-*.jpg`; the other starts `b6-9-*.jpg`, for whose twins no photograph with such a licence was found; `b6-10-the-kinds.jpg`). The middle of `smoothParams` in three dimensions: one law on one oval distance, its light on any ray read from one table, so no steps, no rim, no box. Round galaxies are all body; between them and the spirals disc, gas and dust come in by `kindFades`. Its brighter stars are drawn one by one, no blue ones; a faint galaxy's are paler (few metals). A test holds the light along both axes against `smoothLight`.
+
+**Round it** (`galaxy6-around.ts`; `b6-11-*.jpg`, `b6-12-*.jpg`). *How faint* dims disc and middle by the app's `faintGains`, a little less for the disc (its power 0.6: at the app's own Malin 1's disc was gone in the print), and the exposure is measured as if it were not faint. *The glow* has no rim; it is as plain as in the look before (a first strength, half of that, was too shy), and past 6 radii grows no brighter by its size, or it was a fog twice as bright as before. *Clusters* and *little galaxies* stand where the app had them, behind or before the disc (the app's crowd of clusters ends at its reach: where there are many, the outermost are fainter and fainter, or that end is seen as a line); round ones by the body's law, ragged ones with blue star clouds and a few pink ones.
+
+**From the side** (`b6-13-*.jpg`, `b6-14-*.jpg`). Gas, births, stars and old light ride one bent, flaring plane. The peanut shows its lobes only with a bar. Dust above the plane: more of it, and the same threads thinning out more slowly with height. A heavy middle holds its dust down (one law, by the body's share of the light): the Sombrero's lane is crisp.
+
+**Measured here, without a graphics card** (1,916 by 1,118 window, small sizes; each list of dials alone on the computer; two values of each dial):
+
+| | |
+|---|---|
+| a dial's step answered: glow, its size, how faint, clusters (aslant) | 0.69 to 0.89 s |
+| boxy, thick, flare, bent, dust above, the glow (from the side) | 0.66 to 1.04 s |
+| the very first of them in a session (its programs are made then) | 1.8 s; from the side 2.9 to 3.2 s: **over the mark of 1 s** |
+| the finished galaxy with the new light | 9 to 15 s; from the side 22 to 42 s |
+| memory on the card, held / at most | 125 to 134 / 185 MB; from the side 174 to 293 / 303 MB |
+
+**Mended on the way.** The ground's key changed with these dials (found by its test): the galaxy would have been made anew for nothing. The quick picture had no lifted dust and dim clusters: it has a veil now (in even steps, fading before it ends: it was all grain, and close in its end showed as a line), and points as bright as they will be. From the side each new galaxy was photographed once *without* its lifted dust and then again with it, spirals too: the dust is made first now (no jump, and one photograph less: NGC 891 at rest after 162 s here in place of 276). The light was looked for up to 4 units above the plane: NGC 891's thick disc ended there in a straight edge, a faint box (now 10, where a galaxy has anything of its own). *The quick picture from the side was half as bright as the finished one, since 6a, spirals too*: its exposure came from a picture in which the disc is one pixel thick, and its even gas hides less than threads. Measured finer edge on, and with 1.2 to 3.5 times the dust by the height (`SOFT_DUST`; from five galaxies), it is now within a tenth or so (the glow 120 against 136 of 255; before, 73 against 127).
+
+**Checked.** On the last code: all 239 tests of galaxies and 2,350 others; the browser test's `smooth`, `side`, `around` with the look on, `stills` with it off: every kept galaxy the same. A picture rendered in tiles of 256 against one piece (Sombrero, bent, with a glow and clusters): no value differs. A film's frames and see-through stills of the same were looked at: there the clusters' end was found.
+
+**Tried and not kept.** Those first programs begun ahead without a graphics card too, once the galaxy stands finished: 2.9 s in place of 3.2 (on a card they are begun ahead). The lifted dust drawn out with height (grass; a curtain at the dial's end). For the lens-shaped lane: a layer up to twice as deep, and more gas in the disc round the ring: neither made it darker. *It stays paler and more even than NGC 5866's*; probably the light of the disc in front of the ring fills it (not proved).
+
+**Not known**: every time on a real graphics card; NGC 1052-DF2, Fornax and the round ones close in beside photographs as near. *Its size* at the dial's end is still a haze over all the picture, as in the look before (the app's own law; the dial says that no real one is so wide).
+
 ## D3020 (24 December 2026): the studio works with the new galaxies (step 6a): one galaxy from the first soft picture to the finished one, every dial of the disc, the kinds' faults
 
 **Why.** The studio still drew the look before, whatever its map showed later. The user's leave: one edits "the foundation", then it "creates the fully fledged galaxy". Behind the tests' switch until 6b (`AS_SHIPPED` stays).
