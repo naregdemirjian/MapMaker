@@ -3,6 +3,106 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1090. One star of a user's own takes the mends made for several (25 December 2026)
+
+**Why.** Step 5b found three faults of worlds with one star that its drawing of several suns did not have.
+
+**What** (`partUp`, `starFace`; the real Sun, the Earth and the real planets stay as they were, dot for dot).
+- **A setting star's glare stands over the part that is up**, as strong as that part, and fades with its last sliver. Before, a
+  wide star with a tenth of it left up had a flat orange disc hanging under the horizon like a coin. The share that is up is
+  now reckoned over what is up alone, so nothing jumps while a star sets (several suns take the same).
+- **A cool giant's face** has a third of its grain: strong contrast close in had drawn it as worms along the rim.
+- **A star's face and glare have the star's true colour**: a cool star's glare is golden, no longer nearly white. The light on
+  the planet is what it was.
+
+**Seen**: 19 pictures before and now (`step3/windows/4-one-star.jpg`); a star like the Sun looks the same.
+
+### D1089. Clouds with height switched on (25 December 2026)
+
+**What the user sees.** Close in, an invented planet's clouds are heaps, fields, decks and veils with a height, a lit and a shaded
+side and shadows, in place of round discs; from some 3,800 km up (at the user's map size) down to low orbit, under one star or
+several. From farther out nothing changed, to the last dot. The Earth and the real planets are as they were.
+
+**Judged** at 1,916 × 1,118, off beside on, every picture at full size (`step3/windows/1-off-on.jpg`, `2-as-on-screen.jpg`): better
+from 3,200 km to low orbit and at the day's edge under one star. **The weakest view: two suns low over a closed deck.** It is
+more like real cloud than the discs were, but flat and dull, with less to see in it.
+
+**Found in that look, and mended**: a veil over open sea ended in a faint line (cut off at the picture's last trace). A closed deck
+no longer reads the wind it does not use.
+
+**Windows** (run 51761964572, passed, its pictures looked at; `3-windows.jpg`): from afar 7.6 % pale with the height as without it,
+no dot of the two more than 1 of 255 apart; beside the same drawn here one dot in a thousand differs. From 410 km 4.7 % pale,
+12.5 without the height. The globe is ready after 6.8 s (7.1 at run 51734361614; the Earth's scene alone 1.7 s in both). The
+height is there 11 s after the eye has come close, 13 under two suns, on that card made of software.
+
+**Speed** (software, 1,916 × 1,118, two runs in opposite order; on against off). On the move the mean is 1.00, at rest 1.07:
+
+| | 2,500 km | 1,800 km | 410 km, heaps | 410 km, storm belt | low orbit |
+|---|---|---|---|---|---|
+| On the move | 0.99, 1.13 | 1.08, 1.05 | 0.97, 1.02 | 1.02, 1.00 | 0.86, 0.93 |
+| At rest | 1.00, 0.99 | 1.07, 1.13 | 1.09, 0.94 | 1.23, 1.12 | 1.07, 1.07 |
+
+One reading of ten on the move is over the tenth allowed (1.13; the mean of three there 1.07).
+
+**Not good enough yet**: (1) thick closed decks show their cells as a giraffe's coat from 410 km and low orbit, and open cells stand too
+evenly (`seam`, `open` in `cloudLow`: shapes, D1081's). (2) Near 3,000 km the smallest heaps look woven. (3) The height comes some
+seconds after the eye (its program is prepared then). **A guess**: how fast a real card is at it; all was drawn in software.
+
+### D1088. Clouds with height on the move as crisp as at rest (25 December 2026)
+
+**Why.** Looked at as the screen shows it, not in stills: on the move D1082's clouds with height were drawn by their largest
+lumps alone and were a blur, while the flat ones stayed crisp; and at every stop they changed their form.
+
+**What.** On the move the same shapes as at rest but for the two smallest lumps: three sizes of lumps, the groups, the cells and
+rows, the high sheet's soft lumps and strands (`cloudsDeep`, `cloudLow`). What paid for it: nothing is reckoned that the
+dots are too coarse to show, nor low cloud under a sheet that hides it; soft lots by one lot a corner in place of three
+(`cloudSoft`: as strong as `gnoise`, 0.191 both); the picture read at whole levels of its fineness; the wind's lines read
+only where rows can show. Direct3D's compiler is at the twin 20 s in place of 25 (here, `kit/direct3d/times.sh`).
+
+### D1087. From afar the clouds as before; with height a second picture, made when the eye comes close (25 December 2026)
+
+**Why.** Even with D1085's mend the planet from afar was not the same with the height as without it (8.9 % pale against 7.6 on
+Windows): its clouds' picture had two layers and so half as many dots across. From afar height cannot be seen at all.
+
+**What.** The plain picture (one layer, 8,192 across on a card that can) stays as it is and draws every view from afar, **the same
+to the last dot as with the switch off**. The picture with height (two layers, half as wide) is a second one, made once the eye is
+within twice the height from which it shows, and read by the twins alone. Some 90 MB on the card, only then.
+- Where the height shows goes by the dots of the picture shown, not by those of the drawing (`u_cloudDots`): a still and the
+  screen agree. At the user's map size: whole from some 2,600 km up, none from some 3,800 (`DEEP_ZONE`). Farther out only
+  the largest lumps would show, all of one size, like foam.
+- A still from between 3,800 and 5,900 km no longer begins D1061's round discs, which the screen never showed there.
+- Out of the twins: D1061's round shapes (the two never go together now) and the rules tried for the Earth's photograph.
+
+### D1086. The clouds' colours at a low star, and four faults of the clouds with height (25 December 2026)
+
+**Why.** With height the clouds were greyer at the day's edge than before, and with the star some 6 degrees up like crumpled foil.
+
+**What** (`shadeCloud`, `cloudSuns`, `lowStar`, `lowTilt`; the same rule for one star and for several; none of it from 14.5
+degrees on). D1072's lean is back for them: a rough cloud shows the eye the sides that face the star, or not. And light
+wanders in a cloud: the lower the star, the less its own slopes and other cloud's shade tell. As matt slopes they were foil.
+**Tried first**: the lean alone: gold again, the foil stayed. Two tries, as set beforehand; what two suns lack is in D1089.
+
+**Found by looking at full size, and mended.** Thin fields cut off along straight lines (their top fell under the base:
+`cloudTopKm`; and walls of open cells half clouded to the picture's last trace: `ends`). A crack like a hair in thick sheets (the
+strands wandered by another measure where their count doubles). Torn strands in a storm's shield, like plaster (they wandered
+with the smallest lumps too).
+
+### D1085. Why clouds with height came out white on Windows (25 December 2026)
+
+**The cause, proven on Windows** (the check, run 51740145320: the weather's picture and the numbers behind it read back from the
+card, layer by layer and copy by copy, beside the same made here). Under a clear sky a cloud's thickness, `thick(1)`, is 0.
+Direct3D's compiler unrolls its loop and multiplies by rounded constants: 0.0000000037 **under** 0, at every one of the
+592,239 clear dots. The high sheet takes a power of it. A power of a number under 0 is no number, and a clamp
+makes "no number" 1 through Direct3D, 0 here. So every clear place got a full white sheet over it: the sheet's mean 119 of
+255 in place of 47, full over 17.4 % of the planet in place of 1.0.
+
+**Mended**: `thick` never gives less than 0 (one line). In the same run the picture made with it is this container's.
+**Ruled out** by the same numbers: the layers, their smaller copies, their reading: alike on both.
+
+**The check** now holds the planet from afar with and without its height against each other (within two points of pale: a most
+as well as a least) and close in (within 25); if they part, it reads the card's picture back by itself and keeps it.
+**For later**: never a `pow` of what a loop has brought to about 0 without a `max(…, 0.0)`.
+
 ### D1166. A planet's rivers made without holding the page (25 December 2026)
 
 **Why.** What D1165 left: once a planet's land was there, its rivers were worked out in one go, the page held for 0.5 to 2.8 s;
