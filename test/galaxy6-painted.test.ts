@@ -154,3 +154,18 @@ test('four hundred strokes are worked out in a moment', () => {
   assert.equal(designTouches(d).length, 400); const t0 = performance.now(), s = studioPlan(d).s, c = paintedClusters(s, flat()), ms = performance.now() - t0;
   assert.ok(c.n > 20000 && c.n < 700000, `${c.n} clusters`); assert.ok(ms < 20000, `${Math.round(ms)} ms`);
 });
+
+test('the finest brush paints a stroke of stars, not a dot here and there, on the largest galaxy too, with the light of its breadth; many strokes together stay within bounds', () => {
+  const painted = (size: number, brush: number, pts: number[], what: Touch['what'] = 'birth'): { c: ReturnType<typeof paintedClusters>; k: Stroke6 } => { const { s } = studioPlan(addTouch(newDesign({ ...SIX, radiusLy: size }, 1), stroke({ what, size: brush, strength: 0.8, soft: 0.5, pts }))); return { c: paintedClusters(s, () => 0), k: s.strokes!.list[0] }; };
+  // (a long slanting stroke: its box is thousands of millions of the brush's cells)
+  for (const [size, long] of [[50000, 12000], [500000, 90000]] as const) {
+    const { c, k } = painted(size, 10, [Math.round(0.8 * size), Math.round(-0.3 * size), Math.round(0.8 * size - 0.8 * long), Math.round(-0.3 * size + 0.6 * long)]), u = k.x[1] - k.x[0], v = k.y[1] - k.y[0], l = Math.hypot(u, v), tenth = new Array<number>(10).fill(0);
+    assert.ok(c.n > (2 * l) / k.wide && c.n <= 150000, `${size}: ${c.n} star groups on ${Math.round(l / k.wide)} widths`);
+    for (let i = 0; i < c.n; i++) { const x = c.x[i] - k.x[0], y = c.y[i] - k.y[0], at = (x * u + y * v) / (l * l); assert.ok(Math.abs(x * v - y * u) / l < 4 * k.wide, 'beside the stroke'); tenth[Math.min(Math.max(Math.floor(10 * at), 0), 9)]++; }
+    assert.ok(Math.min(...tenth) > 0.08 * mean(tenth), `none of it is bare: ${tenth}`);
+  }
+  const mass = (brush: number): number => painted(50000, brush, [-20000, 9000, 18000, 21000]).c.mass.reduce((a, v) => a + v, 0);
+  assert.ok(Math.abs(mass(60) / mass(300) / 0.2 - 1) < 0.35, `${mass(60) / mass(300)}`);
+  let d = BASE; for (let i = 0; i < 8; i++) d = addTouch(d, stroke({ what: 'stars', size: 12000, strength: 1, pts: [-40000, -35000 + 10000 * i, 40000, -35000 + 10000 * i] }));
+  const all = paintedClusters(studioPlan(d).s, () => 0).n; assert.ok(all > 200000 && all < 560000, `${all}`);
+});

@@ -44,7 +44,7 @@ float cover(float off, float wide, float soft) {
 float laid(float off, float along, vec4 t1, vec4 t2) {
 #ifdef GENTLE
   // (a stream of old stars thins out over a long way)
-  float far = 2.2 * t1.x; far = 1.0 - eased((t2.z / far - 1.2) / 2.0) * (1.0 - eased(min(along, t2.z - along) / far)); return mix(0.06, 1.0, far) * cover(off / mix(0.55, 1.0, far), t1.x, t1.y);
+  float far = 2.2 * t1.x; far = 1.0 - eased((t2.z / far - 1.2) / 2.0) * (1.0 - eased(min(along, t2.z - along) / far)); return mix(0.06, 1.0, far) * cover(off / mix(0.55, 1.0, far), t1.x, mix(t1.y, 1.0, 0.7 * fineOf(t2.y / 3.0)));
 #endif
   float t = (${ENDS.long[0].toFixed(3)} + ${(ENDS.long[1] - ENDS.long[0]).toFixed(3)} * t1.y) * t1.x, much = eased((t2.z / t - ${ENDS.from.toFixed(1)}) / ${(ENDS.whole - ENDS.from).toFixed(1)}), e = 1.0 - much * (1.0 - eased(min(along, t2.z - along) / t));
   return mix(${ENDS.much.toFixed(3)}, 1.0, e) * cover(off / mix(${ENDS.wide.toFixed(3)}, 1.0, e), t1.x, t1.y);
@@ -129,8 +129,11 @@ float here(out vec2 p, out vec4 t) {
 const wavy = (t: string): string => t.replace(HEAD, `${HEAD}#define WAVY\n`), gentle = (t: string): string => t.replace(HEAD, `${HEAD}#define GENTLE\n`);
 /** What Clear dust leaves of the gas (its exponent the stroke's first amount). */
 export const LEFT_FS = wavy(`${PLACE}void main() { vec2 p; vec4 t; float c = here(p, t); o = vec4(exp(-c * t.z)); }`);
-/** So many times the old disc's light (the picture's first number alone), as a stream of old stars has it: even a hard brush's edge is a slope, for they have long since mixed; here a little more of them, there a little less. */
-export const OLDER_FS = gentle(wavy(`${PLACE}void main() { vec2 p; vec4 t; float c = here(p, t); vec4 t2 = told(v_n, 2); vec2 k = p / t2.y; uint lot = uint(t2.x + 0.5); c *= exp(0.36 * pn(vec3(k / 4.6 + vec2(4.4, 0.6), 0.5), lot + 32u) + 0.1 * pn(vec3(k / 1.7 + vec2(2.9, 7.3), 0.5), lot + 33u) - 0.07); o = vec4(1.0 + c * t.z, 1.0, 1.0, 1.0); }`));
+/** So many times the old disc's light (the picture's first number alone), as a stream of old stars has it: even a hard brush's edge is a slope, for they have long since mixed; here a little more of them, there a little less; a fine stream, or it would be a line drawn on the galaxy, is paler, and all but gone here and there. */
+export const OLDER_FS = gentle(wavy(`${PLACE}
+void main() { vec2 p; vec4 t; float c = here(p, t); vec4 t2 = told(v_n, 2); uint lot = uint(t2.x + 0.5); float f = fineOf(t2.y / 3.0), l = max(4.6 * t2.y, 0.9 * f);
+  c *= (1.0 - 0.3 * f) * exp((0.36 + 0.5 * f) * pn(vec3(p / l + vec2(4.4, 0.6), 0.5), lot + 32u) + (0.1 + 0.25 * f) * pn(vec3(p / (0.37 * l) + vec2(2.9, 7.3), 0.5), lot + 33u) - 0.07 - 0.3 * f); o = vec4(1.0 + c * t.z, 1.0, 1.0, 1.0);
+}`));
 /** A tint: its colour by how much of it lies there, and how much (up to all). */
 export const TINT_FS = wavy(`${PLACE}
 void main() {

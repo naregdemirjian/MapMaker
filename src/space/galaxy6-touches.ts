@@ -183,8 +183,8 @@ export function areaOf(k: Stroke6): number {
 }
 /** The light of the young born at one rate in each group (they fade), and in all of them. */
 const lightOf = (): number[] => { const t = clusterLight(-2).total; return AGES.slice(0, -1).map((a, g) => [0.17, 0.5, 0.83].reduce((v, u) => { const x = a + (AGES[g + 1] - a) * u; return v + (along(x, AGES_LIT, t) * (0.35 + 0.65 * Math.min(x / 4, 1)) * (AGES[g + 1] - a)) / 3; }, 0) / AGES[AGES.length - 1]); };
-/** The most clusters of one stroke, and of all: broad ones have fewer, and heavier. */
-const MOST = 150000, MOST_ALL = 500000;
+/** The most clusters of one stroke, and of all: broad ones have fewer, and heavier; and the least of them in each of its brushes' widths: a fine one has more, and lighter, or it would be a dot here and there. */
+const MOST = 150000, MOST_ALL = 500000, LEAST_EACH = 4;
 /** Structure within a stroke is no larger than this (true kiloparsecs): a broad brush paints many complexes, not one great one. Nor is it shorter than so many units along a fine one, or that would be a string of beads. */
 const LARGEST = 0.9, LEAST_LONG = 0.45;
 /** How unevenly their stars were born. */
@@ -202,14 +202,18 @@ const heldBy = (held: number): number => 1000 * Math.min(Math.max(Math.round(-8 
  */
 export function paintedClusters(s: Make6, height: (x: number, y: number) => number): Clusters6 & { held: Float32Array } {
   const list = (s.strokes?.list ?? []).filter((k) => k.what === 'birth' || k.what === 'stars'), all: Array<{ c: Clusters6; held: number }> = [];
-  const flows = list.some((k) => k.what === 'birth') ? flowsOf(s.flow, 0.02, s.lot) : null, share = Math.min(1, MOST_ALL / Math.max(list.reduce((a, k) => a + Math.min(roughly(s, k), MOST), 0), 1));
+  const flows = list.some((k) => k.what === 'birth') ? flowsOf(s.flow, 0.02, s.lot) : null, share = Math.min(1, MOST_ALL / Math.max(list.reduce((a, k) => a + wantedOf(s, k), 0), 1));
   for (const k of list) {
-    const late = k.what === 'birth', rate = ratesOf(late ? 'birth' : 'stars'), bright = LEVEL6[late ? 'birth' : 'stars'] * k.strong, W = k.wide, on = fewer(k.x, k.y, 0.03 * W), x = on.map((i) => k.x[i]), y = on.map((i) => k.y[i]), long = lengths(x, y), all_ = long[long.length - 1], few = Math.min(1, (share * MOST) / Math.max(roughly(s, k), 1));
-    // (its own rows of cells, by the brush: so its stars are the same however large the galaxy is made)
-    const broad = k.broad, h = Math.min(1 / 5, broad / 5), reach = farthest(k), near = new Map<number, number[]>(), far = 65536, at = (v: number): number => Math.floor(v / W / h);
+    const late = k.what === 'birth', rate = ratesOf(late ? 'birth' : 'stars'), bright = LEVEL6[late ? 'birth' : 'stars'] * k.strong, W = k.wide, on = fewer(k.x, k.y, 0.03 * W), x = on.map((i) => k.x[i]), y = on.map((i) => k.y[i]), long = lengths(x, y), all_ = long[long.length - 1], few = (share * wantedOf(s, k)) / roughly(s, k);
+    // (its own rows of cells, by the brush: so its stars are the same however large the galaxy is made; the finest brushes' strokes, thousands of times longer than wide, have larger ones)
+    const broad = k.broad, h = Math.min(Math.max(1 / 5, Math.min(0.004 / W, 0.6)), broad / 5), reach = farthest(k), near = new Map<number, number[]>(), far = 2 ** 22, at = (v: number): number => Math.floor(v / W / h);
     for (let p = 0; p < Math.max(x.length - 1, 1); p++) {
-      const q = Math.min(p + 1, x.length - 1), R = reach * W;
-      for (let j = at(Math.min(y[p], y[q]) - R); j <= at(Math.max(y[p], y[q]) + R); j++) for (let i = at(Math.min(x[p], x[q]) - R); i <= at(Math.max(x[p], x[q]) + R); i++) { const c = (j + far) * 2 * far + i + far, had = near.get(c); if (had) had.push(p); else near.set(c, [p]); }
+      // (of each row what is near the piece: a long slanting one's whole box is millions of cells)
+      const q = Math.min(p + 1, x.length - 1), R = reach * W, u = x[q] - x[p], v = y[q] - y[p], on_ = (e: number): number => x[p] + u * (v ? Math.min(Math.max((e - y[p]) / v, 0), 1) : e < y[p] ? 0 : 1);
+      for (let j = at(Math.min(y[p], y[q]) - R); j <= at(Math.max(y[p], y[q]) + R); j++) {
+        const a = on_(j * h * W - R), b = on_((j + 1) * h * W + R);
+        for (let i = at(Math.min(a, b) - R); i <= at(Math.max(a, b) + R); i++) { const c = (j + far) * 2 * far + i + far, had = near.get(c); if (had) had.push(p); else near.set(c, [p]); }
+      }
     }
     const out: number[][] = rate.map(() => []), way = new Float64Array(3), at_ = new Float64Array(2), beside = (px: number, py: number, some: readonly number[]): number => { wander(k, px, py, at_); return Math.sqrt(besides(x, y, long, some, at_[0], at_[1], way)); }, laidAt = (px: number, py: number, some: readonly number[], less = 0): number => { const off = beside(px, py, some); return off - less > reach * W ? 0 : laidBy(Math.max(off + waver(k, px, py) - less, 0), way[2], all_, W, k.soft); }, wild = WILD[late ? 'birth' : 'stars'], base = ridgeOf(s) * (h * W) ** 2 * bright * few, n1 = 1 / broad, n2 = 2.7 / broad, n3 = 7 / broad;
     for (const [c, some] of near) {
@@ -224,7 +228,7 @@ export function paintedClusters(s: Make6, height: (x: number, y: number) => numb
           if (u(2) * most > laidAt(px, py, some)) continue;
           const age = Math.max(AGES[g] + (AGES[g + 1] - AGES[g]) * u(3), 0.05);
           if (late && flows && age < 30) [px, py] = carriedIn(s, flows, k, (v, w) => { beside(v, w, some); return way; }, px, py);
-          out[g].push(px, py, height(px, py) * Math.exp(-age / 60) + (0.012 + 0.0003 * age) * gauss(key | 0, 4, 0, k.lot + 24), 1 / (few * (1 - u(5) * (1 - 1 / (late ? s.births.heavy : Math.min(s.births.heavy, 40))))), age, key);
+          out[g].push(px, py, height(px, py) * Math.exp(-age / 60) + (0.012 + 0.0003 * age) * gauss(key | 0, 4, 0, k.lot + 24), 1 / (1 - u(5) * (1 - 1 / (late ? s.births.heavy : Math.min(s.births.heavy, 40)))), age, key);
         }
       }
     }
@@ -232,18 +236,18 @@ export function paintedClusters(s: Make6, height: (x: number, y: number) => numb
     for (const v of out) { for (let i = 0; i < v.length; i += 6, q++) { one.x[q] = v[i]; one.y[q] = v[i + 1]; one.z[q] = v[i + 2]; one.mass[q] = v[i + 3]; one.age[q] = v[i + 4]; one.key[q] = v[i + 5]; } ends.push(q); }
     // (complexes no larger than the brush paints; Stars' are all past that age)
     const b = s.births, own = { ...s, lot: k.lot, births: { ...b, size: Math.min(b.size, 0.2 * W), sub: Math.min(b.sub, 0.04 * W), clusters: n } };
-    all.push({ c: together(own, one, late ? ends[2] : 0, late ? ends[3] : 0, 2 * n + 1000), held: heldBy(Math.min(0.28 * W, 0.9)) });
+    const c = together(own, one, late ? ends[2] : 0, late ? ends[3] : 0, 2 * n + 1000); if (few !== 1) for (let i = 0; i < c.n; i++) c.mass[i] /= few;
+    all.push({ c, held: heldBy(Math.min(0.28 * W, 0.9)) });
   }
   const n = all.reduce((a, o) => a + o.c.n, 0), out = { n, young: 0, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), mass: new Float32Array(n), age: new Float32Array(n), key: new Uint32Array(n), held: new Float32Array(n) }; let q = 0;
   const put = (o: { c: Clusters6; held: number }, from: number, to: number): void => { for (const f of ['x', 'y', 'z', 'mass', 'age', 'key'] as const) out[f].set(o.c[f].subarray(from, to), q); out.held.fill(o.held, q, q + to - from); q += to - from; };
   for (const o of all) put(o, 0, o.c.young); out.young = q; for (const o of all) put(o, o.c.young, o.c.n);
   return out;
 }
-/** About how many clusters a stroke holds. */
-function roughly(s: Make6, k: Stroke6): number {
-  let long = k.wide; for (let i = 1; i < k.x.length; i++) long += Math.hypot(k.x[i] - k.x[i - 1], k.y[i] - k.y[i - 1]);
-  return ridgeOf(s) * long * k.wide * k.strong * (k.what === 'birth' ? 0.6 : 4);
-}
+/** How long a stroke is, in its own widths. */
+const widthsOf = (k: Stroke6): number => lengths(k.x, k.y)[k.x.length - 1] / k.wide + 1;
+/** About how many clusters a stroke would hold were they as heavy as the galaxy's own; and how many it is given. */
+const roughly = (s: Make6, k: Stroke6): number => ridgeOf(s) * widthsOf(k) * k.wide * k.wide * k.strong * (k.what === 'birth' ? 0.43 : 0.7), wantedOf = (s: Make6, k: Stroke6): number => Math.min(Math.max(roughly(s, k), LEAST_EACH * widthsOf(k)), MOST);
 /** A galaxy's own clusters and the painted ones, as one list: the young first, and of these as of the others its own first (`mine`: so many of the young, so many in all). */
 export function withPainted(own: Clusters6, more: Clusters6 & { held: Float32Array }): Clusters6 & { held: Float32Array; mine: { young: number; n: number } } {
   const n = own.n + more.n, a = own.young, b = more.young, out = { n, young: a + b, mine: { young: a, n: own.n }, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), mass: new Float32Array(n), age: new Float32Array(n), key: new Uint32Array(n), held: new Float32Array(n) };
