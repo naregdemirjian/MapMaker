@@ -37,7 +37,7 @@ import { simMapCover, simWholeCover } from './mapcolour-sim.ts';
 import { ownRock } from './mapcolour-source.ts';
 import { ReliefColouring } from './relief-colouring.ts';
 import { loadEarthCover, loadEarthMapColour, coverSoon, coverAt, coverMade, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
-import { climateOf } from '../terrain/biomes.ts';
+import { landClimateOf } from '../terrain/biomes.ts';
 import type { FieldSource } from '../domain/fields.ts';
 import type { EffectItem } from '../render-engine/effects-catalogue.ts';
 /** (D533, looks-86) A setting of the drawing tools kept on this computer from one session to the next (the first if none, or unreadable). */
@@ -1802,7 +1802,7 @@ export class AppStore {
     const params = source === 'planet' ? planetOf(space) : null;
     if (!params) return null;
     const radiusKm = (space?.radius_m ?? 6371008.8) / 1000;
-    const simple = coverSoon(ground.grid, ground.key, radiusKm, climateOf(params), () => this.notify(), own);
+    const simple = coverSoon(ground.grid, ground.key, radiusKm, landClimateOf(params), () => this.notify(), own);
     if (own) return simple;
     // Coloured by the climate models (D169), once worked out (the simple colours meanwhile).
     if (terrainLook(space)?.climate) return this.quickCoverFor(params, radiusKm, ground) ?? simple;
@@ -1825,7 +1825,7 @@ export class AppStore {
       return set ? coverAt(set, age ? Number(age[1]) : 0) : null;
     }
     const params = source === 'planet' ? planetOf(space) : null;
-    return params ? coverMade(ground.key, (space?.radius_m ?? 6371008.8) / 1000, climateOf(params), !own) : null;
+    return params ? coverMade(ground.key, (space?.radius_m ?? 6371008.8) / 1000, landClimateOf(params), !own) : null;
   }
 
   private quickCovers = new Map<string, TerrainCover | 'making' | 'none'>();

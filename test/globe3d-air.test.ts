@@ -110,7 +110,7 @@ test("a gas giant's air is the app's own Jupiter's, as deep against its size; it
   assert.deepEqual(inventedAir(1, 1, 8, 0, { giant: true, R: jupiter.R }), jupiter.air);
   assert.equal(inventedWorld(s).deck, null);
   assert.equal(specOf(quick('earthlike')).giant, undefined);
-  assert.ok(!PHOTO_LATER.includes('gas') && photoFirst(quick('gas')) && !photoFirst(quick('ice')) && !photoFirst(quick('volcanic')));
+  assert.ok(!PHOTO_LATER.includes('gas') && photoFirst(quick('gas')));
 });
 
 test("methane's haze: from a tenth as much methane as carbon dioxide, thick from a fifth, none with oxygen; Titan's as deep as measured, orange", () => {

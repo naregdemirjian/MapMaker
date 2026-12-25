@@ -534,7 +534,8 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   draws a made-up weather over the Earth's ground (the kit's alone); `view.cloudsWidth` (2,048, 4,096, 8,192; the kit's
   `CLOUD_WIDTH`); `localStorage['mapmaker.globe.ownClouds'] = '0'` switches clouds and fine shapes off for a
   comparison. **Which planets open as photographed**: `photoFirst`, `PHOTO_LATER` (`src/ui/globe-heat.ts`): take a kind
-  off the list when its photograph is its map's equal. A gas giant and a barren moon have no weather here. NASA's
+  off the list when its photograph is its map's equal. (Empty since D4028, 25 December: an Ice and a Volcanic
+  planet's land seen from space is ice and red ground now, by the Map Studio; both open as photographed.) A gas giant and a barren moon have no weather here. NASA's
   satellite pictures of any place at the scale of a view: `kit/clouds/nasa-view.py` (`kit/README.md`, its end).
 - **The user's own solar system on the globe (step 6a, D1150, D1151)**: `src/globe3d/system-view.ts` (pure: the space, the camera's
   one place in it, `viewOf` for the world drawn, `stageOf` which world is in full, `planFlight` and `flightAt`, names, orbit

@@ -78,7 +78,7 @@ export function tableColour(rule: FarRule, warmth: number, moisture: number, sno
 export function planetMapColours(grid: ElevationGrid, radiusKm: number, climate: Climate = EARTH_CLIMATE): Uint8Array { return whole(planetMapSteps(grid, radiusKm, climate)); }
 /** The same in steps of a row or so (D1165), for whoever runs them in pieces. */
 export function* planetMapSteps(grid: ElevationGrid, radiusKm: number, climate: Climate): Steps<Uint8Array> {
-  if (climate.barren) return yield* biomeSteps(grid, radiusKm, climate);
+  if (climate.barren || climate.ground) return yield* biomeSteps(grid, radiusKm, climate);
   const { width: W, height: H, data, step } = grid, out = new Uint8Array(W * H * 4), air = yield* airMoistureSteps(grid, radiusKm), l = noLand(), c = [0, 0, 0], land = yield* tableSteps('quick');
   const edge = (i: number, south: boolean) => {
     const a = ((i + 0.5) / W) * 2 * Math.PI + (south ? 2.4 : 0);

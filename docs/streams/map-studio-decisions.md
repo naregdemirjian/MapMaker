@@ -3,6 +3,26 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4028. A quick Ice planet is ice, a Volcanic one red, seen from space (25 December 2026)
+
+**Why.** Seen in the app. An Ice planet's land in "Satellite", in the satellite colours and on the globe as photographed was
+white only beyond some 30° from the equator, with a straight edge; the band between was tundra and forest, dark grey-green on
+the globe: its climate's numbers (24 °C colder than the Earth) leave 3 °C at the equator. A Volcanic planet's land had its
+map's own dark brown (as dark as the Earth's forests), which the blue of the air turned grey. (D4024 had called the first no
+fault of the colours; the user's map is ice, so it is.)
+
+**What.** The two kinds have a ground of their own, seen from space (`landClimateOf`, `biomes.ts`), the same in both looks: an
+Ice planet's land the ice of its own map; a Volcanic one's lava, dark low down, rusted red above, about four times as light as
+before. Eight tones of it tried in the app on the globe and the flat map: darker ones were mauve under the clouds, more orange
+ones loud on the map. Their maps' own looks ("Ice", "Volcanic"), heights, rivers and weather are untouched. The globe opens
+both as photographed now, like the other quick planets (`PHOTO_LATER` is empty).
+
+**Kept planets.** A kept Ice or Volcanic planet shows this in these looks (colours are not kept, D341); every other kind has
+the climate it had, so the same picture to the last byte (`test/planet-land-from-space.test.ts`; the Globe's sums in
+`test/planet-pieces.test.ts` stand as they were). A look "by the climate models" (D169) is the models' own, as before.
+
+**Seen**: `docs/research/map-studio/small-faults/2-looks.jpg`.
+
 ### D4027. Methane, oxygen and argon in the Planet Studio (25 December 2026)
 
 **Why.** Seen in the app: step 4 has a slider for carbon dioxide alone, though the description has four gases, the climate
