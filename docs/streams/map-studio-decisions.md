@@ -3,6 +3,18 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4029. A quick planet says that it is being made (25 December 2026)
+
+**Why.** Seen in the app: for the 3 to 5 seconds a new quick planet's heights take, its map is plain sea and nothing tells
+that land will come (`docs/research/map-studio/small-faults/2-looks.jpg`). How far along it was had been counted since D97,
+and shown nowhere.
+
+**What.** One line beside the map's scale, where a simulated planet's history and the Earth's finer heights tell theirs:
+"Making the planet's land… 45%"; gone when the land is there. Also when its settings are changed ("Change this planet's
+land"). Each planet's own count, so two made at once do not mix (`planetMaking`, store.ts).
+
+**Tested**: `test/planet-making.test.ts`, and in the browser test's step that makes one.
+
 ### D4028. A quick Ice planet is ice, a Volcanic one red, seen from space (25 December 2026)
 
 **Why.** Seen in the app. An Ice planet's land in "Satellite", in the satellite colours and on the globe as photographed was
