@@ -188,8 +188,8 @@ function shells(s: Make6, p: Places, sig: Float32Array): Float32Array {
     const flat = 0.7 + 0.3 * u(i, 4), lie = 3.1416 * u(i, 5), c0 = Math.cos(lie), s0 = Math.sin(lie), side = 6.2832 * u(i, 6), much = s.gas.shells * (0.6 + 0.4 * u(i, 7)), far = 1.9 * a, [i0, i1, j0, j1] = [x - far, x + far, y - far, y + far].map((v) => Math.min(Math.max(Math.round((v + EXT) / D), 0), N));
     for (let j = j0; j < j1; j++) for (let k = i0; k < i1; k++) {
       const c = j * N + k, dx = p.x[c] - x, dy = p.y[c] - y, v = dx * c0 + dy * s0, w = (dy * c0 - dx * s0) / flat, q = (Math.sqrt(v * v + w * w) / a) * (1 + 0.17 * torn[c]); if (q > 1.6) continue;
-      const wide = 0.12 * (1 + 0.4 * thick[c]) + 0.03, up = Math.exp(-0.5 * ((q - 1) / wide) ** 2) * smooth(0.55 + 0.6 * Math.cos(Math.atan2(dy, dx) - side) + 0.5 * thick[c]), hollow = 1 - smooth((q - 0.62) / 0.4);
-      sig[c] *= (1 - 0.88 * much * hollow) * (1 + 3.5 * much * up); rim[c] = Math.max(rim[c] * (1 - much * hollow), much * up);
+      const wide = 0.12 * (1 + 0.4 * thick[c]) + 0.03, up = Math.exp(-0.5 * ((q - 1) / wide) ** 2) * smooth(0.55 + 0.6 * Math.cos(Math.atan2(dy, dx) - side) + 0.5 * thick[c]) * smooth(0.45 + 0.9 * torn[c]), hollow = 1 - smooth((q - 0.62) / 0.4);          // (torn into patches: whole, a rim was a dark stroke, D3022)
+      sig[c] *= (1 - 0.88 * much * hollow) * (1 + 2.6 * much * up); rim[c] = Math.max(rim[c] * (1 - much * hollow), much * up);
     }
   }
   return rim;

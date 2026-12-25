@@ -192,7 +192,7 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
   if (ragged) {       // no arms, little turning to draw things out, the bar off its middle, births in clumps anywhere, little dust (few metals)
     Object.assign(s.arms, { bits: 44, bitR: [0.5, 13], bitLength: [1.5, 7], bitPitch: [5, 9], bitWide: 2.2, pieces: 0 });
     Object.assign(s.gas, { shells: 1, swirl: 0, lop: 0.35, rimRag: 0.13, bay: 0, barClear: 0, barGas: 0.6, bayThreads: 0 }); Object.assign(s.births, { from: -4, uneven: 2.1 + 0.9 * small, out: 17 });
-    s.flow.strain = 0.3; s.glow.leak = Math.min(s.glow.leak, 0.45); s.flow.innerR = [1, 1]; s.dust.kappa = 0.15 * u ** 0.6; s.lifted.share = 0.9;
+    s.flow.strain = 0.3; s.glow.leak = Math.min(s.glow.leak, 0.45); s.flow.innerR = [1, 1]; s.dust.kappa = 0.15 * Math.min(u, 0.4) ** 0.6; s.lifted.share = 0.9;
     // (its dust: few metals, wide soft wisps)
     Object.assign(s.sheet, { cloud: 1.8, wing: [0.7, 0.11], power: 0.32 });
     // (its old stars: a bright body like a bar, off the middle, that melts into the sky)

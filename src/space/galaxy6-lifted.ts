@@ -121,7 +121,7 @@ float flat_(vec2 p) { return level(p) + bent(p); }
 #ifdef LIFTED
 // (D3022, from the side) no disc is an even slab: gas and young stars rise and sink by some fifty parsecs over a few thousand light-years, the more the farther out
 uniform float u_rise;
-float rise(vec2 p) { vec2 k = p + 0.9 * vec2(sin(0.53 * p.y + 1.3), sin(0.61 * p.x + 4.4)); return u_rise * (0.5 + 0.06 * length(p)) * dot(sin(vec4(1.31 * k.x + 0.52 * k.y, 1.17 * k.y - 0.71 * k.x + 2.1, 2.3 * k.x - 1.9 * k.y + 0.6, 2.7 * k.y + 1.6 * k.x + 3.3)), vec4(0.06, 0.06, 0.04, 0.04)); }
+float rise(vec2 p) { vec2 k = p + 0.9 * vec2(sin(0.53 * p.y + 1.3), sin(0.61 * p.x + 4.4)); return u_rise * (0.5 + 0.06 * length(p)) * dot(sin(vec4(1.31 * k.x + 0.52 * k.y, 1.17 * k.y - 0.71 * k.x + 2.1, 2.3 * k.x - 1.9 * k.y + 0.6, 2.7 * k.y + 1.6 * k.x + 3.3)), vec4(0.06, 0.06, 0.022, 0.022)); }
 float plane(vec2 p) { return flat_(p) + rise(p); }
 #else
 #define plane flat_
