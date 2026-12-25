@@ -62,8 +62,8 @@ function waver(k: Pick<Stroke6, 'wide' | 'soft' | 'lot'>, x: number, y: number):
 }
 /** How far from its painted course anything of a stroke lies (brushes). */
 export const farthest = (k: Pick<Stroke6, 'wide' | 'soft'>): number => (k.soft > 0 ? REACH : 1.14) / 2 + 2 * (wanderBy(k.wide) + waverBy(k.wide, k.soft));
-/** The length by which a stroke's ends run out: only what grows in a galaxy does. */
-const runsOut = (k: Stroke6, all: number): number => (k.what === 'dust' || k.what === 'birth' || k.what === 'stars' ? all : 0);
+/** The length by which a stroke's ends run out: what grows in a galaxy does so, and a stream of its old stars. */
+const runsOut = (k: Stroke6, all: number): number => (k.what === 'clear' || k.what === 'tint' ? 0 : all);
 /** How much of a stroke lies so far off its course, so far along it (`all`: its length). (The card's `laid` is the same.) */
 export function laidBy(off: number, at: number, all: number, wide: number, soft: number): number { const e = endsAt(at, all, wide, soft); return (ENDS.much + (1 - ENDS.much) * e) * coverAt(off / (ENDS.wide + (1 - ENDS.wide) * e), wide, soft); }
 /** Only flows about so many times smaller than the brush is wide carry what it paints (the flow of this share of its width is half as strong). */

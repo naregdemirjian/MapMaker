@@ -24,19 +24,28 @@ vec2 wander(vec2 p, float w, uint lot) {
   return p + w * (${WANDER.by[0].toFixed(3)} + ${WANDER.by[1].toFixed(3)} * fineOf(w)) * v / sqrt(1.0 + 0.25 * dot(v, v));
 }
 float waver(vec2 p, float w, float soft, uint lot) {
-  vec2 k = p / w; float a = pn(vec3(k / ${WAVER.long[0].toFixed(3)} + 3.7, 0.5), lot + 41u) + ${WAVER.less[0].toFixed(3)} * pn(vec3(k / ${WAVER.long[1].toFixed(3)} + 1.9, 0.5), lot + 42u) + ${WAVER.less[1].toFixed(3)} * pn(vec3(k / ${WAVER.long[2].toFixed(3)} + 6.1, 0.5), lot + 43u);
+  vec2 k = p / w;
+#ifdef GENTLE
+  // (old stars have long since mixed: only slow waves are left)
+  return w * 0.1 * pn(vec3(k / 3.2 + 3.7, 0.5), lot + 41u);
+#endif
+  float a = pn(vec3(k / ${WAVER.long[0].toFixed(3)} + 3.7, 0.5), lot + 41u) + ${WAVER.less[0].toFixed(3)} * pn(vec3(k / ${WAVER.long[1].toFixed(3)} + 1.9, 0.5), lot + 42u) + ${WAVER.less[1].toFixed(3)} * pn(vec3(k / ${WAVER.long[2].toFixed(3)} + 6.1, 0.5), lot + 43u);
   return w * (${WAVER.by[0].toFixed(3)} + ${WAVER.soft.toFixed(3)} * soft + ${WAVER.by[1].toFixed(3)} * fineOf(w)) * a / sqrt(1.0 + 0.25 * a * a);
 }
 float eased(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 float cover(float off, float wide, float soft) {
   float q = off / (0.5 * wide); if (q >= ${REACH.toFixed(2)}) return 0.0;
 #ifdef GENTLE
-  return (1.0 - soft) * (1.0 - eased((q - 0.45) / 1.05)) + soft * exp(-1.65 * q * q) * (1.0 - eased((q - 1.25) / 0.45));
+  return (1.0 - soft) * (1.0 - eased((q - 0.1) / 1.35)) + soft * exp(-1.65 * q * q) * (1.0 - eased((q - 1.25) / 0.45));
 #endif
   return (1.0 - soft) * (1.0 - eased((q - 0.86) / 0.28)) + soft * exp(-1.65 * q * q) * (1.0 - eased((q - 1.25) / 0.45));
 }
 // how much of a stroke lies at a place (t1, t2: its tile's second and third four), its ends running out
 float laid(float off, float along, vec4 t1, vec4 t2) {
+#ifdef GENTLE
+  // (a stream of old stars thins out over a long way)
+  float far = 2.2 * t1.x; far = 1.0 - eased((t2.z / far - 1.2) / 2.0) * (1.0 - eased(min(along, t2.z - along) / far)); return mix(0.06, 1.0, far) * cover(off / mix(0.55, 1.0, far), t1.x, t1.y);
+#endif
   float t = (${ENDS.long[0].toFixed(3)} + ${(ENDS.long[1] - ENDS.long[0]).toFixed(3)} * t1.y) * t1.x, much = eased((t2.z / t - ${ENDS.from.toFixed(1)}) / ${(ENDS.whole - ENDS.from).toFixed(1)}), e = 1.0 - much * (1.0 - eased(min(along, t2.z - along) / t));
   return mix(${ENDS.much.toFixed(3)}, 1.0, e) * cover(off / mix(${ENDS.wide.toFixed(3)}, 1.0, e), t1.x, t1.y);
 }
@@ -120,8 +129,8 @@ float here(out vec2 p, out vec4 t) {
 const wavy = (t: string): string => t.replace(HEAD, `${HEAD}#define WAVY\n`), gentle = (t: string): string => t.replace(HEAD, `${HEAD}#define GENTLE\n`);
 /** What Clear dust leaves of the gas (its exponent the stroke's first amount). */
 export const LEFT_FS = wavy(`${PLACE}void main() { vec2 p; vec4 t; float c = here(p, t); o = vec4(exp(-c * t.z)); }`);
-/** So many times the old disc's light (the picture's first number alone); even a hard brush's edge is a slope: old stars have long since mixed. */
-export const OLDER_FS = gentle(`${PLACE}void main() { vec2 p; vec4 t; float c = here(p, t); o = vec4(1.0 + c * t.z, 1.0, 1.0, 1.0); }`);
+/** So many times the old disc's light (the picture's first number alone), as a stream of old stars has it: even a hard brush's edge is a slope, for they have long since mixed; here a little more of them, there a little less. */
+export const OLDER_FS = gentle(wavy(`${PLACE}void main() { vec2 p; vec4 t; float c = here(p, t); vec4 t2 = told(v_n, 2); vec2 k = p / t2.y; uint lot = uint(t2.x + 0.5); c *= exp(0.36 * pn(vec3(k / 4.6 + vec2(4.4, 0.6), 0.5), lot + 32u) + 0.1 * pn(vec3(k / 1.7 + vec2(2.9, 7.3), 0.5), lot + 33u) - 0.07); o = vec4(1.0 + c * t.z, 1.0, 1.0, 1.0); }`));
 /** A tint: its colour by how much of it lies there, and how much (up to all). */
 export const TINT_FS = wavy(`${PLACE}
 void main() {
