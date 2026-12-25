@@ -15,13 +15,17 @@ what was tried and not kept. The first entry is D3000. The rules: `docs/STREAMS.
 
 | | photograph | before | now |
 |---|---|---|---|
-@@ARMS@@
+| Many arms (M101) | 5.0 | 1.7 | 2.2 |
+| Barred (NGC 1300) | 10.4 | 2.3 | 3.0 |
+| Two arms (M51) | 2.5 | 3.1 | 3.6 |
+
+(2, 3, 5 and 8 arms, no bar: kind 3: 3.1, 2.3, 2.9, 2.0; kind 4.5: 3.8, 3.0, 3.3, 2.7; kind 6: 3.7, 3.1, 3.2, 2.8.) M101 and NGC 1300 stand out more in their photographs, whose rings run into dark sky farther out; ours has the two to three times asked for. M51's arms were good and are a little plainer, its bays a little darker.
 
 By eye two, three and five are counted at the kinds 3, 4.5 and 6; eight run together towards the rim.
 
 **The Fornax dwarf** (Part D): fine, pale stars by the law of size, for all small old galaxies.
 
-**Checked.** @@CHECKS@@
+**Checked.** All 2,597 tests (three new: tidy against fleecy arms at twelve galaxies, the law of size, the places gas is thrown up from; the ragged kind's expected numbers are the new law's). The browser test's `arms`, `lively` and `side` with the look on, `stills` with it off: every kept galaxy the same. Rows of pictures: Kind from 6 to 10, Where stars are born from 0 to 1 (`b6-19`), Boxy at 0.5 and 1 from three sides, Dust above the plane at 0, 0.35 and 1.
 
 **Measured here, without a graphics card**: @@TIMES@@
 
