@@ -432,6 +432,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   opening of the globe. **Not good enough**: a world in the sky has one plain colour, a giant is a smooth ball,
   until 6b brings its map's picture; on Windows moons come 3 to 7 s after the globe first opens. **A guess**: a real card's
   speed. **For 6b**: Notes, "The other worlds in the sky".
+- 25 December 2026, 14:15 UTC: **the main session's judgement of step 5c (moons, sister worlds, rings, eclipses, joined at
+  f37814ac): good, it stays** (the sheet, the finder's screen and the pictures of Windows run 51794890436 looked at). A
+  giant without a map is a smooth ball of one colour (D194). **Started: 6b**, the user's own solar system in the app
+  (D1167 to D1184). Then 3b, clouds in time.
 
 ## What the user asked for
 
