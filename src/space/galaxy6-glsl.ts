@@ -45,29 +45,14 @@ float left(float glow, float deep) {
 /** The most sizes of flow a parcel is carried by. */
 export const MOST_SIZES = 20;
 
-/**
- * A parcel's way (plan, B). From its number it finds its place, takes the gas laid there, and is carried a short way by
- * each size of flow, the largest first, and twice by the arms' own pull to their lanes. (The kit's `flow7.carry`; the
- * test of it: kit5/card/.) `carried`: false where there is no gas; else where it comes to lie, how much gas it brings, its height.
- */
-const CARRY = `
-uniform int u_no, u_laneO, u_lane2O, u_nt, u_l;
+/** What the flows' programs ask. */
+export const FLOWS = `uniform int u_no, u_laneO, u_lane2O, u_nt, u_l;
 uniform float u_x0, u_y0, u_q, u_share, u_dr, u_wand, u_swirl, u_wid, u_lane2, u_zc, u_dz, u_soft; uniform uint u_seed;
 uniform sampler2D u_plan, u_bends, u_tab;
 uniform float u_L[${MOST_SIZES}], u_zsc[${MOST_SIZES}]; uniform mat3 u_R[${MOST_SIZES}]; uniform vec3 u_off[${MOST_SIZES}];
-vec4 plan(vec2 p) { return textureLod(u_plan, (p + EXT) / (2.0 * EXT), 0.0); }
-bool carried(int ii, int jj, out vec2 p, out float w, out float zj) {
-  uint h = hsh(ii, jj, u_l, u_seed + 77u); w = zj = 0.0;
-  p = vec2(u_x0, u_y0) + (vec2(ii, jj) + vec2(float(h & 1023u), float((h >> 10) & 1023u)) / 1023.0) * u_q;
-  if (dot(p, p) > 380.0) return false;
-  vec4 m0 = plan(p); w = m0.x * u_share; if (w < 2.5e-5) return false;
-  float st = m0.y; zj = u_zc + (float((h >> 20) & 1023u) / 1023.0 - 0.5) * u_dz;
-  for (int o = 0; o <= u_no; o++) {
-    // the lanes gather their gas once more before the smallest flows net them, here a crisp lane, there a feathered one
-    if (o == u_lane2O && u_lane2 > 0.0) { float q1 = pn(vec3(p.x / 1.3 + 13.7, p.y / 1.3 + 4.9, 0.5), u_seed + 905u); p += u_lane2 * clamp(0.55 + 0.7 * q1, 0.1, 1.0) * plan(p).zw; }
-    if (o == u_laneO) p += plan(p).zw;
-    if (o == u_no) break;
-    // where the flow is looked up is bent by a slow field and wound by the turning
+`;
+/** One size of flow (the `o`-th) carries a parcel on, `st` times as strongly as it does the gas in an arm (`wide`: how wide each strand is). */
+export const FLOWN = (wide: string): string => `    // where the flow is looked up is bent by a slow field and wound by the turning
     vec2 b = textureLod(u_bends, (p + EXT) / (2.0 * EXT), 0.0).xy;
     float L = u_L[o], r = length(p) + 1e-6, t = r / u_dr; int it = min(int(t), u_nt - 2); float ft = t - float(it);
     vec4 t0 = texelFetch(u_tab, ivec2(it, o), 0), t1 = texelFetch(u_tab, ivec2(it + 1, o), 0); float ph = mix(t0.x, t1.x, ft), s = t0.y, am = mix(t0.z, t1.z, ft);
@@ -79,9 +64,28 @@ bool carried(int ii, int jj, out vec2 p, out float w, out float zj) {
     p += k * (dd + w3 * vec2(-dd.y, dd.x));
     if (u_wid > 0.0) {
       uint h2 = hsh(ii + 7919 * o, jj, u_l, u_seed + 78u), h3 = hsh(jj, ii + 7919 * o, u_l, u_seed + 79u);
-      p += u_wid * L * 2.0 * (vec2(float((h2 & 1023u) + ((h2 >> 10) & 1023u)), float((h3 & 1023u) + ((h3 >> 10) & 1023u))) / 1023.0 - 1.0);
+      p += ${wide} * L * 2.0 * (vec2(float((h2 & 1023u) + ((h2 >> 10) & 1023u)), float((h3 & 1023u) + ((h3 >> 10) & 1023u))) / 1023.0 - 1.0);
     }
-  }
+`;
+/**
+ * A parcel's way (plan, B). From its number it finds its place, takes the gas laid there, and is carried a short way by
+ * each size of flow, the largest first, and twice by the arms' own pull to their lanes. (The kit's `flow7.carry`; the
+ * test of it: kit5/card/.) `carried`: false where there is no gas; else where it comes to lie, how much gas it brings, its height.
+ */
+const CARRY = `
+${FLOWS}vec4 plan(vec2 p) { return textureLod(u_plan, (p + EXT) / (2.0 * EXT), 0.0); }
+bool carried(int ii, int jj, out vec2 p, out float w, out float zj) {
+  uint h = hsh(ii, jj, u_l, u_seed + 77u); w = zj = 0.0;
+  p = vec2(u_x0, u_y0) + (vec2(ii, jj) + vec2(float(h & 1023u), float((h >> 10) & 1023u)) / 1023.0) * u_q;
+  if (dot(p, p) > 380.0) return false;
+  vec4 m0 = plan(p); w = m0.x * u_share; if (w < 2.5e-5) return false;
+  float st = m0.y; zj = u_zc + (float((h >> 20) & 1023u) / 1023.0 - 0.5) * u_dz;
+  for (int o = 0; o <= u_no; o++) {
+    // the lanes gather their gas once more before the smallest flows net them, here a crisp lane, there a feathered one
+    if (o == u_lane2O && u_lane2 > 0.0) { float q1 = pn(vec3(p.x / 1.3 + 13.7, p.y / 1.3 + 4.9, 0.5), u_seed + 905u); p += u_lane2 * clamp(0.55 + 0.7 * q1, 0.1, 1.0) * plan(p).zw; }
+    if (o == u_laneO) p += plan(p).zw;
+    if (o == u_no) break;
+${FLOWN('u_wid')}  }
   if (u_soft > 0.0) {
     // gas leaves a line on the side it is carried to by the turning: that side is soft, the other sharp
     float f = (float((ii & 1) + 2 * (jj & 1) + 4 * (u_l & 1)) + float((h >> 5) & 1023u) / 1024.0) / 8.0;
@@ -256,12 +260,16 @@ void main() {
   vec2 z = a.yz / u_ly - vec2(slow, 0.0); o = vec4(a.x, z.x, dot(z, z), a.w);
 }`;
 
+/** A cluster's age as it is kept (million years): a thousand more for each eighth of a halving of how far (units) its stars may stray at most (D3023: those a brush has painted stay under it; galaxy6-touches.ts, `heldBy`). */
+export const HELD = `float ageIn(float a) { return a < 1000.0 ? a : a - 1000.0 * floor(a / 1000.0); }
+float strayIn(float a) { return a < 1000.0 ? 1e9 : exp2(-0.125 * floor(a / 1000.0)); }
+`;
 /** The clusters' list: their places (x, y, height, mass) and, in a second picture, their ages (million years) and keys. */
 const LIST = `
 uniform highp sampler2D u_list; uniform highp usampler2D u_keys; uniform int u_wide;
 vec4 cluster(int n) { return texelFetch(u_list, ivec2(n % u_wide, n / u_wide), 0); }
 uvec2 more(int n) { return texelFetch(u_keys, ivec2(n % u_wide, n / u_wide), 0).xy; }
-float ageOf(int n) { return uintBitsToFloat(more(n).x); }
+${HELD}float ageOf(int n) { return ageIn(uintBitsToFloat(more(n).x)); }
 `;
 /** The widest glow of one cluster (units): a card draws no spot of more than some 1,020 dots, and a wider one would end in a square. Only the great clusters of the smallest galaxies come to it (D3022). */
 const WIDEST = 0.89;
@@ -358,11 +366,11 @@ uniform float u_N, u_ages[${LIGHT_AGES}], u_total[${LIGHT_AGES}], u_drawn[${LIGH
 void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_c = ivec2(0); v_w = vec4(0.0); }
 void main() {
   int n = gl_VertexID / ${STREW}, a = gl_VertexID % ${STREW}; vec4 c = cluster(n); int many = min(${STREW}, 3 + int(2.0 * sqrt(c.w))); if (a >= many) { gone(); return; }
-  uvec2 m = more(n); float age = uintBitsToFloat(m.x), e = clamp((u_young.x - length(c.xy)) / u_young.y, 0.0, 1.0), w = e * e * (3.0 - 2.0 * e) * u_young.z * c.w * 64.0; if (w <= 0.0) { gone(); return; }
+  uvec2 m = more(n); float kept = uintBitsToFloat(m.x), age = ageIn(kept), e = clamp((u_young.x - length(c.xy)) / u_young.y, 0.0, 1.0), w = e * e * (3.0 - 2.0 * e) * u_young.z * c.w * 64.0; if (w <= 0.0) { gone(); return; }
   int i = 1; while (i < ${LIGHT_AGES - 1} && age >= u_ages[i]) i++; float t = clamp((age - u_ages[i - 1]) / (u_ages[i] - u_ages[i - 1]), 0.0, 1.0), all = mix(u_total[i - 1], u_total[i], t) * w, on = mix(u_drawn[i - 1], u_drawn[i], t) * w, off = all - on;
   if (holds(m.y)) { float f = one(age); if (off * f > ONE_LEAST) off *= 1.0 - f; }
   // (the youngest still shine through the dust they were born in)
-  float veil = 0.35 + 0.65 * min(age / 4.0, 1.0); vec2 p = c.xy + min(0.026 + 0.0015 * age, 0.30) / u_unit * strewn(m.y, hsh(int(m.y), a, 7301, 7300u)), u = (p + 20.0) / 40.0 * u_N - 0.5, i0 = floor(u);
+  float veil = 0.35 + 0.65 * min(age / 4.0, 1.0); vec2 p = c.xy + min(min(0.026 + 0.0015 * age, 0.30) / u_unit, strayIn(kept)) * strewn(m.y, hsh(int(m.y), a, 7301, 7300u)), u = (p + 20.0) / 40.0 * u_N - 0.5, i0 = floor(u);
   if (u.x < 0.0 || u.y < 0.0 || u.x >= u_N - 1.0 || u.y >= u_N - 1.0) { gone(); return; }
   v_c = ivec2(i0); v_w = vec4(u - i0, vec2(off, on) * veil * u_gain / float(many)); gl_PointSize = 2.0; gl_Position = vec4((i0 + 1.0) / u_N * 2.0 - 1.0, 0.0, 1.0);
 }`;

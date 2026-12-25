@@ -48,7 +48,8 @@ const BURST = 0.3;
  * the means of 16 by 16 pixels, four numbers each: the light's three colours and the young stars' light. `burst`: which
  * of them show a burst of stars in the middle, by which no camera is set (D3020): they count for less than the disc does.
  */
-export function armsLight(blocks: Float32Array, burst?: (k: number) => boolean): number {
+export function armsLight(blocks: Float32Array, burst?: (k: number) => boolean, painted?: ArrayLike<number>): number {
+  if (painted) return besidesPaint(blocks, painted, burst);
   const n = blocks.length >> 2, I = new Float64Array(n);
   let all = 0;
   for (let k = 0; k < n; k++) { I[k] = Math.max((blocks[4 * k] + blocks[4 * k + 1] + blocks[4 * k + 2]) / 3, 0) + 1e-6; all += I[k]; }
@@ -57,6 +58,20 @@ export function armsLight(blocks: Float32Array, burst?: (k: number) => boolean):
   for (let k = n - 1; k >= 0; k--) { sum += s[k]; if (sum >= 0.5 * all) { half = s[k]; break; } }
   let a = 0, b = 0, inA = 0, inB = 0;
   for (let k = 0; k < n; k++) { const y = Math.max(blocks[4 * k + 3], 0) + (0.05 * I[k]) / (1 + I[k] / half); if (burst?.(k)) { inA += y * Math.log(I[k]); inB += y; } else { a += y * Math.log(I[k]); b += y; } }
+  if (inB > 0) { const f = Math.min((BURST * b) / inB, 1); a += f * inA; b += f * inB; }
+  return Math.exp(a / b);
+}
+
+/**
+ * The same where something is painted by hand (D3023; `painted`: how much of each block, 0 to 1): that does not set the
+ * exposure, so that by no stroke the rest of the galaxy grows darker or brighter; unless there is little else to see.
+ */
+function besidesPaint(blocks: Float32Array, painted: ArrayLike<number>, burst?: (k: number) => boolean): number {
+  const n = blocks.length >> 2, I = Float64Array.from({ length: n }, (_, k) => Math.max((blocks[4 * k] + blocks[4 * k + 1] + blocks[4 * k + 2]) / 3, 0) + 1e-6); let all = 0, on = 0; for (let k = 0; k < n; k++) { all += I[k]; on += painted[k] * I[k]; }
+  const t = Math.min(Math.max((on / all - 0.5) / 0.4, 0), 1), much = 1 - t * t * (3 - 2 * t), w = I.map((_, k) => 1 - much * (1 - (1 - painted[k]) ** 3)), order = Array.from(I.keys()).sort((a, b) => I[b] - I[a]); let left = 0, sum = 0, half = I[order[0]]; for (let k = 0; k < n; k++) left += w[k] * I[k];
+  for (const k of order) { sum += w[k] * I[k]; if (sum >= 0.5 * left) { half = I[k]; break; } }
+  let a = 0, b = 0, inA = 0, inB = 0;
+  for (let k = 0; k < n; k++) { const y = w[k] * (Math.max(blocks[4 * k + 3], 0) + (0.05 * I[k]) / (1 + I[k] / half)); if (burst?.(k)) { inA += y * Math.log(I[k]); inB += y; } else { a += y * Math.log(I[k]); b += y; } }
   if (inB > 0) { const f = Math.min((BURST * b) / inB, 1); a += f * inA; b += f * inB; }
   return Math.exp(a / b);
 }

@@ -13,6 +13,7 @@ import { uni } from './galaxy6-lots.ts';
 import type { Own6 } from './galaxy6-own.ts';
 import { type Print6, printOf } from './galaxy6-print.ts';
 import type { Ring6 } from './galaxy6-rings.ts';
+import type { Strokes6 } from './galaxy6-touches.ts';
 
 /** Half the map's width, and a galaxy's radius, in units of the plan. */
 export const EXT = 20, RADIUS = 18.396;
@@ -104,6 +105,8 @@ export interface Make6 {
   own?: Own6; body?: Body6;
   /** (D3023) Its rings: gas gathered round the heart, round the bar or far out (none: not there). */
   rings?: Ring6[];
+  /** (D3023) What the user has painted by hand (nothing: not there): the brushes of gas and stars; Old light, which changes light alone. */
+  strokes?: Strokes6; older?: Strokes6;
   /** (Tests) The share of all clusters that is made. */
   few?: number;
 }

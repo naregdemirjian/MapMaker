@@ -3,7 +3,7 @@
 // the next is there); how much of the galaxy a view shows; and the one exposure of a galaxy, by the height it is seen from.
 import { ownFrame, type SpaceView } from './space-view.ts';
 import type { GalaxyShot } from './galaxy-volume.ts';
-import { FAR_OFF, middleOf, type Eye6, type V3 } from './galaxy6-photo.ts';
+import { FAR_OFF, longLens, middleOf, type Eye6, type V3 } from './galaxy6-photo.ts';
 import { armsLight, curveOf, DEVELOP, heldShare } from './galaxy6-photo-tone.ts';
 import { PLAIN_PRINT, type Print6 } from './galaxy6-print.ts';
 import { EXT, RADIUS } from './galaxy6-settings.ts';
@@ -103,18 +103,30 @@ export const burstIn = (far: number | undefined, lat: number, high: number): rea
  * What the camera sets itself to for a small picture of the whole galaxy (all its light smooth; four numbers a cell: red,
  * green, blue, the young stars' light), one cell of it for 4 by 4 pixels of a map 1,118 pixels high. The same rules as the
  * developing's own (Tone6), on the processor. `by`: the picture is so many times smaller still (4 at the most). `burst`: how
- * far, across and up from the middle (pixels), a burst of stars in the middle shows.
+ * far, across and up from the middle (pixels), a burst of stars in the middle shows. `painted`: how much of each place of the
+ * plane is painted by hand (galaxy6-touches.ts, `coveredIn`), and the height the picture is taken from.
  */
-export function measured(a: Float32Array, w: number, h: number, print: Print6 = PLAIN_PRINT, by = 1, burst?: readonly [number, number]): { level: number; share: number } {
+export function measured(a: Float32Array, w: number, h: number, print: Print6 = PLAIN_PRINT, by = 1, burst?: readonly [number, number], painted?: { plane: Float32Array; lat: number } | null): { level: number; share: number } {
   const n = 4 / by, bw = Math.floor(w / n), bh = Math.floor(h / n), blocks = new Float32Array(bw * bh * 4);
   for (let j = 0; j < bh * n; j++) for (let i = 0; i < bw * n; i++) { const o = 4 * (Math.floor(j / n) * bw + Math.floor(i / n)), c = 4 * (j * w + i); for (let q = 0; q < 4; q++) blocks[o + q] += a[c + q] / (n * n); }
   const inBurst = burst && ((k: number): boolean => (((k % bw) + 0.5 - bw / 2) * n / burst[0]) ** 2 + ((Math.floor(k / bw) + 0.5 - bh / 2) * n / burst[1]) ** 2 < 1);
-  const level = armsLight(blocks, inBurst), film = curveOf(print), { dark } = film, logs = new Float32Array(w * h), two = new Float32Array(w * h);
+  const level = armsLight(blocks, inBurst, painted ? paintedIn(painted.plane, longLens(painted.lat, -60, 0, w, h), n) : undefined), film = curveOf(print), { dark } = film, logs = new Float32Array(w * h), two = new Float32Array(w * h);
   for (let c = 0; c < logs.length; c++) { const v = Math.log(Math.max((a[4 * c] + a[4 * c + 1] + a[4 * c + 2]) / 3, 0) / level + dark + 1e-9); logs[c] = v; two[c] = v * v; }
   // (the mean that keeps edges: He and others 2010)
   const m = square(logs, w, h, by), v = square(two, w, h, by), A = new Float32Array(w * h), B = new Float32Array(w * h);
   for (let c = 0; c < A.length; c++) { const q = Math.max(v[c] - m[c] * m[c], 0); A[c] = q / (q + DEVELOP.edge); B[c] = m[c] * (1 - A[c]); }
   const a2 = square(A, w, h, by), b2 = square(B, w, h, by); return { level, share: heldShare(a2.map((x, c) => x * logs[c] + b2[c]), 0, 1, film) };
+}
+/** How much of what each block of a picture (`n` pixels) shows of the plane is painted by hand, by the disc's light there. */
+function paintedIn(plane: Float32Array, e: Eye6, n: number): Float32Array {
+  const bw = Math.floor(e.width / n), bh = Math.floor(e.height / n), side = Math.round(Math.sqrt(plane.length)), on = new Float32Array(bw * bh), all = new Float32Array(bw * bh);
+  for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
+    const x = ((i + 0.5) / side) * 2 * EXT - EXT, y = ((j + 0.5) / side) * 2 * EXT - EXT, r = Math.hypot(x, y); if (r > RADIUS) continue;
+    const [u, v] = placeIn(e, [x, y, 0]), k = Math.floor(v / n) * bw + Math.floor(u / n), light = Math.exp(-r / 4); if (u < 0 || v < 0 || u >= bw * n || v >= bh * n) continue; on[k] += light * plane[j * side + i]; all[k] += light;
+  }
+  // (over and under the plane, and where no cell's middle came to lie: as the nearest block up or down)
+  const at = (k: number): number => (all[k] > 0 ? on[k] / all[k] : -1);
+  return all.map((_, k) => { for (let d = 0; d <= 3; d++) for (const q of d ? [k - d * bw, k + d * bw] : [k]) if (q >= 0 && q < all.length && at(q) >= 0) return at(q); return 0; });
 }
 /** Means over a square of 30.5 cells (of a picture `by` times smaller so many fewer), both ways. */
 function square(a: Float32Array, w: number, h: number, by: number): Float32Array {

@@ -1,7 +1,7 @@
 // Look 6 of the galaxies (D3010; docs/research/galaxy-look/PLAN.md, section 3): the graphics card's programs that photograph
 // a made galaxy (galaxy6-photo.ts hands them out). Lengths are in units of the plan (20 to each side of the middle).
 import { BODIES } from './galaxy6-body.ts';
-import { CLUMPS } from './galaxy6-glsl.ts';
+import { CLUMPS, HELD } from './galaxy6-glsl.ts';
 import { LIFTED_AT, WITHIN } from './galaxy6-lifted.ts';
 import { WISPS } from './galaxy6-wisps.ts';
 
@@ -433,7 +433,7 @@ void main() {
  * of that row, and only these are counted. One cluster in eight holds together: what of its light is not drawn star by
  * star shines, by a half and less with age, as one point at its place.
  */
-const YOUNG = `
+const YOUNG = `${HELD}
 #ifdef OWN
 uniform float u_fewer; uniform vec2 u_seenTo;
 #define HIGH (0.4 * u_seenTo.x + u_seenTo.y)
@@ -441,17 +441,17 @@ uniform float u_fewer; uniform vec2 u_seenTo;
 #define HIGH 0.4
 #endif
 uniform highp sampler2D u_list; uniform highp usampler2D u_keys; uniform ivec2 u_row; uniform vec3 u_young; uniform float u_size, u_loose;
-struct Group { vec4 c; uint key; float age, suns, off; vec2 seen; };
+struct Group { vec4 c; uint key; float age, suns, off, stray; vec2 seen; };
 bool group(ivec2 at, out Group g) {
   if (at.x >= u_row.x || at.y * u_row.x + at.x >= u_row.y) return false;
-  g.c = texelFetch(u_list, at, 0); uvec2 m = texelFetch(u_keys, at, 0).xy; g.age = uintBitsToFloat(m.x); g.key = m.y;
+  g.c = texelFetch(u_list, at, 0); uvec2 m = texelFetch(u_keys, at, 0).xy; g.stray = uintBitsToFloat(m.x); g.age = ageIn(g.stray); g.stray = strayIn(g.stray); g.key = m.y;
 #ifdef OWN
   if (part(hsh(int(g.key), 5, 9, 5005u)) > u_fewer) return false;          // (a faint galaxy has fewer of them)
 #endif
   float e = clamp((u_young.x - length(g.c.xy)) / u_young.y, 0.0, 1.0); g.suns = e * e * (3.0 - 2.0 * e) * u_young.z * g.c.w * 64.0; if (g.suns <= 0.0) return false;
   vec4 l = lawAt(4, log(g.age), LN_AGE); g.seen = l.xy; g.off = l.z * g.suns; g.off = holds(g.key) ? g.off * one(g.age) : 0.0; if (g.off <= ONE_LEAST) g.off = 0.0; return true;
 }
-float wideOf(float age) { return min(0.026 + 0.0015 * age, 0.30) / u_loose; }          // how far a loose group's stars stand from its middle: some 80 pc across when born; they drift apart until nothing of the group is left
+float wideOf(Group g) { return min(min(0.026 + 0.0015 * g.age, 0.30) / u_loose, g.stray); }          // how far a loose group's stars stand from its middle: some 80 pc across when born; they drift apart until nothing of the group is left
 float standing(uint key, int k) { return part(hsh(int(key), k, 1, 5001u)); }
 int upTo(float x, int all, uint key) { x = clamp(x, 0.0, 1.0) * float(all); int k = int(x); return k >= all ? all : k + (standing(key, k) < x - float(k) ? 1 : 0); }
 // of a bin's stars, the heaviest first: how many are to be seen, from which on
@@ -464,7 +464,7 @@ int shining(Group g, int b, out int from, out int all, out uint key) {
 export const COUNT_YOUNG_FS = `${PHOTO_HEAD}${CHANCE}${CLUMPS}${LAWS}${YOUNG}${SEEN}
 out uvec4 o;
 uint of(ivec2 at) {
-  Group g; if (!group(at, g)) return 0u; if (!seen(g.c.xyz - vec3(0.0, 0.0, HIGH), g.c.xyz + vec3(0.0, 0.0, HIGH), 3.0 * wideOf(g.age))) return 0u;
+  Group g; if (!group(at, g)) return 0u; if (!seen(g.c.xyz - vec3(0.0, 0.0, HIGH), g.c.xyz + vec3(0.0, 0.0, HIGH), 3.0 * wideOf(g))) return 0u;
   int n = g.off > 0.0 ? 1 : 0, from, all; uint key; for (int b = 14; b >= 0; b--) n += shining(g, b, from, all, key); return uint(n);
 }
 void main() { ivec2 c = ivec2(gl_FragCoord.xy) * 2; o.x = of(c); o.y = o.x + of(c + ivec2(1, 0)); o.z = o.y + of(c + ivec2(0, 1)); o.w = o.z + of(c + ivec2(1, 1)); }`;
@@ -496,7 +496,7 @@ void main() {
   // half of a cluster that holds stands close together; the others have spread, in clumps within clumps, more with age
   if (lot(s) < (holds(g.key) ? 0.6 : 0.04) * exp(-g.age / 60.0)) { float r = 0.0022 / u_size * (0.6 + 0.12 * sqrt(min(g.c.w, 60.0))) * exp(0.5 * round_(s)); p += r * vec3(round_(s), round_(s), round_(s)); }
   else {
-    float w = wideOf(g.age); p.xy += w * strewn(g.key, own); p.z = g.c.z + plane(p.xy) + 0.5 * min(w, 0.05 / u_size) * (bell(hsh(int(g.key), int(6.0 * un(own, 0)), 7100, 7300u), 4) + round_(s));
+    float w = wideOf(g); p.xy += w * strewn(g.key, own); p.z = g.c.z + plane(p.xy) + 0.5 * min(w, 0.05 / u_size) * (bell(hsh(int(g.key), int(6.0 * un(own, 0)), 7100, 7300u), 4) + round_(s));
   }
   if (!inPicture(p, at)) { gone(); return; }
   lay(p, at, exp(2.3025851 * (vec3(0.4 * (V.y - 0.9), 0.0, -0.4 * (V.z - 0.55)) - 0.4 * (V.x - 4.83))) * (u_kept * (0.35 + 0.65 * min(g.age / 4.0, 1.0))) * u_glare, 1.0);

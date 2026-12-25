@@ -2,7 +2,7 @@
 // photograph is made in. The map's view takes them from here (galaxy6-view.ts), and every other picture
 // (galaxy6-final.ts).
 import { type Card6, doJobs, guessMakeCosts, type MakeJob, type MakeKind, type MakePart, type Pic } from './galaxy6-card.ts';
-import { freeLifted, type Lifted6, liftedMap, liftedRoom, liftJobs, metJobs, veilOf } from './galaxy6-lifted.ts';
+import { freeLifted, type Lifted6, liftedOf, liftedRoom, liftJobs, metJobs, veilOf } from './galaxy6-lifted.ts';
 import { type Born6, type Fine6, hazeJobs, lightJob } from './galaxy6-make.ts';
 import { faintestYoung, farther, small6 } from './galaxy6-light.ts';
 import { Making6, type Staged6 } from './galaxy6-making.ts';
@@ -14,6 +14,8 @@ import { Tone6 } from './galaxy6-photo-tone.ts';
 import { groundKey, type Plan6 } from './galaxy6-plan.ts';
 import { RADIUS } from './galaxy6-settings.ts';
 import { type Fine6Soft, Soft6, type SoftMaps6 } from './galaxy6-soft.ts';
+import { coveredIn } from './galaxy6-touches.ts';
+import { olderJobs } from './galaxy6-touches-make.ts';
 import { burstIn, eyeKey, eyeMoved, heightsAbout, measured, METERED, type Meter6 } from './galaxy6-view-eye.ts';
 import { COARSER_FS } from './galaxy6-view-glsl.ts';
 import { askGround, askSoft, birthsWork, type Kept6 } from './galaxy6-view-work.ts';
@@ -96,7 +98,7 @@ export class Ready6 {
   private meterAt(which: readonly number[]): PhotoJob[] {
     if (!which.length) return [];
     const { card, h } = this, gl = card.gl, rays = atUsual(this.coarse[1] ?? this.coarse[0] ?? h);
-    const smooth = { ...leftOf({ old: 9, aged: 9, young: h.faintest }, 0, h.facts.thrown) };
+    const smooth = { ...leftOf({ old: 9, aged: 9, young: h.faintest }, 0, h.facts.thrown) }, painted = coveredIn(this.s);
     return [
       ...which.flatMap((i) => {
         this.met.add(i);
@@ -104,7 +106,7 @@ export class Ready6 {
         const by = this.faint && METERED[i] ? 4 : 1, w = Math.round(479 / by), high = 280 / by, light = card.pic(w, high, gl.RGBA16F, false), through = card.pic(w, high, gl.RGBA8, false);
         return [
           raysJob(card, rays, longLens(METERED[i], -60, 0, w, high), this.faint ? { ...PLAIN_LOOK, dust: SOFT_DUST[i] } : PLAIN_LOOK, smooth, { light, through }),
-          ...card.back(light, (a) => { const m = measured(a, w, high, h.facts.print, by, burstIn(h.facts.burst, METERED[i], high)); this.meter.level[i] = m.level; this.meter.share[i] = m.share; }).map((j): PhotoJob => ({ ...j, kind: 'count' })),
+          ...card.back(light, (a) => { const m = measured(a, w, high, h.facts.print, by, burstIn(h.facts.burst, METERED[i], high), painted && { plane: painted, lat: METERED[i] }); this.meter.level[i] = m.level; this.meter.share[i] = m.share; }).map((j): PhotoJob => ({ ...j, kind: 'count' })),
           once(() => card.free(light, through)),
         ];
       }),
@@ -115,7 +117,7 @@ export class Ready6 {
     const { card } = this, gl = card.gl, m = this.making.made!, n = Math.round(Math.sqrt(lights.length / 4)), pic = card.pic(n, n, gl.RGBA16F, true, lights); this.s = s;
     // (its plain numbers are one list for all its coarser gas)
     Object.assign(this.h.facts, heldOf(m, s).facts); for (const q of [this.few, this.all]) if (q) q.deep = ''; this.met.clear();
-    return begun<Jobs6[number]>([lightJob(card, s, pic, m.light, m.ly), once(() => card.free(pic)), ...this.meterAt(METERED.map((_, i) => i))]);
+    return begun<Jobs6[number]>([lightJob(card, s, pic, m.light, m.ly), ...olderJobs(card, s, m.light), once(() => card.free(pic)), ...this.meterAt(METERED.map((_, i) => i))]);
   }
   /** What of the exposure a view needs and is not known yet: the two heights it lies between. */
   metering(e: Eye6): PhotoJob[] { return this.faint ? this.meterAt(heightsAbout(e).filter((i) => !this.met.has(i))) : []; }
@@ -123,7 +125,7 @@ export class Ready6 {
   lift(): { list: Jobs6; at: { n: number } } {
     if (this.lifting) return this.lifting;
     const { card, s } = this, m = this.making.made!, body = this.body = liftedRoom(card, s), on = this.lifting = { list: [] as Jobs6, at: { n: 0 } };
-    on.list.push(...begun(liftJobs(card, s, m.more, liftedMap(s, m.dust, m.births.recent), body)), once(() => { for (const b of [this.h, ...this.coarse]) b.lifted = body; this.lifting = null; }));
+    on.list.push(...begun(liftJobs(card, s, m.more, liftedOf(s, m), body)), once(() => { for (const b of [this.h, ...this.coarse]) b.lifted = body; this.lifting = null; }));
     return on;
   }
   /** Lets go of it again. */

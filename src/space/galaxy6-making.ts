@@ -7,6 +7,7 @@ import { flowsOf, warmLaw } from './galaxy6-flow.ts';
 import { faintestYoung, farther, small6 } from './galaxy6-light.ts';
 import * as M from './galaxy6-make.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
+import { olderJobs, paintsOf, wholeJobs } from './galaxy6-touches-make.ts';
 
 /** Cells a side of the map of how wide the pink clouds are. */
 const CLOUDS = 768;
@@ -31,7 +32,7 @@ export interface Made6 {
   /** The disc's slow warp, which stars and gas share (galaxy6-make.ts, `discWarp`; units of the plan). */
   warp: readonly [number, number, number, number];
   /** What a haze for another nearness, and the gas above the layer, are laid by; the dust's column (WEIGH cells a side), the clusters on the processor. */
-  more: Pic; dust: Float32Array; births: M.Born6;
+  more: Pic; dust: Float32Array; births: M.Born6; /** (D3023) The dust's column of the galaxy's own gas alone, where gas is painted by hand. */ mine?: Float32Array;
   /** What finer pieces are laid by close in (galaxy6-near.ts; only if asked for): the cold gas's wide wings; the diffuse gas as a sheet of its own (its dust's column, height and depth; its column before any hole); the broad part of all the dust as one (its column, height and depth) and of the glow; the broad column; the smooth pictures the gas's contrast is measured against (`meanBy`: how much of them the map takes). */
   close: { wings: Pic; wide: Pic; deep: Pic; broad: Pic; mean: Pic; power: Pic; meanBy: number } | null;
 }
@@ -89,8 +90,15 @@ export class Making6 extends Staged6 {
     super(card);
     const gl = card.gl, { gas: N, warm: few, past: old, lights: wide } = o.fine ?? M.WHOLE, cell = (2 * EXT) / N, faintest = faintestYoung(o.pc * farther(s.unit), small6(s.unit)), keep = (p: Pic): Pic => this.keep(p), let_ = (...p: Array<Pic | undefined>): void => this.letGo(...p), four = (a: Float32Array | Uint16Array): Pic => this.four(a);
     let plan: Pic, sheet: Pic, more: Pic, lights: Pic, bends: Pic, cold: Pic, warm: Pic, gas: Pic, a: M.Gas6, column: Pic, broad: Pic, holes: Pic, light: Pic, smooth: Pic, haze: Pic, list: M.List6, clouds: Pic, wings: Pic, diffuse: Pic, deeply: Pic;
-    let now: GasMap, born: M.Born6, wait: MakeJob[], glow = 0, dust: Float32Array;
-    const past: GasMap[] = [], ground = (): M.Ground6 => ({ plan, sheet, more, bends });
+    let now: GasMap, born: M.Born6, wait: MakeJob[], glow = 0, dust: Float32Array, mine: Float32Array | undefined, stood = false;
+    const past: GasMap[] = [], ground = (): M.Ground6 => ({ plan, sheet, more, bends }), paints = paintsOf(s);
+    // (the thin wide wings of the cold gas's threads, for the finer pieces)
+    const wing = (): MakeJob[] => { const raw = card.pic(few, few, gl.R16F, false), tmp = card.pic(few, few, gl.R16F, false); wings = keep(card.pic(few, few, gl.R16F, true)); return [M.meanJob(card, cold, 0, raw), ...M.blurJobs(card, raw, tmp, wings, [(s.sheet.wing[1] * few) / (2 * EXT), 0, 0, 0]), card.once(() => card.free(raw, tmp))]; };
+    // (the gas about each place; the holes the young have blown, and their light on the gas)
+    const spots = (l: M.List6): MakeJob[] => {
+      const tmp = card.pic(few, few, gl.R16F, false); if (!stood) { stood = true; broad = keep(card.pic(few, few, gl.R16F, true)); holes = keep(card.pic(N, N, gl.R16F, false)); light = keep(card.pic(N, N, gl.R16F, true)); }
+      return [...M.blurJobs(card, column, tmp, broad, [(0.15 * few) / (2 * EXT), 0, 0, 0]), card.once(() => card.free(tmp)), ...M.spotJobs(card, s, l, holes, light, born.norm)];
+    };
     this.stages = [
       ['fine gas', 0.33, () => {
         plan = four(f.plan); sheet = four(f.sheet); more = four(f.more); lights = four(f.lights); const b = Math.round(Math.sqrt(f.bends.length / 2)); bends = keep(card.pic(b, b, gl.RG16F, true, f.bends));
@@ -108,8 +116,7 @@ export class Making6 extends Staged6 {
       }],
       ['threads', 0.05, () => {
         gas = keep(card.pic(N, N, gl.RGBA16F, true)); a = M.gasPics(card, s, N, warm); for (const p of [a.gas, a.mean, a.power]) keep(p);
-        const wing = (): MakeJob[] => { const raw = card.pic(few, few, gl.R16F, false), tmp = card.pic(few, few, gl.R16F, false); wings = keep(card.pic(few, few, gl.R16F, true)); return [M.meanJob(card, cold, 0, raw), ...M.blurJobs(card, raw, tmp, wings, [(s.sheet.wing[1] * few) / (2 * EXT), 0, 0, 0]), card.once(() => card.free(raw, tmp))]; };
-        return [...M.threadJobs(card, s, cold, gas, a), ...(o.close ? wing() : []), card.once(() => let_(cold))];
+        return [...M.threadJobs(card, s, cold, gas, a), ...(paints.length ? [] : [...(o.close ? wing() : []), card.once(() => let_(cold))])];
       }],
       ['column', 0.02, () => {
         column = keep(card.pic(few, few, gl.R16F, false));
@@ -130,13 +137,19 @@ export class Making6 extends Staged6 {
       ['smooth lights', 0.01, () => {
         smooth = keep(card.pic(wide, wide, gl.RGBA16F, true));
         wait = card.meanwhile<Clusters6 | M.Born6>(() => work.known ?? work.births(now, past), (c) => { born = 'list' in c ? c : M.packed(s, c); list = M.listPics(card, born); keep(list.list); keep(list.keys); });
-        return [wait[0], M.lightJob(card, s, lights, smooth, o.ly), card.once(() => let_(lights))];
+        return [wait[0], M.lightJob(card, s, lights, smooth, o.ly), ...olderJobs(card, s, smooth), card.once(() => let_(lights))];
       }],
       ['births', 0.07, () => [wait[1], card.once(() => { past.length = 0; })]],
-      ['holes and light', 0.02, () => {
-        const tmp = card.pic(few, few, gl.R16F, false); broad = keep(card.pic(few, few, gl.R16F, true)); holes = keep(card.pic(N, N, gl.R16F, false)); light = keep(card.pic(N, N, gl.R16F, true));
-        return [...M.blurJobs(card, column, tmp, broad, [(0.15 * few) / (2 * EXT), 0, 0, 0]), card.once(() => { card.free(tmp); let_(column); }), ...M.spotJobs(card, s, list, holes, light, born.norm)];
-      }],
+      // (D3023: what is painted by hand is laid when the births have been told from the galaxy's own gas: it changes none of
+      // them. Where gas is lifted above the layer hangs on the galaxy's own dust alone too: so its picture is made first)
+      ...(paints.length ? [['painted', 0.12, () => {
+        const flows = flowsOf(s.flow, cell, s.lot), table = M.tablePic(card, flows);
+        return [
+          ...spots({ ...list, young: born.mine?.young ?? list.young }), M.gasJob(card, s, ground(), a, { broad, holes, light }, gas, o.ly), ...M.dustJobs(card, s, more, gas, smooth, o.ly, (d) => { mine = d; }),
+          ...wholeJobs(card, s, paints, { cold, gas: a, ground: ground(), flows, table, tmp: gas, ly: o.ly, swap: (was, is) => { let_(was); return keep(is); } }), ...(o.close ? wing() : []), card.once(() => { let_(cold); card.free(table); }), M.columnJob(card, s, ground(), a, column),
+        ];
+      }] as Stage6] : []),
+      ['holes and light', 0.02, () => [...spots(list), card.once(() => let_(column))]],
       ['gas picture', 0.06, () => {
         const p = { broad, holes, light }; if (o.close) { diffuse = keep(card.pic(few, few, gl.RGBA16F, true)); deeply = keep(card.pic(few, few, gl.RGBA16F, true)); }
         return [M.gasJob(card, s, ground(), a, p, gas, o.ly), ...(o.close ? [M.gasJob(card, s, ground(), a, p, diffuse, o.ly, true), ...M.broadJobs(card, s, gas, deeply, o.ly)] : []), card.once(() => let_(holes, light, a.gas, warm, sheet, plan, bends, ...(o.close ? [] : [broad, a.mean, a.power])))];
@@ -150,7 +163,7 @@ export class Making6 extends Staged6 {
         return [M.meanJob(card, gas, 3, small), ...M.broughtBack(card, small, (v) => { card.free(small); clouds = keep(card.pic(CLOUDS, CLOUDS, gl.R16F, true, M.cloudWidths(s, v, CLOUDS).map((x) => x * o.ly))); })];
       }],
       ['made', 0, () => {
-        this.made = { ly: o.ly, half: EXT * o.ly, unit: s.unit, gas, clouds, light: smooth, haze, faintest, list, glow, born: born.born, warp: M.discWarp(s), more, dust, births: born, close: o.close ? { wings, wide: diffuse, deep: deeply, broad, mean: a.mean, power: a.power, meanBy: M.meanBy(s, N) } : null };
+        this.made = { ly: o.ly, half: EXT * o.ly, unit: s.unit, gas, clouds, light: smooth, haze, faintest, list, glow, born: born.born, warp: M.discWarp(s), more, dust, ...(mine ? { mine } : {}), births: born, close: o.close ? { wings, wide: diffuse, deep: deeply, broad, mean: a.mean, power: a.power, meanBy: M.meanBy(s, N) } : null };
         return [];
       }],
     ];

@@ -14,6 +14,9 @@ import * as M from './galaxy6-make.ts';
 import { Staged6, type Maps6 } from './galaxy6-making.ts';
 import { youngShare } from './galaxy6-photo-stars.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
+import { areaOf, bornIn, LEVEL6, type Laid6 } from './galaxy6-touches.ts';
+import { LEFT_FS, STARRY_FS, THICK_FS } from './galaxy6-touches-glsl.ts';
+import { olderJobs, paintsOf, squaresJob, wantedValues } from './galaxy6-touches-make.ts';
 
 /** How finely the soft galaxy is made: cells a side of its foundation, of its gas, of its light (a power of two). */
 export interface Fine6Soft { ground: number; gas: number; lights: number }
@@ -69,7 +72,7 @@ void main() { vec2 k = gl_FragCoord.xy / u_size; o = vec4(pow(max(textureLod(u_c
  */
 const YOUNG = (extra: boolean): string => `${HEAD}
 precision highp sampler2DArray;
-uniform sampler2DArray u_expect; uniform sampler2D u_col; uniform float u_dense; uniform int u_times; uniform vec4 u_time[${TIMES}]; uniform vec3 u_give[${TIMES}]; uniform float u_cross, u_last; uniform vec3 u_counts; uniform vec2 u_size;${extra ? ' uniform float u_extra;' : ''} out vec4 o;
+uniform sampler2DArray u_expect; uniform sampler2D u_col; uniform float u_dense; uniform int u_times; uniform vec4 u_time[${TIMES}]; uniform vec3 u_give[${TIMES}]; uniform float u_cross, u_last; uniform vec3 u_counts; uniform vec2 u_size;${extra ? ` uniform vec3 u_extra[${TIMES}];` : ''} out vec4 o;
 void main() {
   vec2 x = gl_FragCoord.xy / u_size * 40.0 - 20.0; float r = length(x); vec3 s = vec3(0.0); o = vec4(0.0); if (r > 20.0) return;
   // (u_time: the group, the age, the level of the map, how much further on the pattern has gone; u_give: what a map's mean of it gives of each)
@@ -77,8 +80,8 @@ void main() {
     int g = int(u_time[n].x); float a = -(u_cross / max(r, 2.0) * u_time[n].y + u_time[n].w), c = cos(a), q = sin(a);
     vec3 at = vec3((vec2(c * x.x - q * x.y, q * x.x + c * x.y) + 20.0) / 40.0, float(g >> 2));
     s += u_give[n] * textureLod(u_expect, at, u_time[n].z)[g & 3] / max(textureLod(u_expect, at, u_last)[g & 3], 1e-9);${extra ? `
-    // (what is born by an amount of its own, and stays where it was born: D3023)
-    s += u_give[n] * u_extra * textureLod(u_expect, vec3(gl_FragCoord.xy / u_size, 3.0), u_time[n].z).x;` : ''}
+    // (what is born by an amount of its own, and stays where it was born: in the rings; in what is painted by hand: D3023)
+    vec3 k = vec3(gl_FragCoord.xy / u_size, 3.0); s += u_give[n] * (u_extra[n].x * textureLod(u_expect, k, u_time[n].z).x + dot(u_extra[n].yz, textureLod(u_expect, k, 0.0).yz));` : ''}
   }
   // (thin gas hardly glows: its glow goes as its density squared)
   float d = textureLod(u_col, gl_FragCoord.xy / u_size, 0.0).x / u_dense; s.y *= d * d / (1.0 + d * d);
@@ -117,11 +120,14 @@ precision highp sampler2DArray;
 uniform sampler2DArray u_src; uniform float u_last, u_thin, u_kept; out vec4 o;
 void main() { ivec3 p = ivec3(ivec2(gl_FragCoord.xy), 0); vec4 a = texelFetch(u_src, p, 0); o = vec4(a.x * u_kept, u_thin * a.y * a.z / max(textureLod(u_src, vec3(0.5, 0.5, 0.0), u_last).y, 1e-12), 0.0, 1.0); }`;
 
-/** What each age gives: `time` and `give` of YOUNG_FS, for a map whose mean is brought to 1. */
-export function givenBy(s: Make6, cell: number): { n: number; time: Float32Array; give: Float32Array; born: number } {
-  const b = s.births, light = clusterLight(-2), time = new Float32Array(TIMES * 4), give = new Float32Array(TIMES * 3), pc = (1000 * s.unit * 2 * EXT) ** 2, map = (2 * EXT) ** 2; let n = 0, born = 0;
+/** The strokes' births as they are laid: how much of each brush's. */
+const starsOf = (s: Make6): Laid6[] => (s.strokes?.list ?? []).flatMap((stroke): Laid6[] => (stroke.what === 'birth' ? [{ stroke, much: [LEVEL6.birth * stroke.strong, 0] }] : stroke.what === 'stars' ? [{ stroke, much: [0, LEVEL6.stars * stroke.strong] }] : []));
+
+/** What each age gives: `time` and `give` of YOUNG_FS, for a map whose mean is brought to 1; `more`: how much is born in the rings, in Star birth's strokes and in those of Stars, against that mean. `mean`: how much of each lies on the map on the mean. */
+export function givenBy(s: Make6, cell: number, mean: readonly [number, number, number] = [0, 0, 0]): { n: number; time: Float32Array; give: Float32Array; more: Float32Array; born: number } {
+  const b = s.births, light = clusterLight(-2), time = new Float32Array(TIMES * 4), give = new Float32Array(TIMES * 3), more = new Float32Array(TIMES * 3), pc = (1000 * s.unit * 2 * EXT) ** 2, map = (2 * EXT) ** 2; let n = 0, born = 0;
   for (let g = 0; g < AGES.length - 1; g++) {
-    const a0 = AGES[g], a1 = AGES[g + 1], each = g < 5 ? 2 : 3, clusters = manyIn(s, g) / each;
+    const a0 = AGES[g], a1 = AGES[g + 1], each = g < 5 ? 2 : 3, clusters = manyIn(s, g) / each, own = [(ridgeOf(s) * map) / b.clusters, ...(mean[1] || mean[2] ? [bornIn(s, 'birth', g, manyIn(s, g)), bornIn(s, 'stars', g, manyIn(s, g))] : [0, 0])];
     for (let i = 0; i < each; i++, n++) {
       // (of a bell cut in three equal parts the outer two lie at 1.09 of its spread)
       const a = a0 + ((a1 - a0) * (i + 0.5)) / each, veil = 0.35 + 0.65 * Math.min(a / 4, 1), suns = clusters * meanMass(b.heavy) * SUNS, on = each > 2 ? [1.09, -1.09, 0][(i + g) % 3] : 0;
@@ -129,10 +135,10 @@ export function givenBy(s: Make6, cell: number): { n: number; time: Float32Array
       // (a cluster's glow: how strong it is, and how wide)
       const glow = a < s.glow.age ? (1 - a / s.glow.age) ** 0.6 * (0.5 + a / 8) ** 2 : 0;
       give.set([(suns * along(a, AGES_LIT, light.total) * veil) / pc, (glow * (a1 - a0)) / each, a < s.dust.holeAge ? (clusters / map) * holeOf(s, a) : 0], n * 3);
-      if (a < 10) born += suns / 1e7;
+      more.set(own, n * 3); if (a < 10) born += (suns * (1 + own.reduce((t, v, i) => t + v * mean[i], 0))) / 1e7;
     }
   }
-  return { n, time, give, born };
+  return { n, time, give, more, born };
 }
 /** How much gas a young cluster of an age takes away, as an area (units squared) empty of it: the mean over their masses. */
 function holeOf(s: Make6, a: number): number {
@@ -147,9 +153,9 @@ export interface SoftMaps6 extends Maps6 { top: number; uneven: ReadonlyArray<Fl
 export class Soft6 extends Staged6 {
   constructor(card: Card6, s: Make6, f: SoftMaps6, o: { ly: number; pc: number; fine?: Fine6Soft }) {
     super(card);
-    const gl = card.gl, { gas: N, lights: L } = o.fine ?? SOFT, D = (2 * EXT) / N, last = Math.log2(L), faintest = faintestYoung(o.pc * farther(s.unit), small6(s.unit)), given = givenBy(s, (2 * EXT) / L), pc2 = (1000 * s.unit * 2 * EXT) ** 2;
-    // (births by an amount of their own, against the mean of the galaxy's)
-    const extra = f.born ? (ridgeOf(s) * (2 * EXT) ** 2) / s.births.clusters : 0; given.born *= 1 + extra * (f.born?.mean ?? 0);
+    const gl = card.gl, { gas: N, lights: L } = o.fine ?? SOFT, D = (2 * EXT) / N, last = Math.log2(L), faintest = faintestYoung(o.pc * farther(s.unit), small6(s.unit)), pc2 = (1000 * s.unit * 2 * EXT) ** 2;
+    // (births by an amount of their own: the rings'; what is painted by hand, D3023)
+    const starry = starsOf(s), painted = paintsOf(s), extra = !!f.born || starry.length > 0, over = (k: 0 | 1): number => starry.reduce((t, l) => t + l.much[k] * areaOf(l.stroke), 0) / (2 * EXT) ** 2, given = givenBy(s, (2 * EXT) / L, [f.born?.mean ?? 0, over(0), over(1)]);
     const pass = (into: Pic, fs: string, values: Parameters<Card6['pass']>[4], weight = 1, layer = 0): MakeJob<MakeKind> => card.pass('cells', into, FULL_VS, fs, values, weight, layer), one = (p: Pic): Pic => this.keep(p), cellOf = (n: number): number => (2 * EXT) / n;
     let plan: Pic, sheet: Pic, more: Pic, lights: Pic, bends: Pic, column: Pic, young: Pic, gas: Pic, haze: Pic, light: Pic;
     this.stages = [
@@ -170,12 +176,15 @@ export class Soft6 extends Staged6 {
         const births = { u_col: column, u_more: more, u_power: s.births.power, u_top: f.top }, apart = (g: number): number => s.births.uneven * Math.max(1 - (AGES[Math.min(g, 9)] + AGES[Math.min(g + 1, 10)]) / 500, 0.6), sum = (LINE * LINE_SEEN * given.born) / pc2, loose = M.looseIn(s);
         return [
           pass(free, FREE_FS, () => ({ ...births, u_size: [few, few] })), ...M.blurJobs(card, free, tmp, broad, [0.45 / cellOf(few), 0, 0, 0]),
-          ...[0, 1, 2].map((l) => pass(expect, EXPECT_FS, () => ({ ...births, u_freed: freed(s), u_uneven: uneven[l], u_broad: broad, u_apart: [0, 1, 2, 3].map((c) => apart(l * 4 + c)) }), 2, l)), ...(born ? [pass(expect, RINGED_FS, () => ({ u_born: born, u_size: [L, L] }), 1, 3)] : []), card.once(() => { card.meaned(expect); card.free(free, tmp, born); }),
-          pass(young, extra ? YOUNG_MORE_FS : YOUNG_FS, () => ({ ...(extra ? { u_extra: extra } : {}), u_expect: expect, u_col: column, u_dense: DENSE, u_times: given.n, u_time: given.time, u_give: given.give, u_cross: (SPIN * s.births.cross) / 0.2, u_last: last, u_counts: [...s.births.lightOut, s.births.light], u_size: [L, L] }), 24), card.once(() => card.meaned(young)),
+          ...[0, 1, 2].map((l) => pass(expect, EXPECT_FS, () => ({ ...births, u_freed: freed(s), u_uneven: uneven[l], u_broad: broad, u_apart: [0, 1, 2, 3].map((c) => apart(l * 4 + c)) }), 2, l)), ...(born ? [pass(expect, RINGED_FS, () => ({ u_born: born, u_size: [L, L] }), 1, 3)] : []),
+          ...squaresJob(card, expect, STARRY_FS, starry, 'add', undefined, 3), card.once(() => { card.meaned(expect); card.free(free, tmp, born); }),
+          // (what is painted of gas, once the galaxy's own births have been told from its own)
+          ...painted.flatMap(({ clear, list }) => (clear ? squaresJob(card, column, LEFT_FS, list, 'times') : squaresJob(card, column, THICK_FS, list, 'add', () => wantedValues(s, { sheet, more }, o.ly, LEAVES)))),
+          pass(young, extra ? YOUNG_MORE_FS : YOUNG_FS, () => ({ ...(extra ? { u_extra: given.more } : {}), u_expect: expect, u_col: column, u_dense: DENSE, u_times: given.n, u_time: given.time, u_give: given.give, u_cross: (SPIN * s.births.cross) / 0.2, u_last: last, u_counts: [...s.births.lightOut, s.births.light], u_size: [L, L] }), 24), card.once(() => card.meaned(young)),
           pass(gas, DUST_FS, () => ({ ...M.laidValues(s, { sheet, more }), ...M.toldValues(s, o.ly), u_col: column, u_young: young, u_leaf: M.LEAVES, u_leaves: LEAVES, u_deep: M.threads(s, cellOf(M.FINE)).deep, u_threaded: THREADED, u_glow: (1 - loose) * sum, u_last: last }), 4),
           pass(thin, THIN_FS, () => ({ u_gas: gas, u_young: young, u_far: thinFar(s.unit).map((v) => Math.log2((1.5 * v) / cellOf(L))), u_last: last, u_full: Math.max(FULL, crowded(s)), u_half: HALF * 0.1 }), 3), card.once(() => card.meaned(thin)),
           pass(haze, HAZE_FS, () => ({ u_src: thin, u_last: last, u_thin: loose * sum, u_kept: 1 - (1 - s.thrown.share) * youngShare(faintest) }), 2),
-          M.lightJob(card, s, lights, light, o.ly),
+          M.lightJob(card, s, lights, light, o.ly), ...olderJobs(card, s, light),
         ];
       }],
       ['made', 0, () => {

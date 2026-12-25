@@ -182,6 +182,26 @@ export class Card6 {
       },
     };
   }
+  /**
+   * Squares without data laid over a picture (`units` of them, two triangles each; what the picture holds stays): added to
+   * it, or it times them, or the greater of the two.
+   */
+  squares<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, units: number, values: () => Record<string, Value>, how: 'add' | 'times' | 'most' = 'add', weight = 1, layer = 0): MakeJob<K> {
+    const gl = this.gl;
+    return {
+      kind, units, step: 1, weight, ready: () => this.ahead(vs, fs),
+      draw: (from, n) => {
+        if (!n) return;
+        const prog = this.program(vs, fs);
+        this.into(target, layer);
+        this.use(prog, values());
+        gl.bindVertexArray(this.none);
+        gl.enable(gl.BLEND); gl.blendEquation(how === 'most' ? gl.MAX : gl.FUNC_ADD); if (how === 'times') gl.blendFunc(gl.ZERO, gl.SRC_COLOR); else gl.blendFunc(gl.ONE, gl.ONE);
+        gl.drawArrays(gl.TRIANGLES, from * 6, n * 6);
+        gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
+      },
+    };
+  }
   /** A program over a whole picture, some rows at a time. */
   pass<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, values: () => Record<string, Value>, weight = 1, layer = 0): MakeJob<K> {
     const gl = this.gl;

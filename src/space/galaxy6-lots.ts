@@ -65,6 +65,16 @@ export function pn(x: number, y: number, z: number, s: number): number {
   return v * NOISE_NORM;
 }
 
+/** The same with its slope (the card's `pnd`): the noise, then how it rises along x, y and z, into `o`. */
+export function pnd(x: number, y: number, z: number, s: number, o: Float64Array): void {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = [x - i, y - j, z - k], u = f.map((v) => v * v * v * (v * (v * 6 - 15) + 10)), du = f.map((v) => 30 * v * v * (v - 1) * (v - 1)); o.fill(0);
+  for (let c = 0; c < 8; c++) {
+    const a = c >> 2, b = (c >> 1) & 1, e = c & 1, h = hsh(i + a, j + b, k + e, s), g0 = (h & 1023) - 511.5, g1 = ((h >>> 10) & 1023) - 511.5, g2 = ((h >>> 20) & 1023) - 511.5, d = g0 * (f[0] - a) + g1 * (f[1] - b) + g2 * (f[2] - e);
+    const wx = a ? u[0] : 1 - u[0], wy = b ? u[1] : 1 - u[1], wz = e ? u[2] : 1 - u[2], w = wx * wy * wz; o[0] += w * d; o[1] += w * g0 + (a ? du[0] : -du[0]) * wy * wz * d; o[2] += w * g1 + wx * (b ? du[1] : -du[1]) * wz * d; o[3] += w * g2 + wx * wy * (e ? du[2] : -du[2]) * d;
+  }
+  for (let c = 0; c < 4; c++) o[c] *= NOISE_NORM;
+}
+
 /** A turning in space (three rows of three, at right angles) from a key: how a size of flow lies to the disc. */
 export function turningOf(a: number, b: number, s: number): Float64Array {
   const v = Array.from({ length: 9 }, (_, n) => gauss(a, b, 2 * n, s));

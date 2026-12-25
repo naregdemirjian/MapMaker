@@ -150,7 +150,7 @@ export const birthsOf = (s: Make6, g: BirthGround, now: GasMap, past: readonly G
  * others about it. (The kit gave each a parent out of all; here the parent draws its own by its key, so that a change in
  * one place moves nothing in another.)
  */
-function together(s: Make6, c: Clusters6, from: number, to: number, cap: number): Clusters6 {
+export function together(s: Make6, c: Clusters6, from: number, to: number, cap: number): Clusters6 {
   const b = s.births, lot = s.lot * 1000 + 2500, all: number[] = [], Q = 128, h = new Float32Array(Q * Q), cellOf = (v: number): number => Math.min(Math.max(Math.floor(((v + EXT) / (2 * EXT)) * Q), 0), Q - 1);
   // (all of the first three groups, and those of the fourth under 15 million years)
   for (let i = 0; i < to; i++) if (i < from || c.age[i] < TOGETHER) all.push(i);

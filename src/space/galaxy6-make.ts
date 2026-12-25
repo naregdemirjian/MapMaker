@@ -168,7 +168,7 @@ export const spotValues = (s: Make6, l: Pick<List6, 'list' | 'keys' | 'wide'>, w
     : { u_what: 1, u_fades: s.births.lightOut, u_size: s.glow.reach, u_age: s.glow.age, u_least: s.glow.least, u_steep: s.glow.steep, u_hollow: s.glow.hollow, u_core: s.glow.core, u_burst: s.births.burst, u_burstL: s.births.burstL, u_norm: norm }),
 });
 /** Clusters as plain lists: places (units), masses, ages (million years); each one's key. */
-export interface Listed6 { n: number; x: ArrayLike<number>; y: ArrayLike<number>; z: ArrayLike<number>; mass: ArrayLike<number>; age: ArrayLike<number>; key: ArrayLike<number> }
+export interface Listed6 { n: number; x: ArrayLike<number>; y: ArrayLike<number>; z: ArrayLike<number>; mass: ArrayLike<number>; age: ArrayLike<number>; key: ArrayLike<number>; /** (D3023) Painted ones: what is added to their age as it is kept, which says how far their stars may stray (galaxy6-touches.ts, `heldBy`). */ held?: ArrayLike<number> }
 /** Births come in bursts, stretch by stretch of an arm: how much more or less of the very young is here (the card's SPOT_VS has the same). */
 export const burstAt = (s: Make6, x: number, y: number): number =>
   Math.exp(s.births.burst * (0.85 * pn(x / s.births.burstL + 3.3, y / s.births.burstL + 6.1, 0.5, s.lot + 960) + 0.55 * pn(x / (0.4 * s.births.burstL) + 3.3, y / (0.4 * s.births.burstL) + 6.1, 0.5, s.lot + 961)) - 0.5 * s.births.burst ** 2);
@@ -183,17 +183,17 @@ export function burstNorm(s: Make6, c: Listed6, n = c.n): number {
  * All the clusters as the card takes them (`wide` to a row: places, height and mass; age and key), and what the making asks
  * of them: Suns born a year, `burstNorm`, the masses of those of 3 to 60 million years (WEIGH cells a side).
  */
-export interface Born6 { n: number; young: number; list: Float32Array; keys: Uint32Array; born: number; norm: number; recent: Float32Array }
+export interface Born6 { n: number; young: number; list: Float32Array; keys: Uint32Array; born: number; norm: number; recent: Float32Array; /** (D3023) Where some are painted: how many of the young, the first of them, are the galaxy's own; `recent` of its own alone. */ mine?: { young: number; recent: Float32Array } }
 /** Clusters to a row of their list. */
 export const WIDE = 1024;
-export function packed(s: Make6, c: Listed6 & { young: number }): Born6 {
-  const high = Math.max(Math.ceil(c.n / WIDE), 1), list = new Float32Array(WIDE * high * 4), keys = new Uint32Array(WIDE * high * 2), age = new Float32Array(keys.buffer), k = WEIGH / (2 * EXT), recent = new Float32Array(WEIGH * WEIGH);
+export function packed(s: Make6, c: Listed6 & { young: number; /** Of the young, the first so many are the galaxy's own (the others painted). */ mine?: number }): Born6 {
+  const high = Math.max(Math.ceil(c.n / WIDE), 1), list = new Float32Array(WIDE * high * 4), keys = new Uint32Array(WIDE * high * 2), age = new Float32Array(keys.buffer), k = WEIGH / (2 * EXT), recent = new Float32Array(WEIGH * WEIGH), own = c.mine === undefined ? null : new Float32Array(WEIGH * WEIGH);
   for (let i = 0; i < c.n; i++) {
-    list[i * 4] = c.x[i]; list[i * 4 + 1] = c.y[i]; list[i * 4 + 2] = c.z[i]; list[i * 4 + 3] = c.mass[i]; age[i * 2] = c.age[i]; keys[i * 2 + 1] = c.key[i];
+    list[i * 4] = c.x[i]; list[i * 4 + 1] = c.y[i]; list[i * 4 + 2] = c.z[i]; list[i * 4 + 3] = c.mass[i]; age[i * 2] = c.age[i] + (c.held?.[i] ?? 0); keys[i * 2 + 1] = c.key[i];
     if (c.age[i] <= 3 || c.age[i] >= 60) continue;
-    const u = Math.floor((c.x[i] + EXT) * k), v = Math.floor((c.y[i] + EXT) * k); if (u >= 0 && v >= 0 && u < WEIGH && v < WEIGH) recent[v * WEIGH + u] += c.mass[i];
+    const u = Math.floor((c.x[i] + EXT) * k), v = Math.floor((c.y[i] + EXT) * k); if (u >= 0 && v >= 0 && u < WEIGH && v < WEIGH) { recent[v * WEIGH + u] += c.mass[i]; if (own && !c.held?.[i]) own[v * WEIGH + u] += c.mass[i]; }
   }
-  return { n: c.n, young: c.young, list, keys, born: bornAYear(s, c), norm: burstNorm(s, c, c.young), recent };
+  return { n: c.n, young: c.young, list, keys, born: bornAYear(s, c), norm: burstNorm(s, c, c.mine ?? c.young), recent, ...(own ? { mine: { young: c.mine!, recent: own } } : {}) };
 }
 /** The clusters on the card. */
 export function listPics(card: Card6, c: Born6): List6 {
@@ -233,6 +233,13 @@ export const CROWDED = 0.06;
 export const looseIn = (s: Make6): number => LINE_THIN * (1 - Math.max(0.6 * s.births.born[0], 0.85 * small6(s.unit)));
 /** What was weighed: the picture's Suns a square parsec for a glow of 1; the dust's column (WEIGH cells a side). */
 export interface Weighed { glow: number; dust: Float32Array }
+/** What tells how rich in dust the gas is. */
+const richly = (s: Make6, more: Pic, gas: Pic, ly: number): Record<string, Value> => ({ u_zgrad: s.dust.grade, u_dustOut: s.dust.out, u_dustFade: s.dust.fade, u_kappa: s.dust.kappa, u_clear: s.dust.clear, u_ly: ly, u_more: more, u_gas: gas });
+/** The dust's column of a gas picture alone, as it is weighed (`Weighed`; `like`: a picture as large as the haze's). */
+export function dustJobs(card: Card6, s: Make6, more: Pic, gas: Pic, like: Pic, ly: number, then: (dust: Float32Array) => void): MakeJob[] {
+  const small = card.pic(WEIGH, WEIGH, card.gl.RGBA32F, false), k = like.w / WEIGH;
+  return [card.pass('cells', small, GLSL.FULL_VS, GLSL.GLEAN_FS, () => ({ ...richly(s, more, gas, ly), u_soft: like, u_glow: like, u_n: k, u_what: 0 }), 3 * k * k), ...card.back(small, (a) => { card.free(small); then(Float32Array.from({ length: a.length / 4 }, (_, i) => a[4 * i + 3])); })];
+}
 /**
  * The haze: each cluster's light but for the stars brighter than `faintest`, which are drawn; what the dust throws about
  * of those stars' light; hydrogen's thin glow (its amount by law from `born`, the Suns born a year). Anew for each
@@ -242,7 +249,7 @@ export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, b
   const gl = card.gl, n = out.w, d = (2 * EXT) / n, k = n / WEIGH, cell = (PC(s) * 2 * EXT) / n, coarse = ((PC(s) * 2 * EXT) / WEIGH) ** 2, light = clusterLight(faintest), sum = LINE * LINE_SEEN * born, loose = looseIn(s);
   const raw = card.pic(n, n, gl.RGBA16F, false), tmp = card.pic(n, n, gl.RGBA16F, false), soft = card.pic(n, n, gl.RGBA16F, false), small = card.pic(WEIGH, WEIGH, gl.RGBA32F, false);
   const [near, far] = s.thrown.far.map((v) => Math.hypot(v, 0.025) / d), first = Math.min(far, 12), near0 = Math.min(near, 12), step = 3, wide = Math.hypot(0.02 + 0.6 * small6(s.unit), 0.025) / d, wide0 = Math.min(wide, 12), less = Math.min((cell / 12) ** 2, 1);          // (`less`: a small galaxy's cells are so small that a cluster's light in one is more than the picture holds)
-  const rich = { u_zgrad: s.dust.grade, u_dustOut: s.dust.out, u_dustFade: s.dust.fade, u_kappa: s.dust.kappa, u_clear: s.dust.clear, u_ly: ly, u_more: more, u_gas: gas, u_soft: soft };
+  const rich = { ...richly(s, more, gas, ly), u_soft: soft };
   const v = { u_over: Math.min(Math.max(0.8 * (1 - 1.7 * s.unit), 0), 0.6), u_half: 1, u_full: 1, u_half2: 1, u_thrown: 0, u_thin: 0 };
   let glow: Pic | null = null, drawn = 0, weighed: Weighed = { glow: 0, dust: new Float32Array(0) };
   const mean = (a: Float32Array, c: number): number => { let t = 0; for (let i = c; i < a.length; i += 4) t += a[i]; return t / (a.length / 4); };

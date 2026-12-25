@@ -6,7 +6,7 @@ import { askGround, birthsWork } from '../../../../src/space/galaxy6-view-work.t
 import { doJobs, guessMakeCosts } from '../../../../src/space/galaxy6-card.ts';
 import { Making6 } from '../../../../src/space/galaxy6-making.ts';
 import { ALL, guessCosts6, Ready6 } from '../../../../src/space/galaxy6-ready.ts';
-import { freeLifted, liftedMap, liftedRoom, liftJobs } from '../../../../src/space/galaxy6-lifted.ts';
+import { freeLifted, liftedOf, liftedRoom, liftJobs } from '../../../../src/space/galaxy6-lifted.ts';
 import { RADIUS } from '../../../../src/space/galaxy6-settings.ts';
 import { exposureAt } from '../../../../src/space/galaxy6-view-eye.ts';
 import type { Plan6 } from '../../../../src/space/galaxy6-plan.ts';
@@ -30,8 +30,8 @@ async function pieces(g: any, e: any): Promise<void> { for (let n = 0; g.ready.n
 /** As a photograph takes it by the code as it is now: `s` its numbers (what of them the making has read does nothing any more). */
 async function photographed(g: any, s: Plan6['s'], e: any, W: number, H: number, o: { lift?: boolean; meter?: any; look?: any; samples?: number } = {}): Promise<{ bytes: Uint8Array; level: number; ms: number }> {
   const { card, PHOTO } = B, t0 = performance.now(), took = (what: string): void => console.log(`  ${what} ${Math.round(performance.now() - t0)} ms`), m = g.making.made, own = g.ready.heldFor(e), held = { ...PHOTO.heldOf(m, s), gas: own.gas, near: own.near, haze: own.haze, faintest: own.faintest };
-  if (o.lift !== false && PHOTO.showsLifted(e)) { const l = liftedRoom(card, s); await B.run(liftJobs(card, s, m.more, liftedMap(s, m.dust, m.births.recent), l)); held.lifted = l; took('lifted'); }
-  const p = new PHOTO.Photo6(card, held, W, H), look = o.look ?? PHOTO.PLAIN_LOOK, meter = o.meter ?? await B.meterOf(PHOTO.atUsual({ ...held, near: null, lifted: null })); took('metered'); await B.run(p.still(e, look)); took('light');
+  if (o.lift !== false && PHOTO.showsLifted(e)) { const l = liftedRoom(card, s); await B.run(liftJobs(card, s, m.more, liftedOf(s, m), l)); held.lifted = l; took('lifted'); }
+  const p = new PHOTO.Photo6(card, held, W, H), look = o.look ?? PHOTO.PLAIN_LOOK, meter = o.meter ?? await B.meterOf(PHOTO.atUsual({ ...held, near: null, lifted: null }), undefined, undefined, s); took('metered'); await B.run(p.still(e, look)); took('light');
   const x = exposureAt(meter, e); p.tone.level = x.level; p.tone.share = x.share; await B.run(p.tone.develop({ smooth: p.smooth, points: p.points, sky: p.heaven }, look, held.facts)); const bytes = B.readBytes(p.picture); p.free(); freeLifted(card, held.lifted); return { bytes, level: x.level, ms: Math.round(performance.now() - t0) };
 }
 const png = async (name: string, bytes: Uint8Array, W: number, H: number): Promise<void> => { await B.save(`${name}.bin`, bytes); await fetch(`/png/${W}/${H}/${name}.bin`); };
