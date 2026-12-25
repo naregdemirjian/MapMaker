@@ -418,17 +418,18 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   and without height). Better in every view with one sun; over a closed deck under two low suns calmer and a little flat.
   **Still open**: straight down from low orbit the heaps can still be round puffs (the check's own weather); the height
   comes some seconds after the eye. **Started: 5c**, moons, sister worlds, rings, eclipses (D1135 to D1149). Then 6b, 3b.
-- 25 December 2026, 13:35 UTC: **step 5c, the other worlds in a planet's sky: built, proved on Windows, joined** (D1135 to
+- 25 December 2026, 14:05 UTC: **step 5c, the other worlds in a planet's sky: built, proved on Windows, joined** (D1135 to
   D1139; `step5/moons/sheet.jpg`, `more.jpg`). **What the user sees**: on the globe of a planet or moon that is linked to a
   solar system every other world stands in the sky where it is at that moment: moons, the planet a moon goes round, sister
   worlds, lit by every sun, with their phases, as points when small. Their shadows fall on ground, sea, clouds, air and
   rings and on each other, soft as the star is wide, one for each sun. Moons, a giant and rings light the night. The real
   planets have their own moons. A click on a world or its name turns to it; names can be switched off; "Go to" finds the
   next and the last eclipse or passage. A world without neighbours: the same as before, to the last dot. **Speed**
-  (software): four balls a twenty-fifth longer on the move, eight with shadows an eighth. **Windows**: passed (run
-  51790789802), what was there opens as fast. **Faults found and mended**: with "True brightness" and "Everything visible"
-  what the card prepares later never came until something moved (moons; the clouds' height since D1083); rings stood as
-  plain stripes in the first second. **Not good enough**: a world in the sky has one plain colour, a giant is a smooth ball,
+  (software): four balls a twenty-fifth longer on the move, eight with shadows an eighth. **Windows**: passed twice (runs
+  51790789802 and 51794890436, their pictures the same), what was there opens as fast. **Faults found and mended**: with
+  "True brightness" and "Everything visible" what the card prepares later never came until something moved (moons; the
+  clouds' height since D1083); rings stood as plain stripes in the first second; the worlds' names were gone at a second
+  opening of the globe. **Not good enough**: a world in the sky has one plain colour, a giant is a smooth ball,
   until 6b brings its map's picture; on Windows moons come 3 to 7 s after the globe first opens. **A guess**: a real card's
   speed. **For 6b**: Notes, "The other worlds in the sky".
 

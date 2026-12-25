@@ -37,7 +37,7 @@ with the clouds' height, under one sun and under two; two suns, two shadows; the
 sun and two; a shadow on Jupiter; the moon's own face as a crescent. Each is held against the same view without the moon: as much
 of the picture must be darker as plain sums of light and shadow say, 0.7 to 1.35 times that, and nothing lighter.
 
-**Passed** (run 51790789802; its pictures looked at): darker 11.5 % (the sums: 11.5), 95.4 (94.4), 48.9 (47.4), 2.4 (2.2), 5.6
+**Passed** (run 51790789802, and again with the last mends of the panel, 51794890436; the pictures looked at): darker 11.5 % (the sums: 11.5), 95.4 (94.4), 48.9 (47.4), 2.4 (2.2), 5.6
 (5.5) twice, 5.3 (5.6); nowhere lighter; the crescent's day 156 of 255, its night 42, the sky 3.
 **To prepare** (Direct3D, seconds, beside the kind without moons): planets 1.6 (the Earth's 1.7), invented 3.6 (2.1), with height 7.0
 (5.4), two suns 5.5 (3.1), hot 4.2 (2.5), hot with two suns 6.3 (3.8). The two hot kinds with height are not drawn there; Microsoft's
