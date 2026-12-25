@@ -25,6 +25,9 @@ look at the interface; `"hand": [{ "at": code giving [x, y], "do": "click", "say
 **The same views as an older build draws them**: copy the kept folder, run on the older build with `KEEP=<the copy>` and
 `AGAIN=<out of the first run>`: the same cameras and moments.
 
+**Look at a second opening too**: another planet's map, or the flat map, and back (D1137: the names had gone). The scenes switch the
+names off (`worldNames`) on the page they leave open.
+
 **Times**: `{"times": "<times.mjs>", "size": "640x373", "rounds": 8, "n": 2}` on `luna`, nothing else running; then
 `python3 -I ../bodies/costs.py <out>/costs.json`.
 

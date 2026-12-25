@@ -314,19 +314,20 @@ export class GlobeView {
    * two stars or more, each lights it and is seen. Null, or a system of one: its own star, as its description has it.
    * The drawing with several suns is given to the card at once (as D1010's), with hot ground's where it may glow.
    * (D1135) With the bodies in it: moons, the planet the world goes round, its sister worlds; `of`: the world it is round (the
-   * invented one, or a real planet with its own moons).
+   * invented one, or a real planet with its own moons). Whether it is another than before (or seen from another of its worlds).
    */
-  setSystem(system: SystemOf | null, mayGlow = false, of = 'invented'): void {
+  setSystem(system: SystemOf | null, mayGlow = false, of = 'invented'): boolean {
     const s = system && (system.stars.length > 1 || system.bodies.length) ? system : null;
     // (By what is seen of it: its stars and bodies, and where they and the world are at two moments.)
     const key = s ? JSON.stringify([of, s.home, s.up, s.mains, s.stars, s.bodies, ...[0, 1e11].map((t) => { const at = s.places(t); return [s.home, ...s.stars.map((x) => x.id), ...s.bodies.map((x) => x.id)].map((id) => at.get(id)); })]) : '';
     this.mayGlow = mayGlow;
-    if (key === this.systemKey) return;
+    if (key === this.systemKey) return false;
     this.systemKey = key;
     this.system = s; this.systemOf = of; this.standing = null;
     if (this.severalStars() && !this.oneSun) this.renderer.foresee(mayGlow && this.settings.heatGlow > 0 ? 'hotSuns' : 'inventedSuns');
     this.foreseeBodies();
     this.touch();
+    return true;
   }
   /** (D1135) The drawing with the bodies round the world is given to the card with, and after, the one without them. */
   private foreseeBodies(): void {

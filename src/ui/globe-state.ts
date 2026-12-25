@@ -153,8 +153,7 @@ export function showGlobe(box: HTMLElement): void {
   if (at !== null && at !== state.settings.time) setGlobe({ time: at });
   if (view) {
     view.attach(box);
-    if (space) box.appendChild(space);
-    if (names) box.appendChild(names);
+    layOver(box);
     void goOver();
     // (The map may have changed meanwhile, in another studio; and with it the invented planet shown.)
     void refreshInvented().then(() => refreshMap());
@@ -222,10 +221,9 @@ function letOthersGo(v: GlobeView, own: boolean): void {
 /** (D1120, D1135) What stands round the world shown: the planet's own star system, or a real planet's own moons. */
 function tellSystem(v: GlobeView): void {
   const world = state.settings.world, invented = world === 'invented' || state.scope === 'invented', now = invented ? openSystem() : world === 'earth' ? null : realMoons(world as PlanetId);
-  if (invented) v.setSystem(now, openMayGlow());
-  else v.setSystem(now, false, world);
-  const any = !!now && !now.unnamed;
-  if (any !== state.sky.any) forgetSky({ any });
+  // (What was found or turned to in another world's sky, or before its system was changed, goes with it.)
+  const other = invented ? v.setSystem(now, openMayGlow()) : v.setSystem(now, false, world), any = !!now && !now.unnamed;
+  if (other || any !== state.sky.any) forgetSky({ any, asked: 'any' });
 }
 /** The map the globe was last opened for. */
 let openedFor = '';
@@ -317,6 +315,12 @@ export const globeRendererAt = (lon: number, lat: number): MapRenderer | null =>
 let ownFrame: [number, number] | null = null;
 export function globeFrame(own: [number, number] | null): void { ownFrame = own; view?.setOwnFrame(own); }
 
+/** What is drawn over the globe, on canvases of their own: at its first opening as at every one after (the Space maps, the map's names, the worlds' in the sky). */
+function layOver(box: HTMLElement): void {
+  if (space) box.appendChild(space);
+  if (names) box.appendChild(names);
+  skyLayer(box);
+}
 /** The panel has gone (another view chosen, or another page): the globe stops drawing and waits out of the page. */
 export function hideGlobe(box: HTMLElement): void {
   if (host !== box) return;
@@ -324,6 +328,7 @@ export function hideGlobe(box: HTMLElement): void {
   view?.detach();
   space?.remove();
   names?.remove();
+  skyLayer(null);
   letDrawersGo();
 }
 
@@ -380,14 +385,12 @@ async function start(): Promise<void> {
     space ??= Object.assign(document.createElement('canvas'), { className: 'globe-space' });
     space.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
     space.dataset.testid = 'globe-space';
-    host.appendChild(space);
     galaxyWatch ??= onGalaxyPictures(() => view?.redraw());
     // (The map's names are drawn over the globe, on a canvas of their own that lets the pointer through.)
     names ??= Object.assign(document.createElement('canvas'), { className: 'globe-names' });
     names.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
     names.dataset.testid = 'globe-names';
-    host.appendChild(names);
-    skyLayer(host);
+    layOver(host);
     view.worlds = skyHand(() => (state.sky.any ? view : null), turnToWorld);
     await view.load();
     set({ ready: true, progress: null });

@@ -68,6 +68,10 @@ that." The other worlds were in the sky, but nothing said which is which, and an
 for in pieces so that the page goes on (1,000 years or 9 s at most, then it says that there is none). Moons of other planets before
 or behind them would take up to 7 s for a hundred years and are not offered.
 
+**Found by looking at a second opening of the globe, and mended**: the names were gone after a change of map or view (their canvas was
+put on the page at the first opening alone; now all that is drawn over the globe goes on in one place, `layOver`), and the line of
+an eclipse found on one planet stayed over the next one's globe (now another sky, or a changed system, forgets it).
+
 **Not built**: flying to another world is step 6b's.
 
 ### D1136. The light neighbours and rings give; the planet's shadow on its rings (25 December 2026)
