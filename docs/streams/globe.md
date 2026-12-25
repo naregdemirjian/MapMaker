@@ -354,6 +354,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   more usage on [the most able model]: 3d's session was stopped and the main session does the join. **Open for the next
   cloud session**: find that cause first (D1084 says what must be so before they go on again), then their colour at the
   day's edge.
+- 25 December 2026, 01:50 UTC: **joined into the joined copy (487ec882): the sky's third round, the many-bodies numbers, and
+  3d's code switched off** (2,611 tests, type check, build; the Windows check `globe` 51702857748 passed, the check's
+  planet 7.6 % pale as before 3d, its picture looked at). **5b, two and three suns: started** (D1120 to D1134). After it:
+  the cause of D1084, then 5c.
 
 ## What the user asked for
 
