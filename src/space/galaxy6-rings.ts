@@ -55,6 +55,8 @@ export function roundIt(g: Ring6): { births: Float64Array; gas: Float64Array; la
 }
 /** The waves round each kind of ring (radians): great stretches, knots, small ones. */
 const LONG = [[0.3, 0.12, 0.05], [0.3, 0.1, 0.035], [0.22, 0.07, 0.025]] as const;
+/** The dust a ring of each kind has as the studio adds it (galaxy-rings.ts): with less of it its whole gas is thinner, not its lane alone, and its stars shine blue. */
+const DUSTY = [1.4, 1, 0.45];
 /** The gas of a ring's ridge and of its lane (Suns a square parsec), by the kind; how much more is born round the heart, where everything is crowded; its old light against the disc's there. */
 const RIDGE = [22, 26, 14], LANE = [110, 120, 90], CROWD = [30, 2, 1.8], OLD = [3, 1.1, 1.1];
 /** A ring's old light: where much is born its knots are what is seen of it, and the smooth light under them is less. */
@@ -74,7 +76,7 @@ export function ringsLaid(s: Make6, p: Places, f: { plan: Float32Array; more: Fl
   for (const g of s.rings ?? []) {
     const n = g.x.length, w = g.wide, [nx, ny] = sideways(g.x, g.y, n), round = roundIt(g), k = g.kind; for (let i = 0; i < n; i++) if (nx[i] * g.x[i] + ny[i] * g.y[i] < 0) { nx[i] = -nx[i]; ny[i] = -ny[i]; }
     // (on few cells what is narrower than one is laid as wide as one, and so much thinner)
-    const least = 0.55 * D, bell = (d: number, wide: number): number => { const h = Math.max(wide, least); return (wide / h) * Math.exp(-0.5 * (d / h) ** 2); }, much = Math.min(g.births, 3) ** 0.5;
+    const least = 0.55 * D, bell = (d: number, wide: number): number => { const h = Math.max(wide, least); return (wide / h) * Math.exp(-0.5 * (d / h) ** 2); }, much = Math.min(g.births, 3) ** 0.5 * (0.3 + 0.7 * Math.min(g.dust / DUSTY[k], 2) ** 0.6);
     // (where few stars are born there is little gas to gather; its lane is drawn together as an arm's is)
     const dusty = g.dust * (0.3 + 0.7 * Math.min(g.births, 1)), pull = Math.min(1.5 * Math.sqrt(g.dust), 1) * Math.min(0.3 + 0.7 * g.births, 1), near = Math.min(0.3 * (0.6 + 0.5 * w), 0.8 * w + 0.02);
     nearLine(g.x, g.y, n, Math.max(5.5 * w, 3 * D), p, (c, i, t, d) => {

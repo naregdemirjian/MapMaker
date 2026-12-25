@@ -52,9 +52,11 @@ export function usually(broad: Float32Array): number {
   return Math.max(quantile(mid, 0.8), most / 45, 1e-9);
 }
 /** How many clusters stand on a unit squared where most are: on the ridge of an arm, half way out, in a galaxy of the Milky Way's kind and this one's size (D3023: what a ring and a brush are measured by). */
-export const ridgeOf = (s: Make6): number => 6500 * Math.min(s.unit ** 2, 1.86) * (s.few ?? 1);
+export const ridgeOf = (s: Make6): number => Math.max(6500 * Math.min(s.unit ** 2, 1.86) * (s.few ?? 1), OWN * s.births.clusters);
+/** (Ragged galaxies, bursts and the smallest bear their stars all over, or in one place, more to a unit squared than an arm: there a ring and a stroke are measured by the galaxy's own births, 2.4 times their mean over its disc.) */
+const OWN = 2.4 / 707;
 /** How many of a ring's clusters of each group are still there, for one just born (D3023): as on the ridge of an arm, which the older have left. All of them kept, a ring was a band of milk, its new stars lost in it. */
-const STAYED = [1, 1, 1, 0.95, 0.75, 0.5, 0.24, 0.15, 0.12, 0.12] as const;
+export const STAYED = [1, 1, 1, 0.95, 0.75, 0.5, 0.24, 0.15, 0.12, 0.12] as const;
 /**
  * How many clusters of a group are to be expected in a galaxy's rings, cell by cell of its gas's map (D3023): as many as
  * the rings' own dials say, wherever they lie; and there where the gas is, as the flows have left it.
