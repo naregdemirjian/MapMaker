@@ -2882,6 +2882,8 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
   const sim = simOf(space), simSet = sim ? s.simFor(sim) : null;
   // (planets-65) The date alone; 'simulated with simplified models' in Properties › This map and on hover.
   const simNote = sim ? (simSet ? `${ageOf(s.time) < 0.5 ? 'Today' : `${Math.round(ageOf(s.time)).toLocaleString('en')} million years ago`}` : `Simulating ${sim.name}'s history… ${Math.round((s.simProgress ?? 0) * 100)}%`) : null;
+  // (Map Studio, D4029) A quick planet while it is made: the map is plain sea until then.
+  const quickShare = s.planetMaking(space), quickNote = quickShare === null ? null : `Making the planet's land…${quickShare > 0 ? ` ${Math.round(quickShare * 100)}%` : ''}`;
   // (D277) Its land in detail: made (and today's map drawn from it), being made, or to be made on request; (D285) at
   // the quality chosen, Standard (about 5 km) or High (about 2.5 km), the finest made used.
   const relief = sim && simSet ? s.reliefState(sim) : 'unavailable', quality = sim ? s.reliefQualityOf(sim) : null, making = sim ? s.reliefMakingOf(sim) : null;
@@ -2909,6 +2911,7 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
     <QuietMenu>
       {paleoNote && <div className="space-note" data-testid="paleo-note">{paleoNote}</div>}
       {simNote && <div className="space-note" data-testid="sim-note">{simNote}</div>}
+      {quickNote && <div className="space-note" data-testid="quick-note">{quickNote}</div>}
       {photographed && <div className="space-note photo-credit" data-testid="photo-credit">{PHOTO_CREDIT}</div>}
       <QuietViews />
       {zoom}
@@ -2928,6 +2931,7 @@ function MapHud({ view, quiet }: { view: View; quiet: boolean }) {
       <TerrainLoading />
       {paleoNote && <div className="scalebar space-note" data-testid="paleo-note" title="The Earth's land and sea floor from PALEOMAP (Scotese and Wright, 2018): see Data sources and credits">{paleoNote}</div>}
       {simNote && <div className="scalebar space-note" data-testid="sim-note" title={`${sim!.name}, simulated with simplified models: plate tectonics, isostasy, erosion and sediment, climate`}>{simNote}</div>}
+      {quickNote && <div className="scalebar space-note" data-testid="quick-note" title="A few seconds, once for each planet; the map is plain sea until then.">{quickNote}</div>}
       {relief !== 'unavailable' && relief !== 'loading' && <div className="scalebar space-note relief-note plan-away" data-testid="relief-note">
         {relief === 'ready' && <span title={`Today's land is drawn from the planet's relief at about ${quality === 'high' ? '2.5' : '5'} km: valleys cut by its rivers, plains filled by what they carry, coasts, shelves and volcanoes (kept with the project), coloured by its ground there: its climate brought down to the relief, snow lines, tree lines and mountain belts following it. Earlier moments are drawn from its history.${made ? ` ${sayMaking(made)}` : ''}`} data-testid="relief-ready" data-quality={quality ?? ''}>Today's land in detail ({quality === 'high' ? 'High, about 2.5 km' : 'about 5 km'}){s.groundMaking(sim) && !reliefJob ? ` · colouring it… ${Math.round((s.groundProgress ?? 0) * 100)}%` : ''}</span>}
         {/* (D502, longwork-25, -26) One count for the land and its colours, the starting estimate until the real time

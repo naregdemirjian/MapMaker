@@ -68,7 +68,7 @@ function keep(key: string, value: TerrainCover | 'working'): void {
   while (kept.size > KEEP) kept.delete(kept.keys().next().value!);
 }
 // (Map Studio, D4005: `own`, the land in the satellite colours, by the same climate.)
-const coverKey = (key: string, radiusKm: number, climate: Climate, own = false) => `cover:${key}:${radiusKm}:${climate.warmth}:${climate.wetness}:${climate.iceFrom}:${climate.barren ?? ''}${own ? ':own' : ''}`;
+const coverKey = (key: string, radiusKm: number, climate: Climate, own = false) => `cover:${key}:${radiusKm}:${climate.warmth}:${climate.wetness}:${climate.iceFrom}:${climate.barren ?? ''}${climate.ground ? `:${climate.ground}` : ''}${own ? ':own' : ''}`;
 const make = (grid: ElevationGrid, key: string, radiusKm: number, climate: Climate, own = false): TerrainCover => ({ width: grid.width, height: grid.height, pixels: (own ? planetMapColours : biomeColours)(grid, radiusKm, climate), key });
 
 /** A planet's land cover if worked out; otherwise null, and `onReady` is called once it is. */

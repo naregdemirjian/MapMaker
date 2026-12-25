@@ -292,7 +292,11 @@ The round (D4021 to D4024) looked at here in its pictures: accepted. Left for Ma
 - A dry world opens in grey, then turns to sand: needs a palette in the Earth area's `look.ts`; that area has not begun.
 A planet's snow (smooth land under it) and the frozen sea's straight edge (the temperature model) stay with the open things of `CLAUDE.md`.
 
-### D12007. Faults the globe found outside its area, not yet given out (25 December 2026)
+### D12007. Faults the globe found outside its area (25 December 2026)
+
+**Given out** (the user, 25 December: "Fix the mistakes"), to two sessions on the second model: "Solar system · small faults" and
+"Map Studio · small faults of the Planet Studio" (with what D12006 left: methane, the quick Ice and Volcanic planets' colours, and the
+small pictures that give up). The stars' list waits: only before the app is sold.
 
 Found by the Globe's main session (24 and 25 December); seen here in its records only, nothing measured again. Each waits for its
 area's next task.
@@ -306,6 +310,9 @@ area's next task.
 - **General interface**: small pictures of simulated planets and of the Earth's past give up after 3 s (read in the code, not tried).
 - The Globe mends two of Map Studio's holds of the page itself (quick planets, D1165; `mapRivers`), with the control room's leave,
   as Map Studio's main session is at rest: results byte for byte the same.
+- **Map Studio**: the Planet Studio has no control for a second star, though a planet's description can hold one and the globe
+  shows it (D1120); only an own solar system reaches it.
+- **Solar system**: in an own solar system's map "+ Star" is half covered by the ≡ button (reported by the Globe's step 5b, not tried).
 - **Before the app is sold (Star maps)**: the list of nearby stars (`data/stars/nearby-50ly.json`) is HYG's, CC BY-SA 4.0: share
   alike. The Globe proposes Wikidata's stars (public domain), as its sky uses now.
 

@@ -70,7 +70,7 @@ import { closeColoursNow } from '../terrain/mapcolour-tiles.ts';
 import { refreshPrepared } from '../terrain/prepared.ts';
 import { photoNeed, METRES_PER_DEGREE, type PhotoRegion } from '../terrain/photo.ts';
 import { photoNow } from '../terrain/photo-cache.ts';
-import { climateOf } from '../terrain/biomes.ts';
+import { landClimateOf } from '../terrain/biomes.ts';
 import { PALETTES } from '../terrain/look.ts';
 
 export interface ExportPassDef {
@@ -325,7 +325,7 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
     // (D1165: its land's colours ready before the frames ask for them at once, made in pieces that leave the page free.)
     if (look && shown(space, 'export', 'terrain') && PALETTES[look.palette].cover) {
       const carved = sculpted(grid, key, stampsAt(sculptOf(space), shot ? timeAt(shot, frame ?? 0) : { day: Infinity, ms: 0 }), radiusKm);
-      await coverReady(carved.grid, carved.key, radiusKm, climateOf(planet), !!PALETTES[look.palette].own);
+      await coverReady(carved.grid, carved.key, radiusKm, landClimateOf(planet), !!PALETTES[look.palette].own);
     }
     return { grid, key };
   }
@@ -574,6 +574,8 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
     : relief && ground?.mapCover && PALETTES[terrainLook(space)?.palette ?? 'natural'].own ? ground.mapCover : null; // (Map Studio, D4009)
   if (relief && ground) ground = { grid: relief.base!, key: `sim:${simKey}:paleo:0.0000:relief:${ground.reliefKey}${relief.lakes ? ':lakes' : ''}` };
   else if (paleo && ground) ground = { grid: paleo.grid, key: simKey ? `sim:${simKey}:${paleo.key}` : paleo.key };
+  // (Map Studio, D4030) A planet's heights shaded near its poles as the map on screen shades them (D621: `terrainOf`, store.ts), whether it has been shown yet or not.
+  if (ground && (simKey || planetOf(space))) ground.grid.evenCells = true;
   // (The seas of the ice ages are the Earth's; a simulated planet's sea is in its own heights.)
   const glacial = paleo && !simKey ? glacialSeaAt(ageOf(t)) : 0;
   // What the map shows in exports (D84), on top of the shot's own choices.
@@ -589,7 +591,7 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
   // The land's colours in the satellite look (D100): Earth's land cover, or the planet's biomes.
   const planet = planetOf(space);
   const bare = carved && terrainShown && PALETTES[look.palette].cover
-    ? (planet ? ground?.cover ?? coverNow(carved.grid, carved.key, (space?.radius_m ?? 6371008.8) / 1000, climateOf(planet), !!PALETTES[look.palette].own) : groundCover ?? (coverSet ? coverAt(coverSet, ageOf(t)) ?? coverSet.covers[0] : ground?.cover ?? null))
+    ? (planet ? ground?.cover ?? coverNow(carved.grid, carved.key, (space?.radius_m ?? 6371008.8) / 1000, landClimateOf(planet), !!PALETTES[look.palette].own) : groundCover ?? (coverSet ? coverAt(coverSet, ageOf(t)) ?? coverSet.covers[0] : ground?.cover ?? null))
     : null;
   // (With the biomes painted over it, D169.)
   const cover = bare ? paintedCover(bare, strokes, (space?.radius_m ?? 6371008.8) / 1000, !!look && !!PALETTES[look.palette].own) : null;

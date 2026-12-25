@@ -9,7 +9,7 @@
 // give the cover: ice, tundra, northern forest, forest, grassland, steppe, desert, savanna or
 // rainforest, bare rock high up, each in the colours it has from space, blended across the borders.
 import type { ElevationGrid } from './grid.ts';
-import { PALETTES, rampAt, type TerrainPalette } from './look.ts';
+import { PALETTES, rampAt, type Stop, type TerrainPalette } from './look.ts';
 import type { PlanetParams } from './planet.ts';
 import { whole, type Steps } from './pieces.ts';
 
@@ -23,9 +23,9 @@ export type Biome = keyof typeof BIOMES;
 /**
  * A world's climate: how much warmer or colder than the Earth (°C), how wet (1 as the Earth), from
  * which latitude its ice caps cover the land (90: none), or, for a world without life, the palette its
- * bare ground takes instead.
+ * bare ground takes instead. `ground` (D4028): what all its land lies under, whatever would grow there.
  */
-export interface Climate { warmth: number; wetness: number; iceFrom: number; barren: TerrainPalette | null }
+export interface Climate { warmth: number; wetness: number; iceFrom: number; barren: TerrainPalette | null; ground?: keyof typeof GROUNDS }
 export const EARTH_CLIMATE: Climate = { warmth: 0, wetness: 1, iceFrom: 90, barren: null };
 
 /** A generated planet's climate, from its preset and its ice caps (as the generator lays them). */
@@ -39,6 +39,23 @@ export function climateOf(p: PlanetParams): Climate {
     case 'gas': return { warmth: 0, wetness: 0, iceFrom: 90, barren: 'gas' };
     default: return { warmth: 0, wetness: 1, iceFrom, barren: null };
   }
+}
+
+/**
+ * (Map Studio, D4028) Two kinds of quick planet have a ground of their own seen from space, as on their maps, whatever
+ * their climate's numbers would grow there. An Ice planet's land lies under ice throughout, its map's own (by the
+ * numbers tundra and forest filled a band round its middle, with a straight edge). A Volcanic one's is lava, dark low
+ * down, and rusted red above: its map's colours are too dark for the look from space, where they turn grey under the
+ * blue of the air.
+ */
+const GROUNDS = {
+  ice: PALETTES.ice.land,
+  volcanic: [[0, '#3a2d28'], [300, '#553b2f'], [900, '#8a5439'], [1800, '#a96743'], [3000, '#b5734b'], [4500, '#b45a34'], [6000, '#bf4c28'], [7500, '#cc4a22']],
+} satisfies Record<string, Stop[]>;
+/** The climate a quick planet's land is coloured by, seen from space: its own, with the ground of its kind. */
+export function landClimateOf(p: PlanetParams): Climate {
+  const c = climateOf(p);
+  return p.preset === 'ice' || p.preset === 'volcanic' ? { ...c, ground: p.preset } : c;
 }
 
 /** The biome of a place from its warmth (°C, a year's mean) and moisture (0 dry to 1 wet). */
@@ -198,8 +215,8 @@ export function biomeColours(grid: ElevationGrid, radiusKm: number, climate: Cli
 export function* biomeSteps(grid: ElevationGrid, radiusKm: number, climate: Climate): Steps<Uint8Array> {
   const { width: W, height: H, data, step } = grid, n = W * H;
   const out = new Uint8Array(n * 4);
-  if (climate.barren) {
-    const ramp = PALETTES[climate.barren].land;
+  const ramp = climate.ground ? GROUNDS[climate.ground] : climate.barren && PALETTES[climate.barren].land;
+  if (ramp) {
     for (let k = 0; k < n; k++) {
       const c = rampAt(ramp, Math.max(0, data[k] * step));
       out[k * 4] = c[0]; out[k * 4 + 1] = c[1]; out[k * 4 + 2] = c[2]; out[k * 4 + 3] = 255;
