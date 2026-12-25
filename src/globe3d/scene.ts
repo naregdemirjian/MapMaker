@@ -7,7 +7,7 @@ import type { Atmosphere, Frame, Look, Mat3, Slot } from './renderer.ts';
 import { EARTH, type World } from './worlds.ts';
 import { ECLIPSE_SKY, FILM, GLOW_KEPT, HAZE_HIGH, NIGHT_SHOWN, type Film } from './light.ts';
 import { starColour, adaptedColour, eyeGain, glowSeen, starFace, starThrough, FACE_SHOWN, FACE_TRUE, FACE_CONTRAST, FACE_WHITE, FACE_EDGE, SPILL, DARK_LIT, BIG_STAR_SHARE, SQUINT_LENS, SQUINT_FROM, GLARE_UNTIL, HALO, TRUE_GLOW, TRUE_LIGHTS, TRUE_STAR, type StarFace } from './light.ts';
-import { drawSuns, inOrder, type SunsDrawn } from './suns.ts';
+import { drawSuns, inOrder, partUp, trueColour, type SunsDrawn } from './suns.ts';
 import type { Sun } from './bodies.ts';
 import type { CameraKind } from './settings.ts';
 import { glowLight, glowPower } from './heat.ts';
@@ -341,6 +341,9 @@ export function makeFrame(o: FrameOptions): Frame {
     const eye = light.camera === 'eye', S = Math.max(0, light.S);
     // (As the eye, the star's colour half way to white: the eye lives in its light.)
     const shown: Vec3 = star && eye ? adaptedColour(tint) : tint;
+    // (D1090) An invented star itself, its glow and its glare, as the eye sees them: in its true colour, as every sun of a
+    // world with several has it (`tint` has some seven tenths of an orange star's difference from a white one).
+    const itself: Vec3 = star && eye ? adaptedColour(trueColour(star.teffK)) : shown;
     // Its face's true light (the light at the world over the sky its disc covers), and what the camera makes of it:
     // the eye adapted to the world's day and opened in the dark, or one fixed setting.
     const faceTrue = (S / omega) * (Rstar / Rs) ** 2;
@@ -360,7 +363,7 @@ export function makeFrame(o: FrameOptions): Frame {
     // at least; its shapes show where the camera is set for a face.
     const level = Math.min(faceTrue * gain, 1e30), white = eye ? Math.pow(whiteAt(light.glare), 1 - close) * Math.pow(FACE_SHOWN, close) : 0;
     const written = level * (big > 0 && level > 0 && level < white ? Math.pow(white / level, big) : 1);
-    L = scale(shown, written * lit);
+    L = scale(itself, written * lit);
     // (With the camera of true brightness a large star is bounded only by what the glow's copies take in: held at
     // FACE_TRUE, with no glare about a point to carry its light, it glowed less than its world's burnt-out air.)
     cap = eye ? (big > 0 ? Math.pow(FACE_SHOWN, 1 - big) * Math.pow(FACE_TRUE, big) : FACE_SHOWN)
@@ -373,7 +376,7 @@ export function makeFrame(o: FrameOptions): Frame {
     // as a moon hides it; none through the long lens the eye closes for). The real Sun's as it was, from its face
     // as held; an invented star's from its face as written.
     const edged = (star ? big : smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], wide)) * light.glare * (eye ? 1 - close : 1);
-    if (edged > 0 && lit) halo = scale(shown, (star ? edgeGlow(written) : Math.min(faceTrue * gain, HALO.most * cap)) * edged * moonLets);
+    if (edged > 0 && lit) halo = scale(itself, (star ? edgeGlow(written) : Math.min(faceTrue * gain, HALO.most * cap)) * edged * moonLets);
     // The sky's stars and the night's lights: in true light, and never dimmer than the look has them unless asked
     // (the look's own dim with the eye closed for a star's face, as D446's filter dimmed them; and (D1006) its stars
     // go out as an invented star fills the picture: no eye sees stars beside a face of light).
@@ -394,8 +397,12 @@ export function makeFrame(o: FrameOptions): Frame {
       const opened = light.camera === 'eye' ? Math.min(Math.pow(2, light.stops), Math.pow(2, DARK_LIT.share * DARK_LIT.stops)) : 1;
       const k = (S * (sunDist / camDist) ** 2 * gain * moonLets * (1 - large) * inside * light.glare) / opened;
       if (k > 1e-9) {
-        const T = starThrough(atmosphere, sub(cam.eye, P), sub(Sun, cam.eye), rs);
-        if (T[0] + T[1] + T[2] > 1e-9) glare = { at: [sp[0], H - sp[1]], E: [shown[0] * T[0] * k, shown[1] * T[1] * k, shown[2] * T[2] * k], rad, disc2: (0.8 * rs) ** 2 };
+        // (D1090) An invented star's stands about the part of its disc still up, as each of several suns' does: about the
+        // disc's middle, a wide star gone down but for its last edge left a red coin on the ground.
+        const eyeAt = sub(cam.eye, P), toStar = sub(Sun, cam.eye), up = star ? partUp(atmosphere, eyeAt, toStar, rs) : null;
+        const T = up ? up.T : starThrough(atmosphere, eyeAt, toStar, rs);
+        const g = up?.up ? project(cam, W, H, add(Sun, scale(up.way, camDist * Math.tan(up.up * rs)))) ?? sp : sp;
+        if (T[0] + T[1] + T[2] > 1e-9) glare = { at: [g[0], H - g[1]], E: [itself[0] * T[0] * k, itself[1] * T[1] * k, itself[2] * T[2] * k], rad, disc2: (0.8 * rs) ** 2 * (up?.core ?? 1) };
       }
     }
   }

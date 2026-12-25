@@ -310,7 +310,8 @@ export const cellShare = (teffK: number, radiusSun: number, massSun: number): nu
  * A star's face. By rule: the cooler the star, the darker and redder its edge (the Sun's edge 0.4 of its middle; a
  * red dwarf's a fifth; a hot white star's two thirds). Stars cooler than about 7,500 K have a boiling skin: grain,
  * its cells as wide as the star's gravity and temperature make them (`cellShare`: seen only on the largest cool
- * giants), and spots where their turning winds the field up: in two belts on a star like the Sun, anywhere and
+ * giants; as faint as they are beside other suns, D1090: three times as strong they were a worm pattern along a giant's
+ * rim), and spots where their turning winds the field up: in two belts on a star like the Sun, anywhere and
  * larger on a red dwarf. Hotter ones do not boil: smooth, no spots. By lot (knowingly: no one knows a made-up star's
  * spots): which places in the belts and how large, and the cells' own pattern.
  */
@@ -330,7 +331,7 @@ export function starFace(teffK: number, seed: number, radiusSun = 1, massSun = 1
   }
   return {
     limb, limbTint: [tint[0] / tl, tint[1] / tl, tint[2] / tl],
-    grain: [0.5 / cellShare(T, radiusSun, massSun), 0.3 * cool],
+    grain: [0.5 / cellShare(T, radiusSun, massSun), 0.105 * cool],
     spots, offset: [17 * r(), 17 * r(), 17 * r()],
   };
 }

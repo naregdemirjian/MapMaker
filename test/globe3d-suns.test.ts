@@ -152,13 +152,26 @@ test('a sun half gone down: its glare stands about the part still up, weaker by 
   const w = inventedWorld(spec()), a = air(w.R)!, h = 400, eye: Vec3 = [0, 0, w.R + h], rs = 0.12, dip = Math.acos(w.R / (w.R + h));
   const at = (el: number): Vec3 => [Math.cos(el), 0, Math.sin(el)];
   // Clear of the ground: as one star's light through the air, about its middle.
-  const clear = partUp(a, eye, at(-dip + 3 * rs), rs); assert.deepEqual([clear.T, clear.up, clear.part], [L.starThrough(a, eye, at(-dip + 3 * rs), rs), 0, 1]);
+  const clear = partUp(a, eye, at(-dip + 3 * rs), rs); assert.deepEqual([clear.T, clear.up, clear.part, clear.core], [L.starThrough(a, eye, at(-dip + 3 * rs), rs), 0, 1, 1]);
   let last = 1.0001;
   for (const e of [0.9, 0.5, 0, -0.5, -0.9]) {
     const p = partUp(a, eye, at(-dip + e * rs), rs);
     assert.ok(p.part < last && p.part > 0 && p.up > -e - 0.01 && p.up <= 1, `${e}: ${p.part} up, about ${p.up}`); assert.ok(p.way[2] > 0.5); last = p.part;
   }
+  // (D1090) Nothing jumps as it sets: a two-hundredth of its disc further down, next to the same light from next to the same place.
+  for (let e = 1.05; e > -1.05; e -= 0.01) {
+    const p = partUp(a, eye, at(-dip + e * rs), rs), q = partUp(a, eye, at(-dip + (e - 0.01) * rs), rs);
+    assert.ok(Math.abs(lum(p.T) - lum(q.T)) < 0.03 && Math.abs(p.part - q.part) < 0.01 && Math.abs(p.up - q.up) < 0.1, `${e.toFixed(2)}: ${lum(p.T)} and ${lum(q.T)}, about ${p.up} and ${q.up}`);
+  }
   const gone = partUp(a, eye, at(-dip - 1.2 * rs), rs); assert.ok(gone.part === 0 && lum(gone.T) === 0);
+  // (D1090) A last sliver has none, and a world's one star follows the same rule: under the eye that sees it half gone
+  // down, its glare stands in the picture over its disc's middle, not on it; wholly up, on it.
+  const sliver = partUp(a, eye, at(-dip - 0.92 * rs), rs); assert.ok(sliver.part > 0 && sliver.part < 0.02 && lum(sliver.T) === 0);
+  const s = { lightSun: 0.05, teffK: 4200, S: 1, seed: 3 }, big = inventedWorld(spec({ au: Math.sqrt(0.05), star: s })), to = normalize(big.sun(A.moment(new Date(T)).jdTT)), q = Math.asin(aroundAt(big, null, T).suns[0].R / len(big.sun(A.moment(new Date(T)).jdTT)));
+  const side = normalize(cross(to, [0, 0, 1])), seen = (el: number) => { const z = Math.PI / 2 + dip - el, up = add(scale(to, Math.cos(z)), scale(side, Math.sin(z))), cam = lookAt(scale(up, big.R + h), scale(to, 1e8), up, 30); return frameOf(big, undefined, cam, looks[1]); };
+  const mid = (f: Frame) => f.glare!.at[1] - WH.H / 2, half = seen(0), whole = seen(4 * q);
+  assert.ok(Math.abs(mid(whole)) < 0.02 * WH.H && Math.abs(mid(half)) > 0, `${mid(whole)} and ${mid(half)}`);
+  assert.ok(half.glare!.disc2 < 0.7 * whole.glare!.disc2 && lum(half.glare!.E) < lum(whole.glare!.E), 'a smaller, dimmer core');
 });
 
 test('a sun\'s own colour beside others: the Sun white, an orange one more orange and a hot one bluer than three wavelengths have them', () => {

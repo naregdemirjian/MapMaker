@@ -12,6 +12,7 @@ import type { Atmosphere, Frame, Slot } from '../src/globe3d/renderer.ts';
 import { makeFrame, starShare, lookAt, earthAxes, moonAxes, project, cover, angle, eclipsesPossible, EARTH_AIR, DEFAULT_LOOK, air, type FrameOptions, type LightOptions } from '../src/globe3d/scene.ts';
 import { EARTH, PLANETS, inventedWorld, worldOf } from '../src/globe3d/worlds.ts';
 import * as L from '../src/globe3d/light.ts';
+import { trueColour } from '../src/globe3d/suns.ts';
 import { farWeights } from '../src/globe3d/far.ts';
 import { cleanSettings, cleanLooks, planetLookOf, lightText, DEFAULT_SETTINGS, PLANET_LOOK_KEYS, CAMERAS, TRUE_MARKS, TRUE_STOPS } from '../src/globe3d/settings.ts';
 
@@ -253,13 +254,13 @@ test("a star's face by rule: the same for a star always, cooler stars darker at 
   assert.ok(sun.spots.every((s) => Math.abs(Math.asin(s[2])) > 0.13 && Math.abs(Math.asin(s[2])) < 0.57), "the Sun's lie in two belts beside its equator");
   // (D1006) Its grain by cause: a cell of its skin against its own width, by temperature times radius over mass. The
   // Sun's a thousandth (a thousand across its face: seen in no ordinary picture); a red dwarf's finer still; a red
-  // supergiant's (3,500 K, 800 times the Sun's radius, 15 times its mass) a few dozen across.
+  // supergiant's (3,500 K, 800 times the Sun's radius, 15 times its mass) a few dozen across. (D1090) Faint: no worms.
   assert.ok(Math.abs(L.cellShare(L.SUN_TEFF, 1, 1) - 0.001) < 1e-12);
   assert.ok(Math.abs(sun.grain[0] - 500) < 1e-6, `${sun.grain[0]} cells along the Sun's radius`);
   assert.ok(L.cellShare(3238, 0.38, 0.3) < 0.001);
   const giant = L.cellShare(3500, 800, 15), face = L.starFace(3500, 3, 800, 15);
   assert.ok(giant > 0.02 && giant < 0.05, `${giant}`);
-  assert.ok(Math.abs(face.grain[0] - 0.5 / giant) < 1e-9 && face.grain[0] < 25 && face.grain[1] > 0.25);
+  assert.ok(Math.abs(face.grain[0] - 0.5 / giant) < 1e-9 && face.grain[0] < 25 && face.grain[1] > 0.08 && face.grain[1] < 0.15);
   assert.deepEqual(L.starFace(3500, 3, 800, 15), face);
   assert.ok(Math.abs(L.massOfLight(1) - 1) < 1e-12 && L.massOfLight(0.014) < 0.4 && L.massOfLight(126) > 3);
   for (const s of [...a.spots, ...c.spots, ...sun.spots]) {
@@ -358,8 +359,9 @@ test("an invented planet's own star: its size in the sky, its colour, its face; 
   assert.equal(f.sun.contrast, L.FACE_EDGE);
   const spilt = (wide = L.SPILL.wide) => ({ below: L.SPILL.below, fall: L.SPILL.fall, veil: L.SPILL.veil, wide });
   assert.deepEqual(f.spill, spilt());
-  // ...and a glow along its edge on the sky, as for a face of HALO.most times the picture's white, in its colour.
-  const most = L.HALO.most * L.FACE_SHOWN, shown = L.adaptedColour(L.starColour(12005));
+  // ...and a glow along its edge on the sky, as for a face of HALO.most times the picture's white, in its colour (D1090:
+  // its true one, as a sun of several has it).
+  const most = L.HALO.most * L.FACE_SHOWN, shown = L.adaptedColour(trueColour(12005));
   assert.ok(f.sun.halo.every((x, i) => Math.abs(x - shown[i] * most) < 1e-9), `${f.sun.halo}`);
   assert.ok(f.sun.drown[0] === 1 && Math.abs(f.sun.drown[1] - L.SPILL.stars * 58 * RAD) < 1e-12, `beside it the sky's stars are lost: ${f.sun.drown}`);
   const off = makeFrame({ ...o, light: eye(S, { glare: 0 }) }), more = makeFrame({ ...o, light: eye(S, { glare: 3 }) });
@@ -379,7 +381,7 @@ test("an invented planet's own star: its size in the sky, its colour, its face; 
   assert.ok(fa.sun.cap === L.FACE_TRUE && lumOf(fa.sun.L) >= L.FACE_WHITE - 1e-9);
   // Through a long lens the eye closes for its face: there its shapes show (no spill, not raised to white).
   const long = makeFrame({ ...o, cam: { ...o.cam, fov: 12 }, light: eye(S) });
-  assert.ok(Math.abs(top(long.sun.L) / top(L.adaptedColour(L.starColour(12005))) - L.FACE_SHOWN) < 1e-9, `${long.sun.L}`);
+  assert.ok(Math.abs(top(long.sun.L) / top(L.adaptedColour(trueColour(12005))) - L.FACE_SHOWN) < 1e-9, `${long.sun.L}`);
   assert.deepEqual([long.spill?.wide, long.sun.contrast, long.sun.halo], [0, L.FACE_CONTRAST, [0, 0, 0]]);
   // With the camera of true brightness: its face as the setting has it (no white put under it), its spill with it.
   const dim = makeFrame({ ...o, light: fixed(S, -19) });

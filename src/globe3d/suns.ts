@@ -43,24 +43,25 @@ export function inOrder(suns: readonly Sun[]): Sun[] {
  * What comes to the camera of a sun's light past its world (light.ts starThrough), and the part of its disc still up
  * where the ground cuts it: how far that part's middle stands over the disc's own (in its radii, away from the ground)
  * and how much of the disc it is. Its glare is about that part: about the disc's middle, a wide sun gone down but for
- * its last edge left a red coin on the ground.
+ * its last edge left a red coin on the ground. (D1090) Strip by strip of what is up, so that nothing jumps as it sets;
+ * and with the last of the disc its glare goes too, and first the glare's flat middle (`core`: how large that is, of the
+ * disc): about a last sliver, deep red, it was a small coin itself.
  */
-export function partUp(air: AirColumn, eye: Vec3, to: Vec3, rs: number): { T: Vec3; up: number; part: number; way: Vec3 } {
+export function partUp(air: AirColumn, eye: Vec3, to: Vec3, rs: number): { T: Vec3; up: number; part: number; core: number; way: Vec3 } {
   const d = len(eye), s = A.normalize(to), b = A.dot(eye, s), per = sub(eye, scale(s, b)), pr = len(per), way: Vec3 = pr > 1e-9 ? scale(per, 1 / pr) : [0, 0, 0];
-  const ray = (o: number) => A.normalize(A.add(scale(s, Math.cos(o * rs)), scale(way, Math.sin(o * rs))));
-  const hidden = (dir: Vec3) => { const bb = A.dot(eye, dir); return bb < 0 && d > air.Rg && d * d - bb * bb < air.Rg * air.Rg; };
-  if (!hidden(ray(-1))) return { T: starThrough(air, eye, to, rs), up: 0, part: 1, way };
-  const N = 16, T: Vec3 = [0, 0, 0];
-  let sumW = 0, seen = 0, lit = 0, high = 0;
+  /** The height on the disc (its radii from its middle) at which the ground's edge cuts it. */
+  const from = d > air.Rg ? (Math.acos(clamp(b / d, -1, 1)) - Math.PI + asin(air.Rg / d)) / rs : -1;
+  if (from <= -1) return { T: starThrough(air, eye, to, rs), up: 0, part: 1, core: 1, way };
+  if (from >= 1) return { T: [0, 0, 0], up: 1, part: 0, core: 0, way };
+  const N = 16, T: Vec3 = [0, 0, 0], part = (Math.acos(from) - from * Math.sqrt(1 - from * from)) / Math.PI, last = smooth(0.02, 0.08, part);
+  let seen = 0, lit = 0, high = 0;
   for (let i = 0; i < N; i++) {
-    const o = (2 * i + 1) / N - 1, w = Math.sqrt(1 - o * o), dir = ray(o);
-    sumW += w;
-    if (hidden(dir)) continue;
-    const t = throughAir(air, eye, dir, false), l = w * (0.2126 * t[0] + 0.7152 * t[1] + 0.0722 * t[2]);
+    const o = from + ((i + 0.5) / N) * (1 - from), w = Math.sqrt(1 - o * o);
+    const t = throughAir(air, eye, A.normalize(A.add(scale(s, Math.cos(o * rs)), scale(way, Math.sin(o * rs)))), false), l = w * (0.2126 * t[0] + 0.7152 * t[1] + 0.0722 * t[2]);
     for (let k = 0; k < 3; k++) T[k] += w * t[k];
     seen += w; lit += l; high += l * o;
   }
-  return { T: scale(T, 1 / sumW), up: lit > 0 ? high / lit : 0, part: seen / sumW, way };
+  return { T: scale(T, (part * last) / seen), up: lit > 0 ? high / lit : 0, part, core: part * last, way };
 }
 
 /**
@@ -135,10 +136,9 @@ export interface SunsDrawn {
 
 /**
  * A large sun's face beside a far brighter one's: lowered from `from`, never under `least`; its shade toward the edge
- * less strong by `edge` of what a large star's is over a small one's, its glow by `glow`; its grain's strength in a
- * world of several suns, and held.
+ * less strong by `edge` of what a large star's is over a small one's, its glow by `glow`, its grain `grain` as strong.
  */
-const HELD = { from: 7.5, least: 1.1, edge: 0.6, glow: 0.45, grain: [0.35, 0.1], soft: 0.5 };
+const HELD = { from: 7.5, least: 1.1, edge: 0.6, glow: 0.45, grain: 0.286, soft: 0.5 };
 
 /** (The stars' faces: the same stars are drawn frame after frame.) */
 const facesOf = new Map<string, StarFace>();
@@ -169,15 +169,11 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
   const sees: Vec3 = [used[0] / Math.max(mix[0], 1e-6), used[1] / Math.max(mix[1], 1e-6), used[2] / Math.max(mix[2], 1e-6)];
   // The suns themselves are seen beside each other: there the eye has its white from the most brilliant of them that gives
   // a real part of the light, and is used to that half way, as a world of one star is to its star. So a red giant beside
-  // a white sun is orange; alone, or for the ground it lights, the eye makes it paler. (The first's own share grows from
-  // nothing with what the others give: beside a sun of next to no light it is drawn as a world's one star is.)
+  // a white sun is orange; alone (as a world's one star is, D1090), or for the ground it lights, the eye makes it paler.
   const faced = suns.slice(0, 1 + MORE_FACES), shine = (s: Sun) => s.S / Math.min(0.95, s.R / len(s.at)) ** 2;
-  const others = smooth(0.003, 0.03, 1 - faced[0].S / all), real = (s: Sun) => (s === faced[0] ? 1 : smooth(0.003, 0.03, s.S / all));
+  const real = (s: Sun) => (s === faced[0] ? 1 : smooth(0.003, 0.03, s.S / all));
   const white = faced.slice().sort((a, b) => shine(a) - shine(b)).reduce<number[]>((w, s) => { const c = adaptedColour(trueColour(s.teffK)); return w.map((x, k) => between(x, Math.max(c[k], 1e-6), real(s))); }, [1, 1, 1]);
-  const besides = (s: Sun): Vec3 => {
-    const c = trueColour(s.teffK), a = starColour(s.teffK);
-    return adaptedColour([0, 1, 2].map((k) => between(Math.max(a[k] * sees[k], 1e-6), Math.max(c[k], 1e-6) / white[k], others)) as Vec3, 0);
-  };
+  const besides = (s: Sun): Vec3 => adaptedColour(trueColour(s.teffK).map((c, k) => Math.max(c, 1e-6) / white[k]) as Vec3, 0);
   const seenAs = (c: Vec3): Vec3 => [c[0] * sees[0], c[1] * sees[1], c[2] * sees[2]];
 
   // ---- each as the camera sees it
@@ -236,9 +232,8 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
     const under = light && !eye ? 0 : at.reduce((m, o) => (o.surface > a.surface ? Math.max(m, 0.5 * o.dazzles * Math.log2(o.surface / a.surface)) : m), 0), less = Math.pow(2, -under), held = clamp(under, 0, 1), over = 1 - HELD.edge * held;
     const f = faceFor(a.s), level = Math.min(levelAt(a, gain), 1e30), b = a.big, most0 = Math.max(Math.min(HELD.least, FACE_TRUE), between(FACE_TRUE, HELD.from, held) * less);
     const white0 = !light || eye ? between(clean, FACE_SHOWN, a.close) : 0, white = white0 > 0 ? Math.max(Math.min(white0, HELD.least), white0 * less) : 0;
-    // (`full`: what its face would be written at by itself, for its glow; `calm`: its grain is weaker where other suns
-    // give a real part of the light, hardly there where it is held, and its spots go: over a face not burnt out they were
-    // a worm pattern and flat holes.)
+    // (`full`: what its face would be written at by itself, for its glow; `calm`: its grain is hardly there where it is
+    // held, and its spots go: over a face not burnt out they were a worm pattern and flat holes.)
     let written: number, full: number, cap = 0, contrast: number;
     if (!light) {
       // Everything visible: as makeFrame's.
@@ -251,7 +246,7 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
       cap = eye ? between(FACE_SHOWN, most0, b) : between(FACE_TRUE, Math.max(FACE_TRUE, q.bloomClamp), b);
       contrast = eye ? FACE_CONTRAST + (FACE_EDGE - FACE_CONTRAST) * b * (1 - a.close) * over : FACE_CONTRAST;
     }
-    const calm = between(1, between(HELD.grain[0], HELD.grain[1], held), smooth(0.003, 0.03, 1 - a.s.S / all));
+    const calm = between(1, HELD.grain, held);
     // (As far off as the stars, less than a dot of the picture and lighting nothing: no dimmer than such a star is drawn.)
     if (a.R > a.s.R && a.s.S < LIGHTS_FROM * all) written = Math.max(written, Math.min(FACE_TRUE, asStar(a.s.S * (a.ds / a.dc) ** 2) / (Math.PI * (a.R / a.dc) ** 2)));
     // (Its glow along its edge, by its face's own light; with everything visible by its strongest colour's.)
@@ -283,10 +278,10 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
     if (!(k > 1e-9)) return null;
     // (About the part of its disc still up. Over a face held by a brighter sun it is soft: burnt out there, it ended in a
     // step inside the golden rim.)
-    const { T, up, part, way } = partUp(atmosphere, cam.eye, a.to, a.rs);
+    const { T, up, core, way } = partUp(atmosphere, cam.eye, a.to, a.rs);
     if (!(T[0] + T[1] + T[2] > 1e-9)) return null;
     const sp = up ? q.project(A.add(a.s.at, scale(way, a.dc * Math.tan(up * a.rs)))) ?? a.sp : a.sp;
-    return { at: [sp[0], H - sp[1]], E: [a.shown[0] * T[0] * k, a.shown[1] * T[1] * k, a.shown[2] * T[2] * k], rad, disc2: (0.8 * a.rs) ** 2 * part, ...(held > 0 ? { soft: held * (HELD.soft * a.rs) ** 2 } : {}) };
+    return { at: [sp[0], H - sp[1]], E: [a.shown[0] * T[0] * k, a.shown[1] * T[1] * k, a.shown[2] * T[2] * k], rad, disc2: (0.8 * a.rs) ** 2 * core, ...(held > 0 ? { soft: held * (HELD.soft * a.rs) ** 2 } : {}) };
   });
   const meters = at.map((a) => (a.sp && a.rs > 0 && a.across < GLARE_UNTIL[1] ? { x: a.sp[0] / W, y: 1 - a.sp[1] / H, r: (3 * a.rs) / (2 * half) } : null));
 
