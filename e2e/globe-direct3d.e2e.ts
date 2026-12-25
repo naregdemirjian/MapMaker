@@ -479,18 +479,19 @@ try {
       await page.evaluate(() => (window as any).__globe.set({ camera: 'true', trueStops: 0, clouds: true, heatGlow: 0 }));
       await over(2.6 * 6371);
       await held('moon-shadow', 'a moon\'s shadow on its planet by day', 'inventedBalls', 2600, [90000, 0, 0]);
-      // Its own face, half of it day: turned to by the globe's own way of it, close up; its night lit by the planet.
+      // Its own face, a quarter of it day: turned to by the globe's own way of it, close up; its night lit by the planet. (Not a
+      // half moon: by so much day the eye does not see the faint light, D1136, and its night is as black as the sky.)
       await page.evaluate(() => (window as any).__globe.set({ camera: 'eye' }));
-      await moon(2600, [0, 90000, 0]);
+      await moon(2600, [90000 * Math.cos(Math.PI / 3), 90000 * Math.sin(Math.PI / 3), 0]);
       const turned = await page.evaluate(() => { const g = (window as any).__globe, ok = g.turnTo(7, true) as boolean; g.goTo({ ...g.view, fov: 9 }, true); return ok; });
       await sharp(); await picture('moon-face');
       const face = await page.evaluate(() => {
         const W = window as any, g = W.__globe, c = g.farCamera(), s = g.skyNow().find((o: { id: number }) => o.id === 7), a = g.around(g.world(), c.time), L = W.__last, k = L.w / g.canvas.width;
         if (!s) return null;
-        const at = a.suns[0].at as number[], dot = (p: number[], q: number[]) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], sx = dot(at, c.right), sy = -dot(at, c.up), l = Math.hypot(sx, sy);
+        const at = a.suns[0].at as number[], dot = (p: number[], q: number[]) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], l = Math.hypot(at[0], at[1], at[2]), sx = dot(at, c.right) / l, sy = -dot(at, c.up) / l, sz = dot(at, c.fwd) / l;
         const sum = [0, 0, 0], n = [0, 0, 0];
         for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
-          const dx = (x - s.x * k) / (s.r * k), dy = (y - s.y * k) / (s.r * k), r = Math.hypot(dx, dy), u = (dx * sx + dy * sy) / l;
+          const dx = (x - s.x * k) / (s.r * k), dy = (y - s.y * k) / (s.r * k), r = Math.hypot(dx, dy), u = dx * sx + dy * sy - Math.sqrt(Math.max(0, 1 - r * r)) * sz;
           const j = r < 0.9 ? (u > 0.3 ? 0 : u < -0.3 ? 1 : -1) : r > 1.2 && r < 1.5 ? 2 : -1, i = 4 * (y * L.w + x);
           if (j >= 0) { sum[j] += L.d[i] + L.d[i + 1] + L.d[i + 2]; n[j]++; }
         }
@@ -503,6 +504,8 @@ try {
       await page.evaluate(() => (window as any).__globe.set({ camera: 'true' }));
       await over(900);
       await held('moon-shadow-near', 'close in under the edge of a moon\'s shadow, the clouds with height', 'inventedBallsDeep', 2600, [90000, 2300, 0]);
+      // The same under two suns: half the light gone from half of the picture.
+      await held('moon-two-suns-near', 'close in under one of the two shadows of a moon of two suns, the clouds with height', 'inventedSunsBallsDeep', 900, [20000, 900, 0], { wide: 24 });
       // Two suns: two shadows of a near moon.
       await over(2.6 * 6371);
       await held('moon-two-suns', 'a moon of two suns and its two shadows', 'inventedSunsBalls', 900, [20000 * Math.cos(Math.PI / 15), 20000 * Math.sin(Math.PI / 15), 0], { wide: 24 });

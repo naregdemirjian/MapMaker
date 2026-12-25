@@ -31,9 +31,13 @@
    { "src": "photos/PIA25015.png", "text": "Ganymede's shadow on Jupiter, from Juno, 25 February 2022 (NASA/JPL-Caltech/SwRI/MSSS; Thomas Thomopoulos, CC BY; PIA25015).", "w": 1, "photo": true, "at": [0, 0.5] }
   ],
   [
-   { "src": "before/vesh/4-rings-night.png", "text": "4. BEFORE: a ringed planet's night. Black.", "w": 1, "h": 385 },
-   { "src": "now/vesh/4-rings-night.png", "text": "NOW: its clouds faintly lit by the rings, darkest where the planet's shadow lies on them.", "w": 1 },
-   { "src": "photos/PIA10476.png", "text": "Saturn's night by its rings' light, Cassini (NASA/JPL/Space Science Institute, PIA10476).", "w": 1, "photo": true, "at": [0.5, 1] }
+   { "src": "before/vesh/4-rings-night.png", "text": "4. BEFORE: a ringed planet's night. Black.", "w": 1, "h": 580 },
+   { "src": "now/vesh/4-rings-night.png", "text": "NOW: its clouds faintly lit by the rings, darkest where the planet's shadow lies on them.", "w": 1 }
+  ],
+  [
+   { "src": "before/solar/saturn-night.png", "text": "BEFORE: the real Saturn's night.", "w": 1, "h": 385 },
+   { "src": "now/solar/saturn-night.png", "text": "NOW: lit by its rings, brightest on the side they face; dark along the rings' own plane.", "w": 1 },
+   { "src": "photos/PIA10476-big.png", "text": "Saturn's night by its rings' light, Cassini, a long exposure (NASA/JPL/Space Science Institute, PIA10476).", "w": 1, "photo": true, "at": [0.5, 1] }
   ],
   [
    { "src": "before/pair/5-two-shadows.png", "text": "5. BEFORE: a planet of two suns, a moon between them and it.", "w": 1, "h": 580 },
