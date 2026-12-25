@@ -92,6 +92,15 @@ function through(T: number): Vec3 {
   return [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.204 * Y + 1.057 * Z];
 }
 
+/**
+ * How low a sun may stand (the sine of its height) and still light anything over a place: the place sees air as far off as
+ * the air's top dips under the horizon, and that air sees the sun as far again (ang: how wide it stands in the sky).
+ */
+export function duskOf(Rg: number, Rt: number, ang: number): number {
+  const low = 2 * Math.acos(clamp(Rg / Rt, 0, 1)) + ang;
+  return low < 1.57 ? -Math.sin(low) : -2;
+}
+
 /** The light on the star map of a star that is truly as bright as E (the Earth's sunlight 1; light.ts TRUE_STAR read back): a sun as far off as the stars is drawn as such a star is. */
 export const starLightFor = (E: number): number => Math.pow((Math.max(E, 0) * Math.pow(TRUE_STAR.at, TRUE_STAR.power)) / TRUE_STAR.k, 1 / (1 + TRUE_STAR.power));
 
