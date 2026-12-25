@@ -453,6 +453,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   view: the others have no clouds; beyond sixteen balls the smallest are points. **A guess**: a real card's speed. **A fault
   found, older**: the real Earth's pictures (some 350 MB) are on the card also on the globe of an invented planet, which never
   shows them. **For 3b (clouds that move)**: Notes, "The user's own solar system on the globe": each world worn has its own weather.
+- 25 December 2026, 20:20 UTC: **the main session's judgement of step 6b (the user's own solar system, joined at bbe54aef):
+  good, it stays**; its two purposeful changes too (one sky for all worlds of a system; neighbours lit in the colour of a
+  world's map). Looked at: the sheet, both films in frames, the flight of Windows run 51840065443. **For later steps**: the
+  real Earth's pictures (350 MB) lie on the card on every globe (step 9 or before); sunspots with blocky edges close by;
+  a linked map of the real Earth is a plain ball (step 7); "Make the film" at another world not tried (step 8).
+  **Started: 3b**, clouds that move (D1095 to D1109). Then step 7.
 
 ## What the user asked for
 
