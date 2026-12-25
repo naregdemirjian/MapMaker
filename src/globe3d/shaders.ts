@@ -775,7 +775,10 @@ vec3 cloudLow(vec3 b, vec4 said, vec4 wind, float foot, int most, out vec3 slope
     if (rows > 0.01) {
       float round = ${FLOW_ROUND.toFixed(1)} * cloudTexel() / max(wind.z, 0.5), e = clamp(log2(round / (0.5 * u_cloudH)), 0.0, 10.0), k0 = floor(e), m0 = exp2(k0);
       float phase = 6.2831853 * wind.x, mixed = smoothstep(0.3, 0.7, e - k0);
-      wr = most > 1 ? 1.0 - smoothstep(0.25, 0.5, foot * m0 * (1.0 + mixed) / round) : 0.0;
+      // (Rows come in where their heaps do: whole once a row is some ten dots of the screen apart, none under four.
+      // Drawn at fewer, with the small heaps along them too small to show, they stood as bare lines hung from lump to
+      // lump, like scales: the Windows check's own picture, D1083.)
+      wr = most > 1 ? 1.0 - smoothstep(0.1, 0.25, foot * m0 * (1.0 + mixed) / round) : 0.0;
       row = mix(0.8 * cos(m0 * phase + 1.6 * v0) + 0.6 * cos(0.5 * m0 * phase + 2.3 * v0 + 2.0), 0.8 * cos(2.0 * m0 * phase + 1.6 * v0) + 0.6 * cos(m0 * phase + 2.3 * v0 + 2.0), mixed);
     }
   }

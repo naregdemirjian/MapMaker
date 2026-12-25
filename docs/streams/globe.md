@@ -333,8 +333,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   2,500 km** (at the mark of a tenth, not clearly inside it); at rest 1.02 to 1.05, 0.89 to 1.01, 1.24 to 1.35.
   **On Windows** the clouds' height made the card three times as long at preparing the scenes (the sky's check of
   21:56 UTC), so it is in programs of its own (D1083), given to the card when the eye first comes close to an invented
-  planet's clouds; until the card has them the clouds are drawn as before the step. **The Windows check `globe`**: asked for on this
-  state; its result is written here when it is read.
+  planet's clouds; until the card has them the clouds are drawn as before the step. **The Windows check `globe`** (run 51696913861): passed; ready
+  after 2.8 s; the scenes 1.7, 2.0 and 2.4 s to prepare (2.1, 2.6, 3.2 before the step); the height's programs 6.0 s.
+  **Open, found by that run (D1083)**: from afar the check's planet is far whiter on Windows with the height on (27 %
+  of the picture pale, 7.6 % before), which the same weather drawn here does not show: Direct3D's, cause not found.
+  The close picture's scales (rows drawn too coarsely) are mended, not yet through Windows.
   **Not good enough, said plainly**: heaps from 410 km are fine and dusty; a thick deck shows hairline cracks; a high
   sheet's strands are long straight lines; an open-cell field is drawn closed on the move and opens at rest; single
   white lumps still dot the fields from afar; how the change-over looks when the card has the height's programs is a

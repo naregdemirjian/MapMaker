@@ -86,8 +86,20 @@ loop). The made weather's seven stills and two of an invented planet's: the same
 change. What is shown while the card prepares (the kit's `NO_TWIN=1`; three views looked at): the clouds with
 D1061's shapes, sound, a little thicker than before the step. Pace, a third run (now over before the step): the
 Earth 0.95 to 1.02; an invented planet on the move 1.03, 0.93, 1.11 (looking down from 2,500 km; 1.05 and 1.15
-before), at rest 1.02, 0.99, 1.33. Type check, the tests, the build. **On Windows**: the check `globe` is asked for on
-this state; its result is written here when it is read.
+before), at rest 1.02, 0.99, 1.33. Type check, the tests, the build. **On Windows** (the check `globe`, run
+51696913861 on 5939cb51: passed): ready after 2.8 s (11.8 s at the run before, 8.9 s before the step); to prepare
+alone, the Earth's scene 1.7 s, an invented planet's 2.0 s, a hot world's 2.4 s (2.1, 2.6, 3.2 s at run 51645510933;
+the weather's numbers were reckoned in 3.8 s in both, so the machines kept the same pace); the twin 6.0 s, drawn
+9.4 s after the eye came close.
+
+**Found by that run, and open.** (1) Its close picture showed the heaps as stacked arcs, like scales: the clouds'
+rows drawn at some 1 km a dot, where the small heaps along them are too small to show. Seen here too with the
+check's own weather; mended after the run (`cloudLow`: rows whole at ten dots apart, none under four; the kinds' own
+programs are untouched), looked at in three stills, **not yet through Windows**. (2) **From afar the check's planet
+is far whiter on Windows with the height on: 27 % of the picture pale as cloud, 7.6 % before the step**, with
+blocky holes. Here the same weather, with and without height, looks alike from afar (`kit/clouds/earth-trial.mjs`
+with the check's weather): so it is Direct3D's, in the weather's picture with layers or in how it is read from
+afar. Not found. Until it is, the height should not be on for Windows (`CLOUD_HEIGHT_DEFAULT`).
 
 **A guess.** How the change-over looks on a real card: the clouds close in change once, some seconds after the eye
 first comes close to an invented planet's clouds (in the test browser the card cannot say when a program is
