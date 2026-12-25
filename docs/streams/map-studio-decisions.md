@@ -3,6 +3,29 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4026. A moon that keeps one face to its planet (25 December 2026)
+
+**Why.** Seen in the app: a moon's map turns once in 24 hours whatever its orbit, and the Planet Studio offered one face to
+the star only. So its planet goes all the way round its sky (measured with the globe's own reckoning: 180 degrees either way).
+
+**What.** For a map that is a moon of a solar system (one of the user's own, or a real moon it is linked to), step 2 has a
+switch **Always one face to ⟨its planet⟩**. The software works out the month from the system (`periodDays`; the real moons'
+own) and writes it as the day; the line under the switch says so ("Its day is its month: 27.5 days (658.8 hours).") and how far
+the planet swings north and south with the tilt, which stays the user's. A moon that goes round backwards is turned
+backwards too. Off: the day it had before. `src/ui/planet-moon.ts`.
+
+**Nothing new is kept**: the switch is on where the day is the month, so the description has no new field and no kept map
+changes. What follows: if the moon's orbit is changed in the system afterwards, its day stays as it was; the studio then
+shows the switch off and the new month, one click away. A planet, and a map without a link, have no switch.
+
+**Measured** (`test/planet-moon.test.ts`): switched on, the planet stays within 11 degrees of its place over 40 years on the
+usual orbit, 5 on a near round one, 9 on a backward one; the sway is the orbit's stretch and the tilt, as the Moon's. Off
+again the description is as it was, to the last byte.
+
+**Seen** in the app: on, put to the map, the studio opened anew (still on), off, Undo's names
+(`docs/research/map-studio/small-faults/1-stars-moons-air.jpg`). The globe does not draw a planet in its moon's sky yet
+(the Globe's step 5): not seen there.
+
 ### D4025. A second star in the Planet Studio (25 December 2026)
 
 **Why.** Seen in the app: step 1 has settings for one star, though a planet's description holds two (D152), its climate
