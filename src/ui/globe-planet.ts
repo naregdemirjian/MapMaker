@@ -42,20 +42,21 @@ export type InventedNow =
   | { ready: true; key: string; name: string; make: () => Promise<InventedPictures>; heat: () => Promise<HeatSpec | null>; weather: () => Promise<{ spec: WeatherSpec; key: string } | null> }
   | { ready: false; problem: string | null; waiting: string | null };
 
-/** (D1010) Whether the map open is of a planet whose ground could glow, from its settings alone (known at once). */
-export function openMayGlow(): boolean { const space = store.world?.get('map_space', store.spaceId), def = space && simOf(space); return !!def && mayGlow(def); }
+// (D1167) Each of these is asked of the map open, or of any other of the project (the worlds of a solar system flown through).
+/** (D1010) Whether a map is of a planet whose ground could glow, from its settings alone (known at once). */
+export function openMayGlow(spaceId = store.spaceId): boolean { const space = store.world?.get('map_space', spaceId), def = space && simOf(space); return !!def && mayGlow(def); }
 
-/** (D1014) The planet of the map open, as its settings have it (its size, star and air): known at once, before its ground. */
-export function openSpec(): InventedSpec | null { const space = store.world?.get('map_space', store.spaceId); return space && isInventedMap(space) ? specOf(space) : null; }
+/** (D1014) The planet of a map, as its settings have it (its size, star and air): known at once, before its ground. */
+export function openSpec(spaceId = store.spaceId): InventedSpec | null { const space = store.world?.get('map_space', spaceId); return space && isInventedMap(space) ? specOf(space) : null; }
 
-/** (D1120) The star system round the planet of the map open: its own second star, or the solar system it is linked to (null: its one star). */
-export function openSystem(): SystemOf | null { const w = store.world, space = w?.get('map_space', store.spaceId); return w && space && isInventedMap(space) ? systemOfMap(w, space) : null; }
+/** (D1120) The star system round the planet of a map: its own second star, or the solar system it is linked to (null: its one star). */
+export function openSystem(spaceId = store.spaceId): SystemOf | null { const w = store.world, space = w?.get('map_space', spaceId); return w && space && isInventedMap(space) ? systemOfMap(w, space) : null; }
 
-/** The map open as a planet for the globe, as far as it is ready (what is not is started, as the map would). */
-export function inventedNow(): InventedNow {
+/** A map as a planet for the globe, as far as it is ready (what is not is started, as the map would). */
+export function inventedNow(spaceId = store.spaceId): InventedNow {
   const w = store.world;
   if (!w) return { ready: false, problem: 'Open a project with a map of one of your planets to see it here.', waiting: null };
-  const space = w.get('map_space', store.spaceId);
+  const space = w.get('map_space', spaceId);
   if (!space || !isInventedMap(space)) return { ready: false, problem: 'The map open is not of an invented planet: open the map of one of yours (Planet Studio makes them) to see it here.', waiting: null };
   const ground = store.terrainOf(space);
   if (!ground) return { ready: false, problem: null, waiting: 'Its heights are being made…' };
@@ -66,8 +67,8 @@ export function inventedNow(): InventedNow {
   const cover = store.coverOf(space, ground, true, !!look && !!PALETTES[look.palette].own);
   if (!cover) return { ready: false, problem: null, waiting: 'Its colours are being made…' };
   const sea = seaLevelAt(seaLevelPoints(space), store.time);
-  const key = `${store.projectId}|${store.spaceId}|${ground.key}|${cover.key}|${sea}|${space.radius_m}|${space.name}`;
-  return { ready: true, key, name: simOf(space)?.name || space.name, make: () => makePictures(space, ground.grid, cover, sea, key), heat: () => heatOf(space), weather: () => weatherOf(space, ground.grid, `${store.projectId}|${store.spaceId}|${ground.key}`) };
+  const key = `${store.projectId}|${spaceId}|${ground.key}|${cover.key}|${sea}|${space.radius_m}|${space.name}`;
+  return { ready: true, key, name: simOf(space)?.name || space.name, make: () => makePictures(space, ground.grid, cover, sea, key), heat: () => heatOf(space), weather: () => weatherOf(space, ground.grid, `${store.projectId}|${spaceId}|${ground.key}`) };
 }
 
 /**

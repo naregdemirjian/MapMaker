@@ -614,7 +614,7 @@ async function drawMap(quick: boolean): Promise<void> {
       const [W] = v.shownSize();
       // (D1012: by the drawer of a picture that is let go; the other side's keeps its names in its own.)
       const by = [was?.by, flat.turned?.by].find((d) => d && d !== other?.by) ?? newDrawer();
-      m = await drawFlatMap(kind, [-180, -90, 180, 90], true, BASE_PER_RAD, W / 1920, 9e6, by);
+      m = await drawFlatMap(kind, [-180, -90, 180, 90], true, BASE_PER_RAD, W / 1920, 9e6, by, () => job === mapJob);
       if (job !== mapJob || view !== v) return;
       if (!m) { setMap({ drawing: false }); return; }
     }
@@ -697,7 +697,7 @@ const DATE_RESTS = 300;
 function followMap(): void {
   const date = `${store.time.day}|${store.time.ms}`;
   if (date !== dateSeen) { dateSeen = date; dateMovedAt = performance.now(); }
-  if (!following && host && view && state.ready && mapPictureOf(drawn().mapLook) && mapOnWorld() && flat.base && (borderPlayRuns() || looksUnderWay() || !flat.base.key.startsWith(mapContentKey()))) void follow();
+  if (!following && host && view && state.ready && mapPictureOf(drawn().mapLook) && mapOnWorld() && (borderPlayRuns() || looksUnderWay() || !flat.base?.key.startsWith(mapContentKey()))) void follow();
 }
 async function follow(): Promise<void> {
   following = true;
