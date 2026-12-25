@@ -197,6 +197,10 @@ export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6
   };
 }
 
+/** Which of a photograph's programs a small galaxy has for itself (D3024: PALE). */
+const paled = (unit: number): string => (small6(unit) > 0 ? '#define PALE\n' : '');
+/** Those of them that a photograph of one needs beside the usual ones. */
+export const palePrograms = (): Array<readonly [string, string]> => ['', '#define LIFTED\n'].map((p) => `${p}${paled(0.01)}`).flatMap((p) => [[GLSL.FIELD_VS(p), GLSL.LAY_FS], [GLSL.YOUNG_VS(p), GLSL.LAY_FS]] as const);
 /** The programs of a galaxy's photographs (`near`: with finer pieces close in; `own`: one that has something of its own beside a plain spiral, D3021), to be begun before they are asked for: a card takes up to a second over one. */
 export const photoPrograms = (near = false, own = false): Array<readonly [string, string]> => ['', '#define LIFTED\n'].map((p) => (own ? '#define OWN\n' : '') + (near ? '#define CLOSE\n' : '') + p).flatMap((p) => [[GLSL.WHOLE_VS, withParts(GLSL.RAYS_FS, p)], [GLSL.FIELD_VS(p), GLSL.LAY_FS], [GLSL.YOUNG_VS(p), GLSL.LAY_FS]] as const)
   .concat((near ? [] : [...[GLSL.COUNT_FIELD_FS, GLSL.COUNT_YOUNG_FS].map((fs) => (own ? withParts(fs, '#define OWN\n') : fs)), GLSL.SUMS_FS]).map((fs) => [GLSL.WHOLE_VS, fs] as const));
@@ -331,7 +335,7 @@ export class Stars6 {
   }
   /** Draws them (or every `shares`-th, beginning with number `share`) into a picture, added to what is there. */
   draw(h: Held6, e: Eye6, look: Look6, d: Deep6, into: Pic, o: { lifted?: Veil6 | null; share?: number; shares?: number; only?: readonly number[] } = {}): PhotoJob[] {
-    const card = this.card, f = h.facts, small = small6(f.unit), p = parts(h, o.lifted) + (small > 0 ? '#define PALE\n' : ''), old = oldLight(f.younger, poorIn(f.unit)), share = o.share ?? 0, shares = o.shares ?? 1, of = (s: Sums6): number => Math.max(Math.ceil((s.total - share) / shares), 0);
+    const card = this.card, f = h.facts, small = small6(f.unit), p = parts(h, o.lifted) + paled(f.unit), old = oldLight(f.younger, poorIn(f.unit)), share = o.share ?? 0, shares = o.shares ?? 1, of = (s: Sums6): number => Math.max(Math.ceil((s.total - share) / shares), 0);
     const v: Values = {
       ...spaceValues(h, e, look, o.lifted), ...eyeValues(e), ...this.laws6(h, d, o.only ?? [1, 1, 1, 1, 1]), u_top: f.own ? (h.lifted && o.lifted ? upTo(f.own.side) : 0.4 * f.own.side.flare + bendMost(f.own.side)) : h.lifted && o.lifted ? LIFTED.top : 0.4, u_round: nearness(1000 * f.unit * farther(f.unit) * perPixel(e)), u_sun: look.stars / (FULL_LIGHT * (1000 * f.unit) ** 2), u_cells: this.cells,
       u_in: old.inner, u_out: old.outer, u_body: f.own ? times(old.bulge, PALER(f.own.dim[1]), look.core) : times(old.bulge, look.core), u_aged: MIXED.aged, u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [f.midDeep ?? MID_DEEP, f.youngDeep ?? YOUNG_DEEP, f.thinDeep, 1], u_glare: Array<number>(3).fill(look.young * (1 - 0.7 * small)), ...(small > 0 ? { u_pale: 1 - 0.55 * small } : {}),          // (the smallest are photographed at the telescope's limit: their stars spread, and only the brightest burn, D3024)

@@ -133,6 +133,8 @@ void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID
 
 /** The most cells to each side a blur reaches. */
 export const MOST_REACH = 40;
+/** The most a picture's numbers hold. Where flows fold, gas can pile up beyond it in one cell (seen in a burst, whose gas is dense; by lot); blurred, that cell became a wide square of what is no number, and the whole picture black (D3024). */
+const HOLDS = '65504.0';
 /**
  * Up to four blurs of different widths at once, along one side of the picture. u_from: each blur's own number of the
  * source (0 to 3); u_w: their shares at 0, 1, 2 … cells off. u_sum: the four are added with these weights into one (the
@@ -140,11 +142,11 @@ export const MOST_REACH = 40;
  */
 export const BLUR_FS = `${HEAD}
 uniform sampler2D u_src; uniform ivec2 u_dir; uniform int u_reach; uniform vec4 u_w[${MOST_REACH + 1}], u_sum; uniform ivec4 u_from; uniform bool u_one; out vec4 o;
-vec4 at(ivec2 p) { vec4 v = texelFetch(u_src, clamp(p, ivec2(0), textureSize(u_src, 0) - 1), 0); return vec4(v[u_from.x], v[u_from.y], v[u_from.z], v[u_from.w]); }
+vec4 at(ivec2 p) { vec4 v = min(texelFetch(u_src, clamp(p, ivec2(0), textureSize(u_src, 0) - 1), 0), ${HOLDS}); return vec4(v[u_from.x], v[u_from.y], v[u_from.z], v[u_from.w]); }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy); vec4 s = u_w[0] * at(p);
   for (int k = 1; k <= u_reach; k++) s += u_w[k] * (at(p + k * u_dir) + at(p - k * u_dir));
-  o = u_one ? vec4(dot(s, u_sum), 0.0, 0.0, 1.0) : s;
+  o = min(u_one ? vec4(dot(s, u_sum), 0.0, 0.0, 1.0) : s, ${HOLDS});
 }`;
 
 /** The mean of blocks of cells; u_pow > 0: of (a cell over the smooth picture u_mean) raised to that power (the kit's `even`). */
@@ -466,5 +468,5 @@ void main() { ivec2 p = 2 * ivec2(gl_FragCoord.xy); o = vec4(texelFetch(u_src, p
 /** The mean of blocks of u_n by u_n cells: the picture's u_of-th number. */
 export const MEAN_FS = `${HEAD}
 uniform sampler2D u_src; uniform int u_n, u_of; out vec4 o;
-void main() { ivec2 p = ivec2(gl_FragCoord.xy) * u_n; float s = 0.0; for (int j = 0; j < u_n; j++) for (int i = 0; i < u_n; i++) s += texelFetch(u_src, p + ivec2(i, j), 0)[u_of]; o = vec4(s / float(u_n * u_n), 0.0, 0.0, 1.0); }`;
+void main() { ivec2 p = ivec2(gl_FragCoord.xy) * u_n; float s = 0.0; for (int j = 0; j < u_n; j++) for (int i = 0; i < u_n; i++) s += min(texelFetch(u_src, p + ivec2(i, j), 0)[u_of], ${HOLDS}); o = vec4(s / float(u_n * u_n), 0.0, 0.0, 1.0); }`;
 

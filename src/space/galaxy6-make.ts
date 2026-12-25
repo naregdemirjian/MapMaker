@@ -344,3 +344,5 @@ export const makePrograms = (): Array<readonly [string, string]> => [
   [GLSL.PARCEL_VS, GLSL.PARCEL_FS], [GLSL.SPOT_VS, GLSL.SPOT_FS], [GLSL.STREW_VS, GLSL.STREW_FS],
   ...[GLSL.BLUR_FS, GLSL.BLOCK_FS, GLSL.COLUMN_FS, GLSL.PACK_FS, GLSL.LIGHT_FS, GLSL.GAS_FS, GLSL.GLEAN_FS, GLSL.HAZE_FS, GLSL.MEAN_FS, GLSL.COARSE_FS].map((fs) => [GLSL.FULL_VS, fs] as const),
 ];
+/** Those a small galaxy has for itself (D3024). */
+export const slightPrograms = (): Array<readonly [string, string]> => [GLSL.GLEAN_FS, GLSL.HAZE_FS].map((fs) => [GLSL.FULL_VS, GLSL.slightly(fs)] as const);
