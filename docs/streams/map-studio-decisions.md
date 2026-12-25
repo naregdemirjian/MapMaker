@@ -12,8 +12,8 @@ map's own dark brown (as dark as the Earth's forests), which the blue of the air
 fault of the colours; the user's map is ice, so it is.)
 
 **What.** The two kinds have a ground of their own, seen from space (`landClimateOf`, `biomes.ts`), the same in both looks: an
-Ice planet's land the ice of its own map; a Volcanic one's lava, dark low down, rusted red above, about four times as light as
-before. Eight tones of it tried in the app on the globe and the flat map: darker ones were mauve under the clouds, more orange
+Ice planet's land the ice of its own map; a Volcanic one's lava, dark low down, rusted red above, three times as light as
+before (2.4 times on the globe). Seven tones of it tried in the app on the globe and the flat map: darker ones were mauve under the clouds, more orange
 ones loud on the map. Their maps' own looks ("Ice", "Volcanic"), heights, rivers and weather are untouched. The globe opens
 both as photographed now, like the other quick planets (`PHOTO_LATER` is empty).
 
