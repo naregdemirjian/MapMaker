@@ -15,6 +15,7 @@ import { RANGES, boundaryAsync, freezeGuess, settingInWords, tippingPoints, wate
 import { foundationState, planetPipeline, simParams } from '../planet-engine.ts';
 import { colourLayer, seenFromSpace, LEGEND_SWATCHES } from '../planet-colors.ts';
 import { addSecondStar, nearestFar, placeSecondStar, removeSecondStar } from '../planet-stars.ts';
+import { facePlanet, facesPlanet, moonOf, turnFreely } from '../planet-moon.ts';
 import { drawFeatures, featuresInWords, type FeaturesData } from '../planet-features.ts';
 import { simOf } from '../../world-model/world-settings.ts';
 import type { LayerId as EngineLayer, ProductData } from '../../planet/pipeline/stages.ts';
@@ -88,6 +89,7 @@ const EXPLAIN: Record<string, string> = {
   radius: 'A bigger rocky planet is much heavier (squeezed by its own weight): stronger gravity, lower mountains, thinner air for the same amount, more heat inside.',
   tilt: 'More tilt: stronger seasons, the poles get summer sun; past 54° the poles get more light than the equator over a year. Over 90° the planet turns backwards.',
   day: 'A slower turning planet has wider Hadley cells (fewer, broader wind belts) and gentler differences between the equator and the poles.',
+  face: 'The same side always looks at its planet, as the Moon\'s does at the Earth. Seen from there the planet hangs still in the sky; from the other side it is never seen. A day lasts about a month.',
   heat: 'More heat from radioactivity inside: faster plates, more volcanoes, more mountain building; too little and the plates stop (a stagnant lid).',
   plates: 'About how many plates the lithosphere starts broken into; they split and weld as the history goes on.',
   activity: 'How vigorous plate motion is, beyond what the interior\'s heat gives.',
@@ -390,6 +392,8 @@ export function PlanetStudio() {
   const [run, setRun] = useState<{ def: PlanetDefinition; key: string; times: number[]; seaLevels: number[]; ice: number[] } | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const runStarted = useRef(0);
+  /** (D4026) How the moon turned before it was set to keep one face to its planet. */
+  const turnedBefore = useRef<PlanetDefinition['body'] | null>(null);
   const abort = useRef<AbortController | null>(null);
   // (The history being made now, by its key: it is not begun again for the same settings, D257.)
   const making = useRef<string | null>(null);
@@ -878,6 +882,9 @@ export function PlanetStudio() {
   // (D4025) The second star, if there is one, and whether the planet goes round both.
   const twin = def.star.arrangement !== 'single' ? def.star.stars[1] : undefined, pair = def.star.arrangement === 'circumbinary';
 
+  // (D4026) A map that is a moon of a solar system: whether it keeps one face to its planet.
+  const moon = moonOf(s.world, editingId ? s.world?.get('map_space', editingId) : null), faces = !!moon && facesPlanet(def, moon, x.tidallyLocked);
+
   const when = (f: number) => {
     if (!run) return '';
     const k = f < 0 ? run.times.length - 1 : f, t = run.times[k];
@@ -975,6 +982,11 @@ export function PlanetStudio() {
                 <option value="auto">Let the tides decide</option><option value="true">Yes</option><option value="false">No</option>
               </select></label>
             {def.body.tidallyLocked !== 'auto' && <p className="muted" data-testid="studio-natural-locked">Left alone, the tides would {natural.tidallyLocked ? 'lock it' : 'leave it turning'}{natural.lockYears && Number.isFinite(natural.lockYears) ? ` (in about ${fmt(natural.lockYears / 1e9, 1)} billion years)` : ''}</p>}
+            {/* (D4026) */}
+            {moon && <div className="studio-override">
+              <label className="check"><input type="checkbox" checked={faces} onFocus={() => setFocus('face')} onChange={(e) => { const on = e.target.checked, had = turnedBefore.current; setFocus('face'); if (on) turnedBefore.current = def.body; patch((d) => { if (on) facePlanet(d, moon); else turnFreely(d, had); }); }} data-testid="studio-control-face" /> Always one face to {moon.planet}</label>
+              <span className="muted" data-testid="studio-face-note">{faces ? 'Its day is its month' : `Its month, once round ${moon.planet}`}: {fmt(moon.days, moon.days < 10 ? 2 : 1)} days ({fmt(24 * moon.days, 1)} hours).{faces && Math.min(def.body.tiltDeg, 180 - def.body.tiltDeg) > 5 ? ` With its tilt, ${moon.planet} swings ${fmt(Math.min(def.body.tiltDeg, 180 - def.body.tiltDeg))}° north and south in its sky each month.` : ''}</span>
+            </div>}
             <SetByHand id="mass" label="The mass" natural={natural.massEarths} value={def.body.massEarths} unit="Earths" digits={2} min={0.001} max={30} onSet={(v) => patch((d) => { if (v === undefined) delete d.body.massEarths; else d.body.massEarths = v; })} />
           </>}
           {step === 'interior' && <>
