@@ -26,7 +26,8 @@ in the system and the map opened only after a new start: the same land. Test: `t
 broken three ways). Pictures: `docs/research/solar-system/linked-planet-before-and-now.jpg`.
 
 **To know.** Land in detail has to be made again after another light (the button's hint says so). The line also shows on a map
-given another star in the Planet Studio on purpose. A difference under a fifth of a per cent is not said.
+given another star in the Planet Studio on purpose. A difference under a fifth of a per cent is not said. A moon that keeps one
+face to its planet (D4026) keeps its day when its orbit is changed; the Planet Studio shows the new month.
 
 ## D5003 (25 December 2026): an own solar system's bar: nothing over another thing
 
