@@ -66,6 +66,8 @@ test('each of a ring\'s dials does what it says', () => {
   const flat = (g: ReturnType<typeof ringedGalaxy>): number => { const r = g.at.map(([x, y]) => Math.hypot(x, y)); return Math.min(...r) / Math.max(...r); }; const [a0, a1] = [0, 0.45].map((v) => flat(of({ ringOval: v }))); assert.ok(a0 > 0.84 && a1 < 0.65, `${a0.toFixed(2)} round, ${a1.toFixed(2)} drawn out`);          // (every ring sways by some hundredths of its own)
   // Its dust: the gas of its lane, on the inner side
   const lane = (g: ReturnType<typeof ringedGalaxy>): number => mean(round(g, g.f.plan, 4, 0, 1 - (0.75 * g.wide) / far(g))); assert.ok(lane(of({ ringDust: 2.5 })) > 2.2 * lane(of({ ringDust: 0 })), 'its lane'); const d1 = of({ ringDust: 2.5 }); assert.ok(lane(d1) > 1.3 * mean(round(d1, d1.f.plan, 4, 0, 1 + (0.75 * d1.wide) / far(d1))), 'on the inner side');
+  // (as the studio adds it a lane is as dark as it can be: with more dust it covers more of the ring)
+  for (const where of [0, 1, 2] as const) { const covered = (v: number): number => { const g = of({ ringDust: v }, where), r = far(g); return mean(Array.from({ length: 33 }, (_, i) => mean(round(g, g.f.plan, 4, 0, 1 + ((i / 8 - 2) * g.wide) / r).map((x) => (x > 25 ? 1 : 0))))); }, few = covered(1), many = covered(3); assert.ok(many > few + 0.22, `place ${where}: ${(100 * few).toFixed(0)} and ${(100 * many).toFixed(0)} % of it covered`); }
 });
 
 // ---------- The strokes ----------

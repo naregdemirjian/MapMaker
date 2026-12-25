@@ -50,13 +50,15 @@ export function roundIt(g: Ring6): { births: Float64Array; gas: Float64Array; la
   return {
     births: one(a.map((_, i) => fed(i) * Math.min(Math.exp(clumps * 1.35 * (great * a[i] + 0.8 * b[i] + 0.5 * c[i])), 9) * (1 - 0.95 * gaps * gone(i)))),
     gas: one(a.map((_, i) => fed(i) ** 0.5 * Math.exp(clumps * 0.6 * (0.78 * great * a[i] + 0.7 * b[i])) * (1 - 0.6 * gaps * gone(i)))),
-    lanes: LANES[g.kind].map(([, , , , , whole], n) => { const d = wavesRound(0.8 * far, 3 + 10 * n, g.lot), e = wavesRound(mid, 4 + 10 * n, g.lot), f = wavesRound(mid, 5 + 10 * n, g.lot); return { there: d.map((v, i) => smooth((whole + 0.8 * v + 0.45 * e[i]) / 0.9)), way: e, soft: f.map((v) => Math.exp(0.35 * v)) }; }),
+    lanes: LANES[g.kind].map(([, , , , , whole], n) => { const d = wavesRound(0.8 * far, 3 + 10 * n, g.lot), e = wavesRound(mid, 4 + 10 * n, g.lot), f = wavesRound(mid, 5 + 10 * n, g.lot); return { there: d.map((v, i) => smooth((whole + 0.4 * (rich(g) - 1) + 0.8 * v + 0.45 * e[i]) / 0.9)), way: e, soft: f.map((v) => Math.exp(0.35 * v)) }; }),
   };
 }
 /** The waves round each kind of ring (radians): great stretches, knots, small ones. */
 const LONG = [[0.3, 0.12, 0.05], [0.3, 0.1, 0.035], [0.22, 0.07, 0.025]] as const;
 /** The dust a ring of each kind has as the studio adds it (galaxy-rings.ts): with less of it its whole gas is thinner, not its lane alone, and its stars shine blue. */
 const DUSTY = [1.4, 1, 0.45];
+/** (1 as the studio adds it and with less.) Its lane hides what lies behind it as it is, and deeper it would only lose its tears: with more dust it is broader, by so much, and its strands more whole (far out, where it is thin, it is deeper too). */
+const rich = (g: Ring6): number => Math.min(Math.max(g.dust / DUSTY[g.kind], 1), 4) ** 0.65;
 /** The gas of a ring's ridge and of its lane (Suns a square parsec), by the kind; how much more is born round the heart, where everything is crowded; its old light against the disc's there. */
 const RIDGE = [22, 26, 14], LANE = [110, 120, 90], CROWD = [30, 2, 1.8], OLD = [3, 1.1, 1.1];
 /** A ring's old light: where much is born its knots are what is seen of it, and the smooth light under them is less. */
@@ -85,12 +87,12 @@ export function ringsLaid(s: Make6, p: Places, f: { plan: Float32Array; more: Fl
     // (on few cells what is narrower than one is laid as wide as one, and so much thinner)
     const least = 0.55 * D, bell = (d: number, wide: number): number => { const h = Math.max(wide, least); return (wide / h) * Math.exp(-0.5 * (d / h) ** 2); }, much = Math.min(g.births, 3) ** 0.5 * (0.3 + 0.7 * Math.min(g.dust / DUSTY[k], 2) ** 0.6);
     // (where few stars are born there is little gas to gather; its lane is drawn together as an arm's is)
-    const dusty = g.dust * (0.3 + 0.7 * Math.min(g.births, 1)), pull = DRAWN[k] * Math.min(1.5 * Math.sqrt(g.dust), 1) * Math.min(0.3 + 0.7 * g.births, 1), near = Math.min(0.3 * (0.6 + 0.5 * w), 0.8 * w + 0.02);
+    const more_ = rich(g), dusty = (g.dust / (k === 2 ? Math.sqrt(more_) : more_)) * (0.3 + 0.7 * Math.min(g.births, 1)), pull = DRAWN[k] * Math.min(1.5 * Math.sqrt(g.dust), 1) * Math.min(0.3 + 0.7 * g.births, 1), near = Math.min(0.3 * (0.6 + 0.5 * w), 0.8 * w + 0.02);
     nearLine(g.x, g.y, n, Math.max(5.5 * w, 3 * D), p, (c, i, t, d) => {
       const mix = (a: ArrayLike<number>): number => a[i] + (a[i + 1] - a[i]) * t, ax = mix(nx), ay = mix(ny), side = (p.x[c] - mix(g.x)) * ax + (p.y[c] - mix(g.y)) * ay >= 0 ? d : -d, q = side / w, o = c * 4;
       const ridge = bell(side, (q < 0 ? 0.5 : 0.9) * w); let lane = 0, at = 0, broken = 0;
       for (let m = LANES[k].length - 1; m >= 0; m--) {
-        const [out, wander, begins, falls, much_] = LANES[k][m], one = round.lanes[m], soft = mix(one.soft) * w, fall = Math.max(falls * soft, least); broken = mix(one.there); at = side - (out + wander * mix(one.way)) * w;
+        const [out, wander, begins_, falls_, much_] = LANES[k][m], begins = begins_ * more_, falls = falls_ * more_, one = round.lanes[m], soft = mix(one.soft) * w, fall = Math.max(falls * soft, least); broken = mix(one.there); at = side - (out + wander * mix(one.way)) * w;
         lane += ((much_ * broken * w) / soft) * (at < 0 ? bell(at, begins * soft) : (falls * soft * Math.exp(-at / fall)) / fall);
       }
       gas[c] += RIDGE[k] * much * mix(round.gas) * ridge + LANE[k] * dusty * lane;
