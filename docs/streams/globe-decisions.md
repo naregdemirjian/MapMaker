@@ -60,6 +60,50 @@ a body that was deleted.
 **Tried and not kept.** The clock running on in flight, up to 600 times (one flight in sixty met a moon on its way). Turning at
 an even speed (a whip at both ends). Each world lit by its own settings (the light jumps at the change of world).
 
+### D1121. Several suns seen side by side: a large dim face beside a small blazing one, their colours, a sun half set (25 December 2026)
+
+**Why.** By one star's rules alone (D1006: a star large in the picture is burnt out to white) a red giant beside a white
+star was a white wall with a pattern of worms, no more orange than its neighbour; a wide sun gone down but for its last
+edge left a flat red coin on the dark ground, its glare standing at the disc's middle, already under the horizon.
+
+**What** (`suns.ts`; only where a world has several suns). The large face is held by the brighter one: lowered from clean
+white by the root of how many times brighter the other's surface is, never so far that its middle is no light any more:
+white-hot in the middle, golden toward its edge, its glow in its own colour, its grain hardly there, no spots, its glare
+soft over the disc. It comes and goes with how much of the brighter sun is seen. Before the giant the small one is
+brighter still. The suns' own colours are Planck's law through the eye's three curves (`trueColour`): one star's rule
+(three single wavelengths) has some seven tenths of the difference between an orange star and a white one. Under the eye's
+camera white is half way to the most brilliant sun's, as with one star. A sun's glare stands about the part of its disc
+still up (`partUp`).
+
+**Checked.** Looked at with lenses of 14 to 110 degrees, under the three cameras. While the clock runs, the eye turns, comes
+near or a sun sets, no number of the frame jumps (four systems, 1,500 moments each; two small steps left are one star's own
+rule for the stars of the sky beside a large sun).
+
+**Tried and not kept.** The giant's face held where its shapes show (0.6 of white: a lampshade, cream and dull); its grain as
+cells with lanes, as the Sun's skin is (a mosaic, made to look at); its glow laid over its face at full strength (the rim as
+pale as the middle); its glare at full strength (it ended in a step inside the golden rim: a white disc in an orange ring).
+
+### D1120. Two and three suns in the app: every sun lights the world (25 December 2026)
+
+**Why.** Step 5b. The user: "How light reacts and appears needs great improvement", "especially for star systems with multiple
+planets". A planet with two stars was lit by one, with both stars' light in it.
+
+**What.** Which suns: the planet's own second star, or the solar system of the user's own it is linked to (`openSystem`,
+`systemOfMap`, D1110's numbers); read whenever the globe is opened or the planet's pictures are made again. Three at most
+light the world, each with its own way, width, colour and share, on ground, sea (its mirror too), clouds, air, the glow of
+haze and rings, each with its own shadows (slopes, clouds, rings, the planet on its rings); five at most are seen as faces.
+One of under a thousandth of the light is seen and lights nothing. Together they give the planet's own light, as before.
+The clouds at a low sun follow D1072's rule for each sun. The line for the brightness names each: "Light here, two suns:
+0.53 and 0.49 × the Earth's sunlight". Under every camera, in stills and films, with the clock running.
+
+**How.** The part `SUNS` is in kinds of their own, `inventedSuns` and `hotSuns` (and their twins with the clouds' height),
+given to the card when a world has several suns (`setSystem`, `foresee`); until they are ready one star is drawn. The first
+sun goes through today's code; the further ones through loops of two lights and four faces that read pictures without
+asking for their fineness (Direct3D). Which sun is the first stays the same as two alike turn about each other. Each
+further sun has its own table of scattered light, by its width in steps of a fiftieth (else it would be made again at every
+picture while the clock runs). A card that refuses these programs shows one star, as before. Taken over from the trial
+(D1111) by hand, on the drawing as it is since D1083.
+
 ### D1084. Clouds with height switched off until their whiteness on Windows is mended (25 December 2026)
 
 **Why.** On Windows (Direct3D, run 51696913861) the check's invented planet, seen from afar, is far too white with the

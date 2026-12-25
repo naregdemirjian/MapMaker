@@ -253,7 +253,7 @@ try {
         places: () => new Map([[0, [0, 0, 0]], [1, [1.4 * AU, 0, 0]], [2, [8.4 * AU * Math.cos(a), 8.4 * AU * Math.sin(a), 0]]]),
       }, mayGlow);
     }, [wide, mayGlow] as const);
-    /** The eye over the place halfway between its suns' (up 90: straight over it), or where the two stand `up` degrees over the horizon and before it, looked at from low orbit. */
+    /** The eye over the place halfway between its suns' (up 90; north is up in the picture), or where the two stand `up` degrees over the level and before it, looked at from low orbit (its horizon lies under the level: 18 degrees from 320 km). */
     const between = (km: number, up: number, pitch: number, fov: number) => page.evaluate(async ([km, up, pitch, fov]) => {
       const A = await import(new URL('globe3d.js', document.baseURI).href), g = (window as any).__globe, deg = Math.PI / 180;
       const f = g.frame(640, 360), m = f.planet.frame as number[], unit = (v: number[]) => v.map((x) => x / Math.hypot(v[0], v[1], v[2]));
@@ -263,7 +263,7 @@ try {
       const n = unit([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]), over = mid.map((x, i) => x * Math.sin(up * deg) + n[i] * Math.cos(up * deg));
       const lon = Math.atan2(over[1], over[0]), lat = Math.asin(over[2]);
       const east = [-Math.sin(lon), Math.cos(lon), 0], north = [-Math.sin(lat) * Math.cos(lon), -Math.sin(lat) * Math.sin(lon), Math.cos(lat)], dot = (x: number[], y: number[]) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
-      g.goTo(A.overPlace(lon / deg, lat / deg, km, Math.atan2(dot(mid, east), dot(mid, north)) / deg, pitch, fov), true);
+      g.goTo(A.overPlace(lon / deg, lat / deg, km, up === 90 ? 0 : Math.atan2(dot(mid, east), dot(mid, north)) / deg, pitch, fov), true);
     }, [km, up, pitch, fov] as const);
     /** Until the picture is drawn by a kind's own programs: how long it took, in seconds (null: it was not). */
     const drawnBy = async (kind: string) => {
@@ -397,7 +397,7 @@ try {
     else {
       await between(3.2 * 6371, 90, -90, 58); await sharp();
       const far = await picture('two-suns-far'), reds = far.sides.map((x) => x.red).sort((x, y) => x - y);
-      await twoSuns(24); await between(320, 9, -12, 58); await sharp();
+      await twoSuns(24); await between(320, -8, -12, 58); await sharp();
       const near = await picture('two-suns-near'), told = await page.evaluate(() => (window as any).__globe.light().text as string);
       log(`a planet of two suns: drawn by its own programs ${cloudSuns.toFixed(1)} s after they were asked for; from afar its halves' red against blue ${reds.map((x) => x.toFixed(2)).join(' and ')}, ${((100 * far.lit) / far.n).toFixed(1)}% lit, ${((100 * far.pale) / far.n).toFixed(1)}% pale; from low orbit ${near.sides[0].bright} bright pixels on the left, ${near.sides[1].bright} on the right; it says "${told}"`);
       if (far.lit / far.n < 0.1 || reds[1] < 1.12 * reds[0]) fail('the two suns\' days are not of two colours');

@@ -551,6 +551,15 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   section). The app's screenshots cannot prove "the same dot for dot": the eye's opening hangs on the view before
   (compare stills). A new number in a frame's `look` moves the guard's fingerprints (D1006): prove first that
   nothing else moved (leave the number out of the fingerprint once), then renew them with an entry (D1071).
+- **Several suns and their kit** (step 5b, D1120 to D1122): `view.setSystem(system, mayGlow)` hands the view the stars
+  round the planet (`openSystem`, `src/ui/globe-planet.ts`); each frame `sunsAt` asks `aroundAt`, and `drawSuns`
+  (`src/globe3d/suns.ts`) makes of them the frame's first sun and `Frame.suns` (lights, faces, glares; numbers relative to
+  the camera). The part `SUNS` is in kinds of its own (`inventedSuns`, `hotSuns`, twins `…Deep`); `renderer.foresee(kind)`
+  gives them to the card, `renderer.drawnBy` says which kind drew the last picture. **For 5c** (balls, rings' light): the
+  same way: a part, kinds of its own, `foresee` from `setSystem`, never in a kind's own programs; with everything a
+  program must stay under 224 vectors of numbers (171 with suns) and 16 pictures. A loop over lights in the drawing
+  reads pictures by `textureLod` alone (Direct3D). Pictures, times and one-star proofs: `kit/suns/README.md`,
+  `kit/bodies/same.mjs`, `kit/bodies/programs.mjs`.
 - **Clouds with height and their kit** (step 3d, D1080 to D1083): the part `DEEP` of the scene's programs, in the
   kinds' twins alone (`DEEP_TWIN` in `shaders.ts`; never in a kind's own programs: Direct3D is long at it, and the
   Windows check's log names what a twin costs). `cloudSaid` is the one place where the weather's picture is read for
