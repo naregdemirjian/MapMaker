@@ -11,6 +11,7 @@ import { flowsOf, TABLE_N, TABLE_STEP, type Flows } from './galaxy6-flow.ts';
 import { AGES_LIT, along, clusterLight } from './galaxy6-light.ts';
 import { smooth } from './galaxy6-lines.ts';
 import { gauss, hsh, pn, pnd, poisson, uni } from './galaxy6-lots.ts';
+import { countedOf } from './galaxy6-rings.ts';
 import { EXT, RADIUS, type Make6 } from './galaxy6-settings.ts';
 
 /** A stroke in units of the plan. */
@@ -117,10 +118,10 @@ export function tilesOf(list: readonly Laid6[], side: number, cell: number, box:
 
 /** How finely `coveredIn` looks (cells a side of the map). */
 export const COVERED = 100;
-/** How much of each place of the plane is painted over (0 to 1), whatever with: thinly painted, or by a brush far narrower than a cell, a part. Null: nothing is. */
-export function coveredIn(s: Pick<Make6, 'strokes' | 'older'>): Float32Array | null {
-  const list = [...(s.strokes?.list ?? []), ...(s.older?.list ?? [])]; if (!list.length) return null;
-  const key = `${s.strokes?.key ?? ''}|${s.older?.key ?? ''}`; if (covered?.key === key) return covered.map;
+/** How much of each place of the plane is the user's own, put there by hand (0 to 1): painted over, whatever with (thinly, or by a brush far narrower than a cell: a part); or lit by a ring. Null: nothing is. */
+export function coveredIn(s: Pick<Make6, 'strokes' | 'older' | 'rings'>): Float32Array | null {
+  const list = [...(s.strokes?.list ?? []), ...(s.older?.list ?? []), ...(s.rings ?? []).map((g): Stroke6 => ({ what: 'old', x: g.x, y: g.y, wide: 3.3 * g.wide, strong: 0.4 * countedOf(g), soft: 1, lot: g.lot, broad: 1 }))]; if (!list.length) return null;
+  const key = `${s.strokes?.key ?? ''}|${s.older?.key ?? ''}|${s.rings ? JSON.stringify(s.rings.map((g) => [g.x[0], g.y[0], g.x[90], g.y[90], g.wide, g.births, g.old])) : ''}`; if (covered?.key === key) return covered.map;
   const few = 5, cell = (2 * EXT) / COVERED, t = tilesOf(list.map((stroke) => ({ stroke, much: [Math.min(2.5 * stroke.strong, 1), 0] })), few * cell, cell), map = new Float32Array(COVERED * COVERED), way = new Float64Array(3);
   for (let n = 0; n < t.n; n++) {
     const [i0, j0, from, many, wide, soft, much, , , , all] = t.tiles.subarray(12 * n, 12 * n + 12);
@@ -229,9 +230,9 @@ export function paintedClusters(s: Make6, height: (x: number, y: number) => numb
     }
     const n = out.reduce((a, v) => a + v.length / 6, 0), one: Clusters6 = { n, young: 0, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), mass: new Float32Array(n), age: new Float32Array(n), key: new Uint32Array(n) }; let q = 0; const ends: number[] = [];
     for (const v of out) { for (let i = 0; i < v.length; i += 6, q++) { one.x[q] = v[i]; one.y[q] = v[i + 1]; one.z[q] = v[i + 2]; one.mass[q] = v[i + 3]; one.age[q] = v[i + 4]; one.key[q] = v[i + 5]; } ends.push(q); }
-    // (complexes no larger than the brush paints)
+    // (complexes no larger than the brush paints; Stars' are all past that age)
     const b = s.births, own = { ...s, lot: k.lot, births: { ...b, size: Math.min(b.size, 0.2 * W), sub: Math.min(b.sub, 0.04 * W), clusters: n } };
-    all.push({ c: together(own, one, ends[2], ends[3], 2 * n + 1000), held: heldBy(Math.min(0.28 * W, 0.9)) });
+    all.push({ c: together(own, one, late ? ends[2] : 0, late ? ends[3] : 0, 2 * n + 1000), held: heldBy(Math.min(0.28 * W, 0.9)) });
   }
   const n = all.reduce((a, o) => a + o.c.n, 0), out = { n, young: 0, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), mass: new Float32Array(n), age: new Float32Array(n), key: new Uint32Array(n), held: new Float32Array(n) }; let q = 0;
   const put = (o: { c: Clusters6; held: number }, from: number, to: number): void => { for (const f of ['x', 'y', 'z', 'mass', 'age', 'key'] as const) out[f].set(o.c[f].subarray(from, to), q); out.held.fill(o.held, q, q + to - from); q += to - from; };

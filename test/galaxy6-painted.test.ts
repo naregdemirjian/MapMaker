@@ -1,0 +1,148 @@
+// What the user puts in by hand with look 6 (D3023): rings, brushes' strokes and tints. Each lies where it was put, as much
+// of it as was asked for; its dials do what they say; nothing else of the galaxy changes with it, and a galaxy without any
+// is made from the same numbers as before.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { birthGround, expectedRinged, type Clusters6 } from '../src/space/galaxy6-births.ts';
+import { foundation6 } from '../src/space/galaxy6-foundation.ts';
+import { packed, unpacked } from '../src/space/galaxy6-make.ts';
+import { groundKey, landKey, studioPlan, type Plan6 } from '../src/space/galaxy6-plan.ts';
+import { EXT, RADIUS, type Make6 } from '../src/space/galaxy6-settings.ts';
+import { areaOf, bornIn, coverAt, coveredIn, COVERED, farthest, laidBy, paintedClusters, strokesOf, tilesOf, withPainted, type Stroke6 } from '../src/space/galaxy6-touches.ts';
+import { paintsOf } from '../src/space/galaxy6-touches-make.ts';
+import { designSet, newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
+import { ringAt } from '../src/space/galaxy-ring-light.ts';
+import { addRing, setRing } from '../src/space/galaxy-rings.ts';
+import { studioShape } from '../src/space/galaxy-shape.ts';
+import { applyStart, startById } from '../src/space/galaxy-starts.ts';
+import { addTouch, designTouches, dropLastTouch, type Touch } from '../src/space/galaxy-touches.ts';
+import { unpush } from '../src/space/galaxy-ride.ts';
+
+const SIX = { radiusLy: 50000, bar: true, arms: 4, pitch: 14, seed: 7, systems: 0 } as Parameters<typeof newDesign>[0], BASE = newDesign(SIX, 1), LENS = applyStart(BASE, startById('lens')!);
+const mean = (a: readonly number[]): number => a.reduce((s, v) => s + v, 0) / Math.max(a.length, 1), spread = (a: readonly number[]): number => { const m = mean(a); return Math.sqrt(mean(a.map((v) => (v - m) ** 2))) / m; };
+
+// ---------- The rings ----------
+
+/** A galaxy with one ring (its dials), as its foundation has it: `N` cells a side. */
+function ringedGalaxy(where: 0 | 1 | 2, dials: Record<string, number> = {}, d0 = BASE, N = 512): { p: Plan6; f: ReturnType<typeof foundation6>; at: Array<[number, number]>; wide: number; N: number } {
+  let d = addRing(d0, where); const id = d.nextId - 1; for (const [k, v] of Object.entries(dials)) d = setRing(d, id, k, v);
+  const p = studioPlan(d), m = studioShape(d), g = m.rings![0], k = RADIUS / m.radiusLy;
+  // (its course as the shape says: galaxy-rings.ts places it, not look 6)
+  return { p, f: foundation6(p.s, p.courses, N), N, wide: g.width * k, at: Array.from({ length: 180 }, (_, i): [number, number] => { const [x, y] = unpush(m, [...ringAt(g, (i / 180) * 2 * Math.PI), 0]); return [x * k, y * k]; }) };
+}
+/** A map's value at a place. */
+const here = (a: ArrayLike<number>, N: number, x: number, y: number, step = 1, off = 0): number => a[(Math.floor(((y + EXT) * N) / (2 * EXT)) * N + Math.floor(((x + EXT) * N) / (2 * EXT))) * step + off];
+/** Its values round a ring, `out` times as far out as its course. */
+const round = (g: ReturnType<typeof ringedGalaxy>, a: ArrayLike<number>, step = 1, off = 0, out = 1): number[] => g.at.map(([x, y]) => here(a, g.N, x * out, y * out, step, off));
+
+for (const [where, name] of [[0, 'round the heart'], [1, 'round the bar'], [2, 'far out']] as const) for (const [kind, d0] of [['a spiral', BASE], ['a lens-shaped galaxy', LENS]] as const) {
+  test(`a ring ${name} of ${kind} lies on its course: its gas, its births, its old stars`, () => {
+    const g = ringedGalaxy(where, {}, d0), bare = foundation6(studioPlan(d0).s, studioPlan(d0).courses, g.N), born = g.f.born!, plan0 = bare.plan;
+    const off = 1 + (3.2 * g.wide) / mean(g.at.map(([x, y]) => Math.hypot(x, y)));
+    // (the ring brings its gas; well outside it nothing has changed)
+    const more = mean(round(g, g.f.plan, 4)) - mean(round(g, plan0, 4)), beyond = Math.abs(mean(round(g, g.f.plan, 4, 0, off)) - mean(round(g, plan0, 4, 0, off)));
+    assert.ok(more > 3, `${more.toFixed(1)} Suns a square parsec more on it`); assert.ok(beyond < 0.15 * more, `${beyond.toFixed(2)} beyond it`);
+    assert.ok(mean(round(g, born)) > 8 * mean(round(g, born, 1, 0, off)) && mean(round(g, born)) > 0.05, 'its stars are born on it'); assert.ok(mean(round(g, g.f.lights, 4, 3)) > mean(round(g, bare.lights, 4, 3)) + 0.01, 'its old stars');
+    // (what the workers make of it: the births they expect lie on it too, whatever gas there is)
+    const a = birthGround(g.p.s, g.f), e = expectedRinged(g.p.s, a, { n: g.N, a: Float32Array.from({ length: g.N * g.N }, (_, c) => g.f.plan[4 * c]) }, 0)!; assert.ok(e, 'births of its own'); const n = Math.round(Math.sqrt(e.length)), k = n / g.N;
+    const on = mean(g.at.map(([x, y]) => here(e, n, x, y))), by = mean(g.at.map(([x, y]) => here(e, n, x * off, y * off))); assert.ok(on > 5 * by, `${on} on it, ${by} beside it (${k})`);
+  });
+}
+
+test('each of a ring\'s dials does what it says', () => {
+  const N = 512, far = (g: ReturnType<typeof ringedGalaxy>): number => mean(g.at.map(([x, y]) => Math.hypot(x, y)));
+  const of = (dials: Record<string, number>, where: 0 | 1 | 2 = 1): ReturnType<typeof ringedGalaxy> => ringedGalaxy(where, dials, LENS, N), a = of({});
+  // Where, and Its size: how far out
+  assert.ok(far(of({}, 2)) > 1.7 * far(a) && far(of({}, 0)) < 0.35 * far(a)); assert.ok(Math.abs(far(of({ ringSize: 1.4 })) / far(a) - 1.4) < 0.02);
+  // Its light: births, gas and old stars alike; Its star birth: more births, less old light
+  const born = (g: ReturnType<typeof ringedGalaxy>): number => mean(round(g, g.f.born!)), old = (g: ReturnType<typeof ringedGalaxy>): number => mean(round(g, g.f.lights, 4, 3)), dim = of({ ringLight: 0.4 }), bright = of({ ringLight: 2.5 }), few = of({ ringBirth: 0.15 }), many = of({ ringBirth: 3 });
+  assert.ok(born(bright) > 4 * born(dim) && old(bright) > 2 * old(dim)); assert.ok(born(many) > 8 * born(few) && old(few) > 1.5 * old(many));
+  // Width: how broad its births lie
+  const across = (g: ReturnType<typeof ringedGalaxy>): number => { const r = far(g), v = Array.from({ length: 121 }, (_, i) => 1 + ((i - 60) / 60) * 0.5), w = v.map((q) => mean(round(g, g.f.born!, 1, 0, q))), all = w.reduce((s, x) => s + x, 0), m = w.reduce((s, x, i) => s + x * v[i], 0) / all; return r * Math.sqrt(w.reduce((s, x, i) => s + x * (v[i] - m) ** 2, 0) / all); };
+  const thin = across(of({ ringWidth: 0.6 })), broad = across(of({ ringWidth: 2 })); assert.ok(broad > 2 * thin, `${thin.toFixed(2)} and ${broad.toFixed(2)} units across`);
+  // Clumps: from even to unequal knots with gaps
+  const even = spread(round(of({ ringClumps: 0 }), of({ ringClumps: 0 }).f.born!)), g1 = of({ ringClumps: 1 }), knots = spread(round(g1, g1.f.born!)); assert.ok(even < 0.3 && knots > 3 * even, `${even.toFixed(2)} even, ${knots.toFixed(2)} in knots`);
+  // Oval: drawn out
+  const flat = (g: ReturnType<typeof ringedGalaxy>): number => { const r = g.at.map(([x, y]) => Math.hypot(x, y)); return Math.min(...r) / Math.max(...r); }; const [a0, a1] = [0, 0.45].map((v) => flat(of({ ringOval: v }))); assert.ok(a0 > 0.84 && a1 < 0.65, `${a0.toFixed(2)} round, ${a1.toFixed(2)} drawn out`);          // (every ring sways by some hundredths of its own)
+  // Its dust: the gas of its lane, on the inner side
+  const lane = (g: ReturnType<typeof ringedGalaxy>): number => mean(round(g, g.f.plan, 4, 0, 1 - (0.75 * g.wide) / far(g))); assert.ok(lane(of({ ringDust: 2.5 })) > 2.2 * lane(of({ ringDust: 0 })), 'its lane'); const d1 = of({ ringDust: 2.5 }); assert.ok(lane(d1) > 1.3 * mean(round(d1, d1.f.plan, 4, 0, 1 + (0.75 * d1.wide) / far(d1))), 'on the inner side');
+});
+
+// ---------- The strokes ----------
+
+const stroke = (o: Partial<Touch> & Pick<Touch, 'what'>): Omit<Touch, 'id'> => ({ size: 3000, strength: 0.8, soft: 0.3, pts: [-20000, 12000, -4000, 22000, 14000, 20000], ...o });
+const plain = (o: Partial<Stroke6>): Stroke6 => ({ what: 'dust', x: [-3, 3], y: [0, 0], wide: 0.8, strong: 1, soft: 0.3, lot: 9, broad: 0.9, ...o });
+const flat = (n = 1): (() => number) => () => 0 * n;
+
+test('a stroke lies where it was painted, whatever else is turned; no dial changes its lot', () => {
+  const list = (d: GalaxyDesign): string => JSON.stringify(strokesOf(studioShape(d), 0.6, () => true)), d = addTouch(BASE, stroke({ what: 'dust' })), was = list(d);
+  for (const [k, v] of [['winding', 30], ['arms', 2], ['bar', 0], ['seed', 31], ['fleece', 0.9], ['birth', 3], ['lop', 0.4], ['kind', -2]] as const) assert.equal(list(designSet(d, k, v)), was, k);
+  const s = strokesOf(studioShape(d), 0.6, () => true)!.list[0], ly = studioShape(d).radiusLy / RADIUS; assert.deepEqual([s.x[0] * ly, s.y[0] * ly, s.wide * ly].map(Math.round), [-20000, 12000, 3000]);
+  // (a galaxy of another size: as many light-years, and the picture of it is as many units smaller)
+  const big = strokesOf(studioShape(designSet(d, 'size', 100000)), 0.6, () => true)!.list[0], ly2 = studioShape(designSet(d, 'size', 100000)).radiusLy / RADIUS; assert.deepEqual([big.x[0] * ly2, big.wide * ly2].map(Math.round), [-20000, 3000]); assert.equal(big.lot, s.lot);
+});
+
+test('hard and soft, faint and strong are told apart; nothing lies further off than the tiles reach', () => {
+  // (a hard one is even to its edge, a soft one fades from its middle on)
+  assert.ok(coverAt(0.38, 1, 0) === 1 && coverAt(0.6, 1, 0) === 0); assert.ok(coverAt(0.38, 1, 1) < 0.5 && coverAt(0.6, 1, 1) > 0.05);
+  assert.equal(laidBy(0, 5, 10, 1, 0.3), coverAt(0, 1, 0.3)); assert.ok(laidBy(0, 0, 10, 1, 0.3) < 0.4, 'its ends run out'); assert.equal(laidBy(0, 0, 0, 1, 0.3), 1, 'a dab has none'); assert.equal(laidBy(0, 0, 0.5, 1, 0.3), 1);
+  for (const k of [plain({ soft: 0 }), plain({ soft: 1, wide: 0.05 }), plain({ soft: 1, wide: 4 })]) assert.ok(farthest(k) < 1.8 && farthest(k) > 0.7, String(farthest(k)));
+  // (every place of a stroke lies in one of its tiles, and a tile knows each piece of the course near it)
+  const k = plain({ x: Array.from({ length: 60 }, (_, i) => 6 * Math.cos(i / 9)), y: Array.from({ length: 60 }, (_, i) => 6 * Math.sin(i / 9)), wide: 0.5 }), side = 0.4, t = tilesOf([{ stroke: k, much: [1, 0] }], side, 0.02), has = new Set<number>();
+  for (let n = 0; n < t.n; n++) has.add(t.tiles[12 * n + 1] * 1000 + t.tiles[12 * n]);
+  k.x.forEach((x, i) => { for (const [u, v] of [[0, 0], [0.4, 0], [0, 0.4], [-0.4, 0], [0, -0.4]]) assert.ok(has.has(Math.floor((k.y[i] + v + EXT) / side) * 1000 + Math.floor((x + u + EXT) / side)), `${x + u}, ${k.y[i] + v}`); });
+  // (narrower than two and a half cells it is laid so wide, and so much thinner)
+  const fine = tilesOf([{ stroke: plain({ wide: 0.01 }), much: [40, 0] }], side, 0.02); assert.ok(Math.abs(fine.tiles[4] - 0.05) < 1e-6 && Math.abs(fine.tiles[6] - 8) < 1e-5);
+});
+
+/** What is born of a stroke in this galaxy. */
+function bornOf(o: Partial<Touch> & Pick<Touch, 'what'>, d0 = BASE): { c: ReturnType<typeof paintedClusters>; s: Make6; ly: number; k: Stroke6 } {
+  const p = studioPlan(addTouch(d0, stroke(o))); return { c: paintedClusters(p.s, flat()), s: p.s, ly: p.ly, k: p.s.strokes!.list[0] };
+}
+/** How far from a stroke's course each cluster lies (brushes). */
+const offOf = (c: Clusters6, k: Stroke6): number[] => Array.from({ length: c.n }, (_, i) => { let best = 1e9; for (let p = 1; p < k.x.length; p++) { const u = k.x[p] - k.x[p - 1], v = k.y[p] - k.y[p - 1], a = c.x[i] - k.x[p - 1], b = c.y[i] - k.y[p - 1], t = Math.min(Math.max((a * u + b * v) / (u * u + v * v || 1), 0), 1); best = Math.min(best, Math.hypot(a - t * u, b - t * v)); } return best / k.wide; });
+const mass = (c: Clusters6): number => c.mass.subarray(0, c.n).reduce((a, v) => a + v, 0);
+
+test('the stars painted lie along the stroke, as many as its strength says, of the ages its brush is for', () => {
+  for (const what of ['birth', 'stars'] as const) {
+    const a = bornOf({ what }), faint = bornOf({ what, strength: 0.2 }), off = offOf(a.c, a.k).sort((x, y) => x - y);
+    assert.ok(a.c.n > 3000, `${a.c.n} clusters`); assert.ok(off[Math.floor(0.5 * a.c.n)] < 0.4 && off[Math.floor(0.98 * a.c.n)] < 0.95, `half within ${off[Math.floor(0.5 * a.c.n)].toFixed(2)} brushes, nearly all within ${off[Math.floor(0.98 * a.c.n)].toFixed(2)}`);
+    assert.ok(Math.abs(mass(a.c) / mass(faint.c) / 4 - 1) < 0.25, `${(mass(a.c) / mass(faint.c)).toFixed(2)} times as much for four times the strength`);
+    // (as much as the soft picture, which strews them evenly, takes it for)
+    const soft = Array.from({ length: 10 }, (_, g) => bornIn(a.s, what, g, 1)).reduce((x, y) => x + y, 0) * 0.8 * (areaOf(a.k) / (2 * EXT) ** 2) * (what === 'birth' ? 1.6 : 1); assert.ok(a.c.n / soft > 0.6 && a.c.n / soft < 1.6, `${a.c.n} clusters, ${Math.round(soft)} expected`);
+    const young = a.c.age.subarray(0, a.c.n).filter((v) => v < 8).length / a.c.n; assert.ok(what === 'birth' ? young > 0.02 : young === 0, `${young.toFixed(4)} of them newborn`);
+  }
+});
+
+test('the same stroke is the same stars, whatever lies about it; undone, nothing is left of it', () => {
+  const a = bornOf({ what: 'stars' }).c, more = addTouch(addTouch(designSet(BASE, 'winding', 28), stroke({ what: 'stars' })), stroke({ what: 'birth', pts: [9000, -20000, 20000, -9000] })), both = paintedClusters(studioPlan(more).s, flat()), n = a.n;
+  // (Stars' has none of the newborn, so it stands among the older ones: the first of these)
+  assert.deepEqual(both.x.subarray(both.young, both.young + 0), new Float32Array(0)); const has = new Set(Array.from(both.key)); let lost = 0; for (let i = 0; i < n; i++) if (!has.has(a.key[i])) lost++; assert.equal(lost, 0);
+  const back = dropLastTouch(addTouch(BASE, stroke({ what: 'birth' }))); assert.equal(groundKey(studioPlan(back)), groundKey(studioPlan(BASE))); assert.deepEqual(studioPlan(back), studioPlan(BASE)); assert.equal(designTouches(back).length, 0);
+});
+
+test('strokes leave the galaxy\'s foundation and its own stars alone; a tint and Old light leave all its gas and births', () => {
+  const a = studioPlan(BASE); for (const k of ['strokes', 'older', 'tints', 'rings'] as const) assert.equal(k in a.s, false, k);
+  for (const what of ['birth', 'stars', 'dust', 'clear'] as const) { const b = studioPlan(addTouch(BASE, stroke({ what }))); assert.equal(landKey(b), groundKey(a), what); assert.notEqual(groundKey(b), groundKey(a), what); }
+  for (const what of ['old', 'tint'] as const) assert.equal(groundKey(studioPlan(addTouch(BASE, stroke({ what, ...(what === 'tint' ? { tint: '#46c8c0' } : {}) })))), groundKey(a), what);
+  assert.equal(studioPlan(addTouch(BASE, stroke({ what: 'tint', tint: '#46c8c0' }))).s.tints!.list[0].tint, 0x46 + 256 * 0xc8 + 65536 * 0xc0);
+  // (its own clusters out of a list with painted ones beside them: the same to the last bit)
+  const s = a.s, r = (n: number, k: number): Float32Array => Float32Array.from({ length: n }, (_, i) => ((i * 7919 + k * 104729) % 1000) / 77), n = 300, own: Clusters6 = { n, young: 90, x: r(n, 1), y: r(n, 2), z: r(n, 3), mass: r(n, 4), age: r(n, 5), key: Uint32Array.from({ length: n }, (_, i) => i * 2654435761) }, more = bornOf({ what: 'birth' }).c, was = packed(s, own), now = packed(s, withPainted(own, more));
+  assert.equal(now.n, n + more.n); assert.deepEqual(unpacked(now), own); assert.deepEqual(unpacked(was), own); assert.equal(now.norm, was.norm); assert.deepEqual(now.mine!.recent, was.recent);
+});
+
+test('the strokes are laid in the order they were painted: Clear takes what was there before it', () => {
+  const d = [stroke({ what: 'dust' }), stroke({ what: 'birth' }), stroke({ what: 'clear' }), stroke({ what: 'stars' }), stroke({ what: 'dust', strength: 0.4 })].reduce(addTouch, BASE), p = paintsOf(studioPlan(d).s);
+  assert.deepEqual(p.map((x) => [x.clear, x.list.length]), [[false, 2], [true, 1], [false, 1]]); assert.ok(p[0].list[0].much[0] > 1.9 * p[2].list[0].much[0]);
+});
+
+test('how much of the plane is painted over, so that the exposure goes by the rest', () => {
+  assert.equal(coveredIn(studioPlan(BASE).s), null); const p = studioPlan(addTouch(BASE, stroke({ what: 'birth', size: 6000 }))), c = coveredIn(p.s)!, k = p.s.strokes!.list[0], at = (x: number, y: number): number => c[Math.floor(((y + EXT) / (2 * EXT)) * COVERED) * COVERED + Math.floor(((x + EXT) / (2 * EXT)) * COVERED)];
+  assert.ok(at(k.x[1], k.y[1]) > 0.8, 'on it'); assert.equal(at(-k.x[1], -k.y[1]), 0, 'elsewhere');
+});
+
+test('four hundred strokes are worked out in a moment', () => {
+  let d = LENS; for (let i = 0; i < 400; i++) { const a = i * 2.4, r = 2000 + 60 * i; d = addTouch(d, stroke({ what: (['birth', 'dust', 'stars', 'clear'] as const)[i % 4], size: 400 + 7 * i, pts: Array.from({ length: 24 }, (_, j) => (j % 2 ? Math.sin(a + (j >> 1) * 0.05) : Math.cos(a + (j >> 1) * 0.05)) * r) })); }
+  assert.equal(designTouches(d).length, 400); const t0 = performance.now(), s = studioPlan(d).s, c = paintedClusters(s, flat()), ms = performance.now() - t0;
+  assert.ok(c.n > 20000 && c.n < 700000, `${c.n} clusters`); assert.ok(ms < 20000, `${Math.round(ms)} ms`);
+});

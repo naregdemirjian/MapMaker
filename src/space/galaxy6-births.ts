@@ -53,6 +53,8 @@ export function usually(broad: Float32Array): number {
 }
 /** How many clusters stand on a unit squared where most are: on the ridge of an arm, half way out, in a galaxy of the Milky Way's kind and this one's size (D3023: what a ring and a brush are measured by). */
 export const ridgeOf = (s: Make6): number => 6500 * Math.min(s.unit ** 2, 1.86) * (s.few ?? 1);
+/** How many of a ring's clusters of each group are still there, for one just born (D3023): as on the ridge of an arm, which the older have left. All of them kept, a ring was a band of milk, its new stars lost in it. */
+const STAYED = [1, 1, 1, 0.95, 0.75, 0.5, 0.24, 0.15, 0.12, 0.12] as const;
 /**
  * How many clusters of a group are to be expected in a galaxy's rings, cell by cell of its gas's map (D3023): as many as
  * the rings' own dials say, wherever they lie; and there where the gas is, as the flows have left it.
@@ -60,7 +62,7 @@ export const ridgeOf = (s: Make6): number => 6500 * Math.min(s.unit ** 2, 1.86) 
 export function expectedRinged(s: Make6, g: BirthGround, gas: GasMap, group: number): Float32Array | null {
   const a = g.ringed; if (!a || !s.rings?.length) return null;
   const n = gas.n, few = Math.min(256, g.n), out = new Float32Array(n * n), all = new Float32Array(few * few), laid = new Float32Array(few * few), un = g.uneven(group), at = Int32Array.from({ length: n }, (_, i) => Math.min(Math.floor(((i + 0.5) * g.n) / n), g.n - 1)), on = at.map((v) => Math.floor((v * few) / g.n));
-  const each = manyIn(s, group, ridgeOf(s)) * ((2 * EXT) / n) ** 2, apart = s.births.uneven * Math.max(1 - (AGES[group] + AGES[group + 1]) / 500, 0.6) * (0.2 + 0.6 * Math.max(...s.rings.map((r) => r.clumps)));
+  const each = STAYED[group] * manyIn(s, group, ridgeOf(s)) * ((2 * EXT) / n) ** 2, apart = s.births.uneven * Math.max(1 - (AGES[group] + AGES[group + 1]) / 500, 0.6) * (0.45 + 0.7 * Math.max(...s.rings.map((r) => r.clumps)));
   const heart = s.flow.calm?.[0] ?? 0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const q = at[j] * g.n + at[i], w = a[q]; if (!(w > 0)) continue;

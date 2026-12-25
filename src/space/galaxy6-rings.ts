@@ -43,20 +43,24 @@ function wavesRound(long: number, a: number, lot: number): Float64Array {
 }
 /** How a ring's births, its gas and its lane go round it (a mean of 1; the lane: 0 to 1): even, or in unequal knots with gaps between them, as Clumps says. */
 export function roundIt(g: Ring6): { births: Float64Array; gas: Float64Array; lane: Float64Array; way: Float64Array } {
-  // (round the heart all is crowded: no stretch of it is empty)
-  const [far, mid, near] = LONG[g.kind], clumps = g.kind ? g.clumps : 0.6 * g.clumps, a = wavesRound(far, 0, g.lot), b = wavesRound(mid, 1, g.lot), c = wavesRound(near, 2, g.lot), d = wavesRound(0.8 * far, 3, g.lot), e = wavesRound(mid, 4, g.lot), one = (v: Float64Array): Float64Array => { const m = v.reduce((t, x) => t + x, 0) / v.length; return v.map((x) => x / m); };
+  // (round the heart all is crowded: the ring is whole, no stretch of it is empty or far brighter than the others; it is its knots that differ)
+  const [far, mid, near] = LONG[g.kind], clumps = g.kind ? g.clumps : 0.5 * g.clumps, gaps = g.kind ? clumps : 0.3 * clumps, great = g.kind ? 0.9 : 0.35, a = wavesRound(far, 0, g.lot), b = wavesRound(mid, 1, g.lot), c = wavesRound(near, 2, g.lot), d = wavesRound(0.8 * far, 3, g.lot), e = wavesRound(mid, 4, g.lot), one = (v: Float64Array): Float64Array => { const m = v.reduce((t, x) => t + x, 0) / v.length; return v.map((x) => x / m); };
   // (an inner ring is brighter where the bar's ends feed it)
   const fed = (i: number): number => (g.kind === 1 ? 1 + 0.3 * Math.cos((4 * Math.PI * i) / ROUND) : 1), gone = (i: number): number => smooth((-0.25 - 0.75 * a[i] - 0.6 * b[i]) / 0.7);
   return {
-    births: one(a.map((_, i) => fed(i) * Math.min(Math.exp(clumps * 1.35 * (0.9 * a[i] + 0.8 * b[i] + 0.5 * c[i])), 9) * (1 - 0.95 * clumps * gone(i)))),
-    gas: one(a.map((_, i) => fed(i) ** 0.5 * Math.exp(clumps * 0.6 * (0.7 * a[i] + 0.7 * b[i])) * (1 - 0.6 * clumps * gone(i)))),
+    births: one(a.map((_, i) => fed(i) * Math.min(Math.exp(clumps * 1.35 * (great * a[i] + 0.8 * b[i] + 0.5 * c[i])), 9) * (1 - 0.95 * gaps * gone(i)))),
+    gas: one(a.map((_, i) => fed(i) ** 0.5 * Math.exp(clumps * 0.6 * (0.78 * great * a[i] + 0.7 * b[i])) * (1 - 0.6 * gaps * gone(i)))),
     lane: d.map((v, i) => smooth((0.95 + 0.8 * v + 0.45 * e[i]) / 0.9)), way: e,
   };
 }
 /** The waves round each kind of ring (radians): great stretches, knots, small ones. */
-const LONG = [[0.42, 0.16, 0.06], [0.3, 0.1, 0.035], [0.22, 0.07, 0.025]] as const;
+const LONG = [[0.3, 0.12, 0.05], [0.3, 0.1, 0.035], [0.22, 0.07, 0.025]] as const;
 /** The gas of a ring's ridge and of its lane (Suns a square parsec), by the kind; how much more is born round the heart, where everything is crowded; its old light against the disc's there. */
-const RIDGE = [16, 18, 12], LANE = [70, 70, 80], CROWD = [9, 1.8, 1.4], OLD = [3, 1.1, 1.1];
+const RIDGE = [22, 26, 14], LANE = [110, 120, 90], CROWD = [30, 2, 1.8], OLD = [3, 1.1, 1.1];
+/** A ring's old light: where much is born its knots are what is seen of it, and the smooth light under them is less. */
+const oldOf = (g: Ring6): number => g.old / (0.7 + 0.6 * Math.min(g.births, 2.5));
+/** How much of a ring's place its own light is (0 to 1): by so much less does that place set the exposure, or a ring added would darken the whole galaxy. */
+export const countedOf = (g: Ring6): number => { const v = g.births * CROWD[g.kind] + 0.3 * oldOf(g) * OLD[g.kind]; return v / (1 + v); };
 /** Where across a ring its lane lies (in breadths). */
 const LANE_AT = -0.75;
 
@@ -80,7 +84,7 @@ export function ringsLaid(s: Make6, p: Places, f: { plan: Float32Array; more: Fl
       on[c] = Math.max(on[c], Math.min(1.3 * Math.max(ridge, Math.min(g.dust, 1) * broken * lane), 1));
       born[c] += g.births * CROWD[k] * mix(round.births) * bell(side, (q < 0 ? 0.6 : 1) * w);
       if (g.gap > 0) dim[c] = Math.max(dim[c], (1 - (1 - g.gap) ** 2) * Math.exp(-0.5 * ((q + 2.7) / 1.1) ** 2));
-      lights[o + 3] += OLD[k] * g.old * (0.7 + 0.3 * mix(round.gas)) * bell(side, (q < 0 ? 0.8 : 1.4) * w);
+      lights[o + 3] += OLD[k] * oldOf(g) * (0.7 + 0.3 * mix(round.gas)) * bell(side, (q < 0 ? 0.8 : 1.4) * w);
       // the ring's own flow draws its gas to the lane, as an arm's does, never past it
       const a = -(at < 0 ? 0.9 : 0.65) * at * broken * pull * Math.exp(-Math.abs(at) / near); plan[o + 2] += a * ax; plan[o + 3] += a * ay;
     });
@@ -91,7 +95,7 @@ export function ringsLaid(s: Make6, p: Places, f: { plan: Float32Array; more: Fl
     // (the galaxy's own births go by its own gas alone, and are no more for the ring's)
     more[o + 2] *= all > 0 ? (1 - dim[c]) * (own / all) ** s.births.power : 1;
     plan[o] = all; plan[o + 1] += (Math.max(plan[o + 1], 1) - plan[o + 1]) * on[c]; more[o + 1] = Math.max(more[o + 1], on[c]);
-    lights[o] *= 1 - 0.7 * dim[c]; lights[o + 2] = lights[o + 2] * (1 - 0.8 * dim[c]) + 1.2 * Math.min(born[c], 2);
+    lights[o] *= 1 - 0.7 * dim[c]; lights[o + 2] = lights[o + 2] * (1 - 0.8 * dim[c]) + (0.35 * born[c]) / (1 + 0.35 * born[c]);
   }
   return born;
 }
