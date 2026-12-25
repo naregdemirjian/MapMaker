@@ -9,7 +9,7 @@ import { BLOCK, FULL_VS, PARCEL_FS } from './galaxy6-glsl.ts';
 import { blurJobs, carryValues, type Gas6, type Ground6, laidValues, meanBy, SUB, threads, toldValues } from './galaxy6-make.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
 import { type Laid6, LEVEL6, type Stroke6, type Tiles6, TILES_ROW, PIECES_ROW, tilesOf } from './galaxy6-touches.ts';
-import { EVENED_FS, LEFT_FS, OLDER_FS, PAINTED_VS, REACHED_FS, TILE_VS, WANTED_FS } from './galaxy6-touches-glsl.ts';
+import { EVENED_FS, LEFT_FS, OLDER_FS, PAINTED_VS, REACHED_FS, TILE_VS, TINT_FS, WANTED_FS } from './galaxy6-touches-glsl.ts';
 
 /** What the strokes do to the gas, in the order they were painted: some lay gas, Clear takes away what is there. */
 export interface Paint6 { clear: boolean; list: Laid6[] }
@@ -30,7 +30,7 @@ interface TilePics { n: number; tiles: Pic; pieces: Pic }
 function tilePics(card: Card6, t: Tiles6): TilePics { const gl = card.gl; return { n: t.n, tiles: card.pic(3 * TILES_ROW, t.tiles.length / (12 * TILES_ROW), gl.RGBA32F, false, t.tiles), pieces: card.pic(2 * PIECES_ROW, t.pieces.length / (8 * PIECES_ROW), gl.RGBA32F, false, t.pieces) }; }
 
 /** Strokes laid square by square over a map of the whole galaxy: \`side\` units a square. */
-export function squaresJob(card: Card6, target: Pic, fs: string, list: readonly Laid6[], how: 'add' | 'times' | 'most', values: () => Record<string, Value> = () => ({}), layer = 0): MakeJob[] {
+export function squaresJob(card: Card6, target: Pic, fs: string, list: readonly Laid6[], how: Parameters<Card6['squares']>[6], values: () => Record<string, Value> = () => ({}), layer = 0): MakeJob[] {
   const d = (2 * EXT) / target.w, side = 16 * d, t = tilesOf(list, side, d); if (!t.n) return [];
   const p = tilePics(card, t);
   return [card.squares('cells', target, TILE_VS, fs, t.n, () => ({ ...values(), u_tiles: p.tiles, u_pieces: p.pieces, u_side: side, u_d: d, u_N: target.w, u_land: [-EXT, -EXT] }), how, 700, layer), card.once(() => card.free(p.tiles, p.pieces))];
@@ -92,6 +92,13 @@ export function wholeJobs(card: Card6, s: Make6, paints: readonly Paint6[], o: {
     ...paintedJobs(card, s, paints, { cold, land: [-EXT, -EXT], d, flows: o.flows, table: o.table, ground: o.ground, even: gas, meanBy: meanBy(s, cold.w), tighter: 1, ly: o.ly, part: false }),
     ...blurJobs(card, cold, o.tmp, gas.gas, t.widths, [0, 0, 0, 0], t.shares),
   ];
+}
+/** Cells a side of the map of a galaxy's tints. */
+const TINTED = 2048;
+/** The map of a galaxy's tints (each colour by how much of it lies there, and how much), a later one over those before it; null: none is painted. */
+export function tintMap(card: Card6, s: Make6, n = TINTED): { pic: Pic; jobs: MakeJob[] } | null {
+  const list = (s.tints?.list ?? []).map((stroke): Laid6 => ({ stroke, much: [stroke.strong, 0] })); if (!list.length) return null;
+  const gl = card.gl, pic = card.pic(n, n, gl.RGBA8, true); return { pic, jobs: [card.once(() => { card.into(pic); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }), ...squaresJob(card, pic, TINT_FS, list, 'over')] };
 }
 /** So many times the old disc's light where Old light is painted. */
 export function olderJobs(card: Card6, s: Make6, light: Pic): MakeJob[] {

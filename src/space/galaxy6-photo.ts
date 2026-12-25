@@ -55,7 +55,7 @@ export interface Facts6 {
 }
 /** What a made galaxy holds on the card (the plan's section 2; lengths in light-years, light in Suns a square parsec). `near`: the finer pieces in view, in two sheets (galaxy6-near.ts). */
 export interface Held6 {
-  gas: Pic; light: Pic; haze: Pic; clouds: Pic; lifted: Lifted6 | null; near: Close6 | null;
+  gas: Pic; light: Pic; haze: Pic; clouds: Pic; lifted: Lifted6 | null; near: Close6 | null; /** (D3023) The colours the user has laid over the light (galaxy6-touches-make.ts, `tintMap`), if any. */ tint?: Pic | null;
   /** The young clusters: where and how heavy (`list`), how old, and their keys (`keys`); `wide` to a row, `n` in all. */
   young: { list: Pic; keys: Pic; wide: number; n: number };
   /** The young stars brighter than this (V magnitude) are not in the haze: they are to be drawn. */
@@ -162,11 +162,13 @@ const BALL = { inner: shown(1.0, 1.24), outer: shown(0.86, 1.1), halo: shown(0.7
 const PALER = (dim: number): V3 => { const k = 1 - Math.min(Math.sqrt(dim), 1); return [1 - 0.2 * k, 1, 1 + 0.3 * k]; };
 const REDDER = (share: number): V3 => { const k = Math.min(Math.max(share - 0.22, 0) / 0.4, 1); return [1 + 0.03 * k, 1 - 0.03 * k, 1 - 0.14 * k]; };
 
+/** The rays' program for a galaxy with tints. */
+const TINTED = '#define TINTED\n';
 /** The rays (galaxy6-photo-glsl.ts, RAYS_FS) into two pictures of the view's size. `shift`: another start of every ray, for the mean of several pictures. */
 export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, out: { light: Pic; through: Pic }, o: { shift?: number; lifted?: Veil6 | null } = {}): PhotoJob {
-  const gl = card.gl, f = h.facts, old = oldLight(f.younger, poorIn(f.unit)), fs = withParts(GLSL.RAYS_FS, parts(h, o.lifted)), one = 1 / FULL_LIGHT, [dim, dimIn] = dimOf(f), pink = one * look.gas * f.print.pink * dim, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
+  const gl = card.gl, f = h.facts, old = oldLight(f.younger, poorIn(f.unit)), fs = withParts(GLSL.RAYS_FS, parts(h, o.lifted) + (h.tint ? TINTED : '')), one = 1 / FULL_LIGHT, [dim, dimIn] = dimOf(f), pink = one * look.gas * f.print.pink * dim, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
   const values: Values = {
-    ...spaceValues(h, e, look, o.lifted), ...eyeValues(e), u_light: h.light, u_haze: h.haze, u_shift: o.shift ?? 0, u_picture: [e.width, e.height],
+    ...spaceValues(h, e, look, o.lifted), ...eyeValues(e), u_light: h.light, u_haze: h.haze, ...(h.tint ? { u_tint: h.tint } : {}), u_shift: o.shift ?? 0, u_picture: [e.width, e.height],
     u_left: row(left.sooner?.old ?? [left.old]), u_less: row(left.sooner?.aged ?? [left.aged]), u_sooner: left.sooner?.law ?? [0, 1, 0],
     u_in: times(old.inner, one * dim), u_out: times(old.outer, one * dim), u_body: times(old.bulge, one * look.core * dimIn), u_heart: times(old.bulge, f.heart[0] * one * look.core * dimIn),
     ...ownValues(card, f.own), ...(f.own ? { u_ballIn: times(BALL.inner, PALER(dimIn), one * look.core * dimIn), u_ballOut: times(BALL.outer, PALER(dimIn), one * look.core * dimIn), u_haloLit: times(BALL.halo, one * look.core * dimIn), u_thick: f.own.side.thick, u_thickLit: REDDER(f.own.side.thick), u_slab: SLAB + bendMost(f.own.side) + 1.5 * (f.own.side.flare - 1) } : {}),

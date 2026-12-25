@@ -184,9 +184,9 @@ export class Card6 {
   }
   /**
    * Squares without data laid over a picture (`units` of them, two triangles each; what the picture holds stays): added to
-   * it, or it times them, or the greater of the two.
+   * it, or it times them, or over it as much as their fourth number says.
    */
-  squares<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, units: number, values: () => Record<string, Value>, how: 'add' | 'times' | 'most' = 'add', weight = 1, layer = 0): MakeJob<K> {
+  squares<K extends string = MakeKind>(kind: K, target: Pic, vs: string, fs: string, units: number, values: () => Record<string, Value>, how: 'add' | 'times' | 'over' = 'add', weight = 1, layer = 0): MakeJob<K> {
     const gl = this.gl;
     return {
       kind, units, step: 1, weight, ready: () => this.ahead(vs, fs),
@@ -196,9 +196,9 @@ export class Card6 {
         this.into(target, layer);
         this.use(prog, values());
         gl.bindVertexArray(this.none);
-        gl.enable(gl.BLEND); gl.blendEquation(how === 'most' ? gl.MAX : gl.FUNC_ADD); if (how === 'times') gl.blendFunc(gl.ZERO, gl.SRC_COLOR); else gl.blendFunc(gl.ONE, gl.ONE);
+        gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); if (how === 'times') gl.blendFunc(gl.ZERO, gl.SRC_COLOR); else gl.blendFunc(gl.ONE, how === 'over' ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
         gl.drawArrays(gl.TRIANGLES, from * 6, n * 6);
-        gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
+        gl.disable(gl.BLEND);
       },
     };
   }

@@ -27,8 +27,11 @@ export function groundKey({ s, courses, ly }: Plan6): string {
   const light = Object.fromEntries(Object.entries(s.light).filter(([k]) => !(LIGHTS_ALONE as readonly string[]).includes(k))); let h = 0x811c9dc5;
   const bits = new Uint32Array(new Float64Array(courses.flatMap((c) => [c.x, c.y, c.old, c.gas, c.lane].flatMap((a) => Array.from({ length: Math.min(8, a.length) }, (_, i) => a[Math.floor(((i + 0.5) * a.length) / 8)]))).concat(courses.map((c) => c.wide))).buffer);
   for (const v of bits) h = Math.imul(h ^ v, 0x01000193) >>> 0;
-  return `${courses.length}|${h}|${ly}|${JSON.stringify({ ...s, light, print: 0, own: undefined, body: undefined, older: undefined, ...(s.strokes ? { strokes: s.strokes.key } : {}) })}`;
+  return `${courses.length}|${h}|${ly}|${JSON.stringify({ ...s, light, print: 0, own: undefined, body: undefined, older: undefined, tints: undefined, ...(s.strokes ? { strokes: s.strokes.key } : {}) })}`;
 }
+
+/** (D3023) The same but for what is painted by hand: what its foundation and its own births hang on. */
+export const landKey = (p: Plan6): string => groundKey(p.s.strokes ? { ...p, s: { ...p.s, strokes: undefined } } : p);
 
 /** The default Milky Way's radius (light-years). */
 const MILKY_WAY_LY = 60000;
@@ -65,6 +68,6 @@ export function dials6(d: GalaxyDesign, m: StudioModel = studioShape(d)): Design
 }
 export function studioPlan(d: GalaxyDesign): Plan6 {
   const m = studioShape(d), s = settings6(dials6(d, m)), rings = ringsOf(m); if (rings) ringed(s, rings); s.own = ownOf(m, s);
-  const strokes = strokesOf(m, s.unit, (w) => w !== 'tint' && w !== 'old'), older = strokesOf(m, s.unit, (w) => w === 'old'); if (strokes) s.strokes = strokes; if (older) s.older = older;
+  const strokes = strokesOf(m, s.unit, (w) => w !== 'tint' && w !== 'old'), older = strokesOf(m, s.unit, (w) => w === 'old'), tints = strokesOf(m, s.unit, (w) => w === 'tint'); if (strokes) s.strokes = strokes; if (older) s.older = older; if (tints) s.tints = tints;
   return { s, courses: courses6(s, armsOf(m, strandsOf(m), courseAt, (x, y) => { const q = unpush(m, [x, y, 0]); return [q[0], q[1]]; })), ly: m.radiusLy / RADIUS };
 }

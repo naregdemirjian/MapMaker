@@ -43,7 +43,7 @@ export type Maps6 = Record<'plan' | 'sheet' | 'more' | 'lights' | 'bends', Float
  * The processor's part: the births, from the gas as it is and that of the older ages. `early`: a group's gas is there (the
  * first's as it is; the older ones' by PAST_AGES), so that its clusters may be worked out while the card goes on.
  */
-export interface Work6 { births: (now: GasMap, past: readonly GasMap[]) => Promise<Clusters6 | M.Born6> | Clusters6 | M.Born6; early?: (group: number, gas: GasMap) => void; /** The births of this very galaxy, made before (a card lost and regained). */ known?: M.Born6 }
+export interface Work6 { births: (now: GasMap, past: readonly GasMap[]) => Promise<Clusters6 | M.Born6> | Clusters6 | M.Born6; early?: (group: number, gas: GasMap) => void; /** The births of this very galaxy, made before (a card lost and regained). */ known?: M.Born6; /** (D3023) Its own births are known, and only what is painted by hand is another: its gas is not asked for. */ own?: true }
 
 /** A stage of a making: its name, its part of the whole (as measured), its jobs, worked out when it is reached: so pictures are taken only when needed. */
 type Stage6 = [string, number, () => MakeJob[]];
@@ -91,7 +91,7 @@ export class Making6 extends Staged6 {
     const gl = card.gl, { gas: N, warm: few, past: old, lights: wide } = o.fine ?? M.WHOLE, cell = (2 * EXT) / N, faintest = faintestYoung(o.pc * farther(s.unit), small6(s.unit)), keep = (p: Pic): Pic => this.keep(p), let_ = (...p: Array<Pic | undefined>): void => this.letGo(...p), four = (a: Float32Array | Uint16Array): Pic => this.four(a);
     let plan: Pic, sheet: Pic, more: Pic, lights: Pic, bends: Pic, cold: Pic, warm: Pic, gas: Pic, a: M.Gas6, column: Pic, broad: Pic, holes: Pic, light: Pic, smooth: Pic, haze: Pic, list: M.List6, clouds: Pic, wings: Pic, diffuse: Pic, deeply: Pic;
     let now: GasMap, born: M.Born6, wait: MakeJob[], glow = 0, dust: Float32Array, mine: Float32Array | undefined, stood = false;
-    const past: GasMap[] = [], ground = (): M.Ground6 => ({ plan, sheet, more, bends }), paints = paintsOf(s);
+    const past: GasMap[] = [], told = !!work.known || !!work.own, ground = (): M.Ground6 => ({ plan, sheet, more, bends }), paints = paintsOf(s);
     // (the thin wide wings of the cold gas's threads, for the finer pieces)
     const wing = (): MakeJob[] => { const raw = card.pic(few, few, gl.R16F, false), tmp = card.pic(few, few, gl.R16F, false); wings = keep(card.pic(few, few, gl.R16F, true)); return [M.meanJob(card, cold, 0, raw), ...M.blurJobs(card, raw, tmp, wings, [(s.sheet.wing[1] * few) / (2 * EXT), 0, 0, 0]), card.once(() => card.free(raw, tmp))]; };
     // (the gas about each place; the holes the young have blown, and their light on the gas)
@@ -120,10 +120,10 @@ export class Making6 extends Staged6 {
       }],
       ['column', 0.02, () => {
         column = keep(card.pic(few, few, gl.R16F, false));
-        return [M.columnJob(card, s, ground(), a, column), ...(work.known ? [] : M.broughtBack(card, column, (v) => { now = { n: few, a: v }; work.early?.(0, now); }))];
+        return [M.columnJob(card, s, ground(), a, column), ...(told ? [] : M.broughtBack(card, column, (v) => { now = { n: few, a: v }; work.early?.(0, now); }))];
       }],
-      ['older gas', work.known ? 0 : 0.2, () => {
-        if (work.known) return [];
+      ['older gas', told ? 0 : 0.2, () => {
+        if (told) return [];
         const three = [0, 1, 2].map(() => card.pic(old, old, gl.RGBA16F, false));
         return PAST_AGES.flatMap((age, g) => {
           const flows = flowsOf(s.flow, (2 * EXT) / old, s.lot, age, g + 1), table = M.tablePic(card, flows), p = three[g >> 2];

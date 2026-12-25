@@ -155,6 +155,14 @@ vec3 leftOver(vec2 p) {
   int i = min(int(few), ${SHARES - 2}); return mix(vec3(1.0), mix(u_left[i], u_left[i + 1], few - float(i)), on);
 }
 #endif
+#ifdef TINTED
+// (D3023) a colour the user has laid over the light: its brightness kept, as much as is painted; with the disc: fading out over and under it, or the glow round the galaxy would be tinted too (z: how near the plane the ray comes in this step)
+uniform sampler2D u_tint;
+vec3 tinted(vec2 p, float z, float h) {
+  if (off(p)) return vec3(1.0); vec4 t = textureLod(u_tint, onMap(p), 0.0); if (t.a < 0.003) return vec3(1.0);
+  vec3 c = t.rgb / t.a; return mix(vec3(1.0), min(c / max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.05), vec3(4.0)), t.a * (1.0 - smoothstep(2.0 * h, 6.0 * h, z)));
+}
+#endif
 // the mean of the stars' law of height between two heights
 vec3 layer(vec3 a, vec3 b, vec3 h) { vec3 d = b - a, c = 1.0 / cosh(clamp(0.5 * (a + b) / h, -20.0, 20.0)); return mix(0.5 * (tanh(clamp(b / h, -9.0, 9.0)) - tanh(clamp(a / h, -9.0, 9.0))) / mix(d, vec3(1.0), equal(d, vec3(0.0))), 0.5 * c * c / h, lessThan(abs(d), 0.02 * h)); }
 // the heart's light from p to q (its mean): towards the middle stars stand ever closer, by one over the square of the way, up to one small cluster: four bells, each a third as wide as the one before it and as much less light; none narrower than a pixel
@@ -229,9 +237,15 @@ void main() {
 #ifdef LIFTED
     rho += lifted(gl_FragCoord.xy / u_picture, t + 0.5 * ds, over, m, 0.5 * (A + B));
 #endif
-    tau += rho * ds; vec3 k0 = exp(-max(tau, 0.0) * u_dust), W = 0.5 * ds * (T + k0); L += W * j;
+    tau += rho * ds; vec3 k0 = exp(-max(tau, 0.0) * u_dust), W = 0.5 * ds * (T + k0);
+#ifdef TINTED
+    vec3 PAINT = tinted(m.xy, A * B <= 0.0 ? 0.0 : min(abs(A), abs(B)), fl * u_old.x); W *= PAINT;
+#else
+#define PAINT 1.0
+#endif
+    L += W * j;
 #ifdef OWN
-    b1 = partTo(ball, u_ball, t + ds); h1 = partTo(halo, u_halo, t + ds); L += 0.5 * (T + k0) * ((b1 - b0) * ofBall * mix(vec3(1.0), mix(u_left[i], u_left[i + 1], few), overMap(m.xy)) + (h1 - h0) * ofHalo); b0 = b1; h0 = h1;
+    b1 = partTo(ball, u_ball, t + ds); h1 = partTo(halo, u_halo, t + ds); L += 0.5 * (T + k0) * PAINT * ((b1 - b0) * ofBall * mix(vec3(1.0), mix(u_left[i], u_left[i + 1], few), overMap(m.xy)) + (h1 - h0) * ofHalo); b0 = b1; h0 = h1;
 #endif
     float dense = 0.395 * max(G, 0.0) / max(0.5 * (a.s2 + g.s2), 1e-3); P += W * pink * mix(u_rose, u_salmon, dense / (dense + 25.0)); Y += W * (l.w * u.y * u_aged * mix(u_less[i], u_less[i + 1], few) + hz.x * u.z * u_young + hz.y * u.w * u_thin);
     T = k0; t += ds; p = q; w = wq; a = g; e = f; e2 = f2;

@@ -3,6 +3,7 @@
 //   the fine gas, the diffuse gas; the gas of nine older ages; the clusters born in all these (galaxy6-births.ts, on the
 //   processor); their holes and their light on the gas; the gas picture; the smooth lights; the haze.
 // What comes out is `Made6`: the contract with the camera.
+import type { Clusters6 } from './galaxy6-births.ts';
 import { Card6, doJobs, type MakeJob, type MakeKind, type MakePart, type Pic, type Value } from './galaxy6-card.ts';
 import { quantile, soften } from './galaxy6-fields.ts';
 import { AGES_LIT, LINE, LINE_SEEN, LINE_THIN, looseUnit, small6, SUNS, thinFar, THIN_FULL, clusterLight, gamma } from './galaxy6-light.ts';
@@ -183,17 +184,23 @@ export function burstNorm(s: Make6, c: Listed6, n = c.n): number {
  * All the clusters as the card takes them (`wide` to a row: places, height and mass; age and key), and what the making asks
  * of them: Suns born a year, `burstNorm`, the masses of those of 3 to 60 million years (WEIGH cells a side).
  */
-export interface Born6 { n: number; young: number; list: Float32Array; keys: Uint32Array; born: number; norm: number; recent: Float32Array; /** (D3023) Where some are painted: how many of the young, the first of them, are the galaxy's own; `recent` of its own alone. */ mine?: { young: number; recent: Float32Array } }
+export interface Born6 { n: number; young: number; list: Float32Array; keys: Uint32Array; born: number; norm: number; recent: Float32Array; /** (D3023) Where some are painted: how many of the young, the first of them, and of all are the galaxy's own; `recent` of its own alone. */ mine?: { young: number; n: number; recent: Float32Array } }
 /** Clusters to a row of their list. */
 export const WIDE = 1024;
-export function packed(s: Make6, c: Listed6 & { young: number; /** Of the young, the first so many are the galaxy's own (the others painted). */ mine?: number }): Born6 {
+export function packed(s: Make6, c: Listed6 & { young: number; /** So many of the young, the first of them, and of all are the galaxy's own (the others painted). */ mine?: { young: number; n: number } }): Born6 {
   const high = Math.max(Math.ceil(c.n / WIDE), 1), list = new Float32Array(WIDE * high * 4), keys = new Uint32Array(WIDE * high * 2), age = new Float32Array(keys.buffer), k = WEIGH / (2 * EXT), recent = new Float32Array(WEIGH * WEIGH), own = c.mine === undefined ? null : new Float32Array(WEIGH * WEIGH);
   for (let i = 0; i < c.n; i++) {
     list[i * 4] = c.x[i]; list[i * 4 + 1] = c.y[i]; list[i * 4 + 2] = c.z[i]; list[i * 4 + 3] = c.mass[i]; age[i * 2] = c.age[i] + (c.held?.[i] ?? 0); keys[i * 2 + 1] = c.key[i];
     if (c.age[i] <= 3 || c.age[i] >= 60) continue;
     const u = Math.floor((c.x[i] + EXT) * k), v = Math.floor((c.y[i] + EXT) * k); if (u >= 0 && v >= 0 && u < WEIGH && v < WEIGH) { recent[v * WEIGH + u] += c.mass[i]; if (own && !c.held?.[i]) own[v * WEIGH + u] += c.mass[i]; }
   }
-  return { n: c.n, young: c.young, list, keys, born: bornAYear(s, c), norm: burstNorm(s, c, c.mine ?? c.young), recent, ...(own ? { mine: { young: c.mine!, recent: own } } : {}) };
+  return { n: c.n, young: c.young, list, keys, born: bornAYear(s, c), norm: burstNorm(s, c, c.mine?.young ?? c.young), recent, ...(own ? { mine: { ...c.mine!, recent: own } } : {}) };
+}
+/** (D3023) The galaxy's own clusters of such a list, as they were before any were painted beside them. */
+export function unpacked(b: Born6): Clusters6 {
+  const { young, n } = b.mine ?? b, out: Clusters6 = { n, young, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), mass: new Float32Array(n), age: new Float32Array(n), key: new Uint32Array(n) }, age = new Float32Array(b.keys.buffer, b.keys.byteOffset);
+  for (let i = 0; i < n; i++) { const c = i < young ? i : i - young + b.young; out.x[i] = b.list[c * 4]; out.y[i] = b.list[c * 4 + 1]; out.z[i] = b.list[c * 4 + 2]; out.mass[i] = b.list[c * 4 + 3]; out.age[i] = age[c * 2]; out.key[i] = b.keys[c * 2 + 1]; }
+  return out;
 }
 /** The clusters on the card. */
 export function listPics(card: Card6, c: Born6): List6 {

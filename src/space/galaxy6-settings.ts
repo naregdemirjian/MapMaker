@@ -105,8 +105,8 @@ export interface Make6 {
   own?: Own6; body?: Body6;
   /** (D3023) Its rings: gas gathered round the heart, round the bar or far out (none: not there). */
   rings?: Ring6[];
-  /** (D3023) What the user has painted by hand (nothing: not there): the brushes of gas and stars; Old light, which changes light alone. */
-  strokes?: Strokes6; older?: Strokes6;
+  /** (D3023) What the user has painted by hand (nothing: not there): the brushes of gas and stars; Old light and the tints, which change light alone. */
+  strokes?: Strokes6; older?: Strokes6; tints?: Strokes6;
   /** (Tests) The share of all clusters that is made. */
   few?: number;
 }

@@ -12,6 +12,7 @@ import { type Fine6, WHOLE } from '../../../../src/space/galaxy6-make.ts';
 import { Soft6, SOFT, softLot } from '../../../../src/space/galaxy6-soft.ts';
 import { GALAXY6_TASKS } from '../../../../src/space/galaxy6-view-work.ts';
 import { coveredIn } from '../../../../src/space/galaxy6-touches.ts';
+import { tintMap } from '../../../../src/space/galaxy6-touches-make.ts';
 import { burstIn, exposureAt, measured, METERED } from '../../../../src/space/galaxy6-view-eye.ts';
 import { DRAFT, galaxyLens, TINY } from '../../../../src/space/galaxy6-view-on.ts';
 import { courseAt, strandsOf } from '../../../../src/space/galaxy-arms.ts';
@@ -48,7 +49,7 @@ async function softOf({ s, courses, ly }: Plan6) {
   const { gl, card, PHOTO } = B, t0 = performance.now(), f = GALAXY6_TASKS.galaxy6Soft({ s, courses, cells: SOFT.ground }), t1 = performance.now(), uneven = softLot(s.lot), t2 = performance.now(), px = new Uint8Array(4), tiny = card.pic(1, 1, gl.RGBA8, false), by: Record<string, number> = {};
   const m = new Soft6(card, s, { ...f, uneven }, { ly, pc: (1000 * s.unit * RADIUS) / (0.46 * 1118) });
   for (const [name, , make] of (m as any).stages) { const t = performance.now(), jobs = make(); for (const j of jobs) { while (j.ready && !j.ready()) await new Promise((r) => setTimeout(r, 1)); const t1 = performance.now(); j.draw(0, j.units); card.into(tiny); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const ms = performance.now() - t1; if (ms > 15) by[`${name} ${jobs.indexOf(j)} ${j.kind}`] = Math.round(ms); } by[name] = Math.round(performance.now() - t); const e = gl.getError(); if (e) throw new Error(`gl ${e} ${name}`); }
-  card.free(tiny); return { held: PHOTO.heldOf(m.made, s), making: m, times: { ground: t1 - t0, lot: t2 - t1, ...by } };
+  const tint = tintMap(card, s, 1024); if (tint) await B.run(tint.jobs); card.free(tiny); return { held: { ...PHOTO.heldOf(m.made, s), tint: tint?.pic }, making: m, times: { ground: t1 - t0, lot: t2 - t1, ...by } };
 }
 /** A galaxy's exposure from every height, as the app measures it. */
 async function meterOf(held: any, w = 479, h = 280, s: any = {}) {

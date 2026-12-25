@@ -2,7 +2,7 @@
 // (galaxy6-touches.ts says where a stroke is, how much of it, and in which tiles of a map; galaxy6-touches-make.ts gives
 // out the work). Lengths are in units of the plan.
 import { BLOCK, FLOWN, FLOWS, HEAD, LAID, NOISE, TOLD } from './galaxy6-glsl.ts';
-import { DRAWN, ENDS, HELD, PIECES_ROW, REACH, TILES_ROW, WILD } from './galaxy6-touches.ts';
+import { DRAWN, ENDS, FINE, HELD, PIECES_ROW, REACH, TILES_ROW, WANDER, WAVER, WILD } from './galaxy6-touches.ts';
 
 /** A tile's numbers (galaxy6-touches.ts, `Tiles6`); the way from the nearest place of its stroke's course; how much of the stroke lies so far off. */
 const COURSE = `
@@ -17,6 +17,16 @@ vec3 besides(vec2 p, vec4 t) {
   }
   return o;
 }
+// (galaxy6-touches.ts has the same: how fine a brush is; the place of the painted course that one of the wandering stroke belongs to; how its edge wavers)
+float fineOf(float w) { w /= ${FINE.toFixed(3)}; return 1.0 / (1.0 + w * w); }
+vec2 wander(vec2 p, float w, uint lot) {
+  vec2 k = p / w, l = k / ${WANDER.long[0].toFixed(3)}, m = k / ${WANDER.long[1].toFixed(3)}, v = vec2(pn(vec3(l + vec2(2.3, 8.9), 0.5), lot + 51u), pn(vec3(l + vec2(9.1, 3.7), 0.5), lot + 53u)) + ${WANDER.less.toFixed(3)} * vec2(pn(vec3(m + vec2(6.7, 1.3), 0.5), lot + 52u), pn(vec3(m + vec2(1.9, 5.3), 0.5), lot + 54u));
+  return p + w * (${WANDER.by[0].toFixed(3)} + ${WANDER.by[1].toFixed(3)} * fineOf(w)) * v / sqrt(1.0 + 0.25 * dot(v, v));
+}
+float waver(vec2 p, float w, float soft, uint lot) {
+  vec2 k = p / w; float a = pn(vec3(k / ${WAVER.long[0].toFixed(3)} + 3.7, 0.5), lot + 41u) + ${WAVER.less[0].toFixed(3)} * pn(vec3(k / ${WAVER.long[1].toFixed(3)} + 1.9, 0.5), lot + 42u) + ${WAVER.less[1].toFixed(3)} * pn(vec3(k / ${WAVER.long[2].toFixed(3)} + 6.1, 0.5), lot + 43u);
+  return w * (${WAVER.by[0].toFixed(3)} + ${WAVER.soft.toFixed(3)} * soft + ${WAVER.by[1].toFixed(3)} * fineOf(w)) * a / sqrt(1.0 + 0.25 * a * a);
+}
 float eased(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
 float cover(float off, float wide, float soft) {
   float q = off / (0.5 * wide); if (q >= ${REACH.toFixed(2)}) return 0.0;
@@ -27,7 +37,7 @@ float cover(float off, float wide, float soft) {
 }
 // how much of a stroke lies at a place (t1, t2: its tile's second and third four), its ends running out
 float laid(float off, float along, vec4 t1, vec4 t2) {
-  float t = (${ENDS.long[0].toFixed(3)} + ${(ENDS.long[1] - ENDS.long[0]).toFixed(3)} * t1.y) * t1.x, e = t2.z < 2.0 * t ? 1.0 : eased(min(along, t2.z - along) / t);
+  float t = (${ENDS.long[0].toFixed(3)} + ${(ENDS.long[1] - ENDS.long[0]).toFixed(3)} * t1.y) * t1.x, much = eased((t2.z / t - ${ENDS.from.toFixed(1)}) / ${(ENDS.whole - ENDS.from).toFixed(1)}), e = 1.0 - much * (1.0 - eased(min(along, t2.z - along) / t));
   return mix(${ENDS.much.toFixed(3)}, 1.0, e) * cover(off / mix(${ENDS.wide.toFixed(3)}, 1.0, e), t1.x, t1.y);
 }
 `;
@@ -43,9 +53,9 @@ float wanted(vec2 p, vec2 much) {
   return (much.x / max(richness(R, mo.x) * (1.0 - u_core * exp(-R * R / (u_coreR * u_coreR))), 0.05) + much.y) / (1.0 - q + q * dot(u_whole, vec3(1.0)));
 }
 `;
-/** Here thick, there thin, by the stroke's own lot (a mean of 1). */
+/** Here thick, there thin, by the stroke's own lot (a mean of 1): in stretches as long as the brush is wide, but not so short along a fine one that it would be a row of dashes, nor so long in a broad one that it would be a few great blots. */
 const PATCHY = `
-float patchy(vec2 p, float wide, uint lot) { return min(exp(0.62 * pn(vec3(p / (1.25 * wide) + vec2(5.1, 1.7), 0.5), lot + 32u) + 0.42 * pn(vec3(p / (0.42 * wide) + vec2(2.9, 7.3), 0.5), lot + 33u) - 0.28), 3.0); }
+float patchy(vec2 p, float wide, uint lot) { float l = clamp(1.25 * wide, 0.4, 1.2), a = 1.0 + 0.5 * fineOf(wide); return min(exp(a * (0.62 * pn(vec3(p / l + vec2(5.1, 1.7), 0.5), lot + 32u) + 0.42 * pn(vec3(p / (0.34 * l) + vec2(2.9, 7.3), 0.5), lot + 33u)) - 0.28 * a * a), 3.0); }
 `;
 /**
  * A parcel of what is painted (galaxy6-glsl.ts, `carried`): it takes what the brush has laid at its place; the flows
@@ -58,10 +68,10 @@ ${FLOWS}uniform sampler2D u_mean, u_pmean; uniform float u_meanBy, u_tighter, u_
 bool painted(int n, int a, out vec2 p, out float w, out float zj) {
   vec4 t0 = told(n, 0), t1 = told(n, 1), t2 = told(n, 2); int ii = int(t0.x) * ${BLOCK} + a % ${BLOCK}, jj = int(t0.y) * ${BLOCK} + a / ${BLOCK}; uint h = hsh(ii, jj, u_l, u_seed + 77u), lot = uint(t2.x + 0.5); w = zj = 0.0;
   p = vec2(u_x0, u_y0) + (vec2(ii, jj) + vec2(float(h & 1023u), float((h >> 10) & 1023u)) / 1023.0) * u_q; if (dot(p, p) > 395.0) return false;
-  vec3 to = besides(p, t0); float c = laid(length(to.xy), to.z, t1, t2), wide = t2.y; if (c <= 0.002) return false;
+  float wide = t2.y; vec3 to = besides(wander(p, wide, lot), t0); float c = laid(max(length(to.xy) + waver(p, wide, t1.y, lot), 0.0), to.z, t1, t2); if (c <= 0.002) return false;
   c *= patchy(p, wide, lot); bool drawn = false;
   for (int o = 0; o <= u_no; o++) {
-    if (!drawn && (o == u_no || u_L[o] < 0.5 * wide)) { drawn = true; p -= ${DRAWN.toFixed(3)} * clamp(0.5 + 0.8 * pn(vec3(p / (1.4 * wide) + vec2(2.7, 8.3), 0.5), lot + 31u), 0.0, 1.0) * besides(p, t0).xy; }
+    if (!drawn && (o == u_no || u_L[o] < 0.5 * wide)) { drawn = true; p -= ${DRAWN.toFixed(3)} * clamp(0.5 + 0.8 * pn(vec3(p / (1.4 * wide) + vec2(2.7, 8.3), 0.5), lot + 31u), 0.0, 1.0) * besides(wander(p, wide, lot), t0).xy; }
     if (o == u_no) break;
     float st = u_L[o] / (${HELD.toFixed(3)} * wide); st = 1.0 / (1.0 + st * st); if (st < 0.02) continue;
 ${FLOWN('u_wid * st')}  }
@@ -100,10 +110,9 @@ void main() {
 const PLACE = `${HEAD}${NOISE}${COURSE}
 uniform float u_d; uniform vec2 u_land; flat in int v_n; out vec4 o;
 float here(out vec2 p, out vec4 t) {
-  vec4 t0 = told(v_n, 0), t2 = told(v_n, 2); t = told(v_n, 1); p = u_land + gl_FragCoord.xy * u_d; vec3 to = besides(p, t0); float off = length(to.xy);
+  vec4 t0 = told(v_n, 0), t2 = told(v_n, 2); t = told(v_n, 1); p = u_land + gl_FragCoord.xy * u_d; uint lot = uint(t2.x + 0.5); vec3 to = besides(wander(p, t2.y, lot), t0); float off = length(to.xy);
 #ifdef WAVY
-  uint lot = uint(t2.x + 0.5); float w = t2.y; vec2 k = p / w;
-  off += w * (0.05 + 0.07 * t.y) * (pn(vec3(k / 0.55 + 3.7, 0.5), lot + 41u) + 0.7 * pn(vec3(k / 0.21 + 1.9, 0.5), lot + 42u) + 0.5 * pn(vec3(k / 0.08 + 6.1, 0.5), lot + 43u));
+  off += waver(p, t2.y, t.y, lot);
 #endif
   return laid(max(off, 0.0), to.z, t, t2);
 }
@@ -113,17 +122,23 @@ const wavy = (t: string): string => t.replace(HEAD, `${HEAD}#define WAVY\n`), ge
 export const LEFT_FS = wavy(`${PLACE}void main() { vec2 p; vec4 t; float c = here(p, t); o = vec4(exp(-c * t.z)); }`);
 /** So many times the old disc's light (the picture's first number alone); even a hard brush's edge is a slope: old stars have long since mixed. */
 export const OLDER_FS = gentle(`${PLACE}void main() { vec2 p; vec4 t; float c = here(p, t); o = vec4(1.0 + c * t.z, 1.0, 1.0, 1.0); }`);
+/** A tint: its colour by how much of it lies there, and how much (up to all). */
+export const TINT_FS = wavy(`${PLACE}
+void main() {
+  vec2 p; vec4 t; float c = min(here(p, t) * t.z, 1.0), n = told(v_n, 2).w; if (c <= 0.0) discard;
+  o = vec4(vec3(mod(n, 256.0), mod(floor(n / 256.0), 256.0), floor(n / 65536.0)) / 255.0 * c, c);
+}`);
 /** How much gas a stroke asks for, spread out evenly (\`wanted\`), times \`u_much\`. */
 export const WANTED_FS = `${PLACE}${WANTED}uniform float u_much; void main() { vec2 p; vec4 t; float c = here(p, t); o = vec4(u_much * wanted(p, c * t.zw), 0.0, 0.0, 0.0); }`;
 /** The same, here thick, there thin: a soft picture's. */
 export const THICK_FS = `${PLACE}${WANTED}${PATCHY}void main() { vec2 p; vec4 t; float c = here(p, t); vec4 t2 = told(v_n, 2); o = vec4(wanted(p, c * patchy(p, t2.y, uint(t2.x + 0.5)) * t.zw), 0.0, 0.0, 0.0); }`;
 /** How much of its stars: its two amounts (Star birth's, Stars') as the picture's second and third number; some of its stretches shine, others are quiet, as galaxy6-touches.ts (`paintedClusters`) has it. */
-export const STARRY_FS = `${PLACE}
+export const STARRY_FS = wavy(`${PLACE}
 void main() {
   vec2 p; vec4 t; float c = here(p, t); vec4 t2 = told(v_n, 2); uint lot = uint(t2.x + 0.5); vec2 k = p / (t2.y * t2.w);
   float un = 0.75 * pn(vec3(k + vec2(1.3, 4.1), 0.5), lot + 11u) + 0.65 * pn(vec3(2.7 * k + vec2(7.7, 2.9), 0.5), lot + 12u) + 0.35 * pn(vec3(7.0 * k + vec2(3.1, 9.3), 0.5), lot + 13u); vec2 a = vec2(${(0.9 * WILD.birth).toFixed(3)}, ${(0.6 * WILD.stars).toFixed(3)});          // (the older, the more evenly)
   o = vec4(0.0, c * t.zw * min(exp(a * un - 0.55 * a * a), 6.0), 0.0);
-}`;
+}`);
 /**
  * The smooth pictures the gas's contrast is evened out against, where something is painted: where the galaxy has little gas
  * of its own (\`u_want\`: what is painted there, so much of it as leaves the numbers small) they go by that; else they stay.

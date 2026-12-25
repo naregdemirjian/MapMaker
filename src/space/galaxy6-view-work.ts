@@ -1,11 +1,11 @@
 // Look 6 in the app (D3011): the processor's part of a galaxy's making, done by the app's workers so that the map goes on
 // meanwhile (planet/worker/tasks.ts; ui/galaxy-workers.ts hands them over): its foundation; the clusters of two groups of
 // ages at a time, each as soon as the card has brought its gas back; all of them gathered, as the card takes them.
-import { AGES, birthGround, gathered, groundFor, groupBorn, type BirthGround, type GasMap, type Group6 } from './galaxy6-births.ts';
+import { AGES, birthGround, gathered, groundFor, groupBorn, type BirthGround, type Clusters6, type GasMap, type Group6 } from './galaxy6-births.ts';
 import type { Course6 } from './galaxy6-courses.ts';
 import { between } from './galaxy6-fields.ts';
 import { foundation6, type Foundation6 } from './galaxy6-foundation.ts';
-import { packed, type Born6 } from './galaxy6-make.ts';
+import { packed, type Born6, unpacked } from './galaxy6-make.ts';
 import type { Maps6, Work6 } from './galaxy6-making.ts';
 import type { Make6 } from './galaxy6-settings.ts';
 import { softLot, softTop, type SoftMaps6 } from './galaxy6-soft.ts';
@@ -27,6 +27,10 @@ export function halves(a: Float32Array): Uint16Array {
 /** A foundation as it travels and is kept: the card's maps, and what the births ask of it. */
 export interface Kept6 extends Maps6 { ask: Pick<BirthGround, 'n' | 'may' | 'height' | 'ringed'> }
 type Ground = { s: Make6; courses: readonly Course6[]; cells: number };
+/** How high a galaxy's gas stands: asked for where stars are painted by hand (D3023). */
+type High = Pick<BirthGround, 'n' | 'height'>;
+/** A galaxy's own clusters and those painted beside them, as the card takes them. */
+const listed = (s: Make6, own: Clusters6, high?: High): Born6 => packed(s, high ? withPainted(own, paintedClusters(s, (x, y) => between(high.height, high.n, x, y))) : own);
 const mapsOf = (f: Foundation6): Maps6 => ({ plan: halves(f.plan), sheet: halves(f.sheet), more: halves(f.more), lights: halves(f.lights), bends: halves(f.bends) });
 /** What the workers can be asked: all plain numbers and lists. */
 export const GALAXY6_TASKS = {
@@ -35,9 +39,9 @@ export const GALAXY6_TASKS = {
   galaxy6Soft: (a: Ground): Omit<SoftMaps6, 'uneven'> => { const f = foundation6(a.s, a.courses, a.cells); return { ...mapsOf(f), top: softTop(a.s, f), ...(f.born ? { born: { map: halves(f.born), mean: f.born.reduce((t, v) => t + v, 0) / f.born.length } } : {}) }; },
   galaxy6Lot: (a: { lot: number }): Uint16Array[] => softLot(a.lot).map(halves),
   galaxy6Born: (a: { s: Make6; ask: Kept6['ask']; from: number; gas: GasMap[] }): Group6[] => { const g = birthGround(a.s, a.ask); return a.gas.map((m, i) => groupBorn(a.s, g, m, a.from + i)); },
-  galaxy6Gather: (a: { s: Make6; groups: Group6[]; /** (D3023: how high the gas stands, where stars are painted.) */ high?: Pick<BirthGround, 'n' | 'height'> }): Born6 => {
-    const own = gathered(a.s, a.groups), high = a.high; return packed(a.s, high ? withPainted(own, paintedClusters(a.s, (x, y) => between(high.height, high.n, x, y))) : own);
-  },
+  galaxy6Gather: (a: { s: Make6; groups: Group6[]; high?: High }): Born6 => listed(a.s, gathered(a.s, a.groups), a.high),
+  // (D3023: the same galaxy with other strokes: its own clusters are the ones it had)
+  galaxy6Paint: (a: { s: Make6; had: Born6; high?: High }): Born6 => listed(a.s, unpacked(a.had), a.high),
 };
 type Tasks6 = typeof GALAXY6_TASKS;
 /** Has a worker do a task (`signal`: no longer wanted; `gently`: then let it finish, the worker being worth more warm). */
@@ -69,9 +73,10 @@ export function askSoft(key: string, s: Make6, courses: readonly Course6[], cell
   const uneven = lotOf(s.lot), one = ask('galaxy6Soft', { s, courses, cells }).then(async (maps) => ({ ...maps, uneven: await uneven }));
   softs.set(key, one); one.catch(() => { if (softs.get(key) === one) softs.delete(key); }); if (softs.size > 3) softs.delete(softs.keys().next().value!); return one;
 }
-/** The births of a galaxy with this foundation, for its making. */
-export function birthsWork(s: Make6, ground: Promise<Kept6>, signal?: AbortSignal): Work6 {
-  const gas: GasMap[] = [], pairs: Promise<Group6[]>[] = [], groups = AGES.length - 1;
+/** The births of a galaxy with this foundation, for its making. `had`: its own are known, made for other strokes than it has now (D3023). */
+export function birthsWork(s: Make6, ground: Promise<Kept6>, signal?: AbortSignal, had?: Born6): Work6 {
+  const gas: GasMap[] = [], pairs: Promise<Group6[]>[] = [], groups = AGES.length - 1, high = async (): Promise<{ high?: High }> => (starry(s) ? { high: await ground.then((f) => ({ n: f.ask.n, height: f.ask.height })) } : {});
+  if (had) return { own: true, births: async () => ask('galaxy6Paint', { s, had, ...(await high()) }, signal) };
   return {
     early: (group, map) => {
       gas[group] = map;
@@ -80,6 +85,6 @@ export function birthsWork(s: Make6, ground: Promise<Kept6>, signal?: AbortSigna
       const maps = gas.slice(from, two); pairs[from >> 1] = ground.then((f) => ask('galaxy6Born', { s, ask: f.ask, from, gas: maps }, signal));
       pairs[from >> 1].catch(() => {});          // (told where it is waited for)
     },
-    births: async () => ask('galaxy6Gather', { s, groups: (await Promise.all(pairs)).flat(), ...(starry(s) ? { high: await ground.then((f) => ({ n: f.ask.n, height: f.ask.height })) } : {}) }, signal),
+    births: async () => ask('galaxy6Gather', { s, groups: (await Promise.all(pairs)).flat(), ...(await high()) }, signal),
   };
 }
