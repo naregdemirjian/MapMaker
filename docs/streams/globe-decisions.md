@@ -3,6 +3,21 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1091. A closed deck close in: a soft quilt, no longer cracked glaze (25 December 2026)
+
+**Why.** Seen once D4028 had come in (quick Ice and Volcanic planets open as photographed): over an Ice planet's wide closed
+decks every cell had an even grey line round it (D1081's seams). From low orbit the whole view was cracked glaze, no better than
+the beads of today, and what is not better in every view was to stay off.
+
+**What** (`cloudLow`, the twins alone; every other program letter for letter as before). The lines are gone. A deck's cells are a
+quarter smaller, and its cloud thins softly from their middles to their walls, unevenly, by all its lumps: up to a third darker
+there. Open cells end a little earlier where a field closes to a deck.
+
+**Seen** at 1,916 × 1,118 on the quick Ice and Volcanic planets and the user's kind of planet, off beside on
+(`step3/windows/5-decks.jpg`). It costs nothing: 0.96 to 1.01 of the time without height on the move, before as now.
+**Tried and not kept** (two tries): no cells at all (bare white, like snow); cells half as large as before (leather from 2,500 km); a dome to each
+cell for the light to catch (not to be seen).
+
 ### D1090. One star of a user's own takes the mends made for several (25 December 2026)
 
 **Why.** Step 5b found three faults of worlds with one star that its drawing of several suns did not have.
@@ -21,7 +36,7 @@ what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.
 
 **What the user sees.** Close in, an invented planet's clouds are heaps, fields, decks and veils with a height, a lit and a shaded
 side and shadows, in place of round discs; from some 3,800 km up (at the user's map size) down to low orbit, under one star or
-several. From farther out nothing changed, to the last dot. The Earth and the real planets are as they were.
+several. From farther out nothing changed, to the last dot. The Earth and the real planets are as they were (33 stills, dot for dot).
 
 **Judged** at 1,916 × 1,118, off beside on, every picture at full size (`step3/windows/1-off-on.jpg`, `2-as-on-screen.jpg`): better
 from 3,200 km to low orbit and at the day's edge under one star. **The weakest view: two suns low over a closed deck.** It is
@@ -30,10 +45,11 @@ more like real cloud than the discs were, but flat and dull, with less to see in
 **Found in that look, and mended**: a veil over open sea ended in a faint line (cut off at the picture's last trace). A closed deck
 no longer reads the wind it does not use.
 
-**Windows** (run 51761964572, passed, its pictures looked at; `3-windows.jpg`): from afar 7.6 % pale with the height as without it,
-no dot of the two more than 1 of 255 apart; beside the same drawn here one dot in a thousand differs. From 410 km 4.7 % pale,
-12.5 without the height. The globe is ready after 6.8 s (7.1 at run 51734361614; the Earth's scene alone 1.7 s in both). The
-height is there 11 s after the eye has come close, 13 under two suns, on that card made of software.
+**Windows** (runs 51761964572 and, with D1091, 51767205942: passed, their pictures looked at; `3-windows.jpg`): from afar 7.6 %
+pale with the height as without it, no dot of the two more than 1 of 255 apart; beside the same drawn here one dot in a thousand
+differs to be seen. From 410 km 4.7 % pale, 12.5 without the height. The globe is ready after 6.8 s in the first (7.1 at run
+51734361614, the Earth's scene alone 1.7 s in both), 4.5 s in the second (a faster machine: 1.0 s). The height is there 7 to 11 s
+after the eye has come close, 9 to 13 under two suns, on that card made of software.
 
 **Speed** (software, 1,916 × 1,118, two runs in opposite order; on against off). On the move the mean is 1.00, at rest 1.07:
 
@@ -44,9 +60,8 @@ height is there 11 s after the eye has come close, 13 under two suns, on that ca
 
 One reading of ten on the move is over the tenth allowed (1.13; the mean of three there 1.07).
 
-**Not good enough yet**: (1) thick closed decks show their cells as a giraffe's coat from 410 km and low orbit, and open cells stand too
-evenly (`seam`, `open` in `cloudLow`: shapes, D1081's). (2) Near 3,000 km the smallest heaps look woven. (3) The height comes some
-seconds after the eye (its program is prepared then). **A guess**: how fast a real card is at it; all was drawn in software.
+**Not good enough yet**: (1) open cells stand too evenly (`open` in `cloudLow`: shapes, D1081's). (2) Near 3,000 km the smallest
+heaps look woven. (3) The height comes some seconds after the eye (its program is prepared then). **A guess**: how fast a real card is at it; all was drawn in software.
 
 ### D1088. Clouds with height on the move as crisp as at rest (25 December 2026)
 

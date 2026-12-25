@@ -196,7 +196,7 @@ with height as numbers (to read a fault dot by dot). `python3 -I clouds/nasa-fet
 fetches NASA Worldview's photograph of a box of the Earth on a day (credit: NASA Worldview, EOSDIS; VIIRS on Suomi NPP), to be
 laid beside through `clouds/nasa-view.py`. The step's sheets: `../step3/height/`.
 
-**Step 3e (the clouds with height right on Windows, D1085 to D1090).** `clouds/check-planet.ts <out> <port> [<root of a built copy>]`
+**Step 3e (the clouds with height right on Windows, D1085 to D1091).** `clouds/check-planet.ts <out> <port> [<root of a built copy>]`
 (run with `node --disable-warning=ExperimentalWarning`): the Windows check's planet with its weather drawn here in a minute, by the
 globe alone, its four pictures named as the run's artifact has them. `e2e/globe-weather-card.ts <out>` makes the check's weather's
 pictures here as the card keeps them, layer by layer and copy by copy; `python3 -I clouds/card.py <a run's folder> <that out>` lays

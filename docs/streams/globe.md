@@ -400,17 +400,18 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   parameter `wanted: () => boolean = () => true`, calls `terrainFor(world, spaceId, shot, store.historyPlay.on ? null : 0)`
   and gives up when `mapContentKey() !== key || !wanted()`; in `globe-state.ts` its call for the base passes
   `() => job === mapJob`, and `followMap` asks `!flat.base?.key.startsWith(...)` without `flat.base &&` before it.
-- 25 December 2026, 09:35 UTC: **step 3e: the clouds with height come out right on Windows and are switched on** (D1085 to D1090;
-  off beside on: `docs/research/globe/overhaul/step3/windows/1-off-on.jpg`, `2-as-on-screen.jpg`). **What the user sees**: close in, an
-  invented planet's clouds are heaps, fields, decks and veils with a lit side, a shaded side and shadows, on the move too, in place
-  of round discs; under one star or several. From afar (beyond some 3,800 km) nothing changed, to the last dot. A wide star sets
-  without a flat orange coin under the horizon; a cool star's glare is golden; a giant's rim has no worms. The Earth and the real
-  planets: the same dot for dot. **Why Windows was white**: a number that is 0 here came out a hair under 0 there, a power of it is
-  no number, and that was drawn as a full white cloud over every clear place; one line mends it. **Windows**: passed with the switch
-  on (run 51761964572): 7.6 % pale with and without; opens as fast as before. **Speed** (software): on the move as fast, at rest a
-  fourteenth slower. **Not good enough**: thick closed decks show their cells like a giraffe's coat, open cells stand too evenly
-  (shapes); two suns low over a closed deck look dull; the height comes some seconds after the eye. **A guess**: a real card's
-  speed. **For 3b (clouds that move)**: there are two weather pictures now, both must move (Notes, "Clouds with height").
+- 25 December 2026, 10:20 UTC: **step 3e: the clouds with height come out right on Windows and are switched on** (D1085
+  to D1091; off beside on: `docs/research/globe/overhaul/step3/windows/1-off-on.jpg`, `2-as-on-screen.jpg`). **What the
+  user sees**: close in, an invented planet's clouds are heaps, fields, decks and veils with a lit side, a shaded side
+  and shadows, on the move too, in place of round discs; under one star or several. From afar (beyond some 3,800 km)
+  nothing changed, to the last dot. A wide star sets without a flat orange coin under the horizon; a cool star's glare
+  is golden; a giant's rim has no worms. The Earth and the real planets: the same dot for dot. **Why Windows was
+  white**: a number that is 0 here came out a hair under 0 there, a power of it is no number, and that was drawn as a
+  full white cloud over every clear place; one line mends it. **Windows**: passed with the switch on (run 51767205942):
+  7.6 % pale with and without; opens as fast as before. **Speed** (software): on the move as fast, at rest a fourteenth
+  slower. **Not good enough**: open cells stand too evenly (shapes); two suns low over a closed deck look dull; the
+  height comes some seconds after the eye. **A guess**: a real card's speed. **For 3b (clouds that move)**: there are
+  two weather pictures now, both must move (Notes, "Clouds with height").
 
 ## What the user asked for
 
@@ -604,7 +605,7 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   (`cloudFine`, `gnoise`) are called at few places. **How long Direct3D is at a program, without a Windows run**:
   `kit/direct3d/times.sh`, a minute (and what it warns of: for D1084). Pictures, times and one-star proofs:
   `kit/suns/README.md`, `kit/bodies/same.mjs`, `kit/bodies/programs.mjs`.
-- **Clouds with height and their kit** (steps 3d and 3e, D1080 to D1090): the part `DEEP` of the scene's programs, in the
+- **Clouds with height and their kit** (steps 3d and 3e, D1080 to D1091): the part `DEEP` of the scene's programs, in the
   kinds' twins alone (`DEEP_TWIN` in `shaders.ts`; never in a kind's own programs: Direct3D is long at it, and the
   Windows check's log names what a twin costs). **Two pictures of an invented planet's weather**: the plain one
   (`u_clouds`: every view from afar, every kind) and one with height (`u_cloudsHigh`: two layers, half as wide, made by
