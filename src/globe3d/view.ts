@@ -14,6 +14,7 @@ import { WeatherMaker, cloudPictureWidth, type CloudJob } from './weather-gl.ts'
 import { loadEarth, loadWorld, type Progress } from './assets.ts';
 import { EARTH, worldOf, subSolarOn, toWorld, inventedWorld, type World, type InventedSpec } from './worlds.ts';
 import { mapAir } from './air.ts';
+import { aroundAt, type Sun, type SystemOf } from './bodies.ts';
 import * as C from './camera.ts';
 import { startPath, pathView, movesAlone, lookOn, outDone, amongStars, type PathKind, type PathStart } from './paths.ts';
 import { ownSky, farWeights, SKY_ONLY_KM, REACH_KM, type FarCamera, type Reach } from './far.ts';
@@ -101,6 +102,8 @@ export interface GlobeViewOptions {
   onPathChange?: (kind: PathKind) => void;
   /** (D439, D442) How far out the camera may go (to the galaxy where nothing is said): past the Moon only where the map is linked on. */
   reach?: Reach;
+  /** (D1120) The star system round the invented planet (`setSystem`). */
+  system?: SystemOf | null;
 }
 
 /**
@@ -216,6 +219,7 @@ export class GlobeView {
     host.appendChild(canvas);
     this.canvas = canvas;
     this.renderer = new GlobeRenderer(canvas);
+    if (o.system) this.setSystem(o.system);
     // (D1007) The scene's programs for the kind of world shown first are given to the card now, with the others.
     this.renderer.prepare(this.scene());
     // (Not when the globe itself let go of it, on being put away: D437, a globe that failed was made again without end.)
@@ -291,6 +295,32 @@ export class GlobeView {
     this.coming = inventedWorld(spec);
     if (!this.renderer.tex['world:coming']) this.renderer.imageTexture('world:coming', new ImageData(new Uint8ClampedArray([112, 112, 112, 255]), 1, 1), true);
     this.touch();
+  }
+
+  /**
+   * (D1120) The star system round the invented planet (bodies.ts; src/ui/globe-bodies.ts reads it from the project): with
+   * two stars or more, each lights it and is seen. Null, or a system of one: its own star, as its description has it.
+   * The drawing with several suns is given to the card at once (as D1010's), with hot ground's where it may glow.
+   */
+  setSystem(system: SystemOf | null, mayGlow = false): void {
+    const s = system && system.stars.length > 1 ? system : null;
+    // (By what is seen of it: its stars, and where they and the planet are at two moments.)
+    const key = s ? JSON.stringify([s.home, s.up, s.mains, s.stars, ...[0, 1e11].map((t) => { const at = s.places(t); return [s.home, ...s.stars.map((x) => x.id)].map((id) => at.get(id)); })]) : '';
+    if (key === this.systemKey) return;
+    this.systemKey = key;
+    this.system = s?.only?.([]) ?? s;
+    if (s && !this.oneSun) this.renderer.foresee(mayGlow && this.settings.heatGlow > 0 ? 'hotSuns' : 'inventedSuns');
+    this.touch();
+  }
+  private system: SystemOf | null = null;
+  private systemKey = '';
+  /** (D1120) The card refused the drawing with several suns: one star then, with the light of all, as before. */
+  private oneSun = false;
+  /** (D1120) The suns of the world shown at a moment, where it is drawn with two or more (null: with its one star, or by a lamp). */
+  private sunsAt(w: World, time: number): Sun[] | null {
+    if (!this.system || this.oneSun || w.id !== 'invented' || lampLit(this.settings.mapLook)) return null;
+    const { suns } = aroundAt(w, this.system, time);
+    return suns.length > 1 ? suns : null;
   }
 
   /**
@@ -450,7 +480,7 @@ export class GlobeView {
    * (D1010) The planet to come may glow: the card gets the drawing of hot ground to prepare now, while the planet's
    * pictures are being made or its map is shown under the lamp, so that the glow is there when it is wanted.
    */
-  expectHeat(): void { if (this.settings.heatGlow > 0) this.renderer.foresee('hot'); }
+  expectHeat(): void { if (this.settings.heatGlow > 0) this.renderer.foresee(this.system && !this.oneSun ? 'hotSuns' : 'hot'); }
   /** (D1008) Whether hot ground's glow is drawn now: 'waiting' for the planet's heat, 'none' (nothing hot enough), 'off' (the setting, or a look lit by a lamp), 'on'. */
   heatShown(): 'waiting' | 'none' | 'off' | 'on' {
     if (this.world().id !== 'invented' || !this.heat) return 'none';
@@ -502,7 +532,9 @@ export class GlobeView {
     const w = this.world();
     if (w.id !== 'invented') return sceneOf({ planet: { kind: w.kind } });
     // (D1008) ...an invented planet whose ground glows, the kind with its heat (not far out, where its star gives no light here).
-    return this.glowing() && !this.far(this.cameraFor(this.seen(), new Date(this.settings.time), w)).hidden ? 'hot' : 'invented';
+    if (this.far(this.cameraFor(this.seen(), new Date(this.settings.time), w)).hidden) return 'invented';
+    // (D1120) ...and one of several suns, those with them.
+    return this.sunsAt(w, this.settings.time) ? (this.glowing() ? 'hotSuns' : 'inventedSuns') : this.glowing() ? 'hot' : 'invented';
   }
   /**
    * (D1007) Whether the card has prepared the drawing of the kind of world shown: a kind shown for the first time is
@@ -510,9 +542,12 @@ export class GlobeView {
    */
   private prepared(): boolean {
     if (this.failed) return false;
-    try { return this.renderer.ready(this.scene()); } catch (e) {
-      this.failed = true;
+    const kind = this.scene();
+    try { return this.renderer.ready(kind); } catch (e) {
       console.error(e);
+      // (D1120) A card that cannot draw several suns: the planet in its one star's light, as before.
+      if (kind === 'inventedSuns' || kind === 'hotSuns') { this.oneSun = true; return false; }
+      this.failed = true;
       this.o.onError?.(e instanceof Error ? e.message : String(e));
       return false;
     }
@@ -801,7 +836,7 @@ export class GlobeView {
         ...(deck ? { cloudCover: deck.cover, cloudH: deck.cloudH } : {}),
       },
       exposure: 5.5 * ev, bloom: 0.03 * s.glow, grain: 0.004 * s.grain,
-      light: this.lightFor(w, date, far.gain, eyeStops), starGrain: s.starFace, heat, cloudsMade: !earth || this.weatherTrial, cloudsFine: this.cloudsFine, cloudsDeep: this.cloudsDeep && this.cloudsLayers && (!earth || this.weatherTrial),
+      light: this.lightFor(w, date, far.gain, eyeStops), ...(earth ? {} : { suns: this.sunsAt(w, time) ?? undefined }), starGrain: s.starFace, heat, cloudsMade: !earth || this.weatherTrial, cloudsFine: this.cloudsFine, cloudsDeep: this.cloudsDeep && this.cloudsLayers && (!earth || this.weatherTrial),
     });
   }
 
@@ -874,10 +909,10 @@ export class GlobeView {
     }
     return stops;
   }
-  /** The light the world shown gets from its star (the Earth's sunlight 1) in words, the camera, and the eye's opening (stops). */
-  light(): { S: number; text: string; camera: CameraKind; eyeStops: number; settled: boolean } {
-    const w = this.world(), S = w.id === 'earth' ? 1 : w.light(A.moment(new Date(this.settings.time)).jdTT);
-    return { S, text: lightText(S), camera: this.settings.camera, eyeStops: this.eye.stops, settled: this.settled() };
+  /** The light the world shown gets from its star (the Earth's sunlight 1; D1120: `suns`, from each of two or more) in words, the camera, and the eye's opening (stops). */
+  light(): { S: number; suns?: number[]; text: string; camera: CameraKind; eyeStops: number; settled: boolean } {
+    const w = this.world(), S = w.id === 'earth' ? 1 : w.light(A.moment(new Date(this.settings.time)).jdTT), suns = this.sunsAt(w, this.settings.time)?.map((s) => s.S);
+    return { S, suns, text: lightText(S, suns), camera: this.settings.camera, eyeStops: this.eye.stops, settled: this.settled() };
   }
 
   private tick(now: number) {
@@ -1123,7 +1158,7 @@ export class GlobeView {
       gpuMs: this.renderer.gpuMs, scale: this.scale, kind: this.kind,
       altitude: C.altitude(this.view) * (w.R / A.R_EARTH), lon, lat, sunLon, sunLat, moonDays: earth ? moonAge(date) : NaN,
       software: this.renderer.software, card: this.renderer.card, drawn: this.drawn,
-      light: earth ? 1 : w.light(A.moment(date).jdTT), eyeStops: this.eye.stops, preparing: this.preparing && !this.failed,
+      light: earth ? 1 : w.light(A.moment(date).jdTT), suns: this.sunsAt(w, this.settings.time)?.map((s) => s.S), eyeStops: this.eye.stops, preparing: this.preparing && !this.failed,
     });
   }
 

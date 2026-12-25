@@ -7,6 +7,8 @@ import type { Atmosphere, Frame, Look, Mat3, Slot } from './renderer.ts';
 import { EARTH, type World } from './worlds.ts';
 import { ECLIPSE_SKY, FILM, GLOW_KEPT, HAZE_HIGH, NIGHT_SHOWN, type Film } from './light.ts';
 import { starColour, adaptedColour, eyeGain, glowSeen, starFace, starThrough, FACE_SHOWN, FACE_TRUE, FACE_CONTRAST, FACE_WHITE, FACE_EDGE, SPILL, DARK_LIT, BIG_STAR_SHARE, SQUINT_LENS, SQUINT_FROM, GLARE_UNTIL, HALO, TRUE_GLOW, TRUE_LIGHTS, TRUE_STAR, type StarFace } from './light.ts';
+import { drawSuns, inOrder, type SunsDrawn } from './suns.ts';
+import type { Sun } from './bodies.ts';
 import type { CameraKind } from './settings.ts';
 import { glowLight, glowPower } from './heat.ts';
 
@@ -182,6 +184,11 @@ export interface FrameOptions {
   cloudsFine?: boolean;
   /** (D1081) Clouds with height close in. */
   cloudsDeep?: boolean;
+  /**
+   * (D1120) The suns of an invented planet now, where it has more than one (bodies.ts aroundAt; places from its middle).
+   * Left out, or one alone: its star as its world has it, the frame as it was. Not under a lamp, nor far out.
+   */
+  suns?: readonly Sun[];
 }
 
 /** (The last star's face: the same star is drawn frame after frame.) */
@@ -217,7 +224,9 @@ export function makeFrame(o: FrameOptions): Frame {
   // its own model says.
   const w = o.world ?? EARTH, earth = w.id === 'earth';
   const P: Vec3 = [0, 0, 0], Rg = w.R;
-  const sunReal = earth ? m.sun : w.sun(m.jdTT);
+  // (D1120) Several suns: the first of them stands where one star does in all that follows; suns.ts has the rest.
+  const several = o.suns && o.suns.length > 1 && w.id === 'invented' && !o.sunAt && !o.sunHidden ? inOrder(o.suns) : null;
+  const sunReal = several ? several[0].at : earth ? m.sun : w.sun(m.jdTT);
   const Sun: Vec3 = o.sunAt ? scale(normalize(o.sunAt), len(sunReal)) : sunReal;
   const M = o.moon === false || !w.moon ? null : m.moon;
   const axes = earth ? { frame: earthAxes(m.gmst), pole: [0, 0, 1] as Vec3 } : w.axes(m.jdTT);
@@ -229,7 +238,7 @@ export function makeFrame(o: FrameOptions): Frame {
   if (M && t.u_moonCol) { textures.u_moonCol = t.u_moonCol; if (t.u_moonNrm) textures.u_moonNrm = t.u_moonNrm; }
   // (D1001) The world's own star, where it has one (an invented planet's): its size from its light and temperature, its
   // colour by its temperature. The Sun, and a lamp, as they were.
-  const star = o.sunAt ? undefined : w.star, Rstar = star?.R ?? A.R_SUN;
+  const star = o.sunAt ? undefined : several?.[0] ?? w.star, Rstar = star?.R ?? A.R_SUN;
   const tint: Vec3 = star ? starColour(star.teffK) : [1, 1, 1];
   // The Sun's light at the planet: 1 (the exposure sets the brightness); its surface's light from its size in the sky.
   // (A star may fill much of its world's sky: its true angle, and the sky it covers by the angle's sine.)
@@ -301,7 +310,19 @@ export function makeFrame(o: FrameOptions): Frame {
    * times the picture's white, as it was.
    */
   const edgeGlow = (written: number) => Math.min(written, HALO.most * FACE_SHOWN) * smooth(FACE_SHOWN, HALO.most * FACE_SHOWN, written);
-  if (!light) {
+  let many: SunsDrawn | null = null;
+  if (several) {
+    // (D1120) Two suns or more: each by the rules below, and what only several bring.
+    many = drawSuns({
+      suns: several, cam, W, H, Rg, atmosphere, light, glare: o.light?.glare ?? 1, starGain: look.starGain, lights: look.lights, bloomClamp: o.bloomClamp ?? 3000,
+      grain: o.starGrain !== false, project: (p) => project(cam, W, H, p), share: (s) => starShare(cam, W, H, sub(s.at, cam.eye), s.R, sub(P, cam.eye), Rg),
+    });
+    ({ E, glare } = many.first);
+    ({ L, cap, contrast, halo } = many.first.face);
+    ({ gain, spill, starsTrue } = many);
+    look.starGain = many.starGain; look.lights = many.lights;
+    if (light) look.eclSky = light.trueSky ? ECLIPSE_SKY.true : ECLIPSE_SKY.look;
+  } else if (!light) {
     const Ls = Math.min((1 / omega) * (Rstar / Rs) ** 2, 3e4);
     E = [lit, lit, lit];
     L = star ? scale(tint, Ls * lit) : [Ls * lit, Ls * lit, Ls * lit];
@@ -386,6 +407,7 @@ export function makeFrame(o: FrameOptions): Frame {
     const f = faceOf.face, plain = o.starGrain === false;
     face = { limb: f.limb, tint: f.limbTint, grain: plain ? [f.grain[0], 0] : f.grain, spots: plain ? [] : f.spots.flat(), offset: f.offset };
   }
+  if (many) ({ face } = many.first.face);
   const ecl = M ? eclipsesPossible(Sun, M) : { solar: false, lunar: false };
   // (D1008) Hot ground's own light, on the one scale of true brightness: through the camera's gain as the star's
   // light is, and under the eye in the colours the eye sees its star's light in (half way to white). With everything
@@ -400,7 +422,8 @@ export function makeFrame(o: FrameOptions): Frame {
     const seen = star && light?.camera === 'eye' ? adaptedColour(tint) : tint;
     heat = {
       noonK: o.heat.noonK, thin: o.heat.thin, starK: o.heat.starK, turns: o.heat.turns && !!t.u_heatDay, rock: o.heat.rock, bare: o.heat.bare,
-      gain: [(k * seen[0]) / Math.max(tint[0], 1e-6), (k * seen[1]) / Math.max(tint[1], 1e-6), (k * seen[2]) / Math.max(tint[2], 1e-6)],
+      // (D1120: by the colour of all its suns together, to which the eye is used.)
+      gain: many && light ? [k * many.sees[0], k * many.sees[1], k * many.sees[2]] : [(k * seen[0]) / Math.max(tint[0], 1e-6), (k * seen[1]) / Math.max(tint[1], 1e-6), (k * seen[2]) / Math.max(tint[2], 1e-6)],
       // (The eye before glowing ground: light.ts glowSeen.)
       seen: glowSeen(S), power,
     };
@@ -423,7 +446,7 @@ export function makeFrame(o: FrameOptions): Frame {
     exposure: (o.exposure ?? 5.5) * filter, bloom: o.bloom ?? 0.03, bloomClamp: o.bloomClamp ?? 3000, spill, vignette: o.vignette ?? 0.22, grain: o.grain ?? 0.004,
     // (D1023: the corona, faint light as the night's is, keeps all its glow too, and is written stronger in the shader.)
     // (D1023) The last step: the film; and of the glow a third, all of it for a world of light (hot ground's glow, a large star's spill).
-    film: o.film ?? FILM, glowKept: o.glowKept ?? GLOW_KEPT + (1 - GLOW_KEPT) * Math.max(here, heat ? 1 : 0, corona),
+    film: o.film ?? FILM, glowKept: o.glowKept ?? GLOW_KEPT + (1 - GLOW_KEPT) * Math.max(many ? many.here : here, heat ? 1 : 0, corona),
     sunScreen, spikes: o.spikes ?? 0, detail: null, ovDetail: textures.u_ovDetail ? o.ovDetail ?? null : null,
     glare, starsTrue, meter: !!light && light.camera === 'eye' && !o.sunHidden,
     // (D1024) A small star's face in the picture, for the meter: three times its width about its middle.
@@ -432,7 +455,8 @@ export function makeFrame(o: FrameOptions): Frame {
     // (D1007) A project's invented planet has the scene's program of its own kind (the Earth's and the real planets'
     // frames say nothing of it, and are as they were).
     // (D1008) ...and one whose ground glows now, the kind with its heat.
-    ...(w.id === 'invented' ? (heat ? { scene: 'hot' as const, heat } : { scene: 'invented' as const }) : {}),
+    // (D1120) ...and one of two suns or more, those with the further suns.
+    ...(w.id === 'invented' ? (many ? { scene: heat ? 'hotSuns' as const : 'inventedSuns' as const, ...(heat ? { heat } : {}), suns: many.more } : heat ? { scene: 'hot' as const, heat } : { scene: 'invented' as const }) : {}),
     // (D1060) ...and its own weather for clouds, where it has one.
     ...((w.id === 'invented' || w.id === 'earth') && o.cloudsMade && textures.u_clouds ? { cloudsMade: true as const } : {}),
     ...(w.id === 'earth' && o.cloudsFine && textures.u_clouds ? { cloudsFine: true as const } : {}),

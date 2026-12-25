@@ -19,6 +19,8 @@ import { sampleGrid } from '../planet/mesh/transfer.ts';
 import { bareGround, dryGround, isInventedMap, forGlobe, specOf } from './globe-paint.ts';
 import { heatFrom, mayGlow } from './globe-heat.ts';
 import { generatedWeather, hasWeather, ownClouds, weatherFrom } from './globe-weather.ts';
+import { systemOfMap } from './globe-bodies.ts';
+import type { SystemOf } from '../globe3d/bodies.ts';
 import { planetPipeline, simParams, QUICK_LEVEL } from './planet-engine.ts';
 
 export { isInventedMap };
@@ -45,6 +47,9 @@ export function openMayGlow(): boolean { const space = store.world?.get('map_spa
 
 /** (D1014) The planet of the map open, as its settings have it (its size, star and air): known at once, before its ground. */
 export function openSpec(): InventedSpec | null { const space = store.world?.get('map_space', store.spaceId); return space && isInventedMap(space) ? specOf(space) : null; }
+
+/** (D1120) The star system round the planet of the map open: its own second star, or the solar system it is linked to (null: its one star). */
+export function openSystem(): SystemOf | null { const w = store.world, space = w?.get('map_space', store.spaceId); return w && space && isInventedMap(space) ? systemOfMap(w, space) : null; }
 
 /** The map open as a planet for the globe, as far as it is ready (what is not is started, as the map would). */
 export function inventedNow(): InventedNow {
