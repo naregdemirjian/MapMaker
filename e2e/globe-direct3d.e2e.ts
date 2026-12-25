@@ -9,6 +9,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { WAYS, checkWeather, weatherOnCard } from './globe-weather-card.ts';
+import { flightOnCard } from './globe-flight-card.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const OUT = join(ROOT, 'e2e', 'output', 'globe-direct3d');
@@ -29,7 +30,8 @@ const electronPath = createRequire(import.meta.url)('electron') as unknown as st
 const angle = process.env.GLOBE_ANGLE ?? 'd3d11';
 const app = await electron.launch({
   executablePath: electronPath,
-  args: [...(process.platform === 'linux' ? ['--no-sandbox'] : []), `--use-angle=${angle}`, '--ignore-gpu-blocklist', ROOT],
+  // (On Linux it is only tried, drawn by the processor: the browser's own guard would take a program that is minutes in the making for a hung card.)
+  args: [...(process.platform === 'linux' ? ['--no-sandbox', '--disable-gpu-watchdog'] : []), `--use-angle=${angle}`, '--ignore-gpu-blocklist', ROOT],
   env: { ...process.env, MAPMAKER_PROJECTS: PROJECTS, MAPMAKER_PORT: '4385' },
 });
 const page = await app.firstWindow();
@@ -132,6 +134,8 @@ try {
       const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
       const ctx = c.getContext('2d')!; ctx.drawImage(img, 0, 0);
       const d = ctx.getImageData(0, 0, c.width, c.height).data;
+      // (Kept for the next one to be held against, dot by dot: D1138.)
+      const W = window as any; W.__before = W.__last; W.__last = { d, w: c.width, h: c.height };
       // (pale: light and nearly without colour, as cloud is. sides: the picture's left half and its right one (D1120): its
       // bright pixels, and how red its lit ones are against how blue.)
       let lit = 0, blue = 0, bright = 0, pale = 0;
@@ -418,6 +422,111 @@ try {
       await page.evaluate(() => (window as any).__globe.setSystem(null));
       await over(2.6 * 6371); await sharp();
     }
+    // (D1138) The planet with a moon, through Direct3D: each kind of world's own programs with the bodies round it, held against
+    // the same view without the moon and against what the plain sums of light and shadow say should be darker there: no less, no more.
+    {
+      /** A moon R km in radius, `at` km from the planet's middle, on its star's axes (x toward the star); `wide`: a further sun so many degrees from the first. */
+      const moon = (R: number, at: readonly [number, number, number], wide: number | null = null, of = 'invented') => page.evaluate(([R, at, wide, of]) => {
+        const AU = 149597870.7, a = ((wide ?? 0) * Math.PI) / 180;
+        (window as any).__globe.setSystem({
+          stars: [{ id: 1, name: 'White', lightSun: 1, teffK: 5772, seed: 3 }, ...(wide === null ? [] : [{ id: 2, name: 'Orange', lightSun: 36, teffK: 4000, seed: 5 }])],
+          bodies: R ? [{ id: 7, name: 'Moon', kind: 'moon', R, hue: [1, 1, 1], albedo: 0.3, surface: 'rock', map: null, around: 0 }] : [], home: 0, up: [0, 0, 1], mains: [1],
+          places: () => new Map<number, number[]>([[0, [0, 0, 0]], [1, [AU, 0, 0]], [2, [6 * AU * Math.cos(a), 6 * AU * Math.sin(a), 0]], [7, [...at]]]),
+        }, false, of);
+      }, [R, at, wide, of] as const);
+      /** The share of the picture that lies in the moon's shadow by plain sums (three tenths of its light gone and more), or behind the moon itself. */
+      const should = () => page.evaluate(() => {
+        const g = (window as any).__globe, c = g.farCamera(), a = g.around(g.world(), c.time), all = a.suns.reduce((m: number, s: { S: number }) => m + s.S, 0), t = Math.tan((c.fov * Math.PI) / 360), W = 240, H = Math.round((W * g.canvas.height) / g.canvas.width);
+        const dot = (p: number[], q: number[]) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], sub = (p: number[], q: number[]) => p.map((x, i) => x - q[i]), len = (p: number[]) => Math.hypot(p[0], p[1], p[2]);
+        const apart = (p: number[], q: number[]) => Math.acos(Math.max(-1, Math.min(1, dot(p, q) / len(p) / len(q)))), m = a.balls[0];
+        let shade = 0, face = 0;
+        for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+          const x = ((2 * (i + 0.5)) / W - 1) * t, y = ((H - 2 * (j + 0.5)) / W) * t, d0 = c.fwd.map((f: number, k: number) => f + x * c.right[k] + y * c.up[k]), d = d0.map((v: number) => v / len(d0));
+          const toM = sub(m.at, c.eye), b = dot(c.eye, d), h = b * b - dot(c.eye, c.eye) + c.R * c.R, far = h > 0 && b < 0 ? -b - Math.sqrt(h) : Infinity;
+          if (apart(toM, d) < Math.asin(m.R / len(toM)) && len(toM) < far) { face++; continue; }
+          if (far === Infinity) continue;
+          const p = c.eye.map((e: number, k: number) => e + far * d[k]);
+          let was = 0, is = 0;
+          for (const s of a.suns) {
+            const to = sub(s.at, p), up = dot(p, to) / len(p) / len(to), rs = s.R / len(to), mp = sub(m.at, p), rm = m.R / len(mp);
+            if (up <= 0) continue;
+            was += s.S * up; is += s.S * up * (1 - Math.max(0, Math.min(1, (rm + rs - apart(to, mp)) / (2 * rs))));
+          }
+          if (was > 0.05 * all && is < 0.7 * was) shade++;
+        }
+        return { shade: shade / (W * H), face: face / (W * H) };
+      });
+      /** How much of the last picture is darker than the one before it by as much, and how much lighter. */
+      const against = () => page.evaluate(() => {
+        const W = window as any, a = W.__before.d as Uint8ClampedArray, b = W.__last.d as Uint8ClampedArray, n = a.length / 4;
+        if (a.length !== b.length) return { darker: -1, lighter: -1 };
+        let darker = 0, lighter = 0;
+        for (let i = 0; i < a.length; i += 4) { const p = a[i] + a[i + 1] + a[i + 2], q = b[i] + b[i + 1] + b[i + 2]; if (p > 60 && q < 0.85 * p) darker++; if (q > 1.2 * p + 40) lighter++; }
+        return { darker: darker / n, lighter: lighter / n };
+      });
+      /** The view as it stands, first without the moon, then with it: drawn by the kind's own programs, and as much darker as it should be. */
+      const held = async (name: string, what: string, kind: string, R: number, at: readonly [number, number, number], { wide = null as number | null, of = 'invented' } = {}) => {
+        await moon(0, at, wide, of); await sharp(); await picture(`${name}-without`);
+        const from = Date.now();
+        await moon(R, at, wide, of);
+        const came = await drawnBy(kind);
+        if (came === null) { fail(`${what}: not drawn by its own programs (${kind})`); return; }
+        await sharp();
+        const p = await picture(name), is = await against(), be = await should(), all = be.shade + be.face;
+        log(`${what}: drawn by its own programs (${kind}) ${came.toFixed(1)} s after they were asked for (${((Date.now() - from) / 1000).toFixed(1)} s to the still); ${(100 * is.darker).toFixed(1)}% of the picture darker than without the moon (by plain sums ${(100 * be.shade).toFixed(1)}% in its shadow, ${(100 * be.face).toFixed(1)}% behind it), ${(100 * is.lighter).toFixed(1)}% lighter; ${share(p, p.lit).toFixed(1)}% lit`);
+        if (is.darker < 0.7 * all || is.darker > 1.35 * all) fail(`${what}: not as much of the picture is dark as should be`);
+        if (is.lighter > 0.02) fail(`${what}: the picture is lighter with the moon than without it`);
+      };
+      await page.evaluate(() => (window as any).__globe.set({ camera: 'true', trueStops: 0, clouds: true, heatGlow: 0 }));
+      await over(2.6 * 6371);
+      await held('moon-shadow', 'a moon\'s shadow on its planet by day', 'inventedBalls', 2600, [90000, 0, 0]);
+      // Its own face, a quarter of it day: turned to by the globe's own way of it, close up; its night lit by the planet. (Not a
+      // half moon: by so much day the eye does not see the faint light, D1136, and its night is as black as the sky.)
+      await page.evaluate(() => (window as any).__globe.set({ camera: 'eye' }));
+      await moon(2600, [90000 * Math.cos(Math.PI / 3), 90000 * Math.sin(Math.PI / 3), 0]);
+      const turned = await page.evaluate(() => { const g = (window as any).__globe, ok = g.turnTo(7, true) as boolean; g.goTo({ ...g.view, fov: 9 }, true); return ok; });
+      await sharp(); await picture('moon-face');
+      const face = await page.evaluate(() => {
+        const W = window as any, g = W.__globe, c = g.farCamera(), s = g.skyNow().find((o: { id: number }) => o.id === 7), a = g.around(g.world(), c.time), L = W.__last, k = L.w / g.canvas.width;
+        if (!s) return null;
+        const at = a.suns[0].at as number[], dot = (p: number[], q: number[]) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], l = Math.hypot(at[0], at[1], at[2]), sx = dot(at, c.right) / l, sy = -dot(at, c.up) / l, sz = dot(at, c.fwd) / l;
+        const sum = [0, 0, 0], n = [0, 0, 0];
+        for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
+          const dx = (x - s.x * k) / (s.r * k), dy = (y - s.y * k) / (s.r * k), r = Math.hypot(dx, dy), u = dx * sx + dy * sy - Math.sqrt(Math.max(0, 1 - r * r)) * sz;
+          const j = r < 0.9 ? (u > 0.3 ? 0 : u < -0.3 ? 1 : -1) : r > 1.2 && r < 1.5 ? 2 : -1, i = 4 * (y * L.w + x);
+          if (j >= 0) { sum[j] += L.d[i] + L.d[i + 1] + L.d[i + 2]; n[j]++; }
+        }
+        return { day: sum[0] / n[0] / 3, night: sum[1] / n[1] / 3, sky: sum[2] / n[2] / 3, wide: (2 * s.r) / g.canvas.width, name: s.name as string };
+      });
+      log(`the moon itself, turned to: ${face ? `its day ${face.day.toFixed(0)} of 255, its night by the planet's light ${face.night.toFixed(0)}, the sky beside it ${face.sky.toFixed(0)}; ${(100 * face.wide).toFixed(0)}% of the picture wide` : 'not in the picture'}`);
+      if (!turned || !face || face.wide < 0.2 || face.wide > 0.8) fail('the view did not turn to the moon');
+      else if (face.day < 60 || face.day > 235 || face.night < 8 || face.night > 0.55 * face.day || face.sky > 30) fail('the moon\'s day and night are not lit as they should be');
+      // Close in, under the shadow's edge: the clouds' height by the twin with the bodies.
+      await page.evaluate(() => (window as any).__globe.set({ camera: 'true' }));
+      await over(900);
+      await held('moon-shadow-near', 'close in under the edge of a moon\'s shadow, the clouds with height', 'inventedBallsDeep', 2600, [90000, 2300, 0]);
+      // The same under two suns: half the light gone from half of the picture.
+      await held('moon-two-suns-near', 'close in under one of the two shadows of a moon of two suns, the clouds with height', 'inventedSunsBallsDeep', 900, [20000, 900, 0], { wide: 24 });
+      // Two suns: two shadows of a near moon.
+      await over(2.6 * 6371);
+      await held('moon-two-suns', 'a moon of two suns and its two shadows', 'inventedSunsBalls', 900, [20000 * Math.cos(Math.PI / 15), 20000 * Math.sin(Math.PI / 15), 0], { wide: 24 });
+      // Hot ground by night: the moon a dark disc before it.
+      await page.evaluate(async () => {
+        const A = await import(new URL('globe3d.js', document.baseURI).href), g = (window as any).__globe;
+        g.set({ heatGlow: 1, clouds: false, camera: 'eye' });
+        const f = g.frame(640, 360), m = f.planet.frame, sp = f.sun.p, own = [0, 3, 6].map((r) => -(m[r] * sp[0] + m[r + 1] * sp[1] + m[r + 2] * sp[2]));
+        g.goTo(A.overPlace((Math.atan2(own[1], own[0]) * 180) / Math.PI, (Math.asin(own[2] / Math.hypot(own[0], own[1], own[2])) * 180) / Math.PI, 2.6 * 6371, 0, -90, 58), true);
+      });
+      await held('moon-hot', 'a moon before the glowing night of a hot world', 'hotBalls', 1100, [-13000, 0, 0]);
+      // (Both suns behind the planet: with one in view the eye closes, and nothing of the dim ground is left to count.)
+      await held('moon-hot-suns', 'the same with two suns', 'hotSunsBalls', 1100, [-13000, 0, 0], { wide: 8 });
+      // A real planet with a moon before it: its own kind.
+      await page.evaluate(() => { const g = (window as any).__globe; g.setSystem(null); g.set({ heatGlow: 0, clouds: true, camera: 'eye', world: 'jupiter' }); });
+      await moon(0, [400000, 0, 0], null, 'jupiter'); await over(2.6 * 6371);
+      await held('moon-jupiter', 'a moon\'s shadow on Jupiter', 'planetBalls', 20000, [400000, 0, 0], { of: 'jupiter' });
+      await page.evaluate(() => { const g = (window as any).__globe; g.setSystem(null); g.set({ world: 'invented' }); });
+      await over(2.6 * 6371); await sharp();
+    }
     // (D1061) What each part of a drawing costs the card to prepare: the programs as they are and with a part left
     // out, each prepared alone while nothing else is asked of the card, and timed to the end. (Each with a number of
     // its own written into it, so that none is taken from a store of programs prepared before.)
@@ -446,6 +555,8 @@ try {
         `an invented planet's scene with its clouds' height (its twin) ${time(scenes.get('inventedDeep')?.comp, 'o')}, the twin's air ${time(scenes.get('inventedDeep')?.air, 'oS')}`,
         // (D1120) And the further suns, in kinds of their own.
         `an invented planet's scene with further suns ${time(scenes.get('inventedSuns')?.comp, 'o')}, its air ${time(scenes.get('inventedSuns')?.air, 'oS')} (the air with one star ${time(I?.air, 'oS')}); a hot world's with further suns ${time(scenes.get('hotSuns')?.comp, 'o')}, its air ${time(scenes.get('hotSuns')?.air, 'oS')}`,
+        // (D1138) And the bodies round a world, in kinds of their own.
+        ...['planetBalls', 'inventedBalls', 'inventedBallsDeep', 'inventedSunsBalls', 'hotBalls', 'hotSunsBalls'].map((kind) => `with moons, ${kind}: its scene ${time(scenes.get(kind)?.comp, 'o')}, its air ${time(scenes.get(kind)?.air, 'oS')}`),
         `a hot world's scene ${time(H?.comp, 'o')}, without the glow in its air's steps ${time(H?.comp, 'o', noLoop)}, without the glow under its air ${time(H?.comp, 'o', noGlowUnder)}, without the glow's colour ${time(H?.comp, 'o', noGlowOf)}, without the ground's heat ${time(H?.comp, 'o', noHeatOf)}, without any of these ${time(H?.comp, 'o', (x) => noHeatOf(noGlowOf(noGlowUnder(noLoop(x)))))}`,
         `a hot world's air ${time(H?.air, 'oS')}, without the glow in its steps ${time(H?.air, 'oS', noLoop)}, without the glow under it ${time(H?.air, 'oS', noGlowUnder)}; the Earth's air ${time(E?.air, 'oS')}`,
       ];
@@ -453,6 +564,8 @@ try {
     for (const line of parts) log('to prepare,', line);
     const glErr = await page.evaluate(() => (window as any).__globe.renderer.gl.getError());
     if (glErr) fail(`the card reports an error: ${glErr}`);
+    // (D1169) A solar system of the user's own, in the app itself: one flight between two of its worlds, and the whole of it.
+    await flightOnCard(page, OUT, log, fail);
   }
 } catch (e) {
   ok = false;

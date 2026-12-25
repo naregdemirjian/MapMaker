@@ -3008,6 +3008,19 @@ button.remove-x:hover:not(:disabled) { color: var(--danger-text); background: va
 .globe-panel .globe-where { opacity: 0; transition: opacity 0.2s; }
 .globe-panel:hover .globe-where, .globe-panel .globe-where.moving { opacity: 1; }
 .globe-help { background: var(--over-soft); border-radius: 3px; padding: 0 4px; align-self: flex-start; }
+/* (D1170) The worlds of a solar system of the user's own, listed beside its globe. */
+.globe-worlds-rows { padding: 4px 0 8px; }
+.globe-world { display: flex; align-items: center; padding: 0 8px 0 4px; min-height: 28px; }
+.globe-world.moon { padding-left: 24px; }
+.globe-world:hover { background: var(--hover-bg); }
+.globe-world.on { background: var(--sel); }
+.globe-world > button.globe-world-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--text); text-align: left; background: none; }
+.globe-world > button.globe-world-name:hover { background: none; }
+.globe-world > .muted { font-size: 11px; padding: 0 4px; }
+.globe-world-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; margin: 0 2px; }
+.globe-world-dot.star { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--line-strong); }
+.globe-world-dot.moon { width: 8px; height: 8px; margin: 0 4px; }
+.globe-hud .seg { pointer-events: auto; }
 /* (D548, properties-19, properties-93) Settings opened in place in Properties: boxes keep inside the panel, and the
    headings inside are no bigger than the group's own. */
 .prop-body .prop-body table { width: 100%; table-layout: fixed; }

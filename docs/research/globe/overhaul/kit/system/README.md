@@ -34,3 +34,33 @@ holds the page still, in the log), and waits for jobs in a folder:
 
 On such a page `window.__system` is the trial's hand (`src/ui/globe-system-trial.ts`): what step 6b does in the app, done by a
 script. Sheets: `../bodies/sheet.py`. Port 5061 is refused by browsers.
+
+## Step 6b: the same in the app (`app/`, `flights.ts`)
+
+`node flights.ts [<root>] [<systems>] [<width over height>]` works out some 250 flights between the worlds of random systems and says
+what is in the picture on them (seconds; how long nothing, how long only points; how fast it turns; how fast what it goes by crosses
+the picture; what the planning costs).
+`LIST=1`: every flight of the kit's own system; `TRACE="asta 1008 1001"`: one of them step by step; `SIZES=enlarged`: with the worlds
+enlarged, as the app has them where the whole system is seen.
+
+`app/app.mjs` opens the app itself, as a user has it, on a project it makes once (`app/made.ts`: a system of eight bodies, one of two suns,
+one without a star, an empty one, one of ten planets to open in a row), goes to the Globe view and waits for jobs in a folder:
+
+    KEEP=<projects> USER_DIR=<browser's folder> node app/app.mjs <root of a built copy> <out> 5131 <box> asta,twins,empty,dark &
+    sh app/job.sh <box> <name> '{"run": "<this folder>/app/tour.mjs", "args": {"steps": [{"map": "The Asta system"}, {"fly": "Kesh", "shot": "kesh"}]}}' 200
+    sh app/job.sh <box> <name> '{"reload": true}'  after a new build;  '{"quit": true}'  at the end
+
+| Job | What it makes |
+|---|---|
+| `app/tour.mjs` | one step after another: `map` (a map opened), `fly` (a name in the list clicked; null: the whole system), `sizes`, `click`, `wait`, `shot` (a picture of the page); how long each took |
+| `app/frames.mjs` | a flight picture by picture, the page's clock moved on by hand: what a fast card shows, on a slow browser, and as sharp (`sharp: false`: as sharp as this browser would; keep `fps` at 60: at 30 the view takes it for a slow card); `click2`: a second click on the way |
+| `app/jumps.py` | in such a flight's pictures: every frame that differs from the one before by far more than its neighbours do |
+| `app/film.py` | one film (mp4) of such flights, one after the other |
+| `app/beside.mjs` | the world the camera is at with another one behind it (Nive before Oro; a planet and its two suns) |
+| `app/sheet.json`, `app/more.json` | the two sheets of `step6/app/`: which pictures, with their captions (made by `../bodies/sheet.py`) |
+| `app/held.mjs` | what holds the page on flights, live: every task over 50 ms by the app's own work in it (the browser's trace; `../tasks.mjs`), the longest by name |
+| `app/memory.mjs` | every picture on the card, by its size, while one world after the other is flown to |
+
+`VIEW`, `DPR`: the page's size; `CLOUD_WIDTH`: a smaller picture of the clouds (4 of them at 8,192 do not fit a software browser's
+patience); `LOOK=<port>`: a second program may look into the page while a job runs. In a software browser a flight lasts longer than on a
+card (its clock moves on a tenth of a second a frame at most).

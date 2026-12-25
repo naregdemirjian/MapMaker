@@ -15,7 +15,7 @@ import { parseJSON } from '../../temporal-engine/engine.ts';
 import { isStarMap, lonLatToPlane, starMapSettings } from '../../world-model/star-map.ts';
 import { starScene } from '../../world-model/stars.ts';
 import type { GlobeSettings } from '../../globe3d/settings.ts';
-import { globeUi, setGlobe } from '../globe-state.ts';
+import { flyToWorld, globeUi, setGlobe } from '../globe-state.ts';
 import { store } from '../store.ts';
 import type { Picture } from './picture.ts';
 import type { PlanNow } from './plan.ts';
@@ -56,13 +56,14 @@ export const shotNow = (): PlanShot | null => (store.mode === 'present' && store
 export function seenAs(): string {
   const space = store.world?.get('map_space', store.spaceId), st = space?.kind === 'space' ? store.seenSpace(space) : null;
   if (st?.catalogue !== 'solar') return '';
-  return store.globeShown() ? `globe/${globeUi().settings.world}` : st.layout === 'side-by-side' ? 'row' : st.scale === 'true' ? 'true' : 'compressed';
+  return store.globeShown() ? `globe/${globeUi().system?.at ?? globeUi().settings.world}` : st.layout === 'side-by-side' ? 'row' : st.scale === 'true' ? 'true' : 'compressed';
 }
 /** The map in view seen so (all of it kept on this computer: nothing of the project changes). */
 export function seeAs(as: string): void {
   const s = store, id = s.spaceId, now = seenAs();
   if (!now || !as || as === now || s.mode !== 'world') return;
-  if (as.startsWith('globe/')) { if (!s.globeShown()) s.chooseView('globe'); setGlobe({ world: as.slice(6) as GlobeSettings['world'] }); return; }
+  // (D1170: in a solar system of the user's own, the number of the world the globe is at.)
+  if (as.startsWith('globe/')) { if (!s.globeShown()) s.chooseView('globe'); const at = as.slice(6), body = Number(at); if (Number.isFinite(body)) flyToWorld(body); else setGlobe({ world: at as GlobeSettings['world'] }); return; }
   if (s.globeShown() || (as === 'row') !== (now === 'row')) s.chooseView(as === 'row' ? 'row' : 'orbits');
   if (as !== 'row') s.chooseSolarScale(id, as === 'true' ? 'true' : 'compressed');
 }

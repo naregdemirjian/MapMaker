@@ -97,10 +97,25 @@ void main() {
   o = vec4(exp(-od), 1.0);
 }`;
 
+/** (D1120) A light of any width over a horizon: how far that lies under the level (dip) and how far off (rho), how much of the light stands over it, and the height of the middle of that part. */
+const WIDE_LIGHT = `float dipOf(float r) { float s = clamp(u_Rg / r, 0.0, 1.0); return asin(sqrt(max(0.0, 1.0 - s * s))); }
+float rhoOf(float r) { r = clamp(r, u_Rg, u_Rt); return sqrt(max(0.0, r * r - u_Rg * u_Rg)); }
+float aboveOf(float dip, float mu, float ang) { return smoothstep(-ang, ang, asin(clamp(mu, -1.0, 1.0)) + dip); }
+float muOf(float dip, float mu, float ang) {
+  if (ang < 0.05) return mu;
+  float e = asin(clamp(mu, -1.0, 1.0)), lo = max(e - ang, -dip), hi = e + ang;
+  return hi > lo ? sin(0.5 * (lo + hi)) : mu;
+}`;
+
 // Shared lookups of the two tables.
 const LUTS = `
 uniform sampler2D u_transLUT;
+#ifdef ONE_TABLE
+// (D1135: with several suns and neighbours the first sun's second table is read from the list of them all, its first: one picture less.)
+uniform highp sampler2DArray u_msMore;
+#else
 uniform sampler2D u_msLUT;
+#endif
 vec3 transmittance(float r, float mu) {
   r = clamp(r, u_Rg, u_Rt);
   float H = sqrt(u_Rt * u_Rt - u_Rg * u_Rg);
@@ -114,12 +129,20 @@ vec3 transmittance(float r, float mu) {
 vec3 multiScat(float r, float mu) {
   vec2 uv = vec2(mu * 0.5 + 0.5, clamp((r - u_Rg) / (u_Rt - u_Rg), 0.0, 1.0));
   uv = (uv * ${MS_LUT - 1}.0 + 0.5) / vec2(${MS_LUT}.0, ${MS_LUT + 1}.0);
+#ifdef ONE_TABLE
+  return textureLod(u_msMore, vec3(uv, 0.0), 0.0).rgb;
+#else
   return texture(u_msLUT, uv).rgb;
+#endif
 }
 // (D1020) The light the sky alone throws on level ground (the star's light before the air: 1), by the star's height:
 // a row of its own on top of the same table.
 vec3 skyOnGround(float mu) {
+#ifdef ONE_TABLE
+  return textureLod(u_msMore, vec3(((mu * 0.5 + 0.5) * ${MS_LUT - 1}.0 + 0.5) / ${MS_LUT}.0, ${MS_LUT}.5 / ${MS_LUT + 1}.0, 0.0), 0.0).rgb;
+#else
   return texture(u_msLUT, vec2(((mu * 0.5 + 0.5) * ${MS_LUT - 1}.0 + 0.5) / ${MS_LUT}.0, ${MS_LUT}.5 / ${MS_LUT + 1}.0)).rgb;
+#endif
 }
 // How much of the Sun's disc stands above the planet's horizon at radius r, Sun direction cosine mu (soft over the disc).
 uniform float u_sunAng;
@@ -141,7 +164,7 @@ float sunMu(float r, float mu) {
 }
 `;
 
-export const MULTISCAT_FS = `#version 300 es
+export const MULTISCAT_FS = switched(`#version 300 es
 precision highp float;
 ${MEDIUM}
 ${LUTS}
@@ -202,7 +225,7 @@ void main() {
     return;
   }
   o = vec4(lum / (1.0 - fms), 1.0);
-}`;
+}`, []);
 
 // Normals for relief, from a height map (km) on a longitude/latitude grid: east and north slopes as a tangent-space
 // normal, plus the water mask and the height for the atlas colours.
@@ -275,8 +298,47 @@ uniform vec4 u_sunDusk;
 // edge, and the share of the sky's stars lost in its light there; where its noise is read, and how far off the stars are
 // all back. The spots of the first three.
 uniform vec4 u_faceC[5], u_faceL[5], u_faceT[5], u_faceK[5], u_faceH[5], u_faceO[5], u_faceSpots[18];
+#ifndef ONE_TABLE
 // The air's second table (u_msLUT) for each of those that light it, by its own width in the sky.
 uniform highp sampler2DArray u_msMore;
+#endif
+#endif
+#ifdef BALLS
+// (D1135) The bodies round the world, made ready in bodies-frame.ts, in one block (its numbers do not count among a program's
+// own). How many balls, shadows in all, on the world's globe (the first of them), on the globe or its rings (the next); how
+// many neighbours light the night, how many suns a ball has, 1 where the rings' light is given.
+layout(std140) uniform Bodies {
+  ivec4 u_bodyN, u_bodyM;
+  // The balls: from the camera (km) and the radius; colour times the light sent back, and 1 for bare rock; how high the thin
+  // lit rim is (of the radius) and how much of the ball is there; from its middle each sun (km) with its radius, and that
+  // sun's light there; the way to what lights its dark side and how wide that stands (radians), and its light.
+#ifdef FACES
+  vec4 u_ballC[16], u_ballCol[16], u_ballAir[16], u_ballSun[48], u_ballE[48], u_ballLamp[16], u_ballLampE[16];
+#else
+  vec4 u_ballC[8], u_ballCol[8], u_ballAir[8], u_ballSun[24], u_ballE[24], u_ballLamp[8], u_ballLampE[8];
+#endif
+  // The shadows: from the middle of what it falls on the star and the body in the way (km), with their radii; the way the
+  // shadow points, and by how much its half shadow widens along it; which star, on what (-1 the world, else the ball), 1
+  // where the body in the way has air (red light bent into its shadow).
+  vec4 u_shadeS[8], u_shadeB[8], u_shadeU[8]; ivec4 u_shadeOn[8];
+  // The neighbours that light the night: the way to each and how wide it stands; its light, and 1 where the air shows it too.
+  vec4 u_lampTo[2], u_lampE[2];
+  // The rings' light on the ground: 16 heights over their plane by 9 hours from the star's.
+  vec4 u_ringLit[144];
+  // The light of the corona round the first star, where a small ball hides it whole.
+  vec4 u_corona;
+#ifdef FACES
+  // (D1168) What the balls wear, of worlds with maps of their own. Their faces: three rows that turn a way on the globe's axes
+  // onto the world's own (last in each: its layer in the picture of faces; how much of it is there, 0: none; and how much of
+  // the world's own small picture has come, 0: none); how deep the world's air is, straight down. That small picture: three
+  // rows, how it looks (the right and up over half its width, straight on; last in each: its layer, the share of it used, how
+  // high the air in it reaches, of the radius), and what its light is times here.
+  vec4 u_ballTurn[48], u_ballDeep[16], u_ballTo[48];
+#endif
+};
+#endif
+#ifdef FACES
+uniform highp sampler2DArray u_ballFace, u_ballPics;
 #endif
 // (D1001) The sky's own light in this pixel (the star map's glow and its stars): left out of the eye's meter.
 vec3 g_sky = vec3(0.0);
@@ -410,6 +472,30 @@ float discCover(float rs, float rm, float d) {
   return clamp((a1 + a2 - a3) / (PI * rs2), 0.0, 1.0);
 }
 float angleBetween(vec3 a, vec3 b) { return atan(length(cross(a, b)), dot(a, b)); }
+#ifdef BALLS
+// (D1135) How much of its star's light the shadow i leaves at a point y (km from the middle of what it falls on), as soft as the
+// star is wide; and how wide the star and the body in the way stand there, and how far apart (radians). Out of the half shadow,
+// a cone, all of it is left and nothing more is reckoned: so a shadow costs next to nothing where it does not fall.
+float shadeAt(int i, vec3 y, out vec3 how) {
+  vec4 B = u_shadeB[i], U = u_shadeU[i], S = u_shadeS[i];
+  vec3 v = y - B.xyz, off; float along = dot(v, U.xyz), wide = B.w * sqrt(1.0 + U.w * U.w) + along * U.w;
+  off = v - along * U.xyz;
+  how = vec3(0.0);
+  if (along <= 0.0 || dot(off, off) >= wide * wide) return 1.0;
+  vec3 toS = S.xyz - y; float ds = length(toS), db = length(v);
+  how = vec3(asin(min(S.w / ds, 1.0)), asin(min(B.w / db, 1.0)), angleBetween(toS / ds, -v / db));
+  return 1.0 - discCover(how.x, how.y, how.z);
+}
+// What the first n shadows (those on the world, or on its rings too) leave of the light of each of up to three stars.
+vec3 keptOn(vec3 y, int n) {
+  vec3 k = vec3(1.0), how;
+  for (int i = 0; i < n; i++) k *= mix(vec3(1.0), vec3(shadeAt(i, y, how)), vec3(equal(ivec3(u_shadeOn[i].x), ivec3(0, 1, 2))));
+  return k;
+}
+float of3(vec3 v, int i) { return i == 0 ? v.x : i == 1 ? v.y : v.z; }
+// What they leave where this pixel's ground is (or its cloud before the sky): said by lightOf.
+vec3 g_kept = vec3(1.0);
+#endif
 // Sunlight left at a planet-centred point x with the moon in the way (a solar eclipse).
 float moonEclipse(vec3 x) {
 #ifdef MOON
@@ -434,14 +520,7 @@ float eclipseSky(float ecl) { return ecl + (1.0 - ecl) * u_eclSky; }
 // by itself).
 // What is the same for every sun at a place is reckoned once: how far its horizon lies under the level (dip: radians) and
 // how far off it is (rho: km).
-float dipOf(float r) { float s = clamp(u_Rg / r, 0.0, 1.0); return asin(sqrt(max(0.0, 1.0 - s * s))); }
-float rhoOf(float r) { r = clamp(r, u_Rg, u_Rt); return sqrt(max(0.0, r * r - u_Rg * u_Rg)); }
-float aboveOf(float dip, float mu, float ang) { return smoothstep(-ang, ang, asin(clamp(mu, -1.0, 1.0)) + dip); }
-float muOf(float dip, float mu, float ang) {
-  if (ang < 0.05) return mu;
-  float e = asin(clamp(mu, -1.0, 1.0)), lo = max(e - ang, -dip), hi = e + ang;
-  return hi > lo ? sin(0.5 * (lo + hi)) : mu;
-}
+${WIDE_LIGHT}
 vec3 transOf(float r, float rho, float mu) {
   r = clamp(r, u_Rg, u_Rt);
   float H = u_sunDusk.w, dMin = u_Rt - r, dMax = rho + H;
@@ -455,6 +534,28 @@ vec3 scatOf(int i, float r, float mu) {
 vec3 skyOf(int i, float mu) {
   return textureLod(u_msMore, vec3(((mu * 0.5 + 0.5) * ${MS_LUT - 1}.0 + 0.5) / ${MS_LUT}.0, ${MS_LUT}.5 / ${MS_LUT + 1}.0, float(i)), 0.0).rgb;
 }
+#endif
+#ifdef BALLS
+// (D1135) The air for a neighbour's light: as for a sun's, of its own width; the tables read at their one level (as in SUNS).
+#ifndef SUNS
+${WIDE_LIGHT}
+vec3 scatOf(int i, float r, float mu) {
+  vec2 uv = vec2(mu * 0.5 + 0.5, clamp((r - u_Rg) / (u_Rt - u_Rg), 0.0, 1.0));
+  return textureLod(u_msLUT, (uv * ${MS_LUT - 1}.0 + 0.5) / vec2(${MS_LUT}.0, ${MS_LUT + 1}.0), 0.0).rgb;
+}
+vec3 skyOf(int i, float mu) {
+  return textureLod(u_msLUT, vec2(((mu * 0.5 + 0.5) * ${MS_LUT - 1}.0 + 0.5) / ${MS_LUT}.0, ${MS_LUT}.5 / ${MS_LUT + 1}.0), 0.0).rgb;
+}
+#endif
+vec3 lampThrough(float r, float mu) {
+  r = clamp(r, u_Rg, u_Rt);
+  float H = sqrt(u_Rt * u_Rt - u_Rg * u_Rg), rho = sqrt(max(0.0, r * r - u_Rg * u_Rg)), dMin = u_Rt - r, dMax = rho + H;
+  vec2 uv = vec2((toTop(r, mu) - dMin) / max(dMax - dMin, 1e-6), rho / H);
+  return textureLod(u_transLUT, (uv * vec2(${TRANS_LUT_W - 1}.0, ${TRANS_LUT_H - 1}.0) + 0.5) / vec2(${TRANS_LUT_W}.0, ${TRANS_LUT_H}.0), 0.0).rgb;
+}
+// Whether a sun is up where it stands mu high (the sine): 0 well under the horizon, 1 well over it. Where one is, the
+// neighbours' light is lost in its light.
+float sunUp(float mu) { return smoothstep(-0.08, 0.1, mu); }
 #endif
 #ifdef MOON
 // Sunlight left at a moon-centred point y with the planet in the way (a lunar eclipse); red light bent through the
@@ -965,6 +1066,11 @@ float ringDensityAt(float r, float km) {
 #endif
 #endif
 
+#ifdef BALLS
+// (D1135) Kept of what is seen in this pixel for its neighbours' light (nightLight): the ground's colour and whether it is
+// water, the way its slope faces; how much the clouds hide of it, and how thick they are.
+vec4 g_skin = vec4(0.0); vec3 g_slope = vec3(0.0); vec2 g_veil = vec2(0.0);
+#endif
 // The ground (or a giant's cloud tops) at planet-centred point x; also returns the cloud cover over it.
 vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   vec3 n = normalize(x);
@@ -1094,6 +1200,10 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     mN = mix(mN, m, smoothstep(0.9, 1.0, heat.g));
 #endif
     float mT = muOf(dip, m, ang), vm = aboveOf(dip, m, ang), through = 1.0;
+#ifdef BALLS
+    float left = of3(g_kept, i);
+    vm *= left;
+#endif
 #ifdef RINGS
     if (u_ring.w > 0.5) {
       float tr = -dot(x, u_pole) / dot(lm, u_pole);
@@ -1107,7 +1217,11 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     float squarely = max(mN + (mT - m), 0.0);
     vec3 Eg = Em * (u_atmo > 0.5 ? transOf(r, rho, mT) : vec3(1.0)) * (vm * through);
     straight += Eg * squarely;
+#ifdef BALLS
+    if (u_atmo > 0.5) skyE += Em * skyOf(i, m) * eclipseSky(left);
+#else
     if (u_atmo > 0.5) skyE += Em * skyOf(i, m);
+#endif
 #ifdef RELIEF
     if (water > 0.5) {
       vec3 h = normalize(lm - rd);
@@ -1133,7 +1247,11 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   // (D1001) A star large in the sky lights from the part of it that is up (the Sun: muT is muS, as before).
   float muT = sunMu(r + 0.01, muS);
   vec3 sunT = u_atmo > 0.5 ? transmittance(r, muT) : vec3(1.0);
+#ifdef BALLS
+  float ecl = g_kept.x;
+#else
   float ecl = moonEclipse(x);
+#endif
   float vis = aboveHorizon(r + 0.01, muS) * ecl;
 #ifdef RINGS
   // Ring shadow on the planet.
@@ -1214,6 +1332,9 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   }
 #endif
 #endif
+#ifdef BALLS
+  g_skin = vec4(albedo, water); g_slope = nrm;
+#endif
 #ifdef LIGHTS
   // Lights on the night side.
   float night = smoothstep(0.03, -0.12, muS);
@@ -1263,6 +1384,50 @@ float ringDensity(float r) {
 }
 #endif
 
+#ifdef BALLS
+// (D1135) The rings' light where the way up is n (the first star along l): read between the table's rows (their heights:
+// bodies-frame.ts rowHeight) and hours.
+vec3 ringGlow(vec3 n, vec3 l) {
+  float zr = dot(n, u_pole), k = pow(clamp((abs(zr) - 0.004) / 0.996, 0.0, 1.0), 0.625) * 7.0;
+  vec3 fl = l - dot(l, u_pole) * u_pole, fn = n - zr * u_pole;
+  float hr = acos(clamp(dot(fl, fn) / max(length(fl) * length(fn), 1e-6), -1.0, 1.0)) / PI * 8.0;
+  int k0 = min(int(k), 6), h0 = min(int(hr), 7);
+  float fk = k - float(k0), fh = hr - float(h0);
+  int j0 = zr < 0.0 ? 7 - k0 : 8 + k0, j1 = zr < 0.0 ? 6 - k0 : 9 + k0;
+  vec3 e0 = mix(u_ringLit[j0 * 9 + h0].rgb, u_ringLit[j0 * 9 + h0 + 1].rgb, fh), e1 = mix(u_ringLit[j1 * 9 + h0].rgb, u_ringLit[j1 * 9 + h0 + 1].rgb, fh);
+  return u_ringCol * mix(e0, e1, fk);
+}
+// The light its neighbours (a moon, the planet it goes round) and its rings give the world's night, once for all that is
+// seen here: the ground and the sea where no cloud hides them, and the cloud. n: the way up. Each neighbour as a sun is
+// taken: through the air, by the slope, with its light in the sky and its mirror in the sea; none of it where a sun is up.
+vec3 nightLight(vec3 n, vec3 rd) {
+  float bare = 1.0 - g_veil.x, cloud = g_veil.x * 0.9 * (0.66 + 0.34 * g_veil.y), r = u_Rg, dip = dipOf(r + 0.01), dark = 1.0, NdotV = max(dot(n, -rd), 1e-3);
+  vec3 l = normalize(u_sP), matt = bare * g_skin.rgb + vec3(cloud), sum = u_bodyM.z > 0 ? matt * ringGlow(n, l) : vec3(0.0);
+#ifdef SUNS
+  for (int i = 0; i < u_sunN; i++) dark *= 1.0 - sunUp(dot(n, u_sunP[i].xyz)) * smoothstep(0.0, 0.2, of3(g_kept, i)) * min(1.0, 30.0 * u_sunEs[i].w);
+#else
+  dark = 1.0 - sunUp(dot(n, l)) * smoothstep(0.0, 0.2, g_kept.x);
+#endif
+  if (dark > 0.0) for (int i = 0; i < u_bodyM.x; i++) {
+    vec3 lm = u_lampTo[i].xyz, E = u_lampE[i].rgb * dark;
+    float ang = u_lampTo[i].w, m = dot(n, lm);
+    if (m < -0.32 - ang) continue;
+    float mT = muOf(dip, m, ang);
+    vec3 through = (u_atmo > 0.5 ? lampThrough(r, mT) : vec3(1.0)) * aboveOf(dip, m, ang), sky = u_atmo > 0.5 ? skyOf(0, m) : vec3(0.0);
+    sum += E * (through * (bare * g_skin.rgb * max(dot(g_slope, lm) + (mT - m), 0.0) + vec3(cloud * clamp((m + 0.12) / 1.12, 0.0, 1.0))) + sky * matt);
+#ifdef RELIEF
+    if (g_skin.w > 0.5) {
+      vec3 h = normalize(lm - rd);
+      float NdotL = max(m, 0.0), F = 0.02 + 0.98 * pow(1.0 - clamp(dot(-rd, h), 0.0, 1.0), 5.0), a = sqrt(u_glintRough * u_glintRough + ang * ang), k = a * 0.5;
+      float G = NdotL / (NdotL * (1.0 - k) + k) * NdotV / (NdotV * (1.0 - k) + k);
+      sum += bare * E * (u_glint * PI * through * (F * ggx(max(dot(n, h), 0.0), a) * G / (4.0 * NdotV)) + (0.02 + 0.98 * pow(1.0 - min(NdotV, 1.0), 5.0)) * 2.0 * sky);
+    }
+#endif
+  }
+  return sum / PI;
+}
+#endif
+
 #ifdef CLOUDS
 // (tilt: how much more, or less, the cloud's own surface there faces the star than the ground under it does: its
 // lit and its shaded side, D1061; 0 where it lies flat.)
@@ -1305,7 +1470,11 @@ vec3 shadeCloud(vec3 xc, vec3 rd, vec3 l, float c, float tilt, float high, float
   tilt += edge * ((mu + lean * dot(eh, l) / max(length(eh), 1e-4)) / sqrt(1.0 + lean * lean) - mu);
 #endif
   vec3 sunT = u_atmo > 0.5 ? transmittance(rt, sunMu(rt, mu)) : vec3(1.0);
+#ifdef BALLS
+  float ecl = g_kept.x;
+#else
   float ecl = moonEclipse(xc);
+#endif
   float vis = aboveHorizon(rt, mu) * ecl;
   float wrap = clamp((mu + tilt + 0.12) / 1.12, 0.0, 1.0);
   float fwd = pow(max(dot(rd, l), 0.0), 8.0) * 0.6;
@@ -1339,7 +1508,12 @@ vec3 cloudSuns(vec3 xc, vec3 rd, float c, vec3 nc, float high, int from) {
 #endif
     float wrap = clamp((mu + tilt + 0.12) / 1.12, 0.0, 1.0), fwd = pow(max(dot(rd, lm), 0.0), 8.0) * 0.6;
     vec3 sunT = u_atmo > 0.5 ? transOf(rt, rhoOf(rt), muOf(dip, mu, ang)) : vec3(1.0);
+#ifdef BALLS
+    float left = of3(g_kept, i);
+    sum += u_sunEs[i].rgb * (sunT * (left * aboveOf(dip, mu, ang) * 0.9 / PI * (wrap * body + fwd)) + (u_atmo > 0.5 ? scatOf(i, r, mu) * (PI * 0.5 * eclipseSky(left)) : vec3(0.0)));
+#else
     sum += u_sunEs[i].rgb * (sunT * (aboveOf(dip, mu, ang) * 0.9 / PI * (wrap * body + fwd)) + (u_atmo > 0.5 ? scatOf(i, r, mu) * PI * 0.5 : vec3(0.0)));
+#endif
   }
   return sum;
 }
@@ -1485,6 +1659,19 @@ vec3 background(vec3 rd) {
     if (e < 0.6) col += u_starHalo.rgb * (0.1 * exp(-max(e, 0.0) / 0.012) + 0.03 * exp(-max(e, 0.0) / 0.06));
   }
 #endif
+#ifdef BALLS
+  // (D1135) The same corona (below) round the first star of a world whose moon hides it.
+  if (u_corona.r + u_corona.g + u_corona.b > 0.0) {
+    vec3 s = normalize(u_sC);
+    float ang = angleBetween(rd, s) / asin(min(u_Rs / length(u_sC), 1.0));
+    if (ang > 0.98 && ang < 30.0) {
+      vec3 sx = normalize(cross(s, abs(s.z) < 0.9 ? vec3(0, 0, 1) : vec3(1, 0, 0))), sy = cross(s, sx);
+      float phi = atan(dot(rd, sy), dot(rd, sx)), c4 = abs(cos(phi - 0.4));
+      float str = 0.4 + 0.6 * c4 * c4 * c4 + 0.13 * sin(5.0 * phi + 1.3 + 0.35 * ang) + 0.1 * sin(9.0 * phi + 4.1 - 0.5 * ang) + 0.07 * sin(17.0 * phi + 0.7 + 0.8 * ang);
+      col += u_corona.rgb * ${(4e-6 * NIGHT_SHOWN).toExponential(3)} * (pow(max(ang, 0.98), -3.2) * mix(1.0, max(str, 0.1), smoothstep(1.0, 1.8, ang)));
+    }
+  }
+#endif
 #ifdef MOON
   // (The Sun's corona: seen where the Moon hides the Sun.)
   if (u_coronaGain > 0.0) {
@@ -1580,6 +1767,14 @@ void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
   vec2 pMm = 3.0 / (8.0 * PI) * (1.0 - g * g) * (1.0 + cM * cM) / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * cM, vec2(1.5)));
   vec3 wR = vec3(0.0), wM = vec3(0.0), wx = vec3(0.0); float wn = 0.0;
 #endif
+#ifdef BALLS
+  // (D1135) A neighbour so bright that the air shows its light (the giant that fills a moon's sky): the strongest alone.
+  bool lamp = u_bodyM.x > 0 && u_lampE[0].w > 0.5;
+  float cL = dot(rd, u_lampTo[0].xyz), pRl = 3.0 / (16.0 * PI) * (1.0 + cL * cL), pMl = 3.0 / (8.0 * PI) * (1.0 - g * g) * (1.0 + cL * cL) / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * cL, 1.5));
+#ifdef SUNS
+  vec3 wk = vec3(0.0);
+#endif
+#endif
 #ifdef HEAT
   // (D1008) Hot ground lights the air over it from below. The ground's glow under the ray: where it enters the air,
   // at its lowest (or where it meets the ground) and where it leaves; between them by the way along the ray. All of
@@ -1607,7 +1802,12 @@ void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
     float muS = dot(x, l) / r;
     vec3 sunT = transmittance(r, sunMu(r, muS)) * aboveHorizon(r, muS);
     vec3 ms = multiScat(r, muS);
+#ifdef BALLS
+    vec3 left = u_bodyN.z > 0 ? keptOn(x, u_bodyN.z) : vec3(1.0);
+    float ecl = left.x;
+#else
     float ecl = moonEclipse(x);
+#endif
     vec3 inSc = (sR * pR + sM * pM) * sunT * ecl + (sR + sM) * ms * eclipseSky(ecl);
     vec3 st = exp(-ext * dt);
 #ifdef SUNS
@@ -1621,14 +1821,25 @@ void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
     // (How much the air scatters is summed at every step; how much of a further sun's light comes there is asked at
     // every second, between the two: it is the dearest part of a further sun, and changes slowly along the ray.)
     wR += w * sR; wM += w * sM; wx += x; wn += 1.0;
+#ifdef BALLS
+    wk += left;
+#endif
     if (wn > 1.5 || i == N - 1) {
       vec3 y = wx / wn; float ry = length(y), dip = dipOf(ry), rho = rhoOf(ry);
       for (int k = 1; k < u_sunN; k++) {
         float ang = u_sunP[k].w, mk = dot(y, u_sunP[k].xyz) / ry;
         if (mk < u_sunDusk[k]) continue;
+#ifdef BALLS
+        float ek = of3(wk, k) / wn;
+        E += u_sunEs[k].rgb * ((wR * (k == 1 ? pRm.x : pRm.y) + wM * (k == 1 ? pMm.x : pMm.y)) * transOf(ry, rho, muOf(dip, mk, ang)) * (ek * aboveOf(dip, mk, ang)) + (wR + wM) * scatOf(k, ry, mk) * eclipseSky(ek));
+#else
         E += u_sunEs[k].rgb * ((wR * (k == 1 ? pRm.x : pRm.y) + wM * (k == 1 ? pMm.x : pMm.y)) * transOf(ry, rho, muOf(dip, mk, ang)) * aboveOf(dip, mk, ang) + (wR + wM) * scatOf(k, ry, mk));
+#endif
       }
       wR = vec3(0.0); wM = vec3(0.0); wx = vec3(0.0); wn = 0.0;
+#ifdef BALLS
+      wk = vec3(0.0);
+#endif
     }
 #endif
 #ifdef HEAT
@@ -1641,6 +1852,16 @@ void marchAir(Hit h, vec3 rd, vec2 pix, out vec3 inS, out vec3 T) {
       vec3 above = sR * u_rayleighH + (u_mieScat + u_mieAbs) * hazeAbove;
       vec3 lit = (sR + sM) * under * (2.0 + 3.0 * above) / (4.0 + 3.0 * depthAll);
       E += T * (lit - lit * st) / max(ext, vec3(1e-9));
+    }
+#endif
+#ifdef BALLS
+    if (lamp) {
+      // (Where no sun is up: as the ground has it.)
+      float mk = dot(x, u_lampTo[0].xyz) / r, ang = u_lampTo[0].w, dip = dipOf(r), dk = 1.0 - sunUp(muS) * smoothstep(0.0, 0.2, ecl);
+#ifdef SUNS
+      if (u_sunN > 1) dk *= 1.0 - sunUp(dot(x, u_sunP[1].xyz) / r) * min(1.0, 30.0 * u_sunEs[1].w);
+#endif
+      if (dk > 0.0 && mk > -0.32 - ang) E += u_lampE[0].rgb * dk * T * (1.0 - st) / max(ext, vec3(1e-9)) * ((sR * pRl + sM * pMl) * lampThrough(r, muOf(dip, mk, ang)) * aboveOf(dip, mk, ang) + (sR + sM) * scatOf(0, r, mk));
     }
 #endif
     T *= st;
@@ -1661,8 +1882,17 @@ uniform sampler2D u_starPts; uniform float u_hasStarPts;
 #ifdef RINGS
 // Rings where the ray crosses them before what it meets (a 0: not crossed): their light and how much they hide; tr,
 // how far along the ray.
-#ifdef SUNS
+#ifdef RING_ONCE
 vec4 g_ring = vec4(0.0); float g_ringAt = -1.0;   // (D1122) The rings here, as lightOf found them: asked for once.
+#endif
+#ifdef BALLS
+// (D1135) How much of a sun's light reaches the rings at xr (km from the planet's middle) past the planet: its shadow's edge as
+// soft as the sun is wide there, and at least a dot of the picture (dot1: km).
+float ringLitBy(vec3 xr, vec3 l, float ang, float dot1) {
+  if (dot(xr, l) >= 0.0) return 1.0;
+  float d = length(xr);
+  return 1.0 - discCover(max(ang, 0.7 * dot1 / d), asin(min(u_Rg / d, 1.0)), angleBetween(l, -xr / d));
+}
 #endif
 vec4 ringAt(Hit h, vec3 rd, vec3 l, out float tr) {
   tr = -1.0;
@@ -1674,8 +1904,12 @@ vec4 ringAt(Hit h, vec3 rd, vec3 l, out float tr) {
   if (!(rr > u_ring.x && rr < u_ring.y)) return vec4(0.0);
   float a = clamp(u_ring.z * ringDensity(rr), 0.0, 1.0);
 #ifndef SUNS
+#ifdef BALLS
+  float lit = ringLitBy(xr, l, u_sunAng, tr * 2.0 * u_tanHalf / u_res.x) * (u_bodyN.w > 0 ? keptOn(xr, u_bodyN.w).x : 1.0);
+#else
   vec3 cp; vec2 sh = sphere(-xr, l, u_Rg, cp);           // the planet's shadow on the rings
   float lit = sh.x > 0.0 ? 0.0 : 1.0;
+#endif
   float back = pow(max(dot(rd, l), 0.0), 6.0);
 #endif
   vec3 ringCol = u_hasRingTex > 0.5 ? texture(u_ringTex, vec2((rr - u_ring.x) / (u_ring.y - u_ring.x), 0.5)).rgb : u_ringCol;
@@ -1685,11 +1919,23 @@ vec4 ringAt(Hit h, vec3 rd, vec3 l, out float tr) {
   // (D1120) Several suns, each by one star's rule (below), with the planet's shadow it casts.
   vec3 rc = ringCol / PI * u_sunE * u_fill * 0.5;
   float muV = abs(den);
+#ifdef BALLS
+  vec3 left = u_bodyN.w > 0 ? keptOn(xr, u_bodyN.w) : vec3(1.0);
+#endif
   for (int i = 0; i < u_sunN; i++) {
+#ifdef BALLS
+    vec3 lm = u_sunP[i].xyz;
+    float lit = ringLitBy(xr, lm, u_sunP[i].w, tr * 2.0 * u_tanHalf / u_res.x) * of3(left, i);
+#else
     vec3 lm = u_sunP[i].xyz, cpm; vec2 sm = sphere(-xr, lm, u_Rg, cpm);
     if (sm.x > 0.0) continue;
+#endif
     float m0 = abs(dot(lm, u_pole)), side = dot(lm, u_pole) * den < 0.0 ? 1.0 : 0.8 * (1.0 - a);
+#ifdef BALLS
+    rc += ringCol * u_sunEs[i].rgb * (lit * side) * (2.0 * m0 / (m0 + muV + 1e-3) + 1.5 * pow(max(dot(rd, lm), 0.0), 6.0)) / PI;
+#else
     rc += ringCol * u_sunEs[i].rgb * side * (2.0 * m0 / (m0 + muV + 1e-3) + 1.5 * pow(max(dot(rd, lm), 0.0), 6.0)) / PI;
+#endif
   }
 #else
   float mu0 = abs(dot(l, u_pole)), muV = abs(den);
@@ -1702,7 +1948,128 @@ vec4 ringAt(Hit h, vec3 rd, vec3 l, out float tr) {
   return vec4(rc, a);
 }
 #endif
+#ifdef BALLS
+// (D1135) The balls in this pixel: beyond the world's middle (behind its air and its rings) and before it (over them): their
+// light, and how much they hide of what is behind.
+vec4 g_far = vec4(0.0), g_near = vec4(0.0);
+// What a ball's skin (n its way up) sends toward v of a light from l that stands ang wide: bare rock by the Moon's law
+// (A. McEwen's of 1991), a ball with air or cloud over it as a matt globe whose light fades past its day's edge.
+float ballLaw(vec3 n, vec3 v, vec3 l, float ang, bool rock) {
+  float m0 = dot(n, l), mv = max(dot(n, v), 1e-3), w = rock ? max(ang, 0.003) : max(ang, 0.07);
+  float m = m0 >= w ? m0 : m0 <= -w ? 0.0 : (m0 + w) * (m0 + w) / (4.0 * w);
+  float Lw = rock ? clamp(1.0 - 0.9 * acos(clamp(dot(l, v), -1.0, 1.0)) / PI, 0.0, 1.0) : 0.0;
+  return (rock ? 2.0 * Lw * m / (m + mv) + (1.0 - Lw) * m : 1.5 * m) / PI;
+}
+#ifdef FACES
+// (D1168) A ball that wears its world's map: what its ground sends back there, read from its face (wide: the ball's radius, in
+// dots of the picture).
+vec3 ballSkin(int i, vec3 n, float wide) {
+  vec3 o = vec3(dot(u_ballTurn[3 * i].xyz, n), dot(u_ballTurn[3 * i + 1].xyz, n), dot(u_ballTurn[3 * i + 2].xyz, n));
+  float lod = max(log2(float(textureSize(u_ballFace, 0).x) / (2.0 * PI * max(wide, 0.25))), 0.0);
+  return textureLod(u_ballFace, vec3(lonlatUV(o), u_ballTurn[3 * i].w), lod).rgb;
+}
+// ...and how it is lit: matt ground under its air. What the air lets through on both ways (half of what it scatters goes on
+// down, or up), and what it sends back itself: gas's law, once scattered and, where it is deep, more often.
+vec3 airyLaw(vec3 ground, vec3 depth, vec3 n, vec3 v, vec3 l, float ang) {
+  float m0 = dot(n, l), mv = max(dot(n, v), 0.03), w = max(ang, 0.07), c = dot(l, v);
+  float m = m0 >= w ? m0 : m0 <= -w ? 0.0 : (m0 + w) * (m0 + w) / (4.0 * w), md = max(m, 0.03);
+  vec3 down = exp(-depth / md), up = exp(-depth / mv);
+  vec3 once = (3.0 / (16.0 * PI)) * (1.0 + c * c) * (md / (md + mv)) * (1.0 - down * up) * min(m / 0.03, 1.0);
+  return ground * (m / PI) * 0.25 * (1.0 + down) * (1.0 + up) + once * (1.0 + 1.6 * depth);
+}
+// Its world drawn in full, by itself and small (renderer.ts ownPicture), along a ray: light, black where there is none.
+vec3 ballPicture(int i, vec3 rd) {
+  vec3 q = vec3(dot(rd, u_ballTo[3 * i].xyz), dot(rd, u_ballTo[3 * i + 1].xyz), dot(rd, u_ballTo[3 * i + 2].xyz));
+  return textureLod(u_ballPics, vec3((0.5 + 0.5 * q.xy / q.z) * u_ballTo[3 * i + 1].w, u_ballTo[3 * i].w), 0.0).rgb * u_ballDeep[i].w;
+}
+#endif
+// The light of a ball at a point y of its skin (km from its middle); edge: how much of the thin lit rim of its air is there.
+#ifdef FACES
+vec3 shadeBall(int i, vec3 y, vec3 rd, float edge, float wide) {
+#else
+vec3 shadeBall(int i, vec3 y, vec3 rd, float edge) {
+#endif
+  vec3 n = normalize(y), v = -rd, sum = vec3(0.0), rim = vec3(0.0), left = vec3(1.0), red = vec3(0.0), how;
+  bool rock = u_ballCol[i].w > 0.5;
+#ifdef FACES
+  float worn = u_ballTurn[3 * i + 1].w;
+  vec3 skin = worn > 0.0 ? ballSkin(i, n, wide) : vec3(0.0), airy = vec3(0.0);
+#endif
+  // The shadows on it, of all its suns at once; and the red light that a larger world's air bends into its own (as the Earth's
+  // on the Moon, planetEclipse: bent through some two degrees at most, so into the shadow as far as that reaches).
+  for (int k = u_bodyN.w; k < u_bodyN.y; k++) {
+    if (u_shadeOn[k].y != i) continue;
+    float s = shadeAt(k, y, how), depth = clamp(1.0 - how.z / max(how.y - how.x, 1e-6), 0.0, 1.0);
+    vec3 mine = vec3(equal(ivec3(u_shadeOn[k].x), ivec3(0, 1, 2)));
+    left *= mix(vec3(1.0), vec3(s), mine);
+    red += mine * (float(u_shadeOn[k].z) * 6e-4 * (0.35 + 0.65 * (1.0 - depth * depth)) * exp(-max(how.y - 0.035, 0.0) / 0.01) * (1.0 - s));
+  }
+  for (int s = 0; s < u_bodyM.y; s++) {
+    vec4 st = u_ballSun[i * 3 + s];
+    vec3 to = st.xyz - y, E = u_ballE[i * 3 + s].rgb; float d = length(to); vec3 l = to / d;
+    // (The red light alone on the eye's squeezed scale, its fourth root, D446.)
+    sum += E * (vec3(of3(left, s)) + vec3(2.232, 0.714, 0.201) * sqrt(sqrt(0.448 * max(of3(red, s), 0.0)))) * ballLaw(n, v, l, asin(min(st.w / d, 1.0)), rock);
+#ifdef FACES
+    if (worn > 0.0) airy += E * (vec3(of3(left, s)) + vec3(2.232, 0.714, 0.201) * sqrt(sqrt(0.448 * max(of3(red, s), 0.0)))) * airyLaw(skin, u_ballDeep[i].rgb, n, v, l, asin(min(st.w / d, 1.0)));
+#endif
+    // (The air at its edge with the star behind it: light scattered on, nearly straight. Past its day's edge only air so high
+    // that the star still shines there: half the square of the way past, in radii, against the haze's height, 0.0008 of them.)
+    float c = dot(rd, l), past = max(-dot(n, l), 0.0);
+    rim += E * (edge * 0.3916 / (4.0 * PI * pow(max(1.6084 - 1.56 * c, 0.01), 1.5)) * exp(-past * past / 0.0016));
+  }
+#ifdef FACES
+  vec3 dark = u_ballLampE[i].rgb * ballLaw(n, v, u_ballLamp[i].xyz, u_ballLamp[i].w, rock);
+  sum = (sum + dark) * u_ballCol[i].rgb;
+  // (On the matt ground of a map by the plain law of a matt ball: two thirds of a cloudy one's.)
+  if (worn > 0.0) sum = mix(sum, airy + dark * skin * 0.667, worn);
+  return sum + rim * vec3(1.0, 0.86, 0.7);
+#else
+  sum += u_ballLampE[i].rgb * ballLaw(n, v, u_ballLamp[i].xyz, u_ballLamp[i].w, rock);
+  return sum * u_ballCol[i].rgb + rim * vec3(1.0, 0.86, 0.7);
+#endif
+}
+// The balls a ray meets, before what else it meets (h): the nearest two, found first and shaded after; their edges soft over a dot.
+void ballsAt(Hit h, vec3 rd) {
+  float dotAng = 2.0 * u_tanHalf / u_res.x, mid = dot(u_pC, rd), b1 = FAR, b2 = FAR;
+  int i1 = -1, i2 = -1;
+  for (int i = 0; i < u_bodyN.x; i++) {
+#ifdef FACES
+    vec3 c = u_ballC[i].xyz; float R = u_ballC[i].w, b = dot(c, rd), reach = R * (1.0 + u_ballTo[3 * i + 2].w) + dotAng * b;
+#else
+    vec3 c = u_ballC[i].xyz; float R = u_ballC[i].w, b = dot(c, rd), reach = R + dotAng * b;
+#endif
+    vec3 q = b * rd - c;
+    if (b <= 0.0 || b - R > h.tO || dot(q, q) > reach * reach) continue;
+    if (b < b1) { b2 = b1; i2 = i1; b1 = b; i1 = i; } else if (b < b2) { b2 = b; i2 = i; }
+  }
+  for (int k = 0; k < 2; k++) {
+    int i = k == 0 ? i1 : i2;
+    if (i < 0) break;
+    vec3 c = u_ballC[i].xyz; float R = u_ballC[i].w, b = dot(c, rd), px = dotAng * b;
+    vec3 q = b * rd - c; float miss = length(q), high = u_ballAir[i].x * R, over = max(high, px);
+    float a = clamp((R - miss) / px + 0.5, 0.0, 1.0) * u_ballAir[i].y;
+    // (On the last dot of its edge its skin is read at the edge. The rim, thinner than a dot mostly, is spread over it, its light kept.)
+    vec3 y = miss >= R ? q * (R / miss) : q - sqrt(R * R - miss * miss) * rd;
+#ifdef FACES
+    // (D1168) Its world's own picture in its place, as much of it as has come: on the last dot of its edge read at the edge; and
+    // past the edge its air, light alone.
+    float own = u_ballTurn[3 * i + 2].w;
+    vec3 L = own < 1.0 ? shadeBall(i, y, rd, high > 0.0 ? exp(-max(R - miss, 0.0) / over) * min(high / over, 1.0) : 0.0, R / px) : vec3(0.0);
+    if (own > 0.0) L = mix(L, ballPicture(i, miss > R - 0.5 * px ? normalize(c + q * ((R - 0.5 * px) / miss)) : rd), own);
+    vec4 seen = vec4(L * a, a);
+    if (own > 0.0 && miss > R - 0.5 * px && miss < R * (1.0 + u_ballTo[3 * i + 2].w)) seen.rgb += own * u_ballAir[i].y * clamp((miss - R) / px + 0.5, 0.0, 1.0) * ballPicture(i, rd);
+#else
+    vec4 seen = vec4(shadeBall(i, y, rd, high > 0.0 ? exp(-max(R - miss, 0.0) / over) * min(high / over, 1.0) : 0.0) * a, a);
+#endif
+    if (b < mid) g_near += (1.0 - g_near.a) * seen; else g_far += (1.0 - g_far.a) * seen;
+    if (a > 0.999) break;
+  }
+}
+#endif
 #ifdef DEEP
+#ifdef BALLS
+vec2 g_deep = vec2(0.0);   // (D1135) How much the clouds with height hide here, and how thick they are.
+#endif
 // (D1081) What is seen along the eye's line through clouds with height, over Lb (what lies behind them). tcH, cpH:
 // where the line meets the high sheet's height (sphere's answers); foot: a dot of the screen there (km). On the move
 // (a quick picture) the cloud is not lit here but handed back, to be lit once with the cloud as from afar: xQ where
@@ -1812,6 +2179,9 @@ vec3 cloudsDeep(Hit h, vec3 rd, vec3 l, vec3 Lb, vec2 tcH, vec3 cpH, float foot,
 #ifdef SUNS
       col += low.x * cloudSuns(xt, rd, low.z, normalize(nh - sl), 1.0, 1);
 #endif
+#ifdef BALLS
+      g_deep = vec2(low.x, low.z);
+#endif
     }
   }
   float tilt = 0.0;
@@ -1834,6 +2204,9 @@ vec3 cloudsDeep(Hit h, vec3 rd, vec3 l, vec3 Lb, vec2 tcH, vec3 cpH, float foot,
 #ifdef SUNS
     col += aS * cloudSuns(xa, rd, 0.6 + 0.4 * c, na, 1.0, 1);
 #endif
+#ifdef BALLS
+    g_deep = vec2(aS + g_deep.x * (1.0 - aS), mix(g_deep.y, 0.6 + 0.4 * c, aS));
+#endif
   }
   return col;
 }
@@ -1842,6 +2215,13 @@ vec3 lightOf(Hit h, vec3 rd) {
   vec3 l = normalize(u_sP);
   vec3 Lb;
   float cloudOver = 0.0;
+#ifdef BALLS
+  // (D1135) What the neighbours' shadows leave of each sun's light here: on the ground, or on the cloud before the sky.
+  if (u_bodyN.z > 0) {
+    float Rk = u_Rg + (h.what == 1 ? 0.0 : u_cloudH), k2 = Rk * Rk - dot(h.cpG, h.cpG);
+    if (k2 > 0.0) g_kept = keptOn(h.cpG - sqrt(k2) * rd, u_bodyN.z);
+  }
+#endif
   if (h.what == 1) Lb = shadeGround(h.cpG - sqrt(max(0.0, u_Rg * u_Rg - dot(h.cpG, h.cpG))) * rd, rd, l, cloudOver);
 #ifdef MOON
   else if (h.what == 2) Lb = shadeMoon(h.cpM - sqrt(max(0.0, u_Rm * u_Rm - dot(h.cpM, h.cpM))) * rd, rd);
@@ -1859,12 +2239,16 @@ vec3 lightOf(Hit h, vec3 rd) {
 #else
     if (u_hasStarPts > 0.5) { vec3 pts = texelFetch(u_starPts, ivec2(gl_FragCoord.xy), 0).rgb * u_starGain * starsSeen(rd); Lb += pts; g_sky += pts; }
 #endif
+#ifdef BALLS
+    // (D1135) The balls farther off than the world is, before the sky.
+    Lb = g_far.rgb + (1.0 - g_far.a) * Lb; g_sky *= 1.0 - g_far.a;
+#endif
   }
 #ifdef RINGS
   // Rings (between the camera and whatever is behind them): here those seen through the air (at the limb); those in
   // front of it are laid over the air after (D447: else the haze of the limb hid them where they cross the planet).
   float tr; vec4 ring = ringAt(h, rd, l, tr);
-#ifdef SUNS
+#ifdef RING_ONCE
   g_ring = ring; g_ringAt = tr;
 #endif
   if (ring.a > 0.0 && !(inAir(h) && tr < h.ta.x)) Lb = mix(Lb, ring.rgb, ring.a);
@@ -1927,6 +2311,9 @@ vec3 lightOf(Hit h, vec3 rd) {
       }
       float cosv = abs(dot(rd, normalize(xc)));
       float a = 1.0 - pow(1.0 - clamp(c, 0.0, 0.999), 1.0 / max(cosv, 0.12));
+#ifdef BALLS
+      g_veil = vec2(a, c);
+#endif
 #ifdef DEEP
       if (one) { xO = xc; inO = vec3(a, c, tilt); } else
 #endif
@@ -1948,9 +2335,22 @@ vec3 lightOf(Hit h, vec3 rd) {
 #ifdef SUNS
         if (a1 > 0.0) { vec3 xm = (wO * xO + wN * xQ) / a1; Lb += a1 * cloudSuns(xm, rd, (wO * inO.y + wN * inQ.y) / a1, normalize(xm), wN / a1, 1); }
 #endif
+#ifdef BALLS
+        g_deep = inQ.xy;
+#endif
       } else Lb = mix(Lb, Ld, deep);
+#ifdef BALLS
+      g_veil = vec2(mix(g_veil.x, g_deep.x, deep), (g_veil.x * g_veil.y * (1.0 - deep) + g_deep.x * g_deep.y * deep) / max(mix(g_veil.x, g_deep.x, deep), 1e-6));
+#endif
     }
 #endif
+  }
+#endif
+#ifdef BALLS
+  // (D1135) The light of its neighbours and its rings, on all that is seen of the world here.
+  if ((u_bodyM.x > 0 || u_bodyM.z > 0) && (h.what == 1 || g_veil.x > 0.0)) {
+    float Rk = u_Rg + (h.what == 1 ? 0.0 : u_cloudH);
+    Lb += nightLight(normalize(h.cpG - sqrt(max(Rk * Rk - dot(h.cpG, h.cpG), 0.0)) * rd), rd);
   }
 #endif
   return Lb;
@@ -1982,10 +2382,15 @@ export interface SceneOptions {
  * (D1120) And `inventedSuns`, `hotSuns` (with their twins): an invented planet with two suns or more (the part `SUNS`: the
  * light of up to three and the faces of up to five, each by the same lines, in place of the one star's). Made only for a
  * world that has them: a world of one star is drawn by its kind's own programs, which hold none of it.
+ * (D1135) And each with the bodies round its worlds (the part `BALLS`: moons, the planet a moon goes round, sister worlds; the
+ * shadows between them, the light they and the rings give a night): `planetBalls`, `inventedBalls` and on. Made only for a
+ * world that has neighbours or rings. (D1168) Those of invented planets hold the part `FACES` too: a neighbour with a map of
+ * its own wears it (its face, or that world drawn in full and small): with two pictures more, the last that were free.
  */
 export type SceneKind = 'earth' | 'planet' | 'invented' | 'hot' | 'all' | 'inventedDeep' | 'hotDeep' | 'allDeep'
-  | 'inventedSuns' | 'hotSuns' | 'inventedSunsDeep' | 'hotSunsDeep';
-export type ScenePart = 'MOON' | 'LIGHTS' | 'CLOUDS' | 'DEEP' | 'RELIEF' | 'OVERLAY' | 'RINGS' | 'SUN_PHOTO' | 'STAR_FACE' | 'SUNS' | 'DETAIL' | 'MADE_UP' | 'HEAT';
+  | 'inventedSuns' | 'hotSuns' | 'inventedSunsDeep' | 'hotSunsDeep'
+  | 'planetBalls' | 'inventedBalls' | 'hotBalls' | 'inventedSunsBalls' | 'hotSunsBalls' | 'inventedBallsDeep' | 'hotBallsDeep' | 'inventedSunsBallsDeep' | 'hotSunsBallsDeep';
+export type ScenePart = 'MOON' | 'LIGHTS' | 'CLOUDS' | 'DEEP' | 'RELIEF' | 'OVERLAY' | 'RINGS' | 'SUN_PHOTO' | 'STAR_FACE' | 'SUNS' | 'DETAIL' | 'MADE_UP' | 'HEAT' | 'BALLS' | 'FACES';
 export const SCENE_PARTS: Record<SceneKind, ScenePart[]> = {
   earth: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'SUN_PHOTO'],
   planet: ['RINGS', 'SUN_PHOTO'],
@@ -1999,13 +2404,32 @@ export const SCENE_PARTS: Record<SceneKind, ScenePart[]> = {
   hotSuns: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
   inventedSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
   hotSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
+  planetBalls: ['RINGS', 'SUN_PHOTO', 'BALLS'],
+  inventedBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
+  hotBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
+  inventedSunsBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
+  hotSunsBalls: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
+  inventedBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'BALLS', 'FACES'],
+  hotBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT', 'BALLS', 'FACES'],
+  inventedSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'BALLS', 'FACES'],
+  hotSunsBallsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT', 'BALLS', 'FACES'],
+};
+/** (D1135) A kind with the bodies round its worlds (the part `BALLS`): for a world that has neighbours, or rings that light its night. */
+export const BALLS_TWIN: Partial<Record<SceneKind, SceneKind>> = { planet: 'planetBalls', invented: 'inventedBalls', hot: 'hotBalls', inventedSuns: 'inventedSunsBalls', hotSuns: 'hotSunsBalls' };
+/** (D1135) ...and the other way: the kind without them, which draws until the card has prepared the kind with them. */
+export const PLAIN_OF: Partial<Record<SceneKind, SceneKind>> = Object.fromEntries(Object.entries(BALLS_TWIN).map(([plain, balls]) => [balls, plain]));
+/** What follows from a kind's parts: the rings asked for once; the first sun's second table read from the list of them all. */
+const settled = (kind: SceneKind): string[] => {
+  const p = SCENE_PARTS[kind], suns = p.includes('SUNS'), balls = p.includes('BALLS');
+  return [...p, ...(suns || balls ? ['RING_ONCE'] : []), ...(suns && balls ? ['ONE_TABLE'] : [])];
 };
 /** (D1083) A kind's twin with the clouds' height (none: the kind's clouds have none). */
-export const DEEP_TWIN: Partial<Record<SceneKind, SceneKind>> = { invented: 'inventedDeep', hot: 'hotDeep', all: 'allDeep', inventedSuns: 'inventedSunsDeep', hotSuns: 'hotSunsDeep' };
+export const DEEP_TWIN: Partial<Record<SceneKind, SceneKind>> = { invented: 'inventedDeep', hot: 'hotDeep', all: 'allDeep', inventedSuns: 'inventedSunsDeep', hotSuns: 'hotSunsDeep',
+  inventedBalls: 'inventedBallsDeep', hotBalls: 'hotBallsDeep', inventedSunsBalls: 'inventedSunsBallsDeep', hotSunsBalls: 'hotSunsBallsDeep' };
 /** The pictures each part reads (the shader's names for them). */
 const PART_PICTURES: Record<ScenePart, Slot[]> = {
   MOON: ['u_moonCol', 'u_moonNrm'], LIGHTS: ['u_night'], CLOUDS: ['u_clouds'], DEEP: ['u_cloudsHigh'], RELIEF: ['u_nrm'], OVERLAY: ['u_overlay', 'u_ovDetail'],
-  RINGS: ['u_ringTex'], SUN_PHOTO: ['u_sunTex'], STAR_FACE: [], SUNS: ['u_msMore'], DETAIL: ['u_detail'], MADE_UP: [], HEAT: ['u_heat', 'u_heatDay'],
+  RINGS: ['u_ringTex'], SUN_PHOTO: ['u_sunTex'], STAR_FACE: [], SUNS: ['u_msMore'], DETAIL: ['u_detail'], MADE_UP: [], HEAT: ['u_heat', 'u_heatDay'], BALLS: [], FACES: ['u_ballFace', 'u_ballPics'],
 };
 /**
  * The pictures a kind of world's programs read, besides the air's two tables, the air's own picture and the stars as
@@ -2053,7 +2477,7 @@ void main() {
   if (inAir(h)) marchAir(h, rd, gl_FragCoord.xy, S, T);
   oS = vec4(S, key.x);
   oT = vec4(T, key.y);
-}`, SCENE_PARTS[kind]);
+}`, settled(kind));
 }
 
 /**
@@ -2075,6 +2499,9 @@ void main() {
   vec2 p = gl_FragCoord.xy;
   vec3 rd = rayOf(p);
   Hit h = trace(rd);
+#ifdef BALLS
+  if (u_bodyN.x > 0) ballsAt(h, rd);
+#endif
   vec3 Lb = lightOf(h, rd);
   vec3 S = vec3(0.0), T = vec3(1.0);
   if (inAir(h)) {
@@ -2117,14 +2544,21 @@ void main() {
     if (level > u_sunCap) Lb *= u_sunCap / level;
   }
 #endif
+#ifdef BALLS
+  // (D1135) A ball before a sun's face; and those nearer than the world, over it, its air and its rings.
+  if (h.what >= 3) Lb = g_far.rgb + (1.0 - g_far.a) * Lb;
+#endif
   vec3 col = S + T * Lb;
 #ifdef RINGS
   // (D447) Rings in front of the air, over it.
-#ifdef SUNS
+#ifdef RING_ONCE
   if (inAir(h) && g_ring.a > 0.0 && g_ringAt < h.ta.x) col = mix(col, g_ring.rgb, g_ring.a);
 #else
   if (inAir(h)) { float tr; vec4 ring = ringAt(h, rd, normalize(u_sP), tr); if (ring.a > 0.0 && tr < h.ta.x) col = mix(col, ring.rgb, ring.a); }
 #endif
+#endif
+#ifdef BALLS
+  col = g_near.rgb + (1.0 - g_near.a) * col; g_sky *= 1.0 - g_near.a;
 #endif
   // (D1001) Held within what the picture's numbers hold (half floats, to 65,504), its colour kept.
   float top = max(col.r, max(col.g, col.b));
@@ -2140,7 +2574,7 @@ void main() {
   lit *= ${GLOW_READ.toFixed(4)} / mix(${GLOW_READ.toFixed(4)}, max(u_heatSeen, ${GLOW_READ.toFixed(4)}), glowShare);
 #endif
   o = vec4(col, min(lit * 1024.0, 60000.0));
-}`, SCENE_PARTS[kind]);
+}`, settled(kind));
 }
 
 // ---------------------------------------------------------------- the stars as points (D444)

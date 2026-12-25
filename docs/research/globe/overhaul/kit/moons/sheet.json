@@ -1,0 +1,51 @@
+{
+ "title": "Step 5c: the other worlds in a planet's sky, in the app. White captions: the app. Gold: photographs, to judge by.",
+ "rows": [
+  [
+   { "src": "before/vesh/1-moon-low.png", "text": "1. BEFORE: evening on a planet of one's own that has a big moon. No moon in its sky.", "w": 1, "h": 385 },
+   { "src": "now/vesh/1-moon-low.png", "text": "NOW: the moon low over the horizon, a crescent, its dark side faintly lit by the planet.", "w": 1 },
+   { "src": "photos/iss071e067226.png", "text": "The Moon from the Space Station, 8 May 2024 (Matt Dominick, NASA/JSC, iss071e067226).", "w": 1, "photo": true, "at": [0.5, 0.3] }
+  ],
+  [
+   { "src": "now/vesh/1b-moon-whole.png", "text": "The same moon by day, from higher up.", "w": 1, "h": 580 },
+   { "src": "now/luna/1-moon-low.png", "text": "A moon as the app offers it (as large and as far as ours), seen through a longer lens.", "w": 1 }
+  ],
+  [
+   { "src": "before/vesh/2-giant.png", "text": "2. BEFORE: the sky of a giant planet's moon. No giant.", "w": 1, "h": 385 },
+   { "src": "now/vesh/2-giant.png", "text": "NOW: the giant fills the sky and lights the night below.", "w": 1 },
+   { "src": "photos/as08-14-2383.png", "text": "A planet over its moon's horizon: the Earth from Apollo 8, 24 December 1968 (NASA, as08-14-2383).", "w": 1, "photo": true }
+  ],
+  [
+   { "src": "before/vesh/2b-eclipse.png", "text": "BEFORE: the hour of the eclipse. The star shines on.", "w": 1, "h": 385 },
+   { "src": "now/vesh/2b-eclipse.png", "text": "NOW: the star slips behind the giant.", "w": 1 },
+   { "src": "photos/art002e010782.png", "text": "The Sun slipping behind the Moon, from Artemis II (NASA/JSC, art002e010782).", "w": 1, "photo": true }
+  ],
+  [
+   { "src": "before/luna/3-shadow.png", "text": "3. BEFORE: a planet at the hour its moon passes before the star. No shadow.", "w": 1, "h": 385 },
+   { "src": "now/luna/3-shadow.png", "text": "NOW: the shadow of a moon like ours: a small dark middle, a wide soft edge.", "w": 1 },
+   { "src": "photos/epic-2016-03-09.png", "text": "The Moon's shadow on the Earth, 9 March 2016 (NASA EPIC, DSCOVR).", "w": 1, "photo": true, "at": [0.5, 0.2] }
+  ],
+  [
+   { "src": "now/vesh/3-shadow.png", "text": "A big moon close by: a large black shadow with a narrow edge.", "w": 1, "h": 385 },
+   { "src": "now/solar/jupiter-shadow.png", "text": "The real planets too: the shadow of one of Jupiter's own moons.", "w": 1 },
+   { "src": "photos/PIA25015.png", "text": "Ganymede's shadow on Jupiter, from Juno, 25 February 2022 (NASA/JPL-Caltech/SwRI/MSSS; Thomas Thomopoulos, CC BY; PIA25015).", "w": 1, "photo": true, "at": [0, 0.5] }
+  ],
+  [
+   { "src": "before/vesh/4-rings-night.png", "text": "4. BEFORE: a ringed planet's night. Black.", "w": 1, "h": 580 },
+   { "src": "now/vesh/4-rings-night.png", "text": "NOW: its clouds faintly lit by the rings, darkest where the planet's shadow lies on them.", "w": 1 }
+  ],
+  [
+   { "src": "before/solar/saturn-night.png", "text": "BEFORE: the real Saturn's night.", "w": 1, "h": 385 },
+   { "src": "now/solar/saturn-night.png", "text": "NOW: lit by its rings, brightest on the side they face; dark along the rings' own plane.", "w": 1 },
+   { "src": "photos/PIA10476-big.png", "text": "Saturn's night by its rings' light, Cassini, a long exposure (NASA/JPL/Space Science Institute, PIA10476).", "w": 1, "photo": true, "at": [0.5, 1] }
+  ],
+  [
+   { "src": "before/pair/5-two-shadows.png", "text": "5. BEFORE: a planet of two suns, a moon between them and it.", "w": 1, "h": 580 },
+   { "src": "now/pair/5-two-shadows.png", "text": "NOW: two shadows of one moon, one for each sun, each half dark because the other sun still shines there. (No photograph of such a world exists.)", "w": 1 }
+  ],
+  [
+   { "src": "now/ui/finder-space.png", "text": "6. The finder: \"Go to\", \"Next eclipse or passage\". It goes to the moment and says what it is.", "w": 1, "h": 580 },
+   { "src": "now/ui/finder-ground.png", "text": "The same eclipse \"From the ground\": the star behind the moon, its corona round it.", "w": 1 }
+  ]
+ ]
+}

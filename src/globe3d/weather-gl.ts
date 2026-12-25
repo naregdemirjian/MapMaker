@@ -310,7 +310,7 @@ export function cloudPictureWidth(gl: WebGL2RenderingContext, deep = false): num
  * said) and says whether it is finished; `texture` is the picture (its smaller levels made at the end); the share of
  * the sky asked for and drawn.
  */
-export interface CloudJob { texture: WebGLTexture; width: number; height: number; step: (rows?: number) => boolean; done: boolean; asked: number; drawn: number; deep: boolean }
+export interface CloudJob { texture: WebGLTexture; width: number; height: number; step: (rows?: number) => boolean; done: boolean; asked: number; drawn: number; deep: boolean; /** Lets go of the picture, given up on the way. */ drop(): void }
 
 /** Makes cloud pictures from weather on a card. Its programs and its noise are made when first needed, and kept. */
 export class WeatherMaker {
@@ -411,25 +411,33 @@ export class WeatherMaker {
     gl.uniform1f(P.u('u_grow'), f.size); gl.uniform1f(P.u('u_bright'), f.bright); gl.uniform1f(P.u('u_seed'), (f.seed % 97) * 0.37);
     gl.uniform1i(P.u('u_pass'), pass);
     gl.uniform4fv(P.u('u_mean'), stats.mean); gl.uniform4fv(P.u('u_dev'), stats.dev);
-    // (Whatever the globe's own drawing left switched on stays out of this, and is as it was after.)
-    const blend = gl.isEnabled(gl.BLEND), cut = gl.isEnabled(gl.SCISSOR_TEST), box = gl.getParameter(gl.SCISSOR_BOX) as Int32Array;
+    // (Whatever the globe's own drawing left switched on stays out of this, and is as it was after. D1171: but for the part of the
+    // picture last cut out, which the drawing says anew each time: to ask the card for it is to wait for it.)
+    const blend = gl.isEnabled(gl.BLEND), cut = gl.isEnabled(gl.SCISSOR_TEST);
     gl.viewport(0, 0, w, h);
     gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.scissor(box[0], box[1], box[2], box[3]);
     if (!cut) gl.disable(gl.SCISSOR_TEST);
     if (blend) gl.enable(gl.BLEND);
     gl.activeTexture(gl.TEXTURE0);
   }
 
-  /** A go into a picture of numbers, read back. */
-  private measure(f: WeatherFields, pass: number, w: number, h: number, width: number, stats: { mean: number[]; dev: number[] }, deep = false): Float32Array {
+  /** A go into a picture of numbers, read back: at once (`wait`: the page stands until the card is done with all it was given), or a step for every look whether it is there (D1171). */
+  private *measure(f: WeatherFields, pass: number, w: number, h: number, width: number, stats: { mean: number[]; dev: number[] }, deep: boolean, wait: boolean): Generator<void, Float32Array, void> {
     const gl = this.gl, t = this.tex2D(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, null, gl.NEAREST, gl.CLAMP_TO_EDGE), fb = gl.createFramebuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
     this.draw(f, pass, w, h, width, stats, 0, h, 0, w, deep);
-    const px = new Float32Array(w * h * 4);
-    gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, px);
+    const px = new Float32Array(w * h * 4), buf = wait ? null : gl.createBuffer(), PACK = gl.PIXEL_PACK_BUFFER;
+    if (buf) { gl.bindBuffer(PACK, buf); gl.bufferData(PACK, px.byteLength, gl.STREAM_READ); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(PACK, null); }
+    else gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, px);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteTexture(t);
+    if (!buf) return px;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    try {
+      do yield; while (sync && gl.clientWaitSync(sync, 0, 0) === gl.TIMEOUT_EXPIRED);
+      gl.bindBuffer(PACK, buf); gl.getBufferSubData(PACK, 0, px); gl.bindBuffer(PACK, null);
+    } finally { gl.deleteSync(sync); gl.deleteBuffer(buf); }
     return px;
   }
 
@@ -439,12 +447,15 @@ export class WeatherMaker {
    * the job's `step` (the caller spreads them over frames), `strips` in all. (`only`: a part of the picture alone,
    * its dots from the west and the north: for the kit, which tries a recipe on one region of a large picture.)
    */
-  begin(f: WeatherFields, width: number, strips = 16, only?: [x0: number, y0: number, x1: number, y1: number], deep = false): CloudJob {
+  begin(f: WeatherFields, width: number, strips = 16, only?: [x0: number, y0: number, x1: number, y1: number], deep = false): CloudJob { return this.beginSteps(f, width, strips, only, deep, true).next().value!; }
+  /** (D1171) The same in steps, the page never waiting for the card (with `wait`: in one). Given up on the way: its `return`. */
+  *beginSteps(f: WeatherFields, width: number, strips = 16, only?: [x0: number, y0: number, x1: number, y1: number], deep = false, wait = false): Generator<void, CloudJob | null, void> {
     const gl = this.gl;
     this.ready(true); this.stock(); this.give(f, deep);
+    if (!wait) yield;
     const height = width >> 1, one = { mean: [0, 0, 0, 0], dev: [1, 1, 1, 1] };
     // 1. Each kind of weather's own measure: its mean and spread where it holds (by area).
-    const m = this.measure(f, 0, MEASURE_W, MEASURE_H, width, one, deep), stats = { mean: [0, 0, 0, 0], dev: [1, 1, 1, 1] };
+    const m = yield* this.measure(f, 0, MEASURE_W, MEASURE_H, width, one, deep, wait), stats = { mean: [0, 0, 0, 0], dev: [1, 1, 1, 1] };
     const share = (p: number, k: number) => { const b = f.b, i = 4 * p; return k === 0 ? Math.sqrt(b[i]) : k === 1 ? 1 : k === 2 ? Math.max(b[i + 3], 0.5 * b[i + 1]) : b[i + 2]; };
     for (let k = 0; k < 4; k++) {
       let s0 = 0, s1 = 0, s2 = 0;
@@ -459,7 +470,7 @@ export class WeatherMaker {
     }
     // 2. The order of all places by the index, by latitude: for each band, the share of its places (five degrees
     //    either side) that stand above each value.
-    const ix = this.measure(f, 1, ORDER_W, ORDER_H, width, stats, deep), rows = new Float32Array(ORDER_H * BINS), table = new Float32Array(BINS * BANDS);
+    const ix = yield* this.measure(f, 1, ORDER_W, ORDER_H, width, stats, deep, wait), rows = new Float32Array(ORDER_H * BINS), table = new Float32Array(BINS * BANDS);
     for (let j = 0; j < ORDER_H; j++) for (let i = 0; i < ORDER_W; i += 2) {
       const b = Math.max(0, Math.min(BINS - 1, Math.floor(((ix[4 * (j * ORDER_W + i)] - LO) / (HI - LO)) * BINS)));
       rows[j * BINS + b]++;
@@ -497,6 +508,7 @@ export class WeatherMaker {
     let row = 0;
     const job: CloudJob = {
       texture, width, height, done: false, asked: asked / weight, drawn: drawn / weight, deep,
+      drop: () => { gl.deleteTexture(texture); if (raw) gl.deleteTexture(raw); },
       step: (rows = Math.ceil(height / strips)) => {
         if (job.done) return true;
         const fb = gl.createFramebuffer()!;

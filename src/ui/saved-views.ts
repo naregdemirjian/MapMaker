@@ -12,7 +12,7 @@ import { MAIN_BRANCH } from '../world-model/schema.ts';
 import { newId } from '../world-model/world.ts';
 import { calendarSaid } from './calendar-now.ts';
 import { chapterName, chapterNow, enterChapter } from './chapter.ts';
-import { globeOpensAt, globeViewNow } from './globe-state.ts';
+import { globeLooksAt, globeOpensAt, globeViewNow } from './globe-state.ts';
 import { opened } from './kept-choice.ts';
 import type { PictureOf } from './map-pictures.tsx';
 import type { ViewId } from './map-views.ts';
@@ -26,8 +26,9 @@ type Now = Omit<SavedView, 'id' | 'name' | 'made'>;
 
 /** How high a globe's camera is (km), over which place, and half of how wide it sees (a tangent). */
 function overGlobe(globe: unknown): { lon: number; lat: number; alt: number; half: number } | null {
-  const g = globe as { pos?: number[]; fov?: number } | null, p = g?.pos, r = p ? Math.hypot(p[0], p[1], p[2]) : 0;
-  return p && r > 0 ? { lon: (Math.atan2(p[1], p[0]) * 180) / Math.PI, lat: (Math.asin(p[2] / r) * 180) / Math.PI, alt: Math.max(1, r - 6371), half: Math.tan(((g.fov ?? 58) * Math.PI) / 360) } : null;
+  // (D1170) Of another world than the map's own, or of a solar system: over no place of the map.
+  const at = globe as { pos?: number[]; fov?: number; of?: { home?: boolean } } | null, g = at?.of && !at.of.home ? null : at, p = g?.pos, r = p ? Math.hypot(p[0], p[1], p[2]) : 0;
+  return p && r > 0 ? { lon: (Math.atan2(p[1], p[0]) * 180) / Math.PI, lat: (Math.asin(p[2] / r) * 180) / Math.PI, alt: Math.max(1, r - 6371), half: Math.tan(((g!.fov ?? 58) * Math.PI) / 360) } : null;
 }
 /** The map's own camera over the place the globe is seen from, about as close (as the globe opens over the map's place). */
 function underGlobe(c: Camera, globe: unknown): Camera {
@@ -50,6 +51,9 @@ export function viewNow(): Now | null {
 
 /** What it is called until the user says otherwise: what is chosen, the chapter, the country in the middle of the map, the map. */
 function nameNow(now: Now): string {
+  // (D1170) The globe at another world of its solar system: that world's name.
+  const world = now.globe ? globeLooksAt() : null;
+  if (world) return world;
   const s = store, w = s.world!, sel = now.chosen as Selection | undefined, own = sel && sel.kind !== 'change' ? nameOfThing(sel) : '';
   if (own && own !== 'an area') return own[0].toUpperCase() + own.slice(1);
   if (now.chapter && now.chapter !== UNSORTED) return chapterName(now.chapter);

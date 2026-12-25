@@ -357,7 +357,8 @@ function LinkFromMap({ spaceId, onSpaceId, close: shut }: { spaceId: string; onS
 function globeNote(w: NonNullable<typeof store.world>, sp: MapSpaceRow, on: MapSpaceRow | null): string {
   if (!on) return '';
   const to = globeReach(w, on), st = spaceSettingsOf(on);
-  if (mapSort(sp) === 'planet' && globeScope(sp) === 'invented') return '';
+  // (D1170) A planet of a solar system of the user's own is seen in it.
+  if (mapSort(sp) === 'planet' && globeScope(sp) === 'invented') return st?.own ? ` Its globe then shows ${on.name} round it: you can fly from one world to the next.` : '';
   if (to !== 'moon' && widerReach(globeReach(w, sp), to) !== globeReach(w, sp)) return ` ${mapSort(sp) === 'planet' ? 'Its globe' : 'The globes under it'} can then go ${REACH_WORDS[to]}.`;
   return '';
 }
@@ -366,7 +367,7 @@ function globeNote(w: NonNullable<typeof store.world>, sp: MapSpaceRow, on: MapS
 function globeTip(w: NonNullable<typeof store.world>, sp: MapSpaceRow, on: MapSpaceRow | null) {
   if (!on) return null;
   const to = globeReach(w, on), st = spaceSettingsOf(on);
-  const words = mapSort(sp) === 'planet' && globeScope(sp) === 'invented' ? (to === 'moon' ? '' : "An invented planet's globe can't zoom out past its sky yet.")
+  const words = mapSort(sp) === 'planet' && globeScope(sp) === 'invented' ? (to === 'moon' || st?.own ? '' : "An invented planet's globe can't zoom out past its sky yet.")
     : to !== 'moon' && widerReach(globeReach(w, sp), to) !== globeReach(w, sp) ? ''
     : mapSort(on) === 'stars' && st?.catalogue !== 'nearby' ? 'Globes show the real stars far out, not your own star map.'
     : mapSort(on) === 'galaxy' && (st?.galaxy?.kind ?? 'milkyway') !== 'milkyway' ? 'Globes show the real Milky Way far out, not your own galaxy.' : '';

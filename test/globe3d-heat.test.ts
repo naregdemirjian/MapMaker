@@ -14,15 +14,15 @@ import { cleanLooks, cleanSettings, planetLookOf, DEFAULT_SETTINGS, HEAT_GLOWS, 
 import { makeFrame, lookAt } from '../src/globe3d/scene.ts';
 import { inventedWorld } from '../src/globe3d/worlds.ts';
 import { adaptedColour, eyeGain, DARK_BELOW, DARK_LIT, DARK_STOPS, GLOW_READ, darkTarget, darkMost, darkMore, glowSeen } from '../src/globe3d/light.ts';
-import { dayCycle } from '../src/planet/climate/diurnal.ts';
-import { orbitAt } from '../src/planet/climate/insolation.ts';
+import { dayCycle, dayCycles } from '../src/planet/climate/diurnal.ts';
+import { orbitAt, type Sunlight } from '../src/planet/climate/insolation.ts';
 import { newDefinition, type PlanetDefinition, type PresetId } from '../src/planet/model/definition.ts';
 import { derive } from '../src/planet/model/physics.ts';
 import { Pipeline } from '../src/planet/pipeline/scheduler.ts';
 import { LocalExecutor } from '../src/planet/worker/pool.ts';
 import { meshAt } from '../src/planet/mesh/icosphere.ts';
 import { BIOME_IDS, MOLTEN_FROM } from '../src/planet/life/biomes.ts';
-import { heatFrom, mayGlow, HEAT_W, HEAT_H, BAKED_FROM, PAINT_FROM, PAINT_SPAN } from '../src/ui/globe-heat.ts';
+import { dayMeans, heatFrom, heatSteps, mayGlow, HEAT_W, HEAT_H, BAKED_FROM, PAINT_FROM, PAINT_SPAN } from '../src/ui/globe-heat.ts';
 import { specOf } from '../src/ui/globe-paint.ts';
 
 const lum = (c: readonly number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -365,6 +365,24 @@ test('a planet that cannot glow asks nothing of its model (D1008)', () => {
   // (A quick rule from the planet's settings alone, to the safe side: a hothouse at 450 degrees is asked, and its
   // model then says that nothing glows: the test of the thick air below.)
   assert.equal(mayGlow(newDefinition('hothouse', 7)), true);
+});
+
+test('a hot world\'s heat is reckoned in small steps, its table of days the Studio\'s own number for number (D1174)', async () => {
+  for (const [S, tilt, ecc, albedo, hours, inertia, hold] of [[14_000, 0.41, 0.05, 0.12, 30, 70, 1], [1361, 0, 0, 0.1, 700, 300, 1.2], [90_000, 1.2, 0.3, 0.3, 9, 2000, 1.9]]) {
+    const sun: Sunlight = { S, companion: 0, tilt, eccentricity: ecc, perihelionDeg: 102, locked: false }, steps = dayMeans(sun, albedo, hours * 3600, inertia, hold);
+    let n = 0, s = steps.next();
+    while (!s.done) { n++; s = steps.next(); }
+    const whole = dayCycles(sun, albedo, hours * 3600, inertia, hold);
+    assert.deepEqual(s.value, { lats: whole.lats, mean: whole.mean });
+    assert.equal(n, 12 * 19, 'one latitude of one month at a time');
+  }
+  const { def, sea, climate, biomes, heat } = await heatOf(new Pipeline(new LocalExecutor()), 'lava', (d) => { d.body.tidallyLocked = false; d.body.tiltDeg = 20; });
+  assert.ok(heat && !heat.locked && heat.thin > 0, 'a hot world that turns: the table is asked for');
+  const steps = heatSteps(def, 4, sea, climate, biomes);
+  let s = steps.next(), longest = 0;
+  for (let t = performance.now(); !s.done; t = performance.now()) { s = steps.next(); longest = Math.max(longest, performance.now() - t); }
+  assert.deepEqual(s.value, heat);
+  assert.ok(longest < 40, `the longest step ${longest.toFixed(1)} ms`);
 });
 
 test('a tidally locked lava world: molten where the Planet Studio says molten, its far side cold (D1008)', async () => {

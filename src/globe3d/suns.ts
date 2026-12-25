@@ -7,7 +7,7 @@ import * as A from './astro.ts';
 import type { Vec3 } from './astro.ts';
 import type { Atmosphere, Frame, SunFace } from './renderer.ts';
 import type { Camera, LightOptions } from './scene.ts';
-import { apart, covered, keeps, type Sun } from './bodies.ts';
+import { apart, covered, keeps, type Ball, type Sun } from './bodies.ts';
 import {
   SUN_TEFF, BIG_STAR_SHARE, DARK_LIT, FACE_CONTRAST, FACE_EDGE, FACE_SHOWN, FACE_TRUE, FACE_WHITE, GLARE_UNTIL, HALO, NIGHT_SHOWN, SPILL, SQUINT_FROM, SQUINT_LENS,
   TRUE_GLOW, TRUE_LIGHTS, TRUE_STAR, adaptedColour, eyeGain, starColour, starFace, starThrough, throughAir, type AirColumn, type StarFace,
@@ -118,6 +118,14 @@ export interface SunsAsk {
   bloomClamp: number;
   /** Whether the stars' grain and spots are drawn. */
   grain: boolean;
+  /** (D1135) The bodies round the world: one before a sun hides it, its glare and its glow. */
+  balls?: readonly Ball[];
+  /** (D1168) No world is drawn (scene.ts FrameOptions.system): every sun counts, for the balls each lights, however little of it falls where the camera is. */
+  open?: boolean;
+  /** (D1169) The light of all of them together where the camera is, against the world's own (null or none: by how far they are from each). */
+  starlight?: number | null;
+  /** (D1174) Past the picture's edge, over which share of its width a star's glare goes out (none given: a tenth). */
+  glareWide?: number;
   /** Where a place is in the picture (null: behind), and the share of it a star covers (scene.ts project, starShare). */
   project(p: Vec3): [number, number] | null;
   share(s: Sun): number;
@@ -132,6 +140,8 @@ export interface SunsDrawn {
   gain: number; spill: Frame['spill']; here: number; starGain: number; lights: number; starsTrue: Frame['starsTrue'];
   /** What the eye, used to the light of all of them together, does to any light: its red, green and blue times this. */
   sees: Vec3;
+  /** (D1135) The suns that light the world, the first first, and the whole light of each there as shown (less nothing that hides it). */
+  lit: Array<{ s: Sun; E: Vec3 }>;
 }
 
 /**
@@ -160,7 +170,7 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
   const all = sum(suns.map((s) => s.S)) || 1, S = light ? Math.max(0, light.S) : 1;
   // ---- whose light counts: the first's and that of two more at most, together the planet's own; less what a sun loses
   // behind another as the world sees them
-  const lit = suns.filter((s, i) => i === 0 || s.S >= LIGHTS_FROM * all).slice(0, 1 + MORE_LIGHTS), litS = sum(lit.map((s) => s.S)) || 1;
+  const lit = suns.filter((s, i) => i === 0 || q.open || s.S >= LIGHTS_FROM * all).slice(0, 1 + MORE_LIGHTS), litS = sum(lit.map((s) => s.S)) || 1;
   const given = lit.map((s) => (s.S / litS) * suns.reduce((k, o) => (o === s ? k : k * keeps(O, s, o)), 1));
   // The colour of all of it, and what the eye makes of any light in it (half way to white; with everything visible the
   // whole way: the light of all suns together is white, as one star's is).
@@ -182,11 +192,11 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
     const to = sub(s.at, cam.eye), dc = len(to), ds = len(s.at), sinS = Math.min(0.95, s.R / ds), omega = Math.PI * sinS * sinS;
     // (Never smaller than 1.2 dots round, as bright in all; how wide it is against the picture; how much of its disc shows.)
     const R = Math.max(s.R, 1.2 * dot1 * dc), rs = asin(s.R / dc), wide = (2 * rs) / fov;
-    const lets = suns.reduce((k, o) => (o === s ? k : k * keeps(cam.eye, s, o)), 1);
+    const lets = (q.balls ?? []).reduce((k, o) => k * keeps(cam.eye, s, o), suns.reduce((k, o) => (o === s ? k : k * keeps(cam.eye, s, o)), 1));
     const vis = (1 - covered(rs, asin(airTop / len(toWorld)), apart(to, toWorld))) * lets;
     const sp = q.project(s.at), near = !!sp && sp[0] > -W * 0.2 && sp[0] < W * 1.2 && sp[1] > -H * 0.2 && sp[1] < H * 1.2;
     const across = near ? wide : 0, outside = sp ? Math.max(0, -sp[0], sp[0] - W, -sp[1], sp[1] - H) : Infinity, shows = smooth(0.03, 0.1, vis);
-    const close = near ? smooth(SQUINT_FROM[0], SQUINT_FROM[1], across) * shows * (outside <= 0 ? 1 : 0) * (1 - smooth(SQUINT_LENS[0], SQUINT_LENS[1], cam.fov)) : 0;
+    const close = near ? smooth(SQUINT_FROM[0], SQUINT_FROM[1], across) * shows * (outside <= 0 ? 1 : 0) * Math.max(light?.closes ?? 0, 1 - smooth(SQUINT_LENS[0], SQUINT_LENS[1], cam.fov)) : 0;
     const big = smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], wide);
     const here = big > 0 ? big * (1 - smooth(0.8 * halfPicture, halfPicture, apart(to, cam.fwd) - rs)) : 0;
     const colour = starColour(s.teffK);
@@ -203,7 +213,7 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
   });
 
   // ---- the camera's setting, by all of them
-  const g0 = !light ? 1 : eye ? eyeGain(S) : Math.pow(2, light.stops), dark = eye ? Math.pow(2, light!.stops) : 1;
+  const g0 = !light ? 1 : eye ? eyeGain(Math.max(0, light.eyeS ?? S)) : Math.pow(2, light.stops), dark = eye ? Math.pow(2, light!.stops) : 1;
   const levelAt = (a: (typeof at)[number], gain: number) => S * a.surface * (a.s.R / a.R) ** 2 * gain;
   const squint = eye ? Math.min(...at.map((a) => (a.close > 0 ? Math.pow(Math.min(1, FACE_SHOWN / Math.max(levelAt(a, g0 * dark), 1e-30)), a.close) : 1))) : 1;
   const filled = eye ? smooth(BIG_STAR_SHARE[0], BIG_STAR_SHARE[1], Math.min(1, sum(at.map((a) => a.share)))) : 0;
@@ -271,10 +281,12 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
 
   // ---- the glares: each about its sun, by its light where the camera is (less through the world's air, or behind another)
   const rad = (2 * half) / W, opened = eye ? Math.min(Math.pow(2, light!.stops), Math.pow(2, DARK_LIT.share * DARK_LIT.stops)) : 1;
+  const falls = (s: Sun, dc: number): number => (s.S / all) * (len(s.at) / dc) ** 2, together = typeof q.starlight === 'number' ? sum(suns.map((s) => falls(s, len(sub(s.at, cam.eye))))) : 0;
   const glares = drawn.map(({ a, held }): NonNullable<Frame['glare']> | null => {
-    if (!light || !(light.glare > 0) || !a.sp || !(a.across > 0)) return null;
-    const large = smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], a.across), inside = 1 - smooth(0, 0.1 * W, a.outside);
-    const k = (S * (a.s.S / all) * (a.ds / a.dc) ** 2 * gain * a.lets * (1 - large) * inside * light.glare) / opened;
+    const broad = q.glareWide ? (2 * a.rs) / fov : a.across;
+    if (!light || !(light.glare > 0) || !a.sp || !(broad > 0)) return null;
+    const large = smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], broad), inside = 1 - smooth(0, (q.glareWide ?? 0.1) * W, a.outside);
+    const k = (S * (together > 0 ? (q.starlight! * falls(a.s, a.dc)) / together : (a.s.S / all) * (a.ds / a.dc) ** 2) * gain * a.lets * (1 - large) * inside * light.glare) / opened;
     if (!(k > 1e-9)) return null;
     // (About the part of its disc still up. Over a face held by a brighter sun it is soft: burnt out there, it ended in a
     // step inside the golden rim.)
@@ -296,6 +308,6 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
       faces: faces.slice(1), glares: glares.slice(1).filter((g) => g !== null), meter: meters.slice(1).filter((m) => m !== null),
     },
     gain, spill: here > 0 ? { below: SPILL.below, fall: 1 - (1 - SPILL.fall) * here, veil: SPILL.veil, wide: SPILL.wide * here * setting * open } : null, here,
-    starGain, lights, starsTrue, sees,
+    starGain, lights, starsTrue, sees, lit: lit.map((s) => ({ s, E: scale(seenAs(starColour(s.teffK)), (S * s.S * gain) / litS) })),
   };
 }

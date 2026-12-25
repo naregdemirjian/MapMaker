@@ -1734,7 +1734,8 @@ export class AppStore {
     }
     // A simulated planet (D156): the heights of the moment shown, from its history.
     if (source === 'sim') {
-      const def = simOf(space), sim = def ? this.simFor(def) : null;
+      // (D1167: a map that is not the open one, too: the globe of another world of its solar system.)
+      const def = simOf(space), sim = def ? this.simFor(def, (space as Partial<MapSpaceRow>).id) : null;
       if (!sim) return null;
       // (Today, D277: the planet's relief at about 5 km, where it has been made.)
       const relief = def && ageOf(t) < 0.5 ? this.reliefOf(def) : null;
@@ -2094,7 +2095,7 @@ export class AppStore {
   /** Whether a planet's ground is being made. */
   groundMaking(def: PlanetDefinition | null): boolean { return !!def && this.groundStates.get(this.reliefKeyOf(def)) === 'making'; }
   /** A simulated planet's history, if it is ready (otherwise it is started, and everything drawn again when it is). */
-  simFor(def: PlanetDefinition): { set: PaleoSet; key: string } | null {
+  simFor(def: PlanetDefinition, spaceId = this.spaceId): { set: PaleoSet; key: string } | null {
     const k = contentKey({ def, params: simParams(def) });
     const have = this.sims.get(k);
     if (have && have !== 'making') return have;
@@ -2102,7 +2103,7 @@ export class AppStore {
       this.sims.set(k, 'making');
       this.simProgress = 0;
       // (D502) A long job: its history is worked out for a minute or more (it cannot be stopped part way).
-      const projectId = this.projectId, spaceId = this.spaceId;
+      const projectId = this.projectId;
       const job = startJob({
         kind: 'history', key: k, name: `History of ${def.name}`, share: 0, step: `Simulating ${def.name}'s history`, projectId, quietFor: 3000,
         open: () => { if (this.projectId === projectId && this.world?.get('map_space', spaceId)) this.openMap(spaceId); },

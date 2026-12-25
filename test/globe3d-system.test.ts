@@ -198,6 +198,39 @@ test('a flight out to where the whole system is seen ends in that very picture; 
   assert.ok(flights > 24 && fast <= 0.1 * flights, `${flights} flights, ${fast} turn fast`); assert.ok(kept > 500 && saw > 0.95 * kept, `${saw} of ${kept}`);
 });
 
+test('a flight always has something to look at: at true sizes and enlarged, between two worlds, from a moon to its planet, out to the whole system (D1169, D1173)', () => {
+  const { w, on, get } = project(), row = get(on), rnd = lots(77), W = 1916, H = W / ASPECT;
+  /** The longest stretch of a flight with nothing in the picture but sky: no ball, no star, not what it comes to; on the way out no world at all (seconds). */
+  const bare = (c: V.Course, f: V.Flight, b: number): number => {
+    const N = 90; let on = 0, most = 0;
+    for (let i = 0; i <= N; i++) {
+      const time = T + (f.seconds * 1000 * i) / N, cam = V.flightAt(f, c, i / N, time), all = c.discs(time);
+      const seen = all.some((d) => {
+        const p = V.onPicture(cam, W, H, d.at), q = V.discOn(cam, W, H, d), large = V.dotsOf(cam.eye, d, cam.fov, W) > 4 && !!q && q.x + q.out > 0 && q.x - q.out < W && q.y + q.out > 0 && q.y - q.out < H;
+        return large || ((!!d.star || d.id === b || !b) && !!p && p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H);
+      });
+      on = seen ? 0 : on + f.seconds / N; most = Math.max(most, on);
+    }
+    return most;
+  };
+  for (const sizes of ['true', 'enlarged'] as const) {
+    const all: number[] = [];
+    for (let s = 0; s < 9; s++) {
+      const sys = randomSystem(rnd), space = spaceOf(w, { ...row, settings: JSON.stringify({ ...worldSettings(row), space: { catalogue: 'solar', own: sys } }) } as MapSpaceRow, sizes)!, plain = courseFor(sys), c = V.courseOf(space.space, (id) => (sys.bodies.find((b) => b.id === id)?.kind === 'star' ? null : plain.seat(id)));
+      const discs = c.discs(T), lines = c.space.bodies.map((b) => Array.from({ length: 40 }, (_, i) => c.space.places(T + i * 12 * DAY).get(b.id)!)), far = V.outsideCam(lines, ASPECT);
+      for (let k = 0; k < 6; k++) {
+        const a = discs[Math.floor(rnd() * discs.length)], b = k === 5 ? 0 : discs[Math.floor(rnd() * discs.length)].id; if (a.id === b) continue;
+        const from = V.goalAt(c, a.id, add(a.at, [a.R * 50, a.R * 30, 0]), T, ASPECT)!, cam: V.Cam = { eye: add(a.at, from.off), fwd: normalize(scale(from.off, -1)), up: from.up, fov: from.fov };
+        const goal = b ? V.goalAt(c, b, V.comesFrom(c, a.id, b, cam.eye, T), T, ASPECT)! : V.outsideGoal(far);
+        all.push(bare(c, V.planFlight(c, cam, a.id, goal, T), b));
+      }
+    }
+    all.sort((x, y) => x - y);
+    const tenth = all[Math.floor(0.9 * all.length)], worst = all[all.length - 1];
+    assert.ok(all.length > 40 && tenth < (sizes === 'true' ? 0.7 : 0.4) && worst < (sizes === 'true' ? 1.1 : 0.7), `${sizes}: ${all.length} flights, one in ten ${tenth.toFixed(2)} s of nothing but sky, the worst ${worst.toFixed(2)}`);
+  }
+});
+
 test('a second click on the way: the flight turns without a jolt, and ends at the other body', () => {
   const rnd = lots(4);
   for (let s = 0; s < 12; s++) {
@@ -258,7 +291,7 @@ test('from outside: every orbit in the picture, close about it; places, orbits\'
   const parts = V.lineShown(cam, W, H, ring, []);
   assert.equal(parts.length, 2); assert.ok(parts.flat().every((p) => p.every(Number.isFinite)));
   const cut = V.lineShown(cam, W, H, [[100, -50, 0], [100, 50, 0]], [{ at: [50, 0, 0], R: 10 }]);
-  assert.equal(cut.length, 2); near(cut[0][cut[0].length - 1][0], W / 2 + ((10 / Math.sqrt(50 ** 2 - 10 ** 2)) / Math.tan(30 * RAD)) * (W / 2) * 0.98, 4);
+  assert.equal(cut.length, 2); near(cut[0][cut[0].length - 1][0], W / 2 + ((10 / Math.sqrt(50 ** 2 - 10 ** 2)) / Math.tan(30 * RAD)) * (W / 2), 1);
   // (A body on its own orbit, of which a piece is a thousand times as long as the body is wide: nothing missing beside it, and none of it behind.)
   for (let k = 0; k < 40; k++) {
     const rnd2 = lots(100 + k), body = { at: [1000, 0, 0] as Vec3, R: 0.02 + 0.2 * rnd2() }, turn = way(rnd2), far = body.R / Math.sin((2 + 6 * rnd2()) * RAD), from = add(body.at, scale(way(rnd2), far)), eye: V.Cam = { eye: from, fwd: normalize(sub(body.at, from)), up: normalize(cross(sub(body.at, from), turn)), fov: 58 };
@@ -267,7 +300,7 @@ test('from outside: every orbit in the picture, close about it; places, orbits\'
     const edges = got.flatMap((r) => [r[0], r[r.length - 1]]).map((p) => Math.hypot(p[0] - o.x, p[1] - o.y)).filter((r) => r < 1.5 * o.out);
     assert.ok(got.length >= 1 && edges.length >= 1, `case ${k}`);
     // (The half that goes away behind it comes out at its rim; the other comes out of the ball before it.)
-    assert.ok(edges.some((r) => Math.abs(r - o.out) < 0.04 * o.out + 0.5), `case ${k}: ${edges} against ${o.out}`);
+    assert.ok(edges.some((r) => Math.abs(r - o.out) < 0.01 * o.out + 0.5), `case ${k}: ${edges} against ${o.out}`);
   }
   assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [50, 0, 0], R: 10 }]), true); assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [150, 0, 0], R: 10 }]), false); assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [-50, 0, 0], R: 10 }]), false);
 });
@@ -426,6 +459,25 @@ test('sizes enlarged: no two bodies meet, every moon beside its planet, each lin
       alike(seen(both, p.id, cam, T), seen(both, q.id, cam, T), `system ${s} enlarged`);
     }
   }
+});
+
+test('sizes enlarged: worlds whose orbits lie close together are as large as the others, further apart (D1172); those further out stay further out; the star keeps room for its glow', () => {
+  const ask = (au: number[], more: Partial<OwnBody>[] = []): OwnSystem => ({ next: 2000, bodies: [
+    { id: 1001, kind: 'star', name: 'Star', around: 0, orbit: { au: 0, e: 0, tilt: 0, node: 0, peri: 0, start: 0 }, radiusKm: 696000, color: '#ffffff' } as OwnBody,
+    ...au.map((x, i): OwnBody => ({ id: 1002 + i, kind: 'planet', name: `P${i}`, around: 0, orbit: { au: x, e: 0.02, tilt: 0, node: 0, peri: 0, start: 70 * i }, radiusKm: 6400, color: '#88aacc', ...more[i] })) ] });
+  const { w, on, get } = project(), row = get(on), of = (sys: OwnSystem) => spaceOf(w, { ...row, settings: JSON.stringify({ ...worldSettings(row), space: { catalogue: 'solar', own: sys } }) } as MapSpaceRow, 'enlarged')!;
+  const drawn = (sys: OwnSystem) => { const s = of(sys), at = s.space.places(T); return s.space.bodies.map((b) => ({ R: b.R, far: len(at.get(b.id)!) })); };
+  const wide = drawn(ask([0.4, 1, 2.2, 5])), close = drawn(ask([0.02, 1, 1.05, 1.1, 5]));
+  for (const all of [wide, close]) {
+    const last = all[all.length - 1].far;
+    for (const b of all) { near(b.R / all[0].R, 1, 1e-9, 'one size for worlds of one size'); assert.ok(b.R / last > 0.015, `large enough to know its map: ${b.R / last} of the outermost orbit`); }
+    for (let i = 1; i < all.length; i++) assert.ok(all[i].far - all[i - 1].far > 2 * all[0].R, 'further out, and clear of the one before');
+  }
+  const s = of(ask([0.02, 1, 5])), star = s.space.starR!(1001)!;
+  assert.ok(drawn(ask([0.02, 1, 5]))[0].far > 1.6 * star, 'the innermost stands clear of its star\'s glow');
+  // (Two whose orbits cross are small beside one that has its way to itself; ten planets are ten worlds still.)
+  const crossing = drawn(ask([1, 1.1, 4], [{ orbit: { au: 1, e: 0.4, tilt: 0, node: 0, peri: 0, start: 0 } } as Partial<OwnBody>])); assert.ok(crossing[0].R < 0.5 * crossing[2].R);
+  const ten = drawn(ask([0.3, 0.5, 0.8, 1.1, 1.5, 2, 2.6, 3.3, 4.1, 5])); assert.ok(ten.every((b) => b.R / ten[9].far > 0.015), `ten: ${ten[0].R / ten[9].far}`);
 });
 
 test('a world\'s face as a ball: the light of what each place stands for, from a picture of any size; its colour from afar is its map\'s under its air', () => {

@@ -1,0 +1,36 @@
+{
+ "title": "Your own solar system on the globe: made in the app (1,916 × 1,118), 25 December 2026",
+ "rows": [
+  [
+   {"src": "out/s-tirra.jpg", "crop": [0, 0, 1, 0.676], "h": 789, "text": "The worlds of the system in a list beside the globe; the little map says which have one. A click on a name, in the list or in the sky, flies there. Here at Tirra, which wears its own map, with its weather."}
+  ],
+  [
+   {"src": "out/tC/0000.jpg", "text": "A flight from Kesh to Nive, at true sizes, 5.9 seconds. 1: the click", "h": 412},
+   {"src": "out/tC/0072.jpg", "text": "2: Kesh falls back, on its orbit", "h": 412},
+   {"src": "out/tC/0156.jpg", "text": "3: past the star; Kesh is a point above it, Tirra to the right", "h": 412}
+  ],
+  [
+   {"src": "out/tC/0208.jpg", "text": "4: the giant Oro and its moon Nive ahead", "h": 412},
+   {"src": "out/tC/0282.jpg", "text": "5: Nive grows, with its own map on it", "h": 412},
+   {"src": "out/tC/0400.jpg", "text": "6: there. Nive in full, with its clouds", "h": 412}
+  ],
+  [
+   {"src": "out/eA/0000.jpg", "text": "The same system with its worlds enlarged, from outside in to Tirra, 3.9 seconds. 1: the click", "h": 412},
+   {"src": "out/eA/0062.jpg", "text": "2: in towards the star", "h": 412},
+   {"src": "out/eA/0088.jpg", "text": "3: past the star and hot Cinder", "h": 412}
+  ],
+  [
+   {"src": "out/eA/0118.jpg", "text": "4: Tirra and its moon Pim ahead", "h": 412},
+   {"src": "out/eA/0160.jpg", "text": "5: Tirra grows", "h": 412},
+   {"src": "out/eA/0290.jpg", "text": "6: there, Pim behind it", "h": 412}
+  ],
+  [
+   {"src": "out/s-true.jpg", "crop": [0.184, 0.036, 0.836, 0.676], "h": 568, "text": "The whole system from outside, at true sizes: the worlds are only points, each in a ring on its orbit."},
+   {"src": "out/s-enlarged.jpg", "crop": [0.184, 0.036, 0.836, 0.676], "text": "The same with the worlds enlarged: each wears its map; Vael and Oro show us their night side."}
+  ],
+  [
+   {"src": "out/s-empty.jpg", "crop": [0.184, 0.036, 0.836, 0.676], "h": 568, "text": "A system without anything in it says so, with the way to where worlds are added."},
+   {"src": "out/s-two.jpg", "crop": [0.184, 0.036, 0.836, 0.676], "text": "A system of two suns, enlarged."}
+  ]
+ ]
+}

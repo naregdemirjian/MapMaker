@@ -3,6 +3,273 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1175. Step 6b proved: the sheets, two films, Windows, the rest as it was; the switch taken out (25 December 2026)
+
+**Seen**: `overhaul/step6/app/`: `sheet.jpg` and `more.jpg` (made in the app, 1,916 × 1,118), `flight-true.mp4` and `flight-enlarged.mp4`
+(rounds through one system, as a card that keeps up shows them; how to make them again: `kit/system/README.md`). In the app itself, live:
+two quick planets, a moon to its giant, outside and back, simulated planets, a hot world, a system of two suns, a second click on the way
+(no jolt), planets never opened before.
+
+| | |
+|---|---|
+| From the click to the arrival | 3.9 to 6 s by the globe's clock |
+| Pieces of the app's own work over 50 ms on the way | none in seven flights, also over the arrival (the longest, 38 ms, at a click) |
+| Jumps in ten films, frame by frame | none |
+| On the card | three worlds at most (D1171) |
+| Tests | 2,722, all pass |
+
+**Windows**: the check `globe` passes (run 51840065443, on this state; pictures looked at). Its live flight: 62 pictures in 8.9 s on a card
+that is the processor, the longest wait for one 0.38 s, nothing new asked of the card on the way.
+**As before**: the Earth and the real planets (20 views), a planet of one's own without a system, by day, at its edge and by night (a quick one and
+a simulated hot one): the same dot for dot as on the build before the step (Neptune's within 3 of 255, as that build differs from itself).
+Programs: letter for letter, but the 16 kinds with bodies round an own planet, which now read the others' faces; none reads more than 16
+pictures. **A planet that stands in a system** (seven views with its moon and its giant): the same but for two things, both meant. Its sky
+is now the system's, one for all its worlds, so that nothing jumps at a change of world: its stars stand elsewhere than before. And a
+world with a map lights its neighbours in its map's colour, no longer in the colour picked for it.
+**The switch** that kept it off meanwhile is gone: every solar system map of one's own has its Globe.
+
+**Not good enough yet.** At true sizes one flight in ten between far worlds has half a second to a second with only named points, orbit
+lines and stars. More than three mapped worlds in view: the others wear their maps without clouds. A real Earth's map linked to a
+planet is a plain ball. **A guess**: the speed on a real card.
+
+### D1174. What a flight goes by is seen, not a flash; nothing jumps at the arrival (25 December 2026)
+
+**Why.** Looked at frame by frame (`kit/system/app/jumps.py`, a finder of jumps in a film): (1) in every second flight between planets the
+star with all its orbits, the best of the flight, crossed the picture in a tenth of a second: the way hurries where nothing is larger than
+a few dots (D1169). (2) With the worlds enlarged the star's glare shrank by half in one frame at the arrival outside. (3) A star that left the picture
+took its glow, a third of the picture wide, with it in four frames, like a lamp put out. (4) After an arrival the picture could go sharp, soft for
+a second, and sharp again.
+(5) A flight to a simulated hot world still held the page once, for 78 ms: its heat, reckoned in one go.
+**What.** (1) `paced` (`system-view.ts`): a star or a world that is neither end crosses at 1.5 of the picture's widths a second at most; the pace
+slows and quickens as a car's before a bend, and the flight takes so much longer, 6 s at most. (2) The glare goes over from the one end's share to
+the other's (`starlight`, `system-flight.ts`). (3) On a flight a star's glare goes out over 0.6 of the picture's width past the
+edge, elsewhere over a tenth as before (`glareWide`). (4) The eye's last small step at rest is drawn in sharp pictures (`eyeTick`, `view.ts`);
+this one holds for every globe, the picture it comes to is the same. (5) The heat is reckoned a little at a time, as the weather is (D1171):
+the same numbers (`heatSteps`, `globe-heat.ts`; a test holds them to the Studio's own); nothing over 25 ms is left of it.
+
+| Between two worlds, true sizes (middle / one in ten / worst) | before | now |
+|---|---|---|
+| fastest crossing, widths a second | 1.9 / 9.8 / 11.7 | 1.4 / 1.7 / 2.0 |
+| seconds in all | 5.5 / 6.0 / 6.0 | 5.9 / 6.0 / 6.0 |
+| nothing but sky, seconds | 0.3 / 0.5 / 1.0 | 0.4 / 0.6 / 1.0 |
+
+The other kinds and the enlarged worlds cross at 1.5 too. Planning at the click: 1.5 ms more. Tests hold (1) to (3).
+**Tried and not kept**: 1.2 and 2 widths a second, a softer and a harder brake, less hurry in all (more points alone, 0.2 s).
+
+### D1173. No flight shows only sky for most of a second, enlarged and on the way out either (25 December 2026)
+
+**Why.** Filmed with the worlds enlarged, a flight had 0.9 s of nothing but sky. D1169's numbers were for true sizes, and took the way out to
+the whole system for seen all the time.
+**What** (`system-view.ts`): two worlds are joined by the climbing way (D1169) from 25 radii apart on, 12 where they are enlarged (300
+before); a way on which the look has far to turn between them costs four times as much in the choice; the lens opens for every such
+turn; on the way out the look stays with the world left until the last two fifths, when both are in one picture.
+
+| Seconds of nothing but sky (middle / one in ten / worst; 254 flights) | before | now |
+|---|---|---|
+| world to world, true sizes | 0.4 / 0.8 / 1.2 | 0.3 / 0.5 / 1.0 |
+| moon and planet | 0 / 0.4 / 0.5 | 0 / 0 / 0.2 |
+| to and from a star | 0.3 / 1.0 / 1.1 | 0.2 / 0.4 / 0.6 |
+| out to the whole system | 0.5 / 1.0 / 1.2 | 0 / 0.4 / 0.5 |
+| world to world, enlarged | 0.2 / 0.5 / 0.9 | 0 / 0.1 / 0.4 |
+
+They take as long as before (4 to 6 s) and turn no faster. A test holds it (`globe3d-system.test.ts`; the planner before fails it).
+
+### D1172. The whole system, better seen: enlarged worlds, sixteen balls, a clock of days (25 December 2026)
+
+**Why.** Looked at live from outside: of ten enlarged worlds two whose orbits lie close were dots, the ninth and tenth points of light,
+the near ones black discs; and at the clock's fastest, an hour a second, nothing moved.
+**What** (`globe-system.ts`, `bodies-frame.ts`, `shaders.ts`, `view.ts`, `Globe.tsx`).
+- **Enlarged**: where two worlds would meet, their orbits are drawn further apart (before, both worlds were made small); all worlds a third
+  larger; the star keeps room for its glow; a faint, wide light from the camera's side on the dark sides (8 % of their day's), gone
+  as a world fills the picture. Only worlds whose orbits cross are still made small.
+- **Sixteen balls** in a system of the user's own (eight before, and still elsewhere): the programs have not one instruction more
+  (Microsoft's compiler: 5,354, 6,119, 7,525 as before, in the same time). Beyond sixteen the smallest are points of light.
+- **The clock** where the whole system is seen: also a day and ten days a second (Space and "Run the clock": ten days, the Earth's year
+  in 36 seconds); on the way in to a world it slows to an hour a second. No clouds are made meanwhile. Films have the same clock,
+  and offer a low orbit only where there is ground.
+- **Another system's map opened** is seen from where it opens, not from where the camera stood in the one before; a view kept at another
+  world is offered that world's name.
+
+**Tried and not kept**: the fill light at 5 % (worlds of ocean stay black) and 11 % (a giant loses its round shape).
+
+### D1171. A planet's weather in small steps, and nothing waits for the card (25 December 2026)
+
+**Why.** Live in the app, a flight to a planet not opened before held the page 1.9 s after the arrival (what the clouds' picture is measured
+by, read back from the card at once) and three times 50 to 117 ms (the weather's own steps).
+**What** (`weather.ts`, `weather-gl.ts`, `view.ts`): the weather's reckoning gives way far more often (the longest step some 10 to 29 ms,
+before 80 to 180), its numbers the same to the last bit; the card's numbers come back in their own time, asked for once a frame. A still
+waits for them as before.
+
+**Measured live** (software browser; `app/held.mjs`, `app/memory.mjs`): flights to Tirra, Kesh, Nive, Oro, Cinder and outside: no piece of
+the app's own work over 50 ms; the longest 23 ms, at the click, where the flight is planned. **Memory**: 499 MB with one world, 527 with two,
+554 with three, and 554 still at the tenth and outside: the worlds' own pictures 80 MB, three worlds' at most.
+**Found, older than this step**: the real Earth's pictures (some 350 of those MB) are on the card also on the globe of an own planet,
+which never shows them.
+
+### D1170. A solar system map gets a Globe; the list of its worlds; faces kept on this computer (25 December 2026)
+
+**What** (`globe-system-state.ts`, `GlobeWorlds.tsx`, `globe-state.ts`; built behind a switch, taken out when the whole was proved, D1175).
+- **"Globe" in the View menu of a system's map.** It opens at the world looked at there last, else its first planet with a map, else its
+  first planet, else its star; an empty system says so, with the way to where worlds are added. A planet's or moon's own map
+  keeps its globe, with the same list; the map open stays the map open (D438), a world with a map has "Open its map".
+- **The list** beside the globe: the whole system, stars, planets with their moons, which have a map. A click on a name, in the list or in
+  the sky, flies there. Names and orbit lines each go off; **sizes true or enlarged**, the switch also over the globe where the
+  whole system is seen. A system without a star is lit as by one in its middle, and the list says so.
+- **Over the picture** (`system-over.ts`): each orbit in its world's colour, behind the worlds, into the white of a star; a world too small to
+  be a ball is a ring on its line, which goes as the ball grows; names beside their worlds, never on one another nor on a button.
+- **A world never opened this time is itself from afar**: the small picture of its map is made while the globe stands still (quick planets;
+  a simulated one once it was opened) and kept on this computer, 200 of them at most.
+- **Stills, films and saved views know their world**: a view kept at another world of a system comes back at that world.
+
+**Only the world the camera is at is made in full**, and only when it is flown to; it comes as a ball with its map's face until then.
+
+### D1169. The camera in one space; a flight that always has something to look at (25 December 2026)
+
+**What** (`system-flight.ts`, `system-view.ts`, `view.ts`): the trial's camera (D1151) in the app's own view. At most three worlds on the
+card; the one wanted least gives way. On a flight the eye's light goes evenly from one world's to the other's, its opening shut.
+
+**The flight made anew**: the trial's showed bare sky for up to 1.8 s (the look had to go round between two points of light). Now
+two far worlds are joined by a way that climbs to the north, so that from its middle both stand before the camera, their star and
+the orbits between them; it hurries where nothing is larger than a few dots; the look goes over where both are small, by the shortest arc.
+
+| 254 flights of random systems, seconds (middle / one in ten / worst) | trial | now |
+|---|---|---|
+| world to world, no ball, star or goal in the picture | 0.7 / 1.1 / 1.8 | 0.4 / 0.8 / 1.2 |
+| ... nothing but points of light | 1.6 / 2.6 / 3.0 | 0.6 / 1.0 / 1.7 |
+| fastest turn, degrees a second | 84 / 104 / 113 | 97 / 109 / 139 |
+
+(`kit/system/flights.ts` makes the table.) In what is left there are named points, orbit lines and stars.
+
+**From outside** the system stands in the middle of the picture, fitted again as the list opens; enlarged worlds have the light and the
+star its glare of an ordinary day. **In open space the eye does not open for a night**: with little in the picture it swung between
+two openings, and at the wider one the star would have flooded it.
+
+**Tried and not kept**: the climb without the hurry (the bare time stayed); the look turned as one with the head (a roll sent it the long way
+round, 570 degrees a second); the turn at fixed shares of the time.
+
+### D1168. Several worlds in one picture (25 December 2026)
+
+**What** (`renderer.ts`, `shaders.ts`, `bodies-frame.ts`, `scene.ts`): the trial's drawing (D1151) taken over by hand into today's: the other
+worlds wear faces of their maps (512 x 256, one picture of layers), up to two of them a small picture of their own full drawing;
+each has its own air; open space, where no world is drawn in full. No program reads more than 16 pictures.
+
+**Seen**: 38 programs are the same letter for letter; the 16 others are those with bodies round an own planet, as meant. A planet with a
+moon and a giant alone on its globe: seven views the same dot for dot.
+
+### D1167. "Your map" on a planet opened there first; a planet's pictures for any map of the project (25 December 2026)
+
+**Why.** Opened first in "Your map", a planet's globe held the page while its rivers were made (the piece the area's page wrote down).
+**What.** The flat map on the globe asks for them in pieces and draws again when they are there (`drawFlatMap`'s `wanted`): the longest piece
+of it 9 ms, before 42 (a quick planet, software). What is left there is the map's own drawing as one picture, another area's.
+A planet's pictures, its clouds and heat can be asked for any map of the project, not only the open one (`inventedNow`).
+
+### D1139. Step 5c proved: the sheet, the speed, worlds without neighbours as they were (25 December 2026)
+
+**Seen**: `overhaul/step5/moons/sheet.jpg`, made in the app as a user gets it (a solar system of one's own with linked planets,
+1,916 × 1,118), before beside now, with photographs from the Space Station, Apollo 8, Artemis II, EPIC, Juno and Cassini;
+`more.jpg`: special cases, and what Windows drew. How to make all of it again: `kit/moons/README.md`.
+
+**Worlds without neighbours**: all 36 programs of before the same letter for letter; 22 views (the Earth by day, edge and night, with
+its Moon, at two views of the eclipse of 2027; the other planets, those with moons with "Moons and other worlds" off; a planet of
+one's own) the same dot for dot. Saturn alone differs, as meant: its rings light its night, its shadow on them has a soft edge.
+
+**Speed** (software, 640 × 373, two halves; against the same planet alone):
+
+| | on the move | at rest |
+|---|---|---|
+| four balls, from afar | 1.04, 1.04 | 1.04, 1.05 |
+| four balls, from low orbit | 1.03, 1.03 | 1.03, 1.02 |
+| eight, six of them with shadows, from afar | 1.12, 1.10 | 1.19, 1.20 |
+| the same from low orbit | 1.11, 1.10 | 1.36, 1.36 |
+| one moon and its shadow by day | 1.03, 0.98 | 1.00, 1.05 |
+| rings, their light and soft shadow (against the drawing before) | 1.03, 1.02 | 1.02, 1.03 |
+
+The processor's own sums for a frame (places, shadows, the rings' light): 0.1 ms, nine frames in ten under 0.15.
+
+**Not good enough yet**: a world in the sky has one plain colour, so a giant that fills the sky is a smooth ball (step 6b brings the
+linked maps' own pictures; nothing is made up, D194). Moons come 3 to 7 seconds after the globe first opens on Windows, the
+planet before them. **A guess**: a real card's speed; everything was timed in software.
+
+### D1138. Windows draws them, held against plain sums; a fault it found (25 December 2026)
+
+**What the check `globe` does now**: a planet with a moon by seven of the nine new kinds: the moon's shadow by day; its edge close in
+with the clouds' height, under one sun and under two; two suns, two shadows; the moon before a hot world's glowing night, with one
+sun and two; a shadow on Jupiter; the moon's own face as a crescent. Each is held against the same view without the moon: as much
+of the picture must be darker as plain sums of light and shadow say, 0.7 to 1.35 times that, and nothing lighter.
+
+**Passed** (run 51790789802, and again with the last mends of the panel, 51794890436; the pictures looked at): darker 11.5 % (the sums: 11.5), 95.4 (94.4), 48.9 (47.4), 2.4 (2.2), 5.6
+(5.5) twice, 5.3 (5.6); nowhere lighter; the crescent's day 156 of 255, its night 42, the sky 3.
+**To prepare** (Direct3D, seconds, beside the kind without moons): planets 1.6 (the Earth's 1.7), invented 3.6 (2.1), with height 7.0
+(5.4), two suns 5.5 (3.1), hot 4.2 (2.5), hot with two suns 6.3 (3.8). The two hot kinds with height are not drawn there; Microsoft's
+compiler takes them here in 1.4 times their kinds' time (`kit/direct3d/`), as it does the rest.
+
+**The fault**: under "True brightness" and "Everything visible" the moons never came until something moved. A picture at rest asked
+again only while the eye's meter was at work, and those two cameras have none. Clouds with height had the same gap since D1083. One
+line (`view.ts`, `twinWaits`). Here the drawing waits for its programs, so nothing shows it: `kit/moons/slow-card.mjs` makes the page
+such a card.
+
+### D1137. A click on a world turns to it; the finder of eclipses for a world of one's own (25 December 2026)
+
+**Why.** The user: "usability things are extremely important as well. Like the globe working with linked solar systems and all like
+that." The other worlds were in the sky, but nothing said which is which, and an eclipse had to be waited for.
+
+**What** (all in the plain look the panel has; nothing of it where there is no other world).
+- **A click on a world in the sky, or on its name**, turns the view to it: if it is behind the globe the eye goes round to where it
+  stands free. A line says its name, what it goes round, how wide and how far it is. The hand becomes a pointer over it. Dragging
+  over a world drags; a double click still comes closer.
+- **Names** beside small worlds, under wide ones, the widest first, none over another or over the panel's buttons. "Globe look" has
+  two switches: Moons and other worlds; Their names. Pictures and films saved have the names if they are on.
+- **"Go to"** lists every world of the system under "Turn to", and "Next" and "Previous eclipse or passage". The finder goes to that
+  moment and says what it is in one line, with the pair to choose (any; a world before a star; a world in another's shadow; a world
+  before a world), Previous and Next, From space and From the ground, as the real Earth's eclipses have it.
+- With several suns it says from which: a moon in shadow under one is lit by the other.
+
+**How long it looks**: a world's own moons and planet 1 to 16 ms; a planet before the star about 0.1 s for a hundred years, looked
+for in pieces so that the page goes on (1,000 years or 9 s at most, then it says that there is none). Moons of other planets before
+or behind them would take up to 7 s for a hundred years and are not offered.
+
+**Found by looking at a second opening of the globe, and mended**: the names were gone after a change of map or view (their canvas was
+put on the page at the first opening alone; now all that is drawn over the globe goes on in one place, `layOver`), and the line of
+an eclipse found on one planet stayed over the next one's globe (now another sky, or a changed system, forgets it).
+
+**Not built**: flying to another world is step 6b's.
+
+### D1136. The light neighbours and rings give; the planet's shadow on its rings (25 December 2026)
+
+**What.** A moon's dark side is lit by its planet, a night by its moons, its giant or its rings, each from where it stands in the
+sky and in its own colour, less by the share of it that is lit. Under "True brightness" as it is. Under "As the eye" and
+"Everything visible" on a squeezed scale, as the eye's own cells answer (`FAINT`): a giant's light on its moon, a hundredth of the
+day, is written as a quarter, the full Earth's on the Moon, a ten-thousandth, as a twentieth.
+- **By night only** (`BY_DAY`): the more of a disc lies in the day, from a third of it to three quarters, the less its faint light is
+  raised. So a crescent's dark side is seen and a half moon's is black, as in photographs.
+- **Rings** light the half of the night that faces their lit side (Cassini: eight times the other half), less where the planet's
+  own shadow lies on them. The planet's shadow on the rings has an edge as wide as the star makes it. By day their light is that of
+  the rings as drawn (Saturn's own picture is six times darker than rings of one's own); over the night the eye opens to it.
+- **Rings are not drawn until their own picture has come**, on the move and in stills: before, plain stripes stood there for the
+  first second and could be left in a first still.
+- **The dark side of a world in the sky** is not raised further than two stops when the eye opens in the dark: among nothing but
+  stars a crescent moon had looked full.
+
+**Tried and not kept**: the faint light by a fourth root, a cube root, a half power (a moon's night like day, or nothing at all);
+rings' light by the numbers of a moon's; rings' light on the ground alone (the air over it stayed black); faint light raised by day as
+by night (Saturn's blue ring shadows went grey, its night's edge golden, an eclipse's black middle brown); red light in every
+shadow (now only on a smaller body in the shadow of a larger one with air, as on our Moon).
+
+### D1135. Moons, a moon's planet and sister worlds in the sky, and their shadows (25 December 2026)
+
+**Why.** Step 5c. The globe of a planet linked to a solar system showed its suns and none of its neighbours.
+
+**What the user sees.** Every other world of the system where it stands at that moment, lit by every sun, with its phase and a soft
+day's edge, in the colour given to it and with no made-up picture; a thin lit rim where it has air. Small ones are points as bright
+as they would be, and grow into balls without a jump. **Shadows between any two worlds**, black in the middle and soft as far as
+the star is wide, a shadow for each sun: on ground, sea, clouds with and without height, air, rings and on other worlds; so a moon
+goes red in its planet's shadow, and the corona comes out at a total eclipse. The real planets have their own moons so.
+
+**How.** Kinds of programs of their own (part `BALLS`, `bodies-frame.ts`), prepared when a world with neighbours or rings is first
+shown; until the card has them the planet is drawn as before, a still waits, and a card that refuses them keeps the planet. The
+bodies' numbers go in one block (up to 8 worlds as balls, 8 shadows at once, the ones on the planet first), since a list of plain
+numbers would not fit. Two places for pictures stay free for step 6b (at most 14 of 16 are read).
+
 ### D1091. A closed deck close in: a soft quilt, no longer cracked glaze (25 December 2026)
 
 **Why.** Seen once D4028 had come in (quick Ice and Volcanic planets open as photographed): over an Ice planet's wide closed

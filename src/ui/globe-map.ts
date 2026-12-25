@@ -97,9 +97,10 @@ export const newDrawer = (): Drawer => ({ renderer: new MapRenderer(), canvas: n
 /**
  * Draws the map open in the project (at History's date, on the timeline being viewed) as a flat picture of a box:
  * `kind` says what of it, `perRad` how sharp, `unit` how large its lines and names are (1 as on a map 1,920 wide);
- * `by`: a drawer kept for the pictures after it (none: this one alone). Null when the map cannot go on the globe.
+ * `by`: a drawer kept for the pictures after it (none: this one alone); (D1167) `wanted`: whether it is still asked for once
+ * what it is drawn from is there. Null when the map cannot go on the globe, or the picture is no longer wanted.
  */
-export async function drawFlatMap(kind: MapPicture, box: [number, number, number, number], round: boolean, perRad: number, unit: number, most = 16e6, by: Drawer | null = null): Promise<FlatMap | null> {
+export async function drawFlatMap(kind: MapPicture, box: [number, number, number, number], round: boolean, perRad: number, unit: number, most = 16e6, by: Drawer | null = null, wanted: () => boolean = () => true): Promise<FlatMap | null> {
   if (globeMapProblem('earth') && globeMapProblem('invented')) return null;
   const t0 = performance.now();
   const key = mapContentKey(), noted = planned, played = moment, ours = looks;
@@ -113,10 +114,11 @@ export async function drawFlatMap(kind: MapPicture, box: [number, number, number
   shot.width = size.width; shot.height = size.height; shot.overlays = [];
   if (store.branch) shot.branch = store.branch;
   const basemap = await basemapFor(world, spaceId);
-  const ground = await terrainFor(world, spaceId, shot);
+  // (D1167: with its rivers, made in pieces that leave the page free; while history plays, not: each date has its own.)
+  const ground = await terrainFor(world, spaceId, shot, store.historyPlay.on ? null : 0);
   await preloadShot(world, shot, 0);
-  // (The project may have changed while the data came.)
-  if (mapContentKey() !== key) return null;
+  // (The project may have changed while the data came, or another picture been asked for.)
+  if (mapContentKey() !== key || !wanted()) return null;
   const def: ExportPassDef = { name: 'globe', label: 'Globe', blend: 'Normal', passes: PICTURE_PASSES[kind], overlays: false, background: kind === 'map' };
   const { view, t, options } = frameSetup(world, shot, 0, def, size.width, size.height, basemap, ground, null, engine);
   view.unit = unit;

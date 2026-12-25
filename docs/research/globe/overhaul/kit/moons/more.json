@@ -1,0 +1,23 @@
+{
+ "title": "Step 5c, special cases, in the app. The last row: what Windows itself drew, on the check's own planet.",
+ "rows": [
+  [
+   { "src": "now/odd/rings-shadow.png", "text": "A moon's shadow across the rings, and the planet's own shadow on them (top right), with soft edges.", "w": 1, "h": 385 },
+   { "src": "now/odd/moon-red.png", "text": "A moon going into its planet's shadow: red, by the light that comes through the planet's air.", "w": 1 },
+   { "src": "now/odd/giant-shadow.png", "text": "Another moon's shadow on the giant in the sky, seen from its moon.", "w": 1 }
+  ],
+  [
+   { "src": "before/solar/saturn-day-eye.png", "text": "BEFORE: the real Saturn by day.", "w": 1, "h": 580 },
+   { "src": "now/solar/saturn-day-eye.png", "text": "NOW: the same by day; only the shadow's edge is softer and the first of the night faintly golden.", "w": 1 }
+  ],
+  [
+   { "src": "now/solar/jupiter-moons.png", "text": "Jupiter with its four great moons where they stand on that date.", "w": 1, "h": 580 },
+   { "src": "now/vesh/4b-rings-side.png", "text": "A ringed planet from the side: day, night by the rings' light, the planet's shadow on the rings.", "w": 1 }
+  ],
+  [
+   { "src": "windows/moon-shadow.png", "text": "Windows: a big moon's shadow by day.", "w": 1, "h": 385 },
+   { "src": "windows/moon-face.png", "text": "Windows: the moon itself, its night lit by the planet.", "w": 1 },
+   { "src": "windows/moon-two-suns.png", "text": "Windows: a white and an orange sun, two shadows; where the white one is hidden the ground is golden.", "w": 1 }
+  ]
+ ]
+}

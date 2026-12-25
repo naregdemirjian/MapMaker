@@ -241,7 +241,7 @@ export function StatusBar() {
   const page = s.pageNow();
   const found = TOOLS.find((t) => t.id === s.tool), tool = found && toolSaid(found, solarMap(s.world, s.spaceId));
   const globeHere = s.globeShown(), room = PAGES.find((p) => p.id === page)!.name;
-  const solarGlobe = globeHere && globeScope(s.world?.get('map_space', s.spaceId)) === 'solar';
+  const scope = globeHere ? globeScope(s.world?.get('map_space', s.spaceId)) : null, solarGlobe = scope === 'solar';
   // (D500, shell-42) With help texts off the line names the page or the tool in hand only; its hint waits behind a ?.
   const seen = useToolSeen(s.tool);
   const quiet = !useHelp().on || (!!tool && tool.id !== 'select' && !presents(page) && hasTools(page) && !globeHere && seen >= TOOL_HINT_TIMES);
@@ -250,7 +250,7 @@ export function StatusBar() {
         presents(page) ? (!s.shotId ? 'Choose a shot in the clips below or the Shots strip on the left, or make one with + Shot.' : framingVisits() > 5 ? <><b>Presentation</b> · {page === 'shots' ? 'Shots' : 'Export'}</> : <>Drag to frame; drag the title, date and boxes to place them.<Help text="Drag and scroll to frame the shot; drag the title, date and boxes to place." /></>)
           // (D548, timeline-97) The globe's help only where the globe is the page's map: on the Timeline its own help; on a
           // solar system its own views.
-          : globeHere ? <><b>Globe view</b> · {solarGlobe ? 'A planet of this solar system as a globe in space. Drag to turn it, right-drag to look around, scroll to come closer; Space runs its clock. To see the whole system again, choose View › Orbits or Side by side.' : 'This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Plain map or Terrain (or take a tool in hand).'}</>
+          : globeHere ? <><b>Globe view</b> · {scope === 'system' ? 'Your solar system. Click a world, or its name, to fly there. Drag to turn round it, right-drag to look around, scroll to come closer or go out; Space runs its clock. To change the system, choose View › Orbits.' : solarGlobe ? 'A planet of this solar system as a globe in space. Drag to turn it, right-drag to look around, scroll to come closer; Space runs its clock. To see the whole system again, choose View › Orbits or Side by side.' : 'This map on a globe in space. Drag to turn it, right-drag to look around, scroll to come closer, W A S D to fly; Space runs its clock. To draw, choose View › Plain map or Terrain (or take a tool in hand).'}</>
           // (words-8, D685) The Timeline's events: the best tips; the rest on hover.
           : page === 'timeline' && s.timelineAs === 'list' ? <><b>Timeline</b> as a list · <span title={keyWords('A line written without a date has none yet: Ctrl+Enter gives it one. Alt+Up and Alt+Down move the chosen; Shift+Tab takes it out of the one it is in. The arrow keys go from line to line, open and fold. Ctrl+click adds one to the choice, Shift+click takes the run, Ctrl+A all. A click on a column’s name sorts by it.')}>Enter: a new line under the one chosen. Tab: part of the one above. Double-click a cell to change it there. F2: its name.</span></>
           : page === 'charts' ? <><b>Charts</b> · {chartHint(s.storyTool)}</>
