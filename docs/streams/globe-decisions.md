@@ -24,6 +24,8 @@ one's own) the same dot for dot. Saturn alone differs, as meant: its rings light
 | one moon and its shadow by day | 1.03, 0.98 | 1.00, 1.05 |
 | rings, their light and soft shadow (against the drawing before) | 1.03, 1.02 | 1.02, 1.03 |
 
+The processor's own sums for a frame (places, shadows, the rings' light): 0.1 ms, nine frames in ten under 0.15.
+
 **Not good enough yet**: a world in the sky has one plain colour, so a giant that fills the sky is a smooth ball (step 6b brings the
 linked maps' own pictures; nothing is made up, D194). Moons come 3 to 7 seconds after the globe first opens on Windows, the
 planet before them. **A guess**: a real card's speed; everything was timed in software.
