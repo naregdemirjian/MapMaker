@@ -61,7 +61,7 @@ export const poorIn = (unit: number): number => Math.sqrt(small6(unit));
 export const looseUnit = (unit: number): number => unit / Math.min((unit / 0.35) ** 0.6, 1);
 
 /** How faint a young star is drawn, for a pixel of so many parsecs: where it is a seventh of what shines behind it; from afar as far as it makes grain (in a small galaxy, `small6`, only the brightest: the picture is not to be all stars). */
-export const faintestYoung = (pc: number, small = 0): number => Math.max(-2, 3.64 - 5 * Math.log10(pc)) - 1.3 * small;
+export const faintestYoung = (pc: number, small = 0): number => Math.max(-2, 3.64 - 5 * Math.log10(pc)) - 0.4 * small;
 
 /** Hydrogen's red glow (with nitrogen's beside it) for one Sun's worth of stars born a year, in the picture's Suns: Kennicutt's law; the share of it that is seen; the share of that in thin gas, as far as the light of the young reaches (kpc, two ways). */
 export const LINE = (1.26e41 * 1.4) / 121 / 4.3e29, LINE_SEEN = 0.3, LINE_THIN = 0.6, THIN_FAR = [0.25, 0.75] as const, THIN_FULL = 0.5;

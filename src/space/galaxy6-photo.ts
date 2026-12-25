@@ -96,6 +96,8 @@ export const shown = (bv: number, vi: number): V3 => [10 ** (0.4 * (vi - 0.9)), 
 export const MIXED = { outer: shown(0.7, 0.95), aged: shown(0.3, 0.5), young: shown(0, 0.1) };
 /** The middle's old stars, the round body's and the inner disc's: golden in round and lens-shaped galaxies, cream in spirals, whose middles hold younger stars too (`younger`, 0 to 1). (D3022: `poor`, 0 to 1: with few metals old stars are paler, `poorIn`.) */
 export const oldLight = (younger: number, poor = 0): { bulge: V3; inner: V3; outer: V3 } => ({ bulge: shown(0.98 - 0.14 * younger - 0.42 * poor, 1.22 + 0.02 * younger - 0.32 * poor), inner: shown(0.92 - 0.14 * younger - 0.3 * poor, 1.15 + 0.02 * younger - 0.25 * poor), outer: poor > 0 ? shown(0.7 - 0.1 * poor, 0.95 - 0.06 * poor) : MIXED.outer });
+/** The young stars' mixed light: in the smallest galaxies, where a few groups are all there is, whiter (D3022). */
+const youngLight = (poor: number): V3 => (poor > 0 ? shown(0.22 * poor, 0.1 + 0.32 * poor) : MIXED.young);
 /** Thin hydrogen's light, and dense hydrogen's; how much more dust dims blue than green, and red less. */
 export const ROSE: V3 = [1, 0.21, 0.23], SALMON: V3 = [1, 0.28, 0.31], REDDENS: V3 = [0.594, 1, 1.335];
 
@@ -168,7 +170,7 @@ export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6
     u_left: row(left.sooner?.old ?? [left.old]), u_less: row(left.sooner?.aged ?? [left.aged]), u_sooner: left.sooner?.law ?? [0, 1, 0],
     u_in: times(old.inner, one * dim), u_out: times(old.outer, one * dim), u_body: times(old.bulge, one * look.core * dimIn), u_heart: times(old.bulge, f.heart[0] * one * look.core * dimIn),
     ...ownValues(card, f.own), ...(f.own ? { u_ballIn: times(BALL.inner, PALER(dimIn), one * look.core * dimIn), u_ballOut: times(BALL.outer, PALER(dimIn), one * look.core * dimIn), u_haloLit: times(BALL.halo, one * look.core * dimIn), u_thick: f.own.side.thick, u_thickLit: REDDER(f.own.side.thick), u_slab: SLAB + bendMost(f.own.side) + 1.5 * (f.own.side.flare - 1) } : {}),
-    u_aged: times(MIXED.aged, one * dim), u_young: times(MIXED.young, one * dim * look.young * (left.young ?? 1)), u_thin: times(inSmall(ROSE, f.unit), pink), u_rose: times(inSmall(ROSE, f.unit), pink * f.glow), u_salmon: times(inSmall(SALMON, f.unit), pink * f.glow),
+    u_aged: times(MIXED.aged, one * dim), u_young: times(youngLight(poorIn(f.unit)), one * dim * look.young * (left.young ?? 1)), u_thin: times(inSmall(ROSE, f.unit), pink), u_rose: times(inSmall(ROSE, f.unit), pink * f.glow), u_salmon: times(inSmall(SALMON, f.unit), pink * f.glow),
     u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035 * (1 + (h.lifted && o.lifted ? 1.3 * shownLifted(e) : 0)), f.thinDeep, f.knotDeep],          // (D3022, from the side: a thin bright layer of young light before the dust would show as a drawn line)
   };
   return {
