@@ -242,11 +242,8 @@ test('dust painted in a galaxy with few metals is so much more gas, and its glow
   assert.ok(small.much > 1.8 * disc.much && least.much > 1.5 * small.much, [disc, small, least].map((v) => v.much.toFixed(1)).join(', ')); assert.equal(dusty('bcd', 'birth').kept, false); assert.equal(dusty('smooth').kept, false);
 });
 
-test('a galaxy is weighed in blocks its sizes part evenly into: the finished one, its draft, and small pictures of one with something put in by hand', () => {
+test('a galaxy is weighed in blocks its sizes part evenly into: the finished one, its draft, and small pictures of every galaxy', () => {
   // (else only its lower left part is weighed, and its glow lies out of place: a red fog beside a stroke, `Fine6`)
   const fits = (f: Fine6): boolean => f.lights % WEIGH === 0 && f.gas % f.warm === 0 && f.gas % 768 === 0 && f.warm % 2 === 0 && f.past % 2 === 0; for (const f of [WHOLE, DRAFT, TINY.draft, TINY.whole]) assert.ok(fits(f), JSON.stringify(f));
-  const bare = small6(studioPlan(LENS)), made = [addRing(LENS, 1), ...(['birth', 'stars', 'dust', 'clear', 'old'] as const).map((what) => addTouch(LENS, stroke({ what })))].map((d) => small6(studioPlan(d)));
-  for (const f of made) assert.ok(fits(f) && f.gas >= bare.gas && f.lights >= bare.lights, JSON.stringify(f));
-  // (an untouched one, and one with a tint alone, which is laid over the finished light, are made as before)
-  assert.deepEqual(small6(studioPlan(addTouch(LENS, stroke({ what: 'tint', tint: '#46c8c0' } as Parameters<typeof stroke>[0])))), bare);
+  const small = small6(); assert.ok(fits(small), JSON.stringify(small)); assert.ok(small.gas <= DRAFT.gas && small.lights <= DRAFT.lights);
 });
