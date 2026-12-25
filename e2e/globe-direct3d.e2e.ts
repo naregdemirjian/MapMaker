@@ -9,6 +9,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { WAYS, checkWeather, weatherOnCard } from './globe-weather-card.ts';
+import { flightOnCard } from './globe-flight-card.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const OUT = join(ROOT, 'e2e', 'output', 'globe-direct3d');
@@ -563,6 +564,8 @@ try {
     for (const line of parts) log('to prepare,', line);
     const glErr = await page.evaluate(() => (window as any).__globe.renderer.gl.getError());
     if (glErr) fail(`the card reports an error: ${glErr}`);
+    // (D1169) A solar system of the user's own, in the app itself: one flight between two of its worlds, and the whole of it.
+    await flightOnCard(page, OUT, log, fail);
   }
 } catch (e) {
   ok = false;

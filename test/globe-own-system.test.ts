@@ -16,7 +16,7 @@ import { inventedWorld } from '../src/globe3d/worlds.ts';
 import { instantOf, systemRound } from '../src/ui/globe-bodies.ts';
 import { faceOf, faceSoon, listedOf, spaceOf } from '../src/ui/globe-system.ts';
 import { cleanPlaces, eachRow, opensAt, rowOf, wornMap } from '../src/ui/globe-system-state.ts';
-import { globeScope, ownGlobe, viewsOf } from '../src/ui/map-views.ts';
+import { globeScope, viewsOf } from '../src/ui/map-views.ts';
 import { ownOrbits, STAR_CLASSES, type OwnBody, type OwnSystem } from '../src/space/own-system.ts';
 import { addOwnBody, createBodyMap } from '../src/domain/own-system.ts';
 import { World } from '../src/world-model/world.ts';
@@ -201,15 +201,10 @@ function project() {
   return { w, on, get, sol, terra, luna, giant };
 }
 
-test('a system\'s views: with its globe once systems are switched on, not in Presentation; a planet\'s own map has its globe as before', () => {
-  const { w, on, get, terra } = project(), solar = get(cmd.createSpaceMap(w, 'The real one', 'solar').result), was = ownGlobe.on, ids = (id: string, presenting = false) => viewsOf(get(id), presenting).map((v) => v.id);
-  try {
-    ownGlobe.on = false;
-    assert.deepEqual(ids(on), ['orbits', 'chart']); assert.equal(globeScope(get(on)), null);
-    ownGlobe.on = true;
-    assert.deepEqual(ids(on), ['orbits', 'chart', 'globe']); assert.deepEqual(ids(on, true), ['orbits', 'chart']); assert.equal(globeScope(get(on)), 'system');
-    for (const now of [false, true]) { ownGlobe.on = now; assert.equal(globeScope(get(terra.map!)), 'invented'); assert.equal(globeScope(solar), 'solar'); assert.equal(globeScope(null), null); }
-  } finally { ownGlobe.on = was; }
+test('a system\'s views: with its globe, not in Presentation; a planet\'s own map has its globe as before', () => {
+  const { w, on, get, terra } = project(), solar = get(cmd.createSpaceMap(w, 'The real one', 'solar').result), ids = (id: string, presenting = false) => viewsOf(get(id), presenting).map((v) => v.id);
+  assert.deepEqual(ids(on), ['orbits', 'chart', 'globe']); assert.deepEqual(ids(on, true), ['orbits', 'chart']); assert.equal(globeScope(get(on)), 'system');
+  assert.equal(globeScope(get(terra.map!)), 'invented'); assert.equal(globeScope(solar), 'solar'); assert.equal(globeScope(null), null);
 });
 
 test('where a system\'s globe opens: at the world looked at last, also outside; else at its first world with a map; the list\'s rows', () => {

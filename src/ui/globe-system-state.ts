@@ -3,7 +3,6 @@
 // its ball, kept on this computer so that a world never opened this time is seen as itself from afar. What the globe does with it
 // all is globe-state.ts's; the camera and the drawing are the globe's own (src/globe3d/).
 import { store } from './store.ts';
-import { ownGlobe } from './map-views.ts';
 import { faceSoon, listedOf, spaceOf, systemHere, type Face, type Sizes } from './globe-system.ts';
 import { isInventedMap } from './globe-paint.ts';
 import { inventedNow, type InventedPictures } from './globe-planet.ts';
@@ -22,7 +21,7 @@ let last: { at: string; now: SystemNow | null } = { at: '', now: null };
 /** The solar system of the user's own that the map open stands in: its own map, or that of a planet or moon of it the globe can wear. Read again only where the project has changed. */
 export function systemNow(sizes: Sizes): SystemNow | null {
   const w = store.world, space = w?.get('map_space', store.spaceId);
-  if (!w || !space || !ownGlobe.on) return null;
+  if (!w || !space) return null;
   const at = `${store.projectId}|${w.revision}|${space.id}|${sizes}`;
   if (last.at !== at) last = { at, now: read(space, sizes) };
   return last.now;

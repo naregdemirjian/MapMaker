@@ -1,8 +1,8 @@
 // (Step 6b) The app itself, open on solar systems of a project's own, driven by jobs:
 //   KEEP=<projects> USER_DIR=<the browser's folder> [LOOK=<port: a second client may look in>] node app.mjs <root of a built copy> <out> <port> <box> [<systems, by comma>]
-// Makes the project once (made.ts; the project and all that the browser keeps are found again next time), switches solar systems
-// on the globe on (SWITCH=0: leaves them off), then waits in <box> for jobs: <name>.json = { "run": "<file.mjs>", "args": {..},
-// "out": .., "reload": true (after a new build), "quit": true }; <name>.done says that it is done, or what failed. A job's file
+// Makes the project once (made.ts; the project and all that the browser keeps are found again next time), then waits in <box> for
+// jobs: <name>.json = { "run": "<file.mjs>", "args": {..}, "out": .., "reload": true (after a new build), "quit": true };
+// <name>.done says that it is done, or what failed. A job's file
 // exports one function: async ({ page, log, out, args, open, still, at, fly, world, held, screen, wait, faults }).
 import { join, resolve } from 'node:path'; import { mkdirSync, writeFileSync, existsSync, readdirSync, readFileSync, renameSync } from 'node:fs'; import { spawn } from 'node:child_process'; import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright'; import { build } from 'esbuild'; import { CATEGORIES, tasksOf } from '../../tasks.mjs';
@@ -17,7 +17,7 @@ const browser = await chromium.launchPersistentContext(user, { viewport: { width
 const wait = (ms) => page.waitForTimeout(ms), faults = [];
 page.on('console', (m) => { if (/GL error|ERROR|rror:|shader|TypeError|Warning:/.test(m.text())) { faults.push(m.text()); console.log(m.text().slice(0, 900)); } });
 page.on('pageerror', (e) => { faults.push(String(e)); console.log('page error', String(e?.stack ?? e).slice(0, 900)); });
-await page.addInitScript(([w, on]) => { try { localStorage.setItem('mapmaker.globe.cloudWidth', w); if (on) localStorage.setItem('mapmaker.globe.systems', '1'); } catch { /* (no store) */ } }, [process.env.CLOUD_WIDTH ?? '2048', process.env.SWITCH !== '0']);
+await page.addInitScript((w) => { try { localStorage.setItem('mapmaker.globe.cloudWidth', w); } catch { /* (no store) */ } }, process.env.CLOUD_WIDTH ?? '2048');
 
 /** The map of a name opened (a map's own name, or a system's), in its globe (`globe` false: as it stands). */
 const open = async (name, globe = true) => {
