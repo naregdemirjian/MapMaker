@@ -22,3 +22,15 @@
 - **`tiny` (here and in the app's tests) has only 2 % of the star groups**: painted young stars hardly show there. Judge a stroke
   or a ring in `draft`, and once in `whole`.
 - What a change of the making's laws did is seen only after `forget`; one of the light or of the lifted gas at once.
+- **What a stroke changes, beside the look before** (D3023; the mean over the stroke's place against the same galaxy without it, of 255; drafts
+  from above; one stroke of each brush at strength 0.6 to 0.7, a tenth of the galaxy's radius broad, dust half as broad, the teal tint twice; the look before → now):
+
+  | | star birth | stars | dust | dust, at the lane's darkest | old light | tint (what it takes of the red) |
+  |---|---|---|---|---|---|---|
+  | lens-shaped | 58 → 51 | 42 → 42 | −5 → −11 | −20 → −42 | 32 → 33 | −58 → −25 |
+  | two arms (M 51) | 39 → 40 | 38 → 61 | −13 → −4 | −29 → −37 | 23 → 19 | −56 → −30 |
+  | smooth, round | 74 → 42 | 58 → 35 | 0 → −10 | −17 → −30 | 0 → 31 | −9 → −15 |
+  | faint dwarf | 49 → 36 | 43 → 17 | 1 → 4 | −5 → −2 | 0 → 11 | −5 → −8 |
+
+  The look before drew bright round dots, now it is clouds of stars. A lane narrows to a cord and opens to a veil: darker where it lies, less over the
+  brush's whole breadth; in the faint dwarf there is hardly any light behind it.
