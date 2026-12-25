@@ -12,6 +12,11 @@ export function whole<T>(steps: Steps<T>): T {
   return r.value;
 }
 
+/** A loop over `n` as steps (D1166): `part` does those from `a` up to `b`, `by` of them to a step. */
+export function* inParts(n: number, by: number, part: (a: number, b: number) => void): Steps<void> {
+  for (let a = 0; a < n; a += by) { part(a, Math.min(n, a + by)); yield; }
+}
+
 /** How long a piece holds the page (ms): it ends with the first step past this. */
 const PIECE_MS = 8;
 

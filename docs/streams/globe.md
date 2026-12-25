@@ -372,8 +372,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   the switch to enlarged sizes stands in plain view. The page held while a quick planet is made (`src/terrain/`) was passed
   to the control room. Order as before: 5b (at work), the cause of D1084, 5c, 6b.
 - 25 December 2026, 05:00 UTC: **a quick planet is made without holding the page: done (D1165)**, the same to the last byte: its
-  land and colours in pieces of 8 ms (before 0.1 to 1.9 s in one go). **For 6b**: a map's rivers still hold it for 0.5 to 3 s
-  (`mapRivers`, Map Studio's), on the globe when the project's small picture is taken; the same mend is open to them.
+  land and colours in pieces of 8 ms (before 0.1 to 1.9 s in one go). Its map's rivers: the next line.
 - 25 December 2026, 06:20 UTC: **step 5b, two and three suns: built and on** (D1120 to D1123; before and now:
   `docs/research/globe/overhaul/step5/suns/sheet.jpg`). **What the user sees**: a planet of a solar system of their own with
   two or three stars has them all in its sky, each with its own size, colour, glare and light: two sunsets, a golden day
@@ -391,6 +390,16 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   on the rings, a giant with a white star before it). Only custom solar systems reach it: the Planet Studio has no control
   for a second star (passed on). **Started: 3e**, why the clouds with height are too white on Windows (D1084), entries
   D1085 to D1094. Then 5c, 6b, 3b.
+- 25 December 2026, 06:42 UTC: **a planet's rivers are made without holding the page either: done (D1166)**, the same to the last
+  byte: pieces of 8 ms (before 0.5 to 2.8 s in one go). **For whoever is next in `globe-map.ts` and `globe-state.ts`**: "Your map" on
+  a planet opened there first still makes what is left of its rivers in one go (0.1 to 1.6 s); the few lines that mend it were
+  tried and are described in D1166 ("Left").
+- 25 December 2026, 06:55 UTC: **a quick planet and its rivers no longer hold the page** (D1165, D1166; the first joined, the
+  second goes in with 3e's join). **For 6b, the one case left**, "Your map" on the globe of a planet opened there first
+  (0.1 to 1.6 s in one go); tried in a copy, right in three cases, not built: in `globe-map.ts` `drawFlatMap` gets a last
+  parameter `wanted: () => boolean = () => true`, calls `terrainFor(world, spaceId, shot, store.historyPlay.on ? null : 0)`
+  and gives up when `mapContentKey() !== key || !wanted()`; in `globe-state.ts` its call for the base passes
+  `() => job === mapJob`, and `followMap` asks `!flat.base?.key.startsWith(...)` without `flat.base &&` before it.
 
 ## What the user asked for
 

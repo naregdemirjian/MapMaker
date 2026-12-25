@@ -130,7 +130,7 @@ async function drawSeen(w: Wanted, set: ShotSettings | null, space: MapSpaceRow,
   const world0 = store.world!, m = w.map, t = instant(m.day, m.ms), [sw, sh] = smallSize(m), three = space.kind === 'space', seen = three ? seenSo(space, m.as ?? '') : null;
   const cam: Camera = { lon: 0, lat: 0, zoom: 0, rotation: 0, projection: three ? 'equirectangular' : 'starPlane', ...place?.camera };
   const shot: ShotSettings = set ?? { ...defaultShot(m.space, seen ? spaceOver(plannedAt(m), cam, seen, t, sw, sh) : cam, t, t, 24, 0), overlays: [], branch: m.branch || store.branch, labels: false, graticule: false, ...(seen ? { spaceSeen: seen } : {}) };
-  const frame = set && m.shot ? Math.min(m.shot.frame, set.frames - 1) : 0, basemap = await basemapFor(world0, shot.spaceId), ground = await terrainFor(world0, shot.spaceId, shot);
+  const frame = set && m.shot ? Math.min(m.shot.frame, set.frames - 1) : 0, basemap = await basemapFor(world0, shot.spaceId), ground = await terrainFor(world0, shot.spaceId, shot, frame);
   await preloadShot(world0, shot, frame);
   if (three) { const dpr = Math.min(2, window.devicePixelRatio || 1); await galaxySmallReady(shotLooksAt(world0, shot, frame), shot, frame, Math.round(sw * dpr), Math.round(sh * dpr)); }
   if (store.world !== world0 || wanted.get(w.el) !== w || !planning()) return true;
@@ -174,7 +174,7 @@ async function draw(w: Wanted): Promise<boolean> {
   // needed, all of it is shown, filling the picture, with the middle it was planned on.)
   const over = cameraOver(flatSpots(plannedAt(m)), base, SMALL_W, SMALL_H, base.zoom + 2) ?? base, camera = flat || over.zoom >= 0.45 ? over : { ...over, lon: base.lon, zoom: 0.06 };
   const shot = { ...defaultShot(m.space, camera, t, t, 24, 0), width: SMALL_W, height: SMALL_H, overlays: [], branch: m.branch || store.branch, labels: false, cities: false, characters: false, graticule: false };
-  const basemap = await basemapFor(world, m.space), ground = await terrainFor(world, m.space, shot);
+  const basemap = await basemapFor(world, m.space), ground = await terrainFor(world, m.space, shot, 0);
   await preloadShot(world, shot, 0);
   if (store.world !== world || wanted.get(w.el) !== w || !planning()) return true;
   const plain = store.flatView(m.space, false) === 'map', plan = viewOf(m), engine = plan?.engine ?? store.engineFor(m.branch || store.branch);

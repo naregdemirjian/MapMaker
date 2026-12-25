@@ -6,6 +6,7 @@
 // Rivers are traced from their sources to the sea or to the river they join, and ranked by how much
 // water they carry where they end (0 the greatest, as Natural Earth's scalerank).
 import type { ElevationGrid } from './grid.ts';
+import { inParts, whole, type Steps } from './pieces.ts';
 
 export interface RiverLines {
   /** Each river as [longitude, latitude] points, from its source downstream. */
@@ -125,9 +126,10 @@ export const RIVER_LAID = 2;
 /** (D337) Into how many pieces each stretch between two of a laid river's points is drawn, as a curve. */
 const CURVE_PIECES = 4;
 /** A curve through a line's points (Catmull and Rom's: it passes through each), `CURVE_PIECES` pieces to a stretch; the water carried, evenly between. */
-function curveThrough(pts: GeoJSON.Position[], flow: number[]): { pts: GeoJSON.Position[]; flow: number[] } {
+function* curveThrough(pts: GeoJSON.Position[], flow: number[]): Steps<{ pts: GeoJSON.Position[]; flow: number[] }> {
   const n = pts.length, out: GeoJSON.Position[] = [], f: number[] = [];
   for (let i = 0; i + 1 < n; i++) {
+    if (!(i & 63)) yield;
     const a = pts[Math.max(0, i - 1)], b = pts[i], c = pts[i + 1], d = pts[Math.min(n - 1, i + 2)];
     for (let k = 0; k < CURVE_PIECES; k++) {
       const t = k / CURVE_PIECES, t2 = t * t, t3 = t2 * t;
@@ -141,6 +143,24 @@ function curveThrough(pts: GeoJSON.Position[], flow: number[]): { pts: GeoJSON.P
   return { pts: out, flow: f };
 }
 
+/** How many cells of a light loop make a step (D1166). */
+const CELLS = 4096;
+
+/**
+ * (D1166) Of the land's water (cells with a receiver) the `nth` smallest, from 0, and the greatest: what sorting it all gave, in
+ * steps. (Its numbers' bits lie in the order of their size, none being negative: the upper halves counted, then the lower ones.)
+ */
+function* nthAndMost(water: Float32Array, receiver: Int32Array, nth: number): Steps<[number, number]> {
+  const bits = new Uint32Array(water.buffer), upper = new Uint32Array(65536), lower = new Uint32Array(65536);
+  let most = 0, u = 0, l = 0;
+  yield* inParts(bits.length, CELLS, (a, b) => { for (let k = a; k < b; k++) if (receiver[k] >= 0) { const v = bits[k]; upper[v >>> 16]++; if (v > most) most = v; } });
+  while (nth >= upper[u]) nth -= upper[u++];
+  yield* inParts(bits.length, CELLS, (a, b) => { for (let k = a; k < b; k++) if (receiver[k] >= 0 && bits[k] >>> 16 === u) lower[bits[k] & 65535]++; });
+  while (nth >= lower[l]) nth -= lower[l++];
+  const [at, top] = new Float32Array(Uint32Array.of(u * 65536 + l, most).buffer);
+  return [at, top];
+}
+
 /**
  * The rivers of a world. `share`: the share of the land that carries a river (by the water gathered
  * there): about 1.5% gives the main rivers of each continent and their larger branches. `rain` (D271): the water
@@ -150,8 +170,13 @@ function curveThrough(pts: GeoJSON.Position[], flow: number[]): { pts: GeoJSON.P
  * line runs from the middle of each cell to the middle of the next (for what is reckoned cell by cell).
  */
 export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | null = null, laid = false): RiverLines {
+  return whole(riverSteps(grid, share, rain, laid));
+}
+
+/** The same in small steps (D1166), for whoever runs them in pieces. */
+export function* riverSteps(grid: ElevationGrid, share = 0.015, rain: RiverRain | null = null, laid = false): Steps<RiverLines> {
   const { width: W, height: H, data, step } = grid, n = W * H;
-  const receiver = new Int32Array(n).fill(-1);
+  const receiver = new Int32Array(n);
   const filled = new Float32Array(n);
   const done = new Uint8Array(n);
   const order = new Int32Array(n);
@@ -159,11 +184,14 @@ export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | n
   const heap = new Heap(n);
   // The sea is where the water goes: every sea cell next to land starts the flood.
   let land = 0;
-  for (let k = 0; k < n; k++) {
-    const e = data[k] * step;
-    if (e <= 0) { done[k] = 1; continue; }
-    land++;
-  }
+  yield* inParts(n, CELLS, (from, to) => {
+    receiver.fill(-1, from, to);
+    for (let k = from; k < to; k++) {
+      const e = data[k] * step;
+      if (e <= 0) { done[k] = 1; continue; }
+      land++;
+    }
+  });
   if (!land || land === n) return { lines: { type: 'MultiLineString', coordinates: [] }, ranks: [] };
   const neighbours = (k: number, out: Int32Array): number => {
     const j = (k / W) | 0, i = k - j * W;
@@ -179,45 +207,53 @@ export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | n
     return m;
   };
   const nb = new Int32Array(8);
-  for (let k = 0; k < n; k++) {
-    if (!done[k]) continue;
-    const m = neighbours(k, nb);
-    for (let q = 0; q < m; q++) if (!done[nb[q]]) { heap.push(0, k); break; }
-  }
-  // Priority flood: the lowest cell reached so far lets the water of its unreached neighbours out.
-  while (heap.size) {
-    const k = heap.pop();
-    const m = neighbours(k, nb);
-    for (let q = 0; q < m; q++) {
-      const a = nb[q];
-      if (done[a]) continue;
-      done[a] = 1;
-      receiver[a] = k;
-      filled[a] = Math.max(data[a] * step, filled[k] + 1e-3);
-      order[count++] = a;
-      heap.push(filled[a], a);
+  yield* inParts(n, 1024, (from, to) => {
+    for (let k = from; k < to; k++) {
+      if (!done[k]) continue;
+      const m = neighbours(k, nb);
+      for (let q = 0; q < m; q++) if (!done[nb[q]]) { heap.push(0, k); break; }
     }
-  }
+  });
+  // Priority flood: the lowest cell reached so far lets the water of its unreached neighbours out.
+  const flood = (cells: number): void => {
+    for (; cells > 0 && heap.size; cells--) {
+      const k = heap.pop();
+      const m = neighbours(k, nb);
+      for (let q = 0; q < m; q++) {
+        const a = nb[q];
+        if (done[a]) continue;
+        done[a] = 1;
+        receiver[a] = k;
+        filled[a] = Math.max(data[a] * step, filled[k] + 1e-3);
+        order[count++] = a;
+        heap.push(filled[a], a);
+      }
+    }
+  };
+  while (heap.size) { flood(256); yield; }
   // Water gathers downstream: from the last cell reached (the highest) to the first.
   const water = new Float32Array(n);
   if (rain) {
     // (Each cell's own run-off as a flow: mm a year over its area, in m³/s.)
     const R = rain.radiusKm * 1000, cell = ((Math.PI / H) * R) * (((2 * Math.PI) / W) * R) / rain.yearSeconds / 1000;
-    for (let k = 0; k < n; k++) {
-      if (receiver[k] < 0) continue;
-      const j = (k / W) | 0, i = k - j * W;
-      const rj = Math.min(rain.height - 1, Math.floor(((j + 0.5) / H) * rain.height)), ri = Math.min(rain.width - 1, Math.floor(((i + 0.5) / W) * rain.width));
-      water[k] = Math.max(0, rain.data[rj * rain.width + ri]) * cell * Math.cos(Math.PI / 2 - ((j + 0.5) / H) * Math.PI);
-    }
-  } else for (let k = 0; k < n; k++) if (receiver[k] >= 0) water[k] = Math.cos(Math.PI / 2 - (((k / W) | 0) + 0.5) / H * Math.PI);
-  for (let c = count - 1; c >= 0; c--) { const a = order[c], r = receiver[a]; if (r >= 0 && receiver[r] >= 0) water[r] += water[a]; }
+    yield* inParts(n, CELLS, (from, to) => {
+      for (let k = from; k < to; k++) {
+        if (receiver[k] < 0) continue;
+        const j = (k / W) | 0, i = k - j * W;
+        const rj = Math.min(rain.height - 1, Math.floor(((j + 0.5) / H) * rain.height)), ri = Math.min(rain.width - 1, Math.floor(((i + 0.5) / W) * rain.width));
+        water[k] = Math.max(0, rain.data[rj * rain.width + ri]) * cell * Math.cos(Math.PI / 2 - ((j + 0.5) / H) * Math.PI);
+      }
+    });
+  } else yield* inParts(n, CELLS, (from, to) => { for (let k = from; k < to; k++) if (receiver[k] >= 0) water[k] = Math.cos(Math.PI / 2 - (((k / W) | 0) + 0.5) / H * Math.PI); });
+  yield* inParts(count, CELLS, (from, to) => { for (let c = count - 1 - from; c >= count - to; c--) { const a = order[c], r = receiver[a]; if (r >= 0 && receiver[r] >= 0) water[r] += water[a]; } });
   // A river where the water gathered is among the most of all land.
-  const sorted = Float32Array.from(order.subarray(0, count), (a) => water[a]).sort();
-  const threshold = Math.max(rain ? RIVER_MIN_FLOW : 0, sorted[Math.max(0, Math.min(sorted.length - 1, Math.floor((1 - share) * sorted.length)))]);
+  const [among, most] = yield* nthAndMost(water, receiver, Math.max(0, Math.min(count - 1, Math.floor((1 - share) * count))));
+  const threshold = Math.max(rain ? RIVER_MIN_FLOW : 0, among);
   const isRiver = (k: number) => receiver[k] >= 0 && water[k] >= threshold;
   // Sources: river cells no river cell flows into.
-  const fed = new Uint8Array(n);
-  for (let c = 0; c < count; c++) { const a = order[c]; if (isRiver(a) && receiver[a] >= 0) fed[receiver[a]] = 1; }
+  const fed = new Uint8Array(n), sources: number[] = [];
+  yield* inParts(count, CELLS, (from, to) => { for (let c = from; c < to; c++) { const a = order[c]; if (isRiver(a) && receiver[a] >= 0) fed[receiver[a]] = 1; } });
+  yield* inParts(count, CELLS, (from, to) => { for (let c = count - 1 - from; c >= count - to; c--) { const a = order[c]; if (isRiver(a) && !fed[a]) sources.push(a); } });
   const traced = new Uint8Array(n);
   let lonOf = (k: number) => -180 + ((k % W) + 0.5) * (360 / W), latOf = (k: number) => 90 - (((k / W) | 0) + 0.5) * (180 / H);
   if (laid) {
@@ -228,20 +264,23 @@ export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | n
     // (a quarter of the way to each: within its own cell or the edge of the next); rivers that join share the point
     // where they join, and a river's mouth stays on the sea's cell.
     const at = new Map<number, number>(), cells: number[] = [];
-    for (let c = 0; c < count; c++) { const a = order[c]; if (isRiver(a)) { at.set(a, cells.length); cells.push(a); } }
+    yield* inParts(count, CELLS, (from, to) => { for (let c = from; c < to; c++) { const a = order[c]; if (isRiver(a)) { at.set(a, cells.length); cells.push(a); } } });
     const m = cells.length, main = new Int32Array(m).fill(-1);
-    for (let q = 0; q < m; q++) { const d = at.get(receiver[cells[q]]); if (d !== undefined && (main[d] < 0 || water[cells[q]] > water[cells[main[d]]])) main[d] = q; }
-    let x = Float64Array.from(cells, (k) => k % W), y = Float64Array.from(cells, (k) => (k / W) | 0);
+    yield* inParts(m, 1024, (from, to) => { for (let q = from; q < to; q++) { const d = at.get(receiver[cells[q]]); if (d !== undefined && (main[d] < 0 || water[cells[q]] > water[cells[main[d]]])) main[d] = q; } });
+    let x = new Float64Array(m), y = new Float64Array(m);
+    yield* inParts(m, CELLS, (from, to) => { for (let q = from; q < to; q++) { x[q] = cells[q] % W; y[q] = (cells[q] / W) | 0; } });
     // (Across the 180th meridian: the neighbour's column as it lies beside this cell's.)
     const near = (v: number, to: number) => v + W * Math.round((to - v) / W);
     for (let pass = 0; pass < RIVER_LAID; pass++) {
       const nx = new Float64Array(m), ny = new Float64Array(m);
-      for (let q = 0; q < m; q++) {
-        const r = receiver[cells[q]], d = at.get(r), u = main[q];
-        const dx = d !== undefined ? near(x[d], x[q]) : near(r % W, x[q]), dy = d !== undefined ? y[d] : (r / W) | 0;
-        const ux = u >= 0 ? near(x[u], x[q]) : x[q], uy = u >= 0 ? y[u] : y[q];
-        nx[q] = (ux + 2 * x[q] + dx) / 4; ny[q] = (uy + 2 * y[q] + dy) / 4;
-      }
+      yield* inParts(m, 1024, (from, to) => {
+        for (let q = from; q < to; q++) {
+          const r = receiver[cells[q]], d = at.get(r), u = main[q];
+          const dx = d !== undefined ? near(x[d], x[q]) : near(r % W, x[q]), dy = d !== undefined ? y[d] : (r / W) | 0;
+          const ux = u >= 0 ? near(x[u], x[q]) : x[q], uy = u >= 0 ? y[u] : y[q];
+          nx[q] = (ux + 2 * x[q] + dx) / 4; ny[q] = (uy + 2 * y[q] + dy) / 4;
+        }
+      });
       x = nx; y = ny;
     }
     const midLon = lonOf, midLat = latOf;
@@ -249,10 +288,8 @@ export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | n
     latOf = (k) => { const q = at.get(k); return q === undefined ? midLat(k) : 90 - (y[q] + 0.5) * (180 / H); };
   }
   const lines: GeoJSON.Position[][] = [], ranks: number[] = [], flows: number[][] = [];
-  const most = sorted[sorted.length - 1];
-  for (let c = count - 1; c >= 0; c--) {
-    const s = order[c];
-    if (!isRiver(s) || fed[s] || traced[s]) continue;
+  for (const s of sources) {
+    yield;
     // Down from the source, until the sea or a river already traced (which it joins).
     const pts: GeoJSON.Position[] = [], flow: number[] = [];
     // (`mouth`: its last cell of its own, before the sea or the river it joins.)
@@ -270,11 +307,12 @@ export function riversOf(grid: ElevationGrid, share = 0.015, rain: RiverRain | n
       traced[k] = 1;
       mouth = k;
       k = receiver[k];
+      if (!(pts.length & 127)) yield;
     }
     if (pts.length < 3) continue;
     if (laid) {
       // (And drawn as a curve through those points, a few points to each stretch: no corners close up either.)
-      const c = curveThrough(pts, flow);
+      const c = yield* curveThrough(pts, flow);
       lines.push(c.pts);
       flows.push(c.flow);
     } else {
