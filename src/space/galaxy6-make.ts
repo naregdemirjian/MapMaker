@@ -254,13 +254,14 @@ export function dustJobs(card: Card6, s: Make6, more: Pic, gas: Pic, like: Pic, 
  * The haze: each cluster's light but for the stars brighter than `faintest`, which are drawn; what the dust throws about
  * of those stars' light; hydrogen's thin glow (its amount by law from `born`, the Suns born a year). Anew for each
  * nearness, for with it the faintest star that is drawn. `kept`: the map of what is less of
- * the last two where dust is painted (galaxy6-touches-glsl.ts, KEPT_FS).
+ * the last two where dust is painted (galaxy6-touches-glsl.ts, KEPT_FS); `lain`: how much gas Star birth's strokes have
+ * laid (galaxy6-touches-make.ts, `lainMap`), by which the last two alone are told there: the rest of the galaxy keeps its.
  */
-export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, born: number, faintest: number, out: Pic, ly: number, then: (w: Weighed) => void, kept?: Pic): MakeJob[] {
+export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, born: number, faintest: number, out: Pic, ly: number, then: (w: Weighed) => void, kept?: Pic, lain?: Pic): MakeJob[] {
   const gl = card.gl, n = out.w, d = (2 * EXT) / n, k = n / WEIGH, cell = (PC(s) * 2 * EXT) / n, coarse = ((PC(s) * 2 * EXT) / WEIGH) ** 2, light = clusterLight(faintest), sum = LINE * LINE_SEEN * born, loose = looseIn(s);
   const raw = card.pic(n, n, gl.RGBA16F, false), tmp = card.pic(n, n, gl.RGBA16F, false), soft = card.pic(n, n, gl.RGBA16F, false), small = card.pic(WEIGH, WEIGH, gl.RGBA32F, false);
   const [near, far] = s.thrown.far.map((v) => Math.hypot(v, 0.025) / d), first = Math.min(far, 12), near0 = Math.min(near, 12), step = 3, wide = Math.hypot(0.02 + 0.6 * small6(s.unit), 0.025) / d, wide0 = Math.min(wide, 12), less = Math.min((cell / 12) ** 2, 1);          // (`less`: a small galaxy's cells are so small that a cluster's light in one is more than the picture holds)
-  const rich = { ...richly(s, more, gas, ly), u_soft: soft, ...(kept ? { u_kept: kept } : {}) }, [GLEAN_FS, HAZE_FS] = kept ? [GLSL.KEPT_GLEAN_FS, GLSL.KEPT_HAZE_FS] : [GLSL.GLEAN_FS, GLSL.HAZE_FS];
+  const rich = { ...richly(s, more, gas, ly), u_soft: soft, ...(kept ? { u_kept: kept } : {}) }, [GLEAN_FS, HAZE_FS] = kept ? [GLSL.KEPT_GLEAN_FS, lain ? GLSL.KEPT_LAIN_HAZE_FS : GLSL.KEPT_HAZE_FS] : [GLSL.GLEAN_FS, lain ? GLSL.LAIN_HAZE_FS : GLSL.HAZE_FS];
   const v = { u_over: Math.min(Math.max(0.8 * (1 - 1.7 * s.unit), 0), 0.6), u_half: 1, u_full: 1, u_half2: 1, u_thrown: 0, u_thin: 0 };
   // (D3023: what share of the newborn stands in rings, and how much of the thin glow is left for that: see below)
   const ring = ringBirths(s) * brushOf(s), ringed = ring / (ring + s.births.clusters * (s.faded ?? 1)); let left = 1;
@@ -297,7 +298,7 @@ export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, b
     ...card.back(small, (a) => {
       v.u_thrown = (s.thrown.share * drawn) / Math.max(mean(a, 0), 1e-30); v.u_thin = (left * loose * sum) / Math.max(mean(a, 1) * WEIGH * WEIGH * coarse, 1e-30);
     }),
-    card.pass('cells', out, GLSL.FULL_VS, HAZE_FS, () => ({ ...rich, ...v, u_glow: glow! }), 3),
+    card.pass('cells', out, GLSL.FULL_VS, HAZE_FS, () => ({ ...rich, ...v, u_glow: glow!, ...(lain ? { u_lain: lain } : {}) }), 3),
     card.once(() => { card.free(soft, small, glow); then(weighed); }),
   ];
 }

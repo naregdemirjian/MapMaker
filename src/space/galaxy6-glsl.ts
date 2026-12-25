@@ -408,6 +408,11 @@ float thinly(float g, float d, float kept) { return g / (g + u_full + 1e-12) * m
 #define THROWN(s, d, k) thrown(s, d)
 #define THIN(g, d, k) thin(g, d)
 #endif
+// (LAIN: where Star birth is painted, the gas is measured against what was laid there as well, as a galaxy's own is against its own: else any of it shone as much as all, and the veil was flat up to a hard edge, D3023)
+#ifdef LAIN
+uniform sampler2D u_lain;
+#define LAIN_OF(d, half, p) ((d + half + 1e-9) / (d + half + p + 1e-9))
+#endif
 `;
 /**
  * What must be measured over a whole galaxy before its haze can be laid, each cell the mean of a block of u_n by u_n
@@ -430,9 +435,13 @@ uniform sampler2D u_soft, u_gas, u_glow, u_more; uniform float u_thrown, u_thin;
 void main() {
   vec2 k = gl_FragCoord.xy / vec2(textureSize(u_soft, 0)); vec4 s = texelFetch(u_soft, ivec2(gl_FragCoord.xy), 0); float d = dustAt(textureLod(u_gas, k, 0.0));
   o = vec4(s.x + u_thrown * THROWN(s, d / (max(richAt(u_more, k), 0.02) * u_kappa), k), u_thin * THIN(dot(textureLod(u_glow, k, 0.0).xy, vec2(0.5)), d, k), 0.0, 1.0);
+#ifdef LAIN
+  float metal = max(richAt(u_more, k), 0.02) * u_kappa, p = textureLod(u_lain, k, 0.0).x;
+  o.xy = vec2(s.x + (o.x - s.x) * LAIN_OF(d / metal, u_half, p), o.y * LAIN_OF(d, u_half2, p * metal));
+#endif
 }`;
 
-export const KEPT_GLEAN_FS = GLEAN_FS.replace(HEAD, `${HEAD}#define KEPT\n`), KEPT_HAZE_FS = HAZE_FS.replace(HEAD, `${HEAD}#define KEPT\n`);
+export const KEPT_GLEAN_FS = GLEAN_FS.replace(HEAD, `${HEAD}#define KEPT\n`), KEPT_HAZE_FS = HAZE_FS.replace(HEAD, `${HEAD}#define KEPT\n`), LAIN_HAZE_FS = HAZE_FS.replace(HEAD, `${HEAD}#define LAIN\n`), KEPT_LAIN_HAZE_FS = HAZE_FS.replace(HEAD, `${HEAD}#define KEPT\n#define LAIN\n`);
 
 /** Four cells of a picture of one number as the four numbers of one cell, to be brought back at a quarter of the cost. */
 export const PACK_FS = `${HEAD}

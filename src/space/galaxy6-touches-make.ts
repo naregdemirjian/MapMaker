@@ -108,6 +108,17 @@ export function keptMap(card: Card6, s: Make6, paints: readonly Paint6[], n: num
     card.pass('cells', pic, FULL_VS, KEPT_FS, () => ({ u_mean: own(), u_want: want, u_lost: lost })), ...blurJobs(card, pic, tmp, pic, [wide, 0, 0, 0], [0, 0, 0, 0], [1, 0, 0, 0]), card.once(() => card.free(want, tmp)),
   ] };
 }
+/** How softly the next map ends (units): the flows carry the painted gas a little way. */
+const LAIN_SOFT = 0.2;
+/** How much gas Star birth's strokes have laid at each place (Suns a square parsec), n cells a side: what the veil of light is measured against there (galaxy6-glsl.ts, LAIN); null: there are none. */
+export function lainMap(card: Card6, paints: readonly Paint6[], n: number, wanted: () => Record<string, Value>): { pic: Pic; jobs: MakeJob[] } | null {
+  const gl = card.gl, births = paints.flatMap((p) => p.list).filter((l) => l.stroke.what === 'birth'); if (!births.length) return null;
+  const raw = card.pic(n, n, gl.R16F, false), tmp = card.pic(n, n, gl.RGBA16F, false), pic = card.pic(n, n, gl.R16F, true), wide = (LAIN_SOFT * n) / (2 * EXT);
+  return { pic, jobs: [
+    card.once(() => { card.into(raw); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }), ...squaresJob(card, raw, WANTED_FS, births, 'add', () => ({ ...wanted(), u_much: 1 })),
+    ...blurJobs(card, raw, tmp, pic, [wide, 0, 0, 0], [0, 0, 0, 0], [1, 0, 0, 0]), card.once(() => card.free(raw, tmp)),
+  ] };
+}
 /** A picture of the young stars' holes, or of their light on the gas (less of that: `by`), as it is with that map (its corner and its cells in units of the plan). */
 export const keptIn = (card: Card6, kept: Pic, pic: Pic, by: 1.5 | 3, x: number, y: number, cell: number): MakeJob => card.pass('cells', pic, FULL_VS, KEPT_AT_FS, () => ({ u_kept: kept, u_by: by, u_part: [(x + EXT) / (2 * EXT), (y + EXT) / (2 * EXT), cell / (2 * EXT)] }), 1, 0, 'times');
 /** Cells a side of the map of a galaxy's tints. */
