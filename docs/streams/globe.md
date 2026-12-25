@@ -394,6 +394,12 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   byte: pieces of 8 ms (before 0.5 to 2.8 s in one go). **For whoever is next in `globe-map.ts` and `globe-state.ts`**: "Your map" on
   a planet opened there first still makes what is left of its rivers in one go (0.1 to 1.6 s); the few lines that mend it were
   tried and are described in D1166 ("Left").
+- 25 December 2026, 06:55 UTC: **a quick planet and its rivers no longer hold the page** (D1165, D1166; the first joined, the
+  second goes in with 3e's join). **For 6b, the one case left**, "Your map" on the globe of a planet opened there first
+  (0.1 to 1.6 s in one go); tried in a copy, right in three cases, not built: in `globe-map.ts` `drawFlatMap` gets a last
+  parameter `wanted: () => boolean = () => true`, calls `terrainFor(world, spaceId, shot, store.historyPlay.on ? null : 0)`
+  and gives up when `mapContentKey() !== key || !wanted()`; in `globe-state.ts` its call for the base passes
+  `() => job === mapJob`, and `followMap` asks `!flat.base?.key.startsWith(...)` without `flat.base &&` before it.
 
 ## What the user asked for
 
