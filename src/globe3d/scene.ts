@@ -234,7 +234,7 @@ export function makeFrame(o: FrameOptions): Frame {
   const atmosphere: Atmosphere = o.air === null || (o.air === undefined && !earth) ? { ...EARTH_AIR, on: false, Rg, Rt: Rg + 100 } : (o.air ?? EARTH_AIR);
   const t = o.textures;
   const textures: Frame['textures'] = {};
-  for (const k of ['u_day', 'u_night', 'u_clouds', 'u_nrm', 'u_overlay', 'u_stars', 'u_sunTex', 'u_ringTex', 'u_detail', 'u_ovDetail'] as Slot[]) if (t[k]) textures[k] = t[k];
+  for (const k of ['u_day', 'u_night', 'u_clouds', 'u_cloudsHigh', 'u_nrm', 'u_overlay', 'u_stars', 'u_sunTex', 'u_ringTex', 'u_detail', 'u_ovDetail'] as Slot[]) if (t[k]) textures[k] = t[k];
   if (M && t.u_moonCol) { textures.u_moonCol = t.u_moonCol; if (t.u_moonNrm) textures.u_moonNrm = t.u_moonNrm; }
   // (D1001) The world's own star, where it has one (an invented planet's): its size from its light and temperature, its
   // colour by its temperature. The Sun, and a lamp, as they were.

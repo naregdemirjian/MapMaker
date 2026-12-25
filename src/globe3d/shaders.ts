@@ -21,6 +21,18 @@ import { FILM_POWER, GLOW_READ, HAZE_LAYER, NIGHT_SHOWN, SUN_TEFF } from './ligh
 import { FLOW_ROUND } from './weather.ts';
 
 export const TRANS_LUT_W = 256, TRANS_LUT_H = 64, MS_LUT = 32;
+/**
+ * (D1087) Where the clouds have height: whole where a dot of the picture shown is so much of their height wide (0.22: 1.7 km
+ * under the usual 7.7, some 2,600 km up at the user's map size), not at all from the second number on (some 3,800 km). Farther
+ * out their picture as from afar looks the truer: of the clouds with height only the largest lumps show there, all of one
+ * size, like foam.
+ */
+export const DEEP_ZONE: readonly [number, number] = [0.22, 0.32];
+/**
+ * (D1086) Clouds with height under a star at the level: how much of their own slopes and of other cloud's shade still tells,
+ * how much of D1072's lean against the light (it comes through), how much more of the light their roughness catches.
+ */
+const LOW_SLOPES = 0.4, LOW_SHADE = 0.5, LOW_AGAINST = 0.25, LOW_ROUGH = 0.12;
 
 export const FULLSCREEN_VS = `#version 300 es
 void main() {
@@ -279,16 +291,19 @@ uniform sampler2D u_day, u_stars;
 uniform sampler2D u_night;
 #endif
 #ifdef CLOUDS
-// (D1080) The clouds' picture is a picture of layers: the Earth's photograph one; an invented planet's weather two
-// (weather-gl.ts says what is in them).
+// (D1080) The clouds' picture is a picture of layers: one, the Earth's photograph or an invented planet's weather.
 uniform highp sampler2DArray u_clouds;
 // (D1060) 1: the clouds' picture is an invented planet's weather (weather-gl.ts: how thick, and of what kind); 0: the Earth's photograph.
 uniform float u_cloudMade;
 // (D1061, D1062) Close in, the clouds have fine shapes (an invented planet's weather always; the Earth's photograph when asked): 1 whole, a half in a quick picture (their largest lumps alone), 0 none.
 uniform float u_cloudFine;
-// (D1081) 1: clouds with height close in (two layers, each cloud's top at its own height, their shadows on the ground
-// and on each other); an invented planet's picture then has two layers (weather-gl.ts). 0: as before.
-uniform float u_cloudDeep, u_cloudNear;
+#ifdef DEEP
+// (D1081, D1087) Clouds with height, close in (each cloud's top at its own height, their shadows on the ground and on each
+// other): the same weather's second picture, of two layers (weather-gl.ts says what is in them). And how many dots of the
+// drawing make one of the picture shown (less than one on the move, two in a still), for where the height begins.
+uniform highp sampler2DArray u_cloudsHigh;
+uniform float u_cloudDots;
+#endif
 #endif
 #ifdef RELIEF
 uniform sampler2D u_nrm;
@@ -593,8 +608,6 @@ float madeUpClouds(vec3 b) {
 vec2 cloudKindAt(vec3 b) {
   if (u_hasClouds < 0.5) return vec2(0.0);
   vec4 t = sphereLayer(u_clouds, lonlatUV(b), 0.0);
-  // (D1081: the picture with two layers, from afar: low cloud and high sheet as one; the kind by which has more.)
-  if (u_cloudMade > 0.5 && u_cloudDeep > 0.5) return vec2((1.0 - (1.0 - t.r) * (1.0 - t.b)) * u_cloudGain, t.r * (0.5 + 0.5 * t.g) / (t.r + t.b + 1e-4));
   if (u_cloudMade > 0.5) return vec2(t.r * u_cloudGain, t.g);
   // (The Earth's own photograph: a sheet everywhere, so close in thick and thin in soft lumps and no more.)
   return vec2(clamp((t.r - 0.06) * 1.15, 0.0, 1.0) * u_cloudGain, 0.0);
@@ -607,7 +620,6 @@ float cloudAt(vec3 b) {
     if (u_hasClouds < 0.5) return u_cloudCover * u_cloudGain;
     vec4 t = sphereLayer(u_clouds, lonlatUV(b), 0.0);
     float c = t.r;
-    if (u_cloudMade > 0.5 && u_cloudDeep > 0.5) return (1.0 - (1.0 - t.r) * (1.0 - t.b)) * u_cloudGain;
     if (u_cloudMade > 0.5) return c * u_cloudGain;
     return clamp((c - 0.06) * 1.15, 0.0, 1.0) * u_cloudGain;
   }
@@ -684,9 +696,10 @@ float cloudShade(vec3 b, float foot, float footV) {
   vec4 t = textureLod(u_clouds, vec3(lonlatUV(b), 0.0), log2(max(footV / cloudTexel(), 1.0)));
   float c = t.r, kind = t.g;
   if (u_cloudMade < 0.5) { c = clamp((t.r - 0.06) * 1.15, 0.0, 1.0); kind = 0.0; }
-  else if (u_cloudDeep > 0.5) { c = 1.0 - (1.0 - t.r) * (1.0 - t.b); kind = t.r * (0.5 + 0.5 * t.g) / (t.r + t.b + 1e-4); }
   c *= u_cloudGain;
+#ifndef DEEP
   if (u_cloudFine > 0.75 && c > 0.0 && cloudNear(foot) > 0.0) c = cloudFine(b, c, kind, foot);
+#endif
   return c;
 }
 #endif
@@ -700,45 +713,43 @@ float cloudShade(vec3 b, float foot, float footV) {
 // The heights (km over the ground), by the look's height of the clouds: the low cloud's base, the high sheet.
 float cloudBaseKm() { return 0.12 * u_cloudH; }
 float cloudHighKm() { return 1.4 * u_cloudH; }
-// How far the clouds have height where a dot of the screen is foot km wide (0: from afar).
-float cloudDeepAt(float foot) { return u_cloudDeep * (1.0 - smoothstep(0.45, 0.9, foot / u_cloudH)); }
-// The level of the picture to read for things so many km wide.
-float cloudLod(float km) { return log2(max(km / cloudTexel(), 1.0)); }
-// What the clouds' picture says of a place (the one place where it is read for clouds with height: a later step
-// blends two moments here): x how much low cloud, y its form (0 heaps, 1 a deck), z how thick the high sheet, w how
-// high the low cloud's top stands (of the high sheet's height). The Earth's photograph says only how bright the
-// cloud is: thin cloud there is mostly low heaps, the brighter the more closed and the higher its top. (D1082: the
-// rules for the Earth's photograph here and below were tried and are not in use: the real Earth's own clouds are
-// drawn without height, and its own program does not hold these lines. Kept for a later try.)
+// How high the low cloud's top stands (km), by what the picture says of a place: where there is any cloud, over its base
+// (the picture says less where a field thins out: there its clouds were cut off along a line, their shadows left lying
+// on the ground, D1086).
+float cloudTopKm(vec4 said) { return said.x > 0.003 ? max(said.w * cloudHighKm(), cloudBaseKm() + 0.05 * u_cloudH) : 0.0; }
+// How far the clouds have height where a dot of the drawing is foot km wide (0: not at all, as from afar). (D1087: by a dot
+// of the picture shown, for the move, the rest and a still alike.)
+float cloudDeepAt(float foot) { return 1.0 - smoothstep(${DEEP_ZONE[0].toFixed(2)}, ${DEEP_ZONE[1].toFixed(2)}, foot * u_cloudDots / u_cloudH); }
+// A dot of their picture on the ground (km), and the level of it to read for things so many km wide.
+float highTexel() { return 6.2832 * u_Rg / float(textureSize(u_cloudsHigh, 0).x); }
+float cloudLod(float km) { return log2(max(km / highTexel(), 1.0)); }
+// What that picture says of a place (the one place where it is read: a later step blends two moments here): x how much
+// low cloud, y its form (0 heaps, 1 a deck), z how thick the high sheet, w how high the low cloud's top stands (of the
+// high sheet's height).
 vec4 cloudSaid(vec2 uv, float lod) {
-  vec4 t = textureLod(u_clouds, vec3(uv, 0.0), lod);
-  if (u_cloudMade > 0.5) return vec4(t.r * u_cloudGain, t.g, t.b * u_cloudGain, t.a);
-  float c = clamp((t.r - 0.06) * 1.15, 0.0, 1.0);
-  return vec4(c * u_cloudGain, smoothstep(0.3, 0.75, c), 0.0, (0.2 + 0.7 * smoothstep(0.35, 0.95, c)) * smoothstep(0.0, 0.03, c));
+  vec4 t = textureLod(u_cloudsHigh, vec3(uv, 0.0), lod);
+  return vec4(t.r * u_cloudGain, t.g, t.b * u_cloudGain, t.a);
 }
-// The same for the low cloud's fine shapes. Over the Earth's photograph the form is by the cloud of the country
-// round (some 40 km, the photograph read eight times more coarsely): where that is half cloud and more the cloud
-// is a sheet, thicker and thinner in soft lumps; single clouds on a clear sea are heaps that end sharply.
-vec4 cloudSaidLow(vec2 uv, float lod) {
-  vec4 said = cloudSaid(uv, lod);
-  if (u_cloudMade < 0.5) said.y = smoothstep(0.22, 0.55, clamp((textureLod(u_clouds, vec3(uv, 0.0), lod + 3.0).r - 0.06) * 1.15, 0.0, 1.0));
-  return said;
-}
-// The wind there (an invented planet's weather: its picture's second layer, read dot by dot and blended here, for
-// the share of a round is no number to blend across its end): x where the place lies across the wind's lines (the
-// share of a round), y 1 where there is a wind picture, z the wind's speed (m/s), w how far its heaps stand in open
-// cells.
+// The wind there (the picture's second layer, read dot by dot and blended here, for the share of a round is no number to
+// blend across its end): x where the place lies across the wind's lines (the share of a round), y 1 (there is a wind
+// picture), z the wind's speed (m/s), w how far its heaps stand in open cells.
 vec4 cloudWind(vec2 uv) {
-  if (u_cloudMade < 0.5) return vec4(0.0);
-  ivec2 size = textureSize(u_clouds, 0).xy;
+  ivec2 size = textureSize(u_cloudsHigh, 0).xy;
   vec2 p = uv * vec2(size) - 0.5, f = p - floor(p);
   ivec2 i = ivec2(floor(p)), x = ivec2((i.x % size.x + size.x) % size.x, (i.x + 1) % size.x), y = clamp(ivec2(i.y, i.y + 1), 0, size.y - 1);
-  vec4 a = texelFetch(u_clouds, ivec3(x.x, y.x, 1), 0), b = texelFetch(u_clouds, ivec3(x.y, y.x, 1), 0), c = texelFetch(u_clouds, ivec3(x.x, y.y, 1), 0), d = texelFetch(u_clouds, ivec3(x.y, y.y, 1), 0);
+  vec4 a = texelFetch(u_cloudsHigh, ivec3(x.x, y.x, 1), 0), b = texelFetch(u_cloudsHigh, ivec3(x.y, y.x, 1), 0), c = texelFetch(u_cloudsHigh, ivec3(x.x, y.y, 1), 0), d = texelFetch(u_cloudsHigh, ivec3(x.y, y.y, 1), 0);
   float pa = (a.r * 65280.0 + a.g * 255.0) / 65536.0;
   vec3 step3 = vec3(b.r, c.r, d.r) * (65280.0 / 65536.0) + vec3(b.g, c.g, d.g) * (255.0 / 65536.0) - pa;
   step3 -= floor(step3 + 0.5);
   vec2 rest = mix(mix(a.ba, b.ba, f.x), mix(c.ba, d.ba, f.x), f.y);
   return vec4(pa + mix(step3.x * f.x, mix(step3.y, step3.z, f.x), f.y), 1.0, rest.x * 51.0, rest.y);
+}
+// (D1088) The same for the low cloud, drawn in dots of foot km: across the wind's lines (four readings) only where dots so
+// wide can show the rows along them (ROWS_FROM of the clouds' height; the rows' own rule in cloudLow has none from there on).
+const float ROWS_FROM = 0.155;
+vec4 cloudWindFor(vec2 uv, float foot) {
+  if (foot < ROWS_FROM * u_cloudH) return cloudWind(uv);
+  return vec4(0.0, 1.0, textureLod(u_cloudsHigh, vec3(uv, 1.0), 0.0).ba * vec2(51.0, 1.0));
 }
 // The strewn points as cloudCells: x the least, y how much more the second least (0 at a cell's wall); g: where the
 // nearest point lies from the place (in cells: toward it the least falls).
@@ -761,6 +772,19 @@ vec2 cloudCells2(vec3 p, out vec3 g) {
   g = mix(g, g2, 0.5 * hw);
   return vec2(m - 0.125 * hw * hw, m2 - m);
 }
+// Soft lots (gnoise's way, as strong on the whole, by one lot a corner in place of three: half its work).
+float cloudSoft(vec3 p) {
+  vec3 c = floor(p), f = p - c, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  ivec3 c0 = ivec3(c);
+  float n = 0.0;
+  for (int k = 0; k < 8; k++) {
+    ivec3 o = ivec3(k & 1, (k >> 1) & 1, k >> 2), ci = c0 + o;
+    uint h = hash(uint(ci.x) * 73856093u ^ uint(ci.y) * 19349663u ^ uint(ci.z) * 83492791u);
+    vec3 w = mix(1.0 - u, u, vec3(o));
+    n += w.x * w.y * w.z * dot(vec3(float(h & 255u), float((h >> 8) & 255u), float((h >> 16) & 255u)) / 127.5 - 1.0, f - vec3(o));
+  }
+  return n;
+}
 // Lots along a line (one at each whole number, the same again after period), smooth between: -1 to 1.
 float cloudStrand(float x, float period) {
   float i = floor(x), f = x - i;
@@ -769,7 +793,7 @@ float cloudStrand(float x, float period) {
 }
 // The low cloud at a place with its fine shapes: x how much of the place it hides, y how high its top stands (km),
 // z how bright (how thick). b: the place; said, wind: what the picture says there; foot: a dot of the screen there
-// (km); most: how many sizes of lumps (a quick picture: the largest alone); slope: how its top rises (km a km, in
+// (km); most: how many sizes of lumps (a quick picture: the three largest); slope: how its top rises (km a km, in
 // the planet's own directions). Five sizes of lumps, each 2.4 times smaller than the one before. There is cloud
 // where their sum stands over a level, as much of the sky as the picture says; a size too small for the screen's
 // dots is not drawn but counted as chance (a field too far to tell its clouds apart is a veil as bright as its share
@@ -783,19 +807,17 @@ float cloudStrand(float x, float period) {
 // its cells' seams thinner and lower.
 const float CLOUD_HEAPS[5] = float[5](0.45, 0.7, 1.0, 0.8, 0.5), CLOUD_DECK[5] = float[5](1.0, 0.75, 0.56, 0.42, 0.32);
 vec3 cloudLow(vec3 b, vec4 said, vec4 wind, float foot, int most, out vec3 slope) {
-  float L = said.x, form = said.y, zb = cloudBaseKm(), top = max(said.w * cloudHighKm(), zb + 0.05 * u_cloudH);
+  float L = said.x, form = said.y, zb = cloudBaseKm(), top = cloudTopKm(said);
   slope = vec3(0.0);
   if (L <= 0.003) return vec3(0.0, zb, 0.0);
-  // (The largest lumps: an invented planet's by its clouds' height, some 13 km; over the Earth's photograph a
-  // little over a dot of it: what is larger the photograph shows.)
-  float s0 = u_cloudMade > 0.5 ? 1.6 * u_cloudH : cloudCell(), s = s0;
+  // (The largest lumps: by the clouds' height, some 13 km.)
+  float s0 = 1.6 * u_cloudH, s = s0;
   vec3 q0 = b * (u_Rg / s0), q = q0, d, G = vec3(0.0);
   float z = 0.0, n = 0.0, all = 0.0, v0 = 0.0;
   for (int k = 0; k < 5; k++) {
     // (A size comes in slowly: whole once its lumps are some eight dots of the screen wide. And none stands far
     // under its middle: the deep hollows between three lumps would show in thick cloud as dark dots.)
-    // (Over the Earth's photograph the larger the stronger, whatever the form: its small clouds are not told apart.)
-    float a = mix(CLOUD_HEAPS[k], CLOUD_DECK[k], max(form, 1.0 - u_cloudMade)), w = k < most ? 1.0 - smoothstep(0.12, 0.5, foot / s) : 0.0;
+    float a = mix(CLOUD_HEAPS[k], CLOUD_DECK[k], form), w = k < most ? 1.0 - smoothstep(0.12, 0.5, foot / s) : 0.0;
     if (w > 0.0) {
       float v = (1.138 - cloudCells2(q, d).x) / 0.439;
       if (v > -1.5) G += (w * a * 11.85 / s) * d;
@@ -807,56 +829,51 @@ vec3 cloudLow(vec3 b, vec4 said, vec4 wind, float foot, int most, out vec3 slope
     s /= 2.4; q = q.yzx * 2.4 + 7.31; G = G.yzx;
   }
   G = G.yzx;
-  // (The Earth's photograph says how bright a place's cloud is, not how much of the sky it fills: there the share is
-  // the photograph's own number, whatever the form.)
-  float cover = mix(L, smoothstep(0.02, 0.45, L), form * u_cloudMade), open = smoothstep(0.1, 0.45, wind.w) * (1.0 - form), seam = 0.0;
+  float cover = mix(L, smoothstep(0.02, 0.45, L), form), open = smoothstep(0.1, 0.45, wind.w) * (1.0 - form), seam = 0.0;
+  // (D1086: where the picture's cloud ends its fields end: walls thinner and thinner, the last clouds soft. Half of the
+  // walls clouded to the last, they were cut off there along straight lines.)
+  float ends = smoothstep(0.003, 0.08, L);
   // Cells some 40 km across (their walls bent, so that none is a straight line). Open cells: cloud on the walls, as
   // wide as the clear middles whatever the field's share (the walls of a thin field are broken, not thin; wider
   // here, narrower there, by the largest lumps). (The measure grows by some five for a cell's width from a wall.)
-  if (u_cloudMade > 0.5 && most > 1 && (open > 0.02 || form > 0.02)) {
+  if (open > 0.02 || form > 0.02) {
     float wc = 1.0 - smoothstep(0.25, 0.5, foot / (3.2 * s0));
     if (wc > 0.0) {
       float u = cloudCells2((q0.zxy + 0.4 * sin(q0 * 0.9 + 1.3) + 0.25 * sin(q0.yzx * 2.1 + 4.1)) / 3.2 + 3.1, d).y;
-      cover = mix(cover, min(0.9, (0.5 + 1.6 * cover) * (1.0 - smoothstep(0.3, 1.3, u + 0.3 * v0))), wc * open);
+      cover = mix(cover, min(0.9, (0.5 + 1.6 * cover) * ends * (1.0 - smoothstep(0.3, 1.3, u + 0.3 * v0))), wc * open);
       seam = wc * form * (1.0 - smoothstep(0.0, 0.45, u + 0.1 * v0));
     }
   }
   // Heaps gathered, in soft groups some 25 km across: their share of the sky two to three times the picture's in a
   // group's middle, a third between groups; the picture's on the whole. (Real fields of heaps are groups and gaps.)
-  // (An invented planet's alone: where the Earth's clouds are, its photograph says.)
-  float loose = most > 1 ? u_cloudMade * 0.9 * (1.0 - form) * (1.0 - 0.5 * open) * (1.0 - smoothstep(0.12, 0.5, foot / (1.8 * s0))) : 0.0;
-  if (loose > 0.01) cover = min(0.97, cover * exp(loose * 3.6 * gnoise(q0 * 0.55 + 11.3) - 0.5 * loose * loose));
+  float loose = 0.9 * (1.0 - form) * (1.0 - 0.5 * open) * (1.0 - smoothstep(0.12, 0.5, foot / (1.8 * s0)));
+  if (loose > 0.01) cover = min(0.97, cover * exp(loose * 3.6 * cloudSoft(q0 * 0.55 + 11.3) - 0.5 * loose * loose));
   // Rows along the wind: where the place lies across the wind's lines, counted so finely that the rows are some four
   // km apart (a whole number of rows to a round, so that they break nowhere; two counts blended between); uneven
   // (every second row stronger here, weaker there) and wandering a little with the largest lumps.
-  float rows = 0.0, row = 0.0, wr = 0.0;
-  if (u_cloudMade > 0.5) {
-    rows = 0.7 * wind.y * smoothstep(1.0, 3.0, wind.z) * (1.0 - form) * (1.0 - open) * (1.0 - smoothstep(0.45, 0.85, L)) * smoothstep(-0.8, 0.6, v0);
-    if (rows > 0.01) {
-      float round = ${FLOW_ROUND.toFixed(1)} * cloudTexel() / max(wind.z, 0.5), e = clamp(log2(round / (0.5 * u_cloudH)), 0.0, 10.0), k0 = floor(e), m0 = exp2(k0);
-      float phase = 6.2831853 * wind.x, mixed = smoothstep(0.3, 0.7, e - k0);
-      // (Rows come in where their heaps do: whole once a row is some ten dots of the screen apart, none under four.
-      // Drawn at fewer, with the small heaps along them too small to show, they stood as bare lines hung from lump to
-      // lump, like scales: the Windows check's own picture, D1083.)
-      wr = most > 1 ? 1.0 - smoothstep(0.1, 0.25, foot * m0 * (1.0 + mixed) / round) : 0.0;
-      row = mix(0.8 * cos(m0 * phase + 1.6 * v0) + 0.6 * cos(0.5 * m0 * phase + 2.3 * v0 + 2.0), 0.8 * cos(2.0 * m0 * phase + 1.6 * v0) + 0.6 * cos(m0 * phase + 2.3 * v0 + 2.0), mixed);
-    }
+  float row = 0.0, wr = 0.0;
+  float rows = 0.7 * wind.y * smoothstep(1.0, 3.0, wind.z) * (1.0 - form) * (1.0 - open) * (1.0 - smoothstep(0.45, 0.85, L)) * smoothstep(-0.8, 0.6, v0);
+  if (rows > 0.01 && foot < ROWS_FROM * u_cloudH) {
+    float round = ${FLOW_ROUND.toFixed(1)} * highTexel() / max(wind.z, 0.5), e = clamp(log2(round / (0.5 * u_cloudH)), 0.0, 10.0), k0 = floor(e), m0 = exp2(k0);
+    float phase = 6.2831853 * wind.x, mixed = smoothstep(0.3, 0.7, e - k0);
+    // (Rows come in where their heaps do: whole once a row is some ten dots of the screen apart, none under four.
+    // Drawn at fewer, with the small heaps along them too small to show, they stood as bare lines hung from lump to
+    // lump, like scales: the Windows check's own picture, D1083.)
+    wr = 1.0 - smoothstep(0.1, 0.25, foot * m0 * (1.0 + mixed) / round);
+    row = mix(0.8 * cos(m0 * phase + 1.6 * v0) + 0.6 * cos(0.5 * m0 * phase + 2.3 * v0 + 2.0), 0.8 * cos(2.0 * m0 * phase + 1.6 * v0) + 0.6 * cos(m0 * phase + 2.3 * v0 + 2.0), mixed);
   }
   // (What is drawn of the sum, in its spread; and the spread of what is too small to draw.)
   float whole = sqrt(all * (1.0 + 0.5 * rows * rows));
   float zv = (z + sqrt(all) * rows * wr * row) / whole;
   float hid = sqrt(max(all - n + 0.5 * all * rows * rows * (1.0 - wr * wr), 0.0)) / whole;
   G /= whole;
-  // (How sharply a cloud ends. An invented planet's: sharply, a heap's edge a little softer than a deck's. Over the
-  // Earth's photograph the lumps only make its cloud thicker here and thinner there, softly: the photograph is a
-  // picture of brightness, and what it shows as half bright is as often thin cloud as broken cloud. What the lumps
-  // lose in sharpness they lose in strength, so that the share stays the picture's. Its broken cloud ends a
-  // little more sharply than its sheets.)
-  float least = u_cloudMade > 0.5 ? mix(0.16, 0.07, form) : mix(0.7, 0.9, form);
+  // (How sharply a cloud ends: a heap's edge a little softer than a deck's. What the lumps lose in sharpness they lose
+  // in strength, so that the share stays the picture's.)
+  float least = mix(0.16, 0.07, form);
   if (hid < least) { zv *= sqrt((1.0 - least * least) / max(1.0 - hid * hid, 1e-3)); hid = least; }
   float over = zv - cloudLevel(clamp(cover, 0.01, 0.985));
   float P = smoothstep(-2.0, 2.0, over / hid), seen = 1.0 - hid * hid;
-  P *= mix(1.0, 0.5 + 0.5 * smoothstep(0.0, 0.6, over), u_cloudMade * seen * (1.0 - form));
+  P *= mix(1.0, 0.5 + 0.5 * smoothstep(0.0, 0.6, over), seen * (1.0 - form)) * smoothstep(0.003, 0.02, L);
   // Heaps: domes, white where thick. A deck: a flat top with soft lumps, its seams lower and darker.
   float fall = exp(-max(over, 0.0) / 0.8), lump = clamp(0.5 * zv, -1.0, 1.0);
   float hH = mix(0.6, 1.0 - fall, seen), hD = (0.82 + 0.18 * lump) * (1.0 - 0.25 * seam);
@@ -1051,12 +1068,12 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
   vec3 straight = vec3(0.0), skyE = vec3(0.0), mirror = vec3(0.0);
 #ifdef DEEP
   // (Clouds with height, D1081, close in: the first sun's shadow as one star's; the others' by the picture, as from afar.)
-  float deep = u_cloudDeep > 0.5 && u_cloudNear > 0.5 && (u_kind == 0 || u_kind == 5) && u_hasClouds > 0.5 ? cloudDeepAt(foot) : 0.0, under = 1.0;
+  float deep = (u_kind == 0 || u_kind == 5) && u_hasClouds > 0.5 ? cloudDeepAt(foot) : 0.0, under = 1.0;
   cloudOver = deep < 1.0 ? cloudAt(b) : -1.0;
   if (deep > 0.0 && u_cloudFine > 0.75 && u_cloudShadow > 0.0 && dot(n, l) > -0.2) {
     vec3 x1 = x + l * cloudReach(r, dot(n, l), 0.2 * u_cloudH), n1 = normalize(x1), sl;
     vec2 uv1 = lonlatUV(u_pFrame * n1);
-    float lit = (1.0 - cloudLow(u_pFrame * n1, cloudSaidLow(uv1, cloudLod(foot)), cloudWind(uv1), footV, 5, sl).x) * cloudLit(x, l, 0.0, footV);
+    float lit = (1.0 - cloudLow(u_pFrame * n1, cloudSaid(uv1, cloudLod(foot)), cloudWindFor(uv1, footV), footV, 5, sl).x) * cloudLit(x, l, 0.0, footV);
     under = 1.0 - min(1.0, 1.7 * u_cloudShadow) * (1.0 - lit);
   } else deep = 0.0;
 #else
@@ -1125,7 +1142,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
 #ifdef DEEP
   // (D1082) Where the clouds have their height whole (close in), the clouds as from afar are not read: neither the
   // cover over the point (the night's lights ask for it themselves: under 0 here means not read) nor their shadow.
-  float deep = u_cloudDeep > 0.5 && u_cloudNear > 0.5 && (u_kind == 0 || u_kind == 5) && u_hasClouds > 0.5 ? cloudDeepAt(foot) : 0.0;
+  float deep = (u_kind == 0 || u_kind == 5) && u_hasClouds > 0.5 ? cloudDeepAt(foot) : 0.0;
   cloudOver = deep < 1.0 ? cloudAt(b) : -1.0;
 #else
   cloudOver = cloudAt(b);
@@ -1139,17 +1156,15 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
     if (deep < 1.0 || onMove) {
 #endif
     float cs = cloudAt(bs);
+#ifndef DEEP
     // (D1061) Close in, the shadows of the clouds as they are drawn there. (The picture is read outside the
     // branch and the fine shapes, which read no picture, inside it: so the card keeps it a branch, and a place seen
     // from afar pays nothing for them.)
     bool fine = (u_kind == 0 || u_kind == 5) && u_hasClouds > 0.5 && u_cloudFine > 0.75 && cloudNear(foot) > 0.0;
-#ifdef DEEP
-    // (Where clouds have any of their height, the shapes of D1061 are left out: the real Earth's alone now.)
-    fine = fine && deep <= 0.0;
-#endif
     vec2 ck = vec2(0.0);
     if (fine) ck = cloudKindAt(bs);
     if (fine && ck.x > 0.0) cs = cloudFine(bs, ck.x, ck.y, foot);
+#endif
     shadow = 1.0 - u_cloudShadow * cs;
 #ifdef DEEP
     }
@@ -1159,7 +1174,7 @@ vec3 shadeGround(vec3 x, vec3 rd, vec3 l, out float cloudOver) {
       float footV = foot / sqrt(max(abs(dot(rd, n)), 0.05));
       vec3 x1 = x + l * cloudReach(r, muS, 0.2 * u_cloudH), n1 = normalize(x1), sl;
       vec2 uv1 = lonlatUV(u_pFrame * n1);
-      float lit = (1.0 - cloudLow(u_pFrame * n1, cloudSaidLow(uv1, cloudLod(foot)), cloudWind(uv1), footV, 5, sl).x) * cloudLit(x, l, 0.0, footV);
+      float lit = (1.0 - cloudLow(u_pFrame * n1, cloudSaid(uv1, cloudLod(foot)), cloudWindFor(uv1, footV), footV, 5, sl).x) * cloudLit(x, l, 0.0, footV);
       shadow = mix(shadow, 1.0 - min(1.0, 1.7 * u_cloudShadow) * (1.0 - lit), deep);
     }
 #endif
@@ -1245,6 +1260,19 @@ float ringDensity(float r) {
 // lit and its shaded side, D1061; 0 where it lies flat.)
 // (D1081) high 1: xc is the cloud's own top, at its true height: nothing is lifted or leant by rule (D1072's stand-in
 // for height is for the picture from afar alone); lit: how much of its star's light reaches it past other cloud.
+#ifdef DEEP
+// (D1086) But at a low star (all of it under 5 degrees, none from 14.5, as D1072's rule) clouds with height lean too: their
+// lumps are drawn as slopes on a level cloud, none before another, so the sides they show the eye are D1072's (side: how
+// much more, or less, those face the star). And light wanders in a cloud, comes round a lump and through what is thin: the
+// lower the star, the less a cloud's own slopes and other cloud's shade tell, and its shaded sides against the light; and
+// what stands up from a rough cloud catches more of a grazing light than a level one. As matt slopes they were crumpled
+// foil in such a light, and grey.
+float lowStar(float mu) { return 1.0 - smoothstep(0.08, 0.25, mu); }
+float lowTilt(float tilt, float side, float mu, float high) {
+  float own = lowStar(mu) * high;
+  return tilt * (1.0 - ${(1 - LOW_SLOPES).toFixed(2)} * own) + lowStar(mu) * (1.0 - high) * side + own * (max(side, ${LOW_AGAINST.toFixed(2)} * side) + ${LOW_ROUGH.toFixed(2)});
+}
+#endif
 vec3 shadeCloud(vec3 xc, vec3 rd, vec3 l, float c, float tilt, float high, float lit) {
   vec3 n = normalize(xc);
   float r = length(xc), mu = dot(n, l);
@@ -1262,7 +1290,12 @@ vec3 shadeCloud(vec3 xc, vec3 rd, vec3 l, float c, float tilt, float high, float
   // with shapes only: a hothouse's even deck of haze has no bumps, and its edge fades as Venus's does.)
   vec3 eh = -rd - dot(-rd, n) * n;
   float lean = min(1.0, 0.3 * length(eh) / max(dot(-rd, n), 0.05)) * step(0.5, u_hasClouds);
+#ifdef DEEP
+  tilt = lowTilt(tilt, (mu + lean * dot(eh, l) / max(length(eh), 1e-4)) / sqrt(1.0 + lean * lean) - mu, mu, high);
+  lit = mix(lit, 1.0, ${(1 - LOW_SHADE).toFixed(2)} * lowStar(mu) * high);
+#else
   tilt += edge * ((mu + lean * dot(eh, l) / max(length(eh), 1e-4)) / sqrt(1.0 + lean * lean) - mu);
+#endif
   vec3 sunT = u_atmo > 0.5 ? transmittance(rt, sunMu(rt, mu)) : vec3(1.0);
   float ecl = moonEclipse(xc);
   float vis = aboveHorizon(rt, mu) * ecl;
@@ -1291,7 +1324,11 @@ vec3 cloudSuns(vec3 xc, vec3 rd, float c, vec3 nc, float high, int from) {
     float ang = u_sunP[i].w, mu = dot(n, lm);
     if (mu < u_sunDusk[i]) continue;
     float edge = (1.0 - smoothstep(0.08, 0.25, mu)) * (1.0 - high), rt = r + edge * u_cloudH * (1.4 * c - 0.6), dip = dipOf(rt);
+#ifdef DEEP
+    float tilt = lowTilt(dot(nc, lm) - mu, (mu + lean * dot(eh, lm) / max(le, 1e-4)) / sqrt(1.0 + lean * lean) - mu, mu, high);
+#else
     float tilt = dot(nc, lm) - mu + edge * ((mu + lean * dot(eh, lm) / max(le, 1e-4)) / sqrt(1.0 + lean * lean) - mu);
+#endif
     float wrap = clamp((mu + tilt + 0.12) / 1.12, 0.0, 1.0), fwd = pow(max(dot(rd, lm), 0.0), 8.0) * 0.6;
     vec3 sunT = u_atmo > 0.5 ? transOf(rt, rhoOf(rt), muOf(dip, mu, ang)) : vec3(1.0);
     sum += u_sunEs[i].rgb * (sunT * (aboveOf(dip, mu, ang) * 0.9 / PI * (wrap * body + fwd)) + (u_atmo > 0.5 ? scatOf(i, r, mu) * PI * 0.5 : vec3(0.0)));
@@ -1661,7 +1698,8 @@ vec4 ringAt(Hit h, vec3 rd, vec3 l, out float tr) {
 // (D1081) What is seen along the eye's line through clouds with height, over Lb (what lies behind them). tcH, cpH:
 // where the line meets the high sheet's height (sphere's answers); foot: a dot of the screen there (km). On the move
 // (a quick picture) the cloud is not lit here but handed back, to be lit once with the cloud as from afar: xQ where
-// it stands, inQ how much it hides, how thick it is, how its top leans toward the star.
+// it stands, inQ how much it hides, how thick it is, how its top leans toward the star. (D1088: its shapes are those of
+// the picture at rest but for the two smallest lumps, so that nothing changes its form when the eye comes to rest.)
 vec3 cloudsDeep(Hit h, vec3 rd, vec3 l, vec3 Lb, vec2 tcH, vec3 cpH, float foot, out vec3 xQ, out vec3 inQ) {
   float zh = cloudHighKm(), zb = cloudBaseKm(), Rh = u_Rg + zh;
   bool sharp = u_cloudFine > 0.75;
@@ -1676,24 +1714,63 @@ vec3 cloudsDeep(Hit h, vec3 rd, vec3 l, vec3 Lb, vec2 tcH, vec3 cpH, float foot,
   uvz.x -= floor(uvz.x - uva.x + 0.5);
   // (On the move the picture is read at whole levels of its fineness, which costs the card less.)
   float cosv = abs(dot(rd, na)), footV = foot / sqrt(max(cosv, 0.05)), lodS = sharp ? cloudLod(foot) : floor(cloudLod(foot) + 0.5);
-  float ra2 = dot(xa, xa), xd = dot(xa, d), dd = max(dot(d, d), 1e-9), run = sqrt(dd * max(1.0 - cosv * cosv, 0.0));
+  // The high sheet, where the line entered (read a little softly: a sheet's edge is no step): thick and thin in soft
+  // lumps of three sizes, and drawn out in strands along the wind (by lot across the wind's lines, of three widths,
+  // some five km the widest), which also fray its thin edge; a veil one sees through where it is thin.
+  float sheet = cloudSaid(uva, sharp ? lodS + 0.7 : lodS + 1.0).z;
+  vec4 wa = vec4(0.0, 0.0, -1.0, 0.0);
+  if (sheet > 0.003) {
+    float sF = 2.5 * u_cloudH, w = 1.0 - smoothstep(0.3, 0.6, footV / sF);
+    if (w > 0.0) {
+      vec3 bq = u_pFrame * na * (u_Rg / sF);
+      float soft = 2.4 * cloudSoft(bq + 3.7), strand = 0.0, wander = 0.5 * soft;
+      if (3.1 * footV < 0.5 * sF) soft += 1.4 * (1.0 - smoothstep(0.25, 0.5, 3.1 * footV / sF)) * cloudSoft(bq.yzx * 3.1 + 9.1);
+      if (9.6 * footV < 0.5 * sF) soft += 0.9 * (1.0 - smoothstep(0.25, 0.5, 9.6 * footV / sF)) * cloudSoft(bq.zxy * 9.6 + 5.3);
+      // (On the move the strands are given up sooner, while they are still some dots wide: reading the wind's lines costs more
+      // than all else of the sheet.)
+      float shown = sharp ? step(footV, 0.42 * u_cloudH) : 1.0 - smoothstep(0.1, 0.2, footV / u_cloudH);
+      if (shown > 0.0) wa = cloudWind(uva);
+      float along = shown * smoothstep(1.0, 3.0, wa.z);
+      if (along > 0.01) {
+        float round = ${FLOW_ROUND.toFixed(1)} * highTexel() / max(wa.z, 0.5), e = clamp(log2(round / (0.6 * u_cloudH)), 0.0, 9.0), k0 = floor(e), m0 = exp2(k0), f = e - k0;
+        // (A strand shows once it is some dots wide, wanders with the largest soft lumps, and comes and goes along its
+        // length. Each width wanders by itself as far: else the strands do not meet where their count doubles with the
+        // wind's speed, and a thick sheet had a crack along that line. Wandering with the small lumps too, their edges
+        // were torn like foil. D1086.)
+        float u = wa.x * m0, fw = footV * m0 / round;
+        if (fw < 0.35) strand = (1.0 - f) * (1.0 - smoothstep(0.15, 0.35, fw)) * cloudStrand(u + wander, m0);
+        if (fw < 0.175) strand += (0.6 * (1.0 - f) + f) * (1.0 - smoothstep(0.15, 0.35, 2.0 * fw)) * cloudStrand(2.0 * u + wander, 2.0 * m0);
+        if (fw < 0.0875) strand += 0.6 * f * (1.0 - smoothstep(0.15, 0.35, 4.0 * fw)) * cloudStrand(4.0 * u + wander, 4.0 * m0);
+        strand *= along * smoothstep(-1.2, 0.6, soft);
+      }
+      // (A thin sheet is patchy, a thick one even.)
+      sheet = max(0.0, sheet * (1.0 + w * (mix(0.6, 0.2, min(1.0, sheet)) * soft + 0.45 * strand)));
+    }
+  }
+  float gsx = dFdx(sheet), gsy = dFdy(sheet);
+  // (How much the sheet hides. A thick one hides all that is under it, a storm's shield, an anvil: nothing under it is
+  // reckoned. A thin one is a veil.)
+  float c = clamp(sheet, 0.0, 0.999), aS = sheet > 0.003 ? min(1.0, (1.0 - pow(1.0 - c, 2.2 / max(cosv, 0.12))) / 0.985) : 0.0;
   // How high the low cloud's top stands where the line goes under it. Looking down: where the line leaves. Looking
   // along: eight steps down the line, each asking the picture (as coarsely as the steps are long) how high the top
   // stands under it; where the line first goes under a top, the place between the two steps (so a tower stands
   // before what lies behind it).
+  float ra2 = dot(xa, xa), xd = dot(xa, d), dd = max(dot(d, d), 1e-9), run = sqrt(dd * max(1.0 - cosv * cosv, 0.0));
   float sHit = -1.0;
   vec4 saidZ = vec4(0.0);
-  if (sharp && run > 1.5 * cloudTexel()) {
-    float lodM = ceil(max(lodS, cloudLod(run / 8.0))), sPrev = 0.0, dPrev = zh - cloudSaid(uva, lodM).w * zh;
-    for (int i = 1; i <= 8; i++) {
-      float sI = float(i) / 8.0;
-      float dv = sqrt(ra2 + 2.0 * sI * xd + sI * sI * dd) - u_Rg - cloudSaid(mix(uva, uvz, sI), lodM).w * zh;
-      if (sHit < 0.0 && dv <= 0.0) sHit = mix(sPrev, sI, clamp(dPrev / max(dPrev - dv, 1e-6), 0.0, 1.0));
-      sPrev = sI; dPrev = dv;
+  if (aS < 1.0) {
+    if (sharp && run > 1.5 * highTexel()) {
+      float lodM = ceil(max(lodS, cloudLod(run / 8.0))), sPrev = 0.0, dPrev = zh - cloudTopKm(cloudSaid(uva, lodM));
+      for (int i = 1; i <= 8; i++) {
+        float sI = float(i) / 8.0;
+        float dv = sqrt(ra2 + 2.0 * sI * xd + sI * sI * dd) - u_Rg - cloudTopKm(cloudSaid(mix(uva, uvz, sI), lodM));
+        if (sHit < 0.0 && dv <= 0.0) sHit = mix(sPrev, sI, clamp(dPrev / max(dPrev - dv, 1e-6), 0.0, 1.0));
+        sPrev = sI; dPrev = dv;
+      }
+    } else {
+      saidZ = cloudSaid(uvz, lodS);
+      if (saidZ.x > 0.003) sHit = 1.0;
     }
-  } else {
-    saidZ = cloudSaid(uvz, lodS);
-    if (saidZ.w * zh > zb) sHit = 1.0;
   }
   // The low cloud there. (Its lumps stand at their own heights under the top the picture says: read where the line
   // is at the height of their middle.)
@@ -1704,10 +1781,10 @@ vec3 cloudsDeep(Hit h, vec3 rd, vec3 l, vec3 Lb, vec2 tcH, vec3 cpH, float foot,
     float disc = xd * xd - dd * (ra2 - rMid * rMid), sAt = clamp(disc > 0.0 ? (-xd - sqrt(disc)) / dd : -xd / dd, sHit, 1.0);
     vec2 uvh = mix(uva, uvz, sAt);
     nh = normalize(xa + sAt * d);
-    // (On the move: what the picture said where the line leaves, read once.)
-    vec4 saidH = sharp ? cloudSaidLow(uvh, lodS) : saidZ;
-    // (On the move: the largest lumps alone, and none where the clouds do not yet have their height whole.)
-    low = cloudLow(u_pFrame * nh, saidH, sharp ? cloudWind(uvh) : vec4(0.0), footV, sharp ? 5 : (cloudDeepAt(foot) >= 1.0 ? 1 : 0), slope);
+    // (On the move: what the picture said where the line leaves, read once; and the wind the sheet over it has read.)
+    vec4 saidH = sharp ? cloudSaid(uvh, lodS) : saidZ;
+    if (sharp || wa.z < 0.0) wa = cloudWindFor(uvh, footV);
+    low = cloudLow(u_pFrame * nh, saidH, wa, footV, sharp ? 5 : 3, slope);
     topH = saidH.w * zh;
   }
   vec3 col = Lb, xt = nh * (u_Rg + low.y);
@@ -1728,50 +1805,25 @@ vec3 cloudsDeep(Hit h, vec3 rd, vec3 l, vec3 Lb, vec2 tcH, vec3 cpH, float foot,
 #endif
     }
   }
-  // The high sheet, where the line entered (read a little softly: a sheet's edge is no step): thick and thin in soft
-  // lumps of two sizes, and drawn out in strands along the wind (by lot across the wind's lines, of three widths,
-  // some five km the widest), which also fray its thin edge; a veil one sees through where it is thin.
-  float sheet = cloudSaid(uva, sharp ? lodS + 0.7 : lodS + 1.0).z;
-  if (sheet > 0.003) {
-    float sF = 2.5 * u_cloudH, w = 1.0 - smoothstep(0.3, 0.6, footV / sF);
-    if (w > 0.0 && sharp) {
-      vec3 bq = u_pFrame * na * (u_Rg / sF);
-      float soft = 2.4 * gnoise(bq + 3.7), strand = 0.0;
-      {
-        soft += 1.4 * (1.0 - smoothstep(0.25, 0.5, 3.1 * footV / sF)) * gnoise(bq.yzx * 3.1 + 9.1) + 0.9 * (1.0 - smoothstep(0.25, 0.5, 9.6 * footV / sF)) * gnoise(bq.zxy * 9.6 + 5.3);
-        vec4 wa = cloudWind(uva);
-        float along = wa.y * smoothstep(1.0, 3.0, wa.z);
-        if (along > 0.01) {
-          float round = ${FLOW_ROUND.toFixed(1)} * cloudTexel() / max(wa.z, 0.5), e = clamp(log2(round / (0.6 * u_cloudH)), 0.0, 9.0), k0 = floor(e), m0 = exp2(k0), f = e - k0;
-          // (A strand shows once it is some dots wide, wanders with the soft lumps, and comes and goes along its length.)
-          float u = wa.x * m0 + 0.5 * soft, fw = footV * m0 / round;
-          strand = along * smoothstep(-1.2, 0.6, soft) * ((1.0 - f) * (1.0 - smoothstep(0.15, 0.35, fw)) * cloudStrand(u, m0)
-            + (0.6 * (1.0 - f) + f) * (1.0 - smoothstep(0.15, 0.35, 2.0 * fw)) * cloudStrand(2.0 * u, 2.0 * m0)
-            + 0.6 * f * (1.0 - smoothstep(0.15, 0.35, 4.0 * fw)) * cloudStrand(4.0 * u, 4.0 * m0));
-        }
-      }
-      // (A thin sheet is patchy, a thick one even.)
-      sheet = max(0.0, sheet * (1.0 + w * (mix(0.6, 0.2, min(1.0, sheet)) * soft + 0.45 * strand)));
-    }
-  }
-  float gsx = dFdx(sheet), gsy = dFdy(sheet);
-  if (!sharp) {
-    // (On the move the low cloud and the sheet are one cloud, where the more of the two stands.)
-    float aS = sheet > 0.003 ? 1.0 - pow(1.0 - clamp(sheet, 0.0, 0.999), 2.2 / max(cosv, 0.12)) : 0.0, aL = low.x * (1.0 - aS), a = aS + aL;
-    if (a > 0.0) { xQ = aS > aL ? xa : xt; inQ = vec3(a, (aS * (0.6 + 0.4 * min(sheet, 1.0)) + aL * low.z) / a, aS > aL ? 0.0 : tiltL); }
-  } else if (sheet > 0.003) {
+  float tilt = 0.0;
+  if (aS > 0.0) {
     vec3 px = dFdx(xa), py = dFdy(xa), ax = cross(py, na), ay = cross(na, px);
-    float det = dot(px, ax), tilt = 0.0;
+    float det = dot(px, ax);
     if (abs(det) > 1e-9) {
-      vec3 sl = (gsx * ax + gsy * ay) / det * (0.35 * u_cloudH);
+      // (The thicker, the flatter its top.)
+      vec3 sl = (gsx * ax + gsy * ay) / det * (0.35 * u_cloudH * mix(1.0, 0.3, smoothstep(0.3, 1.0, sheet)));
       sl *= min(1.0, 1.5 / max(length(sl), 1e-6));
       tilt = dot(normalize(na - sl), l) - dot(na, l);
     }
-    float c = clamp(sheet, 0.0, 0.999);
-    // (A thick sheet hides what is under it: a storm's shield, an anvil. A thin one is a veil.)
-    col = mix(col, shadeCloud(xa, rd, l, 0.6 + 0.4 * c, tilt, 1.0, 1.0), 1.0 - pow(1.0 - c, 2.2 / max(cosv, 0.12)));
+  }
+  if (!sharp) {
+    // (On the move the low cloud and the sheet are one cloud, where the more of the two stands.)
+    float aL = low.x * (1.0 - aS), a = aS + aL;
+    if (a > 0.0) { xQ = aS > aL ? xa : xt; inQ = vec3(a, (aS * (0.6 + 0.4 * c) + aL * low.z) / a, (aS * tilt + aL * tiltL) / a); }
+  } else if (aS > 0.0) {
+    col = mix(col, shadeCloud(xa, rd, l, 0.6 + 0.4 * c, tilt, 1.0, 1.0), aS);
 #ifdef SUNS
-    col += (1.0 - pow(1.0 - c, 2.2 / max(cosv, 0.12))) * cloudSuns(xa, rd, 0.6 + 0.4 * c, na, 1.0, 1);
+    col += aS * cloudSuns(xa, rd, 0.6 + 0.4 * c, na, 1.0, 1);
 #endif
   }
   return col;
@@ -1816,7 +1868,7 @@ vec3 lightOf(Hit h, vec3 rd) {
     // (D1081) How far the clouds have height here: by a dot of the screen where the eye's line enters their heights.
     vec3 Lb0 = Lb, cpH = vec3(0.0); vec2 tcH = vec2(-1.0);
     float deep = 0.0, footH = 0.0;
-    if (u_cloudDeep > 0.5 && u_cloudNear > 0.5 && (u_kind == 0 || u_kind == 5) && u_hasClouds > 0.5) {
+    if ((u_kind == 0 || u_kind == 5) && u_hasClouds > 0.5) {
       tcH = sphere(u_pC, rd, u_Rg + cloudHighKm(), cpH);
       footH = tcH.x * 2.0 * u_tanHalf / u_res.y;
       if (tcH.x > 0.0 && tcH.x < h.tO) deep = cloudDeepAt(footH);
@@ -1838,17 +1890,16 @@ vec3 lightOf(Hit h, vec3 rd) {
       // (D1060, D1061) An invented planet's weather, and any cloud close in: read where the eye's line meets the
       // clouds' height (they stand over the ground), with their fine shapes, and lit by their own slopes (the
       // thicker the cloud the higher its top: toward the star its lit side, away from it its shaded side).
-      // (The fine shapes read no picture and are alone in their branch, as for the shadow.) (D1081, D1082: an
-      // invented planet's clouds close in have height, below; these shapes are then the real Earth's alone.)
+      // (The fine shapes read no picture and are alone in their branch, as for the shadow.) (D1081, D1087: not where the
+      // clouds close in have height, below: the two do not go together.)
       bool own = (u_kind == 0 || u_kind == 5) && u_hasClouds > 0.5 && (u_cloudMade > 0.5 || cloudNear(foot) > 0.0);
       vec3 bc = u_pFrame * normalize(xc);
       vec2 ck = vec2(0.0);
       if (own) ck = cloudKindAt(bc);
       float cf = ck.x;
-#ifdef DEEP
-      if (deep <= 0.0)
-#endif
+#ifndef DEEP
       if (own && cf > 0.0 && cloudNear(foot) > 0.0) cf = cloudFine(bc, cf, ck.y, foot);
+#endif
       vec3 nc = normalize(xc), px = dFdx(xc), py = dFdy(xc), ax = cross(py, nc), ay = cross(nc, px);
       float gx = dFdx(cf), gy = dFdy(cf), det = dot(px, ax);
 #ifdef SUNS
@@ -1917,6 +1968,8 @@ export interface SceneOptions {
  * (D1083) And three twins, each its kind with the clouds' height (the part `DEEP`): `inventedDeep`, `hotDeep`,
  * `allDeep`. That part takes the card long to prepare (Direct3D: three times a kind's own programs), so no kind holds
  * it: a twin is given to the card when a frame first comes close enough to want it, and draws once the card has it.
+ * (D1087: and once its own picture of the clouds is made. `allDeep`, the kit's alone, is without the sharper picture of one
+ * place: with it, it would read a 17th.)
  * (D1120) And `inventedSuns`, `hotSuns` (with their twins): an invented planet with two suns or more (the part `SUNS`: the
  * light of up to three and the faces of up to five, each by the same lines, in place of the one star's). Made only for a
  * world that has them: a world of one star is drawn by its kind's own programs, which hold none of it.
@@ -1932,7 +1985,7 @@ export const SCENE_PARTS: Record<SceneKind, ScenePart[]> = {
   all: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'DETAIL', 'MADE_UP'],
   inventedDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE'],
   hotDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
-  allDeep: ['MOON', 'LIGHTS', 'CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'DETAIL', 'MADE_UP'],
+  allDeep: ['MOON', 'LIGHTS', 'CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'MADE_UP'],
   inventedSuns: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
   hotSuns: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS', 'HEAT'],
   inventedSunsDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'SUNS'],
@@ -1942,7 +1995,7 @@ export const SCENE_PARTS: Record<SceneKind, ScenePart[]> = {
 export const DEEP_TWIN: Partial<Record<SceneKind, SceneKind>> = { invented: 'inventedDeep', hot: 'hotDeep', all: 'allDeep', inventedSuns: 'inventedSunsDeep', hotSuns: 'hotSunsDeep' };
 /** The pictures each part reads (the shader's names for them). */
 const PART_PICTURES: Record<ScenePart, Slot[]> = {
-  MOON: ['u_moonCol', 'u_moonNrm'], LIGHTS: ['u_night'], CLOUDS: ['u_clouds'], DEEP: [], RELIEF: ['u_nrm'], OVERLAY: ['u_overlay', 'u_ovDetail'],
+  MOON: ['u_moonCol', 'u_moonNrm'], LIGHTS: ['u_night'], CLOUDS: ['u_clouds'], DEEP: ['u_cloudsHigh'], RELIEF: ['u_nrm'], OVERLAY: ['u_overlay', 'u_ovDetail'],
   RINGS: ['u_ringTex'], SUN_PHOTO: ['u_sunTex'], STAR_FACE: [], SUNS: ['u_msMore'], DETAIL: ['u_detail'], MADE_UP: [], HEAT: ['u_heat', 'u_heatDay'],
 };
 /**

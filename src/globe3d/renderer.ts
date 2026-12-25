@@ -9,7 +9,7 @@
 //   - pictures sent to the card in slices across frames (P8, assets.ts calls `uploadSlices`).
 import {
   FULLSCREEN_VS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, FINAL_SUNS_FS, SCENE_PARTS, TRANS_LUT_W, TRANS_LUT_H, MS_LUT,
-  STARS_VS, STARS_FS, METER_FS, BALL_FS, airShader, compositeShader, scenePictures, DEEP_TWIN, type SceneOptions, type SceneKind,
+  STARS_VS, STARS_FS, METER_FS, BALL_FS, airShader, compositeShader, scenePictures, DEEP_TWIN, DEEP_ZONE, type SceneOptions, type SceneKind,
 } from './shaders.ts';
 import { starLight } from './assets.ts';
 import { FILM_EXPOSURE, besideStar, type Film } from './light.ts';
@@ -39,7 +39,7 @@ export interface Look {
 }
 
 /** The pictures a frame can use, by the shader's name for them. */
-export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_nrm' | 'u_overlay' | 'u_moonCol' | 'u_moonNrm' | 'u_stars' | 'u_sunTex' | 'u_ringTex' | 'u_detail' | 'u_ovDetail'
+export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_cloudsHigh' | 'u_nrm' | 'u_overlay' | 'u_moonCol' | 'u_moonNrm' | 'u_stars' | 'u_sunTex' | 'u_ringTex' | 'u_detail' | 'u_ovDetail'
   | 'u_heat' | 'u_heatDay' | 'u_msMore';
 
 /**
@@ -142,7 +142,7 @@ export interface Frame {
   cloudsMade?: true;
   /** (D1061) Close in, the Earth's cloud photograph gets fine shapes too (an invented planet's weather always has them). */
   cloudsFine?: true;
-  /** (D1081) Clouds with height close in (an invented planet's weather picture then has its two layers). */
+  /** (D1081) Clouds with height close in (an invented planet's weather; D1087: drawn once their own picture, `u_cloudsHigh`, is among `textures`). */
   cloudsDeep?: true;
   /**
    * (D1008) Hot ground's own light (with `scene: 'hot'` and the pictures `u_heat` and `u_heatDay`; heat.ts): the
@@ -318,6 +318,8 @@ export class GlobeRenderer {
   }
   /** (D1083) The twin the last frame wanted and was drawn without (the card was still preparing it). */
   private twinWanted: SceneKind | null = null;
+  /** (D1087) Whether the last frame was close enough to ask for its clouds' height, a little before it shows: the view then has their picture made. */
+  cloudsClose = false;
   /** (D1083) The kind of world whose programs drew the last frame. */
   drawnBy: SceneKind | null = null;
   /** (D1083) Whether the last frame was drawn without its clouds' height because the card is still preparing that part. */
@@ -329,12 +331,20 @@ export class GlobeRenderer {
     return true;
   }
   /**
-   * (D1082) Whether any dot of a picture so many dots high can be close enough for clouds with height: the nearest the
-   * eye's lines meet their heights is straight under the eye.
+   * (D1082) Whether a frame asks for clouds with height and any dot of it is close enough to show them (`ahead`: or would be,
+   * so many times nearer): the nearest the eye's lines meet their heights is straight under the eye. (D1087: by the dots of
+   * the picture shown, so that the move, the rest and a still from one place all have them or have them not.)
    */
-  private cloudsNear(f: Frame, IH: number): boolean {
+  cloudsNear(f: Frame, ahead = 1): boolean {
+    const twin = f.cloudsDeep && f.cloudsMade && !f.detail ? DEEP_TWIN[sceneOf(f)] : undefined;
+    if (!twin || this.scenes.get(twin)?.broken) return false;
     const c = f.planet.c, over = Math.max(Math.hypot(c[0], c[1], c[2]) - f.atmosphere.Rg - 1.4 * f.look.cloudH, 0);
-    return (over * 2 * Math.tan((f.camera.fov * Math.PI) / 360)) / IH < 0.9 * f.look.cloudH;
+    return (over * 2 * Math.tan((f.camera.fov * Math.PI) / 360)) / f.height < ahead * DEEP_ZONE[1] * f.look.cloudH;
+  }
+  /** (D1088) Whether its clouds will have height once the eye is closer: until then their picture is drawn as it is. */
+  private cloudsFlat(f: Frame): boolean {
+    const twin = f.cloudsDeep && f.cloudsMade && !f.detail ? DEEP_TWIN[sceneOf(f)] : undefined;
+    return !!twin && !this.scenes.get(twin)?.broken && !this.cloudsNear(f);
   }
 
   /** (D1010) Gives the card a kind's programs that may be wanted soon, beside the kind shown now: nothing waits for them. */
@@ -758,7 +768,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     if (this.msMore) texOf.u_msMore = this.msMore.tex;
     ['u_transLUT', 'u_msLUT', ...slots].forEach((name, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
-      if (name === 'u_clouds' || name === 'u_msMore') gl.bindTexture(gl.TEXTURE_2D_ARRAY, texOf[name] ?? this.blankLayers());
+      if (name === 'u_clouds' || name === 'u_cloudsHigh' || name === 'u_msMore') gl.bindTexture(gl.TEXTURE_2D_ARRAY, texOf[name] ?? this.blankLayers());
       else gl.bindTexture(gl.TEXTURE_2D, texOf[name] ?? this.blank);
       gl.uniform1i(u(name), i);
     });
@@ -769,8 +779,11 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     // (D1061) The clouds' fine shapes: whole in a sharp picture; in a quick one, drawn on the move, their largest
     // lumps alone and no fine shadows (one reckoning of the strewn points a place where the sharp picture has six:
     // the globe's pace comes first).
-    gl.uniform1f(u('u_cloudFine'), f.cloudsMade || f.cloudsFine ? (q.air > 0 ? 0.5 : 1) : 0);
-    gl.uniform1f(u('u_cloudDeep'), f.cloudsDeep && f.cloudsMade ? 1 : 0);
+    // (D1088) None of them where clouds have height close in and the eye is not yet that close: a still, whose dots are
+    // finer than the screen's, began them there, a mesh of round discs that the screen never showed.
+    gl.uniform1f(u('u_cloudFine'), (f.cloudsMade || f.cloudsFine) && !this.cloudsFlat(f) ? (q.air > 0 ? 0.5 : 1) : 0);
+    // (D1087) How many dots of the drawing make one of the picture shown: where the clouds' height begins goes by those.
+    gl.uniform1f(u('u_cloudDots'), IH / f.height);
     gl.uniform1f(u('u_hasOverlay'), has('u_overlay')); gl.uniform1f(u('u_hasMoonTex'), has('u_moonCol'));
     gl.uniform1f(u('u_hasStars'), has('u_stars')); gl.uniform1f(u('u_hasRingTex'), has('u_ringTex'));
     gl.uniform3fv(u('u_airglow'), f.look.airglow);
@@ -788,8 +801,6 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform1i(u('u_stepsMin'), Math.max(1, Math.min(q.steps, Math.round(q.stepsMin))));
     const p = f.planet;
     gl.uniform3fv(u('u_pC'), p.c); gl.uniformMatrix3fv(u('u_pFrame'), false, colMajor(p.frame)); gl.uniform3fv(u('u_pole'), p.pole);
-    // (D1082) From afar the scene does none of the work of clouds with height.
-    gl.uniform1f(u('u_cloudNear'), this.cloudsNear(f, IH) ? 1 : 0);
     gl.uniform1i(u('u_kind'), p.kind); gl.uniform1f(u('u_atmo'), f.atmosphere.on ? 1 : 0);
     gl.uniform3fv(u('u_sC'), f.sun.c); gl.uniform3fv(u('u_sP'), f.sun.p); gl.uniform3fv(u('u_sM'), f.sun.m);
     gl.uniform1f(u('u_Rs'), f.sun.R); gl.uniform3fv(u('u_sunE'), f.sun.E); gl.uniform3fv(u('u_sunL'), f.sun.L);
@@ -875,9 +886,13 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     let kind: SceneKind = this.everything ? 'all' : sceneOf(f);
     this.ready(kind, true);
     // (D1083) Clouds with height are drawn by the kind's twin, once the card has it: asked for when a frame first comes
-    // close enough to want it, and waited for only by a still (a picture to keep shows them from the first).
-    const twin = f.cloudsDeep && f.cloudsMade && this.cloudsNear(f, GlobeRenderer.sceneSize(f, q)[1]) ? DEEP_TWIN[kind] : undefined;
-    if (twin && this.twinReady(twin, q.scale >= 2)) { kind = twin; this.twinWanted = null; } else this.twinWanted = twin ?? null;
+    // close enough to want it, and waited for only by a still (a picture to keep shows them from the first). (D1087) Asked
+    // for from twice as far as it shows, and drawn once its own picture of the clouds is made too; from afar neither is.
+    const near = this.cloudsNear(f);
+    this.cloudsClose = near || this.cloudsNear(f, 2);
+    const twin = this.cloudsClose ? DEEP_TWIN[kind] : undefined, prepared = !!twin && this.twinReady(twin, near && q.scale >= 2);
+    this.twinWanted = twin && !prepared ? twin : null;
+    if (twin && prepared && near && f.textures.u_cloudsHigh) kind = twin;
     this.drawnBy = kind;
     const scene = this.scene(kind);
     const gl = this.gl;

@@ -326,8 +326,8 @@ try {
     // (D1062) An invented planet's own weather: its picture made by the card, its clouds in the picture. The weather's
     // own programs go through Direct3D only here. (A picture 2,048 dots wide: the runner's card is the processor, and
     // the picture is made a few rows a frame of the globe. Made-up months: warm, wet at the equator and in two belts.)
-    // (D1085) Told twice: its clouds as from afar alone (their picture of one layer), and with height (of two), whatever
-    // the app's own switch says.
+    // (D1085) Told twice: its clouds without their height, and with it, whatever the app's own switch says. (D1087: from afar
+    // both are drawn from the same picture, of one layer; close in those with height from a second, of two.)
     const tellWeather = (deep: boolean) => page.evaluate(async ([deep, weather]) => {
       const A = await import(new URL('globe3d.js', document.baseURI).href), g = (window as any).__globe;
       // (When its numbers are reckoned, when the card has its programs, when its picture is whole: looked at 20 times a second.)
@@ -350,6 +350,13 @@ try {
     }, [deep, checkWeather.toString()] as const).then(() => page.waitForFunction(() => (window as any).__weather.made > 0, undefined, { timeout: 600000, polling: 500 }));
     const toldWeather = () => page.evaluate(() => { const g = (window as any).__globe; return { told: g.weatherTold() as { shown: string; asked: number; drawn: number; storms: number } | null, T: (window as any).__weather as { asked: number; reckoned: number; prepared: number; made: number } }; });
     const share = (x: { n: number }, k: number) => (100 * k) / x.n;
+    /** The eye straight over the middle of its day, so many km up. */
+    const over = (km: number) => page.evaluate(async (km) => {
+      const A = await import(new URL('globe3d.js', document.baseURI).href), g = (window as any).__globe;
+      const f = g.frame(640, 360), m = f.planet.frame, sp = f.sun.p;
+      const own = [m[0] * sp[0] + m[1] * sp[1] + m[2] * sp[2], m[3] * sp[0] + m[4] * sp[1] + m[5] * sp[2], m[6] * sp[0] + m[7] * sp[1] + m[8] * sp[2]];
+      g.goTo(A.overPlace((Math.atan2(own[1], own[0]) * 180) / Math.PI, (Math.asin(own[2] / Math.hypot(own[0], own[1], own[2])) * 180) / Math.PI, km, 0, -90, 58), true);
+    }, km);
     await tellWeather(false); await sharp();
     const cloudy = await picture('weather'), weather = await toldWeather();
     await page.evaluate(() => (window as any).__globe.set({ clouds: false })); await sharp();
@@ -359,36 +366,37 @@ try {
     if (weather.told?.shown !== 'on') fail('an invented planet\'s weather was not made by the card');
     else if (Math.abs(weather.told.drawn - weather.told.asked) > 0.05) fail('the weather\'s picture does not cover as much of the sky as was asked');
     else if (cloudy.pale < clear.pale + 0.03 * cloudy.n) fail('the planet\'s clouds are not in the picture');
+    // (Close in without their height, to be held against below.)
+    await page.evaluate(() => (window as any).__globe.set({ clouds: true })); await over(410); await sharp();
+    const flat = await picture('weather-near-flat');
     // (D1085) The same with the clouds' height: from afar as much cloud as without it, no less and no more (once every clear
     // place came out as closed cloud through Direct3D alone, and a least by itself did not see it: D1084).
     await tellWeather(true); await sharp();
     const high = await picture('weather-height'), highTold = await toldWeather();
     log(`the same with its clouds' height, from afar: clouds ${highTold.told?.shown}, its picture whole after ${after(highTold.T, highTold.T.made)}; pale as cloud ${share(high, high.pale).toFixed(1)}% of the picture`);
     if (highTold.told?.shown !== 'on') fail('the weather with its clouds\' height was not made by the card');
-    else if (Math.abs(high.pale - cloudy.pale) > 0.02 * high.n) fail('from afar the planet is not as pale with its clouds\' height as without it');
+    else if (Math.abs(high.pale - cloudy.pale) > 0.02 * high.n) {
+      fail('from afar the planet is not as pale with its clouds\' height as without it');
+      // (What the card made of the weather, read back from it into the pictures kept: to be laid beside the test browser's.)
+      for (const line of await weatherOnCard(page, join(OUT, 'card'), WAYS)) log('read back from the card,', line);
+    }
     // (D1083) Close in, the planet's clouds have height. That part is in programs of its own (the kind's twin), given
     // to the card when the eye first comes close; the kind's own programs draw until the card has them. How long the
     // card takes over them, and that they then draw the picture. Then out again, as the steps after this expect.
-    const over = (km: number) => page.evaluate(async (km) => {
-      const A = await import(new URL('globe3d.js', document.baseURI).href), g = (window as any).__globe;
-      const f = g.frame(640, 360), m = f.planet.frame, sp = f.sun.p;
-      const own = [m[0] * sp[0] + m[1] * sp[1] + m[2] * sp[2], m[3] * sp[0] + m[4] * sp[1] + m[5] * sp[2], m[6] * sp[0] + m[7] * sp[1] + m[8] * sp[2]];
-      g.goTo(A.overPlace((Math.atan2(own[1], own[0]) * 180) / Math.PI, (Math.asin(own[2] / Math.hypot(own[0], own[1], own[2])) * 180) / Math.PI, km, 0, -90, 58), true);
-    }, km);
+    // (D1087) So is their picture made then. And there too about as much cloud as without their height: a clear sky is clear.
     {
       const deepFrom = Date.now();
       await over(410);
       const deepCame = await page.waitForFunction(() => /Deep$/.test(String((window as any).__globe.renderer.drawnBy)), undefined, { timeout: 240000, polling: 200 }).then(() => true, () => false);
       const deepAfter = (Date.now() - deepFrom) / 1000;
       await sharp();
-      await picture('weather-near');
+      const near = await picture('weather-near');
       const deepBy = await page.evaluate(() => { const R = (window as any).__globe.renderer; return { by: String(R.drawnBy), programs: (R.programs() as Array<{ name: string; done: boolean | null }>).filter((P) => /Deep/.test(P.name)).map((P) => `${P.name} ${P.done === null ? '(the card cannot say)' : P.done ? 'prepared' : 'not prepared'}`) }; });
-      log(`close in (410 km up), the clouds' height: drawn by the programs of the kind ${deepBy.by}, ${deepAfter.toFixed(1)} s after the eye came close; ${deepBy.programs.join(', ')}`);
+      log(`close in (410 km up), the clouds' height: drawn by the programs of the kind ${deepBy.by}, ${deepAfter.toFixed(1)} s after the eye came close; ${deepBy.programs.join(', ')}; pale as cloud ${share(near, near.pale).toFixed(1)}% of the picture, ${share(flat, flat.pale).toFixed(1)}% without their height`);
       if (!deepCame || !/Deep$/.test(deepBy.by)) fail('close in, the clouds\' height was not drawn by its own programs');
+      else if (Math.abs(near.pale - flat.pale) > 0.25 * near.n) fail('close in the sky is not about as clouded with the clouds\' height as without it');
       await over(2.6 * 6371); await sharp();
     }
-    // (D1085) What the card made of the weather, read back from it: into the pictures kept.
-    for (const line of await weatherOnCard(page, join(OUT, 'card'), WAYS)) log('read back from the card,', line);
     // (D1120) The planet with its weather between two suns: whole, its day golden on one side and white on the other; and
     // from low orbit with both suns before the eye, each with its own glare. Then one star again.
     await twoSuns(130);

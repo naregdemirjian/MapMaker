@@ -1,13 +1,14 @@
 // What a graphics card makes of an invented planet's weather, read back from it number by number (D1085): the clouds'
 // picture as src/globe3d/weather-gl.ts draws it, layer by layer and copy by copy (its smaller levels), and the numbers it
-// is worked out from. The Windows check (globe-direct3d.e2e.ts) runs it through Direct3D; run by itself, it does the same
-// in the test browser here, so that the two can be laid side by side (kit/clouds/card.py):
+// is worked out from. The Windows check (globe-direct3d.e2e.ts) does it through Direct3D when its planet is not as pale
+// with its clouds' height as without it; run by itself, it does the same in the test browser here (half a minute):
 //
 //   node --disable-warning=ExperimentalWarning e2e/globe-weather-card.ts <out>
 //
 // Written into <out>: <name>-<layer>-<level>.rgba.gz (the bytes on the card, four a dot), card.json (each level's size and
-// means, and what is counted of the numbers behind), weather.hlsl or whatever the card's own language is (the program's text
-// as the browser hands it on, where it says).
+// means, and what is counted of the numbers behind), <name>-weather.txt and <name>-evened.txt (the two programs' text as
+// the browser hands it to the card, where it says: Direct3D's own language on Windows). Two such folders side by side:
+// docs/research/globe/overhaul/kit/clouds/card.py.
 import type { Page } from 'playwright';
 import { build } from 'esbuild';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -120,12 +121,8 @@ export async function weatherOnCard(page: Page, out: string, ways: Way[], width 
   return said;
 }
 
-/** The program as it is; and as it was, where the clear sky's thickness could fall under nothing (D1085). */
-const BEFORE: Array<[string, string]> = [['  return max(y, 0.0);\n}', '  return y;\n}']];
-export const WAYS: Way[] = [
-  { name: 'plain', deep: false }, { name: 'height', deep: true }, { name: 'behind', deep: true, behind: true },
-  { name: 'plain-before', deep: false, change: BEFORE }, { name: 'height-before', deep: true, change: BEFORE }, { name: 'behind-before', deep: true, behind: true, change: BEFORE },
-];
+/** The picture of one layer (as from afar alone), the one of two (with height), and the numbers behind the second. */
+export const WAYS: Way[] = [{ name: 'plain', deep: false }, { name: 'height', deep: true }, { name: 'behind', deep: true, behind: true }];
 
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
   const { chromium } = await import('playwright');

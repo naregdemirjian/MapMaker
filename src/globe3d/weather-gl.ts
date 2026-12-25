@@ -13,7 +13,8 @@
 //             coarse byte and green the fine: the scene draws rows and strands along the wind from it, of any
 //             spacing, without a break; it is read dot by dot, not blended); blue: the wind's speed (of 51 m/s);
 //             alpha: how far the low cloud stands in open cells (cold air over a warmer sea).
-// It stands in the Earth's cloud photograph's place among the 16 pictures a program may read (D437): no more are read.
+// The plain picture stands in the Earth's cloud photograph's place among the 16 pictures a program may read (D437). The one
+// with layers is a second picture beside it (D1087), made once the eye comes close and read by the scene's twins alone.
 // Made in three goes: each kind of weather's own measure (so that they can be laid together on one scale), the order
 // of all places by it (so that the share of sky asked for is the share drawn), the picture.
 import { FIELD_H, FIELD_W, FLOW_ROUND, type WeatherFields } from './weather.ts';
