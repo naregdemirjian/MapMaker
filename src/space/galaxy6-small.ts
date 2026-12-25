@@ -26,5 +26,7 @@ export class Small6 {
     }).finally(() => { if (!--this.waiting) this.away = setTimeout(() => this.drop(), KEPT_MS); });
     this.last = next.catch(() => undefined); return next;
   }
+  /** How many are asked for and not made yet (tests). */
+  get asked(): number { return this.waiting; }
   private drop(): void { clearTimeout(this.away); if (!this.card.gl.isContextLost()) this.galaxy?.free(); this.galaxy = null; }
 }

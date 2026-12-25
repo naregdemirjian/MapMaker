@@ -233,6 +233,8 @@ export class Galaxy6 {
     if (!this.grounds.has(cells)) this.grounds.set(cells, had ? Promise.resolve(had) : askGround(s, courses, cells, this.stop.signal).then((g) => { if (cells === last.fine.ground) kept.ground = g; else kept.draftGround = g; return g; }));
     j.known = j.name === 'whole' ? kept.births : kept.births ?? kept.draftBirths; j.ground = this.grounds.get(cells)!; j.ground.then((g) => { j.have = g; told(); }, bad);
   }
+  /** What it is at and what is there for it, for the tests: the goal; each one left (its processor's part asked, there, failed); the stage of the making. */
+  get waits(): string { return `goal ${this.goal}; ${this.left.map((j) => `${j.name}${j.ground ? ' asked' : ''}${j.have || j.soft ? ' there' : ''}${j.failed ? ' failed' : ''}`).join(', ')}; ${this.making ? `making ${this.making.at}; ` : ''}${this.ready ? `ready ${this.ready.jobs.length} ${this.ready.jobs[0]?.kind} ${this.ready.jobs[0]?.ready ? this.ready.jobs[0].ready() : 'free'}` : ''}`; }
   /** Whether one is half made on the card. */
   get busy(): boolean { return !!this.making || !!this.ready; }
   /** How far all of it is (of 1). */
@@ -250,7 +252,8 @@ export class Galaxy6 {
   private make(ms: number, unit: (k: Kind6) => number): Parts6 {
     const j = this.left[0], parts: Parts6 = [];
     if (j?.failed && !this.next) throw j.failed;
-    if (!j || this.next || this.error || !(j.have || j.soft)) return parts;
+    // (D3023: a soft picture's maps are let go of once it is made: what was left to do on it then was never done, and the map waited for ever)
+    if (!j || this.next || this.error || !(j.have || j.soft || this.ready)) return parts;
     if (!this.making && !this.relighting) {
       const { s, ly } = this.plan, pc = (1000 * s.unit * RADIUS) / (0.46 * FIRST_HIGH), fine = j.fine as Fine6;
       this.making = j.soft ? new Soft6(this.card, s, j.soft, { ly, pc, fine: j.fine as Fine6Soft }) : new Making6(this.card, s, j.have!, { ...birthsWork(s, j.ground!, this.stop.signal, j.known?.of === this.ground ? undefined : j.known?.born), ...(j.known?.of === this.ground ? { known: j.known.born } : {}) }, { ly, pc, fine, close: !!fine.pieces });
