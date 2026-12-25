@@ -329,16 +329,20 @@ try {
       const own = [m[0] * sp[0] + m[1] * sp[1] + m[2] * sp[2], m[3] * sp[0] + m[4] * sp[1] + m[5] * sp[2], m[6] * sp[0] + m[7] * sp[1] + m[8] * sp[2]];
       g.goTo(A.overPlace((Math.atan2(own[1], own[0]) * 180) / Math.PI, (Math.asin(own[2] / Math.hypot(own[0], own[1], own[2])) * 180) / Math.PI, km, 0, -90, 58), true);
     }, km);
-    const deepFrom = Date.now();
-    await over(410);
-    const deepCame = await page.waitForFunction(() => /Deep$/.test(String((window as any).__globe.renderer.drawnBy)), undefined, { timeout: 240000, polling: 200 }).then(() => true, () => false);
-    const deepAfter = (Date.now() - deepFrom) / 1000;
-    await sharp();
-    await picture('weather-near');
-    const deepBy = await page.evaluate(() => { const R = (window as any).__globe.renderer; return { by: String(R.drawnBy), programs: (R.programs() as Array<{ name: string; done: boolean | null }>).filter((P) => /Deep/.test(P.name)).map((P) => `${P.name} ${P.done === null ? '(the card cannot say)' : P.done ? 'prepared' : 'not prepared'}`) }; });
-    log(`close in (410 km up), the clouds' height: drawn by the programs of the kind ${deepBy.by}, ${deepAfter.toFixed(1)} s after the eye came close; ${deepBy.programs.join(', ')}`);
-    if (!deepCame || !/Deep$/.test(deepBy.by)) fail('close in, the clouds\' height was not drawn by its own programs');
-    await over(2.6 * 6371); await sharp();
+    // (D1084: only where the app draws them so: they are switched off until their whiteness from afar is mended.)
+    if (!(await page.evaluate(() => !!(window as any).__globe.cloudsDeep))) log('close in, the clouds\' height: switched off in the app, not looked at');
+    else {
+      const deepFrom = Date.now();
+      await over(410);
+      const deepCame = await page.waitForFunction(() => /Deep$/.test(String((window as any).__globe.renderer.drawnBy)), undefined, { timeout: 240000, polling: 200 }).then(() => true, () => false);
+      const deepAfter = (Date.now() - deepFrom) / 1000;
+      await sharp();
+      await picture('weather-near');
+      const deepBy = await page.evaluate(() => { const R = (window as any).__globe.renderer; return { by: String(R.drawnBy), programs: (R.programs() as Array<{ name: string; done: boolean | null }>).filter((P) => /Deep/.test(P.name)).map((P) => `${P.name} ${P.done === null ? '(the card cannot say)' : P.done ? 'prepared' : 'not prepared'}`) }; });
+      log(`close in (410 km up), the clouds' height: drawn by the programs of the kind ${deepBy.by}, ${deepAfter.toFixed(1)} s after the eye came close; ${deepBy.programs.join(', ')}`);
+      if (!deepCame || !/Deep$/.test(deepBy.by)) fail('close in, the clouds\' height was not drawn by its own programs');
+      await over(2.6 * 6371); await sharp();
+    }
     // (D1061) What each part of a drawing costs the card to prepare: the programs as they are and with a part left
     // out, each prepared alone while nothing else is asked of the card, and timed to the end. (Each with a number of
     // its own written into it, so that none is taken from a store of programs prepared before.)

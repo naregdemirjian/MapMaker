@@ -349,6 +349,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   sheets, seen by the main session: storms, soft clouds from low orbit and open cells are better than before; at the
   day's edge the clouds are greyer than D1072's and like crumpled foil: 5b takes that up, since two sunsets are its
   first picture.
+- 25 December 2026, 01:40 UTC: **the clouds with height (3d) are switched off again, in the app nothing of them shows**
+  (D1084): on Windows an invented planet from afar came out far too white with them; cause not found. The user wants no
+  more usage on [the most able model]: 3d's session was stopped and the main session does the join. **Open for the next
+  cloud session**: find that cause first (D1084 says what must be so before they go on again), then their colour at the
+  day's edge.
 
 ## What the user asked for
 

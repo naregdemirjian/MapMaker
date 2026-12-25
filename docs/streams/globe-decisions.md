@@ -3,6 +3,19 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1084. Clouds with height switched off until their whiteness on Windows is mended (25 December 2026)
+
+**Why.** On Windows (Direct3D, run 51696913861) the check's invented planet, seen from afar, is far too white with the
+clouds' height on: 27 % of the picture pale where the check before (run 51645510933) had 7.6 %, land and sea hidden.
+Seen side by side by the main session (`weather.png` of both runs). In the test browser here the two look alike, so the
+fault is Direct3D's side of it: the weather's picture with two layers, or its reading from afar. **The cause is not found.**
+
+**What.** `CLOUD_HEIGHT_DEFAULT` is false: an invented planet's clouds are made and drawn as before step 3d, and no twin
+is prepared. The code stays, behind the switch. The Windows check looks at the height only where the app draws it.
+
+**To switch it on again**: the cause found, and the check's planet from afar as pale with the height as without it, on
+Windows. The check's old rule (clouds there, enough sky covered) did not see this: it needs a most as well as a least.
+
 ### D1111. Many bodies drawn in a trial, outside the app: suns, moons, shadows, neighbours' light (25 December 2026)
 
 **Why.** Step 5a, point B: before 5b and 5c build it, see whether it is worth having, and what it costs.
