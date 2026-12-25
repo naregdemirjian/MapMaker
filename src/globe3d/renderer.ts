@@ -13,6 +13,7 @@ import {
 } from './shaders.ts';
 import { starLight } from './assets.ts';
 import { FILM_EXPOSURE, besideStar, type Film } from './light.ts';
+import { duskOf } from './suns.ts';
 
 export type Vec3 = [number, number, number];
 export type Vec4 = [number, number, number, number];
@@ -690,14 +691,14 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
   }
 
   /**
-   * (D1120) The second table once more for each further sun, as wide as that stands in the world's sky (the same drawing
+   * (D1120) The second table once more for each of several suns, as wide as that stands in the world's sky (the same drawing
    * with another width). `given`: how wide each is, rounded as `widthOf` has it.
    */
   private prepareMore(a: Atmosphere, given: number[]) {
     const gl = this.gl, key = this.lutKey + JSON.stringify(given);
     if (!given.length || this.msMore?.key === key) return;
     if (!this.msMore) {
-      const tex = this.layers(MS_LUT, MS_LUT + 1, 2, gl.RGBA16F);
+      const tex = this.layers(MS_LUT, MS_LUT + 1, 3, gl.RGBA16F);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
@@ -710,8 +711,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform1f(P.u('u_groundAlbedo'), a.groundAlbedo);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.msMore.fb);
     gl.viewport(0, 0, MS_LUT, MS_LUT + 1);
-    for (let i = 0; i < 2; i++) {
-      this.setAtmosphere(P, { ...a, sunAng: given[Math.min(i, given.length - 1)] });
+    for (let i = 0; i < Math.min(3, given.length); i++) {
+      this.setAtmosphere(P, { ...a, sunAng: given[i] });
       gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.msMore.tex, 0, i);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
@@ -833,27 +834,29 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
       gl.uniform4f(u('u_heatK'), heat.noonK, heat.thin, heat.starK, heat.turns ? 1 : 0);
       gl.uniform3fv(u('u_heatGain'), heat.gain); gl.uniform4f(u('u_heatRock'), heat.rock[0], heat.rock[1], heat.rock[2], heat.bare); gl.uniform1f(u('u_heatSeen'), heat.seen); gl.uniform1f(u('u_heatPower'), heat.power);
     } else if (slots.includes('u_heat')) { gl.uniform4f(u('u_heatK'), 0, 0, 0, 0); gl.uniform3f(u('u_heatGain'), 0, 0, 0); gl.uniform4f(u('u_heatRock'), 0, 0, 0, 0); gl.uniform1f(u('u_heatSeen'), 0); gl.uniform1f(u('u_heatPower'), 1); }
-    if (slots.includes('u_msMore')) this.sunUniforms(P, f.suns);
+    if (slots.includes('u_msMore')) this.sunUniforms(P, f);
   }
 
-  /** (D1120) The further suns (the kinds with the part SUNS alone have these). */
-  private sunUniforms(P: Program, s: Frame['suns']) {
-    const gl = this.gl, u = P.u, lights = s?.lights ?? [], faces = s?.faces ?? [];
-    gl.uniform1i(u('u_moreN'), lights.length); gl.uniform1i(u('u_faceN'), faces.length); gl.uniform1f(u('u_sunShare'), s?.share ?? 1);
-    const rows = (name: string, n: number, of: (i: number) => number[]) => {
-      const v = new Float32Array(4 * n);
-      for (let i = 0; i < n; i++) v.set(of(i), 4 * i);
-      gl.uniform4fv(u(`${name}[0]`), v);
+  /** (D1120) Several suns, the first among them (the kinds with the part SUNS alone have these; the shader says what is what). */
+  private sunUniforms(P: Program, f: Frame) {
+    const gl = this.gl, u = P.u, p = f.sun.p, far = Math.hypot(p[0], p[1], p[2]) || 1;
+    const lights = [{ to: [p[0] / far, p[1] / far, p[2] / far], ang: f.atmosphere.sunAng, E: f.sun.E, share: f.suns?.share ?? 1 }, ...(f.suns?.lights ?? [])], faces: SunFace[] = [f.sun, ...(f.suns?.faces ?? [])];
+    gl.uniform1i(u('u_sunN'), Math.min(3, lights.length)); gl.uniform1i(u('u_faceN'), Math.min(5, faces.length));
+    const rows = <T>(name: string, n: number, of: readonly T[], v: (x: T) => readonly number[]) => {
+      const all = new Float32Array(4 * n);
+      of.slice(0, n).forEach((x, i) => all.set(v(x), 4 * i));
+      gl.uniform4fv(u(`${name}[0]`), all);
     };
-    const none = [0, 0, 0, 0], light = (i: number, of: (l: (typeof lights)[number]) => number[]) => (lights[i] ? of(lights[i]) : none), face = (i: number, of: (f: SunFace) => number[]) => (faces[i] ? of(faces[i]) : none);
-    rows('u_moreP', 2, (i) => light(i, (l) => [...l.to, l.ang])); rows('u_moreE', 2, (i) => light(i, (l) => [...l.E, l.share]));
-    if (P.name.startsWith('air')) { rows('u_faceC', 4, (i) => face(i, (f) => [...f.c, f.R])); return; }
-    rows('u_faceC', 4, (i) => face(i, (f) => [...f.c, f.R])); rows('u_faceL', 4, (i) => face(i, (f) => [...f.L, f.cap]));
-    rows('u_faceT', 4, (i) => face(i, (f) => [...(f.face?.tint ?? [1, 1, 1]), f.face?.limb ?? 0]));
-    rows('u_faceK', 4, (i) => face(i, (f) => [...(f.face?.grain ?? [0, 0]), f.contrast, f.edge]));
-    rows('u_faceH', 4, (i) => face(i, (f) => [...f.halo, f.drown[0]])); rows('u_faceO', 4, (i) => face(i, (f) => [...(f.face?.offset ?? [0, 0, 0]), f.drown[1]]));
-    // (Six spots a face at most, of the first two.)
-    rows('u_faceSpots', 12, (i) => { const at = 4 * (i % 6), sp = faces[Math.floor(i / 6)]?.face?.spots ?? []; return at + 4 <= sp.length ? sp.slice(at, at + 4) : none; });
+    rows('u_sunP', 3, lights, (l) => [...l.to, l.ang]); rows('u_sunEs', 3, lights, (l) => [...l.E, l.share]);
+    const { Rg, Rt } = f.atmosphere;
+    gl.uniform4fv(u('u_sunDusk'), [0, 1, 2].map((i) => duskOf(Rg, Rt, lights[i]?.ang ?? 0)).concat(Math.sqrt(Math.max(Rt * Rt - Rg * Rg, 0))));
+    rows('u_faceC', 5, faces, (x) => [...x.c, x.R]);
+    if (P.name.startsWith('air')) return;
+    rows('u_faceL', 5, faces, (x) => [...x.L, x.cap]); rows('u_faceT', 5, faces, (x) => [...(x.face?.tint ?? [1, 1, 1]), x.face?.limb ?? 0]);
+    rows('u_faceK', 5, faces, (x) => [...(x.face?.grain ?? [0, 0]), x.contrast, x.edge]);
+    rows('u_faceH', 5, faces, (x) => [...x.halo, x.drown[0]]); rows('u_faceO', 5, faces, (x) => [...(x.face?.offset ?? [0, 0, 0]), x.drown[1]]);
+    // (Six spots a face at most, of the first three.)
+    rows('u_faceSpots', 18, faces.slice(0, 3).flatMap((x) => { const sp = x.face?.spots ?? []; return [0, 4, 8, 12, 16, 20].map((at) => (at + 4 <= sp.length ? sp.slice(at, at + 4) : [0, 0, 0, 0])); }), (x) => x);
   }
 
   /** The size the scene is drawn at for a frame and a quality. */
@@ -883,7 +886,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     const ss = q.scale >= 2 ? Math.floor(q.scale) : 1;
     const several = f.suns && scene.final ? f.suns : null;
     this.prepareAtmosphere(several ? { ...f.atmosphere, sunAng: GlobeRenderer.widthOf(f.atmosphere.sunAng) } : f.atmosphere);
-    if (several) this.prepareMore(f.atmosphere, several.lights.map((l) => GlobeRenderer.widthOf(l.ang)));
+    if (several) this.prepareMore(f.atmosphere, [f.atmosphere.sunAng, ...several.lights.map((l) => l.ang)].map(GlobeRenderer.widthOf));
     this.sizeTargets(IW, IH);
     const query = this.beginTiming();
     // ---- the stars, as points of light, for the scene pass to add where it sees the sky

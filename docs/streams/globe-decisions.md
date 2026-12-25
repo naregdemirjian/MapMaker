@@ -39,10 +39,11 @@ today, long ago and after a date moving on, a poster, a vector picture, two film
 one go, within a drawing of 5 to 7 s (0.1 to 0.5 s in three openings; in a fourth nobody had begun them: 1.6 s; before 0.8 and
 1.9): it gives a picture up whose date has moved on meanwhile and never asks for a first one again, so it may not wait longer.
 Tried in a copy, and right at rest, with History played and with the map changed all the while: `drawFlatMap` names frame 0 unless
-History plays, and goes on only while still wanted; `followMap` asks for a first picture too. Not built: 5b is at work there.
-(2) The first drawing of the rivers' lines, 0.09 and 0.2 s (`map-renderer.ts`), as before. (3) Rivers come onto a map one to three
-seconds after its land; before, the page stood still instead. (4) An old fault: a map changed again and again while the globe
-opens leaves "Your map" empty until the changes stop (39 s in a trial before, 36 now; with the lines above 15).
+History plays, and goes on only while still wanted; `followMap` asks for a first picture too. Not built: the globe's files were
+another step's meanwhile. (2) The first drawing of the rivers' lines, 0.09 and 0.2 s (`map-renderer.ts`), as before. (3) Rivers
+come onto a map one to three seconds after its land; before, the page stood still instead. (4) An old fault: a map changed again
+and again while the globe opens leaves "Your map" empty until the changes stop (39 s in a trial before, 36 now; with the lines
+above 15).
 
 ### D1165. A quick planet made without holding the page (25 December 2026)
 
@@ -140,6 +141,65 @@ a body that was deleted.
 **Tried and not kept.** The clock running on in flight, up to 600 times (one flight in sixty met a moon on its way). Turning at
 an even speed (a whip at both ends). Each world lit by its own settings (the light jumps at the change of world).
 
+### D1123. Several suns proved: one star as before, the speed, Windows, the sheet, and what falls short (25 December 2026)
+
+**One star is as it was.** Its programs are letter for letter those of the joined state before (Earth, planet, invented, hot,
+all); 13 stills of 13 the same to the last dot (`kit/bodies/same.mjs`: the Earth, Mars, Jupiter, Saturn, and an own planet of
+the Planet Studio's with its land and clouds), taken again after D1122 and the join. With several suns a program reads one
+picture more (12, a hot world's 14, of the 16 allowed) and declares 185 vectors of numbers at most (224 promised).
+
+**Speed** (software drawing, against the same view with one star; six rounds, turn about):
+
+| | On the move | At rest |
+|---|---|---|
+| Two suns: the whole planet, low by day, a sun at the horizon | 1.11, 1.07, 1.05 | 1.21, 1.17, 1.24 |
+| Three suns, the same | 1.18, 0.95, 1.20 | 1.37, 1.32, 1.28 |
+
+The marks (1.33 and 1.6) are met.
+
+**Windows** (the check `globe`, run 51734361614): passed, its pictures looked at beside those of the test browser
+here: a planet of two suns from afar and from low orbit, a hot world between two, the same. Ten of its one-star pictures are,
+dot for dot, those of run 51702857748, before the step; the two of an invented planet's weather are within one step of 255, as
+two runs of the same programs are. To prepare, each alone: an invented planet's scene with suns 3.0 s (one star's 2.0), a hot
+world's 3.8 (2.4); drawn 3.4 and 4.5 s after they were asked for, one star drawn until then. One star's: ready after 7.1 s, an
+invented planet's scene after 3.8, a hot world's after 12.1, where that run had 4.7, 2.4 and 8.8: this machine was half as slow
+again (the same programs alone 1.7, 2.0 and 2.4 s, there 1.1, 1.3 and 1.7), so by its own pace as soon. The Earth's scene was
+noted as prepared only when the loading ended (7.0 s, there 1.4): the noting waits for the pictures, not the program (D1064;
+before the step too, 4.6 of 4.7 s in run 51640215721).
+
+**The sheet**: `docs/research/globe/overhaul/step5/suns/sheet.jpg` (before and now, made in the app: custom solar systems with
+a planet whose map is made too).
+
+**Heard** (looked at in the app): a companion star and its distance in the planet's own description; a star of the linked
+system changed for another, shown the next time the globe is opened. A close pair that a planet goes round is read from the
+description by the tests alone, not looked at.
+
+**Not good enough.** Shadows of two colours are plain on the rings; on the ground they are hardly to be seen: a cloud's two
+shadows are both nearly grey through the haze of low suns, and mountains throw no shadows on the globe, under one star
+either. The planet's ground is soft from low orbit (its picture, not its light). The giant's face beside a white star is the
+app's own choice of how much is dimmed, by reason, not by a photograph: there is none.
+
+### D1122. One set of lines for every sun; Direct3D's time measured here (25 December 2026)
+
+**Why.** The first Windows check of several suns (run 51726133150) passed, its pictures like those here; but their scenes took
+Direct3D 6.7 s (an invented planet's) and 7.8 s (a hot world's) to prepare, one star's 2.0 and 2.4: more than three times,
+where twice was the most allowed.
+
+**What.** In these kinds the first sun is no longer drawn by one star's lines with the others' beside them: all suns stand in
+lists, the first among them, and the same lines serve each (the ground's light and shadows, the sea's mirror, the clouds, the
+faces, the glow beside them, the rings). Loops end at the frame's own count, so the compiler cannot write them out; what is
+the same for every sun at a place is reckoned once; the rings and the lost stars are asked for once a dot. In the air the first
+keeps one star's lines, the others are asked at every second step, as before. One star's programs are untouched.
+
+**Measured.** With Microsoft's own compiler, here (`kit/direct3d/`): an invented planet's scene with suns 46.7 s before, 14.6
+after (one star's 10.8); a hot world's 18.7 (12.6). On Windows (run 51734361614) 3.0 and 3.8 s: 1.5 and 1.6 times one star's.
+The sheet's eleven views taken again: the same to one step or two of 255 (in two of them the planet's finer land had not come
+yet: that alone differs). The pace is a little better than before (D1123).
+
+**How it was found.** The compiler Windows uses runs here too, under wine, on the programs' text: a minute, no Windows run.
+Leaving out parts said where the time went: the ground's loop 44 % of what the suns added, their faces 36, the clouds' fine
+shapes in the shadows 23, the clouds' light and the air 14 each. It says Direct3D's warnings as well (for D1084).
+
 ### D1121. Several suns seen side by side: a large dim face beside a small blazing one, their colours, a sun half set (25 December 2026)
 
 **Why.** By one star's rules alone (D1006: a star large in the picture is burnt out to white) a red giant beside a white
@@ -177,8 +237,8 @@ The clouds at a low sun follow D1072's rule for each sun. The line for the brigh
 0.53 and 0.49 × the Earth's sunlight". Under every camera, in stills and films, with the clock running.
 
 **How.** The part `SUNS` is in kinds of their own, `inventedSuns` and `hotSuns` (and their twins with the clouds' height),
-given to the card when a world has several suns (`setSystem`, `foresee`); until they are ready one star is drawn. The first
-sun goes through today's code; the further ones through loops of two lights and four faces that read pictures without
+given to the card when a world has several suns (`setSystem`, `foresee`); until they are ready one star is drawn. All suns go through
+the same loops, the first among them (since D1122; before, the first through one star's code), which read pictures without
 asking for their fineness (Direct3D). Which sun is the first stays the same as two alike turn about each other. Each
 further sun has its own table of scattered light, by its width in steps of a fiftieth (else it would be made again at every
 picture while the clock runs). A card that refuses these programs shows one star, as before. Taken over from the trial

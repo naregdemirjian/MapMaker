@@ -80,7 +80,12 @@ test('each kind of world\'s programs declare the pictures the renderer binds for
   assert.ok(hot.length > invented.length && !/#ifdef/.test(hot) && without(invented) === invented);
   // (D1120) The further suns are in their own kinds alone, and each of those is its kind with that part: a world of one
   // star is given no line of them, in the scene or in the last step.
-  for (const k of KINDS) for (const kept of ['u_moreN', 'u_faceN', 'u_sunShare', 'u_msMore', 'shadeMore', 'cloudMore']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('SUNS'), `${kept} in ${k}`);
+  for (const k of KINDS) for (const kept of ['u_sunN', 'u_faceN', 'u_sunEs', 'u_msMore', 'shadeFace', 'cloudSuns']) assert.equal(compositeShader(k).includes(kept), SCENE_PARTS[k].includes('SUNS'), `${kept} in ${k}`);
+  // (D1122) One set of lines for every sun, the first among them: with the first's apart, Direct3D took more than three times
+  // as long to prepare such a program as its kind's own. So it stays little longer than that, and no loop has a fixed end
+  // the card's compiler could write out.
+  for (const [k, one] of [['inventedSuns', 'invented'], ['hotSuns', 'hot']] as Array<[SceneKind, SceneKind]>) assert.ok(compositeShader(k).length < 1.25 * compositeShader(one).length, `${k} is little longer than ${one}`);
+  assert.ok(!/< \d+; [ik]\+\+\) \{\s*if \([ik] >= u_(sun|face)N\)/.test(compositeShader('inventedSuns')));
   for (const [k, one] of [['inventedSuns', 'invented'], ['hotSuns', 'hot'], ['inventedSunsDeep', 'inventedDeep'], ['hotSunsDeep', 'hotDeep']] as Array<[SceneKind, SceneKind]>) assert.deepEqual(SCENE_PARTS[k].filter((x) => x !== 'SUNS'), SCENE_PARTS[one], `${k} is ${one} with the further suns`);
   assert.ok(!FINAL_FS.includes('u_glareN') && FINAL_SUNS_FS.includes('u_glareN'));
   const earth = compositeShader('earth');

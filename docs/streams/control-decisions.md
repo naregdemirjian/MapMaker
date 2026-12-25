@@ -301,5 +301,18 @@ area's next task.
 - **Solar system or Map Studio**: a star or body changed in a solar system does not change the linked planet's own description
   (its light, its year).
 - **Map Studio**: a moon made in the Planet Studio cannot be set to keep one face to its planet.
+- **Map Studio**: while a quick planet is made its map is bare sea and says nothing. An export or small picture of a planet's map
+  not yet shown since the app opened is shaded a touch differently near the poles (D621).
+- **General interface**: small pictures of simulated planets and of the Earth's past give up after 3 s (read in the code, not tried).
+- The Globe mends two of Map Studio's holds of the page itself (quick planets, D1165; `mapRivers`), with the control room's leave,
+  as Map Studio's main session is at rest: results byte for byte the same.
 - **Before the app is sold (Star maps)**: the list of nearby stars (`data/stars/nearby-50ly.json`) is HYG's, CC BY-SA 4.0: share
   alike. The Globe proposes Wikidata's stars (public domain), as its sky uses now.
+
+### D12008. A second Mac test build (25 December 2026)
+
+**Why.** The user, 25 December: "Make the Mac app now". **What.** Run 51735215662, of `26e37310` (the joined copy as it stood; `main` not
+moved: not asked for), green: the desktop app's own test and the globe through the Mac's graphics; its pictures looked at. Type check and
+all 2,614 tests pass on the same state. The installer 202 MB, kept 30 days. **In it since `3591af10`**: the star maps' looks and dust by
+hand, the disasters' overhaul, the globe's light, air, clouds from afar and own sky, galaxies from the side. **Switched off in it**: clouds with
+height (D1084), the studio's new galaxies. **Not checked**: the user's own Mac: speed of the star maps in 3D and of big attacks on the globe.
