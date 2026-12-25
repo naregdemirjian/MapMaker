@@ -436,6 +436,23 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   f37814ac): good, it stays** (the sheet, the finder's screen and the pictures of Windows run 51794890436 looked at). A
   giant without a map is a smooth ball of one colour (D194). **Started: 6b**, the user's own solar system in the app
   (D1167 to D1184). Then 3b, clouds in time.
+- 25 December 2026, 20:20 UTC: **step 6b, the user's own solar system on the globe: built, proved, joined** (D1167 to D1175; no
+  switch: every solar system map of one's own has it). See `step6/app/sheet.jpg` and the films beside it. **What the user sees**: a
+  solar system map has "Globe" in its View menu. It opens at the world last looked at (else the first planet with a map). A list of
+  its worlds stands beside it, also on the globe of a planet's own map; a click on a name, in the list or in the sky, flies there in 4
+  to 6 seconds, past the star, the orbits and the other worlds; "The whole system" goes outside, where the worlds are true points or
+  enlarged, and the clock can run ten days a second. A world with a map wears it, near and from afar, with its clouds; one without is
+  a plain ball in its colour (D194). Names and orbit lines can be switched off. Pictures, films and saved views know their world. An
+  empty system says so. **Measured**: nothing of the app's own holds the page over 50 ms on a flight; three worlds at most on the
+  card (554 MB with three, and at the tenth). **As before**: the Earth, the real planets, a planet of one's own without a system: the
+  same dot for dot. **A planet that stands in a system**: two things meant, else the same: its sky is now the system's, one for all its
+  worlds, so that nothing jumps at a change of world; and a world with a map lights its neighbours in its map's colour. **Windows**:
+  passed three times, last run 51840065443, with a live flight: 62 pictures in 8.9 s, the longest wait for
+  one 0.4 s, on a card made of software; nothing prepared on the way. **Not good enough yet**: at true sizes one flight in ten between far
+  worlds still has half a second to a second with only named points, orbit lines and stars; more than three mapped worlds in
+  view: the others have no clouds; beyond sixteen balls the smallest are points. **A guess**: a real card's speed. **A fault
+  found, older**: the real Earth's pictures (some 350 MB) are on the card also on the globe of an invented planet, which never
+  shows them. **For 3b (clouds that move)**: Notes, "The user's own solar system on the globe": each world worn has its own weather.
 
 ## What the user asked for
 
@@ -587,11 +604,21 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   off the list when its photograph is its map's equal. (Empty since D4028, 25 December: an Ice and a Volcanic
   planet's land seen from space is ice and red ground now, by the Map Studio; both open as photographed.) A gas giant and a barren moon have no weather here. NASA's
   satellite pictures of any place at the scale of a view: `kit/clouds/nasa-view.py` (`kit/README.md`, its end).
-- **The user's own solar system on the globe (step 6a, D1150, D1151)**: `src/globe3d/system-view.ts` (pure: the space, the camera's
-  one place in it, `viewOf` for the world drawn, `stageOf` which world is in full, `planFlight` and `flightAt`, names, orbit
-  lines, the list) and `src/ui/globe-system.ts` (`systemHere`, `spaceOf`, `mapOfBody`, `faceOf`). The camera belongs to the
-  system, never to a world; whoever adds a body, a light or a name asks `roundAbout` and `namesShown`, so that nothing jumps
-  at a change of world. Pictures of a whole system, of a flight, of the change of world: `kit/system/README.md`.
+- **The user's own solar system on the globe (steps 6a and 6b, D1150, D1151, D1167 to D1175)**. The numbers, pure and tested in Node:
+  `src/globe3d/system-view.ts` (the space, the camera's one place in it, `viewOf` for the world drawn, `stageOf` which world is
+  in full, `planFlight`, `flightAt`, what a flight looks at, how fast it goes by a star, names, orbit lines, the list);
+  `system-flight.ts` (`SystemCamera`: at a world, on its way, given up, outside; the eye's light and the stars' glare on
+  the way); `system-over.ts` (lines, rings, names over the picture). **The camera belongs to the system, never to a world**;
+  whoever adds a body, a light or a name asks `roundAbout` and `namesShown`, so that nothing jumps at a change of world. The view
+  (`view.ts`): `setOwnSystem`, `flyTo`, `at`, `flying`, `inSystem`; **each world worn has a bag of its own** (`bags`, `wearing`:
+  ground, heat, clouds; `WORLDS_KEPT` 3): what holds one picture for "the planet" must go into the bag. The others wear faces
+  (`layFaces`: 512 x 256, one picture of layers, read by the kinds `…Balls`). The app's side: `src/ui/globe-system.ts` (the space from
+  the project, true or enlarged, `mapOfBody`, `faceOf`), `globe-system-state.ts` (which system, which world, what is kept on this
+  computer), `components/GlobeWorlds.tsx` (the list). Test ids: `globe-worlds-list`, `globe-fly-<id>`, `globe-fly-outside`,
+  `globe-open-<id>`, `globe-system-names`, `globe-system-lines`, `globe-sizes-true`, `globe-sizes-enlarged`. **The kit**:
+  `kit/system/README.md` (flights by numbers in half a minute; the app driven by jobs, a flight filmed picture by picture, jumps found
+  in a film, what holds the page, the card's memory). In a software browser a flight lasts longer than on a card. **The Windows
+  check flies too** (`e2e/globe-flight-card.ts`).
 - **The eye's meter** is the fourth number of the scene's picture, carried down the bloom's copies and read back
   from the smallest (`meterBegin`, `meterPoll`; at once with `meterNow` for stills and films). `view.settled()`
   says when the picture on the screen is the eye's settled one: the kit's scripts wait for it. The map's own looks

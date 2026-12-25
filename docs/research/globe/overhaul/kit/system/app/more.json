@@ -1,0 +1,13 @@
+{
+ "title": "More of it: made in the app (1,916 × 1,118), true sizes",
+ "rows": [
+  [
+   {"src": "out/m-behind.jpg", "crop": [0.184, 0.036, 0.836, 0.676], "h": 568, "text": "At the moon Nive, turned by hand until its giant, Oro, stands behind it."},
+   {"src": "out/m-cinder.jpg", "crop": [0.184, 0.036, 0.836, 0.676], "text": "Cinder, close to its star: its ground glows (its own map, simulated)."}
+  ],
+  [
+   {"src": "out/m-suns.jpg", "crop": [0.184, 0.036, 0.836, 0.676], "h": 568, "text": "Duo with its two suns in its sky, the cooler Ember and the brighter Lume, turned to by hand."},
+   {"src": "out/m-own.jpg", "crop": [0.184, 0.036, 0.836, 0.676], "text": "From Tirra's own map: the same list, Tirra marked open; the map stays the map you have open."}
+  ]
+ ]
+}

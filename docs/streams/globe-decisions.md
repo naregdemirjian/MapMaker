@@ -3,6 +3,35 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1175. Step 6b proved: the sheets, two films, Windows, the rest as it was; the switch taken out (25 December 2026)
+
+**Seen**: `overhaul/step6/app/`: `sheet.jpg` and `more.jpg` (made in the app, 1,916 × 1,118), `flight-true.mp4` and `flight-enlarged.mp4`
+(rounds through one system, as a card that keeps up shows them; how to make them again: `kit/system/README.md`). In the app itself, live:
+two quick planets, a moon to its giant, outside and back, simulated planets, a hot world, a system of two suns, a second click on the way
+(no jolt), planets never opened before.
+
+| | |
+|---|---|
+| From the click to the arrival | 3.9 to 6 s by the globe's clock |
+| Pieces of the app's own work over 50 ms on the way | none in seven flights, also over the arrival (the longest, 38 ms, at a click) |
+| Jumps in ten films, frame by frame | none |
+| On the card | three worlds at most (D1171) |
+| Tests | 2,722, all pass |
+
+**Windows**: the check `globe` passes (run 51840065443, on this state; pictures looked at). Its live flight: 62 pictures in 8.9 s on a card
+that is the processor, the longest wait for one 0.38 s, nothing new asked of the card on the way.
+**As before**: the Earth and the real planets (20 views), a planet of one's own without a system, by day, at its edge and by night (a quick one and
+a simulated hot one): the same dot for dot as on the build before the step (Neptune's within 3 of 255, as that build differs from itself).
+Programs: letter for letter, but the 16 kinds with bodies round an own planet, which now read the others' faces; none reads more than 16
+pictures. **A planet that stands in a system** (seven views with its moon and its giant): the same but for two things, both meant. Its sky
+is now the system's, one for all its worlds, so that nothing jumps at a change of world: its stars stand elsewhere than before. And a
+world with a map lights its neighbours in its map's colour, no longer in the colour picked for it.
+**The switch** that kept it off meanwhile is gone: every solar system map of one's own has its Globe.
+
+**Not good enough yet.** At true sizes one flight in ten between far worlds has half a second to a second with only named points, orbit
+lines and stars. More than three mapped worlds in view: the others wear their maps without clouds. A real Earth's map linked to a
+planet is a plain ball. **A guess**: the speed on a real card.
+
 ### D1174. What a flight goes by is seen, not a flash; nothing jumps at the arrival (25 December 2026)
 
 **Why.** Looked at frame by frame (`kit/system/app/jumps.py`, a finder of jumps in a film): (1) in every second flight between planets the
@@ -10,11 +39,13 @@ star with all its orbits, the best of the flight, crossed the picture in a tenth
 a few dots (D1169). (2) With the worlds enlarged the star's glare shrank by half in one frame at the arrival outside. (3) A star that left the picture
 took its glow, a third of the picture wide, with it in four frames, like a lamp put out. (4) After an arrival the picture could go sharp, soft for
 a second, and sharp again.
+(5) A flight to a simulated hot world still held the page once, for 78 ms: its heat, reckoned in one go.
 **What.** (1) `paced` (`system-view.ts`): a star or a world that is neither end crosses at 1.5 of the picture's widths a second at most; the pace
 slows and quickens as a car's before a bend, and the flight takes so much longer, 6 s at most. (2) The glare goes over from the one end's share to
 the other's (`starlight`, `system-flight.ts`). (3) On a flight a star's glare goes out over 0.6 of the picture's width past the
 edge, elsewhere over a tenth as before (`glareWide`). (4) The eye's last small step at rest is drawn in sharp pictures (`eyeTick`, `view.ts`);
-this one holds for every globe, the picture it comes to is the same.
+this one holds for every globe, the picture it comes to is the same. (5) The heat is reckoned a little at a time, as the weather is (D1171):
+the same numbers (`heatSteps`, `globe-heat.ts`; a test holds them to the Studio's own); nothing over 25 ms is left of it.
 
 | Between two worlds, true sizes (middle / one in ten / worst) | before | now |
 |---|---|---|
@@ -77,7 +108,7 @@ which never shows them.
 
 ### D1170. A solar system map gets a Globe; the list of its worlds; faces kept on this computer (25 December 2026)
 
-**What** (`globe-system-state.ts`, `GlobeWorlds.tsx`, `globe-state.ts`; built behind a switch, taken out when the whole was proved, D1174).
+**What** (`globe-system-state.ts`, `GlobeWorlds.tsx`, `globe-state.ts`; built behind a switch, taken out when the whole was proved, D1175).
 - **"Globe" in the View menu of a system's map.** It opens at the world looked at there last, else its first planet with a map, else its
   first planet, else its star; an empty system says so, with the way to where worlds are added. A planet's or moon's own map
   keeps its globe, with the same list; the map open stays the map open (D438), a world with a map has "Open its map".
