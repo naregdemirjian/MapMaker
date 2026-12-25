@@ -1442,6 +1442,13 @@ p.small { font-size: 11px; }
 .studio-event { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 3px; }
 .studio-event input[type=number] { width: 64px; }
 .studio-event select { max-width: 100%; }
+/* (D4025) The second star's own settings in one box, with its ×. */
+.studio-star2 { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 3px; }
+.studio-star2-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
+.studio-star2 > .studio-slider { margin: 0; }
+.studio-star2 > .studio-override { margin: 4px 0 0; }
+.studio-star2 > .studio-override .check { margin: 0 0 4px; }
+.studio-star2 > .studio-override > .muted { margin-left: 24px; font-size: 12px; }
 .studio-more { margin-top: 4px; }
 .studio-main { padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow: auto; min-width: 0; }
 /* (D619, planets-38) As wide as the middle allows, kept within the window's height (the picture drawn at that size). */

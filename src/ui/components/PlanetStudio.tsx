@@ -14,6 +14,7 @@ import { familyOf, figuresOf, settingsChanged, whatChanged, whyItLooksSo, type F
 import { RANGES, boundaryAsync, freezeGuess, settingInWords, tippingPoints, waterMarks, withSetting, type Mark, type MarkedSetting, type WaterTable } from '../../planet/tipping.ts';
 import { foundationState, planetPipeline, simParams } from '../planet-engine.ts';
 import { colourLayer, seenFromSpace, LEGEND_SWATCHES } from '../planet-colors.ts';
+import { addSecondStar, nearestFar, placeSecondStar, removeSecondStar } from '../planet-stars.ts';
 import { drawFeatures, featuresInWords, type FeaturesData } from '../planet-features.ts';
 import { simOf } from '../../world-model/world-settings.ts';
 import type { LayerId as EngineLayer, ProductData } from '../../planet/pipeline/stages.ts';
@@ -79,6 +80,9 @@ const EDITS: Record<EditKind, { label: string; event: GeoEventKind; lasts: (when
 /** What each control does, in a sentence (shown as it is moved). */
 const EXPLAIN: Record<string, string> = {
   starMass: 'A heavier star is far brighter (about as the fourth power of its mass), hotter and bluer, and lives much shorter; a light red dwarf is dim and red, and its habitable zone is close in, where tides may lock a planet.',
+  star2Mass: 'The second star adds its light to the first\'s: a light one a little, one as heavy as the first as much again.',
+  star2Where: 'Close: the two stand side by side in the planet\'s sky, and both warm it. Far: the second is a bright point on a course of its own.',
+  star2Distance: 'The nearer the second star, the more light it adds; far off it hardly warms the planet, but lights its nights.',
   distance: 'Farther from the star, less light (as the square of the distance): colder, more ice; closer, warmer, until the oceans would boil away.',
   eccentricity: 'A stretched orbit brings the planet nearer and farther in turn: one season gets more light than the other.',
   radius: 'A bigger rocky planet is much heavier (squeezed by its own weight): stronger gravity, lower mountains, thinner air for the same amount, more heat inside.',
@@ -237,13 +241,17 @@ function OrbitDiagram({ def, x }: { def: PlanetDefinition; x: Derived }) {
   const a = def.orbit.semiMajorAu, e = def.orbit.eccentricity;
   const reach = Math.max(x.habitableZone.outer * 1.15, a * (1 + e) * 1.15);
   const k = 70 / reach;
-  const star = x.stars[0].color;
+  const star = x.stars[0].color, pair = def.star.arrangement === 'circumbinary' && x.stars.length > 1 ? x.stars[1] : null;
+  const size = (light: number) => 4 + Math.min(4, Math.log10(1 + light) * 2);
   return (
     <svg width={160} height={160} viewBox="-80 -80 160 160" data-testid="studio-orbit" aria-label="The orbit and the habitable zone">
       <circle r={x.habitableZone.outer * k} fill="rgba(70,170,110,0.25)" />
       <circle r={x.habitableZone.inner * k} fill="var(--panel)" />
       <ellipse cx={-a * e * k} rx={a * k} ry={a * Math.sqrt(1 - e * e) * k} fill="none" stroke="#9fc4e8" strokeWidth={1.2} />
-      <circle r={4 + Math.min(4, Math.log10(1 + x.luminositySun) * 2)} fill={`rgb(${star.join(',')})`} />
+      {/* (D4025) Two stars close together stand side by side in the middle. */}
+      {pair
+        ? <><circle cx={-size(x.stars[0].luminositySun)} r={size(x.stars[0].luminositySun)} fill={`rgb(${star.join(',')})`} /><circle cx={size(pair.luminositySun)} r={size(pair.luminositySun)} fill={`rgb(${pair.color.join(',')})`} data-testid="studio-orbit-second" /></>
+        : <circle r={size(x.luminositySun)} fill={`rgb(${star.join(',')})`} />}
       <circle cx={a * (1 - e) * k} r={3} fill="#e3e9ef" />
     </svg>
   );
@@ -300,6 +308,10 @@ function starWords(cls: string): string {
   const words: Record<string, string> = { O: 'A blue giant star', B: 'A blue-white star', A: 'A white star', F: 'A yellow-white star', G: 'A yellow star like the Sun', K: 'An orange star', M: 'A red dwarf star', L: 'A brown dwarf', T: 'A brown dwarf', Y: 'A brown dwarf' };
   return words[c] ?? `A star of class ${cls}`;
 }
+
+const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+/** (D4025) Two stars' kinds in plain words: "A yellow star like the Sun and an orange star", "Two red dwarf stars". */
+const pairWords = (a: string, b: string): string => (starWords(a) === starWords(b) ? starWords(a).replace(/^An? /, 'Two ').replace(/ star\b/, ' stars').replace(/ dwarf$/, ' dwarfs') : `${starWords(a)} and ${lower(starWords(b))}`);
 
 export function PlanetStudio() {
   const s = useStore();
@@ -863,6 +875,9 @@ export function PlanetStudio() {
     </>;
   };
 
+  // (D4025) The second star, if there is one, and whether the planet goes round both.
+  const twin = def.star.arrangement !== 'single' ? def.star.stars[1] : undefined, pair = def.star.arrangement === 'circumbinary';
+
   const when = (f: number) => {
     if (!run) return '';
     const k = f < 0 ? run.times.length - 1 : f, t = run.times[k];
@@ -931,13 +946,25 @@ export function PlanetStudio() {
         {STEPS.map(([id, label]) => <button key={id} className={step === id ? 'on' : ''} onClick={() => { setStep(id); setCard(null); }} data-testid={`studio-step-${id}`}>{label}</button>)}
         <div className="studio-controls">
           {step === 'star' && <>
-            {control('starMass', 'How heavy the star is (Suns)', def.star.stars[0].massSun, (v) => patch((d) => { d.star.stars[0].massSun = v; }), { min: 0.1, max: 3, log: true, digits: 2, hint: 'The star\'s mass, in masses of the Sun' })}
-            {control('distance', 'Distance from the star (the Earth\'s = 1)', def.orbit.semiMajorAu, (v) => patch((d) => { d.orbit.semiMajorAu = v; }), { min: 0.02, max: 10, log: true, digits: 3, hint: 'The orbit\'s size in astronomical units (AU): 1 is the Earth\'s distance from the Sun' })}
+            {control('starMass', twin ? 'How heavy the first star is (Suns)' : 'How heavy the star is (Suns)', def.star.stars[0].massSun, (v) => patch((d) => { d.star.stars[0].massSun = v; }), { min: 0.1, max: 3, log: true, digits: 2, hint: 'The star\'s mass, in masses of the Sun' })}
+            {control('distance', twin ? `Distance from the ${pair ? 'two stars' : 'first star'} (the Earth's = 1)` : 'Distance from the star (the Earth\'s = 1)', def.orbit.semiMajorAu, (v) => patch((d) => { d.orbit.semiMajorAu = v; }), { min: 0.02, max: 10, log: true, digits: 3, hint: 'The orbit\'s size in astronomical units (AU): 1 is the Earth\'s distance from the Sun' })}
             {control('eccentricity', 'How oval the orbit is', def.orbit.eccentricity, (v) => patch((d) => { d.orbit.eccentricity = v; }), { min: 0, max: 0.6, digits: 3, hint: 'Eccentricity: 0 is a circle; the Earth\'s is 0.017' })}
             {more && control('perihelion', 'When in its year it comes nearest (°)', def.orbit.perihelionDeg, (v) => patch((d) => { d.orbit.perihelionDeg = v; }), { min: 0, max: 359, step: 1, hint: 'Perihelion: where on its orbit, counted from the northern spring, the planet is nearest the star' })}
-            <SetByHand id="luminosity" label="The star's light" natural={natural.stars[0].luminositySun} value={def.star.stars[0].luminositySun} unit="× the Sun's" digits={3} min={1e-5} max={1e6} onSet={(v) => patch((d) => { if (v === undefined) delete d.star.stars[0].luminositySun; else d.star.stars[0].luminositySun = v; })} />
-            <SetByHand id="teff" label="The star's surface temperature" natural={natural.stars[0].teffK} value={def.star.stars[0].teffK} unit="K" digits={0} min={2000} max={50_000} onSet={(v) => patch((d) => { if (v === undefined) delete d.star.stars[0].teffK; else d.star.stars[0].teffK = v; })} />
+            <SetByHand id="luminosity" label={twin ? 'The first star\'s light' : 'The star\'s light'} natural={natural.stars[0].luminositySun} value={def.star.stars[0].luminositySun} unit="× the Sun's" digits={3} min={1e-5} max={1e6} onSet={(v) => patch((d) => { if (v === undefined) delete d.star.stars[0].luminositySun; else d.star.stars[0].luminositySun = v; })} />
+            <SetByHand id="teff" label={twin ? 'The first star\'s surface temperature' : 'The star\'s surface temperature'} natural={natural.stars[0].teffK} value={def.star.stars[0].teffK} unit="K" digits={0} min={2000} max={50_000} onSet={(v) => patch((d) => { if (v === undefined) delete d.star.stars[0].teffK; else d.star.stars[0].teffK = v; })} />
             <SetByHand id="year" label="The year" natural={natural.yearDays} value={def.orbit.yearDays} unit="days" digits={1} min={0.1} max={1e6} onSet={(v) => patch((d) => { if (v === undefined) delete d.orbit.yearDays; else d.orbit.yearDays = v; })} />
+            {/* (D4025) A second star, with the settings the first has and where it stands. */}
+            {twin ? <div className="studio-star2" data-testid="studio-star2">
+              <div className="studio-star2-head"><b>Second star</b><button className="small icon-only" onClick={() => patch(removeSecondStar)} title="Remove the second star" aria-label="Remove the second star" data-testid="studio-star2-remove"><Icon name="close" size={12} /></button></div>
+              <label className="studio-slider"><span>Where it stands</span>
+                <select value={def.star.arrangement} onChange={(e) => { setFocus('star2Where'); patch((d) => placeSecondStar(d, e.target.value as 'circumbinary' | 'companion')); }} onFocus={() => setFocus('star2Where')} data-testid="studio-control-star2Where">
+                  <option value="circumbinary">Close: the planet goes round both</option><option value="companion">Far: the planet goes round the first</option>
+                </select></label>
+              {!pair && control('star2Distance', 'How far off (the Earth\'s distance = 1)', def.star.companionAu ?? 100, (v) => patch((d) => { d.star.companionAu = Number(v.toPrecision(3)); }), { min: nearestFar(def), max: 10_000, log: true, digits: (def.star.companionAu ?? 100) < 10 ? 1 : 0, hint: `Its distance in astronomical units (AU): 1 is the Earth's distance from the Sun. Nearer than ${fmt(nearestFar(def), 1)} it would pull the planet away from its star` })}
+              {control('star2Mass', 'How heavy it is (Suns)', twin.massSun, (v) => patch((d) => { d.star.stars[1].massSun = v; }), { min: 0.1, max: 3, log: true, digits: 2, hint: 'The star\'s mass, in masses of the Sun' })}
+              <SetByHand id="luminosity2" label="Its light" natural={natural.stars[1].luminositySun} value={twin.luminositySun} unit="× the Sun's" digits={3} min={1e-5} max={1e6} onSet={(v) => patch((d) => { if (v === undefined) delete d.star.stars[1].luminositySun; else d.star.stars[1].luminositySun = v; })} />
+              <SetByHand id="teff2" label="Its surface temperature" natural={natural.stars[1].teffK} value={twin.teffK} unit="K" digits={0} min={2000} max={50_000} onSet={(v) => patch((d) => { if (v === undefined) delete d.star.stars[1].teffK; else d.star.stars[1].teffK = v; })} />
+            </div> : <button className="small" onClick={() => patch(addSecondStar)} data-testid="studio-add-star">+ Second star</button>}
           </>}
           {step === 'planet' && <>
             {control('radius', 'Radius (km)', def.body.radiusKm, (v) => patch((d) => { d.body.radiusKm = v; }), { min: 1000, max: 16000, step: 10 })}
@@ -1192,7 +1219,7 @@ export function PlanetStudio() {
         </dl>
         {/* (planets-40, D541) The main lines above; the star, the light and the inside under More. */}
         <details className="studio-readouts-more"><summary>More</summary><dl className="studio-readouts">
-          <dt>Star</dt><dd data-testid="studio-readout-star" title={`Spectral class ${x.stars[0].spectralClass}, ${fmt(x.stars[0].teffK)} K at its surface`}>{starWords(x.stars[0].spectralClass)}, {fmt(x.luminositySun, 3)} × the Sun's light{def.star.stars.some((st) => st.luminositySun !== undefined || st.teffK !== undefined) ? ' (set by hand)' : ''}</dd>
+          <dt>{twin ? 'Stars' : 'Star'}</dt><dd data-testid="studio-readout-star" title={x.stars.length > 1 ? `Spectral classes ${x.stars.map((st) => st.spectralClass).join(' and ')}, ${x.stars.map((st) => fmt(st.teffK)).join(' and ')} K at their surfaces` : `Spectral class ${x.stars[0].spectralClass}, ${fmt(x.stars[0].teffK)} K at its surface`}>{x.stars[1] && pair ? `${pairWords(x.stars[0].spectralClass, x.stars[1].spectralClass)}, together` : `${starWords(x.stars[0].spectralClass)},`} {fmt(x.luminositySun, 3)} × the Sun's light{x.stars[1] && !pair ? `; far off, ${lower(starWords(x.stars[1].spectralClass))} of ${fmt(x.stars[1].luminositySun, 3)} × the Sun's` : ''}{def.star.stars.some((st) => st.luminositySun !== undefined || st.teffK !== undefined) ? ' (set by hand)' : ''}</dd>
           <dt>Sunlight</dt><dd data-testid="studio-readout-sunlight" title={`${fmt(x.insolation)} W/m² at the top of its air`}>{fmt(x.insolationEarth, 2)} × what the Earth gets</dd>
           {(() => {
             // (planets-94, D585) One zone: the planet's own open seas (D265); the textbook's habitable zone in its hint.
@@ -1210,6 +1237,8 @@ export function PlanetStudio() {
           <dt>Interior</dt><dd data-testid="studio-readout-interior" title={`Heat flow from inside: ${fmt(x.heatFlowEarth, 2)} × the Earth's`}>{x.regime === 'mobile-lid' ? 'moving plates' : x.regime === 'stagnant-lid' ? 'a single rigid lid' : 'plates moving in bursts'}; its inside {x.heatFlowEarth >= 1.2 ? 'hotter than' : x.heatFlowEarth <= 0.8 ? 'cooler than' : 'about as warm as'} the Earth's. {x.regimeReason}</dd>
         </dl></details>
         {x.notes.map((n) => <p key={n} className="studio-note" data-testid="studio-note">{n}</p>)}
+        {/* (D4025) A far star left nearer than the planet's orbit can bear (the planet moved out since). */}
+        {twin && !pair && (def.star.companionAu ?? 100) < nearestFar(def) * 0.995 && <p className="studio-note" data-testid="studio-note-star2">So near, the second star would pull the planet away from the first. It needs to be at least {fmt(nearestFar(def), nearestFar(def) < 10 ? 1 : 0)} times as far off as the Earth is from the Sun.</p>}
         {problems.map((p) => <p key={p} className="studio-problem" data-testid="studio-problem">{p}</p>)}
         {!explainedHere.has(focus) && <div className="studio-explain" data-testid="studio-explain">
           {focus.startsWith('preset:') ? PRESETS[focus.slice(7) as PresetId].about : EXPLAIN[focus] ?? <>Move a control to see what it changes.{'\u00a0'}<Help text="Move any control: this box explains what it changes, and why." /></>}

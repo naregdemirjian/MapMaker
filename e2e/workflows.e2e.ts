@@ -6153,6 +6153,17 @@ try {
     assert.match(await text('studio-override-year'), /my own value/);
     await page.getByTestId('studio-override-year-on').uncheck();
     assert.equal(await text('studio-readout-year'), kepler);
+    // (D4025) A second star: close by (the planet round both, in a shorter year), far off (the year as before), taken away.
+    assert.equal(await page.getByTestId('studio-star2').count(), 0);
+    const alone = await text('studio-readout-star');
+    await page.getByTestId('studio-add-star').click();
+    assert.match(await text('studio-readout-star'), /^A yellow star like the Sun and an orange star, together [\d.]+ × the Sun's light$/);
+    assert.ok(parseFloat(await text('studio-readout-year')) < parseFloat(kepler) * 0.9, await text('studio-readout-year'));
+    await page.getByTestId('studio-control-star2Where').selectOption('companion');
+    assert.equal(await text('studio-readout-year'), kepler);
+    assert.equal(await text('studio-value-star2Distance'), '100');
+    await page.getByTestId('studio-star2-remove').click();
+    assert.deepEqual([await text('studio-readout-year'), await text('studio-readout-star'), await page.getByTestId('studio-star2').count()], [kepler, alone, 0]);
     // A shorter history, for the test: 200 million years.
     await page.getByTestId('studio-step-history').click();
     await page.getByTestId('studio-control-span').fill('408');

@@ -3,6 +3,31 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D4000. The rules: `docs/STREAMS.md`.
 
+### D4025. A second star in the Planet Studio (25 December 2026)
+
+**Why.** Seen in the app: step 1 has settings for one star, though a planet's description holds two (D152), its climate
+reckons with both and the globe draws both (D1120). The user could not have one.
+
+**What.** In step 1, **+ Second star**. It stands in a box of its own with a × that takes it away, and has what the first
+has: how heavy it is, its light and its surface temperature by hand. And where it stands, which the description asks:
+close (the planet goes round both) or far (round the first), then how far off. It starts close and half as heavy as the
+first: what the description itself fills in for a missing one. With two stars the first one's settings say "first star", the
+orbit's drawing has both, and "Why it looks like this", "What changed", Undo's steps and the Star line under More name
+both. With one star every word is as it was.
+A far star cannot be set nearer than the planet's orbit can bear, by the same rule the globe places it (`besideReach`); if
+the planet is moved out afterwards, a line says how far it would have to be. `src/ui/planet-stars.ts`; the words in
+`src/planet/why.ts`.
+
+**No third star**: the description holds one or two ("One star or two."). Three suns stand over a planet that is linked
+to a solar system of the user's own with three (D1120).
+
+**Kept planets.** The description's form is the same, and nothing that makes a planet was touched. Tested: a second star
+added and taken away leaves every kind of world's description as it was, to the last byte; one star says the words it said.
+
+**Seen** in the app at 1,916 x 1,118: added, far, near, typed, undone, redone, taken away; the planet made into a map, and
+on the globe: "Light here, two suns: 0.67 and 0.36 × the Earth's sunlight", both over the horizon
+(`docs/research/map-studio/small-faults/1-stars-moons-air.jpg`).
+
 ### D4024. Satellite colours: the small faults looked at and left, each with its reason (24 December 2026)
 
 Ten lines each at most; pictures in `docs/research/map-studio/satellite-colours/pictures/small-faults/`.
