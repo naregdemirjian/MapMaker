@@ -207,7 +207,7 @@ export interface FrameOptions {
    * world's axes; no world is drawn in full (the frame's own is a speck behind the camera); the world drawn by itself, for its ball in
    * another frame; sizes enlarged; what the other worlds wear.
    */
-  system?: { celestial: Mat3; open?: boolean; alone?: boolean; even?: boolean; starlight?: number | null; faces?: BodiesAsk['faces']; pics?: BodiesAsk['pics'] } | null;
+  system?: { celestial: Mat3; open?: boolean; alone?: boolean; even?: boolean; fill?: number; starlight?: number | null; faces?: BodiesAsk['faces']; pics?: BodiesAsk['pics'] } | null;
 }
 
 /** (The last star's face: the same star is drawn frame after frame.) */
@@ -472,7 +472,7 @@ export function makeFrame(o: FrameOptions): Frame {
     around, suns: many ? many.lit : [{ s: { ...around.suns[0], at: Sun, R: Rstar }, E }], w, airy: atmosphere.on, cam, W, H, gain, day, S: light ? Math.max(0, light.S) : 1, sees,
     look: !light || !light.trueSky, white: light ? 3 : 0.55, pole: axes.pole, ring: look.ring && w.ring ? look.ring : null,
     self: o.bodies!.self, sky: { gain: look.starGain, law: starsTrue },
-    ...(light?.camera === 'eye' && light.eyeS !== undefined ? { eyeS: Math.max(1e-12, light.eyeS) } : {}), ...(o.system ? { open: o.system.open, alone: o.system.alone, even: o.system.even, faces: o.system.faces, pics: o.system.pics } : {}),
+    ...(light?.camera === 'eye' && light.eyeS !== undefined ? { eyeS: Math.max(1e-12, light.eyeS) } : {}), ...(o.system ? { open: o.system.open, alone: o.system.alone, even: o.system.even, fill: o.system.fill, faces: o.system.faces, pics: o.system.pics } : {}),
   }) : null;
   if (bodies?.shades.slice(0, bodies.onWorld).some((s) => s.Rb > 1.5 * w.R)) look.eclSky = 0;
   return {

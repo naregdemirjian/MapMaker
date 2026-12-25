@@ -14,7 +14,7 @@ import {
 import { starLight } from './assets.ts';
 import { FILM_EXPOSURE, besideStar, type Film } from './light.ts';
 import { duskOf } from './suns.ts';
-import { BALLS, BLOCK_BYTES, bodiesBlock, type Bodies } from './bodies-frame.ts';
+import { BLOCK_BYTES, WORN_BALLS, bodiesBlock, type Bodies } from './bodies-frame.ts';
 
 export type Vec3 = [number, number, number];
 export type Vec4 = [number, number, number, number];
@@ -946,11 +946,11 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
 
   /** (D1135) The block of the bodies round the world: its buffer on the card, and the programs that know where to find it. */
   private bodies: { buf: WebGLBuffer; data: ArrayBuffer; bound: WeakSet<WebGLProgram> } | null = null;
-  private fillBodies(b: Bodies) {
+  private fillBodies(b: Bodies, kind: SceneKind) {
     const gl = this.gl;
     this.bodies ??= { buf: gl.createBuffer()!, data: new ArrayBuffer(BLOCK_BYTES), bound: new WeakSet() };
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.bodies.buf);
-    gl.bufferData(gl.UNIFORM_BUFFER, bodiesBlock(b, this.bodies.data), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.UNIFORM_BUFFER, bodiesBlock(b, SCENE_PARTS[kind].includes('FACES'), this.bodies.data), gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.UNIFORM_BUFFER, null);
     gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.bodies.buf);
   }
@@ -986,7 +986,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
 
   // ---------------------------------------------------------------- what the balls wear (D1168)
   /**
-   * The balls' faces: one picture of `BALLS` layers, each a world's own map made small (sRGB, longitude -180 to 180 across,
+   * The balls' faces: one picture of `WORN_BALLS` layers, each a world's own map made small (sRGB, longitude -180 to 180 across,
    * rows from the north; half a megabyte, sent at once). `last`: the smaller copies are made (once, after several).
    */
   faceLayer(layer: number, w: number, h: number, data: Uint8ClampedArray | Uint8Array, last = true): void {
@@ -994,7 +994,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     if (!this.tex.faces) {
       const t = gl.createTexture()!;
       gl.bindTexture(T, t);
-      gl.texStorage3D(T, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.SRGB8_ALPHA8, w, h, BALLS);
+      gl.texStorage3D(T, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.SRGB8_ALPHA8, w, h, WORN_BALLS);
       gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       this.tex.faces = t;
@@ -1049,7 +1049,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
       for (let i = 0; i < OWN_PICTURES; i++) { const b = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, b); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tex, 0, i); fb.push(b); }
       this.ownPics = { tex, fb };
     }
-    if (f.bodies) this.fillBodies(f.bodies);
+    if (f.bodies) this.fillBodies(f.bodies, kind);
     gl.bindVertexArray(this.vao);
     this.blankAir ??= this.layers(1, 1, 2, gl.RGBA16F);
     this.sceneUniforms(C, f, q, n, n, scene.slots, true);
@@ -1112,7 +1112,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     this.prepareAtmosphere(several ? { ...f.atmosphere, sunAng: GlobeRenderer.widthOf(f.atmosphere.sunAng) } : f.atmosphere);
     if (several) this.prepareMore(f.atmosphere, [f.atmosphere.sunAng, ...several.lights.map((l) => l.ang)].map(GlobeRenderer.widthOf));
     this.sizeTargets(IW, IH);
-    if (f.bodies) this.fillBodies(f.bodies);
+    if (f.bodies) this.fillBodies(f.bodies, kind);
     const timed = own ? query : this.beginTiming();
     // ---- the stars, as points of light, for the scene pass to add where it sees the sky
     const starsDrawn = this.drawStars(f, IW, IH);

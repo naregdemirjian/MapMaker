@@ -12,7 +12,7 @@ import { MAIN_BRANCH } from '../world-model/schema.ts';
 import { newId } from '../world-model/world.ts';
 import { calendarSaid } from './calendar-now.ts';
 import { chapterName, chapterNow, enterChapter } from './chapter.ts';
-import { globeOpensAt, globeViewNow } from './globe-state.ts';
+import { globeLooksAt, globeOpensAt, globeViewNow } from './globe-state.ts';
 import { opened } from './kept-choice.ts';
 import type { PictureOf } from './map-pictures.tsx';
 import type { ViewId } from './map-views.ts';
@@ -51,6 +51,9 @@ export function viewNow(): Now | null {
 
 /** What it is called until the user says otherwise: what is chosen, the chapter, the country in the middle of the map, the map. */
 function nameNow(now: Now): string {
+  // (D1170) The globe at another world of its solar system: that world's name.
+  const world = now.globe ? globeLooksAt() : null;
+  if (world) return world;
   const s = store, w = s.world!, sel = now.chosen as Selection | undefined, own = sel && sel.kind !== 'change' ? nameOfThing(sel) : '';
   if (own && own !== 'an area') return own[0].toUpperCase() + own.slice(1);
   if (now.chapter && now.chapter !== UNSORTED) return chapterName(now.chapter);

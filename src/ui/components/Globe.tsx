@@ -3,7 +3,7 @@
 // speed and pictures. The globe is drawn by its own bundle (src/globe3d/), loaded the first time the view is chosen;
 // these only set and show (globe-state.ts).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MARKS, HEAT_GLOWS, heatGlowName, lightText, presetsFor, lampLit, type GlobeSettings, type Stats, type CameraKind } from '../../globe3d/settings.ts';
+import { DEFAULT_SETTINGS, MAP_LOOKS, GLOBE_WORLDS, CAMERAS, TRUE_STOPS, TRUE_MARKS, HEAT_GLOWS, heatGlowName, lightText, presetsFor, lampLit, CLOCK_RUNS, CLOCK_OUTSIDE, OUTSIDE, type GlobeSettings, type Stats, type CameraKind } from '../../globe3d/settings.ts';
 import { useStore, store, type MenuItem } from '../store.ts';
 import { Help } from './Help.tsx';
 import { EmptySystem, GlobeWorlds, hereIn, WorldPick } from './GlobeWorlds.tsx';
@@ -148,7 +148,7 @@ export function GlobePanel() {
                 ...skyItems(),
               ])} data-testid="globe-go-to" title="The places to see the planet from, and the eclipses">Go to <Icon name="down" size={12} /></button>}
               <button className={`small globe-menu-button ${g.path !== 'still' ? 'on' : ''}`} disabled={!g.ready || !!sys?.flying} onClick={(e) => openAt(e, PATHS.filter((p) => (earth || !p.earth) && (!p.earth || sunlit) && (!p.far || far) && (p.id !== 'station' || worn)).map((p): MenuItem => ({
-                label: p.id === 'out' ? out.name : p.id === 'station' && !earth ? 'Ride a low orbit' : p.name, checked: g.path === p.id, disabled: p.id === 'shadow' && g.eclipse?.kind !== 'solar', why: p.id === 'shadow' && g.eclipse?.kind !== 'solar' ? 'Go to an eclipse of the Sun first' : undefined,
+                label: p.id === 'out' ? out.name : p.id === 'station' && !earth ? 'Ride a low orbit' : p.id === 'orbit' && wholeSeen(sys) ? 'Round the system' : p.name, checked: g.path === p.id, disabled: p.id === 'shadow' && g.eclipse?.kind !== 'solar', why: p.id === 'shadow' && g.eclipse?.kind !== 'solar' ? 'Go to an eclipse of the Sun first' : undefined,
                 run: () => setGlobePath(g.path === p.id ? 'still' : p.id), testId: `globe-path-${p.id}`,
               })))} data-testid="globe-camera" title="The camera's paths: each starts from where the camera is; chosen again, or the camera moved, it stops">Camera <Icon name="down" size={12} /></button>
             </div>
@@ -566,6 +566,10 @@ const SPEEDS: Array<{ v: number; name: string }> = [
   { v: 600, name: 'Ten minutes a second' },
   { v: 3600, name: 'An hour a second' },
 ];
+/** (D1171) And those that send the worlds of a system round, where the whole of it is seen. */
+const SYSTEM_SPEEDS = [...SPEEDS, { v: 86400, name: 'A day a second' }, { v: CLOCK_OUTSIDE, name: 'Ten days a second' }];
+/** Whether the globe shows the whole of a solar system, from outside. */
+const wholeSeen = (sys: { at: number; flying: boolean } | null): boolean => !!sys && sys.at === OUTSIDE && !sys.flying;
 const DAY = 86400000;
 /** The Moon's age in words (29.5 days from new to new). */
 function moonText(days: number): string {
@@ -584,8 +588,10 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
  * changes it; (planets-62) on an invented planet only the time of day and where its Sun stands.
  */
 export function GlobeTimePanel() {
-  const { settings: s, stats, system } = useGlobe(), ball = !!system && !hereIn(system)?.worn;
-  const [pick, setPick] = useState(60);
+  const { settings: s, stats, system } = useGlobe(), ball = !!system && !hereIn(system)?.worn, whole = wholeSeen(system);
+  // (D1171: the speed picked, at a world and for the whole system.)
+  const [picked, setPicked] = useState({ world: CLOCK_RUNS, whole: CLOCK_OUTSIDE });
+  const pick = whole ? picked.whole : picked.world, setPick = (v: number) => setPicked({ ...picked, [whole ? 'whole' : 'world']: v });
   const [open, setOpen] = useState(false);
   const [dating, setDating] = useState(false);
   const d = new Date(s.time);
@@ -598,16 +604,18 @@ export function GlobeTimePanel() {
   if (!open && !s.speed) {
     return (
       <div className="globe-time globe-time-small" data-testid="globe-time">
-        <button className="small" onClick={() => setOpen(true)} title={`Sun and sky: the globe's own clock (its day, time and the Sun's place); Space runs it.${sky ? ` ${sky}.` : ''}`} data-testid="globe-clock-open"><Icon name="clock" size={14} /> Sun and sky</button>
+        <button className="small" onClick={() => setOpen(true)} title={whole ? 'The globe\'s own clock: runs the worlds round their orbits; Space runs it.' : `Sun and sky: the globe's own clock (its day, time and the Sun's place); Space runs it.${sky ? ` ${sky}.` : ''}`} data-testid="globe-clock-open"><Icon name="clock" size={14} /> {whole ? 'Clock' : 'Sun and sky'}</button>
       </div>
     );
   }
   return (
     <div className="globe-time" data-testid="globe-time" title={sky}>
-      <span className="globe-row-name" title="The globe's own clock: the light of the Sun and the sky, apart from the map's date">Sun and sky</span>
+      {/* (D1171: where the whole of a system is seen, the clock of its orbits: an hour of the day means nothing there.) */}
+      {whole ? <span className="globe-row-name" title="The globe's own clock: where the worlds stand on their orbits, apart from the map's date">Clock</span>
+        : <span className="globe-row-name" title="The globe's own clock: the light of the Sun and the sky, apart from the map's date">Sun and sky</span>}
       <button className={`small ${s.speed ? 'on' : ''}`} onClick={() => play(s.speed ? 0 : pick)} title={s.speed ? 'Stop the clock (Space on the globe)' : 'Run the clock (Space on the globe)'} data-testid="globe-play"><Icon name={s.speed ? 'pause' : 'play'} size={12} /> {s.speed ? 'Stop the clock' : 'Run the clock'}</button>
       <select value={s.speed || pick} onChange={(e) => { const v = Number(e.target.value); setPick(v); if (s.speed) setGlobe({ speed: v }); }} title="How fast the clock runs" data-testid="globe-speed">
-        {SPEEDS.map((x) => <option key={x.v} value={x.v}>{x.name}</option>)}
+        {(whole ? SYSTEM_SPEEDS : SPEEDS).map((x) => <option key={x.v} value={x.v}>{x.name}</option>)}
       </select>
       {!own && (dating
         ? <input type="date" autoFocus value={isoDate} onBlur={() => setDating(false)} onChange={(e) => {
@@ -615,8 +623,8 @@ export function GlobeTimePanel() {
             if (m) setGlobeTime(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + (s.time - dayStart));
           }} title="The day" data-testid="globe-day" />
         : <button className="small link" onClick={() => setDating(true)} title="The day: click to change it" data-testid="globe-date">{d.getUTCDate()} {MONTHS[d.getUTCMonth()]} {d.getUTCFullYear()}</button>)}
-      <input className="globe-clock" type="range" min={0} max={1439} step={1} value={minutes} onChange={(e) => setGlobeTime(dayStart + Number(e.target.value) * 60000)} title={own ? 'The time of day: drag to sweep day and night round the planet' : 'The time of day (world time, as at Greenwich): drag to sweep day and night round the Earth'} data-testid="globe-time-of-day" />
-      <span className="globe-date" title={own ? undefined : 'World time, as at Greenwich'}>{pad(d.getUTCHours())}:{pad(d.getUTCMinutes())}{own ? '' : ' world time'}</span>
+      {!whole && <><input className="globe-clock" type="range" min={0} max={1439} step={1} value={minutes} onChange={(e) => setGlobeTime(dayStart + Number(e.target.value) * 60000)} title={own ? 'The time of day: drag to sweep day and night round the planet' : 'The time of day (world time, as at Greenwich): drag to sweep day and night round the Earth'} data-testid="globe-time-of-day" />
+      <span className="globe-date" title={own ? undefined : 'World time, as at Greenwich'}>{pad(d.getUTCHours())}:{pad(d.getUTCMinutes())}{own ? '' : ' world time'}</span></>}
       {own && stats && !ball && <span className="muted globe-sun">the Sun over {place(stats.sunLon, stats.sunLat)}</span>}
       <button className="small" onClick={() => setGlobeTime(Date.now())} title="The moment now" data-testid="globe-now">Now</button>
       {!s.speed && <button className="small icon-only" onClick={() => setOpen(false)} title="Fold the clock to its button" aria-label="Fold the clock" data-testid="globe-clock-close"><Icon name="close" size={12} /></button>}
@@ -665,31 +673,35 @@ function timeLeft(ms: number): string {
 function FilmSection() {
   const g = useGlobe();
   const earth = g.settings.world === 'earth';
-  const [path, setPath] = useState<PathKind>(g.path);
-  const [clock, setClock] = useState(FILM_CLOCK_FOR[g.path]);
+  const [picked, setPath] = useState<PathKind>(g.path);
+  // (D1171: null, the clock that goes with the path; and only the paths there are where the camera is.)
+  const [chosen, setClock] = useState<number | null>(null), whole = wholeSeen(g.system), worn = !g.system || !!hereIn(g.system)?.worn;
   const [seconds, setSeconds] = useState(20);
   const [size, setSize] = useState('hd');
   const [fps, setFps] = useState(30);
   const [format, setFormat] = useState<VideoFormat>('mp4');
   const [quality, setQuality] = useState<VideoQuality>('good');
   // (The path the camera is put on is the film's, until another is chosen here.)
-  useEffect(() => { if (g.path !== 'still') { setPath(g.path); setClock(FILM_CLOCK_FOR[g.path]); } }, [g.path]);
+  useEffect(() => { if (g.path !== 'still') { setPath(g.path); setClock(null); } }, [g.path]);
   const f = g.film;
+  const paths = FILM_PATHS.filter((p) => (earth || !p.earth) && (!p.far || (g.far && g.settings.world !== 'invented')) && (p.id !== 'station' || worn)), path = paths.some((p) => p.id === picked) ? picked : 'still';
   const noShadow = path === 'shadow' && g.eclipse?.kind !== 'solar';
-  const choose = (p: PathKind) => { setPath(p); setClock(FILM_CLOCK_FOR[p]); };
+  const choose = (p: PathKind) => { setPath(p); setClock(null); };
+  const clocks = whole ? [...FILM_CLOCKS, SYSTEM_SPEEDS[SYSTEM_SPEEDS.length - 1]] : FILM_CLOCKS;
+  const clock = clocks.some((c) => c.v === chosen) ? chosen! : whole && path === 'still' ? CLOCK_OUTSIDE : FILM_CLOCK_FOR[path];
   const left = f.running && f.done > 0 ? ((performance.now() - f.started) / f.done) * (f.total - f.done) : null;
   return (
     <Section title="A film">
       <label className="globe-row">
         <span className="globe-row-name">Camera</span>
         <select value={path} onChange={(e) => choose(e.target.value as PathKind)} disabled={f.running} data-testid="globe-film-path">
-          {FILM_PATHS.filter((p) => (earth || !p.earth) && (!p.far || (g.far && g.settings.world !== 'invented'))).map((p) => <option key={p.id} value={p.id}>{p.id === 'out' ? OUT[g.reach === 'moon' ? 'galaxy' : g.reach].name : p.name}</option>)}
+          {paths.map((p) => <option key={p.id} value={p.id}>{p.id === 'out' ? OUT[g.reach === 'moon' ? 'galaxy' : g.reach].name : p.id === 'orbit' && whole ? 'Round the system' : p.name}</option>)}
         </select>
       </label>
       <label className="globe-row">
         <span className="globe-row-name">The clock</span>
         <select value={clock} onChange={(e) => setClock(Number(e.target.value))} disabled={f.running} data-testid="globe-film-clock">
-          {FILM_CLOCKS.map((c) => <option key={c.v} value={c.v}>{c.name}</option>)}
+          {clocks.map((c) => <option key={c.v} value={c.v}>{c.name}</option>)}
         </select>
       </label>
       <label className="globe-row">

@@ -3,6 +3,38 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1172. The whole system, better seen: enlarged worlds, sixteen balls, a clock of days (25 December 2026)
+
+**Why.** Looked at live from outside: of ten enlarged worlds two whose orbits lie close were dots, the ninth and tenth points of light,
+the near ones black discs; and at the clock's fastest, an hour a second, nothing moved.
+**What** (`globe-system.ts`, `bodies-frame.ts`, `shaders.ts`, `view.ts`, `Globe.tsx`).
+- **Enlarged**: where two worlds would meet, their orbits are drawn further apart (before, both worlds were made small); all worlds a third
+  larger; the star keeps room for its glow; a faint, wide light from the camera's side on the dark sides (8 % of their day's), gone
+  as a world fills the picture. Only worlds whose orbits cross are still made small.
+- **Sixteen balls** in a system of the user's own (eight before, and still elsewhere): the programs have not one instruction more
+  (Microsoft's compiler: 5,354, 6,119, 7,525 as before, in the same time). Beyond sixteen the smallest are points of light.
+- **The clock** where the whole system is seen: also a day and ten days a second (Space and "Run the clock": ten days, the Earth's year
+  in 36 seconds); on the way in to a world it slows to an hour a second. No clouds are made meanwhile. Films have the same clock,
+  and offer a low orbit only where there is ground.
+- **Another system's map opened** is seen from where it opens, not from where the camera stood in the one before; a view kept at another
+  world is offered that world's name.
+
+**Tried and not kept**: the fill light at 5 % (worlds of ocean stay black) and 11 % (a giant loses its round shape).
+
+### D1171. A planet's weather in small steps, and nothing waits for the card (25 December 2026)
+
+**Why.** Live in the app, a flight to a planet not opened before held the page 1.9 s after the arrival (what the clouds' picture is measured
+by, read back from the card at once) and three times 50 to 117 ms (the weather's own steps).
+**What** (`weather.ts`, `weather-gl.ts`, `view.ts`): the weather's reckoning gives way far more often (the longest step some 10 to 29 ms,
+before 80 to 180), its numbers the same to the last bit; the card's numbers come back in their own time, asked for once a frame. A still
+waits for them as before.
+
+**Measured live** (software browser; `app/held.mjs`, `app/memory.mjs`): flights to Tirra, Kesh, Nive, Oro, Cinder and outside: no piece of
+the app's own work over 50 ms; the longest 23 ms, at the click, where the flight is planned. **Memory**: 499 MB with one world, 527 with two,
+554 with three, and 554 still at the tenth and outside: the worlds' own pictures 80 MB, three worlds' at most.
+**Found, older than this step**: the real Earth's pictures (some 350 of those MB) are on the card also on the globe of an own planet,
+which never shows them.
+
 ### D1170. A solar system map gets a Globe; the list of its worlds; faces kept on this computer (25 December 2026)
 
 **What** (`globe-system-state.ts`, `GlobeWorlds.tsx`, `globe-state.ts`; behind the switch `ownGlobe` in `map-views.ts`).

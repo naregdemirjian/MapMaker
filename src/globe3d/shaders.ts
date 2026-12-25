@@ -312,7 +312,11 @@ layout(std140) uniform Bodies {
   // The balls: from the camera (km) and the radius; colour times the light sent back, and 1 for bare rock; how high the thin
   // lit rim is (of the radius) and how much of the ball is there; from its middle each sun (km) with its radius, and that
   // sun's light there; the way to what lights its dark side and how wide that stands (radians), and its light.
+#ifdef FACES
+  vec4 u_ballC[16], u_ballCol[16], u_ballAir[16], u_ballSun[48], u_ballE[48], u_ballLamp[16], u_ballLampE[16];
+#else
   vec4 u_ballC[8], u_ballCol[8], u_ballAir[8], u_ballSun[24], u_ballE[24], u_ballLamp[8], u_ballLampE[8];
+#endif
   // The shadows: from the middle of what it falls on the star and the body in the way (km), with their radii; the way the
   // shadow points, and by how much its half shadow widens along it; which star, on what (-1 the world, else the ball), 1
   // where the body in the way has air (red light bent into its shadow).
@@ -329,7 +333,7 @@ layout(std140) uniform Bodies {
   // the world's own small picture has come, 0: none); how deep the world's air is, straight down. That small picture: three
   // rows, how it looks (the right and up over half its width, straight on; last in each: its layer, the share of it used, how
   // high the air in it reaches, of the radius), and what its light is times here.
-  vec4 u_ballTurn[24], u_ballDeep[8], u_ballTo[24];
+  vec4 u_ballTurn[48], u_ballDeep[16], u_ballTo[48];
 #endif
 };
 #endif

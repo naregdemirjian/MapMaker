@@ -102,7 +102,12 @@ export const coverAsked = (setting: number): number => 1 - Math.pow(1 - clamp(se
  * planet's own setting asks (one power on the clear share of every place and month, so that the mean over the planet
  * and the year is what is asked: where the climate has more cloud there is more, whatever the amount).
  */
-export function coverByMonth(s: WeatherSpec): { cover: Float32Array[]; asked: number; rule: number; power: number } {
+export function coverByMonth(s: WeatherSpec): Cover { return whole(coverSteps(s)); }
+interface Cover { cover: Float32Array[]; asked: number; rule: number; power: number }
+/** (D1171) Work in steps, done at once. */
+const whole = <T>(steps: Generator<void, T, void>): T => { for (;;) { const r = steps.next(); if (r.done) return r.value; } };
+/** (D1171) The same in steps, a month each. */
+function* coverSteps(s: WeatherSpec): Generator<void, Cover, void> {
   const n = s.W * s.H, M = s.temp.length, raw: Float32Array[] = [];
   const w = new Float64Array(s.H);
   for (let j = 0; j < s.H; j++) w[j] = Math.cos(latOfRow(j, s.H) * DEG);
@@ -125,18 +130,20 @@ export function coverByMonth(s: WeatherSpec): { cover: Float32Array[]; asked: nu
       }
     }
     raw.push(c);
+    yield;
   }
   const mean = sum / Math.max(weight, 1e-9);
   for (const c of raw) for (let k = 0; k < n; k++) c[k] = clamp(mean + (c[k] - mean) * COVER.stretch, 0, 99) / 100;
   // (The mean under a power: from the clear shares counted in 1,024 steps, by area.)
   const BINS = 1024, clear = new Float64Array(BINS);
   for (const c of raw) for (let j = 0; j < s.H; j++) { const wj = w[j] / Math.max(weight, 1e-9); for (let i = 0; i < s.W; i++) clear[Math.min(BINS - 1, Math.floor((1 - c[j * s.W + i]) * BINS))] += wj; }
+  yield;
   const meanOf = (g: number) => { let a = 0; for (let b = 0; b < BINS; b++) if (clear[b] > 0) a += clear[b] * (1 - Math.pow((b + 0.5) / BINS, g)); return a; };
   const asked = coverAsked(s.clouds), rule = meanOf(1);
   let lo = 0.02, hi = 30;
   for (let it = 0; it < 40; it++) { const g = Math.sqrt(lo * hi); if (meanOf(g) < asked) lo = g; else hi = g; }
   const power = asked <= 0 ? 0 : Math.sqrt(lo * hi);
-  for (const c of raw) for (let k = 0; k < n; k++) c[k] = power <= 0 ? 0 : 1 - Math.pow(1 - c[k], power);
+  for (const c of raw) { yield; for (let k = 0; k < n; k++) c[k] = power <= 0 ? 0 : 1 - Math.pow(1 - c[k], power); }
   return { cover: raw, asked, rule, power };
 }
 
@@ -302,7 +309,9 @@ export const FLOW_ROUND = 480;
  * speed there (m/s), from the same function. From the mean wind by latitude and every storm's whirl, as windField.
  * A world with one face to its star has none (its air flows toward a point: no such lines): all zero.
  */
-export function flowField(c: Circulation, storms: readonly Storm[], radiusKm: number, hours: number): Float32Array {
+export function flowField(c: Circulation, storms: readonly Storm[], radiusKm: number, hours: number): Float32Array { return whole(flowSteps(c, storms, radiusKm, hours)); }
+/** (D1171) The same in steps, a storm each. */
+function* flowSteps(c: Circulation, storms: readonly Storm[], radiusKm: number, hours: number): Generator<void, Float32Array, void> {
   const W = FIELD_W, H = FIELD_H, R = radiusKm, psi = new Float64Array(W * H), out = new Float32Array(2 * W * H);
   if (c.locked) return out;
   // (The mean wind toward the east: the function falls toward the pole on the left of the wind, by its speed.)
@@ -316,6 +325,7 @@ export function flowField(c: Circulation, storms: readonly Storm[], radiusKm: nu
   const cosLon = new Float64Array(W), sinLon = new Float64Array(W);
   for (let i = 0; i < W; i++) { const lo = (-180 + ((i + 0.5) * 360) / W) * DEG; cosLon[i] = Math.cos(lo); sinLon[i] = Math.sin(lo); }
   for (const s of storms) {
+    yield;
     let strength = 1, age = 0;
     if (s.life > 0) { const t = hours / s.life + s.born; age = (t - Math.floor(t) - 0.5) * s.life; strength = Math.exp(-((age / 62) ** 2)); }
     const la = clamp(s.lat + (s.north * age * 3.6) / 111, -88, 88) * DEG;
@@ -336,6 +346,7 @@ export function flowField(c: Circulation, storms: readonly Storm[], radiusKm: nu
       }
     }
   }
+  yield;
   for (let j = 0; j < H; j++) {
     const cl = Math.max(0.05, Math.cos(latOfRow(j, H) * DEG)), dx = ((2 * Math.PI) / W) * R * cl, n = Math.max(0, j - 1), q = Math.min(H - 1, j + 1);
     for (let i = 0; i < W; i++) {
@@ -351,15 +362,19 @@ export function flowField(c: Circulation, storms: readonly Storm[], radiusKm: nu
  * each way (weights 1, 4, 6, 4, 1; round the planet east and west, to the last row north and south): about two
  * places' spread in all, and round, where a single place's value would else stand out as a square.
  */
-export function evened(src: Float32Array, W: number, H: number, which: boolean[]): Float32Array {
-  const out = Float32Array.from(src), line = new Float32Array(Math.max(W, H));
+export function evened(src: Float32Array, W: number, H: number, which: boolean[]): Float32Array { return whole(evenedSteps(src, W, H, which)); }
+/** (D1171) The same in steps: one number, once over one way, each. */
+function* evenedSteps(src: Float32Array, W: number, H: number, which: boolean[]): Generator<void, Float32Array, void> {
+  const out = src.slice(), line = new Float32Array(Math.max(W, H));
   for (let c = 0; c < 4; c++) {
     if (!which[c]) continue;
     for (let pass = 0; pass < 4; pass++) {
+      yield;
       for (let j = 0; j < H; j++) {
         for (let i = 0; i < W; i++) line[i] = out[4 * (j * W + i) + c];
         for (let i = 0; i < W; i++) out[4 * (j * W + i) + c] = (line[(i + W - 2) % W] + 4 * line[(i + W - 1) % W] + 6 * line[i] + 4 * line[(i + 1) % W] + line[(i + 2) % W]) / 16;
       }
+      yield;
       for (let i = 0; i < W; i++) {
         for (let j = 0; j < H; j++) line[j] = out[4 * (j * W + i) + c];
         for (let j = 0; j < H; j++) out[4 * (j * W + i) + c] = (line[Math.max(0, j - 2)] + 4 * line[Math.max(0, j - 1)] + 6 * line[j] + 4 * line[Math.min(H - 1, j + 1)] + line[Math.min(H - 1, j + 2)]) / 16;
@@ -403,13 +418,10 @@ export interface WeatherFields {
 export interface Weather { spec: WeatherSpec; cover: Float32Array[]; asked: number; circulation: Circulation; storms: Storm[] }
 
 /** A planet's weather made ready from what the app tells: its cover by month, its circulation, its storms. */
-export function prepareWeather(spec: WeatherSpec): Weather {
-  const steps = prepareSteps(spec);
-  for (;;) { const r = steps.next(); if (r.done) return r.value; }
-}
+export function prepareWeather(spec: WeatherSpec): Weather { return whole(prepareSteps(spec)); }
 /** (D1170) The same in steps, the page answering between them. */
 export function* prepareSteps(spec: WeatherSpec): Generator<void, Weather, void> {
-  const c = coverByMonth(spec);
+  const c = yield* coverSteps(spec);
   yield;
   const circulation = circulationOf(spec);
   yield;
@@ -450,8 +462,7 @@ function readWind(v: Float32Array, x: number, y: number, z: number, out: Float64
  * season), `hours` the moment (the storms move and age with it; 0 the first). A fifth of a second of reckoning.
  */
 export function weatherFields(w: Weather, at: number, hours = 0): WeatherFields {
-  const steps = weatherSteps(w, at, hours);
-  for (;;) { const r = steps.next(); if (r.done) return r.value; }
+  return whole(weatherSteps(w, at, hours));
 }
 
 /**
@@ -464,16 +475,16 @@ export function* weatherSteps(w: Weather, at: number, hours = 0): Generator<void
   const steps = TRACE_STEPS, stepHours = c.hours / steps, dt = (stepHours * 3.6) / R;      // (m/s times dt: radians)
   const paths = new Float32Array(4 * n * (steps + 1)), pos = new Float32Array(3 * n), v = new Float64Array(3), v2 = new Float64Array(3);
   let wind: Float32Array = windField(c, w.storms, R, hours), next: Float32Array = new Float32Array(wind.length);
-  for (let j = 0; j < H; j++) { const la = latOfRow(j, H) * DEG; for (let i = 0; i < W; i++) { const lo = (-180 + ((i + 0.5) * 360) / W) * DEG, k = 3 * (j * W + i); pos[k] = Math.cos(la) * Math.cos(lo); pos[k + 1] = Math.cos(la) * Math.sin(lo); pos[k + 2] = Math.sin(la); } }
+  for (let j = 0; j < H; j++) { if (j % 64 === 0) yield; const la = latOfRow(j, H) * DEG; for (let i = 0; i < W; i++) { const lo = (-180 + ((i + 0.5) * 360) / W) * DEG, k = 3 * (j * W + i); pos[k] = Math.cos(la) * Math.cos(lo); pos[k + 1] = Math.cos(la) * Math.sin(lo); pos[k + 2] = Math.sin(la); } }
   const start = pos.slice();
   const mean = new Float32Array(wind.length);
   for (let step = 0; step < steps; step++) {
     yield;
     windField(c, w.storms, R, hours - (step + 1) * stepHours, next);
     for (let k = 0; k < mean.length; k++) mean[k] = 0.5 * (wind[k] + next[k]);
-    for (let half = 0; half < 2; half++) {
-      if (half) yield;
-      for (let k = half ? 3 * (n >> 1) : 0, end = half ? 3 * n : 3 * (n >> 1); k < end; k += 3) {
+    for (let part = 0; part < 8; part++) {
+      yield;
+      for (let k = 3 * part * (n >> 3), end = k + 3 * (n >> 3); k < end; k += 3) {
         const x = pos[k], y = pos[k + 1], z = pos[k + 2];
         readWind(wind, x, y, z, v);
         let mx = x - v[0] * dt * 0.5, my = y - v[1] * dt * 0.5, mz = z - v[2] * dt * 0.5, l = Math.sqrt(mx * mx + my * my + mz * mz); mx /= l; my /= l; mz /= l;
@@ -482,6 +493,7 @@ export function* weatherSteps(w: Weather, at: number, hours = 0): Generator<void
         pos[k] = qx / l; pos[k + 1] = qy / l; pos[k + 2] = qz / l;
       }
     }
+    yield;
     const layer = 4 * n * (step + 1);
     for (let p = 0; p < n; p++) { paths[layer + 4 * p] = start[3 * p] - pos[3 * p]; paths[layer + 4 * p + 1] = start[3 * p + 1] - pos[3 * p + 1]; paths[layer + 4 * p + 2] = start[3 * p + 2] - pos[3 * p + 2]; }
     const t = wind; wind = next; next = t;
@@ -495,8 +507,10 @@ export function* weatherSteps(w: Weather, at: number, hours = 0): Generator<void
   }
   // ---- the climate of the moment, at the weather's places
   const { a: m0, b: m1, t: mt } = monthsAt(s.lambda, at), blend = (f: Float32Array[]) => { const o = new Float32Array(s.W * s.H), A0 = f[m0], B0 = f[m1]; for (let k = 0; k < o.length; k++) o[k] = A0[k] + (B0[k] - A0[k]) * mt; return o; };
-  const T = resample(blend(s.temp), s.W, s.H, new Float32Array(n)), P = resample(blend(s.rain), s.W, s.H, new Float32Array(n)), cover = resample(blend(w.cover), s.W, s.H, new Float32Array(n));
-  const sea = resample(s.sea, s.W, s.H, new Float32Array(n)), height = resample(s.heightKm, s.W, s.H, new Float32Array(n)), current = resample(s.currents, s.W, s.H, new Float32Array(n));
+  const at6: Float32Array[] = [];
+  for (const f of [() => blend(s.temp), () => blend(s.rain), () => blend(w.cover), () => s.sea, () => s.heightKm, () => s.currents]) { yield; at6.push(resample(f(), s.W, s.H, new Float32Array(n))); }
+  const [T, P, cover, sea, height, current] = at6;
+  yield;
   const perMonth = 30.4 / Math.max(s.monthDays, 1e-6), wet = new Float32Array(n);
   for (let p = 0; p < n; p++) wet[p] = turnover(P[p] * perMonth, T[p]);
   yield;
@@ -515,6 +529,7 @@ export function* weatherSteps(w: Weather, at: number, hours = 0): Generator<void
   yield;
   const far = 7.5 * (c.width ? c.width / 27.45 : 1), sinkAt = 22 * (c.hadley / EARTH_HADLEY);
   for (let j = 0; j < H; j++) {
+    if (j % 16 === 15) yield;
     const lat = latOfRow(j, H), al = Math.abs(lat), cl = Math.max(0.15, Math.cos(lat * DEG));
     let belt = 0;
     for (const b of c.belts) belt = Math.max(belt, Math.exp(-((Math.max(0, Math.abs(al - b) - 0.29 * c.width) / (0.47 * c.width)) ** 2)));
@@ -542,10 +557,10 @@ export function* weatherSteps(w: Weather, at: number, hours = 0): Generator<void
   let sum = 0, weight = 0;
   for (let j = 0; j < H; j++) { const cw = Math.cos(latOfRow(j, H) * DEG); for (let i = 0; i < W; i++) { sum += cover[j * W + i] * cw; weight += cw; } }
   yield;
-  const flow = flowField(c, w.storms, R, hours);
+  const flow = yield* flowSteps(c, w.storms, R, hours);
   yield;
   // (D1081) The same, evened over some two places each way where the numbers come from the climate's own coarser
   // grid (a single wet square of it would else show as a square of cloud): all but the air's rise and its fronts.
-  const soft = { a: evened(A0, W, H, [false, false, true, true]), b: evened(B0, W, H, [true, true, true, true]), c: evened(C0, W, H, [true, true, true, true]) };
+  const soft = { a: yield* evenedSteps(A0, W, H, [false, false, true, true]), b: yield* evenedSteps(B0, W, H, [true, true, true, true]), c: yield* evenedSteps(C0, W, H, [true, true, true, true]) };
   return { W, H, paths, steps, stepHours, a: A0, b: B0, c: C0, soft, flow, radiusKm: R, seed: s.seed, size: c.size, bright: clamp(s.cloudAlbedo / 0.45, 0.5, 1.6) * thinAir(s.pressureBar ?? 1), cover: sum / weight };
 }

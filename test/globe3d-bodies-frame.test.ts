@@ -4,9 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeFrame, lookAt } from '../src/globe3d/scene.ts';
 import { sceneOf, type Vec3 } from '../src/globe3d/renderer.ts';
+import { compositeShader } from '../src/globe3d/shaders.ts';
 import { inventedWorld, EARTH, PLANETS } from '../src/globe3d/worlds.ts';
 import { aroundAt, hiddenBy, type Around, type Ball, type Sun, type SystemOf } from '../src/globe3d/bodies.ts';
-import { BLOCK_BYTES, RING_HOURS, RING_ROWS, ROWS, bodiesBlock, bodiesFrame, faintShown, type BodiesAsk } from '../src/globe3d/bodies-frame.ts';
+import { BALLS, BLOCK_BYTES, RING_HOURS, RING_ROWS, ROWS, WORN_BALLS, WORN_ROWS, bodiesBlock, bodiesFrame, faintShown, fillLight, type BodiesAsk } from '../src/globe3d/bodies-frame.ts';
 
 const near = (a: number, b: number, by: number, what = '') => assert.ok(Math.abs(a - b) <= by, `${what} ${a} is not ${b} within ${by}`);
 const len = (a: Vec3) => Math.hypot(...a), AU = 149597870.7;
@@ -99,16 +100,43 @@ test('the block the card is given holds every number at the place the drawing re
   const front = ball(2, [-100000, 0, 0], 2250, { hue: [1.1, 1, 0.8] }), giant = ball(3, [330000, 90000, 0], 66000, { albedo: 0.5, surface: 'soft' });
   const c = lookAt([0, -900000, 0], [0, 0, 0], [0, 0, 1], 60), f = bodiesFrame(ask({ suns: [sun], balls: [front, giant] }, { cam: c, ring: rings }));
   const b = bodiesBlock(f), x = new Float32Array(b), n = new Int32Array(b), row = (r: number) => [...x.subarray(4 * r, 4 * r + 4)];
-  assert.equal(b.byteLength, BLOCK_BYTES); assert.equal(BLOCK_BYTES, 5232);
+  assert.equal(b.byteLength, BLOCK_BYTES); assert.equal(BLOCK_BYTES, 7536);
   assert.deepEqual([...n.subarray(0, 8)], [f.balls.length, f.shades.length, f.onWorld, f.onRings, f.lamps.length, 1, 1, 0]);
   f.balls.forEach((q, i) => { near(row(ROWS.ballC + i)[3], q.R, 1e-2); near(row(ROWS.ballCol + i)[0], q.col[0], 1e-6); assert.equal(row(ROWS.ballCol + i)[3], q.rock ? 1 : 0); near(row(ROWS.ballE + 3 * i)[1] / q.suns[0].E[1], 1, 1e-6); });
   f.shades.forEach((s, i) => { near(row(ROWS.shadeB + i)[3], s.Rb, 1e-2); assert.deepEqual([...n.subarray(4 * (ROWS.shadeOn + i), 4 * (ROWS.shadeOn + i) + 3)], [s.sun, s.on, s.air ? 1 : 0]); near(Math.hypot(...row(ROWS.shadeU + i).slice(0, 3)), 1, 1e-6); });
   near(row(ROWS.lampE)[0], f.lamps[0].E[0], 1e-6);
   for (const i of [0, 40, 143]) assert.deepEqual(row(ROWS.ring + i).slice(0, 3), [...f.ring!.subarray(3 * i, 3 * i + 3)]);
   // Written again into the same piece of memory, nothing of the frame before stays.
-  const bare = bodiesBlock(bodiesFrame(ask({ suns: [sun], balls: [] })), b);
+  const bare = bodiesBlock(bodiesFrame(ask({ suns: [sun], balls: [] })), false, b);
   assert.ok(new Float32Array(bare).every((v) => v === 0) || new Int32Array(bare)[0] === 0);
   assert.equal(new Float32Array(bare)[4 * ROWS.ballC], 0);
+});
+
+test('the places of the block are those of the drawing\'s own text, without faces and with (D1172: room for sixteen balls there); a system of the user\'s own has sixteen, the smallest left as points', () => {
+  // (Rows of four numbers, one after another as they are declared: what std140 makes of lists of vec4.)
+  const told = (kind: 'planetBalls' | 'inventedBalls') => {
+    const src = compositeShader(kind), i = src.indexOf('uniform Bodies {'), text = src.slice(i, src.indexOf('};', i)).replace(/\/\/.*$/gm, ''), at: Record<string, number> = {};
+    let row = 0;
+    for (const d of text.matchAll(/\bi?vec4 ([^;]+);/g)) for (const one of d[1].split(',')) { const [, name, n] = /^\s*u_(\w+?)(?:\[(\d+)\])?\s*$/.exec(one)!; at[name] = row; row += Number(n ?? 1); }
+    return { at, row };
+  };
+  const names: Array<[keyof typeof ROWS, string]> = [['N', 'bodyN'], ['M', 'bodyM'], ['ballC', 'ballC'], ['ballCol', 'ballCol'], ['ballAir', 'ballAir'], ['ballSun', 'ballSun'], ['ballE', 'ballE'], ['ballLamp', 'ballLamp'], ['ballLampE', 'ballLampE'],
+    ['shadeS', 'shadeS'], ['shadeB', 'shadeB'], ['shadeU', 'shadeU'], ['shadeOn', 'shadeOn'], ['lampTo', 'lampTo'], ['lampE', 'lampE'], ['ring', 'ringLit'], ['corona', 'corona']];
+  const plain = told('planetBalls'), worn = told('inventedBalls');
+  for (const [k, n] of names) { assert.equal(ROWS[k], plain.at[n], `${k} without faces`); assert.equal(WORN_ROWS[k], worn.at[n], `${k} with faces`); }
+  for (const [k, n] of [['turn', 'ballTurn'], ['deep', 'ballDeep'], ['to', 'ballTo']] as const) assert.equal(WORN_ROWS[k], worn.at[n], k);
+  assert.equal(16 * worn.row, BLOCK_BYTES); assert.ok(BLOCK_BYTES <= 16384, 'as much as every card takes');
+  // Twenty moons in the picture, all wide enough for balls.
+  const many = Array.from({ length: 20 }, (_, i) => ball(100 + i, [300000 + 4000 * i, 30000 * (i % 5) - 60000, 30000 * Math.floor(i / 5) - 45000], 3000 + 150 * i));
+  const of = (faces: BodiesAsk['faces']) => bodiesFrame(ask({ suns: [sun], balls: many }, { cam: lookAt([0, 0, 0], [1, 0, 0], [0, 0, 1], 60), open: true, faces }));
+  const lone = of(undefined), own = of((id) => ({ layer: id % 16, turn: [1, 0, 0, 0, 1, 0, 0, 0, 1], air: [0, 0, 0], came: 1 }));
+  assert.deepEqual([lone.balls.length, own.balls.length], [BALLS, WORN_BALLS]); assert.equal(own.points.length, 4);
+  // (D1172) Sizes enlarged: no neighbour lights another, but a faint light from the camera's side falls on each, less on one that is large in the picture, none on one that fills it.
+  const even = bodiesFrame(ask({ suns: [sun], balls: many.slice(0, 3) }, { cam: lookAt([0, 0, 0], [1, 0, 0], [0, 0, 1], 60), open: true, even: true }));
+  for (const q of even.balls) { near(q.lamp!.to[0] * q.c[0] + q.lamp!.to[1] * q.c[1] + q.lamp!.to[2] * q.c[2], -len(q.c), 1e-3 * len(q.c)); near(q.lamp!.E[1] / q.suns[0].E[1], fillLight(0), 1e-6); }
+  assert.ok(fillLight(0) > 0.03 && fillLight(0) < 0.12 && fillLight(0.15) < fillLight(0.08) && fillLight(0.3) === 0);
+  const x = new Float32Array(bodiesBlock(own, true));
+  own.balls.forEach((q, i) => { near(x[4 * (WORN_ROWS.ballC + i) + 3], q.R, 1e-2); assert.equal(x[4 * (WORN_ROWS.turn + 3 * i) + 3], q.face!.layer); assert.equal(x[4 * (WORN_ROWS.turn + 3 * i + 1) + 3], 1); });
 });
 
 test('a frame of a world with bodies is drawn by its kind with them; without them it is the frame it was, key for key (D1135)', () => {

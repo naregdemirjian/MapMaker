@@ -428,6 +428,25 @@ test('sizes enlarged: no two bodies meet, every moon beside its planet, each lin
   }
 });
 
+test('sizes enlarged: worlds whose orbits lie close together are as large as the others, further apart (D1172); those further out stay further out; the star keeps room for its glow', () => {
+  const ask = (au: number[], more: Partial<OwnBody>[] = []): OwnSystem => ({ next: 2000, bodies: [
+    { id: 1001, kind: 'star', name: 'Star', around: 0, orbit: { au: 0, e: 0, tilt: 0, node: 0, peri: 0, start: 0 }, radiusKm: 696000, color: '#ffffff' } as OwnBody,
+    ...au.map((x, i): OwnBody => ({ id: 1002 + i, kind: 'planet', name: `P${i}`, around: 0, orbit: { au: x, e: 0.02, tilt: 0, node: 0, peri: 0, start: 70 * i }, radiusKm: 6400, color: '#88aacc', ...more[i] })) ] });
+  const { w, on, get } = project(), row = get(on), of = (sys: OwnSystem) => spaceOf(w, { ...row, settings: JSON.stringify({ ...worldSettings(row), space: { catalogue: 'solar', own: sys } }) } as MapSpaceRow, 'enlarged')!;
+  const drawn = (sys: OwnSystem) => { const s = of(sys), at = s.space.places(T); return s.space.bodies.map((b) => ({ R: b.R, far: len(at.get(b.id)!) })); };
+  const wide = drawn(ask([0.4, 1, 2.2, 5])), close = drawn(ask([0.02, 1, 1.05, 1.1, 5]));
+  for (const all of [wide, close]) {
+    const last = all[all.length - 1].far;
+    for (const b of all) { near(b.R / all[0].R, 1, 1e-9, 'one size for worlds of one size'); assert.ok(b.R / last > 0.015, `large enough to know its map: ${b.R / last} of the outermost orbit`); }
+    for (let i = 1; i < all.length; i++) assert.ok(all[i].far - all[i - 1].far > 2 * all[0].R, 'further out, and clear of the one before');
+  }
+  const s = of(ask([0.02, 1, 5])), star = s.space.starR!(1001)!;
+  assert.ok(drawn(ask([0.02, 1, 5]))[0].far > 1.6 * star, 'the innermost stands clear of its star\'s glow');
+  // (Two whose orbits cross are small beside one that has its way to itself; ten planets are ten worlds still.)
+  const crossing = drawn(ask([1, 1.1, 4], [{ orbit: { au: 1, e: 0.4, tilt: 0, node: 0, peri: 0, start: 0 } } as Partial<OwnBody>])); assert.ok(crossing[0].R < 0.5 * crossing[2].R);
+  const ten = drawn(ask([0.3, 0.5, 0.8, 1.1, 1.5, 2, 2.6, 3.3, 4.1, 5])); assert.ok(ten.every((b) => b.R / ten[9].far > 0.015), `ten: ${ten[0].R / ten[9].far}`);
+});
+
 test('a world\'s face as a ball: the light of what each place stands for, from a picture of any size; its colour from afar is its map\'s under its air', () => {
   const lin = (v: number) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
   const W = 2048, H = 1024, px = new Uint8ClampedArray(W * H * 4);

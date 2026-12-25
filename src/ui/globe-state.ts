@@ -240,7 +240,7 @@ function letOthersGo(v: GlobeView, own: boolean): void {
 function goInto(v: GlobeView, sys: SystemNow): void {
   if (state.settings.world !== 'invented') { set({ settings: { ...state.settings, world: 'invented' }, eclipse: null, eclipseNone: null }); v.set({ world: 'invented' }); }
   const same = v.at !== null && state.system?.id === sys.on.id, at = sys.home ?? (same ? v.at! : opensAt(sys, places[sys.on.id])), moved = v.at !== at;
-  tellSystem(v, at);
+  tellSystem(v, at, !same);
   const map = wornMap(sys, at), spec = map && !v.has(at) ? openSpec(map) : null;
   if (moved || spec) { ++inventedJob; broughtTo = null; }
   if (spec) {
@@ -255,10 +255,10 @@ function alone(v: GlobeView): void {
   if (state.system) set({ system: null });
 }
 /** (D1120, D1135) What stands round the world shown: (D1170) the solar system of the user's own it is in, whole, with the camera (`at`) at one of its worlds; the planet's own star system; or a real planet's own moons. */
-function tellSystem(v: GlobeView, at?: number): void {
+function tellSystem(v: GlobeView, at?: number, anew = false): void {
   const sys = systemNow(state.settings.sizes);
   if (sys) {
-    v.setOwnSystem(sys.told, { home: sys.home, at: at ?? (v.at === null ? sys.home ?? opensAt(sys, places[sys.on.id]) : undefined) });
+    v.setOwnSystem(sys.told, { home: sys.home, other: anew, at: at ?? (v.at === null ? sys.home ?? opensAt(sys, places[sys.on.id]) : undefined) });
     giveFaces(v, sys);
     travelled(v, sys);
     return;
@@ -323,6 +323,8 @@ export const globeViewNow = (): unknown => {
   // (D1170) In a solar system, which of its worlds it is a view of, and whether that is the map open's.
   return state.system && view.at !== null ? { ...view.view, of: { system: state.system.id, world: view.at, home: view.at === state.system.home } } : view.view;
 };
+/** (D1170) What the globe looks at in a solar system, by name: another world than the map open's own, or the whole system (null: the map's own world, or no system). */
+export const globeLooksAt = (): string | null => (!host || !view || !state.system || atHome() ? null : rowOf(state.system.rows, state.system.at)?.name ?? state.system.name);
 let openAt: unknown = null;
 export function globeOpensAt(v: unknown): void { openAt = v; if (view && state.ready) void goOver(); }
 /** (D1011) Where the globe was brought as it opened: to the place its flat map was close over, or to a saved view; null else, and once another world is chosen. */

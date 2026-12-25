@@ -15,7 +15,7 @@ const RAD = Math.PI / 180, DAY = 86_400_000, TWO_PI = 2 * Math.PI;
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const asin = (x: number) => Math.asin(clamp(x, -1, 1)), acos = (x: number) => Math.acos(clamp(x, -1, 1));
 const luminance = (c: Vec3) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** Julian day (UT) of a moment (ms since 1970, UTC). */
 const jdOf = (time: number) => time / DAY + 2440587.5;
 /** The angle between two directions (radians; exact also where they nearly meet). */
@@ -379,10 +379,10 @@ export interface Seen { index: number; to: Vec3; km: number; dots: number; lamp:
 /**
  * What of the balls is worth drawing from `eye` (km on the globe's axes) with a lens of `fov` degrees across `W` dots:
  * as balls those wider than a dot of the picture (the widest first), as points of light those too small but bright
- * enough to be seen (the brightest first); each with a fixed most. A ball the world hides, or behind the camera, is
+ * enough to be seen (the brightest first); each with a fixed most (`most`: that of the balls). A ball the world hides, or behind the camera, is
  * left out by the caller, who knows the picture (`inPicture`).
  */
-export function worthDrawing(a: Around, eye: Vec3, fov: number, W: number, inPicture: (to: Vec3, R: number) => boolean = () => true, faintest = FAINTEST): { balls: Seen[]; points: Seen[] } {
+export function worthDrawing(a: Around, eye: Vec3, fov: number, W: number, inPicture: (to: Vec3, R: number) => boolean = () => true, faintest = FAINTEST, most = MOST_BALLS): { balls: Seen[]; points: Seen[] } {
   const dot1 = (2 * Math.tan((fov * RAD) / 2)) / W, balls: Seen[] = [], points: Seen[] = [];
   a.balls.forEach((b, index) => {
     const to = sub(b.at, eye), km = len(to);
@@ -394,7 +394,7 @@ export function worthDrawing(a: Around, eye: Vec3, fov: number, W: number, inPic
   });
   balls.sort((p, q) => q.dots - p.dots); points.sort((p, q) => p.magnitude - q.magnitude);
   // (More balls than are drawn: the smallest of them as points, where they are bright enough.)
-  const over = balls.splice(MOST_BALLS).filter((s) => s.magnitude <= faintest), gone = new Set(over.map((s) => s.index));
+  const over = balls.splice(most).filter((s) => s.magnitude <= faintest), gone = new Set(over.map((s) => s.index));
   return { balls, points: [...points.filter((p) => !gone.has(p.index)), ...over.map((s) => ({ ...s, lamp: { ...s.lamp, E: s.lamp.E * Math.min(1, POINT_HELD / s.dots) ** 2 }, share: 1 }))].sort((p, q) => p.magnitude - q.magnitude).slice(0, MOST_POINTS) };
 }
 

@@ -17,14 +17,14 @@ import { mapAir } from './air.ts';
 import { aroundAt, nextMeeting, type Around, type Meeting, type Pair, type Sun, type SystemOf } from './bodies.ts';
 import { groundAt, inSky, meetingFrom, meetingView, listed, pressedIn, viewTo, type InSky, type Listed } from './sky.ts';
 import { BALLS_TWIN } from './shaders.ts';
-import { BALLS, type OwnPicture } from './bodies-frame.ts';
+import { WORN_BALLS, fillLight, type OwnPicture } from './bodies-frame.ts';
 import * as V from './system-view.ts';
 import { OUTSIDE, SystemCamera, type OwnSystem } from './system-flight.ts';
 import { overSystem, type InSystem, type Over } from './system-over.ts';
 import * as C from './camera.ts';
 import { startPath, pathView, movesAlone, lookOn, outDone, amongStars, type PathKind, type PathStart } from './paths.ts';
 import { ownSky, farWeights, SKY_ONLY_KM, REACH_KM, type FarCamera, type Reach } from './far.ts';
-import { DEFAULT_SETTINGS, PRESETS, EARTH_SKY, hexLinear, lampLit, mapPictureOf, lightText, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture, type CameraKind } from './settings.ts';
+import { DEFAULT_SETTINGS, PRESETS, CLOCK_RUNS, CLOCK_OUTSIDE, CLOCK_FASTEST, EARTH_SKY, hexLinear, lampLit, mapPictureOf, lightText, type GlobeSettings, type Stats, type SpeedRow, type Preset, type MapLook, type MapPicture, type CameraKind } from './settings.ts';
 
 export { DEFAULT_SETTINGS, PRESETS, OUTSIDE, type GlobeSettings, type OwnSystem, type Stats, type SpeedRow, type Preset };
 
@@ -119,7 +119,7 @@ const COMES_IN = 0.5;
 /** (D1169) How wide the clouds' picture is of a world the camera is not at (or still flying to). */
 const CLOUDS_AFAR = 2048;
 /** (D1169) What the space of a system gives a frame of one of its worlds, in place of what the view knows of a world alone. */
-interface Among { around: Around; celestial: Mat3; eyeS: number; closes?: number; open?: boolean; alone?: boolean; empty?: boolean; even?: boolean; starlight?: number | null; faces?: NonNullable<FrameOptions['system']>['faces']; pics?: NonNullable<FrameOptions['system']>['pics'] }
+interface Among { around: Around; celestial: Mat3; eyeS: number; closes?: number; open?: boolean; alone?: boolean; empty?: boolean; even?: boolean; fill?: number; starlight?: number | null; faces?: NonNullable<FrameOptions['system']>['faces']; pics?: NonNullable<FrameOptions['system']>['pics'] }
 /** (D1169) How a frame's picture is to be shown: how wide it is where the frame is a smaller one of it (which world is drawn in full goes by that), how many dots of the drawing a dot of it has. */
 interface Dots { wide?: number; scale?: number }
 
@@ -219,7 +219,7 @@ export class GlobeView {
   /** (D447) The project's invented planet as the globe wears it; (D1169) in a system of the user's own the one the camera is at, or the one being drawn (wearing). */
   private worn: Worn = bare();
   /** (D1060) The picture of clouds being made: whose, its month; the reckoning still to do, step by step; then the weather for the card; then the card's own drawing, strip by strip. */
-  private cloudsMaking: { worn: Worn; month: number; high: boolean; steps: Generator<void, WeatherFields, void> | null; fields: WeatherFields | null; job: CloudJob | null; rows: number; at: number } | null = null;
+  private cloudsMaking: { worn: Worn; month: number; high: boolean; steps: Generator<void, WeatherFields, void> | null; fields: WeatherFields | null; begun?: Generator<void, CloudJob | null, void> | null; job: CloudJob | null; rows: number; at: number } | null = null;
   /** (For the kit, whose test browser draws slowly: the cloud picture's width, in place of what the card would get; the one of clouds with height half as wide, 2,048 at least.) */
   cloudsWidth: number | null = null;
   /** (D1061) Close in, the Earth's own cloud picture gets fine shapes as an invented planet's weather has (the app's switch says). */
@@ -488,13 +488,14 @@ export class GlobeView {
   /**
    * A solar system of the user's own round what the globe shows: every world in one space, the camera at one of its bodies
    * (`at`: its number, or OUTSIDE), with a view of that (left out: the whole of it). `home`: the body whose map is open.
+   * `other`: it is another system than the one shown before, and nothing of where the camera stood in that means anything here.
    * Null: the globe shows a world alone again, the planet the camera was at. Pictures on the card stay with their worlds.
    */
-  setOwnSystem(own: OwnSystem | null, o: { at?: number; view?: C.View | null; home?: number | null } = {}): void {
+  setOwnSystem(own: OwnSystem | null, o: { at?: number; view?: C.View | null; home?: number | null; other?: boolean } = {}): void {
     const was = this.sys, time = this.settings.time;
     if (!own && !was) return;
     if (own && was && was.sys.key === own.key && (o.at === undefined || o.at === was.at) && !o.view) { if (this.home !== (o.home ?? null)) { this.home = o.home ?? null; this.touch(); } return; }
-    if (!own || (o.at !== undefined && o.at !== was?.at)) this.stopFlight(false);
+    if (!own || o.other || (o.at !== undefined && o.at !== was?.at)) this.stopFlight(false);
     this.anim = null;
     if (!own) {
       const keep = this.bags.get(was!.at) ?? null;
@@ -507,7 +508,7 @@ export class GlobeView {
       this.touch();
       return;
     }
-    const cam = was && was.at === OUTSIDE && !was.flight ? was.cam(this.view, time) : null, next = new SystemCamera(own, o.at ?? was?.at ?? OUTSIDE);
+    const cam = was && !o.other && was.at === OUTSIDE && !was.flight ? was.cam(this.view, time) : null, next = new SystemCamera(own, o.at ?? was?.at ?? OUTSIDE);
     // (A flight goes on, where the worlds still stand as they did: with other sizes it is there at once.)
     const same = !was || !!was.sys.space.even === !!own.space.even;
     if (was?.flight && same && next.at === was.at && next.has(was.flight.f.from || OUTSIDE)) next.flight = was.flight;
@@ -532,7 +533,7 @@ export class GlobeView {
     else if (cam && next.at === OUTSIDE) this.view = next.view(same ? cam : { ...cam, eye: A.scale(cam.eye, next.reach / was!.reach) }, time);
     // (On the globe of a planet's own map: as that opens without a system.)
     else if (!was && next.at === this.home) this.view = presetView('photo', time, this.world());
-    else if (!was || next.at !== was.at || (was.flight && !next.flight)) { this.view = next.arrival(next.at, this.view, time, this.aspect()); fitted = true; }
+    else if (!was || o.other || next.at !== was.at || (was.flight && !next.flight)) { this.view = next.arrival(next.at, this.view, time, this.aspect()); fitted = true; }
     if (!was) { this.renderer.foresee(this.kindOf(null)); this.renderer.foresee(BALLS_TWIN[this.kindOf(null)]!); }
     this.layFaces();
     this.cameraMoves();
@@ -673,12 +674,12 @@ export class GlobeView {
     const sys = this.sys, r = this.renderer;
     if (!sys) return;
     const time = this.settings.time, cam = sys.cam(this.view, time), marked = (id: number) => { const m = sys.sys.mark(id); return m ? this.faces.get(m) : undefined; };
-    const want = sys.course.discs(time).filter((d) => !d.star && marked(d.id)).sort((a, b) => V.dotsOf(cam.eye, b, cam.fov, 1000) - V.dotsOf(cam.eye, a, cam.fov, 1000)).slice(0, BALLS).map((d) => d.id), on = new Set(want.map((id) => marked(id)!));
+    const want = sys.course.discs(time).filter((d) => !d.star && marked(d.id)).sort((a, b) => V.dotsOf(cam.eye, b, cam.fov, 1000) - V.dotsOf(cam.eye, a, cam.fov, 1000)).slice(0, WORN_BALLS).map((d) => d.id), on = new Set(want.map((id) => marked(id)!));
     for (const f of this.faces.values()) if (!on.has(f)) { f.layer = -1; f.came = 0; }
     const lay = want.filter((id) => marked(id)!.layer < 0 || id === again);
     lay.forEach((id, i) => {
       const f = marked(id)!, used = new Set([...this.faces.values()].map((x) => x.layer));
-      if (f.layer < 0) f.layer = [...Array(BALLS).keys()].find((l) => !used.has(l))!;
+      if (f.layer < 0) f.layer = [...Array(WORN_BALLS).keys()].find((l) => !used.has(l))!;
       r.faceLayer(f.layer, f.w, f.h, f.data, i === lay.length - 1);
     });
   }
@@ -722,7 +723,7 @@ export class GlobeView {
       const sin = Math.min(0.98, (1.01 * st.R * (1 + top)) / A.len(to)), tan = sin / Math.sqrt(1 - sin * sin);
       // (As many dots as it has in the picture, a quarter more; its camera square: its lens may be a fraction of a degree wide, and the least slant of its up would show.)
       const n = Math.min(OWN_PICTURE, Math.max(16, 8 * Math.ceil((1.25 * (tan / Math.tan((cam.fov * RAD) / 2)) * W * (o.scale ?? 1)) / 8)));
-      const fwd = A.normalize(to), up = A.cross(A.normalize(A.cross(fwd, cam.up)), fwd), f = of(id, n, n, { eye: cam.eye, fwd, up, fov: (2 * Math.atan(tan)) / RAD }, { alone: true });
+      const fwd = A.normalize(to), up = A.cross(A.normalize(A.cross(fwd, cam.up)), fwd), f = of(id, n, n, { eye: cam.eye, fwd, up, fov: (2 * Math.atan(tan)) / RAD }, { alone: true, ...(space.even ? { fill: fillLight(2 * V.dotsOf(cam.eye, st, cam.fov, 1)) } : {}) });
       const turn = (v: Vec3): Vec3 => toOwn(home.globe, toWorld(st.globe, v));
       own.push({ layer, f });
       pics.set(id, { layer, share: n / OWN_PICTURE, right: turn(f.camera.right), up: turn(f.camera.up), fwd: turn(f.camera.fwd), tan, top, gain: f.light.gain, came: b.came });
@@ -880,7 +881,8 @@ export class GlobeView {
   }
   private cloudsStop(): void {
     const m = this.cloudsMaking;
-    if (m?.job && !m.job.done) this.renderer.gl.deleteTexture(m.job.texture);
+    m?.begun?.return(null);
+    if (m?.job && !m.job.done) m.job.drop();
     this.cloudsMaking = null;
   }
   /**
@@ -890,6 +892,8 @@ export class GlobeView {
    */
   private cloudsWork(time = this.settings.time, wait = false, close = this.renderer.cloudsClose): boolean {
     if (this.weatherFailed || !this.worn.weather) return false;
+    // (D1171) While the days fly past, a system seen from outside, no month's clouds would be done before the next one's: those on the card are drawn on.
+    if (!wait && Math.abs(this.settings.speed) > CLOCK_FASTEST) { this.cloudsStop(); return false; }
     const month = this.cloudsMonth(new Date(time));
     if (month < 0) { this.cloudsStop(); return false; }
     // (D1087) First the picture the clouds are drawn from at any distance; then, once the eye is close, that of the clouds
@@ -910,10 +914,17 @@ export class GlobeView {
       const maker = (this.weatherMaker ??= new WeatherMaker(r.gl));
       if (!m.job) {
         if (!maker.ready(wait)) return true;
-        const wide = this.cloudsAsked(m.high);
-        // (D1169) Of a system's worlds only the one the camera is at has them so wide: those left are drawn on from smaller ones, first.
-        if (this.sys && (m.high || wide > CLOUDS_AFAR)) for (const b of this.bags.values()) if (b !== this.worn) this.lessClouds(b);
-        m.job = maker.begin(m.fields!, wide, 16, undefined, m.high);
+        if (!m.begun || wait) {
+          const wide = this.cloudsAsked(m.high);
+          // (D1169) Of a system's worlds only the one the camera is at has them so wide: those left are drawn on from smaller ones, first.
+          if (this.sys && (m.high || wide > CLOUDS_AFAR)) for (const b of this.bags.values()) if (b !== this.worn) this.lessClouds(b);
+          m.begun?.return(null);
+          m.begun = maker.beginSteps(m.fields!, wide, 16, undefined, m.high, wait);
+        }
+        // (D1171: what the picture is measured by comes back from the card in its own time, the page not waiting for it; a still's at once.)
+        const s = m.begun.next();
+        if (!s.done) return true;
+        m.begun = null; m.job = s.value!;
         // (The weather's numbers are kept where the clouds with height come next, from the same.)
         if (m.high || !this.heightDue(month, close)) m.fields = null;
         m.rows = 0; m.at = 0;
@@ -1363,7 +1374,7 @@ export class GlobeView {
     const me = this.worn.body === null ? undefined : this.sys!.course.space.bodies.find((b) => b.id === this.worn.body);
     return {
       suns: on.around.suns.length > 1 && !this.oneSun ? on.around.suns : undefined, bodies: { around: on.around, ...(me ? { self: { hue: me.hue, albedo: me.albedo } } : {}) },
-      system: { celestial: on.celestial, open: on.open, alone: on.alone, even: on.even, starlight: on.starlight, faces: on.faces, pics: on.pics },
+      system: { celestial: on.celestial, open: on.open, alone: on.alone, even: on.even, fill: on.fill, starlight: on.starlight, faces: on.faces, pics: on.pics },
     };
   }
 
@@ -1455,6 +1466,8 @@ export class GlobeView {
     if (this.loaded && this.cloudsTurn()) this.invalidate();
     // The time runs on. (D1169: on a flight no faster than time itself.)
     if (this.settings.speed) {
+      // (D1171) The clock that sent a system's worlds round is a blur at any of them: slowed on the way in.
+      if (Math.abs(this.settings.speed) > CLOCK_FASTEST && this.sys?.at !== OUTSIDE) { this.settings = { ...this.settings, speed: Math.sign(this.settings.speed) * CLOCK_FASTEST }; this.o.onSpeedChange?.(this.settings.speed); }
       const t0 = this.settings.time, speed = this.sys?.flight ? Math.max(-V.FLIGHT_CLOCK, Math.min(V.FLIGHT_CLOCK, this.settings.speed)) : this.settings.speed;
       this.settings = { ...this.settings, time: t0 + speed * dt * 1000 };
       // (D448) Past the Moon the camera stays where it is among the stars as the clock runs.
@@ -1677,7 +1690,7 @@ export class GlobeView {
         e.preventDefault(); e.stopPropagation();
         // (Only the first press, D497: a key held a moment too long would switch the clock on and off again and again.)
         if (e.repeat) return;
-        this.set({ speed: this.settings.speed ? 0 : 60 });
+        this.set({ speed: this.settings.speed ? 0 : this.sys?.at === OUTSIDE && !this.sys.flight ? CLOCK_OUTSIDE : CLOCK_RUNS });
         this.reportTime();
         this.o.onSpeedChange?.(this.settings.speed);
       }

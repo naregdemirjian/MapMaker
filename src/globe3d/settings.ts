@@ -48,6 +48,8 @@ export const heatGlowName = (v: number): string => (v <= 0 ? 'Off' : v === 1 ? '
 
 /** (D1169) What the camera is at where it is at no world of a solar system: the whole of it, seen from outside. */
 export const OUTSIDE = -1;
+/** (D1171) The clock's speeds (its seconds a second): what Space and "Run the clock" run at a world, and where the whole of a system is seen (its worlds go round there); and the fastest at a world, whose ground would be a blur. */
+export const CLOCK_RUNS = 60, CLOCK_OUTSIDE = 864000, CLOCK_FASTEST = 3600;
 
 /** (D1001) The cameras: as the eye, true brightness at one fixed setting, everything visible (the picture as before). */
 export type CameraKind = 'eye' | 'true' | 'visible';

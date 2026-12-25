@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  coverAsked, coverByMonth, circulationOf, stormsOf, prepareWeather, weatherFields, weatherSteps, meanWind, windField, latOfRow, turnover, holdMm,
+  coverAsked, coverByMonth, circulationOf, stormsOf, prepareWeather, prepareSteps, weatherFields, weatherSteps, meanWind, windField, latOfRow, turnover, holdMm,
   EARTH_OMEGA, FIELD_W, FIELD_H, WIND_W, WIND_H, TRACE_STEPS, type WeatherSpec, thinAir, flowField, evened, FLOW_ROUND,
 } from '../src/globe3d/weather.ts';
 
@@ -167,7 +167,11 @@ test('the weather of a moment for the card: pictures by place, within their rang
   const steps = weatherSteps(w, s.lambda[3]);
   let n = 0, r = steps.next();
   while (!r.done) { n++; r = steps.next(); }
-  assert.ok(n >= TRACE_STEPS);
+  // (D1171: small ones, so that none holds the page: hundreds of them, and a planet's weather made ready in more than two a month.)
+  assert.ok(n > 20 * TRACE_STEPS, `${n} steps`);
+  let ready = 0;
+  for (const g = prepareSteps(spec()); !g.next().done;) ready++;
+  assert.ok(ready > 24, `${ready} steps to make it ready`);
   assert.deepEqual(r.value.a, f.a); assert.deepEqual(r.value.paths, f.paths);
 });
 

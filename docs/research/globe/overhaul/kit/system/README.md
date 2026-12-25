@@ -52,6 +52,8 @@ one without a star, an empty one, one of ten planets to open in a row), goes to 
 |---|---|
 | `app/tour.mjs` | one step after another: `map` (a map opened), `fly` (a name in the list clicked; null: the whole system), `sizes`, `click`, `wait`, `shot` (a picture of the page); how long each took |
 | `app/frames.mjs` | a flight picture by picture, the page's clock moved on by hand: what a fast card shows, on a slow browser; `click2`: a second click on the way |
+| `app/held.mjs` | what holds the page on flights, live: every task over 50 ms by the app's own work in it (the browser's trace; `../tasks.mjs`), the longest by name |
+| `app/memory.mjs` | every picture on the card, by its size, while one world after the other is flown to |
 
 `VIEW`, `DPR`: the page's size; `CLOUD_WIDTH`: a smaller picture of the clouds (4 of them at 8,192 do not fit a software browser's
 patience); `LOOK=<port>`: a second program may look into the page while a job runs. In a software browser a flight lasts longer than on a

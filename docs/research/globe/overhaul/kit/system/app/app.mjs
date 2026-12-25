@@ -5,7 +5,7 @@
 // "out": .., "reload": true (after a new build), "quit": true }; <name>.done says that it is done, or what failed. A job's file
 // exports one function: async ({ page, log, out, args, open, still, at, fly, world, held, screen, wait, faults }).
 import { join, resolve } from 'node:path'; import { mkdirSync, writeFileSync, existsSync, readdirSync, readFileSync, renameSync } from 'node:fs'; import { spawn } from 'node:child_process'; import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright'; import { build } from 'esbuild';
+import { chromium } from 'playwright'; import { build } from 'esbuild'; import { CATEGORIES, tasksOf } from '../../tasks.mjs';
 const [ROOT, OUT, PORT, BOX, WHICH = 'asta'] = process.argv.slice(2); mkdirSync(OUT, { recursive: true }); mkdirSync(BOX, { recursive: true });
 const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)} s]`, ...a);
 const keep = resolve(process.env.KEEP ?? join(OUT, 'projects')), user = resolve(process.env.USER_DIR ?? join(OUT, 'user')), kept = existsSync(keep) && readdirSync(keep).length > 0; mkdirSync(keep, { recursive: true });
@@ -40,20 +40,19 @@ const fly = async (name, { settle = true } = {}) => {
   await page.getByTestId(id === null ? 'globe-fly-outside' : `globe-fly-${id}`).click();
   await page.waitForFunction(() => window.__came, null, { timeout: 240000, polling: 50 }); const ms = await page.evaluate(() => window.__came - window.__set); if (settle) await still(); return ms;
 };
-/** What holds the page still while `f` runs: the longest stretches the page did not come to rest in, by the browser's own samples, and what it was doing. */
-const held = async (f, n = 6) => {
-  const cdp = await page.context().newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start');
-  let r; try { r = await f(); } finally { r = { r, profile: (await cdp.send('Profiler.stop')).profile }; await cdp.detach(); }
-  const p = r.profile, by = new Map(p.nodes.map((x) => [x.id, x])), up = new Map(p.nodes.flatMap((x) => (x.children ?? []).map((c) => [c, x.id]))), runs = []; let run = null, t = p.startTime;
-  p.samples.forEach((id, i) => {
-    t += p.timeDeltas[i]; const f0 = by.get(id).callFrame.functionName, dt = (p.timeDeltas[i + 1] ?? 0) / 1000;
-    if (f0 === '(idle)' || f0 === '(program)') { run = null; return; }
-    if (!run) runs.push(run = { at: (t - p.startTime) / 1000, ms: 0, by: new Map() });
-    run.ms += dt; const path = []; for (let k = id; k !== undefined && path.length < 60; k = up.get(k)) { const c = by.get(k).callFrame; if (c.functionName && c.functionName !== '(root)') path.push(c.functionName); }
-    for (const x of new Set(path)) run.by.set(x, (run.by.get(x) ?? 0) + dt);
-  });
-  const longest = runs.sort((a, b) => b.ms - a.ms).slice(0, n).map((x) => ({ at: Math.round(x.at), ms: +x.ms.toFixed(1), by: [...x.by].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([g, ms]) => `${g} ${ms.toFixed(0)}`).join(', ') }));
-  return { result: r.r, longest };
+/** What holds the page while `f` runs: the tasks of its thread with the most of the app's own work in them (`n` of them; `own`, of `ms` in all), by the browser's own trace, each with the functions it was in; and in how many that was over 50 ms. */
+const held = async (f, n = 8) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Tracing.start', { transferMode: 'ReturnAsStream', traceConfig: { recordMode: 'recordAsMuchAsPossible', excludedCategories: ['*'], includedCategories: CATEGORIES } });
+  await page.evaluate(() => performance.mark('begin'));
+  let result, text = '';
+  try { result = await f(); } finally {
+    const over = new Promise((r) => cdp.once('Tracing.tracingComplete', r)); await cdp.send('Tracing.end'); const { stream } = await over;
+    for (;;) { const r = await cdp.send('IO.read', { handle: stream, size: 4 << 20 }); text += r.base64Encoded ? Buffer.from(r.data, 'base64').toString() : r.data; if (r.eof) break; }
+    await cdp.send('IO.close', { handle: stream }); await cdp.detach();
+  }
+  const tasks = tasksOf(JSON.parse(text).traceEvents);
+  return { result, over50: tasks.filter((t) => t.own > 50).length, longest: [...tasks].sort((x, y) => y.own - x.own).slice(0, n).map((t) => ({ at: Math.round(t.at), ms: +t.ms.toFixed(1), own: +t.own.toFixed(1), by: t.by.slice(0, 16).map(([g, ms]) => `${g} ${ms.toFixed(0)}`).join(', ') })) };
 };
 const screen = async (name, o = {}) => { const f = join(o.out ?? OUT, `${name}.${o.type === 'jpeg' ? 'jpg' : 'png'}`); mkdirSync(o.out ?? OUT, { recursive: true }); await page.screenshot({ path: f, timeout: 120000, ...(o.type === 'jpeg' ? { type: 'jpeg', quality: o.quality ?? 90 } : {}), ...(o.clip ? { clip: o.clip } : {}) }); return f; };
 const enter = async (again) => {

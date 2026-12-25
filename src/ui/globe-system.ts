@@ -101,13 +101,17 @@ export function spaceOf(world: World, on: MapSpaceRow, sizes: Sizes = 'true', sp
 
 type P3 = [number, number, number];
 /** One dot of the sizes the system's own map draws its bodies with (own-system.ts), as a share of the space's reach. */
-const DOT = 0.008;
+const DOT = 0.011;
 /** Where the moons of an enlarged planet stand (its radii): the first, and the most from one to the next; at most so far in all. */
 const STEP = { first: 2.1, next: 1.15, most: 6.6 };
+/** The room an enlarged star keeps free about it for its glow (its radii). */
+const GLOW = 1.7;
 /**
  * The enlarged sizes: what goes round the middle stands where the system's own map draws it (distances by their square
  * root, `ownScalePoint`), as large against one another as that map's dots; what goes round a planet, or round a star that
- * is not in the middle, beside it, in its true direction, a step further out for each. All smaller where two would meet.
+ * is not in the middle, beside it, in its true direction, a step further out for each. (D1171) Where two would meet, the
+ * room between their orbits is drawn wider, and the whole made to fit again (before, both were made small there: dots, no
+ * map to be known on them); only worlds whose orbits cross are made small.
  */
 function enlargedOf(sys: OwnSystem): { radius: Map<number, number>; places(t: Instant): Map<number, Vec3>; points(t: Instant): (b: OwnBody, line: readonly P3[]) => Vec3[] } {
   const reach = ownRadius(sys), by = new Map(sys.bodies.map((b) => [b.id, b])), size = new Map(ownCatalogue(sys, instantOf(0), 'compressed', reach).stars.map((s) => [s.id, s.size ?? 3]));
@@ -117,27 +121,36 @@ function enlargedOf(sys: OwnSystem): { radius: Map<number, number>; places(t: In
   const step = (rank: number, n: number) => STEP.first + rank * Math.min(STEP.next, (STEP.most - STEP.first) / Math.max(1, n - 1));
   const share = (b: OwnBody, of: OwnBody) => (of.kind === 'star' ? 0.3 : Math.max(0.14, Math.min(0.5, (b.radiusKm / Math.max(1, of.radiusKm)) ** 0.6)));
   const room = (b: OwnBody): number => { const u = under(b); return u.reduce((m, x, i) => Math.max(m, step(i, u.length) + share(x, b) * room(x)), 1); };
-  // About the middle: how near and far each is drawn, and how large it may be so that no two rooms meet.
+  // About the middle: how near and far each is drawn, those whose orbits cross as one ring; from ring to ring the room their worlds need.
   const far = (au: number) => Math.hypot(...ownScalePoint([au, 0, 0], 'compressed', reach));
-  const mid = sys.bodies.filter((b) => !beside(b)).map((b) => ({ b, lo: far(b.orbit.au * (1 - b.orbit.e)), hi: far(b.orbit.au * (1 + b.orbit.e)), r: (size.get(b.id) ?? 3) * DOT * reach, room: room(b), k: 1 }));
-  for (const p of mid) for (const q of mid) {
-    if (p === q) continue;
-    const gap = Math.max(q.lo - p.hi, p.lo - q.hi);
-    p.k = Math.min(p.k, gap > 0 ? (0.92 * gap) / (p.r * p.room + q.r * q.room) : 0.3);
-  }
+  const mid = sys.bodies.filter((b) => !beside(b)).map((b) => ({ b, lo: far(b.orbit.au * (1 - b.orbit.e)), hi: far(b.orbit.au * (1 + b.orbit.e)), r: (size.get(b.id) ?? 3) * DOT * reach }));
+  const rings: Array<{ lo: number; hi: number; all: typeof mid }> = [];
+  for (const m of [...mid].sort((p, q) => p.lo - q.lo)) { const last = rings[rings.length - 1]; if (last && m.lo <= last.hi) { last.hi = Math.max(last.hi, m.hi); last.all.push(m); } else rings.push({ lo: m.lo, hi: m.hi, all: [m] }); }
+  for (const g of rings) if (g.all.length > 1) for (const m of g.all) m.r *= 0.3;
+  const needs = (g: (typeof rings)[number]) => Math.max(...g.all.map((m) => m.r * Math.max(room(m.b), m.b.kind === 'star' ? GLOW : 1))), knots: Array<[was: number, is: number]> = [];
+  let end = 0;
+  rings.forEach((g, i) => { const p = rings[i - 1], lo = p ? end + Math.max(g.lo - p.hi, (needs(p) + needs(g)) / 0.92) : g.lo; end = lo + g.hi - g.lo; knots.push([g.lo, lo], [g.hi, end]); });
+  const fit = end > 0 ? rings[rings.length - 1].hi / end : 1;
+  /** How far from the middle what is that far on the system's own map is drawn. */
+  const drawn = (d: number): number => {
+    let i = 1; while (i < knots.length - 1 && d > knots[i][0]) i++;
+    const [a, p] = knots[i - 1], [b, q] = knots[i];
+    return fit * (d <= a ? (a > 0 ? (d * p) / a : p) : d >= b || b <= a ? q + d - b : p + ((q - p) * (d - a)) / (b - a));
+  };
   const radius = new Map<number, number>(), off = new Map<number, number>();
   const size1 = (b: OwnBody, r: number, seen: number) => {
     radius.set(b.id, r * AU_KM);
     if (seen < 4) under(b).forEach((x, i, all) => { off.set(x.id, step(i, all.length) * r); size1(x, share(x, b) * r, seen + 1); });
   };
-  for (const n of mid) size1(n.b, Math.max(n.r * n.k, 1e-5 * reach), 0);
+  for (const n of mid) size1(n.b, Math.max(n.r * fit, 1e-5 * reach), 0);
   const dir = (o: P3, d: number): P3 => { const l = Math.hypot(...o); return l > 0 ? [(o[0] / l) * d, (o[1] / l) * d, (o[2] / l) * d] : [d, 0, 0]; };
   const plus = (a: P3, b: P3): P3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], minus = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const round = (p: P3): P3 => { const d = Math.hypot(...p); return d > 0 ? dir(p, drawn(d)) : p; };
   const km = (p: P3): Vec3 => [p[0] * AU_KM, p[1] * AU_KM, p[2] * AU_KM];
   const draw = (t: Instant) => {
     const at = placesAt(sys, t) as Map<number, P3>;
     /** A place of a body's (true, au) as it is drawn: beside what it goes round, or about the middle. */
-    const put = (b: OwnBody, p: P3): P3 => { const c = off.has(b.id) ? beside(b) : null; return c ? plus(put(c, at.get(c.id) ?? [0, 0, 0]), dir(minus(p, at.get(c.id) ?? [0, 0, 0]), off.get(b.id)!)) : ownScalePoint(p, 'compressed', reach) as P3; };
+    const put = (b: OwnBody, p: P3): P3 => { const c = off.has(b.id) ? beside(b) : null; return c ? plus(put(c, at.get(c.id) ?? [0, 0, 0]), dir(minus(p, at.get(c.id) ?? [0, 0, 0]), off.get(b.id)!)) : round(ownScalePoint(p, 'compressed', reach) as P3); };
     return { at, put };
   };
   return {
