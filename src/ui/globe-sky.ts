@@ -32,11 +32,12 @@ export function namePlaces(seen: readonly InSky[], W: number, H: number, u: numb
 }
 
 let face = '';
+/** The interface's own letters, for what is written over the globe. */
+export const namesFace = (): string => (face ||= getComputedStyle(document.body).fontFamily || 'sans-serif');
 /** The names written over a picture of the globe (`u`: how many of its dots one of the page's is). What was written. */
 export function writeNames(ctx: CanvasRenderingContext2D, seen: readonly InSky[], W: number, H: number, u: number, keepOut?: ReadonlyArray<readonly number[]>): SkyName[] {
-  face ||= getComputedStyle(document.body).fontFamily || 'sans-serif';
   ctx.save();
-  ctx.font = `500 ${(12.5 * u).toFixed(1)}px ${face}`;
+  ctx.font = `500 ${(12.5 * u).toFixed(1)}px ${namesFace()}`;
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   const names = namePlaces(seen, W, H, u, (t) => ctx.measureText(t).width, keepOut);
   ctx.strokeStyle = 'rgba(4, 7, 12, 0.72)'; ctx.lineWidth = 3 * u; ctx.fillStyle = '#dbe2ea';
@@ -71,10 +72,26 @@ export function drawSkyNames(v: GlobeView, W: number, H: number, far: FarCamera,
   c.dataset.names = written.map((n) => n.text).join('|');
 }
 
+/** (D1170) The same in a solar system of the user's own: its worlds' names, and the lines of its orbits. */
+export function drawSystemOver(v: GlobeView, W: number, H: number, o: { names: boolean; lines: boolean }, keepOut: (c: HTMLCanvasElement) => ReadonlyArray<[number, number, number, number]>): void {
+  const c = layer;
+  if (!c) return;
+  if (c.style.display === 'none') c.style.display = '';
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  const ctx = c.getContext('2d')!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const got = o.names || o.lines ? v.over(ctx, W, H, { ...o, u: Math.min(window.devicePixelRatio || 1, 2), font: namesFace(), keepOut: keepOut(c), was: stood }) : null;
+  written = got?.names ?? []; stood = got?.at ?? [];
+  c.dataset.names = written.map((n) => n.text).join('|');
+}
+/** Where the names stood in the picture before. */
+let stood: NonNullable<ReturnType<GlobeView['over']>>['at'] = [];
+
 /** The world pressed at a place (the page's own dots from the globe's corner): by its name or its face, a small one within a finger's breadth. */
 function worldUnder(v: GlobeView, x: number, y: number): number | null {
   const k = Math.min(window.devicePixelRatio || 1, 2), X = x * k, Y = y * k;
-  return written.find((w) => X >= w.box[0] && X <= w.box[2] && Y >= w.box[1] && Y <= w.box[3])?.id ?? v.worldAt(X, Y, 11 * k);
+  return written.find((w) => X >= w.box[0] && X <= w.box[2] && Y >= w.box[1] && Y <= w.box[3])?.id ?? (v.at !== null ? v.bodyAt(X, Y, 11 * k) : v.worldAt(X, Y, 11 * k));
 }
 export const skyHand = (v: () => GlobeView | null, turn: (id: number) => void): GlobeWorlds => ({
   moves: (x, y) => { const g = v(); return g && worldUnder(g, x, y) !== null ? 'pointer' : null; },

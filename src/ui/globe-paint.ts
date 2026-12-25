@@ -178,11 +178,9 @@ export function forGlobe(grid: ElevationGrid, cover: { width: number; height: nu
   const gw = grid.width, gh = grid.height, step = grid.step, dry = noSeaAt(grid, seaM);
   const W = cover.width, H = cover.height, px = cover.pixels;
   let km = made?.km, water = made?.water;
-  if (!km || !water) {
-    km = new Float32Array(gw * gh);
-    for (let i = 0; i < km.length; i++) km[i] = (grid.data[i] * step - seaM) / 1000;
-    water = new Uint8ClampedArray(W * H * 4);
-  }
+  if (!km || !water) { km = new Float32Array(gw * gh); water = new Uint8ClampedArray(W * H * 4); }
+  // (The heights of these rows, and of the one more they may read.)
+  for (let i = Math.floor((y0 * gh) / H) * gw, end = y1 >= H ? km.length : Math.min(gh, Math.floor((y1 * gh) / H) + 1) * gw; i < end; i++) km[i] = (grid.data[i] * step - seaM) / 1000;
   const table = seaTable(), gx = Int32Array.from({ length: W }, (_, x) => Math.min(gw - 1, Math.floor(((x + 0.5) * gw) / W)));
   for (let y = y0; y < Math.min(H, y1); y++) {
     const gy = Math.min(gh - 1, Math.floor(((y + 0.5) * gh) / H)) * gw;

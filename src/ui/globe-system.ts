@@ -1,7 +1,7 @@
-// The user's own solar system for the globe (step 6a, D1150), read from the project: which system a map stands in; the list
+// The user's own solar system for the globe (D1150), read from the project: which system a map stands in; the list
 // of its worlds and their maps; the whole as one space (src/globe3d/system-view.ts), with true sizes or enlarged ones;
 // its orbits' lines; and a world's face as a ball, a small picture of its own map. Reads only, changes nothing, and
-// knows nothing of the open map or the store: every map of the project alike. (Not in the app yet: step 6b builds on it.)
+// knows nothing of the open map or the store: every map of the project alike. (With the open map: globe-system-state.ts.)
 import type { World } from '../world-model/world.ts';
 import type { MapSpaceRow } from '../world-model/schema.ts';
 import type { Instant } from '../core-time/index.ts';
@@ -82,6 +82,7 @@ export function spaceOf(world: World, on: MapSpaceRow, sizes: Sizes = 'true', sp
     space: {
       stars: lent ? [lent] : any.stars, bodies: any.bodies.filter((b) => b.id !== NOBODY.id).map((b) => ({ ...b, R: R(b.id, b.R) })), places,
       ...(big ? { even: true, starR: (id: number) => (id === LENT && lent ? 0.02 * reach * AU_KM : big.radius.get(id)) } : {}),
+      ...(sys.bodies.length ? {} : { empty: true }),
     },
     seat: (id) => {
       if (!seats.has(id)) { const m = worn(id), round = m && systemRound(sys, id, mapOf); seats.set(id, m && round ? { world: inventedWorld(spec(m)), sys: { ...round, places } } : null); }
@@ -163,12 +164,29 @@ const byte = (x: number) => SRGB[Math.round(Math.sqrt(Math.max(0, Math.min(1, x)
  * linear). `mean`: its mean light, each place by its area: the light a ball too small for a face is drawn with. (The clouds
  * its climate has on average in the month were tried over it and left out: an even grey veil in which no world is known.)
  */
-export function faceOf(p: { width: number; height: number; data: Uint8ClampedArray | Uint8Array }, W = FACE_W, H = FACE_H): { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer>; mean: Vec3 } {
+export function faceOf(p: Picture, W = FACE_W, H = FACE_H): Face {
+  const steps = faceSteps(p, W, H);
+  for (;;) { const r = steps.next(); if (r.done) return r.value; }
+}
+interface Picture { width: number; height: number; data: Uint8ClampedArray | Uint8Array }
+/** A ball's face, and its mean light. */
+export interface Face { width: number; height: number; data: Uint8ClampedArray<ArrayBuffer>; mean: Vec3 }
+/** (D1170) The same, a few milliseconds at a time, the page answering between. */
+export async function faceSoon(p: Picture, ms = 6): Promise<Face> {
+  const steps = faceSteps(p, FACE_W, FACE_H);
+  for (let t = performance.now();;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+    if (performance.now() - t > ms) { await new Promise((go) => setTimeout(go, 0)); t = performance.now(); }
+  }
+}
+function* faceSteps(p: Picture, W: number, H: number): Generator<void, Face, void> {
   const data = new Uint8ClampedArray(W * H * 4), mean: Vec3 = [0, 0, 0];
   let all = 0;
   // (Any size of picture: the places each dot takes in, whole ones; at least one.)
   const span = (i: number, n: number, of: number): [number, number] => { const a = Math.min(of - 1, Math.floor((i * of) / n)); return [a, Math.max(a + 1, Math.min(of, Math.floor(((i + 1) * of) / n)))]; };
   for (let y = 0; y < H; y++) {
+    if (y % 4 === 3) yield;
     const [y0, y1] = span(y, H, p.height), area = Math.cos(((y + 0.5) / H - 0.5) * Math.PI);
     for (let x = 0; x < W; x++) {
       const [x0, x1] = span(x, W, p.width), c: Vec3 = [0, 0, 0], n = (x1 - x0) * (y1 - y0), o = 4 * (y * W + x);

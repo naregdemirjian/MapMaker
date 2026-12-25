@@ -1,0 +1,159 @@
+// (D1170) A solar system of the user's own on the globe, the app's side of it: which system the map open stands in, as the
+// globe is told it (globe-system.ts); the list of its worlds; and their faces, a small picture of each world's map for
+// its ball, kept on this computer so that a world never opened this time is seen as itself from afar. What the globe does with it
+// all is globe-state.ts's; the camera and the drawing are the globe's own (src/globe3d/).
+import { store } from './store.ts';
+import { ownGlobe } from './map-views.ts';
+import { faceSoon, listedOf, spaceOf, systemHere, type Face, type Sizes } from './globe-system.ts';
+import { isInventedMap } from './globe-paint.ts';
+import { inventedNow, type InventedPictures } from './globe-planet.ts';
+import { planetOf } from '../world-model/world-settings.ts';
+import { worldList, opensOn, type Row } from '../globe3d/system-view.ts';
+import { OUTSIDE } from '../globe3d/settings.ts';
+import type { GlobeView } from '../globe3d/view.ts';
+import type { MapSpaceRow } from '../world-model/schema.ts';
+
+export { OUTSIDE };
+export type Told = NonNullable<Parameters<GlobeView['setOwnSystem']>[0]>;
+/** The system round the map open: its own map, its worlds, the one whose map is open (null: the system's own map), and what the globe is told. */
+export interface SystemNow { on: MapSpaceRow; rows: Row[]; home: number | null; lent: boolean; told: Told }
+
+let last: { at: string; now: SystemNow | null } = { at: '', now: null };
+/** The solar system of the user's own that the map open stands in: its own map, or that of a planet or moon of it the globe can wear. Read again only where the project has changed. */
+export function systemNow(sizes: Sizes): SystemNow | null {
+  const w = store.world, space = w?.get('map_space', store.spaceId);
+  if (!w || !space || !ownGlobe.on) return null;
+  const at = `${store.projectId}|${w.revision}|${space.id}|${sizes}`;
+  if (last.at !== at) last = { at, now: read(space, sizes) };
+  return last.now;
+}
+function read(space: MapSpaceRow, sizes: Sizes): SystemNow | null {
+  const w = store.world!, here = systemHere(w, space);
+  if (!here || (here.home !== null && !isInventedMap(space))) return null;
+  const own = spaceOf(w, here.on, sizes)!, listed = listedOf(w, here.on), maps = new Map(listed.filter((b) => b.worn).map((b) => [b.id, w.get('map_space', b.map!)!]));
+  // (Of several maps of one body, the open one is the one it wears.)
+  const key = JSON.stringify([store.projectId, here.on.id, sizes, here.sys, [...maps].map(([id, m]) => [id, m.id, m.radius_m, m.settings])]);
+  return {
+    on: here.on, rows: worldList(listed), home: here.home, lent: !!own.lent,
+    told: { key, space: own.space, seat: own.seat, lines: own.lines, mark: (id) => { const m = maps.get(id); return m ? `${store.projectId}|${m.id}|` : null; } },
+  };
+}
+
+/** The rows of the list one after the other, moons after their planet. */
+export const eachRow = (rows: readonly Row[]): Row[] => rows.flatMap((r) => [r, ...r.moons]);
+/** A body's row in it. */
+export const rowOf = (rows: readonly Row[], id: number | null): Row | null => eachRow(rows).find((r) => r.id === id) ?? null;
+/** The map of a body's planet that the globe wears (null: none). */
+export const wornMap = (s: Pick<SystemNow, 'rows'>, id: number | null): string | null => { const r = rowOf(s.rows, id); return r?.worn ? r.map : null; };
+/** Where the globe of a system's own map opens: at the world looked at there last, else as `opensOn` says, else outside. */
+export const opensAt = (s: SystemNow, was: number | undefined): number => (was === OUTSIDE && s.rows.length ? OUTSIDE : opensOn(s.rows, was ?? null) ?? OUTSIDE);
+
+/** The systems' worlds looked at last, by the system's map, as kept on this computer: made valid, the newest of them. */
+export function cleanPlaces(raw: unknown): Record<string, number> {
+  return Object.fromEntries(Object.entries(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}).filter((e): e is [string, number] => Number.isSafeInteger(e[1])).slice(-100));
+}
+
+// ---------------------------------------------------------------- the worlds' faces
+/** The faces known this time, by the state of the map each is of. */
+const faces = new Map<string, Face>();
+/** What a map's face goes by: all that its planet is made from (its own settings, its size, the version of what is kept). */
+function faceKey(map: MapSpaceRow): string {
+  let h = 0x811c9dc5, g = 0;
+  const s = `${map.radius_m}|${map.settings}`;
+  for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); g = (Math.imul(g, 31) + s.charCodeAt(i)) | 0; }
+  return `v1|${map.id}|${(h >>> 0).toString(36)}${(g >>> 0).toString(36)}`;
+}
+
+/** The faces that are known of a system's worlds given to the globe; those kept on this computer are read, and given as they come. */
+export function giveFaces(v: GlobeView, s: SystemNow): void {
+  for (const r of eachRow(s.rows)) {
+    const map = r.worn ? store.world!.get('map_space', r.map!) : undefined, key = map && faceKey(map);
+    if (!key || v.hasFace(r.id)) continue;
+    const have = faces.get(key);
+    if (have) { v.setFace(r.id, have); continue; }
+    if (asked.has(key)) continue;
+    asked.add(key);
+    void keptFace(key).then((f) => { if (f) { faces.set(key, f); giveIt(v, r.map!, key, f); } });
+  }
+}
+/** The faces asked for of this computer's store (each once a visit). */
+const asked = new Set<string>();
+function giveIt(v: GlobeView, map: string, key: string, f: Face): void {
+  const now = last.now, row = now && eachRow(now.rows).find((r) => r.worn && r.map === map), space = store.world?.get('map_space', map);
+  if (row && space && faceKey(space) === key) v.setFace(row.id, f);
+}
+/** The face of a world whose pictures were just made: a little at a time, given to the globe, and kept. */
+export async function faceMade(v: GlobeView, map: string, p: InventedPictures): Promise<void> {
+  const space = store.world?.get('map_space', map);
+  if (!space) return;
+  const key = faceKey(space), f = await faceSoon(p.colour);
+  faces.set(key, f);
+  giveIt(v, map, key, f);
+  await keepFace(key, f);
+}
+
+let making = false;
+/**
+ * The next world whose face no one knows has it made, while the globe stands still (`free`): its pictures are made, as when it is
+ * flown to, and only its face is kept. Quick planets alone: a simulated one takes minutes, and is seen as it is once it was
+ * opened. True while there is more to do.
+ */
+export async function makeAFace(v: GlobeView, s: SystemNow, free: () => boolean): Promise<boolean> {
+  if (making) return true;
+  const next = eachRow(s.rows).find((r) => r.worn && !v.hasFace(r.id) && !none.has(r.map!) && !!planetOf(store.world!.get('map_space', r.map!)!));
+  if (!next) return false;
+  making = true;
+  try {
+    const map = next.map!, from = performance.now();
+    let now = inventedNow(map);
+    for (; !now.ready && !now.problem && free() && performance.now() - from < 60000; now = inventedNow(map)) await new Promise((r) => setTimeout(r, 120));
+    if (now.ready && free()) await faceMade(v, map, await now.make());
+    else if (!now.ready && (now.problem || performance.now() - from >= 60000)) none.add(map);
+  } catch (e) { console.error(e); none.add(next.map!); } finally { making = false; }
+  return true;
+}
+/** The maps whose faces could not be made. */
+const none = new Set<string>();
+
+// Kept on this computer, each as a picture without loss, with its mean light.
+const DB = 'mapmaker-faces', STORE = 'faces', KEPT = 200;
+function db(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore(STORE); };
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => resolve(null);
+    } catch { resolve(null); }
+  });
+}
+async function keptFace(key: string): Promise<Face | null> {
+  const d = await db();
+  if (!d) return null;
+  const got = await new Promise<{ png?: Blob; mean?: Face['mean'] } | null>((resolve) => {
+    try { const r = d.transaction(STORE, 'readonly').objectStore(STORE).get(key); r.onsuccess = () => resolve(r.result ?? null); r.onerror = () => resolve(null); } catch { resolve(null); }
+  });
+  d.close();
+  if (!(got?.png instanceof Blob) || !Array.isArray(got.mean) || got.mean.length !== 3 || !got.mean.every(Number.isFinite)) return null;
+  try {
+    const bmp = await createImageBitmap(got.png, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), cv = new OffscreenCanvas(bmp.width, bmp.height), ctx = cv.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(bmp, 0, 0);
+    return { width: bmp.width, height: bmp.height, data: ctx.getImageData(0, 0, bmp.width, bmp.height).data, mean: got.mean };
+  } catch { return null; }
+}
+async function keepFace(key: string, f: Face): Promise<void> {
+  const cv = new OffscreenCanvas(f.width, f.height);
+  cv.getContext('2d')!.putImageData(new ImageData(f.data, f.width, f.height), 0, 0);
+  const png = await cv.convertToBlob({ type: 'image/png' }), d = await db();
+  if (!d) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = d.transaction(STORE, 'readwrite'), s = tx.objectStore(STORE), map = key.split('|').slice(0, 2).join('|'), keys = s.getAllKeys();
+      // (The same map's older faces go, and the store never grows without end.)
+      keys.onsuccess = () => { const all = keys.result as string[], old = all.filter((k) => k !== key && k.startsWith(`${map}|`)), rest = all.filter((k) => k !== key && !old.includes(k)); for (const k of [...old, ...rest.slice(0, Math.max(0, rest.length - KEPT))]) s.delete(k); s.put({ png, mean: f.mean }, key); };
+      tx.oncomplete = tx.onerror = tx.onabort = () => resolve();
+    } catch { resolve(); }
+  });
+  d.close();
+}

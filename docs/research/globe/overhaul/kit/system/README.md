@@ -34,3 +34,25 @@ holds the page still, in the log), and waits for jobs in a folder:
 
 On such a page `window.__system` is the trial's hand (`src/ui/globe-system-trial.ts`): what step 6b does in the app, done by a
 script. Sheets: `../bodies/sheet.py`. Port 5061 is refused by browsers.
+
+## Step 6b: the same in the app (`app/`, `flights.ts`)
+
+`node flights.ts [<root>] [<systems>] [<width over height>]` works out some 250 flights between the worlds of random systems and says
+what is in the picture on them (seconds; how long nothing, how long only points; how fast it turns; what the planning costs).
+`LIST=1`: every flight of the kit's own system; `TRACE="asta 1008 1001"`: one of them step by step.
+
+`app/app.mjs` opens the app itself, as a user has it, on a project it makes once (`app/made.ts`: a system of eight bodies, one of two suns,
+one without a star, an empty one, one of ten planets to open in a row), goes to the Globe view and waits for jobs in a folder:
+
+    KEEP=<projects> USER_DIR=<browser's folder> node app/app.mjs <root of a built copy> <out> 5131 <box> asta,twins,empty,dark &
+    sh app/job.sh <box> <name> '{"run": "<this folder>/app/tour.mjs", "args": {"steps": [{"map": "The Asta system"}, {"fly": "Kesh", "shot": "kesh"}]}}' 200
+    sh app/job.sh <box> <name> '{"reload": true}'  after a new build;  '{"quit": true}'  at the end
+
+| Job | What it makes |
+|---|---|
+| `app/tour.mjs` | one step after another: `map` (a map opened), `fly` (a name in the list clicked; null: the whole system), `sizes`, `click`, `wait`, `shot` (a picture of the page); how long each took |
+| `app/frames.mjs` | a flight picture by picture, the page's clock moved on by hand: what a fast card shows, on a slow browser; `click2`: a second click on the way |
+
+`VIEW`, `DPR`: the page's size; `CLOUD_WIDTH`: a smaller picture of the clouds (4 of them at 8,192 do not fit a software browser's
+patience); `LOOK=<port>`: a second program may look into the page while a job runs. In a software browser a flight lasts longer than on a
+card (its clock moves on a tenth of a second a frame at most).

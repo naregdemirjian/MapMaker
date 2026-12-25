@@ -52,11 +52,15 @@ export function viewLook(space: Space | null | undefined): TerrainLook | null {
   return terrainLook(space) ?? terrainLookOf({ ...DEFAULT_TERRAIN_LOOK, ...(source === 'earth' ? { rich: true } : {}) });
 }
 
-/** What the globe shows of a map: the Earth, the map's own invented planet, or one of a solar system's planets (null: nothing). */
-export function globeScope(space: MapSpaceRow | null | undefined): 'earth' | 'invented' | 'solar' | null {
+/** (D1170) Solar systems of the user's own on the globe: switched off until they are whole. */
+export const ownGlobe = { on: (() => { try { return localStorage.getItem('mapmaker.globe.systems') === '1'; } catch { return false; } })() };
+
+/** What the globe shows of a map: the Earth, the map's own invented planet, one of the solar system's planets, or (D1170) a solar system of the user's own with all its worlds (null: nothing). */
+export type GlobeScope = 'earth' | 'invented' | 'solar' | 'system';
+export function globeScope(space: MapSpaceRow | null | undefined): GlobeScope | null {
   if (!space) return null;
-  // (A solar system of the user's own, D451, has no photographed planets to show as globes: each planet's own map has its globe.)
-  if (space.kind === 'space') return spaceSettingsOf(space)?.catalogue === 'solar' && !spaceSettingsOf(space)?.own ? 'solar' : null;
+  const st = space.kind === 'space' ? spaceSettingsOf(space) : null;
+  if (space.kind === 'space') return st?.catalogue !== 'solar' ? null : !st.own ? 'solar' : ownGlobe.on ? 'system' : null;
   if (space.kind !== 'sphere') return null;
   const source = terrainSourceOf(space);
   return source === 'earth' ? 'earth' : source === 'planet' || source === 'sim' ? 'invented' : null;
@@ -87,7 +91,13 @@ export function viewsOf(space: MapSpaceRow | null | undefined, presenting: boole
     const cat = spaceSettingsOf(space)?.catalogue;
     // (D548, space-20) A solar system's flat chart of the orbits is a view too, ours and the user's own.
     const chart: ViewChoice = { id: 'chart', name: 'Chart', hint: 'A flat chart of the orbits, seen straight down' };
-    if (cat === 'solar' && spaceSettingsOf(space)?.own) return [{ id: 'orbits', name: 'Orbits', hint: 'Your stars, planets and moons moving in their orbits.' }, chart];
+    if (cat === 'solar' && spaceSettingsOf(space)?.own) {
+      return [
+        { id: 'orbits', name: 'Orbits', hint: 'Your stars, planets and moons moving in their orbits.' }, chart,
+        // (D1170) In Presentation not: as the other globes.
+        ...(presenting || !ownGlobe.on ? [] : [{ id: 'globe' as const, name: 'Globe', hint: 'Your worlds as they look from space: fly from one to the next.' }]),
+      ];
+    }
     if (cat === 'solar') {
       return [
         { id: 'orbits', name: 'Orbits', hint: 'The planets where they are, going round the Sun.' },

@@ -26,8 +26,9 @@ type Now = Omit<SavedView, 'id' | 'name' | 'made'>;
 
 /** How high a globe's camera is (km), over which place, and half of how wide it sees (a tangent). */
 function overGlobe(globe: unknown): { lon: number; lat: number; alt: number; half: number } | null {
-  const g = globe as { pos?: number[]; fov?: number } | null, p = g?.pos, r = p ? Math.hypot(p[0], p[1], p[2]) : 0;
-  return p && r > 0 ? { lon: (Math.atan2(p[1], p[0]) * 180) / Math.PI, lat: (Math.asin(p[2] / r) * 180) / Math.PI, alt: Math.max(1, r - 6371), half: Math.tan(((g.fov ?? 58) * Math.PI) / 360) } : null;
+  // (D1170) Of another world than the map's own, or of a solar system: over no place of the map.
+  const at = globe as { pos?: number[]; fov?: number; of?: { home?: boolean } } | null, g = at?.of && !at.of.home ? null : at, p = g?.pos, r = p ? Math.hypot(p[0], p[1], p[2]) : 0;
+  return p && r > 0 ? { lon: (Math.atan2(p[1], p[0]) * 180) / Math.PI, lat: (Math.asin(p[2] / r) * 180) / Math.PI, alt: Math.max(1, r - 6371), half: Math.tan(((g!.fov ?? 58) * Math.PI) / 360) } : null;
 }
 /** The map's own camera over the place the globe is seen from, about as close (as the globe opens over the map's place). */
 function underGlobe(c: Camera, globe: unknown): Camera {

@@ -13,7 +13,7 @@ import {
   NO_PLAN, NO_STEPS, backTo, bookToKeep, changeNote, endOfChange, isBlank, mapToGoOn, mapTouched, mergeBooks, noteOf, noteToWriteIn, readBook, removeNote, stepBack, stepped, stepsWith, withLine,
   type PlanBook, type PlanLine, type PlanNote, type PlanPlace,
 } from '../../domain/plan.ts';
-import { globeUi } from '../globe-state.ts';
+import { globeOnMap, globeUi } from '../globe-state.ts';
 import { loadPage } from '../shell/studios.ts';
 import { forgetGround, seeAs, seenAs, shotNow } from './ground.ts';
 import { forgetPlanHand, onTurn, planning, turn } from './turn.ts';
@@ -152,7 +152,7 @@ export function placeNow(): PlanPlace | undefined {
   const at = { space, day: t.day, ms: t.ms, branch: set?.branch ?? s.branch };
   if (shot) return { ...at, shot };
   // (Over the globe: the same place on the flat map, about as close.)
-  const g = s.globeShown() && globeUi().scope !== 'solar' ? globeUi().stats : null, as = seenAs();
+  const g = s.globeShown() && globeOnMap() ? globeUi().stats : null, as = seenAs();
   const { lon, lat, zoom, rotation, tilt, eye, height, target } = g ? { ...s.camera, lon: g.lon, lat: g.lat, zoom: 0.5 + Math.log2(GLOBE_ALT / Math.max(1, g.altitude)) } : s.camera;
   return { ...at, camera: { lon, lat, zoom, ...(rotation ? { rotation } : {}), ...(tilt ? { tilt } : {}), ...(eye ? { eye } : {}), ...(height ? { height } : {}), ...(target ? { target } : {}) }, ...(as ? { as } : {}) };
 }

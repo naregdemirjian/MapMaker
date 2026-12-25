@@ -3,6 +3,63 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1170. A solar system map gets a Globe; the list of its worlds; faces kept on this computer (25 December 2026)
+
+**What** (`globe-system-state.ts`, `GlobeWorlds.tsx`, `globe-state.ts`; behind the switch `ownGlobe` in `map-views.ts`).
+- **"Globe" in the View menu of a system's map.** It opens at the world looked at there last, else its first planet with a map, else its
+  first planet, else its star; an empty system says so, with the way to where worlds are added. A planet's or moon's own map
+  keeps its globe, with the same list; the map open stays the map open (D438), a world with a map has "Open its map".
+- **The list** beside the globe: the whole system, stars, planets with their moons, which have a map. A click on a name, in the list or in
+  the sky, flies there. Names and orbit lines each go off; **sizes true or enlarged**, the switch also over the globe where the
+  whole system is seen. A system without a star is lit as by one in its middle, and the list says so.
+- **Over the picture** (`system-over.ts`): each orbit in its world's colour, behind the worlds, into the white of a star; a world too small to
+  be a ball is a ring on its line, which goes as the ball grows; names beside their worlds, never on one another nor on a button.
+- **A world never opened this time is itself from afar**: the small picture of its map is made while the globe stands still (quick planets;
+  a simulated one once it was opened) and kept on this computer, 200 of them at most.
+- **Stills, films and saved views know their world**: a view kept at another world of a system comes back at that world.
+
+**Only the world the camera is at is made in full**, and only when it is flown to; it comes as a ball with its map's face until then.
+
+### D1169. The camera in one space; a flight that always has something to look at (25 December 2026)
+
+**What** (`system-flight.ts`, `system-view.ts`, `view.ts`): the trial's camera (D1151) in the app's own view. At most three worlds on the
+card; the one wanted least gives way. On a flight the eye's light goes evenly from one world's to the other's, its opening shut.
+
+**The flight made anew**: the trial's showed bare sky for up to 1.8 s (the look had to go round between two points of light). Now
+two far worlds are joined by a way that climbs to the north, so that from its middle both stand before the camera, their star and
+the orbits between them; it hurries where nothing is larger than a few dots; the look goes over where both are small, by the shortest arc.
+
+| 254 flights of random systems, seconds (middle / one in ten / worst) | trial | now |
+|---|---|---|
+| world to world, no ball, star or goal in the picture | 0.7 / 1.1 / 1.8 | 0.4 / 0.8 / 1.2 |
+| ... nothing but points of light | 1.6 / 2.6 / 3.0 | 0.6 / 1.0 / 1.7 |
+| fastest turn, degrees a second | 84 / 104 / 113 | 97 / 109 / 139 |
+
+(`kit/system/flights.ts` makes the table.) In what is left there are named points, orbit lines and stars.
+
+**From outside** the system stands in the middle of the picture, fitted again as the list opens; enlarged worlds have the light and the
+star its glare of an ordinary day. **In open space the eye does not open for a night**: with little in the picture it swung between
+two openings, and at the wider one the star would have flooded it.
+
+**Tried and not kept**: the climb without the hurry (the bare time stayed); the look turned as one with the head (a roll sent it the long way
+round, 570 degrees a second); the turn at fixed shares of the time.
+
+### D1168. Several worlds in one picture (25 December 2026)
+
+**What** (`renderer.ts`, `shaders.ts`, `bodies-frame.ts`, `scene.ts`): the trial's drawing (D1151) taken over by hand into today's: the other
+worlds wear faces of their maps (512 x 256, one picture of layers), up to two of them a small picture of their own full drawing;
+each has its own air; open space, where no world is drawn in full. No program reads more than 16 pictures.
+
+**Seen**: 38 programs are the same letter for letter; the 16 others are those with bodies round an own planet, as meant. A planet with a
+moon and a giant alone on its globe: seven views the same dot for dot.
+
+### D1167. "Your map" on a planet opened there first; a planet's pictures for any map of the project (25 December 2026)
+
+**Why.** Opened first in "Your map", a planet's globe held the page while its rivers were made (the piece the area's page wrote down).
+**What.** The flat map on the globe asks for them in pieces and draws again when they are there (`drawFlatMap`'s `wanted`): the longest piece
+of it 9 ms, before 42 (a quick planet, software). What is left there is the map's own drawing as one picture, another area's.
+A planet's pictures, its clouds and heat can be asked for any map of the project, not only the open one (`inventedNow`).
+
 ### D1139. Step 5c proved: the sheet, the speed, worlds without neighbours as they were (25 December 2026)
 
 **Seen**: `overhaul/step5/moons/sheet.jpg`, made in the app as a user gets it (a solar system of one's own with linked planets,

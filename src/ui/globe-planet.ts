@@ -39,7 +39,7 @@ export interface InventedPictures {
 
 /** Whether the map open can be shown as a planet now: its pictures' key and their maker, or why not, or what it waits for. */
 export type InventedNow =
-  | { ready: true; key: string; name: string; make: () => Promise<InventedPictures>; heat: () => Promise<HeatSpec | null>; weather: () => Promise<{ spec: WeatherSpec; key: string } | null> }
+  | { ready: true; key: string; name: string; /** (D1170) These are the colours it stays with: not the first ones of a quick planet whose climate's are being made. */ last: boolean; make: () => Promise<InventedPictures>; heat: () => Promise<HeatSpec | null>; weather: () => Promise<{ spec: WeatherSpec; key: string } | null> }
   | { ready: false; problem: string | null; waiting: string | null };
 
 // (D1167) Each of these is asked of the map open, or of any other of the project (the worlds of a solar system flown through).
@@ -68,7 +68,8 @@ export function inventedNow(spaceId = store.spaceId): InventedNow {
   if (!cover) return { ready: false, problem: null, waiting: 'Its colours are being made…' };
   const sea = seaLevelAt(seaLevelPoints(space), store.time);
   const key = `${store.projectId}|${spaceId}|${ground.key}|${cover.key}|${sea}|${space.radius_m}|${space.name}`;
-  return { ready: true, key, name: simOf(space)?.name || space.name, make: () => makePictures(space, ground.grid, cover, sea, key), heat: () => heatOf(space), weather: () => weatherOf(space, ground.grid, `${store.projectId}|${spaceId}|${ground.key}`) };
+  const last = !planetOf(space) || !look?.climate || !!PALETTES[look.palette].own || cover.key.startsWith('quick-cover:');
+  return { ready: true, key, last, name: simOf(space)?.name || space.name, make: () => makePictures(space, ground.grid, cover, sea, key), heat: () => heatOf(space), weather: () => weatherOf(space, ground.grid, `${store.projectId}|${spaceId}|${ground.key}`) };
 }
 
 /**
@@ -123,11 +124,12 @@ async function coverPixels(c: TerrainCover): Promise<Uint8ClampedArray<ArrayBuff
 async function makePictures(space: MapSpaceRow, grid: ElevationGrid, cover: TerrainCover, seaM: number, key: string): Promise<InventedPictures> {
   // (D1068) A gas giant's bands are its own colours, not ground under the Earth's plants and soils.
   const pixels = await coverPixels(cover), c = { width: cover.width, height: cover.height, pixels, ice: cover.ice }, spec = specOf(space), bare = spec.giant ? -1 : bareGround(simOf(space), spec.pressureBar);
-  // (A few rows at a time, the app drawing between: a quarter of a million pixels, some 10 ms, each.)
-  const rows = Math.max(1, Math.floor(262144 / cover.width));
-  let made = forGlobe(grid, c, seaM, undefined, 0, rows, bare);
+  // (A few rows at a time, the app drawing between: D1170, by the time they take, 8 ms.)
+  const rows = Math.max(1, Math.floor(65536 / cover.width));
+  await new Promise((r) => setTimeout(r, 0));
+  let t = performance.now(), made = forGlobe(grid, c, seaM, undefined, 0, rows, bare);
   for (let y = rows; y < cover.height; y += rows) {
-    await new Promise((r) => setTimeout(r, 0));
+    if (performance.now() - t > 8) { await new Promise((r) => setTimeout(r, 0)); t = performance.now(); }
     made = forGlobe(grid, c, seaM, made, y, y + rows, bare);
   }
   const { water, km } = made;
