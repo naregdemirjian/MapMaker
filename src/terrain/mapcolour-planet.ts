@@ -3,14 +3,15 @@
 // the sea, exactly as its present satellite look counts them (biomes.ts); a simulated planet's from its climate
 // model's temperature and rain. No photograph, no grain.
 import type { ElevationGrid } from './grid.ts';
-import { airMoisture, biomeColours, equatorRain, rainBelt, warmthAt, EARTH_CLIMATE, type Biome, type Climate } from './biomes.ts';
+import { airMoistureSteps, biomeSteps, equatorRain, rainBelt, warmthAt, EARTH_CLIMATE, type Biome, type Climate } from './biomes.ts';
 import { ownRockAt, type ClimatePicture } from './mapcolour-climate.ts';
 import { climateMapColour, coldForSnow, landFromClimate, mapColour, moistureOf, noLand, snowCover, MAP_COLOURS } from './mapcolour.ts';
+import { whole, type Steps } from './pieces.ts';
 
 const ss = (x: number, lo: number, hi: number): number => { const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
 
 /** Borders between kinds of land blended: two passes of averaging with the four neighbours (as the present look does). */
-function soften(out: Uint8Array, W: number, H: number): void {
+function* softenSteps(out: Uint8Array, W: number, H: number): Steps<void> {
   const tmp = new Uint8Array(out.length);
   for (let pass = 0; pass < 2; pass++) {
     tmp.set(out);
@@ -20,6 +21,7 @@ function soften(out: Uint8Array, W: number, H: number): void {
         const k = j * W + i, l = j * W + ((i + W - 1) % W), r = j * W + ((i + 1) % W);
         for (let q = 0; q < 3; q++) out[k * 4 + q] = (tmp[k * 4 + q] * 4 + tmp[l * 4 + q] + tmp[r * 4 + q] + tmp[(k + up) * 4 + q] + tmp[(k + down) * 4 + q] + 4) >> 3;
       }
+      yield;
     }
   }
 }
@@ -33,15 +35,19 @@ function soften(out: Uint8Array, W: number, H: number): void {
  */
 type FarRule = 'quick' | 'simulated' | 'bare';
 const TABLE_FROM = -10, TABLE_W = 145, TABLE_M = 257, tables = new Map<FarRule, Float32Array>();
-function tableOf(rule: FarRule): Float32Array {
+function tableOf(rule: FarRule): Float32Array { return tables.get(rule) ?? whole(tableSteps(rule)); }
+function* tableSteps(rule: FarRule): Steps<Float32Array> {
   const have = tables.get(rule);
   if (have) return have;
   const data = new Float32Array(3 * TABLE_W * TABLE_M), l = noLand();
-  for (let m = 0; m < TABLE_M; m++) for (let w = 0; w < TABLE_W; w++) {
-    landFromClimate(TABLE_FROM + w / 4, m / (TABLE_M - 1), l, rule !== 'quick');
-    // (D4009: a planet where nothing grows: its bare ground alone.)
-    if (rule === 'bare') { l.plants = 0; l.rain = 0; l.mixed = 0; l.conif = 0; }
-    mapColour(l, data, 3 * (m * TABLE_W + w));
+  for (let m = 0; m < TABLE_M; m++) {
+    for (let w = 0; w < TABLE_W; w++) {
+      landFromClimate(TABLE_FROM + w / 4, m / (TABLE_M - 1), l, rule !== 'quick');
+      // (D4009: a planet where nothing grows: its bare ground alone.)
+      if (rule === 'bare') { l.plants = 0; l.rain = 0; l.mixed = 0; l.conif = 0; }
+      mapColour(l, data, 3 * (m * TABLE_W + w));
+    }
+    yield;
   }
   tables.set(rule, data);
   return data;
@@ -69,9 +75,11 @@ export function tableColour(rule: FarRule, warmth: number, moisture: number, sno
  * look works out, coloured by the satellite colours' rule; above the trees meadow, then rock; ice where it is cold
  * enough and inside its ice caps. A world without life keeps its own bare ground's colours.
  */
-export function planetMapColours(grid: ElevationGrid, radiusKm: number, climate: Climate = EARTH_CLIMATE): Uint8Array {
-  if (climate.barren) return biomeColours(grid, radiusKm, climate);
-  const { width: W, height: H, data, step } = grid, out = new Uint8Array(W * H * 4), air = airMoisture(grid, radiusKm), l = noLand(), c = [0, 0, 0], land = tableOf('quick');
+export function planetMapColours(grid: ElevationGrid, radiusKm: number, climate: Climate = EARTH_CLIMATE): Uint8Array { return whole(planetMapSteps(grid, radiusKm, climate)); }
+/** The same in steps of a row or so (D1165), for whoever runs them in pieces. */
+export function* planetMapSteps(grid: ElevationGrid, radiusKm: number, climate: Climate): Steps<Uint8Array> {
+  if (climate.barren) return yield* biomeSteps(grid, radiusKm, climate);
+  const { width: W, height: H, data, step } = grid, out = new Uint8Array(W * H * 4), air = yield* airMoistureSteps(grid, radiusKm), l = noLand(), c = [0, 0, 0], land = yield* tableSteps('quick');
   const edge = (i: number, south: boolean) => {
     const a = ((i + 0.5) / W) * 2 * Math.PI + (south ? 2.4 : 0);
     return climate.iceFrom + 2.5 * (Math.sin(3 * a + 1.3) + 0.6 * Math.sin(7 * a + 0.4) + 0.3 * Math.sin(17 * a + 2.1));
@@ -93,8 +101,9 @@ export function planetMapColours(grid: ElevationGrid, radiusKm: number, climate:
       mapColour(l, c);
       out[4 * k] = Math.round(c[0] * 255); out[4 * k + 1] = Math.round(c[1] * 255); out[4 * k + 2] = Math.round(c[2] * 255);
     }
+    yield;
   }
-  soften(out, W, H);
+  yield* softenSteps(out, W, H);
   return out;
 }
 

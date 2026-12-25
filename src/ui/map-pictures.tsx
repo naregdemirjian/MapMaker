@@ -150,7 +150,8 @@ async function draw(w: Want): Promise<HTMLCanvasElement | 'more' | null> {
   // (A planet still being made is waited for no longer than this: the others come first.)
   const got = await Promise.race([ready, new Promise<null>((done) => { setTimeout(done, slow(space) ? 3000 : 20_000, null); })]);
   if (store.world !== world) return null;
-  if (!got) { ready.catch(() => {}); return null; }
+  // (D1165: a quick planet's comes once it is made: its making no longer holds the page, nor this clock, back.)
+  if (!got) { ready.then(() => { if (planetOf(space)) window.setTimeout(() => { no.delete(w.key); soon(); }, 0); }, () => {}); return null; }
   const [basemap, ground] = got, engine = store.engineFor(shot.branch ?? store.branch), pic = document.createElement('canvas'), g = pic.getContext('2d')!, r = (renderer ??= new MapRenderer());
   pic.width = W; pic.height = H;
   r.quality = { tolerance: 0.5, margin: 0 }; r.caching = 'off'; r.flatPainter.sketch = true;
@@ -218,8 +219,12 @@ function listen(): void {
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'wheel']) window.addEventListener(type, hands, { capture: true, passive: true });
   // (The shots' pictures as they were kept before D676.)
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('mapmaker.shotPics.')) localStorage.removeItem(k); } catch { /* (none) */ }
-  let head = store.journal.head;
-  store.subscribe(() => { if (wants.size && store.journal.head !== head) { head = store.journal.head; soon(); } });
+  let head = store.journal.head, here = '';
+  store.subscribe(() => {
+    // (D1165: a quick planet's map left while the planet was in the making has been open too: its picture comes with it.)
+    if (store.spaceId !== here) { here = store.spaceId; if (planetOf(store.world?.get('map_space', here))) wasOpen.add(here); }
+    if (wants.size && store.journal.head !== head) { head = store.journal.head; soon(); }
+  });
 }
 
 /**
