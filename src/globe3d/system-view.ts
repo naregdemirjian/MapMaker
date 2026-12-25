@@ -63,6 +63,11 @@ export function lightIn(sp: Space, place: Vec3, time: number): number {
   return sp.stars.reduce((m, s) => { const p = at.get(s.id); return p ? m + lightAt(s.lightSun, Math.max(len(sub(p, place)), starRadiusKm(s.lightSun, s.teffK))) : m; }, 0);
 }
 
+/** From outside the eye is set for so many times the light that falls where it is: the star's glare then leaves the near orbits clear. */
+export const OUTSIDE_EYE = 4;
+/** The light the eye is set for: at a world (`at`: its place) its day's; outside, by where the camera is. */
+export const eyeLight = (sp: Space, at: Vec3, time: number, outside: boolean): number => lightIn(sp, at, time) * (outside && !sp.even ? OUTSIDE_EYE : 1);
+
 /** A world of a system as the globe draws it in full: its globe, and the system as it stands round it (`sys.home`: its number there). */
 export interface Seat { world: World; sys: SystemOf }
 
@@ -585,16 +590,27 @@ export function onPicture(c: Cam, W: number, H: number, p: Vec3): [number, numbe
   const t = Math.tan((c.fov * RAD) / 2), r = normalize(cross(c.fwd, c.up));
   return [W / 2 + ((dot(v, r) / z / t) * W) / 2, H / 2 - ((dot(v, cross(r, c.fwd)) / z / t) * W) / 2, z];
 }
+/**
+ * A body's disc on the picture (dots): its middle, half its width on the line from the picture's middle outward (`out`) and
+ * across that (`across`), and which way outward is (radians, down the picture). A lens draws a ball near the picture's edge
+ * out into an oval. Null: behind the camera, or so near that it has no edge in the picture.
+ */
+export function discOn(c: Cam, W: number, H: number, d: Pick<Disc, 'at' | 'R'>): { x: number; y: number; out: number; across: number; turn: number } | null {
+  const to = sub(d.at, c.eye), km = len(to), z = dot(to, c.fwd) / km, s = d.R / km, left = z * z - s * s;
+  if (!(km > d.R) || !(z > 0) || !(left > 0)) return null;
+  const f = W / 2 / Math.tan((c.fov * RAD) / 2), r = normalize(cross(c.fwd, c.up)), x = dot(to, r) / km, y = -dot(to, cross(r, c.fwd)) / km, k = (f * z) / left;
+  return { x: W / 2 + x * k, y: H / 2 + y * k, out: (f * s * Math.sqrt(1 - s * s)) / left, across: (f * s) / Math.sqrt(left), turn: Math.atan2(y, x) };
+}
 /** Whether a body stands before a place as the camera sees it. */
 export function hidden(eye: Vec3, p: Vec3, discs: readonly Pick<Disc, 'at' | 'R'>[], but?: Pick<Disc, 'at' | 'R'>): boolean {
   const v = sub(p, eye), l = len(v), u = scale(v, 1 / l);
   return discs.some((d) => { if (d === but) return false; const w = sub(d.at, eye), b = dot(w, u); return b > 0 && b < l && len(sub(w, scale(u, b))) < d.R * 0.98 && len(sub(p, d.at)) > d.R; });
 }
 
-/** A body that would have its name on the picture: where it is, the radius of its disc, the name's size (dots), and how much it counts (the less the sooner). */
-export interface Named { id: number; x: number; y: number; r: number; w: number; h: number; rank: number }
+/** A body that would have its name on the picture: where it is, half its disc's width and height, the name's size (dots), and how much it counts (the less the sooner). */
+export interface Named { id: number; x: number; y: number; rx: number; ry: number; w: number; h: number; rank: number }
 export interface NameAt { id: number; x: number; y: number }
-/** How far from its middle a star's glare is white (dots): its name stands outside (its `r` at least so much). `light`: the star's where the camera is, against what the eye is set for. */
+/** How far from its middle a star's glare is white (dots): its name stands outside (its `rx` and `ry` at least so much), and no line is drawn in it. `light`: the star's where the camera is, against what the eye is set for. */
 export const glareWhite = (light: number, W: number): number => W * Math.min(0.15, 0.03 * Math.sqrt(light));
 /**
  * Which names are shown, and where (their top left corners): each beside its body, right, left, under or over it, where it
@@ -604,16 +620,16 @@ export const glareWhite = (light: number, W: number): number => W * Math.min(0.1
 export function namesShown(all: readonly Named[], W: number, H: number, was: readonly NameAt[] = []): NameAt[] {
   const had = new Map(was.map((n) => [n.id, n])), out: NameAt[] = [], boxes: Array<[number, number, number, number]> = [];
   const meets = (a: [number, number, number, number], b: [number, number, number, number], m: number) => a[0] < b[2] + m && b[0] < a[2] + m && a[1] < b[3] + m && b[1] < a[3] + m;
-  const list = all.filter((n) => n.x > -n.r && n.x < W + n.r && n.y > -n.r && n.y < H + n.r).sort((a, b) => a.rank - b.rank || Number(had.has(b.id)) - Number(had.has(a.id)) || b.r - a.r || a.id - b.id);
+  const list = all.filter((n) => n.x > -n.rx && n.x < W + n.rx && n.y > -n.ry && n.y < H + n.ry).sort((a, b) => a.rank - b.rank || Number(had.has(b.id)) - Number(had.has(a.id)) || b.rx - a.rx || a.id - b.id);
   for (const n of list) {
-    const g = Math.min(n.r, Math.min(W, H) / 3) + 7, spots: Array<[number, number]> = [[n.x + g, n.y - n.h / 2], [n.x - g - n.w, n.y - n.h / 2], [n.x - n.w / 2, n.y + g], [n.x - n.w / 2, n.y - g - n.h]];
+    const most = Math.min(W, H) / 3, g = Math.min(n.rx, most) + 7, v = Math.min(n.ry, most) + 7, spots: Array<[number, number]> = [[n.x + g, n.y - n.h / 2], [n.x - g - n.w, n.y - n.h / 2], [n.x - n.w / 2, n.y + v], [n.x - n.w / 2, n.y - v - n.h]];
     // (Where it was against its body, first.)
     const h = had.get(n.id);
     if (h) spots.sort((a, b) => Math.hypot(a[0] - h.x, a[1] - h.y) - Math.hypot(b[0] - h.x, b[1] - h.y));
     for (const [x, y] of spots) {
       const box: [number, number, number, number] = [x, y, x + n.w, y + n.h];
       if (x < 2 || y < 2 || x + n.w > W - 2 || y + n.h > H - 2 || boxes.some((b) => meets(box, b, 3))) continue;
-      if (list.some((o) => o !== n && o.r > 2 && Math.hypot(Math.max(x - o.x, 0, o.x - box[2]), Math.max(y - o.y, 0, o.y - box[3])) < o.r + 2)) continue;
+      if (list.some((o) => o !== n && o.rx > 2 && Math.hypot(Math.max(x - o.x, 0, o.x - box[2]) / (o.rx + 2), Math.max(y - o.y, 0, o.y - box[3]) / (o.ry + 2)) < 1)) continue;
       out.push({ id: n.id, x, y }); boxes.push(box);
       break;
     }

@@ -231,9 +231,9 @@ test('from outside: every orbit in the picture, close about it; places, orbits\'
   assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [50, 0, 0], R: 10 }]), true); assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [150, 0, 0], R: 10 }]), false); assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [-50, 0, 0], R: 10 }]), false);
 });
 
-test('a body counts as in the picture exactly when some of it can be there', () => {
+test('a body counts as in the picture whenever some of it can be there; its disc is the oval the lens makes of it', () => {
   const rnd = lots(9), W = 1916, H = 1118;
-  let both = 0;
+  let both = 0, ovals = 0;
   for (let k = 0; k < 2000; k++) {
     const c = camera(rnd, scale(way(rnd), 500)), d = { at: scale(way(rnd), 400 * rnd()), R: 5 + 60 * rnd() ** 3 }, seen = V.inView(c, W / H, d);
     // (Points of its rim and its middle: is any of them in the picture? A corner's worth more may be counted in, never less.)
@@ -241,24 +241,31 @@ test('a body counts as in the picture exactly when some of it can be there', () 
     const any = [d.at, ...rim].some((p) => { const q = V.onPicture(c, W, H, p); return !!q && q[0] >= 0 && q[0] <= W && q[1] >= 0 && q[1] <= H; });
     if (any) { assert.ok(seen, `case ${k}`); both++; }
     if (!any && dot(to, c.fwd) < -d.R) assert.ok(!seen, `case ${k}: behind`);
+    // (Its oval on the picture: the farthest any place of its edge is from the oval's middle, along it and across.)
+    const o = V.discOn(c, W, H, d);
+    if (!o || len(to) < 1.2 * d.R) continue;
+    const s = d.R / len(to), edge = Array.from({ length: 180 }, (_, i): Vec3 => add(c.eye, add(scale(normalize(to), Math.sqrt(1 - s * s)), add(scale(a, s * Math.cos(i * 2 * RAD)), scale(b, s * Math.sin(i * 2 * RAD)))))).map((p) => V.onPicture(c, W, H, p)!);
+    const u = edge.map((q) => { const x = q[0] - o.x, y = q[1] - o.y; return [(x * Math.cos(o.turn) + y * Math.sin(o.turn)) / o.out, (y * Math.cos(o.turn) - x * Math.sin(o.turn)) / o.across]; });
+    for (const [p, q] of u) near(p * p + q * q, 1, 1e-6, `case ${k}: its oval`);
+    ovals++;
   }
-  assert.ok(both > 40);
+  assert.ok(both > 40 && ovals > 400, `${both}, ${ovals}`);
 });
 
 test('names on the picture: none covers another or a disc, those that count most first, and none flickers', () => {
   const rnd = lots(8), W = 1916, H = 1118;
   for (let k = 0; k < 20; k++) {
-    const all: V.Named[] = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, x: W * (0.3 + 0.4 * rnd()), y: H * (0.3 + 0.4 * rnd()), r: 30 * rnd() ** 4, w: 40 + 60 * rnd(), h: 16, rank: Math.floor(3 * rnd()) }));
+    const all: V.Named[] = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, x: W * (0.3 + 0.4 * rnd()), y: H * (0.3 + 0.4 * rnd()), rx: 30 * rnd() ** 4, ry: 0, w: 40 + 60 * rnd(), h: 16, rank: Math.floor(3 * rnd()) })).map((n) => ({ ...n, ry: n.rx * (0.7 + 0.3 * rnd()) }));
     const got = V.namesShown(all, W, H), of = new Map(all.map((n) => [n.id, n])), box = got.map((n) => [n.x, n.y, n.x + of.get(n.id)!.w, n.y + of.get(n.id)!.h]);
     box.forEach((a, i) => box.slice(i + 1).forEach((b) => assert.ok(!(a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]))));
-    for (const n of got) for (const o of all) if (o.id !== n.id && o.r > 2) assert.ok(Math.hypot(Math.max(n.x - o.x, 0, o.x - n.x - of.get(n.id)!.w), Math.max(n.y - o.y, 0, o.y - n.y - 16)) >= o.r, 'over a disc');
+    for (const n of got) for (const o of all) if (o.id !== n.id && o.rx > 2) assert.ok(Math.hypot(Math.max(n.x - o.x, 0, o.x - n.x - of.get(n.id)!.w) / o.rx, Math.max(n.y - o.y, 0, o.y - n.y - 16) / o.ry) >= 1, 'over a disc');
     assert.ok(got.length > 8 && got.length <= 30);
     // The same bodies a dot further on: the same names, each where it was against its body.
     const next = V.namesShown(all.map((n) => ({ ...n, x: n.x + 1 })), W, H, got);
     assert.deepEqual(new Set(next.map((n) => n.id)), new Set(got.map((n) => n.id)));
     for (const n of next) { const w = got.find((g) => g.id === n.id)!; near(n.x - w.x, 1, 1e-9); near(n.y, w.y, 1e-9); }
   }
-  const two: V.Named[] = [{ id: 1, x: 500, y: 500, r: 0, w: 900, h: 16, rank: 1 }, { id: 2, x: 505, y: 500, r: 0, w: 900, h: 16, rank: 0 }];
+  const two: V.Named[] = [{ id: 1, x: 500, y: 500, rx: 0, ry: 0, w: 900, h: 16, rank: 1 }, { id: 2, x: 505, y: 500, rx: 0, ry: 0, w: 900, h: 16, rank: 0 }];
   assert.equal(V.namesShown(two.map((n) => ({ ...n, h: 700 })), 1000, 1000)[0]?.id ?? 2, 2, 'the one that counts more');
 });
 
