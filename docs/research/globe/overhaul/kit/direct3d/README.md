@@ -16,7 +16,7 @@ warnings and errors.
 
 **How far to trust it**: only side by side, one program against another. Its seconds are some five times Windows's. On 25
 December 2026 a planet of two suns took 4 to 5.6 times one star's here where Windows had 3.4; after the mend 1.4 here,
-and WINRATIO on Windows. The text is not letter for letter the browser's own translation. Run them one after the other (it
+and 1.5 on Windows. The text is not letter for letter the browser's own translation. Run them one after the other (it
 does): several at once slow each other down unevenly.
 
 **To find what weighs**: leave a part out in a copy of `shaders.ts` and time it again. What cost most in D1122: code in a loop

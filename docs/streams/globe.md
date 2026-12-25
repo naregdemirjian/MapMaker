@@ -374,6 +374,18 @@ Kept true by the area's sessions at the end of every step: what is done, what is
 - 25 December 2026, 05:00 UTC: **a quick planet is made without holding the page: done (D1165)**, the same to the last byte: its
   land and colours in pieces of 8 ms (before 0.1 to 1.9 s in one go). **For 6b**: a map's rivers still hold it for 0.5 to 3 s
   (`mapRivers`, Map Studio's), on the globe when the project's small picture is taken; the same mend is open to them.
+- 25 December 2026, 06:20 UTC: **step 5b, two and three suns: built and on** (D1120 to D1123; before and now:
+  `docs/research/globe/overhaul/step5/suns/sheet.jpg`). **What the user sees**: a planet of a solar system of their own with
+  two or three stars has them all in its sky, each with its own size, colour, glare and light: two sunsets, a golden day
+  opposite a blue one, two shadows in two colours on the rings, a hot world that glows on both sides, a red giant with a
+  small white star before it. The line for the brightness names each sun. A planet with a second star looks different from
+  now on; its map does not change. **One star costs and looks what it did** (13 stills of 13 the same to the last dot).
+  Two suns cost at most a quarter more than one, three at most two fifths. Windows: passed (run 51734361614), its pictures
+  looked at; the suns' programs take 1.5 to 1.6 times one star's to prepare (3.3 before D1122's mend).
+  **For the user to know**: the Planet Studio has no control for a second star; two suns come from a Custom solar system map
+  (its stars, a planet with "Make its map too"). **Not good enough**: shadows of two colours are plain on the rings alone (a
+  cloud's are nearly grey through the haze, mountains throw none on the globe, under one star either). **Next**: the cause of
+  D1084, then 5c (Notes, "Several suns").
 
 ## What the user asked for
 
@@ -554,15 +566,18 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   section). The app's screenshots cannot prove "the same dot for dot": the eye's opening hangs on the view before
   (compare stills). A new number in a frame's `look` moves the guard's fingerprints (D1006): prove first that
   nothing else moved (leave the number out of the fingerprint once), then renew them with an entry (D1071).
-- **Several suns and their kit** (step 5b, D1120 to D1122): `view.setSystem(system, mayGlow)` hands the view the stars
+- **Several suns and their kit** (step 5b, D1120 to D1123): `view.setSystem(system, mayGlow)` hands the view the stars
   round the planet (`openSystem`, `src/ui/globe-planet.ts`); each frame `sunsAt` asks `aroundAt`, and `drawSuns`
   (`src/globe3d/suns.ts`) makes of them the frame's first sun and `Frame.suns` (lights, faces, glares; numbers relative to
   the camera). The part `SUNS` is in kinds of its own (`inventedSuns`, `hotSuns`, twins `…Deep`); `renderer.foresee(kind)`
-  gives them to the card, `renderer.drawnBy` says which kind drew the last picture. **For 5c** (balls, rings' light): the
+  gives them to the card, `renderer.drawnBy` says which kind drew the last picture. In the drawing all suns stand in lists,
+  the first among them (`u_sunP`, `u_faceC`): one set of lines serves all (D1122). **For 5c** (balls, rings' light): the
   same way: a part, kinds of its own, `foresee` from `setSystem`, never in a kind's own programs; with everything a
-  program must stay under 224 vectors of numbers (171 with suns) and 16 pictures. A loop over lights in the drawing
-  reads pictures by `textureLod` alone (Direct3D). Pictures, times and one-star proofs: `kit/suns/README.md`,
-  `kit/bodies/same.mjs`, `kit/bodies/programs.mjs`.
+  program must stay under 224 vectors of numbers (185 with suns) and 16 pictures. A loop over lights or balls ends at the
+  frame's own count (never a fixed number: Direct3D writes it out) and reads pictures by `textureLod` alone; large functions
+  (`cloudFine`, `gnoise`) are called at few places. **How long Direct3D is at a program, without a Windows run**:
+  `kit/direct3d/times.sh`, a minute (and what it warns of: for D1084). Pictures, times and one-star proofs:
+  `kit/suns/README.md`, `kit/bodies/same.mjs`, `kit/bodies/programs.mjs`.
 - **Clouds with height and their kit** (step 3d, D1080 to D1083): the part `DEEP` of the scene's programs, in the
   kinds' twins alone (`DEEP_TWIN` in `shaders.ts`; never in a kind's own programs: Direct3D is long at it, and the
   Windows check's log names what a twin costs). `cloudSaid` is the one place where the weather's picture is read for
