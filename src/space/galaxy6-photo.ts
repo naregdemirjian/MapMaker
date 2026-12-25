@@ -162,7 +162,7 @@ const BALL = { inner: shown(1.0, 1.24), outer: shown(0.86, 1.1), halo: shown(0.7
 const PALER = (dim: number): V3 => { const k = 1 - Math.min(Math.sqrt(dim), 1); return [1 - 0.2 * k, 1, 1 + 0.3 * k]; };
 const REDDER = (share: number): V3 => { const k = Math.min(Math.max(share - 0.22, 0) / 0.4, 1); return [1 + 0.03 * k, 1 - 0.03 * k, 1 - 0.14 * k]; };
 
-/** The rays' program for a galaxy with tints. */
+/** The programs of the rays and of its own stars for a galaxy with tints. */
 const TINTED = '#define TINTED\n';
 /** The rays (galaxy6-photo-glsl.ts, RAYS_FS) into two pictures of the view's size. `shift`: another start of every ray, for the mean of several pictures. */
 export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, out: { light: Pic; through: Pic }, o: { shift?: number; lifted?: Veil6 | null } = {}): PhotoJob {
@@ -319,10 +319,10 @@ export class Stars6 {
   }
   /** Draws them (or every `shares`-th, beginning with number `share`) into a picture, added to what is there. */
   draw(h: Held6, e: Eye6, look: Look6, d: Deep6, into: Pic, o: { lifted?: Veil6 | null; share?: number; shares?: number; only?: readonly number[] } = {}): PhotoJob[] {
-    const card = this.card, p = parts(h, o.lifted), f = h.facts, old = oldLight(f.younger, poorIn(f.unit)), share = o.share ?? 0, shares = o.shares ?? 1, of = (s: Sums6): number => Math.max(Math.ceil((s.total - share) / shares), 0);
+    const card = this.card, p = parts(h, o.lifted) + (h.tint ? TINTED : ''), f = h.facts, old = oldLight(f.younger, poorIn(f.unit)), share = o.share ?? 0, shares = o.shares ?? 1, of = (s: Sums6): number => Math.max(Math.ceil((s.total - share) / shares), 0);
     const v: Values = {
       ...spaceValues(h, e, look, o.lifted), ...eyeValues(e), ...this.laws6(h, d, o.only ?? [1, 1, 1, 1, 1]), u_top: f.own ? (h.lifted && o.lifted ? upTo(f.own.side) : 0.4 * f.own.side.flare + bendMost(f.own.side)) : h.lifted && o.lifted ? LIFTED.top : 0.4, u_round: nearness(1000 * f.unit * farther(f.unit) * perPixel(e)), u_sun: look.stars / (FULL_LIGHT * (1000 * f.unit) ** 2), u_cells: this.cells,
-      u_in: old.inner, u_out: old.outer, u_body: f.own ? times(old.bulge, PALER(f.own.dim[1]), look.core) : times(old.bulge, look.core), u_aged: MIXED.aged, u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035, f.thinDeep, 1], u_glare: [look.young, look.young, look.young],
+      u_in: old.inner, u_out: old.outer, u_body: f.own ? times(old.bulge, PALER(f.own.dim[1]), look.core) : times(old.bulge, look.core), u_aged: MIXED.aged, u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035, f.thinDeep, 1], u_glare: [look.young, look.young, look.young], ...(h.tint ? { u_tint: h.tint, u_tintHigh: f.oldDeep } : {}),
     };
     return [
       pointsJob(card, into, GLSL.FIELD_VS(p), GLSL.LAY_FS, () => of(this.field), () => ({ ...v, ...this.field.values(share, shares) })),

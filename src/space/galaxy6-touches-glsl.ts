@@ -163,7 +163,7 @@ export const BEFORE_FS = `${HEAD}uniform sampler2D u_src; out vec4 o; void main(
 export const TINT_FS = wavy(`${PLACE}
 void main() {
   // (at half strength more than half: over light of a colour of its own a tint tells little)
-  vec2 p; vec4 t; float c = 1.0 - pow(1.0 - min(here(p, t) * t.z, 1.0), 1.8), n = told(v_n, 2).w; if (c <= 0.0) discard;
+  vec2 p; vec4 t; float c = 1.0 - pow(1.0 - min(here(p, t) * t.z, 1.0), 2.8), n = told(v_n, 2).w; if (c <= 0.0) discard;
   o = vec4(vec3(mod(n, 256.0), mod(floor(n / 256.0), 256.0), floor(n / 65536.0)) / 255.0 * c, c);
 }`);
 /** How much gas a stroke asks for, spread out evenly (`wanted`), times `u_much`. */

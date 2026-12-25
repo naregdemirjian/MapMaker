@@ -8,7 +8,7 @@ import { foundation6 } from '../src/space/galaxy6-foundation.ts';
 import { packed, unpacked } from '../src/space/galaxy6-make.ts';
 import { groundKey, landKey, studioPlan, type Plan6 } from '../src/space/galaxy6-plan.ts';
 import { EXT, HIDES, RADIUS, type Make6 } from '../src/space/galaxy6-settings.ts';
-import { areaOf, bornIn, coverAt, coveredIn, COVERED, farthest, laidBy, paintedClusters, strokesOf, tilesOf, withPainted, type Stroke6 } from '../src/space/galaxy6-touches.ts';
+import { areaOf, bornIn, coverAt, coveredIn, COVERED, farthest, laidBy, LEVEL6, paintedClusters, strokesOf, tilesOf, withPainted, type Stroke6 } from '../src/space/galaxy6-touches.ts';
 import { keptMap, paintsOf } from '../src/space/galaxy6-touches-make.ts';
 import { designSet, newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
 import { ringAt } from '../src/space/galaxy-ring-light.ts';
@@ -111,7 +111,7 @@ test('the stars painted lie along the stroke, as many as its strength says, of t
     assert.ok(a.c.n > 3000, `${a.c.n} clusters`); assert.ok(off[Math.floor(0.5 * a.c.n)] < 0.4 && off[Math.floor(0.98 * a.c.n)] < 0.95, `half within ${off[Math.floor(0.5 * a.c.n)].toFixed(2)} brushes, nearly all within ${off[Math.floor(0.98 * a.c.n)].toFixed(2)}`);
     assert.ok(Math.abs(mass(a.c) / mass(faint.c) / 4 - 1) < 0.25, `${(mass(a.c) / mass(faint.c)).toFixed(2)} times as much for four times the strength`);
     // (as much as the soft picture, which strews them evenly, takes it for)
-    const soft = Array.from({ length: 10 }, (_, g) => bornIn(a.s, what, g, 1)).reduce((x, y) => x + y, 0) * 0.8 * (areaOf(a.k) / (2 * EXT) ** 2) * (what === 'birth' ? 1.6 : 1); assert.ok(a.c.n / soft > 0.6 && a.c.n / soft < 1.6, `${a.c.n} clusters, ${Math.round(soft)} expected`);
+    const soft = Array.from({ length: 10 }, (_, g) => bornIn(a.s, what, g, 1)).reduce((x, y) => x + y, 0) * 0.8 * (areaOf(a.k) / (2 * EXT) ** 2) * LEVEL6[what]; assert.ok(a.c.n / soft > 0.6 && a.c.n / soft < 1.6, `${a.c.n} clusters, ${Math.round(soft)} expected`);
     const young = a.c.age.subarray(0, a.c.n).filter((v) => v < 8).length / a.c.n; assert.ok(what === 'birth' ? young > 0.02 : young === 0, `${young.toFixed(4)} of them newborn`);
   }
 });

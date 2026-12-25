@@ -82,6 +82,14 @@ Sheet sheet(vec2 p, float h) { float up = rise(p); Sheet a = ridden(p, h - up); 
 #else
 #define sheet ridden
 #endif
+#ifdef TINTED
+// (D3023) a colour the user has laid over the light: its brightness kept, as much as is painted; with the disc: fading out over and under it, or the glow round the galaxy would be tinted too (z: how near the plane the ray comes in this step)
+uniform sampler2D u_tint;
+vec3 tinted(vec2 p, float z, float h) {
+  if (off(p)) return vec3(1.0); vec4 t = textureLod(u_tint, onMap(p), 0.0); if (t.a < 0.003) return vec3(1.0);
+  vec3 c = t.rgb / t.a; return mix(vec3(1.0), min(c / max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.05), vec3(4.0)), t.a * (1.0 - smoothstep(3.0 * h, 9.0 * h, z)));
+}
+#endif
 float stride(Sheet a, float e, float e2, float dz) {
 #ifdef OWN
   dz = abs(dz) + g_steep;
@@ -153,14 +161,6 @@ vec3 leftOver(vec2 p) {
   float on = overMap(p); if (on <= 0.0) return vec3(1.0); float few = 0.0;
   if (u_sooner.z > 0.0) { vec4 l = textureLod(u_light, onMap(p), 0.0); l.y += inBody(p); few = sooner(l) * ${(SHARES - 1).toFixed(1)} / u_sooner.z; }
   int i = min(int(few), ${SHARES - 2}); return mix(vec3(1.0), mix(u_left[i], u_left[i + 1], few - float(i)), on);
-}
-#endif
-#ifdef TINTED
-// (D3023) a colour the user has laid over the light: its brightness kept, as much as is painted; with the disc: fading out over and under it, or the glow round the galaxy would be tinted too (z: how near the plane the ray comes in this step)
-uniform sampler2D u_tint;
-vec3 tinted(vec2 p, float z, float h) {
-  if (off(p)) return vec3(1.0); vec4 t = textureLod(u_tint, onMap(p), 0.0); if (t.a < 0.003) return vec3(1.0);
-  vec3 c = t.rgb / t.a; return mix(vec3(1.0), min(c / max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.05), vec3(4.0)), t.a * (1.0 - smoothstep(2.0 * h, 6.0 * h, z)));
 }
 #endif
 // the mean of the stars' law of height between two heights
@@ -344,6 +344,9 @@ vec3 before(vec3 p) {
  */
 const LAY = `
 uniform vec2 u_middle, u_half; uniform vec3 u_right, u_up, u_forward, u_target, u_dust; uniform float u_focal, u_distance, u_sun, u_top, u_round;
+#ifdef TINTED
+uniform float u_tintHigh;
+#endif
 flat out vec2 v_at; flat out vec4 v_light, v_x, v_y;
 void gone() { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; v_at = vec2(0.0); v_light = v_x = v_y = vec4(0.0); }
 ${BEFORE_AND_PLACE}float cub(float t) { t = abs(t); return t < 1.0 ? 1.0 + t * t * (1.5 * t - 2.5) : t < 2.0 ? 2.0 + t * (-4.0 + t * (2.5 - 0.5 * t)) : 0.0; }
@@ -354,7 +357,11 @@ vec4 spot(float f, float alone) {
 }
 // young: how much of it counts as the young stars' light, by which the camera sets itself
 void lay(vec3 p, vec3 at, vec3 light, float young) {
-  light *= u_sun * at.z * before(p); vec2 i = floor(at.xy), f = at.xy - i; v_at = i - 1.0; float alone = smoothstep(1.0, 5.0, max(light.r, max(light.g, light.b))); v_x = spot(f.x, alone); v_y = spot(f.y, alone); v_light = vec4(light, young * dot(light, vec3(1.0 / 3.0)));
+  light *= u_sun * at.z * before(p);
+#ifdef TINTED
+  light *= tinted(p.xy, abs(p.z - plane(p.xy)), u_tintHigh);
+#endif
+  vec2 i = floor(at.xy), f = at.xy - i; v_at = i - 1.0; float alone = smoothstep(1.0, 5.0, max(light.r, max(light.g, light.b))); v_x = spot(f.x, alone); v_y = spot(f.y, alone); v_light = vec4(light, young * dot(light, vec3(1.0 / 3.0)));
   gl_PointSize = 4.0; gl_Position = vec4((i + 1.0) / u_half - 1.0, 0.0, 1.0);
 }
 `;

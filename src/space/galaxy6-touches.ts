@@ -69,7 +69,7 @@ export function laidBy(off: number, at: number, all: number, wide: number, soft:
 /** Only flows about so many times smaller than the brush is wide carry what it paints (the flow of this share of its width is half as strong). */
 export const HELD = 1;
 /** What the brushes paint at full strength: dust (Suns a square parsec); the gas about newborn stars; how much dust Clear takes away (an exponent; more than in proportion, so that at full strength none is left); old light, for one of the disc's; young light, for one of the ridge of an arm's in the Milky Way's kind. */
-export const LEVEL6 = { dust: 40, gas: 12, clear: (v: number): number => 2.2 * v + 2.3 * v ** 4, old: 2.5, birth: 1.6, stars: 1 } as const;
+export const LEVEL6 = { dust: 40, gas: 12, clear: (v: number): number => 2.2 * v + 2.3 * v ** 4, old: 2.5, birth: 2.8, stars: 2.2 } as const;
 
 /** A stroke as the card lays it: `much`: dust, or other gas, or what the job at hand asks for. */
 export interface Laid6 { stroke: Stroke6; much: readonly [number, number] }
@@ -247,7 +247,7 @@ export function paintedClusters(s: Make6, height: (x: number, y: number) => numb
 /** How long a stroke is, in its own widths. */
 const widthsOf = (k: Stroke6): number => lengths(k.x, k.y)[k.x.length - 1] / k.wide + 1;
 /** About how many clusters a stroke would hold were they as heavy as the galaxy's own; and how many it is given. */
-const roughly = (s: Make6, k: Stroke6): number => brushOf(s) * widthsOf(k) * k.wide * k.wide * k.strong * (k.what === 'birth' ? 0.43 : 0.7), wantedOf = (s: Make6, k: Stroke6): number => Math.min(Math.max(roughly(s, k), LEAST_EACH * widthsOf(k)), MOST);
+const roughly = (s: Make6, k: Stroke6): number => brushOf(s) * widthsOf(k) * k.wide * k.wide * k.strong * (k.what === 'birth' ? 0.27 * LEVEL6.birth : 0.7 * LEVEL6.stars), wantedOf = (s: Make6, k: Stroke6): number => Math.min(Math.max(roughly(s, k), LEAST_EACH * widthsOf(k)), MOST);
 /** A galaxy's own clusters and the painted ones, as one list: the young first, and of these as of the others its own first (`mine`: so many of the young, so many in all). */
 export function withPainted(own: Clusters6, more: Clusters6 & { held: Float32Array }): Clusters6 & { held: Float32Array; mine: { young: number; n: number } } {
   const n = own.n + more.n, a = own.young, b = more.young, out = { n, young: a + b, mine: { young: a, n: own.n }, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n), mass: new Float32Array(n), age: new Float32Array(n), key: new Uint32Array(n), held: new Float32Array(n) };
