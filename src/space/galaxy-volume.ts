@@ -2097,7 +2097,7 @@ export class GalaxyVolume {
     this.smalls ??= new Small6(card, {
       allow: () => (this.finals.size || this.six?.moves ? 0 : this.allow('small')), sent: this.sent6, unit: this.unit6, check: () => { if (!this.ok) throw Object.assign(new Error('The graphics card was lost'), { name: 'CardLost' }); },
       turn: async () => { await new Promise<void>((r) => setTimeout(r, 0)); this.tick++; },
-    }, (k, p) => { const small = small6(); return new Galaxy6(card, k, p, { draft: small, whole: small }, this.soft, false); });
+    }, (k, p) => { const small = small6(p); return new Galaxy6(card, k, p, { draft: small, whole: small }, this.soft, false); });
     try {
       const px = await this.smalls.picture(plan6Key(g), plan, eyeOfShot(shot, plan.ly), look, { rays: 4, over: !!o.over, alpha: !!o.alpha }), c = new OffscreenCanvas(w, h);
       c.getContext('2d')!.putImageData(new ImageData(px, w, h), 0, 0); this.smallKept.set(key, c); if (this.smallKept.size > 60) this.smallKept.delete(this.smallKept.keys().next().value!);

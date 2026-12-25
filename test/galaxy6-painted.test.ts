@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { birthGround, brushOf, expectedRinged, gathered, groupBorn, ridgeOf, type Clusters6, type Group6 } from '../src/space/galaxy6-births.ts';
 import { foundation6 } from '../src/space/galaxy6-foundation.ts';
-import { packed, unpacked } from '../src/space/galaxy6-make.ts';
+import { packed, unpacked, WEIGH, WHOLE, type Fine6 } from '../src/space/galaxy6-make.ts';
 import { givenBy, SOFT, Soft6, softLot, softTop } from '../src/space/galaxy6-soft.ts';
 import { STARRIEST } from '../src/space/galaxy6-touches-glsl.ts';
 import { groundKey, landKey, studioPlan, type Plan6 } from '../src/space/galaxy6-plan.ts';
@@ -13,6 +13,7 @@ import { EXT, HIDES, RADIUS, type Make6 } from '../src/space/galaxy6-settings.ts
 import { areaOf, bornIn, coverAt, coveredIn, COVERED, farthest, laidBy, LEVEL6, paintedClusters, strokesOf, tilesOf, withPainted, type Stroke6 } from '../src/space/galaxy6-touches.ts';
 import { keptMap, paintsOf } from '../src/space/galaxy6-touches-make.ts';
 import { measured } from '../src/space/galaxy6-view-eye.ts';
+import { DRAFT, small6, TINY } from '../src/space/galaxy6-view-on.ts';
 import { atUsual, type Held6 } from '../src/space/galaxy6-photo.ts';
 import type { Pic } from '../src/space/galaxy6-card.ts';
 import { designSet, newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
@@ -239,4 +240,13 @@ test('dust painted in a galaxy with few metals is so much more gas, and its glow
   };
   const disc = dusty('m51'), small = dusty('ragged'), least = dusty('bcd'); assert.equal(disc.s.dust.kappa, HIDES); assert.equal(disc.kept, false); assert.ok(small.kept && least.kept);
   assert.ok(small.much > 1.8 * disc.much && least.much > 1.5 * small.much, [disc, small, least].map((v) => v.much.toFixed(1)).join(', ')); assert.equal(dusty('bcd', 'birth').kept, false); assert.equal(dusty('smooth').kept, false);
+});
+
+test('a galaxy is weighed in blocks its sizes part evenly into: the finished one, its draft, and small pictures of one with something put in by hand', () => {
+  // (else only its lower left part is weighed, and its glow lies out of place: a red fog beside a stroke, `Fine6`)
+  const fits = (f: Fine6): boolean => f.lights % WEIGH === 0 && f.gas % f.warm === 0 && f.gas % 768 === 0 && f.warm % 2 === 0 && f.past % 2 === 0; for (const f of [WHOLE, DRAFT, TINY.draft, TINY.whole]) assert.ok(fits(f), JSON.stringify(f));
+  const bare = small6(studioPlan(LENS)), made = [addRing(LENS, 1), ...(['birth', 'stars', 'dust', 'clear', 'old'] as const).map((what) => addTouch(LENS, stroke({ what })))].map((d) => small6(studioPlan(d)));
+  for (const f of made) assert.ok(fits(f) && f.gas >= bare.gas && f.lights >= bare.lights, JSON.stringify(f));
+  // (an untouched one, and one with a tint alone, which is laid over the finished light, are made as before)
+  assert.deepEqual(small6(studioPlan(addTouch(LENS, stroke({ what: 'tint', tint: '#46c8c0' } as Parameters<typeof stroke>[0])))), bare);
 });

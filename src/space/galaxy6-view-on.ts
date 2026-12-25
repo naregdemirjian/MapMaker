@@ -20,7 +20,14 @@ export const TINY: { draft: Fine6; whole: Fine6 } = {
 
 /** The galaxy small pictures are taken of (galaxy6-small.ts). */
 const SMALL: Fine6 = { ground: 512, gas: 1024, warm: 512, past: 512, lights: 1024 };
-export const small6 = (): Fine6 => (on?.whole.clusters ? on.draft : SMALL);
+/**
+ * (D3023) The same in sizes that keep the law of `Fine6`. Those of `SMALL` do not: of such a galaxy only the lower left three
+ * quarters are weighed, and the light its thin gas glows by and the widths of its pink clouds lie a third too large, out of
+ * place: dark red veils off the arms, and beside a painted stroke a red fog over half the disc. So a galaxy with something put
+ * in by hand is made in these. An untouched one keeps its small pictures to the last byte, until all are made anew (step 6e).
+ */
+const FITS: Fine6 = { ...SMALL, gas: 1536, warm: 768, lights: 1152 };
+export const small6 = ({ s }: Pick<Plan6, 's'>): Fine6 => (on?.whole.clusters ? on.draft : s.rings?.length || s.strokes || s.older ? FITS : SMALL);
 
 /**
  * How finely its galaxies are made, and which it draws: the Milky Way of new maps alone, or the studio's galaxies too; `quick`:
