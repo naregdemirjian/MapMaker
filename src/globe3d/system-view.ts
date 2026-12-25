@@ -376,7 +376,7 @@ const POINTS: [number, number] = [3, 16], QUICK = 0.3;
  * under the first they are in one picture, past the second there would be only sky for a while; what that weighs in the choice
  * of a way, unless both are still large there (dots across half of them).
  */
-const TOGETHER = [72, 150], EMPTY = 5, STILL_LARGE = [40, 160];
+const TOGETHER = [72, 150], EMPTY = 20, STILL_LARGE = [40, 160];
 
 /** The steps a way is looked at in: closer together at its ends, where it winds. */
 const finer = (x: number): number => 0.4 * x + 0.6 * x * x * (3 - 2 * x);
@@ -434,14 +434,15 @@ export interface Goal {
  */
 export function climbOf(c: Course, from: number, to: number, time: number): { bow: number; side: number; come: Vec3 } | null {
   const a = from ? c.stand(from, time) : null, b = to ? c.stand(to, time) : null, v = a && b && sub(a.at, b.at), D = v ? len(v) : 0;
-  if (!a || !b || !v || D < FAR_APART * Math.max(a.R, b.R)) return null;
+  if (!a || !b || !v || D < FAR_APART[c.space.even ? 1 : 0] * Math.max(a.R, b.R)) return null;
   const d = scale(v, 1 / D), n = aside(d), s = cross(d, n), at = c.space.places(time);
   let sun: Vec3 | null = null, most = 0;
   for (const x of c.space.stars) { const p = x.id !== to && at.get(x.id), w = p && sub(p, b.at), l = w ? x.lightSun / dot(w, w) : 0; if (w && l > most) { most = l; sun = w; } }
   const side = sun ? clamp(Math.atan2(dot(sun, s), dot(sun, n)), -LEAN * RAD, LEAN * RAD) : 0, bow = CLIMB * RAD;
   return { bow, side, come: add(scale(d, Math.cos(bow)), scale(add(scale(n, Math.cos(side)), scale(s, Math.sin(side))), Math.sin(bow))) };
 }
-const CLIMB = 100, LEAN = 55, FAR_APART = 300, MID_FOV = 84;
+/** (`FAR_APART`: from so many radii of the larger on, at true sizes and enlarged. D1173: 300 before, and between enlarged worlds, some 20 to 200 of their radii apart, there was up to 0.9 s of nothing but sky.) */
+const CLIMB = 100, LEAN = 55, FAR_APART = [25, 12], MID_FOV = 84;
 /** From where the camera comes in to a body, for the place over it a flight ends at (`goalAt`'s `eye`). */
 export function comesFrom(c: Course, from: number, to: number, eye: Vec3, time: number): Vec3 {
   const up = climbOf(c, from, to, time), b = up && c.stand(to, time);
@@ -525,7 +526,7 @@ export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: 
   let got = best([...ways([0, 25, 60, 100], 8), ...(up ? [{ about: 'two' as const, bow: up.bow, side: up.side }] : [])], 44);
   if (got.got.clear < 1) { const more = ways([12, 40, 80, 115, 126, 145], 12); got = best([got.way, ...more, ...more.filter((w) => w.about === 'two').map((w) => ({ ...w, tight: true }))], 64); }
   const { length, at, clear } = walk(got.way, e, ids, discs, 96, need, aim, goal.fov);
-  Object.assign(f, { way: got.way, length, clear, wide: up ? clamp(MID_FOV / Math.max(cam.fov, goal.fov), 1, 1.6) : 1, seconds: clamp(2.9 + 0.17 * length, ...FLIGHT_SECONDS) });
+  Object.assign(f, { way: got.way, length, clear, wide: clamp(MID_FOV / Math.max(cam.fov, goal.fov), 1, 1.6), seconds: clamp(2.9 + 0.17 * length, ...FLIGHT_SECONDS) });
   // The way by its length: how far along it is at each of 64 even steps of that.
   f.along = Array.from({ length: 65 }, (_, i) => {
     const l = (i / 64) * length;
@@ -545,7 +546,7 @@ export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: 
     m = clamp(Math.min(even / LOOKS, small < 0 ? 1 : small / LOOKS + 0.13), 0.34, 0.5);
     const p = places[Math.round(m * LOOKS)], w = clamp((0.8 * apart(sub(home.at, p), sub(goalAim, p))) / RAD / TURN_FASTEST / f.seconds, 0.13, 0.32);
     f.over = [m - w, m + w];
-  } else if (home) { f.over = [0.45, 0.95]; m = 0.7; } else f.over = [0, TURNED];
+  } else if (home) { f.over = [0.55, 1]; m = 0.77; } else f.over = [0, TURNED];
   const turned = (i: number) => (home ? smooth(f.over[0], f.over[1], i / LOOKS) : ease(i / LOOKS / TURNED));
   let leaves = places.map(() => lookOf(look0).fwd);
   if (home) {
@@ -555,6 +556,8 @@ export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: 
     leaves = back.map((b, i) => { if (i) on = qmul(turnOf(back[i - 1], b), on); return lookOf(qmul(qslerp(facing(aslant, none), none, ease(i / LOOKS / 0.3)), on)).fwd; });
   }
   const j = Math.round(m * LOOKS), wide = apart(leaves[j], to[j]) / RAD;
+  // (D1173) The wider lens on every flight whose look has far to turn, not only on those that climb.
+  if (!up) f.wide = 1 + (f.wide - 1) * (home ? smooth(45, 80, wide) : 0);
   let via = slerp(leaves[j], to[j], 0.5);
   if (wide > 110) {
     let sun: Vec3 | null = null, most = 0;
@@ -616,7 +619,7 @@ export function flightAt(f: Flight, c: Course, share: number, time: number): Cam
   const last = f.looks[f.looks.length - 1], end = facing(quatOf(sub(aimOf(f, c, time), placeAt(f, c, 1, time)), f.up1), last);
   let q = qmul(qslerp([0, 0, 0, 1], facing(qmul(end, [-last[0], -last[1], -last[2], last[3]]), [0, 0, 0, 1]), s), lookAt(f.looks, s)), at = eye;
   // (Far out between two worlds the lens is wider: more of the system in the picture, and both of them.)
-  const fov = f.fov0 * Math.pow(f.fov1 / f.fov0, smooth(0.1, 0.8, s)) * (1 + (f.wide - 1) * smooth(f.over[0] - 0.06, f.over[0] + 0.14, s) * (1 - smooth(f.over[1] - 0.1, f.over[1] + 0.12, s)));
+  const fov = f.fov0 * Math.pow(f.fov1 / f.fov0, smooth(0.1, 0.8, s)) * (1 + (f.wide - 1) * smooth(f.over[0] - 0.06, f.over[0] + 0.14, s) * (1 - smooth(Math.min(f.over[1] - 0.1, 0.78), Math.min(f.over[1] + 0.12, 1), s)));
   const b = f.before, t = s * f.seconds;
   if (b && t < TURN_SECONDS) {
     const on = (x: number) => Math.min(1, b.at + brake(x) / b.flight.seconds), old = flightAt({ ...b.flight, before: null }, c, on(t), time), rest = placeAt(b.flight, c, on(TURN_SECONDS), time);

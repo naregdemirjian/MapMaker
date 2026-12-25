@@ -1,8 +1,8 @@
 // What is in the picture on a flight, over many of them (step 6b): between the worlds of random systems and of the kit's own,
 //   node --disable-warning=ExperimentalWarning flights.ts [<root of the sources>] [<how many systems>] [<width over height>]
-// (TRACE="r7 1007 1001": that one flight step by step; LIST=1: every flight of the kit's own system.)
+// (SIZES=enlarged: with the worlds enlarged; TRACE="r7 1007 1001": that one flight step by step; LIST=1: every flight of the kit's own system.)
 // For each kind of flight: how long it takes (s), for how long there is nothing to look at (`bare`: no ball over 4 dots across
-// its half, no star, not what it comes to), nothing but points (`points`: no ball so large, no star), how fast it turns at most
+// its half, no star, not what it comes to; on the way out no world at all), nothing but points (`points`: no ball so large, no star), how fast it turns at most
 // (degrees a second), what planning it costs (ms, at the click). The middle of all, one in ten, the worst.
 import { resolve } from 'node:path';
 const [ROOT = resolve(import.meta.dirname, '../../../../../..'), MANY = '14', RATIO = '1.7'] = process.argv.slice(2), at = (f: string) => import(resolve(ROOT, f));
@@ -30,10 +30,17 @@ const asta: Sys = (() => {
   const o = (au: number, start: number, tilt = 0, e = 0) => ({ au, e, tilt, node: 0, peri: 0, start }), b = (id: number, kind: string, name: string, around: number, orbit: object, radiusKm: number) => ({ id, kind, name, around, orbit, radiusKm, color: '#888888', ...(kind === 'star' ? { star: 'G' } : {}) }) as unknown as Body;
   return { next: 1009, bodies: [b(1001, 'star', 'Asta', 0, o(0, 0), 695700), b(1002, 'planet', 'Tirra', 0, o(1, 100), 6371), b(1003, 'moon', 'Pim', 1002, o(260000 / A.AU_KM, 60, 4), 1100), b(1004, 'planet', 'Kesh', 0, o(1.55, 168, 1.5, 0.05), 5200), b(1005, 'planet', 'Oro', 0, o(3.4, 290, 1, 0.03), 64000), b(1006, 'moon', 'Nive', 1005, o(900000 / A.AU_KM, 210, 3), 2600), b(1007, 'planet', 'Cinder', 0, o(0.02, 20), 5800), b(1008, 'planet', 'Vael', 0, o(1.15, 250, 2), 6900)] } as Sys;
 })();
+/** A system with its worlds enlarged, as the globe draws it (globe-system.ts): on a map of a project made for it. */
+const enlarged = process.env.SIZES === 'enlarged' ? await (async () => {
+  const { spaceOf } = await at('src/ui/globe-system.ts') as typeof import('../../../../../../src/ui/globe-system.ts'), { World } = await at('src/world-model/world.ts') as typeof import('../../../../../../src/world-model/world.ts');
+  const { createSpaceMap } = await at('src/domain/commands.ts') as typeof import('../../../../../../src/domain/commands.ts'), { worldSettings } = await at('src/world-model/world-settings.ts') as typeof import('../../../../../../src/world-model/world-settings.ts');
+  const w = new World(), on = createSpaceMap(w, 'System', 'solar', undefined, undefined, true).result, row = w.get('map_space', on)!;
+  return (sys: Sys) => spaceOf(w, { ...row, settings: JSON.stringify({ ...worldSettings(row), space: { catalogue: 'solar', own: sys } }) } as typeof row, 'enlarged')!.space;
+})() : null;
 const courseFor = (sys: Sys) => {
   const any = systemRound(sys, sys.bodies.find((b) => b.kind !== 'star')!.id)!, seats = new Map<number, ReturnType<typeof seatOf>>();
   const seatOf = (id: number) => { const b = sys.bodies.find((x) => x.id === id)!; return { world: inventedWorld({ name: b.name, R: b.radiusKm, tiltDeg: (b.id * 37) % 60, dayHours: 10 + (b.id * 7) % 40, yearDays: 100 + (b.id * 53) % 900, au: 1, locked: b.id % 5 === 0, pressureBar: 1, gravityEarth: 1, scaleHeightKm: 8 } as never), sys: systemRound(sys, id)! }; };
-  return V.courseOf({ stars: any.stars, bodies: any.bodies, places: any.places }, (id: number) => { if (sys.bodies.find((b) => b.id === id)?.kind === 'star') return null; if (!seats.has(id)) seats.set(id, seatOf(id)); return seats.get(id)!; });
+  return V.courseOf(enlarged ? enlarged(sys) : { stars: any.stars, bodies: any.bodies, places: any.places }, (id: number) => { if (sys.bodies.find((b) => b.id === id)?.kind === 'star') return null; if (!seats.has(id)) seats.set(id, seatOf(id)); return seats.get(id)!; });
 };
 interface Told { kind: string; what: string; s: number; bare: number; points: number; turn: number; ms: number; clear: number; way: { about: string; bow: number; side: number } }
 const all: Told[] = [], rnd = lots(77), systems: Array<[string, Sys]> = [['asta', asta], ...Array.from({ length: Number(MANY) }, (_, i) => [`r${i}`, randomSystem(rnd)] as [string, Sys])];
@@ -57,10 +64,10 @@ for (const [name, sys] of systems) {
       }
     }
     for (let i = 0; i <= N; i++) {
-      const time = T + (f.seconds * 1000 * i) / N, k = V.flightAt(f, c, i / N, time), ds = c.discs(time); let ball = false, star = false, there = !b;
+      const time = T + (f.seconds * 1000 * i) / N, k = V.flightAt(f, c, i / N, time), ds = c.discs(time); let ball = false, star = false, there = false;
       for (const x of ds) {
         const p = V.onPicture(k, W, H, x.at), r = V.dotsOf(k.eye, x, k.fov, W), q = V.discOn(k, W, H, x), seen = q ? q.x + q.out > 0 && q.x - q.out < W && q.y + q.out > 0 && q.y - q.out < H : false, inside = !!p && p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H && !V.hidden(k.eye, x.at, ds, x);
-        if (seen && r >= 4 && !x.star) ball = true; if (x.star && (inside || (seen && r > 4))) star = true; if (x.id === b && (inside || (seen && r > 4))) there = true;
+        if (seen && r >= 4 && !x.star) ball = true; if (x.star && (inside || (seen && r > 4))) star = true; if ((x.id === b || !b) && (inside || (seen && r > 4))) there = true;
       }
       const dt = f.seconds / N; bare = ball || star || there ? 0 : bare + dt; points = ball || star ? 0 : points + dt; mb = Math.max(mb, bare); mp = Math.max(mp, points);
       if (i) turn = Math.max(turn, (Math.acos(Math.min(1, dot(was.fwd, k.fwd))) / RAD) / dt); was = k;

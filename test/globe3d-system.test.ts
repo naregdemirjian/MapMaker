@@ -198,6 +198,39 @@ test('a flight out to where the whole system is seen ends in that very picture; 
   assert.ok(flights > 24 && fast <= 0.1 * flights, `${flights} flights, ${fast} turn fast`); assert.ok(kept > 500 && saw > 0.95 * kept, `${saw} of ${kept}`);
 });
 
+test('a flight always has something to look at: at true sizes and enlarged, between two worlds, from a moon to its planet, out to the whole system (D1169, D1173)', () => {
+  const { w, on, get } = project(), row = get(on), rnd = lots(77), W = 1916, H = W / ASPECT;
+  /** The longest stretch of a flight with nothing in the picture but sky: no ball, no star, not what it comes to; on the way out no world at all (seconds). */
+  const bare = (c: V.Course, f: V.Flight, b: number): number => {
+    const N = 90; let on = 0, most = 0;
+    for (let i = 0; i <= N; i++) {
+      const time = T + (f.seconds * 1000 * i) / N, cam = V.flightAt(f, c, i / N, time), all = c.discs(time);
+      const seen = all.some((d) => {
+        const p = V.onPicture(cam, W, H, d.at), q = V.discOn(cam, W, H, d), large = V.dotsOf(cam.eye, d, cam.fov, W) > 4 && !!q && q.x + q.out > 0 && q.x - q.out < W && q.y + q.out > 0 && q.y - q.out < H;
+        return large || ((!!d.star || d.id === b || !b) && !!p && p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H);
+      });
+      on = seen ? 0 : on + f.seconds / N; most = Math.max(most, on);
+    }
+    return most;
+  };
+  for (const sizes of ['true', 'enlarged'] as const) {
+    const all: number[] = [];
+    for (let s = 0; s < 9; s++) {
+      const sys = randomSystem(rnd), space = spaceOf(w, { ...row, settings: JSON.stringify({ ...worldSettings(row), space: { catalogue: 'solar', own: sys } }) } as MapSpaceRow, sizes)!, plain = courseFor(sys), c = V.courseOf(space.space, (id) => (sys.bodies.find((b) => b.id === id)?.kind === 'star' ? null : plain.seat(id)));
+      const discs = c.discs(T), lines = c.space.bodies.map((b) => Array.from({ length: 40 }, (_, i) => c.space.places(T + i * 12 * DAY).get(b.id)!)), far = V.outsideCam(lines, ASPECT);
+      for (let k = 0; k < 6; k++) {
+        const a = discs[Math.floor(rnd() * discs.length)], b = k === 5 ? 0 : discs[Math.floor(rnd() * discs.length)].id; if (a.id === b) continue;
+        const from = V.goalAt(c, a.id, add(a.at, [a.R * 50, a.R * 30, 0]), T, ASPECT)!, cam: V.Cam = { eye: add(a.at, from.off), fwd: normalize(scale(from.off, -1)), up: from.up, fov: from.fov };
+        const goal = b ? V.goalAt(c, b, V.comesFrom(c, a.id, b, cam.eye, T), T, ASPECT)! : V.outsideGoal(far);
+        all.push(bare(c, V.planFlight(c, cam, a.id, goal, T), b));
+      }
+    }
+    all.sort((x, y) => x - y);
+    const tenth = all[Math.floor(0.9 * all.length)], worst = all[all.length - 1];
+    assert.ok(all.length > 40 && tenth < (sizes === 'true' ? 0.7 : 0.4) && worst < (sizes === 'true' ? 1.1 : 0.7), `${sizes}: ${all.length} flights, one in ten ${tenth.toFixed(2)} s of nothing but sky, the worst ${worst.toFixed(2)}`);
+  }
+});
+
 test('a second click on the way: the flight turns without a jolt, and ends at the other body', () => {
   const rnd = lots(4);
   for (let s = 0; s < 12; s++) {

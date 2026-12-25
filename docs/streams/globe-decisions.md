@@ -3,6 +3,24 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1173. No flight shows only sky for most of a second, enlarged and on the way out either (25 December 2026)
+
+**Why.** Filmed with the worlds enlarged, a flight had 0.9 s of nothing but sky. D1169's numbers were for true sizes, and took the way out to
+the whole system for seen all the time.
+**What** (`system-view.ts`): two worlds are joined by the climbing way (D1169) from 25 radii apart on, 12 where they are enlarged (300
+before); a way on which the look has far to turn between them costs four times as much in the choice; the lens opens for every such
+turn; on the way out the look stays with the world left until the last two fifths, when both are in one picture.
+
+| Seconds of nothing but sky (middle / one in ten / worst; 254 flights) | before | now |
+|---|---|---|
+| world to world, true sizes | 0.4 / 0.8 / 1.2 | 0.3 / 0.5 / 1.0 |
+| moon and planet | 0 / 0.4 / 0.5 | 0 / 0 / 0.2 |
+| to and from a star | 0.3 / 1.0 / 1.1 | 0.2 / 0.4 / 0.6 |
+| out to the whole system | 0.5 / 1.0 / 1.2 | 0 / 0.4 / 0.5 |
+| world to world, enlarged | 0.2 / 0.5 / 0.9 | 0 / 0.1 / 0.4 |
+
+They take as long as before (4 to 6 s) and turn no faster. A test holds it (`globe3d-system.test.ts`; the planner before fails it).
+
 ### D1172. The whole system, better seen: enlarged worlds, sixteen balls, a clock of days (25 December 2026)
 
 **Why.** Looked at live from outside: of ten enlarged worlds two whose orbits lie close were dots, the ninth and tenth points of light,

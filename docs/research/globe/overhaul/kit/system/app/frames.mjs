@@ -26,7 +26,8 @@ export default async ({ page, log, out, args, world, wait, at }) => {
     if (click2 && !second && s >= click2.at) { second = true; await press(click2.to); await wait(60); }
     if (pace) while (Date.now() - t0 < s * pace * 1000) await wait(20);
     const r = await page.evaluate(async ({ step, want }) => {
-      const v = window.__globe; window.__clock.step(i0 === 0 ? 0 : step); i0++; const b = want ? await window.__shot() : null, on = v.inSystem();
+      // (At rest nothing is drawn, and the canvas is empty to whoever reads it: the picture that stands is taken again.)
+      const v = window.__globe, had = v.drawn; window.__clock.step(i0 === 0 ? 0 : step); i0++; const b = want ? (v.drawn === had && window.__was ? window.__was : (window.__was = await window.__shot())) : null, on = v.inSystem();
       return { b, flying: v.flying, at: v.at, came: v.worn?.came, share: v.sys?.flight?.share, shown: !!v.inventedShown(), clouds: v.cloudsShown?.(), by: v.renderer.drawnBy, eyeS: on?.eyeS };
     }, { step, want }).catch(async (e) => { if (!/i0/.test(String(e))) throw e; await page.evaluate(() => { window.i0 = 0; }); return null; });
     if (!r) { i--; continue; }
