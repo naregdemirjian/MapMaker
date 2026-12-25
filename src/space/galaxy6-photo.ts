@@ -10,7 +10,7 @@ import type { Close6 } from './galaxy6-near.ts';
 import * as GLSL from './galaxy6-photo-glsl.ts';
 import { Sky6 } from './galaxy6-photo-sky.ts';
 import { bendMost, type Own6 } from './galaxy6-own.ts';
-import { farther, looseUnit, small6 } from './galaxy6-light.ts';
+import { farther, looseUnit, poorIn, small6 } from './galaxy6-light.ts';
 import { AGED_STARS, BIN, drawnShare, faintestOld, FROM_AFAR, LAWS_HIGH, LAWS_WIDE, lawTables, nearness, OLD_STARS, strayedShare, youngShare } from './galaxy6-photo-stars.ts';
 import { Tone6 } from './galaxy6-photo-tone.ts';
 import type { Print6 } from './galaxy6-print.ts';
@@ -94,13 +94,13 @@ export const FULL_LIGHT = 45.3;
 export const shown = (bv: number, vi: number): V3 => [10 ** (0.4 * (vi - 0.9)), 1, 10 ** (-0.4 * (bv - 0.55))];
 /** The mixed light of whole populations, as measured in real galaxies. */
 export const MIXED = { outer: shown(0.7, 0.95), aged: shown(0.3, 0.5), young: shown(0, 0.1) };
-/** The middle's old stars, the round body's and the inner disc's: golden in round and lens-shaped galaxies, cream in spirals, whose middles hold younger stars too (`younger`, 0 to 1). */
-export const oldLight = (younger: number): { bulge: V3; inner: V3 } => ({ bulge: shown(0.98 - 0.14 * younger, 1.22 + 0.02 * younger), inner: shown(0.92 - 0.14 * younger, 1.15 + 0.02 * younger) });
+/** The middle's old stars, the round body's and the inner disc's: golden in round and lens-shaped galaxies, cream in spirals, whose middles hold younger stars too (`younger`, 0 to 1). (D3022: `poor`, 0 to 1: with few metals old stars are paler, `poorIn`.) */
+export const oldLight = (younger: number, poor = 0): { bulge: V3; inner: V3; outer: V3 } => ({ bulge: shown(0.98 - 0.14 * younger - 0.42 * poor, 1.22 + 0.02 * younger - 0.32 * poor), inner: shown(0.92 - 0.14 * younger - 0.3 * poor, 1.15 + 0.02 * younger - 0.25 * poor), outer: poor > 0 ? shown(0.7 - 0.1 * poor, 0.95 - 0.06 * poor) : MIXED.outer });
 /** Thin hydrogen's light, and dense hydrogen's; how much more dust dims blue than green, and red less. */
 export const ROSE: V3 = [1, 0.21, 0.23], SALMON: V3 = [1, 0.28, 0.31], REDDENS: V3 = [0.594, 1, 1.335];
 
 /** Where there are few metals gas glows as much in oxygen's blue-green: a small galaxy's is paler (D3022). */
-const inSmall = (a: V3, unit: number): V3 => { const s = small6(unit); return s > 0 ? [a[0] * (1 - 0.25 * s), a[1] + 0.42 * s, a[2] + 0.5 * s] : a; };
+const inSmall = (a: V3, unit: number): V3 => { const s = small6(unit); return s > 0 ? [a[0] * (1 - 0.45 * s), a[1] + 0.48 * s, a[2] + 0.7 * s] : a; };
 
 const times = (a: V3, ...by: Array<V3 | number>): V3 => by.reduce<V3>((v, b) => (typeof b === 'number' ? [v[0] * b, v[1] * b, v[2] * b] : [v[0] * b[0], v[1] * b[1], v[2] * b[2]]), a);
 /** Units of the plan a pixel, at what the camera looks at. */
@@ -162,11 +162,11 @@ const REDDER = (share: number): V3 => { const k = Math.min(Math.max(share - 0.22
 
 /** The rays (galaxy6-photo-glsl.ts, RAYS_FS) into two pictures of the view's size. `shift`: another start of every ray, for the mean of several pictures. */
 export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6, out: { light: Pic; through: Pic }, o: { shift?: number; lifted?: Veil6 | null } = {}): PhotoJob {
-  const gl = card.gl, f = h.facts, old = oldLight(f.younger), fs = withParts(GLSL.RAYS_FS, parts(h, o.lifted)), one = 1 / FULL_LIGHT, [dim, dimIn] = dimOf(f), pink = one * look.gas * f.print.pink * dim, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
+  const gl = card.gl, f = h.facts, old = oldLight(f.younger, poorIn(f.unit)), fs = withParts(GLSL.RAYS_FS, parts(h, o.lifted)), one = 1 / FULL_LIGHT, [dim, dimIn] = dimOf(f), pink = one * look.gas * f.print.pink * dim, row = (a: readonly V3[]): number[] => Array.from({ length: GLSL.SHARES }, (_, i) => a[Math.min(i, a.length - 1)]).flat();
   const values: Values = {
     ...spaceValues(h, e, look, o.lifted), ...eyeValues(e), u_light: h.light, u_haze: h.haze, u_shift: o.shift ?? 0, u_picture: [e.width, e.height],
     u_left: row(left.sooner?.old ?? [left.old]), u_less: row(left.sooner?.aged ?? [left.aged]), u_sooner: left.sooner?.law ?? [0, 1, 0],
-    u_in: times(old.inner, one * dim), u_out: times(MIXED.outer, one * dim), u_body: times(old.bulge, one * look.core * dimIn), u_heart: times(old.bulge, f.heart[0] * one * look.core * dimIn),
+    u_in: times(old.inner, one * dim), u_out: times(old.outer, one * dim), u_body: times(old.bulge, one * look.core * dimIn), u_heart: times(old.bulge, f.heart[0] * one * look.core * dimIn),
     ...ownValues(card, f.own), ...(f.own ? { u_ballIn: times(BALL.inner, PALER(dimIn), one * look.core * dimIn), u_ballOut: times(BALL.outer, PALER(dimIn), one * look.core * dimIn), u_haloLit: times(BALL.halo, one * look.core * dimIn), u_thick: f.own.side.thick, u_thickLit: REDDER(f.own.side.thick), u_slab: SLAB + bendMost(f.own.side) + 1.5 * (f.own.side.flare - 1) } : {}),
     u_aged: times(MIXED.aged, one * dim), u_young: times(MIXED.young, one * dim * look.young * (left.young ?? 1)), u_thin: times(inSmall(ROSE, f.unit), pink), u_rose: times(inSmall(ROSE, f.unit), pink * f.glow), u_salmon: times(inSmall(SALMON, f.unit), pink * f.glow),
     u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035, f.thinDeep, f.knotDeep],
@@ -308,17 +308,17 @@ export class Stars6 {
   count(h: Held6, e: Eye6, d: Deep6, only: readonly number[] = [1, 1, 1, 1, 1]): PhotoJob[] {
     const card = this.card, gl = card.gl, v = (): Values => ({ ...eyeValues(e), ...this.laws6(h, d, only), u_unit: 1 / h.facts.ly }), own = h.facts.own ? '#define OWN\n' : '';
     return [
-      once(() => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.laws.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LAWS_WIDE, LAWS_HIGH, gl.RGBA, gl.FLOAT, lawTables(d.young, small6(h.facts.unit))); }),
+      once(() => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.laws.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LAWS_WIDE, LAWS_HIGH, gl.RGBA, gl.FLOAT, lawTables(d.young, poorIn(h.facts.unit))); }),
       cellsJob(card, this.cells, this.cells.w, this.cells.h, withParts(GLSL.COUNT_FIELD_FS, own), v, 8), ...this.field.jobs({ from: this.cells }),
       ...this.young.jobs({ fs: withParts(GLSL.COUNT_YOUNG_FS, own), values: v, weight: 60 }),
     ];
   }
   /** Draws them (or every `shares`-th, beginning with number `share`) into a picture, added to what is there. */
   draw(h: Held6, e: Eye6, look: Look6, d: Deep6, into: Pic, o: { lifted?: Veil6 | null; share?: number; shares?: number; only?: readonly number[] } = {}): PhotoJob[] {
-    const card = this.card, p = parts(h, o.lifted), f = h.facts, old = oldLight(f.younger), share = o.share ?? 0, shares = o.shares ?? 1, of = (s: Sums6): number => Math.max(Math.ceil((s.total - share) / shares), 0);
+    const card = this.card, p = parts(h, o.lifted), f = h.facts, old = oldLight(f.younger, poorIn(f.unit)), share = o.share ?? 0, shares = o.shares ?? 1, of = (s: Sums6): number => Math.max(Math.ceil((s.total - share) / shares), 0);
     const v: Values = {
       ...spaceValues(h, e, look, o.lifted), ...eyeValues(e), ...this.laws6(h, d, o.only ?? [1, 1, 1, 1, 1]), u_top: f.own ? (h.lifted && o.lifted ? upTo(f.own.side) : 0.4 * f.own.side.flare + bendMost(f.own.side)) : h.lifted && o.lifted ? LIFTED.top : 0.4, u_round: nearness(1000 * f.unit * farther(f.unit) * perPixel(e)), u_sun: look.stars / (FULL_LIGHT * (1000 * f.unit) ** 2), u_cells: this.cells,
-      u_in: old.inner, u_out: MIXED.outer, u_body: f.own ? times(old.bulge, PALER(f.own.dim[1]), look.core) : times(old.bulge, look.core), u_aged: MIXED.aged, u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035, f.thinDeep, 1], u_glare: [look.young, look.young, look.young],
+      u_in: old.inner, u_out: old.outer, u_body: f.own ? times(old.bulge, PALER(f.own.dim[1]), look.core) : times(old.bulge, look.core), u_aged: MIXED.aged, u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035, f.thinDeep, 1], u_glare: [look.young, look.young, look.young],
     };
     return [
       pointsJob(card, into, GLSL.FIELD_VS(p), GLSL.LAY_FS, () => of(this.field), () => ({ ...v, ...this.field.values(share, shares) })),

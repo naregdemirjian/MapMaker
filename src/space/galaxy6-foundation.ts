@@ -203,7 +203,7 @@ function elsewhere(s: Make6, plan: Float32Array, more: Float32Array, Rr: Float32
   const heap = new Float32Array(N * N), wide = new Float32Array(N * N), blaze = s.gas.blaze ?? 0, small = small6(s.unit), knots = small > 0 ? keptFields(N, s.lot * 1000 + 403, near(3), near(3))[0] : null;
   for (let c = 0; c < N * N; c++) {
     // (a burst feeds on gas that has gathered there)
-    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-1.9 * q + (knots ? 3.6 * small * knots[c] : 0)); if (blaze > 0) plan[c * 4] *= 1 - 0.9 * blaze * (1 - Math.exp(-((q / 2) ** 2)));
+    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-1.9 * q + (knots ? (7.5 * knots[c] - 4) * small : 0)); if (blaze > 0) plan[c * 4] *= 1 - 0.9 * blaze * (1 - Math.exp(-((q / 2) ** 2)));
     plan[c * 4] += 50 * b.born[0] * Math.exp(-((q / 1.4) ** 2)) * Math.exp((0.6 + 0.8 * blaze) * torn[c]);
     const x = X[c] - gx, y = Y[c] - gy, u = x * c0 + y * s0, v = (y * c0 - x * s0) / b.axis[1];
     heap[c] = in_; wide[c] = Math.exp(-Math.sqrt(u * u + v * v) / b.far + 1.1 * clump[c]) * smooth((b.out - Rr[c]) / b.fade);

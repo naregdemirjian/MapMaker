@@ -136,7 +136,7 @@ export function settings6(d: Design6): Make6 {
   const lens = 1 - smooth((d.kind + 1) / 2), ragged = smooth((d.kind - 7) / 3), spiral = kindOf6(d, lens >= 1 ? 'lens' : ragged >= 1 ? 'ragged' : 'spiral');
   const s = lens > 0 && lens < 1 ? mixed(spiral, kindOf6(d, 'lens'), lens) : ragged > 0 && ragged < 1 ? mixed(spiral, kindOf6(d, 'ragged'), ragged) : spiral;
   // (D3022: and its old stars lie thinner)
-  const faint = 1 - 0.85 * small6(s.unit); if (faint < 1) for (const k of ['sun', 'mid', 'bar'] as const) s.light[k] *= faint;
+  const faint = 1 - 0.92 * small6(s.unit); if (faint < 1) for (const k of ['sun', 'mid', 'bar'] as const) s.light[k] *= faint;
   if (d.shape) shapedBy(s, d.shape, d.kind); return s;
 }
 /** (D3021) How much of a middle's light is that of a body in three dimensions: all of it below the spirals (it comes in between Sa and S0), and where its light is made to fall off otherwise than a spiral's. */
@@ -187,7 +187,7 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
     Object.assign(s.light, { sun: 20, rag: 0.1, arm: 0 }); Object.assign(s.births, { from: 2, fromW: 1 }); s.lifted.share = 0.13;
   }
   // (D3022) a small galaxy has few clusters in all, and one or two great complexes hold much of its young light, with wide gaps between
-  const small = small6(u), young = 0.05 * s.births.clusters; if (small > 0) Object.assign(s.births, { most: s.births.most + (Math.max((0.1 + 0.4 * small) * young, s.births.most) - s.births.most) * small, complexes: s.births.complexes + (0.96 - s.births.complexes) * small, strays: s.births.strays * (1 - 0.7 * small), quiet: 0.95 * small, own: s.births.own * (1 - 0.6 * small) });
+  const small = small6(u), young = 0.05 * s.births.clusters; if (small > 0) Object.assign(s.births, { most: s.births.most + (Math.max((0.1 + 0.4 * small) * young, s.births.most) - s.births.most) * small, complexes: s.births.complexes + (0.96 - s.births.complexes) * small, strays: s.births.strays * (1 - 0.7 * small), quiet: 0.95 * small, size: s.births.size * (1 - 0.7 * small), sub: s.births.sub * (1 - 0.6 * small), own: s.births.own * (1 - 0.88 * small) });
   if (small > 0) { Object.assign(s.dust, { hole: s.dust.hole * (1 + 5 * small), holeR: s.dust.holeR * (1 + 0.8 * small) }); s.glow.cap *= 1 - 0.5 * small; s.glow.ball *= 1 - 0.85 * small; s.glow.leak = 1 - 0.75 * small; }
   if (ragged) {       // no arms, little turning to draw things out, the bar off its middle, births in clumps anywhere, little dust (few metals)
     Object.assign(s.arms, { bits: 44, bitR: [0.5, 13], bitLength: [1.5, 7], bitPitch: [5, 9], bitWide: 2.2, pieces: 0 });

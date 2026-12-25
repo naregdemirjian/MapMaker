@@ -55,6 +55,8 @@ export function clusterLight(faintest: number): { total: number[]; drawn: number
 export const small6 = (unit: number): number => { const t = Math.min(Math.max(Math.log(0.35 / unit) / Math.log(8), 0), 1); return t * t * (3 - 2 * t); };
 export const farther = (unit: number): number => Math.max(0.35 / unit, 1) ** 0.9;
 
+/** How poor in metals a galaxy is, 0 to 1: the smaller, the poorer. Its giants are pale yellow, not orange, its old light is paler, its gas shines in oxygen's blue-green too (D3022). */
+export const poorIn = (unit: number): number => Math.sqrt(small6(unit));
 /** A group of stars falls apart more slowly in a small galaxy, or its few stars would lie strewn over all of it: its unit, for that. */
 export const looseUnit = (unit: number): number => unit / Math.min((unit / 0.35) ** 0.6, 1);
 
