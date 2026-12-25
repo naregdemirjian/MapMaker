@@ -358,6 +358,19 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   3d's code switched off** (2,611 tests, type check, build; the Windows check `globe` 51702857748 passed, the check's
   planet 7.6 % pale as before 3d, its picture looked at). **5b, two and three suns: started** (D1120 to D1134). After it:
   the cause of D1084, then 5c.
+- 25 December 2026, 03:41 UTC: **step 6a, the user's own solar system on the globe: done; in the app nothing is changed yet**
+  (D1150, D1151). On the branch: the numbers (`src/globe3d/system-view.ts`, `src/ui/globe-system.ts`, 18 tests); the trial
+  flight as a patch with its kit (`docs/research/globe/overhaul/kit/system/`); three sheets and three films, and **how to build
+  it in the app, file by file: `docs/research/globe/overhaul/step6/BRIEF.md`** (5c reads its part too). From one mapped planet
+  past the star to the next in 6 seconds, each wearing its own map; at the change of world nothing in the sky moves. **Before
+  6b**: making a quick planet's colours and land holds the page for up to half a second at a time (`src/terrain/`, another
+  area's). **Not proven**: the pace and the smoothness on a real card; two suns, hot and simulated planets in flight.
+- 25 December 2026, 04:00 UTC: **the main session's judgement of step 6a (the trial flight, D1150, D1151): it goes into the
+  app** (all three sheets looked at). The change of world cannot be seen; worlds wear their maps from a small ball on; the
+  system from outside reads at once with enlarged sizes. **For 6b**: a flight must not show bare sky for most of a second
+  (frame 3): turn sooner or keep the star or the goal in sight; from outside at true sizes the worlds are only points, so
+  the switch to enlarged sizes stands in plain view. The page held while a quick planet is made (`src/terrain/`) was passed
+  to the control room. Order as before: 5b (at work), the cause of D1084, 5c, 6b.
 
 ## What the user asked for
 
@@ -508,6 +521,11 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
   comparison. **Which planets open as photographed**: `photoFirst`, `PHOTO_LATER` (`src/ui/globe-heat.ts`): take a kind
   off the list when its photograph is its map's equal. A gas giant and a barren moon have no weather here. NASA's
   satellite pictures of any place at the scale of a view: `kit/clouds/nasa-view.py` (`kit/README.md`, its end).
+- **The user's own solar system on the globe (step 6a, D1150, D1151)**: `src/globe3d/system-view.ts` (pure: the space, the camera's
+  one place in it, `viewOf` for the world drawn, `stageOf` which world is in full, `planFlight` and `flightAt`, names, orbit
+  lines, the list) and `src/ui/globe-system.ts` (`systemHere`, `spaceOf`, `mapOfBody`, `faceOf`). The camera belongs to the
+  system, never to a world; whoever adds a body, a light or a name asks `roundAbout` and `namesShown`, so that nothing jumps
+  at a change of world. Pictures of a whole system, of a flight, of the change of world: `kit/system/README.md`.
 - **The eye's meter** is the fourth number of the scene's picture, carried down the bloom's copies and read back
   from the smallest (`meterBegin`, `meterPoll`; at once with `meterNow` for stills and films). `view.settled()`
   says when the picture on the screen is the eye's settled one: the kit's scripts wait for it. The map's own looks
