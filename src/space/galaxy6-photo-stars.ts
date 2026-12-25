@@ -84,9 +84,11 @@ const lifeOf = (m: number): number => { let a = 0.01, b = 5000; for (let i = 0; 
  * stars are drawn down to `faintest`, its light that is not drawn a Sun of its mass; 5 by age: its mixed light's red and blue;
  * 6 the strayed stars' bins (how many a Sun of the middle-aged stars' light, how many of them red, the others' V−I, B−V).
  */
-export function lawTables(faintest: number): Float32Array {
+export function lawTables(faintest: number, poor = 0): Float32Array {
   const W = LAWS_WIDE, t = new Float32Array(W * LAWS_HIGH * 4), put = (row: number, i: number, ...v: number[]): void => { t.set(v, (row * W + i) * 4); };
-  [OLD_STARS, AGED_STARS].forEach((l, row) => { for (let b = 0; b <= l.bins; b++) { const m = l.from + BIN * b; put(row, b, b < l.bins ? Math.max(l.count(m + BIN) - l.count(m), 0) : 0, along(m, ...l.vi), along(m, ...l.bv)); } });
+  // (a small galaxy has few metals (`poorIn`): its giants are pale yellow, not orange, D3022)
+  const pale = (v: number, mean: number, by: number): number => mean + (v - mean) * (1 - 0.55 * poor) - by * poor;
+  [OLD_STARS, AGED_STARS].forEach((l, row) => { for (let b = 0; b <= l.bins; b++) { const m = l.from + BIN * b; put(row, b, b < l.bins ? Math.max(l.count(m + BIN) - l.count(m), 0) : 0, pale(along(m, ...l.vi), l.vi0, 0.12), pale(along(m, ...l.bv), l.bv0, 0.2)); } });
   (strayed ??= strayedLaw()).forEach(([n, ...v], b) => put(6, b, n * BORN_A_SUN, ...v));
   MASSES.forEach((m, i) => put(2, i, m ** -1.35, Math.log(m)));
   const lnLife: number[] = [], bright: number[] = [], at = (span: readonly [number, number], i: number): number => span[0] + ((span[1] - span[0]) * i) / (W - 1);

@@ -11,6 +11,7 @@ import { flowsOf, type Flows } from './galaxy6-flow.ts';
 import { BLOCK, FULL_VS, PARCEL_FS, PIECE_VS, PROBE_FS, SPOT_FS, SPOT_VS } from './galaxy6-glsl.ts';
 import { blurJobs, CALM, carryValues, laidValues, spotValues, SUB, tablePic, toldValues, type Ground6 } from './galaxy6-make.ts';
 import type { Made6, Maps6 } from './galaxy6-making.ts';
+import { small6 } from './galaxy6-light.ts';
 import { HALF_FS, NEAR_FS, STANDS_FS } from './galaxy6-near-glsl.ts';
 import { middleOf, type Eye6, type V3 } from './galaxy6-photo.ts';
 import { EXT, type Make6 } from './galaxy6-settings.ts';
@@ -23,6 +24,8 @@ const MARGIN = 64, SIDE = PIECE + 2 * EDGE, WORK = SIDE + 2 * MARGIN;
 const MOST_PIECES = 32;
 /** The finest cells: the whole galaxy's (13 parsecs) halved so often: 0.41 parsec. */
 export const MOST_LEVEL = 5;
+/** The finest level for a galaxy of this size (`unit`: thousands of parsecs a unit): its cells are no finer in space than those (D3022). The smallest have none: the whole galaxy's own cells are as fine already, and finer ones only wrinkle its smooth gas. */
+export const levelsOf = (unit: number): number => Math.min(Math.max(Math.round(Math.log2((1000 * unit * cellAt(0)) / 0.41)), 0), MOST_LEVEL);
 /** Units a cell of a level's, and a side of its pieces. */
 export const cellAt = (level: number): number => (2 * EXT) / 3072 / 2 ** level;
 export const sideAt = (level: number): number => PIECE * cellAt(level);
@@ -98,7 +101,7 @@ export class Near6 {
   private card: Card6; private s: Make6; private m: Made6; private maps: () => Pick<Maps6, 'plan' | 'sheet' | 'bends'>;
   private store: { fine: Pic; half: Pic; quarter: Pic; stands: Pic; pages: Pic } | null = null;
   /** The pieces of whole views (WIDE_PIECES), and those there are; null: none yet. Whether whole views have them at all. */
-  private wide: { half: Pic; quarter: Pic; stands: Pic; pages: Pic; pieces: Piece6[] } | null = null; private wides: boolean;
+  private wide: { half: Pic; quarter: Pic; stands: Pic; pages: Pic; pieces: Piece6[] } | null = null; private wides: boolean; private finest: number;
   /** What pieces are made of, while there are some to be made: the foundation, one level's flows, the pictures worked in. */
   private ground: (Ground6 & { calm: Pic; calmed: boolean }) | null = null; private flows: { level: number; f: Flows; table: Pic } | null = null; private shop: { cold: Pic; one: Pic; two: Pic; fine: Pic | null } | null = null;
   /** The wisps the broad part of the dust is made of; made before the first piece. */
@@ -116,7 +119,7 @@ export class Near6 {
   only: number | null = null;
   /** The card has no room for the finer ones: the whole view's are all there are. */
   private refused = false;
-  constructor(card: Card6, s: Make6, m: Made6, maps: () => Pick<Maps6, 'plan' | 'sheet' | 'bends'>, room: number, wides: boolean) { this.card = card; this.s = s; this.m = m; this.maps = maps; this.wides = wides; this.wispsAt = wispAt(s.lot); this.room = this.most = Math.min(room, MOST_PIECES); this.spare = Array.from({ length: this.room }, (_, i) => i); }
+  constructor(card: Card6, s: Make6, m: Made6, maps: () => Pick<Maps6, 'plan' | 'sheet' | 'bends'>, room: number, wides: boolean) { this.card = card; this.s = s; this.m = m; this.maps = maps; this.finest = levelsOf(s.unit); this.wides = wides && this.finest > 0; this.wispsAt = wispAt(s.lot); this.room = this.most = Math.min(room, MOST_PIECES); this.spare = Array.from({ length: this.room }, (_, i) => i); }
 
   /** The pieces a view asks for: so fine that a cell is no larger than `enough` of a pixel, if there are no more of them than `most`; else as fine as that allows. Null: those of whole views do (or the whole galaxy's cells). */
   wanted(e: Eye6): Wanted6 | null {
@@ -128,7 +131,7 @@ export class Near6 {
     this.asked = { key, is }; return is;
   }
   /** The level whose cells are fine enough for a view (0: the whole galaxy's own). */
-  private levelOf(e: Eye6): number { return e.chart ? 0 : Math.max(Math.min(Math.ceil(Math.log2(cellAt(0) / (this.enough * (e.distance / e.focal)))), MOST_LEVEL), 0); }
+  private levelOf(e: Eye6): number { return e.chart ? 0 : Math.max(Math.min(Math.ceil(Math.log2(cellAt(0) / (this.enough * (e.distance / e.focal)))), this.finest), 0); }
   /** Which of these ways to cut a large picture into parts serves it best (`ways`: the parts of each, the best way first), and the level of the pieces for all of them: as fine as its pixels ask for (or no finer than `most`), if those of every part find room together. */
   cut(e: Eye6, ways: ReadonlyArray<readonly Eye6[]>, most = MOST_LEVEL): { at: number; level: number } {
     for (let level = Math.min(this.levelOf(e), most); level > 0; level--) for (let at = 0; at < ways.length; at++) if (ways[at].every((p) => shownPieces(p, level, this.m.warp, this.room).length <= this.room)) return { at, level };
@@ -252,7 +255,7 @@ export class Near6 {
       card.pass('gas', store.fine, FULL_VS, NEAR_FS, () => ({
         ...laid, u_wings: near.wings, u_mean: near.mean, u_pmean: near.power, u_wide: near.wide, u_deep: near.deep, u_broad: near.broad, u_spots: spots, u_aims: aims, u_lights: lights, u_spotsAt: [...wideAt, 1 / (wn * wideCell)], u_lightsAt: [...lightAt, 1 / (ln * lightCell)],
         u_wing: s.sheet.wing[0], u_softly: soft, u_meanBy: near.meanBy, u_pow: s.sheet.power, u_tighter: TIGHTER[p.level], u_denser: DENSER[p.level],
-        u_lit: [LIT.used, Math.min(LIT.far, (MARGIN - 8) * d), LIT.sinks, LIT.swept], u_veil: [LIT.veil, LIT.deep, LIT.shown],
+        u_calm: Math.max(2 * small6(s.unit) - 1, 0), u_lit: [LIT.used, Math.min(LIT.far, (MARGIN - 8) * d), LIT.sinks, LIT.swept], u_veil: [LIT.veil, LIT.deep, LIT.shown],
       }), 1, wide ? 0 : p.layer),
       card.pass('gas', store.stands, FULL_VS, STANDS_FS, () => laid, 1, p.layer), smaller(store.fine, store.half, wide ? 0 : p.layer), smaller(store.half, store.quarter),
       card.once(() => { card.free(...pics); if (wide) this.wide!.pieces.push(p); else this.pieces.set(nameOf(p.level, p.x, p.y), p); this.making = null; if (last) this.shut(); }),

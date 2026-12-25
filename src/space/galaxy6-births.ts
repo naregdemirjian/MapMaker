@@ -37,6 +37,8 @@ export function birthGround(s: Make6, f: Pick<Foundation6, 'more' | 'sheet'> | P
   const kept = (make: (pair: number) => readonly [Float32Array, Float32Array]) => { let have = -1, two: readonly [Float32Array, Float32Array]; return (group: number): Float32Array => { if (have !== group >> 1) { have = group >> 1; two = make(have); } return two[group & 1]; }; };
   return { ...g, uneven: kept((p) => keptFields(g.n, lot + 2003 + 10 * p, wave, wave)), wander: kept((p) => keptFields(g.n, lot + 2005 + 10 * p, slow, slow)) };
 }
+/** How many clusters of a group are to be expected in all. (Births in the smallest galaxies, and in a burst, are of late: `quiet`, how much of what is older than some twenty million years was never born, D3022.) */
+export const manyIn = (s: Make6, group: number): number => ((s.births.clusters * (AGES[group + 1] - AGES[group])) / AGES[AGES.length - 1]) * (1 - s.births.quiet * Math.min(Math.max((AGES[group] - 4) / 31, 0), 1));
 /** A picture of gas (solar masses a square parsec), n cells a side. */
 export interface GasMap { n: number; a: Float32Array }
 
@@ -71,7 +73,7 @@ export function expected(s: Make6, g: BirthGround, gas: GasMap, group: number): 
     const x = ((i + 0.5) / n) * 2 * EXT - EXT, y = ((j + 0.5) / n) * 2 * EXT - EXT;
     sum += out[c] *= between(hold, few, x, y) * Math.exp(apart * un[at[j] * g.n + at[i]]);
   }
-  const many = (b.clusters * (AGES[group + 1] - AGES[group])) / AGES[AGES.length - 1] / (sum || 1);
+  const many = manyIn(s, group) / (sum || 1);
   for (let c = 0; c < out.length; c++) out[c] *= many;
   return out;
 }
@@ -86,7 +88,7 @@ export const LOT_CELLS = (group: number): number => (group ? 1024 : 1536);
 /** The clusters of one group, born in the gas of its own time (`gas`), then carried since by the turning, and the arms' pattern moved on. */
 export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number): Group6 {
   const b = s.births, lot = s.lot * 1000 + 2000, e = expected(s, g, gas, group), wander = g.wander(group), a0 = AGES[group], a1 = AGES[group + 1], split = Math.max(Math.round(LOT_CELLS(group) / gas.n), 1), side = gas.n * split, cell = (2 * EXT) / side;
-  const expect = (b.clusters * (a1 - a0)) / AGES[AGES.length - 1], cap = Math.ceil(expect * 1.06 + 8 * Math.sqrt(expect) + 2000), o = room(cap); let n = 0;
+  const expect = manyIn(s, group), cap = Math.ceil(expect * 1.06 + 8 * Math.sqrt(expect) + 2000), o = room(cap); let n = 0;
   for (let c = 0; c < e.length; c++) {
     if (e[c] < 1e-7) continue;
     const i0 = (c % gas.n) * split, j0 = Math.floor(c / gas.n) * split, each = e[c] / (split * split), none = each > 60 ? 0 : Math.exp(-each);
@@ -99,7 +101,7 @@ export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number):
         const turn = V0 / Math.sqrt(r * r + RC * RC), own = Math.min(b.own * a, b.own / (1.414 * turn)), out = own * G(0), r2 = r + out;
         const th = Math.atan2(y0, x0) + ((SPIN * b.cross) / (0.2 * Math.max(r, 2)) + b.pattern * between(wander, g.n, x0, y0) + 0.001 * G(1)) * a + (own * G(2) + ((SPIN * out * V0) / Math.max(r, 1)) * Math.min(a, b.shear)) / Math.max(r, 1e-6);
         o.x[n] = r2 * Math.cos(th); o.y[n] = r2 * Math.sin(th); o.age[n] = a; o.key[n] = k;
-        o.mass[n] = 1 / (1 - u(3) * (1 - 1 / 300));
+        o.mass[n] = 1 / (1 - u(3) * (1 - 1 / b.heavy));
         o.z[n] = between(g.height, g.n, o.x[n], o.y[n]) * Math.exp(-a / 60) + (0.012 + 0.0003 * a) * G(3);
       }
     }
@@ -138,7 +140,7 @@ function together(s: Make6, c: Clusters6, from: number, to: number, cap: number)
     for (let m = 0; m < many; m++) {
       const me = hsh(k | 0, m, 7, lot + 2), sub = Math.min(Math.ceil(Math.log(U(me, 0)) / Math.log(1 - 0.28)), 9), hs = hsh(k | 0, sub, 8, lot + 3), t0 = G(hs, 0), t1 = G(hs, 1), wide = b.sub * Math.exp(0.4 * G(hs, 2));
       const u = long * t0 + wide * G(me, 1), v = 0.38 * long * t1 + 0.25 * long * (t0 * t0 - 1) * bend + wide * G(me, 2);
-      add.push([c.x[i] + u * Math.cos(th) - v * Math.sin(th), c.y[i] + u * Math.sin(th) + v * Math.cos(th), c.z[i] + Math.min(0.35 * long, deep) * G(hs, 3) + 0.7 * Math.min(wide, deep) * G(me, 3), 1 / (1 - U(me, 3) * (1 - 1 / 300)), Math.max(TOGETHER * U(me, 4), 0.05), me]);
+      add.push([c.x[i] + u * Math.cos(th) - v * Math.sin(th), c.y[i] + u * Math.sin(th) + v * Math.cos(th), c.z[i] + Math.min(0.35 * long, deep) * G(hs, 3) + 0.7 * Math.min(wide, deep) * G(me, 3), 1 / (1 - U(me, 3) * (1 - 1 / b.heavy)), Math.max(TOGETHER * U(me, 4), 0.05), me]);
     }
     if (U(k, 2) < b.complexes) gone[i] = 1;
   });

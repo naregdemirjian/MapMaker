@@ -167,13 +167,13 @@ float middle(vec2 x, vec4 sh) { return sh.x + 0.85 * sh.y * (u_wave[0] * pn(vec3
 `;
 /** The holes young clusters blow; how rich in dust the gas is; the newborn stars' light on it; the disc's warp. */
 export const TOLD = `${LEFT}
-uniform vec2 u_fed; uniform float u_hole, u_core, u_coreR, u_zgrad, u_dustOut, u_dustFade, u_kappa, u_ref, u_gain, u_ball, u_ballH, u_cap, u_rag, u_ragL, u_lwarp, u_ly; uniform vec4 u_disc;
+uniform vec2 u_fed; uniform float u_hole, u_core, u_coreR, u_zgrad, u_dustOut, u_dustFade, u_kappa, u_ref, u_gain, u_ball, u_ballH, u_cap, u_rag, u_ragL, u_lwarp, u_leak, u_ly; uniform vec4 u_disc;
 // (dense gas gives way last, so that the holes' edges follow the threads: \`rel\`, the column against the broad one)
 // (a burst in the middle is fed as fast as it blows: dust lies across it, \`u_fed\`)
-float hollowed(float holes, float rel, float R) { return exp(-u_hole * (1.0 - u_fed.x * exp(-R * R / u_fed.y)) * holes / pow(max(rel, 0.15), 0.7)) * (1.0 - u_core * exp(-R * R / (u_coreR * u_coreR))); }
+float hollowed(float holes, float rel, float R) { holes *= 1.0 - u_fed.x * exp(-R * R / u_fed.y); return exp(-u_hole * holes / (1.0 + u_fed.x * u_fed.x * holes / 12.0) / pow(max(rel, 0.15), 0.7)) * (1.0 - u_core * exp(-R * R / (u_coreR * u_coreR))); }
 float richness(float R, float rim) { return clamp(pow(10.0, -u_zgrad * (R - 8.0)), 0.25, 2.2) * smooth01((u_dustOut - rim) / u_dustFade); }
 // the light leaks out unevenly, so that no knot is round: how far off it is looked up (units; the waves as much wider in a smaller galaxy as the way is: else its light falls into dots, D3020), and how strong it comes
-vec2 leaks(vec2 x) { x *= 0.06 / u_lwarp; return u_lwarp * vec2(0.8 * pn(vec3(x / 0.16 + vec2(3.3, 6.1), 0.5), u_lot + 931u) + 0.5 * pn(vec3(x / 0.07 + vec2(3.3, 6.1), 0.5), u_lot + 933u), 0.8 * pn(vec3(x / 0.16 + vec2(3.3, 6.1), 0.5), u_lot + 930u) + 0.5 * pn(vec3(x / 0.07 + vec2(3.3, 6.1), 0.5), u_lot + 932u)); }
+vec2 leaks(vec2 x) { x *= 0.06 / u_lwarp; return u_leak * u_lwarp * vec2(0.8 * pn(vec3(x / 0.16 + vec2(3.3, 6.1), 0.5), u_lot + 931u) + 0.5 * pn(vec3(x / 0.07 + vec2(3.3, 6.1), 0.5), u_lot + 933u), 0.8 * pn(vec3(x / 0.16 + vec2(3.3, 6.1), 0.5), u_lot + 930u) + 0.5 * pn(vec3(x / 0.07 + vec2(3.3, 6.1), 0.5), u_lot + 932u)); }
 float lit(float light, vec2 x) {
   float rg = u_rag * (0.7 * (1.2 - 2.4 * abs(pn(vec3(x / u_ragL + vec2(3.3, 6.1), 0.5), u_lot + 934u))) + 0.6 * pn(vec3(x / (0.5 * u_ragL) + vec2(3.3, 6.1), 0.5), u_lot + 935u));
   return u_cap * (1.0 - exp(-max(light * exp(rg - 0.5 * u_rag * u_rag), 0.0) / u_cap));
@@ -263,6 +263,8 @@ vec4 cluster(int n) { return texelFetch(u_list, ivec2(n % u_wide, n / u_wide), 0
 uvec2 more(int n) { return texelFetch(u_keys, ivec2(n % u_wide, n / u_wide), 0).xy; }
 float ageOf(int n) { return uintBitsToFloat(more(n).x); }
 `;
+/** The widest glow of one cluster (units): a card draws no spot of more than some 1,020 dots, and a wider one would end in a square. Only the great clusters of the smallest galaxies come to it (D3022). */
+const WIDEST = 0.89;
 /**
  * A round soft spot for each young cluster. u_what 0: the hole its winds and blasts have blown (larger with age and mass);
  * 1: the light it throws on the gas about it (a bright small heart, hollow in the middle once it is some million years old);
@@ -278,7 +280,7 @@ void main() {
   else {
     // (births come in bursts, stretch by stretch of an arm)
     float bu = exp(u_burst * (0.85 * pn(vec3(c.xy / u_burstL + vec2(3.3, 6.1), 0.5), u_seed + 960u) + 0.55 * pn(vec3(c.xy / (0.4 * u_burstL) + vec2(3.3, 6.1), 0.5), u_seed + 961u)) - 0.5 * u_burst * u_burst);
-    r = u_size * pow(c.w, 0.42) * (0.5 + a / 8.0) * pow(bu, 0.2) * px; k = pow(1.0 - a / u_age, 0.6) * pow(c.w / 60.0, u_steep) * bu * u_norm;
+    r = u_size * pow(c.w, 0.42) * (0.5 + a / 8.0) * pow(bu, 0.2) * px; r = min(r, ${WIDEST} * px); k = pow(1.0 - a / u_age, 0.6) * pow(c.w / 60.0, u_steep) * bu * u_norm;
     // (far out, where a cluster's stars fade from the map, its cloud goes with them)
     k *= min(3.0 * smoothstep(0.0, 1.0, (u_fades.x - length(c.xy)) / u_fades.y), 1.0);
     if (r < u_between.x * px || r >= u_between.y * px) { gone(); return; }

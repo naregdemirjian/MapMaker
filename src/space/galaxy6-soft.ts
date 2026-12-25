@@ -4,12 +4,12 @@
 // they fall, how old they are, how far the turning has carried them since), without a single cluster. What comes out is a
 // `Made6` as the draft's and the finished galaxy's, so that the same camera, lens and developing take its pictures.
 import type { Card6, MakeJob, MakeKind, Pic } from './galaxy6-card.ts';
-import { AGES, freed, usually } from './galaxy6-births.ts';
+import { AGES, manyIn, freed, usually } from './galaxy6-births.ts';
 import { keptFields, several, soften } from './galaxy6-fields.ts';
 import { flowsOf, SPIN } from './galaxy6-flow.ts';
 import type { Foundation6 } from './galaxy6-foundation.ts';
 import { FULL_VS, HEAD, LAID, NOISE, TOLD } from './galaxy6-glsl.ts';
-import { AGES_LIT, along, clusterLight, faintestYoung, LINE, LINE_SEEN, SUNS, THIN_FAR, THIN_FULL } from './galaxy6-light.ts';
+import { AGES_LIT, along, clusterLight, faintestYoung, farther, LINE, LINE_SEEN, small6, SUNS, thinFar, THIN_FULL } from './galaxy6-light.ts';
 import * as M from './galaxy6-make.ts';
 import { Staged6, type Maps6 } from './galaxy6-making.ts';
 import { youngShare } from './galaxy6-photo-stars.ts';
@@ -30,8 +30,8 @@ const FULL = 1.2, HALF = 2.2;
 const crowded = (s: Make6): number => (M.CROWDED * THIN_FULL * s.births.born[0] ** 2 * (2 * EXT) ** 2) / (4 * Math.PI * (0.8 * s.births.core ** 2 + (0.5 / s.unit) ** 2));
 /** Gas that glows half as strongly as it could (solar masses a square parsec). */
 const DENSE = 10;
-/** The mean mass of a cluster (their law: as many light ones as heavy ones for each doubling, from 1 to 300). */
-const MASS = Math.log(300) / (1 - 1 / 300);
+/** The mean mass of a cluster (their law: as many light ones as heavy ones for each doubling, from 1 to the heaviest). */
+const meanMass = (heavy: number): number => Math.log(heavy) / (1 - 1 / heavy);
 
 /** What the soft light asks of the processor beside the foundation: how unevenly births fall (ten groups' fields, that hang on the lot alone; four to a map, half numbers or whole), and what counts as many of them. */
 export interface SoftLot6 { lot: number; uneven: Array<Float32Array | Uint16Array> }
@@ -114,10 +114,10 @@ void main() { ivec3 p = ivec3(ivec2(gl_FragCoord.xy), 0); vec4 a = texelFetch(u_
 export function givenBy(s: Make6, cell: number): { n: number; time: Float32Array; give: Float32Array; born: number } {
   const b = s.births, light = clusterLight(-2), time = new Float32Array(TIMES * 4), give = new Float32Array(TIMES * 3), pc = (1000 * s.unit * 2 * EXT) ** 2, map = (2 * EXT) ** 2; let n = 0, born = 0;
   for (let g = 0; g < AGES.length - 1; g++) {
-    const a0 = AGES[g], a1 = AGES[g + 1], each = g < 5 ? 2 : 3, clusters = (b.clusters * (a1 - a0)) / AGES[AGES.length - 1] / each;
+    const a0 = AGES[g], a1 = AGES[g + 1], each = g < 5 ? 2 : 3, clusters = manyIn(s, g) / each;
     for (let i = 0; i < each; i++, n++) {
       // (of a bell cut in three equal parts the outer two lie at 1.09 of its spread)
-      const a = a0 + ((a1 - a0) * (i + 0.5)) / each, veil = 0.35 + 0.65 * Math.min(a / 4, 1), suns = clusters * MASS * SUNS, on = each > 2 ? [1.09, -1.09, 0][(i + g) % 3] : 0;
+      const a = a0 + ((a1 - a0) * (i + 0.5)) / each, veil = 0.35 + 0.65 * Math.min(a / 4, 1), suns = clusters * meanMass(b.heavy) * SUNS, on = each > 2 ? [1.09, -1.09, 0][(i + g) % 3] : 0;
       const wide = Math.min(Math.hypot(b.own * a, a < 15 ? b.size : 0, (each > 2 ? 0.5 : 1) * b.pattern * a * 9, 0.02), 1.2); time.set([g, a, Math.max(Math.log2((1.5 * wide) / cell), 0), on * b.pattern * a], n * 4);
       // (a cluster's glow: how strong it is, and how wide)
       const glow = a < s.glow.age ? (1 - a / s.glow.age) ** 0.6 * (0.5 + a / 8) ** 2 : 0;
@@ -130,7 +130,7 @@ export function givenBy(s: Make6, cell: number): { n: number; time: Float32Array
 /** How much gas a young cluster of an age takes away, as an area (units squared) empty of it: the mean over their masses. */
 function holeOf(s: Make6, a: number): number {
   const ein = (k: number): number => { let v = 0, t = 1; for (let n = 1; n < 12; n++) { t *= -k / n; v -= t / n; } return v; }, reach = s.dust.holeR ** 2 * (Math.max(a, 1) / 5), fades = Math.min(Math.max((a - 2) / 8, 0), 1.3); let sum = 0;
-  for (let i = 0; i < 40; i++) { const m = 1 / (1 - ((i + 0.5) / 40) * (1 - 1 / 300)); sum += (2 * Math.PI * reach * m ** 0.6 * ein(s.dust.hole * fades * m ** 0.25)) / 40; }
+  for (let i = 0; i < 40; i++) { const m = 1 / (1 - ((i + 0.5) / 40) * (1 - 1 / s.births.heavy)); sum += (2 * Math.PI * reach * m ** 0.6 * ein(s.dust.hole * fades * m ** 0.25)) / 40; }
   return sum;
 }
 
@@ -140,7 +140,7 @@ export interface SoftMaps6 extends Maps6 { top: number; uneven: ReadonlyArray<Fl
 export class Soft6 extends Staged6 {
   constructor(card: Card6, s: Make6, f: SoftMaps6, o: { ly: number; pc: number; fine?: Fine6Soft }) {
     super(card);
-    const gl = card.gl, { gas: N, lights: L } = o.fine ?? SOFT, D = (2 * EXT) / N, last = Math.log2(L), faintest = faintestYoung(o.pc), given = givenBy(s, (2 * EXT) / L), pc2 = (1000 * s.unit * 2 * EXT) ** 2;
+    const gl = card.gl, { gas: N, lights: L } = o.fine ?? SOFT, D = (2 * EXT) / N, last = Math.log2(L), faintest = faintestYoung(o.pc * farther(s.unit), small6(s.unit)), given = givenBy(s, (2 * EXT) / L), pc2 = (1000 * s.unit * 2 * EXT) ** 2;
     const pass = (into: Pic, fs: string, values: Parameters<Card6['pass']>[4], weight = 1, layer = 0): MakeJob<MakeKind> => card.pass('cells', into, FULL_VS, fs, values, weight, layer), one = (p: Pic): Pic => this.keep(p), cellOf = (n: number): number => (2 * EXT) / n;
     let plan: Pic, sheet: Pic, more: Pic, lights: Pic, bends: Pic, column: Pic, young: Pic, gas: Pic, haze: Pic, light: Pic;
     this.stages = [
@@ -163,7 +163,7 @@ export class Soft6 extends Staged6 {
           ...[0, 1, 2].map((l) => pass(expect, EXPECT_FS, () => ({ ...births, u_freed: freed(s), u_uneven: uneven[l], u_broad: broad, u_apart: [0, 1, 2, 3].map((c) => apart(l * 4 + c)) }), 2, l)), card.once(() => { card.meaned(expect); card.free(free, tmp); }),
           pass(young, YOUNG_FS, () => ({ u_expect: expect, u_col: column, u_dense: DENSE, u_times: given.n, u_time: given.time, u_give: given.give, u_cross: (SPIN * s.births.cross) / 0.2, u_last: last, u_counts: [...s.births.lightOut, s.births.light], u_size: [L, L] }), 24), card.once(() => card.meaned(young)),
           pass(gas, DUST_FS, () => ({ ...M.laidValues(s, { sheet, more }), ...M.toldValues(s, o.ly), u_col: column, u_young: young, u_leaf: M.LEAVES, u_leaves: LEAVES, u_deep: M.threads(s, cellOf(M.FINE)).deep, u_threaded: THREADED, u_glow: (1 - loose) * sum, u_last: last }), 4),
-          pass(thin, THIN_FS, () => ({ u_gas: gas, u_young: young, u_far: THIN_FAR.map((v) => Math.log2((1.5 * v) / s.unit / cellOf(L))), u_last: last, u_full: Math.max(FULL, crowded(s)), u_half: HALF * 0.1 }), 3), card.once(() => card.meaned(thin)),
+          pass(thin, THIN_FS, () => ({ u_gas: gas, u_young: young, u_far: thinFar(s.unit).map((v) => Math.log2((1.5 * v) / cellOf(L))), u_last: last, u_full: Math.max(FULL, crowded(s)), u_half: HALF * 0.1 }), 3), card.once(() => card.meaned(thin)),
           pass(haze, HAZE_FS, () => ({ u_src: thin, u_last: last, u_thin: loose * sum, u_kept: 1 - (1 - s.thrown.share) * youngShare(faintest) }), 2),
           M.lightJob(card, s, lights, light, o.ly),
         ];

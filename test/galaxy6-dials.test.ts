@@ -2,8 +2,11 @@
 // that), at every value of every dial; a dial changes what it is for; every galaxy's numbers are sound.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { birthGround } from '../src/space/galaxy6-births.ts';
+import { birthGround, manyIn } from '../src/space/galaxy6-births.ts';
 import { foundation6 } from '../src/space/galaxy6-foundation.ts';
+import { faintestYoung, farther, looseUnit, poorIn, small6 } from '../src/space/galaxy6-light.ts';
+import { LIFTED, liftedMap } from '../src/space/galaxy6-lifted.ts';
+import { WEIGH } from '../src/space/galaxy6-make.ts';
 import { groundKey, milkyWayPlan, studioPlan, type Plan6 } from '../src/space/galaxy6-plan.ts';
 import { EXT, RADIUS } from '../src/space/galaxy6-settings.ts';
 import { designSet, newDesign, type GalaxyDesign } from '../src/space/galaxy-design.ts';
@@ -115,4 +118,29 @@ test('the glow, the bent edges and the faintness grow from nothing at their usua
   assert.ok(own({ halo: 1.05 })!.glow!.light < 0.2 * own({ halo: 2 })!.glow!.light); assert.ok(own({ halo: 2 })!.glow!.light < own({ halo: 5 })!.glow!.light);
   assert.ok(own({ faint: 25 })!.dim[0] < 0.2 && own({ faint: 25 })!.dim[1] === 1, 'a spiral keeps its bright middle'); assert.ok(own({ faint: 25, kind: -5 })!.dim[1] < 0.05, 'a round one is dimmed whole');
   assert.equal(own({ warp: 0.1 })!.side.thick, 0.22); assert.ok(own({ warp: 8 })!.side.bend[0] > 2);
+});
+
+test('tidy arms stand clear of what lies between them, however many; fleecy ones less so (D3022)', () => {
+  for (const kind of [3, 4.5, 6]) for (const arms of [2, 3, 5, 8]) {
+    const clear = (fleece: number): number => {          // (the births on the tidy one's arms, for those half way between two)
+      const { births } = maps(studioPlan(turned({ kind, bar: 0, arms, fleece }))), all = lines(turned({ kind, bar: 0, arms })).filter((l) => l.arm).flatMap((l) => l.at).filter(([x, y]) => Math.hypot(x, y) > 0.4 * RADIUS && Math.hypot(x, y) < 0.8 * RADIUS);
+      const on = (turn: number): number => { const c = Math.cos(turn), q = Math.sin(turn); return mean(all.map(([x, y]) => by(births, c * x - q * y, q * x + c * y, 0.2))); }; return on(0) / on(Math.PI / arms);
+    }, tidy = clear(0), fleecy = clear(1);
+    assert.ok(tidy > (arms === 8 ? 1.5 : 2.5) && tidy > 1.3 * fleecy, `kind ${kind}, ${arms} arms: tidy ${tidy.toFixed(2)}, fleecy ${fleecy.toFixed(2)}`);
+  }
+});
+
+test('what is so of small galaxies comes in little by little, and is nothing for one of the usual sizes (D3022)', () => {
+  for (const u of [0.35, 0.5, 0.83334, 1.4]) { assert.equal(small6(u), 0); assert.equal(poorIn(u), 0); assert.equal(farther(u), 1); assert.equal(looseUnit(u), u); assert.equal(faintestYoung(300, small6(u)), faintestYoung(300)); }
+  let was = 0; for (let u = 0.35; u > 0.04; u *= 0.97) { const v = small6(u); assert.ok(v >= was && v - was < 0.03); was = v; } assert.ok(was > 0.98);
+  // a burst in the middle is of late, its disc quiet; without one births go on as ever
+  const calm = studioPlan(turned({})).s, burst = studioPlan(turned({ where: 0 })).s; assert.equal(calm.births.quiet, 0); assert.ok(manyIn(calm, 5) > 0);
+  assert.ok(burst.births.quiet >= calm.births.quiet);
+});
+
+test('gas is thrown up over some places, not all alike (D3022)', () => {
+  const s = milkyWayPlan().s, a = new Float32Array(WEIGH * WEIGH).fill(5), m = liftedMap(s, a, a), high: number[] = [], much: number[] = [];
+  for (let c = 0; c < WEIGH * WEIGH; c++) { const x = ((c % WEIGH) + 0.5) * ((2 * EXT) / WEIGH) - EXT, y = (Math.floor(c / WEIGH) + 0.5) * ((2 * EXT) / WEIGH) - EXT; if (Math.hypot(x, y) > 12) continue; much.push(m[c * 4 + 2]); if (m[c * 4 + 2] > 0.05) high.push(m[c * 4 + 3]); assert.ok(Number.isFinite(m[c * 4]) && m[c * 4] >= 0); }
+  const none = much.filter((v) => v < 0.05).length / much.length; assert.ok(none > 0.3, `over ${none.toFixed(2)} of the disc next to nothing`);
+  high.sort((x, y) => x - y); assert.ok(high[Math.floor(0.95 * high.length)] > 2 * high[Math.floor(0.05 * high.length)], 'each its own height'); assert.ok(Math.max(...high) <= LIFTED.top);
 });

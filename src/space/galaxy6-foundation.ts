@@ -5,6 +5,7 @@
 // (galaxy6-make.ts). From the study's kit: make5.composition, make6.middle, make7.composition7, make8.sheets, light8.
 import { every, keep, keptFields, near, several, soften } from './galaxy6-fields.ts';
 import { SPIN } from './galaxy6-flow.ts';
+import { small6 } from './galaxy6-light.ts';
 import { pn, uni } from './galaxy6-lots.ts';
 import { wander, type Course6 } from './galaxy6-courses.ts';
 import { EXT, RADIUS, type Make6 } from './galaxy6-settings.ts';
@@ -166,7 +167,7 @@ export function foundation6(s: Make6, courses: readonly Course6[], N = GROUND): 
     // cold and dense enough to stand in threads: the arms, the spurs, the inner disc; between the arms most is diffuse
     more[o + 1] = Math.max(smooth((smoothGas[c] / Math.max(ringGas(r), 1e-6) - s.warm.coldAt[0]) / s.warm.coldAt[1]), 1 - smooth((r - g.inner[0]) / g.inner[1]));
     // stars are born in the arms, few between them, none in a ring round the bar, whose edge is a ragged ramp
-    more[o + 2] = smooth((t.out - Rr[c]) / t.fade) * smooth((Ri[c] - t.from + 0.5 * t.fromW) / t.fromW) ** 2 * (0.15 + Sg[c] / (0.3 + Sg[c])) * Math.exp(t.rag * inner[c] * smooth((7 - r) / 4)) * (rim ? 1 + 3 * rim[c] : 1);
+    more[o + 2] = smooth((t.out - Rr[c]) / t.fade) * smooth((Ri[c] - t.from + 0.5 * t.fromW) / t.fromW) ** 2 * (t.apart[0] + Sg[c] / (t.apart[1] + Sg[c])) * Math.exp(t.rag * inner[c] * smooth((7 - r) / 4)) * (rim ? 1 + 3 * rim[c] : 1);
     more[o + 3] = Math.exp(s.lifted.patch * patch[c] - 0.5 * s.lifted.patch ** 2);
     lights[o] = wave[c] / Math.max(ringWave(r), 1e-6); lights[o + 1] = (0.8 * (X[c] * ca + Y[c] * sa)) / r + uneven[c]; lights[o + 2] = mot[c];
   }
@@ -187,8 +188,8 @@ function shells(s: Make6, p: Places, sig: Float32Array): Float32Array {
     const flat = 0.7 + 0.3 * u(i, 4), lie = 3.1416 * u(i, 5), c0 = Math.cos(lie), s0 = Math.sin(lie), side = 6.2832 * u(i, 6), much = s.gas.shells * (0.6 + 0.4 * u(i, 7)), far = 1.9 * a, [i0, i1, j0, j1] = [x - far, x + far, y - far, y + far].map((v) => Math.min(Math.max(Math.round((v + EXT) / D), 0), N));
     for (let j = j0; j < j1; j++) for (let k = i0; k < i1; k++) {
       const c = j * N + k, dx = p.x[c] - x, dy = p.y[c] - y, v = dx * c0 + dy * s0, w = (dy * c0 - dx * s0) / flat, q = (Math.sqrt(v * v + w * w) / a) * (1 + 0.17 * torn[c]); if (q > 1.6) continue;
-      const wide = 0.12 * (1 + 0.4 * thick[c]) + 0.03, up = Math.exp(-0.5 * ((q - 1) / wide) ** 2) * smooth(0.55 + 0.6 * Math.cos(Math.atan2(dy, dx) - side) + 0.5 * thick[c]), hollow = 1 - smooth((q - 0.62) / 0.4);
-      sig[c] *= (1 - 0.88 * much * hollow) * (1 + 3.5 * much * up); rim[c] = Math.max(rim[c] * (1 - much * hollow), much * up);
+      const wide = 0.12 * (1 + 0.4 * thick[c]) + 0.03, up = Math.exp(-0.5 * ((q - 1) / wide) ** 2) * smooth(0.55 + 0.6 * Math.cos(Math.atan2(dy, dx) - side) + 0.5 * thick[c]) * smooth(0.45 + 0.9 * torn[c]), hollow = 1 - smooth((q - 0.62) / 0.4);          // (torn into patches: whole, a rim was a dark stroke, D3022)
+      sig[c] *= (1 - 0.88 * much * hollow) * (1 + 2.6 * much * up); rim[c] = Math.max(rim[c] * (1 - much * hollow), much * up);
     }
   }
   return rim;
@@ -199,10 +200,11 @@ function shells(s: Make6, p: Places, sig: Float32Array): Float32Array {
  */
 function elsewhere(s: Make6, plan: Float32Array, more: Float32Array, Rr: Float32Array): void {
   const b = s.births, N = sideOf(Rr), [X, Y, R] = cellsOf(N), [clump, torn] = keptFields(N, s.lot * 1000 + 402, several([1, 1.6], [0.5, 0.6]), several([0.35, 0.3], [0.7, 0.7])), [gx, gy] = s.gas.at, c0 = Math.cos(b.axis[0]), s0 = Math.sin(b.axis[0]), all = [0, 0, 0];
-  const heap = new Float32Array(N * N), wide = new Float32Array(N * N);
+  const heap = new Float32Array(N * N), wide = new Float32Array(N * N), blaze = s.gas.blaze ?? 0, small = small6(s.unit), knots = small > 0 ? keptFields(N, s.lot * 1000 + 403, near(3), near(3))[0] : null;
   for (let c = 0; c < N * N; c++) {
     // (a burst feeds on gas that has gathered there)
-    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-1.9 * q); plan[c * 4] += 50 * b.born[0] * Math.exp(-((q / 1.4) ** 2)) * Math.exp(0.6 * torn[c]);
+    const q = (R[c] / b.core) * (1 + 0.15 * torn[c]), in_ = Math.exp(-1.9 * q + (knots ? (7.5 * knots[c] - 4) * small : 0)); if (blaze > 0) plan[c * 4] *= 1 - 0.9 * blaze * (1 - Math.exp(-((q / 2) ** 2)));
+    plan[c * 4] += 50 * b.born[0] * Math.exp(-((q / 1.4) ** 2)) * Math.exp((0.6 + 0.8 * blaze) * torn[c]);
     const x = X[c] - gx, y = Y[c] - gy, u = x * c0 + y * s0, v = (y * c0 - x * s0) / b.axis[1];
     heap[c] = in_; wide[c] = Math.exp(-Math.sqrt(u * u + v * v) / b.far + 1.1 * clump[c]) * smooth((b.out - Rr[c]) / b.fade);
     const gas = plan[c * 4] ** b.power; all[0] += gas * heap[c]; all[1] += gas * wide[c]; all[2] += gas * more[c * 4 + 2];
