@@ -113,7 +113,7 @@ export function lawTables(faintest: number, poor = 0): Float32Array {
 }
 /** What share of the young stars' light is in those brighter than this (V magnitude). (Clusters are born as many in every million years; their light by age: AGES_LIT.) */
 export function youngShare(faintest: number): number {
-  const { total, drawn } = clusterLight(faintest), t = AGES_LIT, over = (v: number[]): number => v.reduce((a, x, i) => a + (i ? ((x + v[i - 1]) / 2) * (t[i] - t[i - 1]) : x * t[0]), 0);
+  const { total, drawn } = clusterLight(faintest), t = AGES_LIT, over = (v: readonly number[]): number => v.reduce((a, x, i) => a + (i ? ((x + v[i - 1]) / 2) * (t[i] - t[i - 1]) : x * t[0]), 0);
   return over(drawn) / over(total);
 }
 /** How faint the old and the middle-aged stars are drawn from afar (I magnitude). */

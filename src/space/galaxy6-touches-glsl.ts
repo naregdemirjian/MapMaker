@@ -52,7 +52,7 @@ float laid(float off, float along, vec4 t1, vec4 t2) {
 `;
 /**
  * How much gas is to lie at a place, once its contrast is evened out (`even`), for a stroke's two amounts there: dust, as
- * dark wherever it is painted, however rich in dust the galaxy's own gas is there; and other gas. \`u_whole\`: of all the
+ * dark wherever it is painted, however rich in dust the galaxy's own gas is there; and other gas. `u_whole`: of all the
  * gas's bells (a soft picture's), not of the cold sheet alone. (Two of the names here are the flows' too: others.)
  */
 const WANTED = `${(LAID + TOLD).replace(/\bu_share\b/g, 'u_warmShare').replace(/\bu_seed\b/g, 'u_sheetSeed')}
@@ -62,22 +62,32 @@ float wanted(vec2 p, vec2 much) {
   return (much.x / max(richness(R, mo.x) * (1.0 - u_core * exp(-R * R / (u_coreR * u_coreR))), 0.05) + much.y) / (1.0 - q + q * dot(u_whole, vec3(1.0)));
 }
 `;
-/** Here thick, there thin, by the stroke's own lot (a mean of 1): in stretches as long as the brush is wide, but not so short along a fine one that it would be a row of dashes, nor so long in a broad one that it would be a few great blots. */
+/**
+ * Here thick, there thin, by the stroke's own lot (a mean of 1): in stretches as long as the brush is wide, but not so short
+ * along a fine one that it would be a row of dashes, nor so long in a broad one that it would be a few great blots; and in
+ * longer ones, or dark and pale would take turns like links of a chain. `breadth`: how broad a lane of dust is along its
+ * course, for the brush's breadth, by waves of three lengths: here a dark cord, there a pale veil; a fine one thins out where
+ * it narrows (`cord`: how much of it lies there; a mean of 1 for the whole lane); a very broad one keeps its breadth: it has
+ * threads enough inside. `least`: no narrower than this.
+ */
 const PATCHY = `
-float patchy(vec2 p, float wide, uint lot) { float l = clamp(1.25 * wide, 0.4, 1.2), a = 1.0 + 0.5 * fineOf(wide); return min(exp(a * (0.62 * pn(vec3(p / l + vec2(5.1, 1.7), 0.5), lot + 32u) + 0.42 * pn(vec3(p / (0.34 * l) + vec2(2.9, 7.3), 0.5), lot + 33u)) - 0.28 * a * a), 3.0); }
+float patchy(vec2 p, float wide, uint lot) { float l = clamp(1.25 * wide, 0.4, 1.2), a = 1.0 + 0.5 * fineOf(wide); return min(exp(a * (0.4 * pn(vec3(p / (2.9 * l) + vec2(7.9, 4.3), 0.5), lot + 36u) + 0.5 * pn(vec3(p / l + vec2(5.1, 1.7), 0.5), lot + 32u) + 0.4 * pn(vec3(p / (0.34 * l) + vec2(2.9, 7.3), 0.5), lot + 33u)) - 0.29 * a * a), 3.0); }
+float breadth(vec2 on, float wide, uint lot) { float l = max(2.4 * wide, 0.5); return clamp(exp((0.36 * pn(vec3(on / (2.6 * l) + vec2(3.9, 9.7), 0.5), lot + 37u) + 0.36 * pn(vec3(on / l + vec2(8.7, 3.3), 0.5), lot + 34u) + 0.26 * pn(vec3(on / (0.37 * l) + vec2(1.1, 5.9), 0.5), lot + 35u) - 0.3) / (1.0 + 0.07 * wide * wide)), 0.36, 1.1); }
+float cord(inout float b, float wide, float least) { float f = fineOf(0.5 * wide), n = max(b, least), c = pow(b, mix(-0.7, 0.9, f)) / mix(0.87, 0.66, f) * b / n; b = n; return c; }
 `;
 /**
  * A parcel of what is painted (galaxy6-glsl.ts, `carried`): it takes what the brush has laid at its place; the flows
  * carry it, those alone that are smaller than the brush is wide; before the smallest it is drawn to the course, here a
  * dense lane, there none. Where it comes to lie it is told how much gas it is, so that with its contrast evened out as
- * all gas's there is as much of it as the brush says (\`u_mean\`, \`u_pmean\`, \`u_meanBy\`, \`u_tighter\`, \`u_pow\`: galaxy6-near-glsl.ts, \`even\`).
+ * all gas's there is as much of it as the brush says (`u_mean`, `u_pmean`, `u_meanBy`, `u_tighter`, `u_pow`: galaxy6-near-glsl.ts, `even`).
  */
 const PAINTED = `${HEAD}${NOISE}${COURSE}${WANTED}${PATCHY}
 ${FLOWS}uniform sampler2D u_mean, u_pmean; uniform float u_meanBy, u_tighter, u_pow;
 bool painted(int n, int a, out vec2 p, out float w, out float zj) {
   vec4 t0 = told(n, 0), t1 = told(n, 1), t2 = told(n, 2); int ii = int(t0.x) * ${BLOCK} + a % ${BLOCK}, jj = int(t0.y) * ${BLOCK} + a / ${BLOCK}; uint h = hsh(ii, jj, u_l, u_seed + 77u), lot = uint(t2.x + 0.5); w = zj = 0.0;
   p = vec2(u_x0, u_y0) + (vec2(ii, jj) + vec2(float(h & 1023u), float((h >> 10) & 1023u)) / 1023.0) * u_q; if (dot(p, p) > 395.0) return false;
-  float wide = t2.y; vec3 to = besides(wander(p, wide, lot), t0); float c = laid(max(length(to.xy) + waver(p, wide, t1.y, lot), 0.0), to.z, t1, t2); if (c <= 0.002) return false;
+  float wide = t2.y, b = 1.0, c = 1.0; vec2 on = wander(p, wide, lot); vec3 to = besides(on, t0); if (t1.z > 0.0) { b = breadth(on - to.xy, wide, lot); c = cord(b, wide, 4.0 * u_q / t1.x); }
+  c *= laid(max(length(to.xy) + waver(p, wide, t1.y, lot), 0.0) / b, to.z, t1, t2); if (c <= 0.002) return false;
   c *= patchy(p, wide, lot); bool drawn = false;
   for (int o = 0; o <= u_no; o++) {
     if (!drawn && (o == u_no || u_L[o] < 0.5 * wide)) { drawn = true; p -= ${DRAWN.toFixed(3)} * clamp(0.5 + 0.8 * pn(vec3(p / (1.4 * wide) + vec2(2.7, 8.3), 0.5), lot + 31u), 0.0, 1.0) * besides(wander(p, wide, lot), t0).xy; }
@@ -108,14 +118,14 @@ void main() {
   o = vec4(lo, hi);
 }`;
 
-/** A tile as a square of the picture (\`u_side\`: how wide it is; \`u_land\`, \`u_d\`, \`u_N\`: the picture's corner, the width of its cells, how many a side). */
+/** A tile as a square of the picture (`u_side`: how wide it is; `u_land`, `u_d`, `u_N`: the picture's corner, the width of its cells, how many a side). */
 export const TILE_VS = `${HEAD}
 uniform highp sampler2D u_tiles; uniform float u_side, u_d, u_N; uniform vec2 u_land; flat out int v_n;
 void main() {
   int n = gl_VertexID / 6, k = gl_VertexID % 6; vec4 t = texelFetch(u_tiles, ivec2(3 * (n % ${TILES_ROW}), n / ${TILES_ROW}), 0); v_n = n;
   vec2 at = t.xy + vec2(k == 1 || k == 2 || k == 4 ? 1.0 : 0.0, k == 2 || k == 4 || k == 5 ? 1.0 : 0.0); gl_Position = vec4((at * u_side - 20.0 - u_land) / (u_d * u_N) * 2.0 - 1.0, 0.0, 1.0);
 }`;
-/** A place in a tile's square, and how much of its stroke lies there; \`WAVY\`: the edge wavers, as gas's does. */
+/** A place in a tile's square, and how much of its stroke lies there; `WAVY`: the edge wavers, as gas's does. */
 const PLACE = `${HEAD}${NOISE}${COURSE}
 uniform float u_d; uniform vec2 u_land; flat in int v_n; out vec4 o;
 float here(out vec2 p, out vec4 t) {
@@ -141,10 +151,15 @@ void main() {
   vec2 p; vec4 t; float c = 1.0 - pow(1.0 - min(here(p, t) * t.z, 1.0), 1.8), n = told(v_n, 2).w; if (c <= 0.0) discard;
   o = vec4(vec3(mod(n, 256.0), mod(floor(n / 256.0), 256.0), floor(n / 65536.0)) / 255.0 * c, c);
 }`);
-/** How much gas a stroke asks for, spread out evenly (\`wanted\`), times \`u_much\`. */
+/** How much gas a stroke asks for, spread out evenly (`wanted`), times `u_much`. */
 export const WANTED_FS = `${PLACE}${WANTED}uniform float u_much; void main() { vec2 p; vec4 t; float c = here(p, t); o = vec4(u_much * wanted(p, c * t.zw), 0.0, 0.0, 0.0); }`;
 /** The same, here thick, there thin: a soft picture's. */
-export const THICK_FS = `${PLACE}${WANTED}${PATCHY}void main() { vec2 p; vec4 t; float c = here(p, t); vec4 t2 = told(v_n, 2); o = vec4(wanted(p, c * patchy(p, t2.y, uint(t2.x + 0.5)) * t.zw), 0.0, 0.0, 0.0); }`;
+export const THICK_FS = `${PLACE}${WANTED}${PATCHY}
+void main() {
+  vec4 t0 = told(v_n, 0), t = told(v_n, 1), t2 = told(v_n, 2); vec2 p = u_land + gl_FragCoord.xy * u_d; uint lot = uint(t2.x + 0.5); vec2 on = wander(p, t2.y, lot); vec3 to = besides(on, t0); float b = 1.0, c = 1.0;
+  if (t.z > 0.0) { b = breadth(on - to.xy, t2.y, lot); c = cord(b, t2.y, 2.5 * u_d / t.x); }
+  o = vec4(wanted(p, c * laid(length(to.xy) / b, to.z, t, t2) * patchy(p, t2.y, lot) * t.zw), 0.0, 0.0, 0.0);
+}`;
 /** How much of its stars: its two amounts (Star birth's, Stars') as the picture's second and third number; some of its stretches shine, others are quiet, as galaxy6-touches.ts (`paintedClusters`) has it. */
 export const STARRY_FS = wavy(`${PLACE}
 void main() {
@@ -154,7 +169,7 @@ void main() {
 }`);
 /**
  * The smooth pictures the gas's contrast is evened out against, where something is painted: where the galaxy has little gas
- * of its own (\`u_want\`: what is painted there, so much of it as leaves the numbers small) they go by that; else they stay.
+ * of its own (`u_want`: what is painted there, so much of it as leaves the numbers small) they go by that; else they stay.
  */
 export const EVENED_FS = `${HEAD}
 uniform sampler2D u_mean, u_pmean, u_want; uniform bool u_second; out vec4 o;

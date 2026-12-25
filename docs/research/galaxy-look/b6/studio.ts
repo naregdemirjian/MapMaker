@@ -196,6 +196,23 @@ const stages: Record<string, (...a: string[]) => Promise<void>> = {
     for (let i = 0; i < n; i++) await page().getByTestId('gs-undo').click(); await page().waitForTimeout(800); await until('undone: sharp', (s) => s === 'Sharp', Number(seconds)); await page().waitForTimeout(700); await shot('undone'); const now = await sumOf(); console.log(`undone: ${now === bare ? 'the picture before, to the last number' : `ANOTHER picture (${bare}, ${now})`}`);
     for (let i = 0; i < n; i++) await page().getByTestId('gs-redo').click(); await page().waitForTimeout(800); await until('redone: sharp', (s) => s === 'Sharp', Number(seconds)); await page().waitForTimeout(700); await shot('redone');
   },
+  /** (D3023) How soon the pictures follow on one and the same galaxy: a ring's dial dragged on for as long as a stroke takes, then a stroke painted; what the page itself does meanwhile goes to a profile each (`dial.cpuprofile`, `stroke.cpuprofile`: for the browser's own tools). */
+  async paces(on = 'tiny', id = 'lens', what = 'birth:3000', seconds = '300') {
+    const { writeFileSync } = await import('node:fs'), cdp = await page().context().newCDPSession(page()); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
+    const profiled = async (name: string, f: () => Promise<void>): Promise<void> => { await cdp.send('Profiler.start'); await f(); const { profile } = await cdp.send('Profiler.stop'); writeFileSync(join(h.out, `${name}.cpuprofile`), JSON.stringify(profile)); };
+    const tell = async (name: string, down: number, up: number): Promise<void> => { const { seen } = await seenNow(), during = seen.filter((s) => s[0] > down && s[0] <= up), after = seen.find((s) => s[0] > up && s[1]); let last = down; console.log(`${name}: ${up - down} ms long, a picture after ${during.map((s) => { const g = s[0] - last; last = s[0]; return g; }).join(', ')} ms; let go: answered in ${after ? after[0] - up : '?'} ms`); };
+    await studio(on); await starts(id); await page().getByTestId('gs-step-extras').click(); await page().getByTestId('gs-view-above').click(); await page().getByTestId('gs-add-ring').click(); await until('sharp', (s) => s === 'Sharp', Number(seconds)); await watchPictures();
+    const box = (await page().getByTestId('gs-control-ringLight').boundingBox())!, y = box.y + box.height / 2;
+    for (const again of ['', ' again']) await profiled('dial', async () => {
+      await page().mouse.move(box.x + box.width * 0.3, y); const down = (await seenNow()).now; await page().mouse.down(); for (let i = 1; i <= 40; i++) { await page().mouse.move(box.x + box.width * (0.3 + 0.01 * i), y); await page().waitForTimeout(25); } const up = (await seenNow()).now; await page().mouse.up(); await page().waitForTimeout(2500); await tell(`dial${again}`, down, up);
+    });
+    await until('sharp', (s) => s === 'Sharp', Number(seconds)); let down = 0, up = 0; const c = (await page().getByTestId('gs-canvas').boundingBox())!, cx = c.x + c.width / 2, cy = c.y + c.height / 2, [kind, ly = '3000'] = what.split(':');
+    await page().getByTestId('gs-add-touch').click(); await page().getByTestId('gs-touch-card').waitFor(); if ((await page().getByTestId('gs-canvas').getAttribute('data-painting')) !== '1') await page().getByTestId('gs-paint').click(); await page().getByTestId(`gs-paints-${kind}`).click(); await page().getByTestId('gs-control-brushSize').fill(String(Math.round((1000 * Math.log(Number(ly) / 10)) / Math.log(2000)))); await until('sharp', (s) => s === 'Sharp', Number(seconds));
+    for (const [n, again] of ['', ' again'].entries()) await profiled('stroke', async () => {
+      const at = (f: number): [number, number] => { const r = 60 + 270 * f, a = n * Math.PI + 3.4 * f; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+      await page().mouse.move(...at(0)); down = (await seenNow()).now; await page().mouse.down(); for (let i = 1; i <= 40; i++) { await page().mouse.move(...at(i / 40)); await page().waitForTimeout(25); } up = (await seenNow()).now; await page().mouse.up(); await page().waitForTimeout(2500); await tell(`stroke${again}`, down, up);
+    });
+  },
   /** (D3023) The design as the studio has it after painting by hand (`byHand`), as its draft keeps it. */
   async design(on = 'tiny', id = 'lens', list = 'birth:3000') {
     await studio(on); await starts(id); await byHand(list); await page().waitForTimeout(2500);

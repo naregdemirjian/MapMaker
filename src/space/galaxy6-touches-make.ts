@@ -29,7 +29,7 @@ const times = (list: readonly Laid6[], f: number): Laid6[] => list.map((l) => ({
 interface TilePics { n: number; tiles: Pic; pieces: Pic }
 function tilePics(card: Card6, t: Tiles6): TilePics { const gl = card.gl; return { n: t.n, tiles: card.pic(3 * TILES_ROW, t.tiles.length / (12 * TILES_ROW), gl.RGBA32F, false, t.tiles), pieces: card.pic(2 * PIECES_ROW, t.pieces.length / (8 * PIECES_ROW), gl.RGBA32F, false, t.pieces) }; }
 
-/** Strokes laid square by square over a map of the whole galaxy: \`side\` units a square. */
+/** Strokes laid square by square over a map of the whole galaxy: `side` units a square. */
 export function squaresJob(card: Card6, target: Pic, fs: string, list: readonly Laid6[], how: Parameters<Card6['squares']>[6], values: () => Record<string, Value> = () => ({}), layer = 0): MakeJob[] {
   const d = (2 * EXT) / target.w, side = 16 * d, t = tilesOf(list, side, d); if (!t.n) return [];
   const p = tilePics(card, t);

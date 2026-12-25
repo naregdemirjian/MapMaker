@@ -30,7 +30,12 @@ export function starOf(m: number, age: number, u: number, g: number): [number, n
 /** Ages at which a cluster's light is worked out. */
 export const AGES_LIT = [0.5, 2, 4, 6, 8, 11, 15, 20, 28, 40, 60, 90, 130, 200, 300] as const;
 /** A cluster's whole light for each Sun of its mass at each of these ages, and that of its stars brighter than this magnitude (the usual law of masses, Kroupa's). */
-export function clusterLight(faintest: number): { total: number[]; drawn: number[] } {
+export function clusterLight(faintest: number): Readonly<{ total: readonly number[]; drawn: readonly number[] }> {
+  // (kept once worked out, D3023: some 20 ms each, and asked for many times a picture)
+  let kept = lightKept.get(faintest); if (!kept) { if (lightKept.size > 60) lightKept.clear(); lightKept.set(faintest, (kept = lightWorkedOut(faintest))); } return kept;
+}
+const lightKept = new Map<number, ReturnType<typeof clusterLight>>();
+function lightWorkedOut(faintest: number): { total: number[]; drawn: number[] } {
   const N = 1500, a = Math.log(0.2), b = Math.log(110), dl = (b - a) / (N - 1), total: number[] = [], drawn: number[] = [];
   for (const age of AGES_LIT) {
     let all = 0, on = 0;
