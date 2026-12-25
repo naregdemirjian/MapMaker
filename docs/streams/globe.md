@@ -386,6 +386,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   (its stars, a planet with "Make its map too"). **Not good enough**: shadows of two colours are plain on the rings alone (a
   cloud's are nearly grey through the haze, mountains throw none on the globe, under one star either). **Next**: the cause of
   D1084, then 5c (Notes, "Several suns").
+- 25 December 2026, 06:25 UTC: **the main session's judgement of step 5b (two and three suns, joined at fd72f104): good, it
+  stays** (the sheet and the pictures of Windows run 51734361614 looked at: two sunsets, a day in two colours, two shadows
+  on the rings, a giant with a white star before it). Only custom solar systems reach it: the Planet Studio has no control
+  for a second star (passed on). **Started: 3e**, why the clouds with height are too white on Windows (D1084), entries
+  D1085 to D1094. Then 5c, 6b, 3b.
 
 ## What the user asked for
 
