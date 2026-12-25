@@ -249,9 +249,10 @@ uint hsh(int i, int j, int k, uint s) { uint h = uint(i) * 374761393u; h += uint
 float part(uint h) { return (float(h) + 0.5) / 4294967296.0; }
 float lot(inout uint s) { s = s * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return part((w >> 22u) ^ w); }
 float round_(inout uint s) { float a = lot(s); return sqrt(-2.0 * log(max(a, 1e-9))) * cos(6.2831853 * lot(s)); }          // (a bell's number)
+// (a lot rounds to a whole 1 once in some thirty million: past the usual number, where nothing is left to add, it stops; or that place got ninety stars, an upright stroke from the side)
 int many(float m, uint key) {
   uint s = key; float u = lot(s); if (m > 24.0) return max(int(m + sqrt(m) * round_(s) + 0.5), 0);
-  float p = exp(-m), q = p; int n = 0; for (; n < 90 && u > q; ) { n++; p *= m / float(n); q += p; } return n;
+  float p = exp(-m), q = p; int n = 0; for (; n < 90 && u > q && (float(n) < m || p > 1e-7); ) { n++; p *= m / float(n); q += p; } return n;
 }
 // (the noise the making's flows are made of: galaxy6-lots.ts has the same)
 float noise(vec3 p, uint s) {

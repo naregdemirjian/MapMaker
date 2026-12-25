@@ -239,7 +239,7 @@ export interface Weighed { glow: number; dust: Float32Array }
 export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, born: number, faintest: number, out: Pic, ly: number, then: (w: Weighed) => void): MakeJob[] {
   const gl = card.gl, n = out.w, d = (2 * EXT) / n, k = n / WEIGH, cell = (PC(s) * 2 * EXT) / n, coarse = ((PC(s) * 2 * EXT) / WEIGH) ** 2, light = clusterLight(faintest), sum = LINE * LINE_SEEN * born, loose = looseIn(s);
   const raw = card.pic(n, n, gl.RGBA16F, false), tmp = card.pic(n, n, gl.RGBA16F, false), soft = card.pic(n, n, gl.RGBA16F, false), small = card.pic(WEIGH, WEIGH, gl.RGBA32F, false);
-  const [near, far] = s.thrown.far.map((v) => Math.hypot(v, 0.025) / d), first = Math.min(far, 12), step = 3, wide = Math.hypot(0.02 + 0.6 * small6(s.unit), 0.025) / d, wide0 = Math.min(wide, 12), less = Math.min((cell / 12) ** 2, 1);          // (`less`: a small galaxy's cells are so small that a cluster's light in one is more than the picture holds)
+  const [near, far] = s.thrown.far.map((v) => Math.hypot(v, 0.025) / d), first = Math.min(far, 12), near0 = Math.min(near, 12), step = 3, wide = Math.hypot(0.02 + 0.6 * small6(s.unit), 0.025) / d, wide0 = Math.min(wide, 12), less = Math.min((cell / 12) ** 2, 1);          // (`less`: a small galaxy's cells are so small that a cluster's light in one is more than the picture holds)
   const rich = { u_zgrad: s.dust.grade, u_dustOut: s.dust.out, u_dustFade: s.dust.fade, u_kappa: s.dust.kappa, u_clear: s.dust.clear, u_ly: ly, u_more: more, u_gas: gas, u_soft: soft };
   const v = { u_over: Math.min(Math.max(0.8 * (1 - 1.7 * s.unit), 0), 0.6), u_half: 1, u_full: 1, u_half2: 1, u_thrown: 0, u_thin: 0 };
   let glow: Pic | null = null, drawn = 0, weighed: Weighed = { glow: 0, dust: new Float32Array(0) };
@@ -253,8 +253,8 @@ export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, b
       u_list: l.list, u_keys: l.keys, u_wide: l.wide, u_N: n, u_ages: AGES_LIT, u_total: light.total, u_drawn: light.drawn, u_unit: looseUnit(s.unit), u_gain: less / (cell * cell), u_young: [...s.births.lightOut, s.births.light],
     }), { each: GLSL.STREW }),
     // (the undrawn light as wide as its stars are strewn: in a small galaxy, where a group is wide, its few parcels would show as dots; the drawn stars' as far as the dust throws it, two ways)
-    ...blurJobs(card, raw, tmp, soft, [wide0, near, first, 0], [0, 1, 1, 1], null, 1, (1 - 0.6 * small6(s.unit)) / less),          // (in the smallest galaxies it is held back: spread so wide it would be a fog, D3022)
-    ...(far > first || wide > wide0 ? blurJobs(card, soft, tmp, soft, [Math.sqrt(wide * wide - wide0 * wide0) / step, 0, Math.sqrt(far * far - first * first) / step, 0], [0, 1, 2, 3], null, step) : []),
+    ...blurJobs(card, raw, tmp, soft, [wide0, near0, first, 0], [0, 1, 1, 1], null, 1, (1 - 0.6 * small6(s.unit)) / less),          // (in the smallest galaxies it is held back: spread so wide it would be a fog, D3022)
+    ...(far > first || wide > wide0 ? blurJobs(card, soft, tmp, soft, [Math.sqrt(wide * wide - wide0 * wide0) / step, Math.sqrt(near * near - near0 * near0) / step, Math.sqrt(far * far - first * first) / step, 0], [0, 1, 2, 3], null, step) : []),
     card.once(() => card.free(raw, tmp)),
     card.pass('cells', small, GLSL.FULL_VS, GLSL.GLEAN_FS, () => ({ ...rich, ...v, u_glow: soft, u_n: k, u_what: 0 }), 3 * k * k),
     ...card.back(small, (a) => {

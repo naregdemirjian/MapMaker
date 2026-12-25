@@ -263,6 +263,8 @@ vec4 cluster(int n) { return texelFetch(u_list, ivec2(n % u_wide, n / u_wide), 0
 uvec2 more(int n) { return texelFetch(u_keys, ivec2(n % u_wide, n / u_wide), 0).xy; }
 float ageOf(int n) { return uintBitsToFloat(more(n).x); }
 `;
+/** The widest glow of one cluster (units): a card draws no spot of more than some 1,020 dots, and a wider one would end in a square. Only the great clusters of the smallest galaxies come to it (D3022). */
+const WIDEST = 0.89;
 /**
  * A round soft spot for each young cluster. u_what 0: the hole its winds and blasts have blown (larger with age and mass);
  * 1: the light it throws on the gas about it (a bright small heart, hollow in the middle once it is some million years old);
@@ -278,7 +280,7 @@ void main() {
   else {
     // (births come in bursts, stretch by stretch of an arm)
     float bu = exp(u_burst * (0.85 * pn(vec3(c.xy / u_burstL + vec2(3.3, 6.1), 0.5), u_seed + 960u) + 0.55 * pn(vec3(c.xy / (0.4 * u_burstL) + vec2(3.3, 6.1), 0.5), u_seed + 961u)) - 0.5 * u_burst * u_burst);
-    r = u_size * pow(c.w, 0.42) * (0.5 + a / 8.0) * pow(bu, 0.2) * px; k = pow(1.0 - a / u_age, 0.6) * pow(c.w / 60.0, u_steep) * bu * u_norm;
+    r = u_size * pow(c.w, 0.42) * (0.5 + a / 8.0) * pow(bu, 0.2) * px; r = min(r, ${WIDEST} * px); k = pow(1.0 - a / u_age, 0.6) * pow(c.w / 60.0, u_steep) * bu * u_norm;
     // (far out, where a cluster's stars fade from the map, its cloud goes with them)
     k *= min(3.0 * smoothstep(0.0, 1.0, (u_fades.x - length(c.xy)) / u_fades.y), 1.0);
     if (r < u_between.x * px || r >= u_between.y * px) { gone(); return; }

@@ -171,7 +171,7 @@ export function raysJob(card: Card6, h: Held6, e: Eye6, look: Look6, left: Left6
     u_in: times(old.inner, one * dim), u_out: times(old.outer, one * dim), u_body: times(old.bulge, one * look.core * dimIn), u_heart: times(old.bulge, f.heart[0] * one * look.core * dimIn),
     ...ownValues(card, f.own), ...(f.own ? { u_ballIn: times(BALL.inner, PALER(dimIn), one * look.core * dimIn), u_ballOut: times(BALL.outer, PALER(dimIn), one * look.core * dimIn), u_haloLit: times(BALL.halo, one * look.core * dimIn), u_thick: f.own.side.thick, u_thickLit: REDDER(f.own.side.thick), u_slab: SLAB + bendMost(f.own.side) + 1.5 * (f.own.side.flare - 1) } : {}),
     u_aged: times(MIXED.aged, one * dim), u_young: times(youngLight(poorIn(f.unit)), one * dim * look.young * (left.young ?? 1)), u_thin: times(inSmall(ROSE, f.unit), pink), u_rose: times(inSmall(ROSE, f.unit), pink * f.glow), u_salmon: times(inSmall(SALMON, f.unit), pink * f.glow),
-    u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035 * (1 + (h.lifted && o.lifted ? 1.3 * shownLifted(e) : 0)), f.thinDeep, f.knotDeep],          // (D3022, from the side: a thin bright layer of young light before the dust would show as a drawn line)
+    u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [0.09, 0.035 * (1 + (h.lifted && o.lifted ? 1.3 * edgeOn(e) : 0)), f.thinDeep, f.knotDeep],          // (D3022, edge on: a thin bright layer of young light before the dust would show as a drawn line)
   };
   return {
     kind: 'rays', units: e.width * e.height, step: e.width, weight: 1, ready: () => card.ahead(GLSL.WHOLE_VS, fs),
@@ -374,6 +374,8 @@ export class Photo6 {
 const SIDE = [Math.sin((10 * Math.PI) / 180), Math.sin((25 * Math.PI) / 180)] as const;
 /** How much of the gas lifted above the layer shows: all of it from the side, up to 10 degrees over the disc, from 25 on none (from there up it lies over its own place, and the layer has it all): it comes in as the eye goes down. */
 export const shownLifted = (e: Eye6): number => { const x = Math.min(Math.max((SIDE[1] - Math.abs(e.forward[2])) / (SIDE[1] - SIDE[0]), 0), 1); return x * x * (3 - 2 * x); };
+/** How nearly edge on the disc is seen: wholly up to 3 degrees over it, from 9 on not (higher up a deep layer would show each patch of young light as an upright stroke). */
+const edgeOn = (e: Eye6): number => { const x = Math.min(Math.max((0.156 - Math.abs(e.forward[2])) / (0.156 - 0.052), 0), 1); return x * x * (3 - 2 * x); };
 export const showsLifted = (e: Eye6): boolean => shownLifted(e) > 0;
 /** One sample more in a picture's mean (`share`: how much of the mean it is). */
 export function addedJob(card: Card6, from: Pic, into: Pic, share: number): PhotoJob {
