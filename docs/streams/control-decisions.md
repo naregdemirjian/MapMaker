@@ -315,6 +315,8 @@ area's next task.
 - **Map Studio**: the Planet Studio has no control for a second star, though a planet's description can hold one and the globe
   shows it (D1120); only an own solar system reaches it.
 - **Solar system**: in an own solar system's map "+ Star" is half covered by the ≡ button (reported by the Globe's step 5b, not tried).
+- **The flat map's drawing (Map Studio), not given out yet**: "Your map" on a planet's globe holds the page some 4.5 s in one piece
+  (software browser; D1167): the flat map drawn as one picture.
 - **Before the app is sold (Star maps)**: the list of nearby stars (`data/stars/nearby-50ly.json`) is HYG's, CC BY-SA 4.0: share
   alike. The Globe proposes Wikidata's stars (public domain), as its sky uses now.
 
