@@ -2178,7 +2178,8 @@ uniform vec3 u_sunScreen; uniform float u_spikes;
 uniform vec2 u_glareAt; uniform vec3 u_glareE; uniform vec2 u_glareK;
 #ifdef SUNS
 // (D1120) The further suns' glares: where each is (pixels) and the square of its disc's radius (radians); its light as shown.
-uniform int u_glareN; uniform vec3 u_glareP[4], u_glareL[4];
+// How soft each is over its disc, the first star's the fifth (the square of an angle; 0: burnt out there, as one star is).
+uniform int u_glareN; uniform vec3 u_glareP[4], u_glareL[4]; uniform float u_glareS[5];
 #endif
 out vec4 o;
 // (D1023) The film (light.ts FILM): the light as the picture's colours. After NASA's own way with its pictures of the
@@ -2205,9 +2206,10 @@ vec3 graded(vec3 c) { return film(c * u_exposure); }
 // (D1001) What a lens, or the eye, makes of a light far brighter than the picture holds, in proportion to the star's
 // light as shown: a burnt-out core round its disc that falls off fast, a soft veil far around it, and six thin streaks.
 #ifdef SUNS
-float glareBy(vec2 p, vec2 at, float disc2) {
+float glareBy(vec2 p, vec2 at, float disc2, float soft) {
   vec2 d = (p - at) * u_glareK.x;
-  float r2 = dot(d, d), rc = max(r2 - disc2, 0.0) + 1.6e-5;
+  float r2 = dot(d, d), rc = max(r2 - disc2, 0.0) + 1.6e-5 + soft;
+  r2 += soft;
 #else
 vec3 glare(vec2 p) {
   vec2 d = (p - u_glareAt) * u_glareK.x;
@@ -2224,7 +2226,7 @@ vec3 glare(vec2 p) {
 #ifdef SUNS
   return g;
 }
-vec3 glare(vec2 p) { return u_glareE * glareBy(p, u_glareAt, u_glareK.y); }
+vec3 glare(vec2 p) { return u_glareE * glareBy(p, u_glareAt, u_glareK.y, u_glareS[4]); }
 #else
   return u_glareE * g;
 }
@@ -2242,7 +2244,7 @@ void main() {
   }
   if (u_glareE.r + u_glareE.g + u_glareE.b > 0.0) spike += glare(p);
 #ifdef SUNS
-  for (int i = 0; i < 4; i++) { if (i >= u_glareN) break; spike += u_glareL[i] * glareBy(p, u_glareP[i].xy, u_glareP[i].z); }
+  for (int i = 0; i < 4; i++) { if (i >= u_glareN) break; spike += u_glareL[i] * glareBy(p, u_glareP[i].xy, u_glareP[i].z, u_glareS[i]); }
 #endif
   vec3 c;
   if (u_ss < 1.5) {

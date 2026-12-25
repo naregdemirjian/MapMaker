@@ -9,7 +9,7 @@ import { sceneOf, type Frame } from '../src/globe3d/renderer.ts';
 import { makeFrame, lookAt, air, project, type Camera, type FrameOptions, type LightOptions } from '../src/globe3d/scene.ts';
 import { inventedWorld, type InventedSpec, type World } from '../src/globe3d/worlds.ts';
 import { aroundAt, keeps, pairSystem, type StarOf, type Sun, type SystemOf } from '../src/globe3d/bodies.ts';
-import { drawSuns, inOrder, starLightFor, LIGHTS_FROM, MORE_FACES, MORE_LIGHTS } from '../src/globe3d/suns.ts';
+import { drawSuns, inOrder, partUp, starLightFor, trueColour, LIGHTS_FROM, MORE_FACES, MORE_LIGHTS } from '../src/globe3d/suns.ts';
 import * as L from '../src/globe3d/light.ts';
 import { lightText } from '../src/globe3d/settings.ts';
 
@@ -142,6 +142,30 @@ test('a large orange sun beside a small blazing white one: its colour is seen, a
   assert.ok(held(f.suns!.faces[0]) > 1.5 * held(f.sun), `the white one stands out before it: ${held(f.suns!.faces[0])}`);
   // (With the white one turned out of the picture, the giant comes back to what it is alone.)
   const off = frameOf(w, [giant, { ...white, at: [0.05 * AU, 0.7 * AU, 0] }], cam, eye); near(held(off.sun), held(alone.sun), 1e-6, 'the white one out of the picture');
+  // (Smaller in the picture it has a glare: soft over its lowered face, a burnt-out core over the one that is white itself.)
+  const wide = lookAt([w.R * 1.08, 0, 0], [AU, 0, 0], [0, 0, 1], 95), both = frameOf(w, [giant, white], wide, eye), one = frameOf(w, [giant, { ...white, at: [-0.7 * AU, 0, 0] }], wide, eye);
+  assert.ok(both.glare && both.glare.soft! > 0.2 * both.glare.disc2 && one.glare && !one.glare.soft, 'its glare');
+  assert.ok(both.suns!.glares.length === 1 && !both.suns!.glares[0].soft, 'the small one\'s glare');
+});
+
+test('a sun half gone down: its glare stands about the part still up, weaker by what is gone', () => {
+  const w = inventedWorld(spec()), a = air(w.R)!, h = 400, eye: Vec3 = [0, 0, w.R + h], rs = 0.12, dip = Math.acos(w.R / (w.R + h));
+  const at = (el: number): Vec3 => [Math.cos(el), 0, Math.sin(el)];
+  // Clear of the ground: as one star's light through the air, about its middle.
+  const clear = partUp(a, eye, at(-dip + 3 * rs), rs); assert.deepEqual([clear.T, clear.up, clear.part], [L.starThrough(a, eye, at(-dip + 3 * rs), rs), 0, 1]);
+  let last = 1.0001;
+  for (const e of [0.9, 0.5, 0, -0.5, -0.9]) {
+    const p = partUp(a, eye, at(-dip + e * rs), rs);
+    assert.ok(p.part < last && p.part > 0 && p.up > -e - 0.01 && p.up <= 1, `${e}: ${p.part} up, about ${p.up}`); assert.ok(p.way[2] > 0.5); last = p.part;
+  }
+  const gone = partUp(a, eye, at(-dip - 1.2 * rs), rs); assert.ok(gone.part === 0 && lum(gone.T) === 0);
+});
+
+test('a sun\'s own colour beside others: the Sun white, an orange one more orange and a hot one bluer than three wavelengths have them', () => {
+  trueColour(5772).forEach((x) => near(x, 1, 0.01, 'the Sun'));
+  const o = trueColour(4000), b = trueColour(9727), o3 = L.starColour(4000), b3 = L.starColour(9727);
+  assert.ok(o[0] / o[2] > o3[0] / o3[2] && b[2] / b[0] > b3[2] / b3[0]);
+  for (let t = 2500; t < 20000; t *= 1.1) assert.ok(trueColour(t * 1.1)[2] / trueColour(t * 1.1)[0] > trueColour(t)[2] / trueColour(t)[0]);
 });
 
 test('a sun as far off as the stars is drawn as such a star is, no dimmer; and it lights nothing', () => {

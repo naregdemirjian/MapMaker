@@ -129,7 +129,7 @@ export interface SunsDrawn {
  * less strong by `edge` of what a large star's is over a small one's, its glow by `glow`; its grain's strength in a
  * world of several suns, and held.
  */
-const HELD = { from: 7.5, least: 1.1, edge: 0.6, glow: 0.45, grain: [0.35, 0.1] };
+const HELD = { from: 7.5, least: 1.1, edge: 0.6, glow: 0.45, grain: [0.35, 0.1], soft: 0.5 };
 
 /** (The stars' faces: the same stars are drawn frame after frame.) */
 const facesOf = new Map<string, StarFace>();
@@ -248,7 +248,7 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
     // (Its glow along its edge, by its face's own light; with everything visible by its strongest colour's.)
     const open = eye ? 1 - a.close : 1, face = light ? full : full * Math.max(...a.colour);
     const edged = b * setting * open * a.lets * (1 - HELD.glow * held), glowing = b > 0 ? Math.min(face, HALO.most * FACE_SHOWN) * smooth(FACE_SHOWN, HALO.most * FACE_SHOWN, face) * edged : 0;
-    return { a, f, written, cap, contrast, calm, spots: 1 - held, glow: scale(a.shown, glowing) };
+    return { a, f, written, cap, contrast, calm, held, glow: scale(a.shown, glowing) };
   });
   // One before another: a small bright sun over a large dimmer face, or close at its edge, is shown brighter than that
   // face (the root of how many times brighter its surface is). (A cooler one stays as it is: a darker disc on the
@@ -260,23 +260,24 @@ export function drawSuns(q: SunsAsk): SunsDrawn {
     if (over > 0 && above > d.cap) d.cap = between(d.cap, above, over);
   }
 
-  const faces = drawn.map(({ a, f, written, cap, contrast, calm, spots, glow }): SunFace => ({
+  const faces = drawn.map(({ a, f, written, cap, contrast, calm, held, glow }): SunFace => ({
     c: a.to, R: a.R, L: scale(a.shown, written), cap, contrast, halo: glow, edge: asin(a.R / a.dc), drown: [a.here, SPILL.stars * fov],
-    face: { limb: f.limb, tint: f.limbTint, grain: [f.grain[0], q.grain ? f.grain[1] * calm : 0], spots: q.grain && spots > 0 ? f.spots.flatMap((s) => [s[0], s[1], s[2], s[3] * spots]) : [], offset: f.offset },
+    face: { limb: f.limb, tint: f.limbTint, grain: [f.grain[0], q.grain ? f.grain[1] * calm : 0], spots: q.grain && held < 1 ? f.spots.flatMap((s) => [s[0], s[1], s[2], s[3] * (1 - held)]) : [], offset: f.offset },
   }));
 
   // ---- the glares: each about its sun, by its light where the camera is (less through the world's air, or behind another)
   const rad = (2 * half) / W, opened = eye ? Math.min(Math.pow(2, light!.stops), Math.pow(2, DARK_LIT.share * DARK_LIT.stops)) : 1;
-  const glares = at.map((a): NonNullable<Frame['glare']> | null => {
+  const glares = drawn.map(({ a, held }): NonNullable<Frame['glare']> | null => {
     if (!light || !(light.glare > 0) || !a.sp || !(a.across > 0)) return null;
     const large = smooth(GLARE_UNTIL[0], GLARE_UNTIL[1], a.across), inside = 1 - smooth(0, 0.1 * W, a.outside);
     const k = (S * (a.s.S / all) * (a.ds / a.dc) ** 2 * gain * a.lets * (1 - large) * inside * light.glare) / opened;
     if (!(k > 1e-9)) return null;
-    // (About the part of its disc still up.)
+    // (About the part of its disc still up. Over a face held by a brighter sun it is soft: burnt out there, it ended in a
+    // step inside the golden rim.)
     const { T, up, part, way } = partUp(atmosphere, cam.eye, a.to, a.rs);
     if (!(T[0] + T[1] + T[2] > 1e-9)) return null;
     const sp = up ? q.project(A.add(a.s.at, scale(way, a.dc * Math.tan(up * a.rs)))) ?? a.sp : a.sp;
-    return { at: [sp[0], H - sp[1]], E: [a.shown[0] * T[0] * k, a.shown[1] * T[1] * k, a.shown[2] * T[2] * k], rad, disc2: (0.8 * a.rs) ** 2 * part };
+    return { at: [sp[0], H - sp[1]], E: [a.shown[0] * T[0] * k, a.shown[1] * T[1] * k, a.shown[2] * T[2] * k], rad, disc2: (0.8 * a.rs) ** 2 * part, ...(held > 0 ? { soft: held * (HELD.soft * a.rs) ** 2 } : {}) };
   });
   const meters = at.map((a) => (a.sp && a.rs > 0 && a.across < GLARE_UNTIL[1] ? { x: a.sp[0] / W, y: 1 - a.sp[1] / H, r: (3 * a.rs) / (2 * half) } : null));
 

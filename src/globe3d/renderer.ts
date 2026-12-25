@@ -100,9 +100,10 @@ export interface Frame {
   ovDetail?: { box: [number, number, number, number] } | null;
   /**
    * (D1001) The star's glare, laid over the picture (null: none): where the star is (pixels, rows from the bottom), its
-   * light as shown, a pixel's angle (radians) and the square of its disc's radius (radians).
+   * light as shown, a pixel's angle (radians) and the square of its disc's radius (radians). (D1120) `soft`: over the disc
+   * of a sun lowered beside a brighter one it is no burnt-out core (the square of an angle; left out: 0).
    */
-  glare: { at: [number, number]; E: Vec3; rad: number; disc2: number } | null;
+  glare: { at: [number, number]; E: Vec3; rad: number; disc2: number; soft?: number } | null;
   /**
    * (D1001) The sky's stars in true light (null: as the star map has them): a star's light times
    * max(floor, k (e invAt)^power), e its light on the map.
@@ -990,7 +991,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     }
     gl.disable(gl.BLEND);
     // ---- exposure, film curve, to the screen's size
-    const F = several?.glares.length ? scene.final! : this.progs.final;
+    const F = several && (several.glares.length || f.glare?.soft) ? scene.final! : this.progs.final;
     gl.useProgram(F.p);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.hdr!.tex); gl.uniform1i(F.u('u_hdr'), 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.blooms[0]?.tex ?? this.blank); gl.uniform1i(F.u('u_bloom'), 1);
@@ -1004,11 +1005,12 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform3fv(F.u('u_glareE'), g?.E ?? [0, 0, 0]);
     if (g) { gl.uniform2f(F.u('u_glareAt'), g.at[0], g.at[1]); gl.uniform2f(F.u('u_glareK'), g.rad, g.disc2); }
     // (D1120) ...and the further suns'.
-    if (several?.glares.length) {
+    if (several && F !== this.progs.final) {
       const more = several.glares.slice(0, 4);
       if (!g) gl.uniform2f(F.u('u_glareK'), more[0].rad, 0);
+      gl.uniform1fv(F.u('u_glareS[0]'), [0, 1, 2, 3].map((i) => more[i]?.soft ?? 0).concat(g?.soft ?? 0));
       gl.uniform1i(F.u('u_glareN'), more.length);
-      gl.uniform3fv(F.u('u_glareP[0]'), more.flatMap((m) => [m.at[0], m.at[1], m.disc2])); gl.uniform3fv(F.u('u_glareL[0]'), more.flatMap((m) => m.E));
+      if (more.length) { gl.uniform3fv(F.u('u_glareP[0]'), more.flatMap((m) => [m.at[0], m.at[1], m.disc2])); gl.uniform3fv(F.u('u_glareL[0]'), more.flatMap((m) => m.E)); }
     }
     if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
