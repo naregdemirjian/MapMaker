@@ -1,0 +1,49 @@
+{
+ "title": "Step 5a: the same drawing on real worlds, from where the spacecraft stood. White captions: our trial. Gold: the photographs.",
+ "rows": [
+  [
+   {
+    "src": "shots/saturn-ringshine.png",
+    "text": "Saturn's night side by the light of its rings (15 July 2008). The upper half is still too bright beside the photograph."
+   },
+   {
+    "src": "photos/PIA10476/PIA10476.jpg",
+    "photo": true,
+    "text": "Cassini, the same night side (NASA/JPL/Space Science Institute, PIA10476)."
+   }
+  ],
+  [
+   {
+    "src": "shots/jupiter-io.png",
+    "text": "Io before Jupiter on 1 January 2001, at the hour when the numbers put it where the photograph has it. A plain ball: the app has no picture of Io."
+   },
+   {
+    "src": "photos/PIA02879/PIA02879.jpg",
+    "photo": true,
+    "text": "Io before Jupiter, from Cassini (NASA/JPL/University of Arizona, PIA02879)."
+   }
+  ],
+  [
+   {
+    "src": "shots/jupiter-shadow.png",
+    "text": "Ganymede's shadow on Jupiter from low over the south, 25 February 2022, 4 hours: the finder's own moment."
+   },
+   {
+    "src": "photos/PIA25015/PIA25015.jpg",
+    "photo": true,
+    "text": "Ganymede's shadow, from Juno, 25 February 2022 (NASA/JPL-Caltech/SwRI/MSSS; Thomas Thomopoulos, CC BY; PIA25015)."
+   }
+  ],
+  [
+   {
+    "src": "shots/io-europa.png",
+    "text": "Io as a crescent (2 March 2007): the Sun from the left, its night side lit by Jupiter from the right."
+   },
+   {
+    "src": "photos/PIA10103/PIA10103.jpg",
+    "photo": true,
+    "text": "Io (its night lit by Jupiter) and Europa, from New Horizons (NASA/JHU Applied Physics Laboratory/SwRI, PIA10103)."
+   }
+  ]
+ ]
+}
