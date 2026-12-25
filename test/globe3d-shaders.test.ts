@@ -57,7 +57,13 @@ test('each kind of world\'s programs declare the pictures the renderer binds for
   for (const gone of ['u_moonCol', 'u_night', 'u_sunTex', 'shadeMoon']) assert.ok(!invented.includes(gone), `an invented planet's program holds no ${gone}`);
   assert.ok(invented.includes('shadeStar') && invented.includes('ringAt'));
   // (D1060) ...and holds its own clouds: one picture, the weather made for it, with the fine shapes close in.
-  for (const kept of ['u_clouds', 'u_cloudMade', 'shadeCloud', 'cloudFine']) assert.ok(invented.includes(kept) && airShader('invented').includes('u_clouds'), `an invented planet's program holds ${kept}`);
+  for (const kept of ['u_clouds', 'u_cloudMade', 'shadeCloud', 'cloudLow', 'cloudsDeep']) assert.ok(invented.includes(kept) && airShader('invented').includes('u_clouds'), `an invented planet's program holds ${kept}`);
+  // (D1082) Clouds with height are an invented planet's: the real Earth's own program holds no line of them, and
+  // keeps its own fine shapes close in (D1061).
+  const earthOwn = compositeShader('earth');
+  for (const gone of ['cloudsDeep', 'cloudLow', 'cloudSaid', 'cloudWind', 'cloudLit', 'cloudDeepAt', 'cloudCells2']) assert.ok(!earthOwn.includes(gone), `the Earth's own program holds no ${gone}`);
+  for (const kept of ['cloudFine', 'cloudNear', 'cloudCells(']) assert.ok(earthOwn.includes(kept) && compositeShader('all').includes(kept), `the Earth's own program holds ${kept}`);
+  for (const kept of ['cloudsDeep', 'cloudLow']) assert.ok(compositeShader('hot').includes(kept) && compositeShader('all').includes(kept), `the hot kind's program and the one with everything hold ${kept}`);
   // (D1008) Heat is the hot kind's alone: no other program holds a line of it, the one with everything neither.
   const hot = compositeShader('hot'), hotAir = airShader('hot');
   for (const k of KINDS) if (k !== 'hot') for (const gone of ['u_heat', 'glowOf', 'groundHeat', 'glowUnder']) assert.ok(!compositeShader(k).includes(gone) && !airShader(k).includes(gone), `the ${k} programs hold no ${gone}`);

@@ -88,6 +88,14 @@ try {
     }, s);
     writeFileSync(join(OUT, `${s.name}.png`), Buffer.from(r.png, 'base64')); writeFileSync(join(OUT, `${s.name}.json`), JSON.stringify({ ...r, png: undefined, shot: s })); log(s.name, r.world, r.look);
     await ready();
+    if (process.env.MOVING) {
+      // (D1082) MOVING=1: the same view as the screen shows it, at rest and as it is drawn on the move (the quality
+      // held at "quick"): two screenshots beside the still.
+      await page.screenshot({ path: join(OUT, `${s.name}-rest.png`) });
+      await page.evaluate(() => window.__globe.set({ quality: 'quick' })); await wait(page, 3000);
+      await page.screenshot({ path: join(OUT, `${s.name}-moving.png`) });
+      await page.evaluate(() => window.__globe.set({ quality: 'auto' })); await ready();
+    }
   }
 } catch (e) { console.log('FAILED', String(e?.stack ?? e).split('\n').slice(0, 5).join(' | ')); await page.screenshot({ path: join(OUT, 'FAILED.png') }).catch(() => {}); }
 await browser.close(); try { srv.stop(); } catch { /* the server may still be writing */ } process.exit(0);

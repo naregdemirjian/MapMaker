@@ -37,10 +37,11 @@ export function ownClouds(): boolean {
 }
 
 /**
- * (D1081) Clouds with height close in: not yet (the look is being built; `localStorage['mapmaker.globe.cloudHeight']
- * = '1'` switches it on for the kit, '0' off).
+ * (D1081, D1082) An invented planet's clouds with height close in: on (`localStorage['mapmaker.globe.cloudHeight'] =
+ * '0'` switches them off for the kit: its clouds then as before, with D1061's shapes close in). The real Earth's own
+ * clouds are its photograph's either way.
  */
-export const CLOUD_HEIGHT_DEFAULT = false;
+export const CLOUD_HEIGHT_DEFAULT = true;
 export function cloudHeight(): boolean {
   let v: string | null = null;
   try { v = globalThis.localStorage?.getItem('mapmaker.globe.cloudHeight') ?? null; } catch { /* (no store: as built) */ }

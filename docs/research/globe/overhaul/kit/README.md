@@ -182,3 +182,13 @@ the screenshots of `solar-views.mjs` and `earth-views.mjs`: there the eye's open
 The sheets: `kit/air/tiles.py <step3 folder> <out>` cuts the credited photographs out of step 3's photo sheets onto tiles;
 `kit/clouds/beside.py` lays the rows. Speed: `node kit/air/air-time.mjs <port> <copy before> <copy now>` (the app's speed test on
 the Earth and a quick own planet in both copies, turn about, four rounds; alone on the computer, ten minutes; ratios only).
+
+**Step 3d (clouds with height, D1080 to D1082).** The switch: `CLOUD_HEIGHT=0` before `air/air-views.mjs`, `clouds/own.mjs` or
+`clouds/earth-trial.mjs` gives an invented planet's clouds as before the step (left out: as the app comes, with height);
+`CLOUD_WIDTH=2048` its picture as on a lesser card. `clouds/shots-own-close.json`: an invented planet's nine close views (a `low`
+shot's sixth number is the place's latitude; every shot at a fixed moment, as in `air/shots-own-edge.json`, so that two copies of
+the app show the same place). `MOVING=1` before `air/air-views.mjs` adds two screenshots a view: at rest and as drawn on the move.
+`DEEP=1 LAYER=0|1 [REGION=w,n,e,s] node clouds/bake.mjs <weather.json> <out.rgba> 4096 9 <hours>` writes the weather's picture
+with height as numbers (to read a fault dot by dot). `python3 -I clouds/nasa-fetch.py <out.jpg> <lat0,lon0,lat1,lon1> <day>`
+fetches NASA Worldview's photograph of a box of the Earth on a day (credit: NASA Worldview, EOSDIS; VIIRS on Suomi NPP), to be
+laid beside through `clouds/nasa-view.py`. The step's sheets: `../step3/height/`.

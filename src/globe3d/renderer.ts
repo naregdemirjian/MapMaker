@@ -46,9 +46,12 @@ export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_nrm' | 'u_overlay' | 'u
  * program does not hold is not drawn), or `all` for a frame that asks for what only that one holds (a made-up world,
  * the sharper picture of one place).
  */
-export function sceneOf(f: { planet: { kind: number }; scene?: 'invented' | 'hot'; detail?: unknown }): SceneKind {
+export function sceneOf(f: { planet: { kind: number }; scene?: 'invented' | 'hot'; detail?: unknown; cloudsDeep?: unknown }): SceneKind {
   const k = f.planet.kind;
   if (f.detail || (k !== 0 && k !== 5)) return 'all';
+  // (D1082) The real Earth's own program holds no clouds with height (its own clouds are its photograph's): the kit's
+  // trial of made weather over the Earth's ground is drawn by the program with everything.
+  if (k === 0 && !f.scene && f.cloudsDeep) return 'all';
   return f.scene ?? (k === 5 ? 'planet' : 'earth');
 }
 
@@ -662,7 +665,7 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     // lumps alone and no fine shadows (one reckoning of the strewn points a place where the sharp picture has six:
     // the globe's pace comes first).
     gl.uniform1f(u('u_cloudFine'), f.cloudsMade || f.cloudsFine ? (q.air > 0 ? 0.5 : 1) : 0);
-    gl.uniform1f(u('u_cloudDeep'), f.cloudsDeep && (f.cloudsMade || f.cloudsFine) ? 1 : 0);
+    gl.uniform1f(u('u_cloudDeep'), f.cloudsDeep && f.cloudsMade ? 1 : 0);
     gl.uniform1f(u('u_hasOverlay'), has('u_overlay')); gl.uniform1f(u('u_hasMoonTex'), has('u_moonCol'));
     gl.uniform1f(u('u_hasStars'), has('u_stars')); gl.uniform1f(u('u_hasRingTex'), has('u_ringTex'));
     gl.uniform3fv(u('u_airglow'), f.look.airglow);
@@ -680,6 +683,10 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform1i(u('u_stepsMin'), Math.max(1, Math.min(q.steps, Math.round(q.stepsMin))));
     const p = f.planet;
     gl.uniform3fv(u('u_pC'), p.c); gl.uniformMatrix3fv(u('u_pFrame'), false, colMajor(p.frame)); gl.uniform3fv(u('u_pole'), p.pole);
+    // (D1082) Whether any dot of this picture can be close enough for clouds with height: the nearest the eye's lines
+    // meet their heights is straight under the eye. From afar the scene then does none of their work.
+    const overClouds = Math.max(Math.hypot(p.c[0], p.c[1], p.c[2]) - f.atmosphere.Rg - 1.4 * f.look.cloudH, 0);
+    gl.uniform1f(u('u_cloudNear'), (overClouds * 2 * Math.tan((c.fov * Math.PI) / 360)) / IH < 0.9 * f.look.cloudH ? 1 : 0);
     gl.uniform1i(u('u_kind'), p.kind); gl.uniform1f(u('u_atmo'), f.atmosphere.on ? 1 : 0);
     gl.uniform3fv(u('u_sC'), f.sun.c); gl.uniform3fv(u('u_sP'), f.sun.p); gl.uniform3fv(u('u_sM'), f.sun.m);
     gl.uniform1f(u('u_Rs'), f.sun.R); gl.uniform3fv(u('u_sunE'), f.sun.E); gl.uniform3fv(u('u_sunL'), f.sun.L);

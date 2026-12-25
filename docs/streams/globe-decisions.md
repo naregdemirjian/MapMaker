@@ -3,6 +3,69 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1082. Clouds with height: on for invented planets; the real Earth's clouds stay its photograph's (25 December 2026)
+
+**Why.** Step 3d wound up at the user's word to finish: what is better than the shared copy and holds its pace goes
+on, the rest stays out, and the open points are written down for a later session.
+
+**What.**
+- **On for an invented planet** (`CLOUD_HEIGHT_DEFAULT`; `localStorage['mapmaker.globe.cloudHeight'] = '0'` gives its
+  clouds as before): D1081's clouds with height where a dot of the screen is under 3.6 km wide, blended out to 7.2 km
+  (at the user's map size: whole under some 5,500 km up, gone over 11,000). Its weather's picture is then 4,096 across
+  with two layers (before: 8,192 with one).
+- **The real Earth's own clouds are as before, exactly.** Its program holds no line of the new code: a new part of a
+  scene's program, `DEEP`, is in the invented, hot and everything programs alone; the kit's trial of made weather over
+  the Earth's ground is drawn by the one with everything (`sceneOf`). D1061's shapes are the Earth's alone now (left
+  out where an invented planet's clouds have any of their height).
+- **For the pace.** From afar the scene does none of the new work (`u_cloudNear`, set by the renderer when no dot can
+  be close enough); where clouds have their height whole, the clouds as from afar and their shadow are not read. On
+  the move: the picture read at whole levels; no rows, cells' order, groups or strands; low cloud and high sheet one
+  cloud; no lumps where the height is only partly in; the cloud as from afar and the cloud with height blended before
+  they are lit (lit once); the ground's shadow the picture's own.
+- **The kit**: an invented planet's views at a fixed moment (two copies show the same place); `MOVING=1` photographs a
+  view as drawn on the move (`kit/README.md`, its last lines).
+
+**Measured** (software, the time now over the time before, `kit/air/air-time.mjs`, two runs; the same code twice
+gives 0.89 to 1.14).
+- The Earth: 0.94 to 1.05 in all six (its program is the one from before).
+- An invented planet, on the move: from afar 1.03 and 1.08; at the Station's height 0.92 and 0.88; **looking down
+  from 2,500 km 1.05 and 1.15** (at the mark of a tenth, not clearly inside it: there the far cloud and the cloud with
+  height are both read). At rest: 1.05 and 1.04; 1.01 and 0.89; 1.24 and 1.35 (the mark: half again).
+- The same, dot for dot: the real planets' 18 stills (the Earth's three among them), and the Earth's seven views near
+  and far. Type check, all 2,585 tests, the build.
+
+**The five points** (sheets: `docs/research/globe/overhaul/step3/height/1-near.jpg`, `2-own-close.jpg`, `3-day-edge.jpg`).
+1. *Made clouds close in are picked out at a glance*: **much better, not reached.** Heaps in groups with clear sea
+   between, a storm's band a smooth white band that thins to veils, open cells in cold air, decks with body and
+   shade. Still told from a photograph: heaps from 410 km are fine and dusty; a thick deck shows hairline cracks; a
+   high sheet's strands run as long straight lines; open cells seen from the side are flat floes.
+2. *From afar one even speckle*: **a little better, not reached**: smooth masses beside broken fields, but single
+   white lumps still dot the fields.
+3. *A field ends like a block, borders in steps*: **the steps are gone** (the picture's first layer is evened);
+   **a field's edge can still run straight** for hundreds of km (a front's edge as the weather's rule draws it).
+4. *The real Earth from 410 km reads as printed*: **not reached; left as it was.** Four rounds of its photograph
+   with height: its brightness taken as the share of the sky gives sand; with a deck's lumps and soft edges, popcorn
+   that is thinner and grainier than the photograph. The cause: the photograph says how bright, not how much of the
+   sky nor how high.
+5. *The day's edge: pink, long shadows*: **in part.** Clouds have body there and shade each other (D1072's lift and
+   lean is off for clouds with height). **No pink, and less gold than before**: most low cloud lies in other
+   cloud's shade and takes the twilight's grey-blue.
+
+**Not good enough besides.** On the move an open-cell field is drawn as a closed deck and its holes open when the
+picture comes to rest (the cells' order is left out on the move: one read of the wind layer's fourth number would
+give their share). In the test browser the moving picture close in is much blurred (the software card: P6).
+
+**Tried and not kept.** The Earth's photograph with height (point 4). The old shapes taken out everywhere: the whole
+Earth from 15,000 km then differed by one step in under 1 % of its dots (their faint outermost reach). Blending far
+and near cloud before lighting did not by itself bring the moving picture down (1.23 before and after); leaving out
+the fine shadow and the lumps in the band did (1.05, 1.15).
+
+**For clouds in time.** `cloudSaid` is the one place where the picture's first layer is read for clouds with height:
+blend two moments there. The second layer holds the wind's lines as the share of a round, which cannot be blended
+between two moments: keep one moment's lines and blend the amounts. **For step 5.** A moon's or a ring's shadow on
+clouds goes through the light `shadeCloud` is given, as for the ground; `cloudLit` is the clouds' own shade on each
+other.
+
 ### D1081. Clouds with height: what the weather's picture says and how the scene draws it, behind a switch (24 December 2026)
 
 **Why.** Step 3d, points 1 to 3: close in, an invented planet's clouds were flecks of one size without body, a

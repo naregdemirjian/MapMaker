@@ -156,7 +156,7 @@ test("(D1071, D1072) the day's edge in the scene's program: a cloud lit where it
   const src = compositeShader('earth'), invented = compositeShader('invented');
   // (D1081: the rule stands in for height from afar alone; a cloud with true height, close in, is lit at its own top: `high` 1.)
   assert.match(invented, /float edge = \(1\.0 - smoothstep\(0\.08, 0\.25, mu\)\) \* \(1\.0 - high\);/);
-  assert.match(invented, /shadeCloud\(xt, rd, l, low\.z, tilt, 1\.0, lit\)/); assert.match(invented, /shadeCloud\(xc, rd, l, c, tilt, 0\.0, 1\.0\)/);
+  assert.match(invented, /shadeCloud\(xt, rd, l, low\.z, tiltL, 1\.0, lit\)/); assert.match(invented, /shadeCloud\(xc, rd, l, c, tilt, 0\.0, 1\.0\)/);
   assert.match(airShader('earth'), /\(sR \+ sM\) \* ms \* eclipseSky\(ecl\)/);
   // (By day nothing of a cloud's light changes: the edge's weight is 0 from a star 14.5 degrees up, and every new term is times it.)
   assert.match(src, /float edge = \(1\.0 - smoothstep\(0\.08, 0\.25, mu\)\) \* \(1\.0 - high\);/);
