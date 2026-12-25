@@ -2,7 +2,9 @@
 //   node photographer.mjs <root of a built copy> <out> <port> <system of systems.mjs> [<shots.mjs>]
 // KEEP=<folder>: the project is kept there and opened again next time (the planet is made once; copy the folder for
 // another build). ONLY=<names' beginnings>. SIZE=<W>x<H>. AGAIN=<folder of an earlier run>: the same cameras and moments
-// as that run wrote beside its pictures (for a build that knows one sun only). CLOUD_HEIGHT=1: the clouds with height.
+// as that run wrote beside its pictures (for a build that knows one sun only). CLOUD_HEIGHT=1: the clouds with height
+// (0: without). CLOUD_WIDTH: their picture's width (4096; the app's own on an able card is 8192; the picture of the clouds
+// with height is half as wide).
 // STAY=<folder>: stays open and takes more whenever a file <name>.json is put there ({ "shots": file, "only", "size", "out",
 // "again", "reload": true after a new build, "times": file (with "size", "rounds", "n"), "eval": code, "quit": true }); <name>.done
 // says they are taken.
@@ -21,7 +23,7 @@ const base = await new Promise((res, rej) => { let o = ''; const t = setTimeout(
 const browser = await launch(), page = await newPage(browser);
 page.on('console', (m) => { if (/GL error|ERROR|rror:|shader/.test(m.text())) console.log(m.text().slice(0, 900)); });
 page.on('pageerror', (e) => console.log('page error', String(e).slice(0, 400)));
-await page.addInitScript((h) => { try { localStorage.setItem('mapmaker.globe.cloudWidth', '4096'); if (h) localStorage.setItem('mapmaker.globe.cloudHeight', h); } catch { /* (no store) */ } }, process.env.CLOUD_HEIGHT ?? '');
+await page.addInitScript(([w, h]) => { try { localStorage.setItem('mapmaker.globe.cloudWidth', w); if (h) localStorage.setItem('mapmaker.globe.cloudHeight', h); } catch { /* (no store) */ } }, [process.env.CLOUD_WIDTH ?? '4096', process.env.CLOUD_HEIGHT ?? '']);
 const ready = async () => {
   await page.waitForFunction(() => document.querySelector('[data-testid=globe-panel]')?.dataset.ready === 'yes' && !document.querySelector('[data-testid=globe-invented-wait]') && !!window.__globe?.inventedShown(), null, { timeout: 900000, polling: 300 }); await wait(page, 600);
   await page.waitForFunction(() => window.__globe?.settled?.() ?? true, null, { timeout: 600000, polling: 300 });

@@ -185,9 +185,10 @@ the Earth and a quick own planet in both copies, turn about, four rounds; alone 
 
 **Step 3d (clouds with height, D1080 to D1083).** The switch: `CLOUD_HEIGHT=0` before `air/air-views.mjs`, `clouds/own.mjs` or
 `clouds/earth-trial.mjs` gives an invented planet's clouds as before the step (left out: as the app comes, with height);
-`CLOUD_WIDTH=2048` its picture as on a lesser card. `clouds/shots-own-close.json`: an invented planet's nine close views (a `low`
-shot's sixth number is the place's latitude; every shot at a fixed moment, as in `air/shots-own-edge.json`, so that two copies of
-the app show the same place). `MOVING=1` before `air/air-views.mjs` adds two screenshots a view: at rest and as drawn on the move.
+`CLOUD_WIDTH=2048` its picture as on a lesser card, 8192 as on an able one (the scripts take 4096; the picture with height,
+since D1087 a second one beside it, is half as wide, 2048 at least: judge the height at 8192). `clouds/shots-own-close.json`: an
+invented planet's nine close views (a `low` shot's sixth number is the place's latitude; every shot at a fixed moment, as in
+`air/shots-own-edge.json`, so that two copies of the app show the same place). `MOVING=1` before `air/air-views.mjs` adds two screenshots a view: at rest and as drawn on the move.
 `NO_TWIN=1` before it gives each view as it is shown while the card still prepares the clouds' height (D1083: that part is in
 programs of its own, given to the card when the eye first comes close).
 `DEEP=1 LAYER=0|1 [REGION=w,n,e,s] node clouds/bake.mjs <weather.json> <out.rgba> 4096 9 <hours>` writes the weather's picture
