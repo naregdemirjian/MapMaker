@@ -3092,8 +3092,11 @@ try {
     await page.waitForFunction(() => document.querySelector('[data-testid=planet-preview]')?.getAttribute('data-planet') === 'earthlike:7');
     await h.screenshot('planet-dialog');
     await page.getByTestId('new-map-create').click();
+    // (D4029) Until its land is made the map is plain sea, and says so in one line.
+    await page.waitForFunction(() => /^Making the planet's land…/.test(document.querySelector('[data-testid=quick-note]')?.textContent ?? ''));
     await page.getByTestId('studio-history').click(); // (made in Map Studio, D235; drawn on in History)
     await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastTerrain.colours, null, { timeout: 60000 });
+    assert.equal(await page.getByTestId('quick-note').count(), 0, 'made: nothing more to say');
     // An Earth-like planet takes the satellite look: its biomes worked out a moment after its heights (D100).
     await page.waitForFunction(() => (window as any).__mapmaker.store.renderer.lastTerrain.cover, null, { timeout: 30000 });
     // A place of land and a place of sea on the planet, read from its heights; they are drawn differently.
