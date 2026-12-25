@@ -141,9 +141,11 @@ try {
     for (const c of list) {
       const g = (got[c.view] = { 'one sun': { quick: [], sharp: [] }, 'its suns': { quick: [], sharp: [] } });
       await take([{ ...c, name: `time-${c.view}` }], null, size, out);
+      // (Other neighbours than its own, by `sys`: times.mjs.)
+      await page.evaluate((sys) => { window.__own ??= window.__globe.system; window.__system = sys ? new Function(sys)() : window.__own; }, c.sys ?? null);
       for (let r = 0; r <= rounds; r++) for (const k of r % 2 ? ['its suns', 'one sun'] : ['one sun', 'its suns']) {
         const ms = await page.evaluate(({ many, W, H, n }) => {
-          const v = window.__globe, R = v.renderer; window.__system ??= v.system; v.setSystem(many ? window.__system : null);
+          const v = window.__globe, R = v.renderer; v.setSystem(many ? window.__system : null);
           const f = v.frame(W, H, v.view, v.settings.time, 0);
           const run = (q, k) => { R.render(f, q); R.sync(); const t0 = performance.now(); for (let i = 0; i < k; i++) R.render(f, q); R.sync(); return (performance.now() - t0) / k; };
           return { quick: run({ air: 2, steps: 24, stepsMin: 8, scale: 1 }, n), sharp: run({ air: 0, steps: 40, stepsMin: 12, scale: 1 }, Math.max(1, Math.round(n / 2))), by: R.drawnBy };
