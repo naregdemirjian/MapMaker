@@ -3,6 +3,25 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D5000. The rules: `docs/STREAMS.md`.
 
+## D5003 (25 December 2026): an own solar system's bar: nothing over another thing
+
+**Why.** The user: "Fix the mistakes". Seen in the app at six window sizes, 1,916 to 1,000 wide: the ≡ lay over two thirds of
+"+ Star", and "+ Star" over the magnifier, which could not be clicked at all. In narrow windows "+ Moon" fell to a second line.
+The cause: D666 put the bar in a wrapper that Plan mode hides, and the rules that set it aside no longer reached it.
+
+**What** (`src/ui/styles.css`, shared; only the lines of these three things).
+- ≡, magnifier, + Star, + Planet, + Moon in one line with room between, at every window size.
+- The magnifier's box, opened beside a bar, takes the line beneath, so no button lies over what is typed. (On a galaxy's map
+  "Photo-like picture…" did.) Without a bar it opens in its place as before.
+- The magnifier stands 6 pixels further right on every map of space: it overlapped the ≡ by 2.
+
+**Checked** in the test browser: the six sizes, the box shut, open and with words in it; "+ Planet" clicked while it is open; a
+galaxy's map. In a map made narrower than 282 pixels by hand the buttons take more lines, and the opened box lies over those.
+Test: `test/own-bar.test.ts` (it fails on the styles as they were). Pictures:
+`docs/research/solar-system/moons-and-bar-before-and-now.jpg`.
+
+**Seen, not touched** (Galaxy maps): in the smallest window "Other star systems" lies partly under "Looks…".
+
 ## D5002 (25 December 2026): Jupiter's moons where they are
 
 **Why.** The user: "Fix the mistakes"; the Globe's working-out (D1110) had found this one. Seen in the app and held against

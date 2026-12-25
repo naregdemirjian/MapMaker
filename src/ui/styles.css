@@ -2284,18 +2284,22 @@ input[type=range].globe-clock { flex: 1 1 160px; min-width: 120px; width: auto; 
 /* (D495) A quiet map: the picture alone, and its own choices behind one faint ☰ in its top-left corner, shown clearly
    only under the pointer; what it holds opens over the page, so a small map does not cut it off. */
 .quiet-menu { position: absolute; top: calc(8px + var(--options-over, 0px)); left: 8px; z-index: 6; }
-.quiet-menu ~ .galaxy-bar { left: 40px; }
+/* (D5003) The bar of a map of space beside it, also where the bar lies in a wrapper that Plan mode hides. */
+.quiet-menu ~ .galaxy-bar, .quiet-menu ~ .on-map > .galaxy-bar { left: 48px; }
 /* (shell-44, space-18) A map of space's find, folded to a magnifier beside the ☰ (clear of the drawers on the right),
    opening to its box when clicked or typed in. */
-.map-wrap > .space-find.folded { top: calc(8px + var(--options-over, 0px)); left: 38px; right: auto; width: 260px; pointer-events: none; }
+.map-wrap > .space-find.folded { top: calc(10px + var(--options-over, 0px)); left: 44px; right: auto; width: 260px; pointer-events: none; }
 .map-wrap > .space-find.folded > * { pointer-events: auto; }
-.space-find.folded:not(:focus-within):not(.has-text) input { width: 28px; height: 22px; padding: 0; color: transparent; cursor: pointer; background: var(--over-soft); opacity: 0.7; }
+.space-find.folded:not(:focus-within):not(.has-text) input { width: 28px; height: 24px; padding: 0; color: transparent; cursor: pointer; background: var(--over-soft); opacity: 0.7; }
 .space-find.folded:not(:focus-within):not(.has-text) input::placeholder { color: transparent; }
-.space-find-glass { position: absolute; left: 0; top: 0; width: 28px; height: 22px; line-height: 22px; text-align: center; color: var(--text); pointer-events: none !important; font-size: 15px; }
+.space-find-glass { position: absolute; left: 0; top: 0; width: 28px; height: 24px; line-height: 24px; text-align: center; color: var(--text); pointer-events: none !important; font-size: 15px; }
 .space-find.folded:focus-within .space-find-glass, .space-find.folded.has-text .space-find-glass { display: none; }
 .space-find-clear { position: absolute; right: 2px; top: 1px; padding: 0 8px; border: none; background: none; color: var(--muted); }
 .quiet-panel .space-find { position: relative; }
-.quiet-menu ~ .space-find ~ .galaxy-bar { left: 74px; }
+.quiet-menu ~ .space-find ~ .galaxy-bar, .quiet-menu ~ .space-find ~ .on-map > .galaxy-bar { left: 80px; }
+/* (D5003) Opened beside a bar, the box takes the line beneath: no button lies over what is typed. */
+.map-wrap > .space-find.folded:is(:focus-within, .has-text):has(~ .galaxy-bar, ~ .on-map > .galaxy-bar) { top: calc(44px + var(--options-over, 0px)); max-width: calc(100% - 52px); z-index: 6; }
+.own-bar { min-width: 0; max-width: calc(100% - 88px); }
 .solar-scale { align-items: center; }
 .solar-scale .seg-name { margin-right: 8px; font-size: 12px; color: var(--muted); }
 .map-hud .galaxy-rendering { white-space: nowrap; }
