@@ -459,6 +459,10 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   real Earth's pictures (350 MB) lie on the card on every globe (step 9 or before); sunspots with blocky edges close by;
   a linked map of the real Earth is a plain ball (step 7); "Make the film" at another world not tried (step 8).
   **Started: 3b**, clouds that move (D1095 to D1109). Then step 7.
+- 25 December 2026, 22:00 UTC: **step 3b (clouds that move) dropped by the user's word**: "the clouds shouldn't move. Don't
+  worry about it moving, it's too much." Drift, travelling storms and seasons passing into each other are not to be built;
+  its session was stopped, nothing of it was pushed. What the page says "for 3b" is history. **Started: step 7**, outward
+  along the user's links and the sky of where you are (D1185 to D1199). Then 8, 9, 10.
 
 ## What the user asked for
 

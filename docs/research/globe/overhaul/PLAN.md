@@ -92,7 +92,8 @@ What the user would see; in brackets, what it is made from.
 9. **Clouds for every planet with weather**: where its rain falls each month, where its winds meet and rise, as much
    as its own cloud setting says; none without air, a closed deck on a hothouse. (The planet's own climate.)
 10. **Clouds with height**: two layers, their shadows on the ground and each other, pink at the day's edge.
-11. **Clouds that move**: drifting with the planet's own winds as the clock runs, changing with its seasons.
+11. **Clouds that move**: drifting with the planet's own winds as the clock runs, changing with its seasons. **Dropped
+    by the user, 25 December: "the clouds shouldn't move".**
 12. **Air by what it is made of**: the colour of sky and haze from its gases, its pressure and its star's colour.
 13. **The day's edge**: the thin bright line of air, twilight in the star's colours, the sky at a total eclipse
     (black today: a fault on record).
@@ -162,7 +163,7 @@ size with this kit; type check, `npm test`, build; a decision entry; joined into
 |---|---|---|---|
 | 1. Light (**built**, D1001 to D1006) | the star as it is; true light; the camera's three ways; glare | 1 to 4 | 1 |
 | 2. Heat (**built**, D1007 to D1010) | hot worlds glow | 8 | 1 |
-| 3. Clouds and air | clouds of the planet's own weather, moving; air by its makeup; the day's edge | 9 to 13 | 3 |
+| 3. Clouds and air | clouds of the planet's own weather (standing still: the user); air by its makeup; the day's edge | 9 to 13 | 3 |
 | 4. Our own sky | NASA's and ESA's picture gone | 20 | 1 |
 | 5. Many bodies | moons, two suns, shadows, neighbours' light, plain balls, rings | 5, 6, 7, 18, 19, 33 | 3 |
 | 6. Your solar system on the globe (**built**, D1150, D1151, D1167 to D1175) | its Globe view; planets wearing their maps; flying between; clocks | 23, 24, 25, 27, 28 | 3 |
