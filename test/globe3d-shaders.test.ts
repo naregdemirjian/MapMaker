@@ -4,7 +4,7 @@
 // (D1007) The scene's programs are made by kind of world, from one source with switches: counted for each kind.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import { DEEP_TWIN,
   airShader, compositeShader, scenePictures, switched, SCENE_PARTS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, STARS_FS, STARS_VS,
   METER_FS, BALL_FS, FULLSCREEN_VS, type SceneKind,
 } from '../src/globe3d/shaders.ts';
@@ -35,7 +35,7 @@ test('no program of the globe reads more than 16 pictures, the most Direct3D all
   // clouds; a real planet's; an invented planet's, with its own clouds' one picture (D1060) and room for what later
   // steps bring; one whose ground glows, with its heat's two pictures (D1008); and everything at once.)
   const counts = Object.fromEntries(KINDS.map((k) => [k, new Set(pictures(compositeShader(k))).size]));
-  assert.deepEqual(counts, { earth: 14, planet: 8, invented: 11, hot: 13, all: 16 });
+  assert.deepEqual(counts, { earth: 14, planet: 8, invented: 11, hot: 13, all: 16, inventedDeep: 11, hotDeep: 13, allDeep: 16 });
 });
 
 test('each kind of world\'s programs declare the pictures the renderer binds for them, and no others (D1007)', () => {
@@ -57,16 +57,21 @@ test('each kind of world\'s programs declare the pictures the renderer binds for
   for (const gone of ['u_moonCol', 'u_night', 'u_sunTex', 'shadeMoon']) assert.ok(!invented.includes(gone), `an invented planet's program holds no ${gone}`);
   assert.ok(invented.includes('shadeStar') && invented.includes('ringAt'));
   // (D1060) ...and holds its own clouds: one picture, the weather made for it, with the fine shapes close in.
-  for (const kept of ['u_clouds', 'u_cloudMade', 'shadeCloud', 'cloudLow', 'cloudsDeep']) assert.ok(invented.includes(kept) && airShader('invented').includes('u_clouds'), `an invented planet's program holds ${kept}`);
-  // (D1082) Clouds with height are an invented planet's: the real Earth's own program holds no line of them, and
-  // keeps its own fine shapes close in (D1061).
-  const earthOwn = compositeShader('earth');
-  for (const gone of ['cloudsDeep', 'cloudLow', 'cloudSaid', 'cloudWind', 'cloudLit', 'cloudDeepAt', 'cloudCells2']) assert.ok(!earthOwn.includes(gone), `the Earth's own program holds no ${gone}`);
-  for (const kept of ['cloudFine', 'cloudNear', 'cloudCells(']) assert.ok(earthOwn.includes(kept) && compositeShader('all').includes(kept), `the Earth's own program holds ${kept}`);
-  for (const kept of ['cloudsDeep', 'cloudLow']) assert.ok(compositeShader('hot').includes(kept) && compositeShader('all').includes(kept), `the hot kind's program and the one with everything hold ${kept}`);
+  for (const kept of ['u_clouds', 'u_cloudMade', 'shadeCloud', 'cloudFine']) assert.ok(invented.includes(kept) && airShader('invented').includes('u_clouds'), `an invented planet's program holds ${kept}`);
+  // (D1082, D1083) Clouds with height are in the twins alone: no kind's own programs hold a line of them (the card is
+  // long at preparing them: Direct3D three times as long as a kind's own programs), and each twin is its kind with
+  // that part and reads the same pictures. The real Earth's kind has no twin, and keeps its own fine shapes (D1061).
+  for (const k of ['earth', 'planet', 'invented', 'hot', 'all'] as SceneKind[]) for (const gone of ['cloudsDeep', 'cloudLow', 'cloudSaid', 'cloudWind', 'cloudLit', 'cloudDeepAt', 'cloudCells2']) assert.ok(!compositeShader(k).includes(gone) && !airShader(k).includes(gone), `the ${k} programs hold no ${gone}`);
+  assert.deepEqual(Object.keys(DEEP_TWIN).sort(), ['all', 'hot', 'invented']);
+  for (const [k, twin] of Object.entries(DEEP_TWIN) as Array<[SceneKind, SceneKind]>) {
+    assert.deepEqual(SCENE_PARTS[twin].filter((x) => x !== 'DEEP'), SCENE_PARTS[k], `${twin} is ${k} with the clouds' height`);
+    assert.deepEqual(scenePictures(twin), scenePictures(k), `${twin} reads the pictures of ${k}`);
+    for (const kept of ['cloudsDeep', 'cloudLow', 'cloudSaid', 'cloudFine']) assert.ok(compositeShader(twin).includes(kept), `${twin} holds ${kept}`);
+  }
+  for (const kept of ['cloudFine', 'cloudNear', 'cloudCells(']) assert.ok(compositeShader('earth').includes(kept) && compositeShader('all').includes(kept), `the Earth's own program holds ${kept}`);
   // (D1008) Heat is the hot kind's alone: no other program holds a line of it, the one with everything neither.
   const hot = compositeShader('hot'), hotAir = airShader('hot');
-  for (const k of KINDS) if (k !== 'hot') for (const gone of ['u_heat', 'glowOf', 'groundHeat', 'glowUnder']) assert.ok(!compositeShader(k).includes(gone) && !airShader(k).includes(gone), `the ${k} programs hold no ${gone}`);
+  for (const k of KINDS) if (k !== 'hot' && k !== 'hotDeep') for (const gone of ['u_heat', 'glowOf', 'groundHeat', 'glowUnder']) assert.ok(!compositeShader(k).includes(gone) && !airShader(k).includes(gone), `the ${k} programs hold no ${gone}`);
   for (const kept of ['u_heat', 'u_heatDay', 'u_heatK', 'u_heatGain', 'u_heatRock', 'glowOf', 'groundHeat', 'glowUnder', 'shadeStar', 'u_nrm']) assert.ok(hot.includes(kept) && hotAir.includes(kept), `the hot kind's programs hold ${kept}`);
   assert.ok(hot.includes('ringAt'));
   // ...and but for its heat it is the invented planet's program, line for line.
@@ -96,6 +101,10 @@ test('a frame is drawn by its kind of world\'s program: the Earth\'s, a real pla
   const cam = lookAt([0, -30000, 0], [0, 0, 0], [0, 0, 1], 40), date = new Date('2026-06-21T12:00:00Z'), base = { W: 640, H: 360, cam, date, textures: {} };
   const earth = makeFrame(base);
   assert.equal(sceneOf(earth), 'earth');
+  // (D1082) The kit's trial of made weather with height over the Earth's ground: by the program with everything (whose
+  // twin holds the clouds' height; the Earth's own kind has none).
+  assert.equal(sceneOf({ planet: earth.planet, cloudsDeep: true }), 'all');
+  assert.equal(sceneOf({ planet: earth.planet, scene: 'invented', cloudsDeep: true }), 'invented');
   // (The Earth's and the real planets' frames say nothing of it: they are as they were, key for key.)
   assert.ok(!('scene' in earth));
   for (const w of PLANETS) { const f = makeFrame({ ...base, world: w }); assert.equal(sceneOf(f), 'planet', w.id); assert.ok(!('scene' in f), w.id); }

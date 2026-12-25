@@ -9,7 +9,7 @@
 //   - pictures sent to the card in slices across frames (P8, assets.ts calls `uploadSlices`).
 import {
   FULLSCREEN_VS, TRANSMITTANCE_FS, MULTISCAT_FS, NORMALS_FS, DOWN_FS, UP_FS, FINAL_FS, TRANS_LUT_W, TRANS_LUT_H, MS_LUT,
-  STARS_VS, STARS_FS, METER_FS, BALL_FS, airShader, compositeShader, scenePictures, type SceneOptions, type SceneKind,
+  STARS_VS, STARS_FS, METER_FS, BALL_FS, airShader, compositeShader, scenePictures, DEEP_TWIN, type SceneOptions, type SceneKind,
 } from './shaders.ts';
 import { starLight } from './assets.ts';
 import { FILM_EXPOSURE, besideStar, type Film } from './light.ts';
@@ -49,8 +49,8 @@ export type Slot = 'u_day' | 'u_night' | 'u_clouds' | 'u_nrm' | 'u_overlay' | 'u
 export function sceneOf(f: { planet: { kind: number }; scene?: 'invented' | 'hot'; detail?: unknown; cloudsDeep?: unknown }): SceneKind {
   const k = f.planet.kind;
   if (f.detail || (k !== 0 && k !== 5)) return 'all';
-  // (D1082) The real Earth's own program holds no clouds with height (its own clouds are its photograph's): the kit's
-  // trial of made weather over the Earth's ground is drawn by the program with everything.
+  // (D1082) The real Earth's own program has no twin with the clouds' height (its own clouds are its photograph's):
+  // the kit's trial of made weather over the Earth's ground is drawn by the program with everything, and its twin.
   if (k === 0 && !f.scene && f.cloudsDeep) return 'all';
   return f.scene ?? (k === 5 ? 'planet' : 'earth');
 }
@@ -153,7 +153,7 @@ export const STILL: Quality = { air: 0, steps: 64, stepsMin: 16, scale: 2 };
 interface Target { tex: WebGLTexture; fb: WebGLFramebuffer; w: number; h: number }
 interface Program { p: WebGLProgram; vs: WebGLShader; fs: WebGLShader; name: string; u: (n: string) => WebGLUniformLocation | null }
 /** (D1007) The scene's two programs for a kind of world, the pictures they read, and whether the card has prepared them. */
-interface Scene { air: Program; comp: Program; slots: Slot[]; linked: boolean }
+interface Scene { air: Program; comp: Program; slots: Slot[]; linked: boolean; broken?: boolean }
 
 /** Why this computer cannot show the globe (null: it can). */
 export function unsupportedReason(gl: WebGL2RenderingContext | null): string | null {
@@ -267,6 +267,48 @@ export class GlobeRenderer {
   prepare(kind: SceneKind): void {
     this.asked = this.everything ? 'all' : kind;
     this.scene(this.asked);
+  }
+
+  /**
+   * (D1083) Whether a kind's twin with the clouds' height is prepared: given to the card the first time it is asked
+   * for, and asked without waiting where the card can say (the kind's own programs draw meanwhile); with `wait`, or
+   * where the card cannot say, the card is waited for. A twin the card refuses is left out for good (the clouds then
+   * as from afar and as before), with a word in the log.
+   */
+  private twinReady(kind: SceneKind, wait: boolean): boolean {
+    const s = this.scene(kind);
+    if (s.linked) return true;
+    if (s.broken) return false;
+    const gl = this.gl;
+    if (!wait && this.parallel && ![s.air, s.comp].every((P) => gl.getProgramParameter(P.p, this.parallel!.COMPLETION_STATUS_KHR))) return false;
+    for (const P of [s.air, s.comp]) {
+      if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) {
+        s.broken = true;
+        console.warn(`The globe's ${P.name} shader (the clouds' height is left out): ${gl.getShaderInfoLog(P.fs) || gl.getShaderInfoLog(P.vs) || gl.getProgramInfoLog(P.p)}`);
+        return false;
+      }
+    }
+    return (s.linked = true);
+  }
+  /** (D1083) The twin the last frame wanted and was drawn without (the card was still preparing it). */
+  private twinWanted: SceneKind | null = null;
+  /** (D1083) The kind of world whose programs drew the last frame. */
+  drawnBy: SceneKind | null = null;
+  /** (D1083) Whether the last frame was drawn without its clouds' height because the card is still preparing that part. */
+  twinWaits(): boolean { return this.twinWanted !== null && !this.scenes.get(this.twinWanted)?.broken; }
+  /** (D1083) ...and whether the card has it now: the picture is then worth drawing again. (True once.) */
+  twinCame(): boolean {
+    if (this.twinWanted === null || !this.twinReady(this.twinWanted, false)) return false;
+    this.twinWanted = null;
+    return true;
+  }
+  /**
+   * (D1082) Whether any dot of a picture so many dots high can be close enough for clouds with height: the nearest the
+   * eye's lines meet their heights is straight under the eye.
+   */
+  private cloudsNear(f: Frame, IH: number): boolean {
+    const c = f.planet.c, over = Math.max(Math.hypot(c[0], c[1], c[2]) - f.atmosphere.Rg - 1.4 * f.look.cloudH, 0);
+    return (over * 2 * Math.tan((f.camera.fov * Math.PI) / 360)) / IH < 0.9 * f.look.cloudH;
   }
 
   /** (D1010) Gives the card a kind's programs that may be wanted soon, beside the kind shown now: nothing waits for them. */
@@ -683,10 +725,8 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
     gl.uniform1i(u('u_stepsMin'), Math.max(1, Math.min(q.steps, Math.round(q.stepsMin))));
     const p = f.planet;
     gl.uniform3fv(u('u_pC'), p.c); gl.uniformMatrix3fv(u('u_pFrame'), false, colMajor(p.frame)); gl.uniform3fv(u('u_pole'), p.pole);
-    // (D1082) Whether any dot of this picture can be close enough for clouds with height: the nearest the eye's lines
-    // meet their heights is straight under the eye. From afar the scene then does none of their work.
-    const overClouds = Math.max(Math.hypot(p.c[0], p.c[1], p.c[2]) - f.atmosphere.Rg - 1.4 * f.look.cloudH, 0);
-    gl.uniform1f(u('u_cloudNear'), (overClouds * 2 * Math.tan((c.fov * Math.PI) / 360)) / IH < 0.9 * f.look.cloudH ? 1 : 0);
+    // (D1082) From afar the scene does none of the work of clouds with height.
+    gl.uniform1f(u('u_cloudNear'), this.cloudsNear(f, IH) ? 1 : 0);
     gl.uniform1i(u('u_kind'), p.kind); gl.uniform1f(u('u_atmo'), f.atmosphere.on ? 1 : 0);
     gl.uniform3fv(u('u_sC'), f.sun.c); gl.uniform3fv(u('u_sP'), f.sun.p); gl.uniform3fv(u('u_sM'), f.sun.m);
     gl.uniform1f(u('u_Rs'), f.sun.R); gl.uniform3fv(u('u_sunE'), f.sun.E); gl.uniform3fv(u('u_sunL'), f.sun.L);
@@ -746,8 +786,13 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
    * (for drawing in software without a long stall).
    */
   render(f: Frame, q: Quality, bands = 1): void {
-    const kind: SceneKind = this.everything ? 'all' : sceneOf(f);
+    let kind: SceneKind = this.everything ? 'all' : sceneOf(f);
     this.ready(kind, true);
+    // (D1083) Clouds with height are drawn by the kind's twin, once the card has it: asked for when a frame first comes
+    // close enough to want it, and waited for only by a still (a picture to keep shows them from the first).
+    const twin = f.cloudsDeep && f.cloudsMade && this.cloudsNear(f, GlobeRenderer.sceneSize(f, q)[1]) ? DEEP_TWIN[kind] : undefined;
+    if (twin && this.twinReady(twin, q.scale >= 2)) { kind = twin; this.twinWanted = null; } else this.twinWanted = twin ?? null;
+    this.drawnBy = kind;
     const scene = this.scene(kind);
     const gl = this.gl;
     const W = f.width, H = f.height;

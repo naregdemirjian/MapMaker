@@ -1627,16 +1627,24 @@ export interface SceneOptions {
  *   hot       (D1008) an invented planet whose ground is hot enough to glow: the same, with its heat's two pictures;
  *   all       everything at once (with the made-up worlds of G4 and the sharper picture of one place, which nothing
  *             else holds): for a frame that asks for one of those.
+ * (D1083) And three twins, each its kind with the clouds' height (the part `DEEP`): `inventedDeep`, `hotDeep`,
+ * `allDeep`. That part takes the card long to prepare (Direct3D: three times a kind's own programs), so no kind holds
+ * it: a twin is given to the card when a frame first comes close enough to want it, and draws once the card has it.
  */
-export type SceneKind = 'earth' | 'planet' | 'invented' | 'hot' | 'all';
+export type SceneKind = 'earth' | 'planet' | 'invented' | 'hot' | 'all' | 'inventedDeep' | 'hotDeep' | 'allDeep';
 export type ScenePart = 'MOON' | 'LIGHTS' | 'CLOUDS' | 'DEEP' | 'RELIEF' | 'OVERLAY' | 'RINGS' | 'SUN_PHOTO' | 'STAR_FACE' | 'DETAIL' | 'MADE_UP' | 'HEAT';
 export const SCENE_PARTS: Record<SceneKind, ScenePart[]> = {
   earth: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'SUN_PHOTO'],
   planet: ['RINGS', 'SUN_PHOTO'],
-  invented: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE'],
-  hot: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
-  all: ['MOON', 'LIGHTS', 'CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'DETAIL', 'MADE_UP'],
+  invented: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE'],
+  hot: ['CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
+  all: ['MOON', 'LIGHTS', 'CLOUDS', 'RELIEF', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'DETAIL', 'MADE_UP'],
+  inventedDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE'],
+  hotDeep: ['CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'STAR_FACE', 'HEAT'],
+  allDeep: ['MOON', 'LIGHTS', 'CLOUDS', 'DEEP', 'RELIEF', 'OVERLAY', 'RINGS', 'SUN_PHOTO', 'STAR_FACE', 'DETAIL', 'MADE_UP'],
 };
+/** (D1083) A kind's twin with the clouds' height (none: the kind's clouds have none). */
+export const DEEP_TWIN: Partial<Record<SceneKind, SceneKind>> = { invented: 'inventedDeep', hot: 'hotDeep', all: 'allDeep' };
 /** The pictures each part reads (the shader's names for them). */
 const PART_PICTURES: Record<ScenePart, Slot[]> = {
   MOON: ['u_moonCol', 'u_moonNrm'], LIGHTS: ['u_night'], CLOUDS: ['u_clouds'], DEEP: [], RELIEF: ['u_nrm'], OVERLAY: ['u_overlay', 'u_ovDetail'],

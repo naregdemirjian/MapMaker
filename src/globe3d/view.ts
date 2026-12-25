@@ -915,6 +915,8 @@ export class GlobeView {
     if (move) { this.view = C.fly(this.view, move, dt, this.keys.has('shift')); changed = true; this.viewMoved(); }
     // (D1001) The eye: by the clock's true seconds (a slow card's eye is as quick as a fast one's).
     if (this.eyeTick(this.lastFrameAt ? Math.min(5, (now - this.lastFrameAt) / 1000) : 1 / 60)) changed = true;
+    // (D1083) The clouds' height has come from the card: the picture drawn without it is drawn again.
+    if (this.renderer.twinCame()) changed = true;
     if (changed) { this.moving = true; this.lastMove = performance.now(); }
     const [W, H] = this.size();
     if (`${W}x${H}` !== this.drawnSize) { changed = true; this.drawnSize = `${W}x${H}`; }
@@ -939,8 +941,9 @@ export class GlobeView {
     const sharp = q === 'sharp' || (q === 'auto' && still && !this.pointer);
     if (sharp && this.kind === 'sharp' && this.lastSharp >= this.lastMove && !changed) {
       this.lastFrameAt = now;
-      // (D1001) At rest, the eye's meter still has its word to say about the picture shown.
-      if (this.eyeAsk()) this.invalidate();
+      // (D1001) At rest, the eye's meter still has its word to say about the picture shown. (D1083: and the card,
+      // while it prepares the clouds' height for it.)
+      if (this.eyeAsk() || this.renderer.twinWaits()) this.invalidate();
       return;
     }
     // P6: while moving, the picture gives way when the card falls behind (and comes back when it keeps up).

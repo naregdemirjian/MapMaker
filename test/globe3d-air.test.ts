@@ -153,7 +153,8 @@ test("a planet's bare dry ground read from its picture: land neither green nor w
 
 test("(D1071, D1072) the day's edge in the scene's program: a cloud lit where its top stands and by the side it shows the eye, only where the star stands low; the sky's light left in the Moon's shadow", async () => {
   const { compositeShader, airShader } = await import('../src/globe3d/shaders.ts');
-  const src = compositeShader('earth'), invented = compositeShader('invented');
+  // (D1083: an invented planet's clouds with height are in its kind's twin.)
+  const src = compositeShader('earth'), invented = compositeShader('inventedDeep');
   // (D1081: the rule stands in for height from afar alone; a cloud with true height, close in, is lit at its own top: `high` 1.)
   assert.match(invented, /float edge = \(1\.0 - smoothstep\(0\.08, 0\.25, mu\)\) \* \(1\.0 - high\);/);
   assert.match(invented, /shadeCloud\(xt, rd, l, low\.z, tiltL, 1\.0, lit\)/); assert.match(invented, /shadeCloud\(xc, rd, l, c, tilt, 0\.0, 1\.0\)/);

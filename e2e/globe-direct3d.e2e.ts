@@ -320,6 +320,25 @@ try {
     else if (Math.abs(weather.told.drawn - weather.told.asked) > 0.05) fail('the weather\'s picture does not cover as much of the sky as was asked');
     else if (cloudy.pale < clear.pale + 0.03 * cloudy.n) fail('the planet\'s clouds are not in the picture');
     await page.evaluate(() => (window as any).__globe.set({ clouds: true })); await sharp();
+    // (D1083) Close in, the planet's clouds have height. That part is in programs of its own (the kind's twin), given
+    // to the card when the eye first comes close; the kind's own programs draw until the card has them. How long the
+    // card takes over them, and that they then draw the picture. Then out again, as the steps after this expect.
+    const over = (km: number) => page.evaluate(async (km) => {
+      const A = await import(new URL('globe3d.js', document.baseURI).href), g = (window as any).__globe;
+      const f = g.frame(640, 360), m = f.planet.frame, sp = f.sun.p;
+      const own = [m[0] * sp[0] + m[1] * sp[1] + m[2] * sp[2], m[3] * sp[0] + m[4] * sp[1] + m[5] * sp[2], m[6] * sp[0] + m[7] * sp[1] + m[8] * sp[2]];
+      g.goTo(A.overPlace((Math.atan2(own[1], own[0]) * 180) / Math.PI, (Math.asin(own[2] / Math.hypot(own[0], own[1], own[2])) * 180) / Math.PI, km, 0, -90, 58), true);
+    }, km);
+    const deepFrom = Date.now();
+    await over(410);
+    const deepCame = await page.waitForFunction(() => /Deep$/.test(String((window as any).__globe.renderer.drawnBy)), undefined, { timeout: 240000, polling: 200 }).then(() => true, () => false);
+    const deepAfter = (Date.now() - deepFrom) / 1000;
+    await sharp();
+    await picture('weather-near');
+    const deepBy = await page.evaluate(() => { const R = (window as any).__globe.renderer; return { by: String(R.drawnBy), programs: (R.programs() as Array<{ name: string; done: boolean | null }>).filter((P) => /Deep/.test(P.name)).map((P) => `${P.name} ${P.done === null ? '(the card cannot say)' : P.done ? 'prepared' : 'not prepared'}`) }; });
+    log(`close in (410 km up), the clouds' height: drawn by the programs of the kind ${deepBy.by}, ${deepAfter.toFixed(1)} s after the eye came close; ${deepBy.programs.join(', ')}`);
+    if (!deepCame || !/Deep$/.test(deepBy.by)) fail('close in, the clouds\' height was not drawn by its own programs');
+    await over(2.6 * 6371); await sharp();
     // (D1061) What each part of a drawing costs the card to prepare: the programs as they are and with a part left
     // out, each prepared alone while nothing else is asked of the card, and timed to the end. (Each with a number of
     // its own written into it, so that none is taken from a store of programs prepared before.)
@@ -344,6 +363,8 @@ try {
       return [
         `the Earth's scene ${time(E?.comp, 'o')}, without its clouds' fine shapes ${time(E?.comp, 'o', noFine)}`,
         `an invented planet's scene ${time(I?.comp, 'o')}, without its clouds' fine shapes ${time(I?.comp, 'o', noFine)}`,
+        // (D1083) The clouds' height is in the kinds' twins alone: what it costs the card beside the kind's own scene.
+        `an invented planet's scene with its clouds' height (its twin) ${time(scenes.get('inventedDeep')?.comp, 'o')}, the twin's air ${time(scenes.get('inventedDeep')?.air, 'oS')}`,
         `a hot world's scene ${time(H?.comp, 'o')}, without the glow in its air's steps ${time(H?.comp, 'o', noLoop)}, without the glow under its air ${time(H?.comp, 'o', noGlowUnder)}, without the glow's colour ${time(H?.comp, 'o', noGlowOf)}, without the ground's heat ${time(H?.comp, 'o', noHeatOf)}, without any of these ${time(H?.comp, 'o', (x) => noHeatOf(noGlowOf(noGlowUnder(noLoop(x)))))}`,
         `a hot world's air ${time(H?.air, 'oS')}, without the glow in its steps ${time(H?.air, 'oS', noLoop)}, without the glow under it ${time(H?.air, 'oS', noGlowUnder)}; the Earth's air ${time(E?.air, 'oS')}`,
       ];

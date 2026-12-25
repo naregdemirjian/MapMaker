@@ -3,6 +3,38 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1083. The clouds' height in programs of its own, given to the card when the eye first comes close (25 December 2026)
+
+**Why.** The Windows check of 24 December, 21:56 UTC (run 51674010718, on D1081's code, switched off) passed, but
+the scenes' programs took the card 6.1 to 7.1 s to prepare where the check before had 1.5 to 2.2 s, and the globe
+was ready after 11.8 s (4.7 to 8.9 before): Direct3D is long at the clouds' height (its loops, unrolled; a switch
+that is off saves nothing there). The mark: no kind's program more than a fifth longer than at run 51645510933.
+
+**What.** No kind's own programs hold the part `DEEP` any more: they are the programs from before the step (the
+Earth's to the letter but for three lines without effect). Three **twins** hold it: `inventedDeep`, `hotDeep`,
+`allDeep` (`DEEP_TWIN`), each its kind with the clouds' height, reading the same pictures. The renderer gives a twin
+to the card when a frame first comes close enough to want it (`cloudsNear`: some dot of the screen under 7.2 km), and
+draws with the kind's own programs until the card has it (the clouds meanwhile as before the step); then the view
+draws the picture again (`twinCame`, `twinWaits`). A still waits for the twin (a picture to keep shows the height
+from the first). A twin the card refuses is left out for good, with a word in the log. So the globe opens as fast
+as before, and the height comes in some seconds after the eye first comes close to an invented planet's clouds.
+
+**Checked.** The twins' programs are, letter for letter, the programs D1082's pictures and timings were made with;
+each kind's own program is the one from before the step with the picture's two layers read (1,800 letters more, no
+loop). The made weather's seven stills and two of an invented planet's: the same, dot for dot, as before this
+change. What is shown while the card prepares (the kit's `NO_TWIN=1`; three views looked at): the clouds with
+D1061's shapes, sound, a little thicker than before the step. Pace, a third run (now over before the step): the
+Earth 0.95 to 1.02; an invented planet on the move 1.03, 0.93, 1.11 (looking down from 2,500 km; 1.05 and 1.15
+before), at rest 1.02, 0.99, 1.33. Type check, the tests, the build. WINDOWS
+
+**A guess.** How the change-over looks on a real card: the clouds close in change once, some seconds after the eye
+first comes close to an invented planet's clouds (in the test browser the card cannot say when a program is
+prepared, so it is waited for there and the change-over was not seen).
+
+**For later steps.** Cloud code that is long to prepare (loops over a lattice's cells, a march with picture reads)
+belongs in the twins (`#ifdef DEEP`), never in a kind's own programs: the Windows check's log now names what the
+twin costs beside its kind.
+
 ### D1082. Clouds with height: on for invented planets; the real Earth's clouds stay its photograph's (25 December 2026)
 
 **Why.** Step 3d wound up at the user's word to finish: what is better than the shared copy and holds its pace goes
@@ -13,10 +45,10 @@ on, the rest stays out, and the open points are written down for a later session
   clouds as before): D1081's clouds with height where a dot of the screen is under 3.6 km wide, blended out to 7.2 km
   (at the user's map size: whole under some 5,500 km up, gone over 11,000). Its weather's picture is then 4,096 across
   with two layers (before: 8,192 with one).
-- **The real Earth's own clouds are as before, exactly.** Its program holds no line of the new code: a new part of a
-  scene's program, `DEEP`, is in the invented, hot and everything programs alone; the kit's trial of made weather over
-  the Earth's ground is drawn by the one with everything (`sceneOf`). D1061's shapes are the Earth's alone now (left
-  out where an invented planet's clouds have any of their height).
+- **The real Earth's own clouds are as before, exactly.** Its program holds no line of the new code: the clouds'
+  height is a part of a scene's program by itself, `DEEP` (in which programs: D1083); the kit's trial of made weather
+  over the Earth's ground is drawn by the program with everything (`sceneOf`). D1061's shapes are the Earth's alone
+  now (left out where an invented planet's clouds have any of their height).
 - **For the pace.** From afar the scene does none of the new work (`u_cloudNear`, set by the renderer when no dot can
   be close enough); where clouds have their height whole, the clouds as from afar and their shadow are not read. On
   the move: the picture read at whole levels; no rows, cells' order, groups or strands; low cloud and high sheet one

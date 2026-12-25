@@ -51,6 +51,8 @@ try {
   let look = '', world = '', tod = null;
   for (const s of JSON.parse(readFileSync(SHOTS, 'utf8'))) {
     if (process.env.ONLY && !process.env.ONLY.split(',').some((x) => s.name.startsWith(x))) continue;
+    // (D1083) NO_TWIN=1: the clouds' height as if the card had not prepared it yet (what is shown meanwhile).
+    if (process.env.NO_TWIN) await page.evaluate(() => { window.__globe.renderer.twinReady = () => false; });
     if (s.world && s.world !== world) { world = s.world; await page.getByTestId('globe-world-quick').selectOption(world); await wait(page, 3000); await ready(); }
     const want = s.look ?? 'photo';
     if (want !== look) { look = want; if (want !== 'opens' && await page.getByTestId('globe-look-quick').count()) { await page.getByTestId('globe-look-quick').selectOption(want); await ready(); } }
@@ -92,6 +94,7 @@ try {
       // (D1082) MOVING=1: the same view as the screen shows it, at rest and as it is drawn on the move (the quality
       // held at "quick"): two screenshots beside the still.
       await page.screenshot({ path: join(OUT, `${s.name}-rest.png`) });
+      log('at rest drawn by', await page.evaluate(() => { const R = window.__globe.renderer; return `${R.drawnBy}; the card ${R.programs().some((P) => P.done === null) ? 'cannot say' : 'says'} when a program is prepared`; }));
       await page.evaluate(() => window.__globe.set({ quality: 'quick' })); await wait(page, 3000);
       await page.screenshot({ path: join(OUT, `${s.name}-moving.png`) });
       await page.evaluate(() => window.__globe.set({ quality: 'auto' })); await ready();
