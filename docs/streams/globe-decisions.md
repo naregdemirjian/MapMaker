@@ -3,6 +3,47 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1166. A planet's rivers made without holding the page (25 December 2026)
+
+**Why.** What D1165 left: once a planet's land was there, its rivers were worked out in one go, the page held for 0.5 to 2.8 s;
+with the globe open too, when the project's small picture is taken. Map Studio's files, given to the Globe by the control room.
+
+**What.** Rivers and their bends (`rivers.ts`, `river-bends.ts`) are written as steps, run whole where they are needed at once, or
+in D1165's pieces. One part is reckoned in another way, its result the same: two numbers that came from sorting all the land's
+water are now found by counting it twice. In `river-cache.ts` one planet's rivers are made after another's (each takes some 60 MB
+meanwhile, a simulated planet's land in detail 250); of those a map asks for only the last wait (a date moving on asks at every
+step); who cannot wait finishes those under way and begins nothing twice. Exports, posters, vector and small pictures now say
+which frame they draw (`terrainFor`; `riversFor`, new, both in `export-driver.ts`), and wait for its rivers. A word changed in
+other areas' `poster.ts`, `locator.ts`, `svg-frame.ts`, `map-pictures.tsx`, `plan/small.ts`.
+
+**Measured** in the app as in D1165 (`overhaul/kit/held.mjs`; now: two runs each):
+
+| First opening | The page held in one go, before | The longest piece now | First piece to last, the page's other work between |
+|---|---|---|---|
+| Earth-like, map | 656 ms | 10 and 11 ms | 2.9 and 3.1 s |
+| Desert world, map | 1,932 ms | 9 and 9 ms | 3.2 and 2.7 s |
+| Earth-like, the globe first | 597 ms | 9 and 9 ms | 1.3 s |
+| Desert world, the globe first | 1,780 ms | 9 and 8 ms | 5.6 s |
+
+From one frame to the next while they are made: 17 to 18 ms (the middle one; nine in ten within 19, the longest 26); before, none
+came. The whole work, in Node: Earth-like 0.61 s (before 0.58), desert 1.53 (1.75), the Earth's land at 4,096 across 2.2 (2.5).
+
+**The same to the last byte**: 13 lands against sums made with the code before (`test/river-pieces.test.ts`: quick planets of four
+kinds; the real Earth as fine as a simulated planet's land today; with rain and without); sixteen faults put in on purpose were
+all caught. In the browser, old build against new: maps left, changed or sculpted while their rivers were made, a simulated planet
+today, long ago and after a date moving on, a poster, a vector picture, two films, three small pictures.
+
+**Found, and mended.** A simulated planet's small picture had no second try after its three seconds (`map-pictures.tsx`).
+
+**Left.** (1) The globe's own map picture ("Your map"), where a planet is opened there first, makes what is left of the rivers in
+one go, within a drawing of 5 to 7 s (0.1 to 0.5 s in three openings; in a fourth nobody had begun them: 1.6 s; before 0.8 and
+1.9): it gives a picture up whose date has moved on meanwhile and never asks for a first one again, so it may not wait longer.
+Tried in a copy, and right at rest, with History played and with the map changed all the while: `drawFlatMap` names frame 0 unless
+History plays, and goes on only while still wanted; `followMap` asks for a first picture too. Not built: 5b is at work there.
+(2) The first drawing of the rivers' lines, 0.09 and 0.2 s (`map-renderer.ts`), as before. (3) Rivers come onto a map one to three
+seconds after its land; before, the page stood still instead. (4) An old fault: a map changed again and again while the globe
+opens leaves "Your map" empty until the changes stop (39 s in a trial before, 36 now; with the lines above 15).
+
 ### D1165. A quick planet made without holding the page (25 December 2026)
 
 **Why.** A quick planet's map opened for the first time held the page again and again: its land in 22 pieces of 0.1 to 0.2 s (a
@@ -38,7 +79,7 @@ and the held page had held that clock too. A quick planet's now comes once it is
 
 **Not good enough.** With the globe open the heights come after 10 to 13.5 s here, before 4 to 6.5 (its sky, 0.35 s a frame in
 software, runs beside them now); the planet stands there about when it did, one sooner, one half a second later. Not seen on a
-card. Still in one go: a map's rivers, 0.5 to 1.0 s, a desert world's 1.8 to 2.8 (`mapRivers`), open to the same mend. While a
+card. Still in one go: a map's rivers, 0.5 to 1.0 s, a desert world's 1.8 to 2.8 (`mapRivers`; mended since, D1166). While a
 planet is made its map is bare sea and says nothing. **An old fault, not mended**: an export or a small picture of a planet's map
 not yet on the screen since the app opened is shaded a touch otherwise near the poles (D621's mark is set in `store.ts` only).
 

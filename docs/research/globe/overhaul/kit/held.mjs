@@ -2,13 +2,13 @@
 // as the browser records it, by function (a thousand samples a second), and the frames that came meanwhile. 25 seconds.
 // From the repository's root, after `node scripts/build.mjs` (ROOT: another built copy, to compare the two):
 //   node docs/research/globe/overhaul/kit/held.mjs 4841 '{"preset":"earthlike","seed":7}'
-// preset: one of the New map window's; view: "globe" opens the globe at once; palette: "mapcolour" gives the satellite
+// preset: one of the New map window's; view: "globe" opens the globe at once, look: "map" with the map laid on it; palette: "mapcolour" gives the satellite
 // colours; trace: false leaves the recording out (it slows the page a little) and gives the times alone.
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const ROOT = resolve(process.env.ROOT ?? join(import.meta.dirname, '../../../../..')), [PORT, ARGS] = process.argv.slice(2);
-const a = { preset: 'earthlike', seed: 7, view: 'terrain', palette: null, trace: true, W: 1916, H: 1118, ...JSON.parse(ARGS || '{}') };
+const a = { preset: 'earthlike', seed: 7, view: 'terrain', look: null, palette: null, trace: true, W: 1916, H: 1118, ...JSON.parse(ARGS || '{}') };
 const { startServer, launch, newPage, wait } = await import(pathToFileURL(join(ROOT, 'scripts/ui-shots/lib.mjs')).href);
 /** The work looked for, by the names its functions had before D1165 and have since. */
 const WORK = {
@@ -35,17 +35,18 @@ try {
   });
   await page.getByTestId('new-map-create').click();
   if (a.view === 'globe') await page.evaluate(() => window.__mapmaker.store.chooseView('globe'));
+  if (a.look) await page.getByTestId('globe-look-quick').selectOption(a.look);
   if (a.palette) await page.evaluate((palette) => { const m = window.__mapmaker, s = m.store; s.execute((w) => m.bench.commands.setWorldTerrain(w, s.spaceId, { palette })); }, a.palette);
-  const got = await page.evaluate(async (globe) => {
+  const got = await page.evaluate(async ([globe, look]) => {
     const h = window.__held, s = window.__mapmaker.store, t = { heights: 0, globe: 0 }, since = () => performance.now() - h.from;
     while (since() < 90_000 && !(t.heights && since() > t.heights + 6000 && (!globe || t.globe))) {
       if (!t.heights && [...s.planets.values()].some((v) => v !== 'making')) t.heights = since();
-      if (!t.globe && t.heights && document.querySelector('[data-testid=globe-panel]')?.dataset.ready === 'yes' && !document.querySelector('[data-testid=globe-invented-wait]')) t.globe = since();
+      if (!t.globe && t.heights && (!look || window.__globeMap?.().base) && document.querySelector('[data-testid=globe-panel]')?.dataset.ready === 'yes' && !document.querySelector('[data-testid=globe-invented-wait]')) t.globe = since();
       await new Promise((r) => setTimeout(r, 25));
     }
     h.on = false;
     return { ...t, frames: h.frames };
-  }, a.view === 'globe');
+  }, [a.view === 'globe', a.look]);
   const tasks = a.trace ? tasksOf(JSON.parse((await browser.stopTracing()).toString()).traceEvents) : [];
   console.log(`${a.preset} ${a.seed}: its heights there after ${s1(got.heights)} s${got.globe ? `, the planet on the globe after ${s1(got.globe)} s` : ''}; longest between two frames ${s1(Math.max(...got.frames.map((f) => f[1])))} s`);
   const mine = (t, names) => Math.max(0, ...t.by.filter(([f]) => names.includes(f)).map(([, ms]) => ms));
@@ -53,10 +54,12 @@ try {
     const of = tasks.filter((t) => mine(t, names)), ms = of.map((t) => mine(t, names)).sort((x, y) => y - x);
     if (of.length) console.log(`  ${name}: ${of.length} pieces, the longest ${ms.slice(0, 3).map((x) => x.toFixed(1)).join(', ')} ms, over 16 ms ${ms.filter((x) => x > 16).length}; ${s1(ms.reduce((x, y) => x + y, 0))} s of work in ${s1(of.at(-1).at + of.at(-1).ms - of[0].at)} s`);
   }
-  // The frames while the planet is made, those beside the page's other long work left out.
-  const making = (t) => mine(t, [...WORK['the land'], ...WORK['the colours']]) > 0, made = tasks.filter(making), other = tasks.filter((t) => !making(t) && t.ms > 12);
-  const gaps = got.frames.filter(([t, gap]) => made.length && t - gap >= made[0].at && t <= made.at(-1).at + made.at(-1).ms && !other.some((x) => x.at < t && x.at + x.ms > t - gap)).map((f) => f[1]).sort((x, y) => x - y);
-  if (gaps.length) console.log(`  from one frame to the next while it is made: ${gaps[gaps.length >> 1].toFixed(0)} ms (the middle one), nine in ten within ${gaps[Math.floor(gaps.length * 0.9)].toFixed(0)}`);
+  // The frames while the planet is made, and its rivers (D1166), those beside the page's other long work left out.
+  for (const [what, names] of [['it is', [...WORK['the land'], ...WORK['the colours']]], ['its rivers are', WORK['the rivers']]]) {
+    const making = (t) => mine(t, names) > 0, made = tasks.filter(making), other = tasks.filter((t) => !making(t) && t.ms > 12);
+    const gaps = got.frames.filter(([t, gap]) => made.length && t - gap >= made[0].at && t <= made.at(-1).at + made.at(-1).ms && !other.some((x) => x.at < t && x.at + x.ms > t - gap)).map((f) => f[1]).sort((x, y) => x - y);
+    if (gaps.length) console.log(`  from one frame to the next while ${what} made: ${gaps[gaps.length >> 1].toFixed(0)} ms (the middle one), nine in ten within ${gaps[Math.floor(gaps.length * 0.9)].toFixed(0)}, the longest ${gaps.at(-1).toFixed(0)}`);
+  }
   if (tasks.length) console.log('  the longest tasks of all:');
   for (const t of [...tasks].sort((x, y) => y.ms - x.ms).slice(0, 8)) console.log(`    ${t.ms.toFixed(0).padStart(5)} ms at ${s1(t.at)} s: ${t.by.filter(([f]) => !REACT.test(f)).slice(0, 9).map(([f, ms]) => `${f} ${ms.toFixed(0)}`).join(', ')}`);
 } catch (e) { console.log('FAILED', String(e?.stack ?? e).split('\n').slice(0, 6).join(' | ')); process.exitCode = 1; } finally {

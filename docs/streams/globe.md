@@ -372,8 +372,11 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   the switch to enlarged sizes stands in plain view. The page held while a quick planet is made (`src/terrain/`) was passed
   to the control room. Order as before: 5b (at work), the cause of D1084, 5c, 6b.
 - 25 December 2026, 05:00 UTC: **a quick planet is made without holding the page: done (D1165)**, the same to the last byte: its
-  land and colours in pieces of 8 ms (before 0.1 to 1.9 s in one go). **For 6b**: a map's rivers still hold it for 0.5 to 3 s
-  (`mapRivers`, Map Studio's), on the globe when the project's small picture is taken; the same mend is open to them.
+  land and colours in pieces of 8 ms (before 0.1 to 1.9 s in one go). Its map's rivers: the next line.
+- 25 December 2026, 06:42 UTC: **a planet's rivers are made without holding the page either: done (D1166)**, the same to the last
+  byte: pieces of 8 ms (before 0.5 to 2.8 s in one go). **For whoever is next in `globe-map.ts` and `globe-state.ts`**: "Your map" on
+  a planet opened there first still makes what is left of its rivers in one go (0.1 to 1.6 s); the few lines that mend it were
+  tried and are described in D1166 ("Left").
 
 ## What the user asked for
 
