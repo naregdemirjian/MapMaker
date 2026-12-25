@@ -33,9 +33,9 @@ a **simulated** planet never had the mark, shown or not (its heights are made an
 **What.** The frame itself marks a planet's heights as it takes them (`frameSetup`, `export-driver.ts`, one line): every export,
 poster, small picture, and the map laid on the globe go through it. The Earth, now or long ago, is left as it was.
 
-**Measured.** The same still before and after its map was shown: no pixel differs. Away from the
-poles nothing changed: stills at 5° and 50° N the same to the last pixel in the app before and now, and of a whole map only what
-lies beyond 58° north and south differs.
+**Measured.** The same still before and after its map was shown: no pixel differs. Away from the poles nothing changed:
+stills at 5° and 50° N the same to the last pixel in the app before and now, and of a whole map only what lies beyond 58°
+north and south differs.
 
 **Tested**: `test/planet-pole-shading.test.ts`. **Not mended, and not asked**: a planet whose land has been shaped by hand has
 the dots still, on screen as in exports alike (the shaped heights are a copy without the mark).
@@ -60,11 +60,11 @@ the globe: its climate's numbers (24 °C colder than the Earth) leave 3 °C at t
 map's own dark brown (as dark as the Earth's forests), which the blue of the air turned grey. (D4024 had called the first no
 fault of the colours; the user's map is ice, so it is.)
 
-**What.** The two kinds have a ground of their own, seen from space (`landClimateOf`, `biomes.ts`), the same in both looks: an
-Ice planet's land the ice of its own map; a Volcanic one's lava, dark low down, rusted red above, three times as light as
-before (2.4 times on the globe). Seven tones of it tried in the app on the globe and the flat map: darker ones were mauve under the clouds, more orange
-ones loud on the map. Their maps' own looks ("Ice", "Volcanic"), heights, rivers and weather are untouched. The globe opens
-both as photographed now, like the other quick planets (`PHOTO_LATER` is empty).
+**What.** The two kinds have a ground of their own, seen from space (`landClimateOf`, `biomes.ts`), the same in both looks:
+an Ice planet's land the ice of its own map; a Volcanic one's lava, dark low down, rusted red above, three times as light as
+before (2.4 times on the globe). Seven tones of it tried in the app on the globe and the flat map: darker ones were mauve
+under the clouds, more orange ones loud on the map. Their maps' own looks ("Ice", "Volcanic"), heights, rivers and weather
+are untouched. The globe opens both as photographed now, like the other quick planets (`PHOTO_LATER` is empty).
 
 **Kept planets.** A kept Ice or Volcanic planet shows this in these looks (colours are not kept, D341); every other kind has
 the climate it had, so the same picture to the last byte (`test/planet-land-from-space.test.ts`; the Globe's sums in
