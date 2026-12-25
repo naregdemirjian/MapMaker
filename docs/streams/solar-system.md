@@ -7,7 +7,13 @@ Branch `claude/solar-system` · decisions in `docs/streams/solar-system-decision
 Kept true by the area's sessions at the end of every step: what is done, what is next, what waits for the user.
 
 - 22 December 2026: **the side-by-side view laid out anew (D5000)** and **the orbits true to scale set right (D5001): done
-  and joined.** Nothing else started; the next number is D5002.
+  and joined.**
+- 25 December 2026: **three small faults mended and joined**: Jupiter's moons at their true places (D5002), nothing over
+  another thing in an own solar system's bar (D5003), a linked planet's map offered its system's light, year and size (D5004).
+  Nothing else started; the next number is D5005.
+- Seen and left, for whoever takes them up: the nine other moons start at made-up places, four of them a steady angle off that
+  one number each would set right (the numbers: D5002). Galaxy maps': in the smallest window "Other star systems" lies partly
+  under "Looks…".
 - Waits for the user: nothing.
 
 ## What the user asked for
@@ -24,13 +30,15 @@ In the user's words, added to as they give the tasks.
   overhaul. Make sure it looks perfect." Done: D5000.
 - 22 December 2026, told that planets closed in on are drawn too large in the Orbits view with true sizes, and asked whether
   to set that right too: "Correct the orbits". Done: D5001.
+- 25 December 2026, after a list of small faults was shown: "Fix the mistakes". Done: D5002 to D5004.
 
 ## What is yours
 
 `src/space/solar.ts`, `solar-row.ts`, `row-drawing.ts`, `row-names.ts`, `own-system.ts`, `planet-photos.ts`, `exoplanets.ts`,
 `sky-look.ts`;
 `src/domain/own-system.ts`; `src/ui/components/SolarRow.tsx`, `OwnSystem.tsx`, `SkyLook.tsx`; `src/ui/own-drag.ts`;
-`data/solar-textures/`; `test/solar`, `solar-orbits`, `solar-row`, `own-system`, `own-drag`, `planet-photos`, `exoplanets`, `sky-look`, `space`.
+`data/solar-textures/`; `test/solar`, `solar-orbits`, `solar-row`, `own-system`, `own-linked`, `own-bar`, `own-drag`, `planet-photos`,
+`exoplanets`, `sky-look`, `space`.
 
 New files of the area are yours too: name them so that it shows.
 
@@ -65,3 +73,11 @@ What a later session of the area must know (in place of `docs/DEVELOPMENT.md`).
 - **The orbits (D5001)**: a line of an orbit starts at its body (`orbitTurns`): draw any new one so, or it passes the body by
   when closed in on. True to scale (`Star.radius`), how large a body is on the screen comes from `trueRadius` alone, and what is
   drawn round or beside it from `DrawnStar.disc`. To measure it in the app: `kit/orbits.mjs`.
+- **The moons (D5002)**: one set of numbers in `solar.ts` for the map and the globe. To hold every body against NASA's places on
+  any dates: `kit/jpl.mjs` (6 seconds).
+- **The bar over a map of space (D5003)** stands inside a wrapper (`.on-map`), but not on every map: a rule that sets it aside
+  must name both forms, as `test/own-bar.test.ts` checks.
+- **A planet's map and its system (D5004)**: the map takes from the system when it is made (`definitionForBody`) and when the
+  user presses the button (`bodyNews` says what differs, `takeFromSystem` takes it), never by itself. Anything new the system is
+  to give goes into the first two. Where another light is given to a planet, read its kept land first (`simFoundation` with
+  `keptOnly`): so it stays also for planets of older versions.

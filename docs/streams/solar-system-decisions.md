@@ -3,6 +3,31 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D5000. The rules: `docs/STREAMS.md`.
 
+## D5004 (25 December 2026): a linked planet's map is offered its system's light, year and size
+
+**Why.** The user: "Fix the mistakes". Seen in the app: a planet's map takes its star, its orbit and its size from the system
+once, when it is made. With the star made a red dwarf the system said of the planet "0.014 times what the Earth gets", 667
+days; its map kept a Sun and 365 days, and nothing said so. Only the link's name followed, and in the globe's sky the suns (the
+strength of their light goes with the climate there, D1120).
+
+**What** (`src/domain/own-system.ts`, `OwnSystem.tsx`; its two places in `Links.tsx`, a switch in `planet-engine.ts`; nothing of
+the Planet Studio).
+- On the planet's map, under "Links to other maps": "In Home its light and year are different.", with the button "Make its
+  climate again". At the planet in the system, under "Map of its own": "Made with a different light and year.", the same button.
+- Pressed, the map takes the system's star, distance, stretch and year: temperature, seas, climate and colours are made again.
+  The land stays, also one an older version made; so does what was set in the Planet Studio (tilt, day, air, water).
+- Another size has its own line and button, "Make new land at this size", since it gives other coasts. For a giant it is greyed,
+  with the reason.
+- Each is one step of Undo. Not pressed, nothing of the map changes. A moon's map goes by its planet's star and orbit.
+
+**Checked** in the test browser, on the map, on the globe and in the system. The land's heights are the same to the last bit
+and no history is simulated again; it takes 5 seconds, a new size 22; after Undo the map is the same pixel for pixel. Pressed
+in the system and the map opened only after a new start: the same land. Test: `test/own-linked.test.ts` (it fails with the mend
+broken three ways). Pictures: `docs/research/solar-system/linked-planet-before-and-now.jpg`.
+
+**To know.** Land in detail has to be made again after another light (the button's hint says so). The line also shows on a map
+given another star in the Planet Studio on purpose. A difference under a fifth of a per cent is not said.
+
 ## D5003 (25 December 2026): an own solar system's bar: nothing over another thing
 
 **Why.** The user: "Fix the mistakes". Seen in the app at six window sizes, 1,916 to 1,000 wide: the ≡ lay over two thirds of
