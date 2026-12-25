@@ -60,13 +60,19 @@ export const TRUE_MARKS: Array<{ id: string; name: string; stops: number; hint: 
   { id: 'lights', name: 'City lights', stops: 15, hint: 'Set for a city at night: its lights and the bright stars show, anything sunlit is burnt out' },
   { id: 'starlight', name: 'Starlight', stops: 20, hint: 'Set for the night sky: the stars and the Milky Way show' },
 ];
-/** (D1001) How bright it is on a world, in words: "Light here: 315,000 × the Earth's sunlight". */
-export function lightText(S: number): string {
+/**
+ * (D1001) How bright it is on a world, in words: "Light here: 315,000 × the Earth's sunlight". (D1120) `suns`: the light
+ * from each of its suns, the strongest first, where it has two or more: "Light here, two suns: 0.81 and 0.19 × the
+ * Earth's sunlight"; more than four are not told apart.
+ */
+export function lightText(S: number, suns?: readonly number[]): string {
   if (!(S > 0) || !Number.isFinite(S)) return '';
-  if (Math.abs(S - 1) < 0.005) return 'Light here: the Earth’s sunlight';
   const sig = (x: number, n: number) => { const p = Math.pow(10, n - 1 - Math.floor(Math.log10(x))); return Math.round(x * p) / p; };
-  if (S >= 0.1) return `Light here: ${sig(S, S >= 100 ? 3 : 2).toLocaleString('en-GB', { maximumFractionDigits: 2 })} × the Earth’s sunlight`;
-  return `Light here: 1/${sig(1 / S, 2).toLocaleString('en-GB')} of the Earth’s sunlight`;
+  const said = (x: number) => (x >= 0.1 ? sig(x, x >= 100 ? 3 : 2).toLocaleString('en-GB', { maximumFractionDigits: 2 }) : x > 0 ? `1/${sig(1 / x, 2).toLocaleString('en-GB')}` : '0');
+  const n = suns?.length ?? 0, here = n > 1 ? `Light here, ${['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][n - 2] ?? n} suns:` : 'Light here:';
+  if (suns && n > 1 && n <= 4) return `${here} ${suns.slice(0, -1).map(said).join(', ')} and ${said(suns[n - 1])} ${suns[0] >= 0.1 ? '×' : 'of'} the Earth’s sunlight`;
+  if (Math.abs(S - 1) < 0.005) return `${here} the Earth’s sunlight`;
+  return `${here} ${said(S)} ${S >= 0.1 ? '×' : 'of'} the Earth’s sunlight`;
 }
 
 /** (D447) The worlds the globe shows: the Earth, the other planets (as the Space maps' pictures show them), or one invented. */
@@ -206,6 +212,8 @@ export interface Stats {
   drawn: number;
   /** (D1001) The light the world shown gets from its star (the Earth's sunlight 1), and how far the eye has opened in the dark (stops). */
   light: number; eyeStops: number;
+  /** (D1120) The light from each of its suns, the strongest first, where the globe shows it with two or more. */
+  suns?: number[];
   /** (D1007) The card is preparing the drawing of a kind of world shown for the first time: nothing of it is drawn yet. */
   preparing?: boolean;
 }

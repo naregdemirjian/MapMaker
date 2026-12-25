@@ -131,14 +131,16 @@ try {
       const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
       const ctx = c.getContext('2d')!; ctx.drawImage(img, 0, 0);
       const d = ctx.getImageData(0, 0, c.width, c.height).data;
-      // (pale: light and nearly without colour, as cloud is.)
+      // (pale: light and nearly without colour, as cloud is. sides: the picture's left half and its right one (D1120): its
+      // bright pixels, and how red its lit ones are against how blue.)
       let lit = 0, blue = 0, bright = 0, pale = 0;
+      const sides = [{ bright: 0, r: 0, b: 1 }, { bright: 0, r: 0, b: 1 }];
       for (let i = 0; i < d.length; i += 4) {
-        const sum = d[i] + d[i + 1] + d[i + 2];
-        if (sum > 90) lit++; if (sum > 700) bright++; if (d[i + 2] > 60 && d[i + 2] > d[i] * 1.3) blue++;
+        const sum = d[i] + d[i + 1] + d[i + 2], side = sides[(i / 4) % c.width < c.width / 2 ? 0 : 1];
+        if (sum > 90) { lit++; side.r += d[i]; side.b += d[i + 2]; } if (sum > 700) { bright++; side.bright++; } if (d[i + 2] > 60 && d[i + 2] > d[i] * 1.3) blue++;
         if (sum > 480 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) < 40) pale++;
       }
-      return { lit, blue, bright, pale, n: c.width * c.height };
+      return { lit, blue, bright, pale, n: c.width * c.height, sides: sides.map((x) => ({ bright: x.bright, red: x.r / x.b })) };
     }, shot);
   };
   /** The sharp frame drawn, and the eye's camera settled on it (D1001: its meter read back from the card). */
@@ -237,6 +239,38 @@ try {
     if (!(lg.S > 3e5) || giant.lit / giant.n < 0.3) fail('the giant star is not in the picture');
     // (D1006) Its face burnt out to white, its light spilt through the glow's copies carried on (their own passes).
     if (giant.bright / giant.n < 0.1) fail('the giant star\'s face is not burnt out to white');
+    /**
+     * (D1120) The planet with two suns: a white one, and an orange giant farther out that gives it about as much light,
+     * `wide` degrees from the first in its sky. The further sun's light and shadows, the suns' faces and glares are in
+     * programs of a kind of their own, given to the card when the app hands the globe a system of two stars or more;
+     * until the card has them the planet is drawn with all its light from one star.
+     */
+    const twoSuns = (wide: number, mayGlow = false) => page.evaluate(([wide, mayGlow]) => {
+      const AU = 149597870.7, a = (wide * Math.PI) / 180;
+      (window as any).__globe.setSystem({
+        stars: [{ id: 1, name: 'White', lightSun: 1, teffK: 7342, seed: 3 }, { id: 2, name: 'Orange', lightSun: 36, teffK: 4000, seed: 5 }],
+        bodies: [], home: 0, up: [0, 0, 1], mains: [1],
+        places: () => new Map([[0, [0, 0, 0]], [1, [1.4 * AU, 0, 0]], [2, [8.4 * AU * Math.cos(a), 8.4 * AU * Math.sin(a), 0]]]),
+      }, mayGlow);
+    }, [wide, mayGlow] as const);
+    /** The eye over the place halfway between its suns' (up 90: straight over it), or where the two stand `up` degrees over the horizon and before it, looked at from low orbit. */
+    const between = (km: number, up: number, pitch: number, fov: number) => page.evaluate(async ([km, up, pitch, fov]) => {
+      const A = await import(new URL('globe3d.js', document.baseURI).href), g = (window as any).__globe, deg = Math.PI / 180;
+      const f = g.frame(640, 360), m = f.planet.frame as number[], unit = (v: number[]) => v.map((x) => x / Math.hypot(v[0], v[1], v[2]));
+      const own = (p: number[]) => unit([0, 3, 6].map((r) => m[r] * p[0] + m[r + 1] * p[1] + m[r + 2] * p[2]));
+      const [a, b] = [f.sun.p as number[], f.suns.lights[0].to as number[]].map(own), mid = unit(a.map((x, i) => x + b[i]));
+      // (Off the two suns' own plane, so that one is not over the other.)
+      const n = unit([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]), over = mid.map((x, i) => x * Math.sin(up * deg) + n[i] * Math.cos(up * deg));
+      const lon = Math.atan2(over[1], over[0]), lat = Math.asin(over[2]);
+      const east = [-Math.sin(lon), Math.cos(lon), 0], north = [-Math.sin(lat) * Math.cos(lon), -Math.sin(lat) * Math.sin(lon), Math.cos(lat)], dot = (x: number[], y: number[]) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+      g.goTo(A.overPlace(lon / deg, lat / deg, km, Math.atan2(dot(mid, east), dot(mid, north)) / deg, pitch, fov), true);
+    }, [km, up, pitch, fov] as const);
+    /** Until the picture is drawn by a kind's own programs: how long it took, in seconds (null: it was not). */
+    const drawnBy = async (kind: string) => {
+      const from = Date.now();
+      const came = await page.waitForFunction((k) => (window as any).__globe.renderer.drawnBy === k, kind, { timeout: 240000, polling: 200 }).then(() => true, () => false);
+      return came ? (Date.now() - from) / 1000 : null;
+    };
     // (D1010) The drawing of hot ground asked for before any is shown, as the app does for a planet that may glow: the
     // card prepares it while other pictures are drawn.
     await page.evaluate(() => (window as any).__globe.expectHeat());
@@ -268,6 +302,18 @@ try {
     log(`a planet whose ground glows, its night side: ${((100 * hot.lit) / hot.n).toFixed(1)}% lit, the glow ${told.shown}; drawn ${((Date.now() - hotFrom) / 1000).toFixed(1)} s after it was asked for; programs: ${told.programs.filter((x) => /\(/.test(x)).join(', ')}`);
     if (told.shown !== 'on' || !told.programs.includes('scene (hot)') || !told.programs.includes('air (hot)')) fail('the hot kind of world was not drawn by its own programs');
     if (hot.lit / hot.n < 0.12) fail('the planet\'s glowing ground is not in the picture');
+    // (D1120) The same world between two suns: the hot kind's own programs with the further suns.
+    await twoSuns(130, true);
+    const hotSuns = await drawnBy('hotSuns');
+    if (hotSuns === null) fail('a hot world of two suns was not drawn by its own programs');
+    else {
+      const from = await page.evaluate(() => (window as any).__globe.view);
+      await between(2.6 * 6371, 90, -90, 58); await sharp();
+      const both = await picture('two-suns-hot');
+      log(`a hot world between two suns: drawn by its own programs ${hotSuns.toFixed(1)} s after they were asked for; ${((100 * both.lit) / both.n).toFixed(1)}% lit; its left half's red against blue ${both.sides[0].red.toFixed(2)}, its right half's ${both.sides[1].red.toFixed(2)}`);
+      await page.evaluate((v) => (window as any).__globe.goTo(v, true), from);
+    }
+    await page.evaluate(() => (window as any).__globe.setSystem(null)); await sharp();
     await page.evaluate(() => (window as any).__globe.set({ heatGlow: 0 })); await sharp();
     const cold = await picture('glow-off');
     log(`the same with the glow off: ${((100 * cold.lit) / cold.n).toFixed(1)}% lit`);
@@ -343,6 +389,22 @@ try {
       if (!deepCame || !/Deep$/.test(deepBy.by)) fail('close in, the clouds\' height was not drawn by its own programs');
       await over(2.6 * 6371); await sharp();
     }
+    // (D1120) The planet with its weather between two suns: whole, its day golden on one side and white on the other; and
+    // from low orbit with both suns before the eye, each with its own glare. Then one star again.
+    await twoSuns(130);
+    const cloudSuns = await drawnBy('inventedSuns');
+    if (cloudSuns === null) fail('a planet of two suns was not drawn by its own programs');
+    else {
+      await between(3.2 * 6371, 90, -90, 58); await sharp();
+      const far = await picture('two-suns-far'), reds = far.sides.map((x) => x.red).sort((x, y) => x - y);
+      await twoSuns(24); await between(320, 9, -12, 58); await sharp();
+      const near = await picture('two-suns-near'), told = await page.evaluate(() => (window as any).__globe.light().text as string);
+      log(`a planet of two suns: drawn by its own programs ${cloudSuns.toFixed(1)} s after they were asked for; from afar its halves' red against blue ${reds.map((x) => x.toFixed(2)).join(' and ')}, ${((100 * far.lit) / far.n).toFixed(1)}% lit, ${((100 * far.pale) / far.n).toFixed(1)}% pale; from low orbit ${near.sides[0].bright} bright pixels on the left, ${near.sides[1].bright} on the right; it says "${told}"`);
+      if (far.lit / far.n < 0.1 || reds[1] < 1.12 * reds[0]) fail('the two suns\' days are not of two colours');
+      if (Math.min(near.sides[0].bright, near.sides[1].bright) < 150) fail('the two suns are not both in the picture');
+      await page.evaluate(() => (window as any).__globe.setSystem(null));
+      await over(2.6 * 6371); await sharp();
+    }
     // (D1061) What each part of a drawing costs the card to prepare: the programs as they are and with a part left
     // out, each prepared alone while nothing else is asked of the card, and timed to the end. (Each with a number of
     // its own written into it, so that none is taken from a store of programs prepared before.)
@@ -369,6 +431,8 @@ try {
         `an invented planet's scene ${time(I?.comp, 'o')}, without its clouds' fine shapes ${time(I?.comp, 'o', noFine)}`,
         // (D1083) The clouds' height is in the kinds' twins alone: what it costs the card beside the kind's own scene.
         `an invented planet's scene with its clouds' height (its twin) ${time(scenes.get('inventedDeep')?.comp, 'o')}, the twin's air ${time(scenes.get('inventedDeep')?.air, 'oS')}`,
+        // (D1120) And the further suns, in kinds of their own.
+        `an invented planet's scene with further suns ${time(scenes.get('inventedSuns')?.comp, 'o')}, its air ${time(scenes.get('inventedSuns')?.air, 'oS')} (the air with one star ${time(I?.air, 'oS')}); a hot world's with further suns ${time(scenes.get('hotSuns')?.comp, 'o')}, its air ${time(scenes.get('hotSuns')?.air, 'oS')}`,
         `a hot world's scene ${time(H?.comp, 'o')}, without the glow in its air's steps ${time(H?.comp, 'o', noLoop)}, without the glow under its air ${time(H?.comp, 'o', noGlowUnder)}, without the glow's colour ${time(H?.comp, 'o', noGlowOf)}, without the ground's heat ${time(H?.comp, 'o', noHeatOf)}, without any of these ${time(H?.comp, 'o', (x) => noHeatOf(noGlowOf(noGlowUnder(noLoop(x)))))}`,
         `a hot world's air ${time(H?.air, 'oS')}, without the glow in its steps ${time(H?.air, 'oS', noLoop)}, without the glow under it ${time(H?.air, 'oS', noGlowUnder)}; the Earth's air ${time(E?.air, 'oS')}`,
       ];

@@ -15,7 +15,7 @@ import { flatToLonLat, pictureSize, holds, inBox, mapNext } from './globe-boxes.
 import { calendarNow } from './calendar-now.ts';
 import { store } from './store.ts';
 import { saveToExports } from './save-export.ts';
-import { inventedNow, openMayGlow, openSpec } from './globe-planet.ts';
+import { inventedNow, openMayGlow, openSpec, openSystem } from './globe-planet.ts';
 import { cloudHeight, cloudWidthAsked, ownClouds } from './globe-weather.ts';
 import { bareMap } from './globe-paint.ts';
 import { photoFirst } from './globe-heat.ts';
@@ -207,6 +207,7 @@ function letOthersGo(v: GlobeView, own: boolean): void {
       v.goToPreset('photo', true);
     }
   }
+  if (own) v.setSystem(openSystem(), openMayGlow());
   if (own && openMayGlow()) v.expectHeat();
 }
 /** The map the globe was last opened for. */
@@ -502,6 +503,7 @@ async function refreshInvented(): Promise<boolean> {
   const v = view;
   if (!v || !state.ready || state.settings.world !== 'invented') return false;
   const now = inventedNow();
+  v.setSystem(openSystem(), openMayGlow());
   if (!now.ready) {
     setInvented({ problem: now.problem, waiting: now.waiting, ...(now.problem ? { name: '' } : {}) });
     if (now.problem) v.setInvented(null);
