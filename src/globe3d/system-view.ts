@@ -43,6 +43,8 @@ export type Space = Pick<SystemOf, 'stars' | 'bodies' | 'places'> & {
   starR?(id: number): number | undefined;
   /** Every world as well lit as the Earth, wherever it stands: with sizes enlarged the distances are drawn together, so their light would be no truth either, and the far worlds would lie in the dark beside the near ones. For the same reason no world then lights another or throws a shadow on it (the drawing leaves both out). */
   even?: boolean;
+  /** Nothing is in it yet: then nor is the light lent to it seen. */
+  empty?: boolean;
 };
 /** One body of a space for what goes by size and place alone: a star, or a ball. */
 export interface Disc { id: number; at: Vec3; R: number; star: boolean }
@@ -148,7 +150,7 @@ export function roundAbout(sp: Space, w: World, st: Stand, time: number): { worl
 }
 
 /** A speck without ground or air, for the drawing where no world is drawn in full: its axes are the system's, always. */
-const SPECK: World = { ...inventedWorld({ name: '', R: 1, tiltDeg: 0, dayHours: 24, yearDays: 365, au: 1, locked: false, pressureBar: 0, gravityEarth: 1, scaleHeightKm: 8, star: { lightSun: 1, teffK: 5772, S: 1, seed: 1 } }), axes: () => ({ frame: SAME, pole: NORTH }) };
+export const SPECK: World = { ...inventedWorld({ name: '', R: 1, tiltDeg: 0, dayHours: 24, yearDays: 365, au: 1, locked: false, pressureBar: 0, gravityEarth: 1, scaleHeightKm: 8, star: { lightSun: 1, teffK: 5772, S: 1, seed: 1 } }), axes: () => ({ frame: SAME, pole: NORTH }) };
 /**
  * Open space: a speck a little behind the camera, never in the picture, about which everything in the space stands as a
  * star or a ball. So no world, no star in particular and no planet at all need be there: between two worlds, before a body
@@ -231,8 +233,10 @@ export interface Flight {
   seconds: number;
   /** The camera's place at both ends: from the body's middle, on its own turning axes (km); from the system's middle where there is no body. */
   off0: Vec3; off1: Vec3;
-  /** How the camera looks at even steps of its time, its lens at both ends, and which way is up as it comes in. */
+  /** How the camera looks at even steps of its time, its lens at both ends, and which way is up at the end. */
   looks: Quat[]; fov0: number; fov1: number; up1: Vec3;
+  /** Between which shares of its time the look goes over from what it leaves to what it comes to, and how much wider the lens is then (1: not). */
+  over: [number, number]; wide: number;
   /** What it looks at as it comes in, where that is no body: a place (km, the system's axes). */
   aim: Vec3;
   way: Way;
@@ -362,34 +366,48 @@ const PASS = 1.8, PASS_STAR = 2.2;
 
 /** How large a body looks (dots across half of it) from a place through a lens, in a picture as wide as the user's map: whether its turning by is noticed. */
 const dotsFrom = (p: Vec3, d: Pick<Disc, 'at' | 'R'>, fov: number): number => { const km = len(sub(p, d.at)); return ((d.R / Math.max(km, 1.001 * d.R)) * 958) / Math.tan((fov * RAD) / 2); };
-/** The camera's turning after what it comes to counts as way: so many degrees as much as coming as near again to it by its own distance. */
+/** The camera's turning after what it looks at counts as way: so many degrees as much as coming as near again to it by its own distance. */
 const TURN_LENGTH = 11;
+/** (D1169) Where nothing on the way is larger than a few dots across its half (`POINTS`: from, to), a step of the way counts for so much only: that stretch, half of the way between two planets, goes by in under a second. */
+const POINTS: [number, number] = [3, 16], QUICK = 0.3;
+
+/**
+ * (D1169) The look goes over from the one end to the other where both look as large, or the one no more than a point. How far apart they stand there (degrees):
+ * under the first they are in one picture, past the second there would be only sky for a while; what that weighs in the choice
+ * of a way, unless both are still large there (dots across half of them).
+ */
+const TOGETHER = [72, 150], EMPTY = 5, STILL_LARGE = [40, 160];
 
 /** The steps a way is looked at in: closer together at its ends, where it winds. */
 const finer = (x: number): number => 0.4 * x + 0.6 * x * x * (3 - 2 * x);
 /**
- * What a way comes to: its length by the distance to whatever is nearest and by how the camera turns after what it comes
- * to (`aim`), once that is more than a dot; told at each of its parts; and how clear it is of everything (1 and more: as it
+ * What a way comes to: its length by the distance to whatever is nearest and by how the camera turns after what it looks
+ * at (what it leaves, then what it comes to, `aim`), where that is more than a dot; told at each of its parts; and how clear it is of everything (1 and more: as it
  * should be; `bare`: under 1 it goes through something).
  */
-function walk(way: Way, e: Ends, ids: readonly number[], discs: readonly Disc[], parts: number, need: ReadonlyMap<number, number>, aim: Pick<Disc, 'at' | 'R'>, fov: number): { length: number; at: number[]; clear: number; bare: number } {
-  let length = 0, clear = Infinity, bare = Infinity, was = e.p0, saw = sub(aim.at, was);
+function walk(way: Way, e: Ends, ids: readonly number[], discs: readonly Disc[], parts: number, need: ReadonlyMap<number, number>, aim: Pick<Disc, 'at' | 'R'>, fov: number): { length: number; at: number[]; clear: number; bare: number; empty: number } {
+  const left = e.A && e.B ? discs.find((d) => d.id === ids[0]) : undefined;
+  let length = 0, clear = Infinity, bare = Infinity, empty = 0, over = !left, was = e.p0;
   const at = [0];
   for (let i = 1; i <= parts; i++) {
     const p = placeOn(way, e, finer(i / parts)), mid = scale(add(p, was), 0.5);
-    let near = Infinity;
+    let near = Infinity, large = 0;
     for (const d of discs) {
       const r = passes(sub(was, d.at), sub(p, d.at)) / d.R, k = need.get(d.id)!;
       near = Math.min(near, gap(mid, d));
+      if (!d.star || ids.includes(d.id)) large = Math.max(large, dotsFrom(mid, d, fov));
       clear = Math.min(clear, r / k);
       bare = Math.min(bare, ids.includes(d.id) ? r / k : r);
     }
-    const see = sub(aim.at, p), seen = Math.min(1, dotsFrom(mid, aim, fov) / 12);
-    length += Math.hypot(len(sub(p, was)) / near, (seen * apart(saw, see)) / (TURN_LENGTH * RAD));
+    // (What it looks at: the one it leaves, until the look has gone over.)
+    const on = over || !left ? aim : left, seen = Math.min(1, dotsFrom(mid, on, fov) / 12), turned = apart(sub(on.at, was), sub(on.at, p));
+    const step = Math.hypot(len(sub(p, was)) / near, (seen * turned) / (TURN_LENGTH * RAD));
+    length += step * (QUICK + (1 - QUICK) * smooth(POINTS[0], POINTS[1], large));
+    if (!over && left) { const dots = dotsFrom(mid, aim, fov); const had = dotsFrom(mid, left, fov); if (dots >= had || had < 10) { over = true; empty = smooth(TOGETHER[0] * RAD, TOGETHER[1] * RAD, apart(sub(left.at, mid), sub(aim.at, mid))) * (1 - smooth(STILL_LARGE[0], STILL_LARGE[1], dots)); } }
     at.push(length);
-    was = p; saw = see;
+    was = p;
   }
-  return { length, at, clear, bare };
+  return { length, at, clear, bare, empty };
 }
 
 /** Reads a rising list at a place between its entries, smoothly (Fritsch and Carlson's cubics: it never turns back). */
@@ -409,6 +427,27 @@ export interface Goal {
   /** Outside: what it looks at (km; the system's middle where none is told). */
   aim?: Vec3;
 }
+/**
+ * (D1169) How a flight between two worlds far from each other climbs out of the one and comes down to the other: over the
+ * north, leaning to the side their star lights, so far (`CLIMB`, degrees) that from the middle of it the two stand no farther
+ * apart than one picture shows. Null: they are near each other, or one of them is none.
+ */
+export function climbOf(c: Course, from: number, to: number, time: number): { bow: number; side: number; come: Vec3 } | null {
+  const a = from ? c.stand(from, time) : null, b = to ? c.stand(to, time) : null, v = a && b && sub(a.at, b.at), D = v ? len(v) : 0;
+  if (!a || !b || !v || D < FAR_APART * Math.max(a.R, b.R)) return null;
+  const d = scale(v, 1 / D), n = aside(d), s = cross(d, n), at = c.space.places(time);
+  let sun: Vec3 | null = null, most = 0;
+  for (const x of c.space.stars) { const p = x.id !== to && at.get(x.id), w = p && sub(p, b.at), l = w ? x.lightSun / dot(w, w) : 0; if (w && l > most) { most = l; sun = w; } }
+  const side = sun ? clamp(Math.atan2(dot(sun, s), dot(sun, n)), -LEAN * RAD, LEAN * RAD) : 0, bow = CLIMB * RAD;
+  return { bow, side, come: add(scale(d, Math.cos(bow)), scale(add(scale(n, Math.cos(side)), scale(s, Math.sin(side))), Math.sin(bow))) };
+}
+const CLIMB = 100, LEAN = 55, FAR_APART = 300, MID_FOV = 84;
+/** From where the camera comes in to a body, for the place over it a flight ends at (`goalAt`'s `eye`). */
+export function comesFrom(c: Course, from: number, to: number, eye: Vec3, time: number): Vec3 {
+  const up = climbOf(c, from, to, time), b = up && c.stand(to, time);
+  return up && b ? add(b.at, scale(up.come, 1000 * b.R)) : eye;
+}
+
 /** The view from outside (`outsideCam`) as a flight's end. */
 export const outsideGoal = (c: Cam): Goal => ({ id: 0, off: c.eye, up: c.up, fov: c.fov, aim: add(c.eye, scale(c.fwd, Math.max(-dot(c.eye, c.fwd), 0.1 * len(c.eye)))) });
 
@@ -441,10 +480,10 @@ export function goalAt(c: Course, id: number, eye: Vec3, time: number, aspect: n
         if (km < far && off < wide + mine) cost += 8;
         if (o.star && off < half * aspect + wide) cost += 3;
         // (Its planet beside it: whole or in part in the picture, not behind it.)
-        if (o === parent && km > far && wide > 0.012 && off + wide > mine * 1.15 && off - wide < half * aspect * 0.8) cost -= 0.5 * Math.min(1, wide / 0.05) * smooth(mine * 0.9, mine * 1.3, off);
+        if (o === parent && km > far && wide > 0.012 && off + wide > mine * 1.15 && off - wide < half * aspect * 0.8) cost -= 1.2 * Math.min(1, wide / 0.05) * smooth(mine * 0.9, mine * 1.3, off);
       }
       const phase = sun ? a / RAD : 0, lat = Math.asin(clamp(dot(way, pole), -1, 1)) / RAD, turn = apart(way, come) / RAD;
-      cost += ((phase - (sun ? 36 : 0)) / 30) ** 2 + (Math.max(0, Math.abs(lat) - 12) / 25) ** 2 + (turn / 110) ** 2;
+      cost += ((phase - (sun ? 36 : 0)) / 30) ** 2 + (Math.max(0, Math.abs(lat) - 18) / 25) ** 2 + (turn / 110) ** 2;
       if (cost < least) { least = cost; best = { way, far }; }
     }
     if (least < 500) break;
@@ -456,15 +495,15 @@ export function goalAt(c: Course, id: number, eye: Vec3, time: number, aspect: n
 /**
  * A flight from where the camera is to a body, or to a place outside from which the whole system is seen (`goal.id` 0).
  * `from`: the body the camera is at (0: none). The way is the shortest, by the distance to whatever is nearest, that keeps
- * clear of every body and out of the stars' light; between two worlds it bows to the north rather than run in the orbits'
- * plane, so that the system is seen from a little above.
+ * clear of every body and out of the stars' light. (D1169) Between two worlds it climbs to the north, so far that from the
+ * middle of it both are in the picture, with the orbits and their star under it: there is never only sky before the camera.
  */
 export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: number, before: Flight['before'] = null): Flight {
   const home = from ? c.stand(from, time) : null, B = goal.id ? c.stand(goal.id, time) : null, same = from === goal.id;
   const f: Flight = {
     from: home ? from : 0, to: B ? goal.id : 0, seconds: FLIGHT_SECONDS[1],
     off0: home ? toOwn(home.own, sub(cam.eye, home.at)) : cam.eye, off1: B ? toOwn(B.own, goal.off) : goal.off,
-    looks: [quatOf(cam.fwd, cam.up)], fov0: cam.fov, fov1: goal.fov, up1: goal.up, aim: goal.aim ?? [0, 0, 0],
+    looks: [quatOf(cam.fwd, cam.up)], fov0: cam.fov, fov1: goal.fov, up1: goal.up, over: [0, TURNED], wide: 1, aim: goal.aim ?? [0, 0, 0],
     way: { about: 'to', bow: 0, side: 0 }, along: [0, 1], length: 0, clear: 0, before,
   };
   const e = endsOf(f, c, time), ids = [f.from, f.to], discs = c.discs(time), aim = discs.find((d) => d.id === f.to) ?? { at: f.aim, R: 0 };
@@ -475,17 +514,18 @@ export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: 
     return [d.id, Math.min(Math.max(Math.min(want, 0.97 * ends), 1.0001), ends)];
   }));
   const best = (ways: Way[], parts: number) => ways.map((way) => {
-    const got = walk(way, e, ids, discs, parts, need, aim, goal.fov), north = way.about === 'two' ? 0.8 * Math.sin(Math.min(way.bow, 0.5)) * Math.cos(way.side) : 0;
-    return { way, got, cost: got.length + 0.9 * way.bow * way.bow - north + (got.clear < 1 ? 40 + 60 * (1 - got.clear) : 0) + (got.bare < 1.02 ? 1e4 * (2 - got.bare) : 0) };
+    const got = walk(way, e, ids, discs, parts, need, aim, goal.fov), north = way.about === 'two' ? 1.6 * Math.sin(Math.min(way.bow, 0.5 * Math.PI)) * Math.cos(way.side) : 0;
+    return { way, got, cost: got.length + 0.35 * way.bow * way.bow + EMPTY * got.empty - north + (got.clear < 1 ? 40 + 60 * (1 - got.clear) : 0) + (got.bare < 1.02 ? 1e4 * (2 - got.bare) : 0) };
   }).reduce((a, b) => (b.cost < a.cost ? b : a));
   // (Two that stand close together, against how near the camera is to the other of them: round one of them alone, too.)
   const D = home && B ? len(sub(home.at, B.at)) : 0, near0 = D < 40 * len(f.off0), near1 = D < 40 * len(goal.off);
   const about: Way['about'][] = home && B && !same ? ['two', ...(near0 ? ['to' as const] : []), ...(near1 ? ['from' as const] : [])] : B ? ['to'] : ['from'];
   const ways = (bows: number[], sides: number): Way[] => about.flatMap((a) => bows.flatMap((b) => (b ? Array.from({ length: sides }, (_, i): Way => ({ about: a, bow: b * RAD, side: (i / sides) * 2 * Math.PI })) : [{ about: a, bow: 0, side: 0 }])));
-  let got = best(ways([0, 18, 40, 70, 100], 8), 44);
-  if (got.got.clear < 1) { const more = ways([9, 28, 55, 85, 115, 135], 12); got = best([got.way, ...more, ...more.filter((w) => w.about === 'two').map((w) => ({ ...w, tight: true }))], 64); }
+  const up = climbOf(c, f.from, f.to, time);
+  let got = best([...ways([0, 25, 60, 100], 8), ...(up ? [{ about: 'two' as const, bow: up.bow, side: up.side }] : [])], 44);
+  if (got.got.clear < 1) { const more = ways([12, 40, 80, 115, 126, 145], 12); got = best([got.way, ...more, ...more.filter((w) => w.about === 'two').map((w) => ({ ...w, tight: true }))], 64); }
   const { length, at, clear } = walk(got.way, e, ids, discs, 96, need, aim, goal.fov);
-  Object.assign(f, { way: got.way, length, clear, seconds: clamp(2.9 + 0.17 * length, ...FLIGHT_SECONDS) });
+  Object.assign(f, { way: got.way, length, clear, wide: up ? clamp(MID_FOV / Math.max(cam.fov, goal.fov), 1, 1.6) : 1, seconds: clamp(2.9 + 0.17 * length, ...FLIGHT_SECONDS) });
   // The way by its length: how far along it is at each of 64 even steps of that.
   f.along = Array.from({ length: 65 }, (_, i) => {
     const l = (i / 64) * length;
@@ -493,20 +533,42 @@ export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: 
     while (j < at.length - 1 && at[j] < l) j++;
     return i === 64 ? 1 : finer((j - 1 + (at[j] > at[j - 1] ? clamp((l - at[j - 1]) / (at[j] - at[j - 1]), 0, 1) : 0)) / (at.length - 1));
   });
-  // Which way is up as it comes in: as at its end, by a mark over (or under) the way it looks there, chosen so that the
-  // camera never looks along it on the way.
-  const ways1 = Array.from({ length: LOOKS }, (_, i) => lookDir(f, c, (i + 1) / LOOKS, time)), last = ways1[LOOKS - 1], u = aside(last, goal.up);
-  let clearest = -1;
-  for (let k = -5; k <= 5; k++) {
-    const mark = add(scale(u, Math.cos(k * 12 * RAD)), scale(last, Math.sin(k * 12 * RAD))), room = Math.min(...ways1.map((l) => len(cross(l, mark)))) - 0.004 * Math.abs(k);
-    if (room > clearest) { clearest = room; f.up1 = mark; }
+  // (D1169) The looks: held on what it leaves as that grows small (from where the camera looked at the start), then over to what it
+  // comes to, and held on that; out of open space, turned to that at once. The way it looks goes round by the shortest arc, or by
+  // the star where the two stand nearly opposite each other; its head is carried along, and what it is then aslant of the end's
+  // is taken out in rolling, most of it while both are only small.
+  const places = Array.from({ length: LOOKS + 1 }, (_, i) => placeAt(f, c, i / LOOKS, time)), goalAim = aimOf(f, c, time), to = places.map((p) => normalize(sub(goalAim, p))), last = to[LOOKS], look0 = f.looks[0], none: Quat = [0, 0, 0, 1];
+  let m = TURNED / 2;
+  if (home && B && !same) {
+    // (Round where the two look as large, or soon after the one has shrunk to a small ball; as long as a head takes for so much of a turn.)
+    const small = places.findIndex((p) => dotsFrom(p, home, goal.fov) < 26), even = places.findIndex((p) => dotsFrom(p, aim, goal.fov) >= dotsFrom(p, home, goal.fov));
+    m = clamp(Math.min(even / LOOKS, small < 0 ? 1 : small / LOOKS + 0.13), 0.34, 0.5);
+    const p = places[Math.round(m * LOOKS)], w = clamp((0.8 * apart(sub(home.at, p), sub(goalAim, p))) / RAD / TURN_FASTEST / f.seconds, 0.13, 0.32);
+    f.over = [m - w, m + w];
+  } else if (home) { f.over = [0.45, 0.95]; m = 0.7; } else f.over = [0, TURNED];
+  const turned = (i: number) => (home ? smooth(f.over[0], f.over[1], i / LOOKS) : ease(i / LOOKS / TURNED));
+  let leaves = places.map(() => lookOf(look0).fwd);
+  if (home) {
+    const back = places.map((p) => normalize(sub(home.at, p)));
+    let on = quatOf(back[0], cam.up);
+    const aslant = qmul(look0, [-on[0], -on[1], -on[2], on[3]]);
+    leaves = back.map((b, i) => { if (i) on = qmul(turnOf(back[i - 1], b), on); return lookOf(qmul(qslerp(facing(aslant, none), none, ease(i / LOOKS / 0.3)), on)).fwd; });
   }
-  // The looks: turned to what it comes to by the middle of its time (the short way round to where that will be when it has
-  // half turned), and held on it. While that is no more than a dot the turning is evened out: it need not be in the very middle
-  // of the picture, and following it there would whip the camera round where two bodies' neighbourhoods meet.
-  const look0 = f.looks[0], aims = ways1.map((l) => quatOf(l, f.up1)), toward = facing(aims[Math.round(LOOKS / 3)], look0), raw: Quat[] = [look0];
-  aims.forEach((q, i) => raw.push(facing(qslerp(look0, facing(q, toward), ease((i + 1) / LOOKS / TURNED)), raw[i])));
-  const hold = raw.map((_, i) => { const s = i / LOOKS, d = dotsFrom(placeAt(f, c, s, time), aim, goal.fov); return 1e-4 + (f.to ? (d / 16) ** 2 : 0) * smooth(0.3, 0.6, s); });
+  const j = Math.round(m * LOOKS), wide = apart(leaves[j], to[j]) / RAD;
+  let via = slerp(leaves[j], to[j], 0.5);
+  if (wide > 110) {
+    let sun: Vec3 | null = null, most = 0;
+    for (const d of discs) if (d.star && !ids.includes(d.id)) { const v = sub(d.at, places[j]), l = (d.R / len(v)) ** 2; if (l > most) { most = l; sun = normalize(v); } }
+    if (sun) via = normalize(add(via, scale(sun, smooth(110, 170, wide))));
+  }
+  const aims = places.map((_, i) => { const t = turned(i); return t <= 0 ? leaves[i] : t >= 1 ? to[i] : slerp(slerp(leaves[i], via, t), slerp(via, to[i], t), t); }), raw: Quat[] = [look0];
+  for (let i = 1; i <= LOOKS; i++) raw.push(qmul(turnOf(aims[i - 1], aims[i]), raw[i - 1]));
+  const head = lookOf(raw[LOOKS]).up, want = lookOf(quatOf(last, goal.up)).up, roll = Math.atan2(dot(cross(head, want), last), dot(head, want)), r0 = Math.max(0, f.over[0] - 0.05), r1 = Math.min(1, f.over[1] + 0.2);
+  for (let i = 1; i <= LOOKS; i++) { const h = (roll * smooth(r0, r1, i / LOOKS)) / 2, x = scale(aims[i], Math.sin(h)); raw[i] = facing(qmul([x[0], x[1], x[2], Math.cos(h)], raw[i]), raw[i - 1]); }
+  // (While both are no more than dots the turning is evened out: neither need be in the very middle of the picture, and following
+  // them there would whip the camera round where two bodies' neighbourhoods meet.)
+  const dots = (d: Pick<Disc, 'at' | 'R'>) => places.map((p) => (dotsFrom(p, d, goal.fov) / 16) ** 2), near = f.to ? dots(aim) : null, gone = home ? dots(home) : null;
+  const hold = raw.map((_, i) => { const s = i / LOOKS, w = turned(i); return 1e-4 + (near ? near[i] * w * smooth(0.3, 0.6, s) : 0) + (gone ? gone[i] * (1 - w) : 0); });
   const most = (q: Quat[]) => q.reduce((m, x, i) => (i ? Math.max(m, 2 * Math.acos(clamp(Math.abs(qdot(x, q[i - 1])), 0, 1))) : m), 0) * (LOOKS / f.seconds) / RAD;
   f.looks = raw;
   for (let even = 0.01; even < 1e4 && most(f.looks) > TURN_FASTEST; even *= 8) f.looks = evened(raw, hold, even);
@@ -514,6 +576,8 @@ export function planFlight(c: Course, cam: Cam, from: number, goal: Goal, time: 
 }
 /** How many steps of its time a flight's looks are kept at, and how fast it should turn at most (degrees a second: as a head does). */
 const LOOKS = 96, TURN_FASTEST = 110;
+/** The shortest turn from one direction to another. */
+function turnOf(a: Vec3, b: Vec3): Quat { const x = cross(a, b), q = [x[0], x[1], x[2], 1 + dot(a, b)], n = Math.hypot(...q) || 1; return q.map((v) => v / n) as Quat; }
 
 /**
  * Looks one after another evened out: each near its own as `hold` says, the turning changing as little as can be from
@@ -538,14 +602,9 @@ const goneAt = (f: Flight, share: number): number => readSmooth(f.along, ease(sh
 const placeAt = (f: Flight, c: Course, share: number, time: number): Vec3 => placeOn(f.way, endsOf(f, c, time), goneAt(f, share));
 /** What a flight comes to, for its look: the body's middle; outside, the place looked at from there. */
 const aimOf = (f: Flight, c: Course, time: number): Vec3 => (f.to ? c.stand(f.to, time)?.at ?? f.aim : f.aim);
-/** Which way it looks: at what it comes to; on its way out to the whole system at the body it leaves, until the system comes into the picture round that. */
-function lookDir(f: Flight, c: Course, share: number, time: number): Vec3 {
-  const p = placeAt(f, c, share, time), to = normalize(sub(aimOf(f, c, time), p)), home = !f.to && f.from ? c.stand(f.from, time) : null;
-  return home ? slerp(normalize(sub(home.at, p)), to, smooth(0.45, 0.95, share)) : to;
-}
 
-/** By when a flight has turned to what it comes to (a share of its time). */
-const TURNED = 0.52;
+/** By when a flight out of open space has turned to what it comes to (a share of its time). */
+const TURNED = 0.4;
 
 /**
  * The camera of a flight at a share of its time (0 to 1) and a moment of the clock. A flight turned out of another keeps
@@ -556,7 +615,8 @@ export function flightAt(f: Flight, c: Course, share: number, time: number): Cam
   // (What it comes to has moved a little since the flight was worked out: the looks turned with it, wholly so at the end.)
   const last = f.looks[f.looks.length - 1], end = facing(quatOf(sub(aimOf(f, c, time), placeAt(f, c, 1, time)), f.up1), last);
   let q = qmul(qslerp([0, 0, 0, 1], facing(qmul(end, [-last[0], -last[1], -last[2], last[3]]), [0, 0, 0, 1]), s), lookAt(f.looks, s)), at = eye;
-  const fov = f.fov0 * Math.pow(f.fov1 / f.fov0, smooth(0.1, 0.8, s));
+  // (Far out between two worlds the lens is wider: more of the system in the picture, and both of them.)
+  const fov = f.fov0 * Math.pow(f.fov1 / f.fov0, smooth(0.1, 0.8, s)) * (1 + (f.wide - 1) * smooth(f.over[0] - 0.06, f.over[0] + 0.14, s) * (1 - smooth(f.over[1] - 0.1, f.over[1] + 0.12, s)));
   const b = f.before, t = s * f.seconds;
   if (b && t < TURN_SECONDS) {
     const on = (x: number) => Math.min(1, b.at + brake(x) / b.flight.seconds), old = flightAt({ ...b.flight, before: null }, c, on(t), time), rest = placeAt(b.flight, c, on(TURN_SECONDS), time);
@@ -601,7 +661,18 @@ export function outsideCam(lines: ReadonlyArray<readonly Vec3[]>, aspect: number
   const ask = [0, 0, 0, 0];
   for (const l of lines) for (const p of l) { const w = dot(p, way), x = dot(p, right) / tx, y = dot(p, up) / ty; [w + x, w - x, w + y, w - y].forEach((v, i) => { ask[i] = Math.max(ask[i], v); }); }
   const far = Math.max(ask[0] + ask[1], ask[2] + ask[3]) / 2;
-  return { eye: add(scale(way, far || A.AU_KM), add(scale(right, (tx * (ask[0] - ask[1])) / 2), scale(up, (ty * (ask[2] - ask[3])) / 2))), fwd, up, fov };
+  if (!far) return { eye: scale(way, A.AU_KM), fwd, up, fov };
+  // (D1170: from there, with as much room over it as under it, and left as right.)
+  const middle = (to: Vec3, t: number, i: number): number => {
+    let v = (t * (ask[i] - ask[i + 1])) / 2, room = t * far;
+    for (let k = 0; k < 24; k++) {
+      let more = -Infinity, less = -Infinity; room /= 2;
+      for (const l of lines) for (const p of l) { const x = (dot(p, to) - v) / (far - dot(p, way)); more = Math.max(more, x); less = Math.max(less, -x); }
+      v += more > less ? room : -room;
+    }
+    return v;
+  };
+  return { eye: add(scale(way, far), add(scale(right, middle(right, tx, 0)), scale(up, middle(up, ty, 2)))), fwd, up, fov };
 }
 
 // ---------------------------------------------------------------- on the picture: places, names, lines
@@ -623,6 +694,20 @@ export function discOn(c: Cam, W: number, H: number, d: Pick<Disc, 'at' | 'R'>):
   const f = W / 2 / Math.tan((c.fov * RAD) / 2), r = normalize(cross(c.fwd, c.up)), x = dot(to, r) / km, y = -dot(to, cross(r, c.fwd)) / km, k = (f * z) / left;
   return { x: W / 2 + x * k, y: H / 2 + y * k, out: (f * s * Math.sqrt(1 - s * s)) / left, across: (f * s) / Math.sqrt(left), turn: Math.atan2(y, x) };
 }
+/** The body at a place of the picture (dots): the nearest to the camera of those whose disc is there; else, of those too small to hit, the nearest to the place within `reach`, not one hidden by another. Null: none. */
+export function pressedOn(c: Cam, W: number, H: number, discs: readonly Disc[], x: number, y: number, reach: number): number | null {
+  let hit: { id: number; km: number } | null = null, by: { id: number; off: number } | null = null;
+  for (const d of discs) {
+    const o = discOn(c, W, H, d), km = len(sub(d.at, c.eye));
+    if (!o) continue;
+    const u = (x - o.x) * Math.cos(o.turn) + (y - o.y) * Math.sin(o.turn), v = (y - o.y) * Math.cos(o.turn) - (x - o.x) * Math.sin(o.turn);
+    if ((u / o.out) ** 2 + (v / o.across) ** 2 <= 1) { if (!hit || km < hit.km) hit = { id: d.id, km }; continue; }
+    const off = Math.hypot(x - o.x, y - o.y);
+    if (o.out < reach && off <= reach && (!by || off < by.off) && !hidden(c.eye, d.at, discs, d)) by = { id: d.id, off };
+  }
+  // (A moon before or beside its planet's disc is meant when the pointer is on it, small as it is.)
+  return by?.id ?? hit?.id ?? null;
+}
 /** Whether a body stands before a place as the camera sees it. */
 export function hidden(eye: Vec3, p: Vec3, discs: readonly Pick<Disc, 'at' | 'R'>[], but?: Pick<Disc, 'at' | 'R'>): boolean {
   const v = sub(p, eye), l = len(v), u = scale(v, 1 / l);
@@ -637,11 +722,11 @@ export const glareWhite = (light: number, W: number): number => W * Math.min(0.1
 /**
  * Which names are shown, and where (their top left corners): each beside its body, right, left, under or over it, where it
  * covers no name before it and no disc; the ones that count most first. A name shown before keeps its place among its
- * equals, so that none flickers as the bodies move (`was`).
+ * equals, so that none flickers as the bodies move (`was`). None stands on what already lies over the picture (`keepOut`).
  */
-export function namesShown(all: readonly Named[], W: number, H: number, was: readonly NameAt[] = []): NameAt[] {
+export function namesShown(all: readonly Named[], W: number, H: number, was: readonly NameAt[] = [], keepOut: ReadonlyArray<readonly [number, number, number, number]> = []): NameAt[] {
   const had = new Map(was.map((n) => [n.id, n])), out: NameAt[] = [], boxes: Array<[number, number, number, number]> = [];
-  const meets = (a: [number, number, number, number], b: [number, number, number, number], m: number) => a[0] < b[2] + m && b[0] < a[2] + m && a[1] < b[3] + m && b[1] < a[3] + m;
+  const meets = (a: readonly [number, number, number, number], b: readonly [number, number, number, number], m: number) => a[0] < b[2] + m && b[0] < a[2] + m && a[1] < b[3] + m && b[1] < a[3] + m;
   const list = all.filter((n) => n.x > -n.rx && n.x < W + n.rx && n.y > -n.ry && n.y < H + n.ry).sort((a, b) => a.rank - b.rank || Number(had.has(b.id)) - Number(had.has(a.id)) || b.rx - a.rx || a.id - b.id);
   for (const n of list) {
     const most = Math.min(W, H) / 3, g = Math.min(n.rx, most) + 7, v = Math.min(n.ry, most) + 7, spots: Array<[number, number]> = [[n.x + g, n.y - n.h / 2], [n.x - g - n.w, n.y - n.h / 2], [n.x - n.w / 2, n.y + v], [n.x - n.w / 2, n.y - v - n.h]];
@@ -650,7 +735,7 @@ export function namesShown(all: readonly Named[], W: number, H: number, was: rea
     if (h) spots.sort((a, b) => Math.hypot(a[0] - h.x, a[1] - h.y) - Math.hypot(b[0] - h.x, b[1] - h.y));
     for (const [x, y] of spots) {
       const box: [number, number, number, number] = [x, y, x + n.w, y + n.h];
-      if (x < 2 || y < 2 || x + n.w > W - 2 || y + n.h > H - 2 || boxes.some((b) => meets(box, b, 3))) continue;
+      if (x < 2 || y < 2 || x + n.w > W - 2 || y + n.h > H - 2 || boxes.some((b) => meets(box, b, 3)) || keepOut.some((b) => meets(box, b, 0))) continue;
       if (list.some((o) => o !== n && o.rx > 2 && Math.hypot(Math.max(x - o.x, 0, o.x - box[2]) / (o.rx + 6), Math.max(y - o.y, 0, o.y - box[3]) / (o.ry + 6)) < 1)) continue;
       out.push({ id: n.id, x, y }); boxes.push(box);
       break;
@@ -698,7 +783,7 @@ export function lineShown(c: Cam, W: number, H: number, line: readonly Vec3[], d
 /** Which part of a straight piece a body hides from the camera (0 to 1 along it; it is one part, or none); `mid`: where it passes the body's middle in the picture. */
 function hides(eye: Vec3, a: Vec3, b: Vec3, d: Pick<Disc, 'at' | 'R'>, mid: number): [number, number] | null {
   // (Behind it, or within it.)
-  const e = sub(eye, d.at), is = (t: number) => passes(e, sub(t <= 0 ? a : t >= 1 ? b : add(a, scale(sub(b, a), t)), d.at)) < 0.98 * d.R, some = [mid, 0, 1, 0.25, 0.5, 0.75].find(is);
+  const e = sub(eye, d.at), is = (t: number) => passes(e, sub(t <= 0 ? a : t >= 1 ? b : add(a, scale(sub(b, a), t)), d.at)) < d.R, some = [mid, 0, 1, 0.25, 0.5, 0.75].find(is);
   if (some === undefined) return null;
   const edge = (open: number): number => { if (is(open)) return open; let x = some, y = open; for (let i = 0; i < 40; i++) { const m = (x + y) / 2; if (is(m)) x = m; else y = m; } return y; };
   return [edge(0), edge(1)];

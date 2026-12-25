@@ -404,7 +404,15 @@ export interface Weather { spec: WeatherSpec; cover: Float32Array[]; asked: numb
 
 /** A planet's weather made ready from what the app tells: its cover by month, its circulation, its storms. */
 export function prepareWeather(spec: WeatherSpec): Weather {
-  const c = coverByMonth(spec), circulation = circulationOf(spec);
+  const steps = prepareSteps(spec);
+  for (;;) { const r = steps.next(); if (r.done) return r.value; }
+}
+/** (D1170) The same in steps, the page answering between them. */
+export function* prepareSteps(spec: WeatherSpec): Generator<void, Weather, void> {
+  const c = coverByMonth(spec);
+  yield;
+  const circulation = circulationOf(spec);
+  yield;
   return { spec, cover: c.cover, asked: c.asked, circulation, storms: stormsOf(circulation, spec.seed) };
 }
 

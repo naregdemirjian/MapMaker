@@ -1008,6 +1008,26 @@ void main() { vec3 b = texelFetch(u_glow, ivec2(gl_FragCoord.xy), 0).rgb; o = ve
 
   /** Whether the card has a kind's programs ready, asked without waiting (they are given to it the first time they are asked for). */
   able(kind: SceneKind): boolean { return this.everything ? this.linked && !!this.scenes.get('all')?.linked : this.linked && this.twinReady(kind, false); }
+  /** Whether the card has refused a kind's programs (D1083's and D1135's: it is drawn without them for good). */
+  refused(kind: SceneKind): boolean { return !!this.scenes.get(kind)?.broken; }
+  /** (D1169) A picture of one layer of two numbers (the clouds') kept under a name, `w` dots wide, put there again as its own smaller copy `to` dots wide. */
+  smallerLayer(name: string, w: number, to: number): void {
+    const gl = this.gl, T = gl.TEXTURE_2D_ARRAY, was = this.tex[name], level = Math.round(Math.log2(w / to)), h = to / 2;
+    if (!was || level < 1) return;
+    const t = gl.createTexture()!, from = gl.createFramebuffer()!, into = gl.createFramebuffer()!;
+    gl.bindTexture(T, t);
+    gl.texStorage3D(T, Math.floor(Math.log2(to)) + 1, gl.RG8, to, h, 1);
+    gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from); gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, was, level, 0);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, into); gl.framebufferTextureLayer(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, 0);
+    gl.blitFramebuffer(0, 0, to, h, 0, 0, to, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(from); gl.deleteFramebuffer(into);
+    this.mips(t, T);
+    gl.bindTexture(T, null);
+    this.drop(name);
+    this.keep(name, t);
+  }
   /** The kind that would draw a frame now without waiting for the card: its own, or that without the bodies round it; null: neither is prepared. */
   drawable(f: Parameters<typeof sceneOf>[0]): SceneKind | null {
     const kind = this.everything ? 'all' : sceneOf(f), plain = PLAIN_OF[kind];

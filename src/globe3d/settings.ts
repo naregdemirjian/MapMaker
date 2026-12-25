@@ -11,6 +11,8 @@ export interface GlobeSettings {
   stars: number; moon: boolean;
   /** (D1135) The worlds round the one shown (moons, the planet it goes round, sister worlds) in its sky, and their names. */
   worlds: boolean; worldNames: boolean;
+  /** (D1170) In a solar system of the user's own: the lines of its orbits, and its sizes: as they are, or its worlds large and their distances drawn together, as on the system's own map. */
+  orbitLines: boolean; sizes: 'true' | 'enlarged';
   /** Exposure in stops from the photo's (0: as the concept's pictures). */
   exposure: number; glow: number; grain: number;
   quality: 'auto' | 'quick' | 'sharp';
@@ -43,6 +45,9 @@ export interface GlobeSettings {
  */
 export const HEAT_GLOWS = [0, 1, 2, 4, 8, 16, 32, 64];
 export const heatGlowName = (v: number): string => (v <= 0 ? 'Off' : v === 1 ? 'True' : `× ${v}`);
+
+/** (D1169) What the camera is at where it is at no world of a solar system: the whole of it, seen from outside. */
+export const OUTSIDE = -1;
 
 /** (D1001) The cameras: as the eye, true brightness at one fixed setting, everything visible (the picture as before). */
 export type CameraKind = 'eye' | 'true' | 'visible';
@@ -114,7 +119,7 @@ export const DEFAULT_SETTINGS: GlobeSettings = {
   clouds: true, cloudAmount: 1, cloudShadows: true,
   lights: 1, relief: 1, sunOnSea: true,
   air: true, airThickness: 1, haze: 1, airglow: false,
-  stars: 1, moon: true, worlds: true, worldNames: true,
+  stars: 1, moon: true, worlds: true, worldNames: true, orbitLines: true, sizes: 'true',
   exposure: 0, glow: 1, grain: 1,
   quality: 'auto',
   // (D439) The globe is a view of the map open: the map as drawn first (the photograph and the other looks beside it).
@@ -172,7 +177,8 @@ export function cleanSettings(raw: unknown, now: number): GlobeSettings {
     if (typeof v === 'number' && Number.isFinite(v)) (out as unknown as Record<string, unknown>)[k] = Math.max(lo, Math.min(hi, v));
   };
   const bool = (k: keyof GlobeSettings) => { if (typeof r[k] === 'boolean') (out as unknown as Record<string, unknown>)[k] = r[k]; };
-  for (const k of ['clouds', 'cloudShadows', 'sunOnSea', 'air', 'airglow', 'moon', 'names', 'worlds', 'worldNames'] as const) bool(k);
+  for (const k of ['clouds', 'cloudShadows', 'sunOnSea', 'air', 'airglow', 'moon', 'names', 'worlds', 'worldNames', 'orbitLines'] as const) bool(k);
+  if (r.sizes === 'enlarged') out.sizes = 'enlarged';
   num('cloudAmount', 0, 1.5); num('lights', 0, 3); num('relief', 0, 3); num('airThickness', 0.25, 3); num('haze', 0, 4);
   num('stars', 0, 3); num('exposure', -3, 3); num('glow', 0, 3); num('grain', 0, 3);
   if (r.quality === 'auto' || r.quality === 'quick' || r.quality === 'sharp') out.quality = r.quality;

@@ -258,7 +258,7 @@ test('from outside: every orbit in the picture, close about it; places, orbits\'
   const parts = V.lineShown(cam, W, H, ring, []);
   assert.equal(parts.length, 2); assert.ok(parts.flat().every((p) => p.every(Number.isFinite)));
   const cut = V.lineShown(cam, W, H, [[100, -50, 0], [100, 50, 0]], [{ at: [50, 0, 0], R: 10 }]);
-  assert.equal(cut.length, 2); near(cut[0][cut[0].length - 1][0], W / 2 + ((10 / Math.sqrt(50 ** 2 - 10 ** 2)) / Math.tan(30 * RAD)) * (W / 2) * 0.98, 4);
+  assert.equal(cut.length, 2); near(cut[0][cut[0].length - 1][0], W / 2 + ((10 / Math.sqrt(50 ** 2 - 10 ** 2)) / Math.tan(30 * RAD)) * (W / 2), 1);
   // (A body on its own orbit, of which a piece is a thousand times as long as the body is wide: nothing missing beside it, and none of it behind.)
   for (let k = 0; k < 40; k++) {
     const rnd2 = lots(100 + k), body = { at: [1000, 0, 0] as Vec3, R: 0.02 + 0.2 * rnd2() }, turn = way(rnd2), far = body.R / Math.sin((2 + 6 * rnd2()) * RAD), from = add(body.at, scale(way(rnd2), far)), eye: V.Cam = { eye: from, fwd: normalize(sub(body.at, from)), up: normalize(cross(sub(body.at, from), turn)), fov: 58 };
@@ -267,7 +267,7 @@ test('from outside: every orbit in the picture, close about it; places, orbits\'
     const edges = got.flatMap((r) => [r[0], r[r.length - 1]]).map((p) => Math.hypot(p[0] - o.x, p[1] - o.y)).filter((r) => r < 1.5 * o.out);
     assert.ok(got.length >= 1 && edges.length >= 1, `case ${k}`);
     // (The half that goes away behind it comes out at its rim; the other comes out of the ball before it.)
-    assert.ok(edges.some((r) => Math.abs(r - o.out) < 0.04 * o.out + 0.5), `case ${k}: ${edges} against ${o.out}`);
+    assert.ok(edges.some((r) => Math.abs(r - o.out) < 0.01 * o.out + 0.5), `case ${k}: ${edges} against ${o.out}`);
   }
   assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [50, 0, 0], R: 10 }]), true); assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [150, 0, 0], R: 10 }]), false); assert.equal(V.hidden([0, 0, 0], [100, 0, 0], [{ at: [-50, 0, 0], R: 10 }]), false);
 });

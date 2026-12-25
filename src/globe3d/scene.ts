@@ -207,7 +207,7 @@ export interface FrameOptions {
    * world's axes; no world is drawn in full (the frame's own is a speck behind the camera); the world drawn by itself, for its ball in
    * another frame; sizes enlarged; what the other worlds wear.
    */
-  system?: { celestial: Mat3; open?: boolean; alone?: boolean; even?: boolean; faces?: BodiesAsk['faces']; pics?: BodiesAsk['pics'] } | null;
+  system?: { celestial: Mat3; open?: boolean; alone?: boolean; even?: boolean; starlight?: number | null; faces?: BodiesAsk['faces']; pics?: BodiesAsk['pics'] } | null;
 }
 
 /** (The last star's face: the same star is drawn frame after frame.) */
@@ -342,7 +342,7 @@ export function makeFrame(o: FrameOptions): Frame {
     // (D1120) Two suns or more: each by the rules below, and what only several bring.
     many = drawSuns({
       suns: several, cam, W, H, Rg, atmosphere, light, glare: o.light?.glare ?? 1, starGain: look.starGain, lights: look.lights, bloomClamp: o.bloomClamp ?? 3000,
-      grain: o.starGrain !== false, ...(around ? { balls: around.balls } : {}), ...(o.system?.open ? { open: true } : {}), project: (p) => project(cam, W, H, p), share: (s) => starShare(cam, W, H, sub(s.at, cam.eye), s.R, sub(P, cam.eye), Rg),
+      grain: o.starGrain !== false, ...(around ? { balls: around.balls } : {}), ...(o.system?.open ? { open: true } : {}), starlight: o.system?.starlight, project: (p) => project(cam, W, H, p), share: (s) => starShare(cam, W, H, sub(s.at, cam.eye), s.R, sub(P, cam.eye), Rg),
     });
     ({ E, glare } = many.first);
     ({ L, cap, contrast, halo } = many.first.face);
@@ -424,7 +424,7 @@ export function makeFrame(o: FrameOptions): Frame {
       const outside = Math.max(0, -sp[0], sp[0] - W, -sp[1], sp[1] - H), inside = 1 - smooth(0, 0.1 * W, outside);
       // (D1024) Not larger for an eye that has opened a little to what is lit beside the star (the day's edge).
       const opened = light.camera === 'eye' ? Math.min(Math.pow(2, light.stops), Math.pow(2, DARK_LIT.share * DARK_LIT.stops)) : 1;
-      const k = (S * (sunDist / camDist) ** 2 * gain * moonLets * (1 - large) * inside * light.glare) / opened;
+      const k = (S * (o.system?.starlight ?? (sunDist / camDist) ** 2) * gain * moonLets * (1 - large) * inside * light.glare) / opened;
       if (k > 1e-9) {
         // (D1090) An invented star's stands about the part of its disc still up, as each of several suns' does: about the
         // disc's middle, a wide star gone down but for its last edge left a red coin on the ground.
