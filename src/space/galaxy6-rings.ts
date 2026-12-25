@@ -63,8 +63,10 @@ const RIDGE = [22, 26, 14], LANE = [110, 120, 90], CROWD = [30, 2, 1.8], OLD = [
 const oldOf = (g: Ring6): number => g.old / (0.7 + 0.6 * Math.min(g.births, 2.5));
 /** How much of a ring's place its own light is (0 to 1): by so much less does that place set the exposure, or a ring added would darken the whole galaxy. */
 export const countedOf = (g: Ring6): number => { const v = g.births * CROWD[g.kind] + 0.3 * oldOf(g) * OLD[g.kind]; return v / (1 + v); };
-/** Where across a ring its lane lies (in breadths). */
-const LANE_AT = -0.75;
+/** How much is born in a galaxy's rings, as so much of the plan (units squared) covered as an arm's ridge is. */
+export const ringBirths = (s: Make6): number => (s.rings ?? []).reduce((t, g) => t + g.births * CROWD[g.kind] * 0.8 * Math.sqrt(2 * Math.PI) * g.wide * g.x.reduce((l, x, i) => (i ? l + Math.hypot(x - g.x[i - 1], g.y[i] - g.y[i - 1]) : 0), 0), 0);
+/** Where across a ring its lane lies (in breadths), and how far it wanders there; how sharply it begins and falls off; how far its gas is drawn together. (Round the heart it is torn dust that comes in across the ring here and there: as fine a line as the others' would only be wriggled by the flows, as a seam.) */
+const LANE_AT = -0.75, WANDERS = [0.42, 0.14, 0.14], SOFTLY = [[0.35, 0.5], [0.1, 0.3], [0.1, 0.3]], DRAWN = [0.3, 1, 1];
 
 /**
  * Lays the rings into a foundation that is otherwise done: their gas, how far it is drawn to its lane, that it is cold and
@@ -72,19 +74,22 @@ const LANE_AT = -0.75;
  * stars are born in them, cell by cell (1: as on the ridge of one of the Milky Way's arms).
  */
 export function ringsLaid(s: Make6, p: Places, f: { plan: Float32Array; more: Float32Array; lights: Float32Array }): Float32Array {
-  const N = sideOf(p.x), D = (2 * EXT) / N, gas = new Float32Array(N * N), on = new Float32Array(N * N), dim = new Float32Array(N * N), born = new Float32Array(N * N), { plan, more, lights } = f;
+  const N = sideOf(p.x), D = (2 * EXT) / N, gas = new Float32Array(N * N), on = new Float32Array(N * N), dim = new Float32Array(N * N), used = new Float32Array(N * N), born = new Float32Array(N * N), { plan, more, lights } = f;
   for (const g of s.rings ?? []) {
     const n = g.x.length, w = g.wide, [nx, ny] = sideways(g.x, g.y, n), round = roundIt(g), k = g.kind; for (let i = 0; i < n; i++) if (nx[i] * g.x[i] + ny[i] * g.y[i] < 0) { nx[i] = -nx[i]; ny[i] = -ny[i]; }
     // (on few cells what is narrower than one is laid as wide as one, and so much thinner)
     const least = 0.55 * D, bell = (d: number, wide: number): number => { const h = Math.max(wide, least); return (wide / h) * Math.exp(-0.5 * (d / h) ** 2); }, much = Math.min(g.births, 3) ** 0.5 * (0.3 + 0.7 * Math.min(g.dust / DUSTY[k], 2) ** 0.6);
     // (where few stars are born there is little gas to gather; its lane is drawn together as an arm's is)
-    const dusty = g.dust * (0.3 + 0.7 * Math.min(g.births, 1)), pull = Math.min(1.5 * Math.sqrt(g.dust), 1) * Math.min(0.3 + 0.7 * g.births, 1), near = Math.min(0.3 * (0.6 + 0.5 * w), 0.8 * w + 0.02);
+    const dusty = g.dust * (0.3 + 0.7 * Math.min(g.births, 1)), pull = DRAWN[k] * Math.min(1.5 * Math.sqrt(g.dust), 1) * Math.min(0.3 + 0.7 * g.births, 1), near = Math.min(0.3 * (0.6 + 0.5 * w), 0.8 * w + 0.02);
     nearLine(g.x, g.y, n, Math.max(5.5 * w, 3 * D), p, (c, i, t, d) => {
       const mix = (a: ArrayLike<number>): number => a[i] + (a[i + 1] - a[i]) * t, ax = mix(nx), ay = mix(ny), side = (p.x[c] - mix(g.x)) * ax + (p.y[c] - mix(g.y)) * ay >= 0 ? d : -d, q = side / w, o = c * 4;
-      const ridge = bell(side, (q < 0 ? 0.5 : 0.9) * w), broken = mix(round.lane), at = side - (LANE_AT + 0.14 * mix(round.way)) * w, fall = Math.max(0.3 * w, least), lane = at < 0 ? bell(at, 0.1 * w) : (0.3 * w * Math.exp(-at / fall)) / fall;
+      const ridge = bell(side, (q < 0 ? 0.5 : 0.9) * w), broken = mix(round.lane), at = side - (LANE_AT + WANDERS[k] * mix(round.way)) * w, falls = SOFTLY[k][1] * w, fall = Math.max(falls, least), lane = at < 0 ? bell(at, SOFTLY[k][0] * w) : (falls * Math.exp(-at / fall)) / fall;
       gas[c] += RIDGE[k] * much * mix(round.gas) * ridge + LANE[k] * dusty * broken * lane;
-      on[c] = Math.max(on[c], Math.min(1.3 * Math.max(ridge, Math.min(g.dust, 1) * broken * lane), 1));
+      // (thin gas is warm: in cold clouds, torn small, it would lie on the ring as so many short dashes)
+      on[c] = Math.max(on[c], Math.min(1.3 * Math.max(ridge * Math.min(much, 1), Math.min(g.dust, 1) * broken * lane), 1));
       born[c] += g.births * CROWD[k] * mix(round.births) * bell(side, (q < 0 ? 0.6 : 1) * w);
+      // (its stars were born of the disc's gas: with less dust than such a ring has, little of that is left in its place either)
+      used[c] = Math.max(used[c], 0.8 * (1 - Math.min(g.dust / DUSTY[k], 1)) * bell(side, (q < 0 ? 0.9 : 1.2) * w));
       if (g.gap > 0) dim[c] = Math.max(dim[c], (1 - (1 - g.gap) ** 2) * Math.exp(-0.5 * ((q + 2.7) / 1.1) ** 2));
       lights[o + 3] += OLD[k] * oldOf(g) * (0.7 + 0.3 * mix(round.gas)) * bell(side, (q < 0 ? 0.8 : 1.4) * w);
       // the ring's own flow draws its gas to the lane, as an arm's does, never past it
@@ -93,7 +98,7 @@ export function ringsLaid(s: Make6, p: Places, f: { plan: Float32Array; more: Fl
   }
   for (let c = 0, o = 0; c < N * N; c++, o += 4) {
     if (!(gas[c] > 0 || dim[c] > 0)) continue;
-    const own = plan[o] * (1 - dim[c]), all = own + gas[c];
+    const own = plan[o] * (1 - dim[c]) * (1 - used[c]), all = own + gas[c];
     // (the galaxy's own births go by its own gas alone, and are no more for the ring's)
     more[o + 2] *= all > 0 ? (1 - dim[c]) * (own / all) ** s.births.power : 1;
     plan[o] = all; plan[o + 1] += (Math.max(plan[o + 1], 1) - plan[o + 1]) * on[c]; more[o + 1] = Math.max(more[o + 1], on[c]);

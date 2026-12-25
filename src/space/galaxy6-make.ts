@@ -3,13 +3,14 @@
 //   the fine gas, the diffuse gas; the gas of nine older ages; the clusters born in all these (galaxy6-births.ts, on the
 //   processor); their holes and their light on the gas; the gas picture; the smooth lights; the haze.
 // What comes out is `Made6`: the contract with the camera.
-import type { Clusters6 } from './galaxy6-births.ts';
+import { type Clusters6, ridgeOf } from './galaxy6-births.ts';
 import { Card6, doJobs, type MakeJob, type MakeKind, type MakePart, type Pic, type Value } from './galaxy6-card.ts';
 import { quantile, soften } from './galaxy6-fields.ts';
 import { AGES_LIT, LINE, LINE_SEEN, LINE_THIN, looseUnit, small6, SUNS, thinFar, THIN_FULL, clusterLight, gamma } from './galaxy6-light.ts';
 import { pn } from './galaxy6-lots.ts';
 import { TABLE_N, TABLE_STEP, flowsOf, warmLaw, type FlowLaw, type Flows } from './galaxy6-flow.ts';
 import * as GLSL from './galaxy6-glsl.ts';
+import { ringBirths } from './galaxy6-rings.ts';
 import { EXT, RADIUS, type Make6 } from './galaxy6-settings.ts';
 
 /** Cells a side of the pictures (the plan's table). */
@@ -258,6 +259,8 @@ export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, b
   const [near, far] = s.thrown.far.map((v) => Math.hypot(v, 0.025) / d), first = Math.min(far, 12), near0 = Math.min(near, 12), step = 3, wide = Math.hypot(0.02 + 0.6 * small6(s.unit), 0.025) / d, wide0 = Math.min(wide, 12), less = Math.min((cell / 12) ** 2, 1);          // (`less`: a small galaxy's cells are so small that a cluster's light in one is more than the picture holds)
   const rich = { ...richly(s, more, gas, ly), u_soft: soft };
   const v = { u_over: Math.min(Math.max(0.8 * (1 - 1.7 * s.unit), 0), 0.6), u_half: 1, u_full: 1, u_half2: 1, u_thrown: 0, u_thin: 0 };
+  // (D3023: what share of the newborn stands in rings, and how much of the thin glow is left for that: see below)
+  const ring = ringBirths(s) * ridgeOf(s), ringed = ring / (ring + s.births.clusters); let left = 1;
   let glow: Pic | null = null, drawn = 0, weighed: Weighed = { glow: 0, dust: new Float32Array(0) };
   const mean = (a: Float32Array, c: number): number => { let t = 0; for (let i = c; i < a.length; i += 4) t += a[i]; return t / (a.length / 4); };
   const pick = (a: Float32Array, c: number): Float32Array => Float32Array.from({ length: a.length / 4 }, (_, i) => a[i * 4 + c]);
@@ -276,14 +279,20 @@ export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, b
     ...card.back(small, (a) => {
       // the light that reaches a place from the knots about it; where that and the gas are strong
       const g = pick(a, 2), [g1, g2] = thinFar(s.unit).map((f) => soften(g, WEIGH, f * (WEIGH / (2 * EXT)))), dust = pick(a, 3), two = new Float32Array(WEIGH * WEIGH * 4), q = g1.map((x, i) => 0.5 * (x + g2[i]));
+      drawn = mean(a, 0); v.u_half = over(pick(a, 1), pick(a, 0), 0.8) * s.thrown.ref; v.u_full = THIN_FULL * Math.max(over(q, q, 0.85), CROWDED * whole(q)); v.u_half2 = over(dust, q, 0.85);
+      // (arms lie close, and their light reaches all the gas between them; a ring's does not fill the wide disc it goes round: where only light from afar comes, the gas does not shine)
+      if (ringed > 0) {
+        let had = 0, has = 0; const lit = (x: number, i: number): number => (x / (x + v.u_full + 1e-12)) * (dust[i] / (dust[i] + v.u_half2 + 1e-9));
+        for (let i = 0; i < g.length; i++) { const near = Math.min((2 * g1[i]) / (g1[i] + g2[i] + 1e-12), 1), f = 1 - ringed * (1 - near * near * (3 - 2 * near)); had += lit(q[i], i); g1[i] *= f; g2[i] *= f; has += lit(q[i] * f, i); }
+        left = has / Math.max(had, 1e-30);
+      }
       for (let i = 0; i < g.length; i++) { two[i * 4] = g1[i]; two[i * 4 + 1] = g2[i]; }
       glow = card.pic(WEIGH, WEIGH, gl.RGBA16F, true, two);
-      drawn = mean(a, 0); v.u_half = over(pick(a, 1), pick(a, 0), 0.8) * s.thrown.ref; v.u_full = THIN_FULL * Math.max(over(q, q, 0.85), CROWDED * whole(q)); v.u_half2 = over(dust, q, 0.85);
       weighed = { glow: ((1 - loose) * sum) / Math.max(mean(a, 2) * g.length * coarse, 1e-30), dust };
     }),
     card.pass('cells', small, GLSL.FULL_VS, GLSL.GLEAN_FS, () => ({ ...rich, ...v, u_glow: glow!, u_n: k, u_what: 1 }), 3 * k * k),
     ...card.back(small, (a) => {
-      v.u_thrown = (s.thrown.share * drawn) / Math.max(mean(a, 0), 1e-30); v.u_thin = (loose * sum) / Math.max(mean(a, 1) * WEIGH * WEIGH * coarse, 1e-30);
+      v.u_thrown = (s.thrown.share * drawn) / Math.max(mean(a, 0), 1e-30); v.u_thin = (left * loose * sum) / Math.max(mean(a, 1) * WEIGH * WEIGH * coarse, 1e-30);
     }),
     card.pass('cells', out, GLSL.FULL_VS, GLSL.HAZE_FS, () => ({ ...rich, ...v, u_glow: glow! }), 3),
     card.once(() => { card.free(soft, small, glow); then(weighed); }),
