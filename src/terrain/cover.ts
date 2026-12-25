@@ -5,8 +5,9 @@
 // sculpted), and kept for the last few. The sea has the colour of the land nearest it, shown where
 // the sea falls or land is sculpted out of it.
 import type { ElevationGrid } from './grid.ts';
-import { biomeColours, type Climate } from './biomes.ts';
-import { planetMapColours, MAP_BIOMES } from './mapcolour-planet.ts';
+import { biomeColours, biomeSteps, type Climate } from './biomes.ts';
+import { planetMapColours, planetMapSteps, MAP_BIOMES } from './mapcolour-planet.ts';
+import { inPieces } from './pieces.ts';
 import { loadEarthPhoto, EARTH_PHOTO_KEY } from './photo-cache.ts';
 import { paleoBetween } from './paleo.ts';
 import { underBrush, type TerrainStamp } from './sculpt.ts';
@@ -76,9 +77,29 @@ export function coverSoon(grid: ElevationGrid, key: string, radiusKm: number, cl
   if (have && have !== 'working') return have;
   if (!have) {
     keep(k, 'working');
-    setTimeout(() => { keep(k, make(grid, k, radiusKm, climate, own)); onReady(); }, 0);
+    void coverReady(grid, key, radiusKm, climate, own).then(onReady);
   }
   return null;
+}
+
+/** The covers being made in pieces: whoever asks for one meanwhile waits for the same. */
+const making = new Map<string, Promise<TerrainCover>>();
+
+/** (D1165) A planet's land cover once worked out, a few milliseconds at a time: the page draws and answers meanwhile. */
+export function coverReady(grid: ElevationGrid, key: string, radiusKm: number, climate: Climate, own = false): Promise<TerrainCover> {
+  const k = coverKey(key, radiusKm, climate, own), have = kept.get(k);
+  if (have && have !== 'working') return Promise.resolve(have);
+  let p = making.get(k);
+  if (!p) {
+    p = inPieces((own ? planetMapSteps : biomeSteps)(grid, radiusKm, climate)).then((pixels) => {
+      // (Asked for at once meanwhile, coverNow: the one it made stays.)
+      const now = kept.get(k), c = now && now !== 'working' ? now : { width: grid.width, height: grid.height, pixels, key: k };
+      keep(k, c);
+      return c;
+    }).finally(() => { making.delete(k); if (kept.get(k) === 'working') kept.delete(k); });
+    making.set(k, p);
+  }
+  return p;
 }
 
 /** (Map Studio, D4018) A planet's land cover if it is made already (nothing is started). */

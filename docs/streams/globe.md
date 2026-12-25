@@ -371,6 +371,9 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   (frame 3): turn sooner or keep the star or the goal in sight; from outside at true sizes the worlds are only points, so
   the switch to enlarged sizes stands in plain view. The page held while a quick planet is made (`src/terrain/`) was passed
   to the control room. Order as before: 5b (at work), the cause of D1084, 5c, 6b.
+- 25 December 2026, 05:00 UTC: **a quick planet is made without holding the page: done (D1165)**, the same to the last byte: its
+  land and colours in pieces of 8 ms (before 0.1 to 1.9 s in one go). **For 6b**: a map's rivers still hold it for 0.5 to 3 s
+  (`mapRivers`, Map Studio's), on the globe when the project's small picture is taken; the same mend is open to them.
 
 ## What the user asked for
 

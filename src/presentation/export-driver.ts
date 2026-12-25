@@ -61,7 +61,7 @@ import { planetKey } from '../terrain/planet.ts';
 import { planetTerrain } from '../terrain/planet-cache.ts';
 import { seaLevelAt } from '../terrain/sea-level.ts';
 import { loadEarthTerrain, EARTH_TERRAIN_KEY, type ElevationGrid } from '../terrain/grid.ts';
-import { loadEarthCover, loadEarthMapColour, coverNow, coverAt, paintedCover, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
+import { loadEarthCover, loadEarthMapColour, coverNow, coverReady, coverAt, paintedCover, type CoverSet, type TerrainCover } from '../terrain/cover.ts';
 import { detailNeed, type DetailGrid } from '../terrain/detail.ts';
 import { detailNow } from '../terrain/detail-cache.ts';
 import { simMapCovers, simCloseColoursNow, simWholeCoverNow, wearColours } from '../ui/mapcolour-sim.ts';
@@ -318,6 +318,11 @@ export async function terrainFor(world: World, spaceId: string, shot: ShotSettin
       const carved = sculpted(grid, key, stampsAt(sculptOf(space), shot ? timeAt(shot, 0) : { day: Infinity, ms: 0 }), radiusKm);
       const c = await quickPlanetCover(planet, radiusKm, carved.grid);
       return { grid, key, cover: c ? { ...c, key: `quick-cover:${carved.key}:${radiusKm}` } : null };
+    }
+    // (D1165: its land's colours ready before the frames ask for them at once, made in pieces that leave the page free.)
+    if (look && shown(space, 'export', 'terrain') && PALETTES[look.palette].cover) {
+      const carved = sculpted(grid, key, stampsAt(sculptOf(space), shot ? timeAt(shot, 0) : { day: Infinity, ms: 0 }), radiusKm);
+      await coverReady(carved.grid, carved.key, radiusKm, climateOf(planet), !!PALETTES[look.palette].own);
     }
     return { grid, key };
   }

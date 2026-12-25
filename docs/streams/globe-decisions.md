@@ -3,6 +3,45 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D1000. The rules: `docs/STREAMS.md`.
 
+### D1165. A quick planet made without holding the page (25 December 2026)
+
+**Why.** A quick planet's map opened for the first time held the page again and again: its land in 22 pieces of 0.1 to 0.2 s (a
+moon's craters 1.9 s in one go), its colours up to 0.9 s in one go, and those twice over. The globe's first flight to a planet
+of the user's own (6b) would stutter. The files are Map Studio's; the control room gave this mend to the Globe.
+
+**What.** A routine is written once, as steps of a row or less (`src/terrain/pieces.ts`): run whole where its result is needed at
+once, or in pieces of 8 ms, half a frame, with a turn of the page between any two, however many planets are in the making. So
+are the land to its end (`planet.ts`), the app's own look from space (`biomes.ts`) and the satellite colours
+(`mapcolour-planet.ts`); no sum was touched. The colours are made once, for all who ask (`cover.ts`); a picture or an export
+waits for them (`terrainFor`), so that its frame finds them made.
+
+**Measured** in the app (test browser, drawing in software, 1,916 x 1,118; `overhaul/kit/held.mjs`): the longest piece, before
+and now; and from the land's first piece to its last, the page's other work between them counted in.
+
+| First opening | Its land | Its colours | First to last |
+|---|---|---|---|
+| Earth-like, map (2 pairs) | 128 to 204 ms; 9 | 0.31 to 0.50 s, twice; 8 ms, once | 5.8 to 8.6 s; 5.0 to 6.6 |
+| Ice world, satellite colours (2) | 138 to 149 ms; 10 | 0.80 to 0.87 s, twice; 12 ms, once | 6.9 to 7.0 s; 4.0 to 4.8 |
+| Moon, map; gas giant, map | 1,871 ms; 9. 107 ms; 8 | (none of their own) | 8.5 s; 7.8. 4.2 s; 3.7 |
+| Earth-like, the globe first (2) | 163 to 191 ms; 12 to 15 | 0.55 to 0.72 s; 10 ms | on the globe after 14.7 s; 13.0 |
+| Desert world, the globe first (1; its last column 2) | 210 ms; 13 | 0.38 s; 10 ms | on the globe after 14.7 to 15.5 s; 15.1 to 16.3 |
+
+From one frame to the next while it is made: 70 to 145 ms before, 18 now (the middle one). The work itself, in Node: under 5 %
+longer. **The same to the last byte**: 17 planets of all seven kinds, heights and both looks, against sums made with the code
+before (`test/planet-pieces.test.ts`); six in the browser, old build against new; four finished maps to the last pixel.
+
+**Found by looking, and mended.** Small pictures of the maps stayed empty: they wait three seconds for a planet, then give up,
+and the held page had held that clock too. A quick planet's now comes once it is made (`map-pictures.tsx`, the Interface's).
+
+**Not kept.** Whole rows as steps (15 ms at the start, while the browser has not yet made the code fast). Not built: the worker of
+`planet-engine.ts` (its queue is shared with the simulated planets' stages, minutes long).
+
+**Not good enough.** With the globe open the heights come after 10 to 13.5 s here, before 4 to 6.5 (its sky, 0.35 s a frame in
+software, runs beside them now); the planet stands there about when it did, one sooner, one half a second later. Not seen on a
+card. Still in one go: a map's rivers, 0.5 to 1.0 s, a desert world's 1.8 to 2.8 (`mapRivers`), open to the same mend. While a
+planet is made its map is bare sea and says nothing. **An old fault, not mended**: an export or a small picture of a planet's map
+not yet on the screen since the app opened is shaded a touch otherwise near the poles (D621's mark is set in `store.ts` only).
+
 ### D1151. One's own solar system flown through, in a trial outside the app (25 December 2026)
 
 **Why.** Step 6a, point B: see before 6b builds it whether it feels like flying through one's own system, and what it costs.

@@ -153,6 +153,7 @@ Kept true by the area's sessions at the end of every step: what is done, what is
   ice that flows into the valleys (D4021's idea, a step of its own). Passed to the control room: the own look's brown
   pole (a step in the planet's stages, D4024), a first-calculation planet without water, a quick moon's plain map one
   green sheet, a dry world's grey foretaste (the Earth area's palettes).
+- 25 December 2026: **by the Globe area, with the control room's leave** (D1165, `globe-decisions.md`): a quick planet's land and both its looks are worked out in pieces of 8 ms (`src/terrain/pieces.ts`, `planet.ts`, `biomes.ts`, `mapcolour-planet.ts`, `cover.ts`; the same to the last byte, `test/planet-pieces.test.ts`), so that the globe can fly on while a planet is made. For you, not mended: its rivers (`mapRivers`) still hold the page, 0.5 to 3 s; an export of a planet's map not yet on the screen is shaded a touch otherwise near the poles (`terrainFor` lacks D621's mark).
 ## What the user asked for
 
 In the user's words, added to as they give the tasks.
