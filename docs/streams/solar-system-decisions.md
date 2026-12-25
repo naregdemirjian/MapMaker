@@ -3,6 +3,28 @@
 The area's own decision entries, newest first, as `docs/DECISIONS.md` writes them: why, what, what was measured,
 what was tried and not kept. The first entry is D5000. The rules: `docs/STREAMS.md`.
 
+## D5002 (25 December 2026): Jupiter's moons where they are
+
+**Why.** The user: "Fix the mistakes"; the Globe's working-out (D1110) had found this one. Seen in the app and held against
+NASA's JPL (Horizons) on eleven dates from 1610 to 2200: Io 88 degrees off, Europa 37, Ganymede 99, Callisto 5, the same on
+every date. The cause: the book's starting places are those of 10 August 1976, and the map took them for 1 January 2000's.
+
+**What** (`src/space/solar.ts`; `src/ui/globe-bodies.ts`, the Globe's). The places are carried on from 1976 to 2000 (`from1976`).
+The globe had right numbers of its own: it now goes by the map's, one set for both. Nothing moved on it (154 places compared).
+
+**Checked.** Io within 0.6 degrees of JPL's place, Europa 1.0, Ganymede 0.3, Callisto 0.9, on all eleven dates; on 24 January
+2015 Io, Europa and Callisto stand between Jupiter and the Sun, as Hubble photographed their three shadows. The planets and
+Pluto have not this fault (within 0.2 degrees from 1900 to 2200, 0.8 in 1610), nor our Moon (within 6.4: its mean place, which
+the app calls rough). Test: `test/solar.test.ts` (three dates; it fails on the old numbers). Pictures: as D5003. To hold the map
+against JPL again: `docs/research/solar-system/kit/jpl.mjs`.
+
+**Kept maps**: a kept shot that shows Jupiter's moons shows them at their true places now.
+
+**Seen, not touched**: the nine other moons start at made-up places, as the app says at each. Titan, Phobos, Deimos and Enceladus
+stand a steady angle off (some 162, 104, 179 and 88 degrees): one number each would set them right. Rhea needs its period too
+(4.5182 days here, 4.5175 by JPL's places). Uranus's two, Triton and Charon go round tipped on their side, so a flat circle
+cannot show their places.
+
 ## D5001 (22 December 2026): the orbits true to scale: sizes, lines and light set right
 
 **Why.** D5000 ended with a fault seen and left (a planet closed in on is drawn too large). The user: "Correct the orbits".
