@@ -14,7 +14,7 @@
 import type { Card6, Pic, Value } from './galaxy6-card.ts';
 import { CHANCE, PHOTO_HEAD, WHOLE_VS } from './galaxy6-photo-glsl.ts';
 import type { Facts6, Look6, PhotoJob } from './galaxy6-photo.ts';
-import { small6 } from './galaxy6-light.ts';
+import { slight, small6 } from './galaxy6-light.ts';
 import { PLAIN_PRINT, type Print6 } from './galaxy6-print.ts';
 
 export const DEVELOP = {
@@ -41,6 +41,8 @@ export function curveOf({ grey, contrast, sky }: Pick<Print6, 'grey' | 'contrast
   return { knee: 1 / u, stretch, dark: Math.sinh(sky * stretch) / u };
 }
 
+/** (D3024) How much faster the light of a small galaxy's burst may rise. */
+const BURNS = 0.4;
 /** How much a burst in the middle counts at the most for the camera's setting, against all the rest. */
 const BURST = 0.3;
 /**
@@ -66,7 +68,7 @@ export function armsLight(blocks: Float32Array, burst?: (k: number) => boolean, 
   return Math.exp(a / b);
 }
 /** (D3024) How much longer (its logarithm) a galaxy is exposed, so much of whose young light is a burst's: for the disc about it, or in a small one for its threads of gas; the burst itself burns white. */
-const longer = ({ few, blaze }: Like6, burst: number): number => (1.5 * few + 2.3 * (1 - few) * blaze) * burst;
+const longer = ({ few, blaze }: Like6, burst: number): number => (2.1 * few + 4.4 * (1 - few) * blaze) * burst;
 export interface Like6 { few: number; blaze: number }
 const USUAL: Like6 = { few: 0, blaze: 0 };
 
@@ -85,13 +87,13 @@ function besidesRings(blocks: Float32Array, ringed: ArrayLike<number>, burst?: (
 }
 
 /** How fast the broad light may still rise above the holding back's beginning, for its brightest hundredth to come out right. `broad`: its logarithm all over the picture (every `step`-th number of the list from `first` on). */
-export function heldShare(broad: Float32Array, first = 0, step = 1, { knee, stretch }: Curve6 = curveOf()): number {
+export function heldShare(broad: Float32Array, first = 0, step = 1, { knee, stretch }: Curve6 = curveOf(), least: number = DEVELOP.least): number {
   const low = Math.log(0.5), on: number[] = [];
   for (let k = first; k < broad.length; k += step) if (broad[k] > low) on.push(broad[k]);
   if (!on.length) return 1;
   const s = Float32Array.from(on).sort(), at = (s.length - 1) * (1 - DEVELOP.burnt), i = Math.floor(at), most = s[i] + (at - i) * (s[Math.min(i + 1, s.length - 1)] - s[i]);
   const from = Math.log(DEVELOP.from), top = Math.log(knee * Math.sinh(DEVELOP.top * stretch));
-  return most > top ? Math.min(Math.max((top - from) / Math.max(most - from, 1e-3), DEVELOP.least), 1) : 1;
+  return most > top ? Math.min(Math.max((top - from) / Math.max(most - from, 1e-3), least), 1) : 1;
 }
 
 /** The broad light (its logarithm) that comes out at `top` when it is so held back. */
@@ -171,7 +173,9 @@ type Values = Record<string, Value>;
 /** The wide things of a picture, worked out from all of it: the lens's glow, the light's logarithm, how the broad light follows it; and what the camera set itself to. */
 export interface Wide6 { near: Pic; far: Pic; logs: Pic; held: Pic; level: number; share: number }
 /** The light as the camera takes it. */
-type Printed6 = Pick<Facts6, 'lot' | 'print' | 'unit'>;
+type Printed6 = Pick<Facts6, 'lot' | 'print' | 'unit' | 'blaze'>;
+/** How fast light may rise at the least above where it is held back: (D3024) faster where the camera is set for the thin gas about a small galaxy's burst, whose body burns white. */
+const leastOf = ({ unit, blaze = 0 }: Printed6): number => DEVELOP.least + BURNS * slight(unit) * blaze;
 /** (D3024) The sky about a small faint galaxy is no brighter than about any other, however long it is exposed: it came out as a crowd of great burnt stars, its galaxy lost among them. */
 const skyOf = (look: Look6, level: number, unit: number): number => { const s = small6(unit); return s > 0 ? look.background * Math.min(level, 1) ** s : look.background; };
 const lightValues = (x: Exposed6, w: Wide6, look: Look6, { print, unit }: Printed6): Values => { const [r, g, b] = print.skyColour, dark = (3 * curveOf(print).dark) / (r + g + b); return { u_smooth: x.smooth, u_points: x.points, u_sky: x.sky, u_near: w.near, u_far: w.far, u_back: skyOf(look, w.level, unit), u_gain: print.balance.map((c) => (c * look.exposure) / w.level), u_glow: DEVELOP.glow.map((v) => v * look.glow), u_dark: [r * dark, g * dark, b * dark] }; };
@@ -181,7 +185,7 @@ export interface Finish6 { colour?: number; grain?: number; part?: readonly [num
 function finishJobs(card: Card6, x: Exposed6, wide: () => Wide6, into: { picture: Pic; plain: Pic; colour: Pic }, look: Look6, of: Printed6, o: Finish6): PhotoJob[] {
   const D = DEVELOP, film = curveOf(of.print), soft = o.colour ?? D.colour, pass = (to: Pic, fs: string, values: () => Values, weight: number): PhotoJob => card.pass('tone', to, WHOLE_VS, fs, values, weight);
   return [
-    pass(soft >= 1 ? into.plain : into.picture, TONE_FS, () => { const w = wide(); return { ...lightValues(x, w, look, of), u_logs: w.logs, u_held: w.held, u_share: w.share, u_from: Math.log(D.from), u_high: highest(w.share, film), u_last: D.last, u_knot: Math.log(film.knee * Math.sinh(D.top * film.stretch)), u_knots: D.knots, u_knotSoft: D.knotSoft, u_softly: D.soft, u_knee: film.knee, u_stretch: film.stretch, u_noise: D.noise * (o.grain ?? 1), u_part: o.part ?? [0, 0], u_to: o.to ?? [1, 0, 0], u_lot: 1000 * of.lot + 820 }; }, 14),
+    pass(soft >= 1 ? into.plain : into.picture, TONE_FS, () => { const w = wide(); return { ...lightValues(x, w, look, of), u_logs: w.logs, u_held: w.held, u_share: w.share, u_from: Math.log(D.from), u_high: highest(w.share, film), u_last: D.last, u_knot: Math.log(film.knee * Math.sinh(D.top * film.stretch)), u_knots: D.knots + (1 - D.knots) * 0.8 * slight(of.unit) * (of.blaze ?? 0), u_knotSoft: D.knotSoft, u_softly: D.soft, u_knee: film.knee, u_stretch: film.stretch, u_noise: D.noise * (o.grain ?? 1), u_part: o.part ?? [0, 0], u_to: o.to ?? [1, 0, 0], u_lot: 1000 * of.lot + 820 }; }, 14),
     ...(soft >= 1 ? [pass(into.colour, COLOUR_FS, () => ({ u_from: into.plain }), 2), pass(into.picture, SOFTENED_FS, () => ({ u_from: into.plain, u_colour: into.colour, u_wide: Math.sqrt(Math.max((soft * soft - 0.25) / 4 - 1 / 6, 0)), u_vivid: of.print.vivid, u_own: D.own }), 4)] : []),
   ];
 }
@@ -226,7 +230,7 @@ export class Tone6 {
       // the broad light, edges kept
       this.pass(this.logs, LOGS_FS, () => lightValues(x, this, look, of), 8), this.pass(this.thin, THIN_FS, () => ({ u_logs: this.logs }), 3),
       square(this.thin, this.square, [1, 0], 1), square(this.square, this.held, [0, 1], 2), square(this.held, this.square, [1, 0], 1), square(this.square, this.held, [0, 1], 3),
-      ...this.back(this.held, (a) => { this.share = heldShare(a, 2, 4, curveOf(of.print)); }),
+      ...this.back(this.held, (a) => { this.share = heldShare(a, 2, 4, curveOf(of.print), leastOf(of)); }),
       ...finishJobs(this.card, x, () => this, { picture: this.picture, plain: this.plain, colour: this.colour }, look, of, o),
     ];
   }

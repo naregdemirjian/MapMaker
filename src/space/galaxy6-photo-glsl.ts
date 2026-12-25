@@ -413,6 +413,10 @@ void main() {
 }`;
 export const FIELD_VS = (parts: string): string => `${PHOTO_HEAD}${parts}${CHANCE}${LAWS}${FIELD}${FIND}${SPACE}${LAY}
 uniform usampler2D u_cells; uniform vec3 u_in, u_out, u_body, u_aged; uniform vec4 u_old, u_deep;
+// (PALE, D3024: a small galaxy's young stars have few metals, and are paler both ways: by this)
+#ifdef PALE
+uniform float u_pale;
+#endif
 void main() {
   uvec3 f = find(mine()); ivec2 c = ivec2(f.xy); int n = int(f.z), kind = 0, b = 0, all = 0, k; uint key = 0u; uvec4 has = texelFetch(u_cells, c, 0); g_sooner = sooner(lightOver(c));
   for (; kind < 3 && n >= int(has[kind]); kind++) n -= int(has[kind]);
@@ -436,7 +440,11 @@ void main() {
 #endif
   vec3 at; if (!inPicture(p, at)) { gone(); return; }
   int row = kind == 3 ? 1 : 0; float M = (kind == 3 ? -9.0 : -4.05) + 0.5 * (float(b) + t), g = round_(s) * (kind == 3 ? 0.25 : 0.22); vec2 col = mix(law(row, b).yz, law(row, b + 1).yz, t), own = kind == 3 ? vec2(0.55, 0.35) : vec2(1.05, 0.86);
-  if (kind == 3) { vec4 w = law(6, b); float a = g_strays * w.x; if (lot(s) * (law(1, b).x + a) < a) { bool red = lot(s) < w.y; col = red ? vec2(2.0, 1.7) : w.zw; g *= red ? 1.2 : 0.4; } }
+  if (kind == 3) { vec4 w = law(6, b); float a = g_strays * w.x; if (lot(s) * (law(1, b).x + a) < a) { bool red = lot(s) < w.y; col = red ? vec2(2.0, 1.7) : w.zw; g *= red ? 1.2 : 0.4;
+#ifdef PALE
+    col = own + u_pale * (col - own); g *= u_pale;
+#endif
+  } }
   vec3 as = vec3(0.4 * (col.x + g - own.x), -0.14 * g, -0.4 * (col.y + 1.1 * g - own.y)) - 0.4 * (M + col.x - 4.83);
   lay(p, at, exp(2.3025851 * as) * (kind == 2 ? u_body : kind == 3 ? u_aged : mix(u_in, u_out, clamp((length(p.xy) - u_old.y) / u_old.z, 0.0, 1.0))), 0.0);
 }`;
@@ -484,6 +492,9 @@ uint of(ivec2 at) {
 void main() { ivec2 c = ivec2(gl_FragCoord.xy) * 2; o.x = of(c); o.y = o.x + of(c + ivec2(1, 0)); o.z = o.y + of(c + ivec2(0, 1)); o.w = o.z + of(c + ivec2(1, 1)); }`;
 export const YOUNG_VS = (parts: string): string => `${PHOTO_HEAD}${parts}${CHANCE}${CLUMPS}${LAWS}${YOUNG}${FIND}${SPACE}${LAY}
 uniform float u_faintest, u_kept; uniform vec3 u_glare;
+#ifdef PALE
+uniform float u_pale;
+#endif
 // a star of so many Suns (their logarithm) in a cluster of this age: its magnitude and colours (V, V-I, B-V)
 vec3 star(float lm, float age, float u, float g) {
   vec2 k = lawAt(3, lm, LN_MASS).xy; float T = exp(k.x), m = exp(lm), q = age / T;
@@ -507,6 +518,9 @@ void main() {
   }
   n += from; vec2 lo = law(2, b).xy, hi = law(2, b + 1).xy; float lm = log(hi.x + (lo.x - hi.x) * (float(n) + standing(key, n)) / float(all)) / -1.35; uint s = hsh(int(key), n, 2, 5002u), own = s;
   vec3 V = star(lm, g.age, lot(s), clamp(round_(s), -2.0, 2.0)); if (V.x > u_faintest) { gone(); return; }
+#ifdef PALE
+  V.yz = vec2(0.9, 0.55) + u_pale * (V.yz - vec2(0.9, 0.55));
+#endif
   // half of a cluster that holds stands close together; the others have spread, in clumps within clumps, more with age
   if (lot(s) < (holds(g.key) ? 0.6 : 0.04) * exp(-g.age / 60.0)) { float r = 0.0022 / u_size * (0.6 + 0.12 * sqrt(min(g.c.w, 60.0))) * exp(0.5 * round_(s)); p += r * vec3(round_(s), round_(s), round_(s)); }
   else {

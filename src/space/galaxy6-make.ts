@@ -281,7 +281,7 @@ export function hazeJobs(card: Card6, s: Make6, more: Pic, gas: Pic, l: List6, b
   return [
     ...(alone ? [strew(alone.young), strew(alone.n - alone.young, l.young)] : [strew(l.n)]),
     // (the undrawn light as wide as its stars are strewn: in a small galaxy, where a group is wide, its few parcels would show as dots; the drawn stars' as far as the dust throws it, two ways)
-    ...blurJobs(card, raw, tmp, soft, [wide0, near0, first, 0], [0, 1, 1, 1], null, 1, (1 - 0.6 * small6(s.unit)) / less),          // (in the smallest galaxies it is held back: spread so wide it would be a fog, D3022)
+    ...blurJobs(card, raw, tmp, soft, [wide0, near0, first, 0], [0, 1, 1, 1], null, 1, (1 - 0.6 * small6(s.unit) * (1 - slight(s.unit))) * (1 + 2 * slight(s.unit) * (s.gas.blaze ?? 0)) / less),          // (in small galaxies it was held back: spread so wide it was a fog, D3022; their births lie together now, and it is what burns white in their midst; about a burst also stars somewhat older, which `quiet` leaves out, D3024)
     ...(far > first || wide > wide0 ? blurJobs(card, soft, tmp, soft, [Math.sqrt(wide * wide - wide0 * wide0) / step, Math.sqrt(near * near - near0 * near0) / step, Math.sqrt(far * far - first * first) / step, 0], [0, 1, 2, 3], null, step) : []),
     card.once(() => card.free(raw, tmp)),
     card.pass('cells', small, GLSL.FULL_VS, GLEAN_FS, () => ({ ...rich, ...v, u_glow: soft, u_n: k, u_what: 0 }), 3 * k * k),

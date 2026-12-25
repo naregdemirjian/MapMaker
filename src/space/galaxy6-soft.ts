@@ -29,8 +29,8 @@ export const SOFT: Fine6Soft = { ground: 256, gas: 384, lights: 256 };
 const THREADED = 0.4;
 /** The middle of the thrown and the thin light's laws (galaxy6-make.ts, `hazeJobs`), as shares of what they are on the mean over the map: measured on finished galaxies. */
 const FULL = 1.2, HALF = 2.2;
-/** (D3024) The same of a small galaxy, whose births lie in few places and its gas in threads (the second: solar masses a square parsec). */
-const FEW_FULL = 1.2, FEW_HALF = 4;
+/** (D3024) The same of a small galaxy, whose births lie in few places and its gas in threads (the second: solar masses a square parsec), as measured on the ragged one and the compact dwarf. */
+const FEW_FULL = 1.4, FEW_HALF = 9;
 /** The thin glow's measure where nearly all stars are born in the middle, against its light's mean (hazeJobs in galaxy6-make.ts measures it). */
 const crowded = (s: Make6): number => (M.CROWDED * THIN_FULL * s.births.born[0] ** 2 * (2 * EXT) ** 2) / (4 * Math.PI * (0.8 * s.births.core ** 2 + (0.5 / s.unit) ** 2));
 /** Gas that glows half as strongly as it could (solar masses a square parsec). */

@@ -67,7 +67,7 @@ export interface Held6 {
 /** How deep hydrogen's thin glow lies, and a knot of dense glowing gas at least (kpc). */
 const THIN_DEEP = 0.12, KNOT_DEEP = 0.006;
 /** (D3024) In a small galaxy that glow stands in threads, no deeper than they are wide (units), or from aslant they would hang down like curtains; seen from its edge, as deep as all of them together. */
-const THREAD_DEEP = 0.2, THREADS_DEEP = 0.8;
+const THREAD_DEEP = 0.2, THREADS_DEEP = 0.7;
 /** A made galaxy (galaxy6-making.ts) as the camera takes it, with the plain numbers of its plan. */
 export function heldOf(m: Made6, s: Make6): Held6 {
   return {
@@ -331,10 +331,10 @@ export class Stars6 {
   }
   /** Draws them (or every `shares`-th, beginning with number `share`) into a picture, added to what is there. */
   draw(h: Held6, e: Eye6, look: Look6, d: Deep6, into: Pic, o: { lifted?: Veil6 | null; share?: number; shares?: number; only?: readonly number[] } = {}): PhotoJob[] {
-    const card = this.card, p = parts(h, o.lifted), f = h.facts, old = oldLight(f.younger, poorIn(f.unit)), share = o.share ?? 0, shares = o.shares ?? 1, of = (s: Sums6): number => Math.max(Math.ceil((s.total - share) / shares), 0);
+    const card = this.card, f = h.facts, small = small6(f.unit), p = parts(h, o.lifted) + (small > 0 ? '#define PALE\n' : ''), old = oldLight(f.younger, poorIn(f.unit)), share = o.share ?? 0, shares = o.shares ?? 1, of = (s: Sums6): number => Math.max(Math.ceil((s.total - share) / shares), 0);
     const v: Values = {
       ...spaceValues(h, e, look, o.lifted), ...eyeValues(e), ...this.laws6(h, d, o.only ?? [1, 1, 1, 1, 1]), u_top: f.own ? (h.lifted && o.lifted ? upTo(f.own.side) : 0.4 * f.own.side.flare + bendMost(f.own.side)) : h.lifted && o.lifted ? LIFTED.top : 0.4, u_round: nearness(1000 * f.unit * farther(f.unit) * perPixel(e)), u_sun: look.stars / (FULL_LIGHT * (1000 * f.unit) ** 2), u_cells: this.cells,
-      u_in: old.inner, u_out: old.outer, u_body: f.own ? times(old.bulge, PALER(f.own.dim[1]), look.core) : times(old.bulge, look.core), u_aged: MIXED.aged, u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [f.midDeep ?? MID_DEEP, f.youngDeep ?? YOUNG_DEEP, f.thinDeep, 1], u_glare: [look.young, look.young, look.young],
+      u_in: old.inner, u_out: old.outer, u_body: f.own ? times(old.bulge, PALER(f.own.dim[1]), look.core) : times(old.bulge, look.core), u_aged: MIXED.aged, u_old: [f.oldDeep, 0.3 * f.length, 3.3 * f.length, f.heart[1]], u_deep: [f.midDeep ?? MID_DEEP, f.youngDeep ?? YOUNG_DEEP, f.thinDeep, 1], u_glare: Array<number>(3).fill(look.young * (1 - 0.7 * small)), ...(small > 0 ? { u_pale: 1 - 0.55 * small } : {}),          // (the smallest are photographed at the telescope's limit: their stars spread, and only the brightest burn, D3024)
     };
     return [
       pointsJob(card, into, GLSL.FIELD_VS(p), GLSL.LAY_FS, () => of(this.field), () => ({ ...v, ...this.field.values(share, shares) })),

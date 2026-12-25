@@ -115,10 +115,14 @@ const EACH = ['x', 'y', 'z', 'mass', 'age', 'key'] as const;
 /** The cells a side by which a group's lots go: those of the finished galaxy's gas. A gas of fewer cells (a draft's) shares each of its cells out among these, so that its clusters are, but for a few, the finished galaxy's own. */
 export const LOT_CELLS = (group: number): number => (group ? 1024 : 1536);
 
+/** (D3024) How heavy a group may be, for the heaviest, where so much is born, for what is where most are. */
+const lone = (of: number): number => Math.min(Math.max(of ** 1.5, 0.02), 1);
 /** The clusters of one group, born in the gas of its own time (`gas`), then carried since by the turning, and the arms' pattern moved on. */
 export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number): Group6 {
   const b = s.births, lot = s.lot * 1000 + 2000, e = expected(s, g, gas, group), ring = expectedRinged(s, g, gas, group), wander = g.wander(group), a0 = AGES[group], a1 = AGES[group + 1], split = Math.max(Math.round(LOT_CELLS(group) / gas.n), 1), side = gas.n * split, cell = (2 * EXT) / side;
   let much = 0; if (ring) for (let c = 0; c < e.length; c++) { much += ring[c]; e[c] += ring[c]; ring[c] /= e[c] || 1; }          // (from here on: which share of a cell's are a ring's)
+  // (D3024: in a small galaxy heavy groups are born only where many are: a lone one, spread wide, was a grey ball in the empty sky about it)
+  let dense = 0; if (b.regions) { let one = 0, two = 0; for (const v of e) { one += v; two += v * v; } dense = two / Math.max(one, 1e-30); }
   const expect = manyIn(s, group) + much, cap = Math.ceil(expect * 1.06 + 8 * Math.sqrt(expect) + 2000), o = room(cap); let n = 0;
   for (let c = 0; c < e.length; c++) {
     if (e[c] < 1e-7) continue;
@@ -133,7 +137,7 @@ export function groupBorn(s: Make6, g: BirthGround, gas: GasMap, group: number):
         // (a ring's stay in it: it goes round as it is, and no pattern leaves them behind)
         const moves = ring && ring[c] > 0 && u(4) < ring[c] ? 0 : 1, th = Math.atan2(y0, x0) + moves * ((SPIN * b.cross) / (0.2 * Math.max(r, 2)) + b.pattern * between(wander, g.n, x0, y0) + 0.001 * G(1)) * a + (own * G(2) + ((SPIN * out * V0) / Math.max(r, 1)) * Math.min(a, b.shear)) / Math.max(r, 1e-6);
         o.x[n] = r2 * Math.cos(th); o.y[n] = r2 * Math.sin(th); o.age[n] = a; o.key[n] = k;
-        o.mass[n] = (moves ? 1 : -1) / (1 - u(3) * (1 - 1 / b.heavy));          // (below nothing: a ring's, for `gathered`)
+        o.mass[n] = (moves ? 1 : -1) / (1 - u(3) * (1 - 1 / (dense ? 1 + (b.heavy - 1) * lone(e[c] / dense) : b.heavy)));          // (below nothing: a ring's, for `gathered`)
         o.z[n] = between(g.height, g.n, o.x[n], o.y[n]) * Math.exp(-a / 60) + ((b.deeper ?? 1) * (0.012 + 0.0003 * a) + (b.high ? b.high * Math.exp(-((r / (1.6 * b.core)) ** 2)) : 0)) * G(3);
       }
     }
@@ -168,13 +172,13 @@ export function together(s: Make6, c: Clusters6, from: number, to: number, cap: 
   const near = soften(h, Q, 1.5), at = all.map((i) => near[cellOf(c.y[i]) * Q + cellOf(c.x[i])]), usual = quantile(at, 0.75) || 1, U = (k: number, m: number): number => uni(k | 0, m, 0, lot), G = (k: number, m: number): number => gauss(k | 0, m, 0, lot + 1);
   const weight = all.map((i, q) => (1 - U(c.key[i], 0) * (1 - b.most ** -0.9)) ** (-1 / 0.9) * Math.min(at[q] / usual, 1.5) ** b.rich), sum = weight.reduce((a, v) => a + v, 0) || 1, share = (b.complexes * all.length) / sum;
   // (a complex is some tens of parsecs deep, as its layer is: all at one height they lay in a row like beads, seen from low down, D3020)
-  const deep = 0.05 / s.unit, add: number[][] = [], gone = new Uint8Array(to);
+  const deep = 0.05 / s.unit, add: number[][] = [], gone = new Uint8Array(to), dense = b.regions ? at.reduce((a, v) => a + v * v, 0) / Math.max(at.reduce((a, v) => a + v, 0), 1e-30) : 0;
   all.forEach((i, q) => {
-    const k = c.key[i], many = poisson(weight[q] * share, U(k, 1)), th = Math.PI * G(k, 0), loose = grown ? 1 + c.age[i] / 60 : 1, long = loose * b.size * Math.exp(0.5 * G(k, 1)) * (Math.max(many, 1) / USUAL) ** b.grow, bend = G(k, 2);
+    const heavy = dense ? 1 + (b.heavy - 1) * lone(at[q] / dense) : b.heavy, k = c.key[i], many = poisson(weight[q] * share, U(k, 1)), th = Math.PI * G(k, 0), loose = grown ? 1 + c.age[i] / 60 : 1, long = loose * b.size * Math.exp(0.5 * G(k, 1)) * (Math.max(many, 1) / USUAL) ** b.grow, bend = G(k, 2);
     for (let m = 0; m < many; m++) {
       const me = hsh(k | 0, m, 7, lot + 2), sub = Math.min(Math.ceil(Math.log(U(me, 0)) / Math.log(1 - 0.28)), 9), hs = hsh(k | 0, sub, 8, lot + 3), t0 = G(hs, 0), t1 = G(hs, 1), wide = loose * b.sub * Math.exp(0.4 * G(hs, 2));
       const u = long * t0 + wide * G(me, 1), v = 0.38 * long * t1 + 0.25 * long * (t0 * t0 - 1) * bend + wide * G(me, 2);
-      add.push([c.x[i] + u * Math.cos(th) - v * Math.sin(th), c.y[i] + u * Math.sin(th) + v * Math.cos(th), c.z[i] + Math.min(0.35 * long, deep) * G(hs, 3) + 0.7 * Math.min(wide, deep) * G(me, 3), (c.mass[i] < 0 ? -1 : 1) / (1 - U(me, 3) * (1 - 1 / b.heavy)), grown ? c.age[i] * (1 + 0.2 * U(me, 4)) : Math.max(TOGETHER * U(me, 4), 0.05), me]);
+      add.push([c.x[i] + u * Math.cos(th) - v * Math.sin(th), c.y[i] + u * Math.sin(th) + v * Math.cos(th), c.z[i] + Math.min(0.35 * long, deep) * G(hs, 3) + 0.7 * Math.min(wide, deep) * G(me, 3), (c.mass[i] < 0 ? -1 : 1) / (1 - U(me, 3) * (1 - 1 / heavy)), grown ? c.age[i] * (1 + 0.2 * U(me, 4)) : Math.max(TOGETHER * U(me, 4), 0.05), me]);
     }
     if (U(k, 2) < b.complexes) gone[i] = 1;
   });

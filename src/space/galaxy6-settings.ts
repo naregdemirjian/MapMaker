@@ -203,8 +203,8 @@ function kindOf6(d: Design6, laws: 'lens' | 'spiral' | 'ragged'): Make6 {
   const small = small6(u), young = 0.05 * s.births.clusters; if (small > 0) Object.assign(s.births, { most: s.births.most + (Math.max((0.1 + 0.4 * small) * young, s.births.most) - s.births.most) * small, complexes: s.births.complexes + (0.96 - s.births.complexes) * small, strays: s.births.strays * (1 - 0.7 * small), quiet: 0.95 * small, size: s.births.size * (1 - 0.7 * small), sub: s.births.sub * (1 - 0.6 * small), own: s.births.own * (1 - 0.88 * small) });
   if (small > 0) { Object.assign(s.dust, { hole: s.dust.hole * (1 + 5 * small), holeR: s.dust.holeR * (1 + 0.8 * small) }); s.glow.cap *= 1 - 0.5 * small; s.glow.ball *= 1 - 0.85 * small; s.glow.leak = 1 - 0.75 * small; }
   // (D3024) and those few regions, very unequal, hold all its ages: nothing carries the older ones round, they only drift apart; it has hardly any dust to throw light about
-  const few = slight(u); if (few > 0) { const b = s.births; Object.assign(b, { regions: few, cross: b.cross * (1 - 0.92 * few), pattern: b.pattern * (1 - 0.6 * few), own: b.own * (1 + 0.6 * few), hold: b.hold * (1 + 24 * few) }); s.thrown.share *= 1 - 0.85 * few - 0.1 * small; }
-  if (few > 0) { const [old, young] = thickIn(few); Object.assign(s.light, { depth: s.light.depth * old, midDeep: MID_DEEP * young, youngDeep: YOUNG_DEEP * young }); s.births.deeper = young; s.births.heavy *= 1 + few; s.glow.steep += 0.5 * few; s.sheet.cold *= 1 + 2 * few; s.sheet.warm *= 1 + 2 * few; }
+  const few = slight(u); if (few > 0) { const b = s.births; Object.assign(b, { regions: few, cross: b.cross * (1 - 0.92 * few), pattern: b.pattern * (1 - 0.6 * few), own: b.own * (1 + 0.6 * few), hold: b.hold * 25 ** few }); s.thrown.share *= 1 - 0.85 * few - 0.1 * small; }
+  if (few > 0) { const [old, young] = thickIn(few); Object.assign(s.light, { depth: s.light.depth * old, midDeep: MID_DEEP * young, youngDeep: YOUNG_DEEP * young }); s.births.deeper = young; s.births.heavy *= 1 + few; s.glow.steep += 0.5 * few; s.glow.gain *= 1 + 1.6 * few * (1 - small); s.sheet.cold *= 1 + 2 * few; s.sheet.warm *= 1 + 2 * few; }
   // (its great holes are its shells: galaxy6-foundation.ts)
   if (few > 0) Object.assign(s.dust, { hole: s.dust.hole * (1 - 0.65 * few), holeR: s.dust.holeR * (1 - 0.35 * small * few) });
   if (ragged) {       // no arms, little turning to draw things out, the bar off its middle, births in clumps anywhere, little dust (few metals)
@@ -275,10 +275,10 @@ function shapedBy(s: Make6, h: Shape6, kind: number): void {
     Object.assign(l, { mottleOwn: l.mottleOwn * (1 - 0.6 * blaze), mottle: l.mottle * (1 - 0.6 * blaze), arm: l.arm * (1 - 0.5 * blaze), midArm: l.midArm * (1 - 0.6 * blaze) });
     // (D3024: all of the disc burst out before, some hundred million years ago: its light is those stars', blue-white, and little of it old. The burst's clusters stand as deep as it is wide, and its dust, blown through, in torn lanes)
     const large = blaze * (1 - small6(s.unit)), tiny = 1 - 0.65 * (blaze - large);
-    Object.assign(l, { sun: l.sun * (1 - 0.6 * blaze - 0.15 * large), bar: l.bar * (1 - 0.6 * blaze), mid: l.mid * (1 + 4 * blaze + large), length: l.length * (1 - 0.42 * large), depth: l.depth * (1 + large), midDeep: (l.midDeep ?? MID_DEEP) * (1 + 2 * large) }); b.high = (0.09 + 0.13 * large) * h.burst * blaze; l.youngDeep = Math.max(l.youngDeep ?? YOUNG_DEEP, 0.6 * b.high); b.strays *= 1 - 0.75 * large;
+    Object.assign(l, { sun: l.sun * (1 - 0.6 * blaze - 0.15 * large), bar: l.bar * (1 - 0.6 * blaze), mid: l.mid * (1 + 4 * blaze + large), length: l.length * (1 - 0.42 * large), depth: l.depth * (1 + large), midDeep: (l.midDeep ?? MID_DEEP) * (1 + 2 * large) }); b.high = (0.15 + 0.07 * large) * h.burst * blaze; l.youngDeep = Math.max(l.youngDeep ?? YOUNG_DEEP, 0.6 * b.high); b.strays *= 1 - 0.75 * large; s.flow.amp *= 1 - 0.45 * slight(s.unit) * blaze;          // (a small galaxy's shells hold together, loops of gas)
     // (the smallest has hardly an old star to show beside its burst)
     for (const k of ['box', 'wing', 'ball', 'heart'] as const) l[k] *= tiny;
-    Object.assign(s.lifted, { share: s.lifted.share * (1 + 0.4 * large), high: s.lifted.high * (1 + 1.2 * large) }); s.glow.gain *= 1 - 0.5 * large;
+    Object.assign(s.lifted, { share: s.lifted.share * (1 + 0.1 * large), high: s.lifted.high * (1 + 1.2 * large) }); s.glow.gain *= 1 - 0.5 * large;
   }
   // (D3021) the body: as much light as the middle has otherwise, which is so much less; below the lens-shaped the disc goes, and with it gas, dust and births
   if (h.body) {

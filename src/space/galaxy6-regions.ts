@@ -19,7 +19,7 @@ export function knotsOf(s: Make6): Region6[] {
   put(2, side * (0.95 + 0.4 * u(2, 1)), 0.45 * (u(2, 2) - 0.5), 0.08 + 0.12 * u(2, 3), 0.34, 0.2);
   const far = 1.9 + 0.9 * u(3, 1), way = (0.33 + 0.34 * u(3, 2)) * Math.PI * (u(3, 4) < 0.5 ? -1 : 1);
   put(3, far * Math.cos(way), far * Math.sin(way), 0.07 + 0.13 * u(3, 3), 0.36, 0.2, A + 3.14 * u(3, 5));
-  for (let i = 4; i < 7; i++) { const r = 0.6 + 1.5 * u(i, 1), a = 6.2832 * u(i, 2); put(i, r * Math.cos(a), 0.7 * r * Math.sin(a), 0.02 + 0.05 * u(i, 3) ** 2, 0.13, 0.09); }
+  for (let i = 4; i < 7; i++) { const r = 0.6 + 1.5 * u(i, 1), a = 6.2832 * u(i, 2); put(i, r * Math.cos(a), 0.7 * r * Math.sin(a), 0.015 + 0.035 * u(i, 3) ** 2, 0.32, 0.17); }
   return out;
 }
 /** Those of births scattered over the disc: a giant by one end of the body, others in a broken arc on the side to which the young light lies, few strays. */

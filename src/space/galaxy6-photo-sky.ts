@@ -30,7 +30,7 @@ const seed = (lot: number, star: boolean): number => 1000 * lot + (star ? 811 : 
 /** How far from its middle a law falls under NOTHING. */
 const reach = (r: number): number => Math.min(REACH, Math.ceil(r + 1.5));
 
-/** What of the sky is in the picture: SKY_NUMBERS each. `big`: how large what counts in pixels is drawn in it; `print`: how much of it a galaxy's photographs show; `unit`: how large the galaxy is: of a small one's sky a photograph shows but a patch, with hardly a star of our own before it, most of them pale (D3024). */
+/** What of the sky is in the picture: SKY_NUMBERS each. `big`: how large what counts in pixels is drawn in it; `print`: how much of it a galaxy's photographs show; `unit`: how large the galaxy is: of a small one's sky a photograph shows but a patch, with hardly a star of our own before it, faint and pale (D3024). */
 export function skyInView(D: Float32Array, lot: number, e: Eye6, galaxies = FAR_GALAXIES, big = 1, print: Pick<Print6, 'front' | 'far'> = PLAIN_PRINT, unit = 1): number[] {
   const out: number[] = [], { right: R, up: U, forward: F, width: W, height: H } = e, f = e.focal, [mx, my] = middleOf(e), far = REACH * Math.max(big, 1), share = e.sky ?? 1, few = share * print.far * galaxies, small = small6(unit), m = Math.min(D.length / 3, galaxies + share * print.front * FRONT_STARS * (1 - 0.88 * small));
   for (let n = 0; n < m; n++) {
@@ -58,9 +58,9 @@ function farGalaxy(out: number[], i: number, lot: number, x: number, y: number, 
 }
 /** One star before the galaxy: many faint ones to a bright one; golden, red or blue. */
 function frontStar(out: number[], i: number, lot: number, x: number, y: number, small: number): void {
-  const s = seed(lot, true), l = 1.5 * (1 - uni(i, 1, 0, s) * (1 - 800 ** -0.42)) ** (-1 / 0.42), t = uni(i, 1, 1, s), k = uni(i, 1, 2, s);
+  const s = seed(lot, true), l = 1.5 * (1 - 0.7 * small) * (1 - uni(i, 1, 0, s) * (1 - 800 ** -0.42)) ** (-1 / 0.42), t = uni(i, 1, 1, s), k = uni(i, 1, 2, s);
   const c = k < 0.55 ? [1, 0.7 + 0.3 * t, 0.36 + 0.72 * t] : k < 0.72 ? [1, 0.56 + 0.1 * t, 0.24 + 0.14 * t] : [0.66 + 0.22 * t, 0.82 + 0.1 * t, 1];
-  if (small > 0) for (let q = 0; q < 3; q++) c[q] += (0.9 - c[q]) * 0.6 * small;
+  if (small > 0) for (let q = 0; q < 3; q++) c[q] += (0.9 - c[q]) * 0.75 * small;
   out.push(x, y, reach(3.5 * ((0.018 * l) / NOTHING) ** (1 / 1.7)), SKY.star, 1, 1, 0, 0, l * c[0], l * c[1], l * c[2], 0);
 }
 
