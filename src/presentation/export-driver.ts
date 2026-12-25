@@ -551,6 +551,8 @@ export function frameSetup(world: World, shot: ShotSettings, frame: number, def:
     : relief && ground?.mapCover && PALETTES[terrainLook(space)?.palette ?? 'natural'].own ? ground.mapCover : null; // (Map Studio, D4009)
   if (relief && ground) ground = { grid: relief.base!, key: `sim:${simKey}:paleo:0.0000:relief:${ground.reliefKey}${relief.lakes ? ':lakes' : ''}` };
   else if (paleo && ground) ground = { grid: paleo.grid, key: simKey ? `sim:${simKey}:${paleo.key}` : paleo.key };
+  // (Map Studio, D4030) A planet's heights shaded near its poles as the map on screen shades them (D621: `terrainOf`, store.ts), whether it has been shown yet or not.
+  if (ground && (simKey || planetOf(space))) ground.grid.evenCells = true;
   // (The seas of the ice ages are the Earth's; a simulated planet's sea is in its own heights.)
   const glacial = paleo && !simKey ? glacialSeaAt(ageOf(t)) : 0;
   // What the map shows in exports (D84), on top of the shot's own choices.
